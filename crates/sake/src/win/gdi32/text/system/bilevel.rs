@@ -17,15 +17,14 @@ const PROOF: u8 = 2;
 /// 論理フォント `logical` の、測った形の面と大きさ。
 ///
 /// # 契約
-/// - 拒む: [`sized`] の拒むもの、太字か、下線か打ち消し線か、品質が PROOF でないか、em が [`MEASURED`] の大きさでないか、グリフの命令か埋め込みのビットマップを使う大きさなら `Unmeasured`
+/// - 拒む: [`sized`] の拒むもの、太字か、下線か打ち消し線か、品質が PROOF でないか、em が [`MEASURED`] の大きさでなければ `Unmeasured`
 /// - 後: 面と大きさ @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<Sized, SystemError>)]
 pub(in crate::win::gdi32::text) fn measured<'a>(files: &'a [FontFile], face: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
     let found = sized(files, face, logical)?;
-    let known = |ppem: u32| MEASURED.contains(&ppem) && found.face.draws_plain_outlines(ppem);
-    if found.bold || logical.is_decorated() || logical.quality() != PROOF || !found.size.square().is_some_and(known) {
+    if found.bold || logical.is_decorated() || logical.quality() != PROOF || !found.size.square().is_some_and(|ppem| MEASURED.contains(&ppem)) {
         return Err(SystemError::Unmeasured);
     }
     Ok(found)
@@ -35,12 +34,15 @@ impl Sized<'_> {
     /// グリフ `glyph` の、命令で升目へ合わせた輪郭と標本の補い方。
     ///
     /// # 契約
-    /// - 拒む: [`FontFile::hinted`] の拒むものなら `Undrawable`
+    /// - 拒む: gasp が命令を使わない大きさでないか埋め込みのビットマップの大きさなら `Unmeasured`、[`FontFile::hinted`] の拒むものなら `Undrawable`
     /// - 後: 1/64 画素の輪郭 @test(sake::guests widefont_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u16) -> Result<Hinted, SystemError>)]
     fn fitted(&self, glyph: u16) -> Result<Hinted, SystemError> {
+        if !self.size.square().is_some_and(|ppem| self.face.draws_plain_outlines(ppem)) {
+            return Err(SystemError::Unmeasured);
+        }
         self.file.hinted(self.face, glyph, self.size).ok_or(SystemError::Undrawable)
     }
 }

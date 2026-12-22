@@ -56,7 +56,7 @@ fi
 cargo_profile=(--config 'profile.test.package.sake-guestbuild.debug="line-tables-only"')
 
 if [[ "$part" != lint ]]; then
-    # 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+    # 機械のフォント (リポジトリに入れない msgothic.ttc と meiryo.ttc) を target/fonts に置く (システムのフォントの層が読む)。
     scripts/ci/fonts.sh
     # Node のホストの試験 (crates/sake-node/tests/node.rs) が動かす sake_node.wasm。
     if grep -q '^sake-node::node ' "$listed"; then

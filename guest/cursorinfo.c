@@ -24,6 +24,7 @@ IMPORT HCURSOR WINAPI SetCursor(HCURSOR cursor);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 IMPORT int WINAPI ShowCursor(BOOL show);
+IMPORT int WINAPI GetSystemMetrics(int index);
 
 #define MARK 1234u
 #define FILL 0xCCCCCCCCu
@@ -115,7 +116,7 @@ static void shown(HINSTANCE module) {
     wc.cursor = LoadCursorA(NULL, (LPCSTR)32515);
     RegisterClassA(&wc);
     GetCursorPos(&now);
-    hwnd = CreateWindowExA(8, "SakeCursorInfo", NULL, 0x80000000u, now.x - 100, now.y - 100, 200, 200, NULL, NULL, module, NULL);
+    hwnd = CreateWindowExA(8, "SakeCursorInfo", "SakeCursorInfo", 0x00CA0000u, now.x - 100, now.y - 100, 200, 200, NULL, NULL, module, NULL);
     settle();
     ask("hidden", 20);
     ShowWindow(hwnd, 5);
@@ -145,6 +146,8 @@ static void shown(HINSTANCE module) {
 
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
+    /* user32 の寸法の準備は最初に済ませる (最後のエラーを変えるのは最初の呼び出しだけ)。 */
+    GetSystemMetrics(0);
     put("cursorinfo: start\r\n");
     ask("size.0", 0);
     ask("size.19", 19);

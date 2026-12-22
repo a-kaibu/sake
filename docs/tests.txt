@@ -91,6 +91,7 @@ sake win::gdi32::text::substitute::tests::names_on_the_japanese_machine_keep_the
 sake win::gdi32::text::sysface::tests::the_advance_starts_at_the_left_bearing
 sake win::gdi32::text::sysface::tests::the_collection_faces_are_named_in_every_language
 sake win::gdi32::text::sysface::tests::the_faces_share_one_copy_of_the_strikes
+sake win::gdi32::text::sysface::tests::the_last_character_comes_from_the_map_beyond_the_plane
 sake win::gdi32::text::sysface::tests::the_linear_sizes_are_read
 sake win::gdi32::text::sysface::tests::the_outlines_keep_their_control_points
 sake win::gdi32::text::sysface::tests::the_pgothic_advances_follow_hmtx
@@ -1124,6 +1125,7 @@ sake::guests bgigrow::any_working_host_matches_windows
 sake::guests bgigrow::the_default_host_matches_windows
 sake::guests bgiwin::any_working_host_matches_windows
 sake::guests bgiwin::the_default_host_matches_windows
+sake::guests bigfont_matches_japanese_windows
 sake::guests bootdlg::any_working_host_matches_windows
 sake::guests bootdlg::the_default_host_matches_windows
 sake::guests bstr::any_working_host_matches_windows
@@ -1270,6 +1272,7 @@ sake::guests cursor8::any_working_host_matches_windows
 sake::guests cursor8::the_default_host_matches_windows
 sake::guests cursor::any_working_host_matches_windows
 sake::guests cursor::the_default_host_matches_windows
+sake::guests cursorinfo_matches_japanese_windows
 sake::guests d3d7atest::any_working_host_matches_windows
 sake::guests d3d7atest::the_default_host_matches_windows
 sake::guests d3d7blend::any_working_host_matches_windows
@@ -1900,6 +1903,7 @@ sake::guests mcistring::any_working_host_matches_windows
 sake::guests mcistring::the_default_host_matches_windows
 sake::guests mcivideo::any_working_host_matches_windows
 sake::guests mcivideo::the_default_host_matches_windows
+sake::guests meiryow_matches_japanese_windows
 sake::guests menu::any_working_host_matches_windows
 sake::guests menu::the_default_host_matches_windows
 sake::guests menu_matches_japanese_windows
