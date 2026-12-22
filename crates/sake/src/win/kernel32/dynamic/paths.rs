@@ -72,6 +72,13 @@ pub(in crate::win) const CLASS_DLLS: [ClassDll; 2] = [
         loads: &[&RICH_LOADS],
         runtimes: &["msvcrt"],
         sets: &[MeasuredSet {
+            guest: "richbare",
+            line: "riched20 ",
+            keeps_error: false,
+            imports: &[],
+            extra: &[],
+            absent: &["clbcatq", "combase", "comctl32", "comdlg32", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "mpr", "normaliz", "nsi", "ole32", "oleaut32", "psapi", "riched32", "setupapi", "shcore", "shell32", "shlwapi", "uxtheme", "version", "wldap32", "wow64", "ws2_32"],
+        }, MeasuredSet {
             guest: "richwiz",
             line: "riched20 ",
             keeps_error: false,
@@ -109,6 +116,14 @@ pub(in crate::win) const CLASS_DLLS: [ClassDll; 2] = [
                     "clbcatq", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "normaliz", "nsi", "oleaut32", "psapi",
                     "setupapi", "uxtheme", "wldap32", "wow64", "ws2_32",
                 ],
+            },
+            MeasuredSet {
+                guest: "richbare",
+                line: "riched32 ",
+                keeps_error: true,
+                imports: &["advapi32", "gdi32full", "imm32", "msls31", "msvcp_win", "riched20", "rpcrt4", "sechost", "ucrtbase", "usp10", "win32u"],
+                extra: &[],
+                absent: &["clbcatq", "combase", "comctl32", "comdlg32", "coml2", "difxapi", "gdiplus", "imagehlp", "msctf", "msftedit", "mpr", "normaliz", "nsi", "ole32", "oleaut32", "psapi", "setupapi", "shcore", "shell32", "shlwapi", "uxtheme", "version", "wldap32", "wow64", "ws2_32"],
             },
             MeasuredSet {
                 guest: "richwiz",

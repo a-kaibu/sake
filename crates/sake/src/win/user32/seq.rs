@@ -378,7 +378,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::CalcSize(hwnd) => {
             let rect = ctx.dll_mut().placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
             let client: [u8; 16] = first.and_then(|bytes| bytes.get(..16)).and_then(|bytes| bytes.try_into().ok()).ok_or(state("NCCALCSIZE_PARAMS"))?;
-            ctx.dll_mut().place(hwnd, rect, super::Rect::from_bytes(client)).ok_or(state("移すウィンドウが無い"))?;
+            let family = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?.family;
+            let client = shifted(super::Rect::from_bytes(client), origin(ctx.dll(), family)?, Toward::Screen);
+            ctx.dll_mut().place(hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
         }
         Check::ZeroUnsupported(case) => {
             if result == 0 {
@@ -587,7 +589,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 Arg::Block(value.bytes())
             }
             Param::Placed { hwnd, after, flags } => {
-                let rect = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?.window;
+                let rect = own_rect(ctx.dll(), hwnd)?;
                 let value = WindowPos { hwnd, after, rect: position(rect), flags };
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
@@ -604,7 +606,9 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
             Param::CalcSize { hwnd, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
                 let rect = ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
-                let mut bytes: Vec<u8> = [rect, window.window, window.client].iter().flat_map(|rect| rect.bytes()).collect();
+                let origin = origin(ctx.dll(), window.family)?;
+                let rect = shifted(rect, origin, Toward::Parent);
+                let mut bytes: Vec<u8> = rect.bytes().into_iter().chain([window.window, window.client].iter().flat_map(|rect| shifted(*rect, origin, Toward::Parent).bytes())).collect();
                 bytes.extend_from_slice(&0u32.to_le_bytes());
                 bytes.extend_from_slice(&WindowPos { hwnd, after, rect: position(rect), flags }.bytes());
                 Arg::Linked { bytes, pointer: CALC_POS, target: CALC_POS.saturating_add(4) }
@@ -641,7 +645,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                     (false, true) => flags | SWP_NOCLIENTMOVE,
                     (true, false) => return Err(unsupported(API, User32Case::ClientMoveOrSizeOnly)),
                 };
-                let value = WindowPos { hwnd, after, rect: position(window.window), flags };
+                let value = WindowPos { hwnd, after, rect: position(own_rect(ctx.dll(), hwnd)?), flags };
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }
@@ -667,6 +671,63 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
     sequence.sent = Some(Sent { check: send.check, fixed, dc });
     let args = vec![Arg::Value(send.hwnd.0), Arg::Value(send.message), wparam, lparam];
     Ok(Some(Reply::Call(Callback { target, args, then: Then::Sequence })))
+}
+
+/// 座標を移す向き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Toward {
+    /// 画面の座標から、親のクライアントの座標へ。
+    Parent,
+    /// 親のクライアントの座標から、画面の座標へ。
+    Screen,
+}
+
+/// 家族の位置 `family` のウィンドウの WM_NCCALCSIZE (wParam 1) と WINDOWPOS の座標の原点: 子は親のクライアントの左上、他は画面の左上
+/// (Windows 実機 guest/richview.golden)。
+///
+/// # 契約
+/// - 拒む: 子の親が無ければ内部の不変条件の違反
+/// - 後: 上の点 @test(sake::guests richview::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, super::Family) -> Result<(i32, i32), End>)]
+fn origin(user: &User, family: super::Family) -> Result<(i32, i32), End> {
+    match family {
+        super::Family::Child { parent, .. } => {
+            let client = user.window(parent.0).ok_or(state("子の親が無い"))?.client;
+            Ok((client.left, client.top))
+        }
+        super::Family::Top | super::Family::Owned { .. } => Ok((0, 0)),
+    }
+}
+
+/// 原点 `origin` の座標と画面の座標の間で移した長方形。
+///
+/// # 契約
+/// - 後: 四辺から原点を引く (`Parent`) か足す (`Screen`、32 ビットで回る) @test(sake::guests richview::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 座標はどの値でも (足すだけ)
+#[flux_rs::spec(fn(super::Rect, (i32, i32), Toward) -> super::Rect)]
+const fn shifted(rect: super::Rect, (left, top): (i32, i32), toward: Toward) -> super::Rect {
+    let (dx, dy) = match toward {
+        Toward::Parent => (left.wrapping_neg(), top.wrapping_neg()),
+        Toward::Screen => (left, top),
+    };
+    let [left, top, right, bottom] = super::rects::offset([rect.left, rect.top, rect.right, rect.bottom], dx, dy);
+    super::Rect { left, top, right, bottom }
+}
+
+/// ウィンドウ `hwnd` の長方形の、WINDOWPOS の座標。
+///
+/// # 契約
+/// - 拒む: ウィンドウか子の親が無ければ内部の不変条件の違反
+/// - 後: [`origin`] からの長方形 @test(sake::guests richview::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Result<super::Rect, End>)]
+fn own_rect(user: &User, hwnd: Hwnd) -> Result<super::Rect, End> {
+    let window = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+    Ok(shifted(window.window, origin(user, window.family)?, Toward::Parent))
 }
 
 /// NCCALCSIZE_PARAMS の lppos の位置 (三つの RECT の後)。

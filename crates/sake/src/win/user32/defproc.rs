@@ -42,7 +42,7 @@ const WM_SETICON: u32 = 0x0080;
 /// WM_SETFONT。
 const WM_SETFONT: u32 = 0x0030;
 /// WM_SHOWWINDOW。
-const WM_SHOWWINDOW: u32 = 0x0018;
+pub(super) const WM_SHOWWINDOW: u32 = 0x0018;
 /// WM_NCPAINT。
 pub(super) const WM_NCPAINT: u32 = 0x0085;
 /// WM_SETTEXT。
@@ -81,12 +81,17 @@ const HTNOWHERE: u32 = 0;
 /// SIZE_RESTORED。
 pub(super) const SIZE_RESTORED: u32 = 0;
 /// WM_STYLECHANGING・WM_STYLECHANGED。
-const WM_STYLECHANGING: u32 = 0x007C;
-const WM_STYLECHANGED: u32 = 0x007D;
+pub(super) const WM_STYLECHANGING: u32 = 0x007C;
+pub(super) const WM_STYLECHANGED: u32 = 0x007D;
 /// WM_DWMNCRENDERINGCHANGED (枠つきのウィンドウを見せた後に届く)。
 pub(super) const WM_DWMNCRENDERINGCHANGED: u32 = 0x031F;
 /// WINDOWPOS の flags の位置 (7 番目の語)。
 const WINDOWPOS_WORDS: usize = 7;
+
+/// WM_NOTIFYFORMAT。
+pub(super) const WM_NOTIFYFORMAT: u32 = 0x0055;
+/// NF_QUERY (WM_NOTIFYFORMAT の lParam)。
+pub(super) const NF_QUERY: u32 = 3;
 
 const API: &str = "DefWindowProcA";
 
@@ -132,29 +137,18 @@ fn set_title(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, title: u32) -> Result<Re
 const SWP_NOSIZE: u32 = 0x0001;
 /// WS_POPUP・WS_CHILD。
 const WS_POPUP_OR_CHILD: u32 = 0xC000_0000;
-/// WS_POPUP。
-const WS_POPUP: u32 = 0x8000_0000;
 
 /// WM_WINDOWPOSCHANGING の既定の処理が WM_GETMINMAXINFO を送るか: SWP_NOSIZE があれば送らず、無ければ重なるウィンドウ
-/// (WS_POPUP も WS_CHILD も無い) には送り (guest/movewin.golden)、ポップアップ (WS_POPUP があり WS_CHILD が無い) には
-/// 送らない (guest/swpmove.golden)。
+/// (WS_POPUP も WS_CHILD も無い) には送り (guest/movewin.golden)、ポップアップ
+/// (guest/swpmove.golden) と子 (guest/richview.golden) には送らない。
 ///
 /// # 契約
-/// - 拒む: SWP_NOSIZE が無く、子のウィンドウ (Windows で測っていない) なら `Err(WindowPosSizeOtherStyle)` @kani(user_changing_sizes)
 /// - 後: 上の答え @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests swpmove::the_default_host_matches_windows) @kani(user_changing_sizes)
 ///
 /// 篩型で絞らない: 旗と様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Result<bool, User32Case>)]
-pub(super) const fn changing_sizes(flags: u32, style: u32) -> Result<bool, User32Case> {
-    if flags & SWP_NOSIZE != 0 {
-        Ok(false)
-    } else if style & WS_POPUP_OR_CHILD == 0 {
-        Ok(true)
-    } else if style & WS_POPUP_OR_CHILD == WS_POPUP {
-        Ok(false)
-    } else {
-        Err(User32Case::WindowPosSizeOtherStyle)
-    }
+#[flux_rs::spec(fn(u32, u32) -> bool)]
+pub(super) const fn changing_sizes(flags: u32, style: u32) -> bool {
+    flags & SWP_NOSIZE == 0 && style & WS_POPUP_OR_CHILD == 0
 }
 
 /// WINDOWPOS (`lparam`) の旗を読む。
@@ -228,7 +222,7 @@ fn window_pos_changing(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -
         Err(raise) => return Ok(raise),
     };
     let style = ctx.dll().window(handle.0).map_or(0, |window| window.style);
-    if !changing_sizes(flags, style).map_err(|case| unsupported(API, case))? {
+    if !changing_sizes(flags, style) {
         return Ok(Reply::Return(0));
     }
     seq::run(ctx, at.thread, vec![Step::Send(Send { hwnd: handle, message: WM_GETMINMAXINFO, wparam: Param::Value(0), lparam: Param::MinMax(handle), check: Check::Track(handle) })], Done::Value(0))
@@ -283,7 +277,9 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             };
             let (width, height) = client_rect.size();
             let size = Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF));
-            let origin = Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client_rect.left, y: client_rect.top }));
+            let family = ctx.dll().window(hwnd).map_or(super::Family::Top, |window| window.family);
+            let corner = super::family::relative(ctx.dll(), family, client_rect).ok_or(state("子の親が無い"))?;
+            let origin = Send::values(handle, WM_MOVE, 0, point_lparam(corner));
             let steps = match (flags & SWP_NOCLIENTMOVE != 0, flags & SWP_NOCLIENTSIZE != 0) {
                 (true, true) => return Ok(Reply::Return(0)),
                 (true, false) => vec![Step::Send(size)],
@@ -333,6 +329,10 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         }
         WM_NCCALCSIZE => nc_calc_size(ctx, handle, wparam, lparam),
         WM_STYLECHANGED => super::caption::style_changed(ctx, handle, wparam, lparam),
+        WM_NOTIFYFORMAT if lparam == NF_QUERY => Ok(Reply::Return(super::derived::NFR_ANSI)),
+        super::derived::WM_QUERYUISTATE => super::derived::query_ui_state(ctx.dll(), handle),
+        super::derived::WM_CHANGEUISTATE => super::derived::change_ui_state(ctx, handle, [wparam, lparam]),
+        super::derived::WM_UPDATEUISTATE => super::derived::update_ui_state(ctx, handle, [wparam, lparam]),
         super::menu::WM_UAHINITMENU => Ok(Reply::Return(super::menu::INIT_RESULT)),
         super::menu::WM_UAHMEASUREMENUITEM => super::menu::measure_item(ctx, lparam),
         super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, handle, wparam, lparam),
@@ -473,8 +473,8 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
         return Err(unsupported(API, User32Case::NcCalcSizeOtherWparam));
     }
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(Reply::Return(0)) };
-    // ゲストのクラスの子のウィンドウの枠は、作る間の wParam 0 だけを測った (guest/childwin.golden・ownedtool.golden)。
-    let insets = if wparam == 0 && matches!(window.family, super::Family::Child { .. }) {
+    // ゲストのクラスの子のウィンドウの枠 (guest/childwin.golden・ownedtool.golden。枠を変える間の wParam 1 は guest/richview.golden)。
+    let insets = if matches!(window.family, super::Family::Child { .. }) {
         super::child::insets(window.style, window.ex_style).map_err(|case| unsupported(API, case))?
     } else {
         super::frame::window_insets(API, window)?

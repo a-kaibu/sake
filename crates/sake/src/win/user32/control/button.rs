@@ -45,7 +45,7 @@ const API: &str = "ControlProc";
 fn button(user: &User, hwnd: Hwnd) -> Result<(Kind, bool), End> {
     match user.window(hwnd.0).map(|window| &window.role) {
         Some(Role::Control(Control { kind, pressed, .. })) => Ok((kind.clone(), *pressed)),
-        Some(Role::Guest | Role::Dialog(_) | Role::Screen) | None => Err(state("ボタンのコントロールが無い")),
+        Some(Role::Guest | Role::Derived(_) | Role::Dialog(_) | Role::Screen) | None => Err(state("ボタンのコントロールが無い")),
     }
 }
 

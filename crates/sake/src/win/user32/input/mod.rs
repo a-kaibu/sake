@@ -655,7 +655,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::Point { thread, cursor } => {
             user.cursors.select(thread, Some(cursor));
         }
-        Effect::Reorder { hwnd, end } => super::child::place(user, hwnd, end)?,
+        Effect::Reorder { hwnd, slot } => super::child::arrange::place(user, hwnd, slot)?,
         Effect::Show(hwnd) => show::reveal(user, hwnd)?,
         Effect::Hide(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
@@ -724,6 +724,11 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::ExStyle { hwnd, value } => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.ex_style = value;
+            }
+        }
+        Effect::Style { hwnd, value } => {
+            if let Some(window) = user.windows.get_mut(&hwnd) {
+                window.style = value;
             }
         }
         Effect::Disabled { hwnd, disabled } => {

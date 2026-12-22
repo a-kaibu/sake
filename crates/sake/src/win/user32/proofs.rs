@@ -398,21 +398,13 @@ fn user_cursor_shown_after() {
     assert_eq!(crate::win::user32::cursor::shown_after(after, !show), count);
 }
 
-/// WM_WINDOWPOSCHANGING の既定の処理: SWP_NOSIZE なら送らず、無ければ重なるウィンドウにだけ送り、他は拒む。任意の旗と様式。
+/// WM_WINDOWPOSCHANGING の既定の処理: SWP_NOSIZE なら送らず、無ければ重なるウィンドウにだけ送る。任意の旗と様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_changing_sizes() {
     let flags: u32 = kani::any();
     let style: u32 = kani::any();
-    let expected = if flags & 1 != 0 {
-        Ok(false)
-    } else if style & 0xC000_0000 == 0 {
-        Ok(true)
-    } else if style & 0xC000_0000 == 0x8000_0000 {
-        Ok(false)
-    } else {
-        Err(crate::win::cases::User32Case::WindowPosSizeOtherStyle)
-    };
+    let expected = flags & 1 == 0 && style & 0xC000_0000 == 0;
     assert_eq!(crate::win::user32::defproc::changing_sizes(flags, style), expected);
 }
 

@@ -16,7 +16,7 @@ use super::super::defproc::WM_ERASEBKGND;
 use super::super::child::WM_PARENTNOTIFY;
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 use super::super::syscolor::system_color;
-use super::super::{Hwnd, Role};
+use super::super::Hwnd;
 use super::{DWLP_DLGPROC, DWLP_MSGRESULT, extra_word, put_word};
 
 /// WM_ACTIVATE。
@@ -93,7 +93,7 @@ pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     const API: &str = "DefDlgProcA";
     let thread = ctx.at().thread;
     let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(unsupported(API, User32Case::DefDlgNonDialog))?;
-    if window.role != Role::Guest || window.extra.len() < DLGWINDOWEXTRA {
+    if !window.role.guest_class() || window.extra.len() < DLGWINDOWEXTRA {
         return Err(unsupported(API, User32Case::DefDlgNonDialog));
     }
     if extra_word(&window.extra, DWLP_DLGPROC) != 0 {

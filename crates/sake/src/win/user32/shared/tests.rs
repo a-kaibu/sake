@@ -26,7 +26,8 @@ fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> W
         extra: Vec::new(), life: Life::Alive, visible: false, update: crate::win::gdi32::surface::Region::default(), erase: false, unerased: false,
         canvas: crate::win::user32::canvas::Canvas::default(),
         drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, icons: super::super::caption::Icons::default(), unframed: false, deactivations: 0, props: Vec::new(), menu: None, scroll: None, system_menu: None,
-        shutdown_reason: false, family, children, role: Role::Guest,
+        shutdown_reason: false,
+        cues_hidden: false, family, children, role: Role::Guest,
     }
 }
 

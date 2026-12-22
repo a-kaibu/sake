@@ -2172,6 +2172,29 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "richview"
+about = "RICHEDIT の手続きを受け継いだクラスの子を作り、文書を EM_STREAMIN で読むゲスト (`guest/richview.c`、体験版 c02c の TRichEditViewer)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "richja"
+about = "コードページ 932 で、RICHEDIT の手続きを受け継いだ子に日本語の文書を EM_STREAMIN で読むゲスト (`guest/richja.c`、期待は guest/richja.ja-golden、体験版 c02c)。"
+exit = 42
+
+[[guest]]
+name = "stdctl"
+about = "Common-Controls 6 の manifest のあるプロセスで、LISTBOX・BUTTON・STATIC の手続きを受け継いだクラスの子を作るゲスト (`guest/stdctl.c`、資源は `guest/stdctl.rc`、体験版 c02c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "clsinit"
+about = "InitCommonControls と無いクラスの後の、システムのクラスの GetClassInfoA の最後のエラーを測るゲスト (`guest/clsinit.c`、資源は `guest/clsinit.rc`、体験版 c02c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "comboedit"
 about = "CBS_DROPDOWN の ComboBox の中の Edit を FindWindowExA で探し、shlwapi の SHAutoComplete を COM を初期化せずに呼ぶゲスト (`guest/comboedit.c`、資源は `guest/comboedit.rc`、体験版 206195984562 の手順)。"
 golden = true

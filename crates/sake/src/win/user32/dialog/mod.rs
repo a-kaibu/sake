@@ -233,7 +233,7 @@ fn put_word(extra: &mut [u8], offset: usize, value: u32) {
 fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
     match user.windows.get(&hwnd).map(|window| &window.role) {
         Some(Role::Dialog(modal)) => Some(modal),
-        Some(Role::Guest | Role::Control(_) | Role::Screen) | None => None,
+        Some(Role::Guest | Role::Derived(_) | Role::Control(_) | Role::Screen) | None => None,
     }
 }
 
@@ -247,7 +247,7 @@ fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
 fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
     match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
         Some(Role::Dialog(modal)) => Ok(modal),
-        Some(Role::Guest | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
+        Some(Role::Guest | Role::Derived(_) | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
     }
 }
 
@@ -354,6 +354,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         unframed: false,
         deactivations: 0,
         shutdown_reason: false,
+        cues_hidden: false,
         props: Vec::new(),
         menu: None,
         system_menu: None,

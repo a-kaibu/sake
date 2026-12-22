@@ -236,6 +236,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
         icons: super::caption::Icons::default(),
         deactivations: 0,
         shutdown_reason: false,
+        cues_hidden: false,
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
         system_menu: None,

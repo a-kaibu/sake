@@ -39,14 +39,14 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
         Life::Creating | Life::Destroying | Life::DestroyingWithOwner => return Err(unsupported(API, User32Case::DestroyDyingWindow)),
     }
     // 見えないダイアログの中の、知らせない子のコントロール (Windows 実機 guest/richedit.golden の destroy.edit)。
-    if let Some(control) = super::control::own_control(ctx, Hwnd(hwnd))?
+    if let Some(control) = super::control::own_control(ctx.dll(), Hwnd(hwnd))
         && super::control::remove::removable(ctx.dll(), control)
     {
         super::control::remove::remove(ctx, control)?;
         return Ok(Reply::Return(done));
     }
     if let Some((parent, id)) = super::control::remove::notifying(ctx.dll(), Hwnd(hwnd)) {
-        if super::control::own_control(ctx, Hwnd(hwnd))?.is_none_or(|control| super::control::hide::quiet_child(ctx.dll(), control).is_none()) {
+        if super::control::own_control(ctx.dll(), Hwnd(hwnd)).is_none_or(|control| super::control::hide::quiet_child(ctx.dll(), control).is_none()) {
             return Err(unsupported(API, User32Case::DestroyBusyChild));
         }
         if let Some(window) = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)) {

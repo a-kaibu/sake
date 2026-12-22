@@ -34,7 +34,7 @@ use super::seq::{Done, Step};
 use super::{Class, ClassEncoding, Hwnd, Role};
 
 /// コントロールの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
-const CONTROL_PROC: &str = "ControlProc";
+pub(super) const CONTROL_PROC: &str = "ControlProc";
 
 /// WS_BORDER。
 pub(super) const WS_BORDER: u32 = 0x0080_0000;
@@ -217,9 +217,10 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     }
     let proc_addr = match class {
         SystemClass::Dialog => super::needs::api_gate(ctx, Dll::User32, "DefDlgProcA")?,
-        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::Screen => {
-            super::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?
-        }
+        SystemClass::Button => super::needs::api_gate(ctx, Dll::Sake, super::derived::BUTTON_PROC)?,
+        SystemClass::Static => super::needs::api_gate(ctx, Dll::Sake, super::derived::STATIC_PROC)?,
+        SystemClass::RichEdit => super::needs::api_gate(ctx, Dll::Sake, super::derived::RICH_EDIT_PROC)?,
+        SystemClass::Edit | SystemClass::ComboBox | SystemClass::Progress | SystemClass::RichEdit20A | SystemClass::Screen => super::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
         Some(atom) => atom,
@@ -271,20 +272,18 @@ impl OwnDialog {
     }
 }
 
-/// ウィンドウ `hwnd` がコントロールで、手続きが ControlProc の入口のままなら、その証。
+/// ウィンドウ `hwnd` がコントロールで、手続きがクラスの手続き (sake の入口) のままなら、その証。
 ///
 /// # 契約
-/// - 拒む: [`super::needs::api_gate`] の拒むもの
-/// - 後: 在るコントロールの手続きが ControlProc の入口なら `Some`、他 (ゲストが手続きを差し替えた、コントロールでない、無い) は `None` @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入口を足した後で止まる
+/// - 拒む: なし
+/// - 後: 在るコントロールの手続きがシステムのクラスの手続きなら `Some`、他 (ゲストが手続きを差し替えた、コントロールでない、無い) は `None` @test(sake::guests dialog::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Option<OwnControl>, End>)]
-pub(super) fn own_control(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Option<OwnControl>, End> {
-    let gate = super::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?;
-    let own = ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Control(_)) && window.proc_addr == gate);
-    Ok(own.then_some(OwnControl(hwnd)))
+#[flux_rs::spec(fn(&User, Hwnd) -> Option<OwnControl>)]
+pub(super) fn own_control(user: &User, hwnd: Hwnd) -> Option<OwnControl> {
+    let window = user.window(hwnd.0).filter(|window| matches!(window.role, Role::Control(_)))?;
+    let class = user.local.classes.get(&window.atom)?;
+    (class.proc_addr == window.proc_addr).then_some(OwnControl(hwnd))
 }
 
 /// ウィンドウ `hwnd` がダイアログで、手続きが DefDlgProcA の入口のままなら、その証。
@@ -646,7 +645,7 @@ const TEXT_LIMIT: usize = 0x7FFF;
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
-fn control_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+pub(super) fn control_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Result<Vec<u8>, Reply>, End> {
     if addr == 0 {
         return Ok(Ok(Vec::new()));
     }

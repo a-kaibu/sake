@@ -120,6 +120,8 @@ pub enum Then {
     Fonts,
     /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。
     ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
+    /// RICHEDIT の EM_STREAMIN が文書の呼び返しを呼んだ続き ([`crate::win::user32::derived::stream::returned`])。
+    Stream(Box<crate::win::user32::derived::stream::Streaming>),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。

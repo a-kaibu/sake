@@ -31,7 +31,7 @@ fn deepest<'w, F: Fn(Hwnd) -> Option<Pane<'w>>>(order: &[Hwnd], pane: F) -> Opti
     let mut at = order.iter().copied().find(|hwnd| pane(*hwnd).is_some())?;
     loop {
         let inner = pane(at)?.children.iter().copied().find_map(|child| match pane(child)?.role {
-            Role::Guest => Some(Under::Guest(child)),
+            Role::Guest | Role::Derived(_) => Some(Under::Guest(child)),
             Role::Screen => Some(Under::Screen),
             Role::Control(_) | Role::Dialog(_) => None,
         });

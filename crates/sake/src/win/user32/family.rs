@@ -41,12 +41,31 @@ pub enum Family {
 pub enum Role {
     /// ゲストが登録したクラスのウィンドウ。
     Guest,
+    /// システムのクラスの手続きを受け継いだゲストのクラスのウィンドウ (元の手続きが WM_NCCREATE を受けた後、[`super::derived`])。
+    Derived(Box<super::derived::Derived>),
     /// システムのコントロール (手続きはホストの [`super::control`])。
     Control(super::control::Control),
     /// ダイアログ (クラス #32770、手続きはホストの DefDlgProcA)。
     Dialog(super::dialog::Modal),
     /// 動画を映すウィンドウ (クラス VideoRenderer、持ち主は動画のスレッド、[`super::screen`])。
     Screen,
+}
+
+impl Role {
+    /// ゲストが登録したクラスのウィンドウか (システムのクラスの手続きを受け継いだものも)。
+    ///
+    /// # 契約
+    /// - 後: `Guest` と `Derived` なら真 @test(sake::guests richview::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub const fn guest_class(&self) -> bool {
+        match self {
+            Role::Guest | Role::Derived(_) => true,
+            Role::Control(_) | Role::Dialog(_) | Role::Screen => false,
+        }
+    }
 }
 
 /// 家族の関数。
@@ -242,7 +261,7 @@ pub(super) fn relative(user: &User, family: Family, rect: super::Rect) -> Option
 pub(super) fn has_shown_guest_child(user: &User, hwnd: Hwnd) -> bool {
     let Some(window) = user.windows.get(&hwnd) else { return false };
     for child in &window.children {
-        if user.windows.get(child).is_some_and(|child| child.visible && child.role == Role::Guest) {
+        if user.windows.get(child).is_some_and(|child| child.visible && child.role.guest_class()) {
             return true;
         }
     }
@@ -547,7 +566,7 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
         return Err(unsupported(API, User32Case::EnableNonControl));
     }
     let was_disabled = window.style & WS_DISABLED != 0;
-    let Some(own) = super::control::own_control(ctx, Hwnd(hwnd))? else {
+    let Some(own) = super::control::own_control(ctx.dll(), Hwnd(hwnd)) else {
         return Err(unsupported(API, User32Case::EnableSubclassedControl));
     };
     let handle = own.hwnd();

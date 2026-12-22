@@ -7811,7 +7811,6 @@ contract = "WM_WINDOWPOSCHANGING は SWP_NOSIZE が無ければ重なるウィ�
 unsupported = [
     "User32Case::TruncateDoubleByteTitle",
     "User32Case::CancelModeWithCapture",
-    "User32Case::WindowPosSizeOtherStyle",
     "User32Case::StyleChangedOtherIndex",
     "User32Case::StyleChangedOtherWindow",
     "User32Case::OtherSetIcon",

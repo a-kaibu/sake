@@ -79,6 +79,7 @@ mod message;
 pub(crate) mod scroll;
 mod postable;
 mod richedit;
+pub mod derived;
 mod uncover;
 pub use self::class::class_key;
 pub use self::timer::Timer;
@@ -224,6 +225,8 @@ pub struct Window {
     /// 比べて前面を失ったことを知る。Windows 実機 guest/dinputfg.golden: 前面が別のスレッドのウィンドウへ移っても、この
     /// メッセージが届くまでは失わない。
     pub deactivations: u64,
+    /// フォーカスの点線と下線を隠すか (WM_QUERYUISTATE の UISF_HIDEFOCUS | UISF_HIDEACCEL)。
+    pub cues_hidden: bool,
     /// 終了を止める理由を持つか (ShutdownBlockReasonCreate)。
     pub shutdown_reason: bool,
     /// プロパティ (SetPropA)。
@@ -274,6 +277,10 @@ pub struct Local {
     pub classes: BTreeMap<u16, Class>,
     /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
     pub metrics: frame::MetricsOnce,
+    /// Common-Controls 6 のクラスを GetClassInfoA で問うた覚え (guest/clsinit.golden)。
+    pub class_queries: derived::Queries,
+    /// RICHEDIT が SF_RTF の文書を一度でも読もうとしたか (最初の一度だけが最後のエラーを 0 にする。guest/richview.golden)。
+    pub rich_read: bool,
 }
 
 /// user32 の状態。

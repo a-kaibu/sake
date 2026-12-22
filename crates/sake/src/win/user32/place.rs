@@ -117,14 +117,14 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     // 見えないダイアログの中のコントロールの重ね順だけを替える (Windows 実機 guest/richedit.golden の order)。
     if flags == super::control::order::REORDER_FLAGS
-        && let (Some(control), Some(sibling)) = (super::control::own_control(ctx, Hwnd(hwnd))?, super::control::own_control(ctx, Hwnd(after))?)
+        && let (Some(control), Some(sibling)) = (super::control::own_control(ctx.dll(), Hwnd(hwnd)), super::control::own_control(ctx.dll(), Hwnd(after)))
         && let Some(parent) = super::control::order::reorderable(ctx.dll(), control, sibling)
     {
         super::control::order::reorder(ctx, parent, control, sibling)?;
         return Ok(Reply::Return(TRUE));
     }
     if let super::Family::Child { parent, .. } = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.family {
-        return super::child::reorder(ctx, Hwnd(hwnd), parent, [after, x, y, cx, cy, flags]);
+        return super::child::arrange::arrange(ctx, Hwnd(hwnd), parent, [after, x, y, cx, cy, flags]);
     }
     if let Some(request) = frame_request(after, flags) {
         return super::menu::set::reframe(ctx, API, hwnd, request);

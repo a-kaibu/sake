@@ -2775,7 +2775,7 @@ kani = "user_captioned_style"
 [[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
-kani = "user_child_reorder_edge"
+kani = "user_child_arrangement"
 
 [[check]]
 apis = ["user32!SetWindowPos"]

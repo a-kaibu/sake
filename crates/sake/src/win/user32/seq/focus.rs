@@ -53,7 +53,7 @@ pub(super) fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd)
     if old == hwnd {
         return Ok(Vec::new());
     }
-    let own = super::super::control::own_control(ctx, old)?.is_some() && super::super::control::own_control(ctx, hwnd)?.is_some();
+    let own = super::super::control::own_control(ctx.dll(), old).is_some() && super::super::control::own_control(ctx.dll(), hwnd).is_some();
     if !own || ctx.dll().root(old) != ctx.dll().root(hwnd) {
         return Err(unsupported(API, User32Case::FocusFromOtherWindow));
     }

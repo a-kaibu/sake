@@ -133,7 +133,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     const API: &str = "ShowWindow";
     // 見えないダイアログの中の WS_VISIBLE のコントロールを隠す (Windows 実機 guest/richedit.golden の hide.edit)。
     own_window(ctx, API, hwnd)?;
-    if command == SW_HIDE && let Some(control) = crate::win::user32::control::own_control(ctx, Hwnd(hwnd))?
+    if command == SW_HIDE && let Some(control) = crate::win::user32::control::own_control(ctx.dll(), Hwnd(hwnd))
         && crate::win::user32::control::hide::hideable(ctx.dll(), control)
     {
         return Ok(Reply::Return(crate::win::user32::control::hide::hide(ctx, control, WAS_VISIBLE)?));
@@ -143,7 +143,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     if !window.visible && command == SW_HIDE {
         return Ok(Reply::Return(FALSE));
     }
-    if let (crate::win::user32::Family::Child { parent, .. }, &crate::win::user32::Role::Guest) = (window.family, &window.role) {
+    if window.role.guest_class() && let crate::win::user32::Family::Child { parent, .. } = window.family {
         return match (window.visible, command) {
             (true, SW_SHOW) => Ok(Reply::Return(WAS_VISIBLE)),
             (false, SW_SHOW) => crate::win::user32::child::show(ctx, Hwnd(hwnd), parent),

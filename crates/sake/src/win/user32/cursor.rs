@@ -37,6 +37,8 @@ pub static APIS: [Api; 6] = [
 pub enum Shared {
     /// IDC_ARROW。
     Arrow,
+    /// IDC_IBEAM。
+    IBeam,
     /// IDC_SIZENWSE。
     SizeNwse,
     /// IDC_SIZENESW。
@@ -57,6 +59,7 @@ impl Shared {
     pub const fn number(self) -> u32 {
         match self {
             Shared::Arrow => 32512,
+            Shared::IBeam => 32513,
             Shared::SizeNwse => 32642,
             Shared::SizeNesw => 32643,
             Shared::SizeWe => 32644,

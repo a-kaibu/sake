@@ -1,0 +1,69 @@
+richja: start
+document=0x00000095
+class.page=0x00000001 riched20=0x00000001 riched32=0x00000001 found=0x00000001 class.viewer=0x00000001
+peeked_all=0x00000001
+viewer.call
+viewer result=0x00000001 error=0x00000005
+settext.null.call
+  proc=viewer msg=0x0000000c error=0x000004d2
+  ret=viewer msg=0x0000000c result=0x00000001
+settext.null result=0x00000001 error=0x00000005
+setfont.call
+  proc=viewer msg=0x00000030 error=0x000004d2
+  ret=viewer msg=0x00000030 result=0x00000001
+setfont result=0x00000001 error=0x00000006
+limit.zero.call
+  proc=viewer msg=0x000000c5 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=viewer msg=0x000000c5 result=0x00000000
+limit.zero result=0x00000000 error=0x000004d2
+modify.off.call
+  proc=viewer msg=0x000000b9 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+  ret=viewer msg=0x000000b9 result=0x00000000
+modify.off result=0x00000000 error=0x000004d2
+background.call
+  proc=viewer msg=0x00000443 error=0x000004d2 wparam=0x00000000 lparam=0x00ffffff
+  ret=viewer msg=0x00000443 result=0x00ffffff
+background result=0x00ffffff error=0x000004d2
+keep.call
+  proc=viewer msg=0x00000046 error=0x000004d2 wparam=0x00000000 pos=0x00000000,0x00000000,0x00000000,0x00000000 flags=0x00000013 after=0x00000000
+  ret=viewer msg=0x00000046 result=0x00000000
+keep result=0x00000001 error=0x000004d2
+limit.wide.call
+  proc=viewer msg=0x00000435 error=0x000004d2 wparam=0x00000000 lparam=0x7ffffffe
+  ret=viewer msg=0x00000435 result=0x00000000
+limit.wide result=0x00000000 error=0x000004d2
+rtf.call
+  proc=viewer msg=0x00000449 error=0x000004d2
+    feed size=0x00000ffc given=0x00000095 error=0x00000000
+  ret=viewer msg=0x00000449 result=0x00000000
+rtf result=0x00000000 error=0x00000006
+stream.error=0xfffffff0
+rtf length=0x00000000 limit=0x7ffffffe modified=0xffffffff
+text.call
+  proc=viewer msg=0x00000449 error=0x000004d2
+    feed size=0x00000ffe given=0x00000095 error=0x000004d2
+    feed size=0x00000ffe given=0x00000000 error=0x000004d2
+  ret=viewer msg=0x00000449 result=0x00000095
+text result=0x00000095 error=0x00000006
+stream.error=0x00000000
+text length=0x00000095 limit=0x7ffffffe modified=0xffffffff
+content got=0x00000095 same=0x00000001
+peeked_all=0x00000001
+destroy.form.call
+  proc=form msg=0x00000090 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=form msg=0x00000090 result=0x00000000
+  proc=form msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=form msg=0x00000002 result=0x00000000
+  proc=page msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=page msg=0x00000002 result=0x00000000
+  proc=viewer msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=viewer msg=0x00000002 result=0x00000000
+  proc=viewer msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=viewer msg=0x00000082 result=0x00000000
+  proc=page msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=page msg=0x00000082 result=0x00000000
+  proc=form msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+  ret=form msg=0x00000082 result=0x00000000
+destroy.form result=0x00000001 error=0x00000000
+peeked_all=0x00000001
+richja: end

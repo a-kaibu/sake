@@ -32,12 +32,12 @@ pub enum Effect {
         /// 新しいカーソル。
         cursor: crate::win::user32::cursor::Hcursor,
     },
-    /// 子を兄弟の並びの端へ動かす。
+    /// 子を兄弟の並びの中で動かす。
     Reorder {
         /// 子。
         hwnd: Hwnd,
-        /// 並びのどちらの端か。
-        end: crate::win::user32::child::Edge,
+        /// 並びの中の行き先。
+        slot: crate::win::user32::child::arrange::Slot,
     },
     /// ボタンの押した形を替える。
     Press {
@@ -82,6 +82,13 @@ pub enum Effect {
         /// ウィンドウ。
         hwnd: Hwnd,
         /// 新しい拡張様式。
+        value: u32,
+    },
+    /// 様式を替える (システムのクラスの手続きが自分で棒を外す。[`crate::win::user32::derived`])。
+    Style {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 新しい様式。
         value: u32,
     },
     /// WS_DISABLED を替える (WM_CANCELMODE と WM_ENABLE の間)。

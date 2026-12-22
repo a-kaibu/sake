@@ -240,38 +240,51 @@ pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8
 }
 
 /// # 契約
-/// - 拒む: W で登録したクラス、NULL のモジュール (システムのクラスを問う)、ゲストのクラスに無い今在る RichEdit のクラスの名前、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
-/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 拒む: W で登録したクラス、アトムで問うた NULL のモジュール、答えの分からないシステムのクラス ([`super::derived::class::Known`] の他)、実行ファイルでないモジュールに問うたシステムのクラス、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
+/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL、クラスの追加のバイトは 0) を書いてアトムを返し、最後のエラーは変えない。ゲストのクラスに無い名前は、モジュールが NULL でも実行ファイルでもシステムのクラスを引き ([`super::derived::class::describe`])、モジュールの欄は問うたものになる。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
+/// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。ゲストのクラスは変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoA";
-    if instance == 0 {
-        return Err(unsupported(API, User32Case::NullModuleSystemClass));
-    }
-    let found = match name(ctx, API, class_name)? {
-        Ok(Ok(text)) => {
-            let key = class_key(&text);
-            module_class(ctx, API, &key, instance)?
-        }
-        Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
+    let asked = match name(ctx, API, class_name)? {
+        Ok(asked) => asked.map(|text| class_key(&text)),
         Err(reply) => return Ok(reply),
     };
-    let Some(class) = found.and_then(|atom| ctx.dll().local.classes.get(&atom)) else {
-        return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0);
+    let found = match &asked {
+        Ok(key) => ctx.dll().find_class(key, instance),
+        Err(_) if instance == 0 => return Err(unsupported(API, User32Case::NullModuleSystemClass)),
+        Err(atom) => ctx.dll().local.classes.get(atom).filter(|class| class.instance == instance).map(|class| class.atom),
     };
-    require_ansi(API, class.encoding)?;
-    if class.icons.replaced {
-        return Err(unsupported(API, User32Case::ClassIconReplaced));
-    }
-    if class.menu_name.is_some() {
-        return Err(unsupported(API, User32Case::ClassMenuNameInfo));
-    }
-    let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icons.big, class.cursor, class.background, 0, class_name];
-    let atom = class.atom;
+    let guest = found.and_then(|atom| ctx.dll().local.classes.get(&atom)).filter(|class| class.instance != 0);
+    let (fields, atom) = match (guest, asked) {
+        (Some(class), _) => {
+            require_ansi(API, class.encoding)?;
+            if class.icons.replaced {
+                return Err(unsupported(API, User32Case::ClassIconReplaced));
+            }
+            if class.menu_name.is_some() {
+                return Err(unsupported(API, User32Case::ClassMenuNameInfo));
+            }
+            ([class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icons.big, class.cursor, class.background, 0, class_name], class.atom)
+        }
+        (None, Err(_)) => return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0),
+        (None, Ok(key)) => {
+            let known = super::derived::class::Known::named(&key);
+            let rich = super::richedit::present(ctx, &key);
+            if (known.is_some() || rich.is_some()) && instance != 0 && instance != ctx.core().image_base {
+                return Err(unsupported(API, User32Case::GlobalClassLookup));
+            }
+            match (known, rich) {
+                (Some(class), _) => super::derived::class::describe(ctx, API, class, instance, class_name)?,
+                (None, Some(class)) => super::derived::class::describe_rich(ctx, API, class, instance, class_name)?,
+                (None, None) if SYSTEM_CLASSES.contains(&key.as_slice()) => return Err(unsupported(API, User32Case::NullModuleSystemClass)),
+                (None, None) => return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0),
+            }
+        }
+    };
     let bytes: Vec<u8> = crate::guest::le_bytes(&fields);
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(wc), &bytes).or_fault()?.is_err() {
         return Err(unsupported(API, User32Case::UnwritableWndClassA));
@@ -312,6 +325,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Texts { target, rest } => Ok(crate::win::kernel32::text_calls::returned(target, rest, result)),
         Then::Fonts => crate::win::gdi32::text::fontlist::returned(&mut win.gdi32, win.core.code_page, thread, result),
         Then::ImageListRead(reading) => crate::win::comctl32::imagelist::read_returned(&mut Ctx::new(win, env, at), *reading, result, contents),
+        Then::Stream(streaming) => super::derived::stream::returned(&mut Ctx::new(win, env, at), *streaming, result, contents),
         Then::Retrieve(retrieve) => super::retrieve::returned(&mut Ctx::new(win, env, at), thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),
         Then::Library => crate::win::kernel32::dynamic::returned(&mut Ctx::new(win, env, at), result),
@@ -419,7 +433,7 @@ fn set_window_long_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, index, value): (u32, u3
         GWL_WNDPROC => core::mem::replace(&mut window.proc_addr, value),
         GWL_USERDATA => core::mem::replace(&mut window.user_data, value),
         GWL_STYLE | GWL_EXSTYLE => return super::place::set_style(ctx, Hwnd(hwnd), index, value),
-        GWL_ID if window.role == super::Role::Guest && let super::Family::Child { id, .. } = &mut window.family => core::mem::replace(id, value),
+        GWL_ID if window.role.guest_class() && let super::Family::Child { id, .. } = &mut window.family => core::mem::replace(id, value),
         GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID => {
             return Err(unsupported(API, User32Case::RewriteStyleModuleParentId));
         }

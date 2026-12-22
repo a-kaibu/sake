@@ -1,6 +1,6 @@
 //! 子のウィンドウの純粋な規則の証明。
 
-use super::{Edge, insets, notify, placed, reorder_edge};
+use super::{insets, notify, placed};
 use crate::win::cases::User32Case;
 use crate::win::user32::frame::Insets;
 
@@ -54,16 +54,4 @@ fn user_child_notify() {
     let word = notify(event, id);
     assert_eq!(word & 0xFFFF, event & 0xFFFF);
     assert_eq!(word >> 16, id & 0xFFFF);
-}
-
-/// 端へ動かすのは、旗が 0x13 で後ろの窓が HWND_TOP か HWND_BOTTOM のときだけ。任意の後ろの窓と旗。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_child_reorder_edge() {
-    let (after, flags): (u32, u32) = (kani::any(), kani::any());
-    match reorder_edge(after, flags) {
-        Some(Edge::Top) => assert!(after == 0 && flags == 0x13),
-        Some(Edge::Bottom) => assert!(after == 1 && flags == 0x13),
-        None => assert!(flags != 0x13 || after > 1),
-    }
 }

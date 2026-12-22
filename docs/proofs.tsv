@@ -363,7 +363,7 @@ user_char_prev_offset	6	長さ 4 までの全てのバイトと二つの設定
 user_child_insets	1	任意の様式と拡張の様式
 user_child_notify	1	任意の知らせと番号
 user_child_rect	1	任意の左上・位置・大きさ
-user_child_reorder_edge	1	任意の後ろの窓と旗
+user_child_arrangement	1	任意の後ろの窓と旗
 user_child_window_menu	1	任意の様式とメニューの正しさ。WS_POPUP の無い WS_CHILD だけが ERROR_CHILD_WINDOW_MENU か ERROR_INVALID_MENU_HANDLE を持つこと。ウィンドウの表の探索を除く
 user_class_brush	1	任意の 32 ビットのクラスのブラシの値
 user_class_fields	1	GetClassLongA・SetClassLongA の番号と様式の全ての 32 ビットの値
