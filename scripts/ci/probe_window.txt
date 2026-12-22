@@ -1,8 +1,3 @@
-guiinfo
-lastpopup
-hungwin
-dlgpoint
-winpoint
-wininfo
 threadinfo
 deskinfo
+wininfo

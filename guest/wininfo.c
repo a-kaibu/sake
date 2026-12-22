@@ -117,11 +117,27 @@ static void words(int index) {
 }
 
 /* 決まった番号の語は、その番号の GetWindowLongA の下の語と等しいかだけを書く (番地とハンドルは実行ごとに違う)。 */
-static void fixed_word(const char *name, unsigned short got, DWORD error, int index) {
-    put(name);
-    put(got == 0 ? "=zero" : got == ((DWORD)GetWindowLongA(tree[LEFT], index == -6 ? -6 : index) & 0xFFFFu) ? "=same" : "=other");
+static void fixed_word(int index) {
+    unsigned short before = (unsigned short)GetWindowLongA(tree[LEFT], index);
+    unsigned short got;
+    unsigned short after;
+    DWORD error;
+    put_hex((DWORD)index);
+    SetLastError(MARK);
+    got = GetWindowWord(tree[LEFT], index);
+    error = GetLastError();
+    put(got == 0 ? "  get=zero" : got == before ? "  get=same" : "  get=other");
     put(" error=");
     put_hex(error);
+    SetLastError(MARK);
+    got = SetWindowWord(tree[LEFT], index, 0x4321);
+    error = GetLastError();
+    after = (unsigned short)GetWindowLongA(tree[LEFT], index);
+    put(got == 0 ? "  set=zero" : got == before ? "  set=same" : "  set=other");
+    put(after == before ? " kept" : after == 0x4321u ? " replaced" : " changed");
+    put(" error=");
+    put_hex(error);
+    put("\r\n");
 }
 
 void entry(void) {
@@ -153,19 +169,13 @@ void entry(void) {
     words(-1);
     words(-2);
     words(-32);
+    SetWindowLongA(tree[LEFT], -21, 0x12345678);
+    SetWindowLongA(tree[LEFT], -12, 0x0BAD1234);
     for (i = 0; i < 7; i++) {
         static const int fixed[] = {-4, -6, -8, -12, -16, -20, -21};
-        SetWindowLongA(tree[LEFT], -21, 0x12345678);
-        SetWindowLongA(tree[LEFT], -12, 0x0BAD1234);
-        put_hex((DWORD)fixed[i]);
-        fixed_word("  get", GetWindowWord(tree[LEFT], fixed[i]), GetLastError(), fixed[i]);
-        SetLastError(MARK);
-        fixed_word("  set", SetWindowWord(tree[LEFT], fixed[i], 0x4321), GetLastError(), fixed[i]);
-        put("  long");
-        put_hex(fixed[i] == -21 || fixed[i] == -12 ? (DWORD)GetWindowLongA(tree[LEFT], fixed[i]) : 0);
-        put("\r\n");
-        SetLastError(MARK);
+        fixed_word(fixed[i]);
     }
+    answer("userdata", "long", (DWORD)GetWindowLongA(tree[LEFT], -21));
     SetLastError(MARK);
     answer("window.gone", "get", GetWindowWord(tree[GONE], 0));
     SetLastError(MARK);

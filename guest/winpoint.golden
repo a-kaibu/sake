@@ -56,4 +56,6 @@ gone 0x00000000,0x00000000 plain null:0x00000578 real null:0x00000578 flags null
 gone 0x00000005,0x00000005 plain null:0x00000578 real null:0x00000578 flags null:0x00000578 null:0x00000578 null:0x00000578 null:0x00000578 null:0x00000578 null:0x00000578 null:0x00000578 null:0x00000578 null:0x00000578
 gone 0x0000012c,0x00000005 plain null:0x00000578 real null:0x00000578 flags null:0x00000578 null:0x00000578 null:0x00000578 null:0x00000578 null:0x00000578 null:0x00000578 null:0x00000578 null:0x00000578 null:0x00000578
 null plain null:0x00000578 real null:0x00000578 flags null:0x00000578
+boxed
+lone 0x00000002,0x00000002 plain gone real gone flags gone gone gone gone gone gone gone gone gone
 winpoint: end
