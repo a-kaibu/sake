@@ -90,6 +90,43 @@ pub(super) fn write_part(ctx: &mut Ctx<'_, '_, Opengl32>, start: Va, bytes: &[u8
     Ok(ctx.or_raise(Err::<(), _>(fault)).err())
 }
 
+/// 一ビットずつの画像の、一つのバイトへ書く値。
+#[derive(Clone, Copy)]
+pub(super) struct Bits {
+    /// 書くビット。残すビットは 0。
+    pub value: u8,
+    /// 画素が無いので残すビット。
+    pub kept: u8,
+}
+
+/// ゲストの `start` へ `bits` を、一バイトずつ先頭から書く。残すビットのあるバイトだけを、書く前に読む。
+///
+/// # 契約
+/// - 拒む: kome の失敗なら `End`
+/// - 後: 全て書ければ `None`。触れられなければ、その前のバイトまでを書いて access violation の答え。残すビットの無いバイトは書く違反になる @test(sake::guests glfault::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地とビットはどの値でも (ゲストのメモリに書くだけ)
+#[flux_rs::spec(fn<I>(&mut Ctx<Opengl32>, Va, I) -> Result<Option<Reply>, End>)]
+pub(super) fn write_bits<I: IntoIterator<Item = Bits>>(ctx: &mut Ctx<'_, '_, Opengl32>, start: Va, bits: I) -> Result<Option<Reply>, End> {
+    for (at, Bits { value, kept }) in (0..).zip(bits) {
+        let to = Va::new(start.get().wrapping_add(at));
+        let held = if kept == 0 {
+            0
+        } else {
+            match ctx.read_or_raise::<[u8; 1]>(to)? {
+                Ok([held]) => held,
+                Err(reply) => return Ok(Some(reply)),
+            }
+        };
+        if let Err(reply) = ctx.write_or_raise(to, &[value | held & kept])? {
+            return Ok(Some(reply));
+        }
+    }
+    Ok(None)
+}
+
 /// # 契約
 /// - 拒む: 描く先の画素を読めなければ `End`。触れられない画像は access violation
 /// - 後: いつも 0。引数の誤りは [`Image::new`]、他は窓の中の画素だけを画像に書く。触れられない番地があれば、その前の成分までを書く @test(sake::guests gldib::the_default_host_matches_windows)
@@ -119,18 +156,15 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
             })
             .collect::<Vec<_>>()
     })?;
-    for (piece, mut bytes, kept) in made.unwrap_or_default() {
-        let mut stopped = None;
-        if !kept.is_empty() {
-            let (held, reply) = bytes_of(ctx, out, &piece, 1)?;
-            bytes.truncate(held.len());
-            stopped = reply;
+    for (piece, bytes, kept) in made.unwrap_or_default() {
+        let start = place(out, &piece);
+        let stopped = if kept.is_empty() {
+            write_part(ctx, start, &bytes, image.unit(false))?
+        } else {
             // 二つの値の違うビットは、画素の無いビット。
-            for ((byte, kept), held) in bytes.iter_mut().zip(kept).zip(held) {
-                *byte |= kept & !*byte & held;
-            }
-        }
-        if let Some(reply) = write_part(ctx, place(out, &piece), &bytes, image.unit(false))?.or(stopped) {
+            write_bits(ctx, start, bytes.into_iter().zip(kept).map(|(value, filled)| Bits { value, kept: filled & !value }))?
+        };
+        if let Some(reply) = stopped {
             return Ok(reply);
         }
     }

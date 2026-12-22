@@ -13,6 +13,9 @@ pub const LIGHTS: usize = 8;
 pub struct Scales([f32; 4]);
 
 impl Scales {
+    /// 色の番号の形式の倍率。
+    pub const ONE: Scales = Scales([1.0; 4]);
+
     /// 形式 `format` の倍率。
     ///
     /// # 契約
@@ -20,7 +23,7 @@ impl Scales {
     #[must_use]
     pub fn new(format: Format) -> Scales {
         if matches!(format.kind, Kind::Index) {
-            return Scales([1.0; 4]);
+            return Scales::ONE;
         }
         let [(red, _), (green, _), (blue, _)] = format.channels();
         let alpha = if format.alpha_bits() == 0 { 8 } else { format.alpha_bits() };
@@ -62,6 +65,49 @@ impl Scales {
         let [red, green, blue, alpha] = color;
         let one = |value: f32, scale: f32| (value * scale) * scale.recip();
         [one(red, a), one(green, b), one(blue, c), one(alpha, d)]
+    }
+}
+
+/// 成分の倍率を掛けて使う色。Windows は倍率を掛けた値だけを覚えるので、読む値は計算に使う値と違う。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Glow([f32; 4]);
+
+impl Glow {
+    /// 渡された色 `color`。
+    ///
+    /// # 契約
+    /// - 後: [`Glow::scaled`] は `color` の倍 @test(emission_is_kept_in_the_channels_scale)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの色でも
+    #[must_use]
+    #[flux_rs::spec(fn([f32; 4]) -> Glow)]
+    pub const fn new(color: [f32; 4]) -> Glow {
+        Glow(color)
+    }
+
+    /// 倍率 `scales` を掛けた、計算に使う色。
+    ///
+    /// # 契約
+    /// - 後: 成分ごとの積 @test(emission_is_kept_in_the_channels_scale)
+    ///
+    /// 篩型で絞らない: どの倍率でも
+    #[must_use]
+    #[flux_rs::spec(fn(Self, Scales) -> [f32; 4])]
+    pub const fn scaled(self, scales: Scales) -> [f32; 4] {
+        let (Glow([red, green, blue, alpha]), Scales([a, b, c, d])) = (self, scales);
+        [red * a, green * b, blue * c, alpha * d]
+    }
+
+    /// glGet で読める色。
+    ///
+    /// # 契約
+    /// - 後: 倍率を往復させた色 @test(emission_is_kept_in_the_channels_scale)
+    ///
+    /// 篩型で絞らない: どの倍率でも
+    #[must_use]
+    #[flux_rs::spec(fn(Self, Scales) -> [f32; 4])]
+    pub fn shown(self, scales: Scales) -> [f32; 4] {
+        scales.round_trip(self.0)
     }
 }
 
@@ -163,7 +209,7 @@ pub struct Material {
     /// 鏡面光。
     pub specular: [f32; 4],
     /// 放射。
-    pub emission: [f32; 4],
+    pub emission: Glow,
     /// 鏡面の鋭さ。
     pub shininess: Shininess,
     /// 色の番号。
@@ -176,7 +222,7 @@ impl Material {
         ambient: [0.2, 0.2, 0.2, 1.0],
         diffuse: [0.8, 0.8, 0.8, 1.0],
         specular: [0.0, 0.0, 0.0, 1.0],
-        emission: [0.0, 0.0, 0.0, 1.0],
+        emission: Glow([0.0, 0.0, 0.0, 1.0]),
         shininess: Shininess::START,
         indexes: [0.0, 1.0, 1.0],
     };
@@ -184,34 +230,34 @@ impl Material {
     /// 色 `which` の値。
     ///
     /// # 契約
-    /// - 後: 覚えている色 @test(tracked_colors_ignore_material_calls)
+    /// - 後: glGetMaterial で読める色。放射だけは倍率 `scales` を往復させた値 @test(emission_is_kept_in_the_channels_scale)
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, MaterialColor) -> [f32; 4])]
-    pub const fn color(&self, which: MaterialColor) -> [f32; 4] {
+    #[flux_rs::spec(fn(&Self, MaterialColor, Scales) -> [f32; 4])]
+    pub fn color(&self, which: MaterialColor, scales: Scales) -> [f32; 4] {
         match which {
             MaterialColor::Ambient => self.ambient,
             MaterialColor::Diffuse => self.diffuse,
             MaterialColor::Specular => self.specular,
-            MaterialColor::Emission => self.emission,
+            MaterialColor::Emission => self.emission.shown(scales),
         }
     }
 
     /// 色 `which` を `color` にする。
     ///
     /// # 契約
-    /// - 後: その色だけが変わる。放射は成分の倍率を往復させた値 @test(emission_is_kept_in_the_channels_scale)
+    /// - 後: その色だけが変わる @test(tracked_colors_ignore_material_calls)
     /// - 変える: self
     ///
     /// 篩型で絞らない: ゲストの渡すどの色でも
-    #[flux_rs::spec(fn(&mut Self, MaterialColor, [f32; 4], Scales))]
-    fn paint(&mut self, which: MaterialColor, color: [f32; 4], scales: Scales) {
+    #[flux_rs::spec(fn(&mut Self, MaterialColor, [f32; 4]))]
+    const fn paint(&mut self, which: MaterialColor, color: [f32; 4]) {
         match which {
             MaterialColor::Ambient => self.ambient = color,
             MaterialColor::Diffuse => self.diffuse = color,
             MaterialColor::Specular => self.specular = color,
-            MaterialColor::Emission => self.emission = scales.round_trip(color),
+            MaterialColor::Emission => self.emission = Glow(color),
         }
     }
 }
@@ -236,11 +282,11 @@ gl_enum! {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Light {
     /// 環境光。
-    pub ambient: [f32; 4],
+    pub ambient: Glow,
     /// 拡散光。
-    pub diffuse: [f32; 4],
+    pub diffuse: Glow,
     /// 鏡面光。
-    pub specular: [f32; 4],
+    pub specular: Glow,
     /// 目の座標の位置。
     pub position: [f32; 4],
     /// 渡されたままの位置 (w を除く)。
@@ -262,8 +308,8 @@ impl Light {
     /// - 後: 仕様の表 6.9 の初めの値 @test(lights_start_as_the_specification_says)
     #[must_use]
     pub const fn start(first: bool) -> Light {
-        let black = [0.0, 0.0, 0.0, 1.0];
-        let shine = if first { [1.0; 4] } else { black };
+        let black = Glow([0.0, 0.0, 0.0, 1.0]);
+        let shine = if first { Glow([1.0; 4]) } else { black };
         Light { ambient: black, diffuse: shine, specular: shine, position: [0.0, 0.0, 1.0, 0.0], given: [0.0, 0.0, 1.0], direction: [0.0, 0.0, -1.0], exponent: 0.0, cutoff: 180.0, attenuation: [1.0, 0.0, 0.0] }
     }
 
@@ -352,7 +398,7 @@ const LIGHT0: u32 = 0x4000;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lighting {
     /// 場面の環境光。
-    pub scene: [f32; 4],
+    pub scene: Glow,
     /// 目の位置を使って鏡面光を計算するか。
     pub local_viewer: bool,
     /// 裏の面を裏の材質で照らすか。
@@ -369,13 +415,13 @@ impl Lighting {
     /// 初めの状態。
     ///
     /// # 契約
-    /// - 後: 仕様の表 6.8・6.9 の初めの値。場面の環境光の 0.2 は、成分の倍率を二度往復させた値 @test(lights_start_as_the_specification_says)
+    /// - 後: 仕様の表 6.8・6.9 の初めの値。場面の環境光の 0.2 は、成分の倍率を一度往復させてから覚える @test(lights_start_as_the_specification_says)
     #[must_use]
     pub fn new(format: Format) -> Lighting {
         let scales = Scales::new(format);
         let other = Light::start(false);
         Lighting {
-            scene: scales.round_trip(scales.round_trip([0.2, 0.2, 0.2, 1.0])),
+            scene: Glow(scales.round_trip([0.2, 0.2, 0.2, 1.0])),
             local_viewer: false,
             two_sided: false,
             materials: [Material::START; 2],
@@ -405,12 +451,12 @@ impl Lighting {
     /// - 変える: self
     ///
     /// 篩型で絞らない: ゲストの渡すどの色でも
-    #[flux_rs::spec(fn(&mut Self, [f32; 4], Scales))]
-    pub fn track(&mut self, color: [f32; 4], scales: Scales) {
+    #[flux_rs::spec(fn(&mut Self, [f32; 4]))]
+    pub fn track(&mut self, color: [f32; 4]) {
         let (face, tracked) = self.tracking;
         self.materials = by_side(self.materials, |side, mut material| {
             for which in MaterialColor::ALL.into_iter().filter(|which| face.covers(side) && tracked.covers(*which)) {
-                material.paint(which, color, scales);
+                material.paint(which, color);
             }
             material
         });
@@ -421,7 +467,7 @@ impl Lighting {
     /// # 契約
     /// - 後: `face` の材質の値。今の色が追っている色は変えない @test(tracked_colors_ignore_material_calls)
     /// - 変える: self
-    pub fn set_material(&mut self, face: Face, value: MaterialValue, tracking: bool, scales: Scales) {
+    pub fn set_material(&mut self, face: Face, value: MaterialValue, tracking: bool) {
         let (tracked_face, tracked) = self.tracking;
         self.materials = by_side(self.materials, |side, mut material| {
             if face.covers(side) {
@@ -429,7 +475,7 @@ impl Lighting {
                 match value {
                     MaterialValue::Color(colors, color) => {
                         for which in MaterialColor::ALL.into_iter().filter(|which| colors.covers(*which) && !(held && tracked.covers(*which))) {
-                            material.paint(which, color, scales);
+                            material.paint(which, color);
                         }
                     }
                     MaterialValue::Shininess(shininess) => material.shininess = shininess,

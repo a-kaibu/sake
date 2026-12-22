@@ -13,21 +13,20 @@ pub struct Square {
 }
 
 impl Square {
-    /// 窓の座標 `place` の、大きさ `size` の点。`pivot` は、画素の境目のちょうど上の点が寄る所。
+    /// 格子の点 `at` の、大きさ `size` の点。
     ///
     /// # 契約
-    /// - 後: 一辺は 1 から 10 に止めて丸めた数。奇数なら点のある画素が中央、偶数なら最も近い画素の角が中央。境目のちょうど上は `pivot` の側 @test(points_lean_toward_the_pivot)
-    ///
-    /// 篩型で絞らない: どの座標でも
+    /// - 後: 一辺は 1 から 10 に止めて丸めた数。奇数なら点のある画素が中央、偶数なら最も近い画素の角が中央。画素は上から数えるので、
+    ///   境目のちょうど上の点は右と下の画素に入る @test(points_count_from_the_top)
     #[must_use]
-    #[flux_rs::spec(fn([f64; 2], f32, [f64; 2]) -> Square)]
-    pub fn new([x, y]: [f64; 2], size: f32, [right, up]: [f64; 2]) -> Square {
+    pub fn new(at: Spot, size: f32) -> Square {
         let side = whole(f64::from(size.clamp(1.0, 10.0)).round());
         let half = side >> 1;
-        let within = |at: f64, toward: bool| if at.floor() == at && !toward { whole(at.floor()).saturating_sub(1) } else { whole(at.floor()) };
-        let near = |at: f64, toward: bool| if (at + 0.5).floor() == at + 0.5 && !toward { whole(at.floor()) } else { whole((at + 0.5).floor()) };
-        let center = if side & 1 == 1 { [within(x, x <= right), within(y, y < up)] } else { [near(x, x < right), near(y, y < up)] };
-        Square { corner: center.map(|at| at.saturating_sub(half)), side }
+        // 奇数の点は点のある画素、偶数の点は半画素ずらした先の画素の角が中央。縦は下から数えるので、境目を一つ下へ寄せる。
+        let shift = if side & 1 == 1 { 0 } else { 128 };
+        let (Sub(x), Sub(y)) = (at.x, at.y);
+        let center = [Sub(x.saturating_add(shift)), Sub(y.saturating_add(shift).saturating_sub(1))];
+        Square { corner: center.map(|at| at.pixel().saturating_sub(half)), side }
     }
 }
 
@@ -88,33 +87,20 @@ impl Disc {
     }
 }
 
-/// 窓の座標 `place` が、左下 `origin` で大きさ `size` の窓の中か。
-///
-/// # 契約
-/// - 後: 辺の上は中 @test(points_lean_toward_the_pivot)
-///
-/// 篩型で絞らない: どの座標でも
-#[must_use]
-#[flux_rs::spec(fn([f64; 2], [f64; 2], [f64; 2]) -> bool)]
-pub fn inside([x, y]: [f64; 2], [left, bottom]: [f64; 2], [width, height]: [f64; 2]) -> bool {
-    (left..=left + width).contains(&x) && (bottom..=bottom + height).contains(&y)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Disc, Square, inside};
+    use super::{Disc, Square};
     use crate::shape::grid::{Spot, Sub};
 
     #[test]
-    fn points_lean_toward_the_pivot() {
-        let square = |x: f64, y: f64, size: f32| Square::new([x, y], size, [3.0, 1.0]);
-        assert_eq!(square(2.25, 2.25, 1.0), Square { corner: [2, 2], side: 1 });
-        // 境目の上の点は、(3, 1) の側の画素に入る。
-        assert_eq!([(2.0, 0.0), (3.0, 1.0), (4.0, 2.0)].map(|(x, y)| square(x, y, 1.0).corner), [[2, 0], [3, 0], [3, 1]]);
-        assert_eq!((square(2.25, 2.25, 3.4), square(2.25, 2.75, 2.0)), (Square { corner: [1, 1], side: 3 }, Square { corner: [1, 2], side: 2 }));
-        assert_eq!([(2.5, 0.5), (3.5, 1.5)].map(|(x, y)| square(x, y, 2.0).corner), [[2, 0], [2, 0]]);
-        assert_eq!((square(5.5, 5.5, 99.0).side, square(5.5, 5.5, 0.1).side), (10, 1));
-        assert_eq!([[0.0, 4.0], [4.1, 0.0]].map(|at| inside(at, [0.0; 2], [4.0; 2])), [true, false]);
+    fn points_count_from_the_top() {
+        let square = |x: i64, y: i64, size: f32| Square::new(Spot { x: Sub(x), y: Sub(y) }, size);
+        assert_eq!(square(576, 576, 1.0), Square { corner: [2, 2], side: 1 });
+        // 境目の上の点は、右と下の画素に入る。
+        assert_eq!((square(512, 512, 1.0).corner, square(511, 513, 1.0).corner), ([2, 1], [1, 2]));
+        assert_eq!((square(576, 576, 3.4), square(576, 704, 2.0)), (Square { corner: [1, 1], side: 3 }, Square { corner: [1, 2], side: 2 }));
+        assert_eq!(square(640, 640, 2.0).corner, [2, 1]);
+        assert_eq!((square(1408, 1408, 99.0).side, square(1408, 1408, 0.1).side), (10, 1));
     }
 
     #[test]

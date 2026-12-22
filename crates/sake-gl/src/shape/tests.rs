@@ -341,5 +341,10 @@ fn raster_positions_go_through_the_matrices() {
     scene.context.apply(&Command::Color(RED)).unwrap();
     scene.context.move_raster([9.0, 3.0, 0.0, 1.0], 8);
     let raster = scene.context.groups.current.raster;
-    assert_eq!((raster.valid, raster.window(8), raster.color), (false, [2.0, 3.0, 0.5], RED));
+    assert_eq!((raster.valid, raster.window(8), raster.color), (false, [2.0, 3.0, 0.5], GREEN));
+    // 色は 0 から 1 に止め、w が 0 の原点は窓の中央になる。
+    scene.context.apply(&Command::Color([1.5, -0.5, 0.0, 1.0])).unwrap();
+    scene.context.move_raster([0.0; 4], 8);
+    let raster = scene.context.groups.current.raster;
+    assert_eq!((raster.valid, raster.window(8), raster.color), (true, [4.0, 4.0, 0.5], RED));
 }

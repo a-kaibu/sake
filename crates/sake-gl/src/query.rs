@@ -127,7 +127,7 @@ fn limit(name: u32) -> Option<Vec<Value>> {
     })
 }
 
-/// 文脈を作ったときの値のまま変わらない値: ラスタの位置のテクスチャの座標、リスト、選択と折り返し、評価器の格子、
+/// 文脈を作ったときの値のまま変わらない値: リスト、選択と折り返し、評価器の格子、
 /// テクスチャの名前、頂点の配列。変える関数を [`crate::command::Command`] に足すときに、文脈の欄に移す。
 ///
 /// # 契約
@@ -137,10 +137,7 @@ fn limit(name: u32) -> Option<Vec<Value>> {
 /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
 #[flux_rs::spec(fn(u32) -> Option<Vec<Value>>)]
 fn at_start(name: u32) -> Option<Vec<Value>> {
-    let origin = [0.0, 0.0, 0.0, 1.0];
     Some(match name {
-        // GL_CURRENT_TEXTURE_COORDS・GL_CURRENT_RASTER_TEXTURE_COORDS
-        0xb03 | 0xb06 => each(origin, Value::Float),
         // GL_LIST_MODE・GL_LIST_BASE・GL_LIST_INDEX・GL_CLIENT_ATTRIB_STACK_DEPTH・GL_NAME_STACK_DEPTH、
         // GL_FEEDBACK_BUFFER_SIZE・GL_FEEDBACK_BUFFER_TYPE・GL_SELECTION_BUFFER_SIZE、GL_TEXTURE_BINDING_1D・GL_TEXTURE_BINDING_2D、
         // 頂点の配列の間
@@ -263,6 +260,7 @@ impl Context {
             0xb00 => each(groups.current.color, Value::Color),
             0xb01 => one(Value::Float(groups.current.index)),
             0xb02 => each(groups.current.normal, Value::Color),
+            0xb03 => each(groups.current.coords, Value::Float),
             0xb11 => one(Value::Float(groups.point_size)),
             0xb21 => one(Value::Float(groups.line.width)),
             0xb25 => one(word(u32::from(groups.line.pattern))),
@@ -273,7 +271,7 @@ impl Context {
             0xb46 => one(word(groups.polygon.front.word())),
             0xb51 => one(Value::Bool(groups.lighting.local_viewer)),
             0xb52 => one(Value::Bool(groups.lighting.two_sided)),
-            0xb53 => each(groups.lighting.scene, Value::Color),
+            0xb53 => each(groups.lighting.scene.shown(Scales::new(self.format)), Value::Color),
             0xb54 => one(word(groups.shade.word())),
             0xb55 => one(word(tracked_face.word())),
             0xb56 => one(word(tracked.word())),
@@ -309,6 +307,7 @@ impl Context {
             (0xb04, Kind::Rgb | Kind::Rgba) => each(raster.color.map(|value| value * 255.0 * (1.0 / 255.0)), Value::Color),
             (0xb05, Kind::Index) => vec![Value::Float(index)],
             (0xb05, Kind::Rgb | Kind::Rgba) => vec![Value::Float(1.0)],
+            (0xb06, _) => each(raster.coords, Value::Float),
             (0xb07, _) => each(raster.shown(height), Value::Float),
             (0xb08, _) => vec![Value::Bool(raster.valid)],
             (0xb09, _) => vec![Value::Float(raster.eye)],
@@ -426,10 +425,11 @@ impl Context {
     pub fn light(&self, light: u32, name: u32) -> Result<Vec<Value>, GlError> {
         self.outside()?;
         let (_, light) = self.groups.lighting.numbered(light).ok_or(GlError::InvalidEnum)?;
+        let scales = Scales::new(self.format);
         Ok(match LightVector::new(name) {
-            Some(LightVector::Ambient) => each(light.ambient, Value::Color),
-            Some(LightVector::Diffuse) => each(light.diffuse, Value::Color),
-            Some(LightVector::Specular) => each(light.specular, Value::Color),
+            Some(LightVector::Ambient) => each(light.ambient.shown(scales), Value::Color),
+            Some(LightVector::Diffuse) => each(light.diffuse.shown(scales), Value::Color),
+            Some(LightVector::Specular) => each(light.specular.shown(scales), Value::Color),
             Some(LightVector::Position) => each(light.position, Value::Float),
             Some(LightVector::SpotDirection) => each(light.direction, Value::Float),
             None => vec![Value::Float(light.get(LightScalar::new(name).ok_or(GlError::InvalidEnum)?))],
@@ -452,7 +452,7 @@ impl Context {
             Some(Face::Back) => back,
             Some(Face::FrontAndBack) | None => return Err(GlError::InvalidEnum),
         };
-        let color = |which| Ok(each(material.color(which), Value::Color));
+        let color = |which| Ok(each(material.color(which, Scales::new(self.format)), Value::Color));
         match name {
             0x1200 => color(MaterialColor::Ambient),
             0x1201 => color(MaterialColor::Diffuse),

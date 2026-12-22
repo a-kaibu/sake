@@ -7,7 +7,7 @@ use crate::light::Scales;
 use crate::matrix::Matrix;
 use crate::names::Primitive;
 use crate::shape::corner::{Corner, inner};
-use crate::shine::Spot;
+use crate::shine::{Spot, unit};
 
 /// 頂点。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -73,8 +73,7 @@ impl Context {
         }
         let [x, y, z] = groups.current.normal;
         let [x, y, z, _] = camera.normals.apply([x, y, z, 0.0]);
-        let length = (x * x + y * y + z * z).sqrt();
-        let normal = if groups.enables.has(Cap::Normalize) && length > 0.0 { [x / length, y / length, z / length] } else { [x, y, z] };
+        let normal = if groups.enables.has(Cap::Normalize) { unit([x, y, z]).0 } else { [x, y, z] };
         let spot = Spot { eye, normal: if back { normal.map(|part| -part) } else { normal } };
         let [front, rear] = &groups.lighting.materials;
         let material = if back { rear } else { front };

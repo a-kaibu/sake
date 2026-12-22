@@ -20,7 +20,7 @@ mod tests;
 use crate::context::Context;
 use crate::enable::Cap;
 use crate::error::GlError;
-use crate::frame::Frame;
+use crate::frame::{Frame, indexed};
 use crate::names::{Compare, Primitive};
 use crate::shape::camera::{Camera, Vertex};
 use crate::shape::painter::Painter;
@@ -92,7 +92,8 @@ impl Context {
     /// ラスタの位置を、高さ `height` の面の、物の座標 `place` にする (glRasterPos)。
     ///
     /// # 契約
-    /// - 後: 色は今の頂点の色。見える範囲と切り取る面の内側なら窓の座標が変わり、外なら使えない位置になって座標は変わらない @test(raster_positions_go_through_the_matrices)
+    /// - 後: 見える範囲と切り取る面の内側なら、窓の座標と、0 から 1 に止めた頂点の色と、テクスチャの行列を掛けた座標と、目の座標の奥行きが変わる。外なら使えない位置に
+    ///   なるだけで、他は変わらない。今の色はどちらでも [`Context::settle_color`] の値になる @test(raster_positions_go_through_the_matrices) @test(sake::guests gldraw::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: ゲストの渡すどの座標でも
@@ -100,11 +101,16 @@ impl Context {
     pub fn move_raster(&mut self, place: [f32; 4], height: u32) {
         let camera = self.camera();
         let corner = self.vertex(&camera, place, Primitive::Points).corner;
-        let held = self.groups.current.raster;
-        let [_, _, _, w] = corner.clip;
-        let mut moved = if corner.seen() && w > 0.0 { held.moved(corner.clip, &self.groups.viewport, height) } else { held };
-        moved.valid = corner.seen() && w > 0.0;
-        (moved.color, moved.eye) = (corner.color, corner.eye);
-        self.groups.current.raster = moved;
+        self.settle_color();
+        let mut raster = self.groups.current.raster;
+        if corner.seen() {
+            raster = raster.moved(corner.clip, &self.groups.viewport, height);
+            raster.color = if indexed(self.format) { corner.color } else { corner.color.map(|part| part.clamp(0.0, 1.0)) };
+            raster.coords = self.matrices.texture.top().apply(self.groups.current.coords);
+            raster.eye = corner.eye;
+        } else {
+            raster.valid = false;
+        }
+        self.groups.current.raster = raster;
     }
 }

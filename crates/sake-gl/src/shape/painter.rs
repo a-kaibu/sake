@@ -7,7 +7,7 @@ use crate::frame::{Bounds, Frame, indexed};
 use crate::names::{Primitive, Shade};
 use crate::shape::camera::Vertex;
 use crate::shape::corner::Corner;
-use crate::shape::dot::{Disc, Square, inside};
+use crate::shape::dot::{Disc, Square};
 use crate::shape::fill::held;
 use crate::shape::grid::Window;
 use crate::shape::thread::Phase;
@@ -44,7 +44,7 @@ impl<'a> Painter<'a> {
     pub fn new(frame: &'a mut Frame, format: Format, groups: &'a Groups) -> Painter<'a> {
         let (wide, high) = frame.size();
         let visible = frame.bounds().within(groups.viewport.area);
-        Painter { pen: Pen::new(frame, groups), format, groups, window: Window::new(&groups.viewport), size: [wide, high], visible, counted: 0, phase: Phase::default() }
+        Painter { pen: Pen::new(frame, groups), format, groups, window: Window::new(&groups.viewport, high), size: [wide, high], visible, counted: 0, phase: Phase::default() }
     }
 
     /// 機能 `cap` が入っているか。
@@ -148,16 +148,13 @@ impl<'a> Painter<'a> {
     /// 点を描く。色は霧を掛けたもの。奥行きに `lift` を足す。
     ///
     /// # 契約
-    /// - 後: 窓の中の点だけ。GL_POINT_SMOOTH なら円、他は四角 @test(sake-gl shape::tests::points_are_squares_or_discs)
+    /// - 後: GL_POINT_SMOOTH なら円、他は四角 @test(sake-gl shape::tests::points_are_squares_or_discs)
     /// - 変える: self
     ///
     /// 篩型で絞らない: どの点でも
     #[flux_rs::spec(fn(&mut Self, &Corner, f32))]
     pub(super) fn point(&mut self, corner: &Corner, lift: f32) {
-        let (place, [_, _, z]) = (self.window.place(corner.clip), Window::divide(corner.clip));
-        if !inside(place, self.window.origin, self.window.size) {
-            return;
-        }
+        let [_, _, z] = Window::divide(corner.clip);
         let (distance, bounds, size) = (Distance::Window(self.window.depth(z) + lift), self.pen.bounds(), self.groups.point_size);
         let [red, green, blue, alpha] = corner.color;
         if self.has(Cap::PointSmooth) {
@@ -176,7 +173,7 @@ impl<'a> Painter<'a> {
         let [(red_bits, _), ..] = self.format.channels();
         let whole = red_bits == 8 && !indexed(self.format);
         let rounding = if whole || self.has(Cap::Fog) || self.has(Cap::Lighting) { Rounding::Image } else { Rounding::Nearest };
-        let Square { corner: [left, bottom], side } = Square::new(place, size, self.window.pivot());
+        let Square { corner: [left, bottom], side } = Square::new(self.window.spot(corner.clip), size);
         for y in held(bottom, bottom.saturating_add(side), bounds.bottom, bounds.top) {
             for x in held(left, left.saturating_add(side), bounds.left, bounds.right) {
                 self.pen.put(&Fragment { x, y, color: corner.color, distance, rounding });

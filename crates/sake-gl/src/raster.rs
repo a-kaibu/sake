@@ -3,7 +3,7 @@
 use crate::enable::Cap;
 use crate::number::narrow;
 use crate::shape::grid::Window;
-use crate::shape::smooth::{BIAS, Place};
+use crate::shape::smooth::BIAS;
 use crate::state::{Groups, Viewport};
 
 /// ラスタの位置と、そこでの色 (GL_CURRENT_BIT)。縦は面の上からの長さで持つので、面の高さが変わっても上からの所は同じ。
@@ -17,12 +17,14 @@ pub struct Raster {
     single: [f32; 4],
     /// 色 (番号の形式では初めの値が番号)。
     pub color: [f32; 4],
+    /// テクスチャの座標。
+    pub coords: [f32; 4],
     /// 目の座標の奥行き。
     pub eye: f32,
 }
 
 impl Raster {
-    /// 高さ `height` の面の、窓の座標 `window` と切り取りの w `clip` の位置。色は白。
+    /// 高さ `height` の面の、窓の座標 `window` と切り取りの w `clip` の位置。色は白、テクスチャの座標は原点。
     ///
     /// # 契約
     /// - 後: 同じ高さで読めば同じ座標 @test(positions_keep_their_distance_from_the_top)
@@ -32,7 +34,7 @@ impl Raster {
     #[flux_rs::spec(fn([f64; 3], f32, u32) -> Raster)]
     pub fn at([x, y, z]: [f64; 3], clip: f32, height: u32) -> Raster {
         let down = f64::from(height) - y;
-        Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], eye: 0.0 }
+        Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], coords: [0.0, 0.0, 0.0, 1.0], eye: 0.0 }
     }
 
     /// 切り取りの座標 `clip` の点へ動かした位置。`viewport` は高さ `height` の面の窓。
@@ -44,9 +46,9 @@ impl Raster {
     #[must_use]
     #[flux_rs::spec(fn(&Self, [f32; 4], &Viewport, u32) -> Raster)]
     pub fn moved(&self, clip: [f32; 4], viewport: &Viewport, height: u32) -> Raster {
-        let window = Window::new(viewport);
+        let window = Window::new(viewport, height);
         let ([x, y], [_, _, z], [_, _, _, w]) = (window.place(clip), Window::divide(clip), clip);
-        let (depth, seen) = (window.depth(z), Place::new(clip, viewport.area, height));
+        let (depth, seen) = (window.depth(z), window.biased(clip));
         Raster { valid: true, place: [x, f64::from(height) - y, f64::from(depth)], single: [seen.x - BIAS, (seen.y - BIAS) + 1.0 / 256.0, depth, w], ..*self }
     }
 

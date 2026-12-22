@@ -5,6 +5,7 @@ use sake_gl::component::Component;
 use sake_gl::context::Context;
 use sake_gl::error::GlError;
 use sake_gl::image::{Image, Packing, PixelFormat};
+use sake_gl::number::{index, word};
 
 use crate::end::End;
 use crate::guest::Va;
@@ -15,7 +16,7 @@ use crate::win::ctx::Ctx;
 
 use super::Opengl32;
 use super::commands::{Behind, Do, Run, current};
-use super::images::{bytes_of, place, write_part};
+use super::images::{Bits, bytes_of, place, write_bits};
 use super::paint::{Touch, checked, fitted, on_surface};
 use super::query::ask;
 
@@ -234,17 +235,15 @@ fn gl_get_polygon_stipple(ctx: &mut Ctx<'_, '_, Opengl32>, (out,): (Va,)) -> Res
     let Some((store, pattern)) = checked(ctx, |context| Ok((context.pack, context.groups.stipple))) else { return done };
     for (row, bits) in (0..).zip(pattern) {
         let piece = PATTERN.piece(&store, row, 0, 32);
-        let (mut bytes, stopped) = bytes_of(ctx, out, &piece, 1)?;
-        if let Some(reply) = stopped {
-            return Ok(reply);
-        }
+        let mut row = vec![Bits { value: 0, kept: u8::MAX }; index(word(piece.len))];
         for (x, at) in (0..32u8).zip(usize::from(piece.bit)..) {
-            if let Some(byte) = bytes.get_mut(at / 8) {
+            if let Some(Bits { value, kept }) = row.get_mut(at / 8) {
                 let mask = store.bit(at);
-                *byte = if bits >> (x & 31) & 1 == 0 { *byte & !mask } else { *byte | mask };
+                *kept &= !mask;
+                *value |= if bits >> (x & 31) & 1 == 0 { 0 } else { mask };
             }
         }
-        if let Some(reply) = write_part(ctx, place(out, &piece), &bytes, 1)? {
+        if let Some(reply) = write_bits(ctx, place(out, &piece), row)? {
             return Ok(reply);
         }
     }

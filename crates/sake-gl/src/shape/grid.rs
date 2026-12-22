@@ -1,7 +1,8 @@
 //! 窓の座標と、画素を決める格子 (1/256 画素)。kikizake の opengl の tie-*・persp-*、Windows 実機。
 
 use crate::number::{narrow, real, whole};
-use crate::state::Viewport;
+use crate::shape::smooth::{BIAS, Place};
+use crate::state::{Area, Viewport};
 
 /// 窓の座標を 1/256 画素で数えたもの。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -95,32 +96,39 @@ pub struct Window {
     pub origin: [f64; 2],
     /// 幅と高さ。
     pub size: [f64; 2],
+    /// 窓。
+    area: Area,
+    /// 面の高さ。
+    height: u32,
     /// 奥行きの倍率と、足す値。
     slope: [f32; 2],
 }
 
 impl Window {
-    /// 状態 `viewport` の窓。
+    /// 高さ `height` の面の、状態 `viewport` の窓。
     ///
     /// # 契約
     /// - 後: 窓の左下と大きさ、奥行きの範囲の半分と中央 @test(corners_land_on_the_grid)
+    ///
+    /// 篩型で絞らない: どの高さでも
     #[must_use]
-    pub fn new(viewport: &Viewport) -> Window {
+    #[flux_rs::spec(fn(&Viewport, u32) -> Window)]
+    pub fn new(viewport: &Viewport, height: u32) -> Window {
         let area = viewport.area;
         let [near, far] = viewport.depth.map(f64::from);
-        Window { origin: [f64::from(area.x), f64::from(area.y)], size: [f64::from(area.width), f64::from(area.height)], slope: [narrow((far - near) / 2.0), narrow(f64::midpoint(near, far))] }
+        Window { area, height, origin: [f64::from(area.x), f64::from(area.y)], size: [f64::from(area.width), f64::from(area.height)], slope: [narrow((far - near) / 2.0), narrow(f64::midpoint(near, far))] }
     }
 
     /// 切り取りの座標 `clip` を w で割った座標。
     ///
     /// # 契約
-    /// - 後: x・y・z に w の逆数を掛けた単精度の値 @test(corners_land_on_the_grid)
+    /// - 後: x・y・z に w の逆数を掛けた単精度の値。w が 0 なら 0 @test(corners_land_on_the_grid)
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
     #[flux_rs::spec(fn([f32; 4]) -> [f32; 3])]
     pub fn divide([x, y, z, w]: [f32; 4]) -> [f32; 3] {
-        let inverse = 1.0 / w;
+        let inverse = if w == 0.0 { 0.0 } else { 1.0 / w };
         [x * inverse, y * inverse, z * inverse]
     }
 
@@ -137,22 +145,30 @@ impl Window {
         [(f64::from(x) + 1.0) * width / 2.0 + left, (f64::from(y) + 1.0) * height / 2.0 + bottom]
     }
 
+    /// 切り取りの座標 `clip` の、窓の左上からの点。
+    ///
+    /// # 契約
+    /// - 後: [`Place::new`] の点 @test(corners_land_on_the_grid)
+    ///
+    /// 篩型で絞らない: どの座標でも
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, [f32; 4]) -> Place)]
+    pub fn biased(&self, clip: [f32; 4]) -> Place {
+        Place::new(clip, self.area, self.height)
+    }
+
     /// 切り取りの座標 `clip` の、格子の点。
     ///
     /// # 契約
-    /// - 後: 大きさの半分から 1/256 を引いた倍率を掛け、1/65536、1/256 の順に丸めて (ちょうど半分は偶数) 窓の中央に足した点 @test(corners_land_on_the_grid)
+    /// - 後: [`Window::biased`] の点を、1/256 画素で左からと下から数えたもの @test(corners_land_on_the_grid)
     ///
     /// 篩型で絞らない: どの座標でも
     #[must_use]
     #[flux_rs::spec(fn(&Self, [f32; 4]) -> Spot)]
     pub fn spot(&self, clip: [f32; 4]) -> Spot {
-        let ([x, y, _], [left, bottom], [width, height]) = (Window::divide(clip), self.origin, self.size);
-        let one = |at: f32, start: f64, size: f64| {
-            // 1/65536 に丸めてから 1/256 へ丸めるので、半分のすぐ隣は半分として扱う。
-            let turned = (f64::from(at) * (size * 128.0 - 1.0) * 65536.0).round() / 65536.0;
-            Sub(whole(start * 256.0 + size * 128.0).saturating_add(whole(turned.round_ties_even())))
-        };
-        Spot { x: one(x, left, width), y: one(y, bottom, height) }
+        let place = self.biased(clip);
+        let count = |at: f32| whole(f64::from(at - BIAS) * 256.0);
+        Spot { x: Sub(count(place.x)), y: Sub(i64::from(self.height).saturating_mul(256).saturating_sub(count(place.y))) }
     }
 
     /// w で割った奥行き `z` の、窓の奥行き。
@@ -167,19 +183,6 @@ impl Window {
         let [scale, center] = self.slope;
         z * scale + center
     }
-
-    /// 二つの画素のちょうど間の値が寄る点。
-    ///
-    /// # 契約
-    /// - 後: 窓の左から 3/4、下から 1/4 @test(corners_land_on_the_grid)
-    ///
-    /// 篩型で絞らない: どの窓でも
-    #[must_use]
-    #[flux_rs::spec(fn(&Self) -> [f64; 2])]
-    pub fn pivot(&self) -> [f64; 2] {
-        let ([left, bottom], [width, height]) = (self.origin, self.size);
-        [left + 0.75 * width, bottom + 0.25 * height]
-    }
 }
 
 #[cfg(kani)]
@@ -188,6 +191,7 @@ mod proofs;
 #[cfg(test)]
 mod tests {
     use super::{Spot, Sub, Window, divided, pixels};
+    use crate::shape::smooth::{BIAS, Place};
     use crate::state::{Area, Viewport};
 
     #[test]
@@ -204,11 +208,12 @@ mod tests {
 
     #[test]
     fn corners_land_on_the_grid() {
-        let window = Window::new(&Viewport { area: Area { x: 2, y: 4, width: 16, height: 8 }, depth: [0.0, 1.0] });
+        let window = Window::new(&Viewport { area: Area { x: 2, y: 4, width: 16, height: 8 }, depth: [0.0, 1.0] }, 20);
         assert_eq!(window.place([1.0, -1.0, 0.0, 2.0]), [14.0, 6.0]);
         // 端は 1/256 だけ内側。
         assert_eq!(window.spot([1.0, -1.0, 0.0, 1.0]), Spot { x: Sub(18 * 256 - 1), y: Sub(4 * 256 + 1) });
-        assert_eq!((window.depth(-1.0), window.depth(0.5), window.pivot()), (0.0, 0.75, [14.0, 6.0]));
-        assert_eq!(Window::divide([1.0, 2.0, 3.0, 4.0]), [0.25, 0.5, 0.75]);
+        assert_eq!(window.biased([1.0, -1.0, 0.0, 1.0]), Place { x: BIAS + 18.0 - 1.0 / 256.0, y: BIAS + 16.0 - 1.0 / 256.0 });
+        assert_eq!((window.depth(-1.0), window.depth(0.5)), (0.0, 0.75));
+        assert_eq!([4.0, 0.0].map(|w| Window::divide([1.0, 2.0, 3.0, w])), [[0.25, 0.5, 0.75], [0.0; 3]]);
     }
 }

@@ -7,6 +7,7 @@
  * - inside・none: glBegin と glEnd の間と、文脈の無いとき。
  * - deep.*: 奥行きがちょうど 1 の端から変わる線と三角形の、面の値。
  * - many.*: 頂点の多い形。
+ * - number.*: 範囲の外の色の番号の、ラスタの位置の番号。
  * - light・index: 乱数の光と材質での、ラスタの位置の色。乱数は同じ種の線形合同法で作る。
  */
 #include "glbits.h"
@@ -228,6 +229,7 @@ static void patterns(void) {
         glPolygonStipple(bytes);
         line("pattern", glGetError());
         glRecti(0, 0, WIDE, HIGH);
+        glFinish();
         dump("pattern.drawn", pixels, WIDE * 4, HIGH);
         glPixelStorei(0xD05, 4);
         wash(bytes, 128);
@@ -480,6 +482,35 @@ static void lights(DWORD rounds, BOOL is_index) {
     line("light.error", glGetError());
 }
 
+/* 番号の形式の、範囲の外の番号。光の無いときと、材質の番号のとき。 */
+static void numbers(void) {
+    static const float values[] = {0.0f, 7.25f, 254.75f, 255.0f, 255.5f, 256.0f, 300.7f, 1000.25f, 1e10f, -0.25f, -1.0f, -9.43f, -256.0f, -300.25f, -1e10f};
+    DWORD i;
+    for (i = 0; i < sizeof values / sizeof values[0]; i++) {
+        float index;
+        float indexes[4] = {values[i], 0.0f, 2e10f, 0.0f};
+        glIndexf(values[i]);
+        glDisable(0xB50);
+        glRasterPos2i(1, 1);
+        glGetFloatv(0xB05, &index);
+        put("number.current");
+        words(&index, 1);
+        glMaterialfv(0x408, 0x1603, indexes);
+        glEnable(0xB50);
+        glDisable(0x4000);
+        glRasterPos2i(1, 1);
+        glGetFloatv(0xB05, &index);
+        words(&index, 1);
+        indexes[2] = 100.0f;
+        glMaterialfv(0x408, 0x1603, indexes);
+        glRasterPos2i(1, 1);
+        glGetFloatv(0xB05, &index);
+        words(&index, 1);
+        put("\r\n");
+    }
+    line("number.error", glGetError());
+}
+
 static HDC start(int bits, int format) {
     PIXELFORMATDESCRIPTOR want;
     HBITMAP bitmap;
@@ -515,6 +546,7 @@ void entry(void) {
     start(32, 2);
     deep();
     start(8, 29);
+    numbers();
     lights(80, TRUE);
     wglMakeCurrent(NULL, NULL);
     put("gldraw: exit\r\n");

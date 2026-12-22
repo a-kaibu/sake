@@ -7,7 +7,7 @@ use crate::enable::{Cap, Mask};
 use crate::error::GlError;
 use crate::fog::FogScalar;
 use crate::format::STENCIL_BITS;
-use crate::light::{LightScalar, MaterialValue, Scales, Shininess, Tracked};
+use crate::light::{Glow, LightScalar, MaterialValue, Shininess, Tracked};
 use crate::matrix::{Matrix, Planes};
 use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, MatrixMode, PolygonMode, Primitive, Shade, Side, SourceFactor, StencilOp, Winding, gl_enum};
 use crate::number::narrow;
@@ -471,7 +471,7 @@ impl Context {
             Command::LightModel(name, value) => match name {
                 LOCAL_VIEWER => groups.lighting.local_viewer = value.first() != 0.0,
                 TWO_SIDE => groups.lighting.two_sided = value.first() != 0.0,
-                SCENE_AMBIENT => groups.lighting.scene = Scales::new(self.format).round_trip(value.many()?),
+                SCENE_AMBIENT => groups.lighting.scene = Glow::new(value.many()?),
                 _ => return Err(GlError::InvalidEnum),
             },
             Command::Material(face, name, value) => self.set_material(face, name, value)?,
@@ -559,15 +559,14 @@ impl Context {
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32, Given) -> Result<(), GlError>)]
     fn set_light(&mut self, light: u32, name: u32, value: Given) -> Result<(), GlError> {
-        let scales = Scales::new(self.format);
         let (index, mut next) = known(self.groups.lighting.numbered(light))?;
         if let Some(vector) = LightVector::new(name) {
             let values = value.many()?;
             let [x, y, z, _] = values;
             match vector {
-                LightVector::Ambient => next.ambient = scales.round_trip(values),
-                LightVector::Diffuse => next.diffuse = scales.round_trip(values),
-                LightVector::Specular => next.specular = scales.round_trip(values),
+                LightVector::Ambient => next.ambient = Glow::new(values),
+                LightVector::Diffuse => next.diffuse = Glow::new(values),
+                LightVector::Specular => next.specular = Glow::new(values),
                 LightVector::Position => next.place(values, &self.matrices.modelview.top()),
                 LightVector::SpotDirection => next.aim([x, y, z], &self.matrices.modelview.inverse_transposed()),
             }
@@ -602,7 +601,7 @@ impl Context {
         };
         let face = known(Face::new(face))?;
         let tracking = self.groups.enables.has(Cap::ColorMaterial);
-        self.groups.lighting.set_material(face, value, tracking, Scales::new(self.format));
+        self.groups.lighting.set_material(face, value, tracking);
         Ok(())
     }
 
@@ -614,7 +613,7 @@ impl Context {
     fn track_color(&mut self) {
         let Current { color, .. } = self.groups.current;
         if self.groups.enables.has(Cap::ColorMaterial) {
-            self.groups.lighting.track(color, Scales::new(self.format));
+            self.groups.lighting.track(color);
         }
     }
 }
@@ -624,6 +623,7 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
+    use crate::light::Glow;
     use super::{Command, Given, Shape};
     use crate::context::Context;
     use crate::error::GlError;
@@ -681,7 +681,7 @@ mod tests {
         }
         now.apply(&Command::Light(0x4001, 0x1206, Given::Many([45.0, 9.0, 9.0, 9.0]))).unwrap();
         let light = now.groups.lighting.lights[1];
-        assert_eq!([light.ambient, light.diffuse, light.specular, light.position], [[0.0, 0.0, 2.0, 1.0]; 4]);
+        assert_eq!((light.ambient, light.diffuse, light.specular, light.position), (Glow::new([0.0, 0.0, 2.0, 1.0]), Glow::new([0.0, 0.0, 2.0, 1.0]), Glow::new([0.0, 0.0, 2.0, 1.0]), [0.0, 0.0, 2.0, 1.0]));
         assert_eq!((light.direction, light.cutoff), ([0.0, 0.0, 2.0], 45.0));
         for name in [0x1200, 0x1602, 0x1603] {
             assert_eq!(now.apply(&Command::Material(0x405, name, Given::One(1.0))), Err(GlError::InvalidEnum));
