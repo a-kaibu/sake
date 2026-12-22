@@ -6,11 +6,8 @@
 use proptest::prelude::*;
 use sake_meter::{BlockExit, Fallback, Frame, Phase};
 use sake_meter::recorder::{Clock, NoAllocs, Recorder};
-use sake_wasm::TargetProfile;
-use sake_wasm::dispatch::{Limits, Translator};
-use sake_wasmi::Wasmi;
 
-use super::harness::{Jit, case};
+use super::harness::{case, tiered};
 
 /// 読むたびに 1 進む時計。
 struct Ticks(u64);
@@ -22,15 +19,10 @@ impl Clock for Ticks {
     }
 }
 
-/// 冷たい入口を一度参照実行器で走らせ、二度走ったブロックを最適化の段へ上げる統括 (全ての段に届く)。
-fn tiered() -> Jit {
-    Translator::new(Wasmi::new().unwrap(), TargetProfile { block_limit: sake_cpu::exec::BlockLimit::MAX, tiering: sake_wasm::Tiering::After(2), translate_after: 1, batch_after: 1 }, Limits::DEFAULT)
-}
-
 /// 同じ場合を計測せずと計測して `rounds` 回ずつ走らせ、毎回同じであることと、計測器が数えた命令の数が
 /// 実行した命令の数であることを確かめる。計測器の段の名前の集まりを返す。
 fn compare(seed: u64, count: usize, rewrite: bool, rounds: usize) -> Result<Vec<String>, String> {
-    let (mut plain, mut metered) = (tiered(), tiered());
+    let (mut plain, mut metered) = (tiered(2, 1), tiered(2, 1));
     let mut recorder = Recorder::new(Ticks(0), NoAllocs, None);
     let mut steps = 0u64;
     for round in 0..rounds {

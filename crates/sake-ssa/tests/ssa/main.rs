@@ -52,6 +52,8 @@ mod rewrite;
 #[cfg(test)]
 mod smt;
 #[cfg(test)]
+mod string;
+#[cfg(test)]
 mod support;
 #[cfg(test)]
 mod x87;

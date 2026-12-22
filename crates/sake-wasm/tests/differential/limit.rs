@@ -4,6 +4,7 @@
 use sake_cpu::exec::BlockLimit;
 use sake_wasm::dispatch::{Limits, Translator};
 use sake_wasm::{TargetProfile, Tiering};
+use sake_wasm::region::Regions;
 use sake_wasmi::Wasmi;
 
 use super::harness::{CODE, Jit, case, compare_case, program, same_for};
@@ -15,7 +16,7 @@ const COUNTS: [u16; 5] = [1, 8, 16, 32, 64];
 fn profiles(limit: BlockLimit) -> [TargetProfile; 4] {
     [
         TargetProfile { block_limit: limit, ..TargetProfile::BASELINE },
-        TargetProfile { block_limit: limit, tiering: Tiering::After(1), translate_after: 0, batch_after: 0 },
+        TargetProfile { block_limit: limit, tiering: Tiering::After(1), translate_after: 0, batch_after: 0, regions: sake_wasm::region::Regions::Joined },
         TargetProfile { block_limit: limit, ..TargetProfile::OPTIMIZED_AT_ONCE },
         TargetProfile { block_limit: limit, ..TargetProfile::OPTIMIZING },
     ]
@@ -37,7 +38,8 @@ fn every_block_limit_holds_in_every_tier() {
     let instructions = 97u32;
     for count in COUNTS {
         let limit = BlockLimit::new(usize::from(count)).unwrap();
-        for profile in profiles(limit) {
+        // 区切りをブロックごとに数えるので、領域にまとめない。
+        for profile in profiles(limit).map(|profile| TargetProfile { regions: Regions::Single, ..profile }) {
             let (ram, cpu) = program(&code);
             let mut translator: Jit = Translator::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT);
             // 冷たい回・baseline の回・最適化の段の回の全てを通るだけ周回する。

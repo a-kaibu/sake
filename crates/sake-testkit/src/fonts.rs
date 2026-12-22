@@ -14,6 +14,14 @@ pub const MACHINE_FONTS: [(&str, [u8; 32]); 2] = [
     ]),
 ];
 
+/// 機械のフォント `name` の中身。
+///
+/// # Errors
+/// [`machine_fonts`] の失敗か、[`MACHINE_FONTS`] に無い名前なら、その文。
+pub fn machine_font(name: &str) -> Result<Vec<u8>, String> {
+    machine_fonts()?.into_iter().find(|font| font.0 == name).map(|(_, bytes)| bytes).ok_or_else(|| format!("{name} は機械のフォントでない"))
+}
+
 /// 機械のフォントのファイルを target/fonts から読む (名前と中身、[`MACHINE_FONTS`] の順)。
 ///
 /// # Errors

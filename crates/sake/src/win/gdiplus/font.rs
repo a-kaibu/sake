@@ -4,7 +4,7 @@
 //! (Windows は空けたメモリを読む)。
 
 pub(super) mod add;
-mod cells;
+pub(super) mod cells;
 pub(super) mod collection;
 pub(super) mod family;
 mod logfont;
@@ -18,6 +18,7 @@ use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::GdiplusCase;
 use crate::win::ctx::Ctx;
+use crate::win::gdi32::text::sysface::Face;
 use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::font::cells::Cells;
 use crate::win::gdiplus::font::collection::give_handle;
@@ -49,6 +50,16 @@ pub static APIS: [Api; 13] = [
 const DISPLAY: u32 = 1;
 /// 単位の番号の最大 (UnitMillimeter)。
 const LAST_UNIT: u32 = 6;
+/// 太字の書式 (FontStyleBold)。
+const BOLD: u32 = 1;
+/// 斜体の書式 (FontStyleItalic)。
+const ITALIC: u32 = 2;
+/// fsSelection の ITALIC。
+const ITALIC_FACE: u16 = 1;
+/// fsSelection の BOLD。
+const BOLD_FACE: u16 = 0x20;
+/// 太らせる面の太さ (OS/2 の usWeightClass)。
+const PLAIN_WEIGHTS: std::ops::RangeInclusive<u16> = 350..=500;
 
 /// フォント。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,6 +94,35 @@ impl Font {
     /// - 後: [`Unit::per_inch`] の数 @test(sake::guests gdipfont::the_default_host_matches_windows)
     fn per_inch(&self) -> Option<Real> {
         Unit::of(self.unit).and_then(Unit::per_inch)
+    }
+
+    /// 長さ 1 の画素の数が `dots` の描く先の、長さの単位での em の大きさ。
+    ///
+    /// # 契約
+    /// - 後: World と Pixel の単位は描く先によらない @test(sake::guests gdipfont::the_default_host_matches_windows) @test(sake::guests gdipsize::the_default_host_matches_windows)
+    pub(super) fn sized(&self, dots: Real) -> Real {
+        self.per_inch().map_or(self.size, |per_inch| self.size * (DOTS / per_inch / dots))
+    }
+
+    /// 族のポインタ。
+    ///
+    /// # 契約
+    /// - 後: 作ったときの族
+    ///
+    /// 篩型で絞らない: ポインタは渡した値でどの値でも
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(super) const fn owner(&self) -> u32 {
+        self.family
+    }
+
+    /// 面 `face` の字を太らせるか。
+    ///
+    /// # 契約
+    /// - 後: 書式が太字で、面が普通の太さなら真。斜体の面は、書式も斜体のときだけ @test(sake::guests gdipmeas::the_default_host_matches_windows)
+    pub(super) fn emboldens(&self, face: &Face) -> bool {
+        let selection = face.outline.selection;
+        let slanted = selection & ITALIC_FACE == 0 || self.style & ITALIC != 0;
+        self.style & BOLD != 0 && selection & BOLD_FACE == 0 && slanted && PLAIN_WEIGHTS.contains(&face.weight)
     }
 }
 
@@ -216,14 +256,13 @@ fn get_font_height(ctx: &mut Ctx<'_, '_, Gdiplus>, (font, graphics, out): (u32, 
         Ok(found) => found,
         Err(status) => return Ok(status.reply()),
     };
-    let size = match font.per_inch() {
-        None => font.size,
-        Some(per_inch) => {
-            let Ok(graphics) = objects::held_object::<Graphics>(ctx, API, graphics)? else { return Err(unsupported(API, GdiplusCase::NullGraphics)) };
-            font.size * (DOTS / per_inch / graphics.page.dots())
-        }
+    let dots = if font.per_inch().is_none() {
+        Real::ONE
+    } else {
+        let Ok(graphics) = objects::held_object::<Graphics>(ctx, API, graphics)? else { return Err(unsupported(API, GdiplusCase::NullGraphics)) };
+        graphics.page.dots()
     };
-    give_handle(ctx, cells.height(size).bits(), out)
+    give_handle(ctx, cells.height(font.sized(dots)).bits(), out)
 }
 
 /// `GdipGetFontHeightGivenDPI(フォント, 一インチの画素の数, 出力先)`。

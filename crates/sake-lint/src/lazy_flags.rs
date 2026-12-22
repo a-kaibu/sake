@@ -15,12 +15,13 @@ use syn::visit::Visit;
 use crate::{Repo, Report, Rule};
 
 /// EFLAGS の欄を名指してよい関数 (ファイル, 関数, 欄へ書くか)。
-const OWNERS: [(&str, &str, bool); 9] = [
+const OWNERS: [(&str, &str, bool); 10] = [
     ("crates/sake-wasm/src/abi.rs", "encode", true),
     ("crates/sake-wasm/src/abi.rs", "decode", false),
     ("crates/sake-wasm/src/tier.rs", "input_offset", false),
     ("crates/sake-wasm/src/tier/lazy.rs", "store_flags", true),
     ("crates/sake-wasm/src/tier/lazy.rs", "store_loop_flags", true),
+    ("crates/sake-wasm/src/tier/region.rs", "store_carried_flags", true),
     ("crates/sake-wasm/src/chain.rs", "materialize", true),
     ("crates/sake-wasm/src/chain.rs", "warm_body", true),
     ("crates/sake-wasm/src/emit.rs", "module", true),

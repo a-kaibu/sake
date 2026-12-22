@@ -114,6 +114,7 @@ proofs-vtables	意味
 query-scan	意味	
 quiet-ended	意味	
 real-only	番人	GDI+ と Direct2D の数の型 Real。規則は real.rs の外で f32・f64 の四則に戻すことを止める
+region-one-exit	意味	
 replay-complete	意味	
 required-lints	方針	コンパイラと clippy の禁止を緩めない
 rewrites-proved	意味	
