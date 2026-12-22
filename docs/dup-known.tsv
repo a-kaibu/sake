@@ -31,3 +31,4 @@ exact	crates/sake-wasm/src/wide/arm64.rs#Arm64::decode crates/sake-wasm/src/wide
 exact	crates/sake-wasm/tests/differential/wide_run.rs#X64::run crates/sake-wasm/tests/differential/wide_run_arm64.rs#Arm64::run	trait Subject の約束の関数を、その CPU の参照実行器の run へ渡す二行だけが同じ。呼ぶ関数も型も別。意図した写し
 shaped	crates/sake-wasm/tests/differential/wide.rs#an_x64_loop_runs_many_rounds_in_one_call crates/sake-wasm/tests/differential/wide_arm64.rs#an_arm64_loop_runs_many_rounds_in_one_call	module を作って照合する手順は wide_module に抽出済み。残りは CPU ごとの周のプログラムの表と、それを回す骨格。意図した写し
 shaped	crates/sake-wasm/tests/differential/wide_run.rs#x64_blocks_chain_without_returning_to_the_host crates/sake-wasm/tests/differential/wide_run_arm64.rs#arm64_blocks_chain_without_returning_to_the_host	統括と参照を動かして照合する手順は wide_pair に抽出済み。残りは CPU ごとのプログラムと期待する数。意図した写し
+exact	crates/sake-arm64/src/exec.rs#Cpu::interpret crates/sake-x64/src/exec.rs#Cpu::interpret	CPU の型ごとに、自分の crate の参照実行器 run を呼ぶだけの入口。孤児の規則で実装は CPU の crate に一つずつ要る

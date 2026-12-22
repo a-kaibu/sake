@@ -8,7 +8,8 @@ use std::process::ExitCode;
 use sake_host_native::NativeHost;
 use sake_mac::end::End;
 use sake_mac::home;
-use sake_mac::run::{self, Options, Reference};
+use sake::run::Reference;
+use sake_mac::run::{self, Options};
 use sake_mac::stack::Contents;
 
 use crate::{NOT_EXITED, USAGE, read};
