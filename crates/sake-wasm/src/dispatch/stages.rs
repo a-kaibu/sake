@@ -4,12 +4,13 @@
 use sake_cpu::Cpu;
 use sake_cpu::exec::{BlockLimit, Bus, Decoded, Gate, Ran, completed, decode_at, step_decoded};
 use sake_meter::{Frame, Meter, Phase};
+use sake_ssa::lift::{Extent, Reach};
 
 use super::{Backing, Coverage, Fallback, Stats};
 use crate::compiler::{Compiler, Error};
 use crate::emit::TargetProfile;
 use crate::head::{Head, Imports};
-use crate::translate::{Block, ends_block, translate};
+use crate::translate::{Block, translate};
 
 /// ブロックの module の頭: baseline のブロック (全ての演算の import) と最適化の段のブロック (メモリの
 /// 読み書きの import だけ)。
@@ -113,12 +114,12 @@ pub(super) struct Bounds {
     pub(super) why: Fallback,
 }
 
-/// 参照実行器で、翻訳するときと同じ区切り (制御を移す命令、境界の手前、`bounds` の命令の数) まで実行する。
+/// 参照実行器で、最適化の段のブロックと同じ区切り ([`Extent`]、境界の手前、`bounds` の命令の数) まで実行する。
 /// 止まったなら、その結果。
 ///
 /// # 契約
 /// - 拒む: 区切りまで止まらなければ `None`
-/// - 後: 参照実行器で、翻訳するときと同じ区切り (制御を移す命令、境界の手前、`limit` 個、実行量) まで実行し、落ちた理由 `why` を一つ数える。止まったならその結果。その間は計測器の参照実行器の枠に入る
+/// - 後: 参照実行器で、最適化の段のブロックと同じ区切り (分岐の後、持ち上げない命令の手前、境界の手前、`limit` 個、実行量) まで実行し (最初の命令を持ち上げないなら、それだけを実行する)、落ちた理由 `why` を一つ数える。止まったならその結果。その間は計測器の参照実行器の枠に入る @test(cold_runs_enter_only_where_translated_blocks_start)
 /// - 変える: bus, coverage, cpu.fpu, cpu.regs, meter, stats.fallbacks, stats.interpreted, steps, cpu.sse
 ///
 /// 篩型で絞らない: 整数はどの値でも (実行の制御を動かすだけ)
@@ -128,15 +129,19 @@ pub(super) fn interpret_block<B: Bus, R: Meter + ?Sized>(cpu: &mut Cpu, bus: &mu
     stats.fallbacks.add(why);
     let open = meter.enter(Frame::Fallback(why));
     let mut done = 0usize;
+    let mut extent = Extent::default();
     let stopped = loop {
         // 区切りを調べた解読をそのまま実行する (同じ命令を二度読んで解読しない)。
         let decoded = decode_at(bus, cpu.eip);
-        let ends = decoded.inst().is_ok_and(|inst| ends_block(inst.op));
+        let reach = decoded.inst().map_or(Reach::Inside, |inst| extent.take(inst.op));
+        if done > 0 && matches!(reach, Reach::Before(_)) {
+            break None;
+        }
         if let Some(ran) = interpret_one(cpu, bus, decoded, steps, stats, coverage, meter) {
             break Some(ran);
         }
         done = done.saturating_add(1);
-        if ends || limit.reached(done) || *steps >= budget || gate.is_some_and(|gate| gate.contains(cpu.eip)) {
+        if reach != Reach::Inside || limit.reached(done) || *steps >= budget || gate.is_some_and(|gate| gate.contains(cpu.eip)) {
             break None;
         }
     };

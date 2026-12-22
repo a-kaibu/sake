@@ -50,6 +50,7 @@ FlsAlloc@4
 FlsFree@4
 FlsGetValue@4
 FlsSetValue@8
+FlushFileBuffers@4
 FlushInstructionCache@12
 FlushViewOfFile@8
 FormatMessageA@28
@@ -181,6 +182,7 @@ LocalLock@4
 LocalReAlloc@12
 LocalSize@4
 LocalUnlock@4
+LockFile@20
 LockResource@4
 MapViewOfFile@20
 MapViewOfFileEx@24
@@ -234,6 +236,7 @@ TlsGetValue@4
 TlsSetValue@8
 TryEnterCriticalSection@4
 UnhandledExceptionFilter@4
+UnlockFile@20
 UnmapViewOfFile@4
 VerSetConditionMask@16
 VerifyVersionInfoW@16

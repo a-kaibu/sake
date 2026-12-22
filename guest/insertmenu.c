@@ -171,7 +171,7 @@ void entry(void) {
     line("class.ok", RegisterClassA(&wc) != 0);
     window = CreateWindowExA(0, "SakeInsert", "window", WS_NSCRIPTER, 0, 0, 320, 240, NULL, LoadMenuA(instance, "SAKEINS"), instance, NULL);
     line("window.ok", window != NULL);
-    /* sake の試験だけが使う手順: メニューの行そのものへ差し込む (並べ方を測っていないので sake は扱わない)。 */
+    /* sake の試験だけが使う手順: メニューの行そのものへ差し込む (Windows の答えは guest/formbar.c が測る)。 */
     if (mode == 'b') {
         insert("bar", GetMenu(window), 0, TRUE, 9, "Bar", 3);
         ExitProcess(46);

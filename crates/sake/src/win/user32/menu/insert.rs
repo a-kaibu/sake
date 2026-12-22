@@ -9,6 +9,8 @@
 //!   FALSE と ERROR_INVALID_PARAMETER、メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。
 //! - MIIM_ID | MIIM_TYPE | MIIM_DATA も同じ名前の項目を足し、項目のデータを覚える。MIIM_TYPE と MFT_SEPARATOR は灰色で選べない
 //!   番号 0 の区切り (GetMenuState 0x803) を足す。システムメニューにも足せる (guest/sysmenuthick.golden、113f の体験版)。
+//! - 全ての欄 (0x3F。VCL の TMenuItem の形) は、番号・データ・状態 (灰色・選べない・印)・ラジオの印の種類・サブメニューの項目を足す。
+//!   サブメニューの項目にも番号が残り、MF_BYCOMMAND で見つかる。区切りの名前は捨て、番号は残る (guest/formmenu.golden)。
 //! - GetMenuStringA は項目 (番号か位置、ポップアップの項目も) の名前を ANSI にして、入れ物の大きさ - 1 バイトまでと NUL を
 //!   書き、書いた名前のバイトの数を返す (大きさ 1 は NUL だけで 0)。大きさ 0 なら何も書かずに名前の長さを返す (入れ物が
 //!   NULL でも)。無い番号と範囲の外の位置は入れ物の初めに NUL を書いて 0 と ERROR_MENU_ITEM_NOT_FOUND。他は最後のエラーを
@@ -47,6 +49,10 @@ const MIIM_ID_TYPE: u32 = 0x0002 | 0x0010;
 const MIIM_ID_TYPE_DATA: u32 = MIIM_ID_TYPE | 0x0020;
 /// MENUITEMINFOA の fMask の MIIM_TYPE だけ (113f の体験版の区切り)。
 pub(super) const MIIM_TYPE: u32 = 0x0010;
+/// MENUITEMINFOA の fMask の MIIM_STATE | MIIM_ID | MIIM_SUBMENU | MIIM_CHECKMARKS | MIIM_TYPE | MIIM_DATA (VCL の TMenuItem の形)。
+const MIIM_ALL: u32 = 0x003F;
+/// MENUITEMINFOA の fType の MFT_RADIOCHECK。
+const MFT_RADIOCHECK: u32 = 0x0200;
 /// MENUITEMINFOA の fType の MFT_STRING。
 pub(super) const MFT_STRING: u32 = 0;
 /// MENUITEMINFOA の fType の MFT_SEPARATOR。
@@ -97,6 +103,45 @@ pub(in crate::win::user32) enum Shape {
     },
     /// 区切り (MIIM_TYPE と MFT_SEPARATOR。番号は 0)。
     Separator,
+    /// 全ての欄 ([`MIIM_ALL`]) の、名前と番号とデータの項目 (サブメニューがあってもよい)。
+    Full(Marks),
+    /// 全ての欄 ([`MIIM_ALL`]) の区切り。番号とデータは残り、名前は捨てる。
+    FullSeparator,
+}
+
+/// 全ての欄で足す項目の印 (fState と、fType の MFT_RADIOCHECK)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) struct Marks {
+    /// 印 (MFS_CHECKED)。
+    pub checked: bool,
+    /// 灰色 (MF_GRAYED)。
+    pub grayed: bool,
+    /// 選べない (MF_DISABLED)。
+    pub disabled: bool,
+    /// ラジオの印の種類 (MFT_RADIOCHECK)。
+    pub radio: bool,
+}
+
+/// 全ての欄 ([`MIIM_ALL`]) の MENUITEMINFOA の、fType `kind`・fState `state`・サブメニューの有無 `popup` の足す項目の形。
+///
+/// # 契約
+/// - 拒む: MFT_STRING・MFT_RADIOCHECK・MFT_SEPARATOR の他の種類、0・1・2・3・8 の他の状態、状態かサブメニューのある区切りは `Err` (測っていない) @kani(user_full_menu_item_shape)
+/// - 後: 状態の印の名前の項目か、区切り (guest/formmenu.golden) @test(sake::guests formmenu::the_default_host_matches_windows) @kani(user_full_menu_item_shape)
+///
+/// 篩型で絞らない: 種類と状態はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, u32, bool) -> Result<Shape, User32Case>)]
+pub(in crate::win::user32) const fn full_shape(kind: u32, state: u32, popup: bool) -> Result<Shape, User32Case> {
+    let radio = match kind {
+        MFT_STRING => false,
+        MFT_RADIOCHECK => true,
+        MFT_SEPARATOR if state == 0 && !popup => return Ok(Shape::FullSeparator),
+        MFT_SEPARATOR => return Err(User32Case::OtherMenuState),
+        _ => return Err(User32Case::OtherMenuType),
+    };
+    match state {
+        0..=3 | 8 => Ok(Shape::Full(Marks { checked: state & 8 != 0, grayed: state & 1 != 0, disabled: state & 2 != 0, radio })),
+        _ => Err(User32Case::OtherMenuState),
+    }
 }
 
 /// MENUITEMINFOA の fMask `mask`・fType `kind`・dwItemData `data` の足す項目の形。
@@ -118,8 +163,8 @@ pub(in crate::win::user32) const fn info_shape(mask: u32, kind: u32, data: u32) 
 }
 
 /// # 契約
-/// - 拒む: 読めない MENUITEMINFOA、大きさの誤りとメニューでないハンドルの組、[`info_shape`] の拒む欄・種類・データ、16 ビットを超える番号、NULL・読めない・長すぎる名前、932 で CP932 として正しくない名前、メニューの行そのものへ差し込むこと、kome の失敗なら `End`
-/// - 後: 番号の項目の前 (無い番号なら渡したメニューの最後)、位置の前 (範囲の外なら最後) に、名前 (cch は見ない) と番号 (と MIIM_DATA のデータ) の項目か、灰色で選べない番号 0 の区切りを足して TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests insertmenu::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows)
+/// - 拒む: 読めない MENUITEMINFOA、大きさの誤りとメニューでないハンドルの組、[`info_shape`] と [`full_shape`] の拒む欄・種類・状態、印のビットマップ、メニューでないサブメニュー、足す先を中に持つサブメニュー、16 ビットを超える番号、NULL・読めない・長すぎる名前、932 で CP932 として正しくない名前、kome の失敗なら `End`
+/// - 後: 番号の項目の前 (無い番号なら渡したメニューの最後)、位置の前 (範囲の外なら最後) に、名前 (cch は見ない) と番号 (と MIIM_DATA のデータ) の項目か、灰色で選べない番号 0 の区切りか、全ての欄 ([`MIIM_ALL`]) の [`full_shape`] の項目を足して TRUE (最後のエラーは変えない)。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests insertmenu::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formmenu::the_default_host_matches_windows) @test(sake::guests formbar::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むか最後のエラーを書く途中で止まる。メニューは変えない
 ///
@@ -127,7 +172,7 @@ pub(in crate::win::user32) const fn info_shape(mask: u32, kind: u32, data: u32) 
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, info): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "InsertMenuItemA";
-    let Ok([size, mask, kind, _, id, _, _, _, data, name, _]) = abi::read_value::<[u32; INFO_WORDS]>(ctx.core().process, ctx.env(), Va::new(info)).or_fault()? else {
+    let Ok([size, mask, kind, state, id, submenu, checked, unchecked, data, name, _]) = abi::read_value::<[u32; INFO_WORDS]>(ctx.core().process, ctx.env(), Va::new(info)).or_fault()? else {
         return Err(unsupported(API, User32Case::UnreadableMenuItemInfo));
     };
     if let Some(reply) = crate::win::user32::menu::state::refuse_size(ctx, API, menu, size)? {
@@ -136,25 +181,43 @@ fn insert_menu_item_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, by_position, inf
     if ctx.dll().menus.get(menu).is_none() {
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
-    let shape = info_shape(mask, kind, data).map_err(|case| unsupported(API, case))?;
+    let shape = if mask == MIIM_ALL {
+        if (checked, unchecked) != (0, 0) {
+            return Err(unsupported(API, User32Case::MenuMarkBitmaps));
+        }
+        if submenu != 0 && ctx.dll().menus.get(submenu).is_none() {
+            return Err(unsupported(API, User32Case::AppendedPopupNotMenu));
+        }
+        full_shape(kind, state, submenu != 0)
+    } else {
+        info_shape(mask, kind, data)
+    }
+    .map_err(|case| unsupported(API, case))?;
     let (owner, index) = if by_position == FALSE {
         let wanted = u16::try_from(item).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
         ctx.dll().menus.find_command(menu, wanted).ok().flatten().unwrap_or((menu, usize::MAX))
     } else {
         (menu, usize::try_from(item).unwrap_or(usize::MAX))
     };
-    if is_bar(ctx, owner) {
-        return Err(unsupported(API, User32Case::InsertIntoMenuBar));
-    }
     let entry = match shape {
         Shape::Text { data } => {
             let id = u16::try_from(id).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
             let text = item_name(ctx, API, name)?;
-            Item { checked: false, grayed: false, disabled: false, target: Target::Command(id), text, picture: false, data, measured: false }
+            Item { checked: false, grayed: false, disabled: false, target: Target::Command(id), text, picture: false, data, radio: false, measured: false }
         }
-        Shape::Separator => Item { checked: false, grayed: true, disabled: true, target: Target::Separator(0), text: Vec::new(), picture: false, data: 0, measured: false },
+        Shape::Full(marks) => {
+            let number = u16::try_from(id).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
+            let target = if submenu == 0 { Target::Command(number) } else { Target::Linked { id: number, sub: submenu, separator: false } };
+            let text = item_name(ctx, API, name)?;
+            Item { checked: marks.checked, grayed: marks.grayed, disabled: marks.disabled, target, text, picture: false, data, radio: marks.radio, measured: false }
+        }
+        Shape::FullSeparator => {
+            let number = u16::try_from(id).map_err(|_| unsupported(API, User32Case::IndexOver16Bits))?;
+            Item { checked: false, grayed: true, disabled: true, target: Target::Separator(number), text: Vec::new(), picture: false, data, radio: false, measured: false }
+        }
+        Shape::Separator => Item { checked: false, grayed: true, disabled: true, target: Target::Separator(0), text: Vec::new(), picture: false, data: 0, radio: false, measured: false },
     };
-    ctx.dll_mut().menus.insert_item(owner, index, entry).ok_or(unsupported(API, User32Case::DestroyedMenu))?;
+    ctx.dll_mut().menus.insert_item(owner, index, entry).map_err(|case| unsupported(API, case))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -300,9 +363,9 @@ pub(in crate::win::user32) fn new_item(ctx: &mut Ctx<'_, '_, User>, api: &'stati
     };
     let number = || u16::try_from(id).map_err(|_| unsupported(api, User32Case::IndexOver16Bits));
     Ok(match kind {
-        Appended::Text { grayed, checked } => Item { checked, grayed, disabled: false, target: Target::Command(number()?), text, picture: false, data: 0, measured: false },
-        Appended::Separator => Item { checked: false, grayed: true, disabled: true, target: Target::Separator(number()?), text, picture: false, data: 0, measured: false },
-        Appended::Popup if ctx.dll().menus.get(id).is_some() => Item { checked: false, grayed: false, disabled: false, target: Target::Popup(id), text, picture: false, data: 0, measured: false },
+        Appended::Text { grayed, checked } => Item { checked, grayed, disabled: false, target: Target::Command(number()?), text, picture: false, data: 0, radio: false, measured: false },
+        Appended::Separator => Item { checked: false, grayed: true, disabled: true, target: Target::Separator(number()?), text, picture: false, data: 0, radio: false, measured: false },
+        Appended::Popup if ctx.dll().menus.get(id).is_some() => Item { checked: false, grayed: false, disabled: false, target: Target::Popup(id), text, picture: false, data: 0, radio: false, measured: false },
         Appended::Popup => return Err(unsupported(api, User32Case::AppendedPopupNotMenu)),
         Appended::Unmeasured => return Err(unsupported(api, User32Case::OtherMenuType)),
     })
@@ -325,7 +388,7 @@ fn append_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, flags, id, name): (u32, u32
         return Err(unsupported(API, User32Case::InsertIntoMenuBar));
     }
     let entry = new_item(ctx, API, flags, id, name)?;
-    ctx.dll_mut().menus.insert_item(menu, usize::MAX, entry).ok_or(unsupported(API, User32Case::DestroyedMenu))?;
+    ctx.dll_mut().menus.insert_item(menu, usize::MAX, entry).map_err(|case| unsupported(API, case))?;
     Ok(Reply::Return(TRUE))
 }
 
