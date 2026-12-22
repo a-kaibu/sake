@@ -1,5 +1,6 @@
 """固定した kikizake の x86 ゲストを sake で実行し、Windows の出力と照合する。"""
 
+from concurrent.futures import ThreadPoolExecutor
 import difflib
 from itertools import islice
 import os
@@ -12,13 +13,17 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "target/kikizake"
 REV = (ROOT / "docs/kikizake.rev").read_text().strip()
-# スイート、gdi.c 以外のモジュール、採用するケース名の正規表現、固定件数
+# スイート、gdi.c 以外のモジュール、採用するケース名の正規表現、除く入力の行の正規表現、固定件数
 SUITES = {
     # 16/24/32 ビットと 8 ビットの間の変換は色表の環境差があり、別途照合する。
-    "pixel": ("", r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", 48),
-    "lines": ("gdiline", r".+", 673),
-    "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", 421),
-    "stretch": ("", r"scale-[xy]", 2),
+    "pixel": ("", r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", None, 48),
+    "lines": ("gdiline", r".+", None, 673),
+    "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", None, 421),
+    "stretch": ("", r"scale-[xy]", None, 2),
+    # CMYK は色のプロファイル (スキャナー・印刷の表) を引く別の規則で、wscale は IWICBitmapScaler、wdecode はファイルを読む物。
+    "wic": ("wic", r".+", rb"\bcmyk\b", 798),
+    "wictransform": ("wicimage", r".+", rb"\bcmyk\b|\bwscale\b|\bwdecode\b", 368),
+    "wicpalette": ("wicimage", r".+", rb"\bcmyk\b", 38),
 }
 
 
@@ -27,12 +32,12 @@ def source(repo, path):
     return subprocess.check_output(["git", "-C", repo, "show", f"{REV}:{path}"])
 
 
-def select(data, pattern, count):
+def select(data, pattern, count, omitted=frozenset()):
     blocks = re.split(rb"(?m)(?=^case )", data.replace(b"\r\n", b"\n"))[1:]
     selected = []
     for block in blocks:
         name = block.split(b"\n", 1)[0][5:].decode("ascii")
-        if re.fullmatch(pattern, name):
+        if name not in omitted and re.fullmatch(pattern, name):
             selected.append((name, block))
     names = [name for name, _ in selected]
     if len(names) != count or len(set(names)) != count:
@@ -40,7 +45,13 @@ def select(data, pattern, count):
     return names, b"".join(block for _, block in selected)
 
 
-def compare(repo, suite, module, pattern, count):
+def without(data, omit):
+    """除く入力の行を持つケースの名前。"""
+    blocks = re.split(rb"(?m)(?=^case )", data.replace(b"\r\n", b"\n"))[1:]
+    return {block.split(b"\n", 1)[0][5:].decode("ascii") for block in blocks if omit and re.search(omit, block)}
+
+
+def compare(repo, suite, module, pattern, omit, count):
     work = OUT / suite
     work.mkdir(parents=True, exist_ok=True)
     cases = source(repo, f"cases/{suite}.txt")
@@ -49,8 +60,9 @@ def compare(repo, suite, module, pattern, count):
     header = f"kikizake {suite}\n".encode()
     if not answer.startswith(header) or not answer.endswith(b"done\n"):
         raise ValueError(f"{suite}: 不完全な実機の記録")
-    names, body = select(cases, pattern, count)
-    recorded, expected = select(answer.removesuffix(b"done\n"), pattern, count)
+    omitted = without(cases, omit)
+    names, body = select(cases, pattern, count, omitted)
+    recorded, expected = select(answer.removesuffix(b"done\n"), pattern, count, omitted)
     if names != recorded:
         raise ValueError(f"{suite}: 入力と記録のケースが異なる")
     expected = header + expected + b"done\n"
@@ -79,10 +91,11 @@ def compare(repo, suite, module, pattern, count):
         compiler = ["clang", "--target=i686-w64-windows-gnu",
                     "--sysroot=/usr/i686-w64-mingw32", "-fuse-ld=lld"]
         crt = "-lmsvcrt"
+    # 記録は初めの一回の初期化だけを使い、一つのスレッドで動く。どちらの初期化でも WIC の答えは同じ。
     subprocess.run([
-        *compiler, "-O2", "-mno-sse", "-Dmain=kz_main", '-DKIKIZAKE_CASES="cases.h"',
+        *compiler, "-O2", "-DCoInitializeEx(reserved,kind)=CoInitialize(reserved)", "-mno-sse", "-Dmain=kz_main", '-DKIKIZAKE_CASES="cases.h"',
         f'-DKIKIZAKE_SUITE="{suite}"', "main.c", *sources, "start.c",
-        "-nostdlib", "-Wl,--entry,_start", crt, "-lgdi32", "-luser32", "-lkernel32",
+        "-nostdlib", "-Wl,--entry,_start", crt, "-lgdi32", "-luser32", "-lkernel32", "-lole32", "-luuid",
         "-o", "runner.exe",
     ], cwd=work, check=True)
     sake = ROOT / "target/release" / ("sake.exe" if os.name == "nt" else "sake")
@@ -100,5 +113,7 @@ def compare(repo, suite, module, pattern, count):
 
 if __name__ == "__main__":
     repo = Path(sys.argv[1]).resolve()
-    for suite, config in SUITES.items():
-        compare(repo, suite, *config)
+    # スイートは別の置き場で動く別のプロセスなので、並べて走らせる。
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        for done in [pool.submit(compare, repo, suite, *config) for suite, config in SUITES.items()]:
+            done.result()

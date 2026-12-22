@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import api_evidence
-from kikizake import select
+from kikizake import select, without
 
 
 class Cases(unittest.TestCase):
@@ -16,6 +16,13 @@ class Cases(unittest.TestCase):
         for data in [b"case a\n", b"case a\ncase a\n"]:
             with self.subTest(data=data), self.assertRaises(ValueError):
                 select(data, ".+", 2)
+
+
+    def test_omitted_by_input(self):
+        data = b"case a\nconvert cmyk 1\ncase b\nconvert bw 1\ncase c\nconvert cmyk2 1\n"
+        self.assertEqual(without(data, rb"\bcmyk\b"), {"a"})
+        self.assertEqual(without(data, None), set())
+        self.assertEqual(select(data, ".+", 2, {"a"})[0], ["b", "c"])
 
 
 class Evidence(unittest.TestCase):

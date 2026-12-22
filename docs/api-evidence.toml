@@ -3077,7 +3077,7 @@ domain = "任意の二つのバイトと 8 までのずれの全てのビット"
 apis = ["windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmapLock::GetDataPointer", "windowscodecs!IWICBitmapLock::GetStride", "windowscodecs!IWICImagingFactory::CreateBitmapFromMemory", "windowscodecs!IWICImagingFactory::CreateBitmap"]
 clauses = []
 kani = "wic_buffers_hold_the_rows"
-domain = "任意の行の幅・一行のバイト数・大きさと 64 行までの高さ"
+domain = "任意の行の幅・一行のバイト数・大きさと 16 行までの高さ"
 
 [[check]]
 apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]

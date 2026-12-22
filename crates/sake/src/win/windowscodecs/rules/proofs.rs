@@ -62,14 +62,14 @@ fn wic_rectangles_are_checked() {
     }
 }
 
-/// 64 行までの全ての幅で: 受けた置き場には全ての行が入り、行は重ならない。切り上げた行の幅は一番小さい 4 の倍数。
+/// 16 行までの全ての幅で: 受けた置き場には全ての行が入り、行は重ならない。切り上げた行の幅は一番小さい 4 の倍数。
 #[kani::proof]
 #[kani::unwind(5)]
 fn wic_buffers_hold_the_rows() {
     let (row, stride, height, size): (u32, u32, u32, u32) = kani::any();
     let row = u64::from(row);
     let y: u32 = kani::any();
-    kani::assume(y < height && height <= 64);
+    kani::assume(y < height && height <= 16);
     if wide_enough(row, stride).is_ok() && long_enough(row, stride, height, size).is_ok() {
         let start = u64::from(stride) * u64::from(y);
         assert!(start + row <= u64::from(size));

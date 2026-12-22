@@ -563,7 +563,7 @@ impl Wide {
 #[flux_rs::spec(fn(Wide, Wide, &[u8], &mut [u8]))]
 fn wide_row(from: Wide, to: Wide, source: &[u8], target: &mut [u8]) {
     let source = source.as_chunks::<2>().0;
-    for (out, pixel) in target.chunks_exact_mut(to.bytes()).zip(source.chunks_exact(from.words())) {
+    for (out, pixel) in target.chunks_mut(to.bytes()).zip(source.chunks_exact(from.words())) {
         let color = match *pixel {
             [gray] => {
                 let word = color_word(u16::from_le_bytes(gray)).to_le_bytes();
@@ -573,14 +573,14 @@ fn wide_row(from: Wide, to: Wide, source: &[u8], target: &mut [u8]) {
             [red, green, blue, alpha, ..] => [red, green, blue, alpha],
             [] | [_, _] => continue,
         };
-        let out = out.as_chunks_mut::<2>().0;
-        if to == Wide::Gray {
+        let color = if to == Wide::Gray {
             let [red, green, blue, _] = color.map(u16::from_le_bytes);
-            out.fill(gray_word(red, green, blue).to_le_bytes());
+            [gray_word(red, green, blue).to_le_bytes(); 4]
         } else {
-            for (word, value) in out.iter_mut().zip(color) {
-                *word = value;
-            }
+            color
+        };
+        for (byte, value) in out.iter_mut().zip(color.as_flattened()) {
+            *byte = *value;
         }
     }
 }
