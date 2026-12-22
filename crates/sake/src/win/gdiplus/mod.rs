@@ -1,13 +1,21 @@
 //! gdiplus (GDI+) の関数と、その状態。
 
+mod block;
+mod brush;
+mod cap;
 pub mod cases;
-pub(super) mod matrix;
+mod format;
+mod matrix;
 mod needs;
+mod objects;
+mod path;
+mod pen;
 mod real;
+mod region;
 pub(super) mod startup;
 mod status;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 /// gdiplus の状態 (プロセスの [`crate::win::Windows`] の一部)。
 #[derive(Debug, Default)]
@@ -18,21 +26,10 @@ pub struct Gdiplus {
     pub(in crate::win) tokens: BTreeSet<u32>,
     /// これまでに渡した印の数。
     pub(in crate::win) made: u32,
-    /// ゲストに渡したポインタから、その行列へ。
-    matrices: BTreeMap<u32, matrix::Matrix>,
-    /// これまでに渡した行列の数。
-    matrices_made: u32,
-}
-
-impl Gdiplus {
-    /// 渡した物を全て消す (GDI+ が終わると、残ったポインタは使えない)。
-    ///
-    /// # 契約
-    /// - 後: 行列の表は空で、これまでに渡した数はそのまま
-    /// - 変える: self
-    fn drop_objects(&mut self) {
-        self.matrices.clear();
-    }
+    /// GdipAlloc が渡して、まだ GdipFree に渡されていないブロック。
+    blocks: BTreeSet<u32>,
+    /// ゲストに渡した物。
+    objects: objects::Objects,
 }
 
 impl crate::win::ctx::DllState for Gdiplus {
@@ -46,8 +43,17 @@ impl crate::win::ctx::DllState for Gdiplus {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdiplus`] の [`crate::win::api::Dll::tables`])。win/gdiplus/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
+    &block::APIS,
+    &brush::APIS,
+    &brush::line::APIS,
+    &brush::path_gradient::APIS,
+    &cap::APIS,
+    &format::APIS,
     &matrix::APIS,
+    &path::APIS,
+    &pen::APIS,
+    &region::APIS,
     &startup::APIS,
 ];
 

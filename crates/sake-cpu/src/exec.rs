@@ -20,93 +20,7 @@ pub(crate) mod x87;
 mod sse;
 pub mod cpuid;
 
-/// メモリへのアクセスの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Access {
-    /// 読み出し。
-    Read,
-    /// 書き込み。
-    Write,
-    /// 命令としての読み出し。
-    Execute,
-}
-
-/// アクセスが失敗した理由。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Cause {
-    /// アドレスに内容が無い。
-    NotPresent,
-    /// 権限が無い。
-    Protection,
-    /// 見張りのページ (PAGE_GUARD) に触れた。見張りは一度で外れ、同じアクセスをやり直すと元の権限で通る。
-    Guard,
-}
-
-/// メモリアクセスの失敗。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MemFault {
-    /// 失敗した最初のアドレス。
-    pub addr: u32,
-    /// アクセスの種類。
-    pub access: Access,
-    /// 理由。
-    pub cause: Cause,
-}
-
-impl MemFault {
-    /// 命令 `op` の実行で起きた失敗として報せる形。読んで書き戻す命令の読み出しの失敗は、実機と同じく
-    /// 書き込みの失敗にする (参照実行器と翻訳した実行の両方がこれを通す)。
-    ///
-    /// # 契約
-    /// - 後: `op` が読んで書き戻す命令で読み出しの失敗なら書き込みの失敗、他はそのまま @test(sake::guests addr16::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn reported_for(self, op: crate::inst::Op) -> MemFault {
-        match self.access {
-            Access::Read if op.writes_back_memory() => MemFault { access: Access::Write, ..self },
-            Access::Read | Access::Write | Access::Execute => self,
-        }
-    }
-}
-
-/// ゲストのメモリへの明示的なアクセス。
-///
-/// どの操作も、範囲の全部が成功するか、何も変えずに失敗するかのどちらかでなければならない。
-/// 範囲がアドレス空間の終わりをまたぐアクセスは失敗として返す。
-pub trait Bus {
-    /// `addr` から `out` の長さだけ読む。
-    ///
-    /// # 契約
-    /// - 拒む: 範囲の一部でも読めないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
-    /// - 後: `out` が `addr` からの内容
-    /// - 変える: self, out
-    /// - 失敗: 変えうる self, out — 実装は失敗の理由を控えてよく、`out` の中身は決めない。ゲストのメモリは変えない
-    ///
-    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける。番地は全ての値
-    #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
-    fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault>;
-    /// `addr` から `out` の長さだけ、命令として読む。
-    ///
-    /// # 契約
-    /// - 拒む: 範囲の一部でも命令として読めないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
-    /// - 後: `out` が `addr` からの内容
-    /// - 変える: self, out
-    /// - 失敗: 変えうる self, out — 実装は失敗の理由を控えてよく、`out` の中身は決めない。ゲストのメモリは変えない
-    ///
-    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける。番地は全ての値
-    #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
-    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault>;
-    /// `addr` から `data` を書く。
-    ///
-    /// # 契約
-    /// - 拒む: 範囲の一部でも書けないか、アドレス空間の終わりをまたげば、最初に失敗したアドレスと理由の `MemFault`
-    /// - 後: `addr` からの内容が `data`
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 実装は失敗の理由を控えてよい。ゲストのメモリは一バイトも変えない
-    ///
-    /// 篩型で絞らない: 切れ端の長さは呼ぶ側が決め、どの長さも受け付ける。番地は全ての値
-    #[flux_rs::spec(fn(&mut Self, u32, &[u8]) -> Result<(), MemFault>)]
-    fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault>;
-}
+pub use sake_isa::{Access, Bus, Cause, Gate, MemFault};
 
 /// 実行器が扱わない命令に当たったときの記録。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,29 +52,6 @@ pub enum Exit {
     /// セグメントレジスタへの MOV に当たった。セレクタは読めているが、記述子の表は実行器の外にあるので、状態は命令の
     /// 前のままで、実行の統括が記述子を調べて [`Cpu::load_segment`] で命令を終える。
     LoadSegment(SegmentLoad),
-}
-
-/// 実行器から外 (API の呼び出し、スレッドの終わり) へ出る境界のアドレス範囲。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Gate {
-    /// 最初のアドレス。
-    pub first: u32,
-    /// 最後のアドレス。
-    pub last: u32,
-}
-
-impl Gate {
-    /// `addr` が範囲の中か。
-    ///
-    /// # 契約
-    /// - 後: `first <= addr <= last` なら `true` @test(a_gate_stops_before_running_anything_there)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番地は全ての値を受け付け、戻り値は真偽
-    #[flux_rs::spec(fn(Self, u32) -> bool)]
-    pub const fn contains(self, addr: u32) -> bool {
-        self.first <= addr && addr <= self.last
-    }
 }
 
 /// 一つのブロックに入れる命令の数の上限 (1 以上 [`BlockLimit::MAX`] 以下)。参照実行器でまとめて走らせる区切り、
@@ -640,9 +531,9 @@ pub(crate) fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemF
 ///
 /// # 契約
 /// - 拒む: 読めなければ `Fault`、15 バイトを超えれば `Trap(TooLong)`、扱わない命令は `Unsupported`、定義されていない命令は `Trap(InvalidOpcode)`
-/// - 後: `eip` の命令の解読 @test(unsupported_and_undefined_instructions_are_different) @test(an_instruction_longer_than_fifteen_bytes_is_refused) @test(fetching_past_the_end_of_memory_faults_as_execute)
+/// - 後: `eip` の命令の解読 @test(sake-cpu::exec contract::unsupported_and_undefined_instructions_are_different) @test(sake-cpu::exec contract::an_instruction_longer_than_fifteen_bytes_is_refused) @test(sake-cpu::exec contract::fetching_past_the_end_of_memory_faults_as_execute)
 /// - 変える: bus
-/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない) @test(fetching_past_the_end_of_memory_faults_as_execute)
+/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない) @test(sake-cpu::exec contract::fetching_past_the_end_of_memory_faults_as_execute)
 ///
 /// 篩型で絞らない: 番地は全ての値を受け付け、戻り値は命令
 #[flux_rs::spec(fn(&mut B, u32) -> Result<crate::inst::Inst, Exit>)]
@@ -814,7 +705,7 @@ pub fn step_inst<B: Bus>(cpu: &mut Cpu, bus: &mut B, inst: crate::inst::Inst) ->
             }
             return Err(Exit::Trap(Trap::SimdError(unmasked)));
         }
-        Err(Exit::Fault(fault)) => return Err(Exit::Fault(fault.reported_for(inst.op))),
+        Err(Exit::Fault(fault)) => return Err(Exit::Fault(inst.op.reported(fault))),
         Err(exit @ (Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_))) => return Err(exit),
     };
     if let Some(store) = done.store
