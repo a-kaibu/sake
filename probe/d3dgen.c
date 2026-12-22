@@ -19,7 +19,7 @@ static const struct { const char *name, *target; DWORD flags; const char *source
 {"ps40", "ps_4_0", 0, S(
   Texture2D diffuse; Texture2D<int2> ints; TextureCube<float3> cube; Texture3D vol; Texture1DArray<unorm float> line1; Texture2DMS<float4, 4> ms; Buffer<uint> list; Texture2D many[3] : register(t9);
   SamplerState smp; SamplerComparisonState cmp : register(s5); tbuffer Table { float4 rows[2]; float last; }
-  float4 main(float4 at : SV_Position, float2 uv : TEXCOORD, float3 n : NORMAL, bool front : SV_IsFrontFace, nointerpolation int k : KIND, out float4 two : SV_Target2, out float depth : SV_Depth) : SV_Target0 {
+  float4 main(float4 at : SV_Position, float2 uv : TEXCOORD, float3 n : NORMAL, nointerpolation int k : KIND, bool front : SV_IsFrontFace, out float4 two : SV_Target2, out float depth : SV_Depth) : SV_Target0 {
     float4 c = diffuse.Sample(smp, uv) + diffuse.SampleLevel(smp, uv, 1) + diffuse.SampleGrad(smp, uv, uv, uv.yx) + diffuse.SampleBias(smp, uv, .5);
     c.x += diffuse.SampleCmp(cmp, uv, .5); c += ints.Load(int3(at.xy, 0)).xyxy; c.xyz += cube.Sample(smp, n); c += vol.Sample(smp, n) + line1.Sample(smp, uv).x + ms.Load(int2(at.xy), 2) + list[k] + many[1].Sample(smp, uv) + many[2].Sample(smp, uv);
     if (c.w < .5) discard; switch (k) { case 0: c += rows[0]; break; case 1: c *= last; break; default: c -= ddx(uv.x); break; }
@@ -42,7 +42,7 @@ static const struct { const char *name, *target; DWORD flags; const char *source
     float d = (float)(wide * both.y); return tex.GatherRed(smp, uv) + shapes[1].area(uv) + d + EvaluateAttributeAtSample(uv, 1).xyxy + countbits(old) + mad(d, d, d); } )},
 {"cs50", "cs_5_0", 0, S(
   groupshared uint shared1[16]; struct P { float4 a; int b[2]; }; RWStructuredBuffer<P> ps : register(u1); ConsumeStructuredBuffer<uint> eat; RWTexture3D<float4> vol; cbuffer C { uint n; min16float part; };
-  [numthreads(2, 3, 5)] void main(uint3 g : SV_GroupID, uint i : SV_GroupIndex, uint3 t : SV_GroupThreadID) { InterlockedAdd(shared1[i & 15], n); GroupMemoryBarrierWithGroupSync(); ps.IncrementCounter(); ps[eat.Consume()].b[1] = shared1[g.x & 15] + (int)part; vol[t] = 1; } )},
+  [numthreads(2, 3, 5)] void main(uint3 g : SV_GroupID, uint i : SV_GroupIndex, uint3 t : SV_GroupThreadID) { for (uint z = 0; z < 16; z++) shared1[z] = z; InterlockedAdd(shared1[i & 15], n); GroupMemoryBarrierWithGroupSync(); ps.IncrementCounter(); ps[eat.Consume()].b[1] = shared1[g.x & 15] + (int)part; vol[t] = 1; } )},
 {"hs50", "hs_5_0", 0, S(
   struct C { float e[3] : SV_TessFactor; float i : SV_InsideTessFactor; float3 mid : MIDDLE; }; struct V { float3 p : POSITION; };
   C pat(InputPatch<V, 4> v, uint id : SV_PrimitiveID) { C c; c.e[0] = c.e[1] = v[0].p.x; c.e[2] = id; c.i = 2; c.mid = v[3].p; return c; }

@@ -2,3 +2,5 @@ LIBRARY d3dcompiler_47.dll
 EXPORTS
     D3DCompile@44
     D3DReflect@16
+    D3DStripShader@16
+    D3DGetInputSignatureBlob@12

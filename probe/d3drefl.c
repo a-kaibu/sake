@@ -203,6 +203,7 @@ static void reflect(const char *title, const unsigned char *code, DWORD size) {
     put("\r\n");
 }
 
+#ifndef SHADERS_ONLY
 void entry(void) {
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -211,3 +212,4 @@ void entry(void) {
     }
     ExitProcess(42);
 }
+#endif
