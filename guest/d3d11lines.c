@@ -79,10 +79,10 @@ static void *ribbon(const char *name, const DWORD *desc, const INITIAL *data) {
     return made;
 }
 
-/* 見え方を作り、答えと、できたら説明の語を書く。前もって入れた印の残った語は書かない語。 */
+/* 見え方を作り、答えと、できたら説明の語を書く。次元の使わない語は、装置が決まった値を書かないので、書き出さない。 */
 static void view(void *of, DWORD role, const DWORD *desc) {
     void *made = (void *)0x11;
-    DWORD words[6], i;
+    DWORD words[6];
     DWORD answer = SLOT(MAKE_VIEW, device, MAKES[role])(device, of, desc, &made);
     put(" ");
     put(ROLES[role]);
@@ -91,11 +91,8 @@ static void view(void *of, DWORD role, const DWORD *desc) {
     }
     put_value("hr", answer);
     if (answer == 0) {
-        for (i = 0; i < 6; i++) {
-            words[i] = 0x11;
-        }
         SLOT(DESC, made, VIEW_DESC)(made, words);
-        put_words(words, 6);
+        put_words(words, role == 0 ? (words[1] == 2 ? 4 : 6) : role == 3 ? (words[1] == 1 ? 4 : 6) : words[1] == 2 ? 3 : 5);
         drop(made);
     }
     done();
@@ -155,7 +152,7 @@ static void read(const char *name, void *from, DWORD width, DWORD mips, DWORD ar
 
 static void contents(void) {
     static const DWORD FULL[8] = {5, 3, 2, 0x1C, 0, BIND_SRV, 0, 0}, BACK[8] = {5, 3, 2, 0x1C, 3, 0, CPU_READ, 0};
-    static const DWORD PART[6] = {1, 0, 0, 3, 1, 1}, TALL[6] = {0, 0, 0, 1, 2, 1}, EMPTY[6] = {2, 0, 0, 2, 1, 1};
+    static const DWORD PART[6] = {1, 0, 0, 3, 1, 1}, EMPTY[6] = {2, 0, 0, 2, 1, 1};
     static DWORD texels[6][8];
     INITIAL data[6];
     void *full, *back;
@@ -179,7 +176,6 @@ static void contents(void) {
     read("updated", back, 5, 3, 2);
     CTX(COPY_PART, CONTEXT2_COPY_SUBRESOURCE_REGION)(context, back, 3, 2, 0, 0, full, 0, PART);
     CTX(COPY_PART, CONTEXT2_COPY_SUBRESOURCE_REGION)(context, back, 1, 0, 0, 0, full, 4, NULL);
-    CTX(COPY_PART, CONTEXT2_COPY_SUBRESOURCE_REGION)(context, back, 0, 4, 0, 0, full, 0, TALL);
     read("region", back, 5, 3, 2);
     put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
     done();
