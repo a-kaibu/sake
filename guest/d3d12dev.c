@@ -171,6 +171,7 @@ static void *device(const char *name, DWORD index, void *adapter, DWORD level, c
 
 static void creations(void) {
     static const DWORD levels[] = {0xB000, 0xB100, 0xC000, 0xC100, 0xC200, 0xA100, 0xA000, 0x9300, 0x9100, 0x1000, 0x100, 0, 1, 0xB001, 0xC300, 0xFFFFFFFFu};
+    static const unsigned char steps[] = {0, 0, 1, 0, 2, 0, 3, 1, 1, 2, 1, 3, 2, 2, 3, 3, 0};
     void *first, *second, *unknown = UNSET;
     DWORD i;
     HRESULT hr;
@@ -185,6 +186,23 @@ static void creations(void) {
     line("cold.check.last", GetLastError());
     device("cold.iid", 0, NULL, 0xB000, &NOBODY);
     device("cold.iid", 1, NULL, 0xB000, &NOBODY);
+    /* 装置が無いままの呼び出しの全ての二つ組 (0: 知らない水準, 1: 作らない確かめ, 2: 知らない IID, 3: 作って返す) と最後のエラー */
+    for (i = 0; i < sizeof(steps) / sizeof(steps[0]); i++) {
+        void *made = UNSET;
+        SetLastError(1234);
+        hr = D3D12CreateDevice(NULL, steps[i] == 0 ? 0xA000 : 0xB000, steps[i] == 2 ? &NOBODY : &DEVICE[0], steps[i] == 1 ? NULL : &made);
+        put("cold.step.");
+        put_hex(i);
+        field("=", steps[i]);
+        field(" hr=", (DWORD)hr);
+        field(" last=", GetLastError());
+        if (shown(made) == 1) {
+            SetLastError(1234);
+            field(" left=", release(made));
+            field(" last=", GetLastError());
+        }
+        put("\r\n");
+    }
     first = device("device", 0, NULL, 0xB000, &DEVICE[0]);
     second = device("device", 1, NULL, 0xB000, &DEVICE[0]);
     line("device.same", first == second);
