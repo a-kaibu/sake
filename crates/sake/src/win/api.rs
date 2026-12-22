@@ -50,6 +50,10 @@ pub enum Dll {
     D3d11,
     /// DirectDraw と Direct3D 7。
     Ddraw,
+    /// D3DX 9 の 35 版。
+    D3dx9,
+    /// DirectInput 8。
+    Dinput8,
     /// DirectSound。
     Dsound,
     /// 画面のアダプタと、画面へ出す鎖。
@@ -88,7 +92,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 22] = [Dll::Advapi32, Dll::Combase, Dll::Comctl32, Dll::D3d11, Dll::Ddraw, Dll::Dsound, Dll::Dxgi, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32];
+    pub const ALL: [Dll; 24] = [Dll::Advapi32, Dll::Combase, Dll::Comctl32, Dll::D3d11, Dll::D3dx9, Dll::Ddraw, Dll::Dinput8, Dll::Dsound, Dll::Dxgi, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Ole32, Dll::Oleaut32, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -101,7 +105,9 @@ impl Dll {
             Dll::Combase => "combase",
             Dll::Comctl32 => "comctl32",
             Dll::D3d11 => "d3d11",
+            Dll::D3dx9 => "d3dx9_35",
             Dll::Ddraw => "ddraw",
+            Dll::Dinput8 => "dinput8",
             Dll::Dsound => "dsound",
             Dll::Dxgi => "dxgi",
             Dll::Gdi32 => "gdi32",
@@ -136,7 +142,9 @@ impl Dll {
             Dll::Combase => &super::combase::TABLES,
             Dll::Comctl32 => &super::comctl32::TABLES,
             Dll::D3d11 => &super::d3d11::TABLES,
+            Dll::D3dx9 => &super::d3dx9::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,
+            Dll::Dinput8 => &super::dinput8::TABLES,
             Dll::Dsound => &super::dsound::TABLES,
             Dll::Dxgi => &super::dxgi::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,

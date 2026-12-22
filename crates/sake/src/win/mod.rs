@@ -12,6 +12,8 @@ mod calls;
 mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
+pub mod d3dx9;
+pub mod dinput8;
 pub mod dsound;
 pub mod d3d11;
 pub mod dxgi;
@@ -219,6 +221,8 @@ pub enum Pending {
         /// 待っている mutex。
         key: kernel32::mutex::MutexKey,
     },
+    /// `WaitForMultipleObjects` の待機 (続きは [`kernel32::Kernel32::many_waits`])。
+    Many,
     /// クリティカルセクションの待機。起こされたら入り直す。
     Section {
         /// 待っているクリティカルセクション。
@@ -367,6 +371,9 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
+    /// DirectInput のオブジェクト。
+    d3dx9: d3dx9::D3dx9,
+    dinput8: dinput8::Dinput8,
     dsound: dsound::Dsound,
     /// dxgi と d3d11 の状態 (オブジェクトの表)。
     dxgi: dxgi::Dxgi,
@@ -596,6 +603,8 @@ impl Windows {
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(speakers),
             ddraw: ddraw::Ddraw::default(),
+            d3dx9: d3dx9::D3dx9::default(),
+            dinput8: dinput8::Dinput8::default(),
             dsound: dsound::Dsound::default(),
             dxgi: dxgi::Dxgi::default(),
             kernel32: kernel32::Kernel32::new(),

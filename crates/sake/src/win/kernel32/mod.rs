@@ -69,6 +69,7 @@ pub(super) mod version;
 pub mod vm;
 pub(in crate::win) mod wait;
 pub(in crate::win) mod waitable;
+pub(in crate::win) mod waitmany;
 pub mod codepage;
 pub(super) mod seh;
 
@@ -98,6 +99,8 @@ pub struct Kernel32 {
     pub(in crate::win) objects: objects::Objects,
     /// mutex。
     pub(in crate::win) mutexes: mutex::Mutexes,
+    /// WaitForMultipleObjects で待っているスレッドの続き。
+    pub(in crate::win) many_waits: BTreeMap<kome::ThreadId, waitmany::ManyWait>,
     /// 写像 (CreateFileMappingA)。
     pub(in crate::win) mappings: mapping::Mappings,
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
@@ -152,6 +155,7 @@ impl Kernel32 {
             section_records: sync::Records::default(),
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
+            many_waits: BTreeMap::new(),
             mappings: mapping::Mappings::default(),
             snapshots: toolhelp::Snapshots::default(),
             table_modules: dynamic::resident_modules(),
@@ -183,7 +187,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 68] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 69] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -252,6 +256,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 68] = [
     &version::APIS,
     &wait::APIS,
     &waitable::APIS,
+    &waitmany::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Kernel32 {}

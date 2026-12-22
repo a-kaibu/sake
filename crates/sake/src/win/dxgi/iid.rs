@@ -3,7 +3,7 @@
 //! QueryInterface・GetParent・GetBuffer が受ける IID を名前に変える。名前の無い IID はどのインターフェイスでもなく、
 //! どのオブジェクトも答えない (guest/dxgifirst.golden の nothing、guest/d3d11device.golden の other)。
 
-use crate::win::ddraw::api::guid;
+use crate::win::ole32::com::guid;
 
 /// IID の 16 バイトの名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

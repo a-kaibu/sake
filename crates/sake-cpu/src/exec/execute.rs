@@ -206,9 +206,10 @@ impl<B: Bus> Ctx<'_, B> {
                 self.next.set_reg(Reg::Esp, esp.wrapping_add(32));
                 Done::NOTHING
             }
-            Op::Pushfd => Done::store(Some(self.push(self.old.flags.pushed()))),
-            Op::Popfd => {
-                let value = self.pop()?;
+            Op::Pushf { narrow: false } => Done::store(Some(self.push(self.old.flags.pushed()))),
+            Op::Pushf { narrow: true } => Done::store(Some(self.push_word(self.old.flags.pushed()))),
+            Op::Popf { narrow } => {
+                let value = if narrow { self.old.flags.word_popped(self.pop_word()?) } else { self.pop()? };
                 self.next.flags = self.old.flags.popped(value);
                 Done::NOTHING
             }
