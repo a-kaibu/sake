@@ -15,6 +15,10 @@ use crate::win::fixed3d::{Address, AlphaTest, Blend, Compare, Coordinates, Cull,
 const DISABLE: u32 = 1;
 /// D3DRS_LIGHTING。
 const LIGHTING: u32 = 137;
+/// D3DTS_PROJECTION。
+const PROJECTION: u32 = 3;
+/// 奥行を同次の座標で割らない射影の、最後の列。
+const FLAT: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 /// D3DTS_WORLD。
 const WORLD: u32 = 256;
 /// D3DTS_TEXTURE0。
@@ -179,9 +183,11 @@ fn output(state: &State, depth: bool, stencil: bool) -> Option<Output> {
             _ => return None,
         })
     };
+    let [_, _, _, x, _, _, _, y, _, _, _, z, _, _, _, w] = matrix(state, PROJECTION);
     Some(Output {
+        range: [real(state, Key::Viewport, 4), real(state, Key::Viewport, 5)],
         specular: on(29),
-        fog: if on(28) { Some(Fog { mode: mode()?, color: word(34) }) } else { None },
+        fog: if on(28) { Some(Fog { mode: mode()?, far: [x, y, z, w] != FLAT, color: word(34) }) } else { None },
         alpha: if on(15) { Some(AlphaTest { compare: Compare::of(word(25))?, reference: low(24) }) } else { None },
         depth: if depth && on(7) { Some(Depth { compare: Compare::of(word(23))?, write: on(14) }) } else { None },
         stencil: if stencil && on(52) {
@@ -252,8 +258,8 @@ pub(super) fn pipeline<'a>(d3d: &'a D3d8, api: &'static str, device: &Device, la
         flat: word(9) == 1,
         cull: Cull::of(word(22)),
         view: view(state).ok_or_else(unmeasured)?,
-        space: Space { world: matrix(state, WORLD), view: matrix(state, 2), projection: matrix(state, 3), local: word(142) != 0, unit: word(143) != 0 },
-        points: PointRule { size: value(154), range: [value(155), value(166)], scale: (word(157) != 0).then(|| [value(158), value(159), value(160)]) },
+        space: Space { world: matrix(state, WORLD), view: matrix(state, 2), projection: matrix(state, PROJECTION), local: word(142) != 0, unit: word(143) != 0 },
+        points: PointRule { sprite: word(156) != 0, size: value(154), range: [value(155), value(166)], scale: (word(157) != 0).then(|| [value(158), value(159), value(160)]) },
         output: output(state, depth.is_some(), depth.is_some_and(|shape| shape.format == super::clear::D24S8)).ok_or_else(unmeasured)?,
     })
 }

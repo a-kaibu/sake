@@ -18,7 +18,7 @@ use crate::win::geom::Point;
 #[flux_rs::spec(fn([C; _], F) -> [C; _])]
 pub(super) fn turned<C: Copy, K: PartialOrd, F: Fn(&C) -> K>([a, b, c]: [C; 3], key: F) -> [C; 3] {
     let (one, two, three) = (key(&a), key(&b), key(&c));
-    if two < one && !(three < two) {
+    if two < one && two <= three {
         [b, c, a]
     } else if three < one && three < two {
         [c, a, b]

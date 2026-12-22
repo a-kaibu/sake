@@ -358,6 +358,9 @@ impl Output {
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, [u16; _], &Chain, &V))]
     pub(super) fn draw<V: Varied>(&self, target: &mut Target<'_>, [x, y]: [u16; 2], chain: &Chain<'_>, input: &V) {
+        if x >= target.width || y >= target.height {
+            return;
+        }
         let (column, row) = (host_len(u32::from(x)), host_len(u32::from(y)));
         let bytes = target.format.bytes();
         let start = row.saturating_mul(target.pitch).saturating_add(column.saturating_mul(bytes));

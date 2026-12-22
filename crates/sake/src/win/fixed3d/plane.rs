@@ -225,7 +225,7 @@ impl Varied for Spot<'_> {
 
     #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn diffuse(&self) -> Rgba {
-        self.surface.flat.map_or_else(|| self.surface.planes.diffuse().map(|plane| self.value(&plane)), |diffuse| diffuse)
+        self.surface.flat.unwrap_or_else(|| self.surface.planes.diffuse().map(|plane| self.value(&plane)))
     }
 
     #[flux_rs::spec(fn(&Self) -> [f32; _])]

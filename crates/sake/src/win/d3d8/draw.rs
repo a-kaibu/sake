@@ -11,7 +11,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::D3d8Case;
 use crate::win::ctx::Ctx;
-use crate::win::fixed3d::{Depths, Format, Grain, Layout, Pipeline, Refusal, Shape, Target};
+use crate::win::fixed3d::{Depths, Format, Grain, Layout, Pipeline, Shape, Target};
 use crate::win::state;
 
 /// D3DFMT_INDEX16。
@@ -179,9 +179,7 @@ fn paint(d3d: &D3d8, api: &'static str, this: u32, target: &mut Target<'_>, dept
     let palette = palette.unwrap_or_default();
     let made: Pipeline<'_> = pipeline(d3d, api, device, layout, &palette, depth)?;
     let vertices: Vec<&[u8]> = mesh.vertices.chunks_exact(host_len(mesh.stride.max(1))).collect();
-    made.draw(target, layout, mesh.kind, (&vertices, mesh.order)).map(|()| D3D_OK).map_err(|refusal| match refusal {
-        Refusal::Short | Refusal::NearLine | Refusal::DepthClip => vertex(),
-    })
+    made.draw(target, layout, mesh.kind, (&vertices, mesh.order)).map(|()| D3D_OK).ok_or_else(vertex)
 }
 
 /// 装置 `this` の描く先に `mesh` を描く。

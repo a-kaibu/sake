@@ -477,7 +477,7 @@ impl<'a> Chain<'a> {
                     Work::Combine { opacity: stage.opacity(index), ahead }
                 }
             };
-            steps.push(Step { index, stage, moved, sampled: stage.uses_texture() || matches!(work, Work::Move) || index.checked_sub(1).and_then(|i| stages.get(i)).is_some_and(|s| s.premodulates()), work });
+            steps.push(Step { index, stage, moved, sampled: stage.uses_texture() || matches!(work, Work::Move) || index.checked_sub(1).and_then(|i| stages.get(i)).is_some_and(Stage::premodulates), work });
             moved = bump.then_some(stage);
             // 次の段のテクスチャを掛ける段の次にテクスチャが無ければ、次の段からは使わない。
             if stage.premodulates() && next.is_some_and(|next| next.texture.is_none()) {
