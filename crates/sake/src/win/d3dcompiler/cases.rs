@@ -8,5 +8,10 @@ cases! {
         BrokenReflection = "区画の外を指す位置か、無い番号の命令か、長さ 0 の宣言のある入れ物の反映 (Windows は確かめずに隣のメモリを読むか、止まらない)",
         SlotsWithoutResources = "反映の情報の無いシェーダーのインターフェイスの数 (Windows は書いていないメモリを返す)",
         WrappedChunk = "大きさが 32 ビットであふれる区画の中身を写す (Windows は読めない所か書けない所まで写し続ける)",
+        EndlessMacro = "終わらないか、答えがメモリに収まらないマクロの展開の前処理 (Windows は止まらないか、メモリを使い切る)",
+        DeepMacro = "4096 より深く重なったマクロの引数の前処理 (Windows はスタックを使い切って落ちる)",
+        DeepDirective = "32 より深く重なった、引数の中の #if の前処理 (Windows はスタックを使い切って落ちる)",
+        RedefinedCall = "引数を集めている途中のマクロを、その引数の中で変える前処理 (Windows は放したメモリを読む)",
+        DefinedDefined = "defined という名前のマクロを渡して、#if の defined を使う前処理 (Windows の答えの決まりが分からない)",
     }
 }
