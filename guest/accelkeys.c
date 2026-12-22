@@ -10,7 +10,7 @@
  * - to.*: ウィンドウの種類ごとに受けたメッセージ (無効・最小化・マウスを捕まえたとき・ウィンドウでない値)。
  * - sys.*: システムメニューの番号。システムメニューのあるウィンドウとないウィンドウ、メニューの行にも同じ番号があるとき。
  * - fresh.*: GetSystemMenu を一度も呼んでいないウィンドウの、知らせのメニューと後の GetSystemMenu のハンドル、二つ目のウィンドウの知らせのメニューと同じか。
- * - item.*: メニューの灰色と無効の項目、灰色のポップアップの中の項目。
+ * - item.*: メニューの灰色と無効の項目、灰色と無効のポップアップの中の項目、番号 0 (ポップアップの中に区切りがある)。
  * メッセージのメニューのハンドルは名前 (bar・sub の番号・sys・それを持つ sysbar) で書く。各呼び出しの前に最後のエラーを 1234 にする。
  */
 #include "out.h"
@@ -72,7 +72,7 @@ static void put_menu(HWND hwnd, HANDLE value) {
         put("bar");
         return;
     }
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < 7; i++) {
         if (value == GetSubMenu(bar, i)) {
             put("sub");
             digit[0] = (char)('0' + i);
@@ -262,10 +262,10 @@ static HWND window(HINSTANCE instance, DWORD style, HANDLE menu) {
 }
 
 static void items(const char *kind, HWND hwnd) {
-    static const DWORD commands[] = {0, 10, 11, 12, 20, 21, 22, 30, 40, 99};
-    static const char *const labels[] = {"zero", "top", "graytop", "offtop", "in", "grayin", "offin", "shut", "deep", "none"};
+    static const DWORD commands[] = {0, 10, 11, 12, 20, 21, 22, 30, 40, 50, 99};
+    static const char *const labels[] = {"zero", "top", "graytop", "offtop", "in", "grayin", "offin", "shut", "deep", "idle", "none"};
     int i;
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < 11; i++) {
         put(kind);
         shown(labels[i], TranslateAcceleratorA, hwnd, commands[i], 0x41);
     }
