@@ -177,7 +177,7 @@ pub const RULES: &[Rule] = &[
             node::serial_counts,
             node::remeasured_gate_check,
             node::every_ab_slowed,
-            node::unsaved_built,
+            node::unsaved_built, node::skipped_built, node::built_differently,
         ],
     },
     Rule {
@@ -410,6 +410,7 @@ pub const RULES: &[Rule] = &[
     crate::apc_free::RULE,
     crate::lent_objects::RULE,
     crate::last_input::RULE,
+    crate::masked_oracles::RULE,
     crate::top_family::RULE,
     crate::miss_links::RULE,
     crate::kept_links::RULE,

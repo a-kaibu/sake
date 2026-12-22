@@ -272,13 +272,17 @@ const PARALLEL_COUNTS: [&str; 2] = ["fn instructions(names: &[&str]) -> Result<V
 const BENCH_COMMAND: &str = "crates/sake-bench/src/command.rs";
 /// ゲートの効き目を確かめる実行が、測り直さずに上で測った値を使う引数。
 const MEASURED: &str = "--measured \"$result\"";
-/// 変更前の成果物を main の bench が残したキャッシュから使う行と、CI のキャッシュの読み書き。
+/// 変更前の成果物を prepare.yml が残したキャッシュから使う行と、CI のキャッシュの読み書き。
 const BUILT_REUSE: &str = "cp \"$built/$base/sake\" \"$before_sake\"";
 const BUILT_RESTORE: &str = "key: sake-bench-built-${{ steps.base.outputs.sha }}";
-const BUILT_SAVE: &str = "key: sake-bench-built-${{ github.sha }}";
+const PREPARE: &str = ".github/workflows/prepare.yml";
+/// main の全てのコミットで (走っている間に続けてマージしても飛ばさずに) 成果物を作り、残す。
+const BUILT_SAVE: [&str; 3] = ["on:\n  push:\n    branches: [main]\n\npermissions:", "        run: scripts/ci/bench-built.sh\n", "          key: sake-bench-built-${{ github.sha }}\n"];
+/// 性能のゲートも同じ台本で作る (作り方が違うと、前後の比較が設定の差を測る)。
+const BUILT_SAME: &str = "\nscripts/ci/bench-built.sh\n";
 
 /// bench のジョブの時間 (2026-12-20 こた「今後はbenchがネックに」): Cachegrind を同時に動かし、変更前の成果物を main の
-/// キャッシュから使い、ゲートの効き目の確認はシナリオを動かし直さない。
+/// コミットごとに先に作った (prepare.yml) キャッシュから使い、ゲートの効き目の確認はシナリオを動かし直さない。
 fn bench_time(repo: &Repo, ci: &str, sh: &str, report: &mut Report) {
     let command = repo.text(BENCH_COMMAND);
     if PARALLEL_COUNTS.iter().any(|needle| !command.contains(needle)) || command.contains("fn instructions(name: &str)") {
@@ -293,8 +297,12 @@ fn bench_time(repo: &Repo, ci: &str, sh: &str, report: &mut Report) {
             report.add(BENCH_SH, at.saturating_add(1), "前後の比較の効き目の確認が全てのシナリオを測り直している。--ab-only で一つにする");
         }
     }
-    if !sh.contains(BUILT_REUSE) || !ci.contains(BUILT_RESTORE) || !ci.contains(BUILT_SAVE) {
-        report.add(BENCH_SH, 1, "変更前の sake_node.wasm と sake を main の bench が残したキャッシュ (sake-bench-built-<sha>) から使っていない");
+    let prepare = repo.text(PREPARE);
+    if !sh.contains(BUILT_REUSE) || !sh.contains(BUILT_SAME) || !ci.contains(BUILT_RESTORE) {
+        report.add(BENCH_SH, 1, "変更前の sake_node.wasm と sake を prepare.yml が残したキャッシュ (sake-bench-built-<sha>) から使っていないか、変更後を同じ台本 (bench-built.sh) で作っていない");
+    }
+    if BUILT_SAVE.iter().any(|needle| !prepare.contains(needle)) || prepare.contains("concurrency:") {
+        report.add(PREPARE, 1, "main の全てのコミットの sake_node.wasm と sake をキャッシュ (sake-bench-built-<sha>) に残していない (無いと、bench のジョブごとに 3 分かけて変更前を作り直す)");
     }
 }
 
@@ -313,9 +321,19 @@ pub(crate) fn every_ab_slowed(repo: &mut Repo) {
     repo.edit(BENCH_SH, |text| text.replace(" --ab-only headless_v8", ""));
 }
 
-/// 自己試験: main の bench が成果物を残さない。
+/// 自己試験: main のコミットの成果物を残さない。
 pub(crate) fn unsaved_built(repo: &mut Repo) {
-    repo.edit(crate::rules::CI, |text| text.replace(BUILT_SAVE, "key: sake-bench-built-none"));
+    repo.edit(PREPARE, |text| text.replace("key: sake-bench-built-${{ github.sha }}", "key: sake-bench-built-none"));
+}
+
+/// 自己試験: 続けてマージしたコミットの成果物を飛ばす。
+pub(crate) fn skipped_built(repo: &mut Repo) {
+    repo.edit(PREPARE, |text| text.replace("\njobs:\n", "\nconcurrency:\n  group: prepare\n\njobs:\n"));
+}
+
+/// 自己試験: 変更後を、変更前と違う作り方で作る。
+pub(crate) fn built_differently(repo: &mut Repo) {
+    repo.edit(BENCH_SH, |text| text.replace(BUILT_SAME, "\ncargo build --locked -p sake-cli\n"));
 }
 
 /// リポジトリに置かない数の表 (以前の置き場所)。
