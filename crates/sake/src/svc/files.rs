@@ -8,8 +8,21 @@ use std::collections::BTreeMap;
 use crate::host::{FileToken, FoldedPath, Namespace};
 use crate::svc::attributes::Marks;
 
+pub mod hold;
 pub mod span;
+pub use self::hold::{Hold, Usage};
 pub use self::span::Span;
+
+/// 掛かっている錠。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Lock {
+    /// 掛けたハンドル。
+    owner: FileKey,
+    /// 掛けた範囲。
+    span: Span,
+    /// 掛け方。
+    hold: Hold,
+}
 
 /// 開いているファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -138,7 +151,7 @@ pub struct Files {
     /// ゲストが作るか変えた名前の属性 (sake の記憶域は属性を持たないので、実行の間だけ道筋ごとに覚える)。
     marks: BTreeMap<FoldedPath, Marks>,
     /// 範囲の錠と、掛けたハンドル (掛けた順)。ゲストが閉じたハンドルの錠は無い。掛けるゲストは稀なので、開いたファイルごとの欄にしない。
-    locks: Vec<(FileKey, Span)>,
+    locks: Vec<Lock>,
 }
 
 impl Files {
@@ -266,46 +279,53 @@ impl Files {
         key
     }
 
-    /// `key` のハンドルの読み書きする範囲 `span` を、同じファイルを開いた他のハンドルの錠が拒むか。
+    /// 道筋 `path` のファイルの範囲 `span` に掛かっている錠のうち、`refuses` が真になるものがあるか (`refuses` は、`key` のハンドルのものかと掛け方を受け取る)。
     ///
     /// # 契約
-    /// - 後: ゲストが閉じていない `key` 以外の同じ道筋のどれかの錠と `span` がぶつかるか。閉じたか無い鍵なら偽 @test(open_files_follow_the_model)
-    #[must_use]
-    pub fn barred(&self, key: FileKey, span: Span) -> bool {
-        self.get(key).is_some_and(|asker| {
-            self.locks.iter().any(|(owner, lock)| *owner != key && lock.collides(span) && self.get(*owner).is_some_and(|file| file.path == asker.path))
-        })
+    /// - 後: ゲストが閉じていない同じ道筋の、`span` とぶつかる錠のどれかで `refuses` が真か @test(open_files_follow_the_model)
+    fn any_lock(&self, path: &FoldedPath, key: Option<FileKey>, span: Span, refuses: impl Fn(bool, Hold) -> bool) -> bool {
+        self.locks.iter().any(|lock| lock.span.collides(span) && refuses(Some(lock.owner) == key, lock.hold) && self.get(lock.owner).is_some_and(|file| file.path == *path))
     }
 
-    /// 道筋 `path` のファイルの範囲 `span` に、ゲストが閉じていないハンドルの錠があるか。
+    /// `key` のハンドルで範囲 `span` を `usage` のように使うのを、同じファイルの錠が拒むか。
     ///
     /// # 契約
-    /// - 後: ゲストが閉じていない同じ道筋のどれかの錠と `span` がぶつかるか @test(open_files_follow_the_model)
+    /// - 後: ぶつかる錠のどれかが使い方を拒むか ([`Hold::refuses_use`])。閉じたか無い鍵なら偽 @test(open_files_follow_the_model)
     #[must_use]
-    pub fn locked(&self, path: &FoldedPath, span: Span) -> bool {
-        self.locks.iter().any(|(owner, lock)| lock.collides(span) && self.get(*owner).is_some_and(|file| file.path == *path))
+    pub fn barred(&self, key: FileKey, span: Span, usage: Usage) -> bool {
+        self.get(key).is_some_and(|asker| self.any_lock(&asker.path, Some(key), span, |own, hold| hold.refuses_use(own, usage)))
+    }
+
+    /// 道筋 `path` のファイルの範囲 `span` を、新しく開いて `usage` のように使うのを錠が拒むか。
+    ///
+    /// # 契約
+    /// - 後: ぶつかる錠のどれかが、他のハンドルの使い方として拒むか ([`Hold::refuses_use`]) @test(open_files_follow_the_model)
+    #[must_use]
+    pub fn locked(&self, path: &FoldedPath, span: Span, usage: Usage) -> bool {
+        self.any_lock(path, None, span, |own, hold| hold.refuses_use(own, usage))
     }
 
     /// `key` のハンドルで範囲 `span` に錠を掛ける (錠は `key` を閉じるまで残る)。
     ///
     /// # 契約
-    /// - 後: 同じファイルのどの錠 (`key` 自身のものも) ともぶつからなければ掛けて真、ぶつかるか閉じた鍵なら何もせずに偽 @test(open_files_follow_the_model)
+    /// - 後: 同じファイルのどの錠も拒まなければ ([`Hold::refuses_lock`]) 掛けて真、拒むか閉じた鍵なら何もせずに偽 @test(open_files_follow_the_model)
     /// - 変える: self.locks
-    pub fn lock(&mut self, key: FileKey, span: Span) -> bool {
-        let free = self.get(key).is_some_and(|file| !self.locked(&file.path, span));
+    pub fn lock(&mut self, key: FileKey, span: Span, hold: Hold) -> bool {
+        let free = self.get(key).is_some_and(|file| !self.any_lock(&file.path, Some(key), span, |own, held| held.refuses_lock(own, hold)));
         if free {
-            self.locks.push((key, span));
+            self.locks.push(Lock { owner: key, span, hold });
         }
         free
     }
 
-    /// `key` のハンドルで掛けた、ちょうど範囲 `span` の錠を一つ外す。
+    /// `key` のハンドルで掛けた、ちょうど範囲 `span` の錠を一つ外す (排他と共有の両方があれば排他を先に外す)。
     ///
     /// # 契約
-    /// - 後: 同じ範囲の錠があれば一つ外して真、無いか閉じた鍵なら偽 @test(open_files_follow_the_model)
+    /// - 後: 同じ範囲の錠があれば、排他のもの、無ければ共有のものを一つ外して真。無いか閉じた鍵なら偽 @test(open_files_follow_the_model)
     /// - 変える: self.locks
     pub fn unlock(&mut self, key: FileKey, span: Span) -> bool {
-        let Some(at) = self.locks.iter().position(|lock| *lock == (key, span)) else { return false };
+        let found = [Hold::Exclusive, Hold::Shared].into_iter().find_map(|hold| self.locks.iter().position(|lock| *lock == Lock { owner: key, span, hold }));
+        let Some(at) = found else { return false };
         self.locks.remove(at);
         true
     }
@@ -424,7 +444,7 @@ impl Files {
     /// - 後: 閉じた印を付け、掛けた錠を外し、そのファイルを返す @test(open_files_follow_the_model)
     /// - 変える: self.locks, self.open
     fn release(&mut self, key: FileKey) -> Option<&OpenFile> {
-        self.locks.retain(|(owner, _)| *owner != key);
+        self.locks.retain(|lock| lock.owner != key);
         let file = self.open.get_mut(&key)?;
         file.held = false;
         Some(file)

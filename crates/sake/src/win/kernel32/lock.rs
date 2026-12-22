@@ -5,7 +5,7 @@
 //! (Windows 実機 guest/filelock.golden)。
 
 use crate::end::End;
-use crate::svc::files::{FileKey, Files, Span};
+use crate::svc::files::{FileKey, Files, Hold, Span};
 use crate::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
@@ -75,6 +75,16 @@ fn change_lock(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, 
     if change(&mut ctx.parts().1.files, key, span) { Ok(Reply::Return(TRUE)) } else { ctx.fail(refused, FALSE) }
 }
 
+/// 排他の錠を掛ける (LockFile)。
+///
+/// # 契約
+/// - 後: [`Files::lock`] の排他の錠を掛けたか @test(sake::guests filelock::the_default_host_matches_windows)
+/// - 変える: files
+#[flux_rs::spec(fn(&mut Files, FileKey, Span) -> bool)]
+fn lock_alone(files: &mut Files, key: FileKey, span: Span) -> bool {
+    files.lock(key, span, Hold::Exclusive)
+}
+
 /// # 契約
 /// - 拒む: `change_lock` の拒むもの
 /// - 後: 範囲に錠を掛けて TRUE。同じハンドルのものでも錠とぶつかれば ERROR_LOCK_VIOLATION で FALSE @test(sake::guests filelock::the_default_host_matches_windows)
@@ -84,7 +94,7 @@ fn change_lock(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn lock_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, len, len_high): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    change_lock(ctx, "LockFile", handle, [low, high, len, len_high], Files::lock, WinError::LOCK_VIOLATION)
+    change_lock(ctx, "LockFile", handle, [low, high, len, len_high], lock_alone, WinError::LOCK_VIOLATION)
 }
 
 /// # 契約

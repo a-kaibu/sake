@@ -1,8 +1,5 @@
 LIBRARY kernel32.dll
 EXPORTS
-SetStdHandle@8
-PeekNamedPipe@24
-CreatePipe@16
 AcquireSRWLockExclusive@4
 AcquireSRWLockShared@4
 AddVectoredContinueHandler@8
@@ -28,6 +25,7 @@ CreateFileMappingW@24
 CreateFileW@28
 CreateMutexA@12
 CreateMutexW@12
+CreatePipe@16
 CreateProcessA@40
 CreateSemaphoreA@16
 CreateThread@24
@@ -219,6 +217,7 @@ OpenMutexW@12
 OpenProcess@12
 OpenSemaphoreA@12
 OutputDebugStringW@4
+PeekNamedPipe@24
 Process32First@8
 Process32Next@8
 QueryPerformanceCounter@4
@@ -248,6 +247,7 @@ SetFilePointer@16
 SetFilePointerEx@20
 SetHandleCount@4
 SetLastError@4
+SetStdHandle@8
 SetThreadAffinityMask@8
 SetThreadIdealProcessor@8
 SetThreadPriority@8

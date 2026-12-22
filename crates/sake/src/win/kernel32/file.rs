@@ -17,7 +17,7 @@ use crate::win::{Direction, Outgoing, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
 use crate::host::{Create, HostPath, OpenHow, StorageError, Transfer};
-use crate::svc::files::{FileKey, Share, Span};
+use crate::svc::files::{FileKey, Share, Span, Usage};
 use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
@@ -183,7 +183,7 @@ fn transfer(
     if len == 0 {
         return Ok(Reply::Return(TRUE));
     }
-    let barred = file_state.is_some_and(|(key, _, offset)| ctx.core().files.barred(key, Span::within(offset, u64::from(len))));
+    let barred = file_state.is_some_and(|(key, _, offset)| ctx.core().files.barred(key, Span::within(offset, u64::from(len)), if reading { Usage::Read } else { Usage::Write }));
     // 読み出しは、カーネルが要求を受け付ける前にバッファの全体を確かめてから、錠を見る。書き込みは錠を見てから中身を読む
     // (guest/filelock.golden の nobuffer)。
     let buffer = Va::new(buffer);
@@ -312,7 +312,7 @@ pub(in crate::win) fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &H
     };
     let share = Share { read: true, write: writers == Writers::Allowed, delete: false };
     let folded = path.folded();
-    if ctx.core().files.conflicts(&folded, true, false, share) || ctx.core().files.locked(&folded, Span::within(0, opened.len)) {
+    if ctx.core().files.conflicts(&folded, true, false, share) || ctx.core().files.locked(&folded, Span::within(0, opened.len), Usage::Read) {
         ctx.env().host.close(opened.file);
         return Ok(Err(Unstarted::Shared));
     }

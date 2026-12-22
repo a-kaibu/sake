@@ -286,6 +286,7 @@ fields_do_not_carry	7	6 バイトの全ての内容、全ての位置・番地�
 fields_never_pass_the_end	8	6 バイトまでの全てのバイト列と全ての位置
 file_attribute_bits_of_files	1	一時ファイルかの両方
 file_flush_refusal	1	ファイルでないものと、書けるか否か
+file_holds_refuse	1	二つの掛け方と、同じハンドルかの全ての組
 file_lock_words	1	位置と長さの四つの語の全ての u32
 file_names_stay_ansi	1	AreFileApisANSI の引数の無い一つの値
 file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。
