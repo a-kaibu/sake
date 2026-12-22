@@ -1,4 +1,5 @@
-//! UTF-16 の資源の名前の一語 (`ascii_unit`) の性質。Windows 実機との照合は guest/findresw.c の縦断試験。
+//! UTF-16 の資源の名前の一語 (`ascii_unit`) とカーソルの像の並び (`image_parts`) の性質。Windows 実機との照合は guest/findresw.c・
+//! guest/cursor8.c・guest/rescursor.c の縦断試験。
 
 use super::ascii_unit;
 
@@ -13,14 +14,17 @@ fn resource_wide_ascii_units() {
     }
 }
 
-/// 白黒と 16 色のどの大きさのカーソルの DIB でも、色表と二つの面は見出しの後に重ならず隙間なく並び、長さは色の数と行の幅で決まる。
+/// 白黒と 16 色と 256 色のどの大きさのカーソルの DIB でも、色表と二つの面は見出しの後に重ならず隙間なく並び、長さは色の数と行の幅で決まる。
 #[kani::proof]
 #[kani::unwind(1)]
 fn cursor_image_parts() {
     use super::{INFO_LEN, image_parts};
     use crate::win::gdi32::surface::{Depth, Layout};
     let (width, height): (u8, u8) = (kani::any(), kani::any());
-    let depth = if kani::any() { Depth::Indexed1 } else { Depth::Indexed4 };
+    let depths = [Depth::Indexed1, Depth::Indexed4, Depth::Indexed8];
+    let which: usize = kani::any();
+    kani::assume(which < depths.len());
+    let depth = depths[which];
     let (width, height) = (i32::from(width), i32::from(height));
     let (Some(xor), Some(mask)) = (Layout::new(width, height, depth), Layout::new(width, height, Depth::Indexed1)) else {
         assert!(width == 0 || height == 0);
@@ -28,7 +32,7 @@ fn cursor_image_parts() {
     };
     let parts = image_parts(xor, mask);
     assert_eq!(parts.table.start, INFO_LEN);
-    assert_eq!(parts.table.len(), if depth == Depth::Indexed1 { 8 } else { 64 });
+    assert_eq!(parts.table.len(), 4usize << [1, 4, 8][which]);
     assert_eq!(parts.xor.start, parts.table.end);
     assert_eq!(parts.xor.len(), usize::try_from(xor.bytes()).unwrap());
     assert_eq!(parts.and.start, parts.xor.end);

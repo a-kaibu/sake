@@ -1,0 +1,26 @@
+gdipstart: start
+null_input=0x00000002
+null_input.error=0x000004d2
+null_input.token=0xcccccccc
+version0 status=0x00000011 token=0xcccccccc error=0x000004d2
+version2 status=0x00000000 token=set error=0x00000000
+version3 status=0x00000000 token=set error=0x000004d2
+version4 status=0x00000011 token=0xcccccccc error=0x000004d2
+version_most status=0x00000011 token=0xcccccccc error=0x000004d2
+suppress_no_output status=0x00000002 token=0xcccccccc error=0x000004d2
+first status=0x00000000 token=set error=0x000004d2
+second status=0x00000000 token=set error=0x000004d2
+differs=0x00000001
+zero.running=0x000004d2
+no_codecs status=0x00000000 token=set error=0x000004d2
+third.stopped=0x000004d2
+second.stopped=0x000004d2
+first.stopped=0x000004d2
+restart status=0x00000000 token=set error=0x000004d2
+restart.hook=0x00000001
+restart.unhook=0x00000001
+restart.stopped=0x000004d2
+zero.stopped=0x000004d2
+no_codecs_first status=0x00000000 token=set error=0x00000000
+no_codecs_first.stopped=0x000004d2
+gdipstart: exit
