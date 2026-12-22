@@ -31,7 +31,7 @@ struct Case {
 }
 
 /// C のランタイムの扱わない使い方。
-static CASES: [Case; 33] = [
+static CASES: [Case; 35] = [
     Case {
         api: "LeaveCriticalSection",
         case: CrtCase::LeaveByNonOwner,
@@ -53,8 +53,16 @@ static CASES: [Case; 33] = [
         case: CrtCase::OpenModeCreateFlags,
     },
     Case {
+        api: "_isctype",
+        case: CrtCase::KindOutsideTable,
+    },
+    Case {
         api: "_lock",
         case: CrtCase::LockOutOfRange,
+    },
+    Case {
+        api: "_memicmp_l",
+        case: CrtCase::LocaleObject,
     },
     Case {
         api: "_read",

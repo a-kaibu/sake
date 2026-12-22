@@ -10901,6 +10901,13 @@ verified = ["semname.golden: open, open_missing"]
 
 [[api]]
 module = "kernel32"
+name = "OutputDebugStringA"
+contract = "終わりの 0 までバイトの文字列を読んで戻る (デバッガの付いていないプロセス)。NULL も戻る。読めないアドレスに着けばアクセス違反の例外。最後のエラーは変えない。ベクタ化された例外のハンドラは 0x40010006 (終わりの 0 を含むバイトの数、渡した番地。NULL は空の文字列) を一つだけ見る。呼び出し元の連なりのハンドラは見ない。ハンドラが続けると答えれば、続ける時のハンドラを呼んで関数から戻る。"
+unsupported = ["Kernel32Case::DebugStringMemory"]
+verified = ["dbgstra.golden: escaped, caught, error, code, params, info0, info1", "dbgstrb.golden: by, code, flags, params, error, same_text, bytes, text, returned"]
+
+[[api]]
+module = "kernel32"
 name = "OutputDebugStringW"
 contract = "終わりの 0 まで文字列を読んで戻る (デバッガの付いていないプロセス)。NULL も戻る。読めないアドレスに着けばアクセス違反の例外。最後のエラーは変えない。ベクタ化された例外のハンドラは、0x4001000A (終わりの 0 を含む単位の数、渡した文字列、ANSI のバイトの数、ANSI の文字列。NULL は空の文字列) と 0x40010006 (ANSI のバイトの数、ANSI の文字列) を続けて見る。呼び出し元の連なりのハンドラは見ない。ハンドラが続けると答えれば、続ける時のハンドラを呼んで関数から戻る (一つ目に答えれば二つ目は起きない)。"
 unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::DebugStringMemory"]
@@ -12219,7 +12226,7 @@ verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.
 module = "sake"
 name = "CrtUnsupported"
 contract = "sake の C のランタイム (guest/crt/) だけが呼ぶ。渡された関数と使い方の組が crates/sake/src/win/crt/mod.rs の CASES にあれば、その組で実行を止める (End::Unsupported)。無い組は sake の誤りとして止める。"
-unsupported = ["CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax"]
+unsupported = ["CrtCase::KindOutsideTable", "CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LocaleObject", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax"]
 verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い、この関数は呼ばれない。組の一致は lint crt-ledger が確かめる)"]
 
 [[api]]

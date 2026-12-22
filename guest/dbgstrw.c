@@ -5,15 +5,23 @@
  */
 #include "sehseen.h"
 
-typedef unsigned short WCHAR;
-typedef const WCHAR *LPCWSTR;
-IMPORT void WINAPI OutputDebugStringW(LPCWSTR text);
+#ifndef PRINT
+#define PRINT OutputDebugStringW
+#define NAME "dbgstrw"
+#define TEXT(text) L##text
+typedef unsigned short UNIT;
+#define JAPANESE L"\x3055\x3051\n"
+#endif
+typedef const UNIT *Given;
+IMPORT void WINAPI PRINT(Given text);
 
 #define MARK 1234u
+#ifndef UNITS
 #define UNITS 0x1800u
+#endif
 
 /* 渡す文字列と、呼んだ後の最後のエラー。 */
-static LPCWSTR given;
+static Given given;
 static DWORD left;
 
 /* ハンドラが見た例外の数と、最後の記録。 */
@@ -37,11 +45,11 @@ static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Contex
 
 static void write_out(void) {
     SetLastError(MARK);
-    OutputDebugStringW(given);
+    PRINT(given);
     left = GetLastError();
 }
 
-static void debug(const char *name, LPCWSTR text) {
+static void debug(const char *name, Given text) {
     Registration frame;
     DWORD escaped;
     given = text;
@@ -56,17 +64,17 @@ static void debug(const char *name, LPCWSTR text) {
 }
 
 void entry(void) {
-    WCHAR *text;
+    UNIT *text;
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("dbgstrw: start\r\n");
-    debug("first", L"sake\n");
-    debug("again", L"sake\n");
-    debug("japanese", L"\x3055\x3051\n");
-    debug("empty", L"");
+    put(NAME ": start\r\n");
+    debug("first", TEXT("sake\n"));
+    debug("again", TEXT("sake\n"));
+    debug("japanese", JAPANESE);
+    debug("empty", TEXT(""));
     debug("null", NULL);
-    text = (WCHAR *)VirtualAlloc(NULL, 0x4000, 0x2000, PAGE_READWRITE);
-    VirtualAlloc(text, UNITS * 2, 0x1000, PAGE_READWRITE);
+    text = (UNIT *)VirtualAlloc(NULL, 0x4000, 0x2000, PAGE_READWRITE);
+    VirtualAlloc(text, UNITS * sizeof(UNIT), 0x1000, PAGE_READWRITE);
     for (i = 0; i < UNITS; i++) {
         text[i] = 'a';
     }
@@ -78,6 +86,6 @@ void entry(void) {
     line("  params", seen_params);
     line("  info0", seen_info0);
     line("  info1", seen_info1);
-    put("dbgstrw: end\r\n");
+    put(NAME ": end\r\n");
     ExitProcess(42);
 }

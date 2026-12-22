@@ -1,6 +1,6 @@
 #include "internal.h"
 
-/* ---- "C" のロケール (setlocale・localeconv)、エラーの文 (strerror)、広い文字の列 (wcslen) ------- */
+/* ---- "C" のロケール (setlocale・localeconv)、エラーの文 (strerror) ------- */
 
 /* msvcrt の分類は LC_ALL (0) から LC_TIME (5) まで。どの分類も "C" のまま変わらない。 */
 #define LC_MAX 5
@@ -68,12 +68,4 @@ char *strerror(int number) {
     int index = number < 0 || number >= ERROR_TEXTS - 1 ? ERROR_TEXTS - 1 : number;
     strcpy(message, error_texts[index]);
     return message;
-}
-
-size_t wcslen(const unsigned short *text) {
-    const unsigned short *end = text;
-    while (*end != 0) {
-        end++;
-    }
-    return (size_t)(end - text);
 }

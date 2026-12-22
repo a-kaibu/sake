@@ -16,10 +16,9 @@ long time(long *timer) {
         CrtUnsupported("time", "1970 年より前の時刻");
         return -1;
     }
-    /* 100 ナノ秒から秒へ: 10^7 を 10^4 と 10^3 に分けて割る (output.c の divide は 16 ビットまでの基数)。 */
+    /* 100 ナノ秒から秒へ。 */
     seconds = now - UNIX_EPOCH;
-    divide(&seconds, 10000u);
-    divide(&seconds, 1000u);
+    divide(&seconds, 10000000u);
     if (seconds > 0x7FFFFFFFull) {
         CrtUnsupported("time", "2038 年 1 月 19 日より後の時刻");
         return -1;

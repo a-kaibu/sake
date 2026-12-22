@@ -71,91 +71,91 @@ verified = ["crt.golden: strlen.empty, strlen.word"]
 module = "msvcrt"
 name = "strcmp"
 contract = "符号なしのバイトで比べ、-1・0・1 を返す (差の値ではない)。"
-verified = ["crt.golden: strcmp.equal, strcmp.less, strcmp.greater, strcmp.prefix, strcmp.high, strcmp.far"]
+verified = ["crt.golden: strcmp.equal, strcmp.less, strcmp.greater, strcmp.prefix, strcmp.high, strcmp.far", "crttext.golden: cmp.a.b, cmp.h.a"]
 
 [[function]]
 module = "msvcrt"
 name = "strncmp"
 contract = "先頭の最大 n バイトを比べ、最初に違うバイトの符号なしの値の差を返す (strcmp と違い -1・1 に丸めない)。n が 0 なら 0。"
-verified = ["crt.golden: strncmp.within, strncmp.differs, strncmp.far, strncmp.zero, strncmp.high"]
+verified = ["crt.golden: strncmp.within, strncmp.differs, strncmp.far, strncmp.zero, strncmp.high", "crttext.golden: cmp.a.b, cmp.h.a"]
 
 [[function]]
 module = "msvcrt"
 name = "strcpy"
 contract = "終端の 0 まで写し、写し先を返す。"
-verified = ["crt.golden: strcat.length, strdup.compare"]
+verified = ["crt.golden: strcat.length, strdup.compare", "crttext.golden: cpy.0, cpy.3"]
 
 [[function]]
 module = "msvcrt"
 name = "strncpy"
 contract = "最大 n バイトを写し、元が短ければ残りを n バイトまで 0 で埋める。元が長ければ終端を付けない。"
-verified = ["crt.golden: strncpy.padded, strncpy.after, strncpy.cut"]
+verified = ["crt.golden: strncpy.padded, strncpy.after, strncpy.cut", "crttext.golden: ncpy.02, ncpy.32"]
 
 [[function]]
 module = "msvcrt"
 name = "strcat"
 contract = "写し先の終端の位置へ写し、写し先を返す。"
-verified = ["crt.golden: strcat.length, strcat.compare"]
+verified = ["crt.golden: strcat.length, strcat.compare", "crttext.golden: cat.00, cat.23"]
 
 [[function]]
 module = "msvcrt"
 name = "strchr"
 contract = "値を char にした文字の最初の位置。0 なら終端の位置。無ければ NULL。"
-verified = ["crt.golden: strchr.found, strchr.terminator, strchr.missing, strchr.wide_value"]
+verified = ["crt.golden: strchr.found, strchr.terminator, strchr.missing, strchr.wide_value", "crttext.golden: chr., chr.aba"]
 
 [[function]]
 module = "msvcrt"
 name = "strrchr"
 contract = "値を char にした文字の最後の位置。0 なら終端の位置。無ければ NULL。"
-verified = ["crt.golden: strrchr.found, strrchr.terminator, strrchr.missing"]
+verified = ["crt.golden: strrchr.found, strrchr.terminator, strrchr.missing", "crttext.golden: chr., chr.aba"]
 
 [[function]]
 module = "msvcrt"
 name = "strstr"
 contract = "部分の列の最初の位置。空の列は先頭。無ければ NULL。"
-verified = ["crt.golden: strstr.found, strstr.empty, strstr.missing"]
+verified = ["crt.golden: strstr.found, strstr.empty, strstr.missing", "crttext.golden: find.aba.ba, find.aab.ab", "crtnull.golden: strstr_set"]
 
 [[function]]
 module = "msvcrt"
 name = "strtok"
-contract = "列 (NULL なら前の続き、スレッドごと) の先頭の区切りを飛ばし、区切りか終端までを返す。区切りには終端を書いて続きをその次に覚え、終端までなら続きは終端。区切りだけか空の列なら NULL で、続きは飛ばし終えた終端。"
-verified = ["crt.golden: strtok.first.cmp, strtok.first.pos, strtok.second.cmp, strtok.second.pos, strtok.third.cmp, strtok.exhausted, strtok.only_delims, strtok.empty, strtok.whole.pos_zero, strtok.whole.then_null, strtok.change_first, strtok.change_second, strtok.runs_first, strtok.runs_second"]
+contract = "列 (NULL なら前の続き、スレッドごと) の先頭の区切りを飛ばし、区切りか終端までを返す。区切りには終端を書いて続きをその次に覚え、終端までなら続きは終端。区切りだけか空の列なら NULL で、続きは飛ばし終えた終端。 続きの無い NULL の列と、NULL の区切りは読めない番地の例外。"
+verified = ["crt.golden: strtok.first.cmp, strtok.first.pos, strtok.second.cmp, strtok.second.pos, strtok.third.cmp, strtok.exhausted, strtok.only_delims, strtok.empty, strtok.whole.pos_zero, strtok.whole.then_null, strtok.change_first, strtok.change_second, strtok.runs_first, strtok.runs_second", "crttext.golden: tok.aba.b, tok.aba.", "crtnull.golden: strtok_first, strtok_set"]
 
 [[function]]
 module = "msvcrt"
 name = "_strdup"
-contract = "malloc で取った塊へ写して返す。取れなければ NULL。"
-verified = ["crt.golden: strdup.compare, strdup.distinct"]
+contract = "malloc で取った塊へ写して返す。取れなければ NULL。 NULL は NULL (errno は変えない)。"
+verified = ["crt.golden: strdup.compare, strdup.distinct", "crtnull.golden: strdup"]
 
 [[function]]
 module = "msvcrt"
 name = "_stricmp"
-contract = "\"C\" のロケールで小文字にした符号なしのバイトで比べ、最初に違う所の大小を -1・0・1 で返す (差の値ではない)。英字と記号は小文字にしてから比べる ('a' は '[' より大きい)。"
-verified = ["crt.golden: stricmp.equal, stricmp.less, stricmp.bracket, stricmp.prefix, stricmp.high"]
+contract = "\"C\" のロケールで小文字にした符号なしのバイトで比べ、最初に違う所の大小を -1・0・1 で返す (差の値ではない)。英字と記号は小文字にしてから比べる ('a' は '[' より大きい)。 NULL なら引数の誤り (デバッガへの文と EINVAL)で 0x7FFFFFFF。"
+verified = ["crt.golden: stricmp.equal, stricmp.less, stricmp.bracket, stricmp.prefix, stricmp.high", "crttext.golden: cmp.a.A, cmp.h.a", "crtnull.golden: stricmp_left, stricmp_right"]
 
 [[function]]
 module = "msvcrt"
 name = "tolower"
 contract = "\"C\" のロケールで A から Z だけを小文字にし、他の値 (EOF・128 以上・256 以上) はそのまま返す。"
-verified = ["crt.golden: ctype.tolower, ctype.tolower.eof, ctype.tolower.wide"]
+verified = ["crt.golden: ctype.tolower, ctype.tolower.eof, ctype.tolower.wide", "crttext.golden: lower", "crtnull.golden: tolower_100, tolower_low"]
 
 [[function]]
 module = "msvcrt"
 name = "toupper"
 contract = "\"C\" のロケールで a から z だけを大文字にし、他の値はそのまま返す。"
-verified = ["crt.golden: ctype.toupper, ctype.toupper.high, ctype.toupper.wide"]
+verified = ["crt.golden: ctype.toupper, ctype.toupper.high, ctype.toupper.wide", "crtnull.golden: toupper_100, toupper_low"]
 
 [[function]]
 module = "msvcrt"
 name = "isspace"
-contract = "\"C\" のロケールで空白 (' '・\\t から \\r) なら _SPACE (0x08)、他は 0。"
-verified = ["crt.golden: ctype.isspace, ctype.isspace.tab, ctype.isspace.space, ctype.isspace.letter"]
+contract = "\"C\" のロケールで空白 (' '・\\t から \\r) なら _SPACE (0x08)、他は 0。 -128 から 255 の外の値は止める (_isctype)。"
+verified = ["crt.golden: ctype.isspace, ctype.isspace.tab, ctype.isspace.space, ctype.isspace.letter", "crttext.golden: is.space"]
 
 [[function]]
 module = "msvcrt"
 name = "isxdigit"
-contract = "\"C\" のロケールで 16 進の数字なら _HEX (0x80)、他は 0。"
-verified = ["crt.golden: ctype.isxdigit, ctype.isxdigit.digit, ctype.isxdigit.upper, ctype.isxdigit.letter"]
+contract = "\"C\" のロケールで 16 進の数字なら _HEX (0x80)、他は 0。 -128 から 255 の外の値は止める (_isctype)。"
+verified = ["crt.golden: ctype.isxdigit, ctype.isxdigit.digit, ctype.isxdigit.upper, ctype.isxdigit.letter", "crttext.golden: is.xdigit"]
 
 [[function]]
 module = "msvcrt"
@@ -178,26 +178,26 @@ verified = ["crt.golden: rand.seed42, rand.seed0"]
 [[function]]
 module = "msvcrt"
 name = "strtol"
-contract = "\"C\" のロケールの空白を飛ばし、符号を読み、基数 0 なら 0x で 16・0 で 8・他は 10 にし、基数 16 なら 0x を読み飛ばして、基数より小さい数字を読む。数字が無ければ 0 で、終わりの位置は元の列の先頭 (0x だけでも)。範囲を越えたら LONG_MAX か LONG_MIN と ERANGE。基数が 0 と 2 から 36 以外か列が NULL なら 0 と EINVAL。"
-verified = ["crt.golden: strtol.signed, strtol.signed.end, strtol.hex_prefix, strtol.octal, strtol.prefix_only, strtol.prefix_only.end, strtol.prefix_only_auto.end, strtol.zero.end, strtol.base36, strtol.max, strtol.over, strtol.over.errno, strtol.min, strtol.min.errno, strtol.under, strtol.under.errno, strtol.far_over.end, strtol.empty.end, strtol.sign_only.end, strtol.tab, strtol.tab.end"]
+contract = "\"C\" のロケールの空白を飛ばし、符号を読み、基数 0 なら 0x で 16・0 で 8・他は 10 にし、基数 16 なら 0x を読み飛ばして、基数より小さい数字を読む。数字が無ければ 0 で、終わりの位置は元の列の先頭 (0x だけでも)。範囲を越えたら LONG_MAX か LONG_MIN と ERANGE。基数が 0 と 2 から 36 以外か列が NULL なら 0 と EINVAL。 引数が正しければ初めに errno を 0 にし、引数の誤りはデバッガへ文も出す。"
+verified = ["crt.golden: strtol.signed, strtol.signed.end, strtol.hex_prefix, strtol.octal, strtol.prefix_only, strtol.prefix_only.end, strtol.prefix_only_auto.end, strtol.zero.end, strtol.base36, strtol.max, strtol.over, strtol.over.errno, strtol.min, strtol.min.errno, strtol.under, strtol.under.errno, strtol.far_over.end, strtol.empty.end, strtol.sign_only.end, strtol.tab, strtol.tab.end", "crtdigits.golden: narrow.4.0, narrow.10.0", "crtnull.golden: strtol_null, strtol_base"]
 
 [[function]]
 module = "msvcrt"
 name = "strtoul"
 contract = "strtol と同じく読み、範囲を越えたら ULONG_MAX と ERANGE。負の符号は最後に値を符号反転する (\"-1\" は 0xFFFFFFFF、範囲を越えた負の数は ULONG_MAX を反転した 1)。"
-verified = ["crt.golden: strtoul.negative, strtoul.negative.errno, strtoul.max, strtoul.over, strtoul.over.errno, strtoul.negative_over, strtoul.negative_over.errno, strtoul.binary, strtoul.binary.end"]
+verified = ["crt.golden: strtoul.negative, strtoul.negative.errno, strtoul.max, strtoul.over, strtoul.over.errno, strtoul.negative_over, strtoul.negative_over.errno, strtoul.binary, strtoul.binary.end", "crtdigits.golden: narrow.4.0, narrow.14.0", "crtnull.golden: strtoul_null"]
 
 [[function]]
 module = "msvcrt"
 name = "atoi"
-contract = "strtol を通らない: \"C\" のロケールの空白と符号の後の数字を、範囲を見ずに 32 ビットで回って足す。errno を変えない (_atoi64 とは違う)。"
-verified = ["crt.golden: atoi.digits, atoi.negative, atoi.over, atoi.over.errno"]
+contract = "strtol を通らない: \"C\" のロケールの空白と符号の後の数字を、範囲を見ずに 32 ビットで回って足す。errno を 0 にし、ERANGE にはしない (_atoi64 とは違う)。NULL は errno を変えずに 0。"
+verified = ["crt.golden: atoi.digits, atoi.negative, atoi.over, atoi.over.errno", "crtdigits.golden: narrow.12, narrow.1e", "crtnull.golden: atoi_null"]
 
 [[function]]
 module = "msvcrt"
 name = "atol"
 contract = "atoi と同じ (範囲を見ずに 32 ビットで回って足す)。"
-verified = ["crt.golden: atol.under"]
+verified = ["crt.golden: atol.under", "crtdigits.golden: narrow.12, narrow.1e", "crtnull.golden: atol_null"]
 
 [[function]]
 module = "msvcrt"
@@ -208,20 +208,20 @@ verified = ["crt.golden: qsort.small.calls, qsort.small.order, qsort.ties.calls,
 [[function]]
 module = "msvcrt"
 name = "_strtoi64"
-contract = "strtol と同じ手順で 64 ビットの数を読む。範囲を越えたら _I64_MAX か _I64_MIN と ERANGE。"
-verified = ["crt.golden: strtoi64.big.high, strtoi64.big.low, strtoi64.big.errno_end, strtoi64.max.high, strtoi64.max.low, strtoi64.over.high, strtoi64.over.errno_end, strtoi64.min.high, strtoi64.min.low, strtoi64.under.errno_end, strtoi64.hex.high, strtoi64.hex.low, strtoi64.hex.errno_end"]
+contract = "strtol と同じ手順で 64 ビットの数を読む。範囲を越えたら _I64_MAX か _I64_MIN と ERANGE。 範囲に収まれば errno を変えない。引数の誤りはデバッガへ文も出す。"
+verified = ["crt.golden: strtoi64.big.high, strtoi64.big.low, strtoi64.big.errno_end, strtoi64.max.high, strtoi64.max.low, strtoi64.over.high, strtoi64.over.errno_end, strtoi64.min.high, strtoi64.min.low, strtoi64.under.errno_end, strtoi64.hex.high, strtoi64.hex.low, strtoi64.hex.errno_end", "crtdigits.golden: narrow.19.a", "crtnull.golden: strtoi64_null"]
 
 [[function]]
 module = "msvcrt"
 name = "_strtoui64"
 contract = "strtoul と同じ手順で 64 ビットの数を読む。範囲を越えたら _UI64_MAX と ERANGE。負の符号は最後に符号反転する。"
-verified = ["crt.golden: strtoui64.max.high, strtoui64.max.low, strtoui64.over.errno_end, strtoui64.negative.high, strtoui64.negative.low, strtoui64.base36.low, strtoui64.base36.errno_end, strtoui64.base36_over.errno_end"]
+verified = ["crt.golden: strtoui64.max.high, strtoui64.max.low, strtoui64.over.errno_end, strtoui64.negative.high, strtoui64.negative.low, strtoui64.base36.low, strtoui64.base36.errno_end, strtoui64.base36_over.errno_end", "crtdigits.golden: narrow.1c.a"]
 
 [[function]]
 module = "msvcrt"
 name = "_atoi64"
-contract = "atoi と違い、_strtoi64 (基数 10) と同じ値 (範囲を越えたら _I64_MAX か _I64_MIN と ERANGE)。"
-verified = ["crt.golden: atoi64.high, atoi64.low, atoi64.over.high, atoi64.over.low, atoi64.over.errno"]
+contract = "atoi と違い、_strtoi64 (基数 10) と同じ値 (範囲を越えたら _I64_MAX か _I64_MIN と ERANGE)。 NULL は errno を変えずに 0。"
+verified = ["crt.golden: atoi64.high, atoi64.low, atoi64.over.high, atoi64.over.low, atoi64.over.errno", "crtdigits.golden: narrow.19", "crtnull.golden: atoi64_null"]
 
 [[function]]
 module = "msvcrt"
@@ -715,6 +715,450 @@ module = "msvcrt"
 name = "_adjust_fdiv"
 contract = "Pentium の FDIV の誤りを避けるかの印 (DATA)。0。"
 verified = ["floatlib.golden: adjust_fdiv"]
+
+[[function]]
+module = "msvcrt"
+name = "strspn"
+contract = "先頭から、集合にあるバイトが続く長さ。 集合は列が空でも読む。"
+verified = ["crttext.golden: find.aba.a, find.aba., find..a", "crtnull.golden: strspn_set"]
+
+[[function]]
+module = "msvcrt"
+name = "wcsspn"
+contract = "strspn と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: find.aba.a, find.aba., find..a", "crtnull.golden: wcsspn_set"]
+
+[[function]]
+module = "msvcrt"
+name = "strcspn"
+contract = "先頭から、集合に無いバイトが続く長さ。 集合は列が空でも読む。"
+verified = ["crttext.golden: find.aba.b, find.aba., find..a", "crtnull.golden: strcspn_set"]
+
+[[function]]
+module = "msvcrt"
+name = "wcscspn"
+contract = "strcspn と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: find.aba.b, find.aba., find..a", "crtnull.golden: wcscspn_set"]
+
+[[function]]
+module = "msvcrt"
+name = "strpbrk"
+contract = "集合にある最初のバイトの番地。無ければ NULL。 集合は列が空でも読む。"
+verified = ["crttext.golden: find.aba.b, find.aba., find..a", "crtnull.golden: strpbrk_set"]
+
+[[function]]
+module = "msvcrt"
+name = "wcspbrk"
+contract = "strpbrk と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: find.aba.b, find.aba., find..a", "crtnull.golden: wcspbrk_set"]
+
+[[function]]
+module = "msvcrt"
+name = "strncat"
+contract = "終端の後へ、最大 n バイトと終端を写して写し先を返す。n が 0 なら番地に触れない。"
+verified = ["crttext.golden: ncat.000, ncat.231, ncat.234", "crtnull.golden: strncat_zero"]
+
+[[function]]
+module = "msvcrt"
+name = "wcsncat"
+contract = "strncat と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: ncat.000, ncat.231, ncat.234"]
+
+[[function]]
+module = "msvcrt"
+name = "strnlen"
+contract = "終端までの長さ。n を越えない。n が 0 なら番地に触れない。"
+verified = ["crttext.golden: nlen.00, nlen.32, nlen.34", "crtnull.golden: strnlen_zero, strnlen_one"]
+
+[[function]]
+module = "msvcrt"
+name = "wcsnlen"
+contract = "strnlen と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: nlen.00, nlen.32, nlen.34", "crtnull.golden: wcsnlen_zero, wcsnlen_one"]
+
+[[function]]
+module = "msvcrt"
+name = "_strnicmp"
+contract = "最大 n バイトを、ASCII の大文字と小文字を区別せずに _stricmp と同じく比べる。NULL と 0x7FFFFFFF を越える n は (n が 0 の NULL も) 引数の誤りで 0x7FFFFFFF。"
+verified = ["crttext.golden: cmp.a.A, cmp.h.a, cmp.ab.aA", "crtnull.golden: strnicmp_zero, strnicmp_left, strnicmp_huge"]
+
+[[function]]
+module = "msvcrt"
+name = "_wcsnicmp"
+contract = "_strnicmp と同じ規則で、単位は 16 ビット。 答えは小文字にした単位の差 (-1・0・1 でない)。数が 0 なら引数を見ずに 0 で、数の上限は無い。"
+verified = ["wcstext.golden: cmp.a.A, cmp.h.a, cmp.ab.aA", "crtnull.golden: wcsnicmp_zero, wcsnicmp_left, wcsnicmp_huge"]
+
+[[function]]
+module = "msvcrt"
+name = "_strcmpi"
+contract = "_stricmp と同じ。"
+verified = ["crttext.golden: cmpi", "crtnull.golden: strcmpi_left"]
+
+[[function]]
+module = "msvcrt"
+name = "_strlwr"
+contract = "ASCII の大文字をその場で小文字にして列を返す。NULL は引数の誤りで NULL。"
+verified = ["crttext.golden: low.41, low.5a", "crtnull.golden: strlwr"]
+
+[[function]]
+module = "msvcrt"
+name = "_wcslwr"
+contract = "_strlwr と同じ規則で、単位は 16 ビット。 ASCII の英字だけを写す。"
+verified = ["wcstext.golden: low.41, low.5a", "crtnull.golden: wcslwr"]
+
+[[function]]
+module = "msvcrt"
+name = "_strupr"
+contract = "ASCII の小文字をその場で大文字にして列を返す。NULL は引数の誤りで NULL。"
+verified = ["crttext.golden: up.61, up.7a", "crtnull.golden: strupr"]
+
+[[function]]
+module = "msvcrt"
+name = "_wcsupr"
+contract = "_strupr と同じ規則で、単位は 16 ビット。 ASCII の英字だけを写す。"
+verified = ["wcstext.golden: up.61, up.7a", "crtnull.golden: wcsupr"]
+
+[[function]]
+module = "msvcrt"
+name = "_strrev"
+contract = "列をその場で逆に並べて返す。NULL は読めない番地の例外。"
+verified = ["crttext.golden: rev.0, rev.3, rev.4", "crtnull.golden: strrev"]
+
+[[function]]
+module = "msvcrt"
+name = "__strncnt"
+contract = "strnlen と同じ。"
+verified = ["crttext.golden: rev.0, rev.4"]
+
+[[function]]
+module = "msvcrt"
+name = "_memicmp"
+contract = "終端で止まらずに n バイトを、ASCII の大文字と小文字を区別せずに比べ -1・0・1。n が 0 なら引数を見ずに 0、NULL は引数の誤りで 0x7FFFFFFF。n の上限は無い。"
+verified = ["crttext.golden: memi.01, memi.0c, memi.c0", "crtnull.golden: memicmp_zero, memicmp_left, memicmp_huge"]
+
+[[function]]
+module = "msvcrt"
+name = "_memicmp_l"
+contract = "ロケールが NULL なら _memicmp と同じ。他のロケールは止める。"
+verified = ["crttext.golden: memi.01, memi.0c, memi.c0", "crtnull.golden: memicmp_l_left"]
+
+[[function]]
+module = "msvcrt"
+name = "isalnum"
+contract = "_isctype と同じ表の英数字 (0x107)のビット。 -128 から 255 の外の値は止める (_isctype)。"
+verified = ["crttext.golden: is.alnum"]
+
+[[function]]
+module = "msvcrt"
+name = "isalpha"
+contract = "_isctype と同じ表の英字 (0x103)のビット。 -128 から 255 の外の値は止める (_isctype)。"
+verified = ["crttext.golden: is.alpha"]
+
+[[function]]
+module = "msvcrt"
+name = "iscntrl"
+contract = "_isctype と同じ表の制御 (0x20)のビット。 -128 から 255 の外の値は止める (_isctype)。"
+verified = ["crttext.golden: is.cntrl"]
+
+[[function]]
+module = "msvcrt"
+name = "isdigit"
+contract = "_isctype と同じ表の数字 (4)のビット。 -128 から 255 の外の値は止める (_isctype)。"
+verified = ["crttext.golden: is.digit"]
+
+[[function]]
+module = "msvcrt"
+name = "isgraph"
+contract = "_isctype と同じ表の見える字 (0x117)のビット。 -128 から 255 の外の値は止める (_isctype)。"
+verified = ["crttext.golden: is.graph"]
+
+[[function]]
+module = "msvcrt"
+name = "islower"
+contract = "_isctype と同じ表の小文字 (2)のビット。 -128 から 255 の外の値は止める (_isctype)。"
+verified = ["crttext.golden: is.lower"]
+
+[[function]]
+module = "msvcrt"
+name = "isprint"
+contract = "_isctype と同じ表の空白か見える字 (0x157)のビット。 -128 から 255 の外の値は止める (_isctype)。"
+verified = ["crttext.golden: is.print"]
+
+[[function]]
+module = "msvcrt"
+name = "ispunct"
+contract = "_isctype と同じ表の記号 (0x10)のビット。 -128 から 255 の外の値は止める (_isctype)。"
+verified = ["crttext.golden: is.punct"]
+
+[[function]]
+module = "msvcrt"
+name = "isupper"
+contract = "_isctype と同じ表の大文字 (1)のビット。 -128 から 255 の外の値は止める (_isctype)。"
+verified = ["crttext.golden: is.upper"]
+
+[[function]]
+module = "msvcrt"
+name = "_isctype"
+contract = "文字の種類の表の値と印の論理積。-128 から -1 は 0。-128 から 255 の外の値 (Windows は表の外を読む) は止める。"
+verified = ["crttext.golden: isctype"]
+
+[[function]]
+module = "msvcrt"
+name = "__pctype_func"
+contract = "文字の種類の表の番号 0 の番地。前に 128 欄 (全て 0) を持つ。"
+verified = ["crttext.golden: pctype"]
+
+[[function]]
+module = "msvcrt"
+name = "__isascii"
+contract = "0 から 0x7F なら 1、他は 0。"
+verified = ["crttext.golden: ascii"]
+
+[[function]]
+module = "msvcrt"
+name = "_tolower"
+contract = "確かめずに 0x20 を足す。"
+verified = ["crttext.golden: plain.lower"]
+
+[[function]]
+module = "msvcrt"
+name = "_toupper"
+contract = "確かめずに 0x20 を引く。"
+verified = ["crttext.golden: plain.upper"]
+
+[[function]]
+module = "msvcrt"
+name = "wcsstr"
+contract = "strstr と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: find.aba.ba, find.aab.ab", "crtnull.golden: wcsstr_set"]
+
+[[function]]
+module = "msvcrt"
+name = "wcschr"
+contract = "strchr と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: chr., chr.aba"]
+
+[[function]]
+module = "msvcrt"
+name = "wcsrchr"
+contract = "strrchr と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: chr., chr.aba"]
+
+[[function]]
+module = "msvcrt"
+name = "wcscmp"
+contract = "strcmp と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: cmp.a.b, cmp.h.a"]
+
+[[function]]
+module = "msvcrt"
+name = "wcsncmp"
+contract = "strncmp と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: cmp.a.b, cmp.h.a"]
+
+[[function]]
+module = "msvcrt"
+name = "wcscat"
+contract = "strcat と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: cat.00, cat.23"]
+
+[[function]]
+module = "msvcrt"
+name = "wcscpy"
+contract = "strcpy と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: cpy.0, cpy.3"]
+
+[[function]]
+module = "msvcrt"
+name = "wcsncpy"
+contract = "strncpy と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: ncpy.02, ncpy.32", "crtnull.golden: wcsncpy_zero"]
+
+[[function]]
+module = "msvcrt"
+name = "wcstok"
+contract = "strtok と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: tok.aba.b, tok.aba.", "crtnull.golden: wcstok_first, wcstok_set"]
+
+[[function]]
+module = "msvcrt"
+name = "_wcsdup"
+contract = "_strdup と同じ規則で、単位は 16 ビット。"
+verified = ["wcstext.golden: dup", "crtnull.golden: wcsdup"]
+
+[[function]]
+module = "msvcrt"
+name = "_wcsicmp"
+contract = "ASCII の英字を小文字にして比べ、最初に違う単位の差 (同じなら 0)。NULL は引数の誤りで 0x7FFFFFFF。"
+verified = ["wcstext.golden: cmp.a.A, cmp.h.a", "crtnull.golden: wcsicmp_left"]
+
+[[function]]
+module = "msvcrt"
+name = "iswctype"
+contract = "単位の種類と印の論理積。0xFF までは msvcrt の表、0x100 からは GetStringTypeW の CT_CTYPE1、0xFFFF は 0。"
+verified = ["wcsunits.golden: ctype.0-8, ctype.85-85, ctype.f8-ff", "wcsunith.golden: wcsunith:"]
+
+[[function]]
+module = "msvcrt"
+name = "iswalpha"
+contract = "iswctype の印 0x103 と同じ。"
+verified = ["wcskinds.golden: same.alpha."]
+
+[[function]]
+module = "msvcrt"
+name = "iswdigit"
+contract = "iswctype の印 4 と同じ。"
+verified = ["wcskinds.golden: same.digit."]
+
+[[function]]
+module = "msvcrt"
+name = "iswspace"
+contract = "iswctype の印 8 と同じ。"
+verified = ["wcskinds.golden: same.space."]
+
+[[function]]
+module = "msvcrt"
+name = "towlower"
+contract = "ASCII の大文字だけを小文字にする。"
+verified = ["wcsfold.golden: low.41-5a"]
+
+[[function]]
+module = "msvcrt"
+name = "towupper"
+contract = "ASCII の小文字だけを大文字にする。"
+verified = ["wcsfold.golden: up.61-7a"]
+
+[[function]]
+module = "msvcrt"
+name = "_itoa"
+contract = "値を基数の数字 (9 の次は a から) で書き、書き先を返す。基数 10 だけが負の符号を書き、他は符号なしの 32 ビットの値。基数は確かめず、36 を越えても字が続き、1 は書けない番地に着くまで書き、0 は整数の割り算の例外。"
+verified = ["crtdigits.golden: itoa.0.a, itoa.80000000.a, itoa.80000000.2, itoa.ffffffff.10", "crtnull.golden: itoa_null, itoa_one, itoa_most, itoa_zero"]
+
+[[function]]
+module = "msvcrt"
+name = "_ltoa"
+contract = "_itoa と同じ。"
+verified = ["crtdigits.golden: itoa.80000000.a, itoa.ffffffff.24"]
+
+[[function]]
+module = "msvcrt"
+name = "_ultoa"
+contract = "どの基数でも符号なしの値として _itoa と同じく書く。"
+verified = ["crtdigits.golden: itoa.80000000.a, itoa.ffffffff.24", "crtnull.golden: ultoa_one"]
+
+[[function]]
+module = "msvcrt"
+name = "_i64toa"
+contract = "64 ビットの値を _itoa と同じく書く。"
+verified = ["crtdigits.golden: i64toa.80000000.0.a, i64toa.ffffffff.ffffffff.2", "crtnull.golden: i64toa_one"]
+
+[[function]]
+module = "msvcrt"
+name = "_ui64toa"
+contract = "どの基数でも符号なしの 64 ビットの値として書く。"
+verified = ["crtdigits.golden: i64toa.80000000.0.a, i64toa.ffffffff.ffffffff.2"]
+
+[[function]]
+module = "msvcrt"
+name = "_itow"
+contract = "_itoa と同じで、単位は 16 ビット。"
+verified = ["crtdigits.golden: itoa.80000000.a, itoa.ffffffff.10", "crtnull.golden: itow_null, itow_one"]
+
+[[function]]
+module = "msvcrt"
+name = "_ltow"
+contract = "_ltoa と同じで、単位は 16 ビット。"
+verified = ["crtdigits.golden: itoa.80000000.a, itoa.ffffffff.10"]
+
+[[function]]
+module = "msvcrt"
+name = "_ultow"
+contract = "_ultoa と同じで、単位は 16 ビット。"
+verified = ["crtdigits.golden: itoa.80000000.a, itoa.ffffffff.10"]
+
+[[function]]
+module = "msvcrt"
+name = "_i64tow"
+contract = "_i64toa と同じで、単位は 16 ビット。"
+verified = ["crtdigits.golden: i64toa.80000000.0.a"]
+
+[[function]]
+module = "msvcrt"
+name = "_ui64tow"
+contract = "_ui64toa と同じで、単位は 16 ビット。"
+verified = ["crtdigits.golden: i64toa.80000000.0.a"]
+
+[[function]]
+module = "msvcrt"
+name = "wcstol"
+contract = "strtol と同じ手順。空白は iswspace、数字は ASCII の他に 0xFF10・0x0660 など 17 の十字の並びも読み、英字は ASCII だけ。"
+verified = ["crtdigits.golden: parse.4.0, parse.22.0, parse.23.0", "wcsdigits.golden: number.30-39, number.660-669", "wcsdigith.golden: number.ff10-ff19", "wcsblank.golden: blank.9-d", "wcsblanh.golden: blank.ff10-ff10", "crtnull.golden: wcstol_null, wcstol_base"]
+
+[[function]]
+module = "msvcrt"
+name = "wcstoul"
+contract = "wcstol と同じ字を strtoul と同じ規則で読む。"
+verified = ["crtdigits.golden: parse.4.0, parse.14.0", "crtnull.golden: wcstoul_null"]
+
+[[function]]
+module = "msvcrt"
+name = "_wcstoi64"
+contract = "wcstol と同じ字を _strtoi64 と同じ規則で読む。"
+verified = ["crtdigits.golden: parse.19.a", "crtnull.golden: wcstoi64_null"]
+
+[[function]]
+module = "msvcrt"
+name = "_wcstoui64"
+contract = "wcstol と同じ字を _strtoui64 と同じ規則で読む。"
+verified = ["crtdigits.golden: parse.1c.a"]
+
+[[function]]
+module = "msvcrt"
+name = "_wtoi"
+contract = "wcstol と同じ空白と数字を、atoi と同じ規則で読む。"
+verified = ["crtdigits.golden: plain.12, plain.1e, plain.23", "crtnull.golden: wtoi_null"]
+
+[[function]]
+module = "msvcrt"
+name = "_wtol"
+contract = "_wtoi と同じ。"
+verified = ["crtdigits.golden: plain.12, plain.1e", "crtnull.golden: wtol_null"]
+
+[[function]]
+module = "msvcrt"
+name = "_wtoi64"
+contract = "wcstol と同じ字を _atoi64 と同じ規則で読む。"
+verified = ["crtdigits.golden: plain.19", "crtnull.golden: wtoi64_null"]
+
+[[function]]
+module = "msvcrt"
+name = "abs"
+contract = "絶対値。INT_MIN はそのまま。"
+verified = ["crtdigits.golden: abs.0, abs.1"]
+
+[[function]]
+module = "msvcrt"
+name = "labs"
+contract = "abs と同じ。"
+verified = ["crtdigits.golden: abs.0, abs.1"]
+
+[[function]]
+module = "msvcrt"
+name = "div"
+contract = "0 の向きへ丸めた商と余りを EDX:EAX で返す。0 で割れば整数の割り算の例外。"
+verified = ["crtdigits.golden: div.01, div.23"]
+
+[[function]]
+module = "msvcrt"
+name = "ldiv"
+contract = "div と同じ。"
+verified = ["crtdigits.golden: div.01, div.23"]
+
+[[function]]
+module = "msvcrt"
+name = "bsearch"
+contract = "残りの数が偶数なら前寄りの中央から比べ、等しい要素の番地か NULL を返す。要素があるときの NULL の列、0 の幅、NULL の比べる関数は (要素が無くても) 引数の誤りで NULL。"
+verified = ["crtdigits.golden: find.4.3, find.9.7, find.same", "crtnull.golden: bsearch_empty, bsearch_base, bsearch_width, bsearch_key, bsearch_compare, bsearch_none"]
 
 [[function]]
 module = "kernelbase"

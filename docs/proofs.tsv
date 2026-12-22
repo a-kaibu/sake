@@ -415,6 +415,38 @@ module_lookup_decisions	1	全ての真偽と三つのパスの種類
 module_path_written	5	GetModuleFileNameA・W が書くパスの切り詰めと終わりの 0 と文字の幅
 move_errors	1	移すときの全ての記憶域の失敗
 move_flags_replace	1	MoveFileExA の旗の全ての 32 ビットの値。名前と記憶域を除く
+msvcrt_append_digit	4	msvcrt の C (CBMC)。基数 16 の、任意の 64 ビットの値と 32・64 ビットの二つの上限
+msvcrt_bsearch	8	msvcrt の C (CBMC)。6 個までの任意の並んだバイトと任意の鍵
+msvcrt_bytes_compares	6	msvcrt の C (CBMC)。長さ 3 までの任意の列の組と 4 までの数
+msvcrt_bytes_copies	9	msvcrt の C (CBMC)。長さ 2 までの元の列、長さ 3 までの足す列、4 までの数、任意の前の中身。確保 (allocate) の中を除く
+msvcrt_bytes_finds	5	msvcrt の C (CBMC)。長さ 3 までの任意の列、長さ 2 までの探す列、任意の単位
+msvcrt_bytes_folds	5	msvcrt の C (CBMC)。長さ 3 までの任意の列
+msvcrt_bytes_only	6	msvcrt の C (CBMC)。長さ 3 までの任意の列と 3 バイトの任意の組、任意の数
+msvcrt_bytes_reads	5	msvcrt の C (CBMC)。長さ 3 までの任意の列。基数はバイトで 0 と 2 から 36 の全て、16 ビットの単位で 0・2・8・10・16・36。OS の文字の種類の表は任意
+msvcrt_bytes_reads_far	5	msvcrt の C (CBMC)。長さ 3 までの任意の列。基数は reads と同じ。OS の文字の種類の表は任意
+msvcrt_bytes_reads_ten	5	msvcrt の C (CBMC)。長さ 3 までの任意の列。OS の文字の種類の表は任意
+msvcrt_bytes_refuses	5	msvcrt の C (CBMC)。NULL の列と、0 と 2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く
+msvcrt_bytes_spans	5	msvcrt の C (CBMC)。長さ 3 までの任意の列と長さ 2 までの任意の集合、任意の数
+msvcrt_bytes_tokens	5	msvcrt の C (CBMC)。長さ 3 までの任意の列と 1 つまでの区切りの、続けた三回の呼び出し。スレッドごとのデータの置き方を除く
+msvcrt_bytes_writes	8	msvcrt の C (CBMC)。大きさ 63 までの値 (基数 10 は負も) と 2 から 37 の任意の基数。割り算の命令は C の割り算に置き換える
+msvcrt_divide	4	msvcrt の C (CBMC)。任意の 64 ビットの値を 16 で割る。割り算の命令は C の割り算に置き換える
+msvcrt_folds	4	msvcrt の C (CBMC)。全ての値 (確かめずに写す _tolower・_toupper は大きさ 0x10000 まで)
+msvcrt_kinds	4	msvcrt の C (CBMC)。-128 から 255 の全ての値と任意の印
+msvcrt_kinds_stop	4	msvcrt の C (CBMC)。-128 から 255 の外の全ての値
+msvcrt_quotients	4	msvcrt の C (CBMC)。絶対値は全ての値、商と余りは -32 から 31 の組
+msvcrt_unit_digits	18	msvcrt の C (CBMC)。全ての単位の数字の値
+msvcrt_unit_kinds	4	msvcrt の C (CBMC)。全ての単位と任意の印、OS の表の任意の答え
+msvcrt_units_compares	6	msvcrt の C (CBMC)。長さ 3 までの任意の列の組と 4 までの数
+msvcrt_units_copies	9	msvcrt の C (CBMC)。長さ 2 までの元の列、長さ 3 までの足す列、4 までの数、任意の前の中身。確保 (allocate) の中を除く
+msvcrt_units_finds	5	msvcrt の C (CBMC)。長さ 3 までの任意の列、長さ 2 までの探す列、任意の単位
+msvcrt_units_folds	5	msvcrt の C (CBMC)。長さ 3 までの任意の列
+msvcrt_units_reads	5	msvcrt の C (CBMC)。長さ 3 までの任意の列。基数はバイトで 0 と 2 から 36 の全て、16 ビットの単位で 0・2・8・10・16・36。OS の文字の種類の表は任意
+msvcrt_units_reads_far	5	msvcrt の C (CBMC)。長さ 3 までの任意の列。基数は reads と同じ。OS の文字の種類の表は任意
+msvcrt_units_reads_ten	5	msvcrt の C (CBMC)。長さ 3 までの任意の列。OS の文字の種類の表は任意
+msvcrt_units_refuses	5	msvcrt の C (CBMC)。NULL の列と、0 と 2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く
+msvcrt_units_spans	5	msvcrt の C (CBMC)。長さ 3 までの任意の列と長さ 2 までの任意の集合、任意の数
+msvcrt_units_tokens	5	msvcrt の C (CBMC)。長さ 3 までの任意の列と 1 つまでの区切りの、続けた三回の呼び出し。スレッドごとのデータの置き方を除く
+msvcrt_units_writes	8	msvcrt の C (CBMC)。大きさ 63 までの値 (基数 10 は負も) と 2 から 37 の任意の基数。割り算の命令は C の割り算に置き換える
 msvfw32_clipped	1	始め・長さ・大きさの全ての 32 ビットの値
 msvfw32_closing	1	全ての 32 ビットのハンドルと開いているかどうか
 msvfw32_draw_flags	1	旗の全ての 32 ビットの値

@@ -10,11 +10,16 @@
  */
 #include "sehseen.h"
 
-typedef unsigned short WCHAR;
-typedef const WCHAR *LPCWSTR;
+#ifndef PRINT
+#define PRINT OutputDebugStringW
+#define NAME "dbgstrv"
+#define TEXT(text) L##text
+typedef unsigned short UNIT;
+#endif
+typedef const UNIT *Given;
 typedef long(WINAPI *Vectored)(Pointers *pointers);
 
-IMPORT void WINAPI OutputDebugStringW(LPCWSTR text);
+IMPORT void WINAPI PRINT(Given text);
 IMPORT void *WINAPI AddVectoredExceptionHandler(DWORD first, Vectored handler);
 IMPORT DWORD WINAPI RemoveVectoredExceptionHandler(void *handle);
 IMPORT void *WINAPI AddVectoredContinueHandler(DWORD first, Vectored handler);
@@ -23,11 +28,13 @@ IMPORT DWORD WINAPI RemoveVectoredContinueHandler(void *handle);
 #define MARK 1234u
 #define WIDE_CODE 0x4001000Au
 #define ANSI_CODE 0x40010006u
+#ifndef UNITS
 #define UNITS 0x1800u
+#endif
 #define MOST 8u
 
 /* 渡す文字列と、呼んだ後の最後のエラー。 */
-static LPCWSTR given;
+static Given given;
 static DWORD left;
 static DWORD returned;
 
@@ -80,6 +87,7 @@ static void see(char name, ExceptionRecord *record) {
     }
     if (record->code == ANSI_CODE && record->params == 2) {
         event->bytes = record->info[0];
+        event->same_text = record->info[1] == (DWORD)given ? 1u : 0u;
         ansi_address[1] = record->info[1];
         copy(event->text, (const char *)record->info[1], record->info[0]);
     }
@@ -111,12 +119,12 @@ static int __cdecl on_fault(ExceptionRecord *record, Registration *frame, Contex
 
 static void write_out(void) {
     SetLastError(MARK);
-    OutputDebugStringW(given);
+    PRINT(given);
     left = GetLastError();
     returned = 1;
 }
 
-static void debug(const char *name, LPCWSTR text) {
+static void debug(const char *name, Given text) {
     Registration frame;
     DWORD i;
     given = text;
@@ -152,22 +160,22 @@ static void debug(const char *name, LPCWSTR text) {
 }
 
 void entry(void) {
-    WCHAR *text;
+    UNIT *text;
     void *a;
     void *b;
     void *x;
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("dbgstrv: start\r\n");
+    put(NAME ": start\r\n");
     a = AddVectoredExceptionHandler(0, watch_a);
     x = AddVectoredContinueHandler(0, after_x);
-    debug("one", L"sake\n");
+    debug("one", TEXT("sake\n"));
     b = AddVectoredExceptionHandler(0, watch_b);
-    debug("two", L"sake\n");
-    debug("empty", L"");
+    debug("two", TEXT("sake\n"));
+    debug("empty", TEXT(""));
     debug("null", NULL);
-    text = (WCHAR *)VirtualAlloc(NULL, 0x4000, 0x2000, PAGE_READWRITE);
-    VirtualAlloc(text, UNITS * 2, 0x1000, PAGE_READWRITE);
+    text = (UNIT *)VirtualAlloc(NULL, 0x4000, 0x2000, PAGE_READWRITE);
+    VirtualAlloc(text, UNITS * sizeof(UNIT), 0x1000, PAGE_READWRITE);
     for (i = 0; i < UNITS; i++) {
         text[i] = 'a';
     }
@@ -176,17 +184,17 @@ void entry(void) {
     text[UNITS - 1] = 'a';
     debug("unterminated", text + UNITS - 4);
     resume_first = WIDE_CODE;
-    debug("resume_wide", L"sake\n");
+    debug("resume_wide", TEXT("sake\n"));
     resume_first = ANSI_CODE;
-    debug("resume_ansi", L"sake\n");
+    debug("resume_ansi", TEXT("sake\n"));
     resume_second = WIDE_CODE;
-    debug("resume_both", L"sake\n");
+    debug("resume_both", TEXT("sake\n"));
     resume_first = 0;
     resume_second = 0;
     RemoveVectoredExceptionHandler(a);
     RemoveVectoredExceptionHandler(b);
     RemoveVectoredContinueHandler(x);
-    debug("removed", L"sake\n");
-    put("dbgstrv: end\r\n");
+    debug("removed", TEXT("sake\n"));
+    put(NAME ": end\r\n");
     ExitProcess(42);
 }

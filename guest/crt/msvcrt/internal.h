@@ -8,6 +8,8 @@
 #include "../../win.h"
 
 typedef unsigned int size_t;
+typedef unsigned short WCHAR;
+typedef unsigned long long u64;
 
 typedef struct {
     LPVOID debug_info;
@@ -34,11 +36,16 @@ void *memcpy(void *to, const void *from, size_t n);
 void *memset(void *to, int value, size_t n);
 size_t strlen(const char *s);
 int strncmp(const char *a, const char *b, size_t n);
+char *strchr(const char *s, int c);
 
 /* 文字の種類 (ctype.c)。 */
 int isspace(int c);
+int iswspace(WCHAR unit);
 int tolower(int c);
 int toupper(int c);
+
+/* 数 (number.c)。 */
+unsigned int divide(u64 *value, unsigned int base);
 
 /* sake だけが持つ関数: 扱わない使い方で実行を止める (crates/sake/src/win/crt.rs の CASES の組)。 */
 IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
@@ -53,9 +60,6 @@ IMPORT void WINAPI CrtUnsupported(const char *api, const char *what);
 #define TOTAL_LOCKS 36
 void lock_number(int number);
 void unlock_number(int number);
-
-/* 文字列 (string.c)。 */
-char *strchr(const char *s, int c);
 
 /* 合図の関数 (signal.c)。 */
 typedef void(__cdecl *Handler)(int);
@@ -74,11 +78,13 @@ typedef struct {
     Handler actions[3];
     /* gmtime・localtime が書く struct tm (秒・分・時・日・月・年・曜日・年の中の日・夏時間の 9 欄)。 */
     int calendar[9];
-    /* strtok の続きの位置。 */
+    /* strtok と wcstok の続きの位置。 */
     char *token;
+    WCHAR *wide_token;
 } ThreadData;
 ThreadData *thread_data(void);
 void set_errno(int value);
+void invalid_parameter(void);
 
 /* errno の値 (msvcrt の errno.h)。 */
 #define ENOENT 2

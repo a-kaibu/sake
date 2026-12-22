@@ -55,6 +55,14 @@ void set_errno(int value) {
     thread_data()->error = value;
 }
 
+IMPORT void WINAPI OutputDebugStringA(const char *text);
+
+/* 引数の誤り (msvcrt の _invalid_parameter): デバッガへ文を出し、errno を EINVAL にして戻る。最後のエラーは変えない。 */
+void invalid_parameter(void) {
+    OutputDebugStringA("Invalid parameter passed to C runtime function.\n");
+    set_errno(EINVAL);
+}
+
 /* 線形合同法 (Windows の msvcrt と同じ係数)。種はスレッドごとで、初めは 1。 */
 int rand(void) {
     ThreadData *data = thread_data();

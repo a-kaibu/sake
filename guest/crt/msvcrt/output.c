@@ -57,31 +57,6 @@ static void put_text(Sink *sink, const char *text, int n) {
     }
 }
 
-/* 64 ビットの値を基数 (8・10・16) で割り、余りを返す (64 ビットの割り算の助けを使わない)。 */
-static unsigned int divide(unsigned long long *value, unsigned int radix) {
-    unsigned int high = (unsigned int)(*value >> 32);
-    unsigned int low = (unsigned int)*value;
-    unsigned int parts[4];
-    unsigned int rest = 0;
-    int i;
-    /* 上位が空なら i686 の除算一回で商と余りを得る。 */
-    if (high == 0) {
-        *value = low / radix;
-        return low % radix;
-    }
-    parts[0] = high >> 16;
-    parts[1] = high & 0xFFFFu;
-    parts[2] = low >> 16;
-    parts[3] = low & 0xFFFFu;
-    for (i = 0; i < 4; i++) {
-        unsigned int now = (rest << 16) | parts[i];
-        parts[i] = now / radix;
-        rest = now % radix;
-    }
-    *value = ((unsigned long long)((parts[0] << 16) | parts[1]) << 32) | ((parts[2] << 16) | parts[3]);
-    return rest;
-}
-
 #define OUTPUT_OK 0
 #define OUTPUT_PRECISION 1
 #define OUTPUT_WIDE 2

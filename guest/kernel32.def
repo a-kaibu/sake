@@ -199,6 +199,7 @@ OpenMutexA@12
 OpenMutexW@12
 OpenProcess@12
 OpenSemaphoreA@12
+OutputDebugStringA@4
 OutputDebugStringW@4
 Process32First@8
 Process32Next@8

@@ -2491,10 +2491,10 @@ kani = "codepage_utf8_decode_is_measured"
 domain = "UTF-8 の読み方"
 
 [[check]]
-apis = ["kernel32!OutputDebugStringW"]
+apis = ["kernel32!OutputDebugStringA", "kernel32!OutputDebugStringW"]
 clauses = []
 kani = "seh_print_records"
-domain = "文字列の二つの例外の記録 (任意の番地と単位の数)。配る順と、続けると答えたときは guest/dbgstrv.c の縦断試験。"
+domain = "文字列の例外の記録 (任意の番地と単位の数)。配る順と、続けると答えたときは guest/dbgstrv.c と guest/dbgstrb.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!Process32First", "kernel32!Process32Next"]
@@ -2879,10 +2879,64 @@ kani = "f80_log_and_exp_never_panic"
 domain = "C の実装が使う x87 の FYL2X・F2XM1 の sake-cpu の実装が全ての値で止まらないこと (級数と log2 は本物の範囲の任意の値)。特別な値の規則と値は guest/floatlib.c の縦断試験。"
 
 [[check]]
+apis = ["msvcrt!__isascii", "msvcrt!_tolower", "msvcrt!_toupper", "msvcrt!tolower", "msvcrt!toupper", "msvcrt!towlower", "msvcrt!towupper"]
+clauses = []
+kani = "msvcrt_folds"
+domain = "全ての値 (確かめずに写す _tolower・_toupper は大きさ 0x10000 まで)。"
+
+[[check]]
+apis = ["msvcrt!__pctype_func", "msvcrt!_isctype", "msvcrt!isalnum", "msvcrt!isalpha", "msvcrt!iscntrl", "msvcrt!isdigit", "msvcrt!isgraph", "msvcrt!islower", "msvcrt!isprint", "msvcrt!ispunct", "msvcrt!isspace", "msvcrt!isupper", "msvcrt!isxdigit"]
+clauses = []
+kani = "msvcrt_kinds"
+domain = "-128 から 255 の全ての値と任意の印。"
+
+[[check]]
+apis = ["msvcrt!__strncnt", "msvcrt!_memicmp", "msvcrt!_memicmp_l", "msvcrt!_strcmpi", "msvcrt!_strnicmp", "msvcrt!_strrev", "msvcrt!_wcsnicmp"]
+clauses = []
+kani = "msvcrt_bytes_only"
+domain = "長さ 3 までの任意の列と 3 バイトの任意の組、任意の数。"
+
+[[check]]
 apis = ["msvcrt!_adjust_fdiv"]
 clauses = []
 kani = "f80_div_never_panics"
 domain = "値 0 の印 (DATA) が前提とする、FDIV の誤りの無い x87 の割り算の sake-cpu の実装が全ての値の組で止まらないこと。印の値は guest/floatlib.c の縦断試験。"
+
+[[check]]
+apis = ["msvcrt!_atoi64", "msvcrt!_stricmp", "msvcrt!_strlwr", "msvcrt!_strnicmp", "msvcrt!_strtoi64", "msvcrt!_strtoui64", "msvcrt!_strupr", "msvcrt!atoi", "msvcrt!atol", "msvcrt!strtol", "msvcrt!strtoul"]
+clauses = []
+kani = "msvcrt_bytes_refuses"
+domain = "NULL の列と、0 と 2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く。"
+
+[[check]]
+apis = ["msvcrt!_atoi64", "msvcrt!atoi", "msvcrt!atol"]
+clauses = []
+kani = "msvcrt_bytes_reads_ten"
+domain = "長さ 3 までの任意の列。OS の文字の種類の表は任意。"
+
+[[check]]
+apis = ["msvcrt!_i64toa", "msvcrt!_i64tow", "msvcrt!_ui64toa", "msvcrt!_ui64tow"]
+clauses = []
+kani = "msvcrt_divide"
+domain = "任意の 64 ビットの値を 16 で割る。割り算の命令は C の割り算に置き換える。"
+
+[[check]]
+apis = ["msvcrt!_i64toa", "msvcrt!_itoa", "msvcrt!_ltoa", "msvcrt!_ui64toa", "msvcrt!_ultoa"]
+clauses = []
+kani = "msvcrt_bytes_writes"
+domain = "大きさ 63 までの値 (基数 10 は負も) と 2 から 37 の任意の基数。割り算の命令は C の割り算に置き換える。"
+
+[[check]]
+apis = ["msvcrt!_i64tow", "msvcrt!_itow", "msvcrt!_ltow", "msvcrt!_ui64tow", "msvcrt!_ultow"]
+clauses = []
+kani = "msvcrt_units_writes"
+domain = "大きさ 63 までの値 (基数 10 は負も) と 2 から 37 の任意の基数。割り算の命令は C の割り算に置き換える。"
+
+[[check]]
+apis = ["msvcrt!_isctype"]
+clauses = []
+kani = "msvcrt_kinds_stop"
+domain = "-128 から 255 の外の全ての値。"
 
 [[check]]
 apis = ["msvcrt!_read", "kernel32!ReadFile"]
@@ -2901,6 +2955,90 @@ clauses = []
 kani = "crt_setmbcp_unsupported_matches_the_pair"
 
 [[check]]
+apis = ["msvcrt!_strdup", "msvcrt!strcat", "msvcrt!strcpy", "msvcrt!strncat", "msvcrt!strncpy"]
+clauses = []
+kani = "msvcrt_bytes_copies"
+domain = "長さ 2 までの元の列、長さ 3 までの足す列、4 までの数、任意の前の中身。確保 (allocate) の中を除く。"
+
+[[check]]
+apis = ["msvcrt!_stricmp", "msvcrt!_strnicmp", "msvcrt!strcmp", "msvcrt!strncmp"]
+clauses = []
+kani = "msvcrt_bytes_compares"
+domain = "長さ 3 までの任意の列の組と 4 までの数。"
+
+[[check]]
+apis = ["msvcrt!_strlwr", "msvcrt!_strupr"]
+clauses = []
+kani = "msvcrt_bytes_folds"
+domain = "長さ 3 までの任意の列。"
+
+[[check]]
+apis = ["msvcrt!_strtoi64", "msvcrt!_strtoui64", "msvcrt!_wcstoi64", "msvcrt!_wcstoui64", "msvcrt!strtol", "msvcrt!strtoul", "msvcrt!wcstol", "msvcrt!wcstoul"]
+clauses = []
+kani = "msvcrt_append_digit"
+domain = "基数 16 の、任意の 64 ビットの値と 32・64 ビットの二つの上限。"
+
+[[check]]
+apis = ["msvcrt!_strtoi64", "msvcrt!_strtoui64"]
+clauses = []
+kani = "msvcrt_bytes_reads_far"
+domain = "長さ 3 までの任意の列。基数は reads と同じ。OS の文字の種類の表は任意。"
+
+[[check]]
+apis = ["msvcrt!_wcsdup", "msvcrt!wcscat", "msvcrt!wcscpy", "msvcrt!wcsncat", "msvcrt!wcsncpy"]
+clauses = []
+kani = "msvcrt_units_copies"
+domain = "長さ 2 までの元の列、長さ 3 までの足す列、4 までの数、任意の前の中身。確保 (allocate) の中を除く。"
+
+[[check]]
+apis = ["msvcrt!_wcsicmp", "msvcrt!_wcslwr", "msvcrt!_wcsnicmp", "msvcrt!_wcstoi64", "msvcrt!_wcstoui64", "msvcrt!_wcsupr", "msvcrt!_wtoi", "msvcrt!_wtoi64", "msvcrt!_wtol", "msvcrt!wcstol", "msvcrt!wcstoul"]
+clauses = []
+kani = "msvcrt_units_refuses"
+domain = "NULL の列と、0 と 2 から 36 の外の任意の基数。知らせる文 (OutputDebugStringA) を除く。"
+
+[[check]]
+apis = ["msvcrt!_wcsicmp", "msvcrt!_wcsnicmp", "msvcrt!wcscmp", "msvcrt!wcsncmp"]
+clauses = []
+kani = "msvcrt_units_compares"
+domain = "長さ 3 までの任意の列の組と 4 までの数。"
+
+[[check]]
+apis = ["msvcrt!_wcslwr", "msvcrt!_wcsupr"]
+clauses = []
+kani = "msvcrt_units_folds"
+domain = "長さ 3 までの任意の列。"
+
+[[check]]
+apis = ["msvcrt!_wcstoi64", "msvcrt!_wcstoui64", "msvcrt!_wtoi", "msvcrt!_wtoi64", "msvcrt!_wtol", "msvcrt!wcstol", "msvcrt!wcstoul"]
+clauses = []
+kani = "msvcrt_unit_digits"
+domain = "全ての単位の数字の値。"
+
+[[check]]
+apis = ["msvcrt!_wcstoi64", "msvcrt!_wcstoui64"]
+clauses = []
+kani = "msvcrt_units_reads_far"
+domain = "長さ 3 までの任意の列。基数は reads と同じ。OS の文字の種類の表は任意。"
+
+[[check]]
+apis = ["msvcrt!_wtoi", "msvcrt!_wtoi64", "msvcrt!_wtol"]
+clauses = []
+kani = "msvcrt_units_reads_ten"
+domain = "長さ 3 までの任意の列。OS の文字の種類の表は任意。"
+
+[[check]]
+apis = ["msvcrt!abs", "msvcrt!div", "msvcrt!labs", "msvcrt!ldiv"]
+clauses = []
+kani = "msvcrt_quotients"
+domain = "絶対値は全ての値、商と余りは -32 から 31 の組。"
+
+[[check]]
+apis = ["msvcrt!bsearch"]
+clauses = []
+kani = "msvcrt_bsearch"
+domain = "6 個までの任意の並んだバイトと任意の鍵。"
+
+[[check]]
 apis = ["msvcrt!floor", "msvcrt!ceil", "msvcrt!_ftol"]
 clauses = []
 kani = "f80_conversions_never_panic"
@@ -2913,10 +3051,64 @@ kani = "f80_mul_never_panics"
 domain = "C の実装が非正規化数の正規化に使う x87 の掛け算の sake-cpu の実装が全ての値の組・精度・方向で止まらないこと。ビットの分け方、±0・無限大・NaN と errno は guest/floatlib.c の縦断試験。"
 
 [[check]]
+apis = ["msvcrt!iswalpha", "msvcrt!iswctype", "msvcrt!iswdigit", "msvcrt!iswspace"]
+clauses = []
+kani = "msvcrt_unit_kinds"
+domain = "全ての単位と任意の印、OS の表の任意の答え。"
+
+[[check]]
 apis = ["msvcrt!ldexp", "msvcrt!_CIpow"]
 clauses = []
 kani = "f80_scale_never_panics"
 domain = "C の実装が使う x87 の FSCALE の sake-cpu の実装が全ての値の組で止まらず、±0 でずらせばそのままなこと。double への丸め、非正規化数の切り捨て、errno は guest/floatlib.c の縦断試験。"
+
+[[check]]
+apis = ["msvcrt!strchr", "msvcrt!strrchr", "msvcrt!strstr"]
+clauses = []
+kani = "msvcrt_bytes_finds"
+domain = "長さ 3 までの任意の列、長さ 2 までの探す列、任意の単位。"
+
+[[check]]
+apis = ["msvcrt!strcspn", "msvcrt!strlen", "msvcrt!strnlen", "msvcrt!strpbrk", "msvcrt!strspn"]
+clauses = []
+kani = "msvcrt_bytes_spans"
+domain = "長さ 3 までの任意の列と長さ 2 までの任意の集合、任意の数。"
+
+[[check]]
+apis = ["msvcrt!strtok"]
+clauses = []
+kani = "msvcrt_bytes_tokens"
+domain = "長さ 3 までの任意の列と 1 つまでの区切りの、続けた三回の呼び出し。スレッドごとのデータの置き方を除く。"
+
+[[check]]
+apis = ["msvcrt!strtol", "msvcrt!strtoul"]
+clauses = []
+kani = "msvcrt_bytes_reads"
+domain = "長さ 3 までの任意の列。基数はバイトで 0 と 2 から 36 の全て、16 ビットの単位で 0・2・8・10・16・36。OS の文字の種類の表は任意。"
+
+[[check]]
+apis = ["msvcrt!wcschr", "msvcrt!wcsrchr", "msvcrt!wcsstr"]
+clauses = []
+kani = "msvcrt_units_finds"
+domain = "長さ 3 までの任意の列、長さ 2 までの探す列、任意の単位。"
+
+[[check]]
+apis = ["msvcrt!wcscspn", "msvcrt!wcslen", "msvcrt!wcsnlen", "msvcrt!wcspbrk", "msvcrt!wcsspn"]
+clauses = []
+kani = "msvcrt_units_spans"
+domain = "長さ 3 までの任意の列と長さ 2 までの任意の集合、任意の数。"
+
+[[check]]
+apis = ["msvcrt!wcstok"]
+clauses = []
+kani = "msvcrt_units_tokens"
+domain = "長さ 3 までの任意の列と 1 つまでの区切りの、続けた三回の呼び出し。スレッドごとのデータの置き方を除く。"
+
+[[check]]
+apis = ["msvcrt!wcstol", "msvcrt!wcstoul"]
+clauses = []
+kani = "msvcrt_units_reads"
+domain = "長さ 3 までの任意の列。基数はバイトで 0 と 2 から 36 の全て、16 ビットの単位で 0・2・8・10・16・36。OS の文字の種類の表は任意。"
 
 [[check]]
 apis = ["msvfw32!DrawDibClose"]

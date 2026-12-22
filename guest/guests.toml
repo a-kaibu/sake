@@ -3861,3 +3861,89 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "crttext"
+about = "msvcrt.dll のバイトの文字列と文字の種類の関数を確かめるゲスト (`guest/crttext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcstext"
+about = "msvcrt.dll の 16 ビットの単位の文字列の関数を確かめるゲスト (`guest/wcstext.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsunits"
+about = "msvcrt.dll の 16 ビットの単位の種類 (0x7FFF まで)を確かめるゲスト (`guest/wcsunits.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsunith"
+about = "msvcrt.dll の 16 ビットの単位の種類 (0x8000 から)を確かめるゲスト (`guest/wcsunith.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcskinds"
+about = "msvcrt.dll の iswalpha・iswdigit・iswspaceを確かめるゲスト (`guest/wcskinds.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsfold"
+about = "msvcrt.dll の towlower・towupperを確かめるゲスト (`guest/wcsfold.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsdigits"
+about = "msvcrt.dll の wcstol が数字と読む単位 (0x7FFF まで)を確かめるゲスト (`guest/wcsdigits.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsdigith"
+about = "msvcrt.dll の wcstol が数字と読む単位 (0x8000 から)を確かめるゲスト (`guest/wcsdigith.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsblank"
+about = "msvcrt.dll の wcstol が読み飛ばす単位 (0x7FFF まで)を確かめるゲスト (`guest/wcsblank.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wcsblanh"
+about = "msvcrt.dll の wcstol が読み飛ばす単位 (0x8000 から)を確かめるゲスト (`guest/wcsblanh.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtdigits"
+about = "msvcrt.dll の整数と文字列の写し、商と余り、二分探索を確かめるゲスト (`guest/crtdigits.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtnull"
+about = "msvcrt.dll の文字列と数の関数の、NULL と範囲の外の引数を確かめるゲスト (`guest/crtnull.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dbgstra"
+about = "デバッガの付いていないプロセスの OutputDebugStringAを確かめるゲスト (`guest/dbgstra.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dbgstrb"
+about = "ベクタ化されたハンドラが見る OutputDebugStringA の例外と、続けると答えたときを確かめるゲスト (`guest/dbgstrb.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
