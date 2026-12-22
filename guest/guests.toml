@@ -2578,6 +2578,11 @@ about = "d3d9.dll の計測の印 (D3DPERF_*)・DebugSetMute・シェーダー�
 golden = true
 
 [[guest]]
+name = "d3d9frame"
+about = "描く先のテクスチャと CreateRenderTarget の面へ DrawPrimitiveUP で描き、StretchRect で裏の面へ写す Direct3D 9 のゲスト (`guest/d3d9frame.c`、体験版 e155)。"
+golden = true
+
+[[guest]]
 name = "dxfont"
 about = "D3DX の書体が使う usp10 (ScriptGetProperties・ScriptRecordDigitSubstitution・ScriptGetFontProperties・ScriptFreeCache) と GetFontLanguageInfo・GetTextMetricsW のゲスト (`guest/dxfont.c`、体験版 4907)。"
 golden = true
