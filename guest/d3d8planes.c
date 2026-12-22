@@ -4,7 +4,7 @@
 #define SCENE_DUMP
 #include "d3d8scene.h"
 
-#define PICTURES 400u
+#define PICTURES 1600u
 
 static void *depth;
 
