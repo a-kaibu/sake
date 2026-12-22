@@ -4385,6 +4385,11 @@ codepage = 1252
 safeseh = false
 
 [[guest]]
+name = "d2dgeom"
+about = "Direct2D の FillGeometry で塗った道・曲線・弧・図形の集まりの画素のゲスト (`guest/d2dgeom.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dorder"
 about = "Direct2D の描く命令が画素になる順番 (残った切り抜き・途中の描画先・書き換えたビットマップ) のゲスト (`guest/d2dorder.c`)。"
 golden = true
@@ -4392,6 +4397,16 @@ golden = true
 [[guest]]
 name = "d2dpaint"
 about = "Direct2D のウィンドウの描画先へ描いた長方形・ビットマップ・グラデーション・切り抜きの画素のゲスト (`guest/d2dpaint.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dshape"
+about = "Direct2D の楕円と、傾いた変換の長方形・ビットマップを塗った画素のゲスト (`guest/d2dshape.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dstroke"
+about = "Direct2D の DrawRectangle・DrawEllipse・DrawGeometry が線の書式ごとに引いた線の画素のゲスト (`guest/d2dstroke.c`)。"
 golden = true
 
 [[guest]]
