@@ -55,6 +55,8 @@ struct Chord {
     side: Option<Way>,
     /// 前の線を飛ばしたか。
     skipped: bool,
+    /// 前の線との角を丸めるか。
+    round: bool,
 }
 
 /// 点線の位置を持つ一本の線。
@@ -92,6 +94,8 @@ pub(super) struct Edge {
     pub(super) held: [Double; 2],
     /// 前の線を飛ばしたか。
     pub(super) skipped: bool,
+    /// 前の線との角を丸めるか。
+    pub(super) round: bool,
 }
 
 /// 点と間の一回りの長さと、始めの位置。
@@ -212,6 +216,8 @@ struct Walker {
     at: Way,
     /// 前の線を飛ばしたか。
     skipped: bool,
+    /// 今の線の、前の線との角を丸めるか。
+    round: bool,
 }
 
 impl Walker {
@@ -235,7 +241,7 @@ impl Walker {
             let side = normal(matrix, index);
             let side = if flipped { -side } else { side };
             if !side.meets(Way::NONE) {
-                self.chords.push(Chord { start, finish: start, source: Some(Double::ZERO), curve: None, side: Some(side), skipped: false });
+                self.chords.push(Chord { start, finish: start, source: Some(Double::ZERO), curve: None, side: Some(side), skipped: false, round: self.round });
             }
             return;
         }
@@ -250,7 +256,7 @@ impl Walker {
         }
         let ([x, y], [across, down]) = (self.source.map(Double::of), to.map(Double::of));
         let run = Way { x: across - x, y: down - y };
-        self.chords.push(Chord { start, finish, source: Some(run.along(run).root()), curve: None, side: None, skipped: self.skipped });
+        self.chords.push(Chord { start, finish, source: Some(run.along(run).root()), curve: None, side: None, skipped: self.skipped, round: self.round });
         (self.source, self.at, self.skipped) = (to, finish, false);
     }
 
@@ -274,7 +280,7 @@ impl Walker {
             let still = point.meets(self.at);
             if !still || (first && last) {
                 let curve = Some(Bend { entry, exit, first, last });
-                self.chords.push(Chord { start: self.at, finish: point, source: None, curve, side: None, skipped: first && self.skipped });
+                self.chords.push(Chord { start: self.at, finish: point, source: None, curve, side: None, skipped: first && self.skipped, round: first && self.round });
             } else if last && let Some(curve) = self.chords.last_mut().and_then(|chord| chord.curve.as_mut()) {
                 (curve.exit, curve.last) = (exit, true);
             }
@@ -295,14 +301,16 @@ impl Walker {
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
 #[flux_rs::spec(fn(&Contour, Course, [Real; 6]) -> Vec<Chord>)]
 fn chords(contour: &Contour, course: Course, matrix: Matrix) -> Vec<Chord> {
-    let mut walker = Walker { chords: Vec::new(), source: contour.start, at: Way::straight(matrix, contour.start), skipped: false };
+    let mut walker = Walker { chords: Vec::new(), source: contour.start, at: Way::straight(matrix, contour.start), skipped: false, round: false };
     for (index, piece) in contour.pieces.iter().enumerate() {
+        walker.round = contour.mark(index).round;
         match piece {
             Piece::Line(to) => walker.line(course, matrix, *to, (index, true)),
             Piece::Curve(points) => walker.curve(course, matrix, *points),
         }
     }
     if contour.closed {
+        walker.round = contour.mark(contour.pieces.len()).round;
         walker.line(course, matrix, contour.start, (contour.pieces.len(), false));
     }
     let Walker { mut chords, skipped, .. } = walker;
@@ -347,9 +355,9 @@ pub(super) fn edges(contour: &Contour, course: Course, matrix: Matrix, cycle: Cy
     let (mut at, mut actual, mut source_phase, mut turn) = (zero, [zero; 2], zero, [zero; 2]);
     let (mut place, mut ahead, mut pattern) = (zero, zero, zero);
     let mut edges = Vec::new();
-    for Chord { start, finish, source, curve, side, skipped } in chords(contour, course, matrix) {
+    for Chord { start, finish, source, curve, side, skipped, round } in chords(contour, course, matrix) {
         let tangent = finish - start;
-        let still = Edge { start, finish, tangent, from: at, to: at, slip: zero, stride: one, unit: one, turn, direction: tangent, length: zero, curve, ahead, place, held: actual, skipped };
+        let still = Edge { start, finish, tangent, from: at, to: at, slip: zero, stride: one, unit: one, turn, direction: tangent, length: zero, curve, ahead, place, held: actual, skipped, round };
         if start.meets(finish) && let Some(tangent) = side.or_else(|| curve.map(|curve| curve.entry)) {
             edges.push(Edge { tangent, direction: tangent, ..still });
             continue;

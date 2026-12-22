@@ -4469,6 +4469,11 @@ about = "d2d1.dll を名前だけで読み込み、放し、読み込み直し�
 golden = true
 
 [[guest]]
+name = "d2dmark"
+about = "Direct2D の線の旗の組み合わせ (引かない線との境の端、弧、変換した図形と集まり、長さの無い線) の画素のゲスト (`guest/d2dmark.c`)。"
+golden = true
+
+[[guest]]
 name = "d2dmath"
 about = "d2d1.dll の行列・三角関数・ベクトルの長さ・色空間の関数の結果のビットのゲスト (`guest/d2dmath.c`)。"
 golden = true

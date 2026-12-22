@@ -5,6 +5,7 @@
 use super::arc::{Arc, raised_quadratic};
 use super::cover::{Edges, moved, raised};
 use super::flat::{Mark, flattened};
+use super::marks::Flags;
 use super::matrix::{IDENTITY, Matrix, product};
 use super::strip::{diagonal, held, polygon, turned};
 use crate::win::cases::D2d1Case;
@@ -32,6 +33,8 @@ pub(super) struct Contour {
     pub(super) start: Point,
     /// 続く線。
     pub(super) pieces: Vec<Piece>,
+    /// 線ごとの旗。閉じる線の旗は最後の線の次。旗を置かない輪郭では空。
+    pub(super) marks: Vec<Flags>,
     /// 終わりを始めの点へつなぐか。
     pub(super) closed: bool,
     /// 塗るか。
@@ -56,10 +59,8 @@ pub(super) struct Outline {
     pub(super) winding: bool,
     /// 作った形。
     pub(super) kind: Kind,
-    /// 線の旗 (D2D1_PATH_SEGMENT)。旗を立てた後に足した線があれば [`Outline::flagged`]。
-    pub(super) flags: u32,
-    /// 旗のある線を持つか。
-    pub(super) flagged: bool,
+    /// 次に足す線の旗。
+    pub(super) mark: Flags,
     /// 輪郭の並び。
     pub(super) contours: Vec<Contour>,
 }
@@ -139,7 +140,7 @@ pub(super) fn rounded([left, top, right, bottom]: Edges, [across, down]: Point) 
         Piece::Line([left + across, bottom]),
         corner([left + x, bottom], [left, bottom - y], [left, bottom - down]),
     ];
-    Contour { start: [left, top + down], pieces, closed: true, filled: true }
+    Contour { start: [left, top + down], pieces, marks: Vec::new(), closed: true, filled: true }
 }
 
 /// 左と上が右と下より大きくないように並べた長方形。
@@ -160,7 +161,7 @@ impl Outline {
     /// # 契約
     /// - 後: 奇数の所を塗る、線の無い輪郭
     pub(super) const fn empty() -> Outline {
-        Outline { winding: false, kind: Kind::Path, flags: 0, flagged: false, contours: Vec::new() }
+        Outline { winding: false, kind: Kind::Path, mark: Flags::PLAIN, contours: Vec::new() }
     }
 
     /// 点 `start` から一続きの輪郭を始める。
@@ -172,19 +173,19 @@ impl Outline {
     /// 篩型で絞らない: 数はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, [Real; 2], bool))]
     pub(super) fn begin(&mut self, start: Point, filled: bool) {
-        self.contours.push(Contour { start, pieces: Vec::new(), closed: false, filled });
+        self.contours.push(Contour { start, pieces: Vec::new(), marks: Vec::new(), closed: false, filled });
     }
 
     /// 今の輪郭に線 `piece` を足す。
     ///
     /// # 契約
     /// - 前: 輪郭の途中 @caller
-    /// - 後: 終わりに線が一つ増える @test(sake::guests d2dgeom::the_default_host_matches_windows)
+    /// - 後: 終わりに、今の旗の線が一つ増える @test(sake::guests d2dgeom::the_default_host_matches_windows)
     /// - 変える: self
     pub(super) fn add(&mut self, piece: Piece) {
-        self.flagged |= self.flags != 0;
         if let Some(contour) = self.contours.last_mut() {
             contour.pieces.push(piece);
+            contour.marks.push(self.mark);
         }
     }
 
@@ -243,11 +244,12 @@ impl Outline {
     /// 今の輪郭を終える。
     ///
     /// # 契約
-    /// - 後: `closed` なら始めの点へつなぐ @test(sake::guests d2dgeom::the_default_host_matches_windows)
+    /// - 後: `closed` なら、今の旗の線で始めの点へつなぐ @test(sake::guests d2dgeom::the_default_host_matches_windows)
     /// - 変える: self
     pub(super) fn end(&mut self, closed: bool) {
         if let Some(contour) = self.contours.last_mut() {
             contour.closed = closed;
+            contour.marks.push(self.mark);
         }
     }
 }
@@ -263,7 +265,7 @@ impl Outline {
     #[flux_rs::spec(fn([Real; 4]) -> Outline)]
     pub(super) fn rectangle([left, top, right, bottom]: Edges) -> Outline {
         let pieces = [[right, top], [right, bottom], [left, bottom]].map(Piece::Line).to_vec();
-        Outline { winding: false, kind: Kind::Rectangle([left, top, right, bottom]), flags: 0, flagged: false, contours: vec![Contour { start: [left, top], pieces, closed: true, filled: true }] }
+        Outline { winding: false, kind: Kind::Rectangle([left, top, right, bottom]), mark: Flags::PLAIN, contours: vec![Contour { start: [left, top], pieces, marks: Vec::new(), closed: true, filled: true }] }
     }
 
     /// 角の丸い長方形 (長方形と、横と縦の半径) の輪郭。
@@ -298,7 +300,7 @@ impl Outline {
     #[flux_rs::spec(fn([Real; 4], [Real; 2]) -> Outline)]
     fn curled(rect: Edges, radii: Point) -> Outline {
         let radii = fitting(rect, radii);
-        Outline { winding: false, kind: Kind::Round(rect, radii), flags: 0, flagged: false, contours: vec![rounded(rect, radii)] }
+        Outline { winding: false, kind: Kind::Round(rect, radii), mark: Flags::PLAIN, contours: vec![rounded(rect, radii)] }
     }
 
     /// `matrix` で移した輪郭。
@@ -312,10 +314,11 @@ impl Outline {
         let contours = self.contours.iter().map(|contour| Contour {
             start: moved(matrix, contour.start),
             pieces: contour.pieces.iter().map(|piece| piece.map(|point| moved(matrix, point))).collect(),
+            marks: contour.marks.clone(),
             closed: contour.closed,
             filled: contour.filled,
         });
-        Outline { winding: self.winding, kind: self.kind, flags: self.flags, flagged: self.flagged, contours: contours.collect() }
+        Outline { winding: self.winding, kind: self.kind, mark: self.mark, contours: contours.collect() }
     }
 
     /// 塗らない輪郭も含めて、点の全てが有限か。

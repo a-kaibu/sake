@@ -24,14 +24,14 @@ impl Canvas {
     ///
     /// # 契約
     /// - 拒む: [`Canvas::shape`] の断る遠い長方形は `WideDrawing`
-    /// - 後: 滑らかで一つの長方形なら長方形を塗る置き方、画素ごとに塗る斜めの線は [`Canvas::tiled`] の置き方、他は並べた長方形の置き方。`winding` は塗り方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    /// - 後: 縦と横の向きの一つの長方形なら長方形を塗る置き方、画素ごとに塗る斜めの線は [`Canvas::tiled`] の置き方、他は並べた長方形の置き方。`winding` は塗り方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn(&Self, [Real; 4], Real, bool) -> Result<Vec<Placed>, D2d1Case>)]
     fn framed(&self, rect: [Real; 4], width: Real, winding: bool) -> Result<Vec<Placed>, D2d1Case> {
         let tiles = tiles(rect, width);
         match tiles.as_slice() {
-            [tile] if self.smooth && upright(self.matrix) => self.place(*tile).map(Vec::from_iter),
+            [tile] if upright(self.matrix) => self.place(*tile).map(Vec::from_iter),
             [_, _, ..] if !self.smooth && !upright(self.matrix) && self.near(&tiles) => Ok(self.tiled(&tiles)),
             _ => self.shape(&Figure::of(paved(tiles, winding))).map(Vec::from_iter),
         }
@@ -40,8 +40,8 @@ impl Canvas {
     /// 図形 `figure` の縁を、太さ `width` と書式 `style` の線で引いた置き方。
     ///
     /// # 契約
-    /// - 拒む: 遠過ぎる線は `WideDrawing`、旗のある線を持つ道は `FlaggedSegments`
-    /// - 後: 線の縁の輪郭を塗る置き方。有限でない数があるか、塗る画素が無ければ `None` @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    /// - 拒む: 遠過ぎる線は `WideDrawing`
+    /// - 後: 線の縁の輪郭を塗る置き方。引かない旗の線では切る。有限でない数があるか、塗る画素が無ければ `None` @test(sake::guests d2dstroke::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &Figure, Real, Option<&Stroke>) -> Result<Vec<Placed>, D2d1Case>)]
     fn lined(&self, figure: &Figure, width: Real, style: Option<&Stroke>) -> Result<Vec<Placed>, D2d1Case> {
         if !width.is_finite() || !self.matrix.iter().all(|value| value.is_finite()) {
@@ -66,9 +66,6 @@ impl Canvas {
         }
         let mut contours: Vec<Contour> = Vec::new();
         for (outline, stages) in &figure.parts {
-            if outline.flagged {
-                return Err(D2d1Case::FlaggedSegments);
-            }
             let (outline, course) = coursed(outline, stages);
             if !outline.finite() {
                 return Ok(Vec::new());

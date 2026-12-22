@@ -22,6 +22,16 @@ pub(super) enum Join {
     MiterOrBevel(Double),
 }
 
+impl Join {
+    /// 線の旗で丸める (`round`) 角。
+    ///
+    /// # 契約
+    /// - 後: 丸めるなら [`Join::Round`]、他は自身 @test(sake::guests d2ddash::the_default_host_matches_windows)
+    pub(super) const fn rounded(self, round: bool) -> Join {
+        if round { Join::Round } else { self }
+    }
+}
+
 /// 一本の縁。
 #[derive(Clone, Debug)]
 struct Rail {
@@ -137,7 +147,7 @@ impl Rails {
     pub(super) fn contour(&self, start: &[Stretch], finish: &[Stretch]) -> Contour {
         let mut pieces: Vec<Piece> = start.iter().chain(&self.left.lines).chain(finish).map(Stretch::piece).collect();
         pieces.extend(self.right.reversed());
-        Contour { start: self.right.start.point(), pieces, closed: false, filled: true }
+        Contour { start: self.right.start.point(), pieces, marks: Vec::new(), closed: false, filled: true }
     }
 
     /// 両方の縁を、点 `to` の、向き `aim` の点まで伸ばす。

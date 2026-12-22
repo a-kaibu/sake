@@ -4,6 +4,7 @@ use super::chord::{Course, Cycle, Edge, SHORTEST, edges, normal};
 use super::cover::bounds;
 use super::dash::{Ruler, Span, phase};
 use super::figure::{Contour, Kind, Outline};
+use super::marks::{Rim, Run};
 use super::matrix::Matrix;
 use super::pen::{Cap, Pen, Stretch, Way};
 use super::rail::{Join, Rails, spot};
@@ -19,8 +20,6 @@ pub(super) struct Dashes {
     lengths: Vec<Real>,
     /// ずれ。
     offset: Real,
-    /// 点の端。
-    cap: Cap,
 }
 
 impl Dashes {
@@ -28,10 +27,10 @@ impl Dashes {
     ///
     /// # 契約
     /// - 拒む: 実線の書式なら `None`
-    /// - 後: 点と間の長さとずれと、点の端 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    /// - 後: 点と間の長さとずれ @test(sake::guests d2dstroke::the_default_host_matches_windows)
     pub(super) fn of(stroke: &Stroke) -> Option<Dashes> {
         let lengths: Vec<Real> = stroke.dashes.iter().copied().map(Real::from_bits).collect();
-        (!lengths.is_empty()).then(|| Dashes { lengths, offset: stroke.offset, cap: Cap::known(stroke.dash) })
+        (!lengths.is_empty()).then(|| Dashes { lengths, offset: stroke.offset })
     }
 
     /// 種類 `course` の輪郭を、点線でなく実線で引くか。
@@ -129,8 +128,10 @@ struct Tracer<'a> {
     edges: &'a [Edge],
     /// 角。
     join: Join,
-    /// 閉じた輪郭か。
+    /// 始めの点へつながる線か。
     closed: bool,
+    /// 始めの点から始まる線。
+    head: Option<&'a Edge>,
 }
 
 /// 点の、始めの線と終わりの線と、長さの無い点の長さ。
@@ -188,9 +189,9 @@ impl Tracer<'_> {
     /// 前の線を飛ばした角の形。
     ///
     /// # 契約
-    /// - 後: [`Look::after`] の角
+    /// - 後: 旗で丸めない角は [`Look::after`] の角
     fn joint(&self, edge: &Edge) -> Join {
-        Look::after(self.join, edge.skipped)
+        Look::after(self.join.rounded(edge.round), edge.skipped)
     }
 
     /// 点 `span` の、始めの点とそこの向き。
@@ -274,7 +275,7 @@ impl Tracer<'_> {
                 rails.extend(pen, rails.at, rails.aim);
             }
         }
-        if span.joins && let Some(head) = self.edges.first() {
+        if span.joins && let Some(head) = self.head {
             rails.corner(pen, [tangent, head.entry()], self.joint(head));
         }
         let tail = finish.lines(rails.at, rails.ends(), pen.ahead(rails.aim));
@@ -306,8 +307,12 @@ pub(super) fn dashed((outline, course): (&Outline, Course), matrix: Matrix, widt
     let cycle = Cycle { phase, period, scale: (SHORTEST / period).larger(Double::ONE) };
     let mut made = Vec::new();
     for contour in &outline.contours {
-        let edges = edges(contour, course, matrix, cycle)?;
-        made.extend(strung((&pen, contour, &edges), (matrix, join), (&lengths, cycle), (look.caps, dashes.cap))?);
+        let mut threads = Vec::new();
+        for run in contour.runs() {
+            threads.push(Thread::new(run, (course, matrix), (&lengths, cycle))?);
+        }
+        let seam = Seam::of(&threads);
+        made.extend(threads.iter().flat_map(|thread| thread.strung((&pen, matrix, join), seam, look)));
     }
     Ok(made)
 }
@@ -356,52 +361,103 @@ fn lined(pen: &Pen, contour: &Contour, matrix: Matrix, join: Join) -> Option<Con
     Some(sided(pen, points, ways, (join, true)))
 }
 
-/// 輪郭 `contour` の線 `edges` に、点と間 `lengths` を置いた縁の輪郭。`caps` は線の両端、`cap` は点の端。
-///
-/// # 契約
-/// - 拒む: 多過ぎる点は `LongDashes`
-/// - 後: 点ごとの輪郭と、始めの端の輪郭。線の無い輪郭は、始めが点なら端の形だけ @test(sake::guests d2dstroke::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 数はどの値でも (計算するだけ)
-#[flux_rs::spec(fn((&Pen, &Contour, &[Edge]), ([Real; 6], Join), (&[Double], Cycle), ([Cap; 2], Cap)) -> Result<Vec<Contour>, D2d1Case>)]
-fn strung(
-    (pen, contour, edges): (&Pen, &Contour, &[Edge]), (matrix, join): (Matrix, Join), (lengths, cycle): (&[Double], Cycle), (caps, cap): ([Cap; 2], Cap),
-) -> Result<Vec<Contour>, D2d1Case> {
-    let ([begin, finish], closed) = (caps, contour.closed);
-    let (Some(first), Some(last)) = (edges.first(), edges.last()) else {
-        let spans = Ruler { edges, cycle, closed: false }.spans(lengths)?;
-        if contour.pieces.is_empty() || !spans.first().is_some_and(|span| span.starts) {
-            return Ok(Vec::new());
-        }
-        let [xx, xy, ..] = matrix;
-        let tangent = Way { x: Double::of(xx), y: Double::of(xy) };
-        return Ok(vec![spot(pen, Way::straight(matrix, contour.start), tangent, if closed { [Cap::Round; 2] } else { caps })]);
-    };
-    let still = closed && last.to.equals(Double::ZERO);
-    let mut spans = Ruler { edges, cycle, closed: closed && !still }.spans(lengths)?;
-    if still {
-        spans.retain(|span| span.starts);
-        if let Some(span) = spans.first_mut() {
-            span.joins = true;
+/// 続けて引く線と、その上に置いた点。
+#[derive(Clone, Debug)]
+struct Thread {
+    /// 線の輪郭と端。
+    run: Run,
+    /// 点線の位置を持つ線。
+    edges: Vec<Edge>,
+    /// 点。
+    spans: Vec<Span>,
+}
+
+/// 閉じた輪郭の始めの点の、つながり方。
+#[derive(Clone, Copy, Debug)]
+struct Seam<'a> {
+    /// 始めの点から始まる線。
+    head: Option<&'a Edge>,
+    /// 始めの点から点が始まるか。
+    starts: bool,
+    /// 最後の点が始めの点を越えるか。
+    joins: bool,
+}
+
+impl<'a> Seam<'a> {
+    /// 一つの輪郭の線の並び `threads` の、始めの点のつながり方。
+    ///
+    /// # 契約
+    /// - 後: 始めの線の並びの始めの点と、最後の線の並びの最後の点から決める @test(sake::guests d2ddash::the_default_host_matches_windows)
+    fn of(threads: &'a [Thread]) -> Seam<'a> {
+        let (first, last) = (threads.first(), threads.last());
+        Seam {
+            head: first.and_then(|thread| thread.edges.first()),
+            starts: first.and_then(|thread| thread.spans.first()).is_some_and(|span| span.starts),
+            joins: last.and_then(|thread| thread.spans.last()).is_some_and(|span| span.joins),
         }
     }
-    let starts = spans.first().is_some_and(|span| span.starts);
-    let joins = spans.last().is_some_and(|span| span.joins);
-    let tracer = Tracer { pen, edges, join, closed };
-    let mut made: Vec<Contour> = spans.iter().filter_map(|span| {
-        let end = if span.joins && starts {
-            Cap::Flat
-        } else if !closed && span.to == last.to && !span.before_tail {
-            finish
-        } else {
-            cap
+}
+
+impl Thread {
+    /// 種類 `course` の線 `run` に、行列 `matrix` の後で、一回り `cycle` の点と間 `lengths` を置く。
+    ///
+    /// # 契約
+    /// - 拒む: 大きさが有限でない線は `WideDrawing`、多過ぎる点は `LongDashes`
+    /// - 後: 線の始めから順の点。長さの無い閉じた輪郭では、始めの点をまたぐ点だけ @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(Run, (Course, [Real; 6]), (&[Double], Cycle)) -> Result<Thread, D2d1Case>)]
+    fn new(run: Run, (course, matrix): (Course, Matrix), (lengths, cycle): (&[Double], Cycle)) -> Result<Thread, D2d1Case> {
+        let edges = edges(&run.contour, course, matrix, cycle)?;
+        let still = run.contour.closed && edges.last().is_none_or(|last| last.to.equals(Double::ZERO));
+        let closed = run.contour.closed || run.rims.ends_with(&[Rim::Seam]);
+        let mut spans = Ruler { edges: &edges, cycle, closed: closed && !still }.spans(lengths)?;
+        if still {
+            spans.retain(|span| span.starts);
+            if let Some(span) = spans.first_mut() {
+                span.joins = true;
+            }
+        }
+        Ok(Thread { run, edges, spans })
+    }
+
+    /// 点を太らせた縁の輪郭。`seam` は輪郭の始めの点のつながり方。
+    ///
+    /// # 契約
+    /// - 後: 点ごとの輪郭と、始めの端の輪郭。線の無い輪郭は、始めが点なら端の形だけ @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Self, (&Pen, [Real; 6], Join), Seam, Look) -> Vec<Contour>)]
+    fn strung(&self, (pen, matrix, join): (&Pen, Matrix, Join), seam: Seam<'_>, look: Look) -> Vec<Contour> {
+        let Thread { run: Run { contour, rims }, edges, spans } = self;
+        let ([start, end], [begin, finish], cap) = (*rims, look.caps, look.dash);
+        let starts = spans.first().is_some_and(|span| span.starts);
+        let (Some(first), Some(last)) = (edges.first(), edges.last()) else {
+            if contour.pieces.is_empty() || !starts {
+                return Vec::new();
+            }
+            let [xx, xy, ..] = matrix;
+            let tangent = Way { x: Double::of(xx), y: Double::of(xy) };
+            let caps = if contour.closed { [Cap::Round; 2] } else { [start.cap(begin, cap), end.cap(finish, cap)] };
+            return vec![spot(pen, Way::straight(matrix, contour.start), tangent, caps)];
         };
-        tracer.trace(span, [if span.starts { Cap::Flat } else { cap }, end])
-    }).collect();
-    let caps = if closed { [if joins { Cap::Flat } else { cap }, Cap::Flat] } else { [begin, cap] };
-    let [begin, _] = caps;
-    if starts && begin != Cap::Flat {
-        made.push(spot(pen, first.start, first.entry(), caps));
+        let closed = contour.closed || end == Rim::Seam;
+        let tracer = Tracer { pen, edges, join, closed, head: seam.head };
+        let mut made: Vec<Contour> = spans.iter().filter_map(|span| {
+            let end = if span.joins && seam.starts {
+                Cap::Flat
+            } else if !closed && span.to == last.to && !span.before_tail {
+                end.cap(finish, cap)
+            } else {
+                cap
+            };
+            tracer.trace(span, [if span.starts { Cap::Flat } else { cap }, end])
+        }).collect();
+        let caps = if contour.closed { [if seam.joins { Cap::Flat } else { cap }, Cap::Flat] } else { [start.cap(begin, cap), cap] };
+        let [begin, _] = caps;
+        if starts && begin != Cap::Flat {
+            made.push(spot(pen, first.start, first.entry(), caps));
+        }
+        made
     }
-    Ok(made)
 }

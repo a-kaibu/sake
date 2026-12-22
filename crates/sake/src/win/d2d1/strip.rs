@@ -149,7 +149,7 @@ pub(super) fn held(mut contours: Vec<Contour>, most: Real) -> Vec<Contour> {
             let low = trimmed((contour.start, pieces), down, -most, false);
             let (start, pieces) = trimmed(low, down, most, true);
             if !pieces.is_empty() {
-                kept.push(Contour { start, pieces, closed: true, filled: contour.filled });
+                kept.push(Contour { start, pieces, marks: Vec::new(), closed: true, filled: contour.filled });
             }
         }
         contours = kept;

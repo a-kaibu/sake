@@ -4,6 +4,7 @@
 
 use super::D2d1;
 use super::factory::{E_INVALIDARG, answer, known_fill, reals, refuse};
+use super::marks::Flags;
 use super::figure::{Outline, Piece, Point};
 use super::object::{Body, Object, create, given, made, stranger};
 use super::scene::WRONG_STATE;
@@ -199,7 +200,7 @@ pub(super) fn set_fill_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode): (u32, u32
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_segment_flags(ctx: &mut Ctx<'_, '_, D2d1>, (this, flags): (u32, u32)) -> Result<Reply, End> {
-    step(ctx, "ID2D1GeometrySink::SetSegmentFlags", (this, Step::Setting(flags & !SEGMENT_FLAGS == 0)), |outline| outline.flags = flags)
+    step(ctx, "ID2D1GeometrySink::SetSegmentFlags", (this, Step::Setting(flags & !SEGMENT_FLAGS == 0)), |outline| outline.mark = Flags::of(flags))
 }
 
 /// ID2D1GeometrySink::BeginFigure。

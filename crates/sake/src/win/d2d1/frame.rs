@@ -19,7 +19,7 @@ const DIAGONAL: Double = Double::from_bits(0x3FF6_A09E_667F_3BCD);
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
 #[flux_rs::spec(fn([Real; 2], &[[Real; 2]]) -> Contour)]
 fn ribbon(start: Point, rest: &[Point]) -> Contour {
-    Contour { start, pieces: rest.iter().copied().map(Piece::Line).collect(), closed: true, filled: true }
+    Contour { start, pieces: rest.iter().copied().map(Piece::Line).collect(), marks: Vec::new(), closed: true, filled: true }
 }
 
 /// 長方形の輪郭。
