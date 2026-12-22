@@ -526,7 +526,7 @@ apis = [
     "d3d9!IDirect3DShaderValidator9::AddRef", "d3d9!IDirect3DShaderValidator9::Release", "d3d9!IDirect3DStateBlock9::AddRef", "d3d9!IDirect3DStateBlock9::Release",
     "d3d9!IDirect3DSurface9::AddRef", "d3d9!IDirect3DSurface9::Release", "d3d9!IDirect3DTexture9::AddRef", "d3d9!IDirect3DTexture9::Release",
     "d3d9!IDirect3DVertexBuffer9::AddRef", "d3d9!IDirect3DVertexBuffer9::Release", "d3d9!IDirect3DVertexDeclaration9::AddRef", "d3d9!IDirect3DVertexDeclaration9::Release",
-    "d3d9!IDirect3DPixelShader9::AddRef", "d3d9!IDirect3DPixelShader9::Release",
+    "d3d9!IDirect3DPixelShader9::AddRef", "d3d9!IDirect3DPixelShader9::Release", "d3d9!IDirect3DVertexShader9::AddRef", "d3d9!IDirect3DVertexShader9::Release",
 ]
 clauses = []
 kani = "d3d9_reference_counts"
@@ -552,7 +552,8 @@ apis = [
     "d3d9!IDirect3DTexture9::GetLevelCount", "d3d9!IDirect3DTexture9::GetLevelDesc", "d3d9!IDirect3DTexture9::GetSurfaceLevel", "d3d9!IDirect3DTexture9::GetType",
     "d3d9!IDirect3DTexture9::LockRect", "d3d9!IDirect3DTexture9::UnlockRect", "d3d9!IDirect3DVertexBuffer9::GetDesc", "d3d9!IDirect3DVertexBuffer9::GetType",
     "d3d9!IDirect3DVertexBuffer9::Lock", "d3d9!IDirect3DVertexBuffer9::Unlock", "d3d9!IDirect3DDevice9::CreateRenderTarget", "d3d9!IDirect3DDevice9::GetAvailableTextureMem",
-    "d3d9!IDirect3DDevice9::StretchRect",
+    "d3d9!IDirect3DDevice9::StretchRect", "d3d9!IDirect3DPixelShader9::GetDevice", "d3d9!IDirect3DPixelShader9::GetFunction", "d3d9!IDirect3DVertexShader9::GetDevice",
+    "d3d9!IDirect3DVertexShader9::GetFunction",
 ]
 clauses = []
 kani = "d3d9_kind_interfaces"
@@ -1190,6 +1191,18 @@ apis = ["d3d9!IDirect3DDevice9::Clear"]
 clauses = []
 kani = "d3d9_clear_rects"
 domain = "矩形と描く先の重なり"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::CreatePixelShader", "d3d9!IDirect3DDevice9::CreateVertexShader", "d3d9!IDirect3DShaderValidator9::Instruction"]
+clauses = []
+kani = "d3d9_operand_counts"
+domain = "任意の命令の語と四つの版の、後に続く語の数。命令ごとの規則は guest/d3d9rule.c と guest/d3d9make.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::CreatePixelShader", "d3d9!IDirect3DDevice9::CreateVertexShader", "d3d9!IDirect3DShaderValidator9::Instruction"]
+clauses = []
+kani = "d3d9_register_words"
+domain = "任意のレジスタの語の分け方"
 
 [[check]]
 apis = ["d3d9!IDirect3DDevice9::CreatePixelShader"]
@@ -2003,6 +2016,12 @@ apis = ["gdi32!GetObjectA"]
 clauses = []
 kani = "gdi_dib_section_rest"
 domain = "全ての DIB"
+
+[[check]]
+apis = ["gdi32!GetObjectA"]
+clauses = []
+kani = "gdi_handle_families"
+domain = "ハンドルの番号に入れた種類と、消したオブジェクトの種類の読み取り。種類ごとの答えは guest/gdigone.c の縦断試験"
 
 [[check]]
 apis = ["gdi32!GetOutlineTextMetricsA"]
@@ -4318,6 +4337,12 @@ apis = ["ole32!StringFromGUID2"]
 clauses = []
 kani = "ole_guid_text_capacity"
 domain = "入れ物の大きさの全ての 32 ビットの値。"
+
+[[check]]
+apis = ["oleaut32!OleLoadPicture"]
+clauses = []
+kani = "packed_header_rules"
+domain = "BMP の見出しの読み方。画素の並べ直しは単体の試験 only_the_measured_shape_is_read と guest/olebmp.c の縦断試験"
 
 [[check]]
 apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysAllocString", "oleaut32!VariantChangeType", "ole32!IWbemClassObject::Get"]
