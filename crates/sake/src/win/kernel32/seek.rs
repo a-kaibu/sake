@@ -314,22 +314,35 @@ fn get_file_size_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, size_at): (u32, u3
 ///
 /// # 契約
 /// - 拒む: ゲストのメモリを扱えないこと
-/// - 後: ファイルは FILE_TYPE_DISK、標準入力は FILE_TYPE_CHAR、標準出力と標準エラーは FILE_TYPE_PIPE、他のハンドル (イベント・スレッド・無効なハンドル) は FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE @test(sake::guests seek::the_default_host_matches_windows)
+/// - 後: ファイルは FILE_TYPE_DISK、NUL は FILE_TYPE_CHAR、パイプの端と標準出力と標準エラーは FILE_TYPE_PIPE、他のハンドル (イベント・スレッド・無効なハンドル) は FILE_TYPE_UNKNOWN と ERROR_INVALID_HANDLE @test(sake::guests seek::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーをゲストのメモリへ書けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_file_type(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::File(_)) => Ok(Reply::Return(FILE_TYPE_DISK)),
-        Some(Object::Null) => Ok(Reply::Return(FILE_TYPE_CHAR)),
-        Some(Object::Pipe(_)) => Ok(Reply::Return(FILE_TYPE_PIPE)),
+    match file_type(ctx.core().handles.get(Handle(handle)))? {
+        Some(kind) => Ok(Reply::Return(kind)),
+        None => ctx.fail(WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
+    }
+}
+/// ハンドルの指す物の、GetFileType の種類。
+///
+/// # 契約
+/// - 拒む: レジストリのキーは止める
+/// - 後: ファイルは FILE_TYPE_DISK、NUL は FILE_TYPE_CHAR、パイプの端と標準出力・標準エラーは FILE_TYPE_PIPE、他と無いハンドルは `None` @kani(file_kinds_and_halves) @test(sake::guests nuldevice::the_default_host_matches_windows) @test(sake::guests stdinpipe::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 種類は Win32 の定数で、対応は Kani で確かめる
+#[flux_rs::spec(fn(Option<Object>) -> Result<Option<u32>, End>)]
+fn file_type(object: Option<Object>) -> Result<Option<u32>, End> {
+    match object {
+        Some(Object::File(_)) => Ok(Some(FILE_TYPE_DISK)),
+        Some(Object::Null) => Ok(Some(FILE_TYPE_CHAR)),
         // 標準出力と標準エラーはホストが受け取る流れで、端末ではない (Windows で出力を別のプロセスか
         // ファイルへ渡したときと同じく、C のランタイムは緩衝して書く。guest/stdio.golden の stdout の行)。
-        Some(Object::ConsoleOutput(_)) => Ok(Reply::Return(FILE_TYPE_PIPE)),
+        Some(Object::Pipe(_) | Object::ConsoleOutput(_)) => Ok(Some(FILE_TYPE_PIPE)),
         Some(Object::Key(_)) => Err(unsupported("GetFileType", Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => ctx.fail(WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(None),
     }
 }
 

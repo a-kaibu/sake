@@ -48,7 +48,6 @@ __declspec(noreturn) static void read_all(void) {
     DWORD available = 0x77;
     DWORD answer;
     int rounds;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     put_arguments();
     SetLastError(SENTINEL);
     answer = GetFileType(in);

@@ -1,6 +1,6 @@
 //! スレッドが止まっている理由と、待ちが解けてから答えるのに要るもの。
 
-use kome::IoId;
+use kome::{IoId, ObjectId};
 
 use super::error::WinError;
 use super::kernel32::overlapped::Notice;
@@ -24,6 +24,39 @@ pub enum Direction {
         /// 新しい長さ。
         len: u64,
     },
+}
+
+impl Pending {
+    /// 待つ間保持しているイベント (済めばシグナルにしてから放す OVERLAPPED のもの)。
+    ///
+    /// # 契約
+    /// - 拒む: 保持していなければ `None`
+    /// - 後: 済んでいない読み書き・錠・パイプの OVERLAPPED のイベント @test(sake::guests overlapedge::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self) -> Option<ObjectId>)]
+    pub(super) fn held_event(self) -> Option<ObjectId> {
+        match self {
+            Pending::Transfer { overlapped, settled: false, .. } => overlapped?.notice.event,
+            Pending::FileLock { notice } => notice.event,
+            Pending::Pipe { notice, .. } => notice?.event,
+            Pending::Transfer { settled: true, .. }
+            | Pending::Wait
+            | Pending::Mutex { .. }
+            | Pending::Many
+            | Pending::Section { .. }
+            | Pending::Park { .. }
+            | Pending::Loader { .. }
+            | Pending::Wave
+            | Pending::Played
+            | Pending::Timer
+            | Pending::Reply
+            | Pending::StepReply
+            | Pending::Text(_)
+            | Pending::MsgWait
+            | Pending::Completion { .. }
+            | Pending::Message { .. }
+            | Pending::Whole { .. } => None,
+        }
+    }
 }
 
 /// 同期の読み書きに渡された OVERLAPPED。

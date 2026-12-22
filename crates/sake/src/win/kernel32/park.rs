@@ -110,6 +110,7 @@ impl Parking {
     /// - 拒む: 合図を作っていないスレッドか、合図を送れなければ `End`
     /// - 後: 合図の数を 1 にする @test(sake::guests overlap::the_default_host_matches_windows)
     /// - 変える: env
+    /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&Parking, &mut Env, ProcessId, ThreadId) -> Result<(), End>)]
     pub(super) fn wake(&self, env: &mut Env<'_>, process: ProcessId, thread: ThreadId) -> Result<(), End> {
         let signal = self.signals.get(&thread).copied().ok_or(state("並んだスレッドの起こす合図が無い"))?;

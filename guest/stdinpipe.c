@@ -4,5 +4,6 @@
 #include "stdin.h"
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     read_all();
 }

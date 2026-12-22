@@ -237,6 +237,24 @@ mod files {
         *lengths = core::mem::take(lengths).into_iter().map(|(at, len)| (rebased(at, from, to), len)).collect();
     }
 
+    /// どの鍵も、開いている間はモデルと同じ状態を見せる。
+    fn handles_follow(files: &Files, model: &BTreeMap<FileKey, Model>, lengths: &BTreeMap<usize, u64>, keys: &[FileKey]) -> Result<(), TestCaseError> {
+        for &key in keys {
+            let held = model.get(&key).filter(|file| file.held);
+            let got = files.get(key);
+            prop_assert_eq!(got.is_some(), held.is_some());
+            if let (Some(got), Some(file)) = (got, held) {
+                prop_assert_eq!(got.token(), file.token);
+                prop_assert_eq!(got.readable(), file.read);
+                prop_assert_eq!(got.writable(), file.write);
+                prop_assert_eq!(got.position(), file.position);
+                prop_assert_eq!(got.busy(), file.in_flight > 0);
+                prop_assert_eq!(files.length(key), lengths.get(&file.path).copied());
+            }
+        }
+        Ok(())
+    }
+
     proptest! {
         #[test]
         fn open_files_follow_the_model(ops in prop::collection::vec(op(), 0..64)) {
@@ -345,19 +363,7 @@ mod files {
                     let shares: Vec<Share> = model.values().filter(|file| file.held && file.path == at).map(|file| file.share).collect();
                     prop_assert_eq!(files.shares(&path(at)), shares);
                 }
-                for &key in &keys {
-                    let held = model.get(&key).filter(|file| file.held);
-                    let got = files.get(key);
-                    prop_assert_eq!(got.is_some(), held.is_some());
-                    if let (Some(got), Some(file)) = (got, held) {
-                        prop_assert_eq!(got.token(), file.token);
-                        prop_assert_eq!(got.readable(), file.read);
-                        prop_assert_eq!(got.writable(), file.write);
-                        prop_assert_eq!(got.position(), file.position);
-                        prop_assert_eq!(got.busy(), file.in_flight > 0);
-                        prop_assert_eq!(files.length(key), lengths.get(&file.path).copied());
-                    }
-                }
+                handles_follow(&files, &model, &lengths, &keys)?;
             }
         }
 

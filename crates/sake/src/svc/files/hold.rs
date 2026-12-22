@@ -25,7 +25,7 @@ impl Hold {
     /// この掛け方の錠が、重なる範囲の読み書き `usage` を拒むか。`own` は錠を掛けたハンドルでの読み書きか。
     ///
     /// # 契約
-    /// - 後: 共有の錠は誰の書き込みも、排他の錠は他のハンドルの読み書きを拒む @kani(file_holds_refuse) @test(sake::guests filelockex::the_default_host_matches_windows)
+    /// - 後: 共有の錠は誰の書き込みも、排他の錠は他のハンドルの読み書きを拒む @kani(file_holds_refuse) @test(sake::guests overlap::the_default_host_matches_windows)
     #[flux_rs::sig(fn(Hold, bool, Usage) -> bool)]
     #[must_use]
     pub const fn refuses_use(self, own: bool, usage: Usage) -> bool {
@@ -39,7 +39,7 @@ impl Hold {
     /// この掛け方の錠が、重なる範囲の新しい錠 `wanted` を拒むか。`own` は同じハンドルでの新しい錠か。
     ///
     /// # 契約
-    /// - 後: 排他は誰の錠の上にも掛からず、共有は他のハンドルの排他の錠の上にだけ掛からない @kani(file_holds_refuse) @test(sake::guests filelockex::the_default_host_matches_windows)
+    /// - 後: 排他は誰の錠の上にも掛からず、共有は他のハンドルの排他の錠の上にだけ掛からない @kani(file_holds_refuse) @test(sake::guests overlap::the_default_host_matches_windows)
     #[flux_rs::sig(fn(Hold, bool, Hold) -> bool)]
     #[must_use]
     pub const fn refuses_lock(self, own: bool, wanted: Hold) -> bool {

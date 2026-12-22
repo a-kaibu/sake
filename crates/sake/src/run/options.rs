@@ -287,6 +287,7 @@ impl<'a> Arguments<'a> {
 /// # 契約
 /// - 後: 空か、空白・タブ・`"` を含む引数だけを `"` で囲み、`"` の前と囲みの終わりの前の `\` を二倍にし、中の `"` に `\` を付けて、
 ///   空白一つで並べたもの @test(joined_arguments_split_back_into_the_same_list)
+#[flux_rs::spec(fn(&[String]) -> String)]
 #[must_use]
 pub fn join_arguments(arguments: &[String]) -> String {
     let mut line = String::new();

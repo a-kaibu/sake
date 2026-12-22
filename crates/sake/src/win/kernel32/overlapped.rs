@@ -58,7 +58,7 @@ impl Status {
             Self::FileLockConflict | Self::LockNotGranted => Some(WinError::LOCK_VIOLATION),
             Self::RangeNotLocked => Some(WinError::NOT_LOCKED),
             Self::Cancelled => Some(WinError::OPERATION_ABORTED),
-            Self::PipeBroken => Some(super::pipe::flow::BROKEN_PIPE),
+            Self::PipeBroken => Some(super::pipe::duct::BROKEN_PIPE),
             Self::InvalidLockRange => Some(WinError::INVALID_LOCK_RANGE),
         }
     }
@@ -183,6 +183,8 @@ pub(super) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice, status: S
 ///
 /// # 契約
 /// - 後: 記憶域が返す最後のエラーなら [`Status::error`] で元に戻る値、他 (読む間に触れなくなったバッファ) は STATUS_ACCESS_VIOLATION @kani(settled_transfers_keep_their_error) @test(sake::guests overlap::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: NTSTATUS の値は [`Status`] の宣言が決める (対応は Kani で確かめる)
 #[flux_rs::spec(fn(Option<WinError>) -> u32)]
 pub(in crate::win) const fn transferred(error: Option<WinError>) -> u32 {
     match error {
@@ -213,7 +215,7 @@ pub(in crate::win) const fn words(status: u32, count: u32) -> [u8; 8] {
 /// - 拒む: 保持できなければ `End`
 /// - 後: イベントがあれば、保持を一つ足す @test(sake::guests overlapedge::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — kome の保持の失敗に従う
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Notice) -> Result<(), End>)]
 pub(super) fn kept(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice) -> Result<(), End> {
     let process = ctx.process();
@@ -229,7 +231,7 @@ pub(super) fn kept(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice) -> Result<()
 /// - 拒む: 放せなければ `End`
 /// - 後: イベントがあれば、保持を一つ減らす @test(sake::guests overlapedge::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — kome が手放す途中で止まる
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, Notice) -> Result<(), End>)]
 pub(super) fn left(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice) -> Result<(), End> {
     let process = ctx.process();

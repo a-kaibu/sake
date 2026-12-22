@@ -1,6 +1,6 @@
 //! 名前の無いパイプの中身: 書いて読まれていないバイト、二つの端の数、済んでいない読み書き。
 //!
-//! 読み書きは一度端の列に並べ、[`Flow::settle`] が進められるだけ進める。同じ端の読み書きは同期のハンドルなので、並んだ順に一つずつ
+//! 読み書きは一度端の列に並べ、[`Duct::settle`] が進められるだけ進める。同じ端の読み書きは同期のハンドルなので、並んだ順に一つずつ
 //! 済む。待っているスレッドと呼んだばかりのスレッドの答えを、同じ一つの規則で決めるため。
 
 use std::collections::VecDeque;
@@ -68,7 +68,7 @@ enum Writing {
 
 /// 一つのパイプ。
 #[derive(Debug)]
-pub struct Flow {
+pub struct Duct {
     /// 書く側を待たせずに置ける量。
     room: usize,
     /// 書いて読まれていないバイト。
@@ -88,7 +88,7 @@ pub const NO_DATA: WinError = WinError::code::<232>();
 /// 相手の端が閉じた (ERROR_BROKEN_PIPE)。
 pub const BROKEN_PIPE: WinError = WinError::code::<109>();
 
-impl Flow {
+impl Duct {
     /// 両方の端が一つずつ開いた空のパイプ。`room` は書く側を待たせずに置ける量。
     ///
     /// # 契約
@@ -105,6 +105,7 @@ impl Flow {
     ///
     /// # 契約
     /// - 後: `bytes` を読み終えると相手の端が閉じている @test(a_finished_input_ends)
+    #[flux_rs::spec(fn(&[u8]) -> Self)]
     #[must_use]
     pub fn ended(bytes: &[u8]) -> Self {
         Self { room: bytes.len(), bytes: bytes.iter().copied().collect(), readers: 1, writers: 0, reading: VecDeque::new(), writing: VecDeque::new() }
@@ -113,7 +114,7 @@ impl Flow {
     /// スレッド `thread` の仕事を、その端の列の終わりに並べる。
     ///
     /// # 契約
-    /// - 後: 仕事の端の列の終わりに並ぶ (進めるのは [`Flow::settle`]) @test(pipes_follow_the_model)
+    /// - 後: 仕事の端の列の終わりに並ぶ (進めるのは [`Duct::settle`]) @test(pipes_follow_the_model)
     /// - 変える: self
     pub fn queue(&mut self, thread: ThreadId, work: Work) {
         match work {
@@ -205,6 +206,9 @@ impl Flow {
     ///
     /// # 契約
     /// - 後: 置いてあるバイトの数 @test(pipes_follow_the_model)
+    ///
+    /// 篩型で絞らない: 並びの長さは Flux の篩型に無い
+    #[flux_rs::spec(fn(&Duct) -> usize)]
     #[must_use]
     pub fn held(&self) -> usize {
         self.bytes.len()

@@ -1,7 +1,7 @@
 //! パイプの中身の試験: 任意の読み・覗き・書き・閉じ・スレッドの終わりの並びで、読んだバイトをつなげば書いたバイトの初めになり、
 //! 済んでいない仕事は相手が動くまで本当に進めないものだけである。
 
-use super::{BROKEN_PIPE, Done, Flow, NO_DATA, Side, Work};
+use super::{BROKEN_PIPE, Done, Duct, NO_DATA, Side, Work};
 use crate::win::threads::some_threads;
 use kome::ThreadId;
 use proptest::prelude::*;
@@ -97,56 +97,56 @@ proptest! {
     #[test]
     fn pipes_follow_the_model(room in 1usize..16, ops in proptest::collection::vec(op(), 0..32)) {
         let threads: [ThreadId; 32] = some_threads();
-        let mut flow = Flow::new(room);
+        let mut duct = Duct::new(room);
         let mut model = Model::default();
         let mut next = 0u8;
         for (thread, op) in threads.into_iter().zip(ops) {
             let [no_reader, no_writer] = model.closed;
             match op {
                 Op::Read(most) if !no_reader => {
-                    flow.queue(thread, Work::Read(most));
+                    duct.queue(thread, Work::Read(most));
                     model.reading.push((thread, op));
                 }
                 Op::Peek(most) if !no_reader => {
-                    flow.queue(thread, Work::Peek(most));
+                    duct.queue(thread, Work::Peek(most));
                     model.reading.push((thread, op));
                 }
                 Op::Write(len) if !no_writer => {
                     let bytes: Vec<u8> = std::iter::repeat_with(|| { next = next.wrapping_add(1); next }).take(len).collect();
-                    flow.queue(thread, Work::Write(bytes.clone()));
+                    duct.queue(thread, Work::Write(bytes.clone()));
                     model.writing.push((thread, Some(bytes), None));
                 }
                 Op::Flush if !no_writer => {
-                    flow.queue(thread, Work::Flush);
+                    duct.queue(thread, Work::Flush);
                     model.writing.push((thread, None, None));
                 }
                 // 自分の端の仕事が残るハンドルは閉じない (kernel32 が止める)。
                 Op::Close(Side::Read) if !no_reader && model.reading.is_empty() => {
-                    prop_assert_eq!(flow.close(Side::Read), no_writer);
+                    prop_assert_eq!(duct.close(Side::Read), no_writer);
                     model.closed = [true, no_writer];
                 }
                 Op::Close(Side::Write) if !no_writer && model.writing.is_empty() => {
-                    prop_assert_eq!(flow.close(Side::Write), no_reader);
+                    prop_assert_eq!(duct.close(Side::Write), no_reader);
                     model.closed = [no_reader, true];
                 }
                 Op::Read(_) | Op::Peek(_) | Op::Write(_) | Op::Flush | Op::Close(_) => {}
             }
-            let mut done = flow.settle();
+            let mut done = duct.settle();
             done.sort_by_key(|(thread, _)| *thread);
             prop_assert_eq!(done, settled(&mut model, room));
-            prop_assert_eq!(flow.busy(Side::Read), !model.reading.is_empty());
-            prop_assert_eq!(flow.busy(Side::Write), !model.writing.is_empty());
+            prop_assert_eq!(duct.busy(Side::Read), !model.reading.is_empty());
+            prop_assert_eq!(duct.busy(Side::Write), !model.writing.is_empty());
         }
     }
 
     #[test]
     fn a_finished_input_ends(bytes in proptest::collection::vec(any::<u8>(), 0..64), most in 1usize..16) {
         let [thread] = some_threads();
-        let mut flow = Flow::ended(&bytes);
+        let mut duct = Duct::ended(&bytes);
         let mut read = Vec::new();
         loop {
-            flow.queue(thread, Work::Read(most));
-            match flow.settle().as_slice() {
+            duct.queue(thread, Work::Read(most));
+            match duct.settle().as_slice() {
                 [(_, Done::Read(part))] => read.extend_from_slice(part),
                 [(_, Done::Failed(error))] => {
                     prop_assert_eq!(*error, BROKEN_PIPE);
@@ -156,18 +156,18 @@ proptest! {
             }
         }
         prop_assert_eq!(read, bytes);
-        prop_assert!(flow.close(Side::Read));
+        prop_assert!(duct.close(Side::Read));
     }
 }
 
 #[test]
 fn an_ended_thread_leaves_its_work() {
     let [a, b] = some_threads();
-    let mut flow = Flow::new(4);
-    flow.queue(a, Work::Read(8));
-    flow.queue(b, Work::Peek(8));
-    assert_eq!(flow.settle(), []);
-    flow.forget(a);
-    assert_eq!(flow.settle(), [(b, Done::Peeked(Vec::new(), 0))]);
-    assert!(!flow.busy(Side::Read));
+    let mut duct = Duct::new(4);
+    duct.queue(a, Work::Read(8));
+    duct.queue(b, Work::Peek(8));
+    assert_eq!(duct.settle(), []);
+    duct.forget(a);
+    assert_eq!(duct.settle(), [(b, Done::Peeked(Vec::new(), 0))]);
+    assert!(!duct.busy(Side::Read));
 }

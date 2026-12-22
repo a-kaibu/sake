@@ -145,6 +145,8 @@ sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::flags_choose_what_to_find_and_how_to_count
 sake win::kernel32::library::tests::module_files_are_the_inverse_of_stems
 sake win::kernel32::library::tests::settled_paths_name_one_file
+sake win::kernel32::lockex::tests::an_ended_thread_leaves_the_lock_line
+sake win::kernel32::lockex::tests::freed_locks_go_to_the_waiting_in_line
 sake win::kernel32::lookup::tests::placed_names_are_not_searched
 sake win::kernel32::mapping::backed::tests::only_the_bytes_inside_the_section_are_written
 sake win::kernel32::mapping::tests::section_specs_match_the_golden
@@ -157,6 +159,9 @@ sake win::kernel32::open::tests::every_disposition_has_one_meaning
 sake win::kernel32::park::tests::a_thread_that_gives_up_leaves_the_line
 sake win::kernel32::park::tests::an_ended_thread_leaves_every_line
 sake win::kernel32::park::tests::waking_takes_threads_in_line
+sake win::kernel32::pipe::duct::tests::a_finished_input_ends
+sake win::kernel32::pipe::duct::tests::an_ended_thread_leaves_its_work
+sake win::kernel32::pipe::duct::tests::pipes_follow_the_model
 sake win::kernel32::seh::tests::a_context_round_trips_the_thread_state
 sake win::kernel32::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
 sake win::kernel32::seh::tests::each_disposition_leads_where_windows_goes
@@ -356,6 +361,7 @@ sake-cli::cli machine_fonts_are_part_of_the_recorded_program
 sake-cli::cli replay_takes_its_settings_from_the_record
 sake-cli::cli the_command_applies_profiles_only_to_their_target
 sake-cli::cli the_command_clicks_a_waiting_guest_with_bench
+sake-cli::cli the_command_passes_arguments_and_standard_input
 sake-cli::cli the_command_records_replays_and_minimizes_a_native_run
 sake-cli::cli the_command_runs_headless_like_windows
 sake-cli::link only_linux_x86_64_executables_are_linked_without_pie
@@ -2827,6 +2833,7 @@ sake::pe_object pe_object::no_data_directories_is_read_by_sake_and_refused_by_ob
 sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives
 sake::peekquiet translated_peek_loops_see_the_timer
 sake::printf printf::the_random_doubles_have_the_exact_digits
+sake::process process::joined_arguments_split_back_into_the_same_list
 sake::process process::names_take_only_plain_file_names
 sake::process process::the_command_line_quotes_the_path_and_appends_the_arguments
 sake::profile profile::a_profiled_run_matches_the_plain_run_and_names_its_frames

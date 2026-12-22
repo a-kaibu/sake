@@ -311,11 +311,19 @@ impl Files {
     /// - 後: 同じファイルのどの錠も拒まなければ ([`Hold::refuses_lock`]) 掛けて真、拒むか閉じた鍵なら何もせずに偽 @test(open_files_follow_the_model)
     /// - 変える: self.locks
     pub fn lock(&mut self, key: FileKey, span: Span, hold: Hold) -> bool {
-        let free = self.get(key).is_some_and(|file| !self.any_lock(&file.path, Some(key), span, |own, held| held.refuses_lock(own, hold)));
+        let free = self.lockable(key, span, hold);
         if free {
             self.locks.push(Lock { owner: key, span, hold });
         }
         free
+    }
+
+    /// `key` のハンドルで範囲 `span` に `hold` の錠を今掛けられるか。
+    ///
+    /// # 契約
+    /// - 後: 同じファイルのどの錠も拒まないか ([`Hold::refuses_lock`])。閉じた鍵なら偽 @test(open_files_follow_the_model)
+    fn lockable(&self, key: FileKey, span: Span, hold: Hold) -> bool {
+        self.get(key).is_some_and(|file| !self.any_lock(&file.path, Some(key), span, |own, held| held.refuses_lock(own, hold)))
     }
 
     /// `key` のハンドルで掛けた、ちょうど範囲 `span` の錠を一つ外す (排他と共有の両方があれば排他を先に外す)。

@@ -258,6 +258,9 @@ fn finish(outcome: &Outcome) -> ExitCode {
 /// - 拒む: 読めなければ理由を標準エラーへ書き、使い方の誤りの終了コード
 /// - 後: 終わりまでの中身
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 中身のバイトはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&Path) -> Result<Vec<u8>, ExitCode>)]
 fn read_stdin(path: &Path) -> Result<Vec<u8>, ExitCode> {
     if path != Path::new("-") {
         return read(path);

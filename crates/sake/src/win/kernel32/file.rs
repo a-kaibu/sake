@@ -22,7 +22,7 @@ use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::{Kernel32, pipe};
 use crate::win::kernel32::overlapped::{self, Area, Notice, Start, Status};
-use crate::win::kernel32::pipe::flow::Side;
+use crate::win::kernel32::pipe::duct::Side;
 use crate::win::kernel32::mapping::{Cut, USER_MAPPED_FILE, cut, held, written};
 
 /// 関数の表。
@@ -47,14 +47,10 @@ const STD_ERROR_HANDLE: u32 = 0xFFFF_FFF4;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which,): (u32,)) -> Result<Reply, End> {
-    let [input, output, error] = ctx.dll().std_handles;
-    let handle = match which {
-        STD_INPUT_HANDLE => input,
-        STD_OUTPUT_HANDLE => output,
-        STD_ERROR_HANDLE => error,
-        _ => return ctx.fail(WinError::INVALID_HANDLE, INVALID_HANDLE_VALUE),
-    };
-    Ok(Reply::Return(handle.0))
+    match std_slot(which).and_then(|slot| ctx.dll().std_handles.get(slot)) {
+        Some(handle) => Ok(Reply::Return(handle.0)),
+        None => ctx.fail(WinError::INVALID_HANDLE, INVALID_HANDLE_VALUE),
+    }
 }
 
 /// # 契約
@@ -66,15 +62,28 @@ fn get_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which,): (u32,)) -> Result<R
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn set_std_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (which, handle): (u32, u32)) -> Result<Reply, End> {
-    let [input, output, error] = &mut ctx.dll_mut().std_handles;
-    let slot = match which {
-        STD_INPUT_HANDLE => input,
-        STD_OUTPUT_HANDLE => output,
-        STD_ERROR_HANDLE => error,
-        _ => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
-    };
-    *slot = Handle(handle);
-    Ok(Reply::Return(TRUE))
+    match std_slot(which).and_then(|slot| ctx.dll_mut().std_handles.get_mut(slot)) {
+        Some(slot) => {
+            *slot = Handle(handle);
+            Ok(Reply::Return(TRUE))
+        }
+        None => ctx.fail(WinError::INVALID_HANDLE, FALSE),
+    }
+}
+
+/// 標準の入力・出力・エラーの順に並んだハンドルの中の、番号 `which` のものの順番。
+///
+/// # 契約
+/// - 拒む: 三つの番号の他は `None`
+/// - 後: STD_INPUT_HANDLE・STD_OUTPUT_HANDLE・STD_ERROR_HANDLE が 0・1・2 @kani(standard_handles_are_kept_apart) @test(sake::guests pipe::the_default_host_matches_windows)
+#[flux_rs::spec(fn(u32) -> Option<usize{at: at < 3}>)]
+const fn std_slot(which: u32) -> Option<usize> {
+    match which {
+        STD_INPUT_HANDLE => Some(0),
+        STD_OUTPUT_HANDLE => Some(1),
+        STD_ERROR_HANDLE => Some(2),
+        _ => None,
+    }
 }
 
 /// # 契約
@@ -180,20 +189,9 @@ fn transfer(
     if count == 0 && overlapped == 0 {
         return Err(unsupported(api, Kernel32Case::NoOverlappedNoCountOut));
     }
-    // 転送量は、要求を出す前に呼び出し元のスレッドの中で 0 にする。
-    let count = (count != 0).then(|| Va::new(count));
-    if let Some(count) = count
-        && let Err(reply) = ctx.write_or_raise(count, &0u32.to_le_bytes())?
-    {
-        return Ok(reply);
-    }
-    let area = if overlapped == 0 {
-        None
-    } else {
-        match overlapped::begun(ctx, overlapped)? {
-            Ok(area) => Some(area),
-            Err(reply) => return Ok(reply),
-        }
+    let (count, area) = match outputs(ctx, count, overlapped)? {
+        Ok(outputs) => outputs,
+        Err(reply) => return Ok(reply),
     };
     let Some(object) = ctx.core().handles.get(Handle(handle)) else {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
@@ -220,11 +218,8 @@ fn transfer(
     };
     // 読み出しは、カーネルが要求を受け付ける前にバッファの全体を確かめてから、イベントと錠を見る。書き込みは錠を見てから中身を読む
     // (guest/filelock.golden の nobuffer と guest/overlapedge.golden)。
-    if reading
-        && len != 0
-        && let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()?
-    {
-        return ctx.fail(WinError::of_buffer(fault), FALSE);
+    if reading && let Some(error) = unwritable(ctx, buffer, len)? {
+        return ctx.fail(error, FALSE);
     }
     let placed = match overlapped::placed(ctx, api, area, reading)? {
         Ok(placed) => placed,
@@ -298,6 +293,49 @@ fn transfer(
     Ok(Reply::Block(Pending::Transfer { io, direction, file, count, overlapped, error: None, fault: None, settled: false }))
 }
 
+/// 読み書きの結果の置き場 (転送量と OVERLAPPED)。0 の番地は無し。
+type Outputs = (Option<Va>, Option<Area>);
+
+/// 要求を出す前に、呼び出し元のスレッドの中で転送量を 0 に、OVERLAPPED の Internal を STATUS_PENDING にする。
+///
+/// # 契約
+/// - 拒む: 触れられなければ access violation の返事
+/// - 後: 転送量が 0、[`overlapped::begun`] の OVERLAPPED @test(sake::guests overlap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 転送量を 0 にした後で OVERLAPPED に触れられない
+///
+/// 篩型で絞らない: 番地はゲストが決める
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, u32) -> Result<Result<Outputs, Reply>, End>)]
+fn outputs(ctx: &mut Ctx<'_, '_, Kernel32>, count: u32, overlapped: u32) -> Result<Result<Outputs, Reply>, End> {
+    let count = (count != 0).then(|| Va::new(count));
+    if let Some(count) = count
+        && let Err(reply) = ctx.write_or_raise(count, &0u32.to_le_bytes())?
+    {
+        return Ok(Err(reply));
+    }
+    if overlapped == 0 {
+        return Ok(Ok((count, None)));
+    }
+    Ok(overlapped::begun(ctx, overlapped)?.map(|area| (count, Some(area))))
+}
+
+/// 読む先のバッファの全体に書けないときの最後のエラー。
+///
+/// # 契約
+/// - 拒む: ゲストの誤りでない失敗なら `End`
+/// - 後: 長さ 0 (番地を見ない) か全体に書けるなら `None`、他は触れない理由の誤り @test(sake::guests overlapedge::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 番地を確かめる途中で止まる
+///
+/// 篩型で絞らない: 番地と長さはゲストが決める
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, Va, u32) -> Result<Option<WinError>, End>)]
+fn unwritable(ctx: &mut Ctx<'_, '_, Kernel32>, buffer: Va, len: u32) -> Result<Option<WinError>, End> {
+    if len == 0 {
+        return Ok(None);
+    }
+    Ok(abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()?.err().map(WinError::of_buffer))
+}
+
 /// 読み書きの相手。
 #[derive(Clone, Copy, Debug)]
 enum Target {
@@ -347,11 +385,8 @@ fn done(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Option<Notice>, status: Status,
 /// 篩型で絞らない: 番地と長さはゲストが決める
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, bool, (Va, u32), Option<Va>, Option<Area>) -> Result<Reply, End>)]
 fn null_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, reading: bool, (buffer, len): (Va, u32), count: Option<Va>, area: Option<Area>) -> Result<Reply, End> {
-    if reading
-        && len != 0
-        && let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()?
-    {
-        return ctx.fail(WinError::of_buffer(fault), FALSE);
+    if reading && let Some(error) = unwritable(ctx, buffer, len)? {
+        return ctx.fail(error, FALSE);
     }
     let notice = match overlapped::placed(ctx, api, area, reading)? {
         Ok(placed) => placed.map(|(notice, _)| notice),
@@ -495,3 +530,6 @@ pub(in crate::win) fn whole_bytes(outcome: IoOutcome, expected: u64, data: &[u8]
     let whole = data.get(..host_len(u32::try_from(transferred).map_err(|_| state("32 ビットに収まらない転送量"))?)).ok_or(state("転送量より短い内容"))?;
     Ok((transferred == expected).then_some(whole))
 }
+
+#[cfg(kani)]
+mod proofs;

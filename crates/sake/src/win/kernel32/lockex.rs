@@ -54,7 +54,7 @@ impl LockWaits {
     ///
     /// # 契約
     /// - 後: 並んだ順に、前に掛けたものも踏まえて掛けられる錠を全て `files` に掛け、列から外して返す。他は列に残る @test(freed_locks_go_to_the_waiting_in_line)
-    /// - 変える: files, self.0
+    /// - 変える: files, self
     fn grant(&mut self, files: &mut Files) -> Vec<Waiting> {
         let mut granted = Vec::new();
         self.0.retain(|waiting| {
@@ -72,7 +72,7 @@ impl LockWaits {
     /// # 契約
     /// - 拒む: 待っていなければ `None`
     /// - 後: `thread` の待ちを列から外し、掛けようとしたハンドルを返す @test(an_ended_thread_leaves_the_lock_line)
-    /// - 変える: self.0
+    /// - 変える: self
     pub(in crate::win) fn forget(&mut self, thread: ThreadId) -> Option<FileKey> {
         let at = self.0.iter().position(|waiting| waiting.thread == thread)?;
         self.0.remove(at).map(|waiting| waiting.key)
