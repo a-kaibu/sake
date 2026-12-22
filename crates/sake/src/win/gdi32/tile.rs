@@ -145,7 +145,8 @@ impl Gdi {
     /// - 変える: self.handles, self.objects, self.tiles
     /// - 失敗: 何も変えない
     fn insert_tile(&mut self, tile: Tile) -> Option<Hgdi> {
-        let handle = self.insert(Object::Brush(Brush::Tile(self.handles.coming(Family::Brush)?)))?;
+        let coming = self.handles.coming(Family::Brush)?;
+        let handle = self.insert(Object::Brush(Brush::Tile(coming)))?;
         self.tiles.insert(handle, tile);
         Some(handle)
     }

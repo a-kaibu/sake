@@ -234,6 +234,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     inclusive_get,
     inclusive_get_between,
     lending::kept,
+    lending::kept_elsewhere,
     lending::lent,
     lifetime_in_sig,
     map_then_filter_tuple,
