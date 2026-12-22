@@ -28,6 +28,17 @@
   (932 でも `C\xf4te d\x92Ivoire`)。地域にコードページが無い (LOCALE_IDEFAULTANSICODEPAGE が 0) Māori は既定の ANSI
   コードページで最も近い文字になる (1252 は `Maori`、932 は `M?ori`)。
 
+## FindFirstChangeNotificationA と、ファイルの操作の起こす変化 (chgnotif.golden・chgkinds.golden、2026-12-21、日本語版 Windows 808)
+
+- 無い名前は ERROR_FILE_NOT_FOUND、ファイルは ERROR_DIRECTORY、フィルタが空か知らないビットは ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE。成功は最後のエラーを変えない。FindCloseChangeNotification(INVALID_HANDLE_VALUE) は TRUE。FindClose(INVALID_HANDLE_VALUE) は FALSE と ERROR_INVALID_HANDLE。
+- 合図は待っても消えず、FindNextChangeNotification が消す。前の合図の後に変化があれば、消さずに TRUE。待っている要求が複数あれば、変化は一つずつ終える。
+- 書き込みは閉じるまで伝わらない (閉じると書いた時刻、伸びていれば大きさ)。0 バイトの書き込みと、書かずに閉じたときは何も起きない。SetEndOfFile は同じ長さでもすぐ書いた時刻の変化になる。
+- CREATE_ALWAYS は属性と書いた時刻 (中身があれば大きさも)、TRUNCATE_EXISTING は中身があるときだけ大きさと書いた時刻。
+- CopyFileA は、作る (名前と親の書いた時刻) か空にする変化、中身を書く変化、書いた時刻を合わせる変化の順。MoveFileA は同じディレクトリなら名前の変化が一つ (ARCHIVE が新しく付けば属性も)、違うディレクトリなら元と先に一つずつ。
+- 名前が増えたディレクトリ自身は、上のディレクトリから見て書いた時刻が変わる。減ったときは伝わらない。
+- 見張るディレクトリの名前を変えても見張り続ける。消すと、どのフィルタの通知も合図され、FindNextChangeNotification は ERROR_ACCESS_DENIED で FALSE。
+- 触れた時刻 (0x20) と作った時刻 (0x40) の変化は、同じ操作でも実行ごとに変わったので正解データに入れない。sake はこの二つとセキュリティのフィルタを受けない。
+
 ## FindResourceW (guest/findresw.golden、808、2026-12-20)
 
 - UTF-16 の名前と種類で、FindResourceA と全く同じ答えと最後のエラーを返す (名前・小文字・番号・"#10" の種類・"#7" の名前・文字列の種類と番号の名前・NULL のモジュール・無い名前 0x716・無い種類 0x715)。見つかれば最後のエラーは変えない。
@@ -64,6 +75,13 @@
 
 - 64 ビットの Windows の 32 ビットのプロセス (LARGEADDRESSAWARE の無い実行ファイル) から: wProcessorArchitecture 9 (AMD64)、予約 0、頁 0x1000、下限 0x10000、上限 0xFFFEFFFF、dwProcessorType 8664、確保の単位 0x10000。プロセッサーのマスク・数・系列・リビジョンは GetSystemInfo と同じ。最後のエラーは変えない。
 - 3 回とも同じ (sha256 DF6D34B6…、441 バイト)。
+
+## GetStringTypeA・LCMapStringA の写し・InterlockedCompareExchange・FindFirstFileW (guest/ctypea.golden・guest/lcmapsize.golden・guest/lcmapshort.golden・guest/lcmappair.golden・guest/cmpxchg.golden・guest/findfilew.golden、CI の Windows と 808、2026-12-21、体験版 9ecf)
+
+- GetStringTypeA と LCMapStringA は、地域 (0x411 は 932、0x409 は 1252、0 は既定) の ANSI コードページで UTF-16 にしてから W の表を引く。932 で変換できない組は U+30FB になる。無い地域 0x7777 は ERROR_INVALID_PARAMETER。種類 0・3 と旗 0・両方の旗は ERROR_INVALID_FLAGS。
+- LCMapStringA (LCMAP_LOWERCASE・LCMAP_UPPERCASE) は成功すると、UTF-16 で 128 文字までの列は最後のエラーを変えず、長い列は 0 にする。足りない入れ物は入る文字まで書いて (二バイトの文字は分けない) ERROR_INSUFFICIENT_BUFFER。1252 の ƒ の大文字 U+0191 は 0x83 に戻る。
+- InterlockedCompareExchange は 4 の倍数でない番地でも動き、最後のエラーを変えない。
+- FindFirstFileW は FindFirstFileA と同じ型紙・順・誤り。WIN32_FIND_DATAW の dwReserved0・dwReserved1 には触れない (A は 0 を書く)。
 
 ## GetSystemWow64DirectoryA (guest/wow64dir.golden、CI の Windows Server 2025、2026-12-21、3 回同じ、体験版 c02c)
 
@@ -172,6 +190,15 @@
 - 長さを今の位置にする: 縮める (10 バイトを位置 4 で 4 に)、同じ長さ、伸ばす (位置 0x20 で 0x20 に、増えたバイトは 0) のどれも TRUE で、位置は動かさず、最後のエラーは変えない。
 - GENERIC_READ だけのハンドルは FALSE と ERROR_ACCESS_DENIED (長さも位置も変えない)。閉じたハンドルと無いハンドル (0x1234) は FALSE と ERROR_INVALID_HANDLE。
 
+## SetThreadIdealProcessor (guest/idealproc.golden・idealmove.golden、808、2026-12-21、体験版 113f)
+
+- 前の望みの CPU を返し、最後のエラーを変えない。始めの値は Windows が割り当て、実行ごとに変わる。
+- 割り当てのマスクの中の番号だけを覚える。マスクの外・CPU の数以上 64 以下の番号は問うだけ。65 以上は 0xFFFFFFFF と
+  ERROR_INVALID_PARAMETER。
+- ハンドルを番号より先に調べる: NULL・現在のプロセスの疑似ハンドルは 0xFFFFFFFF と ERROR_INVALID_HANDLE。終わったスレッドも生きているスレッドと同じに答える。
+- SetThreadAffinityMask が望みの CPU を外すと、マスクの中の CPU へ移る。初めの 4 つの CPU では、0 からは 2・1・3、1 からは 3・0・2、
+  2 からは 1・3・0、3 からは 0・2・1 の順で初めにマスクに入るもの。マスクを広げても戻らない。
+
 ## UnhandledExceptionFilter (guest/uef.golden、808、2026-12-21、体験版 0b71)
 
 - 置いた関数を渡した EXCEPTION_POINTERS で一度呼び、答えが -1 なら -1、他 (0・1・2・-2) は 1 を返す。例外の番号には依らない。関数が無ければ 1。最後のエラーは変えない。
@@ -225,6 +252,10 @@
 - NORM_IGNORECASE でも幅の重み 03 は残る (かな・漢字・全角の記号のキーは変わらない)
 - 漢字は ASCII の文字より後に並ぶ (選 = CA B7)。体験版の行と命令の名前の lstrcmpiA は 1、逆は -1、CompareStringA は 3
 
+## ドライブの並び (guest/drivestr.golden、体験版 e155)
+
+- GetLogicalDriveStringsA は、それぞれ 0 で終わる根のうち、並びの終わりの 0 まで入るものだけを並べて終わりの 0 を書く (一つも入らなければ何も書かない)。全て書けば終わりの 0 を除いた長さ、他は含めた長さを返し、最後のエラーは変えない (guest/drivestr.golden)。
+
 ## ファイルの時刻の比べ方・地方時の変換・ディスクの空き・属性 (guest/fileattr.golden、CI の Windows (windows-2025)、2026-12-21)
 
 - CompareFileTime は 64 ビットの符号なしで比べて -1・0・1。LocalFileTimeToFileTime は地方時にずれを足して TRUE (同じ入れ物でもよい)。
@@ -252,6 +283,20 @@
 - 終わりは FALSE と ERROR_NO_MORE_FILES (18)。dwSize が 296 より小さければ ERROR_BAD_LENGTH (24) で位置は進まない。大きければ成功。NULL・INVALID_HANDLE_VALUE・閉じた写し・イベントは ERROR_INVALID_HANDLE。
 - WaitForSingleObject は WAIT_FAILED と ERROR_ACCESS_DENIED。CloseHandle は TRUE、二度目は ERROR_INVALID_HANDLE。
 - 失敗した Process32Next の後の項目の中身は、実行ごとに変わる (スタックの残り) ので golden に入れていない。
+
+## ローダの錠 (guest/loaderlock.golden)
+
+- 他のスレッドの DllMain の途中でも、GetModuleHandleA・GetModuleFileNameA・GetProcAddress・読み込んである OS の DLL の LoadLibraryA と
+  FreeLibrary は待たない。
+- ゲストの DLL の読み込み (読み込み済みで数を増やすだけでも、無いファイルでも)、新しいスレッドの開始関数、スレッドの終わりは、錠が空くまで待つ。
+  終わるスレッドの FLS の後始末の関数は、錠を待たずに先に呼ばれる (held.fls_cleaned が 0)。
+
+## 例外のハンドラが呼ばれたときのレジスタとスタック (guest/sehframe.golden、808 と CI の Windows、2026-12-21、体験版 9ecf)
+
+- ESP から戻り先と四つの引数 (記録・登録・CONTEXT・配送の登録) が並ぶ。EBP は入れ子の登録の 12 バイト上の枠を指し、[EBP] に保った EBP、[EBP+4] に戻り先、
+  [EBP+8] から同じ四つの引数、[EBP+0x18] にハンドラがある。枠を作らずに EBP から引数を読むハンドラ (Borland のランタイム) が動く。
+- EBP - ESP は 0x20。ECX はハンドラ、EDX は入れ子の登録のハンドラ、EAX・EBX・ESI・EDI は 0、方向のフラグは消えている。
+- 保った EBP は、配送なら CONTEXT より下、巻き戻しなら CONTEXT より上の番地。
 
 ## 写像 (CreateFileMappingA・MapViewOfFile)
 
@@ -328,6 +373,19 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 他のスレッドが動いている間に入口から戻ると、最初のスレッドだけが終わる。TLS の関数は DLL_THREAD_DETACH で呼ばれ、持っていた mutex は WAIT_ABANDONED で解ける。プロセスは続く。
 - 最後のスレッドが開始関数から戻ると、そのスレッドで TLS の関数を DLL_PROCESS_DETACH で呼び、その戻り値でプロセスが終わる。
 - CI の Windows で d3d7dev・d3d7draw が入口から戻ると、約 2,000 回に 1 回、スレッドプールのスレッドが残ってプロセスが終わらなかった (cdb で見ると最初のスレッドは無く、残りは NtWaitForWorkViaWorkerFactory で待つ)。ゲストは ExitProcess で終わる。
+
+## 実行中のゲストの DLL の読み込み (guest/loadplug.golden)
+
+- 完全な名前・相対の名前・`/` の区切りはどれも同じファイル。拡張子の無い名前は `.DLL` を補い、GetModuleFileNameA も `.DLL` を返す。
+- import する DLL を先に初期化する (DLL_PROCESS_ATTACH、三つ目の引数 NULL)。成功した読み込みは最後のエラーを変えず、最後の DllMain の
+  残した値が見える。読み込み済みなら DllMain は呼ばず、最後のエラーも変えない。
+- 旗 0 は読み込む DLL のディレクトリを探さないので、隣の DLL を import していれば ERROR_MOD_NOT_FOUND。LOAD_WITH_ALTERED_SEARCH_PATH は探す。
+- DLL_THREAD_ATTACH は置いた順 (読み込んだ DLL から import を辿る順。並べて読む DLL どうし、four の plugbase と plugside の順は
+  動かすたびに変わったので、sake は幅優先にし、plugside の知らせは書かない)、DLL_THREAD_DETACH は初期化と逆の順。
+- FreeLibrary で外す順は初期化の逆ではなく、放した DLL から import を並びの順に深さ優先に辿る順 (plugwide、plugtop、plugbase、plugside)。
+  import された DLL は、読み込んだ数が残っていれば外れない。
+- DllMain が FALSE なら、その DLL にも DLL_PROCESS_DETACH を送って外し、ERROR_DLL_INIT_FAILED。
+- 無いファイル・無いディレクトリは ERROR_MOD_NOT_FOUND、イメージでないファイルと空のファイルは ERROR_BAD_EXE_FORMAT。
 
 ## 待機可能タイマ (guest/waittimer.c、808 で測定)
 

@@ -15,7 +15,7 @@ use crate::guest::{PAGE, Va, align_up};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::error::WinError;
-use crate::win::ole32::com::Interface;
+use crate::win::ole32::com::{IID_IUNKNOWN, Interface, guid};
 use crate::win::{Reply, state};
 
 /// 実装している dsound の関数。
@@ -31,23 +31,10 @@ pub(super) const E_NOINTERFACE: u32 = 0x8000_4002;
 pub(in crate::win) const CLASS_E_NOAGGREGATION: u32 = 0x8004_0110;
 pub(super) const DSERR_INVALIDCALL: u32 = 0x8878_0032;
 pub(super) const DSERR_ALREADYINITIALIZED: u32 = 0x8878_0082;
+/// 協調レベルが足りない (DSERR_PRIOLEVELNEEDED)。
+pub(super) const DSERR_PRIOLEVELNEEDED: u32 = 0x8878_0046;
 pub(super) const DSERR_UNINITIALIZED: u32 = 0x8878_00AA;
 pub(super) const SPEAKER_CONFIG: u32 = 0x0014_0004;
-
-/// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
-///
-/// # 契約
-/// - 後: Data1・Data2・Data3 を小さい桁から、Data4 をそのまま並べた 16 バイト
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> [u8; 16])]
-pub(super) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
-    let [a0, a1, a2, a3] = data1.to_le_bytes();
-    let [b0, b1] = data2.to_le_bytes();
-    let [c0, c1] = data3.to_le_bytes();
-    let [d0, d1, d2, d3, d4, d5, d6, d7] = data4;
-    [a0, a1, a2, a3, b0, b1, c0, c1, d0, d1, d2, d3, d4, d5, d6, d7]
-}
 
 /// IID_IDirectSound。
 pub(super) const IID_IDIRECTSOUND: [u8; 16] = guid(0x279A_FA83, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
@@ -59,8 +46,6 @@ pub(super) const IID_IDIRECTSOUNDBUFFER8: [u8; 16] = guid(0x6825_A449, 0x7524, 0
 pub(super) const IID_IDIRECTSOUNDBUFFER: [u8; 16] = guid(0x279A_FA85, 0x4981, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 /// IID_IDirectSoundNotify。
 pub(super) const IID_IDIRECTSOUNDNOTIFY: [u8; 16] = guid(0xB021_0783, 0x89CD, 0x11D0, [0xAF, 0x08, 0x00, 0xA0, 0xC9, 0x25, 0xCD, 0x16]);
-/// IID_IUnknown。
-pub(super) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
 
 /// ゲストのメモリの `len` バイト。読めなければ扱わない使い方。
 ///
@@ -567,16 +552,16 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 }
 
 /// # 契約
-/// - 前: 一次バッファだけがメモリを持たない
+/// - 前: 一次バッファ (作った装置 `primary` のあるもの) だけがメモリを持たない
 /// - 後: 新規作成・複製ともに、再生と通知を持たない先頭位置のバッファ
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Version, u32, u32, (u32, u16, u16, u16), Option<(u32, u32)>) -> Buffer)]
-const fn new_buffer(version: Version, flags: u32, bytes: u32, format: (u32, u16, u16, u16), memory: Option<(u32, u32)>) -> Buffer {
+#[flux_rs::spec(fn(Version, u32, u32, (u32, u16, u16, u16), Option<u32>, Option<(u32, u32)>) -> Buffer)]
+const fn new_buffer(version: Version, flags: u32, bytes: u32, format: (u32, u16, u16, u16), primary: Option<u32>, memory: Option<(u32, u32)>) -> Buffer {
     let (rate, channels, bits, align) = format;
     Buffer {
         version,
-        primary: memory.is_none(),
+        primary,
         flags,
         bytes,
         rate,
@@ -690,7 +675,7 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         Some((base.get(), bytes))
     };
     let capacity = if primary { PRIMARY_BYTES } else { bytes };
-    let buffer = new_buffer(version, flags, capacity, (rate, channels, bits, align), memory);
+    let buffer = new_buffer(version, flags, capacity, (rate, channels, bits, align), primary.then_some(device), memory);
     let table = if buffer8(version, primary) { &super::vtables::IDIRECTSOUNDBUFFER8 } else { &super::vtables::IDIRECTSOUNDBUFFER };
     let addr = dnew_object(ctx, table, Kind::Buffer(buffer))?;
     dwrite(ctx, API, out, &addr.to_le_bytes())?;
@@ -740,7 +725,7 @@ pub(super) fn duplicate_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, buf, 
         volume: buffer.volume,
         pan: buffer.pan,
         freq: buffer.freq,
-        ..new_buffer(Version::Seven, buffer.flags, buffer.bytes, format, buffer.memory)
+        ..new_buffer(Version::Seven, buffer.flags, buffer.bytes, format, buffer.primary, buffer.memory)
     };
     let addr = dnew_object(ctx, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(copied))?;
     dwrite(ctx, API, out, &addr.to_le_bytes())?;

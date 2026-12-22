@@ -1,0 +1,32 @@
+--- guest/mcivideo.golden
++++ windows-2025/mcivideo
+@@ -50 +50 @@
+-played.standing foreground=top focus=top
++played.standing foreground=other focus=top
+@@ -54 +54 @@
+-stop.standing foreground=top focus=top
++stop.standing foreground=other focus=top
+@@ -70,2 +69,0 @@
+-proc=top msg=0x00000047 wparam=0x00000000 pos=0x00000064,0x00000050,0x000000b0,0x0000009f flags=0x00001803 after=other
+-ret=top msg=0x00000047 result=0x00000000
+@@ -74 +72 @@
+-proc=top msg=0x00000086 wparam=0x00000001 lparam=screen
++proc=top msg=0x00000086 wparam=0x00000000 lparam=screen
+@@ -83 +81 @@
+-close.standing foreground=top focus=top
++close.standing foreground=other focus=top
+@@ -137 +135 @@
+-played.standing foreground=top focus=top
++played.standing foreground=other focus=top
+@@ -141 +139 @@
+-stop.standing foreground=top focus=top
++stop.standing foreground=other focus=top
+@@ -168,2 +165,0 @@
+-proc=top msg=0x00000047 wparam=0x00000000 pos=0x00000064,0x00000050,0x000000b0,0x0000009f flags=0x00001803 after=other
+-ret=top msg=0x00000047 result=0x00000000
+@@ -172 +168 @@
+-proc=top msg=0x00000086 wparam=0x00000001 lparam=screen
++proc=top msg=0x00000086 wparam=0x00000000 lparam=screen
+@@ -181 +177 @@
+-close.standing foreground=top focus=top
++close.standing foreground=other focus=top

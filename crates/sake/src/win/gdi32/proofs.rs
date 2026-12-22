@@ -139,6 +139,31 @@ fn gdi_dib_usage() {
     assert_eq!(dib_usage(usage), expected);
 }
 
+/// SelectObject は、エラーを書くのはフォントを NULL の DC に選ぶときと消した DC だけで、NULL のオブジェクトを選ぶことはない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_select_choice() {
+    use super::api::{Choice, choice};
+    use crate::win::error::WinError;
+    let (dc, dead, object, font): (u32, bool, u32, bool) = (kani::any(), kani::any(), kani::any(), kani::any());
+    match choice(dc, dead, object, font) {
+        Choice::Fail(WinError::INVALID_HANDLE) => assert!(dc == 0 && font),
+        Choice::Fail(error) => assert!(dead && error == WinError::INVALID_PARAMETER),
+        Choice::Nothing => assert!(object == 0 && !dead),
+        Choice::Select => assert!(object != 0 && !dead && !(dc == 0 && font)),
+    }
+}
+
+/// 画素の無い DIB は、幅が正でないか高さが 0 のもので、他は幅も行の数も 1 以上。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_dib_without_pixels() {
+    use super::api::no_pixels;
+    let (width, height): (i32, i32) = (kani::any(), kani::any());
+    let pixels = i64::from(width).max(0) * i64::from(height).abs();
+    assert_eq!(no_pixels(width, height), pixels == 0);
+}
+
 /// DIBSECTION の残り: 色表のあるビット数は拒み、他は大きさ 40・正の高さ・行の幅と高さの積・解像度と色の数 0・section NULL。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -200,4 +225,15 @@ fn gdi_font_name_matches() {
     assert!(name_matches(None, None));
     assert!(!name_matches(None, Some(asked)));
     assert!(!name_matches(Some(known), None));
+}
+
+/// 任意の始まりと数と色表の長さで、色表の中に収まる範囲だけを答えること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_color_entries() {
+    let (start, count, len): (usize, usize, usize) = (kani::any(), kani::any(), kani::any());
+    match super::api::entries_of(start, count, len) {
+        Some((first, end)) => assert!(first == start && end - first == count && end <= len),
+        None => assert!(start > len || count > len - start),
+    }
 }

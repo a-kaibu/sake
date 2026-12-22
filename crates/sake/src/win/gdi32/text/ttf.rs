@@ -71,6 +71,7 @@ impl Clone for Ttf {
 }
 
 /// ビッグエンディアンの読み出し。
+#[derive(Clone, Copy)]
 pub(super) struct Reader<'a> {
     /// 読むバイト列。
     pub(super) bytes: &'a [u8],
@@ -121,14 +122,14 @@ pub(super) struct Tables<'a> {
     entries: Vec<([u8; 4], usize, &'a [u8])>,
 }
 
-impl Tables<'_> {
+impl<'a> Tables<'a> {
     /// # 契約
     /// - 拒む: 指定したタグの表がなければ `None`
     /// - 後: 一覧で最初にタグの合う表を読む Reader @test(sake::guests gdifont::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, [u8; 4]) -> Option<Reader>)]
-    pub(super) fn get(&self, tag: [u8; 4]) -> Option<Reader<'_>> {
+    pub(super) fn get(&self, tag: [u8; 4]) -> Option<Reader<'a>> {
         for &(key, _, bytes) in &self.entries {
             if key == tag {
                 return Some(Reader { bytes });
@@ -362,6 +363,22 @@ pub(super) fn outline(bytes: &[u8]) -> Option<Outline> {
     Some((bbox, out))
 }
 
+/// 単純なグリフの命令の列。
+///
+/// # 契約
+/// - 前: `bytes` は複合でないグリフのバイト列
+/// - 拒む: 命令の列を読めなければ `None`
+/// - 後: 輪郭の終わりの番号の後の instructionLength バイト @test(the_packed_coordinates_are_decoded)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<&[u8]>)]
+pub(super) fn instructions(bytes: &[u8]) -> Option<&[u8]> {
+    let r = Reader { bytes };
+    let at = usize::try_from(r.i16(0)?).ok()?.checked_mul(2)?.checked_add(10)?;
+    let from = at.checked_add(2)?;
+    bytes.get(from..from.checked_add(usize::from(r.u16(at)?))?)
+}
+
 /// hmtx は numberOfHMetrics までは幅と左余白の組、以降は左余白だけを持つ。
 ///
 /// # 契約
@@ -526,3 +543,6 @@ pub(super) fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
 pub fn glyph_of(font: &Ttf, cp: u32) -> u16 {
     font.cmap.iter().find(|(c, _)| *c == cp).map_or(0, |(_, g)| *g)
 }
+
+#[cfg(test)]
+mod tests;

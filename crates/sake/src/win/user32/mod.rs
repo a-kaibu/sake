@@ -11,6 +11,7 @@
 //! 進める。
 
 pub mod cases;
+mod across;
 pub mod api;
 mod class;
 mod defproc;
@@ -26,8 +27,11 @@ pub(crate) mod place;
 pub(crate) mod display;
 pub(super) mod desktop;
 pub(crate) mod cursor;
+pub(crate) mod curfile;
 pub(crate) mod icons;
+pub(crate) mod ime;
 pub(crate) mod rescursor;
+mod timer;
 pub(super) mod bitmap;
 pub(crate) mod accel;
 pub(crate) mod hit;
@@ -61,10 +65,21 @@ pub(in crate::win) mod caption;
 pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
+mod create;
 mod destroy;
+pub(in crate::win) mod screen;
+pub mod child;
+mod form;
+mod canvas;
+mod shared;
+mod usage;
+mod message;
 mod postable;
 mod richedit;
+mod uncover;
 pub use self::class::class_key;
+pub use self::timer::Timer;
+pub use self::message::{Filter, Message, Target, TickCount};
 
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
@@ -93,168 +108,8 @@ const FIRST_THREAD_TIMER: u32 = 0x7FFF;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Hwnd(pub u32);
 
-/// MSG の time と TIMERPROC の dwTime (GetTickCount の時計のミリ秒の下位 32 ビット)。
-///
-/// 時計の割り込みの格子で 15 か 16 ずつ進む。Windows のメッセージの時刻は GetTickCount の値で、取り出した直後の
-/// GetTickCount より先にならない (guest/msgtime.golden)。timeGetTime の 1 ミリ秒の時計とは型で分ける。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TickCount(u32);
-
-impl TickCount {
-    /// 時刻 `now` の GetTickCount の値。
-    ///
-    /// # 契約
-    /// - 後: 時刻 `now` の GetTickCount の値 (32 ビットで回る) @test(sake::guests msgtime::the_default_host_matches_windows) @test(tick_counts_never_run_ahead_and_step_with_the_clock)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (時計の格子へ切り捨てるだけ)
-    #[must_use]
-    #[flux_rs::spec(fn(Instant) -> TickCount)]
-    pub const fn at(now: Instant) -> TickCount {
-        let [b0, b1, b2, b3, ..] = crate::win::winmm::timer::tick_count_millis(now).to_le_bytes();
-        TickCount(u32::from_le_bytes([b0, b1, b2, b3]))
-    }
-
-    /// ゲストが渡した MSG の time の語 (DispatchMessage などに渡された構造の値)。
-    ///
-    /// # 契約
-    /// - 後: 語 `word` をそのまま持つ時刻 @test(messages_round_trip_their_bytes)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (ゲストが書く)
-    #[must_use]
-    #[flux_rs::spec(fn(u32) -> TickCount)]
-    pub const fn from_guest(word: u32) -> TickCount {
-        TickCount(word)
-    }
-
-    /// ミリ秒の語。
-    ///
-    /// # 契約
-    /// - 後: 持つミリ秒の語 @test(messages_round_trip_their_bytes)
-    ///
-    /// 篩型で絞らない: 語はどの値でも
-    #[must_use]
-    #[flux_rs::spec(fn(TickCount) -> u32)]
-    pub const fn get(self) -> u32 {
-        self.0
-    }
-}
-
-
 /// 画面の座標の点。
 pub type Point = crate::win::geom::Point<i32>;
-
-/// 一つのメッセージ (MSG の全て)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Message {
-    /// 宛先のウィンドウ。0 ならスレッドへのメッセージ。
-    pub hwnd: u32,
-    /// 番号。
-    pub message: u32,
-    /// 引数。
-    pub wparam: u32,
-    /// 引数。
-    pub lparam: u32,
-    /// 投函した時刻 (GetTickCount の値)。
-    pub time: TickCount,
-    /// 投函したときのカーソルの位置 (画面の座標)。
-    pub pt: Point,
-}
-
-impl Message {
-    /// ゲストの MSG の大きさ (7 語)。
-    pub const LEN: usize = 28;
-
-    /// ゲストの MSG の形 (hwnd・message・wParam・lParam・time・pt.x・pt.y の 7 語)。
-    ///
-    /// # 契約
-    /// - 後: hwnd・message・wParam・lParam・time・pt.x・pt.y の 7 語を小さい端で並べた 28 バイト @test(messages_round_trip_their_bytes)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-    #[flux_rs::spec(fn(Self) -> [u8; _])]
-    pub fn to_bytes(self) -> [u8; Message::LEN] {
-        let mut out = [0u8; Message::LEN];
-        let words = [self.hwnd, self.message, self.wparam, self.lparam, self.time.get(), self.pt.x.cast_unsigned(), self.pt.y.cast_unsigned()];
-        for (slot, value) in out.as_chunks_mut::<4>().0.iter_mut().zip(words) {
-            slot.copy_from_slice(&value.to_le_bytes());
-        }
-        out
-    }
-
-    /// ゲストの MSG を読む ([`Message::to_bytes`] の逆)。
-    ///
-    /// # 契約
-    /// - 後: [`Message::to_bytes`] の逆 @test(messages_round_trip_their_bytes)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&[u8; _]) -> Message)]
-    pub fn from_bytes(bytes: &[u8; Message::LEN]) -> Message {
-        let mut words = [0u32; 7];
-        for (word, chunk) in words.iter_mut().zip(bytes.as_chunks::<4>().0) {
-            *word = u32::from_le_bytes(*chunk);
-        }
-        let [hwnd, message, wparam, lparam, time, x, y] = words;
-        Message { hwnd, message, wparam, lparam, time: TickCount::from_guest(time), pt: Point { x: x.cast_signed(), y: y.cast_signed() } }
-    }
-}
-
-/// 取り出すメッセージの選び方 (GetMessageA・PeekMessageA の hwnd・first・last)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Filter {
-    /// 宛先。
-    pub target: Target,
-    /// 番号の範囲。上限 0 は上限なし、逆順は両端を含む区間の外側。`None` なら全て。
-    pub range: Option<(u32, u32)>,
-}
-
-/// 取り出すメッセージの宛先。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Target {
-    /// 全て (hwnd が NULL)。
-    Any,
-    /// スレッドへのメッセージだけ (hwnd が -1)。
-    Thread,
-    /// このウィンドウへのメッセージだけ。
-    Window(Hwnd),
-}
-
-impl Filter {
-    /// `first`・`last` から作る。両方 0 なら全ての番号。
-    ///
-    /// # 契約
-    /// - 後: `first` と `last` が両方 0 なら全ての番号、他は指定した両端の順を保つ @test(exhaustive_message_ranges)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(Target, u32, u32) -> Filter)]
-    pub const fn new(target: Target, first: u32, last: u32) -> Filter {
-        Filter { target, range: if first == 0 && last == 0 { None } else { Some((first, last)) } }
-    }
-
-    /// `hwnd` 宛ての `message` を選ぶか。
-    ///
-    /// # 契約
-    /// - 後: 宛先と番号の範囲の両方に合うか。上限 0 は下限以上。逆順は閉区間の外側、順方向は閉区間の内側 @test(exhaustive_message_ranges)
-    #[must_use]
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> bool)]
-    pub const fn accepts(&self, hwnd: u32, message: u32) -> bool {
-        let target = match self.target {
-            Target::Any => true,
-            Target::Thread => hwnd == 0,
-            Target::Window(window) => window.0 == hwnd,
-        };
-        let range = match self.range {
-            None => true,
-            Some((first, 0)) => first <= message,
-            Some((first, last)) if first > last => message < last || first < message,
-            Some((first, last)) => first <= message && message <= last,
-        };
-        target && range
-    }
-}
 
 /// クラスを登録した手続きの文字種。呼び出す側の API の文字種とは限らない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -297,8 +152,8 @@ pub struct Class {
     /// クラスのメニューの資源の名前 (lpszMenuName。番号か大文字にした名前)。メニューを渡さずに作るウィンドウは、
     /// クラスのモジュールのこの資源のメニューを持つ (guest/classmenu.golden)。
     pub menu_name: Option<rescursor::MenuName>,
-    /// このクラスの生きているウィンドウの数。
-    pub windows: u32,
+    /// このクラスのウィンドウの数と、一度でも作ったか。
+    pub windows: usage::Usage,
 }
 
 pub use self::family::{Family, Role};
@@ -312,6 +167,8 @@ pub enum Life {
     Alive,
     /// DestroyWindow の途中。
     Destroying,
+    /// 持ち主の DestroyWindow が続けて壊している途中 (壊し終えたら持ち主の破棄に戻る)。
+    DestroyingWithOwner,
 }
 
 
@@ -353,17 +210,23 @@ pub struct Window {
     pub erase: bool,
     /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
     pub unerased: bool,
-    /// クライアントの面の画素 (32 ビット、上から下への行)。最初に描くまでは空。
-    pub surface: Vec<u8>,
+    /// 面。書くのは [`User::draw`] だけ。
+    pub canvas: canvas::Canvas,
     /// 前にホストへ見せてから面へ描いたか。
-    pub drawn: bool,
+    pub drawn: canvas::Drawn,
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
+    /// 見せてから WM_NCPAINT をまだ送っていない (最初の WM_PAINT の処理が送る。見える親の中で見せた子)。
+    pub unframed: bool,
     /// 題名の欄のアイコンを WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) で尋ねたか。Windows 実機 guest/dragaccept.golden:
     /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
     /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
     pub caption_icons_asked: bool,
+    /// WM_ACTIVATE (WA_INACTIVE) が届いた回数。前面に結び付いた資源 (DirectInput の DISCL_FOREGROUND の取得) は、覚えた数と
+    /// 比べて前面を失ったことを知る。Windows 実機 guest/dinputfg.golden: 前面が別のスレッドのウィンドウへ移っても、この
+    /// メッセージが届くまでは失わない。
+    pub deactivations: u64,
     /// 終了を止める理由を持つか (ShutdownBlockReasonCreate)。
     pub shutdown_reason: bool,
     /// プロパティ (SetPropA)。
@@ -397,39 +260,6 @@ impl Window {
     }
 }
 
-/// タイマ。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Timer {
-    /// 持ち主のスレッド。
-    pub thread: ThreadId,
-    /// ウィンドウ (0 ならスレッドのタイマ)。
-    pub hwnd: u32,
-    /// 番号。
-    pub id: u32,
-    /// 周期 (ナノ秒)。
-    pub period: NonZeroU64,
-    /// 次の期限。
-    pub due: Instant,
-    /// TIMERPROC (0 なら無し)。
-    pub proc_addr: u32,
-    /// 作った順。同じ時計の割り込みで出せる状態になったタイマは後に作ったものから出る (置き直しても変わらない。
-    /// Windows 実機の guest/timerorder.golden)。
-    pub order: u64,
-}
-
-impl Timer {
-    /// 期限を、`now` より後になるまで周期の倍数だけ進める。
-    ///
-    /// # 契約
-    /// - 後: 期限を周期の倍数だけ進め、`now` より後の最も近い期限にする (何周期過ぎても一つだけ) @test(taking_follows_the_windows_order)
-    /// - 変える: self.due
-    pub fn restart(&mut self, now: Instant) {
-        let late = now.nanos().saturating_sub(self.due.nanos());
-        let periods = (late / self.period).saturating_add(1);
-        self.due = Instant::from_nanos(self.due.nanos().saturating_add(periods.saturating_mul(self.period.get())));
-    }
-}
-
 
 /// user32 の状態のうち、Windows でプロセスごとのもの。プロセスを切り替えるときにまとめて入れ替える
 /// ([`crate::win::Windows::exchange`])。
@@ -438,6 +268,9 @@ pub struct Local {
     /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
     pub caption_icons_loaded: bool,
+    /// プロセスで、作成の中で子を持ったウィンドウを一度でも作り終えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
+    /// guest/createend.golden)。
+    pub parent_created: bool,
     /// 登録したクラス (システムのクラスも、手続きの入口がプロセスの境界にあるのでプロセスごと)。アトムから
     /// (guest/childclass.golden)。
     pub classes: BTreeMap<u16, Class>,
@@ -456,7 +289,7 @@ pub struct User {
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
     pub queues: Queues,
-    /// MsgWaitForMultipleObjects で待っているスレッドの続き ([`msgwait`])。
+    /// MsgWaitForMultipleObjects か WaitMessage で待っているスレッドの続き ([`msgwait`])。
     pub msgwaits: BTreeMap<ThreadId, msgwait::MsgWait>,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
     pub sending: BTreeMap<ThreadId, sent::Sending>,
@@ -481,6 +314,8 @@ pub struct User {
     pub cursors: cursor::Cursors,
     /// 資源から読んだアクセラレータの表。
     pub accels: accel::Accels,
+    /// スレッドごとの IME の入り切り。
+    pub ime: ime::Switches,
     /// メニュー。
     pub menus: menu::Menus,
     /// スレッドごとの、途中の EnumWindows (入れ子の順)。
@@ -716,7 +551,7 @@ impl User {
             self.menus.destroy(menu);
         }
         if let Some(class) = self.local.classes.get_mut(&window.atom) {
-            class.windows = class.windows.saturating_sub(1);
+            class.windows = class.windows.closed();
         }
         Some(window)
     }
@@ -763,7 +598,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 42] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -776,13 +611,16 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
     &charprev::APIS,
     &dialog::APIS,
     &dialog::items::APIS,
+    &dialog::message::APIS,
     &family::APIS,
     &cursor::APIS,
+    &curfile::APIS,
     &desktop::APIS,
     &display::APIS,
     &enumerate::APIS,
     &frame::APIS,
     &icons::APIS,
+    &ime::APIS,
     &input::buttons::APIS,
     &input::capture::APIS,
     &input::keyboard::APIS,

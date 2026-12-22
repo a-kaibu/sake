@@ -1,0 +1,24 @@
+[package]
+name = "sake-mpeg1"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "MPEG-1 (ISO/IEC 11172) の復号: システムストリーム・映像・音 (層 II)。Windows の復号器と同じ画素と音の標本を出す"
+
+# 依存は篩型の注釈 (flux-rs、属性だけ) だけ (architecture.toml)。
+[dependencies]
+flux-rs.workspace = true
+
+[dev-dependencies]
+# 試験が照らす超越関数の値 (どの目標でも同じビット。ホストの libm は clippy.toml が禁じる)。
+libm.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true
+
+[package.metadata.flux]
+enabled = true
+check-overflow = "strict"

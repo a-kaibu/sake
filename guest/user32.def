@@ -25,6 +25,7 @@ CreateCursor@28
 CreateMenu@0
 CreatePopupMenu@0
 CreateWindowExA@48
+DefDlgProcA@16
 DefWindowProcA@16
 DeleteMenu@12
 DestroyCursor@4
@@ -46,6 +47,7 @@ FillRect@12
 FindWindowA@8
 FindWindowExA@16
 FrameRect@12
+GetActiveWindow@0
 GetAsyncKeyState@4
 GetCapture@0
 GetClassInfoA@12
@@ -97,6 +99,8 @@ InsertMenuItemA@16
 IntersectRect@12
 InvalidateRect@12
 InvertRect@8
+IsDialogMessageA@8
+IsIconic@4
 IsRectEmpty@4
 IsWindow@4
 IsWindowEnabled@4
@@ -106,6 +110,7 @@ KillTimer@8
 LoadAcceleratorsA@8
 LoadBitmapA@8
 LoadCursorA@8
+LoadCursorFromFileA@4
 LoadIconA@8
 LoadImageA@24
 LoadKeyboardLayoutA@8
@@ -148,6 +153,7 @@ SetCursorPos@8
 SetDlgItemTextA@12
 SetFocus@4
 SetForegroundWindow@4
+SetKeyboardState@4
 SetMenu@8
 SetMenuItemInfoA@16
 SetPropA@12
@@ -172,5 +178,7 @@ TranslateMessage@4
 UnionRect@12
 UnregisterClassA@8
 UpdateWindow@4
+WINNLSEnableIME@8
+WaitMessage@0
 wsprintfA
 wvsprintfA@12

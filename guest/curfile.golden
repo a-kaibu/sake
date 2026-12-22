@@ -1,0 +1,30 @@
+missing=0x00000000 same=0x00000000 error=0x00000002
+missing.directory=0x00000000 same=0x00000000 error=0x00000002
+color16=0x00000001 same=0x00000000 error=0x00000000
+color16.again=0x00000001 same=0x00000000 error=0x00000000
+delete_file=0x00000001
+delete_file.error=0x000004d2
+set.previous=0x00000001
+set.error=0x000004d2
+get.is_color=0x00000001
+destroy.current=0x00000000
+destroy.current.error=0x000004d2
+restore.is_color=0x00000000
+restore.error=0x000004d2
+destroy.other=0x00000001
+destroy.other.error=0x000004d2
+destroy.other.again=0x00000000
+destroy.other.again.error=0x0000057a
+deleted=0x00000000 same=0x00000000 error=0x00000002
+mono=0x00000001 same=0x00000000 error=0x00000000
+icon=0x00000001 same=0x00000000 error=0x00000000
+empty=0x00000000 same=0x00000000 error=0x000003ee
+four=0x00000000 same=0x00000000 error=0x00000000
+no_image=0x00000000 same=0x00000000 error=0x00000000
+one_short=0x00000000 same=0x00000000 error=0x00000000
+not_cursor=0x00000000 same=0x00000000 error=0x00000000
+held=0x00000001
+exclusive=0x00000000 same=0x00000000 error=0x00000020
+held.write=0x00000001
+write_open=0x00000000 same=0x00000000 error=0x00000020
+curfile: exit

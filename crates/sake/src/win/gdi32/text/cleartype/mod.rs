@@ -19,8 +19,7 @@ use super::sysface::Face;
 use super::ttf::OutlinePoint;
 use crate::win::division::floor_div;
 use self::bits::{ACROSS, DOWN, Samples};
-pub(super) use self::scan::Dropout;
-use self::scan::{Point, Scan};
+pub(super) use self::scan::{Dropout, Point, Scan, nearest};
 
 /// 太字の合成の大きさ (画素): em の画素の数 `ppem` の (右へ重ねる画素, 縮めて上へ重ねる標本の行)。
 ///

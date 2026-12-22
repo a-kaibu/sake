@@ -354,7 +354,7 @@ fn measured_family(page: CodePage, family: Option<&[u8]>) -> Option<&'static [u1
     }
 }
 
-/// `EnumFontFamiliesA(DC, 家族の名前, 呼び戻し, lParam)`。
+/// 関数 `api` (`EnumFontFamiliesA` か `EnumFontsA`) の家族の列挙 (DC、家族の名前、呼び戻し、lParam)。
 ///
 /// # 契約
 /// - 拒む: DC でないハンドル、読めないか 32 バイトまでに NUL の無い名前、測っていない名前かコードページなら `End`

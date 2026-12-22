@@ -1,0 +1,3 @@
+LIBRARY plugbase.dll
+EXPORTS
+plug_base

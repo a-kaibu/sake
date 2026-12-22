@@ -6,29 +6,32 @@
 
 use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, E_INVALIDARG, device, device_mut, lend, new_object, read_in, read_word, retain, write_out};
+use super::query::{DescForm, NOW_RATE, enum_modes_as, mode_desc};
 use super::desc::{Layout, SurfaceDesc};
+use super::faces::Faces;
 use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
 use super::{Device, Kind};
 
 /// IDirectDraw4 の IID。
-const IID_V4: [u8; 16] = super::api::guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5]);
+const IID_V4: [u8; 16] = guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5]);
 /// IDirectDraw2 の IID。
-const IID_V2: [u8; 16] = super::api::guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
+const IID_V2: [u8; 16] = guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
 /// IDirectDrawSurface (v1) の IID。
-const IID_SURF1: [u8; 16] = super::api::guid(0x6C14_DB81, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_SURF1: [u8; 16] = guid(0x6C14_DB81, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::win::api::unsupported;
+use crate::win::ole32::com::guid;
 use crate::win::{Reply, state};
 
 /// v1 の DDSURFACEDESC の大きさ。
 const DESC1_LEN: u32 = 0x6c;
 
 /// IDirectDraw の IID。
-const IID_V1: [u8; 16] = super::api::guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_V1: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 /// IDirectDraw7 の IID。
-const IID_V7: [u8; 16] = super::api::guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
+const IID_V7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
 
 /// 古いインターフェイスのオブジェクトから本体の番地を引く。
 ///
@@ -153,7 +156,7 @@ delegate!(get_display_mode4, super::query::get_display_mode, "IDirectDraw4::GetD
 delegate!(set_display_mode4, super::query::set_display_mode, "IDirectDraw4::SetDisplayMode", (this, a1, a2, a3, a4, a5));
 delegate!(create_palette_legacy, super::api::create_palette, "IDirectDraw::CreatePalette", (this, a1, a2, a3, a4));
 delegate!(enum_surfaces_legacy, super::query::enum_surfaces, "IDirectDraw::EnumSurfaces", (this, a1, a2, a3, a4));
-delegate!(enum_display_modes_legacy, super::query::enum_display_modes, "IDirectDraw::EnumDisplayModes", (this, a1, a2, a3, a4));
+delegate!(enum_display_modes4, super::query::enum_display_modes, "IDirectDraw4::EnumDisplayModes", (this, a1, a2, a3, a4));
 
 /// # 契約
 /// - 拒む: 古いインターフェイスでなければ `End`
@@ -180,28 +183,23 @@ pub(super) fn set_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, width
 pub(super) fn get_display_mode_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw::GetDisplayMode";
     let device_addr = legacy_device(ctx, API, this)?;
-    // v7 の実装で v2 の記述をゲストではない場所に作るのは複雑なので、ここで直接組み立てる。
-    // 並びは v2 と同じで caps の手前まで — 0x48 に形式、縦横は同じ位置。
-    let (width, height, bpp) = device(ctx.dll(), API, device_addr)?.mode;
-    let len = usize::try_from(DESC1_LEN).map_err(|_| state("記述の大きさ"))?;
-    let mut bytes = Vec::new();
-    bytes.extend_from_slice(&DESC1_LEN.to_le_bytes());
-    bytes.extend_from_slice(&0x4100eu32.to_le_bytes());
-    bytes.extend_from_slice(&height.to_le_bytes());
-    bytes.extend_from_slice(&width.to_le_bytes());
-    // DDPIXELFORMAT (0x48 から): size 0x20、flags 0x40 (RGB)、bpp。
-    bytes.resize(0x48, 0);
-    bytes.extend_from_slice(&0x20u32.to_le_bytes());
-    bytes.extend_from_slice(&0x40u32.to_le_bytes());
-    bytes.resize(0x58, 0);
-    bytes.extend_from_slice(&bpp.to_le_bytes());
-    // RGB マスク — 32 ビットの実機の答え (ddcaps.golden と同じ並び)。
-    bytes.extend_from_slice(&0x00ff_0000u32.to_le_bytes());
-    bytes.extend_from_slice(&0x0000_ff00u32.to_le_bytes());
-    bytes.extend_from_slice(&0x0000_00ffu32.to_le_bytes());
-    bytes.resize(len, 0);
+    let mode = device(ctx.dll(), API, device_addr)?.mode;
+    let bytes = mode_desc(mode, NOW_RATE, DescForm::First)?;
     write_out(ctx, API, out, &bytes)?;
     Ok(Reply::Return(DD_OK))
+}
+
+/// # 契約
+/// - 拒む: 古いインターフェイスでないか、[`enum_modes_as`] の拒む形なら `End`
+/// - 後: 版 7 と同じ列挙を DDSURFACEDESC (0x6c) で渡す @test(sake::guests ddrate::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn enum_display_modes_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, desc, context, target): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+    let device_addr = legacy_device(ctx, "IDirectDraw::EnumDisplayModes", this)?;
+    enum_modes_as(ctx, (device_addr, flags, desc, context, target), DescForm::First)
 }
 
 /// # 契約
@@ -228,7 +226,7 @@ pub(super) fn create_surface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, o
     let mut wide = small;
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
     let parsed = SurfaceDesc::read(&wide)?;
-    super::api::create_surface_inner(ctx, API, device_addr, &parsed, out, &IDIRECTDRAWSURFACE1)
+    super::api::create_surface_inner(ctx, API, device_addr, &parsed, out, (&IDIRECTDRAWSURFACE1, Faces::First))
 }
 
 /// v1 の面かどうか — オブジェクトの kind を確かめるだけで、面の中身は同じ。
@@ -438,6 +436,6 @@ pub(super) fn create_surface2(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, ou
     let mut wide = small;
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
     let parsed = SurfaceDesc::read(&wide)?;
-    // 実機: v2 経由で作った面は v7 型 — Lock が 0x6c・0x7c の両方を通す (ddver.golden)。
-    super::api::create_surface_inner(ctx, API, device, &parsed, out, &super::vtables::IDIRECTDRAWSURFACE7)
+    // 実機: v2 経由で作った面の Lock は 0x6c・0x7c の両方を通し (ddver.golden)、GetCaps は v1 の 4 バイトだけを書く (ddtexmem.golden の second)。
+    super::api::create_surface_inner(ctx, API, device, &parsed, out, (&super::vtables::IDIRECTDRAWSURFACE7, Faces::First))
 }
