@@ -1,0 +1,113 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: uuid
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > uuid.exe
+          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
+          B64
+          set +e
+          timeout 60 ./uuid.exe > uuid.txt
+          echo "exit=$?"
+          sha256sum uuid.txt
+          echo BEGIN-uuid
+          gzip -9c uuid.txt | base64 -w 4000
+          echo END-uuid
+      - name: uuidload
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > uuidload.exe
+          H4sIAHJwKmsC/+1Wb0xbVRS/D+pSOmirWOPMjK9JPyxm1vsezMTpYoEVMCmjUEaXLeLe2jdaVlry+p5D3YeSguFCuvhhmsXERbJkJib7YFjIOpzyZwONssUy
+          ouKXiX6oc0ZMlDjCeJ77XmtxzOk++WE7yem975zfOfd3zr237zXs7UYMQsiA/i4u9O/SDWp+4pwZnSmZsZ9lPDP2llA4znZJsXZJ6GQDQjQak9kDIispUTYc
+          ZXc2+tjOWFB0OhDyuhHyMAa0b1PPi/l8V1ERs5Ex62TyhKw5zbOi8yKENuQs+RF5CzHFyNWnAa25BNZCqrx8xCK05U7FwVIJGN4D3Gb036XUfue8TlnslmHc
+          VJwjZFjffFhyv1MKCrKA0GVGN9CakXEdRZdThyEjzYH/sZQxpyRGYgG9Jm1zaT7TOlw1ui/3lOz2+Vu9Hb+rNtbuQicRdiHuM7JATE3NHQ+GXmddyKvatoIr
+          lIEDptq20OkjYFZtDpiSKS7TN2Z5ayJdB7bsh5BwdFFV1cGnNoN3cNQKVn+rOpdDkRvZowBJThqU70NyIcs0l3l20XJsIk3x2UMACe3VvI+CN+97jvoawedX
+          bVawp6vBQCayz4MpnaJOej06nlRtpeD1ThsctD5urD5xhGFQysUoS2ShAzV7m9RttE69rj2TtAPJ60byFflctT2sFTVQ3psZMgBGrqzZocJNVR7qb3EUZ4fg
+          Mg7ARPOl6hlSRif9bxrhd6C8pjdDPlUu/1RExntuaFEbszGIGNRQqSrmJB2neih6B/ezO02vLJEdBrI8e60vI5vdyXFD8qZR+eU8rSRVenoFWukmy+TS7LXk
+          goV8mRj3988lZnBy2WQZmbOMfGOpntf5mbIPwEoar/7jdAGXtlgD+TU5vpK8yRxOD8JCPat0Fy29xyB9Pm4G5eJSXobYNIYJmsDOqXU6w8XZbN+YbK6j7FRg
+          94nO7jxlV0cWycxsNnnVQsYpu4uU3R/A7qLG7uue5VwjDkLMoJY+Va03ov8dukwj+ZEyVBkycXh4uOzjVUiap8aj25Q0cOJd2OtaZT5bTs9J4VgmLxjbXt73
+          0mSrd6hQBVpzDM6WUAM9CL9xS+S71iZviELWngayjYYmLxjaJr+4N8QOzfSAiqBbQYV2IRxFUldAkiudwUgE7VbCwRpJFGRRm+6K+ZRAaJfQKaKQEA1GRHRQ
+          EkUUiQlBzd8S88lSONruh4tW09xS6dzp8aDmroBurQVsVS47UgBO47azcVmQ5DLTGosYDZb99XbKfyNYb/nv+oEtzCfs+rv3dlIJ9mpQL+h+UBn0DdC3QU+B
+          jtjvDoeQuzsse6VYQIzH4YlW5QkfkATpVXiqE2WPEJfdkhSTkP7cEAsqEbFe61dVzkbDq4JBSU9BLT45qEPoswfakMupRfhuyeqXwrJYGwbwIVGKipEKXtut
+          uxdoahcMJdiMH8cO/DSuxNtxPd6D2/BrOIGP4uP4BP4Aj+BRPI2v4CW8gi3cY9wz3AucmxO5Ti7OXeKucPPcBt7C2/go/wp/hB/i3+dP88P8FD/Hf8tf51d5
+          Q4Wpwlqhf8to+4gN2IhL8f038P8rfwL3s/J0AAwAAA==
+          B64
+          set +e
+          timeout 60 ./uuidload.exe > uuidload.txt
+          echo "exit=$?"
+          sha256sum uuidload.txt
+          echo BEGIN-uuidload
+          gzip -9c uuidload.txt | base64 -w 4000
+          echo END-uuidload
+      - name: exportsetc
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > exportsetc.exe
+          H4sIAHJwKmsC/+1WXWgcVRS+u1liTGJ2oZsSJOgkDhpFlzvbCFLTMm23NcUtTrrdpEgonZ25ycw6f9yZTTcQJGUb6HSJvij+ICgIgi/igxarL6kRQ8ESsA8R
+          gyLBglStIBj8qaxnfjbZGFN9EBXMgW/Pueec+51z5s4O98jjZRRBCMXQRuHRn0sZ0HHnux3orVsv97wTyV7uOaaoNmNRc5yKOiOJhmE6TIEwtGQwqsFkHssx
+          uimTFIuQcBChbCSGVuLXF+p8X6BopC3SETTTHDoTIepdeXZ0PVzXSFgfognxM35iIiRIrFOtSS9CfTcbDkpNgfqyB6Fu9NdlAHiTN4mnHFJ2QE9Gw4Zimx8+
+          g9DJFJVFR0TouWjg8HNaNrXIp4K0gAJvOcpcihLNlIKZ/MP1eNs35e1H2/K/knxuZLjyDVP8odbJ9/LoVYR5xF1yr7pH0FC+uEN5s4dHQq1zEGLVPd4vN+dm
+          2O5q/wxieDRc68yAz51fiLEeGzc3OD3VHEGzfKS0WkR5Ybj2oMdYW5pZjp95HT401QMD1UxTueo0JavZpi43y3a5o2wSfAzwtgN7jBXyxTblRShc3zwG9Lh8
+          wfsfzmbYqPv9lWuVlbh7ZXp+5OzS9CKu/NwaP78UP78c3//p2a7KxRt85acbpU8+zLCtaCHDJtZai4WtcavDs1k2OSTk6yXcfnY4X7xFeW3rslUNer32t5We
+          HWXbc43lc8Wo8nlD+Zlv3c/iZ84BQTXDJpvg6fhPaDloNaK80ZALGe3V2POQlIQwd+kw9/H0VAuUPAwlj85qbCw/JATJ3GpwkPWZNxY98PAo21V66eud9ZNo
+          VT7YWKebr/x4e3xm9dda7cIihL7yvkrF+2qdA0AqNL4IkXBkd6WIjgpDIYf/Lh2f/2hb/guSgxN04Z/8C+AQ2O+DXgQ8A1gGnADfLsDdAAXwHfieAj0Negfo
+          OwDNAAfwNvhswGmwr4Le6+0B/QpAUSSHailTKqNTquHQku2kZE1D4gQNDEOik1ZgSmJBNUhgF3y3RVVdddQJYvtOWxkzNZlQf6Hq4jhRNMtfyIVxhYS2bsu6
+          6VuWLVpqsJMYa7ZsNLidkrXmP6XXTUtWAm2eonCtGQurSyYlvqmocrBFkSzJnpD8BbUk6vQH/vKEmA4rSCW6K7BNjQBZuIBBoVq40G1VHw9tZqxkSI5qGvYe
+          xBiiTjyNSNkyqQP9SrsZ2xGpc1srYnTVtlVjHMzGMDFk8IRSv2clfvf97+tdt8/1BveXPxIB/CcABuDJ3q19CB0sq45ATYnYNqweIU7OkQdFQ9aIF82aopxV
+          C1Skk/u89QhVHXJIheAThBpEC4ffln9KEsF1sA0nMIPvwQ/g3XgfLuAX8Ms4yiW4ndxp7mnuWe497iJ3nVvlYunW9F3pe9N704+m9bSd9u6mA/7dM4ZbcDuw
+          JHEX7gYuFvfh+zHG/fghPIB5nMGDOIsFfAwfx6P4JJbx9sP/9+U3aIKkxAAOAAA=
+          B64
+          set +e
+          timeout 60 ./exportsetc.exe > exportsetc.txt
+          echo "exit=$?"
+          sha256sum exportsetc.txt
+          echo BEGIN-exportsetc
+          gzip -9c exportsetc.txt | base64 -w 4000
+          echo END-exportsetc
