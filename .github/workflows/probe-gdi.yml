@@ -1,0 +1,57 @@
+name: probe-gdi
+on:
+  push:
+    branches: [claude/project-thread-jobzfw]
+    paths: ['.github/workflows/probe-gdi.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: scripts/ci/system-fonts.ps1
+      - name: textpace
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > textpace.exe
+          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
+          B64
+          set +e
+          timeout 1200 ./textpace.exe > textpace.txt
+          echo "exit-textpace=$?"
+          echo "BEGIN-textpace"
+          gzip -9c textpace.txt | base64 -w 4000
+          echo "END-textpace"
+      - name: fontexw
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > fontexw.exe
+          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
+          B64
+          set +e
+          timeout 1200 ./fontexw.exe > fontexw.txt
+          echo "exit-fontexw=$?"
+          echo "BEGIN-fontexw"
+          gzip -9c fontexw.txt | base64 -w 4000
+          echo "END-fontexw"
+      - name: textdump
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > textdump.exe
+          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
+          B64
+          set +e
+          timeout 1200 ./textdump.exe > textdump.txt
+          echo "exit-textdump=$?"
+          echo "BEGIN-textdump"
+          gzip -9c textdump.txt | base64 -w 4000
+          echo "END-textdump"
