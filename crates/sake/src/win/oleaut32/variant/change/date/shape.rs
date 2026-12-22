@@ -19,15 +19,24 @@ mod proofs;
 /// 時刻の部分の数の最大。
 const CLOCK: usize = 3;
 
+/// 日の一つの部分の種類。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// 数。
+    Number,
+    /// 名前で書いた月。
+    Month,
+    /// 元号で決まった年。
+    Year,
+}
+
 /// 日の一つの部分。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Piece {
-    /// 数。
-    Number(u32),
-    /// 名前で書いた月。
-    Month(u32),
-    /// 元号で決まった年。
-    Year(u32),
+struct Piece {
+    /// 種類。
+    kind: Kind,
+    /// 値。
+    value: u32,
 }
 
 /// 組み立てた日と時刻。
@@ -102,12 +111,12 @@ pub(super) fn moment(items: &[Item], locale: Locale, today: u32) -> Result<Momen
                     rest = after;
                     Before::Time
                 } else {
-                    shape.piece(Piece::Number(number))?;
+                    shape.piece(Piece { kind: Kind::Number, value: number })?;
                     Before::Piece
                 }
             }
             Item::Month(month) => {
-                shape.piece(Piece::Month(month))?;
+                shape.piece(Piece { kind: Kind::Month, value: month })?;
                 Before::Piece
             }
             Item::Era(base) => {
@@ -175,15 +184,19 @@ impl Shape {
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&mut Self, Piece) -> Result<(), Refused>)]
     fn piece(&mut self, piece: Piece) -> Result<(), Refused> {
-        let named = matches!(piece, Piece::Month(_));
+        let named = piece.kind == Kind::Month;
         let led = self.locale == Locale::English && self.half.is_some() && self.pieces.is_empty() && self.time.is_none();
         if self.closed || self.parts.iter().any(Option::is_some) || (named && (led || self.half_inside)) {
             return Err(Refused::Mismatch);
         }
-        let piece = match (self.era.take(), piece) {
-            (None, piece) => piece,
-            (Some(base), Piece::Number(number)) if number != 0 => Piece::Year(base.saturating_add(number)),
-            (Some(_), _) => return Err(Refused::Mismatch),
+        let piece = match self.era.take() {
+            None => piece,
+            Some(base) => {
+                if piece.kind != Kind::Number || piece.value == 0 {
+                    return Err(Refused::Mismatch);
+                }
+                Piece { kind: Kind::Year, value: base.saturating_add(piece.value) }
+            }
         };
         self.pieces.push(piece);
         Ok(())
@@ -324,29 +337,38 @@ impl Shape {
     /// 篩型で絞らない: 年は暦の計算が範囲を確かめる
     #[flux_rs::spec(fn(&Self, u32) -> Option<i64>)]
     fn days(&self, today: u32) -> Option<i64> {
+        if self.pieces.len() > 3 {
+            return None;
+        }
+        let kind = |at: usize| self.pieces.get(at).map(|piece| piece.kind);
+        let value = |at: usize| self.pieces.get(at).map_or(0, |piece| piece.value);
+        let (a, b, c) = (value(0), value(1), value(2));
+        // 月の名前のある三つの、月と、残りの二つ (書いた順)。英語は日を先に、日本語は年を先に試す。
+        let named = |month: u32, first: u32, second: u32| {
+            let (day_first, year_first) = ((century(second), month, first), (century(first), month, second));
+            if self.locale == Locale::English { vec![day_first, year_first] } else { vec![year_first, day_first] }
+        };
         // (年, 月, 日) の候補を、試す順に並べる。
-        let tries: Vec<(u32, u32, u32)> = match (self.pieces.as_slice(), self.parts) {
-            ([], [Some(year), Some(month), day]) => vec![(year, month, day.unwrap_or(1))],
-            ([], [None, Some(month), Some(day)]) => vec![(today, month, day)],
-            ([Piece::Year(year), Piece::Number(month) | Piece::Month(month)], _) => vec![(*year, *month, 1)],
-            ([Piece::Year(year), Piece::Number(month) | Piece::Month(month), Piece::Number(day)] | [Piece::Year(year), Piece::Number(day), Piece::Month(month)], _) => {
-                vec![(*year, *month, *day)]
+        let tries: Vec<(u32, u32, u32)> = match (kind(0), kind(1), kind(2)) {
+            (None, _, _) => {
+                let [year, month, day] = self.parts;
+                match (year, month, day) {
+                    (Some(year), Some(month), day) => vec![(year, month, day.unwrap_or(1))],
+                    (None, Some(month), Some(day)) => vec![(today, month, day)],
+                    _ => return None,
+                }
             }
-            ([Piece::Month(month), Piece::Number(number)] | [Piece::Number(number), Piece::Month(month)], _) => {
-                vec![(today, *month, *number), (century(*number), *month, 1)]
-            }
-            ([Piece::Number(a), Piece::Number(b)], _) => vec![(today, *a, *b), (today, *b, *a), (century(*b), *a, 1), (century(*a), *b, 1)],
-            (
-                [Piece::Month(month), Piece::Number(a), Piece::Number(b)]
-                | [Piece::Number(a), Piece::Month(month), Piece::Number(b)]
-                | [Piece::Number(a), Piece::Number(b), Piece::Month(month)],
-                _,
-            ) => {
-                let (day_first, year_first) = ((century(*b), *month, *a), (century(*a), *month, *b));
-                if self.locale == Locale::English { vec![day_first, year_first] } else { vec![year_first, day_first] }
-            }
-            ([Piece::Number(a), Piece::Number(b), Piece::Number(c)], _) => {
-                let (month_first, year_first, day_first) = ((century(*c), *a, *b), (century(*a), *b, *c), (century(*c), *b, *a));
+            (Some(Kind::Year), Some(Kind::Number | Kind::Month), None) => vec![(a, b, 1)],
+            (Some(Kind::Year), Some(Kind::Number | Kind::Month), Some(Kind::Number)) => vec![(a, b, c)],
+            (Some(Kind::Year), Some(Kind::Number), Some(Kind::Month)) => vec![(a, c, b)],
+            (Some(Kind::Month), Some(Kind::Number), None) => vec![(today, a, b), (century(b), a, 1)],
+            (Some(Kind::Number), Some(Kind::Month), None) => vec![(today, b, a), (century(a), b, 1)],
+            (Some(Kind::Number), Some(Kind::Number), None) => vec![(today, a, b), (today, b, a), (century(b), a, 1), (century(a), b, 1)],
+            (Some(Kind::Month), Some(Kind::Number), Some(Kind::Number)) => named(a, b, c),
+            (Some(Kind::Number), Some(Kind::Month), Some(Kind::Number)) => named(b, a, c),
+            (Some(Kind::Number), Some(Kind::Number), Some(Kind::Month)) => named(c, a, b),
+            (Some(Kind::Number), Some(Kind::Number), Some(Kind::Number)) => {
+                let (month_first, year_first, day_first) = ((century(c), a, b), (century(a), b, c), (century(c), b, a));
                 if self.locale == Locale::English { vec![month_first, year_first, day_first] } else { vec![year_first, month_first, day_first] }
             }
             _ => return None,

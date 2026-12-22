@@ -1,17 +1,17 @@
 //! Flux が切れ端の型紙で止まる形: 組にまとめた `if let` の中で、`Some` の中身の切れ端の要素を名前で受けるものと、
-//! 切れ端の型紙の要素の組の中で列挙子の中身を分ける match。
+//! 切れ端の型紙の要素 (組ならその中) で列挙子の中身を分ける match。
 
 use syn::visit::Visit;
-use syn::{ExprLet, ExprMatch, Pat};
+use syn::{ExprLet, ExprMatch, Pat, PatSlice};
 
 use crate::Report;
 
 const WHY: &str = "組にまとめた if let の中で `Some([_, x])` と切れ端の要素を名前で受けると Flux が ICE で止まる (type_env.rs の unexpected type with free vars。get(i) で要素を一つ取り出す)";
 
-const VARIANT_WHY: &str = "切れ端の型紙の要素の組の中で列挙子の中身を分けると Flux が ICE で止まる (fold_unfold.rs の invalid downcast。切れ端を作る前の値で分ける)";
+const VARIANT_WHY: &str = "切れ端か配列の型紙の要素 (組ならその中) で列挙子や Some の中身を分けると Flux が ICE で止まる (fold_unfold.rs の invalid downcast。切れ端を作る前の値で分けるか、種類と値を別の欄にする)";
 
 pub(super) fn check(path: &str, text: &str, report: &mut Report) {
-    if !text.contains("Some([") && !text.contains("[(") {
+    if !text.contains("Some([") && !text.contains("[(") && !text.contains("[Some(") && !text.split('[').skip(1).any(|tail| tail.split_once("::").is_some_and(|(name, _)| name.bytes().all(|byte| byte.is_ascii_alphanumeric()))) {
         return;
     }
     let Ok(file) = report.parsed(text) else { return };
@@ -45,14 +45,31 @@ impl<'ast> Visit<'ast> for Parted {
 
 // match attempts(flags) { [(_, Attempt::Base64(requested))] => .., tries => tries }
 // (Base64 の字の選び方、crypt32/decode.rs)
+// match (pieces.as_slice(), parts) { ([Piece::Year(year), Piece::Month(month)], _) => .., _ => .. }
+// match self.parts { [Some(year), Some(month), day] => .., _ => .. }
+// (文字列の日付の部分の並び、oleaut32/variant/change/date/shape.rs)
 fn parted_in_slice(node: &ExprMatch) -> bool {
-    node.arms.iter().any(|arm| {
-        let Pat::Slice(slice) = &arm.pat else { return false };
-        slice.elems.iter().any(|elem| {
-            let Pat::Tuple(tuple) = elem else { return false };
-            tuple.elems.iter().any(|part| matches!(part, Pat::TupleStruct(part) if part.path.segments.len() == 2 && !part.elems.is_empty()))
-        })
-    })
+    node.arms.iter().any(|arm| slices(&arm.pat).iter().any(|slice| slice.elems.iter().any(parts_variant)))
+}
+
+/// 腕の型紙と、その組の中の、切れ端の型紙 (`|` で並べたものも)。
+fn slices(pat: &Pat) -> Vec<&PatSlice> {
+    match pat {
+        Pat::Slice(slice) => vec![slice],
+        Pat::Or(either) => either.cases.iter().flat_map(slices).collect(),
+        Pat::Tuple(tuple) => tuple.elems.iter().flat_map(slices).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// 要素 (組ならその部分) の型紙が、列挙子の中身を受けるか。
+fn parts_variant(pat: &Pat) -> bool {
+    match pat {
+        Pat::TupleStruct(part) => (part.path.segments.len() == 2 || part.path.is_ident("Some")) && !part.elems.is_empty(),
+        Pat::Or(either) => either.cases.iter().any(parts_variant),
+        Pat::Tuple(tuple) => tuple.elems.iter().any(parts_variant),
+        _ => false,
+    }
 }
 
 /// 型紙が `Some([.., 名前, ..])` か。
@@ -88,9 +105,37 @@ pub(super) fn sliced_variant(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/crypt32/decode.rs", SLICED_VARIANT);
 }
 
+const PIECES: &str = "
+fn sample(pieces: &[Piece], late: bool) -> u32 {
+    match (pieces, late) {
+        ([Piece::Year(year), Piece::Number(month) | Piece::Month(month)], _) => year.wrapping_add(*month),
+        _ => 0,
+    }
+}
+";
+
+/// 自己試験: 日付の部分の並びを、列挙子の型紙の切れ端で分ける。
+pub(super) fn sliced_pieces(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/oleaut32/variant/change/date/shape.rs", PIECES);
+}
+
+const PARTS: &str = "
+fn sample(parts: [Option<u32>; 3]) -> u32 {
+    match parts {
+        [Some(year), Some(month), day] => year.wrapping_add(month).wrapping_add(day.unwrap_or(1)),
+        _ => 0,
+    }
+}
+";
+
+/// 自己試験: 配列に並べた日付の部分を、Some の型紙の並びで分ける。
+pub(super) fn sliced_options(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/oleaut32/variant/change/date/shape.rs", PARTS);
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{SLICED_VARIANT, check};
+    use super::{PARTS, PIECES, SLICED_VARIANT, check};
     use crate::Report;
 
     #[test]
@@ -102,5 +147,10 @@ mod tests {
         };
         assert_eq!(count(SLICED_VARIANT), 1);
         assert_eq!(count(&SLICED_VARIANT.replace("Attempt::Base64(requested)", "requested")), 0);
+        assert_eq!(count(PIECES), 1);
+        assert_eq!(count(PARTS), 1);
+        assert_eq!(count(&PARTS.replace("[Some(year), Some(month), day]", "[year, month, day]")), 0);
+        assert_eq!(count(&PIECES.replace("Piece::Year(year), Piece::Number(month) | Piece::Month(month)", "year, month")), 0);
+        assert_eq!(count(&PIECES.replace("[Piece::Year(year), Piece::Number(month) | Piece::Month(month)]", "(Piece::Year(year), Piece::Month(month))")), 0);
     }
 }

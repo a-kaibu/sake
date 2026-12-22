@@ -18,6 +18,10 @@ mod proofs;
 
 /// 通貨の 1 の値。
 pub(super) const UNIT: u128 = 10_000;
+/// 符号の無い 32 ビットの上の半分 (最上位のビットの立つ値) の両端。
+const HIGH_HALF_32: (u128, u128) = (0x8000_0000, 0xFFFF_FFFF);
+/// 符号の無い 64 ビットの上の半分の両端。
+const HIGH_HALF_64: (u128, u128) = (0x8000_0000_0000_0000, 0xFFFF_FFFF_FFFF_FFFF);
 /// 整数から通貨へ変えられる大きさの最大。
 const MONEY_WHOLE: u128 = 922_337_203_685_477;
 /// 8 バイトの整数へ変えられる浮動小数点の数の上限 (2 の 62 乗)。
@@ -393,8 +397,8 @@ impl Amount {
             Amount::Text(Number::Radix(radix)) => return to.radix(*radix),
             Amount::Text(Number::Digits(digits)) => {
                 let down: &[(u128, u128)] = match to {
-                    Whole::Dword | Whole::Uint => &[(1 << 31, (1 << 32) - 1)],
-                    Whole::Wide => &[(1 << 31, (1 << 32) - 1), (1 << 63, (1 << 64) - 1)],
+                    Whole::Dword | Whole::Uint => &[HIGH_HALF_32],
+                    Whole::Wide => &[HIGH_HALF_32, HIGH_HALF_64],
                     Whole::Tiny | Whole::Byte | Whole::Short | Whole::Word | Whole::Long | Whole::Huge | Whole::Int => &[],
                 };
                 signed(digits.negative(), digits.kept(0, to.most(), down)?)

@@ -280,6 +280,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     sliced,
     parts::inclusive_mut,
     parts::paired,
+    parts::sliced_options,
+    parts::sliced_pieces,
     parts::sliced_variant,
     split_filter,
     split_peekable,
