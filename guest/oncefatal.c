@@ -195,7 +195,7 @@ static void append_hex(DWORD *at, DWORD value) {
 static DWORD parse_hex(const char *text) {
     DWORD value = 0;
     int i;
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < 8; i++) {
         value = (value << 4) | (DWORD)(text[i] <= '9' ? text[i] - '0' : text[i] - 'a' + 10);
     }
     return value;
@@ -249,7 +249,7 @@ void entry(void) {
     class.class_name = "oncefatal";
     RegisterClassA(&class);
     parent = CreateWindowExA(0, "oncefatal", "oncefatal", WS_POPUP, 0, 0, 10, 10, NULL, NULL, class.instance, NULL);
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < 9; i++) {
         run(i);
     }
     DestroyWindow(parent);
