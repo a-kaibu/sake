@@ -75,25 +75,29 @@ fn an_arm64_loop_runs_many_rounds_in_one_call() {
     }
 }
 
-/// 組の書き込みは 16 バイトを一度に書く: 表に載った頁の中なら import を呼ばず、頁をまたぐものは一度だけ呼び、半分だけ書けることは無い。
+/// 組の書き込みは 16 バイトか 32 バイトを一度に書く: 表に載った頁の中なら import を呼ばず、頁をまたぐものは一度だけ呼び、半分だけ書けることは無い。
 #[test]
 fn arm64_pair_stores_are_one_access() {
     let (engine, head) = (Engine::default(), Head::new());
-    // stp x2,x3,[x0]
-    for (addr, table, calls, code) in [
-        (DATA, Table::Full, 0, Code::Next),
-        (DATA + 0xFF0, Table::Full, 0, Code::Next),
-        (DATA + 0xFF1, Table::Full, 1, Code::Next),
-        (DATA, Table::Empty, 1, Code::Next),
-        (READ_ONLY - 8, Table::Full, 1, Code::Interpret),
-        (CODE + 0x100, Table::Full, 1, Code::Next),
-    ] {
-        let mut case = program(&[0xA900_0C02], 0);
+    // stp x2,x3,[x0]; stp q2,q3,[x0]
+    let pairs = [(0xA900_0C02, 16), (0xAD00_0C02, 32)];
+    for ((word, bytes), (addr, table, calls, code)) in pairs.into_iter().flat_map(|pair| {
+        [
+            (DATA, Table::Full, 0, Code::Next),
+            (DATA + 0x1000 - pair.1, Table::Full, 0, Code::Next),
+            (DATA + 0x1001 - pair.1, Table::Full, 1, Code::Next),
+            (DATA, Table::Empty, 1, Code::Next),
+            (READ_ONLY - pair.1 / 2, Table::Full, 1, Code::Interpret),
+            (CODE + 0x100, Table::Full, 1, Code::Next),
+        ]
+        .map(|case| (pair, case))
+    }) {
+        let mut case = program(&[word], 0);
         case.cpu.set(x(0), Size::X, addr);
         let block = simplify(&lifted::<Arm64>(&case));
         let mut loaded = Loaded::new(&engine, &head, &block, &case, table);
         assert_eq!(compare("組の書き込み", &mut loaded, &block, &case, 1).0, code, "{addr:#x} {table:?}");
-        assert_eq!(loaded.store.data().calls, calls, "{addr:#x} {table:?}");
+        assert_eq!(loaded.store.data().calls, calls, "{addr:#x} {table:?} {bytes}");
     }
 }
 

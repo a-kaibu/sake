@@ -17,7 +17,7 @@ use sake_x64::inst::Inst;
 use sake_x64::{Cpu, Reg, Width, XmmReg};
 
 use super::dispatch::Arch;
-use super::abi::{put, word};
+use super::abi::{put, vector, word};
 use super::{Act, Data, Size, Target, abi};
 use crate::abi::Bases;
 
@@ -30,8 +30,8 @@ const MXCSR: u32 = 19;
 const XMM: u32 = 20;
 
 /// 状態の記憶のバイト数。
-pub const STATE_LEN: usize = 480;
-const _: () = assert!(abi::slot(X64::SLOTS) == 480 && abi::slot(XMM).is_multiple_of(16), "STATE_LEN と同じにし、XMM は 16 バイトの境に並べる");
+pub const STATE_LEN: usize = 496;
+const _: () = assert!(abi::slot(X64::SLOTS) == 496 && abi::slot(XMM).is_multiple_of(16), "STATE_LEN と同じにし、XMM は 16 バイトの境に並べる");
 
 impl Target for X64 {
     type Outs = Chain<Zip<Map<IntoIter<Reg, 16>, fn(Reg) -> Input>, IntoIter<Value, 16>>, Zip<Map<IntoIter<XmmReg, 16>, fn(XmmReg) -> Input>, IntoIter<Value, 16>>>;
@@ -143,9 +143,7 @@ impl Arch for X64 {
             next.set_reg(reg, word(bytes, abi::slot(X64::slot(Input::Reg(reg))))?);
         }
         for xmm in XmmReg::ALL {
-            let slot = X64::slot(Input::Xmm(xmm));
-            let [low, high] = [word(bytes, abi::slot(slot))?, word(bytes, abi::slot(slot.saturating_add(1)))?];
-            next.set_xmm(xmm, u128::from(low) | u128::from(high) << 64);
+            next.set_xmm(xmm, vector(bytes, abi::slot(X64::slot(Input::Xmm(xmm))))?);
         }
         next.flags = Flags::from_bits(abi::flags::<<X64 as Isa>::LazyOp>(bytes, FLAGS)?);
         *cpu = next;

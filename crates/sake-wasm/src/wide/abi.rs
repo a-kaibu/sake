@@ -24,7 +24,7 @@ pub const REGION_BASE: u32 = 40;
 /// メモリとの受け渡しの領域 ([`SCRATCH_BYTES`] バイト)。
 pub const SCRATCH: u32 = 48;
 /// 受け渡しの領域の大きさ。
-pub const SCRATCH_BYTES: u32 = 16;
+pub const SCRATCH_BYTES: u32 = 32;
 /// 入口の状態の最初の欄。
 pub const SLOTS: u32 = SCRATCH + SCRATCH_BYTES;
 const _: () = assert!(REGION_BASE + 4 <= SCRATCH && SLOTS.is_multiple_of(8), "欄は重ならず、8 バイトの境に並ぶ");
@@ -52,6 +52,19 @@ pub const fn slot(index: u32) -> u32 {
 pub(super) fn word(bytes: &[u8], offset: u32) -> Option<u64> {
     let at = usize::try_from(offset).ok()?;
     bytes.get(at..)?.first_chunk::<8>().map(|word| u64::from_le_bytes(*word))
+}
+
+/// 状態の記憶の `offset` から 16 バイトの整数。
+///
+/// # 契約
+/// - 拒む: 範囲が記憶の外なら `None`
+/// - 後: リトルエンディアンの 16 バイト
+///
+/// 篩型で絞らない: 位置はどの値でも (外なら拒む)
+#[flux_rs::spec(fn(&[u8], u32) -> Option<u128>)]
+pub(super) fn vector(bytes: &[u8], offset: u32) -> Option<u128> {
+    let at = usize::try_from(offset).ok()?;
+    bytes.get(at..)?.first_chunk::<16>().map(|vector| u128::from_le_bytes(*vector))
 }
 
 /// 状態の記憶の `offset` へ `data` を書く。
