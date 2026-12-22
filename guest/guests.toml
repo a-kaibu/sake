@@ -29,6 +29,16 @@ about = "面の五つの版の AddAttachedSurface と DeleteAttachedSurface の�
 golden = true
 
 [[guest]]
+name = "d3d7jump"
+about = "ソフトウェアの装置が奥行きで割る計算をやり直す所のゲスト (`guest/d3d7jump.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d7prims"
+about = "ソフトウェアの装置の点・帯・扇のゲスト (`guest/d3d7prims.c`)。"
+golden = true
+
+[[guest]]
 name = "ddunique"
 about = "面の GetUniquenessValue が増える操作のゲスト (`guest/ddunique.c`)。"
 golden = true
