@@ -3848,6 +3848,18 @@ measured_only = true
 codepage = 1252
 
 [[guest]]
+name = "srwlock"
+about = "SRW ロック・条件変数・一度だけの初期化の縦断シナリオのゲスト (`guest/srwlock.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "oncefatal"
+about = "InitOnceExecuteOnce が初期化を終えられずにプロセスが終わることのゲスト (`guest/oncefatal.c`)。子のプロセスで、呼ばれるハンドラと終了コードを確かめる。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "ownedpop"
 about = "持ち主のあるトップレベルのウィンドウの作成・持ち主の答え・消す順・IsIconic と、空のクラス名の RegisterClassExA のゲスト (`guest/ownedpop.c`、体験版 113f)。"
 golden = true

@@ -241,6 +241,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     rest_while_let,
     restore_read,
     returned_filter,
+    fallible_lines,
     self_field_call,
     sliced,
     split_filter,
@@ -345,4 +346,9 @@ fn borrowed_closure(repo: &mut Repo) {
 /// 自己試験: ファイルを裏にする写像を、外の道筋を持ち込む閉包の filter で返す (PR #181 の flux の失敗)。
 fn returned_filter(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/mapping.rs", |text| format!("{text}\nfn broken(all: &BTreeMap<u32, u32>, least: u32) -> impl Iterator<Item = &u32> {{\n    all.values(){}value| **value >= least)\n}}\n", ".filter(move |"));
+}
+
+/// 自己試験: 出力の行の繰り返しを Result に入れて返す (PR #237 の後の main の flux の失敗)。
+fn fallible_lines(repo: &mut Repo) {
+    repo.edit("crates/sake/build/fold.rs", |text| format!("{text}\nfn broken(text: &str){}Iterator<Item = &str>, String> {{\n    Ok(text.lines())\n}}\n", " -> Result<impl "));
 }

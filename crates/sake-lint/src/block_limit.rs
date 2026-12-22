@@ -8,7 +8,7 @@
 use crate::{Repo, Report, Rule};
 
 /// 既定の上限を書いてよいファイルと、その行に含まれるべき断片 (翻訳の形の定数と、コンパイラの既定)。
-const DEFAULTS: [(&str, &str); 2] = [("crates/sake-wasm/src/emit.rs", "pub const "), ("crates/sake-wasm/src/compiler.rs", "Self { head:")];
+const DEFAULTS: [(&str, &str); 3] = [("crates/sake-wasm/src/wide/dispatch.rs", "pub const "), ("crates/sake-wasm/src/emit.rs", "pub const "), ("crates/sake-wasm/src/compiler.rs", "Self { head:")];
 /// 上限を受け取って翻訳する製品の crate。
 const SCOPES: [&str; 5] = ["crates/sake-wasm/src/", "crates/sake-ssa/src/", "crates/sake-bench/src/", "crates/sake-census/src/", "crates/sake/src/"];
 /// 実行の統括。

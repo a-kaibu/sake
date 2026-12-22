@@ -15,6 +15,3 @@ pub const KERNELBASE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kernelba
 
 /// 読み込める DLL (ファイルの名前は小文字、拡張子つき)。
 pub const RUNTIMES: [(&str, &[u8]); 2] = [("msvcrt.dll", MSVCRT), ("kernelbase.dll", KERNELBASE)];
-
-/// 組み込み DLL と共有できる export 名。実際に PE の export にある名前だけをローダが借りる。
-pub const STATIC_EXPORT_NAMES: [(&str, &[&str]); 1] = [("msvcrt.dll", &["_read"])];

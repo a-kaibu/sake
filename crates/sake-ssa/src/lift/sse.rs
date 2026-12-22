@@ -95,7 +95,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: `lifted(op)` の命令を参照実行器 (sake-cpu の exec::sse) と同じ意味で写して `true`。他は `false` (呼び出し側が作ったものを戻す) @test(lifted_blocks_and_their_rewrites_match_the_reference) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
-    /// - 変える: self.b, self.next, self.store
+    /// - 変える: self.b, self.flags, self.next, self.store
     pub(super) fn sse(&mut self, op: Sse) -> bool {
         if !lifted(op) {
             return false;
@@ -139,7 +139,7 @@ impl Exec<'_> {
             Sse::Float { op, lanes, dst, src } => return self.arithmetic(op, lanes, dst, src),
             Sse::ConvertFromInt { size, dst, src } => {
                 let value = self.read(Width::W32, src);
-                self.b.effects.push(Effect::Float(Float::FromInt { size, dst, value }));
+                self.b.effect(Effect::Float(Float::FromInt { size, dst, value }));
             }
             Sse::ConvertToInt { size, truncate, dst, src } => {
                 let [low, high] = self.scalar_operand(size, src);
@@ -149,7 +149,7 @@ impl Exec<'_> {
             Sse::Convert { kind, dst, src } => self.convert(kind, dst, src),
             Sse::Resize { from, dst, src } => {
                 let [low, high] = self.scalar_operand(from, src);
-                self.b.effects.push(Effect::Float(Float::Resize { from, dst, low, high }));
+                self.b.effect(Effect::Float(Float::Resize { from, dst, low, high }));
             }
             Sse::MoveHalf { half, xmm, other } => return self.move_half(half, xmm, other),
             Sse::Int { op, lane, dst, src } => self.vector(Vector::Int(op, lane), dst, src, Span::Sixteen, true),
@@ -166,12 +166,12 @@ impl Exec<'_> {
                         [self.source_lane(source, 0), self.source_lane(source, 1)]
                     }
                 };
-                self.b.effects.push(Effect::Float(Float::Shift { op, lane, dst, count }));
+                self.b.effect(Effect::Float(Float::Shift { op, lane, dst, count }));
             }
             Sse::CompareFlags { size, signaling, a, b } => {
                 let [low, high] = self.scalar_operand(size, b);
                 let value = self.b.yielding(Effect::Float(Float::CompareFlags { size, signaling, a, low, high }));
-                self.status(Flags::STATUS, value);
+                self.flags.set(self.b, Flags::STATUS, value);
             }
             Sse::ShiftBytes { left, dst, count } => self.shift_bytes(left, dst, count),
             Sse::Shuffle { kind, order, dst, src } => self.shuffle(kind, order, dst, src),
@@ -219,7 +219,7 @@ impl Exec<'_> {
             // パックのメモリのオペランドは 16 バイトに揃っていなければ #GP。
             Lanes::Ps | Lanes::Pd => Float::Packed { op, size, dst, src: self.whole_operand(src, Span::Sixteen, true) },
         };
-        self.b.effects.push(Effect::Float(float));
+        self.b.effect(Effect::Float(float));
         true
     }
 
@@ -233,7 +233,7 @@ impl Exec<'_> {
             Convert::IntsToDoubles => {
                 let source = self.sse_source(src, Span::Eight, false);
                 let values = [self.source_lane(source, 0), self.source_lane(source, 1)];
-                self.b.effects.push(Effect::Float(Float::FromInts { dst, values }));
+                self.b.effect(Effect::Float(Float::FromInts { dst, values }));
             }
             Convert::Packed(Size::Single) => self.vector(Vector::Convert(kind), dst, src, Span::Eight, false),
             Convert::Packed(Size::Double) | Convert::IntsToSingles | Convert::SinglesToInts(_) | Convert::DoublesToInts(_) => self.vector(Vector::Convert(kind), dst, src, Span::Sixteen, true),
@@ -260,7 +260,7 @@ impl Exec<'_> {
     /// - 変える: self.b
     fn vector(&mut self, op: Vector, dst: RegBits, src: Xmm, span: Span, aligned: bool) {
         let src = self.whole_operand(src, span, aligned);
-        self.b.effects.push(Effect::Float(Float::Vector { op, dst, src }));
+        self.b.effect(Effect::Float(Float::Vector { op, dst, src }));
     }
 
     /// MOVSS・MOVSD: 下の欄 (32 か 64 ビット) の移動。
@@ -346,7 +346,7 @@ impl Exec<'_> {
     #[flux_rs::spec(fn(&mut Self, xmm: RegBits, u8, &[Value]))]
     fn xmm_write_from(&mut self, xmm: RegBits, first: u8, lanes: &[Value]) {
         for (lane, value) in (first..4).zip(lanes) {
-            self.b.effects.push(Effect::XmmStore { xmm, lane, value: *value });
+            self.b.effect(Effect::XmmStore { xmm, lane, value: *value });
         }
     }
 

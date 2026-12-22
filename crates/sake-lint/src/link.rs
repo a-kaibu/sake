@@ -6,7 +6,8 @@
 
 use crate::{Repo, Report, Rule};
 
-const WASMI: &str = "crates/sake-wasmi/src/lib.rs";
+/// wasmi の実行器の土台 (32 ビットと 64 ビットの実行器が分け合う)。
+const WASMI: &str = "crates/sake-wasmi/src/machine.rs";
 
 /// つなぎの module。
 const CHAIN: &str = "crates/sake-wasm/src/chain.rs";
@@ -57,8 +58,8 @@ pub fn link_table_owner(repo: &Repo, report: &mut Report) {
 pub(crate) fn block_imports_table(repo: &mut Repo) {
     repo.edit("crates/sake-wasm/src/head.rs", |text| {
         text.replacen(
-            "        module_imports.import(\"env\", \"guest\", EntityType::Memory(crate::emit::SHARED_MEMORY));\n",
-            "        module_imports.import(\"env\", \"guest\", EntityType::Memory(crate::emit::SHARED_MEMORY));\n        module_imports.import(\"env\", \"links\", EntityType::Table(crate::chain::table_type()));\n",
+            "        crate::emit::import_memories(&mut module_imports);\n",
+            "        crate::emit::import_memories(&mut module_imports);\n        module_imports.import(\"env\", \"links\", EntityType::Table(crate::chain::table_type()));\n",
             1,
         )
     });

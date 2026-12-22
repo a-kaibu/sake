@@ -1909,6 +1909,16 @@ kani = "only_minus_one_continues"
 domain = "任意の 32 ビットの答え"
 
 [[check]]
+apis = ["kernel32!AreFileApisANSI", "kernelbase!InitializeConditionVariable", "kernelbase!InitializeSRWLock", "kernelbase!InitOnceInitialize"]
+clauses = []
+kani = "condition_variable_init"
+
+[[check]]
+apis = ["kernel32!AreFileApisANSI"]
+clauses = []
+kani = "file_names_stay_ansi"
+
+[[check]]
 apis = ["kernel32!CancelWaitableTimer"]
 clauses = []
 kani = "waitable_cancel_reply"
@@ -2470,12 +2480,6 @@ kani = "heap_set_information_steps"
 domain = "HeapSetInformation の種類・置き場・長さ・値からの答えの決め方 (全 u32)。ヒープのハンドルの確かめ、値の読み込みのアクセス違反は guest/sysmisc.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!InitializeConditionVariable", "kernel32!WakeConditionVariable", "kernel32!WakeAllConditionVariable", "kernel32!AreFileApisANSI"]
-clauses = []
-kani = "condition_variable_init"
-domain = "条件変数の初期化の値 (待つものの無い変数を起こすことはその値と比べる)。AreFileApisANSI は引数の無い定数の答え。書き込みと読み出しは guest/sysmisc.c の縦断試験"
-
-[[check]]
 apis = ["kernel32!InitializeCriticalSection", "kernel32!DeleteCriticalSection"]
 clauses = []
 kani = "section_init_and_delete"
@@ -2877,6 +2881,11 @@ kani = "lstrcpy_unit_ends"
 domain = "lstrcpyW の終わりの見分け (全ての 2 バイト)。読めない・書けない所での止まり方は guest/lstrw.c の縦断試験。"
 
 [[check]]
+apis = ["kernelbase!AcquireSRWLockExclusive", "kernelbase!AcquireSRWLockShared"]
+clauses = []
+kani = "kernelbase_srw_acquire"
+
+[[check]]
 apis = ["kernelbase!EnterCriticalSection"]
 clauses = []
 kani = "kernelbase_critsec_enter"
@@ -2897,6 +2906,21 @@ clauses = []
 kani = "kernelbase_clock"
 
 [[check]]
+apis = ["kernelbase!InitOnceBeginInitialize"]
+clauses = []
+kani = "kernelbase_once_begin"
+
+[[check]]
+apis = ["kernelbase!InitOnceComplete"]
+clauses = []
+kani = "kernelbase_once_complete"
+
+[[check]]
+apis = ["kernelbase!InitOnceExecuteOnce", "sake!ReportFailure"]
+clauses = []
+kani = "kernelbase_once_execute"
+
+[[check]]
 apis = ["kernelbase!IsDebuggerPresent"]
 clauses = []
 kani = "kernelbase_debugger_present"
@@ -2912,6 +2936,16 @@ clauses = []
 kani = "kernelbase_peek_message"
 
 [[check]]
+apis = ["kernelbase!ReleaseSRWLockExclusive", "kernelbase!ReleaseSRWLockShared", "sake!RaiseStatus"]
+clauses = []
+kani = "kernelbase_srw_release"
+
+[[check]]
+apis = ["kernelbase!SleepConditionVariableCS", "kernelbase!SleepConditionVariableSRW"]
+clauses = []
+kani = "kernelbase_condition_sleep"
+
+[[check]]
 apis = ["kernelbase!TlsGetValue"]
 clauses = []
 kani = "kernelbase_tls_get_value"
@@ -2922,9 +2956,19 @@ clauses = []
 kani = "kernelbase_tls_set_value"
 
 [[check]]
+apis = ["kernelbase!TryAcquireSRWLockExclusive", "kernelbase!TryAcquireSRWLockShared"]
+clauses = []
+kani = "kernelbase_srw_try"
+
+[[check]]
 apis = ["kernelbase!TryEnterCriticalSection"]
 clauses = []
 kani = "kernelbase_critsec_try_enter"
+
+[[check]]
+apis = ["kernelbase!WakeConditionVariable", "kernelbase!WakeAllConditionVariable"]
+clauses = []
+kani = "kernelbase_condition_wake"
 
 [[check]]
 apis = ["msacm32!acmFormatSuggest", "msacm32!acmStreamOpen"]
@@ -3213,6 +3257,12 @@ kani = "user_progress_clamp_in_range"
 apis = ["sake!CrtUnsupported"]
 clauses = []
 kani = "crt_read_unsupported_matches_the_exact_pair"
+
+[[check]]
+apis = ["sake!ParkEnter", "sake!ParkWait", "sake!ParkWake"]
+clauses = []
+kani = "park_wake_counts"
+domain = "起こすスレッドの数の決め方 (全ての種類・列の長さ・先頭から続く共有の数)。列の順と語の書き換えは park.rs の試験と guest/srwlock.c の縦断試験、ゲストの C の規則は CBMC の kernelbase_srw_*・kernelbase_condition_*・kernelbase_once_*"
 
 [[check]]
 apis = ["sake!SectionWait", "sake!SectionWake"]

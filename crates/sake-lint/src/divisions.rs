@@ -4,7 +4,7 @@
 //! 最適化の段は本筋の値を時の順に計算するので、64 ビットの割り算の値 (`Node::Wide`) は #DE の作用
 //! (`Effect::Trap`) より先に計算されることがあり、#DE になる入力でも Wasm が止まってはいけない (止まると
 //! 実行器ごと落ち、命令の前の状態で #DE として抜けられない)。そこで Wasm の割り算の命令は
-//! crates/sake-wasm/src/divide.rs の `divide` の中でだけ積み (最適化の段と遅延したフラグの式が共に使う)、`divide` は除数を `select` で止まらない値に
+//! crates/sake-wasm/src/divide.rs の `divide` の中でだけ積み (最適化の段と 64 ビットのブロックが共に使う)、`divide` は除数を `select` で止まらない値に
 //! 替えた直後に割る (`stack.op(Instruction::Select);` の次の文が `stack.op(instruction);`)。
 //!
 //! 入力ごとの意味は試験 `divisions_in_optimized_blocks_match_the_reference` が参照実行器と比べる。
@@ -105,7 +105,7 @@ pub fn wasm_divisions_guarded(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 符号つきの商を、除数を替えずに直に割る。
 pub(crate) fn unguarded_division(repo: &mut Repo) {
-    repo.edit(TIER, |text| text.replacen("    divide(stack, Division::QuotientS, divisor);\n", "    stack.value(divisor);\n    stack.op(Instruction::I64ExtendI32S);\n    stack.op(Instruction::I64DivS);\n", 1));
+    repo.edit(TIER, |text| text.replacen("    divide(stack, Division::QuotientS, from, divisor);\n", "    dividend(stack, from);\n    stack.value(divisor);\n    stack.op(Instruction::I64ExtendI32S);\n    stack.op(Instruction::I64DivS);\n", 1));
 }
 
 /// 自己試験: `divide` が除数を替えずに割る。
