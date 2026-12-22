@@ -688,6 +688,18 @@ kani = "imm_association_changes"
 domain = "ImmAssociateContext の付け替え"
 
 [[check]]
+apis = ["imm32!ImmGetConversionStatus", "imm32!ImmGetOpenStatus", "imm32!ImmSetConversionStatus", "imm32!ImmSetOpenStatus"]
+clauses = []
+kani = "imm_held_status"
+domain = "入力文脈の番号・既定の入力文脈・書いた状態の全ての組で読む状態と拒む形。ゲストのメモリの読み書きは除く"
+
+[[check]]
+apis = ["imm32!ImmGetDefaultIMEWnd"]
+clauses = []
+kani = "imm_answers_default_window"
+domain = "引数のウィンドウの全ての形での、答えるか・失敗か・拒むか。番号の割り当ては除く"
+
+[[check]]
 apis = ["imm32!ImmSetConversionStatus", "imm32!ImmSetOpenStatus"]
 clauses = []
 kani = "imm_status_notices"
@@ -2537,7 +2549,7 @@ kani = "user_button_state"
 domain = "BM_GETSTATE の答え: 印・押した形・フォーカスの有無と、捕まえ方の全ての組"
 
 [[check]]
-apis = ["user32!SendInput", "user32!WindowFromPoint"]
+apis = ["user32!SendInput"]
 clauses = []
 kani = "user_control_mouse"
 domain = "任意の様式と、押しボタン・チェックボックス・文字と枠の Static の、マウスを受けるか通すか"

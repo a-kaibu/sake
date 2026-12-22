@@ -25,7 +25,7 @@ use crate::win::error::WinError;
 use crate::win::imm32::Imm32;
 use crate::win::user32::Hwnd;
 
-use super::{context, needs};
+use super::needs;
 
 /// 入力文脈の状態の関数。
 pub static APIS: [Api; 5] = [
@@ -84,20 +84,61 @@ pub const fn notices(before: Status, after: Status) -> [Option<u32>; 3] {
     ]
 }
 
-/// 入力文脈 `context` (NULL でない) の状態。
+/// 入力文脈 `context` の状態。`default` は呼んだスレッドの既定の入力文脈、`written` は書いた状態。
 ///
 /// # 契約
-/// - 拒む: 呼んだスレッドの既定の他の入力文脈なら `End`
-/// - 後: 書いた状態。まだ書いていなければ [`Status::initial`] @test(sake::guests imewnd::the_default_host_matches_windows)
+/// - 拒む: 既定の他の入力文脈なら UnknownContext @kani(imm_held_status)
+/// - 後: NULL は `None`。他は書いた状態で、まだ書いていなければ [`Status::initial`] @kani(imm_held_status) @test(sake::guests imewnd::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 入力文脈の番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, Option<u32>, Option<Status>, CodePage) -> Result<Option<Status>, Imm32Case>)]
+pub const fn held(context: u32, default: Option<u32>, written: Option<Status>, page: CodePage) -> Result<Option<Status>, Imm32Case> {
+    if context == 0 {
+        return Ok(None);
+    }
+    let Some(default) = default else { return Err(Imm32Case::UnknownContext) };
+    if default != context {
+        return Err(Imm32Case::UnknownContext);
+    }
+    match written {
+        Some(written) => Ok(Some(written)),
+        None => Ok(Some(Status::initial(page))),
+    }
+}
+
+/// 呼んだスレッドの入力文脈 `context` の状態 ([`held`])。
+///
+/// # 契約
+/// - 拒む: [`held`] の拒むものなら `End`
+/// - 後: NULL は `None`。他は今の状態 @test(sake::guests imewnd::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 入力文脈の番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Ctx<Imm32>, &str, u32) -> Result<Status, End>)]
-fn status(ctx: &Ctx<'_, '_, Imm32>, api: &'static str, context: u32) -> Result<Status, End> {
-    if ctx.dll().defaults.get(&ctx.thread()) != Some(&context) {
-        return Err(unsupported(api, Imm32Case::UnknownContext));
+#[flux_rs::spec(fn(&Ctx<Imm32>, &str, u32) -> Result<Option<Status>, End>)]
+fn status(ctx: &Ctx<'_, '_, Imm32>, api: &'static str, context: u32) -> Result<Option<Status>, End> {
+    let default = ctx.dll().defaults.get(&ctx.thread()).copied();
+    let written = ctx.dll().statuses.get(&context).copied();
+    held(context, default, written, ctx.core().code_page).map_err(|case| unsupported(api, case))
+}
+
+/// ImmGetDefaultIMEWnd の引数のウィンドウが、呼んだスレッドの既定の IME のウィンドウを答えるものか。`own` は、在るウィンドウなら
+/// 呼んだスレッドのものか。
+///
+/// # 契約
+/// - 拒む: 他のスレッドのウィンドウなら OtherThreadsWindow @kani(imm_answers_default_window)
+/// - 後: NULL と自分のウィンドウは真、無いウィンドウは偽 @kani(imm_answers_default_window) @test(sake::guests imewnd::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Hwnd, Option<bool>) -> Result<bool, Imm32Case>)]
+pub const fn answers(hwnd: Hwnd, own: Option<bool>) -> Result<bool, Imm32Case> {
+    if hwnd.0 == 0 {
+        return Ok(true);
     }
-    Ok(ctx.dll().statuses.get(&context).copied().unwrap_or(Status::initial(ctx.core().code_page)))
+    match own {
+        Some(true) => Ok(true),
+        Some(false) => Err(Imm32Case::OtherThreadsWindow),
+        None => Ok(false),
+    }
 }
 
 /// 入力文脈 `context` の状態を `after` にし、変わったことを知らせる。
@@ -131,11 +172,8 @@ fn replace(ctx: &mut Ctx<'_, '_, Imm32>, context: u32, before: Status, after: St
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, (u32,)) -> Result<Reply, End>)]
 fn imm_get_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context,): (u32,)) -> Result<Reply, End> {
-    if context == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let open = status(ctx, "ImmGetOpenStatus", context)?.open;
-    ctx.fail(WinError::SUCCESS, u32::from(open))
+    let Some(now) = status(ctx, "ImmGetOpenStatus", context)? else { return Ok(Reply::Return(FALSE)) };
+    ctx.fail(WinError::SUCCESS, u32::from(now.open))
 }
 
 /// `ImmSetOpenStatus(入力文脈, 開くか)`。
@@ -149,10 +187,7 @@ fn imm_get_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context,): (u32,)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, (u32, u32)) -> Result<Reply, End>)]
 fn imm_set_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, open): (u32, u32)) -> Result<Reply, End> {
-    if context == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-    }
-    let before = status(ctx, "ImmSetOpenStatus", context)?;
+    let Some(before) = status(ctx, "ImmSetOpenStatus", context)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     replace(ctx, context, before, Status { open: open != 0, ..before })
 }
 
@@ -168,10 +203,7 @@ fn imm_set_open_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, open): (u32, u32)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn imm_get_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion, sentence): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ImmGetConversionStatus";
-    if context == 0 {
-        return Ok(Reply::Return(FALSE));
-    }
-    let now = status(ctx, API, context)?;
+    let Some(now) = status(ctx, API, context)? else { return Ok(Reply::Return(FALSE)) };
     if conversion == 0 || sentence == 0 {
         return Err(unsupported(API, Imm32Case::NullStatusOut));
     }
@@ -194,17 +226,14 @@ fn imm_get_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn imm_set_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion, sentence): (u32, u32, u32)) -> Result<Reply, End> {
-    if context == 0 {
-        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-    }
-    let before = status(ctx, "ImmSetConversionStatus", context)?;
+    let Some(before) = status(ctx, "ImmSetConversionStatus", context)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     replace(ctx, context, before, Status { conversion, sentence, ..before })
 }
 
 /// `ImmGetDefaultIMEWnd(ウィンドウ)`。
 ///
 /// # 契約
-/// - 拒む: 他のスレッドのウィンドウと既定の IME のウィンドウなら `End`
+/// - 拒む: [`answers`] の拒むものと、既定の IME のウィンドウなら `End`
 /// - 後: このスレッドの既定の IME のウィンドウ (ウィンドウの無いスレッドの NULL は 0)。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE @test(sake::guests imewnd::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -212,11 +241,9 @@ fn imm_set_conversion_status(ctx: &mut Ctx<'_, '_, Imm32>, (context, conversion,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Imm32>, (Hwnd,)) -> Result<Reply, End>)]
 fn imm_get_default_ime_wnd(ctx: &mut Ctx<'_, '_, Imm32>, (hwnd,): (Hwnd,)) -> Result<Reply, End> {
-    if hwnd.0 != 0 {
-        if needs::window_thread(ctx, hwnd).is_none() {
-            return needs::missing_window(ctx, hwnd);
-        }
-        context::own_window(ctx, "ImmGetDefaultIMEWnd", hwnd)?;
+    let own = needs::window_thread(ctx, hwnd).map(|owner| owner == ctx.thread());
+    if !answers(hwnd, own).map_err(|case| unsupported("ImmGetDefaultIMEWnd", case))? {
+        return needs::missing_window(ctx, hwnd);
     }
     let window = needs::default_window(ctx)?;
     Ok(Reply::Return(window.map_or(0, |window| window.0)))

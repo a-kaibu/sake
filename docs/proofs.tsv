@@ -177,7 +177,9 @@ imagelist_chunk	1	任意の残りと 4096 までの行の幅。4096 バイトも
 imagelist_handles	1	任意の 32 ビットの最も大きいハンドルと、並びの無い場合。表の探索とビットマップの寿命を除く
 imagelist_opening	6	ImageList_Read の 28 バイトの見出しの全ての値。目印と版の違いは断り、測った三つの印と 0 でない大きさだけが欄の値。流れの読み込みを除く
 imagelist_order	12	三つの印と色表の有無の全て。部分の順が見出しから終わりまで一度ずつ進むこと。流れの読み込みを除く
+imm_answers_default_window	1	ハンドル u32 全域と、在るか・自分のスレッドのものかの全ての組
 imm_association_changes	1	ImmAssociateContext の付け替えと既定の入力文脈の番号
+imm_held_status	1	入力文脈の番号・既定の入力文脈・書いた状態の u32 全域と、二つのコードページ
 imm_status_notices	1	任意の二つの状態 (開け閉め・変換と文の方式の u32 全域)
 init_step_rule	1	coinit::init_step: COM の初期化の回数の全ての u32
 installed_region_values	6	hex4: 全ての u32 の番号

@@ -166,12 +166,11 @@ fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u3
         return Err(unsupported(API, User32Case::HiddenButtonClick));
     }
     let press = |hold: Hold, down: bool| vec![Step::Refocus(hwnd), Step::Effect(Effect::Capture { hwnd, hold }), Step::tell(hwnd, BM_SETSTATE, u32::from(down), 0)];
-    match (message, hold) {
-        (WM_LBUTTONDOWN | WM_LBUTTONDBLCLK, None) => Ok(press(Hold::Mouse, inside)),
-        (WM_LBUTTONUP, Some(Hold::Mouse)) => release_steps(user, hwnd, &kind, pressed),
-        (WM_KEYDOWN, None) if wparam == VK_SPACE => Ok(press(Hold::Key, true)),
-        (WM_KEYUP, Some(Hold::Key)) if wparam == VK_SPACE => release_steps(user, hwnd, &kind, pressed),
-        (WM_LBUTTONUP | WM_KEYDOWN | WM_KEYUP, None) => Ok(Vec::new()),
+    match (message, hold, wparam == VK_SPACE) {
+        (WM_LBUTTONDOWN | WM_LBUTTONDBLCLK, None, _) => Ok(press(Hold::Mouse, inside)),
+        (WM_KEYDOWN, None, true) => Ok(press(Hold::Key, true)),
+        (WM_LBUTTONUP, Some(Hold::Mouse), _) | (WM_KEYUP, Some(Hold::Key), true) => release_steps(user, hwnd, &kind, pressed),
+        (WM_LBUTTONUP | WM_KEYDOWN | WM_KEYUP, None, _) => Ok(Vec::new()),
         _ => Err(unsupported(API, User32Case::HeldButtonInput)),
     }
 }
