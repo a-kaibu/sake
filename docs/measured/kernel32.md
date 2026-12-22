@@ -22,16 +22,21 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - 途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND (3)、在る名前は ERROR_ALREADY_EXISTS (183)。
 - 根 (`C:`・`C:\`) を作る答えは環境で分かれる: 利用者の実機 808 (日本語版、昇格無し) は ERROR_ALREADY_EXISTS (183)、CI の Windows (GitHub の runner) は ERROR_ACCESS_DENIED (5)。sake はゲームを動かす 808 に合わせ、golden には載せない。
 
+## CreateFileA の FILE_FLAG_WRITE_THROUGH (writethru.golden、808 実機、2026-12-22、体験版 4025)
+
+- 旗の無い開き方と、作成・書き込み・書き直し・切り詰めの答えも残る中身も同じ (FILE_ATTRIBUTE_NORMAL と共でも旗だけでも)。
+
 ## DLL を名前で読み込んだ直後の最後のエラー (guest/loadpairs.golden、808、2026-12-22、3 回同じ、体験版 35b2)
 
 一緒に読み込まれる DLL の初期化が残す値で、先に読み込まれている DLL で変わる。もう読み込まれている DLL は変えない。
 
-- 変えない: advapi32・hid・psapi・version。0: d3d11・dinput8・dsound・dxgi・mpr・uxtheme・winmm。
-- combase は 2、comctl32 は 0x7E、gdi32・imm32・user32 は 0x36B7、oleaut32 は 0xCB。
+- 変えない: advapi32・avrt・hid・kernel.appcore・psapi・usp10・version。0: d3d11・d3d9・dinput8・dsound・dxgi・mpr・msacm32・quartz・uxtheme・winmm。
+- combase と dinput は 2、comctl32 は 0x7E、gdi32・imm32・user32 は 0x36B7、oleaut32 は 0xCB。
 - shcore・shlwapi・winhttp・ws2_32 は 0 で、ucrtbase が先に読み込まれていれば変えない。ddraw は 0 で、dxgi が先なら変えない。
   wtsapi32 は 2 で、combase が先なら変えない。
 - ole32 は 0x7E で、oleaut32 が先なら 0。msvfw32 は 0 で、winmm が先なら 0x7E。
 - shell32 は 0x7E で、advapi32 が先なら 0x36B7、advapi32 と user32 が先なら変えない。
+- gdiplus は 0x36B7 で、user32 が先なら 2、user32 と、combase・dinput・dinput8 のどれかが先なら変えない。
 
 ## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
 
@@ -373,6 +378,24 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   bFailIfExists なら 80。写した先は元の属性・0x20・在った先の属性の和。読み取り専用のディレクトリは中を作る・消す・名前を変えるのはよく、
   RemoveDirectoryA は 5。印のあるディレクトリの検索の `.` はそのディレクトリの属性。
 - FILE_ATTRIBUTE_ENCRYPTED (0x4000) で作ると CI の Windows では暗号化され 0x4020 になる。sake は暗号化を扱わない (CreateFileA の測っていない属性)。
+
+## ファイルの範囲の錠と FlushFileBuffers (filelock.golden、808 実機 (NTFS)、2026-12-22、体験版 4025)
+
+- LockFile・UnlockFile は成功しても最後のエラーを変えない。錠はハンドルごとで、掛けたハンドル自身が重ねて掛けても ERROR_LOCK_VIOLATION (33)。
+- 範囲がぶつかるのは、互いの始まりが相手の終わりより前のとき。長さ 0 の錠も掛かり、位置が相手の範囲の内側 (始まりと終わりを除く) にある
+  ときだけぶつかる。同じ位置の長さ 0 の錠は二つ掛かる。
+- 範囲は 64 ビットの終わりまで掛けられ、最後のバイトの位置があふれれば ERROR_INVALID_LOCK_RANGE (307)。ハンドルを先に確かめる。
+- UnlockFile は同じハンドルのちょうど同じ範囲だけを一つ外し、無ければ ERROR_NOT_LOCKED (158)。
+- 他のハンドルの ReadFile・WriteFile は、錠とぶつかれば 33 で、転送量は 0、位置は動かない。長さ 0 の読み書きは通る。ファイルの終わりより
+  後ろの錠も同じで、読む長さは終わりで切らずに比べる。
+- 触れないバッファ: ReadFile は錠より先に ERROR_NOACCESS (998)。WriteFile は錠が先で、錠が無ければ ERROR_INVALID_USER_BUFFER (1784)。
+- 読むだけ・書くだけのハンドルでも掛けられる。NULL・INVALID_HANDLE_VALUE・イベントは ERROR_INVALID_HANDLE。
+  読みも書きも求めないハンドル (アクセス 0) は ERROR_ACCESS_DENIED (あふれる範囲でも)。
+- SetEndOfFile と CREATE_ALWAYS の切り詰めは錠に拒まれず、錠は残る。ハンドルを閉じると錠は消える。
+- CopyFileA は、写す範囲 (元の長さまで) に元か先の錠があれば 33 で、写し先は残らない。在った写し先も消える。終わりより後ろの錠は関係ない。
+  写し先を開いたままなら、FILE_SHARE_DELETE の無い開き方では長さだけ元と同じになって残り、FILE_SHARE_DELETE なら名前が消える
+  (残った中身は測っていないので、sake はここで止める)。
+- FlushFileBuffers は書けるハンドルなら TRUE で最後のエラーを変えない。読むだけのハンドルは ERROR_ACCESS_DENIED、ファイルでないものは 6。
 
 ## プロセスの一覧の写し (guest/toolhelp.golden、808、2026-12-21、体験版 0b71)
 

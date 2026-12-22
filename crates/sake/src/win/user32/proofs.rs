@@ -470,7 +470,7 @@ fn user_window_proc_target() {
 }
 
 /// DestroyWindow の WM_NCDESTROY は、子孫があれば子を持たない最初の子孫へ最後のエラーをそのままに、無ければ壊すウィンドウへ
-/// 最後のエラーを 0 にして送る。任意の番号。
+/// (親へ知らせる子でなければ最後のエラーを 0 にして) 送る。任意の番号。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_nc_destroy_target() {
