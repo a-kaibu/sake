@@ -15,6 +15,7 @@ typedef HRESULT(WINAPI *HASFN)(void *self, DWORD character, BOOL *exists);
 typedef void(WINAPI *METRICSFN)(void *self, void *metrics);
 typedef HRESULT(WINAPI *FILESFN)(void *self, DWORD *count, void **files);
 typedef HRESULT(WINAPI *KEYFN)(void *self, const void **key, DWORD *size);
+typedef HRESULT(WINAPI *FROMFACE)(void *self, void *face, void **font);
 typedef HRESULT(WINAPI *PATHFN)(void *self, const void *key, DWORD size, WCHAR *path, DWORD length);
 
 static const GUID IID_LOCAL_LOADER = {0xb2d9f3ec, 0xc9fe, 0x4a11, {0xa2, 0xec, 0xd8, 0x62, 0x08, 0xf7, 0xc0, 0xa2}};
