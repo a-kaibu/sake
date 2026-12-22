@@ -1,7 +1,7 @@
 /*
  * Direct3D 9 の視野と描く先の細かい規則の縦断シナリオ (d3d9)。体験版 e155 (NeXAS) の使う方法の、d3d9frame.c の測らない組を測る:
  * 描く先からはみ出す視野、視野の中だけの Clear、段の数 0 の描く先のテクスチャ、参照の無くなった描く先、テクスチャの段からと段への StretchRect、
- * 使えるテクスチャのメモリの量。
+ * 場面の外の描画、使えるテクスチャのメモリの量、描く窓を渡さない装置。
  */
 #include "d3d9target.h"
 
@@ -44,8 +44,64 @@ static void view(const char *name, const DWORD words[6]) {
     digest_target("view.clear.digest");
     line("view.rects", SLOT(CALL6, dev, DEVICE9_CLEAR)(dev, 2, (DWORD)rects, 1, 0x11405060u, 0x3F800000u, 0));
     digest_target("view.rects.digest");
+    SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
     line("view.draw", draw_quad(place, tex, 0xFF90A0B0u));
+    SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
     digest_target("view.draw.digest");
+}
+
+/* 手前と奥の深度の組の読み返し。 */
+static void depths(void) {
+    static const DWORD PAIRS[][2] = {
+        {0, 0}, {0x3F000000u, 0x3F000000u}, {0x3F000000u, 0x3F000001u}, {0x3F000000u, 0x3F002000u}, {0x3F7FF972u, 0x3E4CCCCDu},
+        {0x3F7FBE77u, 0x3F7FBE77u}, {0xBF800000u, 0x40000000u}, {0x40000000u, 0x40400000u}, {0x40000000u, 0x3F800000u}, {0xC0000000u, 0xBF800000u},
+        {0xBF800000u, 0xBF800000u}, {0x3F800000u, 0}, {0x3DCCCCCDu, 0}, {0x3E99999Au, 0x3E99999Au},
+    };
+    DWORD i;
+    for (i = 0; i < sizeof(PAIRS) / sizeof(PAIRS[0]); i++) {
+        DWORD words[6] = {1, 2, 3, 4, 0, 0};
+        words[4] = PAIRS[i][0];
+        words[5] = PAIRS[i][1];
+        SLOT(CALL1, dev, DEVICE9_SET_VIEWPORT)(dev, (DWORD)words);
+        viewport("view.pair");
+    }
+}
+
+/* 場面の外で描けるのはどんなときか。 */
+static void drawn(const char *name, DWORD color) {
+    static const float place[4] = {3.5f, 2.5f, 59.5f, 45.5f};
+    static const float tex[4] = {0, 0, 1, 1};
+    clear_target(0xFF204060u);
+    line(name, draw_quad(place, tex, color));
+    digest_target("scene.digest");
+}
+
+static void scenes(void) {
+    void *stream = NULL;
+    DWORD offset, stride;
+    drawn("scene.never", 0xFF010101u);
+    SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
+    SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
+    drawn("scene.empty", 0xFF020202u);
+    line("scene.present", SLOT(CALL4, dev, DEVICE9_PRESENT)(dev, 0, 0, 0, 0));
+    drawn("scene.presented", 0xFF030303u);
+    SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
+    drawn("scene.inside", 0xFF040404u);
+    SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
+    drawn("scene.outside", 0xFF050505u);
+    line("scene.present", SLOT(CALL4, dev, DEVICE9_PRESENT)(dev, 0, 0, 0, 0));
+    drawn("scene.presented", 0xFF060606u);
+    SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
+    line("scene.present.inside", SLOT(CALL4, dev, DEVICE9_PRESENT)(dev, 0, 0, 0, 0));
+    drawn("scene.presented.inside", 0xFF070707u);
+    SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
+    line("stream.up.zero", SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 5, 0, (DWORD)&stream, 28));
+    SLOT(CALL4, dev, DEVICE9_GET_STREAM_SOURCE)(dev, 0, (DWORD)&stream, (DWORD)&offset, (DWORD)&stride);
+    line("stream.up.null", (DWORD)(stream == NULL));
+    if (stream != NULL) {
+        line("stream.up.release", SLOT(CALL0, stream, VERTEXBUFFER9_RELEASE)(stream));
+    }
+    line("stream.up.bad", SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 5, 0, 0, 0));
 }
 
 static void views(void) {
@@ -68,6 +124,7 @@ static void views(void) {
     view("depth", DEPTH);
     view("flat", FLAT);
     view("turned", TURNED);
+    depths();
     SLOT(CALL1, dev, DEVICE9_SET_VIEWPORT)(dev, (DWORD)WHOLE);
 }
 
@@ -162,13 +219,61 @@ static void targets(void) {
     d3d_release("texture.release", texture);
 }
 
-static void answers(void) {
-    DWORD first = SLOT(CALL0, dev, DEVICE9_GET_AVAILABLE_TEXTURE_MEM)(dev);
-    void *big = texture_of(4096, 4096, 1, D3DFMT_A8R8G8B8, DEFAULT);
-    DWORD second = SLOT(CALL0, dev, DEVICE9_GET_AVAILABLE_TEXTURE_MEM)(dev);
-    line("memory.first", first);
-    line("memory.second", second);
-    d3d_release("big.release", big);
+/* 使えるテクスチャのメモリの量が、作った資源の大きさと置き場所でどう減るか。 */
+static void room(const char *name) {
+    line(name, SLOT(CALL0, dev, DEVICE9_GET_AVAILABLE_TEXTURE_MEM)(dev));
+}
+
+static void rooms(void) {
+    static const DWORD SIZES[] = {256, 512, 512, 512, 1024, 768, 4096, 4096};
+    void *made[8];
+    void *other;
+    DWORD i;
+    room("room.first");
+    for (i = 0; i < 8; i++) {
+        made[i] = texture_of(SIZES[i], SIZES[i], 1, D3DFMT_A8R8G8B8, DEFAULT);
+        room("room.target");
+    }
+    other = texture_of(2048, 2048, 0, D3DFMT_A8R8G8B8, DEFAULT);
+    room("room.plain");
+    d3d_release("room.plain.release", other);
+    room("room.plain.gone");
+    other = texture_of(2048, 2048, 0x200, D3DFMT_A8R8G8B8, DEFAULT);
+    room("room.dynamic");
+    d3d_release("room.dynamic.release", other);
+    other = texture_of(2048, 2048, 0, D3DFMT_A8R8G8B8, MANAGED);
+    room("room.managed");
+    d3d_release("room.managed.release", other);
+    other = texture_of(2048, 2048, 0, D3DFMT_A8R8G8B8, SYSTEMMEM);
+    room("room.system");
+    d3d_release("room.system.release", other);
+    SLOT(CALL8, dev, DEVICE9_CREATE_TEXTURE)(dev, 2048, 2048, 0, 0, D3DFMT_A8R8G8B8, DEFAULT, (DWORD)&other, 0);
+    room("room.chain");
+    d3d_release("room.chain.release", other);
+    SLOT(CALL6, dev, DEVICE9_CREATE_VERTEX_BUFFER)(dev, 0x1000000u, 8, CORNER_FVF, DEFAULT, (DWORD)&other, 0);
+    room("room.vertices");
+    d3d_release("room.vertices.release", other);
+    for (i = 0; i < 8; i++) {
+        d3d_release("room.release", made[i]);
+        room("room.back");
+    }
+}
+
+/* 描く窓を渡さない D3DPRESENT_PARAMETERS は、書き戻した窓が何か。 */
+static void windows(void) {
+    DWORD words[14];
+    void *second = NULL;
+    d3d_fill(words, 14, 0);
+    words[2] = D3DFMT_X8R8G8B8;
+    words[6] = 1;
+    words[8] = 1;
+    line("second", SLOT(CALL6, d3d, D3D9_CREATE_DEVICE)(d3d, 0, 1, (DWORD)window, 0x24, (DWORD)words, (DWORD)&second));
+    line("second.window.null", (DWORD)(words[7] == 0));
+    line("second.window.same", (DWORD)(words[7] == (DWORD)window));
+    line("second.width", words[0]);
+    line("second.present", SLOT(CALL4, second, DEVICE9_PRESENT)(second, 0, 0, 0, 0));
+    line("second.present.window", SLOT(CALL4, second, DEVICE9_PRESENT)(second, 0, 0, (DWORD)window, 0));
+    d3d_release("second.release", second);
 }
 
 void entry(void) {
@@ -177,10 +282,12 @@ void entry(void) {
     open_device(64, 48);
     back = target;
     render_state(0x16, 1);
+    scenes();
     views();
     chains();
     targets();
-    answers();
+    rooms();
+    windows();
     close_device();
     put("d3d9view: end\r\n");
     ExitProcess(42);
