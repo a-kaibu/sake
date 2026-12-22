@@ -8,6 +8,7 @@
 //!
 //! 元の画素とテクスチャの画素は `Rc` で分け持つ。書き換えるときだけ写すので、溜めた命令はその時のテクスチャを持ち続ける。
 
+mod pipeline;
 mod raster;
 mod sample;
 
@@ -20,6 +21,7 @@ use self::raster::Canvas;
 use crate::guest::host_len;
 use crate::win::geom::Rect;
 
+pub(in crate::win) use self::pipeline::{Pipeline, Words};
 pub(in crate::win) use self::raster::{Blend, Channels, Corner, Dye, Shade, Triangle};
 pub(in crate::win) use self::sample::{Address, Filter, Sheet};
 
