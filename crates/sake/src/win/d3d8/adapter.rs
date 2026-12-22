@@ -151,15 +151,3 @@ pub(super) fn samples(kind: u32, format: u32, windowed: bool, count: u32) -> Opt
     let (_, answers) = SAMPLES.iter().find(|(key, _)| *key == (kind, format, u32::from(windowed)))?;
     answers.get(host_len(count)).copied()
 }
-
-/// 旗 `flags` の D3DADAPTER_IDENTIFIER8 の全てのバイト。
-///
-/// # 契約
-/// - 拒む: 受けない旗なら `None`
-/// - 後: 512 バイトの Driver と Description、DriverVersion から後ろの語 @test(sake::guests d3d8caps::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<[u8; IDENTIFIER]>)]
-pub(super) fn identifier(flags: u32) -> Option<[u8; IDENTIFIER]> {
-    IDENTIFIERS.iter().find(|known| known.flags == flags)?.bytes()
-}

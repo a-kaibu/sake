@@ -106,7 +106,7 @@ fn plain_ramp() -> Vec<u8> {
 /// - 拒む: IDirect3DDevice8 でないか、読めない引数なら `End`
 /// - 後: 表を覚えて 0 @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]

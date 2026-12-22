@@ -65,7 +65,7 @@ fn create(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, asked: Buff
         put_words(ctx, api, out, &[0])?;
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let base = super::needs::guest_bytes(ctx, asked.length)?;
+    let base = ctx.surface_memory(asked.length)?;
     let made = new_object(ctx, 1, Some(this), kind(Buffer { base, ..asked }))?;
     put_words(ctx, api, out, &[made])?;
     Ok(Reply::Return(D3D_OK))

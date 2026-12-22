@@ -13,7 +13,7 @@ use super::object::{Kind, new_object, pin};
 use super::resource::give;
 use super::settle::{Behavior, Frame, PRESENT, Purpose, SOFTWARE, Verdict, behavior, settle};
 use super::shader::VertexShader;
-use super::state::{Key, ONE, State};
+use super::state::{Key, ONE, State, Values};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use crate::end::End;
 use crate::win::Reply;
@@ -69,7 +69,7 @@ pub(super) struct Device {
     pub(super) lost: bool,
 }
 
-/// 装置 `this` に、頼み `frame` の裏の面と深度の面を作って据え、状態を初めの値にする。
+/// 装置 `this` に、頼み `frame` の裏の面と深度の面を作って据え、状態を `kept` の他は初めの値にする。
 ///
 /// # 契約
 /// - 前: 装置の面は無く、値の持つ物の留めは外してある @caller
@@ -79,8 +79,8 @@ pub(super) struct Device {
 /// - 失敗: 変えうる ctx — 途中の面まで作って止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Frame) -> Result<(), End>)]
-pub(super) fn equip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, frame: Frame) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Frame, Values) -> Result<(), End>)]
+pub(super) fn equip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, frame: Frame, kept: Values) -> Result<(), End> {
     let [_, _, focus, flags] = ctx.dll().device(api, this)?.creation;
     let (chain, shape) = build(ctx, api, this, focus, frame)?;
     let depth = frame.depth.map(|format| build_depth(ctx, api, this, shape, format)).transpose()?;
@@ -88,7 +88,7 @@ pub(super) fn equip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, f
     for surface in std::iter::once(target).chain(depth) {
         pin(ctx.dll_mut(), api, surface)?;
     }
-    let mut state = State::default();
+    let mut state = State { values: kept, recording: None };
     state.values.insert(Key::Viewport, vec![0, 0, shape.width, shape.height, 0, ONE]);
     if depth.is_some() {
         state.values.insert(Key::Render(ZENABLE), vec![1]);
@@ -140,7 +140,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter, kind, f
     };
     let device = Device { factory: this, creation: [adapter, kind, focus, flags], ..Device::default() };
     let made = new_object(ctx, 1, Some(this), Kind::Device(Box::new(device)))?;
-    equip(ctx, API, made, frame)?;
+    equip(ctx, API, made, frame, Values::new())?;
     if flags & FPU_PRESERVE == 0 {
         super::needs::use_single_precision(ctx)?;
     }

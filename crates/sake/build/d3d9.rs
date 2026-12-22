@@ -231,6 +231,23 @@ pub fn devices(init: &str) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
+/// 表 `tables` (説明、前置き、行の型、行) を `out` へ続けて書く。
+///
+/// # 契約
+/// - 拒む: 行の無い表があれば `Err`
+/// - 後: 全ての表の Rust のソースが `out` の後ろに続く
+/// - 変える: out
+/// - 失敗: 変えうる out — 途中の表まで書いて止まる
+pub fn put_tables<'a>(out: &mut String, tables: impl IntoIterator<Item = (&'a str, &'a str, String, Vec<String>)>) -> Result<(), String> {
+    for (doc, head, ty, items) in tables {
+        if items.is_empty() {
+            return Err(format!("{doc} の行が無い"));
+        }
+        out.put(format_args!("{}", table(doc, head, &ty, &items)));
+    }
+    Ok(())
+}
+
 /// guest/d3d9caps.golden (`golden`) と guest/d3d9init.golden (`init`) から表を作る。
 ///
 /// # 契約
@@ -245,7 +262,7 @@ pub fn generate(golden: &str, init: &str) -> Result<String, String> {
     let (display, depth, uses) = (DISPLAY.len(), DEPTHS.len(), USES.len());
     let tables: [(&str, &str, String, Vec<String>); 9] = [
         ("CheckDeviceFormatConversion の、HAL の X8R8G8B8 へ写す元の形式と答え。", "static CONVERSIONS", "(u32, Answer)".to_owned(), conversions(golden)?),
-        ("旗ごとの D3DADAPTER_IDENTIFIER9。", "static IDENTIFIERS", "Identifier<3>".to_owned(), identifiers(golden, 3)?),
+        ("旗ごとの D3DADAPTER_IDENTIFIER9。", "pub(super) static IDENTIFIERS", "Identifier<3>".to_owned(), identifiers(golden, 3)?),
         ("形式ごとの表示モード。", "static MODES", "(u32, &[[u32; 4]])".to_owned(), modes(golden)?),
         ("装置の種類ごとの GetDeviceCaps。", "static ADAPTER_CAPS", "Caps".to_owned(), caps(golden, CAPS)?),
         ("CheckDeviceType の、装置の種類とアダプターの形式ごとの、DISPLAY_FORMATS の順の全画面と窓の答え。", "static TYPES", format!("((u32, u32), [[Answer; 2]; {display}])"), types(golden, DISPLAY.len())?),
@@ -254,11 +271,6 @@ pub fn generate(golden: &str, init: &str) -> Result<String, String> {
         ("CheckDeviceMultiSampleType の、装置の種類と形式と窓かごとの、標本の数の順の答えと質の数。", "static SAMPLES", format!("((u32, u32, bool), [(Answer, u32); {COUNTS}])"), samples(golden)?),
         ("振る舞いの旗ごとの、HAL の D3DCAPS9 と違う語の番号と値。", "static DEVICE_CAPS", "(u32, &[(usize, u32)])".to_owned(), devices(init)?),
     ];
-    for (doc, head, ty, items) in tables {
-        if items.is_empty() {
-            return Err(format!("{doc} の行が無い"));
-        }
-        out.put(format_args!("{}", table(doc, head, &ty, &items)));
-    }
+    put_tables(&mut out, tables)?;
     Ok(out)
 }

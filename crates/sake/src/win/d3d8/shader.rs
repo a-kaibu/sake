@@ -37,13 +37,13 @@ pub(super) struct VertexShader {
 }
 
 impl Device {
-/// 状態 `key` の値 `handle` が、シェーダーの番号なら作ってあるか。
-///
-/// # 契約
-/// - 後: シェーダーの番号でない状態、頂点の形、0、作ってある番号なら真 @test(sake::guests d3d8state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Self, Key, u32) -> bool)]
+    /// 状態 `key` の値 `handle` が、シェーダーの番号なら作ってあるか。
+    ///
+    /// # 契約
+    /// - 後: シェーダーの番号でない状態、頂点の形、0、作ってある番号なら真 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, Key, u32) -> bool)]
     pub(super) fn shader_exists(&self, key: Key, handle: u32) -> bool {
         match key {
             Key::VertexShader => handle.is_multiple_of(2) || self.vertex_shaders.contains_key(&handle),
@@ -59,7 +59,7 @@ impl Device {
 /// - 拒む: 読めないか、長すぎれば `api` の `End`
 /// - 後: 終わりの語までの全ての語 @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, fn(u32) -> u32) -> Result<Vec<u32>, End>)]
@@ -136,7 +136,7 @@ pub(super) fn create_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, declarati
 /// - 拒む: IDirect3DDevice8 でないか、作っていない番号 (実機は落ちる) なら `End`
 /// - 後: 番号か頂点の形を据え、宣言の定数を置いて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 番号を据えた後で定数を置く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
@@ -209,7 +209,7 @@ fn unset(d3d: &mut D3d8, api: &'static str, this: u32, key: Key, handle: u32) ->
 /// - 拒む: IDirect3DDevice8 でなければ `End`
 /// - 後: 番号を空けて D3D_OK。据えていれば 0 に戻す。作っていない番号と頂点の形は INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 番号を空けた後で装置を引けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
@@ -394,7 +394,7 @@ pub(super) fn create_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, function, 
 /// - 拒む: IDirect3DDevice8 でないか、作っていない番号なら `End`
 /// - 後: 番号か 0 を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 状態を据える途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
@@ -428,7 +428,7 @@ pub(super) fn get_pixel_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u
 /// - 拒む: IDirect3DDevice8 でなければ `End`
 /// - 後: 番号を空けて D3D_OK。据えていれば 0 に戻す。作っていない番号は INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 番号を空けた後で装置を引けずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]

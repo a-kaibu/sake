@@ -142,7 +142,7 @@ fn build_levels(ctx: &mut Ctx<'_, '_, D3d9>, shapes: &[Shape]) -> Result<(Option
         starts.push(total);
         total = total.checked_add(shape.bytes()?).ok_or(state("テクスチャの全ての段のバイト数"))?;
     }
-    let base = super::needs::allocate_resource(ctx, total)?;
+    let base = ctx.surface_memory(total)?;
     let mut levels = Vec::with_capacity(shapes.len());
     for (shape, start) in shapes.iter().zip(starts) {
         let at = base.get().checked_add(start).ok_or(state("テクスチャの段の番地"))?;

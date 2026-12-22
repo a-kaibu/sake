@@ -493,7 +493,7 @@ fn destroy(ctx: &mut Ctx<'_, '_, D3d9>, this: u32) -> Result<Option<u32>, End> {
         Kind::Declaration { device } | Kind::StateBlock { device } => (Some(device), None, Vec::new()),
     };
     if let Some(base) = memory {
-        super::needs::release_resource(ctx, base)?;
+        ctx.free_surface_memory(base)?;
     }
     for child in children {
         ctx.dll_mut().objects.remove(&child);

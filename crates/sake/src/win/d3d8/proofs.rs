@@ -5,7 +5,7 @@ use super::buffer::placeable;
 use super::clear::narrowed;
 use super::factory::accepts;
 use super::fixed::is_transform;
-use super::image::{Manner, Shape, Span, packing, takes_flags};
+use super::image::{Area, Manner, Shape, Span, packing, takes_flags};
 use super::object::{Kind, Level};
 use super::settle::{Behavior, behavior, settled_count};
 use super::shading::{code_tail, declaration_tail};
@@ -104,6 +104,7 @@ fn d3d8_lock_flags() {
     let plain = flags & !(known[0] | known[1] | known[2]) == 0;
     assert_eq!(takes_flags(Manner::Strict, pool, flags), plain);
     assert!(pool == 0 || takes_flags(Manner::Loose, pool, flags));
+    assert_eq!(takes_flags(Manner::Boxed, pool, flags), if pool == 0 { takes_flags(Manner::Loose, 0, flags) } else { plain });
     if takes_flags(Manner::Loose, 0, flags) {
         assert!(flags & !(known[0] | known[1] | known[2] | known[3] | known[4]) == 0);
         assert!(flags & 0x2010 != 0x2010);
@@ -187,12 +188,17 @@ fn d3d8_dirty_levels() {
     let level = u32::from(kani::any::<u8>() % 16);
     let (left, right, x): (u16, u16, u16) = (kani::any(), kani::any(), kani::any());
     kani::assume(left <= x && x < right && right <= width && height > 0);
-    let shape = Shape { width: (u32::from(width) >> level).max(1), height: (u32::from(height) >> level).max(1), ..any_shape(21) };
-    let part = Rect { left: u32::from(left), top: 0, right: u32::from(right), bottom: u32::from(height) };
+    // 段の幅が半分の切り捨てなので、端の画素の行き先は段の外にもなる。
+    let at = u32::from(x) >> level;
+    let shape = Shape { width: (u32::from(width) >> level).max(1), height: (u32::from(height) >> level).max(1), depth: 1, ..any_shape(21) };
+    let rect = Rect { left: u32::from(left), top: 0, right: u32::from(right), bottom: u32::from(height) };
+    let part = Area { rect, front: 0, back: 1 };
     let Some(made) = level_part(part, level, shape) else { panic!("16 ビットの座標は収まる") };
+    assert!((made.front, made.back) == (0, 1));
+    let made = made.rect;
     assert!(made.right <= shape.width * 4 && made.bottom <= shape.height);
-    let at = (u32::from(x) >> level).min(shape.width - 1) * 4;
-    assert!(made.left <= at && at < made.right);
+    assert!(made.left <= made.right);
+    assert!(at >= shape.width || (made.left <= at * 4 && at * 4 < made.right));
 }
 
 /// 値だけの語の数は、宣言の定数が 60 語まで、コードの注釈が 32767 語まで。引数の印のある語の後ろは 0。

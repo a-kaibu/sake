@@ -15,6 +15,8 @@ pub(super) const DISCARD: u32 = 1;
 const COPY_VSYNC: u32 = 4;
 /// 裏の面の数の限り。
 const MOST_BACKS: u32 = 3;
+/// Reset で測った旗の限り。
+const RESET_FLAGS: u32 = 4;
 /// D3DCREATE_PUREDEVICE。
 const PUREDEVICE: u32 = 0x10;
 /// D3DCREATE_SOFTWARE_VERTEXPROCESSING。
@@ -27,8 +29,10 @@ const MIXED: u32 = 0x80;
 /// 何を作るための検査か。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Purpose {
-    /// 装置 (CreateDevice と Reset)。
+    /// 新しい装置 (CreateDevice)。
     Device,
+    /// 作り直し (Reset)。旗と更新の速さと間隔を見ない。
+    Reset,
     /// 追加のスワップチェーン。間隔と自動の深度の面を見ない。
     Chain,
 }
@@ -82,14 +86,18 @@ pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict,
     if purpose == Purpose::Chain && (flags > 1 || refresh != 0 || interval > 1) {
         return Err(D3d8Case::PresentFlip);
     }
-    let still = purpose == Purpose::Chain || (refresh, interval) == (0, 0);
-    if format == 0 || flags > 1 || !still {
+    let odd = match purpose {
+        Purpose::Device => flags > 1 || refresh != 0 || interval != 0,
+        Purpose::Reset if flags > RESET_FLAGS => return Err(D3d8Case::PresentFlip),
+        Purpose::Reset | Purpose::Chain => false,
+    };
+    if format == 0 || odd {
         return Ok(Verdict::Refused);
     }
     let Some(count) = settled_count(asked, swap) else {
         return Ok(Verdict::Corrected(asked));
     };
-    let made = Frame { width, height, format, count, samples: count_of_samples, swap, window, depth: (depth != 0 && purpose == Purpose::Device).then_some(depth_format) };
+    let made = Frame { width, height, format, count, samples: count_of_samples, swap, window, depth: (depth != 0 && purpose != Purpose::Chain).then_some(depth_format) };
     let sampled = count_of_samples == 0 || (swap == DISCARD && samples(1, format, true, count_of_samples).ok_or(D3d8Case::SurfaceShape)? == Answer::Ok);
     let fits = (asked == count || (asked, count) == (0, 1)) && matches!(format, 21 | 22) && matches!(made.depth, None | Some(70 | 75 | 77 | 80));
     Ok(if sampled && fits { Verdict::Accepted(made) } else { Verdict::Corrected(count) })

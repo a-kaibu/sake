@@ -18,7 +18,7 @@ use crate::win::ctx::Ctx;
 /// - 拒む: IDirect3DDevice8 でないか、256 からの番号なら `End`
 /// - 後: 状態を据えて D3D_OK。読めない番号は何も変えない @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 状態を据える途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
@@ -76,7 +76,7 @@ fn stage_key(api: &'static str, stage: u32, state: u32) -> Result<Key, End> {
 /// - 拒む: IDirect3DDevice8 でないか、段か状態の番号が数を越えれば `End`
 /// - 後: 状態を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 状態を据える途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]

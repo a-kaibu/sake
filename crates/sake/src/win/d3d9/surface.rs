@@ -93,7 +93,7 @@ pub(super) fn create_offscreen_plain_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this,
         return Err(unsupported(API, D3d9Case::PlainSurface));
     }
     let shape = Shape { format, usage: 0, pool, width, height };
-    let base = super::needs::allocate_resource(ctx, shape.bytes()?)?;
+    let base = ctx.surface_memory(shape.bytes()?)?;
     let image = Image::new(shape, Pixels::Guest(base));
     let made = new_child(ctx, API, this, Kind::Surface(Surface::Own { device: this, image }))?;
     put_words(ctx, API, out, &[made])?;

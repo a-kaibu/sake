@@ -41,7 +41,7 @@ pub(super) const fn is_transform(state: u32) -> bool {
 /// - 拒む: IDirect3DDevice8 でない、変換でない番号、読めない行列なら `End`
 /// - 後: 行列を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
@@ -62,7 +62,7 @@ pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, matrix): 
 /// - 拒む: IDirect3DDevice8 でない、変換でない番号、読めない行列なら `End`
 /// - 後: 渡した行列と今の行列の積を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
@@ -137,7 +137,7 @@ fn give_value(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: Ke
 /// - 拒む: IDirect3DDevice8 でないか、読めない材質なら `End`
 /// - 後: 材質を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
@@ -170,7 +170,7 @@ pub(super) fn get_material(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32))
 /// - 拒む: IDirect3DDevice8 でないか、読めない光なら `End`
 /// - 後: 光を据えて D3D_OK。初めて据えた光は消えている @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
@@ -206,7 +206,7 @@ pub(super) fn get_light(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (u32, u
 /// - 拒む: IDirect3DDevice8 でなければ `End`
 /// - 後: 光を点けるか消して D3D_OK。据えていない光は既定の光になる @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 灯りを作った後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
@@ -240,7 +240,7 @@ pub(super) fn get_light_enable(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): 
 /// - 拒む: IDirect3DDevice8 でない、測っていない番号、読めない面なら `End`
 /// - 後: 切り取りの面を据えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
@@ -280,7 +280,7 @@ pub(super) fn get_clip_plane(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out): (u
 /// - 拒む: IDirect3DDevice8 でないか、読めない引数なら `End`
 /// - 後: 二つの語を覚えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
@@ -330,7 +330,7 @@ pub(super) fn settled_view(words: [u32; 6], size: (u32, u32)) -> Option<[u32; 6]
 /// - 拒む: IDirect3DDevice8 でないか、読めないビューポートなら `End`
 /// - 後: ビューポートを据えて D3D_OK。描く先の外へ出れば何も変えず INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
@@ -367,7 +367,7 @@ pub(super) fn get_viewport(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u32))
 /// - 拒む: IDirect3DDevice8 でないか、読めないパレットなら `End`
 /// - 後: パレットを覚えて D3D_OK @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
@@ -402,7 +402,7 @@ pub(super) fn get_palette_entries(ctx: &mut Ctx<'_, '_, D3d8>, (this, index, out
 /// - 拒む: IDirect3DDevice8 でなければ `End`
 /// - 後: 番号を据えて D3D_OK (パレットを据えていない番号も) @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 状態を据える途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]

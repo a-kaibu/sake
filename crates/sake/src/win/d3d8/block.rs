@@ -30,7 +30,7 @@ pub(super) struct Block {
     /// 覆う状態。
     scope: Scope,
     /// 覚えた値。
-    values: Values,
+    pub(super) values: Values,
 }
 
 /// `used` に無い、`first` から `step` ずつの最も小さい番号。
@@ -50,11 +50,11 @@ pub(super) fn lowest_free<T>(used: &BTreeMap<u32, T>, first: u32, step: u32) -> 
 }
 
 impl Block {
-/// 状態 `state` の今の値で覚え直した値。
-///
-/// # 契約
-/// - 後: 記録した塊なら覚えている番号の、種類の塊なら種類の覆う据えた番号の、今の値 @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Self, &State) -> Values)]
+    /// 状態 `state` の今の値で覚え直した値。
+    ///
+    /// # 契約
+    /// - 後: 記録した塊なら覚えている番号の、種類の塊なら種類の覆う据えた番号の、今の値 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, &State) -> Values)]
     fn captured(&self, state: &State) -> Values {
         let mut values = Values::new();
         match self.scope {
@@ -76,11 +76,11 @@ impl Block {
         values
     }
 
-/// 塊を当てると据える値。`now` は装置の今の値。
-///
-/// # 契約
-/// - 後: 覚えた値と、種類の塊が覆うが作ったときには据えていなかった番号の初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&Self, &Values) -> Values)]
+    /// 塊を当てると据える値。`now` は装置の今の値。
+    ///
+    /// # 契約
+    /// - 後: 覚えた値と、種類の塊が覆うが作ったときには据えていなかった番号の初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, &Values) -> Values)]
     fn applied(&self, now: &Values) -> Values {
         let mut values = self.values.clone();
         if let Scope::Kind(kind) = self.scope {

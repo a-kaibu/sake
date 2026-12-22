@@ -2652,6 +2652,7 @@ golden = true
 [[guest]]
 name = "d3d8reset"
 about = "Direct3D 8 の Reset の後の状態と、形の違うテクスチャの UpdateTexture を使うゲスト (`guest/d3d8reset.c`)。"
+golden = true
 
 [[guest]]
 name = "d3d8state"

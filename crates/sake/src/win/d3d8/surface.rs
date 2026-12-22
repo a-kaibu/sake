@@ -4,7 +4,7 @@
 //! 一緒に頼めない。Lock できる深度の面は D3DFMT_D16_LOCKABLE だけ。
 
 use super::adapter::{creatable, samples};
-use super::image::{Image, Lock, POOL_DEFAULT, POOL_SYSTEMMEM, Place, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, lock_image, packing, put_words, shown_size, unlock_image};
+use super::image::{Image, Lock, POOL_DEFAULT, POOL_SYSTEMMEM, Place, Shape, Spot, USAGE_DEPTHSTENCIL, USAGE_RENDERTARGET, lock_spot, packing, put_words, shown_size, unlock_spot};
 use super::object::{Kind, new_object};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use crate::end::End;
@@ -61,7 +61,7 @@ fn refuse(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, out: u32) -> Result<Re
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, Shape) -> Result<Image, End>)]
 fn guest_image(ctx: &mut Ctx<'_, '_, D3d8>, shape: Shape) -> Result<Image, End> {
-    let base = super::needs::guest_bytes(ctx, shape.bytes()?)?;
+    let base = ctx.surface_memory(shape.bytes()?)?;
     Ok(Image::new(shape, Place::Guest(base)))
 }
 
@@ -194,7 +194,7 @@ pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u3
 ///
 /// # 契約
 /// - 拒む: 面でない、読めない引数、書けない出力先なら `End`
-/// - 後: [`lock_image`] の答え @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
+/// - 後: [`lock_spot`] の答え @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -202,14 +202,14 @@ pub(super) fn get_volume_desc(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u3
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out, part, flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface8::LockRect";
-    Ok(Reply::Return(lock_image(ctx, API, Lock { spot: Spot::Object(this), out, part, flags })?))
+    Ok(Reply::Return(lock_spot(ctx, API, Lock { spot: Spot::Object(this), out, part, flags })?))
 }
 
 /// IDirect3DSurface8::UnlockRect — 立体の段の UnlockBox も同じ。
 ///
 /// # 契約
 /// - 拒む: 面でなければ `End`
-/// - 後: [`unlock_image`] の答え @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
+/// - 後: [`unlock_spot`] の答え @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -217,5 +217,5 @@ pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, out, part, flags)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn unlock_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "IDirect3DSurface8::UnlockRect";
-    Ok(Reply::Return(unlock_image(ctx.dll_mut(), API, Spot::Object(this))?))
+    Ok(Reply::Return(unlock_spot(ctx.dll_mut(), API, Spot::Object(this))?))
 }

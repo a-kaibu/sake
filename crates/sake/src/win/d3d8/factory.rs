@@ -1,6 +1,6 @@
 //! d3d8.dll の関数 (Direct3DCreate8) と、IDirect3D8 のアダプターへの問いの方法。答えは [`super::adapter`] の表。
 
-use super::adapter::{DISPLAY_MODE, IDENTIFIER, adapter_caps, depth_match, device_format, device_type, identifier, mode, mode_count, samples};
+use super::adapter::{DISPLAY_MODE, IDENTIFIER, IDENTIFIERS, adapter_caps, depth_match, device_format, device_type, mode, mode_count, samples};
 use super::image::put_words;
 use super::object::{Kind, new_object};
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -11,7 +11,8 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::D3d8Case;
 use crate::win::ctx::Ctx;
-use crate::win::d3d::Answer;
+use crate::win::d3d::{Answer, identified};
+use crate::win::error::WinError;
 use crate::win::user32::monitors::PRIMARY;
 
 /// 実装している d3d8 の関数。
@@ -34,13 +35,16 @@ pub(super) const fn accepts(version: u32) -> bool {
 ///
 /// # 契約
 /// - 拒む: 尽きた資源なら `End`
-/// - 後: 受ける版なら参照 1 の新しい IDirect3D8、他は NULL。最後のエラーは変わらない @test(sake::guests d3d8caps::the_default_host_matches_windows)
+/// - 後: 受ける版なら参照 1 の新しい IDirect3D8、他は NULL。最後のエラーはプロセスの初めの呼び出しで 0 になり、後は変わらない @test(sake::guests d3d8caps::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作る途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]
 fn direct3d_create8(ctx: &mut Ctx<'_, '_, D3d8>, (version,): (u32,)) -> Result<Reply, End> {
+    if !std::mem::replace(&mut ctx.dll_mut().created, true) {
+        ctx.set_last_error(WinError::SUCCESS)?;
+    }
     if !accepts(version) {
         return Ok(Reply::Return(0));
     }
@@ -109,7 +113,7 @@ pub(super) fn get_adapter_count(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) ->
 pub(super) fn get_adapter_identifier(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter, flags, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3D8::GetAdapterIdentifier";
     ctx.dll().factory(API, this)?;
-    let known = if adapter == 0 { identifier(flags) } else { None };
+    let known = if adapter == 0 { identified(&IDENTIFIERS, flags) } else { None };
     let (bytes, answer) = known.map_or(([0; IDENTIFIER], INVALIDCALL), |bytes| (bytes, D3D_OK));
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(API, D3d8Case::UnwritableOut)?;
     Ok(Reply::Return(answer))

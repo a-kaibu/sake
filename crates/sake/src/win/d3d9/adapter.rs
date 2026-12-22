@@ -168,18 +168,6 @@ pub(super) fn samples(kind: u32, format: u32, windowed: bool, count: u32) -> Opt
     answers.get(crate::guest::host_len(count)).copied()
 }
 
-/// 旗 `flags` の D3DADAPTER_IDENTIFIER9 の全てのバイト。文字列の後ろは 0。
-///
-/// # 契約
-/// - 拒む: 受けない旗なら `None`
-/// - 後: 512 バイトの Driver と Description、32 バイトの DeviceName、DriverVersion から後ろの語 @test(sake::guests d3d9caps::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 旗はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<[u8; _]>)]
-pub(super) fn identifier(flags: u32) -> Option<[u8; IDENTIFIER]> {
-    IDENTIFIERS.iter().find(|known| known.flags == flags)?.bytes()
-}
-
 /// CheckDeviceFormatConversion の答え。
 ///
 /// # 契約

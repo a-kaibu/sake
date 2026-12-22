@@ -35,11 +35,11 @@ const IID_RESOURCE: Guid = [0x1B36_BB7B, 0x410A_09B7, 0x147D_45B4, 0x3FB3_D730];
 const IID_BASE_TEXTURE: Guid = [0xB421_1CFA, 0x4A9F_51B9, 0x99DB_78AB, 0x8E67_BBB2];
 
 impl Kind {
-/// この種類が QueryInterface で渡すインターフェイスの、IUnknown の他の番号。
-///
-/// # 契約
-/// - 後: 自分のインターフェイスと、親のインターフェイス @test(sake::guests d3d8caps::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_kind_identities)
-#[flux_rs::spec(fn(&Self) -> &[Guid])]
+    /// この種類が QueryInterface で渡すインターフェイスの、IUnknown の他の番号。
+    ///
+    /// # 契約
+    /// - 後: 自分のインターフェイスと、親のインターフェイス @test(sake::guests d3d8caps::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_kind_identities)
+    #[flux_rs::spec(fn(&Self) -> &[Guid])]
     pub(super) const fn identities(&self) -> &'static [Guid] {
         match self {
             Kind::Factory => &[[0x1DD9_E8DA, 0x4D40_1C77, 0xFE98_CFB0, 0x1295_FFFD]],
@@ -238,7 +238,7 @@ pub(super) fn get_priority(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) -> Resu
 /// - 拒む: オブジェクトでない、インターフェイスを持たせる旗、読めない引数なら `End`
 /// - 後: 番号の値を写して D3D_OK。大きさ 0 は空の値にして E_OUTOFMEMORY @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
@@ -289,7 +289,7 @@ pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, D3d8>, (this, key, data, si
 /// - 拒む: オブジェクトでないか、読めない引数なら `End`
 /// - 後: 番号の値を消して D3D_OK。無い番号は D3DERR_NOTFOUND @test(sake::guests d3d8init::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 領域を空ける途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]

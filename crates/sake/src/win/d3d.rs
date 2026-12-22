@@ -2,8 +2,6 @@
 //!
 //! どちらの DLL も CI の Windows の同じ描画装置 (Microsoft Basic Render Driver) で測った。答えの表は DLL ごとに持つ。UpdateTexture が写す所の記録も同じ。
 
-use crate::win::geom::Rect;
-
 /// S_OK。
 pub(in crate::win) const D3D_OK: u32 = 0;
 /// D3DERR_INVALIDCALL。
@@ -16,6 +14,11 @@ pub(in crate::win) const NOTAVAILABLE: u32 = 0x8876_086A;
 pub(in crate::win) const NOTFOUND: u32 = 0x8876_0866;
 /// D3DOK_NOAUTOGEN。
 const NOAUTOGEN: u32 = 0x0876_086F;
+
+/// 1.0 のビット。
+const ONE: u32 = 0x3F80_0000;
+/// 単位行列 (D3DMATRIX)。
+pub(in crate::win) const IDENTITY: [u32; 16] = [ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE];
 
 /// 検査の答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,7 +77,7 @@ impl<const TEXTS: usize> Identifier<TEXTS> {
     /// - 後: 512 バイトごとの文字列と、終わりに詰めた DriverVersion から後ろの語 @test(sake::guests d3d9caps::the_default_host_matches_windows) @test(sake::guests d3d8caps::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない (表の行を並べるだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<[u8; BYTES]>)]
+    #[flux_rs::spec(fn(&Self) -> Option<[u8; _]>)]
     pub(in crate::win) fn bytes<const BYTES: usize>(&self) -> Option<[u8; BYTES]> {
         let mut bytes = [0; BYTES];
         for (field, text) in bytes.chunks_mut(512).zip(&self.texts) {
@@ -88,28 +91,40 @@ impl<const TEXTS: usize> Identifier<TEXTS> {
     }
 }
 
+/// 表 `known` の、旗 `flags` の識別の全てのバイト。
+///
+/// # 契約
+/// - 拒む: 受けない旗か、`BYTES` に収まらない行なら `None`
+/// - 後: [`Identifier::bytes`] @test(sake::guests d3d9caps::the_default_host_matches_windows) @test(sake::guests d3d8caps::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[Identifier<TEXTS>], u32) -> Option<[u8; _]>)]
+pub(in crate::win) fn identified<const TEXTS: usize, const BYTES: usize>(known: &[Identifier<TEXTS>], flags: u32) -> Option<[u8; BYTES]> {
+    known.iter().find(|identifier| identifier.flags == flags)?.bytes()
+}
+
 /// 別々に覚える矩形の数の限り。
 const PARTS: usize = 6;
 
-/// SYSTEMMEM のテクスチャの、書き換えた所。
+/// SYSTEMMEM のテクスチャの、書き換えた所。`P` は矩形か、立体の範囲。
 ///
 /// 実機: 作ったばかりのテクスチャは全体が書き換えた所。書くための Lock はその矩形を、AddDirtyRect は渡した矩形を足す。矩形は
 /// 六つまで別々に覚え、七つ目からは全体を書き換えた所にする。UpdateTexture は書き換えた所だけを写して記録を空にする。
-#[derive(Clone, Debug, Default)]
-pub(in crate::win) struct Dirty {
-    /// 足した矩形。
-    parts: Vec<Rect<u32>>,
+#[derive(Clone, Debug)]
+pub(in crate::win) struct Dirty<P> {
+    /// 足した範囲。
+    parts: Vec<P>,
 }
 
-impl Dirty {
+impl<P> Dirty<P> {
     /// 矩形 `part` だけを書き換えた記録。
     ///
     /// # 契約
     /// - 後: `part` だけを持つ記録 @test(added_rectangles_cover_their_union_until_there_are_too_many)
     ///
     /// 篩型で絞らない: 矩形はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(Rect<u32>) -> Self)]
-    pub(in crate::win) fn all(part: Rect<u32>) -> Self {
+    #[flux_rs::spec(fn(P) -> Self)]
+    pub(in crate::win) fn all(part: P) -> Self {
         Dirty { parts: vec![part] }
     }
 
@@ -121,8 +136,8 @@ impl Dirty {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 座標はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, Rect<u32>, Rect<u32>))]
-    pub(in crate::win) fn add(&mut self, bounds: Rect<u32>, part: Rect<u32>) {
+    #[flux_rs::spec(fn(&mut Self, P, P))]
+    pub(in crate::win) fn add(&mut self, bounds: P, part: P) {
         if self.parts.len() < PARTS {
             self.parts.push(part);
         } else {
@@ -131,21 +146,34 @@ impl Dirty {
         }
     }
 
+    /// 記録を空にする。
+    ///
+    /// # 契約
+    /// - 後: 書き換えた所は無い @test(added_rectangles_cover_their_union_until_there_are_too_many)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数を受け取らない (捨てるだけ)
+    #[flux_rs::spec(fn(&mut Self))]
+    pub(in crate::win) fn clear(&mut self) {
+        self.parts.clear();
+    }
+
     /// 書き換えた所の矩形。
     ///
     /// # 契約
     /// - 後: 足した順の矩形 @test(added_rectangles_cover_their_union_until_there_are_too_many)
     ///
     /// 篩型で絞らない: 座標はどの値でも (返すだけ)
-    #[flux_rs::spec(fn(Self) -> Vec<Rect<u32>>)]
-    pub(in crate::win) fn into_parts(self) -> Vec<Rect<u32>> {
+    #[flux_rs::spec(fn(Self) -> Vec<P>)]
+    pub(in crate::win) fn into_parts(self) -> Vec<P> {
         self.parts
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Dirty, PARTS, Rect};
+    use super::{Dirty, PARTS};
+    use crate::win::geom::Rect;
 
     /// 六つまでは足した矩形の画素の和、七つ目からは全体。
     #[test]
@@ -165,5 +193,7 @@ mod tests {
                 }
             }
         }
+        dirty.clear();
+        assert!(dirty.into_parts().is_empty());
     }
 }

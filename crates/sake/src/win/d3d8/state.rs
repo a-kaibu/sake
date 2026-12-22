@@ -10,6 +10,7 @@ use super::object::{pin, unpin};
 use crate::end::End;
 use crate::guest::host_len;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::IDENTITY;
 
 include!(concat!(env!("OUT_DIR"), "/d3d8_state.rs"));
 
@@ -26,8 +27,6 @@ pub(super) const STREAMS: u32 = 16;
 /// 記されていない番号の初めの値 (実機の中で埋めたままの語)。
 const UNDOCUMENTED: u32 = 0xBAAD_CAFE;
 
-/// 単位行列。
-const IDENTITY: [u32; 16] = [ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE];
 /// 16 語の 0。
 const ZEROS: [u32; 17] = [0; 17];
 /// 据えていないパレットの番号。
@@ -71,14 +70,25 @@ pub(super) enum Key {
 }
 
 impl Key {
-/// 初めの値。
-///
-/// # 契約
-/// - 拒む: 初めの無い状態 (ビューポート・光) と、読めない描画の状態なら `None`
-/// - 後: 実機の初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Self) -> Option<&[u32]>)]
+    /// 値が Reset の後も残るか。
+    ///
+    /// # 契約
+    /// - 後: 切り取りの面と画素シェーダーの定数なら真 @test(sake::guests d3d8reset::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (全ての番号で定まる)
+    #[flux_rs::spec(fn(Self) -> bool)]
+    pub(super) const fn survives(self) -> bool {
+        matches!(self, Key::Plane(_) | Key::PixelConstant(_))
+    }
+
+    /// 初めの値。
+    ///
+    /// # 契約
+    /// - 拒む: 初めの無い状態 (ビューポート・光) と、読めない描画の状態なら `None`
+    /// - 後: 実機の初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(Self) -> Option<&[u32]>)]
     pub(super) fn initial(self) -> Option<&'static [u32]> {
         match self {
             Key::Render(state) => RENDER.get(host_len(state))?.as_ref().map(<[u32; 1]>::as_slice),
@@ -93,13 +103,13 @@ impl Key {
         }
     }
 
-/// 塊の種類 `kind` (D3DSTATEBLOCKTYPE) が覚えて戻す状態か。
-///
-/// # 契約
-/// - 後: 全て (1) は全ての状態、画素 (2) は画素の描画の状態と段の状態と画素シェーダー、頂点 (3) は頂点の描画の状態と段の状態と光と頂点シェーダー。実機の記されていない番号と戻さない番号は偽 @test(sake::guests d3d8state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Self, u32) -> bool)]
+    /// 塊の種類 `kind` (D3DSTATEBLOCKTYPE) が覚えて戻す状態か。
+    ///
+    /// # 契約
+    /// - 後: 全て (1) は全ての状態、画素 (2) は画素の描画の状態と段の状態と画素シェーダー、頂点 (3) は頂点の描画の状態と段の状態と光と頂点シェーダー。実機の記されていない番号と戻さない番号は偽 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(Self, u32) -> bool)]
     pub(super) fn covered(self, kind: u32) -> bool {
         let kept = |lists: &'static [&'static [u32]], state: u32| host_len(kind).checked_sub(1).and_then(|at| lists.get(at)).is_none_or(|list| list.contains(&state));
         match self {
@@ -111,25 +121,25 @@ impl Key {
         }
     }
 
-/// 初めの値のある、記された状態か。
-///
-/// # 契約
-/// - 後: 読めて、実機の中で埋めたままの語でなければ真 @test(sake::guests d3d8state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(Self) -> bool)]
+    /// 初めの値のある、記された状態か。
+    ///
+    /// # 契約
+    /// - 後: 読めて、実機の中で埋めたままの語でなければ真 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(Self) -> bool)]
     fn documented(self) -> bool {
         self.initial().is_some_and(|words| *words != [UNDOCUMENTED])
     }
 
-/// 値 `words` の持つオブジェクト。
-///
-/// # 契約
-/// - 拒む: オブジェクトを持つ状態でないか、NULL なら `None`
-/// - 後: 初めの語 @test(sake::guests d3d8state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (覚えるだけ)
-#[flux_rs::spec(fn(Self, &[u32]) -> Option<u32>)]
+    /// 値 `words` の持つオブジェクト。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトを持つ状態でないか、NULL なら `None`
+    /// - 後: 初めの語 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(Self, &[u32]) -> Option<u32>)]
     pub(super) fn held(self, words: &[u32]) -> Option<u32> {
         match self {
             Key::Texture(_) | Key::Stream(_) | Key::Indices => words.first().copied().filter(|object| *object != 0),
@@ -151,36 +161,36 @@ pub(super) struct State {
 }
 
 impl State {
-/// 今の値。
-///
-/// # 契約
-/// - 拒む: 初めの無い状態を据えていなければ `None`
-/// - 後: 据えた値か、初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Self, Key) -> Option<&[u32]>)]
+    /// 今の値。
+    ///
+    /// # 契約
+    /// - 拒む: 初めの無い状態を据えていなければ `None`
+    /// - 後: 据えた値か、初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, Key) -> Option<&[u32]>)]
     pub(super) fn value(&self, key: Key) -> Option<&[u32]> {
         self.values.get(&key).map(Vec::as_slice).or_else(|| key.initial())
     }
 
-/// 今の値の `at` 番目の語。
-///
-/// # 契約
-/// - 拒む: 値が無いか、語が無ければ 0
-/// - 後: 今の語 @test(sake::guests d3d8state::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Self, Key, usize) -> u32)]
+    /// 今の値の `at` 番目の語。
+    ///
+    /// # 契約
+    /// - 拒む: 値が無いか、語が無ければ 0
+    /// - 後: 今の語 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, Key, usize) -> u32)]
     pub(super) fn word(&self, key: Key, at: usize) -> u32 {
         self.value(key).and_then(|words| words.get(at)).copied().unwrap_or(0)
     }
 
-/// 値 `words` を置く表。
-///
-/// # 契約
-/// - 後: 塊を記録していればその塊、いなければ装置の値 @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: self
-#[flux_rs::spec(fn(&mut Self) -> &mut Values)]
+    /// 値 `words` を置く表。
+    ///
+    /// # 契約
+    /// - 後: 塊を記録していればその塊、いなければ装置の値 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    /// - 変える: self
+    #[flux_rs::spec(fn(&mut Self) -> &mut Values)]
     fn open(&mut self) -> &mut Values {
         match self.recording {
             Some(ref mut values) => values,

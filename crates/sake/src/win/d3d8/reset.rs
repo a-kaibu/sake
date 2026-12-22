@@ -8,7 +8,7 @@ use super::device::equip;
 use super::image::{POOL_DEFAULT, get_words};
 use super::object::{Kind, unpin};
 use super::settle::{Frame, PRESENT, Purpose, Verdict, settle};
-use super::state::release_values;
+use super::state::{Values, release_values};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use crate::end::End;
 use crate::win::Reply;
@@ -60,23 +60,28 @@ fn volatile(kind: &Kind) -> bool {
 /// - 失敗: 変えうる ctx — 途中まで外して止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<(), End>)]
-fn strip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<Values, End>)]
+fn strip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<Values, End> {
     let device = ctx.dll_mut().device_mut(api, this)?;
+    let blocks = std::mem::take(&mut device.blocks);
     let state = std::mem::take(&mut device.state);
     let Chain { backs, .. } = std::mem::take(&mut device.chain);
     let (target, depth, auto_depth) = (std::mem::take(&mut device.target), device.depth.take(), device.auto_depth.take());
-    release_values(ctx, api, state.values.into_iter().chain(state.recording.into_iter().flatten()))?;
+    let (kept, dropped): (Values, Values) = state.values.into_iter().partition(|(key, _)| key.survives());
+    release_values(ctx, api, dropped.into_iter().chain(state.recording.into_iter().flatten()))?;
+    for block in blocks.into_values() {
+        release_values(ctx, api, block.values)?;
+    }
     for surface in backs.into_iter().chain([target]).chain(depth).chain(auto_depth) {
         unpin(ctx, api, surface)?;
     }
-    Ok(())
+    Ok(kept)
 }
 
 /// 頼み `frame` の Reset の前に、アプリの持つ物を確かめる。
 ///
 /// # 契約
-/// - 拒む: 装置でないか、裏の面・深度の面・スワップチェーン (実機の中が壊れる) か状態の塊を持っていれば `api` の `End`
+/// - 拒む: 装置でないか、裏の面・深度の面・スワップチェーン (実機の中が壊れる) を持っていれば `api` の `End`
 /// - 後: DEFAULT の物を持っていれば真 @test(sake::guests d3d8init::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
@@ -84,9 +89,6 @@ fn strip(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<()
 #[flux_rs::spec(fn(&D3d8, &str, u32) -> Result<bool, End>)]
 fn held(d3d: &D3d8, api: &'static str, this: u32) -> Result<bool, End> {
     let device = d3d.device(api, this)?;
-    if !device.blocks.is_empty() {
-        return Err(unsupported(api, D3d8Case::BlockReset));
-    }
     for surface in device.chain.backs.iter().copied().chain(device.auto_depth) {
         if d3d.object(api, surface)?.is_held() {
             return Err(unsupported(api, D3d8Case::HeldBackBuffer));
@@ -108,7 +110,7 @@ fn held(d3d: &D3d8, api: &'static str, this: u32) -> Result<bool, End> {
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&D3d8, &str, u32, [u32; PRESENT]) -> Result<Result<Frame, u32>, End>)]
 fn decide(d3d: &D3d8, api: &'static str, this: u32, words: [u32; PRESENT]) -> Result<Result<Frame, u32>, End> {
-    match settle(words, Purpose::Device).map_err(|case| unsupported(api, case))? {
+    match settle(words, Purpose::Reset).map_err(|case| unsupported(api, case))? {
         Verdict::Refused | Verdict::Corrected(_) => Ok(Err(INVALIDCALL)),
         Verdict::Accepted(frame) => Ok(if held(d3d, api, this)? { Err(DEVICELOST) } else { Ok(frame) }),
     }
@@ -117,8 +119,8 @@ fn decide(d3d: &D3d8, api: &'static str, this: u32, words: [u32; PRESENT]) -> Re
 /// IDirect3DDevice8::Reset。
 ///
 /// # 契約
-/// - 拒む: IDirect3DDevice8 でない、測っていない頼み、裏の面・スワップチェーン・状態の塊を持ったまま、窓が無い、尽きた資源、読めない引数なら `End`
-/// - 後: 面を作り直し、状態を初めの値に戻して D3D_OK。拒む頼みは INVALIDCALL、DEFAULT の資源を持っていれば D3DERR_DEVICELOST で、装置は D3DERR_DEVICENOTRESET になる @test(sake::guests d3d8init::the_default_host_matches_windows)
+/// - 拒む: IDirect3DDevice8 でない、測っていない頼み、裏の面かスワップチェーンを持ったまま、窓が無い、尽きた資源、読めない引数なら `End`
+/// - 後: 面を作り直し、[`Key::survives`] の他の状態を初めの値に戻し、状態の塊を捨てて D3D_OK。最後のエラーは変えない。拒む頼みは INVALIDCALL、DEFAULT の資源を持っていれば D3DERR_DEVICELOST で、装置は D3DERR_DEVICENOTRESET になる @test(sake::guests d3d8init::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の面を消した後で止まる
 ///
@@ -135,8 +137,8 @@ pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d8>, (this, present): (u32, u32)) ->
             return Ok(Reply::Return(answer));
         }
     };
-    strip(ctx, API, this)?;
-    equip(ctx, API, this, frame)?;
+    let kept = strip(ctx, API, this)?;
+    equip(ctx, API, this, frame, kept)?;
     put_count(ctx, API, present, frame.count)?;
     Ok(Reply::Return(D3D_OK))
 }

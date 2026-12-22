@@ -1,46 +1,12 @@
 //! d3d8 が他の DLL とプロセス全体に頼むこと。d3d8 の処理の関数が自分の状態 ([`super::D3d8`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
-use kome::Resource;
-
 use crate::end::End;
-use crate::guest::{PageLen, Va};
 use crate::win::ctx::Ctx;
-use crate::win::kernel32::vm::Origin;
 use crate::win::state;
 use crate::win::user32::Hwnd;
 
 use super::D3d8;
-
-/// 資源の中身を置く `len` バイトの領域 (中身は 0) をゲストのメモリに確保する (kernel32 の仮想メモリ)。
-///
-/// # 契約
-/// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
-/// - 後: 確保した領域の先頭 @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確保する途中で止まる
-///
-/// 篩型で絞らない: 大きさはどの値でも (確保するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, u32) -> Result<Va, End>)]
-pub(super) fn guest_bytes(ctx: &mut Ctx<'_, '_, D3d8>, len: u32) -> Result<Va, End> {
-    let pages = PageLen::covering(len).ok_or(End::Limit(Resource::BackingBytes))?;
-    let (win, env) = ctx.whole();
-    win.allocate(env, pages, Origin::Surface)?.map_err(End::Limit)
-}
-
-/// [`guest_bytes`] で確保した領域を返す。
-///
-/// # 契約
-/// - 前: `base` は [`guest_bytes`] の領域の先頭 @caller
-/// - 拒む: 返せなければ `End`
-/// - 後: 領域が無い @test(sake::guests d3d8init::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 返す途中で止まる
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, Va) -> Result<(), End>)]
-pub(super) fn free_guest_bytes(ctx: &mut Ctx<'_, '_, D3d8>, base: Va) -> Result<(), End> {
-    let (win, env) = ctx.whole();
-    win.release(env, base)
-}
 
 /// ウィンドウ `hwnd` のクライアント領域の大きさ (user32 のウィンドウの表)。
 ///
@@ -75,7 +41,7 @@ pub(super) fn shown(ctx: &Ctx<'_, '_, D3d8>, hwnd: u32) -> Option<bool> {
 /// - 拒む: ウィンドウが無ければ `End`
 /// - 後: 面は `pixels` で、ホストへの出力に足した sake::guests ddclip::the_default_host_matches_windows
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 窓へ画素を写す途中で止まる
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, u32, Vec<u8>) -> Result<(), End>)]

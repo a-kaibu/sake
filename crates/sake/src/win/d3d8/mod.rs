@@ -43,6 +43,8 @@ use super::d3d::{D3D_OK, INVALIDCALL, NOTFOUND};
 pub struct D3d8 {
     /// COM の区画の番地からオブジェクトへ。
     objects: BTreeMap<u32, object::Object>,
+    /// Direct3DCreate8 を呼んだことがあるか。初めの呼び出しだけが最後のエラーを 0 にする。
+    created: bool,
 }
 
 impl crate::win::ctx::DllState for D3d8 {

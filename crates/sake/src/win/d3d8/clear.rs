@@ -94,7 +94,7 @@ fn window(state: &State, shape: Shape) -> Rect<u32> {
 /// - 拒む: 読めなければ `api` の `End`
 /// - 後: 矩形ごとの重なり。`rects` が 0 なら `window` @test(sake::guests d3d8init::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, Rect<u32>) -> Result<Vec<Rect<u32>>, End>)]
@@ -106,7 +106,7 @@ fn read_parts(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, rects: u32, count:
     for index in 0..count {
         let at = index.checked_mul(16).and_then(|skip| rects.checked_add(skip)).ok_or(unsupported(api, D3d8Case::UnreadableArgs))?;
         let rect: Rect<i32> = abi::read_value(ctx.process(), ctx.env(), Va::new(at)).or_unsupported(api, D3d8Case::UnreadableArgs)?;
-        let edge = |at: i32| u32::try_from(at).unwrap_or(0);
+        let edge = |at: i32| at.max(0).cast_unsigned();
         parts.push(Rect { left: edge(rect.left), top: edge(rect.top), right: edge(rect.right), bottom: edge(rect.bottom) }.intersect(window));
     }
     Ok(parts)

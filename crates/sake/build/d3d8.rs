@@ -13,7 +13,7 @@
 //! - `stage S V..`: 段 S (0・1・7) の三十の状態の初めの値。段の番号そのものの 11 番 (D3DTSS_TEXCOORDINDEX) の他は、1 と 7 は同じ。
 //! - 二つ目からの `block.apply` の後の `block.kept I..` と `block.stage.kept I..`: 塊の種類 1 から 3 が戻さない番号。
 
-use crate::d3d9::{UNTOUCHED, after, caps, checks, commas, devices, display, identifiers, types};
+use crate::d3d9::{UNTOUCHED, after, caps, checks, commas, devices, display, identifiers, put_tables, types};
 use crate::emit::{Lines, debug_table, table};
 use crate::indexed::hex;
 
@@ -56,7 +56,7 @@ pub fn generate(golden: &str, init: &str) -> Result<String, String> {
     out.put(format_args!("{}", debug_table("検査した使い道と資源の種類。", "const USES", "(u32, u32)", &USES)));
     let (shown, depth, uses) = (DISPLAY.len(), DEPTHS.len(), USES.len());
     let tables: [(&str, &str, String, Vec<String>); 8] = [
-        ("旗ごとの D3DADAPTER_IDENTIFIER8。", "static IDENTIFIERS", "Identifier<2>".to_owned(), identifiers(golden, 2)?),
+        ("旗ごとの D3DADAPTER_IDENTIFIER8。", "pub(super) static IDENTIFIERS", "Identifier<2>".to_owned(), identifiers(golden, 2)?),
         ("X8R8G8B8 の表示の形の幅・高さ・更新の速さ。", "static MODES", "[u32; 3]".to_owned(), modes(golden)?),
         ("装置の種類ごとの GetDeviceCaps。", "static ADAPTER_CAPS", "Caps".to_owned(), caps(golden, CAPS)?),
         ("CheckDeviceType の、装置の種類とアダプターの形式ごとの、DISPLAY_FORMATS の順の全画面と窓の答え。", "static TYPES", format!("((u32, u32), [[Answer; 2]; {shown}])"), types(golden, shown)?),
@@ -65,12 +65,7 @@ pub fn generate(golden: &str, init: &str) -> Result<String, String> {
         ("CheckDeviceMultiSampleType の、装置の種類と形式と窓か (1) ごとの、標本の数の順の答え。", "static SAMPLES", format!("((u32, u32, u32), [Answer; {COUNTS}])"), checks(golden, "samples.0x", COUNTS)?),
         ("振る舞いの旗ごとの、HAL の D3DCAPS8 と違う語の番号と値。", "static DEVICE_CAPS", "(u32, &[(usize, u32)])".to_owned(), devices(init)?),
     ];
-    for (doc, head, ty, items) in tables {
-        if items.is_empty() {
-            return Err(format!("{doc} の行が無い"));
-        }
-        out.put(format_args!("{}", table(doc, head, &ty, &items)));
-    }
+    put_tables(&mut out, tables)?;
     Ok(out)
 }
 

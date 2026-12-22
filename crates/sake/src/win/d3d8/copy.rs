@@ -23,7 +23,7 @@ type Move = (Rect<i32>, (i32, i32));
 /// - 拒む: 読めなければ `api` の `End`
 /// - 後: 写しの並び @test(sake::guests d3d8init::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, u32) -> Result<Vec<Move>, End>)]
