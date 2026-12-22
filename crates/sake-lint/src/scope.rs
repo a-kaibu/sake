@@ -245,7 +245,7 @@ fn unit_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
         let Some(module) = unit_test_module(path, text) else { continue };
         // ファイルの中の試験のモジュールは `mod tests {` の行より後だけを見る。
         let start = if path.ends_with("/tests.rs") { 0 } else { text.lines().position(|line| line == "mod tests {").unwrap_or(0) };
-        unlisted_tests(report, listed, path, text, start, &format!("sake {module}"));
+        unlisted_tests(report, listed, path, text, start, &format!("sake {module}::"));
     }
 }
 
@@ -265,7 +265,7 @@ fn in_test_binary(repo: &Repo, binary: &str, function: &str) -> bool {
     main.contains(&wanted) || included.into_iter().any(|path| repo.text(&format!("{dir}{path}")).contains(&wanted))
 }
 
-/// 縦断シナリオの試験 (crates/sake/tests/<名前>.rs の先頭のモジュール) の `#[test]` の
+/// 縦断シナリオの試験 (crates/sake/tests/<名前>.rs の先頭のモジュール、モジュールの無いファイルではファイルの根) の `#[test]` の
 /// 関数は、どれも docs/tests.txt にある (足し忘れを CI の試験の照合より先に見つける)。
 fn scenario_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
     for (path, text) in repo.under("crates/sake/tests/", ".rs") {
@@ -273,21 +273,23 @@ fn scenario_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
         if file.contains('/') {
             continue;
         }
-        let Some(module) = text.lines().find_map(|line| line.strip_prefix("mod ").and_then(|rest| rest.strip_suffix(" {"))) else { continue };
-        unlisted_tests(report, listed, path, text, 0, &format!("sake::{file} {module}"));
+        let module = text.lines().find_map(|line| line.strip_prefix("mod ").and_then(|rest| rest.strip_suffix(" {")));
+        let prefix = module.map_or_else(|| format!("sake::{file} "), |module| format!("sake::{file} {module}::"));
+        unlisted_tests(report, listed, path, text, 0, &prefix);
     }
 }
 
-/// `text` の `start` 行目より後の `#[test]` の関数のうち、`<prefix>::<名前>` が docs/tests.txt に無いものを報告する。
+/// `text` の `start` 行目より後の `#[test]` の関数のうち、`<prefix><名前>` (prefix は binary の後の空白か `::` で終わる) が docs/tests.txt に無いものを報告する。
 fn unlisted_tests(report: &mut Report, listed: &[&str], path: &str, text: &str, start: usize, prefix: &str) {
     let lines: Vec<&str> = text.lines().collect();
     for (at, line) in lines.iter().enumerate().skip(start) {
-        if line.trim() != "#[test]" {
+        // ファイルの根の試験 (prefix が空白で終わる) は字下げの無いものだけ (字下げのものは macro が作るモジュールの中)。
+        if line.trim() != "#[test]" || (prefix.ends_with(' ') && line.starts_with(' ')) {
             continue;
         }
         let next = lines.get(at.saturating_add(1)).map_or("", |next| next.trim());
         let Some(name) = next.strip_prefix("fn ").and_then(|rest| rest.split('(').next()) else { continue };
-        let wanted = format!("{prefix}::{name}");
+        let wanted = format!("{prefix}{name}");
         if !listed.contains(&wanted.as_str()) {
             report.add(path, at.saturating_add(2), format!("試験 {wanted} が {TESTS_TXT} に無い"));
         }
@@ -403,6 +405,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.append("crates/sake/tests/atoms.rs", "#[test]\nfn new_scenario_not_listed() {}\n"),
         |repo| repo.append("crates/sake-linux/src/areas/tests.rs", "#[test]\nfn a_unit_test_not_listed() {}\n"),
         |repo| repo.append("crates/sake-linux/tests/run.rs", "#[test]\nfn an_integration_test_not_listed() {}\n"),
+        |repo| repo.append("crates/sake/tests/exportsdm.rs", "#[test]\nfn root_test_not_listed() {}\n"),
         |repo| repo.append("crates/sake/tests/window.rs", "#[test]\nfn not_listed() {}\n"),
         |repo| repo.edit("crates/sake/src/win/pixels.rs", |text| text.replace("    fn masks_from_words_take_contiguous_fields(", "    fn masks_renamed_and_not_listed(")),
         |repo| repo.edit("crates/sake/src/win/kernel32/nls/tests.rs", |text| text.replace("fn the_table_matches_the_golden(", "fn the_table_not_listed(")),

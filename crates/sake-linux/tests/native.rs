@@ -51,10 +51,11 @@ const ENVIRONMENT: [(&str, &str); 2] = [("LANG", "C"), ("LONG", "とても長い
 /// コアの上限 1 は、ファイルにもパイプの先の道具にもコアを渡さない、Linux が決めた値 (core(5))。
 const LIMITS: [&str; 3] = ["--stack=8388608:", "--core=1:", "--nofile=1024:"];
 
-/// `program` を、どの機械でも同じ条件 (上限・無作為化なし・32 ビットの名乗り) で起動する命令。
+/// `program` を、どの機械でも同じ条件 (上限・既定のシグナルの処理・無作為化なし・32 ビットの名乗り) で起動する命令。
+/// 無視するシグナルは親から引き継ぐので (後ろで動かしたシェルは SIGINT を無視する)、既定に戻す。
 fn fixed(program: &str) -> Command {
     let mut command = Command::new("/usr/bin/prlimit");
-    command.args(LIMITS).args(["/usr/bin/setarch", "i386", "-R", program]);
+    command.args(LIMITS).args(["/usr/bin/env", "--default-signal", "/usr/bin/setarch", "i386", "-R", program]);
     command
 }
 
@@ -406,6 +407,18 @@ fn signal_calls_match_linux() {
         prop_assume!(!matches!(&seen.end, Finish::Other(what) if what.contains("Handler")));
         prop_assert_eq!(seen, wanted);
     });
+}
+
+/// SIGINT を無視する親から起動しても、この機械の答えは既定の処理のもの。
+#[test]
+fn an_ignored_signal_is_not_inherited() {
+    let guest = place(linux::SIGNAL).unwrap();
+    let operation = [0u32, 2, 0, 1, 0, 0, 0, 0, 0, 8];
+    let input = guest.path.clone() + ".input";
+    std::fs::write(&input, operation.iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>()).unwrap();
+    let fixed = fixed(&guest.path);
+    let output = Command::new("/bin/sh").args(["-c", "trap '' INT; exec \"$@\"", "sh"]).arg(fixed.get_program()).args(fixed.get_args()).stdin(std::fs::File::open(input).unwrap()).output().unwrap();
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "answer 00000000\n".to_owned() + &"word 00000000\n".repeat(5));
 }
 
 /// 読み終えた入力は HUP、書く端はいつも書け、負の記述子は見ず、開いていない記述子は NVAL。
