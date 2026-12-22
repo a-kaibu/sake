@@ -935,6 +935,15 @@ about = "opengl32 の描画の文脈の関数を確かめるゲスト (`guest/wg
 golden = true
 
 [[guest]]
+name = "exportsgl"
+about = "opengl32.dll・glu32.dll が export する名前を全て書くゲスト (`guest/exportsgl.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+tests = "exports"
+
+[[guest]]
 name = "devcaps"
 about = "GetDeviceCaps の全ての番号を読むゲスト (`guest/devcaps.c`)。"
 golden = true
@@ -2447,6 +2456,21 @@ about = "W の書体の関数 (EnumFontFamiliesExW・CreateFontW・GetOutlineTex
 exit = 42
 
 [[guest]]
+name = "bigfont"
+about = "8 ビットの DIB に大きい「ＭＳ ゴシック」 (高さ 120 と 140) で書いたＷの文字列を日本語版 Windows (932) と比べるゲスト (`guest/bigfont.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
+name = "meiryow"
+about = "「メイリオ」をＷの書体の関数で数え上げ、大きい文字の寸法と名前を日本語版 Windows (932) と比べるゲスト (`guest/meiryow.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
+name = "cursorinfo"
+about = "画面のカーソルの様子を問う GetCursorInfo を、カーソルの下に自分のウィンドウがある間と無い間で日本語版 Windows (932) と比べるゲスト (`guest/cursorinfo.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
 name = "swpmenu"
 about = "メニューの行のある隠れたポップアップを SetWindowPos (HWND_NOTOPMOST、旗 0) で動かして活性にし、SW_SHOW・SetFocus で見せるゲスト (`guest/swpmenu.c`、体験版 4025)。"
 golden = true
@@ -3087,6 +3111,11 @@ about = "Direct3DCreate8 とアダプタ・表示の形・能力・形式の検�
 golden = true
 
 [[guest]]
+name = "d3d8draw"
+about = "Direct3D 8 の描く関数の答え・流れと番号のバッファの画素を使うゲスト (`guest/d3d8draw.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d8init"
 about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
 golden = true
@@ -3099,6 +3128,16 @@ golden = true
 [[guest]]
 name = "d3d8reset"
 about = "Direct3D 8 の Reset の後の状態と、形の違うテクスチャの UpdateTexture を使うゲスト (`guest/d3d8reset.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8rules"
+about = "Direct3D 8 の標本・段・混ぜ・霧・切り取りの規則を一つずつ効かせて描き、画素を読むゲスト (`guest/d3d8rules.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8scene"
+about = "Direct3D 8 の状態・テクスチャ・頂点を乱数で選んだ場面を描いて画素を読むゲスト (`guest/d3d8scene.c`)。"
 golden = true
 
 [[guest]]
@@ -3132,11 +3171,6 @@ behaviors = false
 [[guest]]
 name = "d3d9init"
 about = "Direct3D 9 の装置を作り、裏バッファ・頂点の宣言・状態の塊・テクスチャ・頂点バッファ・Clear・行列を使うゲスト (`guest/d3d9init.c`、体験版 4907)。"
-golden = true
-
-[[guest]]
-name = "d3d9perf"
-about = "d3d9.dll の計測の印 (D3DPERF_*)・DebugSetMute・シェーダーの検査 (Direct3DShaderValidatorCreate9) のゲスト (`guest/d3d9perf.c`、体験版 4907)。"
 golden = true
 
 [[guest]]
@@ -3174,6 +3208,11 @@ behaviors = false
 [[guest]]
 name = "d3d9view"
 about = "Direct3D 9 の視野・視野の中の Clear・段の数 0 の描く先のテクスチャ・参照の無くなった描く先・テクスチャの段との StretchRect のゲスト (`guest/d3d9view.c`、体験版 e155)。"
+golden = true
+
+[[guest]]
+name = "d3d9perf"
+about = "d3d9.dll の計測の印 (D3DPERF_*)・DebugSetMute・シェーダーの検査 (Direct3DShaderValidatorCreate9) のゲスト (`guest/d3d9perf.c`、体験版 4907)。"
 golden = true
 
 [[guest]]
@@ -3967,6 +4006,14 @@ about = "XInputEnable(FALSE) の後の XInput の答えと、NULL の入れ物�
 golden = true
 
 [[guest]]
+name = "exportsd3d8"
+about = "d3d8.dll が export する名前を全て書くゲスト (`guest/exportsd3d8.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
 name = "exportsxinput"
 about = "XInput の三つの版の DLL が export する名前を全て書くゲスト (`guest/exportsxinput.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -4077,15 +4124,6 @@ golden = true
 [[guest]]
 name = "exportsd2d"
 about = "d2d1.dll が export する名前を全て書くゲスト (`guest/exportsd2d.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
-golden = true
-own = true
-measured_only = true
-codepage = 1252
-tests = "exports"
-
-[[guest]]
-name = "exportsgl"
-about = "opengl32.dll・glu32.dll が export する名前を全て書くゲスト (`guest/exportsgl.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
 own = true
 measured_only = true
