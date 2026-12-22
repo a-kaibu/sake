@@ -2,6 +2,7 @@
  * 書体の実体と文字列の、端の値の答え。MS Gothic の普通の書体で確かめる。
  *
  * - gdi: 画素にした大きさが 0 に近いか、とても大きいときの GetGdiCompatibleMetrics。
+ * - edge: 寸法が設計のままになる、最も大きい小さな大きさ (二分して探す)。
  * - turned: 変換の行列を渡した GetGdiCompatibleMetrics。
  * - mode: 画素にした大きさが 1 に満たないときの GetRecommendedRenderingMode。
  * - text: 0x7FFFFFFF を超える入れ物の大きさの GetString と GetLocaleName。
@@ -20,6 +21,9 @@ typedef HRESULT(WINAPI *OUTLINEFN)(void *self, DWORD em, const unsigned short *g
 typedef HRESULT(WINAPI *DESIGNFN)(void *self, const unsigned short *glyphs, DWORD count, int *metrics, BOOL sideways);
 
 static const WCHAR GOTHIC[] = {'M', 'S', ' ', 'G', 'o', 't', 'h', 'i', 'c', 0};
+static const WCHAR ARIAL[] = {'A', 'r', 'i', 'a', 'l', 0};
+static const WCHAR WINGDINGS[] = {'W', 'i', 'n', 'g', 'd', 'i', 'n', 'g', 's', 0};
+static const WCHAR CONSOLE[] = {'C', 'a', 's', 'c', 'a', 'd', 'i', 'a', ' ', 'C', 'o', 'd', 'e', 0};
 static void *family;
 static void *font;
 static void *face;
@@ -48,6 +52,50 @@ static void gdi(DWORD em, DWORD ppd) {
         add_hex(words[i], 4);
     }
     flush();
+}
+/* 大きさ em・比 ppd の寸法が、大きさ 0 に近いときの (設計のままの) 寸法と同じか。 */
+static BOOL raw(void *of, DWORD em, DWORD ppd) {
+    unsigned short design[10], got[10];
+    DWORD i;
+    SLOT(of, 8, METRICSFN)(of, design);
+    SLOT(of, 16, GDIFN)(of, em, ppd, NULL, got);
+    for (i = 0; i < 10; i++) {
+        if (got[i] != design[i]) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+static void edge(const WCHAR *name) {
+    static const DWORD RATIOS[] = {F_ONE, 0x3fa00000u, 0x40400000u, 0x3e99999au, 0x42c80000u};
+    void *home = NULL, *of = NULL, *body = NULL;
+    DWORD index = 0, i;
+    BOOL exists = 0;
+    SLOT(collection, 5, FINDFN)(collection, name, &index, &exists);
+    SLOT(collection, 4, ATFN)(collection, index, &home);
+    SLOT(home, 5, ATFN)(home, 0, &of);
+    SLOT(of, 13, OUTFN)(of, &body);
+    for (i = 0; i < COUNT(RATIOS); i++) {
+        DWORD low = 0x20000000u, high = 0x3f000000u;
+        while (high - low > 1) {
+            DWORD middle = low + (high - low) / 2;
+            if (raw(body, middle, RATIOS[i])) {
+                low = middle;
+            } else {
+                high = middle;
+            }
+        }
+        add("edge \"");
+        add_wide(name);
+        add("\" ");
+        add_hex(RATIOS[i], 8);
+        add(" raw=");
+        add_hex(low, 8);
+        flush();
+    }
+    release(body);
+    release(of);
+    release(home);
 }
 static void turned(void) {
     /* 恒等、2 倍、横だけ 2 倍、縦だけ 2 倍、90 度の回転、縦の反転、ずらし、0、NaN、斜め、3/4 倍、一つだけ NaN か無限大、
@@ -194,6 +242,10 @@ void entry(void) {
         gdi(LARGE[i], F_ONE);
         gdi(LARGE[i], LARGE[i]);
     }
+    edge(GOTHIC);
+    edge(ARIAL);
+    edge(WINGDINGS);
+    edge(CONSOLE);
     turned();
     copied(6, 0, 0x7fffffffu);
     copied(6, 0, 0x80000000u);
