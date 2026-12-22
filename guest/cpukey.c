@@ -17,6 +17,10 @@ IMPORT LSTATUS WINAPI RegDeleteKeyW(HKEY key, const WCHAR16 *name);
 IMPORT LSTATUS WINAPI RegQueryValueExW(HKEY key, const WCHAR16 *name, DWORD *reserved, DWORD *type, unsigned char *data, DWORD *size);
 IMPORT LSTATUS WINAPI RegCloseKey(HKEY key);
 
+IMPORT BOOL WINAPI QueryPerformanceFrequency(unsigned long long *rate);
+IMPORT BOOL WINAPI QueryPerformanceCounter(unsigned long long *count);
+IMPORT void WINAPI Sleep(DWORD ms);
+
 #define MARK 1234u
 #define KEY_QUERY_VALUE 1u
 #define KEY_WOW64_64KEY 0x100u
@@ -85,6 +89,37 @@ static void same(HKEY key, const char *label, const WCHAR16 *name, const char *n
     line("  agrees", (DWORD)agrees);
 }
 
+/* RDTSC の刻みの数。 */
+static unsigned long long stamp(void) {
+    DWORD low, high;
+    __asm__ volatile("rdtsc" : "=a"(low), "=d"(high));
+    return ((unsigned long long)high << 32) | low;
+}
+
+/* 100 ミリ秒の間の RDTSC の刻みの速さが、~MHz の値の 9 割から 11 割か。 */
+static void speed(HKEY key) {
+    unsigned long long rate, start, now;
+    unsigned long long first, ticks;
+    DWORD value = 0, type = 0x55u, size = sizeof value, tenths, measured;
+    SetLastError(MARK);
+    line("speed", RegQueryValueExW(key, L"~MHz", NULL, &type, (unsigned char *)&value, &size));
+    line("  error", GetLastError());
+    line("  type", type);
+    line("  size", size);
+    QueryPerformanceFrequency(&rate);
+    tenths = (DWORD)rate / 10u;
+    QueryPerformanceCounter(&start);
+    first = stamp();
+    do {
+        Sleep(10);
+        QueryPerformanceCounter(&now);
+    } while ((DWORD)(now - start) < tenths);
+    ticks = stamp() - first;
+    /* 刻みの数を、過ぎた時間の 100 万分の 1 秒の数で割る。どちらも 1024 分の 1 にして 32 ビットに収める。 */
+    measured = (DWORD)(ticks >> 10) / ((DWORD)(now - start) / ((DWORD)rate / 1000000u) / 1024u);
+    line("  near", measured > value / 10u * 9u && measured < value / 10u * 11u);
+}
+
 static void check(HKEY key) {
     DWORD regs[4];
     char text[49];
@@ -110,6 +145,7 @@ static void check(HKEY key) {
     } else {
         same(key, "name", L"ProcessorNameString", NULL);
     }
+    speed(key);
     line("close", RegCloseKey(key));
 }
 

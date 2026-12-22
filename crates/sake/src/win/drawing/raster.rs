@@ -248,7 +248,7 @@ impl<'a> Source<'a> {
             Shade::Texture { sheet, dye } => {
                 let texture = sheet.texture();
                 let [across, down] = triangle.coordinates([texture.width, texture.height]);
-                let columns = Columns::of(host_range(triangle.columns(i64::from(width))), width, |x| texture.column(across.column(x)?));
+                let columns = Columns::of(host_range(triangle.outline().columns(i64::from(width))), width, |x| texture.column(across.column(x)?));
                 let dye = if texture.alpha { *dye } else { dye.opaque() };
                 Source::Texture { texture, dye, across, down, columns }
             }
@@ -414,11 +414,11 @@ impl Canvas<'_> {
             (Source::Texture { .. } | Source::Diffuse(_) | Source::Flat(_), _) => None,
         };
         let within = |range: std::ops::Range<i64>, low: u32, high: u32| host_range(range.start.max(i64::from(low))..range.end.min(i64::from(high)));
-        let rows = within(triangle.rows(i64::from(self.height)), clip.top, clip.bottom);
+        let rows = within(triangle.outline().rows(i64::from(self.height)), clip.top, clip.bottom);
         let stride = host_len(u32::from(self.width));
         let lines = self.pixels.chunks_mut(stride.max(1)).zip(0..self.height);
         for (line, y) in lines.skip(rows.start).take(rows.len()) {
-            let span = within(triangle.span(i64::from(y), i64::from(self.width)), clip.left, clip.right);
+            let span = within(triangle.outline().span(i64::from(y), i64::from(self.width)), clip.left, clip.right);
             let texels = source.line(y);
             // 端数の無いテクセルだけの初めの所は、まとめて混ぜる。
             let whole = texels.zip(line.get_mut(span.clone())).map_or(0, |(texels, pixels)| texels.paint(span.start, blend, self.alpha, drawn.as_ref(), pixels));
@@ -476,7 +476,11 @@ fn reach(places: [i64; 3], len: i64) -> std::ops::Range<i64> {
     start..floor_div(most, GRID).saturating_add(1).clamp(start, len)
 }
 
-impl Piece {
+/// 三角形の三頂点の位置 (画素の中心を整数とする 1/[`GRID`] 画素)。面の上で時計回り。
+#[derive(Clone, Copy, Debug)]
+pub(in crate::win) struct Outline(pub(in crate::win) [[i64; 2]; 3]);
+
+impl Outline {
     /// 縦の位置 `row` の行の、幅 `width` の面の中の覆う画素。
     ///
     /// # 契約
@@ -484,10 +488,10 @@ impl Piece {
     ///
     /// 篩型で絞らない: 位置は [`crate::win::d3d9`] が 2^24 より小さくしている
     #[flux_rs::spec(fn(&Self, i64, i64) -> std::ops::Range<i64>)]
-    fn span(&self, row: i64, width: i64) -> std::ops::Range<i64> {
+    pub(in crate::win) fn span(&self, row: i64, width: i64) -> std::ops::Range<i64> {
         let (mut start, mut end) = (0, width);
         let y = row.saturating_mul(GRID);
-        let [a, b, c] = self.spots.map(|spot| spot.at);
+        let Outline([a, b, c]) = *self;
         for (from, to) in [(a, b), (b, c), (c, a)] {
             let ([from_x, from_y], [to_x, to_y]) = (from, to);
             let (run, rise) = (to_x.saturating_sub(from_x), to_y.saturating_sub(from_y));
@@ -513,19 +517,30 @@ impl Piece {
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲を狭めるだけ)
     #[flux_rs::spec(fn(&Self, i64) -> std::ops::Range<i64>)]
-    fn rows(&self, height: i64) -> std::ops::Range<i64> {
-        reach(self.spots.map(|Spot { at: [_, y], .. }| y), height)
+    pub(in crate::win) fn rows(&self, height: i64) -> std::ops::Range<i64> {
+        reach(self.0.map(|[_, y]| y), height)
     }
 
     /// 幅 `width` の面の中の、三角形の掛かりうる列。
     ///
     /// # 契約
-    /// - 後: 一番左の頂点から一番右の頂点までの列と面の重なり ([`Triangle::span`] はどの行でもこの中) @test(neighbours_share_every_pixel_exactly_once)
+    /// - 後: 一番左の頂点から一番右の頂点までの列と面の重なり ([`Outline::span`] はどの行でもこの中) @test(neighbours_share_every_pixel_exactly_once)
     ///
     /// 篩型で絞らない: 位置はどの値でも (範囲を狭めるだけ)
     #[flux_rs::spec(fn(&Self, i64) -> std::ops::Range<i64>)]
-    fn columns(&self, width: i64) -> std::ops::Range<i64> {
-        reach(self.spots.map(|Spot { at: [x, _], .. }| x), width)
+    pub(in crate::win) fn columns(&self, width: i64) -> std::ops::Range<i64> {
+        reach(self.0.map(|[x, _]| x), width)
+    }
+}
+
+impl Piece {
+    /// 頂点の位置。
+    ///
+    /// # 契約
+    /// - 後: 時計回りの三頂点 @test(neighbours_share_every_pixel_exactly_once)
+    #[flux_rs::spec(fn(&Self) -> Outline)]
+    fn outline(&self) -> Outline {
+        Outline(self.spots.map(|spot| spot.at))
     }
 
     /// 値 `values` の平面。
@@ -665,12 +680,12 @@ mod tests {
                     let quad = [(*left, 64), (*right + lean, 64 - lean), (*right, 1100), (*left - lean, 900)].map(spot);
                     let [a, b, c, d] = quad;
                     let count = |pair: [[Spot; 3]; 2], x: i64, y: i64| {
-                        pair.iter().filter_map(|[a, b, c]| Piece::new(*a, *b, *c)).filter(|triangle| triangle.rows(6).contains(&y) && triangle.span(y, 6).contains(&x)).count()
+                        pair.iter().filter_map(|[a, b, c]| Piece::new(*a, *b, *c)).filter(|triangle| triangle.outline().rows(6).contains(&y) && triangle.outline().span(y, 6).contains(&x)).count()
                     };
                     // 行の覆う画素は、三角形の列の中にある。
                     for triangle in [[a, b, c], [a, c, d], [a, b, d], [b, c, d]].into_iter().filter_map(|[a, b, c]| Piece::new(a, b, c)) {
-                        let columns = triangle.columns(6);
-                        assert!((0..6).all(|y| triangle.span(y, 6).all(|x| columns.contains(&x))), "{triangle:?}");
+                        let columns = triangle.outline().columns(6);
+                        assert!((0..6).all(|y| triangle.outline().span(y, 6).all(|x| columns.contains(&x))), "{triangle:?}");
                     }
                     for y in 0..6 {
                         for x in 0..6 {

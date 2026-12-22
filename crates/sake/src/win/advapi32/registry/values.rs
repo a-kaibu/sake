@@ -31,7 +31,7 @@ pub(super) const REG_EXPAND_SZ: u32 = 2;
 /// REG_BINARY
 const REG_BINARY: u32 = 3;
 /// REG_DWORD
-const REG_DWORD: u32 = 4;
+pub(super) const REG_DWORD: u32 = 4;
 
 /// 値を読む (RegQueryValueExA と RegQueryValueExW)。
 ///

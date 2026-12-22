@@ -359,7 +359,7 @@ fn fetching_past_the_end_of_memory_faults_as_execute() {
 
 /// CPUID は実装した命令だけを機能として名乗る: 名乗る FPU (FLD1)・TSC (RDTSC)・CX8 (CMPXCHG8B)・CMOV (CMOVE)・MMX (EMMS)・
 /// SSE (MOVAPS) は解読できる。番号 0 は最大の番号 1 と
-/// 製造者の名前、範囲の外の番号は番号 1 と同じ表。
+/// 製造者の名前、拡張の番号 0x80000002 からは CPU の名前、範囲の外の番号は番号 1 と同じ表。
 #[test]
 fn cpuid_reports_only_the_implemented_features() {
     let run_cpuid = |leaf: u32| {
@@ -379,10 +379,12 @@ fn cpuid_reports_only_the_implemented_features() {
     assert_eq!((signature >> 8 & 0xF, features_ecx), (6, 0));
     // CLFLUSH の行は 8 語 (64 バイト、guest/sse.golden の cpuid.clflush_line)。
     assert_eq!(line >> 8 & 0xFF, 8);
-    // 拡張の範囲: 最大の番号は 0x80000001、拡張の機能は名乗らない。
-    assert_eq!(run_cpuid(0x8000_0000), [0x8000_0001, 0, 0, 0]);
+    // 拡張の範囲: 最大の番号は 0x80000004、拡張の機能は名乗らず、残りは CPU の名前。
+    assert_eq!(run_cpuid(0x8000_0000), [0x8000_0004, 0, 0, 0]);
     assert_eq!(run_cpuid(0x8000_0001), [0, 0, 0, 0]);
-    for leaf in [2, 7, 0x8000_0002, 0x8000_0008, u32::MAX] {
+    let name: Vec<u8> = [0x8000_0002, 0x8000_0003, 0x8000_0004].into_iter().flat_map(run_cpuid).flat_map(u32::to_le_bytes).collect();
+    assert_eq!(name, sake_cpu::exec::cpuid::NAME);
+    for leaf in [2, 7, 0x8000_0005, 0x8000_0008, u32::MAX] {
         assert_eq!(run_cpuid(leaf), run_cpuid(1), "番号 {leaf:#x}");
     }
     let decodes = |bytes: &[u8]| {

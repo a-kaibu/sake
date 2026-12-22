@@ -103,7 +103,7 @@ pub(super) struct Texture<'a> {
 
 /// 値 `values` を位置 `places` に持つ三頂点の平面。
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Plane {
+pub(in crate::win) struct Plane {
     /// 位置 0 の値。
     constant: f32,
     /// 右へ 1 画素の変化。
@@ -121,7 +121,7 @@ impl Plane {
     ///
     /// 篩型で絞らない: 位置と値はどの値でも (掛けて足すだけ)
     #[flux_rs::spec(fn([[f32; _]; _], f32, [f32; _]) -> Self)]
-    pub(super) fn new(places: [[f32; 2]; 3], twice: f32, values: [f32; 3]) -> Self {
+    pub(in crate::win) fn new(places: [[f32; 2]; 3], twice: f32, values: [f32; 3]) -> Self {
         let [[px, py], [qx, qy], [rx, ry]] = places;
         let [p, q, r] = values;
         let (dx1, dy1, dx2, dy2) = (qx - px, qy - py, rx - px, ry - py);
@@ -139,7 +139,7 @@ impl Plane {
     ///
     /// 篩型で絞らない: 画素の位置はどの値でも (平面は全ての位置で定まる)
     #[flux_rs::spec(fn(&Self, u16, u16) -> f32)]
-    pub(super) fn at(&self, x: u16, y: u16) -> f32 {
+    pub(in crate::win) fn at(&self, x: u16, y: u16) -> f32 {
         (self.constant + (f32::from(y) + 0.5) * self.down) + (f32::from(x) + 0.5) * self.across
     }
 }

@@ -22,8 +22,8 @@ use crate::guest::host_len;
 use crate::win::geom::Rect;
 
 pub(in crate::win) use self::pipeline::{Pipeline, DrawWords};
-pub(in crate::win) use self::raster::{Blend, Channels, Corner, Dye, Mesh, Shade, Triangle};
-pub(in crate::win) use self::sample::{Address, Filter, Sheet};
+pub(in crate::win) use self::raster::{Blend, Channels, Corner, Dye, Mesh, Outline, Shade, Triangle};
+pub(in crate::win) use self::sample::{Address, Filter, Plane, Sheet};
 
 /// 溜める命令の数の限り。超えたら塗る (画面を塗りつぶさずに描き続けるアプリで、列が伸び続けないように)。
 const MOST: usize = 4096;
