@@ -121,7 +121,7 @@ static void brief(const char *title, DWORD number, DWORD output) {
     put("\r\n");
 }
 
-static DWORD words[64];
+static DWORD words[512];
 static DWORD program[4] = {0x00010050, 4, 0x0100086A, 0x0100003E};
 
 /* 一つの名前の並ぶ署名 (`stride` は 24・28・32)。 */
