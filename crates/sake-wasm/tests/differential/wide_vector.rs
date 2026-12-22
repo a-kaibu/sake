@@ -2,8 +2,9 @@
 
 use sake_cpu::inst::Atomicity;
 use sake_harness::Rng;
-use sake_harness::wide::{CODE, vector};
-use sake_ssa::ir::vector::{Datum, Lanes, Packed};
+use sake_harness::wide::{CODE, floats, vector};
+use sake_cpu::ieee::Size;
+use sake_ssa::ir::vector::{Change, Datum, FloatBin, FloatUn, Lanes, NAN32, NAN64, Packed, VectorBin, VectorUn};
 use sake_ssa::ir::{Kind, Node, NodeOf, Step, Stop, V128, Value};
 use sake_ssa::isa::Entry;
 use sake_ssa::simplify::simplify;
@@ -46,7 +47,31 @@ fn block(op: Packed, twice: bool) -> Block {
     Block { start: CODE, end: CODE + 0x10, nodes, effects: Vec::new(), steps: vec![step], stop: Stop::Branch }
 }
 
-/// 128 ビットの値の演算は、どれも module の中で評価と同じ値になる。
+/// 結果が NaN のとき、そのビットを Wasm の実行器が決める計算なら、結果の欄の大きさ。
+fn computes(op: Packed) -> Option<Size> {
+    match op {
+        Packed::Bin(VectorBin::Float(FloatBin::Add | FloatBin::Sub | FloatBin::Mul | FloatBin::Div, size), _) | Packed::Un(VectorUn::Float(FloatUn::Sqrt | FloatUn::Round(_), size), _) => Some(size),
+        Packed::Un(VectorUn::Change(Change::Promote), _) => Some(Size::Double),
+        Packed::Un(VectorUn::Change(Change::Demote), _) => Some(Size::Single),
+        _ => None,
+    }
+}
+
+/// NaN の欄を、評価の決まった NaN にした値。
+fn canonical(size: Size, value: u128) -> u128 {
+    match size {
+        Size::Single => (0..4).fold(value, |value, at| {
+            let lane = u32::try_from(value >> (at * 32) & u128::from(u32::MAX)).unwrap();
+            if f32::from_bits(lane).is_nan() { value & !(u128::from(u32::MAX) << (at * 32)) | u128::from(NAN32) << (at * 32) } else { value }
+        }),
+        Size::Double => (0..2).fold(value, |value, at| {
+            let lane = u64::try_from(value >> (at * 64) & u128::from(u64::MAX)).unwrap();
+            if f64::from_bits(lane).is_nan() { value & !(u128::from(u64::MAX) << (at * 64)) | u128::from(NAN64) << (at * 64) } else { value }
+        }),
+    }
+}
+
+/// 128 ビットの値の演算は、どれも module の中で評価と同じ値になる (計算の結果の NaN のビットは、評価の決まった NaN に揃えて比べる)。
 #[test]
 fn every_vector_operation_runs_the_same_in_wasm() {
     let (engine, head) = (Engine::default(), Head::new());
@@ -54,15 +79,15 @@ fn every_vector_operation_runs_the_same_in_wasm() {
     let mut case = case::<X64>(0);
     let (x, y) = (entry(Input::Reg(Reg::Rax)), entry(Input::Reg(Reg::Rcx)));
     let ops = Packed::every([0, 1, 2].map(xmm), [x, y], core::array::from_fn(|_| rng.byte()), [rng.next(), rng.next()]);
-    assert_eq!(ops.len(), 66 + 26 + 4 * 5 + 6);
+    assert_eq!(ops.len(), 86 + 50 + 4 * 5 + 2 * 8 + 6);
     for op in ops {
         for twice in [false, true] {
             let block = block(op, twice);
             let mut loaded = Loaded::new(&engine, &head, &block, &case, Table::Empty);
-            for _ in 0..40 {
+            for _ in 0..100 {
                 let mut cpu = case.cpu;
                 for reg in XmmReg::ALL {
-                    cpu.set_xmm(reg, vector(&mut rng));
+                    cpu.set_xmm(reg, if rng.chance() { vector(&mut rng) } else { floats(&mut rng) });
                 }
                 cpu.set_reg(Reg::Rax, rng.next());
                 cpu.set_reg(Reg::Rcx, if rng.chance() { rng.below(70) } else { rng.next() });
@@ -86,7 +111,12 @@ fn every_vector_operation_runs_the_same_in_wasm() {
                     }
                 }
                 case.cpu = cpu;
-                let (code, steps, got, _) = loaded.call(&case.cpu, 1);
+                let (code, steps, mut got, _) = loaded.call(&case.cpu, 1);
+                if let Some(size) = computes(op) {
+                    for reg in [XmmReg::ALL[3], XmmReg::ALL[0]].into_iter().take(if twice { 2 } else { 1 }) {
+                        got.set_xmm(reg, canonical(size, got.xmm(reg)));
+                    }
+                }
                 assert_eq!((code, steps), (Code::Next, 1), "{op:?}");
                 assert_eq!(got, expected, "{op:?} {twice}");
             }

@@ -4,10 +4,13 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::{Lane, Shift};
 
-use crate::ir::vector::{Half, Packed, Sign, VectorBin, VectorUn};
+use crate::ir::vector::{Change, FloatBin, Half, Packed, Sign, VectorBin, VectorUn, lane_of};
 use crate::ir::Value;
+
+use super::float;
 
 /// 値 `x` の、幅 `bits` の欄 `index`。
 ///
@@ -175,10 +178,42 @@ fn bin(op: VectorBin, a: &str, b: &str) -> String {
             let first = at.saturating_mul(2);
             format!("(bvadd {} {})", product(first), product(first.saturating_add(1)))
         }),
+        VectorBin::Float(FloatBin::Compare(order), size) => {
+            let (name, bits) = (float::order(order, size), float::bits(size));
+            joined(bits, |at| spread(bits, &format!("({name} {} {})", part(a, bits, at), part(b, bits, at))))
+        }
+        VectorBin::Float(op, size) => each(lane_of(size), a, b, &float::bin(op, size)),
         VectorBin::Swizzle => joined(8, |at| {
             let index = part(b, 8, at);
             (0..16).fold(number(8, 0), |rest, from| format!("(ite (= {index} {}) {} {rest})", number(8, u64::from(from)), part(a, 8, from)))
         }),
+    }
+}
+
+/// 真偽の 1 ビットの式 `holds` を、幅 `bits` の全てのビットへ広げた式。
+///
+/// # 契約
+/// - 後: 1 なら全てのビットが 1、0 なら 0 の式
+///
+/// 篩型で絞らない: 幅はどの値でも (式を書くだけ)
+#[flux_rs::spec(fn(u32, &str) -> String)]
+fn spread(bits: u32, holds: &str) -> String {
+    format!("((_ sign_extend {}) {holds})", bits.saturating_sub(1))
+}
+
+/// 欄の種類の変換の式。
+///
+/// # 契約
+/// - 後: 変換した欄をつないだ 128 ビットの式 @test(vector_formulas_mean_what_the_lane_functions_compute)
+fn change(op: Change, a: &str) -> String {
+    let name = float::change(op);
+    let one = |bits: u32, at: u32| format!("({name} {})", part(a, bits, at));
+    // 下の二つだけを作り、上は 0。
+    let low = |at: u32| if at < 2 { one(64, at) } else { number(32, 0) };
+    match op {
+        Change::Promote | Change::FromInts(_, Size::Double) => joined(64, |at| one(32, at)),
+        Change::Demote | Change::ToInts(_, Size::Double) => joined(32, low),
+        Change::FromInts(_, Size::Single) | Change::ToInts(_, Size::Single) => joined(32, |at| one(32, at)),
     }
 }
 
@@ -221,6 +256,11 @@ fn un(op: VectorUn, a: &str) -> String {
             let up = extend(sign, bits);
             joined(width.doubled().bits(), |at| format!("({up} {})", part(a, bits, halved(half, width.doubled(), at))))
         }
+        VectorUn::Float(op, size) => {
+            let (name, bits) = (float::un(op, size), float::bits(size));
+            joined(bits, |at| format!("({name} {})", part(a, bits, at)))
+        }
+        VectorUn::Change(op) => change(op, a),
         VectorUn::AddPairs(sign, width) => {
             let bits = width.lane().bits();
             let up = extend(sign, bits);
@@ -267,6 +307,15 @@ pub(crate) fn formula(op: Packed, name: impl Fn(Value) -> String) -> String {
             format!("(concat {})", bytes.join(" "))
         }
         Packed::Half(a, half) => part(&name(a.0), 64, u32::from(half == Half::High)),
+        Packed::FromWord(sign, size, value) => {
+            let (name, value) = (float::whole(false, sign, u64::BITS, size), name(value));
+            joined(float::bits(size), |_| format!("({name} {value})"))
+        }
+        Packed::ToWord(sign, size, a) => format!("({} {})", float::whole(true, sign, u64::BITS, size), part(&name(a.0), float::bits(size), 0)),
+        Packed::Test(order, size, [a, b]) => {
+            let bits = float::bits(size);
+            format!("((_ zero_extend {}) ({} {} {}))", u64::BITS.saturating_sub(1), float::order(order, size), part(&name(a.0), bits, 0), part(&name(b.0), bits, 0))
+        }
         Packed::Mask(width, a) => {
             let a = name(a.0);
             let count = u128::BITS.checked_div(width.bits()).unwrap_or(0);

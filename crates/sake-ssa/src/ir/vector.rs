@@ -10,13 +10,17 @@ use core::convert::Infallible;
 use core::fmt::Debug;
 use core::hash::Hash;
 
+use sake_cpu::ieee::{IntWidth, Size};
 use sake_cpu::inst::sse::{Lane, Shift};
 use sake_cpu::sse::lanes::{lane, lanewise, move_mask, shift};
 
 use super::Value;
 
+mod float;
 mod ops;
+pub use self::float::{Change, FloatBin, FloatUn, NAN32, NAN64, Order, Toward, from_word, lane_of, to_word};
 pub use self::ops::{Half, Middle, Short, Sign, Tiny, VectorBin, VectorUn};
+use self::float::SIZES;
 use self::ops::{WIDTHS, build};
 
 /// 値の種類。
@@ -75,6 +79,12 @@ pub enum Packed {
     Half(V128, Half),
     /// 欄の最上位のビットを、欄の順に集めた一語。
     Mask(Lane, V128),
+    /// 一語の整数を丸めた浮動小数点を、全ての欄に並べた値。
+    FromWord(Sign, Size, Value),
+    /// 最下位の浮動小数点の欄を 0 の方へ丸めた一語の整数。範囲の外は近い方の端、NaN は 0。
+    ToWord(Sign, Size, V128),
+    /// 最下位の浮動小数点の欄の順序の問いの答え (一語の 0 か 1)。
+    Test(Order, Size, [V128; 2]),
 }
 
 /// 簡約の結果。
@@ -247,7 +257,7 @@ impl VectorBin {
             VectorBin::Sub(_) | VectorBin::AndNot => (right == Some(ZERO), false, Some(ZERO)),
             VectorBin::Equal(_) => (false, false, Some(ONES)),
             VectorBin::MulWord | VectorBin::MulDword | VectorBin::MulQword | VectorBin::Greater(_) | VectorBin::GreaterUnsigned(_) | VectorBin::Min(..) | VectorBin::Max(..) | VectorBin::AddClamped(..) | VectorBin::SubClamped(..)
-            | VectorBin::Average(_) | VectorBin::MulLong(..) | VectorBin::Narrow(..) | VectorBin::MulAdd | VectorBin::Swizzle => (false, false, None),
+            | VectorBin::Average(_) | VectorBin::MulLong(..) | VectorBin::Narrow(..) | VectorBin::MulAdd | VectorBin::Swizzle | VectorBin::Float(..) => (false, false, None),
         };
         if same && let Some(bits) = constant {
             return Some(Folded::New(Packed::Const(bits)));
@@ -299,8 +309,30 @@ impl Packed {
             all.extend([Packed::Splat(width, x), Packed::Mask(width, a)]);
             all.extend([Shift::Left, Shift::Right, Shift::Arithmetic].map(|op| Packed::Shift(op, width, a, y)));
         }
+        for size in SIZES {
+            for sign in [Sign::Signed, Sign::Unsigned] {
+                all.extend([Packed::FromWord(sign, size, x), Packed::ToWord(sign, size, a)]);
+            }
+            all.extend(Order::ALL.map(|order| Packed::Test(order, size, [a, b])));
+        }
         all.extend([Packed::Const(bits), Packed::Join([x, y]), Packed::Half(a, Half::Low), Packed::Half(a, Half::High), Packed::Pick(b, [a, c]), Packed::Shuffle([a, b], order)]);
         all
+    }
+}
+
+impl Packed {
+    /// 浮動小数点の演算か。
+    ///
+    /// # 契約
+    /// - 後: 浮動小数点の値を作るか読む演算なら真 @test(vector_folds_keep_the_value)
+    #[must_use]
+    pub const fn floats(self) -> bool {
+        match self {
+            Packed::Bin(op, _) => matches!(op, VectorBin::Float(..)),
+            Packed::Un(op, _) => matches!(op, VectorUn::Float(..) | VectorUn::Change(_)),
+            Packed::FromWord(..) | Packed::ToWord(..) | Packed::Test(..) => true,
+            Packed::Const(_) | Packed::Join(_) | Packed::Splat(..) | Packed::Shift(..) | Packed::Pick(..) | Packed::Shuffle(..) | Packed::Half(..) | Packed::Mask(..) => false,
+        }
     }
 }
 
@@ -314,9 +346,9 @@ impl Lanes for Packed {
         match self {
             Packed::Const(_) => [None; 3],
             Packed::Join([low, high]) => [Some(low), Some(high), None],
-            Packed::Splat(_, value) => [Some(value), None, None],
-            Packed::Bin(_, [a, b]) | Packed::Shuffle([a, b], _) => [Some(a.0), Some(b.0), None],
-            Packed::Un(_, a) | Packed::Half(a, _) | Packed::Mask(_, a) => [Some(a.0), None, None],
+            Packed::Splat(_, value) | Packed::FromWord(_, _, value) => [Some(value), None, None],
+            Packed::Bin(_, [a, b]) | Packed::Shuffle([a, b], _) | Packed::Test(_, _, [a, b]) => [Some(a.0), Some(b.0), None],
+            Packed::Un(_, a) | Packed::Half(a, _) | Packed::Mask(_, a) | Packed::ToWord(_, _, a) => [Some(a.0), None, None],
             Packed::Shift(_, _, a, by) => [Some(a.0), Some(by), None],
             Packed::Pick(mask, [a, b]) => [Some(mask.0), Some(a.0), Some(b.0)],
         }
@@ -327,16 +359,16 @@ impl Lanes for Packed {
     #[flux_rs::spec(fn(Self, usize) -> Kind)]
     fn operand(self, at: usize) -> Kind {
         match self {
-            Packed::Const(_) | Packed::Join(_) | Packed::Splat(..) => Kind::Word,
+            Packed::Const(_) | Packed::Join(_) | Packed::Splat(..) | Packed::FromWord(..) => Kind::Word,
             Packed::Shift(..) if at == 1 => Kind::Word,
-            Packed::Shift(..) | Packed::Bin(..) | Packed::Un(..) | Packed::Pick(..) | Packed::Shuffle(..) | Packed::Half(..) | Packed::Mask(..) => Kind::Vector,
+            Packed::Shift(..) | Packed::Bin(..) | Packed::Un(..) | Packed::Pick(..) | Packed::Shuffle(..) | Packed::Half(..) | Packed::Mask(..) | Packed::ToWord(..) | Packed::Test(..) => Kind::Vector,
         }
     }
 
     fn kind(self) -> Kind {
         match self {
-            Packed::Half(..) | Packed::Mask(..) => Kind::Word,
-            Packed::Const(_) | Packed::Join(_) | Packed::Splat(..) | Packed::Shift(..) | Packed::Bin(..) | Packed::Un(..) | Packed::Pick(..) | Packed::Shuffle(..) => Kind::Vector,
+            Packed::Half(..) | Packed::Mask(..) | Packed::ToWord(..) | Packed::Test(..) => Kind::Word,
+            Packed::Const(_) | Packed::Join(_) | Packed::Splat(..) | Packed::Shift(..) | Packed::Bin(..) | Packed::Un(..) | Packed::Pick(..) | Packed::Shuffle(..) | Packed::FromWord(..) => Kind::Vector,
         }
     }
 
@@ -356,6 +388,9 @@ impl Lanes for Packed {
             Packed::Shuffle(values, order) => Packed::Shuffle(values.map(|value| value.map(&mut map)), order),
             Packed::Half(a, half) => Packed::Half(a.map(map), half),
             Packed::Mask(width, a) => Packed::Mask(width, a.map(map)),
+            Packed::FromWord(sign, size, value) => Packed::FromWord(sign, size, map(value)),
+            Packed::ToWord(sign, size, a) => Packed::ToWord(sign, size, a.map(map)),
+            Packed::Test(order, size, values) => Packed::Test(order, size, values.map(|value| value.map(&mut map))),
         }
     }
 
@@ -398,6 +433,15 @@ impl Lanes for Packed {
                 })
             }
             Packed::Mask(width, a) => Datum::Word(u64::from(move_mask(width, vector(a)?))),
+            Packed::FromWord(sign, size, value) => {
+                let value = from_word(sign, size, word(value)?);
+                Datum::Vector(build(lane_of(size), |_| value))
+            }
+            Packed::ToWord(sign, size, a) => Datum::Word(to_word(sign, size, IntWidth::Qword, lane(vector(a)?, lane_of(size), 0))),
+            Packed::Test(order, size, [a, b]) => {
+                let low = |value: u128| lane(value, lane_of(size), 0);
+                Datum::Word(u64::from(order.holds(size, low(vector(a)?), low(vector(b)?))))
+            }
         })
     }
 
@@ -409,6 +453,10 @@ impl Lanes for Packed {
             Some(Packed::Const(bits)) => Some(bits),
             Some(_) | None => None,
         };
+        // 浮動小数点の演算は、中身を使わない (同値の証明が中身を知らないので、定数も畳まない)。
+        if self.floats() {
+            return Folded::New(self);
+        }
         // 使う値が全て定数なら畳む。
         let known = |value: Value| word(value).map(Datum::Word).or_else(|| constant(V128(value)).map(|bits| Datum::Vector(joined(bits))));
         match self.apply(known) {
@@ -431,7 +479,7 @@ impl Lanes for Packed {
                 None => Folded::New(self),
             },
             Packed::Pick(_, [a, b]) => if a == b { Folded::Same(a.0) } else { Folded::New(self) },
-            Packed::Const(_) | Packed::Splat(..) | Packed::Un(..) | Packed::Shift(..) | Packed::Shuffle(..) | Packed::Mask(..) => Folded::New(self),
+            Packed::Const(_) | Packed::Splat(..) | Packed::Un(..) | Packed::Shift(..) | Packed::Shuffle(..) | Packed::Mask(..) | Packed::FromWord(..) | Packed::ToWord(..) | Packed::Test(..) => Folded::New(self),
         }
     }
 

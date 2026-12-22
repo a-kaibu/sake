@@ -1,15 +1,16 @@
 //! SSE・SSE2 の整数・移動・並べ替えの命令の持ち上げ。XMM は 128 ビットの一つの値で、欄に分けない。
 //!
-//! 揃っていない番地は [`Effect::Leave`] で命令の前に戻し、参照実行器が例外にする。浮動小数点の計算・比較・変換と、像を読み書きする
-//! 命令は持ち上げない ([`lifted`])。
+//! 揃っていない番地は [`Effect::Leave`] で命令の前に戻し、参照実行器が例外にする。浮動小数点の計算・比較・変換は
+//! [`super::float`] にある。近似の計算と、像を読み書きする命令は持ち上げない ([`lifted`])。
 
 use sake_cpu::ieee::Size;
 use sake_x64::inst::sse::{Binary, Half as Side, Lane, Shift, Sse, Way, Xmm};
 use sake_x64::inst::{MemRef, Place};
 use sake_x64::{RegRef, Width, XmmReg};
 
-use sake_cpu::inst::sse::{Bits, Int, Mix, Shuffle};
+use sake_cpu::inst::sse::{Bits, Float, Int, Mix, Shuffle};
 
+use crate::exact::Floats;
 use crate::ir::vector::{Half, Middle, Packed, Short, Sign, Tiny, VectorBin, VectorUn};
 use crate::ir::{Bin, Node, Value, V128};
 
@@ -19,13 +20,13 @@ use super::exec::Exec;
 /// 持ち上げる命令か ([`super::lift::reach`] と [`Exec::sse`] が同じ表を使う)。
 ///
 /// # 契約
-/// - 後: 移動・ビットの演算・整数の欄の演算・並べ替え・シフト・覆い・語の出し入れと、MXCSR の書き出し・FENCE・CLFLUSH なら真 @test(x64_blocks_and_their_rewrites_match_the_reference)
+/// - 後: 移動・ビットの演算・整数と浮動小数点 (近似を除く) の欄の演算・比較・変換・並べ替え・シフト・覆い・語の出し入れと、MXCSR の書き出し・FENCE・CLFLUSH なら真 @test(x64_blocks_and_their_rewrites_match_the_reference)
 #[must_use]
 pub const fn lifted(op: Sse) -> bool {
     match op {
         Sse::Binary { op, .. } => match op {
-            Binary::Bits(_) | Binary::Int(..) | Binary::Mix(_) | Binary::Shift(..) | Binary::Shuffle(..) => true,
-            Binary::Float(..) | Binary::Resize(_) | Binary::Convert(_) => false,
+            Binary::Float(op, _) => !matches!(op, Float::Rcp | Float::Rsqrt),
+            Binary::Bits(_) | Binary::Int(..) | Binary::Mix(_) | Binary::Shift(..) | Binary::Shuffle(..) | Binary::Resize(_) | Binary::Convert(_) => true,
         },
         Sse::Move { .. }
         | Sse::MoveScalar { .. }
@@ -39,9 +40,12 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::ExtractWord { .. }
         | Sse::InsertWord { .. }
         | Sse::StoreControl(_)
+        | Sse::CompareFlags { .. }
+        | Sse::ConvertFromInt { .. }
+        | Sse::ConvertToInt { .. }
         | Sse::Flush(_)
         | Sse::Fence => true,
-        Sse::CompareFlags { .. } | Sse::ConvertFromInt { .. } | Sse::ConvertToInt { .. } | Sse::MaskedStore { .. } | Sse::SaveAll { .. } | Sse::RestoreAll { .. } | Sse::LoadControl(_) => false,
+        Sse::MaskedStore { .. } | Sse::SaveAll { .. } | Sse::RestoreAll { .. } | Sse::LoadControl(_) => false,
     }
 }
 
@@ -156,13 +160,6 @@ fn shuffle(kind: Shuffle, imm: u8) -> [u8; 16] {
 
 impl Exec<'_> {
     /// # 契約
-    /// - 後: 128 ビットの値を作る演算 `op` の値
-    /// - 変える: self.b
-    fn vector(&mut self, op: Packed) -> V128 {
-        V128(self.b.push(Node::Packed(op)))
-    }
-
-    /// # 契約
     /// - 後: `a op b` の値
     /// - 変える: self.b
     fn lanewise(&mut self, op: VectorBin, a: V128, b: V128) -> V128 {
@@ -183,7 +180,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 前: この命令はまだ XMM を書いていない @caller
     /// - 後: `reg` の値
-    fn xmm(&self, reg: XmmReg) -> V128 {
+    pub(super) fn xmm(&self, reg: XmmReg) -> V128 {
         self.xmm.get(usize::from(reg.number())).copied().unwrap_or(V128(Value(u32::MAX)))
     }
 
@@ -222,7 +219,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: レジスタかメモリの 16 バイト
     /// - 変える: self.b
-    fn whole(&mut self, src: Xmm, aligned: bool) -> V128 {
+    pub(super) fn whole(&mut self, src: Xmm, aligned: bool) -> V128 {
         match src {
             Xmm::Reg(reg) => self.xmm(reg),
             Xmm::Mem(mem) => {
@@ -306,6 +303,24 @@ impl Exec<'_> {
                 let low = self.half(whole, Half::Low);
                 self.write(width, dst, low);
             }
+            Sse::Binary { op: Binary::Float(op, lanes), dst, src } => {
+                let Some(value) = self.float_op(op, lanes, dst, src) else { return false };
+                self.set_xmm(dst, value);
+            }
+            Sse::Binary { op: Binary::Resize(from), dst, src } => {
+                let value = self.resize(from, dst, src);
+                self.set_xmm(dst, value);
+            }
+            Sse::Binary { op: Binary::Convert(kind), dst, src } => {
+                let value = self.convert(kind, src);
+                self.set_xmm(dst, value);
+            }
+            Sse::CompareFlags { size, signaling: _, a, b } => self.compare_flags(size, a, b),
+            Sse::ConvertFromInt { size, width, dst, src } => {
+                let value = self.from_int(size, width, dst, src);
+                self.set_xmm(dst, value);
+            }
+            Sse::ConvertToInt { size, truncate, width, dst, src } => self.to_int(size, truncate, width, dst, src),
             Sse::Binary { op, dst, src } => {
                 let b = self.whole(src, true);
                 let a = self.xmm(dst);
@@ -350,7 +365,7 @@ impl Exec<'_> {
                 self.read(Width::W8, Place::Mem(mem));
             }
             Sse::Fence => {}
-            Sse::CompareFlags { .. } | Sse::ConvertFromInt { .. } | Sse::ConvertToInt { .. } | Sse::MaskedStore { .. } | Sse::SaveAll { .. } | Sse::RestoreAll { .. } | Sse::LoadControl(_) => return false,
+            Sse::MaskedStore { .. } | Sse::SaveAll { .. } | Sse::RestoreAll { .. } | Sse::LoadControl(_) => return false,
         }
         true
     }
@@ -385,10 +400,18 @@ impl Exec<'_> {
     /// - 後: `dst` の最下位の欄だけを `src` の最下位の欄にする
     /// - 変える: self.b, self.xmm
     fn merge(&mut self, size: Size, dst: XmmReg, src: XmmReg) {
-        let values = [self.xmm(dst), self.xmm(src)];
-        let low = bytes(size);
-        let value = self.vector(Packed::Shuffle(values, order(|at| if at < low { at.wrapping_add(16) } else { at })));
+        let value = self.lowest_from(size, self.xmm(dst), self.xmm(src));
         self.set_xmm(dst, value);
+    }
+
+    /// `old` の最下位の欄だけを `new` の最下位の欄にした値。
+    ///
+    /// # 契約
+    /// - 後: 大きさ `size` の最下位の欄が `new`、他が `old` の値
+    /// - 変える: self.b
+    pub(super) fn lowest_from(&mut self, size: Size, old: V128, new: V128) -> V128 {
+        let low = bytes(size);
+        self.vector(Packed::Shuffle([old, new], order(|at| if at < low { at.wrapping_add(16) } else { at })))
     }
 
     /// MOVLPS・MOVHPS・MOVLPD・MOVHPD・MOVHLPS・MOVLHPS。
@@ -445,7 +468,7 @@ impl Exec<'_> {
     /// 二つの XMM の演算。
     ///
     /// # 契約
-    /// - 拒む: 浮動小数点の演算と、SSE2 に無い幅の組なら `None`
+    /// - 拒む: 浮動小数点の演算 ([`super::float`] が写す) と、SSE2 に無い幅の組なら `None`
     /// - 後: 参照実行器の演算と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self.b
     fn binary(&mut self, op: Binary, a: V128, b: V128) -> Option<V128> {

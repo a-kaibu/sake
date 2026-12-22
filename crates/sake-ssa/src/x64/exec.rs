@@ -7,6 +7,7 @@ use sake_x64::inst::{AddrSize, Base, LoopKind, MemRef, Op, Place, Seg, Target, V
 use sake_x64::{Bank, ByteHigh, Reg, RegRef, Width, canonical};
 
 use crate::build::Builder;
+use crate::exact::Settled;
 use crate::flags::Status;
 use crate::ir::{Bin, Value, V128};
 
@@ -27,6 +28,8 @@ pub(super) struct Exec<'a> {
     pub(super) mxcsr: Value,
     /// 命令の後の XMM (書くまでは命令の前の値)。
     pub(super) xmm: [V128; 16],
+    /// 浮動小数点の、ブロックの中で確かめた事。
+    pub(super) settled: &'a mut Settled,
     /// 次の命令の番地。
     pub(super) rip: u64,
     /// 命令の最後に行う書き込み。
