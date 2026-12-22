@@ -17,7 +17,7 @@ const FIRST: [&str; 3] = ["ntdll", "kernel32", "kernelbase"];
 
 /// 表の DLL と、それを読み込むと一緒に読み込まれる DLL (どちらも ".dll" を外した小文字。名前の順。どのプロセスにもある ntdll・kernel32・
 /// kernelbase は書かない)。
-static CLOSURES: [(&str, &[&str]); 73] = [
+static CLOSURES: [(&str, &[&str]); 74] = [
     ("advapi32", &["msvcrt", "rpcrt4", "sechost"]),
     ("amstream", &[
         "advapi32", "combase", "crypt32", "dciman32", "ddraw", "dxcore", "dxgi", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt",
@@ -28,6 +28,7 @@ static CLOSURES: [(&str, &[&str]); 73] = [
         "sechost", "shell32", "ucrtbase", "user32", "win32u", "winmm",
     ]),
     ("avrt", &["sechost"]),
+    ("bcryptprimitives", &[]),
     ("combase", &["rpcrt4", "ucrtbase"]),
     ("comctl32", &["advapi32", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "sechost", "ucrtbase", "user32", "win32u"]),
     ("comdlg32", &[
