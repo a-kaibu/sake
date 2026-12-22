@@ -34,14 +34,7 @@ fn checked(text: &str) -> Result<Vec<&str>, String> {
     if !text.lines().any(|line| line == "different=0x00000000") {
         return Err("平らな字の乱択で違いが出たか、確かめていない".to_owned());
     }
-    let mut before = Vec::new();
-    for line in text.lines() {
-        if line.starts_with("plain=") {
-            break;
-        }
-        before.push(line);
-    }
-    Ok(before)
+    Ok(text.lines().take_while(|line| !line.starts_with("plain=")).collect())
 }
 
 /// 仲間の行を、全ての単位の仲間の列にする。

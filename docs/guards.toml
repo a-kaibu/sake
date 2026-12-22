@@ -651,11 +651,11 @@ functions = [
 replaces = "all-listed"
 keeps = "sake-ssa の Bin::ALL・Un::ALL・Wide::ALL・Unlifted::ALL はマクロ listed! が列挙の種類から作り、手で書いた一覧は sake-lint の ssa-listed (Structure) が拒む。SMT と評価の試験と持ち上げない命令の台帳はその一覧を回す"
 tests = [
-    "sake-ssa::ssa smt::smt_operations_mean_what_eval_computes",
+    "sake-ssa::ssa words::smt_operations_mean_what_eval_computes",
     "sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it",
 ]
 functions = [
-    "crates/sake-ssa/src/ir.rs Bin::apply",
+    "crates/sake-ssa/src/ir/ops.rs Bin::apply",
 ]
 
 [[guard]]
@@ -704,7 +704,7 @@ tests = [
     "sake-wasmi::rebuild a_rebuild_holds_the_old_and_the_new_guest_memory_and_nothing_more",
 ]
 functions = [
-    "crates/sake-wasmi/src/lib.rs Wasmi::rebuild",
+    "crates/sake-wasmi/src/machine.rs Machine::rebuild",
 ]
 
 [[guard]]
@@ -966,7 +966,7 @@ tests = [
 functions = [
     "crates/sake-wasm/src/abi.rs fills",
     "crates/sake-wasm/src/fast.rs open",
-    "crates/sake-wasmi/src/lib.rs Wasmi::missed",
+    "crates/sake-wasmi/src/machine.rs Machine::missed",
 ]
 
 [[guard]]
@@ -978,7 +978,7 @@ tests = [
     "sake::memory memory::a_table_copied_entry_by_entry_equals_the_whole_copy",
 ]
 functions = [
-    "crates/sake-wasmi/src/lib.rs Wasmi::missed",
+    "crates/sake-wasmi/src/machine.rs Machine::missed",
     "crates/sake/src/mem/table.rs Table::fill",
 ]
 
@@ -1285,7 +1285,7 @@ tests = [
 ]
 functions = [
     "crates/sake-ssa/src/lift.rs Extent::take",
-    "crates/sake-wasm/src/dispatch.rs Translator::cold",
+    "crates/sake-wasm/src/cache.rs Cold::entered",
     "crates/sake-wasm/src/dispatch.rs Translator::forget",
     "crates/sake-wasm/src/dispatch.rs Translator::place",
     "crates/sake-wasm/src/dispatch/split.rs Translator::split_unlifted",
@@ -1316,10 +1316,10 @@ tests = [
 ]
 functions = [
     "crates/sake-jit/src/lib.rs Jit::begin",
-    "crates/sake-wasm/src/dispatch.rs Translator::current",
+    "crates/sake-wasm/src/cache.rs Cache::current",
     "crates/sake-wasm/src/dispatch.rs Translator::forget",
-    "crates/sake-wasm/src/dispatch.rs Translator::remove",
-    "crates/sake-wasm/src/dispatch.rs Translator::discard",
+    "crates/sake-wasm/src/shelf.rs Shelf::remove",
+    "crates/sake-wasm/src/shelf.rs Shelf::discard",
 ]
 
 [[guard]]
@@ -1338,7 +1338,7 @@ tests = [
 ]
 functions = [
     "crates/sake-wasm/src/adapter.rs store",
-    "crates/sake-wasm/src/dispatch/chain.rs Chain::resume",
+    "crates/sake-wasm/src/links.rs Chain::resume",
 ]
 
 [[guard]]
