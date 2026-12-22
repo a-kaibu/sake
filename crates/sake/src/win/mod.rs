@@ -14,6 +14,7 @@ pub(crate) mod ctx;
 pub mod ddraw;
 pub mod d3dcompiler;
 pub mod d3dx9;
+mod dxbc;
 pub mod dinput;
 pub mod dinput8;
 pub mod quartz;

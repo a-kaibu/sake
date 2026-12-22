@@ -4,6 +4,9 @@
 //!   (`edges.iter().enumerate().filter(|(_, (root, _))| *root).map(|(index, _)| index)`): flux-infer の projections.rs が
 //!   「impossible case reached」で止まった (根の DLL を選ぶ、kernel32/dynamic/leave.rs)。`Option` の filter と map、
 //!   キーだけの繰り返し (`keys()`) は止まらない。for 文と if で集める。
+//! - スライスの繰り返しに、閉包の filter と、閉包の filter_map か写し (copied・cloned) を一つの行で続ける
+//!   (`chunks.iter().filter(|chunk| chunk.tag != tag).filter_map(|chunk| ..)`、`.filter(|chunk| ..).copied().collect()`): 同じく
+//!   projections.rs が止まった (シェーダーの入れ物に残す区画を選ぶ、d3dcompiler/api.rs)。for 文と if で集める。
 //! - `Option` の並びを平らにして写す (`edges.get(at).into_iter().flatten().copied()`): 同じく projections.rs が止まった
 //!   (import を幅優先で辿る、modules.rs)。`if let` と for 文で積む。
 //! - 二重の繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す (`last = self.number_after(needed, last)?;`):
@@ -29,6 +32,10 @@ fn chained(line: &str) -> Option<&'static str> {
     let filtered = [".iter().filter(|(", ".enumerate().filter(|("].iter().find_map(|mark| line.split_once(mark));
     if filtered.is_some_and(|(_, rest)| rest.contains(".map(|(")) {
         return Some("組の形の閉包の filter の後に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
+    }
+    let kept = line.split_once(".iter().filter(|").map(|(_, rest)| rest);
+    if kept.is_some_and(|rest| [").filter_map(|", ").copied()", ").cloned()"].iter().any(|mark| rest.contains(mark))) {
+        return Some("スライスの閉包の filter の後に閉包の filter_map か写しを続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
     }
     if line.contains(".into_iter().flatten().copied()") {
         return Some("Option の並びを平らにして写すと Flux が ICE で止まる (impossible case reached。if let と for 文で積む)");
@@ -188,6 +195,18 @@ fn broken(edges: &[(bool, u32)]) -> Vec<usize> {
 }
 ";
 
+const PICKED: &str = "
+fn broken(tags: &[u32], tag: u32) -> Vec<u32> {
+    tags.iter().filter(|other| **other != tag).copied().collect()
+}
+";
+
+const LOOKED_UP: &str = "
+fn broken(container: &Container, tag: u32) -> Vec<Chunk> {
+    container.chunks.iter().filter(|chunk| chunk.tag != tag).filter_map(|chunk| container.find(&[chunk.tag])).collect()
+}
+";
+
 const FLATTENED: &str = "
 fn broken(open: &mut Vec<usize>, edges: &[Vec<usize>], at: usize) {
     open.extend(edges.get(at).into_iter().flatten().copied());
@@ -262,6 +281,16 @@ pub(super) fn filtered_flat_map(repo: &mut Repo) {
     });
 }
 
+/// 自己試験: 残す区画を、filter の写しで選ぶ (PR #242 の flux の失敗)。
+pub(super) fn picked(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d3dcompiler/api.rs", PICKED);
+}
+
+/// 自己試験: 残す区画を、filter の後の filter_map で引き直す (PR #242 の flux の失敗)。
+pub(super) fn looked_up(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d3dcompiler/api.rs", LOOKED_UP);
+}
+
 /// 自己試験: 辿る DLL を、平らにして写して積む。
 pub(super) fn flattened(repo: &mut Repo) {
     repo.append("crates/sake/src/win/modules.rs", FLATTENED);
@@ -294,7 +323,7 @@ pub(super) fn remembered(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, REMEMBERED, SELECTED, check};
+    use super::{COLOURED, DEEP, FLATTENED, JOINED, LOOKED_UP, NUMBERED, PICKED, REMEMBERED, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -305,7 +334,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
+        for text in [SELECTED, PICKED, LOOKED_UP, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -314,6 +343,8 @@ mod tests {
     fn shapes_flux_accepts_are_left_alone() {
         assert_eq!(count("face.cmap.get(at).filter(|(have, _)| *have == code).map(|(_, glyph)| *glyph)"), 0);
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
+        assert_eq!(count(&PICKED.replace(").copied().collect", ").count")), 0);
+        assert_eq!(count("rows.iter().filter_map(|row| row.get(0).copied()).collect()"), 0);
         // 一重の繰り返し、別の関数の繰り返し。
         assert_eq!(count(&NUMBERED.replace("for row in rows {", "if let Some(row) = rows.first() {")), 0);
         assert_eq!(count(&format!("{}{}", "fn before() {\n    for a in b {\n    }\n}\n", NUMBERED.replace("for at in row {", "if let Some(at) = row.first() {"))), 0);

@@ -844,6 +844,121 @@ unsupported = ["D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: decl.release"]
 
 [[api]]
+module = "d3dcompiler"
+name = "D3DCreateBlob"
+contract = "中身を書いていない ID3DBlob を作って S_OK。出力先が NULL なら D3DERR_INVALIDCALL、取れない大きさは E_OUTOFMEMORY で出力先は元のまま。最後のエラーは、ヒープが断ったときだけ ERROR_NOT_ENOUGH_MEMORY にする。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = []
+verified = ["d3dparts.golden: create"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetBlobPart"
+contract = "入れ物の部品 (D3D_BLOB_PART の 17 個) の ID3DBlob を作る。並びとルート署名は新しい入れ物に入れ、他は区画の中身のまま。新しい版の印を先に選ぶ。知らない番号と立っている旗も D3DERR_INVALIDCALL。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: one, mix, flag", "d3dbox.golden: get"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetDebugInfo"
+contract = "SDBG の区画の中身の ID3DBlob を作る。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: debug", "d3dbox.golden: debug"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetInputAndOutputSignatureBlob"
+contract = "入力と出力の並びを、入力を先に入れた入れ物の ID3DBlob を作る。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: in_out", "d3dbox.golden: in_out"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetInputSignatureBlob"
+contract = "入力の並び (ISG1 か ISGN) の入れ物の ID3DBlob を作る。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: in", "d3dbox.golden: in"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetOutputSignatureBlob"
+contract = "出力の並び (OSG5・OSG1・OSGN の順) の入れ物の ID3DBlob を作る。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: out", "d3dbox.golden: out"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DSetBlobPart"
+contract = "同じ印の区画を全て除き、自分の情報 (PRIV) かデバッグの名前 (ILDN) を最後に置いた入れ物の ID3DBlob を作る。置けない番号・旗・NULL か 0 バイトの中身・NULL の出力先・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いは E_FAIL。 @test(sake::guests d3dstrip::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dstrip.golden: set", "d3dbox.golden: set, content"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DStripShader"
+contract = "旗の区画 (1 は RDEF・STAT、2 は SDBG・SPDB・RPLY、4 は SMID・SDTL・PERF・CRPT、8 は PRIV、16 は RTS0) を除いた入れ物の ID3DBlob を作る。他の旗は見ない。NULL の出力先と検査和の違いは E_FAIL、壊れた入れ物は D3DERR_INVALIDCALL。 @test(sake::guests d3dstrip::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dstrip.golden: strip", "d3dbox.golden: strip"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: add_ref", "asmps10.golden: buffer"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::GetBufferPointer"
+contract = "中身の先頭の番地 (8 バイトの境) を返す。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: create", "asmps10.golden: gray, tint"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::GetBufferSize"
+contract = "作ったときの中身のバイト数を返す。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: create", "asmps10.golden: gray, tint"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::QueryInterface"
+contract = "先に出力先へ NULL を書いてから IID を読む。IUnknown と ID3DBlob は参照を増やし同じポインタを書いて S_OK。他の IID は E_NOINTERFACE。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: query", "asmps10.golden: buffer, query.null_out, query.null_iid"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::Release"
+contract = "参照を一つ減らした残りを返す。0 なら中身と区画を空ける。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: release", "asmps10.golden: buffer"]
+
+[[api]]
 module = "d3dx9"
 name = "D3DXAssembleShader"
 contract = "ps_1_0 (ps.1.0・ps_1_0) の文の def・tex・mov・add・sub・mul・dp3 を版 1.1 の語に組み立て、語と知らせの文 (終わりの 0 まで) の ID3DXBuffer を書いて S_OK。失敗は語の出力先に NULL を書き、文法の誤りと命令の誤りは D3DXERR_INVALIDDATA、文の終わりの誤りは E_FAIL。NULL の文は空の文と同じ、NULL の出力先には書かない。最後のエラーはプロセスで初めての呼び出しだけが 0 にする。 @test(sake::guests asmps10::the_default_host_matches_windows)"
@@ -856,52 +971,6 @@ unsupported = [
     "D3dx9Case::UnreadableSource",
 ]
 verified = ["asmps10.golden: gray, tint, invert, mask.xyz, underscore, upper, comment, numbers, all_ops, mask.a, mask.rgba, bad.name, bad.register, bad.count, no_version, version_only, empty, two_constants, unread, end.tab, end.partial, end.partial_alpha, read.partial, read.masked, read.alpha, read.dp3, read.two, read.twice, read.texture, write.temp2, write.constant, write.texture, read.constant7, read.constant8, read.color2, tex.texture4, tex.late, tex.twice, tex.order, dp3.alpha, eight, nine, def.late, def.twice, def.short, no_comma, extra, mask.rb, swizzle.rgb, swizzle.b, version.late, no_version.late, number.many, number.small, number.dot, simple.with_nul, simple.short, simple.no_messages, simple.no_shader, simple.skip_validation, bad.no_messages, null"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::AddRef"
-contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-]
-verified = ["asmps10.golden: buffer"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::GetBufferPointer"
-contract = "中身の先頭の番地を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-]
-verified = ["asmps10.golden: gray, tint"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::GetBufferSize"
-contract = "中身のバイト数 (知らせの文は終わりの 0 を含む) を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-]
-verified = ["asmps10.golden: gray, tint"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::QueryInterface"
-contract = "IUnknown と ID3DXBuffer は参照を増やし同じポインタを書いて S_OK。他の IID は NULL を書いて E_NOINTERFACE。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-    "D3dx9Case::NullInterfaceOut",
-]
-verified = ["asmps10.golden: buffer"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::Release"
-contract = "参照を一つ減らした残りを返す。0 なら中身と区画を空ける。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-]
-verified = ["asmps10.golden: buffer"]
 
 [[api]]
 module = "ddraw"
@@ -8481,7 +8550,7 @@ verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.
 module = "user32"
 name = "AppendMenuA"
 contract = "メニューの最後に項目を足して TRUE (最後のエラーは変えない)。MF_STRING (0) と MF_GRAYED・MF_CHECKED は名前と番号の項目 (印は旗のとおり)、MF_SEPARATOR は灰色で選べない区切り (番号を持つ。名前は見ない)、印の無い名前の項目の NULL の名前も区切り (menuedit.golden)、MF_POPUP は番号の欄のサブメニューの項目。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。"
-unsupported = ["User32Case::InsertIntoMenuBar", "User32Case::OtherMenuType", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::EmptyAppendedName", "User32Case::IndexOver16Bits", "User32Case::AppendedPopupNotMenu", "User32Case::DestroyedMenu"]
+unsupported = ["User32Case::SubmenuInsideItself", "User32Case::InsertIntoMenuBar", "User32Case::OtherMenuType", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::EmptyAppendedName", "User32Case::IndexOver16Bits", "User32Case::AppendedPopupNotMenu", "User32Case::DestroyedMenu"]
 verified = ["menusep.golden: append.text, append.sep, append.sep21, append.marks, append.popup, append.top, append.bad, appended.count, appended.at, appendtop.count"]
 
 [[api]]
@@ -8628,6 +8697,13 @@ verified = ["gdirect.golden: copyrect"]
 
 [[api]]
 module = "user32"
+name = "CreateCaret"
+contract = "呼んだスレッドの挿入点を作り直して TRUE。位置は前のまま残る (壊した後でも、別のウィンドウへ替えても)。大きさ (0 と負も) とビットマップ (1 の灰色も) によらない。最後のエラーは変えない。NULL のウィンドウは前の挿入点を残して FALSE と ERROR_INVALID_WINDOW_HANDLE。ウィンドウの手続きへメッセージを送らない。"
+unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow"]
+verified = ["caret.golden: create.hidden, create, create.again, create.zero, create.negative, create.gray, create.null, create.other, create.last"]
+
+[[api]]
+module = "user32"
 name = "CreateCursor"
 contract = "AND と XOR の白黒の面 (行は 2 バイトの境) を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation。"
 unsupported = ["User32Case::NonPositiveSize", "User32Case::CursorHandlesExhausted"]
@@ -8730,8 +8806,8 @@ unsupported = [
     "User32Case::DrawUnlaidMenuBar",
     "User32Case::DrawTopItemWithMark",
     "User32Case::DrawGrayTopItem",
-    "User32Case::LayOutGrayTopItem", "User32Case::LinkedItemInMenuBar",
-    "User32Case::DrawItemOutOfRange", "User32Case::LinkedItemInMenuBar",
+    "User32Case::LayOutGrayTopItem",
+    "User32Case::DrawItemOutOfRange",
     "User32Case::ClassCursorSetCursor",
     "User32Case::NcHitTestOnFrame",
     "User32Case::NcCalcSizeOtherWparam",
@@ -8739,6 +8815,7 @@ unsupported = [
     "User32Case::UnmeasuredStyleFrame",
     "User32Case::UnmeasuredExtendedStyleFrame",
     "User32Case::UnmeasuredCharWidth",
+    "User32Case::MenuInitAnswer",
     "User32Case::DestroyedMenu",
     "User32Case::MenuWithoutItems",
     "User32Case::ItemOverflowsRow",
@@ -8764,6 +8841,13 @@ verified = ["delphiapp.golden: delete.maximize, delete.size, delete.move, delete
 
 [[api]]
 module = "user32"
+name = "DestroyCaret"
+contract = "呼んだスレッドの挿入点を消して TRUE (最後のエラーは変えない)。位置は残る。挿入点が無ければ (そのウィンドウが壊れた後も) FALSE と ERROR_ACCESS_DENIED。"
+unsupported = []
+verified = ["caret.golden: destroy.none, destroy.hidden, destroy.gone, destroy, destroy.twice"]
+
+[[api]]
+module = "user32"
 name = "DestroyCursor"
 contract = "どのスレッドも選んでいない作ったカーソルを消して TRUE。今のカーソルは消さずに FALSE (最後のエラーは変えない) で、選ばれなくなったときに消える。LoadCursorA の共有のカーソルは消えずに TRUE (後の LoadCursorA も同じハンドル)。無いカーソルと NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE。"
 unsupported = ["User32Case::SystemCursor"]
@@ -8775,6 +8859,13 @@ name = "DestroyIcon"
 contract = "LoadIconA の共有のアイコン (システムのアイコンと資源のアイコン) は消えずに TRUE (後の LoadIconA も同じハンドル)。最後のエラーは変えない。NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE。"
 unsupported = ["User32Case::NotSharedIcon"]
 verified = ["icons.golden: destroy.icon, after.icon.same, destroy.icon.null", "resicon.golden: destroy, destroy.error, after.destroy"]
+
+[[api]]
+module = "user32"
+name = "DestroyMenu"
+contract = "メニューとサブメニューを (入れ子まで) 壊して TRUE (最後のエラーは変えない)。ウィンドウのメニューも壊れ、GetMenu は壊れたハンドルを返し続け、行と項目の長方形は別のメニューに替えるまで残る (WM_UAHINITMENU の答えは 0 になる)。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。メッセージは送らない。"
+unsupported = ["User32Case::DestroySystemMenu", "User32Case::DestroySubmenu"]
+verified = ["vclform.golden: menu.destroy.attached, getmenu.destroyed, menu.destroy, menu.destroy.again, count.destroyed, popup.destroy, menu.destroy.last", "formbar.golden: destroy.partly, destroy.empty, destroy.again", "formmenu.golden: destroy.popup, destroy.menu, destroy.same"]
 
 [[api]]
 module = "user32"
@@ -8961,6 +9052,13 @@ name = "GetCapture"
 contract = "マウスを捕まえているウィンドウ (無ければ NULL)。"
 unsupported = []
 verified = ["capture.golden: initial, set.first, set.second, release"]
+
+[[api]]
+module = "user32"
+name = "GetCaretPos"
+contract = "呼んだスレッドが最後に置いた位置を書いて TRUE (挿入点が無くても。置いていなければ (0, 0))。最後のエラーは変えない。"
+unsupported = []
+verified = ["caret.golden: caret, move.none, destroy.hidden, move.gone"]
 
 [[api]]
 module = "user32"
@@ -9282,15 +9380,15 @@ verified = ["gdirect.golden: inflate, ir, null.inflate"]
 module = "user32"
 name = "InsertMenuA"
 contract = "AppendMenuA と同じ項目を、番号 (MF_BYCOMMAND、サブメニューの中も探す) の項目の前か、位置 (MF_BYPOSITION) の前に足して TRUE (最後のエラーは変えない)。無い番号・終わりより後の位置・位置 -1 は渡したメニューの最後に足す。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。"
-unsupported = ["User32Case::InsertIntoMenuBar", "User32Case::OtherMenuType", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::EmptyAppendedName", "User32Case::IndexOver16Bits", "User32Case::AppendedPopupNotMenu", "User32Case::NegativePosition", "User32Case::DestroyedMenu"]
+unsupported = ["User32Case::SubmenuInsideItself", "User32Case::InsertIntoMenuBar", "User32Case::OtherMenuType", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::EmptyAppendedName", "User32Case::IndexOver16Bits", "User32Case::AppendedPopupNotMenu", "User32Case::NegativePosition", "User32Case::DestroyedMenu"]
 verified = ["menuedit.golden: insert.empty, insert.first, insert.middle, insert.count, insert.over, insert.last, insert.separator, insert.sub, insert.popup, insert.command, insert.command.sub, insert.command.none, insert.gone, insert.empty.name, insert.null.name"]
 
 [[api]]
 module = "user32"
 name = "InsertMenuItemA"
-contract = "MIIM_ID | MIIM_TYPE (MFT_STRING。MIIM_DATA ならデータも覚える) の項目か、MIIM_TYPE (MFT_SEPARATOR) の灰色で選べない番号 0 の区切りを、番号なら位置の順にサブメニューの中を先に探したその項目の前に (無い番号なら渡したメニューの最後に)、位置ならその位置の前に (項目の数以上と -1 は最後に) 足して TRUE。名前は最初の NUL まで (cch は見ない)。最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。"
-unsupported = ["User32Case::UnreadableMenuItemInfo", "User32Case::WrongSizeAndNotMenu", "User32Case::OtherMenuItemMask", "User32Case::OtherMenuType", "User32Case::IndexOver16Bits", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::InsertIntoMenuBar", "User32Case::DestroyedMenu"]
-verified = ["insertmenu.golden: window.insert, nscripter.0, nscripter.1, nscripter.2, cch.short, cch.zero, pos.0, pos.count, pos.far, pos.minus, missing, bad, size.48, size.40, size.0", "sysmenuthick.golden: insert.separator, insert.string"]
+contract = "MIIM_ID | MIIM_TYPE (MFT_STRING。MIIM_DATA ならデータも覚える) の項目か、MIIM_TYPE (MFT_SEPARATOR) の灰色で選べない番号 0 の区切りか、全ての欄 (0x3F) の、fState の印・fType の MFT_RADIOCHECK (GetMenuState に 0x200)・サブメニューの項目 (サブメニューも番号を持つ) か番号の残る区切りを、番号なら位置の順にサブメニューの中を先に探したその項目の前に (無い番号なら渡したメニューの最後に)、位置ならその位置の前に (項目の数以上と -1 は最後に) 足して TRUE。名前は最初の NUL まで (cch は見ない)。最後のエラーは変えず、ウィンドウのメニューの行へも足せ (並べ直すのは DrawMenuBar)、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。"
+unsupported = ["User32Case::UnreadableMenuItemInfo", "User32Case::WrongSizeAndNotMenu", "User32Case::OtherMenuItemMask", "User32Case::OtherMenuType", "User32Case::IndexOver16Bits", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::OtherMenuState", "User32Case::MenuMarkBitmaps", "User32Case::AppendedPopupNotMenu", "User32Case::SubmenuInsideItself", "User32Case::DestroyedMenu"]
+verified = ["insertmenu.golden: window.insert, nscripter.0, nscripter.1, nscripter.2, cch.short, cch.zero, pos.0, pos.count, pos.far, pos.minus, missing, bad, size.48, size.40, size.0", "sysmenuthick.golden: insert.separator, insert.string", "formmenu.golden: &Text, -, &Radio, Checked, Grayed, Disabled, menu, popup", "formbar.golden: &System, Inserted, Again"]
 
 [[api]]
 module = "user32"
@@ -9491,7 +9589,7 @@ verified = ["dialog.golden: (init の child・inner と edges の edge の rect)
 module = "user32"
 name = "ModifyMenuA"
 contract = "番号か位置の項目を AppendMenuA と同じ項目に取り替えて TRUE (最後のエラーは変えない。前の印は残らない)。サブメニューの項目を名前の項目に替えると、サブメニューは残って名前と印だけが替わる。別のサブメニューに替えると前のサブメニューを壊し、同じサブメニューなら壊さない。項目が無ければ FALSE と ERROR_MENU_ITEM_NOT_FOUND、メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。"
-unsupported = ["User32Case::OtherMenuType", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::EmptyAppendedName", "User32Case::IndexOver16Bits", "User32Case::AppendedPopupNotMenu", "User32Case::NegativePosition", "User32Case::DestroyedMenu", "User32Case::ModifyMenuBarItem", "User32Case::ModifyDataOrPopupToSeparator", "User32Case::ModifyLinkedItem"]
+unsupported = ["User32Case::SubmenuInsideItself", "User32Case::OtherMenuType", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::EmptyAppendedName", "User32Case::IndexOver16Bits", "User32Case::AppendedPopupNotMenu", "User32Case::NegativePosition", "User32Case::DestroyedMenu", "User32Case::ModifyMenuBarItem", "User32Case::ModifyDataOrPopupToSeparator", "User32Case::ModifyLinkedItem"]
 verified = ["menuedit.golden: modify.text, modify.gray, modify.ungray, modify.uncheck, modify.command.sub, modify.popup, modify.position, modify.none, modify.over, modify.same, same.is, modify.replaced, replaced.is, modify.plain, plain.is, modify.gone, modify.empty.name"]
 
 [[api]]
@@ -9645,6 +9743,13 @@ verified = ["deskdc.golden: release, release.again, release.null", "createdc.gol
 
 [[api]]
 module = "user32"
+name = "RemoveMenu"
+contract = "MF_BYPOSITION で位置の項目を外して TRUE (サブメニューは壊さない)。範囲の外と -1 は FALSE。最後のエラーは変えない。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。ウィンドウのメニューの行からも外せ、行は並べ直すまで変わらない。"
+unsupported = ["User32Case::OtherMenuFlags"]
+verified = ["formmenu.golden: remove.over, remove.minus, remove.null, remove.popup, remove.first, remove.separator, remove.plain", "formbar.golden: take.first, take.middle, take.last, take.over, take.all, take.again, take.fresh"]
+
+[[api]]
+module = "user32"
 name = "RemovePropA"
 contract = "プロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で外すと、在ったときだけグローバルのアトムの参照の数を一つ減らす。アトムで外しても参照の数は変えない。"
 unsupported = ["User32Case::MissingWindow", "User32Case::NameNotInTable", "User32Case::RemovePropOtherNameForm", "User32Case::PropertyAtomZero", "User32Case::IntAtomOrInvalidPropName", "Kernel32Case::AtomNameOver256Bytes", "Kernel32Case::NonAsciiAtomName", "Kernel32Case::NumericAtomNameWithoutHash", "Kernel32Case::UnmeasuredIntAtomName"]
@@ -9720,6 +9825,13 @@ name = "SetCapture"
 contract = "マウスをウィンドウに捕まえ (ポインタがどこにあってもそのウィンドウがマウスのメッセージを受け、当たりもカーソルも確かめない)、前に捕まえていたウィンドウ (無ければ NULL) を返す (最後のエラーは変えない)。前のウィンドウが別なら、それに WM_CAPTURECHANGED (0、新しいウィンドウ) を送る。"
 unsupported = ["User32Case::MissingOrForeignOrNullWindow"]
 verified = ["capture.golden: initial, set.first, after.move.right, after.move.away, set.first.again, set.second, after.move.second"]
+
+[[api]]
+module = "user32"
+name = "SetCaretPos"
+contract = "呼んだスレッドの挿入点を動かして TRUE (クライアントの外の座標もそのまま。最後のエラーは変えない)。挿入点が無ければ動かさずに FALSE と ERROR_ACCESS_DENIED。"
+unsupported = []
+verified = ["caret.golden: move.none, move.hidden, move, move.outside, move.again, move.after_null, move.other, move.gone"]
 
 [[api]]
 module = "user32"
@@ -9889,7 +10001,6 @@ unsupported = [
     "User32Case::ShowForegroundElsewhere",
     "User32Case::ActivateFromSameThreadWindow",
     "User32Case::WindowPosRewritten",
-    "User32Case::ClientMoveOrSizeOnly",
     "User32Case::NcActivateRefused",
     "User32Case::FocusFromOtherWindow",
     "User32Case::PlacedChild",

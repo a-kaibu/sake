@@ -327,6 +327,48 @@ kani = "d3d9_address_component"
 domain = "相対の番地の語"
 
 [[check]]
+apis = ["d3dcompiler!D3DCreateBlob"]
+clauses = []
+kani = "d3dcompiler_blob_refusals"
+domain = "任意の大きさと出力先"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader"]
+clauses = []
+kani = "d3dcompiler_chunk_ends"
+domain = "任意の位置と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader"]
+clauses = []
+kani = "d3dcompiler_heads"
+domain = "任意の頭の 8 語と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart"]
+clauses = []
+kani = "d3dcompiler_part_numbers"
+domain = "任意の番号"
+
+[[check]]
+apis = ["d3dcompiler!D3DStripShader"]
+clauses = []
+kani = "d3dcompiler_strip_flags"
+domain = "任意の旗と印"
+
+[[check]]
+apis = ["d3dcompiler!ID3DBlob::GetBufferPointer", "d3dcompiler!ID3DBlob::GetBufferSize"]
+clauses = []
+kani = "d3dcompiler_blob_contents"
+domain = "任意の番地の一つの ID3DBlob と、引く番地"
+
+[[check]]
+apis = ["d3dcompiler!ID3DBlob::QueryInterface"]
+clauses = []
+kani = "d3dcompiler_blob_interfaces"
+domain = "任意の IID"
+
+[[check]]
 apis = ["d3dx9!D3DXAssembleShader"]
 clauses = []
 kani = "d3dx_reads_of_a_source"
@@ -343,12 +385,6 @@ apis = ["d3dx9!D3DXAssembleShader"]
 clauses = []
 kani = "d3dx_written_registers"
 domain = "任意の登録と印への三つの書き込み"
-
-[[check]]
-apis = ["d3dx9!ID3DXBuffer::GetBufferPointer", "d3dx9!ID3DXBuffer::GetBufferSize"]
-clauses = []
-kani = "d3dx_blob_answers"
-domain = "任意の番地と長さ"
 
 [[check]]
 apis = ["ddraw!DirectDrawCreateClipper"]
@@ -477,7 +513,7 @@ kani = "dinput_version"
 domain = "二つの世代と任意の 32 ビットの版"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dx9!ID3DXBuffer::AddRef", "d3dx9!ID3DXBuffer::QueryInterface"]
+apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dcompiler!ID3DBlob::AddRef", "d3dcompiler!ID3DBlob::QueryInterface"]
 clauses = []
 kani = "ole_reference_added"
 domain = "参照の数の全ての u32"
@@ -495,7 +531,7 @@ kani = "dinput_wanted_faces"
 domain = "GUID の全ての 16 バイトと四つの種類"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dx9!ID3DXBuffer::Release"]
+apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dcompiler!ID3DBlob::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
@@ -2447,6 +2483,12 @@ kani = "user_clip_release"
 domain = "囲いを解く呼び出しの答え"
 
 [[check]]
+apis = ["user32!CreateCaret", "user32!SetCaretPos", "user32!GetCaretPos", "user32!DestroyCaret"]
+clauses = []
+kani = "user_caret_keeps_its_place"
+domain = "スレッドの一つの挿入点の、任意の持ち主・位置からの一度の操作。スレッドの表とゲストのメモリは除く"
+
+[[check]]
 apis = ["user32!CreateMenu", "user32!CreatePopupMenu"]
 clauses = []
 kani = "menu_handles_never_repeat"
@@ -2559,6 +2601,12 @@ apis = ["user32!DefWindowProcA"]
 clauses = []
 kani = "user_style_change_asks"
 domain = "WM_STYLECHANGED の既定の処理がメニューの行の知らせを送るか、アイコンを尋ねるか"
+
+[[check]]
+apis = ["user32!DestroyMenu"]
+clauses = []
+kani = "user_destroyed_menu_ending"
+domain = "壊すメニューがシステムメニュー・サブメニュー・ウィンドウのメニューかの全ての組での拒む・残す・壊すの選び方。メニューの表は除く"
 
 [[check]]
 apis = ["user32!DestroyWindow"]
@@ -2821,6 +2869,12 @@ domain = "項目の旗と名前の番地が決める種類"
 [[check]]
 apis = ["user32!InsertMenuItemA"]
 clauses = []
+kani = "user_full_menu_item_shape"
+domain = "全ての欄の MENUITEMINFOA の fType・fState とサブメニューの有無の、全ての 32 ビットの組。名前とメニューの表は除く"
+
+[[check]]
+apis = ["user32!InsertMenuItemA"]
+clauses = []
 kani = "user_insert_menu_item_shape"
 domain = "InsertMenuItemA の MENUITEMINFOA の形"
 
@@ -2980,6 +3034,12 @@ domain = "i386 の通常の W 登録、同一所有者の大小違いの W 重�
 # 登録の五行だけの SHA-256 (CRLF): f1446008e07c0d0b4c60fe2886728a342f62bd5b667fbb89732f905c44804331
 # 元の w/s/a は別プロセス。classexw は 2 種の W 照会の成功も含めた別の PE で、三手順と引数なしの通しを比較。
 # A の照会の所有者、短い宣言の後の W 照会の失敗も観測したが、いずれも実装の照会範囲・golden には含めない。
+
+[[check]]
+apis = ["user32!RemoveMenu"]
+clauses = []
+kani = "user_removed_menu_index"
+domain = "全ての旗・位置・項目の数での外す位置の選び方。メニューの表は除く"
 
 [[check]]
 apis = ["user32!SendInput"]

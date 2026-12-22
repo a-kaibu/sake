@@ -4,5 +4,6 @@ cases! {
     /// d3dcompiler_47 の、扱わない使い方。
     D3dcompilerCase, D3dcompiler {
         NotBlob = "ID3DBlob でないポインタ",
+        WrappedChunk = "大きさが 32 ビットであふれる区画の中身を写す (Windows は読めない所か書けない所まで写し続ける)",
     }
 }

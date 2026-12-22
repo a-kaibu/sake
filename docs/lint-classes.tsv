@@ -83,6 +83,7 @@ no-pie-bins	意味
 no-skipped-tests	方針	試験を外さない
 node-contract	意味	
 node-guests	意味	
+one-blob	番人	共有の ID3DBlob (win/d3dcompiler/blob.rs)。規則は他の DLL が同じ IID のオブジェクトを自分で持つことを止める
 oracle-tests	意味	
 outside-locks	意味	
 own-procedures	番人	sake の手続きのままのウィンドウは control::OwnControl・OwnDialog (own_control・own_dialog だけが作る)。規則はそれへ送る番号を ControlProc と DefDlgProcA の既定の処理の腕と照らす

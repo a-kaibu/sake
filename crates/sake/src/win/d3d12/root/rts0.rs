@@ -3,7 +3,7 @@
 //! 頭の 6 語 (版・パラメーターの数と番地・サンプラーの数と番地・旗)、パラメーターの頭 (種類・段・中身の番地) の並び、中身
 //! (表は範囲の数と番地の後にその範囲) の並び、サンプラーの並び。
 
-use crate::win::dxbc::checksum;
+use crate::win::dxbc::intact;
 
 use super::desc::{bytes_of, range_words};
 use super::verify::Verified;
@@ -295,7 +295,7 @@ fn part(container: &[u8], data: u32) -> Option<Window<'_>> {
         return None;
     }
     let sum = container.get(4..20)?;
-    if !UNCHECKED.iter().any(|filled| sum == filled) && sum != checksum(container) {
+    if !UNCHECKED.iter().any(|filled| sum == filled) && !intact(container) {
         return None;
     }
     let mut end = count.checked_mul(4)?.checked_add(32)?;

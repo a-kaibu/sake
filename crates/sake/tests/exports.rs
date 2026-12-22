@@ -1,14 +1,14 @@
-//! Windows 実機の DLL の export の名前 (guest/exports.golden と、後から測った guest/exportsux.golden・guest/exportsd3d12.golden・guest/exportsvfw.golden) と、互換層の関数の表を突き合わせる。
+//! Windows 実機の DLL の export の名前 (guest/exports.golden と、後から測った guest/exportsux.golden・guest/exportsd3dc.golden・guest/exportsd3d12.golden・guest/exportsvfw.golden) と、互換層の関数の表を突き合わせる。
 //! 表に置く関数は、実機の同じ DLL が export する名前でなければならない (実機に無い名前を互換層が作らない)。
 
 use sake::win::api::Dll;
-use sake_testkit::{EXPORTSD3D12_GOLDEN, EXPORTSUX_GOLDEN, EXPORTSVFW_GOLDEN, EXPORTS_GOLDEN};
+use sake_testkit::{EXPORTSD3D12_GOLDEN, EXPORTSD3DC_GOLDEN, EXPORTSUX_GOLDEN, EXPORTSVFW_GOLDEN, EXPORTS_GOLDEN};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// golden を DLL ごとの名前の集まりに分ける。
 fn exported() -> Result<BTreeMap<String, BTreeSet<String>>, String> {
     let mut by_dll = BTreeMap::new();
-    for (path, golden) in [("guest/exports.golden", EXPORTS_GOLDEN), ("guest/exportsux.golden", EXPORTSUX_GOLDEN), ("guest/exportsd3d12.golden", EXPORTSD3D12_GOLDEN), ("guest/exportsvfw.golden", EXPORTSVFW_GOLDEN)] {
+    for (path, golden) in [("guest/exports.golden", EXPORTS_GOLDEN), ("guest/exportsux.golden", EXPORTSUX_GOLDEN), ("guest/exportsd3d12.golden", EXPORTSD3D12_GOLDEN), ("guest/exportsd3dc.golden", EXPORTSD3DC_GOLDEN), ("guest/exportsvfw.golden", EXPORTSVFW_GOLDEN)] {
         let text = std::str::from_utf8(golden).map_err(|error| format!("{path} が UTF-8 でない: {error}"))?;
         add_dlls(&mut by_dll, text)?;
     }
