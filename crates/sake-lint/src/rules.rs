@@ -169,7 +169,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(crate::user::WINDOW_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Window {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Window {")),
             |repo| repo.append("crates/sake/src/win/user32/api.rs", &["fn f(win: &Windows) { let _ = win.user32.window(1)", ".cloned(); }"].concat()),
             |repo| repo.edit(crate::user::DRAW_RS, |text| text.replace(&["layout", ".span("].concat(), "layout.band_span(")),
-            |repo| repo.edit(crate::user::PE_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Image {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Image {")),
+            |repo| repo.edit(crate::user::PE_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Image<", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Image<")),
             |repo| repo.edit(crate::user::LOAD_RS, |text| text.replace("    image: Image,\n", "    image: &Image,\n")),
         ],
     },

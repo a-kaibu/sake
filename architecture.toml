@@ -132,6 +132,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-win64]
+about = "x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata) の計算。OS・ホスト・kome を知らない"
+dependencies = ["flux-rs", "sake-isa", "sake-x64"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-ssa]
 about = "Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い"
 dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-isa", "sake-x64"]
@@ -146,7 +156,7 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-isa", "sake-meter", "sake-mpeg1", "sha1", "sha2"]
+dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-isa", "sake-meter", "sake-mpeg1", "sake-win64", "sha1", "sha2"]
 optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
@@ -247,14 +257,15 @@ thread_locals = []
 process_globals = []
 
 [component.sake-guestbuild]
-about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)"
-dependencies = []
+about = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の実行ファイルと DLL にする (build.rs から使う)。CI の Windows のジョブは、確かめるゲストだけを native-guest で作って動かす"
+dependencies = ["serde", "toml"]
 unsafe = false
-host_io = ["src/lib.rs"]
+host_io = ["src/bin/native-guest.rs", "src/guests.rs", "src/lib.rs"]
 io_paths = []
 real_time = []
 thread_locals = []
 process_globals = []
+executable = true
 
 [component.sake-crt]
 about = "C のランタイムの DLL (guest/crt/ の C をビルドしたもの)。ゲストのメモリに置いて動かす"
@@ -267,11 +278,11 @@ thread_locals = []
 process_globals = []
 
 [component.sake-testkit]
-about = "ゲストのビルドと試験用の実行ファイル (と CI の Windows がゲストの 32 ビットの終了コードを読む道具)"
-dependencies = ["sake-guestbuild", "serde", "sha2", "toml"]
+about = "ゲストのビルドと試験用の実行ファイル"
+dependencies = ["sake-guestbuild", "sha2"]
 unsafe = false
 # src/fonts.rs は機械のフォント (scripts/ci/fonts.sh が target/fonts に置く、リポジトリに入れないファイル) を読む。
-host_io = ["build.rs", "src/bin/exit-code.rs", "src/bin/sake-guest.rs", "src/fonts.rs"]
+host_io = ["build.rs", "src/bin/sake-guest.rs", "src/fonts.rs"]
 io_paths = []
 real_time = []
 thread_locals = []

@@ -593,7 +593,23 @@ domain = "Lock できる矩形と、StretchRect の元と先の矩形"
 
 [[check]]
 apis = [
-    "dwrite!DWriteCreateFactory", "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateMonitorRenderingParams", "dwrite!IDWriteFactory::CreateNumberSubstitution", "dwrite!IDWriteFactory::CreateRenderingParams", "dwrite!IDWriteFactory::CreateTextFormat",
+    "dwrite!DWriteCreateFactory",
+    "dwrite!IDWriteFactory1::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory2::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory3::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory3::GetSystemFontCollection",
+    "dwrite!IDWriteFactory6::GetSystemFontCollection",
+    "dwrite!IDWriteFactory7::GetSystemFontCollection",
+    "dwrite!IDWriteFactory::CreateCustomRenderingParams",
+    "dwrite!IDWriteFactory::CreateMonitorRenderingParams",
+    "dwrite!IDWriteFactory::CreateNumberSubstitution",
+    "dwrite!IDWriteFactory::CreateRenderingParams",
+    "dwrite!IDWriteFactory::CreateTextFormat",
+    "dwrite!IDWriteFactory::GetSystemFontCollection",
+    "dwrite!IDWriteFontFace::GetDesignGlyphMetrics",
+    "dwrite!IDWriteFontFace::GetGlyphRunOutline",
+    "dwrite!IDWriteFontFace::TryGetFontTable",
+    "dwrite!IDWriteFontFile::Analyze",
 ]
 clauses = []
 kani = "dwrite_first_works"
@@ -625,10 +641,38 @@ domain = "小数の引数の範囲と単精度の比較の一致。ゲストの�
 
 [[check]]
 apis = [
+    "dwrite!IDWriteFactory3::GetSystemFontCollection",
+    "dwrite!IDWriteFactory6::GetSystemFontCollection",
+    "dwrite!IDWriteFactory7::GetSystemFontCollection",
+    "dwrite!IDWriteFactory::GetSystemFontCollection",
+    "dwrite!IDWriteFontCollection2::GetFontFamilyModel",
+]
+clauses = []
+kani = "dwrite_family_models"
+domain = "家族の分け方の番号。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "dwrite!IDWriteFactory::AddRef",
+    "dwrite!IDWriteFont::AddRef",
+    "dwrite!IDWriteFont::CreateFontFace",
+    "dwrite!IDWriteFont::GetFontFamily",
+    "dwrite!IDWriteFontCollection::AddRef",
+    "dwrite!IDWriteFontFace::AddRef",
+    "dwrite!IDWriteFontFace::GetFiles",
+    "dwrite!IDWriteFontFaceReference::AddRef",
+    "dwrite!IDWriteFontFamily::AddRef",
+    "dwrite!IDWriteFontFamily::GetFontCollection",
+    "dwrite!IDWriteFontFile::AddRef",
+    "dwrite!IDWriteFontFile::GetLoader",
+    "dwrite!IDWriteFontList::AddRef",
+    "dwrite!IDWriteFontList::GetFontCollection",
+    "dwrite!IDWriteLocalFontFileLoader::AddRef",
+    "dwrite!IDWriteLocalizedStrings::AddRef",
     "dwrite!IDWriteNumberSubstitution::AddRef",
     "dwrite!IDWriteRenderingParams::AddRef",
     "dwrite!IDWriteTextFormat::AddRef",
+    "dwrite!IDWriteTextFormat::GetFontCollection",
 ]
 clauses = []
 kani = "ole_reference_added"
@@ -693,6 +737,15 @@ domain = "既定のタブの幅の計算。ゲストの読み書きは guest/dw*
 [[check]]
 apis = [
     "dwrite!IDWriteFactory::Release",
+    "dwrite!IDWriteFont::Release",
+    "dwrite!IDWriteFontCollection::Release",
+    "dwrite!IDWriteFontFace::Release",
+    "dwrite!IDWriteFontFaceReference::Release",
+    "dwrite!IDWriteFontFamily::Release",
+    "dwrite!IDWriteFontFile::Release",
+    "dwrite!IDWriteFontList::Release",
+    "dwrite!IDWriteLocalFontFileLoader::Release",
+    "dwrite!IDWriteLocalizedStrings::Release",
     "dwrite!IDWriteNumberSubstitution::Release",
     "dwrite!IDWriteRenderingParams::Release",
     "dwrite!IDWriteTextFormat::Release",
@@ -700,6 +753,265 @@ apis = [
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::CreateFontFace",
+    "dwrite!IDWriteFontCollection::GetFontFromFontFace",
+]
+clauses = []
+kani = "dwrite_face_keys"
+domain = "実体の鍵と書体の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::GetFaceNames",
+    "dwrite!IDWriteFontFamily::GetFamilyNames",
+]
+clauses = []
+kani = "dwrite_table_texts"
+domain = "表の文字列の写し。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::GetInformationalStrings",
+]
+clauses = []
+kani = "dwrite_information_ids"
+domain = "情報の番号と名前表の番号の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::GetMetrics",
+    "dwrite!IDWriteFontFace::GetGdiCompatibleMetrics",
+    "dwrite!IDWriteFontFace::GetMetrics",
+]
+clauses = []
+kani = "dwrite_design_words"
+domain = "寸法の語の並び。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::GetSimulations",
+    "dwrite!IDWriteFont::GetStretch",
+    "dwrite!IDWriteFont::GetStyle",
+    "dwrite!IDWriteFont::GetWeight",
+    "dwrite!IDWriteFont::IsSymbolFont",
+    "dwrite!IDWriteFontFace::GetGlyphCount",
+    "dwrite!IDWriteFontFace::GetIndex",
+    "dwrite!IDWriteFontFace::GetSimulations",
+    "dwrite!IDWriteFontFace::GetType",
+    "dwrite!IDWriteFontFace::IsSymbolFont",
+]
+clauses = []
+kani = "dwrite_look_answers"
+domain = "書体の答える番号。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::HasCharacter",
+    "dwrite!IDWriteFontFace::GetDesignGlyphMetrics",
+    "dwrite!IDWriteFontFace::GetGlyphIndices",
+    "dwrite!IDWriteFontFace::GetGlyphRunOutline",
+]
+clauses = []
+kani = "dwrite_known_glyphs"
+domain = "実体に無い番号の置き換えと、文字の有無。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFont::QueryInterface",
+    "dwrite!IDWriteFontCollection::QueryInterface",
+    "dwrite!IDWriteFontFile::QueryInterface",
+    "dwrite!IDWriteLocalFontFileLoader::QueryInterface",
+    "dwrite!IDWriteLocalizedStrings::QueryInterface",
+]
+clauses = []
+kani = "dwrite_single_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontCollection::FindFamilyName",
+    "dwrite!IDWriteLocalizedStrings::FindLocaleName",
+]
+clauses = []
+kani = "dwrite_names_alike"
+domain = "名前の比べ方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontCollection::GetFontFamily",
+    "dwrite!IDWriteFontFamily::GetFont",
+    "dwrite!IDWriteFontList::GetFont",
+    "dwrite!IDWriteLocalizedStrings::GetLocaleName",
+    "dwrite!IDWriteLocalizedStrings::GetLocaleNameLength",
+    "dwrite!IDWriteLocalizedStrings::GetString",
+    "dwrite!IDWriteLocalizedStrings::GetStringLength",
+]
+clauses = []
+kani = "dwrite_row_index"
+domain = "並びの番号の範囲。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontCollection::GetFontFamilyCount",
+    "dwrite!IDWriteFontFamily::GetFontCount",
+    "dwrite!IDWriteFontList::GetFontCount",
+    "dwrite!IDWriteLocalFontFileLoader::GetFilePathLengthFromKey",
+    "dwrite!IDWriteLocalizedStrings::GetCount",
+    "dwrite!IDWriteLocalizedStrings::GetLocaleNameLength",
+    "dwrite!IDWriteLocalizedStrings::GetStringLength",
+    "dwrite!IDWriteTextFormat::GetFontFamilyNameLength",
+    "dwrite!IDWriteTextFormat::GetLocaleNameLength",
+]
+clauses = []
+kani = "dwrite_name_lengths"
+domain = "長さの 32 ビットへの変換。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::GetDesignGlyphMetrics",
+]
+clauses = []
+kani = "dwrite_design_metrics"
+domain = "設計の寸法の並び。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::GetGdiCompatibleMetrics",
+    "dwrite!IDWriteFontFace::GetRecommendedRenderingMode",
+]
+clauses = []
+kani = "dwrite_rounding"
+domain = "画素への丸め。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::GetRecommendedRenderingMode",
+]
+clauses = []
+kani = "dwrite_natural_modes"
+domain = "自然な測り方の、画素ごとの描画の方法。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::GetRecommendedRenderingMode",
+]
+clauses = []
+kani = "dwrite_recommended_modes"
+domain = "勧める描画の方法。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::QueryInterface",
+    "dwrite!IDWriteFontFaceReference::QueryInterface",
+]
+clauses = []
+kani = "dwrite_face_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFace::ReleaseFontTable",
+    "dwrite!IDWriteFontFace::TryGetFontTable",
+]
+clauses = []
+kani = "dwrite_lent_tables"
+domain = "渡した表の探し方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFamily::GetFirstMatchingFont",
+    "dwrite!IDWriteFontFamily::GetMatchingFonts",
+]
+clauses = []
+kani = "dwrite_match_arrows"
+domain = "矢の計算。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFamily::GetFirstMatchingFont",
+    "dwrite!IDWriteFontFamily::GetMatchingFonts",
+]
+clauses = []
+kani = "dwrite_match_order"
+domain = "合う順の規則。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFamily::GetFirstMatchingFont",
+    "dwrite!IDWriteFontFamily::GetMatchingFonts",
+]
+clauses = []
+kani = "dwrite_match_simulations"
+domain = "足す模倣。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFamily::GetFirstMatchingFont",
+    "dwrite!IDWriteFontFamily::GetMatchingFonts",
+]
+clauses = []
+kani = "dwrite_match_sort"
+domain = "並べ替えが書体を失わないこと。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFamily::GetFirstMatchingFont",
+    "dwrite!IDWriteFontFamily::GetMatchingFonts",
+]
+clauses = []
+kani = "dwrite_match_split"
+domain = "分ける手順が書体を失わないこと。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFamily::QueryInterface",
+    "dwrite!IDWriteFontList::QueryInterface",
+]
+clauses = []
+kani = "dwrite_family_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFile::Analyze",
+]
+clauses = []
+kani = "dwrite_file_kinds"
+domain = "ファイルと実体の種類の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFile::GetReferenceKey",
+    "dwrite!IDWriteLocalFontFileLoader::GetFilePathFromKey",
+    "dwrite!IDWriteLocalFontFileLoader::GetFilePathLengthFromKey",
+    "dwrite!IDWriteLocalFontFileLoader::GetLastWriteTimeFromKey",
+]
+clauses = []
+kani = "dwrite_file_keys"
+domain = "鍵の書き方と読み方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFontFile::GetReferenceKey",
+]
+clauses = []
+kani = "dwrite_written_keys"
+domain = "鍵の書き方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteLocalFontFileLoader::GetFilePathFromKey",
+    "dwrite!IDWriteLocalizedStrings::GetLocaleName",
+    "dwrite!IDWriteLocalizedStrings::GetString",
+    "dwrite!IDWriteTextFormat::GetFontFamilyName",
+    "dwrite!IDWriteTextFormat::GetLocaleName",
+]
+clauses = []
+kani = "dwrite_name_copy"
+domain = "写す単位の数と失敗。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
@@ -771,23 +1083,6 @@ apis = [
 clauses = []
 kani = "dwrite_format_ids"
 domain = "IID と面の対応。決まった値だけを答える方法と、ゲストの読み書きは guest/dw*.c の縦断試験"
-
-[[check]]
-apis = [
-    "dwrite!IDWriteTextFormat::GetFontFamilyName", "dwrite!IDWriteTextFormat::GetLocaleName",
-]
-clauses = []
-kani = "dwrite_name_copy"
-domain = "写す単位の数と失敗。ゲストの読み書きは guest/dw*.c の縦断試験"
-
-[[check]]
-apis = [
-    "dwrite!IDWriteTextFormat::GetFontFamilyNameLength",
-    "dwrite!IDWriteTextFormat::GetLocaleNameLength",
-]
-clauses = []
-kani = "dwrite_name_lengths"
-domain = "長さの 32 ビットへの変換。ゲストの読み書きは guest/dw*.c の縦断試験"
 
 [[check]]
 apis = [
