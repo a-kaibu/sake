@@ -128,6 +128,22 @@ pub(super) enum FirstCall {
     Done,
 }
 
+impl FirstCall {
+    /// 文字列を探す A の関数が初めての準備をする。
+    ///
+    /// # 契約
+    /// - 後: 済んでいなければ (W の後でも) 真。いつも `Done` になる @kani(path_first_call) @test(sake::guests strfirstv_matches_japanese_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 列挙子を写すだけ
+    #[flux_rs::spec(fn(&mut Self) -> bool)]
+    pub(super) const fn begin_ansi(&mut self) -> bool {
+        let first = !matches!(self, FirstCall::Done);
+        *self = FirstCall::Done;
+        first
+    }
+}
+
 /// 規則の答え (返り値の形)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Answer {
