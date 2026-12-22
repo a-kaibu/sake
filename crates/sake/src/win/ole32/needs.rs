@@ -5,10 +5,29 @@ use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::dsound::{Version, api as dsound};
 use crate::win::kernel32::{global, heap};
+use crate::win::oleaut32::bstr;
+use crate::win::winmm::wasapi;
 use crate::win::quartz::graph;
-use crate::win::windowscodecs::factory;
+use crate::win::windowscodecs::{factory, loads};
 
 use super::Ole32;
+
+/// oleaut32 がプロセスに読み込まれているか。
+///
+/// # 契約
+/// - 後: 表の DLL として読み込まれているか、他の DLL や動作と一緒に読み込まれていれば真 @test(sake::guests wicloaded::the_default_host_matches_windows)
+pub(super) fn automation_present(ctx: &Ctx<'_, '_, Ole32>) -> bool {
+    ctx.view().table_present("oleaut32")
+}
+
+/// プロセスの最後の CoUninitialize が、クラスで載せた windowscodecs を降ろす。
+///
+/// # 契約
+/// - 後: [`loads::apartments_ended`] に従う @test(sake::guests wicthread::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn apartments_ended(ctx: &mut Ctx<'_, '_, Ole32>) {
+    loads::apartments_ended(ctx.whole().0);
+}
 
 /// 流れのブロック `handle` の今の中身 (kernel32 のブロックの表)。
 ///
@@ -153,6 +172,38 @@ pub(super) fn make_sound_device(ctx: &mut Ctx<'_, '_, Ole32>, eight: bool, iid: 
     let (win, env) = ctx.whole();
     let version = if eight { Version::Eight } else { Version::Seven };
     dsound::activate(&mut Ctx::new(win, env, at), version, iid)
+}
+
+/// `text` の新しい BSTR (oleaut32 の SysAllocStringLen と同じ置き方)。
+///
+/// # 契約
+/// - 拒む: ヒープから取れなければ `api` の `End`
+/// - 後: `text` を UTF-16 で持つ BSTR の番地 @test(sake::guests wmi::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
+///
+/// 篩型で絞らない: 番地と文字列はどの値でも (ゲストのメモリへ書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, &str) -> Result<u32, End>)]
+pub(super) fn string(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, text: &str) -> Result<u32, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    bstr::string(&mut Ctx::new(win, env, at), api, &crate::text::Wide::new(text.encode_utf16().collect()))
+}
+
+/// 音の終端を列挙する物の `iid` のポインタを引く (CoCreateInstance の作り手)。
+///
+/// # 契約
+/// - 拒む: 測っていない IID か、COM の区画を作れなければ `api` の `End`
+/// - 後: 答えない IID なら `None`、他はプロセスに一つの物のポインタ @test(sake::guests wasapidev::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 区画を作る途中で止まる
+///
+/// 篩型で絞らない: IID はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, [u8; 16]) -> Result<Option<u32>, End>)]
+pub(super) fn find_sound_endpoints(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, iid: [u8; 16]) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    wasapi::activate(&mut Ctx::new(win, env, at), api, iid)
 }
 
 /// フィルタグラフを作り、`iid` のポインタを引く (CoCreateInstance の作り手)。

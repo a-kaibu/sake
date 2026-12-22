@@ -5,6 +5,8 @@ CoCreateGuid@4
 CoCreateInstance@20
 CoGetMalloc@8
 CoInitialize@4
+CoInitializeEx@8
+CoSetProxyBlanket@32
 CoTaskMemAlloc@4
 CoTaskMemFree@4
 CoTaskMemRealloc@8
@@ -15,6 +17,7 @@ IIDFromString@8
 IsEqualGUID@8
 OleInitialize@4
 OleUninitialize@0
+PropVariantClear@4
 StringFromCLSID@8
 StringFromGUID2@12
 StringFromIID@8

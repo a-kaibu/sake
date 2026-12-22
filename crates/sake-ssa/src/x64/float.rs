@@ -275,7 +275,7 @@ impl Exec<'_> {
                 let b = self.whole(src, true);
                 self.steady();
                 let value = self.vector(Packed::Un(VectorUn::Change(Change::FromInts(Sign::Signed, Size::Single)), b));
-                self.kept_ints(b, value);
+                self.kept_ints(Sign::Signed, Extent::All, b, value);
                 self.readable(Size::Single, Extent::All, value)
             }
             Convert::IntsToDoubles => {
@@ -314,13 +314,7 @@ impl Exec<'_> {
         // 32 ビットの整数は、倍精度でいつも正確。
         if (size, width) != (Size::Double, Width::W32) {
             self.steady();
-            if self.unrounded() {
-                // 2 の 63 乗へ切り上がった値は、戻すと端へ飽和して元の値に見える。
-                self.require_range(size, Extent::Low, value, Sign::Signed, 63);
-                let back = self.packed(Packed::ToWord(Sign::Signed, size, value));
-                let when = self.b.bin(Bin::Xor, back, int);
-                self.b.effect(Effect::Leave { when });
-            }
+            self.kept_word(Sign::Signed, size, int, value);
         }
         let value = self.readable(size, Extent::All, value);
         self.lowest_from(size, self.xmm(dst), value)

@@ -12,7 +12,8 @@
 - 初期化したスレッドの答えの後の最後のエラーは成功でも 0x36B7 (ERROR_SXS_KEY_NOT_FOUND)。初期化の後の最初の成功だけは実行ごとに
   0 と 0x36B7 のどちらにもなる (探りでは書かない)。sake は 0x36B7
 - 登録の無いクラスは REGDB_E_CLASSNOTREG。どのクラスが登録されているかは機械で違うので、sake の表に無いクラスは止まる
-- サーバの DLL を載せた後の最後の CoUninitialize は最後のエラーを 0 にする (載せていなければ 0x7E、coinit.golden)
+- 最後の CoUninitialize は、クラスのサーバを降ろした後に oleaut32 が読み込まれていれば最後のエラーを 0 に、無ければ 0x7E にする
+  (coinit・comdsound・wicloaded・wicturns.golden)
 - CoTaskMemAlloc・CoTaskMemFree (NULL も) は最後のエラーを変えない
 
 ## CoCreateInstance のフィルタグラフ (comgraph.golden、808、体験版 0b71)
@@ -54,6 +55,47 @@
   初期化していないスレッドの呼び出しは最後のエラーを変えない
 - FindWindowExA(HWND_MESSAGE, ..) は他のプロセスのメッセージだけの窓 (OleMainThreadWndClass・CLIPBRDWNDCLASS) も見つけるので、
   OLE の窓の有る無しはゲストの出力に使えない (初期化の前から found)
+
+## PROPVARIANT の後始末 (guest/propclear.golden、808、2026-12-22、3 回同じ、体験版 35b2)
+
+- PropVariantClear は型の持つブロック (VT_LPSTR・VT_LPWSTR・VT_CLSID は初めの語、VT_BLOB は二番目の語) を返し、予約の語も値も含む 16 バイトを全て 0 にして S_OK。17 バイト目からは変えない。
+- 何も持たない型 (VT_EMPTY・VT_NULL・数・VT_FILETIME) も、持つブロックが NULL の型も同じ。NULL の PROPVARIANT は S_OK。最後のエラーは変えない。
+- 知らない型 (0x3F・0xFFE) は 16 バイトを 0 にして STG_E_INVALIDPARAMETER (0x80030057)。最後のエラーは初めの一度だけ 0xCB になり、それが型によるのか最初の失敗だけなのかを分けていないので、sake は知らない型を止める。
+
+## PropVariantClear (guest/wasapidev.golden、808、2026-12-22、体験版 35b2)
+
+- VT_LPWSTR の文字列は CoTaskMemFree と同じく返し、16 バイトを全て 0 にして S_OK。最後のエラーは変えない。
+
+## WMI (wmi.golden・wmimods.golden、808、2026-12-22、体験版 35b2)
+
+- 場所を探す物 (CLSID_WbemLocator) は文脈 1 と 0x17 で作れ、作るごとに新しい。IWbemLocator と IUnknown は同じポインタ。
+- 初期化の後の最初の成功の最後のエラーは、作ったばかりの実行ファイルを初めて動かしたときだけ 0x36B7、二度目からは 0x7F。その後の成功は 0x36B7。
+  sake の機械ではどの実行ファイルも初めてなので 0x36B7。
+- ConnectServer は `\\.\root\cimv2` も `root\cimv2` も `ROOT\CIMV2` も S_OK で最後のエラー 0、つなぐごとに新しい接続。
+- CoSetProxyBlanket(接続, 10, 0, NULL, 3, 3, NULL, 0) は S_OK で、何度でも最後のエラーは ERROR_NO_TOKEN (0x3F0)。
+- 接続と列挙は代理で、IUnknown は別のポインタになる。インスタンス (IWbemClassObject) の IUnknown は同じポインタ。どれも WMI の他の
+  インターフェイスには E_NOINTERFACE と NULL。AddRef・Release・QueryInterface は最後のエラーを変えない。
+- CreateInstanceEnum は旗 0 でも 0x30 でも S_OK で最後のエラー 0。クラスと項目の名前は大文字と小文字を区別しない。
+- Next(-1, 1) はプロセスで最初のインスタンスのときだけ最後のエラーを 0x36B7 にし、二つ目からは変えない。終わりは WBEM_S_FALSE (1) と数 0 で、
+  インスタンスの出力先には書かない。
+- Get は 16 バイトの VARIANT を全て書く (VT_BSTR、残りの欄は 0)。最後のエラーは 0。
+- 読み込む DLL: 場所を探す物を作ると clbcatq・wbemcomn・wbemprox、つなぐと amsi・fastprox・wbemsvc。他の段では増えない。最後の CoUninitialize は
+  fastprox・wbemcomn・wbemprox・wbemsvc を降ろし、amsi と clbcatq は残す。
+- 接続は AMSI を用意し、登録されたマルウェア対策の提供者を読み込む。提供者は機械ごとに違う (測った機械では提供者とともに
+  advapi32・sechost・profapi・userenv・version が増えた)。sake の機械には登録されていない。
+- 項目の値は機械ごとに違うので測った値を書かない。sake の機械の値は crates/sake/src/win/ole32/wmi/machine.rs。
+
+## クラスを作った後の DLL (commods.golden、808、2026-12-22、体験版 a3fd)
+
+- DirectSound と DirectSound8 は dsound と、それと一緒に読み込まれる DLL を載せ、最後の CoUninitialize の後も残る。
+- FilterGraph は quartz と、それと一緒に読み込まれる DLL と、msctf を載せる。最後の CoUninitialize から戻った後に別のスレッドが quartz・
+  mfperfhelper・winmm・ws2_32・shlwapi・shcore・advapi32 を降ろすので、直後の集まりは見る時で変わる (golden には書かない)。
+
+## スレッドの種類 (guest/winrtinit.golden、808)
+
+- CoInitializeEx と RoInitialize は同じ回数を数える。同じ種類なら S_FALSE、違う種類は RPC_E_CHANGED_MODE (0x80010106) で数えない。
+- RoInitialize の 0 は一本、1 は複数。他の値は初期化していないスレッドで E_INVALIDARG。
+- 余分な CoUninitialize・RoUninitialize は何もしない。
 
 ## 文字列からクラスを引く CLSIDFromString (clsidprog・clsidole.golden、808、2026-12-21、体験版 2061)
 

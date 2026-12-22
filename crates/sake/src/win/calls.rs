@@ -150,6 +150,7 @@ impl Windows {
         let frame = Frame { ret, esp: esp.wrapping_add(u32::from(spec.args).wrapping_mul(4).wrapping_add(4)).get() };
         let call = api::Call { thread, eip: addr, args: words.get(1..count.saturating_add(1)).ok_or(state("引数の数"))? };
         self.user32.local.metrics.saw(spec.first_use);
+        self.core.deeds.join(spec.deeds);
         let reply = (spec.call.0)(self, env, &call)?;
         self.reply(env, thread, frame, reply)
     }
@@ -229,7 +230,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: スレッドの状態が無い、待っていない、待ちの種類と結果が合わない、または続きを扱えなければ `End`
-    /// - 後: 待ちの種類ごとに結果を扱い (待機の値、mutex、クリティカルセクション、音、メッセージ、読み書きの結果と最後のエラー)、関数から戻す @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests critsec::the_default_host_matches_windows)
+    /// - 後: 待ちの種類ごとに結果を扱い (待機の値、眠りの 0、mutex、クリティカルセクション、音、メッセージ、読み書きの結果と最後のエラー)、関数から戻す @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests critsec::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 待ちを取り出した後で止まる @test(an_unmappable_host_failure_stops_the_run)
     pub fn wait_done(&mut self, env: &mut Env<'_>, thread: ThreadId, outcome: WaitOutcome) -> Result<(), End> {
@@ -238,6 +239,7 @@ impl Windows {
         let (pending, frame) = waiting.ok_or(state("待機していないスレッドへの待機の結果"))?;
         match pending {
             Pending::Wait => self.resume(env, thread, frame, wait_value(outcome)?),
+            Pending::Sleep => self.resume(env, thread, frame, 0),
             Pending::Mutex { key } => {
                 let at = api::At { thread, eip: frame.ret };
                 let value = super::kernel32::mutex::woken(&mut ctx::Ctx::new(self, env, at), thread, key, outcome)?;
@@ -270,6 +272,10 @@ impl Windows {
             }
             Pending::Wave => {
                 let reply = self.wave_service(env, thread)?;
+                self.reply(env, thread, frame, reply)
+            }
+            Pending::Played => {
+                let reply = winmm::mciwave::woken(&mut ctx::Ctx::new(self, env, api::At { thread, eip: frame.ret }))?;
                 self.reply(env, thread, frame, reply)
             }
             Pending::Timer => {
@@ -338,6 +344,10 @@ impl Windows {
                     let reply = super::kernel32::dynamic::resumed(&mut ctx::Ctx::new(self, env, api::At { thread, eip: frame.ret }))?;
                     return self.reply(env, thread, frame, reply);
                 }
+                if reader == Whole::Wave {
+                    let reply = winmm::mciwave::resumed(&mut ctx::Ctx::new(self, env, api::At { thread, eip: frame.ret }))?;
+                    return self.reply(env, thread, frame, reply);
+                }
                 self.set_last_error(env, thread, answer.error)?;
                 self.resume(env, thread, frame, answer.value)
             }
@@ -373,6 +383,7 @@ impl Windows {
                 Whole::AddedFont => super::gdiplus::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::CursorFile => super::user32::curfile::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Wave => winmm::mciwave::settled(&mut ctx::Ctx::new(self, env, at), file, outcome, data)?,
                 Whole::Song => super::quartz::music::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Picture => super::windowscodecs::file::read_through(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
@@ -429,10 +440,12 @@ impl Windows {
             if let Direction::Resize { len } = direction
                 && error.is_none()
             {
-                let written = self.core.files.resize(key, len);
+                let now = self.core.file_time(env);
+                let written = self.core.files.resize(key, len, now);
                 super::kernel32::notify::written(&mut self.core, env, written)?;
             }
-            self.core.files.end(key, u64::from(done), matches!(direction, Direction::Write), env.host);
+            let wrote = matches!(direction, Direction::Write).then(|| self.core.file_time(env));
+            self.core.files.end(key, u64::from(done), wrote, env.host);
         }
         Ok(())
     }
@@ -457,9 +470,10 @@ impl Windows {
             if let Some(key) = file
                 && !settled
             {
-                self.core.files.end(key, 0, false, env.host);
+                self.core.files.end(key, 0, None, env.host);
             }
         }
+        self.winmm.decks.forget(thread);
         if let Some((Pending::Whole { io, file, reader, answer }, _)) = entry.pending {
             // ファイル全体を読んだまま終わった。要求は kome が取消を求める。ファイルは、互換層が開いたものなら閉じる。
             self.core.transfers.remove(&io);
@@ -481,7 +495,7 @@ impl Windows {
                     self.kernel32.section_reads.remove(&io);
                     false
                 }
-                Whole::CursorFile | Whole::Library => true,
+                Whole::CursorFile | Whole::Library | Whole::Wave => true,
                 Whole::Movie => {
                     self.winmm.movies.forget_read(io);
                     true
@@ -507,7 +521,7 @@ impl Windows {
                 if ours {
                     self.core.files.finish_reading(file, 0, env.host);
                 } else {
-                    self.core.files.end(file, 0, false, env.host);
+                    self.core.files.end(file, 0, None, env.host);
                 }
             }
         }
@@ -522,6 +536,7 @@ impl Windows {
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
+        self.kernel32.fibers.thread_exited(thread);
         if super::user32::clipboard::thread_quits(&mut self.user32, thread) && alive {
             return Err(crate::win::api::unsupported("CloseClipboard", super::cases::ClipboardCase::ThreadEnded));
         }
@@ -587,6 +602,8 @@ impl Windows {
             }
         }
         self.winmm.movies.release(env);
+        self.winmm.audio.close(env);
+        self.winmm.decks.release(env);
         for (handle, wave) in &mut self.winmm.waves {
             if !wave.closed {
                 wave.closed = true;

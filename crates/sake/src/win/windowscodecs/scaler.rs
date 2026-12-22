@@ -12,7 +12,8 @@ use std::rc::Rc;
 use sake_image::{Format, Held, Interpolation, ScaleRefused, Scaler, Shrink, Size};
 
 use super::cases::WindowscodecsCase;
-use super::converter::{inked, source_palette};
+use super::converter::source_palette;
+use super::loads::inked;
 use super::frame;
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, retain, settled};
 use super::rules::{self, Kind, Refusal};

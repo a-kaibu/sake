@@ -16,6 +16,7 @@ use super::file::{self, Purpose};
 use super::flow::{self, Flow};
 use super::format::format_of;
 use super::info::{create_component_info, info_of};
+use super::loads;
 use super::objects::{Halt, Object, add_ref, face_of, given, hand_out, made, object, query_interface, read, read_many, release, retain, settled, write};
 use super::rules::{self, Locks, Refusal};
 use super::scaler::State;
@@ -288,10 +289,13 @@ fn create_stream(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -
 fn create_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, format, option, out): (u32, u32, u32, Va, u32, Va)) -> Result<Reply, End> {
     const API: &str = "IWICImagingFactory::CreateBitmap";
     settled(factory(ctx, API, this).and(given(out)).and_then(|()| {
-        rules::cached(option)?;
+        let now = rules::cached(option)?;
         let size = sized(width, height)?;
         let format = format_at(ctx, API, format)?;
         let held = bitmap::placed(ctx, format, size)?;
+        if now {
+            loads::bitmap(ctx)?;
+        }
         let palette = matches!(format, Format::Index(_)).then(sake_image::Palette::default);
         hand_out(ctx, Object::Bitmap(Bitmap { size, format, resolution: [0; 4], palette, locks: Locks::Free, pixels: Pixels::Held(held) }), out)
     }))

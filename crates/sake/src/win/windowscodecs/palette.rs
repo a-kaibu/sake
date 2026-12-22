@@ -5,7 +5,8 @@
 use sake_image::{Census, Conversion, Format, Palette, Predefined};
 
 use super::Windowscodecs;
-use super::converter::{inked, refusal, source_palette};
+use super::converter::{refusal, source_palette};
+use super::loads::{self, inked};
 use super::objects::{Halt, add_ref, given, palette_at, query_interface, read, release, set_palette_at, settled, write};
 use super::rules::Refusal;
 use super::source;
@@ -186,6 +187,7 @@ fn initialize_from_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, bitmap, c
             inked(ctx)?;
         }
         let palette = sampled(ctx, API, bitmap.get(), count, transparent != 0)?;
+        loads::bitmap(ctx)?;
         set_palette_at(ctx, API, this, palette)
     }))
 }

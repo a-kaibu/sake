@@ -13,6 +13,7 @@ pub(in crate::win) mod file;
 pub mod flat;
 mod flow;
 mod format;
+pub(in crate::win) mod loads;
 pub mod frame;
 pub mod info;
 pub mod names;
@@ -52,8 +53,12 @@ pub struct Windowscodecs {
     pub(in crate::win) reads: BTreeMap<IoId, file::Reading>,
     /// これまでに探したデコーダー。
     sought: decoder::Sought,
-    /// メタデータの塊について初めてのことをしたか。
-    firsts: reader::Firsts,
+    /// メタデータの塊を読むか、塊の名前を探したことがあるか (windowscodecs が降りても忘れない)。初めては最後のエラーを 0 にする。
+    stirred: bool,
+    /// 初めて使うときに読み込むものを、もう使ったか。
+    once: loads::Once,
+    /// COM を初期化してから、覚え書きの塊のどのクラスを作ったか。
+    readers: loads::Readers,
     /// 次のデコーダーの、読み終えた所を表す番号。
     next_reader: u32,
     /// PNG の画素を広げる置き場の数。

@@ -55,6 +55,8 @@ fn user_changes_follow_the_peeks() {
     changes.mark(first);
     changes.mark(second);
     assert!(changes.pending(mask) == (first | second) & mask);
+    assert!(changes.take(mask) == (first | second) & mask);
+    assert!(changes.pending(u32::MAX) == (first | second) & !mask);
     let now = kome::Instant::from_nanos(kani::any());
     let how = if kani::any() { How::Get } else { How::Peek { remove: kani::any() } };
     let target = match kani::any::<u8>() % 3 {

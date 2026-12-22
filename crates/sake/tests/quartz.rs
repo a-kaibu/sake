@@ -23,6 +23,7 @@ mod quartz {
                     "close".to_owned()
                 }
                 Sound::Open { .. } | Sound::Play { .. } => panic!("標本は渡さない"),
+                Sound::Volume { .. } => panic!("音量を変えるゲストではない"),
             })
             .collect()
     }

@@ -13,6 +13,7 @@ use sake_image::{Format, Palette, Rect, Size};
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::format::guid_of;
+use super::loads;
 use super::needs;
 use super::objects::{Halt, Object, add_ref, drop_reference, given, made, object, object_mut, palette_at, query_interface, read_many, release, retain, settled, write};
 use super::rules::{self, Access, Locks, Refusal};
@@ -230,6 +231,7 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
     bitmap.readable()?;
     let format = bitmap.format;
     let held = loaded(ctx, api, this)?;
+    loads::bitmap(ctx)?;
     let row = source::row_len(format, rect.size.width)?;
     let first = u64::from(rect.x).wrapping_mul(u64::from(format.bits()));
     // 始まりの画素を含むバイトから、終わりの画素を含むバイトまでを読む。
@@ -475,6 +477,9 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
     load(ctx, API, this)?;
     if access.write && matches!(bitmap_at(ctx, API, this)?.pixels, Pixels::Section { .. }) {
         return Err(Refusal::AccessDenied.into());
+    }
+    if !matches!(bitmap_at(ctx, API, this)?.pixels, Pixels::View(_)) {
+        loads::bitmap(ctx)?;
     }
     let row = format.row_bytes(rect.size.width);
     let first = u64::from(rect.x).wrapping_mul(u64::from(format.bits()));

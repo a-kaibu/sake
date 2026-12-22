@@ -1,14 +1,16 @@
-//! Linux Personality: 静的リンクの i386 の ELF の実行ファイルを、kome の上で動かす。
+//! Linux Personality: 静的リンクの i386 と Arm64 の ELF の実行ファイルを、kome の上で動かす。
 //!
 //! | モジュール | 中身 | Linux の数値 |
 //! | --- | --- | --- |
+//! | [`abi`] | 実行ファイルの種類ごとの、番地の範囲と CPU の名前 | 番地の範囲 |
 //! | [`elf`] | 実行ファイルの解析 | ELF の形式だけ |
 //! | [`run`] | 実行統括 | 持たない |
 //! | [`end`] | 実行の終わり方 | 持たない |
 //! | [`input`] | 外から届くもの (標準入力と乱数) の口 | 持たない |
 //! | [`stack`] | 最初のスタックの内容 | auxv の番号 |
 //! | [`mman`] | mmap・munmap・mprotect・brk とスタックの伸び | 旗と置き場所 |
-//! | [`calls`] | システムコールの番号・引数・戻し方 | 番号 |
+//! | [`calls`] | システムコールの意味と、CPU ごとの番号の表 | 番号 |
+//! | [`machine`] | CPU と実行器。システムコールのレジスタと、例外のシグナル | 記述子の番号 |
 //! | [`segments`] | set_thread_area の記述子とセレクタ | 記述子の番号と旗 |
 //! | [`signals`] | シグナルごとの動作・止めているシグナル・別のスタック | シグナルの番号と旗 |
 //! | `thread` | スレッドが自分について持つもの (使う人・名前・やり直せる区間) | 欄の長さ |
@@ -24,11 +26,13 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+pub mod abi;
 pub mod calls;
 pub mod elf;
 pub mod end;
 pub mod errno;
 pub mod input;
+pub mod machine;
 pub mod mman;
 pub mod run;
 pub mod segments;

@@ -73,6 +73,8 @@ pub struct Answer {
     pub result: Result<Found, Miss>,
     /// 数か ANSI の文字列を読み替えたか (最後のエラーが 0 になる)。
     pub cleared: bool,
+    /// 塊の名前を、登録されている名前から探したか。
+    pub named: bool,
     /// 全体の並びから塊を探したなら、読んだ塊の数。
     pub reached: Option<usize>,
     /// 中を初めて開いた塊。
@@ -176,7 +178,7 @@ impl Meta {
     #[must_use]
     #[flux_rs::spec(fn(&Self, Place, &[u16], &BTreeSet<Place>, fn(&[u16]) -> Option<Vec<u8>>) -> Answer)]
     pub fn find(&self, place: Place, path: &[u16], opened: &BTreeSet<Place>, ansi: Ansi) -> Answer {
-        let mut answer = Answer { result: Err(Miss::Slash), cleared: false, reached: None, opened: Vec::new() };
+        let mut answer = Answer { result: Err(Miss::Slash), cleared: false, named: false, reached: None, opened: Vec::new() };
         answer.result = match path.split_first() {
             Some((&SLASH, path)) => self.found(place, path, (opened, ansi), &mut answer),
             _ => Err(self.unslashed(place, path)),
@@ -205,6 +207,7 @@ impl Meta {
             let found = match block {
                 None if step.star => return self.starred(&step, (opened, ansi), answer),
                 None => {
+                    answer.named |= matches!(step.word, Word::Wide(_));
                     let (at, reached) = self.entry(&step, step.index.unwrap_or(0));
                     answer.reached = reached.or(answer.reached);
                     let at = at?;
@@ -246,6 +249,7 @@ impl Meta {
         if step.junk {
             return Err(Miss::Word);
         }
+        answer.named |= matches!(step.word, Word::Wide(_));
         let mut missed = None;
         for index in 0..=u16::MAX {
             let (at, reached) = self.entry(step, index);

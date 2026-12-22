@@ -15,6 +15,7 @@ use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::decoder::{Decoding, container_guid, faulted};
 use super::frame;
+use super::loads;
 use super::names::Listing;
 use super::needs;
 use super::objects::{Face, Halt, Object, add_ref, given, hand_out, made, object, query_interface, release, retain, settled, shown, write};
@@ -25,6 +26,7 @@ use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::companions::Deed;
 use crate::win::ole32::com::{Interface, Slot, guid};
 use crate::win::state;
 
@@ -81,22 +83,13 @@ pub(super) struct Asked {
     sought: bool,
 }
 
-/// プロセスで、塊について初めてのことをしたか。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Firsts {
-    /// 塊を読んだ。
-    block: bool,
-    /// `/` で始まらない名前を尋ねた。
-    slash: bool,
-    /// iTXt の中の XMP の読み手を渡した。
-    xmp: bool,
-}
-
 /// 一つの問い合わせの間にしたこと。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Stir {
     /// 数か ANSI の文字列を読み替えた。
     pub(super) cleared: bool,
+    /// 塊の名前を、登録されている名前から探した。
+    pub(super) named: bool,
     /// 全体の並びから探したなら、読んだ塊の数。
     pub(super) reached: Option<usize>,
     /// 中を開いた塊。
@@ -159,7 +152,7 @@ fn asked_in(decoding: &mut Decoding, picture: Option<u32>) -> Result<&mut Asked,
 ///
 /// # 契約
 /// - 拒む: PNG の流れの中身が、作ったときと違えば `ChangedFile` で止まる
-/// - 後: 最後のエラーが 0 になるのは、読み替えたとき・プロセスで初めて塊を読んだとき・iTXt を初めて読んだとき・JPEG の塊を初めて探したとき・量子化の表を初めて開いたとき。PNG の塊を初めて探すと、流れは最後に読んだ塊の頭の後へ動く @test(sake::guests wicsteppng::the_default_host_matches_windows) @test(sake::guests wicstepjpeg::the_default_host_matches_windows) @test(sake::guests wicstepgif::the_default_host_matches_windows) @test(sake::guests wicmetaone::the_default_host_matches_windows)
+/// - 後: 最後のエラーが 0 になるのは、読み替えたとき・プロセスで初めて塊を読むか塊の名前を探したとき・iTXt を初めて読んだとき・JPEG の塊を初めて探したとき・量子化の表を初めて開いたとき。PNG の塊を初めて探すと、流れは最後に読んだ塊の頭の後へ動く @test(sake::guests wicsteppng::the_default_host_matches_windows) @test(sake::guests wicstepjpeg::the_default_host_matches_windows) @test(sake::guests wicstepgif::the_default_host_matches_windows) @test(sake::guests wicmetaone::the_default_host_matches_windows) @test(sake::guests wicbare::the_default_host_matches_windows) @test(sake::guests wiclisted::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 流れを読む途中で止まる
 ///
@@ -168,6 +161,12 @@ fn asked_in(decoding: &mut Decoding, picture: Option<u32>) -> Result<&mut Asked,
 pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, source: &Source, stir: Stir) -> Result<(), Halt> {
     let container = source.meta.container;
     let mut cleared = stir.cleared;
+    // GIF の塊は、名前を並べるだけでは読まない。
+    let read = stir.reached.is_some_and(|reached| reached != 0) && !(container == Container::Gif && stir.listing);
+    if (stir.named || read) && !ctx.dll().stirred {
+        ctx.dll_mut().stirred = true;
+        cleared = true;
+    }
     if let Some(reached) = stir.reached {
         let asked = asked_in(frame::settle(ctx, api, source.owner)?, source.picture)?;
         let (before, sought) = (asked.reached, asked.sought);
@@ -178,11 +177,6 @@ pub(super) fn stirred(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, s
         }
         let fresh = source.meta.entries.get(before..reached).unwrap_or(&[]);
         cleared |= fresh.iter().any(|entry| matches!(entry, Entry::Block(block) if block.kind == Kind::Itxt));
-        // GIF の塊は、名前を並べるだけでは読まない。
-        if reached != 0 && !(container == Container::Gif && stir.listing) && !ctx.dll().firsts.block {
-            ctx.dll_mut().firsts.block = true;
-            cleared = true;
-        }
         if container == Container::Jpeg {
             let decoding = frame::settle(ctx, api, source.owner)?;
             cleared |= !decoding.handled;
@@ -289,7 +283,7 @@ fn named(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, name: Va, out: Va) -> 
     let source = &reader.source;
     let ansi = needs::narrowing(ctx);
     let answer = source.meta.find(source.place, &text, &asked(ctx, API, source)?.opened, ansi);
-    stirred(ctx, API, source, Stir { cleared: answer.cleared, reached: answer.reached, opened: answer.opened, listing: false })?;
+    stirred(ctx, API, source, Stir { cleared: answer.cleared, named: answer.named, reached: answer.reached, opened: answer.opened, listing: false })?;
     match answer.result {
         Ok(Found::Value(value)) => {
             if out.get() != 0 {
@@ -298,24 +292,17 @@ fn named(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, name: Va, out: Va) -> 
             Ok(())
         }
         Ok(Found::Block(place)) => {
+            loads::reader(ctx, out.get() != 0 && matches!(place, Place::Xmp(_)))?;
             if out.get() != 0 {
-                if matches!(place, Place::Xmp(_)) && !ctx.dll().firsts.xmp {
-                    ctx.dll_mut().firsts.xmp = true;
-                    ctx.set_last_error(WinError::SUCCESS)?;
-                }
                 inner(ctx, API, &reader, place, &text, out)?;
             }
-            if !ctx.dll().sought.gif {
-                ctx.dll_mut().sought.gif = true;
-                ctx.set_last_error(WinError::ENVVAR_NOT_FOUND)?;
-            }
+            loads::automation(ctx, Deed::ImagingBlock)?;
             Ok(())
         }
         Err(miss) => {
             let whole = source.place == Place::Whole;
-            if miss == Miss::Slash && whole && !ctx.dll().firsts.slash {
-                ctx.dll_mut().firsts.slash = true;
-                ctx.set_last_error(WinError::ACCESS_DENIED)?;
+            if miss == Miss::Slash && whole {
+                loads::photo(ctx)?;
             }
             Err(missed(miss, whole).map_or_else(|| unsupported(API, WindowscodecsCase::Metadata).into(), Halt::from))
         }

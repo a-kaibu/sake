@@ -12,6 +12,7 @@ use std::rc::Rc;
 use super::{Listed, Windowscodecs};
 use super::cases::WindowscodecsCase;
 use super::factory::{format_at, known_at, looked_up};
+use super::loads::{self, inked};
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, palette_at, query_interface, release, retain, settled, write};
 use super::palette::{predefined_of, sampled};
 use super::rules::{Kind, Refusal};
@@ -21,7 +22,6 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::ole32::com::{Interface, Slot};
 use crate::win::state;
 
@@ -196,20 +196,6 @@ pub(super) fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static st
     }
     *object_mut(ctx, api, this)? = Object::Converter(next);
     Ok(())
-}
-
-/// CMYK と他の色の間を変換する前に、Windows が色のプロファイルの登録を開いて残す最後のエラー。
-///
-/// # 契約
-/// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 最後のエラーは ERROR_ACCESS_DENIED @test(sake::guests wiccmyk::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 引数は無い
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>) -> Result<(), End>)]
-pub(super) fn inked(ctx: &mut Ctx<'_, '_, Windowscodecs>) -> Result<(), End> {
-    ctx.set_last_error(WinError::ACCESS_DENIED)
 }
 
 /// 源から形式 `format` への変換を用意する。`clear` は、頼まれたしきい値から求めた透明にする値。
@@ -390,8 +376,12 @@ fn can_convert(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, from, to, out): (u32
     const API: &str = "IWICFormatConverter::CanConvert";
     object(ctx, API, this)?;
     settled(given(out).and_then(|()| {
-        let known = known_at(ctx, API, from)?.is_some() && known_at(ctx, API, to)?.is_some();
+        let (from, to) = (known_at(ctx, API, from)?, known_at(ctx, API, to)?);
+        let known = from.is_some() && to.is_some();
         looked_up(ctx, if known { Listed::Converters } else { Listed::Everything })?;
+        if known && from != to && (from == Some(Format::Cmyk32) || to == Some(Format::Cmyk32)) {
+            loads::ink_asked(ctx)?;
+        }
         write(ctx, out, &u32::from(known).to_le_bytes())
     }))
 }

@@ -22,6 +22,17 @@ use crate::win::state;
 use super::Windowscodecs;
 use super::objects::Halt;
 
+/// DLL `stem` がプロセスに読み込まれているか。
+///
+/// # 契約
+/// - 後: 表の DLL として読み込まれているか、他の DLL や動作と一緒に読み込まれていれば真 @test(sake::guests wicloaded::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str) -> bool)]
+pub(super) fn present(ctx: &Ctx<'_, '_, Windowscodecs>, stem: &str) -> bool {
+    ctx.view().table_present(stem)
+}
+
 /// プロセスのヒープから、0 で埋めた `size` バイトのブロックを取る (画素の置き場)。
 ///
 /// # 契約
@@ -273,7 +284,7 @@ pub(super) fn file_bytes(ctx: &mut Ctx<'_, '_, Windowscodecs>, file: FileKey, ou
     let expected = ctx.core().files.length(file).ok_or(state("読んでいる絵のファイルが表に無い"))?;
     let bytes = file::whole_bytes(outcome, expected, data)?.map(<[u8]>::to_vec);
     let (_, core, env) = ctx.parts();
-    core.files.end(file, 0, false, env.host);
+    core.files.end(file, 0, None, env.host);
     if bytes.is_none() {
         close_file(ctx, file);
     }

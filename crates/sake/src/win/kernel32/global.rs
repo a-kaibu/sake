@@ -523,7 +523,7 @@ pub(in crate::win) fn alloc_moveable(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
     match alloc(ctx, Family::Global, MOVEABLE, bytes)? {
         Reply::Return(0) => Ok(None),
         Reply::Return(handle) => block_contents(ctx, api, handle).map(|(at, _)| Some((handle, at))),
-        Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) => Err(crate::win::state("GlobalAlloc の答え")),
+        Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_) => Err(crate::win::state("GlobalAlloc の答え")),
     }
 }
 
@@ -599,7 +599,7 @@ fn handle_in(api: &'static str, reply: Reply) -> Result<u32, End> {
     match reply {
         Reply::Return(0) => Err(unsupported(api, Kernel32Case::StreamBlockUnavailable)),
         Reply::Return(handle) => Ok(handle),
-        Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) => {
+        Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_) => {
             Err(crate::win::state("ブロックの確保が手でない答えを返した"))
         }
     }

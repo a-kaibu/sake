@@ -6,11 +6,13 @@ pub(super) mod clsid;
 pub(super) mod coinit;
 pub mod com;
 pub(in crate::win) mod malloc;
+mod propvariant;
 pub(in crate::win) mod shared;
 pub(in crate::win) mod flow;
 pub(super) mod stream;
 pub(super) mod guidtext;
 mod needs;
+pub mod wmi;
 
 #[cfg(kani)]
 mod proofs;
@@ -26,6 +28,8 @@ pub struct Ole32 {
     pub(in crate::win) com: com::Com,
     /// プロセスにただ一つの IMalloc (CoGetMalloc・SHGetMalloc が最初に作る)。
     pub(in crate::win) malloc: Option<u32>,
+    /// WMI のオブジェクト。
+    wmi: wmi::Wmi,
     /// ProgID を一度でも引いたか (最初の一度だけが最後のエラーを変える)。
     classes_opened: bool,
 }
@@ -41,12 +45,13 @@ impl crate::win::ctx::DllState for Ole32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Ole32`] の [`crate::win::api::Dll::tables`])。win/ole32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 6] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 7] = [
     &activate::APIS,
     &clsid::APIS,
     &coinit::APIS,
     &guidtext::APIS,
     &malloc::APIS,
+    &propvariant::APIS,
     &stream::APIS,
 ];
 

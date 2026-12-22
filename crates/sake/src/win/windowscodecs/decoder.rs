@@ -15,6 +15,7 @@ use sake_image::{Container, Fault, File, Picture, Shrink, Unread};
 use super::cases::WindowscodecsCase;
 use super::flow::{self, Flow, Tap};
 use super::frame::{Progress, Scanned};
+use super::loads;
 use super::objects::{Face, Halt, Object, add_ref, given, made, object, query_interface, release, retain, set_palette_at, settled, write};
 use super::reader::{self, Asked};
 use super::rules::Refusal;
@@ -25,6 +26,7 @@ use crate::win::Reply;
 use crate::win::api::{Api, Dll, api, unsupported};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::companions::Deed;
 use crate::win::ole32::com::{Interface, S_OK, Slot, guid};
 use crate::win::ole32::flow::Spot;
 use crate::win::state;
@@ -56,8 +58,6 @@ pub static IWICBITMAPDECODER: Interface = Interface {
 pub(super) struct Sought {
     /// 流れからデコーダーを探した。
     any: bool,
-    /// GIF のデコーダーを作った。
-    pub(super) gif: bool,
 }
 
 /// PNG の画素を広げる置き場の数。
@@ -238,9 +238,8 @@ fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> 
     }
     ctx.dll_mut().sought.any = true;
     // GIF の読み手は、読めないファイルでも名乗りで選ばれて動く。
-    if data.starts_with(b"GIF8") && !ctx.dll().sought.gif {
-        ctx.dll_mut().sought.gif = true;
-        ctx.set_last_error(WinError::ENVVAR_NOT_FOUND)?;
+    if data.starts_with(b"GIF8") {
+        loads::automation(ctx, Deed::ImagingGif)?;
     }
     // 探し終えた後にも流れを読むので、読むと最後のエラーを変える流れなら変わる。
     flow::pull(ctx, api, tap, 1)?;

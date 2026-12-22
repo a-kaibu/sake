@@ -300,14 +300,15 @@ pub(super) fn long_enough(row: u64, stride: u32, height: u32, size: u32) -> Resu
 ///
 /// # 契約
 /// - 拒む: 0 (WICBitmapNoCache) は `InvalidArgument`、3 以上は `OutOfMemory` @kani(wic_cache_options)
-/// - 後: 1 と 2 だけを受ける @kani(wic_cache_options)
+/// - 後: 1 (使うときに置く) は偽、2 (今置く) は真 @kani(wic_cache_options)
 ///
 /// 篩型で絞らない: 語はどの値でも (拒む)
-#[flux_rs::spec(fn(u32) -> Result<(), Refusal>)]
-pub(super) const fn cached(option: u32) -> Result<(), Refusal> {
+#[flux_rs::spec(fn(u32) -> Result<bool, Refusal>)]
+pub(super) const fn cached(option: u32) -> Result<bool, Refusal> {
     match option & 0x0FFF_FFFF {
         0 => Err(Refusal::InvalidArgument),
-        1 | 2 => Ok(()),
+        1 => Ok(false),
+        2 => Ok(true),
         _ => Err(Refusal::OutOfMemory),
     }
 }
