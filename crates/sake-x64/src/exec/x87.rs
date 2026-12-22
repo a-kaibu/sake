@@ -38,10 +38,10 @@ const fn image(op: X87) -> Option<(Access, usize, u32)> {
         return None;
     };
     Some(match (layout, env) {
-        (Layout::Bits32, true) => (access, 4, 27),
-        (Layout::Bits16, true) => (access, 2, 13),
-        (Layout::Bits32, false) => (access, 4, 107),
-        (Layout::Bits16, false) => (access, 2, 93),
+        (Layout::Bits32 | Layout::Real32, true) => (access, 4, 27),
+        (Layout::Bits16 | Layout::Real16, true) => (access, 2, 13),
+        (Layout::Bits32 | Layout::Real32, false) => (access, 4, 107),
+        (Layout::Bits16 | Layout::Real16, false) => (access, 2, 93),
     })
 }
 

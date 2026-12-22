@@ -261,7 +261,7 @@ struct Ctx<'a, B> {
 ///
 /// 篩型で絞らない: 番地は 2 の冪で回る算術の全てのビットの並びで、添字・長さには使わない
 #[flux_rs::spec(fn(&Regs, MemRef) -> u32)]
-fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
+pub(crate) fn offset_of(cpu: &Regs, mem: MemRef) -> u32 {
     let base = mem.base.map_or(0, |reg| cpu.reg(reg));
     let index = mem.index.map_or(0, |(reg, scale)| cpu.reg(reg) << (scale & 3));
     base.wrapping_add(index).wrapping_add(mem.disp) & mem.addr.mask()
@@ -289,6 +289,28 @@ fn address_of(cpu: &Regs, mem: MemRef) -> u32 {
     segment_base(cpu, mem.seg).wrapping_add(offset_of(cpu, mem))
 }
 
+/// 番地 `addr` からの幅 `width` の値を読む。
+///
+/// # 契約
+/// - 拒む: 読めなければ、その失敗
+/// - 後: `addr` からの幅 `width` の値 (小さい順)
+/// - 変える: bus
+/// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
+///
+/// 篩型で絞らない: 読んだ値は幅に収まるが、バイト列からの再構成はビット演算なので値は篩型に載らない。番地は全ての値
+#[inline]
+#[flux_rs::spec(fn(&mut B, Width, u32) -> Result<u32, MemFault>)]
+pub(crate) fn load_value<B: Bus>(bus: &mut B, width: Width, addr: u32) -> Result<u32, MemFault> {
+    let mut bytes = [0; 4];
+    let out = match width {
+        Width::W8 => &mut bytes[..1],
+        Width::W16 => &mut bytes[..2],
+        Width::W32 => &mut bytes[..],
+    };
+    bus.load(addr, out)?;
+    Ok(u32::from_le_bytes(bytes))
+}
+
 impl<B: Bus> Ctx<'_, B> {
     /// # 契約
     /// - 拒む: 読めなければ `Fault`
@@ -299,14 +321,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// 篩型で絞らない: 読んだ値は幅に収まるが、バイト列からの再構成はビット演算なので値は篩型に載らない。番地は全ての値
     #[flux_rs::spec(fn(&mut Self, Width, u32) -> Result<u32, Exit>)]
     fn load(&mut self, width: Width, addr: u32) -> Result<u32, Exit> {
-        let mut bytes = [0; 4];
-        let out = match width {
-            Width::W8 => &mut bytes[..1],
-            Width::W16 => &mut bytes[..2],
-            Width::W32 => &mut bytes[..],
-        };
-        self.bus.load(addr, out).map_err(Exit::Fault)?;
-        Ok(u32::from_le_bytes(bytes))
+        load_value(self.bus, width, addr).map_err(Exit::Fault)
     }
 
     /// `addr` から `N` バイトを読む。
@@ -489,7 +504,7 @@ impl<B: Bus> Ctx<'_, B> {
 ///
 /// 篩型で絞らない: 読めた数は 15 以下だが、繰り返しで数えるので篩型の検査器は追えない
 #[flux_rs::spec(fn(&mut B, u32) -> ([u8; 15], u8, Option<MemFault>))]
-fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemFault>) {
+pub(crate) fn fetch<B: Bus>(bus: &mut B, eip: u32) -> ([u8; 15], u8, Option<MemFault>) {
     let mut bytes = [0; 15];
     if bus.fetch(eip, &mut bytes).is_ok() {
         return (bytes, MAX_LEN, None);

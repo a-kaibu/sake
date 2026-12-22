@@ -47,8 +47,8 @@ pub const fn touches_mm(prefix: Mandatory, opcode: u8) -> bool {
 /// - 前: `cur` は接頭辞と 0x0F と番号 `opcode` を読み終えた位置 @caller
 /// - 拒む: 続きを読めなければ `u8` と同じ誤り、MMX の番号の空きとレジスタとメモリの形が合わなければ `Invalid`
 /// - 後: MM レジスタに触れる命令の番号と接頭辞なら `Some`、他は `None` (何も読まない) @test(mmx_instructions_match_the_cpu) @test(mmx_encodings_raise_invalid_opcode_like_the_real_cpu)
-/// - 変える: cur.at
-/// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+/// - 変える: cur.at, cur.stack_based
+/// - 失敗: 変えうる cur.at, cur.stack_based — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
 #[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Option<Mmx>, DecodeError>
     ensures cur: Cursor[len, #out], at <= out)]
 pub(super) fn mmx(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Option<Mmx>, DecodeError> {

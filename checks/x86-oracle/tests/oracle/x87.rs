@@ -355,6 +355,7 @@ fn the_picks_cover_both_environment_layouts() {
         let index = match layout {
             Layout::Bits32 => 0,
             Layout::Bits16 => 1,
+            Layout::Real32 | Layout::Real16 => panic!("平らな読み取りが実モードの形を返した: {op:?}: {bytes:02x?}"),
         };
         layouts[form][index] = true;
     }
