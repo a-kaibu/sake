@@ -1,8 +1,5 @@
 //! user32 の座標計算、メッセージの選択と文字変換。ゲストの読み書きとウィンドウの検索は範囲外。
 
-use super::{Filter, Hwnd, Point, Rect, Target, frame::Insets, input::keys, monitors, rects};
-use crate::host::Vk;
-
 /// # 契約
 /// - 後: a と b の正確な差の下位 32 ビットを非負の値で返す
 fn displacement(a: i32, b: i32) -> i64 {
@@ -100,12 +97,12 @@ fn user_monitor_overlap() {
     let [left, top, right, bottom]: [i32; 4] = kani::any();
     let rect = Rect { left, top, right, bottom };
     let inside = left.cast_unsigned() < 1024 && top.cast_unsigned() < 768;
-    assert_eq!(monitors::screen().contains(left, top), inside);
+    assert_eq!(SCREEN.contains(left, top), inside);
     let (l, r) = (left.clamp(0, 1024), right.clamp(0, 1024));
     let (t, b) = (top.clamp(0, 768), bottom.clamp(0, 768));
     let overlap = l < r && t < b;
-    assert_eq!(monitors::clipped(rect), overlap.then_some(Rect { left: l, top: t, right: r, bottom: b }));
-    assert_eq!(monitors::on_screen(rect), if left < right && top < bottom { overlap } else { inside });
+    assert_eq!(monitors::clipped(SCREEN, rect), overlap.then_some(Rect { left: l, top: t, right: r, bottom: b }));
+    assert_eq!(monitors::on_screen(SCREEN, rect), if left < right && top < bottom { overlap } else { inside });
 }
 
 /// 実機の PeekMessageA で確認した番号の規則。閉区間への射影が元の番号と一致するかを
@@ -378,7 +375,6 @@ fn user_get_menu_field() {
 }
 
 
-
 /// GetDC・ReleaseDC で画面の DC を指すのは NULL とデスクトップのウィンドウだけ。任意のハンドル。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -412,16 +408,11 @@ fn user_changing_sizes() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_move_window_case() {
-    use crate::win::cases::User32Case;
-    let visible: bool = kani::any();
     let style: u32 = kani::any();
     let repaint: bool = kani::any();
-    let result = crate::win::user32::place::move_window_case(visible, style, repaint);
-    let measured = !visible && style & 0x00C0_0000 == 0x00C0_0000 && style & 0x4000_0000 == 0 && style & 0x8004_0000 != 0x8004_0000 && repaint;
+    let result = crate::win::user32::place::move_window_case(style, repaint);
+    let measured = style & 0x00C0_0000 == 0x00C0_0000 && style & 0x4000_0000 == 0 && style & 0x8004_0000 != 0x8004_0000 && repaint;
     assert_eq!(result.is_ok(), measured);
-    if visible {
-        assert_eq!(result, Err(User32Case::MoveVisibleWindow));
-    }
 }
 
 /// CallWindowProcA は NULL と W のクラスの手続きを受けず、他は渡した番地を呼ぶ。任意の番地と文字種。
@@ -531,3 +522,10 @@ fn user_class_fields() {
     let style: u32 = kani::any();
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }
+
+use super::{Filter, Hwnd, Point, Rect, Target, desktop, frame::Insets, input::keys, monitors, rects};
+use crate::host::Vk;
+use crate::run::Screen;
+
+/// 既定の画面の長方形。
+const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);

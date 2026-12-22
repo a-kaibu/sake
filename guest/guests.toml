@@ -3222,8 +3222,26 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputwheel"
+about = "DINPUT.dll のマウスに軸を一つだけ読む自作の形式を据え、持ち主のあるウィンドウの前面で回転・動きを読むゲスト (`guest/dinputwheel.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinput5"
 about = "DINPUT.dll の DirectInputCreateA (版の行列・照会・キーボードとマウスの装置・前面でのマウスの動きとボタン) のゲスト (`guest/dinput5.c`、体験版 0b71)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fullwin"
+about = "メニューつきの見えるウィンドウを、様式を変えて画面いっぱいに広げるゲスト (`guest/fullwin.c`、体験版 2199)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "screenhd"
+about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
 codepage = 1252
 

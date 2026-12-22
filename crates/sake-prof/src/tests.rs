@@ -108,16 +108,17 @@ fn the_command_line_is_read_and_refused_with_reasons() {
     let every = core::num::NonZeroU64::new(DEFAULT_EVERY);
     assert_eq!(
         parse(args("run game.exe")),
-        Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: measure("sake.sakeprof", Engine::Optimizing, every, None, DEFAULT_ARGS_LIMIT), root: None, steps: None, code_page: None, device: Device::Absent, record: None, clock: crate::cli::HostClock::Real })
+        Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: measure("sake.sakeprof", Engine::Optimizing, every, None, DEFAULT_ARGS_LIMIT), root: None, steps: None, code_page: None, screen: None, device: Device::Absent, record: None, clock: crate::cli::HostClock::Real })
     );
     assert_eq!(
-        parse(args("run game.exe -o a.sakeprof --engine reference --no-guest --root r --steps 9 --codepage 1252 --bench --record t.trace --virtual-clock --args kernel32!Create*,user32!* --args-limit 3")),
+        parse(args("run game.exe -o a.sakeprof --engine reference --no-guest --root r --steps 9 --codepage 1252 --screen 1280x720 --bench --record t.trace --virtual-clock --args kernel32!Create*,user32!* --args-limit 3")),
         Ok(Command::Run {
             exe: PathBuf::from("game.exe"),
             measure: measure("a.sakeprof", Engine::Reference, None, Some("kernel32!Create*,user32!*"), 3),
             root: Some(PathBuf::from("r")),
             steps: Some(9),
             code_page: Some(sake::run::CodePage::Western),
+            screen: Some(sake::run::Screen::Hd),
             device: Device::Bench,
             record: Some(PathBuf::from("t.trace")),
             clock: crate::cli::HostClock::Virtual,
@@ -131,7 +132,7 @@ fn the_command_line_is_read_and_refused_with_reasons() {
     assert_eq!(parse(args("replay game.exe t.trace --fonts f")), Ok(Command::Replay { exe: PathBuf::from("game.exe"), trace: PathBuf::from("t.trace"), measure: fonted.clone(), cross: false }));
     assert_eq!(
         parse(args("run game.exe --fonts f")),
-        Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: fonted, root: None, steps: None, code_page: None, device: Device::Absent, record: None, clock: crate::cli::HostClock::Real })
+        Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: fonted, root: None, steps: None, code_page: None, screen: None, device: Device::Absent, record: None, clock: crate::cli::HostClock::Real })
     );
     assert!(matches!(parse(args("run game.exe --input a.txt")), Ok(Command::Run { device: Device::Script(script), .. }) if script.as_path() == std::path::Path::new("a.txt")));
     assert!(parse(args("run game.exe --bench --input a.txt")).unwrap_err().contains("--input"));
@@ -167,6 +168,7 @@ fn the_command_line_is_read_and_refused_with_reasons() {
         ("run a --args-limit 3", "--args と一緒に使う"),
         ("run a --args x --args-limit 0", "--args-limit の値 0"),
         ("run a --codepage 437", "--codepage の値 437"),
+        ("run a --screen 800x600", "--screen の値 800x600"),
         ("replay a t --record x", "replay では --record を使えない"),
         ("replay a", "sake の記録がありません"),
         ("summary a -o x", "summary では -o を使えない"),

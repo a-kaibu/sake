@@ -4,7 +4,8 @@ use super::create::{Enumeration, enumeration, version_failure};
 use super::device::{Acquired, Device, Front, Level, LevelAnswer, Standing, level};
 use super::ids::{DeviceGuid, device_of, wanted_face};
 use super::keyboard::{Header, header, is_key};
-use super::mouse::{is_mouse, is_part, state};
+use super::layout::{Axis, Layout, Place};
+use super::mouse::{Single, is_mouse, is_part, is_single, late, single, state};
 use super::object::{Edition, Face, Gear, Kind};
 use crate::win::user32::{Hwnd, Travel};
 
@@ -35,12 +36,24 @@ fn any_front() -> Front {
     Front { hwnd: kani::any::<bool>().then(|| Hwnd(kani::any())), losses: kani::any() }
 }
 
+/// 任意の状態の形。
+fn any_layout() -> Layout {
+    let axis = match kani::any::<u8>() { 0 => Axis::X, 1 => Axis::Y, _ => Axis::Wheel };
+    match kani::any::<u8>() {
+        0 => Layout::Keyboard,
+        1 => Layout::Mouse,
+        2 => Layout::Axis(axis, Place::Whole),
+        3 => Layout::Axis(axis, Place::Late),
+        _ => Layout::Nothing,
+    }
+}
+
 /// 任意の操作を四つ続けても、装置は「形式・レベル・取得」の参照の模型と同じ答えを返す。
 #[kani::proof]
 #[kani::unwind(5)]
 fn dinput_device_steps() {
     let mut device = Device::NEW;
-    let mut format = false;
+    let mut format: Option<Layout> = None;
     let mut level = Level::Unset;
     // 取得したときの数と、前面に結び付いていればそのときの回数。
     let mut held: Option<(u64, Option<u64>)> = None;
@@ -57,8 +70,11 @@ fn dinput_device_steps() {
         assert_eq!(device.window(), if let Level::Foreground(hwnd) = level { Some(hwnd) } else { None });
         match kani::any::<u8>() {
             0 => {
-                assert_eq!(device.set_format(front), if alive { 0x8007_00AA } else { 0 });
-                format |= !alive;
+                let layout = any_layout();
+                assert_eq!(device.set_format(front, layout), if alive { 0x8007_00AA } else { 0 });
+                if !alive {
+                    format = Some(layout);
+                }
             }
             1 => {
                 let wanted = match kani::any::<u8>() {
@@ -75,7 +91,7 @@ fn dinput_device_steps() {
                 let keys: u64 = kani::any();
                 let bound = matches!(level, Level::Foreground(_));
                 let behind = matches!(level, Level::Foreground(hwnd) if front.hwnd != Some(hwnd) || front.losses.is_none());
-                let (result, foreground) = if !format {
+                let (result, foreground) = if format.is_none() {
                     (0x8007_0057, false)
                 } else if alive {
                     (1, false)
@@ -93,13 +109,14 @@ fn dinput_device_steps() {
                 held = None;
             }
             _ => {
-                let [size, len]: [u32; 2] = kani::any();
-                let expected = match standing {
-                    Standing::Idle => Err(0x8007_000C),
-                    Standing::Lost => Err(0x8007_001E),
-                    Standing::Acquired { since } => if size == len { Ok(since) } else { Err(0x8007_0057) },
+                let size: u32 = kani::any();
+                let expected = match (standing, format) {
+                    (Standing::Idle, _) => Err(0x8007_000C),
+                    (Standing::Lost, _) => Err(0x8007_001E),
+                    (Standing::Acquired { since }, Some(layout)) if size == layout.len() => Ok((layout, since)),
+                    (Standing::Acquired { .. }, _) => Err(0x8007_0057),
                 };
-                assert_eq!(device.readable(front, size, len), expected);
+                assert_eq!(device.readable(front, size), expected);
             }
         }
     }
@@ -282,4 +299,42 @@ fn dinput_last_errors() {
     let edition = if classic { Edition::Classic } else { Edition::Eight };
     let released = error_after_unacquire(edition, result);
     assert_eq!(released, if classic && result == 0 { Some(WinError::INVALID_HANDLE) } else { None });
+}
+
+/// 一つだけのオブジェクトの形式の、データの大きさ・GUID・三つの語の全ての値: 据わるのはデータに収まる軸か、無くてもよいキーだけで、
+/// 軸の量は形の大きさの最後の 4 バイトに置かれる。
+#[kani::proof]
+#[kani::unwind(17)]
+fn dinput_single_axis() {
+    let words: [u32; 6] = kani::any();
+    let [size, object_size, flags, _, count, _] = words;
+    assert_eq!(is_single(words), (size, object_size, flags, count) == (24, 16, 2, 1));
+    let data_size: u32 = kani::any();
+    let guid: Option<[u8; 16]> = kani::any();
+    let object: [u32; 3] = kani::any();
+    let [offset, kind, _] = object;
+    let number = guid.map(|guid| u128::from_be_bytes(guid).wrapping_sub(0xE002_6DA3_F3C9_CF11_BFC7_4445_5354_0000));
+    let moved = Travel { x: kani::any(), y: kani::any(), wheel: kani::any() };
+    match single(data_size, guid, object) {
+        Single::Set(layout) => {
+            assert!(offset + 4 == data_size && layout.len() == data_size && object[2] == 0);
+            match layout {
+                Layout::Axis(axis, place) => {
+                    let (which, amount) = match axis {
+                        Axis::X => (0, moved.x),
+                        Axis::Y => (1, moved.y),
+                        Axis::Wheel => (2, moved.wheel),
+                    };
+                    assert!(number == Some(which << 120) && kind & 0x7FFF_FFFF == 0x00FF_FF03);
+                    assert_eq!(axis.of(moved), amount);
+                    assert_eq!(place == Place::Late, data_size == 8);
+                    assert_eq!(u64::from_le_bytes(late(amount)), u64::from(u32::from_le_bytes(amount.to_le_bytes())) << 32);
+                }
+                Layout::Nothing => assert!(kind == 0x80FF_FF0C),
+                Layout::Keyboard | Layout::Mouse => panic!("一つの軸の形式でない"),
+            }
+        }
+        Single::Invalid => assert!(u64::from(offset) + 4 > u64::from(data_size) || kind == 0x00FF_FF0C),
+        Single::Unmeasured => {}
+    }
 }

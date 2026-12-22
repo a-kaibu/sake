@@ -202,6 +202,11 @@
   送る。
 - WS_EX_CLIENTEDGE のクライアントは四辺で 2 だけ内。
 
+## ゲストのクラスの子の中の子 (guest/nestchild・ctltwo・childlate.golden、808、2026-12-22、体験版 c02c)
+
+- 子の中の子も、作成の列は子と同じ。作成と破棄の WM_PARENTNOTIFY は、測ったゲストのクラスではすぐ上の親だけに届いた。
+- 見える親の中の隠れた子の SetWindowPos (旗 0x13) は、並びだけを替える。
+
 ## システムのクラスの手続きを受け継いだクラス (guest/richview・richja・rich20・rich20ja・stdctl・ctltwo.golden、808、2026-12-22、体験版 c02c)
 
 Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替えて RegisterClassA で登録し、元の手続きを CallWindowProcA で呼ぶ。
@@ -211,19 +216,6 @@ Delphi の VCL は GetClassInfoA で得たクラスの手続きだけを替え�
 - 一つだけの CR と LF を WM_GETTEXTLENGTH は、RICHEDIT は 1 バイト、RichEdit20A は CR LF の 2 バイトに数える。
 - EM_STREAMIN の SF_TEXT は 0xFFE バイトずつ、呼び返しが 0 バイトを渡すまで呼ぶ。SF_RTF は 0xFFC バイトを一度呼び、RTF でなければ文書を空にして dwError を -16、戻りを 0 にする。
 - 作ったばかりのボタンは、親へ WM_QUERYUISTATE を、自分へ WM_CHANGEUISTATE (UIS_INITIALIZE) を送る。
-
-## 版 6 のクラスを初めて問う GetClassInfoA の最後のエラー (guest/clsinit・clsrich・ctltwo.golden、808、2026-12-22、体験版 c02c)
-
-Common-Controls 6 の manifest のあるプロセスだけの規則。同じクラスを二度目に問うときは変えない。
-
-- プロセスで最初に問うクラスは 0、他のクラスは ERROR_CLASS_DOES_NOT_EXIST (0x583)。どちらも在ると答える。InitCommonControls の後でも、無いクラスを先に問うても同じ。
-- riched20.dll を読み込んでいれば、最初のクラスは ERROR_MOD_NOT_FOUND (0x7E)。RichEdit20A を問うこと、棒の無い RichEdit20A を作ること、題名の欄のあるウィンドウを作ること、PeekMessageA では変わらない (clsrich の 12 通りの組)。
-- 縦の棒のある RichEdit20A (様式 0x44200844、拡張様式 0 と、様式 0x44210844、拡張様式 0x200) を作った後は、最初のクラスから 0x583。様式 0x44010000、拡張様式 0x200 では 0x7E のまま。
-
-## ゲストのクラスの子の中の子 (guest/nestchild・ctltwo・childlate.golden、808、2026-12-22、体験版 c02c)
-
-- 子の中の子も、作成の列は子と同じ。作成と破棄の WM_PARENTNOTIFY は、測ったゲストのクラスではすぐ上の親だけに届いた。
-- 見える親の中の隠れた子の SetWindowPos (旗 0x13) は、並びだけを替える。
 
 ## システムの範囲のメッセージの PostMessageA (guest/postsys.golden、CI の Windows Server 2025、2026-12-22、体験版 4666 の 2 回目の起動)
 
@@ -454,6 +446,31 @@ Common-Controls 6 の manifest のあるプロセスだけの規則。同じク�
 - SetWindowLongA(GWL_WNDPROC) は最後のエラーを変えない。CallWindowProcA は前の (Static の) 手続きを呼び、最後のエラーを変えない。Static の手続きは WM_DWMNCRENDERINGCHANGED・WM_UAHDESTROYWINDOW・WM_DESTROY・WM_NCDESTROY に 0 を返す。
 - DestroyWindow は WM_DESTROY の手続きが最後のエラーを 1234 にしても、WM_NCDESTROY の前に 0 にする (壊すウィンドウ。子孫の WM_NCDESTROY は測っていない)。
 - CharPrevA は最後のエラーを変えず、プロセスで最初の GetSystemMetrics の準備を済ませない (後の AdjustWindowRectEx が最後のエラーを 0 にする)。
+
+## 版 6 のクラスを初めて問う GetClassInfoA の最後のエラー (guest/clsinit・clsrich・ctltwo.golden、808、2026-12-22、体験版 c02c)
+
+Common-Controls 6 の manifest のあるプロセスだけの規則。同じクラスを二度目に問うときは変えない。
+
+- プロセスで最初に問うクラスは 0、他のクラスは ERROR_CLASS_DOES_NOT_EXIST (0x583)。どちらも在ると答える。InitCommonControls の後でも、無いクラスを先に問うても同じ。
+- riched20.dll を読み込んでいれば、最初のクラスは ERROR_MOD_NOT_FOUND (0x7E)。RichEdit20A を問うこと、棒の無い RichEdit20A を作ること、題名の欄のあるウィンドウを作ること、PeekMessageA では変わらない (clsrich の 12 通りの組)。
+- 縦の棒のある RichEdit20A (様式 0x44200844、拡張様式 0 と、様式 0x44210844、拡張様式 0x200) を作った後は、最初のクラスから 0x583。様式 0x44010000、拡張様式 0x200 では 0x7E のまま。
+
+## 画面いっぱいに広げる (guest/fullwin.golden、CI の Windows、2026-12-22、体験版 2199)
+
+- メニューのあるウィンドウを初めて見せる SW_SHOWDEFAULT: 題名の欄のアイコンは WM_NCACTIVATE の既定の処理が、初めの WM_UAHINITMENU の後に尋ねる (見せるところでも。後の様式の変化では尋ねない)。
+- ImmAssociateContext で入力文脈を外したウィンドウは、WM_SETFOCUS で 6 になった最後のエラーが WM_NCPAINT の初めの WM_UAHDRAWMENUITEM まで残る。
+- SetForegroundWindow の答えは前面を奪えるかで変わる (808 は 1、CI は 0。どちらもメッセージは送らない) ので golden に入れない。
+
+- 見える、題名の欄とメニューのあるウィンドウの SetWindowLongA(GWL_STYLE) で WS_POPUP を足す・外す: WM_STYLECHANGING と WM_STYLECHANGED だけを送り、WM_STYLECHANGED の既定の処理が WM_UAHINITMENU を送る。最後のエラーは変えない。
+- SetWindowLongA(GWL_EXSTYLE) で WS_EX_TOPMOST を足しても拡張様式は変わらない。WM_STYLECHANGING の後の値は足した値、WM_STYLECHANGED の後の値は今の値。
+- ChangeDisplaySettingsA (今と同じ大きさ、CDS_FULLSCREEN) は WM_DISPLAYCHANGE (wParam 32) を送って 0、最後のエラーは 0。ChangeDisplaySettingsA(NULL, 0) は何も送らずに 0、最後のエラーは変えない。
+- 見えるウィンドウの MoveWindow で広げると WM_WINDOWPOSCHANGING (0x14)・WM_NCCALCSIZE・WM_NCPAINT (領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED (0x14)・WM_UAHINITMENU。前のクライアントの画素は残る。同じ長方形なら WM_WINDOWPOSCHANGING だけ。
+- 枠が画面の外にあるウィンドウの DrawMenuBar は WM_NCPAINT も WM_ERASEBKGND も送らず、WM_WINDOWPOSCHANGED の旗は 0x1837。
+
+## 画面の大きさを 1280x720 に替える (guest/screenhd.golden、CI の Windows、2026-12-21)
+
+- ウィンドウの無いプロセスの ChangeDisplaySettingsA は最後のエラーを変えない。一覧に無い大きさは -2。大きさが変わるとカーソルは新しい画面の中央へ動く。
+- GetSystemMetrics・GetDeviceCaps・SPI_GETWORKAREA・画面の長方形は大きさの差だけ動く。他の番号は 1024x768 と同じ。
 
 ## 画面の設定 (guest/screen.golden、CI の Windows、体験版 4907)
 

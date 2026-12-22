@@ -86,6 +86,7 @@ dinput_keyboard_format	1	頭の六つの語・番号・オブジェクトの三�
 dinput_last_errors	1	二つの DLL・取得の前の様子・前面に結び付くかの全ての組と、任意の 32 ビットの答え
 dinput_mouse_format	17	頭の六つの語・番号・GUID (無いものも)・オブジェクトの三つの語の全ての値
 dinput_mouse_state	4	三つの軸の動きと三つのボタンのバイトの全ての値
+dinput_single_axis	17	頭の六つの語・データの大きさ・GUID (無いものも)・オブジェクトの三つの語・三つの軸の動きの全ての値
 dinput_version	1	二つの世代と任意の 32 ビットの版
 dinput_wanted_faces	17	GUID の全ての 16 バイトと四つの種類
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
@@ -133,6 +134,7 @@ full_name_fresh_errors	10	full_name_fresh: version・usp10・user32 と 7 バイ
 gdi_bytecode_ops	1	任意の命令のバイト。積む命令の数と語の別が番号の通りで、他の命令は積まないこと。命令の実行を除く
 gdi_bytecode_scaled	3	任意の 16 ビットの値と 255 画素までの大きさと、割る数 256・65536。半分を上へ丸めた最も近い整数で、0 の割る数と溢れは断ること
 gdi_bytecode_values	1	任意の 32 ビットの二つの値。比べる・足す・引く・反対・切り捨て・切り上げが仕様の通り
+gdi_caps_follow_the_screen	1	caps_on: 全ての番号と値、二つの画面。測った表を除く
 gdi_color_entries	1	任意の始まりと数と色表の長さ。DC の検査とゲストの読み書きを除く
 gdi_control_flat	1	全ての大きさ・太字・文字
 gdi_control_slot	1	全ての文字の組
@@ -409,6 +411,7 @@ user_class_query_errors	1	任意の覚えとビットと、riched20 を読み込
 user_class_usage	1	任意の数
 user_client_coordinates	1	任意の i32 の RECT と点。原点の加減算を 32 ビットで折り返し、二方向の往復と各軸の変位を検査。ウィンドウ検索とゲストの読み書きを除く
 user_client_edges	1	任意の i32 の四辺と枠幅について窓への拡張とクライアントへの縮小の合成が逆転を補正した元の矩形。様式選択・メニュー・ゲストメモリを除く
+user_client_grows	5	client_grows: 画面の座標の全ての長方形の組
 user_clip_release	1	任意の 32 ビットの番地
 user_colors_are_in_the_table	1	user32 が描くのに使う全ての色
 user_control_dialog_codes	1	全てのコントロールの種類と押しボタンの既定の有無。WM_GETDLGCODE の値の DLGC_BUTTON と既定の印。メッセージの送り先を除く
@@ -430,12 +433,14 @@ user_dialog_message_input	1	任意のメッセージの番号
 user_dialog_template_names	6	任意の 8 バイトと 0 から 8 の読み始め。名前 (無い・番号・文字) の読みが止まらずに答え、読んだ分だけ進むこと。見出し・項目の並びの読みと資源の探索を除く
 user_dialog_units_to_pixels	5	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
 user_display_asked	15	DEVMODEA の六つの欄と今の縦横の u32 全域 (設定の表は 13 の大きさ)
+user_display_request	15	request: u32 の全ての大きさの組と二つの画面。DEVMODEA の読み取りとメッセージを除く
 user_display_settings	4	任意の 32 ビットの番号。名前の比較とゲストの書き込みを除く
 user_draw_text_piece	1	頭の文字と次の文字と印の有無の全ての組
 user_draw_text_tab	4	全ての位置と、測った書体のタブの幅 40・48・56
 user_empty_list_answers	1	任意のメッセージと引数
 user_empty_list_bars	1	任意の様式
 user_end_paint	1	EndPaint の DC の全ての 32 ビットの値・出どころ・ウィンドウの一致・返した印
+user_ex_style_rewrite	5	ex_style_rewrite: u32 の全ての拡張様式の組
 user_family_get_parent	1	任意の番号の子・持ち主のあるウィンドウ・親の無いウィンドウと全ての様式。GetParent と GW_OWNER の答え。ウィンドウの表の探索を除く
 user_family_long_words	1	任意の親の番号と子の番号の子、持ち主のある・無いウィンドウ。GWL_HWNDPARENT・GetParent と GWL_ID・GetDlgCtrlID の語、列挙に現れるか。ウィンドウの表の探索を除く
 user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差だけ折り返して動くこと。ゲストのメモリの読み書きを除く
@@ -443,6 +448,7 @@ user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無�
 user_family_sibling_step	4	三つの子の並びの全ての位置。次と前が隣で、端の先が無いこと。ウィンドウの作成と破棄を除く
 user_folder_pixel	1	全ての 32 ビットの位置の組
 user_foreground_bring	1	bring_case: 見え方・フォーカス・前面でない印・活性のウィンドウの全ての組と任意のハンドル
+user_frame_outside	5	frame_outside: ±4096 の全ての長方形の組、画面 1280x720、全ての点
 user_frame_request	1	u32 の全ての後ろの窓と旗
 user_frame_without_bars	1	全ての様式と長方形
 user_framed_call	1	見え方・形の全ての組と全ての表示の指定
@@ -500,11 +506,13 @@ user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収�
 user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換する順序と逆変換を 128 ビットの値と照合。呼出し側の構造体の配置やゲストメモリを除く
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
+user_relaid_rows	38	relaid: 前の面の全ての 16 バイト、四つの大きさの組。画面への見せ方を除く
 user_replies_nest	5	三回までの積む・降ろすの並び、u8 の送り手
 user_rich_modified	3	任意の替え方と印
 user_rich_state_answers	1	任意のメッセージと引数と状態
 user_scan_events	257	任意の二つのキーの出来事・任意の境・任意の番号
 user_scan_numbers	1	走査コードの全ての値
+user_screen_metrics_follow_the_screen	1	on_screen と Screen::size: 全ての番号と ±4096 の値、二つの画面。測った表を除く
 user_screen_window	1	u32 の全てのハンドル
 user_scroll_disabled	1	任意の覚え・跡・様式と範囲
 user_scroll_moves	1	任意の覚えと位置
@@ -517,6 +525,7 @@ user_shell_face	16	任意の 32 ビットの様式と両方のコードページ
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
 user_stream_formats	1	任意の形式の語
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形
+user_style_rewrite	5	style_rewrite_case: u32 の全ての様式の組と真偽
 user_swap_mouse_button	1	FALSE だけを受ける全ての引数
 user_system_class_atoms_differ	1	六つのシステムのクラス全ての組。アトムが互いに違い 0xC000 未満であること。クラスの登録とゲストのメモリを除く
 user_system_menu_items	5	u16 の全ての番号
@@ -527,6 +536,7 @@ user_ui_state_change	1	任意の語と印
 user_ui_state_word	1	任意の印
 user_uncover_local	1	任意の長方形・原点・点
 user_us_letters_and_space	14	米国配列の英字 26 キーと空白。Shift・Ctrl・Alt・Caps Lock の各状態は任意の u8、残りは 0。us_char の ASCII 値か変換なしを検査。キーの解放、列への投函、ゲストメモリを除く
+user_visible_move_case	5	visible_move_case: u32 の全ての様式と真偽
 user_visible_popup_measured	1	WS_VISIBLE で作るポップアップの測った様式と大きさ
 user_wait_message_answer	1	任意の対象の数
 user_wide_class_descriptor_words	1	i386 の WNDCLASSEXW の 12 語と、クラスに記録した全 32 ビット値・照会した名前からの対応。所有者の解決、文字種の境界、ゲストへの書き込みとは別。
