@@ -1,0 +1,60 @@
+secmany: start
+many.made=0x00002ee0
+many.first.blocked=0x00000102
+many.first.blocked.lock_count=0xfffffffa
+many.first.code=0x00000009
+many.last.blocked=0x00000102
+many.last.blocked.lock_count=0xfffffffa
+many.last.code=0x00000009
+many.deleted=0x00002ee0
+contend.plain.made debug=0xffffffff lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0x00000000 spin=0x020007d0
+plain.blocked=0x00000102
+plain.blocked.lock_count=0xfffffffa
+plain.code=0x00000009
+contend.plain.once debug=record,type=0x00000000,own=0x00000001,entry=0x00000000,contention=0x00000001,flags=0x00000000 lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0xffffffff spin=0x020007cf
+plain.blocked=0x00000102
+plain.blocked.lock_count=0xfffffffa
+plain.code=0x00000009
+contend.plain.twice debug=record,type=0x00000000,own=0x00000001,entry=0x00000000,contention=0x00000002,flags=0x00000000 lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0xffffffff spin=0x020007ce
+contend.plain.deleted debug=0x00000000 lock=0x00000000 recursion=0x00000000 owner=0x00000000 semaphore=0x00000000 spin=0x00000000
+contend.fixed4000.made debug=0xffffffff lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0x00000000 spin=0x00000fa0
+fixed4000.blocked=0x00000102
+fixed4000.blocked.lock_count=0xfffffffa
+fixed4000.code=0x00000009
+contend.fixed4000.once debug=record,type=0x00000000,own=0x00000001,entry=0x00000000,contention=0x00000001,flags=0x00000000 lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0xffffffff spin=0x00000fa0
+fixed4000.blocked=0x00000102
+fixed4000.blocked.lock_count=0xfffffffa
+fixed4000.code=0x00000009
+contend.fixed4000.twice debug=record,type=0x00000000,own=0x00000001,entry=0x00000000,contention=0x00000002,flags=0x00000000 lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0xffffffff spin=0x00000fa0
+contend.fixed4000.deleted debug=0x00000000 lock=0x00000000 recursion=0x00000000 owner=0x00000000 semaphore=0x00000000 spin=0x00000000
+contend.fixed1.made debug=0xffffffff lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0x00000000 spin=0x00000001
+fixed1.blocked=0x00000102
+fixed1.blocked.lock_count=0xfffffffa
+fixed1.code=0x00000009
+contend.fixed1.once debug=record,type=0x00000000,own=0x00000001,entry=0x00000000,contention=0x00000001,flags=0x00000000 lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0xffffffff spin=0x00000001
+fixed1.blocked=0x00000102
+fixed1.blocked.lock_count=0xfffffffa
+fixed1.code=0x00000009
+contend.fixed1.twice debug=record,type=0x00000000,own=0x00000001,entry=0x00000000,contention=0x00000002,flags=0x00000000 lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0xffffffff spin=0x00000001
+contend.fixed1.deleted debug=0x00000000 lock=0x00000000 recursion=0x00000000 owner=0x00000000 semaphore=0x00000000 spin=0x00000000
+contend.ex.dynamic.nodebug.made debug=0xffffffff lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0x00000000 spin=0x030007d0
+ex.dynamic.nodebug.blocked=0x00000102
+ex.dynamic.nodebug.blocked.lock_count=0xfffffffa
+ex.dynamic.nodebug.code=0x00000009
+contend.ex.dynamic.nodebug.once debug=0xffffffff lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0xffffffff spin=0x030007cf
+ex.dynamic.nodebug.blocked=0x00000102
+ex.dynamic.nodebug.blocked.lock_count=0xfffffffa
+ex.dynamic.nodebug.code=0x00000009
+contend.ex.dynamic.nodebug.twice debug=0xffffffff lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0xffffffff spin=0x030007ce
+contend.ex.dynamic.nodebug.deleted debug=0x00000000 lock=0x00000000 recursion=0x00000000 owner=0x00000000 semaphore=0x00000000 spin=0x00000000
+contend.ex.fixed.nodebug.made debug=0xffffffff lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0x00000000 spin=0x01000fa0
+ex.fixed.nodebug.blocked=0x00000102
+ex.fixed.nodebug.blocked.lock_count=0xfffffffa
+ex.fixed.nodebug.code=0x00000009
+contend.ex.fixed.nodebug.once debug=0xffffffff lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0xffffffff spin=0x01000fa0
+ex.fixed.nodebug.blocked=0x00000102
+ex.fixed.nodebug.blocked.lock_count=0xfffffffa
+ex.fixed.nodebug.code=0x00000009
+contend.ex.fixed.nodebug.twice debug=0xffffffff lock=0xffffffff recursion=0x00000000 owner=0x00000000 semaphore=0xffffffff spin=0x01000fa0
+contend.ex.fixed.nodebug.deleted debug=0x00000000 lock=0x00000000 recursion=0x00000000 owner=0x00000000 semaphore=0x00000000 spin=0x00000000
+secmany: exit

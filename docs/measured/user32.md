@@ -1,3 +1,8 @@
+## 256 色のカーソルの資源 (guest/cursor8.golden、808、2026-12-21)
+
+- 32x32・8 ビット (256 色の表) の一つだけの組の LoadCursorA は白黒の像と同じ: 最後のエラーを 0 にして共有のハンドルを返し、二度目も同じ。
+  SetCursor と DestroyCursor は最後のエラーを変えず、DestroyCursor の後も同じハンドルが返る。
+
 ## BeginPaint を呼ばない EndPaint と、描き直しを済ませない WM_PAINT (guest/endstray・enddisp.golden、808、2026-12-21、体験版 0b71)
 
 - EndPaint の PAINTSTRUCT の hdc が NULL なら TRUE で、最後のエラーは ERROR_DC_NOT_FOUND (1425)。更新の領域は残り、次の UpdateWindow がまた WM_PAINT を送る。

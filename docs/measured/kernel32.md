@@ -317,6 +317,21 @@
 - ゲストの DLL の読み込み (読み込み済みで数を増やすだけでも、無いファイルでも)、新しいスレッドの開始関数、スレッドの終わりは、錠が空くまで待つ。
   終わるスレッドの FLS の後始末の関数は、錠を待たずに先に呼ばれる (held.fls_cleaned が 0)。
 
+## 体験版 47d8 の UCRT とセクション (secmany・modex・crtthread・valloctop.golden、808、2026-12-21)
+
+- クリティカルセクションで待つと SpinCount は DYNAMIC_SPIN の印があるときだけ一つ減る (固定の 4000 と 1 はそのまま)。NO_DEBUG_INFO の
+  印のセクションは DebugInfo が -1 のままで記録が付かない。LockSemaphore はどちらも -1 になる。
+- GetModuleHandleExW: 旗 0・1・2 は名前 (NULL は実行ファイル)、4・5・6 はアドレス。3・7・8 と、4・5・6 で NULL のアドレスは 87。無ければ 126
+  (空の名前も)。失敗は出力先に NULL を書く。旗 0 は読み込んだ数を増やし (FreeLibrary が二度要る)、旗 2 は増やさない。成功は最後のエラーを
+  変えない。
+- PEB の ProcessParameters は NULL でなく、Flags は NORMALIZED (1) が立ち一番上のビットは立たない。Length は 0 でなく MaximumLength 以下、
+  StandardOutput は GetStdHandle(STD_OUTPUT_HANDLE) と同じ。sake は構造の長さ・印・標準のハンドルを書き、他の欄は 0。
+- kernel.appcore の AppPolicyGetThreadInitializationType と AppPolicyGetProcessTerminationMethod は -4 と -6 で 0 を書いて 0、-5 で 0 を書いて
+  0xD000007C、NULL は書かずに 87。最後のエラーは変えない。
+- FreeLibraryAndExitThread は NULL でもスレッドを code で終える。読み込んだ数は一つ減る。
+- MEM_TOP_DOWN: 最も高い空き (前の上からの確保のすぐ下) に置く。MEM_COMMIT だけでも予約して確定する。放した後の同じ大きさの確保は同じ
+  番地。番地を渡せば効かない。MEM_TOP_DOWN だけは 87。
+
 ## 例外のハンドラが呼ばれたときのレジスタとスタック (guest/sehframe.golden、808 と CI の Windows、2026-12-21、体験版 9ecf)
 
 - ESP から戻り先と四つの引数 (記録・登録・CONTEXT・配送の登録) が並ぶ。EBP は入れ子の登録の 12 バイト上の枠を指し、[EBP] に保った EBP、[EBP+4] に戻り先、

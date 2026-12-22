@@ -1,0 +1,48 @@
+modex: start
+flags.0x00000000.kernel32 returned=0x00000001 module=kernel32 error=0x000004d2
+flags.0x00000000.kernel32_upper returned=0x00000001 module=kernel32 error=0x000004d2
+flags.0x00000000.missing returned=0x00000000 module=0x00000000 error=0x0000007e
+flags.0x00000000.empty returned=0x00000000 module=0x00000000 error=0x0000007e
+flags.0x00000000.null returned=0x00000001 module=exe error=0x000004d2
+flags.0x00000001.kernel32 returned=0x00000001 module=kernel32 error=0x000004d2
+flags.0x00000001.kernel32_upper returned=0x00000001 module=kernel32 error=0x000004d2
+flags.0x00000001.missing returned=0x00000000 module=0x00000000 error=0x0000007e
+flags.0x00000001.empty returned=0x00000000 module=0x00000000 error=0x0000007e
+flags.0x00000001.null returned=0x00000001 module=exe error=0x000004d2
+flags.0x00000002.kernel32 returned=0x00000001 module=kernel32 error=0x000004d2
+flags.0x00000002.kernel32_upper returned=0x00000001 module=kernel32 error=0x000004d2
+flags.0x00000002.missing returned=0x00000000 module=0x00000000 error=0x0000007e
+flags.0x00000002.empty returned=0x00000000 module=0x00000000 error=0x0000007e
+flags.0x00000002.null returned=0x00000001 module=exe error=0x000004d2
+flags.0x00000003.kernel32 returned=0x00000000 module=0x00000000 error=0x00000057
+flags.0x00000003.kernel32_upper returned=0x00000000 module=0x00000000 error=0x00000057
+flags.0x00000003.missing returned=0x00000000 module=0x00000000 error=0x00000057
+flags.0x00000003.empty returned=0x00000000 module=0x00000000 error=0x00000057
+flags.0x00000003.null returned=0x00000000 module=0x00000000 error=0x00000057
+flags.0x00000004.own_code returned=0x00000001 module=exe error=0x000004d2
+flags.0x00000004.stack returned=0x00000000 module=0x00000000 error=0x0000007e
+flags.0x00000004.low returned=0x00000000 module=0x00000000 error=0x0000007e
+flags.0x00000004.null returned=0x00000000 module=0x00000000 error=0x00000057
+flags.0x00000005.own_code returned=0x00000001 module=exe error=0x000004d2
+flags.0x00000005.stack returned=0x00000000 module=0x00000000 error=0x0000007e
+flags.0x00000005.low returned=0x00000000 module=0x00000000 error=0x0000007e
+flags.0x00000005.null returned=0x00000000 module=0x00000000 error=0x00000057
+flags.0x00000006.own_code returned=0x00000001 module=exe error=0x000004d2
+flags.0x00000006.stack returned=0x00000000 module=0x00000000 error=0x0000007e
+flags.0x00000006.low returned=0x00000000 module=0x00000000 error=0x0000007e
+flags.0x00000006.null returned=0x00000000 module=0x00000000 error=0x00000057
+flags.0x00000007.own_code returned=0x00000000 module=0x00000000 error=0x00000057
+flags.0x00000007.stack returned=0x00000000 module=0x00000000 error=0x00000057
+flags.0x00000007.low returned=0x00000000 module=0x00000000 error=0x00000057
+flags.0x00000007.null returned=0x00000000 module=0x00000000 error=0x00000057
+flags.0x00000008.kernel32 returned=0x00000000 module=0x00000000 error=0x00000057
+count.start=0x00000000
+flags.0x00000000.ddraw returned=0x00000001 module=ddraw error=0x000004d2
+count.free1=0x00000001
+count.after_free1=0x00000001
+count.free2=0x00000001
+count.after_free2=0x00000000
+flags.0x00000002.ddraw returned=0x00000001 module=ddraw error=0x000004d2
+count.free3=0x00000001
+count.after_free3=0x00000000
+modex: exit
