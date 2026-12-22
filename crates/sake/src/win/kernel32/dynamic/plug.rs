@@ -391,7 +391,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, _io: IoId, file: 
     let bytes = whole_bytes(outcome, expected, data)?.ok_or(unsupported(api, Kernel32Case::UnopenableLibrary))?;
     let fetch = fetching(ctx, thread)?;
     let (name, path) = fetch.reading.take().ok_or(state("読んでいない DLL の読み込みが終端した"))?;
-    match crate::pe::parse_dll(bytes) {
+    match crate::pe::parse_dll::<u32>(bytes) {
         Ok(image) => {
             let shown = shown(&path).ok_or(unsupported(api, Kernel32Case::NonAsciiName))?;
             for import in &image.imports {

@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables() {
         let bytes = super::super::modules::runtime(USERLAND).unwrap();
-        let image = crate::pe::parse_dll(bytes).unwrap();
+        let image = crate::pe::parse_dll::<u32>(bytes).unwrap();
         for (dll, name) in IN_GUEST {
             assert!(image.exports.by_name(name).is_some(), "{name} を kernelbase.dll が export しない");
             assert!(in_guest(dll.name(), &Symbol::Name(name.to_owned())));

@@ -86,7 +86,7 @@ mod tls {
                 }
             }
             put(&mut file, add(entry, 4), len);
-            match sake::pe::parse(&file) {
+            match sake::pe::parse::<u32>(&file) {
                 // 長さ 0 のディレクトリは無いのと同じ。
                 Ok(image) if len == 0 => prop_assert_eq!(image.tls, None),
                 Ok(image) => {
@@ -110,6 +110,6 @@ mod tls {
         let (entry, _) = directory_spots();
         let mut file = TLS.to_vec();
         put(&mut file, add(entry, 4), 23);
-        assert_eq!(sake::pe::parse(&file).err(), Some(sake::pe::PeError::Malformed(sake::pe::Defect::Tls)));
+        assert_eq!(sake::pe::parse::<u32>(&file).err(), Some(sake::pe::PeError::Malformed(sake::pe::Defect::Tls)));
     }
 }
