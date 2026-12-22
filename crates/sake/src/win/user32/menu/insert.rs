@@ -28,8 +28,7 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::run::CodePage;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::win::kernel32::codepage::cp932::{self, Invalid};
-use crate::win::kernel32::codepage::{ansi, western, western_unit};
+use crate::win::kernel32::codepage::{ansi, western, wide};
 use crate::win::error::WinError;
 use crate::win::Reply;
 
@@ -64,21 +63,6 @@ pub(super) const INFO_WORDS: usize = 11;
 const NAME_LIMIT: usize = 4096;
 /// 1252 の画面で `?` になると測った文字の範囲 (ひらがな・かたかなと CJK の統合漢字。guest/insertmenu.golden の資源の名前)。
 const QUESTION_RANGES: [(u16, u16); 2] = [(0x3040, 0x30FF), (0x4E00, 0x9FFF)];
-
-/// 名前の ANSI のバイトを、既定の ANSI コードページから UTF-16 にする。
-///
-/// # 契約
-/// - 拒む: 932 で CP932 として正しくない名前は `None`
-/// - 後: 1252 はバイトごとの表の文字、932 は MultiByteToWideChar(932, MB_ERR_INVALID_CHARS) と同じ文字 @test(sake::guests insertmenu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8], CodePage) -> Option<Vec<u16>>)]
-fn wide(bytes: &[u8], code_page: CodePage) -> Option<Vec<u16>> {
-    match code_page {
-        CodePage::Western => Some(bytes.iter().map(|&byte| western_unit(byte)).collect()),
-        CodePage::Japanese => cp932::decode(bytes, Invalid::Fail).ok(),
-    }
-}
 
 /// 項目の名前を既定の ANSI コードページのバイトにする。
 ///

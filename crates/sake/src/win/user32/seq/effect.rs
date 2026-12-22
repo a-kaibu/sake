@@ -56,6 +56,8 @@ pub enum Effect {
     Activate(Hwnd),
     /// 活性のウィンドウにし、Z 順の先頭に置くが、前面にはしない (他のアプリが前面のまま)。
     ActivateBehind(Hwnd),
+    /// 隠れたまま活性のウィンドウにし、前面にも Z 順の先頭にもしない (SetWindowPos で置いた。Windows 実機 guest/widewin.golden)。
+    ActivateHidden(Hwnd),
     /// 前面でなかった活性のウィンドウを前面にする。
     Foreground,
     /// 活性のウィンドウを無くす (他のアプリへ移った)。

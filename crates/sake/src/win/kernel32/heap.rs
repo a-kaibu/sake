@@ -140,6 +140,19 @@ pub(in crate::win) struct Heaps {
 }
 
 impl Heaps {
+    /// プロセスのヒープの使っているブロック `start` を解放する。
+    ///
+    /// # 契約
+    /// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
+    /// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
+    /// - 変える: self.process
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, u32) -> bool)]
+    pub(in crate::win::kernel32) fn release_block(&mut self, start: u32) -> bool {
+        self.process.free(start)
+    }
+
     /// ヒープ `which` のブロックの覚えと、伸びるか。
     ///
     /// # 契約
@@ -429,7 +442,7 @@ fn free_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Result<
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> bool)]
 pub(in crate::win) fn free_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32) -> bool {
-    ctx.dll_mut().heaps.process.free(start)
+    ctx.dll_mut().heaps.release_block(start)
 }
 
 /// プロセスのヒープから `what` のために取ったブロック `start` を返す。
