@@ -339,6 +339,8 @@ gdiplus_pixel_formats	17	16 個の並びと、番号の全 u32 (PixelFormat)。
 gdiplus_pixel_places	1	16 個の並び・行の幅の全 u32・2^25 より小さい位置 (Plane::place・span・packed_size)。
 gdiplus_pixels_stay_apart	9	16 個の並び・16 バイトの行・位置と値の全てのビット列 (pixel・set_pixel)。
 gdiplus_premultiplied	1	8 ビットの色と不透明度の全ての組 (premultiplied・unmultiplied)。
+gdiplus_ramp_lanes	1	四つの成分の全ての 32 ビットの値 (packed)。
+gdiplus_ramp_steps	1	8 ビットの全ての二つの色と全ての重み (stepped)。
 gdiplus_same_format_keeps_pixels	1	16 個の並びと画素の全ての値を、読む向きと書く向きに (turned)。
 gdiplus_scattered_runs	1	全ての長さと位置と始めの列 (run_column)。
 gdiplus_shared_color	5	一つの成分の全ての値と、32 か 64 までの全ての標本の数 (shared_color)。

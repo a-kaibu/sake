@@ -1612,6 +1612,20 @@ domain = "描ける全ての色の並び (deep)"
 [[check]]
 apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
 clauses = []
+kani = "gdiplus_ramp_lanes"
+test = "sake::guests gdipgrad::the_default_host_matches_windows"
+domain = "四つの成分の全ての 32 ビットの値 (packed)"
+
+[[check]]
+apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
+clauses = []
+kani = "gdiplus_ramp_steps"
+test = "sake::guests gdipgrad::the_default_host_matches_windows"
+domain = "8 ビットの全ての二つの色と全ての重み (stepped)"
+
+[[check]]
+apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
+clauses = []
 kani = "gdiplus_scattered_runs"
 test = "sake::guests gdipdith::the_default_host_matches_windows"
 domain = "全ての長さと位置と始めの列 (run_column)"

@@ -132,9 +132,12 @@ const fn run_column(len: u32, at: u32, first: u32) -> u32 {
 #[flux_rs::spec(fn(&[u32], u32) -> Vec<u32>)]
 fn run_columns(colors: &[u32], first: u32) -> Vec<u32> {
     let mut columns = Vec::with_capacity(colors.len());
-    for run in colors.chunk_by(|a, b| cover(*a) == cover(*b)) {
-        let len = low32(len64(run.len()));
-        columns.extend((0..len).map(|at| run_column(len, at, first)));
+    let mut rest = colors;
+    while let Some(head) = rest.first() {
+        let len = rest.iter().take_while(|color| cover(**color) == cover(*head)).count();
+        let count = low32(len64(len));
+        columns.extend((0..count).map(|at| run_column(count, at, first)));
+        rest = rest.get(len..).unwrap_or(&[]);
     }
     columns
 }

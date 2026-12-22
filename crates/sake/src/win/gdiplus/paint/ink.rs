@@ -21,6 +21,7 @@ use crate::win::gdiplus::brush::{Brush, Hatch};
 use crate::win::gdiplus::image::convert::premultiplied;
 use crate::win::gdiplus::image::sheet::{Plane, sheet_at};
 use crate::win::gdiplus::matrix::Matrix;
+use crate::win::gdiplus::paint::ramp::Ramp;
 use crate::win::gdiplus::real::Real;
 
 /// 網かけの形の、線の濃さ。形ごとに 8 行で、行の左の画素から上の 2 ビットずつ、0 (地)、1 (64/256)、2 (234/256)、3 (線)。
@@ -209,20 +210,24 @@ pub(super) enum Ink {
     },
     /// 絵。
     Tiles(Tiles),
+    /// 線のグラデーション。
+    Ramp(Ramp),
+    /// 色を決められない筆。塗りは GenericError で終わる。
+    Void,
 }
 
 impl Ink {
-    /// 筆 `brush` を、長さ 1 が一画素の面へ、原点 `origin` で塗る色。光の強さで混ぜるなら `gamma`。
+    /// 筆 `brush` を、長さ 1 が `dots` 画素の面へ、原点 `origin` で塗る色。光の強さで混ぜるなら `gamma`。
     ///
     /// # 契約
-    /// - 拒む: グラデーションの筆は `GradientFill`、整数の平行移動の他の行列か、一画素でない長さ (`even` が偽) の絵の筆は `TurnedTexture`、画素が表に無ければ内部の不変条件の違反
-    /// - 後: 筆の色 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
+    /// - 拒む: 道のグラデーションの筆は `PathGradientFill`、整数の平行移動の他の行列か、`dots` が 1 でない絵の筆は `TurnedTexture`、画素が表に無ければ内部の不変条件の違反
+    /// - 後: 筆の色。行列を裏返せない線のグラデーションの筆は [`Ink::Void`] @test(sake::guests gdipgrad::the_default_host_matches_windows) @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
     /// - 変える: なし
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 筆の欄はゲストの値でどの値でも
-    #[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, &Brush, ([u32; 2], bool, bool)) -> Result<Ink, End>)]
-    pub(super) fn of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, brush: &Brush, (origin, gamma, even): ([u32; 2], bool, bool)) -> Result<Ink, End> {
+    #[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, &Brush, ([u32; 2], bool, Real)) -> Result<Ink, End>)]
+    pub(super) fn of(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, brush: &Brush, (origin, gamma, dots): ([u32; 2], bool, Real)) -> Result<Ink, End> {
         match brush {
             Brush::Solid { color } => Ok(Ink::Even(covering(*color))),
             Brush::Hatch { hatch: Hatch { style, fore, back }, .. } => {
@@ -230,12 +235,13 @@ impl Ink {
                 Ok(Ink::Mesh { rows, shades: shades(*fore, *back, gamma), origin })
             }
             Brush::Texture(Texture { image, wrap, matrix }) => {
-                let Some(corner) = whole_shift(matrix).filter(|_| even) else { return Err(unsupported(api, GdiplusCase::TurnedTexture)) };
+                let Some(corner) = whole_shift(matrix).filter(|_| dots.equals(Real::ONE)) else { return Err(unsupported(api, GdiplusCase::TurnedTexture)) };
                 let once = *wrap == 4;
                 let plane = sheet_at(ctx, image.sheet)?.plane;
                 Ok(Ink::Tiles(Tiles { plane, across: (matches!(wrap, 1 | 3), once), down: (matches!(wrap, 2 | 3), once), corner }))
             }
-            Brush::Line(_) | Brush::PathGradient(_) => Err(unsupported(api, GdiplusCase::GradientFill)),
+            Brush::Line(line) => Ok(Ramp::of(line, dots).map_or(Ink::Void, Ink::Ramp)),
+            Brush::PathGradient(_) => Err(unsupported(api, GdiplusCase::PathGradientFill)),
         }
     }
 
@@ -243,7 +249,7 @@ impl Ink {
     ///
     /// # 契約
     /// - 拒む: 絵の筆の画素に触れられなければ `MemFault`
-    /// - 後: 画素ごとの、不透明度を掛けた色。並べない所は 0 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
+    /// - 後: 画素ごとの、不透明度を掛けた色。並べない所と [`Ink::Void`] は 0 @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
     /// - 変える: memory
     /// - 失敗: 変えうる memory — 読むために借りる。ゲストの状態は変えない
     ///
@@ -261,6 +267,8 @@ impl Ink {
                 Ok(columns.map(shade).collect())
             }
             Ink::Tiles(tiles) => tiles.line(memory, y, columns),
+            Ink::Ramp(ramp) => Ok(ramp.line(y, columns)),
+            Ink::Void => Ok(columns.map(|_| 0).collect()),
         }
     }
 }

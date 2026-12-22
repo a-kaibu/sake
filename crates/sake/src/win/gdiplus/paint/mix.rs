@@ -186,7 +186,8 @@ impl<'a> Mixer<'a> {
     /// 篩型で絞らない: 色と画素の値はどの値でも
     #[flux_rs::spec(fn(&mut Self, Option<u32>, u64) -> Option<u64>)]
     pub(super) fn over(&mut self, source: Option<u32>, value: u64) -> Option<u64> {
-        if let Some((key, answer)) = self.last
+        let before = self.last;
+        if let Some((key, answer)) = before
             && key == (source, value)
         {
             return Some(answer);

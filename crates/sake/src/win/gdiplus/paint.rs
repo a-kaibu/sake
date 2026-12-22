@@ -3,6 +3,7 @@
 mod area;
 mod ink;
 mod mix;
+mod ramp;
 mod sixteen;
 
 use std::ops::Range;
@@ -134,7 +135,7 @@ fn lay_row(format: PixelFormat, mixer: &mut Mixer<'_>, row: &mut [u8], (count, c
 ///
 /// # 契約
 /// - 拒む: [`objects::held_object`] と [`sheet::sole_sheet`] と [`Ink::of`] の拒むもの、描く先が絵でなければ `PaintedDevice`、kome の失敗なら `End`
-/// - 後: 描く先か筆が NULL なら InvalidParameter。長方形は長さの単位と倍率で画素に直す。[`reach`] が大きすぎると言えば ValueOverflow、絵に触れなければ Ok で何もしない。触れて、絵を貸し出していれば GenericError、他は塗って Ok。画素に触れられなければ access violation の答え @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
+/// - 後: 描く先か筆が NULL なら InvalidParameter。長方形は長さの単位と倍率で画素に直す。[`reach`] が大きすぎると言えば ValueOverflow、絵に触れなければ Ok で何もしない。触れて、絵を貸し出していれば GenericError、筆の色を決められなければ塗る画素の無い塗りをして GenericError、他は塗って Ok。画素に触れられなければ access violation の答え @test(sake::guests gdipfill::the_default_host_matches_windows) @test(sake::guests gdiptile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -161,7 +162,7 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
         Reach::Touches(area) => area,
     };
     let gamma = matches!(held.quality, 2 | 3);
-    let ink = Ink::of(ctx, api, &brush, (held.origin, gamma, dots.equals(Real::ONE)))?;
+    let ink = Ink::of(ctx, api, &brush, (held.origin, gamma, dots))?;
     let key = match sheet::sole_sheet(ctx, api, image)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
@@ -172,10 +173,11 @@ fn fill(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (graphics, brush): (u
     }
     let (plane, palette) = (sheet.plane, sheet.palette.clone());
     let scatter = if matches!(ink, Ink::Even(_)) { [0, 0] } else { held.origin };
+    let (area, done) = if matches!(ink, Ink::Void) { (None, Status::GenericError) } else { (area, Status::Ok) };
     let fill = Fill { plane, area, ink: &ink, gamma, scatter };
     let mut mixer = Mixer::new(plane.format, gamma, &palette);
     let painted = abi::batch(ctx.process(), ctx.env(), |memory| fill.run(memory, &mut mixer))?;
-    Ok(ctx.or_raise(painted).err().unwrap_or(Status::Ok.reply()))
+    Ok(ctx.or_raise(painted).err().unwrap_or(done.reply()))
 }
 
 /// `GdipFillRectangle(描く先, 筆, 左, 上, 幅, 高さ)`。

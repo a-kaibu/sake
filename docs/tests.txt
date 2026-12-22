@@ -1565,6 +1565,8 @@ sake::guests gdipfmt::any_working_host_matches_windows
 sake::guests gdipfmt::the_default_host_matches_windows
 sake::guests gdipgfx::any_working_host_matches_windows
 sake::guests gdipgfx::the_default_host_matches_windows
+sake::guests gdipgrad::any_working_host_matches_windows
+sake::guests gdipgrad::the_default_host_matches_windows
 sake::guests gdiphbm::any_working_host_matches_windows
 sake::guests gdiphbm::the_default_host_matches_windows
 sake::guests gdiplg::any_working_host_matches_windows
