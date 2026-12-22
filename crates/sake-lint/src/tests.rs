@@ -71,46 +71,50 @@ fn rule_breakages_are_detected(group: usize) {
     }
 }
 
-/// 規則 contracts の壊し方の 1 つ目の四半分。
-#[test]
-fn the_contracts_rule_detects_the_first_quarter_of_its_breakages() {
-    contract_breakages_are_detected(0);
+/// contracts の壊し方を配る試験と、組の数 `CONTRACT_GROUPS`。組の数は並べた試験の数そのものなので、受け持つ試験の無い組は
+/// 作れない (数を手で合わせると、試験を足し忘れた組の壊し方を誰も確かめない)。
+macro_rules! contract_groups {
+    ($(fn $name:ident() { $group:literal })*) => {
+        const CONTRACT_GROUPS: usize = [$($group),*].len();
+        const _: () = {
+            let groups: [usize; CONTRACT_GROUPS] = [$($group),*];
+            let mut at = 0;
+            while at < CONTRACT_GROUPS {
+                assert!(groups[at] == at, "組の番号が 0 から順に並んでいない");
+                at += 1;
+            }
+        };
+        $(
+            #[test]
+            fn $name() {
+                contract_breakages_are_detected($group);
+            }
+        )*
+    };
 }
 
-/// 規則 contracts の壊し方の 2 つ目の四半分。
-#[test]
-fn the_contracts_rule_detects_the_second_quarter_of_its_breakages() {
-    contract_breakages_are_detected(1);
+contract_groups! {
+    fn the_contracts_rule_detects_its_breakages_in_group_0() { 0 }
+    fn the_contracts_rule_detects_its_breakages_in_group_1() { 1 }
+    fn the_contracts_rule_detects_its_breakages_in_group_2() { 2 }
+    fn the_contracts_rule_detects_its_breakages_in_group_3() { 3 }
+    fn the_contracts_rule_detects_its_breakages_in_group_4() { 4 }
+    fn the_contracts_rule_detects_its_breakages_in_group_5() { 5 }
+    fn the_contracts_rule_detects_its_breakages_in_group_6() { 6 }
+    fn the_contracts_rule_detects_its_breakages_in_group_7() { 7 }
 }
-
-/// 規則 contracts の壊し方の 3 つ目の四半分。
-#[test]
-fn the_contracts_rule_detects_the_third_quarter_of_its_breakages() {
-    contract_breakages_are_detected(2);
-}
-
-/// 規則 contracts の壊し方の 4 つ目の四半分。
-#[test]
-fn the_contracts_rule_detects_the_fourth_quarter_of_its_breakages() {
-    contract_breakages_are_detected(3);
-}
-
-/// 壊し方の一覧を分ける数。
-const QUARTERS: usize = 4;
 
 /// 並べるのは nextest に任せ、一つの試験は一つの構文木を引き継ぐ (試験の中でも並べると、同じ構文木を CPU の数の二乗だけ作り直した)。
-fn contract_breakages_are_detected(quarter: usize) {
+fn contract_breakages_are_detected(group: usize) {
     let clean = repo();
     let changed = Changed::read();
+    let mut trees = crate::Trees::new();
     let found: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id == CONTRACTS).collect();
     assert_eq!(found.len(), 1, "規則 {CONTRACTS} が一つだけ無い");
     for rule in found {
-        let size = rule.breaks.len().div_ceil(QUARTERS);
-        let offset = size.saturating_mul(quarter).min(rule.breaks.len());
-        let breaks = &rule.breaks[offset..offset.saturating_add(size).min(rule.breaks.len())];
-        let mut trees = crate::Trees::new();
-        for (at, &breakage) in breaks.iter().enumerate() {
-            breakage_is_detected(rule, &clean, offset.saturating_add(at), breakage, &mut trees, &changed);
+        assert!(group < rule.breaks.len(), "規則 {CONTRACTS} の壊し方が組 {group} に一つも無い");
+        for (at, &breakage) in rule.breaks.iter().enumerate().skip(group).step_by(CONTRACT_GROUPS) {
+            breakage_is_detected(rule, &clean, at, breakage, &mut trees, &changed);
         }
     }
 }

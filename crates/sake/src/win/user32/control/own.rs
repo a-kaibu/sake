@@ -7,7 +7,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::seq::Send;
 use crate::win::user32::{Hwnd, Role, User};
 use crate::win::Reply;
-use super::CONTROL_PROC;
+use super::class::CONTROL_PROC;
 
 /// 手続きが ControlProc の入口のままのコントロール。作れるのは [`own_control`] だけなので、これへ送るメッセージは
 /// 必ず [`control_proc`](super::control_proc) が受ける (sake-lint user-default が、`send_control(`・`Send::control(` で送る番号を
