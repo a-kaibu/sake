@@ -1302,6 +1302,12 @@ kani = "path_first_call"
 domain = "パスの関数の初めの呼び出しの最後のエラーと状態"
 
 [[check]]
+apis = ["user32!PostMessageA"]
+clauses = []
+kani = "user_posting"
+domain = "PostMessageA の番号ごとの答えと積む wParam"
+
+[[check]]
 apis = ["user32!DestroyWindow"]
 clauses = []
 kani = "control_removal_rule"

@@ -8,7 +8,8 @@
  *
  * 投函しない範囲: ポインター・タッチ (0x230-0x257)、DWM と拡大率 (0x2E0-0x349)、DDE (0x3E0-0x3FF)。Windows は
  * これらの lParam をハンドルや内部の構造体として扱い、でたらめな値では自分のヒープを壊して落ちる
- * (STATUS_HEAP_CORRUPTION)。
+ * (STATUS_HEAP_CORRUPTION)。lParam の先を読んでから断るメッセージ (reads_lparam) は NULL だけで投函する: 他の lParam の答えは
+ * 番地が読めるかと構造体の中身で変わる (実測は docs/measured/user32.md)。
  */
 #include "out.h"
 #include "user.h"
@@ -104,21 +105,46 @@ static void show(const char *name, DWORD first, DWORD last, const SEEN *seen) {
     put("\r\n");
 }
 
+/* 断る前に lParam の先を読むメッセージか。 */
+static BOOL reads_lparam(DWORD message) {
+    static const unsigned short listed[] = {0x0001u, 0x002Bu, 0x002Cu, 0x002Du, 0x0038u, 0x0039u, 0x0046u, 0x0047u, 0x004Au, 0x0053u, 0x0081u, 0x0083u, 0x0087u,
+                                  0x0119u, 0x011Au, 0x011Cu, 0x0124u, 0x0164u, 0x0213u, 0x0220u, 0x022Au, 0x022Bu, 0x022Du, 0x022Eu, 0x022Fu};
+    int i;
+    for (i = 0; i < (int)(sizeof(listed) / sizeof(listed[0])); i++) {
+        if (listed[i] == message) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 /* `first` から `last` までの番号を lParam `lparam` で `hwnd` へ投函し、同じ答えの続く番号をまとめて書く。 */
 static void sweep(const char *name, HWND hwnd, DWORD lparam, DWORD first, DWORD last) {
     SEEN run[WPARAMS];
     SEEN now[WPARAMS];
     DWORD start = first;
     DWORD message;
+    BOOL running = FALSE;
     int i;
     for (message = first; message <= last; message++) {
+        if (lparam != 0 && reads_lparam(message)) {
+            if (running) {
+                show(name, start, message - 1, run);
+            }
+            running = FALSE;
+            continue;
+        }
         for (i = 0; i < WPARAMS; i++) {
             post_one(hwnd, message, wparams[i], lparam, &now[i]);
         }
-        if (message != first && !same(run, now)) {
+        if (running && !same(run, now)) {
             show(name, start, message - 1, run);
             start = message;
         }
+        if (!running) {
+            start = message;
+        }
+        running = TRUE;
         for (i = 0; i < WPARAMS; i++) {
             run[i].ret = now[i].ret;
             run[i].error = now[i].error;
@@ -127,7 +153,9 @@ static void sweep(const char *name, HWND hwnd, DWORD lparam, DWORD first, DWORD 
             run[i].ldiff = now[i].ldiff;
         }
     }
-    show(name, start, last, run);
+    if (running) {
+        show(name, start, last, run);
+    }
 }
 
 /* 投函するシステムの範囲と、WM_USER からの初めの二つ。 */
@@ -186,11 +214,13 @@ void entry(void) {
     sweep("top", win, UNREADABLE, 0xBFFEu, 0xC001u);
     sweep("last", win, UNREADABLE, 0xFFFEu, 0x10002u);
     sweep("carry", win, UNREADABLE, 0x10110u, 0x10112u);
+    sweep("edge", win, UNREADABLE, 0x1FFFEu, 0x20001u);
     sweep("huge", win, UNREADABLE, 0x7FFFFFFEu, 0x80000001u);
     order(win);
     DestroyWindow(win);
     gone("gone.command", win, 0x0111u);
     gone("gone.settext", win, 0x000Cu);
     gone("gone.high", win, 0x10111u);
+    gone("gone.huge", win, 0x7FFFFFFFu);
     ExitProcess(42);
 }
