@@ -293,6 +293,140 @@ static void second(DWORD more, const void *data, DWORD bytes, const char *source
     told(result, code, errors);
 }
 
+/* 二つのテクスチャを、宣言とは違う順の番号で読む。 */
+#define PAIR "Texture2D t : register(t3); Texture2D u; SamplerState s; float4 k; float4 main(float4 c : COLOR) : SV_Target { return t.Sample(s, c.xy) + u.Sample(s, c.xy) * k; }\n"
+/* 同じ名前のテクスチャが、違う番号になる。 */
+#define TRIO "Texture2D v; Texture2D u; Texture2D t; SamplerState s; float4 j; float4 k; float4 main(float4 c : COLOR) : SV_Target { return v.Sample(s, c.xy) + t.Sample(s, c.xy) + u.Sample(s, c.xy) * k; }\n"
+
+/* D3DCompile2 の、比べる相手の容器を渡す呼び出し。 */
+typedef struct {
+    const char *what;
+    const char *source;
+    DWORD size;
+    const char *name;
+    const void *defines;
+    const void *include;
+    const char *start;
+    const char *target;
+    DWORD flags;
+    DWORD effect;
+    const void *data;
+    DWORD bytes;
+} Match;
+
+/* 相手 `data` を旗 `more` で渡す。 */
+static void against(const Match *own, DWORD more) {
+    void *code = KEPT, *errors = KEPT;
+    DWORD result;
+    say(own->what);
+    hex(more);
+    hex(own->bytes);
+    result = D3DCompile2(own->source, own->size, own->name, own->defines, own->include, own->start, own->target, own->flags, own->effect, more, own->data, own->bytes, &code, &errors);
+    told(result, code, errors);
+}
+
+/* 例外を見られるようにして呼ぶ行。 */
+static const Match *matched;
+
+static void try_match(void) {
+    against(matched, 1);
+}
+
+/* 比べる相手の容器。壊れた物と、読めない番地と、正しい物。 */
+static void matches(void) {
+    static const DWORD ZERO[16];
+    static const Match BAD[] = {
+        {"broken, wrong", "x", 1, "n", NULL, NULL, "main", "ps_4_0", 0, 0, ZERO, 4},
+        {"broken, other start", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "none", "ps_4_0", 0, 0, ZERO, 4},
+        {"broken, no start", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, NULL, "ps_4_0", 0, 0, ZERO, 4},
+        {"broken, bad target", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", "zz", 0, 0, ZERO, 4},
+        {"broken, library", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", "lib_4_0", 0, 0, ZERO, 4},
+        {"broken, flags", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", "ps_4_0", 0x40, 0, ZERO, 4},
+        {"broken, effect", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", "ps_4_0", 0, 0x30, ZERO, 4},
+        {"broken, no size", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", "ps_4_0", 0, 0, ZERO, 0},
+        {"broken, long", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", "ps_4_0", 0, 0, ZERO, 64},
+        {"broken, bad defines", PIXEL, sizeof PIXEL - 1, "n", WRONG, NULL, "main", "ps_4_0", 0, 0, ZERO, 4},
+        {"broken, include", "#include \"def.h\"\n" PIXEL, sizeof PIXEL + 17, "n", NULL, &handler, "main", "ps_4_0", 0, 0, ZERO, 4},
+        {"broken, no source", NULL, 0, "n", NULL, NULL, "main", "ps_4_0", 0, 0, ZERO, 4},
+        {"broken, no source, sized", NULL, 4, "n", NULL, NULL, "main", "ps_4_0", 0, 0, ZERO, 4},
+        {"broken, bad source place", (const char *)4, 8, "n", NULL, NULL, "main", "ps_4_0", 0, 0, ZERO, 4},
+        {"broken, bad name place", PIXEL, sizeof PIXEL - 1, (const char *)4, NULL, NULL, "main", "ps_4_0", 0, 0, ZERO, 4},
+        {"broken, bad defines place", PIXEL, sizeof PIXEL - 1, "n", (const void *)4, NULL, "main", "ps_4_0", 0, 0, ZERO, 4},
+        {"broken, bad start place", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, (const char *)4, "ps_4_0", 0, 0, ZERO, 4},
+        {"broken, bad target place", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", (const char *)4, 0, 0, ZERO, 4},
+        {"bad place, short", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", "ps_4_0", 0, 0, (const void *)4, 31},
+        {"bad place", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", "ps_4_0", 0, 0, (const void *)4, 64},
+        {"bad place, bad target", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", "zz", 0, 0, (const void *)4, 64},
+        {"bad place, no start", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, NULL, "ps_4_0", 0, 0, (const void *)4, 64},
+        {"bad place, flags", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", "ps_4_0", 0x40, 0, (const void *)4, 64},
+        {"bad place, bad defines", PIXEL, sizeof PIXEL - 1, "n", WRONG, NULL, "main", "ps_4_0", 0, 0, (const void *)4, 64},
+        {"bad place, bad source place", (const char *)4, 8, "n", NULL, NULL, "main", "ps_4_0", 0, 0, (const void *)4, 64},
+        {"bad place, bad name place", PIXEL, sizeof PIXEL - 1, (const char *)8, NULL, NULL, "main", "ps_4_0", 0, 0, (const void *)4, 64},
+        {"bad place, bad defines place", PIXEL, sizeof PIXEL - 1, "n", (const void *)8, NULL, "main", "ps_4_0", 0, 0, (const void *)4, 64},
+        {"bad place, bad start place", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, (const char *)8, "ps_4_0", 0, 0, (const void *)4, 64},
+    };
+    static const char *const MATES[] = {PIXEL, PAIR, TRIO};
+    static DWORD copy[256];
+    Match one = {"match", PIXEL, sizeof PIXEL - 1, "n", NULL, NULL, "main", "ps_4_0", 0, 0, NULL, 0};
+    Registration frame;
+    void *made[SOME(MATES)], *errors;
+    const DWORD *words;
+    DWORD i, k, more, size;
+    for (i = 0; i < SOME(BAD); i++) {
+        matched = &BAD[i];
+        if (attempt(&frame, on_fault, try_match) != 0) {
+            say("\r\n");
+            flush();
+        }
+    }
+    for (i = 0; i < SOME(MATES); i++) {
+        hex(D3DCompile(MATES[i], length(MATES[i]), "n", NULL, NULL, "main", "ps_4_0", 0, 0, &made[i], &errors));
+    }
+    say("\r\n");
+    for (i = 0; i < SOME(MATES); i++) {
+        one.data = (const void *)CALL0(made[i], 3);
+        one.bytes = CALL0(made[i], 4);
+        for (k = 0; k < SOME(MATES); k++) {
+            one.source = MATES[k];
+            one.size = length(MATES[k]);
+            for (more = 1; more < 8; more++) {
+                against(&one, more);
+            }
+        }
+    }
+    words = (const DWORD *)CALL0(made[0], 3);
+    size = CALL0(made[0], 4);
+    one.what = "match, wrong";
+    one.data = words;
+    one.bytes = size;
+    one.source = "x";
+    one.size = 1;
+    against(&one, 1);
+    one.source = PIXEL;
+    one.size = sizeof PIXEL - 1;
+    one.what = "cut";
+    for (i = 0; i <= size + 4; i += i == 40 ? size - 44 : 4) {
+        one.bytes = i;
+        against(&one, 1);
+    }
+    for (i = 0; i < size / 4; i++) {
+        copy[i] = words[i];
+    }
+    one.what = "bent";
+    one.data = copy;
+    one.bytes = size;
+    for (i = 0; i <= 16; i++) {
+        k = i == 16 ? size / 4 - 1 : i;
+        copy[k] ^= 1;
+        hex(k);
+        against(&one, 1);
+        copy[k] ^= 1;
+    }
+    for (i = 0; i < SOME(MATES); i++) {
+        CALL0(made[i], 2);
+    }
+}
+
 /* D3DCompileFromFile。 */
 static void filed(const char *what, const WCHAR *name, const void *include, const char *start, const char *target, DWORD flags, DWORD outs) {
     void *code = KEPT, *errors = KEPT;
@@ -398,6 +532,7 @@ void entry(void) {
     second(0, DATA, 4, "x", "zz");
     files();
     faults();
+    matches();
     effects();
     DeleteFileA("good.hlsl");
     DeleteFileA("\351.h");
