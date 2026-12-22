@@ -68,7 +68,7 @@ pub(super) fn enable_steps(owner: Option<Hwnd>) -> Vec<Step> {
 /// DialogBoxParamA の hWndParent から決まる持ち主 (子なら一番上の親。Windows 実機 guest/dlgowner.golden の child)。
 ///
 /// # 契約
-/// - 拒む: 測っていない持ち主 (無い・見える・止まっている・フォーカスを中に持つ・他のスレッド) なら `DialogOwner`
+/// - 拒む: 測っていない持ち主 (無い・見える・止まっている・他のスレッド) なら `DialogOwner`
 /// - 後: 0 なら `None`、他は `owner` の一番上の親 (親が無ければそのもの) @test(sake::guests dlgowner::the_default_host_matches_windows)
 /// - 変える: なし
 ///
@@ -85,8 +85,7 @@ pub(super) fn owner_of(ctx: &Ctx<'_, '_, User>, owner: u32) -> Result<Option<Hwn
         top = parent;
     }
     let window = ctx.dll().window(top.0).ok_or_else(refused)?;
-    let focused = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.focus.is_some());
-    if window.thread != thread || window.visible || window.style & family::WS_DISABLED != 0 || focused {
+    if window.thread != thread || window.visible || window.style & family::WS_DISABLED != 0 {
         return Err(refused());
     }
     Ok(Some(top))

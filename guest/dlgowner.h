@@ -62,7 +62,13 @@ static void word(DWORD value) {
     }
 }
 
+/* EndDialog の後の WM_UPDATEUISTATE は、最後の入力がキーかマウスかで来たり来なかったりするので書かない。 */
+#define WM_UPDATEUISTATE 0x0128u
+
 static void message(const char *who, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (msg == WM_UPDATEUISTATE) {
+        return;
+    }
     put(who);
     put(" ");
     word(msg);

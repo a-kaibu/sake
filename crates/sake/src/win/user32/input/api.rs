@@ -496,7 +496,8 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
 /// 隠れた活性でないウィンドウ `top` を活性にしてから、その中の `focus` へフォーカスを移す (SetFocus)。
 ///
 /// Windows 実機 (808) の順: 最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE、後ろは前面のアプリのウィンドウ)・
-/// WM_ACTIVATEAPP・WM_NCACTIVATE・WM_ACTIVATE (既定の処理が `top` へフォーカスを当てる) の後で、`top` から `focus` へ移す。`top` は
+/// WM_ACTIVATEAPP・WM_NCACTIVATE・WM_ACTIVATE の後で `focus` へ移す。DefWindowProcA は WM_ACTIVATE で `top` へフォーカスを当てる
+/// (`top` から `focus` へ移る) が、DefDlgProcA は当てない (フォーカスの無いところから移る。guest/dlgheld.golden)。`top` は
 /// 作ったときから並びの先頭にいるので、WM_WINDOWPOSCHANGED は届かない。
 ///
 /// # 契約
@@ -524,7 +525,6 @@ fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, focus: Hwnd) -> Resul
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous)),
         send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
-        Step::FocusIfNone(top),
     ];
     let thread = ctx.thread();
     seq::run(ctx, thread, steps, Done::Refocus(focus))

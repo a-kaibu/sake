@@ -39,6 +39,7 @@ use kome::ThreadId;
 use super::control::{self, Control, Kind, SystemClass};
 use super::seq::{Check, Done, Param, Send, Step, WindowPos};
 use owner::Opening;
+use super::input::WM_ACTIVATE;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
 use template::{Name, Template};
 use crate::win::kernel32::muldiv::mul_div;
@@ -641,12 +642,22 @@ fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)) -> Result
     if super::family::shown(ctx.dll(), handle) {
         return Err(unsupported(API, User32Case::EndVisibleDialog));
     }
+    let held = super::family::holds_focus(ctx.dll(), handle) && !super::child::focused(ctx.dll(), handle);
     let modal = modal_mut(ctx.dll_mut(), handle)?;
     *modal = modal.ended_with(result);
     let owner = modal.owner.take();
+    if held && owner.is_some() {
+        return Err(unsupported(API, User32Case::EndOwnedDialogHoldingFocus));
+    }
     let pos = Param::Pos(WindowPos { hwnd: handle, after: 0, rect: [0; 4], flags: SWP_END });
     let mut steps = owner::enable_steps(owner);
+    if held {
+        steps.push(Step::Focus(handle));
+    }
     steps.push(Step::Send(Send { hwnd: handle, message: super::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing }));
+    if ctx.dll().desktop.active == Some(handle) {
+        steps.push(Step::Effect(super::seq::Effect::Deactivate(handle)));
+    }
     super::seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
@@ -729,6 +740,11 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
         DM_GETDEFID => match modal.def_id {
             0 => Err(unsupported(API, User32Case::GetDefIdWithoutDefault)),
             id => Ok(Reply::Return(DC_HASDEFID << 16 | (id & 0xFFFF))),
+        },
+        // 覚えたフォーカスの無いダイアログは、活性になってもフォーカスを動かさない (Windows 実機 guest/dlgheld.golden)。
+        WM_ACTIVATE if wparam & 0xFFFF != 0 => match modal.focus {
+            None => Ok(Reply::Return(0)),
+            Some(_) => Err(unsupported(API, User32Case::DialogActivatedAfterInit)),
         },
         WM_CHANGEUISTATE if wparam == UIS_INITIALIZE && lparam == 0 => Ok(Reply::Return(0)),
         WM_CHANGEUISTATE => Err(unsupported(API, User32Case::UnmeasuredUiState)),

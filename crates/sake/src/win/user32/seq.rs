@@ -225,8 +225,9 @@ pub enum Effect {
     ActivateBehind(Hwnd),
     /// 前面でなかった活性のウィンドウを前面にする。
     Foreground,
-    /// 活性のウィンドウを無くす (他のアプリへ移った)。
-    Deactivate,
+    /// 活性のウィンドウが終わる: 何も送らずに、活性とその中のフォーカスを無くす (隠れたままのダイアログの EndDialog。Windows
+    /// 実機 guest/dlgheld.golden の ended focus)。
+    Deactivate(Hwnd),
     /// ウィンドウの並びが変わった: カーソルの下のウィンドウへ WM_MOUSEMOVE を作る。
     Arranged,
     /// クライアントの全体を更新の領域にして消去を求める (大きさが 0 だったクライアントを広げた。Windows 実機 guest/swpmove.golden)。
@@ -602,7 +603,7 @@ pub const fn position(rect: super::Rect) -> [i32; 4] {
 ///
 /// # 契約
 /// - 拒む: 入力文脈を外したウィンドウへの別のウィンドウからの移動、またはキューを作れなければ `End`
-/// - 後: 既にそのウィンドウなら何もしない。別のウィンドウにあれば、最後のエラーを 0 にして前のウィンドウへ WM_KILLFOCUS と WM_IME_SETCONTEXT、次のウィンドウへ WM_IME_SETCONTEXT と WM_SETFOCUS を送る段 (Windows 実機 guest/childnest.golden の focus.inner)。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
+/// - 後: 既にそのウィンドウなら何もしない。別のウィンドウにあれば、最後のエラーを 0 にして前のウィンドウへ WM_KILLFOCUS と WM_IME_SETCONTEXT、次のウィンドウへ WM_IME_SETCONTEXT と WM_SETFOCUS を送る段 (Windows 実機 guest/childnest.golden の focus.inner)。無ければ焦点を移して最初のダイアログの準備を済ませ ([`super::frame::MetricsOnce::focused`])、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
@@ -627,6 +628,7 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
         }
         None => {
             queue.focus = Some(hwnd);
+            ctx.dll_mut().metrics.focused();
             let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
             let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, 0, 0));
             if super::needs::ime_detached(ctx, hwnd) {

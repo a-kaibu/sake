@@ -9,14 +9,32 @@
 
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
 
-/* 支援技術の道具が外から送るものと、IME の設定で変わるものは書かない。 */
+/* 支援技術の道具と IME が外から送るもの (名前で登録したメッセージも) は書かない。 */
 #define WM_GETOBJECT 0x003Du
 #define WM_IME_NOTIFY 0x0282u
+#define WM_ACTIVATEAPP 0x001Cu
+#define WM_WINDOWPOSCHANGING 0x0046u
 
+/* 前面だったアプリのスレッドの番号 (WM_ACTIVATEAPP)、持ち主より前に並ぶ IME のウィンドウ (WM_WINDOWPOSCHANGING の後ろ)、IME が子の
+ * 前で書き換える最後のエラーは機械の様子で変わるので、三つのうち当てはまるものを書かない。 */
 static void heard(const char *who, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (msg != WM_GETOBJECT && msg != WM_IME_NOTIFY) {
-        message(who, msg, wparam, lparam);
+    if (msg == WM_GETOBJECT || msg == WM_IME_NOTIFY || msg == WM_UPDATEUISTATE || msg >= 0xC000u) {
+        return;
     }
+    if (*who == 'o' && msg != WM_ACTIVATEAPP && msg != WM_WINDOWPOSCHANGING) {
+        message(who, msg, wparam, lparam);
+        return;
+    }
+    put(who);
+    put(" ");
+    word(msg);
+    put(" ");
+    word(wparam);
+    if (msg == WM_WINDOWPOSCHANGING) {
+        put(" flags=");
+        put_hex(((const DWORD *)lparam)[6]);
+    }
+    put("\r\n");
 }
 
 static LRESULT CALLBACK held_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -46,7 +64,8 @@ static LRESULT CALLBACK outer_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp
         focused("after license");
         open("small", "SMALLDLG", hwnd);
         focused("after small");
-        EndDialog(hwnd, 7);
+        line("end.outer", (DWORD)EndDialog(hwnd, 7));
+        focused("ended");
         return TRUE;
     }
     return FALSE;
@@ -68,6 +87,7 @@ void entry(void) {
     wc.class_name = "SakeHeld";
     line("class", (DWORD)(RegisterClassA(&wc) != 0));
     outer_dialog(outer_proc);
+    focused("closed");
     put("dlgheld: end\r\n");
     ExitProcess(42);
 }

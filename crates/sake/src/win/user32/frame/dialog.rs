@@ -31,6 +31,16 @@ impl MetricsOnce {
         }
     }
 
+    /// ウィンドウにフォーカスを当てたときの準備を済ませる: 最初のダイアログの準備が済む (Windows 実機
+    /// guest/focusdlgfirst.golden)。題名の欄に触ることでは済まない (guest/capdlgfirst.golden)。
+    ///
+    /// # 契約
+    /// - 後: 最初のダイアログの準備を済みにし、他は変えない @kani(user_metrics_focused) @test(sake::guests focusdlgfirst::the_default_host_matches_windows)
+    /// - 変える: self
+    pub const fn focused(&mut self) {
+        self.dialog = true;
+    }
+
     /// プロセスで最初のダイアログの準備を済ませる。riched32.dll を読み込んでいる (`rich`) なら、その読み込みで済んでいる
     /// (Windows 実機 guest/dlgfirst.golden・dlgrich.golden)。
     ///

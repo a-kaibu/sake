@@ -2473,7 +2473,24 @@ golden = true
 [[guest]]
 name = "dlgnull"
 about = "モジュールが NULL の DialogBoxParamA のダイアログの GWL_HINSTANCE と答えを問うゲスト (`guest/dlgnull.c`、体験版 2061)。"
+golden = true
 
 [[guest]]
 name = "dlgheld"
 about = "フォーカスを持つ子のある隠れたダイアログを持ち主にするモーダルのダイアログの、メッセージの順を問うゲスト (`guest/dlgheld.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "dlgcapfirst"
+about = "プロセスで最初のダイアログの後で題名の欄に触ると、最後のエラーがまた 0 になるかを問うゲスト (`guest/dlgcapfirst.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "capdlgfirst"
+about = "プロセスで最初に題名の欄に触った後のダイアログが、最後のエラーを 0 にするかを問うゲスト (`guest/capdlgfirst.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "focusdlgfirst"
+about = "題名の欄の無いウィンドウの活性化の後のダイアログが、最後のエラーを 0 にするかを問うゲスト (`guest/focusdlgfirst.c`、体験版 2061)。"
+golden = true

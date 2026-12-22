@@ -74,3 +74,14 @@ fn user_metrics_first_dialog() {
     assert_eq!(after, MetricsOnce { dialog: true, ..initial });
     assert!(!after.first_dialog(kani::any()));
 }
+
+/// フォーカスを当てると最初のダイアログの準備だけが済む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_metrics_focused() {
+    let initial = MetricsOnce { called: history(kani::any()), sized: history(kani::any()), dialog: kani::any() };
+    let mut after = initial;
+    after.focused();
+    assert_eq!(after, MetricsOnce { dialog: true, ..initial });
+    assert!(!after.first_dialog(kani::any()));
+}
