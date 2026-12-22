@@ -2746,6 +2746,11 @@ about = "Direct3D 11.1 の状態の物と、外殻・領域・形のシェーダ
 golden = true
 
 [[guest]]
+name = "d3d11output"
+about = "出力のある最初のアダプタの画面へ出す鎖のゲスト (`guest/d3d11output.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
 name = "d3d11shader"
 about = "Direct3D 11 のシェーダと頂点の並びを作るゲスト (`guest/d3d11shader.c`、体験版 35b2 の Unity)。"
 golden = true

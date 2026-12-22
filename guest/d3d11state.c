@@ -23,6 +23,19 @@ typedef void(WINAPI *SHADER_CALL)(void *context, void *shader, void **classes, D
 
 static DWORD desc[96];
 
+/* 混ぜ方の説明の RenderTargetWriteMask は 1 バイトで、語の残りは決まらない詰め物なので 0 にする。 */
+static void show_blend(const char *name, void *object, DWORD slot, DWORD words, DWORD target) {
+    DWORD i;
+    fill(desc, sizeof desc, 0xCC);
+    SLOT(DESC, object, slot)(object, desc);
+    for (i = 0; i < 8; i++) {
+        desc[1 + (i + 1) * target] &= 0xFF;
+    }
+    put(name);
+    put_words(desc, words + 1);
+    done();
+}
+
 /* 状態を作り、答えと、`like` と同じ物かを書く。 */
 static void *state(const char *name, DWORD slot, const DWORD *words, void *like) {
     void *made = (void *)0x11;
@@ -78,8 +91,8 @@ static void blends(void) {
     }
     first = state("blend", DEVICE3_CREATE_BLEND_STATE, old, NULL);
     second = state("blend1", DEVICE3_CREATE_BLEND_STATE1, new, first);
-    show("blend.desc", second, BLEND_STATE1_GET_DESC, 66);
-    show("blend.desc1", first, BLEND_STATE1_GET_DESC1, 82);
+    show_blend("blend.desc", second, BLEND_STATE1_GET_DESC, 66, 8);
+    show_blend("blend.desc1", first, BLEND_STATE1_GET_DESC1, 82, 10);
     release(second);
     new[10] = 9;
     second = state("blend1.unused_logic", DEVICE3_CREATE_BLEND_STATE1, new, first);
@@ -88,7 +101,7 @@ static void blends(void) {
     release(state("blend1.mask", DEVICE3_CREATE_BLEND_STATE1, new, first));
     new[11] = 0x7;
     second = state("blend1.other", DEVICE3_CREATE_BLEND_STATE1, new, first);
-    show("blend1.other.desc", second, BLEND_STATE1_GET_DESC, 66);
+    show_blend("blend1.other.desc", second, BLEND_STATE1_GET_DESC, 66, 8);
     release(second);
     release(first);
 }
