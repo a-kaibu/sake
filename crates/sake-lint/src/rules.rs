@@ -210,6 +210,7 @@ pub const RULES: &[Rule] = &[
     crate::link::RULE,
     crate::deadlines::RULE,
     crate::quiet::RULE,
+    crate::gdi_rows::COPY_RULE,
     crate::gdi_rows::MOVIE_RULE,
     crate::gdi_rows::D3D9_RULE,
     crate::gdi_rows::RULE,

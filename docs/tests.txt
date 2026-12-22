@@ -73,10 +73,12 @@ sake win::error::tests::codes_keep_their_number
 sake win::fixed3d::cover::tests::neighbours_share_every_pixel
 sake win::gdi32::control::tests::system_brushes_are_kept
 sake win::gdi32::device::dibits::tests::all_scanline_orders_and_offsets
+sake win::gdi32::draw::tests::an_overlaid_row_changes_only_the_shared_columns
 sake win::gdi32::draw::tests::color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band
+sake win::gdi32::draw::tests::replaced_rows_match_pointwise
 sake win::gdi32::draw::tests::scaled_pixels_match_pointwise_reduction
+sake win::gdi32::draw::tests::scaled_rows_match_pointwise
 sake win::gdi32::draw::tests::scaled_spans_cover_rounding_boundaries
-sake win::gdi32::draw::tests::window_copy_rows_match_pointwise
 sake win::gdi32::regions::scanline::tests::exhaustive_region_boolean_algebra
 sake win::gdi32::regions::scanline::tests::polygon_rows_match_scanline_crossings
 sake win::gdi32::regions::scanline::tests::scanline_combination_matches_point_sets
@@ -1032,6 +1034,7 @@ sake-wasm::differential tier::a_loop_mixing_tiers_counts_each_block_in_its_own_t
 sake-wasm::differential tier::a_loop_that_swaps_registers_starts_each_round_with_the_swapped_values
 sake-wasm::differential tier::a_loop_to_its_own_start_runs_many_rounds_in_one_call
 sake-wasm::differential tier::a_wide_store_of_a_copied_xmm_writes_the_value_before_a_later_write
+sake-wasm::differential tier::an_access_compares_its_page_once
 sake-wasm::differential tier::an_exit_writes_back_what_the_loop_changed
 sake-wasm::differential tier::constant_divisions_in_optimized_blocks_match_the_reference
 sake-wasm::differential tier::conversions_to_int_at_the_range_edges_run_the_same
