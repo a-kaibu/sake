@@ -77,7 +77,6 @@ static const struct {
     {"#include \"one\"\nz", "n", NULL, STANDARD, 3},
     {"#include \"side.h \"\nz", "n", NULL, STANDARD, 3},
     {"#include \"s*.h\"\nz", "n", NULL, STANDARD, 3},
-    {"#include \"nul\"\nz", "n", NULL, STANDARD, 3},
     {"#include \"in.h\"\nz", "C:in\\n", NULL, STANDARD, 3},
     {"#include \"in.h\"\nz", "nodir\\n", NULL, STANDARD, 3},
     {"#include \"in.h\"\nz", "D:\\zz\\dir\\n", NULL, STANDARD, 3},

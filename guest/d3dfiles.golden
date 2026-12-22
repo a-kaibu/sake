@@ -7,6 +7,9 @@ ro 0 0 size 2 72 6f 0
 empty name 80070003 3 kept
 star 8007007b 7b kept
 null 80070003 3 kept
+space 0 0 size a 30 31 32 33 34 35 36 37 38 39 0
+dot 0 0 size a 30 31 32 33 34 35 36 37 38 39 0
+spaces and dots 0 0 size a 30 31 32 33 34 35 36 37 38 39 0
  0 80000000 held read 80070020 20 kept
  0 40000000 held read 80070020 20 kept
  0 c0000000 held read 80070020 20 kept
@@ -41,6 +44,9 @@ nodir 0 80070003 3
 none 0 0 0
 zero 0 0 size 0 0
 empty name 0 80070003 3
+trailing 0 80070050 50
+trailing 0 0 0
+trailing 0 0 size 5 61 62 63 64 65 0
 null name 0 80070003 3
 null both 1 80070003 3
  0 80000000 held write 1 80070020 20
