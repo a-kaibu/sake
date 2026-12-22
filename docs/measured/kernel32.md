@@ -281,6 +281,13 @@
 - 体験版と同じ import でコモンコントロール版 6 の manifest を付けても同じ出力だった (manifest は要求する特権が無いと昇格を求められる、エラー 740)。
 - Windows の更新で 808 の kernel32.dll の export は関数 0x686 個になった (exports.golden を取った時は 0x680)。
 
+## system32 の msdmo・ksuser・ksproxy.ax・olepro32 (guest/loaddmo.golden・guest/exportsdm.golden、808、2026-12-21、体験版 b502)
+
+- どれも名前だけの LoadLibraryA で読め、GetModuleFileNameA は `C:\Windows\SYSTEM32\` に渡した名前の綴りをつないだ道。拡張子を省いた名前は `.dll` を足して探すので `Ksproxy` は ERROR_MOD_NOT_FOUND (在るのは `.ax`)。
+- 最後のエラー: Msdmo を初めて (数が 0 から) 読むと 2、Ksproxy.ax は 0、Ksuser と olepro32 は変えない。読み込み済みなら変えない。
+- FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは scripts/ci/windows-2025/loaddmo.diff に置く。
+- 在る export の GetProcAddress は最後のエラーを変えず、無い名前は NULL と ERROR_PROC_NOT_FOUND。
+
 ## ソートキー (sortkey.golden、日本語版は 808 の出力)
 
 - 日本語版 (932) は 0x5C (円記号) の第一の重みだけが英語版と違う: 07 9A (英語版 07 41)
@@ -394,6 +401,14 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 見え方への VirtualProtect: PAGE_READONLY・PAGE_WRITECOPY は成功、実行できない写像への PAGE_EXECUTE_READWRITE と書くまで共有のまだ写していないページへの PAGE_READWRITE は 87 で、受け取り先は 1。見え方の先頭の VirtualFree(MEM_RELEASE) と SEC_RESERVE の見え方の MEM_DECOMMIT は 87。
 - UnmapViewOfFile は見え方の途中のアドレスでも全てを外し、成功は最後のエラーを変えない。二度目・NULL・VirtualAlloc の領域は 487。写像のハンドルを閉じても見え方は残る。MapViewOfFileEx は空いた 64 KiB の境なら置き、使用中 (VirtualAlloc の予約の中も) は 487、揃っていなければ 1132。
 - SEC_RESERVE の見え方のページは MEM_RESERVE で、書くと例外。見え方の中の VirtualAlloc(MEM_COMMIT) はそのページを写像で確定し、確定した見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY で、PAGE_READWRITE は 87)、他の見え方はそれぞれの見え方の権限で見せる。確定済みのページは求めた権限になる。見え方を越える範囲と MEM_RESERVE は 487。
+
+### 名前の付いた写像を二つのプロセスで使う (guest/sharemap.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- 親が書いた値は子に、子が書いた値は親に見える。書くまで共有の見え方は、写す前は他のプロセスの書いた値を見せ、写した後は自分の値だけを見せる。
+- SEC_RESERVE の写像で一つのプロセスが確定したページは、他のプロセスの見え方でも MEM_COMMIT・PAGE_READWRITE になり、値も見える。確定したプロセスが終わっても確定したまま。
+- 写像は、どれかのプロセスにハンドルか見え方が残る間は生きる。ハンドルを閉じ忘れて終わったプロセスの分は終わりで消える: そのプロセスだけが持っていた写像は、終わった後の OpenFileMappingA で 2。
+- 名前は最後のハンドルで消える。見え方だけが残る写像は、値は読めても OpenFileMappingA は 2。
+- FILE_MAP_WRITE で開いたハンドルは読み書きの見え方だけを許し、読む見え方と書くまで共有の見え方は 5。FILE_MAP_READ | FILE_MAP_WRITE のハンドルは三つとも許す。
 
 ### ファイルを裏にする、読むだけと書くまで共有の写像 (guest/filemapro.golden、CI の Windows (windows-2025)、2026-12-21)
 
