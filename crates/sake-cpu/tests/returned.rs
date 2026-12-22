@@ -5,7 +5,7 @@
 mod contract {
 use sake_cpu::exec::{Access, Bus, Cause, MemFault, load_single, step};
 use sake_cpu::f80::F80;
-use sake_cpu::{Cpu, Reg};
+use sake_cpu::{Cpu, Flags, Reg};
 
 /// 命令 FLD DWORD PTR [EAX] の番地。
 const CODE: u32 = 0x1000;
