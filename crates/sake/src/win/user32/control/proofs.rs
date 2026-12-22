@@ -145,6 +145,24 @@ use super::super::dialog::template::ItemClass;
 use super::super::frame::dialog::Prepares;
 use super::{Kind, SystemClass, clamp, created_size, plan};
 
+/// どの高さのコンボボックスでも、描く三角はボタン (幅 17、高さは 4 低い) の縁の内に収まり、21 からは上下の余りの差が 1 以下。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_combo_arrow() {
+    let height: u32 = kani::any();
+    let Some(arrow) = super::look::arrow_of(height) else {
+        assert!(height < 21);
+        return;
+    };
+    let button = i64::from(height) - 4;
+    let (left, top) = arrow.at;
+    let (right, below) = (17 - left - (arrow.rows * 2 - 1), button - top - arrow.rows);
+    assert!(left >= 2 && top >= 2 && right >= 2 && below >= 2);
+    if height >= 21 {
+        assert!((below - top - 1).abs() <= 1 && below >= top - 1);
+    }
+}
+
 /// 四辺を内へ同じだけ動かした矩形。幅と高さは 2 倍だけ縮む。
 #[kani::proof]
 #[kani::unwind(5)]

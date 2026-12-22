@@ -1037,6 +1037,7 @@ user_client_edges	1	任意の i32 の四辺と枠幅について窓への拡張�
 user_client_grows	5	client_grows: 画面の座標の全ての長方形の組
 user_clip_release	1	任意の 32 ビットの番地
 user_colors_are_in_the_table	1	user32 が描くのに使う全ての色
+user_combo_arrow	1	任意の 32 ビットの高さ
 user_combo_choose	1	全ての項目の数・選び・位置
 user_control_dialog_codes	1	全てのコントロールの種類と押しボタンの既定の有無。WM_GETDLGCODE の値の DLGC_BUTTON と既定の印。メッセージの送り先を除く
 user_control_etched_size	1	全ての Static の種類と任意の i32 の幅と高さ。刻んだ線の細い向きが 2、長い向きが 2 減ること。様式の解釈を除く

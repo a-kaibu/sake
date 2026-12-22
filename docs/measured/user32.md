@@ -333,6 +333,12 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 止めるときは、もう止まっていても WM_CANCELMODE を送る。WM_CANCELMODE の間はまだ WS_DISABLED が替わっておらず、WM_ENABLE の前に替わる。
 - 動いているウィンドウを動かしても何も送らない。子のウィンドウでも同じ。
 
+## コンボボックスの開くボタンの三角 (guest/comboface.golden、CI の Windows、2026-12-22、体験版 4907)
+
+- 三角の位置はボタン (幅 17、高さはコンボボックスより 4 低い) の左上から数えて、高さ 16 は (5, 4)、17 は (6, 5)、19 は (6, 7) の幅 5 の 3 行、20 は (4, 6) の幅 7 の 4 行。
+- 高さ 21 からは幅 7 の 4 行のまま、左から 5、上から 7 と、21 を超えた分の半分 (切り捨て) の和。21・23・24・25・27・28・29・32・35・37・41 で確かめた。
+- 使えないコンボボックスの三角も同じ位置で、影を右下に 1 ずらして重ねる。
+
 ## システムのクラスの登録の中身と、引き継いだウィンドウ (guest/sysclass・qlieconf.golden、808、2026-12-22、体験版 b502)
 
 - user32 のクラスはいつも在り、comctl32 のクラスは InitCommonControlsEx で種類を登録した後に在る。どのモジュール (NULL も) で問うても見つかり、WNDCLASSA のモジュールは問うたもの、名前は問うた番地。名前は大文字と小文字を区別しない。アイコン・メニュー・クラスの追加のバイトは無く、最後のエラーは変えない。
@@ -706,6 +712,11 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - GetSystemMenu(FALSE) は WS_SYSMENU の有無だけで決まる: 題名の欄のある重なるウィンドウとポップアップの、WS_THICKFRAME・WS_MINIMIZEBOX・WS_MAXIMIZEBOX の 8 通りのどれでも同じ 7 つの項目と状態。WS_SYSMENU が無ければ NULL。最後のエラーは変えない。
 - GetMonitorInfoW は cbSize 40 と 104 だけを受ける。A 版の 72 は ERROR_INVALID_PARAMETER。104 の装置名は NUL まで書き、後ろは変えない。
 - SetWindowPos で活性になった隠れたウィンドウの ShowWindow(SW_SHOWDEFAULT) は SW_SHOW と同じ列で、活性化のメッセージは来ない。
+
+## 求める版が 4.0 の実行ファイルの、大きさ 0 で作ったウィンドウ (guest/widewin400.golden、CI の Windows、2026-12-22、体験版 9e38)
+
+- 題名の欄のあるウィンドウの最小の大きさは 136x39 のままで枠だけが細いので、クライアントは 130x10 になる (6.0 からは 120x0)。
+- その隠れたウィンドウへの SetWindowPos (SWP_NOZORDER | SWP_FRAMECHANGED) は、クライアントの大きさが 0 のとき (widewin) と同じ順のメッセージを送り、隠れたまま活性になる。
 
 ## 灰色と無効の最上段の項目 (guest/graybar.golden、CI、2026-12-22)
 
