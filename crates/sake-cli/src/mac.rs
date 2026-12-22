@@ -5,41 +5,16 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use sake_files::store::InMemory;
-use sake_files::{Access, Files, Identity, Rules, Start};
-use sake_guestmem::region::VecRegion;
 use sake_host_native::NativeHost;
-use sake_mac::calls::{ERROR, INPUT, OUTPUT};
 use sake_mac::end::End;
-use sake_mac::run::{self, Options};
+use sake_mac::home;
+use sake_mac::run::{self, Options, Reference};
 use sake_mac::stack::Contents;
 
 use crate::{NOT_EXITED, USAGE, read};
 
 /// 使い方。
 pub(crate) const HELP: &str = "  sake mac [--steps <上限>] <Mac の実行ファイル> [引数…]";
-
-/// メモリの中のファイルの大きさの上限 (バイト)。
-const FILES_MAX: usize = 1 << 30;
-
-/// 始めの利用者とディレクトリ。macOS の最初の利用者 (501、グループ 20) と、その利用者だけのディレクトリ。
-const HOME: Start = Start { identity: Identity { user: 501, group: 20 }, root: Identity { user: 501, group: 20 }, mode: 0o700, mask: 0o022, descriptors: 256 };
-
-/// 標準入力・標準出力・標準エラー出力だけが開いた、空のファイルの層。
-///
-/// # 契約
-/// - 拒む: 標準の記述子を開けなければ理由を標準エラーへ書き、使い方の誤りの終了コード
-/// - 後: 記述子 0 は読むだけ、1 と 2 は書くだけで開いている @test(a_mac_command_runs_with_its_arguments)
-fn files() -> Result<Files<InMemory>, ExitCode> {
-    let mut files = Files::new(Rules::MACOS, HOME, InMemory::new(FILES_MAX));
-    for (fd, outside, access) in [(0, INPUT, Access::Read), (1, OUTPUT, Access::Write), (2, ERROR, Access::Write)] {
-        files.attach(fd, outside, access).map_err(|failure| {
-            eprintln!("sake: 標準の記述子 {fd}: {failure:?}");
-            ExitCode::from(USAGE)
-        })?;
-    }
-    Ok(files)
-}
 
 /// 終わり方を、このコマンドの終了コードにする。
 ///
@@ -89,7 +64,11 @@ pub(crate) fn main(args: &[String]) -> Result<ExitCode, ExitCode> {
         arguments.push(word.as_bytes());
     }
     let contents = Contents { path: path.as_bytes(), arguments: &arguments, environment: &[] };
+    let mut files = home::files().map_err(|failure| {
+        eprintln!("sake: 標準の記述子: {failure:?}");
+        ExitCode::from(USAGE)
+    })?;
     let mut host = NativeHost::new(std::path::PathBuf::new());
-    let outcome = run::run(&mut host, VecRegion::default(), &mut files()?, &exe, contents, options);
+    let outcome = run::run(&mut host, &mut Reference, &mut files, &exe, contents, options);
     Ok(finish(outcome.end, outcome.steps))
 }

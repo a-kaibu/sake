@@ -8,30 +8,17 @@
 //! 試験が作らないと変異を入れる前の wasm を動かしてしまい、sake-node の変異を捕まえられない。
 
 #[cfg(test)]
+mod common;
+
+#[cfg(test)]
 mod node {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
+    use super::common::{Ran, WESTERN, number, repository, run_args, url, wasm};
     use sake_meter::event::Mark;
     use sake_meter::profile::Profile;
     use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, WINDOW, WINDOW_EXIT, WINDOW_GOLDEN, GDI, GDI_EXIT, GDI_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN, GUI, GUI_EXIT, GUI_GOLDEN};
-
-    fn repository() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-    }
-
-    fn wasm() -> PathBuf {
-        let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-        let status = Command::new(cargo)
-            .current_dir(repository())
-            .args(["build", "-q", "--locked", "-p", "sake-node", "--target", "wasm32-unknown-unknown", "--release"])
-            .status()
-            .unwrap();
-        assert!(status.success(), "sake_node.wasm を作れない ({status})。rustup target add wasm32-unknown-unknown が要る");
-        let path = repository().join("target/wasm32-unknown-unknown/release/sake_node.wasm");
-        assert!(path.exists(), "{} が無い", path.display());
-        path
-    }
 
     /// 試験のゲストとデータを置いたディレクトリ。
     fn guests(name: &str) -> PathBuf {
@@ -43,40 +30,8 @@ mod node {
         dir
     }
 
-    /// 実行の結果: 終了コード、標準出力、測った値。
-    struct Ran {
-        code: Option<i32>,
-        stdout: Vec<u8>,
-        metrics: String,
-    }
-
-    /// golden を測った CI の Windows と同じ ANSI コードページ。
-    const WESTERN: [&str; 2] = ["--codepage", "1252"];
-
     fn run(dir: &Path, exe: &str, reference: bool) -> Ran {
         run_args(dir, exe, reference, &[])
-    }
-
-    fn run_args(dir: &Path, exe: &str, reference: bool, args: &[&str]) -> Ran {
-        let metrics = dir.join(format!("{exe}.{}.json", if reference { "reference" } else { "translated" }));
-        let mut command = Command::new("node");
-        command.arg(repository().join("node/run.mjs")).arg(wasm()).arg(dir.join(exe)).arg(dir).env("SAKE_METRICS", &metrics);
-        if reference {
-            command.arg("--reference");
-        }
-        command.args(args);
-        let output = command.output().unwrap();
-        // ベンチは台本の終わりを標準エラーへ一行書く。他は何も書かない。
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let ended = args.contains(&"--bench") && stderr.starts_with("sake: ベンチの台本が終わった (") && stderr.lines().count() == 1;
-        assert!(output.stderr.is_empty() || ended, "{exe}: {stderr}");
-        Ran { code: output.status.code(), stdout: output.stdout, metrics: std::fs::read_to_string(metrics).unwrap() }
-    }
-
-    /// 測った値の `key` (数)。
-    fn number(metrics: &str, key: &str) -> u64 {
-        let line = metrics.lines().find(|line| line.trim_start().starts_with(&format!("\"{key}\":"))).unwrap();
-        line.split(':').nth(1).unwrap().trim().trim_end_matches(',').parse().unwrap()
     }
 
     #[test]
@@ -202,10 +157,6 @@ process.stdout.write(`${seen.size}
         assert!(String::from_utf8_lossy(&output.stderr).contains("--single-threaded"), "{}", String::from_utf8_lossy(&output.stderr));
     }
 
-    fn url(path: &Path) -> String {
-        format!("file://{}", path.display())
-    }
-
     /// 同じ Sake で翻訳した実行を繰り返しても、実行が終わるたびに module は全て JavaScript に
     /// 返り、次の実行は空いた番号を使い直す (V8 の module の数は実行の数につれて増えない)。
     #[test]
@@ -263,6 +214,33 @@ process.stdout.write(`${seen.size}
         }
     }
 
+    /// 命令を書き換える試験のプログラムの入口と、その次の頁に置く、書き換えられるブロック。
+    const ENTRY: u32 = sake_testkit::synth::BASE + 0x1000;
+    const REWRITTEN: u32 = ENTRY + 0x1000;
+
+    /// 入口に `first`、次の頁の [`REWRITTEN`] に `second` を置き、`first` の後で `second` へ移り、`second` の後は ZF が 0 の間 `first` の
+    /// 7 バイト目へ戻り、最後に EDX を終了コードにするプログラムを、V8 と参照実行器で動かす。どちらも終了コード `exit` で終わることを
+    /// 確かめて、V8 の実行を返す。
+    fn rewritten(name: &str, [first, second]: [&[u8]; 2], exit: i32) -> Ran {
+        let jump = |code: &mut Vec<u8>, opcode: &[u8], to: u32| {
+            code.extend(opcode);
+            let next = ENTRY.wrapping_add(u32::try_from(code.len()).unwrap()).wrapping_add(4);
+            code.extend(to.wrapping_sub(next).to_le_bytes());
+        };
+        let mut code = first.to_vec();
+        jump(&mut code, &[0xE9], REWRITTEN);
+        code.resize(usize::try_from(REWRITTEN - ENTRY).unwrap(), 0xCC);
+        code.extend(second);
+        jump(&mut code, &[0x0F, 0x85], ENTRY + 7);
+        code.extend([0x89, 0xD0]);
+        let dir = guests(name);
+        std::fs::write(dir.join("rewrite.exe"), sake_testkit::synth::self_modifying(&code)).unwrap();
+        let translated = run(&dir, "rewrite.exe", false);
+        let reference = run(&dir, "rewrite.exe", true);
+        assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
+        translated
+    }
+
     /// 周ごとに、ブロック B が別の頁のブロック C の即値を `cl` に書き換えて C へ移る。C は前の周でつないで
     /// あるので、書き込みでつなぎを外さないと C の古い翻訳へ移る (B の頁は変わらないので B は止まらない)。
     /// V8 のブロックでも参照実行器と同じ和 (1 + 2 + … + 20) で終わる。
@@ -279,23 +257,35 @@ process.stdout.write(`${seen.size}
     /// ```
     #[test]
     fn a_store_into_a_linked_block_on_another_page_runs_its_new_instruction() {
-        let dir = guests("rewrite");
-        let entry = sake_testkit::synth::BASE + 0x1000;
-        let c = entry + 0x1000;
-        let rel = |at: u32, len: u32, to: u32| to.wrapping_sub(entry + at + len).to_le_bytes();
-        let mut code = vec![0xB9, 20, 0, 0, 0, 0x31, 0xD2, 0x88, 0x0D];
-        code.extend((c + 2).to_le_bytes());
-        code.push(0xE9);
-        code.extend(rel(13, 5, c));
-        code.resize(0x1000, 0xCC);
-        code.extend([0x83, 0xC2, 0x00, 0x49, 0x0F, 0x85]);
-        code.extend(rel(0x1004, 6, entry + 7));
-        code.extend([0x89, 0xD0]);
-        std::fs::write(dir.join("rewrite.exe"), sake_testkit::synth::self_modifying(&code)).unwrap();
-        let translated = run(&dir, "rewrite.exe", false);
-        let reference = run(&dir, "rewrite.exe", true);
-        assert_eq!((translated.code, reference.code), (Some(210), Some(210)));
+        let [a, b, c, d] = (REWRITTEN + 2).to_le_bytes();
+        let translated = rewritten("rewrite", [&[0xB9, 20, 0, 0, 0, 0x31, 0xD2, 0x88, 0x0D, a, b, c, d], &[0x83, 0xC2, 0, 0x49]], 210);
         assert!(number(&translated.metrics, "translated") > 0, "輪が翻訳されていない");
+    }
+
+    /// つないで入ったブロック C が、自分の次の命令の即値を書き換える。書き込みは C の命令に照らすので、C はそこで止まり、書き換えた
+    /// 後の命令を実行する (入口のブロック A は別の頁にあり、A に照らすと書き換えを見落とす)。C が書くのは、最後の 5 周に入るときの
+    /// 一度だけで、それまでは A と C はつながったままである。答えは 195 × 1 + 5 × 5。
+    ///
+    /// ```text
+    /// +0:       mov ecx, 200
+    /// +5:       xor edx, edx
+    /// +7:       A: lea ebx, [esp-64]
+    /// +11:      mov esi, C+4
+    /// +16:      cmp ecx, 5
+    /// +19:      cmovz ebx, esi
+    /// +22:      jmp C
+    /// +0x1000:  C: mov [ebx], cl
+    /// +0x1002:  add edx, 1
+    /// +0x1005:  dec ecx
+    /// +0x1006:  jnz A
+    /// +0x100C:  mov eax, edx        ; 終了コード
+    /// ```
+    #[test]
+    fn a_linked_block_that_rewrites_itself_runs_its_new_instruction() {
+        let [a, b, c, d] = (REWRITTEN + 4).to_le_bytes();
+        let first = [0xB9, 200, 0, 0, 0, 0x31, 0xD2, 0x8D, 0x5C, 0x24, 0xC0, 0xBE, a, b, c, d, 0x83, 0xF9, 5, 0x0F, 0x44, 0xDE];
+        let translated = rewritten("rewrite-self", [&first, &[0x88, 0x0B, 0x83, 0xC2, 1, 0x49]], 220);
+        assert!(number(&translated.metrics, "block_calls") < 100, "A と C がつながっていない: {}", translated.metrics);
     }
 
     /// 全てのブロックを baseline で訳しても (演算は sake_node.wasm の演算の口を呼び、掛け算と割り算の二語目は

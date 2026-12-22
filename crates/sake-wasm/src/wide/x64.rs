@@ -6,7 +6,8 @@ use core::iter::{Chain, Map, Zip};
 use sake_cpu::Flags;
 use sake_cpu::exec::BlockLimit;
 use sake_isa::{Addr64, Bus, Gate};
-use sake_ssa::ir::Value;
+use sake_ssa::Rounding;
+use sake_ssa::ir::{Node, Value};
 use sake_ssa::ir::vector::Packed;
 use sake_ssa::lift::Reach;
 use sake_ssa::isa::Isa;
@@ -32,6 +33,9 @@ const XMM: u32 = 20;
 /// 状態の記憶のバイト数。
 pub const STATE_LEN: usize = 496;
 const _: () = assert!(abi::slot(X64::SLOTS) == 496 && abi::slot(XMM).is_multiple_of(16), "STATE_LEN と同じにし、XMM は 16 バイトの境に並べる");
+
+/// MXCSR の不正確の印 (PE)。
+const INEXACT: u16 = 0x20;
 
 impl Target for X64 {
     type Outs = Chain<Zip<Map<IntoIter<Reg, 16>, fn(Reg) -> Input>, IntoIter<Value, 16>>, Zip<Map<IntoIter<XmmReg, 16>, fn(XmmReg) -> Input>, IntoIter<Value, 16>>>;
@@ -111,8 +115,16 @@ impl Arch for X64 {
         }
     }
 
-    fn lift<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Block {
-        lift(bus, start.get(), gate, limit)
+    fn rounding(cpu: &Cpu) -> Rounding {
+        if cpu.mxcsr.bits() & INEXACT == 0 { Rounding::Exact } else { Rounding::Rounded }
+    }
+
+    fn rounds(block: &Block) -> bool {
+        block.nodes.iter().any(|node| matches!(node, Node::Input(Input::Mxcsr)))
+    }
+
+    fn lift<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit, rounding: Rounding) -> Block {
+        lift(bus, start.get(), gate, limit, rounding)
     }
 
     ///
