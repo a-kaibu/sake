@@ -3325,16 +3325,19 @@ golden = true
 name = "d3d9chain"
 about = "Direct3D 9 のスワップチェーンと深度の面のゲスト (`guest/d3d9chain.c`)。"
 golden = true
+safeseh = false
 
 [[guest]]
 name = "d3d9run"
 about = "Direct3D 9 の据えたシェーダーで描くゲスト (`guest/d3d9run.c`)。"
 golden = true
+safeseh = false
 
 [[guest]]
 name = "d3d9kinds"
 about = "Direct3D 9 のクエリ・立方体と立体のテクスチャ・Reset のゲスト (`guest/d3d9kinds.c`)。"
 golden = true
+safeseh = false
 
 [[guest]]
 name = "d3d9stretch"
