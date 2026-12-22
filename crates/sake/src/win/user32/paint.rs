@@ -482,10 +482,10 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
     let children_shown = super::family::descendants(ctx.dll(), Hwnd(hwnd)).into_iter().any(|child| super::family::shown(ctx.dll(), child));
     let shown = super::family::shown(ctx.dll(), Hwnd(hwnd));
     let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
-    let child = !super::family::listed(window.family);
     if !shown {
-        // 見えない子は更新の領域を持たない (Windows 実機 guest/ownedtool.golden の invalidate: TRUE を返し、WM_PAINT は来ない)。
-        return if child { Ok(Reply::Return(TRUE)) } else { Err(unsupported(API, User32Case::HiddenWindow)) };
+        // 見えないウィンドウは、子も親の無いものも更新の領域を持たない (Windows 実機 guest/ownedtool.golden・vclform.golden の invalidate: TRUE を
+        // 返し、WM_PAINT は来ない)。
+        return Ok(Reply::Return(TRUE));
     }
     if children_shown {
         return Err(unsupported(API, User32Case::InvalidateParentOfChildren));

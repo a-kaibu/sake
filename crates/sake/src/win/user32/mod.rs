@@ -72,6 +72,7 @@ pub(in crate::win) mod screen;
 pub mod child;
 mod form;
 mod canvas;
+pub(crate) mod caret;
 mod shared;
 mod usage;
 mod message;
@@ -213,6 +214,9 @@ pub struct Window {
     /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
     /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
     pub caption_icons_asked: bool,
+    /// 題名の欄の枠を用意したか: 初めての WM_NCCALCSIZE の既定の処理か、その前 (WM_NCCREATE の中) の枠の変化 (SetMenu) が、
+    /// 初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden・vclform.golden)。
+    pub frame_prepared: bool,
     /// 最後に入力の焦点を得たとき見えていて、入力文脈の状態の窓を開いたか (開いていなければ、WM_IME_SETCONTEXT の既定の処理は
     /// 得たときも失ったときも知らせない。ウィンドウが自分で処理して既定の処理に渡さなくても開く、guest/input.golden)。
     pub ime_status_open: bool,
@@ -261,6 +265,9 @@ pub struct Local {
     /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
     pub caption_icons_loaded: bool,
+    /// プロセスでメニューの行の項目を一度でも計ったか (最初の一度だけが最後のエラーを 0 にする。Windows 実機 guest/formmenu.golden の
+    /// setmenu.one)。
+    pub menu_item_measured: bool,
     /// プロセスで、作成の中で子を持ったウィンドウを一度でも作り終えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/createend.golden)。
     pub parent_created: bool,
@@ -309,6 +316,8 @@ pub struct User {
     pub cursors: cursor::Cursors,
     /// 資源から読んだアクセラレータの表。
     pub accels: accel::Accels,
+    /// スレッドごとの文字の挿入点。
+    pub carets: caret::Carets,
     /// スレッドごとの IME の入り切り。
     pub ime: ime::Switches,
     /// メニュー。
@@ -462,7 +471,7 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
+    /// - 変える: self.local, self.carets, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
         if let Family::Child { parent, .. } = window.family
@@ -476,6 +485,10 @@ impl User {
         self.dcs.forget(hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
+            self.menus.release(menu.handle);
+        }
+        for caret in self.carets.values_mut() {
+            caret.forget(hwnd);
         }
         if let Some(menu) = window.system_menu {
             self.menus.destroy(menu);
@@ -492,8 +505,8 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.openings, self.queues, self.timers, self.windows
-    /// - 失敗: 変えうる self.local, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.openings, self.queues, self.timers, self.windows
+    /// - 失敗: 変えうる self.local, self.carets, self.creating, self.dialogs, self.dcs, self.desktop, self.menus, self.msgwaits, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -513,6 +526,7 @@ impl User {
         self.openings.remove(&thread);
         self.timers.retain(|timer| timer.thread != thread);
         self.msgwaits.remove(&thread);
+        self.carets.remove(&thread);
         (self.queues.remove(&thread), props)
     }
 }
@@ -528,7 +542,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 42] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 43] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -537,6 +551,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 42] = [
     &msgwait::APIS,
     &api::APIS,
     &atoms::APIS,
+    &caret::APIS,
     &bytemap::APIS,
     &charprev::APIS,
     &dialog::APIS,
