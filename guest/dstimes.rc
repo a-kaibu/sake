@@ -1,0 +1,5 @@
+// guest/dstimes.c の MPEG-1 のストリーム (guest/mpegdec.rc と同じ)。
+LANGUAGE 0, 0
+1 RCDATA "mpegdec/clip.mpg"
+2 RCDATA "mpegdec/coefficients.mpg"
+3 RCDATA "mpegdec/colours.mpg"
