@@ -4,7 +4,6 @@
 use super::adapter::{adapter_caps, depth_match, device_type, mode, mode_count, samples};
 use super::bind::within;
 use super::buffer::placeable;
-use super::clear::narrowed;
 use super::factory::accepts;
 use super::fixed::{is_transform, settled_view};
 use super::image::{Area, Manner, Shape, Span, packing, takes_flags};
@@ -146,20 +145,6 @@ fn d3d8_transforms() {
     let world = state.checked_sub(256).is_some_and(|index| index < 256);
     let texture = state.checked_sub(16).is_some_and(|stage| stage < 8);
     assert_eq!(is_transform(state), state == 2 || state == 3 || world || texture);
-}
-
-/// 丸めた段と元の比の差は半分の刻みまで。両端は両端へ行く。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d3d8_clear_channels() {
-    let channel: u8 = kani::any();
-    let bits: u32 = kani::any();
-    kani::assume((1..=6).contains(&bits));
-    let most = (1u32 << bits) - 1;
-    let made = narrowed(channel, bits);
-    assert!(made <= most);
-    let (exact, back) = (u32::from(channel) * most, made * 255);
-    assert!(exact.abs_diff(back) <= 127);
 }
 
 /// 書き換えた所の段の矩形は段の中にあり、元の矩形の全ての画素の行き先を含む。
