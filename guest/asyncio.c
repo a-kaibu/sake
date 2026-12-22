@@ -96,6 +96,26 @@ static void transfer(const char *name, BOOL reading, HANDLE file, DWORD offset, 
     line("  count", count);
 }
 
+/* ファイルの合図 (FILE_FLAG_OVERLAPPED のファイルだけ。他のファイルの合図は、キャッシュの当たり方で変わる)。 */
+static void signalled(const char *name, HANDLE file, DWORD flags) {
+    if (flags != 0) {
+        line(name, WaitForSingleObject(file, 0));
+    }
+}
+
+/* 受け付けなかった読み書きが、前の合図をどう残すか。 */
+static void leaves(const char *name, BOOL reading, HANDLE file, HANDLE waited, DWORD offset, DWORD offset_high, void *buffer, HANDLE signal,
+                   DWORD flags) {
+    OVERLAPPED o;
+    fill(&o, 0, NULL);
+    WriteFile(waited, bytes, 0, NULL, &o);
+    fill(&o, offset, signal);
+    o.offset_high = offset_high;
+    SetLastError(MARK);
+    say(name, reading ? ReadFile(file, buffer, 8, NULL, &o) : WriteFile(file, buffer, 8, NULL, &o));
+    signalled("  file_wait", waited, flags);
+}
+
 static void both(const char *name, DWORD flags) {
     HANDLE file = open(READ_WRITE, flags);
     HANDLE reader = open(ONLY_READ, flags);
@@ -153,8 +173,8 @@ static void both(const char *name, DWORD flags) {
     say("no_count", ReadFile(file, bytes, 16, NULL, &o));
     field("  internal", o.internal);
     line(" high", o.internal_high);
-    line("  file_wait", WaitForSingleObject(file, 0));
-    line("  file_wait.again", WaitForSingleObject(file, 0));
+    signalled("  file_wait", file, flags);
+    signalled("  file_wait.again", file, flags);
     count = 0x5555u;
     SetLastError(MARK);
     say("  result", GetOverlappedResult(file, &o, &count, TRUE));
@@ -163,13 +183,26 @@ static void both(const char *name, DWORD flags) {
     fill(&o, 0, event);
     ReadFile(file, bytes, 16, NULL, &o);
     line("with_event.event", WaitForSingleObject(event, INFINITE));
-    line("with_event.file_wait", WaitForSingleObject(file, 0));
+    signalled("with_event.file_wait", file, flags);
     fill(&o, 0, event);
     WriteFile(file, bytes, 16, NULL, &o);
-    line("with_event.write.file_wait", WaitForSingleObject(file, 0));
+    signalled("with_event.write.file_wait", file, flags);
     fill(&o, 0, NULL);
     WriteFile(file, bytes, 16, NULL, &o);
-    line("no_event.write.file_wait", WaitForSingleObject(file, 0));
+    signalled("no_event.write.file_wait", file, flags);
+
+    leaves("leaves.end", TRUE, file, file, SIZE + 4000, 0, bytes, NULL, flags);
+    leaves("leaves.bad_read", TRUE, file, file, 0, 0, (void *)16, NULL, flags);
+    leaves("leaves.bad_write", FALSE, file, file, 0, 0, (void *)16, NULL, flags);
+    leaves("leaves.negative", TRUE, file, file, 0, 0x80000000u, bytes, NULL, flags);
+    leaves("leaves.bad_event", TRUE, file, file, 0, 0, bytes, (HANDLE)0x7777u, flags);
+    leaves("leaves.refused", TRUE, writer, writer, 0, 0, bytes, NULL, flags);
+    LockFile(writer, 100, 0, 10, 0);
+    leaves("leaves.locked_write", FALSE, file, file, 100, 0, bytes, NULL, flags);
+    leaves("leaves.locked_read", TRUE, file, file, 100, 0, bytes, NULL, flags);
+    UnlockFile(writer, 100, 0, 10, 0);
+    ReadFile(file, bytes, 16, NULL, NULL);
+    signalled("leaves.no_overlapped", file, flags);
 
     ResetEvent(event);
     fill(&o, SIZE + 4000, event);
@@ -201,17 +234,17 @@ static void both(const char *name, DWORD flags) {
     say("modes.event_only", SetFileCompletionNotificationModes(writer, 2));
     fill(&o, 0, NULL);
     WriteFile(writer, bytes, 16, NULL, &o);
-    line("  file_wait", WaitForSingleObject(writer, 0));
+    signalled("  file_wait", writer, flags);
     SetLastError(MARK);
     say("modes.back", SetFileCompletionNotificationModes(writer, 0));
     fill(&o, 0, NULL);
     WriteFile(writer, bytes, 16, NULL, &o);
-    line("  file_wait", WaitForSingleObject(writer, 0));
+    signalled("  file_wait", writer, flags);
     SetLastError(MARK);
     say("modes.port_only", SetFileCompletionNotificationModes(reader, 1));
     fill(&o, 0, NULL);
     ReadFile(reader, bytes, 16, NULL, &o);
-    line("  file_wait", WaitForSingleObject(reader, 0));
+    signalled("  file_wait", reader, flags);
     SetLastError(MARK);
     say("modes.both", SetFileCompletionNotificationModes(file, 3));
     transfer("modes.read", TRUE, file, 0, 0, 16, bytes);
@@ -219,10 +252,10 @@ static void both(const char *name, DWORD flags) {
     fill(&o, 0, NULL);
     SetLastError(MARK);
     say("modes.no_event", ReadFile(file, bytes, 16, NULL, &o));
-    line("  file_wait", WaitForSingleObject(file, 0));
+    signalled("  file_wait", file, flags);
     CloseHandle(file);
     SetFilePointer(reader, 0, NULL, 0);
-    line("fresh.file_wait", WaitForSingleObject(reader, 0));
+    signalled("fresh.file_wait", reader, flags);
     CloseHandle(reader);
     CloseHandle(writer);
 }
