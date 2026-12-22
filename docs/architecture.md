@@ -65,6 +65,9 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
   試験は偽のホスト (sake-host-fake) を渡すので、同じ実行を何本でも並べて走らせられる。
   ARCH002 は Path の問い合わせ (exists・metadata など)、外の関数の宣言、panic の hook も I/O と
   数え、ARCH004 は thread_local! とプロセスで共有する static を表のファイルにだけ許す。
+- Direct3D 9 の描く命令は面 (`win::drawing::Drawing`) に溜め、アプリが画素を読むとき (GetRenderTargetData・StretchRect・標本・ウィンドウの
+  DC) に初めて塗る。描けるかと戻り値は溜める前に決める。見せた画面は命令の列のまま `host::Shown::Drawing` でホストへ渡り、GPU を持つ
+  ホストが描き、画素の要るホストは `Shown::pixels` で塗る (lint drawing-deferred)。
 - 試験は並べて走っても互いを壊さない (ARCH006): 一時ディレクトリは `sake_harness::Scratch`
   (作るときに名前を取るので重ならず、落とすと消える) だけで作り、作業ディレクトリと環境変数を
   書き換えず、試験はプロセスで共有する可変な static を持たない (一度だけ数える値は試験の中で
