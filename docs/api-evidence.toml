@@ -2039,6 +2039,11 @@ clauses = []
 kani = "user_uncover_local"
 
 [[check]]
+apis = ["user32!WaitMessage"]
+clauses = []
+kani = "user_wait_message_answer"
+
+[[check]]
 apis = ["user32!wsprintfA", "user32!wvsprintfA"]
 clauses = []
 kani = "printf_fill_and_refusal"

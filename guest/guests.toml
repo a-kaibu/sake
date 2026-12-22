@@ -2313,6 +2313,11 @@ about = "MsgWaitForMultipleObjects のゲスト (`guest/msgwait.c`、体験版 c
 golden = true
 
 [[guest]]
+name = "waitmsg"
+about = "WaitMessage のゲスト (`guest/waitmsg.c`、体験版 7766 の動画の再生中の待ち): 投函・覗き・取り出しの後の待ち、タイマ、別のスレッドから送られたメッセージ、PostQuitMessage を確かめる。"
+golden = true
+
+[[guest]]
 name = "msgfilter"
 about = "ChangeWindowMessageFilter の足す・除く・範囲の外の答えと最後のエラーを書くゲスト (`guest/msgfilter.c`、体験版 c02c の Inno Setup の子)。"
 golden = true

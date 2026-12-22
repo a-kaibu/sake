@@ -435,7 +435,7 @@ pub struct User {
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
     pub queues: Queues,
-    /// MsgWaitForMultipleObjects で待っているスレッドの続き ([`msgwait`])。
+    /// MsgWaitForMultipleObjects か WaitMessage で待っているスレッドの続き ([`msgwait`])。
     pub msgwaits: BTreeMap<ThreadId, msgwait::MsgWait>,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
     pub sending: BTreeMap<ThreadId, sent::Sending>,

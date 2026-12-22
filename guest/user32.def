@@ -169,5 +169,6 @@ TranslateMessage@4
 UnionRect@12
 UnregisterClassA@8
 UpdateWindow@4
+WaitMessage@0
 wsprintfA
 wvsprintfA@12
