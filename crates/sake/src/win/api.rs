@@ -184,7 +184,7 @@ impl Dll {
 
     /// 読み込んでいないこの DLL を名前だけで読み込んだ後の最後のエラー (変わらなければ `None`)。Windows の wtsapi32 は初期化の途中で
     /// ERROR_FILE_NOT_FOUND を残し (guest/wtsnotif.golden の load.error)、usp10 は変えず (guest/loadusp.golden の bare)、他は 0
-    /// (guest/dynamic.golden)。
+    /// (guest/dynamic.golden、guest/d3dload.golden)。
     ///
     /// # 契約
     /// - 拒む: 最後のエラーを変えない usp10 は `None`

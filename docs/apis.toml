@@ -711,6 +711,121 @@ unsupported = ["D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: decl.release"]
 
 [[api]]
+module = "d3dcompiler"
+name = "D3DCreateBlob"
+contract = "中身を書いていない ID3DBlob を作って S_OK。出力先が NULL なら D3DERR_INVALIDCALL、取れない大きさは E_OUTOFMEMORY で出力先は元のまま。最後のエラーは、ヒープが断ったときだけ ERROR_NOT_ENOUGH_MEMORY にする。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = []
+verified = ["d3dparts.golden: create"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetBlobPart"
+contract = "入れ物の部品 (D3D_BLOB_PART の 17 個) の ID3DBlob を作る。並びとルート署名は新しい入れ物に入れ、他は区画の中身のまま。新しい版の印を先に選ぶ。知らない番号と立っている旗も D3DERR_INVALIDCALL。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: one, mix, flag", "d3dbox.golden: get"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetDebugInfo"
+contract = "SDBG の区画の中身の ID3DBlob を作る。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: debug", "d3dbox.golden: debug"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetInputAndOutputSignatureBlob"
+contract = "入力と出力の並びを、入力を先に入れた入れ物の ID3DBlob を作る。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: in_out", "d3dbox.golden: in_out"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetInputSignatureBlob"
+contract = "入力の並び (ISG1 か ISGN) の入れ物の ID3DBlob を作る。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: in", "d3dbox.golden: in"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DGetOutputSignatureBlob"
+contract = "出力の並び (OSG5・OSG1・OSGN の順) の入れ物の ID3DBlob を作る。出力先が NULL・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いと区画が無いときは E_FAIL で、出力先は元のまま。 @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dparts.golden: out", "d3dbox.golden: out"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DSetBlobPart"
+contract = "同じ印の区画を全て除き、自分の情報 (PRIV) かデバッグの名前 (ILDN) を最後に置いた入れ物の ID3DBlob を作る。置けない番号・旗・NULL か 0 バイトの中身・NULL の出力先・壊れた入れ物は D3DERR_INVALIDCALL、検査和の違いは E_FAIL。 @test(sake::guests d3dstrip::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dstrip.golden: set", "d3dbox.golden: set, content"]
+
+[[api]]
+module = "d3dcompiler"
+name = "D3DStripShader"
+contract = "旗の区画 (1 は RDEF・STAT、2 は SDBG・SPDB・RPLY、4 は SMID・SDTL・PERF・CRPT、8 は PRIV、16 は RTS0) を除いた入れ物の ID3DBlob を作る。他の旗は見ない。NULL の出力先と検査和の違いは E_FAIL、壊れた入れ物は D3DERR_INVALIDCALL。 @test(sake::guests d3dstrip::the_default_host_matches_windows) @test(sake::guests d3dbox::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::WrappedChunk",
+]
+verified = ["d3dstrip.golden: strip", "d3dbox.golden: strip"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: add_ref", "asmps10.golden: buffer"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::GetBufferPointer"
+contract = "中身の先頭の番地 (8 バイトの境) を返す。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: create", "asmps10.golden: gray, tint"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::GetBufferSize"
+contract = "作ったときの中身のバイト数を返す。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: create", "asmps10.golden: gray, tint"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::QueryInterface"
+contract = "先に出力先へ NULL を書いてから IID を読む。IUnknown と ID3DBlob は参照を増やし同じポインタを書いて S_OK。他の IID は E_NOINTERFACE。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: query", "asmps10.golden: buffer, query.null_out, query.null_iid"]
+
+[[api]]
+module = "d3dcompiler"
+name = "ID3DBlob::Release"
+contract = "参照を一つ減らした残りを返す。0 なら中身と区画を空ける。 @test(sake::guests d3dparts::the_default_host_matches_windows)"
+unsupported = [
+    "D3dcompilerCase::NotBlob",
+]
+verified = ["d3dparts.golden: release", "asmps10.golden: buffer"]
+
+[[api]]
 module = "d3dx9"
 name = "D3DXAssembleShader"
 contract = "ps_1_0 (ps.1.0・ps_1_0) の文の def・tex・mov・add・sub・mul・dp3 を版 1.1 の語に組み立て、語と知らせの文 (終わりの 0 まで) の ID3DXBuffer を書いて S_OK。失敗は語の出力先に NULL を書き、文法の誤りと命令の誤りは D3DXERR_INVALIDDATA、文の終わりの誤りは E_FAIL。NULL の文は空の文と同じ、NULL の出力先には書かない。最後のエラーはプロセスで初めての呼び出しだけが 0 にする。 @test(sake::guests asmps10::the_default_host_matches_windows)"
@@ -723,52 +838,6 @@ unsupported = [
     "D3dx9Case::UnreadableSource",
 ]
 verified = ["asmps10.golden: gray, tint, invert, mask.xyz, underscore, upper, comment, numbers, all_ops, mask.a, mask.rgba, bad.name, bad.register, bad.count, no_version, version_only, empty, two_constants, unread, end.tab, end.partial, end.partial_alpha, read.partial, read.masked, read.alpha, read.dp3, read.two, read.twice, read.texture, write.temp2, write.constant, write.texture, read.constant7, read.constant8, read.color2, tex.texture4, tex.late, tex.twice, tex.order, dp3.alpha, eight, nine, def.late, def.twice, def.short, no_comma, extra, mask.rb, swizzle.rgb, swizzle.b, version.late, no_version.late, number.many, number.small, number.dot, simple.with_nul, simple.short, simple.no_messages, simple.no_shader, simple.skip_validation, bad.no_messages, null"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::AddRef"
-contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-]
-verified = ["asmps10.golden: buffer"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::GetBufferPointer"
-contract = "中身の先頭の番地を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-]
-verified = ["asmps10.golden: gray, tint"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::GetBufferSize"
-contract = "中身のバイト数 (知らせの文は終わりの 0 を含む) を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-]
-verified = ["asmps10.golden: gray, tint"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::QueryInterface"
-contract = "IUnknown と ID3DXBuffer は参照を増やし同じポインタを書いて S_OK。他の IID は NULL を書いて E_NOINTERFACE。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-    "D3dx9Case::NullInterfaceOut",
-]
-verified = ["asmps10.golden: buffer"]
-
-[[api]]
-module = "d3dx9"
-name = "ID3DXBuffer::Release"
-contract = "参照を一つ減らした残りを返す。0 なら中身と区画を空ける。 @test(sake::guests asmps10::the_default_host_matches_windows)"
-unsupported = [
-    "D3dx9Case::NotBuffer",
-]
-verified = ["asmps10.golden: buffer"]
 
 [[api]]
 module = "ddraw"

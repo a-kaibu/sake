@@ -248,6 +248,36 @@ kani = "d3d9_address_component"
 domain = "相対の番地の語"
 
 [[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader"]
+clauses = []
+kani = "d3dcompiler_chunk_ends"
+domain = "任意の位置と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader"]
+clauses = []
+kani = "d3dcompiler_heads"
+domain = "任意の頭の 8 語と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart"]
+clauses = []
+kani = "d3dcompiler_part_numbers"
+domain = "任意の番号"
+
+[[check]]
+apis = ["d3dcompiler!D3DStripShader"]
+clauses = []
+kani = "d3dcompiler_strip_flags"
+domain = "任意の旗と印"
+
+[[check]]
+apis = ["d3dcompiler!ID3DBlob::QueryInterface"]
+clauses = []
+kani = "d3dcompiler_blob_interfaces"
+domain = "任意の IID"
+
+[[check]]
 apis = ["d3dx9!D3DXAssembleShader"]
 clauses = []
 kani = "d3dx_reads_of_a_source"
@@ -264,12 +294,6 @@ apis = ["d3dx9!D3DXAssembleShader"]
 clauses = []
 kani = "d3dx_written_registers"
 domain = "任意の登録と印への三つの書き込み"
-
-[[check]]
-apis = ["d3dx9!ID3DXBuffer::GetBufferPointer", "d3dx9!ID3DXBuffer::GetBufferSize"]
-clauses = []
-kani = "d3dx_blob_answers"
-domain = "任意の番地と長さ"
 
 [[check]]
 apis = ["ddraw!DirectDrawCreateClipper"]
@@ -398,7 +422,7 @@ kani = "dinput_version"
 domain = "二つの世代と任意の 32 ビットの版"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dx9!ID3DXBuffer::AddRef", "d3dx9!ID3DXBuffer::QueryInterface"]
+apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dcompiler!ID3DBlob::AddRef", "d3dcompiler!ID3DBlob::QueryInterface"]
 clauses = []
 kani = "ole_reference_added"
 domain = "参照の数の全ての u32"
@@ -416,7 +440,7 @@ kani = "dinput_wanted_faces"
 domain = "GUID の全ての 16 バイトと四つの種類"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dx9!ID3DXBuffer::Release"]
+apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dcompiler!ID3DBlob::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"

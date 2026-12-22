@@ -1,0 +1,861 @@
+create 0 0 error 4d2 size 0 aligned 1 left 0
+create 1 0 error 4d2 size 1 aligned 1 left 0
+create 3 0 error 4d2 size 3 aligned 1 left 0
+create 4 0 error 4d2 size 4 aligned 1 left 0
+create 5 0 error 4d2 size 5 aligned 1 left 0
+create 8 0 error 4d2 size 8 aligned 1 left 0
+create 64 0 error 4d2 size 64 aligned 1 left 0
+create 7fffffff 8007000e error 8 kept
+create 80000000 8007000e error 8 kept
+create ffffff00 8007000e error 8 kept
+create ffffffe0 8007000e error 8 kept
+create ffffffe1 8007000e error 4d2 kept
+create ffffffff 8007000e error 4d2 kept
+create, null out 8876086c kept
+create, bad out raised=c0000005 write=1
+add_ref 2 release 1
+query unknown 0 same error 4d2
+query blob 0 same error 4d2
+query other 80004002 null error 4d2
+query, null out raised=c0000005 write=1 kept
+query other, null out raised=c0000005 write=1 kept
+query, null iid raised=c0000005 write=0 null
+query, null both raised=c0000005 write=1 kept
+query, bad out raised=c0000005 write=1 kept
+query, bad iid raised=c0000005 write=0 null
+release 2
+release 1
+release 0
+one <ZZZZ ISGN>
+ part 0 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:22
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ ISG1>
+ part 0 0 size=34 box v=1 total=34 sum=1 ISG1@24+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=34 box v=1 total=34 sum=1 ISG1@24+8:22
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ OSGN>
+ part 1 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:22
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ OSG1>
+ part 1 0 size=34 box v=1 total=34 sum=1 OSG1@24+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 0 size=34 box v=1 total=34 sum=1 OSG1@24+8:22
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ OSG5>
+ part 1 0 size=34 box v=1 total=34 sum=1 OSG5@24+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 0 size=34 box v=1 total=34 sum=1 OSG5@24+8:22
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ PCSG>
+ part 3 0 size=34 box v=1 total=34 sum=1 PCSG@24+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ PSG1>
+ part 3 0 size=34 box v=1 total=34 sum=1 PSG1@24+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ SDBG>
+ part 5 0 size=8 raw 22.23.24.25 26.27.28.29
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 0 size=8 raw 22.23.24.25 26.27.28.29
+ missing 10
+one <ZZZZ SPDB>
+ part 9 0 size=8 raw 22.23.24.25 26.27.28.29
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ Aon9>
+ part 6 0 size=8 raw 22.23.24.25 26.27.28.29
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ XNAP>
+ part 7 0 size=8 raw 22.23.24.25 26.27.28.29
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ XNAS>
+ part 8 0 size=8 raw 22.23.24.25 26.27.28.29
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ PRIV>
+ part a 0 size=8 raw 22.23.24.25 26.27.28.29
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ RTS0>
+ part b 0 size=34 box v=1 total=34 sum=1 RTS0@24+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ ILDN>
+ part c 0 size=8 raw 22.23.24.25 26.27.28.29
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ ILDB>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ SHDR>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ SHEX>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ RDEF>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ STAT>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ SFI0>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ IFCE>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ LIBF>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ LIBH>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ LFS0>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ DXIL>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ HASH>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ PSV0>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ CLI4>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ FX10>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ CTAB>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ isgn>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+one <ZZZZ SMID>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8000 0 size=8 raw 22.23.24.25 26.27.28.29
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ SDTL>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8001 0 size=8 raw 22.23.24.25 26.27.28.29
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ PERF>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8002 0 size=8 raw 22.23.24.25 26.27.28.29
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ CRPT>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8003 0 size=8 raw 22.23.24.25 26.27.28.29
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+one <ZZZZ RPLY>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+mix <RDEF ISGN ISG1 OSGN OSG1 OSG5 PCSG PSG1 SHDR SHEX STAT SFI0 SDBG SPDB Aon9 XNAP XNAS PRIV RTS0 ILDN ILDB>
+ part 0 0 size=34 box v=1 total=34 sum=1 ISG1@24+8:33
+ part 1 0 size=34 box v=1 total=34 sum=1 OSG5@24+8:66
+ part 2 0 size=48 box v=1 total=48 sum=1 ISG1@28+8:33 OSG5@38+8:66
+ part 3 0 size=34 box v=1 total=34 sum=1 PSG1@24+8:88
+ part 4 0 size=5c box v=1 total=5c sum=1 ISG1@2c+8:33 OSG5@3c+8:66 PSG1@4c+8:88
+ part 5 0 size=8 raw dd.de.df.e0 e1.e2.e3.e4
+ part 6 0 size=8 raw ff.0.1.2 3.4.5.6
+ part 7 0 size=8 raw 10.11.12.13 14.15.16.17
+ part 8 0 size=8 raw 21.22.23.24 25.26.27.28
+ part 9 0 size=8 raw ee.ef.f0.f1 f2.f3.f4.f5
+ part a 0 size=8 raw 32.33.34.35 36.37.38.39
+ part b 0 size=34 box v=1 total=34 sum=1 RTS0@24+8:43
+ part c 0 size=8 raw 54.55.56.57 58.59.5a.5b
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=34 box v=1 total=34 sum=1 ISG1@24+8:33
+ out 0 size=34 box v=1 total=34 sum=1 OSG5@24+8:66
+ in_out 0 size=48 box v=1 total=48 sum=1 ISG1@28+8:33 OSG5@38+8:66
+ debug 0 size=8 raw dd.de.df.e0 e1.e2.e3.e4
+ missing 4
+mix <ILDB ILDN RTS0 PRIV XNAS XNAP Aon9 SPDB SDBG SFI0 STAT SHEX SHDR PSG1 PCSG OSG5 OSG1 OSGN ISG1 ISGN RDEF>
+ part 0 0 size=34 box v=1 total=34 sum=1 ISG1@24+8:43
+ part 1 0 size=34 box v=1 total=34 sum=1 OSG5@24+8:10
+ part 2 0 size=48 box v=1 total=48 sum=1 ISG1@28+8:43 OSG5@38+8:10
+ part 3 0 size=34 box v=1 total=34 sum=1 PSG1@24+8:ee
+ part 4 0 size=5c box v=1 total=5c sum=1 ISG1@2c+8:43 OSG5@3c+8:10 PSG1@4c+8:ee
+ part 5 0 size=8 raw 99.9a.9b.9c 9d.9e.9f.a0
+ part 6 0 size=8 raw 77.78.79.7a 7b.7c.7d.7e
+ part 7 0 size=8 raw 66.67.68.69 6a.6b.6c.6d
+ part 8 0 size=8 raw 55.56.57.58 59.5a.5b.5c
+ part 9 0 size=8 raw 88.89.8a.8b 8c.8d.8e.8f
+ part a 0 size=8 raw 44.45.46.47 48.49.4a.4b
+ part b 0 size=34 box v=1 total=34 sum=1 RTS0@24+8:33
+ part c 0 size=8 raw 22.23.24.25 26.27.28.29
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=34 box v=1 total=34 sum=1 ISG1@24+8:43
+ out 0 size=34 box v=1 total=34 sum=1 OSG5@24+8:10
+ in_out 0 size=48 box v=1 total=48 sum=1 ISG1@28+8:43 OSG5@38+8:10
+ debug 0 size=8 raw 99.9a.9b.9c 9d.9e.9f.a0
+ missing 4
+mix <ISGN4 ISGN8 OSGN4 OSGN8 PCSG4 PCSG8 SDBG4 SDBG8 PRIV4 PRIV8 RTS04 RTS08>
+ part 0 0 size=30 box v=1 total=30 sum=1 ISGN@24+4:11
+ part 1 0 size=30 box v=1 total=30 sum=1 OSGN@24+4:33
+ part 2 0 size=40 box v=1 total=40 sum=1 ISGN@28+4:11 OSGN@34+4:33
+ part 3 0 size=30 box v=1 total=30 sum=1 PCSG@24+4:55
+ part 4 0 size=50 box v=1 total=50 sum=1 ISGN@2c+4:11 OSGN@38+4:33 PCSG@44+4:55
+ part 5 0 size=4 raw 77.78.79.7a
+ part a 0 size=4 raw 99.9a.9b.9c
+ part b 0 size=30 box v=1 total=30 sum=1 RTS0@24+4:bb
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=30 box v=1 total=30 sum=1 ISGN@24+4:11
+ out 0 size=30 box v=1 total=30 sum=1 OSGN@24+4:33
+ in_out 0 size=40 box v=1 total=40 sum=1 ISGN@28+4:11 OSGN@34+4:33
+ debug 0 size=4 raw 77.78.79.7a
+ missing 9
+mix <ISGN0 OSGN1 PCSG3 SDBG5 PRIV7 RTS00>
+ part 0 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+ part 1 0 size=2d box v=1 total=2d sum=1 OSGN@24+1:22
+ part 2 0 size=39 box v=1 total=39 sum=1 ISGN@28+0 OSGN@30+1:22
+ part 3 0 size=2f box v=1 total=2f sum=1 PCSG@24+3:33
+ part 4 0 size=48 box v=1 total=48 sum=1 ISGN@2c+0 OSGN@34+1:22 PCSG@3d+3:33
+ part 5 0 size=5 raw 44.45.46.47 48
+ part a 0 size=7 raw 55.56.57.58 59.5a.5b
+ part b 0 size=2c box v=1 total=2c sum=1 RTS0@24+0
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=2c box v=1 total=2c sum=1 ISGN@24+0
+ out 0 size=2d box v=1 total=2d sum=1 OSGN@24+1:22
+ in_out 0 size=39 box v=1 total=39 sum=1 ISGN@28+0 OSGN@30+1:22
+ debug 0 size=5 raw 44.45.46.47 48
+ missing 9
+mix <ISG1 OSGN>
+ part 0 0 size=34 box v=1 total=34 sum=1 ISG1@24+8:11
+ part 1 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:22
+ part 2 0 size=48 box v=1 total=48 sum=1 ISG1@28+8:11 OSGN@38+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=34 box v=1 total=34 sum=1 ISG1@24+8:11
+ out 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:22
+ in_out 0 size=48 box v=1 total=48 sum=1 ISG1@28+8:11 OSGN@38+8:22
+ debug 80004005 kept
+ missing e
+mix <ISGN OSG5>
+ part 0 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:11
+ part 1 0 size=34 box v=1 total=34 sum=1 OSG5@24+8:22
+ part 2 0 size=48 box v=1 total=48 sum=1 ISGN@28+8:11 OSG5@38+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:11
+ out 0 size=34 box v=1 total=34 sum=1 OSG5@24+8:22
+ in_out 0 size=48 box v=1 total=48 sum=1 ISGN@28+8:11 OSG5@38+8:22
+ debug 80004005 kept
+ missing e
+mix <ISGN OSG1 PCSG>
+ part 0 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:11
+ part 1 0 size=34 box v=1 total=34 sum=1 OSG1@24+8:22
+ part 2 0 size=48 box v=1 total=48 sum=1 ISGN@28+8:11 OSG1@38+8:22
+ part 3 0 size=34 box v=1 total=34 sum=1 PCSG@24+8:33
+ part 4 0 size=5c box v=1 total=5c sum=1 ISGN@2c+8:11 OSG1@3c+8:22 PCSG@4c+8:33
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:11
+ out 0 size=34 box v=1 total=34 sum=1 OSG1@24+8:22
+ in_out 0 size=48 box v=1 total=48 sum=1 ISGN@28+8:11 OSG1@38+8:22
+ debug 80004005 kept
+ missing c
+mix <OSG1 OSGN>
+ part 1 0 size=34 box v=1 total=34 sum=1 OSG1@24+8:11
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 0 size=34 box v=1 total=34 sum=1 OSG1@24+8:11
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+mix <OSGN OSG1>
+ part 1 0 size=34 box v=1 total=34 sum=1 OSG1@24+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 0 size=34 box v=1 total=34 sum=1 OSG1@24+8:22
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+mix <OSG1 OSG5 OSGN>
+ part 1 0 size=34 box v=1 total=34 sum=1 OSG5@24+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 0 size=34 box v=1 total=34 sum=1 OSG5@24+8:22
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 10
+mix <OSGN ISGN>
+ part 0 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:22
+ part 1 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:11
+ part 2 0 size=48 box v=1 total=48 sum=1 ISGN@28+8:22 OSGN@38+8:11
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:22
+ out 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:11
+ in_out 0 size=48 box v=1 total=48 sum=1 ISGN@28+8:22 OSGN@38+8:11
+ debug 80004005 kept
+ missing e
+mix <OSGN PCSG>
+ part 1 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:11
+ part 3 0 size=34 box v=1 total=34 sum=1 PCSG@24+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:11
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing f
+mix <PCSG OSGN ISGN>
+ part 0 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:33
+ part 1 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:22
+ part 2 0 size=48 box v=1 total=48 sum=1 ISGN@28+8:33 OSGN@38+8:22
+ part 3 0 size=34 box v=1 total=34 sum=1 PCSG@24+8:11
+ part 4 0 size=5c box v=1 total=5c sum=1 ISGN@2c+8:33 OSGN@3c+8:22 PCSG@4c+8:11
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=34 box v=1 total=34 sum=1 ISGN@24+8:33
+ out 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:22
+ in_out 0 size=48 box v=1 total=48 sum=1 ISGN@28+8:33 OSGN@38+8:22
+ debug 80004005 kept
+ missing c
+mix <OSG5 PSG1 ISG1>
+ part 0 0 size=34 box v=1 total=34 sum=1 ISG1@24+8:33
+ part 1 0 size=34 box v=1 total=34 sum=1 OSG5@24+8:11
+ part 2 0 size=48 box v=1 total=48 sum=1 ISG1@28+8:33 OSG5@38+8:11
+ part 3 0 size=34 box v=1 total=34 sum=1 PSG1@24+8:22
+ part 4 0 size=5c box v=1 total=5c sum=1 ISG1@2c+8:33 OSG5@3c+8:11 PSG1@4c+8:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=34 box v=1 total=34 sum=1 ISG1@24+8:33
+ out 0 size=34 box v=1 total=34 sum=1 OSG5@24+8:11
+ in_out 0 size=48 box v=1 total=48 sum=1 ISG1@28+8:33 OSG5@38+8:11
+ debug 80004005 kept
+ missing c
+mix <PCSG8 PSG14 PSG15 ISGN OSGN ISG10>
+ part 0 0 size=2c box v=1 total=2c sum=1 ISG1@24+0
+ part 1 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:55
+ part 2 0 size=40 box v=1 total=40 sum=1 ISG1@28+0 OSGN@30+8:55
+ part 3 0 size=30 box v=1 total=30 sum=1 PSG1@24+4:22
+ part 4 0 size=50 box v=1 total=50 sum=1 ISG1@2c+0 OSGN@34+8:55 PSG1@44+4:22
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 0 size=2c box v=1 total=2c sum=1 ISG1@24+0
+ out 0 size=34 box v=1 total=34 sum=1 OSGN@24+8:55
+ in_out 0 size=40 box v=1 total=40 sum=1 ISG1@28+0 OSGN@30+8:55
+ debug 80004005 kept
+ missing c
+mix <SMID SDTL PERF CRPT>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8000 0 size=8 raw 11.12.13.14 15.16.17.18
+ part 8001 0 size=8 raw 22.23.24.25 26.27.28.29
+ part 8002 0 size=8 raw 33.34.35.36 37.38.39.3a
+ part 8003 0 size=8 raw 44.45.46.47 48.49.4a.4b
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing d
+mix <>
+ part d 8876086c kept
+ part e 8876086c kept
+ part f 8876086c kept
+ part 14 8876086c kept
+ part 7fff 8876086c kept
+ part 8004 8876086c kept
+ part ffffffff 8876086c kept
+ in 80004005 kept
+ out 80004005 kept
+ in_out 80004005 kept
+ debug 80004005 kept
+ missing 11
+flag 0 8876086c kept
+flag 1 8876086c kept
+flag 2 8876086c kept
+flag 3 8876086c kept
+flag 4 8876086c kept
+flag 5 8876086c kept
+flag 6 8876086c kept
+flag 7 8876086c kept
+flag 8 8876086c kept
+flag 9 8876086c kept
+flag a 8876086c kept
+flag b 8876086c kept
+flag c 8876086c kept
+flag d 8876086c kept
+flag e 8876086c kept
+flag f 8876086c kept
+flag 10 8876086c kept
+flag 11 8876086c kept
+flag 12 8876086c kept
+flag 13 8876086c kept
+flag 14 8876086c kept
+flag 15 8876086c kept
+flag 16 8876086c kept
+flag 17 8876086c kept
+flag 18 8876086c kept
+flag 19 8876086c kept
+flag 1a 8876086c kept
+flag 1b 8876086c kept
+flag 1c 8876086c kept
+flag 1d 8876086c kept
+flag 1e 8876086c kept
+flag 1f 8876086c kept

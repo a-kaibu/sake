@@ -1,9 +1,15 @@
-//! シェーダーのコンパイラ (d3dcompiler_47.dll): Direct3D のどの DLL も結果のバイト列を渡すのに使う ID3DBlob ([`blob`])。
+//! シェーダーのコンパイラ (d3dcompiler_47.dll): シェーダーの入れ物 (DXBC) から部品を取り出し・剥がし・置く関数と、Direct3D の
+//! どの DLL も結果のバイト列を渡すのに使う ID3DBlob ([`blob`])。
+//!
+//! 入れ物を確かめる規則 ([`container`]) と部品の選び方 ([`part`]) は純粋な関数で、Windows 実機の出力 (guest/d3dparts.golden・
+//! d3dstrip.golden・d3dbox.golden) で確かめる。
 
 mod api;
 pub(in crate::win) mod blob;
 pub mod cases;
+mod container;
 mod needs;
+mod part;
 #[cfg(kani)]
 mod proofs;
 pub mod vtables;

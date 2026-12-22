@@ -6,6 +6,14 @@
 IMPORT void *WINAPI VirtualAlloc(void *address, DWORD size, DWORD type, DWORD protect);
 IMPORT int WINAPI VirtualProtect(void *address, DWORD size, DWORD protect, DWORD *old);
 
+/* `box` の番地 `at` に 4 バイトの値を書く。 */
+static void patch(DWORD at, DWORD value) {
+    DWORD i;
+    for (i = 0; i < 4; i++) {
+        ((unsigned char *)box)[at + i] = (unsigned char)(value >> (8 * i));
+    }
+}
+
 /* 取り出す・剥がす・置くの三つを、`data` の入れ物に。 */
 static void three(const char *name, DWORD value, const void *data, DWORD size) {
     DWORD i;
@@ -192,38 +200,53 @@ static void nulls(void) {
 
 /* 読めないページの手前に置いた入れ物: 何をどこまで読むか。 */
 static void edges(void) {
+    /* 読める長さと、変える語の番地と値。 */
+    static const struct {
+        DWORD keep;
+        DWORD at;
+        DWORD value;
+    } EDGES[] = {
+        {0x48, 0, 0},
+        {0x48, 0x3c, 9},
+        {0x20, 0, 0},
+        {0x20, 0x1c, 0x1000},
+        {0x20, 0x1c, 0x40000001},
+        {0x24, 0x20, 0x26},
+        {0x28, 0, 0},
+        {0x28, 0x20, 0x24},
+        {0x2c, 0x20, 0x26},
+        {0x30, 0x20, 0x26},
+        {0x30, 0x2c, 0x100},
+        {0x30, 0x24, 0x40},
+        {0x40, 0, 0},
+        {0x42, 0x24, 0x39},
+        {0x40, 0x3c, 0x100},
+        {0x40, 0x24, 0x41},
+        {0x44, 4, 0},
+    };
     unsigned char *page = VirtualAlloc(NULL, 8192, 0x3000, 4);
     DWORD old, i, k, size;
     VirtualProtect(page + 4096, 4096, 1, &old);
-    for (k = 0; k < 9; k++) {
-        static const char *const NAMES[] = {"whole", "one more", "header", "header, count", "table", "table, first", "second", "second, place", "sum"};
-        static const DWORD KEEP[] = {0x48, 0x48, 0x20, 0x20, 0x28, 0x28, 0x40, 0x40, 0x44};
+    for (k = 0; k < sizeof EDGES / sizeof EDGES[0]; k++) {
+        DWORD keep = EDGES[k].keep;
         size = build("ISGN SHDR");
-        if (k == 1) {
-            patch(0x3c, 9);
+        if (EDGES[k].at != 0) {
+            patch(EDGES[k].at, EDGES[k].value);
         }
-        if (k == 3) {
-            box[7] = 0x1000;
-        }
-        if (k == 5) {
-            box[8] = 0x24;
-        }
-        if (k == 7) {
-            box[9] = 0x3a;
-        }
-        if (k == 8) {
-            box[1] ^= 1;
-        } else {
+        if (EDGES[k].at != 4) {
             seal(box);
         }
-        for (i = 0; i < KEEP[k]; i++) {
-            page[4096 - KEEP[k] + i] = ((unsigned char *)box)[i];
+        for (i = 0; i < keep; i++) {
+            page[4096 - keep + i] = ((unsigned char *)box)[i];
         }
-        text("edge ");
-        three(NAMES[k], k, page + 4096 - KEEP[k], size);
-        text("edge ");
-        about(GET, page + 4096 - KEEP[k], size, 1, 0);
-        call(NAMES[k]);
+        for (i = GET; i <= STRIP; i++) {
+            field("edge ", keep);
+            field(" at ", EDGES[k].at);
+            field(" value ", EDGES[k].value);
+            text(" ");
+            about((enum Call)i, page + 4096 - keep, size, 0, 0);
+            call(CALL_NAMES[i]);
+        }
     }
     /* どの端数の番地の入れ物も同じに読む。 */
     size = build("ISGN5 SHDR");

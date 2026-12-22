@@ -2540,6 +2540,7 @@ name = "asmps10"
 about = "D3DXAssembleShader (d3dx9_35.dll) のピクセルシェーダー 1.0 の文・語・誤りの知らせと、結果の ID3DXBuffer のゲスト (`guest/asmps10.c`、体験版 e155)。"
 golden = true
 codepage = 1252
+safeseh = false
 
 [[guest]]
 name = "showmoved"
@@ -3138,3 +3139,26 @@ name = "screenhd"
 about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3dparts"
+about = "シェーダーの入れ物から部品を取り出す d3dcompiler_47.dll の関数と ID3DBlob の方法のゲスト (`guest/d3dparts.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dstrip"
+about = "シェーダーの入れ物から区画を剥がし、区画を置く d3dcompiler_47.dll の関数のゲスト (`guest/d3dstrip.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dbox"
+about = "壊れたシェーダーの入れ物と NULL・読めない引数への d3dcompiler_47.dll の答えのゲスト (`guest/d3dbox.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3dload"
+about = "d3dcompiler_47.dll を LoadLibraryA と GetProcAddress で使うゲスト (`guest/d3dload.c`)。"
+golden = true

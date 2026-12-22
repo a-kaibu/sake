@@ -5,6 +5,7 @@
  * 文そのまま。後は、区切り・大文字・注釈・数の書き方・知らない命令や登録の失敗を一つずつ問う。
  */
 #include "out.h"
+#include "sehseen.h"
 
 typedef long HRESULT;
 
@@ -77,6 +78,42 @@ static void assemble_with(const char *name, const char *source, DWORD length, DW
 
 static void assemble(const char *name, const char *source) {
     assemble_with(name, source, text_length(source), 0, 1, 1);
+}
+
+/* NULL の IID や出力先での照会。 */
+static void *asked;
+static const void *asked_iid;
+static void **asked_out;
+static DWORD asked_result;
+
+static void ask(void) {
+    asked_result = (DWORD)((QUERY)(*(void ***)asked)[0])(asked, asked_iid, asked_out);
+}
+
+static int __cdecl on_raise(ExceptionRecord *record, Registration *frame, Context *raised, void *dispatcher) {
+    (void)raised;
+    (void)dispatcher;
+    if ((record->flags & 6u) != 0) {
+        return CONTINUE_SEARCH;
+    }
+    field(" raised=", record->code);
+    field(" write=", record->info[0]);
+    unwind_to(frame, record, 0);
+    resume_at(frame);
+}
+
+static void query_null(const char *name, void *blob, const void *iid, int with_out) {
+    Registration frame;
+    void *found = (void *)0xAAAAAAAAu;
+    asked = blob;
+    asked_iid = iid;
+    asked_out = with_out ? &found : NULL;
+    put(name);
+    if (attempt(&frame, on_raise, ask) == 0) {
+        field(" result=", asked_result);
+    }
+    field(" found=", (DWORD)found);
+    put("\r\n");
 }
 
 void entry(void) {
@@ -164,6 +201,10 @@ void entry(void) {
         field(" found=", (DWORD)found);
         field(" references=", ((COUNT)(*(void ***)blob)[2])(blob));
         put("\r\n");
+        query_null("query.null_out", blob, buffer_iid, 0);
+        query_null("query.other_null_out", blob, other, 0);
+        query_null("query.null_iid", blob, NULL, 1);
+        query_null("query.null_both", blob, NULL, 0);
     }
     put("asmps10: end\r\n");
     ExitProcess(42);

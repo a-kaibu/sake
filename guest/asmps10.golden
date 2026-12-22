@@ -300,4 +300,8 @@ null=0x88760b59 error=0x000004d2 shader=0x00000000 messages=0x00000001
   message size=0x0000002b text=(1): error X2001: shader version expected
 
 buffer addref=0x00000002 release=0x00000001 unknown=0x00000000 same=0x00000001 iid=0x00000000 same=0x00000001 other=0x80004002 found=0x00000000 references=0x00000002
+query.null_out raised=0xc0000005 write=0x00000001 found=0xaaaaaaaa
+query.other_null_out raised=0xc0000005 write=0x00000001 found=0xaaaaaaaa
+query.null_iid raised=0xc0000005 write=0x00000000 found=0x00000000
+query.null_both raised=0xc0000005 write=0x00000001 found=0xaaaaaaaa
 asmps10: end
