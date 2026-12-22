@@ -2491,6 +2491,18 @@ about = "StrRStrIW がプロセスで初めて字を比べる準備をどこで�
 golden = true
 
 [[guest]]
+name = "strfirsta"
+about = "プロセスで初めて字を比べるのが StrStrA のときの最後のエラーを問うゲスト (`guest/strfirsta.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "strfirstw"
+about = "StrStrW が初めて字を比べた後の A の関数の最後のエラーを問うゲスト (`guest/strfirstw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "strgrid"
 about = "shlwapi の部分文字列を探す関数 (A) 3 種を、4 字の列の長さ 0 から 4 の全てに通す格子のゲスト (`guest/strgrid.c`、中身は `guest/strgrid.h`)。"
 golden = true
