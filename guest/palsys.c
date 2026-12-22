@@ -97,6 +97,18 @@ static void nearest(const char *name, HDC dc) {
     }
 }
 
+static void deep(HDC memory, BITMAPINFO256 *info, const char *name, WORD bits) {
+    LPVOID pixels = NULL;
+    HGDIOBJ previous;
+    HBITMAP bitmap;
+    info->header.bit_count = bits;
+    bitmap = CreateDIBSection(NULL, info, 0, &pixels, NULL, 0);
+    previous = SelectObject(memory, bitmap);
+    nearest(name, memory);
+    SelectObject(memory, previous);
+    DeleteObject(bitmap);
+}
+
 void entry(void) {
     static const DWORD mixed[] = {0x00000000u, 0x01FF0000u, 0x0200FF00u, 0x040000FFu, 0x00808080u, 0x01404040u};
     static const DWORD even[] = {0x00000000u, 0x00200000u, 0x00002000u, 0x00000020u, 0x00202020u, 0x00400000u, 0x00004000u, 0x00000040u, 0x00000000u};
@@ -174,6 +186,9 @@ void entry(void) {
     nearest("nearest.dib8", memory);
     SelectObject(memory, previous);
     DeleteObject(bitmap);
+    deep(memory, &info, "nearest.dib24", 24);
+    deep(memory, &info, "nearest.dib4", 4);
+    deep(memory, &info, "nearest.dib1", 1);
 
     palette = of(mixed, 6);
     old = SelectPalette(memory, palette, FALSE);
@@ -192,6 +207,12 @@ void entry(void) {
     ANSWER("index.paletteindex", GetNearestPaletteIndex(palette, 0x01000002u));
     ANSWER("index.paletteindex.outside", GetNearestPaletteIndex(palette, 0x01000099u));
     ANSWER("index.palettergb", GetNearestPaletteIndex(palette, 0x020000FFu));
+    ANSWER("index.rgb", GetNearestPaletteIndex(palette, 0x000000FFu));
+    ANSWER("index.dibindex", GetNearestPaletteIndex(palette, 0x10FF0003u));
+    ANSWER("index.dibindex.outside", GetNearestPaletteIndex(palette, 0x10FF0099u));
+    ANSWER("index.kind3", GetNearestPaletteIndex(palette, 0x030000FFu));
+    ANSWER("index.kind10", GetNearestPaletteIndex(palette, 0x100000FFu));
+    ANSWER("index.dc", GetNearestPaletteIndex((HPALETTE)memory, 0));
     ANSWER("index.null", GetNearestPaletteIndex(NULL, 0));
     ANSWER("index.notpalette", GetNearestPaletteIndex((HPALETTE)GetStockObject(0), 0));
     grid("grid.mixed", palette, 0x33);
@@ -214,6 +235,8 @@ void entry(void) {
     ANSWER("resize.1024", ResizePalette(palette, 1024));
     ANSWER("resize.1025", ResizePalette(palette, 1025));
     ANSWER("resize.count", GetPaletteEntries(palette, 0, 0, NULL));
+    ANSWER("resize.brush", ResizePalette((HPALETTE)GetStockObject(0), 4));
+    ANSWER("animate.brush", AnimatePalette((HPALETTE)GetStockObject(0), 0, 1, mixed));
     ANSWER("resize.null", ResizePalette(NULL, 4));
     ANSWER("resize.standard", ResizePalette(standard, 4));
     DeleteObject(palette);
