@@ -46,7 +46,7 @@ pub(super) fn known_glyph(glyph: u16, glyphs: u32) -> u16 {
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (Va, u32), u32) -> Result<Result<Vec<u16>, Reply>, End>)]
 pub(super) fn read_glyphs(ctx: &mut Ctx<'_, '_, Dwrite>, (at, count): (Va, u32), glyphs: u32) -> Result<Result<Vec<u16>, Reply>, End> {
     Ok(read_items(ctx, at, (count, 2))?.map(|bytes| {
-        bytes.chunks_exact(2).filter_map(|pair| pair.try_into().ok().map(u16::from_le_bytes)).map(|glyph| known_glyph(glyph, glyphs)).collect()
+        bytes.as_chunks().0.iter().map(|pair| known_glyph(u16::from_le_bytes(*pair), glyphs)).collect()
     }))
 }
 
@@ -196,7 +196,7 @@ pub(super) fn get_glyph_indices(ctx: &mut Ctx<'_, '_, Dwrite>, (this, points, co
     };
     let (file, face) = needs::font_file(ctx, API, look)?;
     let mut glyphs = Vec::new();
-    for point in points.chunks_exact(4).filter_map(|word| word.try_into().ok().map(u32::from_le_bytes)) {
+    for point in points.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)) {
         glyphs.push(file.glyph(face, point).ok_or(unsupported(API, DwriteCase::BrokenFontFile))?);
     }
     Ok(ctx.write_or_raise(out, &le_bytes(&glyphs))?.err().unwrap_or(Reply::Return(S_OK)))

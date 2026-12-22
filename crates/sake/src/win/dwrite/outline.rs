@@ -6,6 +6,8 @@
 //! - 輪郭の初めの点が制御点なら、終わりの点から始める。初めの点へ戻る直線は渡さず、戻る曲線は渡す。
 //! - 右から左の並びは、送りの分だけ左へ進んでから字を置く。横に寝かせた字は、縦の原点と送り幅の半分を原点に、時計回りに回す。
 
+use core::iter;
+
 use super::api::{E_INVALIDARG, works};
 use super::cases::DwriteCase;
 use super::face::read_glyphs;
@@ -138,7 +140,7 @@ fn figure(contour: &[OutlinePoint], spot: Spot, strokes: &mut Vec<Stroke>) -> Op
         } else {
             bend = Some(next);
             let ([a, b], [c, d]) = (control, next);
-            [(a + c) / 2.0, (b + d) / 2.0]
+            [a + c, b + d].map(|sum| sum / 2.0)
         };
         let (control, to) = (spot.place(control), spot.place(to));
         strokes.push(Stroke::Curve([bits(raised(from, control)), bits(raised(to, control)), bits(to)]));
@@ -196,8 +198,8 @@ fn read_reals<const N: usize>(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, count: u32)
         return Ok(Ok(vec![None; host_len(count)]));
     }
     Ok(read_items(ctx, at, (count, size_of::<[f32; N]>()))?.map(|bytes| {
-        let words: Vec<f32> = bytes.chunks_exact(4).filter_map(|word| word.try_into().ok().map(f32::from_le_bytes)).collect();
-        words.chunks_exact(N).map(|chunk| chunk.try_into().ok()).collect()
+        let words: Vec<f32> = bytes.as_chunks().0.iter().map(|word| f32::from_le_bytes(*word)).collect();
+        words.as_chunks().0.iter().copied().map(Some).collect()
     }))
 }
 
@@ -229,7 +231,7 @@ pub(in crate::win) fn next_stroke(ctx: &mut Ctx<'_, '_, Dwrite>, mut sink: Box<S
         Ok(target) => target,
         Err(reply) => return Ok(reply),
     };
-    let args = [Arg::Value(sink.sink)].into_iter().chain(args).collect();
+    let args = iter::once(Arg::Value(sink.sink)).chain(args).collect();
     Ok(Reply::Call(Callback { target, args, then: Then::Sink(sink) }))
 }
 

@@ -61,11 +61,11 @@ pub(super) fn key_of(time: u64, path: &str) -> Vec<u8> {
 #[flux_rs::spec(fn(&[u8]) -> Option<(u64, Vec<u16>)>)]
 pub(super) fn read_key(key: &[u8]) -> Option<(u64, Vec<u16>)> {
     let (time, rest) = key.split_first_chunk::<8>()?;
-    let pairs = rest.chunks_exact(2);
-    if !pairs.remainder().is_empty() {
+    let (pairs, odd) = rest.as_chunks();
+    if !odd.is_empty() {
         return None;
     }
-    let units: Vec<u16> = pairs.filter_map(|pair| pair.try_into().ok().map(u16::from_le_bytes)).collect();
+    let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
     if units.last() != Some(&0) {
         return None;
     }

@@ -31,7 +31,7 @@ fn goes_before<T: Copy, F: Fn(T, T) -> bool>(items: &[T], b: usize, a: usize, be
 ///
 /// 篩型で絞らない: 番号はどの値でも (外なら変えない)
 #[flux_rs::spec(fn(&mut [T], usize, usize))]
-fn exchange<T: Copy>(items: &mut [T], a: usize, b: usize) {
+const fn exchange<T: Copy>(items: &mut [T], a: usize, b: usize) {
     if a < items.len() && b < items.len() {
         items.swap(a, b);
     }
