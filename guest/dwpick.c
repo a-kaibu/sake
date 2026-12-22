@@ -6,7 +6,7 @@
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
-#include "dwpath.h"
+#include "dwfonts.h"
 
 typedef HRESULT(WINAPI *MODELFN)(void *self, BOOL downloadable, DWORD model, void **collection);
 
@@ -43,19 +43,15 @@ static BOOL doubled(void *family) {
 }
 static void pick(DWORD number, void *from) {
     static const DWORD SHAPES[][3] = {{400, 5, 0}, {700, 5, 0}, {400, 5, 2}, {900, 5, 1}, {900, 5, 2}, {950, 9, 1}, {1, 1, 2}};
-    DWORD families = SLOT(from, 3, GETFN)(from), n, i, k, shown = 0;
+    DWORD families = SLOT(from, 3, GETFN)(from), n, i, k;
     for (n = 0; n < families; n++) {
         void *family = NULL;
         SLOT(from, 4, ATFN)(from, n, &family);
-        if (own_font(family)) {
-            release(family);
-            continue;
-        }
         for (i = 0; doubled(family) && i < COUNT(SHAPES); i++) {
             void *list = NULL;
             DWORD count;
             add_field("pick.", number);
-            add_field(".", shown);
+            add_field(".", n);
             add_field(" ", SHAPES[i][0]);
             add_field(",", SHAPES[i][1]);
             add_field(",", SHAPES[i][2]);
@@ -75,7 +71,6 @@ static void pick(DWORD number, void *from) {
             flush();
         }
         release(family);
-        shown++;
     }
 }
 
