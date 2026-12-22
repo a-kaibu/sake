@@ -4,7 +4,7 @@
  *
  * 構造体の大きさを替えて呼び、答え・最後のエラー (前に 1234 にする)・構造体を書く。位置は GetCursorPos と同じか、カーソルは
  * LoadCursorA の共有のカーソルの番号だけを書く。次に、カーソルの下に置いた自分のウィンドウを見せ、クラスのカーソル・SetCursor・
- * ShowCursor が flags と hCursor をどう変えるかを書く。カーソルは動かさない。
+ * ShowCursor が flags と hCursor をどう変えるかを、ウィンドウのある間と無い間に書く。カーソルは動かさない。
  */
 #include "out.h"
 #include "user.h"
@@ -93,6 +93,19 @@ static void settle(void) {
     }
 }
 
+/* カーソルの下に自分のウィンドウが無いときの表示の数。 */
+static void outside(void) {
+    ShowCursor(TRUE);
+    settle();
+    ask("outside.more", 20);
+    ShowCursor(TRUE);
+    settle();
+    ask("outside.more", 20);
+    ShowCursor(FALSE);
+    ShowCursor(FALSE);
+    ask("outside.back", 20);
+}
+
 static void shown(HINSTANCE module) {
     WNDCLASSA wc = {0, DefWindowProcA, 0, 0, NULL, NULL, NULL, NULL, NULL, "SakeCursorInfo"};
     POINT now;
@@ -127,6 +140,7 @@ static void shown(HINSTANCE module) {
     DestroyWindow(hwnd);
     settle();
     ask("destroyed", 20);
+    outside();
 }
 
 void entry(void) {
@@ -137,6 +151,7 @@ void entry(void) {
     ask("size.21", 21);
     ask("size.24", 24);
     ask("plain", 20);
+    outside();
     shown(GetModuleHandleA(NULL));
     SetLastError(MARK);
     put_value("null.answer", (DWORD)GetCursorInfo(NULL));
