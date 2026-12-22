@@ -47,9 +47,9 @@ IMPORT BOOL WINAPI InitOnceComplete(DWORD *once, DWORD flags, LPVOID context);
 #define SILENT 3u
 
 /* 子が知らせるもの (WM_APP に足す番号)。 */
-enum { CALLBACK_RAN, VECTORED, PARAMETER, CONTINUED, FRAMED, FILTERED, RETURNED, WORD_AFTER, TELLS };
+enum { CALLBACK_RAN, VECTORED, PARAMETER, PREVIOUS, CONTINUED, FRAMED, FILTERED, RETURNED, WORD_AFTER, TELLS };
 
-static const char *const tells[TELLS] = {"  callback", "  vectored", "  parameter", "  continued", "  framed", "  filtered", "  returned", "  word"};
+static const char *const tells[TELLS] = {"  callback", "  vectored", "  parameter", "  previous", "  continued", "  framed", "  filtered", "  returned", "  word"};
 
 IMPORT DWORD WINAPI MsgWaitForMultipleObjects(DWORD count, const HANDLE *handles, BOOL all, DWORD ms, DWORD mask);
 
@@ -69,12 +69,13 @@ static void tell_record(DWORD what, const ExceptionRecord *record) {
 
 static DWORD scenario;
 
-/* 例外の引数の一つ目と前の記録の有無も知らせ、7 番からの場合は「続ける」を答える。 */
+/* 例外の引数の一つ目 (スタックの中の番地) の下の 2 ビットと、例外を上げた所のスタックのすぐ上を指すか、前の記録の
+ * 有無も知らせ、7 番からの場合は「続ける」を答える。 */
 static LONG WINAPI vectored(Pointers *pointers) {
     const ExceptionRecord *record = pointers->record;
     tell_record(VECTORED, record);
-    tell(PARAMETER, record->info[0] - pointers->context->ebp, record->info[0] - pointers->context->esp);
-    tell(PARAMETER, *(const unsigned char *)record->info[0], (DWORD)&record - record->info[0]);
+    tell(PARAMETER, record->info[0] & 3u, record->info[0] - pointers->context->esp < 0x1000u);
+    tell(PREVIOUS, record->record != NULL, 0);
     return scenario >= 7 ? -1 : 0;
 }
 

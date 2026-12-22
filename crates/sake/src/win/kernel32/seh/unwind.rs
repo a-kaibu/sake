@@ -119,19 +119,19 @@ pub(in crate::win) const fn raise_status(ctx: &mut Ctx<'_, '_, Kernel32>, (statu
     Ok(Reply::Seh(Request::Raise(RaisedRecord(record))))
 }
 
-/// `ReportFailure(status, address)`: kernelbase.dll の関数の中で、続けられない失敗を知らせてプロセスを終える (Windows の
+/// `ReportFailure(status, byte)`: kernelbase.dll の関数の中で、続けられない失敗を知らせてプロセスを終える (Windows の
 /// RtlRunOnceExecuteOnce が呼ぶ RtlReportFatalFailure)。
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 番号 `status`、続けられない印、引数 `address` 一つの記録を、ベクタ化された例外のハンドラだけに見せて、プロセスを `status` で終える @test(sake::guests oncefatal::the_default_host_matches_windows)
+/// - 後: 番号 `status`、続けられない印、引数 `byte` 一つの記録を、ベクタ化された例外のハンドラだけに見せて、プロセスを `status` で終える @test(sake::guests oncefatal::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号と番地はどの値でも (記録に写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win) const fn report_failure(ctx: &mut Ctx<'_, '_, Kernel32>, (status, address): (u32, u32)) -> Result<Reply, End> {
-    let info = [address, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+pub(in crate::win) const fn report_failure(ctx: &mut Ctx<'_, '_, Kernel32>, (status, byte): (u32, u32)) -> Result<Reply, End> {
+    let info = [byte, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     let record = ExceptionRecord { code: status, flags: EXCEPTION_NONCONTINUABLE, record: 0, address: ctx.at().eip, params: 1, info };
     Ok(Reply::Seh(Request::Fail(RaisedRecord(record))))
 }

@@ -393,12 +393,12 @@ void WINAPI RaiseStatus(DWORD status) {
 
 static int failure_calls;
 static DWORD failure_status;
-static volatile DWORD *failure_address;
+static DWORD failure_offset;
 
-void WINAPI ReportFailure(DWORD status, volatile DWORD *address) {
+void WINAPI ReportFailure(DWORD status, const volatile unsigned char *byte) {
     failure_calls++;
     failure_status = status;
-    failure_address = address;
+    failure_offset = __CPROVER_POINTER_OFFSET(byte);
 }
 
 /* 一貫した錠の語: 空き、排他、共有 (2^20 未満のスレッド) と、待つスレッドの印。 */
@@ -663,7 +663,7 @@ void kernelbase_once_execute(void) {
     got = InitOnceExecuteOnce(&once, initialize_once, (LPVOID)0x77u, wanted ? &context : 0);
     word = wanted ? once_context : 0u;
     __CPROVER_assert(once_runs == (before == 0 ? 1 : 0), "始めていなければ一度だけ呼ぶ");
-    __CPROVER_assert(failure_calls == 0 || failure_address == &once, "終わる理由の引数は語の番地");
+    __CPROVER_assert(failure_calls == 0 || (failure_offset == 3u && !got), "引数はスタックの語の最後のバイトで、戻れば FALSE");
     if ((before & ONCE_STATE) == ONCE_ASYNC) {
         __CPROVER_assert(failure_calls == 1 && failure_status == STATUS_INVALID_PARAMETER_2 && once == before, "非同期で始まっていればプロセスを終える");
     } else if (before != 0) {

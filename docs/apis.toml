@@ -11042,7 +11042,7 @@ verified = ["srwlock.golden: srw.free.release_shared"]
 [[api]]
 module = "sake"
 name = "ReportFailure"
-contract = "sake の kernelbase.dll の InitOnceExecuteOnce だけが呼ぶ。番号 status の、続けられない・引数 address 一つの例外の記録を、ベクタ化された例外のハンドラだけに見せて (SEH の連なりと処理されない例外のフィルタへは進まない)、プロセスを status で終える (Windows の RtlReportFatalFailure)。"
+contract = "sake の kernelbase.dll の InitOnceExecuteOnce だけが呼ぶ。番号 status の、続けられない・引数 byte (呼び出し元のスタックの語の最後のバイトの番地) 一つの例外の記録を、ベクタ化された例外のハンドラだけに見せて (SEH の連なりと処理されない例外のフィルタへは進まない)、プロセスを status で終える (Windows の RtlReportFatalFailure)。"
 unsupported = []
 verified = ["oncefatal.golden: scenario, vectored, parameter, exit"]
 

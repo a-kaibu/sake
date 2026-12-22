@@ -875,8 +875,8 @@ verified = ["srwlock.golden: once.init"]
 [[function]]
 module = "kernelbase"
 name = "InitOnceExecuteOnce"
-contract = "まだ終えていなければ関数を一度だけ呼び、関数が 0 でない値を返せば文脈を覚えて TRUE、0 なら始めていない所へ戻して FALSE。終えていれば関数を呼ばずに覚えた文脈を渡して TRUE。他のスレッドが初期化している間は待ち、それが失敗すれば自分がやり直す。文脈の置き場が NULL なら関数にも NULL を渡し、文脈は 0。文脈の下の 2 ビットが立つ (STATUS_INVALID_PARAMETER_3)、非同期で始まった語 (STATUS_INVALID_PARAMETER_2)、関数が語を途中でなくした (STATUS_UNSUCCESSFUL) ときは、ベクタ化された例外のハンドラだけに見せてプロセスをその番号で終える。"
-verified = ["srwlock.golden: once.execute, once.execute.failed, once.execute.again, once.execute.again.null, once.execute.null, once.execute.result2, once.threads:, once.threads.failed:", "oncefatal.golden: scenario, vectored, parameter, exit"]
+contract = "まだ終えていなければ関数を一度だけ呼び、関数が 0 でない値を返せば文脈を覚えて TRUE、0 なら始めていない所へ戻して FALSE。終えていれば関数を呼ばずに覚えた文脈を渡して TRUE。他のスレッドが初期化している間は待ち、それが失敗すれば自分がやり直す。文脈の置き場が NULL なら関数にも NULL を渡し、文脈は 0。文脈の下の 2 ビットが立つ (STATUS_INVALID_PARAMETER_3)、非同期で始まった語 (STATUS_INVALID_PARAMETER_2)、関数が語を途中でなくした (STATUS_UNSUCCESSFUL) ときは、ベクタ化された例外のハンドラだけに見せてプロセスをその番号で終える (ハンドラが続けると答えれば FALSE を返す)。"
+verified = ["srwlock.golden: once.execute, once.execute.failed, once.execute.again, once.execute.again.null, once.execute.null, once.execute.result2, once.threads:, once.threads.failed:", "oncefatal.golden: scenario, vectored, parameter, previous, exit, returned"]
 
 [[function]]
 module = "kernelbase"

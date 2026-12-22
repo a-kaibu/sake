@@ -58,8 +58,8 @@ IMPORT BOOL WINAPI ParkEnter(volatile DWORD *address, DWORD expected, DWORD desi
 IMPORT BOOL WINAPI ParkWait(volatile DWORD *address, DWORD milliseconds, DWORD mark);
 IMPORT void WINAPI ParkWake(volatile DWORD *address, DWORD how, DWORD mark);
 IMPORT void WINAPI RaiseStatus(DWORD status);
-/* 番号 `status`・引数 `address` の例外をベクタ化されたハンドラだけに見せて、プロセスを `status` で終える。 */
-IMPORT void WINAPI ReportFailure(DWORD status, volatile DWORD *address);
+/* 番号 `status`・引数 `byte` (スタックのバイトの番地) の例外をベクタ化されたハンドラだけに見せて、プロセスを `status` で終える。 */
+IMPORT void WINAPI ReportFailure(DWORD status, const volatile unsigned char *byte);
 IMPORT BOOL WINAPI TlsExpand(DWORD index, LPVOID value);
 IMPORT BOOL WINAPI PeekMessageHost(void *msg, HWND hwnd, UINT first, UINT last, UINT flags);
 
@@ -656,7 +656,9 @@ BOOL WINAPI InitOnceExecuteOnce(volatile DWORD *once, ONCE_FUNCTION function, LP
         status = made ? complete_once(once, 0, context ? (DWORD)*context : 0u) : complete_once(once, INIT_ONCE_INIT_FAILED, 0u);
     }
     if (status != STATUS_SUCCESS) {
-        ReportFailure(status, once);
+        /* 引数は、Windows と同じくスタックの語の最後のバイトの番地 (guest/oncefatal.golden の parameter)。 */
+        volatile DWORD reported = 0;
+        ReportFailure(status, (const volatile unsigned char *)&reported + 3);
         /* 例外のハンドラが「続ける」と答えたときだけ戻る。 */
         return FALSE;
     }
