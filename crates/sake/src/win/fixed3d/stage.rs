@@ -562,6 +562,7 @@ impl Step<'_> {
             let part = |a: f32, b: f32| (a - 0.5) * (b - 0.5);
             return [((part(ar, br) + part(ag, bg) + part(ab, bb)) * 4.0).clamp(0.0, 1.0); 4];
         }
+        let without = |combine: &Combine| registers.texel.is_none() && combine.uses_texture();
         let first = self.index == 0;
         let ([zr, zg, zb, _], [or, og, ob, oa], [tr, tg, tb, _]) = (zero, one, two);
         let [cr, cg, cb, ca] = registers.current;
@@ -575,10 +576,11 @@ impl Step<'_> {
             };
             color.operation.value(arguments, registers).unwrap_or_else(special).clamp(0.0, 1.0)
         };
-        let (red, green, blue) = (of([zr, or, tr], cr), of([zg, og, tg], cg), of([zb, ob, tb], cb));
+        let (red, green, blue) = if without(color) { (cr, cg, cb) } else { (of([zr, or, tr], cr), of([zg, og, tg], cg), of([zb, ob, tb], cb)) };
         let alpha = match opacity {
             Opacity::Kept => ca,
             Opacity::Full => 1.0,
+            Opacity::Combined if without(&self.stage.alpha) => ca,
             Opacity::Combined => {
                 let alpha = &self.stage.alpha;
                 let [_, _, _, own] = registers.diffuse;

@@ -149,6 +149,10 @@ struct Brush<'a> {
     pipeline: &'a Pipeline<'a>,
     /// 段の手順。
     chain: Chain<'a>,
+    /// 頂点の位置の元の画素。変換した頂点ならビューポートの左上、変換する頂点なら描く先の左上。
+    base: [u16; 2],
+    /// 描く画素の、`base` からの横と縦の範囲 (ビューポートの中)。
+    window: [std::ops::Range<u16>; 2],
 }
 
 impl Pipeline<'_> {
@@ -176,7 +180,9 @@ impl Pipeline<'_> {
         if used.iter().filter_map(|vertex| vertex.clip).any(|[_, _, z, w]| z < 0.0 || z > w) {
             return Err(Refusal::DepthClip);
         }
-        let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor)) };
+        let View { x, y, width, height, .. } = self.view;
+        let (base, window) = if layout.is_placed() { ([x, y], [0..width, 0..height]) } else { ([0, 0], [x..x.saturating_add(width), y..y.saturating_add(height)]) };
+        let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor)), base, window };
         match shape {
             Shape::Points => {
                 for vertex in &used {
@@ -224,7 +230,8 @@ impl Brush<'_> {
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, [u16; _], &V))]
     fn dot<V: super::stage::Varied>(&self, target: &mut Target<'_>, pixel: [u16; 2], input: &V) {
-        self.pipeline.output.draw(target, pixel, &self.chain, input);
+        let ([column, row], [left, top]) = (pixel, self.base);
+        self.pipeline.output.draw(target, [column.saturating_add(left), row.saturating_add(top)], &self.chain, input);
     }
 
     /// 点を描く。
@@ -235,7 +242,8 @@ impl Brush<'_> {
     #[flux_rs::spec(fn(&Self, &mut Target, &Vertex))]
     fn point(&self, target: &mut Target<'_>, vertex: &Vertex) {
         let [x, y] = vertex.place;
-        let (columns, rows) = (point(x, vertex.size, target.width), point(y, vertex.size, target.height));
+        let [across, down] = self.window.clone();
+        let (columns, rows) = (point(x, vertex.size, across), point(y, vertex.size, down));
         for row in rows {
             for column in columns.clone() {
                 self.dot(target, [column, row], &Even(vertex.values));
@@ -250,7 +258,7 @@ impl Brush<'_> {
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _]))]
     fn line(&self, target: &mut Target<'_>, [a, b]: &[Vertex; 2]) {
-        let (width, height) = (target.width, target.height);
+        let View { width, height, .. } = self.pipeline.view;
         let Some([from, to]) = clip::line(a.place, b.place, [f32::from(width), f32::from(height)]) else { return };
         let Some(line) = Line::new(from, to) else { return };
         let tall = to.y.abs_diff(from.y) > to.x.abs_diff(from.x);
@@ -342,9 +350,7 @@ impl Brush<'_> {
         let places = Places::new(snapped.map(super::cover::places));
         let weighed = turned.map(|vertex| vertex.values.weighed(vertex.values.rhw()));
         let planes = Values::gathered(weighed.each_ref(), |values| places.zeroed(values));
-        let View { x, y, width, height, .. } = self.pipeline.view;
-        let window = [x..x.saturating_add(width).min(target.width), y..y.saturating_add(height).min(target.height)];
-        self.fill(target, snapped, &Slopes { planes, quad: planes, near: Near::Scaled, flat }, window);
+        self.fill(target, snapped, &Slopes { planes, quad: planes, near: Near::Scaled, flat });
     }
 
     /// 変換した頂点の三角形を描く。
@@ -365,9 +371,9 @@ impl Brush<'_> {
         } else {
             [a, b, c]
         };
-        let size = [target.width, target.height].map(f32::from);
+        let View { width, height, .. } = self.pipeline.view;
+        let size = [width, height].map(f32::from);
         let pieces = if clip::fits(&turned.map(|corner| corner.place), size) { vec![turned] } else { clip::on_screen(&turned, size, near) };
-        let window = [0..target.width, 0..target.height];
         for piece in pieces {
             let places = Places::new(piece.map(|corner| corner.place));
             let values = piece.each_ref().map(|corner| &corner.values);
@@ -377,18 +383,19 @@ impl Brush<'_> {
                 near: if near { Near::Divided } else { Near::Even },
                 flat,
             };
-            self.fill(target, piece.map(|corner| snap(corner.place)), &surface, window.clone());
+            self.fill(target, piece.map(|corner| snap(corner.place)), &surface);
         }
     }
 
-    /// 頂点 `corners` の三角形の、`window` (横と縦) の中の画素を描く。
+    /// 頂点 `corners` の三角形の、ビューポートの中の画素を描く。
     ///
     /// # 契約
     /// - 後: 覆う画素が値の元 `surface` の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
-    #[flux_rs::spec(fn(&Self, &mut Target, [Point<i32>; _], &Slopes, [std::ops::Range<u16>; _]))]
-    fn fill(&self, target: &mut Target<'_>, corners: [Point<i32>; 3], surface: &Slopes, [columns, rows]: [std::ops::Range<u16>; 2]) {
+    #[flux_rs::spec(fn(&Self, &mut Target, [Point<i32>; _], &Slopes))]
+    fn fill(&self, target: &mut Target<'_>, corners: [Point<i32>; 3], surface: &Slopes) {
         let Some(cover) = Cover::new(corners) else { return };
+        let [columns, rows] = self.window.clone();
         for row in cover.rows(rows) {
             for column in cover.span(row, columns.clone()) {
                 self.dot(target, [column, row], &surface.spot([column, row]));

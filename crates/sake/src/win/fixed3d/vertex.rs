@@ -373,7 +373,8 @@ impl<'a> Placer<'a> {
         if let Some(place) = place.first_chunk::<4>() {
             let [x, y, z, rhw] = place.map(f32::from_bits);
             let sets = self.stages.each_ref().map(|stage| stage.coordinates.passed(&sets));
-            return Some(Vertex { place: [x, y], values: Values::new(z, rhw, diffuse, specular, sets), clip: None, size: self.points.size(size, None) });
+            let (left, top) = (f32::from(self.view.x), f32::from(self.view.y));
+            return Some(Vertex { place: [x - left, y - top], values: Values::new(z, rhw, diffuse, specular, sets), clip: None, size: self.points.size(size, None) });
         }
         let [x, y, z] = place.first_chunk::<3>()?.map(f32::from_bits);
         let camera = through(through([x, y, z, 1.0], &self.space.world), &self.space.view);

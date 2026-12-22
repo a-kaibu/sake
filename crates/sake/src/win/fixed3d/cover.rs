@@ -133,20 +133,20 @@ fn within(range: Range<i64>, limit: Range<u16>) -> Range<u16> {
     start..clamp(range.end).max(start)
 }
 
-/// 位置 `at` の、大きさ `size` の点が、長さ `len` の並びの中で光らせる画素。
+/// 位置 `at` の、大きさ `size` の点が、範囲 `limit` の中で光らせる画素。
 ///
 /// # 契約
-/// - 後: 点が並びの外なら空。他は、大きさの半分だけ手前から先まで (手前の端は含む) の番号 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: 点が範囲の外なら空。他は、大きさの半分だけ手前から先まで (手前の端は含む) の番号 @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置と大きさはどの値でも
-#[flux_rs::spec(fn(f32, PointSize, u16) -> Range<u16>)]
-pub(super) fn point(at: f32, size: PointSize, len: u16) -> Range<u16> {
-    if at + size.raw < 0.0 || at - size.raw >= f32::from(len) {
+#[flux_rs::spec(fn(f32, PointSize, Range<u16>) -> Range<u16>)]
+pub(super) fn point(at: f32, size: PointSize, limit: Range<u16>) -> Range<u16> {
+    if at + size.raw < f32::from(limit.start) || at - size.raw >= f32::from(limit.end) {
         return 0..0;
     }
     let half = size.drawn / 2.0;
     let first = |edge: f32| i64::from(trunc_i32(edge.ceil()));
-    within(first(at - half)..first(at + half), 0..len)
+    within(first(at - half)..first(at + half), limit)
 }
 
 #[cfg(test)]
