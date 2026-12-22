@@ -65,7 +65,7 @@ struct Process<R> {
 /// 実行ファイル `exe` を、`contents` の引数と環境で、終わるまで実行する。
 ///
 /// # 契約
-/// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・入力なら、出力と終わり方は Linux と同じ @test(run_native_guests_like_linux)
+/// - 後: 終わるまで実行した結果。同じ実行ファイル・引数・入力なら、出力と終わり方は Linux と同じ @test(sort_orders_like_linux)
 /// - 変える: executor, host, input
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)

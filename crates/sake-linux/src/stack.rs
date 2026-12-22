@@ -168,7 +168,7 @@ impl Down {
 ///
 /// # 契約
 /// - 拒む: 文字列が一つの上限か合計の上限を超えれば `None` @test(sake-linux stack::tests::too_long_arguments_are_refused)
-/// - 後: ESP は 16 の倍数で、そこに引数の数、引数の番地、0、環境の番地、0、auxv が並び、番地は同じ内容の中の文字列を指す @test(sake-linux stack::tests::the_stack_reads_back_what_was_given) @test(run_native_guests_like_linux)
+/// - 後: ESP は 16 の倍数で、そこに引数の数、引数の番地、0、環境の番地、0、auxv が並び、番地は同じ内容の中の文字列を指す @test(sake-linux stack::tests::the_stack_reads_back_what_was_given) @test(sort_orders_like_linux)
 ///
 /// 篩型で絞らない: 番地はどの値でも (スタックの終わりから引くだけ)
 #[must_use]

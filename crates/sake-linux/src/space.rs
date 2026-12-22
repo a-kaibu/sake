@@ -51,7 +51,7 @@ impl<R: Region> Space<R> {
     ///
     /// # 契約
     /// - 拒む: プロセスか実体の表を作れなければ `End`
-    /// - 後: 32 ビットの空のアドレス空間 @test(run_native_guests_like_linux)
+    /// - 後: 32 ビットの空のアドレス空間 @test(sort_orders_like_linux)
     pub(crate) fn new(mut kernel: Kernel, region: R) -> Result<Space<R>, End> {
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let capacity = kernel.limits().backing_bytes();
@@ -91,7 +91,7 @@ impl<R: Region> Space<R> {
     ///
     /// # 契約
     /// - 拒む: メモリの経路の障害なら `End`
-    /// - 後: 全て読めれば真 @test(run_native_guests_like_linux)
+    /// - 後: 全て読めれば真 @test(sort_orders_like_linux)
     /// - 変える: out, self.backings, self.region
     /// - 失敗: 変えうる out, self.backings, self.region — 読む途中で経路が壊れる
     ///
@@ -107,7 +107,7 @@ impl<R: Region> Space<R> {
     ///
     /// # 契約
     /// - 拒む: メモリの経路の障害なら `End`
-    /// - 後: 全て書ければ真 @test(run_native_guests_like_linux)
+    /// - 後: 全て書ければ真 @test(sort_orders_like_linux)
     /// - 変える: self.backings, self.region
     /// - 失敗: 変えうる self.backings, self.region — 書く途中で経路が壊れる
     ///
@@ -124,7 +124,7 @@ impl<R: Region> Space<R> {
     /// # 契約
     /// - 前: `permit` はこのプロセスのスレッドの、今貸し出されている実行権 @caller
     /// - 拒む: 実行器かメモリの経路の障害なら `End`
-    /// - 後: 実行した結果と、最後に失敗したアクセスの理由 @test(run_native_guests_like_linux)
+    /// - 後: 実行した結果と、最後に失敗したアクセスの理由 @test(sort_orders_like_linux)
     /// - 変える: cpu, executor, self.backings, self.region
     /// - 失敗: 変えうる cpu, executor, self.backings, self.region — 実行の途中で経路が壊れる
     ///
@@ -157,7 +157,7 @@ impl<R: Region> Space<R> {
     /// # 契約
     /// - 前: 範囲はページの境で、空いていて、`contents` は範囲より長くない @caller
     /// - 拒む: kome の失敗なら `Err(End)`、資源の上限なら `Ok(Err(資源))`
-    /// - 後: 範囲は権限 `prot` で、内容は `contents` の後に 0 が続く @test(run_native_guests_like_linux)
+    /// - 後: 範囲は権限 `prot` で、内容は `contents` の後に 0 が続く @test(sort_orders_like_linux)
     /// - 変える: self
     /// - 失敗: 変えうる self — 実体を作った後で止まる (放した実体は kome が回収を知らせる)
     ///
@@ -212,7 +212,7 @@ impl<R: Region> Space<R> {
     /// # 契約
     /// - 前: 範囲はページの境で、空でない @caller
     /// - 拒む: kome の失敗なら `Err(End)`、分けて資源の上限を超えるなら `Ok(Err(資源))`
-    /// - 後: 範囲の、内容を置いてある所の権限は `prot` で、内容は変わらない @test(run_native_guests_like_linux)
+    /// - 後: 範囲の、内容を置いてある所の権限は `prot` で、内容は変わらない @test(sort_orders_like_linux)
     /// - 変える: self
     /// - 失敗: 変えうる self — 前の部分を変えた後で止まる
     ///
@@ -235,7 +235,7 @@ impl<R: Region> Space<R> {
     /// # 契約
     /// - 前: `at` は範囲の中で、範囲はページの境 @caller
     /// - 拒む: 既に内容を置いてあれば内部の状態の誤り、資源の上限なら `End::Limit`、kome の失敗なら `End`
-    /// - 後: `at` の上下の、置いてある所か範囲の端までが、権限 `prot` の 0 のページ @test(run_native_guests_like_linux)
+    /// - 後: `at` の上下の、置いてある所か範囲の端までが、権限 `prot` の 0 のページ @test(sort_orders_like_linux)
     /// - 変える: self
     /// - 失敗: 変えうる self — 実体を作った後で止まる
     ///

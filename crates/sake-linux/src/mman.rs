@@ -136,7 +136,7 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// # 契約
     /// - 拒む: 区画が重なるか kome の失敗と資源の上限なら `End`
-    /// - 後: 区画の内容と続く 0 のページがあり、brk はイメージの終わりをページへ切り上げた所から始まる @test(run_native_guests_like_linux)
+    /// - 後: 区画の内容と続く 0 のページがあり、brk はイメージの終わりをページへ切り上げた所から始まる @test(sort_orders_like_linux)
     ///
     /// 篩型で絞らない: 番地はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(Space<R>, Image, u64) -> Result<ProcessMemory<R>, End>)]
@@ -274,7 +274,7 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `End`
-    /// - 後: 先頭から読めた長さ。スタックの下に触れたら伸ばして続ける @test(run_native_guests_like_linux)
+    /// - 後: 先頭から読めた長さ。スタックの下に触れたら伸ばして続ける @test(sort_orders_like_linux)
     /// - 変える: out, self
     /// - 失敗: 変えうる out, self — 前の部分を読んだ後で止まる
     ///
@@ -300,7 +300,7 @@ impl<R: Region> ProcessMemory<R> {
     ///
     /// # 契約
     /// - 拒む: メモリの経路の障害か kome の失敗なら `End`
-    /// - 後: 先頭から書けた長さ。スタックの下に触れたら伸ばして続ける @test(run_native_guests_like_linux)
+    /// - 後: 先頭から書けた長さ。スタックの下に触れたら伸ばして続ける @test(sort_orders_like_linux)
     /// - 変える: self
     /// - 失敗: 変えうる self — 前の部分を書いた後で止まる
     ///

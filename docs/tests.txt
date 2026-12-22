@@ -415,9 +415,14 @@ sake-linux elf::tests::the_rest_of_the_last_page_is_zero_only_past_the_file_part
 sake-linux mman::tests::the_number_of_areas_is_limited
 sake-linux stack::tests::the_stack_reads_back_what_was_given
 sake-linux stack::tests::too_long_arguments_are_refused
+sake-linux::native a_guest_that_maps_zeros_over_itself_ends_like_linux
+sake-linux::native cat_copies_like_linux
+sake-linux::native echo_writes_like_linux
 sake-linux::native faults_end_with_the_same_signal_as_linux
+sake-linux::native faults_of_unmarked_programs_end_with_the_same_signal_as_linux
 sake-linux::native memory_calls_match_linux
-sake-linux::native run_native_guests_like_linux
+sake-linux::native programs_run_under_the_same_limits_on_every_machine
+sake-linux::native sort_orders_like_linux
 sake-linux::native the_first_stack_is_the_one_linux_makes
 sake-linux::native transfers_fail_and_stop_where_linux_does
 sake-linux::run a_failing_input_stops_the_run

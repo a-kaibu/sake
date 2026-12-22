@@ -69,7 +69,7 @@ impl Call {
     ///
     /// # 契約
     /// - 拒む: 実装していない番号なら `None`
-    /// - 後: i386 の番号 `number` のシステムコール @test(run_native_guests_like_linux)
+    /// - 後: i386 の番号 `number` のシステムコール @test(sort_orders_like_linux)
     ///
     /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
     #[must_use]
@@ -181,7 +181,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     ///
     /// # 契約
     /// - 拒む: 実装していない番号と扱わない使い方は `Unsupported`、ホストか kome の失敗なら `End`
-    /// - 後: 終わるシステムコールなら終了コード、他は EAX に答えを書いて続ける @test(run_native_guests_like_linux)
+    /// - 後: 終わるシステムコールなら終了コード、他は EAX に答えを書いて続ける @test(sort_orders_like_linux)
     /// - 変える: cpu, self.host, self.input, self.memory
     /// - 失敗: 変えうる cpu, self.host, self.input, self.memory — 処理の途中で止まる @test(unknown_calls_stop_with_their_number)
     pub fn call(&mut self, cpu: &mut Cpu) -> Result<Outcome, End> {
@@ -229,7 +229,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     ///
     /// # 契約
     /// - 拒む: 開いていない記述子なら EBADF、個数が 1024 を超えるか長さが符号つきの 32 ビットに収まらなければ EINVAL、並びに触れられなければ EFAULT
-    /// - 後: 並びの順の範囲。長さの合計は一度に読み書きできる上限まで @test(run_native_guests_like_linux)
+    /// - 後: 並びの順の範囲。長さの合計は一度に読み書きできる上限まで @test(sort_orders_like_linux)
     /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — スタックを伸ばした後で断る
     ///
@@ -264,7 +264,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     ///
     /// # 契約
     /// - 拒む: 読めない記述子なら EBADF、一つ目の塊も写せなければ EFAULT、ホストが読めなければ `End::Host`
-    /// - 後: 届いている分を、範囲の長さの合計まで写した長さ。入力が終わっていれば 0 @test(reading_consumes_the_input_in_order) @test(run_native_guests_like_linux)
+    /// - 後: 届いている分を、範囲の長さの合計まで写した長さ。入力が終わっていれば 0 @test(reading_consumes_the_input_in_order) @test(sort_orders_like_linux)
     /// - 変える: self.input, self.memory
     /// - 失敗: 変えうる self.input, self.memory — 写す途中で止まる
     ///
@@ -302,7 +302,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     ///
     /// # 契約
     /// - 拒む: 書けない記述子なら EBADF、一つ目の塊も読めなければ EFAULT、ホストが書けなければ `End::Host`
-    /// - 後: ホストへ書いた長さ @test(run_native_guests_like_linux)
+    /// - 後: ホストへ書いた長さ @test(sort_orders_like_linux)
     /// - 変える: self.host, self.memory
     /// - 失敗: 変えうる self.host, self.memory — 書く途中で止まる
     ///
@@ -348,7 +348,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     ///
     /// # 契約
     /// - 拒む: 書けない番地なら EFAULT
-    /// - 後: `at` に、65 バイトずつの六つの名前 (OS・機械の名前・版・組み立ての版・CPU・領域) @test(run_native_guests_like_linux)
+    /// - 後: `at` に、65 バイトずつの六つの名前 (OS・機械の名前・版・組み立ての版・CPU・領域) @test(sort_orders_like_linux)
     /// - 変える: self.memory
     /// - 失敗: 変えうる self.memory — 前の部分を書いた後で断る
     ///
