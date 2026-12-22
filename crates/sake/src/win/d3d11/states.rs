@@ -59,6 +59,9 @@ pub(super) const fn factor(value: u32, alpha: bool) -> bool {
 /// # 契約
 /// - 拒む: 混ぜるときの誤った係数か演算、15 より大きい書く色は E_INVALIDARG、論理の演算は `Unmeasured`
 /// - 後: 混ぜない描く先は {0, 0, ONE, ZERO, ADD, ONE, ZERO, ADD, NOOP, 書く色}、混ぜる描く先は旗を 1 にした値 @test(sake::guests d3d11make::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (全ての語を確かめる)
+#[flux_rs::spec(fn(Target) -> Result<Target, Refused>)]
 const fn target(desc: Target) -> Result<Target, Refused> {
     let [enable, logic, from, to, op, from_alpha, to_alpha, op_alpha, _, mask] = desc;
     if logic != 0 {

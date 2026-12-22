@@ -225,7 +225,7 @@ fn alike(to: &Resource, from: &Resource) -> bool {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn<'a>(&Dxgi, &str, (u32, u32, u32)) -> Result<[(Id, &Resource); _], End>)]
+#[flux_rs::spec(fn(&Dxgi, &str, (u32, u32, u32)) -> Result<[(Id, &Resource); _], End>)]
 fn ends<'a>(dxgi: &'a Dxgi, api: &'static str, (this, to, from): (u32, u32, u32)) -> Result<[(Id, &'a Resource); 2], End> {
     dxgi.context(api, this)?;
     let (target, source) = (dxgi.resource(api, to)?, dxgi.resource(api, from)?);

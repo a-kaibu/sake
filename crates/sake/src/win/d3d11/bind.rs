@@ -218,6 +218,9 @@ fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, role: Role) -> Result<Optio
 /// - 拒む: 見え方の番が無ければ内部の不変条件の違反、寸法が同じで枚か標本の数が違えば `End`
 /// - 後: 全ての見え方の幅と高さが同じなら真 @test(sake::guests d3d11use::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 見え方の並びはどれでも (表を引くだけ)
+#[flux_rs::spec(fn(&Dxgi, &str, &[Id]) -> Result<bool, End>)]
 fn matched(dxgi: &Dxgi, api: &'static str, views: &[Id]) -> Result<bool, End> {
     let mut sizes = Vec::new();
     for id in views {

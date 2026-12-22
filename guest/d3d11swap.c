@@ -68,12 +68,11 @@ static void *factory, *dxgi, *adapter;
 static HWND window;
 static DWORD listening;
 
-/* 走らせるたびに変わるか、よそから届くメッセージは書かない。 */
+/* 走らせるたびに変わるか、よそから届くメッセージは書かない。途中の最後のエラーも、まれに 0 になるので書かない。 */
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     if (listening && msg < 0xC000u && msg != 0x003Du && msg != 0x007Fu && msg != 0x0088u && msg != 0x0282u && msg != 0x000Du && msg != 0x000Eu && msg != 0x0164u) {
         put("  message");
         put_value("msg", msg);
-        put_value("error", GetLastError());
         if (msg == WM_SIZE) {
             put_value("wparam", wparam);
             put_value("lparam", (DWORD)lparam);
@@ -472,7 +471,7 @@ static void swap(void) {
     back("buffer.1", made, 1, &IID_TEXTURE2D);
     back("buffer.device", made, 0, &IID_DEVICE);
     view = view_of(texture);
-    peek("fresh", texture);
+    /* 新しい面の画素は、前に使ったメモリの値が残ることがあるので、塗る前には読まない。 */
     SLOT(CLEAR_COLOR, context, CONTEXT2_CLEAR_RENDER_TARGET_VIEW)(context, view, COLOR);
     SLOT(TARGETS_CALL, context, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 1, &view, NULL);
     present("present.hidden", made, 0, 0);

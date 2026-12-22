@@ -217,6 +217,9 @@ impl Element {
 /// # 契約
 /// - 拒む: 実機の拒む組は E_INVALIDARG、同じ意味が二つある並びと、同じ口で進み方だけが違う並びは `Unmeasured`
 /// - 後: 頂点シェーダの、頂点バッファから来る入力の全てに要素がある @test(sake::guests d3d11shader::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 並びはどれでも (比べるだけ)
+#[flux_rs::spec(fn(&Program, &[Element]) -> Result<(), Refused>)]
 fn matching(program: &Program, elements: &[Element]) -> Result<(), Refused> {
     let filled = program.inputs.iter().filter(|input| input.system == 0).all(|input| elements.iter().any(|element| element.means(&input.name, input.index)));
     if program.stage != Stage::Vertex || !elements.iter().all(Element::sound) || !filled {

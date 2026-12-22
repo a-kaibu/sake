@@ -89,6 +89,9 @@ impl Access {
     /// # 契約
     /// - 拒む: D3D11_USAGE の外、合わない組は `None`
     /// - 後: DYNAMIC は書くだけで結び先が要り、描く先にはならない。STAGING は結び先が無く CPU が触る。IMMUTABLE は CPU が触らない。DEFAULT の CPU の触り方は資源の種類が決める @test(sake::guests d3d11make::the_default_host_matches_windows) @kani(d3d11_usage_pairs)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (全ての語で定まる)
+    #[flux_rs::spec(fn(Self) -> Option<Usage>)]
     pub(super) const fn usage(self) -> Option<Usage> {
         let Access { usage, bind, cpu } = self;
         match usage {
