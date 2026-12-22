@@ -1456,6 +1456,18 @@ kani = "wide_append_layout"
 domain = "GetCommandLineW の UTF-16 のコマンド行を作る append_wide の短い列。指し先が変わらないことと中身は guest/process.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!GetDateFormatA", "kernel32!GetDateFormatW"]
+clauses = []
+kani = "date_flag_rules"
+domain = "日付の旗の受け付け方と意味 (全ての旗)。文字は guest/datefmt.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!GetDateFormatA", "kernel32!GetDateFormatW"]
+clauses = []
+kani = "only_calendar_days_are_dates"
+domain = "日付になる欄 (全ての値)"
+
+[[check]]
 apis = ["kernel32!GetDiskFreeSpaceA", "kernel32!GetDiskFreeSpaceExA", "kernel32!GetDiskFreeSpaceExW", "kernel32!GetDiskFreeSpaceW", "kernel32!GetDriveTypeA", "kernel32!GetDriveTypeW", "kernel32!GetVolumeInformationA", "kernel32!GetVolumeInformationW"]
 clauses = []
 kani = "drive_names"
@@ -1700,6 +1712,18 @@ apis = ["kernel32!GetTickCount64"]
 clauses = []
 test = "sake::tickcount64 native_clock_invariants_match_windows"
 domain = "同じ i686 ゲストを Windows 実機と参照・二つの Wasm 翻訳段で実行。単調性、32 ビット値が前後の 64 ビット値の間にあること、最後のエラー保持、時間経過を比較。実機の稼働時間の絶対値や 32 ビット境界の実機観測は含まない。"
+
+[[check]]
+apis = ["kernel32!GetTimeFormatA", "kernel32!GetTimeFormatW"]
+clauses = []
+kani = "leap_seconds_are_times"
+domain = "時刻になる欄 (全ての値)"
+
+[[check]]
+apis = ["kernel32!GetTimeFormatA", "kernel32!GetTimeFormatW"]
+clauses = []
+kani = "time_flag_rules"
+domain = "時刻の旗の受け付け方と意味 (全ての旗)。文字は guest/datefmt.c の縦断試験。"
 
 [[check]]
 apis = ["kernel32!GetUserDefaultLocaleName"]

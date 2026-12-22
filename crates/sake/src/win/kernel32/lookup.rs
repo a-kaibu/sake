@@ -16,6 +16,7 @@ mod proofs;
 use crate::end::End;
 use crate::guest::Va;
 use crate::host::HostPath;
+use crate::run::CodePage;
 use crate::text::Wide;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
@@ -208,25 +209,25 @@ pub(in crate::win) fn find(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, n
 ///
 /// # 契約
 /// - 拒む: [`MAX_TEXT`] を超える長さか、[`decode`] の扱わない文字なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 単位の並び (A 版は既定の ANSI のコードページから)。NULL は `None`。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchpath::the_default_host_matches_windows)
+/// - 後: 単位の並び (A 版は `code_page` から)。NULL は `None`。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchpath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, u32) -> Result<Result<Option<Vec<u16>>, Reply>, End>)]
-fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, text: u32) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, Chars, CodePage, u32) -> Result<Result<Option<Vec<u16>>, Reply>, End>)]
+pub(super) fn read_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, code_page: CodePage, text: u32) -> Result<Result<Option<Vec<u16>>, Reply>, End> {
     if text == 0 {
         return Ok(Ok(None));
     }
     let at = ctx.at();
-    let too_long = unsupported(api, Kernel32Case::SearchTextTooLong);
+    let too_long = unsupported(api, Kernel32Case::TextTooLong);
     match chars {
         Chars::Wide => match abi::read_wide(ctx.process(), ctx.env(), Va::new(text), MAX_TEXT).or_raise(at)? {
             Ok(units) => Ok(Ok(Some(units.ok_or(too_long)?.units().to_vec()))),
             Err(reply) => Ok(Err(reply)),
         },
         Chars::Ansi => match abi::read_name(ctx.process(), ctx.env(), Va::new(text), MAX_TEXT, too_long).or_raise(at)? {
-            Ok(bytes) => match decode(&bytes, ctx.core().code_page) {
+            Ok(bytes) => match decode(&bytes, code_page) {
                 Ok(units) => Ok(Ok(Some(units))),
                 Err(PathError::Guest(_)) => Err(unsupported(api, Kernel32Case::InvalidName)),
                 Err(PathError::Unsupported(case)) => Err(unsupported(api, case)),
@@ -267,16 +268,17 @@ fn search_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     if wide && search.part != 0 && let Err(reply) = ctx.write_or_raise(Va::new(search.part), &[0; 4])? {
         return Ok(reply);
     }
-    let name = match read_units(ctx, api, chars, search.name)? {
+    let code_page = ctx.core().code_page;
+    let name = match read_units(ctx, api, chars, code_page, search.name)? {
         Ok(Some(name)) if !name.is_empty() => name,
         Ok(Some(_) | None) => return ctx.fail(WinError::INVALID_PARAMETER, 0),
         Err(reply) => return Ok(reply),
     };
-    let places = match read_units(ctx, api, chars, search.places)? {
+    let places = match read_units(ctx, api, chars, code_page, search.places)? {
         Ok(places) => places,
         Err(reply) => return Ok(reply),
     };
-    let extension = match read_units(ctx, api, chars, search.extension)? {
+    let extension = match read_units(ctx, api, chars, code_page, search.extension)? {
         Ok(extension) => extension.unwrap_or_default(),
         Err(reply) => return Ok(reply),
     };
@@ -322,7 +324,7 @@ struct Written {
 /// - 拒む: 答えの文字がコードページに無ければ `api` の `Unsupported`
 /// - 後: 名前と終わりの 0 のバイト、その長さ、名前の部分の始まり @test(sake::guests searchpath::the_default_host_matches_windows)
 fn written(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, found: &Located) -> Result<Written, End> {
-    let counted = |count: usize| u32::try_from(count).map_err(|_| unsupported(api, Kernel32Case::SearchTextTooLong));
+    let counted = |count: usize| u32::try_from(count).map_err(|_| unsupported(api, Kernel32Case::TextTooLong));
     let head = found.part.map(|at| found.text.get(..at).unwrap_or_default());
     match chars {
         Chars::Wide => Ok(Written {

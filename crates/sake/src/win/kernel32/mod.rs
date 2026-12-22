@@ -46,6 +46,7 @@ pub(super) mod nls;
 pub(super) mod nls_table;
 pub(super) mod objects;
 pub(super) mod open;
+pub(super) mod dateform;
 mod longname;
 pub(in crate::win) mod lookup;
 pub mod path;
@@ -194,7 +195,8 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 69] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 70] = [
+    &dateform::APIS,
     &longname::APIS,
     &lookup::APIS,
     &tempname::APIS,

@@ -90,6 +90,7 @@ d3dx_blob_answers	1	任意の番地と長さ
 d3dx_reads_of_a_source	1	全ての印と選び方
 d3dx_register_words	1	全ての登録と印
 d3dx_written_registers	4	任意の登録と印への三つの書き込み
+date_flag_rules	1	date_flags: 全ての旗・書式の有無・版
 ddraw_callback_depth	1	記述の二つの形
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
 ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
@@ -283,6 +284,7 @@ kernelbase_tls_set_value	4	kernelbase.c の TlsSetValue (CBMC)。任意の 32 �
 known_sid_shapes	13	28 バイトの全ての SID と全ての種類と部分
 known_sids_match_only_themselves	33	全ての権限と 6 個までの部分
 lcmapex_measured_names	23	LCMapStringEx の地域の名前は ASCII の大文字と小文字を区別せず測った名前だけ
+leap_seconds_are_times	5	Time::checked: 全ての時分秒とミリ秒の欄
 levels_are_odd	1	全ての係数・倍率・重み
 linked_menu_targets	1	linked: 全ての種類・番号・ハンドルの組
 load_ex_routes	1	search_system32 の全 u32 の旗と Route::after の任意の最後のエラーの組。
@@ -332,6 +334,7 @@ ole_clsid_hex_digit	1	任意の 16 ビットの単位
 ole_reference_added	1	参照の数の全ての u32
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
 ole_release_rule	1	coinit::ole_release: OLE と COM の回数の全ての u32 の組
+only_calendar_days_are_dates	5	Date::checked: 全ての年月日の欄
 packed_header_rules	1	52 バイトの全ての見出し
 packed_rle_rules	5	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
 path_add_backslash_never_panics	5	path::rules の PathAddBackslash: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
@@ -437,6 +440,7 @@ tick_clock_rounding_error_is_bounded	1	全ての位相差と割り込み・ミ�
 tick_clock_scale_is_exact	1	全ての u64 ナノ秒から生じうる割り込み数。正の拡大率で積があふれず、ナノ秒からミリ秒への整数除算と同じ比率になる
 tick_words_round_trip	1	任意の 64 ビットの整数、二語からの復元と下位語の剰余。ゲストのレジスタへの反映は縦断試験
 tiles_cover_the_block	1	全ての頭・長さ・何番目か
+time_flag_rules	1	time_flags: 全ての旗・書式の有無
 time_stamp_follows_the_clock	1	全ての二つの時刻
 tls_expansion_cells	1	TLS の番号の置き場 (slots.rs の cell、TlsExpand が受け付ける番号)。任意の u32 の番号と TEB の番地。ゲストのメモリへの書き込みと頁の確保を除く
 toolhelp_entry_checks	1	dwSize の全ての 32 ビットの値と、写しの有無

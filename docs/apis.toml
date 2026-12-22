@@ -6761,6 +6761,20 @@ verified = ["procthr.golden: stack"]
 
 [[api]]
 module = "kernel32"
+name = "GetDateFormatA"
+contract = "日付 (NULL なら今の地方時) を、書式か旗で決まる書式 (短い・長い・年と月) で文字にする。和暦の旗は日本語の地域で和暦の書式と元号にし、元号を初めて読むと最後のエラーを 0 にする。終わりの 0 を含む長さを返し、大きさ 0 なら書かない。足りなければ 0 と ERROR_INSUFFICIENT_BUFFER (A 版は収まるバイトまで書く)。大きさ・地域・日付の誤りは ERROR_INVALID_PARAMETER、旗の誤りは ERROR_INVALID_FLAGS。"
+unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::DateLocaleUnmeasured", "Kernel32Case::InvalidName", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::TextTooLong"]
+verified = ["datefmt.golden: date"]
+
+[[api]]
+module = "kernel32"
+name = "GetDateFormatW"
+contract = "日付 (NULL なら今の地方時) を、書式か旗で決まる書式 (短い・長い・年と月) で文字にする。和暦の旗は日本語の地域で和暦の書式と元号にし、元号を初めて読むと最後のエラーを 0 にする。終わりの 0 を含む長さを返し、大きさ 0 なら書かない。足りなければ 0 と ERROR_INSUFFICIENT_BUFFER (何も書かない)。大きさ・地域・日付の誤りは ERROR_INVALID_PARAMETER、旗の誤りは ERROR_INVALID_FLAGS。"
+unsupported = ["Kernel32Case::DateLocaleUnmeasured", "Kernel32Case::TextTooLong"]
+verified = ["datefmt.golden: date"]
+
+[[api]]
+module = "kernel32"
 name = "GetDiskFreeSpaceA"
 contract = "sake の機械の C: (512 バイトのセクタ 8 つのクラスタ、全て 16M 個、空き 8M 個) を NULL でない出し先へ書いて TRUE (最後のエラーは変えない)。NULL・C: の根 (\\・C:・C:\\・c:\\・C:/・\\\\?\\C:\\)・在るディレクトリ (相対でも、区切りで終わらなくても) は C:。空の名前と C: でないドライブ (英字でない 1 文字と : も) は ERROR_PATH_NOT_FOUND、`\\\\?\\C:` と `\\\\.\\C:` は ERROR_INVALID_FUNCTION、使えない名前は ERROR_INVALID_NAME、ファイルは ERROR_DIRECTORY、無いディレクトリは ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で FALSE。FALSE でも、空の名前と `\\\\?\\C:` の他はセクタあたりのバイトの出し先を 0 にする。"
 unsupported = [
@@ -7340,6 +7354,20 @@ name = "GetTickCount64"
 contract = "GetTickCount と同じ単調時計の格子を使い、起動からの経過ミリ秒を 64 ビット (x86 の EDX:EAX) で返す。32 ビットを超えても回らず、最後のエラーを変えない。Windows 実機とゲストで、前後の 64 ビット値の間に 32 ビット値があること、時間が進むこと、最後のエラーの保持を照合する。32 ビットの境界は別の仮想時計の試験で確かめる。"
 unsupported = []
 verified = ["tickcount64_native.golden: monotonic, low_word, last_error, advances"]
+
+[[api]]
+module = "kernel32"
+name = "GetTimeFormatA"
+contract = "時刻 (NULL なら今の地方時) を、書式か地域の決まった書式で文字にする。旗で分・秒・午前午後の印を省き、24 時間にする。終わりの 0 を含む長さを返し、大きさ 0 なら書かない。足りなければ 0 と ERROR_INSUFFICIENT_BUFFER (A 版は収まるバイトまで書く)。大きさ・地域・時刻の誤りは ERROR_INVALID_PARAMETER、旗の誤りは ERROR_INVALID_FLAGS。"
+unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::DateLocaleUnmeasured", "Kernel32Case::InvalidName", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::TextTooLong"]
+verified = ["datefmt.golden: time"]
+
+[[api]]
+module = "kernel32"
+name = "GetTimeFormatW"
+contract = "時刻 (NULL なら今の地方時) を、書式か地域の決まった書式で文字にする。旗で分・秒・午前午後の印を省き、24 時間にする。終わりの 0 を含む長さを返し、大きさ 0 なら書かない。足りなければ 0 と ERROR_INSUFFICIENT_BUFFER (何も書かない)。大きさ・地域・時刻の誤りは ERROR_INVALID_PARAMETER、旗の誤りは ERROR_INVALID_FLAGS。"
+unsupported = ["Kernel32Case::DateLocaleUnmeasured", "Kernel32Case::TextTooLong"]
+verified = ["datefmt.golden: time"]
 
 [[api]]
 module = "kernel32"
@@ -8104,14 +8132,14 @@ verified = ["seh.golden: unwind.value, unwind.calls, unwind.code0, unwind.flags0
 module = "kernel32"
 name = "SearchPathA"
 contract = "所の並び (; で分け、空の所は現在のディレクトリ、NULL は既定の並び) から名前を探し、完全な名前を書いて長さを返す。名前の最後の部分に点が無ければ拡張子を足し、終わりの点と空白は捨てる。ドライブか区切りか . か .. で始まる名前は現在のディレクトリからだけ。入れ物が足りなければ終わりの 0 を含む長さ。NULL か空の名前は 0 と ERROR_INVALID_PARAMETER、無ければ ERROR_FILE_NOT_FOUND。失敗と不足ではどの出力にも触らない。"
-unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::CharNotIn932", "Kernel32Case::CharOutsideBmp", "Kernel32Case::ColonInName", "Kernel32Case::DosDeviceName", "Kernel32Case::InvalidName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SearchTextTooLong", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::UnreadableSearchDirectory"]
+unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::CharNotIn932", "Kernel32Case::CharOutsideBmp", "Kernel32Case::ColonInName", "Kernel32Case::DosDeviceName", "Kernel32Case::InvalidName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::TextTooLong", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::UnreadableSearchDirectory"]
 verified = ["searchpath.golden: search"]
 
 [[api]]
 module = "kernel32"
 name = "SearchPathW"
 contract = "所の並び (; で分け、空の所は現在のディレクトリ、NULL は既定の並び) から名前を探し、完全な名前を書いて長さを返す。名前の最後の部分に点が無ければ拡張子を足し、終わりの点と空白は捨てる。ドライブか区切りか . か .. で始まる名前は現在のディレクトリからだけ。入れ物が足りなければ終わりの 0 を含む長さ。NULL か空の名前は 0 と ERROR_INVALID_PARAMETER、無ければ ERROR_FILE_NOT_FOUND。W 版は失敗と不足で名前の部分の番地を NULL にし、不足 (大きさ 0 を除く) と既定の並びでの失敗では空の名前を書く。"
-unsupported = ["Kernel32Case::ColonInName", "Kernel32Case::DosDeviceName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::SearchTextTooLong", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::UnreadableSearchDirectory"]
+unsupported = ["Kernel32Case::ColonInName", "Kernel32Case::DosDeviceName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::TextTooLong", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::UnreadableSearchDirectory"]
 verified = ["searchpath.golden: search"]
 
 [[api]]

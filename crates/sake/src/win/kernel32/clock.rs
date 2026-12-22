@@ -229,8 +229,21 @@ fn get_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Re
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_local_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
+    let now = local_now(ctx);
+    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &now).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+}
+
+/// 壁時計の今の地方時の SYSTEMTIME。
+///
+/// # 契約
+/// - 後: 壁時計の今からホストのずれを引いた時刻の欄 @test(sake::guests datefmt::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 整数を受け取らず、欄はどの値でも
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> [u8; 16])]
+pub(super) fn local_now(ctx: &mut Ctx<'_, '_, Kernel32>) -> [u8; 16] {
     let wall = ctx.env().host.wall();
-    Ok(abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &calendar(to_local(wall.utc, wall.bias))).or_raise(at)?.err().unwrap_or(Reply::Return(0)))
+    calendar(to_local(wall.utc, wall.bias))
 }
 
 /// 1601 年 1 月 1 日からの日の数を (年、月 (1 から)、日 (1 から)) にする。
