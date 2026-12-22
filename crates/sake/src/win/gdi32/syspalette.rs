@@ -113,9 +113,6 @@ enum Depths<'a> {
     Table(&'a [Quad]),
 }
 
-/// 白黒の装置のビットマップの色表。
-const MONO: [Quad; 2] = [Quad { blue: 0, green: 0, red: 0, reserved: 0 }, Quad { blue: 0xFF, green: 0xFF, red: 0xFF, reserved: 0 }];
-
 /// 論理パレットの項目が `entries` の DC の、COLORREF `color` に最も近い、画素の形式 `depths` で表せる色。
 ///
 /// # 契約
@@ -163,10 +160,14 @@ fn get_nearest_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (u32, u32)) -> Res
                 Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 => Depths::Table(&dib.palette),
             },
             Some(Bitmap::Device(device)) if device.format == Format::Screen => Depths::True,
-            Some(Bitmap::Default | Bitmap::Device(_)) | None => Depths::Table(&MONO),
+            Some(Bitmap::Default | Bitmap::Device(_)) | None => Depths::Table(&super::device::MONO_TABLE),
         },
     };
-    if let Depths::Table([]) = depths {
+    let missing = match depths {
+        Depths::Table(table) => table.is_empty(),
+        Depths::True | Depths::High(_) => false,
+    };
+    if missing {
         return Err(crate::win::api::unsupported("GetNearestColor", Gdi32Case::DibEmptyColorTable));
     }
     let entries = gdi.palette(current.palette).unwrap_or(&[]);

@@ -3249,6 +3249,36 @@ codepage = 1252
 
 [[guest]]
 name = "patphase"
-about = "ビットマップの模様のブラシの位相を、模様の大きさ・原点・矩形・転送先の形式ごとに読むゲスト (`guest/patphase.c`)。"
+about = "ビットマップの模様のブラシを写したときの位相を、模様の大きさ・原点・矩形・転送先の形式ごとに読むゲスト (`guest/patphase.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "patmix"
+about = "ビットマップの模様のブラシを転送先と混ぜたときの位相を、模様の大きさ・原点・転送先の形式ごとに読むゲスト (`guest/patmix.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "patshape"
+about = "狭い模様のブラシで、ROP・切り抜き・図形・他の転送ごとに塗った行を読むゲスト (`guest/patshape.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "roundrgn"
+about = "丸い角の矩形の領域と、枠のペンの無い RoundRect・Ellipse の塗る画素のゲスト (`guest/roundrgn.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dibnear"
+about = "色表のある面へ描く色がどの番号になるかを、色表と描き方ごとに読むゲスト (`guest/dibnear.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dibdither"
+about = "模様と網かけのブラシで 1 ビットの面を塗るゲスト (`guest/dibdither.c`)。"
 golden = true
 codepage = 1252

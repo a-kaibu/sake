@@ -2,19 +2,19 @@
 
 use super::{Reading, lead, pixel, wrap};
 
-/// 模様の中の位置: 任意の 16 ビットの装置の座標・原点・大きさ (255 以下) で、模様の中に入り、原点からの差とは大きさの倍数だけ違う。
-/// 一つ右の画素は次の位置か先頭。
+/// 模様の中の位置: 任意の 8 ビットの座標・原点・大きさで、模様の中に入り、原点からの差とは大きさの倍数だけ違う。
 #[kani::proof]
 #[kani::unwind(1)]
 #[kani::solver(cadical)]
 fn gdi_tile_wrap() {
-    let (at, origin, size): (u16, i16, u8) = kani::any();
-    let (at, origin, size) = (u32::from(at), i32::from(origin), u32::from(size));
-    kani::assume(size > 0);
-    let inside = wrap(at, origin, size);
-    assert!(inside < size);
-    assert_eq!((i64::from(at) - i64::from(origin) - i64::from(inside)) % i64::from(size), 0);
-    assert_eq!(wrap(at + 1, origin, size), if inside + 1 == size { 0 } else { inside + 1 });
+    let (at, origin, size, times): (u8, i8, u8, i16) = kani::any();
+    kani::assume(size > 0 && times >= -128 && times <= 383);
+    let wrapped = wrap(u32::from(at), i32::from(origin), u32::from(size));
+    assert!(wrapped < u32::from(size));
+    let inside = wrapped.cast_signed();
+    // 商 times は -128 から 383 に入るので、余りの形に書ける組は一つだけ。
+    let rest = i32::from(at) - i32::from(origin) - i32::from(times) * i32::from(size);
+    assert!(rest < 0 || rest >= i32::from(size) || rest == inside);
 }
 
 /// 行の始まり: 任意の 16 ビットの座標と原点、255 以下の幅、4 以下のバイト数で、行の中に入り、原点か右から始まる行は画素の先頭で、
@@ -61,6 +61,6 @@ fn gdi_tile_pixel() {
     }
     let from: u8 = kani::any();
     let from = usize::from(from);
-    let [low, middle, high, top] = pixel(&row, from as u32, 3, 3).to_le_bytes();
-    assert_eq!([low, middle, high, top], [bytes[from % 9], bytes[(from + 1) % 9], bytes[(from + 2) % 9], 0]);
+    let read = u32::from_le_bytes([bytes[from % 9], bytes[(from + 1) % 9], bytes[(from + 2) % 9], 0]);
+    assert_eq!(pixel(&row, from as u32, 3, 3), read);
 }

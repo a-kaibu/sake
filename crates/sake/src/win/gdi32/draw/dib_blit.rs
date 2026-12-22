@@ -1,7 +1,7 @@
 //! メモリの DIB からの転送: StretchDIBits・SetDIBitsToDevice。
 
 use super::blit::{ScaledBlit, paint_scaled};
-use super::pixel::Conversion;
+use super::pixel::{Conversion, Placing};
 use super::*;
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
@@ -29,8 +29,8 @@ pub(super) fn dib_row(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32, 
 /// 上から並ぶ DIB は画像の上)。
 ///
 /// # 契約
-/// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、`pattern` の拒むものは `End`
-/// - 後: 成功なら転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功
+/// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、[`Conversion::row`] と `pattern` の拒むものは `End`
+/// - 後: 画素を転送先の形式の値 ([`Conversion`]) にしてから写し、転送元の画像の高さ (絶対値) を返す。DC が NULL なら 0。幅か高さが 0 か負なら何もせず成功 @test(sake::guests gdistretch::the_default_host_matches_windows) @test(sake::guests dibnear::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素か見出しを読むために借りるか、帯を借りる
 ///
@@ -62,7 +62,9 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
         return Err(unsupported(API, Gdi32Case::StretchModeAbove4));
     }
     // 転送元の画素を上の行から並べて読む (走査線はメモリの先頭の行から数える)。
-    let mut pixels = Vec::new();
+    let placing = Placing::between((width, height), (swidth, sheight));
+    let mut conversion = Conversion::of_memory(API, (Depth::Rgb32, &[]), (target.pixels.layout().depth(), target.pixels.palette()), placing);
+    let (mut row, mut pixels) = (Vec::new(), Vec::new());
     let row_bytes = src_width.checked_mul(4).ok_or(state("行の長さ"))?;
     let top_down = src_height < 0;
     let mut v: i64 = 0;
@@ -71,14 +73,16 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
         let line = if top_down { v } else { sh.checked_sub(1).and_then(|last| last.checked_sub(v)).ok_or(state("走査線"))? };
         let memory = i64::from(ys.cast_signed()).checked_add(line).ok_or(state("走査線"))?;
         let bytes = dib_row(ctx, API, bits, u32::try_from(memory).map_err(|_| state("画素の場所"))?, row_bytes)?;
+        row.clear();
         let mut cx: i64 = 0;
         while cx < sw {
             let col = i64::from(xs.cast_signed()).checked_add(cx).ok_or(state("画素の位置"))?;
             let offset = usize::try_from(col).ok().and_then(|c| c.checked_mul(4)).ok_or(state("画素の位置"))?;
             let px: [u8; 4] = bytes.get(offset..offset.saturating_add(4)).and_then(|part| part.try_into().ok()).ok_or(unsupported(API, Gdi32Case::UnreadablePixels))?;
-            pixels.push(u32::from_le_bytes(px));
+            row.push(u32::from_le_bytes(px));
             cx = cx.checked_add(1).ok_or(state("画素の位置"))?;
         }
+        conversion.row(&row, &mut pixels)?;
         v = v.checked_add(1).ok_or(state("走査線"))?;
     }
     // 転送先の矩形とパターン。
@@ -124,7 +128,7 @@ pub(in crate::win::gdi32) fn set_di_bits_to_device(ctx: &mut Ctx<'_, '_, Gdi>, (
         return Ok(Reply::Return(scan.answer));
     }
     let span = source.layout.span(0, 0, source.layout.width()).ok_or(state("転送元の行"))?;
-    let mut conversion = Conversion::of_memory(API, (source.layout.depth(), &source.palette), (target.pixels.layout().depth(), target.pixels.palette()));
+    let mut conversion = Conversion::of_memory(API, (source.layout.depth(), &source.palette), (target.pixels.layout().depth(), target.pixels.palette()), Placing::Copied);
     let (mut raws, mut values) = (Vec::new(), Vec::new());
     let (dx, dy) = target.dc.device(x.cast_signed(), y.cast_signed());
     let flipped = source.layout.top_down();

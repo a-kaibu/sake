@@ -1,4 +1,6 @@
 //! Flux が自分の欄への書き込みで止まる形: 自分を可変で借りる方法の引数で自分の欄を読み、同じ並びの後で自分の欄へ直に書く。
+//!
+//! 借りる呼び出しを `?` で抜けるときは、欄の方法の呼び出し (`self.tiles.insert(..)`) でも止まる (模様のブラシの登録、gdi32/tile.rs)。
 
 use std::collections::BTreeSet;
 
@@ -86,15 +88,33 @@ const fn whole(stmt: &Stmt) -> Option<&Expr> {
 impl<'ast> Visit<'ast> for Written {
     fn visit_block(&mut self, node: &'ast Block) {
         let mut lent = None;
+        // `?` で抜けた、借りる呼び出しの行。
+        let mut tried = None;
         for stmt in &node.stmts {
             match whole(stmt) {
                 Some(Expr::MethodCall(call)) if self.lends(call) => lent = Some(call.dot_token.span.start().line),
+                Some(Expr::Try(attempt)) => {
+                    if let Expr::MethodCall(call) = &*attempt.expr
+                        && self.lends(call)
+                    {
+                        lent = Some(call.dot_token.span.start().line);
+                        tried = lent;
+                    }
+                }
+                Some(Expr::MethodCall(call)) => {
+                    if let (Expr::Field(field), Some(line)) = (&*call.receiver, tried)
+                        && is_self(&field.base)
+                    {
+                        self.lines.push(line);
+                        (lent, tried) = (None, None);
+                    }
+                }
                 Some(Expr::Assign(assign)) => {
                     if let (Expr::Field(field), Some(line)) = (&*assign.left, lent)
                         && is_self(&field.base)
                     {
                         self.lines.push(line);
-                        lent = None;
+                        (lent, tried) = (None, None);
                     }
                 }
                 _ => {}
@@ -117,13 +137,33 @@ impl Pointer {
 }
 ";
 
+const KEPT: &str = "
+impl Gdi {
+    fn broken(&mut self, tile: Tile) -> Option<Hgdi> {
+        let handle = self.taken(Hgdi(self.next))?;
+        self.tiles.insert(handle, tile);
+        Some(handle)
+    }
+
+    fn taken(&mut self, handle: Hgdi) -> Option<Hgdi> {
+        self.next = self.next.checked_add(1)?;
+        Some(handle)
+    }
+}
+";
+
+/// 自己試験: 次の番号を引数で読んで登録し、抜けなければ欄の表へ入れる。
+pub(super) fn kept(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/gdi32/tile.rs", KEPT);
+}
+
 pub(super) fn lent(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/input/pointer.rs", LENT);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{LENT, check};
+    use super::{KEPT, LENT, check};
     use crate::Report;
 
     /// 止まるのは、可変で借りる方法の引数で欄を読み、その後で欄へ直に書くときだけ (Flux で一つずつ確かめた形)。
@@ -143,6 +183,15 @@ mod tests {
             ("self.at = to;", "", 0),
         ] {
             assert_eq!(count(&LENT.replace(from, to)), found, "{from} -> {to}");
+        }
+        assert_eq!(count(KEPT), 1);
+        for (from, to) in [
+            ("self.taken(Hgdi(self.next))?", "self.taken(next)?"),
+            ("self.taken(Hgdi(self.next))?", "self.taken(Hgdi(self.next)).unwrap_or(next)"),
+            ("fn taken(&mut self", "fn taken(&self"),
+            ("self.tiles.insert(handle, tile);", ""),
+        ] {
+            assert_eq!(count(&KEPT.replace(from, to)), 0, "{from} -> {to}");
         }
     }
 }

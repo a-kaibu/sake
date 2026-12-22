@@ -11,6 +11,10 @@
 //!   止まらない (seh/unwind.rs)。次の対象を探す関数と、つける一重の繰り返しに分ける。
 //! - 座標の組から構造体を返す総称の閉包を取る (`fn plot<F: Fn(i32, i32) -> Rgb>(..)`): 制約を解く段が「Cannot unify」で
 //!   止まった (点の並びを描く、gdi32/control.rs)。色の並びを渡す。整数や組を返す閉包は止まらない。
+//! - 配列の `Option` を返す総称の閉包を取る (`fn combine<F: Fn([u8; 4], [u8; 4]) -> Option<[u8; 4]>>(..)`): 同じく「Cannot unify」で
+//!   止まった (AlphaBlend と TransparentBlt の画素の合わせ方、gdi32/draw/blend.rs)。合わせ方を列挙にして、方法で合わせる。
+//! - 列挙の中の空のスライスを型紙で分ける (`if let Depths::Table([]) = depths {`): flux-refineck の type_env.rs が
+//!   「unexpected type with free vars」で止まった (GetNearestColor の色表、gdi32/syspalette.rs)。match で出して is_empty で確かめる。
 //! - 欄の `Some` を分けた後、無いときに同じ欄へ入れる: `let wake = if let Some(wake) = lock.wake { wake } else { .. lock.wake = .. }` は
 //!   「error jumping to join point」、`if let Some(wake) = self.kernel32.loader.lock.wake { return .. }` の後の
 //!   `self.kernel32.loader.lock.wake = ..` は「assignment might be unsafe」で止まった (ローダの錠の合図、
@@ -36,6 +40,12 @@ fn chained(line: &str) -> Option<&'static str> {
     let returned = line.split_once(": Fn(i32, i32) -> ").and_then(|(_, rest)| rest.bytes().next());
     if returned.is_some_and(|byte| byte.is_ascii_uppercase()) {
         return Some("座標から構造体を返す総称の閉包を取ると Flux が制約を解く段で止まる (Cannot unify。値の並びを渡す)");
+    }
+    if line.split_once(": Fn(").is_some_and(|(_, rest)| rest.contains(") -> Option<[")) {
+        return Some("配列の Option を返す総称の閉包を取ると Flux が制約を解く段で止まる (Cannot unify。合わせ方を列挙にして方法で合わせる)");
+    }
+    if line.split_once("if let ").is_some_and(|(_, rest)| rest.contains("([]) = ")) {
+        return Some("列挙の中の空のスライスを型紙で分けると Flux が ICE で止まる (unexpected type with free vars。match で出して is_empty で確かめる)");
     }
     None
 }
@@ -200,6 +210,21 @@ fn broken<F: Fn(i32, i32) -> Rgb>(pixel: F) -> Rgb {
 }
 ";
 
+const COMBINED: &str = "
+fn broken<F: Fn([u8; 4], [u8; 4]) -> Option<[u8; 4]>>(mix: F) -> Option<[u8; 4]> {
+    mix([0; 4], [1; 4])
+}
+";
+
+const EMPTIED: &str = "
+fn broken(depths: Depths<'_>) -> bool {
+    if let Depths::Table([]) = depths {
+        return true;
+    }
+    false
+}
+";
+
 const NUMBERED: &str = "
 impl Broken {
     fn number(&mut self, rows: &[Vec<usize>]) -> Result<u32, End> {
@@ -272,6 +297,16 @@ pub(super) fn coloured(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdi32/control.rs", COLOURED);
 }
 
+/// 自己試験: 画素の合わせ方を総称の閉包で受け取る。
+pub(super) fn combined(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdi32/draw/blend.rs", COMBINED);
+}
+
+/// 自己試験: 空の色表を型紙で分ける。
+pub(super) fn emptied(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdi32/syspalette.rs", EMPTIED);
+}
+
 /// 自己試験: 二重の繰り返しの中で番号を入れ直す。
 pub(super) fn numbered(repo: &mut Repo) {
     repo.append("crates/sake/src/win/modules.rs", NUMBERED);
@@ -294,7 +329,7 @@ pub(super) fn remembered(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, REMEMBERED, SELECTED, check};
+    use super::{COLOURED, COMBINED, DEEP, EMPTIED, FLATTENED, JOINED, NUMBERED, REMEMBERED, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -305,7 +340,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
+        for text in [SELECTED, FLATTENED, COLOURED, COMBINED, EMPTIED, NUMBERED, JOINED, DEEP, REMEMBERED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -314,6 +349,9 @@ mod tests {
     fn shapes_flux_accepts_are_left_alone() {
         assert_eq!(count("face.cmap.get(at).filter(|(have, _)| *have == code).map(|(_, glyph)| *glyph)"), 0);
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
+        // 整数の Option を返す閉包、中身を束ねる型紙。
+        assert_eq!(count(&COMBINED.replace("-> Option<[u8; 4]>", "-> Option<u32>")), 0);
+        assert_eq!(count(&EMPTIED.replace("([])", "(_)")), 0);
         // 一重の繰り返し、別の関数の繰り返し。
         assert_eq!(count(&NUMBERED.replace("for row in rows {", "if let Some(row) = rows.first() {")), 0);
         assert_eq!(count(&format!("{}{}", "fn before() {\n    for a in b {\n    }\n}\n", NUMBERED.replace("for at in row {", "if let Some(at) = row.first() {"))), 0);

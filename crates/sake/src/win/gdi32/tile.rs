@@ -33,13 +33,22 @@ const BS_DIBPATTERN: u32 = 5;
 /// 色の表の使い方の、知らない値の始め (DIB_PAL_INDICES の 2 の次)。
 const UNKNOWN_USAGE: u32 = 3;
 
+/// 色の模様の画素 (上の行から)。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Painting {
+    /// 32 ビットの値 (上の 8 ビット・赤・緑・青)。
+    pub words: Vec<u32>,
+    /// 網かけをせずに白黒のビットマップへ塗ると白になる画素 ([`white_of`])。
+    pub whites: Vec<bool>,
+}
+
 /// 模様の画素 (上の行から)。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Cells {
     /// 白黒: 真が背景の色、偽が文字の色。
     Mono(Vec<bool>),
-    /// 32 ビットの値 (上の 8 ビット・赤・緑・青)。
-    Color(Vec<u32>),
+    /// 色。
+    Color(Painting),
 }
 
 /// ビットマップの模様。
@@ -51,6 +60,8 @@ pub(super) struct Tile {
     pub height: u32,
     /// 画素 (幅 × 高さ)。
     pub cells: Cells,
+    /// 元のビットマップの形式 (装置のビットマップは白黒が 1 ビット、色が 32 ビット)。
+    pub depth: Depth,
     /// LOGBRUSH の形。
     pub style: u32,
 }
@@ -62,41 +73,66 @@ impl Tile {
     /// - 後: 白黒は白の画素が真、32 ビットは上の 8 ビットを含む値 @test(sake::guests bmpmake::the_default_host_matches_windows)
     /// - 変える: なし
     fn of_device(device: &Device) -> Tile {
-        let cells = match device.format {
-            Format::Mono => Cells::Mono(device.pixels.iter().map(|pixel| *pixel == device::WHITE).collect()),
+        let (depth, cells) = match device.format {
+            Format::Mono => (Depth::Indexed1, Cells::Mono(device.pixels.iter().map(|pixel| *pixel == device::WHITE).collect())),
             Format::Screen => {
                 let mut words = Vec::with_capacity(device.pixels.len());
                 for (index, color) in device.pixels.iter().enumerate() {
                     words.push(u32::from_le_bytes([color.blue, color.green, color.red, device.spare_of(index)]));
                 }
-                Cells::Color(words)
+                let white = white_of(Depth::Rgb32, &[]);
+                let whites = words.iter().map(|word| Some(*word) == white).collect();
+                (Depth::Rgb32, Cells::Color(Painting { words, whites }))
             }
         };
-        Tile { width: device.width, height: device.height, cells, style: BS_PATTERN }
+        Tile { width: device.width, height: device.height, depth, cells, style: BS_PATTERN }
     }
 }
 
-/// 並び `layout` の画素 `bytes` の、上の行からの 32 ビットの値。
+/// 形式 `depth` の画素のうち、白黒のビットマップで白になる生の値。
+///
+/// # 契約
+/// - 拒む: 色表の番号の形式で色表が空なら `None`
+/// - 後: 色表の番号の形式は [`super::making::whitest`] の番号、直の色の形式は色に使わないビットが 0 の真っ白 @test(sake::guests dibdither::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(Depth, &[Quad]) -> Option<u32>)]
+fn white_of(depth: Depth, palette: &[Quad]) -> Option<u32> {
+    if depth.masks().is_some() {
+        return to_raw(device::WHITE, depth, &[]);
+    }
+    let mut table = Vec::with_capacity(palette.len());
+    for quad in palette {
+        table.push(quad.bytes());
+    }
+    if table.is_empty() { None } else { u32::try_from(super::making::whitest(&table)).ok() }
+}
+
+/// 並び `layout` の画素 `bytes` の、上の行からの画素。
 ///
 /// # 契約
 /// - 拒む: 画素が足りないか、色表の外の番号の画素があれば `None`
-/// - 後: 幅 × 高さの値。32 ビットの画素はそのまま (上の 8 ビットも)、他は色 (上の 8 ビットは 0) @test(sake::guests bmpmake::the_default_host_matches_windows)
+/// - 後: 幅 × 高さの画素。32 ビットの画素の値はそのまま (上の 8 ビットも)、他は色 (上の 8 ビットは 0)。白は [`white_of`] の値の画素 @test(sake::guests bmpmake::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (足りなければ断る)
-#[flux_rs::spec(fn(&[u8], Layout, &[Quad]) -> Option<Vec<u32>>)]
-fn cells_of(bytes: &[u8], layout: Layout, palette: &[Quad]) -> Option<Vec<u32>> {
+#[flux_rs::spec(fn(&[u8], Layout, &[Quad]) -> Option<Painting>)]
+fn cells_of(bytes: &[u8], layout: Layout, palette: &[Quad]) -> Option<Painting> {
     let band = layout.band(0, layout.height())?;
-    let mut cells = Vec::with_capacity(host_len(layout.width().saturating_mul(layout.height())));
+    let white = white_of(layout.depth(), palette);
+    let count = host_len(layout.width().saturating_mul(layout.height()));
+    let (mut words, mut whites) = (Vec::with_capacity(count), Vec::with_capacity(count));
     let mut row = Vec::new();
     for y in 0..layout.height() {
         band.read_row(bytes, y, 0..layout.width(), &mut row)?;
         for raw in &row {
             let cell = if layout.depth() == Depth::Rgb32 { *raw } else { to_raw(from_raw(*raw, layout.depth(), palette)?, Depth::Rgb32, &[])? };
-            cells.push(cell);
+            words.push(cell);
+            whites.push(Some(*raw) == white);
         }
     }
-    Some(cells)
+    Some(Painting { words, whites })
 }
 
 impl Gdi {
@@ -108,7 +144,8 @@ impl Gdi {
     /// - 変える: self.next, self.objects, self.tiles
     /// - 失敗: 何も変えない
     fn insert_tile(&mut self, tile: Tile) -> Option<Hgdi> {
-        let handle = self.insert(Object::Brush(Brush::Tile(Hgdi(self.next))))?;
+        let next = Hgdi(self.next);
+        let handle = self.insert(Object::Brush(Brush::Tile(next)))?;
         self.tiles.insert(handle, tile);
         Some(handle)
     }
@@ -133,8 +170,8 @@ impl Gdi {
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: 画素の値はどれでも (読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Dib) -> Result<Vec<u32>, End>)]
-fn section_cells(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dib: &Dib) -> Result<Vec<u32>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Dib) -> Result<Painting, End>)]
+fn section_cells(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dib: &Dib) -> Result<Painting, End> {
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), dib.bits, host_len(dib.layout.bytes())).or_none()?.ok_or(state("DIB のメモリを読めない"))?;
     cells_of(&bytes, dib.layout, &dib.palette).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))
 }
@@ -152,9 +189,9 @@ fn create_pattern_brush(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap,): (u32,)) -> Result
     let found = ctx.dll().bitmap(Hgdi(bitmap)).cloned();
     let tile = match found {
         None => return Ok(Reply::Return(0)),
-        Some(Bitmap::Default) => Tile { width: 1, height: 1, cells: Cells::Mono(vec![false]), style: BS_PATTERN },
+        Some(Bitmap::Default) => Tile { width: 1, height: 1, cells: Cells::Mono(vec![false]), depth: Depth::Indexed1, style: BS_PATTERN },
         Some(Bitmap::Device(device)) => Tile::of_device(&device),
-        Some(Bitmap::Dib(dib)) => Tile { width: dib.layout.width(), height: dib.layout.height(), cells: Cells::Color(section_cells(ctx, API, &dib)?), style: BS_PATTERN },
+        Some(Bitmap::Dib(dib)) => Tile { width: dib.layout.width(), height: dib.layout.height(), cells: Cells::Color(section_cells(ctx, API, &dib)?), depth: dib.layout.depth(), style: BS_PATTERN },
     };
     let handle = ctx.dll_mut().insert_tile(tile).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
@@ -206,7 +243,7 @@ fn packed_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, packed: u32, usag
     let bits = table.checked_add(count.saturating_mul(4)).ok_or(unsupported(api, Gdi32Case::UnreadablePixels))?;
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(bits), host_len(layout.bytes())).or_unsupported(api, Gdi32Case::UnreadablePixels)?;
     let cells = cells_of(&bytes, layout, &palette).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
-    let tile = Tile { width: layout.width(), height: layout.height(), cells: Cells::Color(cells), style: BS_DIBPATTERN };
+    let tile = Tile { width: layout.width(), height: layout.height(), cells: Cells::Color(cells), depth, style: BS_DIBPATTERN };
     let handle = ctx.dll_mut().insert_tile(tile).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
@@ -289,7 +326,7 @@ pub(super) fn painted(cells: &[bool], text: Rgb, back: Rgb) -> Vec<u32> {
 #[cfg(kani)]
 mod proofs;
 
-/// 模様の行の読み方。どちらになるかは模様と転送先の混ぜ方で決まる (guest/patphase.golden の operations と figures)。
+/// 模様の行の読み方。どちらになるかは模様と転送先の混ぜ方で決まる (guest/patshape.golden の operations と figures)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Reading {
     /// 模様の値を写す・反転して写す・転送先と XOR する。幅 4 以上の模様は、原点からの差のとおりの画素から始まる。
@@ -305,7 +342,7 @@ impl Reading {
     /// 三項の ROP の番号 `code` の読み方。
     ///
     /// # 契約
-    /// - 後: 模様だけを写す 0xF0、反転して写す 0x0F、転送先と XOR する 0x5A だけが `Plain` @test(sake::guests patphase::the_default_host_matches_windows)
+    /// - 後: 模様だけを写す 0xF0、反転して写す 0x0F、転送先と XOR する 0x5A だけが `Plain` @test(sake::guests patmix::the_default_host_matches_windows) @test(sake::guests patshape::the_default_host_matches_windows)
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 番号はどの値でも (証明 gdi_tile_readings が全ての値を確かめる)
@@ -320,7 +357,7 @@ impl Reading {
     /// ROP2 の形 `mode` の読み方。
     ///
     /// # 契約
-    /// - 後: R2_COPYPEN・R2_NOTCOPYPEN・R2_XORPEN だけが `Plain` @kani(gdi_tile_readings) @test(sake::guests patphase::the_default_host_matches_windows)
+    /// - 後: R2_COPYPEN・R2_NOTCOPYPEN・R2_XORPEN だけが `Plain` @kani(gdi_tile_readings) @test(sake::guests patshape::the_default_host_matches_windows)
     /// - 変える: なし
     ///
     /// 篩型で絞らない: 形はどの値でも (証明 gdi_tile_readings が全ての値を確かめる)
@@ -340,7 +377,7 @@ impl Reading {
 ///
 /// # 契約
 /// - 前: `size` は 0 でなく、`size * step` は 2^32 より小さい
-/// - 後: 模様の行のバイト数より小さい位置。原点か右から始まる行では、どちらの読み方も原点からの差のとおりの画素の先頭 @kani(gdi_tile_lead) @test(sake::guests patphase::the_default_host_matches_windows)
+/// - 後: 模様の行のバイト数より小さい位置。原点か右から始まる行では、どちらの読み方も原点からの差のとおりの画素の先頭 @kani(gdi_tile_lead) @test(sake::guests patphase::the_default_host_matches_windows) @test(sake::guests patmix::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 位置と原点はどの値でも (証明 gdi_tile_lead が全ての値を確かめる)

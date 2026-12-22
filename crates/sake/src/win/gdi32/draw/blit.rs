@@ -2,7 +2,7 @@
 use crate::win::division::floor_div;
 
 use crate::win::cases::Gdi32Case;
-use super::pixel::{Mix, mix_of};
+use super::pixel::{Mix, Placing, mix_of};
 use super::*;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -126,7 +126,7 @@ pub(super) fn read_blit_parts(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, tar
         if from.intersect(source.layout().bounds()) != from {
             return Err(unsupported(api, Gdi32Case::BltOutsideSourceBitmap));
         }
-        parts.push((*part, source_pixels(ctx, api, source, from, (&target.pixels, mix))?));
+        parts.push((*part, source_pixels(ctx, api, source, from, (&target.pixels, mix, Placing::Copied))?));
     }
     Ok(parts)
 }
@@ -158,7 +158,8 @@ pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
 ///
 /// 実機で測った規則 (guest/gdimask.golden):
 /// - ROP4 の並び: 第 2 バイト (16–23 ビット) が前景、第 3 バイト (24–31 ビット) が背景の ROP3 の番号。
-/// - マスクの白 (ビット 1) の画素は前景、他は背景の ROP で写す。位置は (mx+x, my+y) にずらす。
+/// - マスクの白 (ビット 1) の画素は前景、他は背景の ROP で写す。位置は (mx+x, my+y) にずらす。マスクが NULL なら全ての画素が
+///   前景 (guest/patshape.golden の others)。
 /// - 幅か高さが 0 か負でも TRUE、DC が NULL なら FALSE、色のマスクなら FALSE。マスクが NULL でも TRUE。
 ///
 /// # 契約
@@ -185,7 +186,7 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     let source = input.source;
     let pat = input.pat.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     let shift = input.shift;
-    // マスク: NULL なら全部背景。白黒の装置のビットマップならその画素、他は FALSE (実機と同じ)。
+    // マスク: 白黒の装置のビットマップならその画素、他は FALSE (実機と同じ)。
     let mask_pixels = if mask == 0 {
         None
     } else {
@@ -201,11 +202,12 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     let (mx, my) = (i64::from(mx.cast_signed()), i64::from(my.cast_signed()));
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
-        let pat = pat.laid(part, Reading::Mixed)?;
+        // マスクが無ければ、前景の ROP だけの転送と同じ読み方。
+        let pat = pat.laid(part, if mask_pixels.is_some() { Reading::Mixed } else { Reading::of_rop3(fore) })?;
         paint(ctx, &target.pixels, part, |x, y, old| {
             let s = next.next().ok_or(state("転送元の画素の数"))?;
             // マスクの画素: 白なら前景、他は背景。面の外は背景とみなす。
-            let foreground = mask_pixels.as_ref().is_some_and(|mask| {
+            let foreground = mask_pixels.as_ref().is_none_or(|mask| {
                 let bit_x = i64::from(x).saturating_sub(origin_x).saturating_add(mx);
                 let bit_y = i64::from(y).saturating_sub(origin_y).saturating_add(my);
                 if bit_x < 0 || bit_x >= i64::from(mask.width.cast_signed()) || bit_y < 0 || bit_y >= i64::from(mask.height.cast_signed()) {
@@ -286,7 +288,7 @@ pub(in crate::win::gdi32) fn plg_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, so
     if source_area.intersect(source.pixels.layout().bounds()) != source_area {
         return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
     }
-    let pixels = source_pixels(ctx, API, &source.pixels, source_area, (&target.pixels, mix))?;
+    let pixels = source_pixels(ctx, API, &source.pixels, source_area, (&target.pixels, mix, Placing::Copied))?;
     // 逆のアフィン写像を整数の有理数演算で: dst = p0 + (u/sw)(p1-p0) + (v/sh)(p2-p0) を
     // u,v について解くと u = sw·sh·(dx·D - B·dy)/det (切り捨ては床)。実機で測った規則と一致する
     // (guest/gdiplg.golden の shear: ちょうど半分の位置は下へ切り捨て)。
@@ -505,7 +507,8 @@ pub(in crate::win::gdi32) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, 
     if swidth != 0 && sheight != 0 && width != 0 && height != 0 && srect.intersect(input.source.pixels.layout().bounds()) != srect {
         return Err(unsupported(API, Gdi32Case::BltOutsideSourceBitmap));
     }
-    let pixels = if width != 0 && height != 0 && swidth != 0 && sheight != 0 { source_pixels(ctx, API, &input.source.pixels, srect, (&input.target.pixels, input.mix))? } else { Vec::new() };
+    let placing = Placing::between((width, height), (swidth, sheight));
+    let pixels = if width != 0 && height != 0 && swidth != 0 && sheight != 0 { source_pixels(ctx, API, &input.source.pixels, srect, (&input.target.pixels, input.mix, placing))? } else { Vec::new() };
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
     let (sw, sh) = (i64::from(swidth.cast_signed()), i64::from(sheight.cast_signed()));
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));

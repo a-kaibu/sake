@@ -308,7 +308,7 @@ fn create_discardable_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32)) 
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[[u8; 4]]) -> usize)]
-fn whitest(table: &[[u8; 4]]) -> usize {
+pub(super) fn whitest(table: &[[u8; 4]]) -> usize {
     let mut least = u32::MAX;
     let mut found = 0;
     for (index, [blue, green, red, _]) in table.iter().enumerate() {

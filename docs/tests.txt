@@ -39,10 +39,12 @@ sake win::error::tests::codes_keep_their_number
 sake win::gdi32::colorspace::tests::only_plain_unknown_names_are_missing
 sake win::gdi32::control::tests::system_brushes_are_kept
 sake win::gdi32::device::dibits::tests::all_scanline_orders_and_offsets
+sake win::gdi32::draw::region::tests::the_frame_is_the_points_near_the_outside
 sake win::gdi32::draw::tests::color_device_fill_agrees_with_pointwise_patcopy_and_checks_the_whole_band
 sake win::gdi32::draw::tests::scaled_pixels_match_pointwise_reduction
 sake win::gdi32::draw::tests::scaled_spans_cover_rounding_boundaries
 sake win::gdi32::draw::tests::window_copy_rows_match_pointwise
+sake win::gdi32::regions::elliptic::tests::the_ellipses_match_windows_at_every_measured_size
 sake win::gdi32::regions::scanline::tests::exhaustive_region_boolean_algebra
 sake win::gdi32::regions::scanline::tests::polygon_rows_match_scanline_crossings
 sake win::gdi32::regions::scanline::tests::scanline_combination_matches_point_sets
@@ -1071,8 +1073,12 @@ sake::guests dibcaps::any_working_host_matches_windows
 sake::guests dibcaps::the_default_host_matches_windows
 sake::guests dibdevice::any_working_host_matches_windows
 sake::guests dibdevice::the_default_host_matches_windows
+sake::guests dibdither::any_working_host_matches_windows
+sake::guests dibdither::the_default_host_matches_windows
 sake::guests dibmono::any_working_host_matches_windows
 sake::guests dibmono::the_default_host_matches_windows
+sake::guests dibnear::any_working_host_matches_windows
+sake::guests dibnear::the_default_host_matches_windows
 sake::guests dibpal::any_working_host_matches_windows
 sake::guests dibpal::the_default_host_matches_windows
 sake::guests dinput5::any_working_host_matches_windows
@@ -1585,8 +1591,12 @@ sake::guests palsys::the_default_host_matches_windows
 sake::guests pathgrid::the_default_host_matches_windows
 sake::guests pathgrid_matches_japanese_windows
 sake::guests pathgridw::the_default_host_matches_windows
+sake::guests patmix::any_working_host_matches_windows
+sake::guests patmix::the_default_host_matches_windows
 sake::guests patphase::any_working_host_matches_windows
 sake::guests patphase::the_default_host_matches_windows
+sake::guests patshape::any_working_host_matches_windows
+sake::guests patshape::the_default_host_matches_windows
 sake::guests perfcounter::any_working_host_matches_windows
 sake::guests perfcounter::the_default_host_matches_windows
 sake::guests pointer::any_working_host_matches_windows
@@ -1628,6 +1638,8 @@ sake::guests richedit::any_working_host_matches_windows
 sake::guests richedit::the_default_host_matches_windows
 sake::guests rootfind::any_working_host_matches_windows
 sake::guests rootfind::the_default_host_matches_windows
+sake::guests roundrgn::any_working_host_matches_windows
+sake::guests roundrgn::the_default_host_matches_windows
 sake::guests runas::any_working_host_matches_windows
 sake::guests runas::the_default_host_matches_windows
 sake::guests savebits::any_working_host_matches_windows

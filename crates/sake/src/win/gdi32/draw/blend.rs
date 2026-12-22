@@ -208,7 +208,7 @@ fn job(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (target, source): (Target,
         return Ok(None);
     }
     let depth = source.pixels.layout().depth();
-    let raws = source_pixels(ctx, api, &source.pixels, from, (&source.pixels, Mix::Same))?;
+    let raws = source_pixels(ctx, api, &source.pixels, from, (&source.pixels, Mix::Same, Placing::Copied))?;
     let mut pixels = Vec::with_capacity(raws.len());
     for raw in raws {
         pixels.push(channels(raw, depth)?);
@@ -216,17 +216,56 @@ fn job(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (target, source): (Target,
     Ok(Some(Job { target, area, pixels, size: [swidth, sheight] }))
 }
 
-/// 注文の転送先の clip の中の画素ごとに、転送元と転送先の画素を `mix` で合わせて書く。
+/// 転送元と転送先の画素の合わせ方。
+#[derive(Clone, Copy)]
+enum Formula {
+    /// 転送元の画素のアルファと、一定のアルファで重ねる。
+    Covered(u8),
+    /// 一定のアルファだけで混ぜる。
+    Faded(u8),
+    /// この青・緑・赤でない画素だけを、上の 8 ビットを 0 にして写す。
+    Except([u8; 3]),
+}
+
+impl Formula {
+    /// 転送元の画素 `source` を転送先の画素 `target` に合わせた画素 (青・緑・赤・上の 8 ビット)。
+    ///
+    /// # 契約
+    /// - 拒む: なし (`None` は元の値のままの答え)
+    /// - 後: 転送先に書く画素。元の値のままなら `None` @test(sake::guests msimg::the_default_host_matches_windows) @test(sake::guests gditrans::the_default_host_matches_windows)
+    /// - 変える: なし
+    ///
+    /// 篩型で絞らない: 画素の値はどれでも (合わせるだけ)
+    #[flux_rs::spec(fn(Self, [u8; 4], [u8; 4]) -> Option<[u8; 4]>)]
+    fn mixed(self, source: [u8; 4], target: [u8; 4]) -> Option<[u8; 4]> {
+        match self {
+            Self::Covered(constant) => Some(covered(source, target, constant)),
+            Self::Faded(constant) => {
+                let mut out = target;
+                for (slot, value) in out.iter_mut().zip(source) {
+                    *slot = faded(value, *slot, constant);
+                }
+                Some(out)
+            }
+            Self::Except(key) => {
+                let [blue, green, red, _] = source;
+                if [blue, green, red] == key { None } else { Some([blue, green, red, 0]) }
+            }
+        }
+    }
+}
+
+/// 注文の転送先の clip の中の画素ごとに、転送元と転送先の画素を `formula` で合わせて書く。
 ///
 /// # 契約
 /// - 拒む: 帯を読み書きできなければ `End`
-/// - 後: 転送先の画素 (青・緑・赤・上の 8 ビット) を `mix(転送元, 転送先)` の値にする。`None` なら元の値のまま @test(sake::guests msimg::the_default_host_matches_windows)
+/// - 後: 転送先の画素 (青・緑・赤・上の 8 ビット) を [`Formula::mixed`] の値にする。`None` なら元の値のまま @test(sake::guests msimg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の矩形を書いた後で止まる
 ///
-/// 篩型で絞らない: 画素の値はどれでも (`mix` の値をそのまま書く)
-#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, &Job, F) -> Result<(), End>)]
-fn combine<F: Fn([u8; 4], [u8; 4]) -> Option<[u8; 4]>>(ctx: &mut Ctx<'_, '_, Gdi>, job: &Job, mix: F) -> Result<(), End> {
+/// 篩型で絞らない: 画素の値はどれでも (合わせた値をそのまま書く)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &Job, Formula) -> Result<(), End>)]
+fn combine(ctx: &mut Ctx<'_, '_, Gdi>, job: &Job, formula: Formula) -> Result<(), End> {
     let depth = job.target.pixels.layout().depth();
     let [swidth, sheight] = job.size;
     let bounds = job.area;
@@ -239,7 +278,7 @@ fn combine<F: Fn([u8; 4], [u8; 4]) -> Option<[u8; 4]>>(ctx: &mut Ctx<'_, '_, Gdi
             let row = nearest_index(count(i64::from(py).wrapping_sub(bounds.top))?, height, sheight);
             let index = usize::try_from(row.wrapping_mul(u64::from(swidth)).wrapping_add(column)).map_err(|_| state("転送元の画素の位置"))?;
             let source = *job.pixels.get(index).ok_or(state("転送元の画素の位置"))?;
-            match mix(source, channels(old, depth)?) {
+            match formula.mixed(source, channels(old, depth)?) {
                 Some(mixed) => packed(mixed, depth),
                 None => Ok(old),
             }
@@ -252,17 +291,17 @@ fn combine<F: Fn([u8; 4], [u8; 4]) -> Option<[u8; 4]>>(ctx: &mut Ctx<'_, '_, Gdi
 ///
 /// # 契約
 /// - 拒む: [`job`] と [`combine`] の拒むもの
-/// - 後: 転送元の矩形が面をはみ出れば何も描かずに ERROR_INVALID_PARAMETER で FALSE。他は `mix` の値を書いて TRUE @test(sake::guests msimg::the_default_host_matches_windows)
+/// - 後: 転送元の矩形が面をはみ出れば何も描かずに ERROR_INVALID_PARAMETER で FALSE。他は `formula` の値を書いて TRUE @test(sake::guests msimg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
 ///
 /// 篩型で絞らない: 位置と大きさはどの値でも ([`job`] が確かめる)
-#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, &str, (Target, &Target), [u32; 8], F) -> Result<Reply, End>)]
-fn transfer<F: Fn([u8; 4], [u8; 4]) -> Option<[u8; 4]>>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, surfaces: (Target, &Target), place: [u32; 8], mix: F) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (Target, &Target), [u32; 8], Formula) -> Result<Reply, End>)]
+fn transfer(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, surfaces: (Target, &Target), place: [u32; 8], formula: Formula) -> Result<Reply, End> {
     let Some(job) = job(ctx, api, surfaces, place)? else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    combine(ctx, &job, mix)?;
+    combine(ctx, &job, formula)?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -301,16 +340,8 @@ pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str,
         return Err(unsupported(api, Gdi32Case::WindowAlpha));
     }
     let place = [x, y, width, height, sx, sy, swidth, sheight];
-    if per_pixel {
-        return transfer(ctx, api, (target, &source), place, |source, target| Some(covered(source, target, constant)));
-    }
-    transfer(ctx, api, (target, &source), place, |source, target| {
-        let mut out = target;
-        for (slot, value) in out.iter_mut().zip(source) {
-            *slot = faded(value, *slot, constant);
-        }
-        Some(out)
-    })
+    let formula = if per_pixel { Formula::Covered(constant) } else { Formula::Faded(constant) };
+    transfer(ctx, api, (target, &source), place, formula)
 }
 
 /// TransparentBlt と GdiTransparentBlt: キーの色 `key` でない画素だけを写す。
@@ -333,7 +364,7 @@ pub(in crate::win) fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static 
     }
     let (target, source, _) = surfaces(ctx, api, dc, source_dc)?;
     let Rgb { red, green, blue } = colorref::drawn(key, ctx.dll().palette(source.dc.palette).unwrap_or(&[]));
-    transfer(ctx, api, (target, &source), [x, y, width, height, sx, sy, swidth, sheight], |[b, g, r, _], _| if [b, g, r] == [blue, green, red] { None } else { Some([b, g, r, 0]) })
+    transfer(ctx, api, (target, &source), [x, y, width, height, sx, sy, swidth, sheight], Formula::Except([blue, green, red]))
 }
 
 /// # 契約

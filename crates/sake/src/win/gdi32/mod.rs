@@ -15,6 +15,8 @@ mod dcattr;
 pub mod display;
 pub(crate) mod attrs;
 pub mod device;
+mod entry;
+mod halftone;
 pub(crate) mod control;
 pub(in crate::win) mod draw;
 pub(crate) use self::draw::{ClassBrush, erase_background};

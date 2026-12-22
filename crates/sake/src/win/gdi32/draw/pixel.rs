@@ -88,6 +88,29 @@ pub(super) fn mix_of(api: &'static str, source: &Target, target: &Target) -> Res
     Ok(Mix::Painted { text: value(target.dc.attributes.text, Gdi32Case::PaletteTextColor)?, back })
 }
 
+/// 転送元の画素を転送先へ置く置き方。直の色から 8 ビットの面への番号の選び方が違う (guest/dibnear.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Placing {
+    /// 同じ大きさで写す。番号は [`transferred`] の規則。
+    Copied,
+    /// 大きさを変えて写す。番号は最も近い色。
+    Stretched,
+}
+
+impl Placing {
+    /// 大きさ `from` の矩形を大きさ `to` の矩形へ写す置き方。
+    ///
+    /// # 契約
+    /// - 後: 幅も高さも同じなら `Copied`、他は `Stretched` @test(sake::guests dibnear::the_default_host_matches_windows)
+    /// - 変える: なし
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+    #[flux_rs::spec(fn((u32, u32), (u32, u32)) -> Placing)]
+    pub(super) const fn between(to: (u32, u32), from: (u32, u32)) -> Placing {
+        if to.0 == from.0 && to.1 == from.1 { Placing::Copied } else { Placing::Stretched }
+    }
+}
+
 /// 転送元の矩形 `from` の画素を、行の順に転送先の形式の生の値にする。
 ///
 /// # 契約
@@ -97,13 +120,13 @@ pub(super) fn mix_of(api: &'static str, source: &Target, target: &Target) -> Res
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, Area, (&Pixels, Mix)) -> Result<Vec<u32>, End>)]
-pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: &Pixels, from: Area, (dest, mix): (&Pixels, Mix)) -> Result<Vec<u32>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, Area, (&Pixels, Mix, Placing)) -> Result<Vec<u32>, End>)]
+pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: &Pixels, from: Area, (dest, mix, placing): (&Pixels, Mix, Placing)) -> Result<Vec<u32>, End> {
     let band = band_of(source, from)?;
     let bytes = read_target_band(ctx, source, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
     let (left, right) = (coord(from.left)?, coord(from.right)?);
-    let mut conversion = Conversion::new(api, source, dest);
+    let mut conversion = Conversion::new(api, source, dest, placing);
     let mut pixels = Vec::new();
     let mut row = Vec::new();
     for y in coord(from.top)?..coord(from.bottom)? {
@@ -118,7 +141,7 @@ pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sourc
 }
 
 /// 転送元の画素の生の値を転送先の形式の生の値にする変換。同じ形式 (8 ビットは同じ色表) なら生の値のまま、違えば
-/// 色を通して変える (8 ビットの転送先は最も近い色の番号)。
+/// 色を通して変える ([`transferred`])。
 ///
 /// 形式と色表の比べは作るときの一度だけで、色を通す変換は最後に見た値の答えを覚える (絵は同じ値が続くことが多く、
 /// 色表の全ての色との距離を画素ごとに計算し直さない)。
@@ -130,6 +153,8 @@ pub(super) struct Conversion<'a> {
     to: (Depth, &'a [Quad]),
     /// 転送元の色表の外の番号の画素の色 (`None` は扱わない)。
     outside: Option<Rgb>,
+    /// 置き方。
+    placing: Placing,
     /// 生の値と変えた値の組。生の値から決まる場所に置き、同じ場所の古い組は捨てる。同じ形式の変換では空。
     seen: Vec<Option<(u32, u32)>>,
 }
@@ -140,37 +165,40 @@ const SEEN: usize = 256;
 /// 形式と色表 `from` の生の値 `raw` を、色を通して形式と色表 `to` の値へ変える。
 ///
 /// # 契約
-/// - 拒む: 色表の外の番号の画素 (`outside` の色があれば拒まずその色) か、色表が空の転送先なら `End`
-/// - 後: `raw` と、`to` の形式の値 (8 ビットは最も近い色の番号) の組
+/// - 拒む: 色表の外の番号の画素 (`outside` の色があれば拒まずその色)、[`transferred`] の拒む色か、色表が空の転送先なら `End`
+/// - 後: `raw` と、`to` の形式の値 (同じ大きさなら [`transferred`]、伸縮なら最も近い色) の組 @test(sake::guests dibnear::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32, (Depth, &[Quad]), (Depth, &[Quad]), Option<Rgb>) -> Result<(u32, u32), End>)]
-fn convert(api: &'static str, raw: u32, from: (Depth, &[Quad]), to: (Depth, &[Quad]), outside: Option<Rgb>) -> Result<(u32, u32), End> {
+#[flux_rs::spec(fn(&str, u32, (Depth, &[Quad]), (Depth, &[Quad]), (Option<Rgb>, Placing)) -> Result<(u32, u32), End>)]
+fn convert(api: &'static str, raw: u32, from: (Depth, &[Quad]), to: (Depth, &[Quad]), (outside, placing): (Option<Rgb>, Placing)) -> Result<(u32, u32), End> {
     let color = from_raw(raw, from.0, from.1).or(outside).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
-    let value = to_raw(color, to.0, to.1).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
+    let value = match placing {
+        Placing::Copied => transferred(color, from.0, to.0, to.1).map_err(|case| unsupported(api, case))?,
+        Placing::Stretched => to_raw(color, to.0, to.1).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?,
+    };
     Ok((raw, value))
 }
 
 impl<'a> Conversion<'a> {
-    /// 画素 `from` から `to` への変換。
+    /// 画素 `from` から `to` への、置き方 `placing` の変換。
     ///
     /// # 契約
     /// - 後: 同じ形式 (色表の番号の形式は同じ色表) なら生の値のままの、違えば色を通す変換
-    fn new(api: &'static str, from: &'a Pixels, to: &'a Pixels) -> Conversion<'a> {
+    fn new(api: &'static str, from: &'a Pixels, to: &'a Pixels, placing: Placing) -> Conversion<'a> {
         let (from, to) = ((from.layout().depth(), from.palette()), (to.layout().depth(), to.palette()));
         let same = from.0 == to.0 && (from.0.masks().is_some() || from.1 == to.1);
-        Conversion { api, from, to, outside: None, seen: if same { Vec::new() } else { vec![None; SEEN] } }
+        Conversion { api, from, to, outside: None, placing, seen: if same { Vec::new() } else { vec![None; SEEN] } }
     }
 
-    /// メモリの DIB の画素 `from` から `to` への変換 (SetDIBitsToDevice)。
+    /// メモリの DIB の画素 `from` から `to` への、置き方 `placing` の変換 (SetDIBitsToDevice と StretchDIBits)。
     ///
     /// # 契約
     /// - 後: 同じ直接色の形式なら生の値のまま、色表の番号の形式は色表が同じでも色を通し、色表の外の番号を黒 (guest/dibdevice.golden の index8.used10) にする変換 @test(sake::guests dibdevice::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&str, (Depth, &[Quad]), (Depth, &[Quad])) -> Conversion)]
-    pub(super) fn of_memory(api: &'static str, from: (Depth, &'a [Quad]), to: (Depth, &'a [Quad])) -> Conversion<'a> {
+    #[flux_rs::spec(fn(&str, (Depth, &[Quad]), (Depth, &[Quad]), Placing) -> Conversion)]
+    pub(super) fn of_memory(api: &'static str, from: (Depth, &'a [Quad]), to: (Depth, &'a [Quad]), placing: Placing) -> Conversion<'a> {
         let same = from.0 == to.0 && from.0.masks().is_some();
-        Conversion { api, from, to, outside: Some(device::BLACK), seen: if same { Vec::new() } else { vec![None; SEEN] } }
+        Conversion { api, from, to, outside: Some(device::BLACK), placing, seen: if same { Vec::new() } else { vec![None; SEEN] } }
     }
 
     /// 生の値の並び `raws` を変えて `out` の後ろに足す。
@@ -192,7 +220,7 @@ impl<'a> Conversion<'a> {
             let [a, b, c, d] = raw.to_le_bytes();
             let slot = self.seen.get_mut(usize::from(a ^ b ^ c ^ d)).ok_or(state("覚えた画素の場所"))?;
             let kept = slot.unwrap_or((!*raw, 0));
-            let (_, value) = if kept.0 == *raw { kept } else { convert(self.api, *raw, self.from, self.to, self.outside)? };
+            let (_, value) = if kept.0 == *raw { kept } else { convert(self.api, *raw, self.from, self.to, (self.outside, self.placing))? };
             *slot = Some((*raw, value));
             out.push(value);
         }
@@ -279,7 +307,7 @@ fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (
     let Some(at) = point(&target, x, y) else { return Ok(CLR_INVALID) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     // SetPixel は 1 bpp でも最近色。ペン描画の完全一致とは異なる (gdi.golden の dib1.setpixel.near)。
-    let raw = if depth == Depth::Indexed1 { wanted.nearest(palette) } else { to_raw(wanted, depth, palette) };
+    let raw = to_raw(wanted, depth, palette);
     let raw = raw.ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
     paint(ctx, &target.pixels, at, |_, _, _| Ok(raw))?;
     // 返すのは書いた画素の色 (形式で表せる色へ丸めた後)。

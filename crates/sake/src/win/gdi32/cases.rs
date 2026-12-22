@@ -3,7 +3,6 @@
 cases! {
     /// gdi32 の、扱わない使い方。
     Gdi32Case, Gdi32 {
-        BitmapBrushToMono = "白黒のビットマップへのビットマップのブラシ",
         BitmapIntoWindowDc = "ウィンドウの DC へのビットマップ",
         BitmapSelectedInDc = "DC に選んであるビットマップ",
         BitmapSelectedInOtherDc = "別の DC に選んであるビットマップ",
@@ -33,6 +32,7 @@ cases! {
         DibOtherObjectSize = "DIB に BITMAP 以外の大きさ (DIBSECTION など)",
         DibPalColors = "DIB_PAL_COLORS",
         DibWithoutColorTable = "色表の無い DIB",
+        DirectColorOffTable = "直の色から 8 ビットの面へ写す、色表の同じますに色の無い色",
         DrawDefaultMonoBitmap = "既定の 1 ビットのビットマップへの描画",
         DrawNonMemoryFont = "メモリのフォントでも機械のフォントでもないフォントの描画か、機械のフォントの選択肢つきの描画",
         DrawToScreenDc = "画面の DC への描画",
@@ -50,7 +50,6 @@ cases! {
         GlyphWithoutStrike = "その大きさの埋め込みビットマップの無い機械のフォントのコントロールの文字",
         HalftoneOtherDc = "画面の DC と NULL 以外の DC の中間調のパレット (測っていない)",
         HandlesExhausted = "ハンドルの番号が尽きた",
-        HatchBrushToMono = "白黒のビットマップへの網かけのブラシ",
         IndexOutsideMeasured = "測った範囲の外の番号",
         LinkedFontGlyph = "Windows が面のファイルでなく、つないだ別のフォントから描く文字",
         ManagedColors = "色の管理 (SetICMMode) が ON で標準でない色空間の DC への描画",
@@ -64,6 +63,7 @@ cases! {
         MemoryDcWithBitmap = "既定でないビットマップを選んだメモリ DC",
         MissingStrikeGlyph = "埋め込みビットマップの大きさに無い文字",
         MixedMonoAndColorBlt = "白黒と色の混ざった転送",
+        MonoBrushToTwoColors = "2 色の面への 1 ビットの模様のブラシ (Windows は周りの画素も混ぜて網かけにする)",
         MonoColorBlt = "白黒と色の面の間の COLORONCOLOR でない伸縮",
         NameInvalidCp932 = "932 の画面で CP932 として正しくない名前",
         NameWithoutNul = "NUL の無い名前",
