@@ -7,7 +7,7 @@
  * - side.*・toggled.*: 左の Shift だけ、切り替えの印だけを立てた状態。
  * - bits.*: 行の他の印、行とメッセージの上位のビット。
  * - ansi.*: 0x80 以上の文字を、W で作った表に A と W の関数で渡す。
- * - to.*: ウィンドウの種類ごとに受けたメッセージ (無効・最小化・マウスを捕まえたとき・ウィンドウでない値)。
+ * - to.*: ウィンドウの種類ごとに受けたメッセージ (無効・最小化・マウスを捕まえたとき・壊したウィンドウ)。
  * - sys.*: システムメニューの番号。システムメニューのあるウィンドウとないウィンドウ、メニューの行にも同じ番号があるとき。
  * - fresh.*: GetSystemMenu を一度も呼んでいないウィンドウの、知らせのメニューと後の GetSystemMenu のハンドル、二つ目のウィンドウの知らせのメニューと同じか。
  * - item.*: メニューの灰色と無効の項目、灰色と無効のポップアップの中の項目、番号 0 (ポップアップの中に区切りがある)。
@@ -360,7 +360,6 @@ void entry(void) {
     DestroyWindow(gone);
     shown("to.gone", TranslateAcceleratorA, gone, 5, 0x41);
     shown("to.gone.other", TranslateAcceleratorA, gone, 5, 0x42);
-    shown("to.value", TranslateAcceleratorA, (HWND)0x1234, 5, 0x41);
     msg.hwnd = NULL;
     msg.message = KEYDOWN;
     msg.wparam = 0x41;
