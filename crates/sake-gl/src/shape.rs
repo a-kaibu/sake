@@ -14,6 +14,9 @@ pub mod smooth;
 pub mod stroke;
 pub mod thread;
 
+#[cfg(test)]
+mod tests;
+
 use crate::context::Context;
 use crate::enable::Cap;
 use crate::error::GlError;

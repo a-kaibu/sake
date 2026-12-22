@@ -368,7 +368,7 @@ impl Frame {
     ///
     /// 篩型で絞らない: 番号は [`Frame::spot`] の返したもの
     #[flux_rs::spec(fn(&Self, usize) -> u64)]
-    fn depth_at(&self, at: usize) -> u64 {
+    pub(crate) fn depth_at(&self, at: usize) -> u64 {
         self.depth.get(at).copied().unwrap_or(0)
     }
 
