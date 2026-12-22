@@ -90,10 +90,10 @@ static void fractions(void *picture) {
     static const DWORD FLAT[4] = {0x80F03C96u, 0x80F03C96u, 0x80F03C96u, 0x80F03C96u};
     static const DWORD SHADED[4] = {0x10FF8000u, 0xF01020F0u, 0x80305070u, 0x40C0FF11u};
     static const DWORD PALE[4] = {0x9AFFFFFFu, 0x9AFFFFFFu, 0x9AFFFFFFu, 0x9AFFFFFFu};
-    static const DWORD *const COLORS[6] = {PALE, PALE, FLAT, SHADED, SHADED, SHADED};
-    static const char *const NAMES[6] = {"zoom.over", "zoom.copy", "flat.over", "shaded.copy", "shaded.over", "shaded.glow"};
+    static const DWORD *const COLORS[7] = {PALE, PALE, FLAT, SHADED, SHADED, SHADED, SHADED};
+    static const char *const NAMES[7] = {"zoom.over", "zoom.copy", "flat.over", "shaded.copy", "shaded.over", "shaded.glow", "shaded.sum"};
     DWORD i, k;
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < 7; i++) {
         VERTEX list[4];
         DWORD hr;
         for (k = 0; k < 4; k++) {
@@ -109,7 +109,8 @@ static void fractions(void *picture) {
         SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, i < 2 ? (DWORD)picture : 0);
         render_state(0x1D, i < 2);
         render_state(0x1B, i != 1 && i != 3);
-        render_state(0x14, i == 5 ? 2 : 6);
+        render_state(0x14, i < 5 ? 6 : 2);
+        render_state(0x13, i == 6 ? 2 : 5);
         SLOT(CALL6, dev, DEVICE9_CLEAR)(dev, 0, 0, 1, 0x60204060u, 0x3F800000u, 0);
         SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
         hr = SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 5, 2, (DWORD)list, sizeof(VERTEX));
@@ -122,6 +123,7 @@ static void fractions(void *picture) {
         }
     }
     render_state(0x14, 6);
+    render_state(0x13, 5);
     SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, (DWORD)picture);
     render_state(0x1D, 1);
     render_state(0x1B, 1);
