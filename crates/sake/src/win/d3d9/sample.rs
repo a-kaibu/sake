@@ -114,16 +114,16 @@ impl Plane {
 }
 
 impl Plane {
-    /// 縦の位置に依らない平面なら、`width` 列の値。
+    /// 縦の位置に依らない平面なら、列 `x` の値。
     ///
     /// # 契約
     /// - 拒む: 行ごとに値の変わる平面なら `None`
-    /// - 後: 列ごとの、どの行でも同じ [`Plane::at`] の値 @test(sake::guests d3d9frame::the_default_host_matches_windows)
+    /// - 後: どの行でも同じ [`Plane::at`] の値 @test(sake::guests d3d9frame::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 幅はどの値でも (列の数)
-    #[flux_rs::spec(fn(&Self, u16) -> Option<Vec<f32>>)]
-    pub(super) fn columns(&self, width: u16) -> Option<Vec<f32>> {
-        (self.down == 0.0).then(|| (0..width).map(|x| self.at(x, 0)).collect())
+    /// 篩型で絞らない: 列はどの値でも (平面は全ての位置で定まる)
+    #[flux_rs::spec(fn(&Self, u16) -> Option<f32>)]
+    pub(super) fn column(&self, x: u16) -> Option<f32> {
+        (self.down == 0.0).then(|| self.at(x, 0))
     }
 
     /// 横の位置に依らない平面なら、行 `y` の値。

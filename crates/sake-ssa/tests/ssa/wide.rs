@@ -83,3 +83,21 @@ pub(super) fn random_blocks_simplify<M: Guest<Cpu: Reference>>(lift: Lift<M>) {
         lift(&mut case.ram.clone(), CODE, BlockLimit::MAX)
     });
 }
+
+/// 境界の値を全ての欄に並べた、倍精度と単精度の値。
+pub(super) fn edges() -> [Vec<u128>; 2] {
+    // 1 のすぐ下、1 のすぐ上、最小の正規化数、その二倍、最大の非正規化数、最大の正規化数、単精度の最小の正規化数へ切り上がる値、整数の範囲の端。
+    let doubles = [
+        0, 1 << 63, 0x3FEF_FFFF_FFFF_FFFF, 0x3FF0_0000_0000_0000, 0x3FF0_0000_0000_0001, 0x0010_0000_0000_0000, 0x0010_0000_0000_0001, 0x0020_0000_0000_0000, 0x000F_FFFF_FFFF_FFFF, 1, 0x7FEF_FFFF_FFFF_FFFF,
+        0x380F_FFFF_FFFF_FFFF, 0x380F_FFFF_C000_0000, 0x3810_0000_0000_0000, 0x47EF_FFFF_E000_0000, 0x47EF_FFFF_F000_0000, 0x3690_0000_0000_0000, 0x41DF_FFFF_FFC0_0000, 0x41DF_FFFF_FFE0_0000,
+        0x41E0_0000_0000_0000, 0xC1E0_0000_0000_0000, 0xC1E0_0000_0010_0000, 0xC1E0_0000_0020_0000, 0x43DF_FFFF_FFFF_FFFF, 0x43E0_0000_0000_0000, 0xC3E0_0000_0000_0000, 0xC3E0_0000_0000_0001,
+        0x7FF0_0000_0000_0000, 0xFFF0_0000_0000_0000, 0x7FF8_0000_0000_0000, 0x7FF0_0000_0000_0001, 0x4000_0000_0000_0000,
+    ];
+    let singles: [u32; 24] = [
+        0, 1 << 31, 0x3F7F_FFFF, 0x3F80_0000, 0x3F80_0001, 0x0080_0000, 0x0080_0001, 0x0100_0000, 0x007F_FFFF, 1, 0x7F7F_FFFF, 0x4EFF_FFFF, 0x4F00_0000, 0xCF00_0000, 0xCF00_0001, 0x5EFF_FFFF, 0x5F00_0000,
+        0xDF00_0000, 0xDF00_0001, 0x7F80_0000, 0xFF80_0000, 0x7FC0_0000, 0x7F80_0001, 0x4000_0000,
+    ];
+    let doubles = doubles.map(|bits: u64| u128::from(bits) << 64 | u128::from(bits)).into();
+    let singles = singles.map(|bits| (0..4).fold(0, |value, _| value << 32 | u128::from(bits))).into();
+    [doubles, singles]
+}
