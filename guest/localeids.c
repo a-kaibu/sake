@@ -118,8 +118,11 @@ static void ids(void) {
         put_wide(wide);
         SetLastError(MARK);
         answer(" null", (DWORD)LCIDToLocaleName(0x0409, NULL, size, 0));
-        SetLastError(MARK);
-        answer(" default_null", (DWORD)GetSystemDefaultLocaleName(NULL, size));
+        /* 5 からは NULL へ書いて例外になる (guest/rawptrk.c)。 */
+        if (size < 5) {
+            SetLastError(MARK);
+            answer(" default_null", (DWORD)GetSystemDefaultLocaleName(NULL, size));
+        }
         SetLastError(MARK);
         answer(" bad_and_size", (DWORD)LCIDToLocaleName(0xFFFF, wide, size, 0));
         SetLastError(MARK);

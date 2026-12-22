@@ -2,7 +2,7 @@
 //!
 //! 全て Windows 実機 (guest/datefmt.golden・guest/eradate.golden) で測った。地域は英語 (米国)・日本語 (日本) と地域によらない 0x7F。
 //! - 断る順は、大きさと地域の ERROR_INVALID_PARAMETER、A 版の書式の読み、旗の ERROR_INVALID_FLAGS、日付か時刻と 256 単位からの書式の ERROR_INVALID_PARAMETER。
-//! - A 版は 128 バイトからの書式で最後のエラーを 0 にする。
+//! - A 版は答えが 128 文字から最後のエラーを 0 にする。
 //! - 日付の関数は日付の欄だけ、時刻の関数は時刻の欄だけを確かめる。曜日の欄は見ずに日付から決める。秒は 60 まで受け付ける。
 //! - 書式を渡すと、書式を選ぶ旗 (短い・長い・年と月・利用者の上書きを使わない) は渡せない。
 //! - 地域の別の暦の旗は、日本語では和暦の書式と元号に、英語では英語のグレゴリオ暦の書式にする。元号を初めて読むと最後のエラーを 0 にする。
@@ -42,7 +42,7 @@ pub static APIS: [Api; 4] = [
 const USE_DEFAULT_CODE_PAGE: u32 = 0x4000_0000;
 /// 書式の長さの上限と、A 版が最後のエラーを変え始める長さ (終わりの 0 を含まない単位の数)。
 const FORMAT_LIMIT: usize = 256;
-const HEAP_FORMAT: usize = 128;
+const HEAP_ANSWER: usize = 128;
 /// 地域の番号の予約のビット。
 const RESERVED_LOCALE: u32 = 0xFFF0_0000;
 /// LOCALE_NOUSEROVERRIDE (利用者の上書きを使わない。sake に上書きは無い)。
@@ -181,7 +181,7 @@ enum Plan {
 ///
 /// # 契約
 /// - 拒む: [`language_of`] と [`read_units`] の拒むもの、932 で読めない A 版の書式は `Unsupported`
-/// - 後: 冒頭の順で断り、書式の文字と終わりの 0 を書いてその長さ (終わりの 0 を含む) を返す。大きさ 0 なら書かずに長さだけを返す。成功は、元号を初めて読んだときと A 版の長い書式で最後のエラーを 0 にする他は変えない @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
+/// - 後: 冒頭の順で断り、書式の文字と終わりの 0 を書いてその長さ (終わりの 0 を含む) を返す。大きさ 0 なら書かずに長さだけを返す。成功は、元号を初めて読んだときと A 版の長い答えで最後のエラーを 0 にする他は変えない @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars: Chars, request: &Request) -> Result<Reply, End> {
@@ -236,7 +236,7 @@ fn format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, what: What, chars:
     };
     let first_eras = eras && !ctx.dll().eras_read;
     ctx.dll_mut().eras_read |= eras;
-    if first_eras || (chars == Chars::Ansi && length >= HEAP_FORMAT) {
+    if first_eras || (chars == Chars::Ansi && text.len() >= HEAP_ANSWER) {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     write(ctx, api, chars, code_page, &text, request)

@@ -108,6 +108,7 @@ sake win::kernel32::affinity::tests::processors_are_the_measured_mask
 sake win::kernel32::codepage::tests::every_unit_has_japanese_ansi_bytes
 sake win::kernel32::codepage::tests::western_fit_matches_windows
 sake win::kernel32::dateform::render::tests::quotes_and_runs_split_the_format
+sake win::kernel32::dateform::render::tests::skipping_eats_pairs_after_a_quote
 sake win::kernel32::dateform::render::tests::weekdays_and_eras_follow_the_calendar
 sake win::kernel32::dostime::tests::the_round_trip_lands_on_the_next_even_second
 sake win::kernel32::dynamic::leave::tests::modules_leave_depth_first_after_their_importers

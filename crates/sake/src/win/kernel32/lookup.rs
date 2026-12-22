@@ -71,17 +71,19 @@ fn undotted(name: &[u16]) -> bool {
 /// 道筋 `name` から、最後の部分の終わりに続く点と空白を除いたもの (完全な名前にするときに Windows が捨てる)。
 ///
 /// # 契約
-/// - 後: 終わりの空白と点を後ろから除いた始めの部分。最後の部分が `.` か `..` になればそこで止める @test(extensions_join_undotted_names) @kani(searched_name_shapes)
+/// - 後: 終わりの空白を除き、最後の部分が `.` か `..` ならそれまで、他は終わりの点と空白を全て除いたもの (点だけの部分は消え、区切りか空で終わる) @test(extensions_join_undotted_names) @kani(searched_name_shapes)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u16]) -> &[u16])]
 fn trimmed(name: &[u16]) -> &[u16] {
     let mut rest = name;
-    while let Some((&last, shorter)) = rest.split_last() {
-        let relative = last == DOT && dots_only(rest);
-        if relative || (last != SPACE && last != DOT) {
-            break;
-        }
+    while let Some((&SPACE, shorter)) = rest.split_last() {
+        rest = shorter;
+    }
+    if dots_only(rest) {
+        return rest;
+    }
+    while let Some((&(SPACE | DOT), shorter)) = rest.split_last() {
         rest = shorter;
     }
     rest
@@ -150,8 +152,8 @@ fn listed_dirs(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, places: &[u16]) -
 struct Located {
     /// `C:\` からの名前の単位。
     text: Vec<u16>,
-    /// 最後の部分の始まり。名前が区切りで終われば無い。
-    part: Option<usize>,
+    /// 最後の部分の始まり。名前が区切りで終われば名前の先頭。
+    part: usize,
 }
 
 /// 関数 `api` のために、空でない名前 `name` に拡張子 `extension` を足すか決めて、所 `places` (無ければ既定の並び) から探す。
@@ -180,7 +182,13 @@ fn locate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, places: Option<&[u
             None => standard_dirs(ctx, api)?,
         }
     };
-    let ending = ending_of(&wanted);
+    // 点だけの部分 (`...`) は消えて、所そのものを区切りで終わる名前で探すことになる。
+    let ending = if wanted.is_empty() {
+        wanted.push(DOT);
+        Ending::Separator
+    } else {
+        ending_of(&wanted)
+    };
     let wanted = Wide::new(wanted);
     for dir in dirs {
         let path = match resolve_wide(&wanted, &dir) {
@@ -196,7 +204,7 @@ fn locate(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, places: Option<&[u
             text.push(BACKSLASH);
         }
         let start = text.iter().rposition(|unit| *unit == BACKSLASH).map_or(0, |at| at.saturating_add(1));
-        let part = (start < text.len()).then_some(start);
+        let part = if start < text.len() { start } else { 0 };
         return Ok(Some(Located { text, part }));
     }
     Ok(None)
@@ -321,7 +329,7 @@ fn search_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
     };
     let buffer = Va::new(search.buffer);
     let Some(found) = locate(ctx, api, places.as_deref(), &name, &extension)? else {
-        if wide && places.is_none() && search.size != 0 && let Err(reply) = ctx.write_or_raise(buffer, &[0; 2])? {
+        if wide && places.is_none() && name.get(1) != Some(&COLON) && search.size != 0 && let Err(reply) = ctx.write_or_raise(buffer, &[0; 2])? {
             return Ok(reply);
         }
         return ctx.fail(WinError::FILE_NOT_FOUND, 0);
@@ -337,7 +345,7 @@ fn search_path(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars,
         return Ok(reply);
     }
     if search.part != 0 {
-        let at = part.map_or(0, |start| search.buffer.wrapping_add(start));
+        let at = search.buffer.wrapping_add(part);
         if let Err(reply) = ctx.write_or_raise(Va::new(search.part), &at.to_le_bytes())? {
             return Ok(reply);
         }
@@ -351,8 +359,8 @@ struct Written {
     bytes: Vec<u8>,
     /// 終わりの 0 を含む長さ (文字の形の単位)。
     units: u32,
-    /// 名前の部分の始まり (入れ物の先頭からのバイト)。無ければ `None`。
-    part: Option<u32>,
+    /// 名前の部分の始まり (入れ物の先頭からのバイト)。
+    part: u32,
 }
 
 /// 見つけた名前 `found` を `chars` の文字の形で書く形。
@@ -362,25 +370,19 @@ struct Written {
 /// - 後: 名前と終わりの 0 のバイト、その長さ、名前の部分の始まり @test(sake::guests searchpath::the_default_host_matches_windows)
 fn written(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, found: &Located) -> Result<Written, End> {
     let counted = |count: usize| u32::try_from(count).map_err(|_| unsupported(api, Kernel32Case::TextTooLong));
-    let head = found.part.map(|at| found.text.get(..at).unwrap_or_default());
+    let head = found.text.get(..found.part).unwrap_or_default();
     match chars {
         Chars::Wide => Ok(Written {
             bytes: terminated(&found.text),
             units: counted(found.text.len().saturating_add(1))?,
-            part: match head {
-                Some(head) => Some(counted(head.len().saturating_mul(2))?),
-                None => None,
-            },
+            part: counted(head.len().saturating_mul(2))?,
         }),
         Chars::Ansi => {
             let bytes = ansi(ctx, api, &found.text)?;
             Ok(Written {
                 units: counted(bytes.len())?,
                 bytes,
-                part: match head {
-                    Some(head) => Some(counted(ansi(ctx, api, head)?.len().saturating_sub(1))?),
-                    None => None,
-                },
+                part: counted(ansi(ctx, api, head)?.len().saturating_sub(1))?,
             })
         }
     }
@@ -512,7 +514,7 @@ mod tests {
             assert_eq!(undotted(&units(name)), plain, "{name:?}");
         }
         assert_eq!(trimmed(&units(" a b  ")), units(" a b"));
-        for (name, kept) in [("  ", ""), ("a. .", "a"), (".", "."), (". ", "."), ("a\\..", "a\\.."), ("a\\...", "a\\.."), ("a\\", "a\\")] {
+        for (name, kept) in [("  ", ""), ("a. .", "a"), (".", "."), (". ", "."), ("a\\..", "a\\.."), ("a\\...", "a\\"), ("...", ""), (". .", ""), ("a\\", "a\\")] {
             assert_eq!(trimmed(&units(name)), units(kept), "{name:?}");
         }
     }

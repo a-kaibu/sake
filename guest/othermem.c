@@ -132,6 +132,97 @@ static void protections(void) {
     VirtualProtect(room + PAGE, PAGE, 4, &old);
 }
 
+/* 書く先の始めのページの権限ごとの書き込み。続くページは読み書きできる。 */
+static void first_pages(void) {
+    static const DWORD PROTECTIONS[] = {1, 2, 4, 0x10, 0x20, 0x40, 0x102, 0x104, 0x120, 0x140};
+    DWORD i;
+    DWORD k;
+    DWORD old;
+    PAGES pages;
+    for (i = 0; i < sizeof PROTECTIONS / sizeof PROTECTIONS[0]; i++) {
+        for (k = 0; k < 3; k++) {
+            put_value("first protection", PROTECTIONS[i]);
+            put(" ");
+            VirtualProtect(room + PAGE, PAGE, PROTECTIONS[i], &old);
+            copy(k != 2, k == 0 ? PAGE : 2 * PAGE - 4, 8, TRUE);
+            VirtualQueryEx(SELF, room + PAGE, &pages, sizeof pages);
+            put_value("first after", pages.protection);
+            VirtualQueryEx(SELF, room + 2 * PAGE, &pages, sizeof pages);
+            put_value(" next", pages.protection);
+            put("\r\n");
+        }
+    }
+    VirtualProtect(room + PAGE, PAGE, 4, &old);
+}
+
+#define LARGE (64 * PAGE)
+
+/* 長い範囲の途中で終わる読み書きが、どこまで進むか。 */
+static void large(void) {
+    static const DWORD ENDS[] = {0x1000, 0xD000, 0xE000, 0xF000, 0x10000, 0x1C000, 0x1D000, 0x20000, 0x2B000};
+    char *from = VirtualAlloc(NULL, LARGE, 0x3000u, 4);
+    char *to = VirtualAlloc(NULL, LARGE, 0x3000u, 4);
+    DWORD i;
+    DWORD k;
+    DWORD old;
+    for (i = 0; i < LARGE; i++) {
+        from[i] = 1;
+    }
+    for (i = 0; i < sizeof ENDS / sizeof ENDS[0]; i++) {
+        for (k = 0; k < 4; k++) {
+            char *wall = (k & 1) == 0 ? from : to;
+            DWORD start = 8;
+            DWORD done = 0xCDCDCDCDu;
+            DWORD changed = 0;
+            DWORD at;
+            for (at = 0; at < LARGE; at++) {
+                to[at] = 0;
+            }
+            VirtualProtect(wall + ENDS[i], PAGE, 1, &old);
+            put_value(k < 2 ? "large read end" : "large write end", ENDS[i]);
+            put((k & 1) == 0 ? " from" : " to");
+            SetLastError(MARK);
+            answer(" result", (DWORD)(k < 2 ? ReadProcessMemory(SELF, from + start, to + start, LARGE - start, &done) : WriteProcessMemory(SELF, to + start, from + start, LARGE - start, &done)));
+            put_value(" done", done);
+            VirtualProtect(wall + ENDS[i], PAGE, 4, &old);
+            for (at = 0; at < LARGE; at++) {
+                changed += to[at] != 0;
+            }
+            put_value(" changed", changed);
+            put("\r\n");
+        }
+    }
+    /* 重なる範囲。 */
+    for (k = 0; k < 2; k++) {
+        DWORD done = 0xCDCDCDCDu;
+        DWORD sum = 0;
+        for (i = 0; i < 0x20000; i++) {
+            to[i] = (char)(i >> 8);
+        }
+        put_value("large overlap", k);
+        SetLastError(MARK);
+        answer(" result", (DWORD)ReadProcessMemory(SELF, to + (k == 0 ? 0 : 0x100), to + (k == 0 ? 0x100 : 0), 0x1F000, &done));
+        for (i = 0; i < 0x20000; i++) {
+            sum = sum * 31 + (unsigned char)to[i];
+        }
+        put_value(" sum", sum);
+        put("\r\n");
+    }
+    VirtualFree(from, 0, 0x8000u);
+    /* 一度に留められるページの数。 */
+    for (i = 1; i <= 64 && VirtualLock(to, i * PAGE); i++) {
+        VirtualUnlock(to, i * PAGE);
+    }
+    SetLastError(MARK);
+    answer("lock limit refused", (DWORD)VirtualLock(to, 64 * PAGE));
+    put_value(" pages", i - 1);
+    for (k = 1; k <= 64 && VirtualLock(to + (k - 1) * PAGE, PAGE); k++) {
+    }
+    put_value(" one_by_one", k - 1);
+    put("\r\n");
+    VirtualFree(to, 0, 0x8000u);
+}
+
 static void lock(const char *name, BOOL unlock, DWORD at, DWORD size) {
     put(name);
     put_value(" at", at);
@@ -185,6 +276,7 @@ void entry(void) {
     copy(TRUE, 4 * PAGE, 16, TRUE);
     copy(TRUE, 4 * PAGE, 0, TRUE);
     protections();
+    first_pages();
     SetLastError(MARK);
     answer("both unreadable", (DWORD)ReadProcessMemory(SELF, room + 5 * PAGE, room + 6 * PAGE, 4, &old));
     put_value(" done", old);
@@ -241,6 +333,19 @@ void entry(void) {
     lock("lock_guard", FALSE, PAGE, 1);
     lock("lock_guard", FALSE, PAGE, 1);
     lock("unlock", TRUE, PAGE, 1);
+    /* 留めたページの権限を変え、返して、もう一度確保する。 */
+    lock("lock", FALSE, 0, 3 * PAGE);
+    VirtualProtect(room, PAGE, 2, &old);
+    lock("unlock_protected", TRUE, 0, 1);
+    VirtualProtect(room + PAGE, PAGE, 1, &old);
+    lock("unlock_noaccess", TRUE, PAGE, 1);
+    VirtualFree(room + 2 * PAGE, PAGE, 0x4000u);
+    lock("unlock_decommitted", TRUE, 2 * PAGE, 1);
+    VirtualAlloc(room, 4 * PAGE, 0x1000u, 4);
+    lock("unlock_again", TRUE, 2 * PAGE, 1);
+    lock("lock_wraps", FALSE, 0, 0xFFFFFFF0u);
+    lock("unlock_wraps", TRUE, 0, 0xFFFFFFF0u);
+    large();
     VirtualFree(room, 0, 0x8000u);
     put("othermem: end\r\n");
     ExitProcess(42);

@@ -199,6 +199,15 @@ search [missing] [Long Directory\] [NULL] size=0x00000257 a: result=0x00000000 e
 search [missing] [Long Directory\inner file] [.text] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
 search [missing] [Long.x\inner file] [.text] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
 search [NUL] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [.] [...] [NULL] size=0x00000257 a: result=0x00000001 error=0x000004d2 text=<here>\ part=D:\a\sake\sake\target\guest\sp.dir\ w: result=0x00000001 error=0x000004d2 text=<here>\ part=D:\a\sake\sake\target\guest\sp.dir\
+search [.] [ab.tmp. .] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [Long Directory\...] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [Long Directory.] [inner file.text] [NULL] size=0x00000257 a: result=0x0000001f error=0x000004d2 text=<here>\Long Directory\inner file.text part=inner file.text w: result=0x0000001f error=0x000004d2 text=<here>\Long Directory\inner file.text part=inner file.text
+search [Long Directory..] [inner file.text] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [Long Directory ] [inner file.text] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [Long Directory\..] [ab.tmp] [NULL] size=0x00000257 a: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp w: result=0x00000007 error=0x000004d2 text=<here>\ab.tmp part=ab.tmp
+search [.] [C:ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
+search [NULL] [C:ab.tmp] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
 search [.] [NUL] [NULL] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
 search [.] [nul] [.txt] size=0x00000257 a: result=0x00000000 error=0x00000002 untouched part=kept w: result=0x00000000 error=0x00000002 untouched part=null
 search [C:\Windows] [system32] [NULL] size=0x00000000 a: result=0x00000014 error=0x000004d2 untouched part=kept w: result=0x00000014 error=0x000004d2 untouched part=null
@@ -226,4 +235,16 @@ need [C:\ab.exe] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
 need [x/y] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
 need [C:ab] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
 need [] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [ab.exe] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [.\ab.exe] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [C:\ab.exe] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [x/y] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [C:ab] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [ab.exe] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [.\ab.exe] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [C:\ab.exe] a=0x00000001 error=0x000004d2 w=0x00000001 error=0x000004d2
+need [x/y] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [C:ab] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
+need [] a=0x00000000 error=0x000004d2 w=0x00000000 error=0x000004d2
 searchpath: end

@@ -261,7 +261,7 @@ static void first_years(void) {
         {'y', 0x5E74, 0}, {'y', '\'', 0x5E74, '\'', 0}, {'y', 'y', 0x5E74, 0}, {'y', 'y', 'y', 0x5E74, 0}, {'y', ' ', 0x5E74, 0}, {0x5E74, 'y', 0}, {'y', '\'', 0x5E74, 0x5EA6, '\'', 0}, {'y', '\'', '\'', 0x5E74, 0}, {'y', 'd', 0x5E74, 0}, {'g', 'y', 0x5E74, 0},
     };
     static const char *const QUOTES[] = {"''d", "'a''b'd", "'a'd'' M", "d'a''''b'M", "d''M", "'a'  'b'", "d'"};
-    static const DWORD COUNTS[] = {7, 8, 14, 15, 31, 100};
+    static const DWORD COUNTS[] = {7, 8, 14, 15, 31, 100, 40, 41, 42, 60, 80, 90, 126, 127};
     static char pattern[256];
     static char room[2048];
     static WCHAR wide_pattern[256];

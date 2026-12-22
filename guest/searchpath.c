@@ -332,6 +332,15 @@ static void searches(void) {
     search("Long Directory\\..", "ab.tmp", NULL, 599);
     search(".", "C:ab.tmp", NULL, 599);
     search(NULL, "C:ab.tmp", NULL, 599);
+    search(NULL, "C:\\missing.tmp", NULL, 599);
+    search(NULL, ".\\missing.tmp", NULL, 599);
+    search(NULL, "\\missing.tmp", NULL, 599);
+    search("C:\\Windows", "system32\\", NULL, 599);
+    search("C:\\Windows", "system32\\...", NULL, 599);
+    search("C:\\Windows", "system32\\. .", NULL, 599);
+    search("C:\\Windows", "C:\\", NULL, 599);
+    search("C:\\Windows", ". .", NULL, 599);
+    search("C:\\Windows", " ", NULL, 599);
     search(".", "NUL", NULL, 599);
     search(".", "nul", ".txt", 599);
     for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) {

@@ -1,7 +1,6 @@
 /*
  * 触れない番地を渡した kernel32 の日付と時刻の書式・道筋と名前の探し方・プロセスとスレッドの値・地域と時差・他のプロセスのメモリの
- * 関数の縦断シナリオ (アトムと advapi32 は guest/rawptr.c)。書式と負の大きさを渡した GetDateFormatA は Windows のプロセスを
- * アクセス違反で終わらせるので、呼ばない。
+ * 関数の縦断シナリオ (アトムと advapi32 は guest/rawptr.c)。
  *
  * 例外になるか (その番地と、読みか書きか)、エラーを返すか、別の出力 (ROOM) へ先に書くかを、関数の番地の引数ごとに書く。
  */
@@ -104,6 +103,7 @@ static const Case CASES[] = {
     {"GetDateFormatA.moment.bad_flags", GetDateFormatA, 6, TRUE, {0x409, 0x33, BAD, 0, ROOM, 60}},
     {"GetDateFormatA.moment.bad_locale", GetDateFormatA, 6, TRUE, {0xFFFF, 0, BAD, TEXT, ROOM, 60}},
     {"GetDateFormatA.format.bad_locale", GetDateFormatA, 6, TRUE, {0xFFFF, 0, MOMENT, BAD, ROOM, 60}},
+    {"GetDateFormatA.moment.negative", GetDateFormatA, 6, TRUE, {0x409, 0, BAD, TEXT, ROOM, 0xFFFFFFFFu}},
     {"GetDateFormatA.format.guard", GetDateFormatA, 6, TRUE, {0x409, 0, MOMENT, GUARDED, ROOM, 60}},
     {"GetDateFormatA.out.guard", GetDateFormatA, 6, TRUE, {0x409, 0, MOMENT, TEXT, GUARDED, 60}},
     {"GetTimeFormatA.moment", GetTimeFormatA, 6, TRUE, {0x409, 0, BAD, TEXT, ROOM, 60}},
@@ -116,6 +116,7 @@ static const Case CASES[] = {
     {"GetTimeFormatA.moment.bad_flags", GetTimeFormatA, 6, TRUE, {0x409, 0x33, BAD, 0, ROOM, 60}},
     {"GetTimeFormatA.moment.bad_locale", GetTimeFormatA, 6, TRUE, {0xFFFF, 0, BAD, TEXT, ROOM, 60}},
     {"GetTimeFormatA.format.bad_locale", GetTimeFormatA, 6, TRUE, {0xFFFF, 0, MOMENT, BAD, ROOM, 60}},
+    {"GetTimeFormatA.moment.negative", GetTimeFormatA, 6, TRUE, {0x409, 0, BAD, TEXT, ROOM, 0xFFFFFFFFu}},
     {"GetTimeFormatA.format.guard", GetTimeFormatA, 6, TRUE, {0x409, 0, MOMENT, GUARDED, ROOM, 60}},
     {"GetTimeFormatA.out.guard", GetTimeFormatA, 6, TRUE, {0x409, 0, MOMENT, TEXT, GUARDED, 60}},
     {"GetLongPathNameA.name", GetLongPathNameA, 3, TRUE, {BAD, ROOM, 60}},
@@ -262,6 +263,11 @@ static const Case CASES[] = {
     {"WriteProcessMemory.count", WriteProcessMemory, 5, TRUE, {0xFFFFFFFFu, ROOM, MOMENT, 4, BAD}},
     {"WriteProcessMemory.to.guard", WriteProcessMemory, 5, TRUE, {0xFFFFFFFFu, GUARDED, MOMENT, 4, SIZE}},
     {"WriteProcessMemory.kernel", WriteProcessMemory, 5, TRUE, {0xFFFFFFFFu, KERNEL, MOMENT, 4, SIZE}},
+    {"GetSystemDefaultLocaleName.null.four", GetSystemDefaultLocaleName, 2, TRUE, {0, 4}},
+    {"GetSystemDefaultLocaleName.null.five", GetSystemDefaultLocaleName, 2, TRUE, {0, 5}},
+    {"GetSystemDefaultLocaleName.null.six", GetSystemDefaultLocaleName, 2, TRUE, {0, 6}},
+    {"GetSystemDefaultLocaleName.null.negative", GetSystemDefaultLocaleName, 2, TRUE, {0, 0xFFFFFFFFu}},
+    {"GetSystemDefaultLocaleName.out.five", GetSystemDefaultLocaleName, 2, TRUE, {BAD, 5}},
     {"VirtualQueryEx.out", VirtualQueryEx, 4, TRUE, {0xFFFFFFFFu, MOMENT, BAD, 28}},
     {"VirtualProtectEx.old", VirtualProtectEx, 5, TRUE, {0xFFFFFFFFu, GUARDED, 4096, 4, BAD}},
 };
@@ -326,7 +332,7 @@ void entry(void) {
         room[0] = UNSET;
         for (j = 0; j < now->count; j++) {
             DWORD value = now->arguments[j];
-            arguments[j] = value >= PLACE ? (DWORD)PLACES[value - PLACE] : value;
+            arguments[j] = value - PLACE < sizeof PLACES / sizeof PLACES[0] ? (DWORD)PLACES[value - PLACE] : value;
         }
         VirtualProtect(PLACES[GUARDED - PLACE], 4096, 0x104, &old);
         put(now->name);

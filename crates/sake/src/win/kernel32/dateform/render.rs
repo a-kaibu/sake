@@ -195,23 +195,16 @@ fn pieces(format: &[u16], letters: &[u8]) -> Vec<Piece> {
     out
 }
 
-/// 部分 `index` のすぐ後の、書式の文字でない単位 (引用符の始まりは飛ばす)。
+/// 部分 `index` のすぐ後が「年」か (一つの引用符の始まりは飛ばす)。
 ///
 /// # 契約
-/// - 拒む: すぐ後が `Field` か、書式が終われば `None`
-/// - 後: すぐ後の `Plain` か `Quoted` の単位 @test(sake::guests eradate::the_default_host_matches_windows)
+/// - 後: すぐ後が引用符の外の「年」か、引用符の始まりとその中の「年」 (間に空の引用符・空白・書式の文字があれば違う) @test(sake::guests eradate::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 位置はどの値でも (無ければ None)
-#[flux_rs::spec(fn(&[Piece], usize) -> Option<u16>)]
-fn next_unit(pieces: &[Piece], index: usize) -> Option<u16> {
-    for piece in pieces.get(index.saturating_add(1)..).unwrap_or_default() {
-        match *piece {
-            Piece::Open => {}
-            Piece::Plain(unit) | Piece::Quoted(unit) => return Some(unit),
-            Piece::Field(..) => return None,
-        }
-    }
-    None
+/// 篩型で絞らない: 位置はどの値でも (無ければ違う)
+#[flux_rs::spec(fn(&[Piece], usize) -> bool)]
+fn before_year(pieces: &[Piece], index: usize) -> bool {
+    let rest = pieces.get(index.saturating_add(1)..).unwrap_or_default();
+    rest.first() == Some(&Piece::Plain(YEAR)) || rest.starts_with(&[Piece::Open, Piece::Quoted(YEAR)])
 }
 
 /// 数 `value` を、少なくとも `width` 桁の 10 進で足す。
@@ -319,7 +312,7 @@ impl Date {
     /// 書式 `format` の文字。`mark` は読む向きの印。
     ///
     /// # 契約
-    /// - 後: 書式の部分を順に [`Date::field`] とそのままの単位にした並び。印があれば各々の書式の文字と引用符の始まりの前に置く。元号の最初の年の 1 個の `y` は、すぐ後が「年」なら「元」 @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
+    /// - 後: 書式の部分を順に [`Date::field`] とそのままの単位にした並び。印があれば各々の書式の文字と引用符の始まりの前に置く。元号の最初の年の `y` は (何個でも)、すぐ後が「年」 ([`before_year`]) なら「元」 @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
     #[flux_rs::spec(fn(Self, &[u16], Language, bool, Option<u16>) -> Vec<u16>)]
@@ -332,7 +325,7 @@ impl Date {
             match *piece {
                 Piece::Field(letter, count) => {
                     out.extend(mark);
-                    if first_year && (letter, count) == (0x79, 1) && next_unit(&pieces, index) == Some(YEAR) {
+                    if first_year && letter == 0x79 && before_year(&pieces, index) {
                         out.push(FIRST);
                     } else {
                         self.field(&mut out, language, era, letter, count);
@@ -369,15 +362,65 @@ pub(super) struct Omit {
     pub(super) marker: bool,
 }
 
-/// 直前に省いた時刻の部分。
+/// 省いた時刻の部分の後の、書式の読み方。
+///
+/// Windows は省いた分か秒のすぐ後が引用符の中の単位なら、そこから先を二つずつ読み飛ばす (二つ目は書式の文字でも消える)。
+/// 引用符の中の単位が一つと奇数個の並びで後の書式の文字が欠けるのはこのため (guest/eradate.golden の between)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Dropped {
-    /// 無い (直前の部分は書いた)。
+enum Skip {
+    /// 省いていない (直前の部分は書いた)。
     Nothing,
-    /// 分か秒。
-    Clock,
-    /// 午前か午後の印。
+    /// 分か秒を省いたすぐ後。
+    Fresh,
+    /// 分か秒を省いた後を、一つずつ読み飛ばす。
+    Single,
+    /// 分か秒を省いた後を二つずつ読み飛ばす、その一つ目。
+    First,
+    /// 分か秒を省いた後を二つずつ読み飛ばす、その二つ目 (何でも消える)。
+    Second,
+    /// 午前か午後の印を省いた後。
     Marker,
+}
+
+impl Skip {
+    /// 次の部分 `piece` を読む。
+    ///
+    /// # 契約
+    /// - 後: 読んだ後の読み方と、消えずに残る部分。二つ目なら単位を一つだけ消す @test(skipping_eats_pairs_after_a_quote) @test(sake::guests eradate::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 部分はどれでも (分けるだけ)
+    #[flux_rs::spec(fn(Self, Piece) -> (Skip, Option<Piece>))]
+    const fn read(self, piece: Piece) -> (Skip, Option<Piece>) {
+        match (self, piece) {
+            (Skip::Nothing, _) => (Skip::Nothing, Some(piece)),
+            // 続く二つの引用符は、省いた後では閉じて開くだけ。
+            (_, Piece::Open | Piece::Quoted(QUOTE)) => (self, None),
+            (Skip::Fresh | Skip::Second, Piece::Quoted(_)) | (Skip::Second, Piece::Plain(_) | Piece::Field(_, 0 | 1)) => (Skip::First, None),
+            (Skip::Second, Piece::Field(letter, count)) => (Skip::First, Some(Piece::Field(letter, count.saturating_sub(1)))),
+            (Skip::First, Piece::Plain(_) | Piece::Quoted(_)) => (Skip::Second, Some(piece)),
+            (Skip::First, Piece::Field(..)) => (Skip::First, Some(piece)),
+            (Skip::Fresh | Skip::Single, _) => (Skip::Single, Some(piece)),
+            (Skip::Marker, _) => (Skip::Marker, Some(piece)),
+        }
+    }
+
+    /// 省く分か秒の `count` 個の続きを読んだ後の読み方。
+    ///
+    /// # 契約
+    /// - 後: 省き始めならすぐ後、二つずつなら個数だけ進めた側、一つずつならそのまま @test(skipping_eats_pairs_after_a_quote) @test(sake::guests eradate::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (偶奇を見るだけ)
+    #[flux_rs::spec(fn(Self, usize) -> Skip)]
+    const fn past_clock(self, count: usize) -> Skip {
+        match self {
+            Skip::Nothing | Skip::Marker | Skip::Fresh => Skip::Fresh,
+            Skip::Single => Skip::Single,
+            Skip::First if count.is_multiple_of(2) => Skip::First,
+            Skip::First => Skip::Second,
+            Skip::Second if count.is_multiple_of(2) => Skip::Second,
+            Skip::Second => Skip::First,
+        }
+    }
 }
 
 /// 文字にする時刻 (範囲は確かめてある)。
@@ -426,7 +469,7 @@ impl Time {
     /// 書式 `format` の文字。
     ///
     /// # 契約
-    /// - 後: 書式の部分を順に [`Time::field`] とそのままの単位にした並び。省く部分は、分か秒なら直前の部分からそこまでの引用符の外の単位と引用符そのものも、印なら引用符の中の単位も除き、次に書く部分までの単位 (分か秒なら引用符の外の空白は残す) と、もう書く部分が無いときの残りも除く @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
+    /// - 後: 書式の部分を順に [`Time::field`] とそのままの単位にした並び。分か秒を省くと、直前の部分からそこまでの引用符の外の単位と引用符そのものを除き、次に書く部分までは [`Skip`] の読み方で引用符の外の空白だけを残す。印を省くと、直前の部分から次に書く部分までを除く。もう書く部分が無ければ省いた後の空白も除く @test(sake::guests datefmt::the_default_host_matches_windows) @test(sake::guests eradate::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
     #[flux_rs::spec(fn(Self, &[u16], Language, bool, Omit) -> Vec<u16>)]
@@ -434,40 +477,39 @@ impl Time {
         let mut out = Vec::new();
         // 直前に書いた部分の後の単位と、その引用符の中か。
         let mut between: Vec<(u16, bool)> = Vec::new();
-        let mut dropped = Dropped::Nothing;
+        let mut skip = Skip::Nothing;
         for piece in pieces(format, b"hHmst") {
-            match piece {
-                Piece::Field(letter, count) => {
-                    let omitted = match letter {
-                        0x6D => omit.minutes,
-                        0x73 => omit.minutes || omit.seconds,
-                        0x74 => omit.marker,
-                        _ => false,
-                    };
-                    if !omitted {
+            let (after, left) = skip.read(piece);
+            skip = after;
+            match left {
+                Some(Piece::Field(letter, count)) => {
+                    let clock = (letter == 0x6D && omit.minutes) || (letter == 0x73 && (omit.minutes || omit.seconds));
+                    if clock {
+                        if skip == Skip::Nothing {
+                            for (unit, quoted) in &between {
+                                if *quoted && *unit != QUOTE {
+                                    out.push(*unit);
+                                }
+                            }
+                            between.clear();
+                        }
+                        skip = skip.past_clock(count);
+                    } else if letter == 0x74 && omit.marker {
+                        between.clear();
+                        skip = Skip::Marker;
+                    } else {
                         out.extend(between.iter().map(|(unit, _)| *unit));
                         between.clear();
                         self.field(&mut out, language, twenty_four, letter, count);
-                        dropped = Dropped::Nothing;
-                    } else if letter == 0x74 {
-                        between.clear();
-                        dropped = Dropped::Marker;
-                    } else if dropped == Dropped::Nothing {
-                        for (unit, quoted) in &between {
-                            if *quoted && *unit != QUOTE {
-                                out.push(*unit);
-                            }
-                        }
-                        between.clear();
-                        dropped = Dropped::Clock;
+                        skip = Skip::Nothing;
                     }
                 }
-                Piece::Plain(unit) if dropped == Dropped::Nothing || (dropped == Dropped::Clock && unit == SPACE) => between.push((unit, false)),
-                Piece::Quoted(unit) if dropped == Dropped::Nothing => between.push((unit, true)),
-                Piece::Plain(_) | Piece::Quoted(_) | Piece::Open => {}
+                Some(Piece::Plain(unit)) if skip == Skip::Nothing || (unit == SPACE && skip != Skip::Marker) => between.push((unit, false)),
+                Some(Piece::Quoted(unit)) if skip == Skip::Nothing => between.push((unit, true)),
+                Some(Piece::Plain(_) | Piece::Quoted(_) | Piece::Open) | None => {}
             }
         }
-        if dropped == Dropped::Nothing {
+        if skip == Skip::Nothing {
             out.extend(between.iter().map(|(unit, _)| *unit));
         }
         out
@@ -476,7 +518,7 @@ impl Time {
 
 #[cfg(test)]
 mod tests {
-    use super::{Date, Piece, pieces};
+    use super::{Date, Language, Omit, Piece, Time, pieces};
 
     #[test]
     fn weekdays_and_eras_follow_the_calendar() {
@@ -491,6 +533,23 @@ mod tests {
             (date(1867, 12, 31), 1, (4, None)),
         ] {
             assert_eq!((day.weekday(), day.era()), (weekday, era), "{day:?}");
+        }
+    }
+
+    #[test]
+    fn skipping_eats_pairs_after_a_quote() {
+        let time = Time { hour: 13, minute: 45, second: 59 };
+        let without_seconds = Omit { minutes: false, seconds: true, marker: false };
+        for (format, expected) in [
+            ("hmmss'C'tt'G'", "145PMG"),
+            ("hmmss'CC'tt'G'", "145PG"),
+            ("hmmss'CC't'G'", "145"),
+            ("hmmss'C' tt'G'", "145 PG"),
+            ("hmmss 'C'tt'G'", "145 PMG"),
+            ("hmm'C''D'ss'C''D'tt'G'", "145CDPG"),
+        ] {
+            let format: Vec<u16> = format.encode_utf16().collect();
+            assert_eq!(String::from_utf16_lossy(&time.render(&format, Language::English, false, without_seconds)), expected);
         }
     }
 

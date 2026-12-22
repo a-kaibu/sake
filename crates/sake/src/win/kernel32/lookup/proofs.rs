@@ -10,7 +10,7 @@ fn searched_name_shapes() {
     let name = kani::slice::any_slice_of_array(&units);
     let length = name.len();
     let cut = |unit: u16| unit == 0x5C || unit == 0x2F;
-    let (mut first, mut dotted, mut end) = (length, false, 0);
+    let (mut first, mut dotted, mut end, mut unspaced) = (length, false, 0, 0);
     for at in 0..length {
         let unit = name[at];
         if cut(unit) {
@@ -20,12 +20,18 @@ fn searched_name_shapes() {
             }
         }
         dotted |= unit == 0x2E;
-        // 残るのは、点でも空白でもない最後の単位までか、部分の始めの `.`・`..` まで。
-        let head = at == 0 || cut(name[at - 1]);
-        let second = at > 0 && name[at - 1] == 0x2E && (at == 1 || cut(name[at - 2]));
-        if (unit != 0x20 && unit != 0x2E) || (unit == 0x2E && (head || second)) {
+        if unit != 0x20 {
+            unspaced = at + 1;
+        }
+        if unit != 0x20 && unit != 0x2E {
             end = at + 1;
         }
+    }
+    // 終わりの空白を除いた最後の部分が `.`・`..` なら、それは残る。
+    let begins = |at: usize| at == 0 || cut(name[at - 1]);
+    let dot = |back: usize| unspaced >= back && name[unspaced - back] == 0x2E;
+    if dot(1) && (begins(unspaced - 1) || (dot(2) && begins(unspaced - 2))) {
+        end = unspaced;
     }
     let dots = (first == 1 && name[0] == 0x2E) || (first == 2 && name[0] == 0x2E && name[1] == 0x2E);
     let drive = length >= 3 && name[1] == 0x3A && cut(name[2]);

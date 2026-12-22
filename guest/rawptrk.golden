@@ -9,3 +9,48 @@ GetDateFormatA.format_and_out raised=0xc0000005 write=0x00000000 at=0x00002000 k
 GetDateFormatA.moment.bad_flags result=0x00000000 error=0x000003ec kept
 GetDateFormatA.moment.bad_locale result=0x00000000 error=0x00000057 kept
 GetDateFormatA.format.bad_locale result=0x00000000 error=0x00000057 kept
+GetDateFormatA.format.guard raised=0x80000001 write=0x00000000 at=guarded kept
+GetDateFormatA.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+GetTimeFormatA.moment raised=0xc0000005 write=0x00000000 at=0x00001008 kept
+GetTimeFormatA.format raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+GetTimeFormatA.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetTimeFormatA.out.small raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetTimeFormatA.out.zero result=0x00000004 error=0x000004d2 kept
+GetTimeFormatA.moment_and_format raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetTimeFormatA.format_and_out raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetTimeFormatA.moment.bad_flags result=0x00000000 error=0x000003ec kept
+GetTimeFormatA.moment.bad_locale result=0x00000000 error=0x00000057 kept
+GetTimeFormatA.format.bad_locale result=0x00000000 error=0x00000057 kept
+GetTimeFormatA.format.guard raised=0x80000001 write=0x00000000 at=guarded kept
+GetTimeFormatA.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+GetLongPathNameA.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetLongPathNameA.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetLongPathNameA.out.small result=0x00000002 error=0x000004d2 kept
+GetLongPathNameA.both raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetLongPathNameA.name.guard raised=0x80000001 write=0x00000000 at=guarded kept
+GetLongPathNameA.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+GetShortPathNameA.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetShortPathNameA.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetShortPathNameA.out.small result=0x00000002 error=0x000004d2 kept
+GetShortPathNameA.both raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetShortPathNameA.name.guard raised=0x80000001 write=0x00000000 at=guarded kept
+GetShortPathNameA.out.guard raised=0x80000001 write=0x00000001 at=guarded kept
+SearchPathA.places raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+SearchPathA.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+SearchPathA.extension raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+SearchPathA.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+SearchPathA.part raised=0xc0000005 write=0x00000001 at=0x00001000 written
+SearchPathA.part.missing nonzero=0x00000000 error=0x00000002 kept
+SearchPathA.places_and_name raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+SearchPathA.extension.missing raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+NeedCurrentDirectoryForExePathA.name raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetDateFormatW.moment raised=0xc0000005 write=0x00000000 at=0x00001000 kept
+GetDateFormatW.format raised=0xc0000005 write=0x00000000 at=0xffff0000 kept
+GetDateFormatW.out raised=0xc0000005 write=0x00000001 at=0x00001000 kept
+GetDateFormatW.out.small result=0x00000000 error=0x0000007a kept
+GetDateFormatW.out.zero result=0x00000004 error=0x000004d2 kept
+GetDateFormatW.moment_and_format raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetDateFormatW.format_and_out raised=0xc0000005 write=0x00000000 at=0x00002000 kept
+GetDateFormatW.moment.bad_flags result=0x00000000 error=0x000003ec kept
+GetDateFormatW.moment.bad_locale result=0x00000000 error=0x00000057 kept
+GetDateFormatW.format.bad_locale result=0x00000000 error=0x00000057 kept
