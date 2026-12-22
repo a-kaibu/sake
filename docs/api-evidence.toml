@@ -1233,6 +1233,12 @@ kani = "f80_scale_never_panics"
 domain = "C の実装が使う x87 の FSCALE の sake-cpu の実装が全ての値の組で止まらず、±0 でずらせばそのままなこと。double への丸め、非正規化数の切り捨て、errno は guest/floatlib.c の縦断試験。"
 
 [[check]]
+apis = ["ole32!CLSIDFromString"]
+clauses = []
+kani = "ole_clsid_braced"
+domain = "波括弧の GUID の任意の 38 単位での、書く長さと全体の正しさと最後のバイトの値。ProgID の表・空・NULL・最後のエラーは guest/clsidprog.c と guest/clsidole.c の縦断試験。"
+
+[[check]]
 apis = ["ole32!CoCreateInstance"]
 clauses = []
 kani = "ole32_activation"
@@ -1811,6 +1817,12 @@ clauses = []
 kani = "user_japanese_byte_maps"
 test = "sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay"
 domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字、CharNextA の進み。文字列の写しとゲストの読み書きを除く"
+
+[[check]]
+apis = ["user32!PostMessageA"]
+clauses = []
+kani = "user_posting"
+domain = "PostMessageA の番号ごとの答えと積む wParam"
 
 [[check]]
 apis = ["user32!PtInRect", "user32!GetClientRect", "user32!DefWindowProcA"]

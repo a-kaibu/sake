@@ -104,6 +104,7 @@ teb-offsets	意味
 test-budget	方針	試験の上限
 testfloat-covers	意味	
 then-snapshots	番人	ddraw::query::Listed (呼び返しの前に並べた面へは live で照らし直してからだけ届く)
+top-family	意味	
 trace-executor	意味	
 translated-sees-all	意味	
 translator-cost	意味	
