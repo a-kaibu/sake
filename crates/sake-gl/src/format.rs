@@ -472,9 +472,14 @@ impl Wanted {
     #[must_use]
     pub fn choose(self) -> Number {
         let needed = self.flags & (DRAW_TO_WINDOW | DRAW_TO_BITMAP | SUPPORT_GDI);
-        Number::all()
-            .filter(|number| number.format().flags() & needed == needed)
-            .min_by_key(|number| self.distance(number.format()))
-            .unwrap_or(Number(1))
+        let mut best: Option<(u32, Number)> = None;
+        for number in Number::all() {
+            let format = number.format();
+            let distance = self.distance(format);
+            if format.flags() & needed == needed && best.is_none_or(|(least, _)| distance < least) {
+                best = Some((distance, number));
+            }
+        }
+        best.map_or(Number(1), |(_, number)| number)
     }
 }
