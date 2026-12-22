@@ -21,6 +21,8 @@
 //! バイト数 ([`Engine::held`]) に対する上限である。表から外した module は実行器へ返す
 //! ([`Engine::release`])。上限より大きな一つのブロックは置かず、その命令は参照実行器が実行する。
 
+use std::collections::BTreeMap;
+
 use sake_cpu::exec::{BlockLimit, Exit, Gate, MemFault, Ran, fetch_decode};
 use sake_cpu::Cpu;
 use sake_meter::{Frame, Meter, Off, Phase};
@@ -30,7 +32,7 @@ pub use crate::cache::Limits;
 use crate::cache::Heat;
 use crate::shelf::{Placed, Shelf};
 pub use crate::shelf::Loader;
-use crate::compiler::Error as CompileError;
+use crate::compiler::{Error as CompileError, Shape};
 use crate::emit::{TargetProfile, Tiering};
 use crate::translate::Block;
 use sake_guestmem::backing::Backing;
@@ -45,7 +47,7 @@ mod stages;
 pub use crate::links::Chain;
 pub use self::coverage::{Coverage, Stage};
 use sake_meter::jit::{Fallback, Stats};
-use self::stages::{Bounds, Heads, baseline, interpret, interpret_block, lift};
+use self::stages::{Bounds, Heads, baseline, fitting, interpret, interpret_block, shape};
 
 /// 置いたブロックの中身。
 struct Content {
@@ -79,8 +81,8 @@ enum Tier {
     Baseline(u32),
     /// baseline のまま (最適化の段へ上げない、または上げられない)。
     Settled,
-    /// 最適化の段。
-    Optimized,
+    /// 最適化の段。x87 の値をこの形で持つ。
+    Optimized(Shape),
 }
 
 /// Wasm の実行器 (試験では Wasm の解釈器、製品ではホストの JavaScript の実行環境)。
@@ -116,6 +118,8 @@ pub struct Called {
     pub fault: Option<MemFault>,
     /// 書き込みが見張った頁を書いたので、呼び出しの途中でつなぎを全て外した。
     pub unlinked: bool,
+    /// 最後に走ったブロックの先頭 (状態の記憶の [`crate::abi::RUNNING`]。つないだブロックへ移っていれば、移った先)。
+    pub running: u32,
 }
 
 /// 統括の失敗 (生成したコードか実行器の誤り)。
@@ -137,6 +141,10 @@ pub enum Broken<E> {
 pub struct Translator<E, M> {
     shelf: Shelf<E, M, u32, Page, Content>,
     profile: TargetProfile,
+    /// 最適化の段の x87 のブロックの形 ([`Shape`]) を覚えた入口。Extended はいつもその形で作る ([`Translator::build`] がその形で作った
+    /// 入口と、精度が行き来した入口)。他は、その精度で抜けて一度作り直した入口 ([`Translator::reshape`])。上限
+    /// ([`Limits::blocks`]) を超えるときは空にする。
+    shapes: BTreeMap<u32, Shape>,
     /// ブロックの module の頭 (最初に翻訳するときに作る)。
     heads: Option<Heads>,
     /// どの命令をどの段が実行したかの記録 (取らなければ `None`)。
@@ -152,7 +160,7 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 後: 実行器 `engine` で、段の選び方 `profile` と上限 `limits` の、何も置いていない統括 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
-        Translator { shelf: Shelf::new(engine, limits), profile, heads: None, coverage: None, sync: crate::abi::Sync::INTEGER }
+        Translator { shelf: Shelf::new(engine, limits), profile, shapes: BTreeMap::new(), heads: None, coverage: None, sync: crate::abi::Sync::INTEGER }
     }
 
     /// 段の選び方と上限 (記録が実行器の識別として持つ)。
@@ -250,55 +258,57 @@ impl<E, M> Translator<E, M> {
     /// 置いているブロックを全て捨て、module を実行器へ返す。
     ///
     /// # 契約
-    /// - 後: つなぎを外し、置いているブロックを全て捨てて module を実行器へ返し、冷たい入口の数も忘れる @test(another_memory_with_the_same_generations_is_translated_again)
-    /// - 変える: self.shelf
+    /// - 後: つなぎを外し、置いているブロックを全て捨てて module を実行器へ返し、冷たい入口の数と 80 ビットの形で作る入口も忘れる @test(another_memory_with_the_same_generations_is_translated_again)
+    /// - 変える: self.shelf, self.shapes
     pub fn forget(&mut self)
     where
         E: Engine<Module = M>,
     {
         self.shelf.forget();
+        self.shapes.clear();
     }
 
     /// `eip` から翻訳して置く。翻訳できない・上限より大きいなら `false`。
     ///
     /// # 契約
     /// - 拒む: 実行器が読み込めなければ `Engine`
-    /// - 後: `eip` から段の選び方で翻訳して置き `true`。翻訳できない、上限より大きい、置けないなら `false`
-    /// - 変える: bus, meter, self.shelf, self.heads, self.sync
-    /// - 失敗: 変えうる bus, meter, self.shelf, self.heads, self.sync — 上限で空にした置き場、翻訳した数、実行器の失敗の理由、初めて使う翻訳の頭
+    /// - 後: `eip` から段の選び方で翻訳して置き `true` (最適化の段は `shape` の形か、覚えていれば 80 ビットの形)。翻訳できない、上限より大きい、置けないなら `false`
+    /// - 変える: bus, meter, self.shelf, self.shapes, self.heads, self.sync
+    /// - 失敗: 変えうる bus, meter, self.shelf, self.shapes, self.heads, self.sync — 上限で空にした置き場、翻訳した数、実行器の失敗の理由、初めて使う翻訳の頭
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-    #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, &mut R) -> Result<bool, Broken<E::Error>>)]
-    fn place<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Result<bool, Broken<E::Error>>
+    #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, Shape, &mut R) -> Result<bool, Broken<E::Error>>)]
+    fn place<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, shape: Shape, meter: &mut R) -> Result<bool, Broken<E::Error>>
     where
         E: Engine<Module = M>,
     {
         if self.shelf.blocks.limits().blocks == 0 {
             return Ok(false);
         }
+        let remembered = self.remembered(eip, shape);
+        let built = (self.profile.tiering == Tiering::Direct).then(|| self.build(bus, eip, gate, remembered, meter));
         let limit = self.profile.block_limit;
-        let heads = self.heads.get_or_insert_with(|| Heads::new(limit));
-        let head = &heads.baseline;
-        let (block, tier) = match self.profile.tiering {
-            Tiering::Baseline => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
-            Tiering::After(_) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Baseline(0)),
-            Tiering::Direct => match lift(bus, eip, gate, &heads.optimized, &mut self.shelf.stats, meter) {
-                Ok(block) => (Some(block), Tier::Optimized),
-                Err(CompileError::Empty(_)) => (baseline(bus, eip, gate, TargetProfile { block_limit: BlockLimit::ONE, ..self.profile }, head, meter), Tier::Settled),
-                Err(CompileError::Unemitted) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
-            },
+        let head = &self.heads.get_or_insert_with(|| Heads::new(limit)).baseline;
+        // もうすぐ翻訳する入口を一緒に読み込むのは、いまの精度の形で作ったブロックだけ (80 ビットの形の module にまとめると、
+        // f64 の形で速く走る入口まで 80 ビットの形になる)。
+        let shared = matches!(built, Some(Ok((_, made))) if made == shape);
+        let (block, tier) = match built {
+            Some(Ok((block, made))) => (Some(block), Tier::Optimized(made)),
+            Some(Err(CompileError::Empty(_))) => (baseline(bus, eip, gate, TargetProfile { block_limit: BlockLimit::ONE, ..self.profile }, head, meter), Tier::Settled),
+            Some(Err(CompileError::Unemitted)) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
+            None => (baseline(bus, eip, gate, self.profile, head, meter), if self.profile.tiering == Tiering::Baseline { Tier::Settled } else { Tier::Baseline(0) }),
         };
         let Some(block) = block else { return Ok(false) };
         if block.wasm.len() > self.shelf.blocks.limits().bytes {
             return Ok(false);
         }
         let mut batch = vec![Content { block, tier }];
-        if tier == Tier::Optimized {
-            self.add_warm(bus, gate, &mut batch, meter);
+        if shared {
+            self.add_warm(bus, gate, shape, &mut batch, meter);
         }
         for content in &batch {
             self.shelf.stats.translated = self.shelf.stats.translated.saturating_add(1);
-            if content.tier == Tier::Optimized {
+            if matches!(content.tier, Tier::Optimized(_)) {
                 self.shelf.stats.optimized = self.shelf.stats.optimized.saturating_add(1);
             }
         }
@@ -311,13 +321,13 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 前: 先頭 `eip` のブロックの境界と世代は確かめてある @caller
     /// - 拒む: 実行器が読み込めなければ `Engine`
-    /// - 後: baseline のブロックの走った回数を数え、tier_up に届いたら最適化の段で作り直す。最初の命令を持ち上げなければ一命令のブロックに分ける
-    /// - 変える: bus, meter, self.shelf, self.heads, self.sync
-    /// - 失敗: 変えうる bus, meter, self.shelf, self.heads, self.sync — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
+    /// - 後: baseline のブロックの走った回数を数え、tier_up に届いたら最適化の段で (`shape` の形か、覚えていれば 80 ビットの形で) 作り直す。最初の命令を持ち上げなければ一命令のブロックに分ける
+    /// - 変える: bus, meter, self.shelf, self.shapes, self.heads, self.sync
+    /// - 失敗: 変えうる bus, meter, self.shelf, self.shapes, self.heads, self.sync — 捨てた古いブロック、上限で空にした置き場、実行器の失敗の理由、初めて使う翻訳の頭
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-    #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, &mut R) -> Result<(), Broken<E::Error>>)]
-    fn count<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, meter: &mut R) -> Result<(), Broken<E::Error>>
+    #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, Shape, &mut R) -> Result<(), Broken<E::Error>>)]
+    fn count<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, shape: Shape, meter: &mut R) -> Result<(), Broken<E::Error>>
     where
         E: Engine<Module = M>,
     {
@@ -333,20 +343,15 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         entry.tier = Tier::Settled;
-        let limit = self.profile.block_limit;
-        let block = match lift(bus, eip, gate, &self.heads.get_or_insert_with(|| Heads::new(limit)).optimized, &mut self.shelf.stats, meter) {
-            Ok(block) => block,
+        let remembered = self.remembered(eip, shape);
+        let built = match self.build(bus, eip, gate, remembered, meter) {
+            Ok(built) => built,
             // 最初の命令を持ち上げない: その命令だけの baseline のブロックに作り直す。続きの命令は
             // 別の入口になり、数えて最適化の段へ上がれる (作り直さないと、続きも baseline のまま走る)。
             Err(CompileError::Empty(_)) => return self.split_unlifted(bus, eip, gate, meter),
             Err(CompileError::Unemitted) => return Ok(()),
         };
-        if block.wasm.len() > self.shelf.blocks.limits().bytes {
-            return Ok(());
-        }
-        self.shelf.discard(eip);
-        self.shelf.stats.optimized = self.shelf.stats.optimized.saturating_add(1);
-        self.load_one(bus, Content { block, tier: Tier::Optimized }, gate, meter)?;
+        self.replace(bus, built, gate, meter)?;
         Ok(())
     }
 }
@@ -357,8 +362,8 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 実行器が失敗するか、生成したコードが約束に合わない (知らない理由・トラップ、失敗したアクセスの無い Fault、実行量を越えた実行) なら `Broken`
     /// - 後: sake_cpu::exec::run と同じ止まり方・命令の数・CPU の状態・メモリで、最大 `budget` 個の命令を実行する。別のメモリなら置き場を空にする。前の実行の終わりに封じた印が保たれていればつなぎを残し、そうでなければ外してから始め、成功した実行の終わりに印を封じる @test(links_survive_between_runs_until_what_they_rely_on_changes) @test(every_run_matches_the_reference_from_cold_to_optimized) @test(any_cache_limits_run_the_same_as_the_reference) @test(random_programs_run_the_same_as_the_reference)
-    /// - 変える: bus, cpu, self.shelf, self.coverage, self.heads, self.sync
-    /// - 失敗: 変えうる bus, cpu, self.shelf, self.coverage, self.heads, self.sync — 失敗の前に実行した命令の分と置き場、初めて使う翻訳の頭。呼び出し側は実行を止める (最初のブロックを読み込めなければ cpu と bus は変わらない) @test(a_failing_engine_stops_the_run_with_its_error)
+    /// - 変える: bus, cpu, self.shelf, self.shapes, self.coverage, self.heads, self.sync
+    /// - 失敗: 変えうる bus, cpu, self.shelf, self.shapes, self.coverage, self.heads, self.sync — 失敗の前に実行した命令の分と置き場、初めて使う翻訳の頭。呼び出し側は実行を止める (最初のブロックを読み込めなければ cpu と bus は変わらない) @test(a_failing_engine_stops_the_run_with_its_error)
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<B>(&mut Self, &mut Cpu, &mut B, Option<Gate>, u64) -> Result<Ran, Broken<E::Error>>)]
@@ -374,8 +379,8 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: Translator::run と同じ
     /// - 後: Translator::run と同じ止まり方・命令の数・CPU の状態・メモリ。参照実行器・翻訳・持ち上げ・簡約・重複ロードの削減・生成・読み込み・初めての呼び出し・つなぎ・置き場を空にする間はその段の枠に入り、実行した命令は全て一度ずつ計測器に伝える @test(a_metered_run_matches_the_unmetered_run_and_reports_every_step)
-    /// - 変える: bus, cpu, meter, self.shelf, self.coverage, self.heads, self.sync
-    /// - 失敗: 変えうる bus, cpu, meter, self.shelf, self.coverage, self.heads, self.sync — Translator::run と同じ @test(a_failing_engine_stops_the_run_with_its_error)
+    /// - 変える: bus, cpu, meter, self.shelf, self.shapes, self.coverage, self.heads, self.sync
+    /// - 失敗: 変えうる bus, cpu, meter, self.shelf, self.shapes, self.coverage, self.heads, self.sync — Translator::run と同じ @test(a_failing_engine_stops_the_run_with_its_error)
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut Cpu, &mut B, Option<Gate>, u64, &mut R) -> Result<Ran, Broken<E::Error>>)]
@@ -383,7 +388,9 @@ impl<E, M> Translator<E, M> {
     where
         E: Engine<Module = M>,
     {
-        self.shelf.resume(bus, gate);
+        if self.shelf.resume(bus, gate) {
+            self.shapes.clear();
+        }
         // 失敗した実行は封じない (`?` で返り、次の実行はつなぎを外してから始める)。
         let mut steps = 0u64;
         let heat = Heat { translate_after: self.profile.translate_after, batch_after: self.profile.batch_after, most: self.shelf.blocks.limits().blocks };
@@ -404,7 +411,7 @@ impl<E, M> Translator<E, M> {
                     }
                     continue;
                 }
-                if !self.place(bus, eip, gate, meter)? {
+                if !self.place(bus, eip, gate, shape(cpu), meter)? {
                     if let Some(ran) = interpret(cpu, bus, Fallback::Unplaced, &mut steps, &mut self.shelf.stats, &mut self.coverage, meter) {
                         break ran;
                     }
@@ -421,7 +428,7 @@ impl<E, M> Translator<E, M> {
             let first = entry.entered();
             let (stage, tier) = match tier {
                 Tier::Baseline(_) | Tier::Settled => (Stage::Baseline, sake_meter::Tier::Baseline),
-                Tier::Optimized => (Stage::Optimized, sake_meter::Tier::Optimized),
+                Tier::Optimized(_) => (Stage::Optimized, sake_meter::Tier::Optimized),
             };
             let module = &entry.module;
             let code = entry.running();
@@ -450,13 +457,15 @@ impl<E, M> Translator<E, M> {
             steps = steps.saturating_add(called.steps);
             self.shelf.stats.compiled = self.shelf.stats.compiled.saturating_add(called.steps);
             self.shelf.stats.optimized_steps = self.shelf.stats.optimized_steps.saturating_add(called.optimized_steps);
+            let code = Code::from_number(called.code).ok_or(Broken::Code(called.code))?;
+            // 段を上げる前に、走ったブロックを見る。
+            let unfit = if code == Code::Interpret { self.unfit(called.running, fitting(cpu)) } else { None };
             // 走らせている間に自分の頁が書かれたブロックは、すぐ捨てる。
             if self.shelf.blocks.current(bus, eip, gate) {
-                self.count(bus, eip, gate, meter)?;
+                self.count(bus, eip, gate, shape(cpu), meter)?;
             } else {
                 self.shelf.remove(eip);
             }
-            let code = Code::from_number(called.code).ok_or(Broken::Code(called.code))?;
             meter.block(sake_meter::BlockRun { entry: eip.into(), tier, steps: called.steps, exit: code.exit() });
             match code {
                 Code::Budget | Code::Next => {}
@@ -472,6 +481,9 @@ impl<E, M> Translator<E, M> {
                     break Ran { exit: Exit::Trap(trap), steps };
                 }
                 Code::Interpret => {
+                    if let Some(shape) = unfit {
+                        self.reshape(bus, called.running, gate, shape, meter)?;
+                    }
                     if let Some(ran) = interpret(cpu, bus, Fallback::Inside, &mut steps, &mut self.shelf.stats, &mut self.coverage, meter) {
                         break ran;
                     }

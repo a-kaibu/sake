@@ -110,31 +110,31 @@ fn both(xmm: u8) -> u16 {
 /// 作用 `effect` が書く半分のビット。
 ///
 /// # 契約
-/// - 後: XMM の欄の書き込みはその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算と CVTDQ2PD は書く XMM の二つの半分。他 (整数への変換を含む) は 0
+/// - 後: XMM の欄の書き込みはその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算と CVTDQ2PD と量を読むシフトは書く XMM の二つの半分。他 (整数への変換を含む) は 0
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(Effect) -> u16)]
 fn writes(effect: Effect) -> u16 {
     match effect {
         Effect::XmmStore { xmm, lane, value: _ } => bit(half(xmm, lane)),
-        Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ }) => bit(half(dst, 0)),
-        Effect::Float(Float::Packed { dst, op: _, size: _, src: _ } | Float::FromInts { dst, values: _ }) => both(dst),
-        Effect::Float(Float::ToInt { .. }) | Effect::XmmLoad { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => 0,
+        Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ } | Float::Resize { dst, .. }) => bit(half(dst, 0)),
+        Effect::Float(Float::Packed { dst, .. } | Float::FromInts { dst, .. } | Float::Vector { dst, .. } | Float::Shift { dst, .. }) => both(dst),
+        Effect::Float(Float::ToInt { .. } | Float::CompareFlags { .. }) | Effect::XmmLoad { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => 0,
     }
 }
 
 /// 作用 `effect` が読む半分のビット。
 ///
 /// # 契約
-/// - 後: XMM の欄の読み出しと書き込み (書かない欄を残す) はその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算と CVTDQ2PD は書く XMM の二つの半分。他 (整数への変換を含む) は 0
+/// - 後: XMM の欄の読み出しと書き込み (書かない欄を残す) はその欄の半分、スカラーの計算と整数からの変換は書く XMM の下位の半分、パックの計算と CVTDQ2PD と量を読むシフトは書く XMM の二つの半分。他 (整数への変換を含む) は 0
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(Effect) -> u16)]
 fn reads(effect: Effect) -> u16 {
     match effect {
         Effect::XmmLoad { xmm, lane } | Effect::XmmStore { xmm, lane, value: _ } => bit(half(xmm, lane)),
-        Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ }) => bit(half(dst, 0)),
-        Effect::Float(Float::Packed { dst, op: _, size: _, src: _ } | Float::FromInts { dst, values: _ }) => both(dst),
+        Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ } | Float::Resize { dst, .. } | Float::CompareFlags { a: dst, .. }) => bit(half(dst, 0)),
+        Effect::Float(Float::Packed { dst, .. } | Float::FromInts { dst, .. } | Float::Vector { dst, .. } | Float::Shift { dst, .. }) => both(dst),
         Effect::Float(Float::ToInt { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => 0,
     }
 }
@@ -371,23 +371,25 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
         .iter()
         .enumerate()
         .map(|(k, effect)| match *effect {
-            Effect::Float(Float::Scalar { size, low, high, op: _, dst: _ } | Float::ToInt { size, low, high, truncate: _ }) => direct_half(block, k, size, low, high),
-            Effect::Float(Float::FromInt { .. } | Float::FromInts { .. } | Float::Packed { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => None,
+            Effect::Float(Float::Scalar { size, low, high, op: _, dst: _ } | Float::ToInt { size, low, high, truncate: _ } | Float::Resize { from: size, low, high, dst: _ } | Float::CompareFlags { size, low, high, signaling: _, a: _ }) => direct_half(block, k, size, low, high),
+            // シフトの量は 64 ビット。
+            Effect::Float(Float::Shift { count: [low, high], op: _, lane: _, dst: _ }) => direct_half(block, k, Size::Double, low, high),
+            Effect::Float(Float::FromInt { .. } | Float::FromInts { .. } | Float::Packed { .. } | Float::Vector { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => None,
         })
         .collect();
     let vector: Vec<Option<Vector>> = effects
         .iter()
         .enumerate()
         .map(|(k, effect)| match *effect {
-            Effect::Float(Float::Packed { src, op: _, size: _, dst: _ }) => direct_vector(block, k, &src, Span::Sixteen),
+            Effect::Float(Float::Packed { src, op: _, size: _, dst: _ } | Float::Vector { src, op: _, dst: _ }) => direct_vector(block, k, &src, Span::Sixteen),
             Effect::X87(step) if matches!(step.op, Unit::Mmx(_)) => direct_vector(block, k, &step.src, Span::Eight),
-            Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::ToInt { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => None,
+            Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::ToInt { .. } | Float::Resize { .. } | Float::CompareFlags { .. } | Float::Shift { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => None,
         })
         .collect();
-    // v128 の写し: パックの計算が書く XMM と、直に読む XMM。
+    // v128 の写し: パックの計算と量を読むシフトが書く XMM と、パックの計算が直に読む XMM。
     let mut packed = 0u8;
     for (effect, source) in effects.iter().zip(&vector) {
-        if let Effect::Float(Float::Packed { dst, op: _, size: _, src: _ }) = *effect {
+        if let Effect::Float(Float::Packed { dst, .. } | Float::Vector { dst, .. } | Float::Shift { dst, .. }) = *effect {
             packed |= 1u8 << (dst & 7);
             if let Some(Vector::Xmm(reg)) = source {
                 packed |= 1u8 << (reg & 7);
@@ -532,7 +534,7 @@ impl super::Tier<'_> {
     }
 
     /// 作用 `k` (パックの計算でない) が読むか書く半分のビット: XMM の欄の読み書き・スカラーの計算の書く半分と直に読む
-    /// 半分・半分から書く広い書き込みの半分・丸ごと写す半分。パックの計算は v128 の写しを使うので 0。
+    /// 半分・半分から書く広い書き込みの半分・丸ごと写す半分。パックの計算は v128 の写しを使うので 0、量を読むシフトは量の半分だけ。
     ///
     /// # 契約
     /// - 後: 作用 `k` の本体が局所変数を読むか書く半分のビット
@@ -544,8 +546,10 @@ impl super::Tier<'_> {
         let listed = |list: &[Option<usize>]| list.get(at).copied().flatten().map_or(0, bit);
         let stored = self.xmm.store_halves.get(at).copied().flatten().map_or(0, |[low, high]| bit(low) | bit(high));
         match effect {
-            Effect::Float(Float::Packed { .. }) => 0,
-            Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::ToInt { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => {
+            Effect::Float(Float::Packed { .. } | Float::Vector { .. }) => 0,
+            // シフトの書く XMM は写しを使い、量は直に読む半分から読む。
+            Effect::Float(Float::Shift { .. }) => listed(&self.xmm.direct),
+            Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::ToInt { .. } | Float::Resize { .. } | Float::CompareFlags { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) => {
                 reads(effect) | writes(effect) | listed(&self.xmm.direct) | listed(&self.xmm.copy) | stored
             }
         }

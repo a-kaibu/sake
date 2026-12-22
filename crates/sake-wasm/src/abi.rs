@@ -59,17 +59,22 @@ pub const SCRATCH: u32 = 64;
 pub const SCRATCH_BYTES: u32 = 32;
 
 /// 遅い経路で答えた後に、その頁を速い経路の表に載せるアクセスの長さ: ブロックが速い経路で引く長さ (1・2・4 バイトと、
-/// SSE の 8・16 バイト)。他の長さ (実行器が import で読み書きする列など) は速い経路から外れて来たのではない。
+/// SSE と x87 の 8・10・16 バイト)。他の長さ (実行器が import で読み書きする列など) は速い経路から外れて来たのではない。
 ///
 /// # 契約
-/// - 後: 1・2・4・8・16 なら真 @test(an_sse_loop_over_data_takes_the_fast_path)
+/// - 後: 1・2・4・8・10・16 なら真 @test(an_sse_loop_over_data_takes_the_fast_path)
 #[must_use]
 ///
-/// 篩型で絞らない: 長さはどの値でも (1・2・4・8・16 かを返すだけ)
+/// 篩型で絞らない: 長さはどの値でも (1・2・4・8・10・16 かを返すだけ)
 #[flux_rs::spec(fn(usize) -> bool)]
 pub const fn fills(len: usize) -> bool {
-    matches!(len, 1 | 2 | 4 | 8 | 16)
+    matches!(len, 1 | 2 | 4 | 8 | 10 | 16)
 }
+// 直に読み書きする長さは全て表に載る (載らない長さは毎回遅い経路を通る)。
+const _: () = {
+    use sake_ssa::ir::Span;
+    assert!(matches!((Span::Eight.bytes(), Span::Ten.bytes(), Span::Sixteen.bytes()), (8, 10, 16)) && fills(8) && fills(10) && fills(16), "まとめて読み書きする長さが表に載らない");
+};
 /// いま走っているブロックの先頭の EIP。ブロックは入口で書く。つないだブロックへ移った後の書き込みは、
 /// ホストがこの値で実行中のブロックの命令を引いて照らす ([`Stored::of`])。
 pub const RUNNING: u32 = 96;
@@ -843,13 +848,15 @@ pub struct Returned {
     pub optimized_steps: u64,
     /// トラップの種類と値 (理由が [`Code::Trap`] のときだけ意味がある)。
     pub trap: (i32, i32),
+    /// 最後に走ったブロックの先頭 ([`RUNNING`])。
+    pub running: u32,
 }
 
 /// 状態の記憶から、レジスタ・EIP・フラグを `cpu` へ戻し、命令の数とトラップを返す。
 ///
 /// # 契約
 /// - 拒む: `bytes` が状態の記憶より短いか、二つの段の命令の数の和があふれるか、遅延したフラグの番号を知らなければ `None`
-/// - 後: 状態の記憶のレジスタ・EIP・EFLAGS (遅延したフラグは作る) を `cpu` へ戻し、(命令の数 (二つの段の欄の和), 最適化の段の命令の数, トラップの種類と値) を返す @test(every_run_matches_the_reference_from_cold_to_optimized)
+/// - 後: 状態の記憶のレジスタ・EIP・EFLAGS (遅延したフラグは作る) を `cpu` へ戻し、(命令の数 (二つの段の欄の和), 最適化の段の命令の数, トラップの種類と値, 最後に走ったブロックの先頭) を返す @test(every_run_matches_the_reference_from_cold_to_optimized)
 /// - 変える: cpu
 /// - 失敗: 変えうる cpu — 読めた語までのレジスタと EIP。INTEGER_LEN バイトの記憶なら失敗しない @test(every_run_matches_the_reference_from_cold_to_optimized)
 ///
@@ -865,7 +872,7 @@ pub fn decode(bytes: &[u8], cpu: &mut sake_cpu::Cpu) -> Option<Returned> {
     let long = |offset: u32| long_at(bytes, usize::try_from(offset).ok()?);
     let (baseline_steps, optimized_steps) = (long(BASELINE_STEPS)?, long(OPTIMIZED_STEPS)?);
     let steps = baseline_steps.checked_add(optimized_steps)?;
-    Some(Returned { steps, optimized_steps, trap: (word(TRAP_KIND)?.cast_signed(), word(TRAP_VALUE)?.cast_signed()) })
+    Some(Returned { steps, optimized_steps, trap: (word(TRAP_KIND)?.cast_signed(), word(TRAP_VALUE)?.cast_signed()), running: word(RUNNING)? })
 }
 
 /// 状態の記憶の SIMD の部分 ([`MXCSR`] から) の XMM を `cpu` へ戻す (MXCSR はブロックが変えないので戻さない)。

@@ -8,6 +8,7 @@
 //! - batch: まとめた module (一つの module に幾つかのブロックの関数) と、製品の形でもうすぐ翻訳する入口をまとめる読み込み。
 //! - cache: 置き場の同一性 (別のメモリ・境界の変更・別名からの書き込み) と、実行器へ返した module。
 //! - fast: 速い経路の表で当たったアクセスを領域へ直に読み書きするブロック (baseline と最適化の段)。
+//! - float: 80 ビットの値のままの x87 の計算の口と、その形のブロック (53 ビットでない精度)。
 //! - cold: 翻訳する前に参照実行器で走らせる冷たい入口 (何度目の実行でも参照実行器と等しい)。
 //! - encoding: 翻訳器が自分で書く Wasm の符号 (命令の本体、module の頭の後の code section) が wasm_encoder と同じ。
 //! - lazy: 遅延したフラグを作る `flags` 関数と状態の記憶の読み戻しが、どの演算でも参照実行器の alu と等しい。
@@ -29,11 +30,15 @@ mod cache;
 #[cfg(test)]
 mod cold;
 #[cfg(test)]
+mod compare;
+#[cfg(test)]
 mod compiler;
 #[cfg(test)]
 mod encoding;
 #[cfg(test)]
 mod fast;
+#[cfg(test)]
+mod float;
 #[cfg(test)]
 mod harness;
 #[cfg(test)]
@@ -56,6 +61,8 @@ mod packed;
 mod rewrite;
 #[cfg(test)]
 mod tier;
+#[cfg(test)]
+mod vector;
 #[cfg(test)]
 mod x87;
 #[cfg(test)]

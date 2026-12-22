@@ -32,7 +32,7 @@ impl Register for Reg {
 }
 
 impl Action for Effect {
-    type Operands = Operands<5>;
+    type Operands = Operands<6>;
 
     fn operands(self) -> Self::Operands {
         self.operands()
@@ -53,6 +53,10 @@ impl Action for Effect {
             Effect::Float(Float::FromInts { dst, values }) => Effect::Float(Float::FromInts { dst, values: values.map(map) }),
             Effect::Float(Float::FromInt { size, dst, value }) => Effect::Float(Float::FromInt { size, dst, value: map(value) }),
             Effect::Float(Float::ToInt { size, truncate, low, high }) => Effect::Float(Float::ToInt { size, truncate, low: map(low), high: map(high) }),
+            Effect::Float(Float::CompareFlags { size, signaling, a, low, high }) => Effect::Float(Float::CompareFlags { size, signaling, a, low: map(low), high: map(high) }),
+            Effect::Float(Float::Resize { from, dst, low, high }) => Effect::Float(Float::Resize { from, dst, low: map(low), high: map(high) }),
+            Effect::Float(Float::Vector { op, dst, src }) => Effect::Float(Float::Vector { op, dst, src: src.map(map) }),
+            Effect::Float(Float::Shift { op, lane, dst, count }) => Effect::Float(Float::Shift { op, lane, dst, count: count.map(map) }),
             Effect::Float(Float::Packed { op, size, dst, src }) => Effect::Float(Float::Packed { op, size, dst, src: src.map(map) }),
             Effect::X87Wait => Effect::X87Wait,
             Effect::X87(step) => Effect::X87(step.map(map)),
@@ -125,7 +129,7 @@ impl Action for Effect {
             (Effect::LoadLane { of: a, lane: i }, Effect::LoadLane { of: b, lane: j }) => (a, i) == (b, j),
             (Effect::Trap { trap: a, .. }, Effect::Trap { trap: b, .. }) => a == b,
             (Effect::XmmLoad { xmm: a, lane: i }, Effect::XmmLoad { xmm: b, lane: j }) | (Effect::XmmStore { xmm: a, lane: i, .. }, Effect::XmmStore { xmm: b, lane: j, .. }) => (a, i) == (b, j),
-            (Effect::Float(a), Effect::Float(b)) => float_code(a) == float_code(b),
+            (Effect::Float(a), Effect::Float(b)) => (float_code(a), a.register()) == (float_code(b), b.register()),
             (Effect::X87Wait, Effect::X87Wait) | (Effect::Mxcsr, Effect::Mxcsr) => true,
             (Effect::X87(a), Effect::X87(b)) => (a.op, a.at, a.len) == (b.op, b.at, b.len),
             (Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Mxcsr | Effect::Float(_) | Effect::X87Wait | Effect::X87(_), _) => false,

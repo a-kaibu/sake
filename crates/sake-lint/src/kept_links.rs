@@ -2,21 +2,22 @@
 //!
 //! ブロックの出し入れの `Shelf::resume` は、`self.chain.resume(bus, gate)` が偽なら (印が崩れた・封じていない) つなぎと
 //! 見張りを外す (`self.unlink();`・`bus.unwatch();`)。二つの統括 (32 ビットと 64 ビット) の `run_metered` は、始まりに一度
-//! `self.shelf.resume(bus, gate);` を呼び、成功した実行の終わり (`Ok(..)` の直前) で印を封じる
+//! `self.shelf.resume(bus, gate)` を呼び、成功した実行の終わり (`Ok(..)` の直前) で印を封じる
 //! (`self.shelf.chain.seal(bus, gate);`)。`Chain::resume` は、メモリ・境界・見張りの世代を比べ、対応の世代が変わったら
 //! つないだブロックの頁の世代を数え直す。どれかが欠けると、ホストが API の間に書いた・対応を変えた命令や、
 //! 境界の中へ、つないだ古いブロックから移る (試験は sake-wasm の differential keep)。
 
 use crate::{Repo, Report, Rule};
 
-/// 実行の統括と、その成功した終わり。
-const DISPATCHERS: [(&str, &str); 2] = [("crates/sake-wasm/src/dispatch.rs", "        Ok(ran)"), ("crates/sake-wasm/src/wide/dispatch.rs", "        Ok(Ran { exit, steps })")];
+/// 実行の統括と、その始まり (32 ビットの統括は、別のメモリなら番地で覚えた x87 の形も忘れる)、その成功した終わり。
+const DISPATCHERS: [(&str, &[&str], &str); 2] = [
+    ("crates/sake-wasm/src/dispatch.rs", &["        if self.shelf.resume(bus, gate) {", "            self.shapes.clear();", "        }"], "        Ok(ran)"),
+    ("crates/sake-wasm/src/wide/dispatch.rs", &["        self.shelf.resume(bus, gate);"], "        Ok(Ran { exit, steps })"),
+];
 /// ブロックの出し入れ。
 const SHELF: &str = "crates/sake-wasm/src/shelf.rs";
 /// つないだブロックの覚え。
 const CHAIN: &str = "crates/sake-wasm/src/links.rs";
-/// 実行の始まり。
-const START: &str = "        self.shelf.resume(bus, gate);";
 /// 始まりの確かめ (偽ならつなぎと見張りを外す)。
 const RESUME: [&str; 3] = ["        if !self.chain.resume(bus, gate) {", "            self.unlink();", "            bus.unwatch();"];
 /// 終わりの封じ。
@@ -43,11 +44,11 @@ fn links_kept_sealed(repo: &Repo, report: &mut Report) {
             }
         }
     }
-    for (path, done) in DISPATCHERS {
+    for (path, begin, done) in DISPATCHERS {
         let lines: Vec<&str> = repo.text(path).lines().collect();
         let Some((start, body)) = crate::miss_links::find_method(&lines, path, "pub fn run_metered<", "実行の入口", report) else { continue };
-        if !body.contains(&START) {
-            report.add(path, start.saturating_add(1), "run_metered の始まりが `self.shelf.resume(bus, gate);` でない (前の実行のつなぎを確かめずに使う)");
+        if find_run(body, begin).is_none() {
+            report.add(path, start.saturating_add(1), format!("run_metered の始まりが `{}` でない (前の実行のつなぎか、別のメモリの番地で覚えたことを確かめずに使う)", begin.join("\n").trim()));
         }
         if find_run(body, &[SEAL, done]).is_none() {
             report.add(path, start.saturating_add(1), format!("run_metered が成功した実行の終わり (`{}` の直前) で印を封じていない (つなぎが実行をまたいで残らない)", done.trim()));
@@ -80,7 +81,9 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(DISPATCHERS[0].0, |text| text.replacen(SEAL, "", 1)),
         |repo| repo.edit(DISPATCHERS[1].0, |text| text.replacen(SEAL, "", 1)),
         // 始まりに確かめない。
-        |repo| repo.edit(DISPATCHERS[1].0, |text| text.replacen(START, "", 1)),
+        |repo| repo.edit(DISPATCHERS[1].0, |text| text.replacen("        self.shelf.resume(bus, gate);", "", 1)),
+        // 別のメモリへ移っても、番地で覚えた x87 の形を忘れない。
+        |repo| repo.edit(DISPATCHERS[0].0, |text| text.replacen("        if self.shelf.resume(bus, gate) {\n            self.shapes.clear();\n        }", "        self.shelf.resume(bus, gate);", 1)),
         // 見張りの世代を比べない。
         |repo| repo.edit(CHAIN, |text| text.replacen(COMPARED[0], "(now.space, now.gate) != (sealed.space, sealed.gate)", 1)),
         // 対応が変わってもつないだブロックの頁の対応を確かめない。
