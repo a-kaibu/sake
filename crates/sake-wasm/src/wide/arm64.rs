@@ -27,6 +27,7 @@ impl Target for Arm64 {
     type Outs = FilterMap<Zip<<Input as Entry>::All, Repeat<State>>, fn((Input, State)) -> Option<(Input, Value)>>;
     const WORDS: u32 = u32::from_le_bytes([INPUTS, 0, 0, 0]);
     const SLOTS: u32 = Self::WORDS;
+    const TAGS: bool = true;
 
     ///
     /// 篩型で絞らない: 欄の番号の表の値

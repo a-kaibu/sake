@@ -37,6 +37,7 @@ impl Target for X64 {
     type Outs = Chain<Zip<Map<IntoIter<Reg, 16>, fn(Reg) -> Input>, IntoIter<Value, 16>>, Zip<Map<IntoIter<XmmReg, 16>, fn(XmmReg) -> Input>, IntoIter<Value, 16>>>;
     const WORDS: u32 = XMM;
     const SLOTS: u32 = XMM + 2 * 16;
+    const TAGS: bool = false;
 
     ///
     /// 篩型で絞らない: 欄の番号の表の値

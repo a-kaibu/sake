@@ -36,6 +36,10 @@ const WM_SHOWWINDOW: u32 = 0x0018;
 const WM_NCPAINT: u32 = 0x0085;
 /// WS_CLIPSIBLINGS と WS_CLIPCHILDREN。
 const WS_CLIP: u32 = 0x0600_0000;
+/// WS_TABSTOP (枠を変えない。guest/qlieconf.golden の tabs)。
+const WS_TABSTOP: u32 = 0x0001_0000;
+/// WS_VSCROLL。
+pub(super) const WS_VSCROLL: u32 = 0x0020_0000;
 /// クラスごとの意味の様式 (下の 16 ビット)。
 const CLASS_STYLES: u32 = 0x0000_FFFF;
 /// WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT。
@@ -69,13 +73,13 @@ pub enum Edge {
 /// 測った様式 `style`・拡張の様式 `ex_style` の子の枠の幅。
 ///
 /// # 契約
-/// - 拒む: WS_CHILD の無いか、WS_VISIBLE・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・クラスの様式 (下の 16 ビット) の他の様式か、WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT の他の拡張の様式なら `ChildStyle`
+/// - 拒む: WS_CHILD の無いか、WS_VISIBLE・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・クラスの様式 (下の 16 ビット) の他の様式か、WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT の他の拡張の様式なら `ChildStyle`
 /// - 後: 四辺に、WS_EX_CLIENTEDGE なら 2 (guest/ownedtool.golden の first)、無ければ 0 (guest/childwin.golden) @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows) @kani(user_child_insets)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Result<Insets, User32Case>)]
 pub(super) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Case> {
-    if style & !(WS_VISIBLE | WS_CLIP | CLASS_STYLES) != WS_CHILD || ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT) != 0 {
+    if style & !(WS_VISIBLE | WS_CLIP | WS_TABSTOP | CLASS_STYLES) != WS_CHILD || ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT) != 0 {
         return Err(User32Case::ChildStyle);
     }
     let edge = if ex_style & WS_EX_CLIENTEDGE != 0 { CLIENT_EDGE } else { 0 };
@@ -125,8 +129,8 @@ const fn tell_parent(parent: Hwnd, child: Hwnd, event: u32, id: u32) -> Step {
 /// CreateWindowExA で WS_CHILD のウィンドウを作る親 `parent` のクライアントの左上。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウ・別のスレッドのウィンドウ・子のウィンドウ・作成か破棄の途中のウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 呼んだスレッドの生きた親の無いウィンドウの、クライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウ・別のスレッドのウィンドウ・見える子のウィンドウ・作成か破棄の途中のウィンドウ (Windows で測っていない) ならその場合
+/// - 後: 呼んだスレッドの生きた、親の無いウィンドウか隠れた子のウィンドウの、クライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, ThreadId, u32) -> Result<(i32, i32), User32Case>)]
@@ -135,7 +139,7 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
     if window.thread != thread {
         return Err(User32Case::OtherThreadParent);
     }
-    if !super::family::listed(window.family) {
+    if !super::family::listed(window.family) && super::family::shown(user, Hwnd(parent)) {
         return Err(User32Case::ChildOfChild);
     }
     match window.life {
@@ -160,7 +164,8 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
     let thread = ctx.thread();
     let [ex_style, class_name, _title, style, x, y, cx, cy, parent, id, instance, _param] = args;
     let origin = parent_origin(ctx.dll(), thread, parent).map_err(|case| unsupported(API, case))?;
-    insets(style, ex_style).map_err(|case| unsupported(API, case))?;
+    // WS_VSCROLL は、ComboBox を引き継いだクラスの WM_NCCREATE が外す。外さないクラスは作り終える前に [`created`] が拒む。
+    insets(style & !WS_VSCROLL, ex_style).map_err(|case| unsupported(API, case))?;
     let rect = placed(origin, [x, y, cx, cy]).map_err(|case| unsupported(API, case))?;
     let parent = Hwnd(parent);
     let atom = match creation_class(ctx, super::Encoding::Ansi, class_name, instance)? {
@@ -207,6 +212,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         menu: None,
         icons: super::winicon::WindowIcons::NONE,
         system_menu: None,
+        scroll: None,
         family: Family::Child { parent, id },
         children: Vec::new(),
         role: Role::Guest,
@@ -221,7 +227,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
 /// 子の WM_MOVE が戻った後: 子を生かし、親へ知らせ、WS_VISIBLE で作った子を見せる。
 ///
 /// # 契約
-/// - 拒む: 作成の引数が無ければ内部の不変条件の違反
+/// - 拒む: 手続きが外さずに WS_VSCROLL の残った子 (Windows で測っていない) なら `End`。作成の引数が無ければ内部の不変条件の違反
 /// - 後: 子を生かして作成の引数を忘れ、親 `parent` への WM_PARENTNOTIFY と、WS_VISIBLE なら [`show_steps`] を送って子のハンドルを返す列を始める @test(sake::guests childwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 子を生かした後で列を始める途中で止まる
@@ -230,7 +236,11 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, parent: Hwnd, id: u32) -> Result<Reply, End> {
     let [_, _, _, style, _, _, _, _, _, _, _, _] = ctx.dll_mut().creating.remove(&hwnd).ok_or(state("作成の途中のウィンドウの引数が無い"))?;
-    ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作成の途中のウィンドウが無い"))?.life = Life::Alive;
+    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("作成の途中のウィンドウが無い"))?;
+    if window.style & WS_VSCROLL != 0 {
+        return Err(unsupported("CreateWindowExA", User32Case::ChildStyle));
+    }
+    window.life = Life::Alive;
     let mut steps = vec![tell_parent(parent, hwnd, WM_CREATE, id)];
     if style & WS_VISIBLE != 0 {
         steps.extend(show_steps(ctx.dll(), hwnd, parent)?);
@@ -451,12 +461,39 @@ pub(super) fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, answer
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
 #[flux_rs::spec(fn(u32, u32) -> Option<Edge>)]
-pub(super) const fn reorder_edge(after: u32, flags: u32) -> Option<Edge> {
+const fn reorder_edge(after: u32, flags: u32) -> Option<Edge> {
     match (after, flags) {
         (0, REORDER_FLAGS) => Some(Edge::Top),
         (1, REORDER_FLAGS) => Some(Edge::Bottom),
         _ => None,
     }
+}
+
+/// 兄弟の並び `siblings` の端 `end` にいる子。
+///
+/// # 契約
+/// - 拒む: 空の並びは `None`
+/// - 後: 上は最初、下は最後 @test(sake::guests ownedtool::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 並びはどの長さでも (端を見るだけ)
+#[flux_rs::spec(fn(&[Hwnd], Edge) -> Option<Hwnd>)]
+const fn end_of(siblings: &[Hwnd], end: Edge) -> Option<Hwnd> {
+    match (siblings, end) {
+        ([first, ..], Edge::Top) => Some(*first),
+        ([.., last], Edge::Bottom) => Some(*last),
+        ([], Edge::Top | Edge::Bottom) => None,
+    }
+}
+
+/// 活性化つきで HWND_BOTTOM へ置く SetWindowPos の WM_WINDOWPOSCHANGING の段 (渡した位置と大きさ `given`)。
+///
+/// # 契約
+/// - 後: 後ろの窓が HWND_BOTTOM、旗が SWP_NOSIZE | SWP_NOMOVE の段 @test(sake::guests qlieconf::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (写すだけ)
+#[flux_rs::spec(fn(Hwnd, [i32; 4]) -> Step)]
+const fn bottom_asked(hwnd: Hwnd, given: [i32; 4]) -> Step {
+    Step::Send(Send { hwnd, message: WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after: 1, rect: given, flags: 0x0003 }), check: Check::Nothing })
 }
 
 /// SetWindowPos で、親 `parent` の子 `hwnd` を兄弟の並びの端へ動かす。`request` は後ろの窓・x・y・cx・cy・旗。
@@ -470,7 +507,7 @@ pub(super) const fn reorder_edge(after: u32, flags: u32) -> Option<Edge> {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd, [u32; 6]) -> Result<Reply, End>)]
-pub(super) fn reorder(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Reply, End> {
+fn reorder(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, request: [u32; 6]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
     let [after, x, y, cx, cy, flags] = request;
     let user = ctx.dll();
@@ -483,11 +520,7 @@ pub(super) fn reorder(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, parent: Hwnd, req
         return Err(unsupported(API, User32Case::ChildInShownParent));
     }
     let siblings = &user.window(parent.0).ok_or(state("子の親が無い"))?.children;
-    let there = match end {
-        Edge::Top => siblings.first(),
-        Edge::Bottom => siblings.last(),
-    };
-    let stays = there == Some(&hwnd);
+    let stays = end_of(siblings, end) == Some(hwnd);
     let Spot { place, .. } = spot(user, hwnd)?;
     let pos = |message, rect, flags| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after, rect, flags }), check: Check::Nothing });
     let mut steps = vec![pos(WM_WINDOWPOSCHANGING, [x, y, cx, cy].map(u32::cast_signed), flags)];
@@ -521,6 +554,8 @@ pub(super) fn place(user: &mut User, hwnd: Hwnd, end: Edge) -> Result<(), End> {
     }
     Ok(())
 }
+
+pub(super) mod shift;
 
 #[cfg(kani)]
 mod proofs;
