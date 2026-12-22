@@ -9,6 +9,8 @@
 //!   では空で、検査は空なら全てを走らせる。
 //! - 途中結果を引き継ぐジョブは、戻した後に `build_cache.py fresh` で時刻を直し、main の run が毎回残す。毎朝の run だけが残すと、
 //!   夕方の PR は一日分の変更を作り直した (2026-12-22、変わったファイル 700〜940 個で試験のビルドに 3 分)。全てを走らせる run は一から作る。
+//! - 残す前に試験の実行ファイルを消す (`build_cache.py trim`)。置き場は 10 GB で、main の run 一回分が 7 GB あったときは、リンターの分が
+//!   消されて PR が一から作り直した (2026-12-22、78 秒)。
 //! - 選んだものだけを作る main の run の途中結果も残すので、build_cache.py はファイルごとに中身を初めて見た時刻を持ち運ぶ
 //!   (一律に昔の時刻へ戻すと、作らなかった古い試験を新しいと見誤る)。
 //! - Windows のジョブの Python は、どの段でも UTF-8 で書く (既定の 1252 では、選んだ数を日本語で出す行で落ちる)。
@@ -47,6 +49,8 @@ const RARE: [&str; 2] = [
 ];
 /// 途中結果を残す段は main の run だけ (PR が残すと、他の PR から見えないものが置き場を埋める)。
 const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n        uses: actions/cache/save@";
+/// 残す前に、試験の実行ファイルを消す。
+const TRIMMED: &str = " -B scripts/ci/build_cache.py trim\n";
 const BUILD_CACHE: &str = "scripts/ci/build_cache.py";
 /// ファイルごとに持ち運ぶ時刻。
 const SEEN: &str = "    seen = {path: now if path in moved else before[path][0] for path in ";
@@ -131,11 +135,11 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     }
     for name in KEPT {
         let restore = "        if: env.CHECK_BASE != ''\n        uses: actions/cache/restore@";
-        let key = format!("          restore-keys: built-{name}-\n");
-        let save = format!("          key: built-{name}-${{{{ github.run_id }}}}\n");
-        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, " -B scripts/ci/build_cache.py fresh\n", SAVED, &save];
+        let key = format!("          restore-keys: target-{name}-\n");
+        let save = format!("          key: target-{name}-${{{{ github.run_id }}}}\n");
+        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, " -B scripts/ci/build_cache.py fresh\n", TRIMMED, SAVED, &save];
         if !in_order(job(ci, name), &steps) {
-            report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・main の run だけが残す の順でない"));
+            report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・試験の実行ファイルを消す (trim)・main の run だけが残す の順でない"));
         }
     }
     if !repo.text(BUILD_CACHE).contains(SEEN) {
@@ -198,9 +202,10 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("affected.py windows", "affected.py jobs")),
         |repo| repo.edit("scripts/ci/kani.py", |text| text.replace("affected.select_proofs(", "all_proofs(")),
         |repo| in_job(repo, "lint", " -B scripts/ci/build_cache.py fresh", " --version"),
+        |repo| in_job(repo, "test", TRIMMED, " --version\n"),
         |repo| in_job(repo, "windows", "        if: env.CHECK_BASE != ''\n", ""),
-        |repo| in_job(repo, "test", "\"!cancelled() && github.ref == 'refs/heads/main'\"", "\"!cancelled()\""),
-        |repo| in_job(repo, "lint", "\"!cancelled() && github.ref == 'refs/heads/main'\"", "\"!cancelled() && env.CHECK_BASE == ''\""),
+        |repo| in_job(repo, "test", SAVED, "if: \"!cancelled()\"\n        uses: actions/cache/save@"),
+        |repo| in_job(repo, "lint", SAVED, "if: \"!cancelled() && env.CHECK_BASE == ''\"\n        uses: actions/cache/save@"),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace("else before[path][0] for", "else 0 for")),
         |repo| in_job(repo, "windows", UTF8, ""),
         |repo| repo.edit(AFFECTED, |text| text.replace("        \"bench\": matches(", "        \"bench\": bool(proofs) or matches(")),

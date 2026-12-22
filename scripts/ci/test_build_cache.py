@@ -58,5 +58,20 @@ class Times(unittest.TestCase):
         self.assertEqual(set(self.times().values()), {100})
 
 
+class Trimmed(unittest.TestCase):
+    def test_only_the_executables_of_tests_are_removed(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            build = root / "target/debug/build/sake"
+            files = {"1/fingerprint/test-integration-test-abort", "1/out/abort-1", "1/out/abort-1.d", "2/fingerprint/test-lib-sake", "2/out/sake-2.exe",
+                     "3/fingerprint/lib-sake", "3/out/libsake-3.rlib", "4/fingerprint/run-build-script-build-script-build", "4/out/latest.txt"}
+            for name in files:
+                (build / name).parent.mkdir(parents=True, exist_ok=True)
+                (build / name).write_text("12345", encoding="utf-8")
+            self.assertEqual(build_cache.trim(root), 10)
+            left = {path.relative_to(build).as_posix() for path in build.rglob("*") if path.is_file()}
+            self.assertEqual(files - left, {"1/out/abort-1", "2/out/sake-2.exe"})
+
+
 if __name__ == "__main__":
     unittest.main()
