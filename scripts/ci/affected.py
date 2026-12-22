@@ -626,11 +626,16 @@ def select_tests(change, table):
 # ---- Windows の実機 ----
 
 # 変えたら、選んだゲストを実機と実ホストの両方で確かめるもの (実機を動かす台本)。
-NATIVE = r"^scripts/ci/windows\.sh$"
-# 製品の Windows でだけ作られる部分と、その土台 (sake-lint の windows-host が、他の crate の cfg(windows) を拒む)。
-HOST = r"^(?:crates/sake-(?:host-native|cli|rawread-ci)/|scripts/ci/(?:windows\.sh|rawread))"
+NATIVE = r"^scripts/ci/(?:windows|windows-guests|native-guest)\.sh$"
+# 製品の Windows でだけ作られる部分と、それを動かす台本 (sake-lint の changed-only が、他の crate の cfg(windows) を拒む。コマンドの
+# 振る舞いは Linux の試験が確かめる)。
+HOST = r"^(?:crates/sake-(?:host-native|rawread-ci)/|scripts/ci/(?:sake-windows\.sh|windows-guests\.sh|rawread))"
 # 実機の環境を作る台本。
 MACHINE = r"^scripts/ci/(?:audio-device|system-fonts|redist|timer_resolution|windows_profile|fonts)"
+
+
+# 実機で一つに 7〜18 秒かかるゲスト (他は一秒もかからない)。変えたときと毎朝だけ動かし、標本には選ばない。
+SLOW = frozenset({"dlgspy", "filetimes", "loaddx", "loadpairs", "strfold5"})
 
 
 def spread(names, limit=NATIVE_SAMPLE):
@@ -646,7 +651,7 @@ def native_guests(change):
     own, through = changed_guests(change)
     golden = [row["name"] for row in tomllib.loads(change.new(GUESTS))["guest"] if row.get("golden")]
     shared = golden if any(GUEST_TOOLS.match(path) for path in change.files) or matches(change, MACHINE) or matches(change, NATIVE) else [name for name in golden if name in through]
-    native = {name for name in golden if name in own} | spread(shared)
+    native = {name for name in golden if name in own} | spread([name for name in shared if name not in SLOW])
     # 実ホストのゲストの結果は試験のジョブの偽ホストとも比べるので、実ホストを変えたときは標本でよい。
     return native, native | spread(golden) if matches(change, HOST) else set()
 
@@ -675,7 +680,7 @@ def generated(change):
     """変えたソースが作る表の名前。
 
     build.rs の行ごとに、その行の作る表を引く: 行に名前があればその表、中の関数を呼ぶ行はその関数の作る表、どちらでもなければ同じ関数の
-    次の名前の表 (中身を作ってから書く)、それも無ければその関数を呼ぶ行の作る表。build/ の下のモジュールの作る表は、それと、それを使う
+    変更した局所変数を読む行の表、結びつきが不明なら後続の全ての表、それも無ければその関数を呼ぶ行の作る表。build/ の下のモジュールの作る表は、それと、それを使う
     build/ の下のモジュールを、build.rs で呼ぶ行から引く。
     """
     found = set()
@@ -686,9 +691,12 @@ def generated(change):
         called = [set(re.findall(r"\b(\w+)\(", line)) for line in lines]
         waiting = {line for _, _, start, count in change.hunks.get(script, []) for line in range(max(start, 1), start + max(count, 1)) if line <= len(lines)}
 
-        beside = {path.relative_to(change.root / script[:-3]).parts[0].removesuffix(".rs"): path for path in sorted((change.root / script[:-3]).glob("**/*.rs"))}
+        beside = {}
+        for path in sorted((change.root / script[:-3]).glob("**/*.rs")):
+            module = path.relative_to(change.root / script[:-3]).parts[0].removesuffix(".rs")
+            beside.setdefault(module, []).append(path)
         modules = {match[2] for path in change.files if (match := GENERATOR.match(path)) and f"{match[1]}.rs" == script and match[2]}
-        while more := {name for name, path in beside.items() if name not in modules and mentioned(path.read_text(encoding="utf-8"), modules)}:
+        while more := {name for name, paths in beside.items() if name not in modules and any(mentioned(path.read_text(encoding="utf-8"), modules) for path in paths)}:
             modules |= more
         waiting |= {at for at, line in enumerate(lines, 1) if mentioned(line, modules)}
 
@@ -701,7 +709,16 @@ def generated(change):
             within = {row for row in inside if row[0] in called[at - 1] and row not in around}
             here = named[at - 1].union(*(named[line - 1] for _, start, end in within for line in range(start, end + 1)))
             name, _, end = around[-1]
-            here = here or next((tables for tables in named[at:end] if tables), set())
+            if not here:
+                binding = re.match(r"\s*let\s+(?:mut\s+)?(\w+)\s*=", lines[at - 1])
+                if binding:
+                    uses = {line for line in range(at + 1, end + 1)
+                            if re.search(rf"\b{binding[1]}\b", lines[line - 1])}
+                    if uses:
+                        waiting |= uses
+                        continue
+                # 同じ値を複数の表に使う場合もある。結びつきが不明なら全てを選ぶ。
+                here = set().union(*(named[line - 1] for line in range(at, end + 1)))
             found |= here
             if not here:
                 waiting |= {line for line, calls in enumerate(called, 1) if name in calls}
@@ -771,7 +788,7 @@ def edited_jobs(change):
 
 
 # Chrome で動かす製品 (sake-node の wasm32) に入るソース。入らない crate の名前を除くので、新しい crate は確かめる側に入る。
-WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|lint|linux|prof|rawread-ci|runner|testkit|wasmi|win16)/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)"
+WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|lint|prof|rawread-ci|runner|testkit|wasmi|win16)/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)"
         r"|Cargo\.(?:toml|lock)$|\.cargo/|rust-toolchain\.toml$)")
 
 
@@ -782,15 +799,17 @@ def jobs(change, tests, proofs):
     (こた 2026-12-22「もっと！ドラスティックに」。二つが PR の run の長さと枠の大半を占めていた)。
     """
     if change is None:
-        return dict.fromkeys(("test", "windows", "trials", "cross", "stages", "oracle", "bench", "kani", "flux", "wasm", "arm64"), True)
+        return dict.fromkeys(("test", "windows", "sake-windows", "trials", "cross", "stages", "oracle", "bench", "kani", "flux", "wasm", "arm64"), True)
     flux = flux_files(change)
+    native, hosted = native_guests(change)
     wanted = {
         "test": tests is None or bool(tests),
-        "windows": native_guests(change) != (set(), set()),
+        "windows": native != set(),
+        "sake-windows": hosted != set(),
         "trials": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|trial-stages\.tsv|kikizake\.rev)$|docs/trial-scenes/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))"),
         "cross": matches(change, r"^(?:docs/trials\.tsv|scripts/ci/trials\.sh)$"),
         "stages": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|trial-stages\.tsv|trial-scenes/.*)$|scripts/ci/(?:trials\.sh|trial_(?:scenes|stages)\.py)$)"),
-        "oracle": matches(change, r"^(?:crates/sake-(?:cpu|harness)/|checks/|scripts/ci/oracle\.sh|docs/oracle-tests\.toml|rust-toolchain\.toml)"),
+        "oracle": matches(change, r"^(?:crates/sake-(?:cpu|harness)/|crates/sake-win64/src/types/|checks/|scripts/ci/oracle\.sh|docs/oracle-tests\.toml|rust-toolchain\.toml)"),
         "bench": matches(change, r"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),

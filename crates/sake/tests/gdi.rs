@@ -46,7 +46,7 @@ mod gdi {
         let mut env = Env::new(&mut kernel, &mut backings, &mut region, &mut host, &mut outgoing, &mut outputs);
         let program = Program::exe(sake_testkit::GDITEXTZERO);
         let image = sake::pe::parse::<u32>(program.exe).expect("試験の PE");
-        let mut windows = Windows::start(&mut env, image, program, options).expect("試験のプロセス");
+        let mut windows = Windows::start(&mut env, sake::win::Executable::Flat(Box::new(image)), program, options).expect("試験のプロセス");
         let thread = env.kernel.ready_thread(0).expect("最初のスレッド");
 
         let mut call = |dll, name: &str, args: &[u32]| {

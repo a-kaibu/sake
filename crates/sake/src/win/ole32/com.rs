@@ -12,7 +12,8 @@ use std::collections::BTreeMap;
 use kome::Resource;
 
 use crate::win::api::Api;
-use crate::win::{Env, GateTarget, Windows, state};
+use crate::win::ctx::{Ctx, DllState};
+use crate::win::{Env, GateTarget, Reply, Windows, state};
 use crate::end::End;
 use crate::guest::{GRANULE, PageLen, Va};
 
@@ -33,6 +34,23 @@ pub(in crate::win) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8;
 
 /// IID_IUnknown。
 pub(in crate::win) const IID_IUNKNOWN: [u8; 16] = guid(0x0000_0000, 0x0000, 0x0000, [0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]);
+
+/// QueryInterface の頭: 出力先 `out` を NULL にしてから、求める IID を `iid` から読む。
+///
+/// # 契約
+/// - 拒む: 出力先に書けないか IID を読めなければ、access violation の答え
+/// - 後: 出力先が NULL になった後の、`iid` の 16 バイト @test(sake::guests d3dparts::the_default_host_matches_windows) @test(sake::guests dwfactory::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 出力先を NULL にした後で、IID を読めない
+///
+/// 篩型で絞らない: ゲストの番地はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D>, Va, Va) -> Result<Result<[u8; _], Reply>, End>)]
+pub(in crate::win) fn wanted_iid<D: DllState>(ctx: &mut Ctx<'_, '_, D>, iid: Va, out: Va) -> Result<Result<[u8; 16], Reply>, End> {
+    match ctx.write_or_raise(out, &[0; 4])? {
+        Ok(()) => ctx.read_or_raise::<[u8; 16]>(iid),
+        Err(reply) => Ok(Err(reply)),
+    }
+}
 
 /// 仮想関数の表の一つの位置。
 #[derive(Clone, Copy, Debug)]
@@ -55,7 +73,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 116] = [
+pub static INTERFACES: [&Interface; 141] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -148,6 +166,15 @@ pub static INTERFACES: [&Interface; 116] = [
     &crate::win::d2d1::vtables::ID2D1GEOMETRYSINK,
     &crate::win::d2d1::vtables::ID2D1STROKESTYLE1,
     &crate::win::d2d1::vtables::ID2D1DRAWINGSTATEBLOCK1,
+    &crate::win::d2d1::vtables::ID2D1HWNDRENDERTARGET,
+    &crate::win::d2d1::vtables::ID2D1BITMAPRENDERTARGET,
+    &crate::win::d2d1::vtables::ID2D1BITMAP,
+    &crate::win::d2d1::vtables::ID2D1SOLIDCOLORBRUSH,
+    &crate::win::d2d1::vtables::ID2D1LINEARGRADIENTBRUSH,
+    &crate::win::d2d1::vtables::ID2D1GRADIENTSTOPCOLLECTION,
+    &crate::win::d2d1::vtables::ID2D1DEVICECONTEXT,
+    &crate::win::d2d1::vtables::ID2D1GDIINTEROPRENDERTARGET,
+    &crate::win::d2d1::vtables::ID2D1DEVICE,
     &crate::win::dinput8::vtables::IDIRECTINPUT8A,
     &crate::win::dinput8::vtables::IDIRECTINPUT8W,
     &crate::win::dinput8::vtables::IDIRECTINPUT8_UNKNOWN,
@@ -165,13 +192,29 @@ pub static INTERFACES: [&Interface; 116] = [
     &crate::win::quartz::graph::IMEDIAEVENT,
     &crate::win::quartz::graph::IBASICAUDIO,
     &crate::win::quartz::graph::FILTERGRAPH_UNKNOWN,
-    &crate::win::d3dx9::vtables::ID3DXBUFFER,
+    &crate::win::d3dcompiler::vtables::ID3DBLOB,
+    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTION,
+    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONCONSTANTBUFFER,
+    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONVARIABLE,
+    &crate::win::d3dcompiler::vtables::ID3D11SHADERREFLECTIONTYPE,
     &crate::win::dwrite::vtables::IDWRITEFACTORY7,
     &crate::win::dwrite::vtables::IDWRITETEXTFORMAT3,
     &crate::win::dwrite::vtables::IDWRITERENDERINGPARAMS3,
     &crate::win::dwrite::vtables::IDWRITENUMBERSUBSTITUTION,
     &crate::win::dwrite::vtables::IDWRITEFACTORY_UNKNOWN,
     &crate::win::dwrite::vtables::IDWRITETEXTFORMAT_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTCOLLECTION3,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY2,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTLIST2,
+    &crate::win::dwrite::fontvtables::IDWRITEFONT3,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFACE7,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFACEREFERENCE,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFILE,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS,
+    &crate::win::dwrite::fontvtables::IDWRITEFONTFAMILY_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALIZEDSTRINGS_UNKNOWN,
+    &crate::win::dwrite::fontvtables::IDWRITELOCALFONTFILELOADER_UNKNOWN,
 ];
 
 /// インターフェイスの番号。

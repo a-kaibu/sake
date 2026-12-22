@@ -3,6 +3,9 @@
 //! 使う道具は clang、lld-link、ld.lld、llvm-dlltool、llvm-rc で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
 //! ものを使う。道具が無ければ失敗を返す (呼び出し側はビルドを失敗させ、試験を黙って省かない)。
 
+pub mod guests;
+pub mod native;
+
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
