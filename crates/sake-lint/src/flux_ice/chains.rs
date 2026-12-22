@@ -21,6 +21,10 @@
 //! - 借りた先を分ける match の腕の中で、同じ借りた先へ入れる (`match *slot { Some((seen, value)) if seen == *raw => value,
 //!   Some(_) | None => { .. *slot = Some((*raw, value)); value } }`): 同じく「error jumping to join point」で止まった (画素の行の
 //!   覚えた色、gdi32/draw/pixel.rs)。写した値を if で分け、入れるのは分けた後にする。
+//! - スライスを閉包で区切りごとに分ける (`place.split_inclusive(|&unit| is_slash(unit))`): projections.rs が
+//!   「impossible case reached」で止まった (PR #237 の flux の失敗、shlwapi/url/rules.rs)。位置を進める while で切り出す。
+//! - 文字列の単位の後に、スライスの写しを続けて集める (`scheme.encode_utf16().chain(url.iter().skip(skip).copied())`): 同じ所が
+//!   「cannot infer substitution」で止まった (同じ PR、shlwapi/url.rs)。集めた列に extend_from_slice で足す。
 
 use crate::{Repo, Report};
 
@@ -39,6 +43,12 @@ fn chained(line: &str) -> Option<&'static str> {
     }
     if line.contains(".into_iter().flatten().copied()") {
         return Some("Option の並びを平らにして写すと Flux が ICE で止まる (impossible case reached。if let と for 文で積む)");
+    }
+    if line.contains(".split_inclusive(|") {
+        return Some("スライスを閉包で区切りごとに分けると Flux が ICE で止まる (impossible case reached。位置を進める while で切り出す)");
+    }
+    if line.split_once(".encode_utf16().chain(").is_some_and(|(_, rest)| rest.contains(".copied()")) {
+        return Some("文字列の単位の後にスライスの写しを続けると Flux が止まる (cannot infer substitution。extend_from_slice で足す)");
     }
     let returned = line.split_once(": Fn(i32, i32) -> ").and_then(|(_, rest)| rest.bytes().next());
     if returned.is_some_and(|byte| byte.is_ascii_uppercase()) {
@@ -213,6 +223,18 @@ fn broken(open: &mut Vec<usize>, edges: &[Vec<usize>], at: usize) {
 }
 ";
 
+const DIVIDED: &str = "
+fn broken(place: &[u16]) -> usize {
+    place.split_inclusive(|&unit| unit == 47).count()
+}
+";
+
+const PREFIXED: &str = "
+fn broken(scheme: &str, url: &[u16]) -> Vec<u16> {
+    scheme.encode_utf16().chain(url.iter().skip(1).copied()).collect()
+}
+";
+
 const COLOURED: &str = "
 fn broken<F: Fn(i32, i32) -> Rgb>(pixel: F) -> Rgb {
     pixel(0, 0)
@@ -296,6 +318,16 @@ pub(super) fn flattened(repo: &mut Repo) {
     repo.append("crates/sake/src/win/modules.rs", FLATTENED);
 }
 
+/// 自己試験: 道筋を、閉包で区切りごとに分ける (PR #237 の flux の失敗)。
+pub(super) fn divided(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/shlwapi/url/rules.rs", DIVIDED);
+}
+
+/// 自己試験: 始まりの文字列に、URL の写しを続けて集める (PR #237 の flux の失敗)。
+pub(super) fn prefixed(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/shlwapi/url.rs", PREFIXED);
+}
+
 /// 自己試験: 点の色を総称の閉包で受け取る。
 pub(super) fn coloured(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdi32/control.rs", COLOURED);
@@ -323,7 +355,7 @@ pub(super) fn remembered(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, FLATTENED, JOINED, LOOKED_UP, NUMBERED, PICKED, REMEMBERED, SELECTED, check};
+    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, JOINED, LOOKED_UP, NUMBERED, PICKED, PREFIXED, REMEMBERED, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -334,7 +366,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, PICKED, LOOKED_UP, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
+        for text in [SELECTED, PICKED, LOOKED_UP, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -345,6 +377,9 @@ mod tests {
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
         assert_eq!(count(&PICKED.replace(").copied().collect", ").count")), 0);
         assert_eq!(count("rows.iter().filter_map(|row| row.get(0).copied()).collect()"), 0);
+        // 文字列を分ける形、終わりの 0 だけを続ける形。
+        assert_eq!(count("rest.split_inclusive('\\n')"), 0);
+        assert_eq!(count("text.encode_utf16().chain(core::iter::once(0)).collect()"), 0);
         // 一重の繰り返し、別の関数の繰り返し。
         assert_eq!(count(&NUMBERED.replace("for row in rows {", "if let Some(row) = rows.first() {")), 0);
         assert_eq!(count(&format!("{}{}", "fn before() {\n    for a in b {\n    }\n}\n", NUMBERED.replace("for at in row {", "if let Some(at) = row.first() {"))), 0);

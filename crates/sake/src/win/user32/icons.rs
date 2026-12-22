@@ -9,6 +9,7 @@
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
+use super::Encoding;
 use super::cursor::{ARROW, Hcursor};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -16,9 +17,11 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// アイコンの関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 5] = [
     api!(User32, "LoadIconA", load_icon_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "LoadIconW", load_icon_w, crate::win::api::FirstUse::CALLED),
     api!(User32, "LoadCursorA", load_cursor_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "LoadCursorW", load_cursor_w, crate::win::api::FirstUse::CALLED),
     api!(User32, "DestroyIcon", destroy_icon),
 ];
 
@@ -41,9 +44,9 @@ const FIRST_SHARED: u32 = 0x0001_0005;
 /// アイコンかカーソルか。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
-    /// LoadIconA。
+    /// LoadIconA・LoadIconW。
     Icon,
-    /// LoadCursorA。
+    /// LoadCursorA・LoadCursorW。
     Cursor,
 }
 
@@ -51,11 +54,11 @@ impl Kind {
     /// 関数の名前。
     ///
     /// # 契約
-    /// - 後: LoadIconA か LoadCursorA @test(the_icons_scenario_translated_matches_windows)
-    const fn api(self) -> &'static str {
+    /// - 後: 種類と文字種の関数の名前 @test(the_icons_scenario_translated_matches_windows) @test(sake::guests loadiconw::the_default_host_matches_windows)
+    const fn api(self, encoding: Encoding) -> &'static str {
         match self {
-            Kind::Icon => "LoadIconA",
-            Kind::Cursor => "LoadCursorA",
+            Kind::Icon => encoding.pick("LoadIconA", "LoadIconW"),
+            Kind::Cursor => encoding.pick("LoadCursorA", "LoadCursorW"),
         }
     }
 }
@@ -165,7 +168,7 @@ pub fn shared_icon(handle: Hcursor) -> Option<u32> {
     None
 }
 
-/// LoadIconA・LoadCursorA。
+/// LoadIconA・LoadIconW・LoadCursorA・LoadCursorW。A 版と W 版は名前の読み方だけが違う (Windows 実機 guest/loadiconw.golden)。
 ///
 /// # 契約
 /// - 拒む: 番号でない名前、測っていない番号、モジュールでないハンドル、[`super::rescursor::load`]・[`super::rescursor::load_icon`] の拒むものなら `End`
@@ -174,18 +177,19 @@ pub fn shared_icon(handle: Hcursor) -> Option<u32> {
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Kind, u32, u32) -> Result<Reply, End>)]
-fn load(ctx: &mut Ctx<'_, '_, User>, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, Kind, u32, u32) -> Result<Reply, End>)]
+fn load(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, kind: Kind, module: u32, name: u32) -> Result<Reply, End> {
+    let api = kind.api(encoding);
     if module != 0 {
-        let resources = ctx.core().resources_of(module).or(Err(unsupported(kind.api(), User32Case::NotImageHandle)))?;
+        let resources = ctx.core().resources_of(module).or(Err(unsupported(api, User32Case::NotImageHandle)))?;
         return match (resources.is_some(), kind) {
             (false, Kind::Icon | Kind::Cursor) => ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0),
-            (true, Kind::Cursor) => super::rescursor::load(ctx, module, name),
-            (true, Kind::Icon) => super::rescursor::load_icon(ctx, module, name),
+            (true, Kind::Cursor) => super::rescursor::load(ctx, encoding, api, module, name),
+            (true, Kind::Icon) => super::rescursor::load_icon(ctx, encoding, api, (module, name), super::cursor::IconSize::Default),
         };
     }
     if name > u32::from(u16::MAX) {
-        return Err(unsupported(kind.api(), User32Case::NameNotNumber));
+        return Err(unsupported(api, User32Case::NameNotNumber));
     }
     let table: &[(u32, Loaded)] = match kind {
         Kind::Icon => &LOADED_ICONS,
@@ -198,7 +202,7 @@ fn load(ctx: &mut Ctx<'_, '_, User>, kind: Kind, module: u32, name: u32) -> Resu
         }
     }
     match found {
-        None => Err(unsupported(kind.api(), User32Case::UnmeasuredIndex)),
+        None => Err(unsupported(api, User32Case::UnmeasuredIndex)),
         Some(Loaded::Null) => Ok(Reply::Return(0)),
         Some(Loaded::Missing(error)) => ctx.fail(error, 0),
         Some(Loaded::Shared) => Ok(Reply::Return(handle_of(kind, name).map_or(0, |handle| handle.0))),
@@ -214,7 +218,19 @@ fn load(ctx: &mut Ctx<'_, '_, User>, kind: Kind, module: u32, name: u32) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Result<Reply, End> {
-    load(ctx, Kind::Icon, module, name)
+    load(ctx, Encoding::Ansi, Kind::Icon, module, name)
+}
+
+/// # 契約
+/// - 拒む: `load` が拒むものなら `End`
+/// - 後: `load` のアイコン @test(sake::guests loadiconw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
+fn load_icon_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Result<Reply, End> {
+    load(ctx, Encoding::Wide, Kind::Icon, module, name)
 }
 
 /// # 契約
@@ -226,7 +242,19 @@ fn load_icon_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Result<Reply, End> {
-    load(ctx, Kind::Cursor, module, name)
+    load(ctx, Encoding::Ansi, Kind::Cursor, module, name)
+}
+
+/// # 契約
+/// - 拒む: `load` が拒むものなら `End`
+/// - 後: `load` のカーソル @test(sake::guests loadiconw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
+fn load_cursor_w(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Result<Reply, End> {
+    load(ctx, Encoding::Wide, Kind::Cursor, module, name)
 }
 
 /// # 契約

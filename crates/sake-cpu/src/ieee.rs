@@ -118,6 +118,19 @@ pub enum Size {
 }
 
 impl Size {
+    /// もう一方の大きさ。
+    ///
+    /// # 契約
+    /// - 後: 単精度なら倍精度、倍精度なら単精度 @flux
+    #[must_use]
+    #[flux_rs::spec(fn(Size[@s]) -> Size[if s == Size::Single { Size::Double } else { Size::Single }])]
+    pub const fn other(self) -> Size {
+        match self {
+            Size::Single => Size::Double,
+            Size::Double => Size::Single,
+        }
+    }
+
     /// 形式の定数。
     ///
     /// # 契約
@@ -659,35 +672,49 @@ pub fn from_int(size: Size, value: i64, mode: Mode) -> Ieee {
     finish(format, mode, value < 0, 127, u128::from(value.unsigned_abs()))
 }
 
-/// 符号つきの 32 ビットの整数へ (CVTSS2SI・CVTSD2SI、`truncate` なら CVTTSS2SI・CVTTSD2SI)。
+/// 変換先の符号つきの整数の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IntWidth {
+    /// 32 ビット。
+    Dword,
+    /// 64 ビット。
+    Qword,
+}
+
+/// 幅 `width` の符号つきの整数へ (CVTSS2SI・CVTSD2SI、`truncate` なら CVTTSS2SI・CVTTSD2SI)。
 ///
 /// # 契約
-/// - 後: 値を方向 (`truncate` なら 0 の方向) で整数へ丸めたビットと例外 (不正確なら PE)。NaN・∞・範囲の外は整数の不定値 0x8000_0000 と無効な演算 @test(ieee_arithmetic_matches_the_reference_cases)
+/// - 後: 値を方向 (`truncate` なら 0 の方向) で整数へ丸めたビットと例外 (不正確なら PE)。NaN・∞・範囲の外は整数の不定値 (符号のビットだけが 1) と無効な演算。幅の上のビットは 0 @test(ieee_arithmetic_matches_the_reference_cases)
 #[must_use]
 ///
 /// 篩型で絞らない: 整数への変換はビットの並べ替えと丸めで、値は篩型に載らない
-#[flux_rs::spec(fn(Size, u64, Mode, bool) -> (u32, Exceptions))]
-pub fn to_int(size: Size, bits: u64, mode: Mode, truncate: bool) -> (u32, Exceptions) {
-    const INDEFINITE: (u32, Exceptions) = (0x8000_0000, Exceptions::INVALID);
+#[flux_rs::spec(fn(Size, u64, Mode, bool, IntWidth) -> (u64, Exceptions))]
+pub fn to_int(size: Size, bits: u64, mode: Mode, truncate: bool, width: IntWidth) -> (u64, Exceptions) {
+    // (値の最上位のビットの位置の上限、符号のビット、幅の全てのビット)
+    let (top, sign, mask): (i32, u64, u64) = match width {
+        IntWidth::Dword => (31, 0x8000_0000, 0xFFFF_FFFF),
+        IntWidth::Qword => (63, 0x8000_0000_0000_0000, u64::MAX),
+    };
+    let indefinite = (sign, Exceptions::INVALID);
     let format = size.format();
     let x = unpack(format, bits, mode.daz);
     let rounding = if truncate { Rounding::Zero } else { mode.rounding };
     match x.operand {
-        Operand::Nan(_) | Operand::Infinity => INDEFINITE,
+        Operand::Nan(_) | Operand::Infinity => indefinite,
         Operand::Zero => (0, Exceptions::NONE),
         Operand::Finite(exponent, sig) => {
-            if exponent > 31 {
-                return INDEFINITE;
+            if exponent > top {
+                return indefinite;
             }
             // 値 = sig × 2^(exponent - 63): 整数の部分は sig >> (63 - exponent)。
             let shift = u32::try_from(63i64 - crate::i32_to_i64(exponent)).unwrap_or(u32::MAX);
             let (magnitude, inexact, _) = shift_round(sig, shift, rounding, x.negative);
-            let limit: u64 = if x.negative { 0x8000_0000 } else { 0x7FFF_FFFF };
-            if magnitude > limit {
-                return INDEFINITE;
+            // 負の数だけが、絶対値で符号のビットと同じ大きさになれる。
+            if magnitude > sign || (magnitude == sign && !x.negative) {
+                return indefinite;
             }
-            let value = if x.negative { 0u32.wrapping_sub(u32::try_from(magnitude).unwrap_or(0)) } else { u32::try_from(magnitude).unwrap_or(0) };
-            (value, if inexact { Exceptions::PRECISION } else { Exceptions::NONE })
+            let value = if x.negative { 0u64.wrapping_sub(magnitude) } else { magnitude };
+            (value & mask, if inexact { Exceptions::PRECISION } else { Exceptions::NONE })
         }
     }
 }

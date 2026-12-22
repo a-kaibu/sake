@@ -38,6 +38,7 @@ pub(in crate::win::user32) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, pla
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
+    let text = super::super::wintext::title(ctx, &text)?;
     let alone = !ctx.dll().windows.values().any(|window| window.thread == at.thread);
     if !ctx.dll_mut().local.metrics.first(API)? && !alone {
         return Err(unsupported(API, User32Case::TopStaticAmongWindows));

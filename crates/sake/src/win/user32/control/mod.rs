@@ -29,7 +29,7 @@ use crate::win::callback::{Arg, Then};
 use crate::win::{Reply, state};
 use super::dialog::template::ItemClass;
 use super::input::{WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
-use super::{Class, ClassEncoding, Hwnd, Role};
+use super::{Class, Encoding, Hwnd, Role};
 use self::combo::List;
 
 /// コントロールの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
@@ -211,7 +211,7 @@ impl SystemClass {
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<User>, SystemClass) -> Result<(u16, u32), End>)]
 pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> Result<(u16, u32), End> {
-    let key = super::class_key(class.name());
+    let key = super::class_key(class.name().to_vec());
     let found = match class.atom() {
         Some(atom) => ctx.dll().local.classes.contains_key(&atom).then_some(atom),
         None => ctx.dll().find_class(&key, 0),
@@ -235,8 +235,8 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
     };
     let entry = Class {
-        encoding: ClassEncoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
-        style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
+        encoding: Encoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
+        style, window_extra: class.window_extra(), icon: 0, icon_small: super::winicon::SmallIcon::Absent, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);
     Ok((atom, proc_addr))
@@ -610,6 +610,10 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
     };
     let kind = control.kind.clone();
     let font = control.font;
+    // 見えない親の子だけが受ける ([`hide::change`])。既定の処理は何もしない。
+    if message == hide::WM_SHOWWINDOW {
+        return Ok(Reply::Return(0));
+    }
     let button = matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. });
     if let Kind::RichEdit { .. } = kind {
         return super::richedit::message(ctx, handle, message, wparam, lparam);
@@ -627,9 +631,6 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
     };
     match message {
         WM_SETTEXT => {
-            if matches!(kind, Kind::Edit { in_combo: false, .. }) {
-                return Err(unsupported(API, User32Case::EditSetText));
-            }
             if super::family::shown(ctx.dll(), handle) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
@@ -637,11 +638,15 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
                 Ok(text) => text,
                 Err(reply) => return Ok(reply),
             };
-            ctx.dll_mut().windows.get_mut(&text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = text;
+            let title = super::wintext::title(ctx, &text)?;
+            if let Kind::Edit { multiline, in_combo: false } = kind {
+                return edit::set_text(ctx, handle, multiline, title);
+            }
+            ctx.dll_mut().windows.get_mut(&text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = title;
             Ok(Reply::Return(TRUE))
         }
-        WM_GETTEXT => super::wintext::default_get_text(ctx, text_owner, wparam, lparam),
-        WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, text_owner))),
+        WM_GETTEXT => super::wintext::default_get_text(ctx, Encoding::Ansi, text_owner, wparam, lparam),
+        WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, Encoding::Ansi, text_owner).map(Reply::Return),
         WM_SETFONT => {
             if lparam != 0 && super::family::shown(ctx.dll(), handle) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
@@ -652,8 +657,9 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             if let Kind::ComboBox { .. } = kind {
                 set_font(ctx, text_owner, wparam)?;
             }
-            Ok(Reply::Return(0))
+            Ok(Reply::Return(u32::from(matches!(kind, Kind::Edit { .. }))))
         }
+        edit::EM_GETSEL | edit::EM_GETLIMITTEXT if matches!(kind, Kind::Edit { in_combo: false, .. }) => edit::query(ctx, handle, message),
         WM_GETFONT => Ok(Reply::Return(if kind.takes_font() { font } else { 0 })),
         WM_GETDLGCODE => {
             if lparam != 0 {
@@ -687,6 +693,8 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED if matches!(kind, Kind::TextStatic) => Ok(Reply::Return(0)),
         // RICHEDIT だけのメッセージは Edit では何もせず 0 (Windows 実機 guest/dlgowner.golden の edit.exlimit・edit.background)。
         super::richedit::EM_EXLIMITTEXT | EM_SETBKGNDCOLOR if matches!(kind, Kind::Edit { .. }) => Ok(Reply::Return(0)),
+        // 壊す子 (Windows 実機 guest/editchild.golden の destroy.edit・guest/bootdlg.golden の click: 最後のエラーを変えない)。
+        super::api::WM_UAHDESTROYWINDOW if matches!(kind, Kind::Edit { .. } | Kind::PushButton { .. } | Kind::CheckBox { .. }) => Ok(Reply::Return(0)),
         combo::CB_ADDSTRING | combo::CB_GETCOUNT | combo::CB_GETCURSEL | combo::CB_GETLBTEXT | combo::CB_GETLBTEXTLEN | combo::CB_SETCURSEL if matches!(kind, Kind::ComboBox { .. }) => {
             combo::message(ctx, handle, message, wparam, lparam)
         }
@@ -703,6 +711,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
 
 mod created;
 pub(super) mod button;
+pub(super) mod edit;
 pub(super) mod child;
 pub(super) mod combo;
 pub(super) mod hide;
@@ -712,7 +721,7 @@ pub(super) mod paint;
 pub(super) mod order;
 mod own;
 pub use self::own::OwnControl;
-pub(super) use self::own::{own_control, own_dialog, send_dialog};
+pub(super) use self::own::{any_control, own_control, own_dialog, send_dialog};
 pub(super) mod remove;
 mod owned;
 pub(super) use self::owned::edits_text;

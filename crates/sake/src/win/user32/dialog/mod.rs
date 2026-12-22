@@ -23,7 +23,8 @@ pub(super) mod modal;
 mod show;
 mod units;
 pub use self::units::{centered, to_pixels};
-use self::units::{ansi, font_height};
+use crate::win::kernel32::codepage::ansi;
+use self::units::font_height;
 pub(super) mod message;
 pub(super) mod own_class;
 pub(super) mod owner;
@@ -35,6 +36,7 @@ mod proofs;
 use crate::end::End;
 use crate::pe::Key;
 use crate::run::CodePage;
+use crate::text::Wide;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::User32Case;
@@ -255,8 +257,8 @@ pub(in crate::win::user32) struct Shape {
     pub(in crate::win::user32) window: Rect,
     /// クライアントの長方形 (画面の座標)。
     pub(in crate::win::user32) client: Rect,
-    /// 題名 (ANSI のバイト列)。
-    pub(in crate::win::user32) text: Vec<u8>,
+    /// 題名。
+    pub(in crate::win::user32) text: Wide,
     /// 家族の中の位置。
     pub(in crate::win::user32) family: Family,
     /// 手続きの持ち主。
@@ -307,7 +309,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         shutdown_reason: false,
         props: Vec::new(),
         menu: None,
-        big_icon: 0,
+        icons: super::winicon::WindowIcons::NONE,
         system_menu: None,
         family: shape.family,
         children: Vec::new(),
@@ -443,8 +445,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         return Err(unsupported(API, User32Case::DialogWithoutFont));
     };
     let code_page = ctx.core().code_page;
-    let face = ansi(code_page, &font.face).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
-    let title = ansi(code_page, &template.title).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
+    let face = ansi(&font.face, code_page).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
     let handle = super::needs::dialog_font(ctx, font_height(font.points), u32::from(font.weight.unwrap_or(400)), shell_face(style, &face, code_page))?;
     let (across, down) = super::needs::base_units(ctx, handle).map_err(|error| unsupported(API, font_case(error)))?;
     let units = (across, down);
@@ -453,7 +454,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let (frame_style, frame_ex) = if upper & !super::frame::WS_CLIPSIBLINGS == MENU_POPUP {
         (upper, super::frame::WS_EX_WINDOWEDGE)
     } else {
-        let frame = super::frame::placement(upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()])?;
+        let frame = super::frame::placement(API, upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()])?;
         (frame.style, frame.ex_style)
     };
     let insets = super::frame::insets(API, frame_style, frame_ex, false)?;
@@ -475,7 +476,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let ex_style = frame_ex | WS_EX_CONTROLPARENT | if style & DS_MODALFRAME != 0 { WS_EX_DLGMODALFRAME } else { 0 };
     let modal = Modal { font: handle.0, units, def_id: 0, focus: None, ended: None, param, owner };
     let shape = Shape {
-        class: SystemClass::Dialog, style: frame_style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: title,
+        class: SystemClass::Dialog, style: frame_style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: Wide::new(template.title.clone()),
         family: owner.map_or(Family::Top, |owner| Family::Owned { owner }), role: Role::Dialog(modal),
     };
     let hwnd = insert(ctx, instance, shape)?;
@@ -501,7 +502,6 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
 fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template) -> Result<(), End> {
     const API: &str = "DialogBoxParamA";
     let comctl32 = super::needs::comctl32_loaded(ctx);
-    let code_page = ctx.core().code_page;
     let (instance, origin) = ctx.dll().window(hwnd.0).map(|window| (window.instance, (window.client.left, window.client.top))).ok_or(state("ダイアログが無い"))?;
     let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
     let (units, font) = (modal.units, modal.font);
@@ -510,7 +510,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             return Err(unsupported(API, User32Case::ControlCreationData));
         }
         let text = match &item.text {
-            Name::Text(units) => ansi(code_page, units).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?,
+            Name::Text(units) => Wide::new(units.clone()),
             Name::Id(_) => return Err(unsupported(API, User32Case::ControlTextResourceId)),
         };
         let plan = control::plan(&item.class, item.style, item.ex_style, text.is_empty(), comctl32).map_err(|case| unsupported(API, case))?;
@@ -532,7 +532,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let prepares = kind.prepares(item.style);
         let combo = matches!(kind, Kind::ComboBox { .. });
         let control_font = if kind.takes_font() { font } else { 0 };
-        let (own_text, edit_text) = if combo { (Vec::new(), text) } else { (text, Vec::new()) };
+        let (own_text, edit_text) = if combo { (Wide::default(), text) } else { (text, Wide::default()) };
         let shape = Shape {
             class: plan.class, style: plan.style, ex_style, window, client, text: own_text,
             family: Family::Child { parent: hwnd, id: item.id }, role: Role::Control(Control::new(kind, control_font)),

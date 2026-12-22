@@ -187,3 +187,17 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"WSAStartup\"", "name = \"WSAStartupEx\"", 1)),
     ],
 };
+
+/// 関数の表のファイル `text` にある、DLL `dll` の関数の名前 (`api!(<dll>, "名前"` の名前) と行。
+pub(crate) fn table_names<'a>(text: &'a str, dll: &str) -> Vec<(usize, &'a str)> {
+    let head = format!("api!({dll}, \"");
+    let mut names = Vec::new();
+    for (at, line) in text.lines().enumerate() {
+        if let Some(rest) = line.trim_start().strip_prefix(&head)
+            && let Some((name, _)) = rest.split_once('"')
+        {
+            names.push((at.saturating_add(1), name));
+        }
+    }
+    names
+}

@@ -1,5 +1,5 @@
-//! 速い経路: ブロックの中で、ゲストのメモリの 1・2・4 バイトのアクセスと、SSE の 8・16 バイトのアクセスを表
-//! (kome の `SoftTlb`) で引き、当たれば `env.guest` (記憶 1) の領域を直に読み書きする (8・16 バイトの読み出しは
+//! 速い経路: ブロックの中で、ゲストのメモリの 1・2・4 バイトのアクセスと、SSE と x87 の 8・10・16 バイトのアクセスを表
+//! (kome の `SoftTlb`) で引き、当たれば `env.guest` (記憶 1) の領域を直に読み書きする (8・10・16 バイトの読み出しは
 //! 受け渡しの領域 [`abi::SCRATCH`] へ写す)。外れたら、呼び手が続けて書く遅い経路 (メモリの import) を通る。
 //!
 //! 生成する形 (`addr` は番地の局所変数、`entry` は作業用の局所変数):
@@ -55,10 +55,17 @@ pub(crate) enum Access {
     Load(Width),
     /// 局所変数 `value` の下位 `width` を書く。
     Store(Width, u32),
-    /// 8・16 バイトを読み、受け渡しの領域へ写す (値は積まない)。
+    /// 8・10・16 バイトを読み、受け渡しの領域へ写す (値は積まない)。
     LoadWide(Span),
     /// 値の局所変数 `wide` (下位から、大きさの分だけ) を書く。
     StoreWide(Span, Wide),
+    /// x87 の 80 ビットの値 (仮数の i64、符号と指数の i32 の局所変数) の 10 バイトを書く。
+    StoreTen {
+        /// 仮数の局所変数。
+        significand: u32,
+        /// 符号と指数の局所変数 (下位 16 ビット)。
+        exponent: u32,
+    },
 }
 
 /// 広い書き込みの値の局所変数。
@@ -73,11 +80,12 @@ pub(crate) enum Wide {
 impl Access {
     /// # 契約
     /// - 後: アクセスのバイト数 @flux
-    #[flux_rs::spec(fn(Self) -> u32{v: v == 1 || v == 2 || v == 4 || v == 8 || v == 16})]
+    #[flux_rs::spec(fn(Self) -> u32{v: v == 1 || v == 2 || v == 4 || v == 8 || v == 10 || v == 16})]
     const fn bytes(self) -> u32 {
         match self {
             Access::Load(width) | Access::Store(width, _) => width.bytes(),
             Access::LoadWide(span) | Access::StoreWide(span, _) => span.bytes(),
+            Access::StoreTen { .. } => Span::Ten.bytes(),
         }
     }
 
@@ -89,7 +97,7 @@ impl Access {
     const fn tag(self) -> u32 {
         match self {
             Access::Load(_) | Access::LoadWide(_) => READ_TAG,
-            Access::Store(..) | Access::StoreWide(..) => WRITE_TAG,
+            Access::Store(..) | Access::StoreWide(..) | Access::StoreTen { .. } => WRITE_TAG,
         }
     }
 }
@@ -198,7 +206,7 @@ pub(crate) fn locate(code: &mut Body, tag: u32, addr: u32, entry: u32, bases: Ba
 pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases) {
     code.push(Instruction::Block(match access {
         Access::Load(_) => BlockType::Result(ValType::I32),
-        Access::Store(..) | Access::LoadWide(_) | Access::StoreWide(..) => BlockType::Empty,
+        Access::Store(..) | Access::LoadWide(_) | Access::StoreWide(..) | Access::StoreTen { .. } => BlockType::Empty,
     }));
     code.push(Instruction::Block(BlockType::Empty));
     let bytes = access.bytes();
@@ -223,15 +231,25 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases
                 Width::W32 => Instruction::I32Store(guest(0, 0)),
             });
         }
-        // 領域の中の番地を作業用の局所変数 (表の項目の番地はもう要らない) に置き、8 バイトずつ受け渡しの領域へ写す。
+        // 領域の中の番地を作業用の局所変数 (表の項目の番地はもう要らない) に置き、8 バイトずつ (10 バイトの
+        // 終わりは 2 バイト) 受け渡しの領域へ写す。
         Access::LoadWide(span) => {
             code.push(Instruction::LocalSet(entry));
             for at in (0..span.bytes()).step_by(8) {
                 code.push(Instruction::I32Const(0));
                 code.push(Instruction::LocalGet(entry));
-                code.push(Instruction::I64Load(guest(at, 0)));
+                code.push(if span.bytes().saturating_sub(at) < 8 { Instruction::I64Load16U(guest(at, 0)) } else { Instruction::I64Load(guest(at, 0)) });
                 code.push(Instruction::I64Store(at_scratch(at)));
             }
+        }
+        Access::StoreTen { significand, exponent } => {
+            code.push(Instruction::LocalSet(entry));
+            code.push(Instruction::LocalGet(entry));
+            code.push(Instruction::LocalGet(significand));
+            code.push(Instruction::I64Store(guest(0, 0)));
+            code.push(Instruction::LocalGet(entry));
+            code.push(Instruction::LocalGet(exponent));
+            code.push(Instruction::I32Store16(guest(8, 0)));
         }
         Access::StoreWide(span, Wide::Lanes(lanes)) => {
             code.push(Instruction::LocalSet(entry));

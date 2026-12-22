@@ -40,7 +40,7 @@ const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 /// - 後: 測った形なら真 @test(sake::guests richedit::the_default_host_matches_windows)
 #[must_use]
 pub(in crate::win::user32) fn removable(user: &User, control: OwnControl) -> bool {
-    super::hide::quiet_child(user, control)
+    super::hide::quiet_child(user, control.hwnd())
         .is_some_and(|window| quiet_removal(matches!(window.life, Life::Alive), window.children.is_empty(), window.ex_style))
 }
 
