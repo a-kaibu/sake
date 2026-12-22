@@ -72,6 +72,14 @@
 - 交わりの判定は二乗の比較 (d² < r²) と読める — 負の半径 -1 で前・奥が交わり扱いになる実機の癖を再現
 - 数 0・フラグ非零も DD_OK。中心は 12 バイト、半径は 4 バイトの配列
 
+## Direct3D 7 — HAL の装置 (guest/d3d7hal.golden、808、2026-12-21、体験版 9ecf)
+
+- HAL・T&L HAL の CreateDevice は、描画先がビデオメモリ (LOCALVIDMEM・NONLOCALVIDMEM のどちらも) なら DD_OK、システムメモリなら DDERR_NO3D。
+  DDSCAPS_3DDEVICE の無い面の DDERR_INVALIDSURFACETYPE と DDERR_NO3D は、出力先に NULL を書く。
+- HAL の装置の GetCaps は列挙 (EnumDevices) の HAL の値に D3DDEVCAPS_HWTRANSFORMANDLIGHT (0x10000) を足したもので、残りの 232 バイトは同じ。
+- 値は画面の装置に依るので、CI の Windows Server 2025 (WARP) との差は scripts/ci/windows-2025/d3d7hal.diff に置く。
+- T&L HAL の GetCaps と、HAL・T&L HAL の装置での描画は測っていない (DdrawCase::HardwareDevice で止める)。
+
 ## Direct3D 7 — ProcessVerticesStrided (2025-12-10 測定、d3d7pvs.golden)
 
 - 第5引数は**源の FVF** — D3DDRAWPRIMITIVESTRIDEDDATA (position・normal・diffuse・specular・texture[8] の {指し先, ストライド} の 96 バイト) のどの配列を読むかを決める
@@ -173,14 +181,6 @@
   BOTHSRCALPHA (12)・BOTHINVSRCALPHA (13) を src に据えると dst の因子は据えた値に関わらず連動する。
   **因子の ONE は 256 として掛かり正確に素通しする** — アルファの計算から来る 255 は最下位ビットを
   落とすが、ONE では落ちない (satdst で決定的に区別できた)。14 は未測定
-
-## Direct3D 7 — HAL の装置 (guest/d3d7hal.golden、808、2026-12-21、体験版 9ecf)
-
-- HAL・T&L HAL の CreateDevice は、描画先がビデオメモリ (LOCALVIDMEM・NONLOCALVIDMEM のどちらも) なら DD_OK、システムメモリなら DDERR_NO3D。
-  DDSCAPS_3DDEVICE の無い面の DDERR_INVALIDSURFACETYPE と DDERR_NO3D は、出力先に NULL を書く。
-- HAL の装置の GetCaps は列挙 (EnumDevices) の HAL の値に D3DDEVCAPS_HWTRANSFORMANDLIGHT (0x10000) を足したもので、残りの 232 バイトは同じ。
-- 値は画面の装置に依るので、CI の Windows Server 2025 (WARP) との差は scripts/ci/windows-2025/d3d7hal.diff に置く。
-- T&L HAL の GetCaps と、HAL・T&L HAL の装置での描画は測っていない (DdrawCase::HardwareDevice で止める)。
 
 ## DirectDraw 7 — 照会 (2025-12-11 測定、ddcaps.golden)
 
