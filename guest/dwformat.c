@@ -71,13 +71,14 @@ static void put_wide(const WCHAR *text, DWORD count) {
 /* 名前の写し (方法の番号 slot、長さは slot の一つ前)。 */
 static void names(const char *name, int slot) {
     static const int DELTAS[] = {-1, 0, 1, 2, 5};
+    static const DWORD EDGES[] = {0, 0x7fffffffu, 0x80000000u, 0xffffffffu};
     WCHAR buffer[16];
     DWORD count = SLOT(format, slot - 1, GETFN)(format);
     DWORD i;
     DWORD k;
     line(name, count);
-    for (i = 0; i <= COUNT(DELTAS); i++) {
-        DWORD size = i == COUNT(DELTAS) ? 0 : (DWORD)((int)count + DELTAS[i]);
+    for (i = 0; i < COUNT(DELTAS) + COUNT(EDGES); i++) {
+        DWORD size = i < COUNT(DELTAS) ? (DWORD)((int)count + DELTAS[i]) : EDGES[i - COUNT(DELTAS)];
         for (k = 0; k < COUNT(buffer); k++) {
             buffer[k] = 0x5555;
         }

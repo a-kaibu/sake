@@ -120,8 +120,7 @@ static inline void query_all(void *object, const Named *names, DWORD count) {
     }
 }
 
-/* 例外: 番号と、触れた番地が 0x10000 より下か。 */
-static Registration guard_frame;
+/* 例外の番号。登録はスタックの上に無ければ Windows が使わない。 */
 static DWORD raised;
 
 static inline int __cdecl on_raise(ExceptionRecord *record, Registration *frame, Context *context, void *dispatcher) {
@@ -137,9 +136,10 @@ static inline int __cdecl on_raise(ExceptionRecord *record, Registration *frame,
 
 /* `body` を呼ぶ。例外で抜け出したなら番号を書いて 1。 */
 static inline DWORD guarded(const char *name, void (*body)(void)) {
+    Registration frame;
     DWORD escaped;
     raised = 0;
-    escaped = attempt(&guard_frame, on_raise, body);
+    escaped = attempt(&frame, on_raise, body);
     if (escaped != 0) {
         put(name);
         put(" raised=");
