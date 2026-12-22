@@ -189,17 +189,26 @@ class StageTest(unittest.TestCase):
             paths = [os.path.join(root, name) for name in ("trials.tsv", "scenes", "out", "stages.tsv")]
             os.makedirs(os.path.join(paths[1], "abc"))
             os.makedirs(os.path.join(paths[2], "abc"))
+            report = self.REPORTS.get(level, level)
             for path, text in (
                 (paths[0], "abc\t932\t100\tTest\t2006\tgame.exe\tsha256:00\t50\t1280x720\tテスト\n"),
                 (os.path.join(paths[1], "abc", "plan.txt"), PLAN),
-                (os.path.join(paths[2], "abc", "report.txt"), self.REPORTS[level]),
+                (os.path.join(paths[2], "abc", "report.txt"), report),
                 (paths[3], ledger),
             ):
-                with open(path, "w", encoding="utf-8") as file:
-                    file.write(text)
+                if text is not None:
+                    with open(path, "w", encoding="utf-8") as file:
+                        file.write(text)
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 code = stages.main(["check", *paths, *update])
             return code, stages.read_ledger(paths[3])
+
+    def test_missing_or_truncated_reports_are_not_measurements(self):
+        for report in (None, "", "arrive title 9\n", "waiting arrive menu\n"):
+            with self.subTest(report=report):
+                self.assertEqual(self.run_check("abc\tnone\n", report), (1, {"abc": "none"}))
+                self.assertEqual(self.run_check("abc\ttitle\n", report, "--update"), (1, {"abc": "title"}))
+        self.assertEqual(self.run_check("abc\tnone\n", "waiting arrive menu\nexited\n"), (0, {"abc": "none"}))
 
     def test_only_a_step_back_fails(self):
         for ledger, level, code in [("abc\ttitle\n", "title", 0), ("abc\tnone\n", "title", 0), ("abc\tnone\n", "none", 0), ("abc\ttitle\n", "none", 1), ("", "title", 1), ("abc\tnone\nold\tnone\n", "none", 1)]:

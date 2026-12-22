@@ -61,13 +61,27 @@ def verdict(want, got):
 def check(trials_path, scenes, outputs, ledger_path, update):
     trials = [trial for trial in trial_bench.read_trials(trials_path) if not trial_scenes.excluded(os.path.join(scenes, trial["sha"]))]
     reports, levels = {}, {}
+    incomplete = []
     for trial in trials:
         sha = trial["sha"]
         try:
             reports[sha] = trial_scenes.read(os.path.join(outputs, sha, "report.txt"))
         except FileNotFoundError:
-            reports[sha] = "報告が無い (sake が台本を動かし終えなかった)"
+            incomplete.append(sha)
+            continue
+        lines = reports[sha].splitlines()
+        # shots.rs は台本の状態と実行の終わり方を最後に必ず書く。
+        # 報告が途切れたときは、題名の画面に着いたかどうかを測れていない。
+        complete = (len(lines) >= 2
+                    and (lines[-2] == "done" or lines[-2].startswith(("late ", "waiting ")))
+                    and (lines[-1] == "exited" or re.fullmatch(r"stopped .+ \([0-9]+ 命令\)", lines[-1])))
+        if not complete:
+            incomplete.append(sha)
+            continue
         levels[sha] = reached(trial_scenes.parse(trial_scenes.read(os.path.join(scenes, sha, "plan.txt"))), reports[sha])
+    if incomplete:
+        print(f"FAIL      測定の報告が無いか途中で終わった: {' '.join(incomplete)}", file=sys.stderr)
+        return 1
     if update:
         write_ledger(ledger_path, levels)
     ledger = read_ledger(ledger_path)
