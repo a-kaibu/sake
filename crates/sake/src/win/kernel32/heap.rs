@@ -429,20 +429,7 @@ fn free_in(ctx: &mut Ctx<'_, '_, Kernel32>, which: Which, start: u32) -> Result<
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> bool)]
 pub(in crate::win) fn free_bytes(ctx: &mut Ctx<'_, '_, Kernel32>, start: u32) -> bool {
-    free_process_block(ctx.dll_mut(), start)
-}
-
-/// プロセスのヒープの使っているブロック `start` を、呼び出しの文脈なしに解放する (スレッドの終わりの後始末)。
-///
-/// # 契約
-/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
-/// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
-/// - 変える: kernel32
-///
-/// 篩型で絞らない: 番地はどの値でも (ブロックでなければ何もしない)
-#[flux_rs::spec(fn(&mut Kernel32, u32) -> bool)]
-pub(in crate::win) fn free_process_block(kernel32: &mut Kernel32, start: u32) -> bool {
-    kernel32.heaps.process.free(start)
+    ctx.dll_mut().heaps.process.free(start)
 }
 
 /// ヒープ `which` の使っているブロックを `size` バイトに伸縮する。容量が足りるか後ろが空いていればその場で、他は
@@ -811,6 +798,19 @@ const fn information_step(kind: HeapClass, info: u32, length: u32) -> Step {
 #[flux_rs::sig(fn(u32) -> Option<WinError>)]
 const fn compatibility_answer(value: u32) -> Option<WinError> {
     if value == LOW_FRAGMENTATION { None } else { Some(WinError::GEN_FAILURE) }
+}
+
+/// プロセスのヒープの使っているブロック `start` を、呼び出しの文脈なしに解放する (スレッドの終わりの後始末)。
+///
+/// # 契約
+/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
+/// - 後: ブロックを空いた範囲に戻して `true` @test(the_heap_scenario_translated_matches_windows)
+/// - 変える: kernel32
+///
+/// 篩型で絞らない: 番地はどの値でも (ブロックでなければ何もしない)
+#[flux_rs::spec(fn(&mut Kernel32, u32) -> bool)]
+pub(in crate::win) fn free_process_block(kernel32: &mut Kernel32, start: u32) -> bool {
+    kernel32.heaps.process.free(start)
 }
 
 #[cfg(kani)]
