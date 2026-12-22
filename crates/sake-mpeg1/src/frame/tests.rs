@@ -1,8 +1,36 @@
-use super::{NEUTRAL, Size, by_value, chroma, clamped, light, value_of};
+use proptest::prelude::*;
+
+use super::{Frame, Plane, Size, colored, scaled};
 
 /// Y・Cb・Cr から B・G・R・0。
 fn color(y: u8, blue: u8, red: u8) -> [u8; 4] {
-    clamped(light(y).wrapping_add(chroma(blue, red)))
+    let mut out = [[1; 4]];
+    colored(&[y], &[blue], &[red], &mut out);
+    let [pixel] = out;
+    pixel
+}
+
+/// 三つの成分を 10 ビットずつ一つの語に詰めて足す、Windows の復号器の式そのままの色。
+fn packed(y: u8, blue: u8, red: u8) -> [u8; 4] {
+    let part = |value: u8, zero: i32, scale: i32| (i32::from(value).wrapping_sub(zero).wrapping_mul(scale) >> 8) & 0x3ff;
+    let pack = |red: i32, green: i32, blue: i32| red | green << 10 | blue << 20;
+    let light = part(y, 16, 298);
+    let sum = pack(light, light, light).wrapping_add(pack(0, part(blue, 128, -100), part(blue, 128, 516))).wrapping_add(pack(part(red, 128, 409), part(red, 128, -209), 0));
+    let field = |left: u32| (sum.wrapping_shl(left) >> 22).clamp(0, 255);
+    (field(2) | field(12) << 8 | field(22) << 16).to_le_bytes()
+}
+
+/// 16 ビットの中の掛け算は、使う五つの係数で、どの値でも広い整数で掛けて切り捨てたものと同じ。
+#[test]
+fn scaling_in_sixteen_bits_is_exact() {
+    for (zero, whole, part) in [(16_i16, 1_i16, 42_i16), (128, 1, 153), (128, 2, 4), (128, 0, -100), (128, 0, -209)] {
+        for value in 0..=255_u8 {
+            let product = i32::from(i16::from(value) - zero) * i32::from(part);
+            assert!(i16::try_from(product).is_ok(), "({value} - {zero}) × {part}");
+            let exact = (i32::from(i16::from(value) - zero) * (i32::from(whole) * 256 + i32::from(part))) >> 8;
+            assert_eq!(i32::from(scaled(value, zero, whole, part)), exact, "({value} - {zero}) × ({whole} + {part} / 256)");
+        }
+    }
 }
 
 #[test]
@@ -24,6 +52,7 @@ fn colors_carry_between_the_packed_fields() {
             for red in (0..=255_u8).step_by(5) {
                 let part = |value: u8, zero: i32, scale: i32| ((i32::from(value) - zero) * scale) >> 8;
                 let light = part(y, 16, 298);
+                assert_eq!(color(y, blue, red), packed(y, blue, red), "({y}, {blue}, {red})");
                 let [b, g, r, zero] = color(y, blue, red).map(i32::from);
                 assert_eq!((r, zero), (clamp(light + part(red, 128, 409)), 0));
                 for (value, plain) in [(b, light + part(blue, 128, 516)), (g, light + part(blue, 128, -100) + part(red, 128, -209))] {
@@ -38,15 +67,32 @@ fn colors_carry_between_the_packed_fields() {
     assert_eq!((color(16, 128, 128), color(235, 128, 128)), ([0; 4], [254, 254, 254, 0]));
 }
 
-/// 色差の分は Cb だけの分と Cr だけの分の和に分かれ (色の無い値の分は 0)、表はその分をバイトの値ごとに持つ。
-#[test]
-fn the_tables_give_the_same_pixels() {
-    assert_eq!(chroma(NEUTRAL, NEUTRAL), 0);
-    let (lights, blues, reds) = (by_value(light), by_value(|blue| chroma(blue, NEUTRAL)), by_value(|red| chroma(NEUTRAL, red)));
-    for blue in 0..=255_u8 {
-        assert_eq!(value_of(&lights, blue), light(blue));
-        for red in 0..=255_u8 {
-            assert_eq!(value_of(&blues, blue).wrapping_add(value_of(&reds, red)), chroma(blue, red), "({blue}, {red})");
-        }
+proptest! {
+    /// どの列から始めてどの長さに切った行も、絵の全体を一画素ずつ定義どおりに計算したものの同じ所で、絵の外は書かない。
+    #[test]
+    fn rows_are_cut_from_the_whole_picture(width in 1u32..70, height in 1u32..20, seed in any::<u32>(), row in 0usize..22, left in 0usize..75, len in 0usize..80) {
+        let size = Size::of(width, height).unwrap();
+        let mut state = seed | 1;
+        let mut noisy = |plane: &mut Plane| plane.pixels.iter_mut().for_each(|pixel| {
+            state = state.wrapping_mul(0x0019_660D).wrapping_add(0x3C6E_F35F);
+            [*pixel, ..] = (state >> 16).to_le_bytes();
+        });
+        let mut frame = Frame::blank(size);
+        noisy(&mut frame.y);
+        noisy(&mut frame.blue);
+        noisy(&mut frame.red);
+        let (width, height) = (usize::from(size.width()), usize::from(size.height()));
+        let pixel = |x: usize, y: usize| {
+            let part = |plane: &Plane, x: usize, y: usize| plane.row(x, y).unwrap()[0];
+            packed(part(&frame.y, x, y), part(&frame.blue, x / 2, y / 2), part(&frame.red, x / 2, y / 2))
+        };
+        let expected: Vec<u8> = (left..).take(len).flat_map(|x| if x < width && row < height { pixel(x, row) } else { [0xA5; 4] }).collect();
+        let mut out = vec![0xA5; expected.len()];
+        frame.bgrx_row(row, left, &mut out);
+        prop_assert_eq!(out, expected);
+        let mut whole = vec![1; 3];
+        frame.bgrx(&mut whole);
+        let expected: Vec<u8> = (0..height).flat_map(|y| (0..width).map(move |x| (x, y))).flat_map(|(x, y)| pixel(x, y)).collect();
+        prop_assert_eq!(whole, expected);
     }
 }

@@ -1,11 +1,12 @@
 //! gdi32 の関数の表と、オブジェクトの関数 (DC、DIB セクション、ブラシ、選択、削除、色表)。
 //! 描画の関数は [`super::draw`]。
 
+use crate::win::gdi32::colorref::ColorRef;
 use crate::win::cases::Gdi32Case;
 use kome::Resource;
 
 use super::blend::{gdi_alpha_blend, gdi_transparent_blt};
-use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, get_clip_rgn, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
+use super::draw::{bit_blt, mask_blt, plg_blt, gradient_fill, stretch_blt, stretch_di_bits, set_di_bits_to_device, line_to, rectangle, ellipse, round_rect, arc, arc_to, chord, pie, polygon, polyline, poly_bezier, poly_bezier_to, poly_polygon, polyline_to, gdi_flush, get_pixel, get_clip_box, get_clip_rgn, get_window_org_ex, ext_select_clip_rgn, fill_rgn, pt_visible, rect_visible, offset_clip_rgn, exclude_clip_rect, paint_rgn, invert_rgn, frame_rgn, intersect_clip_rect, pat_blt, select_clip_rgn, set_pixel, set_viewport_org_ex, set_window_org_ex};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw};
 use crate::win::pixels::Masks;
 use super::{Bitmap, Brush, DcState, Dib, Hgdi, Life, Object, Surface};
@@ -19,7 +20,7 @@ use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
 /// 実装している gdi32 の関数。
-pub static APIS: [Api; 52] = [
+pub static APIS: [Api; 53] = [
     api!(Gdi32, "CreateCompatibleDC", create_compatible_dc),
     api!(Gdi32, "DeleteDC", delete_dc),
     api!(Gdi32, "CreateDIBSection", create_dib_section),
@@ -56,6 +57,7 @@ pub static APIS: [Api; 52] = [
     api!(Gdi32, "GetPixel", get_pixel),
     api!(Gdi32, "GetClipBox", get_clip_box),
     api!(Gdi32, "SetViewportOrgEx", set_viewport_org_ex),
+    api!(Gdi32, "GetWindowOrgEx", get_window_org_ex),
     api!(Gdi32, "SetWindowOrgEx", set_window_org_ex),
     api!(Gdi32, "IntersectClipRect", intersect_clip_rect),
     api!(Gdi32, "PtVisible", pt_visible),
@@ -114,7 +116,7 @@ fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す)、消した表示の装置の DC (測っていない) なら `End`
+/// - 拒む: DC でないか、ウィンドウの DC (ReleaseDC・EndPaint で返す)なら `End`
 /// - 後: CreateDCA の表示の装置の DC は、作ったままなら消して TRUE、ReleaseDC の後なら残して FALSE (最後のエラーは変えない) @test(sake::guests createdc::the_default_host_matches_windows)。他は選んでいたビットマップを放し、DC を消して TRUE
 /// - 変える: ctx
 /// - 失敗: 何も変えない
@@ -123,7 +125,6 @@ fn create_compatible_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Rep
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn delete_dc(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
     match ctx.dll().display(Hgdi(dc)).map(super::display::delete_answer) {
-        Some(super::display::Delete::Unmeasured) => return Err(unsupported("DeleteDC", Gdi32Case::DeletedDisplayDc)),
         Some(super::display::Delete::Refuse) => return Ok(Reply::Return(0)),
         Some(super::display::Delete::Remove) => {
             ctx.dll_mut().delete_display(Hgdi(dc));
@@ -491,7 +492,7 @@ pub(in crate::win) fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,
 }
 
 /// # 契約
-/// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: その色の単色のブラシを作り、ハンドルを返す
 /// - 変える: ctx
 /// - 失敗: 何も変えない
@@ -499,11 +500,11 @@ pub(in crate::win) fn delete_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn create_solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, (color,): (u32,)) -> Result<Reply, End> {
-    solid_brush(ctx, "CreateSolidBrush", color)
+    solid_brush(ctx, color)
 }
 
 /// # 契約
-/// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: 網かけのブラシを作りハンドルを返す。負の形は NULL、6 も作れる (guest/gdihatch.golden)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
@@ -511,12 +512,10 @@ fn create_solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, (color,): (u32,)) -> Result<Re
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn create_hatch_brush(ctx: &mut Ctx<'_, '_, Gdi>, (style, color): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "CreateHatchBrush";
     if style.cast_signed() < 0 {
         return Ok(Reply::Return(0));
     }
-    let color = Rgb::from_colorref(color).ok_or(unsupported(API, Gdi32Case::PaletteColor))?;
-    let handle = ctx.dll_mut().insert(Object::Brush(Brush::Hatch(color, style))).ok_or(End::Limit(Resource::Objects))?;
+    let handle = ctx.dll_mut().insert(Object::Brush(Brush::Hatch(ColorRef(color), style))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 
@@ -605,16 +604,15 @@ fn create_dib_pattern_brush_pt(ctx: &mut Ctx<'_, '_, Gdi>, (packed, usage): (u32
 /// COLORREF の色の単色のブラシを作る。
 ///
 /// # 契約
-/// - 拒む: PALETTEINDEX・PALETTERGB の色なら `End`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 拒む: オブジェクトが尽きれば `Limit(Objects)`
 /// - 後: その色の単色のブラシを作り、ハンドルを返す @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32) -> Result<Reply, End>)]
-pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, color: u32) -> Result<Reply, End> {
-    let color = Rgb::from_colorref(color).ok_or(unsupported(api, Gdi32Case::PaletteColor))?;
-    let handle = ctx.dll_mut().insert(Object::Brush(Brush::Solid(color))).ok_or(End::Limit(Resource::Objects))?;
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<Reply, End>)]
+pub(super) fn solid_brush(ctx: &mut Ctx<'_, '_, Gdi>, color: u32) -> Result<Reply, End> {
+    let handle = ctx.dll_mut().insert(Object::Brush(Brush::Solid(ColorRef(color)))).ok_or(End::Limit(Resource::Objects))?;
     Ok(Reply::Return(handle.0))
 }
 

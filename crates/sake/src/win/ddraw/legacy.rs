@@ -5,11 +5,13 @@
 //! 読むときは後ろに 0 を足し、書くときは先頭を切り出す。
 
 use crate::win::cases::DdrawCase;
-use super::api::{DD_OK, E_INVALIDARG, device, device_mut, lend, new_object, read_in, read_word, retain, write_out};
-use super::query::{DescForm, NOW_RATE, enum_modes_as, mode_desc};
+use super::api::{DD_OK, E_INVALIDARG, device, lend, read_in, read_word, retain, write_out};
+use super::life::{Version, alone, maker, older_face};
+use super::modes::enum_modes_as;
+use super::query::{DescForm, NOW_RATE, mode_desc};
 use super::desc::{Layout, SurfaceDesc};
 use super::faces::Faces;
-use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
+use super::vtables::{IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
 use super::{Device, Kind};
 
 /// IDirectDraw4 の IID。
@@ -45,33 +47,15 @@ const IID_V7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x
 #[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<u32, End>)]
 fn legacy_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<u32, End> {
     match ctx.dll().objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::Legacy { device } | Kind::LegacyVersioned { device, .. }) => Ok(*device),
-        Some(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
-        None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
-    }
-}
-
-/// 版のある古いインターフェイス (v2・v4) から本体を引く。
-///
-/// # 契約
-/// - 拒む: 版のある古いインターフェイスでなければ `End`
-/// - 後: 本体の番地
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Ddraw>, &str, u32) -> Result<(u32, u8), End>)]
-fn versioned_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> Result<(u32, u8), End> {
-    match ctx.dll().objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::LegacyVersioned { device, version }) => Ok((*device, *version)),
+        Some(Kind::LegacyVersioned { device, .. }) => Ok(*device),
         Some(_) => Err(unsupported(api, DdrawCase::OtherDirectDrawKind)),
         None => Err(unsupported(api, DdrawCase::NotDirectDrawObject)),
     }
 }
 
 /// # 契約
-/// - 拒む: 既定以外の表示装置、集約、書けない出力先なら `End`。場所が尽きれば `Limit`
-/// - 後: 新しい DirectDraw 本体と古いインターフェイスを作り、古い方の番地を書いて DD_OK @test(sake::guests ddlegacy::the_default_host_matches_windows)
+/// - 拒む: DDCREATE_HARDWAREONLY・DDCREATE_EMULATIONONLY と読めない GUID、集約、書けない出力先なら `End`。場所が尽きれば `Limit`
+/// - 後: 新しい DirectDraw 本体と古いインターフェイスを作り、古い方の番地を書いて DD_OK。参照機に無い装置の GUID なら番地に NULL を書いて DDERR_INVALIDDIRECTDRAWGUID @test(sake::guests ddlegacy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 本体かインターフェイスを作った後で書けずに止まる
 /// - 順序: 本体を作ってからインターフェイスを作り、番地を書く
@@ -80,15 +64,15 @@ fn versioned_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32) -> R
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn direct_draw_create(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, outer): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreate";
-    if driver != 0 {
-        return Err(unsupported(API, DdrawCase::OtherDisplayDevice));
-    }
     if outer != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));
     }
-    let device = new_object(ctx, &IDIRECTDRAW7, Kind::Device(Device::default()))?;
-    let legacy = new_object(ctx, &IDIRECTDRAW, Kind::Legacy { device })?;
-    device_mut(ctx.dll_mut(), API, device)?.legacy = Some(legacy);
+    if !super::drivers::is_display(ctx, API, driver)? {
+        write_out(ctx, API, out, &[0; 4])?;
+        return Ok(Reply::Return(super::api::DDERR_INVALIDDIRECTDRAWGUID));
+    }
+    let device = alone(ctx, &IDIRECTDRAW7, Kind::Device(Device::default()))?;
+    let legacy = older_face(ctx, API, device, Version::First)?;
     // 実機: v7 のインターフェイスは QueryInterface で初めて外に出て、そのときの参照は 1。
     // 解放すると 0 に戻る (ddlegacy.golden の qi-v7-rel) — 本体の参照は内部のものとして数えない。
     if let Some(object) = ctx.dll_mut().objects.get_mut(&device) {
@@ -151,12 +135,10 @@ delegate!(initialize_legacy, super::query::initialize_dd, "IDirectDraw::Initiali
 delegate!(restore_display_mode_legacy, super::query::restore_display_mode, "IDirectDraw::RestoreDisplayMode", (this));
 delegate!(set_cooperative_level_legacy, super::api::set_cooperative_level, "IDirectDraw::SetCooperativeLevel", (this, a1, a2));
 delegate!(wait_for_vertical_blank_legacy, super::surface::wait_for_vertical_blank, "IDirectDraw::WaitForVerticalBlank", (this, a1, a2));
-delegate!(create_clipper_legacy, super::api::create_clipper, "IDirectDraw::CreateClipper", (this, a1, a2, a3));
 delegate!(get_display_mode4, super::query::get_display_mode, "IDirectDraw4::GetDisplayMode", (this, a1));
 delegate!(set_display_mode4, super::query::set_display_mode, "IDirectDraw4::SetDisplayMode", (this, a1, a2, a3, a4, a5));
-delegate!(create_palette_legacy, super::api::create_palette, "IDirectDraw::CreatePalette", (this, a1, a2, a3, a4));
 delegate!(enum_surfaces_legacy, super::query::enum_surfaces, "IDirectDraw::EnumSurfaces", (this, a1, a2, a3, a4));
-delegate!(enum_display_modes4, super::query::enum_display_modes, "IDirectDraw4::EnumDisplayModes", (this, a1, a2, a3, a4));
+delegate!(enum_display_modes4, super::modes::enum_modes_second, "IDirectDraw4::EnumDisplayModes", (this, a1, a2, a3, a4));
 
 /// # 契約
 /// - 拒む: 古いインターフェイスでなければ `End`
@@ -213,7 +195,7 @@ pub(super) fn enum_display_modes_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, fla
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn create_surface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw::CreateSurface";
-    let device_addr = legacy_device(ctx, API, this)?;
+    let maker = maker(ctx.dll(), API, this)?;
     if outer != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));
     }
@@ -226,7 +208,7 @@ pub(super) fn create_surface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, o
     let mut wide = small;
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
     let parsed = SurfaceDesc::read(&wide)?;
-    super::api::create_surface_inner(ctx, API, device_addr, &parsed, out, (&IDIRECTDRAWSURFACE1, Faces::First))
+    super::api::create_surface_inner(ctx, API, maker, &parsed, out, (&IDIRECTDRAWSURFACE1, Faces::First))
 }
 
 /// v1 の面かどうか — オブジェクトの kind を確かめるだけで、面の中身は同じ。
@@ -343,7 +325,7 @@ pub(super) fn blt1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flag
 }
 
 /// # 契約
-/// - 拒む: 版のある古いインターフェイスでない、読めない IID か書けない出力先なら `End`
+/// - 拒む: 古いインターフェイスでない、読めない IID か書けない出力先なら `End`
 /// - 後: 出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、
 ///   他の版なら新しいインターフェイスを作り、未知なら E_NOINTERFACE @test(sake::guests ddver::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -353,7 +335,7 @@ pub(super) fn blt1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flag
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn query_interface_versioned(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw4::QueryInterface";
-    let (device, version) = versioned_device(ctx, API, this)?;
+    let device = legacy_device(ctx, API, this)?;
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
@@ -364,28 +346,12 @@ pub(super) fn query_interface_versioned(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid
         retain(ctx, API, device)?;
         device
     } else if wanted == IID_V4 {
-        // 実機: 同じ版なら同じポインタを参照を増やして返す (ddver.golden の dd4-same)。
-        if version == 4 {
-            retain(ctx, API, this)?;
-            this
-        } else {
-            new_object(ctx, &super::vtables::IDIRECTDRAW4, Kind::LegacyVersioned { device, version: 4 })?
-        }
+        // 実機: 同じ版は一つだけで、同じポインタを参照を増やして返す (ddver.golden の dd4-same、ddhold.golden の *.same)。
+        older_face(ctx, API, device, Version::Fourth)?
     } else if wanted == IID_V2 {
-        if version == 2 {
-            retain(ctx, API, this)?;
-            this
-        } else {
-            new_object(ctx, &super::vtables::IDIRECTDRAW2, Kind::LegacyVersioned { device, version: 2 })?
-        }
+        older_face(ctx, API, device, Version::Second)?
     } else if wanted == IID_V1 {
-        // v1 は本体に一つだけ — 既にあれば二度目は測っていない。
-        if super::api::device(ctx.dll(), API, device)?.legacy.is_some() {
-            return Err(unsupported(API, DdrawCase::OldDirectDrawQueriedTwice));
-        }
-        let addr = new_object(ctx, &super::vtables::IDIRECTDRAW, Kind::Legacy { device })?;
-        device_mut(ctx.dll_mut(), API, device)?.legacy = Some(addr);
-        addr
+        older_face(ctx, API, device, Version::First)?
     } else {
         return Ok(Reply::Return(E_NOINTERFACE));
     };
@@ -394,7 +360,7 @@ pub(super) fn query_interface_versioned(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid
 }
 
 /// # 契約
-/// - 拒む: 版のある古いインターフェイスでない、集約、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`
+/// - 拒む: 古いインターフェイスでない、集約、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`
 /// - 後: v4 は記述の大きさが 0x7c でなければ E_INVALIDARG (ddver.golden — 0x6c/0x68/4 は失敗)。v7 と同じ規則で面を作る
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
@@ -403,7 +369,7 @@ pub(super) fn query_interface_versioned(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn create_surface4(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw4::CreateSurface";
-    let (device, _) = versioned_device(ctx, API, this)?;
+    legacy_device(ctx, API, this)?;
     if outer != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));
     }
@@ -411,11 +377,11 @@ pub(super) fn create_surface4(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, ou
     if read_word(ctx, API, desc)? != super::desc::SurfaceDesc::LEN {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    super::api::create_surface(ctx, (device, desc, out, outer))
+    super::api::create_surface(ctx, (this, desc, out, outer))
 }
 
 /// # 契約
-/// - 拒む: 版のある古いインターフェイスでない、集約、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`
+/// - 拒む: 古いインターフェイスでない、集約、読めない記述か書けない出力先なら `End`。場所が尽きれば `Limit`
 /// - 後: v2 は記述の大きさが 0x6c でなければ E_INVALIDARG (ddver.golden — 0x7c は失敗)。v1 と同じく小さい記述を広げて作る
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 記述を読むために借りるか、メモリを確保した後や面を作った後で止まる
@@ -424,7 +390,7 @@ pub(super) fn create_surface4(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, ou
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn create_surface2(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectDraw2::CreateSurface";
-    let (device, _) = versioned_device(ctx, API, this)?;
+    let maker = maker(ctx.dll(), API, this)?;
     if outer != 0 {
         return Err(unsupported(API, DdrawCase::Aggregation));
     }
@@ -437,5 +403,5 @@ pub(super) fn create_surface2(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, ou
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
     let parsed = SurfaceDesc::read(&wide)?;
     // 実機: v2 経由で作った面の Lock は 0x6c・0x7c の両方を通し (ddver.golden)、GetCaps は v1 の 4 バイトだけを書く (ddtexmem.golden の second)。
-    super::api::create_surface_inner(ctx, API, device, &parsed, out, (&super::vtables::IDIRECTDRAWSURFACE7, Faces::First))
+    super::api::create_surface_inner(ctx, API, maker, &parsed, out, (&super::vtables::IDIRECTDRAWSURFACE7, Faces::First))
 }

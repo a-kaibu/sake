@@ -122,6 +122,8 @@ impl WinError {
     pub const ALREADY_EXISTS: WinError = WinError(183);
     /// ERROR_ENVVAR_NOT_FOUND
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
+    /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
+    pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
     /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)
@@ -200,8 +202,12 @@ impl WinError {
     pub const MESSAGE_SYNC_ONLY: WinError = WinError(1159);
     /// ERROR_INVALID_MONITOR_HANDLE
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
+    /// ERROR_INVALID_THREAD_ID
+    pub const INVALID_THREAD_ID: WinError = WinError(1444);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
+    /// ERROR_NO_SCROLLBARS
+    pub const NO_SCROLLBARS: WinError = WinError(1447);
     /// ERROR_INVALID_MENU_HANDLE
     pub const INVALID_MENU_HANDLE: WinError = WinError(1401);
     /// ERROR_CHILD_WINDOW_MENU
@@ -216,6 +222,8 @@ impl WinError {
     pub const CANNOT_FIND_WND_CLASS: WinError = WinError(1407);
     /// ERROR_CLASS_ALREADY_EXISTS
     pub const CLASS_ALREADY_EXISTS: WinError = WinError(1410);
+    /// ERROR_INVALID_COMBOBOX_MESSAGE
+    pub const INVALID_COMBOBOX_MESSAGE: WinError = WinError(1422);
     /// ERROR_CLASS_DOES_NOT_EXIST
     pub const CLASS_DOES_NOT_EXIST: WinError = WinError(1411);
     /// ERROR_CLASS_HAS_WINDOWS
@@ -238,6 +246,8 @@ impl WinError {
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
     /// ERROR_RESOURCE_ENUM_USER_STOP (資源の列挙を呼び戻しが止めた。ExtractIconA が番号のアイコンで列挙を止める)。
     pub const RESOURCE_ENUM_USER_STOP: WinError = WinError(15106);
+    /// WSAEFAULT (NULL の文字列の inet_addr。guest/netaddr.golden の null)
+    pub const WSA_FAULT: WinError = WinError(10014);
     /// WSANOTINITIALISED (WSAStartup の前か、全て WSACleanup した後の WSACleanup。guest/wsastart.golden)
     pub const WSA_NOT_INITIALISED: WinError = WinError(10093);
 }

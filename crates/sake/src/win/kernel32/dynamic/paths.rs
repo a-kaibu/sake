@@ -1,5 +1,7 @@
 //! 表の DLL の、Windows が覚えているパス (GetModuleFileNameA が書くもの) の規則 (guest/loadexw.golden)。
 
+use crate::win::api::{AfterLoad, Dll};
+use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 
 /// Windows のどのプロセスにも初めから読み込まれている DLL (ntdll・kernel32・kernelbase) と、Windows が覚えているその
@@ -20,6 +22,46 @@ pub(super) const APISET_PATHS: [(&str, &str); 3] = [
 /// 一度読み込むと FreeLibrary でも放さない DLL と、それが一緒に読み込む DLL とそのパス (guest/loadexw.golden の
 /// end.user32.dll・end.gdi32.dll)。
 pub(super) const KEPT: [(&str, &str, &str); 1] = [("user32", "gdi32", r"C:\Windows\System32\GDI32.dll")];
+
+/// 関数を一つも作らず、読み込みと export の名前 (guest/exports*.golden) だけを作る DLL。`GetProcAddress` は在る名前に
+/// 呼ばれたら止まる入口を返す (guest/loaddmo.golden)。体験版 47d8 は起動で d3dx9_43.dll から D3DXCreateEffect を引き、効果を使う設定のときだけ
+/// 呼ぶ (guest/loaddx43.golden・exportsdx43.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) struct NamedDll {
+    /// DLL の名前 (".dll" を外した小文字)。
+    pub(in crate::win) name: &'static str,
+    /// 名前だけで初めて読み込んだ後の最後のエラー。
+    pub(super) loaded: AfterLoad,
+    /// 全て放したときの最後のエラー (`None` は変えない)。
+    pub(super) released: Option<WinError>,
+}
+
+/// 名前だけの DLL ([`NamedDll`]) の全て。最後のエラーは DLL の初期化と終わりの関数が残すもの (guest/loaddmo.golden の
+/// load・load.again と最後の free、guest/loaddx43.golden の load・free)。
+pub(in crate::win) const NAMED_DLLS: [NamedDll; 5] = [
+    NamedDll { name: "d3dx9_43", loaded: AfterLoad::WithUser32, released: None },
+    NamedDll { name: "ksproxy.ax", loaded: AfterLoad::Set(WinError::SUCCESS), released: Some(WinError::INVALID_HANDLE) },
+    NamedDll { name: "ksuser", loaded: AfterLoad::Kept, released: None },
+    NamedDll { name: "msdmo", loaded: AfterLoad::Set(WinError::FILE_NOT_FOUND), released: Some(WinError::SUCCESS) },
+    NamedDll { name: "olepro32", loaded: AfterLoad::Kept, released: None },
+];
+
+/// 名前だけの DLL `stem`。
+///
+/// # 契約
+/// - 拒む: 上に無い名前なら `None`
+/// - 後: [`NAMED_DLLS`] の同じ名前の行、無ければ `None` @test(sake::guests loaddmo::the_default_host_matches_windows)
+pub(in crate::win) fn named_dll(stem: &str) -> Option<&'static NamedDll> {
+    NAMED_DLLS.iter().find(|dll| dll.name == stem)
+}
+
+/// 表の DLL `stem` を名前だけで初めて読み込んだときの最後のエラーの決まり。
+///
+/// # 契約
+/// - 後: 名前だけの DLL は [`NamedDll::loaded`]、表の DLL は [`Dll::error_after_load`]、表の無いクラスだけの DLL は 0 (guest/richedit.golden) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
+pub(super) fn after_load(stem: &str) -> AfterLoad {
+    named_dll(stem).map_or_else(|| Dll::named(stem).map_or(AfterLoad::Set(WinError::SUCCESS), Dll::error_after_load), |dll| dll.loaded)
+}
 
 /// 関数を作らず、読み込みとウィンドウのクラスだけを作る DLL と、それを読み込んだ後に Windows 実機で読み込まれていた DLL。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,6 +89,28 @@ pub(in crate::win) struct MeasuredSet {
     pub(in crate::win) extra: &'static [&'static str],
     /// 読み込んだ後に読み込まれていなかった DLL。
     pub(in crate::win) absent: &'static [&'static str],
+}
+
+/// DLL `stem` を読み込むと user32 と gdi32 も読み込まれるか: gdi32 を import する d3dx9 の版 (guest/loaddx43.golden・loaddx35.golden の user32・gdi32)。
+///
+/// # 契約
+/// - 後: d3dx9_35 と d3dx9_43 (user32 しだいの最後のエラーを残す [`AfterLoad::WithUser32`] の DLL) なら真 @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests loaddx35::the_default_host_matches_windows)
+pub(super) fn brings_user32(stem: &str) -> bool {
+    after_load(stem) == AfterLoad::WithUser32
+}
+
+/// user32 と、それと一緒に読み込まれる gdi32 を、読み込んだまま放さないものにする ([`KEPT`]。他の DLL と一緒に読み込まれたときのパスは
+/// 測っていないので、初めてならパスを持たない)。
+///
+/// # 契約
+/// - 後: user32 と gdi32 が放さない表の DLL になる @test(sake::guests loaddx43::the_default_host_matches_windows)
+/// - 変える: modules
+pub(super) fn keep_user32(modules: &mut super::TableModules) {
+    for (kept, companion, _) in KEPT {
+        for stem in [kept, companion] {
+            modules.entry(stem.to_owned()).or_default().imported = true;
+        }
+    }
 }
 
 /// クラスだけを作る DLL。riched32 は RichEdit 1.0 のクラス (RICHEDIT) を、一緒に読み込まれる riched20 は RichEdit20A を登録する。
@@ -132,7 +196,7 @@ impl Kernel32 {
         }
     }
 
-    /// 読み込んだ表の DLL のうち、sake の DLL と、他にどの DLL が一緒に読み込まれるかを測った組 ([`RESIDENT`] と [`KEPT`]) を除いたもの。
+    /// 読み込んだ表の DLL のうち、sake の DLL と、他にどの DLL が一緒に読み込まれるかを測った組 ([`RESIDENT`]・[`KEPT`]・[`super::together::TOGETHER`]) を除いたもの。
     ///
     /// # 契約
     /// - 後: import に書かれたか読み込んだ数が 0 でない、測っていない表の DLL の名前 (名前の順) @test(sake::guests richctl::the_default_host_matches_windows)
@@ -141,7 +205,7 @@ impl Kernel32 {
         let sake = crate::win::api::Dll::Sake.name();
         let mut out = Vec::new();
         for (loaded, module) in &self.table_modules {
-            if (module.imported || module.loads != 0) && loaded.as_str() != sake && !measured_stem(loaded) {
+            if (module.imported || module.loads != 0) && loaded.as_str() != sake && !measured_stem(loaded) && !super::together::measured(&self.table_modules, loaded) {
                 out.push(loaded.as_str());
             }
         }
@@ -195,7 +259,7 @@ impl Kernel32 {
     /// # 契約
     /// - 後: import に書かれたか読み込んだ数が 0 でなければ真 @test(sake::guests richedit::the_default_host_matches_windows)
     pub(in crate::win) fn loaded(&self, stem: &str) -> bool {
-        self.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0)
+        self.present(stem)
     }
 
 }
@@ -255,21 +319,22 @@ fn measured_stem(stem: &str) -> bool {
     false
 }
 
-/// 名前で読み込んだとき、Windows が覚えるパスのディレクトリの綴りが SYSTEM32 の DLL (KnownDLLs に無い DLL、guest/loadusp.golden)。
+/// 表がある DLL のうち、名前で読み込んだとき、Windows が覚えるパスのディレクトリの綴りが SYSTEM32 のもの (KnownDLLs に無い DLL、
+/// guest/loadusp.golden)。
 const SEARCHED: [&str; 1] = ["usp10"];
 
 /// 名前で読み込んだ DLL の、Windows が覚えているパス。
 ///
 /// # 契約
-/// - 後: [`SEARCHED`] の DLL は SYSTEM32、他は System32 の下の、渡した綴りのままの名前。拡張子 (.) が無ければ ".DLL" を足す (guest/loadexw.golden の user32.DLL・advapi32.DLL) @test(the_loaded_paths_keep_the_measured_spelling)
+/// - 後: System32 の下の、渡した綴りのままの名前。拡張子 (.) が無ければ ".DLL" を足す (guest/loadexw.golden の user32.DLL・advapi32.DLL)。
+///   名前だけの DLL ([`NAMED_DLLS`]) と [`SEARCHED`] の DLL (KnownDLLs でない) のディレクトリは SYSTEM32 と綴る (guest/loaddmo.golden の path、guest/loadusp.golden) @test(the_loaded_paths_keep_the_measured_spelling)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (つなぐだけ)
-#[flux_rs::sig(fn(&str) -> String)]
-pub(super) fn named_path(text: &str) -> String {
+#[flux_rs::sig(fn(&str, &str) -> String)]
+pub(super) fn named_path(stem: &str, text: &str) -> String {
+    let directory = if named_dll(stem).is_some() || SEARCHED.contains(&stem) { r"C:\Windows\SYSTEM32\" } else { r"C:\Windows\System32\" };
     let tail = if text.contains('.') { "" } else { ".DLL" };
-    let stem = text.split('.').next().unwrap_or(text);
-    let dir = if SEARCHED.iter().any(|name| name.eq_ignore_ascii_case(stem)) { r"C:\Windows\SYSTEM32\" } else { r"C:\Windows\System32\" };
-    [dir, text, tail].concat()
+    [directory, text, tail].concat()
 }
 
 /// ハンドルの、読み込んだ表の DLL としてのパス。

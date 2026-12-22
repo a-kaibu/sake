@@ -2,11 +2,10 @@
 //!
 //! sake-cpu は実機の CPU を真似ず、実装した命令だけを機能として名乗る決まった表を返す。番号 0 は
 //! 最大の番号 1 と製造者の名前 "sake-cpu x86"、番号 1 は family 6・model 0・stepping 0 と CLFLUSH の
-//! 行の大きさ (EBX のビット 8 から 15、8 語 = 64 バイト)、機能の FPU (x87、EDX のビット 0)・TSC (4)・CMOV (15)・
+//! 行の大きさ (EBX のビット 8 から 15、8 語 = 64 バイト)、機能の FPU (x87、EDX のビット 0)・TSC (4)・CX8 (8)・CMOV (15)・
 //! CLFSH (19)・MMX (23)・FXSR (24)・SSE (25)・SSE2 (26)。拡張の範囲は全ての x86 の CPU と同じく持ち、番号
 //! 0x80000000 は拡張の最大の番号 0x80000001、番号 0x80000001 は拡張の機能を何も名乗らない (LAHF・SYSCALL・NX・
 //! 64 ビットなどは実装していない)。他の番号は Intel の CPU と同じく、基本の最大の番号 (1) の表を返す。
-//! CX8 は実装していないので名乗らない (SDL 1.2 の SDL_GetCPUFeatures は、名乗った機能の命令だけを使う)。
 //! 拡張の範囲を持たないと、BGI (体験版 47d8) の CPU の調べは製造者が Intel でないときに番号 0x80000000 の最大の
 //! 番号を確かめて止まる。
 /// 製造者の名前 (EBX・EDX・ECX の順の 12 バイト)。
@@ -17,13 +16,13 @@ const EXTENDED_MAX: u32 = 0x8000_0001;
 const SIGNATURE: u32 = 0x0000_0600;
 /// 番号 1 の EBX: CLFLUSH の行の大きさ (8 語)。
 const CLFLUSH_LINE: u32 = 8 << 8;
-/// 番号 1 の EDX: FPU・TSC・CMOV・CLFSH・MMX・FXSR・SSE・SSE2。
-const FEATURES: u32 = 1 | 1 << 4 | 1 << 15 | 1 << 19 | 1 << 23 | 1 << 24 | 1 << 25 | 1 << 26;
+/// 番号 1 の EDX: FPU・TSC・CX8・CMOV・CLFSH・MMX・FXSR・SSE・SSE2。
+const FEATURES: u32 = 1 | 1 << 4 | 1 << 8 | 1 << 15 | 1 << 19 | 1 << 23 | 1 << 24 | 1 << 25 | 1 << 26;
 
 /// 番号 `eax` の表 (EAX・EBX・ECX・EDX)。
 ///
 /// # 契約
-/// - 後: 番号 0 なら [1、製造者の名前の 3 語]、0x80000000 なら [0x80000001、0、0、0]、0x80000001 なら全て 0、他は [family 6 の印、CLFLUSH の行の大きさ、0、FPU・TSC・CMOV・CLFSH・MMX・FXSR・SSE・SSE2] @test(cpuid_reports_only_the_implemented_features)
+/// - 後: 番号 0 なら [1、製造者の名前の 3 語]、0x80000000 なら [0x80000001、0、0、0]、0x80000001 なら全て 0、他は [family 6 の印、CLFLUSH の行の大きさ、0、FPU・TSC・CX8・CMOV・CLFSH・MMX・FXSR・SSE・SSE2] @test(cpuid_reports_only_the_implemented_features)
 ///
 /// 篩型で絞らない: 番号は全ての値を受け付け (0 と拡張の二つの他は 1 の表)、表は決まった定数のビットの並び
 #[must_use]

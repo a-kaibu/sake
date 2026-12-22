@@ -1,7 +1,6 @@
 //! 子が親の面に描く場所と、子を連れて動くウィンドウと、Z 順の前後。
 
 use super::{Shared, run};
-use kome::{AddrWidth, Kernel, Limits, PageSize, Start, ThreadId};
 use crate::win::user32::control::{Control, Kind};
 use crate::win::user32::frame::WS_EX_TOPMOST;
 use crate::win::user32::input::mouse_target;
@@ -13,19 +12,18 @@ pub(in crate::win::user32) const fn rect(left: i32, top: i32, width: i32, height
 }
 
 /// 試すウィンドウを作ったスレッド。
-fn thread() -> ThreadId {
-    let mut kernel = Kernel::new(crate::host::Runs::default().next(), Limits::DEFAULT).unwrap().0;
-    let process = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap().0;
-    kernel.create_thread(process, Start::Ready).unwrap().0
+fn thread() -> kome::ThreadId {
+    let [thread] = crate::win::threads::some_threads();
+    thread
 }
 
 /// 長方形 `window` の、枠の無い隠れたウィンドウ。
 pub(in crate::win::user32) fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> Window {
     Window {
-        atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, text: Vec::new(), user_data: 0,
+        atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, text: crate::text::Wide::default(), user_data: 0,
         extra: Vec::new(), life: Life::Alive, visible: false, update: crate::win::gdi32::surface::Region::default(), erase: false, unerased: false,
         canvas: crate::win::user32::canvas::Canvas::default(),
-        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, ime_status_open: false, border: crate::win::user32::Border::Raw, deactivations: 0, props: Vec::new(), menu: None, big_icon: 0, system_menu: None,
+        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, ime_status_open: false, border: crate::win::user32::Border::Raw, deactivations: 0, props: Vec::new(), menu: None, scroll: None, icons: crate::win::user32::winicon::WindowIcons::NONE, system_menu: None,
         shutdown_reason: false, family, children, role: Role::Guest,
     }
 }
@@ -61,33 +59,33 @@ fn topmost_windows_stay_in_front() {
     assert_eq!([raise(2), raise(4)], [vec![8, 4, 2, 6], vec![4, 8, 2, 6]]);
 }
 
-/// 見えるゲストのクラスの子とボタンの上の点はその子、子の外と、隠れた子と文字の Static (マウスを通す) の上は親。捕まえていれば捕まえたウィンドウ。
+/// 受け方を測っていない見えるコントロール (枠の Static) の上の点は、捕まえていなければ宛先を決めない (親へ届いたことにしない)。文字の Static は
+/// 親へ通し、押しボタンは自分が受ける。子の外と、隠れた子の上は親。見えるゲストのクラスの子の上はその子。
 #[test]
 fn a_point_over_a_shown_child_finds_its_window() {
     let mut user = User::new(crate::run::Screen::Xga);
     user.windows.insert(Hwnd(2), Window { visible: true, ..window(rect(0, 0, 100, 50), 0, Family::Top, vec![Hwnd(4)]) });
     user.windows.insert(Hwnd(4), Window { visible: true, ..window(rect(10, 10, 20, 20), 0, Family::Child { parent: Hwnd(2), id: 1 }, Vec::new()) });
     user.raise(Hwnd(2));
-    assert_eq!(mouse_target(&user, Point { x: 10, y: 15 }, false), Some((Hwnd(4), false)));
-    if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
-        child.role = Role::Control(Control::new(Kind::PushButton { default: false }, 0));
-    }
-    let target = |user: &User, x: i32| mouse_target(user, Point { x, y: 15 }, false);
-    assert_eq!([target(&user, 9), target(&user, 10), target(&user, 30), target(&user, 100)], [Some((Hwnd(2), false)), Some((Hwnd(4), false)), Some((Hwnd(2), false)), None]);
-    if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
-        child.role = Role::Control(Control::new(Kind::TextStatic, 0));
-    }
-    assert_eq!(target(&user, 10), Some((Hwnd(2), false)));
-    if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
-        child.role = Role::Guest;
-    }
+    assert_eq!(mouse_target(&user, Point { x: 10, y: 15 }, false).ok(), Some(Some((Hwnd(4), false))));
+    let target = |user: &User, x: i32| mouse_target(user, Point { x, y: 15 }, false).ok();
+    let mut become_control = |kind: Kind| {
+        if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
+            child.role = Role::Control(Control::new(kind, 0));
+        }
+        target(&user, 10)
+    };
+    assert_eq!(become_control(Kind::TextStatic), Some(Some((Hwnd(2), false))));
+    assert_eq!(become_control(Kind::PushButton { default: false }), Some(Some((Hwnd(4), false))));
+    assert_eq!(become_control(Kind::FrameStatic), None);
+    assert_eq!([target(&user, 9), target(&user, 10), target(&user, 30), target(&user, 100)], [Some(Some((Hwnd(2), false))), None, Some(Some((Hwnd(2), false))), Some(None)]);
     user.desktop.capture = Some(Hwnd(2));
-    assert_eq!(target(&user, 10), Some((Hwnd(2), true)));
+    assert_eq!(target(&user, 10), Some(Some((Hwnd(2), true))));
     user.desktop.capture = None;
     if let Some(child) = user.windows.get_mut(&Hwnd(4)) {
         child.visible = false;
     }
-    assert_eq!(target(&user, 10), Some((Hwnd(2), false)));
+    assert_eq!(target(&user, 10), Some(Some((Hwnd(2), false))));
 }
 
 /// 点ごとの定義で作った親の面と子の写しが、行の切れでまとめて写したものと、はみ出しと負の位置も含めて一致する。
@@ -112,8 +110,17 @@ fn a_child_row_maps_pixel_by_pixel() {
                         let (cx, cy) = (x - across, y - down);
                         pixel(if inside(cx, cy, size) { cy * size.0 + cx + 1000 } else { y * root_size.0 + x + 1 })
                     }).collect();
+                    let mut covered = surface.clone();
                     shared.lower(&mut surface, &drawn);
                     assert_eq!(surface, expected);
+                    let mut last = None;
+                    shared.rows(&mut covered, |y, left, to| {
+                        assert!(last < Some(y), "行は上から順に一度ずつ");
+                        last = Some(y);
+                        let from = (y * usize::try_from(size.0).unwrap() + left) * 4;
+                        to.copy_from_slice(&drawn[from..from + to.len()]);
+                    });
+                    assert_eq!(covered, expected);
                 }
             }
         }
@@ -146,4 +153,27 @@ fn a_child_draws_on_the_surface_the_host_sees() {
     assert_eq!(user.take_drawn(Hwnd(2)), Some(expected));
     assert_eq!(user.take_drawn(Hwnd(2)), None);
     assert_eq!(user.draw(Hwnd(6), |_| Ok::<(), u8>(())), None);
+    // 全ての画素を直に書く道も、同じ面の同じ所に書いて印を付ける。子の二行目は親の面の外なので呼ばれない。
+    let mut calls = Vec::new();
+    assert_eq!(user.cover(Hwnd(4), |row, left, pixels| { calls.push((row, left, pixels.len())); pixels.fill(6); }), Some(()));
+    let mut expected = vec![0; 24];
+    expected[8..12].fill(6);
+    assert_eq!((user.take_drawn(Hwnd(2)), calls), (Some(expected), vec![(0, 0, 4)]));
+    assert_eq!(user.cover(Hwnd(2), |_, _, pixels| pixels.fill(1)), Some(()));
+    assert_eq!(user.take_drawn(Hwnd(2)), Some(vec![1; 24]));
+    assert_eq!(user.cover(Hwnd(6), |_, _, _| {}), None);
+}
+
+/// 見せた後で場所か大きさの変わった面は、描いてあれば同じ画素をもう一度渡し、描いていなければ渡さない。
+#[test]
+fn a_moved_form_is_shown_again() {
+    let mut user = User::new(crate::run::Screen::Xga);
+    user.windows.insert(Hwnd(2), window(rect(0, 0, 1, 1), 0, Family::Top, Vec::new()));
+    user.redraw_same(Hwnd(2));
+    user.redraw_same(Hwnd(4));
+    assert_eq!(user.take_drawn(Hwnd(2)), None);
+    assert_eq!(user.draw(Hwnd(2), |pixels| { pixels.fill(7); Ok::<(), u8>(()) }), Some(Ok(())));
+    assert_eq!(user.take_drawn(Hwnd(2)), Some(vec![7; 4]));
+    user.redraw_same(Hwnd(2));
+    assert_eq!(user.take_drawn(Hwnd(2)), Some(vec![7; 4]));
 }

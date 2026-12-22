@@ -286,6 +286,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "md-5"
+version = "0.10.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d89e7ee0cfbedfc4da3340218492196241d89eefb6dab27de5df917a6d2e78cf"
+dependencies = [
+ "cfg-if",
+ "digest",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -416,6 +426,7 @@ dependencies = [
  "flux-rs",
  "kome",
  "libm",
+ "md-5",
  "object",
  "proptest",
  "sake-cpu",
@@ -424,6 +435,7 @@ dependencies = [
  "sake-harness",
  "sake-host-fake",
  "sake-image",
+ "sake-isa",
  "sake-jit",
  "sake-meter",
  "sake-mpeg1",
@@ -432,6 +444,16 @@ dependencies = [
  "sake-wasm",
  "sake-wasmi",
  "sha2",
+]
+
+[[package]]
+name = "sake-arm64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-harness",
+ "sake-isa",
 ]
 
 [[package]]
@@ -467,10 +489,15 @@ name = "sake-cli"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "getrandom",
  "sake",
  "sake-bench",
+ "sake-files",
+ "sake-guestmem",
  "sake-harness",
  "sake-host-native",
+ "sake-linux",
+ "sake-mac",
  "sake-meter",
  "sake-prof",
  "sake-testkit",
@@ -485,6 +512,8 @@ dependencies = [
  "iced-x86",
  "libm",
  "proptest",
+ "sake-harness",
+ "sake-isa",
 ]
 
 [[package]]
@@ -492,6 +521,14 @@ name = "sake-crt"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+]
+
+[[package]]
+name = "sake-files"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
 ]
 
 [[package]]
@@ -506,15 +543,18 @@ name = "sake-guestmem"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
- "sake-cpu",
+ "sake-isa",
 ]
 
 [[package]]
 name = "sake-harness"
 version = "0.1.0"
 dependencies = [
+ "sake-arm64",
  "sake-cpu",
  "sake-guestmem",
+ "sake-isa",
+ "sake-x64",
 ]
 
 [[package]]
@@ -550,6 +590,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-isa"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+]
+
+[[package]]
 name = "sake-jit"
 version = "0.1.0"
 dependencies = [
@@ -558,6 +605,7 @@ dependencies = [
  "sake-cpu",
  "sake-guestmem",
  "sake-host-fake",
+ "sake-isa",
  "sake-meter",
  "sake-testkit",
  "sake-wasm",
@@ -578,6 +626,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-linux"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake",
+ "sake-cpu",
+ "sake-guestmem",
+ "sake-harness",
+ "sake-host-fake",
+ "sake-jit",
+ "sake-process",
+ "sake-runner",
+ "sake-testkit",
+ "sake-wasm",
+ "sake-wasmi",
+]
+
+[[package]]
+name = "sake-mac"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake",
+ "sake-cpu",
+ "sake-files",
+ "sake-guestmem",
+ "sake-host-fake",
+ "sake-jit",
+ "sake-macho",
+ "sake-process",
+ "sake-ssa",
+ "sake-testkit",
+ "sake-wasm",
+ "sake-wasmi",
+ "sake-x64",
+]
+
+[[package]]
 name = "sake-macho"
 version = "0.1.0"
 dependencies = [
@@ -585,6 +675,7 @@ dependencies = [
  "object",
  "proptest",
  "sake-guestmem",
+ "sake-testkit",
 ]
 
 [[package]]
@@ -613,10 +704,25 @@ dependencies = [
  "sake",
  "sake-cpu",
  "sake-guestmem",
+ "sake-isa",
  "sake-jit",
+ "sake-mac",
  "sake-meter",
+ "sake-ssa",
  "sake-testkit",
  "sake-wasm",
+]
+
+[[package]]
+name = "sake-process"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "kome",
+ "proptest",
+ "sake",
+ "sake-guestmem",
+ "sake-isa",
 ]
 
 [[package]]
@@ -660,9 +766,12 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-arm64",
  "sake-cpu",
  "sake-harness",
+ "sake-isa",
  "sake-testkit",
+ "sake-x64",
 ]
 
 [[package]]
@@ -681,12 +790,15 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+ "sake-arm64",
  "sake-cpu",
  "sake-guestmem",
  "sake-harness",
+ "sake-isa",
  "sake-meter",
  "sake-ssa",
  "sake-wasmi",
+ "sake-x64",
  "wasm-encoder",
  "wasmi",
  "wasmparser 0.263.0",
@@ -699,6 +811,8 @@ dependencies = [
  "flux-rs",
  "sake-cpu",
  "sake-guestmem",
+ "sake-isa",
+ "sake-ssa",
  "sake-wasm",
  "wasmi",
 ]
@@ -709,6 +823,18 @@ version = "0.1.0"
 dependencies = [
  "flux-rs",
  "proptest",
+]
+
+[[package]]
+name = "sake-x64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "iced-x86",
+ "proptest",
+ "sake-cpu",
+ "sake-harness",
+ "sake-isa",
 ]
 
 [[package]]

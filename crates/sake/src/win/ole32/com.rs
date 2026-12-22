@@ -55,7 +55,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 64] = [
+pub static INTERFACES: [&Interface; 93] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -78,6 +78,16 @@ pub static INTERFACES: [&Interface; 64] = [
     &crate::win::ole32::stream::ISTREAM,
     &crate::win::ole32::malloc::IMALLOC,
     &crate::win::oleaut32::picture::IPICTURE,
+    &crate::win::d3d8::vtables::IDIRECT3D8,
+    &crate::win::d3d8::vtables::IDIRECT3DDEVICE8,
+    &crate::win::d3d8::vtables::IDIRECT3DSWAPCHAIN8,
+    &crate::win::d3d8::vtables::IDIRECT3DTEXTURE8,
+    &crate::win::d3d8::vtables::IDIRECT3DVOLUMETEXTURE8,
+    &crate::win::d3d8::vtables::IDIRECT3DCUBETEXTURE8,
+    &crate::win::d3d8::vtables::IDIRECT3DVERTEXBUFFER8,
+    &crate::win::d3d8::vtables::IDIRECT3DINDEXBUFFER8,
+    &crate::win::d3d8::vtables::IDIRECT3DSURFACE8,
+    &crate::win::d3d8::vtables::IDIRECT3DVOLUME8,
     &crate::win::d3d9::vtables::IDIRECT3D9,
     &crate::win::d3d9::vtables::IDIRECT3DDEVICE9,
     &crate::win::d3d9::vtables::IDIRECT3DTEXTURE9,
@@ -87,6 +97,17 @@ pub static INTERFACES: [&Interface; 64] = [
     &crate::win::d3d9::vtables::IDIRECT3DPIXELSHADER9,
     &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,
     &crate::win::d3d9::vtables::IDIRECT3DSHADERVALIDATOR9,
+    &crate::win::d2d1::vtables::ID2D1FACTORY2,
+    &crate::win::d2d1::vtables::ID2D1MULTITHREAD,
+    &crate::win::d2d1::vtables::ID2D1RECTANGLEGEOMETRY,
+    &crate::win::d2d1::vtables::ID2D1ROUNDEDRECTANGLEGEOMETRY,
+    &crate::win::d2d1::vtables::ID2D1ELLIPSEGEOMETRY,
+    &crate::win::d2d1::vtables::ID2D1GEOMETRYGROUP,
+    &crate::win::d2d1::vtables::ID2D1TRANSFORMEDGEOMETRY,
+    &crate::win::d2d1::vtables::ID2D1PATHGEOMETRY1,
+    &crate::win::d2d1::vtables::ID2D1GEOMETRYSINK,
+    &crate::win::d2d1::vtables::ID2D1STROKESTYLE1,
+    &crate::win::d2d1::vtables::ID2D1DRAWINGSTATEBLOCK1,
     &crate::win::dinput8::vtables::IDIRECTINPUT8A,
     &crate::win::dinput8::vtables::IDIRECTINPUT8W,
     &crate::win::dinput8::vtables::IDIRECTINPUT8_UNKNOWN,
@@ -101,6 +122,8 @@ pub static INTERFACES: [&Interface; 64] = [
     &crate::win::dinput::vtables::IDIRECTINPUTDEVICE_UNKNOWN,
     &crate::win::quartz::graph::IGRAPHBUILDER,
     &crate::win::quartz::graph::IMEDIACONTROL,
+    &crate::win::quartz::graph::IMEDIAEVENT,
+    &crate::win::quartz::graph::IBASICAUDIO,
     &crate::win::quartz::graph::FILTERGRAPH_UNKNOWN,
     &crate::win::d3dx9::vtables::ID3DXBUFFER,
     &crate::win::windowscodecs::factory::IWICIMAGINGFACTORY,
@@ -120,6 +143,12 @@ pub static INTERFACES: [&Interface; 64] = [
     &crate::win::windowscodecs::names::IENUMSTRING,
     &crate::win::windowscodecs::info::IWICCOMPONENTINFO,
     &crate::win::windowscodecs::info::IWICPIXELFORMATINFO2,
+    &crate::win::dwrite::vtables::IDWRITEFACTORY7,
+    &crate::win::dwrite::vtables::IDWRITETEXTFORMAT3,
+    &crate::win::dwrite::vtables::IDWRITERENDERINGPARAMS3,
+    &crate::win::dwrite::vtables::IDWRITENUMBERSUBSTITUTION,
+    &crate::win::dwrite::vtables::IDWRITEFACTORY_UNKNOWN,
+    &crate::win::dwrite::vtables::IDWRITETEXTFORMAT_UNKNOWN,
 ];
 
 /// インターフェイスの番号。

@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 
 use sake_cpu::exec::{Bus, Exit, Gate, MemFault, Ran, run};
 use sake_cpu::inst::Trap;
+use sake_cpu::segmented::SegReg;
 use sake_cpu::{Cpu, Reg};
 use sake_guestmem::backing::{Backing, Fast, Generation, MapId, Space, Stamp};
 use sake_guestmem::Page;
@@ -108,7 +109,7 @@ impl<B: Backing + Clone + PartialEq + core::fmt::Debug> Pair<B> {
                     between(self, round);
                 }
                 Exit::Trap(Trap::Privileged) => return round,
-                other @ (Exit::Budget | Exit::Gate(_) | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp) => panic!("{other:?}"),
+                other @ (Exit::Budget | Exit::Gate(_) | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_)) => panic!("{other:?}"),
             }
         }
     }
@@ -279,4 +280,27 @@ fn a_remapped_linked_block_between_runs_runs_the_new_code() {
         }
     });
     assert_eq!(pair.got.0.reg(Reg::Edx), 4 + 9 * (ROUNDS - 4));
+}
+
+/// 空のセグメントを通した読み書きは、どの段でも #GP になる。一つのブロックを翻訳した後でセレクタが空になっても、空でなく
+/// なっても、翻訳し直して参照実行器と同じに動く (翻訳したコードはセグメントが空かを調べない)。
+#[test]
+fn an_access_through_an_empty_segment_faults_in_every_tier() {
+    // inc edx ; mov eax, gs:[8] ; dec ecx ; jnz CODE ; hlt
+    let (mut ram, mut start) = program(&[0x42, 0x65, 0xA1, 8, 0, 0, 0, 0x49, 0x75, 0xF6, 0xF4]);
+    ram.store(DATA + 8, &[1, 2, 3, 4]).unwrap();
+    start.set_segment(SegReg::Gs, 0x63, DATA);
+    for profile in [TargetProfile::BASELINE, TargetProfile::OPTIMIZING] {
+        let mut translator: Jit = Jit::new(Wasmi::new().unwrap(), profile, Limits::DEFAULT);
+        for (round, selector) in [0x63u16, 0, 0x63, 3, 0x2B].into_iter().enumerate() {
+            let mut cpu = start;
+            cpu.set_reg(Reg::Ecx, 40);
+            cpu.set_segment(SegReg::Gs, selector, DATA);
+            let (mut want, mut memory, mut actual) = (cpu, ram.clone(), ram.clone());
+            let reference = run(&mut want, &mut memory, None, 1000);
+            let ran = translator.run(&mut cpu, &mut actual, None, 1000).unwrap();
+            assert_eq!((ran, cpu), (reference, want), "{profile:?} {round}");
+            assert_eq!(ran.exit, Exit::Trap(if selector <= 3 { Trap::Protection } else { Trap::Privileged }), "{profile:?} {round}");
+        }
+    }
 }

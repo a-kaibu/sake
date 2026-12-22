@@ -103,16 +103,23 @@ pub enum Then {
         /// 残りの面 (並べたときの番地と作った順の番号。呼び返しの後に照らし直す)。
         rest: Vec<crate::win::ddraw::query::Listed>,
     },
+    /// DirectDrawEnumerateExA の最初の装置の続き ([`crate::win::ddraw::drivers`])。
+    DDrawAttached {
+        /// 呼び返しのアドレス。
+        target: u32,
+        /// 呼び返しに渡すデータ。
+        context: u32,
+    },
     /// IDirectDraw7::EnumDisplayModes の続き。
     DDrawEnumModes {
         /// 呼び返しのアドレス。
         target: u32,
         /// 呼び返しに渡すデータ。
         context: u32,
-        /// 次に呼ぶ番号。
+        /// 次に調べる番号。
         next: usize,
         /// 渡し方。
-        listing: crate::win::ddraw::query::Listing,
+        listing: crate::win::ddraw::modes::Listing,
     },
     /// IDirect3DDevice7::EnumTextureFormats の続き。
     D3dEnumFormats {
@@ -141,6 +148,8 @@ pub enum Then {
     },
     /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。
     Mmio(Box<crate::win::winmm::mmio::run::Job>),
+    /// 平らなスクロールバーの手続きが WM_NCCALCSIZE を元の手続きへ渡した続き ([`crate::win::comctl32::flat::size_returned`])。
+    FlatSize(crate::win::comctl32::flat::Sizing),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。
@@ -180,6 +189,13 @@ pub enum Then {
         wparam: u32,
         /// 引数。
         lparam: u32,
+    },
+    /// WindowFromPoint の WM_NCHITTEST の答え ([`crate::win::user32::frompoint::answered`])。
+    FromPoint {
+        /// 尋ねたウィンドウ。
+        hwnd: Hwnd,
+        /// 画面の点。
+        pt: crate::win::user32::Point,
     },
     /// DestroyWindow の続き。
     Destroy {
@@ -361,6 +377,7 @@ impl Windows {
         match reply {
             Reply::Return(value) => self.resume(env, thread, frame, value),
             Reply::Return64(value) => self.resume64(env, thread, frame, value),
+            Reply::ReturnSingle(bits) => self.resume_single(env, thread, frame, bits),
             Reply::Block(pending) => {
                 self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending = Some((pending, frame));
                 Ok(())

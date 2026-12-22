@@ -11,11 +11,10 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::seq::{Done, Send, Step};
-use super::{ClassEncoding, Hwnd};
+use super::{Encoding, Hwnd};
 
 /// ウィンドウの家族の中の位置。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,10 +53,11 @@ pub enum Role {
 const _: () = assert!(core::mem::size_of::<Role>() <= 48);
 
 /// 家族の関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!(User32, "GetWindow", get_window),
     api!(User32, "GetDlgCtrlID", get_dlg_ctrl_id),
     api!(User32, "GetClassNameA", get_class_name_a),
+    api!(User32, "GetClassNameW", get_class_name_w),
     api!(User32, "MapWindowPoints", map_window_points),
     api!(User32, "IsWindowEnabled", is_window_enabled),
     api!(User32, "EnableWindow", enable_window),
@@ -111,7 +111,7 @@ pub(super) struct NotSibling;
 /// 親の語 (GetWindowLongA の GWL_HWNDPARENT の答え)。
 ///
 /// # 契約
-/// - 後: 子は親の番号、持ち主のあるウィンドウは持ち主の番号 (guest/ownedpop.golden の long_parent、dlgowner.golden の parent・hwndparent)、どちらも無ければ 0 (Windows 実機 guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows) @kani(user_family_long_words)
+/// - 後: 子は親の番号、持ち主のあるウィンドウは持ち主の番号 (guest/ownedpop.golden の long_parent、guest/dlgowner.golden の parent・hwndparent)、どちらも無ければ 0 (Windows 実機 guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_long_words)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
@@ -338,7 +338,7 @@ pub(super) fn first_leaf(user: &User, hwnd: Hwnd) -> Option<Hwnd> {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hwnd) -> bool)]
-pub(super) fn shown(user: &User, hwnd: Hwnd) -> bool {
+pub(in crate::win) fn shown(user: &User, hwnd: Hwnd) -> bool {
     let mut at = hwnd;
     loop {
         match shown_step(user.windows.get(&at).map(|window| (window.visible, window.family))) {
@@ -438,27 +438,60 @@ fn get_dlg_ctrl_id(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply
 }
 
 /// # 契約
-/// - 拒む: 大きさが 0 か、W で登録したクラスなら `End`
-/// - 後: クラスの名前 (登録した綴り) を大きさ -1 までの長さで NUL 終わりで書き、書いた長さ (NUL は数えない) を返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。書けなければ access violation @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: [`get_class_name`] の拒むもの、W で登録したクラス (A 版の名前への変換を測っていない) なら `End`
+/// - 後: [`get_class_name`] の A 版 @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`get_class_name`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+    get_class_name(ctx, "GetClassNameA", Encoding::Ansi, args)
+}
+
+/// # 契約
+/// - 拒む: [`get_class_name`] の拒むもの、A で登録したクラス (W 版の名前への変換を測っていない) なら `End`
+/// - 後: [`get_class_name`] の W 版 @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`get_class_name`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn get_class_name_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
+    get_class_name(ctx, "GetClassNameW", Encoding::Wide, args)
+}
+
+/// # 契約
+/// - 拒む: 大きさが 0 か、関数と文字種の違うクラスなら `End`
+/// - 後: クラスの名前 (登録した綴り) を大きさ -1 単位 (A 版はバイト、W 版は UTF-16 の単位) までの長さで NUL 終わりで書き、書いた長さ (NUL は数えない) を返す。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。書けなければ access violation @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーか名前を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "GetClassNameA";
-    let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => window,
-        Err(reply) => return Ok(reply),
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, (u32, u32, u32)) -> Result<Reply, End>)]
+fn get_class_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, buffer, size): (u32, u32, u32)) -> Result<Reply, End> {
+    let full = if encoding == Encoding::Wide && super::imewnd::is_own(ctx, hwnd)? {
+        super::imewnd::CLASS
+    } else {
+        let window = match super::api::window_or_fail(ctx, hwnd, 0)? {
+            Ok(window) => window,
+            Err(reply) => return Ok(reply),
+        };
+        let atom = window.atom;
+        let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
+        if class.encoding != encoding {
+            return Err(unsupported(api, User32Case::WideClassName));
+        }
+        &class.name
     };
-    let atom = window.atom;
-    let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
-    if class.encoding == ClassEncoding::Wide {
-        return Err(unsupported(API, User32Case::WideClassName));
-    }
-    let room = size.checked_sub(1).ok_or(unsupported(API, User32Case::ZeroSizeBuffer))?;
-    let bytes = clipped_name(&class.name, usize::try_from(room).map_err(|_| state("u32 が usize に収まらない"))?);
-    let count = u32::try_from(bytes.len().saturating_sub(1)).map_err(|_| state("写した長さが 32 ビットを超えた"))?;
+    let room = size.checked_sub(1).ok_or(unsupported(api, User32Case::ZeroSizeBuffer))?;
+    let name = clipped_name(full, usize::try_from(room).map_err(|_| state("u32 が usize に収まらない"))?);
+    let count = u32::try_from(name.len().saturating_sub(1)).map_err(|_| state("写した長さが 32 ビットを超えた"))?;
+    let bytes = match encoding {
+        Encoding::Ansi => name,
+        // W のクラスの名前は ASCII だけを登録するので、バイトがそのまま単位の値になる。
+        Encoding::Wide => name.iter().flat_map(|&byte| u16::from(byte).to_le_bytes()).collect(),
+    };
     if let Err(reply) = ctx.write_or_raise(Va::new(buffer), &bytes)? {
         return Ok(reply);
     }
@@ -499,9 +532,8 @@ fn map_window_points(ctx: &mut Ctx<'_, '_, User>, (from, to, points, count): (u3
     if count > POINTS_LIMIT {
         return Err(unsupported("MapWindowPoints", User32Case::TooManyPoints));
     }
-    let (Some(start), Some(end)) = (origin(ctx.dll(), from), origin(ctx.dll(), to)) else {
-        return ctx.fail(WinError::INVALID_WINDOW_HANDLE, 0);
-    };
+    let Some(start) = origin(ctx.dll(), from) else { return super::imewnd::missing(ctx, from, 0) };
+    let Some(end) = origin(ctx.dll(), to) else { return super::imewnd::missing(ctx, to, 0) };
     let dx = start.0.wrapping_sub(end.0);
     let dy = start.1.wrapping_sub(end.1);
     let mut bytes = vec![0u8; crate::guest::host_len(count.saturating_mul(8))];
@@ -532,8 +564,8 @@ fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 拒む: コントロールでないウィンドウか、フォーカスを持つコントロールを止めるなら `End`
-/// - 後: 前に止まっていれば TRUE、動いていれば FALSE を返す。状態が変われば WS_DISABLED を替え、止めるときは WM_CANCELMODE を、どちらも WM_ENABLE (動くか) を送る。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: コントロールでもこのスレッドのゲストのクラスの子でもないウィンドウか、フォーカスを持つコントロールを止めるなら `End`
+/// - 後: 前に止まっていれば TRUE、動いていれば FALSE を返す。状態が変われば WS_DISABLED を替え、止めるときは WM_CANCELMODE を、どちらも WM_ENABLE (動くか) を送る。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 様式を替えた後で列を始める途中で止まる
 /// - 順序: (止めるなら WM_CANCELMODE →) 様式を替える → WM_ENABLE
@@ -549,21 +581,27 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
     };
     let was_disabled = window.style & WS_DISABLED != 0;
     let handle = Hwnd(hwnd);
-    let Some(control) = super::control::any_control(ctx.dll(), handle) else {
+    // ゲストのクラスの子は、コントロールと同じ列をゲストの手続きが受ける (Windows 実機 guest/formstay.golden の disable・enable)。
+    let guest_child = matches!((&window.role, window.family), (Role::Guest, Family::Child { .. })) && window.thread == at.thread;
+    let control = super::control::any_control(ctx.dll(), handle);
+    if control.is_none() && !guest_child {
         return Err(unsupported(API, User32Case::EnableNonControl));
-    };
+    }
     let steps = match (enable != 0, was_disabled) {
         (true, false) | (false, true) => return Ok(Reply::Return(u32::from(was_disabled))),
         (true, true) => {
             set_disabled(ctx, handle, false)?;
-            vec![Step::Send(Send::any_control(control, WM_ENABLE, TRUE, 0))]
+            vec![Step::Send(control.map_or(Send::values(handle, WM_ENABLE, TRUE, 0), |control| Send::any_control(control, WM_ENABLE, TRUE, 0)))]
         }
         (false, false) => {
             if ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
                 return Err(unsupported(API, User32Case::DisableFocusedControl));
             }
             set_disabled(ctx, handle, true)?;
-            vec![Step::Send(Send::any_control(control, WM_CANCELMODE, 0, 0)), Step::Send(Send::any_control(control, WM_ENABLE, FALSE, 0))]
+            vec![
+                Step::Send(control.map_or(Send::values(handle, WM_CANCELMODE, 0, 0), |control| Send::any_control(control, WM_CANCELMODE, 0, 0))),
+                Step::Send(control.map_or(Send::values(handle, WM_ENABLE, FALSE, 0), |control| Send::any_control(control, WM_ENABLE, FALSE, 0))),
+            ]
         }
     };
     super::seq::run(ctx, at.thread, steps, Done::Value(u32::from(was_disabled)))

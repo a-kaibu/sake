@@ -119,7 +119,7 @@ impl Vectored {
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self, List, Option<u32>) -> Option<(u32, u32)>)]
-    fn following(&self, list: List, after: Option<u32>) -> Option<(u32, u32)> {
+    pub(in crate::win::kernel32) fn following(&self, list: List, after: Option<u32>) -> Option<(u32, u32)> {
         let entries = match list {
             List::Exceptions => &self.exceptions,
             List::Continues => &self.continues,
@@ -156,20 +156,26 @@ const fn continues(answer: u32) -> bool {
 }
 
 impl Windows {
-    /// `after` より後のベクタ化された例外のハンドラを呼ぶ。残りが無ければ連なりへ進む。
+    /// `after` より後のベクタ化された例外のハンドラを呼ぶ。残りが無ければ連なりへ進む (続けられない失敗の知らせはプロセスを終える)。
     ///
     /// # 契約
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 次のハンドラがあれば EXCEPTION_POINTERS を渡して移り、無ければ連なりの先頭から探す @test(sake::guests vectored::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 後: 次のハンドラがあれば EXCEPTION_POINTERS を渡して移り、無ければ連なりの先頭から探す。続けられない失敗の知らせなら、連なりへ進まずにプロセスを例外の番号で終える @test(sake::guests vectored::the_default_host_matches_windows) @test(sake::guests oncefatal::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, Option<u32>) -> Result<(), End>)]
     pub(super) fn vectored_after(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, after: Option<u32>) -> Result<(), End> {
         if let Some(entry) = self.kernel32.vectored.following(List::Exceptions, after) {
             return self.call_vectored(env, thread, at, block, Stage::Vectored, entry);
+        }
+        if block.kind == Kind::Fatal {
+            return self.terminate(env, record);
+        }
+        if matches!(block.kind, Kind::WideText | Kind::AnsiText) {
+            return self.text_caught(env, thread, block, record.address);
         }
         let mut block = block;
         block.stage = Stage::Handler;
@@ -183,8 +189,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読めない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: EXCEPTION_CONTINUE_EXECUTION なら (続けられない例外でも) 続ける時のハンドラへ進み、他は次のハンドラへ進む @test(sake::guests vectored::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, u32) -> Result<(), End>)]
@@ -201,8 +207,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 続ける時のハンドラがあれば先頭へ移り、無ければ CONTEXT で続ける @test(sake::guests vectored::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block) -> Result<(), End>)]
@@ -216,13 +222,14 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: EXCEPTION_CONTINUE_EXECUTION なら残りを呼ばずに CONTEXT で続け、他は次の続ける時のハンドラへ進む @test(sake::guests vectored::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, u32) -> Result<(), End>)]
     pub(super) fn continuing_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, answer: u32) -> Result<(), End> {
         if continues(answer) {
+            self.text_finished(env, block)?;
             return self.continue_from(env, thread, block.context);
         }
         self.continuing_after(env, thread, at, block, Some(block.current))
@@ -234,16 +241,17 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 次のハンドラがあれば EXCEPTION_POINTERS を渡して移り、無ければ CONTEXT で続ける @test(sake::guests vectored::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, Option<u32>) -> Result<(), End>)]
     fn continuing_after(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, after: Option<u32>) -> Result<(), End> {
-        match self.kernel32.vectored.following(List::Continues, after) {
-            Some(entry) => self.call_vectored(env, thread, at, block, Stage::Continuing, entry),
-            None => self.continue_from(env, thread, block.context),
+        if let Some(entry) = self.kernel32.vectored.following(List::Continues, after) {
+            return self.call_vectored(env, thread, at, block, Stage::Continuing, entry);
         }
+        self.text_finished(env, block)?;
+        self.continue_from(env, thread, block.context)
     }
 
     /// 登録 `(番号, ハンドラ)` を段 `stage` で呼ぶ。連なりには何も積まない。
@@ -252,8 +260,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 段と番号を配送の状態に覚え、戻り先と EXCEPTION_POINTERS を置いてハンドラへ移る。置けなければプロセスを例外の番号で終える @test(sake::guests vectored::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックへ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックへ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, Stage, (u32, u32)) -> Result<(), End>)]

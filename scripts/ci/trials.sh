@@ -10,14 +10,18 @@
 # 2. 全ての体験版で、参照実行器で cross 欄の命令数までの記録を作り、baseline と最適化の段で再生してホストとの
 #    やり取り・画面と音の要約・終わり方・命令の数が全て同じことを確かめる (trace::cross_replay)。
 #
-#    TRIALS_CROSS=false なら飛ばす (CI は命令の実行に関わるソースを変えたときと毎朝だけ比べる)。
+#    TRIALS_CROSS=false なら飛ばす (CI は命令の実行に関わるソースを変えたときと毎朝だけ比べる)。TRIALS_CROSS_SHARE=4 なら
+#    cross 欄の 4 分の 1 までの頭を比べる (PR と main の push。毎朝の run は全て)。
+#
+# TRIALS_STAGES=true なら上の 1 と 2 の代わりに、題名の画面が出るか (docs/trial-scenes の台本と Windows の記録) を決めて、台帳
+# docs/trial-stages.tsv と照らす (scripts/ci/trial_stages.py。朝の全件検査。TRIAL_STAGES_UPDATE=1 なら台帳を書き直す)。
 #
 # TRIAL_BENCH_UPDATE=1 なら基準を書き直す。TRIALS_ONLY=<sha> なら一つだけ。
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-# 機械のフォント (リポジトリに入れない msgothic.ttc) を target/fonts に置く (システムのフォントの層が読む)。
+# 機械のフォント (リポジトリに入れない msgothic.ttc と meiryo.ttc) を target/fonts に置く (システムのフォントの層が読む)。
 scripts/ci/fonts.sh
 repo="${SAKE_TRIALS_REPOSITORY:-$(printf '%s' "${GITHUB_REPOSITORY_OWNER:-a-kaibu}" | tr '[:upper:]' '[:lower:]')/sake-trials}"
 games="${SAKE_TRIALS_DIR:-target/trials}"
@@ -30,6 +34,7 @@ mkdir -p "$games" "$out" "$runs"
 python3 -B scripts/ci/test_trial_store.py
 python3 -B scripts/ci/test_trial_bench.py
 python3 -B scripts/ci/test_trial_install.py
+python3 -B scripts/ci/test_trial_scenes.py
 cargo build --release --locked -p sake-cli
 sake="$(pwd)/target/release/sake"
 
@@ -76,6 +81,34 @@ input_of() {
 }
 export -f input_of
 
+root="$(pwd)"
+export sake games out root runs
+
+# 体験版 $1 が題名の画面に着くか (報告は $out/stages/<sha>/report.txt)。着いた画面の絵は成人向けのことがあるので置いたままにせず消す。
+stage_one() {
+  local sha="$1" codepage="$2" screen="$3" exe="$4"
+  local path place="$root/$out/stages/$sha"
+  [ ! -f "$root/docs/trial-scenes/$sha/excluded.txt" ] || return 0
+  rm -rf "$place"
+  mkdir -p "$place"
+  python3 -B scripts/ci/trial_scenes.py program "docs/trial-scenes/$sha" > "$place/program.txt"
+  path="$(fresh "$sha" stages "$exe")" || return 1
+  (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$place/run.sakeprof" --engine optimizing --codepage "$codepage" --screen "$screen" --fonts "$root/target/fonts" --steps 1000000000000 --virtual-clock --no-guest --scenes "$place/program.txt" --shots "$place" > "$place/run.log" 2>&1) || true
+  [ -n "${TRIAL_STAGES_KEEP_SHOTS:-}" ] || rm -f "$place"/*.bmp
+  rm -rf "$runs/$sha.stages"
+}
+export -f stage_one
+if [ "${TRIALS_STAGES:-}" = true ]; then
+  python3 -B scripts/ci/trial_scenes.py check docs/trials.tsv docs/trial-scenes
+  awk -F'\t' '!/^#/ && NF { print $1 "\t" $2 "\t" $9 "\t" $6 }' docs/trials.tsv \
+    | { if [ -n "${TRIALS_ONLY:-}" ]; then grep "^$TRIALS_ONLY"; else cat; fi; } \
+    | xargs -d '\n' -n 1 -P "$(nproc)" bash -c 'IFS=$'"'"'\t'"'"' read -r sha codepage screen exe <<< "$1"; stage_one "$sha" "$codepage" "$screen" "$exe"' _
+  update=()
+  [ -n "${TRIAL_STAGES_UPDATE:-}" ] && update=(--update)
+  python3 -B scripts/ci/trial_stages.py check docs/trials.tsv docs/trial-scenes "$out/stages" docs/trial-stages.tsv "${update[@]}"
+  exit
+fi
+
 # 継続ベンチ: 体験版ごとに一つの処理 (CPU の数だけ並べる)。
 bench_one() {
   local sha="$1" codepage="$2" steps="$3" screen="$4" exe="$5"
@@ -90,10 +123,8 @@ bench_one() {
   "$sake" prof triage "$out/$sha.sakeprof" > "$out/$sha.triage.json"
 }
 export -f bench_one
-root="$(pwd)"
-export sake games out root runs
-awk -F'\t' '!/^#/ && NF { print $1 "\t" $2 "\t" $3 "\t" $9 "\t" $6 }' docs/trials.tsv \
-  | { if [ -n "${TRIALS_ONLY:-}" ]; then grep "^$TRIALS_ONLY"; else cat; fi; } \
+rows="$(python3 -B scripts/ci/trial_bench.py steps docs/trials.tsv docs/trial-bench "${TRIALS_ONLY:-}" 1)"
+printf '%s\n' "$rows" \
   | xargs -d '\n' -n 1 -P "$(nproc)" bash -c 'IFS=$'"'"'\t'"'"' read -r sha codepage steps screen exe <<< "$1"; bench_one "$sha" "$codepage" "$steps" "$screen" "$exe"' _
 
 fail=0
@@ -127,7 +158,7 @@ cross_one() {
   rm -rf "$runs/$sha.record" "$runs/$sha.baseline" "$runs/$sha.optimizing"
 }
 export -f cross_one
-rows="$(python3 -B scripts/ci/trial_bench.py cross docs/trials.tsv "${TRIALS_ONLY:-}")"
+rows="$(python3 -B scripts/ci/trial_bench.py cross docs/trials.tsv docs/trial-bench "${TRIALS_ONLY:-}" "${TRIALS_CROSS_SHARE:-1}")"
 rm -f "$out"/*.cross
 printf '%s\n' "$rows" \
   | xargs -d '\n' -n 1 -P "$(nproc)" bash -c 'IFS=$'"'"'\t'"'"' read -r sha codepage cross screen exe <<< "$1"; cross_one "$sha" "$codepage" "$cross" "$screen" "$exe"' _ || true

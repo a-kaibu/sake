@@ -1,10 +1,10 @@
-//! kernel32 の CompareStringA・lstrcmpA・lstrcmpiA・LCMapStringA (LCMAP_SORTKEY)。
+//! kernel32 の CompareStringA・lstrcmpA・lstrcmpiA・lstrcmpW・lstrcmpiW・LCMapStringA (LCMAP_SORTKEY)。
 //!
 //! Windows 実機 (guest/krkrboot.golden・guest/trialmisc.golden・guest/sortkey.golden) で測った規則: LOCALE_USER_DEFAULT で、
 //! 比べ方が 0 か NORM_IGNORECASE なら、二つの列を並べ方のキー (sortkey.rs) の順に比べる (同じバイトの列は CSTR_EQUAL)。
 //! プロセスで最初の比べる呼び出し (CompareStringA・lstrcmpA・lstrcmpiA) は最後のエラーを 0 (ERROR_SUCCESS) にし、それより後の
 //! 呼び出しは変えない。lstrcmpiA は NORM_IGNORECASE の順で -1・0・1 を返し、NULL の列は空の列より前 (両方 NULL は 0) で
-//! 最後のエラーを ERROR_INVALID_PARAMETER にする。
+//! 最後のエラーを ERROR_INVALID_PARAMETER にする。W 版は同じ文字の A 版と同じ答え (guest/cmpw.golden)。
 
 use crate::win::cases::Kernel32Case;
 use crate::win::api::{Api, api, unsupported};
@@ -14,17 +14,21 @@ use crate::guest::Va;
 use crate::win::kernel32::ctype::ansi::{Mapping, map_bytes};
 use crate::win::kernel32::sortkey::{compare_keys, sort_key};
 use std::cmp::Ordering;
-use crate::win::kernel32::codepage::{Length, read_bytes};
+use crate::win::encoding::Encoding;
+use crate::run::CodePage;
+use crate::win::kernel32::codepage::{Length, ansi, read_bytes, read_units, wide};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// 文字列を比べる関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 6] = [
     api!(Kernel32, "CompareStringA", compare_string_a),
     api!(Kernel32, "LCMapStringA", lc_map_string_a),
     api!(Kernel32, "lstrcmpA", lstrcmp_a),
     api!(Kernel32, "lstrcmpiA", lstrcmpi_a),
+    api!(Kernel32, "lstrcmpW", lstrcmp_w),
+    api!(Kernel32, "lstrcmpiW", lstrcmpi_w),
 ];
 
 /// LOCALE_USER_DEFAULT。
@@ -68,15 +72,16 @@ const fn signed(order: Ordering) -> u32 {
 ///
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
-/// - 後: 並べ方を準備済みにする。準備していなかったなら最後のエラーを 0 にする @test(the_krkrboot_scenario_translated_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows)
+/// - 後: 並べ方を準備済みにする。準備していなかったなら最後のエラーを 0 にして真 @test(the_krkrboot_scenario_translated_matches_windows) @test(sake::guests trialmisc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 準備済みにした後、最後のエラーを書く途中で止まる
-fn first_compare(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(), End> {
-    if ctx.dll().sorting == Sorting::Unready {
+pub(in crate::win) fn first_compare(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<bool, End> {
+    let first = ctx.dll().sorting == Sorting::Unready;
+    if first {
         ctx.dll_mut().sorting = Sorting::Ready;
         ctx.set_last_error(WinError::SUCCESS)?;
     }
-    Ok(())
+    Ok(first)
 }
 
 /// 並べ方の準備 (プロセスで最初の CompareStringA が最後のエラーを 0 にする、guest/krkrboot.golden の compare.same)。
@@ -156,7 +161,7 @@ fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, firs
     }
     let first = text(ctx, first, first_len)?;
     let second = text(ctx, second, second_len)?;
-    let order = if first == second { Ordering::Equal } else { compare_keys(&first, &second, flags & NORM_IGNORECASE != 0, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))? };
+    let order = order_of(&first, &second, flags & NORM_IGNORECASE != 0, ctx.core().code_page).ok_or(unsupported(API, Kernel32Case::UnmeasuredSortBytes))?;
     first_compare(ctx)?;
     Ok(Reply::Return(cstr(order)))
 }
@@ -172,7 +177,7 @@ fn compare_string_a(ctx: &mut Ctx<'_, '_, Kernel32>, (locale, flags, first, firs
 /// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn lstrcmpi_a(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (u32, u32)) -> Result<Reply, End> {
-    lstrcmp_with(ctx, "lstrcmpiA", (first, second), true)
+    lstrcmp_with(ctx, "lstrcmpiA", Encoding::Ansi, (first, second), true)
 }
 
 /// `lstrcmpA(一つ目, 二つ目)` — 大文字と小文字を区別する CompareStringA(LOCALE_USER_DEFAULT, 0) の答えから 2 を引いた値
@@ -187,28 +192,116 @@ fn lstrcmpi_a(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (u32, u32)) -> R
 /// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
 #[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn lstrcmp_a(ctx: &mut Ctx<'_, '_, Kernel32>, (first, second): (u32, u32)) -> Result<Reply, End> {
-    lstrcmp_with(ctx, "lstrcmpA", (first, second), false)
+    lstrcmp_with(ctx, "lstrcmpA", Encoding::Ansi, (first, second), false)
 }
 
-/// lstrcmpA と lstrcmpiA の共通: 大文字と小文字を区別しない (`ignore_case`) か区別するキーの順で比べる。
-///
 /// # 契約
-/// - 拒む: 読めない文字列、0x00 か ASCII でないバイトを含む違う列は `Unsupported`
-/// - 後: キーの順の -1・0・1。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出しなら最後のエラーを 0 にする @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests lstrcmpa::the_default_host_matches_windows)
+/// - 拒む: [`lstrcmp_with`] の拒む文字列なら `End`
+/// - 後: 大文字と小文字を区別するキーの順の、W 版の [`lstrcmp_with`] の答え @test(sake::guests cmpw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
-#[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, (u32, u32), bool) -> Result<Reply, End>)]
-fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (first, second): (u32, u32), ignore_case: bool) -> Result<Reply, End> {
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn lstrcmp_w(ctx: &mut Ctx<'_, '_, Kernel32>, texts: (u32, u32)) -> Result<Reply, End> {
+    lstrcmp_with(ctx, "lstrcmpW", Encoding::Wide, texts, false)
+}
+
+/// # 契約
+/// - 拒む: [`lstrcmp_with`] の拒む文字列なら `End`
+/// - 後: NORM_IGNORECASE のキーの順の、W 版の [`lstrcmp_with`] の答え @test(sake::guests cmpw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn lstrcmpi_w(ctx: &mut Ctx<'_, '_, Kernel32>, texts: (u32, u32)) -> Result<Reply, End> {
+    lstrcmp_with(ctx, "lstrcmpiW", Encoding::Wide, texts, true)
+}
+
+/// 二つのバイト列の並べ方の順。
+///
+/// # 契約
+/// - 拒む: 測っていない文字を含む違う列なら `None`
+/// - 後: 同じ列は `Equal`、他はキーの順 @test(sake::guests lstrcmpa::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&[u8], &[u8], bool, CodePage) -> Option<Ordering>)]
+fn order_of(first: &[u8], second: &[u8], ignore_case: bool, code_page: CodePage) -> Option<Ordering> {
+    if first == second { Some(Ordering::Equal) } else { compare_keys(first, second, ignore_case, code_page) }
+}
+
+/// 二つの UTF-16 の列の並べ方の順。並べ方は文字で決まるので、同じ文字の ANSI のバイトの順で答える。
+///
+/// # 契約
+/// - 拒む: 違う列に、ANSI のコードページ `code_page` で表して元へ戻せない文字か、測っていない文字があれば `None`
+/// - 後: 同じ列は `Equal`、他は同じ文字のバイト列の [`order_of`] @test(sake::guests cmpw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 単位はどの値でも (変換して比べるだけ)
+#[flux_rs::spec(fn(&[u16], &[u16], bool, CodePage) -> Option<Ordering>)]
+fn wide_order(first: &[u16], second: &[u16], ignore_case: bool, code_page: CodePage) -> Option<Ordering> {
+    if first == second {
+        return Some(Ordering::Equal);
+    }
+    order_of(&exact_ansi(first, code_page)?, &exact_ansi(second, code_page)?, ignore_case, code_page)
+}
+
+/// 元へ戻せる ANSI のバイト列。
+///
+/// # 契約
+/// - 拒む: `code_page` に無い文字があれば `None`
+/// - 後: `units` へ戻るバイト列 @test(sake::guests cmpw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 単位はどの値でも (変換するだけ)
+#[flux_rs::spec(fn(&[u16], CodePage) -> Option<Vec<u8>>)]
+fn exact_ansi(units: &[u16], code_page: CodePage) -> Option<Vec<u8>> {
+    ansi(units, code_page).filter(|bytes| wide(bytes, code_page).as_deref() == Some(units))
+}
+
+/// `api` の 0 で終わる UTF-16 の文字列 (終わりの 0 は含めない)。
+///
+/// # 契約
+/// - 拒む: 読めない文字列は `api` の `Unsupported`
+/// - 後: 終わりの 0 の前までの単位 @test(sake::guests cmpw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Vec<u16>, End>)]
+fn units_for(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32) -> Result<Vec<u16>, End> {
+    let mut units = read_units(ctx.process(), ctx.env(), at, Length::Terminated)?.ok_or(unsupported(api, Kernel32Case::UnreadableString))?;
+    units.pop();
+    Ok(units)
+}
+
+/// lstrcmp と lstrcmpi の A 版と W 版の共通: 大文字と小文字を区別しない (`ignore_case`) か区別するキーの順で比べる。
+///
+/// # 契約
+/// - 拒む: 読めない文字列、並べ方を測っていない文字を含む違う列、ANSI のコードページに無い文字を含む違う W 版の列は `Unsupported`
+/// - 後: キーの順の -1・0・1。NULL は空の列より前 (両方 NULL は 0) で最後のエラーを ERROR_INVALID_PARAMETER にする。プロセスで最初の比べる呼び出しなら最後のエラーを 0 にする @test(sake::guests trialmisc::the_default_host_matches_windows) @test(sake::guests lstrcmpa::the_default_host_matches_windows) @test(sake::guests cmpw::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地はゲストの値で、u32 の全ての値をとる
+#[flux_rs::sig(fn(&mut Ctx<Kernel32>, &str, Encoding, (u32, u32), bool) -> Result<Reply, End>)]
+fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, encoding: Encoding, (first, second): (u32, u32), ignore_case: bool) -> Result<Reply, End> {
     if first == 0 || second == 0 {
         let order = (first != 0).cmp(&(second != 0));
         return ctx.fail(WinError::INVALID_PARAMETER, signed(order));
     }
-    let terminated = u32::MAX;
-    let first = text_for(ctx, api, first, terminated)?;
-    let second = text_for(ctx, api, second, terminated)?;
-    let order = if first == second { Ordering::Equal } else { compare_keys(&first, &second, ignore_case, ctx.core().code_page).ok_or(unsupported(api, Kernel32Case::UnmeasuredSortBytes))? };
+    let ordered = match encoding {
+        Encoding::Ansi => {
+            let first = text_for(ctx, api, first, u32::MAX)?;
+            let second = text_for(ctx, api, second, u32::MAX)?;
+            order_of(&first, &second, ignore_case, ctx.core().code_page)
+        }
+        Encoding::Wide => {
+            let first = units_for(ctx, api, first)?;
+            let second = units_for(ctx, api, second)?;
+            wide_order(&first, &second, ignore_case, ctx.core().code_page)
+        }
+    };
+    let order = ordered.ok_or(unsupported(api, Kernel32Case::UnmeasuredSortBytes))?;
     first_compare(ctx)?;
     Ok(Reply::Return(signed(order)))
 }

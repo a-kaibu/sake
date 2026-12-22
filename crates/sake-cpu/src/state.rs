@@ -127,6 +127,9 @@ impl Reg {
     /// 全てのレジスタ。番号の順。
     pub const ALL: [Reg; 8] = [Reg::Eax, Reg::Ecx, Reg::Edx, Reg::Ebx, Reg::Esp, Reg::Ebp, Reg::Esi, Reg::Edi];
 
+    /// PUSHA・PUSHAD が積んだレジスタの、低い番地からの順 (POPA・POPAD が下ろす順)。
+    pub const STACKED: [Reg; 8] = [Reg::Edi, Reg::Esi, Reg::Ebp, Reg::Esp, Reg::Ebx, Reg::Edx, Reg::Ecx, Reg::Eax];
+
     /// 命令の中の番号の下位 3 ビットから決める。
     ///
     /// # 契約
@@ -284,14 +287,18 @@ impl Flags {
     pub const DF: u32 = 1 << 10;
     /// オーバーフロー。
     pub const OF: u32 = 1 << 11;
+    /// 入出力の特権の段 (IOPL、2 ビット)。
+    pub const IOPL: u32 = 3 << 12;
+    /// 入れ子のタスク (NT)。
+    pub const NT: u32 = 1 << 14;
     /// 演算の結果を表す 6 つのフラグ。
     pub const STATUS: u32 = Flags::CF | Flags::PF | Flags::AF | Flags::ZF | Flags::SF | Flags::OF;
     /// LAHF・SAHF が AH と移すフラグ。
     pub const LAHF: u32 = Flags::SF | Flags::ZF | Flags::AF | Flags::PF | Flags::CF;
     /// 常に 1 のビット。
     const FIXED: u32 = 1 << 1;
-    /// `POPFD` が利用者のコードから変えられるビット (状態、TF、DF、AC、ID)。
-    const POPF: u32 = Flags::STATUS | Flags::TF | Flags::DF | (1 << 18) | (1 << 21);
+    /// `POPFD` が利用者のコードから変えられるビット (状態、TF、DF、NT、AC、ID)。
+    const POPF: u32 = Flags::STATUS | Flags::TF | Flags::DF | (1 << 14) | (1 << 18) | (1 << 21);
     /// `PUSHFD` が見せないビット (RF、VM)。
     const HIDDEN: u32 = (1 << 16) | (1 << 17);
 
@@ -349,7 +356,7 @@ impl Flags {
     /// `POPFD` が読んだ値を反映したもの。利用者のコードから変えられないビットは保つ。
     ///
     /// # 契約
-    /// - 後: POPFD が変えられるビット (状態、TF、DF、AC、ID) を `value` のものにし、他は保ったフラグ @test(registers_parts_and_flags_read_back_what_was_written)
+    /// - 後: POPFD が変えられるビット (状態、TF、DF、NT、AC、ID) を `value` のものにし、他は保ったフラグ @test(registers_parts_and_flags_read_back_what_was_written)
     ///
     /// 篩型で絞らない: スタックから戻すビット列は任意
     #[must_use]
@@ -395,19 +402,21 @@ pub struct Cpu {
     pub fpu: crate::fpu::Fpu,
     /// SSE の状態。
     pub sse: crate::sse::Sse,
+    /// セグメントレジスタのセレクタ。
+    pub selectors: crate::segment::Selectors,
 }
 
 impl Cpu {
     /// 全てのレジスタが 0 で、`eip` から始まる状態 (x87 は FNINIT の後の状態)。
     ///
     /// # 契約
-    /// - 後: 整数のレジスタが 0、EIP が `eip`、フラグが初期値、x87 が FNINIT の後の状態、SSE が電源投入の後の状態 @test(registers_parts_and_flags_read_back_what_was_written)
+    /// - 後: 整数のレジスタが 0、EIP が `eip`、フラグが初期値、x87 が FNINIT の後の状態、SSE が電源投入の後の状態、セレクタが [`crate::segment::Selectors::WINDOWS`] @test(registers_parts_and_flags_read_back_what_was_written)
     ///
     /// 篩型で絞らない: どの 32 ビットの番地からでも始めうる
     #[must_use]
     #[flux_rs::spec(fn(u32) -> Cpu)]
     pub const fn new(eip: u32) -> Cpu {
-        Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT, sse: crate::sse::Sse::INIT }
+        Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT, sse: crate::sse::Sse::INIT, selectors: crate::segment::Selectors::WINDOWS }
     }
 
     /// FXSAVE の形の像の x87・MXCSR・XMM を読み込む (FXRSTOR、NtContinue の CONTEXT の拡張の部分)。

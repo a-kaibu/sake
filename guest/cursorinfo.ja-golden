@@ -1,0 +1,26 @@
+cursorinfo: start
+size.0 answer=0x00000000 error=0x00000057 size=0x00000000 flags=0xcccccccc cursor=untouched at=untouched guard=0xcccccccc
+size.19 answer=0x00000000 error=0x00000057 size=0x00000013 flags=0xcccccccc cursor=untouched at=untouched guard=0xcccccccc
+size.21 answer=0x00000000 error=0x00000057 size=0x00000015 flags=0xcccccccc cursor=untouched at=untouched guard=0xcccccccc
+size.24 answer=0x00000000 error=0x00000057 size=0x00000018 flags=0xcccccccc cursor=untouched at=untouched guard=0xcccccccc
+plain answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+outside.more answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+outside.more answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+outside.back answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+hidden answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+shown answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+wait answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+none answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+cross answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+less answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+less answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+more answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+more answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+more answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000001 cursor=0x00007f03 at=pointer guard=0xcccccccc
+back answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+destroyed answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+outside.more answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+outside.more answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+outside.back answer=0x00000001 error=0x000004d2 size=0x00000000 flags=0x00000000 cursor=null at=pointer guard=0xcccccccc
+null.answer=0x00000000 error=0x000003e6
+cursorinfo: end

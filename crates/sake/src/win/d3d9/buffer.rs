@@ -47,7 +47,7 @@ pub(super) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, length, u
     if length < fvf_stride(fvf) {
         return Err(unsupported(API, D3d9Case::VertexSize));
     }
-    let base = super::needs::allocate_resource(ctx, length)?;
+    let base = ctx.surface_memory(length)?;
     let buffer = VertexBuffer { device: this, length, usage, fvf, pool, base };
     give_child(ctx, API, this, Kind::VertexBuffer(buffer), out)
 }

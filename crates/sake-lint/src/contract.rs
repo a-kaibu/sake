@@ -16,16 +16,22 @@ pub(crate) const CONTRACTS_MD: &str = "docs/contracts.md";
 const LEDGER: &str = "docs/invariants.toml";
 
 /// 契約を求める範囲: 製品の crate。試験・検査・計測・lint の crate は外す。
-pub(crate) const SCOPE: [&str; 16] = [
+pub(crate) const SCOPE: &[&str] = &[
     "crates/sake/src/",
+    "crates/sake-arm64/src/",
     "crates/sake-cli/src/",
     "crates/sake-cpu/src/",
     "crates/sake-crt/src/",
+    "crates/sake-files/src/",
+    "crates/sake-process/src/",
     "crates/sake-guestmem/src/",
     "crates/sake-host-fake/src/",
     "crates/sake-host-native/src/",
+    "crates/sake-isa/src/",
     "crates/sake-jit/src/",
     "crates/sake-image/src/",
+    "crates/sake-linux/src/",
+    "crates/sake-mac/src/",
     "crates/sake-macho/src/",
     "crates/sake-mpeg1/src/",
     "crates/sake-node/src/",
@@ -33,6 +39,7 @@ pub(crate) const SCOPE: [&str; 16] = [
     "crates/sake-wasm/src/",
     "crates/sake-wasmi/src/",
     "crates/sake-win16/src/",
+    "crates/sake-x64/src/",
 ];
 
 /// 範囲の中の、試験と証明でないファイル。
@@ -40,7 +47,7 @@ pub(crate) fn scope(repo: &Repo) -> Vec<(&str, &str)> {
     SCOPE
         .iter()
         .flat_map(|prefix| repo.under(prefix, ".rs"))
-        .filter(|(path, _)| !path.ends_with("/tests.rs") && !path.ends_with("/proofs.rs"))
+        .filter(|(path, _)| !path.ends_with("/tests.rs") && !path.ends_with("/proofs.rs") && !path.contains("/proofs/"))
         .collect()
 }
 
@@ -50,10 +57,23 @@ pub(crate) fn contracts(repo: &Repo, report: &mut Report) {
     if !repo.has(CONTRACTS_MD) {
         report.add(CONTRACTS_MD, 1, "契約の書き方の文書が無い");
     }
+    listed(repo, report);
     let demands = Demands { invariant_owners: &[], ordered_owners: &[] };
     let frames = BTreeSet::new();
     let setting = Setting { ledger: LEDGER, verus: "", tests: crate::scope::TESTS_TXT, demands, frames: Frames { owners: &[], methods: &frames }, library: kome_contract::KOME_LIBRARY };
     check_all(repo, &scope(repo), &setting, report);
+}
+
+/// Flux で検査する crate (製品の crate) は全て契約の範囲にある (新しい crate を [`SCOPE`] に足し忘れると、契約・篩型・
+/// 互換設定の規則がどれも見ない)。計測器 (sake-meter) は篩型だけを求める。
+fn listed(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.under("crates/", "/Cargo.toml") {
+        let sources = path.replacen("Cargo.toml", "src/", 1);
+        let known = SCOPE.contains(&sources.as_str()) || crate::flux_sigs::EXTRA.contains(&sources.as_str());
+        if text.contains("[package.metadata.flux]") && !known {
+            report.add(path, 1, "Flux で検査する crate が契約の範囲 (sake-lint の contract.rs の SCOPE) に無い");
+        }
+    }
 }
 
 /// この設定のファイル。
@@ -110,6 +130,8 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
         copied_analysis,
         no_library,
         own_check,
+        // 製品の crate を足して、範囲に足し忘れる。
+        |repo| repo.append("crates/sake-fresh/Cargo.toml", "[package]\nname = \"sake-fresh\"\n\n[package.metadata.flux]\nenabled = true"),
         // 49 個ある名前の試験を、名前だけで指す (どの試験が確かめるか決まらない)。
         |repo| repo.edit("crates/sake/src/win/kernel32/mutex.rs", |text| text.replacen("@test(sake::guests mutex::the_default_host_matches_windows)", "@test(the_default_host_matches_windows)", 1)),
         // 無い試験の識別で指す (binary が違う)。
@@ -140,12 +162,12 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 「変える」に無い場所を書く。
     |repo| repo.edit("crates/sake-guestmem/src/region.rs", |text| text.replacen("    fn read(&self, at: u64, out: &mut [u8]) -> bool {\n", "    fn read(&mut self, at: u64, out: &mut [u8]) -> bool {\n        let _ = self.bytes.get_mut(0..0).is_some_and(|bytes| { bytes.fill(0); true });\n", 1)),
     // `RefCell::try_borrow_mut` で借りて書く関数 (内側の可変性) の「変える」から、借りた入れ物を外す。
-    |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("    /// - 変える: self.shared\n    /// - 失敗: 変えうる self.shared — 借りるだけで、範囲が無ければ", "    /// - 失敗: 何も変えない — 借りるだけで、範囲が無ければ", 1)),
+    |repo| repo.edit("crates/sake-wasmi/src/machine.rs", |text| text.replacen("    /// - 変える: self.shared\n    /// - 失敗: 変えうる self.shared — 借りるだけで、範囲が無ければ", "    /// - 失敗: 何も変えない — 借りるだけで、範囲が無ければ", 1)),
     // 組への代入 `(self.engine, ..) = (..)` で書く欄を「変える」から外す。
-    |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("/// - 変える: self.engine, self.linker, ", "/// - 変える: self.linker, ", 1)),
+    |repo| repo.edit("crates/sake-wasmi/src/machine.rs", |text| text.replacen("/// - 変える: self.engine, self.linker, self.memory, ", "/// - 変える: self.linker, self.memory, ", 1)),
     // 範囲の外の crate から `use` した型 (`wasmi::Memory`) を、範囲の中の同じ名前の型 (`sake::Memory`) と
     // 取り違えると、そのメソッドを呼んでも変えると数えない。
-    |repo| repo.edit("crates/sake-wasmi/src/lib.rs", |text| text.replacen("        for slot in self.linked.drain(..) {\n", "        let _ = self.memory.ty(&shared.store);\n        for slot in self.linked.drain(..) {\n", 1)),
+    |repo| repo.edit("crates/sake-wasmi/src/machine.rs", |text| text.replacen("        for slot in self.linked.drain(..) {\n", "        let _ = self.memory.ty(&shared.store);\n        for slot in self.linked.drain(..) {\n", 1)),
     // 標準ライブラリの型のメソッド (`Vec::get`) を、範囲の中の同じ名前の `&mut self` のメソッドと取り違えて
     // 書き込みと数えると、読むだけの欄を「変える」に書いても古いと言えない。
     |repo| repo.edit("crates/sake-ssa/src/eval.rs", |text| text.replacen("/// - 変える: self.cursor, self.values\n", "/// - 変える: self.cursor, self.loaded, self.values\n", 1)),
@@ -187,7 +209,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 貸すだけの関数の呼び出しは、それ自身では書かない (確かめるだけなら「変える」に書くと古い)。
     |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: なし\n/// - 失敗: 何も変えない\n///\n/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)\n#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]\npub(super) fn initialize_clipper(", "/// - 変える: ctx\n/// - 失敗: 何も変えない\n///\n/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)\n#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]\npub(super) fn initialize_clipper(", 1)),
     // 貸す関数の結果を束ねた変数を通して書いてから、失敗で抜ける。
-    |repo| repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replacen("    let device = device_mut(ctx.dll_mut(), api, this)?;\n    device.children = device.children.checked_add(1)", "    let device = device_mut(ctx.dll_mut(), api, this)?;\n    device.children = 0;\n    device.children = device.children.checked_add(1)", 1)),
+    |repo| repo.edit("crates/sake/src/win/ddraw/life.rs", |text| text.replacen("    device.loose = device.loose.checked_add(1)", "    device.loose = 0;\n    device.loose = device.loose.checked_add(1)", 1)),
     // `Option::get_or_insert` は、貸す関数の外では空きを埋める書き込みである。
     |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("の「無い」の fault を返す\n    /// - 変える: self.broken\n", "の「無い」の fault を返す\n    /// - 変える: なし\n", 1)),
     // 共有の参照の欄 (`kernel: &'a Kernel`) の上のメソッドは書かない (「変える」に挙げると古い)。
@@ -197,7 +219,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // `&mut` で受け取った引数を返す値の欄へ入れるのは、呼んだ側へ貸すこと (「変える」に要る)。
     |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("    /// - 変える: backings, region\n    pub fn new(kernel", "    /// - 変える: region\n    pub fn new(kernel", 1)),
     // 初めて使うときに `get_or_insert_with` で作る欄も、「変える」に要る。
-    |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("self.engine, self.hand, self.heads, self.stats, self.sync\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.warm, self.engine, self.hand, self.heads, self.stats, self.sync — 上限で空にした置き場", "self.engine, self.hand, self.stats, self.sync\n    /// - 失敗: 変えうる bus, meter, self.blocks, self.bytes, self.chain, self.cold, self.warm, self.engine, self.hand, self.stats, self.sync — 上限で空にした置き場", 1)),
+    |repo| repo.edit("crates/sake-wasm/src/dispatch/split.rs", |text| text.replace("bus, meter, self.heads, self.shelf, self.sync", "bus, meter, self.shelf, self.sync")),
     // 範囲の外の trait で縛った型の引数 (`meter: &mut R`、`R: Meter`) の上のメソッドは、その引数を変えうる。
     |repo| repo.edit("crates/sake-wasm/src/dispatch/stages.rs", |text| text.replacen("/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, meter, stats.interpreted, steps\n", "/// - 変える: bus, coverage, cpu.fpu, cpu.regs, cpu.sse, stats.interpreted, steps\n", 1)),
     // 文書を消す。

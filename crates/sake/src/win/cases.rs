@@ -32,13 +32,16 @@ pub use super::wtsapi32::cases::Wtsapi32Case;
 pub use super::uxtheme::cases::UxthemeCase;
 pub use super::shlwapi::cases::ShlwapiCase;
 pub use super::comctl32::cases::Comctl32Case;
+pub use super::d3d8::cases::D3d8Case;
 pub use super::d3d9::cases::D3d9Case;
 pub use super::msacm32::cases::Msacm32Case;
 pub use super::usp10::cases::Usp10Case;
 pub use super::d3dx9::cases::D3dx9Case;
+pub use super::d2d1::cases::D2d1Case;
 pub use super::dinput8::cases::Dinput8Case;
 pub use super::quartz::cases::QuartzCase;
 pub use super::windowscodecs::cases::WindowscodecsCase;
+pub use super::dwrite::cases::DwriteCase;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
 macro_rules! cases {
@@ -146,8 +149,12 @@ pub enum Case {
     Wtsapi32(Wtsapi32Case),
     /// d3dx9 の使い方。
     D3dx9(D3dx9Case),
+    /// d2d1 の使い方。
+    D2d1(D2d1Case),
     /// dinput8 の使い方。
     Dinput8(Dinput8Case),
+    /// dwrite の使い方。
+    Dwrite(DwriteCase),
     /// quartz の使い方。
     Quartz(QuartzCase),
     /// windowscodecs の使い方。
@@ -156,6 +163,8 @@ pub enum Case {
     Shlwapi(ShlwapiCase),
     /// usp10 の使い方。
     Usp10(Usp10Case),
+    /// d3d8 の使い方。
+    D3d8(D3d8Case),
     /// d3d9 の使い方。
     D3d9(D3d9Case),
     /// msacm32 の使い方。

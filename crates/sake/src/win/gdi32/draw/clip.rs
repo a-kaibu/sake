@@ -66,6 +66,36 @@ pub(in crate::win::gdi32) fn set_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, 
     set_origin(ctx, "SetWindowOrgEx", Origin::Window, [dc, x, y, old])
 }
 
+/// 原点の POINT のバイト列。
+///
+/// # 契約
+/// - 後: x と y を下の桁から並べた 8 バイト @kani(gdi_origin_bytes)
+///
+/// 篩型で絞らない: 座標はどの値でも (並べるだけ)
+#[flux_rs::spec(fn((i32, i32)) -> [u8; _])]
+pub(in crate::win::gdi32) const fn origin_bytes((x, y): (i32, i32)) -> [u8; 8] {
+    let ([a, b, c, d], [e, f, g, h]) = (x.to_le_bytes(), y.to_le_bytes());
+    [a, b, c, d, e, f, g, h]
+}
+
+/// # 契約
+/// - 拒む: NULL でも DC でもないハンドル、NULL でない書けない POINT なら `End`
+/// - 後: ウィンドウの原点を POINT に書いて TRUE。NULL の DC か NULL の POINT なら何も書かず FALSE (どれも最後のエラーは変えない) @test(sake::guests formstay::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn get_window_org_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, point): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "GetWindowOrgEx";
+    if dc == 0 || point == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let bytes = origin_bytes(dc_ref_of(ctx.dll(), API, dc)?.window);
+    abi::write_bytes(ctx.core().process, ctx.env(), Va::new(point), &bytes).or_unsupported(API, Gdi32Case::UnwritablePoint)?;
+    Ok(Reply::Return(TRUE))
+}
+
 /// クリップ用の対角の 2 点を、装置の座標で左上と右下にそろえる。
 ///
 /// # 契約
@@ -345,8 +375,8 @@ pub(in crate::win::gdi32) const fn gdi_flush(_: &mut Ctx<'_, '_, Gdi>, (): ()) -
 pub(crate) enum ClassBrush {
     /// ブラシのハンドル。
     Handle(u32),
-    /// システムの色の番号 + 1 の表す色 (COLORREF)。
-    Color(u32),
+    /// システムの色の番号 + 1 の表す色。
+    Color(Rgb),
 }
 
 /// DefWindowProcA の WM_ERASEBKGND: クラスのブラシ `brush` で、DC `dc` のクライアントの全体 (`width` × `height`、論理の
@@ -365,7 +395,7 @@ pub(crate) fn erase_background(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, brush: Class
     let target = draw_target(ctx, API, dc)?;
     let brush = match brush {
         ClassBrush::Handle(brush) => ctx.dll().brush(Hgdi(brush)),
-        ClassBrush::Color(color) => crate::win::gdi32::surface::Rgb::from_colorref(color).map(Brush::Solid),
+        ClassBrush::Color(color) => Some(Brush::Solid(ColorRef::of(color))),
     }
     .ok_or(unsupported(API, Gdi32Case::ClassBrushNotBrush))?;
     let (x0, y0) = target.dc.device(0, 0);

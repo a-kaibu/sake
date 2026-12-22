@@ -474,7 +474,7 @@ fn pair<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32, source: u32) -> Resu
 }
 
 /// # 契約
-/// - 拒む: WAIT・COLORFILL 以外のフラグ、DDBLTFX を伴う転送、Lock した面、32 ビットから 8 ビット、主面でない面の空か面の外の転送先の矩形、空か面の外の転送元の矩形、読めない引数なら `End`。8 ビットから 32 ビットは E_NOTIMPL、主面への空の矩形は DDERR_INVALIDRECT。塗りつぶしは `color_fill` に従う
+/// - 拒む: WAIT・COLORFILL 以外のフラグ、Lock した面、32 ビットから 8 ビット、主面でない面の空か面の外の転送先の矩形、空か面の外の転送元の矩形、読めない引数なら `End`。8 ビットから 32 ビットは E_NOTIMPL、旗の求めない DDBLTFX は大きさが違えば E_INVALIDARG で、合えば使わない @test(sake::guests ddbltfx::the_default_host_matches_windows)、主面への空の矩形は DDERR_INVALIDRECT。塗りつぶしは `color_fill` に従う
 /// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を `scale_index` の規則で写して DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読むために借りるか、書く途中で止まる
@@ -494,8 +494,9 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
     if flags & DDBLT_COLORFILL != 0 {
         return color_fill(ctx, this, to, source, fx);
     }
-    if fx != 0 {
-        return Err(unsupported(API, DdrawCase::BltWithFx));
+    // 実機: 旗の求めない DDBLTFX は、大きさだけを確かめて使わない (ddbltfx.golden)。
+    if fx != 0 && BltFx::read(&read_in(ctx, API, fx, FX_LEN)?)?.size != FX_LEN {
+        return Ok(Reply::Return(E_INVALIDARG));
     }
     let from = read_rect(ctx, API, from)?;
     let (target, origin) = pair(ctx.dll(), API, this, source)?;
@@ -588,7 +589,7 @@ fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Tr
     const API: &str = "IDirectDrawSurface7::Blt";
     let target = surface(ctx.dll(), API, this)?;
     let clipper = target.clipper.ok_or(unsupported(API, DdrawCase::PrimaryWithoutClipper))?;
-    let Kind::Clipper(Clipper { hwnd, device: _, rects: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
+    let Kind::Clipper(Clipper { hwnd, rects: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
     let hwnd = hwnd.ok_or(unsupported(API, DdrawCase::ClipperWithoutWindowToPrimary))?;
     let window = super::needs::window_of(ctx, hwnd).ok_or(unsupported(API, DdrawCase::ClipperDestroyedWindowToPrimary))?;
     if !window.visible {
@@ -1065,7 +1066,7 @@ pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached
         return Err(unsupported(API, DdrawCase::AttachNonDepth));
     }
     // 深度の面の参照を増やせることと貼り付ける先が面であることを確かめてから、貼り付けて参照を増やす (拒むときは何も変えない)。
-    let refs = retained(ctx.dll(), API, attached)?;
+    let refs = retained(ctx.dll(), API, attached, 1)?;
     surface_mut(ctx.dll_mut(), API, this)?.zbuf = Some(attached);
     set_refs(ctx.dll_mut(), attached, refs);
     Ok(Reply::Return(DD_OK))

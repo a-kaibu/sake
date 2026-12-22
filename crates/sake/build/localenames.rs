@@ -9,6 +9,9 @@
 //! - `def.<名前>.<種類>=|値` か `=!000003ec`: 文字列の値か ERROR_INVALID_FLAGS。
 //! - `num.<名前>.<種類>=<16 進>` か `=!000003ec`: LOCALE_RETURN_NUMBER の数か ERROR_INVALID_FLAGS。
 //!
+//! guest/localealt.golden の行 (書き方は guest/localealt.c) から並べ方だけが違う地域の表 (`OUT_DIR/locale_alternates_table.rs`):
+//! - `0x00000004 <名前> flags=0x00000004`: LOCALE_ALTERNATE_SORTS の列挙の順の地域。
+//!
 //! 表は実機の出力だけから作る。旗が 0x11・0x21 でないか、値が 9 つでないか、値が誤り (`!`) なら、ビルドを失敗させる。
 
 use crate::emit::Lines;
@@ -56,6 +59,24 @@ pub fn generate(golden: &str) -> Result<String, String> {
     }
     let mut out = String::new();
     out.item("guest/localesex.golden の列挙の順の地域。", format_args!("pub(super) static NAMED: [Named; {count}] = [\n{rows}];"));
+    Ok(out)
+}
+
+/// guest/localealt.golden から `ALTERNATES` (列挙の順の、並べ方だけが違う地域の名前と旗) を作る。
+pub fn alternates(golden: &str) -> Result<String, String> {
+    let mut rows = String::new();
+    let mut count = 0usize;
+    for line in golden.lines() {
+        let Some((name, flags)) = line.strip_prefix("0x00000004 ").and_then(|rest| rest.split_once(" flags=0x")) else { continue };
+        let flags = u32::from_str_radix(flags, 16).map_err(|error| format!("{line}: {error}"))?;
+        rows.line(format_args!("    ({name:?}, {flags:#x}),"));
+        count = count.saturating_add(1);
+    }
+    if count == 0 {
+        return Err("並べ方だけが違う地域が無い".to_owned());
+    }
+    let mut out = String::new();
+    out.item("guest/localealt.golden の列挙の順の、並べ方だけが違う地域の名前と、呼び戻しへ渡す旗。", format_args!("pub(super) static ALTERNATES: [(&str, u32); {count}] = [\n{rows}];"));
     Ok(out)
 }
 

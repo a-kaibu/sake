@@ -55,10 +55,11 @@ fn class_dll_release_is_refused_only_where_unmeasured() {
 
 #[test]
 fn the_loaded_paths_keep_the_measured_spelling() {
-    assert_eq!(super::named_path("user32"), r"C:\Windows\System32\user32.DLL");
-    assert_eq!(super::named_path("advapi32"), r"C:\Windows\System32\advapi32.DLL");
-    assert_eq!(super::named_path("kernel32.dll"), r"C:\Windows\System32\kernel32.dll");
-    assert_eq!(super::named_path("usp10.dll"), r"C:\Windows\SYSTEM32\usp10.dll");
+    assert_eq!(super::named_path("user32", "user32"), r"C:\Windows\System32\user32.DLL");
+    assert_eq!(super::named_path("ksproxy.ax", "Ksproxy.ax"), r"C:\Windows\SYSTEM32\Ksproxy.ax");
+    assert_eq!(super::named_path("advapi32", "advapi32"), r"C:\Windows\System32\advapi32.DLL");
+    assert_eq!(super::named_path("kernel32", "kernel32.dll"), r"C:\Windows\System32\kernel32.dll");
+    assert_eq!(super::named_path("usp10", "usp10.dll"), r"C:\Windows\SYSTEM32\usp10.dll");
     assert!(super::RESIDENT.iter().all(|(_, path)| path.starts_with(r"C:\Windows\")));
 }
 

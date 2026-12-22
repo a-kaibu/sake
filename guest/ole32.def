@@ -7,9 +7,14 @@ CoGetMalloc@8
 CoInitialize@4
 CoTaskMemAlloc@4
 CoTaskMemFree@4
+CoTaskMemRealloc@8
 CoUninitialize@0
 CreateStreamOnHGlobal@12
 GetHGlobalFromStream@8
+IIDFromString@8
+IsEqualGUID@8
 OleInitialize@4
 OleUninitialize@0
+StringFromCLSID@8
 StringFromGUID2@12
+StringFromIID@8

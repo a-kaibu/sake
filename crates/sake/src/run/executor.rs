@@ -39,7 +39,7 @@ pub trait Executor {
     #[flux_rs::spec(fn(&Self::Region) -> Option<u32>)]
     fn blocks(region: &Self::Region) -> Option<u32>;
 
-    /// `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進める。
+    /// `cpu` を `memory` の上で、境界 `gate` (無ければ出口の番地を持たない) に入るか `budget` 個の命令を実行するまで進める。
     ///
     /// # Errors
     ///
@@ -47,13 +47,13 @@ pub trait Executor {
     ///
     /// # 契約
     /// - 拒む: 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り) なら、その理由
-    /// - 後: `cpu` を `memory` の上で、境界 `gate` に入るか `budget` 個の命令を実行するまで進め、止まった理由と実行した命令の数 @test(every_run_matches_the_reference_from_cold_to_optimized)
+    /// - 後: `cpu` を `memory` の上で、境界 `gate` (無ければ出口の番地を持たない) に入るか `budget` 個の命令を実行するまで進め、止まった理由と実行した命令の数 @test(every_run_matches_the_reference_from_cold_to_optimized)
     /// - 変える: cpu, memory, self
     /// - 失敗: 変えうる cpu, memory, self — 実行器の障害は命令の途中で起こりうる。実行は止める @test(a_failing_engine_stops_the_run_with_its_error)
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Cpu, &mut Memory, Gate, u64) -> Result<Ran, &str>)]
-    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
+    #[flux_rs::spec(fn(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64) -> Result<Ran, &str>)]
+    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64) -> Result<Ran, &'static str> {
         self.run_into(cpu, memory, gate, budget, &mut Off)
     }
 
@@ -70,8 +70,8 @@ pub trait Executor {
     /// - 失敗: 変えうる cpu, memory, meter, self — Executor::run と同じ
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
-    #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Gate, u64, &mut R) -> Result<Ran, &str>)]
-    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str>;
+    #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut R) -> Result<Ran, &str>)]
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, &'static str>;
 
     /// 実行器が持つ計測器 ([`Metered`])。持たなければ `None`。実行統括は、ここへ自分の枠 (実行・
     /// サービス・kome の操作など) も伝える。
@@ -125,15 +125,15 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
 
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Cpu, &mut Memory, Gate, u64) -> Result<Ran, &str>)]
-    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
+    #[flux_rs::spec(fn(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64) -> Result<Ran, &str>)]
+    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64) -> Result<Ran, &'static str> {
         self.inner.run_into(cpu, memory, gate, budget, &mut self.meter)
     }
 
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
-    #[flux_rs::spec(fn<N>(&mut Self, &mut Cpu, &mut Memory, Gate, u64, &mut N) -> Result<Ran, &str>)]
-    fn run_into<N: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut N) -> Result<Ran, &'static str> {
+    #[flux_rs::spec(fn<N>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut N) -> Result<Ran, &str>)]
+    fn run_into<N: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut N) -> Result<Ran, &'static str> {
         self.inner.run_into(cpu, memory, gate, budget, meter)
     }
 
@@ -148,6 +148,48 @@ impl<X: Executor, R: Meter> Executor for Metered<X, R> {
     fn identity(&self) -> String {
         self.inner.identity()
     }
+}
+
+/// 64 ビットの番地で動く CPU `C` の命令を実行するもの: 参照実行器か、翻訳したコードを動かす統括 (sake-jit の `WideJit`)。
+/// CPU の種類は型の引数で受け取る。どちらも同じ契約で止まる。
+pub trait WideExecutor<C> {
+    /// 実行器が作るゲストのメモリの内容の領域 (翻訳したブロックが直に読み書きできる記憶の中)。
+    type Region: Region;
+    /// 止まった理由。
+    type Exit;
+
+    /// 新しい実行を始める ([`Executor::begin`] と同じ)。
+    ///
+    /// # 契約
+    /// - 後: 前の実行のために持っているもの (翻訳したコード) を捨て、新しい実行のゲストのメモリの内容を置く領域 @test(translated_programs_end_as_the_reference)
+    /// - 変える: self
+    fn start(&mut self) -> Self::Region;
+
+    /// 領域 `region` の先頭の、翻訳したブロックの記憶の中の番地 ([`Executor::blocks`] と同じ)。
+    ///
+    /// # 契約
+    /// - 拒む: ブロックを持たない実行器 (参照実行器) なら `None`
+    /// - 後: ブロックを動かす実行器なら、領域の先頭の、ブロックの記憶の中の番地 @test(translated_programs_end_as_the_reference)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (領域の先頭を返すだけ)
+    #[flux_rs::spec(fn(&Self::Region) -> Option<u32>)]
+    fn base(region: &Self::Region) -> Option<u32>;
+
+    /// `cpu` を `memory` の上で、止まるか `budget` 個の命令を実行するまで進める。
+    ///
+    /// # Errors
+    ///
+    /// 実行器そのものの障害 (生成したコードや Wasm の実行器の誤り)。
+    ///
+    /// # 契約
+    /// - 拒む: 実行器そのものの障害なら、その理由
+    /// - 後: 止まった理由と、完了した命令の数。どの実行器でも同じ @test(translated_programs_end_as_the_reference)
+    /// - 変える: cpu, memory, self
+    /// - 失敗: 変えうる cpu, memory, self — 実行器の障害は命令の途中で起こりうる。実行は止める
+    ///
+    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut C, &mut Memory, u64) -> Result<(Self::Exit, u64), &str>)]
+    fn advance(&mut self, cpu: &mut C, memory: &mut Memory<'_>, budget: u64) -> Result<(Self::Exit, u64), &'static str>;
 }
 
 /// 参照実行器 ([`exec::run`])。
@@ -172,9 +214,9 @@ impl Executor for Reference {
 
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
-    #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Gate, u64, &mut R) -> Result<Ran, &str>)]
-    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
-        let ran = exec::run(cpu, memory, Some(gate), budget);
+    #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut R) -> Result<Ran, &str>)]
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
+        let ran = exec::run(cpu, memory, gate, budget);
         meter.steps(ran.steps);
         Ok(ran)
     }
@@ -211,15 +253,15 @@ impl<E: Executor + ?Sized> Executor for &mut E {
 
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Cpu, &mut Memory, Gate, u64) -> Result<Ran, &str>)]
-    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64) -> Result<Ran, &'static str> {
+    #[flux_rs::spec(fn(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64) -> Result<Ran, &str>)]
+    fn run(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64) -> Result<Ran, &'static str> {
         (**self).run(cpu, memory, gate, budget)
     }
 
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
-    #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Gate, u64, &mut R) -> Result<Ran, &str>)]
-    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Gate, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
+    #[flux_rs::spec(fn<R>(&mut Self, &mut Cpu, &mut Memory, Option<Gate>, u64, &mut R) -> Result<Ran, &str>)]
+    fn run_into<R: Meter + ?Sized>(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, gate: Option<Gate>, budget: u64, meter: &mut R) -> Result<Ran, &'static str> {
         (**self).run_into(cpu, memory, gate, budget, meter)
     }
 

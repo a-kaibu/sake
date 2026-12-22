@@ -1,7 +1,7 @@
-//! COM の仮想関数の表 (crates/sake/src/win/ddraw/vtables.rs と crates/sake/src/win/d3d9/vtables.rs) の約束:
+//! COM の仮想関数の表 (crates/sake/src/win の ddraw・d3d8・d3d9 の vtables.rs) の約束:
 //!
-//! - 方法の並びは、SDK の宣言の順を写したゲストのヘッダ (guest/ddraw.h の関数の表、guest/d3d9.h の番号の
-//!   列挙。どちらも後の注記がインターフェイスの名前) と同じ。並びがずれると、ゲストの呼んだ方法と違う方法が動く。
+//! - 方法の並びは、SDK の宣言の順を写したゲストのヘッダ (guest/ddraw.h の関数の表、guest/d3d8.h と
+//!   guest/d3d9.h の番号の列挙。どちらも後の注記がインターフェイスの名前) と同じ。並びがずれると、ゲストの呼んだ方法と違う方法が動く。
 //! - 表の各行の名前の前半 (`インターフェイス::`) は、その表のインターフェイスの名前。
 //! - 表はどれも crates/sake/src/win/ole32/com.rs の INTERFACES にある (無ければ境界の入口を作れない)。
 
@@ -13,13 +13,25 @@ pub(crate) const VTABLES_RS: &str = "crates/sake/src/win/ddraw/vtables.rs";
 pub(crate) const COM_RS: &str = "crates/sake/src/win/ole32/com.rs";
 /// ゲストのヘッダ。
 pub(crate) const DDRAW_H: &str = "guest/ddraw.h";
+/// Direct3D 8 の仮想関数の表。
+const D3D8_VTABLES_RS: &str = "crates/sake/src/win/d3d8/vtables.rs";
+/// Direct3D 8 のゲストのヘッダ。
+const D3D8_H: &str = "guest/d3d8.h";
 /// Direct3D 9 の仮想関数の表。
 const D3D9_VTABLES_RS: &str = "crates/sake/src/win/d3d9/vtables.rs";
 /// Direct3D 9 のゲストのヘッダ。
 const D3D9_H: &str = "guest/d3d9.h";
+/// Direct2D の表。
+const D2D1_VTABLES_RS: &str = "crates/sake/src/win/d2d1/vtables.rs";
+/// Direct2D のゲストのヘッダ。
+const D2D_H: &str = "guest/d2d.h";
 /// 表とヘッダの組: (表、一覧での表の道、ヘッダ)。
-const PAIRS: [(&str, &str, &str); 2] =
-    [(VTABLES_RS, "&crate::win::ddraw::vtables::", DDRAW_H), (D3D9_VTABLES_RS, "&crate::win::d3d9::vtables::", D3D9_H)];
+const PAIRS: [(&str, &str, &str); 4] = [
+    (VTABLES_RS, "&crate::win::ddraw::vtables::", DDRAW_H),
+    (D3D8_VTABLES_RS, "&crate::win::d3d8::vtables::", D3D8_H),
+    (D3D9_VTABLES_RS, "&crate::win::d3d9::vtables::", D3D9_H),
+    (D2D1_VTABLES_RS, "&crate::win::d2d1::vtables::", D2D_H),
+];
 /// 番号の列挙の最初の名前の終わり (前が、その列挙の名前の頭)。
 const FIRST: &str = "QUERY_INTERFACE,";
 
@@ -178,9 +190,14 @@ pub(crate) fn offset_reader(repo: &mut Repo) {
 }
 
 /// 規則 com-vtables と、それが検出しなければならない壊し方。
+/// 二つの名前を入れ替えた表。行の種類 (実装したか) に依らないので、関数を実装しても壊し方が残る。
+fn exchanged(text: &str, first: &str, second: &str) -> String {
+    text.split(first).map(|part| part.replace(second, first)).collect::<Vec<_>>().join(second)
+}
+
 pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
     id: "com-vtables", kind: crate::Kind::Ledger,
-    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h・guest/d3d9.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
+    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h・guest/d3d8.h・guest/d3d9.h・guest/d2d.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
     check: com_vtables,
     breaks: &[
         swapped,
@@ -188,10 +205,16 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::ddraw::vtables::IDIRECTDRAWCLIPPER,\n", "", 1)),
         |repo| repo.edit(DDRAW_H, |text| text.replacen("METHOD(get_caps, DD *self", "METHOD(get_kaps, DD *self", 1)),
         |repo| repo.edit(VTABLES_RS, |text| text.replacen("        Slot::Api(api!(Ddraw, \"IDirectDrawClipper::SetClipList\", set_clip_list)),\n", "", 1)),
-        |repo| repo.edit(D3D9_VTABLES_RS, |text| {
-            text.replacen("        Slot::Missing(\"IDirect3DDevice9::SetDialogBoxMode\"),\n        Slot::Missing(\"IDirect3DDevice9::SetGammaRamp\"),\n", "        Slot::Missing(\"IDirect3DDevice9::SetGammaRamp\"),\n        Slot::Missing(\"IDirect3DDevice9::SetDialogBoxMode\"),\n", 1)
-        }),
+        |repo| repo.edit(D3D8_VTABLES_RS, |text| exchanged(text, "\"IDirect3DDevice8::DrawRectPatch\"", "\"IDirect3DDevice8::DrawTriPatch\"")),
+        |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d3d8::vtables::IDIRECT3DSWAPCHAIN8,\n", "", 1)),
+        |repo| repo.edit(D3D8_H, |text| text.replacen("    TEXTURE8_LOCK_RECT,\n", "", 1)),
+        |repo| repo.edit(D3D9_VTABLES_RS, |text| exchanged(text, "\"IDirect3DDevice9::SetGammaRamp\"", "\"IDirect3DDevice9::GetGammaRamp\"")),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,\n", "", 1)),
         |repo| repo.edit(D3D9_H, |text| text.replacen("    TEXTURE9_LOCK_RECT,\n", "", 1)),
+        |repo| repo.edit(D2D1_VTABLES_RS, |text| {
+            text.replacen("        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetMiterLimit\", get_miter_limit)),\n        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetLineJoin\", get_line_join)),\n", "        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetLineJoin\", get_line_join)),\n        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetMiterLimit\", get_miter_limit)),\n", 1)
+        }),
+        |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d2d1::vtables::ID2D1GEOMETRYSINK,\n", "", 1)),
+        |repo| repo.edit(D2D_H, |text| text.replacen("    SINK_END_FIGURE,\n", "", 1)),
     ],
 };

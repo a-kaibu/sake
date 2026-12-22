@@ -15,7 +15,7 @@ struct Operand<'a, B> {
     /// 命令のバイトを読むメモリ。
     code: &'a mut B,
     /// 読む値 (下位から)。
-    read: [u8; 8],
+    read: [u8; 12],
     /// 書いた値 (下位から)。
     written: [u8; 10],
     /// 書いたバイト数 (書かなければ 0)。
@@ -74,9 +74,9 @@ pub(super) struct Computed {
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 状態の語と位置はどの値でも (参照の実行器が命令を実行するだけ)
-#[flux_rs::spec(fn<B>(&mut B, X87Step, &Cpu, Fpu, u32, [u32; 2], u32) -> Result<Result<Computed, Trap>, ()>)]
-pub(super) fn compute<B: Bus>(code: &mut B, step: X87Step, cpu: &Cpu, fpu: Fpu, flags: u32, src: [u32; 2], offset: u32) -> Result<Result<Computed, Trap>, ()> {
-    let mut read = [0u8; 8];
+#[flux_rs::spec(fn<B>(&mut B, X87Step, &Cpu, Fpu, u32, [u32; 3], u32) -> Result<Result<Computed, Trap>, ()>)]
+pub(super) fn compute<B: Bus>(code: &mut B, step: X87Step, cpu: &Cpu, fpu: Fpu, flags: u32, src: [u32; 3], offset: u32) -> Result<Result<Computed, Trap>, ()> {
+    let mut read = [0u8; 12];
     for (chunk, lane) in read.as_chunks_mut::<4>().0.iter_mut().zip(src) {
         *chunk = lane.to_le_bytes();
     }
@@ -94,8 +94,8 @@ pub(super) fn compute<B: Bus>(code: &mut B, step: X87Step, cpu: &Cpu, fpu: Fpu, 
     match step_inst(&mut cpu, &mut bus, inst) {
         Ok(_) => {}
         Err(Exit::Trap(trap)) => return Ok(Err(trap)),
-        // 小さなメモリは失敗せず、x87 の命令は境界・実行量・扱わない命令で止まらない。
-        Err(Exit::Fault(_) | Exit::Budget | Exit::Gate(_) | Exit::Unsupported(_) | Exit::TimeStamp) => return Err(()),
+        // 小さなメモリは失敗せず、x87 の命令は境界・実行量・扱わない命令・セグメントの読み込みで止まらない。
+        Err(Exit::Fault(_) | Exit::Budget | Exit::Gate(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_)) => return Err(()),
     }
     let value = match step.op {
         Unit::X87(op) if matches!(op.get(), X87::CompareFlags { .. }) => cpu.flags.bits() & Flags::STATUS,

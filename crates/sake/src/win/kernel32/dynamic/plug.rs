@@ -378,7 +378,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Kernel32>, _io: IoId, file: 
         Ok(image) => {
             let shown = shown(&path).ok_or(unsupported(api, Kernel32Case::NonAsciiName))?;
             for import in &image.imports {
-                let needed = crate::win::modules::file_name(&import.module);
+                let needed = crate::win::modules::file_name(&import.module).into_owned();
                 if needed != name && !fetch.needs.contains(&needed) && !fetch.found.contains_key(&needed) {
                     fetch.needs.push(needed);
                 }

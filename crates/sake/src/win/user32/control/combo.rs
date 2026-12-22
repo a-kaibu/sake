@@ -21,17 +21,17 @@ use super::super::{Hwnd, Role};
 use super::{Control, Kind, TEXT_LIMIT};
 
 /// CB_ADDSTRING。
-pub(super) const CB_ADDSTRING: u32 = 0x0143;
+pub(in crate::win::user32) const CB_ADDSTRING: u32 = 0x0143;
 /// CB_GETCOUNT。
-pub(super) const CB_GETCOUNT: u32 = 0x0146;
+pub(in crate::win::user32) const CB_GETCOUNT: u32 = 0x0146;
 /// CB_GETCURSEL。
-pub(super) const CB_GETCURSEL: u32 = 0x0147;
+pub(in crate::win::user32) const CB_GETCURSEL: u32 = 0x0147;
 /// CB_GETLBTEXT。
 pub(super) const CB_GETLBTEXT: u32 = 0x0148;
 /// CB_GETLBTEXTLEN。
 pub(super) const CB_GETLBTEXTLEN: u32 = 0x0149;
 /// CB_SETCURSEL。
-pub(super) const CB_SETCURSEL: u32 = 0x014E;
+pub(in crate::win::user32) const CB_SETCURSEL: u32 = 0x014E;
 /// CB_ERR。
 const CB_ERR: u32 = u32::MAX;
 
@@ -218,7 +218,8 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
             let chosen = list(ctx.dll_mut(), hwnd)?.select(wparam);
             let answer = if chosen.is_some() { wparam } else { CB_ERR };
             let edit = ctx.dll().window(hwnd.0).and_then(|window| window.children.first().copied()).ok_or(state("コンボボックスの中の Edit が無い"))?;
-            ctx.dll_mut().windows.get_mut(&edit).ok_or(state("コンボボックスの中の Edit が無い"))?.text = chosen.unwrap_or_default();
+            let title = super::super::wintext::title(ctx, &chosen.unwrap_or_default())?;
+            ctx.dll_mut().windows.get_mut(&edit).ok_or(state("コンボボックスの中の Edit が無い"))?.text = title;
             ctx.set_last_error(if answer == CB_ERR { WinError::INVALID_INDEX } else { WinError::SUCCESS })?;
             Ok(Reply::Return(answer))
         }

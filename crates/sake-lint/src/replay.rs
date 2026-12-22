@@ -151,3 +151,11 @@ pub(crate) fn replace_rev(text: &str, with: &str) -> String {
 pub(crate) fn stale_lock(repo: &mut Repo) {
     repo.edit(FUZZ_LOCK, |text| text.replacen(KOME_SOURCE, &format!("{KOME_SOURCE}0"), 1));
 }
+
+/// kome-pinned の壊し方。
+pub(crate) const PINNED_BREAKS: [fn(&mut Repo); 4] = [
+    |repo| repo.edit(crate::rules::ROOT_MANIFEST, |text| replace_rev(text, "branch = \"main\"")),
+    |repo| repo.edit(crate::rules::ROOT_MANIFEST, |text| replace_rev(text, "rev = \"d74ea60\"")),
+    |repo| repo.edit(crate::rules::SAKE_MANIFEST, |text| text.replace("kome.workspace = true", "kome = { path = \"../../../kome/crates/kome\" }")),
+    |repo| repo.edit(crate::rules::ROOT_MANIFEST, |text| text.replacen("kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"", "kome-contract = { git = \"https://github.com/komodaru/kome\", rev = \"0", 1)),
+];

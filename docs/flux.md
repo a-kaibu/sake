@@ -1,6 +1,6 @@
 # 篩型 (Flux)
 
-製品の crate (sake、sake-cli、sake-cpu、sake-crt、sake-guestmem、sake-host-fake、sake-host-native、sake-image、sake-jit、sake-meter、sake-macho、sake-mpeg1、sake-node、sake-ssa、sake-wasm、sake-wasmi、sake-win16) は全て
+製品の crate (sake、sake-arm64、sake-cli、sake-cpu、sake-crt、sake-guestmem、sake-host-fake、sake-host-native、sake-image、sake-isa、sake-jit、sake-linux、sake-meter、sake-macho、sake-files、sake-mac、sake-process、sake-mpeg1、sake-node、sake-ssa、sake-wasm、sake-wasmi、sake-win16、sake-x64) は全て
 `[package.metadata.flux] enabled = true` を持ち、`scripts/ci/flux.sh` が CI で `cargo flux` を走らせる。
 sake-lint の `flux-scope` が、全ての製品の crate で有効なこと、検査を外す属性が
 `docs/exceptions.toml` の例外だけなこと、Flux が確かめられない trait object の持ち主
@@ -78,7 +78,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 切れ端の型紙 (`[first, tail @ ..]`、`Some([unit])`) | `split_first`、`first`・`get` で位置を読む |
 | ビットごとの演算の範囲の性質 (`x & mask <= mask`、小さい値を `|`・`<<` で組み立てた番号の収まり) | 収まることは文書と試験の約束にし、注釈は値を素通しにする (篩型で絞らない理由に書く) |
 | `windows(n)` の幅を `!v.is_empty()` で確かめる | 幅を変数にして `width > 0` で比べる |
-| 組の欄 (`(i32, i32)`) を持つ型の導いた `Clone` | 写せる欄は写して作る `Clone` の実装 |
+| 組の欄 (`(i32, i32)`) を持つ型の導いた `Clone` (写せる型でも、総称なら欄ごとに写すので同じ) | 写せる欄は写して作る `Clone` の実装か、組の代わりに名前のある構造体 |
 | 可変の借りを含む組の型紙 (`if let (Stream::Out, Some(b)) = (stream, &mut self.bench)`) | 条件を分けて `matches!(..) && let Some(b) = self.bench.as_mut()` |
 | 借りた欄を `match` で読みながら、同じ欄へ書く | 先に `let owner = section.owner;` で写す |
 | 同じ値の別の欄を `Some` の条件で読み、腕の本体でその値のメソッドを呼ぶ (`match b.playing { Some(p) if b.active => b.advance(p), .. }`) | 条件を先に判定し、`let Some(p) = b.playing else { .. };` で取り出す。通知走査は読み取りだけの関数に分けた (lint flux-ice) |
@@ -86,8 +86,10 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 欄の名前で分ける列挙子を条件付きの腕で分け、後の条件なしの腕で欄の型の違う他の列挙子と `\|` でまとめる (`Effect::XmmLoad { xmm, lane } if lane == want => ..` の後の `Effect::XmmLoad { .. } \| Effect::LoadLane { .. } => ..`、`(Kind::Key { .. } \| Kind::Mouse { .. }, true) if .. =>` の後の同じ組; incompatible base types) | 列挙子を一度だけ分け、腕の中で `if` を判定する (lint flux-ice) |
 | `Some` の中身を型紙で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`Some(WindowDc { kind: DcKind::Own, .. }) => ..`・`Some((true, kind)) => ..` と `None if released => ..`; place_ty.rs の index out of bounds) | `let Some(window) = .. else { .. };` で `None` を先に片付け、条件はその中の `if` で判定する (lint flux-ice) |
 | 自分を可変で借りる方法の引数で自分の欄を読み、同じ並びの後で自分の欄へ直に書く (`self.moved(self.at.x); self.at = to;`; place_ty.rs の cannot unfold in `NoUnfold` mode か invalid field projection。書き込みが無いか、欄の中の欄へ書くなら止まらない) | 欄を先に変数へ読む (`let from = self.at; self.at = to; self.moved(from.x);`) |
+| `Some` の中身を型紙で選んだ真偽値を直に欄へ書く (`cur.stack_based = matches!(base, Some(Reg::Esp \| Reg::Ebp));`)。前の分かれ道の全ての組を場合分けし、一つの関数に 10 GB と 7 分を使う | 名前のある関数の戻り値を書く (`on_the_stack(base)`) |
+| 自分を可変で借りる方法の引数の中で、自分の欄の先の欄を読む (`self.push(width, self.old.cpu.flags.pushed())`)。腕の多い `match` の合流で type_env.rs の unexpected types: `Run` - `Run { .. }` | 引数の値を先に変数へ読む (`let flags = self.old.cpu.flags.pushed(); self.push(width, flags)`) |
 | 写せる値の待ちを `&mut` で型紙に分けて、枝を進めた後で書く | 写して書き換えた全体を置き直す |
-| `self.f(.., self.g, ..)` (受け手を借りたまま引数で同じ値の欄を読む) | 先に `let stack = win.default_stack;` |
+| `self.f(.., self.g, ..)` (受け手を借りたまま引数で同じ値の欄を読む) | 先に `let field = win.field;` |
 | 同じ関数の中で、`self` の欄を腕の条件 (`Lazy(lazy) if !self.loop_full`) で読み、後で `self.op(.. local(self.block, v) ..)` | 欄を先に写し (`let block = self.block;`)、積む局所変数を集めてから `self.op` を呼ぶ |
 | 組を並べる trait object の繰り返し (`&mut dyn Iterator<Item = (Value, u32)>`) を閉包の引数にする | 具体的な型のまま `demand(block, ..)` へ渡し、結果だけを閉包で読む (lint flux-ice) |
 | 表の借りへの match の条件付きの腕で中身を写す (`Some(metric) if metric.first <= index => *metric,`) | `let Some(metric) = TABLE.get(i).copied() else { .. }` で写してから比べる (lint flux-ice) |
@@ -107,6 +109,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 借りたオブジェクトの `match` の条件付きの腕 (`Some(..) if ..`) から `win.fail` で抜ける (uncaught panic) | `match` の前の `if` で確かめて抜ける (lint flux-ice) |
 | flat_map の中で別の表を参照の型紙の閉包で写す (`a.iter().flat_map(\|&x\| b.iter().map(move \|&y\| (x, y))).nth(n)` — ambiguous substitution) | 番号を割った商と余りで二つの表を引く (lint flux-ice) |
 | `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))`・`Some(&x)`・`Some(0x21)`・`Some([a, ..])` で中身を分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` の条件を `match` の前の `if` で判定する (lint flux-ice) |
+| 組の同じ所を `Some(列挙::列挙子)` で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`(WM_LBUTTONUP, Some(Hold::Mouse)) => ..` と `(WM_KEYDOWN, None) if .. => ..`; place_ty.rs の index out of bounds) | 条件を真偽値にして組に加える (lint flux-ice) |
 | 関数の引数に閉包の trait object (`v: &dyn Fn(Value) -> String`) を取って呼ぶ (assertion `left == right`) | 閉包は呼ばれる関数の中で作る (lint flux-ice) |
 | build script の閉包の中で組の形の閉包の `.iter().filter(\|(..)\| ..)` (impossible case reached) | 名前のある関数の `for` 文で集める (lint flux-ice) |
 | 注釈の中に `impl Trait` (`#[flux_rs::spec(fn(.., impl Fn(..) -> ..) -> ..)]` — flux-desugar の desugar.rs が unwrap で止まる) | 総称の引数にする (`fn f<F: Fn(..) -> ..>(..)`、注釈には `F` と書く) (lint flux-ice) |
@@ -118,3 +121,5 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 組を返す条件の枝の合流 (`if let Some((next, end)) = ..` の中で更に `if let` を重ね、組の `Option` を枝ごとに変える — `error jumping to join point`。連鎖を条件だけに直しても、入れ子の `if` に分けても同じ) | 判定を一つの小さい関数に閉じる (`fn fits_in(..) -> Option<(..)>` — 検査は関数ごとなので、合流を関数の中に隔離する) |
 | 注釈の受け手に `mut self` (構文の誤り) | `Self` と書く (`&self` は `&Self`、`&mut self` は `&mut Self`) |
 | `match` の腕が一方は `get(..).unwrap_or(x)` の連鎖、一方は裸の値 (`error jumping to join point` — 腕ごとに違う篩型の合流を組めない) | 腕を無くして一本の連鎖にする: 分岐の中身を `map_or` で先に計算し、`get(..).unwrap_or(..)` は一回だけ書く |
+| CPU の種類を決めた所 (`Block<X86>`) で、種類ごとの型の欄を直に読むか書く (`step.after.flags`・`builder.effects.push(..)` — `implicit downcast of non-struct: Alias`・`incompatible base types: .. as Isa>::State`) | 種類を総称の引数にした関数を通す (`step.after().flags`・`builder.effect(..)`)。関数の戻り値の型は Flux が実際の型に直す |
+| 特性の関数の戻り値に `impl Iterator` (`unexpected opaque type found in desugaring`) | 関連型にして、実装が名前のある型を書く (`type Operands: Iterator<Item = Value>`) |
