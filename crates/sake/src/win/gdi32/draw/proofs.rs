@@ -44,3 +44,32 @@ fn gdi_scan_lines() {
 }
 
 use crate::win::gdi32::{Device, Format, Hgdi, Spare};
+
+/// 白黒と色の間の画素: 任意の値と色で、白黒から色は白だけが背景の色で他は文字の色、色から白黒は背景と等しい値だけが白。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_mixed_pixel() {
+    use super::pixel::Mix;
+    let (raw, text, back): (u32, u32, u32) = kani::any();
+    assert_eq!(Mix::Same.apply(raw), raw);
+    let painted = Mix::Painted { text, back }.apply(raw);
+    assert_eq!(painted, if raw == 0x00FF_FFFF { back } else { text });
+    let matched = Mix::Matched(back).apply(raw);
+    assert_eq!(matched == 0x00FF_FFFF, raw == back);
+    assert!(matched == 0 || matched == 0x00FF_FFFF);
+}
+
+/// グラデーションの一つの色: 任意の二つの色と 255 までの長さで、始めの画素は始めの色、途中は二つの色の間。
+#[kani::proof]
+#[kani::unwind(1)]
+#[kani::solver(cadical)]
+fn gdi_gradient_channel() {
+    let (from, to): (u16, u16) = kani::any();
+    let (at, span): (u8, u8) = kani::any();
+    kani::assume(at < span);
+    let [_, first] = from.to_le_bytes();
+    let [_, last] = to.to_le_bytes();
+    let value = super::blit::ramp(from, to, i64::from(at), i64::from(span));
+    assert!(value >= first.min(last) && value <= first.max(last));
+    assert!(at != 0 || value == first);
+}

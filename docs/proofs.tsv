@@ -131,11 +131,27 @@ folders_delete_file_errors	1	記憶域の失敗
 folders_wide_errors	1	全てのエラーの値と記憶域の失敗
 fpu_words_round_trip	9	全ての制御語・状態語・タグ語、積む値は全ての 80 ビットの値 (積む前の中身は FNINIT の 0)
 full_name_fresh_errors	10	full_name_fresh: version・usp10・user32 と 7 バイトまでの任意の名前
+gdi_batch_step	1	GdiSetBatchLimit: 1 から 20 の任意の今の数と、任意の 32 ビットの引数
+gdi_bitmap_format	1	CreateBitmap の形式: 任意の 32 ビットの planes とビット数
+gdi_bitmap_size	1	ビットマップの大きさの読み方: 任意の 32 ビットの幅と高さ
+gdi_bitmap_stride	1	BITMAP の行の幅: 任意の行の幅と幅、32 以下のビット数
+gdi_blend_channels	1	アルファの一つのチャンネル: 全ての 8 ビットの転送元・転送先・定数
+gdi_blend_nearest	1	伸縮の番号: 255 までの任意の大きさの組と、その中の全ての番号
+gdi_blend_pixel	5	画素ごとのアルファ: 任意の転送元と転送先の 4 バイト
+gdi_blend_sizes	1	アルファの転送の大きさの読み方: 任意の 32 ビットの四つの大きさ
 gdi_bytecode_ops	1	任意の命令のバイト。積む命令の数と語の別が番号の通りで、他の命令は積まないこと。命令の実行を除く
 gdi_bytecode_scaled	3	任意の 16 ビットの値と 255 画素までの大きさと、割る数 256・65536。半分を上へ丸めた最も近い整数で、0 の割る数と溢れは断ること
 gdi_bytecode_values	1	任意の 32 ビットの二つの値。比べる・足す・引く・反対・切り捨て・切り上げが仕様の通り
 gdi_caps_follow_the_screen	1	caps_on: 全ての番号と値、二つの画面。測った表を除く
+gdi_charset_keys	19	文字セットの組の表の全ての行と、任意の 32 ビットの鍵
+gdi_charset_oem	1	ロケールの組の二つ目の語: 任意の 32 ビットの一つ目の語
+gdi_charset_place	12	任意の 32 ビットのロケールの番号と二つのコードページ
 gdi_color_entries	1	任意の始まりと数と色表の長さ。DC の検査とゲストの読み書きを除く
+gdi_color_space_head	18	LOGCOLORSPACE の見出し: 任意の 17 語と任意の 32 ビットの大きさ
+gdi_color_space_selected	1	SetColorSpace の最後のエラー: 三つの真偽の全ての組
+gdi_color_transform	13	色の変換の作り方: 任意の種類と意図と 12 語
+gdi_colorref_drawn	1	DC のブラシとペンの色: 任意の 32 ビットの COLORREF と二つの項目のパレット
+gdi_colorref_kinds	1	COLORREF の種類: 任意の 32 ビットの値
 gdi_coverage_level	1	全ての 32 ビットの重みつきの数
 gdi_deleted_font_object	1	DC に選んだままか否かの両方。消したフォントの GetObjectA の答え (0 か拒む)。オブジェクトの表の探索を除く
 gdi_device_pixels_spare	10	draw::device_pixels: 幅と高さ 1..=4、上の 8 ビットの有無、形式、ハンドル (全 u32)
@@ -145,6 +161,7 @@ gdi_dib_section_rest	1	7 つのビット数と u32 の全ての幅・高さ・�
 gdi_dib_usage	1	u32 の全ての使い方
 gdi_dib_without_pixels	1	全ての 32 ビットの幅と高さ
 gdi_display_driver_name	9	7 バイトの全ての名前
+gdi_display_opened	1	DC を作る関数の答え: ドライバーと装置の名前の種類の全ての組
 gdi_display_transitions	1	表示の装置の DC の三つの段階の全て
 gdi_emboldening	1	65535 までの全ての em の画素の数
 gdi_face_ascii	5	任意の 3 字の UTF-16 の族の名前。NUL の前の ASCII の字が 1 バイトずつになり、ASCII でない字があれば拒むこと。メモリのフォントの探索とゲストへの書き込みを除く
@@ -163,12 +180,17 @@ gdi_form_smear	5	任意の濃さの 4 画素と四つの形。元の自分と左
 gdi_form_stride	1	四つの形と 2^20 までの幅。画素の全てを入れる最も少ない DWORD
 gdi_glyph_edges	1	全ての 32 ビットの輪郭の両端
 gdi_glyphmetrics_bytes	5	任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み。字の形とゲストへの書き込みを除く
+gdi_gradient_channel	1	グラデーションの一つの色: 任意の 16 ビットの二つの色と、255 までの長さの全ての位置
 gdi_halftone_flags	1	256 の全ての番号
 gdi_hinted_units	1	任意の 32 ビットの 1/64 画素の座標と四つの形。標本の座標へ端数なく移ること。命令の実行を除く
+gdi_icm_step	1	SetICMMode: 三つの状態、DC の様子の全て、任意の 32 ビットの形
 gdi_look_edges_do_not_overlap	5	任意の左上と点、2 以上の任意の幅と高さ
 gdi_map_mode_step	1	u32 の全ての形
 gdi_measured_font_row	30	任意の二組の七語と、4 バイトまでの任意の名前。表と DC の引き方を除く
+gdi_mixed_pixel	1	白黒と色の間の画素: 任意の 32 ビットの値と二つの色
 gdi_mono_stride	1	CreateBitmap・SetBitmapBits の白黒の行のバイト数。あふれない全ての u32 の幅。ゲストのメモリと画素の書き込みを除く
+gdi_mono_white	4	白になる番号: 三つの任意の色
+gdi_nearest_entry	4	最も近い項目: 青を 0 に固定した、任意の赤と緑の三つの項目と色 (上の 8 ビットは任意)
 gdi_outline_fits	1	任意の全体の大きさと出力先の大きさ。書く部分が出力先に収まること。ゲストへの書き込みを除く
 gdi_outline_language	1	二つの既定のコードページ。932 は 0x411、1252 は 0x409
 gdi_outline_scaled	1	任意の符号付き 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。最も近い画素 (半分は 0 から遠い方) で、0 の em は断ること。面の表の探索を除く
@@ -187,6 +209,7 @@ gdi_six_raised	1	全ての二つの標本の組
 gdi_six_span	1	全ての 64 ビットの範囲の端と全ての標本
 gdi_six_windows	7	全ての三つの画素の標本
 gdi_spare_painted	6	3 画素の Screen・Mono の装置のビットマップと、塗る範囲・測っていない描画の範囲・値の全て。画素の色とゲストへの書き込みを除く
+gdi_spare_written	6	書いた画素の上の 8 ビット: 3 画素の装置のビットマップと、任意の範囲とバイト
 gdi_strike_bit_place	4	全ての幅と、その中の全ての位置
 gdi_system_across	1	任意の 16 ビットの幅と 32 ビットの縦の大きさと 16 ビットの平均の幅。幅 0 は縦と同じ、正は平均の幅の比で、負の幅と正でない平均の幅は断ること
 gdi_system_bold	1	全ての 32 ビットの太さ
@@ -195,12 +218,15 @@ gdi_system_chars	5	任意の usFirstCharIndex と usLastCharIndex。最初が 0 
 gdi_system_charset	1	全ての文字集合と両方のコードページ
 gdi_system_doubles	1	任意の 32 ビットの符号位置と、CP932 で 2 バイトの字か。二つのコードページの各々。CP932 の表を引くことを除く
 gdi_system_hinted	1	全ての 32 ビットの大きさと 8 ビットの比例し始める大きさ
+gdi_system_palette	1	装置のパレット: 任意の 32 ビットの番号
 gdi_system_pitch_and_family	1	任意の PANOSE の二つのバイトと等幅の印。(2, 11) だけが測った答え (等幅 0x36・可変 0x27) を持ち、他は断ること
 gdi_system_ppem	1	任意の高さと行の形。負の高さはその大きさ、正の高さは行 = em の面でだけその大きさ、0 は断ること。面の表の探索を除く
 gdi_system_scaled	1	任意の 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。(値 × 大きさ + em / 2) / em の切り捨てで、0 の em は断ること。面の表の探索を除く
 gdi_system_wide_chars	9	全ての文字の範囲と文字集合
 gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
 gdi_text_length	1	TextOutA の長さの道 (負の長さ・既定のフォントのメモリ DC の長さ 0・描く)。全ての u32 の長さと既定のフォントか否か。DC の状態の読み出しと描画を除く
+gdi_tile_wrap	1	模様の中の位置: 任意の 16 ビットの座標と原点、255 以下の大きさ
+gdi_undrawable	1	描画を止める設定: 任意の 32 ビットの向き・色の管理・色空間
 gdi_wide_name_field	6	4 単位の欄と、5 単位までの全ての名前
 gdiplus_admission	1	GdiplusStartup の起動の構造の版・呼び戻し・裏のスレッドの抑えと、出力の構造の有無の全ての組 (admit)。ゲストのメモリの読み書きと裏のスレッドを除く
 gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く

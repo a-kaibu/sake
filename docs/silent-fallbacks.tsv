@@ -72,9 +72,8 @@ crates/sake/src/win/dsound/mod.rs	2
 crates/sake/src/win/dsound/notify.rs	1
 crates/sake/src/win/gdi32/arc.rs	6
 crates/sake/src/win/gdi32/dc.rs	1
-crates/sake/src/win/gdi32/device.rs	6
+crates/sake/src/win/gdi32/device.rs	5
 crates/sake/src/win/gdi32/device/dibits.rs	1
-crates/sake/src/win/gdi32/draw/blit.rs	1
 crates/sake/src/win/gdi32/draw/clip.rs	1
 crates/sake/src/win/gdi32/draw/line.rs	4
 crates/sake/src/win/gdi32/draw/polygon.rs	1

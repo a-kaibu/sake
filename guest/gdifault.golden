@@ -16,3 +16,7 @@ gradient.vertices=0x00000000 error=0x00000057
 gradient.mesh=0x00000000 error=0x00000057
 animate.entries=0x00000000 error=0x000004d2
 dimension: 0x00000001 0x00000002
+icm.first=0x00000001 error=0x00000000
+icm.section=0x00000000 error=0x000004d2
+icm.section.again=0x00000000 error=0x000004d2
+icm.second=0x00000001 error=0x00000000

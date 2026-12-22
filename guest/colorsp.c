@@ -67,7 +67,7 @@ static void read_back(HANDLE handle) {
     ANSWER(" get.a", GetLogColorSpaceA(handle, got, LENGTH_A));
     words("  head", got, HEAD + 3);
     put("  name=");
-    put((const char *)(got + HEAD));
+    put(*(const BYTE *)(got + HEAD) == 0xEE ? "(untouched)" : (const char *)(got + HEAD));
     put("\r\n");
     line("  last", got[LENGTH_A / 4 - 1]);
     line("  after", got[LENGTH_A / 4]);

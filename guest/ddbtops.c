@@ -55,6 +55,7 @@ static void itself(HDC dc) { BitBlt(dc, 1, 1, 5, 2, dc, 0, 0, SRCCOPY); }
 static void grown(HDC dc) { SetStretchBltMode(dc, 3); StretchBlt(dc, 0, 0, 8, 4, from, 0, 0, 3, 2, SRCCOPY); }
 static void grown_device(HDC dc) { SetStretchBltMode(dc, 3); StretchBlt(dc, 0, 0, 8, 4, plain, 0, 0, 3, 2, SRCCOPY); }
 static void bits(HDC dc) { StretchDIBits(dc, 1, 1, 5, 2, 0, 0, 5, 2, other, &info, 0, SRCCOPY); }
+static void bits_offset(HDC dc) { StretchDIBits(dc, 1, 1, 5, 2, 1, 1, 5, 2, other, &info, 0, SRCCOPY); }
 static void rect(HDC dc) {
     static const RECT area = {1, 1, 6, 3};
     FillRect(dc, &area, GetStockObject(2));
@@ -136,6 +137,7 @@ void entry(void) {
     draw("stretch", grown);
     draw("stretch.device", grown_device);
     draw("dibits", bits);
+    draw("dibits.offset", bits_offset);
     draw("fillrect", rect);
     ExitProcess(42);
 }

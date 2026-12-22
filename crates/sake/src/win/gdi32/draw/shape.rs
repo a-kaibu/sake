@@ -437,7 +437,7 @@ pub(super) fn fixed_polygon_rows<P: AsRef<[(i64, i64)]>>(polys: &[P], winding: b
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, Vec<(i64, i64)>)], Brush) -> Result<(), End>)]
 pub(super) fn fill_fixed_rows(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, rows: &[(i64, Vec<(i64, i64)>)], brush: Brush) -> Result<(), End> {
-    let Some(pat) = pattern(api, brush, &target.pixels, &target.dc.attributes)? else { return Ok(()) };
+    let Some(pat) = pattern(ctx.dll(), api, brush, &target.pixels, &target.dc.attributes)? else { return Ok(()) };
     fill_fixed_rows_pattern(ctx, target, rows, &pat)
 }
 

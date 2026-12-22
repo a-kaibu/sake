@@ -79,25 +79,25 @@ fn get_system_palette_entries(ctx: &mut Ctx<'_, '_, Gdi>, (dc, start, count, out
 }
 
 /// # 契約
+/// - 拒む: なし
 /// - 後: 0 (パレットのない画面。NULL の DC でも同じ)。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-#[expect(clippy::unnecessary_wraps, reason = "処理の関数の形")]
 const fn get_system_palette_use(_: &mut Ctx<'_, '_, Gdi>, (_,): (u32,)) -> Result<Reply, End> {
     Ok(Reply::Return(0))
 }
 
 /// # 契約
+/// - 拒む: なし
 /// - 後: 0 (パレットのない画面。どの値でも、NULL の DC でも同じ)。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-#[expect(clippy::unnecessary_wraps, reason = "処理の関数の形")]
 const fn set_system_palette_use(_: &mut Ctx<'_, '_, Gdi>, (_, _): (u32, u32)) -> Result<Reply, End> {
     Ok(Reply::Return(0))
 }
@@ -199,13 +199,13 @@ fn nearest_entry(entries: &[u32], wanted: Rgb, standard: bool) -> Option<u32> {
 }
 
 /// # 契約
+/// - 拒む: なし
 /// - 後: 論理パレットの、色に最も近い項目の番号。直の色と PALETTEINDEX (このパレットの項目の色) 以外は黒に近い項目。パレットでなければ CLR_INVALID。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-#[expect(clippy::unnecessary_wraps, reason = "処理の関数の形")]
 fn get_nearest_palette_index(ctx: &mut Ctx<'_, '_, Gdi>, (palette, color): (u32, u32)) -> Result<Reply, End> {
     let gdi = ctx.dll();
     let Some(entries) = gdi.palette(Hgdi(palette)) else {
@@ -247,12 +247,12 @@ fn made_palette(gdi: &mut Gdi, palette: u32) -> Option<&mut Vec<u32>> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn animate_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let total = made_palette(ctx.dll_mut(), palette).map_or(0, |entries| u32::try_from(entries.len()).unwrap_or(u32::MAX));
-    let shown = count.min(total.saturating_sub(start));
+    let total = made_palette(ctx.dll_mut(), palette).map_or(0, |entries| entries.len());
+    let shown = crate::guest::host_len(count).min(total.saturating_sub(crate::guest::host_len(start)));
     if shown == 0 || entries == 0 {
         return Ok(Reply::Return(FALSE));
     }
-    let len = crate::guest::host_len(shown).saturating_mul(4);
+    let len = shown.saturating_mul(4);
     let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(entries), len).or_unsupported("AnimatePalette", Gdi32Case::UnreadableItem)?;
     if let Some(target) = made_palette(ctx.dll_mut(), palette) {
         for (slot, word) in target.iter_mut().skip(crate::guest::host_len(start)).zip(bytes.as_chunks::<4>().0) {
@@ -265,13 +265,13 @@ fn animate_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, start, count, entries):
 }
 
 /// # 契約
+/// - 拒む: なし
 /// - 後: 作ったパレットを 1 から 1024 個にして (増えた項目は 0) TRUE。他の数と、作ったパレットでないハンドルは変えずに FALSE。最後のエラーは変えない @test(sake::guests palsys::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-#[expect(clippy::unnecessary_wraps, reason = "処理の関数の形")]
 fn resize_palette(ctx: &mut Ctx<'_, '_, Gdi>, (palette, count): (u32, u32)) -> Result<Reply, End> {
     if count == 0 || count > MOST_ENTRIES {
         return Ok(Reply::Return(FALSE));

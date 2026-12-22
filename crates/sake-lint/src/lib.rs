@@ -65,6 +65,7 @@ mod codepage;
 mod guest_text;
 mod names;
 mod gdi_rows;
+mod gdi_selected;
 mod geom_types;
 mod oracle_tests;
 mod path_grid;

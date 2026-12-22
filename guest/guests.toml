@@ -3236,7 +3236,19 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "monoblt"
+about = "白黒のビットマップと色の面の間の転送のゲスト (`guest/monoblt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ddbtops"
 about = "画面と互換のビットマップの画素の上の 8 ビットのゲスト (`guest/ddbtops.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "patphase"
+about = "ビットマップの模様のブラシの位相を、模様の大きさ・原点・矩形・転送先の形式ごとに読むゲスト (`guest/patphase.c`)。"
 golden = true
 codepage = 1252

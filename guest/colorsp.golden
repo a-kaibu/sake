@@ -77,7 +77,7 @@ named=0x00000001 error=0x000004d2
 named.calibrated=0x00000000 error=0x000007e0
  get.a=0x00000000 error=0x00000057
   head: 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee
-  name=оооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооо
+  name=(untouched)
   last=0xeeeeeeee
   after=0xeeeeeeee
  get.w=0x00000000 error=0x00000057
@@ -87,7 +87,7 @@ named.calibrated=0x00000000 error=0x000007e0
 named.calibrated.wide=0x00000000 error=0x000007e0
  get.a=0x00000000 error=0x00000057
   head: 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee
-  name=оооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооооо
+  name=(untouched)
   last=0xeeeeeeee
   after=0xeeeeeeee
  get.w=0x00000000 error=0x00000057
@@ -125,12 +125,10 @@ object.0=0x00000000 error=0x0000007a
 object.124=0x00000000 error=0x0000007a
 object.null=0x00000000 error=0x0000007a
 object.type=0x00000001 error=0x000004d2
-select=0x14090807 error=0x000007dc
-delete.selected.object=0x00000001 error=0x000004d2
 delete.selected=0x00000000 error=0x000004d2
 delete.selected.type=0x0000000e error=0x000004d2
-delete.selected.current=0x00000000 error=0x000004d2
-set.back.old_is_first=0x00000000 error=0x000007dc
+delete.selected.current=0x00000001 error=0x000004d2
+set.back.old_is_first=0x00000001 error=0x00000000
 set.stock.again=0x00000001 error=0x000004d2
 set.second=0x00000001 error=0x000007dc
 set.second.again=0x00000001 error=0x000004d2
@@ -139,7 +137,7 @@ set.stock.icm=0x00000001 error=0x00000000
 set.second.icm=0x00000001 error=0x00000000
 icm.off=0x00000001 error=0x000004d2
 set.stock.last=0x00000001 error=0x00000000
-delete.unselected=0x00000000 error=0x000004d2
+delete.unselected=0x00000001 error=0x000004d2
 delete.again=0x00000000 error=0x000004d2
 set.deleted=0x00000000 error=0x000007e1
 get.deleted=0x00000000 error=0x00000057
@@ -147,3 +145,19 @@ delete.object=0x00000001 error=0x000004d2
 delete.stock=0x00000001 error=0x000004d2
 delete.null=0x00000000 error=0x000004d2
 delete.brush=0x00000000 error=0x000004d2
+select.old_is_stock=0x00000001 error=0x00000000
+select.old_is_first=0x00000001 error=0x00000000
+select.current_is_second=0x00000001 error=0x000004d2
+select.again=0x00000001 error=0x000004d2
+deleted.object=0x00000001 error=0x000004d2
+deleted.type=0x0000000e error=0x000004d2
+deleted.object.again=0x00000000 error=0x000004d2
+deleted.select=0x00000000 error=0x000004d2
+held.object=0x00000000 error=0x000004d2
+held.type=0x0000000e error=0x000004d2
+held.current=0x00000001 error=0x000004d2
+held.read=0x00000001 error=0x000004d2
+held.object.again=0x00000000 error=0x000004d2
+held.back=0x00000001 error=0x00000000
+held.unselected=0x00000001 error=0x000004d2
+held.unselected.type=0x0000000e error=0x000004d2

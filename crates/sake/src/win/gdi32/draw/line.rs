@@ -4,6 +4,7 @@ use crate::win::division::ceil_div;
 use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
 
 /// 図形の枠を引くペンの色。PS_NULL なら `None` (枠を引かない)、PS_INSIDEFRAME は太さ 1 まで実線と同じ。
@@ -492,14 +493,71 @@ pub(in crate::win::gdi32) fn polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, c
     let target = draw_target(ctx, API, dc)?;
     let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
     let spots = read_points(ctx, API, &target, points, count)?;
-    let wide = pen.style & 0xF != 5 && draw_wide_open(ctx, API, &target, &spots, &pen)?;
-    if !wide {
-        let mut iter = spots.iter();
-        let mut prev = *iter.next().ok_or(state("点の列"))?;
-        for next in iter {
-            draw_styled_line(ctx, &target, dc, prev, *next, &pen)?;
-            prev = *next;
-        }
+    connect(ctx, API, (dc, &target), &pen, &spots)?;
+    Ok(Reply::Return(TRUE))
+}
+
+/// 隣り合う点をペンで結ぶ。各セグメントは終点を含まない。
+///
+/// # 契約
+/// - 前: `spots` は装置の座標の一つ以上の点、`target` は DC `dc` の描く先
+/// - 拒む: 点が無いか、`draw_wide_open` か `draw_styled_line` の拒むものは `End`
+/// - 後: 太いペンなら一つの折れ線の輪郭を塗り、他は隣り合う点の間の線を順に引く @test(sake::guests bmpmake::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の線を書いた後で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (描く先は呼び出し側が確かめた)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, &Target), &PenDraw, &[(i64, i64)]) -> Result<(), End>)]
+fn connect(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, target): (u32, &Target), pen: &PenDraw, spots: &[(i64, i64)]) -> Result<(), End> {
+    if pen.style & 0xF != 5 && draw_wide_open(ctx, api, target, spots, pen)? {
+        return Ok(());
+    }
+    let mut prev = *spots.first().ok_or(state("点の列"))?;
+    for next in spots.iter().skip(1) {
+        draw_styled_line(ctx, target, dc, prev, *next, pen)?;
+        prev = *next;
+    }
+    Ok(())
+}
+
+/// gdi32 の PolyPolyline: 点の数の並びで区切った折れ線を、それぞれ Polyline と同じに引く。現在の位置は動かない。
+///
+/// # 契約
+/// - 拒む: DC でない、読めない点と数の並び、`connect` の拒むものは `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE、2 より少ない点の折れ線があれば何も描かずに ERROR_INVALID_PARAMETER で FALSE。点か数が NULL か折れ線が無ければ最後のエラーを変えずに FALSE。他は全ての折れ線を引いて TRUE @test(sake::guests bmpmake::the_default_host_matches_windows) @test(sake::guests gdifault::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 並びを読むために借りるか、前の線を書いた後で止まる
+/// - 順序: 全ての数を確かめてから、折れ線を順に引く
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn poly_polyline(ctx: &mut Ctx<'_, '_, Gdi>, (dc, points, counts, lines): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "PolyPolyline";
+    if dc == 0 {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    }
+    if points == 0 || counts == 0 || lines == 0 {
+        return Ok(Reply::Return(FALSE));
+    }
+    let len = host_len(lines).checked_mul(4).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
+    let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(counts), len).or_unsupported(API, Gdi32Case::UnreadablePoint)?;
+    let mut lengths = Vec::new();
+    let mut short = false;
+    for word in bytes.as_chunks::<4>().0 {
+        let count = u32::from_le_bytes(*word);
+        short |= count < 2;
+        lengths.push(count);
+    }
+    if short {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    }
+    let target = draw_target(ctx, API, dc)?;
+    let pen = pen_draw(ctx, API, &target.pixels, &target.dc)?;
+    let mut at = points;
+    for count in lengths {
+        let spots = read_points(ctx, API, &target, at, count)?;
+        connect(ctx, API, (dc, &target), &pen, &spots)?;
+        at = count.checked_mul(8).and_then(|len| at.checked_add(len)).ok_or(unsupported(API, Gdi32Case::UnreadablePoint))?;
     }
     Ok(Reply::Return(TRUE))
 }

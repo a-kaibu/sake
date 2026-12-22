@@ -17,7 +17,7 @@ use kome::Resource;
 use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, HEADER_LEN, header_word};
 use super::palette::DEFAULT_ENTRIES;
 use super::surface::{Depth, Layout, Quad, Rgb};
-use super::{Bitmap, Device, Format, Hgdi, Object, Spare, Surface};
+use super::{Bitmap, Device, Format, Hgdi, Object, Spare};
 use crate::end::End;
 use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -447,8 +447,8 @@ fn get_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (u32, u32,
 /// SetBitmapBits: ビットマップのビット列を書く。
 ///
 /// # 契約
-/// - 拒む: 白黒でないビットマップ、読めないビット列なら `End`
-/// - 後: 使ったバイト数 (ビットマップのバイト数と `count` の小さい方)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows)
+/// - 拒む: 読めないビット列なら `End`
+/// - 後: 使ったバイト数 (ビットマップのバイト数と `count` の小さい方)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows) @test(sake::guests ddbtops::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
 ///
@@ -470,7 +470,13 @@ fn set_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (u32, u32,
     };
     match device.format {
         Format::Mono => apply_mono_bits(device, &bytes),
-        Format::Screen => apply_screen_bits(device, &bytes),
+        Format::Screen => {
+            let mut whole = screen_bits(device);
+            for (slot, byte) in whole.iter_mut().zip(&bytes) {
+                *slot = *byte;
+            }
+            apply_screen_bits(device, &whole);
+        }
     }
     Ok(Reply::Return(u32::try_from(want).unwrap_or(0)))
 }

@@ -18,6 +18,8 @@ typedef struct {
 typedef BOOL(WINAPI *BLEND)(HDC, int, int, int, int, HDC, int, int, int, int, DWORD);
 typedef BOOL(WINAPI *GRADIENT)(HDC, const VERTEX *, DWORD, const void *, DWORD, DWORD);
 
+IMPORT HGDIOBJ WINAPI CreatePalette(const void *palette);
+IMPORT HGDIOBJ WINAPI SelectPalette(HDC dc, HGDIOBJ palette, BOOL background);
 IMPORT HBITMAP WINAPI CreateCompatibleBitmap(HDC dc, int width, int height);
 IMPORT BOOL WINAPI AlphaBlend(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx, int scy, DWORD blend);
 IMPORT BOOL WINAPI TransparentBlt(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx, int scy, UINT color);
@@ -136,6 +138,18 @@ static void surface(const char *name, HBITMAP bitmap) {
     DeleteDC(dc);
 }
 
+/* COLORREF の種類ごとの透明の色: 黒・パレットの色・印の色の画素を並べた行を写す。 */
+static void keyed(const char *name, DWORD key) {
+    static const DWORD colors[SIDE] = {0, 0x00800000u, 0x00000080u, 0x00FF00FFu, 0x00FFFFFFu, 0x00010203u, 0xFF000000u, 0x01FF00FFu};
+    int i;
+    clear();
+    for (i = 0; i < SIDE; i++) {
+        read[i] = colors[i];
+    }
+    ANSWER(name, TransparentBlt(target, 0, 0, SIDE, 1, source, 0, 0, SIDE, 1, key));
+    show(1);
+}
+
 /* 転送先と転送元の原点と clip の扱い。 */
 static void moved(void) {
     static const int same[] = {1, 1, 6, 4, 0, 0, 6, 4};
@@ -205,6 +219,37 @@ void entry(void) {
     both("transparent.target.minus", 0, target, reversed, source, 0x00FF00FFu);
     both("transparent.target.outside", 0, target, beside, source, 0x00FF00FFu);
     both("transparent.key.high", 0, target, same, source, 0x01FF00FFu);
+    keyed("key.black", 0);
+    keyed("key.entry0", 0x01000000u);
+    keyed("key.entry1", 0x01000001u);
+    keyed("key.entry19", 0x01000013u);
+    keyed("key.entry20", 0x01000014u);
+    keyed("key.entry.wide", 0x01FF0001u);
+    keyed("key.rgb", 0x02FF00FFu);
+    keyed("key.rgb.red", 0x02000080u);
+    keyed("key.high3", 0x03FF00FFu);
+    keyed("key.high4", 0x04FF00FFu);
+    keyed("key.dib", 0x10FF00FFu);
+    keyed("key.dib1", 0x10FF0001u);
+    keyed("key.high80", 0x80FF00FFu);
+    keyed("key.highff", 0xFFFF00FFu);
+    {
+        static const DWORD first[] = {0x00020300u, 0x00000000u, 0x00030201u};
+        static const DWORD second[] = {0x00020300u, 0x00FF00FFu, 0x00FFFFFFu};
+        HGDIOBJ of_target = CreatePalette(first);
+        HGDIOBJ of_source = CreatePalette(second);
+        SelectPalette(target, of_target, 0);
+        keyed("key.palette.target0", 0x01000000u);
+        keyed("key.palette.target1", 0x01000001u);
+        keyed("key.palette.target2", 0x01000002u);
+        SelectPalette(source, of_source, 0);
+        keyed("key.palette.both0", 0x01000000u);
+        keyed("key.palette.both1", 0x01000001u);
+        SelectPalette(target, GetStockObject(15), 0);
+        keyed("key.palette.source0", 0x01000000u);
+        keyed("key.palette.source1", 0x01000001u);
+        SelectPalette(source, GetStockObject(15), 0);
+    }
     both("transparent.minus", 0, target, minus, source, 0x00FF00FFu);
     both("transparent.nulltarget", 0, NULL, same, source, 0x00FF00FFu);
     both("transparent.nullsource", 0, target, same, NULL, 0x00FF00FFu);

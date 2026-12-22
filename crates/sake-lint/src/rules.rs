@@ -240,6 +240,7 @@ pub const RULES: &[Rule] = &[
     crate::deadlines::RULE,
     crate::quiet::RULE,
     crate::gdi_rows::RULE,
+    crate::gdi_selected::RULE,
     crate::teb_offsets::RULE,
     crate::listed::RULE,
     crate::outputs::RULE,

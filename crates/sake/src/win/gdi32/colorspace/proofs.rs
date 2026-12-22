@@ -1,6 +1,6 @@
 //! 論理的な色空間の証明。
 
-use super::{ICM_NOT_ENABLED, checked, selected_error};
+use super::{ColorSpace, ICM_NOT_ENABLED, Transform, checked, selected_error};
 use crate::win::error::WinError;
 
 /// LOGCOLORSPACE の見出し: 任意の 17 語で、受けるのは測った署名・版・大きさ・種類・意図のときだけで、残りの語は変わらない。
@@ -22,7 +22,7 @@ fn gdi_color_space_head() {
     }
 }
 
-/// SetColorSpace の最後のエラー: 同じ色空間なら変えず、色の管理が OFF で標準でない色空間のときだけ ERROR_ICM_NOT_ENABLED。
+/// SetColorSpace の最後のエラー: 同じ色空間なら変えず、色の管理を ON にしたことの無い DC の、標準でない色空間のときだけ ERROR_ICM_NOT_ENABLED。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_color_space_selected() {
@@ -31,4 +31,23 @@ fn gdi_color_space_selected() {
     assert_eq!(error.is_none(), same);
     assert_eq!(error == Some(ICM_NOT_ENABLED), !same && !managed && !standard);
     assert_eq!(error == Some(WinError::SUCCESS), !same && (managed || standard));
+}
+
+/// 色の変換の作り方: 任意の色空間で、作れないのは標準でも名前のあるものでもなく、端点とガンマの全てが 0 のときだけ。
+#[kani::proof]
+#[kani::unwind(13)]
+fn gdi_color_transform() {
+    let space = ColorSpace { kind: kani::any(), intent: kani::any(), shape: kani::any() };
+    let stock: bool = kani::any();
+    let made = space.transform(stock);
+    assert_eq!(made == Transform::Ready, stock);
+    assert_eq!(made == Transform::Named, !stock && space.kind != 0);
+    let at: usize = kani::any();
+    kani::assume(at < 12);
+    if !stock && space.kind == 0 && space.shape[at] == 0 {
+        assert!(made == Transform::Invalid || made == Transform::Unmeasured);
+    }
+    if !stock && space.kind == 0 && space.shape[at] != 0 {
+        assert!(made == Transform::Denied || made == Transform::Unmeasured);
+    }
 }

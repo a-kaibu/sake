@@ -69,7 +69,7 @@ impl Gdi {
         let Some(index) = restore_index(dc.saved.len(), level) else { return Some(false) };
         let snapshot = dc.saved.get(index)?;
         if snapshot.bitmap().is_some_and(|b| !self.is_stock(b) && self.owner(b) != Some(handle))
-            || self.brush(snapshot.brush).is_none() || self.pen(snapshot.pen).is_none()
+            || !matches!(self.get(snapshot.brush), Some(Object::Brush(_))) || !matches!(self.get(snapshot.pen), Some(Object::Pen(..)))
             || self.palette(snapshot.palette).is_none()
             || !matches!(self.get(snapshot.font), Some(Object::Font(..)))
         {
@@ -141,7 +141,7 @@ impl Gdi {
     pub fn owner(&self, handle: Hgdi) -> Option<Hgdi> {
         match self.objects.get(&handle) {
             Some(Object::Bitmap(_, owner)) => *owner,
-            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(_) | Object::Region(_)) | None => None,
+            Some(Object::Brush(_) | Object::Dc(_) | Object::Palette(_) | Object::Pen(..) | Object::Font(..) | Object::ColorSpace(..) | Object::Region(_)) | None => None,
         }
     }
 }

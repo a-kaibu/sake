@@ -25,7 +25,8 @@ pub(super) fn dib_row(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32, 
 }
 
 /// gdi32 の StretchDIBits: メモリの DIB を伸縮して DC に写す。写像は StretchBlt と同じ規則
-/// (拡大は真ん中・縮小は伸縮のモードで畳む — 実機で測った)。走査線は画像の下から数える。
+/// (拡大は真ん中・縮小は伸縮のモードで畳む — 実機で測った)。走査線はメモリの先頭の行から数える (下から並ぶ DIB は画像の下、
+/// 上から並ぶ DIB は画像の上)。
 ///
 /// # 契約
 /// - 拒む: DC でない、BITMAPINFOHEADER 以外の見出し、32 ビットの BI_RGB 以外の形、DIB_PAL_COLORS、読めない画素か見出し、白黒と色の混ざった転送、4 より大きい伸縮の形、`pattern` の拒むものは `End`
@@ -60,16 +61,15 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     if mode > 4 {
         return Err(unsupported(API, Gdi32Case::StretchModeAbove4));
     }
-    // 転送元の画素を上の行から並べて読む (走査線は画像の下から数える)。
+    // 転送元の画素を上の行から並べて読む (走査線はメモリの先頭の行から数える)。
     let mut pixels = Vec::new();
     let row_bytes = src_width.checked_mul(4).ok_or(state("行の長さ"))?;
     let top_down = src_height < 0;
     let mut v: i64 = 0;
     while v < sh {
-        // 上から v 番目の行は走査線 ys+sh-1-v。
-        let scanline = i64::from(ys.cast_signed()).checked_add(sh.checked_sub(1).and_then(|w| w.checked_sub(v)).ok_or(state("走査線"))?).ok_or(state("走査線"))?;
-        // メモリの行: 下向きなら走査線のまま、上向きなら裏返す。
-        let memory = if top_down { i64::from(image_height).checked_sub(scanline.checked_add(1).ok_or(state("走査線"))?).ok_or(state("走査線"))? } else { scanline };
+        // 上から v 番目の行。上から並ぶ DIB は、ys も上から数える (guest/ddbtops.golden の dibits)。
+        let line = if top_down { v } else { sh.checked_sub(1).and_then(|last| last.checked_sub(v)).ok_or(state("走査線"))? };
+        let memory = i64::from(ys.cast_signed()).checked_add(line).ok_or(state("走査線"))?;
         let bytes = dib_row(ctx, API, bits, u32::try_from(memory).map_err(|_| state("画素の場所"))?, row_bytes)?;
         let mut cx: i64 = 0;
         while cx < sw {
@@ -87,7 +87,7 @@ pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
     let area = Area { left: dx, top: dy, right: dx.checked_add(dw).ok_or(state("矩形"))?, bottom: dy.checked_add(dh).ok_or(state("矩形"))? };
     let brush = selected_brush(ctx, &target.dc)?;
-    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
+    let pat = pattern(ctx.dll(), API, brush, &target.pixels, &target.dc.attributes)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     if !uses_source(code) {
         fill(ctx, API, &target, area, brush, code)?;
         return Ok(Reply::Return(success));
@@ -236,8 +236,7 @@ fn read_source(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, info: u32, usage: 
             _ => return Err(unsupported(api, Gdi32Case::ColorsBeyondBitCount)),
         };
         let table = info.checked_add(40).ok_or(unsupported(api, Gdi32Case::UnreadableBitmapInfo))?;
-        let bytes = abi::read_vec(ctx.core().process, ctx.env(), Va::new(table), host_len(count.saturating_mul(4))).or_unsupported(api, Gdi32Case::UnreadableBitmapInfo)?;
-        bytes.as_chunks::<4>().0.iter().map(|quad| Quad::from_bytes(*quad)).collect()
+        tile::color_table(ctx, api, table, count)?
     } else {
         Vec::new()
     };

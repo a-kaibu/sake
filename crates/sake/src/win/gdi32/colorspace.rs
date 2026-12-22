@@ -10,8 +10,8 @@
 #[cfg(kani)]
 mod proofs;
 
-use super::dcattr::{ICM_ON, default_color_space};
-use super::{Gdi, Hgdi, Object};
+use super::dcattr::default_color_space;
+use super::{Gdi, Hgdi, Life, Object};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -66,6 +66,21 @@ pub struct ColorSpace {
     shape: [u32; 12],
 }
 
+/// SetICMMode が初めて ON にするときの、色空間の変換の作り方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Transform {
+    /// 標準のオブジェクト: 作れて、最後のエラーは 0。
+    Ready,
+    /// 名前のある色空間: 作れて、最後のエラーは名前を初めて求めたときだけ変わる。
+    Named,
+    /// 種類 0 の色空間: 作れて、最後のエラーは ERROR_ACCESS_DENIED。
+    Denied,
+    /// 端点とガンマの無い種類 0 の色空間: 作れず ERROR_INVALID_PARAMETER。
+    Invalid,
+    /// 端点とガンマの一部だけが 0 の種類 0 の色空間 (Windows で測っていない)。
+    Unmeasured,
+}
+
 impl ColorSpace {
     /// 標準の色空間 (GetStockObject の 20)。
     pub const STANDARD: ColorSpace = ColorSpace {
@@ -73,6 +88,25 @@ impl ColorSpace {
         intent: 4,
         shape: [0x6B91, 0x3DB8, 0x70E, 0x5793, 0xA9BA, 0x1BF4, 0x38AA, 0x188E, 0x12888, 0x23333, 0x23333, 0x23333],
     };
+
+    /// 色の管理を初めて ON にするときの、この色空間の変換の作り方。
+    ///
+    /// # 契約
+    /// - 後: 標準のオブジェクト (`stock`) は `Ready`、名前のあるものは `Named`、種類 0 は、端点とガンマの 12 語が全て 0 なら `Invalid`、どれも 0 でなければ `Denied`、他は `Unmeasured` @kani(gdi_color_transform) @test(sake::guests colorspw::the_default_host_matches_windows)
+    /// - 変える: なし
+    pub(super) fn transform(&self, stock: bool) -> Transform {
+        if stock {
+            Transform::Ready
+        } else if self.profiled() {
+            Transform::Named
+        } else if self.shape.iter().all(|word| *word == 0) {
+            Transform::Invalid
+        } else if self.shape.iter().all(|word| *word != 0) {
+            Transform::Denied
+        } else {
+            Transform::Unmeasured
+        }
+    }
 
     /// 種類が sRGB のプロファイルの名前を持つか。
     ///
@@ -94,7 +128,11 @@ impl ColorSpace {
 /// 篩型で絞らない: 語はどの値でも (証明 gdi_color_space_head が全ての値を確かめる)
 #[flux_rs::spec(fn([u32; 17], u32) -> Option<ColorSpace>)]
 fn checked(head: [u32; 17], length: u32) -> Option<ColorSpace> {
-    let [signature, version, size, kind, intent, shape @ ..] = head;
+    let [signature, version, size, kind, intent, _, _, _, _, _, _, _, _, _, _, _, _] = head;
+    let mut shape = [0; 12];
+    for (slot, word) in shape.iter_mut().zip(head.iter().skip(5)) {
+        *slot = *word;
+    }
     let known = signature == SIGNATURE && version == VERSION && size == length && matches!(kind, CALIBRATED | SRGB | WINDOWS) && matches!(intent, 1 | 2 | 4 | 8);
     known.then_some(ColorSpace { kind, intent, shape })
 }
@@ -105,6 +143,9 @@ fn checked(head: [u32; 17], length: u32) -> Option<ColorSpace> {
 /// - 拒む: 長さが 17 語でなければ `None`
 /// - 後: 小さい方から並べたバイトの 17 語
 /// - 変える: なし
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (17 語でなければ `None`)
+#[flux_rs::spec(fn(&[u8]) -> Option<[u32; 17]>)]
 fn head_words(bytes: &[u8]) -> Option<[u32; 17]> {
     let (words, []) = bytes.as_chunks::<4>() else { return None };
     let mut head = [0; 17];
@@ -122,8 +163,10 @@ fn head_words(bytes: &[u8]) -> Option<[u32; 17]> {
 /// # 契約
 /// - 後: 道筋の区切り (`\`・`/`・`:`) を含まず、sRGB のプロファイルの名前とも違えば真 @test(only_plain_unknown_names_are_missing)
 /// - 変える: なし
-fn missing_profile(name: &str) -> bool {
-    !name.contains(['\\', '/', ':']) && !name.eq_ignore_ascii_case(SRGB_PROFILE)
+fn missing_profile(name: &[u16]) -> bool {
+    let folded = |unit: u16| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()));
+    let plain = !name.iter().any(|unit| br"\/:".iter().any(|byte| *unit == u16::from(*byte)));
+    plain && !name.iter().map(|unit| folded(*unit)).eq(SRGB_PROFILE.bytes().map(|byte| folded(u16::from(byte))))
 }
 
 /// `space` の LOGCOLORSPACE (`wide` なら W) から色空間を作る。
@@ -148,13 +191,13 @@ fn create(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, space: u32, wide: bool)
         let units: Vec<u16> = if wide { bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)).collect() } else { bytes.iter().map(|byte| u16::from(*byte)).collect() };
         let name: Vec<u16> = units.into_iter().take_while(|unit| *unit != 0).collect();
         if !name.is_empty() {
-            if missing_profile(&String::from_utf16_lossy(&name)) {
+            if missing_profile(&name) {
                 return ctx.fail(PROFILE_NOT_FOUND, 0);
             }
             return Err(unsupported(api, Gdi32Case::ColorProfile));
         }
     }
-    let handle = ctx.dll_mut().insert(Object::ColorSpace(made)).ok_or(End::Limit(Resource::Objects))?;
+    let handle = ctx.dll_mut().insert(Object::ColorSpace(made, Life::Live)).ok_or(End::Limit(Resource::Objects))?;
     if made.profiled() {
         name_profile(ctx)?;
     }
@@ -164,10 +207,11 @@ fn create(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, space: u32, wide: bool)
 /// sRGB のプロファイルの名前を求める。
 ///
 /// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: プロセスで初めてなら最後のエラーを 2 (ERROR_FILE_NOT_FOUND) にする。二度目からは何も変えない @test(sake::guests colorsp::the_default_host_matches_windows) @test(sake::guests colorspw::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-fn name_profile(ctx: &mut Ctx<'_, '_, Gdi>) -> Result<(), End> {
+pub(super) fn name_profile(ctx: &mut Ctx<'_, '_, Gdi>) -> Result<(), End> {
     if std::mem::replace(&mut ctx.dll_mut().profile_named, true) {
         return Ok(());
     }
@@ -199,6 +243,7 @@ fn create_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (u32,)) -> Result<
 }
 
 /// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC の選んでいる色空間のハンドル (最後のエラーは変えない)。DC でなければ ERROR_INVALID_PARAMETER で NULL @test(sake::guests colorsp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -215,7 +260,8 @@ fn get_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, E
 /// 色空間 `next` を選んだときの最後のエラー。
 ///
 /// # 契約
-/// - 後: 前と同じなら `None` (変えない)。色の管理が ON か標準の色空間なら 0、他は ERROR_ICM_NOT_ENABLED @kani(gdi_color_space_selected) @test(sake::guests colorsp::the_default_host_matches_windows)
+/// - 拒む: なし
+/// - 後: 前と同じなら `None` (変えない)。色の管理を ON にしたことのある DC か標準の色空間なら 0、他は ERROR_ICM_NOT_ENABLED @kani(gdi_color_space_selected) @test(sake::guests colorsp::the_default_host_matches_windows)
 /// - 変える: なし
 const fn selected_error(same: bool, managed: bool, standard: bool) -> Option<WinError> {
     if same {
@@ -242,9 +288,23 @@ fn set_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc, space): (u32, u32)) -> Resul
     if ctx.dll().color_space(Hgdi(space)).is_none() {
         return ctx.fail(INVALID_COLORSPACE, 0);
     }
-    let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(unsupported("SetColorSpace", Gdi32Case::NotDc))?;
+    choose(ctx, "SetColorSpace", dc, space)
+}
+
+/// DC の色空間を、在る色空間 `space` に替える (SetColorSpace と SelectObject)。
+///
+/// # 契約
+/// - 拒む: DC でないハンドル (Windows で測っていない) なら `End`
+/// - 後: 前のハンドルを返し、最後のエラーは [`selected_error`] @test(sake::guests colorsp::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ハンドルはどの値でも (DC でなければ断る)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, u32) -> Result<Reply, End>)]
+pub(super) fn choose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, space: u32) -> Result<Reply, End> {
+    let managed = ctx.dll().managed.contains(&Hgdi(dc));
+    let current = ctx.dll_mut().dc_state_mut(Hgdi(dc)).ok_or(unsupported(api, Gdi32Case::NotDc))?;
     let old = std::mem::replace(&mut current.attributes.color_space, Hgdi(space));
-    let managed = current.attributes.icm == ICM_ON;
     match selected_error(old.0 == space, managed, space == default_color_space().0) {
         Some(error) => ctx.fail(error, old.0),
         None => Ok(Reply::Return(old.0)),
@@ -256,6 +316,7 @@ fn set_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (dc, space): (u32, u32)) -> Resul
 /// # 契約
 /// - 後: 17 語の見出しと名前。A は名前の NUL まで (残りの入れ物には触らない)、W は 0 で埋めた 0x24C バイト @test(sake::guests colorsp::the_default_host_matches_windows)
 /// - 変える: なし
+#[flux_rs::spec(fn(&ColorSpace, bool) -> Vec<u8>)]
 fn log_bytes(space: &ColorSpace, wide: bool) -> Vec<u8> {
     let mut bytes = Vec::new();
     for word in [SIGNATURE, VERSION, if wide { LENGTH_W } else { LENGTH_A }, space.kind, space.intent] {
@@ -328,21 +389,22 @@ fn get_log_color_space_w(ctx: &mut Ctx<'_, '_, Gdi>, (space, out, size): (u32, u
 }
 
 /// # 契約
-/// - 後: 標準の色空間は消さずに TRUE、作ったものは消して TRUE。DC に選んであるものと、色空間でないハンドルは FALSE。最後のエラーは変えない @test(sake::guests colorsp::the_default_host_matches_windows)
+/// - 拒む: なし
+/// - 後: 標準の色空間は消さずに TRUE、作ったものは消して TRUE (GetObjectType の種類は残る)。DC に選んであるものと、色空間でないハンドルは FALSE。最後のエラーは変えない @test(sake::guests colorsp::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
-#[expect(clippy::unnecessary_wraps, reason = "処理の関数の形")]
 fn delete_color_space(ctx: &mut Ctx<'_, '_, Gdi>, (space,): (u32,)) -> Result<Reply, End> {
     let gdi = ctx.dll_mut();
     let space = Hgdi(space);
     if gdi.color_space(space).is_none() || gdi.color_space_in_use(space) && !gdi.is_stock(space) {
         return Ok(Reply::Return(FALSE));
     }
+    // 標準のオブジェクトは TRUE を返すだけで残る (guest/colorsp.golden の delete.stock と held.back)。
     if !gdi.is_stock(space) {
-        gdi.remove(space);
+        gdi.keep_deleted(space);
     }
     Ok(Reply::Return(TRUE))
 }
@@ -351,12 +413,12 @@ impl Gdi {
     /// 色空間。
     ///
     /// # 契約
-    /// - 拒む: 色空間でなければ `None`
+    /// - 拒む: 色空間でないか、消した色空間なら `None`
     /// - 後: 色空間 @test(sake::guests colorsp::the_default_host_matches_windows)
     /// - 変える: なし
-    fn color_space(&self, handle: Hgdi) -> Option<ColorSpace> {
+    pub(super) fn color_space(&self, handle: Hgdi) -> Option<ColorSpace> {
         match self.get(handle) {
-            Some(Object::ColorSpace(space)) => Some(*space),
+            Some(Object::ColorSpace(space, Life::Live)) => Some(*space),
             _ => None,
         }
     }
@@ -378,8 +440,10 @@ mod tests {
     /// 道筋と sRGB のプロファイルの名前だけは、無いと決めない。
     #[test]
     fn only_plain_unknown_names_are_missing() {
-        assert!(missing_profile("asb."));
-        assert!(!missing_profile("C:\\a.icm"));
-        assert!(!missing_profile("srgb color space profile.icm"));
+        let missing = |name: &str| missing_profile(&name.encode_utf16().collect::<Vec<_>>());
+        assert!(missing("asb."));
+        assert!(missing("ｓRGB Color Space Profile.icm"));
+        assert!(!missing("C:\\a.icm"));
+        assert!(!missing("srgb color space profile.icm"));
     }
 }

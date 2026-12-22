@@ -264,14 +264,24 @@ managed.default.last:
  on.outside=0x00000001 error=0x000004d2
  query.last=0x00000002 error=0x000004d2
  off.last=0x00000001 error=0x000004d2
+order.other=0x00000001 error=0x00000000
+order.other.device=0x00000001 error=0x000004d2
+order.other.device.again=0x00000001 error=0x000004d2
+order.other.default=0x00000001 error=0x000004d2
+order.other.section.query=0x00000002 error=0x000004d2
+order.other.unused=0x00000001 error=0x000004d2
+order.other.section=0x00000001 error=0x000004d2
+order.other.after=0x00000001 error=0x000004d2
+order.third.device=0x00000001 error=0x00000000
+order.third.default=0x00000001 error=0x000004d2
 origin.memory=0x00000001 error=0x000004d2
  at: 0x00000000 0x00000000 0xeeeeeeee
 origin.screen=0x00000001 error=0x000004d2
  at: 0x00000000 0x00000000 0xeeeeeeee
 origin.client=0x00000001 error=0x000004d2
- at: 0x0000001f 0x00000015 0xeeeeeeee
+ at: 0x0000001e 0x00000014 0xeeeeeeee
 origin.client.viewport=0x00000001 error=0x000004d2
- at: 0x0000001f 0x00000015 0xeeeeeeee
+ at: 0x0000001e 0x00000014 0xeeeeeeee
 origin.null=0x00000000 error=0x000004d2
  at: 0xeeeeeeee 0xeeeeeeee 0xeeeeeeee
 origin.dead=0x00000000 error=0x000004d2

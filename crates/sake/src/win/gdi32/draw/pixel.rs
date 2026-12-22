@@ -3,7 +3,8 @@
 use crate::win::cases::Gdi32Case;
 use super::*;
 use crate::win::ctx::Ctx;
-use crate::win::gdi32::Gdi;
+use crate::win::error::WinError;
+use crate::win::gdi32::{Gdi, colorref};
 
 /// DC の論理の (x, y) へ、DIB のビットマップ `bitmap` の全体をそのまま写す (IPicture::Render の、絵と同じ大きさで
 /// 上下を返さない描画)。
@@ -28,20 +29,76 @@ pub(crate) fn draw_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32
     if target.clip.intersect(area).areas() != [area] {
         return Err(unsupported(api, Gdi32Case::DrawingClippedByDc));
     }
-    blit(ctx, api, &target, area, (&source, (area.left.wrapping_neg(), area.top.wrapping_neg())), (SRCCOPY, &Pattern::Solid(0)))
+    if matches!(&target.pixels, Pixels::Device { format: Format::Mono, .. }) {
+        return Err(unsupported(api, Gdi32Case::MixedMonoAndColorBlt));
+    }
+    blit(ctx, api, &target, area, (&source, Mix::Same, (area.left.wrapping_neg(), area.top.wrapping_neg())), (SRCCOPY, &Pattern::Solid(0)))
+}
+
+/// 転送元と転送先の面の、白黒と色の組。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Mix {
+    /// どちらも白黒か、どちらも色。
+    Same,
+    /// 白黒から色: 1 の画素は `back` (転送先の DC の背景の色)、0 の画素は `text` (文字の色) の、転送先の形式の値。
+    Painted { text: u32, back: u32 },
+    /// 色から白黒: 値がこれ (転送元の DC の背景の色の、転送元の形式の値) と等しい画素だけが白。
+    Matched(u32),
+}
+
+impl Mix {
+    /// 転送元の画素の値 `raw` の、転送先の値。
+    ///
+    /// # 契約
+    /// - 後: `Same` は値のまま。`Painted` は白 (0x00FFFFFF) を背景の色、他を文字の色にする。`Matched` は等しい値を白、他を黒 (0) にする @kani(gdi_mixed_pixel) @test(sake::guests monoblt::the_default_host_matches_windows)
+    /// - 変える: なし
+    ///
+    /// 篩型で絞らない: 値はどれでも (証明 gdi_mixed_pixel が全ての値を確かめる)
+    #[flux_rs::spec(fn(Self, u32) -> u32)]
+    pub(super) const fn apply(self, raw: u32) -> u32 {
+        match self {
+            Mix::Same => raw,
+            Mix::Painted { text, back } => if raw == 0x00FF_FFFF { back } else { text },
+            Mix::Matched(back) => if raw == back { 0x00FF_FFFF } else { 0 },
+        }
+    }
+}
+
+/// 転送元 `source` から転送先 `target` への転送の、白黒と色の組。
+///
+/// # 契約
+/// - 拒む: 白黒と色の間の転送で、使う色がパレットの色か、色表が空の DIB なら `End`
+/// - 後: 白黒から色は転送先の DC の文字と背景の色、色から白黒は転送元の DC の背景の色を、色の面の形式の値 (色表なら最も近い番号) にした組 @test(sake::guests monoblt::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+pub(super) fn mix_of(api: &'static str, source: &Target, target: &Target) -> Result<Mix, End> {
+    let mono = |pixels: &Pixels| matches!(pixels, Pixels::Device { format: Format::Mono, .. });
+    let (from, to) = (mono(&source.pixels), mono(&target.pixels));
+    if from == to {
+        return Ok(Mix::Same);
+    }
+    let colored = if from { target } else { source };
+    let value = |color: u32, case: Gdi32Case| {
+        let color = Rgb::from_colorref(color).ok_or(unsupported(api, case))?;
+        to_raw(color, colored.pixels.layout().depth(), colored.pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
+    };
+    let back = value(colored.dc.attributes.background, Gdi32Case::PaletteBackgroundColor)?;
+    if !from {
+        return Ok(Mix::Matched(back));
+    }
+    Ok(Mix::Painted { text: value(target.dc.attributes.text, Gdi32Case::PaletteTextColor)?, back })
 }
 
 /// 転送元の矩形 `from` の画素を、行の順に転送先の形式の生の値にする。
 ///
 /// # 契約
 /// - 拒む: 帯を読めないか、`Conversion::row` が拒めば `End`
-/// - 後: 矩形の画素を行の順に、転送先の形式の生の値にした列
+/// - 後: 矩形の画素を行の順に、転送先の形式の生の値にした列。白黒と色の間は [`Mix::apply`] の値
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, Area, &Pixels) -> Result<Vec<u32>, End>)]
-pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: &Pixels, from: Area, dest: &Pixels) -> Result<Vec<u32>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, Area, (&Pixels, Mix)) -> Result<Vec<u32>, End>)]
+pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: &Pixels, from: Area, (dest, mix): (&Pixels, Mix)) -> Result<Vec<u32>, End> {
     let band = band_of(source, from)?;
     let bytes = read_target_band(ctx, source, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
@@ -51,7 +108,11 @@ pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sourc
     let mut row = Vec::new();
     for y in coord(from.top)?..coord(from.bottom)? {
         band.read_row(&bytes, y, left..right, &mut row).ok_or(state("帯の外の画素"))?;
-        conversion.row(&row, &mut pixels)?;
+        if mix == Mix::Same {
+            conversion.row(&row, &mut pixels)?;
+        } else {
+            pixels.extend(row.iter().map(|raw| mix.apply(*raw)));
+        }
     }
     Ok(pixels)
 }
@@ -182,35 +243,68 @@ pub(super) fn point(target: &Target, x: u32, y: u32) -> Option<Area> {
 }
 
 /// # 契約
+/// - 拒む: [`put_pixel`] の拒むものは `End`
+/// - 後: 画素を色にし、書いた画素の色の COLORREF を返す。面か clip の外なら CLR_INVALID
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `put_pixel` に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    Ok(Reply::Return(put_pixel(ctx, "SetPixel", args)?))
+}
+
+/// 論理の点の画素を色 `value` にする (SetPixel と SetPixelV)。
+///
+/// # 契約
 /// - 拒む: DC でない、PALETTEINDEX・PALETTERGB の色、色表が空の DIB、帯を読み書きできなければ `End`。clip の外なら CLR_INVALID
 /// - 後: 画素を色の形式の値にし、書いた値の色 (形式で表せる色へ丸めた色) の COLORREF を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `paint` に従う
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn set_pixel(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "SetPixel";
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, (u32, u32, u32, u32)) -> Result<u32, End>)]
+fn put_pixel(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, x, y, value): (u32, u32, u32, u32)) -> Result<u32, End> {
     if let Some((bitmap, index)) = device_point(ctx, dc, x, y) {
-        let Some(index) = index else { return Ok(Reply::Return(CLR_INVALID)) };
+        let Some(index) = index else { return Ok(CLR_INVALID) };
         let device = ctx.dll_mut().device_mut(bitmap).ok_or(state("装置のビットマップが無い"))?;
-        let written = device::rounded(API, device.format, value)?;
+        let written = device::rounded(api, device.format, value)?;
         let pixel = device.pixels.get_mut(index).ok_or(state("装置のビットマップの外の画素"))?;
         *pixel = written;
         device.paint_spare(index..index.saturating_add(1), 0);
-        return Ok(Reply::Return(written.colorref()));
+        return Ok(written.colorref());
     }
-    let target = draw_target(ctx, API, dc)?;
-    let wanted = color(API, value)?;
-    let Some(at) = point(&target, x, y) else { return Ok(Reply::Return(CLR_INVALID)) };
+    let target = draw_target(ctx, api, dc)?;
+    let wanted = color(api, value)?;
+    let Some(at) = point(&target, x, y) else { return Ok(CLR_INVALID) };
     let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette());
     // SetPixel は 1 bpp でも最近色。ペン描画の完全一致とは異なる (gdi.golden の dib1.setpixel.near)。
     let raw = if depth == Depth::Indexed1 { wanted.nearest(palette) } else { to_raw(wanted, depth, palette) };
-    let raw = raw.ok_or(unsupported(API, Gdi32Case::DibEmptyColorTable))?;
+    let raw = raw.ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
     paint(ctx, &target.pixels, at, |_, _, _| Ok(raw))?;
     // 返すのは書いた画素の色 (形式で表せる色へ丸めた後)。
     let written = from_raw(raw, depth, palette).ok_or(state("書いた画素の色"))?;
-    Ok(Reply::Return(written.colorref()))
+    Ok(written.colorref())
+}
+
+/// # 契約
+/// - 拒む: NULL でない DC でないハンドル、`set_pixel` の拒むものは `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。面か clip の外なら最後のエラーを変えずに FALSE。他は画素を [`colorref::drawn`] の色にして TRUE @test(sake::guests bmpmake::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `set_pixel` に従う
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(in crate::win::gdi32) fn set_pixel_v(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, value): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    if dc == 0 {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+    }
+    let Some(palette) = ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.palette) else { return Err(unsupported("SetPixelV", Gdi32Case::NotDc)) };
+    let drawn = colorref::drawn(value, ctx.dll().palette(palette).unwrap_or(&[])).colorref();
+    Ok(Reply::Return(match put_pixel(ctx, "SetPixelV", (dc, x, y, drawn))? {
+        CLR_INVALID => FALSE,
+        _ => TRUE,
+    }))
 }
 
 /// # 契約

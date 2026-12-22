@@ -233,6 +233,39 @@ static void surfaces(HDC screen) {
     DeleteObject(bitmap);
     managed("managed.default.last", dc);
     DeleteDC(dc);
+    /* 面を替える順と、DIB セクションでの失敗を挟むかどうか。 */
+    {
+        HDC other = CreateCompatibleDC(NULL);
+        HDC third = CreateCompatibleDC(NULL);
+        HBITMAP section;
+        HBITMAP device = CreateCompatibleBitmap(screen, 4, 3);
+        LPVOID bits;
+        info.header.bit_count = 32;
+        section = CreateDIBSection(other, &info, 0, &bits, NULL, 0);
+        ANSWER("order.other", SetICMMode(other, 2));
+        old = SelectObject(other, device);
+        ANSWER("order.other.device", SetICMMode(other, 2));
+        SetICMMode(other, 1);
+        ANSWER("order.other.device.again", SetICMMode(other, 2));
+        SelectObject(other, old);
+        ANSWER("order.other.default", SetICMMode(other, 2));
+        SelectObject(other, section);
+        ANSWER("order.other.section.query", SetICMMode(other, 3));
+        SelectObject(other, old);
+        ANSWER("order.other.unused", SetICMMode(other, 2));
+        SelectObject(other, section);
+        ANSWER("order.other.section", SetICMMode(other, 2));
+        SelectObject(other, old);
+        ANSWER("order.other.after", SetICMMode(other, 2));
+        SelectObject(third, device);
+        ANSWER("order.third.device", SetICMMode(third, 2));
+        SelectObject(third, old);
+        ANSWER("order.third.default", SetICMMode(third, 2));
+        DeleteDC(other);
+        DeleteDC(third);
+        DeleteObject(section);
+        DeleteObject(device);
+    }
 }
 
 static void layout(const char *kind, HDC dc) {
@@ -367,7 +400,7 @@ void entry(void) {
     class_.instance = GetModuleHandleA(NULL);
     class_.class_name = "sake-dcattr";
     RegisterClassA(&class_);
-    hwnd = CreateWindowExA(0, "sake-dcattr", "", WS_POPUP | 0x00800000u, 30, 20, 100, 50, NULL, NULL, class_.instance, NULL);
+    hwnd = CreateWindowExA(0, "sake-dcattr", "", WS_POPUP, 30, 20, 100, 50, NULL, NULL, class_.instance, NULL);
     client = GetDC(hwnd);
     origin("origin.memory", memory);
     origin("origin.screen", screen);

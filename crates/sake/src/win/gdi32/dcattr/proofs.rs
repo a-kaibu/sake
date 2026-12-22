@@ -1,29 +1,44 @@
 //! DC の残りの属性の証明。
 
-use super::{IcmStep, batch_step, icm_step, undrawable};
+use super::{IcmError, IcmStep, Managed, batch_step, icm_step, undrawable};
+use crate::win::gdi32::colorspace::Transform;
 use crate::win::cases::Gdi32Case;
 use crate::win::error::WinError;
 use crate::win::gdi32::{Attributes, DcState, Hgdi, Surface, stock};
 
-/// SetICMMode: 任意の状態と形で、次の状態は形か元の状態で、最後のエラーは測ったとおり。
+/// SetICMMode: 任意の状態と形と DC の様子で、次の状態は形か元の状態か OFF で、答えと最後のエラーは測ったとおり。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_icm_step() {
     let current: u32 = kani::any();
     kani::assume(current == 1 || current == 2 || current == 4);
-    let standard: bool = kani::any();
-    let mode: u32 = kani::any();
-    let step = icm_step(current, standard, mode);
-    assert!(step.next == 1 || step.next == 2 || step.next == 4);
-    let expected = match mode {
-        3 => IcmStep { next: current, answer: current, error: None },
-        1 | 4 => IcmStep { next: mode, answer: 1, error: None },
-        2 if current == 2 => IcmStep { next: 2, answer: 1, error: None },
-        2 if standard => IcmStep { next: 2, answer: 1, error: Some(WinError::SUCCESS) },
-        2 => IcmStep { next: 2, answer: 1, error: Some(WinError::ACCESS_DENIED) },
-        _ => IcmStep { next: current, answer: 0, error: Some(WinError::INVALID_PARAMETER) },
+    let managed = match kani::any::<u8>() {
+        0 => Managed::Section,
+        1 => Managed::Before,
+        2 => Managed::First(Transform::Ready),
+        3 => Managed::First(Transform::Named),
+        4 => Managed::First(Transform::Denied),
+        5 => Managed::First(Transform::Invalid),
+        _ => Managed::First(Transform::Unmeasured),
     };
-    assert_eq!(step, expected);
+    let mode: u32 = kani::any();
+    let Some(step) = icm_step(current, managed, mode) else {
+        assert!(mode == 2 && current != 2 && managed == Managed::First(Transform::Unmeasured));
+        return;
+    };
+    assert!(step.next == 1 || step.next == 2 || step.next == 4);
+    match mode {
+        3 => assert_eq!(step, IcmStep { next: current, answer: current, error: IcmError::Keep }),
+        1 | 4 => assert_eq!(step, IcmStep { next: mode, answer: 1, error: IcmError::Keep }),
+        2 if current == 2 => assert_eq!(step, IcmStep { next: 2, answer: 1, error: IcmError::Keep }),
+        2 => {
+            let works = managed != Managed::Section && managed != Managed::First(Transform::Invalid);
+            assert_eq!((step.next, step.answer), if works { (2, 1) } else { (1, 0) });
+            assert_eq!(step.error == IcmError::Keep, managed == Managed::Before);
+            assert_eq!(step.error == IcmError::Set(WinError::SUCCESS), managed == Managed::First(Transform::Ready));
+        }
+        _ => assert_eq!(step, IcmStep { next: current, answer: 0, error: IcmError::Set(WinError::INVALID_PARAMETER) }),
+    }
 }
 
 /// GdiSetBatchLimit: 1 から 20 の数からは必ず 1 から 20 の数になり、範囲の外の数では変わらない。

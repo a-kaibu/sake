@@ -114,7 +114,7 @@ pub(super) fn place(locale: u32, pages: CodePage) -> Place {
     if top != 0 || sort > 1 || primary >= 0xA0 || high >= 0x80 {
         return Place::Unmeasured;
     }
-    if let CodePage::Japanese = pages {
+    if pages == CodePage::Japanese {
         match (locale, primary) {
             (0 | 0x400 | 0x800, _) => return Place::Page(932),
             (_, 0) => return Place::Unmeasured,

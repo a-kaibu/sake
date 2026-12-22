@@ -128,7 +128,7 @@ pub(in crate::win::gdi32) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, bru
     let brush = ctx.dll().brush_on(&target.dc, Hgdi(brush)).ok_or(unsupported(API, Gdi32Case::NotBrush))?;
     let (w, h) = (i64::from(w.cast_signed()), i64::from(h.cast_signed()));
     // 縁の判定は領域の座標 (論理) で行い、塗りは装置の座標に直す。原点のずらしだけなので形は変わらない。
-    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
+    let pat = pattern(ctx.dll(), API, brush, &target.pixels, &target.dc.attributes)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     let Some(bounds) = region.bounds() else { return Ok(Reply::Return(1)) };
     // 描画中も隣の画素が領域内かを調べるため、ここだけ論理座標の領域を保持する。
     let region = region.clone();

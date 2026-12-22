@@ -12,12 +12,13 @@
 mod proofs;
 
 use super::colorref::drawn;
+use super::colorspace::Transform;
 use super::pen::Pen;
 use super::{Brush, DcState, Gdi, Hgdi, Object, Surface, stock};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -68,6 +69,7 @@ pub(super) const fn default_color_space() -> Hgdi {
 /// DC の状態が、画素への効き目を測っていない描画の設定か。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: LAYOUT_BITMAPORIENTATIONPRESERVED 以外の向きのビットがあれば `MirroredLayout`、色の管理が ON で標準でない色空間なら `ManagedColors`、他は `None` @kani(gdi_undrawable)
 /// - 変える: なし
 ///
@@ -82,6 +84,30 @@ pub(super) fn undrawable(dc: &DcState) -> Option<Gdi32Case> {
 }
 
 impl Gdi {
+    /// ブラシの中身。選んだブラシを読む口は [`Gdi::brush_on`] だけなので、このファイルの外からは呼べない。
+    ///
+    /// # 契約
+    /// - 拒む: ブラシでなければ `None`
+    /// - 後: ブラシ @test(the_gdi_scenario_matches_windows)
+    fn brush(&self, handle: Hgdi) -> Option<Brush> {
+        match self.objects.get(&handle) {
+            Some(Object::Brush(brush)) => Some(*brush),
+            _ => None,
+        }
+    }
+
+    /// ハンドルのペンの中身。選んだペンを読む口は [`Gdi::pen_on`] だけなので、このファイルの外からは呼べない。
+    ///
+    /// # 契約
+    /// - 拒む: なし
+    /// - 後: ペンなら中身。違うものか無ければ `None` @test(sake::guests gdiline::the_default_host_matches_windows)
+    fn pen(&self, handle: Hgdi) -> Option<Pen> {
+        match self.objects.get(&handle) {
+            Some(Object::Pen(pen, _)) => Some(*pen),
+            _ => None,
+        }
+    }
+
     /// DC の状態 `dc` で描くときのブラシ `handle`。DC_BRUSH は DC のブラシの色の単色。
     ///
     /// # 契約
@@ -92,6 +118,22 @@ impl Gdi {
             return Some(Brush::Solid(drawn(dc.attributes.brush_color, self.palette(dc.palette).unwrap_or(&[]))));
         }
         self.brush(handle)
+    }
+
+    /// 色空間 `space` を選んでいる DC `dc` を ON にするときの様子。
+    ///
+    /// # 契約
+    /// - 後: DIB セクションを選んでいれば `Section`、一度 ON にできていれば `Before`、他は色空間の変換の作り方 @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests colorspw::the_default_host_matches_windows)
+    /// - 変える: なし
+    fn managed_on(&self, dc: Hgdi, space: Hgdi) -> Managed {
+        if self.dc_ref(dc).and_then(|state| self.dib_of(state)).is_some() {
+            return Managed::Section;
+        }
+        if self.managed.contains(&dc) {
+            return Managed::Before;
+        }
+        // 選んでいる間は消せないので、色空間は在る (guest/colorsp.golden の held.*)。
+        Managed::First(self.color_space(space).map_or(Transform::Unmeasured, |found| found.transform(space == default_color_space())))
     }
 
     /// DC の状態 `dc` で描くときの、選んでいるペン。DC_PEN は DC のペンの色。
@@ -119,6 +161,7 @@ enum Kept {
 /// 属性 `which` を `value` にして前の値を返す。
 ///
 /// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC なら属性を `value` にして前の値 (最後のエラーは変えない)。DC でなければ `error` で 0xFFFFFFFF @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -140,6 +183,7 @@ fn keep(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, which: Kept, value: u32, error: Win
 /// 属性 `which` の値を返す。
 ///
 /// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC なら属性の値 (最後のエラーは変えない)。DC でなければ ERROR_INVALID_PARAMETER で 0xFFFFFFFF @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -158,6 +202,7 @@ fn kept(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32, which: Kept) -> Result<Reply, End> 
 }
 
 /// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC のブラシの色を (確かめずに) 替えて前の色。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `keep` に従う
@@ -169,6 +214,7 @@ fn set_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (u32, u32)) -> Re
 }
 
 /// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC のブラシの色。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `kept` に従う
@@ -180,6 +226,7 @@ fn get_dc_brush_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply
 }
 
 /// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC のペンの色を (確かめずに) 替えて前の色。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `keep` に従う
@@ -191,6 +238,7 @@ fn set_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc, color): (u32, u32)) -> Resu
 }
 
 /// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC のペンの色。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `kept` に従う
@@ -202,6 +250,7 @@ fn get_dc_pen_color(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, 
 }
 
 /// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC の向きを (確かめずに) 替えて前の向き。NULL は ERROR_INVALID_HANDLE、他の DC でないハンドルは ERROR_INVALID_PARAMETER で GDI_ERROR。右から左などの向きで描く関数は [`undrawable`] が止める @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `keep` に従う
@@ -214,6 +263,7 @@ fn set_layout(ctx: &mut Ctx<'_, '_, Gdi>, (dc, layout): (u32, u32)) -> Result<Re
 }
 
 /// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: DC の向き。DC でなければ ERROR_INVALID_PARAMETER で GDI_ERROR @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `kept` に従う
@@ -224,7 +274,29 @@ fn get_layout(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
     kept(ctx, dc, Kept::Layout)
 }
 
-/// SetICMMode の答え: 次の状態、返す値、最後のエラー (`None` は変えない)。
+/// SetICMMode(ICM_ON) の前の DC。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Managed {
+    /// DIB セクションを選んでいる DC (色の管理は働かない)。
+    Section,
+    /// 一度 ON にできた DC。
+    Before,
+    /// 初めて ON にする DC の、選んでいる色空間の変換の作り方。
+    First(Transform),
+}
+
+/// 最後のエラーの変わり方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum IcmError {
+    /// 変えない。
+    Keep,
+    /// 値を書く。
+    Set(WinError),
+    /// sRGB のプロファイルの名前を求める ([`super::colorspace::name_profile`])。
+    Name,
+}
+
+/// SetICMMode の答え: 次の状態、返す値、最後のエラー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct IcmStep {
     /// 次の状態。
@@ -232,27 +304,38 @@ pub(super) struct IcmStep {
     /// 返す値。
     pub answer: u32,
     /// 最後のエラー。
-    pub error: Option<WinError>,
+    pub error: IcmError,
 }
 
-/// 状態 `current` の DC (標準の色空間を選んでいれば `standard`) への SetICMMode(`mode`)。
+/// 状態 `current` の DC への SetICMMode(`mode`)。`managed` は ON にするときの DC の様子。
 ///
 /// # 契約
-/// - 後: ICM_QUERY は状態を返して変えない。OFF・ON・DONE_OUTSIDEDC はその状態にして TRUE で、ON でなかった DC を ON にするときだけ最後のエラーを書く (標準の色空間なら 0、他は ERROR_ACCESS_DENIED)。他の値は変えずに ERROR_INVALID_PARAMETER で 0 @kani(gdi_icm_step) @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests colorsp::the_default_host_matches_windows)
+/// - 拒む: ON にする DC の色空間の変換が `Unmeasured` なら `None`
+/// - 後: ICM_QUERY は状態を返して変えない。OFF と DONE_OUTSIDEDC はその状態にして TRUE。ON は、既に ON なら何も変えずに TRUE。ON でなければ、一度 ON にできた DC ならエラーを変えずに TRUE、初めてなら色空間の変換の作り方どおりの最後のエラーで TRUE (作れなければ OFF にして 0)、DIB セクションの DC なら OFF にして 0。他の値は変えずに ERROR_INVALID_PARAMETER で 0 @kani(gdi_icm_step) @test(sake::guests dcattr::the_default_host_matches_windows) @test(sake::guests colorspw::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 値はどれでも (証明 gdi_icm_step が全ての値を確かめる)
-#[flux_rs::spec(fn(u32, bool, u32) -> IcmStep)]
-pub(super) const fn icm_step(current: u32, standard: bool, mode: u32) -> IcmStep {
-    match mode {
-        ICM_QUERY => IcmStep { next: current, answer: current, error: None },
-        ICM_ON if current != ICM_ON => IcmStep { next: ICM_ON, answer: TRUE, error: Some(if standard { WinError::SUCCESS } else { WinError::ACCESS_DENIED }) },
-        ICM_OFF | ICM_ON | ICM_OUTSIDE => IcmStep { next: mode, answer: TRUE, error: None },
-        _ => IcmStep { next: current, answer: 0, error: Some(WinError::INVALID_PARAMETER) },
-    }
+#[flux_rs::spec(fn(u32, Managed, u32) -> Option<IcmStep>)]
+pub(super) const fn icm_step(current: u32, managed: Managed, mode: u32) -> Option<IcmStep> {
+    Some(match mode {
+        ICM_QUERY => IcmStep { next: current, answer: current, error: IcmError::Keep },
+        ICM_OFF | ICM_OUTSIDE => IcmStep { next: mode, answer: TRUE, error: IcmError::Keep },
+        ICM_ON if current == ICM_ON => IcmStep { next: ICM_ON, answer: TRUE, error: IcmError::Keep },
+        ICM_ON => match managed {
+            Managed::Section => IcmStep { next: ICM_OFF, answer: 0, error: IcmError::Name },
+            Managed::First(Transform::Invalid) => IcmStep { next: ICM_OFF, answer: 0, error: IcmError::Set(WinError::INVALID_PARAMETER) },
+            Managed::Before => IcmStep { next: ICM_ON, answer: TRUE, error: IcmError::Keep },
+            Managed::First(Transform::Ready) => IcmStep { next: ICM_ON, answer: TRUE, error: IcmError::Set(WinError::SUCCESS) },
+            Managed::First(Transform::Named) => IcmStep { next: ICM_ON, answer: TRUE, error: IcmError::Name },
+            Managed::First(Transform::Denied) => IcmStep { next: ICM_ON, answer: TRUE, error: IcmError::Set(WinError::ACCESS_DENIED) },
+            Managed::First(Transform::Unmeasured) => return None,
+        },
+        _ => IcmStep { next: current, answer: 0, error: IcmError::Set(WinError::INVALID_PARAMETER) },
+    })
 }
 
 /// # 契約
+/// - 拒む: 初めて ON にする DC の、端点とガンマの一部だけが 0 の色空間 (Windows で測っていない) なら `End`
 /// - 後: DC の色の管理の状態を [`icm_step`] のとおりにして返す。NULL は ERROR_INVALID_HANDLE、他の DC でないハンドルは ERROR_INVALID_PARAMETER で 0 @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -260,15 +343,33 @@ pub(super) const fn icm_step(current: u32, standard: bool, mode: u32) -> IcmStep
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn set_icm_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, mode): (u32, u32)) -> Result<Reply, End> {
-    let Some(current) = ctx.dll_mut().dc_state_mut(Hgdi(dc)) else {
+    let Some(attributes) = ctx.dll().dc_ref(Hgdi(dc)).map(|dc| dc.attributes) else {
         return ctx.fail(if dc == 0 { WinError::INVALID_HANDLE } else { WinError::INVALID_PARAMETER }, 0);
     };
-    let step = icm_step(current.attributes.icm, current.attributes.color_space == default_color_space(), mode);
-    current.attributes.icm = step.next;
-    match step.error {
-        Some(error) => ctx.fail(error, step.answer),
-        None => Ok(Reply::Return(step.answer)),
+    let managed = ctx.dll().managed_on(Hgdi(dc), attributes.color_space);
+    let step = icm_step(attributes.icm, managed, mode).ok_or(unsupported("SetICMMode", Gdi32Case::PartlyCalibrated))?;
+    let gdi = ctx.dll_mut();
+    if let Some(current) = gdi.dc_state_mut(Hgdi(dc)) {
+        current.attributes.icm = step.next;
     }
+    if mode == ICM_ON {
+        // ON にできなかった DC は変換を失い、次に ON にするとき作り直す (guest/dcattr.golden の managed.device)。
+        if step.next == ICM_ON {
+            gdi.managed.insert(Hgdi(dc));
+        } else {
+            gdi.managed.remove(&Hgdi(dc));
+        }
+    }
+    match step.error {
+        IcmError::Keep => {}
+        IcmError::Set(error) => {
+            // 標準の色空間の変換も sRGB のプロファイルの名前を求める (guest/gdifault.golden の icm.section)。
+            ctx.dll_mut().profile_named |= error == WinError::SUCCESS;
+            ctx.set_last_error(error)?;
+        }
+        IcmError::Name => super::colorspace::name_profile(ctx)?,
+    }
+    Ok(Reply::Return(step.answer))
 }
 
 /// # 契約
@@ -327,6 +428,7 @@ pub(super) const fn batch_step(current: u32, limit: u32) -> (u32, u32) {
 }
 
 /// # 契約
+/// - 拒む: なし
 /// - 後: 呼び出し元のスレッドの束ねる数を [`batch_step`] のとおりにして返す。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
@@ -342,6 +444,7 @@ fn gdi_set_batch_limit(ctx: &mut Ctx<'_, '_, Gdi>, (limit,): (u32,)) -> Result<R
 }
 
 /// # 契約
+/// - 拒む: なし
 /// - 後: 呼び出し元のスレッドの束ねる数。最後のエラーは変えない @test(sake::guests dcattr::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない

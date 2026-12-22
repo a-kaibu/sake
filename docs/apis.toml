@@ -4352,6 +4352,13 @@ verified = ["fontfilew.ja-golden: add, kz"]
 
 [[api]]
 module = "gdi32"
+name = "AnimatePalette"
+contract = "作ったパレットの start からの count 個 (終わりまで) のうち PC_RESERVED の項目だけを、印ごと渡した項目にして TRUE。始めが終わり以後、0 個、NULL の項目、作ったパレットでないハンドルは FALSE。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::UnreadableItem"]
+verified = ["palsys.golden: animate.all, animate.past, animate.outside, animate.zero, animate.null, animate.standard, animate.brush, animate.deleted"]
+
+[[api]]
+module = "gdi32"
 name = "Arc"
 contract = "楕円の弧をペンで引く。径の方向は win32k と同じ単精度の逆正接表で象限へ分け、円の 3 次ベジェを 28.4 固定小数点へ写して hybrid forward differencing で平坦化し、grid intersect quantization の化粧線でなぞる。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
 unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
@@ -4367,11 +4374,10 @@ verified = ["gdiarc.golden: arcto, arcto.pos, arcto.k3, arcto.k3.pos, arcto.swee
 [[api]]
 module = "gdi32"
 name = "BitBlt"
-contract = "転送元の DC の論理の点からの矩形を、三項の ROP で転送先へ描いて TRUE。転送元は先に全て読む (同じ DIB の中で重なっても)。同じ形式 (8 ビットは同じ色表) なら生の画素のまま、違えば色を通し、8 ビットの転送先は最も近い色の番号にする。転送元を使わない ROP は PatBlt と同じ。パターンを使う ROP で中空のブラシなら、何も描かずに TRUE で最後のエラーは変えない。"
+contract = "転送元の DC の論理の点からの矩形を、三項の ROP で転送先へ描いて TRUE。転送元は先に全て読む (同じ DIB の中で重なっても)。同じ形式 (8 ビットは同じ色表) なら生の画素のまま、違えば色を通し、8 ビットの転送先は最も近い色の番号にする。転送元を使わない ROP は PatBlt と同じ。パターンを使う ROP で中空のブラシなら、何も描かずに TRUE で最後のエラーは変えない。白黒から色の面へは 0 を文字の色・1 を背景の色に、色の面から白黒へは背景の色と等しい画素だけを白にする。転送元のビットマップの外に写る画素は描かず、転送元の DC が既定の 1x1 のビットマップのままなら何も描かずに TRUE。"
 unsupported = [
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
-    "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NotDc",
     "Gdi32Case::NegativeWidthOrHeight",
     "Gdi32Case::RopWithSourceNullDc",
@@ -4385,7 +4391,7 @@ unsupported = [
     "Gdi32Case::UnmeasuredGrayBrushToMono",
     "Gdi32Case::MonoColorBlt",
 ]
-verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows", "hollowfill.golden: 0x00000000 blt result"]
+verified = ["gdi.golden: srccopy.row, srcinvert.row, dspdxax.row, overlap.right, overlap.left, dib8.srcinvert.rows", "hollowfill.golden: 0x00000000 blt result", "monoblt.golden: 0x00ffffff blt, 0x00332211 blt, unused.blt", "ddbtops.golden: srccopy, srcinvert, srcand, srccopy.device, srccopy.itself"]
 
 [[api]]
 module = "gdi32"
@@ -4404,14 +4410,16 @@ verified = ["gdirgn.golden: or, and, xor, diff, copy, bad.mode, null.dst, null.a
 [[api]]
 module = "gdi32"
 name = "CreateBitmap"
-contract = "白黒 (planes 1・ビット数 1) の装置のビットマップを作る。ビットは行を 16 ビットへ揃えて MSB 先に並び、1 は白・0 は黒。data が 0 なら全部黒。大きさが正でない、画素が多すぎる、白黒でないなら unsupported。"
-unsupported = [
-    "Gdi32Case::NotMonochromeBitmap",
-    "Gdi32Case::NonPositiveSize",
-    "Gdi32Case::TooManyPixels",
-    "Gdi32Case::UnreadablePixelsOf",
-]
-verified = ["gdimask.golden: basic, swapped, offset"]
+contract = "装置のビットマップを作る。作れる形は白黒 (planes とビット数が 1 以下) と 1 planes の 32 ビット。画素は行を 16 ビットへ揃えて並び、白黒の 1 は白。data が NULL なら全て 0。幅か高さが 0 なら標準の 1x1 のビットマップ、負なら ERROR_INVALID_PARAMETER で NULL、32 ビットで planes が 0 なら NULL。他は最後のエラーは変えない。"
+unsupported = ["Gdi32Case::OtherBitmapDepth", "Gdi32Case::TooManyPixels", "Gdi32Case::UnreadablePixels"]
+verified = ["gdimask.golden: basic, swapped, offset", "bmpmake.golden: bitmap.width0, bitmap.width.minus, bitmap.color, bitmap.color.nobits, bitmap.height0, bitmap.height.minus, bitmap.bits0, bitmap.planes0, bitmap.zero.minus, bitmap.minus.zero, bitmap.planes0.bits32, bitmap.planes0.bits0"]
+
+[[api]]
+module = "gdi32"
+name = "CreateBitmapIndirect"
+contract = "BITMAP の幅・高さ・行の幅・planes・ビット数・画素から装置のビットマップを作る (作れる形は白黒 (planes とビット数が 1 以下) と 1 planes の 32 ビット)。型は見ない。行の幅が全ての画素を入れる偶数でないか、planes が 0 か、大きさが負なら ERROR_INVALID_PARAMETER で NULL。幅か高さが 0 なら標準の 1x1 のビットマップ。ビット数 0 は最後のエラーを変えずに NULL。読めない BITMAP は access violation。"
+unsupported = ["Gdi32Case::OtherBitmapDepth", "Gdi32Case::TooManyPixels", "Gdi32Case::UnreadablePixels"]
+verified = ["bmpmake.golden: indirect.mono, indirect.mono.wide, indirect.mono.stride0, indirect.mono.stride1, indirect.type7, indirect.nobits, indirect.width0, indirect.height0, indirect.height.minus, indirect.width.minus, indirect.color, indirect.bits0, indirect.planes0, indirect.narrow", "gdifault.golden: bitmapindirect.null raised"]
 
 [[api]]
 module = "gdi32"
@@ -4422,10 +4430,24 @@ verified = ["dcstate.golden: brush.solid, brush.solid.object, brush.solid.style,
 
 [[api]]
 module = "gdi32"
+name = "CreateColorSpaceA"
+contract = "LOGCOLORSPACEA の署名・版・大きさ・種類・意図が測ったものなら色空間のオブジェクトを作り、違えば ERROR_INVALID_COLORSPACE で NULL。種類 0 で名前が空でなければ ERROR_PROFILE_NOT_FOUND で NULL。種類が sRGB か Windows の色空間なら端点とガンマは覚えず、sRGB のプロファイルの名前を持つ。"
+unsupported = ["Gdi32Case::ColorProfile", "Gdi32Case::UnreadableColorSpace"]
+verified = ["colorsp.golden: calibrated, srgb, windows, intent8, intent0, intent3, intent16, type1, size.short, size.long, size.zero, signature.other, version.other, named, named.calibrated"]
+
+[[api]]
+module = "gdi32"
+name = "CreateColorSpaceW"
+contract = "LOGCOLORSPACEW の署名・版・大きさ・種類・意図が測ったものなら色空間のオブジェクトを作り、違えば ERROR_INVALID_COLORSPACE で NULL。種類 0 で名前が空でなければ ERROR_PROFILE_NOT_FOUND で NULL。種類が sRGB か Windows の色空間なら端点とガンマは覚えず、sRGB のプロファイルの名前を持つ。"
+unsupported = ["Gdi32Case::ColorProfile", "Gdi32Case::UnreadableColorSpace"]
+verified = ["colorsp.golden: wide, wide.shortsize, named.calibrated.wide", "colorspw.golden: plain, srgb"]
+
+[[api]]
+module = "gdi32"
 name = "CreateCompatibleBitmap"
-contract = "画面かウィンドウの DC と互換なら 32 ビット、既定のビットマップを選んだメモリ DC と互換なら白黒の、画素が全て黒の装置のビットマップを作ってハンドルを返す (DeleteObject で消す。GetObjectA と GetDIBits で形を読む)。最後のエラーは変えない。"
-unsupported = ["Gdi32Case::CompatibleBitmapOfMemoryDcWithBitmap", "Gdi32Case::TooManyPixels", "Gdi32Case::NotDc", "Gdi32Case::NonPositiveSize"]
-verified = ["screen.golden: compatible, delete", "devbitmap.golden: create.ok, create.error, object, object.wide, object.mono"]
+contract = "DC と互換の装置のビットマップを作る: 画面とウィンドウの DC は画素が 0 の 32 ビット、メモリ DC は選んでいる装置のビットマップと同じ形 (既定のビットマップなら白黒)。幅か高さが 0 なら標準の 1x1 のビットマップ、負なら ERROR_INVALID_PARAMETER、DC でなければ ERROR_INVALID_HANDLE で NULL。他は最後のエラーは変えない。"
+unsupported = ["Gdi32Case::CompatibleBitmapOfDibDc", "Gdi32Case::TooManyPixels", "Gdi32Case::NotDc"]
+verified = ["screen.golden: compatible, delete", "devbitmap.golden: create.ok, create.error, object, object.wide, object.mono", "bmpmake.golden: compatible.zero, compatible.null, compatible.minus, compatible.zero.minus, compatible.minus.zero, compatible.notdc, compatible.ddb, compatible.mono"]
 
 [[api]]
 module = "gdi32"
@@ -4437,27 +4459,30 @@ verified = ["gdi.golden: dc.ok, select.old, brush.previous"]
 [[api]]
 module = "gdi32"
 name = "CreateDCA"
-contract = "装置の名前が DISPLAY (大文字と小文字を区別しない) なら画面と同じ能力の、GetDC(NULL) と別の DC を作って返す (GetObjectType は 3)。他の名前は NULL。最後のエラーは変えない。"
-unsupported = ["Gdi32Case::NullDriverName", "Gdi32Case::DeviceOrPortOrDevmode", "Gdi32Case::UnreadableDriverName"]
+contract = "ドライバーの名前が DISPLAY (大文字と小文字を区別しない) なら、装置の名前によらず画面と同じ能力の、GetDC(NULL) と別の DC を作って返す (GetObjectType は 3)。装置の名前が NULL なら他のドライバーと NULL のドライバーは NULL。ドライバーが NULL で装置が DISPLAY なら ERROR_INVALID_PRINTER_NAME で NULL。他は最後のエラーは変えない。"
+unsupported = ["Gdi32Case::PrinterName", "Gdi32Case::PortOrDevmode", "Gdi32Case::UnreadableDriverName"]
 verified = ["createdc.golden: display.made, display.type, display.caps_same_as_screen, display.not_screen, lower.made, bad.made"]
 
 [[api]]
 module = "gdi32"
+name = "CreateDCW"
+contract = "ドライバーの名前が DISPLAY (大文字と小文字を区別しない) なら、装置の名前によらず画面と同じ能力の、GetDC(NULL) と別の DC を作って返す (GetObjectType は 3)。装置の名前が NULL なら他のドライバーと NULL のドライバーは NULL。ドライバーが NULL で装置が DISPLAY なら ERROR_INVALID_PRINTER_NAME で NULL。他は最後のエラーは変えない。"
+unsupported = ["Gdi32Case::PrinterName", "Gdi32Case::PortOrDevmode", "Gdi32Case::UnreadableDriverName"]
+verified = ["dcattr.golden: dcw.display, dcw.lower, dcw.other, dcw.null, dcw.device, dcw.both"]
+
+[[api]]
+module = "gdi32"
+name = "CreateDIBPatternBrush"
+contract = "GlobalLock した詰めた DIB から CreateDIBPatternBrushPt と同じブラシを作り、GlobalUnlock してから返す (鍵が残らなければ最後のエラーは 0、残れば変わらない)。NULL は NULL。"
+unsupported = ["Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::PlanesNotOne", "Gdi32Case::OtherBitCount", "Gdi32Case::OtherCompression", "Gdi32Case::DibBadSize", "Gdi32Case::PackedColorsUsed", "Gdi32Case::UnreadablePixels", "Gdi32Case::PixelOutsideColorTable"]
+verified = ["bmpmake.golden: dibpattern.mono, dibpattern.null"]
+
+[[api]]
+module = "gdi32"
 name = "CreateDIBPatternBrushPt"
-contract = "ビットマップの左上の 8x8 (見た目の行順) を写した模様のブラシを作る。ブラシは写しなので元のビットマップを消しても残る。NULL なら 0。塗るときは見た目の 8x8 の並びで、ブラシの原点の分だけずれる。色は描く先の形式へ変える。"
-unsupported = [
-    "Gdi32Case::DibPalColors",
-    "Gdi32Case::UnreadableBitmapInfo",
-    "Gdi32Case::OtherInfoHeader",
-    "Gdi32Case::PlanesNotOne",
-    "Gdi32Case::OtherBitCount",
-    "Gdi32Case::OtherCompression",
-    "Gdi32Case::BitmapSmallerThan8x8",
-    "Gdi32Case::PixelOutsideColorTable",
-    "Gdi32Case::UnreadablePixels",
-    "Gdi32Case::DibBadSize",
-]
-verified = ["gdipat.golden: brush, brush.nullbits, null"]
+contract = "詰めた DIB を写した、ビットマップの大きさのままの模様のブラシを作る。ブラシは写しなので元のメモリを消しても残る。NULL か、知らない usage (3 以上) なら NULL。塗るときは見た目の行順で、ブラシの原点の分だけずれて並び、色は塗る先の形式の値にする。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::PlanesNotOne", "Gdi32Case::OtherBitCount", "Gdi32Case::OtherCompression", "Gdi32Case::DibBadSize", "Gdi32Case::PackedColorsUsed", "Gdi32Case::UnreadablePixels", "Gdi32Case::PixelOutsideColorTable"]
+verified = ["gdipat.golden: brush, brush.nullbits, null", "bmpmake.golden: dibpattern.usage3, dibpattern.small, dibpattern.pointer, dibpattern.topdown, dibpattern.wide"]
 
 [[api]]
 module = "gdi32"
@@ -4477,6 +4502,20 @@ unsupported = [
     "Gdi32Case::UnwritableBitsPointer",
 ]
 verified = ["dibpal.golden: pal32, pal24, pal16, rgb16, usage2", "gdi.golden: dib32.ok, dib32.zero, dib24.patcopy, dib8.rows, dib1.ok, dib1.rows, dib1.whiteness.rows, dib1.dstinvert.rows, dib4.rows, dib4.whiteness.rows, dib565.ok, dib565.raw, dib565.getpixel", "dibdevice.golden: section.zero, section.zero32, section.zero_width, section.zero_height, section.negative_width"]
+
+[[api]]
+module = "gdi32"
+name = "CreateDIBitmap"
+contract = "見出しの幅と高さの絶対値の、DC と互換 (NULL の DC は白黒) の装置のビットマップを作る。CBM_INIT なら画素を DIB のものにし、白黒へは色表の DIB は最も白に近い番号だけ、直の色の DIB は使わないビットが 0 の白だけを白にする。画素が NULL なら 0。見出しが NULL か、知らない usage か、幅が負なら ERROR_INVALID_PARAMETER で NULL。幅か高さが 0 なら標準の 1x1 のビットマップ。CBM_INIT で BITMAPINFO が NULL なら最後のエラーを変えずに NULL。"
+unsupported = ["Gdi32Case::CompatibleBitmapOfDibDc", "Gdi32Case::DibPalColors", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherInitSize", "Gdi32Case::PackedSize", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::TooManyPixels", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::UnreadablePixels", "Gdi32Case::NotDc"]
+verified = ["bmpmake.golden: dibitmap.noinit, dibitmap.init, dibitmap.init.noinfo, dibitmap.init.memory, dibitmap.init.nodc, dibitmap.usage2, dibitmap.usage3, dibitmap.init8, dibitmap.topdown, dibitmap.height0, dibitmap.width.minus, dibitmap.width0, dibitmap.init24, dibitmap.nobits, dibitmap.header.null, dibitmap.mono.noinit, dibitmap.mono.init", "dibmono.golden: gray, grid", "monoblt.golden: unused.32, unused.fields32, unused.fields555, unused.fields565", "gdifault.golden: dibitmap.header, dibitmap.bits, dibitmap.info"]
+
+[[api]]
+module = "gdi32"
+name = "CreateDiscardableBitmap"
+contract = "CreateCompatibleBitmap と同じ。"
+unsupported = ["Gdi32Case::CompatibleBitmapOfDibDc", "Gdi32Case::TooManyPixels", "Gdi32Case::NotDc"]
+verified = ["bmpmake.golden: discard.screen, discard.memory, discard.zero, discard.zeroheight, discard.minus, discard.null"]
 
 [[api]]
 module = "gdi32"
@@ -4531,10 +4570,31 @@ verified = ["gdihatch.golden: hatch, style6, stylem1, logbrush"]
 
 [[api]]
 module = "gdi32"
+name = "CreateICA"
+contract = "CreateDCA と同じ答え。"
+unsupported = ["Gdi32Case::PrinterName", "Gdi32Case::PortOrDevmode", "Gdi32Case::UnreadableDriverName"]
+verified = ["dcattr.golden: ica.display, ica.lower, ica.other, ica.null, ica.device, ica.both"]
+
+[[api]]
+module = "gdi32"
+name = "CreateICW"
+contract = "CreateDCW と同じ答え。"
+unsupported = ["Gdi32Case::PrinterName", "Gdi32Case::PortOrDevmode", "Gdi32Case::UnreadableDriverName"]
+verified = ["dcattr.golden: icw.display, icw.other, icw.null, icw.device, icw.both, icw.long"]
+
+[[api]]
+module = "gdi32"
 name = "CreatePalette"
 contract = "LOGPALETTE (版 0x300、1 から 1025 個の項目) から論理パレットを作り、PALETTEENTRY を peFlags も含めてそのまま持つ。最後のエラーは変えない。NULL は 0 と ERROR_INVALID_PARAMETER。版が 0x300 でないか項目が 0 個なら 0 (最後のエラーは変えない)。"
 unsupported = ["Gdi32Case::UnreadableLogPalette", "Gdi32Case::Over1025Entries"]
 verified = ["palette.golden: create.16, create.version0, create.version200, create.zero, create.one, create.1024, create.1025, create.null"]
+
+[[api]]
+module = "gdi32"
+name = "CreatePatternBrush"
+contract = "ビットマップの今の画素を写した、大きさのままの模様のブラシを作る (DC に選んであるビットマップでも)。白黒の装置のビットマップの模様は、塗るときの DC の文字の色 (0) と背景の色 (1) になる。ビットマップでなければ NULL。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::PixelOutsideColorTable"]
+verified = ["bmpmake.golden: pattern.mono8, pattern.mono3, pattern.mono8x10, pattern.selected, pattern.color9x5, pattern.changed, pattern.dib32, pattern.dib1, pattern.null, pattern.notbitmap, pattern.stock, pattern.deleted"]
 
 [[api]]
 module = "gdi32"
@@ -4582,6 +4642,13 @@ verified = ["gdi.golden: patcopy.inside, dib16.brush, dib8.patcopy.rows"]
 
 [[api]]
 module = "gdi32"
+name = "DeleteColorSpace"
+contract = "標準の色空間は消さずに TRUE、作ったものは消して TRUE (GetObjectType の種類は残る)。DC に選んであるものと、色空間でないハンドルは FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["colorsp.golden: delete.selected, delete.unselected, delete.again, delete.stock, delete.null, delete.brush"]
+
+[[api]]
+module = "gdi32"
 name = "DeleteDC"
 contract = "DC を消して TRUE。選んでいたビットマップは選ばれていない状態に戻る。CreateDCA の表示の装置の DC は、作ったままなら消して TRUE (消した後も GetObjectType は 3)、ReleaseDC の後なら残して FALSE。最後のエラーは変えない。"
 unsupported = [
@@ -4600,7 +4667,6 @@ unsupported = [
     "Gdi32Case::BitmapSelectedInDc",
     "Gdi32Case::BrushSelectedInDc",
     "Gdi32Case::PaletteSelectedInDc",
-    "Gdi32Case::NonStandardColorSpace",
 ]
 verified = ["gdi.golden: delete.second, delete.dib32, delete.brush, delete.again, delete.stock", "palette.golden: delete, delete.again, delete.default, default.count.after", "stock.golden: delete.selected, type.selected, delete.unselected, type.deleted, delete.again, delete.stock, type.stock.after", "fonts.golden: delete, delete.again", "fontselect.golden: delete.selected, delete.selected.type, delete.after.type, second.delete"]
 
@@ -4713,14 +4779,9 @@ verified = ["gdirgn2.golden: framergn, fr:, null.frame"]
 [[api]]
 module = "gdi32"
 name = "GdiAlphaBlend"
-contract = "転送元の画素をアルファで転送先へ混ぜて TRUE。幅か高さが負なら FALSE、0 なら何もせず TRUE。フラグ無し (定数だけ) は 4 つの道のどれも (s*c + d*(255-c) + 127) / 255。AC_SRC_ALPHA は転送元をまず定数で (x*c + 127) / 255 に縮めてから、道ごとに (sp + (d*(255-sa) + 127) / 255) % 256 (はみ出ると回り込む)。縮めたアルファが 0 の画素は転送先のまま。大きさが違うときは転送先の画素の真ん中にいちばん近い画素を写す ((2×先+1)×元÷(2×先の数) の切り捨て)。"
-unsupported = [
-    "Gdi32Case::SurfaceNotBitmap",
-    "Gdi32Case::NotDibBitmap",
-    "Gdi32Case::SurfaceNot32",
-    "Gdi32Case::NotDc",
-]
-verified = ["gdiblend.golden: blend.perpixel, blend.both, repro, zero.width, neg.width, shrink, beyond, enlarge"]
+contract = "転送元の画素をアルファで転送先へ混ぜて TRUE。フラグ無し (定数だけ) は (s*c + d*(255-c) + 127) / 255。AC_SRC_ALPHA は転送元をまず定数で (x*c + 127) / 255 に縮め、道ごとに s + (d*(255-a) + 127) / 255 の下の 8 ビット、縮めたアルファが 0 なら転送先のまま。大きさが違うときは真ん中に最も近い画素。NULL の転送先は ERROR_INVALID_HANDLE、NULL の転送元は最後のエラーを変えずに FALSE。AC_SRC_OVER でない演算、AC_SRC_ALPHA と 0 でない形式、負の大きさ、はみ出た転送元の矩形、32 ビットでない転送元の AC_SRC_ALPHA は ERROR_INVALID_PARAMETER で FALSE。0 の大きさは何も描かずに TRUE。"
+unsupported = ["Gdi32Case::BlendSurface", "Gdi32Case::WindowAlpha", "Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc"]
+verified = ["gdiblend.golden: blend.perpixel, blend.both, repro, zero.width, neg.width, shrink, beyond, enlarge", "msimg.golden: alpha.half, alpha.pixel, alpha.minus, alpha.outside, alpha.source.minus, alpha.source.empty, alpha.target.minus, alpha.target.outside, alpha.flags, alpha.format2, alpha.empty, alpha.badop, alpha.nulltarget, alpha.nullsource, alpha.clipped, alpha.target.moved, alpha.source.moved, alpha.source.clipped, ddb, dib24, dib16"]
 
 [[api]]
 module = "gdi32"
@@ -4731,29 +4792,31 @@ verified = ["gdi.golden: gdiflush, direct.getpixel"]
 
 [[api]]
 module = "gdi32"
+name = "GdiGetBatchLimit"
+contract = "呼び出し元のスレッドの束ねる数 (初めは 20)。最後のエラーは変えない。"
+unsupported = []
+verified = ["dcattr.golden: batch.first, batch.get1, batch.get0, batch.get21"]
+
+[[api]]
+module = "gdi32"
 name = "GdiGradientFill"
-contract = "矩形のグラデーション。矩形は頂点の番号の組で頂点の座標が矩形を決め、16 ビットの道は切り捨てで補間し (c0 + (c1-c0)×位置÷幅の床) 8 ビットはその上位のバイト。矩形は左上を含み右下を含まない。DC が NULL・要素か頂点が NULL・番号が頂点の数を超えるなら FALSE (ちょうどの数は通る)。"
-unsupported = [
-    "Gdi32Case::TriangleMesh",
-    "Gdi32Case::SurfaceNot32",
-    "Gdi32Case::UnreadableVertex",
-    "Gdi32Case::UnreadableElement",
-    "Gdi32Case::NotDc",
-]
-verified = ["gdigrad.golden: vert, horz, null.dc, one.vertex, bad.index, no.elements"]
+contract = "矩形のグラデーション。矩形は頂点の番号の組で頂点の座標が矩形を決め、16 ビットの道は切り捨てで補間し (c0 + (c1-c0)×位置÷幅の床) 8 ビットはその上位のバイト。色は座標の小さい方の頂点から始まる。矩形は左上を含み右下を含まない。DC・頂点・要素が NULL、0 の数、知らない形は ERROR_INVALID_PARAMETER で FALSE。番号が頂点の数を超えれば最後のエラーを変えずに FALSE (ちょうどの数は何も描かずに TRUE)。"
+unsupported = ["Gdi32Case::TriangleMesh", "Gdi32Case::SurfaceNot32", "Gdi32Case::UnreadableVertex", "Gdi32Case::UnreadableElement", "Gdi32Case::GradientIndexBeyond", "Gdi32Case::NotDc"]
+verified = ["gdigrad.golden: vert, horz, null.dc, one.vertex, bad.index, no.elements", "msimg.golden: gradient.horizontal, gradient.vertical, gradient.beyond, gradient.far, gradient.vertical.minus, gradient.mode3, gradient.none, gradient.novertices, gradient.nulldc, gradient.clipped, gradient.target.moved"]
+
+[[api]]
+module = "gdi32"
+name = "GdiSetBatchLimit"
+contract = "束ねる数を 1 から 20 なら替えて前の数を返す。0 は 20 に戻して前の数。20 を超える数は変えずに 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["dcattr.golden: batch.set1, batch.set0, batch.set20, batch.set21, batch.setbig, batch.setminus, batch.restore"]
 
 [[api]]
 module = "gdi32"
 name = "GdiTransparentBlt"
-contract = "転送元の画素の RGB (アルファは見ない) がキーの COLORREF と一致する画素は写さず、一致しない画素は RGB をそのまま写して 32 ビットの転送先のアルファを 0 にして TRUE。幅か高さが 0 か負、DC が NULL なら FALSE。縮小・拡大・範囲の外は TRUE。大きさが違うときは整数の最近傍で写す。"
-unsupported = [
-    "Gdi32Case::SurfaceNotBitmap",
-    "Gdi32Case::NotDibBitmap",
-    "Gdi32Case::DestNot32",
-    "Gdi32Case::SourceNot32Or24",
-    "Gdi32Case::NotDc",
-]
-verified = ["gditrans.golden: basic, bit24, zero.width, neg.width, enlarge, beyond, null.dc, shrink, grow, grow35"]
+contract = "転送元の画素の色がキーの色と一致する画素は写さず、他は色をそのまま写して 32 ビットの転送先の上の 8 ビットを 0 にして TRUE。キーは直の色か、PALETTEINDEX なら転送元の DC の論理パレットの項目 (無い番号は黒)、DIBINDEX は黒。大きさが違うときは真ん中に最も近い画素。NULL の転送先は ERROR_INVALID_HANDLE、NULL の転送元と 0 か負の大きさは最後のエラーを変えずに FALSE。はみ出た転送元の矩形は ERROR_INVALID_PARAMETER で FALSE。"
+unsupported = ["Gdi32Case::BlendSurface", "Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc"]
+verified = ["gditrans.golden: basic, bit24, zero.width, neg.width, enlarge, beyond, null.dc, shrink, grow, grow35", "msimg.golden: transparent.same, transparent.empty, transparent.outside, transparent.source.minus, transparent.target.minus, transparent.target.outside, transparent.key.high, key.black, key.entry1, key.entry20, key.rgb, key.dib, key.palette.target1, key.palette.both0, key.palette.source1, transparent.minus, transparent.nulltarget, transparent.nullsource, transparent.clipped, ddb, dib24, dib16"]
 
 [[api]]
 module = "gdi32"
@@ -4768,6 +4831,13 @@ name = "GetBitmapBits"
 contract = "ビットマップのビット列 (白黒は行を 16 ビットに揃え MSB 先で 1 が白、32 ビットは上の行から一画素 4 バイトの青・緑・赤と LoadBitmapA が残した上の 8 ビット) を読む。写すのはビットマップのバイト数と count の小さい方で、負の count は全部。NULL やビットマップでなければ 0。最後のエラーは変えない"
 unsupported = ["Gdi32Case::UnwritableOut"]
 verified = ["devbitmap.golden: bb.get8, bb.bits, bb.get32, bb.bits32, bb.get3, bb.get0, bb.getneg, bb.narrow, bb.narrowbits, bb.null", "loadbitmap.golden: copied, row"]
+
+[[api]]
+module = "gdi32"
+name = "GetBitmapDimensionEx"
+contract = "ビットマップ (標準のものも) の大きさの覚え書き (初めは 0) を書いて TRUE。ビットマップでないか出力先が NULL なら何も書かずに FALSE。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::UnwritableOut"]
+verified = ["dcattr.golden: dimension.device, dimension.brush, dimension.stock, dimension.dc, dimension.null", "gdifault.golden: dimension.out"]
 
 [[api]]
 module = "gdi32"
@@ -4827,6 +4897,13 @@ verified = ["gdirgn.golden: getclip, gc"]
 
 [[api]]
 module = "gdi32"
+name = "GetColorSpace"
+contract = "DC の選んでいる色空間のハンドル (初めは標準の色空間 20)。DC でなければ ERROR_INVALID_PARAMETER で NULL。"
+unsupported = []
+verified = ["colorsp.golden: initial.memory, initial.screen, current.is_first, restored.is_first, get.nulldc"]
+
+[[api]]
+module = "gdi32"
 name = "GetCurrentObject"
 contract = "選んでいるオブジェクトのハンドル: ペン 1、ブラシ 2、パレット 5、フォント 6、ビットマップ 7 (メモリ DC は既定の 1x1 もハンドルを返す)。領域 8 や他の種類は 0。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::DcWithoutBitmap", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
@@ -4838,6 +4915,27 @@ name = "GetCurrentPositionEx"
 contract = "ペンの位置を書いて TRUE。最後のエラーは変えない。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NullOut"]
 verified = ["dcstate.golden: position.first, position"]
+
+[[api]]
+module = "gdi32"
+name = "GetDCBrushColor"
+contract = "標準の DC_BRUSH が塗る DC の色 (初めは白)。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID。"
+unsupported = []
+verified = ["dcattr.golden: brush.null.get, draw.brush.restored, brush.window"]
+
+[[api]]
+module = "gdi32"
+name = "GetDCOrgEx"
+contract = "面の左上の画面の座標 (メモリ DC と画面は (0, 0)、ウィンドウはクライアントの左上) を書いて TRUE。DC でないハンドルか NULL の出力先は何も書かずに FALSE。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::UnwritableOut"]
+verified = ["dcattr.golden: origin.memory, origin.screen, origin.client, origin.client.viewport, origin.null, origin.dead", "gdifault.golden: dcorg.out"]
+
+[[api]]
+module = "gdi32"
+name = "GetDCPenColor"
+contract = "標準の DC_PEN が引く DC の色 (初めは黒)。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID。"
+unsupported = []
+verified = ["dcattr.golden: pen.null.get, draw.pen.restored, pen.window"]
 
 [[api]]
 module = "gdi32"
@@ -4855,7 +4953,7 @@ verified = ["gdi.golden: dib8.table, dib8.table.3"]
 module = "gdi32"
 name = "GetDIBits"
 contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): 同じ幅の 1/4/8/16 (555, 565)/24/32 ビット間で各走査線の画素を変換する (16/24/32 から 8 への変換は除く)。16 ビットの BI_BITFIELDS は元が 565 の場合だけ 565、他は 555 でマスクも返す。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。画像全体のバイト数を biSizeImage に書き、biClrUsed と biClrImportant を 0 にする。戻り値は写した行数 (0 行でも 1)。DC かビットマップが NULL なら 0。 画面と互換のビットマップは 32・24・16 ビットで (32 ビットは上の 8 ビットまで: WHITENESS で塗った画素は 0xFF、BLACKNESS と作ったままは 0)、白黒のビットマップは 32 ビットで、同じ形の DIB と同じ規則で読む。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::OtherDeviceBitmap", "Gdi32Case::UnmeasuredSpareBytes", "Gdi32Case::DibBadSize", "Gdi32Case::NonzeroStartScan", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherBitfieldsLayout", "Gdi32Case::UnwritableBitmapInfo", "Gdi32Case::ReadPixelsNotDibSection", "Gdi32Case::FormMismatch", "Gdi32Case::ZeroHeightForm", "Gdi32Case::UnreadablePixelMemory", "Gdi32Case::UnwritablePixelMemory", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::TrueColorTo8BitPalette"]
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::OtherDeviceBitmap", "Gdi32Case::DibBadSize", "Gdi32Case::NonzeroStartScan", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherBitfieldsLayout", "Gdi32Case::UnwritableBitmapInfo", "Gdi32Case::ReadPixelsNotDibSection", "Gdi32Case::FormMismatch", "Gdi32Case::ZeroHeightForm", "Gdi32Case::UnreadablePixelMemory", "Gdi32Case::UnwritablePixelMemory", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::TrueColorTo8BitPalette"]
 verified = ["compatbits.golden: white, white.screen, white.top_down, white.24, fresh, up, down, part, over, beyond", "screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second", "gdibits.golden: get.all, get.part, get.over, get.top, nulldc.get, nullbmp.get"]
 
 [[api]]
@@ -4895,10 +4993,45 @@ verified = ["glyphadvance.golden: (全て)", "glyphsizes.ja-golden: height", "gl
 
 [[api]]
 module = "gdi32"
+name = "GetLayout"
+contract = "DC の向き (初めは 0)。DC でなければ ERROR_INVALID_PARAMETER で GDI_ERROR。"
+unsupported = []
+verified = ["dcattr.golden: layout.memory, layout.screen, layout.null, layout.dead, layout.window"]
+
+[[api]]
+module = "gdi32"
+name = "GetLogColorSpaceA"
+contract = "色空間の LOGCOLORSPACEA の 17 語の見出しと名前の NUL まで (残りの入れ物には触らない)を書いて TRUE。色空間でなければ ERROR_INVALID_PARAMETER、大きさが足りなければ ERROR_INSUFFICIENT_BUFFER で FALSE。sRGB のプロファイルの名前を初めて求める時だけ最後のエラーが 2 になる。"
+unsupported = ["Gdi32Case::UnwritableOut"]
+verified = ["colorsp.golden: get.short, get.long, get.null, get.brush, get.deleted", "colorspw.golden: plain.get.a, srgb.get.a"]
+
+[[api]]
+module = "gdi32"
+name = "GetLogColorSpaceW"
+contract = "色空間の LOGCOLORSPACEW の 17 語の見出しと0 で埋めた名前 (0x24C バイト)を書いて TRUE。色空間でなければ ERROR_INVALID_PARAMETER、大きさが足りなければ ERROR_INSUFFICIENT_BUFFER で FALSE。sRGB のプロファイルの名前を初めて求める時だけ最後のエラーが 2 になる。"
+unsupported = ["Gdi32Case::UnwritableOut"]
+verified = ["colorsp.golden: get.wide.short", "colorspw.golden: plain.get.w, srgb.get.w, srgb.get.w.again"]
+
+[[api]]
+module = "gdi32"
 name = "GetMapMode"
 contract = "DC の写像の形 MM_TEXT (1) を返し、最後のエラーは変えない。NULL の DC は 0 と ERROR_INVALID_PARAMETER。"
 unsupported = ["Gdi32Case::NotDc"]
 verified = ["mapmode.golden: screen.get, screen.get.after, memory.get, memory.get.after, null.get"]
+
+[[api]]
+module = "gdi32"
+name = "GetNearestColor"
+contract = "DC の面で表せる、色に最も近い色。32 ビットの面は直の色のまま、色表の面は最も近い項目、16 ビットの面の PALETTEINDEX は丸めた色。PALETTEINDEX は DC の論理パレットの項目 (無い番号は黒)。DC でなければ CLR_INVALID。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::DibEmptyColorTable"]
+verified = ["palsys.golden: nearest.screen, nearest.memory, nearest.kinds, nearest.null, nearest.mono, nearest.dib32, nearest.dib16, nearest.dib8, nearest.dib24, nearest.dib4, nearest.dib1, nearest.palette"]
+
+[[api]]
+module = "gdi32"
+name = "GetNearestPaletteIndex"
+contract = "論理パレットの、色に最も近い (同じ近さなら前の) 項目の番号。直の色と PALETTEINDEX 以外は黒に近い項目。パレットでなければ CLR_INVALID。最後のエラーは変えない。"
+unsupported = []
+verified = ["palsys.golden: index.black, index.high, index.paletteindex, index.paletteindex.outside, index.palettergb, index.dibindex, index.kinds, index.null, index.notpalette, index.deleted, grid.mixed, grid.even, grid.flagged, grid.standard, grid.halftone"]
 
 [[api]]
 module = "gdi32"
@@ -4956,7 +5089,6 @@ contract = "点の色。32 ビットの上の 8 ビットと 16 ビットの上�
 unsupported = [
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
-    "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NotDc",
     "Gdi32Case::PixelOutsideColorTable",
 ]
@@ -5005,6 +5137,20 @@ name = "GetStretchBltMode"
 contract = "伸縮のモードを返す (既定は BLACKONWHITE の 1)。NULL の DC は ERROR_INVALID_HANDLE で 0。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnwritableRect", "Gdi32Case::ScreenDc"]
 verified = ["gdiget.golden: stretch.def, stretch.get"]
+
+[[api]]
+module = "gdi32"
+name = "GetSystemPaletteEntries"
+contract = "出力先が NULL でなければ、start から 256 の手前までの count 個の装置のパレット (前の 10 個と後ろの 10 個が標準の色、間は 0) を書く。返す値は常に 0。NULL の DC だけは ERROR_INVALID_HANDLE も書く。"
+unsupported = ["Gdi32Case::UnwritableOut"]
+verified = ["palsys.golden: system.all, system.few, system.past, system.outside, system.zero, system.memory, system.null, system.count, system.count256"]
+
+[[api]]
+module = "gdi32"
+name = "GetSystemPaletteUse"
+contract = "0 (パレットのない画面。NULL の DC でも同じ)。最後のエラーは変えない。"
+unsupported = []
+verified = ["palsys.golden: use.screen, use.memory, use.null, use.after"]
 
 [[api]]
 module = "gdi32"
@@ -5136,11 +5282,10 @@ verified = ["gdirgn2.golden: paintrgn, p:, null.paint, null.rgn.paint"]
 [[api]]
 module = "gdi32"
 name = "PatBlt"
-contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。装置のビットマップ (CreateCompatibleBitmap) は 32 ビットの面として塗る。白黒のものへは黒と白のブラシはその色、0x7F7F7F と 0x808080 の灰色のブラシは装置の座標の x + y が偶数なら白、奇数なら黒の市松で塗る。パターンを使う ROP で中空のブラシなら、何も描かずに TRUE で最後のエラーは変えない。"
+contract = "論理の矩形 (原点で装置の座標へ移し、面と clip の重なりへ切る) を、ブラシと転送先の三項の ROP で塗って TRUE。ROP は生の画素のビットごと (32 ビットは上の 8 ビットも、WHITENESS は 0xFFFFFFFF)。ブラシの色は DIB の形式の生の値 (32 ビットの上の 8 ビットは 0、8 ビットは最も近い色の番号)。装置のビットマップ (CreateCompatibleBitmap) は 32 ビットの面として塗る。白黒のものへは黒と白のブラシはその色、0x7F7F7F と 0x808080 の灰色のブラシは装置の座標の x + y が偶数なら白、奇数なら黒の市松で塗る。パターンを使う ROP で中空のブラシなら、何も描かずに TRUE で最後のエラーは変えない。上の 8 ビットを覚えた装置のビットマップは、上の 8 ビットも DIB と同じに ROP の値になる。"
 unsupported = [
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
-    "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NotDc",
     "Gdi32Case::RopWithSource",
     "Gdi32Case::NegativeWidthOrHeight",
@@ -5151,7 +5296,7 @@ unsupported = [
     "Gdi32Case::NonGrayBrushToMono",
     "Gdi32Case::UnmeasuredGrayBrushToMono",
 ]
-verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert", "hollowfill.golden: 0x00000000 pat result"]
+verified = ["gdi.golden: whiteness.pixel, blackness.pixel, patcopy.inside, dstinvert.brush, patinvert.inverted, dib16.whiteness, dib8.patcopy.rows", "devbitmap.golden: blt.white, blt.black, blt.patcopy, blt.dstinvert, blt.patinvert, blt.clipped, blt.outside, mono.blt.black, mono.blt.gray, mono.blt.gray.row1, mono.blt.dark, mono.blt.dark.row1, mono.blt.invert", "hollowfill.golden: 0x00000000 pat result", "ddbtops.golden: patcopy, dstinvert, patinvert, whiteness, blackness"]
 
 [[api]]
 module = "gdi32"
@@ -5193,6 +5338,13 @@ name = "PolyPolygon"
 contract = "複数の多角形を1度に塗り辺を引く。走査は全ての辺を集めて行う。NULL の DC か多角形が 1 つ未満なら FALSE。"
 unsupported = ["Gdi32Case::RopWithHollowBrush", "Gdi32Case::NotDc", "Gdi32Case::UnreadablePoint", "Gdi32Case::UnreadableCount", "Gdi32Case::PolygonUnderTwoVertices", "Gdi32Case::TooManyVertices", "Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::GeometricPen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted"]
 verified = ["gditext.golden: pp, pp.null"]
+
+[[api]]
+module = "gdi32"
+name = "PolyPolyline"
+contract = "点の数の並びごとの折れ線を Polyline と同じに引いて TRUE。現在の位置は動かない。NULL の DC は ERROR_INVALID_HANDLE、2 より少ない点の折れ線があれば何も描かずに ERROR_INVALID_PARAMETER で FALSE。点か数が NULL か折れ線が無ければ最後のエラーを変えずに FALSE。"
+unsupported = ["Gdi32Case::UnreadablePoint", "Gdi32Case::DashedWidePen", "Gdi32Case::UnmeasuredCap", "Gdi32Case::UnmeasuredJoin", "Gdi32Case::PenWiderThan6_5", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
+verified = ["bmpmake.golden: polypolyline.three, polypolyline.one, polypolyline.zero, polypolyline.none, polypolyline.nulldc", "gdifault.golden: polypolyline.points, polypolyline.counts"]
 
 [[api]]
 module = "gdi32"
@@ -5280,6 +5432,13 @@ verified = ["fontfilew.ja-golden: remove, remove.again"]
 
 [[api]]
 module = "gdi32"
+name = "ResizePalette"
+contract = "作ったパレットを 1 から 1024 個にして (増えた項目は 0) TRUE。他の数と、作ったパレットでないハンドルは変えずに FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["palsys.golden: resize.more, resize.more.read, resize.less, resize.less.read, resize.zero, resize.1024, resize.1025, resize.brush, resize.null, resize.standard, resize.deleted"]
+
+[[api]]
+module = "gdi32"
 name = "RestoreDC"
 contract = "積んだ DC の状態に戻す。負の数はさかのぼる数、正の数は絶対の深さ。戻した深さとその上は捨てる。無い深さと 0 は FALSE。保存中のビットマップは元の DC に予約される。NULL の DC は FALSE。"
 unsupported = ["Gdi32Case::NotDc"]
@@ -5337,9 +5496,16 @@ verified = ["gditext.golden: ad.prev, ad.bad, ad.null"]
 [[api]]
 module = "gdi32"
 name = "SetBitmapBits"
-contract = "ビットマップのビット列を書く。使うのはビットマップのバイト数と count の小さい方で、書かれなかったバイトの画素はそのまま。NULL やビットマップでなければ 0。最後のエラーは変えない"
-unsupported = ["Gdi32Case::NotMonochromeBitmap", "Gdi32Case::UnreadableBits"]
+contract = "ビットマップのビット列を書く。使うのはビットマップのバイト数と count の小さい方で、書かれなかったバイトの画素はそのまま (32 ビットのビットマップは上の 8 ビットも覚える)。NULL やビットマップでなければ 0。最後のエラーは変えない"
+unsupported = ["Gdi32Case::UnreadableBits"]
 verified = ["devbitmap.golden: bb.set8, bb.px0, bb.px1, bb.px8, bb.px15, bb.px16y1, bb.set1, bb.px0b, bb.px3b, bb.px8b"]
+
+[[api]]
+module = "gdi32"
+name = "SetBitmapDimensionEx"
+contract = "ビットマップ (標準のものも) の大きさの覚え書きを替え、出力先が NULL でなければ前の値を書いて TRUE。出力先へ書けなければ、値は覚えて FALSE。ビットマップでなければ何も書かずに FALSE。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::UnwritableOut"]
+verified = ["dcattr.golden: dimension.device, dimension.brush, dimension.stock, dimension.dc, dimension.null", "gdifault.golden: dimension.old, dimension.after"]
 
 [[api]]
 module = "gdi32"
@@ -5361,6 +5527,27 @@ name = "SetBrushOrgEx"
 contract = "出力先が NULL でなければ前のブラシの原点を書き、原点を替えて TRUE (作ったときは 0, 0)。最後のエラーは変えない。NULL の DC は ERROR_INVALID_HANDLE で FALSE。"
 unsupported = ["Gdi32Case::NotDc"]
 verified = ["dcstate.golden: brushorg.set, brushorg.set.again, brushorg.set.null_old, brushorg.null_dc"]
+
+[[api]]
+module = "gdi32"
+name = "SetColorSpace"
+contract = "DC の色空間を替えて前のハンドルを返す。最後のエラーは、同じ色空間なら変えず、色の管理を ON にしたことのある DC か標準の色空間なら 0、他は ERROR_ICM_NOT_ENABLED。NULL の DC は ERROR_INVALID_HANDLE、色空間でないハンドルは ERROR_INVALID_COLORSPACE で NULL。"
+unsupported = ["Gdi32Case::NotDc"]
+verified = ["colorsp.golden: set.old_is_stock, set.old_is_first, set.null, set.brush, set.nulldc, set.stock.again, set.second, set.second.again, set.stock.icm, set.second.icm, set.stock.last"]
+
+[[api]]
+module = "gdi32"
+name = "SetDCBrushColor"
+contract = "標準の DC_BRUSH が塗る DC の色を (確かめずに) 替えて前の色。SaveDC と RestoreDC の対象。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID。"
+unsupported = []
+verified = ["dcattr.golden: brush.null, brush.notdc, draw.row0, draw.fillrect, draw.kinds"]
+
+[[api]]
+module = "gdi32"
+name = "SetDCPenColor"
+contract = "標準の DC_PEN が引く DC の色を (確かめずに) 替えて前の色。SaveDC と RestoreDC の対象。DC でなければ ERROR_INVALID_PARAMETER で CLR_INVALID。"
+unsupported = []
+verified = ["dcattr.golden: pen.null, pen.notdc, draw.row0, draw.row1"]
 
 [[api]]
 module = "gdi32"
@@ -5390,6 +5577,20 @@ verified = ["gditodev.golden: copy, part, start, null.dc, zero.w", "dibdevice.go
 
 [[api]]
 module = "gdi32"
+name = "SetICMMode"
+contract = "色の管理の状態を替えて TRUE。ICM_QUERY (3) は状態を返す。既に ON の DC を ON にするのは何も変えない。ON は、一度 ON にできた DC ならエラーを変えず、初めてなら色空間の変換の作り方どおりの最後のエラーで TRUE、DIB セクションを選んだ DC なら OFF にして 0 (その後の ON は初めてに戻る)。NULL は ERROR_INVALID_HANDLE、他の DC でないハンドルと知らない形は ERROR_INVALID_PARAMETER で 0。ON で標準でない色空間の DC へ描く関数は止まる。"
+unsupported = ["Gdi32Case::PartlyCalibrated", "Gdi32Case::ManagedColors"]
+verified = ["dcattr.golden: icm.query, icm.on, icm.query.on, icm.on.again, icm.off, icm.outside, icm.zero, icm.big, icm.null, icm.dead, managed.default, managed.dib32, managed.device, order.other, order.other.section, order.third.device", "colorspw.golden: icm.section, icm.plain, icm.plain.again, icm.named, icm.plain.back", "gdifault.golden: icm.first, icm.section, icm.second"]
+
+[[api]]
+module = "gdi32"
+name = "SetLayout"
+contract = "DC の向きを (確かめずに) 替えて前の向き。NULL は ERROR_INVALID_HANDLE、他の DC でないハンドルは ERROR_INVALID_PARAMETER で GDI_ERROR。右から左などの向きの DC へ描く関数は止まる。"
+unsupported = ["Gdi32Case::MirroredLayout"]
+verified = ["dcattr.golden: layout.memory, layout.screen, layout.null.set, layout.dead.set"]
+
+[[api]]
+module = "gdi32"
 name = "SetMapMode"
 contract = "DC の写像の形はいつも MM_TEXT。MM_TEXT は前の形 MM_TEXT (1) を返す。範囲の外の形 (0 と 9 以上) は 0 で形を変えない。どちらも最後のエラーは変えない。NULL の DC は 0 と ERROR_INVALID_PARAMETER。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::MapModeUnmeasured"]
@@ -5409,7 +5610,6 @@ contract = "点を色にして、書いた画素の色 (形式で表せる色へ
 unsupported = [
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
-    "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NotDc",
     "Gdi32Case::PaletteColor",
     "Gdi32Case::DibEmptyColorTable",
@@ -5419,6 +5619,13 @@ unsupported = [
     "Gdi32Case::OtherColorForm",
 ]
 verified = ["gdi.golden: setpixel, setpixel.raw, setpixel.outside, clip.setpixel.outside, dib16.setpixel, dib8.setpixel.near", "devbitmap.golden: krkr.fe, mixed, palette_index, palette_rgb, outside, negative, mono.white, mono.gray, mono.dark"]
+
+[[api]]
+module = "gdi32"
+name = "SetPixelV"
+contract = "点を色 (PALETTEINDEX は DC の論理パレットの項目) にして TRUE。NULL の DC は ERROR_INVALID_HANDLE で FALSE、面か clip の外は最後のエラーを変えずに FALSE。"
+unsupported = ["Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NonGrayColorToMono"]
+verified = ["bmpmake.golden: setpixelv, setpixelv.high, setpixelv.outside, setpixelv.minus, setpixelv.nulldc, setpixelv.clipped, setpixelv.inside"]
 
 [[api]]
 module = "gdi32"
@@ -5440,6 +5647,13 @@ name = "SetStretchBltMode"
 contract = "伸縮の形を確かめずに替えて前の形。NULL の DC は ERROR_INVALID_HANDLE で 0。作ったときは BLACKONWHITE = 1。"
 unsupported = ["Gdi32Case::NotDc"]
 verified = ["gdistr.golden: shrink42"]
+
+[[api]]
+module = "gdi32"
+name = "SetSystemPaletteUse"
+contract = "0 (パレットのない画面。どの値でも、NULL の DC でも同じ)。最後のエラーは変えない。"
+unsupported = []
+verified = ["palsys.golden: use.set1, use.set2, use.set3, use.set0, use.set4, use.setmemory, use.setnull"]
 
 [[api]]
 module = "gdi32"
@@ -5516,6 +5730,13 @@ name = "TextOutW"
 contract = "UTF-16 の文字列を描いて TRUE。8 ビットの DIB では、機械のフォントの輪郭を命令で升目へ合わせ、平滑化せずに文字の色で描く。不透明なら文字の範囲を先に背景の色で塗る。最後のエラーは 0。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::PaletteTextColor", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnmeasuredWideFont"]
 verified = ["widefont.ja-golden: latin.drawn, latin_on_gray.drawn, moved.drawn, two.drawn, signs.drawn, digits.drawn, katakana.drawn, marks.drawn, dense.drawn, dots.drawn, mixed.drawn, latin.error, latin_on_gray.error, moved.error, two.error, signs.error, digits.error, katakana.error, marks.error, dense.error, dots.error, mixed.error, latin.other, latin_on_gray.other, moved.other, two.other, signs.other, digits.other, katakana.other, marks.other, dense.other, dots.other, mixed.other"]
+
+[[api]]
+module = "gdi32"
+name = "TranslateCharsetInfo"
+contract = "文字セット・コードページ・フォントの署名・ロケールのどれかから、三つの組を CHARSETINFO に書いて TRUE。組が無いか、NULL の署名か NULL の出力先なら何も書かずに FALSE (最後のエラーは変えない)。知らないロケールと他のフラグは ERROR_INVALID_PARAMETER で FALSE。"
+unsupported = ["Gdi32Case::UnmeasuredLocale", "Gdi32Case::UnreadableSignature", "Gdi32Case::UnwritableOut"]
+verified = ["charset.golden: known", "gdifault.golden: charset.out, charset.out.unknown, charset.signature"]
 
 [[api]]
 module = "gdi32"
@@ -7562,6 +7783,27 @@ unsupported = []
 verified = ["dxsound.golden: version"]
 
 [[api]]
+module = "msimg32"
+name = "AlphaBlend"
+contract = "gdi32 の GdiAlphaBlend と同じ。"
+unsupported = ["Gdi32Case::BlendSurface", "Gdi32Case::WindowAlpha", "Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc"]
+verified = ["msimg.golden: alpha.half, alpha.pixel, alpha.minus, alpha.outside, alpha.source.minus, alpha.source.empty, alpha.target.minus, alpha.target.outside, alpha.flags, alpha.format2, alpha.empty, alpha.badop, alpha.nulltarget, alpha.nullsource, alpha.clipped, alpha.target.moved, alpha.source.moved, alpha.source.clipped, ddb, dib24, dib16"]
+
+[[api]]
+module = "msimg32"
+name = "GradientFill"
+contract = "gdi32 の GdiGradientFill と同じ。"
+unsupported = ["Gdi32Case::TriangleMesh", "Gdi32Case::SurfaceNot32", "Gdi32Case::UnreadableVertex", "Gdi32Case::UnreadableElement", "Gdi32Case::GradientIndexBeyond", "Gdi32Case::NotDc"]
+verified = ["msimg.golden: gradient.horizontal, gradient.vertical, gradient.beyond, gradient.far, gradient.vertical.minus, gradient.mode3, gradient.none, gradient.novertices, gradient.nulldc, gradient.clipped, gradient.target.moved"]
+
+[[api]]
+module = "msimg32"
+name = "TransparentBlt"
+contract = "gdi32 の GdiTransparentBlt と同じ。"
+unsupported = ["Gdi32Case::BlendSurface", "Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::NotDc"]
+verified = ["msimg.golden: transparent.same, transparent.empty, transparent.outside, transparent.source.minus, transparent.target.minus, transparent.target.outside, transparent.key.high, key.black, key.entry1, key.entry20, key.rgb, key.dib, key.palette.target1, key.palette.both0, key.palette.source1, transparent.minus, transparent.nulltarget, transparent.nullsource, transparent.clipped, ddb, dib24, dib16"]
+
+[[api]]
 module = "msvfw32"
 name = "DrawDibClose"
 contract = "開いた HDRAWDIB を閉じて TRUE。NULL なら FALSE。どちらも最後のエラーは変えない。"
@@ -7766,7 +8008,6 @@ unsupported = [
     "Gdi32Case::NotDc",
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
-    "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NegativeWidthOrHeight",
     "Gdi32Case::BltOutsideSourceBitmap",
 ]
@@ -8789,7 +9030,6 @@ contract = "選んでいないブラシで論理の矩形を PATCOPY で塗っ�
 unsupported = [
     "Gdi32Case::DrawDefaultMonoBitmap",
     "Gdi32Case::DrawToScreenDc",
-    "Gdi32Case::KeptSpareBytes",
     "Gdi32Case::NotDc",
     "Gdi32Case::SystemColorBrush",
     "Gdi32Case::NotBrush",

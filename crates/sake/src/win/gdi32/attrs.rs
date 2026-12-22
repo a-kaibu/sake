@@ -552,7 +552,7 @@ fn unrealize_object(ctx: &mut Ctx<'_, '_, Gdi>, (object,): (u32,)) -> Result<Rep
     match ctx.dll().get(Hgdi(object)) {
         Some(Object::Brush(_)) => Ok(Reply::Return(TRUE)),
         Some(Object::Pen(..)) => Ok(Reply::Return(FALSE)),
-        Some(Object::Bitmap(..) | Object::Palette(_) | Object::Font(..) | Object::ColorSpace(_) | Object::Dc(_) | Object::Region(_)) | None => Err(unsupported("UnrealizeObject", Gdi32Case::NotBrushOrPen)),
+        Some(Object::Bitmap(..) | Object::Palette(_) | Object::Font(..) | Object::ColorSpace(..) | Object::Dc(_) | Object::Region(_)) | None => Err(unsupported("UnrealizeObject", Gdi32Case::NotBrushOrPen)),
     }
 }
 
