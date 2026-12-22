@@ -587,19 +587,21 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
     if control.is_none() && !guest_child {
         return Err(unsupported(API, User32Case::EnableNonControl));
     }
-    let send = |message, wparam| Step::Send(control.map_or(Send::values(handle, message, wparam, 0), |control| Send::any_control(control, message, wparam, 0)));
     let steps = match (enable != 0, was_disabled) {
         (true, false) | (false, true) => return Ok(Reply::Return(u32::from(was_disabled))),
         (true, true) => {
             set_disabled(ctx, handle, false)?;
-            vec![send(WM_ENABLE, TRUE)]
+            vec![Step::Send(control.map_or(Send::values(handle, WM_ENABLE, TRUE, 0), |control| Send::any_control(control, WM_ENABLE, TRUE, 0)))]
         }
         (false, false) => {
             if ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
                 return Err(unsupported(API, User32Case::DisableFocusedControl));
             }
             set_disabled(ctx, handle, true)?;
-            vec![send(WM_CANCELMODE, 0), send(WM_ENABLE, FALSE)]
+            vec![
+                Step::Send(control.map_or(Send::values(handle, WM_CANCELMODE, 0, 0), |control| Send::any_control(control, WM_CANCELMODE, 0, 0))),
+                Step::Send(control.map_or(Send::values(handle, WM_ENABLE, FALSE, 0), |control| Send::any_control(control, WM_ENABLE, FALSE, 0))),
+            ]
         }
     };
     super::seq::run(ctx, at.thread, steps, Done::Value(u32::from(was_disabled)))

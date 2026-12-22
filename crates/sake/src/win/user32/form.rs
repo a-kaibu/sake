@@ -124,11 +124,16 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
 #[flux_rs::spec(fn(&User, Hwnd) -> Result<Option<Hwnd>, User32Case>)]
 fn shown_child(user: &User, form: Hwnd) -> Result<Option<Hwnd>, User32Case> {
     let Some(window) = user.windows.get(&form) else { return Ok(None) };
-    let visible = |child: &&Hwnd| user.windows.get(child).is_some_and(|state| state.visible);
-    let mut guests = window.children.iter().filter(visible).filter(|child| user.windows.get(child).is_some_and(|state| state.role == Role::Guest));
-    let Some(&child) = guests.next() else { return Ok(None) };
-    let alone = window.children.iter().filter(visible).count() == 1;
-    if !alone || user.windows.get(&child).is_some_and(|state| !state.children.is_empty()) {
+    let (mut shown, mut guest) = (0_usize, None);
+    for child in &window.children {
+        let Some(state) = user.windows.get(child).filter(|state| state.visible) else { continue };
+        shown = shown.saturating_add(1);
+        if state.role == Role::Guest && guest.is_none() {
+            guest = Some((*child, state.children.is_empty()));
+        }
+    }
+    let Some((child, childless)) = guest else { return Ok(None) };
+    if shown != 1 || !childless {
         return Err(User32Case::ShowWithShownChild);
     }
     Ok(Some(child))
