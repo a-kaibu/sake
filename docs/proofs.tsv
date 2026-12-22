@@ -164,6 +164,7 @@ d2d_walks	1	全ての歩きの、初めから 16 画素
 d2d_weighted_bytes	1	全てのバイトと重み
 d2d_window_targets	12	番号の全ての値
 d3d11_boxes	13	箱の六つの辺の全ての値。画素の写しは除く
+d3d11_constant_ranges	1	最初の定数と数の全ての 32 ビットの値
 d3d11_creation_flags	1	全ての 32 ビットの旗。装置の作成とゲストへの書き込みを除く
 d3d11_family_units	1	全ての 32 ビットの形の番号
 d3d11_feature_levels	1	全ての 32 ビットの段

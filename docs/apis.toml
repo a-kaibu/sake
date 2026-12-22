@@ -2382,6 +2382,18 @@ verified = ["d3d11shader.golden: ps.as.pixel, vs.as.pixel"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11Device3::CreatePredicate"
+contract = "隠れの条件 (旗は 0 か D3D11_QUERY_MISC_PREDICATEHINT) と流しのあふれの条件 (旗は 0) なら参照 1 の条件で S_OK、出力先が NULL なら作らず S_FALSE。旗が違えば NULL を書いて、種類が違えば書かずに E_INVALIDARG。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotDevice",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: predicate.none, predicate.type"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11Device3::CreateQuery"
 contract = "受ける種類なら参照 1 の問い合わせで S_OK、他は E_INVALIDARG で NULL。出力先が NULL なら作らず S_FALSE。"
 unsupported = [
@@ -2602,6 +2614,122 @@ verified = ["d3d11use.golden: event, occlusion, timestamp, disjoint, statistics,
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::CSGetConstantBuffers"
+contract = "計算シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSGetConstantBuffers1"
+contract = "計算シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: cs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSGetSamplers"
+contract = "計算シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSGetShaderResources"
+contract = "計算シェーダの口の見え方 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSSetConstantBuffers"
+contract = "計算シェーダの口がそのバッファの全体 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSSetConstantBuffers1"
+contract = "計算シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: cs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSSetSamplers"
+contract = "計算シェーダの口がその標本の状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSSetShaderResources"
+contract = "計算シェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotView",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::ClearDepthStencilView"
 contract = "旗の選んだ深さとステンシルだけが渡した値。0 から 1 の外の深さは、旗がステンシルだけでも何も変えない。"
 unsupported = [
@@ -2664,16 +2792,104 @@ verified = ["d3d11use.golden: region.array, region.part, region.nothing, region.
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::DSGetConstantBuffers"
+contract = "領域シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::DSGetConstantBuffers1"
+contract = "領域シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: ds, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::DSGetSamplers"
+contract = "領域シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::DSGetShaderResources"
 contract = "領域シェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く。"
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11state.golden: stage"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::DSSetConstantBuffers"
+contract = "領域シェーダの口がそのバッファの全体 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::DSSetConstantBuffers1"
+contract = "領域シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: ds, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::DSSetSamplers"
+contract = "領域シェーダの口がその標本の状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
 
 [[api]]
 module = "d3d11"
@@ -2697,7 +2913,7 @@ unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
     "D3d11Case::NotView",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -2720,16 +2936,104 @@ verified = ["d3d11swap.golden: second.flushed"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::GSGetConstantBuffers"
+contract = "形シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::GSGetConstantBuffers1"
+contract = "形シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: gs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::GSGetSamplers"
+contract = "形シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::GSGetShaderResources"
 contract = "形のシェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く。"
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11use.golden: srv.set, srv.while_target, srv.after_target"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::GSSetConstantBuffers"
+contract = "形シェーダの口がそのバッファの全体 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::GSSetConstantBuffers1"
+contract = "形シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: gs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::GSSetSamplers"
+contract = "形シェーダの口がその標本の状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
 
 [[api]]
 module = "d3d11"
@@ -2753,7 +3057,7 @@ unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
     "D3d11Case::NotView",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -2790,6 +3094,13 @@ verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::GetPredication"
+contract = "NULL でない出力先に、条件 (参照を一つ増やす) か NULL と、描かない時の値を書く。"
+unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11slots.golden: predicate.none, predicate.set"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
 unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
@@ -2804,16 +3115,104 @@ verified = ["d3d11device.golden: context.type"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::HSGetConstantBuffers"
+contract = "外殻シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::HSGetConstantBuffers1"
+contract = "外殻シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: hs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::HSGetSamplers"
+contract = "外殻シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::HSGetShaderResources"
 contract = "外殻シェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く。"
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11state.golden: stage"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::HSSetConstantBuffers"
+contract = "外殻シェーダの口がそのバッファの全体 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::HSSetConstantBuffers1"
+contract = "外殻シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: hs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::HSSetSamplers"
+contract = "外殻シェーダの口がその標本の状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
 
 [[api]]
 module = "d3d11"
@@ -2837,7 +3236,7 @@ unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
     "D3d11Case::NotView",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -2846,10 +3245,51 @@ verified = ["d3d11state.golden: stage"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::IAGetIndexBuffer"
+contract = "NULL でない出力先に、番号のバッファ (参照を一つ増やす) か NULL・形・ずれを書く。"
+unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11slots.golden: index, stream.then.index, index.then.stream"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::IAGetInputLayout"
 contract = "結び付けた並びの主な面 (参照を一つ増やす) か NULL を書く。"
 unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11shader.golden: layout, layout.bound"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::IAGetPrimitiveTopology"
+contract = "頂点のつなぎ方を書く。"
+unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11slots.golden: topology.none, topology, topology.huge"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::IAGetVertexBuffers"
+contract = "NULL でない出力先に、口のバッファ (参照を一つずつ増やす) か NULL・歩幅・ずれを書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: vertices.none, vertices.first, vertices.odd, vertices.single, stream.then.vertex, vertex.then.stream"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::IASetIndexBuffer"
+contract = "番号の口がそのバッファ (NULL と、流し出す先のバッファなら空) と、形とずれ。"
+unsupported = [
+    "D3d11Case::BufferBind",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: index, stream.then.index, index.then.stream"]
 
 [[api]]
 module = "d3d11"
@@ -2863,6 +3303,29 @@ unsupported = [
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11shader.golden: layout, layout.bound"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::IASetPrimitiveTopology"
+contract = "頂点のつなぎ方が渡した語 (どの値でも)。"
+unsupported = ["D3d11Case::NotContext", "DxgiCase::NotObject"]
+verified = ["d3d11slots.golden: topology.none, topology, topology.huge"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::IASetVertexBuffers"
+contract = "口がそのバッファ (NULL と、流し出す先のバッファなら空) と、歩幅とずれ。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: vertices.none, vertices.first, vertices.odd, vertices.single, stream.then.vertex, vertex.then.stream"]
 
 [[api]]
 module = "d3d11"
@@ -2951,6 +3414,45 @@ verified = ["d3d11use.golden: targets.none, targets.set, targets.clear, targets.
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::PSGetConstantBuffers"
+contract = "画素シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::PSGetConstantBuffers1"
+contract = "画素シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: ps, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::PSGetSamplers"
+contract = "画素シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::PSGetShader"
 contract = "結び付けた画素シェーダを書く。"
 unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
@@ -2963,11 +3465,60 @@ contract = "画素シェーダの口の見え方 (参照を一つ増やす) か 
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11use.golden: srv.set, srv.while_target, srv.after_target"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::PSSetConstantBuffers"
+contract = "画素シェーダの口がそのバッファの全体 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::PSSetConstantBuffers1"
+contract = "画素シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: ps, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::PSSetSamplers"
+contract = "画素シェーダの口がその標本の状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
 
 [[api]]
 module = "d3d11"
@@ -2991,7 +3542,7 @@ unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
     "D3d11Case::NotView",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -3021,6 +3572,13 @@ verified = ["d3d11use.golden: scissors", "d3d11swap.golden: scissors"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::RSGetState"
+contract = "塗り方の状態 (参照を一つ増やす) か NULL を書く。"
+unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+verified = ["d3d11slots.golden: raster.none"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::RSGetViewports"
 contract = "出力先が NULL なら今の数、他は今の範囲を渡された数だけ (足りない所は 0) 書く。"
 unsupported = [
@@ -3042,6 +3600,19 @@ verified = ["d3d11use.golden: scissors", "d3d11swap.golden: scissors"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::RSSetState"
+contract = "塗り方がその状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: raster.none"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::RSSetViewports"
 contract = "全ての範囲が正しければ渡した並びになり、一つでも誤れば何も変えない。"
 unsupported = [
@@ -3059,6 +3630,48 @@ name = "ID3D11DeviceContext2::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
 unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::SOGetTargets"
+contract = "口のバッファ (参照を一つずつ増やす) か NULL を並べて書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: streams.none, streams.two, streams.one, streams.four, streams.twice, streams.zero, stream.last"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::SOSetTargets"
+contract = "四つの口がその順のバッファで、残りは空。同じバッファの頂点と番号の口は空になり、語も 0 に戻る。同じバッファを二つの口へ渡せば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: streams.none, streams.two, streams.one, streams.four, streams.twice, streams.zero, stream.last"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::SetPredication"
+contract = "条件 (NULL なら空) と、描かない時の値が渡した語。"
+unsupported = [
+    "D3d11Case::NotContext",
+    "D3d11Case::NotQuery",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: predicate.none, predicate.set"]
 
 [[api]]
 module = "d3d11"
@@ -3090,6 +3703,45 @@ verified = ["d3d11use.golden: update, update.part, update.nothing, update.pitch0
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::VSGetConstantBuffers"
+contract = "頂点シェーダの口のバッファ (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::VSGetConstantBuffers1"
+contract = "頂点シェーダの口のバッファ (参照を一つずつ増やす) か NULL と、見せる範囲を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: vs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::VSGetSamplers"
+contract = "頂点シェーダの口の標本の状態 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::VSGetShader"
 contract = "結び付けた頂点シェーダを書く。"
 unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
@@ -3102,11 +3754,60 @@ contract = "頂点シェーダの口の見え方 (参照を一つ増やす) か 
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11use.golden: srv.set, srv.while_target, srv.after_target"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::VSSetConstantBuffers"
+contract = "頂点シェーダの口がそのバッファの全体 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::VSSetConstantBuffers1"
+contract = "頂点シェーダの口がそのバッファと範囲 (NULL なら空)。見せられない範囲が一つでもあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::BufferBind",
+    "D3d11Case::HalfRange",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotResource",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: vs, range.null, range.none, range.whole"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::VSSetSamplers"
+contract = "頂点シェーダの口がその標本の状態 (NULL なら空)。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotState",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11slots.golden: set.first, get.first, count.a, cleared.samplers"]
 
 [[api]]
 module = "d3d11"
@@ -3130,7 +3831,7 @@ unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::NotContext",
     "D3d11Case::NotView",
-    "D3d11Case::ResourceSlots",
+    "D3d11Case::OutsideSlots",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
