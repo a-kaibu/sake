@@ -1932,6 +1932,34 @@ test = "sake::guests gdiptex::the_default_host_matches_windows"
 domain = "絵の大きさと長方形の全 u32"
 
 [[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_edge_crossings"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "両端の位置と行の全ての i8 (Edge::between・crossing)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_trace_centers"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "全ての i32 の位置 (center)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_trace_diamond"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "全ての i32 の差の組 (in_diamond)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_trace_steps"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "16 ビットの全ての位置と終わり、32 ビットの全ての誤差 (Walk::step)"
+
+[[check]]
 apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
 clauses = []
 kani = "gdiplus_covered_samples"
@@ -5106,13 +5134,13 @@ domain = "枠の点で手続きに尋ねるかと既定の当たり。全ての�
 apis = ["user32!wsprintfA", "user32!wsprintfW", "user32!wvsprintfA"]
 clauses = []
 kani = "printf_fill_and_refusal"
-domain = "wsprintfA の幅の詰め方と、整数の書式で測っていない組の決め方 (任意の書式と値)。書式の読み方、引数、数字の文字と Windows との照合は guest/trialmisc.c の縦断試験。"
+domain = "整数の精度と幅に足す文字の数 (任意の 32 ビットの幅と精度、20 桁までの桁の数) と、拒む組。書式の読み方、引数、数字の文字、上限と Windows との照合は guest/printfint.c と guest/printfend.c の縦断試験。"
 
 [[check]]
 apis = ["user32!wsprintfA", "user32!wsprintfW"]
 clauses = []
 kani = "printf_units"
-domain = "文字の単位の ASCII の値と、%c の引数の一単位 (任意の 16 ビットの単位と 32 ビットの引数、二つの文字種)。書式の読み方と Windows との照合は guest/wsprintfw.c と guest/trialmisc.c の縦断試験。"
+domain = "文字の単位の ASCII の値、%c の引数の一単位、大きさごとの整数の読み方と文字種 (任意の 16 ビットの単位と 32 ビットの引数、全ての大きさ、二つの文字種)。書式の読み方と Windows との照合は guest/printfint.c と guest/printfset.c の縦断試験。"
 
 [[check]]
 apis = ["usp10!ScriptRecordDigitSubstitution"]
