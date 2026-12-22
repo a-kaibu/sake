@@ -7493,16 +7493,15 @@ verified = ["seh.golden: raise.returned, raise:, raise.many:, raise.null:, neste
 [[api]]
 module = "kernel32"
 name = "ReadFile"
-contract = "*read を先に 0 にする。無効なハンドルは ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS、同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない。バッファを先に確かめる)。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。"
+contract = "*read を先に 0 にする。無効なハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS、同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない。バッファを先に確かめる)。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。"
 unsupported = [
     "Kernel32Case::OverlappedGiven",
     "Kernel32Case::NoOverlappedNoCountOut",
-    "CoreCase::PseudoHandle",
     "Kernel32Case::ConsoleInput",
     "Kernel32Case::ReadConsoleOutput",
     "Kernel32Case::ConcurrentSyncReadWrite",
 ]
-verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count", "filelock.golden: read.a, read.b.locked, read.b.over, read.b.own, read.b.empty, read.a.over, nobuffer.locked.read, nobuffer.free.read, read.b.unlocked, zero.read.b, edge.read.b.before, edge.read.b.after, edge.read.b.last, end.read.b, end.read.b.past, whole.read.b, close.read.b"]
+verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count", "filelock.golden: read.a, read.b.locked, read.b.over, read.b.own, read.b.empty, read.a.over, nobuffer.locked.read, nobuffer.free.read, read.b.unlocked, zero.read.b, edge.read.b.before, edge.read.b.after, edge.read.b.last, end.read.b, end.read.b.past, whole.read.b, close.read.b", "filepseudo.golden: read, read.zero, read.null"]
 
 [[api]]
 module = "kernel32"
@@ -7611,9 +7610,9 @@ verified = ["curdirw.golden: set.sub, now.sub, set.up, now.up, set.slash, now.sl
 [[api]]
 module = "kernel32"
 name = "SetEndOfFile"
-contract = "ファイルの長さを今の位置にする (縮めるか 0 で伸ばす)。位置は動かさず、成功しても最後のエラーは変えずに TRUE。書けない (読むだけの) ハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で FALSE。"
-unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::ResizeConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ResizeKernelObject", "Kernel32Case::ConcurrentSyncReadWrite"]
-verified = ["setend.golden: shrink, same, grow, read, readonly, closed, bad", "filelock.golden: cut.b, cut.size"]
+contract = "ファイルの長さを今の位置にする (縮めるか 0 で伸ばす)。位置は動かさず、成功しても最後のエラーは変えずに TRUE。書けない (読むだけの) ハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["Kernel32Case::ResizeConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ResizeKernelObject", "Kernel32Case::ConcurrentSyncReadWrite"]
+verified = ["setend.golden: shrink, same, grow, read, readonly, closed, bad", "filelock.golden: cut.b, cut.size", "filepseudo.golden: end"]
 
 [[api]]
 module = "kernel32"
@@ -7872,15 +7871,14 @@ verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc
 [[api]]
 module = "kernel32"
 name = "WriteFile"
-contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない)、読めないバッファはファイルへなら ERROR_INVALID_USER_BUFFER、コンソールへなら ERROR_NOACCESS (錠を先に確かめる)。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。"
+contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル (疑似ハンドルを含む)、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない)、読めないバッファはファイルへなら ERROR_INVALID_USER_BUFFER、コンソールへなら ERROR_NOACCESS (錠を先に確かめる)。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。"
 unsupported = [
     "Kernel32Case::OverlappedGiven",
     "Kernel32Case::NoOverlappedNoCountOut",
-    "CoreCase::PseudoHandle",
     "Kernel32Case::ConsoleInput",
     "Kernel32Case::ConcurrentSyncReadWrite",
 ]
-verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text", "filelock.golden: write.a, write.b.locked, write.b.over, write.b.empty, write.b.free, end.write.b", "writethru.golden: new.wrote, over.wrote, empty.wrote, append.wrote, truncate.wrote"]
+verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text", "filelock.golden: write.a, write.b.locked, write.b.over, write.b.empty, write.b.free, end.write.b", "writethru.golden: new.wrote, over.wrote, empty.wrote, append.wrote, truncate.wrote", "filepseudo.golden: write, write.zero"]
 
 [[api]]
 module = "kernel32"
@@ -9871,9 +9869,9 @@ verified = ["movewin.golden: move, move.again, move.other, rects", "fullwin.gold
 [[api]]
 module = "user32"
 name = "MsgWaitForMultipleObjects"
-contract = "別のスレッドから送られて手続きへまだ渡していないメッセージがあれば、待つ種類に関わらず WAIT_OBJECT_0 + nCount。最後の選び方の無い PeekMessageA の後に入った待つ種類の入力 (投函・入力・期限の来たタイマ) があれば、シグナルの対象より先に WAIT_OBJECT_0 + nCount (MsgWaitForMultipleObjects 自身は印を消さない)。fWaitAll が FALSE なら次にシグナルの対象の最も前の位置。TRUE なら全ての対象がシグナルで新しい入力もあるときだけ WAIT_OBJECT_0。期限が来れば WAIT_TIMEOUT。無いハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。"
-unsupported = ["User32Case::UnmeasuredWakeMask", "User32Case::TooManyWaitObjects", "User32Case::UnreadableWaitHandles", "User32Case::MsgWaitMutex", "User32Case::MsgWaitSection", "User32Case::DuplicateWaitObject", "User32Case::WaitAllWithoutObjects", "User32Case::WaitAllBlocking", "User32Case::PaintWake", "User32Case::UnmeasuredWakeAfterFilteredRetrieve"]
-verified = ["msgwait.golden: empty.0, empty.10, post.new, post.again, post.keyonly, post.peeked, post.drained, event.both, event.message, event.none, event.only, all.signal, all.both, all.message, sent.first, sent.again, sent.postonly, sent.peek, sent.exit, timer.fire, ff.empty, ff.post, ff.peeked, ff.timer, null.one"]
+contract = "別のスレッドから送られて手続きへまだ渡していないメッセージがあれば、待つ種類に関わらず WAIT_OBJECT_0 + nCount。最後の選び方の無い PeekMessageA の後に入った待つ種類の入力 (投函・入力・期限の来たタイマ) があれば、シグナルの対象より先に WAIT_OBJECT_0 + nCount (MsgWaitForMultipleObjects 自身は印を消さない)。fWaitAll が FALSE なら次にシグナルの対象の最も前の位置。TRUE なら全ての対象がシグナルで新しい入力もあるときだけ WAIT_OBJECT_0 (どちらが先に揃っても良く、対象が無ければ入力だけを待つ)。期限が来れば WAIT_TIMEOUT。無いハンドルは ERROR_INVALID_HANDLE で WAIT_FAILED。他は最後のエラーを変えない。"
+unsupported = ["User32Case::UnmeasuredWakeMask", "User32Case::TooManyWaitObjects", "User32Case::UnreadableWaitHandles", "User32Case::MsgWaitMutex", "User32Case::MsgWaitSection", "User32Case::DuplicateWaitObject", "User32Case::PaintWake", "User32Case::UnmeasuredWakeAfterFilteredRetrieve"]
+verified = ["msgwait.golden: empty.0, empty.10, post.new, post.again, post.keyonly, post.peeked, post.drained, event.both, event.message, event.none, event.only, all.signal, all.both, all.message, sent.first, sent.again, sent.postonly, sent.peek, sent.exit, timer.fire, ff.empty, ff.post, ff.peeked, ff.timer, null.one", "msgwaitall.golden: now.none.quiet, now.none.post, now.none.again, block.signal, block.signal.again, block.post, block.signal.post, block.post.signal, block.timer, thread.exit, thread.over, late.input, late.signal, late.signal.kept, taken.wait, taken.left, two.one, two.one.kept, two.both, two.both.left, sent.all, sent.any, any.quiet, any.post, any.peeked, any.signal, any.timer"]
 
 [[api]]
 module = "user32"
@@ -10228,7 +10226,7 @@ verified = ["showcursor.golden: hide, hide.again, show, show.again, show.more, h
 [[api]]
 module = "user32"
 name = "ShowWindow"
-contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。見えない親の中のコントロールは WM_SHOWWINDOW だけを送って見えるかの印を替え、前の印 (0x18 か 0) を返す。見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。メニューの行の無い大きさ 0 の枠つきのポップアップへの SW_SHOW も同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。 もう活性の、メニューの行のある隠れたポップアップへの SW_SHOW は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847。前面なら 0x50001847)、WM_UAHINITMENU の順に送って 0。"
+contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW (後のウィンドウへの SW_SHOWNORMAL も同じ) は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW と、WM_SIZE と WM_MOVE を送ったメニューの行の無い見えるウィンドウへの SW_SHOWNORMAL は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。見えない親の中のコントロールは WM_SHOWWINDOW だけを送って見えるかの印を替え、前の印 (0x18 か 0) を返す。見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。メニューの行の無い大きさ 0 の枠つきのポップアップへの SW_SHOW も同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。 もう活性の、メニューの行のある隠れたポップアップへの SW_SHOW は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847。前面なら 0x50001847)、WM_UAHINITMENU の順に送って 0。"
 unsupported = [
     "User32Case::ClippedChildren",
     "User32Case::MissingWindow",
@@ -10254,7 +10252,7 @@ unsupported = [
     "User32Case::RestoreHiddenFramed",
     "User32Case::RestoreOtherFramed",
 ]
-verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible", "bootdlg.golden: show, shown", "createvis.golden: show.call, show", "showrestore.golden: restore.call, restore, state, rects", "showagain.golden: restore.call, restore, show.call, show, state, rects", "childdlg.golden: show result, show.again result", "ownedform.golden: show result", "showmoved.golden: show, show.again", "swpmenu.golden: show", "editchild.golden: hide"]
+verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible", "bootdlg.golden: show, shown", "createvis.golden: show.call, show", "showrestore.golden: restore.call, restore, state, rects", "showagain.golden: restore.call, restore, show.call, show, state, rects", "childdlg.golden: show result, show.again result", "ownedform.golden: show result", "showmoved.golden: show, show.again", "swpmenu.golden: show", "editchild.golden: hide", "shownormal.golden: show, show.again"]
 
 [[api]]
 module = "user32"

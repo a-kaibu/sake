@@ -3315,3 +3315,27 @@ name = "screenhd"
 about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "shownormal"
+about = "作ったままの隠れた枠つきのウィンドウを SW_SHOWNORMAL で見せる縦断シナリオのゲスト (`guest/shownormal.c`、体験版 2037)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "filepseudo"
+about = "疑似ハンドルと NULL を渡した ReadFile・WriteFile・SetEndOfFile のゲスト (`guest/filepseudo.c`、体験版 2037)。"
+golden = true
+
+[[guest]]
+name = "msgwaitall"
+about = "全てを待つ MsgWaitForMultipleObjects のゲスト (`guest/msgwaitall.c`、体験版 2037 の音のスレッドの待ち): 対象と入力の揃う順、期限切れで残る自動のイベント、二つの対象、待つ種類 0x4BF を確かめる。"
+golden = true
+
+[[guest]]
+name = "exportsdi"
+about = "dinput8.dll が export する名前を全て書くゲスト (`guest/exportsdi.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252

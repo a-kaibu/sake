@@ -739,6 +739,7 @@ sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
 sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::exports every_table_function_is_exported_by_windows
+sake::exportsdi only_dinput8_is_listed_with_its_declared_names
 sake::exportsux only_uxtheme_is_listed_with_its_declared_names
 sake::exportsvfw only_msvfw32_is_listed_with_its_declared_names
 sake::fake_host fake_host::the_fake_host_follows_the_model
@@ -1187,6 +1188,8 @@ sake::guests filemap2::any_working_host_matches_windows
 sake::guests filemap2::the_default_host_matches_windows
 sake::guests filemap::any_working_host_matches_windows
 sake::guests filemap::the_default_host_matches_windows
+sake::guests filepseudo::any_working_host_matches_windows
+sake::guests filepseudo::the_default_host_matches_windows
 sake::guests filesec::any_working_host_matches_windows
 sake::guests filesec::the_default_host_matches_windows
 sake::guests fileshare::any_working_host_matches_windows
@@ -1513,6 +1516,8 @@ sake::guests msgunassigned::any_working_host_matches_windows
 sake::guests msgunassigned::the_default_host_matches_windows
 sake::guests msgwait::any_working_host_matches_windows
 sake::guests msgwait::the_default_host_matches_windows
+sake::guests msgwaitall::any_working_host_matches_windows
+sake::guests msgwaitall::the_default_host_matches_windows
 sake::guests muldiv::any_working_host_matches_windows
 sake::guests muldiv::the_default_host_matches_windows
 sake::guests mutex::any_working_host_matches_windows
@@ -1716,6 +1721,8 @@ sake::guests showframed::any_working_host_matches_windows
 sake::guests showframed::the_default_host_matches_windows
 sake::guests showmoved::any_working_host_matches_windows
 sake::guests showmoved::the_default_host_matches_windows
+sake::guests shownormal::any_working_host_matches_windows
+sake::guests shownormal::the_default_host_matches_windows
 sake::guests showplain::any_working_host_matches_windows
 sake::guests showplain::the_default_host_matches_windows
 sake::guests showpoparea::any_working_host_matches_windows

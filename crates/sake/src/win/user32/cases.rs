@@ -491,8 +491,6 @@ cases! {
         VisibleOrFrameless = "見えるか枠の無いウィンドウ",
         VisibleUnderOtherForeground = "他のアプリが前面でないか活性のウィンドウがあるときに WS_VISIBLE で作るウィンドウ",
         VisibleWindow = "見えるウィンドウ",
-        WaitAllBlocking = "待ちの要る全てを待つ MsgWaitForMultipleObjects",
-        WaitAllWithoutObjects = "対象の無い全てを待つ待ち",
         WheelOver16Bits = "16 ビットを超えるホイールの量",
         WhileCaptured = "マウスを捕まえたウィンドウのあるとき",
         WideClass = "W で登録したクラス",

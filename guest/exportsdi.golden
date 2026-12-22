@@ -1,0 +1,9 @@
+exportsdi: start
+dinput8.dll functions=0x00000006 names=0x00000006
+ DirectInput8Create
+ DllCanUnloadNow
+ DllGetClassObject
+ DllRegisterServer
+ DllUnregisterServer
+ GetdfDIJoystick
+exportsdi: end
