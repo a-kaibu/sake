@@ -248,6 +248,13 @@ pub enum Effect {
         /// 新しい拡張様式。
         value: u32,
     },
+    /// WS_DISABLED を替える (WM_CANCELMODE と WM_ENABLE の間)。
+    Disabled {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 止めるか。
+        disabled: bool,
+    },
 }
 
 /// 列の段。
@@ -291,6 +298,8 @@ pub enum Done {
     BeginPaint(super::paint::Painting),
     /// メニューの行を並べ、WM_NCCALCSIZE の長方形を書く。
     MenuBar(super::menu::Placing),
+    /// 持ち主を止め終えたダイアログ ([`super::User::openings`] の最後) を作る。
+    OpenDialog,
     /// GetMenuItemRect の忘れた行を並べ直し、長方形を書く。
     MenuRect(super::menu::rect::Relaying),
 }
@@ -676,7 +685,7 @@ fn drop_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
 ///
 /// # 契約
 /// - 拒む: 続きを処理できなければ `End`
-/// - 後: 列の続き (値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く、メニューの行を並べる) の答え
+/// - 後: 列の続き (値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く、メニューの行を並べる、ダイアログを作る) の答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 続きの途中で止まる
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<Reply, End> {
@@ -686,6 +695,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::Destroy { hwnd, done } => super::destroy::destroy_hidden(ctx, hwnd, done),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
+        Done::OpenDialog => super::dialog::owner::open(ctx, thread),
         Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),
     }
 }
