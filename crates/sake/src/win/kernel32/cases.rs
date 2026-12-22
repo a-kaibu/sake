@@ -172,7 +172,7 @@ cases! {
         RefusedSpecForExistingName = "同じ名前の写像があるときの、拒む保護の指定か大きさ 0",
         InheritedMapping = "継承する写像のハンドル",
         DuplicateOtherProcess = "疑似ハンドルでないプロセスのハンドルを渡す DuplicateHandle と、写す先のプロセスの無い写し",
-        DuplicateUnmeasuredKind = "コンソール・待機可能タイマ・写像・レジストリのキーのハンドルを写すこと",
+        DuplicateUnmeasuredKind = "待機可能タイマ・写像・レジストリのキーのハンドルを写すこと",
         EmptyMappingName = "OpenFileMappingA の空の名前",
         MapViewOfOtherHandle = "写像でないハンドルの見え方",
         UnmeasuredViewAccess = "測っていない見え方のアクセスか、写像の権限とハンドルの権利との組",

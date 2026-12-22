@@ -93,8 +93,8 @@ fn source_object(ctx: &Ctx<'_, '_, Kernel32>, source: u32) -> Result<Option<Obje
 /// `object` を指す新しいハンドル。
 ///
 /// # 契約
-/// - 拒む: コンソール・レジストリのキー・待機可能タイマ・写像・プロセスの一覧の写しは `api` の `Unsupported`、ハンドルが尽きれば `Limit`
-/// - 後: 同じものを指す新しいハンドルで、指すもののハンドルの数を一つ増やす。kome の資源が尽きれば `None` @test(sake::guests dupself::the_default_host_matches_windows)
+/// - 拒む: レジストリのキー・待機可能タイマ・写像・プロセスの一覧の写しは `api` の `Unsupported`、ハンドルが尽きれば `Limit`
+/// - 後: 同じものを指す新しいハンドルで、指すもののハンドルの数を一つ増やす。kome の資源が尽きれば `None` @test(sake::guests dupself::the_default_host_matches_windows) @test(sake::guests dupstd::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ハンドルを入れた後で数えられなければ止まる
 fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -> Result<Option<Handle>, End> {
@@ -113,8 +113,8 @@ fn another(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, object: Object) -
             ctx.parts().1.files.duplicated(key);
             Ok(Some(handle))
         }
-        Object::Process(_) => plain(ctx).map(Some),
-        Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Key(..) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Desktop | Object::Station => Err(unsupported(api, Kernel32Case::DuplicateUnmeasuredKind)),
+        Object::Process(_) | Object::ConsoleInput | Object::ConsoleOutput(_) => plain(ctx).map(Some),
+        Object::Key(..) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Desktop | Object::Station => Err(unsupported(api, Kernel32Case::DuplicateUnmeasuredKind)),
     }
 }
 

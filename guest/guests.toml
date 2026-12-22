@@ -3316,3 +3316,8 @@ golden = true
 name = "loadpairs"
 about = "DLL の二つの組を順に名前で読み込んだ後の最後のエラーのゲスト (`guest/loadpairs.c`、体験版 35b2)。"
 golden = true
+
+[[guest]]
+name = "dupstd"
+about = "標準のハンドルを写して元を閉じるゲスト (`guest/dupstd.c`、体験版 35b2 の C の実行時)。"
+golden = true

@@ -1091,6 +1091,8 @@ sake::guests dsprimary::any_working_host_matches_windows
 sake::guests dsprimary::the_default_host_matches_windows
 sake::guests dupself::any_working_host_matches_windows
 sake::guests dupself::the_default_host_matches_windows
+sake::guests dupstd::any_working_host_matches_windows
+sake::guests dupstd::the_default_host_matches_windows
 sake::guests dxgifirst::any_working_host_matches_windows
 sake::guests dxgifirst::the_default_host_matches_windows
 sake::guests dynamic::any_working_host_matches_windows
