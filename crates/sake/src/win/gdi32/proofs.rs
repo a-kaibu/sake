@@ -237,31 +237,10 @@ fn gdi_colorref_kinds() {
     assert!(color.word() == word);
     let index = word & 0xFFFF;
     match color.kind() {
-        Ok(Kind::Table(got)) => assert!(word >> 16 == 0x10FF && u32::from(got) == index),
-        Ok(Kind::Palette(got)) => assert!(matches!(word >> 24, 1 | 3) && u32::from(got) == index),
-        Ok(Kind::Rgb(rgb)) => assert!(word >> 24 & 1 == 0 && word >> 16 != 0x10FF && ColorRef::of(rgb).word() == word & 0x00FF_FFFF),
-        Err(_) => assert!(word >> 24 & 1 == 1 && !matches!(word >> 24, 1 | 3)),
+        Kind::Table(got, rgb) => assert!(word & 0x11FF_0000 == 0x10FF_0000 && u32::from(got) == index && rgb.colorref() == word & 0x00FF_FFFF),
+        Kind::Palette(got) => assert!(word >> 24 & 1 == 1 && u32::from(got) == index),
+        Kind::Rgb(rgb) => assert!(word >> 24 & 1 == 0 && word & 0x10FF_0000 != 0x10FF_0000 && ColorRef::of(rgb).word() == word & 0x00FF_FFFF),
     }
-}
-
-/// 上から下の DIB の見出しは、高さの符号だけを替えて真、他はそのままで偽。符号を替えられない高さと、高さに届かない見出しは拒む。長さ 13 までの全てのバイト列。
-#[kani::proof]
-#[kani::unwind(15)]
-fn gdi_upright_header() {
-    let before: [u8; 13] = kani::any();
-    let len: usize = kani::any();
-    kani::assume(len <= before.len());
-    let answer = super::device::create::upright(before[..len].to_vec());
-    let height = i32::from_le_bytes([before[8], before[9], before[10], before[11]]);
-    let refused = len < 12 || height == i32::MIN;
-    let Some((head, top_down)) = answer else {
-        assert!(refused);
-        return;
-    };
-    assert!(!refused && top_down == (height < 0) && head.len() == len);
-    let mut want = before;
-    want[8..12].copy_from_slice(&height.wrapping_abs().to_le_bytes());
-    assert!(top_down && head[..] == want[..len] || !top_down && head[..] == before[..len]);
 }
 
 /// 任意の始まりと数と色表の長さで、色表の中に収まる範囲だけを答えること。
@@ -291,7 +270,7 @@ fn gdi_region_remove() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_handle_families() {
-    use super::{FIRST_HANDLE, family::{Family, HANDLE_STEP}};
+    use super::{FIRST_HANDLE, family::{Family, HANDLE_STEP, Handles}};
     let any = || match kani::any::<u8>() % 6 {
         0 => Family::Dc,
         1 => Family::Bitmap,
@@ -305,6 +284,10 @@ fn gdi_handle_families() {
     let handle = |at: u16, family: Family| super::Hgdi(FIRST_HANDLE + u32::from(at) * HANDLE_STEP + family.bits());
     assert_eq!(Family::from_handle(handle(first, left)), Some(left));
     assert_eq!(handle(first, left) == handle(second, right), first == second && left == right);
+    assert_eq!(Handles::FIRST.coming(left), Some(handle(0, left)));
+    let after = Handles::FIRST.advanced().unwrap();
+    assert_eq!(after.coming(right), Some(handle(1, right)));
+    assert!(after.covers(handle(0, left)) && !after.covers(handle(1, right)));
     let word: u32 = kani::any();
     if let Some(family) = Family::from_handle(super::Hgdi(word)) {
         assert_eq!(word % HANDLE_STEP, family.bits());
@@ -341,39 +324,6 @@ fn gdi_look_edges_do_not_overlap() {
     let inside = x >= left && x < right && y >= top && y < bottom;
     let border = inside && (x == left || x == right - 1 || y == top || y == bottom - 1);
     assert_eq!(holding, u32::from(border));
-}
-
-/// GdiAlphaBlend の画素: 任意の転送元・転送先・定数で、定数だけの混ぜ方は重みつきの和の最も近い整数、AC_SRC_ALPHA は縮めたアルファが
-/// 0 なら書かない (実機 guest/gditrans.golden の規則を 32 ビットの式で書く)。
-#[kani::proof]
-#[kani::unwind(5)]
-fn gdi_blended_pixel() {
-    use super::blend::{Alpha, blended};
-    let (source, dest): (u8, u8) = kani::any();
-    let (alpha, constant): (u8, u8) = kani::any();
-    let near = |sum: u32| (sum + 127) / 255;
-    let (s, d, a, c) = (u32::from(source), u32::from(dest), u32::from(alpha), u32::from(constant));
-    let flat = blended([source, 0, 255, alpha], [dest; 4], constant, Alpha::Constant);
-    assert_eq!(flat.map(|pixel| u32::from(pixel[0])), Some(near(s * c + d * (255 - c))));
-    let shrunk = near(a * c);
-    let mixed = blended([source, 0, 255, alpha], [dest; 4], constant, Alpha::PerPixel);
-    assert_eq!(mixed.is_none(), shrunk == 0);
-    if let Some(pixel) = mixed {
-        let rest = near(d * (255 - shrunk));
-        assert_eq!(u32::from(pixel[0]), (near(s * c) + rest) % 256);
-        assert_eq!(u32::from(pixel[3]), (shrunk + rest) % 256);
-    }
-}
-
-/// GdiTransparentBlt のキー: 任意の画素 (青・緑・赤) と COLORREF で、COLORREF の下の 24 ビット (赤が下) が一致するときだけ写さない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_transparent_key() {
-    let pixel: [u8; 3] = kani::any();
-    let key: u32 = kani::any();
-    let [blue, green, red] = pixel;
-    let colour = u32::from(blue) << 16 | u32::from(green) << 8 | u32::from(red);
-    assert_eq!(super::blend::is_key(pixel, key), colour == key & 0xFF_FFFF);
 }
 
 /// GetTextExtentExPointA の収まる文字の数: 任意の 3 つの累積の幅と最大の幅で、答えの前は全て収まり、答えの所は収まらない。負の最大の幅は 0。

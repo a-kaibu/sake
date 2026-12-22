@@ -292,15 +292,17 @@ apis = [
     "d3d11!ID3D11Device3::CreateComputeShader", "d3d11!ID3D11Device3::CreateDomainShader", "d3d11!ID3D11Device3::CreateGeometryShader",
     "d3d11!ID3D11Device3::CreateHullShader", "d3d11!ID3D11Device3::CreateInputLayout", "d3d11!ID3D11Device3::CreatePixelShader",
     "d3d11!ID3D11Device3::CreatePredicate", "d3d11!ID3D11Device3::CreateVertexShader", "d3d11!ID3D11Device3::QueryInterface",
-    "d3d11!ID3D11DeviceContext2::CSGetSamplers", "d3d11!ID3D11DeviceContext2::CSGetShaderResources", "d3d11!ID3D11DeviceContext2::CSSetSamplers",
-    "d3d11!ID3D11DeviceContext2::CSSetShaderResources", "d3d11!ID3D11DeviceContext2::DSGetSamplers", "d3d11!ID3D11DeviceContext2::DSSetSamplers",
-    "d3d11!ID3D11DeviceContext2::DSSetShader", "d3d11!ID3D11DeviceContext2::GSGetSamplers", "d3d11!ID3D11DeviceContext2::GSSetSamplers",
-    "d3d11!ID3D11DeviceContext2::GSSetShader", "d3d11!ID3D11DeviceContext2::GetDevice", "d3d11!ID3D11DeviceContext2::GetPredication",
-    "d3d11!ID3D11DeviceContext2::HSGetSamplers", "d3d11!ID3D11DeviceContext2::HSSetSamplers", "d3d11!ID3D11DeviceContext2::HSSetShader",
-    "d3d11!ID3D11DeviceContext2::IAGetIndexBuffer", "d3d11!ID3D11DeviceContext2::IAGetInputLayout",
-    "d3d11!ID3D11DeviceContext2::IAGetPrimitiveTopology", "d3d11!ID3D11DeviceContext2::IAGetVertexBuffers",
-    "d3d11!ID3D11DeviceContext2::IASetIndexBuffer", "d3d11!ID3D11DeviceContext2::IASetInputLayout",
+    "d3d11!ID3D11DeviceContext2::CSGetSamplers", "d3d11!ID3D11DeviceContext2::CSGetShaderResources",
+    "d3d11!ID3D11DeviceContext2::CSGetUnorderedAccessViews", "d3d11!ID3D11DeviceContext2::CSSetSamplers",
+    "d3d11!ID3D11DeviceContext2::CSSetShaderResources", "d3d11!ID3D11DeviceContext2::CSSetUnorderedAccessViews",
+    "d3d11!ID3D11DeviceContext2::DSGetSamplers", "d3d11!ID3D11DeviceContext2::DSSetSamplers", "d3d11!ID3D11DeviceContext2::DSSetShader",
+    "d3d11!ID3D11DeviceContext2::GSGetSamplers", "d3d11!ID3D11DeviceContext2::GSSetSamplers", "d3d11!ID3D11DeviceContext2::GSSetShader",
+    "d3d11!ID3D11DeviceContext2::GetDevice", "d3d11!ID3D11DeviceContext2::GetPredication", "d3d11!ID3D11DeviceContext2::HSGetSamplers",
+    "d3d11!ID3D11DeviceContext2::HSSetSamplers", "d3d11!ID3D11DeviceContext2::HSSetShader", "d3d11!ID3D11DeviceContext2::IAGetIndexBuffer",
+    "d3d11!ID3D11DeviceContext2::IAGetInputLayout", "d3d11!ID3D11DeviceContext2::IAGetPrimitiveTopology",
+    "d3d11!ID3D11DeviceContext2::IAGetVertexBuffers", "d3d11!ID3D11DeviceContext2::IASetIndexBuffer", "d3d11!ID3D11DeviceContext2::IASetInputLayout",
     "d3d11!ID3D11DeviceContext2::IASetPrimitiveTopology", "d3d11!ID3D11DeviceContext2::IASetVertexBuffers",
+    "d3d11!ID3D11DeviceContext2::OMGetRenderTargetsAndUnorderedAccessViews", "d3d11!ID3D11DeviceContext2::OMSetRenderTargetsAndUnorderedAccessViews",
     "d3d11!ID3D11DeviceContext2::PSGetSamplers", "d3d11!ID3D11DeviceContext2::PSGetShader", "d3d11!ID3D11DeviceContext2::PSSetSamplers",
     "d3d11!ID3D11DeviceContext2::PSSetShader", "d3d11!ID3D11DeviceContext2::QueryInterface", "d3d11!ID3D11DeviceContext2::RSGetState",
     "d3d11!ID3D11DeviceContext2::RSSetState", "d3d11!ID3D11DeviceContext2::SOGetTargets", "d3d11!ID3D11DeviceContext2::SOSetTargets",
@@ -1293,11 +1295,338 @@ domain = "説明の 12 語の全ての値"
 
 [[check]]
 apis = [
+    "gdi32!AnimatePalette",
+]
+clauses = []
+kani = "gdi_palette_animated"
+domain = "任意の 4 項目・始まり・2 つの色。ゲストのメモリを除く"
+
+[[check]]
+apis = [
+    "gdi32!BitBlt", "gdi32!StretchBlt",
+]
+clauses = []
+kani = "gdi_mixed_pixel"
+domain = "白黒と色の間の画素: 任意の 32 ビットの値と二つの色"
+
+[[check]]
+apis = [
+    "gdi32!CreateBitmap", "gdi32!CreateBitmapIndirect",
+]
+clauses = []
+kani = "gdi_bitmap_format"
+domain = "CreateBitmap の形式: 任意の 32 ビットの planes とビット数"
+
+[[check]]
+apis = [
+    "gdi32!CreateBitmap", "gdi32!CreateBitmapIndirect", "gdi32!CreateCompatibleBitmap", "gdi32!CreateDIBitmap", "gdi32!CreateDiscardableBitmap",
+]
+clauses = []
+kani = "gdi_bitmap_size"
+domain = "ビットマップの大きさの読み方: 任意の 32 ビットの幅と高さ"
+
+[[check]]
+apis = [
+    "gdi32!CreateBitmapIndirect",
+]
+clauses = []
+kani = "gdi_bitmap_stride"
+domain = "BITMAP の行の幅: 任意の行の幅と幅、32 以下のビット数"
+
+[[check]]
+apis = [
+    "gdi32!CreateColorSpaceA", "gdi32!CreateColorSpaceW",
+]
+clauses = []
+kani = "gdi_color_space_head"
+domain = "LOGCOLORSPACE の見出し: 任意の 17 語と二つの大きさ"
+
+[[check]]
+apis = [
+    "gdi32!CreateDCA", "gdi32!CreateDCW", "gdi32!CreateICA", "gdi32!CreateICW",
+]
+clauses = []
+kani = "gdi_display_opened"
+domain = "DC を作る関数の答え: ドライバーと装置の名前の種類の全ての組"
+
+[[check]]
+apis = [
+    "gdi32!CreateDIBPatternBrush", "gdi32!CreateDIBPatternBrushPt", "gdi32!CreatePatternBrush", "gdi32!PatBlt",
+]
+clauses = []
+kani = "gdi_tile_lead"
+domain = "模様の行の始まり: 任意の 8 ビットの座標と原点、255 以下の幅、4 以下のバイト数、二つの読み方"
+
+[[check]]
+apis = [
+    "gdi32!CreateDIBPatternBrush", "gdi32!CreateDIBPatternBrushPt", "gdi32!CreatePatternBrush", "gdi32!PatBlt",
+]
+clauses = []
+kani = "gdi_tile_pixel"
+domain = "模様の画素: 任意の 24 ビットの三画素の行と、255 までのバイトの位置"
+
+[[check]]
+apis = [
+    "gdi32!CreateDIBPatternBrush", "gdi32!CreateDIBPatternBrushPt", "gdi32!CreatePatternBrush", "gdi32!PatBlt",
+]
+clauses = []
+kani = "gdi_tile_wrap"
+domain = "模様の中の位置: 任意の 16 ビットの座標と原点、255 以下の大きさ"
+
+[[check]]
+apis = [
+    "gdi32!CreateDIBitmap",
+]
+clauses = []
+kani = "gdi_mono_white"
+domain = "白になる番号: 三つの任意の色"
+
+[[check]]
+apis = [
+    "gdi32!CreateEllipticRgn", "gdi32!CreateRoundRectRgn",
+]
+clauses = []
+kani = "gdi_extent_ends"
+domain = "図形の箱の端: 二つの箱の種類と、任意の 32 ビットの左右の端"
+
+[[check]]
+apis = [
+    "gdi32!CreateRectRgn", "gdi32!CreateRectRgnIndirect", "gdi32!FillRgn",
+]
+clauses = ["GDI.RGN.RECT"]
+kani = "gdi_rect_membership"
+
+[[check]]
+apis = [
+    "gdi32!DeleteColorSpace", "gdi32!DeleteObject",
+]
+clauses = []
+kani = "gdi_deletion"
+domain = "オブジェクトの種類と、選ばれているかの全ての組の答え。表の書き換えと DIB のメモリの解放を除く"
+
+[[check]]
+apis = [
+    "gdi32!GdiAlphaBlend", "gdi32!GdiTransparentBlt", "msimg32!AlphaBlend", "msimg32!TransparentBlt",
+]
+clauses = []
+kani = "gdi_blend_nearest"
+domain = "伸縮の番号: 255 までの任意の大きさの組と、その中の全ての番号"
+
+[[check]]
+apis = [
+    "gdi32!GdiAlphaBlend", "gdi32!GdiTransparentBlt", "msimg32!AlphaBlend", "msimg32!TransparentBlt",
+]
+clauses = []
+kani = "gdi_blend_sizes"
+domain = "アルファの転送の大きさの読み方: 任意の 32 ビットの四つの大きさ"
+
+[[check]]
+apis = [
+    "gdi32!GdiAlphaBlend", "msimg32!AlphaBlend",
+]
+clauses = []
+kani = "gdi_blend_channels"
+domain = "アルファの一つのチャンネル: 全ての 8 ビットの転送元・転送先・定数"
+
+[[check]]
+apis = [
+    "gdi32!GdiAlphaBlend", "msimg32!AlphaBlend",
+]
+clauses = []
+kani = "gdi_blend_pixel"
+domain = "画素ごとのアルファ: 任意の転送元と転送先の 4 バイト"
+
+[[check]]
+apis = [
+    "gdi32!GdiGetBatchLimit", "gdi32!GdiSetBatchLimit",
+]
+clauses = []
+kani = "gdi_batch_step"
+domain = "GdiSetBatchLimit: 1 から 20 の任意の今の数と、任意の 32 ビットの引数"
+
+[[check]]
+apis = [
+    "gdi32!GdiGradientFill", "msimg32!GradientFill",
+]
+clauses = []
+kani = "gdi_gradient_channel"
+domain = "グラデーションの一つの色: 任意の 16 ビットの二つの色と、255 までの長さの全ての位置"
+
+[[check]]
+apis = [
+    "gdi32!GdiTransparentBlt", "gdi32!SetPixelV", "msimg32!TransparentBlt",
+]
+clauses = []
+kani = "gdi_colorref_drawn"
+domain = "DC のブラシとペンの色: 任意の 32 ビットの COLORREF と二つの項目のパレット"
+
+[[check]]
+apis = [
+    "gdi32!GetBitmapDimensionEx", "gdi32!SetBitmapDimensionEx",
+]
+clauses = []
+kani = "gdi_bitmap_dimension"
+domain = "覚え書きの大きさの答え: 覚えた任意の大きさと、覚えていないとき。表とゲストのメモリを除く"
+
+[[check]]
+apis = [
+    "gdi32!GetColorSpace", "gdi32!GetDCBrushColor", "gdi32!GetDCPenColor", "gdi32!GetLayout", "gdi32!SetColorSpace", "gdi32!SetDCBrushColor", "gdi32!SetDCPenColor", "gdi32!SetLayout",
+]
+clauses = []
+kani = "gdi_kept_attributes"
+domain = "DC の覚えるだけの属性 4 つ: 任意の値と、置く属性と読む属性の全ての組"
+
+[[check]]
+apis = [
+    "gdi32!GetDCOrgEx",
+]
+clauses = []
+kani = "gdi_surface_origin"
+domain = "DC の描く先の三つの種類と任意のハンドル。ウィンドウの原点を除く"
+
+[[check]]
+apis = [
+    "gdi32!GetDIBits", "gdi32!SetDIBits",
+]
+clauses = []
+kani = "gdi_dibits_rows"
+domain = "写す行の数と始めの行。全ての高さ・始めの走査線・行の数。画素の変換を除く"
+
+[[check]]
+apis = [
     "gdi32!GetFontLanguageInfo", "usp10!ScriptGetFontProperties",
 ]
 clauses = []
 kani = "gdi_measured_font_row"
 domain = "選んだ論理フォントと測ったフォントの照合"
+
+[[check]]
+apis = [
+    "gdi32!GetLogColorSpaceA", "gdi32!GetLogColorSpaceW",
+]
+clauses = []
+kani = "gdi_color_space_told"
+domain = "LOGCOLORSPACE の見出し: 受けた任意の 17 語と、作るときと読むときの A・W の全ての組。名前を除く"
+
+[[check]]
+apis = [
+    "gdi32!GetNearestColor", "gdi32!GetNearestPaletteIndex",
+]
+clauses = []
+kani = "gdi_colorref_kinds"
+domain = "COLORREF の種類: 任意の 32 ビットの値"
+
+[[check]]
+apis = [
+    "gdi32!GetNearestPaletteIndex",
+]
+clauses = []
+kani = "gdi_nearest_entry"
+domain = "最も近い項目: 三つの任意の項目と任意の色"
+
+[[check]]
+apis = [
+    "gdi32!GetSystemPaletteEntries",
+]
+clauses = []
+kani = "gdi_system_palette"
+domain = "装置のパレット: 任意の 32 ビットの番号"
+
+[[check]]
+apis = [
+    "gdi32!GetSystemPaletteUse", "gdi32!SetSystemPaletteUse",
+]
+clauses = []
+kani = "gdi_no_system_palette"
+domain = "装置のパレットの有無: 全ての画面の RASTERCAPS"
+
+[[check]]
+apis = [
+    "gdi32!PatBlt",
+]
+clauses = []
+kani = "gdi_tile_readings"
+domain = "模様の読み方: 任意の 32 ビットの ROP2 の形と、同じ混ぜ方の三項の ROP の番号"
+
+[[check]]
+apis = [
+    "gdi32!PolyPolyline",
+]
+clauses = []
+kani = "gdi_point_counts"
+domain = "折れ線ごとの点の数: 任意の 3 つの数。線の描画を除く"
+
+[[check]]
+apis = [
+    "gdi32!ResizePalette",
+]
+clauses = []
+kani = "gdi_palette_resized"
+domain = "任意の 2 項目から、断る任意の数と、1・2・4 項目への変更"
+
+[[check]]
+apis = [
+    "gdi32!SetBrushOrgEx",
+]
+clauses = []
+kani = "gdi_brush_origin"
+domain = "作ったときからの任意の二つの操作の後で、SetBrushOrgEx・ビットマップの選び替え・RestoreDC の後の GetBrushOrgEx の答えと模様を並べる原点が、測った規則どおりになる"
+
+[[check]]
+apis = [
+    "gdi32!SetColorSpace",
+]
+clauses = []
+kani = "gdi_color_space_selected"
+domain = "SetColorSpace の最後のエラー: 三つの真偽の全ての組"
+
+[[check]]
+apis = [
+    "gdi32!SetICMMode",
+]
+clauses = []
+kani = "gdi_color_transform"
+domain = "色の変換の作り方: 任意の種類と意図と 12 語"
+
+[[check]]
+apis = [
+    "gdi32!SetICMMode",
+]
+clauses = []
+kani = "gdi_icm_step"
+domain = "SetICMMode: 三つの状態、DC の様子の全て、任意の 32 ビットの形"
+
+[[check]]
+apis = [
+    "gdi32!SetICMMode", "gdi32!SetLayout",
+]
+clauses = []
+kani = "gdi_undrawable"
+domain = "描画を止める設定: 任意の 32 ビットの向き・色の管理・色空間"
+
+[[check]]
+apis = [
+    "gdi32!TranslateCharsetInfo",
+]
+clauses = []
+kani = "gdi_charset_keys"
+domain = "文字セットの組の表の全ての行と、任意の 32 ビットの鍵"
+
+[[check]]
+apis = [
+    "gdi32!TranslateCharsetInfo",
+]
+clauses = []
+kani = "gdi_charset_oem"
+domain = "ロケールの組の二つ目の語: 任意の 32 ビットの一つ目の語"
+
+[[check]]
+apis = [
+    "gdi32!TranslateCharsetInfo",
+]
+clauses = []
+kani = "gdi_charset_place"
+domain = "任意の 32 ビットのロケールの番号と二つのコードページ"
 
 [[check]]
 apis = [
@@ -2446,11 +2775,6 @@ kani = "gdi_display_transitions"
 domain = "ReleaseDC と DeleteDC の、DC の三つの段階の全ての遷移"
 
 [[check]]
-apis = ["gdi32!CreateRectRgn", "gdi32!CreateRectRgnIndirect"]
-clauses = ["GDI.RGN.RECT"]
-kani = "gdi_rect_membership"
-
-[[check]]
 apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA", "gdi32!EnumFontsA"]
 clauses = []
 kani = "gdi_font_name_matches"
@@ -2473,18 +2797,6 @@ apis = ["gdi32!FrameRgn"]
 clauses = []
 kani = "gdi_rect_membership"
 domain = "縁を決める、矩形の領域の内外の判定。任意の対角二点と判定点。塗りを除く"
-
-[[check]]
-apis = ["gdi32!GdiAlphaBlend"]
-clauses = []
-kani = "gdi_blended_pixel"
-domain = "全ての道の値とアルファと定数の混ぜ方"
-
-[[check]]
-apis = ["gdi32!GdiTransparentBlt"]
-clauses = []
-kani = "gdi_transparent_key"
-domain = "全ての 24 ビットの画素と 32 ビットのキー"
 
 [[check]]
 apis = ["gdi32!GetBitmapBits"]
@@ -2528,12 +2840,6 @@ apis = ["gdi32!GetDIBits", "gdi32!SetDIBits"]
 clauses = ["GDI.DIBITS.GET", "GDI.DIBITS.SET", "GDI.FMT.LAYOUT"]
 test = "sake win::gdi32::device::dibits::tests::all_scanline_orders_and_offsets"
 domain = "高さ 1..4、全ての開始行 0..高さ と行数 0..高さ+1、両向きの走査線を 7 形式 × 7 形式で照合。色変換・ゲストメモリは除く"
-
-[[check]]
-apis = ["gdi32!GetDIBits"]
-clauses = []
-kani = "gdi_dibits_rows"
-domain = "写す行の数と始めの行。全ての高さ・始めの走査線・行の数。画素の変換を除く"
 
 [[check]]
 apis = ["gdi32!GetDeviceCaps"]
@@ -2761,6 +3067,12 @@ apis = ["gdi32!MaskBlt", "gdi32!StretchBlt", "gdi32!StretchDIBits"]
 clauses = []
 kani = "gdi_rop3_bit"
 domain = "画素ごとの混ぜ方 rop3 の全 256 番号と任意の P・S・D。伸縮とマスクを除く"
+
+[[check]]
+apis = ["gdi32!PlgBlt"]
+clauses = []
+kani = "gdi_nothing_to_stretch"
+domain = "何もしないで返す答え。任意の DC と 32 ビットの大きさ。写像と画素の読み書きを除く"
 
 [[check]]
 apis = ["gdi32!RestoreDC"]

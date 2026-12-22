@@ -303,7 +303,8 @@ jobs:
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.trials == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 基準の照合に約 18 分、題名の画面に 1 本の上限 10 分と少し。
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: read
