@@ -31,9 +31,13 @@ static void heard(void) {
     f(MAIN, "messages", notices - before); end(MAIN);
     drain();
 }
-/* 解放までに済ませること: 足すだけ・時計を決める・源とつなぐ・つないで終わりまで流す。 */
-typedef enum { ALONE, CLOCKED, CONNECTED, PLAYED } DEPTH;
-static void scene(const char *name, DEPTH depth) {
+/* 解放までに済ませること: 源も足す・時計を決める・源とつなぐ・用意まで (Pause) 進める・終わりまで流す。 */
+#define WITH_SOURCE 1u
+#define WITH_CLOCK 2u
+#define CONNECTED 4u
+#define PREPARED 8u
+#define PLAYED 16u
+static void scene(const char *name, DWORD done) {
     static void *table[sizeof filter_table / sizeof filter_table[0]];
     DWORD i;
     say(name);
@@ -52,22 +56,21 @@ static void scene(const char *name, DEPTH depth) {
     heard();
     gone("Notify again", video.sink, &video.face[FILTER]);
     heard();
-    if (depth == CLOCKED) { res("SetDefaultSyncSource", CALL1(graph, 10)); heard(); }
-    if (depth == CONNECTED || depth == PLAYED) {
-        res("AddFilter source", CALL3(graph, 3, &source.face[FILTER], NULL));
+    if ((done & WITH_CLOCK) != 0) { res("SetDefaultSyncSource", CALL1(graph, 10)); heard(); }
+    if ((done & WITH_SOURCE) != 0) { res("AddFilter source", CALL3(graph, 3, &source.face[FILTER], NULL)); }
+    if ((done & CONNECTED) != 0) {
         res("Render", CALL2(graph, 12, &source.face[PIN]));
         gone("Notify connected", video.sink, &video.face[FILTER]);
         heard();
     }
-    if (depth == PLAYED) {
+    if ((done & PREPARED) != 0) { res("Pause", CALL1(control, 8)); settle(); }
+    if ((done & PLAYED) != 0) {
         res("Run", CALL1(control, 7));
         settle();
         until_finished();
         settle();
-        res("Stop", CALL1(control, 9));
-        settle();
-        heard();
     }
+    if ((done & (PREPARED | PLAYED)) != 0) { res("Stop", CALL1(control, 9)); settle(); heard(); }
     close_graph();
     retire(&video);
     retire(&source);
@@ -83,10 +86,14 @@ void entry(void) {
     only_accepted = TRUE;
     make_window();
     res("CoInitialize", CoInitialize(NULL));
-    scene("---- never connected", ALONE);
-    scene("---- a clock", CLOCKED);
-    scene("---- connected", CONNECTED);
-    scene("---- after the movie", PLAYED);
+    scene("---- never connected", 0);
+    scene("---- a clock", WITH_CLOCK);
+    scene("---- two", WITH_SOURCE);
+    scene("---- connected", WITH_SOURCE | CONNECTED);
+    scene("---- connected with a clock", WITH_SOURCE | WITH_CLOCK | CONNECTED);
+    scene("---- prepared", WITH_SOURCE | CONNECTED | PREPARED);
+    scene("---- after the movie", WITH_SOURCE | CONNECTED | PLAYED);
+    scene("---- after the movie with a clock", WITH_SOURCE | WITH_CLOCK | CONNECTED | PLAYED);
     CoUninitialize();
     ExitProcess(42);
 }
