@@ -1,0 +1,30 @@
+name: probe-gdi
+on:
+  push:
+    branches: [claude/project-thread-jobzfw]
+    paths: ['.github/workflows/probe-gdi.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: scripts/ci/system-fonts.ps1
+      - name: textkeep
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > textkeep.exe
+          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
+          B64
+          set +e
+          timeout 90 ./textkeep.exe > textkeep.txt
+          echo "exit-textkeep=$?"
+          echo "BEGIN-textkeep"
+          gzip -9c textkeep.txt | base64 -w 4000
+          echo "END-textkeep"
