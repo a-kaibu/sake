@@ -58,7 +58,7 @@
 - 同じ始点と終点では、箱に内接する楕円全体を箱の中で対称に走査する。偶数幅・偶数高さでは中心が半画素なので、外周は上下左右に対称。
 - 奇数の高さの下端では、Zingl 型の走査が連続する楕円の外側へ 1 画素はみ出すことがあり、実機は径と楕円の交点を丸めた画素を端に使う。
 
-## GetGlyphOutlineW と GetTextExtentPoint32W (guest/fonttrial.golden・guest/fontbold.golden・guest/glyphhash.golden、CI の Windows (windows-2025)、2026-12-21、体験版 9ecf)
+## GetGlyphOutlineW と GetTextExtentPoint32W (guest/fonttrial.golden・guest/fontbold.golden・guest/glyphhash.golden・guest/glyphsizes.golden・guest/glyphbits.golden、CI の Windows (windows-2025)、2026-12-21、体験版 9ecf)
 
 - MS PGothic (msgothic.ttc) の形は、TrueType の命令を白黒の描画の向きで実行した輪郭 (FreeType の FT_LOAD_TARGET_MONO・skrifa の Target::Mono と同じ点) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、BITMAP は 1) の標本の升目で走査変換し、画素ごとに灯った標本を数えたもの。濃さは 0 から k²。
 - 細い所は SCANTYPE 1 (先端を除く) で標本を補う。列の隙間は上から順に見て、足した標本も灯りに数える (縦に隣り合う二つの隙間は上だけが埋まる。U+8956 など 13 字の 24 画素の BITMAP で分かった)。補う標本が輪郭の範囲の外になれば端の標本を灯す。
@@ -169,6 +169,12 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - tmPitchAndFamily は可変の PGothic・UI 0x27、等幅 (post.isFixedPitch) の Gothic 0x36 (PANOSE 2・11)。tmCharSet は頼んだ文字集合 (0 と 0x80)。
 - GetTextFaceA は英語の名前 (MS PGothic 0xa・MS Gothic 9・MS UI Gothic 0xc)。
 - 太字 (-12、700) は全ての送り幅・平均・最大に +1、tmWeight 700 (sake は合成を断る)。ABC の幅 (例 PGothic -10 の 'f' は A 0・B 4・C -1) は 808 で一度測ったが golden には入れていない。
+
+## 機械のフォントの埋め込みビットマップの字 (guest/strikes.golden、CI の Windows、2026-12-21、体験版 2037)
+
+- msgothic.ttc の三つの面 (MS Gothic・MS UI Gothic・MS PGothic) は、縦横 7 から 22 画素の同じ埋め込みビットマップ (EBLC・EBDT) を分け合う。その大きさの SHIFTJIS_CHARSET のフォントの TextOutA は、像の点を文字の色でそのまま置く (濃淡は付かない)。
+- 送り幅は hmtx を大きさに合わせて丸めた値、行の上端から基準の線までは usWinAscent を大きさに合わせて丸めた値 (tmAscent)。tmHeight の外に出る行は切れる。
+- CP932 に文字の無い組は U+30FB (・) を描く。不透明 (OPAQUE) なら先に行の範囲を背景の色で塗る。最後のエラーは変えない。
 
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 

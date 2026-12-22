@@ -1,13 +1,15 @@
-//! プロセスとスレッドの CPU の割り当て (kernel32 の `OpenProcess`・`GetProcessAffinityMask`・`SetThreadAffinityMask`)。
+//! プロセスとスレッドの CPU の割り当て (kernel32 の `OpenProcess`・`GetProcessAffinityMask`・`SetThreadAffinityMask`・
+//! `SetThreadIdealProcessor`)。
 //!
 //! 吉里吉里2 は起動の初めに自分のプロセスを PROCESS_QUERY_INFORMATION で開いて割り当てを問い、止めて作った
 //! スレッドを最初の CPU に固めてから動かす。sake が見せる CPU は、Windows 実機 (CI の windows-2025) と同じ 4 つ
-//! (guest/affinity.golden の `ask.pseudo`)。スレッドの進め方は割り当てで変わらないので、マスクは覚えて返すだけ。
+//! (guest/affinity.golden の `ask.pseudo`)。スレッドの進め方は割り当てで変わらないので、マスクと望みの CPU
+//! ([`Placement`]) は覚えて返すだけ。
 //! 開けるプロセスは自分だけ。
 
 use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
-use crate::win::api::{Api, CURRENT_PROCESS, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::priority::{Aimed, aimed};
@@ -19,14 +21,111 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// CPU の割り当ての関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Kernel32, "OpenProcess", open_process),
     api!(Kernel32, "GetProcessAffinityMask", get_process_affinity_mask),
     api!(Kernel32, "SetThreadAffinityMask", set_thread_affinity_mask),
+    api!(Kernel32, "SetThreadIdealProcessor", set_thread_ideal_processor),
 ];
 
 /// プロセスとシステムの CPU のマスク (Windows 実機の 4 つの CPU。guest/affinity.golden の `ask.pseudo` の process と system)。
 pub(in crate::win) const PROCESSORS: u32 = 0xF;
+
+/// 望みの CPU の番号として受け入れる最大 (MAXIMUM_PROCESSORS。変えずに問うだけの番号)。
+const MAXIMUM_PROCESSORS: u32 = 64;
+
+/// スレッドを走らせる CPU: 割り当てのマスクと、その中の望みの CPU。
+///
+/// 望みの CPU はいつもマスクの中にある。欄は private で、[`Placement::confine`] と [`Placement::prefer`] だけが変える。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) struct Placement {
+    /// 走らせてよい CPU のマスク ([`PROCESSORS`] の中の 0 でない値)。
+    mask: u8,
+    /// 望みの CPU の番号。
+    ideal: u8,
+}
+
+impl Placement {
+    /// 作ったばかりのスレッド: どの CPU でもよく、望みは最初の CPU (Windows は順に割り当て、実行ごとに変わる)。
+    pub(in crate::win) const START: Placement = Placement { mask: 0xF, ideal: 0 };
+
+    /// マスクを `mask` にして、前のマスクを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 0 か [`PROCESSORS`] の外のビットを含むマスクは `None` (何も変えない)
+    /// - 後: 前のマスクを返して覚える。望みの CPU は、マスクの中にあれば変えず、外れれば [`Placement::nearest`] に移す (guest/idealmove.golden) @kani(affinity_placement)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<u32>)]
+    const fn confine(&mut self, mask: u32) -> Option<u32> {
+        if mask == 0 || mask & !PROCESSORS != 0 {
+            return None;
+        }
+        let [narrowed, _, _, _] = mask.to_le_bytes();
+        let previous = self.mask;
+        self.mask = narrowed;
+        self.ideal = self.nearest();
+        Some(u32::from_le_bytes([previous, 0, 0, 0]))
+    }
+
+    /// 望みの CPU を `processor` にして、前の望みの CPU を返す。
+    ///
+    /// # 契約
+    /// - 拒む: [`MAXIMUM_PROCESSORS`] を超える番号は `None` (何も変えない)
+    /// - 後: 前の望みの CPU を返す。`processor` がマスクの中の CPU ならそれを望みの CPU にし、他は変えない (guest/idealproc.golden) @kani(affinity_placement)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<u32>)]
+    const fn prefer(&mut self, processor: u32) -> Option<u32> {
+        if processor > MAXIMUM_PROCESSORS {
+            return None;
+        }
+        let previous = self.ideal;
+        let [asked, _, _, _] = processor.to_le_bytes();
+        if self.allows(asked) {
+            self.ideal = asked;
+        }
+        Some(u32::from_le_bytes([previous, 0, 0, 0]))
+    }
+
+    /// マスクの中で望みの CPU に最も近い CPU。
+    ///
+    /// # 契約
+    /// - 後: 望みの CPU がマスクの中にあればそれ、外れれば、0 は 2・1・3、1 は 3・0・2、2 は 1・3・0、3 は 0・2・1 の順で初めにマスクに入る CPU (guest/idealmove.golden) @kani(affinity_placement)
+    ///
+    /// 篩型で絞らない: どの割り当てでも
+    #[flux_rs::spec(fn(Self) -> u8)]
+    const fn nearest(self) -> u8 {
+        let [first, second, third] = match self.ideal {
+            0 => [2, 1, 3],
+            1 => [3, 0, 2],
+            2 => [1, 3, 0],
+            _ => [0, 2, 1],
+        };
+        if self.allows(self.ideal) {
+            self.ideal
+        } else if self.allows(first) {
+            first
+        } else if self.allows(second) {
+            second
+        } else {
+            third
+        }
+    }
+
+    /// マスクが `processor` を含むか。
+    ///
+    /// # 契約
+    /// - 後: `processor` 番目のビットがマスクに立っていれば真 (マスクの幅の外の番号は偽) @kani(affinity_placement)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (幅の外は偽)
+    #[flux_rs::spec(fn(Self, u8) -> bool)]
+    const fn allows(self, processor: u8) -> bool {
+        processor < 8 && (self.mask >> (processor & 7)) & 1 == 1
+    }
+}
 
 /// プロセスの権利のすべて (PROCESS_ALL_ACCESS)。
 pub(super) const ALL_ACCESS: u32 = 0x001F_FFFF;
@@ -102,23 +201,55 @@ fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_o
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetThreadAffinityMask";
-    let allowed = mask != 0 && mask & !PROCESSORS == 0;
     match aimed(ctx, API, handle)? {
-        Aimed::Live(_) if !allowed => ctx.fail(WinError::INVALID_PARAMETER, 0),
         Aimed::Live(thread) => {
-            let state = ctx.parts().1.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-            let previous = state.affinity;
-            state.affinity = mask;
-            Ok(Reply::Return(previous))
+            let id = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.id;
+            let placement = ctx.parts().1.records.placement(id).ok_or(state("動いているスレッドに記録が無い"))?;
+            match placement.confine(mask) {
+                Some(previous) => Ok(Reply::Return(previous)),
+                None => ctx.fail(WinError::INVALID_PARAMETER, 0),
+            }
         }
         Aimed::Exited => Err(unsupported(API, Kernel32Case::EndedThread)),
-        Aimed::NotThread if !allowed => Err(unsupported(API, Kernel32Case::MaskForNonThread)),
+        Aimed::NotThread if mask == 0 || mask & !PROCESSORS != 0 => Err(unsupported(API, Kernel32Case::MaskForNonThread)),
         Aimed::NotThread => ctx.fail(WinError::INVALID_HANDLE, 0),
+    }
+}
+
+/// # 契約
+/// - 拒む: レジストリのキーか子のプロセスのスレッドのハンドルなら `Unsupported`。スレッドの記録が無ければ内部の不変条件の違反
+/// - 後: スレッド (止まっているもの・終わったもの・自分の疑似ハンドルを含む) なら、前の望みの CPU を返して最後のエラーを変えない。割り当てのマスクの中の番号なら覚え、他の 64 までの番号は問うだけ。64 を超える番号は ERROR_INVALID_PARAMETER で 0xFFFFFFFF。スレッドでないハンドル (現在のプロセスの疑似ハンドルを含む) は、番号に関わらず ERROR_INVALID_HANDLE で 0xFFFFFFFF (guest/idealproc.golden) @test(sake::guests idealproc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn set_thread_ideal_processor(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, processor): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "SetThreadIdealProcessor";
+    let id = if handle == CURRENT_THREAD {
+        let thread = ctx.thread();
+        ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.id
+    } else {
+        match ctx.core().handles.get(Handle(handle)) {
+            Some(Object::Thread(id)) => id,
+            Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
+            Some(Object::ChildThread(_)) => return Err(unsupported(API, Kernel32Case::ChildThreadHandle)),
+            Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_)) | None => {
+                return ctx.fail(WinError::INVALID_HANDLE, u32::MAX);
+            }
+        }
+    };
+    let placement = ctx.parts().1.records.placement(id).ok_or(state("スレッドのハンドルに記録が無い"))?;
+    match placement.prefer(processor) {
+        Some(previous) => Ok(Reply::Return(previous)),
+        None => ctx.fail(WinError::INVALID_PARAMETER, u32::MAX),
     }
 }
 
 #[cfg(kani)]
 mod proofs;
+
+
 #[cfg(test)]
 mod tests {
     use super::PROCESSORS;

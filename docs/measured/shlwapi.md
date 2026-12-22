@@ -1,6 +1,6 @@
 # shlwapi の測った規則
 
-## PathCanonicalizeW・PathFileExistsW (guest/pathcanon.golden・attrex.golden、808)
+## PathCanonicalizeW・PathFileExistsW (guest/pathcanon.golden・pathcanon5.golden・attrex.golden、808)
 
 - 結果が空なら `\`、`X:` だけなら `X:\`。終わりの点は `*` の後でなければ落とす。`\\?\X:` の `\\?\` は外す。
 - 260 単位以上の結果は空の文字列と FALSE、ERROR_FILENAME_EXCED_RANGE (0xCE)。どちらかが NULL なら ERROR_INVALID_PARAMETER。

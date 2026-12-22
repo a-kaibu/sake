@@ -142,6 +142,14 @@ impl Windows {
         Ok(Ok(()))
     }
 
+    /// 実行ファイルの、ゲストから見えるパス。
+    ///
+    /// # 契約
+    /// - 後: `C:\` から始まるパス
+    pub(in crate::win) fn exe_path(&self) -> &str {
+        &self.kernel32.process_text.exe_path
+    }
+
     /// 実行ファイルのファイルの名前 (パスの最後の部分)。
     ///
     /// # 契約

@@ -107,6 +107,8 @@ pub struct Kernel32 {
     pub(in crate::win) snapshots: toolhelp::Snapshots,
     /// 互換層が関数の表で作る DLL の、読み込みの状態。
     pub(in crate::win) table_modules: dynamic::TableModules,
+    /// 途中の、実行中のゲストの DLL の読み込みと解放。
+    pub(in crate::win) loader: dynamic::Loader,
     /// `TlsAlloc` の番号。
     pub(in crate::win) slots: slots::Slots,
     /// `FlsAlloc` の番号とスレッドごとの値。
@@ -159,6 +161,7 @@ impl Kernel32 {
             mappings: mapping::Mappings::default(),
             snapshots: toolhelp::Snapshots::default(),
             table_modules: dynamic::resident_modules(),
+            loader: dynamic::Loader::default(),
             slots: slots::Slots::default(),
             fls: fls::Fls::default(),
             missing_languages: message::MissingLanguages::default(),

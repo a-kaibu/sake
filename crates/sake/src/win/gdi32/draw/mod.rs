@@ -398,9 +398,9 @@ fn write_band(ctx: &mut Ctx<'_, '_, Gdi>, pixels: &Pixels, band: Band, bytes: &[
             let at = dib.bits.get().checked_add(band.offset).ok_or(state("DIB の位置"))?;
             if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(at), bytes).or_none()?.is_some() { Ok(()) } else { Err(state("DIB のメモリへ書けない")) }
         }
-        Pixels::Window { hwnd, layout } => {
+        Pixels::Window { hwnd, .. } => {
             let range = band_range(band)?;
-            super::needs::draw_window(ctx, *hwnd, *layout, |surface| {
+            super::needs::draw_window(ctx, *hwnd, |surface| {
                 surface.get_mut(range).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
                 Ok(())
             })
