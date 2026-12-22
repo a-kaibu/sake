@@ -1440,6 +1440,13 @@ test = "sake::guests gdipcap::the_default_host_matches_windows"
 domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した物のポインタは二度と渡らない)"
 
 [[check]]
+apis = ["gdiplus!GdipCreateBitmapFromGraphics", "gdiplus!GdipCreateFromHDC", "gdiplus!GdipCreateFromHWND", "gdiplus!GdipDeleteGraphics", "gdiplus!GdipFlush", "gdiplus!GdipGetCompositingQuality", "gdiplus!GdipGetImageGraphicsContext", "gdiplus!GdipGetInterpolationMode", "gdiplus!GdipGetPageScale", "gdiplus!GdipGetPageUnit", "gdiplus!GdipGetRegionBounds", "gdiplus!GdipGetRegionBoundsI", "gdiplus!GdipGetRenderingOrigin", "gdiplus!GdipGetSmoothingMode", "gdiplus!GdipGetTextRenderingHint", "gdiplus!GdipIsEmptyRegion", "gdiplus!GdipSetCompositingQuality", "gdiplus!GdipSetInterpolationMode", "gdiplus!GdipSetPageScale", "gdiplus!GdipSetPageUnit", "gdiplus!GdipSetRenderingOrigin", "gdiplus!GdipSetSmoothingMode", "gdiplus!GdipSetTextRenderingHint"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipgfx::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
+
+[[check]]
 apis = ["gdiplus!GdipCreateBitmapFromScan0", "gdiplus!GdipBitmapLockBits"]
 clauses = []
 kani = "gdiplus_pixel_places"
@@ -1466,6 +1473,13 @@ clauses = []
 kani = "gdiplus_cap_defaults"
 test = "sake::guests gdipcap::the_default_host_matches_windows"
 domain = "底の端の番号と引っ込みの全てのビット列から作った端の、始めの値"
+
+[[check]]
+apis = ["gdiplus!GdipCreateHBITMAPFromBitmap"]
+clauses = []
+kani = "gdiplus_laid_pixels"
+test = "sake::guests gdiphbm::the_default_host_matches_windows"
+domain = "画素と背景の全ての成分"
 
 [[check]]
 apis = ["gdiplus!GdipCreateHatchBrush"]
@@ -1564,6 +1578,20 @@ clauses = []
 kani = "gdiplus_texture_parts"
 test = "sake::guests gdiptex::the_default_host_matches_windows"
 domain = "絵の大きさと長方形の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipGetPageUnit", "gdiplus!GdipSetPageUnit"]
+clauses = []
+kani = "gdiplus_page_units"
+test = "sake::guests gdipgfx::the_default_host_matches_windows"
+domain = "単位の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipIsEmptyRegion"]
+clauses = []
+kani = "gdiplus_pixel_edges"
+test = "sake::guests gdipgfx::the_default_host_matches_windows"
+domain = "1/16 画素の位置の全 i32"
 
 [[check]]
 apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix", "gdiplus!GdipInvertMatrix", "gdiplus!GdipTransformMatrixPoints", "gdiplus!GdipTransformMatrixPointsI", "gdiplus!GdipVectorTransformMatrixPoints", "gdiplus!GdipVectorTransformMatrixPointsI", "gdiplus!GdipIsMatrixInvertible", "gdiplus!GdipIsMatrixIdentity", "gdiplus!GdipIsMatrixEqual"]

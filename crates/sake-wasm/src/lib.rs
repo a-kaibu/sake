@@ -40,6 +40,7 @@ pub mod dispatch;
 mod divide;
 mod emit;
 mod fast;
+pub mod float;
 mod flags;
 mod ops;
 pub mod head;
