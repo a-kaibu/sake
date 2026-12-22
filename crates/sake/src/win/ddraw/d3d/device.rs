@@ -2,8 +2,7 @@
 
 use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, adopt, drop_ref, lend, new_object, read_in, read_rect, read_words, retain, surface, write_out, write_words};
-use super::super::blit::Transfer;
-use super::super::surface::copy as copy_surface;
+use super::super::surface::load as load_surface;
 use super::super::tables::{GUID_HAL, GUID_RGB, GUID_TNL, HAL_DEVICE_CAPS, RGB_CAPS, STATE_DEFAULTS};
 use super::super::{Device7 as Device7State, Kind, Rasterizer};
 use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, any_device7, d3d7_device, device7, device7_mut, mat_mul};
@@ -507,8 +506,8 @@ pub(in crate::win::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, poin
     if !dst_plane.contains(to) {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
-    let result = copy_surface(ctx, API, dst, src, Transfer { from, to, key: None })?;
-    Ok(Reply::Return(result))
+    load_surface(ctx, API, dst, src, from, to)?;
+    Ok(Reply::Return(DD_OK))
 }
 
 /// # 契約

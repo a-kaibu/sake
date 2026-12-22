@@ -69,10 +69,19 @@ ddraw_empty_rects_hold_no_pixel	1	Rect::is_empty: 全ての 32 ビットの矩�
 ddraw_faces_join	1	渡した面の版の全ての組
 ddraw_fast_key	1	BltFast の WAIT・転送元・宛先の指定 8 通りと任意の転送元のキー (未設定を含む)。キーの選択とエラーだけ。矩形・クリッパ・転送を除く
 ddraw_hardware_transform	1	236 バイトの全ての値
+ddraw_keys_fit_the_pixel	1	Format::keyed: 全ての 32 ビットの値と全ての形式
 ddraw_lending_adds_one_reference	1	lent: 全ての 32 ビットの参照の数。オブジェクトの表とゲストへの書き込みを除く
+ddraw_lock_rectangles	1	lockable: 全ての 32 ビットの矩形と、全ての正の大きさの面。Lock の重なりとゲストの読み書きを除く
 ddraw_mode_flags	1	旗 u32 全域
 ddraw_mode_words	13	縦横と周波数の u32 全域・記述の二つの形 (深さは 32)
 ddraw_named_memory	1	面の性質の全ての 32 ビットの値
+ddraw_overlaps_differ_only_when_they_share_pixels	1	within: 全ての 32 ビットの矩形の組、8 ビットと 16 ビットの形式。画素の読み書きを除く
+ddraw_palette_keeps_black_and_white	1	Palette::writes: 全ての 32 ビットの性質と全ての番号
+ddraw_palette_spans_stay_inside	1	Palette::span: 全ての 32 ビットの色数・始まり・数。色表とゲストの読み書きを除く
+ddraw_palettes_fit_indexed_surfaces	1	Palette::fits: 全ての 32 ビットの性質と全ての形式
+ddraw_pixel_formats_round_trip	17	PixelFormat::of と wanted: 全ての形式と、任意の DDPIXELFORMAT
+ddraw_scaled_pixels_stay_in_the_source	1	scale_index: 三つの写像と、255 までの全ての大きさの組と番号
+ddraw_standard_colors_keep_their_channels	1	quad_of_rgb: 全ての 32 ビットの色。DC とビットマップの作成を除く
 ddraw_surface_kind	1	種類の旗の全ての 32 ビットの値
 decode_prefixes_never_panic	17	長さ 0 から 15 の全てのバイト列の接頭辞の読み取り (続きは tests/decode.rs)
 default_locale_names	7	利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)

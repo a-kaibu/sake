@@ -1,4 +1,4 @@
-//! DirectDraw の色のキーの検査と、モードの列挙の旗の性質。呼び出しとメモリ転送全体ではなく docs/proofs.tsv の範囲。
+//! DirectDraw の色のキー・転送の縮尺と重なり・Lock の矩形・色表・画素の形式の検査と、モードの列挙の旗の性質。呼び出しとメモリ転送全体ではなく docs/proofs.tsv の範囲。
 
 /// WAIT の有無、転送元・宛先の全指定、転送元のキーの有無と値。記録と同じ数値で照合する。
 #[kani::proof]
@@ -165,5 +165,131 @@ fn ddraw_mode_words() {
     }
 }
 
+/// 縮尺の番号: 256 までの全ての大きさの組と全ての番号で、三つの写像のどれも転送元の中の画素を指し、番号と共に戻らず、等倍なら同じ番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_scaled_pixels_stay_in_the_source() {
+    use super::blit::{Scale, scale_index};
+    let (from, to, index): (u8, u8, u8) = kani::any();
+    let scale = match kani::any::<u8>() { 0 => Scale::Across, 1 => Scale::Down, _other => Scale::Floor };
+    let (from, to, index) = (u32::from(from), u32::from(to), u32::from(index));
+    let found = scale_index(scale, from, to, index);
+    assert_eq!(found.is_some(), from > 0 && index < to);
+    if let Some(at) = found {
+        assert!(at < from);
+        assert!(from != to || at == index);
+    }
+}
+
+/// 色表の範囲: 任意の色数・始まり・数で、受けるのは空でなく色数に収まるときだけで、範囲の長さは頼んだ数。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_palette_spans_stay_inside() {
+    let (colors, first, count): (u32, u32, u32) = kani::any();
+    let fits = count > 0 && u64::from(first) + u64::from(count) <= u64::from(colors);
+    match super::Palette::span(colors, first, count) {
+        Some(span) => assert!(fits && span.start == first && span.end - span.start == count),
+        None => assert!(!fits),
+    }
+}
+
+/// 色のキー: 任意の値と全ての形式で、画素のバイトに書いて読み戻しても変わらない値になり、画素のバイトのビットは落とさない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_keys_fit_the_pixel() {
+    let which: usize = kani::any();
+    kani::assume(which < Format::ALL.len());
+    let (format, low): (Format, u32) = (Format::ALL[which], kani::any());
+    let key = u64::from(format.keyed(low));
+    assert_eq!(key, u64::from(low) % (1 << format.bits()));
+}
+
+/// 標準の 256 色の一つから DIB の色へ: 任意の 32 ビットの値で、三つの色はそれぞれの桁に残り、余りは 0。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_standard_colors_keep_their_channels() {
+    let color: u32 = kani::any();
+    let quad = super::surface::quad_of_rgb(color);
+    assert_eq!((u32::from(quad.red), u32::from(quad.green), u32::from(quad.blue)), (color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF));
+    assert_eq!(quad.reserved, 0);
+}
+
+/// 任意の矩形。
+///
+/// # 契約
+/// - 後: 四辺のどの 32 ビットの値の組もありうる
+fn any_rect() -> Rect {
+    Rect { left: kani::any(), top: kani::any(), right: kani::any(), bottom: kani::any() }
+}
+
+/// 同じ面の中の違い: 全ての 32 ビットの矩形の組で、共有する画素が無ければ違いは無く、余分な画素は 8 ビットの等倍の `plain` な、
+/// 右へ動かす転送にだけある。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_overlaps_differ_only_when_they_share_pixels() {
+    use super::blit::{Within, within};
+    let (from, to) = (any_rect(), any_rect());
+    let format = if kani::any() { Format::Indexed8 } else { Format::Rgb565 };
+    let plain: bool = kani::any();
+    let Within { extra, floor } = within(format, from, to, plain);
+    assert!(extra < 4 && !(floor && extra > 0));
+    if floor || extra > 0 {
+        assert!(from.left.max(to.left) < from.right.min(to.right) && from.top.max(to.top) < from.bottom.min(to.bottom));
+    }
+    if extra > 0 {
+        assert!(format == Format::Indexed8 && plain && to.left > from.left && to.top <= from.top);
+        assert_eq!(i64::from(to.right) - i64::from(to.left), i64::from(from.right) - i64::from(from.left));
+    }
+}
+
+/// Lock の矩形: 全ての 32 ビットの矩形で、受けるのは面の中にあって裏返しでないものだけ。左上の角はどれも面の中にある。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_lock_rectangles() {
+    let area = any_rect();
+    let full = Rect { left: 0, top: 0, right: kani::any(), bottom: kani::any() };
+    kani::assume(full.right > 0 && full.bottom > 0);
+    let inside = |x: i32, y: i32| 0 <= x && x <= full.right && 0 <= y && y <= full.bottom;
+    let expected = inside(area.left, area.top) && inside(area.right, area.bottom) && area.left <= area.right && area.top <= area.bottom;
+    assert_eq!(super::surface::lockable(area, full), expected);
+}
+
+/// 色表の項目: 全ての性質と番号で、書き換えないのは 8 ビットで ALLOW256 の無い色表の両端だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_palette_keeps_black_and_white() {
+    let (caps, index): (u32, u32) = kani::any();
+    let reserved = caps & 0x4 != 0 && caps & 0x40 == 0;
+    assert_eq!(super::Palette::writes(caps, index), !(reserved && (index == 0 || index == 255)));
+}
+
+/// 色表と面: 作れる色表の全ての深さと全ての形式で、付けられるのは 8 ビットの面と 256 色の色表だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_palettes_fit_indexed_surfaces() {
+    let which: usize = kani::any();
+    kani::assume(which < Format::ALL.len());
+    let format = Format::ALL[which];
+    let depth = [0x100, 0x200, 0x1, 0x4][usize::from(kani::any::<u8>() & 3)];
+    let caps = depth | (kani::any::<u32>() & 0x42);
+    assert_eq!(super::Palette::fits(caps, format), depth == 0x4 && format.bits() == 8);
+}
+
+/// 画素の形式の記述: 任意の DDPIXELFORMAT で、形式になるのはその形式の記述と全ての欄が同じときだけで、全ての形式の記述は自分に戻る。
+#[kani::proof]
+#[kani::unwind(17)]
+fn ddraw_pixel_formats_round_trip() {
+    use super::desc::PixelFormat;
+    let asked = PixelFormat { size: kani::any(), flags: kani::any(), four_cc: kani::any(), bits: kani::any(), masks: kani::any() };
+    if let Some(format) = asked.wanted() {
+        assert_eq!(PixelFormat::of(format), asked);
+    }
+    let which: usize = kani::any();
+    kani::assume(which < Format::ALL.len());
+    let format = Format::ALL[which];
+    assert_eq!(PixelFormat::of(format).wanted(), Some(format));
+}
+
 use super::api::ClipperRefusal;
+use super::blit::Format;
 use super::blit::Rect;

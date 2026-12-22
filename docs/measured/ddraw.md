@@ -203,6 +203,22 @@
   (`ddraw::query::Listed`) で持ち、渡す直前に照らし直す
 - GetFourCCCodes は DD_OK を返すだけで個数を変えない
 
+## DirectDraw 7 — 転送・キー・色表・DC (kikizake の ddraw・ddclip・ddpal・dddc・ddlock・ddflip・dd8)
+
+`scripts/ci/kikizake.py` が 7 つのスイートの全てのケースを、Windows の記録と毎回照合する。
+
+- 転送は一画素のバイト数が同じなら形式が違っても画素のビットをそのまま写し、違えば E_NOTIMPL。32 ビットの面は上の 8 ビットも写す。
+- 拡大と縮小の転送元の番号は (e + i×元) ÷ 先。e は、等倍なら 0、拡大なら横は (元−1)÷2・縦は 元÷2、縮小なら
+  ((元÷先)÷2)×先 + 先÷2。24 ビットの面・鏡映・重なる矩形の間は、いつも e = 0。
+- 8 ビットの同じ面の中を右へ (下へは動かず) ずらす重なる等倍の転送は、転送元の右端が 4 の倍数で幅が 4 以上なら、動かす幅を 4 で
+  割った余りの数だけ、転送先の左の画素も書く。
+- 塗りつぶしの色と色のキーは、画素に収まるビットだけを使う。32 ビットの面のキーは上の 8 ビットも比べる。
+- 256 色の色表は DDPCAPS_ALLOW256 が無ければ 0 番が黒、255 番が白のままで、SetEntries でも変わらない。
+- GetDC は全ての形式で開ける。色表の無い 8 ビットの面の DC は、決まった 256 色を使う。
+- 連鎖の裏の面は、参照が尽きても先頭の面が消えるまで残る。
+- ビデオメモリの面の行の幅は表示のドライバーが決める: kikizake の計測機 (Microsoft Basic Display) は 4 か 8 バイト、808 の
+  RTX 2080 Ti は 128 バイトにそろえる。sake は 808 に合わせ、照合ではこの欄だけを比べない。
+
 ## DirectDraw 7 — 面のメモリの場所と GetCaps (guest/ddvidmem.golden・ddtexmem.golden、808、2026-12-21、体験版 9ecf)
 
 - 場所を名指さない面と VIDEOMEMORY、VIDEOMEMORY | LOCALVIDMEM は 0x10004000、VIDEOMEMORY | NONLOCALVIDMEM は 0x20004000、SYSTEMMEMORY は 0x800。

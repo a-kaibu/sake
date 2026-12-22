@@ -284,7 +284,7 @@ kani = "ddraw_hardware_transform"
 domain = "236 バイトの全ての値"
 
 [[check]]
-apis = ["ddraw!IDirect3DDevice7::GetDirect3D", "ddraw!IDirectDrawSurface7::GetClipper", "ddraw!IDirectDrawSurface7::GetDDInterface", "ddraw!IDirectDrawSurface::GetClipper"]
+apis = ["ddraw!IDirect3DDevice7::GetDirect3D", "ddraw!IDirectDrawSurface7::GetPalette", "ddraw!IDirectDrawSurface::GetPalette", "ddraw!IDirectDrawSurface7::GetClipper", "ddraw!IDirectDrawSurface7::GetDDInterface", "ddraw!IDirectDrawSurface::GetClipper"]
 clauses = []
 kani = "ddraw_lending_adds_one_reference"
 domain = "渡したオブジェクトの参照の数"
@@ -314,6 +314,30 @@ kani = "ddraw_mode_words"
 domain = "32 ビットの任意の縦横と周波数の記述の語の位置と、記述の二つの形"
 
 [[check]]
+apis = ["ddraw!IDirectDrawPalette::GetEntries", "ddraw!IDirectDrawPalette::SetEntries"]
+clauses = []
+kani = "ddraw_palette_spans_stay_inside"
+domain = "全ての色数・始まり・数での、受ける範囲"
+
+[[check]]
+apis = ["ddraw!IDirectDrawPalette::SetEntries"]
+clauses = []
+kani = "ddraw_palette_keeps_black_and_white"
+domain = "全ての性質と番号での、書き換えられる項目"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_overlaps_differ_only_when_they_share_pixels"
+domain = "全ての 32 ビットの矩形の組での、同じ面の中の転送の違い"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_scaled_pixels_stay_in_the_source"
+domain = "255 までの全ての大きさの組と番号での、拡大と縮小の転送元の番号"
+
+[[check]]
 apis = ["ddraw!IDirectDrawSurface7::Blt"]
 clauses = []
 kani = "ddraw_distances_cover_every_coordinate"
@@ -336,6 +360,36 @@ apis = ["ddraw!IDirectDrawSurface7::GetCaps", "ddraw!IDirectDrawSurface::GetCaps
 clauses = []
 kani = "ddraw_faces_join"
 domain = "渡した面の版の全ての組と GetCaps の書く語の数"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::GetDC", "ddraw!IDirectDrawSurface::GetDC"]
+clauses = []
+kani = "ddraw_standard_colors_keep_their_channels"
+domain = "色表の無い 8 ビットの面の DC に渡す色"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::GetPixelFormat", "ddraw!IDirectDrawSurface::GetPixelFormat", "ddraw!IDirectDraw7::CreateSurface"]
+clauses = []
+kani = "ddraw_pixel_formats_round_trip"
+domain = "全ての形式と任意の DDPIXELFORMAT での、記述と形式の対応"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::Lock", "ddraw!IDirectDrawSurface::Lock"]
+clauses = []
+kani = "ddraw_lock_rectangles"
+domain = "全ての 32 ビットの矩形と面の大きさでの、Lock の受ける矩形"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::SetColorKey", "ddraw!IDirectDrawSurface::SetColorKey"]
+clauses = []
+kani = "ddraw_keys_fit_the_pixel"
+domain = "全ての値と形式での、画素と比べるキー"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::SetPalette", "ddraw!IDirectDrawSurface::SetPalette"]
+clauses = []
+kani = "ddraw_palettes_fit_indexed_surfaces"
+domain = "全ての性質と形式での、付けられる色表"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface::BltFast", "ddraw!IDirectDrawSurface7::BltFast"]

@@ -284,6 +284,31 @@ pub(crate) struct Surface {
 }
 
 impl Surface {
+    /// 作ったばかりの面。連鎖でも深度の面でも描画先でもない。
+    ///
+    /// # 契約
+    /// - 後: 役目と並びを持ち、Lock・キー・色表・クリッパ・DC・深度の面の無い面 @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
+    ///
+    /// 篩型で絞らない: 装置の番号と並びはどの値でも (置くだけ)
+    #[flux_rs::spec(fn(u32, Role, Plane, faces::Faces) -> Surface)]
+    pub(crate) const fn new(device: u32, role: Role, plane: Plane, faces: faces::Faces) -> Surface {
+        Surface {
+            device, role, plane, faces,
+            uniqueness: 1,
+            private_data: std::collections::BTreeMap::new(),
+            locks: Vec::new(),
+            key: None,
+            palette: None,
+            clipper: None,
+            chain: Chain::None,
+            dc: None,
+            d3d: false,
+            zbuffer: false,
+            zbuf: None,
+            owns_backing: true,
+        }
+    }
+
     /// 画素の番地と確保した長さ (連鎖の主面かオフスクリーン面)。画素を持たない主面は `None`。
     ///
     /// # 契約
@@ -364,6 +389,15 @@ impl Surface {
     }
 }
 
+/// 色表の項目。
+#[derive(Debug)]
+pub(crate) enum Entries {
+    /// PALETTEENTRY (赤・緑・青・フラグ)。
+    Colors(Vec<[u8; 4]>),
+    /// DDPCAPS_8BITENTRIES の色表の、項目ごとの 1 バイト (実機: 作成・SetEntries・GetEntries が項目の数だけのバイトを渡す — kikizake ddpal の entries8)。
+    Indices(Vec<u8>),
+}
+
 /// 色表の状態。
 #[derive(Debug)]
 pub(crate) struct Palette {
@@ -371,11 +405,35 @@ pub(crate) struct Palette {
     pub(crate) device: u32,
     /// 作ったときの DDPCAPS_* (GetCaps はこれを返す)。
     pub(crate) caps: u32,
-    /// 深さに応じた色数 (1 ビットなら 2、2 ビットなら 4、4 ビットなら 16、8 ビットなら 256) の PALETTEENTRY (赤・緑・青・フラグ)。
-    pub(crate) entries: Vec<[u8; 4]>,
+    /// 深さに応じた数 (1 ビットなら 2、2 ビットなら 4、4 ビットなら 16、8 ビットなら 256) の項目。
+    pub(crate) entries: Entries,
 }
 
 impl Palette {
+    /// SetEntries が項目 `index` を書き換えるか。
+    ///
+    /// # 契約
+    /// - 前: `caps` は作った色表の DDPCAPS_*
+    /// - 後: 8 ビットで ALLOW256 の無い色表の最初と最後の項目 (黒と白) だけ偽 @kani(ddraw_palette_keeps_black_and_white)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(u32, u32) -> bool)]
+    pub(crate) const fn writes(caps: u32, index: u32) -> bool {
+        caps & 0x44 != 0x4 || (index != 0 && index != 255)
+    }
+
+    /// 面に付けられるか。
+    ///
+    /// # 契約
+    /// - 前: `caps` は作った色表の DDPCAPS_*
+    /// - 後: 8 ビットの色表の番号の面と、256 色の色表の組だけ真 @kani(ddraw_palettes_fit_indexed_surfaces)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(u32, Format) -> bool)]
+    pub(crate) const fn fits(caps: u32, format: Format) -> bool {
+        matches!(format, Format::Indexed8) && Palette::colors(caps) == 256
+    }
+
     /// 深さのフラグに応じた色数。
     ///
     /// # 契約
@@ -388,6 +446,28 @@ impl Palette {
     pub(crate) const fn colors(caps: u32) -> u32 {
         if caps & 0x100 != 0 { 2 } else if caps & 0x200 != 0 { 4 } else if caps & 0x1 != 0 { 16 } else { 256 }
     }
+
+    /// 色数 `colors` の色表の、`first` から `count` 個の項目の範囲。
+    ///
+    /// # 契約
+    /// - 拒む: 空か、色数を超える範囲なら `None` @kani(ddraw_palette_spans_stay_inside)
+    /// - 後: 色数に収まる `count` 個の範囲 @kani(ddraw_palette_spans_stay_inside)
+    ///
+    /// 篩型で絞らない: 番号と数はどの値でも (全関数)
+    #[flux_rs::spec(fn(u32, u32, u32) -> Option<core::ops::Range<u32>>)]
+    pub(crate) fn span(colors: u32, first: u32, count: u32) -> Option<core::ops::Range<u32>> {
+        let end = first.checked_add(count)?;
+        (first < end && end <= colors).then_some(first..end)
+    }
+}
+
+/// SetClipList の RGNDATA。
+#[derive(Clone, Debug)]
+pub(crate) struct ClipList {
+    /// rcBound。渡されたまま持つ (実機: GetClipList が同じ値を返す — kikizake ddclip の list)。
+    pub(crate) bound: Rect,
+    /// 矩形。渡された並びのまま持つ。
+    pub(crate) rects: Vec<Rect>,
 }
 
 /// クリッパの状態。
@@ -397,8 +477,8 @@ pub(crate) struct Clipper {
     pub(crate) device: Option<u32>,
     /// SetHWnd のウィンドウ。
     pub(crate) hwnd: Option<Hwnd>,
-    /// SetClipList の矩形 (決めていなければ `None`)。
-    pub(crate) rects: Option<Vec<Rect>>,
+    /// SetClipList のリスト (決めていなければ `None`)。
+    pub(crate) list: Option<ClipList>,
 }
 
 /// プロセスの DirectDraw のオブジェクト: ゲストの番地から状態へ。

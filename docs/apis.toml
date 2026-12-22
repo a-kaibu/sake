@@ -2001,7 +2001,6 @@ unsupported = [
     "DdrawCase::ChainWithoutBackCount",
     "DdrawCase::OtherPrimaryChainFlags",
     "DdrawCase::OtherChainFlags",
-    "DdrawCase::UnknownChainCaps",
 ]
 verified = ["ddraw.golden: primary.before_level, primary, primary.second, image, odd32, odd8, plain, video, copy, indexed, indexed.copy", "ddflip.golden: chain1, chain2, chain.notype, chain.3donly, chain.primary.normal, chain.primary.exclusive, plain.create", "ddvidmem.golden: plain, video, local, local.alone, nonlocal, both, system, system.video, untyped", "ddtexmem.golden: create, level, caps, hr, second"]
 
@@ -2640,12 +2639,11 @@ verified = ["ddpal.golden: pal1bit.caps, pal8alpha.caps, pal4init.caps, pal8allo
 [[api]]
 module = "ddraw"
 name = "IDirectDrawPalette::GetEntries"
-contract = "色 dwBase から dwNumEntries 個の PALETTEENTRY を書いて DD_OK。"
+contract = "色 dwBase から dwNumEntries 個の PALETTEENTRY (DDPCAPS_8BITENTRIES なら番号の 1 バイト) を書いて DD_OK。空の範囲か色数を超える範囲は DDERR_INVALIDPARAMS。"
 unsupported = [
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
-    "DdrawCase::OtherFlagsOrEmptyRange",
 ]
 verified = ["ddraw.golden: palette.get, palette.read", "ddpal.golden: pal1bit.all2, pal1bit.over, pal4bit.over"]
 
@@ -2683,12 +2681,11 @@ verified = ["ddraw.golden: indexed.got.release, palette.release"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawPalette::SetEntries"
-contract = "色 dwStartingEntry から dwCount 個を置き換えて DD_OK。"
+contract = "色 dwStartingEntry から dwCount 個を置き換えて DD_OK。空の範囲か色数を超える範囲は DDERR_INVALIDPARAMS。DDPCAPS_ALLOW256 の無い 256 色の色表では 0 番と 255 番を黒と白のまま変えない。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
-    "DdrawCase::OtherFlagsOrEmptyRange",
 ]
 verified = ["ddraw.golden: palette.set", "ddpal.golden: palset.set, palset.over"]
 
@@ -2723,26 +2720,20 @@ verified = ["ddraw.golden: add_ref"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::Blt"
-contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の生の値で塗る。面の外へ出る矩形と空の矩形は DDERR_INVALIDRECT。転送は同じ形式の面の間で、大きさの違う矩形は拡大か縮小をする: 縮小は整数の商と剰余の誤差拡散 (実機: ddstretch.golden)、整数倍の拡大は画素を繰り返す (実機: ddstretch.golden)。非整数倍の拡大は実機の描画基盤で結果が変わるので、kikizake の計測機 (windows-2025) の規則 ((2x+1)×元 − 1) ÷ (2×先) の切り捨てに従う。8 ビットの面から 32 ビットの面へは E_NOTIMPL。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DD_OK。 GetDC の DC を開いている面は転送元でも転送先でも DDERR_SURFACEBUSY。 DDBLT_KEYSRC は転送元の面のキーと同じ画素を写さず、キーを決めていなければ DDERR_INVALIDPARAMS。DDBLT_KEYDEST は DDERR_INVALIDPARAMS (宛先のキーは決められない)。 転送先にクリッパを付けていればその矩形の中だけに写し、クリッパにリストを決めていなければ DDERR_NOCLIPLIST (実機: ddclip.golden)。重なる矩形の並びの正規化は測っていない。"
+contract = "DDBLT_COLORFILL は矩形 (NULL は全体) を dwFillColor の画素に収まるビットで塗る。転送は、一画素のバイト数の同じ面の間で画素のビットをそのまま写し (違えば E_NOTIMPL)、大きさの違う矩形は拡大か縮小をする: 転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違う (kikizake dd8 の stretchx・stretchy)。24 ビットの面・鏡映 (DDBLTFX_MIRRORLEFTRIGHT・MIRRORUPDOWN)・重なる矩形の間では e = 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く (kikizake dd8 の overlap8)。誤りは次の順: 転送先のキー (DDBLT_KEYDEST) と、キーを決めていない DDBLT_KEYSRC は DDERR_INVALIDPARAMS、Lock か DC の残る面は DDERR_SURFACEBUSY、クリッパにリストを決めていなければ DDERR_NOCLIPLIST、空の矩形と、リストの無い面の外へ出る矩形は DDERR_INVALIDRECT。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
 unsupported = [
     "DdrawCase::OtherBltFlags",
-    "DdrawCase::BltWithFx",
-    "DdrawCase::Blt32To8",
-    "DdrawCase::Blt16BitMixedFormat",
-    "DdrawCase::SourceRectEmptyOrOutside",
-    "DdrawCase::DestRectEmptyOrOutside",
+    "DdrawCase::BltWithoutFx",
+    "DdrawCase::OtherBltEffects",
     "DdrawCase::UnreadableArgs",
-    "DdrawCase::BltLockedSurface",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
-    "DdrawCase::ColorKeyHighByte",
     "DdrawCase::PrimaryDirectAccess",
     "DdrawCase::PrimaryWithoutClipper",
     "DdrawCase::ClipperWithoutWindowToPrimary",
     "DdrawCase::ClipperDestroyedWindowToPrimary",
-    "DdrawCase::FillWithSourceOrWithoutFx",
+    "DdrawCase::FillWithSource",
     "DdrawCase::BltFxWrongSize",
-    "DdrawCase::FillColorOutsidePixel",
 ]
 verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge", "ddover.golden: blt.right, blt.left, blt.down, blt.up, blt.diag", "ddstretch.golden: x, y, xy"]
 
@@ -2762,13 +2753,10 @@ name = "IDirectDrawSurface7::BltFast"
 contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK。転送元や転送先の矩形が空か面の外なら切り詰めず DDERR_INVALIDRECT。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。同じ形式のシステムメモリ面では矩形、キー、クリッパの順に判定する。矩形とキーが妥当でも転送先にクリッパがあれば、リストにかかわらず DDERR_BLTFASTCANTCLIP (0x8876023e)。これらの HRESULT を返すとき、画素は変えない (実機: ddclip・kikizake #669)"
 unsupported = [
     "DdrawCase::OtherBltFastFlags",
-    "DdrawCase::BltFastMixedFormats",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::PrimaryDirectAccess",
-    "DdrawCase::BltLockedSurface",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
-    "DdrawCase::ColorKeyHighByte",
 ]
 verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down"]
 
@@ -2887,11 +2875,9 @@ verified = ["ddraw.golden: color_key.get, color_key.low", "ddkey.golden: getkey.
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::GetDC"
-contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を写す。もう DC を開いていれば DDERR_DCALREADYCREATED。"
+contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を、色表が無ければ標準の 256 色 (kikizake dd8 の table) を DC の色表にする。もう DC を開いていれば DDERR_DCALREADYCREATED。"
 unsupported = [
     "DdrawCase::PrimaryDirectAccess",
-    "DdrawCase::DcPaletteless8Bit",
-    "DdrawCase::Dc16BitSurface",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -2944,7 +2930,6 @@ module = "ddraw"
 name = "IDirectDrawSurface7::GetPalette"
 contract = "付けた色表の参照を一つ増やして書き、DD_OK。付けていなければ DDERR_NOPALETTEATTACHED。"
 unsupported = [
-    "DdrawCase::PaletteNot8Bit",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -3118,10 +3103,9 @@ verified = ["ddraw.golden: primary.set_clipper", "ddclip.golden: setclipper, set
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::SetColorKey"
-contract = "転送元の色のキーを決めて DD_OK。キーに NULL ならキーを外して DD_OK。DDCKEY_DESTBLT は 0x887600dc を返す。"
+contract = "転送元の色のキーを、低い値の画素に収まるビットに決めて DD_OK。キーに NULL ならキーを外して DD_OK。DDCKEY_DESTBLT は 0x887600dc を返す。"
 unsupported = [
     "DdrawCase::OtherColorKey",
-    "DdrawCase::ColorKeyUnusedBits",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -3152,9 +3136,8 @@ verified = ["ddrest.golden: sop"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::SetPalette"
-contract = "8 ビットの面に色表を付け、その参照を一つ増やして DD_OK。"
+contract = "8 ビットの面に 256 色の色表を付け、その参照を一つ増やして DD_OK。前の色表は参照を一つ減らして外す。NULL なら色表を外す (無ければ DDERR_NOPALETTEATTACHED)。8 ビットでない面か 256 色でない色表なら DDERR_INVALIDPIXELFORMAT。"
 unsupported = [
-    "DdrawCase::Not8BitOrPaletteAttachedOrDetach",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
@@ -3270,7 +3253,8 @@ name = "IDirectDrawSurface::Blt"
 contract = "塗りつぶしでないのに転送元が NULL なら E_INVALIDARG。他は v7 と同じ (実機: ddlegacy.golden の surf-blt-null)。"
 unsupported = [
     "DdrawCase::OtherBltFlags",
-    "DdrawCase::BltWithFx",
+    "DdrawCase::BltWithoutFx",
+    "DdrawCase::OtherBltEffects",
     "DdrawCase::NotDirectDrawObject",
 ]
 verified = ["ddlegacy.golden: surf-blt-null"]
@@ -3291,13 +3275,10 @@ name = "IDirectDrawSurface::BltFast"
 contract = "転送元の矩形を (x, y) へ同じ大きさで写して DD_OK。転送元や転送先の矩形が空か面の外なら切り詰めず DDERR_INVALIDRECT。DDBLTFAST_SRCCOLORKEY だけの指定は転送元のキーと同じ画素を写さず、キーが未設定なら矩形検査の後に DDERR_INVALIDPARAMS。DDBLTFAST_DESTCOLORKEY だけの指定も DDERR_INVALIDPARAMS。両方指定すればキーに一致する画素も写す (実機: ddkey の検査)。同じ形式のシステムメモリ面では矩形、キー、クリッパの順に判定する。矩形とキーが妥当でも転送先にクリッパがあれば、リストにかかわらず DDERR_BLTFASTCANTCLIP (0x8876023e)。これらの HRESULT を返すとき、画素は変えない (実機: ddclip・kikizake #669)"
 unsupported = [
     "DdrawCase::OtherBltFastFlags",
-    "DdrawCase::BltFastMixedFormats",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::PrimaryDirectAccess",
-    "DdrawCase::BltLockedSurface",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
-    "DdrawCase::ColorKeyHighByte",
 ]
 verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast", "ddkey.golden: fast.srccolorkey, fast.destcolorkey", "ddclip.golden: fast.clipped, fastin, fastout", "ddover.golden: fast.right, fast.down"]
 
@@ -3395,11 +3376,9 @@ verified = ["ddraw.golden: color_key.get, color_key.low", "ddkey.golden: getkey.
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::GetDC"
-contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を写す。もう DC を開いていれば DDERR_DCALREADYCREATED。"
+contract = "面の画素のメモリを描く先にするメモリ DC を作り、そのハンドルを書いて DD_OK (GDI の描画は面のメモリに直に届く)。8 ビットなら付けた色表を、色表が無ければ標準の 256 色 (kikizake dd8 の table) を DC の色表にする。もう DC を開いていれば DDERR_DCALREADYCREATED。"
 unsupported = [
     "DdrawCase::PrimaryDirectAccess",
-    "DdrawCase::DcPaletteless8Bit",
-    "DdrawCase::Dc16BitSurface",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -3431,7 +3410,6 @@ module = "ddraw"
 name = "IDirectDrawSurface::GetPalette"
 contract = "付けた色表の参照を一つ増やして書き、DD_OK。付けていなければ DDERR_NOPALETTEATTACHED。"
 unsupported = [
-    "DdrawCase::PaletteNot8Bit",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -3545,10 +3523,9 @@ verified = ["ddraw.golden: primary.set_clipper", "ddclip.golden: setclipper, set
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::SetColorKey"
-contract = "転送元の色のキーを決めて DD_OK。キーに NULL ならキーを外して DD_OK。DDCKEY_DESTBLT は 0x887600dc を返す。"
+contract = "転送元の色のキーを、低い値の画素に収まるビットに決めて DD_OK。キーに NULL ならキーを外して DD_OK。DDCKEY_DESTBLT は 0x887600dc を返す。"
 unsupported = [
     "DdrawCase::OtherColorKey",
-    "DdrawCase::ColorKeyUnusedBits",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -3569,9 +3546,8 @@ verified = ["ddrest.golden: sop"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::SetPalette"
-contract = "8 ビットの面に色表を付け、その参照を一つ増やして DD_OK。"
+contract = "8 ビットの面に 256 色の色表を付け、その参照を一つ増やして DD_OK。前の色表は参照を一つ減らして外す。NULL なら色表を外す (無ければ DDERR_NOPALETTEATTACHED)。8 ビットでない面か 256 色でない色表なら DDERR_INVALIDPIXELFORMAT。"
 unsupported = [
-    "DdrawCase::Not8BitOrPaletteAttachedOrDetach",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]

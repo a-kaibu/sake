@@ -708,11 +708,13 @@ sake::critsec critsec::an_uninitialized_section_is_unsupported_or_busy
 sake::critsec critsec::any_working_host_matches_windows
 sake::ddraw ddraw::a_part_of_a_transfer_matches_the_whole
 sake::ddraw ddraw::fills_change_only_the_rectangle
-sake::ddraw ddraw::high_bits_are_found_only_in_the_rectangle
+sake::ddraw ddraw::high_bits_are_cleared_only_in_the_rectangle
+sake::ddraw ddraw::overlaps_change_only_what_windows_changes
 sake::ddraw ddraw::pitches_round_rows_up_to_eight_bytes
 sake::ddraw ddraw::planes_address_each_pixel_once
 sake::ddraw ddraw::rectangles_follow_their_corners
 sake::ddraw ddraw::the_ddraw_scenario_matches_windows
+sake::ddraw ddraw::transfers_follow_the_pixel_model
 sake::ddraw ddraw::transfers_refuse_what_they_cannot_do
 sake::ddraw ddraw::transfers_repeat_pixels
 sake::deadlines deadlines::every_batch_size_times_out_the_wait_before_the_event_is_set
