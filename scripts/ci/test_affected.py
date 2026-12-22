@@ -292,7 +292,7 @@ class Others(Case):
         names = set(affected.jobs(None, None, None))
         for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux"}),
                               ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "kani", "flux"}),
-                              ({"docs/trial-bench/a.tsv": "x", "docs/api-evidence.toml": "y"}, set()), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross"}), ({"docs/bench.json": "x"}, {"bench"}),
+                              ({"docs/trial-bench/a.tsv": "x", "docs/api-evidence.toml": "y"}, set()), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/a/plan.txt": "x"}, {"trials", "stages"}), ({"docs/trial-stages.tsv": "x"}, {"trials", "stages"}), ({"docs/bench.json": "x"}, {"bench"}),
                               ({"guest/alpha.c": "x"}, {"test", "windows"})):
             with self.subTest(files):
                 change = self.change(files)

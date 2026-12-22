@@ -3453,6 +3453,16 @@ clauses = []
 kani = "kernelbase_critsec_try_enter"
 
 [[check]]
+apis = ["kernelbase!WaitOnAddress"]
+clauses = []
+kani = "kernelbase_address_wait"
+
+[[check]]
+apis = ["kernelbase!WakeByAddressSingle", "kernelbase!WakeByAddressAll"]
+clauses = []
+kani = "kernelbase_address_wake"
+
+[[check]]
 apis = ["kernelbase!WakeConditionVariable", "kernelbase!WakeAllConditionVariable"]
 clauses = []
 kani = "kernelbase_condition_wake"
@@ -3776,10 +3786,10 @@ clauses = []
 kani = "crt_read_unsupported_matches_the_exact_pair"
 
 [[check]]
-apis = ["sake!ParkEnter", "sake!ParkWait", "sake!ParkWake"]
+apis = ["sake!ParkEnter", "sake!ParkMatching", "sake!ParkWait", "sake!ParkWake"]
 clauses = []
 kani = "park_wake_counts"
-domain = "起こすスレッドの数の決め方 (全ての種類・列の長さ・先頭から続く共有の数)。列の順と語の書き換えは park.rs の試験と guest/srwlock.c の縦断試験、ゲストの C の規則は CBMC の kernelbase_srw_*・kernelbase_condition_*・kernelbase_once_*"
+domain = "起こすスレッドの数の決め方 (全ての種類・列の長さ・先頭から続く共有の数)。列の順と語の書き換えは park.rs の試験と guest/srwlock.c の縦断試験、ゲストの C の規則は CBMC の kernelbase_srw_*・kernelbase_condition_*・kernelbase_once_*・kernelbase_address_*"
 
 [[check]]
 apis = ["sake!SectionWait", "sake!SectionWake"]
