@@ -9,6 +9,7 @@ use super::bits::{A8R8G8B8, X8R8G8B8};
 use super::image::{POOL_DEFAULT, POOL_MANAGED, Shape};
 use super::object::settle;
 use super::state::{Field, State, Z_ENABLE};
+use super::update::refresh;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -71,10 +72,9 @@ const CURRENT: u32 = 1;
 const TEXTURE: u32 = 2;
 
 /// 画素を測った値に決まっている描画の状態 (D3DRENDERSTATETYPE と値)。
-const FIXED: [(usize, u32); 12] = [
+const FIXED: [(usize, u32); 11] = [
     (8, 3),     // FILLMODE = SOLID
     (9, 2),     // SHADEMODE = GOURAUD
-    (15, 0),    // ALPHATESTENABLE
     (26, 0),    // DITHERENABLE
     (28, 0),    // FOGENABLE
     (52, 0),    // STENCILENABLE
@@ -109,6 +109,8 @@ enum Opacity {
     Texture,
     /// 頂点の一つ目の色のアルファ。
     Vertex,
+    /// テクスチャのアルファと、頂点の一つ目の色のアルファの積。
+    Product,
 }
 
 /// 描画の状態を読んだもの。
@@ -122,6 +124,8 @@ struct Pipeline {
     stage: Stage,
     /// アルファの元。
     opacity: Opacity,
+    /// 描く画素のアルファの下限 (アルファの試験、D3DCMP_GREATEREQUAL)。
+    floor: Option<u8>,
     /// 頂点の二つ目の色を足すか。
     specular: bool,
     /// 横と縦の、テクスチャの外の扱い。
@@ -169,10 +173,17 @@ impl Pipeline {
             (4, TEXTURE, DIFFUSE | CURRENT) => Stage::Modulate,
             _ => return None,
         };
-        // ALPHAOP = SELECTARG1 と ALPHAARG1。
-        let opacity = match (stage(4)?, stage(5)?) {
-            (2, TEXTURE) => Opacity::Texture,
-            (2, DIFFUSE) => Opacity::Vertex,
+        // ALPHAOP・ALPHAARG1・ALPHAARG2。
+        let opacity = match (stage(4)?, stage(5)?, stage(6)?) {
+            (2, TEXTURE, _) => Opacity::Texture,
+            (2, DIFFUSE, _) => Opacity::Vertex,
+            (4, DIFFUSE, TEXTURE) => Opacity::Product,
+            _ => return None,
+        };
+        // ALPHATESTENABLE・ALPHAREF・ALPHAFUNC。
+        let floor = match (render(15)?, render(24)?, render(25)?) {
+            (0, _, _) => None,
+            (1, least, 7) => Some(u8::try_from(least).ok()?),
             _ => return None,
         };
         let address = |index: usize| match sampler(index)? {
@@ -186,14 +197,14 @@ impl Pipeline {
             (2, 2) => Filter::Linear,
             _ => return None,
         };
-        Some(Pipeline { back, blend, stage: color, opacity, specular: render(29)? != 0, address: [address(1)?, address(2)?], filter })
+        Some(Pipeline { back, blend, stage: color, opacity, floor, specular: render(29)? != 0, address: [address(1)?, address(2)?], filter })
     }
 }
 
 /// 形 `vertex` の頂点一つのバイト列から。
 ///
 /// # 契約
-/// - 拒む: 短いか、奥行きが 0 でないか、同次座標の逆数が 1 でないか、位置が ±16384 の外なら `None`
+/// - 拒む: 短いか、奥行きが 0 から 1 でないか、同次座標の逆数が 1 でないか、位置が ±16384 の外なら `None`
 /// - 後: 位置は 1/256 画素へ、半分は偶数へ丸めたもの @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (測っていない頂点は拒む)
@@ -208,7 +219,7 @@ fn corner(bytes: &[u8], vertex: Vertex) -> Option<Corner> {
     };
     let uv = [words.next()?, words.next()?].map(f32::from_le_bytes);
     let near = |at: f32| at.abs() <= FARTHEST;
-    if z != 0.0 || rhw != 1.0 || !near(x) || !near(y) || !uv.iter().copied().all(near) {
+    if !(0.0..=1.0).contains(&z) || rhw != 1.0 || !near(x) || !near(y) || !uv.iter().copied().all(near) {
         return None;
     }
     let snap = |at: f32| i64::from(trunc_i32((at * 256.0).round_ties_even()));
@@ -271,11 +282,11 @@ fn sampled(shape: Shape, texels: Rc<Vec<u8>>, pipeline: Pipeline) -> Option<Shee
     })
 }
 
-/// 据えたテクスチャ `texture` の今の画素と形。ゲストのメモリに在れば (動的なテクスチャと MANAGED のテクスチャ) 写す。
+/// 据えたテクスチャ `texture` の今の画素と形。動的なテクスチャはゲストのメモリから写し、MANAGED なら装置の写しを書き換えた所だけ合わせる ([`refresh`])。
 ///
 /// # 契約
 /// - 拒む: DEFAULT でも MANAGED でもないか段が一つでないか Lock しているテクスチャ、読めない画素なら `api` の `End`
-/// - 後: 今の画素の全て。前に渡した写しと同じ中身なら、その写しを分け持つ @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows)
+/// - 後: 今の画素の全て。前に渡した写しと同じ中身なら、その写しを分け持つ @test(sake::guests d3d9tex::the_default_host_matches_windows) @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
 ///
@@ -286,6 +297,10 @@ fn texels(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, texture: u32) -> Resul
     let level = ctx.dll().texture(api, texture)?.image(0);
     let level = level.filter(|image| image.idle() && matches!(image.shape.pool, POOL_DEFAULT | POOL_MANAGED)).ok_or_else(refused)?;
     let shape = level.shape;
+    if shape.pool == POOL_MANAGED {
+        refresh(ctx, api, texture)?;
+        return Ok((shape, Rc::clone(&ctx.dll().texture(api, texture)?.shown)));
+    }
     let read = match level.memory() {
         None => None,
         Some(from) => Some(abi::read_vec(ctx.process(), ctx.env(), from, host_len(shape.bytes()?)).or_unsupported(api, D3d9Case::UnreadableArgs)?),
@@ -319,14 +334,15 @@ fn shade(corners: &[Corner; 3], sheet: Option<&Sheet>, pipeline: Pipeline) -> Op
         (None, true) => Some(Shade::Flat(color)),
         (None, false) if exact(corners) => Some(Shade::Diffuse),
         (Some(sheet), _) if exact(corners) && half_of_rectangle(corners) && (same || (pipeline.stage, pipeline.opacity) == (Stage::Plain, Opacity::Texture)) => {
-            let tint = match pipeline.stage {
-                Stage::Plain => [u8::MAX; 4],
-                Stage::Modulate => color,
+            let [blue, green, red, own] = color;
+            let (over, alpha) = match pipeline.opacity {
+                Opacity::Texture => (u8::MAX, None),
+                Opacity::Vertex => (u8::MAX, Some(own)),
+                Opacity::Product => (own, None),
             };
-            let [_, _, _, own] = color;
-            let alpha = match pipeline.opacity {
-                Opacity::Texture => None,
-                Opacity::Vertex => Some(own),
+            let tint = match pipeline.stage {
+                Stage::Plain => [u8::MAX, u8::MAX, u8::MAX, over],
+                Stage::Modulate => [blue, green, red, over],
             };
             Some(Shade::Texture { sheet: sheet.clone(), dye: Dye { tint, glow, alpha } })
         }
@@ -334,24 +350,46 @@ fn shade(corners: &[Corner; 3], sheet: Option<&Sheet>, pipeline: Pipeline) -> Op
     }
 }
 
+/// `kind` の並びの `index` 番の三角形の、頂点の番号。
+///
+/// # 契約
+/// - 拒む: 三角形の並び (4)・帯 (5)・扇 (6) でなければ `None`
+/// - 後: 並びは続く三つずつ。帯は一つずつずらした三つで、奇数番は向きが揃うよう初めの二頂点を入れ替える。扇はどれも最初の頂点から始める @kani(d3d9_primitive_corners) @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 種類はどの値でも (測っていない種類は拒む)
+#[flux_rs::spec(fn(u32, usize) -> Option<[usize; 3]>)]
+pub(super) const fn numbers(kind: u32, index: usize) -> Option<[usize; 3]> {
+    let (next, last) = (index.saturating_add(1), index.saturating_add(2));
+    match kind {
+        4 => {
+            let first = index.saturating_mul(3);
+            Some([first, first.saturating_add(1), first.saturating_add(2)])
+        }
+        5 if index.is_multiple_of(2) => Some([index, next, last]),
+        5 => Some([next, index, last]),
+        6 => Some([0, next, last]),
+        _ => None,
+    }
+}
+
 /// 頂点 `corners` を `kind` の並びで三角形に分ける。
 ///
 /// # 契約
-/// - 拒む: 三角形の並び (4) と帯 (5) でなければ `None`
-/// - 後: 描く順の三角形。帯の奇数番は向きが揃うよう初めの二頂点を入れ替える @test(sake::guests d3d9draw::the_default_host_matches_windows)
+/// - 拒む: [`numbers`] の拒む種類なら `None`
+/// - 後: 頂点の足りる限りの、描く順の三角形 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (測っていない種類は拒む)
 #[flux_rs::spec(fn(u32, &[Corner]) -> Option<Vec<[Corner; _]>>)]
 fn triangles(kind: u32, corners: &[Corner]) -> Option<Vec<[Corner; 3]>> {
-    match kind {
-        4 => Some(corners.as_chunks::<3>().0.to_vec()),
-        5 => {
-            let turns = [false, true].into_iter().cycle();
-            let strip = corners.windows(3).filter_map(|three| <[Corner; 3]>::try_from(three).ok());
-            Some(strip.zip(turns).map(|([a, b, c], turned)| if turned { [b, a, c] } else { [a, b, c] }).collect())
-        }
-        _ => None,
+    let mut made = Vec::new();
+    for index in 0..corners.len() {
+        let [a, b, c] = numbers(kind, index)?;
+        let (Some(a), Some(b), Some(c)) = (corners.get(a), corners.get(b), corners.get(c)) else {
+            break;
+        };
+        made.push([*a, *b, *c]);
     }
+    Some(made)
 }
 
 /// 装置 `this` が今描けるか。
@@ -388,16 +426,16 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
     let pipeline = Pipeline::of(&device.state, device.depth.is_some()).ok_or(unsupported(api, D3d9Case::DrawState))?;
     let (target, bound, viewport) = (device.target, device.state.texture(0), device.viewport);
     let vertex = Vertex::from_fvf(device.state.fvf).filter(|vertex| stride >= vertex.bytes()).ok_or(unsupported(api, D3d9Case::DrawVertex))?;
-    // 二つ目の色の無い頂点に足す状態は測っていない。
-    if pipeline.specular && vertex == Vertex::Plain {
-        return Err(unsupported(api, D3d9Case::DrawState));
-    }
     let corners: Option<Vec<Corner>> = vertices.chunks_exact(stride).map(|bytes| corner(bytes, vertex)).collect();
     let corners = corners.ok_or(unsupported(api, D3d9Case::DrawVertex))?;
     let triangles = triangles(kind, &corners).ok_or(unsupported(api, D3d9Case::DrawPrimitiveKind))?;
     let shape = ctx.dll().image(api, target)?.shape;
+    // アルファの無い描く先のアルファの試験は測っていない。
+    if !matches!((shape.format, pipeline.floor), (X8R8G8B8, None) | (A8R8G8B8, _)) {
+        return Err(unsupported(api, D3d9Case::DrawState));
+    }
     // 左上から始まらない視野は、テクスチャの座標の端数を変える。その値は測っていない。
-    if !matches!(shape.format, X8R8G8B8 | A8R8G8B8) || (bound.is_some() && !viewport.cornered(shape)) {
+    if bound.is_some() && !viewport.cornered(shape) {
         return Err(unsupported(api, D3d9Case::DrawState));
     }
     let sheet = match bound {
@@ -413,7 +451,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
     let drawing = ctx.dll_mut().image_mut(api, target)?.pixels.host_mut().ok_or(state("描く先の画素がホストに無い"))?;
     for (corners, shade) in triangles.into_iter().zip(shades) {
         if let Some(triangle) = Triangle::new(corners, pipeline.back) {
-            drawing.add(Stroke::Triangle { triangle, shade, blend: pipeline.blend, clip });
+            drawing.add(Stroke::Triangle { triangle, shade, blend: pipeline.blend, floor: pipeline.floor, clip });
         }
     }
     Ok(())
@@ -422,8 +460,8 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
 /// `kind` の `count` 個の図形の頂点の数。
 ///
 /// # 契約
-/// - 拒む: 三角形の並び (4) と帯 (5) でないか、数が 32 ビットに収まらなければ `api` の `End`
-/// - 後: 並びなら三つずつ、帯なら二つと一つずつ @test(sake::guests d3d9draw::the_default_host_matches_windows)
+/// - 拒む: 三角形の並び (4)・帯 (5)・扇 (6) でないか、数が 32 ビットに収まらなければ `api` の `End`
+/// - 後: 並びなら三つずつ、帯と扇なら二つと一つずつ @test(sake::guests d3d9draw::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (測っていない種類は拒む)
@@ -431,7 +469,7 @@ pub(super) fn draw(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, ki
 fn vertex_count(api: &'static str, kind: u32, count: u32) -> Result<u32, End> {
     let vertices = match kind {
         4 => count.checked_mul(3),
-        5 => count.checked_add(2),
+        5 | 6 => count.checked_add(2),
         _ => return Err(unsupported(api, D3d9Case::DrawPrimitiveKind)),
     };
     vertices.ok_or(unsupported(api, D3d9Case::DrawVertex))

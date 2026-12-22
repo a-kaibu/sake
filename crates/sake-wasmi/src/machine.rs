@@ -229,7 +229,7 @@ pub(crate) struct Setup {
     /// `env.guest` の中の領域の始まり (その前に速い経路の表の写しを置く。Wasm の頁の境)。
     pub(crate) region_at: u32,
     /// つなぎの module を作る ([`sake_wasm::chain`])。
-    pub(crate) chain: fn() -> Vec<u8>,
+    pub(crate) chain: fn() -> Option<Vec<u8>>,
     /// ブロックが import する、つなぎの module の関数の名前。
     pub(crate) exports: &'static [&'static str],
     /// ブロックの module が import する関数 (記憶とつなぎの関数の他) を linker に定義する。
@@ -273,7 +273,7 @@ fn build(guest_bytes: &[u8], setup: Setup) -> Result<Parts, Failure> {
     chaining.define("env", "links", links)?;
     // 呼び口 (`call`) の表。wasmi は Rust からブロックを直に呼ぶので、欄を置かない。
     chaining.define("env", "blocks", Table::new(&mut store, TableType::new(RefType::Func, 0, None), Ref::Func(Nullable::Null))?)?;
-    let chain = chaining.instantiate_and_start(&mut store, &Module::new(&engine, (setup.chain)())?)?;
+    let chain = chaining.instantiate_and_start(&mut store, &Module::new(&engine, (setup.chain)().ok_or(Failure::State)?)?)?;
     for name in setup.exports {
         linker.define("env", name, chain.get_func(&store, name).ok_or(Failure::State)?)?;
     }
