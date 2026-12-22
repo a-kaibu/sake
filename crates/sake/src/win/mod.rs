@@ -19,6 +19,8 @@ pub mod d3d11;
 pub mod dxgi;
 mod hid;
 mod winhttp;
+mod companions;
+mod psapi;
 mod env;
 pub mod error;
 pub use self::env::Env;
@@ -45,6 +47,7 @@ pub mod advapi32;
 pub mod kernel32;
 pub mod handles;
 mod modules;
+mod gates;
 mod launch;
 mod procs;
 mod records;
@@ -408,6 +411,8 @@ pub struct Windows {
     advapi32: advapi32::Advapi32,
     /// hid の状態 (無い)。
     hid: hid::Hid,
+    /// psapi の状態 (無い)。
+    psapi: psapi::Psapi,
     /// winhttp の状態 (無い)。
     winhttp: winhttp::Winhttp,
     /// combase の状態 (無い)。
@@ -483,6 +488,8 @@ pub struct Core {
     pub(in crate::win) message_filter: user32::filter::MessageFilter,
     /// 起こされ方で決まる権利 (管理者に上げたか)。
     pub(in crate::win) start: Rights,
+    /// した、DLL を読み込む動作。
+    pub(in crate::win) deeds: companions::Deeds,
 }
 
 /// プロセスが起こされ方で持つ権利。
@@ -524,19 +531,6 @@ fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
         WaitOutcome::TimedOut => Ok(WAIT_TIMEOUT),
         WaitOutcome::Interrupted => Err(state("中断を受け付けない待機が中断された")),
     }
-}
-
-/// 境界の入口の表の `index` 番目のアドレス。
-///
-/// # 契約
-/// - 拒む: 境界の範囲を超えれば `None`
-/// - 後: GATE_FIRST から GATE_SLOT ごとに並べた `index` 番目のアドレス @test(sake::guests sse::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(usize) -> Option<u32>)]
-fn gate_at(index: usize) -> Option<u32> {
-    let offset = u32::try_from(index).ok()?.checked_mul(GATE_SLOT)?;
-    GATE_FIRST.checked_add(offset).filter(|addr| *addr <= GATE_LAST)
 }
 
 impl Windows {
@@ -639,6 +633,7 @@ impl Windows {
             oleaut32: oleaut32::Oleaut32::default(),
             advapi32: advapi32::Advapi32::default(),
             hid: hid::Hid,
+            psapi: psapi::Psapi,
             winhttp: winhttp::Winhttp,
             combase: combase::Combase,
             shcore: shcore::Shcore,
@@ -735,151 +730,4 @@ impl Windows {
         self.core.threads.get_mut(&thread).ok_or(state("実行したスレッドの状態が無い"))?.cpu = cpu;
         Ok(())
     }
-
-    /// import を、読み込んだ DLL の export か境界の入口へ結びつけ、そのアドレスを返す。
-    ///
-    /// # 契約
-    /// - 拒む: 隣の DLL に無い export、境界の入口が尽きれば `End`
-    /// - 後: 隣の DLL の import はその export のアドレス。他は互換層の表を覚え、境界の入口のアドレス
-    /// - 変える: self
-    /// - 失敗: 変えうる self — 表を覚えた後で入口が尽きる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
-    #[flux_rs::spec(fn(&mut Self, &Import) -> Result<u32, End>)]
-    fn bind(&mut self, import: &Import) -> Result<u32, End> {
-        if let Some(addr) = self.guest_entry(&import.module, &import.symbol)? {
-            return Ok(addr);
-        }
-        if self.beside_exe(&import.module) {
-            return self.export(&import.module, &import.symbol);
-        }
-        self.imported_table(&import.module);
-        self.host_gate(import).ok_or(End::Unsupported(Unsupported::TooManyImports))
-    }
-
-    /// import を互換層の関数の境界の入口へ結びつけ、そのアドレスを返す。入口が尽きたら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 入口が尽きれば `None`
-    /// - 後: 互換層の表にあればその関数、無ければ扱わない関数の入口 (同じ相手は同じ入口) のアドレス
-    /// - 変える: self.core
-    /// - 失敗: 変えうる self.core — 新しい入口を足した後で範囲を超えると分かる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
-    #[flux_rs::spec(fn(&mut Self, &Import) -> Option<u32>)]
-    fn host_gate(&mut self, import: &Import) -> Option<u32> {
-        let target = match api::Dll::named(&import.module).and_then(|dll| api::find_symbol(dll, &import.symbol)) {
-            Some(spec) => GateTarget::Api(spec),
-            None => GateTarget::Missing {
-                module: import.module.clone(),
-                symbol: match &import.symbol {
-                    Symbol::Name(name) => name.clone(),
-                    Symbol::Ordinal(ordinal) => format!("#{ordinal}"),
-                },
-            },
-        };
-        self.gate_address(target)
-    }
-
-    /// 既にある境界の入口 `target` のアドレス (作らない)。
-    ///
-    /// # 契約
-    /// - 拒む: 入口が無いか境界の範囲を超えれば `None`
-    /// - 後: `target` の入口のアドレス @test(sake::guests sse::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &GateTarget) -> Option<u32>)]
-    fn gate_of(&self, target: &GateTarget) -> Option<u32> {
-        gate_at(self.core.gates.iter().position(|gate| gate == target)?)
-    }
-
-    /// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 入口が境界の範囲を超えれば `None`
-    /// - 後: `target` の入口 (無ければ足す) のアドレス
-    /// - 変える: self.core
-    /// - 失敗: 変えうる self.core — 新しい入口を足した後で範囲を超えると分かる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, GateTarget) -> Option<u32>)]
-    fn gate_address(&mut self, target: GateTarget) -> Option<u32> {
-        if let Some(addr) = self.gate_of(&target) {
-            return Some(addr);
-        }
-        self.core.gates.push(target);
-        gate_at(self.core.gates.len().checked_sub(1)?)
-    }
-
-    /// 通知のスレッドの入口のアドレス (境界の入口 2)。
-    ///
-    /// # 契約
-    /// - 後: 通知のスレッドの入口 (境界の入口 2) のアドレス
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn() -> u32)]
-    const fn wave_service_gate() -> u32 {
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
-    }
-
-    /// 例外ハンドラからの復帰の入口のアドレス (境界の入口 4)。
-    ///
-    /// # 契約
-    /// - 後: 境界の入口 4 のアドレス
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn() -> u32)]
-    const fn exception_return_gate() -> u32 {
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(4))
-    }
-
-    /// 入れ子の登録のハンドラの入口のアドレス (例外は境界の入口 5、巻き戻しは 6)。
-    ///
-    /// # 契約
-    /// - 後: 例外の入れ子なら入口 5、巻き戻しの入れ子なら入口 6 のアドレス
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(kernel32::seh::Nested) -> u32)]
-    const fn nested_gate(nested: kernel32::seh::Nested) -> u32 {
-        let index = match nested {
-            kernel32::seh::Nested::Exception => 5,
-            kernel32::seh::Nested::Unwind => 6,
-        };
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(index))
-    }
-
-    /// スレッドの連なりの底の登録のハンドラの入口のアドレス (境界の入口 7)。
-    ///
-    /// # 契約
-    /// - 後: 境界の入口 7 のアドレス
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn() -> u32)]
-    const fn bottom_gate() -> u32 {
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(7))
-    }
-
-    /// `addr` が入れ子の登録のハンドラの入口なら、その種類。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 入口 5 なら例外、入口 6 なら巻き戻しの入れ子。他は `None`
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(u32) -> Option<kernel32::seh::Nested>)]
-    fn nested_of(addr: u32) -> Option<kernel32::seh::Nested> {
-        [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| Self::nested_gate(*nested) == addr)
-    }
-
-    /// 知らせの入口のアドレス (境界の入口 3)。
-    ///
-    /// # 契約
-    /// - 後: 知らせの入口 (境界の入口 3) のアドレス
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn() -> u32)]
-    const fn attach_gate() -> u32 {
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
-    }
-
 }

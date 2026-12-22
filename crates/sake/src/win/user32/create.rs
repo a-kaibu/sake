@@ -247,6 +247,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
         role: super::Role::Guest,
     };
     ctx.dll_mut().windows.insert(hwnd, window);
+    ctx.parts().1.deeds.mark(crate::win::companions::Deed::Window);
     let args = created(args, rect, placement.ex_style);
     ctx.dll_mut().creating.insert(hwnd, args);
     if let Some(error) = entry_error {

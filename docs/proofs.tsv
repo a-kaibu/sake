@@ -36,6 +36,7 @@ codepage_utf8_decode_is_measured	5	4 バイトまでの任意の列
 codepage_utf8_encode_is_measured	5	任意の 2 単位
 codepage_western_round_trip	28	1 バイト
 comctl_init_decision	1	InitCommonControlsEx の決め方 decide の全 u32 の大きさ・種類・登録済みの種類。拒否・未測定・登録後の集合と 0x582 を残すかを確かめる。ゲストのメモリの読み書きを除く。
+companion_deeds	1	動作の印の全ての組
 computer_name_answer	1	GetComputerNameA・GetComputerNameW の入れ物の答え (answer)。全 u32 の大きさ。伝えた要る大きさで呼び直せば収まる
 condition_variable_init	1	InitializeConditionVariable の値は待つものの無い 0
 context_part_ranges	1	GetThreadContext の旗ごとの欄の範囲 (part)。全 u32 の旗の組
@@ -318,6 +319,7 @@ profile_fit_rules	8	三バイトの ASCII の文字列と大きさ 0 から 6
 profile_int_rules	6	三桁の数字・符号・英字・16 進の一桁
 profile_names_match_ascii_case	4	二文字の ASCII の名前の全ての組
 protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome の権限の往復、見張りの組
+psapi_module_room	1	入れ物の大きさとモジュールの数の全ての組
 queried_processes	6	queried の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。全ての u32 の権利。
 raw_data_answers	1	GetRawInputData の大きさの答え。全 u32 の大きさ
 raw_data_layout	4	RAWINPUT の並び。全ての見出しと中身の値

@@ -132,17 +132,39 @@ impl Kernel32 {
         }
     }
 
+    /// 名前 `stem` のハンドルを、表の DLL のページとして渡したか。
+    ///
+    /// # 契約
+    /// - 後: ページを置いていれば真 @test(sake::guests procmods::the_default_host_matches_windows)
+    pub(in crate::win) fn handed_out(&self, stem: &str) -> bool {
+        self.table_modules.get(stem).is_some_and(|module| module.base.is_some())
+    }
+
+    /// 読み込んだ表の DLL の名前。
+    ///
+    /// # 契約
+    /// - 後: import に書かれたか読み込んだ数が 0 でない、sake の DLL でない表の DLL の名前 (名前の順) @test(sake::guests procmods::the_default_host_matches_windows)
+    pub(in crate::win) fn loaded_stems(&self) -> Vec<&str> {
+        // sake の DLL (sake の C のランタイムが呼ぶ口) は Windows に無いので数えない。
+        let sake = crate::win::api::Dll::Sake.name();
+        let mut out = Vec::new();
+        for (loaded, module) in &self.table_modules {
+            if (module.imported || module.loads != 0) && loaded.as_str() != sake {
+                out.push(loaded.as_str());
+            }
+        }
+        out
+    }
+
     /// 読み込んだ表の DLL のうち、sake の DLL と、他にどの DLL が一緒に読み込まれるかを測った組 ([`RESIDENT`] と [`KEPT`]) を除いたもの。
     ///
     /// # 契約
     /// - 後: import に書かれたか読み込んだ数が 0 でない、測っていない表の DLL の名前 (名前の順) @test(sake::guests richctl::the_default_host_matches_windows)
     pub(in crate::win) fn unmeasured_loads(&self) -> Vec<&str> {
-        // sake の DLL (sake の C のランタイムが呼ぶ口) は Windows に無いので数えない。
-        let sake = crate::win::api::Dll::Sake.name();
         let mut out = Vec::new();
-        for (loaded, module) in &self.table_modules {
-            if (module.imported || module.loads != 0) && loaded.as_str() != sake && !measured_stem(loaded) {
-                out.push(loaded.as_str());
+        for loaded in self.loaded_stems() {
+            if !measured_stem(loaded) {
+                out.push(loaded);
             }
         }
         out
@@ -249,15 +271,26 @@ pub(in crate::win) fn matching_set(class: &ClassDll, unmeasured: &[&str]) -> Opt
     u8::try_from(index).ok().map(SetIndex)
 }
 
+/// DLL の名前 `stem` が、どのプロセスにも初めから読み込まれている DLL か。
+///
+/// # 契約
+/// - 後: [`RESIDENT`] の DLL なら真 @test(sake::guests loadexw::the_default_host_matches_windows)
+pub(in crate::win) fn resident(stem: &str) -> bool {
+    for (resident, _) in RESIDENT {
+        if resident == stem {
+            return true;
+        }
+    }
+    false
+}
+
 /// DLL の名前 `stem` が、一緒に読み込まれる DLL を測った組 ([`RESIDENT`] と [`KEPT`]) のものか。
 ///
 /// # 契約
 /// - 後: [`RESIDENT`] の DLL か、[`KEPT`] の DLL か一緒に読み込む DLL なら真 @test(sake::guests loadexw::the_default_host_matches_windows)
 fn measured_stem(stem: &str) -> bool {
-    for (resident, _) in RESIDENT {
-        if resident == stem {
-            return true;
-        }
+    if resident(stem) {
+        return true;
     }
     for (kept, companion, _) in KEPT {
         if kept == stem || companion == stem {

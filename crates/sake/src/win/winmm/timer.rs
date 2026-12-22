@@ -30,7 +30,7 @@ pub static APIS: [Api; 6] = [
     api!(Winmm, "timeGetTime", time_get_time),
     api!(Winmm, "timeBeginPeriod", time_begin_period),
     api!(Winmm, "timeEndPeriod", time_end_period),
-    api!(Winmm, "timeSetEvent", time_set_event),
+    api!(Winmm, "timeSetEvent", time_set_event, loads Unmeasured),
     api!(Winmm, "timeKillEvent", time_kill_event),
     api!(Winmm, "timeGetDevCaps", time_get_dev_caps),
 ];

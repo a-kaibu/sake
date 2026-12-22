@@ -2116,6 +2116,12 @@ kani = "ole_release_rule"
 domain = "OleUninitialize の OLE と COM の回数の全ての組での決め方。答えと最後のエラーは guest/oleinit.c の縦断試験。"
 
 [[check]]
+apis = ["psapi!EnumProcessModules"]
+clauses = []
+kani = "psapi_module_room"
+domain = "入れ物の大きさとモジュールの数"
+
+[[check]]
 apis = ["sake!ControlProc", "user32!SendDlgItemMessageA"]
 clauses = []
 kani = "user_progress_clamp_in_range"

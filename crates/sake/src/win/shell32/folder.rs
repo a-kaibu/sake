@@ -19,8 +19,8 @@ use crate::win::shell32::{Shell32, needs};
 
 /// 特別なフォルダーの関数。
 pub static APIS: [Api; 2] = [
-    api!(Shell32, "SHGetKnownFolderPath", sh_get_known_folder_path),
-    api!(Shell32, "SHGetFolderPathW", sh_get_folder_path_w),
+    api!(Shell32, "SHGetKnownFolderPath", sh_get_known_folder_path, loads FolderPath),
+    api!(Shell32, "SHGetFolderPathW", sh_get_folder_path_w, loads FolderPath),
 ];
 
 /// 知らない CSIDL の答え。

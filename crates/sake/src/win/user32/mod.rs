@@ -283,6 +283,8 @@ pub struct Local {
     pub classes: BTreeMap<u16, Class>,
     /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
     pub metrics: frame::MetricsOnce,
+    /// ウィンドウを一度でも見せたか (初めて見せるときに読み込まれる DLL がある。[`crate::win::companions`])。
+    pub(in crate::win) ever_shown: bool,
     /// 装置の知らせの登録。
     notices: notices::Notices,
 }

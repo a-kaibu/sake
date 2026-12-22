@@ -724,6 +724,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             window.style |= super::api::WS_VISIBLE;
             user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
             user.raise(hwnd);
+            user.local.ever_shown = true;
         }
         Effect::Hide(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;

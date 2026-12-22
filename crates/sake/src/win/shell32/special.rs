@@ -15,7 +15,7 @@ use crate::guest::Va;
 
 /// 特別なフォルダーの関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "SHGetSpecialFolderPathA", sh_get_special_folder_path_a),
+    api!(Shell32, "SHGetSpecialFolderPathA", sh_get_special_folder_path_a, loads FolderPath),
 ];
 
 /// # 契約

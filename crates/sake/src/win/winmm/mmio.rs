@@ -21,7 +21,7 @@ use super::api::{read_words, write_word};
 
 /// 実装している mmio の関数。
 pub static APIS: [Api; 6] = [
-    api!(Winmm, "mmioOpenA", mmio_open_a),
+    api!(Winmm, "mmioOpenA", mmio_open_a, loads Unmeasured),
     api!(Winmm, "mmioClose", mmio_close),
     api!(Winmm, "mmioRead", mmio_read),
     api!(Winmm, "mmioDescend", mmio_descend),

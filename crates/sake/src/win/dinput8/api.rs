@@ -22,7 +22,7 @@ use super::{needs, vtables};
 
 /// 実装している dinput8 の関数。
 pub static APIS: [Api; 1] = [
-    api!(Dinput8, "DirectInput8Create", direct_input8_create),
+    api!(Dinput8, "DirectInput8Create", direct_input8_create, loads Unmeasured),
 ];
 
 /// E_POINTER。

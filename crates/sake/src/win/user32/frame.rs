@@ -20,7 +20,7 @@ use crate::win::{Reply, access_violation};
 
 /// 枠の大きさの関数。
 pub static APIS: [Api; 8] = [
-    api!(User32, "GetSystemMetrics", get_system_metrics, crate::win::api::FirstUse::Metrics),
+    api!(User32, "GetSystemMetrics", get_system_metrics, crate::win::api::FirstUse::Metrics, loads Metrics),
     api!(User32, "AdjustWindowRectEx", adjust_window_rect_ex, crate::win::api::FirstUse::CALLED),
     api!(User32, "AdjustWindowRect", adjust_window_rect, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetWindowRect", get_window_rect, crate::win::api::FirstUse::CALLED),

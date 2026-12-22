@@ -55,6 +55,7 @@ impl Core {
             periods: winmm::timer::Periods::default(),
             message_filter: user32::filter::MessageFilter::default(),
             start,
+            deeds: super::companions::Deeds::default(),
         }
     }
 }

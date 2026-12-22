@@ -155,6 +155,7 @@ fn create_device(ctx: &mut Ctx<'_, '_, Dxgi>, (adapter, kind, software, flags, l
     for id in [made, child] {
         ctx.dll_mut().retain(id)?;
     }
+    ctx.parts().1.deeds.mark(crate::win::companions::Deed::Device);
     let addresses = [(device, face(ctx, made, Face::Main)?), (context, face(ctx, child, Face::Main)?), (level, chosen)];
     for (out, word) in addresses {
         put(ctx, API, out, &word.to_le_bytes())?;

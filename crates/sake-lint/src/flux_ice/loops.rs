@@ -55,9 +55,21 @@ fn refills(line: &str) -> bool {
 /// 閉包の filter の後に、中で別の並びを `any` で探す閉包の all を続ける行か。
 ///
 /// # 契約
-/// - 後: 一つの行に `.filter(|`・`).all(|`・`.any(|` がこの順にあれば真
+/// - 後: 一つの行の `.filter(` の括弧が閉じた直ぐ後に `.all(|` があり、その後に `.any(|` があれば真 (filter の中の all は数えない)
 fn searches_after_filter(line: &str) -> bool {
-    line.split_once(".filter(|").and_then(|(_, rest)| rest.split_once(").all(|")).is_some_and(|(_, rest)| rest.contains(".any(|"))
+    let Some((_, filter)) = line.split_once(".filter(|") else { return false };
+    let mut depth = 1u32;
+    for (at, byte) in filter.bytes().enumerate() {
+        match byte {
+            b'(' => depth = depth.saturating_add(1),
+            b')' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth == 0 {
+            return filter.get(at.saturating_add(1)..).and_then(|after| after.strip_prefix(".all(|")).is_some_and(|all| all.contains(".any(|"));
+        }
+    }
+    false
 }
 
 /// `lines` に、この部品の扱う止まる形が無い。
@@ -98,7 +110,14 @@ pub(super) fn searching_all(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::refilled_in_fallible_range;
+    use super::{refilled_in_fallible_range, searches_after_filter};
+
+    #[test]
+    fn an_all_inside_the_filter_is_not_found() {
+        assert!(searches_after_filter("wanted.iter().filter(|w| w.on()).all(|w| given.iter().any(|g| g == w))"));
+        assert!(!searches_after_filter(".filter(|c| c.all.iter().all(|s| table.keys().any(|k| k == s)))"));
+        assert!(!searches_after_filter("wanted.iter().filter(|w| w.on()).all(|w| w.good())"));
+    }
 
     #[test]
     fn only_a_refill_inside_a_fallible_range_is_found() {

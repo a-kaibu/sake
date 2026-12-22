@@ -12,7 +12,7 @@ use crate::end::End;
 
 /// シェルの割り当て器の関数。
 pub static APIS: [Api; 1] = [
-    api!(Shell32, "SHGetMalloc", sh_get_malloc),
+    api!(Shell32, "SHGetMalloc", sh_get_malloc, loads ShellMalloc),
 ];
 
 /// # 契約

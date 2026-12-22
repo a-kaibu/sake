@@ -18,8 +18,8 @@ use crate::win::Reply;
 
 /// コモンコントロールの初期化の関数。
 pub static APIS: [Api; 2] = [
-    api!(Comctl32, "InitCommonControls", init_common_controls),
-    api!(Comctl32, "InitCommonControlsEx", init_common_controls_ex),
+    api!(Comctl32, "InitCommonControls", init_common_controls, loads Unmeasured),
+    api!(Comctl32, "InitCommonControlsEx", init_common_controls_ex, loads Unmeasured),
 ];
 
 /// INITCOMMONCONTROLSEX の大きさ。

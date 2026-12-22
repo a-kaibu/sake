@@ -161,6 +161,8 @@ cases! {
         ReplaceClosedAwaitingRequests = "ゲストが閉じて要求の終端を待つファイルを置き換える",
         SameNameOtherFile = "同じ名前で別のファイルの DLL を読み込む",
         SListDepth = "一方向の不可分のリストの、深さが 65535 の頭か、項目があるのに深さが 0 の頭",
+        RuntimeAfterHandle = "他の DLL と一緒に読み込まれた C のランタイム (msvcrt.dll) のハンドルを渡した後の、その DLL の読み込み (ハンドルが変わってしまう)",
+        ModuleSetUnmeasured = "何が一緒に読み込まれるかを測っていない DLL を読み込んだ後の、読み込まれている DLL の一覧",
         SocketHandle = "ソケットのハンドルへの、ファイルの関数",
         TempPathGrows = "完全な名前が環境変数の値より長くて GetTempPathW の入れ物に収まらない (相対の名前)",
         UnmeasuredSectionProtect = "測っていない CreateFileMappingA の保護の指定",

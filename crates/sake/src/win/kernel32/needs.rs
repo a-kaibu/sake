@@ -73,6 +73,16 @@ pub(super) fn table_handle(ctx: &mut Ctx<'_, '_, Kernel32>, stem: &str) -> Resul
     win.table_handle(env, stem)
 }
 
+/// DLL `stem` が、読み込んだ表の DLL か動作と一緒に読み込まれているか。
+///
+/// # 契約
+/// - 後: [`crate::win::Windows::companion`] の答え @test(sake::guests procmods::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn companion(ctx: &Ctx<'_, '_, Kernel32>, stem: &str) -> bool {
+    ctx.view().companion(stem)
+}
+
 /// ハンドル `base` の表の DLL の名前。
 ///
 /// # 契約

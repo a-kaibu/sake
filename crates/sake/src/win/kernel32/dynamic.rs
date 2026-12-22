@@ -139,17 +139,30 @@ impl Windows {
     /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (探すだけ)
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<Option<u32>, End>)]
     pub(in crate::win) fn table_handle(&mut self, env: &mut Env<'_>, stem: &str) -> Result<Option<u32>, End> {
-        let loaded = self.kernel32.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0);
-        if !loaded {
+        if !self.table_loaded(stem) {
             return Ok(None);
         }
+        self.table_page(env, stem).map(Some)
+    }
+
+    /// 表の DLL `stem` のページ (初めてなら置く。読み込んだ数は変えない)。
+    ///
+    /// # 契約
+    /// - 前: `stem` は読み込まれている DLL (表の DLL か、それと一緒に読み込まれた DLL) の名前 @caller
+    /// - 拒む: ページを置けなければ `Resource` の失敗
+    /// - 後: その名前にいつも同じページ @test(sake::guests dynamic::the_default_host_matches_windows)
+    /// - 変える: self, env
+    /// - 失敗: 変えうる env — ページを置く途中で止まる
+    ///
+    /// 篩型で絞らない: 返す番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, &str) -> Result<u32, End>)]
+    pub(in crate::win) fn table_page(&mut self, env: &mut Env<'_>, stem: &str) -> Result<u32, End> {
         if let Some(base) = self.kernel32.table_modules.get(stem).and_then(|module| module.base) {
-            return Ok(Some(base));
+            return Ok(base);
         }
-        let page = self.place_table_header(env)?.map_err(End::Limit)?;
-        let module = self.kernel32.table_modules.get_mut(stem).ok_or(state("表の DLL の状態が無い"))?;
-        module.base = Some(page.get());
-        Ok(Some(page.get()))
+        let page = self.place_table_header(env)?.map_err(End::Limit)?.get();
+        self.kernel32.table_modules.entry(stem.to_owned()).or_default().base = Some(page);
+        Ok(page)
     }
 
     /// ハンドル `base` の表の DLL の名前。
@@ -173,10 +186,10 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&Self, u32) -> TablePath)]
     pub(in crate::win) fn table_path(&self, base: u32) -> TablePath<'_> {
-        match self.kernel32.table_modules.values().find(|module| module.base == Some(base) && (module.imported || module.loads != 0)) {
-            Some(TableModule { path: Some(path), .. }) => TablePath::Known(path),
-            Some(TableModule { path: None, .. }) => TablePath::Unmeasured,
-            None => TablePath::NotTable,
+        match self.kernel32.table_modules.iter().find(|(_, module)| module.base == Some(base)) {
+            Some((_, TableModule { path: Some(path), imported, loads, .. })) if *imported || *loads != 0 => TablePath::Known(path),
+            Some((stem, module)) if module.imported || module.loads != 0 || self.companion(stem) => TablePath::Unmeasured,
+            Some(_) | None => TablePath::NotTable,
         }
     }
 }
@@ -611,7 +624,7 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
         }
         stem
     } else {
-        match needs::table_named(ctx, handle).filter(|stem| loaded_table(ctx, stem)) {
+        match needs::table_named(ctx, handle).filter(|stem| loaded_table(ctx, stem) || needs::companion(ctx, stem)) {
             Some(stem) => stem,
             None => return ctx.fail(WinError::MOD_NOT_FOUND, 0),
         }
@@ -759,7 +772,7 @@ pub(in crate::win) use self::plug::{Loader, resumed, returned, settled};
 mod paths;
 pub(in crate::win) use self::paths::{PathSource, TablePath, path_source};
 use self::paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
-pub(in crate::win) use self::paths::{CLASS_DLLS, ClassDll};
+pub(in crate::win) use self::paths::{CLASS_DLLS, ClassDll, resident};
 use self::paths::Release;
 use self::fullname::load_full_name;
 mod absent;

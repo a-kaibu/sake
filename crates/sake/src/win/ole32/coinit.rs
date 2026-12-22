@@ -27,6 +27,7 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::ole32::com::S_OK;
 use crate::win::error::WinError;
 use crate::win::Reply;
+use crate::win::companions::Deed;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::Ole32;
 use crate::end::End;
@@ -37,9 +38,9 @@ pub static APIS: [Api; 6] = [
     api!(Ole32, "CoInitialize", co_initialize),
     api!(Ole32, "CoInitializeEx", co_initialize_ex),
     api!(Ole32, "CoUninitialize", co_uninitialize),
-    api!(Ole32, "OleInitialize", ole_initialize),
+    api!(Ole32, "OleInitialize", ole_initialize, loads Unmeasured),
     api!(Ole32, "OleUninitialize", ole_uninitialize),
-    api!(Ole32, "CoCreateGuid", co_create_guid),
+    api!(Ole32, "CoCreateGuid", co_create_guid, loads Guid),
 ];
 
 /// S_FALSE (既に初期化してある)。
@@ -275,6 +276,10 @@ pub(in crate::win) fn initialize(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str
     match init_step(ctx.dll().co_init.entered.get(&thread).copied(), wanted) {
         InitStep::First(entered) => {
             ctx.dll_mut().co_init.entered.insert(thread, entered);
+            ctx.parts().1.deeds.mark(match wanted {
+                Apartment::Single => Deed::SingleApartment,
+                Apartment::Multi => Deed::MultiApartment,
+            });
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(S_OK)
         }

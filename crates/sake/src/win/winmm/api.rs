@@ -21,9 +21,9 @@ use crate::win::{Env, Pending, Reply, Windows, state};
 
 /// 実装している winmm の関数。
 pub static APIS: [Api; 11] = [
-    api!(Winmm, "waveInGetNumDevs", wave_in_get_num_devs),
-    api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs),
-    api!(Winmm, "waveOutOpen", wave_out_open),
+    api!(Winmm, "waveInGetNumDevs", wave_in_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutOpen", wave_out_open, loads Unmeasured),
     api!(Winmm, "waveOutClose", wave_out_close),
     api!(Winmm, "waveOutPrepareHeader", wave_out_prepare_header),
     api!(Winmm, "waveOutUnprepareHeader", wave_out_unprepare_header),

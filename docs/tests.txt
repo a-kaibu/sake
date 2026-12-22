@@ -13,6 +13,7 @@ sake win::api::tests::every_api_is_found_where_the_tables_put_it
 sake win::api::tests::every_dll_is_named_back
 sake win::api::tests::every_ordinal_names_an_api
 sake win::api::tests::names_are_unique_within_a_module
+sake win::companions::tests::the_closures_are_sorted_and_name_real_modules
 sake win::d3d11::dxbc::tests::a_truncated_container_is_refused
 sake win::d3d11::dxbc::tests::the_checksum_is_md5_with_another_tail
 sake win::d3dx9::asm::lexer::tests::tokens_follow_the_measured_forms
@@ -681,6 +682,7 @@ sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
 sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::exports every_table_function_is_exported_by_windows
+sake::exportsnet each_network_dll_is_listed_with_its_declared_names
 sake::exportsux only_uxtheme_is_listed_with_its_declared_names
 sake::exportsvfw only_msvfw32_is_listed_with_its_declared_names
 sake::fake_host fake_host::the_fake_host_follows_the_model
@@ -1531,6 +1533,8 @@ sake::guests process::any_working_host_matches_windows
 sake::guests process::the_default_host_matches_windows
 sake::guests procid::any_working_host_matches_windows
 sake::guests procid::the_default_host_matches_windows
+sake::guests procmods::any_working_host_matches_windows
+sake::guests procmods::the_default_host_matches_windows
 sake::guests profile::any_working_host_matches_windows
 sake::guests profile::the_default_host_matches_windows
 sake::guests quitqueue::any_working_host_matches_windows

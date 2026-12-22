@@ -21,7 +21,7 @@ use crate::win::user32::User;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
-    api!(User32, "RegisterDeviceNotificationW", register_device_notification_w),
+    api!(User32, "RegisterDeviceNotificationW", register_device_notification_w, loads Notice),
     api!(User32, "UnregisterDeviceNotification", unregister_device_notification),
 ];
 

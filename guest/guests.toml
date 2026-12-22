@@ -2794,6 +2794,14 @@ about = "msvfw32 の DrawDibOpen・DrawDibDraw・DrawDibClose のゲスト (`gue
 golden = true
 
 [[guest]]
+name = "exportsnet"
+about = "ws2_32.dll・winhttp.dll・hid.dll・psapi.dll が export する名前を全て書くゲスト (`guest/exportsnet.c`、書き方は guest/exports.c、体験版 35b2)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
 name = "exportsvfw"
 about = "msvfw32.dll が export する名前を全て書くゲスト (`guest/exportsvfw.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -3080,6 +3088,11 @@ golden = true
 [[guest]]
 name = "netmisc"
 about = "HidD_GetHidGuid・CancelIo・waveInGetNumDevs・WinHTTP のプロキシの設定のゲスト (`guest/netmisc.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "procmods"
+about = "EnumProcessModules と、動作ごとに読み込まれる DLL のゲスト (`guest/procmods.c`、体験版 35b2)。"
 golden = true
 
 [[guest]]

@@ -28,7 +28,7 @@ mod proofs;
 
 /// クラスのオブジェクトの作成の関数。
 pub static APIS: [Api; 1] = [
-    api!(Ole32, "CoCreateInstance", co_create_instance),
+    api!(Ole32, "CoCreateInstance", co_create_instance, loads Unmeasured),
 ];
 
 /// CO_E_NOTINITIALIZED。
