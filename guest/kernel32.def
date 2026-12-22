@@ -1,5 +1,7 @@
 LIBRARY kernel32.dll
 EXPORTS
+AcquireSRWLockExclusive@4
+AcquireSRWLockShared@4
 AddVectoredContinueHandler@8
 AddVectoredExceptionHandler@8
 AreFileApisANSI@0
@@ -152,11 +154,16 @@ HeapFree@12
 HeapReAlloc@16
 HeapSetInformation@16
 HeapSize@12
+InitOnceBeginInitialize@16
+InitOnceComplete@12
+InitOnceExecuteOnce@16
+InitOnceInitialize@4
 InitializeConditionVariable@4
 InitializeCriticalSection@4
 InitializeCriticalSectionAndSpinCount@8
 InitializeCriticalSectionEx@12
 InitializeSListHead@4
+InitializeSRWLock@4
 InterlockedCompareExchange@12
 InterlockedDecrement@4
 InterlockedExchange@8
@@ -208,6 +215,8 @@ QueryPerformanceFrequency@4
 RaiseException@16
 ReadFile@20
 ReleaseMutex@4
+ReleaseSRWLockExclusive@4
+ReleaseSRWLockShared@4
 ReleaseSemaphore@12
 RemoveDirectoryA@4
 RemoveDirectoryW@4
@@ -235,11 +244,15 @@ SetUnhandledExceptionFilter@4
 SetWaitableTimer@24
 SizeofResource@8
 Sleep@4
+SleepConditionVariableCS@12
+SleepConditionVariableSRW@16
 SystemTimeToFileTime@8
 TlsAlloc@0
 TlsFree@4
 TlsGetValue@4
 TlsSetValue@8
+TryAcquireSRWLockExclusive@4
+TryAcquireSRWLockShared@4
 TryEnterCriticalSection@4
 UnhandledExceptionFilter@4
 UnlockFile@20

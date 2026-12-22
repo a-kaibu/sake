@@ -12,7 +12,7 @@ use sake_cpu::{Reg, Width};
 use sake_cpu::ieee::Size;
 use sake_ssa::ir::{Effect, Float, Input, Span, State, Step};
 
-use super::harness::{CODE, Ram, case, compare, sse_case, stack_case, x87_case};
+use super::harness::{CODE, Ram, case, compare, kind, length, sse_case, stack_case, x87_case};
 
 /// 一つの命令で `effects` を行い、全てを値 0 にするブロック。
 fn hand(nodes: Vec<Node>, effects: Vec<Effect>) -> Block {
@@ -29,7 +29,7 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
     let (mut lifted, mut kept) = (0usize, 0usize);
     let mut seen = std::collections::BTreeSet::new();
     for seed in 0..5000u64 {
-        let case = case(seed, 1usize.wrapping_add(usize::try_from(seed % 24).unwrap()));
+        let case = case(seed, length(seed, 24));
         let block = lift(&mut case.ram.clone(), CODE, None, BlockLimit::MAX);
         assert!(block.well_formed(), "種 {seed}: 約束が成り立たない");
         assert!(!block.steps.is_empty(), "種 {seed}: 一つも持ち上げなかった");
@@ -46,8 +46,7 @@ fn lifted_blocks_and_their_rewrites_match_the_reference() {
         let mut eip = CODE;
         for _ in 0..block.steps.len() {
             let inst = sake_cpu::exec::fetch_decode(&mut case.ram.clone(), eip).unwrap();
-            let name = format!("{:?}", inst.op);
-            seen.insert(name.split(|c: char| !c.is_ascii_alphanumeric()).next().unwrap().to_owned());
+            seen.insert(kind(&inst.op));
             eip = eip.wrapping_add(u32::from(inst.len));
         }
         compare(&block, &case).unwrap_or_else(|error| panic!("種 {seed} (持ち上げ): {error}"));
@@ -110,7 +109,7 @@ pub(super) fn rewrites_match(seed: u64, case: &super::harness::Case) -> Block {
 fn sse_blocks_match_the_reference() {
     let (mut steps, mut simd, mut faults) = (0usize, 0usize, 0usize);
     for seed in 0..3000u64 {
-        let case = sse_case(seed, 1usize.wrapping_add(usize::try_from(seed % 12).unwrap()));
+        let case = sse_case(seed, length(seed, 12));
         let block = rewrites_match(seed, &case);
         steps = steps.wrapping_add(block.steps.len());
         match eval(&block, &case.cpu, &mut case.ram.clone()).unwrap().fault {
@@ -130,7 +129,7 @@ fn sse_blocks_match_the_reference() {
 fn x87_blocks_match_the_reference() {
     let (mut steps, mut x87, mut traps, mut faults, mut unmasked) = (0usize, 0usize, 0usize, 0usize, 0usize);
     for seed in 0..4000u64 {
-        let case = x87_case(seed, 1usize.wrapping_add(usize::try_from(seed % 16).unwrap()));
+        let case = x87_case(seed, length(seed, 16));
         let block = rewrites_match(seed, &case);
         steps = steps.wrapping_add(block.steps.len());
         x87 = x87.wrapping_add(block.effects.iter().filter(|effect| matches!(effect, sake_ssa::ir::Effect::X87(_))).count());
