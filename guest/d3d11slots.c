@@ -131,6 +131,15 @@ static void edges(const char *name, DWORD set, DWORD take, DWORD limit, void *a,
     CTX(SLOTS_CALL, set)(context, 0, limit, none);
 }
 
+/* 読む口と書く口の両方へ結び付けられる、R32_UINT のテクスチャ。 */
+static void *texture(void) {
+    static const DWORD DESC[11] = {16, 16, 1, 1, 42, 1, 0, USAGE_DEFAULT, BIND_SRV | BIND_UAV, 0, 0};
+    void *made = NULL;
+    put_value("texture", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_2D)(device, DESC, NULL, &made));
+    done();
+    return keep(made);
+}
+
 static const struct {
     const char *name;
     DWORD set_buffers, get_buffers, set_samplers, get_samplers, set_resources, get_resources, set_ranges, get_ranges;
@@ -471,7 +480,6 @@ static void state(void *cull) {
 
 void entry(void) {
     DWORD sampler[13] = {0x15, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0x7F7FFFFF}, raster[10] = {3, 1, 0, 0, 0, 0, 1, 0, 0, 0}, i;
-    DWORD view[6] = {29, 1, 0, 16, 0, 0}, srv_desc[6] = {29, 1, 0, 16, 0, 0};
     void *a = NULL, *b = NULL, *cull = NULL, *constants, *other, *vertex, *index, *stream, *second, *raw, *raw2, *srv = NULL, *srv2 = NULL, *uav = NULL, *uav2 = NULL;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d11slots: start\r\n");
@@ -482,17 +490,16 @@ void entry(void) {
     index = buffer(64, USAGE_DEFAULT, BIND_IB, 0, 0, 0);
     stream = buffer(64, USAGE_DEFAULT, BIND_SO | BIND_VB | BIND_IB, 0, 0, 0);
     second = buffer(64, USAGE_DEFAULT, BIND_SO | BIND_VB, 0, 0, 0);
-    raw = buffer(64, USAGE_DEFAULT, BIND_SRV | BIND_UAV, 0, 0, 0);
-    raw2 = buffer(64, USAGE_DEFAULT, BIND_SRV | BIND_UAV, 0, 0, 0);
-    view[0] = srv_desc[0] = 42;
+    raw = texture();
+    raw2 = texture();
     put_value("sampler", SLOT(MAKE, device, DEVICE3_CREATE_SAMPLER_STATE)(device, sampler, &a));
     sampler[0] = 0;
     put_value("sampler", SLOT(MAKE, device, DEVICE3_CREATE_SAMPLER_STATE)(device, sampler, &b));
     put_value("raster", SLOT(MAKE, device, DEVICE3_CREATE_RASTERIZER_STATE)(device, raster, &cull));
-    put_value("srv", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, raw, srv_desc, &srv));
-    put_value("srv", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, raw2, srv_desc, &srv2));
-    put_value("uav", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(device, raw, view, &uav));
-    put_value("uav", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(device, raw2, view, &uav2));
+    put_value("srv", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, raw, NULL, &srv));
+    put_value("srv", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, raw2, NULL, &srv2));
+    put_value("uav", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(device, raw, NULL, &uav));
+    put_value("uav", SLOT(MAKE_VIEW, device, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW)(device, raw2, NULL, &uav2));
     done();
     keep(a);
     keep(b);
