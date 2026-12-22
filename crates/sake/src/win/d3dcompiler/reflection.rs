@@ -128,14 +128,14 @@ impl Reflection {
     #[flux_rs::spec(fn(&Container) -> Result<Self, Unread>)]
     pub(super) fn read(container: &Container) -> Result<Self, Unread> {
         let find = |wanted: &[Tag]| container.find(wanted).map(|chunk| (chunk.tag, container.body(chunk)));
-        let onward = |wanted: &[Tag]| container.find(wanted).map(|chunk| (chunk.tag, container.body(chunk).word(0), container.onward(chunk)));
+        let onward = |wanted: &[Tag]| container.find(wanted).map(|chunk| (chunk.tag, container.onward(chunk)));
         let (Some((_, body)), Some(input), Some(output)) = (find(PROGRAMS), onward(INPUTS), onward(OUTPUTS)) else { return Err(Unread::Missing) };
         let program = read_program(&body).ok_or(Unread::Broken)?;
         let pixel = program.version >> 16 == PIXEL;
         let mut signatures = [Vec::new(), Vec::new(), Vec::new()];
         for (read, found) in signatures.iter_mut().zip([Some(input), Some(output), onward(PATCHES)]) {
-            if let Some((tag, count, body)) = found {
-                if !count.is_some_and(|count| holds(count, tag, body.size())) {
+            if let Some((tag, body)) = found {
+                if !body.word(0).is_some_and(|count| holds(count, tag, body.size())) {
                     return Err(Unread::Missing);
                 }
                 *read = read_signature(&body, tag, pixel).ok_or(Unread::Broken)?;

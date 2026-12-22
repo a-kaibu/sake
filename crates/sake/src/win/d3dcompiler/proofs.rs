@@ -301,14 +301,14 @@ fn d3dcompiler_bindings() {
     assert!(read.name.place == Place(32) && read.name.text.is_empty());
 }
 
-/// 全ての数と大きさ: 数が増えても大きさが減っても受けられるようにはならず、0 個はどの大きさでも、1 個は先頭の 2 語と要素の大きさから受ける。
+/// 全ての数と大きさ: 数が増えても大きさが減っても受けられるようにはならず、0 個は先頭の 2 語、1 個はそれに要素を足した大きさから受ける。
 #[kani::proof]
 #[kani::unwind(4)]
 fn d3dcompiler_signature_sizes() {
     let (count, size): (u32, u32) = (kani::any(), kani::any());
     let bytes = crate::guest::host_len(size);
     for (tag, least) in [(*b"ISGN", 32), (*b"OSG5", 36), (*b"PSG1", 40)] {
-        assert!(holds(0, tag, bytes));
+        assert_eq!(holds(0, tag, bytes), size >= 8);
         assert_eq!(holds(1, tag, bytes), size >= least);
         if count > 0 && holds(count, tag, bytes) {
             assert!(holds(count - 1, tag, bytes) && u64::from(count) * 24 + 8 <= u64::from(size));

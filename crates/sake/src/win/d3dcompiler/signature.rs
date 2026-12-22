@@ -83,12 +83,12 @@ const fn stride(tag: Tag) -> u32 {
 /// 中身の先頭から入れ物の終わりまで `room` バイトある、印 `tag` の区画に、要素 `count` 個の署名が入るか。
 ///
 /// # 契約
-/// - 後: 0 個ならいつも、1 個以上なら先頭の 2 語と要素が入れ物の終わりを越えなければ。Windows は区画の終わりは見ない @kani(d3dcompiler_signature_sizes) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
+/// - 後: 先頭の 2 語と要素が入れ物の終わりを越えなければ真。Windows は区画の終わりは見ない @kani(d3dcompiler_signature_sizes) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数も大きさもどの値でも (64 ビットで比べるので溢れない)
 #[flux_rs::spec(fn(u32, [u8; _], usize) -> bool)]
 pub(super) const fn holds(count: u32, tag: Tag, room: usize) -> bool {
-    count == 0 || (count as u64).saturating_mul(stride(tag) as u64).saturating_add(8) <= room as u64
+    (count as u64).saturating_mul(stride(tag) as u64).saturating_add(8) <= room as u64
 }
 
 /// 印 `tag` の署名を、区画の先頭から入れ物の終わりまでの `body` から読む。
