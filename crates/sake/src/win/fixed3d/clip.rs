@@ -189,7 +189,7 @@ impl Bounds {
 ///
 /// 篩型で絞らない: 位置はどの値でも
 #[flux_rs::spec(fn(&[Corner<[f32; _]>; _], [f32; _], bool) -> Vec<[Corner<[f32; _]>; _]>)]
-pub(super) fn on_screen(corners: &[Corner<[f32; 2]>; 3], size: [f32; 2], near: bool) -> Vec<[Corner<[f32; 2]>; 3]> {
+pub(super) fn on_screen(corners: &[Corner<[f32; 2]>; 3], size: [f32; 2], near: bool, spin: usize) -> Vec<[Corner<[f32; 2]>; 3]> {
     let Bounds { right, bottom, sides } = Bounds::of(&corners.each_ref().map(|corner| corner.place), size, near);
     let between = |(a, _): &Marked, (b, _): &Marked, t: f32| {
         let along = |a: f32, b: f32| if crate::k(10) { a * (1.0 - t) + b * t } else if crate::k(11) { t.mul_add(b - a, a) } else if crate::k(12) { b + (1.0 - t) * (a - b) } else { a + t * (b - a) };
@@ -214,6 +214,8 @@ pub(super) fn on_screen(corners: &[Corner<[f32; 2]>; 3], size: [f32; 2], near: b
             Corner { place: places(snap(place)), values }
         })
         .collect();
+    let mut polygon = polygon;
+    if !polygon.is_empty() { let n = polygon.len(); polygon.rotate_left(spin % n); }
     strip(&polygon)
 }
 

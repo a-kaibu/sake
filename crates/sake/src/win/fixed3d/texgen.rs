@@ -170,7 +170,7 @@ fn row(sets: &[&[u32]], index: u32) -> [f32; 4] {
         *value = word;
     }
     match (words.len(), made) {
-        (0, _) => [0.0, 0.0, 1.0, 0.0],
+        (0, _) => if crate::k(190) { [0.0, 0.0, 0.0, 1.0] } else if crate::k(191) { [0.0, 0.0, 1.0, 1.0] } else if crate::k(192) { [0.0; 4] } else { [0.0, 0.0, 1.0, 0.0] },
         (1, [_, _, z, q]) => [0.0, 0.0, z, q],
         (_, made) => made,
     }

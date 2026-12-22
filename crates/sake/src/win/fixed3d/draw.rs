@@ -165,6 +165,7 @@ impl Pipeline<'_> {
     /// - 失敗: 何も変えない
     #[flux_rs::spec(fn(&Self, &mut Target, Layout, Shape, (&[&[u8]], &[usize])) -> Result<(), Refusal>)]
     pub(in crate::win) fn draw(&self, target: &mut Target<'_>, layout: Layout, shape: Shape, (vertices, order): (&[&[u8]], &[usize])) -> Result<(), Refusal> {
+        crate::TRI.store(0, std::sync::atomic::Ordering::Relaxed); if crate::k(1001) { eprintln!("D"); }
         let placer = Placer::new(layout, &self.space, self.view, self.points, &self.stages);
         let mut placed = Vec::with_capacity(vertices.len());
         for raw in vertices {
@@ -183,6 +184,16 @@ impl Pipeline<'_> {
         let View { x, y, width, height, .. } = self.view;
         let (base, window) = if layout.is_placed() { ([x, y], [0..width, 0..height]) } else { ([0, 0], [x..x.saturating_add(width), y..y.saturating_add(height)]) };
         let brush = Brush { pipeline: self, chain: Chain::new(&self.stages, color(self.factor), layout.shines()), base, window };
+        let mut done = vec![false; placed.len()];
+        let mut draw3 = |target: &mut Target<'_>, at: [usize; 3]| {
+            let corners = at.map(|i| placed[i]);
+            let out = corners.iter().any(|v| match v.clip {
+                Some([x, y, z, w]) => x < -w || x > w || y < -w || y > w || z < 0.0 || z > w,
+                None => { let [x, y] = v.place; x < 0.0 || y < 0.0 || x > f32::from(width) || y > f32::from(height) }
+            });
+            brush.triangle(target, &corners, at.map(|i| done[i]));
+            if out { for i in at { done[i] = true; } }
+        };
         match shape {
             Shape::Points => {
                 for vertex in &used {
@@ -204,20 +215,20 @@ let mut before = false;
                 }
             }
             Shape::Triangles => {
-                for corners in used.as_chunks::<3>().0 {
-                    brush.triangle(target, corners);
+                for corners in order.as_chunks::<3>().0 {
+                    draw3(target, *corners);
                 }
             }
             Shape::Strip => {
-                for (corners, odd) in used.array_windows::<3>().zip([false, true].into_iter().cycle()) {
+                for (corners, odd) in order.array_windows::<3>().zip([false, true].into_iter().cycle()) {
                     let [a, b, c] = *corners;
-                    brush.triangle(target, &if odd { [a, c, b] } else { [a, b, c] });
+                    draw3(target, if odd { [a, c, b] } else { [a, b, c] });
                 }
             }
             Shape::Fan => {
-                if let Some((hub, rim)) = used.split_first() {
+                if let Some((hub, rim)) = order.split_first() {
                     for [a, b] in rim.array_windows::<2>() {
-                        brush.triangle(target, &[*a, *b, *hub]);
+                        draw3(target, [*a, *b, *hub]);
                     }
                 }
             }
@@ -320,7 +331,7 @@ impl Brush<'_> {
     /// - 後: 覆う画素が、補間した値の色。平らな塗りなら一つ目の頂点の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _]))]
-    fn triangle(&self, target: &mut Target<'_>, corners: &[Vertex; 3]) {
+    fn triangle(&self, target: &mut Target<'_>, corners: &[Vertex; 3], seen: [bool; 3]) {
         if !self.pipeline.cull.keeps(area(corners)) {
             return;
         }
@@ -328,17 +339,17 @@ impl Brush<'_> {
         let flat = self.pipeline.flat.then(|| first.values.diffuse());
         let [a, b, c] = corners.map(|vertex| vertex.clip);
         match a.zip(b).zip(c) {
-            Some(((a, b), c)) => self.spatial(target, corners, [a, b, c], flat),
-            None => self.placed(target, corners, flat),
+            Some(((a, b), c)) => self.spatial(target, corners, [a, b, c], flat, seen),
+            None => self.placed(target, corners, flat, seen),
         }
     }
 
     /// 変換する頂点の三角形を描く。`clips` は切り取りの空間の位置。
-    fn spatial(&self, target: &mut Target<'_>, corners: &[Vertex; 3], clips: [[f32; 4]; 3], flat: Option<Rgba>) {
+    fn spatial(&self, target: &mut Target<'_>, corners: &[Vertex; 3], clips: [[f32; 4]; 3], flat: Option<Rgba>, seen: [bool; 3]) {
         if crate::k(1000) { for v in corners.iter() { eprintln!("O {} {} {} {:?}", v.place[0], v.place[1], v.values.rhw(), v.values.colour()); } }
         let deep = clips.iter().any(|[_, _, z, w]| *z < 0.0 || z > w);
         if !deep {
-            self.sided(target, corners, clips, flat);
+            self.sided(target, corners, clips, flat, seen);
             return;
         }
         let [a, b, c] = corners;
@@ -352,14 +363,26 @@ impl Brush<'_> {
         for s in 0..6 { if crate::k(80 + s) && !m.is_empty() { let n = m.len(); m.rotate_left(s as usize % n); } }
         let pieces: Vec<[(Vertex, [f32; 4]); 3]> = if crate::k(90) { clip::strip(&m) } else if m.is_empty() { vec![] } else { m[1..].windows(2).map(|w| [m[0], w[0], w[1]]).collect() };
         for piece in pieces {
-            self.sided(target, &piece.map(|p| p.0), piece.map(|p| p.1), flat);
+            self.sided(target, &piece.map(|p| p.0), piece.map(|p| p.1), flat, [false; 3]);
         }
     }
 
-    fn sided(&self, target: &mut Target<'_>, corners: &[Vertex; 3], clips: [[f32; 4]; 3], flat: Option<Rgba>) {
+    fn sided(&self, target: &mut Target<'_>, corners: &[Vertex; 3], clips: [[f32; 4]; 3], flat: Option<Rgba>, seen: [bool; 3]) {
         let [a, b, c] = corners;
         let [ca, cb, cc] = clips;
-        let polygon = [(a, ca), (b, cb), (c, cc)].map(|(corner, place)| Corner { place, values: corner.values });
+        let mut m = [(a, ca), (b, cb), (c, cc)];
+        if crate::k(303) || crate::k(304) {
+            let View { width, height, .. } = self.pipeline.view;
+            let (w, h) = (f32::from(width), f32::from(height));
+            let key = |i: usize| -> f32 { let (v, c) = &m[i]; let [x, y] = v.place; let _ = (y, w, h); if !seen[i] { x } else if crate::k(304) { c[0] } else { c[0] / c[3] } };
+            let (x, y, z) = (key(0), key(1), key(2));
+            if y < x && y <= z { m.rotate_left(1) } else if z < x && z < y { m.rotate_left(2) }
+        } else if crate::k(300) || crate::k(301) || crate::k(302) {
+            let key = |i: usize| -> f32 { let (v, c) = &m[i]; if crate::k(300) { c[0] } else if crate::k(301) { v.place[0] } else { snap(v.place).x as f32 } };
+            let (x, y, z) = (key(0), key(1), key(2));
+            if y < x && y <= z { m.rotate_left(1) } else if z < x && z < y { m.rotate_left(2) }
+        }
+        let polygon = m.map(|(corner, place)| Corner { place, values: corner.values });
         let Some(polygon) = clip::in_space(&polygon, &self.pipeline.view) else {
             self.perspective(target, corners, flat);
             return;
@@ -373,9 +396,21 @@ impl Brush<'_> {
                 Vertex { place: view.screen([x, y, z, w], rhw, -0.5), values: values.with_rhw(rhw), clip: Some([x - w / width, y + w / height, z, w]), size: PointSize { raw: 1.0, drawn: 1.0 } }
             })
             .collect();
-        let Some((hub, rim)) = made.split_first() else { return };
-        for [one, two] in rim.array_windows::<2>() {
-            let piece = [*hub, *one, *two];
+        let n = made.len(); if n < 3 { return }
+        let mut made = made;
+        if let Some(r) = crate::turn_of() { made.rotate_left(r % n); }
+        if crate::k(1001) { eprintln!("G {} {}", n, made.iter().map(|v| { let p = v.place; let o = corners.iter().position(|c| (c.values.rhw() - v.values.rhw()).abs() < 1e-7 && (c.place[0] - p[0]).abs() < 0.01 && (c.place[1] - p[1]).abs() < 0.01).map_or("-".to_string(), |i| i.to_string()); format!("{o}:{:.3}:{:.3}:{:.4}", p[0], p[1], v.values.rhw()) }).collect::<Vec<_>>().join(" ")); eprintln!("GO {}", corners.iter().map(|v| format!("{:.3}:{:.3}:{:?}", v.place[0], v.place[1], v.clip.unwrap())).collect::<Vec<_>>().join(" ")); }
+        let mut set: Vec<[Vertex; 3]> = made[1..].windows(2).map(|w| [made[0], w[0], w[1]]).collect();
+        for i in 0..8usize {
+            if crate::k(260 + i as u32) { let mut m = made.clone(); m.rotate_left(i % n); set = m[1..].windows(2).map(|w| [m[0], w[0], w[1]]).collect(); }
+            for back in [false, true] { if crate::k(if back { 280 } else { 270 } + i as u32) {
+                let mut m: std::collections::VecDeque<Vertex> = made.iter().copied().collect(); m.rotate_left(i % n);
+                let mut o = vec![]; let mut b = back; o.extend(m.pop_front());
+                while !m.is_empty() { o.extend(if b { m.pop_back() } else { m.pop_front() }); b = !b; }
+                set = o.windows(3).enumerate().map(|(k, w)| if (k % 2 == 0) != back { [w[0], w[1], w[2]] } else { [w[1], w[0], w[2]] }).collect();
+            } }
+        }
+        for piece in set {
             if self.pipeline.cull.keeps(area(&piece)) {
                 self.perspective(target, &piece, flat);
             }
@@ -412,22 +447,28 @@ impl Brush<'_> {
     /// - 後: 描く先の外へ出ていれば切った部分を描いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Option<[f32; _]>))]
-    fn placed(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<Rgba>) {
+    fn placed(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<Rgba>, seen: [bool; 3]) {
         if crate::k(1000) { for v in corners.iter() { eprintln!("O {} {} {} {:?}", v.place[0], v.place[1], v.values.rhw(), v.values.colour()); } }
         let near = corners.iter().any(|vertex| vertex.values.rhw() != 1.0);
         let [a, b, c] = corners.map(|vertex| Corner { place: vertex.place, values: if near { vertex.values.weighed(vertex.values.rhw()) } else { vertex.values } });
         // 左の、同じなら上の頂点から始める。
-        let before = |one: &Corner<[f32; 2]>, two: &Corner<[f32; 2]>| one.place < two.place;
-        let turned = if before(&b, &a) && !before(&c, &b) {
+        let View { width, height, .. } = self.pipeline.view;
+        let size = [width, height].map(f32::from);
+        let whole = clip::fits(&corners.map(|v| v.place), size);
+        let key = |i: usize| -> [f32; 2] { let v = &corners[i]; let [x, y] = v.place; if seen[i] && (!whole || crate::k(312)) && !crate::k(310) { [(x / (size[0] * 0.5) - 1.0) / if crate::k(311) { 1.0 } else { v.values.rhw() }, y] } else { [x, y] } };
+        let [ka, kb, kc] = [key(0), key(1), key(2)];
+        let turned = if kb < ka && !(kc < kb) {
             [b, c, a]
-        } else if before(&c, &a) && before(&c, &b) {
+        } else if kc < ka && kc < kb {
             [c, a, b]
         } else {
             [a, b, c]
         };
-        let View { width, height, .. } = self.pipeline.view;
-        let size = [width, height].map(f32::from);
-        let pieces = if clip::fits(&turned.map(|corner| corner.place), size) { vec![turned] } else { clip::on_screen(&turned, size, near) };
+        let mut turned = turned;
+        let mut spin = 0;
+        if !clip::fits(&turned.map(|corner| corner.place), size) { if let Some(r) = crate::turn_of() { turned.rotate_left(r % 3); spin = r / 3; } }
+        if crate::k(1001) { eprintln!("G {} {:?} {:?} {:?}", crate::TRI.load(std::sync::atomic::Ordering::Relaxed), seen, corners.map(|c| c.place), turned.map(|c| c.place)); }
+        let pieces = if clip::fits(&turned.map(|corner| corner.place), size) { vec![turned] } else { clip::on_screen(&turned, size, near, spin) };
         for piece in pieces {
             if crate::k(1000) { for v in piece.iter() { eprintln!("V {} {} {} {:?}", v.place[0], v.place[1], v.values.rhw(), v.values.colour()); } }
             let places = Places::new(piece.map(|corner| corner.place));
