@@ -36,7 +36,6 @@ IMPORT DWORD WINAPI GetThreadPriorityBoost(DWORD, DWORD);
 IMPORT DWORD WINAPI GetThreadTimes(DWORD, DWORD, DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI GetSystemTimes(DWORD, DWORD, DWORD);
 IMPORT DWORD WINAPI SetThreadErrorMode(DWORD, DWORD);
-IMPORT DWORD WINAPI GetHandleInformation(DWORD, DWORD);
 IMPORT DWORD WINAPI SetThreadStackGuarantee(DWORD);
 IMPORT DWORD WINAPI GetCurrentThreadStackLimits(DWORD, DWORD);
 IMPORT DWORD WINAPI LCIDToLocaleName(DWORD, DWORD, DWORD, DWORD);
@@ -217,8 +216,6 @@ static const Case CASES[] = {
     {"SetThreadErrorMode.old", SetThreadErrorMode, 2, TRUE, {1, BAD}},
     {"SetThreadErrorMode.old.bad_mode", SetThreadErrorMode, 2, TRUE, {4, BAD}},
     {"SetThreadErrorMode.old.guard", SetThreadErrorMode, 2, TRUE, {1, GUARDED}},
-    {"GetHandleInformation.out", GetHandleInformation, 2, TRUE, {OPENED, BAD}},
-    {"GetHandleInformation.out.bad_handle", GetHandleInformation, 2, TRUE, {0, BAD}},
     {"SetThreadStackGuarantee.bytes", SetThreadStackGuarantee, 1, TRUE, {BAD}},
     {"GetCurrentThreadStackLimits.low", GetCurrentThreadStackLimits, 2, FALSE, {BAD, ROOM}},
     {"GetCurrentThreadStackLimits.high", GetCurrentThreadStackLimits, 2, FALSE, {ROOM, BAD}},

@@ -84,6 +84,8 @@ pub(super) struct Member<'a> {
     pub(super) parent: u32,
     /// スレッドの数。
     pub(super) threads: usize,
+    /// 優先度 (種類の基の値)。
+    pub(super) priority: u32,
     /// 実行ファイルのファイルの名前。
     pub(super) name: &'a str,
 }
@@ -92,9 +94,9 @@ impl<'a> Member<'a> {
     /// 核 `core` と kernel32 の状態 `kernel32` のプロセス。
     ///
     /// # 契約
-    /// - 後: `core` の番号・親・スレッドの数と、`kernel32` の覚える実行ファイルの名前 @test(sake::guests childsnap::the_default_host_matches_windows)
+    /// - 後: `core` の番号・親・スレッドの数と、`kernel32` の覚える種類の優先度と実行ファイルの名前 @test(sake::guests childsnap::the_default_host_matches_windows)
     fn of(core: &crate::win::Core, kernel32: &'a Kernel32) -> Member<'a> {
-        Member { pid: core.pid, parent: core.parent_pid, threads: core.threads.len(), name: kernel32.process_text.exe_file_name() }
+        Member { pid: core.pid, parent: core.parent_pid, threads: core.threads.len(), priority: kernel32.settings.class.base(), name: kernel32.process_text.exe_file_name() }
     }
 }
 

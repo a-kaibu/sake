@@ -140,7 +140,7 @@ pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
 ///
 /// # 契約
 /// - 拒む: スレッドのハンドルに記録が無ければ内部の不変条件の違反
-/// - 後: イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、mutex はその鍵、ファイルとコンソールとレジストリのキーと自分のプロセスとトークンは扱わない場合、写像と無いハンドルは待てないもの @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
+/// - 後: イベント・セマフォ・待機可能タイマ・ディレクトリの変化の通知・スレッド (終わりの合図)・子のプロセスとそのスレッドは合図、mutex はその鍵、ファイルとコンソールとレジストリのキーと自分のプロセスとトークンは扱わない場合、写像と、待つ権利の無いスレッドのハンドルと、無いハンドルは待てないもの @test(sake::guests waittimer::the_default_host_matches_windows) @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Core, u32) -> Result<Waitable, End>)]
@@ -149,7 +149,8 @@ pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End
         Some(Object::Event(object) | Object::Semaphore(object)) => Waitable::Object(object),
         Some(Object::Timer(timer)) => Waitable::Object(timer.object),
         Some(Object::Change(watch)) => Waitable::Object(watch.signal),
-        Some(Object::Thread(id)) => Waitable::Object(core.records.exit(id).ok_or(state("スレッドのハンドルに記録が無い"))?),
+        Some(Object::Thread(thread)) if thread.access & SYNCHRONIZE == 0 => Waitable::Failed(Unwaitable::Forbidden),
+        Some(Object::Thread(thread)) => Waitable::Object(core.records.exit(thread.id).ok_or(state("スレッドのハンドルに記録が無い"))?),
         Some(Object::ChildProcess(child)) => Waitable::Object(child.exit),
         Some(Object::ChildThread(child)) => Waitable::Object(child.exit),
         Some(Object::Mutex(key)) => Waitable::Mutex(key),
@@ -168,17 +169,22 @@ pub(in crate::win) enum Unwaitable {
     Missing,
     /// 写像のハンドル。
     Section,
+    /// SYNCHRONIZE の権利の無いスレッドのハンドル。
+    Forbidden,
 }
+
+/// 待つ権利 (SYNCHRONIZE)。
+const SYNCHRONIZE: u32 = 0x0010_0000;
 
 /// 待てないハンドルの最後のエラー (どちらも WAIT_FAILED を返す)。
 ///
 /// # 契約
-/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、写像のハンドルは ERROR_ACCESS_DENIED (guest/filemap2.golden の wait.*) @kani(unwaitable_handles_fail_apart) @test(sake::guests filemap2::the_default_host_matches_windows)
+/// - 後: 無いハンドルは ERROR_INVALID_HANDLE、写像と、待つ権利の無いスレッドのハンドルは ERROR_ACCESS_DENIED (guest/filemap2.golden の wait.*、guest/procthr.golden の ids open_thread) @kani(unwaitable_handles_fail_apart) @test(sake::guests filemap2::the_default_host_matches_windows)
 #[flux_rs::sig(fn(Unwaitable) -> WinError)]
 pub(in crate::win) const fn unwaitable(handle: Unwaitable) -> WinError {
     match handle {
         Unwaitable::Missing => WinError::INVALID_HANDLE,
-        Unwaitable::Section => WinError::ACCESS_DENIED,
+        Unwaitable::Section | Unwaitable::Forbidden => WinError::ACCESS_DENIED,
     }
 }
 

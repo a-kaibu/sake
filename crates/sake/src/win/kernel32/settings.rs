@@ -18,6 +18,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::class::Class;
 use crate::win::kernel32::needs;
 use crate::win::kernel32::priority;
 use crate::win::kernel32::sync::caller;
@@ -45,11 +46,15 @@ const THREAD_MODES: u32 = 0x8003;
 /// ES_CONTINUOUS。
 const CONTINUOUS: u32 = 0x8000_0000;
 /// 電源の要求のビット (ES_CONTINUOUS・ES_SYSTEM_REQUIRED・ES_DISPLAY_REQUIRED・ES_AWAYMODE_REQUIRED)。
-const EXECUTION_STATES: u32 = CONTINUOUS | 0x43;
+const EXECUTION_STATES: u32 = CONTINUOUS | AWAY_MODE | 3;
+/// ES_AWAYMODE_REQUIRED ([`CONTINUOUS`] と共にだけ求められる)。
+const AWAY_MODE: u32 = 0x40;
+/// スタックの保証に使えない大きさ (見張りのページと、その前の 1 ページ)。
+const GUARANTEE_MARGIN: u32 = 2 * PAGE;
 /// PROCESS_SET_INFORMATION。
-const SET_INFORMATION: u32 = 0x200;
+pub(super) const SET_INFORMATION: u32 = 0x200;
 /// PROCESS_QUERY_INFORMATION か PROCESS_QUERY_LIMITED_INFORMATION。
-const QUERY_ANY: u32 = 0x1400;
+pub(super) const QUERY_ANY: u32 = 0x1400;
 
 /// プロセスの設定。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +63,10 @@ pub(in crate::win) struct Settings {
     error_mode: u32,
     /// 待ちの明けたスレッドの優先度を上げない (SetProcessPriorityBoost)。
     boost_disabled: bool,
+    /// 優先度の種類 (SetPriorityClass)。
+    pub(super) class: Class,
+    /// 背景の処理の最中か (SetPriorityClass の PROCESS_MODE_BACKGROUND_BEGIN から END まで)。
+    pub(super) background: bool,
 }
 
 /// スレッドの設定。
@@ -75,7 +84,7 @@ pub(in crate::win) struct Habits {
 
 impl Settings {
     /// 始めの設定 (親から受け継ぐエラーモードは 0)。
-    pub(in crate::win) const START: Settings = Settings { error_mode: 0, boost_disabled: false };
+    pub(in crate::win) const START: Settings = Settings { error_mode: 0, boost_disabled: false, class: Class::Normal, background: false };
 
     /// 作るスレッドの始めの設定。
     ///
@@ -108,14 +117,14 @@ impl Habits {
     /// 電源の要求 `asked` を受けて、前の要求を返す。
     ///
     /// # 契約
-    /// - 拒む: [`EXECUTION_STATES`] の外のビットを含めば `None` (何も変えない)
+    /// - 拒む: [`EXECUTION_STATES`] の外のビットを含むか、[`CONTINUOUS`] の無い [`AWAY_MODE`] なら `None` (何も変えない)
     /// - 後: 前の要求を返す。`asked` が [`CONTINUOUS`] を含めばそれを覚え、含まなければ変えない @kani(execution_states)
     /// - 変える: self
     ///
     /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<u32>)]
     const fn request(&mut self, asked: u32) -> Option<u32> {
-        if asked & !EXECUTION_STATES != 0 {
+        if asked & !EXECUTION_STATES != 0 || asked & (AWAY_MODE | CONTINUOUS) == AWAY_MODE {
             return None;
         }
         let before = self.execution;
@@ -128,7 +137,7 @@ impl Habits {
     /// 大きさ `room` のスタックで、保証を少なくとも `asked` バイトにする。
     ///
     /// # 契約
-    /// - 拒む: ページに切り上げた大きさが `room` に収まらなければ偽 (何も変えない)
+    /// - 拒む: ページに切り上げた大きさが、`room` から [`GUARANTEE_MARGIN`] を引いた大きさ以上なら偽 (何も変えない)
     /// - 後: 保証は、前の保証とページに切り上げた `asked` の大きい方。真 @kani(stack_guarantees)
     /// - 変える: self
     ///
@@ -136,7 +145,7 @@ impl Habits {
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> bool)]
     const fn guarantee(&mut self, asked: u32, room: u32) -> bool {
         let Some(rounded) = asked.checked_next_multiple_of(PAGE) else { return false };
-        if rounded >= room {
+        if rounded >= room.saturating_sub(GUARANTEE_MARGIN) {
             return false;
         }
         if rounded > self.guarantee {
@@ -295,14 +304,17 @@ fn get_process_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (process, out): (
 ///
 /// # 契約
 /// - 拒む: 子のプロセスのスレッドのハンドルは `Unsupported`。スレッドの記録が無ければ `End`
-/// - 後: そのスレッドの上げ方を `disabled` が 0 でないかにして TRUE。スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE @test(sake::guests procthr::the_default_host_matches_windows)
+/// - 後: そのスレッドの上げ方を `disabled` が 0 でないかにして TRUE。使えないハンドルは [`priority::thread_id`] のエラーで FALSE @test(sake::guests procthr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn set_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, disabled): (u32, u32)) -> Result<Reply, End> {
-    let Some(id) = priority::thread_id(ctx, "SetThreadPriorityBoost", thread)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    let id = match priority::thread_id(ctx, "SetThreadPriorityBoost", thread, priority::SET_ANY)? {
+        Ok(id) => id,
+        Err(error) => return ctx.fail(error, FALSE),
+    };
     ctx.parts().1.records.habits(id).ok_or(state("優先度の上げ方を置くスレッドの記録が無い"))?.boost_disabled = disabled != 0;
     Ok(Reply::Return(TRUE))
 }
@@ -311,14 +323,17 @@ fn set_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, disabled)
 ///
 /// # 契約
 /// - 拒む: 子のプロセスのスレッドのハンドルは `Unsupported`。スレッドの記録が無ければ `End`。書けない出力先はアクセス違反の返事
-/// - 後: そのスレッドの優先度を上げないなら 1、上げるなら 0 を書いて TRUE。スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE (書かない) @test(sake::guests procthr::the_default_host_matches_windows)
+/// - 後: そのスレッドの優先度を上げないなら 1、上げるなら 0 を書いて TRUE。使えないハンドルは [`priority::thread_id`] のエラーで FALSE (書かない) @test(sake::guests procthr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va)) -> Result<Reply, End>)]
 fn get_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, out): (u32, Va)) -> Result<Reply, End> {
-    let Some(id) = priority::thread_id(ctx, "GetThreadPriorityBoost", thread)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    let id = match priority::thread_id(ctx, "GetThreadPriorityBoost", thread, priority::QUERY_ANY)? {
+        Ok(id) => id,
+        Err(error) => return ctx.fail(error, FALSE),
+    };
     let disabled = u32::from(ctx.parts().1.records.habits(id).ok_or(state("優先度の上げ方を読むスレッドの記録が無い"))?.boost_disabled);
     Ok(ctx.write_or_raise(out, &disabled.to_le_bytes())?.err().unwrap_or(Reply::Return(TRUE)))
 }
@@ -327,7 +342,7 @@ fn get_thread_priority_boost(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, out): (u3
 ///
 /// # 契約
 /// - 拒む: スレッドの記録が無ければ `End`
-/// - 後: 前の要求を返す。[`CONTINUOUS`] を含む要求は覚える。[`EXECUTION_STATES`] の外のビットを含めば ERROR_INVALID_PARAMETER で 0 (何も変えない) @test(sake::guests procthr::the_default_host_matches_windows)
+/// - 後: 前の要求を返す。[`CONTINUOUS`] を含む要求は覚える。[`Habits::request`] が拒めば ERROR_INVALID_PARAMETER で 0 (何も変えない) @test(sake::guests procthr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///

@@ -11,6 +11,17 @@ use crate::win::kernel32::affinity::Placement;
 use crate::win::kernel32::priority::Priority;
 use crate::win::kernel32::settings::Habits;
 
+/// スレッドかプロセスの、始まりと終わりの時刻と、使った CPU の時間。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Lifespan {
+    /// 始まった時刻 (1601 年からの 100 ナノ秒)。
+    pub(super) created: u64,
+    /// 終わった時刻 (まだなら 0)。
+    pub(super) exited: u64,
+    /// 使った CPU の時間 (ナノ秒)。
+    pub(super) spent: u64,
+}
+
 /// 一つのスレッドの記録。スレッドが終わっても、ハンドルが残る間は終了コードを答える。
 #[derive(Debug)]
 struct Record<T, O> {
@@ -28,6 +39,8 @@ struct Record<T, O> {
     priority: Priority,
     /// 覚えて答えるだけの設定 (優先度の上げ方・エラーモードなど)。
     habits: Habits,
+    /// 時刻と CPU の時間 (終わった後もハンドルが残る間は答える)。
+    life: Lifespan,
 }
 
 impl<T, O: Copy> Record<T, O> {
@@ -50,6 +63,8 @@ pub(super) struct Records<T, O> {
     by_id: BTreeMap<u32, Record<T, O>>,
     next_id: u32,
     discarded: BTreeSet<T>,
+    /// プロセスの時刻 (最初のスレッドの始まり) と、全てのスレッドが使った CPU の時間。
+    life: Lifespan,
 }
 
 impl<T: Copy + Ord, O: Copy> Records<T, O> {
@@ -61,7 +76,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(u32) -> Records<T, O>)]
     pub(super) const fn new(first: u32) -> Records<T, O> {
-        Records { by_id: BTreeMap::new(), next_id: first, discarded: BTreeSet::new() }
+        Records { by_id: BTreeMap::new(), next_id: first, discarded: BTreeSet::new(), life: Lifespan { created: 0, exited: 0, spent: 0 } }
     }
 
     /// 次のスレッド ID を渡す (4 ずつ増える)。
@@ -82,13 +97,16 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 前: `id` は [`Records::mint`] が渡した ID @caller
-    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、走らせる CPU は [`Placement::START`]、優先度 0、設定は `habits` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
-    /// - 変える: self.by_id
+    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、走らせる CPU は [`Placement::START`]、優先度 0、設定は `habits`、始まりは時刻 `now`。最初の記録ならプロセスの始まりも `now` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.by_id, self.life
     ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, T, O, Habits))]
-    pub(super) fn open(&mut self, id: u32, thread: T, exit: O, habits: Habits) {
-        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, placement: Placement::START, priority: Priority::Normal, habits });
+    /// 篩型で絞らない: 番号と時刻はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, T, O, Habits, u64))]
+    pub(super) fn open(&mut self, id: u32, thread: T, exit: O, habits: Habits, now: u64) {
+        if self.life.created == 0 {
+            self.life.created = now;
+        }
+        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, placement: Placement::START, priority: Priority::Normal, habits, life: Lifespan { created: now, exited: 0, spent: 0 } });
     }
 
     /// 作りかけで取りやめた (記録を置く前に終わらせた) スレッドを覚える。その終了の知らせは捨てる。
@@ -212,6 +230,44 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
         Some(())
     }
 
+    /// 動いているスレッド `id` に CPU の時間 `nanos` (ナノ秒) を付ける。
+    ///
+    /// # 契約
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: `id` とプロセスの使った時間が `nanos` 増える @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.by_id, self.life
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号と時間はどの値でも (足し算は端で止まる)
+    #[flux_rs::spec(fn(&mut Self, u32, u64) -> Option<()>)]
+    pub(super) fn charge(&mut self, id: u32, nanos: u64) -> Option<()> {
+        let record = self.by_id.get_mut(&id)?;
+        record.life.spent = record.life.spent.saturating_add(nanos);
+        self.life.spent = self.life.spent.saturating_add(nanos);
+        Some(())
+    }
+
+    /// `id` の時刻と CPU の時間 (終わったスレッドも、記録がある間は答える)。
+    ///
+    /// # 契約
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: 記録があれば始まりと終わりの時刻と付けた時間の和、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<Lifespan>)]
+    pub(super) fn life(&self, id: u32) -> Option<Lifespan> {
+        self.by_id.get(&id).map(|record| record.life)
+    }
+
+    /// プロセスの時刻と CPU の時間 (終わって記録の消えたスレッドの分も含む)。
+    ///
+    /// # 契約
+    /// - 後: 最初のスレッドの始まりの時刻と、全てのスレッドに付けた時間の和 @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    #[flux_rs::spec(fn(&Self) -> Lifespan)]
+    pub(super) const fn process_life(&self) -> Lifespan {
+        self.life
+    }
+
     /// `id` のハンドルを一つ開く。記録が無ければ `None`。
     ///
     /// # 契約
@@ -244,19 +300,19 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
         Ok(self.sweep(id))
     }
 
-    /// `id` のスレッドが `code` で終わった。記録が最後なら消し、返す資源を返す。
+    /// `id` のスレッドが時刻 `now` に `code` で終わった。記録が最後なら消し、返す資源を返す。
     ///
     /// # 契約
     /// - 拒む: 記録が無いか、もう終わっていれば `NotRecorded`
-    /// - 後: 終了コードを覚え、ハンドルが無ければ記録を消して終了の資源を `Ok(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 後: 終了コードと時刻を覚え、ハンドルが無ければ記録を消して終了の資源を `Ok(Some(_))` で返す @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<Option<O>, NotRecorded>)]
-    pub(super) fn finish(&mut self, id: u32, code: u32) -> Result<Option<O>, NotRecorded> {
+    #[flux_rs::spec(fn(&mut Self, u32, u32, u64) -> Result<Option<O>, NotRecorded>)]
+    pub(super) fn finish(&mut self, id: u32, code: u32, now: u64) -> Result<Option<O>, NotRecorded> {
         let record = self.by_id.get_mut(&id).filter(|record| record.thread.is_some()).ok_or(NotRecorded)?;
-        (record.thread, record.code) = (None, Some(code));
+        (record.thread, record.code, record.life.exited) = (None, Some(code), now);
         Ok(self.sweep(id))
     }
 
@@ -285,7 +341,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Habits, NotRecorded, Priority, Records};
+    use super::{Habits, Lifespan, NotRecorded, Priority, Records};
     use proptest::prelude::*;
     use std::collections::BTreeMap;
 
@@ -302,6 +358,8 @@ mod tests {
         Finish(usize, u32),
         /// 優先度を置く。
         Prioritize(usize, Priority),
+        /// CPU の時間を付ける。
+        Charge(usize, u64),
     }
 
     /// 模型の一つのスレッド: 動いているか、終了コード、ハンドルの数、記録があるか、優先度。
@@ -312,10 +370,11 @@ mod tests {
         handles: u32,
         present: bool,
         priority: Priority,
+        life: Lifespan,
     }
 
     fn op() -> impl Strategy<Value = Op> {
-        prop_oneof![any::<bool>().prop_map(Op::Spawn), (0..8usize).prop_map(Op::Open), (0..8usize).prop_map(Op::Close), (0..8usize, any::<u32>()).prop_map(|(at, code)| Op::Finish(at, code)), (0..8usize, prop::sample::select(Priority::ALL.to_vec())).prop_map(|(at, priority)| Op::Prioritize(at, priority)),]
+        prop_oneof![any::<bool>().prop_map(Op::Spawn), (0..8usize).prop_map(Op::Open), (0..8usize).prop_map(Op::Close), (0..8usize, any::<u32>()).prop_map(|(at, code)| Op::Finish(at, code)), (0..8usize, prop::sample::select(Priority::ALL.to_vec())).prop_map(|(at, priority)| Op::Prioritize(at, priority)), (0..8usize, any::<u32>()).prop_map(|(at, nanos)| Op::Charge(at, u64::from(nanos))),]
     }
 
     proptest! {
@@ -326,15 +385,17 @@ mod tests {
             let mut records: Records<u32, u32> = Records::new(8);
             let mut ids: Vec<u32> = Vec::new();
             let mut model: BTreeMap<u32, Model> = BTreeMap::new();
-            for op in ops {
+            let mut spent = 0u64;
+            // 時刻は操作の番号 (1 から)。
+            for (now, op) in (1u64..).zip(ops) {
                 match op {
                     Op::Spawn(handle) => {
                         let id = records.mint();
                         prop_assert_eq!(id, ids.last().map_or(8, |last| last.wrapping_add(4)));
                         // 資源は ID と同じ値にして、返した資源がどの記録のものか分かるようにする。
-                        records.open(id, id, id, Habits::START);
+                        records.open(id, id, id, Habits::START, now);
                         ids.push(id);
-                        model.insert(id, Model { running: true, code: None, handles: 0, present: true, priority: Priority::Normal });
+                        model.insert(id, Model { running: true, code: None, handles: 0, present: true, priority: Priority::Normal, life: Lifespan { created: now, exited: 0, spent: 0 } });
                         if handle {
                             prop_assert_eq!(records.open_handle(id), Some(()));
                             if let Some(entry) = model.get_mut(&id) { entry.handles = 1; }
@@ -366,10 +427,11 @@ mod tests {
                     Op::Finish(at, code) => {
                         let Some(&id) = ids.get(at) else { continue };
                         let Some(entry) = model.get_mut(&id) else { continue };
-                        let got = records.finish(id, code);
+                        let got = records.finish(id, code, now);
                         if entry.present && entry.running {
                             entry.running = false;
                             entry.code = Some(code);
+                            entry.life.exited = now;
                             let last = entry.handles == 0;
                             entry.present = !last;
                             prop_assert_eq!(got, Ok(last.then_some(id)));
@@ -385,8 +447,20 @@ mod tests {
                         }
                         prop_assert_eq!(records.set_priority(id, priority), entry.present.then_some(()));
                     }
+                    Op::Charge(at, nanos) => {
+                        let Some(&id) = ids.get(at) else { continue };
+                        let Some(entry) = model.get_mut(&id) else { continue };
+                        if entry.present {
+                            entry.life.spent = entry.life.spent.saturating_add(nanos);
+                            spent = spent.saturating_add(nanos);
+                        }
+                        prop_assert_eq!(records.charge(id, nanos), entry.present.then_some(()));
+                    }
                 }
+                let first = ids.first().and_then(|id| model.get(id)).map_or(0, |entry| entry.life.created);
+                prop_assert_eq!(records.process_life(), Lifespan { created: first, exited: 0, spent });
                 for (&id, entry) in &model {
+                    prop_assert_eq!(records.life(id), entry.present.then_some(entry.life));
                     prop_assert_eq!(records.placement(id).is_some(), entry.present);
                     prop_assert_eq!(records.habits(id).is_some(), entry.present);
                     prop_assert_eq!(records.priority(id), entry.present.then_some(entry.priority));

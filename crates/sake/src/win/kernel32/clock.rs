@@ -89,7 +89,7 @@ pub(super) fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out
 ///
 /// 篩型で絞らない: 時刻は u64 の全ての値をとる
 #[flux_rs::sig(fn(u64) -> [u8; 8])]
-const fn file_time(ticks: u64) -> [u8; 8] {
+pub(super) const fn file_time(ticks: u64) -> [u8; 8] {
     ticks.to_le_bytes()
 }
 
@@ -395,7 +395,7 @@ const PERFORMANCE_TICK_NANOS: u64 = 1_000_000_000 / PERFORMANCE_FREQUENCY;
 ///
 /// 篩型で絞らない: kome の時刻はホストが進め、u64 のナノ秒の全ての値をとる (足し算は端で止まる)
 #[flux_rs::sig(fn(Instant) -> u64)]
-const fn performance_count(now: Instant) -> u64 {
+pub(super) const fn performance_count(now: Instant) -> u64 {
     now.nanos().saturating_add(TICK_PHASE_NANOS) / PERFORMANCE_TICK_NANOS
 }
 

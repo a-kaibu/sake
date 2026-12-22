@@ -3521,3 +3521,9 @@ name = "localetab"
 about = "地域の番号と名前の対応の表の縦断シナリオのゲスト (`guest/localetab.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "cputime"
+about = "計算したスレッドの CPU の時間が増え、割り込みの間隔の倍数で数えられることを確かめるゲスト (`guest/cputime.c`)。命令ごとに時刻の進むホストで動かす (`crates/sake/tests/cputime.rs`)。"
+golden = true
+own = true

@@ -225,7 +225,7 @@ cases! {
         MovieInHiddenParent = "見えない親の子に映した動画の再生と、見える映す先の隠し直しと、閉じること",
         MovieInTopWindow = "子でないウィンドウに動画を映す",
         MsgWaitMutex = "MsgWaitForMultipleObjects で待つ mutex",
-        MsgWaitSection = "MsgWaitForMultipleObjects で待つ写像のハンドル (Windows で測っていない)",
+        MsgWaitSection = "MsgWaitForMultipleObjects で待つ、写像か待つ権利の無いスレッドのハンドル (Windows で測っていない)",
         MultilingualResource = "複数の言語のある資源",
         MultilingualStringTable = "複数の言語のある文字列の表",
         NameInvalidCp932In932 = "932 で CP932 として正しくない名前",

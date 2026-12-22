@@ -39,6 +39,32 @@ pub(super) fn exe_file_name<'a>(ctx: &'a Ctx<'_, '_, Kernel32>) -> &'a str {
     ctx.view().exe_file_name()
 }
 
+/// 番号 `id` のスレッドが、休んでいるプロセスに動いているか。
+///
+/// # 契約
+/// - 後: 他の、終わっていないプロセスに番号 `id` のスレッドがあれば真 @test(sake::guests procthr::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, u32) -> bool)]
+pub(super) fn foreign_thread(ctx: &Ctx<'_, '_, Kernel32>, id: u32) -> bool {
+    ctx.view().foreign_thread(id)
+}
+
+/// 始まりから全てのプロセスが使った CPU の時間 (ナノ秒)。
+///
+/// # 契約
+/// - 後: [`crate::win::Windows::charge`] で付けた時間の和 @test(sake::cputime computing_threads_are_charged_the_cpu_time)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 時間はどの値でも (覚えた値を返すだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>) -> u64)]
+pub(super) fn busy_nanos(ctx: &Ctx<'_, '_, Kernel32>) -> u64 {
+    ctx.view().busy_nanos()
+}
+
 /// 終わっていないプロセスの、プロセス ID の順の一覧。
 ///
 /// # 契約

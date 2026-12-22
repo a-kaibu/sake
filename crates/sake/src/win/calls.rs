@@ -497,7 +497,7 @@ impl Windows {
             env.kernel.release_object(self.core.process, entry.io_done)?;
         }
         let code = u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?;
-        let last = self.core.records.finish(entry.id, code).or(Err(state("スレッドの記録が無い")))?;
+        let last = self.core.records.finish(entry.id, code, env.host.wall().utc).or(Err(state("スレッドの記録が無い")))?;
         self.release_exit(env, last)
     }
 

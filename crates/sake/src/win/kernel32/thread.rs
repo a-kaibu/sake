@@ -4,7 +4,7 @@ use crate::win::cases::Kernel32Case;
 use kome::Resource;
 
 use crate::win::error::WinError;
-use crate::win::handles::{Handle, Object};
+use crate::win::handles::{Handle, Object, ThreadRef};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::{Reply, state};
 use crate::end::End;
@@ -12,6 +12,7 @@ use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
+use crate::win::kernel32::priority::QUERY_ANY;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -41,7 +42,7 @@ fn create_thread(
     };
     let stack = if stack == 0 { ctx.core().default_stack } else { stack };
     let Ok(id) = needs::spawn(ctx, Va::new(start), parameter, stack, crate::win::TlsReason::ThreadAttach, begin)? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
-    let handle = ctx.parts().1.handles.insert(Object::Thread(id)).ok_or(End::Limit(Resource::HostMemory))?;
+    let handle = ctx.parts().1.handles.insert(Object::Thread(ThreadRef { id, access: ThreadRef::ALL_ACCESS })).ok_or(End::Limit(Resource::HostMemory))?;
     ctx.parts().1.records.open_handle(id).ok_or(state("作ったスレッドの記録が無い"))?;
     if id_out != 0 {
         // ID は作成の後に呼び出し元のスレッドの中で書く。書けなければ、スレッドは動いたまま例外になる。
@@ -57,7 +58,7 @@ pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 
 /// # 契約
 /// - 拒む: 疑似ハンドルなら `End`。スレッドのハンドルに記録が無ければ内部の不変条件の違反
-/// - 後: 終了コード (まだ動いていれば STILL_ACTIVE。子のプロセスのスレッドはプロセスの終わりで終えればプロセスの終了コード、guest/childproc.golden の exitthread.after) を書いて TRUE。書けなければ access violation。スレッドでなければ ERROR_INVALID_HANDLE で FALSE
+/// - 後: 終了コード (まだ動いていれば STILL_ACTIVE。子のプロセスのスレッドはプロセスの終わりで終えればプロセスの終了コード、guest/childproc.golden の exitthread.after) を書いて TRUE。書けなければ access violation。スレッドでなければ ERROR_INVALID_HANDLE、問う権利 ([`QUERY_ANY`]) が無ければ ERROR_ACCESS_DENIED で FALSE @test(sake::guests procthr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -67,7 +68,8 @@ fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u3
     const API: &str = "GetExitCodeThread";
     pseudo(API, handle)?;
     let id = match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Thread(id)) => id,
+        Some(Object::Thread(thread)) if thread.access & QUERY_ANY != 0 => thread.id,
+        Some(Object::Thread(_)) => return ctx.fail(WinError::ACCESS_DENIED, FALSE),
         Some(Object::ChildThread(child)) => {
             let code = super::child::reported_exit_code(ctx.main_thread_exit_code(child.process)?);
             return write_exit_code(ctx, code_out, code);

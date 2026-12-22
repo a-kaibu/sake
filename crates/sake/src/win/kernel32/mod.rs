@@ -8,6 +8,7 @@ mod badptr;
 pub(super) mod calendar;
 pub(in crate::win) mod child;
 pub(super) mod text_calls;
+pub(super) mod class;
 pub(super) mod clock;
 pub(super) mod close;
 pub(super) mod compare;
@@ -27,6 +28,7 @@ pub(super) mod folders;
 pub(super) mod global;
 mod hfile;
 pub(super) mod heap;
+mod identity;
 pub(super) mod interlocked;
 pub(super) mod library;
 pub(super) mod localename;
@@ -65,6 +67,7 @@ pub mod sync;
 pub(super) mod thread;
 pub(in crate::win) mod toolhelp;
 pub(super) mod threading;
+mod times;
 pub(super) mod verify;
 pub(super) mod version;
 pub mod vm;
@@ -205,7 +208,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 71] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 74] = [
     &dateform::APIS,
     &longname::APIS,
     &lookup::APIS,
@@ -215,6 +218,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 71] = [
     &atoms::APIS,
     &badptr::APIS,
     &calendar::APIS,
+    &class::APIS,
     &clock::APIS,
     &close::APIS,
     &codepage::APIS,
@@ -237,6 +241,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 71] = [
     &hfile::APIS,
     &global::APIS,
     &heap::APIS,
+    &identity::APIS,
     &interlocked::APIS,
     &library::APIS,
     &localename::APIS,
@@ -271,6 +276,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 71] = [
     &thread::APIS,
     &toolhelp::APIS,
     &threading::APIS,
+    &times::APIS,
     &verify::APIS,
     &version::APIS,
     &wait::APIS,

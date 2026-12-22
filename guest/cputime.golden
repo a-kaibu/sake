@@ -1,0 +1,7 @@
+cputime: start
+own grows=0x00000001 user_remainder=0x00000000 kernel_remainder=0x00000000
+sleeper used=0x00000000 remainder=0x00000000 exited=0x00000001
+worker used=0x00000001 remainder=0x00000000 exited=0x00000001
+process at_least_sum=0x00000001 remainder=0x00000000
+system remainder=0x00000000 idle_within_kernel=0x00000001
+cputime: end

@@ -108,6 +108,10 @@ impl WinError {
     pub const INVALID_LOCK_RANGE: WinError = WinError(307);
     /// ERROR_FILE_EXISTS
     pub const FILE_EXISTS: WinError = WinError(80);
+    /// ERROR_PROCESS_MODE_ALREADY_BACKGROUND (背景の処理の最中の始まり、guest/procthr.golden)
+    pub const PROCESS_MODE_ALREADY_BACKGROUND: WinError = WinError(402);
+    /// ERROR_PROCESS_MODE_NOT_BACKGROUND (背景の処理の最中でない終わり、guest/procthr.golden)
+    pub const PROCESS_MODE_NOT_BACKGROUND: WinError = WinError(403);
     /// ERROR_INVALID_PARAMETER
     pub const INVALID_PARAMETER: WinError = WinError(87);
     /// ERROR_INVALID_SID

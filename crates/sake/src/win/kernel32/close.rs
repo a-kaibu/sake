@@ -75,8 +75,8 @@ pub(super) fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -
                 // 子のプロセスとスレッドの終了の知らせは、ハンドルごとに保持した。
                 Object::ChildProcess(child) => ctx.env().kernel.release_object(process, child.exit)?,
                 Object::ChildThread(child) => ctx.env().kernel.release_object(process, child.exit)?,
-                Object::Thread(id) => {
-                    let last = ctx.parts().1.records.close(id).or(Err(state("スレッドのハンドルの数")))?;
+                Object::Thread(thread) => {
+                    let last = ctx.parts().1.records.close(thread.id).or(Err(state("スレッドのハンドルの数")))?;
                     needs::release_exit(ctx, last)?;
                 }
             }

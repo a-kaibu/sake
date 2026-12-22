@@ -2301,3 +2301,4 @@ sake::watches watches::watches_of_an_ended_process_are_forgotten
 sake::window window::any_speed_gives_the_windows_output
 sake::window window::the_default_host_matches_windows
 sake::window window::the_same_inputs_give_the_same_run
+sake::cputime computing_threads_are_charged_the_cpu_time

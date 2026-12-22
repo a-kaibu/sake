@@ -1,6 +1,6 @@
 //! 覚えて答える設定の値の決まりの証明。Windows 実機との照合は guest/procthr.c の縦断試験。
 
-use super::{CONTINUOUS, EXECUTION_STATES, Habits, NO_ALIGNMENT_FAULT, Settings, combined};
+use super::{AWAY_MODE, CONTINUOUS, EXECUTION_STATES, Habits, GUARANTEE_MARGIN, NO_ALIGNMENT_FAULT, Settings, combined};
 use crate::win::PAGE;
 
 /// 全ての前の値と渡した値で、新しいエラーモードは渡したビットを全て含み、他に加わるのは降りないビットだけ。二度目の同じ値では変わらない。
@@ -19,11 +19,16 @@ fn process_error_modes() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn thread_settings() {
-    let settings = Settings { error_mode: kani::any(), boost_disabled: kani::any() };
+    let settings = Settings { error_mode: kani::any(), boost_disabled: kani::any(), ..Settings::START };
     let mut habits = settings.habits();
     assert!(habits.boost_disabled == settings.boost_disabled);
     habits.set_boost_disabled(false);
     assert!(habits == Habits::START);
+}
+
+/// 知っているビットだけで、AWAY_MODE なら CONTINUOUS も含む要求。
+fn accepted(asked: u32) -> bool {
+    asked & !EXECUTION_STATES == 0 && (asked & AWAY_MODE == 0 || asked & CONTINUOUS != 0)
 }
 
 /// 全ての要求の並び (二つ) で、覚えた要求は [`CONTINUOUS`] を含む最後の正しいもので、断った要求は何も変えない。
@@ -33,11 +38,11 @@ fn execution_states() {
     let mut habits = Habits::START;
     let first: u32 = kani::any();
     let second: u32 = kani::any();
-    let valid = first & !EXECUTION_STATES == 0;
+    let valid = accepted(first);
     assert!(habits.request(first) == valid.then_some(CONTINUOUS));
     let kept = if valid && first & CONTINUOUS != 0 { first } else { CONTINUOUS };
     assert!(habits.execution == kept);
-    assert!(habits.request(second) == (second & !EXECUTION_STATES == 0).then_some(kept));
+    assert!(habits.request(second) == accepted(second).then_some(kept));
     assert!(habits.execution & CONTINUOUS != 0);
 }
 
@@ -54,7 +59,7 @@ fn stack_guarantees() {
     let accepted = habits.guarantee(asked, room);
     assert!(habits.guarantee % PAGE == 0 && habits.guarantee >= before);
     if accepted {
-        assert!(habits.guarantee >= asked && (habits.guarantee == before || (habits.guarantee < room && habits.guarantee - asked < PAGE)));
+        assert!(habits.guarantee >= asked && (habits.guarantee == before || (habits.guarantee < room - GUARANTEE_MARGIN && habits.guarantee - asked < PAGE)));
     } else {
         assert!(habits.guarantee == before);
     }

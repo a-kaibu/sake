@@ -12,7 +12,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
-use crate::win::kernel32::priority::{Aimed, aimed};
+use crate::win::kernel32::priority::{Aimed, SET_ANY, aimed};
 use crate::win::{Reply, state};
 use crate::end::End;
 use kome::Resource;
@@ -131,6 +131,10 @@ impl Placement {
 const ALL_ACCESS: u32 = 0x001F_FFFF;
 /// PROCESS_QUERY_INFORMATION。
 const QUERY_INFORMATION: u32 = 0x400;
+/// THREAD_QUERY_INFORMATION。
+const QUERY_INFORMATION_THREAD: u32 = 0x40;
+/// THREAD_SET_INFORMATION。
+const SET_INFORMATION_THREAD: u32 = 0x20;
 
 /// # 契約
 /// - 拒む: PROCESS_ALL_ACCESS の外の権利と、スレッドの ID を渡されたら `Unsupported`。ハンドルが尽きれば `Limit`
@@ -191,7 +195,7 @@ fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_o
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
 fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetThreadAffinityMask";
-    match aimed(ctx, API, handle)? {
+    match aimed(ctx, API, handle, QUERY_INFORMATION_THREAD | SET_INFORMATION_THREAD)? {
         Aimed::Live(thread) => {
             let id = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.id;
             let placement = ctx.parts().1.records.placement(id).ok_or(state("動いているスレッドに記録が無い"))?;
@@ -201,6 +205,7 @@ fn set_thread_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, mask): (u3
             }
         }
         Aimed::Exited => Err(unsupported(API, Kernel32Case::EndedThread)),
+        Aimed::Forbidden => ctx.fail(WinError::ACCESS_DENIED, 0),
         Aimed::NotThread if mask == 0 || mask & !PROCESSORS != 0 => Err(unsupported(API, Kernel32Case::MaskForNonThread)),
         Aimed::NotThread => ctx.fail(WinError::INVALID_HANDLE, 0),
     }
@@ -221,7 +226,8 @@ fn set_thread_ideal_processor(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, processo
         ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.id
     } else {
         match ctx.core().handles.get(Handle(handle)) {
-            Some(Object::Thread(id)) => id,
+            Some(Object::Thread(thread)) if thread.access & SET_ANY != 0 => thread.id,
+            Some(Object::Thread(_)) => return ctx.fail(WinError::ACCESS_DENIED, u32::MAX),
             Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
             Some(Object::ChildThread(_)) => return Err(unsupported(API, Kernel32Case::ChildThreadHandle)),
             Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
