@@ -29,17 +29,17 @@ const MOST_SIDE: u32 = 0x01ff_ffff;
 
 /// ゲストのメモリに並ぶ画素。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Plane {
+pub(in crate::win::gdiplus) struct Plane {
     /// 色の並び。
-    pub(super) format: PixelFormat,
+    pub(in crate::win::gdiplus) format: PixelFormat,
     /// 幅。
-    pub(super) width: u32,
+    pub(in crate::win::gdiplus) width: u32,
     /// 高さ。
-    pub(super) height: u32,
+    pub(in crate::win::gdiplus) height: u32,
     /// 行の幅 (バイト)。下から上へ並ぶ画素では負の数。
-    pub(super) stride: u32,
+    pub(in crate::win::gdiplus) stride: u32,
     /// 始めの行の番地。
-    pub(super) scan0: u32,
+    pub(in crate::win::gdiplus) scan0: u32,
 }
 
 impl Plane {
@@ -50,7 +50,7 @@ impl Plane {
     ///
     /// 篩型で絞らない: 位置はどの値でも (番地は 32 ビットで回る)
     #[flux_rs::spec(fn(&Self, u32, u32) -> (Va, u32))]
-    pub(super) fn place(&self, x: u32, y: u32) -> (Va, u32) {
+    pub(in crate::win::gdiplus) fn place(&self, x: u32, y: u32) -> (Va, u32) {
         let bits = self.format.bits();
         let (bytes, before) = if bits < 8 { (x / self.format.in_byte(), x % self.format.in_byte()) } else { (x.wrapping_mul(bits / 8), 0) };
         (Va::new(self.scan0.wrapping_add(y.wrapping_mul(self.stride)).wrapping_add(bytes)), before)
@@ -63,7 +63,7 @@ impl Plane {
     ///
     /// 篩型で絞らない: 数はどの値でも (64 ビットで数える)
     #[flux_rs::spec(fn(&Self, u32) -> usize)]
-    pub(super) fn span(&self, count: u32) -> usize {
+    pub(in crate::win::gdiplus) fn span(&self, count: u32) -> usize {
         let bits = self.format.bits();
         if bits < 8 { host_len(count.div_ceil(self.format.in_byte().get())) } else { host_len(count).saturating_mul(host_len(bits / 8)) }
     }
@@ -77,7 +77,7 @@ impl Plane {
 ///
 /// 篩型で絞らない: 大きさはゲストの値でどの値でも
 #[flux_rs::spec(fn(PixelFormat, u32, u32) -> Option<(u32, u32)>)]
-pub(super) fn packed_size(format: PixelFormat, width: u32, height: u32) -> Option<(u32, u32)> {
+pub(in crate::win::gdiplus) fn packed_size(format: PixelFormat, width: u32, height: u32) -> Option<(u32, u32)> {
     let bits = i32::try_from(width).ok()?.checked_mul(format.bits().cast_signed())?.checked_add(31)?;
     let stride = (bits / 32).checked_mul(4)?;
     let size = stride.checked_mul(i32::try_from(height).ok()?)?;
@@ -86,26 +86,26 @@ pub(super) fn packed_size(format: PixelFormat, width: u32, height: u32) -> Optio
 
 /// 貸し出している長方形の左上と高さ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Loan {
+pub(in crate::win::gdiplus) struct Loan {
     /// 左端。
-    pub(super) x: u32,
+    pub(in crate::win::gdiplus) x: u32,
     /// 上端。
-    pub(super) y: u32,
+    pub(in crate::win::gdiplus) y: u32,
     /// 高さ。
-    pub(super) height: u32,
+    pub(in crate::win::gdiplus) height: u32,
 }
 
 /// 絵が分け合う画素とパレット。
 #[derive(Debug)]
-pub(super) struct Sheet {
+pub(in crate::win::gdiplus) struct Sheet {
     /// 画素。
-    pub(super) plane: Plane,
+    pub(in crate::win::gdiplus) plane: Plane,
     /// パレット。
-    pub(super) palette: Palette,
+    pub(in crate::win::gdiplus) palette: Palette,
     /// 貸し出している長方形。
-    pub(super) loan: Option<Loan>,
+    pub(in crate::win::gdiplus) loan: Option<Loan>,
     /// 貸し出している間の答え。貸し出していない画素を一度でも返されると、WrongState から Win32Error に変わったままになる。
-    pub(super) busy: Status,
+    pub(in crate::win::gdiplus) busy: Status,
     /// 分け合う絵の数。
     users: u32,
     /// GDI+ が確保した画素か。
@@ -136,7 +136,7 @@ impl Sheets {
 ///
 /// # 契約
 /// - 後: 内部の不変条件の違反
-pub(super) const fn lost() -> End {
+pub(in crate::win::gdiplus) const fn lost() -> End {
     End::Broken(Broken::State("絵の画素が表に無い"))
 }
 
@@ -150,7 +150,7 @@ pub(super) const fn lost() -> End {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Gdiplus>, u32) -> Result<&Sheet, End>)]
-pub(super) fn sheet_at<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, key: u32) -> Result<&'ctx Sheet, End> {
+pub(in crate::win::gdiplus) fn sheet_at<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, key: u32) -> Result<&'ctx Sheet, End> {
     ctx.dll().sheets.held.get(&key).ok_or(lost())
 }
 
@@ -164,7 +164,7 @@ pub(super) fn sheet_at<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, key: u32) -> Resul
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<&mut Sheet, End>)]
-pub(super) fn sheet_mut<'ctx>(ctx: &'ctx mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<&'ctx mut Sheet, End> {
+pub(in crate::win::gdiplus) fn sheet_mut<'ctx>(ctx: &'ctx mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<&'ctx mut Sheet, End> {
     ctx.dll_mut().sheets.held.get_mut(&key).ok_or(lost())
 }
 
@@ -178,7 +178,7 @@ pub(super) fn sheet_mut<'ctx>(ctx: &'ctx mut Ctx<'_, '_, Gdiplus>, key: u32) -> 
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, u32) -> Result<Result<&Sheet, Status>, End>)]
-pub(super) fn held_sheet<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<&'ctx Sheet, Status>, End> {
+pub(in crate::win::gdiplus) fn held_sheet<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<&'ctx Sheet, Status>, End> {
     match objects::held_object::<Image>(ctx, api, handle)? {
         Ok(image) => Ok(Ok(sheet_at(ctx, image.sheet)?)),
         Err(status) => Ok(Err(status)),
@@ -195,7 +195,7 @@ pub(super) fn held_sheet<'ctx>(ctx: &'ctx Ctx<'_, '_, Gdiplus>, api: &'static st
 ///
 /// 篩型で絞らない: 番号はこれまでに作った数
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Plane, Palette, bool)) -> Result<u32, End>)]
-pub(super) fn add_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (plane, palette, owned): (Plane, Palette, bool)) -> Result<u32, End> {
+pub(in crate::win::gdiplus) fn add_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (plane, palette, owned): (Plane, Palette, bool)) -> Result<u32, End> {
     let sheets = &mut ctx.dll_mut().sheets;
     let key = sheets.made;
     let Some(next) = key.checked_add(1) else { return Err(unsupported(api, GdiplusCase::ObjectsRunOut)) };
@@ -214,7 +214,7 @@ pub(super) fn add_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (plan
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<(), End>)]
-pub(super) fn share_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<(), End> {
+pub(in crate::win::gdiplus) fn share_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<(), End> {
     let sheet = sheet_mut(ctx, key)?;
     let Some(users) = sheet.users.checked_add(1) else { return Err(lost()) };
     sheet.users = users;
@@ -231,7 +231,7 @@ pub(super) fn share_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<()
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<(), End>)]
-pub(super) fn leave_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<(), End> {
+pub(in crate::win::gdiplus) fn leave_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<(), End> {
     let sheet = sheet_mut(ctx, key)?;
     if let Some(users) = sheet.users.checked_sub(1).filter(|users| *users != 0) {
         sheet.users = users;
@@ -259,7 +259,7 @@ pub(super) fn leave_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, key: u32) -> Result<()
 ///
 /// 篩型で絞らない: 大きさはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, PixelFormat, (u32, u32)) -> Result<Option<Plane>, End>)]
-pub(super) fn fresh_plane(ctx: &mut Ctx<'_, '_, Gdiplus>, format: PixelFormat, (width, height): (u32, u32)) -> Result<Option<Plane>, End> {
+pub(in crate::win::gdiplus) fn fresh_plane(ctx: &mut Ctx<'_, '_, Gdiplus>, format: PixelFormat, (width, height): (u32, u32)) -> Result<Option<Plane>, End> {
     let sides = 1..=MOST_SIDE;
     if !format.has_size() || !sides.contains(&width) || !sides.contains(&height) {
         return Ok(None);
@@ -278,7 +278,7 @@ pub(super) fn fresh_plane(ctx: &mut Ctx<'_, '_, Gdiplus>, format: PixelFormat, (
 ///
 /// 篩型で絞らない: 大きさはどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, u32) -> Result<Option<u32>, End>)]
-pub(super) fn pixel_block(ctx: &mut Ctx<'_, '_, Gdiplus>, size: u32) -> Result<Option<u32>, End> {
+pub(in crate::win::gdiplus) fn pixel_block(ctx: &mut Ctx<'_, '_, Gdiplus>, size: u32) -> Result<Option<u32>, End> {
     let Some(block) = needs::heap_alloc(ctx, size, true)? else {
         ctx.set_last_error(WinError::NOT_ENOUGH_MEMORY)?;
         return Ok(None);
@@ -297,7 +297,7 @@ pub(super) fn pixel_block(ctx: &mut Ctx<'_, '_, Gdiplus>, size: u32) -> Result<O
 ///
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<u32, Reply>, End>)]
-pub(super) fn sole_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<u32, Reply>, End> {
+pub(in crate::win::gdiplus) fn sole_sheet(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<u32, Reply>, End> {
     let shared = match objects::held_object::<Image>(ctx, api, handle)? {
         Ok(image) => image.sheet,
         Err(status) => return Ok(Err(status.reply())),

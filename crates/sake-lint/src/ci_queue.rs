@@ -21,6 +21,8 @@
 //!   `ready_for_review` の run が全てのジョブを走らせるので、全ての検査を通らずに main に入る道は無い。
 //!   下書きかは scope が今の PR に問う (scripts/ci/ready.sh)。知らせの中身で決めると、push の直後に下書きを外したとき、push の run
 //!   だけが残って重いジョブが一度も走らなかった (2026-12-22)。
+//! - main の push では早いジョブだけを走らせる (2026-12-22、続けてマージすると、PR が走らせたばかりの重いジョブを main がもう一度
+//!   走らせ、枠 20 のうち 5 つを塞いで PR の run が 5〜10 分待っていた)。合わさった main は毎朝の run が全件で確かめる。
 //! - 配布の実行ファイルがある道具はそれを使い ([`TOOLS`])、PR ごとにソースから作らない (cargo-mutants のキャッシュは
 //!   PR の run が自分の ref にだけ残し、他の PR からは見えず、毎回 1 分作っていた)。
 //! - Swatinem/rust-cache は、target/ の下を使う段 (他のリポジトリの取り出しなど) の前に置く。鍵の一部だけが合うキャッシュを戻すと target の知らない
@@ -63,8 +65,10 @@ const STALE: &str = "github.event.pull_request.draft";
 const READY_SH: &str = "scripts/ci/ready.sh";
 /// 今の下書きの印を問う呼び出し。
 const NOW: &str = "gh api \"repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER\" --jq '.draft | not'";
+/// main の push で重いジョブを飛ばす所。
+const PUSHED: &str = "if [ \"$GITHUB_EVENT_NAME\" = push ]; then\n    ready=false\n";
 /// 下書きの PR でも走らせる早いジョブ。
-const LIGHT: [&str; 4] = ["scope", "lint", "test", "windows"];
+const LIGHT: [&str; 5] = ["scope", "lint", "clippy", "test", "windows"];
 /// 配布の実行ファイルを入れる台本と、その呼び方。
 const TOOLS: [&str; 3] = ["scripts/ci/nextest.sh", "scripts/ci/cargo-mutants.sh", "scripts/ci/z3.sh"];
 const PREBUILT: &str = "\ninstall_prebuilt ";
@@ -157,6 +161,9 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
     drafts(&found, report);
     if ASKED.iter().any(|part| !ci.contains(part)) || ci.contains(STALE) || !repo.text(READY_SH).contains(NOW) {
         report.add(CI, 1, format!("下書きかを {READY_SH} で今の PR に問わない (知らせの中身では、push の直後に下書きを外した PR の重いジョブが一度も走らずに緑になる)"));
+    }
+    if !repo.text(READY_SH).contains(PUSHED) {
+        report.add(READY_SH, 1, "main の push が、PR の走らせたばかりの重いジョブをもう一度走らせる (枠を塞ぎ、PR の run が待つ)");
     }
     if !ci.contains(LEDGER_ORDER) {
         report.add(CI, 1, format!("CI が `{}` を走らせていない (台帳の末尾に足す PR どうしが衝突する)", LEDGER_ORDER.trim()));
@@ -274,6 +281,11 @@ fn stale_draft(repo: &mut Repo) {
     repo.edit(READY_SH, |text| text.replace(NOW, "echo \"$PR_READY\""));
 }
 
+/// 自己試験: main の push も重いジョブを走らせる。
+fn heavy_on_push(repo: &mut Repo) {
+    repo.edit(READY_SH, |text| text.replace(PUSHED, "if false; then\n    ready=false\n"));
+}
+
 /// 自己試験: scope が下書きかを答えない。
 fn unasked_draft(repo: &mut Repo) {
     repo.edit(CI, |text| text.replace(ASKED[0], ""));
@@ -383,7 +395,7 @@ fn kani_picked(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の push は実行中を止めず、待っている古い run だけを置き換える)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、書庫のパッケージは時間を限って取り寄せ (scripts/ci/apt.sh)、変異試験は PR では走らせず毎朝が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き (任意の値は Vec に集めず配列に選ぶ)、rust-cache は target/ の下を使う前に戻し、PR がこぞって足す台帳は名前の順に並べる",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の push は実行中を止めず、待っている古い run だけを置き換える)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、main の push でも早い検査だけを走らせ、配布の実行ファイルがある道具はソースから作らず、書庫のパッケージは時間を限って取り寄せ (scripts/ci/apt.sh)、変異試験は PR では走らせず毎朝が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き (任意の値は Vec に集めず配列に選ぶ)、rust-cache は target/ の下を使う前に戻し、PR がこぞって足す台帳は名前の順に並べる",
     check: ci_queue,
-    breaks: &[ledgers_unordered, checkout_before_cache, no_closed, no_ready, heavy_on_draft, stale_draft, unasked_draft, event_draft, light_skipped, tool_from_source, apt_direct, apt_unlimited, no_cancel, ref_group, main_per_commit, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, mutants_debug, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked, kani_collected],
+    breaks: &[ledgers_unordered, checkout_before_cache, no_closed, no_ready, heavy_on_draft, stale_draft, heavy_on_push, unasked_draft, event_draft, light_skipped, tool_from_source, apt_direct, apt_unlimited, no_cancel, ref_group, main_per_commit, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, mutants_debug, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked, kani_collected],
 };

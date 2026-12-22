@@ -152,13 +152,14 @@ impl sake_guestmem::backing::FastTable for Table {
     }
 
     /// # 契約
-    /// - 後: 番号 `slot` の項目があれば、copy_to がその項目に書く 12 バイトを `out` へ書いて真。無ければ偽
+    /// - 後: 番号 `slot` の項目があれば、copy_to がその項目に書く 12 バイトを `out` へ書いて真。項目が無いか `out` の長さが違えば偽
     /// - 変える: out
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32, &mut [u8; 12]) -> bool)]
-    fn copy_entry(&self, slot: u32, out: &mut [u8; 12]) -> bool {
+    #[flux_rs::spec(fn(&Self, u32, &mut [u8]) -> bool)]
+    fn copy_entry(&self, slot: u32, out: &mut [u8]) -> bool {
         let Some(entry) = usize::try_from(slot).ok().and_then(|slot| self.tlb.entries().get(slot)) else { return false };
+        let Ok(out) = out.try_into() else { return false };
         write_entry(entry, out);
         true
     }
