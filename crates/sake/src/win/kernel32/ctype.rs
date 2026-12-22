@@ -123,6 +123,15 @@ pub(in crate::win) fn ctype3(unit: u16) -> u16 {
 /// 篩型で絞らない: 字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(Case, u16) -> u16)]
 fn map(case: Case, unit: u16) -> u16 {
+    // ASCII の写しは英字だけ (guest/casemap.golden)。文字列のほとんどなので表を引かない。
+    if let Ok(byte) = u8::try_from(unit)
+        && byte.is_ascii()
+    {
+        return u16::from(match case {
+            Case::Lower => byte.to_ascii_lowercase(),
+            Case::Upper => byte.to_ascii_uppercase(),
+        });
+    }
     let table: &[(u16, u16)] = match case {
         Case::Lower => &LOWER,
         Case::Upper => &UPPER,

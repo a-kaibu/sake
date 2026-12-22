@@ -114,7 +114,7 @@ impl LiftedMmx {
             | Mmx::Shuffle { dst, .. }
             | Mmx::InsertWord { dst, .. }
             | Mmx::FromXmm { mm: dst, .. }
-            | Mmx::ToInts { dst, .. } => Some(dst & 7),
+            | Mmx::ToInts { dst, .. } => Some(dst),
             Mmx::Move { way: Way::Store, other: Mm::Mem(_), .. }
             | Mmx::MoveFromMm { .. }
             | Mmx::MoveMask { .. }
