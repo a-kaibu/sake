@@ -258,7 +258,7 @@ const fn multiply(word: u32) -> Option<Data> {
     match (field(word, 21, 2), flag(word, 23), size(word), op) {
         (0, false, size, _) => Some(Data::MultiplyAdd { op, size, rd, rn, rm, ra }),
         (1, _, Size::X, _) => Some(Data::MultiplyAddLong { op, signed, rd, rn, rm, ra }),
-        (2, _, Size::X, AddSub::Add) => Some(Data::MultiplyHigh { signed, rd, rn, rm }),
+        (2, _, Size::X, AddSub::Add) if field(word, 10, 5) == 31 => Some(Data::MultiplyHigh { signed, rd, rn, rm }),
         _ => None,
     }
 }

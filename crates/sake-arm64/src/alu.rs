@@ -2,7 +2,7 @@
 //!
 //! 値は幅 ([`Size`]) に切り詰めて返す。引数は幅の外のビットを読まない。
 
-use crate::bits::{low32, low64, ones, sign_extend, wide, wide128};
+use crate::bits::{low32, low64, ones, sign_extend, signed128, wide, wide128};
 use crate::inst::{Cond, CrcPoly, Extend, MemSize, Shift, Unary};
 use crate::state::{Nzcv, Size};
 
@@ -215,14 +215,8 @@ pub const fn divide(size: Size, signed: bool, a: u64, b: u64) -> u64 {
 #[flux_rs::spec(fn(bool, u64, u64) -> u64)]
 #[must_use]
 pub const fn multiply_high(signed: bool, a: u64, b: u64) -> u64 {
-    let product = wide128(a).wrapping_mul(wide128(b));
-    let high = low64(product.wrapping_shr(64));
-    if !signed {
-        return high;
-    }
-    // 負の数 -x は 2^64 - x と読んでいるので、もう一方の因数を上位から引く。
-    let high = if a.cast_signed() < 0 { high.wrapping_sub(b) } else { high };
-    if b.cast_signed() < 0 { high.wrapping_sub(a) } else { high }
+    let (a, b) = if signed { (signed128(a), signed128(b)) } else { (wide128(a), wide128(b)) };
+    low64(a.wrapping_mul(b).wrapping_shr(64))
 }
 
 /// 一つのレジスタの並べ替えと数え上げ。

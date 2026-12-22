@@ -40,7 +40,8 @@ extern bool have_exception;
 extern bool z__BranchTaken, z__ExclusiveMonitorSet, zInGuardedPage;
 extern uint64_t zBTypeNext, z_PC, zSP_EL0, zTPIDR_EL0, zTPIDRRO_EL0, zFAR_EL1, zVBAR_EL1, zELR_EL1;
 extern struct Bits64 zSCR_EL3, zHCR_EL2, zSCTLR_EL1, zTCR_EL1, zMAIR_EL1, zCPACR_EL1, zCPTR_EL2, zCPTR_EL3, zMDSCR_EL1, zCNTKCTL_EL1,
-    zESR_EL1, zFPCR, zFPSR, zTTBR0_NS;
+    zESR_EL1, zFPCR, zFPSR, zTTBR0_NS, zCTR_EL0, zDCZID_EL0;
+extern uint64_t zCNTFRQ_EL0;
 extern bool z__tlb_enabled;
 /* 解読が最後に当たった節の番号。戻さないと、それより前の節にある命令が全て未定義になる。 */
 extern mach_int zSEE;
@@ -79,9 +80,10 @@ static void configure(void) {
         zFEAT_AA64EL0, zFEAT_AA64EL1, zFEAT_AA64EL2, zFEAT_AA64EL3, zFEAT_EL0, zFEAT_EL1, zFEAT_EL2, zFEAT_EL3,
         zFEAT_AdvSIMD, zFEAT_FP, zFEAT_CRC32, zFEAT_LSE,
     };
+    /* z__InitSystem は機能の表も作り直すので、機能はその後で決める。 */
+    z__InitSystem(UNIT);
     for (size_t i = 0; i < zFeatureImpl.len; i++) zFeatureImpl.data[i] = false;
     for (size_t i = 0; i < sizeof present / sizeof *present; i++) zFeatureImpl.data[present[i]] = true;
-    z__InitSystem(UNIT);
     map();
     /* EL1 と EL2 は AArch64 で、EL0 の例外は EL1 が受ける。 */
     zSCR_EL3.zbits = 1 << 10 | 1;
@@ -97,9 +99,14 @@ static void configure(void) {
     zCPACR_EL1.zbits = 3 << 20;
     zCPTR_EL2.zbits = 0;
     zCPTR_EL3.zbits = 0;
-    zMDSCR_EL1.zbits = 0;
+    /* EL0 にはデバッガーとの受け渡しのレジスタも許さない (TDCC。Linux と同じ)。 */
+    zMDSCR_EL1.zbits = 1 << 12;
     zCNTKCTL_EL1.zbits = 2;
     zVBAR_EL1 = 0x40000;
+    /* 製品が名乗る値 (crates/sake-arm64/src/exec.rs)。 */
+    zCTR_EL0.zbits = 0x8444C004;
+    zDCZID_EL0.zbits = 4;
+    zCNTFRQ_EL0 = 1000000000;
 }
 
 static bool all(void *at, size_t bytes, FILE *file, bool out) {
@@ -146,6 +153,8 @@ int main(void) {
         if (in.state.pc % 4 == 0) put(in.state.pc, in.word, 4);
 
         z__InstructionExecute(UNIT);
+        /* 次の件が、前の件の命令の語をデータとして読まないようにする。 */
+        if (in.state.pc % 4 == 0) put(in.state.pc, 0, 4);
 
         memset(&out, 0, sizeof out);
         out.kind = zPSTATE.zEL != 0 ? 1 : have_exception ? 2 : 0;

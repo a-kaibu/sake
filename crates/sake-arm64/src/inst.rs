@@ -3,7 +3,7 @@
 //! 別名 (MOV・CMP・LSL の即値など) は元の命令として表す。即値は解読の時に計算し終えた値で持つので、
 //! 読む側は欄の組み立てを知らなくてよい。
 
-use crate::state::{Gpr, Nzcv, Size};
+use crate::state::{Gpr, Nzcv, Size, Span};
 
 /// シフトの種類 (命令の中の 2 ビットの番号の順)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +85,23 @@ pub enum MemSize {
     B4,
     /// 8 バイト。
     B8,
+}
+
+impl MemSize {
+    /// 触れる大きさ。
+    ///
+    /// # 契約
+    /// - 後: 同じバイト数の [`Span`] @test(oracle::every_recorded_case_matches_the_model_of_arm)
+    #[flux_rs::spec(fn(Self) -> Span)]
+    #[must_use]
+    pub const fn span(self) -> Span {
+        match self {
+            MemSize::B1 => Span::B1,
+            MemSize::B2 => Span::B2,
+            MemSize::B4 => Span::B4,
+            MemSize::B8 => Span::B8,
+        }
+    }
 }
 
 /// CRC-32 の多項式。

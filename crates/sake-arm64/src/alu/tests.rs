@@ -1,4 +1,5 @@
 use super::*;
+use alloc::vec::Vec;
 use proptest::prelude::*;
 
 const SIZES: [Size; 2] = [Size::W, Size::X];
@@ -26,7 +27,7 @@ fn extensions_read_only_their_width() {
 /// 要素の長さごとに、回した 1 の並びを全て作り、即値の全ての組の値の集合がちょうどそれと等しいことを確かめる。
 #[test]
 fn every_logical_immediate_is_a_distinct_repeated_run() {
-    use std::collections::BTreeSet;
+    use alloc::collections::BTreeSet;
     for size in SIZES {
         let mut wanted = BTreeSet::new();
         for length in [2u32, 4, 8, 16, 32, 64].into_iter().filter(|&length| length <= size.bits()) {
@@ -98,19 +99,32 @@ fn crc_matches_the_published_check_values() {
     }
 }
 
-/// 幅の中のビットを、下から並べた列。
-fn bits_of(size: Size, value: u64) -> Vec<bool> {
-    (0..size.bits()).map(|at| value >> at & 1 != 0).collect()
+/// `size` の幅のビット `at`。
+const fn bit(value: u64, at: u32) -> u64 {
+    value >> at & 1
 }
 
-/// [`bits_of`] の逆。
-fn value_of(bits: impl IntoIterator<Item = bool>) -> u64 {
-    bits.into_iter().enumerate().fold(0, |value, (at, bit)| value | u64::from(bit) << at)
+/// 一つずつのビットの行き先 `to` から作る、並べ替えの答え。
+fn permuted(size: Size, value: u64, to: impl Fn(u32) -> u32) -> u64 {
+    (0..size.bits()).fold(0, |answer, at| answer | bit(value, at) << to(at))
 }
 
-/// `group` ビットの組ごとに、組の中のバイトを逆の順に並べる。
-fn swap_groups(size: Size, value: u64, group: usize) -> u64 {
-    value_of(bits_of(size, value).chunks(group).flat_map(|group| group.rchunks(8).flatten().copied().collect::<Vec<_>>()))
+/// `group` ビットの組の中でバイトを逆の順に並べる時の、ビット `at` の行き先。
+const fn swapped(at: u32, group: u32) -> u32 {
+    let (first, inside) = (at / group * group, at % group);
+    first + (group / 8 - 1 - inside / 8) * 8 + inside % 8
+}
+
+/// 一番上から下へ、ビットが `same` である間の数。
+fn run_from(value: u64, top: u32, same: u64) -> u64 {
+    let mut count = 0;
+    for down in 0..=top {
+        if bit(value, top - down) != same {
+            break;
+        }
+        count += 1;
+    }
+    count
 }
 
 proptest! {
@@ -126,17 +140,14 @@ proptest! {
         let size = Size::from_sf(wide);
         // 上に 0 か 1 が続く値も作る。
         let value = if invert { !(value >> short) } else { value >> short };
-        let bits = bits_of(size, value);
-        prop_assert_eq!(unary(Unary::ReverseBits, size, value), value_of(bits.iter().rev().copied()));
-        prop_assert_eq!(unary(Unary::ReverseBytesIn16, size, value), swap_groups(size, value, 16));
-        prop_assert_eq!(unary(Unary::ReverseBytes, size, value), swap_groups(size, value, if wide { 64 } else { 32 }));
+        prop_assert_eq!(unary(Unary::ReverseBits, size, value), permuted(size, value, |at| size.bits() - 1 - at));
+        prop_assert_eq!(unary(Unary::ReverseBytesIn16, size, value), permuted(size, value, |at| swapped(at, 16)));
+        prop_assert_eq!(unary(Unary::ReverseBytes, size, value), permuted(size, value, |at| swapped(at, size.bits())));
         if wide {
-            prop_assert_eq!(unary(Unary::ReverseBytesIn32, size, value), swap_groups(size, value, 32));
+            prop_assert_eq!(unary(Unary::ReverseBytesIn32, size, value), permuted(size, value, |at| swapped(at, 32)));
         }
-        let zeros = bits.iter().rev().take_while(|&&bit| !bit).count();
-        prop_assert_eq!(unary(Unary::LeadingZeros, size, value), u64::try_from(zeros).unwrap());
-        let top = *bits.last().unwrap();
-        let signs = bits.iter().rev().skip(1).take_while(|&&bit| bit == top).count();
-        prop_assert_eq!(unary(Unary::LeadingSigns, size, value), u64::try_from(signs).unwrap());
+        let top = size.bits() - 1;
+        prop_assert_eq!(unary(Unary::LeadingZeros, size, value), run_from(value, top, 0));
+        prop_assert_eq!(unary(Unary::LeadingSigns, size, value), run_from(value, top, bit(value, top)) - 1);
     }
 }

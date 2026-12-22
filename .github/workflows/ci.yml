@@ -58,6 +58,7 @@ jobs:
           # clippy はワークスペースの外の検査と fuzz も見る。その依存も残す。
           workspaces: |
             .
+            checks/arm64-oracle
             checks/x86-oracle
             checks/testfloat
             fuzz
@@ -73,7 +74,7 @@ jobs:
         run: rustup target add wasm32-unknown-unknown && cargo clippy -p sake-node --target wasm32-unknown-unknown --locked -- -D warnings
       - name: clippy (ワークスペースの外の検査と fuzz。clippy.toml の禁止を全ての Rust に当てる)
         run: |
-          for manifest in checks/x86-oracle/Cargo.toml checks/testfloat/Cargo.toml fuzz/Cargo.toml; do
+          for manifest in checks/arm64-oracle/Cargo.toml checks/x86-oracle/Cargo.toml checks/testfloat/Cargo.toml fuzz/Cargo.toml; do
             (cd "$(dirname "$manifest")" && cargo clippy --all-targets --locked -- -D warnings)
           done
 

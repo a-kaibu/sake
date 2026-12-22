@@ -1,0 +1,235 @@
+//! Arm の公式の擬似コードから作られたモデルと、sake-arm64 の参照実行器を比べる。
+//!
+//! - `arm64-oracle record`: モデルの答えを crates/sake-arm64/tests/arm64/model.txt に記録する。
+//! - `arm64-oracle compare 件数 種`: 違う語と状態を、モデルとじかに比べる。
+
+#[path = "../../../crates/sake-arm64/tests/arm64/cases.rs"]
+mod cases;
+mod model;
+
+use std::fmt::Write;
+use std::path::{Path, PathBuf};
+
+use cases::{CODE, DATA, Machine, Numbers, changes, stop, touches_memory};
+use model::{Model, Silent};
+use sake_arm64::decode::{Refusal, decode};
+
+/// 記録で、一つの形ごとに作る語の数。
+const PER_FORM: u64 = 24;
+/// 記録で、形に依らずに作る語の数。
+const ANY: u64 = 2500;
+
+const fn field(word: u32, low: u32, count: u32) -> u32 {
+    word >> low & ((1 << count) - 1)
+}
+
+/// 仕様が、結果を一つに決めない組か (書き込み先が重なる)。sake は未定義にし、モデルは値を定めない。
+const fn unpredictable(word: u32) -> bool {
+    let (rt, rn, rt2, rs) = (field(word, 0, 5), field(word, 5, 5), field(word, 10, 5), field(word, 16, 5));
+    let load = field(word, 22, 1) == 1;
+    match (field(word, 27, 3), field(word, 23, 2)) {
+        // 続く二つの読み書き。
+        (0b101, mode) => (load && rt == rt2) || (mode % 2 == 1 && rn != 31 && (rt == rn || rt2 == rn)),
+        // 書き戻す読み書き。
+        (0b111, 0 | 1) => field(word, 21, 1) == 0 && word >> 10 & 1 == 1 && rn != 31 && rt == rn,
+        // 排他の読み書き。
+        (0b001, 0) if load => field(word, 21, 1) == 1 && rt == rt2,
+        (0b001, 0) => rs == rt || (rs == rn && rn != 31) || (field(word, 21, 1) == 1 && rs == rt2),
+        _ => false,
+    }
+}
+
+/// 命令の形: 決まったビットと、その値。
+struct Form {
+    mask: u32,
+    bits: u32,
+}
+
+/// この CPU にある、汎用レジスタの命令の形。
+fn forms(root: &Path) -> Vec<Form> {
+    let table = std::fs::read_to_string(root.join("crates/sake-arm64/tests/arm64/encodings.tsv")).unwrap();
+    table
+        .lines()
+        .filter(|line| line.ends_with("\tinteger"))
+        .map(|line| {
+            let form = line.split('\t').nth(1).unwrap();
+            let bits = |one: &str| u32::from_str_radix(&form.replace('x', one), 2).unwrap();
+            Form { mask: !(bits("1") ^ bits("0")), bits: bits("0") }
+        })
+        .collect()
+}
+
+/// 乱数の語。
+fn random(numbers: &mut Numbers) -> u32 {
+    u32::try_from(numbers.next() >> 32).unwrap()
+}
+
+/// 形 `form` の語。PC からの距離で読む命令は、データに届く距離にする。
+fn word_of(form: &Form, numbers: &mut Numbers) -> u32 {
+    let word = form.bits | (random(numbers) & !form.mask);
+    if form.mask >> 24 == 0xFF && field(word, 27, 3) == 0b011 && touches_memory(word) {
+        let offset = u32::try_from((DATA - CODE) / 4 + numbers.below(0xB00)).unwrap();
+        return word & !(0x7_FFFF << 5) | offset << 5;
+    }
+    word
+}
+
+/// モデルが、後の機能の有無を調べずに実行する形か (Arm の命令の表では、機能が無ければ無い命令である)。
+///
+/// 番地をずらす順序つきの読み書き (FEAT_LRCPC2 の LDAPUR・STLUR など) と、下の名前のシステムの命令。
+const fn unchecked(word: u32) -> bool {
+    if word >> 24 != 0xD5 {
+        return word & 0x3B20_0000 == 0x1900_0000;
+    }
+    // op0・op1・CRn・CRm・op2。
+    let name = (field(word, 19, 2), field(word, 16, 3), field(word, 12, 4), field(word, 8, 4), field(word, 5, 3));
+    matches!(
+        name,
+        // FEAT_MTE の DC GVA・GZVA と、タグつきのキャッシュの操作。
+        (1, 3, 7, 4 | 10 | 12 | 13 | 14, 3..=5)
+        // FEAT_GCS の GCSPOPM・GCSSS1・GCSSS2。
+        | (1, 3, 7, 7, 1..=3)
+        // FEAT_DPB と FEAT_DPB2 の DC CVAP・CVADP。
+        | (1, 3, 7, 12 | 13, 1)
+        // FEAT_DIT の DIT、FEAT_SSBS の SSBS、FEAT_MTE の TCO。
+        | (3, 3, 4, 2, 5..=7)
+        // FEAT_CSV2_2 の SCXTNUM_EL0 (モデルは例外を EL1 でない所へ送る)。
+        | (3, 3, 13, 0, 7)
+        // FEAT_PMUv3 の PMUSERENR_EL0。
+        | (3, 3, 9, 14, 0)
+        // FEAT_ECV の CNTVCTSS_EL0。
+        | (3, 3, 14, 0, 6)
+    )
+}
+
+/// 比べられる語か。
+fn comparable(word: u32) -> bool {
+    // CNTVCT_EL0 の値は外の時計が決める。
+    !unpredictable(word) && !unchecked(word) && decode(word) != Err(Refusal::Vector) && word & !0x1F != 0xD53B_E040
+}
+
+/// 利用者のコードから見えるシステムレジスタと操作の名前を、一つずつ全て。
+fn system_words() -> impl Iterator<Item = u32> {
+    (0..1 << 17).map(|name| 0xD500_0000 | name << 5 | 1).filter(|word| field(*word, 19, 2) != 0)
+}
+
+/// モデルの答えの文。
+fn answer(model: &mut Model, path: &Path, start: &Machine) -> String {
+    match model.step(start) {
+        Ok((end, exit)) => format!("{}{}", stop(exit), changes(start, &end)),
+        // 実装が決める SYS と SYSL の番号。この CPU には無いので、未定義と同じである。
+        Err(Silent::Unspecified) if start.word >> 24 == 0xD5 => format!(" undefined pc={:x}", start.cpu.pc),
+        Err(silent) => {
+            *model = Model::spawn(path);
+            format!(" {silent:?}")
+        }
+    }
+}
+
+/// 参照実行器の答えの文。
+fn ours(start: &Machine) -> String {
+    let (end, exit) = start.clone().step();
+    format!("{}{}", stop(exit), changes(start, &end))
+}
+
+fn record(root: &Path, path: &Path) {
+    let mut model = Model::spawn(path);
+    let mut numbers = Numbers::new(0xA64);
+    let mut words = Vec::new();
+    for form in forms(root) {
+        for _ in 0..PER_FORM {
+            words.push(word_of(&form, &mut numbers));
+        }
+    }
+    words.extend((0..ANY).map(|_| random(&mut numbers)));
+    // EL0 で使える名前と、その隣。残りは compare が確かめる。
+    words.extend(system_words().filter(|&word| {
+        matches!(decode(word), Ok(_) | Err(Refusal::Vector)) || (field(word, 16, 3) == 3 && numbers.below(16) == 0)
+    }));
+    let mut text = String::from(
+        "# Arm の公式の擬似コードから作られた Sail のモデルの答え。checks/arm64-oracle の record が書く。手で直さない。\n# 語 種 [止まった理由] [変わったもの]。始めの状態は語と種から cases.rs が作る。\n",
+    );
+    let mut different = 0;
+    for word in words.into_iter().filter(|&word| comparable(word)) {
+        let seed = numbers.below(0x1_0000);
+        let start = Machine::start(word, seed);
+        let expected = answer(&mut model, path, &start);
+        if ours(&start) != expected {
+            different += 1;
+            println!("{word:08x} {seed:x}\n  モデル:{expected}\n  sake  :{}", ours(&start));
+        }
+        writeln!(text, "{word:08x} {seed:x}{expected}").unwrap();
+    }
+    std::fs::write(root.join("crates/sake-arm64/tests/arm64/model.txt"), text).unwrap();
+    println!("記録した。参照実行器と違うのは {different} 件");
+}
+
+/// 多くは表の形から、残りは全ての語とシステムの群から選んだ語。
+fn any_word(forms: &[Form], numbers: &mut Numbers) -> u32 {
+    match numbers.below(16) {
+        0 => random(numbers),
+        1 => 0xD500_0000 | u32::try_from(numbers.below(1 << 22)).unwrap(),
+        _ => word_of(&forms[usize::try_from(numbers.below(u64::try_from(forms.len()).unwrap())).unwrap()], numbers),
+    }
+}
+
+/// 一つの列で比べ、違ったものの文を返す。システムの名前は、`workers` 個の列で分けて全てを比べる。
+fn compare_some(root: &Path, path: &Path, count: u64, seed: u64, (at, workers): (usize, usize)) -> Vec<String> {
+    let forms = forms(root);
+    let mut model = Model::spawn(path);
+    let mut numbers = Numbers::new(seed);
+    let mut wrong = Vec::new();
+    let mut system = system_words().skip(at).step_by(workers);
+    let mut left = count;
+    loop {
+        let word = if let Some(word) = system.next() {
+            word
+        } else if left > 0 {
+            left -= 1;
+            any_word(&forms, &mut numbers)
+        } else {
+            return wrong;
+        };
+        if !comparable(word) {
+            continue;
+        }
+        let seed = numbers.below(0x1_0000_0000);
+        let start = Machine::start(word, seed);
+        let (expected, found) = (answer(&mut model, path, &start), ours(&start));
+        if expected != found {
+            wrong.push(format!("{word:08x} {seed:x}\n  モデル:{expected}\n  sake  :{found}"));
+        }
+    }
+}
+
+fn compare(root: &Path, path: &Path, count: u64, seed: u64) -> bool {
+    let workers = std::thread::available_parallelism().unwrap().get();
+    let each = count.div_ceil(u64::try_from(workers).unwrap());
+    let wrong: Vec<String> = std::thread::scope(|scope| {
+        let threads: Vec<_> = (0u64..)
+            .zip(0..workers)
+            .map(|(lane, at)| scope.spawn(move || compare_some(root, path, each, seed.wrapping_mul(1009).wrapping_add(lane), (at, workers))))
+            .collect();
+        threads.into_iter().flat_map(|thread| thread.join().unwrap()).collect()
+    });
+    println!("システムの名前の全てと {count} 件を種 {seed} で比べ、違うのは {} 件", wrong.len());
+    for text in wrong.iter().take(40) {
+        println!("{text}");
+    }
+    wrong.is_empty()
+}
+
+fn main() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let path = root.join("target/arm64-oracle/model");
+    let args: Vec<String> = std::env::args_os().skip(1).map(|arg| arg.into_string().expect("引数が UTF-8 でない")).collect();
+    match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["record"] => record(&root, &path),
+        ["compare", count, seed] => {
+            if !compare(&root, &path, count.parse().unwrap(), seed.parse().unwrap()) {
+                std::process::exit(1);
+            }
+        }
+        _ => panic!("使い方: arm64-oracle record | compare 件数 種"),
+    }
+}

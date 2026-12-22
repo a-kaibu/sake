@@ -19,9 +19,8 @@ pub(super) const fn decode(word: u32) -> Result<Inst, Refusal> {
     let memory = match (field(word, 27, 3), field(word, 23, 2)) {
         (0b001, 0 | 1) if !vector => exclusive(word),
         (0b001, _) if vector && structure(word) => return Err(Refusal::Vector),
-        (0b011, 0 | 1) if vector && field(word, 30, 2) != 3 => return Err(Refusal::Vector),
         (0b011, 0 | 1) if !vector => return literal(word),
-        (0b101, _) if vector && field(word, 30, 2) != 3 => return Err(Refusal::Vector),
+        (0b011, 0 | 1) | (0b101, _) if vector && field(word, 30, 2) != 3 => return Err(Refusal::Vector),
         (0b101, _) if !vector => pair(word),
         (0b111, _) if vector && vector_single(word) => return Err(Refusal::Vector),
         (0b111, _) if !vector => return single(word),
@@ -222,7 +221,7 @@ const fn atomic(word: u32) -> Option<Memory> {
 /// 排他の読み書き、順序つきの読み書き、比べて交換。
 ///
 /// # 契約
-/// - 拒む: 無い組か、レジスタが重なって結果が決まらなければ `None`
+/// - 拒む: 無い組か、使わない欄が埋まっているか、レジスタが重なって結果が決まらなければ `None`
 /// - 後: 語が表す命令
 ///
 /// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
@@ -231,7 +230,10 @@ const fn exclusive(word: u32) -> Option<Memory> {
     let (load, ordered) = (flag(word, 22), flag(word, 15));
     let size = mem_size(field(word, 30, 2));
     let (rs, rt, rt2, rn) = (reg(word, 16), reg(word, 0), reg(word, 10), reg_or_sp(word, 5));
+    // 使わないレジスタの欄は全て 1 でなければならない。
+    let (single, statusless) = (field(word, 10, 5) == 31, field(word, 16, 5) == 31);
     match (flag(word, 23), flag(word, 21)) {
+        (false, false) if !single || (load && !statusless) => None,
         (false, false) if load => Some(Memory::LoadExclusive { size, order: Order { acquire: ordered, release: false }, rt, rn }),
         (false, false) => {
             if field(word, 16, 5) == field(word, 0, 5) || same(rs, rn) {
@@ -242,7 +244,7 @@ const fn exclusive(word: u32) -> Option<Memory> {
         (false, true) if flag(word, 31) => {
             let size = Size::from_sf(flag(word, 30));
             if load {
-                if field(word, 0, 5) == field(word, 10, 5) {
+                if !statusless || field(word, 0, 5) == field(word, 10, 5) {
                     return None;
                 }
                 return Some(Memory::LoadExclusivePair { size, order: Order { acquire: ordered, release: false }, rt, rt2, rn });
@@ -255,17 +257,17 @@ const fn exclusive(word: u32) -> Option<Memory> {
         }
         (false, true) => {
             let (Some(rs), Some(rt)) = (register_pair(word, 16), register_pair(word, 0)) else { return None };
-            if field(word, 10, 5) != 31 {
+            if !single {
                 return None;
             }
             let order = Order { acquire: load, release: ordered };
             Some(Memory::CompareSwapPair { size: Size::from_sf(flag(word, 30)), order, rs, rt, rn })
         }
-        (true, false) if !ordered => None,
+        (true, false) if !ordered || !single || !statusless => None,
         (true, false) if load => Some(Memory::LoadAcquire { size, rt, rn }),
         (true, false) => Some(Memory::StoreRelease { size, rt, rn }),
         (true, true) => {
-            if field(word, 10, 5) != 31 {
+            if !single {
                 return None;
             }
             Some(Memory::CompareSwap { size, order: Order { acquire: load, release: ordered }, rs, rt, rn })

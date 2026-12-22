@@ -170,6 +170,66 @@ impl Nzcv {
     }
 }
 
+/// 一度に触れるメモリの大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Span {
+    /// 1 バイト。
+    B1,
+    /// 2 バイト。
+    B2,
+    /// 4 バイト。
+    B4,
+    /// 8 バイト。
+    B8,
+    /// 16 バイト (X レジスタ二つ)。
+    B16,
+}
+
+impl Span {
+    /// バイト数。
+    ///
+    /// # 契約
+    /// - 後: 1・2・4・8・16 のどれか @flux @test(spans_are_powers_of_two)
+    #[flux_rs::spec(fn(Self) -> u64{v: 1 <= v && v <= 16})]
+    #[must_use]
+    pub const fn bytes(self) -> u64 {
+        match self {
+            Span::B1 => 1,
+            Span::B2 => 2,
+            Span::B4 => 4,
+            Span::B8 => 8,
+            Span::B16 => 16,
+        }
+    }
+
+    /// `value` の、この大きさに入る下位のビット。
+    ///
+    /// # 契約
+    /// - 後: 上のビットを 0 にした値 @test(spans_are_powers_of_two)
+    ///
+    /// 篩型で絞らない: 値はビットの並びで、切り詰めの関係は篩型に載らない
+    #[flux_rs::spec(fn(Self, u128) -> u128)]
+    #[must_use]
+    pub const fn cut(self, value: u128) -> u128 {
+        match self {
+            Span::B1 => value & 0xFF,
+            Span::B2 => value & 0xFFFF,
+            Span::B4 => value & 0xFFFF_FFFF,
+            Span::B8 => value & 0xFFFF_FFFF_FFFF_FFFF,
+            Span::B16 => value,
+        }
+    }
+}
+
+/// 排他の読み出し (LDXR など) がつけた印。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reservation {
+    /// 読んだ番地。
+    pub addr: u64,
+    /// 読んだ大きさ。
+    pub span: Span,
+}
+
 /// 一つのスレッドの CPU の状態 (EL0 から見えるもの)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cpu {
@@ -184,19 +244,24 @@ pub struct Cpu {
     pub tpidr: u64,
     /// `TPIDRRO_EL0`: OS だけが書くスレッドの基底。
     pub tpidrro: u64,
+    /// 排他の印。排他の書き込みは、同じ番地と大きさの印が残っているときだけ書く。
+    ///
+    /// 印を消すのは、この CPU の排他の書き込み・CLREX・SVC と、実行の統括である。統括は、このスレッドを止めて
+    /// 他のスレッドを走らせる時と、例外を届ける時に `None` にする (実機では例外から戻る命令が消す)。
+    pub reservation: Option<Reservation>,
 }
 
 impl Cpu {
     /// 全てのレジスタが 0 で、`pc` から始まる状態。
     ///
     /// # 契約
-    /// - 後: レジスタ・SP・フラグ・スレッドの基底が 0 で、PC が `pc` @test(registers_read_back_what_was_written)
+    /// - 後: レジスタ・SP・フラグ・スレッドの基底が 0 で、排他の印が無く、PC が `pc` @test(registers_read_back_what_was_written)
     ///
     /// 篩型で絞らない: どの 64 ビットの番地からでも始めうる
     #[flux_rs::spec(fn(u64) -> Cpu)]
     #[must_use]
     pub const fn new(pc: u64) -> Cpu {
-        Cpu { x: [0; 31], sp: 0, pc, nzcv: Nzcv::CLEAR, tpidr: 0, tpidrro: 0 }
+        Cpu { x: [0; 31], sp: 0, pc, nzcv: Nzcv::CLEAR, tpidr: 0, tpidrro: 0, reservation: None }
     }
 
     /// レジスタ `reg` の 64 ビットの値。
@@ -248,6 +313,15 @@ mod tests {
         assert_eq!(Size::W.cut(u64::MAX), 0xFFFF_FFFF);
         assert_eq!(Size::X.cut(u64::MAX), u64::MAX);
         assert_eq!((Size::W.sign(), Size::X.sign()), (0x8000_0000, 0x8000_0000_0000_0000));
+    }
+
+    #[test]
+    fn spans_are_powers_of_two() {
+        for (at, span) in [Span::B1, Span::B2, Span::B4, Span::B8, Span::B16].into_iter().enumerate() {
+            assert_eq!(span.bytes(), 1 << at);
+            assert_eq!(u64::from(span.cut(u128::MAX).count_ones()), span.bytes() * 8);
+            assert_eq!(u64::from(span.cut(u128::MAX).trailing_ones()), span.bytes() * 8);
+        }
     }
 
     #[test]

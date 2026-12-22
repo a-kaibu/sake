@@ -18,6 +18,7 @@ const LEDGER: &str = "docs/invariants.toml";
 /// 契約を求める範囲: 製品の crate。試験・検査・計測・lint の crate は外す。
 pub(crate) const SCOPE: [&str; 14] = [
     "crates/sake/src/",
+    "crates/sake-arm64/src/",
     "crates/sake-cli/src/",
     "crates/sake-cpu/src/",
     "crates/sake-crt/src/",

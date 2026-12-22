@@ -54,6 +54,18 @@ pub const fn wide128(value: u64) -> u128 {
     u128::from_le_bytes([b0, b1, b2, b3, b4, b5, b6, b7, 0, 0, 0, 0, 0, 0, 0, 0])
 }
 
+/// 64 ビットを 128 ビットへ符号拡張する。
+///
+/// # 契約
+/// - 後: `value` を符号つきの数として広げた値 (2 の補数) @test(widths_keep_the_low_bits)
+///
+/// 篩型で絞らない: ビットの並びの広げ方で、どの値もありうる
+#[flux_rs::spec(fn(u64) -> u128)]
+#[must_use]
+pub const fn signed128(value: u64) -> u128 {
+    wide128(value).wrapping_shl(64).cast_signed().wrapping_shr(64).cast_unsigned()
+}
+
 /// `value` の下位 `bits` ビットを符号つきとして 64 ビットへ広げる。
 ///
 /// # 契約
@@ -140,6 +152,8 @@ mod tests {
         assert_eq!(wide(0x89AB_CDEF), 0x89AB_CDEF);
         assert_eq!(low64(0x0123_4567_89AB_CDEF_FEDC_BA98_7654_3210), 0xFEDC_BA98_7654_3210);
         assert_eq!(wide128(0xFEDC_BA98_7654_3210), 0xFEDC_BA98_7654_3210);
+        assert_eq!(signed128(0xFEDC_BA98_7654_3210), 0xFFFF_FFFF_FFFF_FFFF_FEDC_BA98_7654_3210);
+        assert_eq!(signed128(0x7EDC_BA98_7654_3210), 0x7EDC_BA98_7654_3210);
     }
 
     #[test]
