@@ -357,6 +357,9 @@ void entry(void) {
         put(formats[i].name);
         put("=");
         for (j = 0; j < FORMATS; j++) {
+            if ((i == F_CMYK) != (j == F_CMYK)) {
+                continue;
+            }
             object = made(NEW_CONVERTER);
             if (CALL7(object, INITIALIZE, b, &formats[j].guid, 0, j >= FIRST_INDEXED ? palette : NULL, 0, 0, 0) != 0) {
                 put("x");

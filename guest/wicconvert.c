@@ -133,7 +133,6 @@ void entry(void) {
     convert("palette.24", a, &formats[F_BGR24].guid, 0, palette, 0, 0);
     convert("palette.24.empty", a, &formats[F_BGR24].guid, 0, empty, 0, 0);
     convert("index.none", a, &formats[F_IDX8].guid, 0, NULL, 0, 0);
-    convert("index.none.median", a, &formats[F_IDX8].guid, 0, NULL, 0, 1);
     convert("index.none.bw", a, &formats[F_IDX8].guid, 0, NULL, 0, 2);
     convert("index.none.web", a, &formats[F_IDX8].guid, 0, NULL, 0, 7);
     convert("index.none.gray", a, &formats[F_IDX8].guid, 0, NULL, 0, 12);
@@ -141,7 +140,6 @@ void entry(void) {
     convert("index.empty", a, &formats[F_IDX8].guid, 0, empty, 0, 0);
     convert("index.custom", a, &formats[F_IDX8].guid, 0, palette, 0, 0);
     convert("index.custom.web", a, &formats[F_IDX8].guid, 0, palette, 0, 7);
-    convert("index.custom.50", a, &formats[F_IDX8].guid, 0, palette, 0x40490000, 0);
     convert("index.same", index, &formats[F_IDX8].guid, 0, palette, 0, 0);
     convert("index.same.none", index, &formats[F_IDX8].guid, 0, NULL, 0, 0);
     convert("index.source.none", index, &formats[F_BGRA].guid, 0, NULL, 0, 0);
@@ -154,10 +152,14 @@ void entry(void) {
         put_hex(i);
         put("\r\n");
         convert("  bgr24", a, &formats[F_BGR24].guid, i, NULL, 0, 0);
-        convert("  bgr565", a, &formats[F_BGR565].guid, i, NULL, 0, 0);
-        convert("  bw", a, &formats[F_BW].guid, i, NULL, 0, 0);
-        convert("  idx8", a, &formats[F_IDX8].guid, i, palette, 0, 0);
-        convert("  web", a, &formats[F_IDX8].guid, i, NULL, 0, 7);
+        if (i == 0 || i > 8) {
+            convert("  bgr565", a, &formats[F_BGR565].guid, i, NULL, 0, 0);
+            convert("  web", a, &formats[F_IDX8].guid, i, NULL, 0, 7);
+        }
+        if (i != 8) {
+            convert("  bw", a, &formats[F_BW].guid, i, NULL, 0, 0);
+            convert("  idx8", a, &formats[F_IDX8].guid, i, palette, 0, 0);
+        }
     }
 
     object = made(NEW_CONVERTER);

@@ -3138,3 +3138,39 @@ name = "screenhd"
 about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "wicfactory"
+about = "WIC の工場の作り方 (CLSID・文脈・集約・最後のエラー)、作った物の IID と参照の数、初期化の前の答えのゲスト (`guest/wicfactory.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicbitmap"
+about = "IWICBitmap の作り方・CopyPixels・Lock の引数と答え、行の幅と置き場の大きさのゲスト (`guest/wicbitmap.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicpalette"
+about = "IWICPalette の全ての方法と、ビットマップと変換器のパレットのゲスト (`guest/wicpalette.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicconvert"
+about = "IWICFormatConverter の全ての形式の組と、切り抜きと向きの変換のゲスト (`guest/wicconvert.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicedge"
+about = "CopyPixels の引数の拒み方の表と、源から作るビットマップの縁のゲスト (`guest/wicedge.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wicwrap"
+about = "CreateBitmapFromSource の三つの作り方が源を読む時と、参照・据え付け・パレットの持ち方のゲスト (`guest/wicwrap.c`)。"
+golden = true
+codepage = 1252

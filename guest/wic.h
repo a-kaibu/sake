@@ -132,6 +132,7 @@ __attribute__((unused)) static const FORMAT formats[FORMATS] = {
 #define F_BGR24 7
 #define F_BGRA 10
 #define F_PBGRA 11
+#define F_CMYK 17
 #define F_IDX4 21
 #define F_IDX8 22
 

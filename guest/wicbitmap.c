@@ -86,6 +86,7 @@ static void copy(const char *name, void *source, const WICRECT *rect, DWORD stri
 
 void entry(void) {
     static unsigned char data[64];
+    static const GUID any = WIC_FORMAT(0);
     static const GUID other = {0x12345678, 0x1234, 0x1234, {1, 2, 3, 4, 5, 6, 7, 8}};
     static const GUID zero = {0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0}};
     WICRECT rect;
@@ -109,6 +110,7 @@ void entry(void) {
     create("huge", 0x40000000u, 1, &formats[F_BGRA].guid, 2);
     create("huge.both", 0x10000, 0x10000, &formats[F_BGRA].guid, 2);
     create("format.other", 3, 2, &other, 2);
+    create("format.any", 3, 2, &any, 2);
     create("format.zero", 3, 2, &zero, 2);
     show("out.null", CALL5(wic, NEW_BITMAP, 3, 2, &formats[F_BGRA].guid, 2, NULL));
 
