@@ -1,9 +1,9 @@
 //! 工場 (ID2D1Factory) の作り方と方法、全ての物に共通の GetFactory。
 //!
-//! 工場の方法と作り方は、誤りのとき出力先を変えない。D2D1CreateFactory だけは誤りのとき NULL を書く (guest/d2dfact.golden の factory.* の行)。
+//! 作る方法は、誤りのとき出力先に NULL を書く (guest/d2dfact.golden の *=0x8… out= の行)。
 
 use super::D2d1;
-use super::object::{Body, Group, Object, answering, create, given, hand_over, made, stranger};
+use super::object::{Body, Group, Object, answering, create, given, hand_over, made, release, stranger};
 use super::path::Path;
 use super::stroke::{Stroke, acceptable};
 use crate::end::{Broken, End};
@@ -106,6 +106,21 @@ fn words(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va, count: u32) -> Result<Result<Vec
     Ok(Ok(found))
 }
 
+/// 作れなかった答え: 出力先 `out` に NULL を書き、`failure` を返す。
+///
+/// # 契約
+/// - 拒む: NULL の出力先は `NullPointer`
+/// - 後: 書ければ `failure`、触れられなければ access violation @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, u32) -> Result<Reply, End>)]
+pub(super) fn refuse(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, failure: u32) -> Result<Reply, End> {
+    given(api, &[out])?;
+    Ok(ctx.write_or_raise(out, &0_u32.to_le_bytes())?.err().unwrap_or(Reply::Return(failure)))
+}
+
 /// 種類 `kind` と度合い `level` の工場を作れるか。
 ///
 /// # 契約
@@ -143,18 +158,14 @@ fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (u32, 
         Err(raised) => return Ok(raised),
     };
     if !known_factory(kind, level) {
-        return Ok(ctx.write_or_raise(out, &0_u32.to_le_bytes())?.err().unwrap_or(Reply::Return(E_INVALIDARG)));
+        return refuse(ctx, API, out, E_INVALIDARG);
     }
     let main = create(ctx, API, Object::Factory)?;
-    let answer = answering(ctx, API, main, iid)?;
-    let reply = match answer {
-        Some(addr) => ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)),
-        None => {
-            super::object::release(ctx, (main,))?;
-            ctx.write_or_raise(out, &0_u32.to_le_bytes())?.err().unwrap_or(Reply::Return(E_NOINTERFACE))
-        }
-    };
-    Ok(reply)
+    if let Some(addr) = answering(ctx, API, main, iid)? {
+        return Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)));
+    }
+    release(ctx, (main,))?;
+    refuse(ctx, API, out, E_NOINTERFACE)
 }
 
 /// 方法 `api` を呼んだ `this` が工場であることを確かめる。
@@ -221,7 +232,7 @@ where
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn reload_system_metrics(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    factory(ctx.dll(), "ID2D1Factory1::ReloadSystemMetrics", this)?;
+    factory(ctx.dll(), "ID2D1Factory2::ReloadSystemMetrics", this)?;
     Ok(Reply::Return(S_OK))
 }
 
@@ -236,7 +247,7 @@ pub(super) fn reload_system_metrics(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_desktop_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down): (u32, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Factory1::GetDesktopDpi";
+    const API: &str = "ID2D1Factory2::GetDesktopDpi";
     factory(ctx.dll(), API, this)?;
     given(API, &[across, down])?;
     for out in [across, down] {
@@ -258,7 +269,7 @@ pub(super) fn get_desktop_dpi(ctx: &mut Ctx<'_, '_, D2d1>, (this, across, down):
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (u32, Va, Va)) -> Result<Reply, End> {
-    shape(ctx, "ID2D1Factory1::CreateRectangleGeometry", args, Body::Rectangle)
+    shape(ctx, "ID2D1Factory2::CreateRectangleGeometry", args, Body::Rectangle)
 }
 
 /// ID2D1Factory::CreateRoundedRectangleGeometry。
@@ -272,7 +283,7 @@ pub(super) fn create_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (u32,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_rounded_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (u32, Va, Va)) -> Result<Reply, End> {
-    shape(ctx, "ID2D1Factory1::CreateRoundedRectangleGeometry", args, Body::Rounded)
+    shape(ctx, "ID2D1Factory2::CreateRoundedRectangleGeometry", args, Body::Rounded)
 }
 
 /// ID2D1Factory::CreateEllipseGeometry。
@@ -286,7 +297,7 @@ pub(super) fn create_rounded_rectangle_geometry(ctx: &mut Ctx<'_, '_, D2d1>, arg
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_ellipse_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (u32, Va, Va)) -> Result<Reply, End> {
-    shape(ctx, "ID2D1Factory1::CreateEllipseGeometry", args, Body::Ellipse)
+    shape(ctx, "ID2D1Factory2::CreateEllipseGeometry", args, Body::Ellipse)
 }
 
 /// 図形 `geometry` が工場 `this` の物か。
@@ -306,17 +317,17 @@ fn own(dll: &D2d1, api: &'static str, this: u32, geometry: u32) -> Result<bool, 
 ///
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の出力先か、図形でないポインタを並べたなら `End`
-/// - 後: 並びの順に図形の参照を一つずつ持つ集まりを作って S_OK (空でもよい)。知らない塗り方は E_INVALIDARG、他の工場の図形があれば D2DERR_WRONG_FACTORY で、出力先を変えない @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 後: 並びの順に図形の参照を一つずつ持つ集まりを作って S_OK (空でもよい)。知らない塗り方は E_INVALIDARG、他の工場の図形があれば D2DERR_WRONG_FACTORY で、NULL を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32, Va, u32, Va)) -> Result<Reply, End>)]
 pub(super) fn create_geometry_group(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode, list, count, out): (u32, u32, Va, u32, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Factory1::CreateGeometryGroup";
+    const API: &str = "ID2D1Factory2::CreateGeometryGroup";
     factory(ctx.dll(), API, this)?;
     if !known_fill(mode) {
-        return Ok(Reply::Return(E_INVALIDARG));
+        return refuse(ctx, API, out, E_INVALIDARG);
     }
     let sources = match words(ctx, list, count)? {
         Ok(sources) => sources,
@@ -324,7 +335,7 @@ pub(super) fn create_geometry_group(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode, li
     };
     for source in &sources {
         if !own(ctx.dll(), API, this, *source)? {
-            return Ok(Reply::Return(D2DERR_WRONG_FACTORY));
+            return refuse(ctx, API, out, D2DERR_WRONG_FACTORY);
         }
     }
     produce(ctx, API, this, Body::Group(Group { mode, sources }), out)
@@ -334,21 +345,21 @@ pub(super) fn create_geometry_group(ctx: &mut Ctx<'_, '_, D2d1>, (this, mode, li
 ///
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の番地か、図形でないポインタなら `End`
-/// - 後: 元の図形の参照と行列 (どの値でも) を持つ図形を作って S_OK。他の工場の図形なら D2DERR_WRONG_FACTORY で、出力先を変えない @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 後: 元の図形の参照と行列 (どの値でも) を持つ図形を作って S_OK。他の工場の図形なら D2DERR_WRONG_FACTORY で、NULL を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_transformed_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, source, matrix, out): (u32, u32, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Factory1::CreateTransformedGeometry";
+    const API: &str = "ID2D1Factory2::CreateTransformedGeometry";
     given(API, &[matrix, out])?;
     let matrix = match ctx.read_or_raise::<[u32; 6]>(matrix)? {
         Ok(words) => reals(words),
         Err(raised) => return Ok(raised),
     };
     if !own(ctx.dll(), API, this, source)? {
-        return Ok(Reply::Return(D2DERR_WRONG_FACTORY));
+        return refuse(ctx, API, out, D2DERR_WRONG_FACTORY);
     }
     produce(ctx, API, this, Body::Transformed(source, matrix), out)
 }
@@ -364,30 +375,30 @@ pub(super) fn create_transformed_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, so
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn create_path_geometry(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    produce(ctx, "ID2D1Factory1::CreatePathGeometry", this, Body::Path(Path::New), out)
+    produce(ctx, "ID2D1Factory2::CreatePathGeometry", this, Body::Path(Path::New), out)
 }
 
 /// ID2D1Factory::CreateStrokeStyle。
 ///
 /// # 契約
 /// - 拒む: 工場のポインタでないか、NULL の番地なら `End`
-/// - 後: 線の書式を作って S_OK。[`acceptable`] でなければ E_INVALIDARG で、出力先を変えない @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 後: 線の書式を作って S_OK。[`acceptable`] でなければ E_INVALIDARG で、NULL を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va, u32, Va)) -> Result<Reply, End>)]
 pub(super) fn create_stroke_style(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties, dashes, count, out): (u32, Va, Va, u32, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Factory1::CreateStrokeStyle";
+    const API: &str = "ID2D1Factory2::CreateStrokeStyle";
     given(API, &[properties, out])?;
     let properties = match ctx.read_or_raise::<[u32; 7]>(properties)? {
         Ok(properties) => properties,
         Err(raised) => return Ok(raised),
     };
     if !acceptable(properties, dashes.get() != 0, count) {
-        return Ok(Reply::Return(E_INVALIDARG));
+        return refuse(ctx, API, out, E_INVALIDARG);
     }
-    match words(ctx, dashes, count)? {
+    match words(ctx, dashes, if dashes.get() == 0 { 0 } else { count })? {
         Ok(custom) => produce(ctx, API, this, Body::Stroke(Stroke::new(properties, custom)), out),
         Err(raised) => Ok(raised),
     }
@@ -404,7 +415,7 @@ pub(super) fn create_stroke_style(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, description, text, out): (u32, Va, Va, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1Factory1::CreateDrawingStateBlock";
+    const API: &str = "ID2D1Factory2::CreateDrawingStateBlock";
     if text.get() != 0 {
         return Err(unsupported(API, D2d1Case::TextParams));
     }

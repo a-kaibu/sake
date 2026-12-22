@@ -25,7 +25,7 @@ enum {
     FACTORY_CREATE_HWND_RENDER_TARGET,
     FACTORY_CREATE_DXGI_SURFACE_RENDER_TARGET,
     FACTORY_CREATE_DC_RENDER_TARGET,
-}; /* ID2D1Factory1 */
+}; /* ID2D1Factory2 */
 
 /* 全ての図形の初めの方法は同じ並び。図形ごとの方法は SHAPE から始まる。 */
 enum {
@@ -92,7 +92,7 @@ enum {
     STROKE_GET_DASH_STYLE,
     STROKE_GET_DASHES_COUNT,
     STROKE_GET_DASHES,
-}; /* ID2D1StrokeStyle */
+}; /* ID2D1StrokeStyle1 */
 
 enum {
     BLOCK_QUERY_INTERFACE,
@@ -103,7 +103,7 @@ enum {
     BLOCK_SET_DESCRIPTION,
     BLOCK_SET_TEXT_RENDERING_PARAMS,
     BLOCK_GET_TEXT_RENDERING_PARAMS,
-}; /* ID2D1DrawingStateBlock */
+}; /* ID2D1DrawingStateBlock1 */
 
 /* インターフェイスの番号 (d2d1.h・d2d1_1.h・d2d1_2.h・d2d1_3.h)。 */
 #define D2D_IID(first) {first, 0x11DC12E2u, 0x1100ED9Fu, 0xF955A043u}

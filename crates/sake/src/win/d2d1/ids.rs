@@ -21,6 +21,14 @@ const fn first(data1: u32) -> [u8; 16] {
 const FACTORY: [u8; 16] = guid(0x0615_2247, 0x6F50, 0x465A, [0x92, 0x45, 0x11, 0x8B, 0xFD, 0x3B, 0x60, 0x07]);
 /// IID_ID2D1Factory1。
 const FACTORY1: [u8; 16] = guid(0xBB12_D362, 0xDAEE, 0x4B9A, [0xAA, 0x1D, 0x14, 0xBA, 0x40, 0x1C, 0xFA, 0x1F]);
+/// IID_ID2D1Factory2。
+const FACTORY2: [u8; 16] = guid(0x94F8_1A73, 0x9212, 0x4376, [0x9C, 0x58, 0xB1, 0x6A, 0x3A, 0x0D, 0x39, 0x92]);
+/// IID_ID2D1PathGeometry1。
+const PATH1: [u8; 16] = guid(0x62BA_A2D2, 0xAB54, 0x41B7, [0xB8, 0x72, 0x78, 0x7E, 0x01, 0x06, 0xA4, 0x21]);
+/// IID_ID2D1StrokeStyle1。
+const STROKE1: [u8; 16] = guid(0x10A7_2A66, 0xE91C, 0x43F4, [0x99, 0x3F, 0xDD, 0xF4, 0xB8, 0x2B, 0x0B, 0x4A]);
+/// IID_ID2D1DrawingStateBlock1。
+const BLOCK1: [u8; 16] = guid(0x689F_1F85, 0xC72E, 0x4E33, [0x8F, 0x19, 0x85, 0x75, 0x4E, 0xFD, 0x5A, 0xCE]);
 /// IID_ID2D1Multithread。
 pub(super) const MULTITHREAD: [u8; 16] = guid(0x31E6_E7BC, 0xE0FF, 0x4D46, [0x8C, 0x64, 0xA0, 0xA8, 0xC4, 0x1C, 0x15, 0xD3]);
 /// IID_ID2D1Image。
@@ -59,8 +67,8 @@ const MESH: [u8; 16] = first(0x2CD9_06C2);
 const NOTHING: [u8; 16] = guid(0x1234_5678, 0x5678, 0x1234, [0x78, 0x56, 0x34, 0x12, 0x78, 0x56, 0x34, 0x12]);
 
 /// 測った全ての IID。
-pub(super) const MEASURED: [[u8; 16]; 21] = [
-    IID_IUNKNOWN, FACTORY, FACTORY1, MULTITHREAD, RESOURCE, IMAGE, STROKE, SIMPLIFIED_SINK, SINK, TESSELLATION_SINK, GEOMETRY, RECTANGLE, ROUNDED,
+pub(super) const MEASURED: [[u8; 16]; 25] = [
+    IID_IUNKNOWN, FACTORY, FACTORY1, FACTORY2, PATH1, STROKE1, BLOCK1, MULTITHREAD, RESOURCE, IMAGE, STROKE, SIMPLIFIED_SINK, SINK, TESSELLATION_SINK, GEOMETRY, RECTANGLE, ROUNDED,
     ELLIPSE, PATH, GROUP, TRANSFORMED, MESH, TARGET, BLOCK, NOTHING,
 ];
 
@@ -115,16 +123,16 @@ pub(super) enum Wanted {
 #[flux_rs::spec(fn(Class) -> &[[u8; 16]])]
 pub(super) const fn answered(class: Class) -> &'static [[u8; 16]] {
     match class {
-        Class::Factory => &[FACTORY, FACTORY1],
+        Class::Factory => &[FACTORY, FACTORY1, FACTORY2],
         Class::Rectangle => &[RESOURCE, GEOMETRY, RECTANGLE],
         Class::Rounded => &[RESOURCE, GEOMETRY, ROUNDED],
         Class::Ellipse => &[RESOURCE, GEOMETRY, ELLIPSE],
         Class::Group => &[RESOURCE, GEOMETRY, GROUP],
         Class::Transformed => &[RESOURCE, GEOMETRY, TRANSFORMED],
-        Class::Path => &[RESOURCE, GEOMETRY, PATH],
+        Class::Path => &[RESOURCE, GEOMETRY, PATH, PATH1],
         Class::Sink => &[SIMPLIFIED_SINK, SINK],
-        Class::Stroke => &[RESOURCE, STROKE],
-        Class::Block => &[RESOURCE, BLOCK],
+        Class::Stroke => &[RESOURCE, STROKE, STROKE1],
+        Class::Block => &[RESOURCE, BLOCK, BLOCK1],
     }
 }
 

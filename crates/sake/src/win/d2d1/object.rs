@@ -145,16 +145,16 @@ impl Object {
 const fn interface(class: Class, face: Face) -> &'static Interface {
     match (face, class) {
         (Face::Multithread, _) => &vtables::ID2D1MULTITHREAD,
-        (Face::Main, Class::Factory) => &vtables::ID2D1FACTORY1,
+        (Face::Main, Class::Factory) => &vtables::ID2D1FACTORY2,
         (Face::Main, Class::Rectangle) => &vtables::ID2D1RECTANGLEGEOMETRY,
         (Face::Main, Class::Rounded) => &vtables::ID2D1ROUNDEDRECTANGLEGEOMETRY,
         (Face::Main, Class::Ellipse) => &vtables::ID2D1ELLIPSEGEOMETRY,
         (Face::Main, Class::Group) => &vtables::ID2D1GEOMETRYGROUP,
         (Face::Main, Class::Transformed) => &vtables::ID2D1TRANSFORMEDGEOMETRY,
-        (Face::Main, Class::Path) => &vtables::ID2D1PATHGEOMETRY,
+        (Face::Main, Class::Path) => &vtables::ID2D1PATHGEOMETRY1,
         (Face::Main, Class::Sink) => &vtables::ID2D1GEOMETRYSINK,
-        (Face::Main, Class::Stroke) => &vtables::ID2D1STROKESTYLE,
-        (Face::Main, Class::Block) => &vtables::ID2D1DRAWINGSTATEBLOCK,
+        (Face::Main, Class::Stroke) => &vtables::ID2D1STROKESTYLE1,
+        (Face::Main, Class::Block) => &vtables::ID2D1DRAWINGSTATEBLOCK1,
     }
 }
 

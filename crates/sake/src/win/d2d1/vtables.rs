@@ -1,6 +1,6 @@
 //! Direct2D のインターフェイスの仮想関数の表。
 //!
-//! 並びは Windows SDK の d2d1.h・d2d1_1.h の宣言の順で、guest/d2d.h と同じ (sake-lint の com-vtables が確かめる)。
+//! 並びは Windows SDK の d2d1.h・d2d1_1.h・d2d1_2.h の宣言の順で、guest/d2d.h と同じ (sake-lint の com-vtables が確かめる)。
 //! 実装していない方法は、呼ばれたら実装していない import として止まる。
 
 use super::factory::{create_drawing_state_block, create_ellipse_geometry, create_geometry_group, create_path_geometry, create_rectangle_geometry, create_rounded_rectangle_geometry, create_stroke_style, create_transformed_geometry, get_desktop_dpi, get_factory, reload_system_metrics};
@@ -11,38 +11,39 @@ use super::style::{get_dash_cap, get_dash_offset, get_dash_style, get_dashes, ge
 use crate::win::api::{Api, api};
 use crate::win::ole32::com::{Interface, Slot};
 
-/// 工場 (ID2D1Factory の 17 個の方法の後に ID2D1Factory1 の方法が並ぶ)。
-pub static ID2D1FACTORY1: Interface = Interface {
+/// 工場 (ID2D1Factory の 17 個の方法の後に ID2D1Factory1 と ID2D1Factory2 の方法が並ぶ)。
+pub static ID2D1FACTORY2: Interface = Interface {
     module: crate::win::api::Dll::D2d1,
-    name: "ID2D1Factory1",
+    name: "ID2D1Factory2",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1Factory1::QueryInterface", query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1Factory1::AddRef", add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1Factory1::Release", release)),
-        Slot::Api(api!(D2d1, "ID2D1Factory1::ReloadSystemMetrics", reload_system_metrics)),
-        Slot::Api(api!(D2d1, "ID2D1Factory1::GetDesktopDpi", get_desktop_dpi)),
-        Slot::Api(api!(D2d1, "ID2D1Factory1::CreateRectangleGeometry", create_rectangle_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1Factory1::CreateRoundedRectangleGeometry", create_rounded_rectangle_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1Factory1::CreateEllipseGeometry", create_ellipse_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1Factory1::CreateGeometryGroup", create_geometry_group)),
-        Slot::Api(api!(D2d1, "ID2D1Factory1::CreateTransformedGeometry", create_transformed_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1Factory1::CreatePathGeometry", create_path_geometry)),
-        Slot::Api(api!(D2d1, "ID2D1Factory1::CreateStrokeStyle", create_stroke_style)),
-        Slot::Api(api!(D2d1, "ID2D1Factory1::CreateDrawingStateBlock", create_drawing_state_block)),
-        Slot::Missing("ID2D1Factory1::CreateWicBitmapRenderTarget"),
-        Slot::Missing("ID2D1Factory1::CreateHwndRenderTarget"),
-        Slot::Missing("ID2D1Factory1::CreateDxgiSurfaceRenderTarget"),
-        Slot::Missing("ID2D1Factory1::CreateDCRenderTarget"),
-        Slot::Missing("ID2D1Factory1::CreateDevice"),
-        Slot::Missing("ID2D1Factory1::CreateStrokeStyle1"),
-        Slot::Missing("ID2D1Factory1::CreatePathGeometry1"),
-        Slot::Missing("ID2D1Factory1::CreateDrawingStateBlock1"),
-        Slot::Missing("ID2D1Factory1::CreateGdiMetafile"),
-        Slot::Missing("ID2D1Factory1::RegisterEffectFromStream"),
-        Slot::Missing("ID2D1Factory1::RegisterEffectFromString"),
-        Slot::Missing("ID2D1Factory1::UnregisterEffect"),
-        Slot::Missing("ID2D1Factory1::GetRegisteredEffects"),
-        Slot::Missing("ID2D1Factory1::GetEffectProperties"),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::QueryInterface", query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::AddRef", add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::Release", release)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::ReloadSystemMetrics", reload_system_metrics)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::GetDesktopDpi", get_desktop_dpi)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateRectangleGeometry", create_rectangle_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateRoundedRectangleGeometry", create_rounded_rectangle_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateEllipseGeometry", create_ellipse_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateGeometryGroup", create_geometry_group)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateTransformedGeometry", create_transformed_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreatePathGeometry", create_path_geometry)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateStrokeStyle", create_stroke_style)),
+        Slot::Api(api!(D2d1, "ID2D1Factory2::CreateDrawingStateBlock", create_drawing_state_block)),
+        Slot::Missing("ID2D1Factory2::CreateWicBitmapRenderTarget"),
+        Slot::Missing("ID2D1Factory2::CreateHwndRenderTarget"),
+        Slot::Missing("ID2D1Factory2::CreateDxgiSurfaceRenderTarget"),
+        Slot::Missing("ID2D1Factory2::CreateDCRenderTarget"),
+        Slot::Missing("ID2D1Factory2::CreateDevice"),
+        Slot::Missing("ID2D1Factory2::CreateStrokeStyle1"),
+        Slot::Missing("ID2D1Factory2::CreatePathGeometry1"),
+        Slot::Missing("ID2D1Factory2::CreateDrawingStateBlock1"),
+        Slot::Missing("ID2D1Factory2::CreateGdiMetafile"),
+        Slot::Missing("ID2D1Factory2::RegisterEffectFromStream"),
+        Slot::Missing("ID2D1Factory2::RegisterEffectFromString"),
+        Slot::Missing("ID2D1Factory2::UnregisterEffect"),
+        Slot::Missing("ID2D1Factory2::GetRegisteredEffects"),
+        Slot::Missing("ID2D1Factory2::GetEffectProperties"),
+        Slot::Missing("ID2D1Factory2::CreateDevice1"),
     ],
 };
 
@@ -194,31 +195,32 @@ pub static ID2D1TRANSFORMEDGEOMETRY: Interface = Interface {
 };
 
 /// 道。
-pub static ID2D1PATHGEOMETRY: Interface = Interface {
+pub static ID2D1PATHGEOMETRY1: Interface = Interface {
     module: crate::win::api::Dll::D2d1,
-    name: "ID2D1PathGeometry",
+    name: "ID2D1PathGeometry1",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1PathGeometry::QueryInterface", query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1PathGeometry::AddRef", add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1PathGeometry::Release", release)),
-        Slot::Api(api!(D2d1, "ID2D1PathGeometry::GetFactory", get_factory)),
-        Slot::Missing("ID2D1PathGeometry::GetBounds"),
-        Slot::Missing("ID2D1PathGeometry::GetWidenedBounds"),
-        Slot::Missing("ID2D1PathGeometry::StrokeContainsPoint"),
-        Slot::Missing("ID2D1PathGeometry::FillContainsPoint"),
-        Slot::Missing("ID2D1PathGeometry::CompareWithGeometry"),
-        Slot::Missing("ID2D1PathGeometry::Simplify"),
-        Slot::Missing("ID2D1PathGeometry::Tessellate"),
-        Slot::Missing("ID2D1PathGeometry::CombineWithGeometry"),
-        Slot::Missing("ID2D1PathGeometry::Outline"),
-        Slot::Missing("ID2D1PathGeometry::ComputeArea"),
-        Slot::Missing("ID2D1PathGeometry::ComputeLength"),
-        Slot::Missing("ID2D1PathGeometry::ComputePointAtLength"),
-        Slot::Missing("ID2D1PathGeometry::Widen"),
-        Slot::Api(api!(D2d1, "ID2D1PathGeometry::Open", open)),
-        Slot::Missing("ID2D1PathGeometry::Stream"),
-        Slot::Api(api!(D2d1, "ID2D1PathGeometry::GetSegmentCount", get_segment_count)),
-        Slot::Api(api!(D2d1, "ID2D1PathGeometry::GetFigureCount", get_figure_count)),
+        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::QueryInterface", query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::AddRef", add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::Release", release)),
+        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::GetFactory", get_factory)),
+        Slot::Missing("ID2D1PathGeometry1::GetBounds"),
+        Slot::Missing("ID2D1PathGeometry1::GetWidenedBounds"),
+        Slot::Missing("ID2D1PathGeometry1::StrokeContainsPoint"),
+        Slot::Missing("ID2D1PathGeometry1::FillContainsPoint"),
+        Slot::Missing("ID2D1PathGeometry1::CompareWithGeometry"),
+        Slot::Missing("ID2D1PathGeometry1::Simplify"),
+        Slot::Missing("ID2D1PathGeometry1::Tessellate"),
+        Slot::Missing("ID2D1PathGeometry1::CombineWithGeometry"),
+        Slot::Missing("ID2D1PathGeometry1::Outline"),
+        Slot::Missing("ID2D1PathGeometry1::ComputeArea"),
+        Slot::Missing("ID2D1PathGeometry1::ComputeLength"),
+        Slot::Missing("ID2D1PathGeometry1::ComputePointAtLength"),
+        Slot::Missing("ID2D1PathGeometry1::Widen"),
+        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::Open", open)),
+        Slot::Missing("ID2D1PathGeometry1::Stream"),
+        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::GetSegmentCount", get_segment_count)),
+        Slot::Api(api!(D2d1, "ID2D1PathGeometry1::GetFigureCount", get_figure_count)),
+        Slot::Missing("ID2D1PathGeometry1::ComputePointAndSegmentAtLength"),
     ],
 };
 
@@ -246,38 +248,41 @@ pub static ID2D1GEOMETRYSINK: Interface = Interface {
 };
 
 /// 線の書式。
-pub static ID2D1STROKESTYLE: Interface = Interface {
+pub static ID2D1STROKESTYLE1: Interface = Interface {
     module: crate::win::api::Dll::D2d1,
-    name: "ID2D1StrokeStyle",
+    name: "ID2D1StrokeStyle1",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::QueryInterface", query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::AddRef", add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::Release", release)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::GetStartCap", get_start_cap)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::GetEndCap", get_end_cap)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::GetDashCap", get_dash_cap)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::GetMiterLimit", get_miter_limit)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::GetLineJoin", get_line_join)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::GetDashOffset", get_dash_offset)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::GetDashStyle", get_dash_style)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::GetDashesCount", get_dashes_count)),
-        Slot::Api(api!(D2d1, "ID2D1StrokeStyle::GetDashes", get_dashes)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::QueryInterface", query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::AddRef", add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::Release", release)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetStartCap", get_start_cap)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetEndCap", get_end_cap)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashCap", get_dash_cap)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetMiterLimit", get_miter_limit)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetLineJoin", get_line_join)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashOffset", get_dash_offset)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashStyle", get_dash_style)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashesCount", get_dashes_count)),
+        Slot::Api(api!(D2d1, "ID2D1StrokeStyle1::GetDashes", get_dashes)),
+        Slot::Missing("ID2D1StrokeStyle1::GetStrokeTransformType"),
     ],
 };
 
 /// 描画の状態。
-pub static ID2D1DRAWINGSTATEBLOCK: Interface = Interface {
+pub static ID2D1DRAWINGSTATEBLOCK1: Interface = Interface {
     module: crate::win::api::Dll::D2d1,
-    name: "ID2D1DrawingStateBlock",
+    name: "ID2D1DrawingStateBlock1",
     slots: &[
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock::QueryInterface", query_interface)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock::AddRef", add_ref)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock::Release", release)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock::GetFactory", get_factory)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock::GetDescription", get_description)),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock::SetDescription", set_description)),
-        Slot::Missing("ID2D1DrawingStateBlock::SetTextRenderingParams"),
-        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock::GetTextRenderingParams", get_text_rendering_params)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::QueryInterface", query_interface)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::AddRef", add_ref)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::Release", release)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetFactory", get_factory)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetDescription", get_description)),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::SetDescription", set_description)),
+        Slot::Missing("ID2D1DrawingStateBlock1::SetTextRenderingParams"),
+        Slot::Api(api!(D2d1, "ID2D1DrawingStateBlock1::GetTextRenderingParams", get_text_rendering_params)),
+        Slot::Missing("ID2D1DrawingStateBlock1::GetDescription1"),
+        Slot::Missing("ID2D1DrawingStateBlock1::SetDescription1"),
     ],
 };

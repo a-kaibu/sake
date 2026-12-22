@@ -8,7 +8,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::ctx::Ctx;
 
-/// ID2D1StrokeStyle::GetStartCap。
+/// ID2D1StrokeStyle1::GetStartCap。
 ///
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
@@ -19,14 +19,14 @@ use crate::win::ctx::Ctx;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_start_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1StrokeStyle::GetStartCap";
+    const API: &str = "ID2D1StrokeStyle1::GetStartCap";
     match made(ctx.dll(), API, this)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::Return(stroke.start)),
         _ => Err(stranger(API)),
     }
 }
 
-/// ID2D1StrokeStyle::GetEndCap。
+/// ID2D1StrokeStyle1::GetEndCap。
 ///
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
@@ -37,14 +37,14 @@ pub(super) fn get_start_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Res
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_end_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1StrokeStyle::GetEndCap";
+    const API: &str = "ID2D1StrokeStyle1::GetEndCap";
     match made(ctx.dll(), API, this)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::Return(stroke.end)),
         _ => Err(stranger(API)),
     }
 }
 
-/// ID2D1StrokeStyle::GetDashCap。
+/// ID2D1StrokeStyle1::GetDashCap。
 ///
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
@@ -55,14 +55,14 @@ pub(super) fn get_end_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_dash_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1StrokeStyle::GetDashCap";
+    const API: &str = "ID2D1StrokeStyle1::GetDashCap";
     match made(ctx.dll(), API, this)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::Return(stroke.dash)),
         _ => Err(stranger(API)),
     }
 }
 
-/// ID2D1StrokeStyle::GetMiterLimit。
+/// ID2D1StrokeStyle1::GetMiterLimit。
 ///
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
@@ -73,14 +73,14 @@ pub(super) fn get_dash_cap(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_miter_limit(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1StrokeStyle::GetMiterLimit";
+    const API: &str = "ID2D1StrokeStyle1::GetMiterLimit";
     match made(ctx.dll(), API, this)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::ReturnSingle(stroke.miter.bits())),
         _ => Err(stranger(API)),
     }
 }
 
-/// ID2D1StrokeStyle::GetLineJoin。
+/// ID2D1StrokeStyle1::GetLineJoin。
 ///
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
@@ -91,14 +91,14 @@ pub(super) fn get_miter_limit(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> R
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_line_join(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1StrokeStyle::GetLineJoin";
+    const API: &str = "ID2D1StrokeStyle1::GetLineJoin";
     match made(ctx.dll(), API, this)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::Return(stroke.join)),
         _ => Err(stranger(API)),
     }
 }
 
-/// ID2D1StrokeStyle::GetDashOffset。
+/// ID2D1StrokeStyle1::GetDashOffset。
 ///
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
@@ -109,14 +109,14 @@ pub(super) fn get_line_join(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Res
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_dash_offset(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1StrokeStyle::GetDashOffset";
+    const API: &str = "ID2D1StrokeStyle1::GetDashOffset";
     match made(ctx.dll(), API, this)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::ReturnSingle(stroke.offset.bits())),
         _ => Err(stranger(API)),
     }
 }
 
-/// ID2D1StrokeStyle::GetDashStyle。
+/// ID2D1StrokeStyle1::GetDashStyle。
 ///
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
@@ -127,14 +127,14 @@ pub(super) fn get_dash_offset(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> R
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_dash_style(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1StrokeStyle::GetDashStyle";
+    const API: &str = "ID2D1StrokeStyle1::GetDashStyle";
     match made(ctx.dll(), API, this)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::Return(stroke.style)),
         _ => Err(stranger(API)),
     }
 }
 
-/// ID2D1StrokeStyle::GetDashesCount。
+/// ID2D1StrokeStyle1::GetDashesCount。
 ///
 /// # 契約
 /// - 拒む: その物のポインタでなければ `End`
@@ -145,14 +145,14 @@ pub(super) fn get_dash_style(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Re
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_dashes_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "ID2D1StrokeStyle::GetDashesCount";
+    const API: &str = "ID2D1StrokeStyle1::GetDashesCount";
     match made(ctx.dll(), API, this)? {
         (_, Body::Stroke(stroke)) => Ok(Reply::Return(length(stroke.dashes.len())?)),
         _ => Err(stranger(API)),
     }
 }
 
-/// ID2D1StrokeStyle::GetDashes。
+/// ID2D1StrokeStyle1::GetDashes。
 ///
 /// # 契約
 /// - 拒む: 線の書式のポインタでないか、`count` が 0 でないのに NULL の出力先なら `End`
@@ -163,7 +163,7 @@ pub(super) fn get_dashes_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, u32)) -> Result<Reply, End>)]
 pub(super) fn get_dashes(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (u32, Va, u32)) -> Result<Reply, End> {
-    const API: &str = "ID2D1StrokeStyle::GetDashes";
+    const API: &str = "ID2D1StrokeStyle1::GetDashes";
     let (_, Body::Stroke(stroke)) = made(ctx.dll(), API, this)? else { return Err(stranger(API)) };
     let dashes = stroke.dashes.clone();
     for at in 0..count {
@@ -177,7 +177,7 @@ pub(super) fn get_dashes(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (u32, 
     Ok(Reply::Return(0))
 }
 
-/// ID2D1DrawingStateBlock::GetDescription。
+/// ID2D1DrawingStateBlock1::GetDescription。
 ///
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の出力先なら `End`
@@ -188,13 +188,13 @@ pub(super) fn get_dashes(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (u32, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_description(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1DrawingStateBlock::GetDescription";
+    const API: &str = "ID2D1DrawingStateBlock1::GetDescription";
     let (_, Body::Block(state)) = made(ctx.dll(), API, this)? else { return Err(stranger(API)) };
     let values = *state;
     answer(ctx, API, out, &values)
 }
 
-/// ID2D1DrawingStateBlock::SetDescription。
+/// ID2D1DrawingStateBlock1::SetDescription。
 ///
 /// # 契約
 /// - 拒む: 描画の状態のポインタでないか、NULL の記述なら `End`
@@ -205,7 +205,7 @@ pub(super) fn get_description(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn set_description(ctx: &mut Ctx<'_, '_, D2d1>, (this, from): (u32, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1DrawingStateBlock::SetDescription";
+    const API: &str = "ID2D1DrawingStateBlock1::SetDescription";
     given(API, &[from])?;
     let state = match ctx.read_or_raise::<[u32; 12]>(from)? {
         Ok(state) => state,
@@ -220,7 +220,7 @@ pub(super) fn set_description(ctx: &mut Ctx<'_, '_, D2d1>, (this, from): (u32, V
     }
 }
 
-/// ID2D1DrawingStateBlock::GetTextRenderingParams。
+/// ID2D1DrawingStateBlock1::GetTextRenderingParams。
 ///
 /// # 契約
 /// - 拒む: その物のポインタでないか、NULL の出力先なら `End`
@@ -231,7 +231,7 @@ pub(super) fn set_description(ctx: &mut Ctx<'_, '_, D2d1>, (this, from): (u32, V
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1DrawingStateBlock::GetTextRenderingParams";
+    const API: &str = "ID2D1DrawingStateBlock1::GetTextRenderingParams";
     let (_, Body::Block(_)) = made(ctx.dll(), API, this)? else { return Err(stranger(API)) };
     let values = [0];
     answer(ctx, API, out, &values)

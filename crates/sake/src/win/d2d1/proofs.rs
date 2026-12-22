@@ -89,7 +89,7 @@ fn d2d_leaning_fixes_its_center() {
 /// 種類ごとの照会: IUnknown と自分のインターフェイスは作ったときのポインタ、ID2D1Multithread は工場だけが別のポインタで答え、答えに拒みと
 /// 答えの両方があることは無い。測った IID は必ず決まった答えを持つ。
 #[kani::proof]
-#[kani::unwind(27)]
+#[kani::unwind(31)]
 fn d2d_interfaces() {
     let at: usize = kani::any();
     kani::assume(at < MEASURED.len());
@@ -165,7 +165,7 @@ fn d2d_stroke_styles() {
     let [start, end, dash, join, miter, style, offset] = properties;
     let answer = acceptable(properties, given, count);
     let known = [start, end, dash, join].iter().all(|shape| matches!(shape, 0..=3)) && matches!(style, 0..=5);
-    assert!(answer == (known && if style == 5 { given && count > 0 } else { !given && count == 0 }));
+    assert!(answer == (known && if style == 5 { given && count > 0 } else { !given }));
     let [other, shift]: [u32; 2] = kani::any();
     assert!(acceptable([start, end, dash, join, other, style, shift], given, count) == answer);
     let _ = (miter, offset);

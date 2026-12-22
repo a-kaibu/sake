@@ -4186,6 +4186,16 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d2derriid"
+about = "D2D1CreateFactory の後の最後のエラーのゲスト (`guest/d2derriid.c`)。プロセスで最初の失敗がIIDの誤りのとき。"
+golden = true
+
+[[guest]]
+name = "d2derrlevel"
+about = "D2D1CreateFactory の後の最後のエラーのゲスト (`guest/d2derrlevel.c`)。プロセスで最初の失敗が調べる度合いの誤りのとき。"
+golden = true
+
+[[guest]]
 name = "d2dfact"
 about = "Direct2D の工場 (ID2D1Factory) と、図形・線の書式・描画の状態の作り方、照会、参照の数、値を読む方法、口の順の誤りのゲスト (`guest/d2dfact.c`)。"
 golden = true

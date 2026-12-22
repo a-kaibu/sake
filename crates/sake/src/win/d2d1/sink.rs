@@ -3,7 +3,7 @@
 //! 口の線の方法は、点の値を確かめずに受ける。値を読まない方法は番地に触れない。
 
 use super::D2d1;
-use super::factory::{E_INVALIDARG, known_fill, answer};
+use super::factory::{E_INVALIDARG, answer, known_fill, refuse};
 use super::object::{Body, Object, create, given, made, stranger};
 use super::path::{Counts, Fault, Path, Step};
 use crate::end::End;
@@ -65,22 +65,22 @@ fn step(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, step: Step) -
     Ok(Reply::Return(0))
 }
 
-/// ID2D1PathGeometry::Open。
+/// ID2D1PathGeometry1::Open。
 ///
 /// # 契約
 /// - 拒む: 道のポインタでないか、NULL の出力先なら `End`
-/// - 後: 初めてなら、道の参照を一つ持つ口を書いて S_OK。二度目からは (口を放しても閉じても) D2DERR_WRONG_STATE で、出力先を変えない @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 後: 初めてなら、道の参照を一つ持つ口を書いて S_OK。二度目からは (口を放しても閉じても) D2DERR_WRONG_STATE で、NULL を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn open(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    const API: &str = "ID2D1PathGeometry::Open";
+    const API: &str = "ID2D1PathGeometry1::Open";
     given(API, &[out])?;
     let Some(Object::Made(_, Body::Path(path))) = ctx.dll_mut().objects.kind_mut(this) else { return Err(stranger(API)) };
-    if let Err(fault) = path.open() {
-        return Ok(failure(fault));
+    if path.open().is_err() {
+        return refuse(ctx, API, out, D2DERR_WRONG_STATE);
     }
     let sink = create(ctx, API, Object::Sink(this))?;
     Ok(ctx.write_or_raise(out, &sink.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
@@ -104,7 +104,7 @@ fn counted(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, out): (u32, Va
     }
 }
 
-/// ID2D1PathGeometry::GetSegmentCount。
+/// ID2D1PathGeometry1::GetSegmentCount。
 ///
 /// # 契約
 /// - 拒む: 道のポインタでないか、NULL の出力先なら `End`
@@ -115,10 +115,10 @@ fn counted(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, out): (u32, Va
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_segment_count(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    counted(ctx, "ID2D1PathGeometry::GetSegmentCount", (this, out), |counts| counts.segments)
+    counted(ctx, "ID2D1PathGeometry1::GetSegmentCount", (this, out), |counts| counts.segments)
 }
 
-/// ID2D1PathGeometry::GetFigureCount。
+/// ID2D1PathGeometry1::GetFigureCount。
 ///
 /// # 契約
 /// - 拒む: 道のポインタでないか、NULL の出力先なら `End`
@@ -129,7 +129,7 @@ pub(super) fn get_segment_count(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_figure_count(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    counted(ctx, "ID2D1PathGeometry::GetFigureCount", (this, out), |counts| counts.figures)
+    counted(ctx, "ID2D1PathGeometry1::GetFigureCount", (this, out), |counts| counts.figures)
 }
 
 /// ID2D1GeometrySink::SetFillMode。

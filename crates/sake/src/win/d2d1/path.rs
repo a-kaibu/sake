@@ -81,16 +81,14 @@ impl Drawing {
         }
         match step {
             Step::Setting(true) => {}
-            Step::Setting(false) => self.fail(Fault::Argument),
             Step::Begin(_) if self.inside => self.fail(Fault::State),
-            Step::Begin(false) => self.fail(Fault::Argument),
             Step::Begin(true) => {
                 self.inside = true;
                 self.counts.figures = self.counts.figures.saturating_add(1);
             }
             Step::Segments(_) | Step::End(_) if !self.inside => self.fail(Fault::State),
             Step::Segments(count) => self.counts.segments = self.counts.segments.saturating_add(count),
-            Step::End(None) => self.fail(Fault::Argument),
+            Step::Setting(false) | Step::Begin(false) | Step::End(None) => self.fail(Fault::Argument),
             Step::End(Some(closed)) => {
                 self.inside = false;
                 self.counts.segments = self.counts.segments.saturating_add(u32::from(closed));
