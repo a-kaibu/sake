@@ -45,7 +45,8 @@ pub(super) const fn shown_behind(focused: bool, active: Active) -> bool {
 /// 篩型で絞らない: 整数を受け取らず返さない (状態を読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>) -> bool)]
 pub(super) fn visible_shown(ctx: &mut Ctx<'_, '_, User>) -> bool {
-    let (focused, behind, active) = (ctx.dll().desktop.focused, ctx.dll().desktop.behind, ctx.dll().desktop.active);
+    let activation = &ctx.dll().desktop.activation;
+    let (focused, behind, active) = (activation.focused(), activation.behind(), activation.active());
     let process = ctx.core().process;
     let active = match active {
         None => Active::None,

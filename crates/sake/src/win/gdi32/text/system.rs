@@ -153,15 +153,15 @@ pub(super) fn scaled(units: u32, ppem: u32, upm: u16) -> Option<i32> {
 /// Windows 実機 (guest/sysfont.golden): 文字と表示 (2)・普通のゴシック (11) の面は、等幅なら FF_MODERN、
 /// そうでなければ FF_SWISS に TMPF_FIXED_PITCH (可変の印) を付け、どちらも TMPF_VECTOR と TMPF_TRUETYPE を付ける。
 /// 文字と表示 (2)・飾りの形の指定の無い (0) 等幅の面 (guest/fontfilew.ja-golden の kz) は FF_DONTCARE に TMPF_VECTOR と
-/// TMPF_TRUETYPE。
+/// TMPF_TRUETYPE。日本語版 Windows (コードページ 932、guest/outlinetm.ja-golden) では、可変の幅のゴシックの面も FF_MODERN。
 ///
 /// # 契約
 /// - 拒む: (2, 11) と等幅の (2, 0) の他は測っていないので `None`
-/// - 後: (2, 11) は等幅なら 0x36、そうでなければ 0x27。等幅の (2, 0) は 0x06 @kani(gdi_system_pitch_and_family) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows)
+/// - 後: (2, 11) は等幅なら 0x36、そうでなければ 932 で 0x37・1252 で 0x27。等幅の (2, 0) は 0x06 @kani(gdi_system_pitch_and_family) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests outlinetm_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 整数は表を引くだけ
-#[flux_rs::spec(fn(Panose, bool) -> Option<u8>)]
-pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool) -> Option<u8> {
+#[flux_rs::spec(fn(Panose, bool, CodePage) -> Option<u8>)]
+pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool, code_page: CodePage) -> Option<u8> {
     /// TMPF_FIXED_PITCH (立っていれば可変の幅)。
     const VARIABLE: u8 = 0x01;
     /// TMPF_VECTOR と TMPF_TRUETYPE。
@@ -170,10 +170,11 @@ pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool)
     const SWISS: u8 = 0x20;
     /// FF_MODERN。
     const MODERN: u8 = 0x30;
-    match (panose.family, panose.serif, fixed) {
-        (2, 11, true) => Some(MODERN | OUTLINE),
-        (2, 11, false) => Some(SWISS | OUTLINE | VARIABLE),
-        (2, 0, true) => Some(OUTLINE),
+    match (panose.family, panose.serif, fixed, code_page) {
+        (2, 11, true, _) => Some(MODERN | OUTLINE),
+        (2, 11, false, CodePage::Japanese) => Some(MODERN | OUTLINE | VARIABLE),
+        (2, 11, false, CodePage::Western) => Some(SWISS | OUTLINE | VARIABLE),
+        (2, 0, true, _) => Some(OUTLINE),
         _ => None,
     }
 }
@@ -182,35 +183,56 @@ pub(in crate::win::gdi32) const fn pitch_and_family(panose: Panose, fixed: bool)
 ///
 /// # 契約
 /// - 拒む: usFirstCharIndex が 0 でないか usLastCharIndex が 0xFF より小さい面は測っていないので `None`
-/// - 後: 0・0xFF・1・2 (Windows 実機 guest/sysfont.golden) @kani(gdi_system_chars) @test(sake::guests sysfont::the_default_host_matches_windows)
+/// - 後: 0・0xFF・既定の文字・2。既定の文字は 1252 なら 1 (Windows 実機 guest/sysfont.golden)、932 なら 0xA5 (U+FF65 の
+///   バイト、guest/outlinetm.ja-golden) @kani(gdi_system_chars) @test(sake::guests sysfont::the_default_host_matches_windows) @test(sake::guests outlinetm_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 整数は比べるだけ
-#[flux_rs::spec(fn(CharRange) -> Option<[u8; 4]>)]
-pub(super) const fn chars(range: CharRange) -> Option<[u8; 4]> {
-    if range.first == 0 && range.last >= 0xFF { Some([0, 0xFF, 1, 2]) } else { None }
-}
-
-/// TEXTMETRICW の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex) と頼んだ文字集合から。
-///
-/// Windows 実機 (guest/fontfilew.ja-golden、SHIFTJIS_CHARSET を頼んだ ＭＳ ゴシック と kz): 最初と最後は OS/2 のまま、
-/// 既定の文字は U+FF65、区切りの文字は最初が 0 なら 2、0x20 なら 0x20。
-///
-/// # 契約
-/// - 拒む: SHIFTJIS_CHARSET でない文字集合、最初が 0 と 0x20 でない面は測っていないので `None`
-/// - 後: (最初, 最後, 0xFF65, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests fontfilew_matches_japanese_windows)
-///
-/// 篩型で絞らない: 整数は比べるだけ
-#[flux_rs::spec(fn(CharRange, u8) -> Option<[u16; 4]>)]
-pub(in crate::win::gdi32) const fn wide_chars(range: CharRange, charset: u8) -> Option<[u16; 4]> {
-    if charset != SHIFTJIS_CHARSET {
+#[flux_rs::spec(fn(CharRange, CodePage) -> Option<[u8; 4]>)]
+pub(super) const fn chars(range: CharRange, code_page: CodePage) -> Option<[u8; 4]> {
+    if range.first != 0 || range.last < 0xFF {
         return None;
     }
-    let brk = match range.first {
-        0 => 2,
-        0x20 => 0x20,
+    let default = match code_page {
+        CodePage::Japanese => 0xA5,
+        CodePage::Western => 1,
+    };
+    Some([0, 0xFF, default, 2])
+}
+
+/// TEXTMETRICW の tmFirstChar・tmLastChar・tmDefaultChar・tmBreakChar: OS/2 の (usFirstCharIndex, usLastCharIndex)・頼んだ文字集合・既定のコードページから。
+///
+/// Windows 実機 (guest/fontfilew.ja-golden の SHIFTJIS_CHARSET を頼んだ ＭＳ ゴシック と kz、guest/outlinetm.ja-golden の ANSI_CHARSET も頼んだ三つの面): 最初と最後は OS/2 のまま、
+/// 既定の文字は 932 なら U+FF65、区切りの文字は最初が 0 なら 2、0x20 なら 0x20。コードページ 1252 の Windows で測った最初が 0 の面の既定の文字は 1。
+///
+/// # 契約
+/// - 拒む: ANSI_CHARSET と SHIFTJIS_CHARSET の他の文字集合、最初が 0 と (932 の) 0x20 でない面は測っていないので `None`
+/// - 後: (最初, 最後, 既定, 区切り) @kani(gdi_system_wide_chars) @test(sake::guests fontfilew_matches_japanese_windows) @test(sake::guests outlinetm_matches_japanese_windows)
+///
+/// 篩型で絞らない: 整数は比べるだけ
+#[flux_rs::spec(fn(CharRange, u8, CodePage) -> Option<[u16; 4]>)]
+pub(in crate::win::gdi32) const fn wide_chars(range: CharRange, charset: u8, code_page: CodePage) -> Option<[u16; 4]> {
+    if !matches!(charset, ANSI_CHARSET | SHIFTJIS_CHARSET) {
+        return None;
+    }
+    let (default, brk) = match (range.first, code_page) {
+        (0, CodePage::Japanese) => (0xFF65, 2),
+        (0x20, CodePage::Japanese) => (0xFF65, 0x20),
+        (0, CodePage::Western) => (1, 2),
         _ => return None,
     };
-    Some([range.first, range.last, 0xFF65, brk])
+    Some([range.first, range.last, default, brk])
+}
+
+/// 面 `face`。
+///
+/// # 契約
+/// - 拒む: 面が無ければ `NoFace`
+/// - 後: 添字の面
+///
+/// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&[FontFile], SystemFace) -> Result<&Face, SystemError>)]
+pub(super) fn face_of(files: &[FontFile], face: SystemFace) -> Result<&Face, SystemError> {
+    files.get(face.file).and_then(|file| file.faces.get(face.face)).ok_or(SystemError::NoFace)
 }
 
 /// 論理フォントの太さ `weight` (lfWeight) は、太さ 400 の面で太字を合成するか。
@@ -232,15 +254,15 @@ pub(super) const fn bold(weight: u32) -> Option<bool> {
 }
 
 /// 面と大きさと太字。
-struct Sized<'a> {
+pub(super) struct Sized<'a> {
     /// ファイル。
-    file: &'a FontFile,
+    pub(super) file: &'a FontFile,
     /// 面。
-    face: &'a Face,
+    pub(super) face: &'a Face,
     /// em の画素の数。
-    ppem: u32,
+    pub(super) ppem: u32,
     /// 太字を合成するか。
-    bold: bool,
+    pub(super) bold: bool,
 }
 
 /// 論理フォント `logical` の面と大きさ。
@@ -251,7 +273,7 @@ struct Sized<'a> {
 ///
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<Sized, SystemError>)]
-fn sized<'a>(files: &'a [FontFile], at: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
+pub(super) fn sized<'a>(files: &'a [FontFile], at: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
     let file = files.get(at.file).ok_or(SystemError::NoFace)?;
     let face = file.faces.get(at.face).ok_or(SystemError::NoFace)?;
     if logical.is_italic() {
@@ -277,12 +299,24 @@ impl Sized<'_> {
     /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Result<(u16, i32), SystemError>)]
     fn placed(&self, code: u32) -> Result<(u16, i32), SystemError> {
-        let glyph = glyph_of(self.face, code).ok_or(SystemError::MissingGlyph)?;
+        let glyph = self.glyph(code)?;
         let units = self.units(glyph)?;
         if !self.face.draws_plain_outlines(self.ppem) && hinted(code, self.face.fixed_pitch, units == self.face.upm, self.ppem) {
             return Err(SystemError::Unmeasured);
         }
         Ok((glyph, self.widened(u32::from(units))?))
+    }
+
+    /// 文字 `code` (Unicode の符号位置) のグリフの番号。
+    ///
+    /// # 契約
+    /// - 拒む: 面の対応 (cmap) に無ければ `MissingGlyph`
+    /// - 後: cmap のグリフの番号 @test(the_pgothic_advances_follow_hmtx)
+    ///
+    /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<u16, SystemError>)]
+    pub(super) fn glyph(&self, code: u32) -> Result<u16, SystemError> {
+        glyph_of(self.face, code).ok_or(SystemError::MissingGlyph)
     }
 
     /// em の単位の幅 `units` の画素の数。太字の合成は 1 画素広い。
@@ -322,6 +356,18 @@ impl Sized<'_> {
     #[flux_rs::spec(fn(&Self, u16) -> Result<u16, SystemError>)]
     fn units(&self, glyph: u16) -> Result<u16, SystemError> {
         self.face.advances.get(usize::from(glyph)).or(self.face.advances.last()).copied().ok_or(SystemError::NoFace)
+    }
+
+    /// グリフ `glyph` の送り幅 (画素)。
+    ///
+    /// # 契約
+    /// - 拒む: [`Sized::units`] と [`Sized::widened`] の拒むもの
+    /// - 後: 送り幅の [`Sized::widened`] @test(the_pgothic_advances_follow_hmtx)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u16) -> Result<i32, SystemError>)]
+    pub(super) fn advance(&self, glyph: u16) -> Result<i32, SystemError> {
+        self.widened(u32::from(self.units(glyph)?))
     }
 }
 
@@ -431,9 +477,9 @@ const CLEARTYPE_QUALITIES: [u8; 5] = [0, 1, 2, 5, 6];
 /// - 後: 文字の順の送り幅と [`cleartype::image`] の像。像は基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[u32]) -> Result<Line, SystemError>)]
-pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: &[u32]) -> Result<Line, SystemError> {
-    let metrics = metrics(files, face, logical)?;
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, CodePage, &[u32]) -> Result<Line, SystemError>)]
+pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, code_page: CodePage, codes: &[u32]) -> Result<Line, SystemError> {
+    let metrics = metrics(files, face, logical, code_page)?;
     let found = sized(files, face, logical)?;
     let largest = if found.bold { LARGEST_BOLD } else { LARGEST };
     if !CLEARTYPE_QUALITIES.contains(&logical.quality()) || !found.face.draws_plain_outlines(found.ppem) || found.ppem > largest {
@@ -484,8 +530,8 @@ pub(super) fn height(files: &[FontFile], face: SystemFace, logical: &Font) -> Re
 /// - 後: 上の寸法と、tmCharSet は頼んだ文字集合 @test(sake::guests sysfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 添字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<Metrics, SystemError>)]
-pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> Result<Metrics, SystemError> {
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, CodePage) -> Result<Metrics, SystemError>)]
+pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font, code_page: CodePage) -> Result<Metrics, SystemError> {
     let sized = sized(files, face, logical)?;
     let found = sized.face;
     if logical.is_decorated() || !matches!(logical.charset(), ANSI_CHARSET | SHIFTJIS_CHARSET) {
@@ -505,8 +551,8 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
         average,
         maximum,
         weight: i32::from(if sized.bold { BOLD_WEIGHT } else { found.weight }),
-        chars: chars(found.char_range).ok_or(SystemError::Unmeasured)?,
-        pitch_and_family: pitch_and_family(found.panose, found.fixed_pitch).ok_or(SystemError::Unmeasured)?,
+        chars: chars(found.char_range, code_page).ok_or(SystemError::Unmeasured)?,
+        pitch_and_family: pitch_and_family(found.panose, found.fixed_pitch, code_page).ok_or(SystemError::Unmeasured)?,
         charset: logical.charset(),
         char_range: found.char_range,
     })
@@ -525,7 +571,7 @@ pub(super) fn metrics(files: &[FontFile], face: SystemFace, logical: &Font) -> R
 /// 篩型で絞らない: 添字や名前はどの値でも (表を引いて比べるだけ)
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &[u8], CodePage) -> Result<bool, SystemError>)]
 pub(super) fn spelled(files: &[FontFile], face: SystemFace, name: &[u8], code_page: CodePage) -> Result<bool, SystemError> {
-    let found = files.get(face.file).and_then(|file| file.faces.get(face.face)).ok_or(SystemError::NoFace)?;
+    let found = face_of(files, face)?;
     let name = name.split(|&byte| byte == 0).next().unwrap_or_default();
     Ok(wide(name, code_page).is_some_and(|units| found.names.contains(&units)))
 }

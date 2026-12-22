@@ -50,5 +50,5 @@ pub(in crate::win::user32) fn create_top_static(ctx: &mut Ctx<'_, '_, User>, pla
     };
     let hwnd = super::super::dialog::insert(ctx, instance, shape)?;
     ctx.set_last_error(crate::win::error::WinError::SUCCESS)?;
-    super::super::api::created_window(ctx, at.thread, hwnd)
+    super::super::create::created_window(ctx, at.thread, hwnd)
 }

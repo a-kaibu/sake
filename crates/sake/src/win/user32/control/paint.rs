@@ -101,7 +101,7 @@ pub(in crate::win::user32) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd
     let font = match &window.role {
         Role::Control(Control { kind: Kind::TextStatic, font, .. }) => *font,
         Role::Control(_) => 0,
-        Role::Guest | Role::Dialog(_) => return Err(state("コントロールでないウィンドウの DC")),
+        Role::Guest | Role::Dialog(_) | Role::Screen => return Err(state("コントロールでないウィンドウの DC")),
     };
     let system = if update {
         window.erase = false;

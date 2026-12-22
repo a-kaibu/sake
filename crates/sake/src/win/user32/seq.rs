@@ -156,12 +156,10 @@ pub enum Check {
     ZeroUnsupported(User32Case),
     /// WM_GETMINMAXINFO の答えの追う大きさの範囲に、移す先の長方形を収める。
     Track(Hwnd),
-    /// WM_NCCALCSIZE の答え: 移す先の長方形をウィンドウの長方形に、答えの長方形をクライアントにする。
+    /// WM_NCCALCSIZE の答え: 移す先の長方形をウィンドウの長方形に、答えの長方形をクライアントにする。初めて見せるときの
+    /// WM_SIZE と WM_MOVE ([`super::Window::size_pending`]) は、動かしても枠を変えても送っていないまま (Windows 実機
+    /// guest/showmoved.golden・guest/setmenu.golden)。
     CalcSize(Hwnd),
-    /// 枠を変える (SWP_FRAMECHANGED) WM_NCCALCSIZE の答え: [`Check::CalcSize`] と同じだが、まだ送っていない WM_SIZE と
-    /// WM_MOVE ([`super::Window::size_pending`]) は送っていないままにする (Windows 実機 guest/setmenu.golden: WM_CREATE の
-    /// 中の SetMenu の後、CreateWindowExA は WM_SIZE と WM_MOVE を送らない)。
-    Framed(Hwnd),
     /// WM_CTLCOLOR* の答えのブラシと、送った DC でコントロールを描く ([`super::control::paint::draw`])。
     Control(Hwnd),
     /// WM_CTLCOLORDLG の答えのブラシで、ウィンドウのクライアントの全体を DC `dc` に塗る (自分のクラスのダイアログの WM_ERASEBKGND)。
@@ -362,14 +360,10 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             let tracked = first.and_then(|info| super::frame::track(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
             ctx.dll_mut().placing.insert(hwnd, tracked);
         }
-        Check::CalcSize(hwnd) | Check::Framed(hwnd) => {
+        Check::CalcSize(hwnd) => {
             let rect = ctx.dll_mut().placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
             let client: [u8; 16] = first.and_then(|bytes| bytes.get(..16)).and_then(|bytes| bytes.try_into().ok()).ok_or(state("NCCALCSIZE_PARAMS"))?;
             ctx.dll_mut().place(hwnd, rect, super::Rect::from_bytes(client)).ok_or(state("移すウィンドウが無い"))?;
-            let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
-            if matches!(sent.check, Check::CalcSize(_)) {
-                window.size_pending = false;
-            }
         }
         Check::ZeroUnsupported(case) => {
             if result == 0 {
@@ -431,6 +425,11 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
         };
         let expanded = match step {
             Step::Send(send) => {
+                if send.message == input::WM_ACTIVATE && send.wparam == Param::Value(input::WA_INACTIVE)
+                    && let Some(window) = ctx.dll_mut().windows.get_mut(&send.hwnd)
+                {
+                    window.deactivations = window.deactivations.wrapping_add(1);
+                }
                 let sender = match send.check {
                     Check::Reply(sender) => Some(Sender::Waiting(sender)),
                     Check::Notify => Some(Sender::Notify),
@@ -439,7 +438,6 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     | Check::ZeroUnsupported(_)
                     | Check::Track(_)
                     | Check::CalcSize(_)
-                    | Check::Framed(_)
                     | Check::Control(_)
                     | Check::Fill { .. }
                     | Check::Equals(_)
@@ -465,7 +463,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             }
             Step::Focus(hwnd) => focus(ctx, thread, hwnd)?,
             Step::FocusIfNone(hwnd) => {
-                let active = ctx.dll().desktop.active == Some(hwnd);
+                let active = ctx.dll().desktop.activation.active() == Some(hwnd);
                 let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
                 if active && none { focus(ctx, thread, hwnd)? } else { Vec::new() }
             }
@@ -641,7 +639,7 @@ pub const fn position(rect: super::Rect) -> [i32; 4] {
 ///
 /// # 契約
 /// - 拒む: 別のウィンドウからの移動、またはキューを作れなければ `End`
-/// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows)
+/// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS (wParam は [`super::input::Desktop::partner`]) を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
@@ -654,8 +652,9 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
         Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
         None => {
             queue.focus = Some(hwnd);
+            let partner = ctx.dll().desktop.partner_word();
             let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
-            let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, 0, 0));
+            let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, partner, 0));
             if super::needs::ime_detached(ctx, hwnd) {
                 return Ok(vec![context, Step::Error(crate::win::error::WinError::INVALID_HANDLE), set_focus, Step::Succeed]);
             }
@@ -707,11 +706,12 @@ fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<
 /// フォーカスを外す段 (新しいフォーカスはこのスレッドに無い)。
 ///
 /// # 契約
-/// - 後: 焦点があれば外し、WM_KILLFOCUS と WM_IME_SETCONTEXT を送る段。無ければ何もしない
+/// - 後: 焦点があれば外し、WM_KILLFOCUS (wParam は [`super::input::Desktop::partner`]) と WM_IME_SETCONTEXT を送る段。無ければ何もしない @test(sake::guests mcivideo::the_default_host_matches_windows)
 /// - 変える: ctx
 fn unfocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
     let Some(hwnd) = ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
-    vec![Step::Send(Send::values(hwnd, WM_KILLFOCUS, 0, 0)), Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
+    let partner = ctx.dll().desktop.partner_word();
+    vec![Step::Send(Send::values(hwnd, WM_KILLFOCUS, partner, 0)), Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
 }
 
 /// フォーカスを WM_KILLFOCUS を送らずに外す段。

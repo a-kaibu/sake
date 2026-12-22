@@ -1,6 +1,7 @@
 //! 列の中で状態を変える段。
 
 use crate::win::user32::Hwnd;
+use kome::ThreadId;
 
 /// 状態を変える段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,6 +10,35 @@ pub enum Effect {
     Show(Hwnd),
     /// 隠し、Z 順から外す。
     Hide(Hwnd),
+    /// 子に WS_VISIBLE を立てる。それで見えるようになれば、全体の描き直しを求める。
+    ShowChild(Hwnd),
+    /// 子から WS_VISIBLE を下ろし、更新の領域を空にする。
+    HideChild(Hwnd),
+    /// ウィンドウの枠を描いたことにする (WM_NCPAINT を送った後)。
+    Framed(Hwnd),
+    /// 上にあったウィンドウが消えたか現れた長方形 (画面の座標) の、下のウィンドウの描き直しを求める。
+    Uncover {
+        /// 下のウィンドウ。
+        hwnd: Hwnd,
+        /// 長方形 (画面の座標)。
+        rect: crate::win::user32::Rect,
+    },
+    /// 活性化とフォーカスのやりとりの相手の、別のスレッドのウィンドウ ([`crate::win::user32::input::Desktop::partner`]) を替える。
+    Partner(Option<Hwnd>),
+    /// スレッドの今のカーソルを替える (WM_SETCURSOR の既定の処理)。
+    Point {
+        /// スレッド。
+        thread: ThreadId,
+        /// 新しいカーソル。
+        cursor: crate::win::user32::cursor::Hcursor,
+    },
+    /// 子を兄弟の並びの端へ動かす。
+    Reorder {
+        /// 子。
+        hwnd: Hwnd,
+        /// 並びのどちらの端か。
+        end: crate::win::user32::child::Edge,
+    },
     /// ボタンの押した形を替える。
     Press {
         /// ボタン。

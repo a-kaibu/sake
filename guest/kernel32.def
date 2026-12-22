@@ -38,7 +38,9 @@ FileTimeToLocalFileTime@8
 FileTimeToSystemTime@8
 FindClose@4
 FindFirstFileA@8
+FindFirstFileW@8
 FindNextFileA@8
+FindNextFileW@8
 FindResourceA@12
 FindResourceW@12
 FlsAlloc@4
@@ -82,6 +84,7 @@ GetLocalTime@4
 GetLocaleInfoA@16
 GetLocaleInfoEx@16
 GetLocaleInfoW@16
+GetLogicalDriveStringsA@8
 GetModuleFileNameA@12
 GetModuleFileNameW@12
 GetModuleHandleA@4
@@ -96,6 +99,7 @@ GetProcessHeap@0
 GetStartupInfoA@4
 GetStartupInfoW@4
 GetStdHandle@4
+GetStringTypeA@20
 GetStringTypeW@16
 GetSystemDefaultLCID@0
 GetSystemDefaultLangID@0
@@ -113,6 +117,7 @@ GetTickCount@0
 GetTickCount64@0
 GetTimeZoneInformation@4
 GetUserDefaultLCID@0
+GetUserDefaultLangID@0
 GetUserDefaultLocaleName@8
 GetUserDefaultUILanguage@0
 GetVersion@0
@@ -143,6 +148,7 @@ InitializeCriticalSection@4
 InitializeCriticalSectionAndSpinCount@8
 InitializeCriticalSectionEx@12
 InitializeSListHead@4
+InterlockedCompareExchange@12
 InterlockedDecrement@4
 InterlockedExchange@8
 InterlockedIncrement@4
@@ -210,6 +216,7 @@ SetFilePointerEx@20
 SetHandleCount@4
 SetLastError@4
 SetThreadAffinityMask@8
+SetThreadIdealProcessor@8
 SetThreadPriority@8
 SetUnhandledExceptionFilter@4
 SetWaitableTimer@24

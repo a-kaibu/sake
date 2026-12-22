@@ -21,17 +21,21 @@ impl Kind {
         }
     }
 
-    /// ダイアログの子として作ると済む、プロセスで一度だけの準備 (Windows 実機 guest/dlgfirst.golden・dlgcombo.golden・
-    /// dlgrich.golden・oncedialog.golden)。
+    /// 様式 `style` のダイアログの子として作ると済む、プロセスで一度だけの準備 (Windows 実機 guest/dlgfirst.golden・dlgcombo.golden・
+    /// dlgrich.golden・oncedialog.golden・childdlgerr.golden)。
     ///
     /// # 契約
-    /// - 後: 進み具合の棒は最初の SM_CXSIZE と最初のダイアログの準備、コンボボックスと RICHEDIT は最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows)
+    /// - 後: 進み具合の棒は最初の SM_CXSIZE と最初のダイアログの準備、RICHEDIT と、WS_VSCROLL のある Edit・コンボボックスは最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows) @test(sake::guests childdlgerr::the_default_host_matches_windows) @kani(user_control_prepares)
+    ///
+    /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
     #[must_use]
-    pub const fn prepares(&self) -> Prepares {
+    #[flux_rs::spec(fn(&Self, u32) -> crate::win::user32::frame::dialog::Prepares)]
+    pub const fn prepares(&self, style: u32) -> Prepares {
         match self {
             Self::Progress { .. } => Prepares::SizeAndDialog,
-            Self::ComboBox { .. } | Self::RichEdit { .. } => Prepares::Size,
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::CheckBox { .. } | Self::Edit { .. } => Prepares::Nothing,
+            Self::RichEdit { .. } => Prepares::Size,
+            Self::Edit { .. } | Self::ComboBox { .. } => if style & super::WS_VSCROLL != 0 { Prepares::Size } else { Prepares::Nothing },
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::CheckBox { .. } => Prepares::Nothing,
         }
     }
 }

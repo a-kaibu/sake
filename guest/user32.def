@@ -99,6 +99,7 @@ IntersectRect@12
 InvalidateRect@12
 InvertRect@8
 IsDialogMessageA@8
+IsIconic@4
 IsRectEmpty@4
 IsWindow@4
 IsWindowEnabled@4
@@ -150,6 +151,7 @@ SetCursorPos@8
 SetDlgItemTextA@12
 SetFocus@4
 SetForegroundWindow@4
+SetKeyboardState@4
 SetMenu@8
 SetMenuItemInfoA@16
 SetPropA@12
@@ -174,5 +176,6 @@ TranslateMessage@4
 UnionRect@12
 UnregisterClassA@8
 UpdateWindow@4
+WaitMessage@0
 wsprintfA
 wvsprintfA@12

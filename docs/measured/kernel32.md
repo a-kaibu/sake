@@ -65,6 +65,13 @@
 - 64 ビットの Windows の 32 ビットのプロセス (LARGEADDRESSAWARE の無い実行ファイル) から: wProcessorArchitecture 9 (AMD64)、予約 0、頁 0x1000、下限 0x10000、上限 0xFFFEFFFF、dwProcessorType 8664、確保の単位 0x10000。プロセッサーのマスク・数・系列・リビジョンは GetSystemInfo と同じ。最後のエラーは変えない。
 - 3 回とも同じ (sha256 DF6D34B6…、441 バイト)。
 
+## GetStringTypeA・LCMapStringA の写し・InterlockedCompareExchange・FindFirstFileW (guest/ctypea.golden・guest/lcmapsize.golden・guest/cmpxchg.golden・guest/findfilew.golden、CI の Windows と 808、2026-12-21、体験版 9ecf)
+
+- GetStringTypeA と LCMapStringA は、地域 (0x411 は 932、0x409 は 1252、0 は既定) の ANSI コードページで UTF-16 にしてから W の表を引く。932 で変換できない組は U+30FB になる。無い地域 0x7777 は ERROR_INVALID_PARAMETER。種類 0・3 と旗 0・両方の旗は ERROR_INVALID_FLAGS。
+- LCMapStringA (LCMAP_LOWERCASE・LCMAP_UPPERCASE) は成功すると、UTF-16 で 128 文字までの列は最後のエラーを変えず、長い列は 0 にする。足りない入れ物は入る文字まで書いて (二バイトの文字は分けない) ERROR_INSUFFICIENT_BUFFER。1252 の ƒ の大文字 U+0191 は 0x83 に戻る。
+- InterlockedCompareExchange は 4 の倍数でない番地でも動き、最後のエラーを変えない。
+- FindFirstFileW は FindFirstFileA と同じ型紙・順・誤り。WIN32_FIND_DATAW の dwReserved0・dwReserved1 には触れない (A は 0 を書く)。
+
 ## GetSystemWow64DirectoryA (guest/wow64dir.golden、CI の Windows Server 2025、2026-12-21、3 回同じ、体験版 c02c)
 
 - 足りる入れ物: `C:\Windows\SysWOW64` を書き、終わりの 0 を除く長さ 0x13。大きさがちょうど 0x14 でも同じ。
@@ -172,6 +179,15 @@
 - 長さを今の位置にする: 縮める (10 バイトを位置 4 で 4 に)、同じ長さ、伸ばす (位置 0x20 で 0x20 に、増えたバイトは 0) のどれも TRUE で、位置は動かさず、最後のエラーは変えない。
 - GENERIC_READ だけのハンドルは FALSE と ERROR_ACCESS_DENIED (長さも位置も変えない)。閉じたハンドルと無いハンドル (0x1234) は FALSE と ERROR_INVALID_HANDLE。
 
+## SetThreadIdealProcessor (guest/idealproc.golden・idealmove.golden、808、2026-12-21、体験版 113f)
+
+- 前の望みの CPU を返し、最後のエラーを変えない。始めの値は Windows が割り当て、実行ごとに変わる。
+- 割り当てのマスクの中の番号だけを覚える。マスクの外・CPU の数以上 64 以下の番号は問うだけ。65 以上は 0xFFFFFFFF と
+  ERROR_INVALID_PARAMETER。
+- ハンドルを番号より先に調べる: NULL・現在のプロセスの疑似ハンドルは 0xFFFFFFFF と ERROR_INVALID_HANDLE。終わったスレッドも生きているスレッドと同じに答える。
+- SetThreadAffinityMask が望みの CPU を外すと、マスクの中の CPU へ移る。初めの 4 つの CPU では、0 からは 2・1・3、1 からは 3・0・2、
+  2 からは 1・3・0、3 からは 0・2・1 の順で初めにマスクに入るもの。マスクを広げても戻らない。
+
 ## UnhandledExceptionFilter (guest/uef.golden、808、2026-12-21、体験版 0b71)
 
 - 置いた関数を渡した EXCEPTION_POINTERS で一度呼び、答えが -1 なら -1、他 (0・1・2・-2) は 1 を返す。例外の番号には依らない。関数が無ければ 1。最後のエラーは変えない。
@@ -224,6 +240,10 @@
   終わりの C6 を除く) FF 02 種類 (カタカナ C4、ひらがな E4、終わりの E4 を除く) FF FF」
 - NORM_IGNORECASE でも幅の重み 03 は残る (かな・漢字・全角の記号のキーは変わらない)
 - 漢字は ASCII の文字より後に並ぶ (選 = CA B7)。体験版の行と命令の名前の lstrcmpiA は 1、逆は -1、CompareStringA は 3
+
+## ドライブの並び (guest/drivestr.golden、体験版 e155)
+
+- GetLogicalDriveStringsA は、それぞれ 0 で終わる根のうち、並びの終わりの 0 まで入るものだけを並べて終わりの 0 を書く (一つも入らなければ何も書かない)。全て書けば終わりの 0 を除いた長さ、他は含めた長さを返し、最後のエラーは変えない (guest/drivestr.golden)。
 
 ## ファイルの時刻の比べ方・地方時の変換・ディスクの空き・属性 (guest/fileattr.golden、CI の Windows (windows-2025)、2026-12-21)
 

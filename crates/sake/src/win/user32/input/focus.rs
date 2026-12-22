@@ -21,7 +21,7 @@ use super::api::{OTHER_APP_WINDOW, own_window};
 /// - 後: 上の順の段と、`child` へのフォーカスの段 @test(sake::guests bootdlg::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 fn focus_child_steps(user: &User, root: Hwnd, child: Hwnd) -> Result<Vec<Step>, User32Case> {
-    if !user.desktop.focused || user.desktop.active.is_some() || user.window(root.0).is_none_or(|window| window.visible || window.window == window.client) {
+    if !user.desktop.activation.focused() || user.desktop.activation.active().is_some() || user.window(root.0).is_none_or(|window| window.visible || window.window == window.client) {
         return Err(User32Case::InactiveWindow);
     }
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: root, message, wparam, lparam, check: Check::Nothing });
@@ -63,7 +63,7 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
             let steps = focus_child_steps(ctx.dll(), root, handle).map_err(|case| unsupported(API, case))?;
             seq::run(ctx, at.thread, steps, Done::Value(0))
         }
-        None if ctx.dll().desktop.active == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
+        None if ctx.dll().desktop.activation.active() == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
         None => Err(unsupported(API, User32Case::InactiveWindow)),
     }
 }

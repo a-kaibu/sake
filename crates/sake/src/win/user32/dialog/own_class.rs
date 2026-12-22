@@ -13,7 +13,7 @@ use crate::win::user32::User;
 use crate::win::Reply;
 use super::super::control::{WM_GETDLGCODE, WM_GETFONT};
 use super::super::defproc::WM_ERASEBKGND;
-use super::super::richedit::WM_PARENTNOTIFY;
+use super::super::child::WM_PARENTNOTIFY;
 use super::super::seq::{self, Check, Done, Param, Send, Step};
 use super::super::syscolor::system_color;
 use super::super::{Hwnd, Role};

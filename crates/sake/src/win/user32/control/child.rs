@@ -16,7 +16,7 @@ use super::super::api::{WM_CREATE, send};
 use super::super::dialog::template::ItemClass;
 use super::super::dialog::{Shape, child_edge, inset, insert};
 use super::super::family::{self, Family};
-use super::super::richedit::WM_PARENTNOTIFY;
+use super::super::child::{WM_PARENTNOTIFY, notify};
 use super::super::{Hwnd, Rect, Role};
 use super::{Control, Kind};
 
@@ -54,7 +54,7 @@ pub(in crate::win::user32) const fn child_rect(origin: (i32, i32), [x, y, cx, cy
 /// CreateWindowExA の引数 `args` の子のコントロールを、クラス `class` で作る。
 ///
 /// # 契約
-/// - 拒む: ゲストのクラスでない親、別のスレッドの親、見える親、WS_CLIPCHILDREN の親、文字の Static・押しボタン・チェックボックスの他の様式、枠のある様式なら `End`
+/// - 拒む: 無い親、ゲストのクラスでない親、別のスレッドの親、見える親、WS_CLIPCHILDREN の親、文字の Static・押しボタン・チェックボックスの他の様式、枠のある様式なら `End`
 /// - 後: 子を作り、クラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY を送ってからハンドルを返す @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 子を作った後で親へ送る途中で止まる
@@ -65,9 +65,12 @@ pub(in crate::win::user32) const fn child_rect(origin: (i32, i32), [x, y, cx, cy
 pub(in crate::win::user32) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], class: &ItemClass) -> Result<Reply, End> {
     const API: &str = "CreateWindowExA";
     let [ex_style, _, title, style, x, y, cx, cy, parent, id, instance, _] = args;
-    let owner = ctx.dll().window(parent).ok_or(unsupported(API, User32Case::ParentOrOwner))?;
-    if owner.role != Role::Guest || owner.thread != ctx.at().thread || owner.style & super::super::frame::WS_CLIPCHILDREN != 0 {
-        return Err(unsupported(API, User32Case::ParentOrOwner));
+    let owner = ctx.dll().window(parent).ok_or(unsupported(API, User32Case::MissingParent))?;
+    if owner.thread != ctx.at().thread {
+        return Err(unsupported(API, User32Case::OtherThreadParent));
+    }
+    if owner.role != Role::Guest || owner.style & super::super::frame::WS_CLIPCHILDREN != 0 {
+        return Err(unsupported(API, User32Case::ControlParent));
     }
     let origin = (owner.client.left, owner.client.top);
     if family::shown(ctx.dll(), Hwnd(parent)) {
@@ -97,5 +100,5 @@ pub(in crate::win::user32) fn create_child(ctx: &mut Ctx<'_, '_, User>, args: [u
     if !ctx.dll().windows.contains_key(&Hwnd(parent)) {
         return Err(state("子の親が無い"));
     }
-    send(ctx, Hwnd(parent), WM_PARENTNOTIFY, Arg::Value((id & 0xFFFF) << 16 | WM_CREATE), Arg::Value(child.0), Then::Value(child.0))
+    send(ctx, Hwnd(parent), WM_PARENTNOTIFY, Arg::Value(notify(WM_CREATE, id)), Arg::Value(child.0), Then::Value(child.0))
 }

@@ -19,6 +19,7 @@
 //!   ComboBox は DLGC_WANTCHARS | DLGC_WANTARROWS、msctls_progress32 は 0。
 //! - CB_ADDSTRING は足した位置 (0 から)、CB_GETCOUNT は数。PBM_SETPOS は前の位置、PBM_GETPOS は今の位置。
 
+use super::usage::Usage;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -128,6 +129,8 @@ pub enum SystemClass {
     RichEdit,
     /// RichEdit20A (riched32 が一緒に読み込む riched20、[`super::richedit`])。
     RichEdit20A,
+    /// VideoRenderer (動画を映す quartz のウィンドウ、[`super::screen`])。
+    Screen,
 }
 
 impl SystemClass {
@@ -149,6 +152,7 @@ impl SystemClass {
             Self::Progress => b"msctls_progress32",
             Self::RichEdit => b"RICHEDIT",
             Self::RichEdit20A => b"RichEdit20A",
+            Self::Screen => b"VideoRenderer",
         }
     }
 
@@ -170,7 +174,7 @@ impl SystemClass {
             Self::Static => Some(0x8082),
             Self::ComboBox => Some(0x8085),
             Self::Progress => Some(0x80A0),
-            Self::RichEdit | Self::RichEdit20A => None,
+            Self::RichEdit | Self::RichEdit20A | Self::Screen => None,
         }
     }
 
@@ -186,7 +190,7 @@ impl SystemClass {
         match self {
             Self::Dialog => 30,
             Self::RichEdit | Self::RichEdit20A => 4,
-            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress => 0,
+            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::Screen => 0,
         }
     }
 }
@@ -213,7 +217,7 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     }
     let proc_addr = match class {
         SystemClass::Dialog => super::needs::api_gate(ctx, Dll::User32, "DefDlgProcA")?,
-        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::RichEdit | SystemClass::RichEdit20A => {
+        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::Screen => {
             super::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?
         }
     };
@@ -223,11 +227,11 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     };
     let (style, background) = match class {
         SystemClass::RichEdit | SystemClass::RichEdit20A => (super::richedit::CLASS_STYLE, super::richedit::CLASS_BACKGROUND),
-        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress => (0, 0),
+        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
     };
     let entry = Class {
         encoding: ClassEncoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
-        style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: 0,
+        style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);
     Ok((atom, proc_addr))
