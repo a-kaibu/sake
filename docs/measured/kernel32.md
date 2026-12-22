@@ -368,6 +368,18 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - API の中で待つスレッドと自分の CONTEXT は、EIP がシステムの中で、ESP が呼んだ所のすぐ下。
 - 終わったスレッドは FALSE と ERROR_GEN_FAILURE、NULL とイベントは ERROR_INVALID_HANDLE。
 
+## スレッドの置き場 (guest/pool.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- QueueUserWorkItem・CreateTimerQueueTimer・RegisterWaitForSingleObject はどのフラグの値も受け、成功なら最後のエラーを変えない。関数は呼んだスレッドと別のスレッドで動く。
+- 関数が始まるときの最後のエラーは決まらない (新しいスレッドで 0xBB、使い回したスレッドで前の関数の残り)。
+- 仕事 20 個が全て止まっていても、残りの仕事のためにスレッドが増えて全てが同時に動く。
+- タイマーの関数の二つ目の引数は TRUE。間隔より関数が長ければ重なって動く。WT_EXECUTEINTIMERTHREAD の関数は重ならず、その間も他のタイマーは動く。
+- WT_EXECUTEONLYONCE のタイマーも、間隔があれば繰り返す。期限 INFINITE のタイマーは動かず、変えれば動く。
+- もう動いた一度きりのタイマーの ChangeTimerQueueTimer は TRUE だが動かない。繰り返しのタイマーを一度きりに変えて、まだ動いていなければ、また変えられる。
+- 消す関数は、動いている関数があれば FALSE と 997 (completion のイベントを渡しても、関数の中から自分を消しても)、INVALID_HANDLE_VALUE なら待って TRUE。イベントは動いている関数の終わりに合図される。
+- タイマーの NULL は 87、列と待ちの登録の NULL は 6、待つ対象の NULL は 87 (登録の出力先は NULL になる)。DeleteTimerQueueTimer は列の引数が違っても消せる。
+- 繰り返しの待ちは、関数が動いている間も次の合図を取り、重なって動く。WT_EXECUTEINWAITTHREAD の関数が止まっていても、他の登録は動く。外した後の合図は対象に残る。
+
 ## ソートキー (sortkey.golden、日本語版は 808 の出力)
 
 - 日本語版 (932) は 0x5C (円記号) の第一の重みだけが英語版と違う: 07 9A (英語版 07 41)

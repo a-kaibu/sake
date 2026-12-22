@@ -2460,6 +2460,8 @@ sake::guests perfcounter::any_working_host_matches_windows
 sake::guests perfcounter::the_default_host_matches_windows
 sake::guests pointer::any_working_host_matches_windows
 sake::guests pointer::the_default_host_matches_windows
+sake::guests pool::any_working_host_matches_windows
+sake::guests pool::the_default_host_matches_windows
 sake::guests popdefault::any_working_host_matches_windows
 sake::guests popdefault::the_default_host_matches_windows
 sake::guests popmenu::any_working_host_matches_windows
