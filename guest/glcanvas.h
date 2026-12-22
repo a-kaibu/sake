@@ -12,7 +12,7 @@ static LRESULT CALLBACK gl_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lpara
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
-static ATOM gl_class(LPCSTR name, UINT style) {
+static inline ATOM gl_class(LPCSTR name, UINT style) {
     WNDCLASSA wc;
     wc.style = style;
     wc.proc = gl_proc;
@@ -27,12 +27,12 @@ static ATOM gl_class(LPCSTR name, UINT style) {
     return RegisterClassA(&wc);
 }
 
-static HWND gl_window(LPCSTR name) {
+static inline HWND gl_window(LPCSTR name) {
     return CreateWindowExA(0, name, "gl", WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0, 0, 200, 160, NULL, NULL,
                            GetModuleHandleA(NULL), NULL);
 }
 
-static HDC gl_dib(int bits, int width, int height, HBITMAP *bitmap) {
+static inline HDC gl_dib(int bits, int width, int height, HBITMAP *bitmap) {
     static BITMAPINFO256 info;
     LPVOID pixels = NULL;
     HDC dc = CreateCompatibleDC(NULL);
