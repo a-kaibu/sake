@@ -54,6 +54,77 @@ impl Refusal {
     }
 }
 
+/// 絵の源の種類。上に作った物が源に足す参照の数は、これで決まる。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Kind {
+    /// ビットマップ (写さないものと、遅れて写すものも)。
+    Bitmap,
+    /// 切り抜き。
+    Clipper,
+    /// 変換器・向きの変換・大きさの変換。
+    Filter,
+}
+
+impl Kind {
+    /// 変換器が源に足す参照の数。`converts` は形式を変えるか。
+    ///
+    /// # 契約
+    /// - 後: ビットマップの形式を変えるときだけ四つ、ほかは三つ @kani(wic_references_are_counted) @test(sake::guests wicscaler::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 列挙の値だけ
+    #[flux_rs::spec(fn(Self, bool) -> usize)]
+    pub(super) const fn converter_holds(self, converts: bool) -> usize {
+        if converts && matches!(self, Kind::Bitmap) { 4 } else { 3 }
+    }
+
+    /// 向きの変換が源に足す参照の数。`swaps` は縦と横を入れ替えるか。
+    ///
+    /// # 契約
+    /// - 後: ビットマップは一つ (入れ替えるなら二つ)、切り抜きは一つ、ほかは二つ @kani(wic_references_are_counted) @test(sake::guests wicscaler::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 列挙の値だけ
+    #[flux_rs::spec(fn(Self, bool) -> usize)]
+    pub(super) const fn turner_holds(self, swaps: bool) -> usize {
+        match self {
+            Kind::Bitmap if swaps => 2,
+            Kind::Bitmap | Kind::Clipper => 1,
+            Kind::Filter => 2,
+        }
+    }
+
+    /// 大きさの変換が源に足す参照の数。`converts` は答える形式が源の形式と違うか。
+    ///
+    /// # 契約
+    /// - 後: 形式がそのままならビットマップと切り抜きは二つでほかは三つ。変えるなら切り抜きは三つでほかは四つ @kani(wic_references_are_counted) @test(sake::guests wicscaler::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 列挙の値だけ
+    #[flux_rs::spec(fn(Self, bool) -> usize)]
+    pub(super) const fn scaler_holds(self, converts: bool) -> usize {
+        match (self, converts) {
+            (Kind::Bitmap | Kind::Clipper, false) => 2,
+            (Kind::Clipper, true) | (Kind::Filter, false) => 3,
+            (Kind::Bitmap | Kind::Filter, true) => 4,
+        }
+    }
+}
+
+/// 大きさの変換の、源の形式 (1 画素 `bits` ビット) で数えた絵の大きさが 32 ビットの計算に収まるか。
+///
+/// # 契約
+/// - 拒む: 一行のビット数に 7 を足して 0x7fffffff を超えるか、4 の倍数の行の幅と高さの積が 0xffffffff を超えれば `ValueOverflow` @kani(wic_scaled_sizes)
+/// - 後: 積は 32 ビットに収まる @kani(wic_scaled_sizes) @test(sake::guests wicscaler::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (拒む)
+#[flux_rs::spec(fn(u8, Size) -> Result<(), Refusal>)]
+pub(super) fn scaled(bits: u8, size: Size) -> Result<(), Refusal> {
+    let row = u64::from(size.width).wrapping_mul(u64::from(bits)).wrapping_add(7);
+    if row > 0x7FFF_FFFF {
+        return Err(Refusal::ValueOverflow);
+    }
+    let stride = aligned(row.wrapping_shr(3))?;
+    if u64::from(stride).wrapping_mul(u64::from(size.height)) > 0xFFFF_FFFF { Err(Refusal::ValueOverflow) } else { Ok(()) }
+}
+
 /// ゲストの WICRect の四つの語 (X・Y・Width・Height)。
 pub(super) type Words = [i32; 4];
 

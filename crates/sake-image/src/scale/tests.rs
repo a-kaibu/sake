@@ -139,11 +139,11 @@ fn formats_match_the_measured_ones() {
             let expected = match format {
                 Format::Cmyk32 => Err(ScaleRefused::Conversion(Refused::Cmyk)),
                 _ if floats(mode, format) => Err(ScaleRefused::FloatAnswer),
-                Format::Gray16 | Format::Rgb48 | Format::Rgba64 | Format::Alpha8 | Format::Rgba32 if own => Ok(format),
+                Format::Gray16 | Format::Rgb48 | Format::Rgba64 | Format::Alpha8 | Format::Rgb32 | Format::Rgba32 | Format::Prgba32 if own => Ok(format),
                 Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray8 => Ok(Format::Gray8),
-                Format::Bgr24 => Ok(Format::Bgr24),
-                Format::Bgra32 | Format::Rgba32 | Format::Alpha8 => Ok(Format::Bgra32),
-                Format::Gray16 | Format::Bgr555 | Format::Bgr565 | Format::Rgb24 | Format::Bgr32 | Format::Pbgra32 | Format::Rgb32 | Format::Prgba32 | Format::Rgb48 | Format::Rgba64 | Format::Index(_) => Ok(Format::Pbgra32),
+                Format::Bgr24 | Format::Rgb24 | Format::Bgr32 | Format::Pbgra32 => Ok(format),
+                Format::Bgra32 | Format::Rgb32 | Format::Rgba32 | Format::Prgba32 | Format::Alpha8 => Ok(Format::Bgra32),
+                Format::Gray16 | Format::Bgr555 | Format::Bgr565 | Format::Rgb48 | Format::Rgba64 | Format::Index(_) => Ok(Format::Pbgra32),
             };
             assert_eq!(made(mode, format), expected, "{mode:?} {format:?}");
         }

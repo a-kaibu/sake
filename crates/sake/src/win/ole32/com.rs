@@ -111,7 +111,7 @@ pub static INTERFACES: [&Interface; 56] = [
     &crate::win::windowscodecs::converter::IWICFORMATCONVERTER,
     &crate::win::windowscodecs::transform::IWICBITMAPCLIPPER,
     &crate::win::windowscodecs::transform::IWICBITMAPFLIPROTATOR,
-    &crate::win::windowscodecs::transform::IWICBITMAPSCALER,
+    &crate::win::windowscodecs::scaler::IWICBITMAPSCALER,
 ];
 
 /// インターフェイスの番号。

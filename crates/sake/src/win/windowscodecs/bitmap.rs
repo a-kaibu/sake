@@ -182,7 +182,7 @@ impl Lock {
 fn bitmap_mut<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c mut Bitmap, End> {
     match object_mut(ctx, api, this)? {
         Object::Bitmap(bitmap) => Ok(bitmap),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler => Err(unsupported(api, WindowscodecsCase::NotWicObject)),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject)),
     }
 }
 
@@ -197,7 +197,7 @@ fn bitmap_mut<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static str, th
 fn bitmap_at<'c>(ctx: &'c Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<&'c Bitmap, End> {
     match object(ctx, api, this)? {
         Object::Bitmap(bitmap) => Ok(bitmap),
-        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler => Err(unsupported(api, WindowscodecsCase::NotWicObject)),
+        Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject)),
     }
 }
 
@@ -543,7 +543,7 @@ fn set_resolution(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, x0, x1, y0, y1): 
 fn lock_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Lock, End> {
     match object(ctx, api, this)? {
         Object::Lock(lock) => Ok(lock.clone()),
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler => Err(unsupported(api, WindowscodecsCase::NotWicObject)),
+        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject)),
     }
 }
 

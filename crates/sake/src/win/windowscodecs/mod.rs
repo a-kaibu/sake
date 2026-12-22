@@ -13,6 +13,7 @@ pub mod palette;
 mod needs;
 pub(in crate::win) mod objects;
 mod rules;
+pub mod scaler;
 mod source;
 pub mod transform;
 

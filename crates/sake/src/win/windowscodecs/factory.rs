@@ -14,6 +14,7 @@ use super::converter::Converter;
 use super::format::{format_of, is_registered};
 use super::objects::{Halt, Object, add_ref, face_of, given, hand_out, made, object, query_interface, read, read_many, release, retain, settled, write};
 use super::rules::{self, Locks, Refusal};
+use super::scaler::State;
 use super::source;
 use crate::end::End;
 use crate::win::error::WinError;
@@ -220,7 +221,7 @@ fn create_format_converter(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
 fn create_bitmap_scaler(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    fresh(ctx, "IWICImagingFactory::CreateBitmapScaler", this, out, Object::Scaler)
+    fresh(ctx, "IWICImagingFactory::CreateBitmapScaler", this, out, Object::Scaler(State::New))
 }
 
 /// IWICImagingFactory::CreateBitmapClipper。

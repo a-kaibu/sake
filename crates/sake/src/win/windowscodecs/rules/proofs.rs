@@ -2,7 +2,7 @@
 
 use sake_image::{Size, Turn};
 
-use super::{Access, Locks, Refusal, aligned, cached, clipped, cut, extent, inside, long_enough, span, turned, wide_enough};
+use super::{Access, Kind, Locks, Refusal, aligned, cached, clipped, cut, extent, inside, long_enough, scaled, span, turned, wide_enough};
 
 /// 任意の大きさ。
 fn any_size() -> Size {
@@ -156,4 +156,32 @@ fn wic_turned_words() {
             }
         }
     }
+}
+
+/// 全ての源の種類で: 形式を変える物は変えない物より参照を減らさず、数は一つから四つ。
+#[kani::proof]
+fn wic_references_are_counted() {
+    let kind = match kani::any::<u8>() % 3 {
+        0 => Kind::Bitmap,
+        1 => Kind::Clipper,
+        _ => Kind::Filter,
+    };
+    for holds in [Kind::converter_holds, Kind::turner_holds, Kind::scaler_holds] {
+        let (kept, changed) = (holds(kind, false), holds(kind, true));
+        assert!(1 <= kept && kept <= changed && changed <= 4);
+    }
+    assert!(kind.scaler_holds(true) - kind.scaler_holds(false) == if kind == Kind::Bitmap { 2 } else { 1 });
+}
+
+/// 全ての幅と、知っている全てのビット数で: 受けた絵の行の幅と高さの積は 32 ビットに収まり、断るのは収まらないときだけ。
+#[kani::proof]
+fn wic_scaled_sizes() {
+    let bits = [1u8, 2, 4, 8, 16, 24, 32, 48, 64][usize::from(kani::any::<u8>() % 9)];
+    let width: u32 = kani::any();
+    let height: u32 = kani::any();
+    kani::assume(height <= 16 || height == u32::MAX);
+    let row = u64::from(width) * u64::from(bits);
+    let stride = row.div_ceil(32) * 4;
+    let fits = row <= 0x7FFF_FFF8 && stride * u64::from(height) <= u64::from(u32::MAX);
+    assert_eq!(scaled(bits, Size { width, height }), if fits { Ok(()) } else { Err(Refusal::ValueOverflow) });
 }

@@ -10,6 +10,8 @@ cases! {
         CmykConversion = "CMYK と他の形式の間の変換 (色のプロファイルを使う)",
         DitheredConversion = "色の数を減らす変換のディザ",
         AlphaThreshold = "8 ビット以下の形式への変換の透明度のしきい値",
+        FloatScaler = "答えが単精度の小数の形式になる大きさの変換 (16 ビットの灰色と 64 ビットの色の Fant)",
+        HugeScaler = "一辺が 2^24 画素を超える大きさの変換",
         OptimalPalette = "絵の色から選ぶパレット (WICBitmapPaletteTypeMedianCut)",
     }
 }

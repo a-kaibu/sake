@@ -1,4 +1,4 @@
-//! 切り抜き (IWICBitmapClipper)・向きの変換 (IWICBitmapFlipRotator)・大きさの変換 (IWICBitmapScaler)。
+//! 切り抜き (IWICBitmapClipper) と向きの変換 (IWICBitmapFlipRotator)。
 //!
 //! 全て Windows 実機 (guest/wicconvert.golden・guest/wicedge.golden) で測った。どれも一度だけ初期化でき、断った初期化は何も残さない。
 
@@ -7,7 +7,7 @@ use sake_image::{Rect, Turn};
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
 use super::objects::{Halt, Object, add_ref, given, object, object_mut, query_interface, release, retain, settled};
-use super::rules::{self, Refusal};
+use super::rules::{self, Kind, Refusal};
 use super::source::{self, copy_palette, copy_pixels, get_pixel_format, get_resolution, get_size};
 use crate::end::End;
 use crate::guest::Va;
@@ -50,23 +50,6 @@ pub static IWICBITMAPFLIPROTATOR: Interface = Interface {
     ],
 };
 
-/// IWICBitmapScaler。並びは wincodec.h の宣言の順。
-pub static IWICBITMAPSCALER: Interface = Interface {
-    module: Dll::Windowscodecs,
-    name: "IWICBitmapScaler",
-    slots: &[
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::QueryInterface", query_interface)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::AddRef", add_ref)),
-        Slot::Api(api!(Windowscodecs, "IWICUnknown::Release", release)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetSize", get_size)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetPixelFormat", get_pixel_format)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::GetResolution", get_resolution)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPalette", copy_palette)),
-        Slot::Api(api!(Windowscodecs, "IWICBitmapSource::CopyPixels", copy_pixels)),
-        Slot::Missing("IWICBitmapScaler::Initialize"),
-    ],
-};
-
 /// 初期化した切り抜き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Clipper {
@@ -81,6 +64,8 @@ pub(in crate::win) struct Clipper {
 pub(in crate::win) struct Turner {
     /// 源。
     pub(super) source: u32,
+    /// 源の種類。
+    kind: Kind,
     /// 向き。
     pub(super) turn: Turn,
 }
@@ -89,12 +74,12 @@ impl Turner {
     /// 持っている参照。
     ///
     /// # 契約
-    /// - 後: 源への参照を一つ、縦と横を入れ替えるなら二つ @test(sake::guests wicedge::the_default_host_matches_windows)
+    /// - 後: [`Kind::turner_holds`] の数の、源への参照 @test(sake::guests wicscaler::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
     #[flux_rs::spec(fn(Self) -> Vec<u32>)]
     pub(super) fn holds(self) -> Vec<u32> {
-        if self.turn.swaps() { vec![self.source, self.source] } else { vec![self.source] }
+        vec![self.source; self.kind.turner_holds(self.turn.swaps())]
     }
 }
 
@@ -127,7 +112,7 @@ fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va
     match object(ctx, API, this)? {
         Object::Clipper(None) => {}
         Object::Clipper(Some(_)) => return Err(Refusal::WrongState.into()),
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler => {
+        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) => {
             return Err(unsupported(API, WindowscodecsCase::NotWicObject).into());
         }
     }
@@ -144,7 +129,7 @@ fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va
 ///
 /// # 契約
 /// - 拒む: 向きの変換でない物と、WIC の物でない源なら `End`
-/// - 後: 初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL は E_INVALIDARG。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
+/// - 後: 初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL は E_INVALIDARG、初期化していない源はその源の答え (形式も答えない源なら、切り抜きの他は参照を一つ残す)。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
 ///
@@ -169,13 +154,21 @@ fn turned(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, options: 
     match object(ctx, API, this)? {
         Object::Turner(None) => {}
         Object::Turner(Some(_)) => return Err(Refusal::WrongState.into()),
-        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Scaler => {
+        Object::Factory | Object::Palette(_) | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Scaler(_) => {
             return Err(unsupported(API, WindowscodecsCase::NotWicObject).into());
         }
     }
     given(Va::new(under))?;
-    source::outside(ctx, API, under)?;
-    let turner = Turner { source: under, turn: Turn::of_options(options) };
+    if let Err(refused) = source::looked_up(ctx, API, under) {
+        // 形式を答えない源は、切り抜きの他は、足した参照を一つ残す。
+        let source = object(ctx, API, under)?;
+        let answers = matches!(source, Object::Scaler(state) if state.format().is_some());
+        if matches!((&refused, source.kind()), (Halt::Answer(_), Kind::Filter)) && !answers {
+            retain(ctx, API, under)?;
+        }
+        return Err(refused);
+    }
+    let turner = Turner { source: under, kind: object(ctx, API, under)?.kind(), turn: Turn::of_options(options) };
     for held in turner.holds() {
         retain(ctx, API, held)?;
     }

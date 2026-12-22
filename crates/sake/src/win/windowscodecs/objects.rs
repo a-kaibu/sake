@@ -13,7 +13,8 @@ use super::cases::WindowscodecsCase;
 use super::converter::{self, Converter};
 use super::factory;
 use super::palette;
-use super::rules::Refusal;
+use super::rules::{Kind, Refusal};
+use super::scaler::{self, State};
 use super::transform::{self, Clipper, Turner};
 use super::Windowscodecs;
 use crate::end::End;
@@ -92,8 +93,8 @@ pub(in crate::win) enum Object {
     Clipper(Option<Clipper>),
     /// 向きの変換。
     Turner(Option<Turner>),
-    /// 大きさの変換 (Initialize の前)。
-    Scaler,
+    /// 大きさの変換。
+    Scaler(State),
 }
 
 impl Object {
@@ -113,7 +114,22 @@ impl Object {
             Object::Converter(_) => Face::Converter,
             Object::Clipper(_) => Face::Clipper,
             Object::Turner(_) => Face::Turner,
-            Object::Scaler => Face::Scaler,
+            Object::Scaler(_) => Face::Scaler,
+        }
+    }
+
+    /// 絵の源としての種類。
+    ///
+    /// # 契約
+    /// - 後: ビットマップと切り抜きの他は `Filter` (絵の源でない物は源にならない) @test(sake::guests wicscaler::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 列挙の値だけ
+    #[flux_rs::spec(fn(&Self) -> Kind)]
+    pub(super) const fn kind(&self) -> Kind {
+        match self {
+            Object::Bitmap(_) => Kind::Bitmap,
+            Object::Clipper(_) => Kind::Clipper,
+            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) => Kind::Filter,
         }
     }
 
@@ -126,12 +142,13 @@ impl Object {
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     fn holds(&self) -> Vec<u32> {
         match self {
-            Object::Factory | Object::Palette(_) | Object::Scaler | Object::Clipper(None) | Object::Turner(None) => Vec::new(),
+            Object::Factory | Object::Palette(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) | Object::Turner(None) => Vec::new(),
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
             Object::Converter(converter) => converter.holds(),
             Object::Clipper(Some(clipper)) => vec![clipper.source],
             Object::Turner(Some(turner)) => turner.holds(),
+            Object::Scaler(State::Ready(scaling)) => scaling.holds(),
         }
     }
 }
@@ -263,7 +280,7 @@ pub(super) fn palette_at(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, ad
     given(Va::new(addr))?;
     match object(ctx, api, addr)? {
         Object::Palette(palette) => Ok(palette.clone()),
-        Object::Factory | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
+        Object::Factory | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
 
@@ -283,7 +300,7 @@ pub(super) fn set_palette_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
             *held = palette;
             Ok(())
         }
-        Object::Factory | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
+        Object::Factory | Object::Bitmap(_) | Object::Lock(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
 
@@ -302,7 +319,7 @@ const fn interface(face: Face) -> &'static Interface {
         Face::Converter => &converter::IWICFORMATCONVERTER,
         Face::Clipper => &transform::IWICBITMAPCLIPPER,
         Face::Turner => &transform::IWICBITMAPFLIPROTATOR,
-        Face::Scaler => &transform::IWICBITMAPSCALER,
+        Face::Scaler => &scaler::IWICBITMAPSCALER,
     }
 }
 
@@ -455,7 +472,7 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
             match object {
                 Object::Bitmap(bitmap) => bitmap::discard(ctx, &bitmap)?,
                 Object::Lock(lock) => bitmap::unlock(ctx, api, &lock)?,
-                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler => {}
+                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) => {}
             }
         }
     }

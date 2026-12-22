@@ -101,23 +101,14 @@ const fn formats(mode: Interpolation, from: Format) -> Result<(Format, Format), 
     let fant = matches!(mode, Interpolation::Fant);
     Ok(match from {
         Format::Gray16 | Format::Rgba64 if fant => return Err(ScaleRefused::FloatAnswer),
-        Format::Gray16 | Format::Rgb48 | Format::Rgba64 | Format::Alpha8 if own => (from, from),
+        Format::Gray16 | Format::Rgb48 | Format::Rgba64 | Format::Alpha8 | Format::Rgb32 | Format::Prgba32 if own => (from, from),
         Format::Rgba32 if own => (Format::Prgba32, Format::Rgba32),
+        Format::Bgr24 | Format::Rgb24 | Format::Bgr32 | Format::Pbgra32 => (from, from),
         Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Gray8 => (Format::Gray8, Format::Gray8),
-        Format::Bgr24 => (Format::Bgr24, Format::Bgr24),
-        Format::Bgra32 | Format::Rgba32 | Format::Alpha8 => (Format::Pbgra32, Format::Bgra32),
-        Format::Gray16
-        | Format::Bgr555
-        | Format::Bgr565
-        | Format::Rgb24
-        | Format::Bgr32
-        | Format::Pbgra32
-        | Format::Rgb32
-        | Format::Prgba32
-        | Format::Rgb48
-        | Format::Rgba64
-        | Format::Cmyk32
-        | Format::Index(_) => (Format::Pbgra32, Format::Pbgra32),
+        Format::Bgra32 | Format::Rgb32 | Format::Rgba32 | Format::Prgba32 | Format::Alpha8 => (Format::Pbgra32, Format::Bgra32),
+        Format::Gray16 | Format::Bgr555 | Format::Bgr565 | Format::Rgb48 | Format::Rgba64 | Format::Cmyk32 | Format::Index(_) => {
+            (Format::Pbgra32, Format::Pbgra32)
+        }
     })
 }
 

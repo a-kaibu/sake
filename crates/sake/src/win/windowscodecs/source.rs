@@ -7,13 +7,14 @@
 
 use sake_image::{Format, Palette, Rect, Size};
 
-use super::Windowscodecs;
+use super::{Listed, Windowscodecs};
 use super::bitmap::{self, Pixels};
 use super::cases::WindowscodecsCase;
 use super::converter::Converter;
 use super::format::{DONT_CARE, guid_of};
 use super::objects::{Facts, Halt, Object, given, object, read, set_palette_at, settled, write};
 use super::rules::{self, Refusal, Words};
+use super::scaler::State;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -53,7 +54,10 @@ pub(super) fn facts(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u
             let resolution = if turner.turn.swaps() { [y0, y1, x0, x1] } else { under.resolution };
             Ok(Facts { size: turner.turn.size(under.size), resolution, ..under })
         }
-        Object::Scaler => Err(Refusal::NotInitialized.into()),
+        Object::Scaler(scaling) => {
+            let scaling = scaling.ready()?;
+            Ok(Facts { size: scaling.scaler.size(), format: scaling.scaler.format(), ..facts(ctx, api, scaling.source)? })
+        }
         Object::Factory | Object::Palette(_) | Object::Lock(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -71,6 +75,24 @@ pub(super) fn outside(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this:
         return Err(unsupported(api, WindowscodecsCase::ForeignSource).into());
     }
     facts(ctx, api, this)
+}
+
+/// ゲストが源として渡したポインタの、大きさ・形式・解像度。形式を先に部品の表で引く (向きの変換と大きさの変換)。
+///
+/// # 契約
+/// - 拒む: まだ形式の決まらない大きさの変換は `ComponentNotFound` (部品の表を引く)。ほかは [`outside`] と同じ
+/// - 後: 源の [`facts`] @test(sake::guests wicscaler::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 部品の表を引いたことを覚える
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32) -> Result<Facts, Halt>)]
+pub(super) fn looked_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Facts, Halt> {
+    if matches!(ctx.dll().objects.kind_ref(this), Some(Object::Scaler(State::New))) {
+        super::factory::looked_up(ctx, Listed::Everything)?;
+        return Err(Refusal::ComponentNotFound.into());
+    }
+    outside(ctx, api, this)
 }
 
 /// 源のパレット。
@@ -103,7 +125,7 @@ pub(super) fn palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, t
         }
         Object::Clipper(clipper) => clipper.as_ref().ok_or(Refusal::NotInitialized)?.source,
         Object::Turner(turner) => turner.as_ref().ok_or(Refusal::NotInitialized)?.source,
-        Object::Scaler => return Err(Refusal::PaletteUnavailable.into()),
+        Object::Scaler(_) => return Err(Refusal::PaletteUnavailable.into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) => return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     };
     palette(ctx, api, next)
@@ -185,7 +207,13 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
             }
             Ok(Rows { bytes: turn.pixels(under.format, part.size, &read.bytes), whole: false })
         }
-        Object::Scaler => Err(Refusal::NotInitialized.into()),
+        Object::Scaler(scaling) => {
+            let scaling = scaling.ready()?;
+            let (source, scaler) = (scaling.source, scaling.scaler.clone());
+            let part = scaler.part(rect).ok_or(Refusal::InvalidArgument)?;
+            let read = rows(ctx, api, source, part.reads())?;
+            Ok(Rows { bytes: part.pixels(&read.bytes), whole: false })
+        }
         Object::Factory | Object::Palette(_) | Object::Lock(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -247,7 +275,10 @@ fn placed(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words:
             placed(ctx, api, turner.source, rules::turned(words, turner.turn, under))?;
             Ok(rules::inside(words, turner.turn.size(under))?)
         }
-        Object::Scaler => Err(Refusal::NotInitialized.into()),
+        Object::Scaler(scaling) => {
+            let scaling = scaling.ready()?;
+            Ok(rules::clipped(words, scaling.scaler.size())?)
+        }
         Object::Factory | Object::Palette(_) | Object::Lock(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -274,7 +305,8 @@ fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: 
             buffer.holds(format, rect.size)?;
             Ok(Some(rect))
         }
-        Object::Clipper(_) => {
+        // 矩形、行の幅、大きさの順。
+        Object::Clipper(_) | Object::Scaler(_) => {
             let rect = placed(ctx, api, this, words)?;
             buffer.holds(format, rect.size)?;
             Ok(Some(rect))
@@ -303,7 +335,6 @@ fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: 
             }
             Ok(Some(rect))
         }
-        Object::Scaler => Err(Refusal::NotInitialized.into()),
         Object::Factory | Object::Palette(_) | Object::Lock(_) => Err(unsupported(api, WindowscodecsCase::NotWicObject).into()),
     }
 }
@@ -381,7 +412,7 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, heigh
 ///
 /// # 契約
 /// - 拒む: 絵の源でない物なら `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG、初期化していない物は [`facts`] の答え (大きさの変換だけは GUID_WICPixelFormatDontCare で S_OK)。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 後: 出力先の NULL は E_INVALIDARG、初期化していない物は [`facts`] の答え (大きさの変換だけは GUID_WICPixelFormatDontCare か、補間を断ったときの形式で S_OK)。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -389,8 +420,9 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, heigh
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
     const API: &str = "IWICBitmapSource::GetPixelFormat";
-    if out.get() != 0 && matches!(object(ctx, API, this)?, Object::Scaler) {
-        return settled(write(ctx, out, &DONT_CARE));
+    if let (true, Object::Scaler(state)) = (out.get() != 0, object(ctx, API, this)?) {
+        let guid = state.format().map_or(DONT_CARE, guid_of);
+        return settled(write(ctx, out, &guid));
     }
     settled(given(out).and_then(|()| facts(ctx, API, this)).and_then(|facts| write(ctx, out, &guid_of(facts.format))))
 }
