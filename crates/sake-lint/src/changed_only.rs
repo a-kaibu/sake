@@ -64,7 +64,7 @@ const SELECTING: [(&str, &str, &str, &str); 6] = [
 /// PR は合流のコミットとその親だけを取り出す (全ての枝の履歴を取ると 7〜9 秒)。main の push は、最後に成功した run のコミットまで辿る。
 const DEPTH: &str = "fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}\n";
 /// 途中結果を引き継ぐジョブ。
-const KEPT: [&str; 6] = ["lint", "clippy", "test", "windows", "sake-windows", "wasm"];
+const KEPT: [&str; 7] = ["lint", "clippy", "test", "windows", "sake-windows", "wasm", "arm64"];
 /// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
 const RARE: [&str; 2] = [
     "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|trial-stages\\.tsv|kikizake\\.rev)$|docs/trial-scenes/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
@@ -77,7 +77,9 @@ const TRIMMED: &str = " -B scripts/ci/build_cache.py trim\n";
 /// 実機で一つに 7〜18 秒かかるゲストは、標本に選ばない。
 const QUICK: &str = "spread([name for name in shared if name not in SLOW])";
 /// 途中結果の古い写しを消すとき、残すライブラリが使うものと、外の crate のものは残す (消すと、それに依存する全てを run ごとに作り直す)。
-const NEWEST: &str = "            if key not in newest or key[0] not in ours:\n";
+const NEWEST: &str = "            if key[0] not in ours or key not in newest and latest[key[:2]] - changed_at(record) < RETIRED:\n";
+/// 試験の build.rs の依存を、試験の使う同じ crate と別に作る設定と、それより後の cargo。
+const HOST_APART: [&str; 4] = ["\nexport CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS=255\n", "\n    cargo nextest run \"${packages[@]}\" --locked --no-run\n", "\n    cargo nextest run \"${packages[@]}\" --locked --profile ci \"${filters[@]}\" ", "\n    cargo test \"${documented[@]}\" --locked --doc\n"];
 const USED: &str = "                if (used := named.get(wanted)) and used not in live:\n";
 /// 選んだ試験のある crate だけを作る。
 const PICKED: [(&str, &str); 4] = [
@@ -129,6 +131,8 @@ const TOOL_BIN: &str = "\nexport PATH=\"$sysroot/bin:$PATH\"\n";
 /// Windows の sake の実ホストは main の run がいつも作り、PR はその途中結果から変えた所だけを作り直す。
 const HOSTED: [&str; 3] = ["\nexport CARGO_PROFILE_RELEASE_LTO=off\n", "cargo build -q --locked --release -p sake-cli\n", "\nif [ -z \"$hosted\" ]; then\n"];
 const HOSTED_ON_MAIN: &str = "&& (needs.scope.outputs.ready == 'true' && needs.scope.outputs.sake-windows == 'true' || github.ref == 'refs/heads/main')";
+/// 本物の Arm の Linux との照合は main の push がいつも走らせ、途中結果を残す (PR が毎回一から作ると、6 秒の照合に 3 分かかる)。
+const ARM_ON_MAIN: &str = "&& (needs.scope.outputs.ready == 'true' && needs.scope.outputs.arm64 == 'true' || github.ref == 'refs/heads/main')";
 const SAKE_WINDOWS_SH: &str = "scripts/ci/sake-windows.sh";
 /// Windows の二つのジョブが読み込む手順。
 const GUESTS_SH: &str = "scripts/ci/windows-guests.sh";
@@ -245,6 +249,9 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
             report.add(path, 1, why);
         }
     }
+    if !in_order(repo.text("scripts/ci/test.sh"), &HOST_APART) {
+        report.add("scripts/ci/test.sh", 1, "試験の build.rs の依存を、試験の使う同じ crate と別に作らないか、cargo ごとに違う設定を渡す (選んだ試験と doctest の組み合わせで作り方が変わり、sake の全てをもう一度作って 77 秒かかる)");
+    }
     for (path, line) in PICKED {
         if !repo.text(path).contains(line) {
             report.add(path, 1, "選んだ試験のある crate だけを作らない (`--workspace --lib` は、選んでいない全ての crate の単体試験まで作る)");
@@ -284,6 +291,9 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     }
     if !in_order(repo.text(SAKE_WINDOWS_SH), &HOSTED) || !job(ci, "sake-windows").contains(HOSTED_ON_MAIN) {
         report.add(SAKE_WINDOWS_SH, 1, "main の run が sake の実ホストの途中結果を残さないか、crate の中の LTO をする (実ホストを変えた PR が 3〜6 分かけて一から作る)");
+    }
+    if !job(ci, "arm64").contains(ARM_ON_MAIN) {
+        report.add(CI, 1, "main の run が arm64 の途中結果を残さない (Arm の Linux を変えた PR が 3 分かけて一から作る)");
     }
     let steps = job(ci, "windows").lines().filter(|line| !line.trim_start().starts_with('#'));
     let heavy = [WINDOWS_SH, GUESTS_SH].into_iter().flat_map(|path| repo.text(path).lines()).filter(|line| !line.starts_with('#')).chain(steps);
@@ -356,6 +366,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| in_job(repo, "flux", DEPTH, "\n"),
         |repo| in_job(repo, "lint", DEPTH, "fetch-depth: 0\n"),
         |repo| repo.edit(GUESTS_SH, |text| text.replace("affected.py windows", "affected.py jobs")),
+        |repo| in_job(repo, "arm64", " || github.ref == 'refs/heads/main')", ")"),
         |repo| in_job(repo, "sake-windows", " || github.ref == 'refs/heads/main')", ")"),
         |repo| repo.edit(SAKE_WINDOWS_SH, |text| text.replace("export CARGO_PROFILE_RELEASE_LTO=off\n", "")),
         |repo| repo.edit(NATIVE_GUEST_SH, |text| text.replace("if [ ! -x \"$tool\" ]; then", "if true; then")),
@@ -370,7 +381,10 @@ pub(crate) const RULE: Rule = Rule {
         |repo| in_job(repo, "test", SAVED, "if: \"!cancelled()\"\n        uses: actions/cache/save@"),
         |repo| in_job(repo, "lint", SAVED, "if: \"!cancelled() && env.CHECK_BASE == ''\"\n        uses: actions/cache/save@"),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace("else before[path][0] for", "else 0 for")),
-        |repo| repo.edit(BUILD_CACHE, |text| text.replace(" or key[0] not in ours", "")),
+        |repo| repo.edit(BUILD_CACHE, |text| text.replace("if key[0] not in ours or ", "if ")),
+        |repo| repo.edit(BUILD_CACHE, |text| text.replace(" - changed_at(record) < RETIRED", "")),
+        |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("export CARGO_PROFILE_TEST_BUILD_OVERRIDE_CODEGEN_UNITS=255\n", "")),
+        |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("--locked --doc\n", "--locked --doc --config 'profile.test.debug=1'\n")),
         |repo| repo.edit(AFFECTED, |text| text.replace(" if name not in SLOW", "")),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace(PARALLEL, "{} if shipped else SETTINGS")),
         |repo| repo.edit(PARALLEL_SH, |text| text.replace(" -Zthreads=4", "")),
