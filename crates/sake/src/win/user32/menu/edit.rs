@@ -16,7 +16,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::user32::menu::info::typed_fields;
-use crate::win::user32::menu::item::{Fields, Item, KINDS, Kind, MFT_OWNERDRAW, State};
+use crate::win::user32::menu::item::{Fields, Item, KINDS, Kind, MFT_OWNERDRAW, ItemState};
 use crate::win::user32::menu::state::{MF_BYPOSITION, find};
 use crate::win::user32::menu::{Menu, is_bar};
 use crate::win::user32::text::Text;
@@ -151,7 +151,7 @@ struct Flagged {
 ///
 /// # 契約
 /// - 拒む: [`typed_fields`] の拒むものなら `End`
-/// - 後: 種類は旗の MFT_*、状態は [`State::flagged`]、番号は `id`。MF_POPUP は `id` がメニューならサブメニューにし、他なら前のサブメニューを外す。持ち主が描く項目のデータは `name` @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
+/// - 後: 種類は旗の MFT_*、状態は [`ItemState::flagged`]、番号は `id`。MF_POPUP は `id` がメニューならサブメニューにし、他なら前のサブメニューを外す。持ち主が描く項目のデータは `name` @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
@@ -163,7 +163,7 @@ fn flagged(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (flags, i
     let sub = (popup && ctx.dll().menus.get(id).is_some()).then_some(id);
     let typed = typed_fields(ctx, api, text, kind, name)?;
     let data = kind.has(MFT_OWNERDRAW).then_some(name);
-    let fields = Fields { id: Some(id), sub: popup.then_some(sub.unwrap_or(0)), state: Some(State::flagged(flags)), data, ..typed };
+    let fields = Fields { id: Some(id), sub: popup.then_some(sub.unwrap_or(0)), state: Some(ItemState::flagged(flags)), data, ..typed };
     Ok(Flagged { fields, missing: popup && id != 0 && sub.is_none() })
 }
 

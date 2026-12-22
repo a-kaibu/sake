@@ -1,7 +1,7 @@
 //! メニューの項目の種類・状態の語、整え方 (`settled`)、GetMenuState の答え (`state_word`)、壊すサブメニュー (`dropped`) の性質。Windows
 //! 実機との照合は guest/menufields.c・menuchange.c・menusep.c の縦断試験。
 
-use super::{Fields, Item, Kind, Label, Marks, State, dropped, settled, state_word};
+use super::{Fields, Item, Kind, Label, Marks, ItemState, dropped, settled, state_word};
 
 /// fType と fState の語は、MFT_* と MFS_* のビットだけを受けて、そのまま返す。AppendMenuA などの旗の状態は MF_DEFAULT を除く四つのビットだけ。
 /// ビットを替えると、替えるビットは渡したもの、他は前のまま。任意の語。
@@ -15,15 +15,15 @@ fn append_menu_kinds() {
         assert_eq!(kind.has(mask), word & mask != 0);
         assert_eq!(kind.with_radio().bits(), word | 0x200);
     }
-    let state = State::of(word);
-    assert_eq!(state.map(State::bits), if word & !0x108B == 0 { Some(word) } else { None });
-    assert_eq!(State::flagged(word).bits(), word & 0x8B);
+    let state = ItemState::of(word);
+    assert_eq!(state.map(ItemState::bits), if word & !0x108B == 0 { Some(word) } else { None });
+    assert_eq!(ItemState::flagged(word).bits(), word & 0x8B);
     if let Some(state) = state {
         assert_eq!(state.has(mask), word & mask != 0);
         let after = state.replaced(mask, flags);
         assert_eq!(after.bits() & !mask, word & !mask);
         assert_eq!(after.bits() & mask, flags & mask & 0x108B);
-        assert!(State::of(after.bits()) == Some(after));
+        assert!(ItemState::of(after.bits()) == Some(after));
     }
 }
 
@@ -32,7 +32,7 @@ fn append_menu_kinds() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn null_names_become_separators() {
-    let (Some(kind), Some(state)) = (Kind::of(kani::any()), State::of(kani::any())) else { return };
+    let (Some(kind), Some(state)) = (Kind::of(kani::any()), ItemState::of(kani::any())) else { return };
     let shown: bool = kani::any();
     let after = settled(kind, state, shown);
     assert_eq!(after.0, if shown || kind.has(0x900) { kind } else { Kind::SEPARATOR });
@@ -45,7 +45,7 @@ fn null_names_become_separators() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn menu_item_state_bits() {
-    let (Some(kind), Some(state)) = (Kind::of(kani::any()), State::of(kani::any())) else { return };
+    let (Some(kind), Some(state)) = (Kind::of(kani::any()), ItemState::of(kani::any())) else { return };
     let (bitmap, picture, sub, count): (u32, bool, Option<u32>, usize) = (kani::any(), kani::any(), kani::any(), kani::any());
     let word = kind.bits() | state.bits() | if bitmap != 0 { 4 } else { 0 };
     let want = match sub {
@@ -71,7 +71,7 @@ fn modified_menu_targets() {
 
 /// 任意の項目 (名前は無いか空の並び)。
 fn any_item() -> Option<Item> {
-    let (kind, state) = (Kind::of(kani::any())?, State::of(kani::any())?);
+    let (kind, state) = (Kind::of(kani::any())?, ItemState::of(kani::any())?);
     let text = kani::any::<bool>().then(Vec::new);
     let marks = Marks { checked: kani::any(), unchecked: kani::any() };
     Some(Item { id: kani::any(), sub: kani::any(), kind, state, text, bitmap: kani::any(), marks, data: kani::any(), picture: kani::any(), measured: kani::any() })
@@ -98,7 +98,7 @@ fn menu_info_changes() {
     let Some(mut item) = any_item() else { return };
     let before = (item.id, item.kind, item.state, item.marks, item.data, item.bitmap, item.text.is_some(), item.picture);
     let marks = kani::any::<bool>().then(|| Marks { checked: kani::any(), unchecked: kani::any() });
-    let fields = Fields { id: kani::any(), kind: Kind::of(kani::any()), state: State::of(kani::any()), marks, data: kani::any(), ..Fields::default() };
+    let fields = Fields { id: kani::any(), kind: Kind::of(kani::any()), state: ItemState::of(kani::any()), marks, data: kani::any(), ..Fields::default() };
     let (id, kind, state, data) = (fields.id, fields.kind, fields.state, fields.data);
     assert!(item.apply(fields).is_none());
     assert_eq!((item.id, item.marks, item.data), (id.unwrap_or(before.0), marks.unwrap_or(before.3), data.unwrap_or(before.4)));
@@ -127,7 +127,7 @@ fn menu_info_items() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_full_menu_item_shape() {
-    let (Some(kind), Some(state)) = (Kind::of(kani::any()), State::of(kani::any())) else { return };
+    let (Some(kind), Some(state)) = (Kind::of(kani::any()), ItemState::of(kani::any())) else { return };
     let (id, sub, bitmap, data): (u32, u32, u32, u32) = (kani::any(), kani::any(), kani::any(), kani::any());
     let marks = Marks { checked: kani::any(), unchecked: kani::any() };
     let named: bool = kani::any();

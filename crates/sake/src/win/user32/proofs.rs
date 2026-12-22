@@ -164,11 +164,11 @@ fn user_measured_system_menu_style() {
 #[kani::unwind(5)]
 fn user_system_menu_items() {
     use crate::win::user32::menu::Item;
-    use crate::win::user32::menu::item::{Kind, State};
+    use crate::win::user32::menu::item::{Kind, ItemState};
     let id: u32 = kani::any();
     let picture = matches!(id, 0xF120 | 0xF020 | 0xF030 | 0xF060);
     let item = crate::win::user32::menu::system::system_item(id);
-    let (kind, state) = if id == 0 { (Kind::SEPARATOR, State::flagged(3)) } else { (Kind::default(), State::default()) };
+    let (kind, state) = if id == 0 { (Kind::SEPARATOR, ItemState::flagged(3)) } else { (Kind::default(), ItemState::default()) };
     assert_eq!(item, Item { id, kind, state, picture, ..Item::default() });
 }
 

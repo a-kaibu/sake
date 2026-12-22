@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-description = "x64 の Windows の例外が使う、スタックの巻き戻し (.pdata・.xdata)。OS・ホスト・kome を知らない純粋な計算"
+description = "x64 の Windows の、関数の引数と構造体の幅の写しと、スタックの巻き戻し (.pdata・.xdata)。OS・ホスト・kome を知らない純粋な計算"
 
 # 依存は篩型の注釈 (flux-rs) と、番地と CPU の状態の型だけ (architecture.toml)。
 [dependencies]

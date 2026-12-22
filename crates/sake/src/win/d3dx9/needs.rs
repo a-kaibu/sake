@@ -5,47 +5,34 @@ use sake_cpu::f80::{Exceptions, F80};
 use sake_cpu::sse::Mxcsr;
 
 use crate::end::End;
+use crate::guest::Va;
+use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3dx9Case;
 use crate::win::ctx::Ctx;
-use crate::win::kernel32::heap;
+use crate::win::d3dcompiler::blob;
 use crate::win::state;
 
 use super::math::float::{Floats, Raised};
-use super::{Blob, D3dx9};
+use super::D3dx9;
 
-/// ID3DXBuffer の中身を置く `len` バイトのブロックをプロセスのヒープから取る。
+/// `bytes` を中身にした参照 1 の ID3DXBuffer (ID3DBlob と同じオブジェクト) を作り、出力先 `out` (NULL なら作らない) へ書く。
 ///
 /// # 契約
-/// - 拒む: 大きさが 32 ビットに収まらないか取れなければ `None` (ヒープは前のまま)
-/// - 後: 頼まれた大きさのブロック @test(sake::guests asmps10::the_default_host_matches_windows)
+/// - 拒む: 区画かヒープのブロックを取れなければ `Limit`。出力先に書けなければ access violation
+/// - 後: `out` が NULL でなければ、`bytes` を持つ新しい ID3DXBuffer のポインタを書いた @test(sake::guests asmps10::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
+/// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
 ///
-/// 篩型で絞らない: 大きさはどの値でも (確かめて取るだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, usize) -> Result<Option<Blob>, End>)]
-pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, D3dx9>, len: usize) -> Result<Option<Blob>, End> {
-    let Ok(size) = u32::try_from(len) else { return Ok(None) };
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, Va, &[u8]) -> Result<Result<(), Reply>, End>)]
+pub(super) fn put_buffer(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, bytes: &[u8]) -> Result<Result<(), Reply>, End> {
+    if out.get() == 0 {
+        return Ok(Ok(()));
+    }
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    Ok(heap::alloc_bytes(&mut Ctx::new(win, env, at), size, false)?.and_then(|data| Blob::holding(data, len)))
-}
-
-/// [`heap_alloc`] で取ったブロック `start` をプロセスのヒープへ返す。
-///
-/// # 契約
-/// - 前: `start` は [`heap_alloc`] が返して空けていないブロック @caller
-/// - 拒む: ゲストが先に解放していれば内部の不変条件の違反
-/// - 後: ブロックを空いた範囲に戻した @test(sake::guests asmps10::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ブロックでなければ止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3dx9>, u32) -> Result<(), End>)]
-pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, D3dx9>, start: u32) -> Result<(), End> {
-    let at = ctx.at();
-    let (win, env) = ctx.whole();
-    heap::return_bytes(&mut Ctx::new(win, env, at), start, "ID3DXBuffer の中身のブロック")
+    blob::put(&mut Ctx::new(win, env, at), out, bytes)
 }
 
 /// 呼んだスレッドの CPU の状態。

@@ -14,7 +14,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
-use crate::win::user32::menu::item::{Fields, Kind, MFS_CHECKED, MFT_SEPARATOR, Marks, State};
+use crate::win::user32::menu::item::{Fields, Kind, MFS_CHECKED, MFT_SEPARATOR, Marks, ItemState};
 use crate::win::user32::menu::state::{MF_BYPOSITION, find};
 use crate::win::user32::menu::{Menus, is_bar};
 
@@ -35,8 +35,8 @@ const MARK_SIZE: u32 = 15 << 16 | 15;
 /// - 後: 選んだ項目は種類に MFT_RADIOCHECK、状態に MFS_CHECKED が付く。他は状態の MFS_CHECKED だけが外れる @kani(menu_radio_marks) @test(sake::guests menuradio::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と状態はどの値でも (ビットを替えるだけ)
-#[flux_rs::spec(fn(Kind, State, bool) -> (Kind, State))]
-const fn radio_marked(kind: Kind, state: State, chosen: bool) -> (Kind, State) {
+#[flux_rs::spec(fn(Kind, ItemState, bool) -> (Kind, ItemState))]
+const fn radio_marked(kind: Kind, state: ItemState, chosen: bool) -> (Kind, ItemState) {
     if chosen { (kind.with_radio(), state.replaced(MFS_CHECKED, MFS_CHECKED)) } else { (kind, state.replaced(MFS_CHECKED, 0)) }
 }
 

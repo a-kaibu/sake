@@ -18,7 +18,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
-use crate::win::user32::menu::item::{Fields, Item, Kind, Label, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTORDER, MFT_SEPARATOR, Marks, State};
+use crate::win::user32::menu::item::{Fields, Item, Kind, Label, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTORDER, MFT_SEPARATOR, Marks, ItemState};
 use crate::win::user32::menu::is_bar;
 use crate::win::user32::menu::state::find;
 use crate::win::user32::text::{Copied, Text};
@@ -211,10 +211,10 @@ fn name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, at: u32) -> 
 /// - 後: 頼まれた欄のままの種類と状態 @kani(user_insert_menu_item_shape) @test(sake::guests menuchange::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 欄はどの値でも (ビットを見るだけ)
-#[flux_rs::spec(fn(Info) -> Option<(Kind, State)>)]
-const fn words(info: Info) -> Option<(Kind, State)> {
+#[flux_rs::spec(fn(Info) -> Option<(Kind, ItemState)>)]
+const fn words(info: Info) -> Option<(Kind, ItemState)> {
     let kind = Kind::of(if info.mask & (MIIM_TYPE | MIIM_FTYPE) == 0 { 0 } else { info.kind });
-    match (kind, State::of(if info.mask & MIIM_STATE == 0 { 0 } else { info.state })) {
+    match (kind, ItemState::of(if info.mask & MIIM_STATE == 0 { 0 } else { info.state })) {
         (Some(kind), Some(state)) => Some((kind, state)),
         _ => None,
     }
@@ -229,8 +229,8 @@ const fn words(info: Info) -> Option<(Kind, State)> {
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
 /// 篩型で絞らない: 欄はどの値でも (写すか、ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, Info, (Kind, State)) -> Result<Option<Fields>, End>)]
-fn fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, info: Info, (kind, state): (Kind, State)) -> Result<Option<Fields>, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, Info, (Kind, ItemState)) -> Result<Option<Fields>, End>)]
+fn fields(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, info: Info, (kind, state): (Kind, ItemState)) -> Result<Option<Fields>, End> {
     let asked = |flag: u32| info.mask & flag != 0;
     if asked(MIIM_SUBMENU) && info.sub != 0 && ctx.dll().menus.get(info.sub).is_none() {
         return Ok(None);
@@ -335,8 +335,8 @@ fn set_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32))
 /// - 失敗: 変えうる ctx — [`read`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32) -> Result<Result<(Info, (Kind, State)), WinError>, End>)]
-fn asked(ctx: &mut Ctx<'_, '_, User>, api: &'static str, menu: u32, at: u32) -> Result<Result<(Info, (Kind, State)), WinError>, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32) -> Result<Result<(Info, (Kind, ItemState)), WinError>, End>)]
+fn asked(ctx: &mut Ctx<'_, '_, User>, api: &'static str, menu: u32, at: u32) -> Result<Result<(Info, (Kind, ItemState)), WinError>, End> {
     let info = read(ctx, api, at)?;
     let Some((info, words)) = info.and_then(|info| words(info).map(|words| (info, words))) else {
         return Ok(Err(WinError::INVALID_PARAMETER));

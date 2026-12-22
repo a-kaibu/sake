@@ -56,14 +56,17 @@ static void drain(void) {
     SetLastError(MARK);
 }
 
+/* state の問う種類。 */
+static UINT kinds = ALL;
+
 static void state(const char *name) {
     put(name);
     put("\r\n");
     SetLastError(MARK);
-    answer("  wait", MsgWaitForMultipleObjects(0, NULL, FALSE, 0, 0x4FF));
-    answer("  status", GetQueueStatus(ALL));
-    answer("  again", GetQueueStatus(ALL));
-    answer("  wait", MsgWaitForMultipleObjects(0, NULL, FALSE, 0, 0x4FF));
+    answer("  wait", MsgWaitForMultipleObjects(0, NULL, FALSE, 0, kinds & 0x4FF));
+    answer("  status", GetQueueStatus(kinds));
+    answer("  again", GetQueueStatus(kinds));
+    answer("  wait", MsgWaitForMultipleObjects(0, NULL, FALSE, 0, kinds & 0x4FF));
     answer("  input", (DWORD)GetInputState());
 }
 
@@ -283,6 +286,8 @@ void entry(void) {
     }
     ValidateRect(win, NULL);
     drain();
+    /* CI の Windows では、前面のウィンドウを持つスレッドに、ゲストの作っていないタイマーの印 (0x10) がときどき立つ。描き直しの印だけを確かめる。 */
+    kinds = ALL & ~0x10u;
     InvalidateRect(win, NULL, FALSE);
     state("paint.new");
     PeekMessageA(&m, NULL, 0, 0, 0);

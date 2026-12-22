@@ -28,6 +28,9 @@ pub(crate) const GOLDEN_RULE: Rule = Rule {
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("! python -B scripts/ci/timer_resolution.py", "false")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace(" || python -B scripts/ci/timer_resolution.py --after", "")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("then run_native_timed", "then run_native")),
+        |repo| repo.edit(WINDOWS_SH, |text| text.replace("        settle_ime \"$name\"\n", "")),
+        |repo| repo.edit(WINDOWS_SH, |text| text.replace("name = \"spi400\"$/!s", "name = \"gui\"$/!s")),
+        |repo| repo.edit("guest/heapcreate.golden", |text| format!("{text}{IME_SHOWN}\n")),
         |repo| repo.edit(GUESTS_SH, |text| text.replace("|waitcycle)", ")")),
         |repo| repo.edit(SAKE_WINDOWS_SH, |text| text.replace("run_on_sake 0 1 \"${alone[@]}\" || failed=1\n", "")),
         |repo| repo.edit(GUESTS_SH, |text| text.replace("export PYTHONUTF8=1\n", "")),
@@ -223,6 +226,15 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !repo.text(GUESTS_SH).contains(&timed) {
         report.add(GUESTS_SH, 1, format!("timeBeginPeriod を呼ぶゲストの一覧が、実際に呼ぶものと違う: {timed}"));
     }
+    if IME_CALLS.iter().any(|call| !repo.text(WINDOWS_SH).contains(call)) {
+        report.add(WINDOWS_SH, 1, "選んだゲストの前に IME の状態の窓を出す設定を切らない (届くはずのない WM_IME_NOTIFY が届き、前のゲストの全てを 45〜100 秒かけて動かし直す)");
+    }
+    for (_, guest) in guests.iter().skip_while(|(_, guest)| guest.name != LAST_SHOWN).skip(1).filter(|(_, guest)| guest.golden) {
+        let golden = format!("guest/{}.golden", guest.name);
+        if repo.text(&golden).contains(IME_SHOWN) {
+            report.add(&golden, 1, format!("IME の状態の窓を出す設定の記録なのに、一覧で {LAST_SHOWN} より後にある (その前に設定を切るので、実機と合わない)"));
+        }
+    }
     if !repo.text(GUEST_BIN).contains(GUEST_BIN_WRITES) {
         report.add(GUEST_BIN, 1, format!("{WINDOWS_SH} が実機で動かすゲストを、実機と比べる一覧から作って書き出していない"));
     }
@@ -242,6 +254,16 @@ const TIMER_CALLS: [&str; 3] = [
     "if ! python -B scripts/ci/timer_resolution.py; then",
     "\"target/windows-$name.txt\" || python -B scripts/ci/timer_resolution.py --after; then",
 ];
+/// 一覧で spi400 より後のゲストの前に、IME の状態の窓を出す設定を切る所 (spi と spi400 の記録は、まだ出す設定の値)。
+const IME_CALLS: [&str; 3] = [
+    "after_spi=\" $(sed -n '1,/^name = \"spi400\"$/!s/^name = \"\\(.*\\)\"$/\\1/p' guest/guests.toml | tr '\\n' ' ')\"\n",
+    "        python -B scripts/ci/ime_status.py\n        ime=hidden\n",
+    "    for name in \"${listed[@]}\"; do\n        settle_ime \"$name\"\n",
+];
+/// IME の状態の窓を出す設定で測った、一覧で最後のゲスト。
+const LAST_SHOWN: &str = "spi400";
+/// 記録の、IME の状態の窓を出す設定 (SPI_GETSHOWIMEUI) が 1 の行。
+const IME_SHOWN: &str = "get.0x0000006e=0x00000001 error=0x000004d2 words: 0x00000001";
 /// 並べて動かすものが互いに乱さないための手順: 実機の時刻を測る間は他のものを走らせず、sake の組は自分の写しで動かし、時刻を測るゲストは
 /// 他の組が終わってから動かす。
 const SEPARATE: [&str; 4] = ["local root=\"target/sake-guest-$worker\"\n", "\"$(exe_of \"$name\" \"$root\")\" --fonts", "if [[ \"$name\" =~ $timed ]]; then alone+=(\"$name\"); else together+=(\"$name\"); fi\n", "\ndone\nrun_on_sake 0 1 \"${alone[@]}\" || failed=1\n"];

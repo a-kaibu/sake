@@ -111,20 +111,37 @@ impl Shared {
         run(wide(self.size), self.offset, wide(self.root_size), i64::from(y))
     }
 
-    /// 親の面 `surface` から作る、子のクライアントの画素の写し (上から下への 32 ビットの行)。
+    /// 子のクライアントの大きさ。
     ///
     /// # 契約
-    /// - 後: 子の (x, y) の画素は親の面の対応する画素、親の面の外と、まだ描いていない親の面は 0 @test(a_child_row_maps_pixel_by_pixel)
+    /// - 後: 作ったときの子の大きさ
     ///
-    /// 篩型で絞らない: 面はどの長さでも (外は 0)
+    /// 篩型で絞らない: 大きさはどの値でも
+    #[flux_rs::spec(fn(&Self) -> (u32, u32))]
+    pub(super) const fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    /// 親の面 `surface` から作る、子のクライアントの画素 (上から下への 32 ビットの行) のバイトの範囲 `range` の写し。
+    ///
+    /// # 契約
+    /// - 後: 子の (x, y) の画素は親の面の対応する画素、親の面の外と、まだ描いていない親の面は 0。範囲の外の行は見ない @test(a_child_row_maps_pixel_by_pixel)
+    ///
+    /// 篩型で絞らない: 面と範囲はどの長さでも (外は 0)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, &[u8]) -> Vec<u8>)]
-    pub(super) fn lift(&self, surface: &[u8]) -> Vec<u8> {
-        let mut pixels = vec![0; Self::len(self.size)];
-        for y in 0..self.size.1 {
+    #[flux_rs::spec(fn(&Self, &[u8], core::ops::Range<usize>) -> Vec<u8>)]
+    pub(super) fn lift(&self, surface: &[u8], range: core::ops::Range<usize>) -> Vec<u8> {
+        let mut pixels = vec![0; range.len()];
+        let stride = host_len(self.size.0).saturating_mul(PIXEL);
+        let row_of = |at: usize| at.checked_div(stride).and_then(|row| u32::try_from(row).ok()).unwrap_or(u32::MAX);
+        let bottom = row_of(range.end.saturating_sub(1)).saturating_add(1).min(self.size.1);
+        for y in row_of(range.start)..bottom {
             let Some(run) = self.row(y) else { continue };
             let (Some(to), Some(from)) = (bytes_of(run.child, run.len), bytes_of(run.root, run.len)) else { continue };
-            if let (Some(to), Some(from)) = (pixels.get_mut(to), surface.get(from)) {
+            // 行のうち、範囲に入る所。
+            let (start, end) = (to.start.max(range.start), to.end.min(range.end));
+            let from = from.start.saturating_add(start.saturating_sub(to.start))..from.start.saturating_add(end.saturating_sub(to.start));
+            if let (Some(to), Some(from)) = (pixels.get_mut(start.saturating_sub(range.start)..end.saturating_sub(range.start)), surface.get(from)) {
                 to.copy_from_slice(from);
             }
         }

@@ -101,9 +101,9 @@ impl Kind {
 
 /// 項目の状態 (MFS_* の組)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct State(u32);
+pub struct ItemState(u32);
 
-impl State {
+impl ItemState {
     /// fState の値の状態。
     ///
     /// # 契約
@@ -112,9 +112,9 @@ impl State {
     ///
     /// 篩型で絞らない: 値はどれでも (ビットを見るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> Option<State>)]
-    pub const fn of(bits: u32) -> Option<State> {
-        if bits & !STATES == 0 { Some(State(bits)) } else { None }
+    #[flux_rs::spec(fn(u32) -> Option<ItemState>)]
+    pub const fn of(bits: u32) -> Option<ItemState> {
+        if bits & !STATES == 0 { Some(ItemState(bits)) } else { None }
     }
 
     /// AppendMenuA などの旗 `flags` の、項目の状態のビット。
@@ -124,9 +124,9 @@ impl State {
     ///
     /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(u32) -> State)]
-    pub const fn flagged(flags: u32) -> State {
-        State(flags & (STATES & !MFS_DEFAULT))
+    #[flux_rs::spec(fn(u32) -> ItemState)]
+    pub const fn flagged(flags: u32) -> ItemState {
+        ItemState(flags & (STATES & !MFS_DEFAULT))
     }
 
     /// fState の値。
@@ -160,9 +160,9 @@ impl State {
     ///
     /// 篩型で絞らない: 印はどの値でも (ビットを見るだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u32, u32) -> State)]
-    pub const fn replaced(self, mask: u32, flags: u32) -> State {
-        State(self.0 & !mask | flags & mask & STATES)
+    #[flux_rs::spec(fn(Self, u32, u32) -> ItemState)]
+    pub const fn replaced(self, mask: u32, flags: u32) -> ItemState {
+        ItemState(self.0 & !mask | flags & mask & STATES)
     }
 }
 
@@ -185,7 +185,7 @@ pub struct Item {
     /// 種類。
     pub kind: Kind,
     /// 状態。
-    pub state: State,
+    pub state: ItemState,
     /// 名前 (UTF-16)。
     pub text: Option<Vec<u16>>,
     /// ビットマップ (hbmpItem。無ければ 0)。
@@ -237,7 +237,7 @@ pub struct Fields {
     /// 種類。
     pub kind: Option<Kind>,
     /// 状態。
-    pub state: Option<State>,
+    pub state: Option<ItemState>,
     /// 名前。
     pub text: Option<Label>,
     /// ビットマップ。
@@ -349,10 +349,10 @@ impl Item {
 ///
 /// 篩型で絞らない: 種類と状態はどの値でも (ビットを見るだけ)
 #[must_use]
-#[flux_rs::spec(fn(Kind, State, bool) -> (Kind, State))]
-pub const fn settled(kind: Kind, state: State, shown: bool) -> (Kind, State) {
+#[flux_rs::spec(fn(Kind, ItemState, bool) -> (Kind, ItemState))]
+pub const fn settled(kind: Kind, state: ItemState, shown: bool) -> (Kind, ItemState) {
     let kind = if shown || kind.has(MFT_SEPARATOR | MFT_OWNERDRAW) { kind } else { Kind::SEPARATOR };
-    let state = if kind.has(MFT_SEPARATOR) { State(state.0 | MFS_GRAYED | MFS_DISABLED) } else { state };
+    let state = if kind.has(MFT_SEPARATOR) { ItemState(state.0 | MFS_GRAYED | MFS_DISABLED) } else { state };
     (kind, state)
 }
 
@@ -380,8 +380,8 @@ pub const fn dropped(before: Option<u32>, after: Option<u32>) -> Option<u32> {
 ///
 /// 篩型で絞らない: 項目の数はどの値でも (比べるだけ)
 #[must_use]
-#[flux_rs::spec(fn(Kind, State, bool, Option<usize>) -> Option<u32>)]
-pub fn state_word(kind: Kind, state: State, bitmap_only: bool, count: Option<usize>) -> Option<u32> {
+#[flux_rs::spec(fn(Kind, ItemState, bool, Option<usize>) -> Option<u32>)]
+pub fn state_word(kind: Kind, state: ItemState, bitmap_only: bool, count: Option<usize>) -> Option<u32> {
     let word = kind.0 | state.0 | if bitmap_only { MFT_BITMAP } else { 0 };
     match count {
         None => Some(word),

@@ -9,7 +9,7 @@
 //! - 種類の 0x0004 は右寄せ (MFT_RIGHTJUSTIFY) と読む (guest/menuflag.golden)。持ち主が描く項目のデータは名前の番地で、古い形では名前が付かない。
 //! - 名前の空の項目は名前の無い項目 (区切り) になる。
 
-use super::item::{Fields, KINDS, Kind, Label, MFS_CHECKED, MFS_DISABLED, MFS_GRAYED, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTJUSTIFY, MFT_RIGHTORDER, State};
+use super::item::{Fields, KINDS, Kind, Label, MFS_CHECKED, MFS_DISABLED, MFS_GRAYED, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTJUSTIFY, MFT_RIGHTORDER, ItemState};
 use super::{Item, Menu, Menus};
 use crate::end::End;
 use crate::guest::{PAGE, Va};
@@ -77,7 +77,7 @@ struct Header {
     /// 種類。
     kind: Kind,
     /// 状態。
-    state: State,
+    state: ItemState,
     /// サブメニューの項目か。
     popup: bool,
     /// 段の最後の項目か。
@@ -140,7 +140,7 @@ fn extended_header(kind: u32, state: u32, info: u32) -> Option<Header> {
 fn header(kind: u32, state: u32, popup: bool, last: bool) -> Option<Header> {
     let right = if kind & MFT_BITMAP == 0 { 0 } else { MFT_RIGHTJUSTIFY };
     let kind = Kind::of(kind & !MFT_BITMAP | right).filter(|kind| !kind.has(MFT_RIGHTORDER))?;
-    Some(Header { kind, state: State::of(state)?, popup, last })
+    Some(Header { kind, state: ItemState::of(state)?, popup, last })
 }
 
 /// 雛形を読む位置。

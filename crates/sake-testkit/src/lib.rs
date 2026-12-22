@@ -44,6 +44,26 @@ pub const JAPANESE_GOLDENS: &[(&str, JapaneseGolden)] = &[
     ("charupper", JapaneseGolden(include_bytes!("../../../guest/charupper.ja-golden"))),
     ("cursorinfo", JapaneseGolden(include_bytes!("../../../guest/cursorinfo.ja-golden"))),
     ("ddenuma", JapaneseGolden(include_bytes!("../../../guest/ddenuma.ja-golden"))),
+    ("dwcollect", JapaneseGolden(include_bytes!("../../../guest/dwcollect.ja-golden"))),
+    ("dwedge", JapaneseGolden(include_bytes!("../../../guest/dwedge.ja-golden"))),
+    ("dwface", JapaneseGolden(include_bytes!("../../../guest/dwface.ja-golden"))),
+    ("dwfirstface", JapaneseGolden(include_bytes!("../../../guest/dwfirstface.ja-golden"))),
+    ("dwfirstfile", JapaneseGolden(include_bytes!("../../../guest/dwfirstfile.ja-golden"))),
+    ("dwfirstoutline", JapaneseGolden(include_bytes!("../../../guest/dwfirstoutline.ja-golden"))),
+    ("dwfirstpick", JapaneseGolden(include_bytes!("../../../guest/dwfirstpick.ja-golden"))),
+    ("dwfirsttable", JapaneseGolden(include_bytes!("../../../guest/dwfirsttable.ja-golden"))),
+    ("dwfont", JapaneseGolden(include_bytes!("../../../guest/dwfont.ja-golden"))),
+    ("dwfonts", JapaneseGolden(include_bytes!("../../../guest/dwfonts.ja-golden"))),
+    ("dwfresh", JapaneseGolden(include_bytes!("../../../guest/dwfresh.ja-golden"))),
+    ("dwhold", JapaneseGolden(include_bytes!("../../../guest/dwhold.ja-golden"))),
+    ("dwkey", JapaneseGolden(include_bytes!("../../../guest/dwkey.ja-golden"))),
+    ("dwmatch", JapaneseGolden(include_bytes!("../../../guest/dwmatch.ja-golden"))),
+    ("dwobj", JapaneseGolden(include_bytes!("../../../guest/dwobj.ja-golden"))),
+    ("dwoutline", JapaneseGolden(include_bytes!("../../../guest/dwoutline.ja-golden"))),
+    ("dwpick", JapaneseGolden(include_bytes!("../../../guest/dwpick.ja-golden"))),
+    ("dwtypo", JapaneseGolden(include_bytes!("../../../guest/dwtypo.ja-golden"))),
+    ("dwtypofresh", JapaneseGolden(include_bytes!("../../../guest/dwtypofresh.ja-golden"))),
+    ("dwtypomatch", JapaneseGolden(include_bytes!("../../../guest/dwtypomatch.ja-golden"))),
     ("dxfont", JapaneseGolden(include_bytes!("../../../guest/dxfont.ja-golden"))),
     ("enumfonts", JapaneseGolden(include_bytes!("../../../guest/enumfonts.ja-golden"))),
     ("exename", JapaneseGolden(include_bytes!("../../../guest/exename.ja-golden"))),
@@ -139,12 +159,12 @@ include!(concat!(env!("OUT_DIR"), "/guests.rs"));
 
 #[cfg(test)]
 mod tests {
-    use sake_guestbuild::native::{FIRST_INPUT, uses_the_desktop};
+    use sake_guestbuild::native::{FIRST_INPUTS, uses_the_desktop};
 
     use super::GUESTS;
 
     #[test]
-    fn the_first_input_is_a_compared_window_guest() {
-        assert!(GUESTS.iter().any(|guest| guest.name == FIRST_INPUT && guest.golden.is_some() && uses_the_desktop(guest.exe)));
+    fn the_first_inputs_are_compared_window_guests() {
+        assert!(FIRST_INPUTS.iter().all(|name| GUESTS.iter().any(|guest| guest.name == *name && guest.golden.is_some() && uses_the_desktop(guest.exe))));
     }
 }

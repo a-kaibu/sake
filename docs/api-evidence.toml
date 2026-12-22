@@ -1572,6 +1572,168 @@ kani = "d3d9_address_component"
 domain = "相対の番地の語"
 
 [[check]]
+apis = ["d3dcompiler!D3DCreateBlob"]
+clauses = []
+kani = "d3dcompiler_blob_refusals"
+domain = "任意の大きさと出力先"
+
+[[check]]
+apis = ["d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_looks"
+domain = "任意の旗"
+
+[[check]]
+apis = ["d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_nibbles"
+domain = "任意の語"
+
+[[check]]
+apis = ["d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_words"
+domain = "3 語の任意の並びと任意の長さ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader", "d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_heads"
+domain = "任意の頭の 8 語と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader"]
+clauses = []
+kani = "d3dcompiler_chunk_ends"
+domain = "任意の位置と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart"]
+clauses = []
+kani = "d3dcompiler_part_numbers"
+domain = "任意の番号"
+
+[[check]]
+apis = ["d3dcompiler!D3DPreprocess"]
+clauses = []
+kani = "d3dcompiler_preprocess_scan"
+domain = "4 バイトまでの任意の中身"
+
+[[check]]
+apis = ["d3dcompiler!D3DPreprocess"]
+clauses = []
+kani = "d3dcompiler_preprocess_sealed"
+domain = "任意の 4 バイト"
+
+[[check]]
+apis = ["d3dcompiler!D3DPreprocess"]
+clauses = []
+kani = "d3dcompiler_preprocess_values"
+domain = "3 桁の任意の数字と、任意の二つの 32 ビットの値と 6 個の演算子"
+
+[[check]]
+apis = ["d3dcompiler!D3DReadFileToBlob", "d3dcompiler!D3DWriteBlobToFile"]
+clauses = []
+kani = "d3dcompiler_error_results"
+domain = "任意の Win32 のエラー"
+
+[[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::GetBitwiseInstructionCount", "d3dcompiler!ID3D11ShaderReflection::GetConversionInstructionCount", "d3dcompiler!ID3D11ShaderReflection::GetDesc", "d3dcompiler!ID3D11ShaderReflection::GetGSInputPrimitive", "d3dcompiler!ID3D11ShaderReflection::GetMovInstructionCount", "d3dcompiler!ID3D11ShaderReflection::GetMovcInstructionCount", "d3dcompiler!ID3D11ShaderReflection::IsSampleFrequencyShader"]
+clauses = []
+kani = "d3dcompiler_statistics_order"
+domain = "統計の区画の任意の 37 語"
+
+[[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::GetInputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetOutputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetPatchConstantParameterDesc"]
+clauses = []
+kani = "d3dcompiler_signature_sizes"
+domain = "任意の数と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::GetThreadGroupSize"]
+clauses = []
+kani = "d3dcompiler_programs"
+domain = "20 バイトまでの全ての本体"
+
+[[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::QueryInterface"]
+clauses = []
+kani = "d3dcompiler_reflection_interfaces"
+domain = "任意の IID"
+
+[[check]]
+apis = ["d3dcompiler!D3DStripShader"]
+clauses = []
+kani = "d3dcompiler_strip_flags"
+domain = "任意の旗と印"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetConstantBufferByIndex", "d3dcompiler!ID3D11ShaderReflection::GetNumInterfaceSlots", "d3dcompiler!ID3D11ShaderReflectionConstantBuffer::GetVariableByIndex", "d3dcompiler!ID3D11ShaderReflectionType::GetBaseClass", "d3dcompiler!ID3D11ShaderReflectionType::GetInterfaceByIndex", "d3dcompiler!ID3D11ShaderReflectionType::GetMemberTypeByIndex", "d3dcompiler!ID3D11ShaderReflectionType::GetNumInterfaces", "d3dcompiler!ID3D11ShaderReflectionType::GetSubType", "d3dcompiler!ID3D11ShaderReflectionVariable::GetBuffer", "d3dcompiler!ID3D11ShaderReflectionVariable::GetType"]
+clauses = []
+kani = "d3dcompiler_body_entries"
+domain = "表の任意の先頭と u16 の全ての番号"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetConstantBufferByName", "d3dcompiler!ID3D11ShaderReflection::GetResourceBindingDescByName", "d3dcompiler!ID3D11ShaderReflection::GetVariableByName", "d3dcompiler!ID3D11ShaderReflectionConstantBuffer::GetVariableByName", "d3dcompiler!ID3D11ShaderReflectionType::GetMemberTypeByName"]
+clauses = []
+kani = "d3dcompiler_reflection_names"
+domain = "任意の 2 バイトの名前三つ"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetInputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetOutputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetPatchConstantParameterDesc", "d3dcompiler!ID3D11ShaderReflectionConstantBuffer::GetDesc", "d3dcompiler!ID3D11ShaderReflectionType::GetDesc", "d3dcompiler!ID3D11ShaderReflectionType::GetMemberTypeName", "d3dcompiler!ID3D11ShaderReflectionVariable::GetDesc"]
+clauses = []
+kani = "d3dcompiler_body_words"
+domain = "12 バイトの任意の中身と、任意の位置"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetInputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetOutputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetPatchConstantParameterDesc"]
+clauses = []
+kani = "d3dcompiler_pixel_names"
+domain = "SV_Target の全ての大文字と小文字の組"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetMinFeatureLevel"]
+clauses = []
+kani = "d3dcompiler_levels"
+domain = "任意の版の語・9 の代の語・機能の旗"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetRequiresFlags"]
+clauses = []
+kani = "d3dcompiler_global_flags"
+domain = "任意の宣言の語"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetResourceBindingDesc", "d3dcompiler!ID3D11ShaderReflection::GetResourceBindingDescByName"]
+clauses = []
+kani = "d3dcompiler_bindings"
+domain = "割り当ての記録の任意の 8 語"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflectionType::GetBaseClass", "d3dcompiler!ID3D11ShaderReflectionType::ImplementsInterface", "d3dcompiler!ID3D11ShaderReflectionType::IsEqual", "d3dcompiler!ID3D11ShaderReflectionType::IsOfType"]
+clauses = []
+kani = "d3dcompiler_type_relations"
+domain = "三つの型の任意の記録の位置"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflectionVariable::GetInterfaceSlot"]
+clauses = []
+kani = "d3dcompiler_interface_slots"
+domain = "任意の始まり・大きさ・番号"
+
+[[check]]
+apis = ["d3dcompiler!ID3DBlob::GetBufferPointer", "d3dcompiler!ID3DBlob::GetBufferSize"]
+clauses = []
+kani = "d3dcompiler_blob_contents"
+domain = "任意の番地の一つの ID3DBlob と、引く番地"
+
+[[check]]
+apis = ["d3dcompiler!ID3DBlob::QueryInterface"]
+clauses = []
+kani = "d3dcompiler_blob_interfaces"
+domain = "任意の IID"
+
+[[check]]
 apis = ["d3dx9!D3DXAssembleShader"]
 clauses = []
 kani = "d3dx_reads_of_a_source"
@@ -1612,12 +1774,6 @@ apis = ["d3dx9!D3DXQuaternionInverse", "d3dx9!D3DXQuaternionMultiply", "d3dx9!D3
 clauses = []
 kani = "d3dx_signs"
 domain = "任意の単精度のビットと旗"
-
-[[check]]
-apis = ["d3dx9!ID3DXBuffer::GetBufferPointer", "d3dx9!ID3DXBuffer::GetBufferSize"]
-clauses = []
-kani = "d3dx_blob_answers"
-domain = "任意の番地と長さ"
 
 [[check]]
 apis = ["ddraw!DirectDrawCreateClipper"]
@@ -1836,7 +1992,7 @@ kani = "dinput_version"
 domain = "二つの世代と任意の 32 ビットの版"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dx9!ID3DXBuffer::AddRef", "d3dx9!ID3DXBuffer::QueryInterface"]
+apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dcompiler!ID3DBlob::AddRef", "d3dcompiler!ID3DBlob::QueryInterface", "d3dcompiler!ID3D11ShaderReflection::AddRef"]
 clauses = []
 kani = "ole_reference_added"
 domain = "参照の数の全ての u32"
@@ -1854,7 +2010,7 @@ kani = "dinput_wanted_faces"
 domain = "GUID の全ての 16 バイトと四つの種類"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dx9!ID3DXBuffer::Release"]
+apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dcompiler!ID3DBlob::Release", "d3dcompiler!ID3D11ShaderReflection::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
@@ -3567,6 +3723,12 @@ apis = ["kernel32!GetFileType"]
 clauses = []
 kani = "file_types"
 domain = "任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。"
+
+[[check]]
+apis = ["kernel32!GetFullPathNameA", "kernel32!GetFullPathNameW"]
+clauses = []
+kani = "full_path_parts"
+domain = "任意の単位と、4 単位までの任意の部分"
 
 [[check]]
 apis = ["kernel32!GetFullPathNameA", "kernel32!GetFullPathNameW"]
@@ -6636,7 +6798,7 @@ domain = "任意の形式と二つの手"
 apis = ["user32!SetClipboardData", "user32!GetClipboardData"]
 clauses = []
 kani = "clipboard_text_is_terminated"
-domain = "5 バイトまでの任意の中身と形式"
+domain = "任意の 4 バイトと形式"
 
 [[check]]
 apis = ["user32!SetClipboardViewer", "user32!GetClipboardViewer", "user32!ChangeClipboardChain"]
