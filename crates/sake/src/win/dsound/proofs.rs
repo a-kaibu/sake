@@ -66,6 +66,31 @@ fn dsound_primary_flags() {
     assert_eq!(answer == PrimaryFlags::Refused, flags == 0x8001);
 }
 
+/// 既定の算法はいつも受け、他の算法は 8 の装置では DSBCAPS_CTRL3D が無ければ必ず拒み、受けるのは 7 の装置だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_algorithm_verdicts() {
+    use super::Version;
+    use super::version::{Algorithm, Verdict, verdict};
+    let (eight, positional): (bool, bool) = (kani::any(), kani::any());
+    let version = if eight { Version::Eight } else { Version::Seven };
+    let algorithm = match kani::any::<u8>() % 4 {
+        0 => Algorithm::Default,
+        1 => Algorithm::NoVirtualization,
+        2 => Algorithm::Hrtf,
+        _ => Algorithm::Unknown,
+    };
+    let given = verdict(version, positional, algorithm);
+    if algorithm == Algorithm::Default {
+        assert_eq!(given, Verdict::Accept);
+    } else if eight {
+        assert_eq!(given, if positional { Verdict::Unmeasured } else { Verdict::Invalid });
+    } else {
+        assert_eq!(given == Verdict::Unmeasured, algorithm == Algorithm::Hrtf);
+        assert_eq!(given == Verdict::Invalid, algorithm == Algorithm::NoVirtualization && !positional);
+    }
+}
+
 /// IDirectSoundBuffer8 の表は 8 の装置の二次バッファだけ。
 #[kani::proof]
 #[kani::unwind(1)]
