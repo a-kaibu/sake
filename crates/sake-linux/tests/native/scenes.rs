@@ -144,3 +144,26 @@ pub(super) fn touching() -> impl Strategy<Value = String> {
         2 => (from(), name(), wide(), flags()).prop_map(|(from, name, at, flags)| format!("412 {from} {name} {at} {flags}")),
     ]
 }
+
+/// ディレクトリの列挙の行。
+pub(super) fn listing() -> impl Strategy<Value = String> {
+    let fd = || prop_oneof![8 => 3..5i32, 1 => 0..8i32, 1 => Just(-1i32)];
+    let room = || prop_oneof![3 => 0..100u32, 2 => 100..400u32, 2 => Just(2048u32)];
+    let call = || prop::sample::select(vec![220u32, 141]);
+    let short = || prop::sample::select(vec!["a", "b", "c", "a/a", "a/b", "a/c", "long-name", "a/long-name"]);
+    prop_oneof![
+        6 => (call(), fd(), room()).prop_map(|(call, fd, room)| format!("{call} {fd} >{room} {room}")),
+        // (書ける所が足りない)
+        2 => (call(), fd(), 0..100u32).prop_map(|(call, fd, room)| format!("{call} {fd} ^{room} 2048")),
+        2 => fd().prop_map(|fd| format!("89 {fd} >300 1")),
+        1 => (fd(), 0..30u32).prop_map(|(fd, room)| format!("89 {fd} ^{room} 1")),
+        3 => (fd(), prop_oneof![6 => 0..20i64, 1 => prop::sample::select(vec![i64::MAX, i64::MAX - 1, 0x7FFF_FFFF, -1])], 0..3u32).prop_map(|(fd, at, whence)| format!("140 {fd} {} {} >8 {whence}", at >> 32, at & 0xFFFF_FFFF)),
+        2 => short().prop_map(|name| format!("5 '{name} 65 420")),
+        1 => short().prop_map(|name| format!("39 '{name} 493")),
+        2 => short().prop_map(|name| format!("10 '{name}")),
+        1 => short().prop_map(|name| format!("40 '{name}")),
+        3 => (short(), short()).prop_map(|(from, to)| format!("38 '{from} '{to}")),
+        1 => (short(), short()).prop_map(|(from, to)| format!("9 '{from} '{to}")),
+        1 => prop::sample::select(vec![".", "a"]).prop_map(|name| format!("5 '{name} 65536 0")),
+    ]
+}

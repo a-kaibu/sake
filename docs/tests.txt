@@ -705,6 +705,8 @@ sake-linux::native files::touching_matches_linux
 sake-linux::native files::transfers_end_within_the_positions_as_linux
 sake-linux::native files::writing_from_nowhere_matches_linux
 sake-linux::native files::writing_without_a_reader_matches_linux
+sake-linux::native lists::listing_into_little_room_matches_linux
+sake-linux::native lists::listing_matches_linux
 sake-linux::native memory_calls_match_linux
 sake-linux::native polling_matches_linux
 sake-linux::native programs_run_under_the_same_limits_on_every_machine
