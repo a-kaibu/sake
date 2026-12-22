@@ -20144,7 +20144,7 @@ verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.
 module = "sake"
 name = "CrtUnsupported"
 contract = "sake の C のランタイム (guest/crt/) だけが呼ぶ。渡された関数と使い方の組が crates/sake/src/win/crt/mod.rs の CASES にあれば、その組で実行を止める (End::Unsupported)。無い組は sake の誤りとして止める。"
-unsupported = ["CrtCase::UnmeasuredOverlappedStatus", "CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::ExceptionSpecification", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax", "CrtCase::UnwaitableRegistration"]
+unsupported = ["CrtCase::UnmeasuredOverlappedStatus", "CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::ExceptionSpecification", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax", "CrtCase::UnwaitableRegistration", "CrtCase::PoolActivationContext", "CrtCase::PoolWaitReserved", "CrtCase::PoolWaitExhausted", "CrtCase::PoolWithoutThreads", "CrtCase::PoolGroupNotEmpty"]
 verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い、この関数は呼ばれない。組の一致は lint crt-ledger が確かめる)"]
 
 [[api]]
@@ -20237,6 +20237,13 @@ name = "TlsExpand"
 contract = "sake の kernelbase.dll の TlsSetValue だけが、まだ追加の欄の無いスレッドが番号 64 から 1087 へ初めて書くときに呼ぶ。1024 個の欄を取ってスレッド環境の TlsExpansionSlots から指し、値を書いて TRUE。取れなければ FALSE と ERROR_NOT_ENOUGH_MEMORY。"
 unsupported = []
 verified = ["slots.golden: high.set, high.get, high.thread.own, high.thread.mine"]
+
+[[api]]
+module = "sake"
+name = "WaitRefusal"
+contract = "sake の kernelbase.dll (guest/crt/threadpool.c) の SetThreadpoolWaitEx だけが呼ぶ。ハンドルをスレッドの置き場の待ちに置けない状態を返す。置けるなら 0、mutex は 0xC00000F1、無いハンドルは STATUS_INVALID_HANDLE、写像は STATUS_ACCESS_DENIED。最後のエラーは変えない。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess", "Kernel32Case::WaitToken", "Kernel32Case::WaitSocket"]
+verified = ["tptimer.golden: wait.bad:, wait.section:, wait.mutex:, wait.set.error"]
 
 [[api]]
 module = "shcore"
