@@ -27,7 +27,7 @@ use crate::win::{Reply, state};
 pub(in crate::win::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, unused): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::CreateVertexBuffer";
     let maker = d3d7_owner(ctx, API, this)?;
-    // 実機: IDirectDraw・2 から求めた IDirect3D7 は頂点バッファを作れない (ddhold.golden の vertices)。
+    // 実機: IDirectDraw・2 から求めた IDirect3D7 は頂点バッファを作れない (ddshare.golden の vertices)。
     if !draw_version(ctx.dll(), API, maker)?.held() {
         return Ok(Reply::Return(E_INVALIDARG_VB));
     }

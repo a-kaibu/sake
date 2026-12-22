@@ -226,7 +226,7 @@ void entry(void) {
     DWORD root;
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    put("ddhold: start\r\n");
+    put("ddshare: start\r\n");
     for (root = 0; root < ROOT_COUNT; root++) {
         for (i = 0; i < ROOT_COUNT; i++) {
             two_askers(root, i);
@@ -247,6 +247,6 @@ void entry(void) {
             d3d_row(OLD, root, i);
         }
     }
-    put("ddhold: exit\r\n");
+    put("ddshare: exit\r\n");
     ExitProcess(42);
 }

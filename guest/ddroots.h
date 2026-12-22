@@ -1,5 +1,5 @@
 /*
- * DirectDraw の四つの版を開いて参照の数を書く、ddrefs.c と ddhold.c の共通の部品。
+ * DirectDraw の四つの版を開いて参照の数を書く、ddrefs.c と ddshare.c の共通の部品。
  */
 #ifndef SAKE_GUEST_DDROOTS_H
 #define SAKE_GUEST_DDROOTS_H

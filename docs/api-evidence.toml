@@ -293,20 +293,20 @@ domain = "236 バイトの全ての値"
 [[check]]
 apis = ["ddraw!IDirect3DDevice7::GetDirect3D", "ddraw!IDirectDrawSurface7::GetPalette", "ddraw!IDirectDrawSurface::GetPalette", "ddraw!IDirectDrawSurface7::GetClipper", "ddraw!IDirectDrawSurface7::GetDDInterface", "ddraw!IDirectDrawSurface::GetClipper"]
 clauses = []
-kani = "ddraw_lending_adds_one_reference"
+kani = "ddraw_lending_then_dropping_keeps_the_count"
 domain = "渡したオブジェクトの参照の数"
 
 [[check]]
 apis = ["ddraw!IDirectDraw7::CreateSurface"]
 clauses = []
-kani = "ddraw_named_memory"
-domain = "面の性質の全ての 32 ビットの値からの場所の決め方"
+kani = "ddraw_mipmaps_end_at_one_pixel"
+domain = "全ての 32 ビットの辺での、ミップマップの段の数"
 
 [[check]]
 apis = ["ddraw!IDirectDraw7::CreateSurface"]
 clauses = []
-kani = "ddraw_surface_kind"
-domain = "種類の旗の全ての 32 ビットの値からの種類の決め方"
+kani = "ddraw_surface_plans_are_consistent"
+domain = "全ての版と、任意の旗・性質・大きさ・段と裏の面の数での、作る面の大きさ・場所・組"
 
 [[check]]
 apis = ["ddraw!IDirectDraw7::EnumDisplayModes", "ddraw!IDirectDraw4::EnumDisplayModes", "ddraw!IDirectDraw2::EnumDisplayModes", "ddraw!IDirectDraw::EnumDisplayModes"]
@@ -335,6 +335,18 @@ domain = "全ての性質と番号での、書き換えられる項目"
 [[check]]
 apis = ["ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
 clauses = []
+kani = "ddraw_blt_plan"
+domain = "任意の旗と DDBLTFX、転送元の有無と面のキーでの、写すか塗るかとキーの選び方"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_device_keys_match_one_color"
+domain = "色の全ての形式の組と全てのキーと画素での、表示装置の透ける画素"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
+clauses = []
 kani = "ddraw_overlaps_differ_only_when_they_share_pixels"
 domain = "全ての 32 ビットの矩形の組での、同じ面の中の転送の違い"
 
@@ -343,6 +355,18 @@ apis = ["ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
 clauses = []
 kani = "ddraw_scaled_pixels_stay_in_the_source"
 domain = "255 までの全ての大きさの組と番号での、拡大と縮小の転送元の番号"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_tints_keep_each_channel"
+domain = "色の全ての形式の組と全ての 32 ビットの画素での、表示装置の色の変換"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::Blt", "ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_ways_keep_the_pixel_size"
+domain = "形式・置き場所・矩形の性質の全ての組での、写し方の選び方"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface7::Blt"]
@@ -363,10 +387,16 @@ test = "sake::translated translated::the_ddclip_scenario_translated_matches_wind
 domain = "32 ビットのシステムメモリ面。無効な矩形、未設定のキー、両方のキーの旗と、無し・空・有効リスト付きクリッパの選択した組合せ。HRESULT・内外の代表画素、参照実行器と二つの Wasm 翻訳段を照合"
 
 [[check]]
+apis = ["ddraw!IDirectDrawSurface7::GetAttachedSurface"]
+clauses = []
+kani = "ddraw_attachments_hold_every_asked_bit"
+domain = "任意の性質の二つの組での照合"
+
+[[check]]
 apis = ["ddraw!IDirectDrawSurface7::GetCaps", "ddraw!IDirectDrawSurface::GetCaps", "ddraw!IDirectDrawSurface7::QueryInterface", "ddraw!IDirectDraw2::CreateSurface", "ddraw!IDirectDraw::CreateSurface"]
 clauses = []
-kani = "ddraw_faces_join"
-domain = "渡した面の版の全ての組と GetCaps の書く語の数"
+kani = "ddraw_versions_agree_on_their_records"
+domain = "面と描画の全ての版と、任意の記述の大きさでの、記述の形と GetCaps の書く語の数"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface7::GetDC", "ddraw!IDirectDrawSurface::GetDC"]
@@ -375,16 +405,22 @@ kani = "ddraw_standard_colors_keep_their_channels"
 domain = "色表の無い 8 ビットの面の DC に渡す色"
 
 [[check]]
-apis = ["ddraw!IDirectDrawSurface7::GetPixelFormat", "ddraw!IDirectDrawSurface::GetPixelFormat", "ddraw!IDirectDraw7::CreateSurface"]
+apis = ["ddraw!IDirectDrawSurface7::Lock", "ddraw!IDirectDrawSurface::Lock"]
 clauses = []
-kani = "ddraw_pixel_formats_round_trip"
-domain = "全ての形式と任意の DDPIXELFORMAT での、記述と形式の対応"
+kani = "ddraw_lock_flags"
+domain = "全ての 32 ビットの旗での、受ける旗"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface7::Lock", "ddraw!IDirectDrawSurface::Lock"]
 clauses = []
 kani = "ddraw_lock_rectangles"
 domain = "全ての 32 ビットの矩形と面の大きさでの、Lock の受ける矩形"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::SetColorKey", "ddraw!IDirectDrawSurface::SetColorKey"]
+clauses = []
+kani = "ddraw_color_key_flags"
+domain = "全ての 32 ビットの旗での答え"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface7::SetColorKey", "ddraw!IDirectDrawSurface::SetColorKey"]

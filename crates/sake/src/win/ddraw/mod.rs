@@ -75,7 +75,7 @@ pub(crate) enum Kind {
     Palette(Palette),
     /// IDirectDrawClipper。
     Clipper(Clipper),
-    /// IDirect3D の版ごとのインターフェイス。参照は自ら数えず、`owner` の参照として数える (guest/ddhold.golden)。DirectDraw の本体がある間は消えない。
+    /// IDirect3D の版ごとのインターフェイス。参照は自ら数えず、`owner` の参照として数える (guest/ddshare.golden)。DirectDraw の本体がある間は消えない。
     Direct3d {
         /// 初めに問い合わせた DirectDraw のインターフェイス。
         owner: u32,
@@ -128,7 +128,7 @@ impl Rasterizer {
     /// 装置が IDirect3D7 の持ち主の DirectDraw のインターフェイスに持つ参照の数。
     ///
     /// # 契約
-    /// - 後: ソフトウェアの装置は 6、HAL の装置は 7 @test(sake::guests ddhold::the_default_host_matches_windows)
+    /// - 後: ソフトウェアの装置は 6、HAL の装置は 7 @test(sake::guests ddshare::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
     #[flux_rs::spec(fn(Self) -> u32)]

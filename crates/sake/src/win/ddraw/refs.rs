@@ -1,7 +1,7 @@
 //! 参照の数と、版ごとのインターフェイスと、本体の終わり。
 //!
 //! 実機は、版ごとのインターフェイスの参照を別々に数え、どの版の参照も尽きたときに本体を消す (guest/ddrefs.golden・guest/ddfaces.golden)。
-//! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddhold.golden)。
+//! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddshare.golden)。
 
 use super::faces::{Direct3dVersion, DrawVersion, SurfaceVersion, TextureVersion};
 use super::{Backing, Chain, Clipper, Device, Kind, Object, Owner, Palette, Surface};
@@ -53,7 +53,7 @@ pub(super) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
 /// `this` の参照を数えるオブジェクト。IDirect3D は初めに問い合わせた DirectDraw が、テクスチャは面を作った版が数える。
 ///
 /// # 契約
-/// - 後: IDirect3D なら DirectDraw のインターフェイス、テクスチャなら面を作った版、ほかは `this` @test(sake::guests ddhold::the_default_host_matches_windows)
+/// - 後: IDirect3D なら DirectDraw のインターフェイス、テクスチャなら面を作った版、ほかは `this` @test(sake::guests ddshare::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ddraw, u32) -> u32)]
@@ -242,7 +242,7 @@ pub(super) fn retain(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32)
 ///
 /// # 契約
 /// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: 参照を `count` 増やし、増やした後の数を返す @test(sake::guests ddhold::the_default_host_matches_windows)
+/// - 後: 参照を `count` 増やし、増やした後の数を返す @test(sake::guests ddshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -342,7 +342,7 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
 ///
 /// # 契約
 /// - 拒む: オブジェクトが無ければ `End` (内部の不変条件の違反)。持っている数より多く手放すなら `End`
-/// - 後: `this` の参照が `count` 減り、残りの数を返す。本体のどの版の参照も尽きれば、[`destroy`] する。連鎖の裏の面は、尽きても先頭が消えるまで残る @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddhold::the_default_host_matches_windows)
+/// - 後: `this` の参照が `count` 減り、残りの数を返す。本体のどの版の参照も尽きれば、[`destroy`] する。連鎖の裏の面は、尽きても先頭が消えるまで残る @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 壊す途中で止まる
 ///
@@ -398,7 +398,7 @@ fn spent(ddraw: &Ddraw, core: u32) -> bool {
 ///
 /// # 契約
 /// - 拒む: DirectDraw のオブジェクトでなければ `End`。参照の数があふれれば `Limit(Objects)`
-/// - 後: `face` の参照が `refs` 増え、それを覚えた [`Owner`] @test(sake::guests ddhold::the_default_host_matches_windows)
+/// - 後: `face` の参照が `refs` 増え、それを覚えた [`Owner`] @test(sake::guests ddshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -443,12 +443,12 @@ pub(super) fn disown(ctx: &mut Ctx<'_, '_, Ddraw>, owner: Owner) -> Result<(), E
 
 /// DirectDraw `this` の本体の `version` の IDirect3D。まだ無ければ `this` を持ち主にして作る。参照は増やさない。
 ///
-/// 実機: 番地は本体ごとに一つで、参照はいつも、初めに作らせた DirectDraw のインターフェイスが数える (guest/ddhold.golden)。
+/// 実機: 番地は本体ごとに一つで、参照はいつも、初めに作らせた DirectDraw のインターフェイスが数える (guest/ddshare.golden)。
 /// DirectDrawCreateEx の本体のテクスチャの面も、作るときに作らせる (guest/ddowner.golden)。
 ///
 /// # 契約
 /// - 拒む: DirectDraw のインターフェイスでなければ `End`。区画が尽きれば `Limit`
-/// - 後: 本体の `version` の IDirect3D の番地 @test(sake::guests ddhold::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
+/// - 後: 本体の `version` の IDirect3D の番地。作ったなら最後のエラーは 0 @test(sake::guests ddshare::the_default_host_matches_windows) @test(sake::guests ddowner::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作る途中で止まる
 ///
@@ -461,6 +461,7 @@ pub(super) fn d3d_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u3
     let made = new_object(ctx, version.interface(), Kind::Direct3d { owner: this, version })?;
     set_refs(ctx.dll_mut(), made, 0);
     super::api::device_mut(ctx.dll_mut(), api, this)?.d3d.add(version, made);
+    ctx.set_last_error(crate::win::WinError::SUCCESS)?;
     Ok(made)
 }
 
@@ -545,7 +546,7 @@ fn destroy_children(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) 
 ///
 /// # 契約
 /// - 拒む: オブジェクトが無いか連鎖の輪が壊れていれば `End` (内部の不変条件の違反)。付けた物を手放せなければ `End`
-/// - 後: 本体とほかの版のインターフェイスと区画が無くなる。DirectDraw なら残る物も消え、面なら付けた物を手放し、連鎖の先頭なら裏の面も消え、画素のメモリは写しが残れば譲り、残らなければ返す。装置は描画先・テクスチャ・頂点バッファを手放す。作った DirectDraw の参照を手放す @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddhold::the_default_host_matches_windows)
+/// - 後: 本体とほかの版のインターフェイスと区画が無くなる。DirectDraw なら残る物も消え、面なら付けた物を手放し、連鎖の先頭なら裏の面も消え、画素のメモリは写しが残れば譲り、残らなければ返す。装置は描画先・テクスチャ・頂点バッファを手放す。作った DirectDraw の参照を手放す @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 付けた物やメモリを返す途中で止まる
 /// - 順序: 付けた物を外してから表から消し、メモリと区画を返し、最後に作った DirectDraw の参照を手放す

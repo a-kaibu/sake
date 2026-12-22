@@ -18,7 +18,7 @@ use crate::win::{Reply, state};
 ///
 /// # 契約
 /// - 拒む: 参照の装置と NULL の装置は E_NOINTERFACE、知らない GUID は E_INVALIDARG
-/// - 後: GUID の描く仕組み @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddhold::the_default_host_matches_windows)
+/// - 後: GUID の描く仕組み @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&[u8]) -> Result<Rasterizer, u32>)]
@@ -36,7 +36,7 @@ fn rasterizer_of(guid: &[u8]) -> Result<Rasterizer, u32> {
 /// 描画先 `target` と描く仕組みで装置を作れない理由。
 ///
 /// # 契約
-/// - 後: DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE、ビデオメモリに無い面の HAL・T&L HAL は DDERR_NO3D、作れれば `None` @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddhold::the_default_host_matches_windows)
+/// - 後: DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE、ビデオメモリに無い面の HAL・T&L HAL は DDERR_NO3D、作れれば `None` @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 状態を見るだけ
 #[flux_rs::spec(fn(&Surface, Rasterizer) -> Option<u32>)]
@@ -53,7 +53,7 @@ const fn unusable_target(target: &Surface, rasterizer: Rasterizer) -> Option<u32
 /// - 拒む: IDirect3D7 のオブジェクトでない、読めない GUID、描画先が DirectDraw の面でない、
 ///   書けない出力先なら `End`。IDirectDraw・2 から求めた IDirect3D7 と知らない GUID は E_INVALIDARG、参照の装置と NULL の装置は E_NOINTERFACE、
 ///   DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE、ビデオメモリに無い面の HAL・T&L HAL は DDERR_NO3D で、
-///   知らない GUID の他は出力先に NULL を書く @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddhold::the_default_host_matches_windows)
+///   知らない GUID の他は出力先に NULL を書く @test(sake::guests d3d7hal::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 /// - 後: 面を描画先に持ちレンダーステートを既定にした装置を参照の数 1 で作り、渡された版の面の参照を一つと、IDirect3D7 の持ち主の参照を
 ///   [`Rasterizer::holds`] だけ増やし、その番地を書いて DD_OK
 /// - 変える: ctx

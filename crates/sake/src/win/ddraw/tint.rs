@@ -11,8 +11,6 @@ struct Channel {
     shift: u32,
 }
 
-const NO_CHANNEL: Channel = Channel { bits: 0, shift: 0 };
-
 /// 赤・緑・青・α の場所。色表の番号は、灰色の明るさとして三つの色を兼ねる (実機: 表示装置は、付けた色表を読まない — guest/ddcross.golden)。
 ///
 /// # 契約

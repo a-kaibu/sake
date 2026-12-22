@@ -713,7 +713,7 @@ sake::ddraw ddraw::a_part_of_a_transfer_matches_the_whole
 sake::ddraw ddraw::fills_change_only_the_rectangle
 sake::ddraw ddraw::high_bits_are_cleared_only_in_the_rectangle
 sake::ddraw ddraw::overlaps_change_only_what_windows_changes
-sake::ddraw ddraw::pitches_round_rows_up_to_eight_bytes
+sake::ddraw ddraw::pitches_round_rows_up_to_the_alignment
 sake::ddraw ddraw::planes_address_each_pixel_once
 sake::ddraw ddraw::rectangles_follow_their_corners
 sake::ddraw ddraw::the_ddraw_scenario_matches_windows

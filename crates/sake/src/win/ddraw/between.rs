@@ -277,3 +277,27 @@ pub(super) const fn paints(side: &Side) -> Result<(), Refusal> {
         (Cloth::Loose | Cloth::Pair | Cloth::Planar | Cloth::Block, true) => Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer)),
     }
 }
+
+#[cfg(kani)]
+impl Side {
+    /// 任意の置き場所の、色の形式と、深度・明るさ・YUV・DXT の面。
+    ///
+    /// # 契約
+    /// - 後: [`Format::COLORS`] の全てと、色でない種類ごとの一つの、どれもありうる
+    pub(super) fn any() -> Side {
+        let which: usize = kani::any();
+        let plain = PixelFormat { size: 32, flags: DDPF_RGB, four_cc: 0, bits: 0, masks: [0; 4] };
+        let (flags, format) = match which {
+            0 => (DDPF_ZBUFFER, Format::Raw(Cell::Bits16)),
+            1 => (0x2, Format::Raw(Cell::Bits8)),
+            2 => (0x4, Format::Raw(Cell::Pair)),
+            3 => (0x4, Format::Raw(Cell::Planar)),
+            4 => (0x4, Format::Raw(Cell::Block8)),
+            _ => {
+                kani::assume(which - 5 < Format::COLORS.len());
+                (DDPF_RGB, Format::COLORS[which - 5])
+            }
+        };
+        Side { described: PixelFormat { flags, bits: if which == 1 { 8 } else { 0 }, ..plain }, format, video: kani::any(), texture: kani::any() }
+    }
+}

@@ -106,7 +106,7 @@ fn refuse(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, out: u32, result: u32
 ///
 /// # 契約
 /// - 拒む: DirectDraw か IDirect3D7 でない、DirectDrawCreate で作った DirectDraw への IDirect3D・2・3、読めない IID か書けない出力先なら `End`。区画が尽きれば `Limit`
-/// - 後: NULL の出力先は E_INVALIDARG。DirectDraw のどの版でも同じ本体の版ごとの番地を、DirectDrawCreateEx で作った DirectDraw なら IDirect3D7 も、参照を増やして書いて DD_OK。ほかは NULL を書いて E_NOINTERFACE @test(sake::guests ddfaces::the_default_host_matches_windows) @test(sake::guests ddhold::the_default_host_matches_windows)
+/// - 後: NULL の出力先は E_INVALIDARG。DirectDraw のどの版でも同じ本体の版ごとの番地を、DirectDrawCreateEx で作った DirectDraw なら IDirect3D7 も、参照を増やして書いて DD_OK。ほかは NULL を書いて E_NOINTERFACE @test(sake::guests ddfaces::the_default_host_matches_windows) @test(sake::guests ddshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やすか作った後で書けずに止まる
 /// - 順序: 参照を増やすか作ってから番地を書く

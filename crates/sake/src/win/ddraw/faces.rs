@@ -206,7 +206,7 @@ impl DrawVersion {
 }
 
 /// DirectDraw を作った関数。実機は、どちらで作ったかで Direct3D のインターフェイスと面のテクスチャのインターフェイスが違う
-/// (guest/ddhold.golden・guest/ddfaces.golden)。
+/// (guest/ddshare.golden・guest/ddfaces.golden)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Maker {
     /// DirectDrawCreate。Direct3D は IDirect3D・2・3 で、IDirect3D7 は無い。
@@ -248,7 +248,7 @@ impl Direct3dVersion {
     /// `maker` で作った DirectDraw が、IID `iid` で渡す版。
     ///
     /// # 契約
-    /// - 後: DirectDrawCreate の DirectDraw なら 1・2・3、DirectDrawCreateEx の DirectDraw なら 7 だけ。ほかは `None` @test(sake::guests ddhold::the_default_host_matches_windows)
+    /// - 後: DirectDrawCreate の DirectDraw なら 1・2・3、DirectDrawCreateEx の DirectDraw なら 7 だけ。ほかは `None` @test(sake::guests ddshare::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: IID はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&[u8; 16], Maker) -> Option<Direct3dVersion>)]
