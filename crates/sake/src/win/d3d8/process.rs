@@ -15,6 +15,10 @@ use crate::win::fixed3d::Layout;
 
 /// D3DPV_DONOTCOPYDATA。
 const BARE: u32 = 1;
+/// 頂点の後ろへはみ出しうるバイト数 (八つの段の四つずつの座標)。
+const SPILL: u32 = 128;
+/// 頂点に無い組を読む段の読むバイト数。
+const STRAY: u32 = 8;
 
 /// 頂点のバイト `bytes` の語。
 ///
@@ -31,7 +35,7 @@ fn words(bytes: &[u8]) -> Vec<u32> {
 ///
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、頂点シェーダー、測っていない頂点の形か状態、流れか行き先のバッファの外の頂点なら `End`
-/// - 後: 流れ 0 の `from` 番からの `count` 個を変換して、`into` の `to` 番から書いて D3D_OK。行き先が変換した位置を持たないか、元の座標の組を持てなければ何も書かずに INVALIDCALL @test(sake::guests d3d8process::the_default_host_matches_windows)
+/// - 後: 流れ 0 の `from` 番からの `count` 個を変換して、`into` の `to` 番から書いて D3D_OK。行き先が変換した位置を持たないか、書く座標が収まらないか、混ぜる重みが足りなければ何も書かずに INVALIDCALL。行き先の頂点に収まらない値は、バッファの中なら後ろへはみ出す @test(sake::guests d3d8process::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -50,10 +54,10 @@ pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, cou
     let (Some(layout), Some(wanted)) = (Layout::of(shader), Layout::of(buffer.form)) else {
         return Err(outside());
     };
-    if !wanted.takes(layout) {
+    let made = process(&device.state, layout).ok_or(unsupported(API, D3d8Case::DrawState))?;
+    if !made.fits(wanted) {
         return Ok(Reply::Return(INVALIDCALL));
     }
-    let made = process(&device.state, layout).ok_or(unsupported(API, D3d8Case::DrawState))?;
     let source = stream(ctx.dll(), API, this)?;
     // 並びの中の `count` 個の頂点の、先頭からのバイトの位置と長さ。
     let span = |first: u32, stride: u32, size: u32, length: u32| {
@@ -61,16 +65,20 @@ pub(super) fn process_vertices(ctx: &mut Ctx<'_, '_, D3d8>, (this, from, to, cou
         let len = count.checked_sub(1).map_or(Some(0), |more| more.checked_mul(stride)?.checked_add(size))?;
         (skip.checked_add(len)? <= length).then_some((skip, len))
     };
-    let (skip, len) = span(from, source.stride, layout.bytes(), source.length.unwrap_or(u32::MAX)).ok_or_else(outside)?;
-    let vertices = read(ctx, API, source.base.wrapping_add(skip), len)?;
+    let given = source.length.unwrap_or(u32::MAX);
+    let (skip, len) = span(from, source.stride, layout.bytes(), given).ok_or_else(outside)?;
+    // 頂点に無い組を読む段は、最後の頂点の後ろの語も読む。
+    let more = if source.length.is_some() { given.saturating_sub(skip.saturating_add(len)).min(STRAY) } else { 0 };
+    let bytes = read(ctx, API, source.base.wrapping_add(skip), len.saturating_add(more))?;
     let (skip, len) = span(to, wanted.bytes(), wanted.bytes(), length).ok_or_else(outside)?;
     let place = base.wrapping_add(skip);
-    let mut out = words(&read(ctx, API, place, len)?);
-    let starts = (0..).map(|index: usize| index.saturating_mul(host_len(source.stride)));
-    for (start, room) in starts.zip(out.chunks_mut(host_len(wanted.bytes() / 4))) {
-        let vertex = vertices.get(start..).and_then(|rest| rest.get(..host_len(layout.bytes()))).ok_or_else(outside)?;
-        made.write(&words(vertex), wanted, flags & BARE != 0, room).ok_or_else(outside)?;
-    }
+    // 行き先の組に収まらない座標は、最後の頂点の後ろへもはみ出す。
+    let more = length.saturating_sub(skip.saturating_add(len)).min(SPILL);
+    let mut out = words(&read(ctx, API, place, len.saturating_add(more))?);
+    let one = host_len(layout.bytes().saturating_add(STRAY));
+    let starts = (0..host_len(count)).map(|index: usize| index.saturating_mul(host_len(source.stride)));
+    let vertices = starts.map(|start| bytes.get(start..).map(|rest| words(rest.get(..one).unwrap_or(rest)))).collect::<Option<Vec<_>>>().ok_or_else(outside)?;
+    made.write(&vertices, wanted, flags & BARE != 0, &mut out).ok_or_else(outside)?;
     let bytes: Vec<u8> = out.into_iter().flat_map(u32::to_le_bytes).collect();
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(place), &bytes).or_unsupported(API, D3d8Case::UnwritableOut)?;
     Ok(Reply::Return(D3D_OK))

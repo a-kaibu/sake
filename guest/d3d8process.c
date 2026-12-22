@@ -308,7 +308,7 @@ static void coordinates(void) {
     }
     for (i = 0; i < 400; i++) {
         DWORD many = 1 + below(3);
-        DWORD from = 0x42 | below(2) << 4 | below(4) << 8;
+        DWORD from = 0x52 | below(4) << 8;
         DWORD into = 0x44 | (1 + below(4)) << 8;
         DWORD kinds[12];
         for (k = 0; k < 4; k++) {

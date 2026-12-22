@@ -4,6 +4,7 @@
 //! 角の余弦の割合を D3DLIGHT8 の Falloff 乗する)、D3D8.LIGHT.VIEW (LOCALVIEWER でなければ見る向きは奥から手前)。
 
 use super::color::{Rgba, byte, color, share};
+use super::length::{dot, unit};
 use super::texgen::{Matrix, Seen, through};
 
 /// 光の形ごとの値。
@@ -54,29 +55,6 @@ pub(in crate::win) struct Lighting {
     pub(in crate::win) ambient: u32,
     /// 反射を求めるか (D3DRS_SPECULARENABLE)。
     pub(in crate::win) shines: bool,
-}
-
-/// 二つの向きの内積。
-///
-/// # 契約
-/// - 後: 初めの成分から順に足した単精度の和 @test(sake::guests d3d8light::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも
-#[flux_rs::spec(fn([f32; _], [f32; _]) -> f32)]
-fn dot([ax, ay, az]: [f32; 3], [bx, by, bz]: [f32; 3]) -> f32 {
-    ax * bx + ay * by + az * bz
-}
-
-/// 長さを 1 にした向き。
-///
-/// # 契約
-/// - 後: 長さ 0 なら 0 のまま @test(sake::guests d3d8light::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 値はどの値でも
-#[flux_rs::spec(fn([f32; _]) -> [f32; _])]
-fn unit(way: [f32; 3]) -> [f32; 3] {
-    let length = dot(way, way).sqrt();
-    if length == 0.0 { way } else { way.map(|value| value / length) }
 }
 
 /// 二つの色の、段ごとの `join`。
@@ -131,7 +109,7 @@ impl Light {
             let [x, y, z, _] = through([x, y, z, w], view);
             [x, y, z]
         };
-        Some(Light { colors: [[dr, dg, db, da], [sr, sg, sb, sa], [ar, ag, ab, aa]], place: seen([x, y, z], 1.0), way: unit(seen([wx, wy, wz], 0.0)), reach })
+        Some(Light { colors: [[dr, dg, db, da], [sr, sg, sb, sa], [ar, ag, ab, aa]], place: seen([x, y, z], 1.0), way: unit(seen([wx, wy, wz], 0.0)).0, reach })
     }
 
     /// カメラの空間の位置 `place` から見た、光への向きと強さ。
@@ -150,12 +128,10 @@ impl Light {
             Reach::Spot(near, cone) => (near, Some(cone)),
         };
         let [x, y, z] = self.place;
-        let way = [x - px, y - py, z - pz];
-        let far = dot(way, way).sqrt();
+        let (way, far) = unit([x - px, y - py, z - pz]);
         if far > range {
             return None;
         }
-        let way = way.map(|value| value / far);
         let strength = 1.0 / (still + linear * far + square * far * far);
         let Some([inner, outer, falloff]) = cone else { return Some((way, strength)) };
         let angle = dot(way, back);
@@ -184,7 +160,7 @@ impl Lighting {
             Source::Specular => own.1,
         });
         let [x, y, z, _] = seen.place;
-        let eye = if seen.local { unit([-x, -y, -z]) } else { [0.0, 0.0, -1.0] };
+        let eye = if seen.local { unit([-x, -y, -z]).0 } else { [0.0, 0.0, -1.0] };
         let mut made = each(emissive, each(ambient, color(self.ambient), |a, b| a * b), |a, b| a + b);
         let mut shine = [0.0; 4];
         for light in &self.lights {
@@ -198,7 +174,7 @@ impl Lighting {
             }
             made = add(made, own, diffuse, strength * facing);
             let ([wx, wy, wz], [ex, ey, ez]) = (way, eye);
-            let gloss = dot(seen.normal, unit([wx + ex, wy + ey, wz + ez]));
+            let gloss = dot(seen.normal, unit([wx + ex, wy + ey, wz + ez]).0);
             if gloss > 0.0 {
                 shine = add(shine, gleam, specular, strength * libm::powf(gloss.min(1.0), self.power));
             }

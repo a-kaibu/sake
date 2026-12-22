@@ -6,7 +6,8 @@ use super::clip::{DEPTHS, Side};
 use super::color::{byte, share};
 use super::light::Lighting;
 use super::pixel::FogMode;
-use super::texgen::{Matrix, product, solved, through, turned};
+use super::length::unit;
+use super::texgen::{Matrix, product, solved, through, turned, undone};
 
 /// 変換する頂点の空間。
 #[derive(Clone, Debug, PartialEq)]
@@ -62,11 +63,22 @@ impl Haze {
     }
 }
 
+/// 一つの WORLD の変換。
+#[derive(Clone, Debug)]
+struct Frame {
+    /// WORLD・VIEW の積。
+    seen: Matrix,
+    /// `seen` の逆行列。
+    back: Matrix,
+    /// WORLD・VIEW・PROJECTION の積。
+    clip: Matrix,
+}
+
 /// 行列ごとの変換を先に済ませた空間。
 #[derive(Clone, Debug)]
 pub(super) struct Frames {
-    /// WORLD ごとの、WORLD・VIEW の積と、WORLD・VIEW・PROJECTION の積。
-    whole: Vec<(Matrix, Matrix)>,
+    /// WORLD ごとの変換。
+    whole: Vec<Frame>,
 }
 
 impl Space {
@@ -88,7 +100,7 @@ impl Space {
     pub(super) fn frames(&self) -> Frames {
         let whole = self.worlds.iter().map(|world| {
             let seen = product(world, &self.view);
-            (seen, product(&seen, &self.projection))
+            Frame { seen, back: undone(&seen), clip: product(&seen, &self.projection) }
         });
         Frames { whole: whole.collect() }
     }
@@ -133,18 +145,16 @@ impl Space {
     #[flux_rs::spec(fn(&Self, &Frames, [f32; _], &[u32], Option<[f32; _]>) -> Seat)]
     pub(super) fn seat(&self, frames: &Frames, [x, y, z]: [f32; 3], weights: &[u32], normal: Option<[f32; 3]>) -> Seat {
         let mut made = Seat { camera: [0.0; 4], clip: [0.0; 4], normal: [0.0; 3] };
-        for (weight, (world, (_, whole))) in self.shares(weights).zip(self.worlds.iter().zip(&frames.whole)) {
+        for (weight, frame) in self.shares(weights).zip(&frames.whole) {
             let add = |sums: &mut [f32], values: &[f32]| sums.iter_mut().zip(values).for_each(|(sum, value)| *sum += weight * value);
-            add(&mut made.camera, &through(through([x, y, z, 1.0], world), &self.view));
-            add(&mut made.clip, &through([x, y, z, 1.0], whole));
+            add(&mut made.camera, &through([x, y, z, 1.0], &frame.seen));
+            add(&mut made.clip, &through([x, y, z, 1.0], &frame.clip));
             if let Some(normal) = normal {
-                add(&mut made.normal, &turned(normal, (world, &self.view), false));
+                add(&mut made.normal, &turned(normal, &frame.back));
             }
         }
         if self.unit && normal.is_some() {
-            let [x, y, z] = made.normal;
-            let length = (x * x + y * y + z * z).sqrt();
-            made.normal = made.normal.map(|value| value / length);
+            made.normal = unit(made.normal).0;
         }
         made
     }

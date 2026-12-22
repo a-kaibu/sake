@@ -4,7 +4,7 @@
 //! 絵は一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える。
 
 use super::adapter::DISPLAY_MODE;
-use super::image::{Spot, load, store};
+use super::image::{POOL_DEFAULT, Spot, load, store};
 use super::needs::{current_cursor, destroy_cursor, insert_cursor, point_at, screen, select_cursor};
 use super::{D3D_OK, D3d8, INVALIDCALL};
 use crate::end::End;
@@ -125,7 +125,7 @@ pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, show): (u32, u32))
 ///
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、面でない、書けない画素なら `End`
-/// - 後: `surface` の左上に、画面の全体をアルファ 0xFF で写して D3D_OK (外の画素は変わらない)。面が NULL か、A8R8G8B8 でないか、画面より小さければ INVALIDCALL @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 後: `surface` の左上に、画面の全体をアルファ 0xFF で写して D3D_OK (外の画素は変わらない)。面が NULL か、D3DPOOL_DEFAULT か、A8R8G8B8 でないか、画面より小さければ INVALIDCALL @test(sake::guests d3d8cursor::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 画素を書く途中で止まる
 ///
@@ -139,7 +139,7 @@ pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (u3
     }
     let shape = ctx.dll().image(API, surface)?.shape;
     let [width, height, ..] = DISPLAY_MODE;
-    if shape.format != A8R8G8B8 || shape.width < width || shape.height < height {
+    if shape.pool == POOL_DEFAULT || shape.format != A8R8G8B8 || shape.width < width || shape.height < height {
         return Ok(Reply::Return(INVALIDCALL));
     }
     let shown = screen(ctx, (width, height));

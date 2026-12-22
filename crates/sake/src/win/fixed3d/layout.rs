@@ -96,7 +96,7 @@ impl Layout {
     ///
     /// 篩型で絞らない: 番号はどの値でも (桁を取り出すだけ)
     #[flux_rs::spec(fn(Self, u32) -> u32)]
-    const fn count(self, set: u32) -> u32 {
+    pub(super) const fn count(self, set: u32) -> u32 {
         match self.counts.wrapping_shr(set.wrapping_mul(2)) & 3 {
             0 => 2,
             1 => 3,
@@ -150,46 +150,66 @@ impl Layout {
     }
 }
 
+/// 書く頂点の中の、語の番号。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Places {
+    /// 点の大きさ。
+    pub(super) size: usize,
+    /// 色。
+    pub(super) diffuse: usize,
+    /// 反射の色。
+    pub(super) specular: usize,
+    /// 初めの座標の組。
+    pub(super) sets: usize,
+}
+
 impl Layout {
     /// `source` の頂点を変換して書く先にできるか。
     ///
     /// # 契約
-    /// - 後: 変換した位置で、座標の組が `source` の数より少なくなく、組ごとの数の印の桁を全て持てば真 @test(sake::guests d3d8process::the_default_host_matches_windows) @kani(fixed3d_layouts)
+    /// - 後: 座標の組が `source` の数より少なくなく、組ごとの数の印の桁 (組の無い番号のものも) を全て持てば真 @test(sake::guests d3d8process::the_default_host_matches_windows) @kani(fixed3d_layouts)
     #[flux_rs::spec(fn(Self, Self) -> bool)]
-    pub(in crate::win) fn takes(self, source: Self) -> bool {
-        let digits = |sets: u32| (0..sets).fold(0u32, |mask, set| mask | 3u32.wrapping_shl(set.wrapping_mul(2)));
-        let asked = source.counts & digits(source.sets);
-        self.placed && self.sets >= source.sets && self.counts & asked == asked
+    pub(super) const fn takes(self, source: Self) -> bool {
+        self.sets >= source.sets && self.counts & source.counts == source.counts
     }
 
-    /// 値 `raw` を、この形の頂点の語 `words` へ書く。
+    /// 座標の組 `set` に、`count` 語を書けるか。
     ///
     /// # 契約
-    /// - 後: `raw` に在る値だけを、この形の所へ書く。この形に無い値は書かない @test(sake::guests d3d8process::the_default_host_matches_windows)
-    /// - 変える: words
+    /// - 後: 組の数の印が、`count` の印の桁を全て持てば真 @test(sake::guests d3d8process::the_default_host_matches_windows) @kani(fixed3d_layouts)
     ///
-    /// 篩型で絞らない: 語はどの値でも (足りない所へは書かない)
-    #[flux_rs::spec(fn(Self, &Raw, &mut [u32]))]
-    pub(super) fn put(self, raw: &Raw<'_>, words: &mut [u32]) {
-        let mut at = 0usize;
-        let mut write = |has: bool, count: u32, values: &[u32]| {
-            if has {
-                for (place, value) in words.iter_mut().skip(at).zip(values) {
-                    *place = *value;
-                }
-                at = at.saturating_add(host_len(count));
-            }
+    /// 篩型で絞らない: 番号と数はどの値でも (桁を比べるだけ)
+    #[flux_rs::spec(fn(Self, u32, u32) -> bool)]
+    pub(super) const fn holds(self, set: u32, count: u32) -> bool {
+        let asked = match count {
+            1 => 3,
+            3 => 1,
+            4 => 2,
+            _ => 0,
         };
-        write(true, 3, &raw.place);
-        write(self.placed, 1, raw.rhw.as_slice());
-        write(true, self.weights, raw.weights);
-        write(self.normal, 3, raw.normal.as_ref().map_or(&[], |normal| normal.as_slice()));
-        for (has, value) in [(self.size, raw.size), (self.diffuse, raw.diffuse), (self.specular, raw.specular)] {
-            write(has, 1, value.as_slice());
-        }
-        for (set, values) in (0..self.sets).zip(&raw.sets) {
-            write(true, self.count(set), values);
-        }
+        self.counts.wrapping_shr(set.wrapping_mul(2)) & asked == asked
+    }
+
+    /// 値の語の番号。形に無い値は、在れば置かれる所。
+    ///
+    /// # 契約
+    /// - 後: 前にある値の語の数の和 @test(sake::guests d3d8process::the_default_host_matches_windows) @kani(fixed3d_layouts)
+    #[flux_rs::spec(fn(Self) -> Places)]
+    pub(super) fn places(self) -> Places {
+        let after = |at: usize, has: bool| at.saturating_add(usize::from(has));
+        let size = host_len(if self.placed { 4 } else { 3u32.saturating_add(self.weights) }).saturating_add(if self.normal { 3 } else { 0 });
+        let diffuse = after(size, self.size);
+        let specular = after(diffuse, self.diffuse);
+        Places { size, diffuse, specular, sets: after(specular, self.specular) }
+    }
+
+    /// 持つ値: 点の大きさ、色、反射の色。
+    ///
+    /// # 契約
+    /// - 後: 形の印 @kani(fixed3d_layouts)
+    #[flux_rs::spec(fn(Self) -> (bool, bool, bool))]
+    pub(super) const fn holdings(self) -> (bool, bool, bool) {
+        (self.size, self.diffuse, self.specular)
     }
 }
 

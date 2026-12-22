@@ -1,7 +1,7 @@
 //! 小さい段 (ミップ) の選び方。
 //!
-//! 節: D3D8.TEX.LOD (足跡の長い方の長さの底 2 の対数に D3DTSS_MIPMAPLODBIAS を足し、D3DTSS_MAXMIPLEVEL と一番小さい段で止めた位置。
-//! 位置が 0 以下なら MAGFILTER、他は MINFILTER で読む)、D3D8.TEX.MIPS (位置を 1/32 へ丸め、段の間の割合が 4/32 より小さければ前の段だけ、
+//! 節: D3D8.TEX.LOD (単精度で、足跡の長い方の長さの底 2 の対数に D3DTSS_MIPMAPLODBIAS を足し、D3DTSS_MAXMIPLEVEL と一番小さい段で止めた位置。
+//! 位置が 0 以下なら MAGFILTER、他は MINFILTER で読む)、D3D8.TEX.MIPS (位置を 1/32 へ丸め (半分は小さい方)、段の間の割合が 4/32 より小さければ前の段だけ、
 //! 28/32 より大きければ次の段だけを読む)。
 
 use super::texture::Filter;
@@ -44,7 +44,7 @@ impl Mips {
     /// 篩型で絞らない: 長さはどの値でも (段の端で止まる)
     #[flux_rs::spec(fn(Self, f32, usize) -> Seat)]
     pub(super) fn seat(self, length: f32, last: usize) -> Seat {
-        self.settled(libm::log2(f64::from(length)) + f64::from(self.bias), last)
+        self.settled(libm::log2f(length) + self.bias, last)
     }
 
     /// 段の間の位置 `place` の画素の読む段。
@@ -53,11 +53,12 @@ impl Mips {
     /// - 後: 端で止めた位置の段 @kani(fixed3d_seats)
     ///
     /// 篩型で絞らない: 位置はどの値でも (段の端で止まる)
-    #[flux_rs::spec(fn(Self, f64, usize) -> Seat)]
-    pub(super) fn settled(self, place: f64, last: usize) -> Seat {
+    #[flux_rs::spec(fn(Self, f32, usize) -> Seat)]
+    pub(super) fn settled(self, place: f32, last: usize) -> Seat {
         let deepest = u8::try_from(last).unwrap_or(u8::MAX);
-        let place = place.max(f64::from(self.least)).min(f64::from(deepest));
-        let steps = floor_i32(place * f64::from(PARTS) + 0.5).unsigned_abs();
+        let place = place.max(f32::from(self.least)).min(f32::from(deepest));
+        // 半分は小さい方へ丸める。
+        let steps = floor_i32(0.5 - f64::from(place) * f64::from(PARTS)).unsigned_abs();
         let (whole, part) = (steps / PARTS, steps % PARTS);
         let (up, part) = match (self.blends, part) {
             (true, 0..4) | (false, 0..16) => (0, 0),

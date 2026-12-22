@@ -15,6 +15,7 @@ mod cover;
 mod draw;
 mod format;
 mod layout;
+mod length;
 mod light;
 mod line;
 mod mip;

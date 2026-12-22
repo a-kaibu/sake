@@ -128,6 +128,19 @@ fn sampled<'a>(state: &State, stage: u32, held: &'a Held, colors: &'a [[u8; 4]])
     })
 }
 
+/// 段 `stage` の座標の作り方。
+///
+/// # 契約
+/// - 拒む: 画素を測っていない作り方なら `None`
+/// - 後: 状態の作り方 @test(sake::guests d3d8scene::the_default_host_matches_windows) @test(sake::guests d3d8process::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 段の番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&State, u32) -> Option<Coordinates>)]
+fn coordinates(state: &State, stage: u32) -> Option<Coordinates> {
+    let word = |index: u32| state.word(Key::Stage(stage, index), 0);
+    Coordinates::of(word(11), word(24), matrix(state, TEXTURE0.saturating_add(stage)))
+}
+
 /// 段 `stage`。使わない段は、働かない段。
 ///
 /// # 契約
@@ -145,8 +158,7 @@ fn stage<'a>(state: &State, stage: u32, texture: Option<Texture<'a>>) -> Option<
     }
     let bump = [7, 8, 9, 10].map(|index| real(state, key(index), 0));
     let luminance = [22, 23].map(|index| real(state, key(index), 0));
-    let coordinates = Coordinates::of(word(11), word(24), matrix(state, TEXTURE0.saturating_add(stage)))?;
-    Stage::new((word(1), [word(26), word(2), word(3)]), (word(4), [word(27), word(5), word(6)]), texture, coordinates, (bump, luminance))
+    Stage::new((word(1), [word(26), word(2), word(3)]), (word(4), [word(27), word(5), word(6)]), texture, coordinates(state, stage)?, (bump, luminance))
 }
 
 /// 段 `stage` の座標の巻く向きの印。
@@ -343,5 +355,6 @@ pub(super) fn pipeline<'a>(d3d: &'a D3d8, api: &'static str, device: &Device, la
 #[flux_rs::spec(fn(&State, Layout) -> Option<Process>)]
 pub(super) fn process(state: &State, layout: Layout) -> Option<Process> {
     let word = |index: u32| state.word(Key::Render(index), 0);
-    Some(Process::new(layout, space(state, layout)?, view(state)?, word(136) != 0, word(154)))
+    let stages = (0..stages_on(state)).map(|stage| coordinates(state, stage)).collect::<Option<Vec<_>>>()?;
+    Some(Process::new(layout, (space(state, layout)?, &stages), view(state)?, word(136) != 0, word(154)))
 }
