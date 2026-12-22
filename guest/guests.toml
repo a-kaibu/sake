@@ -5177,6 +5177,11 @@ about = "X3DAudio と XAudio2 の DLL (x3daudio1_7・xaudio2_8・xaudio2_9) を�
 golden = true
 
 [[guest]]
+name = "loadfwd"
+about = "全ての export が回送の xaudio2_8 から名前を引き当てたときに読み込まれる DLL と最後のエラーのゲスト (`guest/loadfwd.c`)。"
+golden = true
+
+[[guest]]
 name = "x3dplace"
 about = "X3DAudio (x3daudio1_7・xaudio2_9) のハンドルと、話者の配置ごとの音の振り分けを確かめるゲスト (`guest/x3dplace.c`)。"
 golden = true

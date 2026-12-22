@@ -1,1 +1,11 @@
+after x3daudio1_7.dll= 36b7 400004d2 36b7 36b7 36b7 36b7 4d2 4d2 4d2 36b7 4d2 4d2 4d2 36b7 4d2 36b7 4d2 36b7 4d2 36b7 36b7 36b7 36b7
+before x3daudio1_7.dll= 400004d2 4d2 0 4d2 2 7e 0 0 0 400004d2 400004d2 7e cb 0 4d2 7e 4d2 400004d2 4d2 0 4d2 2
+after xaudio2_8.dll= 4d2 4d2 400004d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2 4d2
+before xaudio2_8.dll= 36b7 400004d2 0 4d2 2 7e 0 0 0 36b7 36b7 7e cb 0 0 7e 0 36b7 4d2 0 0 2
+after xaudio2_9.dll= 0 0 0 400004d2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+before xaudio2_9.dll= 36b7 4d2 400004d2 4d2 400004d2 7e 0 0 0 36b7 36b7 7e cb 0 400004d2 7e 4d2 36b7 4d2 0 4d2 4d2
+modules none= psapi.dll count 5
+modules x3daudio1_7.dll= gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll psapi.dll ucrtbase.dll user32.dll win32u.dll x3daudio1_7.dll count e
+modules xaudio2_8.dll= psapi.dll xaudio2_8.dll count 6
+modules xaudio2_9.dll= avrt.dll combase.dll mmdevapi.dll msvcp_win.dll psapi.dll rpcrt4.dll sechost.dll shcore.dll ucrtbase.dll xaudio2_9.dll count e
 loadaudio: end

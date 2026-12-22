@@ -24,7 +24,11 @@
   取り出す (scripts/ci/redist.ps1)。
 - 手順は同じで、途中の値を丸める所が違う。x3daudio1_7.dll は x87 の 80 ビットで、xaudio2_9.dll は SSE2 の単精度と倍精度で計算するので、
   答えの最後の桁が違うことがある。
-- LoadLibrary の後の最後のエラーは、x3daudio1_7.dll が 0x36B7 (ERROR_SXS_KEY_NOT_FOUND)、xaudio2_8.dll と xaudio2_9.dll は前の値のまま。
+- LoadLibrary の後の最後のエラーは、x3daudio1_7.dll が user32 の無いプロセスで 0x36B7 (ERROR_SXS_KEY_NOT_FOUND)、在れば前の値のまま。xaudio2_8.dll は前の値のまま、
+  xaudio2_9.dll はいつも 0。xaudio2_8.dll は他の DLL を一緒に読み込まない (guest/loadaudio.golden、CI の Windows、2026-12-22)。
+- xaudio2_8.dll の export は全て xaudio2_9.dll への回送。在る名前を最初に引き当てたときに xaudio2_9.dll とその import の DLL が読み込まれて最後のエラーが 0 になる
+  (先に読み込まれていれば前の値のまま。無い名前は読み込まない)。xaudio2_8.dll が読み込まれている間は xaudio2_9.dll を放しても残り、xaudio2_8.dll を全て放すと
+  一緒に消えて最後のエラーが 0 になる。読み込み直すと、また最初の名前で読み込まれる (guest/loadfwd.golden、CI の Windows、2026-12-22)。
 
 ## 数の誤りの旗と三角関数 (guest/x3dscene.golden の raised・delay)
 

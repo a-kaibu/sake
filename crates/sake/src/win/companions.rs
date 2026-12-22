@@ -140,8 +140,8 @@ static CLOSURES: [(&str, &[&str]); 77] = [
     ("wsock32", &["msvcrt", "rpcrt4", "ucrtbase", "ws2_32"]),
     ("wtsapi32", &["combase", "crypt32", "msvcrt", "rpcrt4", "sspicli", "ucrtbase"]),
     ("x3daudio1_7", &["gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "ucrtbase", "user32", "win32u"]),
-    ("xaudio2_8", &["avrt", "cfgmgr32", "combase", "devobj", "mmdevapi", "msvcp_win", "rpcrt4", "sechost", "ucrtbase", "xaudio2_9"]),
-    ("xaudio2_9", &["avrt", "cfgmgr32", "combase", "devobj", "mmdevapi", "msvcp_win", "rpcrt4", "sechost", "ucrtbase"]),
+    ("xaudio2_8", &[]),
+    ("xaudio2_9", &["avrt", "combase", "mmdevapi", "msvcp_win", "rpcrt4", "sechost", "shcore", "ucrtbase"]),
     ("xinput1_3", &["advapi32", "msvcrt", "rpcrt4", "sechost", "setupapi"]),
     ("xinput1_4", &["cfgmgr32", "combase", "devobj", "gdi32", "gdi32full", "imm32", "msvcp_win", "msvcrt", "rpcrt4", "ucrtbase", "user32", "win32u"]),
     ("xinput9_1_0", &["msvcrt"]),
@@ -451,7 +451,7 @@ impl Windows {
         Ok(present)
     }
 
-    /// DLL `stem` が、読み込んだ表の DLL か動作と一緒に読み込まれているか。
+    /// DLL `stem` が、読み込んだ表の DLL か、それか動作と一緒に読み込まれているか。
     ///
     /// # 契約
     /// - 後: 測った集まりのどれかに `stem` があれば真 @test(sake::guests procmods::the_default_host_matches_windows)
@@ -463,7 +463,7 @@ impl Windows {
             }
         }
         for loaded in self.kernel32.loaded_stems() {
-            if closure(loaded).is_some_and(|loads| loads.contains(&stem)) {
+            if loaded == stem || closure(loaded).is_some_and(|loads| loads.contains(&stem)) {
                 return true;
             }
         }
