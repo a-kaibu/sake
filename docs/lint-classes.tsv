@@ -30,6 +30,7 @@ crt-ledger	意味
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める
 deadlines-caught-up	番人	Timekeeper の権利の型。規則は Runtime::advance の外で時刻を進めることを止める
+disk-changes-noted	意味	
 dll-layout	意味	
 doc-paths	体裁	文書の道の古さ (誤りではなく文書の手入れ)
 dup	方針	DRY (こた 2026-11-21)
@@ -70,6 +71,7 @@ measured-tables	意味
 merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルを置かない
 meter-frames	意味	
 miss-keeps-links	意味	
+mmx-in-tier	意味	
 mutants-ledger	方針	変異試験
 nested-locks	意味	
 nls-table	意味	
@@ -107,6 +109,7 @@ ssa-validated	意味
 surface-caps	番人	ddraw の Surface::caps と memory.rs の Memory・Shape。規則は面の性質を数で書くことを止める
 teb-offsets	意味	
 test-budget	方針	試験の上限
+test-build-once	方針	CI を短くする (こた 2026-12-21)。試験のビルドで同じ仕事を繰り返さない
 testfloat-covers	意味	
 then-snapshots	番人	ddraw::query::Listed (呼び返しの前に並べた面へは live で照らし直してからだけ届く)
 top-family	意味	

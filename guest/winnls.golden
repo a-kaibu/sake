@@ -1,0 +1,25 @@
+winnls: start
+screen=0x00000001
+first.null.off=0x00000000 error=0x00000078
+first.null.on=0x00000000 error=0x00000078
+focused=0x00000001
+window.off=0x00000000 error=0x00000078
+window.off.again=0x00000000 error=0x00000078
+window.on=0x00000000 error=0x00000078
+window.on.again=0x00000000 error=0x00000078
+window.off.later=0x00000000 error=0x00000078
+null.off=0x00000000 error=0x00000078
+null.on=0x00000000 error=0x00000078
+null.on.again=0x00000000 error=0x00000078
+window.off.last=0x00000000 error=0x00000078
+destroy.call
+  proc msg=0x00000281 error=0x00000000 wparam=0x00000000 lparam=0xc000000f
+  ret msg=0x00000281 result=0x00000000 error=0x00000000
+show.call
+  proc msg=0x00000281 error=0x00000000 wparam=0x00000001 lparam=0xc000000f
+  ret msg=0x00000281 result=0x00000000 error=0x00000000
+  proc msg=0x00000007 wparam=0x00000000 lparam=0x00000000
+  ret msg=0x00000007 result=0x00000000
+next.off=0x00000000 error=0x00000078
+next.on=0x00000000 error=0x00000078
+winnls: end

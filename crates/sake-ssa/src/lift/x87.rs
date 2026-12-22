@@ -12,7 +12,7 @@ use sake_cpu::inst::MemRef;
 use sake_cpu::{Flags, Reg, RegRef, Width};
 
 use super::Exec;
-use crate::ir::{Bin, Effect, Lifted, Span, X87Step};
+use crate::ir::{Bin, Effect, Lifted, Span, Unit, Value, X87Step};
 
 /// メモリの相手の大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -175,6 +175,19 @@ const fn write_of(op: X87) -> Option<MemRef> {
 }
 
 impl Exec<'_> {
+    /// 番地 `addr` の 8 バイトを一つのアクセスで読んだ二つの 32 ビットの欄 (下位から)。
+    ///
+    /// # 契約
+    /// - 後: 8 バイトの広い読み出しと、欄 0・1 の読み出しの作用を足し、その二つの値 @test(x87_blocks_match_the_reference)
+    /// - 変える: self.b
+    ///
+    /// 篩型で絞らない: 値の番号はブロックごとの関係で、一つの値の篩型には書けない
+    #[flux_rs::spec(fn(&mut Self, Value) -> [Value; 2])]
+    pub(super) fn quad(&mut self, addr: Value) -> [Value; 2] {
+        let of = self.b.effect(Effect::LoadWide { addr, span: Span::Eight });
+        [self.b.yielding(Effect::LoadLane { of, lane: 0 }), self.b.yielding(Effect::LoadLane { of, lane: 1 })]
+    }
+
     /// x87 の命令 `op` (番地 `at`、`len` バイト) を写す。持ち上げない命令なら何も足さずに偽。
     ///
     /// # 契約
@@ -199,10 +212,7 @@ impl Exec<'_> {
                 let addr = self.b.bin(Bin::Add, base, offset);
                 match size {
                     Size::Word(width) => [self.b.load(width, addr), zero],
-                    Size::Quad => {
-                        let of = self.b.effect(Effect::LoadWide { addr, span: Span::Eight });
-                        [self.b.yielding(Effect::LoadLane { of, lane: 0 }), self.b.yielding(Effect::LoadLane { of, lane: 1 })]
-                    }
+                    Size::Quad => self.quad(addr),
                 }
             }
             None => [zero, zero],
@@ -217,7 +227,7 @@ impl Exec<'_> {
         };
         // EFLAGS を読むのは FCMOVcc だけ: ほかの命令に入口の EFLAGS を渡すと、遅延したフラグを毎回作ることになる。
         let flags = if matches!(op, X87::MoveIf { .. }) { self.old.flags } else { zero };
-        let step = X87Step { op: lifted, at, len, src, offset, addr, flags };
+        let step = X87Step { op: Unit::X87(lifted), at, len, src, offset, addr, flags };
         if step.yields() {
             let value = self.b.yielding(Effect::X87(step));
             // 値を返すのは FCOMI の形 (STATUS のビット) と FNSTSW AX (状態語) だけ (X87Step::yields)。

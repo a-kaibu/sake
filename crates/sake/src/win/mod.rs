@@ -28,6 +28,7 @@ mod mpr;
 mod msvfw32;
 mod ws2_32;
 mod imm32;
+mod wtsapi32;
 mod uxtheme;
 mod shlwapi;
 pub mod shell32;
@@ -247,6 +248,9 @@ pub enum Pending {
     Timer,
     /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
     Reply,
+    /// 別のスレッドのウィンドウへ列の段が送ったメッセージの答えの待機 ([`user32::sent::send_step`])。解けると、答えを確かめて列の
+    /// 次の段へ進む。
+    StepReply,
     /// MsgWaitForMultipleObjects と WaitMessage の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
     MsgWait,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
@@ -293,6 +297,8 @@ pub enum Whole {
     Profile,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
+    /// ファイルのカーソル (LoadCursorFromFileA)。
+    CursorFile,
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
     Library,
     /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
@@ -410,6 +416,8 @@ pub struct Windows {
     ws2_32: ws2_32::Ws2_32,
     /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
     imm32: imm32::Imm32,
+    /// wtsapi32 の状態 (セッションの通知の登録)。
+    wtsapi32: wtsapi32::Wtsapi32,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
     uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
@@ -437,6 +445,8 @@ pub struct Core {
     pub(in crate::win) gates: Vec<GateTarget>,
     pub(in crate::win) handles: Handles,
     pub(in crate::win) files: Files,
+    /// ディレクトリの変化の通知。
+    pub(in crate::win) watches: crate::svc::watches::Watches,
     /// イメージの書き込める節のうち、置くときに再配置か import の束ねで書き換えたページの先頭。
     pub(in crate::win) patched_pages: BTreeSet<u32>,
     pub(in crate::win) threads: BTreeMap<ThreadId, ThreadState>,
@@ -631,6 +641,7 @@ impl Windows {
             msvfw32: msvfw32::Msvfw32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
+            wtsapi32: wtsapi32::Wtsapi32::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32,

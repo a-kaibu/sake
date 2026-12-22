@@ -5,6 +5,7 @@ AdjustWindowRectEx@16
 AppendMenuA@16
 BeginPaint@8
 CallWindowProcA@20
+ChangeDisplaySettingsA@8
 ChangeWindowMessageFilter@8
 CharLowerA@4
 CharLowerBuffA@8
@@ -114,6 +115,7 @@ KillTimer@8
 LoadAcceleratorsA@8
 LoadBitmapA@8
 LoadCursorA@8
+LoadCursorFromFileA@4
 LoadIconA@8
 LoadImageA@24
 LoadKeyboardLayoutA@8
@@ -181,6 +183,7 @@ TranslateMessage@4
 UnionRect@12
 UnregisterClassA@8
 UpdateWindow@4
+WINNLSEnableIME@8
 WaitMessage@0
 wsprintfA
 wvsprintfA@12

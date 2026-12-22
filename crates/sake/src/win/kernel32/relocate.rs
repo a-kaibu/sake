@@ -5,7 +5,7 @@
 //! Windows のエラーへ写す表は関数ごとに違う。規則は全て Windows 実機で測った (guest/movecopy.golden)。
 
 use crate::end::End;
-use crate::host::{HostPath, Relocate, Relocation, StorageError};
+use crate::host::{FoldedPath, HostPath, Relocate, Relocation, StorageError};
 use crate::svc::attributes::{self, Attributes, Marks};
 use crate::svc::files::Share;
 use crate::win::Reply;
@@ -13,9 +13,10 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::{Kernel32, notify};
 use crate::win::kernel32::folders::{Chars, Named, read_path_in};
-use crate::win::kernel32::look::length_of;
+use crate::win::kernel32::look::{Kind, kind_of, length_of};
+use crate::win::kernel32::path::Ending;
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
@@ -54,7 +55,7 @@ const fn move_flags(flags: u32) -> Option<bool> {
 ///
 /// # 契約
 /// - 後: `to` が `from` より長く `from` で始まるか @test(sake::guests movecopy::the_default_host_matches_windows)
-fn into_itself(from: &HostPath, to: &HostPath) -> bool {
+fn into_itself(from: &FoldedPath, to: &FoldedPath) -> bool {
     to.parts().len() > from.parts().len() && to.parts().starts_with(from.parts())
 }
 
@@ -107,8 +108,8 @@ enum Ask {
 struct Pair {
     from: HostPath,
     to: HostPath,
-    folded_from: HostPath,
-    folded_to: HostPath,
+    folded_from: FoldedPath,
+    folded_to: FoldedPath,
 }
 
 /// ゲストの名前 `from` と `to` を道筋にして、`ask` の操作をする。名前を読めないか拒むなら、その答え。
@@ -205,7 +206,8 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
             return ctx.fail(WinError::ACCESS_DENIED, FALSE);
         }
     }
-    let over = replace && length_of(ctx, to).is_ok();
+    let over = replace && folded_from != folded_to && length_of(ctx, to).is_ok();
+    let kind = if ctx.core().watches.is_empty() { Kind::File } else { kind_of(ctx, from, Ending::Name)?.unwrap_or(Kind::File) };
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Move, replace }) {
         Ok(_) => {
             let now = ctx.env().host.wall().utc;
@@ -214,9 +216,13 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
                 files.renamed(folded_from, folded_to, over, now);
             }
             // 移したファイルは ARCHIVE を持つ (attr.readonly.move.to)。ディレクトリの印は変えない (rodir.rename.to)。
+            let mut archived = false;
             if let Some(Marks::File(marks)) = files.marks(folded_to) {
+                archived = marks != marks.archived();
                 files.mark(folded_to.clone(), Marks::File(marks.archived()));
             }
+            let (_, core, env) = ctx.parts();
+            notify::renamed(core, env, (folded_from, folded_to), kind, over, archived)?;
             Ok(Reply::Return(TRUE))
         }
         Err(error) => match move_error(error) {
@@ -267,6 +273,7 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
     let over = !fail && length_of(ctx, to).is_ok();
+    let before = notify::length_before(ctx, to)?;
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Copy, replace: !fail }) {
         Ok(len) => {
             let now = ctx.env().host.wall().utc;
@@ -274,6 +281,8 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
             files.replaced(folded_to, len);
             files.stamps().wrote_copy(folded_from, folded_to, over, now);
             files.mark(folded_to.clone(), Marks::File(copied(source, target)));
+            let (_, core, env) = ctx.parts();
+            notify::copied(core, env, folded_to, before, len)?;
             ctx.set_last_error(WinError::SUCCESS)?;
             Ok(Reply::Return(TRUE))
         }

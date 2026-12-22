@@ -14,6 +14,7 @@ use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 use sake::host::{Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Listed, ListedKind, OpenHow, Output, Pending, Opened, Ready, Relocate, Relocation, Sound, SoundStream, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::svc::audio::Ring;
 use sake::guest::{host_len, len64};
+use sake::run::{Options, Outcome, Program, Reference, run_program};
 use sake::text::Wtf8;
 
 mod namespace;
@@ -182,6 +183,28 @@ impl FakeHost {
         }
     }
 
+    /// `program` をこのホストの上で、参照実行器で終わるまで実行する ([`sake::run::run_program`] と同じ)。
+    ///
+    /// 実行統括と互換層はホストと実行器の型ごとに作られるので、この実行の分はこの crate で一度だけ作る
+    /// (試験の実行ファイルの一つ一つが作り直さない)。sake-lint の `test-build-once` が試験をここへ通す。
+    ///
+    /// # 契約
+    /// - 後: sake::run::run_program と同じ結果 @test(sake::headless the_default_host_matches_windows)
+    /// - 変える: self
+    pub fn run<'p>(&mut self, program: impl Into<Program<'p>>, options: Options) -> Outcome {
+        self.run_reference(program.into(), options)
+    }
+
+    /// [`FakeHost::run`] の、型の引数の無い (この crate だけが作る) 中身。
+    ///
+    /// # 契約
+    /// - 後: sake::run::run_program と同じ結果 @test(sake::headless the_default_host_matches_windows)
+    /// - 変える: self
+    #[inline(never)]
+    fn run_reference(&mut self, program: Program<'_>, options: Options) -> Outcome {
+        run_program(self, &mut Reference, program, options)
+    }
+
     /// ホストから見える全て。全ての欄を分けて読むので、欄を足すと (ここで扱うまで) ビルドが通らない。
     ///
     /// # 契約
@@ -216,7 +239,7 @@ impl FakeHost {
     #[flux_rs::spec(fn(&mut Self, &str, &[u8]) -> ())]
     pub fn add_file(&mut self, path: &str, contents: &[u8]) {
         self.spell(&spelled_path(path));
-        self.files.insert(spelled_path(path).folded(), contents.to_vec());
+        self.files.insert(spelled_path(path).folded().into_path(), contents.to_vec());
     }
 
     /// 道筋 `path` の各々の段の綴りを、まだ覚えていなければ覚える。
@@ -228,7 +251,7 @@ impl FakeHost {
         let mut prefix = Vec::with_capacity(path.parts().len());
         for part in path.parts() {
             prefix.push(part.clone());
-            self.spelled.entry(HostPath::new(prefix.clone()).folded()).or_insert_with(|| part.clone());
+            self.spelled.entry(HostPath::new(prefix.clone()).folded().into_path()).or_insert_with(|| part.clone());
         }
     }
 
@@ -242,7 +265,7 @@ impl FakeHost {
     /// 篩型で絞らない: 切れ端はどの長さでも (内容をそのまま返すだけ)
     #[flux_rs::spec(fn(&Self, &str) -> Option<&[u8]>)]
     pub fn file(&self, path: &str) -> Option<&[u8]> {
-        self.files.get(&spelled_path(path).folded()).map(Vec::as_slice)
+        self.files.get(&spelled_path(path).folded().into_path()).map(Vec::as_slice)
     }
 
     /// 振る舞いを変える。受け付け済みの要求には及ばない。

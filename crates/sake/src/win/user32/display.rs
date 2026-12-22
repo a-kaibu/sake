@@ -1,8 +1,10 @@
-//! 画面の設定: EnumDisplaySettingsA。
+//! 画面の設定: EnumDisplaySettingsA と、試しの ChangeDisplaySettingsA (`change`)。
 //!
 //! 今の設定は 1024x768 の 32 ビット、64 Hz。番号の順の設定は 13 の大きさを 32・16・8 ビットの順に
 //! 並べた 39 個 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_VideoInit は今の設定と、番号の順の
 //! 全ての設定を読む。0xFFFFFFFD 番は大きさと 64 Hz だけの設定である。装置名は画面の装置の名前だけが通り、登録の設定は今の設定と同じ (guest/screendev.golden)。
+
+pub(in crate::win::user32) mod change;
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -14,9 +16,11 @@ use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::Reply;
+use self::change::change_display_settings_a;
 
 /// 画面の設定の関数。
-pub static APIS: [Api; 1] = [
+pub static APIS: [Api; 2] = [
+    api!(User32, "ChangeDisplaySettingsA", change_display_settings_a),
     api!(User32, "EnumDisplaySettingsA", enum_display_settings_a),
 ];
 

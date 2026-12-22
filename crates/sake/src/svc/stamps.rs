@@ -12,8 +12,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::host::HostPath;
-use crate::svc::files::rebased;
+use crate::host::FoldedPath;
 
 /// 一つの名前の時刻 (FILETIME) と番号。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,21 +74,12 @@ pub enum Entry {
     Directory,
 }
 
-/// `path` のあるディレクトリ。
-///
-/// # 契約
-/// - 拒む: 根なら `None`
-/// - 後: 最後の部分を除いた道筋 @test(open_files_follow_the_model)
-fn parent(path: &HostPath) -> Option<HostPath> {
-    path.parts().split_last().map(|(_, above)| HostPath::new(above.to_vec()))
-}
-
 /// 時刻と番号の表。道筋は大文字と小文字の違いを除いた形。
 #[derive(Debug, Default)]
 pub struct Stamps {
-    known: BTreeMap<HostPath, Stamp>,
+    known: BTreeMap<FoldedPath, Stamp>,
     /// 空いた名前の前のファイル ([`TUNNEL`] の間)。
-    left: BTreeMap<HostPath, Left>,
+    left: BTreeMap<FoldedPath, Left>,
     /// 最後に渡した番号。
     last: u64,
 }
@@ -102,8 +92,8 @@ impl Stamps {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &HostPath, u64) -> Stamp)]
-    pub fn of(&mut self, path: &HostPath, now: u64) -> Stamp {
+    #[flux_rs::spec(fn(&mut Self, &FoldedPath, u64) -> Stamp)]
+    pub fn of(&mut self, path: &FoldedPath, now: u64) -> Stamp {
         match self.known.get(path) {
             Some(stamp) => *stamp,
             None => self.enroll(path.clone(), now, now),
@@ -117,8 +107,8 @@ impl Stamps {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, HostPath, u64, u64) -> Stamp)]
-    fn enroll(&mut self, path: HostPath, created: u64, now: u64) -> Stamp {
+    #[flux_rs::spec(fn(&mut Self, FoldedPath, u64, u64) -> Stamp)]
+    fn enroll(&mut self, path: FoldedPath, created: u64, now: u64) -> Stamp {
         self.last = self.last.wrapping_add(1);
         let stamp = Stamp { created, written: now, number: self.last };
         self.known.insert(path, stamp);
@@ -132,9 +122,9 @@ impl Stamps {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &HostPath, u64))]
-    fn touch_above(&mut self, path: &HostPath, now: u64) {
-        if let Some(above) = parent(path) {
+    #[flux_rs::spec(fn(&mut Self, &FoldedPath, u64))]
+    fn touch_above(&mut self, path: &FoldedPath, now: u64) {
+        if let Some(above) = path.parent() {
             self.wrote(&above, now);
         }
     }
@@ -146,8 +136,8 @@ impl Stamps {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, HostPath, u64, u64))]
-    fn vacate(&mut self, path: HostPath, created: u64, now: u64) {
+    #[flux_rs::spec(fn(&mut Self, FoldedPath, u64, u64))]
+    fn vacate(&mut self, path: FoldedPath, created: u64, now: u64) {
         self.left.retain(|_, left| left.heir(now).is_some());
         self.left.insert(path, Left { created, at: now });
     }
@@ -159,8 +149,8 @@ impl Stamps {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, HostPath, Entry, u64) -> Stamp)]
-    pub fn born(&mut self, path: HostPath, entry: Entry, now: u64) -> Stamp {
+    #[flux_rs::spec(fn(&mut Self, FoldedPath, Entry, u64) -> Stamp)]
+    pub fn born(&mut self, path: FoldedPath, entry: Entry, now: u64) -> Stamp {
         self.touch_above(&path, now);
         let created = match entry {
             Entry::File => self.left.get(&path).and_then(|left| left.heir(now)).unwrap_or(now),
@@ -176,8 +166,8 @@ impl Stamps {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &HostPath, u64))]
-    pub fn wrote(&mut self, path: &HostPath, now: u64) {
+    #[flux_rs::spec(fn(&mut Self, &FoldedPath, u64))]
+    pub fn wrote(&mut self, path: &FoldedPath, now: u64) {
         match self.known.get_mut(path) {
             Some(stamp) => stamp.written = now,
             None => {
@@ -193,8 +183,8 @@ impl Stamps {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, bool, u64))]
-    pub fn wrote_copy(&mut self, from: &HostPath, to: &HostPath, over: bool, now: u64) {
+    #[flux_rs::spec(fn(&mut Self, &FoldedPath, &FoldedPath, bool, u64))]
+    pub fn wrote_copy(&mut self, from: &FoldedPath, to: &FoldedPath, over: bool, now: u64) {
         let written = self.of(from, now).written;
         let stamp = if over { self.of(to, now) } else { self.born(to.clone(), Entry::File, now) };
         self.known.insert(to.clone(), Stamp { written, ..stamp });
@@ -207,8 +197,8 @@ impl Stamps {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &HostPath, Entry, u64))]
-    pub fn forget(&mut self, path: &HostPath, entry: Entry, now: u64) {
+    #[flux_rs::spec(fn(&mut Self, &FoldedPath, Entry, u64))]
+    pub fn forget(&mut self, path: &FoldedPath, entry: Entry, now: u64) {
         let gone = self.of(path, now);
         self.known.remove(path);
         match entry {
@@ -226,15 +216,15 @@ impl Stamps {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 時刻はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &HostPath, &HostPath, bool, u64))]
-    pub fn renamed(&mut self, from: &HostPath, to: &HostPath, over: bool, now: u64) {
+    #[flux_rs::spec(fn(&mut Self, &FoldedPath, &FoldedPath, bool, u64))]
+    pub fn renamed(&mut self, from: &FoldedPath, to: &FoldedPath, over: bool, now: u64) {
         let moved = self.of(from, now);
         if over {
             self.forget(to, Entry::File, now);
         }
         self.known.remove(to);
         self.vacate(from.clone(), moved.created, now);
-        self.known = std::mem::take(&mut self.known).into_iter().map(|(path, stamp)| (rebased(&path, from, to).unwrap_or(path), stamp)).collect();
+        self.known = std::mem::take(&mut self.known).into_iter().map(|(path, stamp)| (path.rebased(from, to).unwrap_or(path), stamp)).collect();
         if let Some(created) = self.left.get(to).and_then(|left| left.heir(now)) {
             self.known.insert(to.clone(), Stamp { created, ..moved });
         }

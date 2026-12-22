@@ -17,7 +17,7 @@ use sake_cpu::fpu::Fpu;
 use sake_cpu::sse::Sse;
 use sake_cpu::{Cpu, Flags, Reg, Width};
 
-use crate::ir::{Block, Effect, Float, Input, Node, State, Value};
+use crate::ir::{Block, Effect, Float, Input, Node, State, Unit, Value};
 
 mod x87;
 
@@ -196,8 +196,8 @@ struct X87State {
 /// # 契約
 /// - 拒む: 番地か値の番号がブロックの外なら `Broken` (eval_watched が先に確かめた約束の後なので、内部の不変条件の違反)
 /// - 後: 作用 `effect` を `bus` と SSE の状態 `sse`・x87 の状態 `x87` で行った結果 (読み出し・XMM の欄・整数への変換・値を返す x87 の命令なら値、他の成功は 0、Bus の失敗か起きた例外)
-/// - 変える: bus, sse, wide, x87.pending, x87.stored
-/// - 失敗: 変えうる sse, wide — 広い読み出しの途中で失敗すると読めたバイトが残る。#XM では MXCSR の例外のフラグが立つ (参照実行器と同じ)。他は何も変えない
+/// - 変える: bus, sse, wide, x87
+/// - 失敗: 変えうる sse, wide, x87.now — 広い読み出しの途中で失敗すると読めたバイトが残る。#XM では MXCSR の例外のフラグが立つ (参照実行器と同じ)。メモリへ書けなかった MMX の命令は TOP を 0 にする。他は何も変えない
 ///
 /// 篩型で絞らない: 作用はどの値でも (約束を外で確かめた後で、読み書きは Bus が拒む)
 #[flux_rs::spec(fn<B>(&Machine, &mut B, &mut Sse, &mut X87State, &mut [u8; 16], Effect) -> Result<Result<u32, Fault>, Refused>)]
@@ -271,6 +271,10 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut 
                     if !data.is_empty()
                         && let Err(fault) = bus.store(addr, data)
                     {
+                        // 書けなかった MMX の命令は TOP だけを 0 にする (参照実行器の StoreFault::Top)。
+                        if matches!(step.op, Unit::Mmx(_)) {
+                            x87.now.clear_top();
+                        }
                         return Ok(Err(Fault::Memory(fault)));
                     }
                     x87.stored = (!data.is_empty()).then_some((addr, data.len()));
@@ -345,7 +349,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
                 Ok(value) => *machine.loaded.get_mut(at).ok_or(BROKEN)? = value,
                 Err(Fault::Memory(fault)) => {
                     let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| fault.reported_for(inst.op));
-                    return Ok(Ran { steps: done, cpu: now, fault: Some(Fault::Memory(fault)), rewritten: false });
+                    return Ok(Ran { steps: done, cpu: Cpu { fpu: x87.now, ..now }, fault: Some(Fault::Memory(fault)), rewritten: false });
                 }
                 // #XM は MXCSR の例外のフラグを残す (命令の中で書く作用は止まりうる作用より後なので、XMM は命令の前のまま)。
                 Err(Fault::Trap(trap @ Trap::SimdError(_))) => return Ok(Ran { steps: done, cpu: Cpu { sse, ..now }, fault: Some(Fault::Trap(trap)), rewritten: false }),

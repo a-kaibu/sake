@@ -87,13 +87,15 @@ impl Parked {
 }
 
 impl Windows {
-    /// 動いているプロセスの状態 (user32 はプロセスごとの [`user32::Local`] だけ) と `parked` を入れ替える。名前空間と mutex と写像は動いている側に残す。
+    /// 動いているプロセスの状態 (user32 はプロセスごとの [`user32::Local`] だけ) と `parked` を入れ替える。名前空間と mutex と写像とディレクトリの変化の通知の表は、
+    /// 全てのプロセスで一つなので動いている側に残す。
     ///
     /// # 契約
-    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像は元のまま
+    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像と、変化の通知の表は元のまま @test(sake::guests chgchild::the_default_host_matches_windows)
     /// - 変える: self, parked
     pub(super) const fn exchange(&mut self, parked: &mut Parked) {
         core::mem::swap(&mut self.core, &mut parked.core);
+        core::mem::swap(&mut self.core.watches, &mut parked.core.watches);
         core::mem::swap(&mut self.kernel32, &mut parked.kernel32);
         core::mem::swap(&mut self.kernel32.objects, &mut parked.kernel32.objects);
         core::mem::swap(&mut self.kernel32.mutexes, &mut parked.kernel32.mutexes);
@@ -221,16 +223,17 @@ impl Windows {
 }
 
 impl Windows {
-    /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex) を閉じたと数える。
-    /// 保持は kome がプロセスの終わりに放す。
+    /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex) を閉じたと数え、
+    /// 見張っていたディレクトリの変化の通知を表から消す。保持は kome がプロセスの終わりに放す。
     ///
     /// # 契約
     /// - 拒む: 名前空間に登録の無いハンドルなら内部の不変条件の違反
-    /// - 後: 各ハンドルの数を一つずつ減らし、最後のハンドルなら名前を消す (mutex は状態も消す)。他のプロセスが開いたものは残る @test(sake::guests childproc::the_default_host_matches_windows)
-    /// - 変える: self.kernel32
-    /// - 失敗: 変えうる self.kernel32 — 途中まで数えて止まる
+    /// - 後: 各ハンドルの数を一つずつ減らし、最後のハンドルなら名前を消す (mutex は状態も消す)。他のプロセスが開いたものは残る。このプロセスの変化の通知は表に無い @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests chgchild::the_default_host_matches_windows)
+    /// - 変える: self.core, self.kernel32
+    /// - 失敗: 変えうる self.core, self.kernel32 — 途中まで数えて止まる
     pub(super) fn close_shared_at_exit(&mut self) -> Result<(), End> {
         use super::kernel32::objects::Closed;
+        self.core.watches.forget(self.core.process);
         for index in 0..self.core.handles.slot_count() {
             let Some(object) = self.core.handles.slot(index) else { continue };
             let counted = exit_count(&object).map_err(|case| super::api::unsupported("ExitProcess", case))?;
@@ -302,6 +305,7 @@ pub(super) const fn exit_count(object: &Object) -> Result<Option<Shared>, Kernel
         | Object::Station
         | Object::Process(_)
         | Object::Timer(_)
+        | Object::Change(_)
         | Object::ChildProcess(_)
         | Object::ChildThread(_)
         | Object::Token(_)

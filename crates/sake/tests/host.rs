@@ -101,8 +101,9 @@ mod host {
         fn folding_ignores_case_like_windows(parts in prop::collection::vec(part(), 0..5)) {
             let path = HostPath::new(parts.iter().map(|part| Wtf8::from(part.as_str())).collect());
             let folded = path.folded();
-            prop_assert_eq!(folded.folded(), folded.clone(), "冪等");
+            prop_assert_eq!(folded.clone().into_path().folded(), folded.clone(), "冪等");
             prop_assert_eq!(folded.parts().len(), parts.len());
+            prop_assert_eq!(folded.parent().map(|parent| parent.parts().to_vec()), folded.parts().split_last().map(|(_, parent)| parent.to_vec()), "直ぐ上");
             let upper = HostPath::new(parts.iter().map(|part| Wtf8::from(part.to_ascii_uppercase())).collect());
             prop_assert_eq!(upper.folded(), folded.clone(), "ASCII の大文字と小文字は同じ");
             let lower = HostPath::new(parts.iter().map(|part| Wtf8::from(part.to_ascii_lowercase())).collect());
