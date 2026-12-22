@@ -298,7 +298,9 @@ pub fn stage_steps(user: &User, route: Route, stage: Stage) -> Result<Vec<Step>,
                 steps.push(if route.system { send(WM_SYSCOMMAND, cmd, FROM_ACCELERATOR) } else { send(WM_COMMAND, FROM_ACCELERATOR | cmd, 0) });
             }
             let kept = user.menus.find_command(route.menu, u32::from(route.cmd)).ok().flatten().is_some();
-            steps.extend(sub.filter(|_| kept).map(|sub| Step::Accelerate(route, Stage::Close(sub))));
+            if let (true, Some(sub)) = (kept, sub) {
+                steps.push(Step::Accelerate(route, Stage::Close(sub)));
+            }
         }
         Stage::Close(sub) => steps.push(send(WM_UNINITMENUPOPUP, sub, 0)),
     }
