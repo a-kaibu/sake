@@ -106,11 +106,10 @@ fn gdi_point_counts() {
 fn gdi_nothing_to_stretch() {
     let (dc, width, height): (u32, i32, i32) = kani::any();
     let answer = super::blit::nothing_to_stretch(dc, width.cast_unsigned(), height.cast_unsigned());
-    let expected = if dc == 0 { Some(0) } else if width > 0 && height > 0 { None } else { Some(1) };
-    assert_eq!(answer.is_some(), expected.is_some());
-    if let (Some(Reply::Return(value)), Some(expected)) = (answer, expected) {
-        assert_eq!(value, expected);
-    } else {
-        assert!(answer.is_none());
+    let transferring = dc != 0 && width > 0 && height > 0;
+    match answer {
+        Some(Reply::Return(value)) => assert!(!transferring && value == u32::from(dc != 0)),
+        None => assert!(transferring),
+        Some(_) => unreachable!(),
     }
 }

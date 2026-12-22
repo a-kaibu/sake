@@ -161,5 +161,5 @@ fn user_metrics_focused() {
 #[kani::unwind(1)]
 fn user_captioned_style() {
     let style: u32 = kani::any();
-    assert_eq!(super::captioned(style), style & 0x0080_0000 != 0 && style & 0x0040_0000 != 0);
+    assert_eq!(crate::win::user32::frame::captioned(style), style & 0x0080_0000 != 0 && style & 0x0040_0000 != 0);
 }
