@@ -1,0 +1,279 @@
+main:
+CoInitialize hr=0
+CoCreateInstance hr=0
+IMediaControl hr=0
+IMediaEventEx hr=0
+IMediaSeeking hr=0
+IBasicAudio hr=0
+video.JoinFilterGraph null=0 name=Movie Renderer
+ IMediaEventSink hr=0
+AddFilter video hr=0
+put_Volume value=0 hr=80004001 get=80004001 got=55555555
+RenderFile missing hr=80040216 error=2
+RenderFile missing hr=80040216 error=2
+source.JoinFilterGraph null=0 name=0001
+ IMediaEventSink hr=0
+AddFilter source hr=0
+video.ReceiveConnection type=e436eb83.11ce524f.2000539f.70a70baf/e436eb84.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=1 format=0.0.0.0 length=0 data= accepted=0
+source.RequestAllocator preferred=1 count=3 bytes=10000 align=0 prefix=0
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:0 size=8000
+source.SyncRead at=0:8000 size=8000
+source.SyncRead at=0:10000 size=1000
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/e436eb81.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=1 format=5589f82.11cec356.aa0001bf.5a595500 length=6c data=0,0,a0,78,0,0,0,0,493e0,0,51763,0,28,a0,78,0,0,0,7d0,7d0,0,0,1000,c,b3010000,1478000a,50a0bb00, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/e436eb80.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=1 format=5589f82.11cec356.aa0001bf.5a595500 length=6c data=0,0,a0,78,0,0,0,0,493e0,0,51763,0,28,a0,78,0,0,0,7d0,7d0,0,0,1000,c,b3010000,1478000a,50a0bb00, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/50313459.100000.aa000080.719b3800 fixed=1 temporal=0 size=7080 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,695d00,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,c0001,50313459,7080,7d0,7d0,0,0, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/50313459.100000.aa000080.719b3800 fixed=1 temporal=0 size=7080 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,695d00,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,c0001,50313459,7080,7d0,7d0,0,0, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/50313459.100000.aa000080.719b3800 fixed=1 temporal=0 size=7080 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,695d00,0,51763,0,28,a0,78,c0001,50313459,7080,7d0,7d0,0,0, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/32595559.100000.aa000080.719b3800 fixed=1 temporal=0 size=9600 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,100001,32595559,9600,7d0,7d0,0,0, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/32595559.100000.aa000080.719b3800 fixed=1 temporal=0 size=9600 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,100001,32595559,9600,7d0,7d0,0,0, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/32595559.100000.aa000080.719b3800 fixed=1 temporal=0 size=9600 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,28,a0,78,100001,32595559,9600,7d0,7d0,0,0, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/59565955.100000.aa000080.719b3800 fixed=1 temporal=0 size=9600 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,100001,59565955,9600,7d0,7d0,0,0, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/59565955.100000.aa000080.719b3800 fixed=1 temporal=0 size=9600 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,100001,59565955,9600,7d0,7d0,0,0, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/59565955.100000.aa000080.719b3800 fixed=1 temporal=0 size=9600 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,28,a0,78,100001,59565955,9600,7d0,7d0,0,0, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,180001,0,e100,7d0,7d0,0,0, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,180001,0,e100,7d0,7d0,0,0, accepted=0
+video.ReceiveConnection type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,28,a0,78,180001,0,e100,7d0,7d0,0,0, accepted=1
+ CoCreateInstance(MemoryAllocator) hr=0
+video.NotifyAllocator own=1 readonly=0 hr=0 count=1 bytes=e100 align=1 prefix=0
+Render hr=0
+peer.QueryPinInfo hr=0
+ name=Output dir=1
+peer.QueryDirection hr=0
+ dir=1
+peer.QueryId hr=0
+ id=Out
+peer.ConnectedTo hr=0
+ me=1
+peer.ConnectionMediaType hr=0
+ type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,28,a0,78,180001,0,e100,7d0,7d0,0,0,
+peer.QueryAccept hr=0
+peer.EnumMediaTypes hr=0
+ type=73646976.100000.aa000080.719b3800/32315659.100000.aa000080.719b3800 fixed=1 temporal=0 size=7080 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,695d00,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,c0001,32315659,7080,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/32315659.100000.aa000080.719b3800 fixed=1 temporal=0 size=7080 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,695d00,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,c0001,32315659,7080,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/32315659.100000.aa000080.719b3800 fixed=1 temporal=0 size=7080 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,695d00,0,51763,0,28,a0,78,c0001,32315659,7080,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/50313459.100000.aa000080.719b3800 fixed=1 temporal=0 size=7080 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,695d00,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,c0001,50313459,7080,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/50313459.100000.aa000080.719b3800 fixed=1 temporal=0 size=7080 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,695d00,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,c0001,50313459,7080,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/50313459.100000.aa000080.719b3800 fixed=1 temporal=0 size=7080 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,695d00,0,51763,0,28,a0,78,c0001,50313459,7080,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/32595559.100000.aa000080.719b3800 fixed=1 temporal=0 size=9600 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,100001,32595559,9600,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/32595559.100000.aa000080.719b3800 fixed=1 temporal=0 size=9600 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,100001,32595559,9600,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/32595559.100000.aa000080.719b3800 fixed=1 temporal=0 size=9600 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,28,a0,78,100001,32595559,9600,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/59565955.100000.aa000080.719b3800 fixed=1 temporal=0 size=9600 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,100001,59565955,9600,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/59565955.100000.aa000080.719b3800 fixed=1 temporal=0 size=9600 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,100001,59565955,9600,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/59565955.100000.aa000080.719b3800 fixed=1 temporal=0 size=9600 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,28,a0,78,100001,59565955,9600,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,180001,0,e100,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,180001,0,e100,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/e436eb7d.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=e100 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,d2ba00,0,51763,0,28,a0,78,180001,0,e100,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/e436eb7e.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=12c00 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,118f800,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,200001,0,12c00,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/e436eb7e.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=12c00 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,118f800,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,200001,0,12c00,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/e436eb7e.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=12c00 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,118f800,0,51763,0,28,a0,78,200001,0,12c00,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/e436eb7b.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=9600 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=7c data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,100001,3,9600,7d0,7d0,0,0,f800,7e0,1f,
+ type=73646976.100000.aa000080.719b3800/e436eb7b.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=9600 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=7c data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,100001,3,9600,7d0,7d0,0,0,f800,7e0,1f,
+ type=73646976.100000.aa000080.719b3800/e436eb7b.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=9600 format=5589f80.11cec356.aa0001bf.5a595500 length=64 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,28,a0,78,100001,3,9600,7d0,7d0,0,0,f800,7e0,1f,
+ type=73646976.100000.aa000080.719b3800/e436eb7c.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=9600 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,100001,0,9600,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/e436eb7c.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=9600 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=70 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,100001,0,9600,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/e436eb7c.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=9600 format=5589f80.11cec356.aa0001bf.5a595500 length=58 data=0,0,a0,78,0,0,0,0,8c7c00,0,51763,0,28,a0,78,100001,0,9600,7d0,7d0,0,0,
+ type=73646976.100000.aa000080.719b3800/e436eb7a.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=4b00 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=470 data=0,0,a0,78,0,0,0,0,463e00,0,51763,0,0,0,4e200,3a980,294d2181,0,28,a0,78,80001,0,4b00,7d0,7d0,100,0,0,800000,8000,808000,80,800080,8080,c0c0c0,c0dcc0,a6caf0,0,0,0,0,0,0,4300,2900,230f00,560000,3700,1d00,230300,560000,2a2a,102a,23002a,56002a,1e6a,46a,23006a,56006a,5600,23c00,352200,690800,4900,22f00,351500,690000,3d3c,2233c,35093c,69003c,307d,2167d,35007d,69007d,6800,154e00,483400,7b1a00,5c0e,15420e,48280e,7b0e0e,4f4f,15354f,481b4f,7b014f,438f,15298f,480f8f,7b008f,7b00,286100,5b4700,8e2d00,6e21,285421,5b3a21,8e2021,6261,284861,5b2e61,8e1461,55a2,283ba2,5b21a2,8e07a2,78e00,3a7400,6d5a00,a04000,78134,3a6734,6d4d34,a03334,77574,3a5b74,6d4174,a02774,768b5,3a4eb5,6d34b5,a01ab5,1aa006,4d8606,806c06,b35206,1a9446,4d7a46,806046,b34646,1a8787,4d6d87,805387,b33987,1a7bc7,4d61c7,8047c7,b32dc7,2cb318,609918,937f18,c66518,2ca659,608c59,937259,c65859,2c9a99,608099,936699,c64c99,2c8dda,6073da,9359da,c63fda,3fc62b,72ac2b,a5922b,d8782b,3fb96b,729f6b,a5856b,d86b6b,3facac,7292ac,a578ac,d85eac,3fa0ed,7286ed,a56ced,d852ed,52d83e,85be3e,b8a43e,eb8a3e,52cc7e,85b27e,b8987e,eb7e7e,52bfbf,85a5bf,b88bbf,eb71bf,52b3ff,8599ff,b87fff,eb65ff,64eb50,97d150,cbb750,fe9d50,64de91,97c491,cbaa91,fe9091,64d2d1,97b8d1,cb9ed1,fe84d1,64c5ff,97abff,cb91ff,fe77ff,77fd63,aae363,ddc963,ffaf63,77f1a3,aad7a3,ddbda3,ffa3a3,77e4e4,aacae4,ddb0e4,ff96e4,77d8ff,aabeff,dda4ff,ff8aff,8aff75,bdf675,f0dc75,ffc275,8affb6,bdeab6,f0d0b6,ffb5b6,8af7f7,bdddf7,f0c3f7,ffa9f7,8aeaff,bdd0ff,f0b6ff,ff9cff,9cff88,cfff88,ffef88,ffd588,9cffc9,cffcc9,ffe2c9,ffc8c9,9cffff,cff0ff,ffd6ff,ffbcff,9cfdff,cfe3ff,ffc9ff,ffafff,afff9b,e2ff9b,ffff9b,ffe79b,afffdb,e2ffdb,fff5db,ffdbdb,afffff,e2ffff,ffe8ff,ffceff,afffff,e2f6ff,ffdcff,ffc2ff,0,0,0,0,0,0,fffbf0,a0a0a4,808080,ff0000,ff00,ffff00,ff,ff00ff,ffff,ffffff,
+ type=73646976.100000.aa000080.719b3800/e436eb7a.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=4b00 format=f72a76a0.11d0eb0a.e4ac.ba16ccc0 length=470 data=0,0,a0,78,0,0,0,0,463e00,0,51763,0,0,0,4e200,3a980,0,0,28,a0,78,80001,0,4b00,7d0,7d0,100,0,0,800000,8000,808000,80,800080,8080,c0c0c0,c0dcc0,a6caf0,0,0,0,0,0,0,4300,2900,230f00,560000,3700,1d00,230300,560000,2a2a,102a,23002a,56002a,1e6a,46a,23006a,56006a,5600,23c00,352200,690800,4900,22f00,351500,690000,3d3c,2233c,35093c,69003c,307d,2167d,35007d,69007d,6800,154e00,483400,7b1a00,5c0e,15420e,48280e,7b0e0e,4f4f,15354f,481b4f,7b014f,438f,15298f,480f8f,7b008f,7b00,286100,5b4700,8e2d00,6e21,285421,5b3a21,8e2021,6261,284861,5b2e61,8e1461,55a2,283ba2,5b21a2,8e07a2,78e00,3a7400,6d5a00,a04000,78134,3a6734,6d4d34,a03334,77574,3a5b74,6d4174,a02774,768b5,3a4eb5,6d34b5,a01ab5,1aa006,4d8606,806c06,b35206,1a9446,4d7a46,806046,b34646,1a8787,4d6d87,805387,b33987,1a7bc7,4d61c7,8047c7,b32dc7,2cb318,609918,937f18,c66518,2ca659,608c59,937259,c65859,2c9a99,608099,936699,c64c99,2c8dda,6073da,9359da,c63fda,3fc62b,72ac2b,a5922b,d8782b,3fb96b,729f6b,a5856b,d86b6b,3facac,7292ac,a578ac,d85eac,3fa0ed,7286ed,a56ced,d852ed,52d83e,85be3e,b8a43e,eb8a3e,52cc7e,85b27e,b8987e,eb7e7e,52bfbf,85a5bf,b88bbf,eb71bf,52b3ff,8599ff,b87fff,eb65ff,64eb50,97d150,cbb750,fe9d50,64de91,97c491,cbaa91,fe9091,64d2d1,97b8d1,cb9ed1,fe84d1,64c5ff,97abff,cb91ff,fe77ff,77fd63,aae363,ddc963,ffaf63,77f1a3,aad7a3,ddbda3,ffa3a3,77e4e4,aacae4,ddb0e4,ff96e4,77d8ff,aabeff,dda4ff,ff8aff,8aff75,bdf675,f0dc75,ffc275,8affb6,bdeab6,f0d0b6,ffb5b6,8af7f7,bdddf7,f0c3f7,ffa9f7,8aeaff,bdd0ff,f0b6ff,ff9cff,9cff88,cfff88,ffef88,ffd588,9cffc9,cffcc9,ffe2c9,ffc8c9,9cffff,cff0ff,ffd6ff,ffbcff,9cfdff,cfe3ff,ffc9ff,ffafff,afff9b,e2ff9b,ffff9b,ffe79b,afffdb,e2ffdb,fff5db,ffdbdb,afffff,e2ffff,ffe8ff,ffceff,afffff,e2f6ff,ffdcff,ffc2ff,0,0,0,0,0,0,fffbf0,a0a0a4,808080,ff0000,ff00,ffff00,ff,ff00ff,ffff,ffffff,
+ type=73646976.100000.aa000080.719b3800/e436eb7a.11ce524f.2000539f.70a70baf fixed=1 temporal=0 size=4b00 format=5589f80.11cec356.aa0001bf.5a595500 length=458 data=0,0,a0,78,0,0,0,0,463e00,0,51763,0,28,a0,78,80001,0,4b00,7d0,7d0,100,0,0,800000,8000,808000,80,800080,8080,c0c0c0,c0dcc0,a6caf0,0,0,0,0,0,0,4300,2900,230f00,560000,3700,1d00,230300,560000,2a2a,102a,23002a,56002a,1e6a,46a,23006a,56006a,5600,23c00,352200,690800,4900,22f00,351500,690000,3d3c,2233c,35093c,69003c,307d,2167d,35007d,69007d,6800,154e00,483400,7b1a00,5c0e,15420e,48280e,7b0e0e,4f4f,15354f,481b4f,7b014f,438f,15298f,480f8f,7b008f,7b00,286100,5b4700,8e2d00,6e21,285421,5b3a21,8e2021,6261,284861,5b2e61,8e1461,55a2,283ba2,5b21a2,8e07a2,78e00,3a7400,6d5a00,a04000,78134,3a6734,6d4d34,a03334,77574,3a5b74,6d4174,a02774,768b5,3a4eb5,6d34b5,a01ab5,1aa006,4d8606,806c06,b35206,1a9446,4d7a46,806046,b34646,1a8787,4d6d87,805387,b33987,1a7bc7,4d61c7,8047c7,b32dc7,2cb318,609918,937f18,c66518,2ca659,608c59,937259,c65859,2c9a99,608099,936699,c64c99,2c8dda,6073da,9359da,c63fda,3fc62b,72ac2b,a5922b,d8782b,3fb96b,729f6b,a5856b,d86b6b,3facac,7292ac,a578ac,d85eac,3fa0ed,7286ed,a56ced,d852ed,52d83e,85be3e,b8a43e,eb8a3e,52cc7e,85b27e,b8987e,eb7e7e,52bfbf,85a5bf,b88bbf,eb71bf,52b3ff,8599ff,b87fff,eb65ff,64eb50,97d150,cbb750,fe9d50,64de91,97c491,cbaa91,fe9091,64d2d1,97b8d1,cb9ed1,fe84d1,64c5ff,97abff,cb91ff,fe77ff,77fd63,aae363,ddc963,ffaf63,77f1a3,aad7a3,ddbda3,ffa3a3,77e4e4,aacae4,ddb0e4,ff96e4,77d8ff,aabeff,dda4ff,ff8aff,8aff75,bdf675,f0dc75,ffc275,8affb6,bdeab6,f0d0b6,ffb5b6,8af7f7,bdddf7,f0c3f7,ffa9f7,8aeaff,bdd0ff,f0b6ff,ff9cff,9cff88,cfff88,ffef88,ffd588,9cffc9,cffcc9,ffe2c9,ffc8c9,9cffff,cff0ff,ffd6ff,ffbcff,9cfdff,cfe3ff,ffc9ff,ffafff,afff9b,e2ff9b,ffff9b,ffe79b,afffdb,e2ffdb,fff5db,ffdbdb,afffff,e2ffff,ffe8ff,ffceff,afffff,e2f6ff,ffdcff,ffc2ff,0,0,0,0,0,0,fffbf0,a0a0a4,808080,ff0000,ff00,ffff00,ff,ff00ff,ffff,ffffff,
+peer IQualityControl hr=0
+peer IMemInputPin hr=80004002
+peer filter hr=0
+ name=MPEG Video Decoder graph=1
+peer filter class hr=0
+feb50740.11ce7bef.d99b.9c5902e2
+GetCapabilities hr=0 caps=37
+IsFormatSupported hr=0
+GetTimeFormat hr=0 7b785574.11cf8c82.aa000cbc.f674ac00
+IsUsingTimeFormat hr=0
+ConvertTimeFormat hr=0 to=0:12d687
+GetDuration hr=0 to=0:e72fcf
+GetStopPosition hr=0 to=0:e72fd0
+GetCurrentPosition hr=0 to=0:0
+GetAvailable hr=0 from=0:0 to=0:e72fcf
+GetRate hr=0 high=3ff00000
+SetRate hr=0
+put_Volume value=0 hr=0 get=0 got=0
+put_Volume value=1 hr=80070057 get=0 got=0
+put_Volume value=ffffd8ef hr=80070057 get=0 got=0
+put_Volume value=fffffda8 hr=0 get=0 got=fffffda8
+put_Volume value=ffffd8f0 hr=0 get=0 got=ffffd8f0
+SetNotifyWindow hr=0
+GetState hr=0 state=0
+main:
+---- run
+video.SetSyncSource null=0
+source.SetSyncSource null=0
+video.Pause from=0
+ commit hr=0
+source.Pause from=0
+Run hr=1
+event code=d a=0 b=0
+event code=e a=0 b=0
+GetState hr=0 state=2
+running after_start=1 before_stop=1
+event code=7 a=80040264 b=0
+event code=1 a=0 b=0
+GetState hr=0 state=2
+ended hr=0 now=0:e72fd0 stop=0:e72fd0
+running:
+video.Run from=1 start_set=1
+source.Run from=1 start_set=1
+video .complete hr=0
+reading:
+source.SyncReadAligned at=0 size=8000 room=8000
+source.SyncReadAligned at=8000 size=8000 room=8000
+source.SyncReadAligned at=10000 size=1000 room=8000
+pictures:
+video.NewSegment from=0:0 to=0:e72fd0 rate=3ff00000
+ hr=0 from=0:1aa6e to=0:6c1d1 bytes=e100 hash=6430456f sync=0 preroll=1 gap=0 type=1 media=80040251 two=0 props=0,30,0,115,e100,1aa6e,0,6c1d1,0,0,0,1,e100
+ hr=0 from=0:6c1d1 to=0:bd934 bytes=e100 hash=90b25396 sync=0 preroll=1 gap=1 type=1 media=80040251 two=0 props=0,30,0,111,e100,6c1d1,0,bd934,0,0,0,1,e100
+ hr=0 from=0:bd934 to=0:10f097 bytes=e100 hash=a2f30f2b sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:10f096 to=0:1607f9 bytes=e100 hash=203cefb3 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:1607f9 to=0:1b1f5c bytes=e100 hash=3a19597e sync=0 preroll=1 gap=1 type=1 media=80040251
+ Notify hr=0
+ hr=0 from=0:1b1f5c to=0:2036bf bytes=e100 hash=6b06322e sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:2036be to=0:254e21 bytes=e100 hash=ec91efcf sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:254e21 to=0:2a6584 bytes=e100 hash=2666110a sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:2a6584 to=0:2f7ce7 bytes=e100 hash=bf027710 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:2f7ce7 to=0:34944a bytes=e100 hash=e5c3aefa sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:349449 to=0:39abac bytes=e100 hash=ec1e05ef sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:39abac to=0:3ec30f bytes=e100 hash=211dc1f5 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:3ec30f to=0:43da72 bytes=e100 hash=b1e056f3 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:43da72 to=0:48f1d5 bytes=e100 hash=40af2151 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:48f1d5 to=0:4e0938 bytes=e100 hash=b8c24a45 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:4e0936 to=0:532099 bytes=e100 hash=202dd969 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:532099 to=0:5837fc bytes=e100 hash=d60c9410 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:5837fc to=0:5d4f5f bytes=e100 hash=ac03976c sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:5d4f5f to=0:6266c2 bytes=e100 hash=d3c03e55 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:6266c1 to=0:677e24 bytes=e100 hash=3ff2376b sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:677e24 to=0:6c9587 bytes=e100 hash=902ae55f sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:6c9587 to=0:71acea bytes=e100 hash=71eb6fff sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:71ace9 to=0:76c44c bytes=e100 hash=acd450ce sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:76c44c to=0:7bdbaf bytes=e100 hash=6737a591 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:7bdbaf to=0:80f312 bytes=e100 hash=22189e4d sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:80f311 to=0:860a74 bytes=e100 hash=92fd553f sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:860a74 to=0:8b21d7 bytes=e100 hash=eb39ea8e sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:8b21d7 to=0:90393a bytes=e100 hash=27e3acf5 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:90393a to=0:95509d bytes=e100 hash=df6adbf5 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:95509c to=0:9a67ff bytes=e100 hash=bf140d99 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:9a67fe to=0:9f7f61 bytes=e100 hash=d097ff93 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:9f7f61 to=0:a496c4 bytes=e100 hash=28d68299 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:a496c4 to=0:a9ae27 bytes=e100 hash=130a6158 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:a9ae27 to=0:aec58a bytes=e100 hash=1d1d76bb sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:aec589 to=0:b3dcec bytes=e100 hash=ccb8162f sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:b3dcec to=0:b8f44f bytes=e100 hash=c5563c38 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:b8f44f to=0:be0bb2 bytes=e100 hash=610bcb12 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:be0bb2 to=0:c32315 bytes=e100 hash=b9c89242 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:c32315 to=0:c83a78 bytes=e100 hash=c77f8aaf sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:c83a76 to=0:cd51d9 bytes=e100 hash=bd91c489 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:cd51d9 to=0:d2693c bytes=e100 hash=c103e8ab sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:d2693c to=0:d7809f bytes=e100 hash=b5b0a46a sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:d7809e to=0:dc9801 bytes=e100 hash=470cbfce sync=0 preroll=1 gap=1 type=1 media=80040251
+video.EndOfStream count=2b bytes=25cb00 hash=811c9dc5
+main:
+---- again
+video.Pause from=2
+source.Pause from=2
+video.BeginFlush
+video.EndFlush
+SetPositions hr=1
+rewound hr=0 now=0:0 stop=0:e72fd0
+Run hr=1
+event code=e a=0 b=0
+GetState hr=0 state=2
+running after_start=1 before_stop=1
+video.Pause from=2
+source.Pause from=2
+Pause hr=0
+event code=e a=0 b=0
+GetState hr=0 state=1
+Pause hr=0
+Run hr=0
+event code=e a=0 b=0
+GetState hr=0 state=2
+Run hr=0
+event code=7 a=80040264 b=0
+event code=1 a=0 b=0
+ended hr=0 now=0:e72fd0 stop=0:e72fd0
+running:
+video.Run from=1 start_set=1
+source.Run from=1 start_set=1
+video.Run from=1 start_set=1
+source.Run from=1 start_set=1
+video .complete hr=0
+reading:
+source.SyncReadAligned at=0 size=8000 room=8000
+source.SyncReadAligned at=8000 size=8000 room=8000
+source.SyncReadAligned at=10000 size=1000 room=8000
+pictures:
+video.NewSegment from=0:0 to=0:e72fd0 rate=3ff00000
+ hr=0 from=0:1aa6e to=0:6c1d1 bytes=e100 hash=6430456f sync=0 preroll=1 gap=0 type=1 media=80040251 two=0 props=0,30,0,115,e100,1aa6e,0,6c1d1,0,0,0,1,e100
+ hr=0 from=0:6c1d1 to=0:bd934 bytes=e100 hash=90b25396 sync=0 preroll=1 gap=1 type=1 media=80040251 two=0 props=0,30,0,111,e100,6c1d1,0,bd934,0,0,0,1,e100
+ hr=0 from=0:bd934 to=0:10f097 bytes=e100 hash=a2f30f2b sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:10f096 to=0:1607f9 bytes=e100 hash=203cefb3 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:1607f9 to=0:1b1f5c bytes=e100 hash=3a19597e sync=0 preroll=1 gap=1 type=1 media=80040251
+ Notify hr=0
+ hr=0 from=0:1b1f5c to=0:2036bf bytes=e100 hash=6b06322e sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:2036be to=0:254e21 bytes=e100 hash=ec91efcf sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:254e21 to=0:2a6584 bytes=e100 hash=2666110a sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:2a6584 to=0:2f7ce7 bytes=e100 hash=bf027710 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:2f7ce7 to=0:34944a bytes=e100 hash=e5c3aefa sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:349449 to=0:39abac bytes=e100 hash=ec1e05ef sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:39abac to=0:3ec30f bytes=e100 hash=211dc1f5 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:3ec30f to=0:43da72 bytes=e100 hash=b1e056f3 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:43da72 to=0:48f1d5 bytes=e100 hash=40af2151 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:48f1d5 to=0:4e0938 bytes=e100 hash=b8c24a45 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:4e0936 to=0:532099 bytes=e100 hash=202dd969 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:532099 to=0:5837fc bytes=e100 hash=d60c9410 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:5837fc to=0:5d4f5f bytes=e100 hash=ac03976c sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:5d4f5f to=0:6266c2 bytes=e100 hash=d3c03e55 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:6266c1 to=0:677e24 bytes=e100 hash=3ff2376b sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:677e24 to=0:6c9587 bytes=e100 hash=902ae55f sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:6c9587 to=0:71acea bytes=e100 hash=71eb6fff sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:71ace9 to=0:76c44c bytes=e100 hash=acd450ce sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:76c44c to=0:7bdbaf bytes=e100 hash=6737a591 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:7bdbaf to=0:80f312 bytes=e100 hash=22189e4d sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:80f311 to=0:860a74 bytes=e100 hash=92fd553f sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:860a74 to=0:8b21d7 bytes=e100 hash=eb39ea8e sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:8b21d7 to=0:90393a bytes=e100 hash=27e3acf5 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:90393a to=0:95509d bytes=e100 hash=df6adbf5 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:95509c to=0:9a67ff bytes=e100 hash=bf140d99 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:9a67fe to=0:9f7f61 bytes=e100 hash=d097ff93 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:9f7f61 to=0:a496c4 bytes=e100 hash=28d68299 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:a496c4 to=0:a9ae27 bytes=e100 hash=130a6158 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:a9ae27 to=0:aec58a bytes=e100 hash=1d1d76bb sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:aec589 to=0:b3dcec bytes=e100 hash=ccb8162f sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:b3dcec to=0:b8f44f bytes=e100 hash=c5563c38 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:b8f44f to=0:be0bb2 bytes=e100 hash=610bcb12 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:be0bb2 to=0:c32315 bytes=e100 hash=b9c89242 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:c32315 to=0:c83a78 bytes=e100 hash=c77f8aaf sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:c83a76 to=0:cd51d9 bytes=e100 hash=bd91c489 sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:cd51d9 to=0:d2693c bytes=e100 hash=c103e8ab sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:d2693c to=0:d7809f bytes=e100 hash=b5b0a46a sync=0 preroll=1 gap=1 type=1 media=80040251
+ hr=0 from=0:d7809e to=0:dc9801 bytes=e100 hash=470cbfce sync=0 preroll=1 gap=1 type=1 media=80040251
+video.EndOfStream count=2b bytes=25cb00 hash=811c9dc5
+main:
+---- stop and release
+video.Pause from=2
+source.Pause from=2
+video.Stop
+ decommit hr=0
+source.Stop
+Stop hr=0
+GetState hr=0 state=0
+stopped hr=0 now=0:e72fd0 stop=0:e72fd0
+Stop hr=0
+ notices=1
+ audio=4 seeking=3 event=2 control=1
+video.SetSyncSource null=1
+source.SetSyncSource null=1
+video.Disconnect connected=1
+video.SetSyncSource null=1
+video.JoinFilterGraph null=1 name=
+source.Disconnect connected=1
+source.SetSyncSource null=1
+source.JoinFilterGraph null=1 name=
+graph released hr=0
+video refs=1
+source refs=1
