@@ -11,7 +11,7 @@ for name in pathlib.Path("scripts/ci/probe_window.txt").read_text().split():
     res = []
     if pathlib.Path(f"guest/{name}.rc").exists():
         run(B / "llvm-rc", "/fo", O / f"{name}.res", f"guest/{name}.rc"); res = [O / f"{name}.res"]
-    run(B / "lld-link", "/nologo", "/machine:x86", "/subsystem:console", "/entry:entry", "/nodefaultlib", "/fixed:no", "/dynamicbase", "/Brepro", "/SAFESEH:NO", f"/out:{O / name}.exe", O / f"{name}.obj", *res, *libs, *(["/subsystem:console,4.0"] if name == "infoold" else []))
+    run(B / "lld-link", "/nologo", "/machine:x86", "/subsystem:console", "/entry:entry", "/nodefaultlib", "/fixed:no", "/dynamicbase", "/Brepro", "/SAFESEH:NO", f"/out:{O / name}.exe", O / f"{name}.obj", *res, *libs, *(["/subsystem:console,4.0"] if name == "infoold" or name.endswith("400") else []))
     p = subprocess.run([str(O / f"{name}.exe")], capture_output=True, timeout=60)
     print(f"PROBE {name} exit={p.returncode} bytes={len(p.stdout)}")
     text = base64.b64encode(zlib.compress(p.stdout, 9)).decode()
