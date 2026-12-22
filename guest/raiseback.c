@@ -19,7 +19,7 @@ IMPORT BOOL WINAPI SetCursorPos(int x, int y);
 IMPORT int WINAPI GetSystemMetrics(int index);
 IMPORT HWND WINAPI GetForegroundWindow(void);
 IMPORT BOOL WINAPI SetForegroundWindow(HWND hwnd);
-IMPORT void WINAPI keybd_event(BYTE key, BYTE scan, DWORD flags, DWORD_PTR extra);
+IMPORT void WINAPI keybd_event(BYTE key, BYTE scan, DWORD flags, DWORD extra);
 
 #define WS_POPUP 0x80000000u
 #define WS_APPLICATION 0x84CA0000u
