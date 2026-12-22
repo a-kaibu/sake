@@ -151,6 +151,7 @@ pub struct Class {
 }
 
 pub use self::family::{Family, Role};
+pub use self::input::pointer::Travel;
 
 /// ウィンドウの寿命の段階。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

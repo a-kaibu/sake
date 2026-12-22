@@ -1,23 +1,40 @@
 //! ユーザーモードだけで済む関数 (kernel32 のクリティカルセクションの出入り・最後のエラー・スレッドとプロセスの
-//! 番号・TLS の値と、user32 の PeekMessageA の「列が空」の答え)。Windows では ntdll・kernelbase・user32 が
+//! 番号・TLS の値・GetTickCount と、winmm の timeGetTime、user32 の PeekMessageA の「列が空」の答え)。Windows では ntdll・kernelbase・user32 が
 //! システムコールなしで済ませる関数で、sake ではゲストの中で動く C の DLL (sake-crt の kernelbase.dll、
 //! guest/crt/kernelbase.c) が持つ。互換層の境界を出ないので、呼び出しに翻訳したコードの出入りも互換層の処理も
 //! 要らない。
 //!
 //! これらの名前は、import・転送・GetProcAddress のどれでも kernelbase.dll の同じ名前の export に結びつける
 //! (互換層の関数の表には無い)。プロセスの初めに、実行ファイルの依存より先に kernelbase.dll を読む。
+//!
+//! GetTickCount と timeGetTime の値は、互換層がスレッドを実行する前にそのスレッド環境へ置く
+//! ([`Windows::show_clock`])。kome の時刻は実行権の切れ目でしか進まないので、実行の間は置いた値がいつも
+//! 今の時刻の値である。時計を読んで回って待つゲーム (47d8 の体験版は 6 億命令で 440 万回) が境界を出ない。
+
+use kome::ThreadId;
 
 use crate::end::End;
 use crate::pe::Symbol;
 
-use super::Windows;
 use super::api::Dll;
+use super::calls::return_words_64;
+use super::env::abi::{self, Guest};
+use super::winmm::timer::{tick_count_millis, time_millis};
+use super::{Env, Windows, state};
 
 /// ゲストの中で動く関数を持つ DLL。
 pub(super) const USERLAND: &str = "kernelbase.dll";
 
+/// スレッド環境の User32Reserved の三つ目の語: 今の時刻の GetTickCount の値 (guest/crt/kernelbase.c の
+/// TEB_TICK_COUNT と同じ位置、lint teb-offsets)。
+const TEB_TICK_COUNT: u32 = 0xB4;
+
+/// スレッド環境の User32Reserved の四つ目の語: 今の時刻の timeGetTime の値 (guest/crt/kernelbase.c の
+/// TEB_TIME_MILLIS と同じ位置、lint teb-offsets)。
+const TEB_TIME_MILLIS: u32 = 0xB8;
+
 /// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。
-pub(super) const IN_GUEST: [(Dll, &str); 11] = [
+pub(super) const IN_GUEST: [(Dll, &str); 13] = [
     (Dll::Kernel32, "EnterCriticalSection"),
     (Dll::Kernel32, "TryEnterCriticalSection"),
     (Dll::Kernel32, "LeaveCriticalSection"),
@@ -28,6 +45,8 @@ pub(super) const IN_GUEST: [(Dll, &str); 11] = [
     (Dll::Kernel32, "IsDebuggerPresent"),
     (Dll::Kernel32, "TlsGetValue"),
     (Dll::Kernel32, "TlsSetValue"),
+    (Dll::Kernel32, "GetTickCount"),
+    (Dll::Winmm, "timeGetTime"),
     (Dll::User32, "PeekMessageA"),
 ];
 
@@ -62,6 +81,31 @@ impl Windows {
     pub(super) fn guest_entry(&mut self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
         let Some(name) = in_guest(module, symbol) else { return Ok(None) };
         self.export(USERLAND, &Symbol::Name(name.to_owned())).map(Some)
+    }
+
+    /// これから実行するスレッド `thread` のスレッド環境に、kome の今の時刻の GetTickCount と timeGetTime の値を
+    /// 置く (前に置いたのが同じスレッドの同じ時刻なら、書かない)。
+    ///
+    /// # 契約
+    /// - 前: 動いているプロセスは `thread` のプロセス @caller
+    /// - 拒む: スレッドの状態が無い、またはスレッド環境へ書けなければ `End`
+    /// - 後: スレッド環境の二つの語が、kome の今の時刻の [`tick_count_millis`] の下位 32 ビットと [`time_millis`] @test(sake::guests tickcount::the_default_host_matches_windows) @test(sake::guests mmtimer::the_default_host_matches_windows) @test(sake::clockspin every_thread_reads_the_clock_of_its_own_slice)
+    /// - 変える: self, env
+    /// - 失敗: 変えうる self, env — 書く途中で止まる
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId) -> Result<(), End>)]
+    pub(crate) fn show_clock(&mut self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
+        let shown = Some((thread, env.kernel.now()));
+        if self.core.clock_shown == shown {
+            return Ok(());
+        }
+        let now = env.kernel.now();
+        let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
+        let (tick, _) = return_words_64(tick_count_millis(now));
+        for (offset, value) in [(TEB_TICK_COUNT, tick), (TEB_TIME_MILLIS, time_millis(now))] {
+            abi::write_u32(self.core.process, env, teb.wrapping_add(offset), value).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))?;
+        }
+        self.core.clock_shown = shown;
+        Ok(())
     }
 }
 

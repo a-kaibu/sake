@@ -195,19 +195,55 @@ clauses = ["DDRAW.KEY.UNSET"]
 kani = "ddraw_fast_key"
 
 [[check]]
-apis = ["dinput8!DirectInput8Create"]
+apis = ["dinput!IDirectInputDevice::Acquire", "dinput!IDirectInputDevice::Unacquire", "dinput8!IDirectInputDevice8::Acquire", "dinput8!IDirectInputDevice8::Unacquire"]
 clauses = []
-kani = "dinput_version"
-domain = "任意の 32 ビットの版"
+kani = "dinput_last_errors"
+domain = "二つの DLL・取得の前の様子・前面に結び付くかの全ての組と、任意の 32 ビットの答え"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "d3dx9!ID3DXBuffer::AddRef", "d3dx9!ID3DXBuffer::QueryInterface"]
+apis = ["dinput!IDirectInputDevice::GetDeviceState", "user32!SendInput"]
+clauses = []
+kani = "user_pointer_travel"
+domain = "ホストの任意の二つの位置と任意の相対の動き"
+
+[[check]]
+apis = ["dinput!IDirectInputDevice::GetDeviceState", "user32!SendInput"]
+clauses = []
+kani = "user_pointer_unaccelerated"
+domain = "i32 の全ての動き"
+
+[[check]]
+apis = ["dinput!IDirectInputDevice::GetDeviceState"]
+clauses = []
+kani = "dinput_mouse_state"
+domain = "三つの軸の動きと三つのボタンのバイトの全ての値"
+
+[[check]]
+apis = ["dinput!IDirectInputDevice::GetDeviceState"]
+clauses = []
+kani = "user_pointer_buttons"
+domain = "任意の二つのボタンの出来事"
+
+[[check]]
+apis = ["dinput!IDirectInputDevice::SetDataFormat"]
+clauses = []
+kani = "dinput_mouse_format"
+domain = "頭の六つの語・番号・GUID (無いものも)・オブジェクトの三つの語の全ての値"
+
+[[check]]
+apis = ["dinput8!DirectInput8Create", "dinput!DirectInputCreateA"]
+clauses = []
+kani = "dinput_version"
+domain = "二つの世代と任意の 32 ビットの版"
+
+[[check]]
+apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dx9!ID3DXBuffer::AddRef", "d3dx9!ID3DXBuffer::QueryInterface"]
 clauses = []
 kani = "ole_reference_added"
 domain = "参照の数の全ての u32"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::CreateDevice"]
+apis = ["dinput8!IDirectInput8::CreateDevice", "dinput!IDirectInput::CreateDevice"]
 clauses = []
 kani = "dinput_device_guids"
 domain = "GUID の全ての 16 バイト"
@@ -219,46 +255,46 @@ kani = "dinput_enumeration"
 domain = "任意の 32 ビットの種類と旗"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::QueryInterface", "dinput8!IDirectInputDevice8::QueryInterface", "dinput8!DirectInput8Create"]
+apis = ["dinput8!IDirectInput8::QueryInterface", "dinput8!IDirectInputDevice8::QueryInterface", "dinput8!DirectInput8Create", "dinput!IDirectInput::QueryInterface", "dinput!IDirectInputDevice::QueryInterface"]
 clauses = []
 kani = "dinput_wanted_faces"
-domain = "GUID の全ての 16 バイトと二つの種類"
+domain = "GUID の全ての 16 バイトと四つの種類"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "d3dx9!ID3DXBuffer::Release"]
+apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dx9!ID3DXBuffer::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
 
 [[check]]
-apis = ["dinput8!IDirectInputDevice8::GetDeviceState"]
+apis = ["dinput8!IDirectInputDevice8::GetDeviceState", "dinput!IDirectInputDevice::GetDeviceState"]
 clauses = []
 kani = "user_scan_events"
 domain = "任意の二つのキーの出来事・任意の境・任意の番号"
 
 [[check]]
-apis = ["dinput8!IDirectInputDevice8::GetDeviceState"]
+apis = ["dinput8!IDirectInputDevice8::GetDeviceState", "dinput!IDirectInputDevice::GetDeviceState"]
 clauses = []
 kani = "user_scan_numbers"
 domain = "走査コードの全ての値"
 
 [[check]]
-apis = ["dinput8!IDirectInputDevice8::SetCooperativeLevel"]
+apis = ["dinput8!IDirectInputDevice8::SetCooperativeLevel", "dinput!IDirectInputDevice::SetCooperativeLevel"]
 clauses = []
 kani = "dinput_cooperative_level"
 domain = "任意の 32 ビットのハンドルと旗"
 
 [[check]]
-apis = ["dinput8!IDirectInputDevice8::SetDataFormat", "dinput8!IDirectInputDevice8::SetCooperativeLevel", "dinput8!IDirectInputDevice8::Acquire", "dinput8!IDirectInputDevice8::Unacquire", "dinput8!IDirectInputDevice8::GetDeviceState"]
-clauses = []
-kani = "dinput_device_steps"
-domain = "装置の任意の四つの操作と任意の前面・版・数・大きさ"
-
-[[check]]
-apis = ["dinput8!IDirectInputDevice8::SetDataFormat"]
+apis = ["dinput8!IDirectInputDevice8::SetDataFormat", "dinput!IDirectInputDevice::SetDataFormat"]
 clauses = []
 kani = "dinput_keyboard_format"
 domain = "頭の六つの語・番号・オブジェクトの三つの語の全ての値"
+
+[[check]]
+apis = ["dinput8!IDirectInputDevice8::SetDataFormat", "dinput8!IDirectInputDevice8::SetCooperativeLevel", "dinput8!IDirectInputDevice8::Acquire", "dinput8!IDirectInputDevice8::Unacquire", "dinput8!IDirectInputDevice8::GetDeviceState", "dinput!IDirectInputDevice::SetDataFormat", "dinput!IDirectInputDevice::SetCooperativeLevel", "dinput!IDirectInputDevice::Acquire", "dinput!IDirectInputDevice::Unacquire", "dinput!IDirectInputDevice::GetDeviceState"]
+clauses = []
+kani = "dinput_device_steps"
+domain = "装置の任意の四つの操作と任意の前面・版・数・大きさ"
 
 [[check]]
 apis = ["dsound!DirectSoundCreate8", "dsound!IDirectSound::CreateSoundBuffer"]
@@ -1582,6 +1618,11 @@ clauses = []
 kani = "kernelbase_last_error"
 
 [[check]]
+apis = ["kernelbase!GetTickCount", "kernelbase!timeGetTime"]
+clauses = []
+kani = "kernelbase_clock"
+
+[[check]]
 apis = ["kernelbase!IsDebuggerPresent"]
 clauses = []
 kani = "kernelbase_debugger_present"
@@ -1694,10 +1735,22 @@ kani = "ole_clsid_braced"
 domain = "波括弧の GUID の任意の 38 単位での、書く長さと全体の正しさと最後のバイトの値。ProgID の表・空・NULL・最後のエラーは guest/clsidprog.c と guest/clsidole.c の縦断試験。"
 
 [[check]]
+apis = ["ole32!CoCreateInstance", "quartz!IFilterGraph::QueryInterface"]
+clauses = []
+kani = "quartz_wanted"
+domain = "IID の全ての 16 バイト"
+
+[[check]]
 apis = ["ole32!CoCreateInstance"]
 clauses = []
 kani = "ole32_activation"
 domain = "CoCreateInstance の初期化の有無・出力先の NULL・全ての文脈・集約の組で、作る前に決まる答え。クラスの作成と最後のエラーは guest/comdsound.c の縦断試験。"
+
+[[check]]
+apis = ["ole32!CoCreateInstance"]
+clauses = []
+kani = "ole32_class_rules"
+domain = "表の三つのクラスの全て"
 
 [[check]]
 apis = ["ole32!CoGetMalloc", "ole32!IMalloc::AddRef", "ole32!IMalloc::Release", "ole32!IMalloc::Alloc", "ole32!IMalloc::Realloc", "ole32!IMalloc::Free", "ole32!IMalloc::GetSize", "ole32!IMalloc::HeapMinimize", "shell32!SHGetMalloc"]
@@ -1733,6 +1786,18 @@ apis = ["ole32!OleUninitialize"]
 clauses = []
 kani = "ole_release_rule"
 domain = "OleUninitialize の OLE と COM の回数の全ての組での決め方。答えと最後のエラーは guest/oleinit.c の縦断試験。"
+
+[[check]]
+apis = ["quartz!IFilterGraph::AddRef"]
+clauses = []
+kani = "ole_reference_added"
+domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["quartz!IFilterGraph::Release"]
+clauses = []
+kani = "ole_release_count"
+domain = "参照の数の全ての u32"
 
 [[check]]
 apis = ["sake!ControlProc", "user32!SendDlgItemMessageA"]
@@ -2553,6 +2618,12 @@ domain = "i386 の通常の W 登録、同一所有者の大小違いの W 重�
 # 登録の五行だけの SHA-256 (CRLF): f1446008e07c0d0b4c60fe2886728a342f62bd5b667fbb89732f905c44804331
 # 元の w/s/a は別プロセス。classexw は 2 種の W 照会の成功も含めた別の PE で、三手順と引数なしの通しを比較。
 # A の照会の所有者、短い宣言の後の W 照会の失敗も観測したが、いずれも実装の照会範囲・golden には含めない。
+
+[[check]]
+apis = ["user32!SendInput"]
+clauses = []
+kani = "user_absolute_pixel"
+domain = "全ての 32 ビットの座標と画面の長さ"
 
 [[check]]
 apis = ["user32!SendInput"]
