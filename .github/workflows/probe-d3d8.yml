@@ -23,7 +23,7 @@ jobs:
       - run: cargo run -q --locked -p sake-testkit --bin sake-guest -- target/guest
       - run: |
           cargo build -q --locked -p sake-testkit --bin exit-code
-          for name in d3d8process d3d8cursor; do
+          for name in d3d8process; do
             for round in 1 2; do
               code=$(timeout 300 target/debug/exit-code target/guest/$name.exe $name.$round.txt $name.$round.err) || true
               echo "$name $round exit=$code lines=$(wc -l < $name.$round.txt)"

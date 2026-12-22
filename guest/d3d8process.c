@@ -401,9 +401,10 @@ static void hazes(void) {
     render(28, 1);
     render(36, bits(-0.5f));
     render(37, bits(2.5f));
-    for (m = 0; m < 4; m++) {
+    for (m = 0; m < 6; m++) {
         render(140, m & 1 ? 3 : 0);
-        render(137, m >> 1);
+        render(137, m >> 1 != 0);
+        render(29, m >> 2);
         for (i = 0; i < COUNT(forms); i++) {
             for (k = 0; k < COUNT(into); k++) {
                 static const DWORD half[3] = {0, 0, ROWS / 2};
@@ -412,6 +413,7 @@ static void hazes(void) {
         }
     }
     render(28, 0);
+    render(29, 0);
     render(137, 0);
     render(140, 0);
 }
