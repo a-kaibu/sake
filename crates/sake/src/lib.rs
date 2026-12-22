@@ -21,6 +21,11 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+// 単体試験の `#[test]` を、ライブラリの中の一覧 [`unit`] に足すものに替える。
+#[cfg(feature = "unit")]
+#[macro_use]
+extern crate sake_unit_macros;
+
 pub mod compat;
 pub mod copies;
 pub mod end;
@@ -34,4 +39,6 @@ pub mod session;
 pub mod svc;
 pub mod text;
 pub mod trace;
+#[cfg(feature = "unit")]
+pub mod unit;
 pub mod win;
