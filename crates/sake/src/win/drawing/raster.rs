@@ -54,27 +54,37 @@ pub(in crate::win) enum Shade {
 /// テクスチャの標本に掛ける、どの頂点も同じ頂点の色。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Dye {
-    /// 掛ける色 (掛けないなら 255)。
+    /// 掛ける値 (掛けないなら 255、テクスチャの値を使わないなら 0)。
     pub(in crate::win) tint: Channels<u8>,
-    /// 足す色 (足さないなら 0)。
+    /// 掛けた後に足す値 (足さないなら 0)。
     pub(in crate::win) glow: Channels<u8>,
-    /// テクスチャのアルファに替わる、頂点のアルファ。
-    pub(in crate::win) alpha: Option<u8>,
 }
 
 impl Dye {
     /// 標本 `sample` に掛けた色 (1 が全て)。
     ///
     /// # 契約
-    /// - 後: 色だけに掛けてから足して 1 で止め、アルファを替えた値 @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
+    /// - 後: 四つの値とも、掛けてから足して 1 で止めた値 @test(sake::guests d3d9alpha::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows) @test(sake::guests d3d9frame::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも (掛けて足すだけ)
     #[flux_rs::spec(fn(&Self, [f32; _]) -> [f32; _])]
     fn on(&self, [blue, green, red, alpha]: Channels<f32>) -> Channels<f32> {
-        let [tint_blue, tint_green, tint_red, _] = shares(self.tint);
-        let [glow_blue, glow_green, glow_red, _] = shares(self.glow);
+        let [tint_blue, tint_green, tint_red, kept] = shares(self.tint);
+        let [glow_blue, glow_green, glow_red, own] = shares(self.glow);
         let lit = |value: f32, tint: f32, glow: f32| (value * tint + glow).min(1.0);
-        [lit(blue, tint_blue, glow_blue), lit(green, tint_green, glow_green), lit(red, tint_red, glow_red), self.alpha.map_or(alpha, share)]
+        [lit(blue, tint_blue, glow_blue), lit(green, tint_green, glow_green), lit(red, tint_red, glow_red), lit(alpha, kept, own)]
+    }
+
+    /// 四つ目のバイトを使わないテクセルに掛ける値。
+    ///
+    /// # 契約
+    /// - 後: アルファはどのテクセルでも、255 のテクセルの値 @test(sake::guests d3d9draw::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどれも 8 ビット
+    #[flux_rs::spec(fn(Self) -> Self)]
+    const fn opaque(self) -> Self {
+        let ([tint_blue, tint_green, tint_red, kept], [glow_blue, glow_green, glow_red, own]) = (self.tint, self.glow);
+        Dye { tint: [tint_blue, tint_green, tint_red, 0], glow: [glow_blue, glow_green, glow_red, kept.saturating_add(own)] }
     }
 }
 
@@ -129,6 +139,7 @@ fn blend_share(blend: Blend, value: f32, alpha: f32, below: f32) -> f32 {
         Blend::Sum => value + below,
         Blend::Over => value * alpha + below * (1.0 - alpha),
         Blend::Glow => value * alpha + below,
+        Blend::Veil => value * (1.0 - alpha) + below * alpha,
     }
 }
 
@@ -155,6 +166,8 @@ pub(in crate::win) enum Blend {
     Over,
     /// 元の色のアルファ倍と先の色の和 (SRCALPHA, ONE)。
     Glow,
+    /// 先の色を元のアルファの割合だけ残す (INVSRCALPHA, SRCALPHA)。
+    Veil,
 }
 
 /// 一つの三角形の、画素ごとの色の求め方。三角形の中で変わらない平面を先に求めておく。
@@ -268,7 +281,7 @@ impl Line<'_> {
     /// 篩型で絞らない: 列はどの値でも (並びの中だけを読み書きする)
     #[flux_rs::spec(fn(&Self, usize, Blend, bool, &mut [[u8; _]]) -> usize)]
     fn paint(&self, start: usize, blend: Blend, alpha: bool, pixels: &mut [Channels<u8>]) -> usize {
-        let dye = Dye { alpha: self.dye.alpha.or((!self.texture.alpha).then_some(u8::MAX)), ..*self.dye };
+        let dye = if self.texture.alpha { *self.dye } else { self.dye.opaque() };
         let mut done = 0usize;
         while let Some(rest) = pixels.get_mut(done..).filter(|rest| !rest.is_empty()) {
             let reads = self.columns.from(start.saturating_add(done));
@@ -525,13 +538,15 @@ mod tests {
     #[test]
     fn whole_texels_match_the_single_precision_colors() {
         let every: Vec<u8> = (0..=u8::MAX).collect();
-        for blend in [Blend::Replace, Blend::Sum, Blend::Over, Blend::Glow] {
+        for blend in [Blend::Replace, Blend::Sum, Blend::Over, Blend::Glow, Blend::Veil] {
             for alpha in every.iter().copied() {
                 for (index, value) in every.iter().copied().enumerate().skip(usize::from(alpha % 5)).step_by(5) {
-                    let glow: Channels<u8> = [0, alpha.rotate_left(3), value.reverse_bits(), 9];
+                    // テクスチャのアルファだけ・頂点のアルファだけ・和・積。
+                    let (kept, own) = [(u8::MAX, 0), (0, alpha), (u8::MAX, value.rotate_left(5)), (value.rotate_left(3), 0)].get(index % 4).copied().unwrap_or_default();
+                    let glow: Channels<u8> = [0, alpha.rotate_left(3), value.reverse_bits(), own];
                     // 三つに二つは色を掛ける。
-                    let tint = if index % 3 == 0 { [u8::MAX; 4] } else { [value.rotate_left(1), !alpha, u8::MAX, 3] };
-                    let dye = Dye { tint, glow, alpha: (index % 2 == 0).then_some(alpha) };
+                    let tint = if index % 3 == 0 { [u8::MAX, u8::MAX, u8::MAX, kept] } else { [value.rotate_left(1), !alpha, u8::MAX, kept] };
+                    let dye = Dye { tint, glow };
                     let texel = [value, value, value, alpha];
                     for low in (value % 7..=u8::MAX).step_by(7) {
                         let under = [low, low.reverse_bits(), !low, alpha];

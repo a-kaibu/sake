@@ -109,6 +109,10 @@ enum Opacity {
     Texture,
     /// 頂点の一つ目の色のアルファ。
     Vertex,
+    /// 二つの積。
+    Product,
+    /// 1 で止めた二つの和。
+    Sum,
 }
 
 /// 描画の状態を読んだもの。
@@ -161,6 +165,7 @@ impl Pipeline {
             (1, 2, 2) => Blend::Sum,
             (1, 5, 6) => Blend::Over,
             (1, 5, 2) => Blend::Glow,
+            (1, 6, 5) => Blend::Veil,
             _ => return None,
         };
         // COLOROP・COLORARG1・COLORARG2。
@@ -169,10 +174,12 @@ impl Pipeline {
             (4, TEXTURE, DIFFUSE | CURRENT) => Stage::Modulate,
             _ => return None,
         };
-        // ALPHAOP = SELECTARG1 と ALPHAARG1。
-        let opacity = match (stage(4)?, stage(5)?) {
-            (2, TEXTURE) => Opacity::Texture,
-            (2, DIFFUSE) => Opacity::Vertex,
+        // ALPHAOP・ALPHAARG1・ALPHAARG2。
+        let opacity = match (stage(4)?, stage(5)?, stage(6)?) {
+            (2, TEXTURE, _) => Opacity::Texture,
+            (2, DIFFUSE, _) => Opacity::Vertex,
+            (4, TEXTURE, DIFFUSE | CURRENT) => Opacity::Product,
+            (7, TEXTURE, DIFFUSE | CURRENT) => Opacity::Sum,
             _ => return None,
         };
         let address = |index: usize| match sampler(index)? {
@@ -193,7 +200,7 @@ impl Pipeline {
 /// 形 `vertex` の頂点一つのバイト列から。
 ///
 /// # 契約
-/// - 拒む: 短いか、奥行きが 0 でないか、同次座標の逆数が 1 でないか、位置が ±16384 の外なら `None`
+/// - 拒む: 短いか、奥行きが 0 でも 1 でもないか、同次座標の逆数が 1 でないか、位置が ±16384 の外なら `None`
 /// - 後: 位置は 1/256 画素へ、半分は偶数へ丸めたもの @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (測っていない頂点は拒む)
@@ -208,7 +215,7 @@ fn corner(bytes: &[u8], vertex: Vertex) -> Option<Corner> {
     };
     let uv = [words.next()?, words.next()?].map(f32::from_le_bytes);
     let near = |at: f32| at.abs() <= FARTHEST;
-    if z != 0.0 || rhw != 1.0 || !near(x) || !near(y) || !uv.iter().copied().all(near) {
+    if (z != 0.0 && z != 1.0) || rhw != 1.0 || !near(x) || !near(y) || !uv.iter().copied().all(near) {
         return None;
     }
     let snap = |at: f32| i64::from(trunc_i32((at * 256.0).round_ties_even()));
@@ -318,17 +325,19 @@ fn shade(corners: &[Corner; 3], sheet: Option<&Sheet>, pipeline: Pipeline) -> Op
     match (sheet, same) {
         (None, true) => Some(Shade::Flat(color)),
         (None, false) if exact(corners) => Some(Shade::Diffuse),
-        (Some(sheet), _) if exact(corners) && half_of_rectangle(corners) && (same || (pipeline.stage, pipeline.opacity) == (Stage::Plain, Opacity::Texture)) => {
-            let tint = match pipeline.stage {
-                Stage::Plain => [u8::MAX; 4],
-                Stage::Modulate => color,
+        (Some(sheet), _) if (same || (pipeline.stage, pipeline.opacity) == (Stage::Plain, Opacity::Texture)) => {
+            let ([blue, green, red, own], [glow_blue, glow_green, glow_red, _]) = (color, glow);
+            let [blue, green, red] = match pipeline.stage {
+                Stage::Plain => [u8::MAX; 3],
+                Stage::Modulate => [blue, green, red],
             };
-            let [_, _, _, own] = color;
-            let alpha = match pipeline.opacity {
-                Opacity::Texture => None,
-                Opacity::Vertex => Some(own),
+            let (kept, added) = match pipeline.opacity {
+                Opacity::Texture => (u8::MAX, 0),
+                Opacity::Vertex => (0, own),
+                Opacity::Product => (own, 0),
+                Opacity::Sum => (u8::MAX, own),
             };
-            Some(Shade::Texture { sheet: sheet.clone(), dye: Dye { tint, glow, alpha } })
+            Some(Shade::Texture { sheet: sheet.clone(), dye: Dye { tint: [blue, green, red, kept], glow: [glow_blue, glow_green, glow_red, added] } })
         }
         (None | Some(_), _) => None,
     }
