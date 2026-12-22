@@ -65,6 +65,7 @@ IMPORT BOOL WINAPI GdiFlush(void);
 #define ID_CHECK 10000
 #define ID_OK 10001
 #define ID_QUIT 2
+#define ID_MORE 10002
 #define GWL_WNDPROC (-4)
 #define GWL_STYLE (-16)
 #define WIDTH 300
@@ -75,6 +76,7 @@ static HWND text;
 static HWND check;
 static HWND ok;
 static HWND quit;
+static HWND more;
 static int depth;
 
 static void put_value(const char *name, DWORD value) {
@@ -86,7 +88,7 @@ static void put_value(const char *name, DWORD value) {
 static void put_window(const char *name, HWND hwnd) {
     put(name);
     put("=");
-    put(hwnd == NULL ? "null" : hwnd == window ? "win" : hwnd == text ? "text" : hwnd == check ? "check" : hwnd == ok ? "ok" : hwnd == quit ? "quit" : "other");
+    put(hwnd == NULL ? "null" : hwnd == window ? "win" : hwnd == text ? "text" : hwnd == check ? "check" : hwnd == ok ? "ok" : hwnd == quit ? "quit" : hwnd == more ? "more" : "other");
 }
 
 static void indent(void) {
@@ -153,10 +155,14 @@ static void put_args(UINT msg, WPARAM wparam, LPARAM lparam) {
     }
 }
 
-/* 差し替える前のボタンの手続き。 */
+/* 差し替える前のボタンと Static の手続き。 */
 static WNDPROC old_button;
+static WNDPROC old_static;
 
 static LRESULT pass(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (window != NULL && hwnd == text) {
+        return CallWindowProcA(old_static, hwnd, msg, wparam, lparam);
+    }
     if (window != NULL && hwnd != window) {
         return CallWindowProcA(old_button, hwnd, msg, wparam, lparam);
     }
@@ -234,7 +240,7 @@ static void put_color(DWORD color) {
 
 /* クライアントの画素の写しと、子ごとの前に書いた絵。 */
 static DWORD *bits;
-static DWORD drawn[3][WIDTH * HEIGHT];
+static DWORD drawn[4][WIDTH * HEIGHT];
 
 /* 子 index の長方形 (x, y, cx, cy) の画素を書く。 */
 static void draw(int index, const char *name, int x0, int y0, int cx, int cy) {
@@ -295,6 +301,7 @@ static void look(void) {
     draw(0, "check", 30, 40, 100, 20);
     draw(1, "ok", 20, 80, 60, 24);
     draw(2, "quit", 101, 80, 61, 25);
+    draw(3, "more", 180, 40, 100, 20);
 }
 
 static void state(const char *name) {
@@ -302,6 +309,7 @@ static void state(const char *name) {
     put_value(" check_state", (DWORD)CallWindowProcA(old_button, check, 0x00F2u, 0, 0));
     put_value(" ok_state", (DWORD)CallWindowProcA(old_button, ok, 0x00F2u, 0, 0));
     put_value(" quit_state", (DWORD)CallWindowProcA(old_button, quit, 0x00F2u, 0, 0));
+    put_value(" more_state", (DWORD)CallWindowProcA(old_button, more, 0x00F2u, 0, 0));
     put_window(" focus", GetFocus());
     put_window(" active", GetActiveWindow());
     put_window(" foreground", GetForegroundWindow());
@@ -326,7 +334,7 @@ static void pump(const char *name) {
             Sleep(40);
             continue;
         }
-        if (msg.message >= 0xC000u || (msg.hwnd != NULL && msg.hwnd != window && msg.hwnd != text && msg.hwnd != check && msg.hwnd != ok && msg.hwnd != quit)) {
+        if (msg.message >= 0xC000u || (msg.hwnd != NULL && msg.hwnd != window && msg.hwnd != text && msg.hwnd != check && msg.hwnd != ok && msg.hwnd != quit && msg.hwnd != more)) {
             DispatchMessageA(&msg);
             continue;
         }
@@ -417,16 +425,19 @@ void entry(void) {
     check = CreateWindowExA(0, "BUTTON", "Check", 0x50030003u, 30, 40, 100, 20, made, (HMENU)ID_CHECK, module, NULL);
     ok = CreateWindowExA(0, "BUTTON", "OK", 0x50010000u, 20, 80, 60, 24, made, (HMENU)ID_OK, module, NULL);
     quit = CreateWindowExA(0, "BUTTON", "Quit", 0x50010000u, 101, 80, 61, 25, made, (HMENU)ID_QUIT, module, NULL);
+    more = CreateWindowExA(0, "BUTTON", "More", 0x50010003u, 180, 40, 100, 20, made, (HMENU)ID_MORE, module, NULL);
     SendMessageA(text, 0x0030u, (WPARAM)font, 0);
     SendMessageA(check, 0x0030u, (WPARAM)font, 0);
     SendMessageA(ok, 0x0030u, (WPARAM)font, 0);
     SendMessageA(quit, 0x0030u, (WPARAM)font, 0);
+    SendMessageA(more, 0x0030u, (WPARAM)font, 0);
     SetFocus(ok);
     ShowWindow(made, 5);
     UpdateWindow(made);
     old_button = (WNDPROC)SetWindowLongA(check, GWL_WNDPROC, (LONG)proc);
     SetWindowLongA(ok, GWL_WNDPROC, (LONG)proc);
     SetWindowLongA(quit, GWL_WNDPROC, (LONG)proc);
+    SetWindowLongA(more, GWL_WNDPROC, (LONG)proc);
     window = made;
     pump("shown");
     at(100, 20);
@@ -440,6 +451,7 @@ void entry(void) {
     Sleep(600);
     mouse(MOUSEEVENTF_LEFTDOWN);
     mouse(MOUSEEVENTF_LEFTUP);
+    pump("check.first");
     mouse(MOUSEEVENTF_LEFTDOWN);
     mouse(MOUSEEVENTF_LEFTUP);
     pump("check.double");
@@ -462,6 +474,7 @@ void entry(void) {
     Sleep(600);
     mouse(MOUSEEVENTF_LEFTDOWN);
     mouse(MOUSEEVENTF_LEFTUP);
+    pump("ok.first");
     mouse(MOUSEEVENTF_LEFTDOWN);
     mouse(MOUSEEVENTF_LEFTUP);
     pump("ok.double");
@@ -497,18 +510,44 @@ void entry(void) {
     key(0x09, 0x0F);
     key_up(0x10, 0x2A);
     pump("shift.tab.ok");
+    old_static = (WNDPROC)SetWindowLongA(text, GWL_WNDPROC, (LONG)proc);
     key(0x27, 0x4D);
     pump("right");
     key(0x28, 0x50);
     pump("down");
+    key(0x28, 0x50);
+    pump("down.last");
+    key(0x25, 0x4B);
+    pump("left.more");
     key(0x25, 0x4B);
     pump("left");
     key(0x26, 0x48);
     pump("up");
-    key(0x41, 0x1E);
-    pump("letter");
     key(0x1B, 0x01);
     pump("escape");
+    at(185, 50);
+    pump("over.more");
+    mouse(MOUSEEVENTF_LEFTDOWN);
+    mouse(MOUSEEVENTF_LEFTUP);
+    pump("more.click");
+    SetLastError(MARK);
+    SetFocus(ok);
+    pump("focus.ok");
+    at(30, 90);
+    pump("over.undefault");
+    mouse(MOUSEEVENTF_LEFTDOWN);
+    mouse(MOUSEEVENTF_LEFTUP);
+    pump("undefault.click");
+    SetLastError(MARK);
+    SetFocus(check);
+    SetLastError(MARK);
+    SendMessageA(quit, 0x00F4u, 1, 1);
+    pump("default.quit");
+    at(110, 90);
+    pump("over.default");
+    mouse(MOUSEEVENTF_LEFTDOWN);
+    mouse(MOUSEEVENTF_LEFTUP);
+    pump("default.click");
     put_value("destroy", (DWORD)DestroyWindow(made));
     put("\r\ndlgspy: exit\r\n");
     ExitProcess(42);
