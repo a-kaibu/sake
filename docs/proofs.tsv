@@ -203,6 +203,10 @@ gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高�
 gdi_text_length	1	TextOutA の長さの道 (負の長さ・既定のフォントのメモリ DC の長さ 0・描く)。全ての u32 の長さと既定のフォントか否か。DC の状態の読み出しと描画を除く
 gdi_wide_name_field	6	4 単位の欄と、5 単位までの全ての名前
 gdiplus_admission	1	GdiplusStartup の起動の構造の版・呼び戻し・裏のスレッドの抑えと、出力の構造の有無の全ての組 (admit)。ゲストのメモリの読み書きと裏のスレッドを除く
+gdiplus_matrix_elements	7	行列の六つの要素の全てのビット列 (Matrix::of と elements が NaN でもビットのまま往復する)。
+gdiplus_matrix_handles_differ	1	行列のポインタの、渡した数の全ての組 (next_handle)。番号が尽きるときを除く
+gdiplus_matrix_order	1	GpMatrixOrder の全 u32 (Order::of)。
+gdiplus_nan_operands	1	単精度の四則の NaN の答え (settle) の、オペランドと答えの全てのビット列。NaN でない答えの値は除く (IEEE で決まる)
 gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。

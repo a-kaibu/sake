@@ -948,6 +948,34 @@ test = "sake::guests widefont_matches_japanese_windows"
 domain = "全ての揃えの値と、32 ビットの位置・幅・高さ・上がり"
 
 [[check]]
+apis = ["gdiplus!GdipCreateMatrix", "gdiplus!GdipCreateMatrix2", "gdiplus!GdipCreateMatrix3", "gdiplus!GdipCreateMatrix3I", "gdiplus!GdipCloneMatrix"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipmat::the_default_host_matches_windows"
+domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと"
+
+[[check]]
+apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix", "gdiplus!GdipInvertMatrix", "gdiplus!GdipTransformMatrixPoints", "gdiplus!GdipTransformMatrixPointsI", "gdiplus!GdipVectorTransformMatrixPoints", "gdiplus!GdipVectorTransformMatrixPointsI", "gdiplus!GdipIsMatrixInvertible", "gdiplus!GdipIsMatrixIdentity", "gdiplus!GdipIsMatrixEqual"]
+clauses = []
+kani = "gdiplus_nan_operands"
+test = "sake::guests gdipmat::the_default_host_matches_windows"
+domain = "単精度の四則の答えとオペランドの全てのビット列について、NaN の内容"
+
+[[check]]
+apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix"]
+clauses = []
+kani = "gdiplus_matrix_order"
+test = "sake::guests gdipmat::the_default_host_matches_windows"
+domain = "順の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipSetMatrixElements", "gdiplus!GdipGetMatrixElements"]
+clauses = []
+kani = "gdiplus_matrix_elements"
+test = "sake::guests gdipmat::the_default_host_matches_windows"
+domain = "六つの要素の全てのビット列"
+
+[[check]]
 apis = ["gdiplus!GdiplusStartup", "gdiplus!GdiplusShutdown"]
 clauses = []
 kani = "gdiplus_tokens_differ"
