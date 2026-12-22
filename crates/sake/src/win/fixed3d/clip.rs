@@ -145,7 +145,7 @@ impl Bounds {
     fn of(places: &[[f32; 2]; 3], [width, height]: [f32; 2], near: bool) -> Self {
         let columns = places.map(|[x, _]| x);
         let rows = places.map(|[_, y]| y);
-        let edge = |size: f32, on: bool| if near || on { size } else { size - 0.5 };
+        let edge = |size: f32, on: bool| if !crate::k(8) { size - 0.5 } else if crate::k(13) { if on { size } else { size - 0.5 } } else if crate::k(9) || near || on { size } else { size - 0.5 };
         Bounds {
             right: edge(width, columns.contains(&width)),
             bottom: edge(height, rows.contains(&height)),
@@ -169,7 +169,7 @@ impl Bounds {
 pub(super) fn on_screen(corners: &[Corner<[f32; 2]>; 3], size: [f32; 2], near: bool) -> Vec<[Corner<[f32; 2]>; 3]> {
     let Bounds { right, bottom, sides } = Bounds::of(&corners.each_ref().map(|corner| corner.place), size, near);
     let between = |(a, _): &Marked, (b, _): &Marked, t: f32| {
-        let along = |a: f32, b: f32| a + t * (b - a);
+        let along = |a: f32, b: f32| if crate::k(10) { a * (1.0 - t) + b * t } else if crate::k(11) { t.mul_add(b - a, a) } else if crate::k(12) { b + (1.0 - t) * (a - b) } else { a + t * (b - a) };
         let ([ax, ay], [bx, by]) = (a.place, b.place);
         (Corner { place: [along(ax, bx), along(ay, by)], values: a.values.joined(&b.values, along) }, true)
     };

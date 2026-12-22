@@ -4,7 +4,7 @@
 //! (D3D9.DEPTH: 24 ビットへ、半分は偶数へ丸めた値)、混ぜ ([`super::blend`])、書く段の選択 (D3D9.COLORWRITE)。
 
 use super::blend::Blend;
-use super::color::{Rgba, bounded, byte, color};
+use super::color::{Rgba, bounded, color, share};
 use super::format::Format;
 use super::stage::{Chain, Varied};
 use crate::guest::host_len;
@@ -60,8 +60,8 @@ impl Compare {
     /// - 後: 比べ方の式の真偽 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, u32, u32) -> bool)]
-    const fn holds(self, new: u32, old: u32) -> bool {
+    #[flux_rs::spec(fn(Self, T, T) -> bool)]
+    fn holds<T: PartialOrd>(self, new: T, old: T) -> bool {
         match self {
             Compare::Never => false,
             Compare::Less => new < old,
@@ -371,7 +371,7 @@ impl Output {
         let made = if let Some(test) = self.alpha {
             let made = self.finished(chain.color(input), input);
             let [_, _, _, alpha] = made;
-            if !test.compare.holds(u32::from(byte(alpha)), u32::from(test.reference)) || !tested() {
+            if !test.compare.holds(alpha, share(test.reference)) || !tested() {
                 return;
             }
             made
@@ -381,6 +381,7 @@ impl Output {
             }
             self.finished(chain.color(input), input)
         };
+        if crate::k(1000) { eprintln!("P {x},{y} z {} src {:?} dif {:?} spec {:?} t0 {:?}", input.depth(), made.map(|v| v * 255.0), input.diffuse().map(|v| v * 255.0), input.specular().map(|v| v * 255.0), input.coordinates(0)); }
         let all = self.lanes & 0xF == 0xF;
         if self.blend.is_none() && all {
             target.format.write(made, pixel);

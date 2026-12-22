@@ -2719,6 +2719,16 @@ about = "Direct3D 8 の場面の画素を全て書くゲスト (`guest/d3d8dump.
 golden = false
 
 [[guest]]
+name = "d3d8pick"
+about = "計測 (`guest/d3d8pick.c`)。"
+golden = false
+
+[[guest]]
+name = "d3d8try"
+about = "計測 (`guest/d3d8try.c`)。"
+golden = false
+
+[[guest]]
 name = "d3d8init"
 about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
 golden = true

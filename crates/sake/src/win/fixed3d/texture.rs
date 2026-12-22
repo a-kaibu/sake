@@ -147,6 +147,8 @@ pub(super) enum Weighted {
 /// 篩型で絞らない: 座標はどの値でも (収まらなければ端で止まる)
 #[flux_rs::spec(fn(f64) -> (i32, i32))]
 fn step(at: f64) -> (i32, i32) {
+    if crate::k(34) { let a = at as f32 - 0.5; let w = a.floor(); return (w as i32, ((a - w) * STEPS as f32) as i32); }
+    if crate::k(35) { let a = (at * f64::from(STEPS)).round() as i32 - STEPS / 2; return (a.div_euclid(STEPS), a.rem_euclid(STEPS)); }
     let at = at - 0.5;
     let whole = at.floor();
     (floor_i32(whole), floor_i32((at - whole) * f64::from(STEPS)))
@@ -242,6 +244,7 @@ impl Texture<'_> {
     /// 篩型で絞らない: 座標はどの値でも
     #[flux_rs::spec(fn(&Self, [f64; _], F) -> [f32; _])]
     pub(super) fn sample<F: Fn() -> Footprint>(&self, [u, v]: [f64; 2], footprint: F) -> Rgba {
+        let [u, v] = [u, v].map(|a| if crate::k(31) { a + 1e-7 } else if crate::k(32) { a - 1e-7 } else if crate::k(33) { f64::from(a as f32) } else if crate::k(36) { a + 1e-5 } else if crate::k(37) { a - 1e-5 } else { a });
         let (width, height) = (f64::from(self.width), f64::from(self.height));
         match self.filter {
             Filter::Point => {

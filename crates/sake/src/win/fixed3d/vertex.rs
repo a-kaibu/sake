@@ -62,15 +62,15 @@ impl Values {
         self
     }
 
-    /// 色を `diffuse`、反射の色を `specular` に替えた一揃い。
+    /// 色を `diffuse` に替えた一揃い。
     ///
     /// # 契約
     /// - 後: 他の値は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, [f32; _], [f32; _]) -> Self)]
-    pub(super) fn colored(mut self, diffuse: Rgba, specular: Rgba) -> Self {
-        for (place, value) in self.0.iter_mut().skip(NEAR).zip(diffuse.into_iter().chain(specular)) {
+    #[flux_rs::spec(fn(Self, [f32; _]) -> Self)]
+    pub(super) fn colored(mut self, diffuse: Rgba) -> Self {
+        for (place, value) in self.0.iter_mut().skip(NEAR).zip(diffuse) {
             *place = value;
         }
         self

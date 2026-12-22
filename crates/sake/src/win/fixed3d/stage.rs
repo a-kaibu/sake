@@ -440,6 +440,7 @@ struct Registers {
     shines: bool,
     /// 前の段の答え。
     current: Rgba,
+    open: Rgba,
     /// 段の標本。
     texel: Option<Rgba>,
     /// D3DRS_TEXTUREFACTOR。
@@ -492,13 +493,13 @@ impl<'a> Chain<'a> {
     #[flux_rs::spec(fn(&Self, &V) -> [f32; _])]
     pub(super) fn color<V: Varied>(&self, input: &V) -> Rgba {
         let diffuse = input.diffuse();
-        let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, texel: None, factor: self.factor };
+        let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, open: diffuse, texel: None, factor: self.factor };
         for step in &self.steps {
             let before = registers.texel;
             registers.texel = if step.sampled { step.sample(input, before.unwrap_or_default()) } else { None };
             match step.work {
                 Work::Combine { opacity, ahead } => {
-                    registers.current = registers.current.map(|value| value.clamp(0.0, 1.0)); registers.current = step.combined(&registers, opacity);
+                    registers.open = registers.current; registers.current = registers.current.map(|v| v.clamp(0.0, 1.0)); registers.current = step.combined(&registers, opacity);
                     if let Some((index, texture)) = ahead {
                         let next = texture.sample(input.coordinates(index), || input.footprint(index));
                         registers.current = step.stage.premodulated(registers.current, next);
@@ -633,7 +634,7 @@ impl Registers {
         let Some(Argument { source, replicate, complement }) = argument else { return [0.0; 4] };
         let mut color = match source {
             Source::Diffuse => self.diffuse,
-            Source::Current => self.current,
+            Source::Current => if replicate { self.open } else { self.current },
             Source::Texture => self.texel.unwrap_or_default(),
             Source::Factor => self.factor,
             Source::Specular => match (self.shines, part) {

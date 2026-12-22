@@ -59,7 +59,7 @@ impl Places {
         let ([x1, y1], [x2, y2], area) = self.edges();
         let (one, two) = (b - a, c - a);
         let Places([origin, _, _]) = *self;
-        Plane { constant: a, slope: [(one * y2 - two * y1) / area, (two * x1 - one * x2) / area], origin }
+        Plane { constant: a, slope: if crate::k(5) { let s = 1.0 / area; [(one * y2 - two * y1) * s, (two * x1 - one * x2) * s] } else { [(one * y2 - two * y1) / area, (two * x1 - one * x2) / area] }, origin }
     }
 
     /// 位置 0 の値に変化を足す平面。
@@ -89,7 +89,7 @@ impl Plane {
     #[flux_rs::spec(fn(&Self, [f32; _]) -> f32)]
     fn at(&self, [x, y]: [f32; 2]) -> f32 {
         let ([across, down], [left, top]) = (self.slope, self.origin);
-        self.constant + down * (y - top) + across * (x - left)
+        if crate::k(2) { self.constant + across * (x - left) + down * (y - top) } else if crate::k(3) { down.mul_add(y - top, across.mul_add(x - left, self.constant)) } else if crate::k(4) { across.mul_add(x - left, down.mul_add(y - top, self.constant)) } else { self.constant + down * (y - top) + across * (x - left) }
     }
 }
 
@@ -113,8 +113,8 @@ pub(super) struct Slopes {
     pub(super) quad: Values<Plane>,
     /// 遠近の値の戻し方。
     pub(super) near: Near,
-    /// 平らな塗りの、初めの頂点の色と反射の色。
-    pub(super) flat: Option<[Rgba; 2]>,
+    /// 平らな塗りの、初めの頂点の色。反射の色はいつも補間する。
+    pub(super) flat: Option<Rgba>,
 }
 
 /// 三角形の一つの画素。
@@ -168,9 +168,10 @@ impl Near {
     /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(Self, f32, f32) -> f32)]
     fn restored(self, value: f32, weight: f32) -> f32 {
+        let value = value * (if crate::k(20) { 1.0000005 } else if crate::k(21) { 0.9999995 } else if crate::k(22) { 1.00001 } else if crate::k(23) { 0.99999 } else { 1.0 });
         match self {
             Near::Even => value,
-            Near::Divided => value / weight,
+            Near::Divided => if crate::k(1) { value * (1.0 / weight) } else { value / weight },
             Near::Scaled => value * weight,
         }
     }
@@ -212,12 +213,12 @@ impl Varied for Spot<'_> {
 
     #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn diffuse(&self) -> Rgba {
-        self.surface.flat.map_or_else(|| self.surface.planes.diffuse().map(|plane| self.value(&plane)), |[diffuse, _]| diffuse)
+        self.surface.flat.map_or_else(|| self.surface.planes.diffuse().map(|plane| self.value(&plane)), |diffuse| diffuse)
     }
 
     #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn specular(&self) -> Rgba {
-        self.surface.flat.map_or_else(|| self.surface.planes.specular().map(|plane| self.value(&plane)), |[_, specular]| specular)
+        self.surface.planes.specular().map(|plane| self.value(&plane))
     }
 
     #[flux_rs::spec(fn(&Self, usize) -> [f64; _])]

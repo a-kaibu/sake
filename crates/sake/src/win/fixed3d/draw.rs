@@ -274,7 +274,7 @@ impl Brush<'_> {
                     let slope = (two - one) * scale;
                     (one - slope * start) + slope * at
                 });
-                self.dot(target, [column, row], &Even(if self.pipeline.flat { made.colored(a.values.diffuse(), a.values.specular()) } else { made }));
+                self.dot(target, [column, row], &Even(if self.pipeline.flat { made.colored(a.values.diffuse()) } else { made }));
             }
         }
     }
@@ -290,7 +290,7 @@ impl Brush<'_> {
             return;
         }
         let [first, _, _] = corners;
-        let flat = self.pipeline.flat.then(|| [first.values.diffuse(), first.values.specular()]);
+        let flat = self.pipeline.flat.then(|| first.values.diffuse());
         let [a, b, c] = corners.map(|vertex| vertex.clip);
         match a.zip(b).zip(c) {
             Some(((a, b), c)) => self.spatial(target, corners, [a, b, c], flat),
@@ -303,8 +303,8 @@ impl Brush<'_> {
     /// # 契約
     /// - 後: ビューポートの中の画素だけが変わった @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
-    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], [[f32; _]; _], Option<[[f32; _]; _]>))]
-    fn spatial(&self, target: &mut Target<'_>, corners: &[Vertex; 3], clips: [[f32; 4]; 3], flat: Option<[Rgba; 2]>) {
+    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], [[f32; _]; _], Option<[f32; _]>))]
+    fn spatial(&self, target: &mut Target<'_>, corners: &[Vertex; 3], clips: [[f32; 4]; 3], flat: Option<Rgba>) {
         let [a, b, c] = corners;
         let [ca, cb, cc] = clips;
         let polygon = [(a, ca), (b, cb), (c, cc)].map(|(corner, place)| Corner { place, values: corner.values });
@@ -335,8 +335,8 @@ impl Brush<'_> {
     /// # 契約
     /// - 後: 切り取りの空間で一番左の頂点から始めた平面の値で描いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
-    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Option<[[f32; _]; _]>))]
-    fn perspective(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<[Rgba; 2]>) {
+    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Option<[f32; _]>))]
+    fn perspective(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<Rgba>) {
         let left = |vertex: &Vertex| vertex.clip.map_or(0.0, |[x, _, _, _]| x);
         let [a, b, c] = *corners;
         let turned = if left(&b) < left(&a) && left(&b) <= left(&c) {
@@ -358,8 +358,8 @@ impl Brush<'_> {
     /// # 契約
     /// - 後: 描く先の外へ出ていれば切った部分を描いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
-    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Option<[[f32; _]; _]>))]
-    fn placed(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<[Rgba; 2]>) {
+    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Option<[f32; _]>))]
+    fn placed(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<Rgba>) {
         let near = corners.iter().any(|vertex| vertex.values.rhw() != 1.0);
         let [a, b, c] = corners.map(|vertex| Corner { place: vertex.place, values: if near { vertex.values.weighed(vertex.values.rhw()) } else { vertex.values } });
         // 左の、同じなら上の頂点から始める。
@@ -378,8 +378,8 @@ impl Brush<'_> {
             let places = Places::new(piece.map(|corner| corner.place));
             let values = piece.each_ref().map(|corner| &corner.values);
             let surface = Slopes {
-                planes: Values::gathered(values, |values| places.cornered(values)),
-                quad: Values::gathered(values, |values| places.zeroed(values)),
+                planes: Values::gathered(values, |values| if crate::k(6) { places.zeroed(values) } else { places.cornered(values) }),
+                quad: Values::gathered(values, |values| if crate::k(7) { places.cornered(values) } else { places.zeroed(values) }),
                 near: if near { Near::Divided } else { Near::Even },
                 flat,
             };
