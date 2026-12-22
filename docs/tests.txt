@@ -1312,6 +1312,8 @@ sake::guests ddgamma::any_working_host_matches_windows
 sake::guests ddgamma::the_default_host_matches_windows
 sake::guests ddhold::any_working_host_matches_windows
 sake::guests ddhold::the_default_host_matches_windows
+sake::guests ddkept::any_working_host_matches_windows
+sake::guests ddkept::the_default_host_matches_windows
 sake::guests ddkey::any_working_host_matches_windows
 sake::guests ddkey::the_default_host_matches_windows
 sake::guests ddkeyed16::any_working_host_matches_windows
@@ -1358,6 +1360,8 @@ sake::guests ddpal::any_working_host_matches_windows
 sake::guests ddpal::the_default_host_matches_windows
 sake::guests ddparts::any_working_host_matches_windows
 sake::guests ddparts::the_default_host_matches_windows
+sake::guests ddprimary::any_working_host_matches_windows
+sake::guests ddprimary::the_default_host_matches_windows
 sake::guests ddquery::any_working_host_matches_windows
 sake::guests ddquery::the_default_host_matches_windows
 sake::guests ddrate::any_working_host_matches_windows
@@ -1394,6 +1398,8 @@ sake::guests ddver::any_working_host_matches_windows
 sake::guests ddver::the_default_host_matches_windows
 sake::guests ddvidmem::any_working_host_matches_windows
 sake::guests ddvidmem::the_default_host_matches_windows
+sake::guests ddwithin::any_working_host_matches_windows
+sake::guests ddwithin::the_default_host_matches_windows
 sake::guests decommitread::any_working_host_matches_windows
 sake::guests decommitread::the_default_host_matches_windows
 sake::guests defctl::any_working_host_matches_windows

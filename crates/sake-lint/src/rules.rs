@@ -433,21 +433,7 @@ pub const RULES: &[Rule] = &[
     crate::workspace_features::RULE,
     crate::ctx_needs::RULE,
     com::VTABLES_RULE,
-    Rule {
-        id: "compat-titles", kind: crate::Kind::Structure,
-        about: "製品のコードは作品で分岐しない (実行ファイルの名前・互換設定の作品の名前と SHA-256 を書かず、実行ファイルを計るのは照合と記録だけ)。互換設定は対象と、回避策ごとに設定・値・理由・条件・検証結果を持つ",
-        check: compat::compat_titles,
-        breaks: &[
-            |repo| repo.append("crates/sake/src/win/user32/api.rs", "fn quirk(name: &str) -> bool { name == \"Game.EXE\" }"),
-            |repo| {
-                repo.append("compat/sample.toml", "[target]\ntitle = \"見本の作品\"\nsha256 = \"00\"\n");
-                repo.append("crates/sake/src/run.rs", "const TITLE: &str = \"見本の作品\";");
-            },
-            |repo| repo.append("crates/sake/src/win/api.rs", "fn id(image: &[u8]) -> [u8; 32] { sha2::Sha256::digest(image).into() }"),
-            |repo| repo.append("compat/sample.toml", "[target]\ntitle = \"t\"\nsha256 = \"00\"\n\n[[workaround]]\nsetting = \"speakers\"\nvalue = \"none\"\ncondition = \"c\"\nverified = \"v\"\n"),
-            |repo| repo.edit(compat::COMPAT_RS, |text| text.replace("pub fn apply(", "pub fn use_on(")),
-        ],
-    },
+    compat::RULE,
     Rule {
         id: "ssa-validated", kind: crate::Kind::Ledger,
         about: "Guest SSA のブロックを変換する関数は、どれも翻訳の検証の試験 (tests/ssa/smt.rs) が z3 で前後の同値 (unsat) を確かめ、全ての試験を走らせる CI のジョブは z3 を入れる",
