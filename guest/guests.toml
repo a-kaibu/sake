@@ -735,6 +735,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "waveinfo"
+about = "waveOut の装置の説明・音量・番号・メッセージの縦断シナリオのゲスト (`guest/waveinfo.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wavetext"
 about = "waveOut のエラーの文の縦断シナリオのゲスト (`guest/wavetext.c`)。"
 golden = true
@@ -3674,6 +3680,12 @@ own = true
 measured_only = true
 
 [[guest]]
+name = "mciwave"
+about = "MCI で WAVE のファイルを開いて鳴らす文字列と構造体の命令、位置と単位、知らせのゲスト (`guest/mciwave.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "mcistop"
 about = "MCI の mpegvideo を途中で止める・続ける・やり直す・閉じるときの答えと最後のエラー、状態の値、知らせの種類と順のゲスト (`guest/mcistop.c`)。"
 golden = true
@@ -4104,6 +4116,26 @@ golden = true
 [[guest]]
 name = "acmadpcm"
 about = "IMA と Microsoft の ADPCM の復号と、開ける形式を測るゲスト (`guest/acmadpcm.c`)。"
+golden = true
+
+[[guest]]
+name = "acmadmin"
+about = "音の圧縮の駆動部の管理 (acmDriverID・acmDriverDetailsW・acmFormatTagDetailsA/W・駆動部を決めた流れと勧め) を測るゲスト (`guest/acmadmin.c`)。"
+golden = true
+
+[[guest]]
+name = "acmedge"
+about = "音の圧縮の駆動部の管理 (acmDriverID・acmDriverDetailsW・acmFormatTagDetailsA/W・駆動部を決めた流れと勧め) を測るゲスト (`guest/acmedge.c`)。"
+golden = true
+
+[[guest]]
+name = "acmmode"
+about = "音の圧縮の流れを、頭を用意したまま閉じる答えと、実時間でない変換を許す印で開いた答えを測るゲスト (`guest/acmmode.c`)。"
+golden = true
+
+[[guest]]
+name = "acmpack"
+about = "IMA と Microsoft の ADPCM への圧縮と、8 ビットへの復号を測るゲスト (`guest/acmpack.c`)。"
 golden = true
 
 [[guest]]
@@ -4594,6 +4626,26 @@ name = "restyle"
 about = "見えるウィンドウの様式から WS_VISIBLE を外して隠し、置き直して見せ直すゲスト (`guest/restyle.c`、体験版 9e38)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "pool"
+about = "スレッドの置き場の縦断シナリオのゲスト (`guest/pool.c`): QueueUserWorkItem、タイマーの列、待ちの登録 (RegisterWaitForSingleObject) の、動くスレッド・引数・消し方・最後のエラー。"
+golden = true
+
+[[guest]]
+name = "acmleft"
+about = "音の形式の勧め (`acmFormatSuggest`) が、駆動部・元の形式・求めの組ごとに答えるものと、断るまでに書く欄を測るゲスト (`guest/acmleft.c`)。"
+golden = true
+
+[[guest]]
+name = "acmrates"
+about = "ADPCM の駆動部が受ける周波数とブロックの大きさと 1 秒のバイト数を測るゲスト (`guest/acmrates.c`)。"
+golden = true
+
+[[guest]]
+name = "acmuser"
+about = "アプリが手続きで足した音の圧縮の駆動部 (acmDriverAddA/W・acmDriverRemove) に届くメッセージの順と中身、関数の答えを測るゲスト (`guest/acmuser.c`)。"
+golden = true
 
 [[guest]]
 name = "dsalloc"
