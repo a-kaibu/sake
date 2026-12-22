@@ -12,9 +12,9 @@ use super::display::FREQUENCY;
 use super::{Hwnd, User};
 
 /// 画面を一度書き換える間 (ナノ秒)。
-const PERIOD: u64 = 1_000_000_000 / FREQUENCY as u64;
+const PERIOD: u64 = 15_625_000;
 
-const _: () = assert!(PERIOD > 0 && 1_000_000_000 % FREQUENCY == 0, "書き換えの周期がナノ秒で割り切れない");
+const _: () = assert!(1_000_000_000 % FREQUENCY == 0 && 1_000_000_000 / FREQUENCY == 15_625_000, "書き換えの周期が画面の周波数と違う");
 
 /// 次の画面の書き換えの時刻 (ナノ秒)。始めは 0 で、書き換えるごとに一周期の後になる。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

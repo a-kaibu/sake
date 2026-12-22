@@ -4,19 +4,16 @@
 //! sake は画面の DC の画素を読めないのでそこで止まる。止まるまでにホストへ見せた最後の画面が、実機の画面の色と同じことを確かめる。
 
 #[cfg(test)]
+#[path = "common/frame_color.rs"]
+mod frame_color;
+
+#[cfg(test)]
 mod keptdc {
+    use super::frame_color::color;
     use sake::end::End;
-    use sake::host::Frame;
     use sake::run::Options;
     use sake_host_fake::{Behavior, FakeHost};
     use sake_testkit::{KEPTDC, KEPTDC_GOLDEN};
-
-    /// 画面の (x, y) の COLORREF (0x00BBGGRR)。
-    fn color(frame: &Frame, (x, y): (u32, u32)) -> u32 {
-        let at = usize::try_from((y * frame.width + x) * 4).unwrap();
-        let [blue, green, red, _] = <[u8; 4]>::try_from(&frame.pixels[at..at + 4]).unwrap();
-        u32::from(blue) << 16 | u32::from(green) << 8 | u32::from(red)
-    }
 
     #[test]
     fn a_window_drawn_through_a_kept_dc_reaches_the_host() {
@@ -44,8 +41,8 @@ mod keptdc {
             ("screen.fill.first", (40, 40)),
             ("screen.fill.last", (79, 79)),
         ];
-        for (name, at) in points {
-            assert_eq!(color(frames.last().unwrap(), at), line(name), "{name}");
+        for (name, (x, y)) in points {
+            assert_eq!(color(frames.last().unwrap(), x, y), Some(line(name)), "{name}");
         }
     }
 }
