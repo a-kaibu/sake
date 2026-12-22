@@ -157,6 +157,7 @@ verified-lines	意味
 wasm-divisions-guarded	番人	割り算の命令は divide.rs の divide。規則はその外で積むことを止める
 wasm-simd	意味	
 weekly-checks	方針	週次の検査
+win32-types	意味	
 window-dc-live	意味	
 windows-fields	番人	Core の欄は pub(in crate::win) で 21 個。規則は Windows や Core に DLL の状態を足すことを止める
 workspace-features	意味	

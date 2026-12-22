@@ -265,6 +265,7 @@ pub const RULES: &[Rule] = &[
     crate::hot::RULE,
     crate::sst::RULE,
     crate::testfloat::RULE,
+    crate::win32_types::RULE,
     weekly::RULE,
     crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::ci_scripts::RULE,
     Rule {
