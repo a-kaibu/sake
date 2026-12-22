@@ -74,6 +74,7 @@ pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -
 fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12]) -> Result<Reply, End> {
     let at = ctx.at();
     let api = encoding.create_window();
+    super::msg::ensure_queue_in(ctx, at.thread)?;
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
     if parent != 0 && !(parent == super::desktop::DESKTOP && style & (super::frame::WS_POPUP | super::family::WS_CHILD) == 0) {
         if encoding == Encoding::Wide {
@@ -251,10 +252,10 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         client: Rect::default(),
         text: crate::text::Wide::default(),
         user_data: 0,
-        extra: vec![0; crate::guest::host_len(extra)],
+        extra: vec![0; crate::guest::host_len(extra)].into(),
         life: Life::Creating,
         visible: false,
-        update: crate::win::gdi32::surface::Region::default(),
+        update: super::update::Update::default(),
         erase: false,
         unerased: false,
         canvas: super::canvas::Canvas::default(),
@@ -281,7 +282,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         ctx.set_last_error(error)?;
     }
     if placement.min_max {
-        let insets = super::frame::insets(api, placement.style, placement.ex_style, false)?;
+        let insets = super::frame::insets(api, super::frame::era(api, ctx.core())?, placement.style, placement.ex_style, false)?;
         let info = super::frame::min_max(ctx.dll().desktop.screen, insets);
         return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), Then::Create { hwnd, step: CreateStep::MinMax });
     }

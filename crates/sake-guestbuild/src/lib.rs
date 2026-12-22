@@ -169,7 +169,8 @@ impl Language {
 }
 
 /// `dir/<名前>.c` を `language` として `machine` のオブジェクト `out/<名前>.obj` にする。C のランタイムを使わない
-/// (自前の入口、組み込み関数を呼ばない、スタックの検査を入れない)。`defines` はマクロの定義 (`-D..`)。
+/// (自前の入口、組み込み関数を呼ばない、スタックの検査を入れない)。`defines` はマクロの定義 (`-D..`)。関数の型を合わない型へ
+/// 変えると、clang の版によらず断る。オブジェクトに作った時刻を書かないので、同じ材料からは同じバイト列ができる。
 ///
 /// # Errors
 ///
@@ -193,6 +194,7 @@ pub fn compile(machine: Machine, dir: &Path, out: &Path, name: &str, language: L
             "-mno-incremental-linker-compatible",
             "-Wall",
             "-Wextra",
+            "-Wcast-function-type-strict",
             "-Werror",
             "-c",
         ])

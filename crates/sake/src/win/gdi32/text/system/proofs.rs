@@ -91,9 +91,9 @@ fn gdi_system_charset() {
 #[kani::proof]
 #[kani::unwind(5)]
 fn gdi_system_chars() {
-    let range = super::CharRange { first: kani::any(), last: kani::any() };
+    let range = crate::win::gdi32::text::sysface::CharRange { first: kani::any(), last: kani::any() };
     let page = any_code_page();
-    let got = super::chars(range, page);
+    let got = super::chars::chars(range, page);
     if range.first == 0 && range.last >= 0xFF {
         assert_eq!(got, Some([0, 0xFF, if matches!(page, CodePage::Japanese) { 0xA5 } else { 1 }, 2]));
     } else {
@@ -105,7 +105,7 @@ fn gdi_system_chars() {
 #[kani::proof]
 #[kani::unwind(9)]
 fn gdi_system_wide_chars() {
-    let range = super::CharRange { first: kani::any(), last: kani::any() };
+    let range = crate::win::gdi32::text::sysface::CharRange { first: kani::any(), last: kani::any() };
     let charset: u8 = kani::any();
     let code_page = code_page(kani::any());
     let got = super::wide_chars(range, charset, code_page);
@@ -169,9 +169,10 @@ fn gdi_system_doubles() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_dialog_pitch() {
-    let choice = match kani::any::<u8>() % 3 {
+    let choice = match kani::any::<u8>() % 4 {
         0 => Choice::Named,
         1 => Choice::Substituted,
+        2 => Choice::Shell,
         _ => Choice::Mapped,
     };
     let page = any_code_page();
@@ -209,4 +210,29 @@ fn gdi_system_undrawn() {
     let blank = code == 0 || code == 2 || code == 0xC || code == 0xD || code == 0x7F;
     let private = code.wrapping_sub(0xF8F0) < 4;
     assert_eq!(super::is_undefined(code), (control && !blank) || private);
+}
+
+/// 任意の大きさと太さの組と任意の 32 ビットの文字で、0x20 から 0x7E だけに 1 以上の幅があり、他は `None` であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_shell_letter() {
+    let (row, bold): (usize, bool) = kani::any();
+    kani::assume(row < super::shell::SHELL_FONTS.len());
+    let code: u32 = kani::any();
+    let width = super::shell::SHELL_FONTS[row][usize::from(bold)].letter(code);
+    assert_eq!(width.is_some(), (0x20..=0x7E).contains(&code));
+    assert!(width.is_none_or(|width| width > 0));
+}
+
+/// 実機で測った四つは、どのコードページでもそのまま答え、測っていない TEXTMETRICW は拒む。範囲は [`super::chars`] と [`super::wide_chars`] のまま。
+#[kani::proof]
+#[kani::unwind(9)]
+fn gdi_chars_of_a_measured_face() {
+    let code_page = any_code_page();
+    let (measured, charset): ([u8; 4], u8) = kani::any();
+    assert!(super::Chars::Measured(measured).ansi(code_page) == Some(measured));
+    assert!(super::Chars::Measured(measured).wide(charset, code_page).is_none());
+    let range = crate::win::gdi32::text::sysface::CharRange { first: kani::any(), last: kani::any() };
+    assert!(super::Chars::Range(range).ansi(code_page) == super::chars::chars(range, code_page));
+    assert!(super::Chars::Range(range).wide(charset, code_page) == super::wide_chars(range, charset, code_page));
 }

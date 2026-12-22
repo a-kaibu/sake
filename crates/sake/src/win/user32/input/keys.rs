@@ -301,11 +301,12 @@ const SHIFTED_DIGITS: [u8; 10] = *b")!@#$%^&*(";
 const NUMPAD_OPERATORS: [(u8, u8); 5] = [(0x6A, b'*'), (0x6B, b'+'), (0x6D, b'-'), (0x6E, b'.'), (0x6F, b'/')];
 
 /// 米国の配列 (kbdus) で、仮想キーと同期のキーの状態から作る文字。文字にならなければ `None`。
-/// Ctrl と Alt を同時に押していれば文字にしない (kbdus に AltGr の文字は無い)。
+/// Ctrl と Alt を同時に押していれば文字にしない (kbdus に AltGr の文字は無い)。Ctrl と Shift を同時に押して文字になるのは
+/// 英字と 2・6・- だけ (guest/keynames.golden の chars.0003)。
 ///
 /// # 契約
 /// - 拒む: 文字にならない (Ctrl と Alt を同時に押す、文字の無いキーや組み合わせ) なら `None`
-/// - 後: 米国の配列 (kbdus) で、仮想キーと同期のキーの状態から作る文字 @test(letters_follow_shift_caps_and_ctrl)
+/// - 後: 米国の配列 (kbdus) で、仮想キーと同期のキーの状態から作る文字 @test(letters_follow_shift_caps_and_ctrl) @test(sake::guests keynames::the_default_host_matches_windows)
 #[must_use]
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -332,13 +333,12 @@ pub fn us_char(vk: Vk, keys: &Keys) -> Option<u8> {
             (true, true) if code == b'6' => Some(0x1E),
             (true, _) => None,
         },
-        0x60..=0x69 => (!ctrl).then_some(code.wrapping_sub(0x60).wrapping_add(b'0')),
+        0x60..=0x69 => (!ctrl && !shift).then_some(code.wrapping_sub(0x60).wrapping_add(b'0')),
+        0x03 | 0x08 | 0x0D | 0x1B | 0x20 if ctrl && shift => None,
         0x08 => Some(if ctrl { 0x7F } else { 0x08 }),
         0x09 => (!ctrl).then_some(b'\t'),
         0x0D => Some(if ctrl { b'\n' } else { b'\r' }),
-        0x1B => Some(0x1B),
-        0x20 => Some(b' '),
-        0x03 if ctrl => Some(0x03),
+        0x03 | 0x1B | 0x20 => Some(code),
         _ => {
             if let Some((_, operator)) = NUMPAD_OPERATORS.iter().find(|(key, _)| *key == code) {
                 return (!ctrl).then_some(*operator);

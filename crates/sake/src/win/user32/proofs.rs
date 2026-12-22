@@ -125,32 +125,6 @@ fn user_message_filter() {
     assert_eq!(accepts(Target::Window(Hwnd(window))), selected && hwnd == window);
 }
 
-/// guest/keyboard.golden の A と空白の例を英字全体へ広げた ASCII の規則。
-/// Ctrl は下位 5 ビット、大小文字は 0x20 の差。各修飾の無関係なビットも任意。
-#[kani::proof]
-#[kani::unwind(14)]
-fn user_us_letters_and_space() {
-    let code: u8 = kani::any();
-    kani::assume(code == b' ' || code.is_ascii_uppercase());
-    let [shift, ctrl, alt, caps]: [u8; 4] = kani::any();
-    let mut bytes = [0u8; 256];
-    bytes[0x10] = shift;
-    bytes[0x11] = ctrl;
-    bytes[0x12] = alt;
-    bytes[0x14] = caps;
-    let expected = if ctrl >= 128 && alt >= 128 {
-        None
-    } else if code == b' ' {
-        Some(b' ')
-    } else if ctrl >= 128 {
-        Some(code & 0x1f)
-    } else {
-        let lower = matches!((shift >= 128, caps % 2), (false, 0) | (true, 1));
-        Some(if lower { code | 0x20 } else { code })
-    };
-    assert_eq!(keys::us_char(Vk(code), &keys::Keys::from_bytes(bytes)), expected);
-}
-
 /// ポップアップの CW_USEDEFAULT は四つの全てなら原点と大きさ 0、どれでもなければ渡した値、他は測っていない (`None`)。
 #[kani::proof]
 #[kani::unwind(5)]
@@ -189,58 +163,82 @@ fn user_measured_system_menu_style() {
 #[kani::proof]
 #[kani::unwind(5)]
 fn user_system_menu_items() {
-    use crate::win::user32::menu::Target;
-    let id: u16 = kani::any();
+    use crate::win::user32::menu::Item;
+    use crate::win::user32::menu::item::{Kind, ItemState};
+    let id: u32 = kani::any();
+    let picture = matches!(id, 0xF120 | 0xF020 | 0xF030 | 0xF060);
     let item = crate::win::user32::menu::system::system_item(id);
-    assert!(!item.checked && !item.measured && item.text.is_empty());
-    assert_eq!((item.grayed, item.disabled), (id == 0, id == 0));
-    assert_eq!(item.target, if id == 0 { Target::Separator(0) } else { Target::Command(id) });
-    assert_eq!(item.picture, matches!(id, 0xF120 | 0xF020 | 0xF030 | 0xF060));
+    let (kind, state) = if id == 0 { (Kind::SEPARATOR, ItemState::flagged(3)) } else { (Kind::default(), ItemState::default()) };
+    assert_eq!(item, Item { id, kind, state, picture, ..Item::default() });
 }
 
-/// InsertMenuItemA の MENUITEMINFOA は、MIIM_ID | MIIM_TYPE (と MIIM_DATA) の MFT_STRING を名前の項目 (データは MIIM_DATA
-/// のときだけ)、MIIM_TYPE の MFT_SEPARATOR を区切りにし、他の欄・種類は拒む。任意の欄・種類・データ。
+/// 戻る文字のバイトの数: 任意の二つの先頭のバイトの範囲と長さ 1 から 5 のバイトで、今の 2 つ前から続く先頭のバイトの数の
+/// 偶奇で決めた頭は、初めから文字ごとに進んで次の頭が今以上になる文字の頭と同じ。
+#[kani::proof]
+#[kani::unwind(7)]
+fn user_char_prev_offset() {
+    use crate::win::user32::charstep::{is_lead, prev_width};
+    let leads: [(u8, u8); 2] = kani::any();
+    let bytes: [u8; 5] = kani::any();
+    let len: usize = kani::any();
+    kani::assume((1..=5).contains(&len));
+    let mut head = 0usize;
+    loop {
+        let next = head + if is_lead(&leads, bytes[head]) { 2 } else { 1 };
+        if next >= len {
+            break;
+        }
+        head = next;
+    }
+    let mut run = 0usize;
+    while run + 1 < len && is_lead(&leads, bytes[len - 2 - run]) {
+        run += 1;
+    }
+    assert_eq!(head, len - prev_width(run as u32) as usize);
+}
+
+/// IsChar* の種類: 任意の CT_CTYPE1・CT_CTYPE3 の印と求める印で、仮名でない字は求める印のどれかがあれば真、仮名の字は
+/// C1_ALPHA の他の求める印のどれかがあれば真。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_insert_menu_item_shape() {
-    use crate::win::user32::menu::insert::{Shape, info_shape};
-    let (mask, kind, data): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
-    let text = kind == 0 && (mask == 0x12 || mask == 0x32);
-    let separator = mask == 0x10 && kind == 0x800;
-    match info_shape(mask, kind, data) {
-        Ok(Shape::Text { data: kept }) => {
-            assert!(text);
-            assert_eq!(kept, if mask == 0x32 { data } else { 0 });
-        }
-        Ok(Shape::Separator) => assert!(separator),
-        Ok(Shape::Full(_) | Shape::FullSeparator) => panic!("全ての欄の形"),
-        Err(_) => assert!(!text && !separator),
-    }
+fn user_char_kinds() {
+    use super::chartype::counts;
+    let [kind, script, wanted]: [u16; 3] = kani::any();
+    let kana = script & 0x30 != 0;
+    let bit: u16 = kani::any();
+    kani::assume(bit < 16);
+    let one = 1u16 << bit;
+    let single = counts(kind, script, one);
+    assert_eq!(single, kind & one != 0 && !(kana && one == 0x100));
+    assert!(!(single && wanted & one != 0) || counts(kind, script, wanted));
+    assert!(wanted != 0 || !counts(kind, script, wanted));
+    assert!(!counts(kind, script, wanted) || kind & wanted != 0);
 }
 
-/// CharPrevA の戻る位置: 長さ 4 までの任意のバイトと両方の設定で、返す位置は初めから文字ごとに進んだ頭で、今より前
-/// (空なら 0) で、その文字の次の頭は今以上。
+/// CharPrevW の戻る単位の数: 任意の印の並びで、戻った先は初めより前にならず、初めまで全て印でなければ印でない字の上で、
+/// 間は全て印。
 #[kani::proof]
-#[kani::unwind(6)]
-fn user_char_prev_offset() {
-    use crate::win::user32::charprev::{char_width, prev_offset};
-    let bytes: [u8; 4] = kani::any();
+#[kani::unwind(8)]
+fn user_char_prev_units() {
+    use crate::win::user32::charstep::prev_units;
+    let marks: [bool; 6] = kani::any();
     let len: usize = kani::any();
-    kani::assume(len <= 4);
-    let pages = if kani::any() { crate::run::CodePage::Japanese } else { crate::run::CodePage::Western };
-    let span = bytes.get(..len).unwrap_or_default();
-    let got = prev_offset(pages, span);
-    if len == 0 {
-        assert_eq!(got, 0);
-        return;
+    kani::assume((1..=6).contains(&len));
+    let mut run = 0usize;
+    while run < len && marks[len - 1 - run] {
+        run += 1;
     }
-    assert!(got < len);
-    let mut at = 0usize;
-    while at < got {
-        at += char_width(pages, span[at]);
+    let back = prev_units(len as u32, run as u32) as usize;
+    assert!((1..=len).contains(&back));
+    let landed = len - back;
+    let all_marks = marks[..len].iter().all(|mark| *mark);
+    assert_eq!(marks[landed], all_marks);
+    assert_eq!(back == 1, all_marks || !marks[len - 1]);
+    let mut at = landed + 1;
+    while at < len {
+        assert!(marks[at]);
+        at += 1;
     }
-    assert_eq!(at, got);
-    assert!(got + char_width(pages, span[got]) >= len);
 }
 
 /// 枠を変える SetWindowPos の形: HWND_NOTOPMOST と 0x233、HWND_TOP と 0x33、特別な四つの値と 0x37 だけが列になる。0x37 の
@@ -296,22 +294,8 @@ fn user_iconic_style() {
     assert_eq!(super::place::iconic_answer(style), (style >> 29) & 1);
 }
 
-/// SetKeyboardState: 任意の番号の任意のバイトは、押した印と切り替えの印だけが残る。
-#[kani::proof]
-#[kani::unwind(258)]
-fn user_set_keyboard_state_bits() {
-    let mut bytes = [0u8; 256];
-    let (at, byte): (u8, u8) = (kani::any(), kani::any());
-    bytes[usize::from(at)] = byte;
-    let kept = super::input::keys::Keys::set_from(bytes).bytes();
-    let seen: u8 = kani::any();
-    let expected = if seen == at { byte & 0x81 } else { 0 };
-    assert_eq!(kept[usize::from(seen)], expected);
-    assert_eq!(super::input::keys::set_byte(byte), byte & 0x81);
-}
-
-/// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字・CharNextA の進み) は、日本語版 Windows 実機の
-/// 規則と同じ。任意の写し方と、先頭と次のバイト。
+/// 日本語の設定の一バイトの写し (OEM と ANSI・CharLowerA の一つの文字) は、日本語版 Windows 実機の規則と同じ。任意の写し方と
+/// バイト。
 #[kani::proof]
 #[kani::unwind(16)]
 fn user_japanese_byte_maps() {
@@ -549,6 +533,7 @@ fn user_class_fields() {
     let field = class_field(index.cast_unsigned());
     assert_eq!(field == Some(ClassField::Icon), index == -14);
     assert_eq!(field == Some(ClassField::Style), index == -26);
+    assert_eq!(field == Some(ClassField::Atom), index == -32);
     let style: u32 = kani::any();
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }

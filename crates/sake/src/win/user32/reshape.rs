@@ -167,7 +167,7 @@ pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], f
     if target != now {
         reshape_case(ctx.dll(), handle, window).map_err(|case| unsupported(API, case))?;
     }
-    let limits = super::frame::min_max(ctx.dll().desktop.screen, super::frame::window_insets(API, window)?);
+    let limits = super::frame::min_max(ctx.dll().desktop.screen, super::frame::window_insets(API, super::frame::era(API, ctx.core())?, window)?);
     if super::frame::track(target, &limits) != Some(target) {
         return Err(unsupported(API, User32Case::MoveTracked));
     }
@@ -336,7 +336,7 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rect: Rect, client
     let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
     window.canvas.reflow(before, client.size());
     window.size_pending = false;
-    window.update = exposed.update;
+    window.update.replace(exposed.update);
     let frame = on_ancestors(ctx.dll(), hwnd, exposed.frame);
     ctx.dll_mut().exposed.insert(hwnd, frame);
     show_again(ctx, hwnd);

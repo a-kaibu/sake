@@ -341,8 +341,11 @@ fn answer(ctx: &mut Ctx<'_, '_, User>, action: u32, param: u32, out: u32) -> Res
     match action {
         NONCLIENT | ANIMATION if out == 0 => Ok(REFUSED),
         NONCLIENT => match read_size(ctx, out)? {
-            344 => Ok(sized(&NONCLIENT_METRICS)),
-            340 => Ok(sized(NONCLIENT_METRICS.get(..85).unwrap_or(&[]))),
+            size @ (344 | 340) => {
+                let mut words = NONCLIENT_METRICS;
+                [words[1], words[85]] = super::frame::era(API, ctx.core())?.nonclient([words[1], words[85]]);
+                Ok(Answer { offset: 4, words: Cow::Owned(words.get(1..crate::guest::host_len(size / 4)).unwrap_or(&[]).to_vec()), ok: true, error: None })
+            }
             size if NONCLIENT_REFUSED.contains(&size) => Ok(REFUSED),
             _ => Err(unsupported(API, User32Case::UnmeasuredMetricsSize)),
         },
