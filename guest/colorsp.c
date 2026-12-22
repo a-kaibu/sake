@@ -169,8 +169,6 @@ void entry(void) {
     ANSWER("object.124", GetObjectA(first, 124, got));
     ANSWER("object.null", GetObjectA(first, 0, NULL));
     ANSWER("object.type", GetCurrentObject(dc, 14) == first);
-    ANSWER("select", (DWORD)SelectObject(dc, second));
-    ANSWER("delete.selected.object", DeleteObject(first));
     ANSWER("delete.selected", DeleteColorSpace(first));
     ANSWER("delete.selected.type", GetObjectType(first));
     ANSWER("delete.selected.current", GetColorSpace(dc) == first);
@@ -205,6 +203,37 @@ void entry(void) {
     ANSWER("delete.stock", DeleteColorSpace(stock));
     ANSWER("delete.null", DeleteColorSpace(NULL));
     ANSWER("delete.brush", DeleteColorSpace(GetStockObject(0)));
+
+    /* SelectObject での選択と、選んだままの DeleteObject。 */
+    prepare(LCS_CALIBRATED_RGB, 4, LENGTH_A);
+    first = CreateColorSpaceA(space);
+    second = CreateColorSpaceA(space);
+    SetLastError(MARK);
+    old = SelectObject(dc, first);
+    answered("select.old_is_stock", old == stock);
+    SetLastError(MARK);
+    old = SelectObject(dc, second);
+    answered("select.old_is_first", old == first);
+    ANSWER("select.current_is_second", GetColorSpace(dc) == second);
+    SetLastError(MARK);
+    old = SelectObject(dc, second);
+    answered("select.again", old == second);
+    ANSWER("deleted.object", DeleteObject(first));
+    ANSWER("deleted.type", GetObjectType(first));
+    ANSWER("deleted.object.again", DeleteObject(first));
+    SetLastError(MARK);
+    old = SelectObject(dc, first);
+    answered("deleted.select", old != NULL);
+    ANSWER("held.object", DeleteObject(second));
+    ANSWER("held.type", GetObjectType(second));
+    ANSWER("held.current", GetColorSpace(dc) == second);
+    ANSWER("held.read", GetLogColorSpaceA(second, got, LENGTH_A));
+    ANSWER("held.object.again", DeleteObject(second));
+    SetLastError(MARK);
+    old = SelectObject(dc, stock);
+    answered("held.back", old == second);
+    ANSWER("held.unselected", DeleteObject(second));
+    ANSWER("held.unselected.type", GetObjectType(second));
     ReleaseDC(NULL, screen);
     DeleteDC(dc);
     ExitProcess(42);
