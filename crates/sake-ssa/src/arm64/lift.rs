@@ -12,7 +12,7 @@ use sake_cpu::inst::Atomicity;
 use sake_isa::{Addr64, Bus, Gate};
 
 use crate::build::Builder;
-use crate::exact::Settled;
+use crate::exact::{Rounding, Settled};
 use crate::ir::{Node, Step, Stop, V128, Value};
 use crate::lift::{Reach, walk};
 
@@ -153,15 +153,16 @@ impl Lifter {
     }
 }
 
-/// `start` から始まる一つのブロック。命令は `bus` から命令として読む。
+/// `start` から始まる一つのブロック。命令は `bus` から命令として読む。浮動小数点の計算は、不正確の印が `rounding` の仮定どおりのときに
+/// ブロックの中で終わる。仮定が外れても、命令の前で抜けるか、参照実行器と同じ値と印になる。
 ///
 /// # 契約
 /// - 後: `start` からの命令の列を参照実行器と同じ意味のブロックにしたもの。分岐の後か、持ち上げない命令・解読できない命令・`gate` の入口・`limit` の命令の数の手前で終わる @test(arm64_blocks_and_their_rewrites_match_the_reference)
 /// - 変える: bus
 ///
 /// 篩型で絞らない: 番地はどの値でも (読めなければ空のブロック)
-#[flux_rs::spec(fn<B>(&mut B, u64, Option<Gate<Addr64>>, BlockLimit) -> Block)]
-pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Block {
+#[flux_rs::spec(fn<B>(&mut B, u64, Option<Gate<Addr64>>, BlockLimit, Rounding) -> Block)]
+pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>, limit: BlockLimit, rounding: Rounding) -> Block {
     let mut b = Builder::<Arm64>::default();
     let mut input = |input| b.push(Node::Input(input));
     let mut x = [Value(0); 31];
@@ -184,7 +185,7 @@ pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>,
         v,
         sp_aligned: false,
     };
-    let mut lifter = Lifter { b, now, settled: Settled::default(), steps: Vec::new() };
+    let mut lifter = Lifter { b, now, settled: Settled::new(rounding), steps: Vec::new() };
     let (end, stop) = walk(Addr64::new(start), gate, limit, |pc| {
         let inst = fetch_decode(bus, pc.get()).map_err(|_| Stop::Undecodable)?;
         let last = match reach(inst) {

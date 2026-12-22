@@ -14,6 +14,7 @@ enum Op {
     Write(usize),
     Flush,
     Close(Side),
+    Duplicate(Side),
 }
 
 fn op() -> impl Strategy<Value = Op> {
@@ -23,6 +24,7 @@ fn op() -> impl Strategy<Value = Op> {
         4 => (0usize..12).prop_map(Op::Write),
         1 => Just(Op::Flush),
         1 => prop_oneof![Just(Side::Read), Just(Side::Write)].prop_map(Op::Close),
+        1 => prop_oneof![Just(Side::Read), Just(Side::Write)].prop_map(Op::Duplicate),
     ]
 }
 
@@ -36,6 +38,8 @@ struct Model {
     /// 書く端の仕事: スレッド、置くバイト (流しきる仕事なら `None`)、待ち始めたなら流れの中の終わり。
     writing: Vec<(ThreadId, Option<Vec<u8>>, Option<usize>)>,
     closed: [bool; 2],
+    /// 読む端と書く端の、初めのものの他のハンドルの数。
+    copies: [u32; 2],
 }
 
 impl Model {
@@ -122,6 +126,22 @@ proptest! {
                     duct.queue(thread, Work::Flush);
                     model.writing.push((thread, None, None));
                 }
+                Op::Duplicate(Side::Read) if !no_reader => {
+                    duct.duplicated(Side::Read);
+                    model.copies[0] = model.copies[0].saturating_add(1);
+                }
+                Op::Duplicate(Side::Write) if !no_writer => {
+                    duct.duplicated(Side::Write);
+                    model.copies[1] = model.copies[1].saturating_add(1);
+                }
+                Op::Close(Side::Read) if model.copies[0] > 0 => {
+                    prop_assert!(!duct.close(Side::Read));
+                    model.copies[0] = model.copies[0].saturating_sub(1);
+                }
+                Op::Close(Side::Write) if model.copies[1] > 0 => {
+                    prop_assert!(!duct.close(Side::Write));
+                    model.copies[1] = model.copies[1].saturating_sub(1);
+                }
                 // 自分の端の仕事が残るハンドルは閉じない (kernel32 が止める)。
                 Op::Close(Side::Read) if !no_reader && model.reading.is_empty() => {
                     prop_assert_eq!(duct.close(Side::Read), no_writer);
@@ -131,7 +151,7 @@ proptest! {
                     prop_assert_eq!(duct.close(Side::Write), no_reader);
                     model.closed = [no_reader, true];
                 }
-                Op::Read(_) | Op::Peek(_) | Op::Write(_) | Op::Flush | Op::Close(_) => {}
+                Op::Read(_) | Op::Peek(_) | Op::Write(_) | Op::Flush | Op::Close(_) | Op::Duplicate(_) => {}
             }
             let mut done = duct.settle();
             done.sort_by_key(|(thread, _)| *thread);

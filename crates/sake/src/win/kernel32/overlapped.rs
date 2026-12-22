@@ -158,7 +158,8 @@ pub(super) fn event_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u
     }
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Event(event)) => Ok(Ok(Some(event))),
-        Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Socket(_)) => Err(unsupported(api, Kernel32Case::SocketHandle)),
         Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(Err(WinError::INVALID_HANDLE)),
     }
 }

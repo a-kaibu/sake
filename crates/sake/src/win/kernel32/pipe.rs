@@ -39,6 +39,19 @@ const DEFAULT_ROOM: u32 = 4096;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PipeKey(u32);
 
+impl PipeKey {
+    /// ファイルの番号 (両方の端とその写しは同じ、別のパイプは違う、0 でない値)。
+    ///
+    /// # 契約
+    /// - 後: 識別より 1 大きい値 @kani(pipe_file_numbers)
+    ///
+    /// 篩型で絞らない: 識別はどの値でも (1 を足すだけ)
+    #[flux_rs::spec(fn(Self) -> u64)]
+    pub(super) fn number(self) -> u64 {
+        u64::from(self.0) + 1
+    }
+}
+
 /// パイプの端 (ハンドルの指すもの)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PipeEnd {
@@ -100,6 +113,18 @@ impl Pipes {
         self.next = self.next.wrapping_add(1);
         self.open.insert(key, Open { duct, at: [0; 2] });
         key
+    }
+
+    /// `end` の端のハンドルを一つ写した。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていなければ `None`
+    /// - 後: その端のハンドルの数を一つ増やす @test(sake::guests pipedup::the_default_host_matches_windows)
+    /// - 変える: self.open
+    #[flux_rs::spec(fn(&mut Pipes, PipeEnd) -> Option<()>)]
+    pub(super) fn duplicated(&mut self, end: PipeEnd) -> Option<()> {
+        self.open.get_mut(&end.key)?.duct.duplicated(end.side);
+        Some(())
     }
 
     /// `end` の端に済んでいない仕事があるか。
@@ -366,7 +391,8 @@ fn peek_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count,
     let end = match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Pipe(end)) => end,
         Some(Object::ConsoleOutput(_)) => return Err(unsupported(API, Kernel32Case::ConsoleHandle)),
-        Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Socket(_)) => return Err(unsupported(API, Kernel32Case::SocketHandle)),
         Some(Object::File(_) | Object::Null) => return ctx.fail(WinError::INVALID_FUNCTION, FALSE),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
             return ctx.fail(WinError::INVALID_HANDLE, FALSE);

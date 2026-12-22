@@ -177,8 +177,26 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, notice: Notice, out
 #[flux_rs::spec(fn(&mut Kernel32, &mut Core, &mut Env) -> Result<(), End>)]
 pub(in crate::win) fn freed(dll: &mut Kernel32, core: &mut Core, env: &mut Env<'_>) -> Result<(), End> {
     for granted in dll.lock_waits.grant(&mut core.files) {
-        core.files.end(granted.key, 0, false, env.host);
+        core.files.end(granted.key, 0, None, env.host);
         dll.parking.wake(env, core.process, granted.thread)?;
+    }
+    Ok(())
+}
+
+/// 待ち `pending` のまま終わったスレッド `thread` の後始末: 錠の列から外し、待つ間保持していた OVERLAPPED のイベントを放す。
+///
+/// # 契約
+/// - 拒む: イベントを放せなければ `End`
+/// - 後: 錠を待っていればそのファイルの要求を終え、プロセスが生きていれば (`alive`) 保持していたイベントを放す @test(sake::guests overlap::the_default_host_matches_windows)
+/// - 変える: core, dll, env
+/// - 失敗: 変えうる core, dll, env — 要求を終えた後で、イベントを放せずに止まる
+#[flux_rs::spec(fn(&mut Kernel32, &mut Core, &mut Env, (ThreadId, Option<Pending>), bool) -> Result<(), End>)]
+pub(in crate::win) fn thread_exited(dll: &mut Kernel32, core: &mut Core, env: &mut Env<'_>, (thread, pending): (ThreadId, Option<Pending>), alive: bool) -> Result<(), End> {
+    if let Some(file) = dll.lock_waits.forget(thread) {
+        core.files.end(file, 0, None, env.host);
+    }
+    if let Some(event) = pending.and_then(Pending::held_event).filter(|_| alive) {
+        env.kernel.release_object(core.process, event)?;
     }
     Ok(())
 }

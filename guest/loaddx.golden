@@ -1,0 +1,23 @@
+after d3d8.dll= 0 400004d2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+before d3d8.dll= 400004d2 4d2 4d2 0 4d2 4d2 cb 400004d2 4d2 400004d2 7e 0 0 0 2 0 0 0 400004d2 4d2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 4d2 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 4d2
+after d3dx9_35.dll= 36b7 4d2 400004d2 4d2 4d2 36b7 36b7 4d2 36b7 36b7 36b7 4d2 4d2 4d2 4d2 4d2 4d2 36b7 4d2 4d2 4d2 36b7 4d2 36b7 36b7 36b7 36b7 4d2 4d2 36b7 36b7 4d2 36b7 4d2 36b7 4d2 36b7 4d2 36b7 36b7 36b7 36b7 36b7
+before d3dx9_35.dll= 0 400004d2 4d2 0 2 2 cb 400004d2 4d2 2 7e 0 0 0 2 0 0 0 400004d2 2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 4d2 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 2
+after d3dx9_43.dll= 36b7 4d2 4d2 400004d2 4d2 36b7 36b7 4d2 36b7 36b7 36b7 4d2 4d2 4d2 4d2 4d2 4d2 36b7 4d2 4d2 4d2 36b7 4d2 36b7 36b7 36b7 36b7 4d2 4d2 36b7 36b7 4d2 36b7 4d2 36b7 4d2 36b7 4d2 36b7 36b7 36b7 36b7 36b7
+before d3dx9_43.dll= 0 4d2 400004d2 0 2 2 cb 400004d2 4d2 2 7e 0 0 0 2 0 0 0 400004d2 2 4d2 400004d2 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 4d2 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 2
+after ksproxy.ax= 0 0 0 0 400004d2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+before ksproxy.ax= 0 4d2 4d2 400004d2 400004d2 4d2 4d2 400004d2 4d2 400004d2 7e 0 400004d2 0 2 0 0 0 400004d2 4d2 4d2 400004d2 4d2 400004d2 0 0 0 400004d2 400004d2 400004d2 0 400004d2 4d2 4d2 400004d2 4d2 0 400004d2 4d2 0 4d2 4d2
+after ksuser.dll= 2 4d2 2 2 400004d2 400004d2 4d2 4d2 2 2 4d2 2 2 4d2 2 2 2 4d2 2 2 4d2 2 2 2 2 2 2 2 4d2 4d2 2 4d2 2 2 2 2 2 4d2 2 2 2 2 4d2
+before ksuser.dll= 0 36b7 36b7 0 400004d2 4d2 cb 4d2 4d2 400004d2 7e 0 0 0 2 0 0 0 36b7 36b7 4d2 36b7 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 7e 4d2 36b7 4d2 0 4d2 4d2 0 4d2 4d2
+after msdmo.dll= 2 4d2 2 2 4d2 4d2 400004d2 4d2 2 2 4d2 2 2 4d2 2 2 2 400004d2 2 2 4d2 2 2 2 2 2 2 2 4d2 4d2 2 4d2 2 2 2 2 2 4d2 2 2 2 2 4d2
+before msdmo.dll= 0 36b7 36b7 0 4d2 400004d2 cb 400004d2 4d2 400004d2 7e 0 0 0 2 0 0 0 36b7 36b7 4d2 36b7 4d2 400004d2 0 0 0 7e cb 400004d2 0 4d2 36b7 4d2 36b7 4d2 0 4d2 4d2 0 4d2 4d2
+after olepro32.dll= cb cb cb cb 4d2 cb cb 400004d2 cb cb cb cb cb cb cb cb cb 0 cb cb cb cb cb cb cb cb cb cb cb 0 cb 4d2 cb cb cb cb cb cb cb cb cb cb cb
+before olepro32.dll= 0 4d2 4d2 0 4d2 4d2 400004d2 400004d2 4d2 400004d2 7e 0 0 0 2 0 0 0 400004d2 4d2 4d2 400004d2 4d2 400004d2 0 0 0 400004d2 400004d2 400004d2 0 4d2 4d2 4d2 400004d2 4d2 0 4d2 4d2 0 4d2 4d2
+modules none= psapi.dll count 5
+modules d3d8.dll= advapi32.dll combase.dll crypt32.dll d3d8.dll d3d8thk.dll dwmapi.dll dxcore.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll psapi.dll rpcrt4.dll sechost.dll ucrtbase.dll user32.dll win32u.dll count 16
+modules d3dx9_35.dll= advapi32.dll d3dx9_35.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll psapi.dll rpcrt4.dll sechost.dll ucrtbase.dll user32.dll win32u.dll count 11
+modules d3dx9_43.dll= advapi32.dll d3dx9_43.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll psapi.dll rpcrt4.dll sechost.dll ucrtbase.dll user32.dll win32u.dll count 11
+modules ksproxy.ax= advapi32.dll combase.dll crypt32.dll dwmapi.dll dxcore.dll gdi32.dll gdi32full.dll imm32.dll ksproxy.ax ksuser.dll msvcp_win.dll msvcrt.dll ole32.dll oleaut32.dll psapi.dll rpcrt4.dll sechost.dll setupapi.dll shcore.dll ucrtbase.dll user32.dll win32u.dll count 1c
+modules ksuser.dll= combase.dll ksuser.dll psapi.dll rpcrt4.dll sechost.dll ucrtbase.dll count a
+modules msdmo.dll= advapi32.dll combase.dll msdmo.dll msvcrt.dll psapi.dll rpcrt4.dll sechost.dll ucrtbase.dll count c
+modules olepro32.dll= advapi32.dll combase.dll gdi32.dll gdi32full.dll imm32.dll msvcp_win.dll msvcrt.dll ole32.dll oleaut32.dll olepro32.dll psapi.dll rpcrt4.dll sechost.dll ucrtbase.dll user32.dll win32u.dll count 14
+loaddx: end

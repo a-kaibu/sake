@@ -128,19 +128,19 @@ impl Placement {
 }
 
 /// プロセスの権利のすべて (PROCESS_ALL_ACCESS)。
-const ALL_ACCESS: u32 = 0x001F_FFFF;
+pub(super) const ALL_ACCESS: u32 = 0x001F_FFFF;
 /// PROCESS_QUERY_INFORMATION。
 const QUERY_INFORMATION: u32 = 0x400;
 
 /// # 契約
 /// - 拒む: PROCESS_ALL_ACCESS の外の権利と、スレッドの ID を渡されたら `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: 自分のプロセスの ID なら (継承の指定に関わらず) 権利を覚えたハンドルを返し、最後のエラーを変えない。他の ID (0 を含む) は ERROR_INVALID_PARAMETER で NULL (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
+/// - 後: 自分のプロセスの ID なら 権利と継承の印を覚えたハンドルを返し、最後のエラーを変えない。他の ID (0 を含む) は ERROR_INVALID_PARAMETER で NULL (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
-fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u32, u32)) -> Result<Reply, End> {
+fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, id): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OpenProcess";
     if access & !ALL_ACCESS != 0 {
         return Err(unsupported(API, Kernel32Case::RightsBeyondAllAccess));
@@ -152,7 +152,21 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let handle = ctx.parts().1.handles.insert(Object::Process(access)).ok_or(End::Limit(Resource::HostMemory))?;
+    ctx.parts().1.handles.set_inherited(handle, inherit != 0);
     Ok(Reply::Return(handle.0))
+}
+
+/// ハンドルの指すもの `object` が、マスクを問えるプロセスか。
+///
+/// # 契約
+/// - 拒む: PROCESS_QUERY_INFORMATION の無いプロセスと、他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション) は Windows で測っていない
+/// - 後: 権利のあるプロセスなら真、他のものと無いハンドルは偽 @kani(queried_processes)
+const fn queried(object: Option<Object>) -> Result<bool, Kernel32Case> {
+    match object {
+        Some(Object::Process(access)) => if access & QUERY_INFORMATION != 0 { Ok(true) } else { Err(Kernel32Case::WithoutQueryInformation) },
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
+        Some(Object::Event(_) | Object::File(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(false),
+    }
 }
 
 /// # 契約
@@ -166,13 +180,9 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u
 fn get_process_affinity_mask(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, process_out, system_out): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetProcessAffinityMask";
     if handle != CURRENT_PROCESS {
-        match ctx.core().handles.get(Handle(handle)) {
-            Some(Object::Process(access)) if access & QUERY_INFORMATION != 0 => {}
-            Some(Object::Process(_)) => return Err(unsupported(API, Kernel32Case::WithoutQueryInformation)),
-            Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-            Some(Object::Event(_) | Object::File(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
-                return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-            }
+        let process = queried(ctx.core().handles.get(Handle(handle))).map_err(|case| unsupported(API, case))?;
+        if !process {
+            return ctx.fail(WinError::INVALID_HANDLE, FALSE);
         }
     }
     abi::write_u32(ctx.process(), ctx.env(), Va::new(process_out), PROCESSORS)
@@ -222,9 +232,9 @@ fn set_thread_ideal_processor(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, processo
     } else {
         match ctx.core().handles.get(Handle(handle)) {
             Some(Object::Thread(id)) => id,
-            Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
+            Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
             Some(Object::ChildThread(_)) => return Err(unsupported(API, Kernel32Case::ChildThreadHandle)),
-            Some(Object::Event(_) | Object::File(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
+            Some(Object::Event(_) | Object::File(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
                 return ctx.fail(WinError::INVALID_HANDLE, u32::MAX);
             }
         }
@@ -238,6 +248,7 @@ fn set_thread_ideal_processor(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, processo
 
 #[cfg(kani)]
 mod proofs;
+
 
 #[cfg(test)]
 mod tests {

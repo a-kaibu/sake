@@ -33,7 +33,7 @@ use crate::guest::Va;
 
 /// OLE の絵の関数。
 pub static APIS: [Api; 1] = [
-    api!(Oleaut32, "OleLoadPicture", ole_load_picture),
+    api!(Oleaut32, "OleLoadPicture", ole_load_picture, loads Unmeasured),
 ];
 
 /// IPicture (ocidl.h の宣言の順)。

@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{carried, chains, copies, guards, joins, lending, opaque};
+use super::{calls, carried, chains, copies, guards, joins, lending, loops, opaque};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -179,6 +179,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     advancing,
     borrowed_closure,
     borrowed_loop,
+    calls::function_twice,
     chains::chosen,
     chains::bound,
     chains::coloured,
@@ -211,10 +212,14 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     filter_then_map,
     filter_then_map_lines,
     filter_then_map_tuple,
+    loops::bound_filter_then_map,
+    loops::fallible_range,
+    loops::searching_all,
     filter_values,
     flattened_copy,
     guarded,
     guarded_fail,
+    guards::borrowed_option_pointer,
     carried::rotated,
     guards::braced_variants,
     guards::chained_field,
@@ -252,6 +257,8 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     returned_filter,
     guarded_pair,
     fallible_lines,
+    flattened_twice,
+    found_struct,
     self_field_call,
     sliced,
     split_filter,
@@ -369,6 +376,26 @@ fn guarded_pair(repo: &mut Repo) {
 fn fallible_lines(repo: &mut Repo) {
     repo.edit("crates/sake/build/fold.rs", |text| format!("{text}\nfn broken(text: &str){}Iterator<Item = &str>, String> {{\n    Ok(text.lines())\n}}\n", " -> Result<impl "));
 }
+
+/// 自己試験: 書体のファイルの実体の数を、並びの並びを平らにして数える (PR #316 の flux の失敗)。
+fn flattened_twice(repo: &mut Repo) {
+    repo.edit("crates/sake/build/dwfonts.rs", |text| format!("{text}\nfn broken(read: &[Vec<Family>]) -> usize {{\n    read.iter().flatten(){}family| &family.fonts).count()\n}}\n", ".flat_map(|"));
+}
+
+/// 自己試験: cmap の表を、繰り返しの中で変数へ入れ直して探す (PR #316 の flux の失敗)。
+fn found_struct(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdi32/text/design.rs", FOUND_STRUCT);
+}
+
+const FOUND_STRUCT: &str = "
+fn broken(cmap: Reader<'_>) -> Option<Reader<'_>> {
+    let mut table = None;
+    for index in 0..4_usize {
+        table = Some(Reader { bytes: cmap.bytes.get(index..)? });
+    }
+    table
+}
+";
 
 /// 自己試験: 外形の行き先を、借りた外形から作って返す。
 fn borrowed_opaque(repo: &mut Repo) {

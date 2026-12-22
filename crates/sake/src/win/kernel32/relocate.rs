@@ -8,15 +8,18 @@ use crate::end::End;
 use crate::host::{Change, FoldedPath, HostPath, Relocate, Relocation, StorageError};
 use crate::svc::attributes::{self, Attributes, Marks};
 use crate::svc::files::{Share, Span, Usage};
+use crate::svc::stamps::Entry;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::kernel32::{Kernel32, notify};
+use crate::win::kernel32::folders::{Chars, Named, read_path_in};
+use crate::win::kernel32::look::{Kind, kind_of, length_of};
 use crate::win::kernel32::mapping::{USER_MAPPED_FILE, follow_move, held, held_below};
-use crate::win::kernel32::folders::{Chars, Kind, Named, kind_of, read_path_in};
 use crate::win::kernel32::path::Ending;
+use crate::win::kernel32::stat::file_time;
 
 /// 関数の表。
 pub static APIS: [Api; 3] = [
@@ -209,13 +212,14 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
             return ctx.fail(WinError::ACCESS_DENIED, FALSE);
         }
     }
-    let replaced = replace && folded_from != folded_to && notify::length_before(ctx, to)?.is_some();
+    let over = replace && folded_from != folded_to && length_of(ctx, to).is_ok();
     let kind = if ctx.core().watches.is_empty() { Kind::File } else { kind_of(ctx, from, Ending::Name)?.unwrap_or(Kind::File) };
     match ctx.env().host.relocate(from, to, Relocation { how: Relocate::Move, replace }) {
         Ok(_) => {
+            let now = file_time(ctx);
             let files = &mut ctx.parts().1.files;
             if folded_from != folded_to {
-                files.renamed(folded_from, folded_to);
+                files.renamed(folded_from, folded_to, over, now);
                 follow_move(ctx, folded_from, Some(folded_to));
             }
             let files = &mut ctx.parts().1.files;
@@ -226,7 +230,7 @@ fn move_pair(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, pair: &Pair, re
                 files.mark(folded_to.clone(), Marks::File(marks.archived()));
             }
             let (_, core, env) = ctx.parts();
-            notify::renamed(core, env, (folded_from, folded_to), kind, replaced, archived)?;
+            notify::renamed(core, env, (folded_from, folded_to), kind, over, archived)?;
             Ok(Reply::Return(TRUE))
         }
         Err(error) => match move_error(error) {
@@ -257,7 +261,7 @@ const TARGET_SHARE: Share = Share { read: true, write: true, delete: false };
 ///
 /// # 契約
 /// - 拒む: `copy_error` の写さない記憶域の失敗は `Unsupported` か `End`
-/// - 後: 同じファイルへは、`fail` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION で FALSE。元か先を開いたハンドルの共有と衝突すれば ERROR_SHARING_VIOLATION、`fail` でなく先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED、写像の残るファイルなら ERROR_USER_MAPPED_FILE で FALSE。写した範囲に元か先の錠があれば `copy_locked` の答え。他は記憶域で写し、先を開いているファイルの長さを写した長さにし、先の印を `copied` にし、最後のエラーを 0 にして TRUE。記憶域の失敗は `copy_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
+/// - 後: 同じファイルへは、`fail` なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION で FALSE。元か先を開いたハンドルの共有と衝突すれば ERROR_SHARING_VIOLATION、`fail` でなく先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED、写像の残るファイルなら ERROR_USER_MAPPED_FILE で FALSE。写した範囲に元か先の錠があれば `copy_locked` の答え。他は記憶域で写し、先を開いているファイルの長さを写した長さにし、先の印を `copied`、先の書いた時刻を元の書いた時刻にし、最後のエラーを 0 にして TRUE。記憶域の失敗は `copy_error` のエラーで FALSE @test(sake::guests movecopy::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 元、先の開いているファイルを確かめてから記憶域で写す
@@ -276,6 +280,7 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
     if !fail && guarded(target, attributes::READONLY | attributes::HIDDEN | attributes::SYSTEM) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
+    let over = !fail && length_of(ctx, to).is_ok();
     // 写像の残るファイルへは写さない (guest/filemapro.golden の copy_over)。
     if !fail && held(ctx, folded_to).is_some() {
         return ctx.fail(USER_MAPPED_FILE, FALSE);
@@ -286,10 +291,12 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
             let whole = Span::within(0, len);
             let files = &ctx.core().files;
             if files.locked(folded_from, whole, Usage::Read) || files.locked(folded_to, whole, Usage::Write) {
-                return copy_locked(ctx, to, folded_to);
+                return copy_locked(ctx, pair, over);
             }
+            let now = file_time(ctx);
             let files = &mut ctx.parts().1.files;
             files.replaced(folded_to, len);
+            files.stamps().wrote_copy(folded_from, folded_to, over, now);
             files.mark(folded_to.clone(), Marks::File(copied(source, target)));
             let (_, core, env) = ctx.parts();
             notify::copied(core, env, folded_to, before, len)?;
@@ -303,21 +310,25 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
     }
 }
 
-/// 写す範囲に錠があった CopyFileA の終わり: 途中まで作った写し先 `to` を消して断る (在った写し先も残らない、guest/filelock.golden の copy.first・copy.over)。
+/// 写す範囲に錠があった CopyFileA の終わり: 途中まで作った (`over` なら在ったものに書いた) 写し先 `pair.to` を消して断る (在った写し先も残らない、guest/filelock.golden の copy.first・copy.over)。
 ///
 /// # 契約
 /// - 拒む: 写し先を開いたままか、変化の通知があれば `Unsupported`、写し先を消せなければ `End`
-/// - 後: 写し先を消して印を忘れ、ERROR_LOCK_VIOLATION で FALSE @test(sake::guests filelock::the_default_host_matches_windows)
+/// - 後: 写し先を消して印を忘れ、写してから消した時刻を覚え、ERROR_LOCK_VIOLATION で FALSE @test(sake::guests filelock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 写し先を消した後で最後のエラーを書く途中で止まる
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &HostPath, &FoldedPath) -> Result<Reply, End>)]
-fn copy_locked(ctx: &mut Ctx<'_, '_, Kernel32>, to: &HostPath, folded_to: &FoldedPath) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &Pair, bool) -> Result<Reply, End>)]
+fn copy_locked(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, over: bool) -> Result<Reply, End> {
+    let Pair { from: _, to, folded_from, folded_to } = pair;
     if ctx.core().files.in_table(folded_to) {
         return Err(unsupported("CopyFileA", Kernel32Case::CopyLockedOntoOpen));
     }
     notify::refuse_watched(ctx, "CopyFileA", Kernel32Case::CopyLockedWatched)?;
     ctx.env().host.change(to, Change::RemoveFile).map_err(End::Host)?;
-    ctx.parts().1.files.unmark(folded_to);
+    let now = file_time(ctx);
+    let files = &mut ctx.parts().1.files;
+    files.stamps().wrote_copy(folded_from, folded_to, over, now);
+    files.removed(folded_to, Entry::File, now);
     ctx.fail(WinError::LOCK_VIOLATION, FALSE)
 }
 

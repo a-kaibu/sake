@@ -19,8 +19,8 @@ use crate::win::kernel32::pipe::PipeEnd;
 
 /// ファイルの位置と長さの関数。
 pub static APIS: [Api; 5] = [
-    api!(Kernel32, "SetFilePointerEx", set_file_pointer_ex),
     api!(Kernel32, "SetFilePointer", set_file_pointer),
+    api!(Kernel32, "SetFilePointerEx", set_file_pointer_ex),
     api!(Kernel32, "GetFileSize", get_file_size),
     api!(Kernel32, "GetFileSizeEx", get_file_size_ex),
     api!(Kernel32, "GetFileType", get_file_type),
@@ -40,7 +40,7 @@ const FILE_TYPE_PIPE: u32 = 3;
 
 /// 位置と長さを扱えるハンドルの指すファイル。扱えなければ、ゲストへ返す失敗か止める理由。
 #[derive(Clone, Copy, Debug)]
-enum Target {
+pub(super) enum Target {
     /// ファイル。
     File(FileKey),
     /// パイプの端 (位置は覚えるだけで、読み書きは見ない)。
@@ -58,7 +58,7 @@ enum Target {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Target, End>)]
-fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Target, End> {
+pub(super) fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Target, End> {
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::File(key)) => {
             let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
@@ -75,7 +75,8 @@ fn target(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result
         }
         Some(Object::Null) => Ok(Target::Null),
         Some(Object::ConsoleOutput(_)) => Err(unsupported(api, Kernel32Case::ConsoleHandle)),
-        Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Socket(_)) => Err(unsupported(api, Kernel32Case::SocketHandle)),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(Target::Fail(WinError::INVALID_HANDLE)),
     }
 }
@@ -98,7 +99,7 @@ fn join(low: u32, high: u32) -> u64 {
 ///
 /// 篩型で絞らない: 収まりはビットごとの演算の性質で Flux は追えない (docs/flux.md)
 #[flux_rs::spec(fn(u64) -> (u32, u32))]
-fn split(value: u64) -> (u32, u32) {
+pub(super) fn split(value: u64) -> (u32, u32) {
     let low = u32::try_from(value & 0xFFFF_FFFF).unwrap_or(u32::MAX);
     let high = u32::try_from(value >> 32).unwrap_or(u32::MAX);
     (low, high)
@@ -321,27 +322,28 @@ fn get_file_size_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, size_at): (u32, u3
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn get_file_type(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
-    match file_type(ctx.core().handles.get(Handle(handle)))? {
+    match file_type(ctx.core().handles.get(Handle(handle))).map_err(|case| unsupported("GetFileType", case))? {
         Some(kind) => Ok(Reply::Return(kind)),
         None => ctx.fail(WinError::INVALID_HANDLE, FILE_TYPE_UNKNOWN),
     }
 }
-/// ハンドルの指す物の、GetFileType の種類。
+
+/// ハンドルの指すもの `object` のファイルの種類。
+///
+/// 標準出力と標準エラーはホストが受け取る流れで、端末ではない (Windows で出力を別のプロセスかファイルへ渡したときと同じく、
+/// C のランタイムは緩衝して書く。guest/stdio.golden の stdout の行)。
 ///
 /// # 契約
-/// - 拒む: レジストリのキーは止める
-/// - 後: ファイルは FILE_TYPE_DISK、NUL は FILE_TYPE_CHAR、パイプの端と標準出力・標準エラーは FILE_TYPE_PIPE、他と無いハンドルは `None` @kani(file_kinds_and_halves) @test(sake::guests nuldevice::the_default_host_matches_windows) @test(sake::guests stdinpipe::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 種類は Win32 の定数で、対応は Kani で確かめる
-#[flux_rs::spec(fn(Option<Object>) -> Result<Option<u32>, End>)]
-fn file_type(object: Option<Object>) -> Result<Option<u32>, End> {
+/// - 拒む: 他の DLL のもの (レジストリのキー・デスクトップ・ウィンドウステーション) は Windows で測っていない
+/// - 後: ファイルは FILE_TYPE_DISK、NUL は FILE_TYPE_CHAR、パイプの端と標準出力と標準エラーは FILE_TYPE_PIPE。他のものと無いハンドルは `None` @kani(file_types) @test(sake::guests nuldevice::the_default_host_matches_windows) @test(sake::guests stdinpipe::the_default_host_matches_windows)
+#[flux_rs::sig(fn(Option<Object>) -> Result<Option<u32{v: v <= 3}>, Kernel32Case>)]
+const fn file_type(object: Option<Object>) -> Result<Option<u32>, Kernel32Case> {
     match object {
         Some(Object::File(_)) => Ok(Some(FILE_TYPE_DISK)),
         Some(Object::Null) => Ok(Some(FILE_TYPE_CHAR)),
-        // 標準出力と標準エラーはホストが受け取る流れで、端末ではない (Windows で出力を別のプロセスか
-        // ファイルへ渡したときと同じく、C のランタイムは緩衝して書く。guest/stdio.golden の stdout の行)。
         Some(Object::Pipe(_) | Object::ConsoleOutput(_)) => Ok(Some(FILE_TYPE_PIPE)),
-        Some(Object::Key(_)) => Err(unsupported("GetFileType", Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
+        Some(Object::Socket(_)) => Err(Kernel32Case::SocketHandle),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(None),
     }
 }

@@ -35,7 +35,7 @@ pub(super) enum Lockable {
 /// ハンドル `handle` の指す、錠の相手。
 ///
 /// # 契約
-/// - 拒む: 現在のスレッドの疑似ハンドル、コンソールかレジストリのハンドル (Windows で測っていない) と、同期の読み書きの最中のファイルとパイプは `End`
+/// - 拒む: 現在のスレッドの疑似ハンドル、コンソール・レジストリ・ウィンドウ ステーション・デスクトップ・ソケットのハンドル (Windows で測っていない) と、同期の読み書きの最中のファイルとパイプは `End`
 /// - 後: 開いているファイルの鍵か NUL。パイプは ERROR_INVALID_FUNCTION、無いハンドル、現在のプロセスの疑似ハンドル、他のカーネルのオブジェクトは ERROR_INVALID_HANDLE @test(sake::guests filelock::the_default_host_matches_windows) @test(sake::guests nuldevice::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
@@ -50,7 +50,8 @@ pub(super) fn lockable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u
         Some(Object::Null) => (false, Lockable::Null),
         Some(Object::Pipe(end)) => (ctx.dll().pipes.busy(end), Lockable::Refused(WinError::INVALID_FUNCTION)),
         Some(Object::ConsoleOutput(_)) => return Err(unsupported(api, Kernel32Case::LockConsole)),
-        Some(Object::Key(_)) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::Socket(_)) => return Err(unsupported(api, Kernel32Case::SocketHandle)),
         Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => (false, Lockable::Refused(WinError::INVALID_HANDLE)),
     };
     if busy { Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite)) } else { Ok(target) }

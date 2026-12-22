@@ -21,9 +21,10 @@ use crate::win::user32::Hwnd;
 use crate::win::{Env, Pending, Reply, Windows, state};
 
 /// 実装している winmm の関数。
-pub static APIS: [Api; 10] = [
-    api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs),
-    api!(Winmm, "waveOutOpen", wave_out_open),
+pub static APIS: [Api; 11] = [
+    api!(Winmm, "waveInGetNumDevs", wave_in_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutGetNumDevs", wave_out_get_num_devs, loads WaveDevices),
+    api!(Winmm, "waveOutOpen", wave_out_open, loads Unmeasured),
     api!(Winmm, "waveOutClose", wave_out_close),
     api!(Winmm, "waveOutPrepareHeader", wave_out_prepare_header),
     api!(Winmm, "waveOutUnprepareHeader", wave_out_unprepare_header),
@@ -107,11 +108,41 @@ pub(super) fn write_word(process: ProcessId, env: &mut Env<'_>, addr: u32, value
     Ok(abi::write_u32(process, env, Va::new(addr), value).or_fault()?.is_ok())
 }
 
+/// 装置の数を尋ねた後の最後のエラー: 装置をまだ数えても開いてもいないプロセスなら 0、他は変えない (guest/oncewavein.golden・
+/// guest/netmisc.golden の wavein)。
+///
 /// # 契約
-/// - 拒む: なし
-/// - 後: 仮想の音の装置があれば 1、無ければ 0
-/// - 変える: なし
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 初めの問い合わせなら最後のエラーが 0 @test(sake::guests oncewavein::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 数えたことを覚えた後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&mut Ctx<Winmm>) -> Result<(), End>)]
+fn counted(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<(), End> {
+    if ctx.dll_mut().count() { ctx.set_last_error(WinError::SUCCESS) } else { Ok(()) }
+}
+
+/// # 契約
+/// - 拒む: [`counted`] の拒むもの
+/// - 後: sake の機械に録音の装置は無いので 0。最後のエラーは [`counted`] @test(sake::guests oncewavein::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らず、返すのは 0
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, ()) -> Result<Reply, End>)]
+fn wave_in_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
+    counted(ctx)?;
+    Ok(Reply::Return(0))
+}
+
+/// # 契約
+/// - 拒む: [`counted`] の拒むもの
+/// - 後: 仮想の音の装置があれば 1、無ければ 0。最後のエラーは [`counted`] @test(sake::guests oncewavein::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 fn wave_out_get_num_devs(ctx: &mut Ctx<'_, '_, Winmm>, (): ()) -> Result<Reply, End> {
+    counted(ctx)?;
     Ok(Reply::Return(match ctx.dll().speakers {
         Speakers::Virtual => 1,
         Speakers::None => 0,
@@ -163,7 +194,7 @@ fn notify(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, kind: u32, callback: u32,
         CALLBACK_NULL => Ok(Notify::Nothing),
         CALLBACK_EVENT => match ctx.core().handles.get(Handle(callback)) {
             Some(Object::Event(object)) => Ok(Notify::Event(object)),
-            Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Key(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
+            Some(Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::File(_) | Object::Key(..) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Desktop | Object::Station) | None => {
                 Err(unsupported(api, WinmmCase::CallbackEventNotEvent))
             }
         },

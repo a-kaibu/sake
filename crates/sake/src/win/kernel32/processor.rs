@@ -1,8 +1,11 @@
 //! 処理器の機能の問い合わせ (kernel32 の `IsProcessorFeaturePresent`・`GetSystemInfo`・`GetNativeSystemInfo`・`IsWow64Process`)。
+//! CPU の並び (`GetLogicalProcessorInformation`) は [`topology`]。
 //!
 //! CPU に結びつく番号の答えは、ゲストが CPUID 命令で読む表 ([`sake_cpu::exec::cpuid::leaf`]) から、Windows 実機と同じ規則で決める (guest/cpufeature.golden は
 //! 実機で「答えが同じ処理器の CPUID から決めた値と一致する」ことを測ったもの)。表を二つ持たないので、CPUID が
 //! 名乗る機能と答えが食い違うことは書けない。CPU に依らない番号 (OS が決める番号と x86 に無い番号) は実機の値。
+
+pub(super) mod topology;
 
 use crate::end::End;
 use crate::guest::Va;
@@ -326,9 +329,12 @@ fn is_wow64_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, wow64_out): (u32, 
                 | Object::Change(_)
                 | Object::ChildThread(_)
                 | Object::Token(_)
+                | Object::Socket(_)
                 | Object::Section(..)
                 | Object::Snapshot(_)
-                | Object::Key(_),
+                | Object::Key(..)
+                | Object::Desktop
+                | Object::Station,
             )
             | None => return Err(unsupported(API, Kernel32Case::Wow64NotProcess)),
         }

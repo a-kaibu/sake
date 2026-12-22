@@ -223,6 +223,19 @@ impl Duct {
         self.readers == 0
     }
 
+    /// `side` の端のハンドルを一つ写した。
+    ///
+    /// # 契約
+    /// - 後: その端のハンドルの数を一つ増やす @test(pipes_follow_the_model)
+    /// - 変える: self.readers, self.writers
+    pub const fn duplicated(&mut self, side: Side) {
+        let handles = match side {
+            Side::Read => &mut self.readers,
+            Side::Write => &mut self.writers,
+        };
+        *handles = handles.saturating_add(1);
+    }
+
     /// `side` の端のハンドルを一つ閉じる。
     ///
     /// # 契約
