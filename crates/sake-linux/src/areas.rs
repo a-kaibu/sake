@@ -244,13 +244,13 @@ impl Areas {
     }
 }
 
-/// 番地の昇順で重ならない `areas` の間で、`low` から `high` までの、`len` バイトが入る最も高い空きの、上の端に寄せた先頭。スタックの下は `gap` だけ
-/// 塞がっている。
+/// 番地の昇順で重ならない `areas` の間で、`low` から `high` までの、`len` バイトが入る最も高い空きの、上の端に寄せた先頭。空きのすぐ上が
+/// スタックなら、その下の `gap` は塞がっている。
 ///
 /// # 契約
 /// - 前: `areas` は番地の昇順で、重ならない @caller
 /// - 拒む: 入る空きが無ければ `None`
-/// - 後: 範囲の中で、どの塞がった範囲とも重ならない最も高い先頭 @test(sake-linux areas::tests::gaps_match_an_exhaustive_search) @kani(linux_highest_gap)
+/// - 後: 範囲の中で、どの使われている範囲とも、すぐ上のスタックの隙間とも重ならない最も高い先頭 @test(sake-linux areas::tests::gaps_match_an_exhaustive_search) @test(sake-linux areas::tests::only_the_nearest_area_above_keeps_its_gap) @kani(linux_highest_gap)
 ///
 /// 篩型で絞らない: 番地はどの値でも (比べて引くだけ)
 #[flux_rs::spec(fn(&[Area], u64, u64, u64, u64) -> Option<u64>)]
@@ -260,17 +260,19 @@ pub(crate) fn highest_gap(areas: &[Area], gap: u64, low: u64, high: u64, len: u6
         if let Some(start) = ceiling.checked_sub(len).filter(|start| *start >= area.end.max(low)) {
             return Some(start);
         }
-        ceiling = ceiling.min(area.guarded_start(gap));
+        // Linux が見る隙間は、空きのすぐ上の範囲のものだけ。その上のスタックの隙間が届いていても塞がない。
+        ceiling = high.min(area.guarded_start(gap));
     }
     ceiling.checked_sub(len).filter(|start| *start >= low)
 }
 
-/// 番地の昇順で重ならない `areas` の間で、`low` から `high` までの、`len` バイトが入る最も低い空きの先頭。スタックの下は `gap` だけ塞がっている。
+/// 番地の昇順で重ならない `areas` の間で、`low` から `high` までの、`len` バイトが入る最も低い空きの先頭。空きのすぐ上がスタックなら、
+/// その下の `gap` は塞がっている。
 ///
 /// # 契約
 /// - 前: `areas` は番地の昇順で、重ならない @caller
 /// - 拒む: 入る空きが無ければ `None`
-/// - 後: 範囲の中で、どの塞がった範囲とも重ならない最も低い先頭 @test(sake-linux areas::tests::gaps_match_an_exhaustive_search)
+/// - 後: 範囲の中で、どの使われている範囲とも、すぐ上のスタックの隙間とも重ならない最も低い先頭 @test(sake-linux areas::tests::gaps_match_an_exhaustive_search) @test(sake-linux areas::tests::only_the_nearest_area_above_keeps_its_gap)
 ///
 /// 篩型で絞らない: 番地はどの値でも (比べて足すだけ)
 #[flux_rs::spec(fn(&[Area], u64, u64, u64, u64) -> Option<u64>)]
