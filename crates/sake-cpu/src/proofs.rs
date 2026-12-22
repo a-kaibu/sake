@@ -100,6 +100,7 @@ fn unsigned_division_is_exact_in_8_bits() {
     let (upper, lower, by) = (byte(high), byte(low), byte(divisor));
     match alu::div(Width::W8, low, high, divisor) {
         Ok((pair, _)) => {
+            assert!(by != 0 && upper < by);
             assert!(pair.low <= 0xFF && pair.high <= 0xFF);
             let (quotient, rest) = (byte(pair.low), byte(pair.high));
             assert!(rest < by);
