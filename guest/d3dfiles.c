@@ -5,6 +5,7 @@
 #include "d3dreflect.h"
 
 typedef unsigned short WIDE;
+IMPORT HANDLE WINAPI CreateFileW(const WIDE *name, DWORD access, DWORD share, void *security, DWORD how, DWORD flags, HANDLE template);
 IMPORT BOOL WINAPI SetFileAttributesA(const char *name, DWORD attributes);
 IMPORT DWORD WINAPI D3DCreateBlob(DWORD size, void **blob);
 IMPORT DWORD WINAPI D3DReadFileToBlob(const WIDE *name, void **blob);
@@ -15,7 +16,7 @@ IMPORT DWORD WINAPI D3DWriteBlobToFile(void *blob, const WIDE *name, DWORD overw
 #define W(text) ((const WIDE *)L##text)
 
 static const DWORD SHARES[] = {0, 1, 2, 3, 4, 7};
-static const DWORD ACCESS[] = {0x80000000, 0x40000000, 0xC0000000, 0};
+static const DWORD ACCESS[] = {0x80000000, 0x40000000, 0xC0000000};
 
 static void place(const char *name, const char *data, DWORD size) {
     HANDLE file = CreateFileA(name, 0x40000000, 0, NULL, 2, 0x80, NULL);
@@ -121,6 +122,18 @@ void entry(void) {
             CloseHandle(file);
         }
     }
+    /* 名前の無い CreateFile。 */
+    SetLastError(0x1234);
+    say("create null");
+    hex((DWORD)CreateFileW(NULL, 0x80000000, 1, NULL, 3, 0x80, NULL));
+    hex(GetLastError());
+    SetLastError(0x1234);
+    hex((DWORD)CreateFileA(NULL, 0x80000000, 1, NULL, 3, 0x80, NULL));
+    hex(GetLastError());
+    SetLastError(0x1234);
+    hex((DWORD)CreateFileW(NULL, 0x40000000, 0, NULL, 1, 0x80, NULL));
+    hex(GetLastError());
+    say("\r\n");
     say("blobs");
     hex(CALL0(blob, 2));
     hex(CALL0(none, 2));

@@ -1,0 +1,69 @@
+fullpathw: start
+chdir=0x00000001
+full[file.dll] fits <cwd>\file.dll part=0x00000008 error=0x000004d2
+full[dir\file.dll] fits <cwd>\dir\file.dll part=0x00000008 error=0x000004d2
+full[dir\] fits <cwd>\dir\ part=N error=0x000004d2
+full[dir/file.dll] fits <cwd>\dir\file.dll part=0x00000008 error=0x000004d2
+full[.\file.dll] fits <cwd>\file.dll part=0x00000008 error=0x000004d2
+full[..] fits <parent> error=0x000004d2
+full[.] fits <cwd> part=0x0000000d error=0x000004d2
+full[dir\..\file.dll] fits <cwd>\file.dll part=0x00000008 error=0x000004d2
+full[dir\.\file.dll] fits <cwd>\dir\file.dll part=0x00000008 error=0x000004d2
+full[file.dll.] fits <cwd>\file.dll part=0x00000008 error=0x000004d2
+full[file.dll ] fits <cwd>\file.dll part=0x00000008 error=0x000004d2
+full[file...] fits <cwd>\file part=0x00000004 error=0x000004d2
+full[dir.\file] fits <cwd>\dir\file part=0x00000004 error=0x000004d2
+full[ file] fits <cwd>\%0020file part=0x00000005 error=0x000004d2
+full[C:\dir\file.dll] fits C:\dir\file.dll part=0x00000008 error=0x000004d2
+full[C:\dir\Managed] fits C:\dir\Managed part=0x00000007 error=0x000004d2
+full[C:\dir\] fits C:\dir\ part=N error=0x000004d2
+full[C:\] fits C:\ part=N error=0x000004d2
+full[C:\..] fits C:\ part=N error=0x000004d2
+full[C:\..\a] fits C:\a part=0x00000001 error=0x000004d2
+full[C:\a\..\..\b] fits C:\b part=0x00000001 error=0x000004d2
+full[C:/dir/file] fits C:\dir\file part=0x00000004 error=0x000004d2
+full[C:\dir\\file] fits C:\dir\file part=0x00000004 error=0x000004d2
+full[\dir\file] fits <drive>:\dir\file part=0x00000004 error=0x000004d2
+full[\] fits <drive>:\ part=N error=0x000004d2
+full[\\server\share\file] fits \\server\share\file part=0x00000004 error=0x000004d2
+full[\\server\share\..\..\file] fits \\server\share\file part=0x00000004 error=0x000004d2
+full[\\server\share] fits \\server\share part=N error=0x000004d2
+full[\\?\C:\dir\..\file.] fits \\?\C:\file part=0x00000004 error=0x000004d2
+full[\\.\C:\dir\..\file.] fits \\.\C:\file part=0x00000004 error=0x000004d2
+full[C:\dir\nul] fits \\.\nul part=N error=0x000004d2
+full[nul] fits \\.\nul part=N error=0x000004d2
+full[NUL.txt] fits <cwd>\NUL.txt part=0x00000007 error=0x000004d2
+full[con] fits \\.\con part=N error=0x000004d2
+full[com1] fits \\.\com1 part=N error=0x000004d2
+full[C:\dir\a~] fits C:\dir\a%30bd part=0x00000002 error=0x000004d2
+full[~\~a.dll] fits <cwd>\%30bd\%30bda.dll part=0x00000006 error=0x000004d2
+full[a:b] fits A:\b part=0x00000001 error=0x000004d2
+full[a*b] fits <cwd>\a*b part=0x00000003 error=0x000004d2
+full[a?b] fits <cwd>\a?b part=0x00000003 error=0x000004d2
+full[Q:\dir\file] fits Q:\dir\file part=0x00000004 error=0x000004d2
+full[c:\Dir\File] fits c:\Dir\File part=0x00000004 error=0x000004d2
+full[...] fits <cwd>\ part=N error=0x000004d2
+full[....\a] fits <cwd>\....\a part=0x00000001 error=0x000004d2
+sized[C:\dir\file] size=0x00000000 result=0x0000000c error=0x000004d2 first=0x00000078
+sized[C:\dir\file] size=0x00000001 result=0x0000000c error=0x000004d2 first=0x00000000
+sized[C:\dir\file] size=0x0000000b result=0x0000000c error=0x000004d2 first=0x00000000
+sized[C:\dir\file] size=0x0000000c result=0x0000000b error=0x000004d2 first=0x00000043
+sized[C:\dir\file] size=0x0000000d result=0x0000000b error=0x000004d2 first=0x00000043
+sized[C:\dir\a~] size=0x00000009 result=0x0000000a error=0x000004d2 first=0x00000000
+sized[C:\dir\a~] size=0x0000000a result=0x00000009 error=0x000004d2 first=0x00000043
+sized[C:\dir\] size=0x00000028 result=0x00000007 error=0x000004d2 first=0x00000043
+sized[C:\dir\file] size=0x00000000 result=0x0000000c error=0x000004d2 first=0x00000078 part=N
+sized[C:\dir\file] size=0x00000001 result=0x0000000c error=0x000004d2 first=0x00000000 part=N
+sized[C:\dir\file] size=0x0000000b result=0x0000000c error=0x000004d2 first=0x00000000 part=N
+sized[C:\dir\file] size=0x0000000c result=0x0000000b error=0x000004d2 first=0x00000043 part=set
+sized[C:\dir\file] size=0x0000000d result=0x0000000b error=0x000004d2 first=0x00000043 part=set
+sized[C:\dir\a~] size=0x00000009 result=0x0000000a error=0x000004d2 first=0x00000000 part=N
+sized[C:\dir\a~] size=0x0000000a result=0x00000009 error=0x000004d2 first=0x00000043 part=set
+sized[C:\dir\] size=0x00000028 result=0x00000007 error=0x000004d2 first=0x00000043 part=N
+empty=0x00000000
+empty.error=0x0000007b
+empty.first=0x00000078
+null=0x00000000
+null.error=0x0000007b
+rmdir=0x00000001
+fullpathw: exit
