@@ -66,21 +66,16 @@ pub(super) const IN_GUEST: [(Dll, &str); 29] = [
     (Dll::User32, "PeekMessageA"),
 ];
 
-/// モジュール `module` の `symbol` が kernelbase.dll の関数なら、その名前。
+/// モジュール `module` の `symbol` が kernelbase.dll の関数か。
 ///
 /// # 契約
-/// - 拒む: DLL と名前の組が IN_GUEST に無ければ `None` @test(every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables)
-/// - 後: IN_GUEST の同じ名前
-#[flux_rs::sig(fn(&str, &Symbol) -> Option<&str>)]
-fn in_guest(module: &str, symbol: &Symbol) -> Option<&'static str> {
-    let Symbol::Name(name) = symbol else { return None };
-    let dll = Dll::named(module)?;
-    for (owner, known) in IN_GUEST {
-        if owner == dll && known == name {
-            return Some(known);
-        }
+/// - 後: DLL と名前の組が IN_GUEST にあれば真 @test(every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables)
+#[flux_rs::sig(fn(&str, &Symbol) -> bool)]
+fn in_guest(module: &str, symbol: &Symbol) -> bool {
+    match symbol {
+        Symbol::Name(name) => Dll::named(module).is_some_and(|dll| IN_GUEST.iter().any(|&(owner, known)| owner == dll && known == name)),
+        Symbol::Ordinal(_) => false,
     }
-    None
 }
 
 impl Windows {
@@ -95,8 +90,10 @@ impl Windows {
     /// - 失敗: 変えうる self — export を引けないと分かった所で止まる
     #[flux_rs::sig(fn(&mut Self, &str, &Symbol) -> Result<Option<u32>, End>)]
     pub(super) fn guest_entry(&mut self, module: &str, symbol: &Symbol) -> Result<Option<u32>, End> {
-        let Some(name) = in_guest(module, symbol) else { return Ok(None) };
-        self.export(USERLAND, &Symbol::Name(name.to_owned())).map(Some)
+        if !in_guest(module, symbol) {
+            return Ok(None);
+        }
+        self.export(USERLAND, symbol).map(Some)
     }
 
     /// これから実行するスレッド `thread` のスレッド環境に、kome の今の時刻の GetTickCount と timeGetTime の値を
@@ -127,7 +124,8 @@ impl Windows {
 
 #[cfg(test)]
 mod tests {
-    use super::{IN_GUEST, USERLAND};
+    use super::{IN_GUEST, USERLAND, in_guest};
+    use crate::pe::Symbol;
     use crate::win::api::find;
 
     /// ゲストの中で動くどの関数も kernelbase.dll が export し、互換層のその DLL の表には無い (二つの実装が
@@ -135,9 +133,10 @@ mod tests {
     #[test]
     fn every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables() {
         let bytes = super::super::modules::runtime(USERLAND).unwrap();
-        let image = crate::pe::parse_dll_with_export_names(bytes, &[]).unwrap();
+        let image = crate::pe::parse_dll(bytes).unwrap();
         for (dll, name) in IN_GUEST {
             assert!(image.exports.by_name(name).is_some(), "{name} を kernelbase.dll が export しない");
+            assert!(in_guest(dll.name(), &Symbol::Name(name.to_owned())));
             assert!(find(dll, name).is_none(), "{name} が互換層の {dll:?} の表にもある");
         }
     }
