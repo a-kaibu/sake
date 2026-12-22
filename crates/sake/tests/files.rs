@@ -462,7 +462,7 @@ mod files {
             let first = times[0] / 100;
             for time in &times {
                 let shown = files.stamps().clock(Instant::from_nanos(*time), || {
-                    reads += 1;
+                    reads = reads.saturating_add(1);
                     wall
                 });
                 prop_assert_eq!(shown, wall.wrapping_sub(first).wrapping_add(time / 100));
