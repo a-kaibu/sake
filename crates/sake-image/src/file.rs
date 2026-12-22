@@ -6,6 +6,7 @@ mod bmp;
 mod gif;
 mod inflate;
 mod jpeg;
+mod meta;
 #[cfg(kani)]
 mod proofs;
 mod png;
@@ -18,6 +19,7 @@ use std::collections::BTreeMap;
 use crate::{Format, Palette, Size};
 
 pub use self::jpeg::{Groups, Reading, Shrink};
+pub use self::meta::{Answer, Block, Entry, Found, Item, Kind, Meta, Miss, Name, Place, Value};
 pub use self::reach::{Extras, Reads};
 
 /// 絵のファイルの入れ物。
@@ -46,8 +48,10 @@ pub enum Fault {
     Short,
     /// 画素が足りないか、読み進められない (WINCODEC_ERR_BADIMAGE)。
     Pixels,
-    /// 絵の見出しの直後で終わる GIF (E_INVALIDARG)。
+    /// 絵の見出しの直後か拡張の途中で終わる GIF と、繰り返しの回数の無い GIF (E_INVALIDARG)。
     Argument,
+    /// 絵の無い GIF (WINCODEC_ERR_FRAMEMISSING)。
+    Nothing,
     /// GIF の絵の大きさ (ERROR_ARITHMETIC_OVERFLOW)。
     Overflow,
     /// GIF の符号の長さが 8 を超える (E_OUTOFMEMORY)。

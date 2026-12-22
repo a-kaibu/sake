@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::{Fault, Picture, Reads, Rows, Unread, word};
+use super::{Fault, Picture, Reads, Rows, Unread};
 use crate::{Depth, Format, Palette, Size};
 
 /// 絵を置く順の、始まりの行と間隔。
@@ -93,39 +93,131 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// 拡張の塊。
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Extension<'a> {
+    /// 絵の扱い: 旗・待つ時間・透明な番目。
+    Control([u8; 4]),
+    /// ほかの拡張。
+    Other {
+        /// 種類。
+        label: u8,
+        /// 名乗りから終わりの印までの全て。
+        raw: &'a [u8],
+        /// 長さの付いた小さい塊の並び。終わりの印は除く。
+        body: &'a [u8],
+    },
+}
+
+/// 絵の区画。
+#[derive(Clone, Debug)]
+pub(super) struct Shot<'a> {
+    /// 見出し。
+    pub(super) head: [u8; 9],
+    /// 絵の色の表。
+    colors: Option<Vec<u32>>,
+    /// 符号の初めの長さ。
+    least: u8,
+    /// 画素の小さい塊から、ファイルの終わりまで。
+    data: &'a [u8],
+}
+
+/// ファイルに並ぶ区画。
+#[derive(Clone, Debug)]
+pub(super) enum Section<'a> {
+    /// 拡張。
+    Extension(Extension<'a>),
+    /// 絵。
+    Shot(Shot<'a>),
+}
+
+/// ファイルの見出しと区画。
+#[derive(Clone, Debug)]
+pub(super) struct Layout<'a> {
+    /// 名乗りと画面の見出し。
+    pub(super) head: [u8; 13],
+    /// 全体の色の表。
+    colors: Option<Vec<u32>>,
+    /// 区画。
+    pub(super) sections: Vec<Section<'a>>,
+}
+
+/// 繰り返しの回数を持つ応用の名前。
+const LOOPS: [&[u8]; 2] = [b"NETSCAPE2.0", b"ANIMEXTS1.0"];
+
+/// 小さい塊の並び `body` が、繰り返しの回数を持つ応用の拡張なら、その応用の名前の後。
+///
+/// # 契約
+/// - 拒む: ほかの拡張は `None` @test(blocks_match_windows)
+/// - 後: 名前の後の小さい塊の並び @test(blocks_match_windows)
+///
+/// 篩型で絞らない: 中身はどのバイト列でも (拒む)
+#[flux_rs::spec(fn(u8, &[u8]) -> Option<&[u8]>)]
+pub(super) fn loops(label: u8, body: &[u8]) -> Option<&[u8]> {
+    let (name, rest) = body.strip_prefix(&[11])?.split_at_checked(11)?;
+    if label == 0xff && LOOPS.contains(&name) { Some(rest) } else { None }
+}
+
+impl<'a> Layout<'a> {
+    /// ファイルを終わりの印か、読み進められない所まで区画に分ける。
+    ///
+    /// # 契約
+    /// - 拒む: 初めの絵より前で終わるか読み進められなければ、その答え @test(broken_animations_answer_as_windows) @test(files_stop_at_broken_sections)
+    /// - 後: 絵が一つはある区画の並び。初めの絵より後で読み進められなければ、そこまで @test(files_stop_at_broken_sections)
+    ///
+    /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
+    #[flux_rs::spec(fn(&[u8]) -> Result<Self, Unread>)]
+    pub(super) fn read(data: &'a [u8]) -> Result<Layout<'a>, Unread> {
+        let mut reader = Reader { data, at: 0 };
+        let head: [u8; 13] = reader.take(13).and_then(|head| head.try_into().ok()).ok_or(Fault::Short)?;
+        let colors = reader.table(head.get(10).copied().unwrap_or(0))?;
+        let mut sections = Vec::new();
+        let mut shown = false;
+        loop {
+            match reader.section() {
+                Ok(Some(section)) => {
+                    shown |= matches!(section, Section::Shot(_));
+                    sections.push(section);
+                }
+                Ok(None) if shown => break,
+                Ok(None) => return Err(Fault::Nothing.into()),
+                Err(_) if shown => break,
+                Err(unread) => return Err(unread),
+            }
+        }
+        Ok(Layout { head, colors, sections })
+    }
+}
+
 /// GIF を読む。
 ///
 /// # 契約
-/// - 拒む: 見出し・色の表・絵の見出しの途中で終われば `Short`、絵の見出しの直後で終われば `Argument`、初めの絵の辺が 0 か大きすぎれば `Overflow`、知らない塊は `Unmeasured` @test(broken_animations_answer_as_windows)
+/// - 拒む: 初めの絵を読めなければ [`Layout::read`] の答え、初めの絵の辺が 0 か大きすぎれば `Overflow` @test(broken_animations_answer_as_windows)
 /// - 後: 絵ごとの索引の絵。パレットは絵の表か全体の表 (どちらも無ければ黒と白) で、透明な番目は透明度 0。それと、全体の表に初めの絵の透明な番目を入れたパレット @test(animations_match_the_measured_rules) @test(files_tell_their_own_palette)
 ///
 /// 篩型で絞らない: ファイルはどのバイト列でも (拒む)
 #[flux_rs::spec(fn(&[u8]) -> Result<(Vec<Picture>, Option<Palette>), Unread>)]
 pub(super) fn read(data: &[u8]) -> Result<(Vec<Picture>, Option<Palette>), Unread> {
-    let mut reader = Reader { data, at: 0 };
-    let head = reader.take(13).ok_or(Fault::Short)?;
-    let (flags, back) = (head.get(10).copied().unwrap_or(0), head.get(11).copied().unwrap_or(0));
-    let global = reader.table(flags)?;
-    let ground = if global.is_some() { back } else { 0 };
-    let global = global.unwrap_or_else(|| vec![0xff00_0000, 0xffff_ffff]);
+    let layout = Layout::read(data)?;
+    let ground = if layout.colors.is_some() { layout.head.get(11).copied().unwrap_or(0) } else { 0 };
+    let global = layout.colors.unwrap_or_else(|| vec![0xff00_0000, 0xffff_ffff]);
     let mut pictures = Vec::new();
     let mut clear = None;
     let mut whole = None;
-    while let Some(kind) = reader.byte() {
-        match kind {
-            0x21 => clear = extension(&mut reader, clear)?,
-            0x2c => {
+    for section in &layout.sections {
+        match section {
+            Section::Extension(Extension::Control([flags, _, _, index])) => clear = if flags & 1 == 1 { Some(*index) } else { None },
+            Section::Extension(Extension::Other { .. }) => {}
+            Section::Shot(shot) => {
                 if pictures.is_empty() {
                     whole = shown(global.clone(), clear);
                 }
-                let picture = picture(&mut reader, &global, ground, clear.take(), pictures.is_empty())?;
+                let picture = picture(shot, &global, ground, clear.take(), pictures.is_empty())?;
                 pictures.push(picture);
             }
-            0x3b => break,
-            _ => return Err(Unread::Unmeasured),
         }
     }
-    if pictures.is_empty() { Err(Fault::Short.into()) } else { Ok((pictures, whole)) }
+    Ok((pictures, whole))
 }
 
 /// 透明な番目 `clear` の色の透明度を 0 にしたパレット。
@@ -143,50 +235,88 @@ fn shown(mut colors: Vec<u32>, clear: Option<u8>) -> Option<Palette> {
     Palette::custom(colors)
 }
 
-/// 拡張の塊を読み飛ばす。絵の扱いの塊なら透明な番目を拾う。
-///
-/// # 契約
-/// - 拒む: 塊の種類の前か、絵の扱いの塊の途中で終われば `Unmeasured`
-/// - 後: 次の絵の透明な番目 (絵の扱いの塊でなければ `clear`) @test(animations_match_the_measured_rules)
-/// - 変える: reader
-/// - 失敗: 変えうる reader — 読み進めた後で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
-#[flux_rs::spec(fn(&mut Reader, Option<u8>) -> Result<Option<u8>, Unread>)]
-fn extension(reader: &mut Reader<'_>, clear: Option<u8>) -> Result<Option<u8>, Unread> {
-    let label = reader.byte().ok_or(Unread::Unmeasured)?;
-    let mut clear = clear;
-    if label == 0xf9 && reader.data.get(reader.at) == Some(&4) {
-        let block = reader.take(5).ok_or(Unread::Unmeasured)?;
-        let [_, flags, _, _, index] = <[u8; 5]>::try_from(block).map_err(|_| Unread::Unmeasured)?;
-        clear = if flags & 1 == 1 { Some(index) } else { None };
+impl<'a> Reader<'a> {
+    /// 次の区画。間の 0 は読み飛ばす。
+    ///
+    /// # 契約
+    /// - 拒む: 色の表と見出しの途中で終われば `Short`、絵の見出しの直後か拡張の途中で終わるか、繰り返しの回数の無い繰り返しの拡張は `Argument` @test(broken_animations_answer_as_windows) @test(files_stop_at_broken_sections)
+    /// - 後: 区画。終わりの印か知らない印なら `None` @test(files_stop_at_broken_sections)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 読み進めた後で止まる
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (拒む)
+    #[flux_rs::spec(fn(&mut Self) -> Result<Option<Section>, Unread>)]
+    fn section(&mut self) -> Result<Option<Section<'a>>, Unread> {
+        let mut start = self.at;
+        let mut mark = self.byte().ok_or(Fault::Short)?;
+        while mark == 0 {
+            start = self.at;
+            mark = self.byte().ok_or(Fault::Short)?;
+        }
+        match mark {
+            0x21 => Ok(Some(Section::Extension(self.extension(start)?))),
+            0x2c => {
+                let head = self.take(9).and_then(|head| <[u8; 9]>::try_from(head).ok()).ok_or(Fault::Short)?;
+                let [.., flags] = head;
+                let colors = self.table(flags)?;
+                let least = self.byte().filter(|least| *least <= 8).ok_or(Fault::Argument)?;
+                let data = self.data.get(self.at..).unwrap_or(&[]);
+                self.skip();
+                Ok(Some(Section::Shot(Shot { head, colors, least, data })))
+            }
+            _ => Ok(None),
+        }
     }
-    reader.skip();
-    Ok(clear)
+
+    /// 拡張。`start` は名乗りの位置。
+    ///
+    /// # 契約
+    /// - 拒む: 途中で終わるか、繰り返しの回数の無い繰り返しの拡張は `Argument` @test(files_stop_at_broken_sections)
+    /// - 後: 絵の扱いは長さを見ずに 4 バイトを読み、終わりの印は次の区画の前の 0 として残す。ほかは終わりの印まで @test(animations_match_the_measured_rules) @test(files_stop_at_broken_sections)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 読み進めた後で止まる
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (拒む)
+    #[flux_rs::spec(fn(&mut Self, usize) -> Result<Extension, Fault>)]
+    fn extension(&mut self, start: usize) -> Result<Extension<'a>, Fault> {
+        let label = self.byte().ok_or(Fault::Argument)?;
+        if label == 0xf9 {
+            let block = self.take(5).and_then(|block| <[u8; 5]>::try_from(block).ok()).ok_or(Fault::Argument)?;
+            let [_, flags, low, high, index] = block;
+            return Ok(Extension::Control([flags, low, high, index]));
+        }
+        let first = self.at;
+        loop {
+            let count = self.byte().ok_or(Fault::Argument)?;
+            if count == 0 {
+                break;
+            }
+            self.take(usize::from(count)).ok_or(Fault::Argument)?;
+        }
+        let body = self.data.get(first..self.at.saturating_sub(1)).unwrap_or(&[]);
+        if loops(label, body).is_some_and(<[u8]>::is_empty) {
+            return Err(Fault::Argument);
+        }
+        Ok(Extension::Other { label, raw: self.data.get(start..self.at).unwrap_or(&[]), body })
+    }
 }
 
-/// 絵の見出しから画素までを読む。
+/// 絵の区画の絵。
 ///
 /// # 契約
-/// - 拒む: [`read`] の拒むもの
+/// - 拒む: 初めの絵の辺が 0 か大きすぎれば `Overflow`。透明な番目のある絵の画素を読み進められなければ `Unmeasured` @test(broken_animations_answer_as_windows)
 /// - 後: 一つの絵。画素を読み進められなければ、画素を写すときの答えを持つ @test(broken_animations_answer_as_windows)
-/// - 変える: reader
-/// - 失敗: 変えうる reader — 読み進めた後で止まる
 ///
-/// 篩型で絞らない: 位置はどの値でも (拒む)
-#[flux_rs::spec(fn(&mut Reader, &[u32], u8, Option<u8>, bool) -> Result<Picture, Unread>)]
-fn picture(reader: &mut Reader<'_>, global: &[u32], ground: u8, clear: Option<u8>, first: bool) -> Result<Picture, Unread> {
-    let head = reader.take(9).ok_or(Fault::Short)?;
-    let (Some(width), Some(height), Some(&flags)) = (word(head, 4), word(head, 6), head.get(8)) else { return Err(Fault::Short.into()) };
-    let size = Size { width: u32::from(width), height: u32::from(height) };
+/// 篩型で絞らない: 区画はどれでも (拒む)
+#[flux_rs::spec(fn(&Shot, &[u32], u8, Option<u8>, bool) -> Result<Picture, Unread>)]
+fn picture(shot: &Shot<'_>, global: &[u32], ground: u8, clear: Option<u8>, first: bool) -> Result<Picture, Unread> {
+    let [_, _, _, _, w0, w1, h0, h1, flags] = shot.head;
+    let size = Size { width: u32::from(u16::from_le_bytes([w0, w1])), height: u32::from(u16::from_le_bytes([h0, h1])) };
     if first && (size.width == 0 || size.width > 0x1fff_fc00_u32.checked_div(size.height).unwrap_or(0)) {
         return Err(Fault::Overflow.into());
     }
-    let colors = reader.table(flags)?.unwrap_or_else(|| global.to_vec());
-    let least = reader.byte().ok_or(Fault::Argument)?;
-    let data = reader.data.get(reader.at..).unwrap_or(&[]);
-    reader.skip();
-    let pixels = rows(data, least, size, flags & 0x40 != 0, ground);
+    let colors = shot.colors.clone().unwrap_or_else(|| global.to_vec());
+    let pixels = rows(shot.data, shot.least, size, flags & 0x40 != 0, ground);
     if pixels.is_err() && clear.is_some() {
         return Err(Unread::Unmeasured);
     }

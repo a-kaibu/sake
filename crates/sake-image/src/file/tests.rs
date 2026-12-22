@@ -33,6 +33,7 @@ pub(super) fn code(fault: Fault) -> u32 {
         Fault::Short => 0x8898_2f72,
         Fault::Pixels => 0x8898_2f60,
         Fault::Argument => 0x8007_0057,
+        Fault::Nothing => 0x8898_2f62,
         Fault::Overflow => 0x8007_0216,
         Fault::Memory => 0x8007_000e,
     }

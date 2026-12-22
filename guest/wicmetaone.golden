@@ -1,0 +1,488 @@
+png
+  decoder=0x00000000 error=0x00000000
+/sRGB=0x00000000 error=0x000000cb
+/sRGB=0x00000000
+/sRGB=0x00000000
+name=0x88982f92
+name=0x88982f92
+name=0x88982f41 error=0x00000005
+name=0x88982f41
+/iTXt=0x00000000 error=0x00000000
+/iTXt/xmp=0x00000000
+/iTXt/xmp=0x00000000
+/iTXt/xmp=0x00000000 error=0x00000000
+jpeg
+  decoder=0x00000000
+/luminance=0x00000000 error=0x00000000
+/luminance/none=0x80070057 error=0x00000000
+/luminance/none=0x80070057
+/luminance/TableEntry=0x00000000
+/chrominance/{ushort=x}=0x80020005 error=0x00000000
+/chrominance/{ushort=1}=0x00000000 error=0x00000000
+/chrominance/=0x80070057
+/chrominance/TableEntry=0x00000000
+jpeg
+  decoder=0x00000000
+/chrominance/=0x80070057 error=0x00000000
+/chrominance/=0x80070057
+/luminance/xmp=0x88982f40 error=0x00000000
+/luminance/TableEntry=0x00000000
+png-wide
+  decoder=0x00000000
+names=0x00000000
+next=0x00000000
+  done=0x00000001
+  /tEXt
+next=0x00000000
+  done=0x00000001
+  /sRGB
+next=0x00000000
+  done=0x00000001
+  /gAMA
+next=0x00000000
+  done=0x00000001
+  /cHRM
+next=0x00000000
+  done=0x00000001
+  /[1]tEXt
+next=0x00000000
+  done=0x00000001
+  /[2]tEXt
+next=0x00000000
+  done=0x00000001
+  /bKGD
+next=0x00000000
+  done=0x00000001
+  /tIME
+next=0x00000000 error=0x00000000
+  done=0x00000001
+  /iTXt
+next=0x00000000
+  done=0x00000001
+  /unknown
+next=0x00000000
+  done=0x00000001
+  /[3]tEXt
+next=0x00000000
+  done=0x00000001
+  /[4]tEXt
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000000
+  done=0x00000001
+  /tEXt
+next=0x00000000
+  done=0x00000001
+  /sRGB
+next=0x00000000
+  done=0x00000001
+  /gAMA
+next=0x00000000
+  done=0x00000001
+  /cHRM
+next=0x00000000
+  done=0x00000001
+  /[1]tEXt
+next=0x00000000
+  done=0x00000001
+  /[2]tEXt
+next=0x00000000
+  done=0x00000001
+  /bKGD
+next=0x00000000
+  done=0x00000001
+  /tIME
+next=0x00000000
+  done=0x00000001
+  /iTXt
+next=0x00000000
+  done=0x00000001
+  /unknown
+next=0x00000000
+  done=0x00000001
+  /[3]tEXt
+next=0x00000000
+  done=0x00000001
+  /[4]tEXt
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+skip=0x00000000
+/com=0x88982f40
+/app0/{ushort=0}=0x88982f40
+/luminance/TableEntry=0x88982f40
+/tEXt/{str=none}=0x88982f40
+/[1]tEXt/{str=none}=0x88982f40
+/tEXt=0x00000000
+names=0x00000000
+next=0x00000000
+  done=0x00000001
+  /{str=Long}
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000000
+  done=0x00000001
+  /{str=Long}
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+skip=0x00000000
+names=0x00000000
+next=0x00000000
+  done=0x00000001
+  /{str=Long}
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000000
+  done=0x00000001
+  /{str=Long}
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+skip=0x00000000
+jpeg-wide
+  decoder=0x00000000
+names=0x00000000
+next=0x00000000 error=0x00000000
+  done=0x00000001
+  /app0
+next=0x00000000
+  done=0x00000001
+  /com
+next=0x00000000
+  done=0x00000001
+  /[1]com
+next=0x00000000
+  done=0x00000001
+  /[2]com
+next=0x00000000
+  done=0x00000001
+  /luminance
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000000
+  done=0x00000001
+  /app0
+next=0x00000000
+  done=0x00000001
+  /com
+next=0x00000000
+  done=0x00000001
+  /[1]com
+next=0x00000000
+  done=0x00000001
+  /[2]com
+next=0x00000000
+  done=0x00000001
+  /luminance
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+skip=0x00000000
+/com=0x00000000
+/app0/{ushort=0}=0x00000000 error=0x00000000
+/luminance/TableEntry=0x00000000 error=0x00000000
+/tEXt/{str=none}=0x88982f40
+/[1]tEXt/{str=none}=0x88982f40
+/tEXt=0x88982f40
+gif-wide
+  decoder=0x00000000
+names=0x00000000
+next=0x00000000
+  done=0x00000001
+  /imgdesc
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000000
+  done=0x00000001
+  /imgdesc
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+skip=0x00000000
+/com=0x88982f40
+/app0/{ushort=0}=0x88982f40
+/luminance/TableEntry=0x88982f40
+/tEXt/{str=none}=0x88982f40
+/[1]tEXt/{str=none}=0x88982f40
+/tEXt=0x88982f40
+app-two
+  decoder=0x00000000
+names=0x00000000
+next=0x00000000
+  done=0x00000001
+  /imgdesc
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000000
+  done=0x00000001
+  /imgdesc
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+skip=0x00000000
+/com=0x88982f40
+/app0/{ushort=0}=0x88982f40
+/luminance/TableEntry=0x88982f40
+/tEXt/{str=none}=0x88982f40
+/[1]tEXt/{str=none}=0x88982f40
+/tEXt=0x88982f40
+app0-short
+  decoder=0x00000000
+names=0x00000000
+next=0x88982f60 error=0x00000000
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+reset=0x00000000
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+next=0x88982f60
+  done=0xcccccccc
+reset=0x00000000
+/com=0x88982f60
+/app0/{ushort=0}=0x88982f60
+/luminance/TableEntry=0x88982f60
+/tEXt/{str=none}=0x88982f60
+/[1]tEXt/{str=none}=0x88982f60
+/tEXt=0x88982f60
+app0-thumbcut
+  decoder=0x00000000
+names=0x00000000
+next=0x88982f72 error=0x00000000
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+reset=0x00000000
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+next=0x88982f72
+  done=0xcccccccc
+reset=0x00000000
+/com=0x88982f72
+/app0/{ushort=0}=0x88982f72
+/luminance/TableEntry=0x88982f72
+/tEXt/{str=none}=0x88982f72
+/[1]tEXt/{str=none}=0x88982f72
+/tEXt=0x88982f72
+text-marks
+  decoder=0x00000000
+names=0x00000000
+next=0x00000000
+  done=0x00000001
+  /tEXt
+next=0x00000000
+  done=0x00000001
+  /[1]tEXt
+next=0x00000000
+  done=0x00000001
+  /gAMA
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000000
+  done=0x00000001
+  /tEXt
+next=0x00000000
+  done=0x00000001
+  /[1]tEXt
+next=0x00000000
+  done=0x00000001
+  /gAMA
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+skip=0x00000000
+/com=0x88982f40
+/app0/{ushort=0}=0x88982f40
+/luminance/TableEntry=0x88982f40
+/tEXt/{str=none}=0x88982f40
+/[1]tEXt/{str=none}=0x88982f40
+/tEXt=0x00000000
+names=0x00000000
+next=0x00000000
+  done=0x00000001
+  /{str=a}b\c{d=e/f}
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000000
+  done=0x00000001
+  /{str=a}b\c{d=e/f}
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+skip=0x00000000
+names=0x00000000
+next=0x00000000
+  done=0x00000001
+  /{str=a}b\c{d=e/f}
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000000
+  done=0x00000001
+  /{str=a}b\c{d=e/f}
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+skip=0x00000000
+text-nonul
+  decoder=0x00000000
+names=0x00000000
+next=0x00000000
+  done=0x00000001
+  /tEXt
+next=0x00000000
+  done=0x00000001
+  /gAMA
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000000
+  done=0x00000001
+  /tEXt
+next=0x00000000
+  done=0x00000001
+  /gAMA
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+skip=0x00000000
+/com=0x88982f40
+/app0/{ushort=0}=0x88982f40
+/luminance/TableEntry=0x88982f40
+/tEXt/{str=none}=0x80070057
+/[1]tEXt/{str=none}=0x88982f40
+/tEXt=0x00000000
+names=0x00000000
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+names=0x00000000
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+png-plain
+  decoder=0x00000000
+names=0x00000000
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+next=0x00000001
+  done=0x00000000
+reset=0x00000000
+/com=0x88982f40
+/app0/{ushort=0}=0x88982f40
+/luminance/TableEntry=0x88982f40
+/tEXt/{str=none}=0x88982f40
+/[1]tEXt/{str=none}=0x88982f40
+/tEXt=0x88982f40

@@ -15,7 +15,9 @@ mod place;
 mod scale;
 
 pub use self::convert::{Conversion, Refused};
-pub use self::file::{Container, Extras, Fault, File, Groups, Picture, Reading, Reads, Rows, Shrink, Unread, shrunk};
+pub use self::file::{
+    Answer, Block, Container, Entry, Extras, Fault, File, Found, Groups, Item, Kind, Meta, Miss, Name, Picture, Place, Reading, Reads, Rows, Shrink, Unread, Value, shrunk,
+};
 pub use self::format::{Depth, Format};
 pub use self::palette::{Palette, Predefined};
 pub use self::place::{Rect, Size, Turn, copy_row, last_mask, paste_row};
