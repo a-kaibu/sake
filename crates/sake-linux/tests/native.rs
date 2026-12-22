@@ -3,6 +3,7 @@
 
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
 
+use std::borrow::Cow;
 use std::ffi::{CStr, CString};
 use std::io::Write as _;
 use std::os::unix::process::ExitStatusExt as _;
@@ -60,7 +61,7 @@ fn fixed(program: &str) -> Command {
 /// 実行ファイルを置いた場所。
 struct Placed {
     path: String,
-    exe: &'static [u8],
+    exe: Cow<'static, [u8]>,
     _scratch: Scratch,
 }
 
@@ -71,6 +72,24 @@ fn place(exe: &'static [u8]) -> Tried<Placed> {
     let path = scratch.path().join("guest");
     std::fs::write(&path, exe)?;
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
+    let path = path.to_str().ok_or("一時ディレクトリの名前が UTF-8 でない")?.to_owned();
+    Ok(Placed { path, exe: Cow::Borrowed(exe), _scratch: scratch })
+}
+
+/// guest/linux/<名前>.rs を、musl と標準ライブラリを静的に結合した i386 の実行ファイルにして置く。
+fn compile(name: &str) -> Tried<Placed> {
+    let scratch = Scratch::new("linux")?;
+    let path = scratch.path().join("guest");
+    let source = format!("{}/../../guest/linux/{name}.rs", env!("CARGO_MANIFEST_DIR"));
+    let built = Command::new("rustc")
+        .args(["--edition=2024", "-Copt-level=2", "-Clinker=rust-lld", "-Ctarget-feature=+crt-static", "-Crelocation-model=static", "--target=i686-unknown-linux-musl", "-o"])
+        .arg(&path)
+        .arg(source)
+        .output()?;
+    if !built.status.success() {
+        return Err(String::from_utf8_lossy(&built.stderr).into());
+    }
+    let exe = Cow::Owned(std::fs::read(&path)?);
     let path = path.to_str().ok_or("一時ディレクトリの名前が UTF-8 でない")?.to_owned();
     Ok(Placed { path, exe, _scratch: scratch })
 }
@@ -114,7 +133,7 @@ impl Placed {
         // この機械の、置ける最も低い番地。
         let lowest = std::fs::read_to_string("/proc/sys/vm/mmap_min_addr")?.trim().parse()?;
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, &mut Whole(input), &mut executor, self.exe, contents, Options { lowest, step_limit: STEPS, ..Options::default() });
+        let outcome = run(&mut host, &mut Whole(input), &mut executor, &self.exe, contents, Options { lowest, step_limit: STEPS, ..Options::default() });
         let end = match outcome.end {
             End::Exited(code) => Finish::Exited(i32::from(code)),
             End::Signaled(signal) => Finish::Signaled(number(signal)),
@@ -381,6 +400,16 @@ fn polling_matches_linux() {
         let input: Vec<u8> = operation.iter().flat_map(|word| word.to_le_bytes()).collect();
         assert_eq!(guest.compare(&[], &input).unwrap().end, Finish::Exited(0));
     }
+}
+
+/// 標準ライブラリと musl の上の普通のコマンド (並べ替え・浮動小数点の書式・捕まえた panic) が、Linux と同じ出力で終わる。
+#[test]
+fn a_command_on_a_real_runtime_runs_like_linux() {
+    let command = compile("runtime").unwrap();
+    let lines = (0..2_000u32).map(|n| (n.wrapping_mul(2_654_435_761) % 100_003).to_string()).collect::<Vec<_>>().join("\n");
+    let seen = command.compare(&["one", "", "とても長い引数"], lines.as_bytes()).unwrap();
+    assert_eq!((seen.end, seen.out.ends_with("捕まえた true\n")), (Finish::Exited(7), true), "{}", seen.out);
+    assert_eq!(command.compare(&[], b"b\n\na").unwrap().end, Finish::Exited(7));
 }
 
 /// 特権の付いた空のセレクタ (1 から 3) は、カーネルから IRET で戻ると 0 になる。Intel の SDM が決める動きなので、Intel の機械でだけ照合する

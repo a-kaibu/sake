@@ -297,6 +297,8 @@ sake-bench tests::the_scenarios_of_shard_4_exit
 sake-bench tests::the_scenarios_of_shard_5_exit
 sake-census tests::every_kind_has_a_distinct_name
 sake-census tests::the_path_skips_exits_and_follows_branches_out
+sake-cli::bin/sake linux::input::tests::a_broken_source_is_reported
+sake-cli::bin/sake linux::input::tests::waiting_sees_what_has_arrived
 sake-cli::cli bad_arguments_exit_with_usage
 sake-cli::cli machine_fonts_are_part_of_the_recorded_program
 sake-cli::cli replay_takes_its_settings_from_the_record
@@ -398,6 +400,7 @@ sake-cpu::exec contract::unmasked_exceptions_record_the_opcode_after_prefixes
 sake-cpu::exec contract::unsupported_and_undefined_instructions_are_different
 sake-cpu::exec contract::word_flags_push_and_pop_two_bytes
 sake-cpu::exec contract::x87_waits_raise_the_pending_float_error
+sake-cpu::exec pair::exchanging_eight_bytes_compares_both_halves
 sake-cpu::iced any_bytes_agree_with_iced
 sake-cpu::iced every_prefixed_two_byte_opcode_agrees_with_iced_at_every_length
 sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced
@@ -524,6 +527,7 @@ sake-linux elf::tests::the_rest_of_the_last_page_is_zero_only_past_the_file_part
 sake-linux mman::tests::the_number_of_areas_is_limited
 sake-linux stack::tests::the_stack_reads_back_what_was_given
 sake-linux stack::tests::too_long_arguments_are_refused
+sake-linux::native a_command_on_a_real_runtime_runs_like_linux
 sake-linux::native a_guest_that_maps_zeros_over_itself_ends_like_linux
 sake-linux::native cat_copies_like_linux
 sake-linux::native echo_writes_like_linux
@@ -531,7 +535,9 @@ sake-linux::native empty_selectors_are_cleared_like_an_intel_cpu
 sake-linux::native faults_end_with_the_same_signal_as_linux
 sake-linux::native faults_of_unmarked_programs_end_with_the_same_signal_as_linux
 sake-linux::native memory_calls_match_linux
+sake-linux::native polling_matches_linux
 sake-linux::native programs_run_under_the_same_limits_on_every_machine
+sake-linux::native signal_calls_match_linux
 sake-linux::native sort_orders_like_linux
 sake-linux::native startup_calls_match_linux
 sake-linux::native the_first_stack_is_the_one_linux_makes
@@ -541,6 +547,7 @@ sake-linux::run a_failing_input_stops_the_run
 sake-linux::run empty_selectors_come_back_from_a_system_call_as_zero
 sake-linux::run only_touched_pages_take_room
 sake-linux::run pipe_controls_without_an_answer_stop_with_their_name
+sake-linux::run polling_waits_for_the_input
 sake-linux::run reading_consumes_the_input_in_order
 sake-linux::run the_step_limit_stops_an_endless_program
 sake-linux::run unknown_calls_stop_with_their_number

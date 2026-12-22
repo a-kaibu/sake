@@ -39,6 +39,9 @@ EVERYTHING = re.compile(
     r"^(?:Cargo\.(?:toml|lock)|rust-toolchain\.toml|\.config/nextest\.toml|scripts/ci/(?:test\.sh|affected\.py))$")
 # 変えたら、全てのゲストの試験に関わるもの。
 GUEST_TOOLS = re.compile(r"^crates/sake-(?:guestbuild/|testkit/build\.rs$)")
+# 変えたら、Linux のゲストを動かす試験の全て (LINUX_TESTS の binary) に関わるもの。
+LINUX_GUESTS = re.compile(r"^guest/linux/")
+LINUX_TESTS = ("sake-linux::native", "sake-linux::run", "sake-cli::linux")
 # 一つの変更を通る試験のうち、走らせる数の上限。
 SAMPLE = 32
 # 翻訳した実行の crate。Node のホストの試験は Wasm にした同じコードを動かすので、表に関数が載らない。
@@ -526,6 +529,8 @@ def select_tests(change, table):
     chosen = sample(groups, table) | unmeasured | (change.added(TESTS) & listed)
     chosen |= set().union(*guest_tests(change, own, listed).values())
     for path in change.files:
+        if LINUX_GUESTS.match(path):
+            chosen |= set().union(*(tests_of(listed, binary, None) for binary in LINUX_TESTS))
         if ENGINE.match(path):
             chosen |= tests_of(listed, NODE_TESTS, None)
         if re.match(r"crates/[^/]+/tests/", path) and not path.startswith("crates/sake-lint/"):
