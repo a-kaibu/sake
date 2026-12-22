@@ -1461,6 +1461,10 @@ sake::guests classexa::any_working_host_matches_windows
 sake::guests classexa::the_default_host_matches_windows
 sake::guests classexw::any_working_host_matches_windows
 sake::guests classexw::the_default_host_matches_windows
+sake::guests classicon::any_working_host_matches_windows
+sake::guests classicon::the_default_host_matches_windows
+sake::guests classlong::any_working_host_matches_windows
+sake::guests classlong::the_default_host_matches_windows
 sake::guests classmenu::any_working_host_matches_windows
 sake::guests classmenu::the_default_host_matches_windows
 sake::guests classnomenu::any_working_host_matches_windows

@@ -276,6 +276,17 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - モジュールにその資源が無ければ、登録も作成も成功し、GetMenu は NULL。ASCII の名前・Shift_JIS の名前・番号 (7) のどれでも同じ。作る間のメッセージはメニューの無いウィンドウと同じで、スレッドの最初のウィンドウの作成の後の最後のエラーは 0。
 - メニューを持つポップアップの WM_NCCALCSIZE は、題名の欄があれば WM_UAHINITMENU と項目ごとの WM_UAHMEASUREMENUITEM を送り、題名の欄が無ければ WM_UAHINITMENU だけを送る。どちらもクライアントはメニューの行の分だけ縮む。
 
+## クラスの値と追加のバイト (guest/classlong・classicon.golden、CI の windows-2025、2026-12-22)
+
+- 0 以上の番号は cbClsExtra の追加のバイトの位置。GetClassLong・SetClassLong は 4 バイト、GetClassWord・SetClassWord は 2 バイトが収まれば、端数の位置でも読み書きする。外は ERROR_INVALID_INDEX で 0。登録した直後は 0 で、消して登録し直しても 0。
+- -34 から -1 のうち名前の無い番号は、読むとアトム、書くと ERROR_INVALID_INDEX。-35 以下は読むのも ERROR_INVALID_INDEX。-2・-6・-27 は Windows の内部の値で、意味が分からないので断る。
+- GCL_CBCLSEXTRA と GCW_ATOM への SetClassLong は ERROR_INVALID_PARAMETER。16 ビットの関数の負の番号は、GetClassWord の GCW_ATOM だけが読めて、他は ERROR_INVALID_INDEX。
+- 他の値は前の値を返して替わり、最後のエラーは変わらない。替えた手続きと cbWndExtra は、既に在るウィンドウには効かず、後に作るウィンドウに効く。替えたモジュールで GetClassInfoA が見つけ、前のモジュールでは ERROR_CLASS_DOES_NOT_EXIST。
+- cbClsExtra は 65536 まで登録できた。負なら ERROR_INVALID_PARAMETER で登録しない。
+- デスクトップは読めて (様式 8、背景 2、IDC_ARROW、アトム 0x8001、アイコン・メニュー・追加のバイト数は 0)、書くと ERROR_ACCESS_DENIED で 0。
+- クラスに小さいアイコンが無ければ、資源の大きいアイコンから、クラスの最初のウィンドウで作り、最後のエラーが 0 になる。題名の欄の無いポップアップでも同じ。
+- 小さいアイコンを渡していないクラスは、大きいアイコンを別のものに替えたときと、GCL_HICONSM に NULL を書いたときに作り直す。最後のエラーは、資源のアイコンなら 0、IDI_APPLICATION なら ERROR_INVALID_HANDLE。同じアイコンか NULL を書いたとき、小さいアイコンを渡してあるときは変わらない。GCL_HICONSM を替えると、前に渡した小さいアイコン (作ったものなら 0) を返す。
+
 ## クラスの小さいアイコンと最後のエラー (guest/ownerr.golden、808、2026-12-21、体験版 47d8)
 
 - 題名の欄のあるポップアップの作成で最初のメッセージ (WM_NCCREATE) に入る最後のエラーは、hIconSm を渡さず hIcon が資源のアイコンのクラスの、最初のウィンドウだけが 0。壊してから同じクラスで作る二つ目は呼ぶ前の値のまま。

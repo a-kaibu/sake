@@ -21621,7 +21621,7 @@ verified = ["caret.golden: caret, move.none, destroy.hidden, move.gone"]
 [[api]]
 module = "user32"
 name = "GetClassInfoA"
-contract = "モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (様式・手続き・クラスの追加のバイト 0・ウィンドウの追加のバイト・登録したモジュール・アイコン・カーソル・背景・メニューの名前 NULL・名前は問うたポインタ) を書いてアトムを返し、最後のエラーは変えない。無い (別のモジュールも) なら WNDCLASSA を書かずに 0 と ERROR_CLASS_DOES_NOT_EXIST。riched32 の登録した全体のクラスの名前で、同じ名前のゲストのクラスが無ければ止める。 システムのクラス (名前は大文字と小文字を区別しない。Button・Edit・Static・ListBox・ScrollBar・ComboBox と、InitCommonControlsEx で登録した SysTabControl32・msctls_trackbar32・msctls_updown32) は、モジュールが自分でも NULL でも、測った様式・手続き・追加のバイト・カーソル・背景を書く。"
+contract = "モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (様式・手続き・クラスの追加のバイト数・ウィンドウの追加のバイト・登録したモジュール・アイコン・カーソル・背景・メニューの名前 NULL・名前は問うたポインタ) を書いてアトムを返し、最後のエラーは変えない。無い (別のモジュールも) なら WNDCLASSA を書かずに 0 と ERROR_CLASS_DOES_NOT_EXIST。riched32 の登録した全体のクラスの名前で、同じ名前のゲストのクラスが無ければ止める。 システムのクラス (名前は大文字と小文字を区別しない。Button・Edit・Static・ListBox・ScrollBar・ComboBox と、InitCommonControlsEx で登録した SysTabControl32・msctls_trackbar32・msctls_updown32) は、モジュールが自分でも NULL でも、測った様式・手続き・追加のバイト・カーソル・背景を書く。"
 unsupported = ["User32Case::WideClass", "User32Case::NullModuleSystemClass", "User32Case::ClassIconReplaced", "User32Case::ClassMenuNameInfo", "User32Case::NameOver256Bytes", "User32Case::UnwritableWndClassA", "User32Case::GlobalClassLookup", "User32Case::UnmeasuredSystemClassInfo"]
 verified = ["delphiapp.golden: missing, found, lower, atom, other_instance, gone", "sysclass.golden: registered"]
 
@@ -21650,9 +21650,16 @@ verified = ["classexw.golden: wide_membership, cross_w_membership"]
 [[api]]
 module = "user32"
 name = "GetClassLongA"
-contract = "GCL_HICON はクラスのアイコン、GCL_STYLE はクラスの様式、GCW_ATOM はクラスのアトム。最後のエラーは変えない。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
-unsupported = ["User32Case::OtherClassIndex", "User32Case::UnmeasuredClassStyle", "User32Case::WindowWithoutClass"]
-verified = ["wininfo.golden: class.gone, info", "delphiapp.golden: classicon.get, classicon.after", "classstyle.golden: get, other"]
+contract = "0 以上の番号は追加のバイトの位置から 4 バイト (端数の位置でもよい)、GCL_MENUNAME は番号 (無ければ 0)、GCL_HBRBACKGROUND・GCL_HCURSOR・GCL_HICON・GCL_HICONSM・GCL_HMODULE・GCL_CBWNDEXTRA・GCL_CBCLSEXTRA・GCL_WNDPROC・GCL_STYLE・GCW_ATOM はその値、-34 から -1 の名前の無い番号はアトム。最後のエラーは変えない。追加のバイトに収まらない位置と -35 以下は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。デスクトップは様式 8・背景 2・IDC_ARROW・アトム 0x8001 で、位置は ERROR_INVALID_INDEX。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::ClassMenuNamePointer", "User32Case::MadeSmallIconHandle", "User32Case::OtherEncodingProc", "User32Case::WindowWithoutClass"]
+verified = ["wininfo.golden: class.gone, info", "delphiapp.golden: classicon.get, classicon.after", "classstyle.golden: get, other", "classlong.golden: scan, ansi, read, after, missing, desktop"]
+
+[[api]]
+module = "user32"
+name = "GetClassLongW"
+contract = "GetClassLongA と同じ。手続きは W で登録したクラスのものを返す。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::ClassMenuNamePointer", "User32Case::MadeSmallIconHandle", "User32Case::OtherEncodingProc", "User32Case::WindowWithoutClass"]
+verified = ["classlong.golden: wide, read, after, missing, desktop"]
 
 [[api]]
 module = "user32"
@@ -21670,6 +21677,13 @@ unsupported = [
     "User32Case::ZeroSizeBuffer",
 ]
 verified = ["widewin.golden: class_name, class_name5"]
+
+[[api]]
+module = "user32"
+name = "GetClassWord"
+contract = "0 以上の番号は追加のバイトの位置から 2 バイトの語、GCW_ATOM はアトム。最後のエラーは変えない。他の負の番号と追加のバイトに収まらない位置は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::WindowWithoutClass"]
+verified = ["classlong.golden: read, after, missing, desktop"]
 
 [[api]]
 module = "user32"
@@ -22845,14 +22859,14 @@ verified = ["flatsb.golden: redraw.485, redraw.hidden.updatenow", "qlieconf.gold
 module = "user32"
 name = "RegisterClassA"
 contract = "WNDCLASSA を読み (読めなければアクセス違反の例外)、0xC000 以上のアトムを返す。名前は大文字と小文字を区別せず、同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS。様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS・CS_OWNDC・CS_SAVEBITS・CS_BYTEALIGNCLIENT・CS_BYTEALIGNWINDOW (バイトの境に揃える様式と CS_SAVEBITS はウィンドウの長方形を変えず、CS_SAVEBITS は作る間と壊す間のメッセージも変えない)。lpszMenuName (資源の番号か名前) はクラスのメニューとして覚える。名前が空の文字列なら 0 と ERROR_INVALID_NAME。CS_CLASSDC も受ける。CS_SAVEBITS のクラスは子だけを作れる。"
-unsupported = ["User32Case::OtherClassStyle", "User32Case::ClassExtraBytes", "User32Case::WindowExtraOver1024", "User32Case::ClassNameByAtom", "User32Case::NameOver256Bytes", "User32Case::NameOfRegisteredMessage", "User32Case::OwnAndClassDc"]
+unsupported = ["User32Case::OtherClassStyle", "User32Case::ClassExtraOver65536", "User32Case::WindowExtraOver1024", "User32Case::ClassNameByAtom", "User32Case::NameOver256Bytes", "User32Case::NameOfRegisteredMessage", "User32Case::OwnAndClassDc"]
 verified = ["window.golden: class.atom, class.again, class.again.error", "classexw.golden: cross_a_register", "classnomenu.golden: register.ascii, register.sjis, register.number", "childdlg.golden: class", "savebits.golden: SakeSaveBits registered, SakeRarHtml registered"]
 
 [[api]]
 module = "user32"
 name = "RegisterClassExA"
 contract = "cbSize 48 の WNDCLASSEXA を RegisterClassA と同じく登録してアトムを返す (同じモジュールで同じ名前は 0 と ERROR_CLASS_ALREADY_EXISTS)。hIconSm はクラスに覚える。48 でない cbSize (44・0・52 を測った) は登録せず 0 と ERROR_INVALID_PARAMETER。名前が空の文字列なら 0 と ERROR_INVALID_NAME。"
-unsupported = ["User32Case::OtherClassStyle", "User32Case::ClassExtraBytes", "User32Case::WindowExtraOver1024", "User32Case::ClassNameByAtom", "User32Case::NameOver256Bytes", "User32Case::NameOfRegisteredMessage", "User32Case::OwnAndClassDc"]
+unsupported = ["User32Case::OtherClassStyle", "User32Case::ClassExtraOver65536", "User32Case::WindowExtraOver1024", "User32Case::ClassNameByAtom", "User32Case::NameOver256Bytes", "User32Case::NameOfRegisteredMessage", "User32Case::OwnAndClassDc"]
 verified = ["classexa.golden: reg.48, reg.48_no_small, reg.again, reg.44, reg.0, reg.52", "classmenu.golden: register", "ownedpop.golden: classex.empty result, classex.popup result"]
 
 [[api]]
@@ -22864,7 +22878,7 @@ unsupported = [
     "User32Case::OwnAndClassDc",
     "User32Case::ClassNameByAtom",
     "User32Case::WindowExtraOver1024",
-    "User32Case::ClassExtraBytes",
+    "User32Case::ClassExtraOver65536",
     "User32Case::OtherClassStyle",
     "User32Case::OtherWideClassForm",
     "User32Case::EmptyNameOrSystemClass",
@@ -23042,9 +23056,23 @@ verified = ["caret.golden: move.none, move.hidden, move, move.outside, move.agai
 [[api]]
 module = "user32"
 name = "SetClassLongA"
-contract = "GCL_HICON はクラスのアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを ERROR_INVALID_HANDLE にする (成功しても)。GCL_STYLE はクラスの様式を替えて前の様式を返し、最後のエラーは変えない。替えた様式は同じクラスの全てのウィンドウと GetClassInfoA から見える。"
-unsupported = ["User32Case::OtherClassIndex", "User32Case::UnmeasuredClassStyle", "User32Case::UnmeasuredNullIcon", "User32Case::UnmeasuredMissingWindow", "User32Case::WindowWithoutClass"]
-verified = ["delphiapp.golden: classicon.set, classicon.after", "classstyle.golden: set, info"]
+contract = "GetClassLong の値を替えて前の値を返し、最後のエラーは変えない。替えた様式は同じクラスの全てのウィンドウと GetClassInfoA から見え、替えた手続きと追加のバイト数は後に作るウィンドウに効き、替えたモジュールで GetClassInfoA が見つける。アイコンは、小さいアイコンを渡していないクラスで別の大きいアイコンに替えるか、小さいアイコンを NULL にすると、大きいアイコンから小さいアイコンを作り直し、最後のエラーを IDI_APPLICATION なら ERROR_INVALID_HANDLE、資源のアイコンなら 0 にする。GCL_CBCLSEXTRA と GCW_ATOM は ERROR_INVALID_PARAMETER、名前の無い番号・追加のバイトに収まらない位置・-35 以下は ERROR_INVALID_INDEX、デスクトップは ERROR_ACCESS_DENIED、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::ClassMenuNamePointer", "User32Case::MadeSmallIconHandle", "User32Case::OtherEncodingProc", "User32Case::UnmeasuredClassIcon", "User32Case::UnmeasuredClassStyle", "User32Case::WindowExtraOver1024", "User32Case::WindowWithoutClass"]
+verified = ["delphiapp.golden: classicon.set, classicon.after", "classstyle.golden: set, info", "classlong.golden: scan, write, later, info, icons, moved, missing.write, desktop.write", "classicon.golden: Same, Other, Cleared, Restored, Added, SmallCleared, SmallGiven, SmallTaken, SmallKept, SmallAlone, Later"]
+
+[[api]]
+module = "user32"
+name = "SetClassLongW"
+contract = "SetClassLongA と同じ。手続きは W で登録したクラスのものを替える。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::ClassMenuNamePointer", "User32Case::MadeSmallIconHandle", "User32Case::OtherEncodingProc", "User32Case::UnmeasuredClassIcon", "User32Case::UnmeasuredClassStyle", "User32Case::WindowExtraOver1024", "User32Case::WindowWithoutClass"]
+verified = ["classlong.golden: wide, write, after, missing.write, desktop.write"]
+
+[[api]]
+module = "user32"
+name = "SetClassWord"
+contract = "追加のバイトの位置の 2 バイトを替えて前の語を返す。最後のエラーは変えない。GCW_ATOM も含む負の番号と追加のバイトに収まらない位置は ERROR_INVALID_INDEX、デスクトップは ERROR_ACCESS_DENIED、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::OtherClassIndex", "User32Case::WindowWithoutClass"]
+verified = ["classlong.golden: write, after, missing.write, desktop.write"]
 
 [[api]]
 module = "user32"

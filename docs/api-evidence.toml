@@ -6567,10 +6567,10 @@ test = "sake::classexw wide_query_checks_descriptor_bounds_and_class_scope"
 domain = "Sake 内部テストのみ。アトム・NULL の所有者・A クラス・該当クラス無し・cbSize 44 の拒否と、対応する成功時の全欄と前後のカナリアを確認。Windows の拒否を意味しない。"
 
 [[check]]
-apis = ["user32!GetClassLongA", "user32!SetClassLongA"]
+apis = ["user32!GetClassLongA", "user32!GetClassLongW", "user32!SetClassLongA", "user32!SetClassLongW"]
 clauses = []
 kani = "user_class_fields"
-domain = "クラスの欄の番号と、扱う様式の印"
+domain = "番号の全ての 32 ビットの値が指すクラスの値"
 
 [[check]]
 apis = ["user32!GetClassNameA"]
@@ -6587,6 +6587,12 @@ apis = ["user32!GetClassNameW"]
 clauses = []
 kani = "user_class_name_clipped"
 domain = "入れ物の大きさで切ったクラスの名前"
+
+[[check]]
+apis = ["user32!GetClassWord", "user32!SetClassWord"]
+clauses = []
+kani = "user_extra_word_exchange"
+domain = "6 バイトの追加のバイトの、任意の位置の語の読み書き"
 
 [[check]]
 apis = ["user32!GetClipboardData", "user32!SetClipboardData"]
@@ -7304,6 +7310,12 @@ clauses = []
 kani = "user_text_messages"
 test = "sake::guests msgwide::the_default_host_matches_windows"
 domain = "別の文字種のウィンドウへ渡せない、文字を運ぶメッセージの全ての番号"
+
+[[check]]
+apis = ["user32!SetClassLongA", "user32!SetClassLongW"]
+clauses = []
+kani = "user_class_icon_replaced"
+domain = "大きいアイコンか小さいアイコンを替えた後の、小さいアイコンの状態と最後のエラー"
 
 [[check]]
 apis = ["user32!SetClipboardData", "user32!CountClipboardFormats", "user32!EnumClipboardFormats", "user32!IsClipboardFormatAvailable", "user32!GetPriorityClipboardFormat", "user32!GetClipboardSequenceNumber"]

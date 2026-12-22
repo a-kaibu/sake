@@ -3182,6 +3182,16 @@ about = "利用者の名前 (GetUserNameA) の入れ物の大きさごとの答�
 golden = true
 
 [[guest]]
+name = "classlong"
+about = "クラスの値と追加のバイト (GetClassLong・SetClassLong の A と W、GetClassWord・SetClassWord) の全ての番号の読み書きを確かめるゲスト (`guest/classlong.c`)。"
+golden = true
+
+[[guest]]
+name = "classicon"
+about = "資源のアイコンのクラスの、アイコンの書き換えと小さいアイコンの作られ方を確かめるゲスト (`guest/classicon.c`)。"
+golden = true
+
+[[guest]]
 name = "classstyle"
 about = "クラスの様式 (GetClassLongA・SetClassLongA の GCL_STYLE) の読み書きと、同じクラスの他のウィンドウと GetClassInfoA からの見え方を確かめるゲスト (`guest/classstyle.c`、体験版 0b71)。"
 golden = true

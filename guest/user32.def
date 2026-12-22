@@ -89,8 +89,10 @@ GetClassInfoA@12
 GetClassInfoExA@12
 GetClassInfoExW@12
 GetClassLongA@8
+GetClassLongW@8
 GetClassNameA@12
 GetClassNameW@12
+GetClassWord@8
 GetClientRect@8
 GetClipboardData@4
 GetClipboardFormatNameA@12
@@ -270,6 +272,8 @@ SendNotifyMessageA@16
 SetCapture@4
 SetCaretPos@8
 SetClassLongA@12
+SetClassLongW@12
+SetClassWord@12
 SetClipboardData@8
 SetClipboardViewer@4
 SetCursor@4
