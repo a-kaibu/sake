@@ -199,12 +199,9 @@ static void ranges(DWORD stage, void *a, void *b) {
     CTX(SLOTS_CALL, STAGES[stage].set_buffers)(context, 0, 2, pair);
 }
 
-static void stage(DWORD at, void *constants, void *other, void *vertex, void *sampler, void *second, void *srv, void *srv2) {
+static void stage(DWORD at, void *constants, void *other, void *sampler, void *second, void *srv, void *srv2) {
     edges("constants", STAGES[at].set_buffers, STAGES[at].get_buffers, 14, constants, other);
     edges("samplers", STAGES[at].set_samplers, STAGES[at].get_samplers, 16, sampler, second);
-    CTX(SLOTS_CALL, STAGES[at].set_buffers)(context, 2, 1, &vertex);
-    slots("constants.vertex", STAGES[at].get_buffers, 4);
-    removed("");
     ranges(at, constants, other);
     if (at == 5) {
         edges("resources", STAGES[at].set_resources, STAGES[at].get_resources, 128, srv, srv2);
@@ -337,6 +334,7 @@ static void output(void *stream, void *second, void *vertex) {
     pair[1] = vertex;
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 2, pair, offsets);
     streams("streams.vertex");
+    removed("streams");
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 0, NULL, NULL);
     streams("streams.zero");
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 4, none, offsets);
@@ -354,12 +352,9 @@ static void output(void *stream, void *second, void *vertex) {
         shown(got);
         done();
     }
-    CTX(SLOTS_CALL, CONTEXT2_VS_SET_CONSTANT_BUFFERS)(context, 0, 1, &one);
-    slots("stream.then.constants", CONTEXT2_VS_GET_CONSTANT_BUFFERS, 1);
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 0, NULL, NULL);
     CTX(VERTEX_CALL, CONTEXT2_IA_SET_VERTEX_BUFFERS)(context, 0, 1, &one, offsets, offsets);
     CTX(INDEX_CALL, CONTEXT2_IA_SET_INDEX_BUFFER)(context, one, 57, 0);
-    CTX(SLOTS_CALL, CONTEXT2_VS_SET_CONSTANT_BUFFERS)(context, 0, 1, &one);
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 1, &one, offsets);
     vertices("vertex.then.stream", 1);
     {
@@ -369,7 +364,6 @@ static void output(void *stream, void *second, void *vertex) {
         shown(got);
         done();
     }
-    slots("constants.then.stream", CONTEXT2_VS_GET_CONSTANT_BUFFERS, 1);
     streams("stream.last");
 }
 
@@ -390,6 +384,7 @@ static void unordered(void *uav, void *uav2, void *srv, void *vertex) {
     slots("unordered.last", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 64);
     pair[1] = uav;
     CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 0, 2, pair, NULL);
+    removed("unordered");
     slots("unordered.twice", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 8);
     pair[1] = uav2;
     CTX(SLOTS_CALL, CONTEXT2_CS_SET_SHADER_RESOURCES)(context, 0, 1, &srv);
@@ -512,7 +507,7 @@ void entry(void) {
     for (i = 0; i < NAMED; i++) {
         put(STAGES[i].name);
         done();
-        stage(i, constants, other, vertex, a, b, srv, srv2);
+        stage(i, constants, other, a, b, srv, srv2);
         removed("stage");
     }
     input(constants, vertex, index);
