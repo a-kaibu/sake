@@ -372,7 +372,7 @@ fn read_fx(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, flags: u32, fx: u32)
 ///   ほかは次の順に最初に当たるエラー: `read_fx` の誤り、Lock か DC の残る面は DDERR_SURFACEBUSY、[`plan`] の誤り、リストの無いクリッパは DDERR_NOCLIPLIST、
 ///   転送先の空か面の外の矩形は DDERR_INVALIDRECT、転送元の無い鏡映は DDERR_EXCEPTION、転送元の空か面の外の矩形は DDERR_INVALIDRECT、
 ///   ほかは [`hand_over`] の答え
-/// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を [`blit::stretch`] の規則で写すか、値で塗って DD_OK @test(sake::guests ddmix::the_default_host_matches_windows)
+/// - 後: Lock も DC も残らない面なら、断るときも転送先の一意さの数を一つ増やす @test(sake::guests ddunique::the_default_host_matches_windows)。主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を [`blit::stretch`] の規則で写すか、値で塗って DD_OK @test(sake::guests ddmix::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読むために借りるか、書く途中で止まる
 ///
@@ -391,6 +391,10 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
     if busy(target) || origin.is_some_and(busy) {
         return Ok(Reply::Return(DDERR_SURFACEBUSY));
     }
+    // 実機: 断る転送でも、使える面なら中身の変わった印が残る (guest/ddunique.golden の blt none・blt empty)。
+    surface_mut(ctx.dll_mut(), API, this)?.rewritten();
+    let target = surface(ctx.dll(), API, this)?;
+    let origin = if source == 0 { None } else { Some(surface(ctx.dll(), API, source)?) };
     let onto = Onto { depth: target.is(DDSCAPS_ZBUFFER), format: target.format() };
     let work = match plan(flags, &fx, onto, origin.map(|origin| From(origin.key))) {
         Ok(work) => work,
@@ -474,7 +478,7 @@ fn refused(api: &'static str, refusal: Refusal) -> Result<Reply, End> {
 /// # 契約
 /// - 前: 転送元の矩形は面の中にあり、転送先の矩形は空でない
 /// - 拒む: [`between::way`] の拒むエラーと使い方、ビデオメモリの写しの面 (DuplicateSurface) は E_FAIL、`copy` と `to_primary` の拒むものなら `End`
-/// - 後: 主面ならクリッパのウィンドウへ、ほかなら面へ写して DD_OK @test(sake::guests ddcross::the_default_host_matches_windows) @test(sake::guests ddblocks::the_default_host_matches_windows)
+/// - 後: Lock も DC も残らない面なら、断るときも転送先の一意さの数を一つ増やす @test(sake::guests ddunique::the_default_host_matches_windows)。主面ならクリッパのウィンドウへ、ほかなら面へ写して DD_OK @test(sake::guests ddcross::the_default_host_matches_windows) @test(sake::guests ddblocks::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる
 ///
@@ -746,7 +750,7 @@ pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u
 /// - 拒む: 主面、読めない引数なら `End`。ほかは次の順に最初に当たるエラー: WAIT・DONOTWAIT・SRCCOLORKEY・DESTCOLORKEY のほかの旗は DDERR_INVALIDPARAMS、
 ///   矩形が空か面の外なら DDERR_INVALIDRECT、`fast_key` のエラー、宛先にクリッパがあれば DDERR_BLTFASTCANTCLIP、
 ///   Lock か DC の残る面は DDERR_SURFACEBUSY、ほかは [`hand_over`] の答え
-/// - 後: 転送元の矩形を (x, y) へ等倍で、キーを指せば色のキーを除いて写し、DD_OK
+/// - 後: Lock も DC も残らない面なら、旗のほかで断るときも転送先の一意さの数を一つ増やす @test(sake::guests ddunique::the_default_host_matches_windows)。転送元の矩形を (x, y) へ等倍で、キーを指せば色のキーを除いて写し、DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数か帯を読むために借りるか、書く途中で止まる
 ///
@@ -760,6 +764,12 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     let from = read_rect(ctx, API, from)?;
     let (target, origin) = (surface(ctx.dll(), API, this)?, surface(ctx.dll(), API, source)?);
     pixels_of(target, API)?;
+    let held = busy(target) || busy(origin);
+    if !held {
+        // 実機: 断る転送でも、使える面なら中身の変わった印が残る (guest/ddunique.golden の fast past)。
+        surface_mut(ctx.dll_mut(), API, this)?.rewritten();
+    }
+    let (target, origin) = (surface(ctx.dll(), API, this)?, surface(ctx.dll(), API, source)?);
     // 矩形 → 色のキー → クリッパ の順 (kikizake #669 の Windows 実測)。面の外へ出る位置は切り詰めない。
     let from = from.unwrap_or(origin.plane.bounds());
     if !origin.plane.contains(from) {
@@ -774,7 +784,7 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     if target.clipper.is_some() {
         return Ok(Reply::Return(DDERR_BLTFASTCANTCLIP));
     }
-    if busy(target) || busy(origin) {
+    if held {
         return Ok(Reply::Return(DDERR_SURFACEBUSY));
     }
     hand_over(ctx, API, (this, source), Sent { from, to, mirror: Mirror::default(), key }, &Clip::Free)

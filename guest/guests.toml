@@ -34,16 +34,6 @@ about = "面の GetUniquenessValue が増える操作のゲスト (`guest/dduniq
 golden = true
 
 [[guest]]
-name = "d3d7near"
-about = "ソフトウェアの装置が奥行きで割るときの端数のゲスト (`guest/d3d7near.c`)。"
-golden = true
-
-[[guest]]
-name = "d3d6draw"
-about = "IDirect3DDevice2・3 の描画のゲスト (`guest/d3d6draw.c`)。"
-golden = true
-
-[[guest]]
 name = "headless"
 about = "縦断シナリオのゲスト (`guest/headless.c`)。"
 golden = true

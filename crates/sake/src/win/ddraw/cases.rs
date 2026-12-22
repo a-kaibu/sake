@@ -33,6 +33,7 @@ cases! {
         NullMatrix = "NULL の行列",
         NullOut = "NULL の出力先",
         NullVertexBuffer = "NULL の頂点バッファ (実機はクラッシュする)",
+        OtherAttachment = "AddAttachedSurface と DeleteAttachedSurface の、測っていない組: 別の DirectDraw の面、二つの輪、連鎖やミップマップの面の輪、メモリの違う面、参照の無いつなぎの外し方",
         OtherClearFlags = "D3DCLEAR_TARGET・ZBUFFER・STENCIL 以外のフラグ",
         OtherCooperativeLevel = "DDSCL_NORMAL と DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN 以外の協調レベル",
         OtherDirectDrawKind = "種類の違う DirectDraw のオブジェクト",

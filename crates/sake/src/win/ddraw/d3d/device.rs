@@ -80,7 +80,7 @@ pub(in crate::win::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
         }
     };
     let drawn = surface(ctx.dll(), API, target)?;
-    let has_depth = drawn.zbuf.is_some();
+    let has_depth = drawn.zbuf().is_some();
     let viewport = initial_viewport(&drawn.plane);
     if let Some(error) = unusable_target(drawn, rasterizer) {
         write_out(ctx, API, out, &[0; 4])?;
@@ -152,7 +152,7 @@ pub(in crate::win::ddraw) fn get_render_state(ctx: &mut Ctx<'_, '_, Ddraw>, (thi
         return Ok(Reply::Return(E_INVALIDARG));
     }
     let mut value = dev.states.get(index).copied().ok_or(state("レンダーステートの番号"))?;
-    if index == 7 && surface(ctx.dll(), API, dev.surface)?.zbuf.is_none() {
+    if index == 7 && surface(ctx.dll(), API, dev.surface)?.zbuf().is_none() {
         value = 0;
     }
     write_out(ctx, API, out, &value.to_le_bytes())?;

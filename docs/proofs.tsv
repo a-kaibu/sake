@@ -143,6 +143,7 @@ d3dx_separate_elements	1	任意の番地と 16 ビットの幅、15 個までの
 d3dx_separate_layouts	1	任意の番地と 16 ビットの幅、15 個までの、全体の離れた二語の入力と四語の答えの並び
 d3dx_signs	1	任意の単精度のビットと旗
 d3dx_written_registers	4	任意の登録と印への三つの書き込み
+ddraw_attached_kinds	1	Shape::takes・role: 任意の種類・大きさの二つの面と全ての版。面の表の書き換えを除く
 ddraw_attachments_hold_every_asked_bit	33	Caps2::answers: 任意の性質 4 語の二つの組
 ddraw_blt_plan	1	Blt の plan: 全ての 32 ビットの旗、任意の DDBLTFX、転送元の有無と面のキー、色の全ての形式と深度の面。矩形・画素の読み書きを除く
 ddraw_callback_depth	1	記述の二つの形

@@ -613,7 +613,7 @@ pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out):
     if original.is(DDSCAPS_PRIMARYSURFACE) {
         return Ok(Reply::Return(DDERR_CANTDUPLICATE));
     }
-    if original.zbuf.is_some() || matches!(original.chain, Chain::Back { .. } | Chain::Part { .. }) {
+    if !original.links.all().is_empty() || matches!(original.chain, Chain::Back { .. } | Chain::Part { .. }) {
         return Err(unsupported(API, DdrawCase::DuplicateWithAttachments));
     }
     let copy = original.duplicate(this, version);

@@ -5460,12 +5460,13 @@ verified = ["ddraw.golden: palette.set", "ddpal.golden: palset.set, palset.over"
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface2::AddAttachedSurface"
-contract = "深度の面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付けた面は DDERR_SURFACEALREADYATTACHED、深度でない面・二つ目の深度・システムメモリの面へのビデオメモリの深度・大きさの違う深度は DDERR_CANNOTATTACHSURFACE。"
+contract = "面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付いている面は DDERR_SURFACEALREADYATTACHED、自分自身と、どちらもテクスチャかどちらもテクスチャでない大きさの違う面は DDERR_CANNOTATTACHSURFACE。同じ種類の面は輪になり、付けられた面も、付けた面を付いている面として返す。"
 unsupported = [
+    "DdrawCase::OtherAttachment",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddslots.golden: s2.AddAttachedSurface"]
+verified = ["ddslots.golden: s2.AddAttachedSurface", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -5531,12 +5532,13 @@ verified = ["ddslots.golden: s2.BltFast"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface2::DeleteAttachedSurface"
-contract = "付けた深度の面を外す。付けた面が無くても DD_OK。"
+contract = "付けた面を外し、その参照を一つ手放す。NULL なら全てを外し、付けた面が無くても DD_OK。付いていない面は DDERR_SURFACENOTATTACHED、輪で付けられただけの面の NULL は DDERR_CANNOTDETACHSURFACE、0 でない旗は E_INVALIDARG。"
 unsupported = [
+    "DdrawCase::OtherAttachment",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddslots.golden: s2.DeleteAttachedSurface"]
+verified = ["ddslots.golden: s2.DeleteAttachedSurface", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -5736,7 +5738,7 @@ verified = ["ddslots.golden: s2.Lock"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface2::PageLock"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -5746,7 +5748,7 @@ verified = ["ddslots.golden: s2.PageLock"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface2::PageUnlock"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -5862,7 +5864,7 @@ verified = ["ddslots.golden: s2.UpdateOverlay"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface2::UpdateOverlayDisplay"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -5882,12 +5884,13 @@ verified = ["ddslots.golden: s2.UpdateOverlayZOrder"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface3::AddAttachedSurface"
-contract = "深度の面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付けた面は DDERR_SURFACEALREADYATTACHED、深度でない面・二つ目の深度・システムメモリの面へのビデオメモリの深度・大きさの違う深度は DDERR_CANNOTATTACHSURFACE。"
+contract = "面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付いている面は DDERR_SURFACEALREADYATTACHED、自分自身と、どちらもテクスチャかどちらもテクスチャでない大きさの違う面は DDERR_CANNOTATTACHSURFACE。同じ種類の面は輪になり、付けられた面も、付けた面を付いている面として返す。"
 unsupported = [
+    "DdrawCase::OtherAttachment",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddslots.golden: s3.AddAttachedSurface"]
+verified = ["ddslots.golden: s3.AddAttachedSurface", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -5953,12 +5956,13 @@ verified = ["ddslots.golden: s3.BltFast"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface3::DeleteAttachedSurface"
-contract = "付けた深度の面を外す。付けた面が無くても DD_OK。"
+contract = "付けた面を外し、その参照を一つ手放す。NULL なら全てを外し、付けた面が無くても DD_OK。付いていない面は DDERR_SURFACENOTATTACHED、輪で付けられただけの面の NULL は DDERR_CANNOTDETACHSURFACE、0 でない旗は E_INVALIDARG。"
 unsupported = [
+    "DdrawCase::OtherAttachment",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddslots.golden: s3.DeleteAttachedSurface"]
+verified = ["ddslots.golden: s3.DeleteAttachedSurface", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -6158,7 +6162,7 @@ verified = ["ddslots.golden: s3.Lock"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface3::PageLock"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -6168,7 +6172,7 @@ verified = ["ddslots.golden: s3.PageLock"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface3::PageUnlock"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -6296,7 +6300,7 @@ verified = ["ddslots.golden: s3.UpdateOverlay"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface3::UpdateOverlayDisplay"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -6316,12 +6320,13 @@ verified = ["ddslots.golden: s3.UpdateOverlayZOrder"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface4::AddAttachedSurface"
-contract = "深度の面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付けた面は DDERR_SURFACEALREADYATTACHED、深度でない面・二つ目の深度・システムメモリの面へのビデオメモリの深度・大きさの違う深度は DDERR_CANNOTATTACHSURFACE。"
+contract = "面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付いている面は DDERR_SURFACEALREADYATTACHED、自分自身と、どちらもテクスチャかどちらもテクスチャでない大きさの違う面は DDERR_CANNOTATTACHSURFACE。同じ種類の面は輪になり、付けられた面も、付けた面を付いている面として返す。"
 unsupported = [
+    "DdrawCase::OtherAttachment",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddslots.golden: s4.AddAttachedSurface"]
+verified = ["ddslots.golden: s4.AddAttachedSurface", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -6397,12 +6402,13 @@ verified = ["ddslots.golden: s4.ChangeUniquenessValue"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface4::DeleteAttachedSurface"
-contract = "付けた深度の面を外す。付けた面が無くても DD_OK。"
+contract = "付けた面を外し、その参照を一つ手放す。NULL なら全てを外し、付けた面が無くても DD_OK。付いていない面は DDERR_SURFACENOTATTACHED、輪で付けられただけの面の NULL は DDERR_CANNOTDETACHSURFACE、0 でない旗は E_INVALIDARG。"
 unsupported = [
+    "DdrawCase::OtherAttachment",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddslots.golden: s4.DeleteAttachedSurface"]
+verified = ["ddslots.golden: s4.DeleteAttachedSurface", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -6636,7 +6642,7 @@ verified = ["ddslots.golden: s4.Lock"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface4::PageLock"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -6646,7 +6652,7 @@ verified = ["ddslots.golden: s4.PageLock"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface4::PageUnlock"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -6786,7 +6792,7 @@ verified = ["ddslots.golden: s4.UpdateOverlay"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface4::UpdateOverlayDisplay"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -6806,12 +6812,13 @@ verified = ["ddslots.golden: s4.UpdateOverlayZOrder"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::AddAttachedSurface"
-contract = "深度の面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付けた面は DDERR_SURFACEALREADYATTACHED、深度でない面・二つ目の深度・システムメモリの面へのビデオメモリの深度・大きさの違う深度は DDERR_CANNOTATTACHSURFACE。"
+contract = "面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付いている面は DDERR_SURFACEALREADYATTACHED、自分自身と、どちらもテクスチャかどちらもテクスチャでない大きさの違う面は DDERR_CANNOTATTACHSURFACE。片方だけが深度の面でない組と二つ目の深度も DDERR_CANNOTATTACHSURFACE。"
 unsupported = [
+    "DdrawCase::OtherAttachment",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["d3d7zbuf.golden: attach", "dddepth.golden: (全ての行)", "ddowner.golden: (全ての行)"]
+verified = ["d3d7zbuf.golden: attach", "dddepth.golden: (全ての行)", "ddowner.golden: (全ての行)", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -6887,12 +6894,13 @@ verified = ["ddsurfq.golden: uniqchg, uniqchg2"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::DeleteAttachedSurface"
-contract = "付けた深度の面を外す。付けた面が無くても DD_OK。"
+contract = "付けた面を外し、その参照を一つ手放す。NULL なら全てを外し、付けた面が無くても DD_OK。付いていない面は DDERR_SURFACENOTATTACHED、輪で付けられただけの面の NULL は DDERR_CANNOTDETACHSURFACE、0 でない旗は E_INVALIDARG。"
 unsupported = [
+    "DdrawCase::OtherAttachment",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddsurfq.golden: delattach"]
+verified = ["ddsurfq.golden: delattach", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -7146,7 +7154,7 @@ verified = ["ddraw.golden: image.new, lock.first, lock.twice, lock.rect, lock.re
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::PageLock"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -7156,7 +7164,7 @@ verified = ["ddsurfq.golden: pglock, pglock1"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::PageUnlock"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -7316,7 +7324,7 @@ verified = ["ddrest.golden: uo-null"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::UpdateOverlayDisplay"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
@@ -7336,12 +7344,13 @@ verified = ["ddrest.golden: uoz, uoz-null"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::AddAttachedSurface"
-contract = "深度の面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付けた面は DDERR_SURFACEALREADYATTACHED、深度でない面・二つ目の深度・システムメモリの面へのビデオメモリの深度・大きさの違う深度は DDERR_CANNOTATTACHSURFACE。"
+contract = "面を付け、渡された版の参照を一つ増やして DD_OK。NULL は E_INVALIDARG、もう付いている面は DDERR_SURFACEALREADYATTACHED、自分自身と、どちらもテクスチャかどちらもテクスチャでない大きさの違う面は DDERR_CANNOTATTACHSURFACE。同じ種類の面は輪になり、付けられた面も、付けた面を付いている面として返す。"
 unsupported = [
+    "DdrawCase::OtherAttachment",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["d3d7zbuf.golden: attach", "dddepth.golden: (全ての行)", "ddowner.golden: (全ての行)"]
+verified = ["d3d7zbuf.golden: attach", "dddepth.golden: (全ての行)", "ddowner.golden: (全ての行)", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -7407,12 +7416,13 @@ verified = ["ddraw.golden: blt_fast, blt_fast.outside, blt_fast.key, copy.fast",
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::DeleteAttachedSurface"
-contract = "付けた深度の面を外す。付けた面が無くても DD_OK。"
+contract = "付けた面を外し、その参照を一つ手放す。NULL なら全てを外し、付けた面が無くても DD_OK。付いていない面は DDERR_SURFACENOTATTACHED、輪で付けられただけの面の NULL は DDERR_CANNOTDETACHSURFACE、0 でない旗は E_INVALIDARG。"
 unsupported = [
+    "DdrawCase::OtherAttachment",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddsurfq.golden: delattach"]
+verified = ["ddsurfq.golden: delattach", "ddattach.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -7702,7 +7712,7 @@ verified = ["ddrest.golden: uo-null"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::UpdateOverlayDisplay"
-contract = "flags 0 なら DD_OK、他は E_INVALIDARG。"
+contract = "flags 0 なら、ビデオメモリの面は DD_OK、システムメモリの面は E_NOTIMPL。ほかの旗は E_INVALIDARG。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",

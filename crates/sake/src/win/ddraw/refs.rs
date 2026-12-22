@@ -3,6 +3,7 @@
 //! 実機は、版ごとのインターフェイスの参照を別々に数え、どの版の参照も尽きたときに本体を消す (guest/ddrefs.golden・guest/ddfaces.golden)。
 //! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddshare.golden)。
 
+use super::attach::{Link, unhook};
 use super::faces::{Direct3dVersion, DrawVersion, SurfaceVersion, TextureVersion};
 use super::{Backing, Chain, Clipper, Device, Kind, Object, Owner, Palette, Surface};
 use super::api::{surface_mut, write_out};
@@ -497,7 +498,25 @@ pub(super) fn children(ddraw: &Ddraw, core: u32) -> Vec<u32> {
     found.into_iter().map(|(_, at)| at).collect()
 }
 
-/// 面 `this` に付けた色表・クリッパ・深度の面を外して、参照を手放す。
+/// 面 `this` に付けた面へのつなぎのうち、参照を持つ、一番新しいもの。
+///
+/// # 契約
+/// - 拒む: 面でないか、無ければ `None`
+/// - 後: 参照を持つ初めのつなぎ
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ddraw, u32) -> Option<Link>)]
+fn counted_link(ddraw: &Ddraw, this: u32) -> Option<Link> {
+    let Some(Object { kind: Kind::Surface(surface), .. }) = ddraw.objects.get(&this) else { return None };
+    for link in surface.links.all() {
+        if link.counted {
+            return Some(*link);
+        }
+    }
+    None
+}
+
+/// 面 `this` に付けた色表・クリッパ・面を外して、参照を手放す。
 ///
 /// # 契約
 /// - 拒む: [`drop_refs`] に従う
@@ -509,9 +528,13 @@ pub(super) fn children(ddraw: &Ddraw, core: u32) -> Vec<u32> {
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32) -> Result<(), End>)]
 fn detach_all(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<(), End> {
     let Some(Object { kind: Kind::Surface(surface), .. }) = ctx.dll_mut().objects.get_mut(&this) else { return Ok(()) };
-    let attached = [surface.palette.take(), surface.clipper.take(), surface.zbuf.take()];
+    let attached = [surface.palette.take(), surface.clipper.take()];
     for held in attached.into_iter().flatten() {
         drop_ref(ctx, held)?;
+    }
+    // 輪の面を外すとその次の面が付くので、付いた面が無くなるまで外す。つなぎは一度に一つ減り、輪の長さで尽きる。
+    while let Some(link) = counted_link(ctx.dll(), this) {
+        unhook(ctx, ANY_RELEASE, this, link)?;
     }
     Ok(())
 }
@@ -530,6 +553,15 @@ fn detach_all(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<(), End> {
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32) -> Result<(), End>)]
 fn destroy_children(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) -> Result<(), End> {
+    let mut held = Vec::new();
+    for child in children(ctx.dll(), core) {
+        if let Some(Object { kind: Kind::Surface(surface), .. }) = ctx.dll_mut().objects.get_mut(&child) {
+            held.extend(std::mem::take(&mut surface.links).into_counted());
+        }
+    }
+    for at in held {
+        drop_ref(ctx, at)?;
+    }
     for child in children(ctx.dll(), core) {
         detach_all(ctx, child)?;
     }

@@ -116,7 +116,7 @@ fn measured(dev: &Device7State) -> bool {
 /// 篩型で絞らない: 面はどの状態でも (比べるだけ)
 #[flux_rs::spec(fn(&Surface) -> bool)]
 fn usable(surface: &Surface) -> bool {
-    surface.is(DDSCAPS_LOCALVIDMEM) && surface.format() == Format::Rgb32 && surface.locks.is_empty() && surface.dc.is_none() && surface.key.is_none() && surface.zbuf.is_none()
+    surface.is(DDSCAPS_LOCALVIDMEM) && surface.format() == Format::Rgb32 && surface.locks.is_empty() && surface.dc.is_none() && surface.key.is_none() && surface.zbuf().is_none()
 }
 
 /// HAL の装置で、画面座標の頂点とテクスチャの座標一組 (XYZRHW と TEX1) の四角を描く。

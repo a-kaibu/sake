@@ -21,10 +21,10 @@ s1.GetClipper hr=0x88760238 some=0x00000000
 s1.SetClipper hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 refs=0x00000003 none=0x00000000 refs=0x00000001
 s1.GetPalette hr=0x8876023c some=0x00000000 rgb=0x8876023c
 s1.SetPalette hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 rgb=0x88760091 none=0x00000000 again=0x8876023c refs=0x00000001
-s1.AddAttachedSurface hr=0x80070057 plain=0x8876000a
+s1.AddAttachedSurface hr=0x80070057 plain=0x00000000
 s1.GetAttachedSurface hr=0x887600ff some=0x00000000
-s1.EnumAttachedSurfaces hr=0x00000000 listed=0x00000000
-s1.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x00000000
+s1.EnumAttachedSurfaces hr=0x00000000 listed=0x00000001
+s1.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x80070057
 s1.AddRef hr=0x00000002
 s1.Release hr=0x00000001
 s1.QueryInterface hr=0x80004002 some=0x00000000
@@ -33,7 +33,7 @@ s1.EnumOverlayZOrders hr=0x00000000 listed=0x00000000 null=0x80070057
 s1.GetOverlayPosition hr=0x88760244 x=0x00000000 y=0x00000000
 s1.SetOverlayPosition hr=0x88760244
 s1.UpdateOverlay hr=0x80070057
-s1.UpdateOverlayDisplay hr=0x00000000 flag=0x80070057
+s1.UpdateOverlayDisplay hr=0x80004001 flag=0x80070057
 s1.UpdateOverlayZOrder hr=0x88760244 end=0x00000000 end=0x00000000 end=0x00000000
 s2.Blt hr=0x00000000 sum=0xe3ebb7f4 grow=0x00000000 sum=0x8423f823 fill=0x00000000 sum=0x0e88f4a5 alone=0x80070057
 s2.GetColorKey hr=0x887600d7
@@ -57,10 +57,10 @@ s2.GetClipper hr=0x88760238 some=0x00000000
 s2.SetClipper hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 refs=0x00000003 none=0x00000000 refs=0x00000001
 s2.GetPalette hr=0x8876023c some=0x00000000 rgb=0x8876023c
 s2.SetPalette hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 rgb=0x88760091 none=0x00000000 again=0x8876023c refs=0x00000001
-s2.AddAttachedSurface hr=0x80070057 plain=0x8876000a
+s2.AddAttachedSurface hr=0x80070057 plain=0x00000000
 s2.GetAttachedSurface hr=0x887600ff some=0x00000000
-s2.EnumAttachedSurfaces hr=0x00000000 listed=0x00000000
-s2.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x00000000
+s2.EnumAttachedSurfaces hr=0x00000000 listed=0x00000001
+s2.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x80070057
 s2.AddRef hr=0x00000002
 s2.Release hr=0x00000001
 s2.QueryInterface hr=0x80004002 some=0x00000000
@@ -69,7 +69,7 @@ s2.EnumOverlayZOrders hr=0x00000000 listed=0x00000000 null=0x80070057
 s2.GetOverlayPosition hr=0x88760244 x=0x00000000 y=0x00000000
 s2.SetOverlayPosition hr=0x88760244
 s2.UpdateOverlay hr=0x80070057
-s2.UpdateOverlayDisplay hr=0x00000000 flag=0x80070057
+s2.UpdateOverlayDisplay hr=0x80004001 flag=0x80070057
 s2.UpdateOverlayZOrder hr=0x88760244
 s2.GetDDInterface hr=0x00000000 same=0x00000001
 s2.PageLock hr=0x00000000 flag=0x80070057
@@ -96,10 +96,10 @@ s3.GetClipper hr=0x88760238 some=0x00000000
 s3.SetClipper hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 refs=0x00000003 none=0x00000000 refs=0x00000001
 s3.GetPalette hr=0x8876023c some=0x00000000 rgb=0x8876023c
 s3.SetPalette hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 rgb=0x88760091 none=0x00000000 again=0x8876023c refs=0x00000001
-s3.AddAttachedSurface hr=0x80070057 plain=0x8876000a
+s3.AddAttachedSurface hr=0x80070057 plain=0x00000000
 s3.GetAttachedSurface hr=0x887600ff some=0x00000000
-s3.EnumAttachedSurfaces hr=0x00000000 listed=0x00000000
-s3.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x00000000
+s3.EnumAttachedSurfaces hr=0x00000000 listed=0x00000001
+s3.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x80070057
 s3.AddRef hr=0x00000002
 s3.Release hr=0x00000001
 s3.QueryInterface hr=0x80004002 some=0x00000000
@@ -108,7 +108,7 @@ s3.EnumOverlayZOrders hr=0x00000000 listed=0x00000000 null=0x80070057
 s3.GetOverlayPosition hr=0x88760244 x=0x00000000 y=0x00000000
 s3.SetOverlayPosition hr=0x88760244
 s3.UpdateOverlay hr=0x80070057
-s3.UpdateOverlayDisplay hr=0x00000000 flag=0x80070057
+s3.UpdateOverlayDisplay hr=0x80004001 flag=0x80070057
 s3.UpdateOverlayZOrder hr=0x88760244
 s3.GetDDInterface hr=0x00000000 same=0x00000001
 s3.PageLock hr=0x00000000 flag=0x80070057
@@ -136,10 +136,10 @@ s4.GetClipper hr=0x88760238 some=0x00000000
 s4.SetClipper hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 refs=0x00000003 none=0x00000000 refs=0x00000001
 s4.GetPalette hr=0x8876023c some=0x00000000 rgb=0x8876023c
 s4.SetPalette hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 rgb=0x88760091 none=0x00000000 again=0x8876023c refs=0x00000001
-s4.AddAttachedSurface hr=0x80070057 plain=0x8876000a
+s4.AddAttachedSurface hr=0x80070057 plain=0x00000000
 s4.GetAttachedSurface hr=0x887600ff some=0x00000000
-s4.EnumAttachedSurfaces hr=0x00000000 listed=0x00000000
-s4.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x00000000
+s4.EnumAttachedSurfaces hr=0x00000000 listed=0x00000001
+s4.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x80070057
 s4.AddRef hr=0x00000002
 s4.Release hr=0x00000001
 s4.QueryInterface hr=0x80004002 some=0x00000000
@@ -148,7 +148,7 @@ s4.EnumOverlayZOrders hr=0x00000000 listed=0x00000000 null=0x80070057
 s4.GetOverlayPosition hr=0x88760244 x=0x00000000 y=0x00000000
 s4.SetOverlayPosition hr=0x88760244
 s4.UpdateOverlay hr=0x80070057
-s4.UpdateOverlayDisplay hr=0x00000000 flag=0x80070057
+s4.UpdateOverlayDisplay hr=0x80004001 flag=0x80070057
 s4.UpdateOverlayZOrder hr=0x88760244
 s4.GetDDInterface hr=0x00000000 same=0x00000001
 s4.PageLock hr=0x00000000 flag=0x80070057
@@ -157,8 +157,8 @@ s4.SetSurfaceDesc hr=0x80070057
 s4.FreePrivateData hr=0x887600ff
 s4.GetPrivateData hr=0x887600ff size=0x00000010
 s4.SetPrivateData hr=0x00000000 get=0x00000000 size=0x00000008 first=0x00000001 last=0x00000008 past=0x0000005a short=0x887602b2 size=0x00000008 first=0x0000005a ask=0x887602b2 size=0x00000008 free=0x00000000 again=0x887600ff
-s4.GetUniquenessValue hr=0x00000000 value=0x00000001
-s4.ChangeUniquenessValue hr=0x00000000 get=0x00000000 value=0x00000002 end=0x00000000 end=0x00000000 end=0x00000000
+s4.GetUniquenessValue hr=0x00000000 value=0x00000011
+s4.ChangeUniquenessValue hr=0x00000000 get=0x00000000 value=0x00000012 end=0x00000000 end=0x00000000 end=0x00000000
 s7.Blt hr=0x00000000 sum=0xe3ebb7f4 grow=0x00000000 sum=0x8423f823 fill=0x00000000 sum=0x0e88f4a5 alone=0x80070057
 s7.GetColorKey hr=0x887600d7
 s7.SetColorKey hr=0x00000000 get=0x00000000 low=0x00000222 high=0x00000222
@@ -184,7 +184,7 @@ s7.SetPalette hr=0x00000000 refs=0x00000002 get=0x00000000 same=0x00000001 rgb=0
 s7.AddAttachedSurface hr=0x80070057 plain=0x8876000a
 s7.GetAttachedSurface hr=0x887600ff some=0x00000000
 s7.EnumAttachedSurfaces hr=0x00000000 listed=0x00000000
-s7.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x00000000
+s7.DeleteAttachedSurface hr=0x00000000 other=0x887601cc flag=0x80070057
 s7.AddRef hr=0x00000002
 s7.Release hr=0x00000001
 s7.QueryInterface hr=0x80004002 some=0x00000000
@@ -193,7 +193,7 @@ s7.EnumOverlayZOrders hr=0x00000000 listed=0x00000000 null=0x80070057
 s7.GetOverlayPosition hr=0x88760244 x=0x00000000 y=0x00000000
 s7.SetOverlayPosition hr=0x88760244
 s7.UpdateOverlay hr=0x80070057
-s7.UpdateOverlayDisplay hr=0x00000000 flag=0x80070057
+s7.UpdateOverlayDisplay hr=0x80004001 flag=0x80070057
 s7.UpdateOverlayZOrder hr=0x88760244
 s7.GetDDInterface hr=0x00000000 same=0x00000001
 s7.PageLock hr=0x00000000 flag=0x80070057
@@ -202,8 +202,8 @@ s7.SetSurfaceDesc hr=0x80070057
 s7.FreePrivateData hr=0x887600ff
 s7.GetPrivateData hr=0x887600ff size=0x00000010
 s7.SetPrivateData hr=0x00000000 get=0x00000000 size=0x00000008 first=0x00000001 last=0x00000008 past=0x0000005a short=0x887602b2 size=0x00000008 first=0x0000005a ask=0x887602b2 size=0x00000008 free=0x00000000 again=0x887600ff
-s7.GetUniquenessValue hr=0x00000000 value=0x00000001
-s7.ChangeUniquenessValue hr=0x00000000 get=0x00000000 value=0x00000002 end=0x00000000 end=0x00000000 end=0x00000000
+s7.GetUniquenessValue hr=0x00000000 value=0x00000011
+s7.ChangeUniquenessValue hr=0x00000000 get=0x00000000 value=0x00000012 end=0x00000000 end=0x00000000 end=0x00000000
 dd7.GetAvailableVidMem hr=0x00000000 some=0x00000001 within=0x00000001
 dd7.GetSurfaceFromDC hr=0x887600ff out=0x00000000
 dd7.RestoreAllSurfaces hr=0x00000000

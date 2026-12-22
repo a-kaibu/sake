@@ -45,7 +45,7 @@ pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, r
     let dev = device7(ctx.dll(), API, this)?;
     let surface_id = dev.surface;
     let zsurface_id = if flags & D3DCLEAR_ZBUFFER != 0 {
-        let zsurface = surface(ctx.dll(), API, surface_id)?.zbuf;
+        let zsurface = surface(ctx.dll(), API, surface_id)?.zbuf();
         if zsurface.is_none() {
             return Ok(Reply::Return(D3DERR_ZBUFFER_NOTPRESENT));
         }

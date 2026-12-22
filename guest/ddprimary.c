@@ -90,16 +90,22 @@ static DWORD pixel(HWND window, DWORD x, DWORD y) {
 /* 最後の行は、塗った色が見えたことで転送が画面へ出たと分かる印。 */
 static void settle(HWND window, void *front, DWORD color) {
     DWORD ends[4] = {40, 40 + (ROWS - 1) * CELL_HEIGHT, 42, 42 + (ROWS - 1) * CELL_HEIGHT};
+    DWORD filled;
     DWORD i;
     for (i = 0; i < 25; i++) {
         fx[i] = 0;
     }
     fx[0] = 100;
     fx[20] = color;
-    ((BLT)SLOT(front, 5))(front, ends, NULL, NULL, BLT_WAIT | 0x400, fx);
+    filled = (DWORD)((BLT)SLOT(front, 5))(front, ends, NULL, NULL, BLT_WAIT | 0x400, fx);
     for (i = 0; pixel(window, 0, (ROWS - 1) * CELL_HEIGHT) != (color & 0xff) * 0x010101u; i++) {
         if (i == 100) {
-            put("hidden\r\n");
+            put("hidden");
+            word("fill", filled);
+            word("window", pixel(window, 0, (ROWS - 1) * CELL_HEIGHT));
+            word("screen", pixel(NULL, 40, 40 + (ROWS - 1) * CELL_HEIGHT));
+            word("first", (DWORD)answers[0][0]);
+            put("\r\n");
             ExitProcess(1);
         }
         Sleep(50);

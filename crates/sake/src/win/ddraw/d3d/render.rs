@@ -229,7 +229,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
         tex_band = read_band(process, env, api, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format(), key));
     }
     // 深度 — 描画先に深度の面が貼り付いていて、テスト (ステート 7) が効いていれば読む
-    let zbuf_id = surface(ddraw, api, surface_id)?.zbuf;
+    let zbuf_id = surface(ddraw, api, surface_id)?.zbuf();
     let zenable = dev.states.get(7).copied().unwrap_or(0) != 0;
     let zwrite = dev.states.get(14).copied().unwrap_or(1) != 0;
     let zfunc = dev.states.get(23).copied().unwrap_or(4);

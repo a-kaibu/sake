@@ -8,6 +8,7 @@
 pub mod cases;
 pub mod api;
 mod ask;
+mod attach;
 mod between;
 mod create;
 mod formats;
@@ -36,6 +37,7 @@ pub mod vtables;
 
 use std::collections::BTreeMap;
 
+use self::attach::{Links, Role};
 use self::plane::{Format, Plane, Rect};
 use self::create::Plan;
 use self::desc::{Caps2, PixelFormat};
@@ -350,12 +352,21 @@ impl Chain {
     }
 }
 
+/// Lock している矩形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Held {
+    /// 面の座標の矩形。
+    pub(crate) area: Rect,
+    /// 読むだけ (DDLOCK_READONLY) の Lock か。
+    pub(crate) readonly: bool,
+}
+
 /// 面の状態。
 #[derive(Debug)]
 pub(crate) struct Surface {
     /// 作った DirectDraw。
     pub(crate) owner: Owner,
-    /// 一意さの数 (GetUniquenessValue) — 1 から始めて ChangeUniquenessValue で増やす。
+    /// 一意さの数 (GetUniquenessValue) — 1 から始め、中身を変える操作のたびに [`Surface::rewritten`] で増やす。
     pub(crate) uniqueness: u32,
     /// 貼り付けたユーザーのデータ (SetPrivateData) — GUID のバイト列を鍵に。
     pub(crate) private_data: std::collections::BTreeMap<[u8; 16], Vec<u8>>,
@@ -374,7 +385,7 @@ pub(crate) struct Surface {
     /// 画素の並び。
     pub(crate) plane: Plane,
     /// Lock している矩形 (NULL で Lock した全体も面いっぱいの矩形に直して入れる)。
-    pub(crate) locks: Vec<Rect>,
+    pub(crate) locks: Vec<Held>,
     /// 転送元の色のキー (DDCKEY_SRCBLT)。渡されたままの値で、画素のビットに絞るのは転送のとき ([`tint::Key`])。
     pub(crate) key: Option<u32>,
     /// 付けた色表。
@@ -387,8 +398,8 @@ pub(crate) struct Surface {
     pub(crate) dc: Option<crate::win::gdi32::Lent>,
     /// 参照を一つ持つ IDirect3D7。DirectDrawCreateEx の DirectDraw から作ったテクスチャの面だけが持つ (guest/ddowner.golden)。
     pub(crate) d3d7: Option<u32>,
-    /// 貼り付けられた深度の面 (AddAttachedSurface)。
-    pub(crate) zbuf: Option<u32>,
+    /// AddAttachedSurface で付いた面。
+    links: Links,
     /// 画素の確保を持つか。DuplicateSurface の写しは元の面に借りるので外さない。
     pub(crate) owns_backing: bool,
     /// インターフェイス。
@@ -429,7 +440,7 @@ impl Surface {
             chain: Chain::None,
             dc: None,
             d3d7: None,
-            zbuf: None,
+            links: Links::new(),
             owns_backing: false,
             textures: Known::new(),
             gamma: None,
@@ -456,11 +467,36 @@ impl Surface {
             chain: Chain::None,
             dc: None,
             d3d7: None,
-            zbuf: None,
+            links: Links::new(),
             owns_backing: true,
             textures: Known::new(),
             gamma: None,
         }
+    }
+
+    /// 付いている深度の面。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ `None`
+    /// - 後: 最後に付けた、違う種類の深度の面のインターフェイス @test(sake::guests dddepth::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 状態を見るだけ
+    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
+    pub(crate) fn zbuf(&self) -> Option<u32> {
+        self.links.latest(Role::Depth).map(|link| link.to)
+    }
+
+    /// 面の中身を変えうる操作 (書ける Lock の Unlock、Blt・BltFast、ReleaseDC、SetPalette、ChangeUniquenessValue) の印を残す。
+    ///
+    /// # 契約
+    /// - 後: 一意さの数がひとつ増える @test(sake::guests ddunique::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 数はどの値でも (上がりきれば 0 に戻る)
+    #[flux_rs::spec(fn(&mut Self))]
+    pub(super) const fn rewritten(&mut self) {
+        self.uniqueness = self.uniqueness.wrapping_add(1);
     }
 
     /// 性質の最初の語に `bits` のどれかがあるか。
