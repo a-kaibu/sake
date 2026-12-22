@@ -20,16 +20,16 @@ impl Tier<'_> {
         need.resize(self.block.nodes.len(), false);
         let top = reach(self.block, state_uses(self.block, &step).into_iter().flatten().map(|(value, _)| value), &mut need);
         for at in 0..=top {
-            if need.get(at).copied().unwrap_or(false) && !self.done.get(at).copied().unwrap_or(true) {
+            if crate::plan::pending(&need, &self.done, at) {
                 self.compute(at);
             }
         }
         self.need = need;
-        for ((index, offset), value) in REG_SLOTS.into_iter().zip(step.after.regs) {
+        for ((index, offset), value) in REG_SLOTS.into_iter().zip(step.after().regs) {
             self.store_slot(index, offset, value);
         }
         self.store_flags(&step);
-        self.store_eip(step.after.eip, chain);
+        self.store_eip(step.after().eip, chain);
     }
 
     /// 記憶の `offset` へ値 `value` を書く。

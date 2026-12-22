@@ -166,8 +166,10 @@ impl Windows {
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn<M>(&mut M, u32, &Exports))]
 fn name_exports<M: Meter + ?Sized>(meter: &mut M, base: u32, exports: &Exports) {
-    for (name, index) in &exports.names {
-        let entry = usize::try_from(*index).ok().and_then(|index| exports.entries.get(index));
+    let mut at = 0usize;
+    while let Some((name, index)) = exports.names.get(at) {
+        at = at.saturating_add(1);
+        let entry = usize::try_from(index).ok().and_then(|index| exports.entries.get(index));
         match entry {
             Some(Some(Export::Code(rva))) => Meter::symbol(meter, base.wrapping_add(*rva), name),
             Some(Some(Export::Forward(_)) | None) | None => {}

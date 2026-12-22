@@ -12,7 +12,7 @@ use crate::head::Head;
 /// 篩型で絞らない: 個数はどの値でも (module のバイト列を作るだけ)
 #[flux_rs::spec(fn(&Head, &Body, u32) -> Vec<u8>)]
 pub(crate) fn wrap(head: &Head, body: &Body, i32_locals: u32) -> Vec<u8> {
-    wrap_with(head, body, i32_locals, false, (0, 0), (0, 0))
+    wrap_with(head.bytes(), body, i32_locals, false, (0, 0), (0, 0))
 }
 
 /// [`wrap`] と同じ。`floats` なら i32 の局所変数の後に f64 を [`FLOAT_LOCALS`] 個、f32 を [`FLOAT_LOCALS`] 個置く
@@ -23,8 +23,8 @@ pub(crate) fn wrap(head: &Head, body: &Body, i32_locals: u32) -> Vec<u8> {
 /// - 後: wrap と同じ module。`floats` なら i32 の局所変数の後に f64 と f32 を FLOAT_LOCALS 個ずつ、その後に i64 を halves 個、v128 を vectors 個、i64 を wides 個、f64 を reals 個宣言する @test(optimized_blocks_run_the_same_as_the_reference)
 ///
 /// 篩型で絞らない: 個数はどの値でも (module のバイト列を作るだけ)
-#[flux_rs::spec(fn(&Head, &Body, u32, bool, (u32, u32), (u32, u32)) -> Vec<u8>)]
-pub(crate) fn wrap_with(head: &Head, body: &Body, i32_locals: u32, floats: bool, (halves, vectors): (u32, u32), (wides, reals): (u32, u32)) -> Vec<u8> {
+#[flux_rs::spec(fn(&[u8], &Body, u32, bool, (u32, u32), (u32, u32)) -> Vec<u8>)]
+pub(crate) fn wrap_with(head: &[u8], body: &Body, i32_locals: u32, floats: bool, (halves, vectors): (u32, u32), (wides, reals): (u32, u32)) -> Vec<u8> {
     let code = body.bytes();
     let code_len = u64::try_from(code.len()).unwrap_or(u64::MAX);
     // 局所変数の宣言: 二組 (i64 を一つ、i32 を i32_locals 個)、floats なら二組 (f64 と f32 を FLOAT_LOCALS 個ずつ)、
@@ -35,9 +35,9 @@ pub(crate) fn wrap_with(head: &Head, body: &Body, i32_locals: u32, floats: bool,
     let locals_len = 4u64.saturating_add(unsigned_len(u64::from(i32_locals))).saturating_add(float_len).saturating_add(group_len(halves)).saturating_add(group_len(vectors)).saturating_add(group_len(wides)).saturating_add(group_len(reals));
     let function_len = locals_len.saturating_add(code_len);
     let section_len = 1u64.saturating_add(unsigned_len(function_len)).saturating_add(function_len);
-    let total = u64::try_from(head.bytes().len()).unwrap_or(u64::MAX).saturating_add(6).saturating_add(section_len);
+    let total = u64::try_from(head.len()).unwrap_or(u64::MAX).saturating_add(6).saturating_add(section_len);
     let mut module = Vec::with_capacity(usize::try_from(total).unwrap_or(0));
-    module.extend_from_slice(head.bytes());
+    module.extend_from_slice(head);
     module.push(CODE_SECTION);
     unsigned(&mut module, section_len);
     unsigned(&mut module, 1);

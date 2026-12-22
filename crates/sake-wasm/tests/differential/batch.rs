@@ -8,7 +8,7 @@ use sake_wasm::TargetProfile;
 use sake_wasm::abi::{Run, Running, Span, Watch};
 use sake_wasm::batch::{Batch, export_name};
 use sake_wasm::compiler::Compiler;
-use sake_wasm::dispatch::{BATCH_MOST, Chain, Engine, Limits, Translator};
+use sake_wasm::dispatch::{BATCH_MOST, Chain, Engine, Loader, Limits, Translator};
 use sake_wasmi::Wasmi;
 
 use super::harness::{CODE, DATA, called_like_the_reference, case, compare_case, program, same_for};
@@ -103,7 +103,7 @@ impl sake_guestmem::region::RegionSource for Counting {
     }
 }
 
-impl Engine for Counting {
+impl Loader<u32> for Counting {
     type Module = sake_wasmi::Block;
     type Error = sake_wasmi::Failure;
 
@@ -114,8 +114,12 @@ impl Engine for Counting {
         self.0.instantiate(batch)
     }
 
-    fn call<B: sake_guestmem::backing::Backing>(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut B, run: Run, code: Running, chain: &Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
-        self.0.call(module, cpu, bus, run, code, chain)
+    fn release(&mut self, module: Self::Module) {
+        self.0.release(module);
+    }
+
+    fn held(&self) -> usize {
+        self.0.held()
     }
 
     fn link(&mut self, slot: sake_wasm::abi::Slot, start: u32, module: &Self::Module) -> Result<(), Self::Error> {
@@ -125,13 +129,11 @@ impl Engine for Counting {
     fn unlink(&mut self) {
         self.0.unlink();
     }
+}
 
-    fn release(&mut self, module: Self::Module) {
-        self.0.release(module);
-    }
-
-    fn held(&self) -> usize {
-        self.0.held()
+impl Engine for Counting {
+    fn call<B: sake_guestmem::backing::Backing>(&mut self, module: &Self::Module, cpu: &mut sake_cpu::Cpu, bus: &mut B, run: Run, code: Running, chain: &Chain) -> Result<sake_wasm::dispatch::Called, Self::Error> {
+        self.0.call(module, cpu, bus, run, code, chain)
     }
 }
 
