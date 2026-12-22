@@ -4513,6 +4513,13 @@ kani = "clipboard_names_fit_the_buffer"
 domain = "4 バイトまでの任意の名前と任意の大きさ"
 
 [[check]]
+apis = ["user32!GetCursorInfo"]
+clauses = []
+kani = "user_cursor_sight"
+test = "sake::guests cursorinfo_matches_japanese_windows"
+domain = "全ての表示の数とカーソル"
+
+[[check]]
 apis = ["user32!GetDC", "user32!ReleaseDC"]
 clauses = []
 kani = "user_kept_dc_kind"

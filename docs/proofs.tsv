@@ -739,6 +739,7 @@ user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式�
 user_control_prepares	1	任意の様式と、棒・Edit・押しボタン・文字と枠の Static
 user_cross_process_message	1	任意の番号
 user_cursor_shown_after	1	i32 の全ての数と真偽
+user_cursor_sight	1	i32 の全ての表示の数と、無いか任意のハンドルのカーソル
 user_derived_style	1	全ての様式とタブ・コンボボックスの様式
 user_desktop_longs	1	desktop_long の全ての番号と next_window_handle の全ての覚え
 user_destroyed_menu_ending	1	ending: システムメニュー・サブメニュー・ウィンドウのメニューの真偽の全ての組
