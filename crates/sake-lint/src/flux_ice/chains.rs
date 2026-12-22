@@ -46,6 +46,8 @@
 //!   infer.rs が「impossible case reached」で止まった (cmap の表を探す、gdi32/text/design.rs、PR #316)。見つけた所で返す関数に分ける。
 //! - 繰り返しを filter で二度続けて絞る (`w.children.iter().filter(visible).filter(|child| ..)`): projections.rs が
 //!   「impossible case reached」で止まった (フォームと一緒に見える子、user32/form.rs)。for 文と if で書く。
+//! - 閉包の take_while の後に last を続ける (`stops.iter().skip(next).take_while(|stop| near(stop.at, one)).last()`): 同じ所で
+//!   止まった (同じ位置に続く最後の色、d2d1/ramp.rs、PR #315)。`count` なら止まらない。次の一つを見る while let で進める。
 
 use crate::{Repo, Report};
 
@@ -54,6 +56,9 @@ use crate::{Repo, Report};
 /// # 契約
 /// - 後: 止まる形の行なら、その理由
 fn chained(line: &str) -> Option<&'static str> {
+    if line.split_once(".take_while(|").is_some_and(|(_, rest)| rest.contains(").last()")) {
+        return Some("閉包の take_while の後に last を続けると Flux が ICE で止まる (projections.rs の impossible case reached。次の一つを見る while let で進める)");
+    }
     let filtered = [".iter().filter(|(", ".enumerate().filter(|(", ").filter(|&("].iter().find_map(|mark| line.split_once(mark));
     if filtered.is_some_and(|(_, rest)| rest.contains(".map(|(")) {
         return Some("組の形の閉包の filter の後に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
