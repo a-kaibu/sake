@@ -25,8 +25,8 @@ use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::Gdi;
-use crate::win::gdi32::needs::{font_path, read_font_file, whole_font_bytes};
-use crate::win::kernel32::file::{Started, Unstarted};
+use crate::win::gdi32::needs::font_path;
+use crate::win::kernel32::file::{Started, Unstarted, read_whole, whole_bytes};
 use crate::win::kernel32::folders::Chars;
 use crate::win::{Answered, Pending, Reply, Whole, state};
 
@@ -83,7 +83,7 @@ fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, f
         Ok(path) => path,
         Err(reply) => return Ok(reply),
     };
-    match read_font_file(ctx, &path)? {
+    match read_whole(ctx, &path)? {
         Ok(Started::Missing) => ctx.fail(WinError::FILE_NOT_FOUND, 0),
         Ok(Started::Reading(io, file)) if flags == FR_PRIVATE => {
             ctx.dll_mut().font_reads.insert(io, FontRead { api, path: path.folded() });
@@ -91,7 +91,7 @@ fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, f
         }
         Ok(Started::Reading(..)) => Err(unsupported(api, Gdi32Case::PublicFileFont)),
         Ok(Started::Empty) => Err(unsupported(api, Gdi32Case::EmptyFontFile)),
-        Err(Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(api, Gdi32Case::UnopenableFontFile)),
+        Err(Unstarted::NoDirectory | Unstarted::Unopenable | Unstarted::Shared | Unstarted::TooLarge | Unstarted::NoResources) => Err(unsupported(api, Gdi32Case::UnopenableFontFile)),
     }
 }
 
@@ -110,7 +110,7 @@ fn add(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, chars: Chars, name: u32, f
 pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Gdi>, io: IoId, file: FileKey, outcome: IoOutcome, data: &[u8]) -> Result<Answered, End> {
     let read = ctx.dll_mut().font_reads.remove(&io).ok_or(state("登録の無いフォントのファイルの読み込み"))?;
     let expected = ctx.core().files.length(file).ok_or(state("読んでいるフォントのファイルが表に無い"))?;
-    let Some(bytes) = whole_font_bytes(outcome, expected, data)? else { return Err(unsupported(read.api, Gdi32Case::FontFileReadFailed)) };
+    let Some(bytes) = whole_bytes(outcome, expected, data)? else { return Err(unsupported(read.api, Gdi32Case::FontFileReadFailed)) };
     let ttf = super::ttf::parse(bytes).ok_or(unsupported(read.api, Gdi32Case::UnreadableTrueTypeFont))?;
     let count = face_count(&ttf);
     ctx.dll_mut().register(Source::File(read.path), ttf);

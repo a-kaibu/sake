@@ -73,7 +73,7 @@ static void put_matrix(const char *tag, DWORD *m) {
     put("\r\n");
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -222,5 +222,5 @@ int WINAPI entry(void) {
     hr = dev->vtbl->get_transform(dev, 4, mat);
     line("gettr-4", (DWORD)hr);
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }

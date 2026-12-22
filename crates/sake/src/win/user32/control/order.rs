@@ -25,7 +25,7 @@ pub(in crate::win::user32) const REORDER_FLAGS: u32 = 0x0001 | 0x0002 | 0x0200;
 pub(in crate::win::user32) fn reorderable(user: &User, control: OwnControl, after: OwnControl) -> Option<Hwnd> {
     let parent_of = |hwnd: Hwnd| match user.window(hwnd.0).map(|window| window.family) {
         Some(Family::Child { parent, .. }) => Some(parent),
-        Some(Family::Top) | None => None,
+        Some(Family::Top | Family::Owned { .. }) | None => None,
     };
     let parent = parent_of(control.hwnd())?;
     (control != after && parent_of(after.hwnd()) == Some(parent) && !family::shown(user, parent)).then_some(parent)

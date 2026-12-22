@@ -107,7 +107,7 @@ const MENU_REFRAME: Reframe = Reframe { requested: SWP_FRAME, after: 0, calc: SW
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Reframe, u32) -> Result<Reply, End>)]
 fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
-    let process_first = !core::mem::replace(&mut ctx.dll_mut().caption_icons_loaded, true);
+    let process_first = !core::mem::replace(&mut ctx.dll_mut().local.caption_icons_loaded, true);
     let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
     let window_first = !core::mem::replace(&mut window.caption_icons_asked, true);
     let (rect, client, menu) = (window.window, window.client, window.menu.is_some());
@@ -148,7 +148,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
 pub(in crate::win::user32) fn reframe(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, reframe: Reframe) -> Result<Reply, End> {
     let at = ctx.at();
     framable(ctx, api, at, hwnd)?;
-    if !ctx.dll().caption_icons_loaded {
+    if !ctx.dll().local.caption_icons_loaded {
         return Err(unsupported(api, User32Case::FirstFrameChangeInProcess));
     }
     frame_changed(ctx, Hwnd(hwnd), reframe, TRUE)

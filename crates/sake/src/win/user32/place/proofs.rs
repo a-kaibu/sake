@@ -1,6 +1,6 @@
-//! ウィンドウを置く規則 (隠れたウィンドウの動かし方の旗、活性にせずに見せる形) の、全ての様式と組についての性質。
+//! ウィンドウを置く規則 (隠れたウィンドウの動かし方の旗、活性にせずに見せる形、SWP_HIDEWINDOW の形) の、全ての様式と組についての性質。
 
-use super::{HiddenMove, hidden_move, quiet_show_case};
+use super::{HiddenMove, Hiding, hidden_move, hide_case, quiet_show_case};
 use crate::win::cases::User32Case;
 
 /// 隠れたウィンドウの動かし方の旗: 変わらない位置と大きさに SWP_NOMOVE・SWP_NOSIZE とクライアントの印を足し、大きさが変わる
@@ -67,4 +67,21 @@ fn user_shown_move_case() {
         Ok(crate::win::user32::place::ShownMove::Placed)
     };
     assert_eq!(got, expected);
+}
+
+/// 子の無いトップレベルだけを隠し、見えるものは前面でない活性のときだけ、隠れたものはいつでも受ける。
+#[kani::proof]
+#[kani::unwind(2)]
+fn user_hide_case() {
+    let lone_top: bool = kani::any();
+    let visible: bool = kani::any();
+    let active_behind: bool = kani::any();
+    let got = hide_case(lone_top, visible, active_behind);
+    if !lone_top || (visible && !active_behind) {
+        assert!(got == Err(User32Case::HideUnmeasured));
+    } else if visible {
+        assert!(got == Ok(Hiding::Shown));
+    } else {
+        assert!(got == Ok(Hiding::Hidden));
+    }
 }

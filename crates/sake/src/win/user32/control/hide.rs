@@ -26,7 +26,7 @@ pub(in crate::win::user32) fn quiet_child(user: &User, control: OwnControl) -> O
     let hwnd = control.hwnd();
     let window = user.window(hwnd.0)?;
     let Family::Child { parent, .. } = window.family else { return None };
-    (!family::shown(user, parent) && user.queues.values().all(|queue| queue.focus != Some(hwnd))).then_some(window)
+    (!family::shown(user, parent) && user.queues.slots().iter().all(|(_, queue)| queue.focus != Some(hwnd))).then_some(window)
 }
 
 /// コントロール `control` を隠せるか: WS_VISIBLE で、親が見えず、フォーカスを持たない子なら真。

@@ -1,0 +1,8 @@
+--- guest/runas.golden
++++ windows-2025/runas
+@@ -6 +6 @@
+-child type=0x00000002 elevation=0x00000001 admins=0x00000001
++child type=0x00000001 elevation=0x00000001 admins=0x00000001
+@@ -11 +11 @@
+-child type=0x00000003 elevation=0x00000000 admins=0x00000000
++child type=0x00000001 elevation=0x00000001 admins=0x00000001

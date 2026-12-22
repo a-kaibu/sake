@@ -2,7 +2,7 @@
 //! (`level_and_revision`) の性質。CPU に依るビットの値そのものと Windows 実機との照合は guest/cpufeature.c・
 //! guest/sysmisc.c の縦断試験。
 
-use super::{Feature, bit, level_and_revision, present};
+use super::{Feature, View, Wow64Target, bit, level_and_revision, present, view_fields, wow64_answer};
 
 #[kani::proof]
 #[kani::unwind(2)]
@@ -30,4 +30,28 @@ fn processor_level_revision() {
     assert_eq!(u32::from(level), base_family + extended);
     let model = ((signature >> 4) & 0xF) | if base_family == 6 || base_family == 0xF { ((signature >> 16) & 0xF) << 4 } else { 0 };
     assert_eq!(u32::from(revision), (model << 8) | (signature & 0xF));
+}
+
+/// GetSystemInfo は x86・0x7FFEFFFF・586、GetNativeSystemInfo は AMD64・0xFFFEFFFF・8664。どちらの見る側も。
+#[kani::proof]
+#[kani::unwind(1)]
+fn processor_view_fields() {
+    let view = if kani::any() { View::Wow } else { View::Native };
+    let (architecture, maximum, processor_type) = view_fields(view);
+    match view {
+        View::Wow => assert!(architecture == 0 && maximum == 0x7FFE_FFFF && processor_type == 586),
+        View::Native => assert!(architecture == 9 && maximum == 0xFFFE_FFFF && processor_type == 8664),
+    }
+}
+
+/// IsWow64Process は自分のプロセスに 1、NULL のハンドルに 0 を書く。どちらの問いも。
+#[kani::proof]
+#[kani::unwind(1)]
+fn processor_wow64_answer() {
+    let target = if kani::any() { Wow64Target::Own } else { Wow64Target::Null };
+    let answer = wow64_answer(target);
+    match target {
+        Wow64Target::Own => assert_eq!(answer, 1),
+        Wow64Target::Null => assert_eq!(answer, 0),
+    }
 }

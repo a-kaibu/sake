@@ -12,9 +12,9 @@ mod exports;
 mod resources;
 mod seh;
 
-pub use seh::Handlers;
-pub use exports::{Export, Exports};
-pub use resources::{Data, Key, Resources};
+pub use self::seh::Handlers;
+pub use self::exports::{Export, Exports};
+pub use self::resources::{Data, Key, Resources};
 
 /// 受け付けるイメージの大きさの上限。
 pub const MAX_IMAGE: u32 = 0x1000_0000;
