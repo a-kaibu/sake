@@ -118,7 +118,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
       - name: 公式のモデルを作る道具
-        run: sudo apt-get install -y --no-install-recommends libgmp-dev zlib1g-dev libz3-dev
+        run: scripts/ci/apt.sh /usr/include/z3.h libgmp-dev zlib1g-dev libz3-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: arm64-oracle
