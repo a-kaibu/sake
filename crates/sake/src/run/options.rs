@@ -209,20 +209,6 @@ pub enum FontList {
 }
 
 impl FontList {
-    /// コマンドの選択肢の名前 (`sake run --font-list`) から。
-    ///
-    /// # 契約
-    /// - 拒む: 知らない名前なら `None`
-    /// - 後: "supplied" は `Supplied`、"measured" は `Measured` @test(sake-cli::cli the_measured_font_list_matches_windows)
-    #[must_use]
-    pub fn from_name(name: &str) -> Option<FontList> {
-        match name {
-            "supplied" => Some(FontList::Supplied),
-            "measured" => Some(FontList::Measured),
-            _ => None,
-        }
-    }
-
     /// 測った一覧の書体のうち、受け取ったファイルに面が有るか `held` のものを、一覧に出すか。
     ///
     /// # 契約
