@@ -2,6 +2,8 @@
 
 - crate ごとに cargo kani を一度だけ動かし、証明を JOBS 個並べて解く。証明ごとに呼ぶと、そのたびに crate 全体を
   コンパイルし直す (sake では一つ約 10 秒。証明が 200 を超えると、解く時間よりコンパイルの時間が長くなっていた)。
+- assert へ届くかの検査 (--no-assertion-reach-checks で外す) は、届くたびに CBMC が道筋を書き出し、解く時間より長くかかる。
+  結果は証明の成否に関わらず、画面に UNREACHABLE と出るだけなので、走らせない。
 - どの証明を走らせたかは cargo kani の記録 (--export-json) から読み、ソースにある証明と過不足なく同じで、全て成功した
   ことを確かめる。画面の文は読まない。
 - 証明の検証条件と範囲は docs/proofs.tsv。範囲の書かれていない証明があれば、走らせる前に落とす。
@@ -109,7 +111,7 @@ def run_rust(package, names):
     with tempfile.TemporaryDirectory() as scratch:
         receipt = Path(scratch) / "receipt.json"
         done = subprocess.run(
-            ["cargo", "kani", "-p", package, "-Z", "stubbing", "-Z", "unstable-options", "--jobs", str(JOBS),
+            ["cargo", "kani", "-p", package, "-Z", "stubbing", "-Z", "unstable-options", "--no-assertion-reach-checks", "--jobs", str(JOBS),
              "--output-format", "terse", "--harness-timeout", str(LIMIT), "--export-json", str(receipt)],
             cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
         try:
