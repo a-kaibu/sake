@@ -170,6 +170,13 @@ kani = "registry_query_delivery"
 domain = "受け取り先の有無と入れ物の大きさの全ての組で書くもの。文字の写しは guest/registry.c の縦断試験。"
 
 [[check]]
+apis = ["appcore!AppPolicyGetThreadInitializationType", "appcore!AppPolicyGetProcessTerminationMethod"]
+clauses = []
+kani = "policy_answers_by_token"
+test = "sake::guests crtthread::the_default_host_matches_windows"
+domain = "トークンの引数の全ての値の答え"
+
+[[check]]
 apis = ["comctl32!ImageList_GetImageInfo"]
 clauses = []
 kani = "imagelist_cell"
@@ -580,6 +587,13 @@ kani = "gdi_dib_without_pixels"
 domain = "全ての 32 ビットの幅と高さ"
 
 [[check]]
+apis = ["gdi32!CreateFontA", "gdi32!CreateFontW"]
+clauses = []
+kani = "gdi_font_header"
+test = "sake::guests createfont::the_default_host_matches_windows"
+domain = "引数の全ての値の並べ方"
+
+[[check]]
 apis = ["gdi32!CreateFontIndirectW"]
 clauses = []
 kani = "gdi_font_padded"
@@ -603,6 +617,13 @@ kani = "gdi_font_name_matches"
 domain = "書体の列挙の名前の照合"
 
 [[check]]
+apis = ["gdi32!EnumFontFamiliesExW"]
+clauses = []
+kani = "gdi_wide_name_field"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "名前の欄の埋め方"
+
+[[check]]
 apis = ["gdi32!ExtTextOutA", "gdi32!TextOutA"]
 clauses = []
 kani = "gdi_text_aligned"
@@ -618,6 +639,20 @@ apis = ["gdi32!GetBitmapBits"]
 clauses = []
 kani = "gdi_screen_bits_spare"
 domain = "GetBitmapBits の 32 ビットの並び (青・緑・赤・残した上の 8 ビット)"
+
+[[check]]
+apis = ["gdi32!GetCharABCWidthsFloatW"]
+clauses = []
+kani = "gdi_glyph_edges"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "32 ビットの全ての輪郭の端"
+
+[[check]]
+apis = ["gdi32!GetCharABCWidthsFloatW"]
+clauses = []
+kani = "gdi_pixels_as_float"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "32 ビットの全ての画素の数"
 
 [[check]]
 apis = ["gdi32!GetCharWidth32A", "gdi32!GetTextExtentPoint32A", "gdi32!GetTextExtentPoint32W", "gdi32!GetTextMetricsA"]
@@ -779,6 +814,13 @@ kani = "gdi_outline_scaled"
 domain = "任意の符号付き 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048"
 
 [[check]]
+apis = ["gdi32!GetOutlineTextMetricsW"]
+clauses = []
+kani = "gdi_system_charset"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "文字集合の全ての番号とコードページ"
+
+[[check]]
 apis = ["gdi32!GetPixel", "gdi32!SetPixel", "oleaut32!IPicture::Render", "user32!FillRect"]
 clauses = []
 kani = "gdi_device_pixels_spare"
@@ -789,6 +831,13 @@ apis = ["gdi32!GetTextExtentPoint32W"]
 clauses = []
 kani = "gdi_control_flat"
 domain = "GetTextExtentPoint32W の幅の無い文字"
+
+[[check]]
+apis = ["gdi32!GetTextExtentPoint32W"]
+clauses = []
+kani = "gdi_system_scaled"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "送り幅の拡大"
 
 [[check]]
 apis = ["gdi32!GetTextExtentPointA", "gdi32!GetTextExtentPoint32A", "user32!DrawTextW"]
@@ -919,6 +968,34 @@ domain = "全ての 32 ビットの大きさと 8 ビットの比例し始める
 apis = ["gdi32!TextOutA"]
 clauses = []
 kani = "gdi_text_length"
+
+[[check]]
+apis = ["gdi32!TextOutW"]
+clauses = []
+kani = "gdi_scan_nearest"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "走査変換の割り算の丸め"
+
+[[check]]
+apis = ["gdi32!TextOutW"]
+clauses = []
+kani = "gdi_text_aligned"
+test = "sake::guests widefont_matches_japanese_windows"
+domain = "全ての揃えの値と、32 ビットの位置・幅・高さ・上がり"
+
+[[check]]
+apis = ["gdiplus!GdiplusStartup", "gdiplus!GdiplusShutdown"]
+clauses = []
+kani = "gdiplus_tokens_differ"
+test = "sake::guests gdipstart::the_default_host_matches_windows"
+domain = "渡した数の全ての組について、印が 0 でなく違うこと"
+
+[[check]]
+apis = ["gdiplus!GdiplusStartup"]
+clauses = []
+kani = "gdiplus_admission"
+test = "sake::guests gdipstart::the_default_host_matches_windows"
+domain = "起動の構造の版・呼び戻し・裏のスレッドの抑えと出力の構造の有無の全ての組"
 
 [[check]]
 apis = ["imm32!ImmAssociateContext", "imm32!ImmGetContext", "imm32!ImmReleaseContext"]
@@ -1193,6 +1270,13 @@ kani = "message_cut_rules"
 domain = "A 版で切る所が一バイトの文字の始まりか"
 
 [[check]]
+apis = ["kernel32!FreeLibrary", "kernel32!FreeLibraryAndExitThread"]
+clauses = []
+kani = "release_counts_down"
+test = "sake::guests crtthread::the_default_host_matches_windows"
+domain = "放した後の読み込んだ数。全ての数と import の有無"
+
+[[check]]
 apis = ["kernel32!FreeLibrary"]
 clauses = []
 kani = "class_dll_release_rule"
@@ -1294,7 +1378,14 @@ apis = ["kernel32!GetModuleHandleExW"]
 clauses = []
 kani = "address_module_reply_is_bounded_to_no_refcount"
 test = "sake::moduleowner measured_owner_results_match_windows"
-domain = "Windows 2025 の i386 実測、0x6 の実行ファイルと読み込んだ試験 DLL (実際の基底との比較)、VirtualAlloc の私有領域 (像の外)。戻り値・出力先の等値と前後・最後のエラーを参照実行器と二つの Wasm 段で照合。Kani は旗・アドレス・配置済みの基底の有無から結果を作る純粋な範囲。出力先の未測定な障害を含まない。"
+domain = "旗 6 (アドレスから引き、数えない) の全てのアドレス"
+
+[[check]]
+apis = ["kernel32!GetModuleHandleExW"]
+clauses = []
+kani = "module_ex_request_rules"
+test = "sake::moduleowner measured_owner_results_match_windows"
+domain = "Windows 2025 の i386 実測、0x6 の実行ファイルと読み込んだ試験 DLL (実際の基底との比較)、VirtualAlloc の私有領域 (像の外)。日本語版 Windows の実測 (guest/modex.golden) は旗 0 から 8 の名前・アドレス・NULL と読み込んだ数。戻り値・出力先の等値と前後・最後のエラーを参照実行器と二つの Wasm 段で照合。Kani は旗と名前から引く物と数え方を決める純粋な範囲。出力先の未測定な障害を含まない。"
 # Windows 2025: https://github.com/a-kaibu/sake/actions/runs/49887232681/job/153738334995
 # 観測用コミット: e3e8d497b086df02d17da48232422b3f3519c463
 # 観測時の EXE SHA-256: 6cc1221ade3e19eeefd474f55b5cf5e0bfe14b869bfe789262bdd56cf855549c
@@ -1302,6 +1393,12 @@ domain = "Windows 2025 の i386 実測、0x6 の実行ファイルと読み込�
 # 固定の三行の標準出力 SHA-256 (CRLF): a087bd343f7fb3140f70256e80b1a9e039d10fc625e7ea382e390f7e6ec6defd
 # 通常の比較は引数なしで両方の手順を実行。分けた h/p も同じ三行を照合する。新しいネイティブ記録ではない。
 # kikizake de5b6585ab4c328613e8f34e2c150b744871fd12 の outptr-32/64 は成功と出力先への書き込みだけを補足 (基底との等値・最後のエラー・障害は測っていない)。
+
+[[check]]
+apis = ["kernel32!GetModuleHandleExW"]
+clauses = []
+kani = "plug_counts"
+domain = "実行中に読み込んだゲストの DLL の、全ての 32 ビットの数と印の数え方"
 
 [[check]]
 apis = ["kernel32!GetNativeSystemInfo"]
@@ -1736,6 +1833,20 @@ clauses = []
 kani = "protect_values_round_trip"
 test = "sake win::kernel32::vm::tests::every_protect_value_has_one_meaning"
 domain = "PAGE_* の全ての 32 ビットの値。扱える値の値・kome の権限との往復、PAGE_GUARD と PAGE_NOACCESS・PAGE_NOCACHE の組。ページの状態の変化を除く"
+
+[[check]]
+apis = ["kernel32!VirtualAlloc"]
+clauses = []
+kani = "alloc_kinds_keep_every_bit"
+test = "sake::guests valloctop::the_default_host_matches_windows"
+domain = "MEM_* の全ての 32 ビットの値の解釈"
+
+[[check]]
+apis = ["kernel32!VirtualAlloc"]
+clauses = []
+kani = "top_of_gap_is_the_highest_fit"
+test = "sake::guests valloctop::the_default_host_matches_windows"
+domain = "MEM_TOP_DOWN で一つの空きの中の最も高い先頭を選ぶこと。空きを順に辿ることは縦断試験"
 
 [[check]]
 apis = ["kernel32!VirtualFree"]
@@ -2912,7 +3023,7 @@ domain = "連長符号の展開 (画像の外を書かない・連続・終わ�
 apis = ["user32!LoadCursorA", "user32!LoadCursorFromFileA"]
 clauses = []
 kani = "cursor_image_parts"
-domain = "白黒と 16 色、幅と高さがそれぞれ 0 から 255 の全ての DIB の、色表と面の範囲"
+domain = "白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB の、色表と面の範囲"
 
 [[check]]
 apis = ["user32!LoadStringA"]

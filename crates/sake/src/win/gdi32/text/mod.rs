@@ -20,6 +20,7 @@ pub(in crate::win) mod extent;
 mod raster;
 mod control;
 mod linked;
+pub(crate) mod outline;
 mod bytecode;
 pub(crate) mod glyphform;
 

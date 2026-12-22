@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::env::{Env, abi};
 use super::handles::{Handles, Object};
-use super::{Core, DEFAULT_STACK, GateTarget, PEB_IMAGE_BASE, TlsReason, Windows, modules, records, state, user32, userland, winmm};
+use super::{Core, DEFAULT_STACK, GateTarget, TlsReason, Windows, modules, peb, records, state, user32, userland, winmm};
 use crate::end::{End, Unsupported};
 use abi::Guest;
 use crate::guest::{PAGE, Va};
@@ -105,21 +105,20 @@ impl Windows {
             self.core.tls = Some(tls);
         }
 
-        let peb = self.system_page(env)?.map_err(End::Limit)?;
-        abi::write_u32(process, env, peb.wrapping_add(PEB_IMAGE_BASE), base.get()).or_fault()?
-            .map_err(|_| state("プロセス環境へ書けない"))?;
-        self.core.peb = peb;
+        let environment = self.system_page(env)?.map_err(End::Limit)?;
+        self.core.peb = environment;
         self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
 
         let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
         for (slot, object) in self.kernel32.std_handles.iter_mut().zip(streams) {
             *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
         }
+        peb::fill(process, env, environment, base, self.kernel32.std_handles)?;
 
         let start = base.wrapping_add(entry);
         // 受け手を借りたまま引数で同じ値の欄を読むと Flux が止まるので、先に写す。
         let stack = self.core.default_stack;
-        self.spawn(env, start, peb.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
+        self.spawn(env, start, environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
         Ok(())
     }
 }

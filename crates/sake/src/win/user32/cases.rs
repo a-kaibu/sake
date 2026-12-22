@@ -63,7 +63,7 @@ cases! {
         CreateRefused = "WM_NCCREATE か WM_CREATE が作成を拒む",
         CursorHandlesExhausted = "尽きたカーソルのハンドル",
         CursorFileReadFailed = "読み込みが失敗したか途中で変わったカーソルのファイル (測っていない)",
-        CursorNot32x32Mono = "32x32 の白黒か、ファイルの 16 色でないカーソル",
+        CursorNot32x32Mono = "32x32 の白黒か、ファイルの 16 色か、資源の 256 色でないカーソル",
         CursorResourceTooLarge = "大きすぎる資源のカーソル",
         CursorSetMultiImage = "一つでない像のカーソルの組",
         CursorSetWithoutImage = "像の無いカーソルの組",

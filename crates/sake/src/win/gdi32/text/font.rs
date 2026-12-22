@@ -35,10 +35,11 @@ use crate::win::gdi32::{Gdi, Hgdi};
 use crate::win::division::floor_div;
 
 /// 論理フォントを作る関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(Gdi32, "CreateFontIndirectA", create_font_indirect_a),
     api!(Gdi32, "CreateFontIndirectW", create_font_indirect_w),
     api!(Gdi32, "CreateFontA", create_font_a),
+    api!(Gdi32, "CreateFontW", create_font_w),
     api!(Gdi32, "AddFontMemResourceEx", add_font_mem_resource_ex),
     api!(Gdi32, "RemoveFontMemResourceEx", remove_font_mem_resource_ex),
 ];
@@ -418,6 +419,9 @@ fn add_font(ctx: &mut Ctx<'_, '_, Gdi>, mut font: Font) -> Result<Reply, End> {
     Ok(Reply::Return(handle.0))
 }
 
+/// CreateFont の引数: 高さ、幅、傾き 2 つ、太さ、斜体、下線、打ち消し線、文字集合、出力と切り取りの精度、品質、形、名前の番地。
+type Arguments = (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32);
+
 /// 引数から作る論理フォント。
 ///
 /// # 契約
@@ -427,13 +431,11 @@ fn add_font(ctx: &mut Ctx<'_, '_, Gdi>, mut font: Font) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, (height, width, escapement, orientation, weight, italic, underline, strike_out, char_set, out_precision, clip_precision, quality, pitch_and_family, name): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Arguments) -> Result<Reply, End>)]
+fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Reply, End> {
     const API: &str = "CreateFontA";
-    let low = |value: u32| value.to_le_bytes()[0];
-    let marks = u32::from_le_bytes([low(italic), low(underline), low(strike_out), low(char_set)]);
-    let shape = u32::from_le_bytes([low(out_precision), low(clip_precision), low(quality), low(pitch_and_family)]);
     let mut face = [0u8; FACE_LEN];
+    let name = arguments.13;
     if name != 0 {
         for (offset, slot) in (0u32..).zip(face.iter_mut().take(FACE_LEN - 1)) {
             let mut byte = [0u8; 1];
@@ -450,7 +452,37 @@ fn create_font_a(ctx: &mut Ctx<'_, '_, Gdi>, (height, width, escapement, orienta
     if ctx.core().code_page == CodePage::Japanese && cp932::decode(face.split(|&byte| byte == 0).next().unwrap_or_default(), Invalid::Fail).is_err() {
         return Err(unsupported(API, Gdi32Case::NameInvalidCp932));
     }
-    add_font(ctx, Font { header: [height, width, escapement, orientation, weight, marks, shape], face, bound: Bound::Nothing })
+    add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing })
+}
+
+/// CreateFont の引数の LOGFONT の名前の前の 7 語。
+///
+/// # 契約
+/// - 後: 高さ・幅・傾き 2 つ・太さはそのまま、斜体から文字集合までと、精度 2 つ・品質・形は引数の下位のバイトを並べた語 @kani(gdi_font_header) @test(sake::guests createfont::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 引数はどの値でも (並べるだけ)
+#[flux_rs::spec(fn(Arguments) -> [u32; 7])]
+fn header_of((height, width, escapement, orientation, weight, italic, underline, strike_out, char_set, out_precision, clip_precision, quality, pitch_and_family, _): Arguments) -> [u32; 7] {
+    let bytes = |values: [u32; 4]| u32::from_le_bytes(values.map(|value| value.to_le_bytes()[0]));
+    [height, width, escapement, orientation, weight, bytes([italic, underline, strike_out, char_set]), bytes([out_precision, clip_precision, quality, pitch_and_family])]
+}
+
+/// CreateFontW: 引数から作る論理フォント (W の名前)。
+///
+/// # 契約
+/// - 拒む: NULL か読めない名前は `UnreadableName`、32 単位までに NUL の無い名前は `NameWithoutNul`、[`wide_face`] の拒む名前、オブジェクトが尽きれば `Limit(Objects)`。kome の失敗なら `End`
+/// - 後: [`header_of`] の語と、ANSI にした名前の新しいフォントのハンドル (最後のエラーは変えない) @test(sake::guests widefont_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。オブジェクトを足す前に止まれば何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Arguments) -> Result<Reply, End>)]
+fn create_font_w(ctx: &mut Ctx<'_, '_, Gdi>, arguments: Arguments) -> Result<Reply, End> {
+    const API: &str = "CreateFontW";
+    let name = abi::read_wide(ctx.core().process, ctx.env(), Va::new(arguments.13), FACE_LEN).or_unsupported(API, Gdi32Case::UnreadableName)?;
+    let name = name.ok_or(unsupported(API, Gdi32Case::NameWithoutNul))?;
+    let face = wide_face(name.units(), ctx.core().code_page).map_err(|case| unsupported(API, case))?;
+    add_font(ctx, Font { header: header_of(arguments), face, bound: Bound::Nothing })
 }
 
 /// GetObjectA のフォント: LOGFONTA を大きさの分まで書く。
