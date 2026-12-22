@@ -530,6 +530,7 @@ sake-ssa::ssa smt::smt_operations_mean_what_eval_computes
 sake-ssa::ssa support::every_generated_sse_instruction_is_lifted
 sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
 sake-ssa::ssa support::support_matches_what_the_lifter_does
+sake-ssa::ssa support::the_extent_ends_where_the_lifter_does
 sake-ssa::ssa x87::an_x87_store_writes_only_its_own_bytes
 sake-ssa::ssa x87::outcome_finds_a_wrong_x87_transformation
 sake-ssa::ssa x87::simplify_and_dedupe_are_equivalent_on_x87_blocks
@@ -570,6 +571,8 @@ sake-wasm::differential cache::another_memory_with_the_same_generations_is_trans
 sake-wasm::differential cache::retranslating_many_times_keeps_the_held_code_within_the_limit
 sake-wasm::differential cold::a_loop_head_is_one_cold_entry_until_it_is_translated
 sake-wasm::differential cold::another_memory_counts_cold_entries_from_zero
+sake-wasm::differential cold::cold_runs_enter_only_where_translated_blocks_start
+sake-wasm::differential cold::cold_runs_stop_before_an_unlifted_instruction
 sake-wasm::differential cold::every_run_matches_the_reference_from_cold_to_optimized
 sake-wasm::differential cold::fallbacks_count_each_reason_once
 sake-wasm::differential cold::rewriting_programs_match_from_cold_to_optimized
