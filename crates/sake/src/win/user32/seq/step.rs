@@ -14,12 +14,11 @@ pub enum Step {
     /// `Hwnd` が活性のままで、そのスレッドにフォーカスが無ければ、フォーカスを移す
     /// (WM_ACTIVATE の手続きが移さなかった場合)。
     FocusIfNone(Hwnd),
-    /// [`Step::FocusIfNone`] の、次に WM_NCPAINT で枠を描く列のもの。描き終えたところに [`Step::FocusSettled`] を置く。
+    /// [`Step::FocusIfNone`] の、次に WM_NCPAINT で枠を描く列のもの。`Hwnd` が imm32 で入力文脈を外したウィンドウなら、フォーカスを
+    /// 移して ERROR_INVALID_HANDLE になった最後のエラーを、[`Step::FocusIfNone`] はすぐ 0 に戻し (guest/showpopcap.golden・
+    /// swpmove.golden)、こちらは残す。0 に戻すのは枠を描き終えた後の [`super::Check::FramePainted`] (guest/fullwin.golden の show:
+    /// WM_NCPAINT に入ったときは 6)。
     FocusBeforePaint(Hwnd),
-    /// `Hwnd` が imm32 で入力文脈を外したウィンドウなら、フォーカスを移して ERROR_INVALID_HANDLE になった最後のエラーを 0 に
-    /// 戻す。枠を描かない列ではフォーカスのすぐ後 ([`Step::FocusIfNone`] が共にする。guest/showpopcap.golden・swpmove.golden)、
-    /// 枠を描く列では WM_NCPAINT の後 (guest/fullwin.golden の show: WM_NCPAINT に入ったときは 6)。
-    FocusSettled(Hwnd),
     /// そのスレッドのフォーカスを外す。
     Unfocus,
     /// そのスレッドのフォーカスを、WM_KILLFOCUS を送らずに外す (WM_IME_SETCONTEXT (0) だけを送る。Windows 実機

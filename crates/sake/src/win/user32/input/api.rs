@@ -182,8 +182,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
         send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
         Step::FocusBeforePaint(handle),
-        send(WM_NCPAINT, Param::Value(1), Param::Value(0)),
-        Step::FocusSettled(handle),
+        Step::Send(Send { hwnd: handle, message: WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::FramePainted(handle) }),
         Step::Send(Send { hwnd: handle, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(handle) }),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), pos(size, SWP_SHOWN)),
         Step::Effect(Effect::Arranged),
@@ -355,6 +354,10 @@ fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
         Place::Behind => (Effect::ActivateBehind(handle), 0),
         Place::Front => (Effect::Activate(handle), 1),
     };
+    let focus = match painted {
+        Painted::Frame => Step::FocusBeforePaint(handle),
+        Painted::Nothing => Step::FocusIfNone(handle),
+    };
     let mut steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
         Step::Succeed,
@@ -365,15 +368,14 @@ fn framed_steps(handle: Hwnd, place: Place, painted: Painted) -> Vec<Step> {
         send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(OTHER_APP_THREAD), Check::Nothing),
         send(WM_NCACTIVATE, Param::Value(active), Param::Value(0), Check::Nothing),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-        Step::FocusBeforePaint(handle),
+        focus,
     ];
     match painted {
         Painted::Frame => steps.extend([
-            send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
-            Step::FocusSettled(handle),
+            send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::FramePainted(handle)),
             send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
         ]),
-        Painted::Nothing => steps.push(Step::FocusSettled(handle)),
+        Painted::Nothing => {}
     }
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: SWP_SHOWN }, Check::Nothing));
     steps

@@ -192,8 +192,8 @@ const fn changing(handle: Hwnd, rect: [i32; 4], flags: u32) -> Step {
 /// - 後: 上の順の段 @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests sdlwindow::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (段に写すだけ)
-#[flux_rs::spec(fn(Hwnd) -> [Step; 7])]
-fn activation_behind(handle: Hwnd) -> [Step; 7] {
+#[flux_rs::spec(fn(Hwnd) -> [Step; 6])]
+fn activation_behind(handle: Hwnd) -> [Step; 6] {
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: handle, message, wparam, lparam, check: Check::Nothing });
     [
         changing(handle, [0; 4], SWP_ZORDER),
@@ -202,7 +202,6 @@ fn activation_behind(handle: Hwnd) -> [Step; 7] {
         send(WM_NCACTIVATE, Param::Value(0), Param::Value(0)),
         send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
         Step::FocusIfNone(handle),
-        Step::FocusSettled(handle),
     ]
 }
 
