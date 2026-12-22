@@ -1,0 +1,176 @@
+pool: start
+work.default returned=0x00000001 error=0x00001234
+work.default waited=0x00000000
+work.default parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.io returned=0x00000001 error=0x00001234
+work.io waited=0x00000000
+work.io parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.wait_thread returned=0x00000001 error=0x00001234
+work.wait_thread waited=0x00000000
+work.wait_thread parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.once returned=0x00000001 error=0x00001234
+work.once waited=0x00000000
+work.once parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.long returned=0x00000001 error=0x00001234
+work.long waited=0x00000000
+work.long parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.timer_thread returned=0x00000001 error=0x00001234
+work.timer_thread waited=0x00000000
+work.timer_thread parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.persistent returned=0x00000001 error=0x00001234
+work.persistent waited=0x00000000
+work.persistent parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.flag2 returned=0x00000001 error=0x00001234
+work.flag2 waited=0x00000000
+work.flag2 parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.flag40 returned=0x00000001 error=0x00001234
+work.flag40 waited=0x00000000
+work.flag40 parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.flag100 returned=0x00000001 error=0x00001234
+work.flag100 waited=0x00000000
+work.flag100 parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.flag200 returned=0x00000001 error=0x00001234
+work.flag200 waited=0x00000000
+work.flag200 parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.limit4 returned=0x00000001 error=0x00001234
+work.limit4 waited=0x00000000
+work.limit4 parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.flag80000000 returned=0x00000001 error=0x00001234
+work.flag80000000 waited=0x00000000
+work.flag80000000 parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.held waited=0x00000000
+work.beside returned=0x00000001 error=0x00001234
+work.beside waited=0x00000000
+work.beside parameter=0x00001111 timed_out=0x000000ff other_thread=0x00000001
+work.released waited=0x00000000
+work.crowd waited=0x00000000
+work.crowd.left waited=0x00000000
+queue returned=0x00000001 error=0x00001234
+timer.once returned=0x00000001 error=0x00001234
+timer.once waited=0x00000000
+timer.once parameter=0x00002222 timed_out=0x00000001 other_thread=0x00000001
+timer.once returned=0x00000001 error=0x00001234
+timer.zero returned=0x00000001 error=0x00001234
+timer.zero waited=0x00000000
+timer.zero parameter=0x00002222 timed_out=0x00000001 other_thread=0x00000001
+timer.zero returned=0x00000001 error=0x00001234
+timer.repeat returned=0x00000001 error=0x00001234
+timer.repeat waited=0x00000000
+timer.repeat parameter=0x00002222 timed_out=0x00000001 other_thread=0x00000001
+timer.repeat returned=0x00000001 error=0x00001234
+timer.default_queue returned=0x00000001 error=0x00001234
+timer.default_queue waited=0x00000000
+timer.default_queue parameter=0x00002222 timed_out=0x00000001 other_thread=0x00000001
+timer.default_queue returned=0x00000001 error=0x00001234
+timer.in_timer_thread returned=0x00000001 error=0x00001234
+timer.in_timer_thread waited=0x00000000
+timer.in_timer_thread parameter=0x00002222 timed_out=0x00000001 other_thread=0x00000001
+timer.in_timer_thread returned=0x00000001 error=0x00001234
+timer.only_once returned=0x00000001 error=0x00001234
+timer.only_once waited=0x00000000
+timer.only_once parameter=0x00002222 timed_out=0x00000001 other_thread=0x00000001
+timer.only_once returned=0x00000001 error=0x00001234
+timer.only_once.period returned=0x00000001 error=0x00001234
+timer.only_once.period waited=0x00000000
+timer.only_once.period parameter=0x00002222 timed_out=0x00000001 other_thread=0x00000001
+timer.only_once.period returned=0x00000001 error=0x00001234
+timer.only_once.again waited=0x00000000
+timer.only_once.count=0x00000002
+timer.long returned=0x00000001 error=0x00001234
+timer.long waited=0x00000000
+timer.long parameter=0x00002222 timed_out=0x00000001 other_thread=0x00000001
+timer.long returned=0x00000001 error=0x00001234
+change.sooner returned=0x00000001 error=0x00001234
+change.sooner waited=0x00000000
+change.sooner parameter=0x00003333 timed_out=0x00000001 other_thread=0x00000001
+change.expired returned=0x00000001 error=0x00001234
+change.expired waited=0x00000102
+delete.expired returned=0x00000001 error=0x00001234
+delete.idle returned=0x00000001 error=0x00001234
+delete.idle.event returned=0x00000001 error=0x00001234
+delete.idle.event waited=0x00000000
+delete.idle.wait returned=0x00000001 error=0x00001234
+delete.idle.count=0x00000000
+delete.busy returned=0x00000000 error=0x000003e5
+delete.busy.before waited=0x00000102
+delete.busy.after waited=0x00000000
+delete.busy.count=0x00000001
+delete.inside waited=0x00000000
+delete.inside.returned=0x00000000
+delete.inside.error=0x000003e5
+delete.null returned=0x00000000 error=0x00000057
+queue.delete.event returned=0x00000001 error=0x00001234
+queue.delete.event waited=0x00000000
+queue.delete.quiet waited=0x00000102
+queue.delete.count=0x00000000
+queue.delete.wait returned=0x00000001 error=0x00001234
+queue.delete.none returned=0x00000001 error=0x00001234
+queue.delete.null returned=0x00000000 error=0x00000006
+queue.delete.old returned=0x00000001 error=0x00001234
+queue.delete.old.null returned=0x00000000 error=0x00000006
+queue.busy.event returned=0x00000000 error=0x000003e5
+queue.busy.before waited=0x00000102
+queue.busy.after waited=0x00000000
+queue.busy.none returned=0x00000000 error=0x000003e5
+overlap.default waited=0x00000000
+overlap.more=0x00000001
+overlap.reset waited=0x00000102
+overlap.long waited=0x00000000
+overlap.more=0x00000001
+overlap.reset waited=0x00000102
+overlap.timer_thread waited=0x00000102
+overlap.more=0x00000000
+overlap.reset waited=0x00000102
+held.entered waited=0x00000000
+held.other waited=0x00000000
+held.reset waited=0x00000102
+due.infinite waited=0x00000102
+due.infinite.change returned=0x00000001 error=0x00001234
+due.infinite.change waited=0x00000000
+change.period waited=0x00000000
+change.later waited=0x00000102
+change.back waited=0x00000000
+change.expired.period waited=0x00000102
+delete.other_queue returned=0x00000001 error=0x00001234
+change.null returned=0x00000000 error=0x00000057
+wait.register returned=0x00000001 error=0x00001234
+wait.quiet waited=0x00000102
+wait.signal waited=0x00000000
+wait.signal parameter=0x00004444 timed_out=0x00000000 other_thread=0x00000001
+wait.again waited=0x00000000
+wait.again.count=0x00000002
+wait.unregister.wait returned=0x00000001 error=0x00001234
+wait.after waited=0x00000102
+wait.after.object waited=0x00000000
+wait.once waited=0x00000000
+wait.once.again waited=0x00000102
+wait.once.object waited=0x00000000
+wait.once.unregister returned=0x00000001 error=0x00001234
+wait.once.unregister waited=0x00000000
+wait.timeout waited=0x00000000
+wait.timeout parameter=0x00004446 timed_out=0x00000001 other_thread=0x00000001
+wait.timeout.unregister returned=0x00000001 error=0x00001234
+wait.manual waited=0x00000000
+wait.manual parameter=0x00004447 timed_out=0x00000000 other_thread=0x00000001
+wait.in_wait_thread waited=0x00000000
+wait.in_wait_thread parameter=0x00004448 timed_out=0x00000000 other_thread=0x00000001
+wait.in_wait_thread.unregister returned=0x00000001 error=0x00001234
+wait.idle.unregister returned=0x00000001 error=0x00001234
+wait.idle.unregister.null returned=0x00000001 error=0x00001234
+wait.null returned=0x00000000 error=0x00000006
+wait.null.ex returned=0x00000000 error=0x00000006
+wait.busy waited=0x00000000
+wait.busy.second waited=0x00000000
+wait.busy.unregister returned=0x00000000 error=0x000003e5
+wait.busy.before waited=0x00000102
+wait.busy.after waited=0x00000000
+wait.busy.most=0x00000002
+wait.busy.object waited=0x00000102
+wait.held waited=0x00000000
+wait.held.unregister returned=0x00000000 error=0x000003e5
+wait.thread_held waited=0x00000000
+wait.thread_held.other waited=0x00000000
+wait.thread_held.reset waited=0x00000102
+wait.object_null returned=0x00000000 error=0x00000057
+wait.object_null.handle=0x00000000
+pool: end

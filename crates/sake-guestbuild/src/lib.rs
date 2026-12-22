@@ -186,15 +186,29 @@ pub enum StackMark {
     Absent,
 }
 
-/// `dir/<名前>.c` を、静的に結合した i386 の Linux の実行ファイル `exe` にする。C のランタイムを使わない。
+/// Linux のゲストの CPU。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinuxCpu {
+    /// i386。
+    I386,
+    /// Arm64。
+    Arm64,
+}
+
+/// `dir/<名前>.c` を、静的に結合した Linux の実行ファイル `exe` にする。C のランタイムを使わない。
 ///
 /// # Errors
 ///
 /// clang か ld.lld が失敗した。
-pub fn linux_exe(dir: &Path, name: &str, mark: StackMark, exe: &Path) -> Result<(), String> {
+pub fn linux_exe(cpu: LinuxCpu, dir: &Path, name: &str, mark: StackMark, exe: &Path) -> Result<(), String> {
     let obj = exe.with_extension("o");
+    let (target, emulation): (&[&str], _) = match cpu {
+        LinuxCpu::I386 => (&["--target=i386-linux-gnu", "-march=i686", "-mno-sse"], "elf_i386"),
+        LinuxCpu::Arm64 => (&["--target=aarch64-linux-gnu"], "aarch64linux"),
+    };
     run(Command::new(tool("clang"))
-        .args(["--target=i386-linux-gnu", "-march=i686", "-mno-sse", "-Os", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fno-pic", "-fomit-frame-pointer", "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Werror", "-c"])
+        .args(target)
+        .args(["-Os", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fno-pic", "-fomit-frame-pointer", "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Werror", "-c"])
         .arg(dir.join(format!("{name}.c")))
         .arg("-o")
         .arg(&obj))?;
@@ -202,7 +216,7 @@ pub fn linux_exe(dir: &Path, name: &str, mark: StackMark, exe: &Path) -> Result<
         StackMark::Data => "noexecstack",
         StackMark::Absent => "nognustack",
     };
-    run(Command::new(tool("ld.lld")).args(["-m", "elf_i386", "-static", "--build-id=none", "-z", mark, "-o"]).arg(exe).arg(&obj))
+    run(Command::new(tool("ld.lld")).args(["-m", emulation, "-static", "--build-id=none", "-z", mark, "-o"]).arg(exe).arg(&obj))
 }
 
 /// `dir/<名前>.rc` があれば、資源のファイル `out/<名前>.res` にする (無ければ `None`)。.rc は UTF-8 で書き、

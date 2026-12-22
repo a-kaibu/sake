@@ -4,6 +4,7 @@
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::surface::Layout;
 use crate::win::kernel32::{global, heap};
 
 use super::Oleaut32;
@@ -38,21 +39,21 @@ pub(super) fn picture_contents(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static st
     global::moveable_contents(&Ctx::new(win, env, at), api, handle)
 }
 
-/// 絵の画素 `bgr` から gdi32 の DIB のビットマップを作る。
+/// 並び `layout` の画素 `pixels` から gdi32 の DIB のビットマップを作る。
 ///
 /// # 契約
-/// - 前: `bgr` は `width * height * 3` バイト @caller
+/// - 前: `pixels` は `layout` の全体のバイト数 @caller
 /// - 拒む: gdi32 の `picture_dib` の拒むものは `End`
 /// - 後: DIB のビットマップのハンドル @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `picture_dib` に従う
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, u32, &[u8]) -> Result<Hgdi, End>)]
-pub(super) fn picture_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, width: u32, height: u32, bgr: &[u8]) -> Result<Hgdi, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Layout, &[u8]) -> Result<Hgdi, End>)]
+pub(super) fn picture_dib(ctx: &mut Ctx<'_, '_, Oleaut32>, layout: Layout, pixels: &[u8]) -> Result<Hgdi, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::gdi32::api::picture_dib(&mut Ctx::new(win, env, at), api, width, height, bgr)
+    crate::win::gdi32::api::picture_dib(&mut Ctx::new(win, env, at), layout, pixels)
 }
 
 /// [`picture_dib`] で作ったビットマップを消す。

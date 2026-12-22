@@ -100,6 +100,7 @@ impl Windows {
             (TEB_EXCEPTION_LIST, bottom.get()),
             (TEB_STACK_BASE, top.get()),
             (TEB_STACK_LIMIT, stack_base.get()),
+            (super::kernel32::fiber::TEB_FIBER, super::kernel32::fiber::NOT_A_FIBER),
             (TEB_SELF, teb.get()),
             (TEB_PROCESS_ID, self.core.pid),
             (TEB_THREAD_ID, id),

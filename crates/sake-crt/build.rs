@@ -4,9 +4,9 @@
 use sake_guestbuild::{compile, import_library, link_dll, DllEntry, Library, Machine};
 
 /// ビルドする DLL と望む基底 (空いていなければ再配置される)。guest/crt/<名前>.def が export を決める。
-/// kernelbase は互換層の口 (sake) だけを import する (kernel32 の関数を結びつける先なので、kernel32 を import できない)。
 /// kernelbase は初期化する状態を持たないので、初期化の関数を置かない (読み込みで何も呼ばない)。
-const RUNTIMES: [(&str, &str, bool, DllEntry); 2] = [("msvcrt", "/base:0x77000000", true, DllEntry::DllMain), ("kernelbase", "/base:0x76F00000", false, DllEntry::Absent)];
+/// 三つ目の欄はビルドする C のファイル。
+const RUNTIMES: [(&str, &str, &[&str], DllEntry); 2] = [("msvcrt", "/base:0x77000000", &["msvcrt"], DllEntry::DllMain), ("kernelbase", "/base:0x76F00000", &["kernelbase", "pool"], DllEntry::Absent)];
 
 fn build() -> Result<(), String> {
     // 縦断シナリオのゲストを変えただけで、sake と全ての試験を作り直さない。
@@ -17,12 +17,11 @@ fn build() -> Result<(), String> {
     // sake だけが持つ関数 (扱わない使い方で止める CrtUnsupported)。
     let sake = out.join("sake.lib");
     import_library(Machine::X86, &guest.join("sake.def"), &sake)?;
-    for (name, base, imports_kernel32, entry) in RUNTIMES {
-        let obj = compile(Machine::X86, &crt, &out, name, &[])?;
+    for (name, base, sources, entry) in RUNTIMES {
+        let objects = sources.iter().map(|source| compile(Machine::X86, &crt, &out, source, &[])).collect::<Result<Vec<_>, _>>()?;
         let dll = out.join(format!("{name}.dll"));
         let implib = out.join(format!("{name}.lib"));
-        let libs = if imports_kernel32 { vec![kernel32.clone(), sake.clone()] } else { vec![sake.clone()] };
-        link_dll(Library { machine: Machine::X86, def: &crt.join(format!("{name}.def")), dll: &dll, implib: &implib, entry }, &[obj], &libs, &[base])?;
+        link_dll(Library { machine: Machine::X86, def: &crt.join(format!("{name}.def")), dll: &dll, implib: &implib, entry }, &objects, &[kernel32.clone(), sake.clone()], &[base])?;
     }
     Ok(())
 }

@@ -246,10 +246,7 @@ impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// 篩型で絞らない: 定数はどの値でも
     #[flux_rs::spec(fn(&Self, Value) -> Option<W>)]
     fn constant(&self, value: Value) -> Option<W> {
-        match self.node(value)? {
-            Node::Const(k) => Some(k),
-            Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => None,
-        }
+        self.node(value)?.constant()
     }
 
     /// # 契約

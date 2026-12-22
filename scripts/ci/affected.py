@@ -51,7 +51,7 @@ RUNNER = r"^(?:\.config/nextest\.toml|scripts/ci/test\.sh)$"
 GUEST_TOOLS = re.compile(r"^crates/sake-(?:guestbuild/|testkit/build\.rs$)")
 # 変えたら、Linux のゲストを動かす試験の全て (LINUX_TESTS の binary) に関わるもの。
 LINUX_GUESTS = re.compile(r"^guest/linux/")
-LINUX_TESTS = ("sake-linux::native", "sake-linux::run", "sake-cli::linux")
+LINUX_TESTS = ("sake-linux::native", "sake-linux::arm64", "sake-linux::run", "sake-cli::linux")
 # 製品かゲストの、試験と証明の結果を変えうるもの。
 PRODUCT = re.compile(r"^(?:crates/(?!sake-lint/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)|guest/)")
 # 一つの変更を通る試験・証明のうち、走らせる数の上限。
@@ -730,7 +730,7 @@ def jobs(change, tests, proofs):
     (こた 2026-12-22「もっと！ドラスティックに」。二つが PR の run の長さと枠の大半を占めていた)。
     """
     if change is None:
-        return dict.fromkeys(("test", "windows", "trials", "cross", "stages", "oracle", "bench", "kani", "flux"), True)
+        return dict.fromkeys(("test", "windows", "trials", "cross", "stages", "oracle", "bench", "kani", "flux", "arm64"), True)
     flux = flux_files(change)
     wanted = {
         "test": tests is None or bool(tests),
@@ -742,6 +742,7 @@ def jobs(change, tests, proofs):
         "bench": matches(change, r"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),
+        "arm64": matches(change, r"^(?:docs/tests-arm64\.txt$|crates/sake-(?:linux|arm64|process)/|crates/sake-testkit/(?:build|src/linux)\.rs$|crates/sake-guestbuild/|guest/linux/)"),
     }
     edited = edited_jobs(change)
     return {name: on or name in edited for name, on in wanted.items()}
@@ -757,30 +758,45 @@ def documented(change):
 UNIFIER = "sake-mpeg1"
 
 
-def write_tests(change, tests, folder):
-    """scripts/ci/test.sh へ、走らせる試験の行 (tests.txt) と、cargo の引数 (packages・filters・documented、一行に一つ) を渡す。
+# 単体試験 (`crate の名前` だけの binary) を、ライブラリと一度に作る crate と、それを走らせる crate・binary・feature。sake の試験の実行ファイルは
+# crate の全てをもう一度コンパイルする。
+LINKED = ("sake", "sake-unit::unit", "sake-unit/linked")
 
-    packages は、選んだ試験のある crate と binary。`--workspace --lib` では、選んでいない 28 個の crate の単体試験まで作っていた。
+
+def write_tests(change, tests, folder):
+    """scripts/ci/test.sh へ、走らせる試験の行 (tests.txt) と、cargo の引数 (一行に一つ) を渡す。
+
+    cargo の引数は二組に分ける: 単体試験 (lib.packages・lib.filters) と、名前のある binary (test.packages・test.filters)。`--lib` は選んだ全ての
+    crate に効くので、一度に渡すと、sake の結合試験のために選んだ sake の単体試験まで作る。どちらの組も、同じ sake を使うように LINKED の
+    feature をそろえる。documented は doctest の crate。
     """
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     everything = tests is None
     if everything:
         tests = {line for line in change.new(TESTS).splitlines() if line}
-    packages, filters = {f"--package={UNIFIER}"}, []
-    for binary in sorted({row.partition(" ")[0] for row in tests}):
-        name = binary.partition("::")[2]
+    whole, runner, feature = LINKED
+    shared = {f"--package={UNIFIER}", f"--package={runner.partition('::')[0]}", f"--features={feature}"}
+    packages, filters = {"lib": set(), "test": set()}, {"lib": [], "test": []}
+    for listed in sorted({row.partition(" ")[0] for row in tests}):
+        binary = runner if listed == whole else listed
+        krate, _, name = binary.partition("::")
         # (nextest は、コマンドの中の試験を `crate::bin/名前` と書く)
         target = f"--bin={name.removeprefix('bin/')}" if name.startswith("bin/") else f"--test={name}" if name else "--lib"
-        packages |= {f"--package={binary.partition('::')[0]}", target}
-        names = sorted(row.partition(" ")[2] for row in tests if row.partition(" ")[0] == binary)
-        filters.append(f"--filterset=binary_id(={binary}) and ({' or '.join(f'test(={name})' for name in names)})")
+        group = "test" if name else "lib"
+        packages[group] |= {*shared, f"--package={krate}", target}
+        names = sorted(row.partition(" ")[2] for row in tests if row.partition(" ")[0] == listed)
+        filters[group].append(f"--filterset=binary_id(={binary}) and ({' or '.join(f'test(={name})' for name in names)})")
+    docs = [f"--package={name}" for name in documented(change)]
     if everything:
-        packages, filters = {"--workspace", "--exclude=sake-lint"}, []
-        docs = sorted(packages)
-    else:
-        docs = [f"--package={name}" for name in documented(change)]
-    for name, lines in (("tests.txt", sorted(tests)), ("packages", sorted(packages)), ("filters", filters), ("documented", docs)):
+        packages, filters = {"lib": set(), "test": {"--workspace", "--exclude=sake-lint"}}, {"lib": [], "test": []}
+        docs = sorted(packages["test"])
+    elif f"--package={whole}" in docs:
+        docs.append(f"--features={whole}/unit")
+    files = {"tests.txt": sorted(tests), "documented": docs}
+    for group in packages:
+        files |= {f"{group}.packages": sorted(packages[group]), f"{group}.filters": filters[group]}
+    for name, lines in files.items():
         (folder / name).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
 
 
