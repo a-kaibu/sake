@@ -6,6 +6,8 @@ use crate::win::abi::{self, Guest};
 use kome::Resource;
 
 use super::blit::{Format, Plane, Rect};
+use super::faces::Faces;
+use super::memory::{self, Memory, Named, Shape, Shaped};
 use super::desc::{Caps2, Layout, PixelFormat, SurfaceDesc};
 use super::{Chain, Clipper, Device, Kind, Object, Palette, Role, Surface};
 use crate::end::End;
@@ -14,7 +16,7 @@ use crate::win::ddraw::Ddraw;
 use crate::win::dsound::api::CLASS_E_NOAGGREGATION;
 use crate::guest::{PAGE, Va, align_up, host_len};
 use crate::win::api::{Api, api, unsupported};
-use crate::win::ole32::com::Interface;
+use crate::win::ole32::com::{Interface, guid};
 use crate::win::user32::Hwnd;
 use crate::win::{Reply, state};
 
@@ -94,21 +96,6 @@ const DDPCAPS_2BIT: u32 = 0x200;
 const DDPCAPS_ALPHA: u32 = 0x400;
 
 pub(super) use super::desc::{DESC_LEN, FORMAT_LEN, FX_LEN};
-
-/// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
-///
-/// # 契約
-/// - 後: Data1・Data2・Data3 を小さい桁から、Data4 をそのまま並べた 16 バイト
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u16, u16, [u8; 8]) -> [u8; 16])]
-pub(super) const fn guid(data1: u32, data2: u16, data3: u16, data4: [u8; 8]) -> [u8; 16] {
-    let [a0, a1, a2, a3] = data1.to_le_bytes();
-    let [b0, b1] = data2.to_le_bytes();
-    let [c0, c1] = data3.to_le_bytes();
-    let [d0, d1, d2, d3, d4, d5, d6, d7] = data4;
-    [a0, a1, a2, a3, b0, b1, c0, c1, d0, d1, d2, d3, d4, d5, d6, d7]
-}
 
 const IID_IDIRECTDRAW7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
 const IID_IDIRECTDRAW: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
@@ -579,7 +566,7 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
                         device_mut(ctx.dll_mut(), api, surface.device)?.primary = None;
                     }
                 }
-                Role::Offscreen { pixels, reserved: _, video: _ } => {
+                Role::Offscreen { pixels, .. } => {
                     if surface.owns_backing {
                         super::needs::release_pixels(ctx, Va::new(pixels))?;
                     }
@@ -918,7 +905,7 @@ pub(super) fn create_palette(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, entries
 /// CreateSurface の DDSURFACEDESC2 が求める面。
 enum Wanted {
     Primary,
-    Offscreen { plane: Plane, video: bool, d3d: bool, texture: bool },
+    Offscreen { plane: Plane, memory: Memory, shape: Shape, d3d: bool },
     /// Flip の連鎖 (先頭と `backs` 個の裏の面)。主面の連鎖は大きさを持たない。
     Chain { plane: Option<Plane>, backs: u32, primary: bool, video: bool },
     /// 面の種類の無い連鎖 (実機: DDERR_INVALIDCAPS)。
@@ -1005,20 +992,18 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
         return Err(unsupported(API, DdrawCase::OtherPrimaryOrOffscreenFlags));
     }
     let d3d = caps & super::DDSCAPS_3DDEVICE != 0;
-    let plain = caps & !super::DDSCAPS_3DDEVICE;
-    let video = match plain {
-        super::DDSCAPS_OFFSCREENPLAIN => true,
-        both if both == super::DDSCAPS_OFFSCREENPLAIN | super::DDSCAPS_SYSTEMMEMORY => false,
-        both if both == super::DDSCAPS_TEXTURE | super::DDSCAPS_SYSTEMMEMORY => false,
-        super::DDSCAPS_TEXTURE => true,
-        _other => return Err(unsupported(API, DdrawCase::OtherSurfaceCaps)),
+    let memory = match memory::named(caps) {
+        Named::At(memory) => memory,
+        Named::Invalid => return Ok(Wanted::InvalidCaps),
+        Named::Unmeasured => return Err(unsupported(API, DdrawCase::OtherSurfaceCaps)),
     };
-    let texture = caps & super::DDSCAPS_TEXTURE != 0;
-    // 実機: 明示しないメモリ (ビデオメモリ側) のテクスチャは幅と高さが 2 のべき乗でなければ作れない。
-    // SYSTEMMEMORY のテクスチャはこの制限が無い (d3d7load の切り分け)。
-    if texture && video && (desc.width == 0 || desc.height == 0 || desc.width & desc.width.wrapping_sub(1) != 0 || desc.height & desc.height.wrapping_sub(1) != 0) {
-        return Ok(Wanted::InvalidParams);
-    }
+    let kind = caps & !super::DDSCAPS_3DDEVICE & !memory::PLACES;
+    let shape = match memory::shaped(kind) {
+        Shaped::As(shape) => shape,
+        Shaped::Invalid => return Ok(Wanted::InvalidCaps),
+        Shaped::Unmeasured => return Err(unsupported(API, DdrawCase::OtherSurfaceCaps)),
+    };
+    let video = memory != Memory::System;
     let format = if flags & DDSD_PIXELFORMAT == 0 {
         // 形式を指定しない面は表示の形式 (実機: 32 ビットの RGB)。
         Format::Rgb32
@@ -1026,7 +1011,7 @@ fn wanted(desc: &SurfaceDesc) -> Result<Wanted, End> {
         requested_format(desc.format).ok_or(unsupported(API, DdrawCase::OtherPixelFormat))?
     };
     let plane = plane_for(desc.width, desc.height, format, video).ok_or(unsupported(API, DdrawCase::SurfaceZeroOrTooLarge))?;
-    Ok(Wanted::Offscreen { plane, video, d3d, texture })
+    Ok(Wanted::Offscreen { plane, memory, shape, d3d })
 }
 
 /// # 契約
@@ -1049,7 +1034,7 @@ pub(super) fn create_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, out
     }
     let bytes = read_in(ctx, API, desc, DESC_LEN)?;
     let parsed = SurfaceDesc::read(&bytes)?;
-    create_surface_inner(ctx, API, this, &parsed, out, &IDIRECTDRAWSURFACE7)
+    create_surface_inner(ctx, API, this, &parsed, out, (&IDIRECTDRAWSURFACE7, Faces::Seventh))
 }
 
 /// 作る面に求められた DDPIXELFORMAT の形式。32 ビットの RGB (α のマスクは 0 か上の 8 ビット)、16 ビットの 5-6-5、
@@ -1089,7 +1074,7 @@ fn plane_for(width: u32, height: u32, format: Format, video: bool) -> Option<Pla
 }
 
 /// 面を作る本体 — DirectDraw の新しさ (v1・v7) で共用。記述は読み終わった形で受け取り、
-/// 作る面の vtable を `vtable` で選ぶ。
+/// 作る面の vtable を `vtable`、ゲストに渡す版を `faces` で選ぶ。
 ///
 /// # 契約
 /// - 拒む: DirectDraw 本体でなければ `End`。場所が尽きれば `Limit`
@@ -1099,11 +1084,14 @@ fn plane_for(width: u32, height: u32, format: Format, video: bool) -> Option<Pla
 /// - 順序: メモリを確保してから面を作り、子に数え、主面を覚え、番地を書く
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &SurfaceDesc, u32, &crate::win::ole32::com::Interface) -> Result<Reply, End>)]
-pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, parsed: &SurfaceDesc, out: u32, vtable: &'static crate::win::ole32::com::Interface) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, &SurfaceDesc, u32, (&crate::win::ole32::com::Interface, Faces)) -> Result<Reply, End>)]
+pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, parsed: &SurfaceDesc, out: u32, (vtable, faces): (&'static crate::win::ole32::com::Interface, Faces)) -> Result<Reply, End> {
     let Device { level, primary, legacy: _, d3d: _, children: _, exclusive, mode: _ } = *device(ctx.dll(), api, this)?;
     match wanted(parsed)? {
-        Wanted::InvalidCaps => Ok(Reply::Return(DDERR_INVALIDCAPS)),
+        Wanted::InvalidCaps => {
+            write_out(ctx, api, out, &[0; 4])?;
+            Ok(Reply::Return(DDERR_INVALIDCAPS))
+        }
         Wanted::InvalidParams => Ok(Reply::Return(E_INVALIDARG_SURFACE)),
         Wanted::Chain { plane, backs, primary: chain_primary, video } => {
             if level.is_none() {
@@ -1120,7 +1108,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                 Some(plane) => plane,
                 None => screen()?,
             };
-            create_chain(ctx, this, ChainSpec { plane, backs, primary: chain_primary, video }, out)
+            create_chain(ctx, this, ChainSpec { plane, backs, primary: chain_primary, video, faces }, out)
         }
         wanted @ (Wanted::Primary | Wanted::Offscreen { .. } | Wanted::Zbuffer { .. }) => {
             let surface = match wanted {
@@ -1132,16 +1120,16 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                         return Ok(Reply::Return(DDERR_PRIMARYSURFACEALREADYEXISTS));
                     }
                     let plane = screen()?;
-                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: false, zbuf: None, owns_backing: true }
+                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Primary, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: false, zbuf: None, owns_backing: true, faces }
                 }
-                Wanted::Offscreen { plane, video, d3d, texture } => {
+                Wanted::Offscreen { plane, memory, shape, d3d } => {
                     // 実機: 協調レベルを決める前のオフスクリーン面も DDERR_NOCOOPERATIVELEVELSET (d3d7dev.golden の surface-nocoop)。
                     if level.is_none() {
                         return Ok(Reply::Return(DDERR_NOCOOPERATIVELEVELSET));
                     }
                     let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
                     let base = super::needs::allocate_pixels(ctx, reserved)?;
-                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, texture, zbuffer: false, zbuf: None, owns_backing: true }
+                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, memory, shape }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d, zbuffer: false, zbuf: None, owns_backing: true, faces }
                 }
                 Wanted::Zbuffer { plane, video } => {
                     if level.is_none() {
@@ -1149,7 +1137,7 @@ pub(super) fn create_surface_inner(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static s
                     }
                     let reserved = align_up(plane.bytes(), PAGE).ok_or(unsupported(api, DdrawCase::SurfaceZeroOrTooLarge))?;
                     let base = super::needs::allocate_pixels(ctx, reserved)?;
-                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, video }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, texture: false, zbuffer: true, zbuf: None, owns_backing: true }
+                    Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role: Role::Offscreen { pixels: base.get(), reserved, memory: Memory::of(video), shape: Shape::Plain }, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain: Chain::None, dc: None, d3d: false, zbuffer: true, zbuf: None, owns_backing: true, faces }
                 }
                 Wanted::Chain { .. } | Wanted::InvalidCaps | Wanted::InvalidParams => return Err(state("連鎖は先に捌いた")),
             };
@@ -1171,6 +1159,7 @@ struct ChainSpec {
     backs: u32,
     primary: bool,
     video: bool,
+    faces: Faces,
 }
 
 /// Flip の連鎖を作る: 先頭と `backs` 個の裏の面を輪につなぎ、それぞれ画素のメモリを持たせる。
@@ -1186,7 +1175,7 @@ struct ChainSpec {
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, ChainSpec, u32) -> Result<Reply, End>)]
 fn create_chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, spec: ChainSpec, out: u32) -> Result<Reply, End> {
     const API: &str = "IDirectDraw7::CreateSurface";
-    let ChainSpec { plane, backs, primary, video } = spec;
+    let ChainSpec { plane, backs, primary, video, faces } = spec;
     let count = backs.checked_add(1).ok_or(state("連鎖の面の数"))?;
     // 面を順に作る。画素は面ごとに確保する。
     let mut addrs = Vec::new();
@@ -1196,14 +1185,14 @@ fn create_chain(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, spec: ChainSpec, out: u
         let role = if primary {
             Role::PrimaryChain { pixels: base.get(), reserved }
         } else {
-            Role::Offscreen { pixels: base.get(), reserved, video }
+            Role::Offscreen { pixels: base.get(), reserved, memory: Memory::of(video), shape: Shape::Plain }
         };
         let chain = if position == 0 {
             Chain::Front { next: 0, backs }
         } else {
             Chain::Back { next: 0 }
         };
-        let surface = Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None, d3d: false, texture: false, zbuffer: false, zbuf: None, owns_backing: true };
+        let surface = Surface { device: this, uniqueness: 1, private_data: std::collections::BTreeMap::new(), role, plane, locks: Vec::new(), key: None, palette: None, clipper: None, chain, dc: None, d3d: false, zbuffer: false, zbuf: None, owns_backing: true, faces };
         let addr = new_object(ctx, &IDIRECTDRAWSURFACE7, Kind::Surface(surface))?;
         adopt(ctx, API, this)?;
         addrs.push(addr);
@@ -1251,7 +1240,7 @@ mod tests {
             }
             prop_assert!(matches!(wanted(&desc), Err(End::Unsupported(_))));
             let staged = SurfaceDesc { texture_stage: stage, ..offscreen(width, height) };
-            let Ok(Wanted::Offscreen { plane, video: false, d3d: false, texture: false }) = wanted(&staged) else { return Err(TestCaseError::fail("面にならない")) };
+            let Ok(Wanted::Offscreen { plane, memory: Memory::System, shape: Shape::Plain, d3d: false }) = wanted(&staged) else { return Err(TestCaseError::fail("面にならない")) };
             prop_assert_eq!((plane.width(), plane.height()), (width, height));
         }
     }

@@ -7,28 +7,30 @@
 use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, E_INVALIDARG, device, device_mut, lend, new_object, read_in, read_word, retain, write_out};
 use super::desc::{Layout, SurfaceDesc};
+use super::faces::Faces;
 use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
 use super::{Device, Kind};
 
 /// IDirectDraw4 の IID。
-const IID_V4: [u8; 16] = super::api::guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5]);
+const IID_V4: [u8; 16] = guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5]);
 /// IDirectDraw2 の IID。
-const IID_V2: [u8; 16] = super::api::guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
+const IID_V2: [u8; 16] = guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
 /// IDirectDrawSurface (v1) の IID。
-const IID_SURF1: [u8; 16] = super::api::guid(0x6C14_DB81, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_SURF1: [u8; 16] = guid(0x6C14_DB81, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::win::api::unsupported;
+use crate::win::ole32::com::guid;
 use crate::win::{Reply, state};
 
 /// v1 の DDSURFACEDESC の大きさ。
 const DESC1_LEN: u32 = 0x6c;
 
 /// IDirectDraw の IID。
-const IID_V1: [u8; 16] = super::api::guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_V1: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 /// IDirectDraw7 の IID。
-const IID_V7: [u8; 16] = super::api::guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
+const IID_V7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
 
 /// 古いインターフェイスのオブジェクトから本体の番地を引く。
 ///
@@ -228,7 +230,7 @@ pub(super) fn create_surface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, o
     let mut wide = small;
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
     let parsed = SurfaceDesc::read(&wide)?;
-    super::api::create_surface_inner(ctx, API, device_addr, &parsed, out, &IDIRECTDRAWSURFACE1)
+    super::api::create_surface_inner(ctx, API, device_addr, &parsed, out, (&IDIRECTDRAWSURFACE1, Faces::First))
 }
 
 /// v1 の面かどうか — オブジェクトの kind を確かめるだけで、面の中身は同じ。
@@ -438,6 +440,6 @@ pub(super) fn create_surface2(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, ou
     let mut wide = small;
     wide.resize(usize::try_from(super::desc::SurfaceDesc::LEN).map_err(|_| state("記述の大きさ"))?, 0);
     let parsed = SurfaceDesc::read(&wide)?;
-    // 実機: v2 経由で作った面は v7 型 — Lock が 0x6c・0x7c の両方を通す (ddver.golden)。
-    super::api::create_surface_inner(ctx, API, device, &parsed, out, &super::vtables::IDIRECTDRAWSURFACE7)
+    // 実機: v2 経由で作った面の Lock は 0x6c・0x7c の両方を通し (ddver.golden)、GetCaps は v1 の 4 バイトだけを書く (ddtexmem.golden の second)。
+    super::api::create_surface_inner(ctx, API, device, &parsed, out, (&super::vtables::IDIRECTDRAWSURFACE7, Faces::First))
 }

@@ -187,12 +187,12 @@ fn memory_line(api: &'static str, ttf: &Ttf, logical: &Font, cps: &[u32], extra:
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &Font, &[u32], i32) -> Result<Laid, End>)]
-fn system_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &Font, cps: &[u32], extra: i32) -> Result<Laid, End> {
+#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &Font, CodePage, &[u32], i32) -> Result<Laid, End>)]
+fn system_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &Font, code_page: CodePage, cps: &[u32], extra: i32) -> Result<Laid, End> {
     if extra != 0 {
         return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
     }
-    let line = system::line(&gdi.system, face, logical, cps).map_err(|error| system_error(api, error))?;
+    let line = system::line(&gdi.system, face, logical, code_page, cps).map_err(|error| system_error(api, error))?;
     let (ascent, height) = (i64::from(line.ascent), i64::from(line.height));
     let mut blended: BTreeMap<(i64, i64), Levels> = BTreeMap::new();
     let (mut pen, mut left, mut right) = (0i64, -1i64, 0i64);
@@ -223,12 +223,12 @@ fn system_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: 
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &Font, &[u32], i32) -> Result<Laid, End>)]
-fn bilevel_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &Font, cps: &[u32], extra: i32) -> Result<Laid, End> {
+#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &Font, CodePage, &[u32], i32) -> Result<Laid, End>)]
+fn bilevel_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &Font, code_page: CodePage, cps: &[u32], extra: i32) -> Result<Laid, End> {
     if extra != 0 {
         return Err(unsupported(api, Gdi32Case::UnmeasuredWideFont));
     }
-    let line = system::bilevel::line(&gdi.system, face, logical, cps).map_err(|error| system_error(api, error))?;
+    let line = system::bilevel::line(&gdi.system, face, logical, code_page, cps).map_err(|error| system_error(api, error))?;
     let (ascent, height) = (i64::from(line.ascent), i64::from(line.height));
     let mut set = BTreeSet::new();
     let mut pen = 0i64;
@@ -252,12 +252,12 @@ fn bilevel_text(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical:
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, u32, &[u16], i32, Depth) -> Result<Laid, End>)]
-fn laid_wide(gdi: &Gdi, api: &'static str, dc: u32, units: &[u16], extra: i32, depth: Depth) -> Result<Laid, End> {
+#[flux_rs::spec(fn(&Gdi, &str, CodePage, u32, &[u16], i32, Depth) -> Result<Laid, End>)]
+fn laid_wide(gdi: &Gdi, api: &'static str, code_page: CodePage, dc: u32, units: &[u16], extra: i32, depth: Depth) -> Result<Laid, End> {
     match (sysfont_of(gdi, dc), depth) {
         (Some((face, logical)), Depth::Indexed8) => {
             let cps: Vec<u32> = units.iter().copied().map(u32::from).collect();
-            bilevel_text(gdi, api, face, logical, &cps, extra)
+            bilevel_text(gdi, api, face, logical, code_page, &cps, extra)
         }
         (None, _) | (Some(_), Depth::Indexed1 | Depth::Indexed4 | Depth::Rgb555 | Depth::Rgb565 | Depth::Rgb24 | Depth::Rgb32) => Err(unsupported(api, Gdi32Case::UnmeasuredWideFont)),
     }
@@ -272,8 +272,8 @@ fn laid_wide(gdi: &Gdi, api: &'static str, dc: u32, units: &[u16], extra: i32, d
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, u32, &[u8], i32, &Opts) -> Result<Laid, End>)]
-fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8], extra: i32, opts: &Opts) -> Result<Laid, End> {
+#[flux_rs::spec(fn(&Gdi, &str, CodePage, u32, &[u8], i32, &Opts) -> Result<Laid, End>)]
+fn laid(gdi: &Gdi, api: &'static str, code_page: CodePage, dc: u32, text: &[u8], extra: i32, opts: &Opts) -> Result<Laid, End> {
     let ascii = || cps_of(text).ok_or(unsupported(api, Gdi32Case::NonAsciiChar));
     if let Some((ttf, logical)) = memfont_of(gdi, dc) {
         return memory_line(api, ttf, logical, &ascii()?, i64::from(extra), opts.dx.as_deref());
@@ -285,7 +285,7 @@ fn laid(gdi: &Gdi, api: &'static str, dc: u32, text: &[u8], extra: i32, opts: &O
     } else {
         ascii()?
     };
-    system_text(gdi, api, face, logical, &cps, extra)
+    system_text(gdi, api, face, logical, code_page, &cps, extra)
 }
 
 /// 三色の濃さで混ぜた画素の値。
@@ -326,10 +326,11 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         let (dx1, dy1) = state.device(1, 1);
         (state.attributes, dx0, dy0, dx1, dy1)
     };
+    let code_page = ctx.core().code_page;
     let target = draw_target(ctx, api, dc_handle)?;
     let Laid { width, height, ascent, back, marks } = match text {
-        Text::Ansi(bytes) => laid(ctx.dll(), api, dc_handle, bytes, attributes.extra, opts)?,
-        Text::Wide(units) => laid_wide(ctx.dll(), api, dc_handle, units, attributes.extra, target.pixels.layout().depth())?,
+        Text::Ansi(bytes) => laid(ctx.dll(), api, code_page, dc_handle, bytes, attributes.extra, opts)?,
+        Text::Wide(units) => laid_wide(ctx.dll(), api, code_page, dc_handle, units, attributes.extra, target.pixels.layout().depth())?,
     };
     let align = attributes.align;
 
@@ -420,7 +421,8 @@ fn drawn_bytes(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, text: u32
     if len == 0 {
         return Ok(Vec::new());
     }
-    abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), usize::try_from(len).unwrap_or_default()).or_unsupported(api, Gdi32Case::UnreadableString)
+    let len = usize::try_from(len).map_err(|_| unsupported(api, Gdi32Case::TooWide))?;
+    abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), len).or_unsupported(api, Gdi32Case::UnreadableString)
 }
 
 /// TextOutA が長さで決める道。
@@ -460,8 +462,8 @@ pub(crate) const fn text_length(len: u32, stock_memory_dc: bool) -> TextLength {
 ///
 /// # 契約
 /// - 前: 長さが正なら `text` に長さの分だけゲストのメモリがある
-/// - 拒む: 上記の長さ 0 のほかは、メモリのフォントでも機械のフォントでもないフォント、[`laid`] の拒む文字と形、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
-/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE。成功で最後のエラーは、機械のフォントの空でない文字列なら 0、他は変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows)
+/// - 拒む: 埋め込みビットマップの大きさの機械のフォントは [`super::strike_draw::text_out`] の拒むもの。他は上記の長さ 0 のほかは、メモリのフォントでも機械のフォントでもないフォント、[`laid`] の拒む文字と形、負の長さ、読めない文字列、拡大のある装置、走査変換できないグリフなら `End`
+/// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。上記の長さ 0 は何も変えず TRUE。それ以外の対応範囲は文字列を描いて TRUE (埋め込みビットマップの大きさの機械のフォントは像の点を置く)。成功で最後のエラーは、機械のフォントの空でない文字列なら 0、他は変えない @test(sake::guests gdidraw::the_default_host_matches_windows) @test(sake::guests gditextzero::the_default_host_matches_windows) @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests textsys::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。描きかけで止まることがある
 ///
@@ -486,7 +488,11 @@ fn text_out_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, text, len): (u32, u32, u32,
     let bytes = drawn_bytes(ctx, API, dc, text, len)?;
     let system = sysfont_of(ctx.dll(), dc).is_some();
     let empty = bytes.is_empty();
-    draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &Text::Ansi(bytes), &Opts { plain: true, opaque: None, clip: None, dx: None })?;
+    if super::strike_draw::strike_font(ctx.dll(), dc).is_some() {
+        super::strike_draw::text_out(ctx, API, dc, (x.cast_signed(), y.cast_signed()), &bytes)?;
+    } else {
+        draw_text(ctx, API, dc, (i64::from(x.cast_signed()), i64::from(y.cast_signed())), &Text::Ansi(bytes), &Opts { plain: true, opaque: None, clip: None, dx: None })?;
+    }
     // 機械のフォントで文字を描くと最後のエラーが 0 になる (guest/textsys.golden。空の文字列では変わらない)。
     if system && !empty {
         ctx.set_last_error(WinError::SUCCESS)?;

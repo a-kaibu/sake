@@ -1,0 +1,383 @@
+classcursor: start
+top=0x00000001
+bare=0x00000001
+beam=0x00000001
+child=0x00000001
+hit=0x00000000
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000000
+top result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000000
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000000
+bare result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000000
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000000
+beam result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000001
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000000
+top result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000001
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000000
+bare result=0x00000000 error=0x000004d2
+  cursor=0x00007f02
+hit=0x00000001
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000000
+beam result=0x00000000 error=0x000004d2
+  cursor=0x00007f01
+hit=0x00000002
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000000
+top result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000002
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000000
+bare result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000002
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000000
+beam result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000003
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000000
+top result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000003
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000000
+bare result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000003
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000000
+beam result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000005
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000000
+top result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000005
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000000
+bare result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000005
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000000
+beam result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000007
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000000
+top result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000007
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000000
+bare result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000007
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000000
+beam result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000008
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000000
+top result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000008
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000000
+bare result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000008
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000000
+beam result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000009
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000000
+top result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000009
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000000
+bare result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000009
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000000
+beam result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x0000000a
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000001
+top result=0x00000001 error=0x000004d2
+  cursor=0x00007f84
+hit=0x0000000a
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000001
+bare result=0x00000001 error=0x000004d2
+  cursor=0x00007f84
+hit=0x0000000a
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000001
+beam result=0x00000001 error=0x000004d2
+  cursor=0x00007f84
+hit=0x0000000b
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000001
+top result=0x00000001 error=0x000004d2
+  cursor=0x00007f84
+hit=0x0000000b
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000001
+bare result=0x00000001 error=0x000004d2
+  cursor=0x00007f84
+hit=0x0000000b
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000001
+beam result=0x00000001 error=0x000004d2
+  cursor=0x00007f84
+hit=0x0000000c
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000001
+top result=0x00000001 error=0x000004d2
+  cursor=0x00007f85
+hit=0x0000000c
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000001
+bare result=0x00000001 error=0x000004d2
+  cursor=0x00007f85
+hit=0x0000000c
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000001
+beam result=0x00000001 error=0x000004d2
+  cursor=0x00007f85
+hit=0x0000000d
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000001
+top result=0x00000001 error=0x000004d2
+  cursor=0x00007f82
+hit=0x0000000d
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000001
+bare result=0x00000001 error=0x000004d2
+  cursor=0x00007f82
+hit=0x0000000d
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000001
+beam result=0x00000001 error=0x000004d2
+  cursor=0x00007f82
+hit=0x0000000e
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000001
+top result=0x00000001 error=0x000004d2
+  cursor=0x00007f83
+hit=0x0000000e
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000001
+bare result=0x00000001 error=0x000004d2
+  cursor=0x00007f83
+hit=0x0000000e
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000001
+beam result=0x00000001 error=0x000004d2
+  cursor=0x00007f83
+hit=0x0000000f
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000001
+top result=0x00000001 error=0x000004d2
+  cursor=0x00007f85
+hit=0x0000000f
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000001
+bare result=0x00000001 error=0x000004d2
+  cursor=0x00007f85
+hit=0x0000000f
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000001
+beam result=0x00000001 error=0x000004d2
+  cursor=0x00007f85
+hit=0x00000010
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000001
+top result=0x00000001 error=0x000004d2
+  cursor=0x00007f83
+hit=0x00000010
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000001
+bare result=0x00000001 error=0x000004d2
+  cursor=0x00007f83
+hit=0x00000010
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000001
+beam result=0x00000001 error=0x000004d2
+  cursor=0x00007f83
+hit=0x00000011
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000001
+top result=0x00000001 error=0x000004d2
+  cursor=0x00007f82
+hit=0x00000011
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000001
+bare result=0x00000001 error=0x000004d2
+  cursor=0x00007f82
+hit=0x00000011
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000001
+beam result=0x00000001 error=0x000004d2
+  cursor=0x00007f82
+hit=0x00000012
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000000
+top result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000012
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000000
+bare result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000012
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000000
+beam result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000014
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000000
+top result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000014
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000000
+bare result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000014
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000000
+beam result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x0000ffff
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000000
+top result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x0000ffff
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000000
+bare result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x0000ffff
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000000
+beam result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x0000fffe
+top.call
+  proc=top msg=0x00000020 error=0x000004d2 window=top
+  ret=top msg=0x00000020 result=0x00000000
+top result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x0000fffe
+bare.call
+  proc=bare msg=0x00000020 error=0x000004d2 window=bare
+  ret=bare msg=0x00000020 result=0x00000000
+bare result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x0000fffe
+beam.call
+  proc=beam msg=0x00000020 error=0x000004d2 window=beam
+  ret=beam msg=0x00000020 result=0x00000000
+beam result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000001
+child.call
+  proc=child msg=0x00000020 error=0x000004d2 window=child
+    proc=bare msg=0x00000020 error=0x000004d2 window=child
+    ret=bare msg=0x00000020 result=0x00000000
+  ret=child msg=0x00000020 result=0x00000000
+child result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+hit=0x00000002
+child.call
+  proc=child msg=0x00000020 error=0x000004d2 window=child
+    proc=bare msg=0x00000020 error=0x000004d2 window=child
+    ret=bare msg=0x00000020 result=0x00000000
+  ret=child msg=0x00000020 result=0x00000000
+child result=0x00000000 error=0x000004d2
+  cursor=0x00007f00
+destroy.top=0x00000001 destroy.beam=0x00000001 destroy.bare=0x00000001
+classcursor: end

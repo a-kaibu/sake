@@ -1,14 +1,19 @@
 //! システムのフォント (msgothic.ttc) の面の選び方と寸法。
 
-use super::{SystemFace, find, load};
+use super::{FontFile, SystemFace, find, load};
 use crate::run::{CodePage, MachineFont};
 use crate::win::gdi32::Gdi;
 
-/// msgothic.ttc を機械のフォントにした Gdi。
-fn gdi() -> Gdi {
+/// 機械のフォント msgothic.ttc の面。
+pub(in crate::win::gdi32::text) fn msgothic() -> Vec<FontFile> {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let machine: Vec<MachineFont<'_>> = fonts.iter().map(|(name, bytes)| MachineFont { name, bytes }).collect();
-    Gdi { system: load(&machine).unwrap(), ..Gdi::default() }
+    load(&machine).unwrap()
+}
+
+/// msgothic.ttc を機械のフォントにした Gdi。
+fn gdi() -> Gdi {
+    Gdi { system: msgothic(), ..Gdi::default() }
 }
 
 #[test]
@@ -31,7 +36,48 @@ fn the_pgothic_dialog_font_has_measured_base_units() {
     let mut gdi = gdi();
     let font = gdi.dialog_font(-12, 400, b"MS PGothic", CodePage::Western).unwrap();
     // 52 の英字の送り幅 (hmtx を 12 画素にした値) の和 338 と em の画素の数 12 (Windows 実機 guest/sysfont.golden の pn12.letters)。
-    assert_eq!(gdi.base_units(font), Ok((7, 12)));
+    assert_eq!(gdi.base_units(font, CodePage::Western), Ok((7, 12)));
     let missing = gdi.dialog_font(-12, 400, b"No Such Face", CodePage::Western).unwrap();
-    assert_eq!(gdi.base_units(missing), Err(crate::win::gdi32::text::font::BaseUnitsError::Unbound));
+    assert_eq!(gdi.base_units(missing, CodePage::Western), Err(crate::win::gdi32::text::font::BaseUnitsError::Unbound));
+}
+
+#[test]
+fn the_linked_middle_dot_is_refused() {
+    let gdi = gdi();
+    let own = |face, code| super::draws_own_glyph(super::face_of(&gdi.system, SystemFace { file: 0, face }).unwrap(), code);
+    // 等幅の MS Gothic (面 0) の半角の中点だけ。隣の字と、幅の変わる MS PGothic (面 2) は自分のグリフを描く。
+    assert!(!own(0, 0xFF65));
+    assert!(own(0, 0xFF64) && own(0, 0xFF66) && own(0, 0x30FB));
+    assert!(own(2, 0xFF65));
+}
+
+#[test]
+fn the_full_width_letters_depend_on_the_code_page() {
+    let doubles = |code, code_page| super::doubles(code, super::double_byte(code), code_page);
+    // 位・節の記号・ギリシャ文字・キリル文字・ローマ数字・罫線・全角の空白は、日本語版だけで半角の 2 倍 (guest/glyphadvance.golden)。
+    for code in [0xA7, 0x3B1, 0x451, 0x2160, 0x2312, 0x2500, 0x254B, 0x3000] {
+        assert_eq!(doubles(code, CodePage::Japanese), Some(true), "{code:x}");
+        assert_eq!(doubles(code, CodePage::Western), Some(false), "{code:x}");
+    }
+    for code in [0x2010, 0x212B, 0x2460, 0x2473, 0x25A0, 0x266F, 0x3001, 0x3042, 0x4E00, 0xFFE5] {
+        assert_eq!(doubles(code, CodePage::Japanese), Some(true), "{code:x}");
+        assert_eq!(doubles(code, CodePage::Western), Some(true), "{code:x}");
+    }
+    // CP932 に無い字と UTF-16 の一つの単位に収まらない字は測っていない。1 バイトの字は 2 倍にならない。
+    for code in [0xAC00, 0x1_F600] {
+        assert_eq!(doubles(code, CodePage::Japanese), None);
+        assert_eq!(doubles(code, CodePage::Western), None);
+    }
+    assert_eq!(doubles(0x41, CodePage::Japanese), Some(false));
+}
+
+#[test]
+fn the_binary_search_finds_what_a_scan_finds() {
+    let gdi = gdi();
+    for face in &gdi.system[0].faces {
+        for code in (0..0x1_0100).step_by(7).chain([0x20, 0x41, 0x3042, 0x6F22, 0xFFEE, u32::MAX]) {
+            let scanned = face.cmap.iter().find(|(have, _)| *have == code).map(|(_, glyph)| *glyph);
+            assert_eq!(super::glyph_of(face, code), scanned, "{code:#x}");
+        }
+    }
 }

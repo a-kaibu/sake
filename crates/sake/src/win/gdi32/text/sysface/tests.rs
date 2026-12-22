@@ -1,6 +1,7 @@
 //! 機械のフォント (msgothic.ttc) の面の読み出しを、別の読み手 (fontTools 4.69) で読んだ値と比べる。
 
-use super::{CharRange, FontFile, Panose, ScanControl};
+use super::{CharRange, FontFile, OutlineUnits, Panose, ScanControl};
+use crate::win::gdi32::text::bytecode::Ppem;
 use crate::win::gdi32::text::cleartype::Dropout;
 
 /// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
@@ -58,6 +59,39 @@ fn the_pgothic_advances_follow_hmtx() {
     assert_eq!(gothic_letters, 6656);
 }
 
+/// GetOutlineTextMetricsA の寸法の欄 (三つの面で同じ、PANOSE の等幅の印だけ違う) と、日本語の名前。
+#[test]
+fn the_pgothic_outline_units_are_read() {
+    let file = gothic();
+    let units_of = |panose: [u8; 10]| OutlineUnits {
+        panose,
+        embedding: 8,
+        selection: 0x40,
+        slope: [1, 0],
+        italic_angle: 0,
+        typo: [220, -36, 0],
+        bounds: [-250, -35, 255, 220],
+        mac: [220, -36, 0],
+        lowest_ppem: 25,
+        subscript: [128, 128, 0, 92],
+        superscript: [128, 128, 0, 220],
+        strikeout: [13, 66],
+        underline: [-17, 19],
+    };
+    assert_eq!(file.faces[0].outline, units_of([2, 11, 6, 9, 7, 2, 5, 8, 2, 4]));
+    assert_eq!(file.faces[1].outline, units_of([2, 11, 6, 0, 7, 2, 5, 8, 2, 4]));
+    assert_eq!(file.faces[2].outline, units_of([2, 11, 6, 0, 7, 2, 5, 8, 2, 4]));
+    let japanese: Vec<(u16, Vec<u16>)> = file.faces[2].spellings.iter().filter(|spelling| spelling.language == 0x411).map(|spelling| (spelling.id, spelling.units.clone())).collect();
+    assert_eq!(japanese, [(1, units("ＭＳ Ｐゴシック")), (2, units("標準")), (3, units("Microsoft:ＭＳ Ｐゴシック")), (4, units("ＭＳ Ｐゴシック"))]);
+}
+
+#[test]
+fn the_faces_share_one_copy_of_the_strikes() {
+    let file = gothic();
+    assert_eq!(file.strikes.len(), 1);
+    assert_eq!(file.faces.iter().map(|face| face.bitmaps).collect::<Vec<_>>(), [Some(0); 3]);
+}
+
 #[test]
 fn the_outlines_keep_their_control_points() {
     let file = gothic();
@@ -86,6 +120,11 @@ fn the_scan_control_comes_from_the_prep_program() {
     for face in &gothic().faces {
         assert_eq!(face.scan_control, Some(ScanControl { filled: 64, stubs: 17 }));
         assert_eq!([17, 18, 64, 65].map(|ppem| face.dropout(ppem)), [None, Some(Dropout::WithoutStubs), Some(Dropout::WithoutStubs), Some(Dropout::Off)]);
+    }
+    // 命令を実行した大きさごとの補い方とも同じ。
+    let file = gothic();
+    for (face, ppem) in file.faces.iter().flat_map(|face| (18..=255).map(move |ppem| (face, ppem))) {
+        assert_eq!(file.hinted(face, 1, Ppem { wide: ppem, tall: ppem }).map(|glyph| glyph.dropout), face.dropout(ppem), "{ppem}");
     }
     let program = ScanControl { filled: 0x1234, stubs: 0x56 }.program();
     assert_eq!(ScanControl::read(&program), Some(ScanControl { filled: 0x1234, stubs: 0x56 }));

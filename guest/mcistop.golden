@@ -1,0 +1,70 @@
+mcistop: start
+clip=0x00011000
+windows=0x00000001
+open=0x00000000 error=0x0000007e
+open.device=0x00000001
+mode.open=0x00000000 error=0x00000000
+mode.open.value=0x0000020d
+window=0x00000000 error=0x00000000
+stop.idle=0x00000000 error=0x00000000
+play=0x00000000 error=0x00000000
+mode.play=0x00000000 error=0x00000000
+mode.play.value=0x0000020e
+play.drain
+stop.mid=0x00000000 error=0x00000000
+mode.stop=0x00000000 error=0x00000000
+mode.stop.value=0x0000020d
+stop.mid.drain
+  notify to=child wparam=0x00000004 device=0x00000001 default=0x00000000
+stop.again=0x00000000 error=0x00000000
+resume=0x00000000 error=0x00000000
+resume.drain
+restart=0x00000000 error=0x00000000
+restart.drain
+  notify to=child wparam=0x00000004 device=0x00000001 default=0x00000000
+silent=0x00000000 error=0x00000000
+silent.drain
+  notify to=child wparam=0x00000004 device=0x00000001 default=0x00000000
+rewind=0x00000000 error=0x00000000
+rewind.drain
+stop.notify=0x00000000 error=0x00000000
+stop.notify.drain
+  notify to=child wparam=0x00000004 device=0x00000001 default=0x00000000
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+last=0x00000000 error=0x00000000
+last.drain
+close.mid=0x00000000 error=0x00000000
+close.mid.drain
+  notify to=child wparam=0x00000004 device=0x00000001 default=0x00000000
+closed.stop=0x00000112 error=0x000004d2
+closed.close=0x00000101 error=0x000004d2
+zero.stop=0x00000101 error=0x000004d2
+first=0x00000000 error=0x00000000
+first.device=0x00000001
+second=0x00000109 error=0x000004d2
+second.device=0x00000000
+first.close=0x00000000 error=0x00000000
+third=0x00000000 error=0x00000000
+third.device=0x00000001
+third.close=0x00000000 error=0x00000000
+second.close=0x00000101 error=0x000004d2
+full=0x00000000 error=0x00000000
+full.device=0x00000001
+full.window=0x00000000 error=0x00000000
+full.play=0x00000000 error=0x00000000
+full.play.drain
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+mode.end=0x00000000 error=0x00000000
+mode.end.value=0x0000020d
+full.end.drain
+full.again=0x00000000 error=0x00000000
+full.again.drain
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+full.back=0x00000000 error=0x00000000
+full.back.drain
+  notify to=child wparam=0x00000001 device=0x00000001 default=0x00000000
+full.stop=0x00000000 error=0x00000000
+full.stop.drain
+full.close=0x00000000 error=0x00000000
+full.close.drain
+mcistop: end

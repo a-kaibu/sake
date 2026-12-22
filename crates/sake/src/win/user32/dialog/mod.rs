@@ -19,6 +19,8 @@
 
 pub mod template;
 pub(super) mod items;
+pub(super) mod message;
+pub(super) mod own_class;
 pub(super) mod owner;
 #[cfg(test)]
 mod tests;
@@ -231,7 +233,7 @@ fn put_word(extra: &mut [u8], offset: usize, value: u32) {
 fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
     match user.windows.get(&hwnd).map(|window| &window.role) {
         Some(Role::Dialog(modal)) => Some(modal),
-        Some(Role::Guest | Role::Control(_)) | None => None,
+        Some(Role::Guest | Role::Control(_) | Role::Screen) | None => None,
     }
 }
 
@@ -245,7 +247,7 @@ fn modal(user: &User, hwnd: Hwnd) -> Option<&Modal> {
 fn modal_mut(user: &mut User, hwnd: Hwnd) -> Result<&mut Modal, End> {
     match user.windows.get_mut(&hwnd).map(|window| &mut window.role) {
         Some(Role::Dialog(modal)) => Ok(modal),
-        Some(Role::Guest | Role::Control(_)) | None => Err(state("ダイアログが無い")),
+        Some(Role::Guest | Role::Control(_) | Role::Screen) | None => Err(state("ダイアログが無い")),
     }
 }
 
@@ -326,7 +328,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
     let thread = ctx.at().thread;
     let hwnd = ctx.dll_mut().take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
     if let Some(class) = ctx.dll_mut().local.classes.get_mut(&atom) {
-        class.windows = class.windows.saturating_add(1);
+        class.windows = class.windows.created();
     }
     let window = Window {
         atom,
@@ -345,10 +347,12 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         update: crate::win::gdi32::surface::Region::default(),
         erase: false,
         unerased: false,
-        surface: Vec::new(),
-        drawn: false,
+        canvas: crate::win::user32::canvas::Canvas::default(),
+        drawn: crate::win::user32::canvas::Drawn::default(),
         size_pending: false,
+        unframed: false,
         caption_icons_asked: false,
+        deactivations: 0,
         shutdown_reason: false,
         props: Vec::new(),
         menu: None,
@@ -507,7 +511,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
 ///
 /// # 契約
 /// - 拒む: 測っていない項目 ([`control::plan`] の拒むもの、追加のバイト、番号の文字) なら `End`
-/// - 後: 項目の順に子を作り (コンボボックスは中の Edit も)、既定の押しボタンの番号を覚える @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 後: 項目の順に子を作り (コンボボックスは中の Edit も)、既定の押しボタンの番号を覚え、項目の済ませる一度だけの準備を済ませる @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の子を作った後で止まる
 fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template) -> Result<(), End> {
@@ -530,7 +534,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let (cx, cy) = control::created_size(&plan.kind, cx, cy);
         let (cy, kind) = match plan.kind {
             Kind::ComboBox { items, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { items, dropped: cy }),
-            other @ (Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
+            other @ (Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
         };
         let left = origin.0.saturating_add(x);
         let top = origin.1.saturating_add(y);
@@ -541,13 +545,13 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             modal_mut(ctx.dll_mut(), hwnd)?.def_id = item.id;
         }
         let created_error = kind.created_error();
-        let prepares = kind.prepares();
+        let prepares = kind.prepares(item.style);
         let combo = matches!(kind, Kind::ComboBox { .. });
         let control_font = if kind.takes_font() { font } else { 0 };
         let (own_text, edit_text) = if combo { (Vec::new(), text) } else { (text, Vec::new()) };
         let shape = Shape {
             class: plan.class, style: plan.style, ex_style, window, client, text: own_text,
-            family: Family::Child { parent: hwnd, id: item.id }, role: Role::Control(Control { kind, font: control_font }),
+            family: Family::Child { parent: hwnd, id: item.id }, role: Role::Control(Control::new(kind, control_font)),
         };
         let child = insert(ctx, instance, shape)?;
         if combo {
@@ -561,7 +565,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
             let shape = Shape {
                 class: SystemClass::Edit, style: control::combo_edit_style(plan.style), ex_style: 0, window: edit, client: edit, text: edit_text,
                 family: Family::Child { parent: child, id: control::COMBO_EDIT_ID },
-                role: Role::Control(Control { kind: Kind::Edit { multiline: false, in_combo: true }, font }),
+                role: Role::Control(Control::new(Kind::Edit { multiline: false, in_combo: true }, font)),
             };
             insert(ctx, instance, shape)?;
         }
@@ -655,8 +659,8 @@ fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)) -> Result
 }
 
 /// # 契約
-/// - 拒む: ダイアログでないウィンドウなら `End`
-/// - 後: DWLP_MSGRESULT を 0 にし、DWLP_DLGPROC の手続きがあれば呼んで [`def_dlg_returned`] へ続ける。無ければ既定の処理 @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: ダイアログの欄の無いウィンドウなら `End`
+/// - 後: ゲストのクラスのウィンドウは [`own_class::default`]。ダイアログは DWLP_MSGRESULT を 0 にし、DWLP_DLGPROC の手続きがあれば呼んで [`def_dlg_returned`] へ続ける。無ければ既定の処理 @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既定の処理の失敗
 ///
@@ -665,7 +669,7 @@ fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)) -> Result
 fn def_dlg_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let handle = Hwnd(hwnd);
     if modal(ctx.dll(), handle).is_none() {
-        return Err(unsupported("DefDlgProcA", User32Case::DefDlgNonDialog));
+        return own_class::default(ctx, handle, message, wparam, lparam);
     }
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ダイアログが無い"))?;
     put_word(&mut window.extra, DWLP_MSGRESULT, 0);
@@ -728,7 +732,7 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
     const API: &str = "DefDlgProcA";
     let modal = modal(ctx.dll(), hwnd).ok_or(state("ダイアログの状態が無い"))?;
     match message {
-        control::WM_SETFONT | WM_INITDIALOG | super::richedit::WM_PARENTNOTIFY => Ok(Reply::Return(0)),
+        control::WM_SETFONT | WM_INITDIALOG | super::child::WM_PARENTNOTIFY => Ok(Reply::Return(0)),
         control::WM_GETFONT => Ok(Reply::Return(modal.font)),
         DM_GETDEFID => match modal.def_id {
             0 => Err(unsupported(API, User32Case::GetDefIdWithoutDefault)),

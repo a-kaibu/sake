@@ -18,6 +18,7 @@
 - 協調レベルは窓 NULL と 1-4 の外が E_INVALIDARG。1-4 は据え直せる。GetCaps は size 0x60・flags 0xf1f・100 から 200000
 - CreateSoundBuffer: 一次は PRIMARY のみ・bytes 0・形式 NULL。二次は PCM 形式と 0 でない大きさが要る。制御フラグは通り、協調レベルを据えなくても作れる
 - 二次バッファの Lock は終端を跨ぐと二つに分ける。offset が長さ以上・要求が長さを超える・長さ 0 は E_INVALIDARG。データはゲストのメモリに置き、ページ単位に揃えて確保する (揃えないと Misaligned)
+- Lock は出力先を先に確かめる: 一つめの番地が NULL なら何も書かず、一つめの長さが NULL なら一つめの番地だけに 0 を書いて E_INVALIDARG。二つめは両方あるか両方 NULL (一つめの部分だけを書いて DS_OK)、片方だけなら E_INVALIDARG。範囲の誤りでも、NULL でない出力先には 0 を書く。止まったバッファの DSBLOCK_FROMWRITECURSOR・ENTIREBUFFER・4 は E_INVALIDARG (guest/dslock.golden、体験版 e155)
 - 音量は 0 から -10000、パンは ±10000、周波数は 100 から 200000。周波数 0 は元の rate に戻す
 - 再生位置は時計に錨を下ろして進める。Stop は位置を 0 に戻さない。status は再生 1・ループ 4
 - DirectSoundEnumerateA は既定 (GUID NULL・cp932 の説明・module は空) と NVIDIA/Steam の endpoint を順に呼び返す。FALSE でも最後でも DS_OK。説明は cp932 の生バイト。装置の数・名前・GUID は機械と言語で変わる (CI のランナーは 2 個で英語) ので、ゲストは最初の一次の装置 (GUID NULL・説明は空でない・module は空) と数が 1 以上であることだけを書く
@@ -51,3 +52,13 @@
 - DSBUFFERDESC は 0x14 と 0x24 のどちらも受ける。0x24 で guid3DAlgorithm が 0 でないのに DSBCAPS_CTRL3D が無いと、一次・二次とも E_INVALIDARG で出力先は 0。
 - 一次バッファの作ったときの形式は 22050 Hz・2 チャンネル・8 ビット (avg 0xac44、align 2)。SetFormat の後は据えた形式。GetCaps は flags 9 (PRIMARY|LOCSOFTWARE)、大きさは形式に依らず 0x8000。
 - 二次バッファ (0x14 でも 0x24 でも) は IID_IDirectSoundBuffer8 を同じポインタで返す。
+
+## 一次バッファと協調レベル (guest/dsprimary.golden、808、2026-12-21、体験版 a3fd)
+
+- SetFormat は、協調レベルを据えていないか 1 なら DSERR_PRIOLEVELNEEDED (0x88780046)、2 と 3 なら DS_OK。
+- Lock は 0 から 3 のどのレベルでも、大きさが範囲の外でも 0 でも DSERR_PRIOLEVELNEEDED で、四つの出力は 0。
+- Play はループしないと E_INVALIDARG、ループすれば DS_OK で GetStatus は 5。Restore と Stop は DS_OK。
+
+## 序数 (guest/dsoundord.golden、808、2026-12-21、体験版 113f)
+
+- 序数 1 は DirectSoundCreate、2 は DirectSoundEnumerateA、11 は DirectSoundCreate8。

@@ -16,8 +16,8 @@ use kome::Resource;
 
 use super::api::{BI_BITFIELDS, DIB_RGB_COLORS, HEADER_LEN, header_word};
 use super::palette::DEFAULT_ENTRIES;
-use super::surface::Rgb;
-use super::{Bitmap, Device, Format, Hgdi, Object, Surface};
+use super::surface::{Depth, Layout, Quad, Rgb};
+use super::{Bitmap, Device, Format, Hgdi, Object, Spare, Surface};
 use crate::end::End;
 use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::error::WinError;
@@ -119,7 +119,7 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (width, height, planes, bits, data)
         return Err(unsupported(API, Gdi32Case::TooManyPixels));
     }
     let pixels = vec![BLACK; crate::guest::host_len(count)];
-    let mut device = Device { width, height, format: Format::Mono, pixels, spare: None };
+    let mut device = Device { width, height, format: Format::Mono, pixels, spare: Spare::Zero };
     if data != 0 {
         let total = mono_stride(width).saturating_mul(height);
         let mut bytes = Vec::new();
@@ -157,7 +157,7 @@ fn create_compatible_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, (dc, cx, cy): (u32, u32,
         return Err(unsupported(API, Gdi32Case::TooManyPixels));
     }
     let pixels = vec![BLACK; crate::guest::host_len(count)];
-    insert_device(ctx, Device { width: cx, height: cy, format, pixels, spare: None })
+    insert_device(ctx, Device { width: cx, height: cy, format, pixels, spare: Spare::Zero })
 }
 
 /// SetPixel の色 `value` を、形式 `format` の装置のビットマップの画素の色にする。
@@ -215,7 +215,7 @@ const MONO_CHECKER_DARK: u8 = 0x7F;
 const MONO_CHECKER_LIGHT: u8 = 0x80;
 
 /// # 契約
-/// - 拒む: DC でない、画素を読むときに DIB セクション以外か dibits::copy が拒む形、照会時に画面形式の装置のビットマップ以外・0 以外の始めの行・DIB_PAL_COLORS・不正な BITMAPINFO なら End
+/// - 拒む: DC でない、画素を読むときに既定のビットマップか [`readable`] か dibits::copy が拒む形、照会時に画面形式の装置のビットマップ以外・0 以外の始めの行・DIB_PAL_COLORS・不正な BITMAPINFO なら End
 /// - 後: 画素を読むときは指定の形式へ走査線を写し、行数を返す。照会時はビット数が 0 なら見出し (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS なら見出しに続く赤・緑・青のマスクを書く。最後のエラーは変えず、求めた行の数をビットマップの高さまでに切って返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 見出しを読むために借りる。書く途中で止まる
@@ -231,12 +231,18 @@ fn get_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
         return Err(unsupported(API, Gdi32Case::NotDc));
     }
     if bits != 0 {
-        // 画素の転送: DIB セクションからの読み出し (実機で測った規則)。
+        // 画素の転送: DIB セクションと装置のビットマップからの読み出し (実機で測った規則)。
         let (gdi, core, env) = ctx.parts();
-        let Some(Bitmap::Dib(dib)) = gdi.bitmap(Hgdi(bitmap)) else {
-            return Err(unsupported(API, Gdi32Case::ReadPixelsNotDibSection));
+        let args = [start, lines, bits, info, usage];
+        return match gdi.bitmap(Hgdi(bitmap)) {
+            Some(Bitmap::Dib(dib)) => dibits::copy(core.process, env, &dib.into(), dibits::Direction::Read, args),
+            Some(Bitmap::Device(device)) => {
+                let wanted = abi::read_vec(core.process, env, Va::new(info), HEADER_LEN).or_unsupported(API, Gdi32Case::UnreadableBitmapInfo)?;
+                let image = readable(device, header_word(&wanted, 12) >> 16).map_err(|case| unsupported(API, case))?;
+                dibits::copy(core.process, env, &image, dibits::Direction::Read, args)
+            }
+            Some(Bitmap::Default) | None => Err(unsupported(API, Gdi32Case::ReadPixelsNotDibSection)),
         };
-        return dibits::copy(core.process, env, dib, dibits::Direction::Read, [start, lines, bits, info, usage]);
     }
     let Some(Bitmap::Device(Device { width, height, format: Format::Screen, .. })) = ctx.dll().bitmap(Hgdi(bitmap)) else {
         return Err(unsupported(API, Gdi32Case::OtherDeviceBitmap));
@@ -266,6 +272,58 @@ fn get_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
     Ok(Reply::Return(lines.min(height)))
 }
 
+/// 白黒の装置のビットマップと既定のビットマップの色表 (ビット 0 は黒、1 は白)。
+pub(super) const MONO_TABLE: [Quad; 2] = [Quad { blue: 0, green: 0, red: 0, reserved: 0 }, Quad { blue: 0xFF, green: 0xFF, red: 0xFF, reserved: 0 }];
+
+/// GetDIBits が `bits` ビットの形で読む装置のビットマップの画素: 32 ビットは上の 8 ビットまで含む下から上の行、白黒は
+/// 1 ビットの下から上の行。
+///
+/// Windows 実機 (guest/compatbits.golden・guest/imagelist.golden): 走査線の番号と行の向きと欄の書き方は、同じ形の DIB
+/// セクションと同じ。
+///
+/// # 契約
+/// - 拒む: 32 ビットの形式で 32・24・16 ビット、白黒で 32 ビットの他の形は `OtherDeviceBitmap`、32 ビットで読む画素の上の 8 ビットが分からなければ `UnmeasuredSpareBytes`、並びを作れない大きさは `DibBadSize`
+/// - 後: 下の行から並べた画素と色表 @test(sake::guests compatbits::the_default_host_matches_windows) @test(sake::guests imagelist::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ビットの数はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&Device, u32) -> Result<dibits::Image, Gdi32Case>)]
+fn readable(device: &Device, bits: u32) -> Result<dibits::Image<'static>, Gdi32Case> {
+    let (depth, palette): (Depth, &'static [Quad]) = match (device.format, bits) {
+        (Format::Screen, 32 | 24 | 16) => (Depth::Rgb32, &[]),
+        (Format::Mono, 32) => (Depth::Indexed1, &MONO_TABLE),
+        _ => return Err(Gdi32Case::OtherDeviceBitmap),
+    };
+    let layout = Layout::new(device.width.cast_signed(), device.height.cast_signed(), depth).ok_or(Gdi32Case::DibBadSize)?;
+    let stride = crate::guest::host_len(layout.stride());
+    let width = crate::guest::host_len(device.width);
+    let mut rows = Vec::with_capacity(crate::guest::host_len(layout.bytes()));
+    for (y, row) in device.pixels.chunks(width.max(1)).enumerate().rev() {
+        let mut line = vec![0u8; stride];
+        for (x, color) in row.iter().enumerate() {
+            match device.format {
+                Format::Screen => {
+                    // 32 ビットの他の形は上の 8 ビットを写さない。
+                    let top = match device.spare_of(y.saturating_mul(width).saturating_add(x)) {
+                        Some(top) => top,
+                        None if bits == SCREEN_BITS => return Err(Gdi32Case::UnmeasuredSpareBytes),
+                        None => 0,
+                    };
+                    if let Some(slot) = line.get_mut(x.saturating_mul(4)..x.saturating_mul(4).saturating_add(4)) {
+                        slot.copy_from_slice(&[color.blue, color.green, color.red, top]);
+                    }
+                }
+                Format::Mono => {
+                    if *color == WHITE && let Some(byte) = line.get_mut(x / 8) {
+                        *byte |= 0x80u8 >> (x % 8);
+                    }
+                }
+            }
+        }
+        rows.extend(line);
+    }
+    Ok(dibits::Image { store: dibits::Store::Host(rows), layout, palette })
+}
+
 /// gdi32 の SetDIBits: バッファの画素を DIB セクションに写す。DC は色表の翻訳にしか要らず、
 /// 32 ビット同士なら NULL でも写せる (実機で測った規則)。
 ///
@@ -289,7 +347,7 @@ fn set_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, bitmap, start, lines, bits, info
     let Some(Bitmap::Dib(dib)) = gdi.bitmap(Hgdi(bitmap)) else {
         return Err(unsupported(API, Gdi32Case::NotDibSection));
     };
-    dibits::copy(core.process, env, dib, dibits::Direction::Write, [start, lines, bits, info, usage])
+    dibits::copy(core.process, env, &dib.into(), dibits::Direction::Write, [start, lines, bits, info, usage])
 }
 
 /// # 契約
@@ -368,17 +426,17 @@ fn mono_bits(device: &Device) -> Vec<u8> {
 /// 32 ビットの装置のビットマップのビット列 (上の行から、一画素 4 バイトの青・緑・赤・上の 8 ビット)。
 ///
 /// # 契約
-/// - 後: 画素ごとに青・緑・赤と残した上の 8 ビット (無ければ 0) の 4 バイト @test(sake::guests loadbitmap::the_default_host_matches_windows)
+/// - 拒む: 上の 8 ビットの値を測っていない描画で書いた画素があれば `None`
+/// - 後: 画素ごとに青・緑・赤と上の 8 ビットの 4 バイト @test(sake::guests loadbitmap::the_default_host_matches_windows) @kani(gdi_screen_bits_spare)
 ///
 /// 篩型で絞らない: 整数を受け取らず、画素を並べるだけ
-#[flux_rs::spec(fn(&Device) -> Vec<u8>)]
-fn screen_bits(device: &Device) -> Vec<u8> {
+#[flux_rs::spec(fn(&Device) -> Option<Vec<u8>>)]
+fn screen_bits(device: &Device) -> Option<Vec<u8>> {
     let mut bytes = Vec::with_capacity(device.pixels.len().saturating_mul(4));
     for (index, color) in device.pixels.iter().enumerate() {
-        let kept = device.spare.as_ref().and_then(|spare| spare.get(index)).copied().unwrap_or(0);
-        bytes.extend_from_slice(&[color.blue, color.green, color.red, kept]);
+        bytes.extend_from_slice(&[color.blue, color.green, color.red, device.spare_of(index)?]);
     }
-    bytes
+    Some(bytes)
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の、32 ビットの装置のビットマップを作る (LoadBitmapA)。
@@ -395,7 +453,27 @@ pub(in crate::win) fn insert_packed(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, heig
     if u64::try_from(pixels.colors.len()).ok() != Some(u64::from(width).saturating_mul(u64::from(height))) {
         return Err(state("詰めた DIB の画素の数"));
     }
-    let device = Device { width, height, format: Format::Screen, pixels: pixels.colors, spare: pixels.spare };
+    let device = Device { width, height, format: Format::Screen, pixels: pixels.colors, spare: pixels.spare.map_or(Spare::Zero, Spare::Kept) };
+    let handle = ctx.dll_mut().insert(Object::Bitmap(Bitmap::Device(device), None)).ok_or(End::Limit(Resource::Objects))?;
+    Ok(handle.0)
+}
+
+/// 詰めた DIB から読んだ画素の色 `colors` の、白黒の装置のビットマップを作る (ImageList_Read のマスク)。
+///
+/// # 契約
+/// - 拒む: 画素の数が幅 × 高さでないか、黒でも白でもない色なら `End` (内部の不変条件の違反)、オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: 白黒のビットマップのハンドル @test(sake::guests imagelist::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 大きさは `packed::header_of` が作ったもの (16M 画素以下)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32, u32, Vec<Rgb>) -> Result<u32, End>)]
+pub(in crate::win) fn insert_mono(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, height: u32, colors: Vec<Rgb>) -> Result<u32, End> {
+    let whole = u64::try_from(colors.len()).ok() == Some(u64::from(width).saturating_mul(u64::from(height)));
+    if !whole || colors.iter().any(|color| *color != WHITE && *color != BLACK) {
+        return Err(state("白黒の詰めた DIB の画素"));
+    }
+    let device = Device { width, height, format: Format::Mono, pixels: colors, spare: Spare::Zero };
     let handle = ctx.dll_mut().insert(Object::Bitmap(Bitmap::Device(device), None)).ok_or(End::Limit(Resource::Objects))?;
     Ok(handle.0)
 }
@@ -403,7 +481,7 @@ pub(in crate::win) fn insert_packed(ctx: &mut Ctx<'_, '_, Gdi>, width: u32, heig
 /// GetBitmapBits: ビットマップのビット列を読む。
 ///
 /// # 契約
-/// - 拒む: 書けない出力先なら `End`
+/// - 拒む: 上の 8 ビットの値を測っていない描画で書いた画素のあるビットマップ、書けない出力先なら `End`
 /// - 後: 写したバイト数 (ビットマップのバイト数と `count` の小さい方。負の `count` は全部)。白黒は行を 16 ビットへ揃えたビット、32 ビットは上の行から一画素 4 バイトの青・緑・赤・上の 8 ビット (LoadBitmapA が残したもの、他は 0)。NULL やビットマップでなければ 0。最後のエラーは変えない @test(sake::guests devbitmap::the_default_host_matches_windows) @test(sake::guests loadbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx
@@ -417,7 +495,7 @@ fn get_bitmap_bits(ctx: &mut Ctx<'_, '_, Gdi>, (bitmap, count, bits): (u32, u32,
     };
     let bytes = match device.format {
         Format::Mono => mono_bits(device),
-        Format::Screen => screen_bits(device),
+        Format::Screen => screen_bits(device).ok_or(unsupported(API, Gdi32Case::UnmeasuredSpareBytes))?,
     };
     let total = bytes.len();
     let want = if count.cast_signed() < 0 { total } else { usize::try_from(count).unwrap_or(usize::MAX).min(total) };

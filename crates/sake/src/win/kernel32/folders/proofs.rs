@@ -55,7 +55,7 @@ fn drive_root_forms() {
 #[kani::unwind(1)]
 fn directory_security_fields() {
     let security: u32 = kani::any();
-    match super::descriptor_field(security) {
+    match super::security::descriptor_field(security) {
         None => assert_eq!(security, 0),
         Some(field) => {
             assert_ne!(security, 0);
@@ -63,8 +63,9 @@ fn directory_security_fields() {
         }
     }
     let bytes: [u8; 4] = kani::any();
-    assert_eq!(super::plain_descriptor(bytes), bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 0);
+    assert_eq!(super::security::plain_descriptor(bytes), bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 0);
 }
+
 
 /// SetCurrentDirectoryW は空の名前 (`resolve_wide` の PATH_NOT_FOUND) だけを ERROR_INVALID_NAME にし、他の名前の誤りは
 /// そのまま返す。RemoveDirectoryW は A 版と同じく、無ければ FILE_NOT_FOUND、途中が無ければ PATH_NOT_FOUND、空でなければ

@@ -5,9 +5,10 @@
 
 use super::{Line, Sized, SystemError, SystemFace, sized};
 use crate::win::division::{ceil_div, floor_div};
-use crate::win::gdi32::text::cleartype::{self, Point};
+use crate::win::gdi32::text::cleartype;
 use crate::win::gdi32::text::font::Font;
-use crate::win::gdi32::text::sysface::FontFile;
+use crate::win::gdi32::text::sysface::{FontFile, Hinted};
+use crate::run::CodePage;
 
 /// 測った大きさ (em の画素の数)。
 const MEASURED: u32 = 64;
@@ -24,26 +25,26 @@ const PROOF: u8 = 2;
 #[flux_rs::spec(fn(&[FontFile], SystemFace, &Font) -> Result<Sized, SystemError>)]
 pub(in crate::win::gdi32::text) fn measured<'a>(files: &'a [FontFile], face: SystemFace, logical: &Font) -> Result<Sized<'a>, SystemError> {
     let found = sized(files, face, logical)?;
-    if found.bold || logical.is_decorated() || logical.quality() != PROOF || found.ppem != MEASURED {
+    if found.bold || logical.is_decorated() || logical.quality() != PROOF || found.size.square() != Some(MEASURED) {
         return Err(SystemError::Unmeasured);
     }
     Ok(found)
 }
 
 impl Sized<'_> {
-    /// グリフ `glyph` の、命令で升目へ合わせた輪郭。
+    /// グリフ `glyph` の、命令で升目へ合わせた輪郭と標本の補い方。
     ///
     /// # 契約
-    /// - 拒む: gasp が命令を使わない大きさか埋め込みのビットマップの大きさなら `Unmeasured`、[`FontFile::fitted`] の拒むものなら `Undrawable`
+    /// - 拒む: gasp が命令を使わない大きさか埋め込みのビットマップの大きさなら `Unmeasured`、[`FontFile::hinted`] の拒むものなら `Undrawable`
     /// - 後: 1/64 画素の輪郭 @test(sake::guests widefont_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16) -> Result<Vec<Vec<Point>>, SystemError>)]
-    fn fitted(&self, glyph: u16) -> Result<Vec<Vec<Point>>, SystemError> {
-        if !self.face.draws_plain_outlines(self.ppem) {
+    #[flux_rs::spec(fn(&Self, u16) -> Result<Hinted, SystemError>)]
+    fn fitted(&self, glyph: u16) -> Result<Hinted, SystemError> {
+        if !self.face.draws_plain_outlines(MEASURED) {
             return Err(SystemError::Unmeasured);
         }
-        self.file.fitted(self.face, glyph, self.ppem).ok_or(SystemError::Undrawable)
+        self.file.hinted(self.face, glyph, self.size).ok_or(SystemError::Undrawable)
     }
 }
 
@@ -54,17 +55,17 @@ impl Sized<'_> {
 /// - 後: 文字の順の送り幅と、[`cleartype::solid`] の画素 @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, &[u32]) -> Result<Line<Vec<(i64, i64)>>, SystemError>)]
-pub(in crate::win::gdi32::text) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: &[u32]) -> Result<Line<Vec<(i64, i64)>>, SystemError> {
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, CodePage, &[u32]) -> Result<Line<Vec<(i64, i64)>>, SystemError>)]
+pub(in crate::win::gdi32::text) fn line(files: &[FontFile], face: SystemFace, logical: &Font, code_page: CodePage, codes: &[u32]) -> Result<Line<Vec<(i64, i64)>>, SystemError> {
     let found = measured(files, face, logical)?;
     let (ascent, descent) = found.rows()?;
     let height = ascent.checked_add(descent).ok_or(SystemError::Unsized)?;
-    let dropout = found.face.dropout(found.ppem).ok_or(SystemError::Undrawable)?;
     let mut glyphs = Vec::with_capacity(codes.len());
     for &code in codes {
         let glyph = found.glyph(code)?;
-        let lit = cleartype::solid(&found.fitted(glyph)?, dropout).ok_or(SystemError::Undrawable)?;
-        glyphs.push((found.advance(glyph)?, lit));
+        let fitted = found.fitted(glyph)?;
+        let lit = cleartype::solid(&fitted.contours, fitted.dropout).ok_or(SystemError::Undrawable)?;
+        glyphs.push((found.advance(glyph, code, code_page)?, lit));
     }
     Ok(Line { ascent, height, glyphs })
 }
@@ -90,16 +91,16 @@ fn edges(least: i64, most: i64) -> Option<(i32, i32)> {
 /// - 後: 命令で合わせた輪郭の両端を [`edges`] の画素の境にした幅と、送り幅との差 @test(sake::guests widefont_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, u32) -> Result<(i32, i32, i32), SystemError>)]
-pub(in crate::win::gdi32::text) fn abc(files: &[FontFile], face: SystemFace, logical: &Font, code: u32) -> Result<(i32, i32, i32), SystemError> {
+#[flux_rs::spec(fn(&[FontFile], SystemFace, &Font, CodePage, u32) -> Result<(i32, i32, i32), SystemError>)]
+pub(in crate::win::gdi32::text) fn abc(files: &[FontFile], face: SystemFace, logical: &Font, code_page: CodePage, code: u32) -> Result<(i32, i32, i32), SystemError> {
     let found = measured(files, face, logical)?;
     let glyph = found.glyph(code)?;
     let fitted = found.fitted(glyph)?;
-    let columns = || fitted.iter().flatten().map(|point| point.x);
+    let columns = || fitted.contours.iter().flatten().map(|point| point.x);
     let (Some(least), Some(most)) = (columns().min(), columns().max()) else { return Err(SystemError::MissingGlyph) };
     let (left, right) = edges(least, most).ok_or(SystemError::Unsized)?;
     let apart = |to: i32, from: i32| to.checked_sub(from).ok_or(SystemError::Unsized);
-    Ok((left, apart(right, left)?, apart(found.advance(glyph)?, right)?))
+    Ok((left, apart(right, left)?, apart(found.advance(glyph, code, code_page)?, right)?))
 }
 
 #[cfg(kani)]

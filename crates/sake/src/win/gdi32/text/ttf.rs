@@ -71,6 +71,7 @@ impl Clone for Ttf {
 }
 
 /// ビッグエンディアンの読み出し。
+#[derive(Clone, Copy)]
 pub(super) struct Reader<'a> {
     /// 読むバイト列。
     pub(super) bytes: &'a [u8],
@@ -241,21 +242,6 @@ pub(super) struct OutlinePoint {
     pub(super) on: bool,
 }
 
-/// 単純なグリフ `bytes` の命令。
-///
-/// # 契約
-/// - 拒む: 複合のグリフか、命令の長さの分だけ読めなければ `None`
-/// - 後: endPtsOfContours の後ろの instructions の列 @test(sake::guests widefont_matches_japanese_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8]) -> Option<&[u8]>)]
-pub(super) fn instructions(bytes: &[u8]) -> Option<&[u8]> {
-    let r = Reader { bytes };
-    let at = usize::try_from(r.i16(0)?).ok()?.checked_mul(2)?.checked_add(10)?;
-    let start = at.checked_add(2)?;
-    bytes.get(start..start.checked_add(usize::from(r.u16(at)?))?)
-}
-
 /// 単純なグリフの外枠 (xMin, yMin, xMax, yMax) と輪郭。
 type Outline = ((i16, i16, i16, i16), Vec<Vec<OutlinePoint>>);
 
@@ -375,6 +361,22 @@ pub(super) fn outline(bytes: &[u8]) -> Option<Outline> {
         start = end.checked_add(1)?;
     }
     Some((bbox, out))
+}
+
+/// 単純なグリフの命令の列。
+///
+/// # 契約
+/// - 前: `bytes` は複合でないグリフのバイト列
+/// - 拒む: 命令の列を読めなければ `None`
+/// - 後: 輪郭の終わりの番号の後の instructionLength バイト @test(the_packed_coordinates_are_decoded)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<&[u8]>)]
+pub(super) fn instructions(bytes: &[u8]) -> Option<&[u8]> {
+    let r = Reader { bytes };
+    let at = usize::try_from(r.i16(0)?).ok()?.checked_mul(2)?.checked_add(10)?;
+    let from = at.checked_add(2)?;
+    bytes.get(from..from.checked_add(usize::from(r.u16(at)?))?)
 }
 
 /// hmtx は numberOfHMetrics までは幅と左余白の組、以降は左余白だけを持つ。
@@ -541,3 +543,6 @@ pub(super) fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
 pub fn glyph_of(font: &Ttf, cp: u32) -> u16 {
     font.cmap.iter().find(|(c, _)| *c == cp).map_or(0, |(_, g)| *g)
 }
+
+#[cfg(test)]
+mod tests;
