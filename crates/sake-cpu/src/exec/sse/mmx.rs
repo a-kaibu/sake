@@ -6,7 +6,7 @@
 
 use crate::ieee::Size;
 use crate::inst::mmx::{Mm, MmCount, Mmx};
-use crate::inst::sse::{Convert, Lane, Shuffle, Way, Xmm};
+use crate::inst::sse::{Convert, Lane, Mix, Shuffle, Way, Xmm};
 use crate::inst::Trap;
 use crate::state::{RegBits, Width};
 
@@ -129,7 +129,11 @@ impl<B: Bus> Ctx<'_, B> {
                 Ok(self.write_mm(dst, low(bits(op, a, b))))
             }
             Mmx::Mix { op, dst, src } => {
-                let (a, b) = self.mm_pair(dst, src)?;
+                let (a, b) = match (op, src) {
+                    // PUNPCKL の下の半分だけを使う形は、メモリから 4 バイトしか読まない (XMM の形と違う)。
+                    (Mix::UnpackLow(_), Mm::Mem(mem)) => (u128::from(self.old.fpu.mm(dst)), self.xmm(Xmm::Mem(mem), 4, false)?),
+                    _ => self.mm_pair(dst, src)?,
+                };
                 Ok(self.write_mm(dst, low(mix(op, Span::Mm, a, b))))
             }
             Mmx::Shift { op, lane: width, dst, count } => {

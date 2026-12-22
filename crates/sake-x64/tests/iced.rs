@@ -114,8 +114,8 @@ proptest! {
 /// 遠い分岐、結果の定義されない形 (BSWAP の 16 ビット)、重なる枠を作る ENTER、機能で決まる `0F 0D`。
 #[test]
 fn the_basic_instructions_outside_the_scope_are_these() {
-    const BASE: [&str; 16] = [
-        "FPU", "FPU287", "FPU387",
+    const BASE: [&str; 21] = [
+        "FPU", "FPU287", "FPU387", "MMX", "FXSR", "SSE", "SSE2", "CLFSH",
         "INTEL8086", "INTEL8086_ONLY", "INTEL186", "INTEL286", "INTEL386", "INTEL486", "X64", "CMOV", "CX8", "CMPXCHG16B", "POPCNT", "MULTIBYTENOP", "PAUSE",
     ];
     let mut found = alloc::collections::BTreeSet::new();

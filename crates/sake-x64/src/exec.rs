@@ -4,11 +4,12 @@
 //!
 //! - 一つの命令 (文字列命令では一回の繰り返し) は、完了するか、状態を何も変えないかの
 //!   どちらかである。fault を返したとき、CPU の状態とメモリは命令の前のままである。
-//!   例外は二つで、実 CPU と同じ。CALL の分岐先が正準でないときは、戻る番地を積んでから分岐の例外になる (レジスタは変わらない)。
-//!   隠していない SSE の例外 (#XM) では、MXCSR のフラグが立つ。
+//!   例外は三つで、実 CPU と同じ。CALL の分岐先が正準でないときは、戻る番地を積んでから分岐の例外になる (レジスタは変わらない)。
+//!   隠していない SSE の例外 (#XM) では、MXCSR のフラグが立つ。MMX の命令は、#XM か書き込みの失敗で止まっても、x87 から
+//!   MMX の状態への移り (TOP と空きの印) の一部を残す。
 //! - 一つの命令がメモリの値を変えるのは一度だけで、他の全ての読み出しと計算の後である。
-//!   実行の本体 ([`Ctx`]) は値を変えられず、書き込みは値 ([`Store`]) として返す。x87 の命令の書き込みだけは、同じ約束を守る
-//!   sake-cpu の実行器が、本体の最後の作用として行う。
+//!   実行の本体 ([`Ctx`]) は値を変えられず、書き込みは値 ([`Store`]) として返す。x87 と MMX の命令の書き込みは、同じ約束を守る
+//!   sake-cpu の実行器が、FXSAVE の書き込みは [`Ctx`] が、本体の最後の作用として行う。
 //! - 実行量の単位は命令一つ (文字列命令では繰り返し一回)。
 //! - 正準でない番地は [`Bus`] へ渡らず、CPU の例外 ([`Trap::Protection`]・[`Trap::Stack`]) になる。
 
@@ -22,6 +23,8 @@ use crate::state::{Cpu, Reg, Width, canonical};
 
 pub mod cpuid;
 mod execute;
+mod mmx;
+mod narrow;
 mod ops;
 mod sse;
 mod x87;
@@ -547,7 +550,7 @@ pub fn fetch_decode<B: Bus<Addr64>>(bus: &mut B, rip: u64) -> Result<Inst, Exit>
 /// - 拒む: 止まる理由 (fault、扱わない命令、CPU の例外、ソフトウェア割り込み、SYSCALL、一命令ごとのトラップ)
 /// - 後: 命令を一つ (文字列命令では一回の繰り返し) 実行し、書き込みは他の全ての読み出しの後に一度だけ行い、未定義にしたフラグのビットを返す @test(random_instructions_match_the_cpu) @test(sake-x64::exec contract::a_rep_instruction_runs_one_element_per_step)
 /// - 変える: bus, cpu
-/// - 失敗: 変えうる cpu, bus — [`completed`] が 1 の理由 (INT3・INT n・SYSCALL・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。CALL の分岐先が正準でないときは戻る番地だけを、#XM では MXCSR のフラグだけを書く。他では何も変えない @test(sake-x64::exec contract::a_refused_instruction_changes_nothing)
+/// - 失敗: 変えうる cpu, bus — [`completed`] が 1 の理由 (INT3・INT n・SYSCALL・一命令ごとのトラップ) では命令は完了して状態とメモリを書く。CALL の分岐先が正準でないときは戻る番地だけを、#XM では MXCSR のフラグを、MMX の命令は x87 から MMX の状態への移りを書く。他では何も変えない @test(sake-x64::exec contract::a_refused_instruction_changes_nothing)
 pub fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B) -> Result<Stepped, Exit> {
     let inst = fetch_decode(bus, cpu.rip)?;
     step_inst(cpu, bus, inst)
@@ -567,8 +570,9 @@ pub fn step_inst<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Inst) -> Resu
     let mut ctx = Ctx { old: cpu, next, bus, undefined: 0, updates: inst.op.writes_back_memory() };
     let done = ctx.execute(inst.op);
     let (next, undefined) = (ctx.next, ctx.undefined);
-    if let Err(Exit::Trap(Trap::SimdError(_))) = done {
-        cpu.mxcsr = next.mxcsr;
+    if done.is_err() {
+        // 命令が止まっても残るのは、MXCSR のフラグと、x87 から MMX の状態への移りだけ。
+        (cpu.mxcsr, cpu.fpu) = (next.mxcsr, next.fpu);
     }
     let done = done.map_err(|exit| reported(inst.op, exit))?;
     if let Some(store) = done.store {

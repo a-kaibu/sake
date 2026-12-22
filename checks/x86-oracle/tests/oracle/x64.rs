@@ -57,6 +57,7 @@ fn only_addresses_beyond_48_bits_excuse_a_different_stop() {
         (Stop::Stack, Stop::Page(0xFFFF_7FFF_FFFF_FFFC), 0, true),
         (Stop::Protection, Stop::Page(edge), 0, true),
         (Stop::Protection, Stop::Done, 0xFF17_2B83_8460_0027, true),
+        (Stop::Stack, Stop::Protection, 0, true),
         (Stop::Protection, Stop::Page(0x6000_5000), 0, false),
         (Stop::Protection, Stop::Done, 0x5000_0000, false),
         (Stop::Protection, Stop::Stack, 0x8000_0000_0000, false),

@@ -2,136 +2,14 @@
 
 use sake_cpu::Flags;
 use sake_cpu::alu::low32;
-use sake_cpu::exec as narrow;
 use sake_cpu::inst::x87::{Layout, X87};
-use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
+use sake_isa::{Access, Addr64, Bus};
 
-use crate::inst::{MemRef, Trap};
-use crate::state::{High, Reg, RegRef, Width};
+use crate::inst::MemRef;
+use crate::state::{High, Reg, RegRef, Width, high32};
 
-use super::{Ctx, Done, Exit, Unsupported, fetch, linear, offset_of, reach, segment_of, touch};
-
-/// sake-cpu の実行器に見せるメモリ。番地 0 からがメモリのオペランドで、命令の列は RIP の下の 32 ビットの番地にある。
-struct Window<'a, B> {
-    bus: &'a mut B,
-    /// 正準かを確かめる前の、オペランドの番地と、その例外を決める範囲。
-    operand: Option<(u64, super::Segment)>,
-    /// 今の命令の番地。
-    rip: u64,
-    /// オペランドに触れられなかった理由 (64 ビットの番地で)。
-    refused: Option<Exit>,
-}
-
-impl<B: Bus<Addr64>> Window<'_, B> {
-    /// オペランドの `at` バイト目から `len` バイトの番地。
-    ///
-    /// # 契約
-    /// - 拒む: 正準でなければ `Trap(Protection)` か `Trap(Stack)`
-    /// - 後: 64 ビットの番地
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
-    #[flux_rs::spec(fn(&Self, u32, usize) -> Result<Addr64, Exit>)]
-    fn reach(&self, at: u32, len: usize) -> Result<Addr64, Exit> {
-        let (base, segment) = self.operand.unwrap_or((0, super::Segment::Data));
-        // x87 のオペランドは 108 バイトまで。
-        let Ok(len) = u8::try_from(len) else { return Err(Exit::Trap(Trap::Protection)) };
-        reach(base.wrapping_add(u64::from(at)), len, segment)
-    }
-
-    /// 最初から `at` バイト目の `len` (8 まで) バイトを `access` できることを、中身を変えずに確かめる。
-    ///
-    /// # 契約
-    /// - 拒む: 番地が正準でなければ `Trap(Protection)` か `Trap(Stack)`、触れられなければ `Fault`
-    /// - 後: ゲストのメモリの中身は変わらない @test(random_instructions_match_the_cpu)
-    /// - 変える: self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
-    #[flux_rs::spec(fn(&mut Self, u32, usize, Access) -> Result<(), Exit>)]
-    fn probe(&mut self, at: u32, len: usize, access: Access) -> Result<(), Exit> {
-        let addr = self.reach(at, len)?;
-        let mut bytes = [0; 8];
-        let (bytes, _) = bytes.split_at_mut(len.min(8));
-        touch(self.bus, addr, bytes, access)
-    }
-
-    /// オペランドの `at` バイト目から `len` バイトの番地。10 バイトのオペランドは下の 8 バイトと上の 2 バイトの順に触れるので、
-    /// 上が正準の番地に無くても、下に触れられない例外が先になる。
-    ///
-    /// # 契約
-    /// - 拒む: 10 バイトの下の 8 バイトに触れられなければ `Fault`、正準でなければ `Trap(Protection)` か `Trap(Stack)`
-    /// - 後: 64 ビットの番地 @test(random_instructions_match_the_cpu)
-    /// - 変える: self.bus
-    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
-    #[flux_rs::spec(fn(&mut Self, u32, usize, Access) -> Result<Addr64, Exit>)]
-    fn halves(&mut self, at: u32, len: usize, access: Access) -> Result<Addr64, Exit> {
-        if len == 10 {
-            self.probe(at, 8, access)?;
-        }
-        self.reach(at, len)
-    }
-
-    /// 触れられなかった理由を控える。
-    ///
-    /// # 契約
-    /// - 後: `refused` を控え、sake-cpu の実行器を止める 32 ビットの番地の失敗を返す
-    /// - 変える: self.refused
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
-    #[flux_rs::spec(fn(&mut Self, u32, Access, Exit) -> MemFault)]
-    const fn refuse(&mut self, addr: u32, access: Access, refused: Exit) -> MemFault {
-        self.refused = Some(refused);
-        MemFault { addr, access, cause: Cause::NotPresent }
-    }
-}
-
-impl<B: Bus<Addr64>> Bus for Window<'_, B> {
-    /// # 契約
-    /// - 拒む: オペランドの `addr` バイト目からが正準でないか読めなければ fault (64 ビットの理由は `refused`)
-    /// - 後: `out` の長さだけ読んだ
-    /// - 変える: out, self.bus, self.refused
-    /// - 失敗: 変えうる out, self.bus, self.refused — 理由を控える。`out` の中身は Bus の実装による
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
-    #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
-    fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        let loaded = self.halves(addr, out.len(), Access::Read).and_then(|at| self.bus.load(at, out).map_err(Exit::Fault));
-        loaded.map_err(|exit| self.refuse(addr, Access::Read, exit))
-    }
-
-    /// 命令は解読できているので、その長さまでは必ず読める。先の、読めないバイトは 0 にする。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 今の命令からの命令のバイトを読んだ
-    /// - 変える: out, self.bus
-    /// - 失敗: 変えうる self.bus — 起きない (常に Ok)
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
-    #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
-    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        let (bytes, _, _) = fetch(self.bus, self.rip.wrapping_add(u64::from(addr.wrapping_sub(low32(self.rip)))));
-        for (byte, from) in out.iter_mut().zip(bytes) {
-            *byte = from;
-        }
-        Ok(())
-    }
-
-    /// # 契約
-    /// - 拒む: オペランドの `addr` バイト目からが正準でないか書けなければ fault (64 ビットの理由は `refused`)
-    /// - 後: `data` を書いた
-    /// - 変える: self.bus, self.refused
-    /// - 失敗: 変えうる self.bus, self.refused — 理由を控える。ゲストのメモリの中身は変えない
-    ///
-    /// 篩型で絞らない: 番地は全てのビットの並び
-    #[flux_rs::spec(fn(&mut Self, u32, &[u8]) -> Result<(), MemFault>)]
-    fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
-        let stored = self.halves(addr, data.len(), Access::Write).and_then(|at| self.bus.store(at, data).map_err(Exit::Fault));
-        stored.map_err(|exit| self.refuse(addr, Access::Write, exit))
-    }
-}
+use super::narrow::Window;
+use super::{Ctx, Done, Exit, offset_of};
 
 /// FIP・FDP をまとめて読むか、0 にする命令か (環境の 32 ビットの形は下の半分だけを持つ)。
 ///
@@ -178,29 +56,19 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
     pub(super) fn x87(&mut self, op: X87, mem: Option<MemRef>) -> Result<Done, Exit> {
         let (old, after) = (self.old, self.next.rip);
-        let operand = mem.map(|mem| (linear(old, after, mem), segment_of(mem)));
         let mut cpu = sake_cpu::Cpu::new(low32(old.rip));
         cpu.fpu = old.fpu;
         cpu.regs.flags = old.flags.with(Flags::TF, 0);
         cpu.regs.set_reg(sake_cpu::Reg::Eax, low32(old.reg(Reg::Rax)));
-        let inst = sake_cpu::inst::Inst { len: 1, op: sake_cpu::inst::Op::X87(op), atomicity: sake_cpu::inst::Atomicity::Plain };
-        let mut window = Window { bus: self.bus, operand, rip: old.rip, refused: None };
         if let Some((access, field, last)) = image(op)
             && !(op.waits() && old.fpu.pending())
         {
             // 環境と像の命令は、最初の欄と最後のバイトに触れられるかを先に調べる (Intel の CPU で確かめた)。
+            let mut window = Window::new(self.bus, self.old, self.next.rip, mem);
             window.probe(0, field, access)?;
             window.probe(last, 1, access)?;
         }
-        let stopped = narrow::step_inst(&mut cpu, &mut window, inst);
-        let refused = window.refused;
-        match (stopped, refused) {
-            (Ok(_), _) => {}
-            (Err(_), Some(exit)) => return Err(exit),
-            (Err(narrow::Exit::Trap(sake_cpu::inst::Trap::FloatError(pending))), None) => return Err(Exit::Trap(Trap::FloatError(pending))),
-            // x87 の命令が止まる理由は上の三つだけ。ここへ来たなら、この実行器が扱えなかった。
-            (Err(_), None) => return Err(Exit::Unsupported(Unsupported { rip: old.rip, bytes: [0; 15], len: 0 })),
-        }
+        self.narrowed(&mut cpu, sake_cpu::inst::Op::X87(op), mem)?;
         self.next.flags = cpu.regs.flags.with(Flags::TF, old.flags.bits());
         self.next.set_part(Width::W16, RegRef::Low(Reg::Rax), u64::from(cpu.regs.reg(sake_cpu::Reg::Eax)));
         self.next.fpu = cpu.fpu;
@@ -219,13 +87,4 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
         }
         Ok(Done::NOTHING)
     }
-}
-
-/// # 契約
-/// - 後: `value` の上の 32 ビット
-///
-/// 篩型で絞らない: 番地は全てのビットの並び
-#[flux_rs::spec(fn(u64) -> u32)]
-const fn high32(value: u64) -> u32 {
-    low32(value >> 32)
 }

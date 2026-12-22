@@ -37,16 +37,15 @@ impl ModRm {
     }
 }
 
-/// 0x0F に続く番号 `opcode` の SSE・SSE2 の命令。
+/// 0x0F に続く番号 `opcode` と欠かせない接頭辞 `prefix` の、MM レジスタに触れない SSE・SSE2 の命令。
 ///
 /// # 契約
-/// - 拒む: 読めなければ `TooLong` か `Short`、MM レジスタに触れる形・SSE3 以降・接頭辞の合わない形は `Unsupported`、レジスタとメモリの形が合わなければ `Invalid`
+/// - 拒む: 読めなければ `TooLong` か `Short`、SSE3 以降・接頭辞の合わない形は `Unsupported`、レジスタとメモリの形が合わなければ `Invalid`
 /// - 後: 番号と接頭辞の命令を最後まで読み進め、その作用を返す @test(sake-x64::iced any_bytes_agree_with_iced) @test(random_instructions_match_the_cpu)
 /// - 変える: cur
 /// - 失敗: 変えうる cur — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
-#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, opcode: u8) -> Result<Sse, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
-pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Result<Sse, DecodeError> {
-    let prefix = Mandatory::of(prefixes.rep, prefixes.narrow);
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError> ensures cur: Cursor[len, #out], at <= out)]
+pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode: u8) -> Result<Sse, DecodeError> {
     let modrm = modrm(cur, prefixes)?;
     if let Some(op) = binary(cur, prefix, opcode)? {
         return Ok(Sse::Binary { op, dst: modrm.xmm(), src: modrm.xmm_operand() });
@@ -96,6 +95,8 @@ pub(super) fn sse(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Resu
         (0x7F, Mandatory::Op) => store(true, other),
         (0x7F, Mandatory::Rep) => store(false, other),
         (0xAE, Mandatory::None) => match (modrm.field, modrm.rm) {
+            (0, Rm::Mem(mem)) => Sse::SaveAll { mem, wide: prefixes.rex.w },
+            (1, Rm::Mem(mem)) => Sse::RestoreAll { mem, wide: prefixes.rex.w },
             (2, Rm::Mem(mem)) => Sse::LoadControl(mem),
             (3, Rm::Mem(mem)) => Sse::StoreControl(mem),
             (7, Rm::Mem(mem)) => Sse::Flush(mem),

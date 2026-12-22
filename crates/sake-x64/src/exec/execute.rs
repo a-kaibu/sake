@@ -263,6 +263,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
             Op::Nop => Ok(Done::NOTHING),
             Op::Sse(op) => self.sse(op),
             Op::X87 { op, mem } => self.x87(op, mem),
+            Op::Mmx { op, mem, other } => self.mmx(op, mem, other),
             Op::Cpuid => {
                 let table = super::cpuid::leaf(low32(self.old.reg(Reg::Rax)));
                 for (reg, value) in [Reg::Rax, Reg::Rbx, Reg::Rcx, Reg::Rdx].into_iter().zip(table) {

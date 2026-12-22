@@ -5,6 +5,7 @@
 use sake_cpu::alu::{Cond, DivideError, Shift};
 use sake_cpu::f80::Exceptions;
 use sake_cpu::fpu::FloatPending;
+use sake_cpu::inst::mmx::Mmx;
 use sake_cpu::inst::x87::X87;
 pub use sake_cpu::inst::{Alu, Atomicity, BitOp, Count, FlagOp, LoopKind, MulDiv, Rep, Seg, StrOp, Unary};
 
@@ -14,7 +15,16 @@ pub mod sse;
 
 use self::sse::Sse;
 
-use crate::state::{Reg, RegRef, Width};
+use crate::state::{Reg, RegRef, Width, XmmReg};
+
+/// MMX の命令の、MM でないレジスタの相手。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Other {
+    /// 汎用レジスタ。[`Mmx::FromXmm`] と [`Mmx::ToXmm`] では、XMM の下の 64 ビットの代わりになる (REX.W つきの MOVQ)。
+    Gpr(Reg),
+    /// XMM レジスタ。
+    Xmm(XmmReg),
+}
 
 /// 番地の幅 (0x67 の接頭辞で 32 ビットになる)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -432,6 +442,15 @@ pub enum Op {
         /// 本当のメモリの相手。
         mem: Option<MemRef>,
     },
+    /// MMX の命令と、SSE・SSE2 が MMX のレジスタに足した命令。
+    Mmx {
+        /// 命令。メモリの相手は番地 0 (`Mmx::at_address`)、汎用レジスタと XMM は番号の下の 3 ビットにしてある。
+        op: Mmx,
+        /// 本当のメモリの相手。
+        mem: Option<MemRef>,
+        /// MM でないレジスタの相手。
+        other: Option<Other>,
+    },
     /// 例外かソフトウェア割り込み。
     Trap(Trap),
     /// OS の呼び出し (SYSCALL)。
@@ -492,6 +511,7 @@ impl Op {
             | Op::Nop
             | Op::Sse(_)
             | Op::X87 { .. }
+            | Op::Mmx { .. }
             | Op::Trap(_)
             | Op::Syscall
             | Op::Cpuid

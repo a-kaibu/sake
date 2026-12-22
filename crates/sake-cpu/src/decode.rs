@@ -3,7 +3,7 @@
 use crate::inst::{AddrSize, Alu, Atomicity, BitOp, Inst, MemRef, Op, Place, Rep, Seg};
 use crate::state::{Reg, RegBits, RegRef, Width};
 
-mod mmx;
+pub mod mmx;
 mod one_byte;
 pub mod sse;
 mod two_byte;
@@ -191,8 +191,10 @@ impl Cursor<'_> {
 
 /// ModRM の r/m の側。
 #[derive(Clone, Copy)]
-enum Rm {
+pub enum Rm {
+    /// レジスタの番号 (3 ビット)。
     Reg(RegBits),
+    /// メモリ。
     Mem(MemRef),
 }
 

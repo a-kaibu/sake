@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use sake_cpu::Flags;
 use sake_cpu::alu::{Shift, low32};
 use sake_cpu::inst::sse::Float;
+use sake_cpu::inst::mmx::Mmx;
 use sake_cpu::inst::x87::{Layout, X87};
 use sake_cpu::sse::Mxcsr;
 use sake_harness::decoder::LEGACY_PREFIXES;
@@ -143,7 +144,7 @@ const fn memory(op: Op) -> Option<MemRef> {
         Op::Push { src: Value::Place(place), .. } | Op::Call { target: Target::Indirect(place) } | Op::Jmp { target: Target::Indirect(place) } => place,
         Op::CmpxchgPair { mem, .. } => Place::Mem(mem),
         Op::Sse(op) => return op.memory(),
-        Op::X87 { mem, .. } => return mem,
+        Op::X87 { mem, .. } | Op::Mmx { mem, .. } => return mem,
         _ => return None,
     };
     if let Place::Mem(mem) = place { Some(mem) } else { None }
@@ -387,9 +388,11 @@ fn differs_by_cpu(op: Op, bytes: &[u8], peer: Peer) -> bool {
         | Op::Loop { .. }
         | Op::Ret { .. } => !intel,
         // 仕様書が答えを一つに定めていないので、Intel の CPU とだけ比べるもの: 幅を越える数の 16 ビットの SHLD・SHRD の結果、
-        // 逆数の近似の値、MASKMOVDQU の選ばないバイトの例外とその順。
+        // 逆数の近似の値、MASKMOVDQU・MASKMOVQ の選ばないバイトの例外とその順、FXSAVE・FXRSTOR の予約の欄と FIP・FDP (模型から作った
+        // C++ は、XMM8 から XMM15 も読み書きしない)。
         Op::DoubleShift { width: Width::W16, .. }
-        | Op::Sse(Sse::Binary { op: Binary::Float(Float::Rcp | Float::Rsqrt, _), .. } | Sse::MaskedStore { .. }) => {
+        | Op::Mmx { op: Mmx::MaskedStore { .. }, .. }
+        | Op::Sse(Sse::Binary { op: Binary::Float(Float::Rcp | Float::Rsqrt, _), .. } | Sse::MaskedStore { .. } | Sse::SaveAll { .. } | Sse::RestoreAll { .. }) => {
             peer != Peer::Cpu(Vendor::Intel)
         }
         // 32 ビットの形の予約の欄に書く値を仕様書は定めていない (実 CPU は 1 を並べ、模型は 0 にする)。
@@ -466,13 +469,15 @@ impl Machine for Sail {
 /// その後の命令の番地。48 ビットの CPU なら #GP・#SS になる番地が、57 ビットの CPU では頁の無い番地になり、分岐先にもなれる。
 #[must_use]
 pub const fn beyond_48_bits(want: Stop, got: Stop, rip: u64) -> bool {
-    /// 一つの命令が触れる最も長い範囲 (FNSAVE の像)。
-    const LONGEST: u64 = 108;
+    /// 一つの命令が触れる最も長い範囲 (FXSAVE の像)。
+    const LONGEST: u64 = 512;
     let refused = matches!(want, Stop::Protection | Stop::Stack);
     refused
         && match got {
             Stop::Page(addr) => !canonical(addr) || !canonical(addr.wrapping_add(LONGEST)),
             Stop::Done => !canonical(rip),
+            // 57 ビットでは正準なので、次に調べる 16 の倍数の例外になる。
+            Stop::Protection => matches!(want, Stop::Stack),
             _ => false,
         }
 }
@@ -504,6 +509,14 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         if float.is_some_and(|op| x87::differs_between_cpus(op, &before.fpu)) {
             continue;
         }
+        if let Ok(Inst { op: Op::Sse(Sse::RestoreAll { .. }), .. }) = inst
+            && rng.0.chance()
+        {
+            // 半分は、どの揃った番地の像でも MXCSR の予約のビットを 0 にする。
+            for page in [&mut model.0[1][..], traced.page(1)] {
+                page.as_chunks_mut::<16>().0.iter_mut().for_each(|line| line[10..12].fill(0));
+            }
+        }
         before.flags = before.flags.with(KEPT, kept);
         model.set_code(&bytes);
         traced.page(0)[..bytes.len()].copy_from_slice(&bytes);
@@ -526,6 +539,9 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
             x87: x87_state(&before),
         };
         let got = traced.step(&mut native);
+        // CPU は、FXRSTOR で載せる FIP の最も上の番地のビットを上へ広げる。57 ビットの番地を持つ CPU では、4 段のページ表を使って
+        // いてもビット 56 になる。sake-x64 の番地は 48 ビット。
+        native.x87.ip = (native.x87.ip.cast_signed() << 16 >> 16).cast_unsigned();
 
         // 一命令ずつ進めるために OS が立てた TF を、PUSHF はメモリへ積む。
         if let Ok(Inst { op: Op::Pushf { .. }, .. }) = inst
@@ -538,7 +554,9 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         let known = known(inst.ok(), &before, got);
         let same_regs = Reg::ALL.iter().zip(native.regs).all(|(reg, value)| (value ^ ours.reg(*reg)) & known(*reg) == 0) && native.rip == ours.rip;
         let same_simd = native.mxcsr == ours.mxcsr.get() && XMM.iter().zip(native.xmm).all(|(reg, value)| value == ours.xmm(XmmReg::from_bits(*reg)));
-        let same_x87 = x87::agree(float, peer.pointers(inst.ok().map(|inst| inst.op)), &x87_state(&ours), &native.x87);
+        // MMX の書き込みが失敗したときに TOP が 0 になるのは Intel の CPU だけ (仕様書には無い)。
+        let kept_top = peer != Peer::Cpu(Vendor::Intel) && matches!(inst, Ok(Inst { op: Op::Mmx { .. }, .. })) && matches!(want, Stop::Page(_) | Stop::Protection | Stop::Stack);
+        let same_x87 = kept_top || x87::agree(float, peer.pointers(inst.ok().map(|inst| inst.op)), &x87_state(&ours), &native.x87);
         let flags = u32::try_from(native.flags).unwrap();
         kept = flags & KEPT;
         // x87 の長い書き込みがページをまたいで失敗したとき、前のページの分を書くかを仕様書は定めていない (sake は書かない)。
