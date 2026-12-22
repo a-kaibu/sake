@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod path {
     use proptest::prelude::*;
+    use sake::win::cases::Kernel32Case;
     use sake::win::error::WinError;
     use sake::run::CodePage;
     use sake::host::HostPath;
@@ -197,6 +198,24 @@ mod path {
         assert!(matches(&Wtf8::from("A*"), &lone));
         assert!(!matches(&Wtf8::from_units(&[0x61, 0xDC00, 0x62]), &lone));
         assert_eq!(ntfs_order(&lone), [0x41, 0xD800, 0x42]);
+    }
+
+    /// 長さは `.` と `..` を畳む前に、現在のディレクトリとつないで数える (guest/attrlong.golden)。
+    #[test]
+    fn names_over_max_path_are_counted_before_folding() {
+        let windows = HostPath::new(vec![Wtf8::from("Windows")]);
+        let long = |head: &str, count: usize| resolve(format!("{head}{}", "a".repeat(count)).as_bytes(), CodePage::Western, &windows).map(|path| strings(&path).len());
+        let over = Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
+        let invalid = Err(PathError::Guest(WinError::INVALID_NAME));
+        let rows = [("", 248, Ok(2)), ("", 249, over), ("C:", 248, Ok(2)), ("C:", 249, over), ("..\\", 245, Ok(1)), ("..\\", 246, over), ("C:\\", 255, Ok(1)), ("C:\\", 256, invalid), ("\\", 257, over)];
+        for (head, count, want) in rows {
+            assert_eq!(long(head, count), want, "{head} {count}");
+        }
+        let found = |head: &str, count: usize, tail: &str| search(format!("{head}{}{tail}", "a".repeat(count)).as_bytes(), CodePage::Western, &windows).map(|_| ());
+        assert_eq!(found("", 249, ""), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
+        assert_eq!(found("C:\\", 256, ""), Err(PathError::Guest(WinError::INVALID_PARAMETER)));
+        assert_eq!(found("", 247, "\\"), Err(PathError::Guest(WinError::INVALID_PARAMETER)));
+        assert_eq!(found("\\", 255, "\\"), over.map(|_: usize| ()));
     }
 
     #[test]

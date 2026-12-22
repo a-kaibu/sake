@@ -109,7 +109,7 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     }
     let mut input = StandardInput::new(io::stdin());
     finish(&match machine(&exe) {
-        Some(Abi::Arm64) => run(&mut host, &mut input, Arm64::default(), &exe, contents, options),
+        Some(Abi::Arm64) => run(&mut host, &mut input, Arm64::new(&mut Reference), &exe, contents, options),
         Some(Abi::I386) | None => run(&mut host, &mut input, I386::new(&mut Reference), &exe, contents, options),
     })
 }

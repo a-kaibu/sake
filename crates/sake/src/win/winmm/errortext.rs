@@ -17,10 +17,10 @@ use super::mcitext::MCI_TEXTS;
 
 /// エラーの文の関数。
 pub static APIS: [Api; 4] = [
-    api!(Winmm, "mciGetErrorStringA", mci_get_error_string_a),
-    api!(Winmm, "mciGetErrorStringW", mci_get_error_string_w),
-    api!(Winmm, "waveOutGetErrorTextA", wave_out_get_error_text_a),
-    api!(Winmm, "waveOutGetErrorTextW", wave_out_get_error_text_w),
+    api!(Winmm, "mciGetErrorStringA", mci_get_error_string_a, loads Unmeasured),
+    api!(Winmm, "mciGetErrorStringW", mci_get_error_string_w, loads Unmeasured),
+    api!(Winmm, "waveOutGetErrorTextA", wave_out_get_error_text_a, loads Unmeasured),
+    api!(Winmm, "waveOutGetErrorTextW", wave_out_get_error_text_w, loads Unmeasured),
 ];
 
 /// MMSYSERR_NOERROR・MMSYSERR_BADERRNUM・MMSYSERR_INVALPARAM。

@@ -48,7 +48,7 @@ fn menu_info_changes() {
         0x10 | 0x11 if kind != 0 => Err(User32Case::OtherMenuType),
         0x10 => Ok(Change::Name(None)),
         0x11 => marks.map(|marks| Change::Name(Some(marks))).ok_or(User32Case::OtherMenuState),
-        _ => Err(User32Case::OtherMenuStateMask),
+        _ => Err(User32Case::OtherMenuItemMask),
     };
     assert_eq!(change_of(mask, kind, state), want);
 }

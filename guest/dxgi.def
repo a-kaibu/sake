@@ -1,0 +1,4 @@
+LIBRARY dxgi.dll
+EXPORTS
+CreateDXGIFactory@8
+CreateDXGIFactory1@8
