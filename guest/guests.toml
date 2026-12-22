@@ -4679,7 +4679,7 @@ codepage = 1252
 
 [[guest]]
 name = "ctlinput"
-about = "起動のときの設定の窓のチェックボックスと押しボタンを SendInput のマウスとキーで動かすときの、活性化・メッセージの順・IsDialogMessageA の答えを確かめるゲスト (`guest/ctlinput.c`)。"
+about = "起動のときの設定の窓のチェックボックスと押しボタンを SendInput のマウスとキーで動かすときの、活性化・メッセージの順・IsDialogMessageA の答えと、WM_COMMAND の中で止めたボタンの上のマウスの宛先を確かめるゲスト (`guest/ctlinput.c`)。"
 golden = true
 
 [[guest]]

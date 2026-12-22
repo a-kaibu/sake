@@ -3,6 +3,8 @@
  * 起動のときの設定の窓 (guest/bootdlg.c、体験版 2037) を人が使うときに届くメッセージを、窓の手続きと、取り出した
  * メッセージと、IsDialogMessageA の答えで書く。
  *
+ * 終わりに、体験版 2061 と同じく、押したボタンをその WM_COMMAND の中で止めて (EnableWindow)、止めたボタンの上のマウスの宛先を書く。
+ *
  * - msg: 窓の手続きが受けたメッセージ (字下げは入れ子)。
  * - peek: 取り出したメッセージ (子へのものも)。続けて同じ WM_MOUSEMOVE は一度だけ書く。
  */
@@ -29,6 +31,7 @@ typedef struct {
 IMPORT LRESULT WINAPI DefDlgProcA(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 IMPORT BOOL WINAPI IsDialogMessageA(HWND hwnd, MSG *msg);
 IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
+IMPORT BOOL WINAPI EnableWindow(HWND hwnd, BOOL enable);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetCapture(void);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
@@ -46,6 +49,8 @@ static HWND text;
 static HWND check;
 static HWND ok;
 static int depth;
+/* WM_COMMAND の中でボタンを止めるか。 */
+static int stops;
 
 static void put_value(const char *name, DWORD value) {
     put(name);
@@ -114,6 +119,18 @@ static void put_args(UINT msg, WPARAM wparam, LPARAM lparam) {
     }
 }
 
+/* 押したボタンを、フォーカスを他へ移してから止める。 */
+static void stop(void) {
+    BOOL before;
+    SetFocus(check);
+    SetLastError(MARK);
+    before = EnableWindow(ok, FALSE);
+    indent();
+    put_value("stop", (DWORD)before);
+    put_value(" error", GetLastError());
+    put("\r\n");
+}
+
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     LRESULT result;
     DWORD error = GetLastError();
@@ -127,7 +144,14 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     put("\r\n");
     SetLastError(error);
     depth++;
-    result = msg == 0x0111u ? 0 : DefDlgProcA(hwnd, msg, wparam, lparam);
+    if (msg == 0x0111u) {
+        result = 0;
+        if (stops) {
+            stop();
+        }
+    } else {
+        result = DefDlgProcA(hwnd, msg, wparam, lparam);
+    }
     depth--;
     error = GetLastError();
     if (msg < 0x0132u || msg > 0x0138u) {
@@ -283,6 +307,17 @@ void entry(void) {
     pump("key.return");
     key(0x1B, 0x01);
     pump("key.escape");
+    stops = 1;
+    mouse(MOUSEEVENTF_LEFTDOWN);
+    pump("stopping.down");
+    mouse(MOUSEEVENTF_LEFTUP);
+    pump("stopping.up");
+    SetCursorPos(40 + 8 + 112, 40 + 31 + 92);
+    pump("over.stopped");
+    mouse(MOUSEEVENTF_LEFTDOWN);
+    pump("stopped.down");
+    mouse(MOUSEEVENTF_LEFTUP);
+    pump("stopped.up");
     put_value("destroy", (DWORD)DestroyWindow(made));
     put("\r\nctlinput: exit\r\n");
     ExitProcess(42);

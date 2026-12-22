@@ -4,6 +4,7 @@ use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::user32::control::Mouse;
+use crate::win::user32::family::WS_DISABLED;
 use crate::win::user32::{Hwnd, Point, Role, User};
 
 use super::{INPUT, MK_LBUTTON, MK_MBUTTON, MK_RBUTTON};
@@ -44,14 +45,21 @@ pub(in crate::win::user32) const fn aim(capture: Option<Hwnd>, under: Option<Hwn
     }
 }
 
-/// 点 `pt` がウィンドウ `hwnd` の見える子の上か (マウスを受ける子は [`User::window_at`] が先に降り、マウスを通す子は親が受けるので、残るのは受け方を測っていない子)。
+/// 点 `pt` がウィンドウ `hwnd` の見える子の上か (マウスを受ける子は [`User::window_at`] が先に降り、マウスを通す子と止めた子は親が受けるので、残るのは受け方を測っていない子)。
 ///
 /// # 契約
-/// - 拒む: マウスを通す Static の他の、見える子のどれの上でもなければ偽
-/// - 後: 点を含む長方形の、マウスを通さない見える子があれば真 @test(a_point_over_a_shown_child_finds_its_window)
+/// - 拒む: マウスを通す Static と止めた子の他の、見える子のどれの上でもなければ偽
+/// - 後: 点を含む長方形の、マウスを通さず止めてもいない見える子があれば真 @test(a_point_over_a_shown_child_finds_its_window) @test(sake::guests ctlinput::the_default_host_matches_windows)
 fn over_child(user: &User, hwnd: Hwnd, pt: Point) -> bool {
     user.window(hwnd.0).is_some_and(|parent| parent.children.iter().any(|child| user.window(child.0).is_some_and(|window| {
-        let through = matches!(&window.role, Role::Control(control) if control.kind.mouse(window.style) == Mouse::Through);
-        window.visible && !through && window.window.contains(pt.x, pt.y)
+        let passed = match &window.role {
+            Role::Guest => window.style & WS_DISABLED != 0,
+            Role::Control(control) => match control.kind.mouse(window.style) {
+                Mouse::Through | Mouse::Stopped => true,
+                Mouse::Takes | Mouse::Unmeasured => false,
+            },
+            Role::Dialog(_) | Role::Screen => false,
+        };
+        window.visible && !passed && window.window.contains(pt.x, pt.y)
     })))
 }

@@ -218,22 +218,25 @@ pub(in crate::win::user32) enum Mouse {
     Takes,
     /// 下のウィンドウへ通す (WM_NCHITTEST に HTTRANSPARENT)。
     Through,
+    /// 止めてある: 当たりを尋ねられずに飛ばされ、下のウィンドウが受ける。
+    Stopped,
     /// 測っていない。
     Unmeasured,
 }
 
 impl Kind {
-    /// 様式 `style` の、見えるコントロールのマウスのメッセージの受け方 (Windows 実機 guest/ctlinput.golden の over.text・over.check)。
+    /// 様式 `style` の、見えるコントロールのマウスのメッセージの受け方 (Windows 実機 guest/ctlinput.golden の over.text・over.check、
+    /// 止めたものは stopping.up・over.stopped)。
     ///
     /// # 契約
-    /// - 後: 使えるボタンは受け、SS_NOTIFY の無い使える文字の Static と組の枠は通し、他は測っていない @kani(user_control_mouse) @test(sake::guests ctlinput::the_default_host_matches_windows)
+    /// - 後: 止めたものは飛ばされ、使えるボタンは受け、SS_NOTIFY の無い使える文字の Static と組の枠は通し、他は測っていない @kani(user_control_mouse) @test(sake::guests ctlinput::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 様式はどの値でも (ビットを見るだけ)
     #[must_use]
     #[flux_rs::spec(fn(&Self, u32) -> Mouse)]
     pub(in crate::win::user32) const fn mouse(&self, style: u32) -> Mouse {
         if style & super::family::WS_DISABLED != 0 {
-            return Mouse::Unmeasured;
+            return Mouse::Stopped;
         }
         match self {
             Self::PushButton { .. } | Self::CheckBox { .. } => Mouse::Takes,
