@@ -81,6 +81,7 @@ GetClipboardOwner@0
 GetClipboardSequenceNumber@0
 GetClipboardViewer@0
 GetCursor@0
+GetCursorInfo@4
 GetCursorPos@4
 GetDC@4
 GetDesktopWindow@0

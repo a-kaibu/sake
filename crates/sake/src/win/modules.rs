@@ -153,10 +153,10 @@ pub(super) fn runtime(name: &str) -> Option<&'static [u8]> {
 pub(super) fn libraries(beside: &[crate::run::Library<'_>]) -> Libraries {
     let mut libraries: Libraries = beside
         .iter()
-        .map(|library| (file_name(library.name).into_owned(), Library { path: format!("C:\\{}", library.name), bytes: Contents::Beside(std::rc::Rc::clone(&library.bytes)) }))
+        .map(|library| (file_name(library.name).into_owned(), Library { path: ["C:\\", library.name].concat(), bytes: Contents::Beside(std::rc::Rc::clone(&library.bytes)) }))
         .collect();
     for (name, bytes) in sake_crt::RUNTIMES {
-        let path = if name == "kernelbase.dll" { KERNELBASE_PATH.to_owned() } else { format!("{SYSTEM_DIR}{name}") };
+        let path = if name == "kernelbase.dll" { KERNELBASE_PATH.to_owned() } else { [SYSTEM_DIR, name].concat() };
         libraries.insert(name.to_owned(), Library { path, bytes: Contents::Runtime(bytes) });
     }
     libraries

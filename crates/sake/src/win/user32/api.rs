@@ -11,7 +11,7 @@ use super::defproc::{def_window_proc_a, def_window_proc_w};
 use super::input::send::send_input;
 use super::input::api::{get_async_key_state, get_active_window, get_focus, get_key_state, show_window, translate_message};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
-use super::input::cursor::{clip_cursor, get_cursor_pos, set_cursor_pos};
+use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};
 use super::input::focus::set_focus;
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc};
 use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer};
@@ -26,7 +26,7 @@ use crate::win::{Env, Reply, Windows, state};
 use kome::{ProcessId, ThreadId};
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 45] = [
+pub static APIS: [Api; 46] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -57,6 +57,7 @@ pub static APIS: [Api; 45] = [
     api!(User32, "SetCursorPos", set_cursor_pos, crate::win::api::FirstUse::CALLED),
     api!(User32, "ClipCursor", clip_cursor),
     api!(User32, "GetCursorPos", get_cursor_pos),
+    api!(User32, "GetCursorInfo", get_cursor_info),
     api!(User32, "SendInput", send_input, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetKeyState", get_key_state),
     api!(User32, "GetAsyncKeyState", get_async_key_state),
