@@ -1,6 +1,6 @@
 //! 通知の対象は再生中の位置。開始時の同位置の通知と明示的な Stop は別扱い。
 
-use super::{cursor, notify};
+use super::{cursor, lock, notify};
 use crate::win::cases::DsoundCase;
 
 /// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
@@ -187,5 +187,3 @@ fn dsound_play_looping() {
         assert_eq!(answer, Ok((!primary || flags == 1).then_some(flags == 1)));
     }
 }
-
-use super::{cursor, lock, notify};
