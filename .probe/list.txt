@@ -1,0 +1,2 @@
+formstay kernel32 user32 gdi32
+formbare kernel32 user32 gdi32
