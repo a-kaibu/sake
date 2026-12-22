@@ -2491,3 +2491,13 @@ name = "intercmp"
 about = "比べる交換と足す交換 (InterlockedCompareExchange・InterlockedExchangeAdd)、触れない番地での不可分の操作の例外のゲスト (`guest/intercmp.c`、体験版 35b2 の mono)。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "spinzero"
+about = "回る回数を使い切ったクリティカルセクションで待つゲスト (`guest/spinzero.c`、体験版 35b2 の mono)。"
+golden = true
+
+[[guest]]
+name = "oncemetricall"
+about = "プロセスで最初の GetSystemMetrics の番号ごとの最後のエラーのゲスト (`guest/oncemetricall.c`、体験版 35b2)。"
+golden = true

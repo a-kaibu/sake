@@ -3,7 +3,6 @@
 //! docs/proofs.tsv。構造体の他の欄と Windows 実機との照合は guest/spincount.c の縦断試験。
 
 use super::{DEFAULT_SPIN, ExInit, NO_DEBUG_INFO, RECORDS, SPIN_MASK, contended_spin, ex_request, given_spin, handed, record_at, record_image, section_image, unwaited, waiters};
-use crate::win::cases::Kernel32Case;
 use kome::WaitOutcome;
 
 /// 待つスレッドの数は LockCount の上位 30 ビットの 1 の補数で、下の 2 ビット (持ち主・起こしたスレッドの印) に
@@ -23,15 +22,17 @@ fn section_wait_and_wake() {
         _ => (WaitOutcome::Interrupted, false),
     };
     assert_eq!(handed(outcome), signaled);
-    // 待つ前の SpinCount: 動的な印があり回る回数が 0 でなければ回る回数だけ一つ減り、印は残る。
+    // 待つ前の SpinCount: 動的な印があり回る回数が 100 より多ければ回る回数だけ一つ減り、印は残る。他は変わらない。
     let spin: u32 = kani::any();
-    match contended_spin(spin) {
-        Ok(next) => assert!(spin & 0x0200_0000 != 0 && spin & 0x00FF_FFFF != 0 && next == spin - 1),
-        Err(Kernel32Case::ForeignSectionFields) => assert!(spin & 0x0200_0000 == 0),
-        Err(Kernel32Case::DynamicSpinCountAtZero) => assert!(spin & 0x0200_0000 != 0 && spin & 0x00FF_FFFF == 0),
-        Err(_) => panic!("contended_spin の他の扱わない使い方"),
+    let next = contended_spin(spin);
+    if spin & 0x0200_0000 != 0 && spin & 0x00FF_FFFF > 100 {
+        assert_eq!(next, spin - 1);
+        assert_eq!(next & 0xFF00_0000, spin & 0xFF00_0000);
+    } else {
+        assert_eq!(next, spin);
     }
-    assert_eq!(contended_spin(DEFAULT_SPIN).ok(), Some(0x0200_07CF));
+    kani::cover!(next != spin, "減る");
+    assert_eq!(contended_spin(DEFAULT_SPIN), 0x0200_07CF);
     // 初めて待ったセクションの記録: Type 0、CriticalSection、列のつなぎ、EntryCount 0、ContentionCount 1、Flags 0。
     let (cs, flink, blink): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let image = record_image(cs, flink, blink);
