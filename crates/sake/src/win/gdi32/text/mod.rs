@@ -16,6 +16,7 @@ mod strike;
 pub mod sysface;
 pub mod system;
 mod cleartype;
+pub(crate) mod outline;
 mod bytecode;
 pub(crate) mod glyphform;
 

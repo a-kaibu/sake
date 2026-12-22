@@ -75,7 +75,7 @@ pub const ARROW: Hcursor = Hcursor(0x0001_0003);
 /// 最初のカーソルのハンドル (奇数で、ウィンドウのハンドルと重ならない範囲)。
 const FIRST_CURSOR: u32 = 0x0003_0001;
 
-/// CreateCursor のカーソル。
+/// CreateCursor か資源のカーソル。
 #[derive(Debug, PartialEq, Eq)]
 pub struct Cursor {
     /// ホットスポット。

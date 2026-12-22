@@ -39,6 +39,7 @@ mod nodeguests;
 mod top_family;
 mod window_rects;
 mod trials;
+mod trial_installs;
 mod trials_store;
 mod rewrites;
 mod deadlines;

@@ -17,7 +17,10 @@ use super::{Event, event};
 /// - 失敗: 何も変えない @test(sake-host-native::bench bench::a_script_refuses_a_line_that_is_not_an_input)
 pub fn inputs(text: &str) -> Result<Pending, ReplayError> {
     let mut pending = Pending::default();
-    for (line, text) in (1..).zip(text.lines()).filter(|(_, text)| !text.is_empty() && !text.starts_with('#')) {
+    for (line, text) in (1..).zip(text.lines()) {
+        if text.is_empty() || text.starts_with('#') {
+            continue;
+        }
         let Event::Input { now, event: Some(event) } = event(text, line)? else {
             return Err(ReplayError::Format { line, reason: "入力の届く input の行でない" });
         };
