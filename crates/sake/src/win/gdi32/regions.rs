@@ -5,6 +5,7 @@
 //! 左から右へ並ぶ。GetRegionData の並びがこの正規の形。
 
 use crate::win::cases::Gdi32Case;
+use crate::win::error::WinError;
 use sake_cpu::integer::saturating_usize_from_i128;
 use crate::guest::Va;
 use crate::end::End;
@@ -518,11 +519,12 @@ fn create_polygon_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (points, count, mode): (u32, u
 /// gdi32 の ExtCreateRegion: RGNDATA のバイト列から領域を作る。
 ///
 /// 実機で測った規則 (guest/gdiclip.golden): ヘッダ (32 バイト) と矩形の並びを読む。数が足りなければ失敗、
-/// 0 や NULL なら NULL。xform は単位行列なら通る。
+/// 0 や NULL なら NULL。xform は単位行列なら通る。0・NULL・数の足りない呼び出しは
+/// ERROR_INVALID_PARAMETER (87) で 0 (guest/gdiclip.golden の err 系列、membad プローブの extcr 系列)。
 ///
 /// # 契約
 /// - 拒む: 読めないデータ、単位行列でない xform、ハンドルの番号が尽きたら `End`
-/// - 後: データの矩形の領域を作ってハンドルを返す。0 や NULL、数の足りないデータなら 0
+/// - 後: データの矩形の領域を作ってハンドルを返す。0 や NULL、数の足りないデータなら ERROR_INVALID_PARAMETER で 0 @test(sake::guests gdiclip::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
@@ -532,10 +534,10 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32
     let at = ctx.at();
     const API: &str = "ExtCreateRegion";
     if data == 0 || count == 0 {
-        return Ok(Reply::Return(0));
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     if count < 32 {
-        return Ok(Reply::Return(0));
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     if xform != 0 {
         // 単位行列 (eM11=eM22=1.0f、他は 0) だけ通す。
@@ -553,7 +555,7 @@ fn ext_create_region(ctx: &mut Ctx<'_, '_, Gdi>, (xform, count, data): (u32, u32
     let nrects = dword(&header, 2);
     let need = 32u32.saturating_add(nrects.saturating_mul(16));
     if count < need {
-        return Ok(Reply::Return(0));
+        return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     let mut rows = Vec::new();
     let mut i = 0u32;

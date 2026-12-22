@@ -1374,9 +1374,9 @@ verified = ["threadexit.golden: exit_thread, exit_thread.code, exit_thread.after
 [[api]]
 module = "gdi32"
 name = "ExtCreateRegion"
-contract = "RGNDATA のバイト列から領域を作る。0 や NULL、数の足りないデータなら 0。xform は単位行列だけ。"
+contract = "RGNDATA のバイト列から領域を作る。0 や NULL、数の足りないデータなら ERROR_INVALID_PARAMETER で 0。xform は単位行列だけ。"
 unsupported = ["Gdi32Case::UnreadableRect", "Gdi32Case::UnreadableData", "Gdi32Case::NonIdentityXform", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::UnreadableXform", "Gdi32Case::UnreadableRectangle"]
-verified = ["gdiclip.golden: ext, ext.short, ext.zero, ext.null, ext.xform"]
+verified = ["gdiclip.golden: ext, ext.short, ext.zero, ext.null, ext.xform, err.short, err.zero, err.null, err.good"]
 
 [[api]]
 module = "gdi32"
