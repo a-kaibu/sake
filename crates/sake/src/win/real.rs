@@ -213,13 +213,31 @@ impl Real {
         Double::of(self).power(Double::of(exponent)).real()
     }
 
+    /// 三角関数を計算せずに決まる、弧度の角 `self` の (正弦と正接, 余弦)。
+    ///
+    /// # 契約
+    /// - 拒む: 有限で 0 でなければ `None` (値は計算して決まる)
+    /// - 後: 有限でなければどちらも [`Real::unsettled`] の数、0 は同じ符号の 0 と 1 @kani(real_plain_angles)
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(Self) -> Option<(Real, Real)>)]
+    const fn plain_angle(self) -> Option<(Real, Real)> {
+        match self.unsettled() {
+            Some(answer) => Some((answer, answer)),
+            None if self.is_zero() => Some((self, Real::ONE)),
+            None => None,
+        }
+    }
+
     /// 弧度で表した角 `self` の、x87 の三角関数の命令 `function` の二つの答え (FSINCOS は sin と cos、FPTAN は tan と 1)。
     ///
     /// 倍精度を経て単精度に丸める。命令の範囲 (2^63 未満) の外の角は、先に π × 2^62 で割った余り (FPREM1) にする。
     ///
     /// # 契約
-    /// - 後: 無限大と NaN は NaN、他は命令の答え @test(the_rules_match_the_windows_grid) @test(sake::guests d2dmath::the_default_host_matches_windows) @test(huge_angles_come_into_range)
+    /// - 後: [`Real::plain_angle`] の角はその答え、他は命令の答え @kani(real_plain_angles) @test(the_rules_match_the_windows_grid) @test(sake::guests d2dmath::the_default_host_matches_windows) @test(huge_angles_come_into_range)
     pub(in crate::win) fn trig(self, function: Function) -> (Real, Real) {
+        if let Some(answer) = self.plain_angle() {
+            return answer;
+        }
         let mut angle = F80::from_f32_bits(self.0).value;
         loop {
             match angle.trig(function, Rounding::Nearest) {

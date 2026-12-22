@@ -1,7 +1,7 @@
 //! Direct2D の行列・色の規則の証明。曲線と三角関数の値は範囲外 (guest/d2dmath.golden の全てのビットの照合)。
 
 use super::color::{Level, Route, clamped};
-use super::matrix::{invertible, sine_cosine};
+use super::matrix::{invertible, leaning, sine_cosine};
 use crate::win::real::Real;
 
 fn any() -> Real {
@@ -62,4 +62,20 @@ fn d2d_channel_is_clamped() {
         Level::End(Real::ZERO)
     };
     assert_eq!(clamped(value), expected);
+}
+
+/// 原点 (どちらの符号の 0 でも) の周りの傾けは、全ての係数のビット列をそのまま要素に置いて移動を持たず、係数が 0 の傾けは、有限の全ての点の
+/// 周りで何も動かさない。
+#[kani::proof]
+#[kani::unwind(7)]
+fn d2d_leaning_fixes_its_center() {
+    let (first, second, zero, one) = (any(), any(), Real::ZERO, Real::ONE);
+    if first.is_zero() && second.is_zero() {
+        let (along, down) = (any(), any());
+        assert_eq!(leaning(along, down, first, second), [one, down, along, one, zero, zero]);
+    }
+    kani::assume(first.is_finite() && second.is_finite());
+    let [m11, m12, m21, m22, dx, dy] = leaning(zero, zero, first, second);
+    assert_eq!((m11, m22), (one, one));
+    assert!(m12.is_zero() && m21.is_zero() && dx.is_zero() && dy.is_zero());
 }

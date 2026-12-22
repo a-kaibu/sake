@@ -520,6 +520,18 @@ kani = "d2d_right_angles"
 domain = "直角の倍数の正弦と余弦。他の角の値は guest/d2dmath.c の縦断試験"
 
 [[check]]
+apis = ["d2d1!D2D1MakeSkewMatrix"]
+clauses = []
+kani = "d2d_leaning_fixes_its_center"
+domain = "原点の周りの全ての係数と、係数 0 の有限の全ての点。角からの係数の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!D2D1SinCos", "d2d1!D2D1Tan"]
+clauses = []
+kani = "real_plain_angles"
+domain = "計算せずに決まる角 (無限大・NaN・0) の判定と答えの全てのビットの並び。他の角の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!Direct3DCreate9"]
 clauses = []
 kani = "d3d9_versions"

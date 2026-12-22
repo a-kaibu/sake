@@ -83,11 +83,20 @@ fn slope(angle: Real) -> Real {
 /// D2D1MakeSkewMatrix: 点 (`x`, `y`) を動かさない、度 `angle_x` と `angle_y` の傾け。
 ///
 /// # 契約
-/// - 後: 傾けの行列。点が原点でなければ、原点へ移す行列・傾け・戻す行列の積 (NaN と無限大は積で他の要素にも広がる) @test(sake::guests d2dmath::the_default_host_matches_windows)
+/// - 後: 二つの角の [`slope`] を係数とする [`leaning`] @test(sake::guests d2dmath::the_default_host_matches_windows)
 #[flux_rs::spec(fn(Real, Real, Real, Real) -> [Real; 6])]
 pub(super) fn skew(angle_x: Real, angle_y: Real, x: Real, y: Real) -> Matrix {
+    leaning(slope(angle_x), slope(angle_y), x, y)
+}
+
+/// 点 (`x`, `y`) を動かさない、横の係数 `along` と縦の係数 `down` の傾け。
+///
+/// # 契約
+/// - 後: 傾けの行列。点が原点でなければ、原点へ移す行列・傾け・戻す行列の積 (NaN と無限大は積で他の要素にも広がる) @kani(d2d_leaning_fixes_its_center) @test(sake::guests d2dmath::the_default_host_matches_windows)
+#[flux_rs::spec(fn(Real, Real, Real, Real) -> [Real; 6])]
+pub(super) fn leaning(along: Real, down: Real, x: Real, y: Real) -> Matrix {
     let (zero, one) = (Real::ZERO, Real::ONE);
-    let shape = [one, slope(angle_y), slope(angle_x), one, zero, zero];
+    let shape = [one, down, along, one, zero, zero];
     if x.is_zero() && y.is_zero() {
         return shape;
     }

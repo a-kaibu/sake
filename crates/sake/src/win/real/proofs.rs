@@ -41,3 +41,17 @@ fn real_classes() {
     };
     assert_eq!(value.unsettled(), expected);
 }
+
+/// 全てのビット列: 三角関数を計算せずに答えるのは、無限大 (不定値)・NaN (静かにした数)・0 (同じ符号の 0 と 1) だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn real_plain_angles() {
+    let bits: u32 = kani::any();
+    let expected = match bits & 0x7FFF_FFFF {
+        0 => Some((Real(bits), Real::ONE)),
+        0x7F80_0000 => Some((INDEFINITE, INDEFINITE)),
+        0x7F80_0001.. => Some((Real(bits | QUIET), Real(bits | QUIET))),
+        _ => None,
+    };
+    assert_eq!(Real(bits).plain_angle(), expected);
+}

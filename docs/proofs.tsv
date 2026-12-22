@@ -83,6 +83,7 @@ cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0
 d2d_channel_is_clamped	1	全ての値
 d2d_color_routes	1	全ての番号の組
 d2d_invertible_diagonals	1	一方の対角が 1 の対角行列の、有限の全ての値
+d2d_leaning_fixes_its_center	7	原点の周りの全ての係数と、係数 0 の有限の全ての点
 d2d_right_angles	6	0・90・180・270 度と一回り
 d3d8_adapter_answers	90	任意の 32 ビットの装置の種類・形式・標本の数
 d3d8_back_counts	1	任意の数と任意の表への出し方
@@ -535,6 +536,7 @@ protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome
 quartz_wanted	17	IID の全ての 16 バイト
 read_only_refuses_removal	1	任意の 32 ビットの属性の値と全ての変更の種類
 real_classes	1	全ての 32 ビットの並び
+real_plain_angles	1	全ての 32 ビットの並び
 registry_name_segments	1	読み方と空かの全ての組
 registry_open_answers	1	u32 の全てのハンドルと全ての値の数
 registry_query_delivery	1	u32 の全ての番地と大きさ
