@@ -299,7 +299,7 @@ pub(crate) trait Floats {
         self.readable(size, extent, r)
     }
 
-    /// 和・差・積・商。丸めが既定で、不正確の印は立っているものとする。
+    /// 和・差・積・商。丸めは既定とし、誤差の有無は確かめない ([`lossless::Lossless`])。
     ///
     /// # 契約
     /// - 前: `op` は和・差・積・商のどれか。制御の語は確かめてある @caller
@@ -330,7 +330,7 @@ pub(crate) trait Floats {
         self.require_result(size, extent, r, exact)
     }
 
-    /// 平方根。丸めが既定で、不正確の印は立っているものとする。
+    /// 平方根。丸めは既定とし、誤差の有無は確かめない ([`lossless::Lossless`])。
     ///
     /// # 契約
     /// - 前: 制御の語は確かめてある @caller
@@ -357,7 +357,7 @@ pub(crate) trait Floats {
         self.readable(Size::Double, extent, r)
     }
 
-    /// 倍精度の欄を単精度へ狭めた値 (下の二つの欄。上は 0)。丸めが既定で、不正確の印は立っているものとする。
+    /// 倍精度の欄を単精度へ狭めた値 (下の二つの欄。上は 0)。丸めは既定とし、誤差の有無は確かめない ([`lossless::Lossless`])。
     ///
     /// # 契約
     /// - 前: 制御の語は確かめてある @caller

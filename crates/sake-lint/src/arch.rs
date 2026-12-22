@@ -513,7 +513,7 @@ pub(crate) const HOST_IO_BREAKS: [fn(&mut Repo); 16] = [
     // 外の関数を宣言するモジュールを io_paths から外す。
     |repo| repo.edit(ARCHITECTURE, |text| text.replace("io_paths = [\"crate::imports\"]", "io_paths = []")),
     // host.rs が包み (crate::imports) を使うのは、表が host_io に書いているから。
-    |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"src/engine.rs\", \"src/host.rs\", \"src/imports.rs\", \"tests/common/mod.rs\", \"tests/mac.rs\", \"tests/node.rs\"]", "host_io = [\"src/engine.rs\", \"src/imports.rs\", \"tests/common/mod.rs\", \"tests/mac.rs\", \"tests/node.rs\"]")),
+    |repo| repo.edit(ARCHITECTURE, |text| text.replace("host_io = [\"src/engine.rs\", \"src/host.rs\", ", "host_io = [\"src/engine.rs\", ")),
 ];
 
 /// ARCH003 の壊し方。

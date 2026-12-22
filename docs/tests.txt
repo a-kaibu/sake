@@ -598,6 +598,7 @@ sake-linux stack::tests::too_long_arguments_are_refused
 sake-linux thread::tests::names_come_from_the_last_part_of_the_path
 sake-linux thread::tests::only_the_superuser_changes_identity
 sake-linux::arm64 arm64::programs_end_like_linux
+sake-linux::arm64 arm64::translated_arm64_programs_end_as_the_reference
 sake-linux::native a_command_on_a_real_runtime_runs_like_linux
 sake-linux::native a_guest_that_maps_zeros_over_itself_ends_like_linux
 sake-linux::native an_ignored_signal_is_not_inherited
@@ -680,6 +681,11 @@ sake-mpeg1 frame::tests::scaling_in_sixteen_bits_is_exact
 sake-mpeg1 frame::tests::sizes_round_up_to_macroblocks
 sake-mpeg1 motion::tests::vectors_wrap_into_their_reach
 sake-mpeg1 system::tests::packets_split_by_their_stream
+sake-node::linux linux::a_sort_on_node_reads_the_standard_input
+sake-node::linux linux::every_linux_program_on_node_ends_as_the_reference
+sake-node::linux linux::every_processor_shares_one_host
+sake-node::linux linux::other_files_on_node_are_refused
+sake-node::linux linux::random_bytes_on_node_differ
 sake-node::mac mac::a_mac_loop_on_node_stays_translated
 sake-node::mac mac::a_wide_product_on_node_is_computed_by_the_host
 sake-node::mac mac::every_mac_program_on_node_ends_as_on_macos
@@ -754,6 +760,7 @@ sake-ssa::ssa arm64::simplify_is_equivalent_on_arm64_blocks
 sake-ssa::ssa arm64::the_arm64_reach_is_where_the_lifter_ends
 sake-ssa::ssa arm64_float::arm64_floats_match_the_reference_at_the_edges
 sake-ssa::ssa arm64_float::arm64_fused_sums_round_once
+sake-ssa::ssa arm64_float::exact_arm64_floats_match_the_reference_at_the_edges
 sake-ssa::ssa arm64_float::ordinary_arm64_floats_stay_in_the_block
 sake-ssa::ssa atomic::a_locked_read_does_not_reuse_an_earlier_load_of_the_same_address
 sake-ssa::ssa atomic::deduplication_does_not_reuse_a_load_across_a_locked_instruction
@@ -1026,6 +1033,7 @@ sake-wasm::differential wide_run::x64_code_rewritten_by_a_linked_block_runs_anew
 sake-wasm::differential wide_run::x64_runs_match_the_reference_at_every_budget
 sake-wasm::differential wide_run_arm64::arm64_blocks_chain_without_returning_to_the_host
 sake-wasm::differential wide_run_arm64::arm64_code_rewritten_by_a_linked_block_runs_anew
+sake-wasm::differential wide_run_arm64::arm64_floats_stay_translated_before_and_after_the_first_rounding
 sake-wasm::differential wide_run_arm64::arm64_runs_match_the_reference_at_every_budget
 sake-wasm::differential wide_vector::an_x64_loop_carries_vectors_between_rounds
 sake-wasm::differential wide_vector::every_vector_operation_runs_the_same_in_wasm
