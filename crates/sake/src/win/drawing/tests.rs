@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use proptest::prelude::*;
 
-use super::{Address, Blend, Corner, Drawing, Dye, Filter, HEAVIEST, MOST, RECENT, Shade, Sheet, Stroke, Triangle};
+use super::{Address, Blend, Corner, Drawing, Dye, Filter, HEAVIEST, MOST, Mesh, RECENT, Shade, Sheet, Stroke, Triangle};
 use crate::win::geom::Rect;
 
 /// 試す面の幅と高さ。
@@ -43,19 +43,24 @@ fn shade() -> impl Strategy<Value = Shade> {
     prop_oneof![
         Just(Shade::Diffuse),
         any::<[u8; 4]>().prop_map(Shade::Flat),
-        (sheet, any::<[u8; 4]>(), any::<[u8; 4]>(), any::<Option<u8>>()).prop_map(|(sheet, tint, glow, alpha)| Shade::Texture { sheet, dye: Dye { tint, glow, alpha } }),
+        (sheet, any::<[u8; 4]>(), any::<[u8; 4]>()).prop_map(|(sheet, tint, glow)| Shade::Texture { sheet, dye: Dye { tint, glow } }),
     ]
+}
+
+/// 面の全てへ描く、頂点 `corners` の三角形。
+fn placed(corners: [Corner; 3]) -> Option<Triangle> {
+    Mesh::new(&corners, Rect { left: 0, top: 0, right: u32::from(SIZE.0), bottom: u32::from(SIZE.1) })?.triangle([0, 1, 2], true)
 }
 
 /// 面からはみ出す所にも頂点の在る三角形。
 fn triangle() -> impl Strategy<Value = Triangle> {
     let corner = (-3i16..10, -3i16..8, any::<[u8; 4]>(), 0u8..3, 0u8..3).prop_map(|(x, y, color, u, v)| Corner { x: i64::from(x).saturating_mul(256), y: i64::from(y).saturating_mul(256), place: [f32::from(x), f32::from(y)], color, glow: [0; 4], uv: [f32::from(u), f32::from(v)] });
-    prop::array::uniform3(corner).prop_filter_map("面積の無い三角形", |corners| Triangle::new(corners, true))
+    prop::array::uniform3(corner).prop_filter_map("面積の無い三角形", placed)
 }
 
 /// 一手。
 fn step() -> impl Strategy<Value = Step> {
-    let blend = prop_oneof![Just(Blend::Replace), Just(Blend::Sum), Just(Blend::Over), Just(Blend::Glow)];
+    let blend = prop_oneof![Just(Blend::Replace), Just(Blend::Sum), Just(Blend::Over), Just(Blend::Glow), Just(Blend::Veil)];
     prop_oneof![
         1 => (part(), any::<u32>()).prop_map(|(part, color)| Step::Fill(part, color)),
         1 => (0..140usize, any::<u8>()).prop_map(|(at, value)| Step::Write(at, value)),
@@ -112,7 +117,7 @@ proptest! {
 #[test]
 fn a_long_list_is_painted() {
     let place = |x: i16, y: i16| Corner { x: i64::from(x).saturating_mul(256), y: i64::from(y).saturating_mul(256), place: [f32::from(x), f32::from(y)], color: [9; 4], glow: [0; 4], uv: [0.0; 2] };
-    let triangle = Triangle::new([place(0, 0), place(9, 0), place(0, 9)], true).unwrap();
+    let triangle = placed([place(0, 0), place(9, 0), place(0, 9)]).unwrap();
     let clip = Rect { left: 0, top: 0, right: 1, bottom: 1 };
     let mut drawing = Drawing::new(SIZE.0, SIZE.1, false);
     let flat = Stroke::Triangle { triangle, shade: Shade::Flat([1, 2, 3, 4]), blend: Blend::Replace, floor: None, clip };
@@ -124,7 +129,7 @@ fn a_long_list_is_painted() {
     assert!(drawing.strokes.is_empty());
     let textured = |texels: &Rc<Vec<u8>>| {
         let sheet = Sheet { width: 1024, height: 4096, texels: Rc::clone(texels), alpha: false, address: [Address::Clamp; 2], filter: Filter::Point };
-        Stroke::Triangle { triangle, shade: Shade::Texture { sheet, dye: Dye { tint: [255; 4], glow: [0; 4], alpha: None } }, blend: Blend::Replace, floor: None, clip }
+        Stroke::Triangle { triangle, shade: Shade::Texture { sheet, dye: Dye { tint: [255; 4], glow: [0; 4] } }, blend: Blend::Replace, floor: None, clip }
     };
     let texels = Rc::new(vec![7; HEAVIEST / 4]);
     for _ in 0..RECENT {

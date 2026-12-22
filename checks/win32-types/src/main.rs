@@ -153,7 +153,7 @@ impl<'a> Table<'a> {
             for (name, value) in attribute.value() {
                 match (name.as_str(), value) {
                     ("CountParamIndex", Value::I16(at)) => text.push_str(&format!("#{at}")),
-                    ("CountConst", Value::I32(count)) => text.push_str(&format!("#={count}")),
+                    ("CountConst", Value::I32(_)) => return Err(format!("{} は決まった数の並び (表に書く形を決める)", param.name())),
                     ("BytesParamIndex", Value::I16(at)) => text.push_str(&format!("%{at}")),
                     _ => {}
                 }

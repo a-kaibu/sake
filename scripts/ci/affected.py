@@ -626,9 +626,10 @@ def select_tests(change, table):
 # ---- Windows の実機 ----
 
 # 変えたら、選んだゲストを実機と実ホストの両方で確かめるもの (実機を動かす台本)。
-NATIVE = r"^scripts/ci/windows\.sh$"
-# 製品の Windows でだけ作られる部分と、その土台 (sake-lint の windows-host が、他の crate の cfg(windows) を拒む)。
-HOST = r"^(?:crates/sake-(?:host-native|cli|rawread-ci)/|scripts/ci/(?:windows\.sh|rawread))"
+NATIVE = r"^scripts/ci/(?:windows|windows-guests|native-guest)\.sh$"
+# 製品の Windows でだけ作られる部分と、それを動かす台本 (sake-lint の changed-only が、他の crate の cfg(windows) を拒む。コマンドの
+# 振る舞いは Linux の試験が確かめる)。
+HOST = r"^(?:crates/sake-(?:host-native|rawread-ci)/|scripts/ci/(?:sake-windows\.sh|windows-guests\.sh|rawread))"
 # 実機の環境を作る台本。
 MACHINE = r"^scripts/ci/(?:audio-device|system-fonts|redist|timer_resolution|windows_profile|fonts)"
 
@@ -782,11 +783,13 @@ def jobs(change, tests, proofs):
     (こた 2026-12-22「もっと！ドラスティックに」。二つが PR の run の長さと枠の大半を占めていた)。
     """
     if change is None:
-        return dict.fromkeys(("test", "windows", "trials", "cross", "stages", "oracle", "bench", "kani", "flux", "wasm", "arm64"), True)
+        return dict.fromkeys(("test", "windows", "sake-windows", "trials", "cross", "stages", "oracle", "bench", "kani", "flux", "wasm", "arm64"), True)
     flux = flux_files(change)
+    native, hosted = native_guests(change)
     wanted = {
         "test": tests is None or bool(tests),
-        "windows": native_guests(change) != (set(), set()),
+        "windows": native != set(),
+        "sake-windows": hosted != set(),
         "trials": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|trial-stages\.tsv|kikizake\.rev)$|docs/trial-scenes/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))"),
         "cross": matches(change, r"^(?:docs/trials\.tsv|scripts/ci/trials\.sh)$"),
         "stages": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|trial-stages\.tsv|trial-scenes/.*)$|scripts/ci/(?:trials\.sh|trial_(?:scenes|stages)\.py)$)"),

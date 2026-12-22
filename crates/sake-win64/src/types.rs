@@ -25,8 +25,6 @@ pub enum Direction {
 pub enum Count {
     /// 一つ。
     One,
-    /// 決まった数。
-    Fixed(usize),
     /// 引数の番号が持つ数。
     Param(usize),
     /// 引数の番号が持つバイト数。
@@ -256,9 +254,8 @@ impl Value {
         let rest = code.get(1..)?;
         let Some(at) = rest.find(['#', '%']) else { return Some(Self::Pointed(Pointed { direction, to: Kind::pointed(rest), count: Count::One })) };
         let (to, count) = rest.split_at_checked(at)?;
-        let count = match count.strip_prefix("#=") {
-            Some(fixed) => Count::Fixed(fixed.parse().ok()?),
-            None if count.starts_with('#') => Count::Param(count.get(1..)?.parse().ok()?),
+        let count = match count.strip_prefix('#') {
+            Some(at) => Count::Param(at.parse().ok()?),
             None => Count::Bytes(count.get(1..)?.parse().ok()?),
         };
         Some(Self::Pointed(Pointed { direction, to: Kind::pointed(to), count }))

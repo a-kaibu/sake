@@ -55,13 +55,8 @@ mod tests {
         assert_eq!(write.params, [handle, pointer, Value::Word, pointer, Value::Pointed(Pointed { direction: Direction::Both, to: Kind::Struct("OVERLAPPED"), count: Count::One })]);
         let wait = function("kernel32", "WaitForMultipleObjects").unwrap();
         assert_eq!(wait.params[1], Value::Pointed(Pointed { direction: Direction::Read, to: Kind::Handle, count: Count::Param(0) }));
-        let fixed = |code: &str| rows("fn").iter().filter(|row| row[4].contains(code)).map(|row| (function(row[1], row[2]).unwrap(), row[4].split(',').position(|param| param.contains(code)).unwrap(), row[4])).next().unwrap();
-        for code in ["#=", "%"] {
-            let (found, at, row) = fixed(code);
-            let number = row.split(',').nth(at).unwrap().rsplit(['=', '%']).next().unwrap().parse().unwrap();
-            let expected = if code == "%" { Count::Bytes(number) } else { Count::Fixed(number) };
-            assert!(matches!(found.params[at], Value::Pointed(Pointed { count, .. }) if count == expected), "{row}");
-        }
+        let groups = function("advapi32", "AdjustTokenGroups").unwrap();
+        assert_eq!(groups.params[4], Value::Pointed(Pointed { direction: Direction::Write, to: Kind::Struct("TOKEN_GROUPS"), count: Count::Bytes(3) }));
         assert_eq!(function("kernel32", "ExitProcess").unwrap().answer, None);
         assert_eq!(function("kernel32", "GetLastError").unwrap().params, []);
     }

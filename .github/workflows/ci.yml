@@ -29,7 +29,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  # ゲストは clang・lld-link・llvm-dlltool でビルドする (crates/sake-testkit/build.rs)。
+  # ゲストは clang・lld-link・llvm-dlltool でビルドする (crates/sake-guestbuild)。
   SAKE_LLVM_BIN: /usr/lib/llvm-18/bin
 
 jobs:
@@ -47,6 +47,7 @@ jobs:
       ready: ${{ steps.ready.outputs.ready }}
       checked: ${{ steps.ready.outputs.checked }}
       windows: ${{ steps.jobs.outputs.windows }}
+      sake-windows: ${{ steps.jobs.outputs.sake-windows }}
       trials: ${{ steps.jobs.outputs.trials }}
       cross: ${{ steps.jobs.outputs.cross }}
       stages: ${{ steps.jobs.outputs.stages }}
@@ -714,10 +715,109 @@ jobs:
         run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
 
   windows:
-    # Windows 実機で guest/headless.golden を確かめ、sake の実ホストの結果と比べる。
+    # Windows 実機で guest/*.golden を確かめる。ゲストを作って動かす道具 (scripts/ci/native-guest.sh) は main の run の残したものを使い、変えた
+    # ゲストだけを作るので、Rust のツールチェーンは道具の源を変えたときだけ入る。
     name: windows
     needs: scope
     if: github.event.action != 'closed' && needs.scope.outputs.windows == 'true'
+    permissions:
+      contents: read
+      actions: read
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      SAKE_LLVM_BIN: C:\Program Files\LLVM\bin
+      # 既定の Windows の Python は標準出力を 1252 で書き、日本語の行で落ちる。
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+      - name: 変更の起点
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: scripts/ci/check-base.sh
+      # Windows の C: はネットワーク越しの遅いディスク、D: は VM 直結の速いディスク (作業領域と RUNNER_TEMP は D:)。
+      # ツールチェーンと cargo のキャッシュと一時ファイルの既定は C: なので D: に移す。CARGO_HOME\bin に rustup が無いので、
+      # rustup の自己更新は切る。target も先に作る: cargo は自分で作った target に NOT_CONTENT_INDEXED の属性を
+      # 付け、ゲストが target/guest に作るファイルに引き継がれて実機の golden (属性 0x20) と食い違う。今までは
+      # rust-cache が target を戻していたので出なかった (この変更でキャッシュの鍵が変わり、空から始まって出た)。
+      - name: Rust のキャッシュを D ドライブに置く
+        run: |
+          mkdir -p target
+          root=$(cygpath -w "$RUNNER_TEMP")
+          mkdir -p "$RUNNER_TEMP/cargo" "$RUNNER_TEMP/rustup"
+          mkdir -p "$RUNNER_TEMP/tmp"
+          {
+            echo "CARGO_HOME=$root\\cargo"
+            echo "RUSTUP_HOME=$root\\rustup"
+            # 一時ファイル (rustc・リンカ・試験の Scratch) も D: に置く。既定の TEMP は C: の利用者の下。
+            echo "TEMP=$root\\tmp"
+            echo "TMP=$root\\tmp"
+          } >> "$GITHUB_ENV"
+          RUSTUP_HOME="$root\\rustup" rustup set auto-self-update disable
+      # 最後の main の run の作ったゲストと道具から、変えたゲストだけを作り直す (scripts/ci/build_cache.py)。毎朝の run は一から作る。
+      - name: ビルドの途中結果
+        if: env.CHECK_BASE != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: target
+          key: target-windows-${{ github.run_id }}
+          restore-keys: target-windows-
+      - run: python -B scripts/ci/build_cache.py fresh
+      - name: 仮想の音声装置 (guest/audio.golden のため)
+        shell: pwsh
+        timeout-minutes: 8
+        run: scripts/ci/audio-device.ps1
+      - name: 機械のフォント (msgothic.ttc、システムのフォントの層の guest のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/system-fonts.ps1
+      - name: D3DX 9 の 35 版 (d3dx9_35.dll、日本語版 Windows 808 と同じもの。guest/asmps10・loaddx35・exportsd3dx のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/redist.ps1 -Name d3dx9_35.dll -Want 2198022938156B790E9CFB0F7997494B66A11A1AD49B395BE58251D635B66B26 -Cab Aug2007_d3dx9_35_x86.cab -CabSum 4914D2B5C3251B00C0CC236F51AFE469728D92B50C953C66D213F079AC928EAC
+      - name: D3DX 9 の 43 版 (d3dx9_43.dll、日本語版 Windows 808 と同じもの。guest/loaddx43・exportsdx43 のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/redist.ps1 -Name d3dx9_43.dll -Want 0B28546BE22C71834501F7D7185EDE5D79742457331C7EE09EFC14490DD64F5F -Cab Jun2010_d3dx9_43_x86.cab -CabSum 457C5CE48EAA0FE551B46DFFC1E4DCA985D261686D8D4E6BCED533EE1F682FCE
+      - name: XInput の 1.3 版 (xinput1_3.dll、guest/xinput.golden のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/redist.ps1 -Name xinput1_3.dll -Want 8D540D484EA41E374FD0107D55D253F87DED4CE780D515D8FD59BBE8C98970A7 -Cab APR2007_xinput_x86.cab -CabSum B6C1166C57D91AFEEEAA745238D0D6465FF2084F0606FD29FAF1BFA9E008A6C5
+      - name: 実機比較の環境を記録
+        shell: pwsh
+        run: |
+          Get-WinSystemLocale
+          Get-Culture
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber
+          Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate
+          Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
+      - name: 機種差の照合の自己試験
+        run: python -B scripts/ci/test_windows_profile.py
+      - name: 実機の比較 (guest/*.golden)
+        env:
+          SAKE_WINDOWS_PROFILE: windows-2025
+        run: scripts/ci/windows.sh
+      - name: 残さない試験の実行ファイルを消す
+        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        run: python -B scripts/ci/build_cache.py trim
+      - name: ビルドの途中結果を残す (main の run だけ。PR はこれを引き継ぐ)
+        if: "!cancelled() && github.ref == 'refs/heads/main'"
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: target
+          key: target-windows-${{ github.run_id }}
+
+  sake-windows:
+    # sake の実ホストを Windows で動かし、実機の記録と比べる。実ホストを変えた PR と毎朝だけが動かし、main の push は途中結果を残すために作る。
+    name: sake-windows
+    needs: scope
+    if: github.event.action != 'closed' && (needs.scope.outputs.ready == 'true' && needs.scope.outputs.sake-windows == 'true' || github.ref == 'refs/heads/main')
     permissions:
       contents: read
       actions: read
@@ -769,43 +869,11 @@ jobs:
             ${{ runner.temp }}/cargo/registry/index
             ${{ runner.temp }}/cargo/registry/cache
             ${{ runner.temp }}/cargo/git/db
-          key: target-windows-${{ github.run_id }}
-          restore-keys: target-windows-
+          key: target-sake-windows-${{ github.run_id }}
+          restore-keys: target-sake-windows-
       - run: python -B scripts/ci/build_cache.py fresh
-      - name: 仮想の音声装置 (guest/audio.golden のため)
-        shell: pwsh
-        timeout-minutes: 8
-        run: scripts/ci/audio-device.ps1
-      - name: 機械のフォント (msgothic.ttc、システムのフォントの層の guest のため)
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/system-fonts.ps1
-      - name: D3DX 9 の 35 版 (d3dx9_35.dll、日本語版 Windows 808 と同じもの。guest/asmps10・loaddx35・exportsd3dx のため)
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/redist.ps1 -Name d3dx9_35.dll -Want 2198022938156B790E9CFB0F7997494B66A11A1AD49B395BE58251D635B66B26 -Cab Aug2007_d3dx9_35_x86.cab -CabSum 4914D2B5C3251B00C0CC236F51AFE469728D92B50C953C66D213F079AC928EAC
-      - name: D3DX 9 の 43 版 (d3dx9_43.dll、日本語版 Windows 808 と同じもの。guest/loaddx43・exportsdx43 のため)
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/redist.ps1 -Name d3dx9_43.dll -Want 0B28546BE22C71834501F7D7185EDE5D79742457331C7EE09EFC14490DD64F5F -Cab Jun2010_d3dx9_43_x86.cab -CabSum 457C5CE48EAA0FE551B46DFFC1E4DCA985D261686D8D4E6BCED533EE1F682FCE
-      - name: XInput の 1.3 版 (xinput1_3.dll、guest/xinput.golden のため)
-        shell: pwsh
-        timeout-minutes: 5
-        run: scripts/ci/redist.ps1 -Name xinput1_3.dll -Want 8D540D484EA41E374FD0107D55D253F87DED4CE780D515D8FD59BBE8C98970A7 -Cab APR2007_xinput_x86.cab -CabSum B6C1166C57D91AFEEEAA745238D0D6465FF2084F0606FD29FAF1BFA9E008A6C5
-      - name: 実機比較の環境を記録
-        shell: pwsh
-        run: |
-          Get-WinSystemLocale
-          Get-Culture
-          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber
-          Get-CimInstance Win32_VideoController | Select-Object Name, DriverVersion, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate
-          Get-CimInstance Win32_SoundDevice | Select-Object Name, Status
-      - name: 機種差の照合の自己試験
-        run: python -B scripts/ci/test_windows_profile.py
-      - name: 実機と sake の比較 (guest/*.golden)
-        env:
-          SAKE_WINDOWS_PROFILE: windows-2025
-        run: scripts/ci/windows.sh
+      - name: sake の実ホストの比較 (guest/*.golden)
+        run: scripts/ci/sake-windows.sh
       - name: 残さない試験の実行ファイルを消す
         if: "!cancelled() && github.ref == 'refs/heads/main'"
         run: python -B scripts/ci/build_cache.py trim
@@ -818,4 +886,4 @@ jobs:
             ${{ runner.temp }}/cargo/registry/index
             ${{ runner.temp }}/cargo/registry/cache
             ${{ runner.temp }}/cargo/git/db
-          key: target-windows-${{ github.run_id }}
+          key: target-sake-windows-${{ github.run_id }}
