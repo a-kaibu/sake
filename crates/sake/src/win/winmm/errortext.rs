@@ -1,22 +1,26 @@
-//! waveOut と MCI のエラーの文: waveOutGetErrorTextA・mciGetErrorStringA。
+//! waveOut と MCI のエラーの文: waveOutGetErrorTextA/W・mciGetErrorStringA/W。
 //!
 //! 文は Windows 実機 (英語の版) の winmm が返すもの (guest/wavetext.golden)。SDL 1.2 は waveOutOpen などが
 //! 失敗すると、この文を SDL_SetError に渡す。
 
 use crate::end::End;
-use crate::guest::Va;
-use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::guest::{Va, host_len};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::cases::WinmmCase;
 use crate::win::ctx::Ctx;
 use crate::win::Reply;
 use crate::win::error::WinError;
+use crate::win::kernel32::folders::Chars;
 
 use super::Winmm;
 use super::mcitext::MCI_TEXTS;
 
 /// エラーの文の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 4] = [
     api!(Winmm, "mciGetErrorStringA", mci_get_error_string_a),
+    api!(Winmm, "mciGetErrorStringW", mci_get_error_string_w),
     api!(Winmm, "waveOutGetErrorTextA", wave_out_get_error_text_a),
+    api!(Winmm, "waveOutGetErrorTextW", wave_out_get_error_text_w),
 ];
 
 /// MMSYSERR_NOERROR・MMSYSERR_BADERRNUM・MMSYSERR_INVALPARAM。
@@ -65,29 +69,45 @@ fn text_of(error: u32) -> Option<&'static str> {
     TEXTS.iter().find(|(code, _)| *code == error).map(|(_, text)| *text)
 }
 
-/// 文 `message` の `room` バイトまでと終わりの 0。
+/// 長さ `len` の文のうち、`room` 文字の入れ物の初めの、終わりの 0 の前に残す長さ。
 ///
 /// # 契約
-/// - 後: 文の先頭の `room` バイトまでと 0 @test(sake::guests wavetext::the_default_host_matches_windows) @test(sake::guests mcierror::the_default_host_matches_windows)
+/// - 後: `len` と `room` - 1 (0 なら 0) の短い方 @kani(wave_text_keeps)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (短い方を取るだけ)
-#[flux_rs::spec(fn(&str, u32) -> Vec<u8>)]
-fn clipped(message: &str, room: u32) -> Vec<u8> {
-    let keep = usize::try_from(room).unwrap_or(usize::MAX).min(message.len());
-    let mut bytes = message.as_bytes().get(..keep).unwrap_or_default().to_vec();
-    bytes.push(0);
-    bytes
+#[flux_rs::spec(fn(usize, u32) -> usize)]
+pub(super) fn kept(len: usize, room: u32) -> usize {
+    host_len(room).saturating_sub(1).min(len)
 }
 
+/// 文 `message` を `room` 文字の入れ物へ写すバイトの列。
+///
+/// # 契約
+/// - 後: 文の先頭の `room` - 1 文字までと 0 を、`chars` の文字で並べたもの @test(sake::guests wavetext::the_default_host_matches_windows) @test(sake::guests mcierror::the_default_host_matches_windows) @test(sake::guests waveinfo::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (短い方を取るだけ)
+#[flux_rs::spec(fn(&str, u32, Chars) -> Vec<u8>)]
+fn clipped(message: &str, room: u32, chars: Chars) -> Vec<u8> {
+    let mut text = message.as_bytes().to_vec();
+    text.truncate(kept(message.len(), room));
+    text.push(0);
+    match chars {
+        Chars::Ansi => text,
+        Chars::Wide => text.into_iter().flat_map(|byte| u16::from(byte).to_le_bytes()).collect(),
+    }
+}
+
+/// waveOutGetErrorTextA/W の処理。
+///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号は空の文 (0 だけ) を書いて MMSYSERR_BADERRNUM。他は文を大きさ - 1 バイトまで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR。書けなければ access violation @test(sake::guests wavetext::the_default_host_matches_windows)
+/// - 後: 大きさ 0 は (NULL のバッファでも) 何も書かず MMSYSERR_NOERROR、NULL のバッファは MMSYSERR_INVALPARAM、文の無い番号は空の文 (0 だけ) を書いて MMSYSERR_BADERRNUM。他は文を大きさ - 1 文字まで切り詰めて 0 で終えて書き、MMSYSERR_NOERROR。書けなければ access violation @test(sake::guests wavetext::the_default_host_matches_windows) @test(sake::guests waveinfo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
-fn wave_out_get_error_text_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u32, Va, u32)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32), Chars) -> Result<Reply, End>)]
+fn wave_error_text(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u32, Va, u32), chars: Chars) -> Result<Reply, End> {
     if size == 0 {
         return Ok(Reply::Return(MMSYSERR_NOERROR));
     }
@@ -98,11 +118,34 @@ fn wave_out_get_error_text_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): 
         Some(message) => (message, MMSYSERR_NOERROR),
         None => ("", MMSYSERR_BADERRNUM),
     };
-    let bytes = clipped(message, size.saturating_sub(1));
-    if let Err(reply) = ctx.write_or_raise(text, &bytes)? {
+    if let Err(reply) = ctx.write_or_raise(text, &clipped(message, size, chars))? {
         return Ok(reply);
     }
     Ok(Reply::Return(result))
+}
+
+/// # 契約
+/// - 拒む: [`wave_error_text`] の拒むもの
+/// - 後: [`wave_error_text`] の バイト の文 @test(sake::guests wavetext::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
+fn wave_out_get_error_text_a(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, Va, u32)) -> Result<Reply, End> {
+    wave_error_text(ctx, args, Chars::Ansi)
+}
+
+/// # 契約
+/// - 拒む: [`wave_error_text`] の拒むもの
+/// - 後: [`wave_error_text`] の UTF-16 の文 @test(sake::guests waveinfo::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
+fn wave_out_get_error_text_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, Va, u32)) -> Result<Reply, End> {
+    wave_error_text(ctx, args, Chars::Wide)
 }
 
 /// 開いている MCI の装置の番号 (上の 16 ビット) が付いた番号の文 (MCIERR_DRIVER_INTERNAL の 0x116)。sake に開いた MCI の装置は無いので、
@@ -154,10 +197,7 @@ fn missing_error(error: u32) -> Option<WinError> {
 /// 篩型で絞らない: 大きさはどの値でも (短い方を取るだけ)
 #[flux_rs::spec(fn(&str, u32) -> Vec<u8>)]
 fn mci_bytes(message: &str, size: u32) -> Vec<u8> {
-    match size.checked_sub(1) {
-        None => message.as_bytes().to_vec(),
-        Some(room) => clipped(message, room),
-    }
+    if size == 0 { message.as_bytes().to_vec() } else { clipped(message, size, Chars::Ansi) }
 }
 
 /// # 契約
@@ -183,5 +223,21 @@ fn mci_get_error_string_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u3
             Some(missing) => ctx.fail(missing, FALSE),
             None => Ok(Reply::Return(FALSE)),
         },
+    }
+}
+
+/// # 契約
+/// - 拒む: NULL の入れ物、2 より小さい大きさ、文の無い番号 (測っていない) は `Unsupported`、kome の失敗なら `End`
+/// - 後: 文を大きさ - 1 文字まで切り詰めて 0 で終えて UTF-16 で書き、TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests mciwave::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
+fn mci_get_error_string_w(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u32, Va, u32)) -> Result<Reply, End> {
+    let message = mci_text_of(error).filter(|_| text.get() != 0 && size >= 2).ok_or(unsupported("mciGetErrorStringW", WinmmCase::UnmeasuredMciText))?;
+    match ctx.write_or_raise(text, &clipped(message, size, Chars::Wide))? {
+        Ok(()) => Ok(Reply::Return(TRUE)),
+        Err(reply) => Ok(reply),
     }
 }
