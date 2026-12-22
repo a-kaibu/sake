@@ -1,5 +1,5 @@
 /*
- * 隠れたフォームのメニューの行の縦断シナリオ (user32 の SetMenu・DrawMenuBar・InsertMenuItemA・RemoveMenu・DestroyMenu)。体験版 9ecf の VCL の
+ * 隠れたフォームのメニューの行の縦断シナリオ (user32 の SetMenu・DrawMenuBar・InsertMenuItemA・RemoveMenu・DestroyMenu・SetWindowPos)。体験版 9ecf の VCL の
  * TMainMenu は、付けたままのメニューの項目を足し引きし、付けたままのメニューを DestroyMenu で壊してから作り直したメニューを SetMenu で付ける。
  *
  * 行に項目を足す・外す・全て外す・壊すごとに、項目の数と GetMenu の答え、ウィンドウとクライアントの長方形、手続きに届くメッセージを書く。
@@ -27,6 +27,7 @@ IMPORT BOOL WINAPI DrawMenuBar(HWND hwnd);
 IMPORT int WINAPI GetMenuItemCount(HMENU menu);
 IMPORT BOOL WINAPI InsertMenuItemA(HMENU menu, UINT item, BOOL by_position, const MENUITEMINFO *info);
 IMPORT BOOL WINAPI RemoveMenu(HMENU menu, UINT item, UINT flags);
+IMPORT BOOL WINAPI SetWindowPos(HWND hwnd, HWND after, int x, int y, int cx, int cy, UINT flags);
 IMPORT int WINAPI GetSystemMetrics(int index);
 static HWND form;
 static HMENU popups[8];
@@ -61,22 +62,26 @@ static void put_bar(HMENU menu) {
  put("\r\n");
 }
 static void set_menu(const char *name, HMENU menu) {
- call_begin(name);
+    call_begin(name);
  call_end(name, (DWORD)SetMenu(form, menu));
  put_bar(menu);
 }
 static void draw(const char *name, HMENU menu) {
- call_begin(name);
+    call_begin(name);
  call_end(name, (DWORD)DrawMenuBar(form));
  put_bar(menu);
 }
 static void take(const char *name, HMENU menu, UINT at) {
- call_begin(name);
+    call_begin(name);
  call_end(name, (DWORD)RemoveMenu(menu, at, 0x400));
  put_bar(menu);
 }
+static void place(const char *name, int cx, int cy) {
+    call_begin(name);
+    call_end(name, (DWORD)SetWindowPos(form, NULL, 26, 26, cx, cy, 0x14));
+}
 static void destroy(const char *name, HMENU menu) {
- call_begin(name);
+    call_begin(name);
  call_end(name, (DWORD)DestroyMenu(menu));
  put_value("  same", GetMenu(form) == menu);
  put_value(" first_popup", (DWORD)GetMenuItemCount(popups[0]));
@@ -110,6 +115,7 @@ void entry(void) {
  take("take.middle", menu, 3);
  take("take.over", menu, 9);
  take("take.first", menu, 0);
+    place("size.taken", 0x143, 0xE4);
  draw("draw.five", menu);
  add(menu, 1, "Inserted", 0x61, NULL);
  put_bar(menu);
@@ -117,12 +123,15 @@ void entry(void) {
  for (i = 0; i < 6; i++) {
   take("take.all", menu, 0);
  }
+    place("size.empty", 0x153, 0xE4);
  draw("draw.empty", menu);
  set_menu("set.empty", menu);
  add(menu, 0, "Again", 0x62, NULL);
+    place("size.again", 0x143, 0xE4);
  draw("draw.again", menu);
  take("take.again", menu, 0);
  destroy("destroy.again", menu);
+    place("size.destroyed", 0x153, 0xE4);
  menu = bar_menu(3);
  set_menu("set.three", menu);
  take("take.fresh", menu, 0);
