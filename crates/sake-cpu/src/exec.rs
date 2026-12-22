@@ -15,7 +15,7 @@ use crate::state::{Cpu, Flags, Reg, Regs, Width};
 
 mod execute;
 mod ops;
-pub(crate) mod x87;
+pub mod x87;
 mod sse;
 pub mod cpuid;
 

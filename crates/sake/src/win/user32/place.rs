@@ -17,6 +17,8 @@
 //! 隠れた枠つきの重なるウィンドウへの SetWindowPos(SWP_NOZORDER | SWP_FRAMECHANGED) (体験版 9e38。guest/widewin.golden) は、
 //! 見えないまま活性にもする ([`place_hidden`])。
 //!
+//! 画面の外で準備してから見せるポップアップ (体験版 47d8) は [`offscreen`]。
+//!
 //! 隠れたウィンドウの枠を変える SetWindowPos (SWP_FRAMECHANGED。113f の体験版。guest/sysmenuthick.golden) は SetMenu・
 //! DrawMenuBar と同じ列 ([`crate::win::user32::menu::set`]) を、渡した旗と他のアプリのウィンドウの後ろの窓で送る ([`frame_request`])。
 
@@ -37,6 +39,7 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 
+mod offscreen;
 #[cfg(kani)]
 mod proofs;
 
@@ -116,7 +119,7 @@ pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32) -> Opt
 
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウの [`super::across::set_window_pos`] の拒むもの、(見えない親の同じ親のコントロール同士の重ね順と枠を変える組の他の) HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
-/// - 後: 見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 後: 画面の外で準備する形は [`offscreen`]。見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -143,6 +146,9 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     if let Some(request) = frame_request(after, flags) {
         return super::menu::set::reframe(ctx, API, hwnd, request);
+    }
+    if let Some(shape) = offscreen::shape(after, flags) {
+        return offscreen::place(ctx, Hwnd(hwnd), shape, [x, y, cx, cy].map(u32::cast_signed));
     }
     if flags == PLACE_FRAMED {
         return place_framed(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed));

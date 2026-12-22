@@ -26,6 +26,7 @@ codepage-measured	意味
 com-vtables	意味	
 compat-titles	意味	
 contracts	方針	全ての関数に契約
+cpu-approximation	番人	d3dx9 の計算の近似は型 Single の reciprocal・reciprocal_root だけが行う。答えの語を golden に書くかはゲストの C のソースの話で、Rust の型では表せない
 crt-extended	意味	
 crt-ledger	意味	
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
@@ -79,7 +80,6 @@ measured-tables	意味
 merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルと道具の配布物を置かない
 meter-frames	意味	
 miss-keeps-links	意味	
-mmx-in-tier	意味	
 mutants-ledger	方針	変異試験
 nested-locks	意味	
 nls-table	意味	
@@ -91,6 +91,7 @@ no-skipped-tests	方針	試験を外さない
 node-contract	意味	
 node-guests	意味	
 oracle-tests	意味	
+os-free-files	番人	旗・失敗・命令は型 (Access・Status・Refusal) でだけ渡す。規則は OS の番号や名前がその型の代わりに入ることを止める
 outside-locks	意味	
 own-procedures	番人	sake の手続きのままのウィンドウは control::OwnControl・OwnDialog (own_control・own_dialog だけが作る)。規則はそれへ送る番号を ControlProc と DefDlgProcA の既定の処理の腕と照らす
 owned-state	番人	状態は一人の持ち主が &mut で変える。規則は決めた crate で cell・sync・thread を使うことを止める (crate ごとの禁止は clippy の全体の設定では書けない)
@@ -115,6 +116,7 @@ session-surface	番人	sake::session の公開の型。規則は内部の型を�
 shared-api-names	意味	
 silent-fallbacks	方針	型やアーキテクチャで誤りを書けなくする (こた 2026-12-19)。変換の失敗を別の値で黙って読み替える所を増やさず、減らす一方
 simd-exact	意味	
+simd-in-tier	意味	
 ssa-ledger	意味	
 ssa-listed	番人	listed! のマクロが一覧を作る。規則は手書きの一覧を止める
 ssa-validated	意味	
@@ -133,6 +135,7 @@ trial-installs	方針	インストーラーで入れる体験版は入れた後�
 trials-cross	意味	
 trials-store	方針	体験版は GitHub Packages の固定した層だけから取り、継続ベンチの基準を体験版ごとに持つ (こた 2026-12-20)
 typed-ledgers	番人	台帳は crate::doc の型で読む。規則は文字列の処理で読むことを止める
+underflow-guard	意味	
 unsafe-entry	番人	oracle の入口は unsafe fn。規則は # Safety の無い入口を止める
 unsafe-outside-workspace	意味	
 user-default	意味	
@@ -143,3 +146,4 @@ weekly-checks	方針	週次の検査
 window-dc-live	意味	
 windows-fields	番人	Core の欄は pub(in crate::win) で 21 個。規則は Windows や Core に DLL の状態を足すことを止める
 workspace-features	意味	
+x87-guarded	意味	

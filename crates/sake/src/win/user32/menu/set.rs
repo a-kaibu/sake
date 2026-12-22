@@ -223,7 +223,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, done
     seq::run(ctx, at.thread, steps, done)
 }
 
-/// DispatchMessageA の WM_DWMNCRENDERINGCHANGED (0): 手続きへ送る前に、SetMenu と同じ枠を変える列を送る (題名の欄を除いた
+/// DispatchMessage の WM_DWMNCRENDERINGCHANGED (0): 手続きへ送る前に、SetMenu と同じ枠を変える列を送る (題名の欄を除いた
 /// ウィンドウ。隠れたままなら guest/fullpop.golden の hide の後、見えてからなら guest/fulldraw.golden の bar の後)。
 ///
 /// # 契約
@@ -233,13 +233,12 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, done
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (ウィンドウを探すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Dispatcher) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn rendering_lost(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, caller: Dispatcher) -> Result<Reply, End> {
-    const API: &str = "DispatchMessageA";
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, Dispatcher) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn rendering_lost(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, caller: Dispatcher) -> Result<Reply, End> {
     if !ctx.dll().window(hwnd.0).is_some_and(|window| window.menu.is_none() && window.caption_icons_asked) {
-        return Err(unsupported(API, User32Case::RenderingLostOtherWindow));
+        return Err(unsupported(api, User32Case::RenderingLostOtherWindow));
     }
-    let reframe = reframe_in_place(ctx, API, hwnd.0)?;
+    let reframe = reframe_in_place(ctx, api, hwnd.0)?;
     frame_changed(ctx, hwnd, reframe, Done::RenderingLost { hwnd, caller })
 }
 

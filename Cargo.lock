@@ -445,6 +445,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-arm64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
+ "sake-harness",
+ "sake-isa",
+]
+
+[[package]]
 name = "sake-bench"
 version = "0.1.0"
 dependencies = [
@@ -505,6 +515,14 @@ name = "sake-crt"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
+]
+
+[[package]]
+name = "sake-files"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "proptest",
 ]
 
 [[package]]

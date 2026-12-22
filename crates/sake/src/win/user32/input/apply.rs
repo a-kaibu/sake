@@ -51,6 +51,12 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Reorder { hwnd, end } => child::place(user, hwnd, end)?,
         Effect::Show(hwnd) => show::reveal(user, hwnd)?,
+        Effect::Reveal(hwnd) => {
+            let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
+            window.visible = true;
+            window.style |= WS_VISIBLE;
+            user.raise(hwnd);
+        }
         Effect::Hide(hwnd) => show::conceal(user, hwnd)?,
         Effect::Press { hwnd, pressed } => {
             if let Some(control) = user.control_mut(hwnd) {

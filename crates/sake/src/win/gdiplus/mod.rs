@@ -5,6 +5,8 @@ mod brush;
 mod cap;
 pub mod cases;
 mod format;
+mod graphics;
+mod image;
 mod matrix;
 mod needs;
 mod objects;
@@ -28,6 +30,10 @@ pub struct Gdiplus {
     pub(in crate::win) made: u32,
     /// GdipAlloc が渡して、まだ GdipFree に渡されていないブロック。
     blocks: BTreeSet<u32>,
+    /// 絵の画素と、色の並びを替えた貸し出しのために確保したブロック。
+    pixels: BTreeSet<u32>,
+    /// 絵の画素の持ち方。写しは同じ一つを分け合う。
+    sheets: image::sheet::Sheets,
     /// ゲストに渡した物。
     objects: objects::Objects,
 }
@@ -43,13 +49,19 @@ impl crate::win::ctx::DllState for Gdiplus {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdiplus`] の [`crate::win::api::Dll::tables`])。win/gdiplus/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 17] = [
     &block::APIS,
     &brush::APIS,
     &brush::line::APIS,
     &brush::path_gradient::APIS,
+    &brush::texture::APIS,
     &cap::APIS,
     &format::APIS,
+    &graphics::APIS,
+    &image::APIS,
+    &image::lock::APIS,
+    &image::pixel::APIS,
+    &image::section::APIS,
     &matrix::APIS,
     &path::APIS,
     &pen::APIS,

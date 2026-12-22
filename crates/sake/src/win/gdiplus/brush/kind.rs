@@ -12,6 +12,7 @@ use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::brush::Brush;
 use crate::win::gdiplus::brush::line::Line;
 use crate::win::gdiplus::brush::path_gradient::PathGradient;
+use crate::win::gdiplus::brush::texture::Texture;
 use crate::win::gdiplus::objects;
 use crate::win::gdiplus::status::Status;
 
@@ -48,6 +49,7 @@ macro_rules! kinds {
 kinds! {
     Line,
     PathGradient,
+    Texture,
 }
 
 /// ポインタ `handle` の `K` の筆。
