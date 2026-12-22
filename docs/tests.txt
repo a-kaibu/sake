@@ -43,10 +43,16 @@ sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_document
 sake win::dinput8::object::tests::only_a_mouse_remembers_its_travel
 sake win::division::tests::floor_and_ceil_bracket_the_quotient
 sake win::drawing::raster::columns::tests::runs_are_the_columns_that_step_by_one
+sake win::drawing::raster::mesh::tests::bases_are_the_least_kept_places
+sake win::drawing::raster::mesh::tests::cut_corners_keep_their_clip_places
+sake win::drawing::raster::pieces::tests::cut_pieces_stay_inside_and_cover_the_same_pixels
+sake win::drawing::raster::pieces::tests::only_the_passed_sides_cut
+sake win::drawing::raster::pieces::tests::pieces_go_clockwise_from_their_base
 sake win::drawing::raster::tests::layered_values_stay_next_to_the_exact_ones
 sake win::drawing::raster::tests::neighbours_share_every_pixel_exactly_once
 sake win::drawing::raster::tests::tested_texels_match_the_single_precision_alphas
 sake win::drawing::raster::tests::whole_texels_match_the_single_precision_colors
+sake win::drawing::sample::tests::whole_texels_have_the_share_of_their_byte
 sake win::drawing::tests::a_long_list_is_painted
 sake win::drawing::tests::deferred_strokes_paint_the_same_pixels
 sake win::dsound::cursor_tests::exhaustive_notification_ranges
@@ -225,6 +231,7 @@ sake win::shlwapi::path::rules::tests::the_guest_spelling_is_one_to_one
 sake win::shlwapi::path::rules::tests::the_rules_match_the_windows_grids
 sake win::shlwapi::url::tests::the_rules_match_the_windows_characters
 sake win::shlwapi::url::tests::the_url_rules_match_the_windows_grid
+sake win::single::tests::singles_are_the_nearest_ones
 sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay
 sake win::user32::canvas::tests::a_resized_form_keeps_its_pixels
 sake win::user32::class::tests::unmeasured_first_calls_stop_window_creation
@@ -1597,6 +1604,7 @@ sake::guests d3d8scene::any_working_host_matches_windows
 sake::guests d3d8scene::the_default_host_matches_windows
 sake::guests d3d8state::any_working_host_matches_windows
 sake::guests d3d8state::the_default_host_matches_windows
+sake::guests d3d9alpha::the_default_host_matches_windows
 sake::guests d3d9caps::any_working_host_matches_windows
 sake::guests d3d9caps::the_default_host_matches_windows
 sake::guests d3d9coord::the_default_host_matches_windows
@@ -1621,6 +1629,7 @@ sake::guests d3d9state::any_working_host_matches_windows
 sake::guests d3d9state::the_default_host_matches_windows
 sake::guests d3d9tex::any_working_host_matches_windows
 sake::guests d3d9tex::the_default_host_matches_windows
+sake::guests d3d9turn::the_default_host_matches_windows
 sake::guests d3d9view::any_working_host_matches_windows
 sake::guests d3d9view::the_default_host_matches_windows
 sake::guests d3dver::any_working_host_matches_windows
