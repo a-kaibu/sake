@@ -69,6 +69,10 @@ static void null_source(void) {
 }
 static void past_end(void) { mapped(S_PLAIN, COUNT(S_PLAIN), 6, 1, collection, GOTHIC, 400); }
 static void over_end(void) { mapped(S_PLAIN, COUNT(S_PLAIN), 5, 9, collection, GOTHIC, 400); }
+static void null_locale(void) {
+    source_locale = NULL;
+    mapped(S_THAI, COUNT(S_THAI), 1, 2, collection, GOTHIC, 400);
+}
 static void maps(void) {
     static const WCHAR *const FAMILIES[] = {GOTHIC, ABSENT, EMPTY, NULL};
     DWORD i;
@@ -91,6 +95,7 @@ static void maps(void) {
     mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, GOTHIC, 0);
     mapped(S_PLAIN, COUNT(S_PLAIN), 0, 6, collection, GOTHIC, 1000);
     guarded("null source", null_source);
+    guarded("null locale", null_locale);
 }
 static void colors(void) {
     static const unsigned short GLYPHS[] = {36, 2102};
