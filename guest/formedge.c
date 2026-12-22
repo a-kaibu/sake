@@ -1,6 +1,6 @@
 /*
  * 見えて前面の題名の欄のあるフォームの、枠の境の点での WindowFromPoint (手続きに尋ねるか) と WM_NCHITTEST の既定の答え。
- * アプリのウィンドウとフォームの作り方は guest/formmove.c と同じ。点は、クライアントの左上から知った縁の幅と題名の欄の高さからの内と外の一画素で、枠の太さが変わっても同じ境を見る。
+ * アプリのウィンドウとフォームの作り方は guest/formmove.c と同じで、他のプロセスのウィンドウに覆われないようにフォームは最前面 (WS_EX_TOPMOST) に置く。点は、クライアントの左上から知った縁の幅と題名の欄の高さからの内と外の一画素で、枠の太さが変わっても同じ境を見る。
  */
 #include "winlog.h"
 
@@ -82,7 +82,7 @@ void entry(void) {
     wc.class_name = "SakeApp";
     RegisterClassA(&wc);
     app = CreateWindowExA(0, "SakeApp", "app", 0x84CA0000u, 0x200, 0x180, 0, 0, NULL, NULL, wc.instance, NULL);
-    form = CreateWindowExA(0x10000u, "SakeForm", "form", 0x06CA0000u, 0x60, 0x60, WIDTH, HEIGHT, app, NULL, wc.instance, NULL);
+    form = CreateWindowExA(0x10008u, "SakeForm", "form", 0x06CA0000u, 0x60, 0x60, WIDTH, HEIGHT, app, NULL, wc.instance, NULL);
     SetWindowPos(app, NULL, 0, 0, 0, 0, 0x57);
     SetWindowPos(form, NULL, LEFT, TOP, WIDTH, HEIGHT, 0x14);
     ShowWindow(form, 1);
