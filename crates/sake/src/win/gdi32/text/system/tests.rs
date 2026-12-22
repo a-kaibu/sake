@@ -1,14 +1,19 @@
 //! システムのフォント (msgothic.ttc) の面の選び方と寸法。
 
-use super::{SystemFace, find, load};
+use super::{FontFile, SystemFace, find, load};
 use crate::run::{CodePage, MachineFont};
 use crate::win::gdi32::Gdi;
 
-/// msgothic.ttc を機械のフォントにした Gdi。
-fn gdi() -> Gdi {
+/// 機械のフォント msgothic.ttc の面。
+pub(in crate::win::gdi32::text) fn msgothic() -> Vec<FontFile> {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let machine: Vec<MachineFont<'_>> = fonts.iter().map(|(name, bytes)| MachineFont { name, bytes }).collect();
-    Gdi { system: load(&machine).unwrap(), ..Gdi::default() }
+    load(&machine).unwrap()
+}
+
+/// msgothic.ttc を機械のフォントにした Gdi。
+fn gdi() -> Gdi {
+    Gdi { system: msgothic(), ..Gdi::default() }
 }
 
 #[test]
@@ -64,4 +69,15 @@ fn the_full_width_letters_depend_on_the_code_page() {
         assert_eq!(doubles(code, CodePage::Western), None);
     }
     assert_eq!(doubles(0x41, CodePage::Japanese), Some(false));
+}
+
+#[test]
+fn the_binary_search_finds_what_a_scan_finds() {
+    let gdi = gdi();
+    for face in &gdi.system[0].faces {
+        for code in (0..0x1_0100).step_by(7).chain([0x20, 0x41, 0x3042, 0x6F22, 0xFFEE, u32::MAX]) {
+            let scanned = face.cmap.iter().find(|(have, _)| *have == code).map(|(_, glyph)| *glyph);
+            assert_eq!(super::glyph_of(face, code), scanned, "{code:#x}");
+        }
+    }
 }

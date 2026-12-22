@@ -94,6 +94,15 @@ fn gdi_system_wide_chars() {
     }
 }
 
+/// 任意の文字と面で、可変の幅の面の半角のカナのときだけ真になること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_hinted() {
+    let (code, fixed) = (kani::any(), kani::any());
+    let kana = (0xFF61..=0xFF9F).contains(&code);
+    assert_eq!(super::hinted(code, fixed), kana && !fixed);
+}
+
 /// 任意の太さで、550 までは面のまま、600 からは太字を合成し、間は断ること。
 #[kani::proof]
 #[kani::unwind(1)]

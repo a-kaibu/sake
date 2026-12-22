@@ -1,0 +1,6 @@
+// guest/loaderlock.c の資源: 書き出して読み込む DLL (sake-testkit の build.rs が先にビルドする)。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+1 RCDATA "plughold.dll"
+2 RCDATA "dllbase.dll"

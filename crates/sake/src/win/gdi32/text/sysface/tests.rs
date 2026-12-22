@@ -86,6 +86,13 @@ fn the_pgothic_outline_units_are_read() {
 }
 
 #[test]
+fn the_faces_share_one_copy_of_the_strikes() {
+    let file = gothic();
+    assert_eq!(file.strikes.len(), 1);
+    assert_eq!(file.faces.iter().map(|face| face.bitmaps).collect::<Vec<_>>(), [Some(0); 3]);
+}
+
+#[test]
 fn the_outlines_keep_their_control_points() {
     let file = gothic();
     let read = |ch: char| -> Vec<Vec<(i16, i16, bool)>> {

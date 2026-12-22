@@ -6,7 +6,8 @@
 
 use super::bytecode::{Machine, Ppem, Program};
 use super::cleartype::{Dropout, Point};
-use super::ttf::{OutlinePoint, Reader, character_map, glyph_offset, instructions, outline, tables_at};
+use super::strike::Strikes;
+use super::ttf::{OutlinePoint, Reader, Tables, character_map, glyph_offset, instructions, outline, tables_at};
 use std::rc::Rc;
 
 /// OS/2 の PANOSE の初めの二つ。
@@ -98,6 +99,8 @@ pub struct Face {
     pub char_range: CharRange,
     /// グリフの送り幅 (hmtx の advanceWidth、hhea の numberOfHMetrics の数。後ろのグリフは最後の値)。
     pub advances: Vec<u16>,
+    /// 埋め込みビットマップの表 ([`FontFile::strikes`]) の添字。無い面は `None`。
+    pub bitmaps: Option<usize>,
     /// GetOutlineTextMetricsA の寸法の欄。
     pub outline: OutlineUnits,
     /// 名前表の (3, 1) の番号 1 から 4 の綴り。
@@ -268,6 +271,8 @@ pub(super) struct Hinted {
 pub struct FontFile {
     /// 面 (TTC の目録の順)。
     pub faces: Vec<Face>,
+    /// 埋め込みビットマップの表 (同じ表を指す面は一つを分け合う)。
+    pub strikes: Vec<Strikes>,
     /// 中身 (グリフの輪郭は使うときに読む)。
     pub(super) bytes: Rc<[u8]>,
 }
@@ -394,17 +399,39 @@ fn advances(hhea: Reader<'_>, hmtx: Reader<'_>) -> Option<Vec<u16>> {
     (0..count).map(|index| hmtx.u16(index.checked_mul(4)?)).collect()
 }
 
+/// 面の埋め込みビットマップの表の添字。前の面と同じ表なら分け合い、初めての表なら `strikes` に足す。
+///
+/// # 契約
+/// - 拒む: EBLC か EBDT が無ければ `None`
+/// - 後: 中身の同じ表の添字。無ければ写しを終わりに足した添字 @test(the_faces_share_one_copy_of_the_strikes)
+/// - 変える: strikes
+///
+/// 篩型で絞らない: 表はどの長さでも (比べて写すだけ)
+#[flux_rs::spec(fn(&Tables, &mut Vec<Strikes>) -> Option<usize>)]
+fn shared_strikes(tables: &Tables<'_>, strikes: &mut Vec<Strikes>) -> Option<usize> {
+    let places = tables.get(*b"EBLC")?.bytes;
+    let images = tables.get(*b"EBDT")?.bytes;
+    for (index, known) in strikes.iter().enumerate() {
+        if known.places == places && known.images == images {
+            return Some(index);
+        }
+    }
+    strikes.push(Strikes { places: places.to_vec(), images: images.to_vec() });
+    strikes.len().checked_sub(1)
+}
+
 impl FontFile {
     /// ファイルの中身から面を読む。
     ///
     /// # 契約
     /// - 拒む: 目録・名前表・cmap・head・OS/2・post・hhea・hmtx を読めない面があれば `None`
-    /// - 後: 目録の順の面 (名前・文字の対応・寸法の欄・送り幅) @test(the_collection_faces_are_named_in_every_language)
+    /// - 後: 目録の順の面 (名前・文字の対応・寸法の欄・送り幅・埋め込みビットマップ) @test(the_collection_faces_are_named_in_every_language)
     ///
     /// 篩型で絞らない: 中身はどの長さでも (読むだけ)
     #[flux_rs::spec(fn(&[u8]) -> Option<FontFile>)]
     pub fn parse(bytes: &[u8]) -> Option<FontFile> {
         let mut faces = Vec::new();
+        let mut bitmaps = Vec::new();
         for dir in directories(bytes)? {
             let tables = tables_at(bytes, dir)?;
             let (names, english) = family_names(tables.get(*b"name")?)?;
@@ -424,9 +451,9 @@ impl FontFile {
             let strikes = tables.get(*b"EBLC").map_or(Some(Vec::new()), strikes)?;
             let scan_control = tables.get(*b"prep").and_then(|prep| ScanControl::read(prep.bytes));
             let long_offsets = head.i16(50)? == 1;
-            faces.push(Face { names, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, outline, spellings, directory: dir, long_offsets, behaviors, strikes, scan_control });
+            faces.push(Face { names, english, cmap, upm, win_line, win_ascent, average_width, box_width, weight, panose, fixed_pitch, char_range, advances, outline, spellings, directory: dir, long_offsets, behaviors, strikes, scan_control, bitmaps: shared_strikes(&tables, &mut bitmaps) });
         }
-        Some(FontFile { faces, bytes: bytes.into() })
+        Some(FontFile { faces, strikes: bitmaps, bytes: bytes.into() })
     }
 
     /// 面 `face` のグリフ `glyph` の輪郭 (制御点も) と命令。
