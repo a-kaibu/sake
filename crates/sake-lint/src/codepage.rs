@@ -6,7 +6,7 @@
 //! - build.rs は guest/cp932.golden から表を作り、golden をビルドの識別のハッシュに含める。
 //! - 製品のコードは、表の名前 (`SINGLE`・`ENCODE`・`COMPOSITE`・`PAGES`・`CP932_INFO`) の static を
 //!   自分で定めない。encoding_rs を製品の依存にしない (試験だけが使う)。
-//! - 1252 (`CodePage::Western`) のバイトと文字は codepage/mod.rs の表 (`western`・`western_unit`) で変え、ASCII
+//! - 1252 (`CodePage::Western`) のバイトと文字は codepage/western.rs の表 (`western`・`western_unit`) で変え、ASCII
 //!   だけを通す変換を所々に書かない (根の一覧に `naïve_é.exe` があるだけで FindFirstFileA が止まった)。
 
 use crate::{Repo, Report, Rule};
@@ -72,6 +72,6 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append(CODEPAGE_RS, "static PAGES: [(u32, Option<PageInfo>); 0] = [];"),
         |repo| repo.append(CP932_RS, "fn whatwg(bytes: &[u8]) -> bool { encoding_rs::SHIFT_JIS.decode_without_bom_handling(bytes).1 }"),
         |repo| repo.append("crates/sake/src/win/kernel32/path.rs", "fn plain(name: &[u8], code_page: CodePage) -> bool { matches!(code_page, CodePage::Western if name.is_ascii()) }"),
-        |repo| repo.edit(SAKE_TOML, |text| text.replace("sha2.workspace = true\nsake-meter", "sha2.workspace = true\nencoding_rs.workspace = true\nsake-meter")),
+        |repo| repo.edit(SAKE_TOML, |text| text.replacen("sake-meter.workspace = true\n", "sake-meter.workspace = true\nencoding_rs.workspace = true\n", 1)),
     ],
 };

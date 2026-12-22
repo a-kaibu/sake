@@ -2,4 +2,10 @@ LIBRARY imm32.dll
 EXPORTS
 ImmAssociateContext@8
 ImmGetContext@4
+ImmGetConversionStatus@12
+ImmGetDefaultIMEWnd@4
+ImmGetOpenStatus@4
 ImmReleaseContext@8
+ImmSetCompositionFontA@8
+ImmSetConversionStatus@12
+ImmSetOpenStatus@8

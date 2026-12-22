@@ -1,0 +1,158 @@
+imestatus: start
+unfocused
+get_open
+  result 0x00000000 error=0x00000000
+open
+  result 0x00000001 error=0x00000000
+get_open.after
+  result 0x00000001 error=0x00000000
+open.again
+  result 0x00000001 error=0x00000000
+open.two
+  result 0x00000001 error=0x00000000
+get_open.two
+  result 0x00000002 error=0x00000000
+font
+  result 0x00000001 error=0x00000000
+font.again
+  result 0x00000001 error=0x00000000
+get_conversion
+  result 0x00000001 error=0x00000000
+  conversion=0x00000019
+  sentence=0x00000008
+set_conversion.same
+  result 0x00000001 error=0x00000000
+set_conversion.conversion
+  result 0x00000001 error=0x00000000
+get_conversion.conversion
+  result 0x00000001 error=0x00000000
+  conversion=0x00000000
+  sentence=0x00000008
+set_conversion.sentence
+  result 0x00000001 error=0x00000000
+get_conversion.sentence
+  result 0x00000001 error=0x00000000
+  conversion=0x00000000
+  sentence=0x00000000
+set_conversion.both
+  result 0x00000001 error=0x00000000
+get_conversion.both
+  result 0x00000001 error=0x00000000
+  conversion=0x00000019
+  sentence=0x00000008
+close
+  result 0x00000001 error=0x00000000
+close.again
+  result 0x00000001 error=0x00000000
+get_open.closed
+  result 0x00000000 error=0x00000000
+pos=0x00000001
+focus=0x00000001
+same=0x00000001
+focused
+get_open
+  result 0x00000000 error=0x00000000
+open
+  main 0x00000282 0x00000008 0x00000000
+    error=0x00000000
+    open=0x00000001
+    conversion=0x00000019
+    sentence=0x00000008
+  result 0x00000001 error=0x00000000
+get_open.after
+  result 0x00000001 error=0x00000000
+open.again
+  result 0x00000001 error=0x00000000
+open.two
+  main 0x00000282 0x00000008 0x00000000
+    error=0x00000000
+    open=0x00000002
+    conversion=0x00000019
+    sentence=0x00000008
+  result 0x00000001 error=0x00000000
+get_open.two
+  result 0x00000002 error=0x00000000
+font
+  main 0x00000282 0x0000000a 0x00000000
+    error=0x00000000
+    open=0x00000002
+    conversion=0x00000019
+    sentence=0x00000008
+  result 0x00000001 error=0x00000000
+font.again
+  main 0x00000282 0x0000000a 0x00000000
+    error=0x00000000
+    open=0x00000002
+    conversion=0x00000019
+    sentence=0x00000008
+  result 0x00000001 error=0x00000000
+get_conversion
+  result 0x00000001 error=0x00000000
+  conversion=0x00000019
+  sentence=0x00000008
+set_conversion.same
+  result 0x00000001 error=0x00000000
+set_conversion.conversion
+  main 0x00000282 0x00000006 0x00000000
+    error=0x00000000
+    open=0x00000002
+    conversion=0x00000000
+    sentence=0x00000008
+  result 0x00000001 error=0x00000000
+get_conversion.conversion
+  result 0x00000001 error=0x00000000
+  conversion=0x00000000
+  sentence=0x00000008
+set_conversion.sentence
+  main 0x00000282 0x00000007 0x00000000
+    error=0x00000000
+    open=0x00000002
+    conversion=0x00000000
+    sentence=0x00000000
+  result 0x00000001 error=0x00000000
+get_conversion.sentence
+  result 0x00000001 error=0x00000000
+  conversion=0x00000000
+  sentence=0x00000000
+set_conversion.both
+  main 0x00000282 0x00000006 0x00000000
+    error=0x00000000
+    open=0x00000002
+    conversion=0x00000019
+    sentence=0x00000008
+  main 0x00000282 0x00000007 0x00000000
+    error=0x00000000
+    open=0x00000002
+    conversion=0x00000019
+    sentence=0x00000008
+  result 0x00000001 error=0x00000000
+get_conversion.both
+  result 0x00000001 error=0x00000000
+  conversion=0x00000019
+  sentence=0x00000008
+close
+  main 0x00000282 0x00000008 0x00000000
+    error=0x00000000
+    open=0x00000000
+    conversion=0x00000019
+    sentence=0x00000008
+  result 0x00000001 error=0x00000000
+close.again
+  result 0x00000001 error=0x00000000
+get_open.closed
+  result 0x00000000 error=0x00000000
+null.get_open
+  result 0x00000000 error=0x000004d2
+null.open
+  result 0x00000000 error=0x00000006
+null.font
+  result 0x00000000 error=0x00000006
+null.set_conversion
+  result 0x00000000 error=0x00000006
+null.get_conversion
+  result 0x00000000 error=0x000004d2
+  conversion=0x00005555
+  sentence=0x00005555
+destroy
+  result 0x00000001 error=0x00000000
+imestatus: exit

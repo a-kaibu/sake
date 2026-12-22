@@ -8,7 +8,7 @@ use core::cell::{Cell, RefCell};
 use core::num::NonZeroU64;
 
 use sake::end::End;
-use sake::run::{Executor, Metered, Options, Outcome, Reference, Speakers, run_with};
+use sake::run::{CodePage, Executor, Metered, Options, Outcome, Reference, Speakers, run_with};
 use sake_meter::capture::Capture;
 use sake_meter::recorder::{NoAllocs, Recorder};
 use sake_wasm::TargetProfile;
@@ -16,6 +16,7 @@ use sake_wasm::dispatch::{Limits, Translator};
 use sake_meter::jit::Stats;
 use sake_wasm::abi::Import;
 use sake_wasm::adapter;
+use sake_wasm::float;
 
 use crate::engine::{JsEngine, SCRATCH, load_word, memory, store_word};
 use crate::host::{JsClock, JsHost};
@@ -209,6 +210,21 @@ arith! {
     sake_jit_pushed => Pushed(a0);
 }
 
+/// 受け口の `jit_float`: 80 ビットの値の x87 の計算 ([`sake_wasm::float`]) の値。残りは `jit_high` が返す。
+///
+/// # 契約
+/// - 後: 演算の番号 `op`、制御語 `control`、二つの値 (仮数、符号と指数) の計算の値。二語目を jit_high のために覚え、演算の呼び出しの数を一つ増やす @test(the_node_host_matches_windows_with_v8_compiled_blocks)
+///
+/// 篩型で絞らない: 引数はどの値でも (知らない番号なら断る答え)
+#[unsafe(no_mangle)]
+#[flux_rs::spec(fn(i32, i32, i64, i32, i64, i32) -> i64)]
+pub extern "C" fn sake_jit_float(op: i32, control: i32, a: i64, a_exponent: i32, b: i64, b_exponent: i32) -> i64 {
+    HELPER_CALLS.with(count);
+    let float::Answer { value, meta } = float::answer([op, control], [(a, a_exponent), (b, b_exponent)]);
+    HIGH.with(|slot| slot.set(i64::from(meta)));
+    value.cast_signed()
+}
+
 /// 受け口の `jit_high`: 直前の演算の結果の二語目。
 ///
 /// # 契約
@@ -299,18 +315,18 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
 
 /// 入力の領域の実行ファイルを、`translate` が 0 でなければ翻訳したブロックを V8 で動かして、
 /// 0 なら参照実行器で、最大 `step_limit` 個の命令まで実行する。`speakers` が 1 ならゲストから音の
-/// 装置を無くす (0 なら仮想の装置が一つ)。`bench` が 0 でなければ、ゲストの標準出力の `BENCH-WAIT` の行に
+/// 装置を無くす (0 なら仮想の装置が一つ)。`code_page` は ANSI コードページの番号 (932 か 1252)。`bench` が 0 でなければ、ゲストの標準出力の `BENCH-WAIT` の行に
 /// 答えてクリックする ([`sake::host::bench`])。報告を出力の領域へ書き、
 /// 終了コードを返す (終了しなかったら u32::MAX)。
 ///
 /// # 契約
-/// - 後: 入力の領域の実行ファイルを、`translate` が 1 なら製品の形の V8 の翻訳で、2 なら baseline だけの V8 の翻訳で、0 なら参照実行器で最大 `step_limit` 個の命令まで動かし、報告を出力の領域へ書いて終了コード (終了しなかったら u32::MAX) を返す。入力の領域は空になる。`bench` が 0 でなければベンチの台本の駆動を入力の機器にし、台本の終わり (`BENCH-END`) で止めたら 0 を返す。`translate` が 0・1・2 でも `speakers` が 0・1 でもなければ誤りの報告を書いて u32::MAX @test(the_node_host_matches_windows_with_v8_compiled_blocks) @test(baseline_v8_blocks_match_the_reference)
+/// - 後: 入力の領域の実行ファイルを、`translate` が 1 なら製品の形の V8 の翻訳で、2 なら baseline だけの V8 の翻訳で、0 なら参照実行器で最大 `step_limit` 個の命令まで動かし、報告を出力の領域へ書いて終了コード (終了しなかったら u32::MAX) を返す。入力の領域は空になる。`bench` が 0 でなければベンチの台本の駆動を入力の機器にし、台本の終わり (`BENCH-END`) で止めたら 0 を返す。`translate` が 0・1・2 でも `speakers` が 0・1 でも `code_page` が 932・1252 でもなければ誤りの報告を書いて u32::MAX @test(the_node_host_matches_windows_with_v8_compiled_blocks) @test(baseline_v8_blocks_match_the_reference) @test(the_input_scenario_on_node_matches_windows)
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
-#[flux_rs::spec(fn(u32, u64, u32, u32) -> u32)]
-pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench: u32) -> u32 {
-    execute(translate, step_limit, speakers, bench, Record::Off)
+#[flux_rs::spec(fn(u32, u64, u32, u32, u32) -> u32)]
+pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page: u32) -> u32 {
+    execute(translate, step_limit, speakers, bench, code_page, Record::Off)
 }
 
 /// [`sake_run`] と同じく実行し、プロファイラーの記録 (sake-meter の "sake-prof 2" の形) を取る。
@@ -323,9 +339,9 @@ pub extern "C" fn sake_run(translate: u32, step_limit: u64, speakers: u32, bench
 #[unsafe(no_mangle)]
 ///
 /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
-#[flux_rs::spec(fn(u32, u64, u32, u32, u64) -> u32)]
-pub extern "C" fn sake_run_profiled(translate: u32, step_limit: u64, speakers: u32, bench: u32, every: u64) -> u32 {
-    execute(translate, step_limit, speakers, bench, Record::On(NonZeroU64::new(every)))
+#[flux_rs::spec(fn(u32, u64, u32, u32, u64, u32) -> u32)]
+pub extern "C" fn sake_run_profiled(translate: u32, step_limit: u64, speakers: u32, bench: u32, every: u64, code_page: u32) -> u32 {
+    execute(translate, step_limit, speakers, bench, code_page, Record::On(NonZeroU64::new(every)))
 }
 
 /// 直前の [`sake_run_profiled`] の記録を出力の領域へ移し、そのバイト数を返す。
@@ -383,8 +399,8 @@ fn measured<X: Executor>(host: &mut JsHost, executor: X, exe: &[u8], options: Op
 /// - 後: sake_run と同じ実行・報告・終了コード。`record` が取るなら、記録を PROFILE へ置く
 ///
 /// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
-#[flux_rs::spec(fn(u32, u64, u32, u32, Record) -> u32)]
-fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, record: Record) -> u32 {
+#[flux_rs::spec(fn(u32, u64, u32, u32, u32, Record) -> u32)]
+fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page: u32, record: Record) -> u32 {
     let exe = INPUT.with(|input| core::mem::take(&mut *input.borrow_mut()));
     MEMORY_CALLS.with(|calls| calls.set(0));
     HELPER_CALLS.with(|calls| calls.set(0));
@@ -397,6 +413,10 @@ fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, record: R
             return u32::MAX;
         }
     };
+    let Some(code_page) = CodePage::from_name(&code_page.to_string()) else {
+        set_output(&format!("error codepage {code_page}\n"));
+        return u32::MAX;
+    };
     let profile = match translate {
         0 => None,
         1 => Some(TargetProfile::OPTIMIZING),
@@ -406,7 +426,7 @@ fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, record: R
             return u32::MAX;
         }
     };
-    let options = Options { step_limit, speakers, ..Options::default() };
+    let options = Options { step_limit, speakers, code_page, ..Options::default() };
     let (outcome, stats) = if let Some(profile) = profile {
         let mut translator = sake_jit::Jit(Translator::new(JsEngine::default(), profile, Limits::DEFAULT));
         let outcome = measured(&mut host, &mut translator, &exe, options, record);

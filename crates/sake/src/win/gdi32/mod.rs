@@ -90,6 +90,28 @@ pub struct Dib {
     pub palette: Vec<Quad>,
 }
 
+/// 他の DLL の面の画素を描く先にする、貸したメモリ DC ([`Gdi::lend`])。写せないので、返せるのは一度だけ。
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Lent {
+    /// DC。
+    dc: Hgdi,
+    /// 初めに選んだ、面の画素のビットマップ。
+    bitmap: Hgdi,
+}
+
+impl Lent {
+    /// ゲストへ渡すハンドル。
+    ///
+    /// # 契約
+    /// - 後: 貸した DC のハンドル @test(sake::guests dddc::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (返すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(crate) const fn handle(&self) -> u32 {
+        self.dc.0
+    }
+}
+
 /// ビットマップ。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Bitmap {
@@ -600,15 +622,15 @@ impl Gdi {
     }
 
     /// ウィンドウのクライアントへ描く DC を作る。原点は 0、ブラシは白、描ける範囲は `system`
-    /// (クライアントの座標)。番号が尽きたら `None`。
+    /// (クライアントの座標。`None` ならそのときどきのクライアントの全体)。番号が尽きたら `None`。
     ///
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 原点 0、白のブラシ、描ける範囲 `system` の、ウィンドウのクライアントへ描く DC を登録してハンドルを返す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.next, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
-    pub fn window_dc(&mut self, hwnd: Hwnd, system: Region) -> Option<Hgdi> {
-        let dc = self.new_dc(Surface::Window(hwnd), Some(system));
+    pub fn window_dc(&mut self, hwnd: Hwnd, system: Option<Region>) -> Option<Hgdi> {
+        let dc = self.new_dc(Surface::Window(hwnd), system);
         self.insert(Object::Dc(dc))
     }
 
@@ -633,6 +655,35 @@ impl Gdi {
         Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
     }
 
+    /// 面の画素 `dib` を描く先にするメモリ DC を貸す (IDirectDrawSurface7 と IDirect3DSurface9 の GetDC)。
+    ///
+    /// # 契約
+    /// - 拒む: 番号が尽きたら `None`
+    /// - 後: `dib` のビットマップを選んだ新しい DC @test(sake::guests dddc::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — ビットマップを入れた後で DC を入れられなければ、ビットマップを外してから返る
+    /// - 順序: ビットマップを入れてから DC を入れる
+    #[flux_rs::spec(fn(&mut Self, Dib) -> Option<Lent>)]
+    pub(crate) fn lend(&mut self, dib: Dib) -> Option<Lent> {
+        let bitmap = self.insert(Object::Bitmap(Bitmap::Dib(dib), None))?;
+        let dc = self.new_dc(Surface::Bitmap(bitmap), None);
+        let Some(dc) = self.insert(Object::Dc(dc)) else {
+            self.remove(bitmap);
+            return None;
+        };
+        Some(Lent { dc, bitmap })
+    }
+
+    /// 貸した DC とその面のビットマップを消す (ReleaseDC)。画素のメモリは面のものなので返さない。
+    ///
+    /// # 契約
+    /// - 後: 貸した DC と面のビットマップが無い。ゲストが DC に選び直した他のビットマップは残る @test(sake::guests dddc::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(crate) fn take_back(&mut self, lent: &Lent) {
+        self.retire_dc(lent.dc);
+        self.remove(lent.bitmap);
+    }
+
     /// 画面の DC か。
     ///
     /// # 契約
@@ -655,13 +706,21 @@ impl Gdi {
         }
     }
 
-    /// ウィンドウの DC を全て消す (ウィンドウの破棄)。
+    /// ウィンドウの DC の描く先と描ける範囲を替える。
     ///
     /// # 契約
-    /// - 後: ウィンドウ `hwnd` の DC を全て消す (他は残す) @test(the_gui_scenario_matches_windows)
+    /// - 拒む: `handle` がウィンドウの DC でなければ `None` で何も変えない
+    /// - 後: 描く先がウィンドウ `hwnd`、描ける範囲が `system` (`None` ならそのときどきのクライアントの全体)。選んだものと属性は変えない @test(sake::guests classdc::the_default_host_matches_windows)
     /// - 変える: self.objects
-    pub fn forget_window(&mut self, hwnd: Hwnd) {
-        self.objects.retain(|_, object| !matches!(object, Object::Dc(Dc { state: DcState { surface: Surface::Window(owner), .. }, .. }) if *owner == hwnd));
+    /// - 失敗: 何も変えない @test(only_window_dcs_are_aimed)
+    pub fn aim(&mut self, handle: Hgdi, hwnd: Hwnd, system: Option<Region>) -> Option<()> {
+        let state = self.dc_state_mut(handle)?;
+        if !matches!(state.surface, Surface::Window(_)) {
+            return None;
+        }
+        state.surface = Surface::Window(hwnd);
+        state.system = system;
+        Some(())
     }
 
     /// 登録してハンドルを返す。番号が尽きたら `None`。

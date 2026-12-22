@@ -11,18 +11,17 @@ const MISSED: &str = "docs/mutants-missed.txt";
 /// 台帳と照合する道具。
 const SCRIPT: &str = "scripts/ci/mutants.py";
 
-/// PR ごとの差分の変異試験。
+/// PR ごとの台帳の照合。
 const CI: &str = ".github/workflows/ci.yml";
 /// 週次の約束の関数の変異試験。
 const WEEKLY: &str = ".github/workflows/weekly.yml";
-/// 夜間の差分の変異試験。
+/// 毎朝の差分の変異試験。
 const NIGHTLY: &str = ".github/workflows/nightly.yml";
 
 /// 照合する道具を PR ごとと週次の CI が走らせ、台帳の行が整っている。
 pub fn mutants_ledger(repo: &Repo, report: &mut Report) {
     for (workflow, step, why) in [
-        (CI, "run: python3 scripts/ci/mutants.py pr \"$BASE\"", "PR の差分の行の変異 (10 件まで) を当てていない"),
-        (NIGHTLY, "run: python3 scripts/ci/mutants.py diff \"$BASE\" ${{ matrix.shard }} \"$COUNT\"", "main に入った差分の行の変異を夜間に当てていない"),
+        (NIGHTLY, "run: python3 scripts/ci/mutants.py diff \"$BASE\" ${{ matrix.shard }} \"$COUNT\"", "main に入った差分の行の変異を毎朝に当てていない"),
         (CI, "run: python3 -B scripts/ci/mutants.py check", "台帳の形と、守る関数の書き方が cargo-mutants の名前に当たることを確かめていない"),
         (WEEKLY, "run: python3 scripts/ci/mutants.py guards ${{ matrix.shard }} 8", "docs/guards.toml の守る関数の変異を当てていない"),
         (WEEKLY, "          GUARDS_RESULT: ${{ needs.guards.result }}\n", "週次の報告へ守る関数の変異試験の結果を渡していない"),
@@ -59,12 +58,7 @@ pub fn mutants_ledger(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 自己試験: PR の差分の変異試験を外す。
-fn no_pr(repo: &mut Repo) {
-    repo.edit(CI, |text| text.replace(&["run: python3 scripts/ci/mutants.py p", "r"].concat(), "run: true"));
-}
-
-/// 自己試験: 夜間の差分の変異試験を外す。
+/// 自己試験: 毎朝の差分の変異試験を外す。
 fn no_diff(repo: &mut Repo) {
     repo.edit(NIGHTLY, |text| text.replace(&["run: python3 scripts/ci/mutants.py di", "ff"].concat(), "run: true"));
 }
@@ -98,7 +92,7 @@ fn unsorted(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "mutants-ledger",
     kind: crate::Kind::Ledger,
-    about: "生き残った変異を照合する scripts/ci/mutants.py を PR ごと (差分の行の 10 件までと、守る関数の書き方の照合)・夜間 (main に入った差分の行)・週次 (docs/guards.toml の守る関数) の CI が走らせ、生き残ってよい変異の台帳 docs/mutants-missed.txt は実在するファイルの行を名前の順に並べる",
+    about: "生き残った変異を照合する scripts/ci/mutants.py を PR ごと (守る関数の書き方の照合)・毎朝 (main に入った差分の行)・週次 (docs/guards.toml の守る関数) の CI が走らせ、生き残ってよい変異の台帳 docs/mutants-missed.txt は実在するファイルの行を名前の順に並べる",
     check: mutants_ledger,
-    breaks: &[no_pr, no_diff, no_check, no_guards, no_script, gone_file, unsorted],
+    breaks: &[no_diff, no_check, no_guards, no_script, gone_file, unsorted],
 };

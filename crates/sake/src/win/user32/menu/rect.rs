@@ -12,11 +12,10 @@ use crate::win::user32::User;
 use super::super::frame::Insets;
 use super::super::{Hwnd, Rect};
 use super::super::seq::{self, Check, Done, Param, Send, Step};
-use super::{BAR_EXTRA, INIT_RESULT, ITEM_HEIGHT, LAYOUT, Measure, WM_UAHINITMENU, WRAP_ROOM, widths};
+use super::{BAR_EXTRA, ITEM_HEIGHT, LAYOUT, Measure, WM_UAHINITMENU, WRAP_ROOM, widths};
 use crate::end::End;
 use crate::win::api::{Api, At, api, unsupported};
 use crate::win::gdi32::Hgdi;
-use crate::win::gdi32::surface::Region;
 use crate::win::Reply;
 
 /// メニューの行の長方形の関数。
@@ -44,17 +43,16 @@ fn get_menu_item_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu, item, rect): (u3
     if !placed.items.is_empty() {
         return item_rect(ctx, Relaying { hwnd: Hwnd(hwnd), item, rect, dc: None, at });
     }
-    let Some(flags) = ctx.dll().menus.get(menu).and_then(super::Menu::relaid_flags) else {
+    let Some(flags) = ctx.dll().menus.bar(menu).and_then(super::Menu::relaid_flags) else {
         return Err(unsupported(API, User32Case::MenuBarNotRelaid));
     };
-    let bounds = seq::window_bounds(ctx, Hwnd(hwnd))?;
-    let dc = super::super::needs::window_dc(ctx, Hwnd(hwnd), Region::rect(bounds))?;
+    let dc = super::super::needs::window_dc(ctx, Hwnd(hwnd), None)?;
     let steps = vec![Step::Send(Send {
         hwnd: Hwnd(hwnd),
         message: WM_UAHINITMENU,
         wparam: Param::Value(0),
         lparam: Param::Measure(Measure::Init { menu, dc, flags }),
-        check: Check::Equals(INIT_RESULT),
+        check: Check::MenuInit(Hwnd(hwnd)),
     })];
     seq::run(ctx, at.thread, steps, Done::MenuRect(Relaying { hwnd: Hwnd(hwnd), item, rect, dc: Some(dc), at }))
 }

@@ -5,6 +5,9 @@
 # 2. [package.metadata.flux] enabled = true の crate を cargo flux で検査し、全て通ることを確かめる。
 # 3. 検査器が誤りを検出できることを確かめる: 実際に桁あふれする変更を一つ入れた写しで、
 #    cargo flux が失敗しなければならない。
+#
+# CHECK_BASE に変更前のコミットがあれば、変えたソースの関数だけを検査し、残りのソースは篩型だけを使う (scripts/ci/affected.py flux)。検査器が誤りを
+# 検出できることは、このファイルを変えたときと毎朝の run (CHECK_BASE が空) で確かめる。
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -46,8 +49,18 @@ packages=()
 for name in "${crates[@]}"; do
     packages+=(-p "$name")
 done
+chosen=ALL
+if [ -n "${CHECK_BASE:-}" ]; then
+    chosen="$(python3 -B scripts/ci/affected.py flux "$CHECK_BASE")"
+fi
+if [ "$chosen" != ALL ]; then
+    export FLUXFLAGS="${FLUXFLAGS:-} $chosen"
+fi
 RUSTFLAGS="-L $lib" cargo flux "${packages[@]}"
-echo "ok        cargo flux ${crates[*]}"
+echo "ok        cargo flux ${crates[*]} ($chosen)"
+if [ "$chosen" != ALL ]; then
+    exit 0
+fi
 
 # 検査器が本物の誤りを検出することの確認。shift の回数 0 の早期の return を、起こらない条件
 # (count % 32 は 32 にならない) に変えると、回数 0 で `count - 1` が本当に下へ桁あふれする。

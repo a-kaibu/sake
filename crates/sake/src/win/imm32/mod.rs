@@ -3,6 +3,7 @@
 pub mod cases;
 pub(super) mod context;
 mod needs;
+pub(super) mod status;
 
 use std::collections::BTreeMap;
 
@@ -17,6 +18,8 @@ pub struct Imm32 {
     pub(in crate::win) defaults: BTreeMap<ThreadId, u32>,
     /// ImmAssociateContext で付け替えたウィンドウの入力文脈 (0 は外した)。無いウィンドウはスレッドの既定。
     pub(in crate::win) associations: BTreeMap<Hwnd, u32>,
+    /// IME の状態を替えた入力文脈。無ければ [`status::Status::FIRST`]。
+    pub(in crate::win) statuses: BTreeMap<u32, status::Status>,
     /// 次に作る既定の入力文脈の番号から [`context::FIRST_CONTEXT`] を引いた数。
     pub(in crate::win) made: u32,
 }
@@ -47,8 +50,9 @@ impl crate::win::ctx::DllState for Imm32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Imm32`] の [`crate::win::api::Dll::tables`])。win/imm32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &context::APIS,
+    &status::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Imm32 {}

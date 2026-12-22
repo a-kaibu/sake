@@ -6,7 +6,6 @@
 use super::D2d1;
 use super::color::{Route, converted};
 use super::matrix::{Matrix, inverse, invertible, length, rotation, skew};
-use super::single::Single;
 use sake_cpu::f80::Function;
 
 use crate::end::End;
@@ -14,6 +13,7 @@ use crate::guest::{Va, le_bytes};
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::ctx::Ctx;
+use crate::win::real::Real;
 
 /// オブジェクトを作らない関数。
 pub static APIS: [Api; 8] = [
@@ -42,9 +42,9 @@ const LAST_FACTOR: u32 = 12;
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va, [Single; _]) -> Result<Result<(), Reply>, End>)]
-fn write<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va, values: [Single; N]) -> Result<Result<(), Reply>, End> {
-    ctx.write_or_raise(addr, &le_bytes(&values.map(Single::bits)))
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va, [Real; _]) -> Result<Result<(), Reply>, End>)]
+fn write<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va, values: [Real; N]) -> Result<Result<(), Reply>, End> {
+    ctx.write_or_raise(addr, &le_bytes(&values.map(Real::bits)))
 }
 
 /// 番地 `addr` の行列。
@@ -56,9 +56,9 @@ fn write<const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va, values: [Single;
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va) -> Result<Result<[Single; 6], Reply>, End>)]
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, Va) -> Result<Result<[Real; 6], Reply>, End>)]
 fn read_matrix(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va) -> Result<Result<Matrix, Reply>, End> {
-    Ok(ctx.read_or_raise::<[u32; 6]>(addr)?.map(|words| words.map(Single::from_bits)))
+    Ok(ctx.read_or_raise::<[u32; 6]>(addr)?.map(|words| words.map(Real::from_bits)))
 }
 
 /// `void D2D1SinCos(FLOAT angle, FLOAT *s, FLOAT *c)`。
@@ -70,17 +70,18 @@ fn read_matrix(ctx: &mut Ctx<'_, '_, D2d1>, addr: Va) -> Result<Result<Matrix, R
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Single, Va, Va)) -> Result<Reply, End>)]
-fn sin_cos(ctx: &mut Ctx<'_, '_, D2d1>, (angle, sine, cosine): (Single, Va, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Real, Va, Va)) -> Result<Reply, End>)]
+fn sin_cos(ctx: &mut Ctx<'_, '_, D2d1>, (angle, sine, cosine): (Real, Va, Va)) -> Result<Reply, End> {
     for result in [sine, cosine] {
         if let Err(raised) = ctx.read_or_raise::<u32>(result)? {
             return Ok(raised);
         }
     }
-    if let Err(raised) = write(ctx, sine, [angle.trig(Function::Sin)])? {
+    let (sin, cos) = angle.trig(Function::SinCos);
+    if let Err(raised) = write(ctx, sine, [sin])? {
         return Ok(raised);
     }
-    if let Err(raised) = write(ctx, cosine, [angle.trig(Function::Cos)])? {
+    if let Err(raised) = write(ctx, cosine, [cos])? {
         return Ok(raised);
     }
     Ok(VOID)
@@ -95,9 +96,9 @@ fn sin_cos(ctx: &mut Ctx<'_, '_, D2d1>, (angle, sine, cosine): (Single, Va, Va))
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 値は生のビットの並びで、添字・長さには使わない
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Single,)) -> Result<Reply, End>)]
-fn tan(_: &mut Ctx<'_, '_, D2d1>, (angle,): (Single,)) -> Result<Reply, End> {
-    Ok(Reply::ReturnSingle(angle.trig(Function::Tan).bits()))
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Real,)) -> Result<Reply, End>)]
+fn tan(_: &mut Ctx<'_, '_, D2d1>, (angle,): (Real,)) -> Result<Reply, End> {
+    Ok(Reply::ReturnSingle(angle.trig(Function::Tan).0.bits()))
 }
 
 /// `FLOAT D2D1Vec3Length(FLOAT x, FLOAT y, FLOAT z)`。
@@ -109,8 +110,8 @@ fn tan(_: &mut Ctx<'_, '_, D2d1>, (angle,): (Single,)) -> Result<Reply, End> {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 値は生のビットの並びで、添字・長さには使わない
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Single, Single, Single)) -> Result<Reply, End>)]
-fn vec3_length(_: &mut Ctx<'_, '_, D2d1>, (x, y, z): (Single, Single, Single)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Real, Real, Real)) -> Result<Reply, End>)]
+fn vec3_length(_: &mut Ctx<'_, '_, D2d1>, (x, y, z): (Real, Real, Real)) -> Result<Reply, End> {
     Ok(Reply::ReturnSingle(length(x, y, z).bits()))
 }
 
@@ -123,8 +124,8 @@ fn vec3_length(_: &mut Ctx<'_, '_, D2d1>, (x, y, z): (Single, Single, Single)) -
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Single, Single, Single, Va)) -> Result<Reply, End>)]
-fn make_rotate_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (angle, x, y, matrix): (Single, Single, Single, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Real, Real, Real, Va)) -> Result<Reply, End>)]
+fn make_rotate_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (angle, x, y, matrix): (Real, Real, Real, Va)) -> Result<Reply, End> {
     Ok(write(ctx, matrix, rotation(angle, x, y))?.err().unwrap_or(VOID))
 }
 
@@ -137,8 +138,8 @@ fn make_rotate_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (angle, x, y, matrix): (Singl
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Single, Single, Single, Single, Va)) -> Result<Reply, End>)]
-fn make_skew_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (angle_x, angle_y, x, y, matrix): (Single, Single, Single, Single, Va)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, (Real, Real, Real, Real, Va)) -> Result<Reply, End>)]
+fn make_skew_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (angle_x, angle_y, x, y, matrix): (Real, Real, Real, Real, Va)) -> Result<Reply, End> {
     Ok(write(ctx, matrix, skew(angle_x, angle_y, x, y))?.err().unwrap_or(VOID))
 }
 
@@ -197,7 +198,7 @@ fn invert_matrix(ctx: &mut Ctx<'_, '_, D2d1>, (at,): (Va,)) -> Result<Reply, End
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (Va, u32, u32, Va)) -> Result<Reply, End>)]
 fn convert_color_space(ctx: &mut Ctx<'_, '_, D2d1>, (result, from, to, color): (Va, u32, u32, Va)) -> Result<Reply, End> {
     let Some(route) = Route::between(from, to) else {
-        return Ok(write(ctx, result, [Single::ZERO; 4])?.err().unwrap_or(Reply::Return(result.get())));
+        return Ok(write(ctx, result, [Real::ZERO; 4])?.err().unwrap_or(Reply::Return(result.get())));
     };
     match route {
         Route::Same => {}
@@ -208,7 +209,7 @@ fn convert_color_space(ctx: &mut Ctx<'_, '_, D2d1>, (result, from, to, color): (
         }
     }
     let color = match ctx.read_or_raise::<[u32; 4]>(color)? {
-        Ok(words) => words.map(Single::from_bits),
+        Ok(words) => words.map(Real::from_bits),
         Err(raised) => return Ok(raised),
     };
     Ok(write(ctx, result, converted(route, color))?.err().unwrap_or(Reply::Return(result.get())))

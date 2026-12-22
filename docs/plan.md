@@ -66,7 +66,9 @@ x64 の ABI (呼び出し規約、例外の表、TEB の形) と、対象の D3D
 
 ## H. 段階 11: Linux・macOS、GUI コマンド化
 
-Windows 以外の Personality を、Windows 固有の前提を kome に入れずに追加する。GUI の観測・操作 API (画面、音声、UI の意味情報、入力、成果物)。
+Windows 以外の Personality を、Windows 固有の前提を kome に入れずに追加する。Linux は crates/sake-linux: 静的リンクの i386 の ELF を、
+プロセス一つ・スレッド一つと標準入出力で動かす (`sake linux`)。同じ実行ファイルをホストの Linux でも動かして比べる
+(crates/sake-linux/tests/native.rs)。保存・通信・スレッドはホストへ渡し、kome に通信の実装は入れない。GUI の観測・操作 API (画面、音声、UI の意味情報、入力、成果物)。
 
 ## 状況
 

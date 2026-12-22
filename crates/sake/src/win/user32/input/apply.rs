@@ -23,7 +23,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             window.style |= WS_VISIBLE;
             if family::shown(user, hwnd) {
                 user.invalidate_family(hwnd).ok_or(state("見せる子が無い"))?;
-                user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?.unframed = true;
+                user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?.border = super::super::Border::Unpainted;
             }
         }
         Effect::HideChild(hwnd) => {
@@ -31,7 +31,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 window.visible = false;
                 window.update = Region::default();
                 window.erase = false;
-                window.unframed = false;
+                window.border.painted();
                 window.style &= !WS_VISIBLE;
             }
         }
@@ -42,7 +42,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Framed(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.unframed = false;
+                window.border.painted();
             }
         }
         Effect::Partner(partner) => user.desktop.partner = partner,
@@ -51,14 +51,13 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Reorder { hwnd, end } => child::place(user, hwnd, end)?,
         Effect::Show(hwnd) => show::reveal(user, hwnd)?,
-        Effect::Hide(hwnd) => {
-            let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
-            window.visible = false;
-            window.update = Region::default();
-            window.erase = false;
-            window.style &= !WS_VISIBLE;
-            user.desktop.zorder.retain(|entry| *entry != hwnd);
+        Effect::Reveal(hwnd) => {
+            let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
+            window.visible = true;
+            window.style |= WS_VISIBLE;
+            user.raise(hwnd);
         }
+        Effect::Hide(hwnd) => show::conceal(user, hwnd)?,
         Effect::Press { hwnd, pressed } => {
             if let Some(control) = user.control_mut(hwnd) {
                 control.pressed = pressed;
@@ -85,12 +84,13 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 return Ok(());
             }
             user.desktop.activation.activate(hwnd);
-            user.raise_shown(hwnd);
+            user.raise(hwnd);
         }
         Effect::ActivateBehind(hwnd) => {
             user.desktop.activation.activate_behind(hwnd);
-            user.raise_shown(hwnd);
+            user.raise(hwnd);
         }
+        Effect::ActivateHidden(hwnd) => user.desktop.activation.activate_behind(hwnd),
         Effect::Raise(hwnd) => user.raise(hwnd),
         Effect::Foreground => user.desktop.activation.bring_front(),
         Effect::Deactivate => user.desktop.activation.deactivate(),

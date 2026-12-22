@@ -60,7 +60,9 @@ const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 /// 枠の大きさを変えない拡張の様式: WS_EX_ACCEPTFILES・WS_EX_CONTROLPARENT・WS_EX_APPWINDOW (Windows 実機 guest/exbits.golden:
 /// AdjustWindowRectEx の長方形も、作った重なるウィンドウの長方形も拡張の様式 0 と同じで、GetWindowLongA はそのまま返す) と
 /// WS_EX_TOPMOST (guest/bootdlg.golden の made.win)。
-const FRAME_NEUTRAL_EX: u32 = WS_EX_TOPMOST | 0x0000_0010 | 0x0001_0000 | 0x0004_0000;
+const FRAME_NEUTRAL_EX: u32 = WS_EX_TOPMOST | 0x0000_0010 | 0x0001_0000 | WS_EX_APPWINDOW;
+/// WS_EX_APPWINDOW。
+const WS_EX_APPWINDOW: u32 = 0x0004_0000;
 /// WS_EX_TOPMOST。
 pub(super) const WS_EX_TOPMOST: u32 = 0x0000_0008;
 /// GetSystemMetrics の番号の続き (`first` から `last`、両端を含む) の値と最後のエラー (`None` は変えない)。
@@ -720,28 +722,27 @@ pub struct Placement {
 /// CreateWindowExA の様式 `style`・`ex_style` と位置・大きさ `[x, y, cx, cy]` から決めるもの。
 ///
 /// # 契約
-/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、重なるウィンドウの [`FRAME_NEUTRAL_EX`] と WS_EX_WINDOWEDGE と [`tool_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
-/// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。WS_VISIBLE は様式から除いて `visible` にする @test(sake::guests createvis::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT の位置を決まった位置にして WM_GETMINMAXINFO を送る @test(the_frame_scenario_translated_matches_windows)
+/// - 拒む: 隠れたポップアップ ([`popup_frame`] の受ける様式) と [`visible_popup_measured`] の見えるポップアップと、題名の欄のある隠れた重なるウィンドウ以外の様式、ポップアップの [`popup_ex`] の拒む拡張の様式、重なるウィンドウの [`FRAME_NEUTRAL_EX`] と WS_EX_WINDOWEDGE と [`tool_window`] 以外の拡張の様式、四つの全てでないポップアップの CW_USEDEFAULT、重なるウィンドウの位置の片方だけか大きさの CW_USEDEFAULT は `End`
+/// - 後: ポップアップは WS_CLIPSIBLINGS を足し、拡張の様式 (渡したものは残す。guest/bgiwin.golden) と WM_GETMINMAXINFO を送るかは [`popup_frame`]。長方形はそのままで、四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0 @test(sake::guests popdefault::the_default_host_matches_windows)。WS_VISIBLE は様式から除いて `visible` にする @test(sake::guests createvis::the_default_host_matches_windows)。重なるウィンドウは WS_CLIPSIBLINGS と WS_EX_WINDOWEDGE を足し (渡した拡張の様式は残す。guest/exbits.golden)、CW_USEDEFAULT の位置を決まった位置にして WM_GETMINMAXINFO を送る @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32, [u32; 4]) -> Result<Placement, End>)]
-pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
-    const API: &str = "CreateWindowExA";
+#[flux_rs::spec(fn(&str, u32, u32, [u32; 4]) -> Result<Placement, End>)]
+pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
     let overlapped = style & WS_POPUP == 0;
     // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。WS_EX_WINDOWEDGE は渡さなくても足される (guest/otherwin.golden)。
-    if (ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE) != 0 && !tool_window(style, ex_style)) || (ex_style != 0 && !overlapped) {
-        return Err(unsupported(API, User32Case::ExtendedStyle));
+    if (ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE) != 0 && !tool_window(style, ex_style)) || (!overlapped && popup_ex(style, ex_style).is_none()) {
+        return Err(unsupported(api, User32Case::ExtendedStyle));
     }
     let (style, ex_style, (left, top), (cx, cy)) = if overlapped {
         if [cx, cy].contains(&CW_USEDEFAULT) {
-            return Err(unsupported(API, User32Case::DefaultSize));
+            return Err(unsupported(api, User32Case::DefaultSize));
         }
-        let style = overlapped_style(style).ok_or(unsupported(API, User32Case::OtherOverlappedStyle))?;
+        let style = overlapped_style(style).ok_or(unsupported(api, User32Case::OtherOverlappedStyle))?;
         let origin = match (x == CW_USEDEFAULT, y == CW_USEDEFAULT) {
             (true, true) => DEFAULT_POSITION,
             (false, false) => (x.cast_signed(), y.cast_signed()),
-            (true, false) | (false, true) => return Err(unsupported(API, User32Case::DefaultOnlyOneCoordinate)),
+            (true, false) | (false, true) => return Err(unsupported(api, User32Case::DefaultOnlyOneCoordinate)),
         };
         (style | WS_CLIPSIBLINGS, WS_EX_WINDOWEDGE | ex_style, origin, (cx, cy))
     } else {
@@ -754,13 +755,13 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
         // TApplication、guest/createvis.golden: 作る列の後に ShowWindow(SW_SHOW) と同じ列を送る)。
         let visible = style & WS_VISIBLE != 0;
         let style = style & !WS_VISIBLE;
-        let Some((ex_style, min_max)) = popup_frame(style) else { return Err(unsupported(API, User32Case::OtherThanHiddenPopup)) };
-        let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(API, User32Case::PopupDefaultPosition))?;
+        let Some((edge, min_max)) = popup_frame(style) else { return Err(unsupported(api, User32Case::OtherThanHiddenPopup)) };
+        let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(api, User32Case::PopupDefaultPosition))?;
         if visible && !visible_popup_measured(style, size) {
-            return Err(unsupported(API, User32Case::UnmeasuredVisiblePopup));
+            return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
         }
         let rect = Rect { left: origin.0, top: origin.1, right: origin.0.saturating_add(size.0.cast_signed()), bottom: origin.1.saturating_add(size.1.cast_signed()) };
-        return Ok(Placement { style: style | WS_CLIPSIBLINGS, ex_style, rect, overlapped, min_max, visible });
+        return Ok(Placement { style: style | WS_CLIPSIBLINGS, ex_style: edge | ex_style, rect, overlapped, min_max, visible });
     };
     let rect = Rect { left, top, right: left.saturating_add(cx.cast_signed()), bottom: top.saturating_add(cy.cast_signed()) };
     Ok(Placement { style, ex_style, rect, overlapped, min_max: true, visible: false })
@@ -844,7 +845,7 @@ pub(super) use self::screen::on_screen;
 mod tool;
 pub use self::tool::tool_window;
 mod styles;
-pub use self::styles::{overlapped_style, visible_popup_measured};
+pub use self::styles::{overlapped_style, popup_ex, visible_popup_measured};
 
 #[cfg(kani)]
 mod proofs;

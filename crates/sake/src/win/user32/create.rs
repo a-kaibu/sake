@@ -1,9 +1,9 @@
-//! CreateWindowExA: クラスを引き、親の無いウィンドウを作り始め ([`create_top`])、作成のメッセージの戻りごとに続ける ([`create_step`])。
+//! CreateWindowExA・CreateWindowExW: クラスを引き、親の無いウィンドウを作り始め ([`create_top`])、作成のメッセージの戻りごとに続ける ([`create_step`])。
 //! 子のウィンドウは [`super::child`]、システムのクラスの親の無いウィンドウは [`super::control`] が作る。
 
-use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, module_class, name, send};
-use super::class::require_ansi;
-use super::{Hwnd, Life, Rect, Window, class_key};
+use super::api::{SIZE_RESTORED, SYSTEM_CLASSES, WM_CREATE, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_SIZE, module_class, send};
+use super::class::{self, require_encoding};
+use super::{Encoding, Hwnd, Life, Rect, Window, class_key};
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::callback::{Arg, CreateStep, Then};
@@ -40,22 +40,49 @@ pub(super) fn create_struct(args: &[u32; 12]) -> Vec<u8> {
 }
 
 /// # 契約
-/// - 拒む: [`create_top`]・[`super::child::create`]・[`super::richedit::create_child`]・[`super::control::child::create_child`] の拒むもの、[`owner_of`] の拒む持ち主なら `End`。クラスの名前を読めなければ access violation
-/// - 後: 親か持ち主を渡さなければ持ち主の無いウィンドウ、渡せば、ダイアログの子の RichEdit か、WS_CHILD があれば子のコントロールか子のウィンドウ、無ければ持ち主のあるウィンドウを作り始める @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows)
+/// - 拒む: [`create_window_ex`] の拒むもの
+/// - 後: [`create_window_ex`] の A 版 @test(sake::guests createerr::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 名前を読んだ後か、[`create_top`] の失敗
+/// - 失敗: 変えうる ctx — [`create_window_ex`] の失敗
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
 pub(super) fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+    create_window_ex(ctx, Encoding::Ansi, args)
+}
+
+/// # 契約
+/// - 拒む: [`create_window_ex`] の拒むもの
+/// - 後: [`create_window_ex`] の W 版 @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`create_window_ex`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12]) -> Result<Reply, End>)]
+pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Reply, End> {
+    create_window_ex(ctx, Encoding::Wide, args)
+}
+
+/// # 契約
+/// - 拒む: 親か持ち主 (重なるウィンドウのデスクトップは除く) を渡す W 版 (Windows で測っていない)、[`create_top`]・[`super::child::create`]・[`super::richedit::create_child`]・[`super::control::child::create_child`] の拒むもの、[`owner_of`] の拒む持ち主なら `End`。クラスの名前を読めなければ access violation
+/// - 後: 親か持ち主を渡さないか、デスクトップを親にした重なるウィンドウ (CREATESTRUCT の親は渡したまま。guest/widewin.golden) なら持ち主の無いウィンドウ、渡せば、ダイアログの子の RichEdit か、WS_CHILD があれば子のコントロールか子のウィンドウ、無ければ持ち主のあるウィンドウを作り始める @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests childwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読んだ後か、[`create_top`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, [u32; 12]) -> Result<Reply, End>)]
+fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12]) -> Result<Reply, End> {
     let at = ctx.at();
-    const API: &str = "CreateWindowExA";
+    let api = encoding.create_window();
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
-    if parent != 0 {
+    if parent != 0 && !(parent == super::desktop::DESKTOP && style & (super::frame::WS_POPUP | super::family::WS_CHILD) == 0) {
+        if encoding == Encoding::Wide {
+            return Err(unsupported(api, User32Case::WideParentOrOwner));
+        }
         // ゲストのクラスに無い名前: ダイアログの子に作る RichEdit (riched32 を読み込んだ後) と、子に作る STATIC・BUTTON。
-        let system = match name(ctx, API, class_name)? {
+        let system = match class::class_name(ctx, api, encoding, class_name)? {
             Ok(Ok(text)) => {
-                let key = class_key(&text);
+                let key = class_key(text);
                 if ctx.dll().find_class(&key, instance).is_some() { None } else { Some(key) }
             }
             Ok(Err(_)) => None,
@@ -65,21 +92,21 @@ pub(super) fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -
             return super::richedit::create_child(ctx, args, class);
         }
         if style & super::family::WS_CHILD == 0 {
-            let owner = owner_of(ctx.dll(), at.thread, parent).map_err(|case| unsupported(API, case))?;
-            return create_top(ctx, args, super::Family::Owned { owner });
+            let owner = owner_of(ctx.dll(), at.thread, parent).map_err(|case| unsupported(api, case))?;
+            return create_top(ctx, encoding, args, super::Family::Owned { owner });
         }
         return match system.as_deref().and_then(super::control::child::class_of) {
             Some(class) => super::control::child::create_child(ctx, args, &class),
             None => super::child::create(ctx, args),
         };
     }
-    create_top(ctx, args, super::Family::Top)
+    create_top(ctx, encoding, args, super::Family::Top)
 }
 
 /// CreateWindowExA が名前で引いたクラス。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum CreationClass {
-    /// ゲストが A で登録したクラス (のアトム)。
+    /// ゲストが関数と同じ文字種で登録したクラス (のアトム)。
     Guest(u16),
     /// システムのクラス (大文字にした名前。アトムで引いたものは空)。
     System(Vec<u8>),
@@ -87,25 +114,25 @@ pub(super) enum CreationClass {
     Missing,
 }
 
-/// CreateWindowExA のクラスの名前かアトム `class_name` を、モジュール `instance` のクラスとして引く。
+/// CreateWindowExA の文字種 `encoding` のクラスの名前かアトム `class_name` を、モジュール `instance` のクラスとして引く。
 ///
 /// # 契約
-/// - 拒む: W で登録したクラス、[`module_class`] の拒む名前、256 バイトを超える名前なら `End`
+/// - 拒む: 関数と文字種の違うクラス、[`module_class`]・[`class::class_name`] の拒む名前なら `End`
 /// - 後: システムのクラスの名前か 0xC000 より小さいアトムなら `System`、ゲストのクラスならそのアトム、どちらも無ければ `Missing`。名前を読めなければ access violation を上げる答え @test(sake::guests createerr::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むために借りる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Result<CreationClass, Reply>, End>)]
-pub(super) fn creation_class(ctx: &mut Ctx<'_, '_, User>, class_name: u32, instance: u32) -> Result<Result<CreationClass, Reply>, End> {
-    const API: &str = "CreateWindowExA";
-    let atom = match name(ctx, API, class_name)? {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, u32, u32) -> Result<Result<CreationClass, Reply>, End>)]
+pub(super) fn creation_class(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, class_name: u32, instance: u32) -> Result<Result<CreationClass, Reply>, End> {
+    let api = encoding.create_window();
+    let atom = match class::class_name(ctx, api, encoding, class_name)? {
         Ok(Ok(text)) => {
-            let key = class_key(&text);
+            let key = class_key(text);
             if SYSTEM_CLASSES.contains(&key.as_slice()) {
                 return Ok(Ok(CreationClass::System(key)));
             }
-            module_class(ctx, API, &key, instance)?
+            module_class(ctx, api, &key, instance)?
         }
         Ok(Err(atom)) if atom < super::FIRST_ATOM => return Ok(Ok(CreationClass::System(Vec::new()))),
         Ok(Err(atom)) => Some(atom),
@@ -114,7 +141,7 @@ pub(super) fn creation_class(ctx: &mut Ctx<'_, '_, User>, class_name: u32, insta
     let Some(class) = atom.and_then(|atom| ctx.dll().local.classes.get(&atom)) else {
         return Ok(Ok(CreationClass::Missing));
     };
-    require_ansi(API, class.encoding)?;
+    require_encoding(api, encoding, class.encoding)?;
     Ok(Ok(CreationClass::Guest(class.atom)))
 }
 
@@ -161,52 +188,52 @@ fn owner_of(user: &User, thread: ThreadId, parent: u32) -> Result<Hwnd, User32Ca
 /// 親の無いウィンドウを家族の位置 `family` (持ち主の無いものか、あるもの) に作る。
 ///
 /// # 契約
-/// - 拒む: W で登録したクラス、[`super::frame::placement`] の拒む様式・位置・大きさ、[`entry_error`] の拒むもの、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
-/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
+/// - 拒む: 関数と文字種の違うクラス、W 版の Static、[`super::frame::placement`] の拒む様式・位置・大きさ、[`super::winicon::entry_error`] の拒むもの、ゲストのクラスに無い今在る RichEdit のクラスの名前、メニューでないハンドル・他のウィンドウのメニュー、[`super::menu::resource::load_class_menu`] の拒むクラスのメニュー、他のウィンドウのあるスレッドのモジュールに無いクラスのメニュー、システムのウィンドウクラス、256 バイトを超える名前なら `End`。ウィンドウの番号が尽きれば `Limit`。読めなければ access violation
+/// - 後: クラスが無ければ ERROR_CANNOT_FIND_WND_CLASS で 0。他はクラスのウィンドウの数を足し、(メニューを渡さずクラスにメニューの名前があれば、モジュールに在るそのメニューを新しく作って持たせ、無ければメニューを持たせず、) 作成の途中のウィンドウを登録して、[`super::winicon::entry_error`] の最後のエラーを書き、重なるウィンドウには WM_GETMINMAXINFO、ポップアップには WM_NCCREATE を送る @test(sake::guests createerr::the_default_host_matches_windows) @test(sake::guests classmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスのメニューを作った後か、クラスのウィンドウの数を足した後で、ウィンドウの番号が尽きるか、最後のエラーを書くか、手続きが無いと分かって止まる
 /// - 順序: クラスの数を足してからウィンドウを登録し、その後で最初のメッセージを送る
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, [u32; 12], super::Family) -> Result<Reply, End>)]
-fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Family) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, [u32; 12], super::Family) -> Result<Reply, End>)]
+fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], family: super::Family) -> Result<Reply, End> {
     let at = ctx.at();
-    const API: &str = "CreateWindowExA";
+    let api = encoding.create_window();
     let [ex_style, class_name, title, style, x, y, cx, cy, _parent, menu, instance, _param] = args;
-    let placement = super::frame::placement(style, ex_style, [x, y, cx, cy])?;
+    let placement = super::frame::placement(api, style, ex_style, [x, y, cx, cy])?;
     // WS_VISIBLE で作るのは、持ち主の無いポップアップだけを測った (guest/createvis.golden)。
     if placement.visible && super::family::owner(family).is_some() {
-        return Err(unsupported(API, User32Case::UnmeasuredVisiblePopup));
+        return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
     }
     if menu != 0 {
         if ctx.dll().menus.get(menu).is_none() {
-            return Err(unsupported(API, User32Case::NotMenuMenuHandle));
+            return Err(unsupported(api, User32Case::NotMenuMenuHandle));
         }
         if ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu)) {
-            return Err(unsupported(API, User32Case::OtherWindowMenu));
+            return Err(unsupported(api, User32Case::OtherWindowMenu));
         }
     }
-    let atom = match creation_class(ctx, class_name, instance)? {
+    let atom = match creation_class(ctx, encoding, class_name, instance)? {
         Ok(CreationClass::Guest(atom)) => atom,
-        Ok(CreationClass::System(key)) if key == b"STATIC" && super::family::owner(family).is_none() && menu == 0 => {
+        Ok(CreationClass::System(key)) if encoding == Encoding::Ansi && key == b"STATIC" && super::family::owner(family).is_none() && menu == 0 => {
             return super::control::create_top_static(ctx, placement, style, ex_style, title, instance);
         }
-        Ok(CreationClass::System(_)) => return Err(unsupported(API, User32Case::SystemClass)),
+        Ok(CreationClass::System(_)) => return Err(unsupported(api, User32Case::SystemClass)),
         Ok(CreationClass::Missing) => return ctx.fail(WinError::CANNOT_FIND_WND_CLASS, 0),
         Err(reply) => return Ok(reply),
     };
     let class = ctx.dll().local.classes.get(&atom).ok_or(state("引いたクラスが無い"))?;
-    let (icon, used) = (class.icon, class.windows.ever());
+    let used = class.windows.ever();
     let class_menu = if menu == 0 { class.menu_name.clone().map(|key| (class.instance, key)) } else { None };
-    let entry_error = entry_error(ctx, API, icon, used)?;
+    let entry_error = super::winicon::entry_error(ctx, api, atom, placement.style, used)?;
     // メニューを渡さなければ、クラスのモジュールのクラスのメニューを読んで持つ (重なるウィンドウもポップアップも。
     // Windows 実機 guest/classmenu.golden)。
     // モジュールに無いクラスのメニューはメニューの無いウィンドウにする (Windows 実機 guest/classnomenu.golden)。その後の最後のエラーは、
     // スレッドの最初のウィンドウの WM_NCCREATE の後の 0 で測った。他のウィンドウのあるスレッドは測っていない。
     let menu = match class_menu {
-        Some((module, name)) => match super::menu::resource::load_class_menu(ctx, API, module, &name)? {
+        Some((module, name)) => match super::menu::resource::load_class_menu(ctx, api, module, &name)? {
             Some(handle) => handle,
-            None if ctx.dll().windows.values().any(|window| window.thread == at.thread) => return Err(unsupported(API, User32Case::MissingClassMenuWithWindows)),
+            None if ctx.dll().windows.values().any(|window| window.thread == at.thread) => return Err(unsupported(api, User32Case::MissingClassMenuWithWindows)),
             None => 0,
         },
         None => menu,
@@ -221,8 +248,8 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
         ex_style: placement.ex_style,
         instance,
         window: rect,
-        client: rect,
-        text: Vec::new(),
+        client: Rect::default(),
+        text: crate::text::Wide::default(),
         user_data: 0,
         extra: vec![0; crate::guest::host_len(extra)],
         life: Life::Creating,
@@ -233,14 +260,14 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
         canvas: super::canvas::Canvas::default(),
         drawn: super::canvas::Drawn::default(),
         size_pending: placement.overlapped,
-        unframed: false,
+        border: super::Border::Raw,
         caption_icons_asked: false,
         ime_status_open: false,
         deactivations: 0,
         shutdown_reason: false,
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
-        big_icon: 0,
+        icons: super::winicon::WindowIcons::NONE,
         system_menu: None,
         family,
         children: Vec::new(),
@@ -253,41 +280,12 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
         ctx.set_last_error(error)?;
     }
     if placement.min_max {
-        let insets = super::frame::insets(API, placement.style, placement.ex_style, false)?;
+        let insets = super::frame::insets(api, placement.style, placement.ex_style, false)?;
         let info = super::frame::min_max(ctx.dll().desktop.screen, insets);
         return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), Then::Create { hwnd, step: CreateStep::MinMax });
     }
     send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), Then::Create { hwnd, step: CreateStep::NcCreate })
 }
-
-/// CreateWindowExA が最初のメッセージの前に書く最後のエラー (Windows 実機 guest/createerr・iconerr・iconfirst・
-/// iconadjust・oncepopup・onceadjust・oncemetrics・ownedpop.golden)。IDI_APPLICATION のアイコンのクラスの最初のウィンドウ
-/// (重なるウィンドウもポップアップも。`used` が偽) は ERROR_INVALID_HANDLE にし、続けて (ポップアップも) プロセスで最初の GetSystemMetrics の準備を共にし、まだなら 0 にする。資源の
-/// アイコンとアイコンの無いクラスは準備の他に変えない。ExtractIconA のアイコンのクラスは IDI_APPLICATION と同じ (guest/dxutwin.golden)。
-///
-/// # 契約
-/// - 拒む: 測っていないクラスのアイコン、[`super::frame::MetricsOnce::first`] の拒むものなら `End`
-/// - 後: 書く最後のエラー (書かなければ `None`) @test(sake::guests iconerr::the_default_host_matches_windows) @test(sake::guests iconfirst::the_default_host_matches_windows) @test(sake::guests iconadjust::the_default_host_matches_windows) @test(sake::guests oncepopup::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, bool) -> Result<Option<WinError>, End>)]
-fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, icon: u32, used: bool) -> Result<Option<WinError>, End> {
-    let system = super::icons::shared_icon(super::cursor::Hcursor(icon));
-    let extracted = ctx.dll().cursors.is_extracted(super::cursor::Hcursor(icon));
-    let known = extracted || icon == 0 || system == Some(IDI_APPLICATION) || super::rescursor::is_loaded_icon(ctx.dll(), super::cursor::Hcursor(icon));
-    if !known {
-        return Err(unsupported(api, User32Case::UnmeasuredClassIcon));
-    }
-    if ctx.dll_mut().local.metrics.first(api)? {
-        return Ok(Some(WinError::SUCCESS));
-    }
-    Ok((!used && (system.is_some() || extracted)).then_some(WinError::INVALID_HANDLE))
-}
-
-/// IDI_APPLICATION。
-const IDI_APPLICATION: u32 = 32512;
 
 /// CreateWindowExA の続き: 戻ってきたメッセージ `step` の結果 `result` を受け、次を送る。
 ///
@@ -308,7 +306,6 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
         CreateStep::MinMax => {
             let rect = contents.first().and_then(|info| super::frame::track(window.window, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
             window.window = rect;
-            window.client = rect;
             send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next(CreateStep::NcCreate))
         }
         CreateStep::NcCreate => {
@@ -362,11 +359,11 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ウィンドウを生かした後で投函の途中で止まる
 pub(super) fn created_window(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
-    const API: &str = "CreateWindowExA";
+    let api = ctx.dll().encoding(hwnd).ok_or(state("作ったウィンドウの文字種が無い"))?.create_window();
     // WS_VISIBLE で作るウィンドウは、作る列の後で ShowWindow(SW_SHOW) と同じ列を送る (guest/createvis.golden)。
     let visible = ctx.dll().creating.get(&hwnd).is_some_and(|args| args.get(3).is_some_and(|style| style & super::frame::WS_VISIBLE != 0));
     if visible && !super::shown::visible_shown(ctx) {
-        return Err(unsupported(API, User32Case::VisibleUnderOtherForeground));
+        return Err(unsupported(api, User32Case::VisibleUnderOtherForeground));
     }
     let mut rendered = false;
     if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {

@@ -115,18 +115,26 @@ fn dsound_buffer8() {
     assert_eq!(super::version::buffer8(Version::Eight, primary), !primary);
 }
 
-/// 装置の照会: IID_IDirectSound はどちらの版も、IID_IDirectSound8 は 8 だけ。複製は 7 のバッファだけ。
+/// 音量・パン・周波数の制御は、それぞれ別の一つのビットだけで決まる。
+#[kani::proof]
+#[kani::unwind(4)]
+fn dsound_controls() {
+    use super::version::{Control, controllable};
+    let flags: u32 = kani::any();
+    let given = [Control::Frequency, Control::Pan, Control::Volume].map(|control| controllable(flags, control));
+    assert_eq!(given, [flags >> 5 & 1 == 1, flags >> 6 & 1 == 1, flags >> 7 & 1 == 1]);
+}
+
+/// 装置の照会: IID_IDirectSound はどちらの版も、IID_IDirectSound8 は 8 だけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn dsound_device_query() {
     use super::Version;
-    use super::version::{device_answers, duplicable};
+    use super::version::device_answers;
     let seven: bool = kani::any();
     let eight: bool = kani::any();
     assert_eq!(device_answers(Version::Seven, seven, eight), seven);
     assert_eq!(device_answers(Version::Eight, seven, eight), seven || eight);
-    assert!(duplicable(Version::Seven));
-    assert!(!duplicable(Version::Eight));
 }
 
 /// 出力先の 16 通りの組: 一つめの二つと、二つめの両方か無しのときだけ進み、進まないときも途中までの 0 を書く。

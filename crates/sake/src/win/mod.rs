@@ -18,24 +18,33 @@ pub mod dinput;
 pub mod dinput8;
 pub mod quartz;
 pub mod dsound;
+pub mod encoding;
 mod env;
 pub mod error;
 pub use self::env::Env;
-use self::env::{Repair, abi};
+use self::env::abi;
+use self::fault::{access_violation, violation};
 pub mod gdi32;
 pub mod geom;
 mod division;
 mod exports;
+mod fault;
+mod gates;
 pub mod pixels;
 mod gdiplus;
 mod mpr;
 mod msvfw32;
 mod ws2_32;
 mod imm32;
+mod d3d;
+mod d3d8;
 mod d3d9;
 mod msacm32;
 mod usp10;
 mod wtsapi32;
+mod xinput1_3;
+mod xinput1_4;
+mod xinput9_1_0;
 mod uxtheme;
 mod shlwapi;
 pub mod shell32;
@@ -50,9 +59,13 @@ pub mod handles;
 mod modules;
 mod launch;
 mod peb;
+mod pending;
+pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 mod procs;
+mod real;
 mod records;
 mod security;
+mod single;
 mod threads;
 pub mod user32;
 mod userland;
@@ -71,9 +84,9 @@ use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, 
 use crate::guest::{PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
 use crate::pe::{Image, Import, Symbol};
-use crate::svc::files::{FileKey, Files};
+use crate::svc::files::Files;
 use self::error::{
-    STATUS_ACCESS_VIOLATION, STATUS_GUARD_PAGE_VIOLATION, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError,
+    STATUS_ACCESS_VIOLATION, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError,
 };
 use self::handles::Handles;
 
@@ -199,130 +212,6 @@ struct Frame {
     esp: u32,
 }
 
-/// 進行中の転送の向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Direction {
-    /// ゲストへ読み込む。
-    Read {
-        /// 読み込む先。
-        buffer: Va,
-    },
-    /// ゲストの内容を書き出す。
-    Write,
-    /// ファイルの長さを変える (SetEndOfFile)。転送量を書く先は無い。
-    Resize {
-        /// 新しい長さ。
-        len: u64,
-    },
-}
-
-/// ローダの錠が空いてから続ける所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LoaderResume {
-    /// 呼ばれた入口から同じ処理をやり直す (錠に入る前に何も変えていない)。
-    Entry,
-    /// FLS の後始末を終えたスレッドを、この終了コードで終える続き。
-    EndThread(u32),
-}
-
-/// スレッドが止まっている理由。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Pending {
-    /// `WaitForSingleObject` の待機。
-    Wait,
-    /// mutex の待機。合図を取れば持ち主になる。
-    Mutex {
-        /// 待っている mutex。
-        key: kernel32::mutex::MutexKey,
-    },
-    /// `WaitForMultipleObjects` の待機 (続きは [`kernel32::Kernel32::many_waits`])。
-    Many,
-    /// クリティカルセクションの待機。起こされたら入り直す。
-    Section {
-        /// 待っているクリティカルセクション。
-        cs: u32,
-    },
-    /// ローダの錠の待機。
-    Loader {
-        /// 錠が空いてから続ける所。
-        resume: LoaderResume,
-    },
-    /// 音の出力装置の通知のスレッドの待機。装置の知らせか次のバッファの返る時刻で解ける。
-    Wave,
-    /// マルチメディアの時計のスレッドの待機。時計が作られるか次の期限で解ける。
-    Timer,
-    /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
-    Reply,
-    /// 別のスレッドのウィンドウへ列の段が送ったメッセージの答えの待機 ([`user32::sent::send_step`])。解けると、答えを確かめて列の
-    /// 次の段へ進む。
-    StepReply,
-    /// MsgWaitForMultipleObjects と WaitMessage の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
-    MsgWait,
-    /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
-    Message {
-        /// 取り出したメッセージの渡し先。
-        out: user32::retrieve::Out,
-        /// 取り出すメッセージの選び方。
-        filter: user32::Filter,
-    },
-    /// 同期の読み書き。
-    Transfer {
-        /// kome の要求。
-        io: IoId,
-        /// 向き。
-        direction: Direction,
-        /// 対象がファイルなら、そのファイル。
-        file: Option<FileKey>,
-        /// 転送したバイト数を書く場所。
-        count: Va,
-        /// 終端したときに決まった、ゲストへ返すエラー。
-        error: Option<WinError>,
-        /// 終端したときに決まった、ゲストの中で起こす例外。
-        fault: Option<Exception>,
-        /// 終端したか。
-        settled: bool,
-    },
-    /// ファイル全体の読み込み ([`Whole`] の関数)。終端したら中身で答える。
-    Whole {
-        /// kome の要求。
-        io: IoId,
-        /// 読んでいるファイル (答えたら閉じる)。
-        file: FileKey,
-        /// 読み終えたら答える関数の種類。
-        reader: Whole,
-        /// 終端したときに決まった答え。
-        answer: Option<Answered>,
-    },
-}
-
-/// ファイル全体を読み終えてから答える関数の種類 (問い合わせはそれぞれの DLL の表に要求の番号で覚える)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Whole {
-    /// 初期化ファイル (GetPrivateProfileStringA・GetPrivateProfileIntA、kernel32 の profile_reads)。
-    Profile,
-    /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
-    FontFile,
-    /// ファイルのカーソル (LoadCursorFromFileA)。
-    CursorFile,
-    /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
-    Library,
-    /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
-    Movie,
-    /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
-    VersionInfo,
-    /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
-    Image,
-}
-
-/// 決まった答え: 戻り値と最後のエラー。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Answered {
-    /// 戻り値。
-    pub value: u32,
-    /// 最後のエラー。
-    pub error: WinError,
-}
-
 /// 生きているスレッドの状態。
 #[derive(Debug)]
 struct ThreadState {
@@ -410,12 +299,16 @@ pub struct Windows {
     imm32: imm32::Imm32,
     /// Direct3D 9 のオブジェクト。
     d3d9: d3d9::D3d9,
+    /// d3d8.dll の状態 (win/d3d8/)。
+    d3d8: d3d8::D3d8,
     /// msacm32 の状態 (開いている HACMDRIVER)。
     msacm32: msacm32::Msacm32,
     /// usp10 の状態 (文字の種類の表と SCRIPT_CACHE)。
     usp10: usp10::Usp10,
     /// wtsapi32 の状態 (セッションの通知の登録)。
     wtsapi32: wtsapi32::Wtsapi32,
+    /// XInput の三つの版の状態 (知らせを止めているか)。
+    xinput1_4: xinput1_4::Xinput,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
     uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
@@ -524,89 +417,6 @@ fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
     }
 }
 
-/// 境界の入口の表の `index` 番目のアドレス。
-///
-/// # 契約
-/// - 拒む: 境界の範囲を超えれば `None`
-/// - 後: GATE_FIRST から GATE_SLOT ごとに並べた `index` 番目のアドレス @test(sake::guests sse::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(usize) -> Option<u32>)]
-fn gate_at(index: usize) -> Option<u32> {
-    let offset = u32::try_from(index).ok()?.checked_mul(GATE_SLOT)?;
-    GATE_FIRST.checked_add(offset).filter(|addr| *addr <= GATE_LAST)
-}
-
-impl Windows {
-    /// 実行器がゲストの命令のアクセスで止まったときの例外を配る。見張りのページなら、そのページの見張りを
-    /// 外してから配る (例外を受けたハンドラが同じ命令から続けると元の権限で通る。guest/guard.golden の
-    /// read.page0・read.page0_again)。kome が書き込み時の複製で止めた (`kome_fault`) なら、例外を配らずにページを
-    /// このプロセスだけの実体へ写し、まだ置いていない関数の入口のページなら置いて、同じ命令から続ける
-    /// (guest/filemap.golden の view.copy.after、guest/apistub.golden)。
-    ///
-    /// # 契約
-    /// - 拒む: 見張りを外せないか、ページを写せないか置けないか、配れなければ `End`
-    /// - 後: [`Repair::of`] の直せるアクセスなら直して同じ命令から続ける @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests apistub::the_default_host_matches_windows)。見張りなら外して STATUS_GUARD_PAGE_VIOLATION、他は STATUS_ACCESS_VIOLATION を `eip` で配った @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self
-    /// - 失敗: 変えうる env, self — 見張りを外すかページを直した後で配る途中で止まる @test(sake::guests guard::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, MemFault, Option<kome::MemFault>) -> Result<(), End>)]
-    pub fn raise_fault(&mut self, env: &mut Env<'_>, thread: ThreadId, eip: u32, fault: MemFault, kome_fault: Option<kome::MemFault>) -> Result<(), End> {
-        self.quiet_ended(env)?;
-        if let Some(repair) = kome_fault.and_then(Repair::of) {
-            env.repair(self.core.process, repair)?;
-            env.kernel.continue_thread(thread)?;
-            return Ok(());
-        }
-        match fault.cause {
-            sake_cpu::exec::Cause::Guard => env.unguard(self.core.process, kome::GuestAddr::new(u64::from(fault.addr)))?,
-            sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => {}
-        }
-        self.raise(env, thread, access_violation(eip, fault))
-    }
-}
-
-/// ゲストのポインタへの読み書きが失敗したときの例外。見張りのページなら STATUS_GUARD_PAGE_VIOLATION
-/// (見張りはメモリの借りを返したときに外れている)、他は STATUS_ACCESS_VIOLATION。引数はどちらも触れ方と
-/// アドレス (guest/guard.golden の read.page0)。
-///
-/// # 契約
-/// - 後: `eip` で `fault` のアドレスに触れた例外。見張りなら STATUS_GUARD_PAGE_VIOLATION、他は STATUS_ACCESS_VIOLATION @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests seh::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(u32, MemFault) -> Exception)]
-const fn access_violation(eip: u32, fault: MemFault) -> Exception {
-    let code = match fault.cause {
-        sake_cpu::exec::Cause::Guard => STATUS_GUARD_PAGE_VIOLATION,
-        sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection => STATUS_ACCESS_VIOLATION,
-    };
-    Exception { code, eip, detail: Detail::Access(Violation { addr: fault.addr, access: touch(fault.access) }) }
-}
-
-/// `addr` への `access` のアクセス違反 (`eip` で起きた)。
-///
-/// # 契約
-/// - 後: STATUS_ACCESS_VIOLATION で、触れたアドレスと触れ方を持つ例外
-///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(u32, u32, Touch) -> Exception)]
-const fn violation(eip: u32, addr: u32, access: Touch) -> Exception {
-    Exception { code: STATUS_ACCESS_VIOLATION, eip, detail: Detail::Access(Violation { addr, access }) }
-}
-
-/// 実行器の触れ方を、例外の記録の触れ方にする。
-///
-/// # 契約
-/// - 後: 読みは読み、書きは書き、命令の読みは実行
-pub(crate) const fn touch(access: sake_cpu::exec::Access) -> Touch {
-    match access {
-        sake_cpu::exec::Access::Read => Touch::Read,
-        sake_cpu::exec::Access::Write => Touch::Write,
-        sake_cpu::exec::Access::Execute => Touch::Execute,
-    }
-}
-
 impl Windows {
     /// プロセスを作り、イメージを配置し、最初のスレッドを実行待ちにする。
     ///
@@ -644,9 +454,11 @@ impl Windows {
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
             d3d9: d3d9::D3d9::default(),
+            d3d8: d3d8::D3d8::default(),
             msacm32: msacm32::Msacm32::default(),
             usp10: usp10::Usp10::default(),
             wtsapi32: wtsapi32::Wtsapi32::default(),
+            xinput1_4: xinput1_4::Xinput::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32,
@@ -757,130 +569,4 @@ impl Windows {
         self.imported_table(&import.module);
         self.host_gate(import).ok_or(End::Unsupported(Unsupported::TooManyImports))
     }
-
-    /// import を互換層の関数の境界の入口へ結びつけ、そのアドレスを返す。入口が尽きたら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 入口が尽きれば `None`
-    /// - 後: 互換層の表にあればその関数、無ければ扱わない関数の入口 (同じ相手は同じ入口) のアドレス
-    /// - 変える: self.core
-    /// - 失敗: 変えうる self.core — 新しい入口を足した後で範囲を超えると分かる
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
-    #[flux_rs::spec(fn(&mut Self, &Import) -> Option<u32>)]
-    fn host_gate(&mut self, import: &Import) -> Option<u32> {
-        let target = match api::Dll::named(&import.module).and_then(|dll| api::find_symbol(dll, &import.symbol)) {
-            Some(spec) => GateTarget::Api(spec),
-            None => GateTarget::Missing {
-                module: import.module.clone(),
-                symbol: match &import.symbol {
-                    Symbol::Name(name) => name.clone(),
-                    Symbol::Ordinal(ordinal) => format!("#{ordinal}"),
-                },
-            },
-        };
-        self.gate_address(target)
-    }
-
-    /// 既にある境界の入口 `target` のアドレス (作らない)。
-    ///
-    /// # 契約
-    /// - 拒む: 入口が無いか境界の範囲を超えれば `None`
-    /// - 後: `target` の入口のアドレス @test(sake::guests sse::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, &GateTarget) -> Option<u32>)]
-    fn gate_of(&self, target: &GateTarget) -> Option<u32> {
-        gate_at(self.core.gates.iter().position(|gate| gate == target)?)
-    }
-
-    /// 境界の入口 `target` のアドレス (無ければ新しい入口を作る)。入口が尽きたら `None`。
-    ///
-    /// # 契約
-    /// - 拒む: 入口が境界の範囲を超えれば `None`
-    /// - 後: `target` の入口 (無ければ足す) のアドレス
-    /// - 変える: self.core
-    /// - 失敗: 変えうる self.core — 新しい入口を足した後で範囲を超えると分かる
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, GateTarget) -> Option<u32>)]
-    fn gate_address(&mut self, target: GateTarget) -> Option<u32> {
-        if let Some(addr) = self.gate_of(&target) {
-            return Some(addr);
-        }
-        self.core.gates.push(target);
-        gate_at(self.core.gates.len().checked_sub(1)?)
-    }
-
-    /// 通知のスレッドの入口のアドレス (境界の入口 2)。
-    ///
-    /// # 契約
-    /// - 後: 通知のスレッドの入口 (境界の入口 2) のアドレス
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn() -> u32)]
-    const fn wave_service_gate() -> u32 {
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(2))
-    }
-
-    /// 例外ハンドラからの復帰の入口のアドレス (境界の入口 4)。
-    ///
-    /// # 契約
-    /// - 後: 境界の入口 4 のアドレス
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn() -> u32)]
-    const fn exception_return_gate() -> u32 {
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(4))
-    }
-
-    /// 入れ子の登録のハンドラの入口のアドレス (例外は境界の入口 5、巻き戻しは 6)。
-    ///
-    /// # 契約
-    /// - 後: 例外の入れ子なら入口 5、巻き戻しの入れ子なら入口 6 のアドレス
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(kernel32::seh::Nested) -> u32)]
-    const fn nested_gate(nested: kernel32::seh::Nested) -> u32 {
-        let index = match nested {
-            kernel32::seh::Nested::Exception => 5,
-            kernel32::seh::Nested::Unwind => 6,
-        };
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(index))
-    }
-
-    /// スレッドの連なりの底の登録のハンドラの入口のアドレス (境界の入口 7)。
-    ///
-    /// # 契約
-    /// - 後: 境界の入口 7 のアドレス
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn() -> u32)]
-    const fn bottom_gate() -> u32 {
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(7))
-    }
-
-    /// `addr` が入れ子の登録のハンドラの入口なら、その種類。
-    ///
-    /// # 契約
-    /// - 拒む: なし
-    /// - 後: 入口 5 なら例外、入口 6 なら巻き戻しの入れ子。他は `None`
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(u32) -> Option<kernel32::seh::Nested>)]
-    fn nested_of(addr: u32) -> Option<kernel32::seh::Nested> {
-        [kernel32::seh::Nested::Exception, kernel32::seh::Nested::Unwind].into_iter().find(|nested| Self::nested_gate(*nested) == addr)
-    }
-
-    /// 知らせの入口のアドレス (境界の入口 3)。
-    ///
-    /// # 契約
-    /// - 後: 知らせの入口 (境界の入口 3) のアドレス
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn() -> u32)]
-    const fn attach_gate() -> u32 {
-        GATE_FIRST.wrapping_add(GATE_SLOT.wrapping_mul(3))
-    }
-
 }

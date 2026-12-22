@@ -1,0 +1,43 @@
+//! NaN になった四則の答え (`settle`) の、全てのビット列についての性質。
+
+use super::{INDEFINITE, QUIET, Real, settle};
+
+/// 答えが NaN なら、初めの NaN のオペランドを静かにした数か不定値で、必ず静かな NaN。答えが NaN でなければそのまま。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdiplus_nan_operands() {
+    let (a, b, result) = (Real(kani::any()), Real(kani::any()), f32::from_bits(kani::any()));
+    let settled = settle(a, b, result);
+    let (first, second) = (f32::from_bits(a.0).is_nan(), f32::from_bits(b.0).is_nan());
+    if !result.is_nan() {
+        assert!(settled.0 == result.to_bits());
+        return;
+    }
+    assert!(f32::from_bits(settled.0).is_nan() && settled.0 & QUIET != 0);
+    if first {
+        assert!(settled.0 | QUIET == a.0 | QUIET);
+    } else if second {
+        assert!(settled.0 | QUIET == b.0 | QUIET);
+    } else {
+        assert!(settled == INDEFINITE);
+    }
+}
+
+/// 全てのビット列: 種類の判定は IEEE の定義と同じで、符号を変えると符号のビットだけが変わり、余りを計算せずに答えるのは
+/// 有限でない数だけ (NaN は静かにした数、無限大は不定値)。
+#[kani::proof]
+#[kani::unwind(1)]
+fn real_classes() {
+    let bits: u32 = kani::any();
+    let value = Real(bits);
+    let (exponent, fraction) = (bits >> 23 & 0xFF, bits & 0x7F_FFFF);
+    assert_eq!(value.is_finite(), exponent != 0xFF);
+    assert_eq!(value.is_zero(), exponent == 0 && fraction == 0);
+    assert_eq!(value.minus().bits() ^ bits, 0x8000_0000);
+    let expected = match (exponent, fraction) {
+        (0xFF, 0) => Some(INDEFINITE),
+        (0xFF, _) => Some(Real(bits | QUIET)),
+        _ => None,
+    };
+    assert_eq!(value.unsettled(), expected);
+}

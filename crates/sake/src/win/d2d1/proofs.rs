@@ -2,60 +2,21 @@
 
 use super::color::{Level, Route, clamped};
 use super::matrix::{invertible, sine_cosine};
-use super::single::{REDUCTION, Single};
-use sake_cpu::f80::F80;
+use crate::win::real::Real;
 
-fn any() -> Single {
-    Single::from_bits(kani::any())
-}
-
-/// 全てのビットの並び: 種類の判定は IEEE の定義と同じで、符号の返しは符号のビットだけを変え、二度で元へ戻る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d2d_sign_and_class() {
-    let bits: u32 = kani::any();
-    let value = Single::from_bits(bits);
-    assert_eq!(value.bits(), bits);
-    let (exponent, fraction) = (bits >> 23 & 0xFF, bits & 0x7F_FFFF);
-    assert_eq!(value.is_nan(), exponent == 0xFF && fraction != 0);
-    assert_eq!(value.is_finite(), exponent != 0xFF);
-    assert_eq!(value.is_zero(), exponent == 0 && fraction == 0);
-    assert_eq!(value.negated().bits() ^ bits, 0x8000_0000);
-    assert_eq!(value.negated().negated(), value);
-}
-
-/// 全ての値の組: 大小は IEEE の順序 (NaN とは順序が無い)。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d2d_order() {
-    let (a, b) = (any(), any());
-    assert_eq!(a.below(b), f32::from_bits(a.bits()) < f32::from_bits(b.bits()));
-}
-
-/// 全ての値: 剰余が計算せずに答えるのは有限でない値だけで、NaN なら符号と中身を保って静かにし、無限大なら不定値。
-#[kani::proof]
-#[kani::unwind(1)]
-fn d2d_remainder_of_non_finite() {
-    let angle = any();
-    let expected = if angle.is_finite() {
-        None
-    } else if angle.is_nan() {
-        Some(angle.bits() | 0x40_0000)
-    } else {
-        Some(0xFFC0_0000)
-    };
-    assert_eq!(angle.unsettled().map(Single::bits), expected);
+fn any() -> Real {
+    Real::from_bits(kani::any())
 }
 
 /// 直角の倍数の正弦と余弦は正確で、回転を重ねると (正弦, 余弦) が (余弦, -正弦) へ一つずつ進む (0 の符号は正)。
 #[kani::proof]
 #[kani::unwind(6)]
 fn d2d_right_angles() {
-    let turns = [0.0f32, 90.0, 180.0, 270.0, 0.0].map(|angle| sine_cosine(Single::of(angle)));
+    let turns = [0.0f32, 90.0, 180.0, 270.0, 0.0].map(|angle| sine_cosine(Real::of(angle)));
     for pair in turns.windows(2) {
         let ((s0, c0), (s1, c1)) = (pair[0], pair[1]);
         assert_eq!(s1, c0);
-        assert!(c1 == s0.negated() || (c1 == Single::ZERO && s0 == Single::ZERO));
+        assert!(c1 == -s0 || (c1 == Real::ZERO && s0 == Real::ZERO));
     }
 }
 
@@ -63,13 +24,13 @@ fn d2d_right_angles() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn d2d_invertible_diagonals() {
-    let (value, zero, one) = (any(), Single::ZERO, Single::ONE);
+    let (value, zero, one) = (any(), Real::ZERO, Real::ONE);
     let matrix = if kani::any() { [value, zero, zero, one, zero, zero] } else { [one, zero, zero, value, zero, zero] };
     let answer = invertible(matrix);
-    if value.is_nan() || value.bits() << 1 == 0 {
+    if f32::from_bits(value.bits()).is_nan() || value.bits() << 1 == 0 {
         assert!(!answer);
     }
-    if !value.is_nan() && value.bits() & 0x7FFF_FFFF >= 0x0080_0000 {
+    if !f32::from_bits(value.bits()).is_nan() && value.bits() & 0x7FFF_FFFF >= 0x0080_0000 {
         assert!(answer);
     }
 }
@@ -96,21 +57,9 @@ fn d2d_channel_is_clamped() {
     let expected = if float > 0.0 && float < 1.0 {
         Level::Inside(value)
     } else if float >= 1.0 {
-        Level::End(Single::ONE)
+        Level::End(Real::ONE)
     } else {
-        Level::End(Single::ZERO)
+        Level::End(Real::ZERO)
     };
     assert_eq!(clamped(value), expected);
-}
-
-/// 三角関数の命令が受け付けない大きさ (2^63 以上) の全ての角: 簡約は二度までの FPREM1 で終わり、余りは受け付ける大きさになる。
-#[kani::proof]
-#[kani::unwind(2)]
-fn d2d_huge_angles_reduce() {
-    let angle = any();
-    kani::assume(angle.is_finite() && angle.bits() & 0x7FFF_FFFF >= 0x5F00_0000);
-    let first = F80::from_f32_bits(angle.bits()).value.remainder(REDUCTION, true);
-    let last = if first.partial { first.value.value.remainder(REDUCTION, true) } else { first };
-    assert!(!last.partial);
-    assert!(last.value.value.exponent() < 0x3FFF + 63);
 }

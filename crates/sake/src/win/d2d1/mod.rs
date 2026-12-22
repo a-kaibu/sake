@@ -8,7 +8,6 @@ mod color;
 mod matrix;
 #[cfg(kani)]
 mod proofs;
-mod single;
 
 use crate::win::ctx::DllState;
 use crate::win::{Core, Windows};
