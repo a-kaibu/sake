@@ -1568,6 +1568,76 @@ test = "sake::guests gdiptex::the_default_host_matches_windows"
 domain = "絵の大きさと長方形の全 u32"
 
 [[check]]
+apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
+clauses = []
+kani = "gdiplus_covered_samples"
+test = "sake::guests gdipedge::the_default_host_matches_windows"
+domain = "標本の範囲の全 i32 と、長さ 2^31 までの全ての画素 (Samples・sample_from)"
+
+[[check]]
+apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
+clauses = []
+kani = "gdiplus_deep_products"
+test = "sake::guests gdipfill::the_default_host_matches_windows"
+domain = "0 から 8192 の全ての値と割合 (scaled)"
+
+[[check]]
+apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
+clauses = []
+kani = "gdiplus_drawn_pairs"
+test = "sake::guests gdipdith::the_default_host_matches_windows"
+domain = "5 画素の全ての色と位置、番地の全ての余り (drawn)"
+
+[[check]]
+apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
+clauses = []
+kani = "gdiplus_laid_colors"
+test = "sake::guests gdipfill::the_default_host_matches_windows"
+domain = "一つの成分と不透明度の全ての値 (laid_over・laid_carrying)"
+
+[[check]]
+apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
+clauses = []
+kani = "gdiplus_mesh_shades"
+test = "sake::guests gdipfill::the_default_host_matches_windows"
+domain = "線と地の全ての値 (between・dense_alpha)"
+
+[[check]]
+apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
+clauses = []
+kani = "gdiplus_mixing_depths"
+test = "sake::guests gdipfill::the_default_host_matches_windows"
+domain = "描ける全ての色の並び (deep)"
+
+[[check]]
+apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
+clauses = []
+kani = "gdiplus_scattered_runs"
+test = "sake::guests gdipdith::the_default_host_matches_windows"
+domain = "全ての長さと位置と始めの列 (run_column)"
+
+[[check]]
+apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
+clauses = []
+kani = "gdiplus_shared_color"
+test = "sake::guests gdipfill::the_default_host_matches_windows"
+domain = "一つの成分の全ての値と、32 か 64 までの全ての標本の数 (shared_color)"
+
+[[check]]
+apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
+clauses = []
+kani = "gdiplus_spread_steps"
+test = "sake::guests gdipdith::the_default_host_matches_windows"
+domain = "成分の全ての値と八つの段 (spread・laid_coarse)"
+
+[[check]]
+apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
+clauses = []
+kani = "gdiplus_tiled_places"
+test = "sake::guests gdiptile::the_default_host_matches_windows"
+domain = "-128 から 127 の位置と、7 画素までの絵 (laid_at)"
+
+[[check]]
 apis = ["gdiplus!GdipGetPageUnit", "gdiplus!GdipSetPageUnit"]
 clauses = []
 kani = "gdiplus_page_units"

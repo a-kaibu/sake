@@ -25,6 +25,9 @@ cases! {
         UnknownReturn = "貸し出しで渡していない画素のブロックか、GDI+ に無い色の並びの、GdipBitmapUnlockBits での返却 (Windows は落ちるかヒープを壊す)",
         TextureAttributes = "NULL でない絵の属性を通した絵の筆",
         ReturnOutside = "絵の外まで広げた大きさの、GdipBitmapUnlockBits での返却 (Windows は画素の外へ書く)",
+        PaintedDevice = "GDI の DC かウィンドウを描く先にした塗り",
+        GradientFill = "グラデーションの筆での塗り",
+        TurnedTexture = "整数の平行移動の他の行列か、一画素でない長さの単位での、絵の筆の塗り",
         NotAnArrow = "矢じりでない線の端への、矢じりの関数 (Windows は別の物の欄を読み書きする)",
     }
 }

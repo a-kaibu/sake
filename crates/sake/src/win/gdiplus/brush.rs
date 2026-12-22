@@ -75,11 +75,11 @@ pub(in crate::win) enum Brush {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Hatch {
     /// 形の番号 (`GpHatchStyle`)。
-    style: u32,
+    pub(super) style: u32,
     /// 線の色 (ARGB)。
-    fore: u32,
+    pub(super) fore: u32,
     /// 地の色 (ARGB)。
-    back: u32,
+    pub(super) back: u32,
 }
 
 impl Hatch {
