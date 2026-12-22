@@ -19,7 +19,7 @@
 //! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
 //! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
 //! (932 の日本語の Windows の PC で測った出力)、家族の列挙の表は guest/fontfam.ja-golden (932 の 808 の PC)、W の列挙の表は guest/widefont.ja-golden (同じ PC) から作る (build/fontlist.rs)。
-//! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden と guest/menu.rc から作る (build/menu.rs)。
+//! メニューの文字の幅と項目の大きさの表 (`OUT_DIR/menu_table.rs`) も guest/menu.golden・guest/menu.ja-golden・guest/menuchars.ja-golden と guest/menu.rc から作る (build/menu.rs)。
 //! ミキサーの能力・線・コントロールの表 (`OUT_DIR/mixer_table.rs`) も guest/mixer.golden から作る (build/mixer.rs)。
 //! EnumSystemLocalesEx の地域と GetLocaleInfoEx の値の表 (`OUT_DIR/locale_names_table.rs`) も guest/localesex.golden から
 //! 作る (build/localenames.rs)。
@@ -91,6 +91,17 @@ fn sortkey_tables(guest: &Path, out: &Path) -> Result<(PathBuf, PathBuf), Box<dy
     let japanese = guest.join("sortkeyja.ja-golden");
     emit(out, &japanese, "sortkey_japanese_table.rs", sortkey::japanese)?;
     Ok((ascii, japanese))
+}
+
+/// メニューの書体の表を guest/menu.golden (1252)・guest/menu.ja-golden と guest/menuchars.ja-golden (932)・guest/menu.rc から作る。
+/// `cp932` は guest/cp932.golden の中身。返すのは読んだファイル。
+fn menu_tables(guest: &Path, out: &Path, cp932: &str) -> Result<[PathBuf; 7], Box<dyn std::error::Error>> {
+    let paths = ["menu.golden", "menu.ja-golden", "menuchars.ja-golden", "menupairs.golden", "menupairs.ja-golden", "menukanji.txt", "menu.rc"].map(|name| guest.join(name));
+    let [western, japanese, japanese_chars, western_pairs, japanese_pairs, kanji, rc] = paths.each_ref().map(fs::read_to_string);
+    let sources = menu::Sources { western: &western?, japanese: &japanese?, japanese_chars: &japanese_chars?, western_pairs: &western_pairs?, japanese_pairs: &japanese_pairs?, kanji: &kanji?, rc: &rc? };
+    let table = menu::generate(&sources, &cp932::decoded(cp932)?).map_err(|error| format!("メニューの書体: {error}"))?;
+    fs::write(out.join("menu_table.rs"), literal::readable(&table))?;
+    Ok(paths)
 }
 
 /// 書体の列挙の表を guest/fontenum.golden (1252)・guest/fontenum.932.txt (932)・guest/fontfam.ja-golden (932 の家族の列挙)・guest/widefont.ja-golden (932 の W の列挙) から
@@ -165,17 +176,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     let table = indexed::system_colors(&fs::read_to_string(&dcstate)?).map_err(|error| format!("{}: {error}", dcstate.display()))?;
     fs::write(out.join("syscolor_table.rs"), literal::readable(&table))?;
     let [fontenum, fontenum_932, fontfam, widefont] = fontlist_tables(&guest, &out)?;
-    let menu_golden = guest.join("menu.golden");
-    let menu_rc = guest.join("menu.rc");
-    let table = menu::generate(&fs::read_to_string(&menu_golden)?, &fs::read_to_string(&menu_rc)?).map_err(|error| format!("{}: {error}", menu_golden.display()))?;
-    fs::write(out.join("menu_table.rs"), literal::readable(&table))?;
+    let menu_files = menu_tables(&guest, &out, &measured)?;
     let localesex = guest.join("localesex.golden");
     emit(&out, &localesex, "locale_names_table.rs", localenames::generate)?;
     let localedef = guest.join("localedef.golden");
     emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
-    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, menu_golden, menu_rc, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
+    let mut files = vec![root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
+    files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;

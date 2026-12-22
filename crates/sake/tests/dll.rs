@@ -22,12 +22,12 @@ mod dll {
     use sake::end::{End, Unsupported};
     use sake_host_fake::{Behavior, FakeHost};
     use sake::pe::{Export, Feature, PeError, parse, parse_dll};
-    use sake::run::{Library, Options, Outcome, Program, Reference, run_program};
+    use sake::run::{Library, Options, Outcome, Program};
     use sake_testkit::{DLL, DLLBASE, DLLMOD, DLL_EXIT, DLL_GOLDEN};
 
     fn execute(libraries: &[Library<'_>], behavior: Behavior) -> (Outcome, FakeHost) {
         let mut host = FakeHost::new(behavior);
-        let outcome = run_program(&mut host, &mut Reference, Program::exe(DLL).with_libraries(libraries), Options::default());
+        let outcome = host.run(Program::exe(DLL).with_libraries(libraries), Options::default());
         (outcome, host)
     }
 
@@ -108,7 +108,7 @@ mod dll {
                 [Library { name: "dllbase.dll", bytes: DLLBASE.into() }, Library { name: "dllmod.dll", bytes: damaged.as_slice().into() }]
             };
             let mut host = FakeHost::new(Behavior::default());
-            let outcome = run_program(&mut host, &mut Reference, Program::exe(DLL).with_libraries(&libraries), Options { step_limit: 2_000_000, ..Options::default() });
+            let outcome = host.run(Program::exe(DLL).with_libraries(&libraries), Options { step_limit: 2_000_000, ..Options::default() });
             prop_assert!(!matches!(outcome.end, End::Broken(_)), "{:?}", outcome.end);
         }
     }

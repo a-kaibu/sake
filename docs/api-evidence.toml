@@ -2834,3 +2834,45 @@ apis = ["kernel32!GetModuleHandleExW"]
 clauses = []
 kani = "plug_counts"
 domain = "実行中に読み込んだゲストの DLL の、全ての 32 ビットの数と印の数え方"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::EnumDisplayModes", "ddraw!IDirectDraw4::EnumDisplayModes", "ddraw!IDirectDraw2::EnumDisplayModes", "ddraw!IDirectDraw::EnumDisplayModes"]
+clauses = []
+kani = "ddraw_mode_flags"
+domain = "任意の旗で、レートを渡すかと拒む旗"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::GetDisplayMode", "ddraw!IDirectDraw4::GetDisplayMode", "ddraw!IDirectDraw2::GetDisplayMode", "ddraw!IDirectDraw::GetDisplayMode"]
+clauses = []
+kani = "ddraw_mode_words"
+domain = "32 ビットの任意の縦横と周波数の記述の語の位置と、記述の二つの形"
+
+[[check]]
+apis = ["user32!ChangeDisplaySettingsA"]
+clauses = []
+kani = "user_display_asked"
+domain = "DEVMODEA の欄と今の画面の任意の値で、設定があるかの答えと拒む形"
+
+[[check]]
+apis = ["user32!DefWindowProcA", "user32!GetMenuItemRect"]
+clauses = []
+kani = "user_menu_joins"
+domain = "メニューの書体の合字の組"
+
+[[check]]
+apis = ["user32!DefWindowProcA", "user32!GetMenuItemRect"]
+clauses = []
+kani = "user_menu_mark"
+domain = "メニューの名前の下線の印"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_hidden_move"
+domain = "隠れたポップアップを旗 0 で動かす形と WM_WINDOWPOSCHANGED の旗"
+
+[[check]]
+apis = ["user32!WINNLSEnableIME"]
+clauses = []
+kani = "user_ime_switch"
+domain = "送り先のウィンドウと拒む形"

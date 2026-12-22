@@ -70,6 +70,30 @@ fn fontfam_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontfam"), Ok(()));
 }
 
+/// `guest/menu.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn menu_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menu"), Ok(()));
+}
+
+/// `guest/menuchars.c` (932 の全ての文字と下線の印の、メニューの項目の幅) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn menuchars_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menuchars"), Ok(()));
+}
+
+/// `guest/menupairs.c` (メニューの隣り合う文字の組の字詰め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn menupairs_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menupairs"), Ok(()));
+}
+
+/// `guest/winnls.c` (IME の入り切り) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn winnls_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("winnls"), Ok(()));
+}
+
 /// `guest/fontsa.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn fontsa_matches_japanese_windows() {
@@ -276,6 +300,15 @@ fn a_guest_too_long_to_repeat_is_refused() {
     assert_eq!(short_enough(Err("違う".to_owned())), Err("違う".to_owned()));
 }
 
+/// 一覧の `index` 番目のゲストが、無作為な 8 通りの振る舞いのホストで実機と同じに動く (性質試験の仕掛けはゲストの数だけ作らず、ここで一度だけ作る)。
+#[cfg(test)]
+fn any_working_host_matches_windows(index: usize) {
+    use proptest::prelude::*;
+    proptest!(ProptestConfig { cases: 8, ..ProptestConfig::default() }, |(behavior in behaviors::behaviors())| {
+        prop_assert_eq!(matches_windows(index, behavior), Ok(()));
+    });
+}
+
 /// ゲストごとの試験のモジュール。振る舞いの性質試験は、guest/guests.toml で `behaviors = false` のゲストには作らない。
 #[cfg(test)]
 macro_rules! scenarios {
@@ -284,21 +317,15 @@ macro_rules! scenarios {
     };
     (@guest $name:ident $index:literal true) => {
         mod $name {
-            use proptest::prelude::*;
-
             #[test]
             fn the_default_host_matches_windows() {
                 assert_eq!(super::short_enough(super::steps_matching_windows($index, sake_host_fake::Behavior::default())), Ok(()));
             }
 
-            proptest! {
-                #![proptest_config(ProptestConfig { cases: 8, ..ProptestConfig::default() })]
-
-                /// どの振る舞いのホストでも、標準出力と終了コードは同じ。
-                #[test]
-                fn any_working_host_matches_windows(behavior in super::behaviors::behaviors()) {
-                    prop_assert_eq!(super::matches_windows($index, behavior), Ok(()));
-                }
+            /// どの振る舞いのホストでも、標準出力と終了コードは同じ。
+            #[test]
+            fn any_working_host_matches_windows() {
+                super::any_working_host_matches_windows($index);
             }
         }
     };

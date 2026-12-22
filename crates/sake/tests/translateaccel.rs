@@ -8,7 +8,7 @@ mod translateaccel {
     use sake::win::cases::{Case, User32Case};
     use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{InputEvent, Scan, Vk};
-    use sake::run::{Arguments, CodePage, Options, Program, Reference, run_program};
+    use sake::run::{Arguments, CodePage, Options, Program};
     use sake_testkit::TRANSLATEACCEL;
 
     /// 引数 `mode` の手順で動かした終わり。`shift` なら 1 ミリ秒で Shift を押す。
@@ -18,7 +18,7 @@ mod translateaccel {
         if shift {
             host.add_input(kome::Instant::from_nanos(1_000_000), InputEvent::Key { vk: Vk(0x10), scan: Scan { code: 0x2A, extended: false }, down: true });
         }
-        run_program(&mut host, &mut Reference, program, Options { code_page: CodePage::Western, step_limit: 20_000_000, ..Options::default() }).end
+        host.run(program, Options { code_page: CodePage::Western, step_limit: 20_000_000, ..Options::default() }).end
     }
 
     /// 灰色の最上段の項目を持つメニューの行を並べる (描く前に必ず並べる) ことは測っていないので止まる
