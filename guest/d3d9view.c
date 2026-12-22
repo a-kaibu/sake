@@ -56,6 +56,7 @@ static void depths(void) {
         {0, 0}, {0x3F000000u, 0x3F000000u}, {0x3F000000u, 0x3F000001u}, {0x3F000000u, 0x3F002000u}, {0x3F7FF972u, 0x3E4CCCCDu},
         {0x3F7FBE77u, 0x3F7FBE77u}, {0xBF800000u, 0x40000000u}, {0x40000000u, 0x40400000u}, {0x40000000u, 0x3F800000u}, {0xC0000000u, 0xBF800000u},
         {0xBF800000u, 0xBF800000u}, {0x3F800000u, 0}, {0x3DCCCCCDu, 0}, {0x3E99999Au, 0x3E99999Au},
+        {0x3EFFFFFFu, 0x3EFFFFFFu}, {0x3ECCCCCDu, 0x3ECCCCCDu}, {0, 0x3A83126Fu}, {0, 0x3A81C2E3u},
     };
     DWORD i;
     for (i = 0; i < sizeof(PAIRS) / sizeof(PAIRS[0]); i++) {
