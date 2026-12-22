@@ -10,7 +10,8 @@
 
 use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, write_out};
-use super::super::tables::STATE_DEFAULTS;
+use super::super::Rasterizer;
+use super::super::tables::state_default;
 use super::{E_INVALIDARG, device7, device7_mut};
 use crate::end::End;
 use crate::win::ctx::Ctx;
@@ -53,8 +54,8 @@ const fn is_vertex_state(state: u32) -> bool {
 #[flux_rs::spec(fn(&[u32; 256], u32) -> Vec<(u32, u32)>)]
 fn capture_states(states: &[u32; 256], kind: u32) -> Vec<(u32, u32)> {
     let mut pairs = Vec::new();
-    for (index, valid) in STATE_DEFAULTS.iter().enumerate() {
-        if valid.is_none() {
+    for (index, value) in states.iter().enumerate() {
+        if state_default(Rasterizer::Rgb, index).is_none() {
             continue;
         }
         let st = u32::try_from(index).unwrap_or(0);
@@ -66,7 +67,7 @@ fn capture_states(states: &[u32; 256], kind: u32) -> Vec<(u32, u32)> {
             _ => false,
         };
         if wanted {
-            pairs.push((st, states.get(index).copied().unwrap_or(0)));
+            pairs.push((st, *value));
         }
     }
     pairs

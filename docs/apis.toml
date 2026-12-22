@@ -1164,11 +1164,12 @@ verified = ["d3d7sb.golden: sb-apply, sb-applied, sb-unrec, sb-delapp2"]
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::BeginScene"
-contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。"
+contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。HAL の装置でも同じ。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
 ]
-verified = ["d3d7draw.golden: beginscene, beginscene-twice"]
+verified = ["d3d7draw.golden: beginscene, beginscene-twice", "d3d7halcopy.golden: whole"]
 
 [[api]]
 module = "ddraw"
@@ -1266,8 +1267,9 @@ verified = ["d3d7vb.golden: drawivb, drawivb-px, drawivb-badtype, drawivb-zero, 
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::DrawPrimitive"
-contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。COLORKEYENABLE が立っていてテクスチャの面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない (high は見ない)。XYZ 系の頂点は world×view×projection の合成行列 (逐次単精度) を掛け、clip 空間で 0<=z<=w に切ってから w で割り、ビューポート (x・y・幅・高さは DWORD の整数) に写す。z の境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る — ライティング (137) は既定で有効で法線の無い頂点は黒、DIFFUSE の無い頂点は白。法線があれば灯す — 方向光は正規化した方向で max(0, n・-d) の拡散を足し (法線は正規化しない)。点光は頂点へのベクトルを正規化し、max(0, n・-d) を att0+att1・d+att2・d² で割る — 距離が range を超えるか分母が 0 なら灯かない (d3d7light.golden の pl- 系列)。鏡面はステート 29 で有効 — ハーフベクトルで max(0, n・h)^power を材料×光の specular に掛けて足し、放射は材料の emissive をそのまま足す (d3d7light.golden の spec-/emis- 系列)、環境光はステート 139 × 材料の ambient。拡散の源はステート 145 で既定は頂点の diffuse (COLOR1)。×256 の切り捨てで 255 に被る (d3d7light.golden)。XYZRHW は変換済みの頂点としてそのまま画面へ描く。フォグ (28) が効いていればテクスチャの後・ブレンドの前に混ぜる — 表フォグ linear/exp/exp2 の係数は頂点の画面深度 z から頂点ごとに計算して補間し、頂点フォグ (表の様式 0) では specular の alpha を補間する。色は切り捨てで形式へ収める (d3d7fog.golden) @test(sake::guests d3d7fog::the_default_host_matches_windows) @test(sake::guests d3d7ckey::the_default_host_matches_windows) @test(sake::guests d3d7vert::the_default_host_matches_windows)"
+contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。COLORKEYENABLE が立っていてテクスチャの面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない (high は見ない)。XYZ 系の頂点は world×view×projection の合成行列 (逐次単精度) を掛け、clip 空間で 0<=z<=w に切ってから w で割り、ビューポート (x・y・幅・高さは DWORD の整数) に写す。z の境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る — ライティング (137) は既定で有効で法線の無い頂点は黒、DIFFUSE の無い頂点は白。法線があれば灯す — 方向光は正規化した方向で max(0, n・-d) の拡散を足し (法線は正規化しない)。点光は頂点へのベクトルを正規化し、max(0, n・-d) を att0+att1・d+att2・d² で割る — 距離が range を超えるか分母が 0 なら灯かない (d3d7light.golden の pl- 系列)。鏡面はステート 29 で有効 — ハーフベクトルで max(0, n・h)^power を材料×光の specular に掛けて足し、放射は材料の emissive をそのまま足す (d3d7light.golden の spec-/emis- 系列)、環境光はステート 139 × 材料の ambient。拡散の源はステート 145 で既定は頂点の diffuse (COLOR1)。×256 の切り捨てで 255 に被る (d3d7light.golden)。XYZRHW は変換済みの頂点としてそのまま画面へ描く。フォグ (28) が効いていればテクスチャの後・ブレンドの前に混ぜる — 表フォグ linear/exp/exp2 の係数は頂点の画面深度 z から頂点ごとに計算して補間し、頂点フォグ (表の様式 0) では specular の alpha を補間する。色は切り捨てで形式へ収める (d3d7fog.golden) @test(sake::guests d3d7fog::the_default_host_matches_windows) @test(sake::guests d3d7ckey::the_default_host_matches_windows) @test(sake::guests d3d7vert::the_default_host_matches_windows)。画面座標の頂点では旗のどの値でも同じに描く。RGB Emulation は、縦か横が 2 のべきでないテクスチャなら何も描かず 0x887602d1。HAL の装置では、画面座標とテクスチャの座標一組 (FVF 0x104) の頂点四つのストリップで、頂点が画素の境の半画素手前にあり、テクスチャと一対一に当たる四角だけを受け、描画先の画素をテクセルの色 (上の 8 ビットは 0) にする。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
     "DdrawCase::OtherPositionFvf",
     "DdrawCase::OtherLightType",
@@ -1275,7 +1277,7 @@ unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::PrimaryDirectAccess",
 ]
-verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half", "d3d7tex32.golden: mod-white, atest-diff0, atest-ref100, atest-ref250, blend-texalpha, blend-alphaarg2, blend-alphamod", "d3d7ckey.golden: rs41-default, nokey-left, keyoff-left, keyon-left, keyblue-left, keyrange-left, keylow-left", "d3d7vert.golden: ndc-cover, ndc-half, ndc-rev, world-shift, proj-w, znear-all, zfar-all, zzero, zone, znear-part, zfar-part, zpersp-part, zline-near, zline-far, draw-xyzonly, draw-xyzds, draw-idxxyz", "d3d7fog.golden: vf-a00, vf-a40, vf-a80, vf-ac0, vf-aff, vf-nofog, vf-green, tl-z0, tl-z025, tl-z05, tl-z075, tl-z1, tl-z2, tls-0-1, te-z0, te-z05, te-z1, te2-z05, te2-z1, ted2-z05, tlproj-z025, tlw2-z05, tlrhw-z05, tlrhw2-z05, tes-0-1, tl-zneg, tl-nofog"]
+verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half", "d3d7tex32.golden: mod-white, atest-diff0, atest-ref100, atest-ref250, blend-texalpha, blend-alphaarg2, blend-alphamod", "d3d7ckey.golden: rs41-default, nokey-left, keyoff-left, keyon-left, keyblue-left, keyrange-left, keylow-left", "d3d7vert.golden: ndc-cover, ndc-half, ndc-rev, world-shift, proj-w, znear-all, zfar-all, zzero, zone, znear-part, zfar-part, zpersp-part, zline-near, zline-far, draw-xyzonly, draw-xyzds, draw-idxxyz", "d3d7fog.golden: vf-a00, vf-a40, vf-a80, vf-ac0, vf-aff, vf-nofog, vf-green, tl-z0, tl-z025, tl-z05, tl-z075, tl-z1, tl-z2, tls-0-1, te-z0, te-z05, te-z1, te2-z05, te2-z1, ted2-z05, tlproj-z025, tlw2-z05, tlrhw-z05, tlrhw2-z05, tes-0-1, tl-zneg, tl-nofog", "d3d7halcopy.golden: whole, nowait, flag2, flag4, flag8, flag10, flag80000000, part, off.left, off.right, point, cull.cw, cull.ccw, without.scene"]
 
 [[api]]
 module = "ddraw"
@@ -1304,11 +1306,12 @@ verified = ["d3d7vb.golden: drawvb, drawvb-px, drawvb3, drawvb3-px, drawvb-badty
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::EndScene"
-contract = "シーンの中ならシーンを出て DD_OK。シーンの外なら D3DERR_SCENE_NOT_IN_SCENE。"
+contract = "シーンの中ならシーンを出て DD_OK。シーンの外なら D3DERR_SCENE_NOT_IN_SCENE。HAL の装置でも同じ。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
 ]
-verified = ["d3d7draw.golden: endscene, endscene-outside"]
+verified = ["d3d7draw.golden: endscene, endscene-outside", "d3d7halcopy.golden: end"]
 
 [[api]]
 module = "ddraw"
@@ -1408,13 +1411,14 @@ verified = ["d3d7light.golden: getmat"]
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::GetRenderState"
-contract = "有効なステートなら値を書いて DD_OK。無効なステートと 256 以上は E_INVALIDARG。"
+contract = "有効なステートなら値を書いて DD_OK。無効なステートと 256 以上は E_INVALIDARG。HAL の装置の既定は 2 と 40 が 0xffffffff で、他は RGB Emulation と同じ。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::UnwritableOut",
 ]
-verified = ["d3d7dev.golden: get22, v22, v22back, get999", "d3d7dev.golden: (rgb のレンダーステートの既定値 256 行)", "d3d7fog.golden: rs28, rs34, rs35, rs36, rs37, rs38"]
+verified = ["d3d7dev.golden: get22, v22, v22back, get999", "d3d7dev.golden: (rgb のレンダーステートの既定値 256 行)", "d3d7fog.golden: rs28, rs34, rs35, rs36, rs37, rs38", "d3d7halcopy.golden: rs 0x00000002, rs 0x00000028"]
 
 [[api]]
 module = "ddraw"
@@ -1439,13 +1443,14 @@ verified = ["d3d7tex.golden: gettex-default, gettex-null, gettex, gettex-is-tex"
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::GetTextureStageState"
-contract = "段のステートの値を書く — 書いたもの、無ければ既定 (COLOROP は段 0 が MODULATE で他は DISABLE、ALPHAOP は段 0 が SELECTARG1、アドレッシングは WRAP、フィルタは POINT)。実機は検査しないので段 99 もステート 99 も 0 も DD_OK @test(sake::guests d3d7tss::the_default_host_matches_windows)"
+contract = "段のステートの値を書く — 書いたもの、無ければ既定 (COLOROP は段 0 が MODULATE で他は DISABLE、ALPHAOP は段 0 が SELECTARG1、アドレッシングは WRAP、フィルタは POINT、0 は 0xffffffff、MAXANISOTROPY (21) は 1)。HAL の装置でも同じ。実機は検査しないので段 99 もステート 99 も 0 も DD_OK @test(sake::guests d3d7tss::the_default_host_matches_windows)"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::NotDirect3dDevice7",
     "DdrawCase::NullOut",
 ]
-verified = ["d3d7tss.golden: def-colorop, def-alphaop, def-address, getss-stage99, getss-state99, getss-state0"]
+verified = ["d3d7tss.golden: def-colorop, def-alphaop, def-address, getss-stage99, getss-state99, getss-state0", "d3d7halcopy.golden: tss 0x00000000, tss 0x00000015, tss 0x00010000, tss 0x00010015"]
 
 [[api]]
 module = "ddraw"
@@ -1567,12 +1572,13 @@ verified = ["d3d7light.golden: setmat, setmat-red"]
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::SetRenderState"
-contract = "有効なステートなら書いて DD_OK。無効なステートは E_INVALIDARG、256 以上は何もせず DD_OK。"
+contract = "有効なステートなら書いて DD_OK。無効なステートは E_INVALIDARG、256 以上は何もせず DD_OK。HAL の装置でも同じ。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: blend19-default, blend20-default, srcblend99, srcblend0, blend99draw, satsrc, satdst, bothsrc, bothinvsrc", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default", "d3d7fog.golden: vf-a00, tl-z05, te-z05, te2-z05"]
+verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: blend19-default, blend20-default, srcblend99, srcblend0, blend99draw, satsrc, satdst, bothsrc, bothinvsrc", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default", "d3d7fog.golden: vf-a00, tl-z05, te-z05, te2-z05", "d3d7halcopy.golden: state 0x00000089, state 0x0000001b, state 0x0000000f, state 0x00000016"]
 
 [[api]]
 module = "ddraw"
@@ -1598,12 +1604,13 @@ verified = ["d3d7tex.golden: settex-null, settex-nontexture, settex-stage99, set
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::SetTextureStageState"
-contract = "段のステートに値を覚える — 実機は検査しないので段 99 もステート 99 も DD_OK。ADDRESS (12) はレガシーで両軸 (13・14) に展開する @test(sake::guests d3d7tss::the_default_host_matches_windows)"
+contract = "段のステートに値を覚える — 実機は検査しないので段 99 もステート 99 も DD_OK。ADDRESS (12) はレガシーで両軸 (13・14) に展開する @test(sake::guests d3d7tss::the_default_host_matches_windows)。HAL の装置でも同じ"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::NotDirect3dDevice7",
 ]
-verified = ["d3d7tss.golden: setss-stage99, setss-state99, setss-ok, uv-control, op-modulate, filter-lin-half"]
+verified = ["d3d7tss.golden: setss-stage99, setss-state99, setss-ok, uv-control, op-modulate, filter-lin-half", "d3d7halcopy.golden: stage 0x00000010, stage 0x00000011, stage 0x00000012, stage 0x0000000c"]
 
 [[api]]
 module = "ddraw"
@@ -1907,13 +1914,13 @@ verified = ["ddver.golden: dd2-init"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::QueryInterface"
-contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) なら新しいインターフェイスを作って返して DD_OK。未知なら E_NOINTERFACE (実機: ddver.golden)。"
+contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) ならその版のインターフェイスを返して DD_OK。本体にはどの版のインターフェイスも一つだけあり、同じ版を何度問い合わせても同じポインタをその版の参照を増やして返す。未知なら E_NOINTERFACE (実機: ddver.golden)。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd2-qi-dd7"]
+verified = ["ddver.golden: dd2-qi-dd7", "ddhold.golden: dd2.from.dd2.same, dd7.from.dd2.same"]
 
 [[api]]
 module = "ddraw"
@@ -2146,7 +2153,7 @@ verified = ["ddver.golden: dd4-init"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::QueryInterface"
-contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) なら新しいインターフェイスを作って返して DD_OK。未知なら E_NOINTERFACE (実機: ddver.golden)。"
+contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) ならその版のインターフェイスを返して DD_OK。本体にはどの版のインターフェイスも一つだけあり、同じ版を何度問い合わせても同じポインタをその版の参照を増やして返す。未知なら E_NOINTERFACE (実機: ddver.golden)。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
@@ -2274,12 +2281,12 @@ verified = ["ddraw.golden: primary.before_level, primary, primary.second, image,
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::DuplicateSurface"
-contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。"
+contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。写しは本体の参照を持たない。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
+verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddhold.golden: duplicate, duplicate.release"]
 
 [[api]]
 module = "ddraw"
@@ -2446,26 +2453,24 @@ verified = ["ddrest.golden: init-null, init-guid, init-bogus"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::QueryInterface"
-contract = "IID_IDirectDraw7 は同じオブジェクトの参照を増やして返す。IID_IDirectDraw は参照の数を別に数える古い IDirectDraw を作って返す。DD_OK。"
+contract = "IID_IDirectDraw7 は同じオブジェクトの参照を増やして返す。IID_IDirectDraw・IID_IDirectDraw2・IID_IDirectDraw4 は参照の数を別に数えるインターフェイスを返す。本体にはどの版のインターフェイスも一つだけあり、同じ版を何度問い合わせても同じポインタをその版の参照を増やして返す。IID_IDirect3D7 は本体に一つだけで、本体の参照を増やして返し、初めて作るときだけ最後のエラーを 0 にする。DD_OK。"
 unsupported = [
-    "DdrawCase::OldDirectDrawQueriedTwice",
-    "DdrawCase::D3d7QueriedTwice",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddraw.golden: query.old, query.old.release"]
+verified = ["ddraw.golden: query.old, query.old.release", "d3d7twice.golden: first, second, third", "ddhold.golden: fresh, dd1.again.same, dd2.again.same, dd4.again.same, dd2.from.dd2.same, dd7.from.dd2.same"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::Release"
-contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す。"
+contract = "参照の数を一つ減らし、残りの数を返す。0 を返しても、古い版のインターフェイスが残れば本体の状態は残り、全てのインターフェイスが尽きると壊す。IDirectDraw7 から作った面・色表・クリッパは本体の参照を一つずつ、IDirect3DDevice7 は RGB Emulation なら 6、HAL と T&L HAL なら 7、頂点バッファは 1 を持つ。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::ReleaseWithLiveChildren",
 ]
-verified = ["ddraw.golden: release, dd.release"]
+verified = ["ddraw.golden: release, dd.release", "ddhold.golden: dd7.release, d3d7.release, target.last.release, hal, hal.release, tnl, tnl.release, rgb.last, vertexbuffer"]
 
 [[api]]
 module = "ddraw"
