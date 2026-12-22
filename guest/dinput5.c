@@ -113,6 +113,18 @@ static void create(const char *name, HINSTANCE instance, DWORD version) {
     }
 }
 
+/* 1 から 0x7FF までの版のうち、作れるもの。 */
+static void versions(HINSTANCE instance) {
+    DWORD version;
+    for (version = 1; version < 0x800u; version++) {
+        void *got = NULL;
+        if (DirectInputCreateA(instance, version, &got, NULL) == 0) {
+            line("version", version);
+            SLOT(got, 2, REFFN)(got);
+        }
+    }
+}
+
 static void query(const char *name, void *self, const GUID *iid) {
     void *got = (void *)0x1234;
     HRESULT hr;
@@ -266,6 +278,7 @@ void entry(void) {
     create("create.600", wc.instance, 0x600u);
     create("create.701", wc.instance, 0x701u);
     create("create.7ff", wc.instance, 0x7FFu);
+    versions(wc.instance);
     create("create.no_instance", NULL, 0x500u);
     SetLastError(MARK);
     result("create.no_out", DirectInputCreateA(wc.instance, 0x500u, NULL, NULL));
@@ -332,6 +345,9 @@ void entry(void) {
     keyboard_state("hidden.keyboard.state", keyboard, 256u);
     simple("hidden.keyboard.unacquire", keyboard, 8);
 
+    /* Shift の切り替えの状態を変えないように二度 (nchit と同じ)。 */
+    line("last_input", take_last_input());
+    line("last_input.again", take_last_input());
     ShowWindow(window, SW_SHOWNORMAL);
     SetForegroundWindow(window);
     settle();

@@ -135,7 +135,7 @@ fn dinput_version() {
     let (edition, newest) = if kani::any() { (Edition::Eight, 0x0800) } else { (Edition::Classic, 0x0700) };
     let known = match edition {
         Edition::Eight => version == 0x0800,
-        Edition::Classic => version == 0x0300 || version == 0x0500 || version == 0x050A || version == 0x0700,
+        Edition::Classic => version == 0x0300 || version == 0x0500 || version == 0x050A || version == 0x05B2 || version == 0x0700,
     };
     let expected = if known {
         None

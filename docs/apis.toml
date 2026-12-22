@@ -8682,12 +8682,12 @@ verified = ["comdsound.golden: free.error, free_null.error"]
 [[api]]
 module = "dinput"
 name = "DirectInputCreateA"
-contract = "版 0x0300・0x0500・0x050A・0x0700 で IDirectInputA を作り、参照の数 1 で書いて DI_OK。版 0 は DIERR_NOTINITIALIZED、0x0700 より新しい版は DIERR_OLDDIRECTINPUTVERSION、他の版は DIERR_BETADIRECTINPUTVERSION。成功と版の失敗は最後のエラーを ERROR_INSUFFICIENT_BUFFER にする。NULL のモジュールは E_INVALIDARG で最後のエラーは 0、集約は E_INVALIDARG、NULL の出力先は E_POINTER で、後の二つは最後のエラーを変えない。失敗は出力先に NULL を書く。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+contract = "版 0x0300・0x0500・0x050A・0x05B2・0x0700 で IDirectInputA を作り、参照の数 1 で書いて DI_OK。版 0 は DIERR_NOTINITIALIZED、0x0700 より新しい版は DIERR_OLDDIRECTINPUTVERSION、他の版は DIERR_BETADIRECTINPUTVERSION。成功と版の失敗は最後のエラーを ERROR_INSUFFICIENT_BUFFER にする。NULL のモジュールは E_INVALIDARG で最後のエラーは 0、集約は E_INVALIDARG、NULL の出力先は E_POINTER で、後の二つは最後のエラーを変えない。失敗は出力先に NULL を書く。 @test(sake::guests dinput5::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::Aggregated",
     "Dinput8Case::OtherInstance",
 ]
-verified = ["dinput5.golden: create.500, create.300, create.50a, create.700, create.800, create.400, create.0, create.200, create.301, create.4ff, create.501, create.5b2, create.600, create.701, create.7ff, create.no_instance, create.no_out, create.outer"]
+verified = ["dinput5.golden: create.500, create.300, create.50a, create.700, create.800, create.400, create.0, create.200, create.301, create.4ff, create.501, create.5b2, create.600, create.701, create.7ff, version, create.no_instance, create.no_out, create.outer"]
 
 [[api]]
 module = "dinput"

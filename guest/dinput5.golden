@@ -26,14 +26,20 @@ create.4ff=0x80070481 error=0x0000007a
   out=0x00000000
 create.501=0x80070481 error=0x0000007a
   out=0x00000000
-create.5b2=0x80070481 error=0x0000007a
-  out=0x00000000
+create.5b2=0x00000000 error=0x0000007a
+  out=0x00000001
+  release=0x00000000
 create.600=0x80070481 error=0x0000007a
   out=0x00000000
 create.701=0x8007047e error=0x0000007a
   out=0x00000000
 create.7ff=0x8007047e error=0x0000007a
   out=0x00000000
+version=0x00000300
+version=0x00000500
+version=0x0000050a
+version=0x000005b2
+version=0x00000700
 create.no_instance=0x80070057 error=0x00000000
   out=0x00000000
 create.no_out=0x80004003 error=0x000004d2
@@ -105,6 +111,8 @@ hidden.keyboard.acquire=0x80070005 error=0x000004d2
 hidden.keyboard.state=0x8007000c error=0x000004d2
   written=0x00000000
 hidden.keyboard.unacquire=0x00000001 error=0x000004d2
+last_input=0x00000002
+last_input.again=0x00000002
 now=it
 front.mouse.state.before=0x8007000c error=0x000004d2
   x=0x55555555 y=0x55555555 z=0x55555555 buttons=0x55555555 after=0x55555555
