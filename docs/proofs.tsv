@@ -63,6 +63,7 @@ critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
+cut_days_are_the_named_weekday	1	cut_day: 全ての曜日・週と月の長さ
 d3d9_address_component	1	任意の 32 ビットの語
 d3d9_address_stays_inside	6	任意の 32 ビットの番号と、2 の冪の長さ 1・2・1024・2048・16384
 d3d9_address_stays_inside_uneven	4	任意の 16 ビットの番号と、2 の冪でない長さ 240・720・1280
@@ -411,6 +412,7 @@ shell_execute_verb	7	NULL と 5 バイトまでの全ての動詞
 shell_extracts_own_first_icon	1	任意の番号と、実行ファイル自身かの両方。資源の読みを除く
 shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
 shifts_never_panic_and_stay_in_width	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
+shifts_undo_each_other	1	shifted・ticks_of: 全ての時刻と時差
 shifts_write_carry_and_overflow_when_the_count_is_not_zero	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 short_name_shapes	15	short_shaped: 13 単位までの全ての並び
 sid_places	1	全ての部分の数と番号
@@ -427,6 +429,7 @@ sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と
 sort_order_follows_primary_weights	3	主の重みだけの一文字は part で主の重みだけが違い、大文字は小文字と同じ主の重み (両方の地域)
 stack_guarantees	1	Habits::guarantee: 0x1000 ページ未満の前の保証と、全ての大きさ
 startup_record_layout	18	startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
+summer_lies_between_the_cuts	1	in_summer: 全ての時刻
 system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の 2 バイトの名前、区切りと大文字小文字、前の部分の一文字の書き換え
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
 temp_name_shape	8	u16 の全ての番号と区切りの有無
@@ -644,3 +647,4 @@ ws2_startup_versions	1	u16 の全ての版
 wts_registrations	1	任意の 32 ビットの種類、登録の任意の 32 ビットの数と全ての範囲の組
 xinput_absent_answers	1	全ての 32 ビットの番号と BOOL、他の引数の正しさの両方
 xinput_absent_strokes	1	全ての 32 ビットの番号と BOOL、版と入れ物の有無の全ての組
+zone_fields_are_read_in_place	12	Zone::of・plain_info: 全てのバイトと時差

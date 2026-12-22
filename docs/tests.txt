@@ -146,6 +146,7 @@ sake win::kernel32::vm::tests::spans_count_both_ends
 sake win::kernel32::vm::tests::the_entries_are_found_at_both_ends
 sake win::kernel32::vm::view::tests::view_reprotects_match_the_golden
 sake win::kernel32::vm::view::tests::view_unmaps_and_frees_match_the_golden
+sake win::kernel32::zone::tests::cuts_fall_on_the_named_weekday
 sake win::modules::tests::breadth_first_visits_each_level_in_order
 sake win::modules::tests::first_guest_image_contains_only_its_mapped_span
 sake win::modules::tests::system_dlls_are_the_measured_sorted_names

@@ -6833,6 +6833,13 @@ verified = ["volinfo.golden: type_w"]
 
 [[api]]
 module = "kernel32"
+name = "GetDynamicTimeZoneInformation"
+contract = "ホストの地方時のずれと、夏時間の無いその時差の地域の鍵の名前と、旗 0 を書いて TIME_ZONE_ID_UNKNOWN。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::UnnamedTimeZone"]
+verified = ["zones.golden: dynamic"]
+
+[[api]]
+module = "kernel32"
 name = "GetEnvironmentStrings"
 contract = "GetEnvironmentStringsA と同じ: 呼ぶたびに今の環境の写しを新しい領域に置いて返す (中身は GetEnvironmentStringsA の写しと同じバイト列)。FreeEnvironmentStringsA で返せる。"
 unsupported = []
@@ -7273,6 +7280,13 @@ verified = ["clock.golden: wall.error, wall.forward, time.between"]
 
 [[api]]
 module = "kernel32"
+name = "GetSystemTimePreciseAsFileTime"
+contract = "ホストの壁時計 (1601 年からの 100 ナノ秒、UTC) を書く。最後のエラーは変えない。"
+unsupported = []
+verified = ["zones.golden: precise"]
+
+[[api]]
+module = "kernel32"
 name = "GetSystemWindowsDirectoryA"
 contract = "GetWindowsDirectoryA と同じ名前と入れ物の決まり。"
 unsupported = ["Kernel32Case::NullBufferNonzeroSize"]
@@ -7375,6 +7389,13 @@ name = "GetTimeZoneInformation"
 contract = "Bias へホストの地方時のずれ (UTC - 地方時、分) を書き、名前・日付・StandardBias・DaylightBias は 0、TIME_ZONE_ID_UNKNOWN を返す (夏時間の規則は持たない)。成功は最後のエラーを 0 にする。"
 unsupported = []
 verified = ["clock.golden: zone.id, zone.daylight_month, zone.standard_month, local.now.back"]
+
+[[api]]
+module = "kernel32"
+name = "GetTimeZoneInformationForYear"
+contract = "NULL ならホストの時差、鍵の名前なら夏時間の無いその地域の時差の決まりを書いて TRUE。空の鍵の名前は ERROR_FILE_NOT_FOUND。"
+unsupported = ["Kernel32Case::UnnamedTimeZone"]
+verified = ["zones.golden: none"]
 
 [[api]]
 module = "kernel32"
@@ -8340,6 +8361,13 @@ verified = ["trialmisc.golden: time.plain, time.plain.high, time.full, time.full
 
 [[api]]
 module = "kernel32"
+name = "SystemTimeToTzSpecificLocalTime"
+contract = "渡した決まり (NULL ならホストの時差) の時差を引いた地方時を書いて TRUE。夏時間は両方の切り替えの月があるときだけで、切り替えは世界時で比べる。誤った時刻・決まり・表せない答えは ERROR_INVALID_PARAMETER。"
+unsupported = []
+verified = ["zones.golden: none, north, south, same_buffer"]
+
+[[api]]
+module = "kernel32"
 name = "TlsAlloc"
 contract = "空いた最も小さい番号 (0 から 1087) を返す。番号 0 から 63 の値はスレッド環境の TlsSlots、64 からの値は TlsExpansionSlots の指す欄に置く。新しい番号の値はどのスレッドでも 0。使い切っていれば TLS_OUT_OF_INDEXES (0xFFFFFFFF) と ERROR_NOT_ENOUGH_MEMORY (ERROR_NO_MORE_ITEMS ではない)。"
 unsupported = []
@@ -8351,6 +8379,13 @@ name = "TlsFree"
 contract = "番号を空きに戻し、全てのスレッドのその番号の値を 0 にする (取り直した番号の値は 0)。使っていない番号と 1088 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = []
 verified = ["slots.golden: free.ok, free.again, free.again.error, reuse.same, reuse.value, free.out_of_range, free.out_of_range.error, high.free, high.reuse.same, high.reuse.value"]
+
+[[api]]
+module = "kernel32"
+name = "TzSpecificLocalTimeToSystemTime"
+contract = "渡した決まり (NULL ならホストの時差) の時差を足した世界時を書いて TRUE。切り替えは地方時で比べる。誤った時刻・決まり・表せない答えは ERROR_INVALID_PARAMETER。"
+unsupported = []
+verified = ["zones.golden: none, north, south"]
 
 [[api]]
 module = "kernel32"

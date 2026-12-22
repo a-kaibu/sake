@@ -165,6 +165,37 @@ static void rules(void) {
     put("\r\n");
 }
 
+/* 夏時間の無い地域の鍵の名前の決まりと、鍵の名前の大文字と小文字、無い鍵。 */
+static void keyed(void) {
+    static const char *const KEYS[] = {
+        "UTC+13", "UTC+12", "Central Pacific Standard Time", "E. Australia Standard Time", "AUS Central Standard Time", "Tokyo Standard Time", "Singapore Standard Time", "SE Asia Standard Time", "Myanmar Standard Time", "Nepal Standard Time",
+        "India Standard Time", "West Asia Standard Time", "Afghanistan Standard Time", "Arabian Standard Time", "Arab Standard Time", "South Africa Standard Time", "W. Central Africa Standard Time", "UTC", "Cape Verde Standard Time", "UTC-02",
+        "SA Eastern Standard Time", "SA Western Standard Time", "SA Pacific Standard Time", "US Mountain Standard Time", "Hawaiian Standard Time", "tokyo STANDARD time",
+    };
+    static const WORD16 YEARS[] = {2026, 1990, 0, 60000};
+    static DYNAMIC dynamic;
+    static ZONE yearly;
+    DWORD i;
+    DWORD k;
+    for (i = 0; i < sizeof KEYS / sizeof KEYS[0]; i++) {
+        for (k = 0; KEYS[i][k] != 0; k++) {
+            dynamic.key[k] = (unsigned char)KEYS[i][k];
+        }
+        dynamic.key[k] = 0;
+        put("keyed [");
+        put(KEYS[i]);
+        put("]");
+        for (k = 0; k < sizeof YEARS / sizeof YEARS[0]; k++) {
+            yearly.bias = 77;
+            SetLastError(MARK);
+            answer(" result", (DWORD)GetTimeZoneInformationForYear(YEARS[k], &dynamic, &yearly));
+            put_value(" bias", (DWORD)yearly.bias);
+            put_value(" months", (DWORD)yearly.standard.month << 16 | yearly.daylight.month);
+        }
+        put("\r\n");
+    }
+}
+
 /* この機械の時差は書かず、関数どうしの関係だけを書く。 */
 static void machine(void) {
     static TIME_ZONE_INFORMATION plain;
@@ -201,6 +232,7 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("zones: start\r\n");
     rules();
+    keyed();
     machine();
     put("zones: end\r\n");
     ExitProcess(42);

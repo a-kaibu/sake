@@ -235,6 +235,7 @@ cases! {
         ResizeKernelObject = "ファイルでないカーネルのオブジェクトの SetEndOfFile (Windows で測っていない)",
         RightsBeyondAllAccess = "PROCESS_ALL_ACCESS の外の権利",
         RootFullName = "根の完全な名前",
+        UnnamedTimeZone = "夏時間のある地域か、名前の表に無い時差の地域",
         DateLocaleUnmeasured = "日付と時刻の書式の表に無い地域",
         TextTooLong = "32767 単位を超える文字列 (名前を探す関数と日付・時刻の書式)",
         SearchPathInFile = "ファイルの中を探す道筋",

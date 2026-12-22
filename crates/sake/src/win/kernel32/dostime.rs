@@ -151,7 +151,7 @@ fn system_time_to_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (Va, 
 ///
 /// 篩型で絞らない: 欄はゲストの値で、u64 の全ての値をとる (誤りは None)
 #[flux_rs::sig(fn(&[u64]) -> Option<u64>)]
-fn from_fields(fields: &[u64]) -> Option<u64> {
+pub(super) fn from_fields(fields: &[u64]) -> Option<u64> {
     let TimeFields { date, time, milliseconds } = time_fields(fields)?;
     Some(ticks_at(date, time).saturating_add(milliseconds.saturating_mul(SECOND / 1000)))
 }

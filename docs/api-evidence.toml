@@ -1486,6 +1486,12 @@ kani = "volume_values_are_consistent"
 domain = "任意の 32 ビットのクラスタの数"
 
 [[check]]
+apis = ["kernel32!GetDynamicTimeZoneInformation", "kernel32!GetTimeZoneInformationForYear", "kernel32!SystemTimeToTzSpecificLocalTime", "kernel32!TzSpecificLocalTimeToSystemTime"]
+clauses = []
+kani = "zone_fields_are_read_in_place"
+domain = "全ての 172 バイトの決まりと、全ての時差"
+
+[[check]]
 apis = ["kernel32!GetEnvironmentStringsW", "kernel32!GetFullPathNameA", "kernel32!SetCurrentDirectoryA"]
 clauses = []
 kani = "codepage_western_round_trip"
@@ -2064,6 +2070,24 @@ apis = ["kernel32!SystemTimeToFileTime"]
 clauses = []
 kani = "system_time_fields"
 domain = "SystemTimeToFileTime の欄の確かめ方 (全 u64 の欄) と決まった日時の値。全ての日付の日の数と書き込みは guest/trialmisc.c・guest/dostime.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!SystemTimeToTzSpecificLocalTime", "kernel32!TzSpecificLocalTimeToSystemTime"]
+clauses = []
+kani = "cut_days_are_the_named_weekday"
+domain = "全ての曜日・週の欄と、始めの曜日・月の長さ"
+
+[[check]]
+apis = ["kernel32!SystemTimeToTzSpecificLocalTime", "kernel32!TzSpecificLocalTimeToSystemTime"]
+clauses = []
+kani = "shifts_undo_each_other"
+domain = "全ての時刻と時差"
+
+[[check]]
+apis = ["kernel32!SystemTimeToTzSpecificLocalTime", "kernel32!TzSpecificLocalTimeToSystemTime"]
+clauses = []
+kani = "summer_lies_between_the_cuts"
+domain = "全ての切り替えと時刻"
 
 [[check]]
 apis = ["kernel32!UnhandledExceptionFilter"]

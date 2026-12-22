@@ -39,11 +39,11 @@ const MINUTE: i64 = 600_000_000;
 /// 1 日の秒の数。
 pub(in crate::win) const DAY_SECONDS: u64 = 86_400;
 /// `FileTimeToSystemTime` が変えられる最大の FILETIME (符号つきの 64 ビットの最大)。
-const LARGEST: u64 = 0x7FFF_FFFF_FFFF_FFFF;
+pub(super) const LARGEST: u64 = 0x7FFF_FFFF_FFFF_FFFF;
 /// `TIME_ZONE_INFORMATION` の大きさ。
-const ZONE_INFO_LEN: usize = 172;
+pub(super) const ZONE_INFO_LEN: usize = 172;
 /// 地方時の規則が無い (夏時間を使わない)。
-const TIME_ZONE_ID_UNKNOWN: u32 = 0;
+pub(super) const TIME_ZONE_ID_UNKNOWN: u32 = 0;
 /// 400 年 (グレゴリオ暦の一巡り) の日の数。
 const DAYS_400: u64 = 146_097;
 /// 100 年 (400 で割り切れない年から始まる) の日の数。
@@ -77,7 +77,7 @@ fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
+pub(super) fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
     let now = ctx.env().host.wall().utc;
     Ok(ctx.write_or_raise(Va::new(out), &now.to_le_bytes())?.err().unwrap_or(Reply::Return(0)))
 }
@@ -342,7 +342,7 @@ fn file_time_to_system_time(ctx: &mut Ctx<'_, '_, Kernel32>, (input, out): (u32,
 ///
 /// 篩型で絞らない: 時刻はどの値でも (分解するだけ)
 #[flux_rs::spec(fn(u64) -> [u8; 16])]
-fn calendar(ticks: u64) -> [u8; 16] {
+pub(super) fn calendar(ticks: u64) -> [u8; 16] {
     let (seconds, fraction) = (ticks / SECOND, ticks % SECOND);
     let (days, of_day) = (seconds / DAY_SECONDS, seconds % DAY_SECONDS);
     let (year, month, day) = civil(days);

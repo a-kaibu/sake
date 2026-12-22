@@ -72,6 +72,7 @@ pub(in crate::win) mod wait;
 pub(in crate::win) mod waitable;
 pub(in crate::win) mod notify;
 pub(in crate::win) mod waitmany;
+mod zone;
 pub mod codepage;
 pub(super) mod seh;
 
@@ -119,6 +120,8 @@ pub struct Kernel32 {
     pub(in crate::win) missing_languages: message::MissingLanguages,
     /// EnumCalendarInfoA が和暦の元号を読んだ (初めて読む問い合わせは最後のエラーを 0 にする)。
     pub(in crate::win) eras_read: bool,
+    /// 時差の決まりを渡した変換が成功した (初めての成功は最後のエラーを 0 にする)。
+    pub(in crate::win) zones_used: bool,
     /// 実行ファイルのパスとコマンド行。
     pub(in crate::win) process_text: process::Process,
     /// 環境変数。
@@ -170,6 +173,7 @@ impl Kernel32 {
             fls: fls::Fls::default(),
             missing_languages: message::MissingLanguages::default(),
             eras_read: false,
+            zones_used: false,
             process_text: process::Process::default(),
             environment: environ::Environment::default(),
             console: console::Console::default(),
@@ -195,7 +199,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 70] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 71] = [
     &dateform::APIS,
     &longname::APIS,
     &lookup::APIS,
@@ -266,6 +270,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 70] = [
     &wait::APIS,
     &waitable::APIS,
     &waitmany::APIS,
+    &zone::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Kernel32 {}
