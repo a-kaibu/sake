@@ -2,7 +2,7 @@
 //! (Windows 実機 guest/comdsound.golden)。段を見ずに装置を引く道はこのモジュールの中だけにあり、他の方法は
 //! [`ready_device`] でしか装置を引けない。
 
-use super::api::{DS_OK, DSERR_ALREADYINITIALIZED, DSERR_UNINITIALIZED, dobject, dobject_mut};
+use super::api::{DS_OK, DSERR_ALREADYINITIALIZED, DSERR_NODRIVER, DSERR_UNINITIALIZED, dobject, dobject_mut, names_device};
 use super::{Dsound, Kind};
 use crate::end::End;
 use crate::win::Reply;
@@ -84,8 +84,8 @@ const fn initialized(stage: Stage) -> (Stage, u32) {
 /// Initialize — 作ったままの装置を使えるようにする。DirectSoundCreate の装置は済ませてある。
 ///
 /// # 契約
-/// - 拒む: 装置でない、作ったままの装置への規定でない装置の GUID なら `End`
-/// - 後: 作ったままの装置は済ませて DS_OK と最後のエラー 0、済ませた装置は DSERR_ALREADYINITIALIZED @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows)
+/// - 拒む: 装置でない、作ったままの装置への読めない GUID なら `End`
+/// - 後: 作ったままの装置は、GUID が音を出す装置を指せば済ませて DS_OK、指さなければ作ったままで DSERR_NODRIVER (どちらも最後のエラー 0)。済ませた装置は GUID を見ずに DSERR_ALREADYINITIALIZED @test(sake::guests dsguid::the_default_host_matches_windows) @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests comdsound::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 済ませた後で最後のエラーを書く途中で止まる
 ///
@@ -94,10 +94,12 @@ const fn initialized(stage: Stage) -> (Stage, u32) {
 pub(super) fn initialize(ctx: &mut Ctx<'_, '_, Dsound>, (this, guid): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirectSound::Initialize";
     let target = resolve_device(ctx, API, this)?;
-    let Kind::Device(device) = dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotDevice)) };
-    if guid != 0 && device.stage == Stage::Fresh {
-        return Err(unsupported(API, DsoundCase::OtherDeviceGuid));
+    let Kind::Device(device) = dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotDevice)) };
+    if device.stage == Stage::Fresh && !names_device(ctx, API, guid)? {
+        ctx.set_last_error(WinError::SUCCESS)?;
+        return Ok(Reply::Return(DSERR_NODRIVER));
     }
+    let Kind::Device(device) = dobject_mut(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotDevice)) };
     let (stage, answer) = initialized(device.stage);
     device.stage = stage;
     if answer == DS_OK {
