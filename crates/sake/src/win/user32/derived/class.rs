@@ -4,7 +4,8 @@
 //! Common-Controls 6 の manifest のあるプロセス (guest/stdctl.golden・guest/clsinit.golden) は comctl32 の版 6 のクラスを、無いプロセス
 //! (guest/richview.golden) は user32 のクラスを答え、様式・追加のバイト・背景が違う。版 6 のクラスをプロセスで初めて問うと、最初の
 //! 一つは最後のエラーを 0 に、他は ERROR_CLASS_DOES_NOT_EXIST にして、在ると答える (InitCommonControls の後でも、無いクラスを先に
-//! 問うても同じ)。
+//! 問うても同じ)。riched20 を読み込んでいれば最初の一つは ERROR_MOD_NOT_FOUND (guest/clsrich.golden)、その前に縦の棒のある
+//! RichEdit20A を作っていれば最初の一つから ERROR_CLASS_DOES_NOT_EXIST (guest/ctltwo.golden)。
 
 use crate::end::End;
 use crate::guest::Va;
@@ -39,26 +40,42 @@ const ELEMENT_END: u8 = b'>';
 pub struct Queries {
     /// 問うたクラスのビット ([`Known::bit`])。
     asked: u8,
+    /// 縦の棒のある RichEdit20A を作って、版 6 の comctl32 を使い始めたか。
+    begun: bool,
 }
 
 impl Queries {
-    /// クラスのビット `bit` を問うた後の覚えと、書く最後のエラー (書かなければ `None`)。
+    /// 縦の棒のある RichEdit20A を作った後の覚え (Windows 実機 guest/ctltwo.golden)。
     ///
     /// # 契約
-    /// - 後: ビットを立てる。初めてのビットなら、覚えが空だったときは 0、他は ERROR_CLASS_DOES_NOT_EXIST @kani(user_class_query_errors)
+    /// - 後: 問うたビットはそのままで、使い始めている @kani(user_class_query_begun)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> Queries)]
+    pub const fn begin(self) -> Queries {
+        Queries { asked: self.asked, begun: true }
+    }
+
+    /// クラスのビット `bit` を問うた後の覚えと、書く最後のエラー (書かなければ `None`)。riched20 を読み込んでいれば `rich`。
+    ///
+    /// # 契約
+    /// - 後: ビットを立てる。初めてのビットなら、使い始めた後は ERROR_CLASS_DOES_NOT_EXIST、使い始める問いは `rich` なら ERROR_MOD_NOT_FOUND、他は 0 @kani(user_class_query_errors)
     ///
     /// 篩型で絞らない: ビットはどの値でも (足すだけ)
     #[must_use]
-    #[flux_rs::spec(fn(Self, u8) -> (Queries, Option<WinError>))]
-    pub const fn ask(self, bit: u8) -> (Queries, Option<WinError>) {
+    #[flux_rs::spec(fn(Self, u8, bool) -> (Queries, Option<WinError>))]
+    pub const fn ask(self, bit: u8, rich: bool) -> (Queries, Option<WinError>) {
         let error = if self.asked & bit != 0 {
             None
-        } else if self.asked == 0 {
-            Some(WinError::SUCCESS)
-        } else {
+        } else if self.begun {
             Some(WinError::CLASS_DOES_NOT_EXIST)
+        } else if rich {
+            Some(WinError::MOD_NOT_FOUND)
+        } else {
+            Some(WinError::SUCCESS)
         };
-        (Queries { asked: self.asked | bit }, error)
+        (Queries { asked: self.asked | bit, begun: true }, error)
     }
 }
 
@@ -141,7 +158,7 @@ impl Known {
     #[flux_rs::spec(fn(Self, bool) -> Shape)]
     pub(super) const fn shape(self, themed: bool) -> Shape {
         let (style, window_extra, background) = match (self, themed) {
-            (Known::Edit | Known::Static, false) | (Known::ListBox, false) => (0x0088, 8, 0),
+            (Known::Edit | Known::Static | Known::ListBox, false) => (0x0088, 8, 0),
             (Known::Button | Known::ComboBox, false) => (0x008B, 8, 0),
             (Known::ScrollBar, false) => (0x0088, 0x50, 0),
             (Known::Edit | Known::Static, true) => (CS_GLOBALCLASS | 0x0088, 4, 0),
@@ -245,8 +262,9 @@ pub(in crate::win::user32) fn describe(ctx: &mut Ctx<'_, '_, User>, api: &'stati
     let proc_addr = super::super::needs::api_gate(ctx, Dll::Sake, gate)?;
     let cursor = super::super::icons::shared_cursor(class.cursor()).ok_or(state("共有のカーソルのハンドルが無い"))?;
     if themed {
+        let rich = super::super::needs::table_loaded(ctx, "riched20");
         let queries = &mut ctx.dll_mut().local.class_queries;
-        let (after, error) = queries.ask(class.bit());
+        let (after, error) = queries.ask(class.bit(), rich);
         *queries = after;
         if let Some(error) = error {
             ctx.set_last_error(error)?;
@@ -294,44 +312,4 @@ mod tests {
 }
 
 #[cfg(kani)]
-mod proofs {
-    use super::{Known, Queries, Shape};
-    use crate::win::error::WinError;
-
-    const ALL: [Known; 6] = [Known::Edit, Known::ListBox, Known::Button, Known::Static, Known::ComboBox, Known::ScrollBar];
-
-    fn any() -> Known {
-        let at: usize = kani::any();
-        kani::assume(at < ALL.len());
-        ALL[at]
-    }
-
-    #[kani::proof]
-    #[kani::unwind(1)]
-    fn user_known_class_bits() {
-        let (left, right) = (any(), any());
-        assert_eq!(left.bit().count_ones(), 1);
-        assert_eq!(left.bit() == right.bit(), left == right);
-    }
-
-    #[kani::proof]
-    #[kani::unwind(1)]
-    fn user_known_class_shapes() {
-        let class = any();
-        let Shape { style, window_extra, background } = class.shape(false);
-        let themed = class.shape(true);
-        assert!(style & 0x4000 == 0 && themed.style & 0x4000 != 0 && background == 0);
-        assert_eq!(themed.background, if class == Known::ListBox { 6 } else { 0 });
-        assert_eq!((window_extra, themed.window_extra), if class == Known::ScrollBar { (0x50, 0x160) } else { (8, 4) });
-    }
-
-    #[kani::proof]
-    #[kani::unwind(1)]
-    fn user_class_query_errors() {
-        let queries = Queries { asked: kani::any() };
-        let class = any();
-        let (after, error) = queries.ask(class.bit());
-        assert_eq!(after.asked, queries.asked | class.bit());
-        assert_eq!(error, if queries.asked & class.bit() != 0 { None } else if queries.asked == 0 { Some(WinError::SUCCESS) } else { Some(WinError::CLASS_DOES_NOT_EXIST) });
-    }
-}
+mod proofs;

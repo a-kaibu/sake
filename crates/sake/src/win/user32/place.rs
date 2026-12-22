@@ -657,7 +657,7 @@ pub(super) fn moved_steps(user: &mut User, hwnd: Hwnd) -> Result<Vec<Step>, End>
         let shift = target.left.checked_sub(now.left).zip(target.top.checked_sub(now.top));
         let client = shift.and_then(|(across, down)| client.moved(across, down));
         client.and_then(|client| user.place(hwnd, target, client)).ok_or(unsupported("SetWindowPos", User32Case::MoveOverflow))?;
-        return Ok([changed].into_iter().chain(icons).collect());
+        return Ok(std::iter::once(changed).chain(icons).collect());
     }
     let sized = send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: HWND_TOP, flags: MOVE_CALC | kept }, Check::CalcSize(hwnd));
     Ok([sized, changed].into_iter().chain(icons).collect())

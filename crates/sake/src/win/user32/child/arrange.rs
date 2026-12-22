@@ -52,7 +52,7 @@ pub(super) enum Arrangement {
 ///
 /// # 契約
 /// - 拒む: 旗が SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE か、後ろの窓が NULL でそれに SWP_NOZORDER | SWP_SHOWWINDOW を足した形か SWP_NOZORDER | SWP_NOACTIVATE (に SWP_NOMOVE を足した形) でなければ `None`
-/// - 後: 並びを替える形の後ろの窓は、HWND_TOP なら上、HWND_BOTTOM なら下、他は兄弟の番号 @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests childlate::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @kani(user_child_arrangement)
+/// - 後: 並びを替える形の後ろの窓は、HWND_TOP なら上、HWND_BOTTOM なら下、他は兄弟の番号 @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests childlate::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @kani(user_child_reorder_edge)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
@@ -82,7 +82,8 @@ fn there(siblings: &[Hwnd], hwnd: Hwnd, slot: Slot) -> Option<bool> {
         Slot::Top => siblings.first() == Some(&hwnd),
         Slot::Bottom => siblings.last() == Some(&hwnd),
         Slot::Under(above) if above == hwnd => return None,
-        Slot::Under(above) => siblings.iter().skip_while(|sibling| **sibling != above).nth(1).or(siblings.last().filter(|last| **last == above))? == &hwnd,
+        Slot::Under(above) if !siblings.contains(&above) => return None,
+        Slot::Under(above) => siblings.windows(2).any(|pair| *pair == [above, hwnd]),
     })
 }
 
@@ -214,22 +215,4 @@ mod tests {
 }
 
 #[cfg(kani)]
-mod proofs {
-    use super::{Arrangement, Hwnd, Slot, arrangement};
-
-    #[kani::proof]
-    #[kani::unwind(1)]
-    fn user_child_arrangement() {
-        let (after, flags): (u32, u32) = (kani::any(), kani::any());
-        match arrangement(after, flags) {
-            Some(Arrangement::Reorder(slot)) => {
-                assert_eq!(flags, 0x13);
-                assert_eq!(slot, match after { 0 => Slot::Top, 1 => Slot::Bottom, other => Slot::Under(Hwnd(other)) });
-            }
-            Some(Arrangement::Reveal) => assert!(after == 0 && flags == 0x57),
-            Some(Arrangement::Place) => assert!(after == 0 && flags == 0x14),
-            Some(Arrangement::Size) => assert!(after == 0 && flags == 0x16),
-            None => assert!(flags != 0x13 && (after != 0 || flags != 0x57 && flags != 0x14 && flags != 0x16)),
-        }
-    }
-}
+mod proofs;

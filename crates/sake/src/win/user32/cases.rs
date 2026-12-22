@@ -219,7 +219,6 @@ cases! {
         ModuleWithoutStringTable = "文字列の表の無いモジュール",
         MoveOtherStyle = "題名の欄の無いか、ポップアップか子のウィンドウを MoveWindow で動かす (測っていない)",
         MoveOverflow = "動かした先の座標が 32 ビットに収まらない",
-        MouseOverChild = "見える子の上のマウスの入力",
         MoveVisibleWindow = "見えるウィンドウを MoveWindow で動かす (測っていない)",
         MoveWithoutRepaint = "描き直しを求めない MoveWindow (測っていない)",
         MovieClosedElsewhere = "前面で活性でフォーカスを持つのでない親で、動画を閉じる",

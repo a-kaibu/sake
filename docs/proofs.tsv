@@ -343,7 +343,7 @@ shell_execute_command	8	2 バイトの名前と引数の全て
 shell_execute_file	9	8 バイトまでの全ての名前
 shell_execute_shape	2	15 欄の全ての値
 shell_execute_verb	7	NULL と 5 バイトまでの全ての動詞
-shell_extracts_own_first_icon	1	任意の番号と、実行ファイル自身かの両方。資源の読みを除く
+shell_extracts_own_first_icon	1	任意の番号
 shell_file_info_request	1	全ての属性と旗と、名前が空か
 shell_folder_answers	1	全ての番号と旗
 shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
@@ -395,16 +395,17 @@ user_captioned_style	1	全ての 32 ビットの様式
 user_changes_follow_the_peeks	1	任意の印・取り出し・選び方・時刻
 user_changing_sizes	1	u32 の全ての旗と様式
 user_char_prev_offset	6	長さ 4 までの全てのバイトと二つの設定
-user_child_arrangement	1	任意の後ろの窓と旗
 user_child_insets	1	任意の様式と拡張の様式
 user_child_notify	1	任意の知らせと番号
 user_child_rect	1	任意の左上・位置・大きさ
+user_child_reorder_edge	1	任意の後ろの窓と旗
 user_child_window_menu	1	任意の様式とメニューの正しさ。WS_POPUP の無い WS_CHILD だけが ERROR_CHILD_WINDOW_MENU か ERROR_INVALID_MENU_HANDLE を持つこと。ウィンドウの表の探索を除く
 user_class_brush	1	任意の 32 ビットのクラスのブラシの値
 user_class_fields	1	GetClassLongA・SetClassLongA の番号と様式の全ての 32 ビットの値
 user_class_icons_registered	1	全ての u32 の二つのハンドル
 user_class_name_clipped	5	任意の 3 バイトの名前と 0 から 4 の余地。先頭の min(長さ, 余地) バイトと NUL。ゲストへの書き込みを除く
-user_class_query_errors	1	任意の覚えとビット
+user_class_query_begun	1	任意の覚え
+user_class_query_errors	1	任意の覚えとビットと、riched20 を読み込んだか
 user_class_usage	1	任意の数
 user_client_coordinates	1	任意の i32 の RECT と点。原点の加減算を 32 ビットで折り返し、二方向の往復と各軸の変位を検査。ウィンドウ検索とゲストの読み書きを除く
 user_client_edges	1	任意の i32 の四辺と枠幅について窓への拡張とクライアントへの縮小の合成が逆転を補正した元の矩形。様式選択・メニュー・ゲストメモリを除く

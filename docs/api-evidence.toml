@@ -793,12 +793,6 @@ domain = "全ての値"
 [[check]]
 apis = ["gdi32!GetTextExtentPointA"]
 clauses = []
-kani = "gdi_system_hinted_advance"
-domain = "全ての値"
-
-[[check]]
-apis = ["gdi32!GetTextExtentPointA"]
-clauses = []
 kani = "gdi_system_japanese_sizes"
 domain = "全ての値"
 
@@ -2097,7 +2091,7 @@ domain = "フォルダーの絵の範囲"
 apis = ["shell32!ExtractIconA"]
 clauses = []
 kani = "shell_extracts_own_first_icon"
-domain = "受ける番号とファイル。資源の読みは guest/dxutwin.c の縦断試験"
+domain = "実行ファイル自身のアイコンの番号"
 
 [[check]]
 apis = ["shell32!ExtractIconA"]
@@ -2673,8 +2667,14 @@ domain = "sake 限定の境界。W のクラスを名前でもアトムでも、
 [[check]]
 apis = ["user32!GetClassInfoA"]
 clauses = []
+kani = "user_class_query_begun"
+domain = "任意の覚え"
+
+[[check]]
+apis = ["user32!GetClassInfoA"]
+clauses = []
 kani = "user_class_query_errors"
-domain = "任意の覚えとビット"
+domain = "任意の覚えとビットと、riched20 を読み込んだか"
 
 [[check]]
 apis = ["user32!GetClassInfoA"]
@@ -3110,7 +3110,7 @@ kani = "user_captioned_style"
 [[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
-kani = "user_child_arrangement"
+kani = "user_child_reorder_edge"
 
 [[check]]
 apis = ["user32!SetWindowPos"]

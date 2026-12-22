@@ -860,6 +860,8 @@ sake::guests clsidprog::any_working_host_matches_windows
 sake::guests clsidprog::the_default_host_matches_windows
 sake::guests clsinit::any_working_host_matches_windows
 sake::guests clsinit::the_default_host_matches_windows
+sake::guests clsrich::any_working_host_matches_windows
+sake::guests clsrich::the_default_host_matches_windows
 sake::guests cmpxchg::any_working_host_matches_windows
 sake::guests cmpxchg::the_default_host_matches_windows
 sake::guests coinit::any_working_host_matches_windows

@@ -80,10 +80,7 @@ pub(super) fn class_named(key: &[u8]) -> Option<SystemClass> {
 #[flux_rs::spec(fn(&Ctx<User>, &[u8]) -> Option<SystemClass>)]
 pub(super) fn present(ctx: &Ctx<'_, '_, User>, key: &[u8]) -> Option<SystemClass> {
     let class = class_named(key)?;
-    let maker = match class {
-        SystemClass::RichEdit20A | SystemClass::RichEdit20W => "riched20",
-        _ => "riched32",
-    };
+    let maker = if class == SystemClass::RichEdit { "riched32" } else { "riched20" };
     super::needs::table_loaded(ctx, maker).then_some(class)
 }
 

@@ -55,10 +55,22 @@ const fn system_icon(index: u32) -> Result<SystemIcon, Shell32Case> {
     }
 }
 
+/// 実行ファイル自身のアイコンの番号 `index` を受けるか。
+///
+/// # 契約
+/// - 拒む: 0 でなければ `ExtractIconIndex` (Windows で測っていない)
+/// - 後: 0 は受ける @kani(shell_extracts_own_first_icon)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> Result<(), Shell32Case>)]
+const fn own_icon(index: u32) -> Result<(), Shell32Case> {
+    if index == 0 { Ok(()) } else { Err(Shell32Case::ExtractIconIndex) }
+}
+
 /// `ExtractIconA(インスタンス, ファイル, 番号)`。インスタンスは答えを変えない。
 ///
 /// # 契約
-/// - 拒む: 読めないか長すぎる名前、[`system_icon`] の拒む番号、実行ファイル自身の 0 でない番号とアイコンの組の無い実行ファイル、imageres.dll でも実行ファイル自身でもない在るファイル (Windows で測っていない)、尽きたハンドルは `Unsupported`
+/// - 拒む: 読めないか長すぎる名前、[`system_icon`] の拒む番号、実行ファイル自身の [`own_icon`] の拒む番号とアイコンの組の無い実行ファイル、imageres.dll でも実行ファイル自身でもない在るファイル (Windows で測っていない)、尽きたハンドルは `Unsupported`
 /// - 後: このファイルの頭の規則の答え @test(sake::guests seldir::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -72,10 +84,7 @@ fn extract_icon_a(ctx: &mut Ctx<'_, '_, Shell32>, (_instance, file, index): (u32
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     if needs::exe_path(ctx).is_some_and(|path| path.eq_ignore_ascii_case(&name)) {
-        if index != 0 {
-            return Err(unsupported(API, Shell32Case::ExtractIconIndex));
-        }
-        let icon = needs::first_icon(ctx).map_err(|case| unsupported(API, case))?;
+        let icon = own_icon(index).and_then(|()| needs::first_icon(ctx)).map_err(|case| unsupported(API, case))?;
         return ctx.fail(WinError::RESOURCE_ENUM_USER_STOP, icon);
     }
     if !super::fileinfo::is_location(&name) {
