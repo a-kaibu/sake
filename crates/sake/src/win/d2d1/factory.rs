@@ -12,6 +12,7 @@ use crate::win::Reply;
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
+use crate::win::error::WinError;
 use crate::win::ole32::com::S_OK;
 use crate::win::real::Real;
 
@@ -132,11 +133,22 @@ pub(super) const fn known_factory(kind: u32, level: u32) -> bool {
     kind <= LAST_TYPE && level <= LAST_LEVEL
 }
 
+/// 種類 `kind`、度合い `level` の D2D1CreateFactory の後の最後のエラー。`first` はプロセスで最初の失敗か。
+///
+/// # 契約
+/// - 後: 度合いが 0 で種類が D2D1_FACTORY_TYPE_MULTI_THREADED でなければ ERROR_FILE_NOT_FOUND、他と最初の失敗は 0 @kani(d2d_factory_arguments) @test(sake::guests d2derriid::the_default_host_matches_windows) @test(sake::guests d2derrlevel::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, u32, bool) -> WinError)]
+pub(super) const fn error_after_creation(kind: u32, level: u32, first: bool) -> WinError {
+    if first || level != 0 || kind == LAST_TYPE { WinError::SUCCESS } else { WinError::FILE_NOT_FOUND }
+}
+
 /// `HRESULT D2D1CreateFactory(D2D1_FACTORY_TYPE type, REFIID riid, const D2D1_FACTORY_OPTIONS *options, void **factory)`。
 ///
 /// # 契約
 /// - 拒む: NULL の IID か出力先、測っていない IID なら `End`
-/// - 後: 呼ぶたびに新しい工場を作り、IID に答えるポインタを書いて S_OK。知らない種類と度合いは E_INVALIDARG、工場の答えない IID は E_NOINTERFACE で、どちらも NULL を書く @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 後: 呼ぶたびに新しい工場を作り、IID に答えるポインタを書いて S_OK。知らない種類と度合いは E_INVALIDARG、工場の答えない IID は E_NOINTERFACE で、どちらも NULL を書く。最後のエラーは [`error_after_creation`] @test(sake::guests d2dfact::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 工場を作った後で書く途中で止まる
 ///
@@ -157,14 +169,20 @@ fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (u32, 
         Ok(iid) => iid,
         Err(raised) => return Ok(raised),
     };
+    let first = !ctx.dll().refused;
     if !known_factory(kind, level) {
+        ctx.dll_mut().refused = true;
+        ctx.set_last_error(error_after_creation(kind, level, first))?;
         return refuse(ctx, API, out, E_INVALIDARG);
     }
     let main = create(ctx, API, Object::Factory)?;
     if let Some(addr) = answering(ctx, API, main, iid)? {
+        ctx.set_last_error(error_after_creation(kind, level, false))?;
         return Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)));
     }
     release(ctx, (main,))?;
+    ctx.dll_mut().refused = true;
+    ctx.set_last_error(error_after_creation(kind, level, first))?;
     refuse(ctx, API, out, E_NOINTERFACE)
 }
 

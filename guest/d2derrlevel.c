@@ -27,9 +27,10 @@ void entry(void) {
     DWORD i, type;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d2derrlevel: start\r\n");
-    make("first.level", 1, 1, &levels[4]);
-    make("second.level", 1, 1, &levels[4]);
-    make("single.level", 0, 1, &levels[4]);
+    make("first.level", 0, 1, &levels[4]);
+    make("next.type", 2, 1, NULL);
+    make("next.type", 2, 1, NULL);
+    make("next.level", 0, 1, &levels[4]);
     for (type = 0; type < 3; type++) {
         make("type", type, 1, NULL);
         make("type.iid", type, D2D_FACES - 1, NULL);

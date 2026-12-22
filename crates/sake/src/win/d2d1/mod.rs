@@ -32,6 +32,8 @@ use self::object::Object;
 pub struct D2d1 {
     /// 生きているオブジェクト。
     objects: SharedObjects<Face, Object>,
+    /// D2D1CreateFactory が一度でも失敗したか (最初の失敗の後だけ最後のエラーが違う)。
+    refused: bool,
 }
 
 impl DllState for D2d1 {

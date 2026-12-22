@@ -27,10 +27,12 @@ void entry(void) {
     DWORD i, type;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d2derriid: start\r\n");
-    make("first.multi", 1, 1, NULL);
-    make("first.iid", 1, D2D_FACES - 1, NULL);
-    make("second.iid", 1, D2D_FACES - 1, NULL);
-    make("single.iid", 0, D2D_FACES - 1, NULL);
+    make("first.iid", 0, D2D_FACES - 1, NULL);
+    make("next.type", 2, 1, NULL);
+    make("next.type", 2, 1, NULL);
+    make("next.iid", 0, D2D_FACES - 1, NULL);
+    make("multi", 1, 1, NULL);
+    make("multi.iid", 1, D2D_FACES - 1, NULL);
     for (type = 0; type < 3; type++) {
         make("type", type, 1, NULL);
         make("type.iid", type, D2D_FACES - 1, NULL);

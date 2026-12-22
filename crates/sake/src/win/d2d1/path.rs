@@ -86,8 +86,9 @@ impl Drawing {
                 self.inside = true;
                 self.counts.figures = self.counts.figures.saturating_add(1);
             }
-            Step::Segments(_) | Step::End(_) if !self.inside => self.fail(Fault::State),
+            Step::Segments(_) if !self.inside => self.fail(Fault::State),
             Step::Segments(count) => self.counts.segments = self.counts.segments.saturating_add(count),
+            Step::End(_) if !self.inside => self.fail(Fault::State),
             Step::Setting(false) | Step::Begin(false) | Step::End(None) => self.fail(Fault::Argument),
             Step::End(Some(closed)) => {
                 self.inside = false;

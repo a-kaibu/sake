@@ -1,12 +1,13 @@
 //! Direct2D の行列・色の規則の証明。曲線と三角関数の値は範囲外 (guest/d2dmath.golden の全てのビットの照合)。
 
 use super::color::{Level, Route, clamped};
-use super::factory::{DPI, PLAIN_STATE, known_factory, known_fill, raw, reals};
+use super::factory::{DPI, PLAIN_STATE, error_after_creation, known_factory, known_fill, raw, reals};
 use super::ids::{Class, Face, MEASURED, MULTITHREAD, Wanted, answered, wanted};
 use super::matrix::{invertible, leaning, sine_cosine};
 use super::object::{Body, Group, Object};
 use super::path::{Counts, Fault, Path, Step};
 use super::stroke::{acceptable, pattern};
+use crate::win::error::WinError;
 use crate::win::ole32::com::IID_IUNKNOWN;
 use crate::win::real::Real;
 
@@ -181,6 +182,9 @@ fn d2d_stroke_styles() {
 fn d2d_factory_arguments() {
     let (kind, level): (u32, u32) = (kani::any(), kani::any());
     assert!(known_factory(kind, level) == (matches!(kind, 0 | 1) && matches!(level, 0..=3)));
+    let error = error_after_creation(kind, level, false);
+    assert!((error == WinError::FILE_NOT_FOUND) == (kind != 1 && level == 0));
+    assert!(error_after_creation(kind, level, true) == WinError::SUCCESS);
 }
 
 /// 全ての語: 図形の数と行列は、渡した語がそのまま返る。初めの描画の状態は単位行列で、画面の 1 インチの点の数は 96。
