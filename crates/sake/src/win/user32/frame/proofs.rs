@@ -140,5 +140,6 @@ fn user_frame_era_metrics() {
     let words = [kani::any::<u32>(), kani::any::<u32>()];
     let [border, rest] = FrameEra::Thin.nonclient(words);
     assert_eq!((border, rest), (words[0].saturating_add(words[1]), 0));
-    assert_eq!(FrameEra::Padded.nonclient(words), words);
+    let [border, rest] = FrameEra::Padded.nonclient(words);
+    assert_eq!((border, rest), (words[0], words[1]));
 }

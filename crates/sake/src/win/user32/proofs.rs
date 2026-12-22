@@ -537,8 +537,6 @@ fn user_class_fields() {
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }
 
-use super::{Filter, Hwnd, Point, Rect, Target, desktop, frame::Insets, monitors, rects};
-
 /// 既定の画面の長方形。
 const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
 
