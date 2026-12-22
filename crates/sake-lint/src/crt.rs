@@ -97,6 +97,12 @@ fn stop_cases(repo: &Repo, report: &mut Report) {
     }
 }
 
+/// 台帳の関数の名前。
+pub(crate) fn names(repo: &Repo, report: &mut Report) -> Vec<String> {
+    let Some(ledger) = doc::load::<Ledger>(repo, CRT_TOML, report) else { return Vec::new() };
+    ledger.value.function.iter().map(|function| function.get_ref().name.clone()).collect()
+}
+
 /// 台帳と .def の export が一対一で、どの行にも契約と実機の行がある。
 pub(crate) fn crt_ledger(repo: &Repo, report: &mut Report) {
     stop_cases(repo, report);

@@ -152,6 +152,49 @@ fn character(encoding: Encoding, value: u32) -> Option<u16> {
     }
 }
 
+/// 書式が読む引数の一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Argument {
+    /// `l` の付かない `%d`・`%i`。
+    Signed,
+    /// `l` の付かない `%u`・`%x`・`%X`・`%c`。
+    Unsigned,
+    /// `l` の付く数。
+    Long,
+    /// `%s`。
+    Text,
+}
+
+/// A 版の書式 `format` が読む引数の並び。
+///
+/// # 契約
+/// - 拒む: [`piece`] の拒む書式は `Unsupported`
+/// - 後: 引数を読む書式ごとに一つ、書いた順
+///
+/// 篩型で絞らない: 書式はゲストのバイトで、u8 の全ての値をとる
+#[flux_rs::sig(fn(&str, &[u8]) -> Result<Vec<Argument>, End>)]
+pub(in crate::win) fn arguments(api: &'static str, format: &[u8]) -> Result<Vec<Argument>, End> {
+    let units: Vec<u16> = format.iter().copied().map(u16::from).collect();
+    let mut out = Vec::new();
+    let mut at = 0usize;
+    while let Some(&unit) = units.get(at) {
+        at = at.saturating_add(1);
+        if ascii(unit) != Some(b'%') {
+            continue;
+        }
+        let (found, after) = piece(api, &units, at)?;
+        at = after;
+        let Piece::Convert(kind, spec) = found else { continue };
+        out.push(match kind {
+            b's' => Argument::Text,
+            _ if spec.long => Argument::Long,
+            b'd' | b'i' => Argument::Signed,
+            _ => Argument::Unsigned,
+        });
+    }
+    Ok(out)
+}
+
 /// 幅に合わせて詰める。
 ///
 /// # 契約

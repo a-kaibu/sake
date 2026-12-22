@@ -26,6 +26,7 @@ impl Windows {
             Some(GateTarget::WaveService) => return Frame::Gate(Gate::WaveService),
             Some(GateTarget::TimerService) => return Frame::Gate(Gate::TimerService),
             Some(GateTarget::Attach) => return Frame::Gate(Gate::Attach),
+            Some(GateTarget::Segmented | GateTarget::Procedure(_)) => return Frame::Gate(Gate::Segmented),
             Some(GateTarget::Missing { .. }) => return Frame::Gate(Gate::Missing),
             Some(GateTarget::ExceptionReturn | GateTarget::NestedException | GateTarget::NestedUnwind | GateTarget::BottomHandler) => return Frame::Gate(Gate::Exception),
             Some(GateTarget::Api(spec)) => Some(*spec),
@@ -59,7 +60,9 @@ impl Windows {
             | GateTarget::ExceptionReturn
             | GateTarget::NestedException
             | GateTarget::NestedUnwind
-            | GateTarget::BottomHandler => None,
+            | GateTarget::BottomHandler
+            | GateTarget::Segmented
+            | GateTarget::Procedure(_) => None,
         }?;
         Some((spec.module.name(), spec.name, spec.args))
     }

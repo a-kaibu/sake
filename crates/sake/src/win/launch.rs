@@ -61,7 +61,72 @@ impl Core {
     }
 }
 
+/// 読んだ実行ファイル。
+#[derive(Debug)]
+pub enum Executable {
+    /// 32 ビットの PE。
+    Flat(Box<Image>),
+    /// 16 ビットの NE。
+    Segmented(Box<super::win16::Program>),
+}
+
+impl Executable {
+    /// スタックの予約 (0 なら既定)。
+    ///
+    /// # 契約
+    /// - 後: PE なら頭の値、NE なら 0
+    ///
+    /// 篩型で絞らない: 値はファイルのまま
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(super) const fn stack_reserve(&self) -> u32 {
+        match self {
+            Executable::Flat(image) => image.stack_reserve,
+            Executable::Segmented(_) => 0,
+        }
+    }
+}
+
 impl Windows {
+    /// 動いているプロセス (核だけのもの) に、実行ファイル `image` を形に合わせて置く。
+    ///
+    /// # 契約
+    /// - 拒む: [`Windows::load_process`] と [`Windows::load_task`] の拒むものなら `End`
+    /// - 後: 最初のスレッドを実行待ちにする @test(sake::guests image::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
+    ///
+    /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Executable, String, &[u16]) -> Result<(), End>)]
+    pub(super) fn load(&mut self, env: &mut Env<'_>, image: Executable, exe_path: String, command: &[u16]) -> Result<(), End> {
+        match image {
+            Executable::Flat(image) => self.load_process(env, *image, exe_path, command),
+            Executable::Segmented(program) => self.load_task(env, *program, exe_path, command),
+        }
+    }
+
+    /// 基底 `base` に置いた実行ファイルのプロセスに、PEB・実行ファイルのパス・コマンド行・標準のハンドルを置く。
+    ///
+    /// # 契約
+    /// - 拒む: 資源が尽きるか kome の失敗なら `End`
+    /// - 後: 埋めた PEB の番地 @test(sake::guests image::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 途中まで置いて止まる
+    ///
+    /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, String, &[u16]) -> Result<Va, End>)]
+    pub(super) fn place_environment(&mut self, env: &mut Env<'_>, base: Va, exe_path: String, command: &[u16]) -> Result<Va, End> {
+        let environment = self.system_page(env)?.map_err(End::Limit)?;
+        self.core.peb = environment;
+        self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
+
+        let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
+        for (slot, object) in self.kernel32.std_handles.iter_mut().zip(streams) {
+            *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
+        }
+        peb::fill(self.core.process, env, environment, base, self.kernel32.std_handles)?;
+        Ok(environment)
+    }
+
     /// 動いているプロセス (核だけのもの) に実行ファイルのイメージ `image` を置き、プロセスの環境を整えて、最初のスレッドを
     /// (TLS と DllMain の知らせを先に) 実行待ちにする。
     ///
@@ -104,16 +169,7 @@ impl Windows {
             self.core.tls = Some(tls);
         }
 
-        let environment = self.system_page(env)?.map_err(End::Limit)?;
-        self.core.peb = environment;
-        self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
-
-        let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
-        for (slot, object) in self.kernel32.std_handles.iter_mut().zip(streams) {
-            *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
-        }
-        peb::fill(process, env, environment, base, self.kernel32.std_handles)?;
-
+        let environment = self.place_environment(env, base, exe_path, command)?;
         let start = base.wrapping_add(entry);
         // 受け手を借りたまま引数で同じ値の欄を読むと Flux が止まるので、先に写す。
         let stack = self.core.default_stack;

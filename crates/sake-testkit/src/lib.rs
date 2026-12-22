@@ -5,6 +5,7 @@
 
 pub mod exports;
 pub mod linux;
+pub mod ne;
 pub mod synth;
 mod fonts;
 

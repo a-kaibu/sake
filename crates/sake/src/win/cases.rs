@@ -39,6 +39,7 @@ pub use super::usp10::cases::Usp10Case;
 pub use super::d3dx9::cases::D3dx9Case;
 pub use super::dinput8::cases::Dinput8Case;
 pub use super::quartz::cases::QuartzCase;
+pub use super::win16::cases::Win16Case;
 
 /// DLL ごとの扱わない使い方の列挙を作る。列挙子は `名前 = "説明"` と書く。
 macro_rules! cases {
@@ -150,6 +151,8 @@ pub enum Case {
     Dinput8(Dinput8Case),
     /// quartz の使い方。
     Quartz(QuartzCase),
+    /// 16 ビットのプログラムの使い方。
+    Win16(Win16Case),
     /// shlwapi の使い方。
     Shlwapi(ShlwapiCase),
     /// usp10 の使い方。

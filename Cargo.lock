@@ -441,6 +441,7 @@ dependencies = [
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
+ "sake-win16",
  "sha2",
 ]
 

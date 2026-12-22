@@ -201,6 +201,7 @@ dependencies = [
  "sake-guestmem",
  "sake-meter",
  "sake-mpeg1",
+ "sake-win16",
  "sha2",
 ]
 

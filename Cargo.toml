@@ -21,6 +21,7 @@ kome-contract = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d
 sake-isa = { path = "crates/sake-isa" }
 sake-x64 = { path = "crates/sake-x64" }
 sake-cpu = { path = "crates/sake-cpu" }
+sake-win16 = { path = "crates/sake-win16" }
 sake-ssa = { path = "crates/sake-ssa" }
 sake-testkit = { path = "crates/sake-testkit" }
 sake-guestbuild = { path = "crates/sake-guestbuild" }

@@ -39,6 +39,18 @@ pub struct Resources {
 }
 
 impl Resources {
+    /// 資源の表 `entries`。
+    ///
+    /// # 契約
+    /// - 後: `entries` の通りの表 @test(sake::win16gui resources_are_found_by_name)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[must_use]
+    #[flux_rs::spec(fn(BTreeMap<(Key, Key), Vec<Data>>) -> Resources)]
+    pub const fn of(entries: BTreeMap<(Key, Key), Vec<Data>>) -> Resources {
+        Resources { entries }
+    }
+
     /// 種類 `kind`、名前 `name` の資源の言語ごとの在りか (ディレクトリの順)。
     ///
     /// # 契約
