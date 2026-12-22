@@ -56,6 +56,7 @@ mod mutants;
 mod pins;
 mod reclaim;
 mod x87;
+mod flux_arms;
 mod flux_ice;
 mod api_shadow;
 mod measured_indices;

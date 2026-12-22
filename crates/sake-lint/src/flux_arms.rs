@@ -1,15 +1,26 @@
-//! Flux が match の腕の合流で止まる形: 中身を持つ列挙子の match の二つの腕を for 文だけにする、欄の中身を可変で借りる腕と同じ値の別の欄を使う腕を並べる。
+//! 規則 flux-arms: 篩型の検査器 (Flux) が match の腕の合流で止まる形。中身を持つ列挙子の match の二つの腕を for 文だけにする、欄の中身を可変で借りる腕と同じ値の別の欄を使う腕を並べる。
 
 use quote::ToTokens;
 use syn::visit::Visit;
 use syn::{Block, Expr, ExprField, ExprIf, ExprMatch, Pat, PatIdent, Stmt};
 
-use crate::Report;
+use crate::{Report, Repo, Rule};
 
 const LOOPS: &str = "中身を持つ列挙子 (Option・Result の他) の match か if let の二つの腕を for 文だけにすると Flux が ICE で止まる (infer.rs の impossible case reached。腕ごとの繰り返しを関数に分ける)";
 const LENDS: &str = "match の腕で欄の中身を可変で借り、別の腕で同じ値の別の欄を使うと Flux が止まる (error jumping to join point。as_mut().unwrap_or(..) で一つの借りにするか、if let で return する)";
 
-pub(super) fn check(path: &str, text: &str, report: &mut Report) {
+/// 製品のクレートに、Flux が腕の合流で止まる match が無い。
+fn flux_arms(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.under("crates/", ".rs") {
+        // sake の build script (build.rs と build/ 以下) も Flux が確かめる。
+        let checked = path.contains("/src/") || path.starts_with("crates/sake/build");
+        if checked && !path.starts_with("crates/sake-lint/") {
+            check(path, text, report);
+        }
+    }
+}
+
+fn check(path: &str, text: &str, report: &mut Report) {
     let Ok(file) = report.parsed(text) else { return };
     let mut arms = Arms::default();
     arms.visit_file(&file);
@@ -135,14 +146,23 @@ fn put(state: &mut State, key: Key, words: Vec<u32>) -> Option<Vec<u32>> {
 ";
 
 /// 自己試験: 状態の塊の種類ごとの覚え方を、一つの match の、for 文だけの腕で書く。
-pub(super) fn looped(repo: &mut crate::Repo) {
+fn looped(repo: &mut Repo) {
     repo.append("crates/sake/src/win/d3d8/block.rs", LOOPED);
 }
 
 /// 自己試験: 状態の値の置き先を、記録中の塊を可変で借りる腕で選ぶ。
-pub(super) fn lending(repo: &mut crate::Repo) {
+fn lending(repo: &mut Repo) {
     repo.append("crates/sake/src/win/d3d8/state.rs", LENT);
 }
+
+/// 規則。
+pub(crate) const RULE: Rule = Rule {
+    id: "flux-arms",
+    kind: crate::Kind::Structure,
+    about: "製品のクレートに、篩型の検査器 (Flux) が腕の合流で止まる match (中身を持つ列挙子の match の二つの腕を for 文だけにする、欄の中身を可変で借りる腕と同じ値の別の欄を使う腕を並べる) を書かない",
+    check: flux_arms,
+    breaks: &[looped, lending],
+};
 
 #[cfg(test)]
 mod tests {
@@ -150,7 +170,7 @@ mod tests {
     use crate::Report;
 
     fn count(text: &str) -> usize {
-        let mut report = Report::new("flux-ice");
+        let mut report = Report::new("flux-arms");
         check("sample.rs", text, &mut report);
         report.findings.len()
     }

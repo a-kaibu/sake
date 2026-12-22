@@ -369,6 +369,8 @@ sake-lint doc::tests::an_item_points_at_its_own_lines
 sake-lint doc::tests::syntax_and_shape_errors_say_which_and_where
 sake-lint doc_paths::tests::document_paths_are_read_from_lines
 sake-lint fallbacks::tests::fallbacks_are_counted_after_the_matching_parenthesis
+sake-lint flux_arms::tests::a_borrowed_payload_is_found_only_next_to_a_sibling_field
+sake-lint flux_arms::tests::loops_in_two_arms_are_found_only_for_a_variant_with_a_payload
 sake-lint flux_ice::chains::tests::each_shape_is_found_once
 sake-lint flux_ice::chains::tests::shapes_flux_accepts_are_left_alone
 sake-lint flux_ice::copies::tests::only_the_shapes_flux_stops_on_are_reported
