@@ -109,6 +109,12 @@ static const FUNCTION functions[] = {
     {"D3DXVec4TransformArray", "OS4SMT", 4},
     {"D3DXColorAdjustSaturation", "O4f", 4},
     {"D3DXColorAdjustContrast", "O4f", 4},
+    {"D3DXMatrixTransformation2D", "O2fn2f2", 16},
+    {"D3DXMatrixTransformation2D", "O2z22f2", 16},
+    {"D3DXMatrixTransformation2D", "O2f22z2", 16},
+    {"D3DXMatrixTransformation2D", "Onznnzn", 16},
+    {"D3DXMatrixAffineTransformation2D", "Of2z2", 16},
+    {"D3DXMatrixAffineTransformation2D", "Ofnfn", 16},
 };
 
 #define ELEMENTS 11
