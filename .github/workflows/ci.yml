@@ -550,7 +550,7 @@ jobs:
     # rust-cache を残すのも main の run だけ。
     name: wasm
     needs: scope
-    if: github.event.action != 'closed' && (needs.scope.outputs.ready == 'true' || github.event_name == 'push') && needs.scope.outputs.wasm == 'true'
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.wasm == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
