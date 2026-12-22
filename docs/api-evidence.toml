@@ -1083,6 +1083,12 @@ kani = "f80_scale_never_panics"
 domain = "C の実装が使う x87 の FSCALE の sake-cpu の実装が全ての値の組で止まらず、±0 でずらせばそのままなこと。double への丸め、非正規化数の切り捨て、errno は guest/floatlib.c の縦断試験。"
 
 [[check]]
+apis = ["ole32!CLSIDFromString"]
+clauses = []
+kani = "ole_clsid_braced"
+domain = "波括弧の GUID の任意の 38 単位での、書く長さと全体の正しさと最後のバイトの値。ProgID の表・空・NULL・最後のエラーは guest/clsidprog.c と guest/clsidole.c の縦断試験。"
+
+[[check]]
 apis = ["ole32!CoCreateInstance"]
 clauses = []
 kani = "ole32_activation"

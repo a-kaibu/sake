@@ -1,0 +1,68 @@
+// guest/dlgfirst.c の資源: 子が一つの種類 (と既定の押しボタン) だけのダイアログと、枠の Static と複数行の Edit のダイアログ。
+// 書体は guest/sakedlg.h の試験の書体。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+
+FRAMEDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake frame"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 201, "Static", 0x50000012, 140, 10, 50, 30
+    CONTROL "", 103, "Edit", 0x50010044, 75, 9, 264, 131
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+END
+
+BUTTONDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake button"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+END
+
+IMAGEDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake image"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 105, "Static", 0x5000080e, 6, 9, 61, 186
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+END
+
+LABELDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake label"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "Label", -1, "Static", 0x50020000, 75, 175, 84, 8
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+END
+
+ETCHEDDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake etched"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", -1, "Static", 0x50000010, 0, 201, 349, 1
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+END
+
+READDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake read"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 103, "Edit", 0x50010844, 75, 9, 264, 131
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+END
+
+LINEDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake line"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "", 103, "Edit", 0x50810080, 10, 5, 70, 12
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+END
