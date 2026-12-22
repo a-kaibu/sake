@@ -90,6 +90,9 @@
 //! - 表の値の繰り返しに、外の値を持ち込む閉包の filter を付けて返す (`fn f(&self, p: &P) -> impl Iterator<Item = &S>` の
 //!   `self.sections.values().filter(move |s| ..)`): flux-infer の projections.rs が「impossible case reached」で止まった
 //!   (ファイルを裏にする写像、kernel32/mapping.rs)。for 文と if で書く。
+//! - 文字列の行を閉包の take_while で切って返す (`fn f(text: &str) -> Result<impl Iterator<Item = &str>, String>` の
+//!   `text.lines().take_while(|line| ..)`): flux-infer の projections.rs が「impossible case reached」で止まった
+//!   (測定の行、sake の build/fold.rs)。for 文と break で Vec に積む。
 //! - 引数で受けた閉包を参照で `Option` の `and_then` に渡す (`fn f(change: impl Fn(P) -> Option<P>)` の `x.and_then(&change)`):
 //!   flux-middle の queries.rs が「cannot generate default assoc refinement for extern trait」で止まった (写像の裏の
 //!   道筋の付け替え、kernel32/mapping.rs)。名前のある関数で書く。
@@ -183,12 +186,13 @@ fn advancing_closure(line: &str) -> bool {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 9] = [
+const PATTERNS: [(&str, &str); 10] = [
     (")).filter(|(_", "組を作る map の後に組の形の閉包の filter を続けると Flux が ICE で止まる (impossible case reached、gdi32 の字の画素の並べ方。for 文と if で書く)"),
     ("8).filter(move |", "整数の範囲を move の閉包の filter で絞った繰り返しを返すと Flux が ICE で止まる (impossible case reached。呼ぶ側で for 文と if で書く)"),
     (".and_then(&", "引数の閉包を参照で and_then に渡すと Flux が ICE で止まる (cannot generate default assoc refinement for extern trait。名前のある関数か if で書く)"),
     (".values().filter(move |", "表の値の繰り返しに外を持ち込む閉包の filter を付けて impl Iterator で返すと Flux が ICE で止まる (impossible case reached。呼ぶ側の for 文と if で選ぶ)"),
     (".take_while(|&i| i < ", "位置を比べる閉包の take_while の後に last を続けると Flux が ICE で止まる (impossible case reached、shlwapi の PathRemoveFileSpec。for 文と break で書く)"),
+    (".lines().take_while(|", "文字列の行を閉包の take_while で切った繰り返しを返すと Flux が ICE で止まる (impossible case reached。for 文と break で Vec に積む)"),
     (".take_while(|(", "組の形の引数の閉包を take_while に渡すと Flux が ICE で止まる (for 文と break で書く)"),
     (".take_while(|&&", "参照の参照の型紙の閉包を take_while に渡すと Flux が ICE で止まる (impossible case reached。for 文と break で書く)"),
     ("let Some(&[", "借りたスライスを Option の中の配列の型紙で分けると Flux が ICE で止まる (unexpected type with free vars。<[u8; N]>::try_from で配列にしてから読む)"),

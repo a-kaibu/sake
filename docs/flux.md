@@ -112,6 +112,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 組の同じ所を `Some(列挙::列挙子)` で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`(WM_LBUTTONUP, Some(Hold::Mouse)) => ..` と `(WM_KEYDOWN, None) if .. => ..`; place_ty.rs の index out of bounds) | 条件を真偽値にして組に加える (lint flux-ice) |
 | 関数の引数に閉包の trait object (`v: &dyn Fn(Value) -> String`) を取って呼ぶ (assertion `left == right`) | 閉包は呼ばれる関数の中で作る (lint flux-ice) |
 | build script の閉包の中で組の形の閉包の `.iter().filter(\|(..)\| ..)` (impossible case reached) | 名前のある関数の `for` 文で集める (lint flux-ice) |
+| 文字列の行を閉包の `take_while` で切った繰り返しを `impl Iterator` で返す (impossible case reached) | `for` 文と `break` で `Vec` に積む (lint flux-ice) |
 | 注釈の中に `impl Trait` (`#[flux_rs::spec(fn(.., impl Fn(..) -> ..) -> ..)]` — flux-desugar の desugar.rs が unwrap で止まる) | 総称の引数にする (`fn f<F: Fn(..) -> ..>(..)`、注釈には `F` と書く) (lint flux-ice) |
 | 注釈の中に寿命つきの参照 (`&'static str`) | 寿命を書かない (`&str`) — 実装の型は `&'static str` のまま (lint flux-ice) |
 | 注釈の中の型に寿命の引数 (`Ctx<'_, '_, Kernel32>`・`abi::Batch<'_, '_>`・`Env<'_>` — 構文の誤り) | 寿命を書かない (`Ctx<Kernel32>`・`abi::Batch`・`Env`。型の総称の引数は書く — `Ctx` だけだと generic argument が足りないと拒む) |

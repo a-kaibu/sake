@@ -205,6 +205,7 @@ sake win::user32::geometry_tests::exhaustive_rect_byte_positions
 sake win::user32::geometry_tests::exhaustive_rect_displacements
 sake win::user32::geometry_tests::exhaustive_rect_geometry
 sake win::user32::geometry_tests::exhaustive_rect_sets
+sake win::user32::imewnd::tests::a_default_window_is_not_missing_while_its_thread_has_windows
 sake win::user32::input::under::tests::the_pointer_reaches_the_deepest_shown_child
 sake win::user32::menu::font::tests::a_mark_does_not_separate_a_pair
 sake win::user32::menu::font::tests::a_name_with_an_unmeasured_char_is_refused
