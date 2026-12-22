@@ -9,6 +9,16 @@
  */
 #include "d3d11.h"
 
+static void seen(const char *text) {
+    if (GetLastError() != 1234u) {
+        put("{error}");
+        SetLastError(1234u);
+    }
+    put(text);
+}
+#define put seen
+
+
 typedef struct {
     DWORD width, height, mips, array, format, samples, quality, usage, bind, cpu, misc;
 } TEXTURE2;
@@ -488,7 +498,9 @@ void entry(void) {
     for (i = 0; i < sizeof source; i++) {
         source[i] = (unsigned char)(i * 7 + (i >> 8) * 13 + 1);
     }
+    SetLastError(1234u);
     open_device();
+    put("opened\r\n");
     SetLastError(1234u);
     mapping();
     copies();
