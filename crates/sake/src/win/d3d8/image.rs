@@ -325,9 +325,9 @@ impl Span {
     fn offset(&self, shape: Shape) -> Result<u32, End> {
         let Packing { side, bytes } = packing(shape.format).ok_or(state("並びの無い形式の Lock"))?;
         let (pitch, rows) = shape.rows()?;
-        let part = |at: i32, step: u32, unit: u32| (i64::from(at) / i64::from(step)).wrapping_mul(i64::from(unit));
+        let part = |at: i32, step: u32, unit: u32| i64::from(at).checked_div(i64::from(step)).map(|index| index.wrapping_mul(i64::from(unit))).ok_or(state("塊の一辺が 0"));
         let slice = pitch.checked_mul(rows).ok_or(state("立体の一枚のバイト数"))?;
-        let total = part(self.rect.left, side, bytes).wrapping_add(part(self.rect.top, side, pitch)).wrapping_add(part(self.front, 1, slice));
+        let total = part(self.rect.left, side, bytes)?.wrapping_add(part(self.rect.top, side, pitch)?).wrapping_add(part(self.front, 1, slice)?);
         let [a, b, c, d, ..] = total.to_le_bytes();
         Ok(u32::from_le_bytes([a, b, c, d]))
     }

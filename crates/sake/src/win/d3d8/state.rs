@@ -191,7 +191,7 @@ impl State {
     /// - 後: 塊を記録していればその塊、いなければ装置の値 @test(sake::guests d3d8state::the_default_host_matches_windows)
     /// - 変える: self
     #[flux_rs::spec(fn(&mut Self) -> &mut Values)]
-    fn open(&mut self) -> &mut Values {
+    const fn open(&mut self) -> &mut Values {
         match self.recording {
             Some(ref mut values) => values,
             None => &mut self.values,

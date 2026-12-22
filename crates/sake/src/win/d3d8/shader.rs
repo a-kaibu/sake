@@ -18,8 +18,10 @@ use crate::win::cases::D3d8Case;
 use crate::win::ctx::Ctx;
 use crate::win::state;
 
-/// 画素シェーダーの定数の数。
-const PIXEL_CONSTANTS: u32 = 8;
+/// 頂点シェーダーの定数の並び。
+const VERTEX_BANK: Bank = Bank { key: Key::VertexConstant, count: VERTEX_CONSTANTS };
+/// 画素シェーダーの定数の並び。
+const PIXEL_BANK: Bank = Bank { key: Key::PixelConstant, count: 8 };
 /// 測った CreateVertexShader の使い道 (0・1・D3DUSAGE_SOFTWAREPROCESSING)。
 const USAGES: [u32; 3] = [0, 1, 0x10];
 /// シェーダーの語の数の限り。
@@ -66,18 +68,16 @@ impl Device {
 fn read_tokens(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, from: u32, end: u32, tail: fn(u32) -> u32) -> Result<Vec<u32>, End> {
     let mut words = Vec::new();
     let mut at = from;
-    let mut plain = 0;
+    let mut plain: u32 = 0;
     while words.len() < LONGEST {
         let [word] = get_words(ctx, api, at)?;
         words.push(word);
         at = at.checked_add(4).ok_or(unsupported(api, D3d8Case::UnreadableArgs))?;
-        if plain > 0 {
-            plain -= 1;
-        } else if word == end {
-            return Ok(words);
-        } else {
-            plain = tail(word);
-        }
+        plain = match plain.checked_sub(1) {
+            Some(left) => left,
+            None if word == end => return Ok(words),
+            None => tail(word),
+        };
     }
     Err(unsupported(api, D3d8Case::ShaderToken))
 }
@@ -146,7 +146,7 @@ pub(super) fn set_vertex_shader(ctx: &mut Ctx<'_, '_, D3d8>, (this, handle): (u3
     if !device.shader_exists(Key::VertexShader, handle) {
         return Err(unsupported(API, D3d8Case::ShaderHandle));
     }
-    let constants = device.vertex_shaders.get(&handle).map(|shader| shader.constants.clone()).unwrap_or_default();
+    let constants = device.vertex_shaders.get(&handle).map_or_else(Vec::new, |shader| shader.constants.clone());
     set_value(ctx, API, this, Key::VertexShader, vec![handle])?;
     for (register, value) in constants {
         set_value(ctx, API, this, Key::VertexConstant(register), value.to_vec())?;
@@ -290,7 +290,15 @@ pub(super) fn get_vertex_shader_function(ctx: &mut Ctx<'_, '_, D3d8>, (this, han
     give_tokens(ctx, API, &words, data, size)
 }
 
-/// 定数 `first` から `count` 個を `data` から読んで据える。`limit` は定数の数。
+/// シェーダーの定数の並び。
+struct Bank {
+    /// 番号の値の置き場所。
+    key: fn(u32) -> Key,
+    /// 定数の数。
+    count: u32,
+}
+
+/// 定数 `first` から `count` 個を `data` から読んで据える。
 ///
 /// # 契約
 /// - 拒む: 装置でない、数を越える番号、読めない引数なら `api` の `End`
@@ -299,19 +307,19 @@ pub(super) fn get_vertex_shader_function(ctx: &mut Ctx<'_, '_, D3d8>, (this, han
 /// - 失敗: 変えうる ctx — 途中まで据えて止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, fn(u32) -> Key, u32, u32, u32, u32) -> Result<Reply, End>)]
-fn set_constants(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: fn(u32) -> Key, limit: u32, first: u32, data: u32, count: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, &Bank, (u32, u32, u32)) -> Result<Reply, End>)]
+fn set_constants(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, bank: &Bank, (first, data, count): (u32, u32, u32)) -> Result<Reply, End> {
     ctx.dll().device(api, this)?;
-    let end = first.checked_add(count).filter(|end| *end <= limit).ok_or(unsupported(api, D3d8Case::ConstantIndex))?;
+    let end = first.checked_add(count).filter(|end| *end <= bank.count).ok_or(unsupported(api, D3d8Case::ConstantIndex))?;
     let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(data), host_len(count).saturating_mul(16)).or_unsupported(api, D3d8Case::UnreadableArgs)?;
     for (register, value) in (first..end).zip(bytes.as_chunks::<16>().0) {
         let words = value.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-        set_value(ctx, api, this, key(register), words)?;
+        set_value(ctx, api, this, (bank.key)(register), words)?;
     }
     Ok(Reply::Return(D3D_OK))
 }
 
-/// 定数 `first` から `count` 個を `out` へ書く。`limit` は定数の数。
+/// 定数 `first` から `count` 個を `out` へ書く。
 ///
 /// # 契約
 /// - 拒む: 装置でない、数を越える番号、書けない出力先なら `api` の `End`
@@ -320,14 +328,14 @@ fn set_constants(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key:
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, fn(u32) -> Key, u32, u32, u32, u32) -> Result<Reply, End>)]
-fn give_constants(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: fn(u32) -> Key, limit: u32, first: u32, out: u32, count: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, &Bank, (u32, u32, u32)) -> Result<Reply, End>)]
+fn give_constants(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, bank: &Bank, (first, out, count): (u32, u32, u32)) -> Result<Reply, End> {
     let state = &ctx.dll().device(api, this)?.state;
-    let end = first.checked_add(count).filter(|end| *end <= limit).ok_or(unsupported(api, D3d8Case::ConstantIndex))?;
+    let end = first.checked_add(count).filter(|end| *end <= bank.count).ok_or(unsupported(api, D3d8Case::ConstantIndex))?;
     let mut words = Vec::new();
     for register in first..end {
         for at in 0..4 {
-            words.push(state.word(key(register), at));
+            words.push(state.word((bank.key)(register), at));
         }
     }
     put_words(ctx, api, out, &words)?;
@@ -346,7 +354,7 @@ fn give_constants(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_vertex_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, data, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetVertexShaderConstant";
-    set_constants(ctx, API, this, Key::VertexConstant, VERTEX_CONSTANTS, first, data, count)
+    set_constants(ctx, API, this, &VERTEX_BANK, (first, data, count))
 }
 
 /// IDirect3DDevice8::GetVertexShaderConstant。
@@ -361,7 +369,7 @@ pub(super) fn set_vertex_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, fir
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_vertex_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, out, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetVertexShaderConstant";
-    give_constants(ctx, API, this, Key::VertexConstant, VERTEX_CONSTANTS, first, out, count)
+    give_constants(ctx, API, this, &VERTEX_BANK, (first, out, count))
 }
 
 /// IDirect3DDevice8::CreatePixelShader。
@@ -469,7 +477,7 @@ pub(super) fn get_pixel_shader_function(ctx: &mut Ctx<'_, '_, D3d8>, (this, hand
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_pixel_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, data, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetPixelShaderConstant";
-    set_constants(ctx, API, this, Key::PixelConstant, PIXEL_CONSTANTS, first, data, count)
+    set_constants(ctx, API, this, &PIXEL_BANK, (first, data, count))
 }
 
 /// IDirect3DDevice8::GetPixelShaderConstant。
@@ -484,5 +492,5 @@ pub(super) fn set_pixel_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, firs
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_shader_constant(ctx: &mut Ctx<'_, '_, D3d8>, (this, first, out, count): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::GetPixelShaderConstant";
-    give_constants(ctx, API, this, Key::PixelConstant, PIXEL_CONSTANTS, first, out, count)
+    give_constants(ctx, API, this, &PIXEL_BANK, (first, out, count))
 }

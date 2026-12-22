@@ -35,8 +35,8 @@ pub(super) fn level_part(part: Area, level: u32, shape: Shape) -> Option<Area> {
     let low = |at: u32| at.checked_shr(level);
     let high = |at: u32, end: u32| Some(at.div_ceil(1u32.checked_shl(level)?).min(end));
     let rect = Rect {
-        left: (low(part.rect.left)? / packing.side).checked_mul(packing.bytes)?,
-        top: low(part.rect.top)? / packing.side,
+        left: low(part.rect.left)?.checked_div(packing.side)?.checked_mul(packing.bytes)?,
+        top: low(part.rect.top)?.checked_div(packing.side)?,
         right: high(part.rect.right, shape.width)?.div_ceil(packing.side).checked_mul(packing.bytes)?,
         bottom: high(part.rect.bottom, shape.height)?.div_ceil(packing.side),
     };

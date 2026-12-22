@@ -171,9 +171,8 @@ impl Form {
         };
         let known = creatable((usage & USAGE_RENDERTARGET, self.layout.resource()), format);
         match (placed, known, pool) {
-            (false, _, _) => Ok(false),
             (true, Some(true), _) => Ok(true),
-            (true, Some(false), POOL_DEFAULT..=POOL_SYSTEMMEM) => Ok(false),
+            (false, _, _) | (true, Some(false), POOL_DEFAULT..=POOL_SYSTEMMEM) => Ok(false),
             (true, _, _) => Err(unmeasured),
         }
     }
