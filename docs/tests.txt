@@ -160,6 +160,8 @@ sake win::kernel32::dynamic::leave::tests::modules_leave_depth_first_after_their
 sake win::kernel32::dynamic::leave::tests::only_modules_reached_from_a_root_stay
 sake win::kernel32::dynamic::paths::tests::class_dll_sets_match_their_goldens
 sake win::kernel32::dynamic::tests::class_dll_release_is_refused_only_where_unmeasured
+sake win::kernel32::dynamic::tests::every_forwarding_names_a_measured_dll
+sake win::kernel32::dynamic::tests::forwarded_kept_dlls_stay
 sake win::kernel32::dynamic::tests::system32_names_split_like_the_trial
 sake win::kernel32::dynamic::tests::the_loaded_paths_keep_the_measured_spelling
 sake win::kernel32::dynamic::tests::the_measured_routes_are_unique_and_keep_errors
@@ -445,6 +447,8 @@ sake-cpu f80::tests::isqrt_is_the_floor_root
 sake-cpu f80::trig::tests::reduced_arguments_drift_like_the_66_bit_pi
 sake-cpu f80::trig::tests::reduced_arguments_stay_within_a_quarter_of_pi
 sake-cpu f80::trig::tests::small_zero_and_huge_arguments_follow_the_measured_rules
+sake-cpu f80::trig::tests::the_full_pi_matches_the_host_libm
+sake-cpu f80::trig::tests::the_full_pi_reaches_the_last_bit_of_a_double
 sake-cpu f80::trig::tests::the_smallest_series_argument_is_two_to_the_minus_68
 sake-cpu f80::trig::tests::trig_matches_the_host_libm_within_an_ulp
 sake-cpu f80::wide::tests::inexact_bits_join_the_low_half_when_rounding
@@ -629,6 +633,7 @@ sake-lint flux_ice::picks::tests::a_repeated_unit_is_found
 sake-lint flux_ice::slices::tests::only_open_patterns_are_found
 sake-lint flux_sigs::tests::functions_are_named_by_their_place_and_tests_are_left_out
 sake-lint flux_views::tests::each_stopping_shape_is_found_and_its_rewrite_is_not
+sake-lint once_position::tests::the_last_argument_of_play_is_its_flags
 sake-lint proof_vtables::tests::only_a_path_through_the_vtables_is_found
 sake-lint tests::a_one_line_function_ends_on_its_own_line
 sake-lint tests::every_rule_detects_each_of_its_breakages
@@ -1260,6 +1265,7 @@ sake::exportsdx43 only_d3dx9_43_is_listed_with_its_declared_names
 sake::exportsnet every_dll_lists_its_declared_names
 sake::exportsux only_uxtheme_is_listed_with_its_declared_names
 sake::exportsvfw only_msvfw32_is_listed_with_its_declared_names
+sake::exportsxaudio every_audio_dll_lists_its_declared_names
 sake::exportsxinput only_xinput_is_listed_with_its_declared_names
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
@@ -2366,6 +2372,8 @@ sake::guests lcmapshort::any_working_host_matches_windows
 sake::guests lcmapshort::the_default_host_matches_windows
 sake::guests lcmapsize::any_working_host_matches_windows
 sake::guests lcmapsize::the_default_host_matches_windows
+sake::guests loadaudio::any_working_host_matches_windows
+sake::guests loadaudio::the_default_host_matches_windows
 sake::guests loadbitmap::any_working_host_matches_windows
 sake::guests loadbitmap::the_default_host_matches_windows
 sake::guests loadd2d::any_working_host_matches_windows
@@ -2396,6 +2404,8 @@ sake::guests loadexw::any_working_host_matches_windows
 sake::guests loadexw::the_default_host_matches_windows
 sake::guests loadfull::any_working_host_matches_windows
 sake::guests loadfull::the_default_host_matches_windows
+sake::guests loadfwd::any_working_host_matches_windows
+sake::guests loadfwd::the_default_host_matches_windows
 sake::guests loadiconw::any_working_host_matches_windows
 sake::guests loadiconw::the_default_host_matches_windows
 sake::guests loadpairs::any_working_host_matches_windows
@@ -3157,6 +3167,10 @@ sake::guests wtsnotif::any_working_host_matches_windows
 sake::guests wtsnotif::the_default_host_matches_windows
 sake::guests wvsprintf::any_working_host_matches_windows
 sake::guests wvsprintf::the_default_host_matches_windows
+sake::guests x3dplace::any_working_host_matches_windows
+sake::guests x3dplace::the_default_host_matches_windows
+sake::guests x3dscene::any_working_host_matches_windows
+sake::guests x3dscene::the_default_host_matches_windows
 sake::guests x87::any_working_host_matches_windows
 sake::guests x87::the_default_host_matches_windows
 sake::guests x87wrap::any_working_host_matches_windows

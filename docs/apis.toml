@@ -23578,6 +23578,48 @@ unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
 verified = ["wtsnotif.golden: unregister.before, unregister, unregister.again, unregister.third, unregister.fourth, unregister.null, unregister.destroyed"]
 
 [[api]]
+module = "x3daudio1_7"
+name = "X3DAudioCalculate"
+contract = "距離はいつも書く。旗で頼まれた欄だけ: 行列 (距離の曲線・円錐・話者への振り分け)、左右の耳の遅れ、直接音と残響の減衰、残響の量、ドップラーの比と二つの速さ、音源の向きとの角。x87 で計算する 2010 年 2 月の再頒布の版。"
+unsupported = ["X3daudioCase::HugeAngle", "X3daudioCase::MaskedOff"]
+verified = ["x3dplace.golden: pan, wide, zerocenter, lfe, high, steep, inner, inner.angle, inner.half, near", "x3dscene.golden: far, far.lfe, curve, curve.many, cone.emitter, cone.listener, both, run, runs, multi, multi.lfe, multi.point, multi.turned, multi.inner, turn, turn.moved, flag, delay, raised"]
+
+[[api]]
+module = "x3daudio1_7"
+name = "X3DAudioInitialize"
+contract = "配置・話者の数・低音の欄・音の速さ・速さのビットから 1 を引いた値の 20 バイトを書く。配置も速さも確かめない。戻り値は無い。"
+unsupported = []
+verified = ["x3dplace.golden: init"]
+
+[[api]]
+module = "xaudio2_8"
+name = "X3DAudioCalculate"
+contract = "距離はいつも書く。旗で頼まれた欄だけ: 行列 (距離の曲線・円錐・話者への振り分け)、左右の耳の遅れ、直接音と残響の減衰、残響の量、ドップラーの比と二つの速さ、音源の向きとの角。SSE2 で計算する。"
+unsupported = ["X3daudioCase::HugeAngle", "X3daudioCase::MaskedOff"]
+verified = ["x3dplace.golden: eighth"]
+
+[[api]]
+module = "xaudio2_8"
+name = "X3DAudioInitialize"
+contract = "配置・話者の数・低音の欄・音の速さ・速さのビットから 1 を引いた値の 20 バイトを書く。配置も速さも確かめない。0 を返す。"
+unsupported = []
+verified = ["x3dplace.golden: eighth"]
+
+[[api]]
+module = "xaudio2_9"
+name = "X3DAudioCalculate"
+contract = "距離はいつも書く。旗で頼まれた欄だけ: 行列 (距離の曲線・円錐・話者への振り分け)、左右の耳の遅れ、直接音と残響の減衰、残響の量、ドップラーの比と二つの速さ、音源の向きとの角。SSE2 で計算する。"
+unsupported = ["X3daudioCase::HugeAngle", "X3daudioCase::MaskedOff"]
+verified = ["x3dplace.golden: pan, wide, zerocenter, lfe, high, steep, inner, inner.angle, inner.half, near", "x3dscene.golden: far, far.lfe, curve, curve.many, cone.emitter, cone.listener, both, run, runs, multi, multi.lfe, multi.point, multi.turned, multi.inner, turn, turn.moved, flag, delay, raised"]
+
+[[api]]
+module = "xaudio2_9"
+name = "X3DAudioInitialize"
+contract = "配置・話者の数・低音の欄・音の速さ・速さのビットから 1 を引いた値の 20 バイトを書く。配置も速さも確かめない。0 を返す。"
+unsupported = []
+verified = ["x3dplace.golden: init"]
+
+[[api]]
 module = "xinput1_3"
 name = "XInputEnable"
 contract = "0 はこの DLL の知らせを止め、他は戻す。最後のエラーは変えない。"

@@ -46,6 +46,7 @@ pub use super::msacm32::cases::Msacm32Case;
 pub use super::usp10::cases::Usp10Case;
 pub use super::d3dcompiler::cases::D3dcompilerCase;
 pub use super::d3dx9::cases::D3dx9Case;
+pub use super::x3daudio1_7::cases::X3daudioCase;
 pub use super::d2d1::cases::D2d1Case;
 pub use super::dinput8::cases::Dinput8Case;
 pub use super::quartz::cases::QuartzCase;
@@ -176,6 +177,8 @@ pub enum Case {
     Avrt(AvrtCase),
     /// d3dx9 の使い方。
     D3dx9(D3dx9Case),
+    /// X3DAudio。
+    X3daudio(X3daudioCase),
     /// d2d1 の使い方。
     D2d1(D2d1Case),
     /// dinput8 の使い方。
