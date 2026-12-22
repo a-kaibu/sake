@@ -8,7 +8,8 @@
  * WM_GETTEXT の lparam が呼ぶ側の入れ物そのものかを書く。
  *
  * - 呼ぶ側の入れ物より大きい数を大きさに渡したとき (own.size.*)。
- * - 手続きが 6 文字と 0 を書いて別の長さを答えるとき (liar.*): どこまで呼ぶ側の入れ物へ写るか。
+ * - 全体が書ける大きな入れ物と、終わりを越える大きさ (roomy.*)。
+ * - 手続きが 6 文字と 0 とその先の 2 文字を書いて別の長さを答えるとき (claim): どこまで呼ぶ側の入れ物へ写るか。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -77,6 +78,8 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
                 out_text[i] = (char)('P' + i);
             }
             out_text[6] = 0;
+            out_text[7] = 'Y';
+            out_text[8] = 'Z';
             return claim;
         }
         if (hwnd == silent && msg == WM_GETTEXT) {
@@ -94,11 +97,41 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
     return DefWindowProcA(hwnd, msg, wparam, lparam);
 }
 
+static char big[0x20000];
+
+static void put_byte(unsigned char value) {
+    char digits[3];
+    digits[0] = "0123456789abcdef"[value >> 4];
+    digits[1] = "0123456789abcdef"[value & 15];
+    digits[2] = 0;
+    put(digits);
+}
+
+/* 大きさの全体が書ける大きな入れ物の末尾の `size` バイトで読む。 */
+static void roomy(const char *name, HWND hwnd, int size, int past) {
+    int answer;
+    seen_len = 0;
+    seen[0] = 0;
+    asked = big + sizeof big - size;
+    asked[0] = (char)0xEE;
+    SetLastError(MARK);
+    answer = GetWindowTextA(hwnd, asked, size + past);
+    put(name);
+    put("=");
+    put_hex((DWORD)answer);
+    put(" error=");
+    put_hex(GetLastError());
+    put(" first=");
+    put_byte((unsigned char)asked[0]);
+    put(seen);
+    put("\r\n");
+}
+
 static void text(const char *name, HWND hwnd, int size) {
-    char buffer[16];
+    char buffer[32];
     int answer;
     int i;
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < 32; i++) {
         buffer[i] = (char)0xEE;
     }
     seen_len = 0;
@@ -112,9 +145,8 @@ static void text(const char *name, HWND hwnd, int size) {
     put(" error=");
     put_hex(GetLastError());
     put(" buffer=");
-    for (i = 0; i < 8; i++) {
-        put_hex((unsigned char)buffer[i]);
-        put(i < 7 ? "," : "");
+    for (i = 0; i < 24; i++) {
+        put_byte((unsigned char)buffer[i]);
     }
     put(seen);
     put("\r\n");
@@ -166,7 +198,9 @@ static DWORD WINAPI owner(LPVOID parameter) {
 }
 
 void entry(void) {
+    static const LRESULT claims[] = {0, 1, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26, 27, 100, 0x7FFFFFFF, (LRESULT)0x80000000u, -1};
     HANDLE thread;
+    int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     ready = CreateEventA(NULL, FALSE, FALSE, NULL);
     thread = CreateThread(NULL, 0, owner, NULL, 0, NULL);
@@ -194,18 +228,18 @@ void entry(void) {
     text("own.size.0x80000000", own, (int)0x80000000u);
     text("own.size.-2", own, -2);
     text("own.size.-0x10000000", own, -0x10000000);
-    claim = 0;
-    text("liar.0", liar, 16);
-    claim = 1;
-    text("liar.1", liar, 16);
-    claim = 3;
-    text("liar.3", liar, 16);
-    claim = 7;
-    text("liar.7", liar, 16);
-    claim = 100;
-    text("liar.100", liar, 16);
-    claim = -1;
-    text("liar.-1", liar, 16);
+    roomy("roomy.0x20000", own, 0x20000, 0);
+    roomy("roomy.0x10000", own, 0x10000, 0);
+    roomy("roomy.0x1000", own, 0x1000, 0);
+    roomy("roomy.over", own, 0x1000, 0x1000000);
+    for (i = 0; i < (int)(sizeof claims / sizeof claims[0]); i++) {
+        claim = claims[i];
+        line("claim", (DWORD)claim);
+        text(" size.16", liar, 16);
+        text(" size.9", liar, 9);
+        text(" size.12", liar, 12);
+        text(" size.24", liar, 24);
+    }
     SetWindowTextA(own, "Changed title");
     text("changed", own, 16);
     text("changed.cut", own, 8);
