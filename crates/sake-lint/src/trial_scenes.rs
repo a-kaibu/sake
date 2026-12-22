@@ -29,6 +29,9 @@ const PICTURES: [&str; 5] = [".png", ".bmp", ".jpg", "b\"\\x89PNG", "b\"BM"];
 /// sake の画面の絵を消す行。
 const CLEANS: &str = "rm -f \"$place\"/*.bmp";
 
+/// 台帳と照らす CI の段。
+const STEP: &str = "          TRIALS_STAGES: \"true\"\n        run: scripts/ci/trials.sh\n";
+
 /// 表の一欄目 (注釈と空の行は除く)。
 fn first_fields(text: &str) -> BTreeSet<&str> {
     text.lines().filter(|line| !line.starts_with('#') && !line.trim().is_empty()).filter_map(|line| line.split('\t').next()).collect()
@@ -67,6 +70,9 @@ fn trial_scenes(repo: &Repo, report: &mut Report) {
                 report.add(path, line_no, format!("体験版の画面の絵を書くか上げている ({found})。リポジトリと成果物は公開なので、升の色だけを出す"));
             }
         }
+    }
+    if !repo.text(UPLOADS[0]).contains(STEP) {
+        report.add(UPLOADS[0], 1, "題名の画面を台帳と照らす段が無い (毎朝の全件検査で後退が見えない)");
     }
     if !repo.text(SCRIPT).contains(CLEANS) {
         report.add(SCRIPT, 1, format!("sake の画面の絵を消していない ({CLEANS})"));
@@ -108,6 +114,11 @@ fn uploads(repo: &mut Repo) {
     repo.edit(".github/workflows/ci.yml", |text| text.replacen("            target/trials-out/*.log\n", "            target/trials-out/*.log\n            target/trials-out/stages/*/*.bmp\n", 1));
 }
 
+/// 自己試験: CI が台帳と照らさない。
+fn not_checked(repo: &mut Repo) {
+    repo.edit(".github/workflows/ci.yml", |text| text.replacen(STEP, "          TRIALS_STAGES: \"true\"\n        run: true\n", 1));
+}
+
 /// 自己試験: sake の画面の絵を残す。
 fn keeps(repo: &mut Repo) {
     repo.edit(SCRIPT, |text| text.replacen(CLEANS, "true", 1));
@@ -119,5 +130,5 @@ pub(crate) const RULE: Rule = Rule {
     kind: crate::Kind::Ledger,
     about: "docs/trials.tsv の体験版は、題名の画面で終わる台本と Windows の記録と docs/trial-stages.tsv の行を全て持つか、判定しない理由だけを持つ。画面の絵は書かず、公開の成果物に入れない",
     check: trial_scenes,
-    breaks: &[no_row, unknown_row, no_record, plan_for_excluded, past_title, films, uploads, keeps],
+    breaks: &[no_row, unknown_row, no_record, plan_for_excluded, past_title, films, uploads, not_checked, keeps],
 };
