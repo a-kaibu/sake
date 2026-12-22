@@ -98,7 +98,7 @@ impl Selector {
             return None;
         }
         let index = u16::try_from(index).ok()?;
-        Some(Selector(index.checked_mul(8)? | LDT_RING3))
+        Some(Selector(index.checked_mul(8)?.checked_add(LDT_RING3)?))
     }
 
     /// セグメントレジスタに入れる値。

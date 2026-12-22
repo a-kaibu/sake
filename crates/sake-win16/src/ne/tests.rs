@@ -493,6 +493,7 @@ fn entries_are_numbered_across_bundles() {
     assert_eq!(entries.get(6), Some(Entry { place: Place::Moveable(at(2, 0x30)), exported: true, shared_data: true }));
     assert_eq!(entries.get(7), Some(Entry { place: Place::Constant(0x1234), exported: true, shared_data: false }));
     assert_eq!(entries.get(8), None);
+    assert_eq!(entries.iter().map(Some).collect::<Vec<_>>(), [1, 2, 6, 7].map(|ordinal| entries.get(ordinal)));
     assert_eq!(read(&table, 1), Err(NeError::Malformed(Defect::SegmentNumber)));
     for cut in 1..table.len() {
         assert_eq!(read(&table[..cut], 2), Err(NeError::Truncated(Part::EntryTable)), "{cut}");

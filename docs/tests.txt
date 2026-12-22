@@ -683,6 +683,9 @@ sake-win16 api::tests::numbers_and_names_find_each_other
 sake-win16 api::tests::the_table_is_sorted_and_whole
 sake-win16 cursor::tests::fields_are_little_endian_and_in_order
 sake-win16 fixup::tests::every_site_gets_the_address
+sake-win16 link::tests::every_kind_of_target_is_written
+sake-win16 link::tests::exported_functions_load_the_right_data
+sake-win16 link::tests::what_cannot_be_linked_is_named
 sake-win16 ne::tests::a_written_file_reads_back
 sake-win16 ne::tests::auto_data_is_a_data_segment
 sake-win16 ne::tests::chains_that_meet_are_refused

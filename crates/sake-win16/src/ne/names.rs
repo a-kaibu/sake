@@ -20,7 +20,7 @@ impl Name {
     ///
     /// 篩型で絞らない: 名前はどの長さでも (空なら Err で返す)
     #[flux_rs::spec(fn(&[u8]) -> Result<Name, NeError>)]
-    pub(super) fn new(bytes: &[u8]) -> Result<Name, NeError> {
+    pub(crate) fn new(bytes: &[u8]) -> Result<Name, NeError> {
         if bytes.is_empty() {
             return Err(NeError::Malformed(Defect::Name));
         }

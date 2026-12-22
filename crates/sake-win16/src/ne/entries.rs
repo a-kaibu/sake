@@ -47,6 +47,14 @@ impl Entries {
         *self.slots.get(at)?
     }
 
+    /// 使っている序数の入口 (序数の順)。
+    ///
+    /// # 契約
+    /// - 後: 使っている全ての序数の入口 @test(entries_are_numbered_across_bundles)
+    pub fn iter(&self) -> impl Iterator<Item = Entry> {
+        self.slots.iter().filter_map(|slot| *slot)
+    }
+
     /// 使っている最も大きい序数以上の、表の長さ。
     ///
     /// # 契約
@@ -146,7 +154,7 @@ pub(super) fn known(entries: &Entries, ordinal: u16) -> Result<u16, NeError> {
 #[cfg(test)]
 impl Entries {
     /// 並びから作る (試験だけ)。
-    pub(super) const fn from_slots(slots: Vec<Option<Entry>>) -> Entries {
+    pub(crate) const fn from_slots(slots: Vec<Option<Entry>>) -> Entries {
         Entries { slots }
     }
 }
