@@ -30,10 +30,15 @@ enum Side {
     Top,
     /// 下。
     Bottom,
+    /// 手前。
+    Near,
+    /// 奥。
+    Far,
 }
 
 /// 切る順の辺。
 const SIDES: [Side; 4] = [Side::Left, Side::Right, Side::Top, Side::Bottom];
+const WALLS: [Side; 6] = [Side::Left, Side::Right, Side::Top, Side::Bottom, Side::Near, Side::Far];
 
 impl Side {
     /// 切り取りの空間の位置の、この辺からの隔たり。
@@ -43,12 +48,14 @@ impl Side {
     ///
     /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(Self, [f32; _]) -> f32)]
-    fn in_space(self, [x, y, _, w]: [f32; 4]) -> f32 {
+    fn in_space(self, [x, y, z, w]: [f32; 4]) -> f32 {
         match self {
             Side::Left => w + x,
             Side::Right => w - x,
             Side::Top => w + y,
             Side::Bottom => w - y,
+            Side::Near => z,
+            Side::Far => w - z,
         }
     }
 
@@ -65,6 +72,7 @@ impl Side {
             Side::Right => right - x,
             Side::Top => y + 0.5,
             Side::Bottom => bottom - y,
+            Side::Near | Side::Far => 0.0,
         }
     }
 }
@@ -82,7 +90,7 @@ fn cut<C: Copy, B: Fn(&C, &C, f32) -> C>(polygon: &[(C, f32)], between: B) -> Ve
             made.push(corner);
         }
         if (here >= 0.0) != (there >= 0.0) {
-            made.push(between(&corner, &next, here / (here - there)));
+            made.push(if crate::k(73) && here < 0.0 { between(&next, &corner, there / (there - here)) } else if crate::k(74) && here >= 0.0 { between(&next, &corner, there / (there - here)) } else { between(&corner, &next, here / (here - there)) });
         }
     }
     made
@@ -97,15 +105,24 @@ fn cut<C: Copy, B: Fn(&C, &C, f32) -> C>(polygon: &[(C, f32)], between: B) -> Ve
 pub(super) fn in_space(corners: &[Corner<[f32; 4]>; 3], view: &View) -> Option<Vec<Corner<[f32; 4]>>> {
     let (width, height) = (f32::from(view.width), f32::from(view.height));
     let mut polygon = corners.map(|Corner { place: [x, y, z, w], values }| Corner { place: [x + w / width, y - w / height, z, w], values }).to_vec();
-    if polygon.iter().all(|corner| SIDES.iter().all(|side| side.in_space(corner.place) >= 0.0)) {
+    if polygon.iter().all(|corner| WALLS.iter().all(|side| side.in_space(corner.place) >= 0.0)) {
         return None;
     }
     let between = |a: &Corner<[f32; 4]>, b: &Corner<[f32; 4]>, t: f32| {
-        let along = |a: f32, b: f32| a + (b - a) * t;
+        let along = |a: f32, b: f32| if crate::k(70) { a * (1.0 - t) + b * t } else if crate::k(71) { (b - a).mul_add(t, a) } else if crate::k(72) { b + (a - b) * (1.0 - t) } else { a + (b - a) * t };
         let ([ax, ay, az, aw], [bx, by, bz, bw]) = (a.place, b.place);
         Corner { place: [along(ax, bx), along(ay, by), along(az, bz), along(aw, bw)], values: a.values.joined(&b.values, along) }
     };
-    for side in SIDES {
+    let mut order = WALLS;
+    if crate::k(60) { order.rotate_right(2); }
+    if crate::k(62) { order.swap(2, 3); }
+    if crate::k(63) { order.swap(4, 5); }
+    if crate::k(64) { order = [Side::Near, Side::Far, Side::Left, Side::Right, Side::Top, Side::Bottom].map(|s| s); order.reverse(); }
+    let start = polygon.clone();
+    let out = |s: Side| start.iter().any(|c| s.in_space(c.place) < 0.0);
+    let z = out(Side::Near) || out(Side::Far);
+    for side in order {
+        if crate::k(65) && z && !matches!(side, Side::Near | Side::Far) { continue; }
         let measured: Vec<(Corner<[f32; 4]>, f32)> = polygon.iter().map(|corner| (*corner, side.in_space(corner.place))).collect();
         polygon = cut(&measured, between);
     }

@@ -178,7 +178,7 @@ impl Pipeline<'_> {
             return Err(Refusal::NearLine);
         }
         if used.iter().filter_map(|vertex| vertex.clip).any(|[_, _, z, w]| z < 0.0 || z > w) {
-            return Err(Refusal::DepthClip);
+            if !crate::k(61) { return Err(Refusal::DepthClip); }
         }
         let View { x, y, width, height, .. } = self.view;
         let (base, window) = if layout.is_placed() { ([x, y], [0..width, 0..height]) } else { ([0, 0], [x..x.saturating_add(width), y..y.saturating_add(height)]) };
@@ -246,7 +246,9 @@ impl Brush<'_> {
         let (columns, rows) = (point(x, vertex.size, across), point(y, vertex.size, down));
         for row in rows {
             for column in columns.clone() {
-                self.dot(target, [column, row], &Even(vertex.values));
+                let along = |pixel: u16, at: f32| (f32::from(pixel) - at) / vertex.size.drawn + 0.5;
+                let values = if self.pipeline.points.sprite { vertex.values.spread_over([along(column, x), along(row, y)]) } else { vertex.values };
+                self.dot(target, [column, row], &Even(values));
             }
         }
     }
@@ -322,8 +324,11 @@ impl Brush<'_> {
             })
             .collect();
         let Some((hub, rim)) = made.split_first() else { return };
-        for [b, c] in rim.array_windows::<2>() {
-            let piece = [*hub, *b, *c];
+        let _ = (hub, rim);
+        let mut m = made.clone();
+        for s in 0..6 { if crate::k(80 + s) { let n = m.len(); m.rotate_left(s as usize % n); } }
+        let pieces: Vec<[Vertex; 3]> = if crate::k(90) { clip::strip(&m) } else { m[1..].windows(2).map(|w| [m[0], w[0], w[1]]).collect() };
+        for piece in pieces {
             if self.pipeline.cull.keeps(area(&piece)) {
                 self.perspective(target, &piece, flat);
             }
@@ -339,7 +344,7 @@ impl Brush<'_> {
     fn perspective(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<Rgba>) {
         let left = |vertex: &Vertex| vertex.clip.map_or(0.0, |[x, _, _, _]| x);
         let [a, b, c] = *corners;
-        let turned = if left(&b) < left(&a) && left(&b) <= left(&c) {
+        let turned = if crate::k(91) { [a, b, c] } else if crate::k(92) { [b, c, a] } else if crate::k(93) { [c, a, b] } else if left(&b) < left(&a) && left(&b) <= left(&c) {
             [b, c, a]
         } else if left(&c) < left(&a) && left(&c) < left(&b) {
             [c, a, b]
@@ -347,7 +352,7 @@ impl Brush<'_> {
             [a, b, c]
         };
         let snapped = turned.map(|vertex| snap(vertex.place));
-        let places = Places::new(snapped.map(super::cover::places));
+        let places = Places::new(if crate::k(94) { turned.map(|v| v.place) } else { snapped.map(super::cover::places) });
         let weighed = turned.map(|vertex| vertex.values.weighed(vertex.values.rhw()));
         let planes = Values::gathered(weighed.each_ref(), |values| places.zeroed(values));
         self.fill(target, snapped, &Slopes { planes, quad: planes, near: Near::Scaled, flat });

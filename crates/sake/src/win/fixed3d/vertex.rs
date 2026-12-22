@@ -76,6 +76,20 @@ impl Values {
         self
     }
 
+    /// どの段の座標も `place` に替えた一揃い。
+    ///
+    /// # 契約
+    /// - 後: 他の値は変わらず、割る値は 1 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(Self, [f32; _]) -> Self)]
+    pub(super) fn spread_over(mut self, [u, v]: [f32; 2]) -> Self {
+        for (place, value) in self.0.iter_mut().skip(SETS).zip([u, v, 1.0].into_iter().cycle()) {
+            *place = value;
+        }
+        self
+    }
+
     /// 二つの一揃いの、同じ値どうしの `join`。
     ///
     /// # 契約
@@ -308,6 +322,8 @@ pub(in crate::win) struct PointRule {
     pub(in crate::win) range: [f32; 2],
     /// D3DRS_POINTSCALEENABLE なら、D3DRS_POINTSCALE_A・B・C。
     pub(in crate::win) scale: Option<[f32; 3]>,
+    /// 点の四角にテクスチャの全体を張るか (D3DRS_POINTSPRITEENABLE)。
+    pub(in crate::win) sprite: bool,
 }
 
 impl PointRule {
