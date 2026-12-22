@@ -147,6 +147,18 @@ kani = "ddraw_surface_kind"
 domain = "種類の旗の全ての 32 ビットの値からの種類の決め方"
 
 [[check]]
+apis = ["ddraw!IDirectDraw7::EnumDisplayModes", "ddraw!IDirectDraw4::EnumDisplayModes", "ddraw!IDirectDraw2::EnumDisplayModes", "ddraw!IDirectDraw::EnumDisplayModes"]
+clauses = []
+kani = "ddraw_mode_flags"
+domain = "任意の旗で、レートを渡すかと拒む旗"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::GetDisplayMode", "ddraw!IDirectDraw4::GetDisplayMode", "ddraw!IDirectDraw2::GetDisplayMode", "ddraw!IDirectDraw::GetDisplayMode"]
+clauses = []
+kani = "ddraw_mode_words"
+domain = "32 ビットの任意の縦横と周波数の記述の語の位置と、記述の二つの形"
+
+[[check]]
 apis = ["ddraw!IDirectDrawSurface7::Blt"]
 clauses = []
 kani = "ddraw_distances_cover_every_coordinate"
@@ -2019,6 +2031,12 @@ kani = "user_window_proc_target"
 domain = "CallWindowProcA の呼ぶ番地"
 
 [[check]]
+apis = ["user32!ChangeDisplaySettingsA"]
+clauses = []
+kani = "user_display_asked"
+domain = "DEVMODEA の欄と今の画面の任意の値で、設定があるかの答えと拒む形"
+
+[[check]]
 apis = ["user32!ChangeWindowMessageFilter", "user32!DisableProcessWindowsGhosting"]
 clauses = []
 kani = "user_message_filter_outcome"
@@ -2114,6 +2132,18 @@ domain = "任意のメッセージの番号の WM_CTLCOLOR* の既定の色"
 apis = ["user32!DefDlgProcA"]
 clauses = []
 kani = "user_dialog_direct_results"
+
+[[check]]
+apis = ["user32!DefWindowProcA", "user32!GetMenuItemRect"]
+clauses = []
+kani = "user_menu_joins"
+domain = "メニューの書体の合字の組"
+
+[[check]]
+apis = ["user32!DefWindowProcA", "user32!GetMenuItemRect"]
+clauses = []
+kani = "user_menu_mark"
+domain = "メニューの名前の下線の印"
 
 [[check]]
 apis = ["user32!DefWindowProcA"]
@@ -2619,6 +2649,12 @@ domain = "SetWindowPos の枠を変える形"
 [[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
+kani = "user_hidden_move"
+domain = "隠れたポップアップを旗 0 で動かす形と WM_WINDOWPOSCHANGED の旗"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
 kani = "user_hide_case"
 domain = "SetWindowPos の SWP_HIDEWINDOW で隠すウィンドウ"
 
@@ -2697,6 +2733,12 @@ domain = "縦横・文字・字の幅が 0 から 255 のコントロールの�
 apis = ["user32!UpdateWindow"]
 clauses = []
 kani = "user_uncover_local"
+
+[[check]]
+apis = ["user32!WINNLSEnableIME"]
+clauses = []
+kani = "user_ime_switch"
+domain = "送り先のウィンドウと拒む形"
 
 [[check]]
 apis = ["user32!WaitMessage"]

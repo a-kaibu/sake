@@ -11,7 +11,7 @@ mod compat {
     use proptest::prelude::*;
     use sake::compat::{CompatError, NotTarget, Profile, Setting, Workaround};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, Speakers, run};
+    use sake::run::{Options, Speakers};
     use sake_testkit::{AUDIO, AUDIO_EXIT};
     use sha2::{Digest, Sha256};
 
@@ -95,8 +95,8 @@ mod compat {
         assert_eq!(options, Options { speakers: Speakers::None, ..Options::default() });
         let mut applied = FakeHost::new(Behavior::default());
         let mut direct = FakeHost::new(Behavior::default());
-        let first = run(&mut applied, AUDIO, options);
-        let second = run(&mut direct, AUDIO, Options { speakers: Speakers::None, ..Options::default() });
+        let first = applied.run(AUDIO, options);
+        let second = direct.run(AUDIO, Options { speakers: Speakers::None, ..Options::default() });
         assert_eq!(first, second);
         assert_eq!(first.end, sake::end::End::Exited { code: AUDIO_EXIT, exception: None });
         assert_eq!(applied.stdout(), direct.stdout());

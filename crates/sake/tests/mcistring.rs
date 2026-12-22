@@ -7,14 +7,14 @@ mod mcistring {
     use sake::end::{End, Unsupported};
     use sake::win::cases::{Case, WinmmCase};
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
+    use sake::run::Options;
     use sake_testkit::synth::{Arg, Call, Dll, program};
 
     /// `command` を一度送る実行の終わり。
     fn send(command: &str) -> End {
         let call = Call { dll: Dll::Winmm, function: "mciSendStringA", args: vec![Arg::Data(0), Arg::Value(0), Arg::Value(0), Arg::Value(0)] };
         let mut host = FakeHost::new(Behavior::default());
-        run(&mut host, &program(&[call], format!("{command}\0").as_bytes()), Options::default()).end
+        host.run(&program(&[call], format!("{command}\0").as_bytes()), Options::default()).end
     }
 
     /// 開いていない別名は MCIERR_INVALID_DEVICE_NAME (263) を返す。開かずに使える装置の種類の名前 (と全ての
