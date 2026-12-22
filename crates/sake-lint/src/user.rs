@@ -103,8 +103,13 @@ fn sent_by(text: &str, forms: &[&str]) -> Vec<(String, usize)> {
     names
 }
 
+/// 行 `line` の呼び出し `form` のどれかの引数に、送る番号の名前 (WM_X) が無いか。
+fn hides_message(line: &str, form: &str) -> bool {
+    line.split(form).skip(1).any(|rest| !rest.split(')').next().unwrap_or("").contains("WM_"))
+}
+
 /// sake の手続きのままのコントロール (`send_control(`・`Send::control(`) へ送るメッセージは ControlProc が、
-/// sake の手続きのままのダイアログ (`send_dialog(`) へ送るメッセージは DefDlgProcA の既定の処理が扱う。
+/// sake の手続きのままのダイアログ (`send_dialog(`) へ送るメッセージは DefDlgProcA の既定の処理が扱う。番号の名前は引数に直に書く。
 pub fn own_procedures_handle_sent(repo: &Repo, report: &mut Report) {
     let targets: [(&str, &str, &str, &[&str]); 2] = [
         (CONTROL_RS, "control_proc", "ControlProc", &["send_control(", "Send::control(", EITHER]),
@@ -122,6 +127,11 @@ pub fn own_procedures_handle_sent(repo: &Repo, report: &mut Report) {
                     report.add(path, line, format!("sake が送る {name} を {title} が扱わない"));
                 }
             }
+            for (at, line) in text.lines().enumerate() {
+                if !line.trim_start().starts_with("//") && !line.contains("fn ") && forms.iter().any(|form| hides_message(line, form)) {
+                    report.add(path, at.saturating_add(1), format!("送る番号の名前 (WM_X) を引数に直に書いていないので、{title} が扱うかを確かめられない"));
+                }
+            }
         }
     }
 }
@@ -134,6 +144,11 @@ pub(crate) fn unhandled_cancel_mode(repo: &mut Repo) {
 /// 自己試験: 手続きを差し替えていてもよいコントロールへ、ControlProc の扱わない番号を送る。
 pub(crate) fn unhandled_either(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/user32/family.rs", |text| text.replace("send_either(WM_ENABLE, TRUE)", "send_either(WM_UNKNOWN, TRUE)"));
+}
+
+/// 自己試験: 送る番号を閉包の引数で受け取り、名前を同じ行に書かない (体験版 9ecf の EnableWindow の書き方)。
+pub(crate) fn hidden_either(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/user32/family.rs", |text| text.replace("send_either(WM_ENABLE, TRUE)", "send_either(message, TRUE)"));
 }
 
 /// 自己試験: DefDlgProcA の既定の処理が WM_INITDIALOG を扱わなくなる。

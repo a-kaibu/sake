@@ -338,7 +338,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         // 長方形を収める (Windows 実機 guest/movewin.golden: WM_WINDOWPOSCHANGING の中で送る)。
         WM_WINDOWPOSCHANGING => window_pos_changing(ctx, api, handle, lparam),
         WM_NCACTIVATE => nc_activate(ctx, handle, wparam),
-        WM_NCPAINT if ctx.dll().window(hwnd).is_some_and(|window| window.menu.is_some() && window.visible) => nc_paint_menu(ctx, api, handle, wparam),
+        WM_NCPAINT if ctx.dll().window(hwnd).is_some_and(|window| window.visible && super::menu::init::has_row(ctx.dll(), window)) => nc_paint_menu(ctx, api, handle, wparam),
         WM_ACTIVATE if wparam & 0xFFFF != 0 => {
             if ctx.dll().desktop.activation.active() != Some(handle) {
                 return Err(unsupported(api, User32Case::ActivateInactiveWindow));

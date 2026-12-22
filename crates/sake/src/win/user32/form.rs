@@ -20,7 +20,7 @@ use super::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACT
 use super::input::api::OTHER_APP_WINDOW;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::family::WS_CHILD;
-use super::{Hwnd, Point, family, frame};
+use super::{Hwnd, Point, Role, family, frame};
 
 /// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
 const WM_SHOWWINDOW: u32 = 0x0018;
@@ -60,8 +60,8 @@ const fn owned_case(style: u32, pending: bool, others: bool) -> Result<(), User3
 /// 持ち主 `owner` のある、隠れたフォーム `form` を ShowWindow(SW_SHOWNORMAL) で見せる。
 ///
 /// # 契約
-/// - 拒む: メニューのあるフォーム、[`owned_case`] の拒む形、他のアプリが前面か活性のウィンドウがあるとき (Windows で測っていない) なら `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 持ち主が見えるかによらず、上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests qlieform::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows)
+/// - 拒む: [`owned_case`] と [`shown_child`] の拒む形、他のアプリが前面か活性のウィンドウがあるとき (Windows で測っていない) なら `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 後: 持ち主が見えるかによらず、上の順の列 (WS_VISIBLE の子があればフォームの WM_ERASEBKGND の後にその子の WM_NCPAINT と WM_ERASEBKGND、メニューの行があれば WM_WINDOWPOSCHANGED の後に WM_UAHINITMENU) を始めて 0 (前は隠れていた) を返す @test(sake::guests qlieform::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
 ///
@@ -75,23 +75,22 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
     if !ctx.dll().desktop.activation.focused() || ctx.dll().desktop.activation.active().is_some() {
         return Err(unsupported(API, User32Case::ShowFramedForegroundElsewhere));
     }
+    let child = shown_child(ctx.dll(), form).map_err(|case| unsupported(API, case))?;
+    let row = ctx.dll().window(form.0).is_some_and(|window| super::menu::init::has_row(ctx.dll(), window));
     let window = ctx.dll_mut().windows.get_mut(&form).ok_or(state("見せるウィンドウが無い"))?;
     owned_case(window.style, window.size_pending, others).map_err(|case| unsupported(API, case))?;
-    if window.menu.is_some() {
-        return Err(unsupported(API, User32Case::ShowOwnedOtherStyle));
-    }
     window.size_pending = false;
     let client = window.client;
     let (width, height) = client.size();
     let pos = |hwnd, flags| behind(hwnd, OTHER_APP_WINDOW, [0; 4], flags);
     let values = |hwnd, message, wparam, lparam| Step::Send(Send::values(hwnd, message, wparam, lparam));
     let shown = Param::Placed { hwnd: form, after: OTHER_APP_WINDOW, flags: SWP_SHOWN };
-    let steps = vec![
+    let mut steps = vec![
         values(form, WM_SHOWWINDOW, 1, 0),
         pos(form, SWP_SHOW),
         Step::Succeed,
         pos(owner, SWP_OWNER),
-        Step::Effect(Effect::Show(form)),
+        Step::Effect(Effect::ShowFamily(form)),
         pos(form, input::SWP_ZORDER),
         pos(owner, SWP_OWNER),
         Step::Effect(Effect::Activate(form)),
@@ -102,12 +101,42 @@ pub(super) fn show(ctx: &mut Ctx<'_, '_, User>, form: Hwnd, owner: Hwnd) -> Resu
         Step::FocusBeforePaint(form),
         Step::Send(Send { hwnd: form, message: WM_NCPAINT, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::FramePainted(form) }),
         Step::Send(Send { hwnd: form, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(form) }),
-        Step::Send(Send { hwnd: form, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: shown, check: Check::Nothing }),
-        Step::Effect(Effect::Arranged),
-        values(form, WM_SIZE, super::defproc::SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF)),
-        values(form, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top })),
     ];
+    if let Some(child) = child {
+        steps.push(values(child, WM_NCPAINT, 1, 0));
+        steps.push(Step::Send(Send { hwnd: child, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(child) }));
+    }
+    steps.push(Step::Send(Send { hwnd: form, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: shown, check: Check::Nothing }));
+    steps.push(Step::Effect(Effect::Arranged));
+    steps.extend(row.then(|| super::menu::init::init_step(form)));
+    steps.push(values(form, WM_SIZE, super::defproc::SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF)));
+    steps.push(values(form, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top })));
     seq::run(ctx, thread, steps, Done::Value(0))
+}
+
+/// フォーム `form` を見せると一緒に見えるようになる、ゲストのクラスの子。
+///
+/// # 契約
+/// - 拒む: WS_VISIBLE のゲストのクラスの子があって、他にも WS_VISIBLE の子があるか、その子にも子があれば (Windows で描く順を測っていない) その場合
+/// - 後: WS_VISIBLE のゲストのクラスの子があればその子 @test(sake::guests formshow::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Result<Option<Hwnd>, User32Case>)]
+fn shown_child(user: &User, form: Hwnd) -> Result<Option<Hwnd>, User32Case> {
+    let Some(window) = user.windows.get(&form) else { return Ok(None) };
+    let (mut shown, mut guest) = (0_usize, None);
+    for child in &window.children {
+        let Some(state) = user.windows.get(child).filter(|state| state.visible) else { continue };
+        shown = shown.saturating_add(1);
+        if state.role == Role::Guest && guest.is_none() {
+            guest = Some((*child, state.children.is_empty()));
+        }
+    }
+    let Some((child, childless)) = guest else { return Ok(None) };
+    if shown != 1 || !childless {
+        return Err(User32Case::ShowWithShownChild);
+    }
+    Ok(Some(child))
 }
 
 /// 置く先の一つ前の窓が `after` の WM_WINDOWPOSCHANGING (位置と大きさ `rect`、旗 `flags`) を送る段。
