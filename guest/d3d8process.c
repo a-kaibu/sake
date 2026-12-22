@@ -218,13 +218,27 @@ static void fogs(void) {
     render(140, 0);
 }
 
-/* 座標の組の大きさ: 一つ目の組が 1 から 4 語の元と行き先の全ての対と、二つの組の対。 */
+/* 行き先の組が元の組より小さいか。Windows は断らず、行き先の頂点の後ろまで書く。 */
+static int is_short(DWORD from, DWORD into) {
+    static const DWORD counts[4] = {2, 3, 4, 1};
+    DWORD i;
+    for (i = 0; i < 2; i++) {
+        if (counts[(into >> (16 + 2 * i)) & 3] < counts[(from >> (16 + 2 * i)) & 3]) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* 座標の組の大きさ: 一つ目の組が 1 から 4 語の元と行き先の対と、二つの組の対。 */
 static void sets(void) {
     static const DWORD forms[] = {0x30142, 0x142, 0x10142, 0x20142, 0x242, 0x40242, 0x10242, 0xC0242, 0x342};
     DWORD i, k;
     for (i = 0; i < COUNT(forms); i++) {
         for (k = 0; k < COUNT(forms); k++) {
-            turn("set", forms[i], forms[k] + 2, all, 0);
+            if (!is_short(forms[i], forms[k])) {
+                turn("set", forms[i], forms[k] + 2, all, 0);
+            }
         }
     }
 }
