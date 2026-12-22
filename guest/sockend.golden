@@ -1,0 +1,59 @@
+sockend: start
+startup=0x00000000
+handle.close=0x00000001 error=0x000004d2
+handle.closesocket=0x00000000 error=0x00000000
+closed:
+  set=0xffffffff error=0x00002736
+  get=0xffffffff error=0x00002736
+  value=0xcccccccc
+  length=0x00000004
+  ioctl=0xffffffff error=0x00002736
+event.closesocket=0xffffffff error=0x00002736
+event:
+  set=0xffffffff error=0x00002736
+  get=0xffffffff error=0x00002736
+  value=0xcccccccc
+  length=0x00000004
+  ioctl=0xffffffff error=0x00002736
+event.set=0x00000001 error=0x000004d2
+zero.closesocket=0xffffffff error=0x00002736
+zero:
+  set=0xffffffff error=0x00002736
+  get=0xffffffff error=0x00002736
+  value=0xcccccccc
+  length=0x00000004
+  ioctl=0xffffffff error=0x00002736
+low_bits.closesocket=0x00000000 error=0x00000000
+low_bits.after=0x00000000 error=0x00000000
+nodelay.set_256=0x00000000 error=0x00000000
+nodelay.get=0x00000000 error=0x00000000
+  value=0xcccccc00
+nodelay.set_zero=0x00000000 error=0x00000000
+nodelay.get_one=0x00000000 error=0x00000000
+  value=0xcccccc00
+  length=0x00000001
+nodelay.set_short=0x00000000 error=0x00000000
+nodelay.set_none=0xffffffff error=0x0000271e
+nodelay.set_null=0xffffffff error=0x0000271e
+nodelay.get_none=0xffffffff error=0x0000271e
+  length=0x00000000
+type.get_short=0xffffffff error=0x0000271e
+  length=0x00000003
+type.get_long=0x00000000 error=0x00000000
+  length=0x00000004
+values.close=0x00000000 error=0x00000000
+udp:
+  set=0xffffffff error=0x00002726
+  get=0xffffffff error=0x00002726
+  value=0xcccccccc
+  length=0x00000000
+  ioctl=0x00000000 error=0x00000000
+udp.type=0x00000000 error=0x00000000
+  value=0x00000002
+open.cleanup=0x00000000 error=0x00000000
+open.closesocket_stopped=0xffffffff error=0x0000276d
+open.restart=0x00000000 error=0x00000000
+open.closesocket_again=0xffffffff error=0x00002736
+open.handle=0x00000001 error=0x000004d2
+cleanup=0x00000000
+sockend: end

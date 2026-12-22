@@ -59,7 +59,7 @@ use crate::win::gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
 pub static APIS: [Api; 3] = [
-    api!(User32, "DialogBoxParamA", dialog_box_param_a, crate::win::api::FirstUse::BOTH),
+    api!(User32, "DialogBoxParamA", dialog_box_param_a, crate::win::api::FirstUse::BOTH, loads Unmeasured),
     api!(User32, "EndDialog", end_dialog, crate::win::api::FirstUse::BOTH),
     api!(User32, "DefDlgProcA", def_dlg_proc_a, crate::win::api::FirstUse::BOTH),
 ];
@@ -316,8 +316,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         children: Vec::new(),
         role: shape.role,
     };
-    ctx.dll_mut().windows.insert(hwnd, window);
-    ctx.dll_mut().fronted(hwnd, super::stacking::Lift::Created);
+    super::stacking::enter(ctx, hwnd, window);
     if let Family::Child { parent, .. } = shape.family {
         ctx.dll_mut().windows.get_mut(&parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
     }

@@ -1,7 +1,7 @@
 //! Arm64 の統括を、参照実行器 (sake-arm64) の `run` と照合する。
 
 use sake_arm64::exec::{Exit, fetch_decode, run};
-use sake_arm64::{Cpu, Gpr, Index, Size};
+use sake_arm64::{Cpu, Gpr, Index, Size, Vreg};
 use sake_harness::Rng;
 use sake_harness::arm64::word;
 use sake_harness::wide::{CODE, DATA, Guest};
@@ -98,6 +98,22 @@ fn arm64_blocks_chain_without_returning_to_the_host() {
     assert_eq!((ran.steps, matches!(ran.exit, Exit::Trap(_))), (6000, true));
     let stats = pair.jit.stats();
     assert!(stats.calls < 20 && stats.links == 3 && pair.actual.slow < 20, "{stats:?} {}", pair.actual.slow);
+}
+
+/// 誤差の無い和のループは、不正確の印が立つ前も翻訳したコードの中で終わり、割り算が印を立てた後のループも、印の仮定を替えて続く。
+#[test]
+fn arm64_floats_stay_translated_before_and_after_the_first_rounding() {
+    // 0: fadd d0,d0,d1; subs x1,x1,#1; b.ne 0    3: fdiv d2,d2,d3; subs x4,x4,#1; b.ne 3; udf
+    let mut pair = program(&[0x1E61_2800, 0xF100_0421, 0x54FF_FFC1, 0x1E63_1842, 0xF100_0484, 0x54FF_FFC1, 0], 0);
+    pair.cpu.set(x(1), Size::X, 1000);
+    pair.cpu.set(x(4), Size::X, 500);
+    for (reg, value) in [(1, 0.5f64), (2, 1.0), (3, 3.0)] {
+        pair.cpu.set_vector(Vreg::new(reg), u128::from(value.to_bits()));
+    }
+    let ran = pair.run("小数", None, 100_000);
+    assert_eq!((ran.steps, pair.cpu.vector(Vreg::new(0))), (4500, u128::from(500f64.to_bits())));
+    let stats = pair.jit.stats();
+    assert!(stats.interpreted < 10 && stats.calls < 20, "{stats:?}");
 }
 
 /// 書いた命令は、同じ番地からも別名からも、翻訳した後のブロックに現れる。

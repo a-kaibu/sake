@@ -1,8 +1,10 @@
 """scripts/ci/affected.py の自己試験。小さなリポジトリを作って変え、関わる検査を選び落とさないことを確かめる。"""
 
 from pathlib import Path
+import re
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 
 import affected
@@ -232,13 +234,19 @@ class Tests(Case):
     def test_the_arguments_name_each_selected_test(self):
         out = self.root / "chosen"
         affected.write_tests(self.change({MENU: SOURCE + "/// ```\n"}), {DRAWS, PICKS}, out)
-        read = {name: (out / name).read_text(encoding="utf-8").splitlines() for name in ("tests.txt", "packages", "filters", "documented")}
-        self.assertEqual(read, {"tests.txt": [DRAWS, PICKS], "packages": ["--lib", "--package=sake", "--package=sake-mpeg1", "--test=menu"], "documented": ["--package=sake"], "filters": [
-            "--filterset=binary_id(=sake) and (test(=win::menu::tests::draws))", "--filterset=binary_id(=sake::menu) and (test(=menu::picks))"]})
-        affected.write_tests(affected.Change("HEAD", self.root), {"sake-cli::bin/sake linux::input::tests::waits"}, out)
-        self.assertEqual((out / "packages").read_text(encoding="utf-8"), "--bin=sake\n--package=sake-cli\n--package=sake-mpeg1\n")
+        read = lambda: {path.name: path.read_text(encoding="utf-8").splitlines() for path in out.iterdir()}
+        shared = ["--features=sake-unit/linked", "--package=sake-mpeg1", "--package=sake-unit"]
+        # sake の単体試験は sake-unit が走らせ、sake の `--lib` は作らない。
+        self.assertEqual(read(), {"tests.txt": [DRAWS, PICKS], "documented": ["--package=sake", "--features=sake/unit"], "lib.packages": [], "lib.filters": [],
+                                  "test.packages": sorted([*shared, "--package=sake", "--test=menu", "--test=unit"]), "test.filters": [
+            "--filterset=binary_id(=sake-unit::unit) and (test(=win::menu::tests::draws))", "--filterset=binary_id(=sake::menu) and (test(=menu::picks))"]})
+        affected.write_tests(affected.Change("HEAD", self.root), {"sake-cli::bin/sake linux::input::tests::waits", "sake-cpu alu::tests::adds"}, out)
+        self.assertEqual(read()["test.packages"], sorted([*shared, "--bin=sake", "--package=sake-cli"]))
+        self.assertEqual(read()["lib.packages"], sorted([*shared, "--lib", "--package=sake-cpu"]))
+        self.assertEqual(read()["lib.filters"], ["--filterset=binary_id(=sake-cpu) and (test(=alu::tests::adds))"])
         affected.write_tests(affected.Change("HEAD", self.root), None, out)
-        self.assertEqual((out / "packages").read_text(encoding="utf-8") + (out / "filters").read_text(encoding="utf-8"), "--exclude=sake-lint\n--workspace\n")
+        self.assertEqual({name: lines for name, lines in read().items() if "." in name and name != "tests.txt"},
+                         {"lib.packages": [], "lib.filters": [], "test.packages": ["--exclude=sake-lint", "--workspace"], "test.filters": []})
         self.assertEqual((out / "tests.txt").read_text(encoding="utf-8"), "".join(sorted(TESTS.splitlines(True))))
 
 
@@ -290,19 +298,73 @@ class Others(Case):
         self.assertEqual(flags, [f"-Finclude=glob:{MENU}", "-Finclude-trusted=glob:crates/sake/src/lib.rs", "-Finclude-trusted=glob:crates/sake/tests/**",
                                  "-Finclude-trusted=glob:crates/sake-bench/**", "-Finclude-trusted=glob:crates/sake-cpu/**", "-Finclude-trusted=glob:crates/sake-guestmem/**"])
 
-    def test_flux_checks_the_generated_tables_only_when_their_generator_changed(self):
-        for source, checked in ((MENU, False), ("crates/sake/build.rs", True), ("crates/sake/build/fold.rs", True), ("crates/sake/src/build.rs", False)):
-            with self.subTest(source):
-                change = self.change({source: "x"})
+    def test_flux_checks_only_the_tables_whose_generator_changed(self):
+        script, fold, emit = "crates/sake/build.rs", "crates/sake/build/fold.rs", "crates/sake/build/emit.rs"
+        source = """#[path = "build/fold.rs"]
+mod fold;
+
+fn emit(out: &Path, name: &str) {
+    write(out.join(name));
+}
+
+fn sorted(out: &Path) {
+    let table = sort();
+    write(out.join("sort_table.rs"), &table);
+    write(out.join("rank_table.rs"), rank());
+}
+
+fn main() {
+    let table = fold::generate();
+    write(out.join("fold_table.rs"), &table);
+    emit(&out, "menu_table.rs");
+    sorted(&out);
+    files.push("build.rs");
+}
+"""
+        before = {script: source, fold: "use crate::emit::Lines;\n", emit: "x\n", "crates/sake-cpu/build.rs": 'fn main() {\n    write(out.join("list.rs"));\n}\n', MENU: SOURCE}
+        self.commit(before)
+        for files, tables in (
+                ({MENU: "x"}, set()), ({"crates/sake/src/build.rs": "x"}, set()),
+                ({fold: "y\n"}, {"fold_table.rs"}), ({"crates/sake/build/fold/wide.rs": "y\n"}, {"fold_table.rs"}),
+                # fold が使うモジュール。
+                ({emit: "y\n"}, {"fold_table.rs"}),
+                ({script: source.replace("sort()", "sort(1)")}, {"sort_table.rs"}), ({script: source.replace("rank()", "rank(1)")}, {"rank_table.rs"}),
+                ({script: source.replace("fold::generate()", "fold::generate(1)")}, {"fold_table.rs"}),
+                ({script: source.replace("sorted(&out)", "sorted(&out, 1)")}, {"sort_table.rs", "rank_table.rs"}),
+                # 全ての表の書き方を持つ関数は、呼ぶ行の表。
+                ({script: source.replace("out.join(name)", "out.join(&name)")}, {"menu_table.rs"}),
+                ({script: source.replace("mod fold;", "pub mod fold;")}, set()),
+                ({"crates/sake-cpu/build.rs": 'fn main() {\n    write(out.join("list.rs"), 1);\n}\n'}, {"list.rs"})):
+            with self.subTest(files):
+                change = self.change(files)
+                self.assertEqual(affected.generated(change), tables)
                 flags = affected.flux_flags(change, affected.flux_files(change))
-                self.assertEqual("-Finclude=glob:target/**" in flags, checked)
-                self.assertNotIn("-Finclude-trusted=glob:target/**", flags)
+                self.assertEqual({flag for flag in flags if "target/" in flag}, {f"-Finclude=glob:target/**/{name}" for name in tables})
+            self.commit({path: before.get(path) for path in files})
+
+    def test_flux_always_gets_a_set_of_sources(self):
+        # -Finclude が一つも無いと、Flux は全てを検査する。
+        change = self.change({"README.md": "x"})
+        self.assertEqual([flag for flag in affected.flux_flags(change, affected.flux_files(change)) if flag.startswith("-Finclude=")], ["-Finclude=glob:target/none"])
+
+    def test_every_generated_table_of_the_repository_has_a_generator(self):
+        root = affected.ROOT
+        script = "crates/sake/build.rs"
+        used = {name for path in (root / "crates/sake/src").glob("**/*.rs") for name in re.findall(r'"OUT_DIR"\), "/(\w+\.rs)"', path.read_text(encoding="utf-8"))}
+        change = SimpleNamespace(root=root, files=[script], hunks={script: [(0, 0, 1, len((root / script).read_text(encoding="utf-8").splitlines()))]}, new=lambda path: (root / path).read_text(encoding="utf-8"))
+        self.assertEqual(affected.generated(change), used)
+        modules = {path.relative_to(root).as_posix() for path in (root / "crates/sake/build").glob("*.rs")}
+        for path in modules:
+            with self.subTest(path):
+                self.assertTrue(affected.generated(SimpleNamespace(root=root, files=[path], hunks={}, new=change.new)))
 
     def test_every_job_has_an_answer(self):
         names = set(affected.jobs(None, None, None))
-        for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux"}),
-                              ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "kani", "flux"}),
+        for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux", "wasm"}),
+                              ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "kani", "flux", "wasm"}),
+                              ({"crates/sake-new/build.rs": "x"}, {"flux", "wasm"}), ({"crates/sake-lint/src/new.rs": "x"}, set()), ({"crates/sake/tests/menu.rs": "x"}, {"test"}), ({"rust-toolchain.toml": "x"}, {"test", "windows", "oracle", "kani", "flux", "wasm"}),
                               ({"docs/trial-bench/a.tsv": "x", "docs/api-evidence.toml": "y"}, set()), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross", "stages"}), ({"docs/trial-scenes/a/plan.txt": "x"}, {"trials", "stages"}), ({"docs/trial-stages.tsv": "x"}, {"trials", "stages"}), ({"docs/bench.json": "x"}, {"bench"}),
+                              ({"crates/sake-linux/tests/arm64.rs": "x"}, {"arm64"}), ({"guest/linux/cat.c": "x"}, {"arm64"}),
                               ({"guest/alpha.c": "x"}, {"test", "windows"})):
             with self.subTest(files):
                 change = self.change(files)

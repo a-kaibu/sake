@@ -71,7 +71,7 @@ pub struct Enumeration {
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Enumeration, u32) -> Reply)]
 fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, mut enumeration: Enumeration, answer: u32) -> Reply {
     while let Some(hwnd) = enumeration.rest.pop() {
-        if !ctx.dll().windows.contains_key(&hwnd) {
+        if !ctx.dll().windows.contains_key(&hwnd) && ctx.dll().ime_windows.owner(hwnd.0).is_none() {
             continue;
         }
         let args = vec![Arg::Value(hwnd.0), Arg::Value(enumeration.data)];
@@ -159,7 +159,7 @@ fn enum_windows(ctx: &mut Ctx<'_, '_, User>, asked: (u32, u32)) -> Result<Reply,
 /// Windows 実機 (guest/enumthread.golden) で測った規則:
 /// - スレッドの最上位のウィンドウ (隠れたもの、持ち主のあるものも) を重なりの順 ([`super::stacking`]) に渡し、既定の IME のウィンドウを終わりに渡す。
 /// - 始めの並びのうち、呼び返しが壊したものは飛ばす。呼び返しが 0 を返せばそこで止めて 0、他は最後の呼び返しの答えのまま。
-/// - ウィンドウの無いスレッドは呼ばずに TRUE。無い番号と終わったスレッドと、メッセージの列をまだ持たないスレッドは
+/// - ウィンドウの無いスレッドは呼ばずに TRUE。無い番号と終わったスレッドと、ウィンドウもメッセージの列も持たないスレッドは
 ///   ERROR_INVALID_PARAMETER を立てて TRUE。他は最後のエラーを変えない。
 ///
 /// # 契約
@@ -175,7 +175,7 @@ fn enum_thread_windows(ctx: &mut Ctx<'_, '_, User>, (id, proc_addr, data): (u32,
     if id == 0 {
         return Err(unsupported(API, User32Case::EnumThreadZero));
     }
-    let Some(thread) = ctx.thread_numbered(id).filter(|thread| *thread == ctx.thread() || ctx.dll().queues.contains(thread)) else {
+    let Some(thread) = ctx.thread_numbered(id).filter(|thread| *thread == ctx.thread() || ctx.dll().queues.contains(thread) || ctx.dll().windows.values().any(|window| window.thread == *thread)) else {
         return ctx.fail(WinError::INVALID_PARAMETER, TRUE);
     };
     let user = ctx.dll();

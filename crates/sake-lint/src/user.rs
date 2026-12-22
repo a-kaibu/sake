@@ -201,12 +201,12 @@ pub(crate) const PE_RS: &str = "crates/sake/src/pe.rs";
 /// イメージの配置。
 pub(crate) const LOAD_RS: &str = "crates/sake/src/load.rs";
 
-/// `path` の `pub struct NAME {` の derive に Clone があれば報告する。
+/// `path` の `pub struct NAME` (型の引数を持つものも) の derive に Clone があれば報告する。
 fn no_clone(repo: &Repo, report: &mut Report, path: &str, name: &str, why: &str) {
     let text = repo.text(path);
     let lines: Vec<&str> = text.lines().collect();
-    let head = format!("pub struct {name} {{");
-    match lines.iter().position(|line| line.starts_with(&head)) {
+    let heads = [format!("pub struct {name} {{"), format!("pub struct {name}<")];
+    match lines.iter().position(|line| heads.iter().any(|head| line.starts_with(head))) {
         None => report.add(path, 1, format!("pub struct {name} が無い")),
         Some(at) => {
             let mut attributes = lines.get(..at).unwrap_or(&[]).iter().rev().take_while(|line| line.starts_with("#[") || line.starts_with("///"));
@@ -293,5 +293,5 @@ fn live_window_dcs(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: GetDC がその時の長方形を写す。
 fn snapshot_dc(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/paint.rs", |text| text.replacen("kept_dc(ctx, Hwnd(hwnd), None)?", "kept_dc(ctx, Hwnd(hwnd), Some(Region::rect(bounds)))?", 1));
+    repo.edit("crates/sake/src/win/user32/paint.rs", |text| text.replacen("kept_dc(ctx, API, Hwnd(hwnd), None)?", "kept_dc(ctx, API, Hwnd(hwnd), Some(Region::rect(bounds)))?", 1));
 }

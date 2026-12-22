@@ -36,7 +36,8 @@ impl FrameKey {
     /// - 後: 画面の位置・大きさ・時刻と、画素のバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
     #[must_use]
     pub fn of(frame: &Frame) -> FrameKey {
-        FrameKey { window: frame.window, left: frame.left, top: frame.top, width: frame.width, height: frame.height, at: frame.at, len: len(&frame.pixels), pixels: digest(&frame.pixels) }
+        let pixels = frame.shown.pixels();
+        FrameKey { window: frame.window, left: frame.left, top: frame.top, width: frame.width, height: frame.height, at: frame.at, len: len(&pixels), pixels: digest(&pixels) }
     }
 }
 
@@ -79,13 +80,20 @@ pub enum SoundKey {
         /// 流れ。
         stream: SoundStream,
     },
+    /// 音の大きさを変えた。
+    Volume {
+        /// 左の大きさ。
+        left: u16,
+        /// 右の大きさ。
+        right: u16,
+    },
 }
 
 impl SoundKey {
     /// `sound` の記録の形。
     ///
     /// # 契約
-    /// - 後: 開く・閉じるはそのまま、鳴らした音は流れ・時刻と PCM のバイト数と SHA-256、音楽は流れ・時刻・始める所とファイルのバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
+    /// - 後: 開く・閉じる・大きさはそのまま、鳴らした音は流れ・時刻と PCM のバイト数と SHA-256、音楽は流れ・時刻・始める所とファイルのバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
     #[must_use]
     pub fn of(sound: &Sound) -> SoundKey {
         match sound {
@@ -93,6 +101,7 @@ impl SoundKey {
             Sound::Play { stream, at, bytes } => SoundKey::Play { stream: *stream, at: *at, len: len(bytes), pcm: digest(bytes) },
             Sound::Music { stream, at, from, file } => SoundKey::Music { stream: *stream, at: *at, from: *from, len: len(file), file: digest(file) },
             Sound::Close { stream } => SoundKey::Close { stream: *stream },
+            Sound::Volume { left, right } => SoundKey::Volume { left: *left, right: *right },
         }
     }
 }

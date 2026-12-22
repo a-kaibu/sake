@@ -118,6 +118,7 @@ impl User {
             messages: BTreeMap::new(),
             clipboard: super::clipboard::board::Board::default(),
             windows: BTreeMap::new(),
+            raw_inputs: BTreeMap::new(),
             queues: super::Queues::default(),
             msgwaits: BTreeMap::new(),
             sending: BTreeMap::new(),
@@ -129,9 +130,11 @@ impl User {
             sequences: BTreeMap::new(),
             dcs: super::paint::Dcs::default(),
             placing: BTreeMap::new(),
+            style_hidden: super::place::style::StyleHidden::default(),
             exposed: BTreeMap::new(),
             derived: BTreeMap::new(),
             cursors: super::cursor::Cursors::default(),
+            touches: BTreeMap::new(),
             accels: super::accel::Accels::default(),
             menus: super::menu::Menus::default(),
             enumerations: BTreeMap::new(),
@@ -145,6 +148,7 @@ impl User {
             next_thread_timer: 0,
             next_order: 0,
             access: super::accesskeys::AccessKeys::default(),
+            station: super::station::Handed::default(),
         }
     }
 }

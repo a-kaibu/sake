@@ -14,6 +14,8 @@
 mod proofs;
 
 use super::{Family, Hwnd, User, Window};
+use crate::win::companions::Deed;
+use crate::win::ctx::Ctx;
 
 /// ウィンドウの重なりの立場。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,12 +134,13 @@ impl User {
     /// ウィンドウ `hwnd` を組ごと重なりの先頭へ動かす。
     ///
     /// # 契約
-    /// - 後: [`User::fronted`] の [`Lift::Group`] @test(sake::guests enumthread::the_default_host_matches_windows)
+    /// - 後: [`User::fronted`] の [`Lift::Group`] で、動かしたことを覚える @test(sake::guests enumthread::the_default_host_matches_windows)
     /// - 変える: self.desktop
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut User, Hwnd))]
     pub(in crate::win::user32) fn raise(&mut self, hwnd: Hwnd) {
+        self.desktop.lifted.insert(hwnd);
         self.fronted(hwnd, Lift::Group);
     }
 
@@ -189,6 +192,20 @@ impl User {
     #[flux_rs::spec(fn(&mut User, Hwnd))]
     pub(in crate::win::user32) fn activate_hidden(&mut self, hwnd: Hwnd) {
         self.desktop.activation.activate_behind(hwnd);
-        self.raise(hwnd);
+        self.fronted(hwnd, Lift::Group);
     }
+}
+
+/// 作ったウィンドウ `window` を表の `hwnd` に入れ、重なりの先頭へ動かす。
+///
+/// # 契約
+/// - 後: 表に入り、[`Deed::Window`] をしたことになり、重なりの先頭は [`User::fronted`] の通り @test(sake::guests reframeshown::the_default_host_matches_windows) @test(sake::guests procmods::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表に入れるだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Window))]
+pub(in crate::win::user32) fn enter(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, window: Window) {
+    ctx.dll_mut().windows.insert(hwnd, window);
+    ctx.parts().1.deeds.mark(Deed::Window);
+    ctx.dll_mut().fronted(hwnd, Lift::Created);
 }
