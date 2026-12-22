@@ -8,6 +8,7 @@ mod palette;
 pub(super) mod part;
 pub(super) mod pixel;
 pub(super) mod sheet;
+pub(super) mod section;
 mod turn;
 
 use crate::end::End;
@@ -60,6 +61,20 @@ pub(in crate::win) struct Image {
 /// - 失敗: 何も変えない
 pub(super) fn share_image(ctx: &mut Ctx<'_, '_, Gdiplus>, image: Image) -> Result<(), End> {
     sheet::share_sheet(ctx, image.sheet)
+}
+
+/// ポインタ `handle` の絵に描けるか。
+///
+/// # 契約
+/// - 拒む: [`sheet::held_sheet`] の拒むもの
+/// - 後: NULL なら InvalidParameter、他は [`PixelFormat::paints`] @test(sake::guests gdipgfx::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ポインタはゲストの値でどの値でも
+#[flux_rs::spec(fn(&Ctx<Gdiplus>, &str, u32) -> Result<Result<bool, Status>, End>)]
+pub(super) fn paintable(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str, handle: u32) -> Result<Result<bool, Status>, End> {
+    Ok(sheet::held_sheet(ctx, api, handle)?.map(|sheet| sheet.plane.format.paints()))
 }
 
 /// `image` を捨てる。

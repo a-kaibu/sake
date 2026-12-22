@@ -507,10 +507,14 @@ jobs:
         shell: pwsh
         timeout-minutes: 5
         run: scripts/ci/system-fonts.ps1
-      - name: D3DX 9 の 35 版 (d3dx9_35.dll、日本語版 Windows 808 と同じもの。guest/asmps10.golden のため)
+      - name: D3DX 9 の 35 版 (d3dx9_35.dll、日本語版 Windows 808 と同じもの。guest/asmps10・loaddx35・exportsd3dx のため)
         shell: pwsh
         timeout-minutes: 5
         run: scripts/ci/redist.ps1 -Name d3dx9_35.dll -Want 2198022938156B790E9CFB0F7997494B66A11A1AD49B395BE58251D635B66B26 -Cab Aug2007_d3dx9_35_x86.cab -CabSum 4914D2B5C3251B00C0CC236F51AFE469728D92B50C953C66D213F079AC928EAC
+      - name: D3DX 9 の 43 版 (d3dx9_43.dll、日本語版 Windows 808 と同じもの。guest/loaddx43・exportsdx43 のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/redist.ps1 -Name d3dx9_43.dll -Want 0B28546BE22C71834501F7D7185EDE5D79742457331C7EE09EFC14490DD64F5F -Cab Jun2010_d3dx9_43_x86.cab -CabSum 457C5CE48EAA0FE551B46DFFC1E4DCA985D261686D8D4E6BCED533EE1F682FCE
       - name: XInput の 1.3 版 (xinput1_3.dll、guest/xinput.golden のため)
         shell: pwsh
         timeout-minutes: 5
