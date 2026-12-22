@@ -1,3 +1,0 @@
-d3d7halcopy kernel32 user32 ddraw
-d3d7twice kernel32 user32 ddraw
-exportsdi kernel32
