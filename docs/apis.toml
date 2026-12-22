@@ -13666,8 +13666,15 @@ verified = ["srwlock.golden: srw.held.exclusive.blocked, srw.queued.shared.block
 
 [[api]]
 module = "sake"
+name = "ParkMatching"
+contract = "sake の kernelbase.dll (guest/crt/kernelbase.c) の WaitOnAddress だけが呼ぶ。address からの size バイト (1・2・4・8) が compare と同じなら、呼んだスレッドを address の列の終わりに加えて TRUE。違えば FALSE。メモリは変えない。触れられなければアクセス違反 (8 バイトは、読めても書けなければ書くアクセス違反)。"
+unsupported = []
+verified = ["waitaddr.golden: four:, eight:, changed.asleep, changed.woken, fixed.size8, fault.address, fault.compare"]
+
+[[api]]
+module = "sake"
 name = "ParkWait"
-contract = "ParkEnter で列に加わったスレッドが、起こされるまで待って TRUE。milliseconds (INFINITE なら無し) で時間切れなら列から外れ、列が空になれば address の mark のビットを 0 にして FALSE。列に加わってから待つまでの間に起こされていれば、待たずに TRUE。"
+contract = "ParkEnter か ParkMatching で列に加わったスレッドが、起こされるまで待って TRUE。milliseconds (INFINITE なら無し) で時間切れなら列から外れ、列が空になれば address の mark のビットを 0 にして FALSE。列に加わってから待つまでの間に起こされていれば、待たずに TRUE。"
 unsupported = []
 verified = ["srwlock.golden: cv.cs.timeout0, cv.cs.timeout30, cv.srw.timeout30, srw.held.exclusive, cv.a, cv.wake.first"]
 

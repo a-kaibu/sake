@@ -2489,6 +2489,8 @@ sake::guests vprotimg::any_working_host_matches_windows
 sake::guests vprotimg::the_default_host_matches_windows
 sake::guests vquery::any_working_host_matches_windows
 sake::guests vquery::the_default_host_matches_windows
+sake::guests waitaddr::any_working_host_matches_windows
+sake::guests waitaddr::the_default_host_matches_windows
 sake::guests waitmany::any_working_host_matches_windows
 sake::guests waitmany::the_default_host_matches_windows
 sake::guests waitmsg::any_working_host_matches_windows
