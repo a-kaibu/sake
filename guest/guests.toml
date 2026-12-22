@@ -3442,3 +3442,52 @@ about = "触れない番地を渡した advapi32 の関数の縦断シナリオ�
 golden = true
 safeseh = false
 codepage = 1252
+
+[[guest]]
+name = "procthr"
+about = "プロセスとスレッドの番号・優先度・時間・誤りの扱いの縦断シナリオのゲスト (`guest/procthr.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "searchpath"
+about = "長い名前・短い名前と名前を探す縦断シナリオのゲスト (`guest/searchpath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "datefmt"
+about = "日付と時刻を文字にする縦断シナリオのゲスト (`guest/datefmt.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "eradate"
+about = "日付と時刻の書式の暦・印・省き方の縦断シナリオのゲスト (`guest/eradate.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "zones"
+about = "時差の決まりを渡した時刻の変換の縦断シナリオのゲスト (`guest/zones.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "localeids"
+about = "地域の番号と名前・番号の比べ方・8.3 の名前の縦断シナリオのゲスト (`guest/localeids.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "othermem"
+about = "プロセスのハンドルを渡すメモリの関数の縦断シナリオのゲスト (`guest/othermem.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rawptrk"
+about = "触れない番地を渡した kernel32 の関数の縦断シナリオのゲスト (`guest/rawptrk.c`)。"
+golden = true
+safeseh = false
+codepage = 1252

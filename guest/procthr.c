@@ -1,0 +1,435 @@
+/*
+ * プロセスとスレッドの番号・優先度・時間・誤りの扱いの縦断シナリオ (kernel32 の GetProcessId・GetThreadId・GetPriorityClass・
+ * SetPriorityClass・Get/SetProcessPriorityBoost・Get/SetThreadPriorityBoost・GetErrorMode・Get/SetThreadErrorMode・
+ * GetHandleInformation・SetHandleInformation・GetProcessTimes・GetThreadTimes・GetSystemTimes・OpenThread・SwitchToThread・
+ * SetThreadStackGuarantee・GetCurrentThreadStackLimits・SetThreadExecutionState)。
+ *
+ * - 番号: 擬似ハンドル・本物のハンドル・種類の違うハンドル・閉じたハンドル・NULL。
+ * - 優先度の種類: 0x20・0x40・0x80・0x100・0x4000・0x8000・0・重ねたもの・背景の始まりと終わり、直した後の GetThreadPriority。
+ * - 誤りの扱い: プロセスの分とスレッドの分、受け付ける旗の全てのビット。
+ * - ハンドルの印: 継承と閉じるのを防ぐ印、マスクの外のビット、防いだハンドルの CloseHandle。
+ *
+ * 番号そのものと時間の値は実行ごとに違うので、関係だけを書く。各呼び出しの前に最後のエラーを 1234 にする。
+ */
+#include "out.h"
+
+typedef struct {
+    DWORD low;
+    DWORD high;
+} TIMES;
+
+IMPORT DWORD WINAPI GetProcessId(HANDLE process);
+IMPORT DWORD WINAPI GetThreadId(HANDLE thread);
+IMPORT HANDLE WINAPI GetCurrentProcess(void);
+IMPORT HANDLE WINAPI GetCurrentThread(void);
+IMPORT HANDLE WINAPI OpenThread(DWORD access, BOOL inherit, DWORD id);
+IMPORT HANDLE WINAPI OpenProcess(DWORD access, BOOL inherit, DWORD id);
+IMPORT DWORD WINAPI GetPriorityClass(HANDLE process);
+IMPORT BOOL WINAPI SetPriorityClass(HANDLE process, DWORD kind);
+IMPORT int WINAPI GetThreadPriority(HANDLE thread);
+IMPORT BOOL WINAPI SetThreadPriority(HANDLE thread, int priority);
+IMPORT DWORD WINAPI SetThreadAffinityMask(HANDLE thread, DWORD mask);
+IMPORT BOOL WINAPI GetExitCodeThread(HANDLE thread, DWORD *code);
+IMPORT BOOL WINAPI GetProcessPriorityBoost(HANDLE process, BOOL *disabled);
+IMPORT BOOL WINAPI SetProcessPriorityBoost(HANDLE process, BOOL disabled);
+IMPORT BOOL WINAPI GetThreadPriorityBoost(HANDLE thread, BOOL *disabled);
+IMPORT BOOL WINAPI SetThreadPriorityBoost(HANDLE thread, BOOL disabled);
+IMPORT DWORD WINAPI SetErrorMode(DWORD mode);
+IMPORT DWORD WINAPI GetErrorMode(void);
+IMPORT DWORD WINAPI GetThreadErrorMode(void);
+IMPORT BOOL WINAPI SetThreadErrorMode(DWORD mode, DWORD *old);
+IMPORT BOOL WINAPI GetHandleInformation(HANDLE handle, DWORD *flags);
+IMPORT BOOL WINAPI SetHandleInformation(HANDLE handle, DWORD mask, DWORD flags);
+IMPORT BOOL WINAPI GetProcessTimes(HANDLE process, TIMES *created, TIMES *exited, TIMES *kernel, TIMES *user);
+IMPORT BOOL WINAPI GetThreadTimes(HANDLE thread, TIMES *created, TIMES *exited, TIMES *kernel, TIMES *user);
+IMPORT BOOL WINAPI GetSystemTimes(TIMES *idle, TIMES *kernel, TIMES *user);
+IMPORT BOOL WINAPI SetThreadStackGuarantee(DWORD *bytes);
+IMPORT void WINAPI GetCurrentThreadStackLimits(DWORD *low, DWORD *high);
+IMPORT DWORD WINAPI SetThreadExecutionState(DWORD flags);
+IMPORT BOOL WINAPI SwitchToThread(void);
+IMPORT DWORD WINAPI GetCurrentProcessId(void);
+IMPORT DWORD WINAPI GetCurrentThreadId(void);
+IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL signaled, LPCSTR name);
+
+#define MARK 1234u
+#define UNSET 0xCDCDCDCDu
+
+static void put_value(const char *name, DWORD value) {
+    put(name);
+    put("=");
+    put_hex(value);
+}
+
+static void answer(const char *label, DWORD result) {
+    DWORD error = GetLastError();
+    put_value(label, result);
+    put_value(" error", error);
+}
+
+static void newline(void) {
+    put("\r\n");
+}
+
+static HANDLE event;
+static HANDLE closed;
+
+/* 番号を、自分のプロセス・自分のスレッド・他の値のどれかで書く。 */
+static void show_id(const char *label, DWORD id) {
+    DWORD error = GetLastError();
+    put(label);
+    put("=");
+    put(id == 0 ? "0" : id == GetCurrentProcessId() ? "process" : id == GetCurrentThreadId() ? "thread" : "other");
+    put_value(" error", error);
+}
+
+static void ids(void) {
+    static const DWORD ACCESS[] = {0x400, 0x1000, 0x200, 0x40, 0x20, 0x800, 0x100000, 0x1F0FFF};
+    TIMES spans[4];
+    BOOL flag;
+    DWORD code;
+    HANDLE thread = OpenThread(0x40, FALSE, GetCurrentThreadId());
+    HANDLE process = OpenProcess(0x400, FALSE, GetCurrentProcessId());
+    DWORD i;
+    put_value("ids opened thread", thread != NULL);
+    put_value(" process", process != NULL);
+    newline();
+    SetLastError(MARK);
+    show_id("ids process.pseudo", GetProcessId(GetCurrentProcess()));
+    SetLastError(MARK);
+    show_id(" real", GetProcessId(process));
+    SetLastError(MARK);
+    show_id(" event", GetProcessId(event));
+    SetLastError(MARK);
+    show_id(" thread", GetProcessId(thread));
+    SetLastError(MARK);
+    show_id(" pseudo_thread", GetProcessId(GetCurrentThread()));
+    SetLastError(MARK);
+    show_id(" null", GetProcessId(NULL));
+    SetLastError(MARK);
+    show_id(" closed", GetProcessId(closed));
+    newline();
+    SetLastError(MARK);
+    show_id("ids thread.pseudo", GetThreadId(GetCurrentThread()));
+    SetLastError(MARK);
+    show_id(" real", GetThreadId(thread));
+    SetLastError(MARK);
+    show_id(" process", GetThreadId(process));
+    SetLastError(MARK);
+    show_id(" null", GetThreadId(NULL));
+    newline();
+    CloseHandle(thread);
+    CloseHandle(process);
+    for (i = 0; i < sizeof ACCESS / sizeof ACCESS[0]; i++) {
+        put_value("ids open_process access", ACCESS[i]);
+        process = OpenProcess(ACCESS[i], FALSE, GetCurrentProcessId());
+        SetLastError(MARK);
+        show_id(" id", GetProcessId(process));
+        SetLastError(MARK);
+        answer(" class", GetPriorityClass(process) != 0);
+        SetLastError(MARK);
+        answer(" set", (DWORD)SetPriorityClass(process, 0x20));
+        SetLastError(MARK);
+        answer(" boost", (DWORD)GetProcessPriorityBoost(process, &flag));
+        SetLastError(MARK);
+        answer(" set", (DWORD)SetProcessPriorityBoost(process, FALSE));
+        SetLastError(MARK);
+        answer(" times", (DWORD)GetProcessTimes(process, &spans[0], &spans[1], &spans[2], &spans[3]));
+        CloseHandle(process);
+        newline();
+    }
+    /* 権限ごとに、開いたスレッドで番号を読めるか。 */
+    for (i = 0; i < sizeof ACCESS / sizeof ACCESS[0]; i++) {
+        put_value("ids open_thread access", ACCESS[i]);
+        SetLastError(MARK);
+        thread = OpenThread(ACCESS[i], FALSE, GetCurrentThreadId());
+        answer(" opened", thread != NULL);
+        SetLastError(MARK);
+        show_id(" id", GetThreadId(thread));
+        SetLastError(MARK);
+        answer(" priority", (DWORD)GetThreadPriority(thread));
+        SetLastError(MARK);
+        answer(" set", (DWORD)SetThreadPriority(thread, 0));
+        SetLastError(MARK);
+        answer(" boost", (DWORD)GetThreadPriorityBoost(thread, &flag));
+        SetLastError(MARK);
+        answer(" set", (DWORD)SetThreadPriorityBoost(thread, FALSE));
+        SetLastError(MARK);
+        answer(" times", (DWORD)GetThreadTimes(thread, &spans[0], &spans[1], &spans[2], &spans[3]));
+        SetLastError(MARK);
+        answer(" affinity", SetThreadAffinityMask(thread, 1) != 0);
+        SetLastError(MARK);
+        answer(" exit_code", (DWORD)GetExitCodeThread(thread, &code));
+        SetLastError(MARK);
+        answer(" wait", WaitForSingleObject(thread, 0));
+        CloseHandle(thread);
+        newline();
+    }
+    SetLastError(MARK);
+    answer("ids open_thread zero", (DWORD)OpenThread(0x40, FALSE, 0));
+    SetLastError(MARK);
+    answer(" odd", (DWORD)OpenThread(0x40, FALSE, 0xFFFFFFF1u));
+    newline();
+}
+
+/* 背景の処理の始まり (0x100000) と終わり (0x200000) を、それぞれの種類から。 */
+static void backgrounds(void) {
+    static const DWORD KINDS[] = {0x20, 0x40, 0x80, 0x4000, 0x8000};
+    static const DWORD STEPS[] = {0x200000, 0x100000, 0x100000, 0x300000, 0x100020, 0x200000, 0x200000};
+    DWORD i;
+    DWORD k;
+    for (i = 0; i < sizeof KINDS / sizeof KINDS[0]; i++) {
+        SetPriorityClass(GetCurrentProcess(), KINDS[i]);
+        put_value("background class", KINDS[i]);
+        for (k = 0; k < sizeof STEPS / sizeof STEPS[0]; k++) {
+            put_value(" step", STEPS[k]);
+            SetLastError(MARK);
+            answer(" result", (DWORD)SetPriorityClass(GetCurrentProcess(), STEPS[k]));
+            put_value(" now", GetPriorityClass(GetCurrentProcess()));
+            put_value(" thread", (DWORD)GetThreadPriority(GetCurrentThread()));
+        }
+        newline();
+    }
+}
+
+static void priorities(void) {
+    static const DWORD KINDS[] = {0x20, 0x40, 0x80, 0x4000, 0x8000, 0, 1, 0x60, 0x10000020, 0x20,
+                                  0xA0, 0xC0, 0x4020, 0x4040, 0x4080, 0x8020, 0x8080, 0xC000, 0x40000000, 0x20};
+    DWORD i;
+    BOOL flag;
+    /* 始まりの種類は、起こしたプロセスから受け継ぐので書かない。 */
+    SetLastError(MARK);
+    answer("priority event", GetPriorityClass(event));
+    SetLastError(MARK);
+    answer(" null", GetPriorityClass(NULL));
+    newline();
+    SetPriorityClass(GetCurrentProcess(), 0x20);
+    for (i = 0; i < sizeof KINDS / sizeof KINDS[0]; i++) {
+        put_value("priority set", KINDS[i]);
+        SetLastError(MARK);
+        answer(" result", (DWORD)SetPriorityClass(GetCurrentProcess(), KINDS[i]));
+        put_value(" now", GetPriorityClass(GetCurrentProcess()));
+        put_value(" thread", (DWORD)GetThreadPriority(GetCurrentThread()));
+        newline();
+    }
+    backgrounds();
+    SetPriorityClass(GetCurrentProcess(), 0x100);
+    put_value("priority realtime at_least_high", GetPriorityClass(GetCurrentProcess()) == 0x80 || GetPriorityClass(GetCurrentProcess()) == 0x100);
+    newline();
+    SetPriorityClass(GetCurrentProcess(), 0x20);
+    SetLastError(MARK);
+    answer("priority set_event", (DWORD)SetPriorityClass(event, 0x20));
+    SetLastError(MARK);
+    answer(" set_null", (DWORD)SetPriorityClass(NULL, 0x20));
+    SetLastError(MARK);
+    answer(" both_wrong", (DWORD)SetPriorityClass(NULL, 1));
+    newline();
+    for (i = 0; i < 4; i++) {
+        BOOL wanted = i == 0 ? TRUE : i == 1 ? FALSE : i == 2 ? 2 : FALSE;
+        flag = (BOOL)UNSET;
+        put_value("boost set", (DWORD)wanted);
+        SetLastError(MARK);
+        answer(" process", (DWORD)SetProcessPriorityBoost(GetCurrentProcess(), wanted));
+        SetLastError(MARK);
+        answer(" get", (DWORD)GetProcessPriorityBoost(GetCurrentProcess(), &flag));
+        put_value(" value", (DWORD)flag);
+        flag = (BOOL)UNSET;
+        SetLastError(MARK);
+        answer(" get_thread", (DWORD)GetThreadPriorityBoost(GetCurrentThread(), &flag));
+        put_value(" value", (DWORD)flag);
+        SetLastError(MARK);
+        answer(" thread", (DWORD)SetThreadPriorityBoost(GetCurrentThread(), wanted));
+        flag = (BOOL)UNSET;
+        SetLastError(MARK);
+        answer(" get", (DWORD)GetThreadPriorityBoost(GetCurrentThread(), &flag));
+        put_value(" value", (DWORD)flag);
+        newline();
+    }
+    flag = (BOOL)UNSET;
+    SetLastError(MARK);
+    answer("boost event", (DWORD)GetProcessPriorityBoost(event, &flag));
+    put_value(" value", (DWORD)flag);
+    SetLastError(MARK);
+    answer(" thread_event", (DWORD)GetThreadPriorityBoost(event, &flag));
+    put_value(" value", (DWORD)flag);
+    newline();
+}
+
+static void error_modes(void) {
+    static const DWORD PAIRS[] = {3, 0x8003, 0x8001, 7, 0x8007, 0x10003, 0x8002, 0};
+    DWORD bit;
+    DWORD old;
+    /* プロセスの始まりの旗は、起こしたプロセスから受け継ぐので 0 にしてから始める。 */
+    SetErrorMode(0);
+    put_value("mode start", GetErrorMode());
+    put_value(" thread", GetThreadErrorMode());
+    newline();
+    for (bit = 0; bit < 33; bit++) {
+        DWORD mode = bit == 32 ? 0 : 1u << bit;
+        DWORD previous = SetErrorMode(mode);
+        put_value("mode bit", mode);
+        put_value(" previous", previous);
+        put_value(" now", GetErrorMode());
+        old = UNSET;
+        SetLastError(MARK);
+        answer(" thread", (DWORD)SetThreadErrorMode(mode, &old));
+        put_value(" old", old);
+        put_value(" now", GetThreadErrorMode());
+        put_value(" process", GetErrorMode());
+        newline();
+    }
+    for (bit = 0; bit < sizeof PAIRS / sizeof PAIRS[0]; bit++) {
+        old = UNSET;
+        put_value("mode pair", PAIRS[bit]);
+        SetLastError(MARK);
+        answer(" thread", (DWORD)SetThreadErrorMode(PAIRS[bit], &old));
+        put_value(" old", old);
+        put_value(" now", GetThreadErrorMode());
+        newline();
+    }
+    SetLastError(MARK);
+    answer("mode null_old", (DWORD)SetThreadErrorMode(0, NULL));
+    SetErrorMode(0);
+    newline();
+}
+
+static void handles(void) {
+    static const DWORD MASKS[] = {1, 2, 3, 4, 0xFFFFFFFFu, 0};
+    DWORD i;
+    DWORD flags;
+    HANDLE pseudo = GetCurrentProcess();
+    for (i = 0; i < sizeof MASKS / sizeof MASKS[0]; i++) {
+        put_value("handle mask", MASKS[i]);
+        SetLastError(MARK);
+        answer(" set", (DWORD)SetHandleInformation(event, MASKS[i], MASKS[i]));
+        flags = UNSET;
+        SetLastError(MARK);
+        answer(" get", (DWORD)GetHandleInformation(event, &flags));
+        put_value(" flags", flags);
+        SetLastError(MARK);
+        answer(" clear", (DWORD)SetHandleInformation(event, MASKS[i], 0));
+        GetHandleInformation(event, &flags);
+        put_value(" flags", flags);
+        newline();
+    }
+    SetHandleInformation(event, 3, 0);
+    SetHandleInformation(event, 1, 3);
+    GetHandleInformation(event, &flags);
+    put_value("handle outside_mask flags", flags);
+    newline();
+    flags = UNSET;
+    SetLastError(MARK);
+    answer("handle null", (DWORD)GetHandleInformation(NULL, &flags));
+    SetLastError(MARK);
+    answer(" closed", (DWORD)GetHandleInformation(closed, &flags));
+    SetLastError(MARK);
+    answer(" set_closed", (DWORD)SetHandleInformation(closed, 1, 1));
+    SetLastError(MARK);
+    answer(" pseudo", (DWORD)GetHandleInformation(pseudo, &flags));
+    put_value(" flags", flags);
+    newline();
+    SetHandleInformation(event, 3, 2);
+    SetLastError(MARK);
+    answer("handle protected close", (DWORD)CloseHandle(event));
+    flags = UNSET;
+    answer(" still", (DWORD)GetHandleInformation(event, &flags));
+    put_value(" flags", flags);
+    SetHandleInformation(event, 2, 0);
+    newline();
+}
+
+static BOOL zero(const TIMES *times) {
+    return times->low == 0 && times->high == 0;
+}
+
+static void times(void) {
+    TIMES created;
+    TIMES exited;
+    TIMES kernel;
+    TIMES user;
+    DWORD i;
+    for (i = 0; i < 5; i++) {
+        HANDLE handle = i == 0 ? GetCurrentProcess() : i == 1 ? GetCurrentThread() : i == 2 ? event : i == 3 ? NULL : closed;
+        DWORD k;
+        for (k = 0; k < 2; k++) {
+            created.low = created.high = UNSET;
+            exited = kernel = user = created;
+            put_value("times handle", i);
+            SetLastError(MARK);
+            answer(k == 0 ? " process" : " thread", (DWORD)(k == 0 ? GetProcessTimes(handle, &created, &exited, &kernel, &user) : GetThreadTimes(handle, &created, &exited, &kernel, &user)));
+            put_value(" created", created.high >= 0x01D00000u && created.high < 0x02000000u);
+            put_value(" exited_zero", zero(&exited));
+            put_value(" kernel_high", kernel.high);
+            put_value(" user_high", user.high);
+            put_value(" untouched", created.low == UNSET && exited.low == UNSET && kernel.low == UNSET);
+            newline();
+        }
+    }
+    SetLastError(MARK);
+    answer("times system", (DWORD)GetSystemTimes(&created, &kernel, &user));
+    put_value(" idle_within_kernel", created.high < kernel.high || (created.high == kernel.high && created.low <= kernel.low));
+    SetLastError(MARK);
+    answer(" nulls", (DWORD)GetSystemTimes(NULL, NULL, NULL));
+    newline();
+}
+
+/* スタックの底からこの関数の変数までの大きさを頁に切り上げ、`pages` 頁引いた分を求める。 */
+static BOOL guarantee_below(DWORD low, DWORD pages) {
+    DWORD bytes = 0;
+    bytes = (((DWORD)&bytes - low + 0xFFFu) & ~0xFFFu) - pages * 0x1000u;
+    return SetThreadStackGuarantee(&bytes);
+}
+
+static void stacks(void) {
+    static const DWORD BYTES[] = {0, 1, 0x1000, 0x1001, 0x4000, 0x2000, 0, 0x7FFFFFFF};
+    static const DWORD STATES[] = {0x80000000u, 0x80000001u, 0x80000002u, 0x80000003u, 0x80000040u, 0x80000041u, 1, 2, 0, 0x80000004u, 0x100, 0x80000000u, 0x40, 0x41, 0x42, 0x80000042u, 0x80000043u, 0x80000044u, 0x80000008u, 0x80000010u, 0x80000020u, 0x80000080u, 0xC0000000u, 0x80000000u};
+    DWORD low;
+    DWORD high;
+    DWORD i;
+    SetLastError(MARK);
+    GetCurrentThreadStackLimits(&low, &high);
+    put_value("stack within", (DWORD)&low > low && (DWORD)&low < high);
+    put_value(" size", high - low);
+    put_value(" low_part", low & 0xFFFF);
+    put_value(" error", GetLastError());
+    newline();
+    for (i = 0; i < sizeof BYTES / sizeof BYTES[0]; i++) {
+        DWORD bytes = BYTES[i];
+        put_value("guarantee", bytes);
+        SetLastError(MARK);
+        answer(" result", (DWORD)SetThreadStackGuarantee(&bytes));
+        put_value(" old", bytes);
+        newline();
+    }
+    SetLastError(MARK);
+    answer("guarantee whole_stack", (DWORD)guarantee_below(low, 0));
+    for (i = 1; i <= 8; i++) {
+        SetLastError(MARK);
+        answer(" pages_less", (DWORD)guarantee_below(low, i));
+    }
+    newline();
+    for (i = 0; i < sizeof STATES / sizeof STATES[0]; i++) {
+        put_value("execution", STATES[i]);
+        SetLastError(MARK);
+        answer(" previous", SetThreadExecutionState(STATES[i]));
+        newline();
+    }
+    SetLastError(MARK);
+    put_value("switch result_is_flag", (DWORD)SwitchToThread() <= 1);
+    newline();
+}
+
+void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    put("procthr: start\r\n");
+    event = CreateEventA(NULL, TRUE, FALSE, NULL);
+    closed = CreateEventA(NULL, TRUE, FALSE, NULL);
+    CloseHandle(closed);
+    ids();
+    priorities();
+    error_modes();
+    handles();
+    times();
+    stacks();
+    put("procthr: end\r\n");
+    ExitProcess(42);
+}

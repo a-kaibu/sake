@@ -1052,6 +1052,8 @@ sake::guests d3d9view::any_working_host_matches_windows
 sake::guests d3d9view::the_default_host_matches_windows
 sake::guests d3dver::any_working_host_matches_windows
 sake::guests d3dver::the_default_host_matches_windows
+sake::guests datefmt::any_working_host_matches_windows
+sake::guests datefmt::the_default_host_matches_windows
 sake::guests dcstate::any_working_host_matches_windows
 sake::guests dcstate::the_default_host_matches_windows
 sake::guests ddcaps::any_working_host_matches_windows
@@ -1207,6 +1209,8 @@ sake::guests environ::any_working_host_matches_windows
 sake::guests environ::the_default_host_matches_windows
 sake::guests envw::any_working_host_matches_windows
 sake::guests envw::the_default_host_matches_windows
+sake::guests eradate::any_working_host_matches_windows
+sake::guests eradate::the_default_host_matches_windows
 sake::guests every_japanese_golden_has_a_test
 sake::guests exbits::any_working_host_matches_windows
 sake::guests exbits::the_default_host_matches_windows
@@ -1457,6 +1461,8 @@ sake::guests locale::any_working_host_matches_windows
 sake::guests locale::the_default_host_matches_windows
 sake::guests localedef::any_working_host_matches_windows
 sake::guests localedef::the_default_host_matches_windows
+sake::guests localeids::any_working_host_matches_windows
+sake::guests localeids::the_default_host_matches_windows
 sake::guests locales::any_working_host_matches_windows
 sake::guests locales::the_default_host_matches_windows
 sake::guests localesex::any_working_host_matches_windows
@@ -1641,6 +1647,8 @@ sake::guests oncesetcursor::any_working_host_matches_windows
 sake::guests oncesetcursor::the_default_host_matches_windows
 sake::guests oncesetitem::any_working_host_matches_windows
 sake::guests oncesetitem::the_default_host_matches_windows
+sake::guests othermem::any_working_host_matches_windows
+sake::guests othermem::the_default_host_matches_windows
 sake::guests othershow::any_working_host_matches_windows
 sake::guests othershow::the_default_host_matches_windows
 sake::guests otherwin::any_working_host_matches_windows
@@ -1682,12 +1690,16 @@ sake::guests process::any_working_host_matches_windows
 sake::guests process::the_default_host_matches_windows
 sake::guests procid::any_working_host_matches_windows
 sake::guests procid::the_default_host_matches_windows
+sake::guests procthr::any_working_host_matches_windows
+sake::guests procthr::the_default_host_matches_windows
 sake::guests profile::any_working_host_matches_windows
 sake::guests profile::the_default_host_matches_windows
 sake::guests quitqueue::any_working_host_matches_windows
 sake::guests quitqueue::the_default_host_matches_windows
 sake::guests rawptr::any_working_host_matches_windows
 sake::guests rawptr::the_default_host_matches_windows
+sake::guests rawptrk::any_working_host_matches_windows
+sake::guests rawptrk::the_default_host_matches_windows
 sake::guests rdtsc::any_working_host_matches_windows
 sake::guests rdtsc::the_default_host_matches_windows
 sake::guests registry::any_working_host_matches_windows
@@ -1718,6 +1730,8 @@ sake::guests screenhd::any_working_host_matches_windows
 sake::guests screenhd::the_default_host_matches_windows
 sake::guests sdlwindow::any_working_host_matches_windows
 sake::guests sdlwindow::the_default_host_matches_windows
+sake::guests searchpath::any_working_host_matches_windows
+sake::guests searchpath::the_default_host_matches_windows
 sake::guests secdir::any_working_host_matches_windows
 sake::guests secdir::the_default_host_matches_windows
 sake::guests secmany::any_working_host_matches_windows
@@ -1955,6 +1969,8 @@ sake::guests xinputoff::any_working_host_matches_windows
 sake::guests xinputoff::the_default_host_matches_windows
 sake::guests xmunhandled::any_working_host_matches_windows
 sake::guests xmunhandled::the_default_host_matches_windows
+sake::guests zones::any_working_host_matches_windows
+sake::guests zones::the_default_host_matches_windows
 sake::gui gui::recorded_input_replays_the_same
 sake::gui gui::regions_are_pixel_sets
 sake::gui gui::the_gui_scenario_matches_windows
