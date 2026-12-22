@@ -1,5 +1,7 @@
 //! GDI の描画先の Kani ハーネス。対象関数と入力範囲は docs/proofs.tsv。
 
+use crate::win::gdi32::{Device, Format, Hgdi, Spare};
+
 /// 装置のビットマップの描画先: 上の 8 ビットを覚えていてもいなくても、32 ビットの上から下への並びと形式をそのまま返す。
 #[kani::proof]
 #[kani::unwind(10)]
@@ -43,7 +45,14 @@ fn gdi_scan_lines() {
     }
 }
 
-use crate::win::gdi32::{Device, Format, Hgdi, Spare};
+/// 原点の POINT: 任意の座標が x・y の順の二つの語に戻る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_origin_bytes() {
+    let (x, y): (i32, i32) = kani::any();
+    let bytes = super::clip::origin_bytes((x, y));
+    assert_eq!(u64::from_le_bytes(bytes), u64::from(y.cast_unsigned()) << 32 | u64::from(x.cast_unsigned()));
+}
 
 /// 白黒と色の間の画素: 任意の値と色で、白黒から色は白だけが背景の色で他は文字の色、色から白黒は背景と等しい値だけが白。
 #[kani::proof]

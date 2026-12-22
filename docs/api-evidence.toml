@@ -1123,7 +1123,7 @@ domain = "InitCommonControlsEx の決め方 decide の全 u32 入力。InitCommo
 apis = ["comctl32!InitializeFlatSB", "comctl32!FlatSB_SetScrollProp"]
 clauses = []
 kani = "comctl_flat_idle"
-domain = "版 6 か否かと二つの関数の全ての組"
+domain = "版 6 か否か、性質の番号の全ての値、差し替えたウィンドウか否かの全ての組"
 
 [[check]]
 apis = ["d2d1!D2D1ConvertColorSpace"]
@@ -1334,6 +1334,12 @@ apis = ["ddraw!DirectDrawEnumerateA"]
 clauses = []
 kani = "ddraw_primary_description"
 domain = "全てのコードページと位置"
+
+[[check]]
+apis = ["ddraw!DirectDrawEnumerateExA"]
+clauses = []
+kani = "ddraw_enumerate_flags"
+domain = "旗の全ての 32 ビットの値"
 
 [[check]]
 apis = ["ddraw!IDirect3DDevice7::BeginScene", "ddraw!IDirect3DDevice7::EndScene"]
@@ -2050,6 +2056,12 @@ apis = ["gdi32!GetTextMetricsW"]
 clauses = []
 kani = "gdi_system_wide_chars"
 domain = "gdi32 の GetTextMetricsW"
+
+[[check]]
+apis = ["gdi32!GetWindowOrgEx"]
+clauses = []
+kani = "gdi_origin_bytes"
+domain = "原点の全ての座標からの POINT"
 
 [[check]]
 apis = ["gdi32!LineTo", "gdi32!Polyline", "gdi32!Polygon", "gdi32!PolyPolygon", "gdi32!Rectangle", "gdi32!Ellipse"]
@@ -4126,6 +4138,12 @@ clauses = []
 kani = "crt_read_unsupported_matches_the_exact_pair"
 
 [[check]]
+apis = ["sake!FlatProc"]
+clauses = []
+kani = "comctl_flat_forwards"
+domain = "メッセージの番号と wParam の全ての値からの渡し方"
+
+[[check]]
 apis = ["sake!ParkEnter", "sake!ParkMatching", "sake!ParkWait", "sake!ParkWake"]
 clauses = []
 kani = "park_wake_counts"
@@ -5059,6 +5077,12 @@ domain = "Windows 2025 の同じ i686 ゲストを8プロセスで観測した�
 # PE SHA-256: 4deb436f8c58bcec5851580f72e03a31703a9a0a255d0c6a54411c758959ffbb
 
 [[check]]
+apis = ["user32!GetUpdateRect"]
+clauses = []
+kani = "user_update_sides"
+domain = "囲む長方形の全ての辺からの RECT"
+
+[[check]]
 apis = ["user32!GetWindow"]
 clauses = []
 kani = "user_family_sibling_step"
@@ -5542,6 +5566,12 @@ apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "user_hide_case"
 domain = "SetWindowPos の SWP_HIDEWINDOW で隠すウィンドウ"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_kept_by_procedure"
+domain = "手続きが書き換えた旗の全ての組"
 
 [[check]]
 apis = ["user32!SetWindowPos"]
