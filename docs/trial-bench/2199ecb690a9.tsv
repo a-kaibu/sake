@@ -1,5 +1,5 @@
 # 数	値 (scripts/ci/trial_bench.py check --update が書く。仮想の時計で動かした sake prof summary)
-blocks.count	875
+blocks.count	871
 calls.captured	0
 end	Unsupported(Api { api: "DefWindowProcA", case: User32(User32Case::UnmeasuredCharWidth「幅を測っていない文字」) })
 frame_gap.count	0
@@ -8,10 +8,10 @@ frame_gap.p50	0
 frame_gap.p95	0
 frames	0
 growth.backings	2
-growth.compiled	270788
+growth.compiled	270885
 growth.guest_bytes	1052672
 growth.handles	1
-growth.interpreted	49901
+growth.interpreted	49807
 growth.invalidated	0
 growth.ios	0
 growth.objects	92
@@ -28,10 +28,10 @@ meta.dropped	0
 meta.unbalanced	0
 missing.called	0
 peak.backings	9
-peak.compiled	270788
+peak.compiled	270885
 peak.guest_bytes	3956736
 peak.handles	4
-peak.interpreted	49901
+peak.interpreted	49807
 peak.invalidated	0
 peak.ios	0
 peak.objects	95
@@ -44,20 +44,20 @@ sound_gap.count	0
 sound_gap.max	0
 sound_gap.p50	0
 sound_gap.p95	0
-stat.fallback.cold	10524
-stat.fallback.inside	80
+stat.fallback.cold	10508
+stat.fallback.inside	0
 stat.fallback.short	0
 stat.fallback.unplaced	0
-stat.jit.calls	4016
-stat.jit.compiled	270788
+stat.jit.calls	3917
+stat.jit.compiled	270885
 stat.jit.deduped	1
 stat.jit.flushes	0
-stat.jit.interpreted	49901
+stat.jit.interpreted	49807
 stat.jit.invalidated	0
-stat.jit.links	889
-stat.jit.optimized	962
-stat.jit.optimized_steps	269962
+stat.jit.links	885
+stat.jit.optimized	964
+stat.jit.optimized_steps	270059
 stat.jit.translated	975
 stat.run.peak_guest_bytes	4018176
-stat.run.steps	320689
-steps.total	320689
+stat.run.steps	320692
+steps.total	320692
