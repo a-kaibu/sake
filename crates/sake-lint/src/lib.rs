@@ -109,6 +109,7 @@ mod testfloat;
 mod license;
 mod linux_abi;
 mod lints;
+mod os_free_files;
 mod syntax;
 mod node;
 mod replay;
