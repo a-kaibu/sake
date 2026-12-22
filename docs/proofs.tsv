@@ -370,6 +370,7 @@ section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定�
 section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つときの SpinCount と記録を付けるかと記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
 seek_moves_within_signed_positions	1	moved: 全ての 64 ビットの位置と符号つきの 64 ビットの距離
 seh_block_round_trip	29	配送の状態の全ての欄と、置く番地の全ての 32 ビットの値
+seh_print_records	17	text_record: 任意の番号・番地・単位の数
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 shell_execute_answer	2	全てのハンドル
 shell_execute_command	8	2 バイトの名前と引数の全て

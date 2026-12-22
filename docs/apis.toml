@@ -7309,9 +7309,9 @@ verified = ["semname.golden: open, open_missing"]
 [[api]]
 module = "kernel32"
 name = "OutputDebugStringW"
-contract = "終わりの 0 まで文字列を読んで戻る (デバッガの付いていないプロセスではゲストに見える変化が無い)。NULL も戻る。読めないアドレスに着けばアクセス違反の例外。最後のエラーは変えない。"
-unsupported = []
-verified = ["dbgstrw.golden: escaped, caught, error, code, params, info0, info1"]
+contract = "終わりの 0 まで文字列を読んで戻る (デバッガの付いていないプロセス)。NULL も戻る。読めないアドレスに着けばアクセス違反の例外。最後のエラーは変えない。ベクタ化された例外のハンドラは、0x4001000A (終わりの 0 を含む単位の数、渡した文字列、ANSI のバイトの数、ANSI の文字列。NULL は空の文字列) と 0x40010006 (ANSI のバイトの数、ANSI の文字列) を続けて見る。呼び出し元の連なりのハンドラは見ない。ハンドラが続けると答えれば、続ける時のハンドラを呼んで関数から戻る (一つ目に答えれば二つ目は起きない)。"
+unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::DebugStringMemory"]
+verified = ["dbgstrv.golden: by, code, flags, params, error, units, same_text, bytes, text, same_ansi, returned", "dbgstrw.golden: escaped, caught, error, code, params, info0, info1"]
 
 [[api]]
 module = "kernel32"

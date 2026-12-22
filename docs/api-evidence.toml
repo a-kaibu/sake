@@ -1733,6 +1733,12 @@ kani = "codepage_utf8_decode_is_measured"
 domain = "UTF-8 の読み方"
 
 [[check]]
+apis = ["kernel32!OutputDebugStringW"]
+clauses = []
+kani = "seh_print_records"
+domain = "文字列の二つの例外の記録 (任意の番地と単位の数)。配る順と、続けると答えたときは guest/dbgstrv.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!Process32First", "kernel32!Process32Next"]
 clauses = []
 kani = "toolhelp_entry_checks"
