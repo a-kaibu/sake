@@ -28,6 +28,18 @@ static void copy(const char *name, void *source, const WICRECT *rect, DWORD stri
     bytes("  pixels", pixels, sizeof pixels);
 }
 
+/* 2 バイトまでの一行の写し。幅の外のビットは、始まりがバイトの境目に無いと決まらないので落とす。 */
+static void part(void *source, const WICRECT *rect, unsigned char first, unsigned char second) {
+    unsigned char pixels[2];
+    fill(pixels, 0xcc, sizeof pixels);
+    show("part", CALL4(source, COPY_PIXELS, rect, second != 0 ? 2 : 1, second != 0 ? 2 : 1, pixels));
+    if (rect->x % 8 != 0) {
+        pixels[0] &= first;
+        pixels[1] &= second;
+    }
+    bytes("  pixels", pixels, 2);
+}
+
 static void poke(void *source, DWORD value) {
     void *held = NULL;
     DWORD size, address;
@@ -35,6 +47,101 @@ static void poke(void *source, DWORD value) {
     CALL2(held, LOCK_DATA, &size, &address);
     *(DWORD *)address = value;
     RELEASE(held);
+    SetLastError(MARK);
+}
+
+/* 結果の一文字: . は S_OK、i は E_INVALIDARG、o は桁あふれ、b は大きさ不足、a は据え付け中、? はほか。 */
+static void code(HRESULT hr) {
+    DWORD value = (DWORD)hr;
+    put(value == 0             ? "."
+        : value == 0x80070057u ? "i"
+        : value == 0x80070216u ? "o"
+        : value == 0x88982f8cu ? "b"
+        : value == 0x88982f0du ? "a"
+                               : "?");
+}
+
+/* CopyPixels の拒み方の表: 矩形の端 (x と w、y と h) と、行の幅と大きさ、両方が悪い組。 */
+static void refusals(const char *name, void *source) {
+    static const int at[] = {-1, 0, 1, 2, 3};
+    static const int long_[] = {-1, 0, 1, 2, 3, 4};
+    static const DWORD sizes[] = {0, 1, 2, 3, 4, 5, 6, 8, 9, 12, 16, 64};
+    static unsigned char pixels[256];
+    WICRECT rect;
+    DWORD i, j;
+    put(name);
+    put("\r\n  across=");
+    for (i = 0; i < 5; i++) {
+        for (j = 0; j < 6; j++) {
+            rect.x = at[i];
+            rect.y = 0;
+            rect.w = long_[j];
+            rect.h = 1;
+            code(CALL4(source, COPY_PIXELS, &rect, 16, 64, pixels));
+        }
+        put(" ");
+    }
+    put("\r\n  down=");
+    for (i = 0; i < 5; i++) {
+        for (j = 0; j < 6; j++) {
+            rect.x = 0;
+            rect.y = at[i];
+            rect.w = 1;
+            rect.h = long_[j];
+            code(CALL4(source, COPY_PIXELS, &rect, 16, 64, pixels));
+        }
+        put(" ");
+    }
+    put("\r\n  short=");
+    for (i = 0; i < 5; i++) {
+        for (j = 0; j < 6; j++) {
+            rect.x = at[i];
+            rect.y = 0;
+            rect.w = long_[j];
+            rect.h = 1;
+            code(CALL4(source, COPY_PIXELS, &rect, 1, 64, pixels));
+            code(CALL4(source, COPY_PIXELS, &rect, 16, 1, pixels));
+            code(CALL4(source, COPY_PIXELS, &rect, 16, 64, NULL));
+        }
+        put(" ");
+    }
+    put("\r\n");
+    for (i = 0; i < sizeof sizes / sizeof *sizes; i++) {
+        put("  stride ");
+        put_hex(sizes[i]);
+        put("=");
+        for (j = 0; j < sizeof sizes / sizeof *sizes; j++) {
+            code(CALL4(source, COPY_PIXELS, NULL, sizes[i], sizes[j] * 3, pixels));
+        }
+        put("\r\n");
+    }
+    SetLastError(MARK);
+}
+
+static void lock_stride(const char *name, void *bits) {
+    void *held = NULL;
+    DWORD stride = FILLED, size = FILLED, address;
+    show(name, CALL3(bits, LOCK, NULL, 1, &held));
+    if (held != NULL) {
+        CALL1(held, LOCK_STRIDE, &stride);
+        CALL2(held, LOCK_DATA, &size, &address);
+        RELEASE(held);
+    }
+    line("  stride", stride);
+    line("  bytes", size);
+    SetLastError(MARK);
+}
+
+/* 失敗した Initialize の後の変換器: 元の参照の数、次の Initialize、大きさの答え。 */
+static void broken(const char *name, void *source, const GUID *to, DWORD dither, void *palette, DWORD high, DWORD type) {
+    void *converter = made(NEW_CONVERTER);
+    DWORD base = references(source), w = FILLED, h = FILLED;
+    show(name, CALL7(converter, INITIALIZE, source, to, dither, palette, 0, high, type));
+    line("  references", references(source) - base);
+    show("  size", CALL2(converter, GET_SIZE, &w, &h));
+    show("  again", CALL7(converter, INITIALIZE, source, &formats[F_BGR24].guid, 0, NULL, 0, 0, 0));
+    line("  references", references(source) - base);
+    RELEASE(converter);
     SetLastError(MARK);
 }
 
@@ -59,7 +166,16 @@ static void bit_lock(void *bits, int x, int w, DWORD flags) {
     line("  stride", stride);
     line("  bytes", size);
     if (flags & 1) {
-        bytes("  data", (void *)address, size);
+        /* 矩形の外のビットは決まらないので、行ごとに矩形の幅だけ書く。 */
+        for (i = 0; i < 2; i++) {
+            unsigned char row[4];
+            int at;
+            fill(row, 0, 4);
+            for (at = 0; at < w; at++) {
+                row[at / 8] |= (unsigned char)(((unsigned char *)address)[i * stride + (DWORD)at / 8] & (0x80 >> at % 8));
+            }
+            bytes("  row", row, 4);
+        }
     }
     if (flags & 2) {
         for (i = 0; i < size; i++) {
@@ -74,10 +190,7 @@ static void bit_lock(void *bits, int x, int w, DWORD flags) {
 void entry(void) {
     static unsigned char data[64];
     static const DWORD options[] = {4, 5, 6, 0x10, 0x10000000u, 0x10000002u, 0x20000001u, 0x40000002u, 0x80000001u};
-    static const int xs[] = {-1, 0, 1, 2, 3};
-    static const int ws[] = {-1, 0, 1, 2, 3, 4};
     static const DWORD turns[] = {0, 1, 2, 8, 16, 9};
-    static const DWORD sizes[] = {0, 1, 2, 3, 4, 5, 6, 8, 9, 12, 16, 64};
     DWORD colors[4] = {0xff000000u, 0xff0000ffu, 0xff00ff00u, 0xffffffffu};
     void *a, *b, *c, *palette, *object, *held;
     WICRECT rect;
@@ -102,9 +215,9 @@ void entry(void) {
         rect.y = 1;
         rect.w = 7;
         rect.h = 1;
-        copy("bw.part", a, &rect, 1, 1);
+        part(a, &rect, 0xfe, 0);
         rect.w = 10;
-        copy("bw.part.wide", a, &rect, 2, 2);
+        part(a, &rect, 0xff, 0xc0);
     }
     bit_lock(a, 3, 4, 1);
     bit_lock(a, 3, 4, 3);
@@ -132,8 +245,6 @@ void entry(void) {
         rect.w = 2;
         rect.h = 2;
         copy("idx4.part", a, &rect, 1, 2);
-        rect.w = 1;
-        copy("idx4.one", a, &rect, 1, 2);
     }
 
     /* 索引の形式がパレットを持たないとき */
@@ -270,42 +381,148 @@ void entry(void) {
     }
     RELEASE(a);
 
-    /* 向きを変えた写しの拒み方: 3x2 の元、行の幅と大きさ */
+    /* 写しの拒み方: 3x2 の元 */
     a = memory(3, 2, F_BGR24, data, 9);
+    refusals("bitmap", a);
     for (k = 0; k < 6; k++) {
         object = made(NEW_FLIP);
         CALL2(object, INITIALIZE, a, turns[k]);
-        for (i = 0; i < 5; i++) {
-            for (j = 0; j < 6; j++) {
-                unsigned char pixels[64];
-                rect.x = xs[i];
-                rect.y = 0;
-                rect.w = ws[j];
-                rect.h = 1;
-                put(j == 0 ? "\r\nrect.x " : " ");
-                put_hex((DWORD)CALL4(object, COPY_PIXELS, &rect, 16, 64, pixels));
-                rect.y = xs[i];
-                rect.x = 0;
-                rect.h = ws[j];
-                rect.w = 1;
-                put(" ");
-                put_hex((DWORD)CALL4(object, COPY_PIXELS, &rect, 16, 64, pixels));
-            }
-        }
-        for (i = 0; i < sizeof sizes / sizeof *sizes; i++) {
-            put("\r\nstride ");
-            put_hex(sizes[i]);
-            for (j = 0; j < sizeof sizes / sizeof *sizes; j++) {
-                unsigned char pixels[256];
-                put(" ");
-                put_hex((DWORD)CALL4(object, COPY_PIXELS, NULL, sizes[i], sizes[j] * 3, pixels));
-            }
-        }
-        put("\r\n");
-        copy("flip.stride", object, NULL, 7, 21);
+        put_hex(turns[k]);
+        refusals(" flip", object);
+        copy("  stride7", object, NULL, 7, 21);
         RELEASE(object);
         SetLastError(MARK);
     }
+    object = made(NEW_CLIPPER);
+    rect.x = rect.y = 0;
+    rect.w = 3;
+    rect.h = 2;
+    CALL2(object, INITIALIZE, a, &rect);
+    refusals("clipper", object);
+    RELEASE(object);
+    b = memory(5, 4, F_BGR24, data, 16);
+    object = made(NEW_CLIPPER);
+    rect.x = rect.y = 1;
+    CALL2(object, INITIALIZE, b, &rect);
+    refusals("clipper.inner", object);
+    RELEASE(object);
+    RELEASE(b);
+    object = made(NEW_CONVERTER);
+    CALL7(object, INITIALIZE, a, &formats[F_BGR24].guid, 0, NULL, 0, 0, 0);
+    refusals("converter.same", object);
+    RELEASE(object);
+    object = made(NEW_CONVERTER);
+    CALL7(object, INITIALIZE, a, &formats[F_BGRA].guid, 0, NULL, 0, 0, 0);
+    refusals("converter", object);
+    RELEASE(object);
+    object = NULL;
+    CALL3(wic, NEW_BITMAP_SOURCE, a, 1, &object);
+    refusals("demand", object);
+    lock_stride("demand.lock", object);
+    RELEASE(object);
+    held = NULL;
+    CALL3(a, LOCK, NULL, 2, &held);
+    refusals("locked", a);
+    b = FILL;
+    show("locked.source", CALL3(wic, NEW_BITMAP_SOURCE, a, 2, &b));
+    line("  out", placed(b));
+    RELEASE(held);
+    RELEASE(a);
+    SetLastError(MARK);
+
+    /* 行の幅 */
+    a = memory(3, 2, F_BGRA, data, 12);
+    lock_stride("stride.12", a);
+    RELEASE(a);
+    a = memory(3, 2, F_BGRA, data, 13);
+    lock_stride("stride.13", a);
+    CALL3(wic, NEW_BITMAP_SOURCE, a, 2, &b);
+    lock_stride("  source", b);
+    RELEASE(b);
+    RELEASE(a);
+    a = memory(3, 2, F_BGR24, data, 24);
+    lock_stride("stride.24", a);
+    CALL3(wic, NEW_BITMAP_SOURCE, a, 2, &b);
+    lock_stride("  source", b);
+    RELEASE(b);
+    CALL6(wic, NEW_BITMAP_RECT, a, 0, 0, 1, 1, &b);
+    lock_stride("  rect", b);
+    RELEASE(b);
+
+    /* 切り出しの矩形の端 */
+    for (i = 0; i < 5; i++) {
+        static const DWORD across[5] = {0x7ffffffeu, 0x7fffffffu, 0x80000000u, 0xfffffffeu, 0xffffffffu};
+        for (j = 0; j < 2; j++) {
+            b = NULL;
+            put_hex(j);
+            put(" ");
+            put_hex(across[i]);
+            show(" rect", CALL6(wic, NEW_BITMAP_RECT, a, j, j, across[i], 1, &b));
+            if (b != NULL) {
+                DWORD w = 0, h = 0;
+                CALL2(b, GET_SIZE, &w, &h);
+                line("  w", w);
+                RELEASE(b);
+            }
+            SetLastError(MARK);
+        }
+    }
+
+    /* 失敗した変換器 */
+    {
+        static const GUID other = {0x12345678, 0x1234, 0x1234, {1, 2, 3, 4, 5, 6, 7, 8}};
+        broken("broken.format", a, &other, 0, NULL, 0, 0);
+        broken("broken.dither", a, &formats[F_BGRA].guid, 9, NULL, 0, 0);
+        broken("broken.type", a, &formats[F_BGRA].guid, 0, NULL, 0, 13);
+        broken("broken.threshold", a, &formats[F_BGRA].guid, 0, NULL, 0xbff00000u, 0);
+        broken("broken.palette", a, &formats[F_IDX8].guid, 0, NULL, 0, 0);
+        broken("broken.bw", a, &formats[F_BW].guid, 1, NULL, 0, 0);
+        broken("broken.all", a, &other, 9, NULL, 0xbff00000u, 13);
+        broken("same.dither", a, &formats[F_BGR24].guid, 9, NULL, 0, 0);
+        broken("same.type", a, &formats[F_BGR24].guid, 0, NULL, 0, 13);
+        b = memory(2, 2, F_IDX8, data, 2);
+        broken("broken.source", b, &formats[F_BGRA].guid, 0, NULL, 0, 0);
+        RELEASE(b);
+    }
+
+    /* 初めて読んだときに写す範囲: 一画素だけ読んでから、同じ行の別の画素と次の行を変える */
+    b = NULL;
+    CALL1(wic, NEW_CONVERTER, &object);
+    CALL7(object, INITIALIZE, a, &formats[F_BGR24].guid, 0, NULL, 0, 0, 0);
+    for (i = 0; i < 2; i++) {
+        CALL3(wic, NEW_BITMAP_SOURCE, i == 0 ? a : object, 1, &b);
+        rect.x = rect.y = 0;
+        rect.w = rect.h = 1;
+        SetLastError(MARK);
+        copy("demand.one", b, &rect, 3, 3);
+        line("  source", references(i == 0 ? a : object));
+        CALL3(a, LOCK, NULL, 2, &held);
+        CALL2(held, LOCK_DATA, &j, &base);
+        for (k = 0; k < j; k++) {
+            ((unsigned char *)base)[k] ^= 0xff;
+        }
+        RELEASE(held);
+        SetLastError(MARK);
+        copy("demand.rest", b, NULL, 9, 18);
+        line("  source", references(i == 0 ? a : object));
+        RELEASE(b);
+    }
+    b = NULL;
+    CALL3(wic, NEW_BITMAP_SOURCE, object, 0, &b);
+    SetLastError(MARK);
+    held = NULL;
+    show("wrap.lock.write", CALL3(b, LOCK, NULL, 2, &held));
+    if (held != NULL) {
+        CALL2(held, LOCK_DATA, &j, &base);
+        *(DWORD *)base = 0x44332211;
+        RELEASE(held);
+    }
+    line("  converter", references(object));
+    SetLastError(MARK);
+    copy("  copy", b, NULL, 9, 18);
+    copy("  object", object, NULL, 9, 18);
+    RELEASE(b);
+    RELEASE(object);
     RELEASE(a);
     RELEASE(palette);
     line("wic.last", RELEASE(wic));
