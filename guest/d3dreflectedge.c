@@ -280,9 +280,9 @@ static void declarations(void) {
             brief("flag", i);
         }
     }
-    /* 続く旗の宣言まで読み進める命令だけを書く。 */
+    /* 続く旗の宣言まで読み進める命令だけを書く (0xEC 以上は Windows が落ちる)。 */
     say("opcodes");
-    for (i = 0; i < 0x100; i++) {
+    for (i = 0; i < 0xEC; i++) {
         void *made = NULL;
         code[0] = 0x50;
         code[1] = 4;
