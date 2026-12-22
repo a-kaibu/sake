@@ -48,6 +48,7 @@ mod lanes;
 mod ops;
 mod plan;
 pub mod head;
+pub mod region;
 pub mod helpers;
 pub mod links;
 pub mod shelf;

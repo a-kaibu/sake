@@ -1,0 +1,4 @@
+sake-linux::arm64 arm64::native::a_command_on_a_real_runtime_runs_like_linux
+sake-linux::arm64 arm64::native::random_memory_operations_match_this_machine
+sake-linux::arm64 arm64::native::random_signal_operations_match_this_machine
+sake-linux::arm64 arm64::native::this_machine_answers_like_sake

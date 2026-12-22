@@ -62,6 +62,7 @@ mod owners;
 mod mutants;
 mod pins;
 mod reclaim;
+mod regions;
 mod x87;
 mod proof_vtables;
 mod flux_arms;
