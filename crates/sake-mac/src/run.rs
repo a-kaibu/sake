@@ -29,13 +29,14 @@ pub struct Options {
     pub step_limit: u64,
     /// kome の資源の上限。
     pub limits: Limits,
-    /// 置き場所を選ばない実行ファイルをずらす量 (ページの倍数)。
+    /// 置き場所を選ばない実行ファイルをずらす量 (ページの倍数)。macOS は実行のたびに乱数で決めるので、0 (ファイルに書かれた
+    /// 番地のまま) を前提にしたプログラムは macOS では動かない。既定は、同じ実行を繰り返せるように決まった 0 でない量。
     pub slide: u64,
 }
 
 impl Default for Options {
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, slide: 0 }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, slide: 0x123_4000 }
     }
 }
 

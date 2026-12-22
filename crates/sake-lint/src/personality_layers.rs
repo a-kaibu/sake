@@ -12,7 +12,7 @@ type Layers = [(&'static str, &'static [&'static str])];
 /// crate の置き場と、そのモジュールの向き。
 const PERSONALITIES: [(&str, &Layers); 3] = [
     ("crates/sake-process/src/", &[("lib", &[]), ("abort", &[]), ("areas", &[]), ("space", &["abort"])]),
-    ("crates/sake-mac/src/", &[("lib", &[]), ("stack", &[]), ("end", &[]), ("calls", &["end"]), ("run", &["calls", "end", "stack"])]),
+    ("crates/sake-mac/src/", &[("lib", &[]), ("stack", &[]), ("end", &[]), ("calls", &["end"]), ("home", &["calls"]), ("run", &["calls", "end", "stack"])]),
     (
         "crates/sake-linux/src/",
         &[
@@ -23,8 +23,11 @@ const PERSONALITIES: [(&str, &Layers); 3] = [
             ("end", &["elf"]),
             ("stack", &["elf"]),
             ("mman", &["elf", "end", "errno", "stack"]),
-            ("calls", &["end", "errno", "input", "mman", "stack"]),
-            ("run", &["calls", "elf", "end", "input", "mman", "stack"]),
+            ("thread", &["errno", "stack"]),
+            ("segments", &["errno"]),
+            ("signals", &["end", "errno"]),
+            ("calls", &["end", "errno", "input", "mman", "segments", "signals", "thread"]),
+            ("run", &["calls", "elf", "end", "input", "mman", "segments", "signals", "stack", "thread"]),
         ],
     ),
 ];

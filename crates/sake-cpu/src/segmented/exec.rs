@@ -10,7 +10,7 @@
 use crate::decode::DecodeError;
 use crate::decode::segmented::decode;
 use crate::exec::{Access, Bus, Cause, MemFault, Unsupported, fetch, load_value, offset_of, step_inst};
-use crate::inst::{AddrSize, Inst, MemRef, Op, Place, Rep, StrOp, Target, Trap, Value};
+use crate::inst::{AddrSize, Inst, MemRef, Op, Place, Rep, Seg, StrOp, Target, Trap, Value};
 use crate::state::{Flags, Reg, RegRef, Regs, Width};
 use crate::{alu, exec};
 
@@ -138,6 +138,8 @@ const fn stopped(exit: exec::Exit, refused: bool, reg: SegReg) -> Stop {
         exec::Exit::Gate(at) => Stop::Gate(at),
         exec::Exit::Unsupported(what) => Stop::Unsupported(what),
         exec::Exit::TimeStamp => Stop::TimeStamp,
+        // セグメントのレジスタへの MOV (8E) は [`SegOp::LoadSeg`] に解読される。平らな形で渡された命令は、この CPU には無い。
+        exec::Exit::LoadSegment(_) => Stop::Exception(Exception::InvalidOpcode),
         exec::Exit::Trap(trap) => match trap {
             Trap::DivideError(why) => Stop::Exception(Exception::Divide(why)),
             Trap::InvalidOpcode => Stop::Exception(Exception::InvalidOpcode),
@@ -233,7 +235,7 @@ fn flat<W: World>(cpu: &mut SegCpu, world: &mut W, inst: SegInst, op: Op) -> Res
         op
     };
     let mut window = Window { world, data, code, refused: false };
-    let done = step_inst(&mut cpu.cpu, &mut window, Inst { len: inst.len, op, atomicity: inst.atomicity });
+    let done = step_inst(&mut cpu.cpu, &mut window, Inst { len: inst.len, op, atomicity: inst.atomicity, seg: Seg::Flat });
     let refused = window.refused;
     let done = done.map_err(|exit| stopped(exit, refused, inst.segment));
     if completed(&done) {
