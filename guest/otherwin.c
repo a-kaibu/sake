@@ -9,6 +9,9 @@
  * 呼び出しか (sent=1) は InSendMessage で分かる。IME と、ほかのプロセスが窓を見るためのメッセージは書かない。WM_PAINT は、
  * 置かれたメッセージが尽きてから届くので、呼ぶ側の次の送信と前後する。それも書かない。マウスのメッセージは、
  * 前面になった窓の上にポインタがあるときだけ来るので書かない。
+ *
+ * SetForegroundWindow は待たずに返り、断られたとき (前面の権利の無い CI の実機) は活性化のメッセージが後から届く。呼ぶ側は
+ * 窓のスレッドが活性化 (WM_ACTIVATE) を済ませるのを待ってから先へ進む。
  */
 #include "out.h"
 #include "gdi.h"
@@ -28,6 +31,7 @@ IMPORT BOOL WINAPI InSendMessage(void);
 static HWND window;
 static HANDLE ready;
 static HANDLE calm;
+static HANDLE active;
 static char heard[4096];
 static DWORD heard_len;
 
@@ -78,6 +82,9 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
     note(" result=");
     note_hex((DWORD)result);
     note("\r\n");
+    if (msg == 0x6 && (wparam & 0xFFFFu) != 0) {
+        SetEvent(active);
+    }
     return result;
 }
 
@@ -139,9 +146,12 @@ static void end(const char *name, DWORD result) {
 void entry(void) {
     HANDLE thread;
     HDC dc;
+    BOOL foreground;
+    DWORD error;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     ready = CreateEventA(NULL, FALSE, FALSE, NULL);
     calm = CreateEventA(NULL, FALSE, FALSE, NULL);
+    active = CreateEventA(NULL, FALSE, FALSE, NULL);
     thread = CreateThread(NULL, 0, owner, NULL, 0, NULL);
     WaitForSingleObject(ready, INFINITE);
     settle();
@@ -153,7 +163,11 @@ void entry(void) {
     line("visible.after", (DWORD)IsWindowVisible(window));
     line("foreground.after_show", GetForegroundWindow() == window);
     SetLastError(MARK);
-    end("foreground", (DWORD)SetForegroundWindow(window));
+    foreground = SetForegroundWindow(window);
+    error = GetLastError();
+    WaitForSingleObject(active, 10000);
+    SetLastError(error);
+    end("foreground", (DWORD)foreground);
     line("foreground.after", GetForegroundWindow() == window);
     SetLastError(MARK);
     end("show.again", (DWORD)SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, 0x43));
