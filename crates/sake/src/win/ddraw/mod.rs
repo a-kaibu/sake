@@ -8,6 +8,7 @@
 pub mod cases;
 pub mod api;
 mod ask;
+mod between;
 mod create;
 mod make;
 pub(crate) mod faces;
@@ -25,6 +26,7 @@ pub(crate) mod search;
 mod tables;
 mod surface;
 mod tex;
+pub mod tint;
 mod transfer;
 pub mod vtables;
 
@@ -398,17 +400,6 @@ impl Surface {
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(crate) const fn is(&self, bits: u32) -> bool {
         self.caps.caps & bits != 0
-    }
-
-    /// 転送が比べる転送元の色のキー。
-    ///
-    /// # 契約
-    /// - 後: キーを画素のビットに絞った値 @test(sake::guests ddkey::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: キーはどの値でも (ビットを絞るだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
-    pub(crate) fn color_key(&self) -> Option<u32> {
-        self.key.map(|key| self.format().keyed(key))
     }
 
     /// 画素の形式。

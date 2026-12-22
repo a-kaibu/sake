@@ -4,6 +4,7 @@
 //! ここはゲストのメモリに触れない。呼び出し側が面のメモリから行の帯を読み、ここで画素を書き換え、
 //! 書き戻す。規則は Windows 実機の出力 (guest/ddraw.golden) で確かめる。
 
+use super::tint::{Key, Tint};
 use crate::win::geom::Point;
 use crate::win::pixels::{self, Masks};
 
@@ -47,6 +48,10 @@ pub enum Format {
     Rgb555,
     /// 16 ビット、赤 0xF800・緑 0x7E0・青 0x1F。
     Rgb565,
+    /// 16 ビット、[`Format::Rgb555`] の色と、一番上のビットの α。
+    Argb1555,
+    /// 16 ビット、赤 0xF00・緑 0xF0・青 0xF と、上の 4 ビットの α。
+    Argb4444,
     /// 8 ビット、色表の番号。
     Indexed8,
     /// 色として読まない画素。
@@ -66,7 +71,8 @@ pub struct Unit {
 
 impl Format {
     /// 色として読む形式の全て。
-    pub const COLORS: [Format; 6] = [Format::Rgb32, Format::Argb32, Format::Rgb24, Format::Rgb555, Format::Rgb565, Format::Indexed8];
+    pub const COLORS: [Format; 8] =
+        [Format::Rgb32, Format::Argb32, Format::Rgb24, Format::Rgb555, Format::Rgb565, Format::Argb1555, Format::Argb4444, Format::Indexed8];
 
     /// 一続きに置かれる画素のまとまり。
     ///
@@ -77,7 +83,7 @@ impl Format {
         let (width, height, bytes) = match self {
             Format::Rgb32 | Format::Argb32 | Format::Raw(Cell::Bits32) => (1, 1, 4),
             Format::Rgb24 | Format::Raw(Cell::Bits24) => (1, 1, 3),
-            Format::Rgb555 | Format::Rgb565 | Format::Raw(Cell::Bits16) => (1, 1, 2),
+            Format::Rgb555 | Format::Rgb565 | Format::Argb1555 | Format::Argb4444 | Format::Raw(Cell::Bits16) => (1, 1, 2),
             Format::Indexed8 | Format::Raw(Cell::Bits8 | Cell::Planar) => (1, 1, 1),
             Format::Raw(Cell::Bits4) => (2, 1, 1),
             Format::Raw(Cell::Bits2) => (4, 1, 1),
@@ -128,7 +134,7 @@ impl Format {
         let rows = height.div_ceil(self.unit().height);
         match self {
             Format::Raw(Cell::Planar) => rows.checked_add(rows.div_ceil(2)),
-            Format::Rgb32 | Format::Argb32 | Format::Rgb24 | Format::Rgb555 | Format::Rgb565 | Format::Indexed8 | Format::Raw(_) => Some(rows),
+            Format::Rgb32 | Format::Argb32 | Format::Rgb24 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 | Format::Argb4444 | Format::Indexed8 | Format::Raw(_) => Some(rows),
         }
     }
 
@@ -176,18 +182,18 @@ impl Format {
         low & self.mask()
     }
 
-    /// 色マスク。色表の番号と、色として読まない画素なら `None`。
+    /// GDI と描画が読む色マスク。色表の番号と、GDI の描かない画素なら `None`。
     ///
     /// # 契約
-    /// - 拒む: 8 ビットの索引と [`Format::Raw`] なら `None` @test(planes_address_each_pixel_once)
+    /// - 拒む: 8 ビットの索引と A4R4G4B4 と [`Format::Raw`] なら `None` @test(planes_address_each_pixel_once)
     /// - 後: 32 ビットと 24 ビットは 8-8-8、16 ビットは 5-5-5 か 5-6-5 @test(planes_address_each_pixel_once)
     #[must_use]
     pub const fn masks(self) -> Option<Masks> {
         match self {
             Format::Rgb32 | Format::Argb32 | Format::Rgb24 => Some(Masks::RGB888),
-            Format::Rgb555 => Some(Masks::RGB555),
+            Format::Rgb555 | Format::Argb1555 => Some(Masks::RGB555),
             Format::Rgb565 => Some(Masks::RGB565),
-            Format::Indexed8 | Format::Raw(_) => None,
+            Format::Argb4444 | Format::Indexed8 | Format::Raw(_) => None,
         }
     }
 }
@@ -450,6 +456,33 @@ pub fn fill(bytes: &mut [u8], plane: Plane, rect: Rect, raw: u32) -> Option<()> 
     Some(())
 }
 
+/// 画素のまとまり (DXT のブロックか YUV の組) のバイトを、矩形 `from` から同じ大きさの矩形 `to` へ写す。
+///
+/// # 契約
+/// - 前: 二つの面の形式は同じで、矩形はまとまりの角にある
+/// - 拒む: 矩形の大きさか形式が違うか、矩形が面の外か、バイト列が足りなければ `None`
+/// - 後: 矩形のまとまりのバイトを写した @test(sake::guests ddblocks::the_default_host_matches_windows)
+/// - 変える: dst
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut [u8], Plane, Rect, &[u8], Plane, Rect) -> Option<()>)]
+pub fn copy_units(dst: &mut [u8], plane: Plane, to: Rect, src: &[u8], source: Plane, from: Rect) -> Option<()> {
+    if from.size() != to.size() || plane.format != source.format || !plane.contains(to) || !source.contains(from) {
+        return None;
+    }
+    let (width, height) = from.size();
+    let length = usize::try_from(plane.format.row(width)?).ok()?;
+    let [left, top, into, down] = [from.left, from.top, to.left, to.top].map(u32::try_from);
+    let (left, top, into, down) = (left.ok()?, top.ok()?, into.ok()?, down.ok()?);
+    let step = usize::try_from(plane.format.unit().height).ok()?;
+    for y in (0..height).step_by(step) {
+        let read = usize::try_from(source.offset(left, top.checked_add(y)?)?).ok()?;
+        let write = usize::try_from(plane.offset(into, down.checked_add(y)?)?).ok()?;
+        dst.get_mut(write..write.checked_add(length)?)?.copy_from_slice(src.get(read..read.checked_add(length)?)?);
+    }
+    Some(())
+}
+
 /// 拡大か縮小の、転送先の番号から転送元の番号への写像の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scale {
@@ -459,6 +492,11 @@ pub enum Scale {
     Down,
     /// 24 ビットの面、鏡映、重なる面の中の拡大と縮小: i×元÷先 の切り捨て。
     Floor,
+    /// 表示装置。拡大は両端の画素の真ん中を合わせ、縮小は画素の真ん中のある画素を採る。真ん中が境にちょうど当たれば、
+    /// 縮小の比が整数なら後、ほかは前の画素 (実機: guest/ddscale.golden)。
+    Device,
+    /// 表示装置が A4R4G4B4 から別の形式へ写すとき。境に当たれば後の画素 (実機: guest/ddscale.golden)。
+    DeviceAlpha,
 }
 
 /// 拡大か縮小の写像。転送先の番号 `i` の画素が、転送元のどの画素から来るか。
@@ -486,10 +524,33 @@ pub fn scale_index(scale: Scale, from: u32, to: u32, i: u32) -> Option<u32> {
         Scale::Floor => 0,
         Scale::Across if from < to => last.checked_div(2)?,
         Scale::Down if from < to => from.checked_div(2)?,
+        Scale::Device => return device_index(from, to, i, false),
+        Scale::DeviceAlpha => return device_index(from, to, i, true),
         Scale::Across | Scale::Down => from.checked_div(to)?.checked_div(2)?.checked_mul(to)?.checked_add(to.checked_div(2)?)?,
     };
     let index = u64::from(i).checked_mul(u64::from(from))?.checked_add(u64::from(error))?.checked_div(u64::from(to))?;
     Some(u32::try_from(index).ok()?.min(last))
+}
+
+/// 表示装置の写像。`late` は、境に当たった画素をいつも後にするか。
+///
+/// # 契約
+/// - 前: `from` と `to` は 1 以上で違い、`i` は `to` より小さい
+/// - 拒む: 大きさが 0 なら `None`
+/// - 後: 転送元の画素の番号 (転送元の大きさより小さい) @kani(ddraw_scaled_pixels_stay_in_the_source) @test(sake::guests ddscale::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (届かなければ None で返す全関数)
+#[flux_rs::spec(fn(u32, u32, u32, bool) -> Option<u32>)]
+fn device_index(from: u32, to: u32, i: u32, late: bool) -> Option<u32> {
+    let last = from.checked_sub(1)?;
+    // 拡大の歩みは、端の画素から端の画素まで。
+    let (rise, run) = if from < to { (last, to.checked_sub(1)?) } else { (from, to) };
+    let middle = u64::from(i).checked_mul(2)?.checked_add(1)?.checked_mul(u64::from(rise))?;
+    let whole = u64::from(run).checked_mul(2)?;
+    let index = u32::try_from(middle.checked_div(whole)?).ok()?;
+    // 割り切れない歩みは切り捨てた値で持たれるので、境に当たる画素は前になる。
+    let early = !late && middle.checked_rem(whole)? == 0 && rise.checked_rem(run)? != 0;
+    Some(if early { index.checked_sub(1)? } else { index }.min(last))
 }
 
 /// 転送元の矩形を鏡に映す向き。
@@ -546,12 +607,28 @@ pub struct Transfer {
     pub from: Rect,
     /// 転送先の矩形。
     pub to: Rect,
-    /// 転送元の色のキー (この値の画素は書かない)。
-    pub key: Option<u32>,
+    /// 転送元の色のキー (当たる画素は書かない)。
+    pub key: Option<Key>,
     /// 鏡映。
     pub mirror: Mirror,
     /// 同じ面の中の転送の違い ([`within`])。違う面なら既定。
     pub within: Within,
+    /// 拡大と縮小をするもの。
+    pub means: Means,
+    /// 形式の変換。無ければ画素のビットをそのまま写す。
+    pub tint: Option<Tint>,
+}
+
+/// 転送をするもの。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Means {
+    /// CPU (DirectDraw のソフトウェアの転送)。
+    #[default]
+    Processor,
+    /// 表示装置 ([`Scale::Device`])。
+    Device,
+    /// 表示装置が A4R4G4B4 から別の形式へ写すとき ([`Scale::DeviceAlpha`])。
+    DeviceAlpha,
 }
 
 impl Transfer {
@@ -561,14 +638,19 @@ impl Transfer {
     /// - 後: `from` から `to` への、キー・鏡映・同じ面の中の違いの無い転送 @test(transfers_repeat_pixels)
     #[must_use]
     pub fn plain(from: Rect, to: Rect) -> Transfer {
-        Transfer { from, to, key: None, mirror: Mirror::default(), within: Within::default() }
+        Transfer { from, to, key: None, mirror: Mirror::default(), within: Within::default(), means: Means::Processor, tint: None }
     }
 
     /// 形式 `format` の面での、横と縦の写像の種類。
     ///
     /// # 契約
-    /// - 後: 24 ビットの面、どちらかの鏡映、重なる面の中の拡大と縮小なら両方 [`Scale::Floor`]、ほかは横と縦 @test(transfers_follow_the_pixel_model)
+    /// - 後: 表示装置ならその写像。CPU なら、24 ビットの面、どちらかの鏡映、重なる面の中の拡大と縮小なら両方 [`Scale::Floor`]、ほかは横と縦 @test(transfers_follow_the_pixel_model)
     const fn scales(&self, format: Format) -> (Scale, Scale) {
+        match self.means {
+            Means::Processor => {}
+            Means::Device => return (Scale::Device, Scale::Device),
+            Means::DeviceAlpha => return (Scale::DeviceAlpha, Scale::DeviceAlpha),
+        }
         if matches!(format, Format::Rgb24) || self.mirror.across || self.mirror.down || self.within.floor {
             (Scale::Floor, Scale::Floor)
         } else {
@@ -615,8 +697,9 @@ impl Work<'_> {
     #[flux_rs::spec(fn(&Self, &mut [u8], Plane, Rect) -> Option<()>)]
     fn region(&self, dst: &mut [u8], plane: Plane, cut: Rect) -> Option<()> {
         let Some(area) = self.part.overlap(cut) else { return Some(()) };
-        let Transfer { from, to, key, mirror, within: _ } = self.transfer;
-        if from.width()? == to.width()? && !mirror.across {
+        let Transfer { from, to, key, mirror, within: _, means: _, tint } = self.transfer;
+        let plain = tint.is_none() && !matches!(key, Some(Key::Color { .. }));
+        if plain && from.width()? == to.width()? && !mirror.across {
             // 横が等倍で鏡映も無ければ、列は転送元の行に続けて並ぶ。
             return self.straight(dst, plane, area);
         }
@@ -626,16 +709,22 @@ impl Work<'_> {
             let count = usize::try_from(distance(left, area.right)?).ok()?.min(BLOCK);
             let columns = columns.get_mut(..count)?;
             for (column, x) in columns.iter_mut().zip(left..) {
-                *column = self.column(plane, x)?;
+                *column = self.column(x)?;
             }
             for y in area.top..area.bottom {
                 let line = self.line(plane, y)?;
                 let out = self.span(dst, plane, Point { x: left, y }, count)?;
-                match plane.format.bytes() {
-                    1 => pick::<1>(out.as_chunks_mut().0, line, columns, key)?,
-                    2 => pick::<2>(out.as_chunks_mut().0, line, columns, key)?,
-                    3 => pick::<3>(out.as_chunks_mut().0, line, columns, key)?,
-                    _ => pick::<4>(out.as_chunks_mut().0, line, columns, key)?,
+                match (self.source.plane.format.bytes(), plane.format.bytes(), plain) {
+                    (1, _, true) => pick::<1>(out.as_chunks_mut().0, line, columns, key)?,
+                    (2, _, true) => pick::<2>(out.as_chunks_mut().0, line, columns, key)?,
+                    (3, _, true) => pick::<3>(out.as_chunks_mut().0, line, columns, key)?,
+                    (_, _, true) => pick::<4>(out.as_chunks_mut().0, line, columns, key)?,
+                    (1, 2, false) => dye::<1, 2>(out.as_chunks_mut().0, line, columns, self.transfer)?,
+                    (1, _, false) => dye::<1, 4>(out.as_chunks_mut().0, line, columns, self.transfer)?,
+                    (2, 2, false) => dye::<2, 2>(out.as_chunks_mut().0, line, columns, self.transfer)?,
+                    (2, _, false) => dye::<2, 4>(out.as_chunks_mut().0, line, columns, self.transfer)?,
+                    (_, 2, false) => dye::<4, 2>(out.as_chunks_mut().0, line, columns, self.transfer)?,
+                    (_, _, false) => dye::<4, 4>(out.as_chunks_mut().0, line, columns, self.transfer)?,
                 }
             }
             left = left.checked_add(i32::try_from(count).ok()?)?;
@@ -646,7 +735,7 @@ impl Work<'_> {
     /// 横が等倍で鏡映の無い転送の、`area` の画素を書く。
     ///
     /// # 契約
-    /// - 前: `area` は `part` に入り、横は等倍で鏡映も無い
+    /// - 前: `area` は `part` に入り、横は等倍で鏡映も変換も無く、キーは [`Key::Whole`]
     /// - 拒む: バイト列が面より短ければ、書けたところまで書いて `None`
     /// - 後: `area` の画素を、続いて並ぶ転送元の画素にする。キーと同じ画素は変えない @test(transfers_follow_the_pixel_model)
     /// - 変える: dst
@@ -655,11 +744,15 @@ impl Work<'_> {
     #[flux_rs::spec(fn(&Self, &mut [u8], Plane, Rect) -> Option<()>)]
     fn straight(&self, dst: &mut [u8], plane: Plane, area: Rect) -> Option<()> {
         let count = usize::try_from(area.width()?).ok()?;
-        let start = self.column(plane, area.left)?;
+        let start = self.column(area.left)?;
+        let key = self.transfer.key.and_then(|key| match key {
+            Key::Whole(key) => Some(key),
+            Key::Color { .. } => None,
+        });
         for y in area.top..area.bottom {
             let out = self.span(dst, plane, Point { x: area.left, y }, count)?;
             let line = self.line(plane, y)?.get(start..start.checked_add(out.len())?)?;
-            match (self.transfer.key, plane.format.bytes()) {
+            match (key, plane.format.bytes()) {
                 (None, _) => out.copy_from_slice(line),
                 (Some(key), 1) => sift::<1>(out.as_chunks_mut().0, line.as_chunks().0, key)?,
                 (Some(key), 2) => sift::<2>(out.as_chunks_mut().0, line.as_chunks().0, key)?,
@@ -677,15 +770,16 @@ impl Work<'_> {
     /// - 後: [`Transfer::scales`] の横の写像の列の位置 @test(transfers_follow_the_pixel_model)
     ///
     /// 篩型で絞らない: 座標はどの値でも (全関数)
-    #[flux_rs::spec(fn(&Self, Plane, i32) -> Option<usize>)]
-    fn column(&self, plane: Plane, x: i32) -> Option<usize> {
+    #[flux_rs::spec(fn(&Self, i32) -> Option<usize>)]
+    fn column(&self, x: i32) -> Option<usize> {
         let Transfer { from, to, mirror, .. } = self.transfer;
-        let (across, _) = self.transfer.scales(plane.format);
+        let format = self.source.plane.format;
+        let (across, _) = self.transfer.scales(format);
         let wide = to.width()?;
         let index = distance(to.left, x)?;
         let index = if mirror.across { wide.checked_sub(1)?.checked_sub(index)? } else { index };
         let column = u32::try_from(from.left).ok()?.checked_add(scale_index(across, from.width()?, wide, index)?)?;
-        usize::try_from(column.checked_mul(plane.format.bytes())?).ok()
+        usize::try_from(column.checked_mul(format.bytes())?).ok()
     }
 
     /// 転送先の行 `y` へ写す転送元の行から後のバイト列。
@@ -736,7 +830,7 @@ impl Work<'_> {
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&Self, &mut [u8], Plane, Rect) -> Option<()>)]
     fn trail(&self, dst: &mut [u8], plane: Plane, cut: Rect) -> Option<()> {
-        let Transfer { from, to, key: _, mirror: _, within: Within { extra, floor: _ } } = self.transfer;
+        let Transfer { from, to, key: _, mirror: _, within: Within { extra, floor: _ }, means: _, tint: _ } = self.transfer;
         let shifted = Rect { left: to.left.checked_sub(i32::from(extra))?, right: to.left, ..to };
         let bounds = plane.bounds().moved(self.corner.x, self.corner.y)?;
         let Some(area) = shifted.overlap(cut).and_then(|area| area.overlap(bounds)) else { return Some(()) };
@@ -779,14 +873,18 @@ fn sift<const N: usize>(out: &mut [[u8; N]], line: &[[u8; N]], key: u32) -> Opti
 /// 転送元の行 `line` の `columns` の位置の画素を、順に `out` へ写す。
 ///
 /// # 契約
+/// - 前: キーは [`Key::Whole`]
 /// - 拒む: 行が足りなければ、書けたところまで書いて `None`
 /// - 後: キーと同じ画素を除いて写した @test(transfers_follow_the_pixel_model)
 /// - 変える: out
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&mut [[u8; N]], &[u8], &[usize], Option<u32>) -> Option<()>)]
-fn pick<const N: usize>(out: &mut [[u8; N]], line: &[u8], columns: &[usize], key: Option<u32>) -> Option<()> {
-    let word = key.map(u32::to_le_bytes);
+#[flux_rs::spec(fn(&mut [[u8; N]], &[u8], &[usize], Option<Key>) -> Option<()>)]
+fn pick<const N: usize>(out: &mut [[u8; N]], line: &[u8], columns: &[usize], key: Option<Key>) -> Option<()> {
+    let word = key.and_then(|key| match key {
+        Key::Whole(key) => Some(key.to_le_bytes()),
+        Key::Color { .. } => None,
+    });
     let key = word.as_ref().and_then(|word| word.first_chunk::<N>());
     for (cell, column) in out.iter_mut().zip(columns) {
         let texel = line.get(*column..)?.first_chunk::<N>()?;
@@ -797,19 +895,47 @@ fn pick<const N: usize>(out: &mut [[u8; N]], line: &[u8], columns: &[usize], key
     Some(())
 }
 
+/// 転送元の行 `line` の `columns` の位置の画素を、順に [`Transfer::tint`] で変えて `out` へ書く。
+///
+/// # 契約
+/// - 前: 転送元の画素は `N` バイト、転送先は `M` バイト
+/// - 拒む: 行が足りなければ、書けたところまで書いて `None`
+/// - 後: キーの当たる画素を除いて、変えた画素を書いた @test(sake::guests ddcross::the_default_host_matches_windows) @test(sake::guests ddscale::the_default_host_matches_windows)
+/// - 変える: out
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(&mut [[u8; M]], &[u8], &[usize], Transfer) -> Option<()>)]
+fn dye<const N: usize, const M: usize>(out: &mut [[u8; M]], line: &[u8], columns: &[usize], transfer: Transfer) -> Option<()> {
+    for (cell, column) in out.iter_mut().zip(columns) {
+        let texel = line.get(*column..)?.first_chunk::<N>()?;
+        let mut word = [0; 4];
+        word.first_chunk_mut::<N>()?.copy_from_slice(texel);
+        let raw = u32::from_le_bytes(word);
+        if transfer.key.is_some_and(|key| key.drops(raw)) {
+            continue;
+        }
+        let made = match transfer.tint {
+            Some(tint) => tint.apply(raw),
+            None => raw,
+        };
+        *cell = *made.to_le_bytes().first_chunk::<M>()?;
+    }
+    Some(())
+}
+
 /// 転送元の矩形を転送先の矩形へ [`scale_index`] の規則で写した画のうち、面に入る部分だけを書く。面の左上の画素は、転送先の座標の
 /// `corner` にある。転送先の矩形は面よりどれだけ大きくても (画面の外へ出ても) よく、面の外の画素は計算しない。
 ///
 /// # 契約
-/// - 拒む: 画素のバイト数が違う、転送元の矩形が面の外、転送先の矩形が空なら何も書かずに `None`。バイト列が面より短ければ、書けたところまで書いて `None` @test(a_part_of_a_transfer_matches_the_whole)
+/// - 拒む: 変換も無いのに画素のバイト数が違う、転送元の矩形が面の外、転送先の矩形が空なら何も書かずに `None`。バイト列が面より短ければ、書けたところまで書いて `None` @test(a_part_of_a_transfer_matches_the_whole)
 /// - 後: 面の各画素のうち転送先の矩形 (と [`Within::extra`] の画素) に入るものは、矩形の全体へ写したときと同じ画素。色のキーと同じ画素、クリップの矩形の外、転送先の矩形の外は変えない @test(a_part_of_a_transfer_matches_the_whole) @test(transfers_follow_the_pixel_model)
 /// - 変える: dst
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut [u8], Plane, Point<i32>, Source, Transfer, Option<&[Rect]>) -> Option<()>)]
 pub fn stretch(dst: &mut [u8], plane: Plane, corner: Point<i32>, source: Source<'_>, transfer: Transfer, clip: Option<&[Rect]>) -> Option<()> {
-    let Transfer { from, to, key: _, mirror: _, within: _ } = transfer;
-    if plane.format.bytes() != source.plane.format.bytes() || !source.plane.contains(from) {
+    let Transfer { from, to, key: _, mirror: _, within: _, means: _, tint } = transfer;
+    if tint.is_none() && plane.format.bytes() != source.plane.format.bytes() || !source.plane.contains(from) {
         return None;
     }
     to.width()?;

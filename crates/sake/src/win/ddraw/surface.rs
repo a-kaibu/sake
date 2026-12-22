@@ -1014,10 +1014,11 @@ pub(super) fn get_dc(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> R
     let depth = match plane.format() {
         Format::Rgb32 | Format::Argb32 => Depth::Rgb32,
         Format::Rgb24 => Depth::Rgb24,
-        Format::Rgb555 => Depth::Rgb555,
+        Format::Rgb555 | Format::Argb1555 => Depth::Rgb555,
         Format::Rgb565 => Depth::Rgb565,
         Format::Indexed8 => Depth::Indexed8,
-        Format::Raw(_) => return Err(unsupported(API, DdrawCase::OtherPixelFormat)),
+        // 実機: GDI の描かない形式は DC を開けない (guest/ddblocks.golden)。
+        Format::Argb4444 | Format::Raw(_) => return Ok(Reply::Return(DDERR_CANTCREATEDC)),
     };
     let layout = GdiLayout::borrowed(plane.width(), plane.height(), depth, plane.pitch()).ok_or(state("面の並び"))?;
     // 8 ビット: 付けた色表か、付けていなければ標準の色を写す。

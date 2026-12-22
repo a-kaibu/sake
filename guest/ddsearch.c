@@ -11,6 +11,7 @@ static DWORD called;
 static DWORD shown;
 static DWORD sums[4];
 static DWORD repeats;
+static DWORD offered;
 static void *mine[8];
 static DWORD mine_count;
 static DWORD sizes[128];
@@ -41,6 +42,7 @@ static HRESULT WINAPI listed(void *surface, void *seen_desc, void *context) {
         size_count++;
     }
     called++;
+    offered += surface == NULL;
     if (called > shown) {
         if (surface != NULL) {
             release(surface);
@@ -72,6 +74,7 @@ static HRESULT WINAPI listed(void *surface, void *seen_desc, void *context) {
 static void reset(DWORD most) {
     called = 0;
     repeats = 0;
+    offered = 0;
     size_count = 0;
     shown = most;
 }
@@ -79,7 +82,20 @@ static void reset(DWORD most) {
 static void search(DWORD root, DWORD flags) {
     HRESULT hr = ((ENUM)SLOT(dd[root], 9))(dd[root], flags, desc, NULL, (void *)listed);
     word("hr", (DWORD)hr);
-    word("calls", called);
+    if (offered == 0) {
+        word("calls", called);
+    } else {
+        /* 大きさごとの数は、つないだ画面の持つモードの数で変わるので、どの大きさも同じ数かだけを書く。 */
+        DWORD i;
+        DWORD even = 1;
+        for (i = 0; i < size_count; i++) {
+            even &= size_runs[i] == size_runs[0];
+        }
+        word("sizes", size_count);
+        word("many", size_runs[0] > 1);
+        word("even", even);
+        word("repeats", repeats == called);
+    }
 }
 
 /* 面を一つだけ作り、その記述を写して一つずつの欄を照らす。 */
@@ -236,15 +252,11 @@ static void creatable(DWORD root) {
         word("creatable", i);
         reset(4);
         search(root, 0x0a);
-        word("repeats", repeats);
-        word("sizes", size_count);
         put("\r\n");
         if (i < 2) {
             for (k = 0; k < size_count; k++) {
                 put(" ");
                 put_hex(sizes[k]);
-                put(":");
-                put_hex(size_runs[k]);
             }
             put("\r\n");
         }

@@ -382,18 +382,19 @@ fn offered(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, desc: 
     Ok(Some(SurfaceDesc { size: form.size(), flags: described.flags | desc.flags & kept, pitch, ..described }.bytes_of(form)))
 }
 
-/// 呼び返しが戻った後。0 ならそこで止めて DD_OK、さもなければ残りの面のうちまだある次の面を呼ぶ。
+/// 呼び返しが戻った後。作った面の列挙で 0 ならそこで止めて DD_OK、さもなければ残りの面のうちまだある次の面を呼ぶ。
+/// 実機: 作れる面の列挙は 0 でも止まらない (guest/ddlisted.golden)。
 ///
 /// # 契約
 /// - 拒む: 参照の数か区画が尽きれば `Limit`
-/// - 後: 結果が 0 なら DD_OK、さもなければ残りの面で [`call_surface`] @test(sake::guests ddcaps::the_default_host_matches_windows) @test(sake::guests ddenumref::the_default_host_matches_windows)
+/// - 後: 作った面の列挙で結果が 0 なら DD_OK、さもなければ残りの面で [`call_surface`] @test(sake::guests ddcaps::the_default_host_matches_windows) @test(sake::guests ddenumref::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`call_surface`] に従う
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, Walk, u32) -> Result<Reply, End>)]
 pub fn enum_surfaces_returned(ctx: &mut Ctx<'_, '_, Ddraw>, walk: Walk, result: u32) -> Result<Reply, End> {
-    if result == 0 {
+    if result == 0 && matches!(walk.rest, Rest::Made(_)) {
         return Ok(Reply::Return(DD_OK));
     }
     call_surface(ctx, walk)

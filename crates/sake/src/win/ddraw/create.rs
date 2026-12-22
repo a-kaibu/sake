@@ -141,8 +141,8 @@ const fn four(name: &[u8; 4], cell: Cell, offers: Offers) -> Known {
 const KNOWN: [Known; 34] = [
     plain(0x40, 16, [0xf800, 0x7e0, 0x1f, 0], Format::Rgb565, ALL),
     plain(0x40, 16, [0x7c00, 0x3e0, 0x1f, 0], Format::Rgb555, ALL),
-    plain(0x41, 16, [0x7c00, 0x3e0, 0x1f, 0x8000], Format::Raw(Cell::Bits16), MOST),
-    plain(0x41, 16, [0xf00, 0xf0, 0xf, 0xf000], Format::Raw(Cell::Bits16), MOST),
+    plain(0x41, 16, [0x7c00, 0x3e0, 0x1f, 0x8000], Format::Argb1555, MOST),
+    plain(0x41, 16, [0xf00, 0xf0, 0xf, 0xf000], Format::Argb4444, MOST),
     plain(0x40, 16, [0xf00, 0xf0, 0xf, 0], Format::Raw(Cell::Bits16), TEXTURE),
     plain(0x40, 24, [0xff_0000, 0xff00, 0xff, 0], Format::Rgb24, SYSTEM),
     plain(0x40, 24, [0xff, 0xff00, 0xff_0000, 0], Format::Raw(Cell::Bits24), SYSTEM),

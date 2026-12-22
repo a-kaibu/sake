@@ -1,0 +1,245 @@
+//! 二つの面の間の転送と塗りを、誰がどうするか。面の置き場所と形式だけで決まり、画素は読まない。
+//!
+//! 実機 (guest/ddblocks.golden・guest/ddcross.golden・guest/ddscale.golden): システムメモリどうしは CPU が、ビデオメモリどうしは表示装置が写す。
+//! CPU は形式を変えず、表示装置は変える。二つの置き場所の間は、同じ形式なら CPU、違えば表示装置への転送路 (同じ大きさだけ) が写す。
+
+use super::api::E_NOTIMPL;
+use super::blit::{Cell, Format, Means};
+use super::desc::PixelFormat;
+use super::surface::E_FAIL;
+use super::tint::Tint;
+use super::{DDSCAPS_VIDEOMEMORY, Surface};
+use crate::win::cases::DdrawCase;
+
+const DDPF_RGB: u32 = 0x40;
+const DDPF_ZBUFFER: u32 = 0x400;
+/// 1・2・4 ビットの色表の番号。
+const DDPF_SMALL_PALETTES: u32 = 0x1808;
+
+/// 画素の、転送から見た種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Cloth {
+    /// RGB と、8 ビットの色表の番号。
+    Color,
+    /// 深度。
+    Depth,
+    /// CPU が写さない形式 (4 ビット以下・α だけ・明るさ・傾き)。
+    Loose,
+    /// 横 2 画素ずつの YUV。
+    Pair,
+    /// 色の面が別にある YUV。
+    Planar,
+    /// 4×4 画素ずつの DXT。
+    Block,
+}
+
+/// 転送の片側の面。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Side {
+    described: PixelFormat,
+    pub(super) format: Format,
+    video: bool,
+}
+
+impl Side {
+    /// 面 `surface` の、転送から見たところ。
+    ///
+    /// # 契約
+    /// - 後: 面の記述の形式・画素の形式と、ビデオメモリにあるか
+    ///
+    /// 篩型で絞らない: 状態を写すだけ
+    #[flux_rs::spec(fn(&Surface) -> Side)]
+    pub(super) const fn of(surface: &Surface) -> Side {
+        Side { described: surface.described, format: surface.format(), video: surface.is(DDSCAPS_VIDEOMEMORY) }
+    }
+
+    /// 画素の種類。
+    ///
+    /// # 契約
+    /// - 後: まとまりの形か、記述の旗で決まる種類 @test(sake::guests ddblocks::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+    #[flux_rs::spec(fn(&Self) -> Cloth)]
+    const fn cloth(&self) -> Cloth {
+        let flags = self.described.flags;
+        match self.format {
+            Format::Raw(Cell::Pair) => Cloth::Pair,
+            Format::Raw(Cell::Planar) => Cloth::Planar,
+            Format::Raw(Cell::Block8 | Cell::Block16) => Cloth::Block,
+            Format::Rgb32 | Format::Argb32 | Format::Rgb24 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 | Format::Argb4444 | Format::Indexed8 => Cloth::Color,
+            Format::Raw(Cell::Bits1 | Cell::Bits2 | Cell::Bits4 | Cell::Bits8 | Cell::Bits16 | Cell::Bits24 | Cell::Bits32) => {
+                if flags & DDPF_ZBUFFER != 0 {
+                    Cloth::Depth
+                } else if flags & DDPF_RGB != 0 && flags & DDPF_SMALL_PALETTES == 0 {
+                    Cloth::Color
+                } else {
+                    Cloth::Loose
+                }
+            }
+        }
+    }
+}
+
+/// 転送の矩形と効果の、写し方を分けるところ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Shape {
+    /// 二つの矩形の大きさが同じか。
+    pub(super) level: bool,
+    /// 転送元の矩形が面の全体か。
+    pub(super) whole: bool,
+    /// 二つの矩形の四隅が、どちらも 4 画素のまとまりの角か。
+    pub(super) aligned: bool,
+    /// 転送元の色のキーがあるか。
+    pub(super) keyed: bool,
+    /// 鏡映があるか。
+    pub(super) mirrored: bool,
+}
+
+/// 写し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Way {
+    /// CPU が、同じ形式の画素を一つずつ写す。
+    Pixels,
+    /// 画素のまとまりのバイトをそのまま写す。
+    Units,
+    /// 画素を変えながら写す。キーは表示装置の照らし方で、鏡映はしない。
+    Device {
+        /// 拡大と縮小の写像。
+        means: Means,
+        /// 形式の変換。無ければビットをそのまま写す。
+        tint: Option<Tint>,
+    },
+}
+
+/// 写さない理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Refusal {
+    /// 実機の返すエラー。
+    Answer(u32),
+    /// 実機の答えを測れない使い方。
+    Unmeasured(DdrawCase),
+}
+
+/// 面 `from` から面 `onto` への転送の写し方。
+///
+/// # 契約
+/// - 拒む: 実機の返すエラーか、測れない使い方 @test(sake::guests ddblocks::the_default_host_matches_windows) @test(sake::guests ddcross::the_default_host_matches_windows)
+/// - 後: 写し方。[`Way::Pixels`] と、変換の無い [`Way::Device`] は、一画素のバイト数の同じ面の間だけ @kani(ddraw_ways_keep_the_pixel_size)
+///
+/// 篩型で絞らない: 形式はどれでも (照らすだけ)
+#[flux_rs::spec(fn(&Side, &Side, Shape) -> Result<Way, Refusal>)]
+pub(super) fn way(onto: &Side, from: &Side, shape: Shape) -> Result<Way, Refusal> {
+    let same = onto.format == from.format && onto.described.same(&from.described);
+    match (onto.video, from.video) {
+        (false, false) => processor(onto, from, shape, same),
+        (true, true) => device(onto, from, shape, same),
+        (true, false) | (false, true) => crossing(onto, from, shape, same),
+    }
+}
+
+/// システムメモリどうしの転送。
+///
+/// # 契約
+/// - 拒む: 形式が違うか、CPU の写さない形式なら E_NOTIMPL。YUV は転送元の全体を同じ大きさに写すときだけ受ける。DXT を圧縮し直す転送は測れない使い方 @test(sake::guests ddblocks::the_default_host_matches_windows)
+/// - 後: 写し方
+///
+/// 篩型で絞らない: 形式はどれでも (照らすだけ)
+#[flux_rs::spec(fn(&Side, &Side, Shape, bool) -> Result<Way, Refusal>)]
+const fn processor(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Refusal> {
+    match (onto.cloth(), from.cloth()) {
+        (Cloth::Block, _) | (_, Cloth::Block) => {
+            if same && shape.level && shape.aligned && !shape.keyed && !shape.mirrored {
+                Ok(Way::Units)
+            } else {
+                Err(Refusal::Unmeasured(DdrawCase::BlockFormatTransfer))
+            }
+        }
+        (Cloth::Color, Cloth::Color) | (Cloth::Depth, Cloth::Depth) if same => Ok(Way::Pixels),
+        (Cloth::Pair, Cloth::Pair) if same && shape.level && shape.whole && !shape.keyed && !shape.mirrored => Ok(Way::Units),
+        (Cloth::Color | Cloth::Depth | Cloth::Loose | Cloth::Pair | Cloth::Planar, Cloth::Color | Cloth::Depth | Cloth::Loose | Cloth::Pair | Cloth::Planar) => {
+            Err(Refusal::Answer(E_NOTIMPL))
+        }
+    }
+}
+
+/// ビデオメモリどうしの転送。
+///
+/// 実機: 鏡映は効かない。色表の番号は灰色として読む。A4R4G4B4 と 16 ビットの面の間は、同じ大きさならビットのまま写る。
+///
+/// # 契約
+/// - 拒む: 番号の面への変換と、A4R4G4B4 への変換は E_FAIL。A4R4G4B4 か番号の面からのキー付きの転送と、深度の面と色の面の間と、YUV などの形式は測れない使い方 @test(sake::guests ddcross::the_default_host_matches_windows)
+/// - 後: 表示装置の写し方
+///
+/// 篩型で絞らない: 形式はどれでも (照らすだけ)
+#[flux_rs::spec(fn(&Side, &Side, Shape, bool) -> Result<Way, Refusal>)]
+fn device(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Refusal> {
+    const FAILED: Result<Way, Refusal> = Err(Refusal::Answer(E_FAIL));
+    let raw = Ok(Way::Device { means: Means::Device, tint: None });
+    if (onto.cloth(), from.cloth()) == (Cloth::Depth, Cloth::Depth) && same && !shape.keyed {
+        return raw;
+    }
+    // 実機: この二つの形式をキー付きで読むと、表示装置の描画が障害で止まる。
+    if shape.keyed && matches!(from.format, Format::Argb4444 | Format::Indexed8) {
+        return Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer));
+    }
+    match (from.format, onto.format) {
+        (Format::Argb4444, Format::Argb4444) | (Format::Indexed8, Format::Indexed8) => raw,
+        (Format::Rgb555 | Format::Rgb565 | Format::Argb1555, Format::Argb4444) if shape.level && !shape.keyed => raw,
+        (Format::Argb4444, Format::Argb1555) => Ok(Way::Device { means: Means::DeviceAlpha, tint: None }),
+        (Format::Rgb32 | Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 | Format::Argb4444, Format::Indexed8)
+        | (Format::Rgb32 | Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 | Format::Indexed8, Format::Argb4444) => FAILED,
+        (Format::Rgb24 | Format::Raw(_), _) | (_, Format::Rgb24 | Format::Raw(_)) => Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer)),
+        (
+            Format::Rgb32 | Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 | Format::Argb4444 | Format::Indexed8,
+            Format::Rgb32 | Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555,
+        ) => {
+            let means = if from.format == Format::Argb4444 { Means::DeviceAlpha } else { Means::Device };
+            Ok(Way::Device { means, tint: Tint::new(from.format, onto.format) })
+        }
+    }
+}
+
+/// システムメモリとビデオメモリの間の転送。
+///
+/// # 契約
+/// - 拒む: 形式が違えば、拡大・縮小・キー・鏡映は E_NOTIMPL、同じ大きさでも画素のバイト数が違えば E_FAIL。ただし 16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる。
+///   YUV と DXT は測れない使い方 @test(sake::guests ddcross::the_default_host_matches_windows) @test(sake::guests ddacross::the_default_host_matches_windows)
+/// - 後: 同じ形式なら CPU の写し方。違えば、画素のビットをそのまま写すか、変えながら写す
+///
+/// 篩型で絞らない: 形式はどれでも (照らすだけ)
+#[flux_rs::spec(fn(&Side, &Side, Shape, bool) -> Result<Way, Refusal>)]
+fn crossing(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Refusal> {
+    let known = |side: &Side| matches!(side.cloth(), Cloth::Color | Cloth::Depth);
+    if !known(onto) || !known(from) {
+        return Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer));
+    }
+    if same {
+        return Ok(Way::Pixels);
+    }
+    if !shape.level || shape.keyed || shape.mirrored {
+        return Err(Refusal::Answer(E_NOTIMPL));
+    }
+    if onto.format.bytes() == from.format.bytes() {
+        return Ok(Way::Device { means: Means::Device, tint: None });
+    }
+    if onto.video && matches!((from.format, onto.format), (Format::Rgb555 | Format::Rgb565 | Format::Argb1555, Format::Rgb32)) {
+        return Ok(Way::Device { means: Means::Device, tint: Tint::new(from.format, onto.format) });
+    }
+    Err(Refusal::Answer(E_FAIL))
+}
+
+/// 面 `side` を一つの値で塗れるか。
+///
+/// # 契約
+/// - 拒む: システムメモリの、色でも深度でもない面は E_NOTIMPL。ビデオメモリのそれは測れない使い方 @test(sake::guests ddblocks::the_default_host_matches_windows)
+/// - 後: 塗れる
+///
+/// 篩型で絞らない: 形式はどれでも (照らすだけ)
+#[flux_rs::spec(fn(&Side) -> Result<(), Refusal>)]
+pub(super) const fn paints(side: &Side) -> Result<(), Refusal> {
+    match (side.cloth(), side.video) {
+        (Cloth::Color | Cloth::Depth, _) => Ok(()),
+        (Cloth::Loose | Cloth::Pair | Cloth::Planar | Cloth::Block, false) => Err(Refusal::Answer(E_NOTIMPL)),
+        (Cloth::Loose | Cloth::Pair | Cloth::Planar | Cloth::Block, true) => Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer)),
+    }
+}

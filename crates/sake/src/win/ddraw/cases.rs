@@ -4,12 +4,13 @@ cases! {
     /// ddraw の、扱わない使い方。
     DdrawCase, Ddraw {
         Aggregation = "集約 (pUnkOuter)",
-        BlockFormatTransfer = "画素ごとに番地の無い形式 (4 ビット以下・YUV・DXT) の転送",
+        BlockFormatTransfer = "DXT の、圧縮し直すか展開する転送",
         ChangedGamma = "画面の明るさを変える表 (IDirectDrawGammaControl::SetGammaRamp)",
         ClearOtherTargetFormat = "対応しない形式の描画先の消去",
         ClipperDestroyedWindowToPrimary = "壊したウィンドウのクリッパの主面への転送",
         ClipperWithoutWindowToPrimary = "ウィンドウを決めていないクリッパの主面への転送",
         DestVertexNotXyzOrRhw = "XYZ か XYZRHW でない行き先の頂点バッファ",
+        DeviceTransfer = "表示装置の、障害を起こすか結果を測っていない形式の転送",
         DrawnDepthFormat = "16 ビット以外の深度の面への描画",
         DrawnTextureFormat = "アルファだけ・明るさ・傾き・YUV・DXT などのテクスチャの描画",
         DrawVertexBufferOtherFvf = "D3DFVF_TLVERTEX でも XYZ 系でもない頂点バッファの描画",

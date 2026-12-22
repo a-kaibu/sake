@@ -216,7 +216,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
             return Err(unsupported(api, DdrawCase::DrawnTextureFormat));
         }
         // 実機: COLORKEYENABLE (41) が立っていて面にキーがあれば、合うテクセルは透ける (d3d7ckey.golden)
-        let key = if key_enabled { texsurf.color_key() } else { None };
+        let key = if key_enabled { texsurf.key.map(|low| texsurf.format().keyed(low)) } else { None };
         tex_band = read_band(process, env, api, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format(), key));
     }
     // 深度 — 描画先に深度の面が貼り付いていて、テスト (ステート 7) が効いていれば読む

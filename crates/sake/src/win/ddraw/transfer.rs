@@ -3,8 +3,10 @@
 use kome::ProcessId;
 
 use super::api::*;
-use super::blit::{self, Format, Mirror, Plane, Rect, Source, Transfer, Within};
+use super::between::{self, Refusal, Shape, Side, Way};
+use super::blit::{self, Format, Means, Mirror, Plane, Rect, Source, Transfer, Within};
 use super::desc::{BltFx, Layout};
+use super::tint::Key;
 use super::surface::{DDERR_INVALIDOBJECT, E_FAIL, pixels_of};
 use super::{Clipper, DDSCAPS_PRIMARYSURFACE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Kind, Surface};
 use crate::end::End;
@@ -209,7 +211,7 @@ pub(super) enum Work {
     Copy {
         /// 鏡映。
         mirror: Mirror,
-        /// 透かす転送元の色。
+        /// 透かす転送元の色 (渡されたままの値)。
         key: Option<u32>,
     },
     /// 転送先を一つの値で塗る。
@@ -218,14 +220,9 @@ pub(super) enum Work {
     MirrorOfNothing,
 }
 
-/// 転送元の面のうち、[`plan`] の見るところ。
+/// 転送元の面のうち、[`plan`] の見るところ: SetColorKey で決めたキー。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct From {
-    /// SetColorKey で決めたキー。
-    pub(super) key: Option<u32>,
-    /// 画素の形式。
-    pub(super) format: Format,
-}
+pub(super) struct From(pub(super) Option<u32>);
 
 /// 転送先の面のうち、[`plan`] の見るところ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -267,7 +264,7 @@ pub(super) fn plan(flags: u32, fx: &BltFx, onto: Onto, from: Option<From>) -> Re
     }
     let kept = match (flags & DDBLT_KEYSRC != 0, from) {
         (true, None) => return Err(DDERR_INVALIDOBJECT),
-        (true, Some(from)) => Some(from.key.ok_or(DDERR_INVALIDPARAMS)?),
+        (true, Some(from)) => Some(from.0.ok_or(DDERR_INVALIDPARAMS)?),
         (false, _) => None,
     };
     if flags & DDBLT_KEYDEST != 0 {
@@ -296,8 +293,10 @@ pub(super) fn plan(flags: u32, fx: &BltFx, onto: Onto, from: Option<From>) -> Re
     {
         return Ok(Work::Paint(paint));
     }
-    let Some(from) = from else { return if mirror == Mirror::default() { Err(DDERR_INVALIDPARAMS) } else { Ok(Work::MirrorOfNothing) } };
-    let key = if flags & DDBLT_KEYSRCOVERRIDE != 0 { Some(fx.src_key.low & from.format.mask()) } else { kept };
+    if from.is_none() {
+        return if mirror == Mirror::default() { Err(DDERR_INVALIDPARAMS) } else { Ok(Work::MirrorOfNothing) };
+    }
+    let key = if flags & DDBLT_KEYSRCOVERRIDE != 0 { Some(fx.src_key.low) } else { kept };
     Ok(Work::Copy { mirror, key })
 }
 
@@ -368,7 +367,7 @@ fn read_fx(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, flags: u32, fx: u32)
 /// - 拒む: 面でないハンドル、読めない引数、`to_primary` の拒む主面への転送なら `End`。
 ///   ほかは次の順に最初に当たるエラー: `read_fx` の誤り、Lock か DC の残る面は DDERR_SURFACEBUSY、[`plan`] の誤り、リストの無いクリッパは DDERR_NOCLIPLIST、
 ///   転送先の空か面の外の矩形は DDERR_INVALIDRECT、転送元の無い鏡映は DDERR_NOMIRRORHW、転送元の空か面の外の矩形は DDERR_INVALIDRECT、
-///   一画素のバイト数の違う面の間は E_NOTIMPL、ビデオメモリの写しの面 (DuplicateSurface) は E_FAIL
+///   ほかは [`send`] の答え
 /// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を [`blit::stretch`] の規則で写すか、値で塗って DD_OK @test(sake::guests ddmix::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読むために借りるか、書く途中で止まる
@@ -389,7 +388,7 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
         return Ok(Reply::Return(DDERR_SURFACEBUSY));
     }
     let onto = Onto { depth: target.is(DDSCAPS_ZBUFFER), format: target.format() };
-    let work = match plan(flags, &fx, onto, origin.map(|origin| From { key: origin.color_key(), format: origin.format() })) {
+    let work = match plan(flags, &fx, onto, origin.map(|origin| From(origin.key))) {
         Ok(work) => work,
         Err(error) => return Ok(Reply::Return(error)),
     };
@@ -407,7 +406,9 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
         if lent(target) {
             return Ok(Reply::Return(E_FAIL));
         }
-        flat(target, API)?;
+        if let Err(refusal) = between::paints(&Side::of(target)) {
+            return refused(API, refusal);
+        }
         paint(ctx, this, to, value, &clip)?;
         return Ok(Reply::Return(DD_OK));
     };
@@ -415,39 +416,113 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
     if !origin.plane.contains(from) {
         return Ok(Reply::Return(DDERR_INVALIDRECT));
     }
-    if target.format().bytes() != origin.format().bytes() {
-        return Ok(Reply::Return(E_NOTIMPL));
+    let Work::Copy { mirror, key } = work else { return Err(state("転送元のある塗りつぶし")) };
+    send(ctx, API, (this, source), Sent { from, to, mirror, key }, &clip)
+}
+
+/// 確かめた矩形と効果の転送。
+#[derive(Clone, Copy)]
+struct Sent {
+    from: Rect,
+    to: Rect,
+    mirror: Mirror,
+    key: Option<u32>,
+}
+
+/// 写さない理由を API の答えにする。
+///
+/// # 契約
+/// - 拒む: 実機の答えを測れない使い方は `End`
+/// - 後: 実機の返すエラー @test(sake::guests ddblocks::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 理由はどれでも (写すだけ)
+#[flux_rs::spec(fn(&str, Refusal) -> Result<Reply, End>)]
+fn refused(api: &'static str, refusal: Refusal) -> Result<Reply, End> {
+    match refusal {
+        Refusal::Answer(error) => Ok(Reply::Return(error)),
+        Refusal::Unmeasured(case) => Err(unsupported(api, case)),
     }
-    flat(target, API)?;
-    flat(origin, API)?;
+}
+
+/// 面 `source` から面 `this` へ、[`between::way`] の決めた写し方で写す。
+///
+/// # 契約
+/// - 前: 転送元の矩形は面の中にあり、転送先の矩形は空でない
+/// - 拒む: [`between::way`] の拒むエラーと使い方、ビデオメモリの写しの面 (DuplicateSurface) は E_FAIL、`copy` と `to_primary` の拒むものなら `End`
+/// - 後: 主面ならクリッパのウィンドウへ、ほかなら面へ写して DD_OK @test(sake::guests ddcross::the_default_host_matches_windows) @test(sake::guests ddblocks::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (u32, u32), Sent, &Clip) -> Result<Reply, End>)]
+fn send(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, u32), sent: Sent, clip: &Clip) -> Result<Reply, End> {
+    let Sent { from, to, mirror, key } = sent;
+    let (target, origin) = (surface(ctx.dll(), api, this)?, surface(ctx.dll(), api, source)?);
+    let (onto, side) = (Side::of(target), Side::of(origin));
+    let shape = Shape {
+        level: from.size() == to.size(),
+        whole: from == origin.plane.bounds(),
+        aligned: cornered(from) && cornered(to),
+        keyed: key.is_some(),
+        mirrored: mirror != Mirror::default(),
+    };
+    let way = match between::way(&onto, &side, shape) {
+        Ok(way) => way,
+        Err(refusal) => return refused(api, refusal),
+    };
     if lent(target) || lent(origin) {
         return Ok(Reply::Return(E_FAIL));
     }
-    match work {
-        Work::MirrorOfNothing => return Err(state("転送元のある、転送元の無い鏡映")),
-        Work::Paint(value) => paint(ctx, this, to, value, &clip)?,
-        Work::Copy { mirror, key } => {
-            let transfer = Transfer { from, to, key, mirror, within: Within::default() };
-            if matches!(clip, Clip::Window) {
-                to_primary(ctx, this, source, transfer)?;
-            } else {
-                copy(ctx, API, this, source, transfer, &clip)?;
-            }
+    let plain = Transfer::plain(from, to);
+    let transfer = match way {
+        Way::Units => {
+            units(ctx, api, (this, source), from, to)?;
+            return Ok(Reply::Return(DD_OK));
         }
+        Way::Pixels => Transfer { key: key.map(|low| Key::Whole(side.format.keyed(low))), mirror, ..plain },
+        Way::Device { means, tint } => {
+            let key = match key {
+                Some(low) => Some(Key::device(side.format, onto.format, low).ok_or(state("表示装置の読まない形式のキー"))?),
+                None => None,
+            };
+            Transfer { key, means, tint, ..plain }
+        }
+    };
+    if matches!(clip, Clip::Window) {
+        to_primary(ctx, this, source, transfer)?;
+    } else {
+        copy(ctx, api, this, source, transfer, clip)?;
     }
     Ok(Reply::Return(DD_OK))
 }
 
-/// 転送できる面か。
+/// 矩形の四隅が、どれも 4×4 画素のまとまりの角か。
 ///
 /// # 契約
-/// - 拒む: 画素ごとに番地の無い形式 (4 ビット以下・YUV・DXT) は、Windows の答えを測っていないので `End`
-/// - 後: 画素ごとに番地がある
+/// - 後: 四辺が全て 4 の倍数なら真 @test(sake::guests ddblocks::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 状態を見るだけ
-#[flux_rs::spec(fn(&Surface, &str) -> Result<(), End>)]
-fn flat(surface: &Surface, api: &'static str) -> Result<(), End> {
-    if surface.format().is_flat() { Ok(()) } else { Err(unsupported(api, DdrawCase::BlockFormatTransfer)) }
+/// 篩型で絞らない: 座標はどの値でも (ビットを見るだけ)
+#[flux_rs::spec(fn(Rect) -> bool)]
+const fn cornered(rect: Rect) -> bool {
+    (rect.left | rect.top | rect.right | rect.bottom) & 3 == 0
+}
+
+/// 画素のまとまりのバイトを、矩形 `from` から同じ大きさの矩形 `to` へ写す。
+///
+/// # 契約
+/// - 前: 二つの面の形式は同じ。二つの矩形はまとまりの角にあり、それぞれの面の中にある
+/// - 拒む: 面でない、主面、読み書きできない画素なら `End`
+/// - 後: まとまりのバイトを写した @test(sake::guests ddblocks::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (u32, u32), Rect, Rect) -> Result<(), End>)]
+fn units(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, u32), from: Rect, to: Rect) -> Result<(), End> {
+    let origin = read_surface_band(ctx, api, source, from)?;
+    let mut target = read_surface_band(ctx, api, this, to)?;
+    blit::copy_units(&mut target.bytes, target.plane, target.rect, &origin.bytes, origin.plane, origin.rect).ok_or(state("確かめた転送ができない"))?;
+    write_band(ctx, &target)
 }
 
 /// ビデオメモリの、画素を他の面に借りる写し (DuplicateSurface) か (実機: 転送のどちら側でも E_FAIL)。
@@ -464,9 +539,9 @@ const fn lent(surface: &Surface) -> bool {
 /// オフスクリーン面からオフスクリーン面への転送。
 ///
 /// # 契約
-/// - 前: 転送元の矩形は面の中にあり、転送先の矩形は空でない。二つの面の一画素のバイト数は同じ
+/// - 前: 転送元の矩形は面の中にあり、転送先の矩形は空でない。変換が無ければ、二つの面の一画素のバイト数は同じ
 /// - 拒む: 面でない、主面、読み書きできない画素なら `End`
-/// - 後: 転送先の帯を読み、転送元の帯を [`blit::stretch`] の規則で写して書き戻した。同じ画素のメモリの間なら [`blit::within`] の違いを付ける
+/// - 後: 転送先の帯を読み、転送元の帯を [`blit::stretch`] の規則で写して書き戻した。CPU の、同じ画素のメモリの間なら [`blit::within`] の違いを付ける
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる
 /// - 順序: 両方の帯を読んでから写し、最後に書き戻す
@@ -477,7 +552,7 @@ fn copy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, source: u32,
     let target = surface(ctx.dll(), api, this)?;
     let plane = target.plane;
     let shared = pixels_of(target, api)? == pixels_of(surface(ctx.dll(), api, source)?, api)?;
-    let within = if shared {
+    let within = if shared && transfer.means == Means::Processor {
         blit::within(plane.format(), transfer.from, transfer.to, transfer.key.is_none() && transfer.mirror == Mirror::default())
     } else {
         Within::default()
@@ -605,7 +680,7 @@ pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u
 /// # 契約
 /// - 拒む: 主面、読めない引数なら `End`。ほかは次の順に最初に当たるエラー: WAIT・DONOTWAIT・SRCCOLORKEY・DESTCOLORKEY のほかの旗は DDERR_INVALIDPARAMS、
 ///   矩形が空か面の外なら DDERR_INVALIDRECT、`fast_key` のエラー、宛先にクリッパがあれば DDERR_BLTFASTCANTCLIP、
-///   Lock か DC の残る面は DDERR_SURFACEBUSY、一画素のバイト数の違う面の間は E_NOTIMPL、ビデオメモリの写しの面は E_FAIL
+///   Lock か DC の残る面は DDERR_SURFACEBUSY、ほかは [`send`] の答え
 /// - 後: 転送元の矩形を (x, y) へ等倍で、キーを指せば色のキーを除いて写し、DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数か帯を読むために借りるか、書く途中で止まる
@@ -627,7 +702,7 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     }
     let (width, height) = from.size();
     let Some(to) = Rect::at(x, y, width, height).filter(|to| target.plane.contains(*to)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
-    let key = match fast_key(flags, origin.color_key()) {
+    let key = match fast_key(flags, origin.key) {
         Ok(key) => key,
         Err(hr) => return Ok(Reply::Return(hr)),
     };
@@ -637,14 +712,5 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     if busy(target) || busy(origin) {
         return Ok(Reply::Return(DDERR_SURFACEBUSY));
     }
-    if target.format().bytes() != origin.format().bytes() {
-        return Ok(Reply::Return(E_NOTIMPL));
-    }
-    flat(target, API)?;
-    flat(origin, API)?;
-    if lent(target) || lent(origin) {
-        return Ok(Reply::Return(E_FAIL));
-    }
-    copy(ctx, API, this, source, Transfer { key, ..Transfer::plain(from, to) }, &Clip::Free)?;
-    Ok(Reply::Return(DD_OK))
+    send(ctx, API, (this, source), Sent { from, to, mirror: Mirror::default(), key }, &Clip::Free)
 }

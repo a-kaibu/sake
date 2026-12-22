@@ -12,6 +12,9 @@ static HRESULT WINAPI listed(void *surface, void *seen_desc, void *context) {
     const DWORD *words = seen_desc;
     (void)context;
     called++;
+    if (surface == NULL && called > 12) {
+        return 0;
+    }
     put(" [");
     if (surface == NULL) {
         put("null");
@@ -23,7 +26,7 @@ static HRESULT WINAPI listed(void *surface, void *seen_desc, void *context) {
     word("bits", words[21]);
     word("caps", words[26]);
     put("]");
-    /* 作れる面の列挙の長さは、つないだ画面の数で変わるので、初めの分だけで止める。 */
+    /* 作れる面の列挙の長さは、つないだ画面の数で変わるので、初めの分だけを書いて止めようとする (実機は止まらない)。 */
     return surface != NULL || called < 12;
 }
 
@@ -50,7 +53,11 @@ static void search(DWORD root, DWORD flags, const char *name, const struct wante
     }
     hr = ((ENUM)SLOT(dd[root], 9))(dd[root], flags, wanted == NULL ? NULL : desc, NULL, (void *)listed);
     word("hr", (DWORD)hr);
-    word("calls", called);
+    if (called > 12) {
+        put(" past the cancel");
+    } else {
+        word("calls", called);
+    }
     put("\r\n");
 }
 
@@ -88,7 +95,10 @@ static void enumerated(DWORD root) {
         search(root, 0x11, NAMES[i], &ASKED[i]);
         search(root, 0x12, NAMES[i], &ASKED[i]);
         search(root, 0x14, NAMES[i], &ASKED[i]);
-        search(root, 0x0a, NAMES[i], &ASKED[i]);
+        /* 大きさを決めずに形式を決めた、作れる面の列挙は、何万回も呼ぶので ddsearch.c に任せる。 */
+        if (ASKED[i].flags != HAS_FORMAT) {
+            search(root, 0x0a, NAMES[i], &ASKED[i]);
+        }
         search(root, 0x09, NAMES[i], &ASKED[i]);
         search(root, 0x0c, NAMES[i], &ASKED[i]);
     }

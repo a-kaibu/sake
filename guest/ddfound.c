@@ -35,7 +35,7 @@ static HRESULT WINAPI listed(void *surface, void *seen_desc, void *context) {
         return 1;
     }
     /* 作れる面の列挙の長さは、つないだ画面の数で変わるので、初めの分だけで止める。 */
-    return shown == 0 || called < shown;
+    return 1;
 }
 
 static void search(DWORD root, DWORD flags, DWORD most) {
@@ -44,7 +44,12 @@ static void search(DWORD root, DWORD flags, DWORD most) {
     shown = most;
     hr = ((ENUM)SLOT(dd[root], 9))(dd[root], flags, desc, NULL, (void *)listed);
     word("hr", (DWORD)hr);
-    word("calls", called);
+    /* 作れる面の列挙の長さは、つないだ画面の数で変わる。 */
+    if (shown != 0 && called > shown) {
+        put(" and more");
+    } else {
+        word("calls", called);
+    }
 }
 
 /* 能力の語の一つずつのビット。大きさは決めておく。 */
