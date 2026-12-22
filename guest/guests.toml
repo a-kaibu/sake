@@ -4168,6 +4168,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "sharemap"
+about = "名前の付いた写像を二つのプロセスで使うゲスト (`guest/sharemap.c`): 読み書き・書くまで共有・SEC_RESERVE の確定が互いに見えることと、持ったまま終わったプロセスの後の写像。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d2dload"
 about = "d2d1.dll を名前だけで読み込み、放し、読み込み直したときの最後のエラーと、名前で引く関数のゲスト (`guest/d2dload.c`)。"
 golden = true
