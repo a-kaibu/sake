@@ -173,6 +173,9 @@ impl Down {
 /// # 契約
 /// - 拒む: 幅に収まらない語があれば `None`
 /// - 後: 下の桁から並べたバイト列 @test(sake-linux stack::tests::the_stack_reads_back_what_was_given)
+///
+/// 篩型で絞らない: 語はどの値でも (収まるかを確かめる)
+#[flux_rs::spec(fn(&[u64], AddrWidth) -> Option<Vec<u8>>)]
 fn encode(words: &[u64], width: AddrWidth) -> Option<Vec<u8>> {
     match width {
         AddrWidth::Bits32 => words.iter().map(|word| u32::try_from(*word).ok()).collect::<Option<Vec<u32>>>().map(|words| le_bytes(&words)),
@@ -269,7 +272,7 @@ mod tests {
 
     /// `at` の語と、`at` の文字列を読む道具。
     fn word(abi: Abi, stack: &Stack, at: u64) -> u64 {
-        let from = &stack.bytes[usize::try_from(at - stack.pointer).unwrap()..];
+        let from = &stack.bytes[usize::try_from(at.strict_sub(stack.pointer)).unwrap()..];
         match abi.width() {
             AddrWidth::Bits32 => u64::from(u32::from_le_bytes(*from.first_chunk().unwrap())),
             AddrWidth::Bits64 => u64::from_le_bytes(*from.first_chunk().unwrap()),
@@ -277,7 +280,7 @@ mod tests {
     }
 
     fn text(stack: &Stack, at: u64) -> &CStr {
-        CStr::from_bytes_until_nul(&stack.bytes[usize::try_from(at - stack.pointer).unwrap()..]).unwrap()
+        CStr::from_bytes_until_nul(&stack.bytes[usize::try_from(at.strict_sub(stack.pointer)).unwrap()..]).unwrap()
     }
 
     proptest! {
@@ -289,9 +292,9 @@ mod tests {
             let environment: Vec<&CStr> = environment.iter().map(AsRef::as_ref).collect();
             let stack = initial(abi, &image(), contents(&arguments, &environment), 0x1234).unwrap();
             prop_assert_eq!(stack.pointer % 16, 0);
-            prop_assert_eq!(usize::try_from(abi.task_end() - stack.pointer).unwrap(), stack.bytes.len());
+            prop_assert_eq!(usize::try_from(abi.task_end().strict_sub(stack.pointer)).unwrap(), stack.bytes.len());
             let mut at = stack.pointer;
-            let mut next = || { let value = word(abi, &stack, at); at += if abi == Abi::I386 { 4 } else { 8 }; value };
+            let mut next = || { let value = word(abi, &stack, at); at = at.strict_add(if abi == Abi::I386 { 4 } else { 8 }); value };
             prop_assert_eq!(usize::try_from(next()).unwrap(), arguments.len());
             for list in [&arguments, &environment] {
                 for wanted in list {

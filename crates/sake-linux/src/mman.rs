@@ -21,8 +21,6 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-/// プロセスが置ける最も低い番地 (vm.mmap_min_addr) の既定。プロセスは、これを越える特権 (CAP_SYS_RAWIO) を持たない。
-pub const LOWEST: u64 = 0x1_0000;
 /// 上から下へ探すときの、最も低い番地。
 const SEARCH_LOWEST: u64 = PAGE_BYTES;
 /// 伸びるスタックの下に空ける幅 (256 ページ)。
@@ -110,7 +108,7 @@ pub struct ProcessMemory<R> {
     area_limit: usize,
     /// 置ける最も低い番地。
     lowest: u64,
-    /// 望む番地が低すぎるときに上げる先で、スタックが伸びられる最も低い番地。設定がカーネルの組み込みの値 [`LOWEST`] より低くても、
+    /// 望む番地が低すぎるときに上げる先で、スタックが伸びられる最も低い番地。設定がカーネルの組み込みの値 ([`Abi::lowest`]) より低くても、
     /// 組み込みの値までは下がらない。
     raised: u64,
     /// brk の初めの値と今の値。
@@ -133,6 +131,22 @@ const fn protection(bits: u32) -> Prot {
     Prot::NONE.with_if(Access::Read, read).with_if(Access::Write, write).with_if(Access::Execute, execute)
 }
 
+/// `start` から `unit` だけ余分に空いている所の、`unit` の倍数の最も高い番地。
+///
+/// # 契約
+/// - 前: `unit` は 0 でなく、`start` に `unit` を足しても溢れない @caller
+/// - 後: `start` より上、`unit` 以内で、`unit` の倍数 @kani(linux_huge_page_boundary)
+///
+/// 篩型で絞らない: 番地はどの値でも (引くだけ)
+#[flux_rs::spec(fn(u64, u64) -> u64)]
+const fn highest_aligned(start: u64, unit: u64) -> u64 {
+    let end = start.saturating_add(unit);
+    match end.checked_rem(unit) {
+        Some(over) => end.saturating_sub(over),
+        None => end,
+    }
+}
+
 impl<R: Region> ProcessMemory<R> {
     /// `abi` のプロセスの空のアドレス空間 `space` に、イメージ `image` の区画を置く。`lowest` は置ける最も低い番地。
     ///
@@ -151,7 +165,7 @@ impl<R: Region> ProcessMemory<R> {
             objects: 0,
             area_limit: AREA_LIMIT,
             lowest,
-            raised: lowest.max(LOWEST),
+            raised: lowest.max(abi.lowest()),
             break_start: start,
             break_now: start,
             read_executes: read_executes(abi, image.stack),
@@ -445,7 +459,7 @@ impl<R: Region> ProcessMemory<R> {
         let bytes = page_up(len);
         let replaces = flags & MAP_FIXED_NOREPLACE == 0;
         let chosen = flags & MAP_FIXED != 0 || !replaces;
-        let start = if chosen { self.fixed(hint, bytes)? } else { self.place_for(hint, bytes)? };
+        let start = if chosen { self.fixed(hint, bytes)? } else { self.place_for(hint, bytes, flags & MAP_TYPE != MAP_SHARED)? };
         let end = start.saturating_add(bytes);
         let occupied = self.areas.overlaps(start, end);
         if !replaces && occupied {
@@ -504,15 +518,28 @@ impl<R: Region> ProcessMemory<R> {
         Ok(start)
     }
 
-    /// 望む番地 `hint` (0 なら無し) から、`bytes` バイトを置く番地を決める。
+    /// `bytes` バイトが入る空き。上から下へ探し、無ければ下から上へ探す。
+    ///
+    /// # 契約
+    /// - 拒む: 入る空きが無ければ `None`
+    /// - 後: 使われている所にも、スタックの下の隙間にも重ならない先頭 @test(memory_calls_match_linux)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, u64) -> Option<u64>)]
+    fn free(&self, bytes: u64) -> Option<u64> {
+        let areas = self.areas.as_slice();
+        highest_gap(areas, GUARD_GAP, SEARCH_LOWEST, self.abi.mmap_base(), bytes).or_else(|| lowest_gap(areas, GUARD_GAP, self.abi.bottom_up_base(), self.abi.task_end(), bytes))
+    }
+
+    /// 望む番地 `hint` (0 なら無し) から、`bytes` バイトを置く番地を決める。`private` は、このプロセスだけのページか。
     ///
     /// # 契約
     /// - 拒む: 入る空きが無ければ ENOMEM
-    /// - 後: 望む番地が空いていればそのページ、そうでなければ最も高い空き
+    /// - 後: 望む番地が空いていればそのページ、そうでなければ最も高い空き。望む番地が無く、大きなページの倍数の長さなら、その境に揃える @test(sake-linux mman::tests::arm64_places_memory_where_linux_does)
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, u64, u64) -> Result<u64, Failure>)]
-    fn place_for(&self, hint: u64, bytes: u64) -> Result<u64, Failure> {
+    #[flux_rs::spec(fn(&Self, u64, u64, bool) -> Result<u64, Failure>)]
+    fn place_for(&self, hint: u64, bytes: u64, private: bool) -> Result<u64, Failure> {
         let limit = self.abi.task_end();
         if bytes > limit {
             return Err(Errno::NoMemory.into());
@@ -525,8 +552,9 @@ impl<R: Region> ProcessMemory<R> {
                 return Ok(start);
             }
         }
-        highest_gap(self.areas.as_slice(), GUARD_GAP, SEARCH_LOWEST, self.abi.mmap_base(), bytes)
-            .or_else(|| lowest_gap(self.areas.as_slice(), GUARD_GAP, self.abi.bottom_up_base(), limit, bytes))
+        let huge = self.abi.huge_page().filter(|huge| hint == 0 && private && bytes.checked_rem(*huge) == Some(0));
+        huge.and_then(|huge| self.free(bytes.checked_add(huge)?).map(|start| highest_aligned(start, huge)))
+            .or_else(|| self.free(bytes))
             .ok_or(Failure::Errno(Errno::NoMemory))
             .and_then(|start| if start < self.lowest { Err(Failure::Errno(Errno::NotPermitted)) } else { Ok(start) })
     }

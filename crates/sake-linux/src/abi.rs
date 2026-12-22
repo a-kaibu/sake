@@ -26,7 +26,7 @@ impl Abi {
     /// 番地と、C の `long`・`size_t` の幅。
     ///
     /// # 契約
-    /// - 後: i386 は 32 ビット、Arm64 は 64 ビット
+    /// - 後: i386 は 32 ビット、Arm64 は 64 ビット @test(sake-linux stack::tests::the_stack_reads_back_what_was_given)
     #[must_use]
     pub const fn width(self) -> AddrWidth {
         match self {
@@ -68,6 +68,33 @@ impl Abi {
         match self {
             Abi::I386 => 0x5555_5000,
             Abi::Arm64 => 0x4000_0000_0000,
+        }
+    }
+
+    /// プロセスが置ける最も低い番地 (vm.mmap_min_addr) の既定。プロセスは、これを越える特権 (CAP_SYS_RAWIO) を持たない。
+    ///
+    /// # 契約
+    /// - 後: i386 は 64 KiB、Arm64 は 32 KiB @test(sake-linux mman::tests::arm64_places_memory_where_linux_does)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u64{v: v <= 0x1_0000})]
+    pub const fn lowest(self) -> u64 {
+        match self {
+            Abi::I386 => 0x1_0000,
+            Abi::Arm64 => 0x8000,
+        }
+    }
+
+    /// 長さがこの倍数の新しいマッピングを、この境に揃えて置く幅 (THP の一つの大きなページ)。32 ビットのプロセスでは揃えない。
+    ///
+    /// # 契約
+    /// - 拒む: 揃えないプロセスなら `None`
+    /// - 後: 64 ビットのプロセスなら 2 MiB @test(sake-linux mman::tests::arm64_places_memory_where_linux_does)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> Option<u64{v: v == 0x20_0000}>)]
+    pub const fn huge_page(self) -> Option<u64> {
+        match self {
+            Abi::I386 => None,
+            Abi::Arm64 => Some(0x20_0000),
         }
     }
 

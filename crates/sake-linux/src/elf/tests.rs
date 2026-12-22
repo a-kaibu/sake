@@ -5,8 +5,9 @@ use kome::Prot;
 use proptest::prelude::*;
 use crate::abi::Abi;
 use kome::AddrWidth;
+use sake_process::space::PAGE_BYTES;
 
-const PAGE: u64 = 0x1000;
+const PAGE: u64 = PAGE_BYTES;
 const CODE: u64 = 0x0804_8000;
 const ABIS: [Abi; 2] = [Abi::I386, Abi::Arm64];
 

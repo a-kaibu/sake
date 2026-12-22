@@ -167,7 +167,7 @@ fn wide(bytes: &[u8], at: usize, width: AddrWidth) -> Option<u64> {
 /// プログラムヘッダ一つの長さ。
 ///
 /// # 契約
-/// - 後: Elf32_Phdr は 32、Elf64_Phdr は 56
+/// - 後: Elf32_Phdr は 32、Elf64_Phdr は 56 @test(sake-linux elf::tests::segments_above_4_gib_keep_their_address)
 #[must_use]
 #[flux_rs::spec(fn(AddrWidth) -> u16{v: v <= 56})]
 pub const fn program_header_len(width: AddrWidth) -> u16 {
@@ -193,6 +193,9 @@ struct Header {
 /// # 契約
 /// - 拒む: `exe` がヘッダより短ければ `None`
 /// - 後: 入口、プログラムヘッダの表の位置・一つの長さ・数 @test(sake-linux elf::tests::other_files_are_refused_with_their_reason)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (足りるかを確かめる)
+#[flux_rs::spec(fn(&[u8], AddrWidth) -> Option<Header>)]
 fn header(exe: &[u8], width: AddrWidth) -> Option<Header> {
     let (table, size, count, len) = match width {
         AddrWidth::Bits32 => (28, 42, 44, 52),

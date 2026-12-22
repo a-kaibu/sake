@@ -529,7 +529,10 @@ sake-linux elf::tests::a_segment_shows_whole_file_pages
 sake-linux elf::tests::any_bytes_parse_without_panicking
 sake-linux elf::tests::other_files_are_refused_with_their_reason
 sake-linux elf::tests::protections_follow_the_flags
+sake-linux elf::tests::segments_above_4_gib_keep_their_address
 sake-linux elf::tests::the_rest_of_the_last_page_is_zero_only_past_the_file_part
+sake-linux mman::tests::arm64_places_memory_where_linux_does
+sake-linux mman::tests::only_old_i386_programs_run_what_they_read
 sake-linux mman::tests::the_number_of_areas_is_limited
 sake-linux stack::tests::the_stack_reads_back_what_was_given
 sake-linux stack::tests::too_long_arguments_are_refused

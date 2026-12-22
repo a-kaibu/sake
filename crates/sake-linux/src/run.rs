@@ -18,7 +18,7 @@ use crate::calls::{self, Service};
 use crate::elf::{self, ElfError};
 use crate::end::{End, Signal, Unsupported, state};
 use crate::input::Input;
-use crate::mman::{LOWEST, ProcessMemory};
+use crate::mman::ProcessMemory;
 use crate::stack::{self, Contents};
 
 /// 実行の設定。
@@ -35,7 +35,7 @@ pub struct Options {
 impl Default for Options {
     /// マッピングの数は Linux の既定 (vm.max_map_count) と同じ。
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT.with_mappings(65_530).with_backings(65_530), lowest: LOWEST }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT.with_mappings(65_530).with_backings(65_530), lowest: Abi::I386.lowest() }
     }
 }
 
