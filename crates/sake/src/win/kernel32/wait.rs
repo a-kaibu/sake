@@ -5,11 +5,11 @@
 //! 警告可能でない待ちと同じ答えになる (Windows 実機: guest/waittimer.golden の ex_*)。
 
 use crate::win::cases::Kernel32Case;
-use kome::{Deadline, Instant, Interruptible, ObjectId, WaitMode, WaitStart};
+use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
 use crate::win::winmm::timer::Periods;
 
-use crate::win::error::{INFINITE, WAIT_FAILED, WAIT_TIMEOUT, WinError};
+use crate::win::error::{INFINITE, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::api::{Api, api, pseudo, unsupported};
 use crate::win::{Core, Pending, Reply, state};
@@ -109,7 +109,7 @@ fn wait_one(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32, mil
         Waitable::Failed(handle) => return ctx.fail(unwaitable(handle), WAIT_FAILED),
     };
     match or_limit(ctx.env().kernel.wait(thread, &[object], WaitMode::Any, deadline, interruptible))? {
-        Ok(WaitStart::Done(outcome)) => Ok(Reply::Return(crate::win::wait_value(outcome)?)),
+        Ok(WaitStart::Done(outcome)) => Ok(Reply::Return(wait_value(outcome)?)),
         Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
         Err(_) => ctx.fail(WinError::NO_SYSTEM_RESOURCES, WAIT_FAILED),
     }
@@ -128,6 +128,25 @@ pub(in crate::win) enum Waitable {
     Failed(Unwaitable),
 }
 
+/// kernel32 の関数の待ち `pending` が解けた。
+///
+/// # 契約
+/// - 拒む: 他の関数の待ちなら内部の不変条件の違反。それぞれの待ちの続きの拒むもの
+/// - 後: 待っていた関数の答え @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests iocp::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — それぞれの待ちの続きの失敗
+pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, pending: Pending, outcome: WaitOutcome) -> Result<Reply, End> {
+    match pending {
+        Pending::Mutex { key } => super::mutex::woken(ctx, thread, key, outcome).map(Reply::Return),
+        Pending::Many => super::waitmany::woken(ctx, thread, outcome).map(Reply::Return),
+        Pending::Section { .. } => super::sync::woken(outcome),
+        Pending::Park { address, mark } => super::park::woken(ctx, thread, address, mark, outcome),
+        Pending::Port { port, want } => super::ports::woken_by(ctx, thread, port, want, outcome),
+        Pending::Overlapped { io } => super::overlapped::woken(ctx, io),
+        Pending::Wait | Pending::Sleep | Pending::Loader { .. } | Pending::Wave | Pending::Played | Pending::Timer | Pending::Reply | Pending::StepReply | Pending::Text(_) | Pending::MsgWait | Pending::Completion { .. } | Pending::Message { .. } | Pending::Transfer { .. } | Pending::Whole { .. } => Err(state("続きを持つ kernel32 の待ちでない")),
+    }
+}
+
 /// 待ちを扱わないハンドルの中身 `object` の、扱わない使い方。待てる中身は `None`。
 ///
 /// # 契約
@@ -143,7 +162,7 @@ pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
         Object::Process(_) => Some(Kernel32Case::WaitProcess),
         Object::Token(_) => Some(Kernel32Case::WaitToken),
         Object::Socket(_) => Some(Kernel32Case::WaitSocket),
-        Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Change(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Section(..) | Object::Snapshot(_) => None,
+        Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Change(_) | Object::Port(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Section(..) | Object::Snapshot(_) => None,
     }
 }
 
@@ -164,7 +183,12 @@ pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End
         Some(Object::ChildProcess(child)) => Waitable::Object(child.exit),
         Some(Object::ChildThread(child)) => Waitable::Object(child.exit),
         Some(Object::Mutex(key)) => Waitable::Mutex(key),
-        Some(object @ (Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Process(_) | Object::Token(_) | Object::Socket(_))) => {
+        Some(Object::Port(port)) => Waitable::Object(port.ready),
+        Some(object @ Object::File(key)) => match core.asyncs.get(&key) {
+            Some(file) => Waitable::Object(file.signal),
+            None => Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?),
+        },
+        Some(object @ (Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Process(_) | Object::Token(_) | Object::Socket(_))) => {
             Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?)
         }
         Some(Object::Section(..) | Object::Snapshot(_)) => Waitable::Failed(Unwaitable::Section),
@@ -195,3 +219,20 @@ pub(in crate::win) const fn unwaitable(handle: Unwaitable) -> WinError {
 
 #[cfg(kani)]
 mod proofs;
+
+/// 待機の結果を、`WaitForSingleObject` の返す値にする。
+///
+/// # 契約
+/// - 拒む: 中断を受け付けない待機が中断されたか、位置が 32 ビットを超えれば内部の不変条件の違反
+/// - 後: WAIT_OBJECT_0 に位置を足した値、全て揃えば WAIT_OBJECT_0、時間切れなら WAIT_TIMEOUT
+///
+/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+#[flux_rs::spec(fn(WaitOutcome) -> Result<u32, End>)]
+pub(in crate::win) fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
+    match outcome {
+        WaitOutcome::Signaled { index } => WAIT_OBJECT_0.checked_add(index).ok_or(state("待機の対象の位置")),
+        WaitOutcome::AllSignaled => Ok(WAIT_OBJECT_0),
+        WaitOutcome::TimedOut => Ok(WAIT_TIMEOUT),
+        WaitOutcome::Interrupted => Err(state("中断を受け付けない待機が中断された")),
+    }
+}

@@ -9,7 +9,6 @@ use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
-use crate::win::gdi32::surface::Region;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE, WS_VISIBLE};
 use crate::win::user32::defproc::SIZE_RESTORED;
 use crate::win::user32::menu::WM_UAHINITMENU;
@@ -170,7 +169,7 @@ pub(super) fn reveal_family(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
 /// - 変える: window
 pub(super) fn put_out(window: &mut Window) {
     set_visible(window, false);
-    window.update = Region::default();
+    window.update.take();
     window.erase = false;
     window.border.painted();
 }

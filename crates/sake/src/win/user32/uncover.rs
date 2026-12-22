@@ -12,7 +12,7 @@ impl Window {
     /// - 変える: self.erase, self.update
     pub(super) fn renew(&mut self) {
         let (width, height) = self.client.size();
-        self.update = Region::rect(Area::at(0, 0, i64::from(width), i64::from(height)));
+        self.update.replace(Region::rect(Area::at(0, 0, i64::from(width), i64::from(height))));
         self.erase = true;
     }
 
@@ -38,7 +38,7 @@ impl Window {
         if bounds.intersect(self.local(rect)) != bounds {
             return false;
         }
-        self.update = Region::default();
+        self.update.take();
         self.erase = false;
         true
     }

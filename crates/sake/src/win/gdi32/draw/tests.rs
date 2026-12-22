@@ -37,20 +37,25 @@ fn pointwise(job: &ScaledBlit<'_>, xs: Range<i64>, ys: Range<i64>) -> Option<u32
     Some(result)
 }
 
+/// 幅 `width`・高さ `height` のカラー装置ビットマップへの転送先。
+fn device_target(width: i32, height: i32) -> Target {
+    let gdi = Gdi::default();
+    let bitmap = gdi.default_bitmap();
+    let layout = Layout::new(width, height, Depth::Rgb32).unwrap();
+    Target {
+        dc: gdi.new_dc(Surface::Bitmap(bitmap), None).state,
+        pixels: Pixels::Device { bitmap, layout, format: Format::Screen },
+        clip: Region::rect(layout.bounds()),
+    }
+}
+
 fn sizes(min: u32) -> impl Iterator<Item = (u32, u32)> {
     (min..=12).flat_map(move |w| (min..=12).map(move |h| (w, h)))
 }
 
 #[test]
 fn scaled_pixels_match_pointwise_reduction() {
-    let gdi = Gdi::default();
-    let bitmap = gdi.default_bitmap();
-    let layout = Layout::new(16, 20, Depth::Rgb32).unwrap();
-    let target = Target {
-        dc: gdi.new_dc(Surface::Bitmap(bitmap), None).state,
-        pixels: Pixels::Device { bitmap, layout, format: Format::Screen },
-        clip: Region::rect(layout.bounds()),
-    };
+    let target = device_target(16, 20);
     for (sw, sh) in sizes(0) {
         let pixels: Vec<_> = (1..=sw.saturating_mul(sh)).map(|i| i.wrapping_mul(0x9e37_79b9)).collect();
         let (sw, sh) = (i64::from(sw), i64::from(sh));
@@ -74,51 +79,100 @@ fn scaled_pixels_match_pointwise_reduction() {
     }
 }
 
+/// 行ごとの写しは、全ての伸縮の方法と大きさで画素ごとの写像と同じ値になる。一画素に決まらない縮小だけを断る。等倍は転送元の行を
+/// そのまま使い、拡大は転送元の行ごとに一度だけ組み立てる。
 #[test]
-fn window_copy_rows_match_pointwise() {
-    use super::scale_copy::CopyRows;
+fn scaled_rows_match_pointwise() {
+    use super::rows::Rows;
 
-    let hwnd = super::Hwnd(1);
-    let layout = Layout::new(120, -104, Depth::Rgb32).unwrap();
-    let target = Target {
-        dc: Gdi::default().new_dc(Surface::Window(hwnd), None).state,
-        pixels: Pixels::Window { hwnd, layout },
-        clip: Region::rect(layout.bounds()),
-    };
-    for (sw, sh, dw, dh) in [(3, 2, 4, 2), (2, 3, 2, 4), (3, 5, 7, 11), (12, 10, 96, 80), (1, 1, 1, 1)] {
-        let pixels: Vec<_> = std::iter::successors(Some(0xf000_0102u32), |v| Some(v.wrapping_add(0x2e37_79b9)))
-            .take(usize::try_from(sw * sh).unwrap())
-            .collect();
-        for mode in 0..=4 {
+    let target = device_target(120, 104);
+    let small = sizes(1).flat_map(|(sw, sh)| [(sw, sh, sw, sh), (sw, sh, sh, sw), (sw, sh, 7, 5), (sw, sh, sw, 9), (sw, sh, 9, sh)]);
+    for (sw, sh, dw, dh) in small.chain([(12, 10, 96, 80)]) {
+        let pixels: Vec<_> = (1..=sw.saturating_mul(sh)).map(|i| i.wrapping_mul(0x9e37_79b9)).collect();
+        let (sw, sh, dw, dh) = (i64::from(sw), i64::from(sh), i64::from(dw), i64::from(dh));
+        for mode in 1..=4 {
             let area = Area::at(3, 4, dw, dh);
             let job = ScaledBlit { target: &target, area, pat: &Pattern::Solid(0), pixels: &pixels, sw, sh, dw, dh, mode, code: SRCCOPY };
-            let partial = Area {
-                left: area.left.saturating_add(1).min(area.right.saturating_sub(1)),
-                top: area.top.saturating_add(1).min(area.bottom.saturating_sub(1)),
-                ..area
-            };
-            assert!(CopyRows::new(&ScaledBlit { code: super::PATCOPY, ..job }, area, layout).is_none());
-            assert!(CopyRows::new(&ScaledBlit { dh: sh.saturating_sub(1), ..job }, area, layout).is_none());
-            for part in [area, partial] {
-                let plan = CopyRows::new(&job, part, layout).unwrap();
-                let mut actual = vec![0x6c; usize::try_from(layout.bytes()).unwrap()];
-                let mut expected = actual.clone();
-                for y in u32::try_from(part.top).unwrap()..u32::try_from(part.bottom).unwrap() {
-                    for x in u32::try_from(part.left).unwrap()..u32::try_from(part.right).unwrap() {
-                        let pos = usize::try_from(y * layout.stride() + x * 4).unwrap();
-                        let bytes = scaled_pixel(&job, x, y).unwrap().to_le_bytes();
-                        expected.get_mut(pos..pos.saturating_add(4)).unwrap().copy_from_slice(&bytes);
-                    }
+            let one = |span: Range<i64>| span.start >= 0 && span.end - span.start == 1;
+            for part in [area, Area { left: area.right - 1, top: area.top + dh / 2, ..area }] {
+                let folds = (part.left..part.right).any(|x| !one(scaled_span(x - 3, sw, dw, mode, sh == dh).unwrap()))
+                    || (part.top..part.bottom).any(|y| !one(scaled_span(y - 4, sh, dh, mode, sw == dw).unwrap()));
+                let Some(rows) = Rows::scaled(&job, part) else {
+                    assert!(folds, "{sw}x{sh} → {dw}x{dh} mode={mode}");
+                    continue;
+                };
+                assert!(!folds);
+                for (at, y) in (part.top..part.bottom).enumerate() {
+                    let expected: Vec<_> = (part.left..part.right).map(|x| scaled_pixel(&job, u32::try_from(x).unwrap(), u32::try_from(y).unwrap()).unwrap()).collect();
+                    assert_eq!(rows.row(at), Some(&expected[..]), "{sw}x{sh} → {dw}x{dh} mode={mode} {y}");
                 }
-                assert!(plan.apply(&mut actual));
-                assert_eq!(actual, expected);
-                let mut short_surface = vec![17];
-                assert!(!plan.apply(&mut short_surface));
-                assert_eq!(short_surface, [17]);
-                if dw == 96 && dh == 80 && area == part && mode != 4 {
-                    assert_eq!(plan.work(), (176, 960));
+                assert_eq!(rows.row(usize::try_from(part.bottom - part.top).unwrap()), None);
+                if dw == sw {
+                    assert_eq!(rows.built(), 0);
+                } else if dw == 96 && part == area && mode != 4 {
+                    assert_eq!(rows.built(), 960);
                 }
             }
+            assert!(Rows::scaled(&ScaledBlit { sh: sh + 1, ..job }, area).is_none(), "転送元の行が足りない");
+            assert!(Rows::scaled(&job, Area { right: area.right + 1, ..area }).is_none(), "転送先の矩形の外");
+        }
+    }
+}
+
+/// 装置のビットマップの行ごとの書き込みは、画素ごとに置き換えたのと同じで、他の画素と、その上の 8 ビットの記録を変えない。断るときは何も変えない。
+#[test]
+fn replaced_rows_match_pointwise() {
+    use super::rows::{Rows, replace_color_device};
+    use super::{Rgb, from_raw};
+    use crate::win::gdi32::{Bitmap, Device, Object};
+
+    for (width, height) in [(1, 1), (7, 5), (9, 8)] {
+        let layout = Layout::new(width, height, Depth::Rgb32).unwrap();
+        let count = layout.width().saturating_mul(layout.height());
+        let cells: Vec<Rgb> = (0..count).map(|at| from_raw(at.wrapping_mul(0x0123_4567), Depth::Rgb32, &[]).unwrap()).collect();
+        let tops: Vec<_> = (0..count).map(|at| Some(at.to_le_bytes()[0])).collect();
+        let device = Device { width: layout.width(), height: layout.height(), format: Format::Screen, pixels: cells.clone(), spare: crate::win::gdi32::Spare::Painted(tops.clone()) };
+        let (w, h) = (i64::from(width), i64::from(height));
+        for (left, right) in (0..w).flat_map(|left| (left + 1..=w).map(move |right| (left, right))) {
+            for (top, bottom) in (0..h).flat_map(|top| (top + 1..=h).map(move |bottom| (top, bottom))) {
+                let area = Area { left, top, right, bottom };
+                let mut gdi = Gdi::default();
+                let bitmap = gdi.insert(Object::Bitmap(Bitmap::Device(device.clone()), None)).unwrap();
+                let pixels = Pixels::Device { bitmap, layout, format: Format::Screen };
+                let columns = usize::try_from(right - left).unwrap();
+                let source: Vec<u32> = (0..u32::try_from((right - left) * (bottom - top)).unwrap()).map(|at| at.wrapping_mul(0x9e37_79b9) ^ 0xff00_ff01).collect();
+                let short = Rows::packed(&source[1..], columns);
+                assert!(replace_color_device(&mut gdi, &pixels, bitmap, area, &short).is_err());
+                let outside = Area { right: w + 1, ..area };
+                assert!(replace_color_device(&mut gdi, &pixels, bitmap, outside, &Rows::packed(&source, columns)).is_err());
+                assert_eq!(gdi.bitmap(bitmap), Some(&Bitmap::Device(device.clone())));
+                replace_color_device(&mut gdi, &pixels, bitmap, area, &Rows::packed(&source, columns)).unwrap();
+                let now = gdi.device_mut(bitmap).unwrap();
+                for at in 0..cells.len() {
+                    let (x, y) = (i64::try_from(at).unwrap() % w, i64::try_from(at).unwrap() / w);
+                    if area.contains(x, y) {
+                        let from = usize::try_from((y - top) * (right - left) + x - left).unwrap();
+                        assert_eq!((now.pixels[at], now.spare_of(at)), (from_raw(source[from], Depth::Rgb32, &[]).unwrap(), None));
+                    } else {
+                        assert_eq!((now.pixels[at], now.spare_of(at)), (cells[at], tops[at]));
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(super::rows::Rows::packed(&[1, 2, 3], 0).row(0), None);
+}
+
+/// 面の行の切れへの重ね書きは、両方にある列だけを変える。
+#[test]
+fn an_overlaid_row_changes_only_the_shared_columns() {
+    for (left, len, from, width) in (0..6).flat_map(|left| (0..6).flat_map(move |len| (0..12).flat_map(move |from| (0..6).map(move |width| (left, len, from, width))))) {
+        let row: Vec<u32> = (0..width).map(|at| 0x8000_0000 | at).collect();
+        let mut line = vec![0x6c; len * 4];
+        super::rows::overlay(line.as_chunks_mut::<4>().0, left, &row, from);
+        for (at, quad) in line.as_chunks::<4>().0.iter().enumerate() {
+            let source = (left + at).checked_sub(from).and_then(|at| row.get(at));
+            assert_eq!(u32::from_le_bytes(*quad), source.copied().unwrap_or(0x6c6c_6c6c));
         }
     }
 }

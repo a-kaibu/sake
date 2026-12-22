@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use super::defproc::WM_ERASEBKGND;
 use super::msg::Dispatcher;
 use super::retrieve::WM_PAINT;
+use super::validate::{Change, change, upright};
 use super::seq::{self, Check, Done, Param, Send, Step};
 use super::{Hwnd, Rect, Window};
 use crate::end::End;
@@ -486,7 +487,7 @@ pub(super) fn begin_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) 
     let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
     // 更新の領域は BeginPaint で空になり、DC はその領域だけへ描く (Windows 実機: 離れた二つの
     // 矩形の間は描かれない)。
-    let update = core::mem::take(&mut window.update);
+    let update = window.update.take();
     let erase = window.erase;
     let unframed = window.border.painted();
     let update = super::needs::uncovered(ctx.dll(), handle, update);
@@ -608,7 +609,7 @@ pub(super) fn end_paint(ctx: &mut Ctx<'_, '_, User>, (hwnd, paint): (u32, u32)) 
 }
 
 /// # 契約
-/// - 拒む: 呼んだスレッドのでない、隠れた親の無い、または見える子のあるウィンドウなら `End`
+/// - 拒む: 呼んだスレッドのでないウィンドウか、[`change`] の拒むものなら `End`
 /// - 後: ウィンドウが NULL なら何もせずに TRUE (Windows 実機 guest/invalall.golden: 呼んだプロセスのウィンドウには何も届かず、更新の領域も変わらない)。動画を映すウィンドウは何も変えず TRUE @test(sake::guests mcivideo::the_default_host_matches_windows)。見えない子は何もせず TRUE @test(sake::guests ownedtool::the_default_host_matches_windows)。他は矩形 (0 ならクライアントの全体) をクライアントに切り詰めて更新の領域に足し、`erase` で空でなければ消去を求める。矩形を読めなければ access violation @test(sake::guests invalall::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 矩形を読むために借りた後で止まる。ゲストの状態は変えない
@@ -630,26 +631,8 @@ pub(super) fn invalidate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect, erase): 
         return Ok(Reply::Return(TRUE));
     }
     own(ctx, API, hwnd)?;
-    let bounds = super::seq::window_bounds(ctx, Hwnd(hwnd))?;
-    let area = if rect == 0 { bounds } else {
-        let given = Rect::from_bytes(bytes);
-        Area { left: i64::from(given.left), top: i64::from(given.top), right: i64::from(given.right), bottom: i64::from(given.bottom) }.intersect(bounds)
-    };
-    let children_shown = super::family::descendants(ctx.dll(), Hwnd(hwnd)).into_iter().any(|child| super::family::shown(ctx.dll(), child));
-    let shown = super::family::shown(ctx.dll(), Hwnd(hwnd));
-    let window = ctx.dll_mut().windows.get_mut(&Hwnd(hwnd)).ok_or(state("ウィンドウが無い"))?;
-    if !shown {
-        // 見えないウィンドウは、子も親の無いものも更新の領域を持たない (Windows 実機 guest/ownedtool.golden・vclform.golden の invalidate: TRUE を
-        // 返し、WM_PAINT は来ない)。
-        return Ok(Reply::Return(TRUE));
-    }
-    if children_shown {
-        return Err(unsupported(API, User32Case::InvalidateParentOfChildren));
-    }
-    window.update.add(area);
-    if erase != 0 && !area.is_empty() {
-        window.erase = true;
-    }
+    let area = if rect == 0 { super::seq::window_bounds(ctx, Hwnd(hwnd))? } else { upright(Rect::from_bytes(bytes)) };
+    change(ctx, API, Hwnd(hwnd), &[area], Change::Add { erase: erase != 0 })?;
     Ok(Reply::Return(TRUE))
 }
 

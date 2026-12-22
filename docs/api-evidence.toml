@@ -11,28 +11,115 @@ domain = "種類と度合いの全ての値"
 
 [[check]]
 apis = [
-    "d2d1!D2D1CreateFactory", "d2d1!ID2D1DrawingStateBlock1::AddRef", "d2d1!ID2D1DrawingStateBlock1::GetFactory", "d2d1!ID2D1DrawingStateBlock1::QueryInterface",
-    "d2d1!ID2D1DrawingStateBlock1::Release", "d2d1!ID2D1EllipseGeometry::AddRef", "d2d1!ID2D1EllipseGeometry::GetFactory", "d2d1!ID2D1EllipseGeometry::QueryInterface",
-    "d2d1!ID2D1EllipseGeometry::Release", "d2d1!ID2D1Factory2::AddRef", "d2d1!ID2D1Factory2::QueryInterface", "d2d1!ID2D1Factory2::Release",
-    "d2d1!ID2D1GeometryGroup::AddRef", "d2d1!ID2D1GeometryGroup::GetFactory", "d2d1!ID2D1GeometryGroup::QueryInterface", "d2d1!ID2D1GeometryGroup::Release",
-    "d2d1!ID2D1GeometrySink::AddRef", "d2d1!ID2D1GeometrySink::QueryInterface", "d2d1!ID2D1GeometrySink::Release", "d2d1!ID2D1Multithread::AddRef",
-    "d2d1!ID2D1Multithread::QueryInterface", "d2d1!ID2D1Multithread::Release", "d2d1!ID2D1PathGeometry1::AddRef", "d2d1!ID2D1PathGeometry1::GetFactory",
-    "d2d1!ID2D1PathGeometry1::QueryInterface", "d2d1!ID2D1PathGeometry1::Release", "d2d1!ID2D1RectangleGeometry::AddRef", "d2d1!ID2D1RectangleGeometry::GetFactory",
-    "d2d1!ID2D1RectangleGeometry::QueryInterface", "d2d1!ID2D1RectangleGeometry::Release", "d2d1!ID2D1RoundedRectangleGeometry::AddRef", "d2d1!ID2D1RoundedRectangleGeometry::GetFactory",
-    "d2d1!ID2D1RoundedRectangleGeometry::QueryInterface", "d2d1!ID2D1RoundedRectangleGeometry::Release", "d2d1!ID2D1StrokeStyle1::AddRef", "d2d1!ID2D1StrokeStyle1::GetFactory",
-    "d2d1!ID2D1StrokeStyle1::QueryInterface", "d2d1!ID2D1StrokeStyle1::Release", "d2d1!ID2D1TransformedGeometry::AddRef", "d2d1!ID2D1TransformedGeometry::GetFactory",
-    "d2d1!ID2D1TransformedGeometry::QueryInterface", "d2d1!ID2D1TransformedGeometry::Release",
+    "d2d1!D2D1CreateFactory", "d2d1!ID2D1Bitmap::AddRef", "d2d1!ID2D1Bitmap::GetFactory", "d2d1!ID2D1Bitmap::QueryInterface",
+    "d2d1!ID2D1Bitmap::Release", "d2d1!ID2D1BitmapRenderTarget::AddRef", "d2d1!ID2D1BitmapRenderTarget::GetFactory", "d2d1!ID2D1BitmapRenderTarget::QueryInterface",
+    "d2d1!ID2D1BitmapRenderTarget::Release", "d2d1!ID2D1Device::AddRef", "d2d1!ID2D1Device::GetFactory", "d2d1!ID2D1Device::QueryInterface",
+    "d2d1!ID2D1Device::Release", "d2d1!ID2D1DeviceContext::AddRef", "d2d1!ID2D1DeviceContext::QueryInterface", "d2d1!ID2D1DeviceContext::Release",
+    "d2d1!ID2D1DrawingStateBlock1::AddRef", "d2d1!ID2D1DrawingStateBlock1::GetFactory", "d2d1!ID2D1DrawingStateBlock1::QueryInterface", "d2d1!ID2D1DrawingStateBlock1::Release",
+    "d2d1!ID2D1EllipseGeometry::AddRef", "d2d1!ID2D1EllipseGeometry::GetFactory", "d2d1!ID2D1EllipseGeometry::QueryInterface", "d2d1!ID2D1EllipseGeometry::Release",
+    "d2d1!ID2D1Factory2::AddRef", "d2d1!ID2D1Factory2::QueryInterface", "d2d1!ID2D1Factory2::Release", "d2d1!ID2D1GdiInteropRenderTarget::AddRef",
+    "d2d1!ID2D1GdiInteropRenderTarget::QueryInterface", "d2d1!ID2D1GdiInteropRenderTarget::Release", "d2d1!ID2D1GeometryGroup::AddRef", "d2d1!ID2D1GeometryGroup::GetFactory",
+    "d2d1!ID2D1GeometryGroup::QueryInterface", "d2d1!ID2D1GeometryGroup::Release", "d2d1!ID2D1GeometrySink::AddRef", "d2d1!ID2D1GeometrySink::QueryInterface",
+    "d2d1!ID2D1GeometrySink::Release", "d2d1!ID2D1GradientStopCollection::AddRef", "d2d1!ID2D1GradientStopCollection::GetFactory", "d2d1!ID2D1GradientStopCollection::QueryInterface",
+    "d2d1!ID2D1GradientStopCollection::Release", "d2d1!ID2D1HwndRenderTarget::AddRef", "d2d1!ID2D1HwndRenderTarget::GetFactory", "d2d1!ID2D1HwndRenderTarget::QueryInterface",
+    "d2d1!ID2D1HwndRenderTarget::Release", "d2d1!ID2D1LinearGradientBrush::AddRef", "d2d1!ID2D1LinearGradientBrush::GetFactory", "d2d1!ID2D1LinearGradientBrush::QueryInterface",
+    "d2d1!ID2D1LinearGradientBrush::Release", "d2d1!ID2D1Multithread::AddRef", "d2d1!ID2D1Multithread::QueryInterface", "d2d1!ID2D1Multithread::Release",
+    "d2d1!ID2D1PathGeometry1::AddRef", "d2d1!ID2D1PathGeometry1::GetFactory", "d2d1!ID2D1PathGeometry1::QueryInterface", "d2d1!ID2D1PathGeometry1::Release",
+    "d2d1!ID2D1RectangleGeometry::AddRef", "d2d1!ID2D1RectangleGeometry::GetFactory", "d2d1!ID2D1RectangleGeometry::QueryInterface", "d2d1!ID2D1RectangleGeometry::Release",
+    "d2d1!ID2D1RoundedRectangleGeometry::AddRef", "d2d1!ID2D1RoundedRectangleGeometry::GetFactory", "d2d1!ID2D1RoundedRectangleGeometry::QueryInterface", "d2d1!ID2D1RoundedRectangleGeometry::Release",
+    "d2d1!ID2D1SolidColorBrush::AddRef", "d2d1!ID2D1SolidColorBrush::GetFactory", "d2d1!ID2D1SolidColorBrush::QueryInterface", "d2d1!ID2D1SolidColorBrush::Release",
+    "d2d1!ID2D1StrokeStyle1::AddRef", "d2d1!ID2D1StrokeStyle1::GetFactory", "d2d1!ID2D1StrokeStyle1::QueryInterface", "d2d1!ID2D1StrokeStyle1::Release",
+    "d2d1!ID2D1TransformedGeometry::AddRef", "d2d1!ID2D1TransformedGeometry::GetFactory", "d2d1!ID2D1TransformedGeometry::QueryInterface", "d2d1!ID2D1TransformedGeometry::Release",
 ]
 clauses = []
 kani = "d2d_interfaces"
-domain = "測った 25 個の IID と 10 種類の物の全ての組"
+domain = "測った IID と 17 種類の物の全ての組"
 
 [[check]]
 apis = [
+    "d2d1!ID2D1Bitmap::CopyFromBitmap", "d2d1!ID2D1Bitmap::CopyFromMemory", "d2d1!ID2D1Bitmap::CopyFromRenderTarget",
+]
+clauses = []
+kani = "d2d_areas_meet"
+domain = "範囲の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Bitmap::GetDpi", "d2d1!ID2D1Bitmap::GetSize", "d2d1!ID2D1BitmapRenderTarget::CreateBitmap", "d2d1!ID2D1BitmapRenderTarget::GetDpi",
+    "d2d1!ID2D1BitmapRenderTarget::GetSize", "d2d1!ID2D1BitmapRenderTarget::SetDpi", "d2d1!ID2D1Factory2::CreateHwndRenderTarget", "d2d1!ID2D1HwndRenderTarget::CreateBitmap",
+    "d2d1!ID2D1HwndRenderTarget::GetDpi", "d2d1!ID2D1HwndRenderTarget::GetSize", "d2d1!ID2D1HwndRenderTarget::SetDpi",
+]
+clauses = []
+kani = "d2d_dots"
+domain = "数の全ての組"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Bitmap::GetPixelFormat", "d2d1!ID2D1BitmapRenderTarget::CreateBitmap", "d2d1!ID2D1BitmapRenderTarget::GetPixelFormat", "d2d1!ID2D1HwndRenderTarget::CreateBitmap",
+    "d2d1!ID2D1HwndRenderTarget::GetPixelFormat",
+]
+clauses = []
+kani = "d2d_bitmap_formats"
+domain = "番号と大きさの全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Bitmap::GetPixelSize", "d2d1!ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1BitmapRenderTarget::GetMaximumBitmapSize", "d2d1!ID2D1BitmapRenderTarget::GetPixelSize",
+    "d2d1!ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1HwndRenderTarget::GetMaximumBitmapSize", "d2d1!ID2D1HwndRenderTarget::GetPixelSize", "d2d1!ID2D1HwndRenderTarget::Resize",
+]
+clauses = []
+kani = "d2d_child_extents"
+domain = "長さと画素の数の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::BeginDraw", "d2d1!ID2D1BitmapRenderTarget::Clear", "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1BitmapRenderTarget::EndDraw",
+    "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1BitmapRenderTarget::Flush", "d2d1!ID2D1BitmapRenderTarget::PopAxisAlignedClip", "d2d1!ID2D1BitmapRenderTarget::PushAxisAlignedClip",
+    "d2d1!ID2D1HwndRenderTarget::BeginDraw", "d2d1!ID2D1HwndRenderTarget::Clear", "d2d1!ID2D1HwndRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::EndDraw",
+    "d2d1!ID2D1HwndRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::Flush", "d2d1!ID2D1HwndRenderTarget::PopAxisAlignedClip", "d2d1!ID2D1HwndRenderTarget::PushAxisAlignedClip",
+]
+clauses = []
+kani = "d2d_first_error_ends_the_frame"
+domain = "全ての四つの呼び出しの並びと全ての印"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1BitmapRenderTarget::CreateLinearGradientBrush", "d2d1!ID2D1BitmapRenderTarget::GetBitmap", "d2d1!ID2D1Factory2::CreateGeometryGroup",
+    "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1HwndRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1HwndRenderTarget::CreateLinearGradientBrush", "d2d1!ID2D1LinearGradientBrush::GetGradientStopCollection",
+    "d2d1!ID2D1PathGeometry1::Open", "d2d1!ID2D1TransformedGeometry::GetSourceGeometry",
+]
+clauses = []
+kani = "d2d_objects_hold_their_parts"
+domain = "工場・図形・道・装置・色の並びのポインタの全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::CreateCompatibleRenderTarget", "d2d1!ID2D1HwndRenderTarget::CreateCompatibleRenderTarget",
+]
+clauses = []
+kani = "d2d_child_formats"
+domain = "番号の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::CreateGradientStopCollection", "d2d1!ID2D1GradientStopCollection::GetColorInterpolationGamma", "d2d1!ID2D1GradientStopCollection::GetExtendMode", "d2d1!ID2D1GradientStopCollection::GetGradientStopCount",
+    "d2d1!ID2D1GradientStopCollection::GetGradientStops", "d2d1!ID2D1HwndRenderTarget::CreateGradientStopCollection",
+]
+clauses = []
+kani = "d2d_stop_collections"
+domain = "個数と番号の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::CreateSolidColorBrush", "d2d1!ID2D1BitmapRenderTarget::GetTextRenderingParams", "d2d1!ID2D1BitmapRenderTarget::GetTransform", "d2d1!ID2D1BitmapRenderTarget::SetTransform",
     "d2d1!ID2D1DrawingStateBlock1::GetDescription", "d2d1!ID2D1DrawingStateBlock1::GetTextRenderingParams", "d2d1!ID2D1DrawingStateBlock1::SetDescription", "d2d1!ID2D1EllipseGeometry::GetEllipse",
     "d2d1!ID2D1Factory2::CreateDrawingStateBlock", "d2d1!ID2D1Factory2::CreateEllipseGeometry", "d2d1!ID2D1Factory2::CreateRectangleGeometry", "d2d1!ID2D1Factory2::CreateRoundedRectangleGeometry",
-    "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1Factory2::GetDesktopDpi", "d2d1!ID2D1Factory2::ReloadSystemMetrics", "d2d1!ID2D1RectangleGeometry::GetRect",
-    "d2d1!ID2D1RoundedRectangleGeometry::GetRoundedRect", "d2d1!ID2D1TransformedGeometry::GetTransform",
+    "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1Factory2::GetDesktopDpi", "d2d1!ID2D1Factory2::ReloadSystemMetrics", "d2d1!ID2D1HwndRenderTarget::CreateSolidColorBrush",
+    "d2d1!ID2D1HwndRenderTarget::GetTextRenderingParams", "d2d1!ID2D1HwndRenderTarget::GetTransform", "d2d1!ID2D1HwndRenderTarget::SetTransform", "d2d1!ID2D1LinearGradientBrush::GetEndPoint",
+    "d2d1!ID2D1LinearGradientBrush::GetOpacity", "d2d1!ID2D1LinearGradientBrush::GetStartPoint", "d2d1!ID2D1LinearGradientBrush::GetTransform", "d2d1!ID2D1LinearGradientBrush::SetEndPoint",
+    "d2d1!ID2D1LinearGradientBrush::SetOpacity", "d2d1!ID2D1LinearGradientBrush::SetStartPoint", "d2d1!ID2D1LinearGradientBrush::SetTransform", "d2d1!ID2D1RectangleGeometry::GetRect",
+    "d2d1!ID2D1RoundedRectangleGeometry::GetRoundedRect", "d2d1!ID2D1SolidColorBrush::GetColor", "d2d1!ID2D1SolidColorBrush::GetOpacity", "d2d1!ID2D1SolidColorBrush::GetTransform",
+    "d2d1!ID2D1SolidColorBrush::SetColor", "d2d1!ID2D1SolidColorBrush::SetOpacity", "d2d1!ID2D1SolidColorBrush::SetTransform", "d2d1!ID2D1TransformedGeometry::GetTransform",
 ]
 clauses = []
 kani = "d2d_values_are_kept"
@@ -40,11 +127,62 @@ domain = "図形の数と行列の語の全ての値"
 
 [[check]]
 apis = [
-    "d2d1!ID2D1Factory2::CreateGeometryGroup", "d2d1!ID2D1Factory2::CreateTransformedGeometry", "d2d1!ID2D1PathGeometry1::Open", "d2d1!ID2D1TransformedGeometry::GetSourceGeometry",
+    "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::FillRectangle",
 ]
 clauses = []
-kani = "d2d_objects_hold_their_parts"
-domain = "工場・図形・道のポインタの全ての値"
+kani = "d2d_cover_levels"
+domain = "画素の近くの全ての縁と画素"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::DrawBitmap",
+]
+clauses = []
+kani = "d2d_walks"
+domain = "全ての歩きの、初めから 256 画素"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::DrawBitmap", "d2d1!ID2D1HwndRenderTarget::DrawBitmap",
+]
+clauses = []
+kani = "d2d_weighted_bytes"
+domain = "全てのバイトと重み"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::FillRectangle", "d2d1!ID2D1HwndRenderTarget::FillRectangle",
+]
+clauses = []
+kani = "d2d_ramp_places"
+domain = "全ての番号と、作られる全ての表の長さ"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::GetAntialiasMode", "d2d1!ID2D1BitmapRenderTarget::GetTextAntialiasMode", "d2d1!ID2D1BitmapRenderTarget::RestoreDrawingState", "d2d1!ID2D1BitmapRenderTarget::SetAntialiasMode",
+    "d2d1!ID2D1BitmapRenderTarget::SetTextAntialiasMode", "d2d1!ID2D1HwndRenderTarget::GetAntialiasMode", "d2d1!ID2D1HwndRenderTarget::GetTextAntialiasMode", "d2d1!ID2D1HwndRenderTarget::RestoreDrawingState",
+    "d2d1!ID2D1HwndRenderTarget::SetAntialiasMode", "d2d1!ID2D1HwndRenderTarget::SetTextAntialiasMode",
+]
+clauses = []
+kani = "d2d_states_keep_known_modes"
+domain = "記述の 12 語の全ての組"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::GetTags", "d2d1!ID2D1BitmapRenderTarget::SaveDrawingState", "d2d1!ID2D1BitmapRenderTarget::SetTags", "d2d1!ID2D1HwndRenderTarget::GetTags",
+    "d2d1!ID2D1HwndRenderTarget::SaveDrawingState", "d2d1!ID2D1HwndRenderTarget::SetTags",
+]
+clauses = []
+kani = "d2d_states_round_trip"
+domain = "記述の 12 語の全ての値"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1BitmapRenderTarget::IsSupported", "d2d1!ID2D1HwndRenderTarget::IsSupported",
+]
+clauses = []
+kani = "d2d_supported_targets"
+domain = "番号の全ての値"
 
 [[check]]
 apis = [
@@ -53,6 +191,14 @@ apis = [
 clauses = []
 kani = "d2d_group_sources"
 domain = "塗り方と番号の全ての値、二つの図形の並び"
+
+[[check]]
+apis = [
+    "d2d1!ID2D1Factory2::CreateHwndRenderTarget", "d2d1!ID2D1HwndRenderTarget::CheckWindowState", "d2d1!ID2D1HwndRenderTarget::GetHwnd",
+]
+clauses = []
+kani = "d2d_window_targets"
+domain = "番号の全ての値"
 
 [[check]]
 apis = [
@@ -145,25 +291,35 @@ apis = [
     "d3d11!ID3D11DepthStencilState::QueryInterface", "d3d11!ID3D11DepthStencilView::GetDevice", "d3d11!ID3D11DepthStencilView::QueryInterface",
     "d3d11!ID3D11Device3::CreateComputeShader", "d3d11!ID3D11Device3::CreateDomainShader", "d3d11!ID3D11Device3::CreateGeometryShader",
     "d3d11!ID3D11Device3::CreateHullShader", "d3d11!ID3D11Device3::CreateInputLayout", "d3d11!ID3D11Device3::CreatePixelShader",
-    "d3d11!ID3D11Device3::CreateVertexShader", "d3d11!ID3D11Device3::QueryInterface", "d3d11!ID3D11DeviceContext2::DSSetShader",
-    "d3d11!ID3D11DeviceContext2::GSSetShader", "d3d11!ID3D11DeviceContext2::GetDevice", "d3d11!ID3D11DeviceContext2::HSSetShader",
-    "d3d11!ID3D11DeviceContext2::IAGetInputLayout", "d3d11!ID3D11DeviceContext2::IASetInputLayout", "d3d11!ID3D11DeviceContext2::PSGetShader",
-    "d3d11!ID3D11DeviceContext2::PSSetShader", "d3d11!ID3D11DeviceContext2::QueryInterface", "d3d11!ID3D11DeviceContext2::VSGetShader",
-    "d3d11!ID3D11DeviceContext2::VSSetShader", "d3d11!ID3D11InputLayout::GetDevice", "d3d11!ID3D11InputLayout::QueryInterface",
-    "d3d11!ID3D11PixelShader::GetDevice", "d3d11!ID3D11PixelShader::QueryInterface", "d3d11!ID3D11Query::GetDevice", "d3d11!ID3D11Query::QueryInterface",
-    "d3d11!ID3D11RasterizerState1::GetDevice", "d3d11!ID3D11RasterizerState1::QueryInterface", "d3d11!ID3D11RenderTargetView::GetDevice",
-    "d3d11!ID3D11RenderTargetView::QueryInterface", "d3d11!ID3D11SamplerState::GetDevice", "d3d11!ID3D11SamplerState::QueryInterface",
-    "d3d11!ID3D11ShaderResourceView::GetDevice", "d3d11!ID3D11ShaderResourceView::QueryInterface", "d3d11!ID3D11Texture2D::GetDevice",
-    "d3d11!ID3D11Texture2D::QueryInterface", "d3d11!ID3D11Texture3D::GetDevice", "d3d11!ID3D11Texture3D::QueryInterface",
-    "d3d11!ID3D11UnorderedAccessView::GetDevice", "d3d11!ID3D11UnorderedAccessView::QueryInterface", "d3d11!ID3D11VertexShader::GetDevice",
-    "d3d11!ID3D11VertexShader::QueryInterface", "d3d11!ID3DUserDefinedAnnotation::QueryInterface", "d3d11!IUnknown::QueryInterface",
-    "dxgi!CreateDXGIFactory", "dxgi!CreateDXGIFactory1", "dxgi!IDXGIAdapter2::EnumOutputs", "dxgi!IDXGIAdapter2::GetDesc",
-    "dxgi!IDXGIAdapter2::GetDesc1", "dxgi!IDXGIAdapter2::GetParent", "dxgi!IDXGIAdapter2::QueryInterface", "dxgi!IDXGIDevice3::GetAdapter",
-    "dxgi!IDXGIDevice3::GetParent", "dxgi!IDXGIDevice3::QueryInterface", "dxgi!IDXGIFactory2::EnumAdapters", "dxgi!IDXGIFactory2::EnumAdapters1",
-    "dxgi!IDXGIFactory2::QueryInterface", "dxgi!IDXGIOutput::GetDesc", "dxgi!IDXGIOutput::GetParent", "dxgi!IDXGIOutput::QueryInterface",
-    "dxgi!IDXGIResource1::GetDevice", "dxgi!IDXGIResource1::GetParent", "dxgi!IDXGIResource1::QueryInterface", "dxgi!IDXGISurface2::GetDevice",
-    "dxgi!IDXGISurface2::GetParent", "dxgi!IDXGISurface2::QueryInterface", "dxgi!IDXGISwapChain3::GetBuffer", "dxgi!IDXGISwapChain3::GetDevice",
-    "dxgi!IDXGISwapChain3::GetParent", "dxgi!IDXGISwapChain3::QueryInterface",
+    "d3d11!ID3D11Device3::CreatePredicate", "d3d11!ID3D11Device3::CreateVertexShader", "d3d11!ID3D11Device3::QueryInterface",
+    "d3d11!ID3D11DeviceContext2::CSGetSamplers", "d3d11!ID3D11DeviceContext2::CSGetShaderResources", "d3d11!ID3D11DeviceContext2::CSSetSamplers",
+    "d3d11!ID3D11DeviceContext2::CSSetShaderResources", "d3d11!ID3D11DeviceContext2::DSGetSamplers", "d3d11!ID3D11DeviceContext2::DSSetSamplers",
+    "d3d11!ID3D11DeviceContext2::DSSetShader", "d3d11!ID3D11DeviceContext2::GSGetSamplers", "d3d11!ID3D11DeviceContext2::GSSetSamplers",
+    "d3d11!ID3D11DeviceContext2::GSSetShader", "d3d11!ID3D11DeviceContext2::GetDevice", "d3d11!ID3D11DeviceContext2::GetPredication",
+    "d3d11!ID3D11DeviceContext2::HSGetSamplers", "d3d11!ID3D11DeviceContext2::HSSetSamplers", "d3d11!ID3D11DeviceContext2::HSSetShader",
+    "d3d11!ID3D11DeviceContext2::IAGetIndexBuffer", "d3d11!ID3D11DeviceContext2::IAGetInputLayout",
+    "d3d11!ID3D11DeviceContext2::IAGetPrimitiveTopology", "d3d11!ID3D11DeviceContext2::IAGetVertexBuffers",
+    "d3d11!ID3D11DeviceContext2::IASetIndexBuffer", "d3d11!ID3D11DeviceContext2::IASetInputLayout",
+    "d3d11!ID3D11DeviceContext2::IASetPrimitiveTopology", "d3d11!ID3D11DeviceContext2::IASetVertexBuffers",
+    "d3d11!ID3D11DeviceContext2::PSGetSamplers", "d3d11!ID3D11DeviceContext2::PSGetShader", "d3d11!ID3D11DeviceContext2::PSSetSamplers",
+    "d3d11!ID3D11DeviceContext2::PSSetShader", "d3d11!ID3D11DeviceContext2::QueryInterface", "d3d11!ID3D11DeviceContext2::RSGetState",
+    "d3d11!ID3D11DeviceContext2::RSSetState", "d3d11!ID3D11DeviceContext2::SOGetTargets", "d3d11!ID3D11DeviceContext2::SOSetTargets",
+    "d3d11!ID3D11DeviceContext2::SetPredication", "d3d11!ID3D11DeviceContext2::VSGetSamplers", "d3d11!ID3D11DeviceContext2::VSGetShader",
+    "d3d11!ID3D11DeviceContext2::VSSetSamplers", "d3d11!ID3D11DeviceContext2::VSSetShader", "d3d11!ID3D11InputLayout::GetDevice",
+    "d3d11!ID3D11InputLayout::QueryInterface", "d3d11!ID3D11PixelShader::GetDevice", "d3d11!ID3D11PixelShader::QueryInterface",
+    "d3d11!ID3D11Query::GetDevice", "d3d11!ID3D11Query::QueryInterface", "d3d11!ID3D11RasterizerState1::GetDevice",
+    "d3d11!ID3D11RasterizerState1::QueryInterface", "d3d11!ID3D11RenderTargetView::GetDevice", "d3d11!ID3D11RenderTargetView::QueryInterface",
+    "d3d11!ID3D11SamplerState::GetDevice", "d3d11!ID3D11SamplerState::QueryInterface", "d3d11!ID3D11ShaderResourceView::GetDevice",
+    "d3d11!ID3D11ShaderResourceView::QueryInterface", "d3d11!ID3D11Texture2D::GetDevice", "d3d11!ID3D11Texture2D::QueryInterface",
+    "d3d11!ID3D11Texture3D::GetDevice", "d3d11!ID3D11Texture3D::QueryInterface", "d3d11!ID3D11UnorderedAccessView::GetDevice",
+    "d3d11!ID3D11UnorderedAccessView::QueryInterface", "d3d11!ID3D11VertexShader::GetDevice", "d3d11!ID3D11VertexShader::QueryInterface",
+    "d3d11!ID3DUserDefinedAnnotation::QueryInterface", "d3d11!IUnknown::QueryInterface", "dxgi!CreateDXGIFactory", "dxgi!CreateDXGIFactory1",
+    "dxgi!IDXGIAdapter2::EnumOutputs", "dxgi!IDXGIAdapter2::GetDesc", "dxgi!IDXGIAdapter2::GetDesc1", "dxgi!IDXGIAdapter2::GetParent",
+    "dxgi!IDXGIAdapter2::QueryInterface", "dxgi!IDXGIDevice3::GetAdapter", "dxgi!IDXGIDevice3::GetParent", "dxgi!IDXGIDevice3::QueryInterface",
+    "dxgi!IDXGIFactory2::EnumAdapters", "dxgi!IDXGIFactory2::EnumAdapters1", "dxgi!IDXGIFactory2::QueryInterface", "dxgi!IDXGIOutput::GetDesc",
+    "dxgi!IDXGIOutput::GetParent", "dxgi!IDXGIOutput::QueryInterface", "dxgi!IDXGIResource1::GetDevice", "dxgi!IDXGIResource1::GetParent",
+    "dxgi!IDXGIResource1::QueryInterface", "dxgi!IDXGISurface2::GetDevice", "dxgi!IDXGISurface2::GetParent", "dxgi!IDXGISurface2::QueryInterface",
+    "dxgi!IDXGISwapChain3::GetBuffer", "dxgi!IDXGISwapChain3::GetDevice", "dxgi!IDXGISwapChain3::GetParent", "dxgi!IDXGISwapChain3::QueryInterface",
 ]
 clauses = []
 kani = "dxgi_every_object_is_an_unknown"
@@ -245,6 +401,25 @@ apis = [
 clauses = []
 kani = "d3d11_query_sizes"
 domain = "全ての 32 ビットの種類"
+
+[[check]]
+apis = [
+    "d3d11!ID3D11DeviceContext2::CSGetConstantBuffers", "d3d11!ID3D11DeviceContext2::CSGetConstantBuffers1",
+    "d3d11!ID3D11DeviceContext2::CSSetConstantBuffers", "d3d11!ID3D11DeviceContext2::CSSetConstantBuffers1",
+    "d3d11!ID3D11DeviceContext2::DSGetConstantBuffers", "d3d11!ID3D11DeviceContext2::DSGetConstantBuffers1",
+    "d3d11!ID3D11DeviceContext2::DSSetConstantBuffers", "d3d11!ID3D11DeviceContext2::DSSetConstantBuffers1",
+    "d3d11!ID3D11DeviceContext2::GSGetConstantBuffers", "d3d11!ID3D11DeviceContext2::GSGetConstantBuffers1",
+    "d3d11!ID3D11DeviceContext2::GSSetConstantBuffers", "d3d11!ID3D11DeviceContext2::GSSetConstantBuffers1",
+    "d3d11!ID3D11DeviceContext2::HSGetConstantBuffers", "d3d11!ID3D11DeviceContext2::HSGetConstantBuffers1",
+    "d3d11!ID3D11DeviceContext2::HSSetConstantBuffers", "d3d11!ID3D11DeviceContext2::HSSetConstantBuffers1",
+    "d3d11!ID3D11DeviceContext2::PSGetConstantBuffers", "d3d11!ID3D11DeviceContext2::PSGetConstantBuffers1",
+    "d3d11!ID3D11DeviceContext2::PSSetConstantBuffers", "d3d11!ID3D11DeviceContext2::PSSetConstantBuffers1",
+    "d3d11!ID3D11DeviceContext2::VSGetConstantBuffers", "d3d11!ID3D11DeviceContext2::VSGetConstantBuffers1",
+    "d3d11!ID3D11DeviceContext2::VSSetConstantBuffers", "d3d11!ID3D11DeviceContext2::VSSetConstantBuffers1",
+]
+clauses = []
+kani = "d3d11_constant_ranges"
+domain = "最初の定数と数の全ての 32 ビットの値"
 
 [[check]]
 apis = [
@@ -1572,6 +1747,168 @@ kani = "d3d9_address_component"
 domain = "相対の番地の語"
 
 [[check]]
+apis = ["d3dcompiler!D3DCreateBlob"]
+clauses = []
+kani = "d3dcompiler_blob_refusals"
+domain = "任意の大きさと出力先"
+
+[[check]]
+apis = ["d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_looks"
+domain = "任意の旗"
+
+[[check]]
+apis = ["d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_nibbles"
+domain = "任意の語"
+
+[[check]]
+apis = ["d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_words"
+domain = "3 語の任意の並びと任意の長さ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader", "d3dcompiler!D3DDisassemble"]
+clauses = []
+kani = "d3dcompiler_heads"
+domain = "任意の頭の 8 語と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart", "d3dcompiler!D3DStripShader"]
+clauses = []
+kani = "d3dcompiler_chunk_ends"
+domain = "任意の位置と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DGetBlobPart", "d3dcompiler!D3DGetDebugInfo", "d3dcompiler!D3DGetInputAndOutputSignatureBlob", "d3dcompiler!D3DGetInputSignatureBlob", "d3dcompiler!D3DGetOutputSignatureBlob", "d3dcompiler!D3DSetBlobPart"]
+clauses = []
+kani = "d3dcompiler_part_numbers"
+domain = "任意の番号"
+
+[[check]]
+apis = ["d3dcompiler!D3DPreprocess"]
+clauses = []
+kani = "d3dcompiler_preprocess_scan"
+domain = "4 バイトまでの任意の中身"
+
+[[check]]
+apis = ["d3dcompiler!D3DPreprocess"]
+clauses = []
+kani = "d3dcompiler_preprocess_sealed"
+domain = "任意の 4 バイト"
+
+[[check]]
+apis = ["d3dcompiler!D3DPreprocess"]
+clauses = []
+kani = "d3dcompiler_preprocess_values"
+domain = "3 桁の任意の数字と、任意の二つの 32 ビットの値と 6 個の演算子"
+
+[[check]]
+apis = ["d3dcompiler!D3DReadFileToBlob", "d3dcompiler!D3DWriteBlobToFile"]
+clauses = []
+kani = "d3dcompiler_error_results"
+domain = "任意の Win32 のエラー"
+
+[[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::GetBitwiseInstructionCount", "d3dcompiler!ID3D11ShaderReflection::GetConversionInstructionCount", "d3dcompiler!ID3D11ShaderReflection::GetDesc", "d3dcompiler!ID3D11ShaderReflection::GetGSInputPrimitive", "d3dcompiler!ID3D11ShaderReflection::GetMovInstructionCount", "d3dcompiler!ID3D11ShaderReflection::GetMovcInstructionCount", "d3dcompiler!ID3D11ShaderReflection::IsSampleFrequencyShader"]
+clauses = []
+kani = "d3dcompiler_statistics_order"
+domain = "統計の区画の任意の 37 語"
+
+[[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::GetInputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetOutputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetPatchConstantParameterDesc"]
+clauses = []
+kani = "d3dcompiler_signature_sizes"
+domain = "任意の数と大きさ"
+
+[[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::GetThreadGroupSize"]
+clauses = []
+kani = "d3dcompiler_programs"
+domain = "20 バイトまでの全ての本体"
+
+[[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::QueryInterface"]
+clauses = []
+kani = "d3dcompiler_reflection_interfaces"
+domain = "任意の IID"
+
+[[check]]
+apis = ["d3dcompiler!D3DStripShader"]
+clauses = []
+kani = "d3dcompiler_strip_flags"
+domain = "任意の旗と印"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetConstantBufferByIndex", "d3dcompiler!ID3D11ShaderReflection::GetNumInterfaceSlots", "d3dcompiler!ID3D11ShaderReflectionConstantBuffer::GetVariableByIndex", "d3dcompiler!ID3D11ShaderReflectionType::GetBaseClass", "d3dcompiler!ID3D11ShaderReflectionType::GetInterfaceByIndex", "d3dcompiler!ID3D11ShaderReflectionType::GetMemberTypeByIndex", "d3dcompiler!ID3D11ShaderReflectionType::GetNumInterfaces", "d3dcompiler!ID3D11ShaderReflectionType::GetSubType", "d3dcompiler!ID3D11ShaderReflectionVariable::GetBuffer", "d3dcompiler!ID3D11ShaderReflectionVariable::GetType"]
+clauses = []
+kani = "d3dcompiler_body_entries"
+domain = "表の任意の先頭と u16 の全ての番号"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetConstantBufferByName", "d3dcompiler!ID3D11ShaderReflection::GetResourceBindingDescByName", "d3dcompiler!ID3D11ShaderReflection::GetVariableByName", "d3dcompiler!ID3D11ShaderReflectionConstantBuffer::GetVariableByName", "d3dcompiler!ID3D11ShaderReflectionType::GetMemberTypeByName"]
+clauses = []
+kani = "d3dcompiler_reflection_names"
+domain = "任意の 2 バイトの名前三つ"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetInputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetOutputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetPatchConstantParameterDesc", "d3dcompiler!ID3D11ShaderReflectionConstantBuffer::GetDesc", "d3dcompiler!ID3D11ShaderReflectionType::GetDesc", "d3dcompiler!ID3D11ShaderReflectionType::GetMemberTypeName", "d3dcompiler!ID3D11ShaderReflectionVariable::GetDesc"]
+clauses = []
+kani = "d3dcompiler_body_words"
+domain = "12 バイトの任意の中身と、任意の位置"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetInputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetOutputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetPatchConstantParameterDesc"]
+clauses = []
+kani = "d3dcompiler_pixel_names"
+domain = "SV_Target の全ての大文字と小文字の組"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetMinFeatureLevel"]
+clauses = []
+kani = "d3dcompiler_levels"
+domain = "任意の版の語・9 の代の語・機能の旗"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetRequiresFlags"]
+clauses = []
+kani = "d3dcompiler_global_flags"
+domain = "任意の宣言の語"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflection::GetResourceBindingDesc", "d3dcompiler!ID3D11ShaderReflection::GetResourceBindingDescByName"]
+clauses = []
+kani = "d3dcompiler_bindings"
+domain = "割り当ての記録の任意の 8 語"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflectionType::GetBaseClass", "d3dcompiler!ID3D11ShaderReflectionType::ImplementsInterface", "d3dcompiler!ID3D11ShaderReflectionType::IsEqual", "d3dcompiler!ID3D11ShaderReflectionType::IsOfType"]
+clauses = []
+kani = "d3dcompiler_type_relations"
+domain = "三つの型の任意の記録の位置"
+
+[[check]]
+apis = ["d3dcompiler!ID3D11ShaderReflectionVariable::GetInterfaceSlot"]
+clauses = []
+kani = "d3dcompiler_interface_slots"
+domain = "任意の始まり・大きさ・番号"
+
+[[check]]
+apis = ["d3dcompiler!ID3DBlob::GetBufferPointer", "d3dcompiler!ID3DBlob::GetBufferSize"]
+clauses = []
+kani = "d3dcompiler_blob_contents"
+domain = "任意の番地の一つの ID3DBlob と、引く番地"
+
+[[check]]
+apis = ["d3dcompiler!ID3DBlob::QueryInterface"]
+clauses = []
+kani = "d3dcompiler_blob_interfaces"
+domain = "任意の IID"
+
+[[check]]
 apis = ["d3dx9!D3DXAssembleShader"]
 clauses = []
 kani = "d3dx_reads_of_a_source"
@@ -1612,12 +1949,6 @@ apis = ["d3dx9!D3DXQuaternionInverse", "d3dx9!D3DXQuaternionMultiply", "d3dx9!D3
 clauses = []
 kani = "d3dx_signs"
 domain = "任意の単精度のビットと旗"
-
-[[check]]
-apis = ["d3dx9!ID3DXBuffer::GetBufferPointer", "d3dx9!ID3DXBuffer::GetBufferSize"]
-clauses = []
-kani = "d3dx_blob_answers"
-domain = "任意の番地と長さ"
 
 [[check]]
 apis = ["ddraw!DirectDrawCreateClipper"]
@@ -1842,7 +2173,7 @@ kani = "dinput_version"
 domain = "二つの世代と任意の 32 ビットの版"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dx9!ID3DXBuffer::AddRef", "d3dx9!ID3DXBuffer::QueryInterface"]
+apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dcompiler!ID3DBlob::AddRef", "d3dcompiler!ID3DBlob::QueryInterface", "d3dcompiler!ID3D11ShaderReflection::AddRef"]
 clauses = []
 kani = "ole_reference_added"
 domain = "参照の数の全ての u32"
@@ -1860,7 +2191,7 @@ kani = "dinput_wanted_faces"
 domain = "GUID の全ての 16 バイトと四つの種類"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dx9!ID3DXBuffer::Release"]
+apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dcompiler!ID3DBlob::Release", "d3dcompiler!ID3D11ShaderReflection::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
@@ -3120,7 +3451,7 @@ clauses = []
 kani = "file_names_stay_ansi"
 
 [[check]]
-apis = ["kernel32!CancelIo"]
+apis = ["kernel32!CancelIo", "kernel32!CancelIoEx"]
 clauses = []
 kani = "cancel_targets"
 domain = "ハンドルの種類ごとの答え"
@@ -3257,6 +3588,11 @@ clauses = []
 kani = "section_specs_follow_the_measured_table"
 test = "sake win::kernel32::mapping::tests::section_specs_match_the_golden"
 domain = "CreateFileMappingA の保護の指定の全ての 32 ビットの値。名前・大きさ・ハンドルを除く"
+
+[[check]]
+apis = ["kernel32!CreateIoCompletionPort", "kernel32!GetQueuedCompletionStatus", "kernel32!GetQueuedCompletionStatusEx", "kernel32!PostQueuedCompletionStatus"]
+clauses = []
+kani = "port_releases"
 
 [[check]]
 apis = ["kernel32!CreateProcessA"]
@@ -3597,6 +3933,12 @@ apis = ["kernel32!GetFileType"]
 clauses = []
 kani = "file_types"
 domain = "任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。"
+
+[[check]]
+apis = ["kernel32!GetFullPathNameA", "kernel32!GetFullPathNameW"]
+clauses = []
+kani = "full_path_parts"
+domain = "任意の単位と、4 単位までの任意の部分"
 
 [[check]]
 apis = ["kernel32!GetFullPathNameA", "kernel32!GetFullPathNameW"]
@@ -4085,6 +4427,21 @@ kani = "seh_block_round_trip"
 domain = "配送の状態の全ての欄と、置く番地の全ての 32 ビットの値"
 
 [[check]]
+apis = ["kernel32!ReadFile", "kernel32!WriteFile", "kernel32!GetQueuedCompletionStatus", "kernel32!GetQueuedCompletionStatusEx"]
+clauses = []
+kani = "overlapped_statuses"
+
+[[check]]
+apis = ["kernel32!ReadFile", "kernel32!WriteFile"]
+clauses = []
+kani = "overlapped_answers"
+
+[[check]]
+apis = ["kernel32!ReadFile", "kernel32!WriteFile"]
+clauses = []
+kani = "overlapped_offsets"
+
+[[check]]
 apis = ["kernel32!ReadFile", "kernel32!WriteFile"]
 clauses = []
 kani = "transfer_targets"
@@ -4131,6 +4488,11 @@ apis = ["kernel32!SetFileAttributesA", "kernel32!SetFileAttributesW"]
 clauses = []
 kani = "set_attributes_by_kind"
 domain = "任意の 32 ビットの属性の値とファイル・ディレクトリ"
+
+[[check]]
+apis = ["kernel32!SetFileCompletionNotificationModes"]
+clauses = []
+kani = "overlapped_notification_modes"
 
 [[check]]
 apis = ["kernel32!SetFilePointerEx", "kernel32!SetFilePointer"]
@@ -4364,6 +4726,11 @@ kani = "kernelbase_thread_ids"
 apis = ["kernelbase!GetLastError", "kernelbase!SetLastError"]
 clauses = []
 kani = "kernelbase_last_error"
+
+[[check]]
+apis = ["kernelbase!GetOverlappedResult", "kernelbase!GetOverlappedResultEx"]
+clauses = []
+kani = "overlapped_result"
 
 [[check]]
 apis = ["kernelbase!GetTickCount", "kernelbase!timeGetTime"]
@@ -5464,10 +5831,21 @@ kani = "url_part_spans"
 domain = "// の後の任意の 3 単位の、宛先の部分の範囲"
 
 [[check]]
+apis = ["user32!ActivateKeyboardLayout"]
+clauses = []
+kani = "user_layout_switch"
+domain = "全ての HKL の答え。印の検査を除く"
+
+[[check]]
 apis = ["user32!AddClipboardFormatListener", "user32!RemoveClipboardFormatListener"]
 clauses = []
 kani = "clipboard_listeners_are_a_set"
 domain = "任意の二つの窓"
+
+[[check]]
+apis = ["user32!AdjustWindowRect", "user32!AdjustWindowRectEx", "user32!CreateWindowExA", "user32!DefWindowProcA", "user32!DialogBoxParamA"]
+clauses = []
+kani = "user_frame_era_versions"
 
 [[check]]
 apis = ["user32!AdjustWindowRect", "user32!AdjustWindowRectEx"]
@@ -5477,10 +5855,16 @@ test = "sake win::user32::geometry_tests::exhaustive_adjust_window_styles"
 domain = "96 DPI の対象様式 1024 × 拡張 4 × メニュー 2 × 矩形 4 の 32768 組。実測値を使う枠幅と 32 ビット座標計算。メモリ操作と最後のエラーは除く"
 
 [[check]]
-apis = ["user32!AppendMenuA"]
+apis = ["user32!AppendMenuA", "user32!AppendMenuW", "user32!InsertMenuA", "user32!InsertMenuW", "user32!ModifyMenuA", "user32!ModifyMenuW", "user32!InsertMenuItemA", "user32!InsertMenuItemW", "user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!LoadMenuA", "user32!LoadMenuW", "user32!LoadMenuIndirectA", "user32!LoadMenuIndirectW"]
+clauses = []
+kani = "null_names_become_separators"
+domain = "受ける全ての種類と状態と、名前か絵の有無での、区切りへの整え方。メニューの表は除く"
+
+[[check]]
+apis = ["user32!AppendMenuA", "user32!AppendMenuW", "user32!InsertMenuA", "user32!InsertMenuW", "user32!ModifyMenuA", "user32!ModifyMenuW", "user32!InsertMenuItemA", "user32!InsertMenuItemW", "user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW"]
 clauses = []
 kani = "append_menu_kinds"
-domain = "AppendMenuA の旗の扱い"
+domain = "全ての 32 ビットの種類・状態・旗の語の受け方と、状態のビットの替え方。名前とメニューの表は除く"
 
 [[check]]
 apis = ["user32!CallWindowProcA"]
@@ -5507,16 +5891,33 @@ kani = "user_message_filter_outcome"
 domain = "ChangeWindowMessageFilter の答え outcome のメッセージと指定の全 u32 と三つの状態。DisableProcessWindowsGhosting はどの状態も読まず書かない (const fn で ctx に触れない) ことはコードの形で、Windows との照合は guest/noghost.c の縦断試験。濾過の表の読み書き (binary search) は guest/msgfilter.c の縦断試験。"
 
 [[check]]
-apis = ["user32!CharPrevA"]
+apis = ["user32!CharPrevA", "user32!CharPrevExA"]
 clauses = []
 kani = "user_char_prev_offset"
-domain = "CharPrevA の戻る位置"
+domain = "任意の二つの先頭のバイトの範囲と長さ 1 から 5 のバイトで、戻る文字の頭が初めから進んだ文字の頭と同じこと。進む幅は同じ範囲の判定 is_lead を使う。コードページの表の引き方とゲストの読み取りを除く"
 
 [[check]]
-apis = ["user32!CharUpperW", "user32!CharLowerW"]
+apis = ["user32!CharPrevW", "user32!CharNextW"]
+clauses = []
+kani = "user_char_prev_units"
+domain = "長さ 1 から 6 の任意の印の並びで CharPrevW の戻る先。CharNextW は同じ印の判定を一単位ずつ進める。印の表の引き方とゲストの読み取りを除く"
+
+[[check]]
+apis = ["user32!CharUpperW", "user32!CharLowerW", "user32!CharUpperBuffW", "user32!CharLowerBuffW"]
 clauses = []
 kani = "user_letter_units"
-domain = "CharLowerW・CharUpperW の一つの単位"
+domain = "CharLowerW・CharUpperW・CharLowerBuffW・CharUpperBuffW の一つの単位"
+
+[[check]]
+apis = ["user32!CheckMenuRadioItem"]
+clauses = []
+kani = "menu_radio_marks"
+domain = "受ける全ての種類と状態での、選んだ項目と他の項目の印。範囲の探し方は除く"
+
+[[check]]
+apis = ["user32!ChildWindowFromPoint", "user32!ChildWindowFromPointEx", "user32!RealChildWindowFromPoint"]
+clauses = []
+kani = "user_child_point_skips"
 
 [[check]]
 apis = ["user32!ClientToScreen", "user32!ScreenToClient"]
@@ -5536,6 +5937,36 @@ apis = ["user32!CloseClipboard"]
 clauses = []
 kani = "clipboard_adds_the_missing_text_formats"
 domain = "文字の形式の有無の全ての組"
+
+[[check]]
+apis = ["user32!CopyAcceleratorTableA"]
+clauses = []
+kani = "user_accel_ansi_key"
+domain = "変換の結果の任意のバイトと、任意の上位のバイト"
+
+[[check]]
+apis = ["user32!CreateAcceleratorTableA", "user32!CreateAcceleratorTableW", "user32!CopyAcceleratorTableA", "user32!CopyAcceleratorTableW"]
+clauses = []
+kani = "user_accel_row_round_trip"
+domain = "任意の 6 バイトの一行"
+
+[[check]]
+apis = ["user32!CreateAcceleratorTableA", "user32!CreateAcceleratorTableW", "user32!LoadAcceleratorsA", "user32!LoadAcceleratorsW", "user32!DestroyAcceleratorTable"]
+clauses = []
+kani = "user_accel_handles"
+domain = "任意の u32 の覚え"
+
+[[check]]
+apis = ["user32!CreateAcceleratorTableA", "user32!CreateAcceleratorTableW"]
+clauses = []
+kani = "user_accel_counts"
+domain = "任意の u32 の行の数"
+
+[[check]]
+apis = ["user32!CreateAcceleratorTableA"]
+clauses = []
+kani = "user_accel_ansi_unit"
+domain = "全てのバイトと、1252・932"
 
 [[check]]
 apis = ["user32!CreateCaret", "user32!SetCaretPos", "user32!GetCaretPos", "user32!DestroyCaret"]
@@ -5560,6 +5991,11 @@ domain = "クラスのアイコンで最初のメッセージの前に書く最�
 apis = ["user32!CreateWindowExA", "user32!DestroyWindow"]
 clauses = []
 kani = "user_child_notify"
+
+[[check]]
+apis = ["user32!CreateWindowExA", "user32!DestroyWindow"]
+clauses = []
+kani = "user_child_tells"
 
 [[check]]
 apis = ["user32!CreateWindowExA", "user32!UnregisterClassA"]
@@ -5698,6 +6134,12 @@ kani = "user_style_change_asks"
 domain = "WM_STYLECHANGED の既定の処理がメニューの行の知らせを送るか、アイコンを尋ねるか"
 
 [[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_system_command_kind"
+domain = "任意の u32 の wParam"
+
+[[check]]
 apis = ["user32!DefWindowProcW", "user32!SendMessageA", "user32!SetWindowTextA", "user32!SetWindowTextW"]
 clauses = []
 kani = "user_text_messages"
@@ -5792,6 +6234,11 @@ kani = "user_end_paint"
 domain = "EndPaint が DC にすること。描いた面とホストへの出力を除く"
 
 [[check]]
+apis = ["user32!EnumChildWindows"]
+clauses = []
+kani = "user_child_enum_reach"
+
+[[check]]
 apis = ["user32!EnumDisplayDevicesA", "user32!EnumDisplayDevicesW"]
 clauses = []
 kani = "user_display_device"
@@ -5839,6 +6286,11 @@ apis = ["user32!GetActiveWindow"]
 clauses = []
 kani = "user_active_word"
 domain = "活性のウィンドウと呼んだスレッドの組の答え"
+
+[[check]]
+apis = ["user32!GetAncestor"]
+clauses = []
+kani = "user_ancestor_step"
 
 [[check]]
 apis = ["user32!GetClassInfoA", "user32!CreateWindowExA", "user32!UnregisterClassA"]
@@ -5945,10 +6397,50 @@ clauses = []
 kani = "user_dialog_item_lookup"
 
 [[check]]
+apis = ["user32!GetDoubleClickTime"]
+clauses = []
+kani = "user_double_click_time"
+domain = "全ての時刻の組で、取り出しが二度押しと数える時間が答えの 500 と同じこと"
+
+[[check]]
 apis = ["user32!GetForegroundWindow", "user32!SetForegroundWindow"]
 clauses = []
 kani = "user_activation_changes"
 domain = "前面と活性の変え方の任意の三つの並びと任意のハンドル"
+
+[[check]]
+apis = ["user32!GetGUIThreadInfo"]
+clauses = []
+kani = "user_caret_bounds"
+
+[[check]]
+apis = ["user32!GetInputState"]
+clauses = []
+kani = "user_input_state_lowers_two_marks"
+domain = "全ての印。装置からの入力が届くことは guest/inputstate.c の縦断試験"
+
+[[check]]
+apis = ["user32!GetKeyNameTextA", "user32!GetKeyNameTextW"]
+clauses = []
+kani = "user_key_name_fits"
+domain = "任意の大きさと 4 文字までの名前の切り方。名前の表の引き方とゲストの書き込みを除く"
+
+[[check]]
+apis = ["user32!GetKeyNameTextA", "user32!GetKeyNameTextW"]
+clauses = []
+kani = "user_key_name_index"
+domain = "任意の lParam の、名前の表の符号"
+
+[[check]]
+apis = ["user32!GetKeyboardLayoutList"]
+clauses = []
+kani = "user_layout_listing"
+domain = "全ての数と入れ物の有無で、返す・書く・失敗するの選び方。ゲストへの書き込みを除く"
+
+[[check]]
+apis = ["user32!GetLastActivePopup"]
+clauses = []
+kani = "user_popup_after_loss"
 
 [[check]]
 apis = ["user32!GetMenu"]
@@ -5956,10 +6448,52 @@ clauses = []
 kani = "user_get_menu_field"
 
 [[check]]
+apis = ["user32!GetMenuCheckMarkDimensions"]
+clauses = []
+kani = "user_menu_mark_size"
+domain = "96 dpi の決まった答え"
+
+[[check]]
+apis = ["user32!GetMenuDefaultItem"]
+clauses = []
+kani = "user_menu_default_usable"
+domain = "全ての状態と旗の組。メニューの表を引くことを除く"
+
+[[check]]
+apis = ["user32!GetMenuInfo", "user32!SetMenuInfo"]
+clauses = []
+kani = "user_menu_whole_fields"
+domain = "全ての欄と旗。ゲストの読み書きを除く"
+
+[[check]]
+apis = ["user32!GetMenuInfo", "user32!SetMenuInfo"]
+clauses = []
+kani = "user_menu_whole_header"
+domain = "全ての大きさ・旗・様式の受け方"
+
+[[check]]
 apis = ["user32!GetMenuState", "user32!CheckMenuItem", "user32!EnableMenuItem", "user32!LoadMenuA", "user32!DeleteMenu"]
 clauses = []
 kani = "menu_item_state_bits"
-domain = "GetMenuState・CheckMenuItem・EnableMenuItem の項目の状態"
+domain = "受ける全ての種類と状態、絵、サブメニューの項目の数での GetMenuState の答え。項目の探し方は除く"
+
+[[check]]
+apis = ["user32!GetMenuStringA", "user32!GetMenuItemInfoA"]
+clauses = []
+kani = "user_text_whole_characters"
+domain = "任意の 5 バイトの CP932 の文字列を文字の境で切る所。変換とゲストへの書き込みを除く"
+
+[[check]]
+apis = ["user32!GetMenuStringA", "user32!GetMenuStringW", "user32!GetMenuItemInfoA", "user32!GetMenuItemInfoW"]
+clauses = []
+kani = "user_text_copies"
+domain = "全ての名前の長さと入れ物の大きさでの、書く単位の数。ゲストへの書き込みを除く"
+
+[[check]]
+apis = ["user32!GetMessageA", "sake!PeekMessageHost", "user32!MsgWaitForMultipleObjects", "user32!GetQueueStatus"]
+clauses = []
+kani = "user_changes_covered"
+domain = "取り出しの番号の範囲 (範囲なしも) の全てで、降ろす印。列から取り出すことは guest/inputscan.c の縦断試験"
 
 [[check]]
 apis = ["user32!GetMessageA", "sake!PeekMessageHost"]
@@ -5976,10 +6510,10 @@ test = "sake::guests charmsg::the_default_host_matches_windows"
 domain = "取り出した後で最後のエラーを 0 にするメッセージの全ての番号"
 
 [[check]]
-apis = ["user32!GetMessageExtraInfo", "user32!SetMessageExtraInfo"]
+apis = ["user32!GetMessageTime", "user32!GetMessagePos", "user32!GetMessageExtraInfo", "user32!SetMessageExtraInfo"]
 clauses = []
 kani = "user_message_extra"
-domain = "付け足しの値の入れ替え"
+domain = "全ての時刻・位置・追加の語。取り出しと列を探すことは除く"
 
 [[check]]
 apis = ["user32!GetMonitorInfoW", "user32!GetMonitorInfoA"]
@@ -5996,7 +6530,7 @@ kani = "user_family_get_parent"
 apis = ["user32!GetQueueStatus"]
 clauses = []
 kani = "user_queue_status_flags"
-domain = "旗の受け方と答えの上下の 16 ビット"
+domain = "全ての旗と二つの印の組での、答えの二つの語と拒み方。列を数えることを除く"
 
 [[check]]
 apis = ["user32!GetRawInputData"]
@@ -6017,6 +6551,12 @@ kani = "user_scroll_info_words"
 domain = "任意の縦横の範囲"
 
 [[check]]
+apis = ["user32!GetSysColorBrush"]
+clauses = []
+kani = "user_system_color_index"
+domain = "全ての番号の受け方。ブラシを作ることは除く"
+
+[[check]]
 apis = ["user32!GetSystemMenu", "user32!GetMenuState"]
 clauses = []
 kani = "user_system_menu_items"
@@ -6035,6 +6575,11 @@ kani = "user_screen_metrics_follow_the_screen"
 domain = "画面の大きさと、画面に付いて動く番号。全ての番号。測った表を除く"
 
 [[check]]
+apis = ["user32!GetSystemMetrics", "user32!SystemParametersInfoA"]
+clauses = []
+kani = "user_frame_era_metrics"
+
+[[check]]
 apis = ["user32!GetSystemMetrics"]
 clauses = []
 kani = "user_metric_wide_history_scope"
@@ -6049,6 +6594,11 @@ apis = ["user32!GetThreadDesktop", "user32!GetProcessWindowStation", "user32!Get
 clauses = []
 kani = "user_object_texts"
 domain = "GetThreadDesktop と GetProcessWindowStation の返すものの名前と種類の、全ての u32 の番号への答え。ハンドルの表は guest/deskname.c の縦断試験。"
+
+[[check]]
+apis = ["user32!GetTopWindow"]
+clauses = []
+kani = "user_top_child"
 
 [[check]]
 apis = ["user32!GetUpdateRect"]
@@ -6066,6 +6616,11 @@ domain = "全ての u32 の入れ物の大きさと 2^30 より短い長さの�
 apis = ["user32!GetWindow"]
 clauses = []
 kani = "user_family_sibling_step"
+
+[[check]]
+apis = ["user32!GetWindowInfo"]
+clauses = []
+kani = "user_info_borders"
 
 [[check]]
 apis = ["user32!GetWindowLongA", "user32!GetParent", "user32!GetDlgCtrlID", "user32!EnumWindows"]
@@ -6102,6 +6657,16 @@ kani = "user_text_messages"
 domain = "WM_GETTEXTLENGTH を含む、文字を運ぶメッセージの全ての番号"
 
 [[check]]
+apis = ["user32!GetWindowWord", "user32!SetWindowWord"]
+clauses = []
+kani = "user_extra_word_fits"
+
+[[check]]
+apis = ["user32!GetWindowWord", "user32!SetWindowWord"]
+clauses = []
+kani = "user_low_word_exchange"
+
+[[check]]
 apis = ["user32!InSendMessage"]
 clauses = []
 kani = "user_replies_nest"
@@ -6121,22 +6686,51 @@ test = "sake win::user32::geometry_tests::exhaustive_rect_displacements"
 domain = "矩形の四辺と変位の各軸が i32 の両端・-1・0・1 の全 15625 組。平行移動・拡張の折り返しと逆転を検査。ゲストメモリは除く"
 
 [[check]]
-apis = ["user32!InsertMenuA", "user32!AppendMenuA"]
+apis = ["user32!InsertMenuItemA", "user32!InsertMenuItemW", "user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!AppendMenuA", "user32!AppendMenuW", "user32!InsertMenuA", "user32!InsertMenuW", "user32!ModifyMenuA", "user32!ModifyMenuW"]
 clauses = []
-kani = "null_names_become_separators"
-domain = "項目の旗と名前の番地が決める種類"
+kani = "modified_menu_targets"
+domain = "全ての前と後のサブメニューの組での、壊すサブメニュー"
 
 [[check]]
-apis = ["user32!InsertMenuItemA"]
-clauses = []
-kani = "user_full_menu_item_shape"
-domain = "全ての欄の MENUITEMINFOA の fType・fState とサブメニューの有無の、全ての 32 ビットの組。名前とメニューの表は除く"
-
-[[check]]
-apis = ["user32!InsertMenuItemA"]
+apis = ["user32!InsertMenuItemA", "user32!InsertMenuItemW", "user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!GetMenuItemInfoA", "user32!GetMenuItemInfoW"]
 clauses = []
 kani = "user_insert_menu_item_shape"
-domain = "InsertMenuItemA の MENUITEMINFOA の形"
+domain = "全ての 32 ビットの欄の旗・種類・状態の受け方と、dwTypeData の読み分け。ゲストの読み書きは除く"
+
+[[check]]
+apis = ["user32!InsertMenuItemA", "user32!InsertMenuItemW"]
+clauses = []
+kani = "user_full_menu_item_shape"
+domain = "全ての欄を渡した新しい項目。名前の中身とメニューの表は除く"
+
+[[check]]
+apis = ["user32!InvalidateRect", "user32!ValidateRect"]
+clauses = []
+kani = "user_upright_rect"
+domain = "全ての矩形 (逆さも)"
+
+[[check]]
+apis = ["user32!InvalidateRgn", "user32!ValidateRgn", "user32!InvalidateRect", "user32!ValidateRect"]
+clauses = []
+kani = "user_shifted_area"
+domain = "全ての 32 ビットの座標の範囲とずれ"
+
+[[check]]
+apis = ["user32!InvalidateRgn", "user32!ValidateRgn", "user32!ValidateRect", "user32!GetUpdateRgn"]
+clauses = []
+kani = "user_update_becomes_new"
+domain = "更新の領域が空かどうかと印の全ての組。矩形の計算を除く"
+
+[[check]]
+apis = ["user32!IsCharAlphaA", "user32!IsCharAlphaW", "user32!IsCharAlphaNumericA", "user32!IsCharUpperA", "user32!IsCharLowerA"]
+clauses = []
+kani = "user_char_kinds"
+domain = "全ての文字の種類の印での答え。種類の表とコードページの表の引き方を除く"
+
+[[check]]
+apis = ["user32!IsChild"]
+clauses = []
+kani = "user_child_climb"
 
 [[check]]
 apis = ["user32!IsDialogMessageA"]
@@ -6157,9 +6751,20 @@ kani = "user_dialog_walks"
 domain = "四つまでの子の、見えて使えるか・WS_TABSTOP・WS_GROUP の全ての組と、全ての位置と向きの、Tab と矢印の移す先"
 
 [[check]]
+apis = ["user32!IsHungAppWindow"]
+clauses = []
+kani = "user_hung_after_five_seconds"
+
+[[check]]
 apis = ["user32!IsIconic"]
 clauses = []
 kani = "user_iconic_style"
+
+[[check]]
+apis = ["user32!IsMenu"]
+clauses = []
+kani = "menu_handles_never_repeat"
+domain = "NULL を返さず、返したハンドルを使い回さないこと。表を引くところは除く"
 
 [[check]]
 apis = ["user32!IsWindowEnabled", "user32!EnableWindow"]
@@ -6203,6 +6808,12 @@ test = "sake::guests bgiwin::the_default_host_matches_windows"
 domain = "資源のあるモジュールから読む種類・大きさ・旗の全ての組"
 
 [[check]]
+apis = ["user32!LoadMenuA", "user32!LoadMenuW", "user32!LoadMenuIndirectA", "user32!LoadMenuIndirectW"]
+clauses = []
+kani = "menu_template_words"
+domain = "全ての版・旗・状態・印の語の受け方。名前と入れ子は除く"
+
+[[check]]
 apis = ["user32!LoadStringA"]
 clauses = []
 kani = "user_load_string_japanese_bytes"
@@ -6222,15 +6833,15 @@ domain = "Sake の同じ i686 ゲストの Windows 実測 11 行と、固定版 
 # 標準出力 SHA-256: b3d887cda42429ae51759454859c3cc75a7ffa23d4082ef85d3eacefc1890744
 
 [[check]]
+apis = ["user32!MapVirtualKeyA", "user32!MapVirtualKeyW", "user32!MapVirtualKeyExA", "user32!MapVirtualKeyExW"]
+clauses = []
+kani = "user_key_scan_prefixes"
+domain = "任意の前置きつきの走査コードの、前置きの無い走査コード。表の引き方を除く"
+
+[[check]]
 apis = ["user32!MapWindowPoints"]
 clauses = []
 kani = "user_family_points_moved"
-
-[[check]]
-apis = ["user32!ModifyMenuA"]
-clauses = []
-kani = "modified_menu_targets"
-domain = "取り替えた項目の行き先と壊すサブメニュー"
 
 [[check]]
 apis = ["user32!MonitorFromPoint", "user32!MonitorFromRect", "user32!MonitorFromWindow", "user32!EnumDisplayMonitors"]
@@ -6296,7 +6907,7 @@ domain = "MsgWaitForMultipleObjects の新しい入力"
 apis = ["user32!MsgWaitForMultipleObjects"]
 clauses = []
 kani = "user_msgwait_masks"
-domain = "MsgWaitForMultipleObjects の新しい入力"
+domain = "全ての印と待つ種類の組。列の印を集めることは除く"
 
 [[check]]
 apis = ["user32!MsgWaitForMultipleObjects"]
@@ -6305,11 +6916,11 @@ kani = "user_timer_is_new_after_the_check"
 domain = "MsgWaitForMultipleObjects の新しい入力"
 
 [[check]]
-apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharUpperA", "user32!CharUpperBuffA", "user32!CharNextA"]
+apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharUpperA", "user32!CharUpperBuffA", "user32!CharNextA", "user32!CharNextExA"]
 clauses = []
 kani = "user_japanese_byte_maps"
 test = "sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay"
-domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字、CharNextA の進み。文字列の写しとゲストの読み書きを除く"
+domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字、CharNextA と日本語のコードページの CharNextExA の進み。文字列の写しとゲストの読み書きを除く"
 
 [[check]]
 apis = ["user32!OpenClipboard", "user32!CloseClipboard", "user32!GetOpenClipboardWindow"]
@@ -6325,11 +6936,22 @@ test = "sake::guests msgwide::the_default_host_matches_windows"
 domain = "投函の番号ごとの答えと積む wParam"
 
 [[check]]
+apis = ["user32!PostThreadMessageA"]
+clauses = []
+kani = "user_posting"
+domain = "全ての番号・wParam・lParam と二つの設定で、スレッド宛てに積む語。スレッドを探すことは除く"
+
+[[check]]
 apis = ["user32!PtInRect", "user32!GetClientRect", "user32!DefWindowProcA"]
 clauses = []
 kani = "user_rect_geometry"
 test = "sake win::user32::geometry_tests::exhaustive_rect_geometry"
 domain = "矩形四辺と点の各軸が i32 の両端・-1・0・1 の全 15625 組。Rect::size と Rect::contains のみ。WM_NCHITTEST の振り分けは除く"
+
+[[check]]
+apis = ["user32!RealGetWindowClassA", "user32!RealGetWindowClassW"]
+clauses = []
+kani = "user_real_class_fits"
 
 [[check]]
 apis = ["user32!RedrawWindow"]
@@ -6388,10 +7010,16 @@ test = "sake::guests msgwide::the_default_host_matches_windows"
 domain = "新しい名前の番号。覚えた値の全て"
 
 [[check]]
-apis = ["user32!RemoveMenu"]
+apis = ["user32!RemoveMenu", "user32!DeleteMenu"]
 clauses = []
 kani = "user_removed_menu_index"
-domain = "全ての旗・位置・項目の数での外す位置の選び方。メニューの表は除く"
+domain = "全ての旗での、拒むか位置で探すかの選び方。メニューの表は除く"
+
+[[check]]
+apis = ["user32!ReplyMessage", "user32!InSendMessageEx"]
+clauses = []
+kani = "user_replies_nest"
+domain = "入れ子に送られた手続きの、答えと終わりの任意の順"
 
 [[check]]
 apis = ["user32!SendInput"]
@@ -6458,7 +7086,7 @@ domain = "任意の形式と二つの手"
 apis = ["user32!SetClipboardData", "user32!GetClipboardData"]
 clauses = []
 kani = "clipboard_text_is_terminated"
-domain = "5 バイトまでの任意の中身と形式"
+domain = "任意の 4 バイトと形式"
 
 [[check]]
 apis = ["user32!SetClipboardViewer", "user32!GetClipboardViewer", "user32!ChangeClipboardChain"]
@@ -6495,22 +7123,34 @@ clauses = []
 kani = "user_child_window_menu"
 
 [[check]]
-apis = ["user32!SetMenuItemInfoA", "user32!GetSubMenu", "user32!GetMenuItemID"]
+apis = ["user32!SetMenuDefaultItem"]
+clauses = []
+kani = "append_menu_kinds"
+domain = "項目の状態の、旗の置き換え。項目を探すことは除く"
+
+[[check]]
+apis = ["user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!GetSubMenu", "user32!GetMenuItemID", "user32!ModifyMenuA", "user32!ModifyMenuW"]
 clauses = []
 kani = "linked_menu_targets"
-domain = "つないだ・外したサブメニューと壊すサブメニュー"
+domain = "全ての項目とハンドルでの、つないだ・外したサブメニューと番号の答え。メニューの表は除く"
 
 [[check]]
-apis = ["user32!SetMenuItemInfoA"]
+apis = ["user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!SetMenuItemBitmaps"]
 clauses = []
 kani = "menu_info_changes"
-domain = "欄・種類・状態が決める変えるもの"
+domain = "全ての項目での、渡した欄と渡さない欄の値。項目の探し方と名前は除く"
 
 [[check]]
-apis = ["user32!SetMenuItemInfoA"]
+apis = ["user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW"]
 clauses = []
 kani = "menu_info_items"
-domain = "名前と印を付けた後の種類と印"
+domain = "名前とビットマップの有無での種類と状態。名前の中身は除く"
+
+[[check]]
+apis = ["user32!SetTimer", "user32!GetQueueStatus"]
+clauses = []
+kani = "user_timer_fires_again"
+domain = "8 ビットの時刻・遅れ・周期での、読まれていないタイマの次の時刻"
 
 [[check]]
 apis = ["user32!SetTimer"]
@@ -6678,16 +7318,40 @@ kani = "user_saver"
 domain = "全ての操作・uiParam・fWinIni"
 
 [[check]]
+apis = ["user32!ToAscii", "user32!ToAsciiEx", "user32!ToUnicode", "user32!ToUnicodeEx"]
+clauses = []
+kani = "user_typed_ignored_bits"
+domain = "任意の仮想キーと走査コードの全 u32 (キーの状態は全て離したもの)。ゲストの読み書きを除く"
+
+[[check]]
 apis = ["user32!TrackMouseEvent", "comctl32!_TrackMouseEvent"]
 clauses = []
 kani = "track_mouse_asked"
 domain = "頼みの読み方と TME_QUERY の答え: 任意の 16 バイトと任意の追跡"
 
 [[check]]
+apis = ["user32!TranslateAcceleratorA", "user32!TranslateAcceleratorW"]
+clauses = []
+kani = "user_accel_matching"
+domain = "任意の行・u32 のキー・修飾の組"
+
+[[check]]
+apis = ["user32!TranslateAcceleratorA"]
+clauses = []
+kani = "user_accel_japanese_pair"
+domain = "932 の任意の二バイト"
+
+[[check]]
+apis = ["user32!TranslateAcceleratorA"]
+clauses = []
+kani = "user_accel_typed_bytes"
+domain = "任意の u32 の wParam、WM_CHAR・WM_SYSCHAR、1252・932"
+
+[[check]]
 apis = ["user32!TranslateAcceleratorA"]
 clauses = []
 kani = "user_accelerator_first_match"
-domain = "任意の二行の表と任意の値の仮想キーか文字。合う行と、止まる組。メッセージの送る順は guest/translateaccel.c の縦断試験"
+domain = "任意の二行の表・修飾の組と任意の値の仮想キーか文字。最初に合う行。メッセージの送る順は guest/translateaccel.c の縦断試験"
 
 [[check]]
 apis = ["user32!TranslateMessage", "user32!ToAsciiEx", "user32!ToUnicode"]
@@ -6728,6 +7392,12 @@ apis = ["user32!ValidateRect", "user32!GetUpdateRect"]
 clauses = []
 kani = "gdi_region_remove"
 domain = "更新の領域から除いた残り"
+
+[[check]]
+apis = ["user32!VkKeyScanA", "user32!VkKeyScanW", "user32!VkKeyScanExA", "user32!VkKeyScanExW"]
+clauses = []
+kani = "user_typed_chars_come_back"
+domain = "全ての字で、答えのキーと修飾が米国の配列でその字を打つこと、A の 0x80 以上のバイト。HKL の検査を除く"
 
 [[check]]
 apis = ["user32!WINNLSEnableIME"]
@@ -7095,6 +7765,36 @@ apis = ["wtsapi32!WTSRegisterSessionNotification", "wtsapi32!WTSUnRegisterSessio
 clauses = []
 kani = "wts_registrations"
 domain = "任意の 32 ビットの種類と、登録の任意の 32 ビットの数と全ての範囲の組"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioCalculate", "xaudio2_8!X3DAudioCalculate", "xaudio2_9!X3DAudioCalculate"]
+clauses = []
+kani = "x3d_cell"
+domain = "行列の欄の番地の計算"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioCalculate", "xaudio2_8!X3DAudioCalculate", "xaudio2_9!X3DAudioCalculate"]
+clauses = []
+kani = "x3d_rows"
+domain = "話者の番号から行列の行への写し"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioCalculate", "xaudio2_8!X3DAudioCalculate", "xaudio2_9!X3DAudioCalculate"]
+clauses = []
+kani = "x3d_speakers"
+domain = "配置ごとの話者の数と中央の話者"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioCalculate", "xaudio2_8!X3DAudioCalculate", "xaudio2_9!X3DAudioCalculate"]
+clauses = []
+kani = "x3d_spread_rows"
+domain = "均して鳴らす行の数"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioInitialize", "xaudio2_8!X3DAudioInitialize", "xaudio2_9!X3DAudioInitialize"]
+clauses = []
+kani = "x3d_low_channel"
+domain = "低音の話者の欄の番号"
 
 [[check]]
 apis = ["xinput1_3!XInputGetKeystroke", "xinput1_4!XInputGetKeystroke"]

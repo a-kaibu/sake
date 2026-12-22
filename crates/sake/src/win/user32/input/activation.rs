@@ -4,6 +4,7 @@
 //! 活性のウィンドウがあるのに前面へ来る途中のウィンドウが残ることも無い。
 
 use crate::win::user32::Hwnd;
+use crate::win::user32::threadinfo::Noted;
 
 /// 前面と活性のウィンドウ。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,28 +92,28 @@ impl Activation {
         self.replace(focused, self.active, self.behind, self.coming);
     }
 
-    /// `hwnd` を活性にして前面にする。
+    /// 覚え終わったウィンドウを活性にして前面にする。
     ///
     /// # 契約
-    /// - 後: 活性のウィンドウは `hwnd` で前面 @kani(user_activation_changes)
+    /// - 後: 活性のウィンドウは `noted` のもので前面 @kani(user_activation_changes)
     /// - 変える: self
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&mut Self, Hwnd))]
-    pub(in crate::win::user32) const fn activate(&mut self, hwnd: Hwnd) {
-        self.replace(self.focused, Some(hwnd), false, None);
+    #[flux_rs::spec(fn(&mut Self, Noted))]
+    pub(in crate::win::user32) const fn activate(&mut self, noted: Noted) {
+        self.replace(self.focused, Some(noted.hwnd()), false, None);
     }
 
-    /// `hwnd` を活性にするが、前面は他のアプリのままにする。
+    /// 覚え終わったウィンドウを活性にするが、前面は他のアプリのままにする。
     ///
     /// # 契約
-    /// - 後: 活性のウィンドウは `hwnd` で、前面でない @kani(user_activation_changes)
+    /// - 後: 活性のウィンドウは `noted` のもので、前面でない @kani(user_activation_changes)
     /// - 変える: self
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&mut Self, Hwnd))]
-    pub(in crate::win::user32) const fn activate_behind(&mut self, hwnd: Hwnd) {
-        self.replace(self.focused, Some(hwnd), true, None);
+    #[flux_rs::spec(fn(&mut Self, Noted))]
+    pub(in crate::win::user32) const fn activate_behind(&mut self, noted: Noted) {
+        self.replace(self.focused, Some(noted.hwnd()), true, None);
     }
 
     /// 活性のウィンドウを前面にする。

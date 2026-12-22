@@ -37,6 +37,7 @@ cases! {
         TzVariable = "環境変数 TZ の時間帯",
         UncalledMethod = "測った体験版が呼ばない方法",
         UnmeasuredClose = "測っていない時点の部品の終わり",
+        UnmeasuredOverlappedStatus = "測っていない NTSTATUS の結果",
         UnmeasuredRuntimeError = "測っていない実行時のエラーの番号",
         UnmeasuredVerb = "測っていない動詞か、サイトの無い動詞",
         ViewNotCreated = "部品のウィンドウを作れない",

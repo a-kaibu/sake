@@ -14,7 +14,7 @@ use super::input::focus::{get_active_window, get_focus, set_focus};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_info, get_cursor_pos, set_cursor_pos};
 use super::paint::{begin_paint, end_paint, get_dc, get_update_rect, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc};
-use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer};
+use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_thread_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer};
 use super::{Encoding, Hwnd, Window, class_key};
 use crate::end::End;
 use crate::guest::Va;
@@ -26,7 +26,7 @@ use crate::win::{Env, Reply, Windows, state};
 use kome::{ProcessId, ThreadId};
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 47] = [
+pub static APIS: [Api; 48] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -40,6 +40,7 @@ pub static APIS: [Api; 47] = [
     api!(User32, "SendNotifyMessageA", send_notify_message_a),
     api!(User32, "CallWindowProcA", call_window_proc_a),
     api!(User32, "PostMessageA", post_message_a),
+    api!(User32, "PostThreadMessageA", post_thread_message_a),
     api!(User32, "GetMessageA", get_message_a),
     api!(User32, "DispatchMessageA", dispatch_message_a),
     api!(User32, "PostQuitMessage", post_quit_message),
@@ -335,6 +336,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::DDrawAttached { target, context } => Ok(crate::win::ddraw::drivers::primary_returned(target, context, result)),
         Then::ImageListRead(reading) => crate::win::comctl32::imagelist::read_returned(&mut Ctx::new(win, env, at), *reading, result, contents),
         Then::Mmio(job) => crate::win::winmm::mmio::run::returned(&mut Ctx::new(win, env, at), *job, result, contents),
+        Then::Shader(task) => crate::win::d3dcompiler::task::returned(&mut Ctx::new(win, env, at), task, result, contents),
         Then::FlatSize(sizing) => crate::win::comctl32::flat::size_returned(&mut Ctx::new(win, env, at), sizing, result, contents),
         Then::Retrieve(retrieve) => super::retrieve::returned(&mut Ctx::new(win, env, at), thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),

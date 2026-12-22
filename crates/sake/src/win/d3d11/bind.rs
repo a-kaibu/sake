@@ -43,6 +43,20 @@ pub(in crate::win) enum Slot {
     Shader(Stage),
     /// 頂点の並び。
     Layout,
+    /// 定数のバッファ。
+    Constants(Stage, u32),
+    /// 標本の取り方。
+    Sampler(Stage, u32),
+    /// 頂点のバッファ。
+    Vertex(u32),
+    /// 番号のバッファ。
+    Index,
+    /// 塗り方。
+    Raster,
+    /// 流し出す先のバッファ。
+    Stream(u32),
+    /// 描くかを決める条件。
+    Condition,
 }
 
 /// 文脈の状態。
@@ -60,11 +74,33 @@ pub(in crate::win) struct Pipeline {
     pub(super) mask: u32,
     /// ステンシルの基準。
     pub(super) reference: u32,
+    /// 定数のバッファの見せる範囲 (最初の定数と数)。無ければ全体。
+    pub(super) ranges: BTreeMap<(Stage, u32), [u32; 2]>,
+    /// 頂点のバッファの歩幅とずれ。無ければどちらも 0。
+    pub(super) vertices: BTreeMap<u32, [u32; 2]>,
+    /// 番号のバッファの形とずれ。
+    pub(super) index: [u32; 2],
+    /// 頂点のつなぎ方 (D3D11_PRIMITIVE_TOPOLOGY)。
+    pub(super) topology: u32,
+    /// 条件がこの値なら描かない。
+    pub(super) expected: u32,
 }
 
 impl Default for Pipeline {
     fn default() -> Pipeline {
-        Pipeline { bound: BTreeMap::new(), viewports: Vec::new(), scissors: Vec::new(), factor: [ONE; 4], mask: u32::MAX, reference: 0 }
+        Pipeline {
+            bound: BTreeMap::new(),
+            viewports: Vec::new(),
+            scissors: Vec::new(),
+            factor: [ONE; 4],
+            mask: u32::MAX,
+            reference: 0,
+            ranges: BTreeMap::new(),
+            vertices: BTreeMap::new(),
+            index: [0; 2],
+            topology: 0,
+            expected: 0,
+        }
     }
 }
 
@@ -75,6 +111,20 @@ impl Pipeline {
     /// - 後: 口ごとに一つずつの番号 (同じ物を二つの口に結び付ければ二度)
     pub(in crate::win) fn all(&self) -> Vec<Id> {
         self.bound.values().copied().collect()
+    }
+
+    /// 資源 `id` を直に結び付けた口のうち、`pick` の選んだ口。
+    ///
+    /// # 契約
+    /// - 後: 口の並び @test(sake::guests d3d11slots::the_default_host_matches_windows)
+    pub(super) fn holding<F: Fn(Slot) -> bool>(&self, id: Id, pick: F) -> Vec<Slot> {
+        let mut found = Vec::new();
+        for (slot, other) in &self.bound {
+            if *other == id && pick(*slot) {
+                found.push(*slot);
+            }
+        }
+        found
     }
 }
 
@@ -199,7 +249,7 @@ pub(super) fn hand(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, 
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32) -> Result<Vec<u32>, End>)]
-fn pointers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: u32, count: u32) -> Result<Vec<u32>, End> {
+pub(super) fn pointers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: u32, count: u32) -> Result<Vec<u32>, End> {
     let len = usize::try_from(count).ok().and_then(|count| count.checked_mul(4)).ok_or(unsupported(api, D3d11Case::BadPointer))?;
     if len == 0 {
         return Ok(Vec::new());
@@ -328,7 +378,7 @@ pub(super) fn om_get_render_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, t
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<Dxgi>, &str, Id, (u32, u32), F) -> Result<(), End>)]
-fn spread<F: Fn(u32) -> Slot>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, (out, count): (u32, u32), slot: F) -> Result<(), End> {
+pub(super) fn spread<F: Fn(u32) -> Slot>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, (out, count): (u32, u32), slot: F) -> Result<(), End> {
     for at in 0..count {
         let place = at.checked_mul(4).and_then(|at| out.checked_add(at)).filter(|place| *place != 0).ok_or(unsupported(api, D3d11Case::BadPointer))?;
         hand(ctx, api, context, slot(at), place)?;
@@ -339,14 +389,14 @@ fn spread<F: Fn(u32) -> Slot>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, co
 /// 口の範囲を確かめる。
 ///
 /// # 契約
-/// - 拒む: 128 個の口の外へ出れば `End`
+/// - 拒む: `limit` 個の口の外へ出れば `End`
 /// - 後: `start` から `count` 個の口がある
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号と数はどの値でも (外は拒む)
-#[flux_rs::spec(fn(&str, u32, u32) -> Result<(), End>)]
-fn within(api: &'static str, start: u32, count: u32) -> Result<(), End> {
-    if start.checked_add(count).is_some_and(|end| end <= RESOURCES) { Ok(()) } else { Err(unsupported(api, D3d11Case::ResourceSlots)) }
+#[flux_rs::spec(fn(&str, u32, (u32, u32)) -> Result<(), End>)]
+pub(super) fn within(api: &'static str, limit: u32, (start, count): (u32, u32)) -> Result<(), End> {
+    if start.checked_add(count).is_some_and(|end| end <= limit) { Ok(()) } else { Err(unsupported(api, D3d11Case::OutsideSlots)) }
 }
 
 /// 段 `stage` のシェーダの資源を結び付ける。
@@ -361,7 +411,7 @@ fn within(api: &'static str, start: u32, count: u32) -> Result<(), End> {
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn set_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, list): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this)?;
-    within(api, start, count)?;
+    within(api, RESOURCES, (start, count))?;
     for (slot, this) in (start..RESOURCES).zip(pointers(ctx, api, list, count)?) {
         let dxgi = ctx.dll();
         let mut new = chosen(dxgi, api, this, Role::Shader)?;
@@ -387,7 +437,7 @@ fn set_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn get_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let context = ctx.dll().context(api, this)?;
-    within(api, start, count)?;
+    within(api, RESOURCES, (start, count))?;
     spread(ctx, api, context, (out, count), |at| Slot::Resource(stage, start.saturating_add(at)))?;
     Ok(Reply::Return(0))
 }
@@ -530,6 +580,34 @@ pub(super) fn gs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn ps_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
     get_resources(ctx, "ID3D11DeviceContext::PSGetShaderResources", Stage::Pixel, args)
+}
+
+/// ID3D11DeviceContext::CSSetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈とシェーダの見え方でない、口の外、読めない番地なら `End`
+/// - 後: 計算シェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる @test(sake::guests d3d11slots::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn cs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    set_resources(ctx, "ID3D11DeviceContext::CSSetShaderResources", Stage::Compute, args)
+}
+
+/// ID3D11DeviceContext::CSGetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
+/// - 後: 計算シェーダの口の見え方 (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn cs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    get_resources(ctx, "ID3D11DeviceContext::CSGetShaderResources", Stage::Compute, args)
 }
 
 /// ID3D11DeviceContext::ClearState。

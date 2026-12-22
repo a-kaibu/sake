@@ -66,12 +66,26 @@ pub(in crate::win::gdi32) fn copy_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, Area, &Pixels) -> Result<Vec<u32>, End>)]
 pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, source: &Pixels, from: Area, dest: &Pixels) -> Result<Vec<u32>, End> {
     let band = band_of(source, from)?;
-    let bytes = read_target_band(ctx, source, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
     let (left, right) = (coord(from.left)?, coord(from.right)?);
     let mut conversion = Conversion::new(api, source, dest);
-    let mut pixels = Vec::new();
     let mut row = Vec::new();
+    let count = crate::guest::host_len(right.saturating_sub(left)).saturating_mul(crate::guest::host_len(coord(from.bottom)?.saturating_sub(coord(from.top)?)));
+    let mut pixels = Vec::with_capacity(count);
+    if let Pixels::Device { bitmap, layout, .. } = source {
+        // 装置のビットマップは画素の色の並びなので、帯のバイトにせずに直に読む。
+        let Some(Bitmap::Device(device)) = ctx.dll().bitmap(*bitmap) else { return Err(state("装置のビットマップが無い")) };
+        let width = crate::guest::host_len(layout.width());
+        for y in coord(from.top)?..coord(from.bottom)? {
+            let start = crate::guest::host_len(y).saturating_mul(width);
+            let cells = start.saturating_add(crate::guest::host_len(left))..start.saturating_add(crate::guest::host_len(right));
+            row.clear();
+            row.extend(device.pixels.get(cells).ok_or(state("装置のビットマップの外の帯"))?.iter().map(|color| u32::from_le_bytes([color.blue, color.green, color.red, 0])));
+            conversion.row(&row, &mut pixels)?;
+        }
+        return Ok(pixels);
+    }
+    let bytes = read_target_band(ctx, source, band)?;
     for y in coord(from.top)?..coord(from.bottom)? {
         band.read_row(&bytes, y, left..right, &mut row).ok_or(state("帯の外の画素"))?;
         conversion.row(&row, &mut pixels)?;

@@ -663,7 +663,7 @@ pub(super) mod paint;
 pub(super) mod order;
 mod own;
 pub use self::own::OwnControl;
-pub(super) use self::own::{any_control, own_control, own_dialog, send_dialog};
+pub(super) use self::own::{own_control, own_dialog, send_dialog};
 pub(super) mod remove;
 mod owned;
 pub(super) use self::owned::edits_text;

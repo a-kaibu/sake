@@ -150,7 +150,7 @@ pub fn layout(widths: &[i32], left: i32, top: i32, right: i32) -> Result<(Vec<Re
 pub(super) fn bar_layout(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, width: i32) -> Result<(Insets, Vec<Rect>, i32), End> {
     let window = ctx.dll().window(hwnd.0).ok_or(unsupported(LAYOUT, User32Case::DestroyedWhileMeasuring))?;
     let handle = window.menu.as_ref().map(|menu| menu.handle).ok_or(unsupported(LAYOUT, User32Case::RemovedWhileMeasuring))?;
-    let insets = super::super::frame::window_insets("DefWindowProcA", window)?;
+    let insets = super::super::frame::window_insets("DefWindowProcA", super::super::frame::era("DefWindowProcA", ctx.core())?, window)?;
     let item_widths: Vec<i32> = widths(ctx, handle)?.into_iter().map(|(_, item)| item).collect();
     let (items, height) = layout(&item_widths, insets.border, insets.top, width.saturating_sub(insets.border))?;
     Ok((insets, items, height))

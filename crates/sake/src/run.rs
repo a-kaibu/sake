@@ -23,7 +23,7 @@ use crate::win::error::{
     STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK, STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
-use crate::win::{Env, GATE_FIRST, GATE_LAST, Outgoing, Windows};
+use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Outgoing, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
 mod drain;
@@ -34,6 +34,7 @@ mod metered;
 mod observe;
 mod options;
 mod sample;
+mod segmented;
 mod slice;
 
 pub use self::executor::{Executor, Metered, Reference, WideExecutor};
@@ -257,7 +258,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 失敗: 何も変えない
     pub(crate) fn launch(host: H, executor: X, program: Program<'_>, options: Options, delivery: Delivery) -> Result<(Runtime<H, X>, Windows), Stopped<H>> {
         let image = match pe::parse(program.exe) {
-            Ok(image) => image,
+            Ok(image) => Executable::Flat(Box::new(image)),
+            Err(_) if let Some(image) = crate::win::win16::Program::read(program.exe) => Executable::Segmented(Box::new(image)),
             Err(pe::PeError::Unsupported(feature)) => return Err(early(host, End::Unsupported(Unsupported::Image(feature)))),
             Err(error @ (pe::PeError::Truncated(_) | pe::PeError::Malformed(_))) => return Err(early(host, End::BadImage(error))),
         };
@@ -484,7 +486,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 時刻を進めてから互換層を作る
     /// - 変える: self
     /// - 失敗: 変えうる self — 時刻を進めた後か、互換層を作る途中で止まる
-    fn start(&mut self, image: pe::Image, program: Program<'_>) -> Result<Windows, End> {
+    fn start(&mut self, image: Executable, program: Program<'_>) -> Result<Windows, End> {
         self.advance()?;
         let options = self.options;
         Windows::start(&mut self.env(), image, program, options)
@@ -599,6 +601,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     fn slice(&mut self, win: &mut Windows, permit: RunPermit) -> Result<u64, End> {
         let thread = permit.thread();
         win.enter_thread(&self.kernel, thread)?;
+        if let Some((cpu, gate)) = win.segmented(thread) {
+            return self.slice16(win, permit, cpu, gate);
+        }
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
         // ゲストの PeekMessageA が読む「列が空」の印は、タイマーの期限を過ぎていれば実行の前に消す。

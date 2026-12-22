@@ -7,62 +7,19 @@
 #[path = "common/behaviors.rs"]
 mod behaviors;
 #[cfg(test)]
+#[path = "common/listed.rs"]
+mod listed;
+#[cfg(test)]
+#[path = "common/regressions.rs"]
+mod regressions;
+#[cfg(test)]
 #[path = "common/scenario.rs"]
 mod scenario;
 
-/// 一覧の `index` 番目のゲストを `behavior` のホストで、CI の Windows 実機と同じ実行ファイルの名前と機械のフォント
-/// (Windows 実機の C:\Windows\Fonts と同じファイル、[`sake_testkit::machine_fonts`]) で動かす。
 #[cfg(test)]
-fn matches_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<(), String> {
-    steps_matching_windows(index, behavior).map(|_steps| ())
-}
-
-/// [`matches_windows`] を確かめ、ゲストの命令の数を返す。
+use self::listed::{matches_japanese_windows, matches_windows, restarting_matches_japanese_windows, steps_matching_windows, with_machine_fonts};
 #[cfg(test)]
-fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<u64, String> {
-    let guest = sake_testkit::GUESTS.get(index).ok_or("一覧に無いゲスト")?;
-    let golden = guest.golden.ok_or("golden が無い")?;
-    let name = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
-    with_machine_fonts(|fonts| {
-        let program = sake::run::Program::exe(guest.exe).named(name).with_fonts(fonts);
-        // Windows 実機 (CI) と同じく、実行ファイルは記憶域の根 (sake の C:\) にある (guest/childproc.c は自分を子として起こす)。
-        let beside = [(guest.file, guest.exe)];
-        let code_page = if guest.codepage == 932 { sake::run::CodePage::Japanese } else { sake::run::CodePage::Western };
-        scenario::steps_matching_windows(program, (golden, code_page), guest.stderr.unwrap_or_default(), guest.exit, behavior, &beside)
-    })
-}
-
-/// 機械のフォント (Windows 実機の C:\Windows\Fonts と同じファイル、[`sake_testkit::machine_fonts`]) を渡して `run` を動かす。
-#[cfg(test)]
-fn with_machine_fonts<T>(run: impl FnOnce(&[sake::run::MachineFont<'_>]) -> Result<T, String>) -> Result<T, String> {
-    let files = sake_testkit::machine_fonts()?;
-    let fonts: Vec<sake::run::MachineFont<'_>> = files.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
-    run(&fonts)
-}
-
-/// 一覧の `name` のゲストを、CI の Windows 実機と同じ実行ファイルの名前と機械のフォントと既定の ANSI コードページ 932 で動かし、日本語版
-/// Windows 実機の標準出力 (guest/<名前>.ja-golden) と比べる。
-#[cfg(test)]
-fn matches_japanese_windows(name: &str) -> Result<(), String> {
-    japanese(name, |program, golden, guest| scenario::matches_windows(program, golden, guest.exit, sake_host_fake::Behavior::default()))
-}
-
-/// [`matches_japanese_windows`] を、記憶域の根にも実行ファイルを置いて確かめる (自分を子として起こすゲスト)。
-#[cfg(test)]
-fn restarting_matches_japanese_windows(name: &str) -> Result<(), String> {
-    japanese(name, |program, golden, guest| {
-        scenario::matches_windows_with_files(program, golden, b"", guest.exit, sake_host_fake::Behavior::default(), &[(guest.file, guest.exe)])
-    })
-}
-
-/// 一覧の `name` のゲストのプログラムと日本語版 Windows 実機の出力を `compare` に渡す。
-#[cfg(test)]
-fn japanese(name: &str, compare: impl Fn(sake::run::Program<'_>, sake_testkit::JapaneseGolden, &sake_testkit::Guest) -> Result<(), String>) -> Result<(), String> {
-    let guest = sake_testkit::GUESTS.iter().find(|guest| guest.name == name).ok_or("一覧に無いゲスト")?;
-    let (_, golden) = sake_testkit::JAPANESE_GOLDENS.iter().find(|(guest, _)| *guest == name).ok_or("ja-golden が無い")?;
-    let file = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
-    with_machine_fonts(|fonts| compare(sake::run::Program::exe(guest.exe).named(file).with_fonts(fonts), *golden, guest))
-}
+use self::regressions::REGRESSIONS;
 
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
 #[test]
@@ -77,6 +34,42 @@ fn every_japanese_golden_has_a_test() {
 #[test]
 fn dlgpitch_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("dlgpitch"), Ok(()));
+}
+
+/// 日本語の文字の WM_CHAR と WM_SYSCHAR の読み方。
+#[test]
+fn accelansi_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("accelansi"), Ok(()));
+}
+
+/// 日本語の設定のアクセラレータのキーの合い方。
+#[test]
+fn accelkeys_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("accelkeys"), Ok(()));
+}
+
+/// 日本語の設定で作って写すアクセラレータの表。
+#[test]
+fn accelmake_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("accelmake"), Ok(()));
+}
+
+/// 日本語の設定で読む MENUITEMINFO の欄と名前。
+#[test]
+fn menuquery_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menuquery"), Ok(()));
+}
+
+/// 日本語の設定で 2 バイトの文字の途中までの入れ物へ読む名前。
+#[test]
+fn menusplit_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menusplit"), Ok(()));
+}
+
+/// 日本語の設定で付けて読む、A と W のメニューの項目の名前。
+#[test]
+fn menuwide_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menuwide"), Ok(()));
 }
 
 /// `guest/ddenuma.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
@@ -192,6 +185,126 @@ fn imestatus_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("imestatus"), Ok(()));
 }
 
+/// `guest/dwcollect.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwcollect_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwcollect"), Ok(()));
+}
+
+/// `guest/dwedge.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwedge_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwedge"), Ok(()));
+}
+
+/// `guest/dwface.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwface_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwface"), Ok(()));
+}
+
+/// `guest/dwfirstface.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstface_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstface"), Ok(()));
+}
+
+/// `guest/dwfirstfile.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstfile_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstfile"), Ok(()));
+}
+
+/// `guest/dwfirstoutline.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstoutline_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstoutline"), Ok(()));
+}
+
+/// `guest/dwfirstpick.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirstpick_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirstpick"), Ok(()));
+}
+
+/// `guest/dwfirsttable.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfirsttable_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfirsttable"), Ok(()));
+}
+
+/// `guest/dwfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfont"), Ok(()));
+}
+
+/// `guest/dwfonts.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfonts_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfonts"), Ok(()));
+}
+
+/// `guest/dwfresh.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwfresh_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwfresh"), Ok(()));
+}
+
+/// `guest/dwhold.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwhold_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwhold"), Ok(()));
+}
+
+/// `guest/dwkey.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwkey_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwkey"), Ok(()));
+}
+
+/// `guest/dwmatch.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwmatch_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwmatch"), Ok(()));
+}
+
+/// `guest/dwobj.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwobj_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwobj"), Ok(()));
+}
+
+/// `guest/dwoutline.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwoutline_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwoutline"), Ok(()));
+}
+
+/// `guest/dwpick.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwpick_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwpick"), Ok(()));
+}
+
+/// `guest/dwtypo.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwtypo_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwtypo"), Ok(()));
+}
+
+/// `guest/dwtypofresh.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwtypofresh_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwtypofresh"), Ok(()));
+}
+
+/// `guest/dwtypomatch.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dwtypomatch_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dwtypomatch"), Ok(()));
+}
+
 /// `guest/menu.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn menu_matches_japanese_windows() {
@@ -240,6 +353,12 @@ fn fontsubst_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontsubst"), Ok(()));
 }
 
+/// `guest/shelldlg.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn shelldlg_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("shelldlg"), Ok(()));
+}
+
 /// `guest/fontw.c` は日本語版 Windows 実機 (932) と同じ。
 #[test]
 fn fontw_matches_japanese_windows() {
@@ -286,6 +405,18 @@ fn charlower_matches_japanese_windows() {
 #[test]
 fn charprev_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("charprev"), Ok(()));
+}
+
+/// `guest/chartype.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn chartype_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("chartype"), Ok(()));
+}
+
+/// `guest/charpages.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn charpages_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("charpages"), Ok(()));
 }
 
 /// `guest/pathgrid.c` (shlwapi のパスの関数の A の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
@@ -510,44 +641,6 @@ fn hidfocus_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("hidfocus"), Ok(()));
 }
 
-/// 振る舞いの性質試験がかつて落とした (縮めた) ホストの振る舞いと、そのときのゲスト (名前が `guest` で始まるゲスト)。
-#[cfg(test)]
-struct Regression {
-    guest: &'static str,
-    latency: u64,
-    timing: Timing,
-    cancel: CancelPolicy,
-    duplicate: bool,
-    step_cost: u64,
-    utc: u64,
-    bias: i32,
-}
-
-#[cfg(test)]
-use sake_host_fake::{CancelPolicy, Timing};
-
-/// かつて落ちた振る舞い (それぞれのゲストの試験の proptest-regressions から写した)。
-#[cfg(test)]
-const REGRESSIONS: [Regression; 17] = [
-    Regression { guest: "capture", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 980, utc: 119_014_471_550_000_000, bias: 555 },
-    Regression { guest: "devbitmap", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 481, utc: 137_631_895_040_000_000, bias: -750 },
-    Regression { guest: "devcaps", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 2, utc: 134_394_349_750_000_000, bias: -480 },
-    Regression { guest: "fontselect", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 2, utc: 133_520_187_700_000_000, bias: 150 },
-    Regression { guest: "insertmenu", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 3, utc: 132_117_315_690_000_000, bias: -390 },
-    Regression { guest: "menustate", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 150, utc: 120_549_140_500_000_000, bias: -465 },
-    Regression { guest: "monitors", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 210, utc: 129_095_282_420_000_000, bias: -615 },
-    Regression { guest: "namedmutex", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 3, utc: 120_765_553_050_000_000, bias: -825 },
-    Regression { guest: "oncedraw", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 646, utc: 137_480_397_180_000_000, bias: 60 },
-    Regression { guest: "onceinput", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 14, utc: 137_542_338_900_000_000, bias: 525 },
-    Regression { guest: "oncemisc", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 7, utc: 122_628_930_380_000_000, bias: 375 },
-    Regression { guest: "oncesetitem", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 1, utc: 122_560_904_840_000_000, bias: -810 },
-    Regression { guest: "sdlwindow", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 222, utc: 122_931_428_690_000_000, bias: 510 },
-    Regression { guest: "seh", latency: 28860, timing: Timing::Unannounced, cancel: CancelPolicy::Honor, duplicate: true, step_cost: 1997, utc: 119_027_870_630_000_000, bias: -165 },
-    Regression { guest: "showframed", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 30, utc: 134_035_073_820_000_000, bias: 45 },
-    Regression { guest: "track", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 3, utc: 135_137_448_270_000_000, bias: 75 },
-    Regression { guest: "wintext", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 0, utc: 136_438_678_440_000_000, bias: -255 },
-];
-
 /// かつて落ちた振る舞いでも、そのゲストは Windows 実機と同じ。
 #[test]
 fn earlier_failing_behaviors_match_windows() {
@@ -574,28 +667,6 @@ fn earlier_failing_behaviors_match_windows() {
     }
 }
 
-/// 振る舞いの性質試験 (8 回動かす) を作るゲストの、一回の命令の数の上限。参照実行器は一命令に 0.2 マイクロ秒ほどかかり、
-/// CI の混んだランナーではその数倍になる。1700 万命令のゲストは、試験の上限 (.config/nextest.toml の 30 秒) をときどき超えた。
-#[cfg(test)]
-const MOST_STEPS: u64 = 10_000_000;
-
-/// 実機と同じに動いたゲストの命令の数 `ran` が、性質試験で繰り返せる数に収まる。超えるゲストは二つに分ける。
-#[cfg(test)]
-fn short_enough(ran: Result<u64, String>) -> Result<(), String> {
-    match ran? {
-        steps if steps <= MOST_STEPS => Ok(()),
-        steps => Err(format!("{steps} 命令は性質試験で繰り返すには多い (上限 {MOST_STEPS})。確かめる範囲を減らさずにゲストを分ける")),
-    }
-}
-
-/// 上限を一つ超えた数を拒み、上限と、実機と違ったという誤りはそのまま返す。
-#[test]
-fn a_guest_too_long_to_repeat_is_refused() {
-    assert_eq!(short_enough(Ok(MOST_STEPS)), Ok(()));
-    assert!(short_enough(Ok(MOST_STEPS + 1)).is_err());
-    assert_eq!(short_enough(Err("違う".to_owned())), Err("違う".to_owned()));
-}
-
 /// 一覧の `index` 番目のゲストが、無作為な 8 通りの振る舞いを `fit` で合わせたホストで実機と同じに動く (性質試験の仕掛けはゲストの数だけ作らず、ここで一度だけ作る)。
 #[cfg(test)]
 fn any_working_host_matches_windows(index: usize, fit: fn(sake_host_fake::Behavior) -> sake_host_fake::Behavior) {
@@ -619,7 +690,7 @@ macro_rules! scenarios {
         mod $name {
             #[test]
             fn the_default_host_matches_windows() {
-                assert_eq!(super::short_enough(super::steps_matching_windows($index, sake_host_fake::Behavior::default())), Ok(()));
+                assert_eq!(super::listed::short_enough(super::steps_matching_windows($index, sake_host_fake::Behavior::default())), Ok(()));
             }
 
             /// どの振る舞いのホストでも、標準出力と終了コードは同じ。

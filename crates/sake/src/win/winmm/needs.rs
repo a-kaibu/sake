@@ -149,7 +149,7 @@ pub(super) fn wave_file(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, name: &str)
         PathError::Guest(_) => unsupported(api, WinmmCase::BrokenWaveFile),
         PathError::Unsupported(case) => unsupported(api, case),
     };
-    let full = fullpath::full_units(&units, current).map_err(|case| unsupported(api, case))?.ok_or(unsupported(api, WinmmCase::BrokenWaveFile))?;
+    let full = fullpath::full_units(&units, current).ok_or(unsupported(api, WinmmCase::BrokenWaveFile))?;
     let resolved = path::resolve_wide(&Wide::new(units), current).map_err(refused)?;
     let full = Wtf8::from_units(&full.bytes).as_str().map(str::to_owned).ok_or(unsupported(api, WinmmCase::LoneSurrogateCommand))?;
     Ok((resolved, full))
@@ -433,7 +433,7 @@ pub(super) fn find_file(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, name: &
 /// 関数 `api` の UTF-16 の名前の引数 `name` を、既定の ANSI のコードページのバイトにして読む。
 ///
 /// # 契約
-/// - 拒む: kernel32 の `read_name_units` の拒むもの。1252 の制御文字とサロゲート (Windows で測っていない) は `UnmeasuredAnsiName`
+/// - 拒む: kernel32 の `read_name_units` の拒むもの。932 の [`ansi`] の拒む文字は `UnmeasuredAnsiName`
 /// - 後: 似た文字への置き換えもするバイト (無い文字は `?`)。読めない名前は access violation の答え @test(sake::guests mmiowide::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
@@ -449,7 +449,7 @@ pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Winmm>, api: &'static str, na
     };
     let code_page = ctx.core().code_page;
     let bytes = match code_page {
-        CodePage::Western => units.units().iter().map(|unit| western_fit(*unit)).collect(),
+        CodePage::Western => Some(units.units().iter().map(|unit| western_fit(*unit)).collect()),
         CodePage::Japanese => ansi(units.units(), code_page),
     };
     bytes.map(Ok).ok_or(unsupported(api, WinmmCase::UnmeasuredAnsiName))

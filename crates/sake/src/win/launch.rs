@@ -35,6 +35,7 @@ impl Core {
             gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach, GateTarget::ExceptionReturn, GateTarget::NestedException, GateTarget::NestedUnwind, GateTarget::BottomHandler],
             handles: Handles::default(),
             files: Files::default(),
+            asyncs: BTreeMap::new(),
             watches: crate::svc::watches::Watches::default(),
             cycles: crate::win::kernel32::cycles::Cycles::default(),
             patched_pages: BTreeSet::new(),
@@ -47,6 +48,7 @@ impl Core {
             exception: None,
             image_base: 0,
             image_size: 0,
+            subsystem_version: crate::pe::SubsystemVersion { major: 0, minor: 0 },
             image_exports: crate::pe::Exports::default(),
             image_resources: user32::resource::ModuleResources::hold_resources(None),
             image_handlers: crate::pe::Handlers::Any,
@@ -63,7 +65,73 @@ impl Core {
     }
 }
 
+/// 読んだ実行ファイル。
+#[derive(Debug)]
+pub enum Executable {
+    /// 32 ビットの PE。
+    Flat(Box<Image>),
+    /// 16 ビットの NE。
+    Segmented(Box<super::win16::Program>),
+}
+
+impl Executable {
+    /// 32 ビットのスタックの大きさ (予約の 0 は既定)。
+    ///
+    /// # 契約
+    /// - 後: PE なら頭の値、NE なら予約も確定も 0
+    ///
+    /// 篩型で絞らない: 値はファイルのまま
+    #[flux_rs::spec(fn(&Self) -> crate::pe::StackSizes)]
+    pub(super) const fn stack(&self) -> crate::pe::StackSizes {
+        match self {
+            Executable::Flat(image) => image.stack,
+            Executable::Segmented(_) => crate::pe::StackSizes { reserve: 0, commit: 0 },
+        }
+    }
+}
+
 impl Windows {
+    /// 動いているプロセス (核だけのもの) に、実行ファイル `image` を形に合わせて置く。
+    ///
+    /// # 契約
+    /// - 拒む: [`Windows::load_process`] と [`Windows::load_task`] の拒むものなら `End`
+    /// - 後: 最初のスレッドを実行待ちにする @test(sake::guests image::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
+    ///
+    /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Executable, String, &[u16]) -> Result<(), End>)]
+    pub(super) fn load(&mut self, env: &mut Env<'_>, image: Executable, exe_path: String, command: &[u16]) -> Result<(), End> {
+        match image {
+            Executable::Flat(image) => self.load_process(env, *image, exe_path, command),
+            Executable::Segmented(program) => self.load_task(env, *program, exe_path, command),
+        }
+    }
+
+    /// 基底 `base` に置いた実行ファイルのプロセスに、求める Windows の版 `version`・PEB・実行ファイルのパス・コマンド行・標準のハンドルを置く。
+    ///
+    /// # 契約
+    /// - 拒む: 資源が尽きるか kome の失敗なら `End`
+    /// - 後: 埋めた PEB の番地。ウィンドウの枠と寸法は `version` で決まる @test(sake::guests image::the_default_host_matches_windows) @test(sake::guests framever400::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 途中まで置いて止まる
+    ///
+    /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, crate::pe::SubsystemVersion, Va, String, &[u16]) -> Result<Va, End>)]
+    pub(super) fn place_environment(&mut self, env: &mut Env<'_>, version: crate::pe::SubsystemVersion, base: Va, exe_path: String, command: &[u16]) -> Result<Va, End> {
+        self.core.subsystem_version = version;
+        let environment = self.system_page(env)?.map_err(End::Limit)?;
+        self.core.peb = environment;
+        self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
+
+        let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
+        for (slot, object) in self.kernel32.std_handles.iter_mut().zip(streams) {
+            *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
+        }
+        peb::fill(self.core.process, env, environment, base, self.kernel32.std_handles)?;
+        Ok(environment)
+    }
+
     /// 動いているプロセス (核だけのもの) に実行ファイルのイメージ `image` を置き、プロセスの環境を整えて、最初のスレッドを
     /// (TLS と DllMain の知らせを先に) 実行待ちにする。
     ///
@@ -80,7 +148,7 @@ impl Windows {
     pub(super) fn load_process(&mut self, env: &mut Env<'_>, mut image: Image, exe_path: String, command: &[u16]) -> Result<(), End> {
         let process = self.core.process;
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
-        let (preferred, tls) = (image.preferred_base, image.tls);
+        let (preferred, tls, version) = (image.preferred_base, image.tls, image.subsystem_version);
         self.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         self.core.image_handlers = core::mem::take(&mut image.handlers);
         self.core.image_size = image.size();
@@ -107,16 +175,7 @@ impl Windows {
             self.core.tls = Some(tls);
         }
 
-        let environment = self.system_page(env)?.map_err(End::Limit)?;
-        self.core.peb = environment;
-        self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
-
-        let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
-        for (slot, object) in self.kernel32.std_handles.iter_mut().zip(streams) {
-            *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
-        }
-        peb::fill(process, env, environment, base, self.kernel32.std_handles)?;
-
+        let environment = self.place_environment(env, version, base, exe_path, command)?;
         let start = base.wrapping_add(entry);
         let stack = super::stack::reservation(self.core.stack, super::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
         self.spawn(env, start, environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;

@@ -1,0 +1,35 @@
+realpoint: start
+over
+  plain=left error=0x000004d2
+  real=left error=0x000004d2
+glass
+  plain=glass error=0x000004d2
+  real=glass error=0x000004d2
+right
+  plain=right error=0x000004d2
+  real=right error=0x000004d2
+veiled
+  plain=veiled error=0x000004d2
+  real=top error=0x000004d2
+none
+  plain=top error=0x000004d2
+  real=top error=0x000004d2
+outside
+  plain=null error=0x000004d2
+  real=null error=0x000004d2
+left_clear
+  plain=left error=0x000004d2
+  real=left error=0x000004d2
+both_clear
+  plain=left error=0x000004d2
+  real=left error=0x000004d2
+glass_clear
+  plain=glass error=0x000004d2
+  real=glass error=0x000004d2
+inner_clear
+  plain=inner error=0x000004d2
+  real=inner error=0x000004d2
+parent_clear
+  plain=top error=0x000004d2
+  real=top error=0x000004d2
+realpoint: end

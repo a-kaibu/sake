@@ -1,5 +1,6 @@
 //! Direct3D 11 の数と番号の計算の検査。呼び出しとメモリの転送は除く (docs/proofs.tsv の範囲)。
 
+use super::constants::fits;
 use super::create::{Access, mips};
 use super::device::{Accepted, accepted, known_level};
 use super::encode::{half, uint8, unorm};
@@ -298,4 +299,13 @@ fn d3d11_scissors() {
     let words = [left, top, right, bottom].map(i32::cast_unsigned);
     let (width, height) = (i64::from(right) - i64::from(left), i64::from(bottom) - i64::from(top));
     assert_eq!(scissor(words), width >= 0 && height >= 0);
+}
+
+/// 受けた範囲は 16 個の組に揃い、シェーダの読める数を超えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d11_constant_ranges() {
+    let [first, count]: [u32; 2] = kani::any();
+    let aligned = first & 0xF == 0 && count & 0xF == 0;
+    assert_eq!(fits([first, count]), aligned && u64::from(count) * 16 <= 0x1_0000);
 }

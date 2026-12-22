@@ -25,7 +25,8 @@ use kome::ThreadId;
 use super::api::{WM_CREATE, WM_DESTROY, WM_NCCREATE, WM_NCDESTROY, WS_VISIBLE, send};
 use super::defproc::WM_ERASEBKGND;
 use super::create::{CreationClass, create_struct, creation_class, enlist};
-use super::family::WS_CHILD;
+use super::childpoint::WS_EX_TRANSPARENT;
+use super::family::{WS_CHILD, WS_DISABLED};
 use super::frame::Insets;
 use super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
@@ -48,6 +49,8 @@ const CLASS_STYLES: u32 = 0x0000_FFFF;
 /// WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT。
 const WS_EX_CLIENTEDGE: u32 = 0x0000_0200;
 const WS_EX_CONTROLPARENT: u32 = 0x0001_0000;
+/// WS_EX_NOPARENTNOTIFY。
+const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 /// WS_EX_CLIENTEDGE の枠の幅 (SM_CXEDGE)。
 const CLIENT_EDGE: i32 = 2;
 /// CW_USEDEFAULT。
@@ -76,13 +79,13 @@ pub enum Edge {
 /// 測った様式 `style`・拡張の様式 `ex_style` の子の枠の幅。
 ///
 /// # 契約
-/// - 拒む: WS_CHILD の無いか、WS_VISIBLE・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・クラスの様式 (下の 16 ビット) の他の様式か、WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT の他の拡張の様式なら `ChildStyle`
+/// - 拒む: WS_CHILD の無いか、WS_VISIBLE・WS_DISABLED・WS_CLIPSIBLINGS・WS_CLIPCHILDREN・WS_TABSTOP・クラスの様式 (下の 16 ビット) の他の様式か、WS_EX_CLIENTEDGE・WS_EX_CONTROLPARENT・WS_EX_TRANSPARENT・WS_EX_NOPARENTNOTIFY の他の拡張の様式なら `ChildStyle`
 /// - 後: 四辺に、WS_EX_CLIENTEDGE なら 2 (guest/ownedtool.golden の first)、無ければ 0 (guest/childwin.golden、WS_TABSTOP は guest/childnest.golden) @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests ownedtool::the_default_host_matches_windows) @kani(user_child_insets)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[flux_rs::spec(fn(u32, u32) -> Result<Insets, User32Case>)]
 pub(super) const fn insets(style: u32, ex_style: u32) -> Result<Insets, User32Case> {
-    if style & !(WS_VISIBLE | WS_CLIP | WS_TABSTOP | CLASS_STYLES) != WS_CHILD || ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT) != 0 {
+    if style & !(WS_VISIBLE | WS_DISABLED | WS_CLIP | WS_TABSTOP | CLASS_STYLES) != WS_CHILD || ex_style & !(WS_EX_CLIENTEDGE | WS_EX_CONTROLPARENT | WS_EX_TRANSPARENT | WS_EX_NOPARENTNOTIFY) != 0 {
         return Err(User32Case::ChildStyle);
     }
     let edge = if ex_style & WS_EX_CLIENTEDGE != 0 { CLIENT_EDGE } else { 0 };
@@ -118,22 +121,45 @@ pub(super) const fn notify(event: u32, id: u32) -> u32 {
     id << 16 | event & 0xFFFF
 }
 
-/// 親への WM_PARENTNOTIFY の段。
+/// 親への WM_PARENTNOTIFY の段 (親の親へは送らない)。
 ///
 /// # 契約
-/// - 後: 親 `parent` に、子 `child` の `event` を [`notify`] の wParam で知らせる段 @test(sake::guests childwin::the_default_host_matches_windows)
+/// - 拒む: 知らせを受ける親が無ければ `None` ([`told`])
+/// - 後: 子 `child` の親に、`child` の `event` を [`notify`] の wParam で知らせる段 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests childstyle::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, Hwnd, u32, u32) -> Step)]
-const fn tell_parent(parent: Hwnd, child: Hwnd, event: u32, id: u32) -> Step {
-    Step::Send(Send::values(parent, WM_PARENTNOTIFY, notify(event, id), child.0))
+#[flux_rs::spec(fn(&User, Hwnd, u32, u32) -> Option<Step>)]
+fn tell_parent(user: &User, child: Hwnd, event: u32, id: u32) -> Option<Step> {
+    let parent = user.windows.get(&child).and_then(|window| told(window.family, window.ex_style))?;
+    Some(Step::Send(Send::values(parent, WM_PARENTNOTIFY, notify(event, id), child.0)))
+}
+
+/// 家族の位置が `family`、拡張の様式が `ex_style` のウィンドウの作成と破棄の WM_PARENTNOTIFY を受ける親。
+///
+/// # 契約
+/// - 拒む: 子でないか、WS_EX_NOPARENTNOTIFY なら `None`
+/// - 後: 子の親 @kani(user_child_tells)
+///
+/// 篩型で絞らない: 番号と様式はどの値でも (写すだけ)
+#[flux_rs::spec(fn(Family, u32) -> Option<Hwnd>)]
+const fn told(family: Family, ex_style: u32) -> Option<Hwnd> {
+    match family {
+        Family::Child { parent, .. } => {
+            if ex_style & WS_EX_NOPARENTNOTIFY == 0 {
+                Some(parent)
+            } else {
+                None
+            }
+        }
+        Family::Owned { .. } | Family::Top => None,
+    }
 }
 
 /// CreateWindowExA で WS_CHILD のウィンドウを作る親 `parent` のクライアントの左上。
 ///
 /// # 契約
-/// - 拒む: 無いウィンドウ・別のスレッドのウィンドウ・見える子のコントロール・破棄の途中のウィンドウ・枠の無い子の他の作成の途中のウィンドウ (Windows で測っていない) ならその場合
-/// - 後: 呼んだスレッドの、生きた親の無いウィンドウか、隠れた子のウィンドウか、生きているか作成の途中のゲストのクラスの子のクライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
+/// - 拒む: 無いウィンドウ・別のスレッドのウィンドウ・破棄の途中のウィンドウ・枠の無い子の他の作成の途中のウィンドウ (Windows で測っていない) ならその場合
+/// - 後: 呼んだスレッドの、生きたウィンドウ (子でもよい) か、作成の途中の枠の無い子のクライアントの左上 @test(sake::guests childwin::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows) @test(sake::guests qlieconf::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, ThreadId, u32) -> Result<(i32, i32), User32Case>)]
@@ -141,9 +167,6 @@ fn parent_origin(user: &User, thread: ThreadId, parent: u32) -> Result<(i32, i32
     let window = user.window(parent).ok_or(User32Case::MissingParent)?;
     if window.thread != thread {
         return Err(User32Case::OtherThreadParent);
-    }
-    if !super::family::listed(window.family) && window.role != Role::Guest && super::family::shown(user, Hwnd(parent)) {
-        return Err(User32Case::ChildOfChild);
     }
     match window.life {
         Life::Alive => Ok((window.client.left, window.client.top)),
@@ -199,10 +222,10 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         client: rect,
         text: crate::text::Wide::default(),
         user_data: 0,
-        extra: vec![0; crate::guest::host_len(extra)],
+        extra: vec![0; crate::guest::host_len(extra)].into(),
         life: Life::Creating,
         visible: false,
-        update: crate::win::gdi32::surface::Region::default(),
+        update: super::update::Update::default(),
         erase: false,
         unerased: false,
         canvas: super::canvas::Canvas::default(),
@@ -234,7 +257,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
 ///
 /// # 契約
 /// - 拒む: 手続きが外さずに WS_VSCROLL の残った子 (Windows で測っていない) なら `End`。作成の引数が無ければ内部の不変条件の違反
-/// - 後: 子を生かして作成の引数を忘れ、親 `parent` への WM_PARENTNOTIFY と、WS_VISIBLE なら [`show_steps`] を送って子のハンドルを返す列を始める @test(sake::guests childwin::the_default_host_matches_windows)
+/// - 後: 子を生かして作成の引数を忘れ、親への WM_PARENTNOTIFY ([`tell_parent`]) と、WS_VISIBLE なら [`show_steps`] を送って子のハンドルを返す列を始める @test(sake::guests childwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 子を生かした後で列を始める途中で止まる
 ///
@@ -247,7 +270,7 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
         return Err(unsupported("CreateWindowExA", User32Case::ChildStyle));
     }
     window.life = Life::Alive;
-    let mut steps = vec![tell_parent(parent, hwnd, WM_CREATE, id)];
+    let mut steps = Vec::from_iter(tell_parent(ctx.dll(), hwnd, WM_CREATE, id));
     if style & WS_VISIBLE != 0 {
         steps.extend(show_steps(ctx.dll(), hwnd, parent, "CreateWindowExA")?);
     }
@@ -257,7 +280,7 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
 /// 親 `parent` の子 `hwnd` を見せる段。
 ///
 /// # 契約
-/// - 拒む: 見える WS_CLIPCHILDREN の親の中の、見える子孫のある子 (Windows で測っていない) なら `ChildInShownParent`。子か親が無ければ内部の不変条件の違反
+/// - 拒む: 画面に見える親の中の透き通る子 (WS_EX_TRANSPARENT) なら `LayeredShownChild`、見える WS_CLIPCHILDREN の親の中の、見える子孫のある子 (Windows で測っていない) なら `ChildInShownParent`。子か親が無ければ内部の不変条件の違反
 /// - 後: 見えない親の中なら、WM_SHOWWINDOW (1) を送り WS_VISIBLE を立てる段 @test(sake::guests childdlg::the_default_host_matches_windows)。見える親の中なら、[`reveal_steps`] の段で、枠と背景は最初の WM_PAINT に任せる @test(sake::guests childshow::the_default_host_matches_windows) @test(sake::guests childseen::the_default_host_matches_windows)。見える WS_CLIPCHILDREN の親の中なら、親は何も受け取らず、枠と背景をその場で描く @test(sake::guests sfxpress::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
@@ -265,6 +288,9 @@ pub(super) fn created(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd,
 fn show_steps(user: &User, hwnd: Hwnd, parent: Hwnd, api: &'static str) -> Result<Vec<Step>, End> {
     if !super::family::shown(user, parent) {
         return Ok(vec![Step::Send(Send::values(hwnd, WM_SHOWWINDOW, 1, 0)), Step::Effect(Effect::ShowChild(hwnd))]);
+    }
+    if user.window(hwnd.0).is_some_and(|window| window.ex_style & WS_EX_TRANSPARENT != 0) {
+        return Err(unsupported(api, User32Case::LayeredShownChild));
     }
     let spot = spot(user, hwnd)?;
     if !clips_children(user, parent) {
@@ -444,14 +470,14 @@ pub(super) fn refused(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, step: CreateStep)
 ///
 /// # 契約
 /// - 拒む: [`hide_steps`] の拒む形か、フォーカスのある WS_VISIBLE の無い子 (Windows で測っていない) なら `End`
-/// - 後: 親 `parent` への WM_PARENTNOTIFY (WM_DESTROY) と、WS_VISIBLE なら [`hide_steps`] を送り、WM_DESTROY へ続ける列を始める @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
+/// - 後: 親への WM_PARENTNOTIFY (WM_DESTROY、[`tell_parent`]) と、WS_VISIBLE なら [`hide_steps`] を送り、WM_DESTROY へ続ける列を始める @test(sake::guests childdlg::the_default_host_matches_windows) @test(sake::guests childshow::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, (Hwnd, u32), u32) -> Result<Reply, End>)]
 pub(super) fn leave(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, (parent, id): (Hwnd, u32), done: u32) -> Result<Reply, End> {
-    let mut steps = vec![tell_parent(parent, hwnd, WM_DESTROY, id)];
+    let mut steps = Vec::from_iter(tell_parent(ctx.dll(), hwnd, WM_DESTROY, id));
     if ctx.dll().window(hwnd.0).is_some_and(|window| window.visible) {
         steps.extend(hide_steps(ctx.dll(), hwnd, parent, "DestroyWindow")?);
     } else if focused(ctx.dll(), hwnd) {

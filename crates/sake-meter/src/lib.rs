@@ -117,6 +117,8 @@ pub enum Gate {
     Exception,
     /// 実装していない関数。
     Missing,
+    /// 32 ビットの関数から 16 ビットのプログラムへの戻り先。
+    Segmented,
     /// どの入口でもない境界のアドレス。
     Unknown,
 }
@@ -209,7 +211,7 @@ impl Phase {
 
 impl Gate {
     /// 全ての入口。
-    pub const ALL: [Gate; 8] = [Gate::ThreadReturn, Gate::CallbackReturn, Gate::WaveService, Gate::TimerService, Gate::Attach, Gate::Exception, Gate::Missing, Gate::Unknown];
+    pub const ALL: [Gate; 9] = [Gate::ThreadReturn, Gate::CallbackReturn, Gate::WaveService, Gate::TimerService, Gate::Attach, Gate::Exception, Gate::Missing, Gate::Segmented, Gate::Unknown];
 
     /// 書き出しに使う名前。
     ///
@@ -224,6 +226,7 @@ impl Gate {
             Gate::TimerService => "マルチメディアの時計",
             Gate::Attach => "DLLの初期化",
             Gate::Exception => "例外の配送",
+            Gate::Segmented => "16 ビットへの復帰",
             Gate::Missing => "実装していない関数",
             Gate::Unknown => "知らない入口",
         }

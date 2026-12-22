@@ -101,6 +101,17 @@ impl Real {
         low32(ieee::to_int(Size::Single, u64::from(self.0), down, false, IntWidth::Dword).0).cast_signed()
     }
 
+    /// 最も近い整数 (CVTPS2DQ、同じ近さなら偶数)。
+    ///
+    /// # 契約
+    /// - 後: 最も近い整数。NaN か 32 ビットに入らなければ -2^31 @kani(real_nearest) @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (変換するだけ)
+    #[flux_rs::spec(fn(Self) -> i32)]
+    pub(in crate::win) fn nearest(self) -> i32 {
+        low32(ieee::to_int(Size::Single, u64::from(self.0), Mode::NEAREST, false, IntWidth::Dword).0).cast_signed()
+    }
+
     /// 0 の方向へ丸めた整数 (CVTTSS2SI) を、また単精度にした数。
     ///
     /// # 契約
@@ -354,4 +365,4 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-pub(in crate::win) use self::double::{Double, bell, heading, light, shown};
+pub(in crate::win) use self::double::{Double, bell, displayed, heading, light, shown};
