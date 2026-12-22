@@ -31,6 +31,7 @@
 
 ## EnumFontFamiliesA (guest/fontfam.ja-golden、808、2026-12-21、体験版 f5b8)
 
+- 一覧に出すのは、測った書体のうち機械に有るもの: sake は受け取ったフォントのファイルに面の有る書体だけを、測った順のまま渡す (`sake::run::FontList::Supplied`)。Windows も一覧に出した書体は必ず選べる。測った機械の出力と比べる試験だけが、その機械の一覧の全て (`FontList::Measured`) を使う。
 - 名前 NULL: EnumFontFamiliesExA(DEFAULT_CHARSET、空の名前) の書体ごとの最初の行を同じ順に渡す (808 で 418 書体)。加えて、Ex の列挙に無い置き換えの名前 (Arabic Transparent・Arial Baltic・Arial CE・Arial CYR・Arial Greek・Arial TUR、Courier New と Times New Roman の Baltic・CE・CYR・Greek・TUR) を元の書体の直後に、その文字集合の元の行の名前だけを替えて渡す (Arabic Transparent は文字集合 0)。全部で 434 回。
 - 名前 "Arial": 形 (Regular・Bold・Bold Italic・Italic) ごとに文字集合 0 の行、続けて 6 つの置き換えの名前の行 (28 回)。"ARIAL" も同じ数。空の名前と無い名前は呼ばずに 1。
 - 呼び戻しの 0 で止めて 0、他の答え (5) はそのまま返す。最後のエラーは変えない。メモリ DC と画面の DC で同じ。

@@ -6,6 +6,7 @@ use super::clip::fan;
 use super::color::{bounded, byte, bytes, color, quantized, share};
 use super::draw::Shape;
 use super::pixel::Grain;
+use super::plane::paired;
 use super::texgen::{Coordinates, Stray, volume};
 use super::texture::Address;
 use super::triangle::turned;
@@ -252,4 +253,14 @@ fn fixed3d_strays() {
         Stray::First => assert!(works(a) || works(b) && b.0 == 0),
         Stray::Made(_) => assert!(!works(a) && b.0 != 0),
     }
+}
+
+/// 全ての画素と描く先の始まりで、足跡の 2 画素は、描く先の偶数番目からの組で、その画素を含む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn fixed3d_pairs() {
+    let (at, base): (u16, u16) = (kani::any(), kani::any());
+    let (first, place) = (paired(at, base), f32::from(at) + 0.5);
+    let whole = u32::from(at) + u32::from(base);
+    assert!(first == if whole % 2 == 0 { place } else { place - 1.0 });
 }
