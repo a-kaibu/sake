@@ -213,6 +213,13 @@
 
 - 子のプロセスが親のウィンドウへ SendMessageA(WM_APP+1) で送ってから PostMessageA(WM_APP) で投函すると、親の PeekMessageA の繰り返しでは送ったものが先に手続きへ渡り (InSendMessage は TRUE)、手続きの戻り値 (0x55) が子の SendMessageA の答え。投函したものはその後で DispatchMessageA から手続きへ渡り、InSendMessage は FALSE。
 
+## 動かした隠れたウィンドウの ShowWindow(SW_SHOW) (guest/showmoved.golden、808、2026-12-21、体験版 e155)
+
+- WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN の重なるウィンドウを隠したまま作り、MoveWindow で動かすと、その場で WM_MOVE と WM_SIZE が届く。それでも初めて見せる ShowWindow(SW_SHOW) は、前面の活性化と WM_WINDOWPOSCHANGED の後に WM_SIZE と WM_MOVE をもう一度送る。
+- 枠を変える SetWindowPos (0x37) と、同じ長方形への MoveWindow も、この「まだ送っていない」印を変えない。
+- WM_IME_NOTIFY の数・WM_SETFOCUS のときの最後のエラー・WM_SYNCPAINT は実行ごとに変わるので、このゲストは書かない。
+- CI の実機 (Windows Server 2025) は showpoparea と同じく前面を取れない: GetForegroundWindow が自分のウィンドウでなく、WM_NCACTIVATE は 0 で、壊すときの非活性化の 4 つのメッセージが来ない。他の行は 808 と同じ (scripts/ci/windows-2025/showmoved.diff)。
+
 ## 区切りとメニューの項目の印 (guest/menusep.golden)
 
 - 資源の名前の空の項目は灰色で選べない項目 (MF_GRAYED | MF_DISABLED) になり、サブメニューでなければ区切り (MF_SEPARATOR) に
@@ -285,6 +292,10 @@
 
 - WS_VISIBLE で作った大きさ 0 の題名つきポップアップ (0x94CA0000) に SW_RESTORE を 1 回呼んだ後の SW_SHOW: 2 回とも何も送らず、取り出すメッセージも無く、最後のエラーを変えず 0x18。
 - 808 の出力 (sha256 424FE81E…、3982 バイト) を CI の形 (WM_IME_NOTIFY の行・WM_SETFOCUS の入りのエラー 0) に直したものが golden。windows-2025 の差分は showrestore と同じ形。
+
+## 隠れた枠つきのウィンドウの枠を変える SetWindowPos (guest/swpnoz.golden、808、2026-12-21、体験版 e155)
+
+- 0x37 (SWP_NOSIZE・SWP_NOMOVE・SWP_NOZORDER・SWP_NOACTIVATE・SWP_FRAMECHANGED) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも同じ列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED) を送り、WINDOWPOS の後ろの窓は渡した値のまま。重ね順も WS_EX_TOPMOST も変えず、最後のエラーも変えない。
 
 ## 題名の欄のアイコンを尋ねる一度 (guest/dragaccept.golden、808、2026-12-20)
 

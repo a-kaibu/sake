@@ -239,17 +239,22 @@ fn user_char_prev_offset() {
     assert!(got + char_width(pages, span[got]) >= len);
 }
 
-/// 枠を変える SetWindowPos の形: HWND_NOTOPMOST と 0x233、HWND_TOP と 0x33 だけが列になり、どちらも後ろの窓は他のアプリの
-/// ウィンドウ、WM_NCCALCSIZE の旗は WM_WINDOWPOSCHANGED の旗に 0x1800 を足したもの、HWND_TOP だけが最後のエラーを 0 に
-/// する。任意の後ろの窓と旗。
+/// 枠を変える SetWindowPos の形: HWND_NOTOPMOST と 0x233、HWND_TOP と 0x33、特別な四つの値と 0x37 だけが列になる。0x37 の
+/// 後ろの窓は渡した値、他は他のアプリのウィンドウ。WM_NCCALCSIZE の旗は WM_WINDOWPOSCHANGED の旗に 0x1800 を足したもので、
+/// HWND_TOP と 0x33 だけが最後のエラーを 0 にする。任意の後ろの窓と旗。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_frame_request() {
     let (after, flags): (u32, u32) = (kani::any(), kani::any());
+    let special = after <= 1 || after >= (-2i32).cast_unsigned();
     match crate::win::user32::place::frame_request(after, flags) {
+        Some(request) if flags == 0x37 => {
+            assert!(special);
+            assert_eq!((request.requested, request.after, request.calc, request.placed, request.cleared), (0x37, after, 0x183F, 0x3F, false));
+        }
         Some(request) => {
             assert_eq!(request.requested, flags);
-            assert_eq!(request.after, if flags == 0x37 { 0 } else { crate::win::user32::input::api::OTHER_APP_WINDOW });
+            assert_eq!(request.after, crate::win::user32::input::api::OTHER_APP_WINDOW);
             assert_eq!(request.calc, request.placed | 0x1800);
             if after == (-2i32).cast_unsigned() {
                 assert_eq!(flags, 0x233);
@@ -261,7 +266,7 @@ fn user_frame_request() {
                 assert_eq!((request.placed, request.cleared), (0x3B, true));
             }
         }
-        None => assert!(!((after == (-2i32).cast_unsigned() && flags == 0x233) || (after == 0 && (flags == 0x33 || flags == 0x37)))),
+        None => assert!(!((after == (-2i32).cast_unsigned() && flags == 0x233) || (after == 0 && flags == 0x33) || (special && flags == 0x37))),
     }
 }
 
