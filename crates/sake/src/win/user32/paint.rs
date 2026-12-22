@@ -703,6 +703,3 @@ pub(super) fn erase_step(user: &User, hwnd: Hwnd) -> Option<Step> {
     let left = user.window(hwnd.0).is_some_and(|window| erase_left(super::family::shown(user, hwnd), window.erase, window.update.is_empty()));
     left.then_some(Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::Dc, lparam: Param::Value(0), check: Check::Erase(hwnd) }))
 }
-
-#[cfg(kani)]
-mod proofs;
