@@ -169,7 +169,6 @@ static LRESULT CALLBACK target_window(HWND hwnd, UINT message, WPARAM wparam, LP
 static inline void target_start(const char *name) {
     HINSTANCE instance = GetModuleHandleA(NULL);
     WNDCLASSA wc;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     put(name);
     put(": start\r\n");
     wc.style = 0;

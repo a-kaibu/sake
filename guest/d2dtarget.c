@@ -268,6 +268,7 @@ static void compatibles(void) {
 
 void entry(void) {
     void *target, *second;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     target_start("d2dtarget");
     creations();
     target = target_new();

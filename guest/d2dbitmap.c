@@ -163,6 +163,7 @@ static void draws(void) {
 
 void entry(void) {
     DWORD i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     target_start("d2dbitmap");
     for (i = 0; i < 64; i++) {
         pixels[i] = 0xFF000000u | (i * 0x030201u);

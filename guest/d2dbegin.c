@@ -134,6 +134,7 @@ void entry(void) {
     static const DWORD color[4] = {ONE, HALF, ZERO, ONE};
     void *second;
     DWORD i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     target_start("d2dbegin");
     second = target_new();
     SLOT(CALL3, second, TARGET_CREATE_SOLID_COLOR_BRUSH)(second, (DWORD)color, 0, (DWORD)&stranger);

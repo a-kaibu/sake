@@ -188,6 +188,7 @@ static void lives(void) {
 }
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     target_start("d2dbrush");
     target = target_new();
     solids();
