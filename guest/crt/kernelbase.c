@@ -57,6 +57,8 @@ IMPORT void WINAPI SectionWake(CRITICAL_SECTION *section);
 IMPORT BOOL WINAPI ParkEnter(volatile DWORD *address, DWORD expected, DWORD desired, BOOL exclusive);
 IMPORT BOOL WINAPI ParkWait(volatile DWORD *address, DWORD milliseconds, DWORD mark);
 IMPORT void WINAPI ParkWake(volatile DWORD *address, DWORD how, DWORD mark);
+/* `address` から `size` バイト (1・2・4・8) が `compare` と同じときだけ、呼んだスレッドを `address` の列の終わりに加えて TRUE (他は何もせずに FALSE)。 */
+IMPORT BOOL WINAPI ParkMatching(const volatile void *address, const volatile void *compare, DWORD size);
 IMPORT void WINAPI RaiseStatus(DWORD status);
 /* 番号 `status`・引数 `byte` (スタックのバイトの番地) の例外をベクタ化されたハンドラだけに見せて、プロセスを `status` で終える。 */
 IMPORT void WINAPI ReportFailure(DWORD status, const volatile unsigned char *byte);
@@ -535,6 +537,43 @@ BOOL WINAPI SleepConditionVariableSRW(volatile DWORD *variable, volatile DWORD *
         AcquireSRWLockExclusive(lock);
     }
     return slept(woken);
+}
+
+/*
+ * 番地の値を待つ。値を比べるのと列に加わるのを互換層が一度に済ませるので、比べてから眠るまでの間に起こされても
+ * 失わない。4 バイトまでの値は、列に加わる前にゲストの中でも比べ、違えば互換層へ入らない。
+ */
+static BOOL differs(const volatile void *address, const volatile void *compare, DWORD size) {
+    switch (size) {
+    case 1:
+        return *(const volatile unsigned char *)address != *(const volatile unsigned char *)compare;
+    case 2:
+        return *(const volatile unsigned short *)address != *(const volatile unsigned short *)compare;
+    case 4:
+        return *(const volatile DWORD *)address != *(const volatile DWORD *)compare;
+    default:
+        return FALSE;
+    }
+}
+
+BOOL WINAPI WaitOnAddress(volatile void *address, void *compare, DWORD size, DWORD milliseconds) {
+    if (size != 1 && size != 2 && size != 4 && size != 8) {
+        set_teb(TEB_LAST_ERROR, ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    if (differs(address, compare, size) || !ParkMatching(address, compare, size) || ParkWait((volatile DWORD *)address, milliseconds, 0u)) {
+        return TRUE;
+    }
+    set_teb(TEB_LAST_ERROR, ERROR_TIMEOUT);
+    return FALSE;
+}
+
+void WINAPI WakeByAddressSingle(void *address) {
+    ParkWake((volatile DWORD *)address, PARK_ONE, 0u);
+}
+
+void WINAPI WakeByAddressAll(void *address) {
+    ParkWake((volatile DWORD *)address, PARK_ALL, 0u);
 }
 
 /*
