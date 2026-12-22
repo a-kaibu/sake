@@ -243,31 +243,41 @@ fn in_test_binary(repo: &Repo, binary: &str, function: &str) -> bool {
     main.contains(&wanted) || included.into_iter().any(|path| repo.text(&format!("{dir}{path}")).contains(&wanted))
 }
 
-/// 縦断シナリオの試験 (crates/sake/tests/<名前>.rs の先頭のモジュール) の `#[test]` の
-/// 関数は、どれも docs/tests.txt にある (足し忘れを CI の試験の照合より先に見つける)。
+/// 結合試験の binary (crates/<crate>/tests/<名前>.rs) の `#[test]` の関数は、どの段のモジュールにあっても、同じ binary の
+/// 同じ名前の行が docs/tests.txt にある (足し忘れを CI の試験の照合より先に見つける)。
 fn scenario_tests_listed(repo: &Repo, report: &mut Report, listed: &[&str]) {
-    for (path, text) in repo.under("crates/sake/tests/", ".rs") {
-        let Some(file) = path.strip_prefix("crates/sake/tests/").and_then(|rest| rest.strip_suffix(".rs")) else { continue };
-        if file.contains('/') {
+    let known: BTreeSet<(&str, &str)> =
+        listed.iter().filter_map(|line| line.split_once(' ')).map(|(binary, name)| (binary, name.rsplit("::").next().unwrap_or(name))).collect();
+    for (path, text) in repo.under("crates/", ".rs") {
+        let Some((krate, file)) = path.strip_prefix("crates/").and_then(|rest| rest.strip_suffix(".rs")).and_then(|rest| rest.split_once("/tests/")) else {
+            continue;
+        };
+        if krate.contains('/') || file.contains('/') {
             continue;
         }
-        let Some(module) = text.lines().find_map(|line| line.strip_prefix("mod ").and_then(|rest| rest.strip_suffix(" {"))) else { continue };
-        unlisted_tests(report, listed, path, text, 0, &format!("sake::{file} {module}"));
+        let binary = format!("{krate}::{file}");
+        for (at, name) in test_functions(text) {
+            if !known.contains(&(binary.as_str(), name)) {
+                report.add(path, at, format!("試験 {binary} {name} が {TESTS_TXT} に無い"));
+            }
+        }
     }
+}
+
+/// `text` の `#[test]` の関数の行の番号 (1 から) と名前。
+fn test_functions(text: &str) -> impl Iterator<Item = (usize, &str)> {
+    (2..).zip(text.lines().zip(text.lines().skip(1))).filter_map(|(at, (line, next))| {
+        let name = next.trim().strip_prefix("fn ")?.split('(').next()?;
+        (line.trim() == "#[test]").then_some((at, name))
+    })
 }
 
 /// `text` の `start` 行目より後の `#[test]` の関数のうち、`<prefix>::<名前>` が docs/tests.txt に無いものを報告する。
 fn unlisted_tests(report: &mut Report, listed: &[&str], path: &str, text: &str, start: usize, prefix: &str) {
-    let lines: Vec<&str> = text.lines().collect();
-    for (at, line) in lines.iter().enumerate().skip(start) {
-        if line.trim() != "#[test]" {
-            continue;
-        }
-        let next = lines.get(at.saturating_add(1)).map_or("", |next| next.trim());
-        let Some(name) = next.strip_prefix("fn ").and_then(|rest| rest.split('(').next()) else { continue };
+    for (at, name) in test_functions(text).filter(|(at, _)| *at > start) {
         let wanted = format!("{prefix}::{name}");
         if !listed.contains(&wanted.as_str()) {
-            report.add(path, at.saturating_add(2), format!("試験 {wanted} が {TESTS_TXT} に無い"));
+            report.add(path, at, format!("試験 {wanted} が {TESTS_TXT} に無い"));
         }
     }
 }
@@ -354,7 +364,7 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
 pub(crate) const TEST_BUDGET: Rule = Rule {
     id: "test-budget",
     kind: crate::Kind::Ledger,
-    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し (結合試験は書いた binary のファイルに)、縦断シナリオの試験と crates/sake の単体試験は全て docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いはビット列用の解き方 (qfbv) で CPU の数に分けて解かせる",
+    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し (結合試験は書いた binary のファイルに)、結合試験と crates/sake の単体試験は全て docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いはビット列用の解き方 (qfbv) で CPU の数に分けて解かせる",
     check: test_budget,
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
@@ -372,6 +382,9 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit(TESTS_TXT, |text| text.replace("sake::translated_api translated_api::the_muldiv_scenario", "sake::translated translated_api::the_muldiv_scenario")),
         |repo| repo.append("crates/sake/tests/atoms.rs", "#[test]\nfn new_scenario_not_listed() {}\n"),
         |repo| repo.append("crates/sake/tests/window.rs", "#[test]\nfn not_listed() {}\n"),
+        |repo| repo.append("crates/sake/tests/trace.rs", "#[test]\nfn a_flat_test_not_listed() {}\n"),
+        |repo| repo.edit(TESTS_TXT, |text| text.replace("sake::guests stringsort_matches_japanese_windows\n", "")),
+        |repo| repo.append("crates/sake-cpu/tests/exec.rs", "#[test]\nfn a_cpu_test_not_listed() {}\n"),
         |repo| repo.edit("crates/sake/src/win/pixels.rs", |text| text.replace("    fn masks_from_words_take_contiguous_fields(", "    fn masks_renamed_and_not_listed(")),
         |repo| repo.edit("crates/sake/src/win/kernel32/nls/tests.rs", |text| text.replace("fn the_table_matches_the_golden(", "fn the_table_not_listed(")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
