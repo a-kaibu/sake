@@ -56,6 +56,8 @@ pub(super) enum Verdict {
     Failed,
     /// 引数の誤りで止まった (E_INVALIDARG)。
     Invalid,
+    /// 答えの行が長すぎて止まった (ERROR_INSUFFICIENT_BUFFER)。
+    Long,
 }
 
 /// 前処理の答えと、残したもの。
@@ -84,6 +86,7 @@ pub(super) fn run(input: &Input, given: &[Option<Rc<[u8]>>]) -> Result<Outcome, 
         Err(Stop::Open(request)) => Verdict::Open(request),
         Err(Stop::Failed) => Verdict::Failed,
         Err(Stop::Invalid) => Verdict::Invalid,
+        Err(Stop::Long) => Verdict::Long,
         Err(Stop::Refused(case)) => return Err(case),
     };
     if !matches!(verdict, Verdict::Open(_)) {
@@ -122,6 +125,6 @@ fn process(state: &mut State, defines: &[(Vec<u8>, Vec<u8>)]) -> Result<Verdict,
             state.next()?;
             return Ok(Verdict::Done(printer.finish(&state.pragmas)));
         }
-        printer.token(&state.sources, &mut state.pragmas, &token);
+        printer.token(&state.sources, &mut state.pragmas, &token)?;
     }
 }

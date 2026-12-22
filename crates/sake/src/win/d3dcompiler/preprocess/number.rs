@@ -73,7 +73,7 @@ pub(super) fn parse(bytes: &[u8]) -> (f64, Option<char>) {
         } else if let Some(rest) = named.strip_prefix("ind") {
             (-f64::NAN, rest)
         } else {
-            (f64::NAN, named.strip_prefix("qnan").unwrap_or(""))
+            (f64::NAN, named.strip_prefix("qnan").or_else(|| named.strip_prefix("snan")).unwrap_or(""))
         };
         return (value, rest.chars().next());
     }
@@ -108,12 +108,15 @@ pub(super) fn general(value: f64) -> String {
     if value.is_infinite() {
         return format!("{sign}1.#INF");
     }
-    // 長い桁を出してから 7 桁目で四捨五入する (ランタイムは偶数への丸めをしない)。
+    // 長い桁を出してから 7 桁目で丸める。ちょうど半分なら偶数にする。
     let long = format!("{:.40e}", value.abs());
     let (digits, exponent) = long.split_once('e').unwrap_or((&long, "0"));
     let mut exponent: i32 = exponent.parse().unwrap_or(0);
     let digits: Vec<u8> = digits.bytes().filter(u8::is_ascii_digit).collect();
-    let round = u32::from(digits.get(6).is_some_and(|&digit| digit >= b'5'));
+    let rest = digits.get(6..).unwrap_or_default();
+    let half = rest.first() == Some(&b'5') && rest.iter().skip(1).all(|&digit| digit == b'0');
+    let odd = digits.get(5).is_some_and(|digit| digit % 2 == 1);
+    let round = u32::from(if half { odd } else { rest.first() >= Some(&b'5') });
     let mut kept = digits.iter().take(6).fold(0u32, |kept, &digit| kept.wrapping_mul(10).wrapping_add(u32::from(digit.wrapping_sub(b'0')))).wrapping_add(round);
     if kept == 1_000_000 {
         kept = 100_000;

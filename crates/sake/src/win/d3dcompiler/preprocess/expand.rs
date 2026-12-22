@@ -2,22 +2,13 @@
 
 use std::rc::Rc;
 
-use super::lexer::Blame;
+use super::lexer::{Blame, Opening};
 use super::state::{Macro, State, Stop};
 use super::super::cases::D3dcompilerCase;
 use super::token::{Join, Kind, Place, Token};
 
 /// 重ねて集められる引数の深さの上限。Windows は 10000 では落ち、4000 では答える。
 const DEEPEST: usize = 4096;
-
-/// 元のソースの名前から始まった展開。
-#[derive(Clone, Copy, Debug)]
-struct Root {
-    /// 始めた順の番号。
-    number: u32,
-    /// 名前の字句。
-    name: Token,
-}
 
 /// 読み直す字句の並び。
 #[derive(Clone, Debug)]
@@ -26,8 +17,8 @@ struct List {
     tokens: Rc<[Token]>,
     /// 次に読む番号。
     at: usize,
-    /// 展開の結果なら、その始まり。元のソースの字句を戻したものなら `None`。
-    root: Option<Root>,
+    /// 展開の結果か。元のソースの字句を戻したものなら偽。
+    made: bool,
 }
 
 /// 引数を集めている呼び出し。
@@ -37,8 +28,6 @@ struct Call {
     target: Rc<Macro>,
     /// 名前の字句。
     name: Token,
-    /// 名前を読んだ展開の始まり。
-    root: Option<Root>,
     /// 名前を読んだすぐ後の、読み直す字句。
     lists: Vec<List>,
     /// 名前を読んだすぐ後までに読んだ、元のソースの字句の数。
@@ -62,12 +51,16 @@ pub(super) struct Expander {
     calls: Vec<Call>,
     /// 展開を始めてから読んだ、元のソースの字句。
     log: Vec<Token>,
-    /// 最後に読んだ字句の、展開の始まり。
-    root: Option<Root>,
-    /// 始めた展開の数。
-    started: u32,
-    /// 前の字句を渡した後に始めた展開。
-    begun: Vec<Root>,
+    /// 最後に読んだ字句は、展開の結果か。
+    made: bool,
+    /// 展開の結果の最初か、すぐ後ろの字句をまだ読んでいないか。
+    edge: bool,
+    /// 前の字句を渡した後に展開したマクロの名前。
+    pub(super) begun: Vec<Token>,
+    /// 誤りで止まってあきらめた、一番外の呼び出しの名前。
+    pub(super) lost: Option<Token>,
+    /// `#if` の式を読んでいて、`defined` を展開しないか。
+    pub(super) asking: bool,
 }
 
 /// 展開を終えた字句。
@@ -75,7 +68,7 @@ pub(super) struct Expander {
 pub(super) struct Read {
     /// 字句。
     pub(super) token: Token,
-    /// この字句の前に、何も残さず消えたマクロの名前。
+    /// この字句の前に展開したマクロの名前。位置は書かれた所。
     pub(super) vanished: Vec<Token>,
 }
 
@@ -93,7 +86,10 @@ impl Expander {
     pub(super) fn next(&mut self, state: &mut State) -> Result<Read, Stop> {
         loop {
             state.spend()?;
-            let token = self.raw(state)?;
+            let mut token = self.raw(state)?;
+            if core::mem::take(&mut self.edge) && token.join == Join::Tight {
+                token.join = Join::Spaced;
+            }
             let ready = match token.kind {
                 Kind::Newline => {
                     if let Some(call) = self.calls.last_mut() {
@@ -103,13 +99,12 @@ impl Expander {
                         Some(token)
                     }
                 }
-                Kind::End => self.cut_short(state, token),
+                Kind::End => Some(self.cut_short(state).unwrap_or(token)),
                 Kind::Word => self.word(state, token)?,
                 Kind::Integer | Kind::Float | Kind::String | Kind::Quote | Kind::Mark => Some(token),
             };
             if let Some(token) = self.deliver(state, ready)? {
-                let own = self.root.map(|root| root.number);
-                let vanished = self.begun.drain(..).filter(|root| Some(root.number) != own).map(|root| root.name).collect();
+                let vanished = core::mem::take(&mut self.begun);
                 if self.lists.is_empty() {
                     self.log.clear();
                 }
@@ -165,10 +160,10 @@ impl Expander {
     /// - 変える: self.lists
     ///
     /// 篩型で絞らない: 字句はどの値でも
-    #[flux_rs::spec(fn(&mut Self, Rc<[Token]>, Option<Root>))]
-    fn feed(&mut self, tokens: Rc<[Token]>, root: Option<Root>) {
+    #[flux_rs::spec(fn(&mut Self, Rc<[Token]>, bool))]
+    fn feed(&mut self, tokens: Rc<[Token]>, made: bool) {
         while self.lists.pop_if(|list| list.at >= list.tokens.len()).is_some() {}
-        self.lists.push(List { tokens, at: 0, root });
+        self.lists.push(List { tokens, at: 0, made });
     }
 
     /// 読み直す字句の次のもの。
@@ -176,7 +171,7 @@ impl Expander {
     /// # 契約
     /// - 拒む: 残っていなければ `None`
     /// - 後: 後ろの並びから順に読む
-    /// - 変える: self.lists, self.root
+    /// - 変える: self.lists, self.made, self.edge
     ///
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Option<Token>)]
@@ -184,9 +179,10 @@ impl Expander {
         while let Some(list) = self.lists.last_mut() {
             if let Some(&token) = list.tokens.get(list.at) {
                 list.at = list.at.saturating_add(1);
-                self.root = list.root;
+                self.made = list.made;
                 return Some(token);
             }
+            self.edge |= list.made;
             self.lists.pop();
         }
         None
@@ -203,17 +199,17 @@ impl Expander {
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self, &mut State) -> Result<Token, Stop>)]
     fn source(&mut self, state: &mut State) -> Result<Token, Stop> {
-        self.root = None;
+        self.made = false;
         let token = match state.next() {
             Ok(token) => token,
             Err(stop) => {
                 if matches!(stop, Stop::Failed) {
-                    self.cut_short(state, super::NOTHING);
+                    self.lost = self.cut_short(state);
                 }
                 return Err(stop);
             }
         };
-        if !token.ends() {
+        if token.kind != Kind::End {
             self.log.push(token);
         }
         Ok(token)
@@ -223,35 +219,43 @@ impl Expander {
     ///
     /// # 契約
     /// - 拒む: 終わらない展開なら [`Stop::Refused`]
-    /// - 後: そのまま渡す字句。展開を始めたら `None` @test(sake::guests d3dpremac::the_default_host_matches_windows)
+    /// - 後: そのまま渡す字句。展開を始めたら `None`。`#if` の式の `defined` も、そのまま渡す @test(sake::guests d3dpremac::the_default_host_matches_windows)
     /// - 変える: self, state
     /// - 失敗: 変えうる self, state — 途中で止まった展開は続けない
     ///
     /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, Token) -> Result<Option<Token>, Stop>)]
     fn word(&mut self, state: &mut State, token: Token) -> Result<Option<Token>, Stop> {
+        if self.asking && state.sources.bytes(token.text) == b"defined" {
+            return Ok(Some(token));
+        }
         let Some(target) = state.macros.get(state.sources.bytes(token.text)).cloned() else {
             return Ok(Some(state.builtin(&token).unwrap_or(token)));
         };
-        let root = self.root;
+        let made = self.made;
         if target.parameters.is_none() {
             if state.endless(token.text)? {
                 return Ok(Some(token));
             }
-            self.expand(state, &target, root.map_or(token, |root| root.name), root, token.place, &[])?;
+            self.expand(state, &target, token, token.place, &[])?;
             return Ok(None);
         }
         let (lists, log) = (self.lists.clone(), self.log.len());
-        let Some(inner) = self.open(state) else {
-            // 展開の結果の中で集めている引数では、`(` の続かない名前は、次の字句に置き換わる。
-            let next = self.peek().filter(|_| self.calls.last().is_some_and(|call| call.inner));
-            return Ok(Some(next.unwrap_or(Token { bare: true, ..token })));
+        let inner = match self.open(state) {
+            Opening::Found(_) => self.made,
+            // 引数の中では、後ろの行に `(` のある名前は消える。
+            Opening::Below if !self.calls.is_empty() => return Ok(None),
+            Opening::Below | Opening::Absent => {
+                // 展開の結果の中の名前か、展開の結果の中で集めている引数の名前は、次の字句に置き換わる。
+                let next = self.peek().filter(|_| self.calls.last().is_some_and(|call| made || call.inner));
+                return Ok(Some(next.unwrap_or(Token { bare: true, ..token })));
+            }
         };
         if self.calls.len() >= DEEPEST {
             return Err(Stop::Refused(D3dcompilerCase::DeepMacro));
         }
         state.calling.push(token.text);
-        self.calls.push(Call { target, name: token, root, lists, log, arguments: vec![Vec::new()], depth: 0, inner, place: token.place });
+        self.calls.push(Call { target, name: token, lists, log, arguments: vec![Vec::new()], depth: 0, inner, place: token.place });
         Ok(None)
     }
 
@@ -270,41 +274,46 @@ impl Expander {
     /// 次が `(` なら読む。
     ///
     /// # 契約
-    /// - 拒む: 次が `(` でなければ `None`。元のソースでは空白だけを挟める
-    /// - 後: `(` を展開の結果の中から読んだか @test(sake::guests d3dpremac::the_default_host_matches_windows)
+    /// - 後: 読んだ `(` が展開の結果のものかは self.made に残る。元のソースでは空白だけを挟める @test(sake::guests d3dpremac::the_default_host_matches_windows)
     /// - 変える: self, state
-    /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 引数が無い
-    #[flux_rs::spec(fn(&mut Self, &mut State) -> Option<bool>)]
-    fn open(&mut self, state: &mut State) -> Option<bool> {
+    #[flux_rs::spec(fn(&mut Self, &mut State) -> Opening)]
+    fn open(&mut self, state: &mut State) -> Opening {
         if let Some(next) = self.peek() {
             if !state.sources.is(&next, b"(") {
-                return None;
+                return Opening::Absent;
             }
             self.again();
-            return Some(self.root.is_some());
+            self.edge = false;
+            return Opening::Found(next);
         }
         let file = state.included.last_mut().unwrap_or(&mut state.main);
-        let open = file.lexer.open(&state.sources)?;
-        self.log.push(open);
-        Some(false)
+        let opening = file.lexer.open(&state.sources);
+        if let Opening::Found(open) = opening {
+            self.made = false;
+            self.log.push(open);
+        }
+        opening
     }
 
     /// ソースが終わったので、集めている呼び出しを全てあきらめる。
     ///
     /// # 契約
-    /// - 後: 集めていなければ終わりの字句。集めていれば、内側に X1515、外側に X1516 を足して、一番外の名前 @test(sake::guests d3dpremac::the_default_host_matches_windows)
+    /// - 拒む: 集めていなければ `None`
+    /// - 後: 内側から順に X1515 を足して、一番外の名前。終わりの字句は、もう一度読まれる @test(sake::guests d3dpremac::the_default_host_matches_windows)
     /// - 変える: self, state
     ///
-    /// 篩型で絞らない: 字句は終わりの字句
-    #[flux_rs::spec(fn(&mut Self, &mut State, Token) -> Option<Token>)]
-    fn cut_short(&mut self, state: &mut State, end: Token) -> Option<Token> {
-        let Some(call) = self.calls.pop() else { return Some(end) };
-        state.calling.pop();
-        state.queue.push_front(end);
-        state.report(call.name.place, "error X1515", &[b"unexpected end of file in macro expansion"]);
-        Some(self.abort(state, call.name))
+    /// 篩型で絞らない: 引数が無い
+    #[flux_rs::spec(fn(&mut Self, &mut State) -> Option<Token>)]
+    fn cut_short(&mut self, state: &mut State) -> Option<Token> {
+        let mut outer = None;
+        while let Some(call) = self.calls.pop() {
+            state.calling.pop();
+            state.report(call.name.place, "error X1515", &[b"unexpected end of file in macro expansion"]);
+            outer = Some(Token { bare: true, ..call.name });
+        }
+        outer
     }
 
     /// 呼び出しに失敗した名前 `name` を囲む呼び出しも、全て失敗させる。
@@ -358,7 +367,7 @@ impl Expander {
                 Some(depth) => call.depth = depth,
                 None => {
                     if mark != b")" {
-                        self.feed(Rc::from([token]), None);
+                        self.feed(Rc::from([token]), false);
                     }
                     return self.finish(state, token.place);
                 }
@@ -396,13 +405,12 @@ impl Expander {
             let read = self.log.get(call.log..).unwrap_or_default();
             self.lists = call.lists;
             if !read.is_empty() {
-                self.lists.insert(0, List { tokens: read.into(), at: 0, root: None });
+                self.lists.insert(0, List { tokens: read.into(), at: 0, made: false });
             }
-            self.root = call.root;
             return Ok(Some(call.name));
         }
         let place = Place { last_line: close.last_line, last: close.last, ..call.place };
-        self.expand(state, &call.target, call.name, call.root, place, &call.arguments)?;
+        self.expand(state, &call.target, call.name, place, &call.arguments)?;
         Ok(None)
     }
 
@@ -415,20 +423,17 @@ impl Expander {
     /// - 失敗: 変えうる self, state — 途中で止まった展開は続けない
     ///
     /// 篩型で絞らない: 引数の数は確かめてある
-    #[flux_rs::spec(fn(&mut Self, &mut State, &Macro, Token, Option<Root>, Place, &[Vec<Token>]) -> Result<(), Stop>)]
-    fn expand(&mut self, state: &mut State, target: &Macro, name: Token, root: Option<Root>, place: Place, arguments: &[Vec<Token>]) -> Result<(), Stop> {
-        let root = root.unwrap_or_else(|| {
-            self.started = self.started.wrapping_add(1);
-            Root { number: self.started, name }
-        });
-        if self.calls.is_empty() && self.begun.last().map(|last| last.number) != Some(root.number) {
-            self.begun.push(root);
+    #[flux_rs::spec(fn(&mut Self, &mut State, &Macro, Token, Place, &[Vec<Token>]) -> Result<(), Stop>)]
+    fn expand(&mut self, state: &mut State, target: &Macro, name: Token, place: Place, arguments: &[Vec<Token>]) -> Result<(), Stop> {
+        if self.calls.is_empty() {
+            self.begun.push(name);
         }
         let mut tokens = self.substitute(state, target, arguments)?;
         for token in &mut tokens {
             token.place = place;
         }
-        self.feed(tokens.into(), Some(root));
+        self.feed(tokens.into(), true);
+        self.edge = true;
         Ok(())
     }
 
@@ -436,7 +441,7 @@ impl Expander {
     ///
     /// # 契約
     /// - 拒む: 字句が増えすぎれば [`Stop::Refused`]
-    /// - 後: 引数の無いマクロでは `#` も `##` もただの字句。先頭と最後の `##` はそのまま残し、最後の `#` は消える @test(sake::guests d3dpremac::the_default_host_matches_windows)
+    /// - 後: 引数の無いマクロでは `#` も `##` もただの字句。先頭と最後の `##` と、字句の残らなかったつなぎの後ろの `##` はそのまま残し、最後の `#` は消える @test(sake::guests d3dpremac::the_default_host_matches_windows)
     /// - 変える: state
     /// - 失敗: 変えうる state — 途中で止まった展開は続けない
     ///
@@ -448,10 +453,12 @@ impl Expander {
             return Ok(target.body.iter().map(|part| own(part.token)).collect());
         }
         let (mut out, mut parts, mut paste): (Vec<Token>, _, Option<Token>) = (Vec::new(), target.body.iter(), None);
+        let mut empty = true;
         while let Some(part) = parts.next() {
             state.spend()?;
             if state.sources.is(&part.token, b"##") {
-                if out.is_empty() {
+                if empty {
+                    empty = false;
                     out.push(own(part.token));
                 } else {
                     paste = paste.or(Some(part.token));
@@ -464,13 +471,14 @@ impl Expander {
                 let quoted = next.parameter.and_then(|index| arguments.get(index)).map_or(&single[..], Vec::as_slice);
                 let text = quote(state, quoted);
                 let place = Place::point(state.file().lexer.name, 1, 1);
-                state.cut(&text, Blame::Fixed(place), place.name).tokens.into_iter().map(own).collect()
+                vec![own(state.first(&text, place))]
             } else if let Some(argument) = part.parameter.and_then(|index| arguments.get(index)) {
                 argument.clone()
             } else {
                 vec![own(part.token)]
             };
             let made = if paste.take().is_some() { self.join(state, &mut out, made) } else { made };
+            empty = made.is_empty();
             for _ in &made {
                 state.spend()?;
             }

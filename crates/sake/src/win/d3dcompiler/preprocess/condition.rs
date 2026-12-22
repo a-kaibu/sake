@@ -1,7 +1,6 @@
 //! `#if` と `#elif` の式。
 
-use super::super::cases::D3dcompilerCase;
-use super::expand::Expander;
+use super::expand::{Expander, Read};
 use super::scan;
 use super::state::{State, Stop};
 use super::token::{Kind, Place, Token};
@@ -196,7 +195,7 @@ impl Single {
 }
 
 /// 式の字句を読むもの。
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct Reader {
     /// マクロの展開。
     expander: Expander,
@@ -223,17 +222,20 @@ impl Reader {
     ///
     /// # 契約
     /// - 拒む: 展開が続けられなければ [`Stop`]
-    /// - 後: 呼ばれなかった引数のあるマクロの名前と、消えたマクロだけの終わりは、続けられない名前になる @test(sake::guests d3dpreif::the_default_host_matches_windows)
+    /// - 後: 呼ばれなかった引数のあるマクロの名前と、誤りで止まった呼び出しの名前と、消えたマクロだけの終わりは、続けられない名前になる @test(sake::guests d3dpreif::the_default_host_matches_windows)
     /// - 変える: self, state
     /// - 失敗: 変えうる self, state — 途中で止まった展開は続けない
     ///
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self, &mut State) -> Result<Item, Stop>)]
     fn next(&mut self, state: &mut State) -> Result<Item, Stop> {
-        let mut read = self.expander.next(state)?;
         if let Some(place) = self.fatal {
-            return Ok(Item { token: Token { kind: Kind::Newline, place, ..read.token }, extra: None });
+            return Ok(Item { token: Token { place, ..super::NOTHING }.newline(), extra: None });
         }
+        let mut read = match (self.expander.next(state), self.expander.lost) {
+            (Err(_), Some(token)) => Read { token, vanished: core::mem::take(&mut self.expander.begun) },
+            (read, _) => read?,
+        };
         let name = if read.token.bare {
             read.token
         } else if let Some(name) = read.vanished.pop().filter(|_| read.token.ends()) {
@@ -396,7 +398,7 @@ impl Parser {
     /// `defined` の後ろの名前。
     ///
     /// # 契約
-    /// - 拒む: 名前でなければ、その字句。`defined` という名前のマクロがあれば [`Stop::Refused`]
+    /// - 拒む: 名前でなければ、その字句。展開が続けられなければ [`Stop`]
     /// - 後: 展開せずに読み、マクロがあれば 1 @test(sake::guests d3dpreif::the_default_host_matches_windows)
     /// - 変える: self, state, reader, last
     /// - 失敗: 変えうる self, state, reader, last — 合わない字句までを読む
@@ -404,9 +406,6 @@ impl Parser {
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self, &mut State, &mut Reader, &mut Place) -> Result<Result<u32, End>, Stop>)]
     fn defined(&self, state: &mut State, reader: &mut Reader, last: &mut Place) -> Result<Result<u32, End>, Stop> {
-        if state.macros.contains_key(&b"defined"[..]) {
-            return Err(Stop::Refused(D3dcompilerCase::DefinedDefined));
-        }
         let mut name = reader.expander.raw(state)?;
         let open = state.sources.is(&name, b"(");
         if open {
@@ -472,6 +471,22 @@ impl Parser {
     }
 }
 
+/// 位置 `hash` の指令の、式の後ろに字句が残っていれば誤りにする。
+///
+/// # 契約
+/// - 後: 誤りの位置は `#`。マクロの引数の中の指令なら、残った字句 @test(sake::guests d3dpreif::the_default_host_matches_windows)
+/// - 変える: state
+///
+/// 篩型で絞らない: 位置はどの値でも
+#[flux_rs::spec(fn(&mut State, Place))]
+fn trailing(state: &mut State, hash: Place) {
+    let next = state.plain();
+    if !next.ends() {
+        let place = if state.calling.is_empty() { hash } else { next.place };
+        state.report(place, "error X1501", &[b"unexpected tokens following preprocessor directive"]);
+    }
+}
+
 /// 指令の行の残りを式として読む。
 ///
 /// # 契約
@@ -483,10 +498,29 @@ impl Parser {
 /// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut State) -> Result<Answer, Stop>)]
 pub(super) fn evaluate(state: &mut State) -> Result<Answer, Stop> {
-    let (mut reader, mut parser) = (Reader::default(), Parser::default());
-    let (mut valued, mut last) = (false, super::NOTHING.place);
+    let before = core::mem::replace(&mut state.aside, Some(state.calling.len()));
+    let answer = parse(state);
+    state.aside = before;
+    answer
+}
+
+/// [`evaluate`] の中身。
+///
+/// # 契約
+/// - 拒む: [`evaluate`] と同じ
+/// - 後: [`evaluate`] と同じ @test(sake::guests d3dpreif::the_default_host_matches_windows)
+/// - 変える: state
+/// - 失敗: 変えうる state — 式の途中で止まる
+///
+/// 篩型で絞らない: 引数が無い
+#[flux_rs::spec(fn(&mut State) -> Result<Answer, Stop>)]
+fn parse(state: &mut State) -> Result<Answer, Stop> {
+    let (mut reader, mut parser) = (Reader { expander: Expander::default(), fatal: None }, Parser::default());
+    reader.expander.asking = true;
+    let (mut valued, mut last, hash, mut doubted) = (false, super::NOTHING.place, state.hash, false);
     let end = loop {
         let item = reader.next(state)?;
+        doubted |= !valued && item.extra.is_some();
         let step = if valued { parser.operator(state, item.token, last) } else { parser.operand(state, &mut reader, &item, &mut last)? };
         match step {
             Ok(next) => valued = next,
@@ -499,8 +533,8 @@ pub(super) fn evaluate(state: &mut State) -> Result<Answer, Stop> {
     let token = match end {
         End::Done(value, token) => {
             if reader.fatal.is_some() {
-                if !token.ends() {
-                    state.unexpected(&token);
+                if doubted {
+                    trailing(state, hash);
                 }
                 return Err(Stop::Failed);
             }

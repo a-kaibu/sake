@@ -11,6 +11,8 @@ use super::token::{Kind, Place, Token};
 
 /// 取り込みを重ねられる数。32 個目は誤りになる。
 const NESTED_FILES: usize = 31;
+/// `#error` の文の長さの上限。
+const ERROR_ROOM: usize = 255;
 /// `#if` の式の中の引数が行をまたぎ、そこにまた `#if` があるときの、重なりの上限。
 const NESTED_DIRECTIVES: u32 = 32;
 
@@ -60,7 +62,7 @@ impl State {
                 }
                 None => {
                     let token = self.plain();
-                    if token.kind == Kind::End {
+                    if token.kind == Kind::End && self.aside != Some(self.calling.len()) {
                         self.unclosed(&token);
                     }
                     if self.fresh && self.sources.is(&token, b"#") {
@@ -68,6 +70,7 @@ impl State {
                         if self.nested > NESTED_DIRECTIVES {
                             return Err(Stop::Refused(D3dcompilerCase::DeepDirective));
                         }
+                        self.hash = token.place;
                         self.directive()?;
                         self.nested = self.nested.saturating_sub(1);
                         continue;
@@ -144,10 +147,22 @@ impl State {
         if token.ends() {
             self.queue.push_back(token);
         } else {
-            self.drop_line();
-            let end = self.plain();
-            self.queue.push_back(end);
+            self.abandon();
         }
+    }
+
+    /// 行の残りを読み飛ばして、行を終える。
+    ///
+    /// # 契約
+    /// - 後: 行の終わりかソースの終わりを、先に渡す字句に足す @test(sake::guests d3dpremix::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 引数が無い
+    #[flux_rs::spec(fn(&mut Self))]
+    fn abandon(&mut self) {
+        self.drop_line();
+        let end = self.plain();
+        self.queue.push_back(end);
     }
 
     /// `#` の後ろの指令を済ませる。
@@ -186,7 +201,7 @@ impl State {
             b"elif" => self.elif()?,
             b"else" => self.otherwise(word.place),
             b"endif" => {
-                if self.groups.len() > self.file().base {
+                if self.grouped() {
                     self.groups.pop();
                 } else {
                     self.report(word.place, "error X1510", &[b"unexpected #endif"]);
@@ -197,7 +212,7 @@ impl State {
             other => {
                 let name = other.to_vec();
                 self.report(word.place, "error X1504", &[b"invalid preprocessor command '", &name, b"'"]);
-                self.drop_line();
+                self.abandon();
             }
         }
         Ok(())
@@ -336,6 +351,7 @@ impl State {
             if !hash {
                 continue;
             }
+            self.hash = token.place;
             let word = self.plain();
             if word.ends() {
                 start = true;
@@ -348,13 +364,17 @@ impl State {
             match (self.sources.bytes(word.text), depth.checked_sub(1)) {
                 (b"if" | b"ifdef" | b"ifndef", _) => self.skip = Some(depth.saturating_add(1)),
                 (b"endif", Some(outer)) => self.skip = Some(outer),
+                (b"endif", None) if !self.grouped() => {
+                    self.report(word.place, "error X1510", &[b"unexpected #endif"]);
+                    self.drop_line();
+                }
                 (b"endif", None) => {
                     self.groups.pop();
                     self.resume();
                     return Ok(());
                 }
                 (b"else", None) => self.skipped_else(word.place),
-                (b"elif", None) => self.skipped_elif(word.place)?,
+                (b"elif", None) => start = self.skipped_elif(word.place)?,
                 _ => {
                     self.drop_line();
                 }
@@ -377,20 +397,34 @@ impl State {
         if end.ends() {
             self.queue.push_back(end);
         } else {
-            self.drop_line();
+            self.abandon();
         }
+    }
+
+    /// 今読んでいるソースで始めた条件の組が残っているか。
+    ///
+    /// # 契約
+    /// - 後: 取り込んだソースの外の組は数えない
+    ///
+    /// 篩型で絞らない: 引数が無い
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    fn grouped(&self) -> bool {
+        self.groups.len() > self.file().base
     }
 
     /// 偽の枝を読み飛ばしているときの、位置 `word` の `#else`。
     ///
     /// # 契約
-    /// - 後: 今までに真の枝が無ければ読み始める。2 つ目なら誤りにして読み飛ばし続ける @test(sake::guests d3dpreif::the_default_host_matches_windows)
+    /// - 後: 今までに真の枝が無ければ読み始める。組が無いか 2 つ目なら誤りにして読み飛ばし続ける @test(sake::guests d3dpreif::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(&mut Self, Place))]
     fn skipped_else(&mut self, word: Place) {
-        let Some(group) = self.groups.last_mut() else { return };
+        let open = self.grouped();
+        let Some(group) = self.groups.last_mut().filter(|_| open) else {
+            return self.report(word, "error X1509", &[b"unexpected #else"]);
+        };
         if core::mem::replace(&mut group.last, true) {
             self.report(word, "error X1514", &[b"unexpected #else following #else"]);
         } else if !core::mem::replace(&mut group.taken, true) {
@@ -402,31 +436,35 @@ impl State {
     ///
     /// # 契約
     /// - 拒む: 式が続けられなければ [`Stop`]
-    /// - 後: 今までに真の枝が無いときだけ式を調べ、真なら読み始める @test(sake::guests d3dpreif::the_default_host_matches_windows)
+    /// - 後: 今までに真の枝が無いときだけ式を調べ、真なら読み始める。組が無ければ式の後ろで誤りにして読み飛ばし続ける。答えは、行を終わりまで読んだか @test(sake::guests d3dpreif::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 式の途中で止まる
     ///
     /// 篩型で絞らない: 位置はどの値でも
-    #[flux_rs::spec(fn(&mut Self, Place) -> Result<(), Stop>)]
-    fn skipped_elif(&mut self, word: Place) -> Result<(), Stop> {
-        let Some(group) = self.groups.last().copied() else { return Ok(()) };
-        if group.last {
+    #[flux_rs::spec(fn(&mut Self, Place) -> Result<bool, Stop>)]
+    fn skipped_elif(&mut self, word: Place) -> Result<bool, Stop> {
+        let group = self.groups.last().copied().filter(|_| self.grouped());
+        if group.is_some_and(|group| group.last) {
             self.report(word, "error X1513", &[b"unexpected #elif following #else"]);
-        } else if !group.taken {
+        } else if group.is_none_or(|group| !group.taken) {
             self.skip = None;
             let answer = condition::evaluate(self)?;
             if let Some(next) = answer.next {
+                if group.is_none() && answer.value.is_some() {
+                    self.report(next.place, "error X1508", &[b"unexpected #elif"]);
+                }
                 self.settle(next);
             }
-            if answer.value == Some(true) {
+            if group.is_some() && answer.value == Some(true) {
                 if let Some(group) = self.groups.last_mut() {
                     group.taken = true;
                 }
             } else {
                 self.start_skip();
             }
+            return Ok(true);
         }
-        Ok(())
+        Ok(false)
     }
 
     /// `#define`。
@@ -500,7 +538,7 @@ impl State {
         }
         let next = self.plain();
         if next.ends() {
-            self.queue.push_back(next.newline());
+            self.queue.push_back(next);
         } else {
             self.unexpected(&next);
             self.drop_line();
@@ -617,7 +655,7 @@ impl State {
     /// `#include`。
     ///
     /// # 契約
-    /// - 拒む: 中身がまだ無ければ [`Stop::Open`]、開けなければ [`Stop::Failed`]、空のソースなら [`Stop::Invalid`]
+    /// - 拒む: 中身がまだ無ければ [`Stop::Open`]、開けなければ [`Stop::Failed`]、マクロの引数の外の空のソースなら [`Stop::Invalid`]
     /// - 後: 行の終わりを渡してから、取り込んだソースを読む @test(sake::guests d3dpreinc::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 名前を読んだ後に止まる
@@ -659,7 +697,7 @@ impl State {
             return Err(Stop::Failed);
         };
         let source = self.sources.add(text);
-        if self.sources.size(source) == 0 {
+        if self.sources.size(source) == 0 && self.calling.is_empty() {
             self.closed.push(self.opened);
             return Err(Stop::Invalid);
         }
@@ -679,7 +717,7 @@ impl State {
     ///
     /// # 契約
     /// - 拒む: 必ず [`Stop::Failed`]
-    /// - 後: 行の残りを、先頭の空白を除いて文にする @test(sake::guests d3dpremix::the_default_host_matches_windows)
+    /// - 後: 行の残りを、先頭の空白を除いて文にする。長ければ途中で切る @test(sake::guests d3dpremix::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 文を足してから止まる
     ///
@@ -688,7 +726,8 @@ impl State {
     fn fail(&mut self, place: Place) -> Result<(), Stop> {
         let rest = self.drop_line();
         let blanks = rest.iter().take_while(|byte| matches!(byte, b' ' | b'\t' | 11 | 12 | b'\r')).count();
-        self.report(place, "error", &[rest.get(blanks..).unwrap_or_default()]);
+        let text = rest.get(blanks..).unwrap_or_default();
+        self.report(place, "error", &[text.get(..ERROR_ROOM).unwrap_or(text)]);
         Err(Stop::Failed)
     }
 
@@ -704,24 +743,23 @@ impl State {
         let number = self.plain();
         let value = if number.kind == Kind::Integer { u32::try_from(scan::value(self.sources.bytes(number.text)).value).ok() } else { None };
         let Some(value) = value else { return self.refuse(number) };
-        let start = number.place.line;
         if let Some((path, _)) = self.path(false) {
             let name = self.sources.bytes(path.text).to_vec();
             let name = self.sources.renamed(name);
             let lexer = self.lexer();
-            lexer.renumber(value.wrapping_sub(1).wrapping_add(lexer.line.wrapping_sub(start)), Some(name));
+            lexer.renumber(value.wrapping_sub(1).wrapping_add(lexer.line.wrapping_sub(path.place.last_line)), Some(name));
             let end = self.plain();
             return self.settle(end);
         }
         let end = self.plain();
-        let passed = self.lexer().line.wrapping_sub(start);
+        let lexer = self.lexer();
+        let passed = lexer.line.wrapping_sub(end.place.last_line);
         if end.ends() {
-            let lexer = self.lexer();
-            lexer.line = value.wrapping_add(passed).wrapping_sub(1);
+            lexer.line = value.wrapping_add(passed).wrapping_sub(if end.kind == Kind::End { 2 } else { 1 });
             return self.settle(end);
         }
         self.unexpected(&end);
         self.lexer().renumber(value.wrapping_add(passed).wrapping_sub(2), None);
-        self.drop_line();
+        self.abandon();
     }
 }

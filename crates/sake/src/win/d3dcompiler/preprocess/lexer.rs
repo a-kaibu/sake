@@ -57,6 +57,17 @@ pub(super) struct Lexer {
     blame: Blame,
 }
 
+/// 名前の後ろの `(` を探した答え。
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Opening {
+    /// 読んだ `(`。
+    Found(Token),
+    /// 後ろの行にあるので読まず、行の終わりだけを読み飛ばした。
+    Below,
+    /// 無い。何も読んでいない。
+    Absent,
+}
+
 /// 誤りと位置を受け取るもの。
 pub(super) type Flaws = Vec<(Flaw, Place)>;
 
@@ -322,6 +333,7 @@ impl Lexer {
             match self.rest(sources).first() {
                 None => {
                     self.blame(flaws, Flaw::File, line, first);
+                    self.skip(1);
                     break end;
                 }
                 Some(b'\n') => {
@@ -346,28 +358,26 @@ impl Lexer {
     /// 空白だけを挟んで `(` が続けば、それを読む。
     ///
     /// # 契約
-    /// - 拒む: 注釈や行の終わりやつなぎを挟めば `None` で、何も読まない
-    /// - 後: `(` の字句 @test(sake::guests d3dpremac::the_default_host_matches_windows)
+    /// - 後: `(` の字句。注釈やつなぎを挟めば無い @test(sake::guests d3dpremac::the_default_host_matches_windows)
     /// - 変える: self
-    /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 中身はどの値でも
-    #[flux_rs::spec(fn(&mut Self, &Sources) -> Option<Token>)]
-    pub(super) fn open(&mut self, sources: &Sources) -> Option<Token> {
+    #[flux_rs::spec(fn(&mut Self, &Sources) -> Opening)]
+    pub(super) fn open(&mut self, sources: &Sources) -> Opening {
         let rest = self.rest(sources);
-        let blanks = rest.iter().position(|byte| !matches!(byte, b' ' | b'\t' | b'\n' | 11 | 12 | b'\r'))?;
+        let blanks = rest.iter().take_while(|byte| matches!(byte, b' ' | b'\t' | b'\n' | 11 | 12 | b'\r')).count();
         if rest.get(blanks) != Some(&b'(') {
-            return None;
+            return Opening::Absent;
         }
         self.gap |= blanks > 0;
         if let Some(blanks) = rest.get(..blanks).filter(|blanks| blanks.contains(&b'\n')) {
             for &blank in blanks {
                 if blank == b'\n' { self.wrap(1) } else { self.skip(1) }
             }
-            return None;
+            return Opening::Below;
         }
         self.skip(blanks);
-        Some(self.take(1, Kind::Mark))
+        Opening::Found(self.take(1, Kind::Mark))
     }
 
     /// 次のバイトが `(` か。

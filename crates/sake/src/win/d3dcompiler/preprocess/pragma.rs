@@ -161,7 +161,7 @@ fn text(state: &State, token: &Token) -> Vec<u8> {
 ///
 /// # 契約
 /// - 拒む: 展開が続けられなければ [`Stop`]
-/// - 後: 並んだ文字列をつなげて、誤りの文に足す。引数はマクロを展開する @test(sake::guests d3dpreprag::the_default_host_matches_windows)
+/// - 後: 並んだ文字列をつなげて、誤りの文に足す。引数はマクロを展開する。`__FILE__` は文字列でも名前でもなく、文字列の並びを終える @test(sake::guests d3dpreprag::the_default_host_matches_windows)
 /// - 変える: state
 /// - 失敗: 変えうる state — 途中で止まった展開は続けない
 ///
@@ -181,14 +181,17 @@ fn message(state: &mut State) -> Result<End, Stop> {
         line.get_or_insert_default().extend(text(state, &token));
         token = expander.next(state)?.token;
     }
-    if token.ends() || token.kind == Kind::Word {
+    if token.ends() || (token.kind == Kind::Word && !state.sources.bytes(token.text).starts_with(b"\"")) {
         return Ok(end(token));
     }
     if let Some(line) = line {
         state.errors.extend(line);
         state.errors.push(b'\n');
     }
-    Ok(end(expander.next(state)?.token))
+    let before = core::mem::replace(&mut state.aside, Some(state.calling.len()));
+    let last = expander.next(state);
+    state.aside = before;
+    Ok(end(last?.token))
 }
 
 /// `#pragma ruledisable`。

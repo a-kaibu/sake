@@ -12,6 +12,13 @@ use super::token::{Join, Kind, Name, Place, Sources, Text, Token};
 /// ソースの字句を 1 つ読んでから次を読むまでに、展開で進められる回数。これを超える展開は、Windows でも終わらないか、メモリを使い切る。
 const BUDGET: u32 = 1 << 21;
 
+/// 誤りの文 1 行の、NUL までの長さの上限。
+const REPORT_ROOM: usize = 4096;
+/// 誤りの文の中のソースの名前の、文字の数の上限。
+const NAME_ROOM: usize = 259;
+/// 誤りの文の中の字句の、文字の数の上限。
+const TOKEN_ROOM: usize = 255;
+
 /// 取り込みの頼み。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in super::super) struct Request {
@@ -32,6 +39,8 @@ pub(super) enum Stop {
     Failed,
     /// 引数の誤りとして失敗する (E_INVALIDARG)。
     Invalid,
+    /// 答えの行が長すぎて失敗する (ERROR_INSUFFICIENT_BUFFER)。
+    Long,
     /// Windows の答えが決まらない。
     Refused(D3dcompilerCase),
 }
@@ -120,6 +129,10 @@ pub(super) struct State {
     pub(super) handler: bool,
     /// 重なった指令の深さ。
     pub(super) nested: u32,
+    /// 最後の指令の `#` の位置。
+    pub(super) hash: Place,
+    /// 指令の行を、マクロを展開して読んでいるなら、その前から集めている呼び出しの数。その間は、行の引数の外の終わりで、閉じていない `#if` を誤りにしない。
+    pub(super) aside: Option<usize>,
     /// 次にソースの字句を読むまでに、展開で進められる残りの回数。
     budget: u32,
 }
@@ -152,6 +165,8 @@ impl State {
             given,
             handler,
             nested: 0,
+            hash: super::NOTHING.place,
+            aside: None,
             budget: BUDGET,
         }
     }
@@ -231,36 +246,43 @@ impl State {
     /// 位置 `place` の文 `text` を、種類 `class` の誤りとして足す。
     ///
     /// # 契約
-    /// - 後: 名前 (ASCII でない字は `?`) と `(行,桁-終わりの桁)` と文の 1 行。終わりの桁は、同じ行で違う桁のときだけ書く @test(sake::guests d3dpremix::the_default_host_matches_windows)
+    /// - 後: 名前 (ASCII でない字は `?`) と `(行,桁-終わりの桁)` と文の 1 行。終わりの桁は、同じ行で違う桁のときだけ書く。長すぎれば、決まった文に置き換える @test(sake::guests d3dpremix::the_default_host_matches_windows)
     /// - 変える: self.errors
     ///
     /// 篩型で絞らない: 位置も文もどの値でも
     #[flux_rs::spec(fn(&mut Self, Place, &str, &[&[u8]]))]
     pub(super) fn report(&mut self, place: Place, class: &str, text: &[&[u8]]) {
-        let name = self.sources.named(place.name).iter().map(|&byte| if byte.is_ascii() { byte } else { b'?' });
-        self.errors.extend(name);
+        let name = self.sources.named(place.name).iter().take(NAME_ROOM).map(|&byte| if byte.is_ascii() { byte } else { b'?' });
+        let mut line: Vec<u8> = name.collect();
         let end = if place.last_line == place.line && place.last != place.first { format!("-{}", place.last) } else { String::new() };
-        self.errors.extend_from_slice(format!("({},{}{end}): {class}", place.line, place.first).as_bytes());
+        line.extend_from_slice(format!("({},{}{end}): {class}", place.line, place.first).as_bytes());
         if !text.is_empty() {
-            self.errors.extend_from_slice(b": ");
+            line.extend_from_slice(b": ");
         }
         for part in text {
-            self.errors.extend_from_slice(part);
+            line.extend_from_slice(part);
         }
-        self.errors.push(b'\n');
+        line.push(b'\n');
+        if line.len() < REPORT_ROOM {
+            self.errors.extend(line);
+        } else if class.starts_with("warning") {
+            self.errors.extend_from_slice(b"Unable to create warning string");
+        } else {
+            self.errors.extend_from_slice(b"Error creating error string");
+        }
     }
 
     /// 字句 `token` を、ここに来ないものとして誤りに足す。
     ///
     /// # 契約
-    /// - 後: 種類ごとの X1500 の文 @test(sake::guests d3dpretok::the_default_host_matches_windows)
+    /// - 後: 種類ごとの X1500 の文。長い字句は途中で切る @test(sake::guests d3dpretok::the_default_host_matches_windows)
     /// - 変える: self.errors
     ///
     /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Token))]
     pub(super) fn unexpected(&mut self, token: &Token) {
         let bytes = self.sources.bytes(token.text);
-        let what = match token.kind {
+        let mut what = match token.kind {
             Kind::Word | Kind::Mark => [b"token '", bytes, b"'"].concat(),
             Kind::Quote => b"token '''".to_vec(),
             Kind::String => b"string constant".to_vec(),
@@ -269,6 +291,7 @@ impl State {
             Kind::Newline => b"end of line".to_vec(),
             Kind::End => b"end of file".to_vec(),
         };
+        what.truncate(TOKEN_ROOM);
         self.report(token.place, "error X1500", &[b"syntax error : unexpected ", &what]);
     }
 
@@ -359,6 +382,22 @@ impl State {
             }
             tokens.push(token);
         }
+    }
+
+    /// 文字 `bytes` を新しい置き場にして、最初の字句だけを切る。
+    ///
+    /// # 契約
+    /// - 後: 残りの文字は捨てる。最初の字句の誤りは位置 `place` の文にする @test(sake::guests d3dpremac::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 中身はどの値でも
+    #[flux_rs::spec(fn(&mut Self, &[u8], Place) -> Token)]
+    pub(super) fn first(&mut self, bytes: &[u8], place: Place) -> Token {
+        let source = self.sources.add(super::token::sealed(bytes));
+        let mut flaws = Flaws::new();
+        let token = Lexer::new(source, place.name, Blame::Fixed(place)).next(&self.sources, &mut flaws);
+        self.flaws(flaws);
+        token
     }
 
     /// 文字 `bytes` を、種類 `kind` の 1 つの字句にする。
