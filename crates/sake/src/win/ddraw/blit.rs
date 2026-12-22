@@ -80,6 +80,10 @@ pub enum Scale {
     Device,
     /// 表示装置が A4R4G4B4 から別の形式へ写すとき。境に当たれば後の画素 (実機: guest/ddscale.golden)。
     DeviceAlpha,
+    /// 表示装置の、一つの面の中の重なる縦の拡大。横も縦も、最後の画素だけが一つ前の画素から来る (実機: guest/ddwithin.golden)。
+    DeviceOver,
+    /// 画素の真ん中のある画素。真ん中が境にちょうど当たれば前の画素 (実機: guest/ddprimary.golden)。
+    Middle,
 }
 
 /// 拡大か縮小の写像。転送先の番号 `i` の画素が、転送元のどの画素から来るか。
@@ -89,7 +93,7 @@ pub enum Scale {
 /// (元−1)÷2・縦は 元÷2、縮小なら ((元÷先)÷2)×先 + 先÷2 (どの割り算も切り捨て)。
 ///
 /// # 契約
-/// - 拒む: どちらかが 0 か、`i` が転送先の大きさ以上なら `None` @test(transfers_refuse_what_they_cannot_do)
+/// - 拒む: どちらかが 0 か、`i` が転送先の大きさ以上なら `None`。[`Scale::DeviceOver`] で転送元が 1 画素なら `None` @test(transfers_refuse_what_they_cannot_do)
 /// - 後: 転送元の画素の番号 (転送元の大きさより小さい)。等倍なら `i` @kani(ddraw_scaled_pixels_stay_in_the_source) @test(transfers_repeat_pixels)
 #[must_use]
 ///
@@ -109,6 +113,15 @@ pub fn scale_index(scale: Scale, from: u32, to: u32, i: u32) -> Option<u32> {
         Scale::Down if from < to => from.checked_div(2)?,
         Scale::Device => return device_index(from, to, i, false),
         Scale::DeviceAlpha => return device_index(from, to, i, true),
+        Scale::DeviceOver => {
+            let index = device_index(from, to, i, false)?;
+            return if index == last { index.checked_sub(1) } else { Some(index) };
+        }
+        Scale::Middle => {
+            let middle = u64::from(i).checked_mul(2)?.checked_add(1)?.checked_mul(u64::from(from))?;
+            let index = middle.checked_sub(1)?.checked_div(u64::from(to).checked_mul(2)?)?;
+            return Some(u32::try_from(index).ok()?.min(last));
+        }
         Scale::Across | Scale::Down => from.checked_div(to)?.checked_div(2)?.checked_mul(to)?.checked_add(to.checked_div(2)?)?,
     };
     let index = u64::from(i).checked_mul(u64::from(from))?.checked_add(u64::from(error))?.checked_div(u64::from(to))?;
@@ -212,6 +225,10 @@ pub enum Means {
     Device,
     /// 表示装置が A4R4G4B4 から別の形式へ写すとき ([`Scale::DeviceAlpha`])。
     DeviceAlpha,
+    /// 表示装置の、一つの面の中の重なる縦の拡大 ([`Scale::DeviceOver`])。
+    DeviceOver,
+    /// 主面のウィンドウへの写し ([`Scale::Middle`])。
+    Window,
 }
 
 impl Transfer {
@@ -233,6 +250,8 @@ impl Transfer {
             Means::Processor => {}
             Means::Device => return (Scale::Device, Scale::Device),
             Means::DeviceAlpha => return (Scale::DeviceAlpha, Scale::DeviceAlpha),
+            Means::DeviceOver => return (Scale::DeviceOver, Scale::DeviceOver),
+            Means::Window => return (Scale::Middle, Scale::Middle),
         }
         if format.bytes() == 3 || self.mirror.across || self.mirror.down || self.within.floor {
             (Scale::Floor, Scale::Floor)

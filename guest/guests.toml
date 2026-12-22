@@ -319,6 +319,21 @@ about = "ビデオメモリの一つの面の中の、同じ大きさと縮小�
 golden = true
 
 [[guest]]
+name = "ddwithin"
+about = "ビデオメモリの一つの面の中の、重なる拡大と重ならない拡大の写す画素のゲスト (`guest/ddwithin.c`)。"
+golden = true
+
+[[guest]]
+name = "ddkept"
+about = "DuplicateSurface の写しに残る、元の面に付けた物のゲスト (`guest/ddkept.c`)。"
+golden = true
+
+[[guest]]
+name = "ddprimary"
+about = "いろいろな形式の面から、主面のクリッパのウィンドウへの転送のゲスト (`guest/ddprimary.c`)。"
+golden = true
+
+[[guest]]
 name = "ddacross"
 about = "システムメモリのいろいろな形式の面と、ビデオメモリの面の間の転送のゲスト (`guest/ddacross.c`)。"
 golden = true

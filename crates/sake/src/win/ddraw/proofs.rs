@@ -282,16 +282,18 @@ fn ddraw_returnable_dc() {
     assert_eq!(super::surface::returnable(lent, hdc), expected);
 }
 
-/// 縮尺の番号: 256 までの全ての大きさの組と全ての番号で、五つの写像のどれも転送元の中の画素を指し、番号と共に戻らず、等倍なら同じ番号。
+/// 縮尺の番号: 256 までの全ての大きさの組と全ての番号で、七つの写像のどれも転送元の中の画素を指し、番号と共に戻らず、等倍なら同じ番号。
 #[kani::proof]
 #[kani::unwind(1)]
 fn ddraw_scaled_pixels_stay_in_the_source() {
     use super::blit::{Scale, scale_index};
     let (from, to, index): (u8, u8, u8) = kani::any();
-    let scale = match kani::any::<u8>() { 0 => Scale::Across, 1 => Scale::Down, 2 => Scale::Device, 3 => Scale::DeviceAlpha, _other => Scale::Floor };
+    let scale = match kani::any::<u8>() { 0 => Scale::Across, 1 => Scale::Down, 2 => Scale::Device, 3 => Scale::DeviceAlpha, 4 => Scale::DeviceOver, 5 => Scale::Middle, _other => Scale::Floor };
     let (from, to, index) = (u32::from(from), u32::from(to), u32::from(index));
     let found = scale_index(scale, from, to, index);
-    assert_eq!(found.is_some(), from > 0 && index < to);
+    // 重なる縦の拡大の最後の画素は、一つ前の画素の要る読み方。
+    let alone = scale == Scale::DeviceOver && from == 1 && to > 1;
+    assert_eq!(found.is_some(), from > 0 && index < to && !alone);
     if let Some(at) = found {
         assert!(at < from);
         assert!(from != to || at == index);
@@ -470,15 +472,23 @@ fn ddraw_device_keys_match_one_color() {
 #[kani::proof]
 #[kani::unwind(18)]
 fn ddraw_ways_keep_the_pixel_size() {
-    use super::between::{Shape, Side, Way, way};
+    use super::between::{Fold, Shape, Side, Way, way, window};
     use super::tint::Tint;
     let (onto, from) = (Side::any(), Side::any());
-    let shape = Shape { level: kani::any(), whole: kani::any(), aligned: kani::any(), keyed: kani::any(), mirrored: kani::any(), folded: kani::any() };
+    let shape = Shape { level: kani::any(), whole: kani::any(), aligned: kani::any(), keyed: kani::any(), mirrored: kani::any(), fold: match kani::any::<u8>() { 0 => Fold::Apart, 1 => Fold::Over, _other => Fold::Other } };
     match way(&onto, &from, shape) {
         Ok(Way::Pixels) => assert_eq!(onto.format, from.format),
         Ok(Way::Units) => assert!(onto.format == from.format && shape.level && !shape.keyed && !shape.mirrored),
         Ok(Way::Device { means: _, tint: None }) => assert_eq!(onto.format.bytes(), from.format.bytes()),
         Ok(Way::Device { means: _, tint }) => assert_eq!(tint, Tint::new(from.format, onto.format)),
+        Ok(Way::Window { .. } | Way::Nothing) => panic!("面への転送が主面の写し方になった"),
+        Err(_) => {}
+    }
+    // 主面への写し方は、いつもウィンドウの 32 ビットの画素を書くか、何も書かない。
+    match window(&from, shape) {
+        Ok(Way::Window { tint: None, .. }) => assert_eq!(from.format, Format::Rgb32),
+        Ok(Way::Window { .. } | Way::Nothing) => assert!(!shape.keyed),
+        Ok(Way::Pixels | Way::Units | Way::Device { .. }) => panic!("主面への転送が面の写し方になった"),
         Err(_) => {}
     }
 }

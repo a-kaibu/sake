@@ -403,7 +403,7 @@ impl Surface {
     /// (実機: 画素を最後まで持つ面が元の分を持つ。guest/ddrefs.golden の copied・one)。
     ///
     /// # 契約
-    /// - 後: 性質・形式・並び・キー・一意さの数・データの同じ、Lock・連鎖・DC・付いた物・ほかのインターフェイスの無い面 @test(sake::guests ddcopies::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
+    /// - 後: 性質・形式・並び・一意さの数の同じ、キー・データ・Lock・連鎖・DC・付いた物・ほかのインターフェイスの無い面 @test(sake::guests ddkept::the_default_host_matches_windows) @test(sake::guests ddcopies::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (置くだけ)
     #[flux_rs::spec(fn(&Self, u32, SurfaceVersion) -> Surface)]
@@ -412,15 +412,16 @@ impl Surface {
             owner: Owner::borrowed(face),
             caps: self.caps,
             described: self.described,
-            mipmaps: self.mipmaps,
-            key: self.key,
+            // 実機: 段の数の欄は、あるまま 0 になる。
+            mipmaps: self.mipmaps.map(|_| 0),
+            key: None,
             stage: self.stage,
             kept: self.kept,
             plane: self.plane,
             backing: self.backing,
             faces: Faces::new(version),
             uniqueness: self.uniqueness,
-            private_data: self.private_data.clone(),
+            private_data: std::collections::BTreeMap::new(),
             locks: Vec::new(),
             palette: None,
             clipper: None,

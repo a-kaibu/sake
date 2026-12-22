@@ -30,6 +30,8 @@ pub static APIS: [Api; 4] = [
 
 pub(super) const DD_OK: u32 = 0;
 pub(super) const E_NOTIMPL: u32 = 0x8000_4001;
+/// 表示装置か表示の合成が、写すための面を作れない。
+pub(super) const E_OUTOFMEMORY: u32 = 0x8007_000e;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const DDERR_INVALIDPARAMS: u32 = 0x8007_0057;
 pub(super) const DDERR_INVALIDRECT: u32 = 0x8876_0096;

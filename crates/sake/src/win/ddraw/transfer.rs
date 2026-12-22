@@ -3,7 +3,7 @@
 use kome::ProcessId;
 
 use super::api::*;
-use super::between::{self, Refusal, Shape, Side, Way};
+use super::between::{self, Fold, Refusal, Shape, Side, Way};
 use super::blit::{self, Means, Mirror, Source, Transfer, Within};
 use super::plane::{Format, Plane, Rect};
 use super::desc::{BltFx, Layout};
@@ -484,15 +484,24 @@ fn send(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, u
     let Sent { from, to, mirror, key } = sent;
     let (target, origin) = (surface(ctx.dll(), api, this)?, surface(ctx.dll(), api, source)?);
     let (onto, side) = (Side::of(target), Side::of(origin));
+    let ((width, height), (wide, high)) = (from.size(), to.size());
+    let fold = if this != source || from.overlap(to).is_none() || high <= height {
+        Fold::Apart
+    } else if height > 1 && (wide == width || (wide > width && width > 1)) {
+        Fold::Over
+    } else {
+        Fold::Other
+    };
     let shape = Shape {
         level: from.size() == to.size(),
         whole: from == origin.plane.bounds(),
         aligned: cornered(from) && cornered(to),
         keyed: key.is_some(),
         mirrored: mirror != Mirror::default(),
-        folded: this == source && from.overlap(to).is_some() && (to.width() > from.width() || to.height() > from.height()),
+        fold,
     };
-    let way = match between::way(&onto, &side, shape) {
+    let window = matches!(clip, Clip::Window);
+    let way = match if window { between::window(&side, shape) } else { between::way(&onto, &side, shape) } {
         Ok(way) => way,
         Err(refusal) => return refused(api, refusal),
     };
@@ -513,8 +522,10 @@ fn send(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, u
             };
             Transfer { key, means, tint, ..plain }
         }
+        Way::Window { tint, mirrors } => Transfer { mirror: if mirrors { mirror } else { Mirror::default() }, means: Means::Window, tint, ..plain },
+        Way::Nothing => return Ok(Reply::Return(DD_OK)),
     };
-    if matches!(clip, Clip::Window) {
+    if window {
         to_primary(ctx, this, source, transfer)?;
     } else {
         copy(ctx, api, this, source, transfer, clip)?;

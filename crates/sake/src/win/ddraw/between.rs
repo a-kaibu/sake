@@ -3,7 +3,7 @@
 //! 実機 (guest/ddblocks.golden・guest/ddcross.golden・guest/ddscale.golden): システムメモリどうしは CPU が、ビデオメモリどうしは表示装置が写す。
 //! CPU は形式を変えず、表示装置は変える。二つの置き場所の間は、同じ形式なら CPU、違えば表示装置への転送路 (同じ大きさだけ) が写す。
 
-use super::api::E_NOTIMPL;
+use super::api::{E_NOTIMPL, E_OUTOFMEMORY};
 use super::blit::Means;
 use super::plane::{Cell, Format};
 use super::desc::PixelFormat;
@@ -122,8 +122,19 @@ pub(super) struct Shape {
     pub(super) keyed: bool,
     /// 鏡映があるか。
     pub(super) mirrored: bool,
-    /// 一つの面の中の、二つの矩形の重なる拡大か。
-    pub(super) folded: bool,
+    /// 一つの面の中の、二つの矩形の重なる縦の拡大。
+    pub(super) fold: Fold,
+}
+
+/// 一つの面の中の、二つの矩形の重なる縦の拡大か。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Fold {
+    /// そうでない。
+    Apart,
+    /// 転送元の行が二つ以上で、横は同じ大きさか、二つ以上の列からの拡大。
+    Over,
+    /// ほかの大きさ。
+    Other,
 }
 
 /// 写し方。
@@ -140,6 +151,15 @@ pub(super) enum Way {
         /// 形式の変換。無ければビットをそのまま写す。
         tint: Option<Tint>,
     },
+    /// 主面のウィンドウへ、画素の真ん中で拡大と縮小をしながら写す。
+    Window {
+        /// 形式の変換。
+        tint: Option<Tint>,
+        /// 鏡映が効くか。
+        mirrors: bool,
+    },
+    /// 成功するが、何も書かない。
+    Nothing,
 }
 
 /// 写さない理由。
@@ -166,6 +186,35 @@ pub(super) fn way(onto: &Side, from: &Side, shape: Shape) -> Result<Way, Refusal
         (true, true) => device(onto, from, shape, same),
         (true, false) | (false, true) => crossing(onto, from, shape, same),
     }
+}
+
+/// 主面の、クリッパのウィンドウへの転送。どの置き場所の面も表示の合成へ渡り、鏡映は、画面と同じ形式のシステムメモリの面からだけ効く。
+///
+/// 実機: 色表の番号の面からは、色表を付けても何も写らない。A4R4G4B4 は、下のバイトを赤、上のバイトを緑として写る。
+///
+/// # 契約
+/// - 拒む: キー付きの転送は E_OUTOFMEMORY。画面と形式の違うシステムメモリの面の鏡映は E_NOTIMPL。A4R4G4B4 か番号の面からのキー付きの転送と、R8G8B8 と、RGB でない形式は測れない使い方 @test(sake::guests ddprimary::the_default_host_matches_windows)
+/// - 後: 写し方 @test(sake::guests ddprimary::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 形式はどれでも (照らすだけ)
+#[flux_rs::spec(fn(&Side, Shape) -> Result<Way, Refusal>)]
+pub(super) const fn window(from: &Side, shape: Shape) -> Result<Way, Refusal> {
+    let tint = match from.format {
+        Format::Rgb32 => None,
+        Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 => Tint::new(from.format, Format::Rgb32),
+        Format::Argb4444 | Format::Indexed8 if shape.keyed => return Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer)),
+        Format::Argb4444 => Some(Tint::HALVES),
+        Format::Indexed8 => None,
+        Format::Rgb24 | Format::Raw(_) => return Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer)),
+    };
+    if shape.keyed {
+        return Err(Refusal::Answer(E_OUTOFMEMORY));
+    }
+    let mirrors = !from.video && matches!(from.format, Format::Rgb32);
+    if shape.mirrored && !from.video && !mirrors {
+        return Err(Refusal::Answer(E_NOTIMPL));
+    }
+    if matches!(from.format, Format::Indexed8) { Ok(Way::Nothing) } else { Ok(Way::Window { tint, mirrors }) }
 }
 
 /// システムメモリどうしの転送。
@@ -198,17 +247,19 @@ const fn processor(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result
 /// 実機: 鏡映は効かない。色表の番号は灰色として読む。A4R4G4B4 と 16 ビットの面の間は、同じ大きさならビットのまま写る。
 ///
 /// # 契約
-/// - 拒む: 番号の面への変換と、A4R4G4B4 への変換は E_FAIL。A4R4G4B4 か番号の面からのキー付きの転送と、一つの面の中の重なる拡大と、深度の面と色の面の間と、YUV などの形式は測れない使い方 @test(sake::guests ddcross::the_default_host_matches_windows)
+/// - 拒む: 番号の面への変換と、A4R4G4B4 への変換は E_FAIL。A4R4G4B4 か番号の面からのキー付きの転送と、一つの面の中の重なる縦の拡大のうち、キー付きか、横を縮めるか、1 画素からの拡大のものと、深度の面と色の面の間と、YUV などの形式は測れない使い方 @test(sake::guests ddcross::the_default_host_matches_windows)
 /// - 後: 表示装置の写し方
 ///
 /// 篩型で絞らない: 形式はどれでも (照らすだけ)
 #[flux_rs::spec(fn(&Side, &Side, Shape, bool) -> Result<Way, Refusal>)]
 fn device(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Refusal> {
     const FAILED: Result<Way, Refusal> = Err(Refusal::Answer(E_FAIL));
-    if shape.folded {
-        return Err(Refusal::Unmeasured(DdrawCase::DeviceGrowOverItself));
-    }
-    let raw = Ok(Way::Device { means: Means::Device, tint: None });
+    let means = match shape.fold {
+        Fold::Apart => Means::Device,
+        Fold::Over if !shape.keyed => Means::DeviceOver,
+        Fold::Over | Fold::Other => return Err(Refusal::Unmeasured(DdrawCase::DeviceGrowOverItself)),
+    };
+    let raw = Ok(Way::Device { means, tint: None });
     if (onto.cloth(), from.cloth()) == (Cloth::Depth, Cloth::Depth) && same && !shape.keyed {
         return raw;
     }
@@ -227,7 +278,7 @@ fn device(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Ref
             Format::Rgb32 | Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 | Format::Argb4444 | Format::Indexed8,
             Format::Rgb32 | Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555,
         ) => {
-            let means = if from.format == Format::Argb4444 { Means::DeviceAlpha } else { Means::Device };
+            let means = if from.format == Format::Argb4444 { Means::DeviceAlpha } else { means };
             Ok(Way::Device { means, tint: Tint::new(from.format, onto.format) })
         }
     }

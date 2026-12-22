@@ -88,6 +88,9 @@ pub struct Tint {
 }
 
 impl Tint {
+    /// 16 ビットの画素の、下のバイトを赤、上のバイトを緑とする X8R8G8B8。表示の合成が A4R4G4B4 の面を読むとき (実機: guest/ddprimary.golden)。
+    pub const HALVES: Tint = Tint { from: [at((8, 0)), at((8, 8)), at((0, 0)), at((0, 0))], to: [at((8, 16)), at((8, 8)), at((8, 0)), at((0, 0))], fill: 0 };
+
     /// 形式 `from` から形式 `to` への変換。
     ///
     /// 実機 (guest/ddconvert.golden・guest/ddcross.golden): 転送元に α が無ければ転送先の α は全て立つ。X1R5G5B5 から A1R5G5B5 だけは 0。
