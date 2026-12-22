@@ -3,7 +3,7 @@
 use super::render::{Date, DateStyle, Time};
 use super::{DateFlags, LEFT_MARK, RIGHT_MARK, date_flags, time_flags};
 
-/// 全ての旗で、受け付けるのは書式を選ぶ旗と向きの旗が高々一つで知らない旗が無いときだけ。書式を渡すと選ぶ旗と上書きの旗は断る。
+/// 全ての旗で、受け付けるのは書式を選ぶ旗と向きの旗が高々一つで知らない旗が無いときだけ (LOCALE_USE_CP_ACP の 0x40000000 は知っている旗)。書式を渡すと選ぶ旗と上書きの旗は断る。
 #[kani::proof]
 #[kani::unwind(1)]
 fn date_flag_rules() {
@@ -12,7 +12,7 @@ fn date_flag_rules() {
     let wide: bool = kani::any();
     let choosing = (flags & 0xB).count_ones();
     let directions = (flags & 0x70).count_ones();
-    let known = flags & 0x7FFF_FF80 == 0;
+    let known = flags & 0x3FFF_FF80 == 0;
     let narrow = !wide && flags & 0x30 != 0;
     let clash = given && (choosing > 0 || flags >> 31 != 0);
     match date_flags(flags, given, wide) {
@@ -35,7 +35,7 @@ fn time_flag_rules() {
     let flags: u32 = kani::any();
     let given: bool = kani::any();
     let accepted = time_flags(flags, given);
-    assert!(accepted.is_some() == (flags & 0x7FFF_FFF0 == 0 && !(given && flags >> 31 != 0)));
+    assert!(accepted.is_some() == (flags & 0x3FFF_FFF0 == 0 && !(given && flags >> 31 != 0)));
     if let Some((omit, twenty_four)) = accepted {
         let read = u32::from(omit.minutes) | u32::from(omit.seconds) << 1 | u32::from(omit.marker) << 2 | u32::from(twenty_four) << 3;
         assert!(read == flags & 0xF);

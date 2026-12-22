@@ -360,6 +360,11 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは scripts/ci/windows-2025/loaddmo.diff に置く。
 - 在る export の GetProcAddress は最後のエラーを変えず、無い名前は NULL と ERROR_PROC_NOT_FOUND。
 
+## x64 のプログラムの入口 (guest/x64call.golden、2026-12-22)
+
+- x64 の最初のスレッドは、RCX が PEB、RDX が入口の番地、RSP が 16 の倍数より 8 小さく、フラグ 0x246、x87 の制御語 0x27F、MXCSR 0x1F80 で入口に着く (guest/x64call.golden の entry.*)。
+- TLS のディレクトリの SizeOfZeroFill の分は 0 にならない (Windows Server 2025 の x64。初めの内容の直後の 0x20 バイトが 0 でなかった)。中身は実行ごとに変わるヒープの残りなので、golden には書かない。
+
 ## アトム (guest/atoms.golden・atomsw.golden・rawptr.golden、CI の Windows、2026-12-22)
 
 - 名前は UTF-16 の単位で覚え、ASCII の大文字と小文字だけを同じに見る。é と É、а と А (キリル文字)、全角の ａ と Ａ、あ と ア などは別の名前。A 版は既定のコードページで写してから同じ表を使う。
