@@ -396,6 +396,7 @@ jobs:
             checks/x86-oracle
             checks/testfloat
             checks/sst
+            checks/win32-types
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: oracle
@@ -411,6 +412,10 @@ jobs:
           key: sst-sample-${{ hashFiles('checks/sst/build.sh', 'checks/sst/src/moo.rs', 'checks/sst/src/records.rs') }}
       - name: 80386 の実モードの記録とセグメントのある実行の比較 (標本。全ての記録は夜間)
         run: sh checks/sst/build.sh && cargo test --release --locked --manifest-path checks/sst/Cargo.toml
+      - name: mingw-w64 のヘッダ
+        run: scripts/ci/apt.sh /usr/x86_64-w64-mingw32/include/windows.h clang mingw-w64-i686-dev mingw-w64-x86-64-dev
+      - name: Win32 の型の表 (型情報から作り直して比べ、並びをヘッダと照らす)
+        run: sh checks/win32-types/build.sh check
 
   arm64:
     # Arm64 の Linux のプログラムを、本物の Arm の Linux と sake の両方で動かして比べる (crates/sake-linux/tests/arm64.rs)。
@@ -815,6 +820,18 @@ jobs:
         shell: pwsh
         timeout-minutes: 5
         run: scripts/ci/redist.ps1 -Name xinput1_3.dll -Want 8D540D484EA41E374FD0107D55D253F87DED4CE780D515D8FD59BBE8C98970A7 -Cab APR2007_xinput_x86.cab -CabSum B6C1166C57D91AFEEEAA745238D0D6465FF2084F0606FD29FAF1BFA9E008A6C5
+      - name: X3DAudio の 1.7 版 (x3daudio1_7.dll、guest/x3dplace.golden のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/redist.ps1 -Name x3daudio1_7.dll -Want 288C701BDEDF1D45C63DD0B7D424A752F8819F90FEB5088C582F76BC98970BA3 -Cab Feb2010_X3DAudio_x86.cab -CabSum 3CDD51AFCA42C61A7FCF0E7348EE4F2095D1BB9DEBA31F7C09F5694A028B0D35
+      - name: XAudio2 の 2.7 版 (xaudio2_7.dll、guest/exportsxaudio.golden のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/redist.ps1 -Name xaudio2_7.dll -Want D1690B602CB317F7F1E1E13E3FC5819AD8B5B38A92D812078AFB1B408CCC4B69 -Cab Jun2010_XAudio_x86.cab -CabSum C364833271396D78811A9A3388341CB9E1CF5E6E0FE2D7986CB4DD2F931A0DAE
+      - name: XAPOFX の 1.5 版 (xapofx1_5.dll、guest/exportsxaudio.golden のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/redist.ps1 -Name xapofx1_5.dll -Want BECFDCD6B16523573CB52DF87AA7D993F1B345BA903D0618C3B36535C3800197 -Cab Jun2010_XAudio_x86.cab -CabSum C364833271396D78811A9A3388341CB9E1CF5E6E0FE2D7986CB4DD2F931A0DAE
       - name: 実機比較の環境を記録
         shell: pwsh
         run: |
