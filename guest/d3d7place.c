@@ -231,9 +231,12 @@ static void amounts(void) {
             named("buffer", KINDS[kind], count, 0);
             begin();
             done(((BUFFERED)SLOT(soft_device, 31))(soft_device, KINDS[kind], buffer, 1, count, 0));
-            named("placed", KINDS[kind], count, 0);
-            begin();
-            done(((BUFFERED)SLOT(soft_device, 31))(soft_device, KINDS[kind], placed, 1, count, 0));
+            /* 扇の頂点が 1 つなら、実機はここで落ちる (0xC0000005)。2 つの答えは最後に見る。 */
+            if (KINDS[kind] != FAN || count > 2) {
+                named("placed", KINDS[kind], count, 0);
+                begin();
+                done(((BUFFERED)SLOT(soft_device, 31))(soft_device, KINDS[kind], placed, 1, count, 0));
+            }
         }
         for (count = 2; count < 9; count += 3) {
             named("spots", KINDS[kind], count, 1);
@@ -289,6 +292,16 @@ static void astray(DWORD deep) {
     }
 }
 
+/* 画面の座標の頂点バッファの、頂点が 2 つの扇。 */
+static void narrow(void) {
+    void *placed = buffer_of(0x1c4, 8);
+    fill(placed, (const DWORD *)corners, sizeof corners / 4);
+    named("narrow", FAN, 2, 0);
+    begin();
+    done(((BUFFERED)SLOT(soft_device, 31))(soft_device, FAN, placed, 1, 2, 0));
+    release(placed);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d7place: start\r\n");
@@ -306,6 +319,7 @@ void entry(void) {
     soft_open(SIDE, 16);
     set(7, 1);
     astray(16);
+    narrow();
     soft_close();
     soft_end();
     put("d3d7place: exit\r\n");
