@@ -223,7 +223,7 @@ static void both_ways(void) {
 }
 
 static void row(const char *name, DWORD index) {
-    static Registration frame;
+    Registration frame;
     put(name);
     put(".");
     put_hex(index);

@@ -210,6 +210,9 @@ static void creations(void) {
             line("again.unknown.release", release(owner));
             line("again.query", (DWORD)SLOT(CALL2, second, 0)(second, (DWORD)&DEVICE[0], 0));
             line("again.end", release(second));
+            line("again.gone", release(second));
+            second = device("fresh", 0, NULL, 0xB000, &DEVICE[0]);
+            line("fresh.refs", (DWORD)SLOT(CALL0, second, 1)(second));
         }
     }
 }
