@@ -2495,6 +2495,12 @@ kani = "user_clip_release"
 domain = "囲いを解く呼び出しの答え"
 
 [[check]]
+apis = ["user32!CreateCaret", "user32!SetCaretPos", "user32!GetCaretPos", "user32!DestroyCaret"]
+clauses = []
+kani = "user_caret_keeps_its_place"
+domain = "スレッドの一つの挿入点の、任意の持ち主・位置からの一度の操作。スレッドの表とゲストのメモリは除く"
+
+[[check]]
 apis = ["user32!CreateIcon"]
 clauses = []
 kani = "user_icon_sized"
@@ -2655,6 +2661,12 @@ apis = ["user32!DestroyIcon"]
 clauses = []
 kani = "user_icon_destroyed"
 domain = "CreateIcon のアイコンの DestroyIcon の答え"
+
+[[check]]
+apis = ["user32!DestroyMenu"]
+clauses = []
+kani = "user_destroyed_menu_ending"
+domain = "壊すメニューがシステムメニュー・サブメニュー・ウィンドウのメニューかの全ての組での拒む・残す・壊すの選び方。メニューの表は除く"
 
 [[check]]
 apis = ["user32!DestroyWindow"]
@@ -2983,6 +2995,12 @@ domain = "項目の旗と名前の番地が決める種類"
 [[check]]
 apis = ["user32!InsertMenuItemA"]
 clauses = []
+kani = "user_full_menu_item_shape"
+domain = "全ての欄の MENUITEMINFOA の fType・fState とサブメニューの有無の、全ての 32 ビットの組。名前とメニューの表は除く"
+
+[[check]]
+apis = ["user32!InsertMenuItemA"]
+clauses = []
 kani = "user_insert_menu_item_shape"
 domain = "InsertMenuItemA の MENUITEMINFOA の形"
 
@@ -3148,6 +3166,12 @@ domain = "i386 の通常の W 登録、同一所有者の大小違いの W 重�
 # 登録の五行だけの SHA-256 (CRLF): f1446008e07c0d0b4c60fe2886728a342f62bd5b667fbb89732f905c44804331
 # 元の w/s/a は別プロセス。classexw は 2 種の W 照会の成功も含めた別の PE で、三手順と引数なしの通しを比較。
 # A の照会の所有者、短い宣言の後の W 照会の失敗も観測したが、いずれも実装の照会範囲・golden には含めない。
+
+[[check]]
+apis = ["user32!RemoveMenu"]
+clauses = []
+kani = "user_removed_menu_index"
+domain = "全ての旗・位置・項目の数での外す位置の選び方。メニューの表は除く"
 
 [[check]]
 apis = ["user32!SendInput"]

@@ -211,7 +211,7 @@ impl Icons {
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 前の WM_SETICON から既に尋ねたウィンドウと無いウィンドウは段が無い。他は (枠を描き直すたびに尋ねるダイアログの枠のウィンドウ [`super::frame::modal_window`] を除いて) 尋ねた印を付け、プロセスで最初なら最後のエラーを 0 にし、WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に 0 でない答えまで送る ([`answered`]) @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests seticon::the_default_host_matches_windows)
+/// - 後: 前の WM_SETICON から既に尋ねたウィンドウと無いウィンドウは段が無い。題名の欄にアイコンの無い道具のウィンドウ ([`super::frame::tool_window`]) は、プロセスで最初なら最後のエラーを 0 にするだけ (guest/vclform.golden)。他は (枠を描き直すたびに尋ねるダイアログの枠のウィンドウ [`super::frame::modal_window`] を除いて) 尋ねた印を付け、プロセスで最初なら最後のエラーを 0 にし、WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に 0 でない答えまで送る ([`answered`]) @test(sake::guests dragaccept::the_default_host_matches_windows) @test(sake::guests ncactcap::the_default_host_matches_windows) @test(sake::guests seticon::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 何も変えない
 ///
@@ -219,6 +219,9 @@ impl Icons {
 #[flux_rs::spec(fn(&mut User, Hwnd) -> Vec<Step>)]
 pub(super) fn ask_icons(user: &mut User, handle: Hwnd) -> Vec<Step> {
     let Some(window) = user.windows.get_mut(&handle).filter(|window| !window.icons.asked) else { return Vec::new() };
+    if super::frame::tool_window(window.style, window.ex_style) {
+        return vec![Step::LoadCaption];
+    }
     window.icons.asked = !super::frame::modal_window(window.style, window.ex_style);
     vec![Step::LoadCaption, ask(handle, Kind::SmallOrMade)]
 }
@@ -378,7 +381,7 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u
     let steps = match style_change_answer(wparam, styles, captioned, menu, asked).map_err(|case| unsupported("DefWindowProcA", case))? {
         StyleAnswer::Nothing => return Ok(Reply::Return(0)),
         StyleAnswer::AskIcons => vec![Step::AskIcons(handle)],
-        StyleAnswer::InitMenu => vec![super::menu::init_menu(handle)],
+        StyleAnswer::InitMenu => vec![super::menu::init::init_step(handle)],
     };
     seq::run(ctx, at.thread, steps, Done::Value(0))
 }

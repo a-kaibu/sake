@@ -209,6 +209,7 @@ fn user_insert_menu_item_shape() {
             assert_eq!(kept, if mask == 0x32 { data } else { 0 });
         }
         Ok(Shape::Separator) => assert!(separator),
+        Ok(Shape::Full(_) | Shape::FullSeparator) => panic!("全ての欄の形"),
         Err(_) => assert!(!text && !separator),
     }
 }
@@ -373,7 +374,6 @@ fn user_get_menu_field() {
     let owned = super::family::Family::Owned { owner: super::Hwnd(kani::any()) };
     assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
-
 
 /// GetDC・ReleaseDC で画面の DC を指すのは NULL とデスクトップのウィンドウだけ。任意のハンドル。
 #[kani::proof]

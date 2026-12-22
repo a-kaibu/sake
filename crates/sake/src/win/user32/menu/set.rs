@@ -25,7 +25,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
 use crate::win::user32::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use crate::win::user32::menu::{WindowMenu, init_menu};
+use crate::win::user32::menu::WindowMenu;
 use crate::win::user32::seq::{self, Check, Done, Param, Send, Step, WindowPos};
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -162,14 +162,17 @@ fn framed_off_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
 fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd.0).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
+    let (captioned, menu) = (captioned(window.style), super::init::has_row(ctx.dll(), window));
     // 題名の欄の無いウィンドウは、アイコンも最後のエラーも変えない (Windows 実機 guest/ownedpop.golden の pos.top)。
-    let (captioned, menu) = (captioned(window.style), window.menu.is_some());
-    let mut steps = frame_steps(ctx, hwnd, reframe)?;
+    // WM_NCCALCSIZE の前 (WM_NCCREATE の中) に枠を変えると、題名の欄の枠の用意が初めに最後のエラーを 0 にする
+    // (Windows 実機 guest/vclform.golden の nccreate.setmenu)。
+    let prepares = ctx.dll_mut().windows.get_mut(&hwnd).is_some_and(|window| window.border.prepare()) && captioned;
+    let mut steps = frame_steps(ctx, hwnd, Reframe { cleared: reframe.cleared || prepares, ..reframe })?;
     if captioned {
         steps.push(Step::LoadCaption);
     }
     if menu {
-        steps.push(init_menu(hwnd));
+        steps.push(super::init::init_step(hwnd));
     }
     if captioned {
         steps.push(Step::AskIcons(hwnd));
@@ -236,8 +239,10 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Rep
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
     let handle = Hwnd(hwnd);
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&handle) {
-        window.menu = (menu != 0).then(|| WindowMenu { handle: menu, items: Vec::new() });
+    let placed = (menu != 0).then(|| WindowMenu { handle: menu, items: Vec::new() });
+    let before = ctx.dll_mut().windows.get_mut(&handle).and_then(|window| core::mem::replace(&mut window.menu, placed));
+    if let Some(before) = before {
+        ctx.dll_mut().menus.release(before.handle);
     }
     frame_changed(ctx, handle, MENU_REFRAME, TRUE)
 }

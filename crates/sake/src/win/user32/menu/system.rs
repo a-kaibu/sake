@@ -31,9 +31,10 @@ use crate::win::error::WinError;
 use crate::win::Reply;
 
 /// システムメニューとクラスのアイコンの関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
     api!(User32, "GetSystemMenu", get_system_menu),
     api!(User32, "DeleteMenu", delete_menu),
+    api!(User32, "RemoveMenu", remove_menu),
     api!(User32, "SetClassLongA", set_class_long_a),
     api!(User32, "GetClassLongA", get_class_long_a),
 ];
@@ -88,7 +89,7 @@ const MF_BYPOSITION: u32 = 0x0400;
 #[flux_rs::spec(fn(u16) -> Item)]
 pub(in crate::win::user32) fn system_item(id: u16) -> Item {
     let target = if id == 0 { Target::Separator(0) } else { Target::Command(id) };
-    Item { checked: false, grayed: id == 0, disabled: id == 0, target, text: Vec::new(), picture: PICTURED.contains(&id), data: 0, measured: false }
+    Item { checked: false, grayed: id == 0, disabled: id == 0, target, text: Vec::new(), picture: PICTURED.contains(&id), data: 0, radio: false, measured: false }
 }
 
 /// # 契約
@@ -153,6 +154,44 @@ fn delete_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)
         _ => return Err(unsupported(API, User32Case::OtherMenuFlags)),
     };
     Ok(Reply::Return(if deleted { TRUE } else { FALSE }))
+}
+
+/// RemoveMenu の旗 `flags` と位置 `item` が、`count` 個の項目のうち外すもの。
+///
+/// # 契約
+/// - 拒む: MF_BYPOSITION の他の旗 (番号で探す形は測っていない) @kani(user_removed_menu_index)
+/// - 後: 範囲の内の位置ならその番号、外 (-1 も) なら `None` @kani(user_removed_menu_index) @test(sake::guests formmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗と位置はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, u32, usize) -> Result<Option<usize>, User32Case>)]
+pub(super) fn removed_index(flags: u32, item: u32, count: usize) -> Result<Option<usize>, User32Case> {
+    if flags != MF_BYPOSITION {
+        return Err(User32Case::OtherMenuFlags);
+    }
+    let index = crate::guest::host_len(item);
+    Ok(if index < count { Some(index) } else { None })
+}
+
+/// # 契約
+/// - 拒む: MF_BYPOSITION の他の旗、kome の失敗なら `End`
+/// - 後: 位置の項目を外して TRUE (サブメニューは壊さず、最後のエラーは変えない)。最上段の項目を外したら、そのメニューの行を持つウィンドウの並べた長方形を忘れる (何も送らず、行の高さも次に並べるまで同じ) @test(sake::guests formbar::the_default_host_matches_windows)。範囲の外の位置 (-1 も) は何も変えずに FALSE (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests formmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。メニューは変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
+fn remove_menu(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags): (u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "RemoveMenu";
+    let count = ctx.dll().menus.get(menu).map_or(0, |menu| menu.items.len());
+    let index = removed_index(flags, item, count).map_err(|case| unsupported(API, case))?;
+    match ctx.dll_mut().menus.remove_position(menu, index.unwrap_or(usize::MAX)) {
+        None => ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE),
+        Some(super::Removed::Missing) => Ok(Reply::Return(FALSE)),
+        Some(super::Removed::Item(_)) => {
+            forget_layout(ctx, menu);
+            Ok(Reply::Return(TRUE))
+        }
+    }
 }
 
 /// メニュー `menu` をメニューの行に持つウィンドウの、並べた最上段の項目の長方形を忘れる (次の GetMenuItemRect が WM_UAHINITMENU を送って並べ直す。Windows 実機 guest/killmenu.golden)。

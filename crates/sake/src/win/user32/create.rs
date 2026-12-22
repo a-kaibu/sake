@@ -220,7 +220,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
         ex_style: placement.ex_style,
         instance,
         window: rect,
-        client: rect,
+        client: Rect::default(),
         text: Vec::new(),
         user_data: 0,
         extra: vec![0; crate::guest::host_len(extra)],
@@ -232,7 +232,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
         canvas: super::canvas::Canvas::default(),
         drawn: super::canvas::Drawn::default(),
         size_pending: placement.overlapped,
-        unframed: false,
+        border: super::Border::Raw,
         icons: super::caption::Icons::default(),
         ime_status_open: false,
         deactivations: 0,
@@ -298,7 +298,6 @@ pub(super) fn create_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: H
         CreateStep::MinMax => {
             let rect = contents.first().and_then(|info| super::frame::track(window.window, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
             window.window = rect;
-            window.client = rect;
             send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), next(CreateStep::NcCreate))
         }
         CreateStep::NcCreate => {
