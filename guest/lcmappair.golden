@@ -1,0 +1,10 @@
+lcmappair: start
+pairs.room len=0x00000002 got=0x00000000 error=0x000004d2
+pairs.room len=0x00000102 got=0x00000000 error=0x00000000
+pairs.count len=0x00000002 got=0x00000000 error=0x000004d2
+pairs.count len=0x00000102 got=0x00000000 error=0x00000000
+pairs.exact len=0x00000002 got=0x00000000 error=0x000004d2
+pairs.exact len=0x00000102 got=0x00000000 error=0x00000000
+pairs.short len=0x00000002 got=0x00000000 error=0x0000007a
+pairs.types len=0x00000002 got=0x00000001 error=0x000004d2
+lcmappair: end

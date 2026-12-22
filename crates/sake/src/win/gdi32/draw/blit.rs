@@ -52,7 +52,7 @@ pub(super) struct BlitInput {
     pub(super) area: Area,
     pub(super) source: Target,
     pub(super) shift: (i64, i64),
-    pub(super) pat: Pattern,
+    pub(super) pat: Option<Pattern>,
 }
 
 /// ブリット系の転送の入り口の処理: 面と矩形とパターンを作り、白黒と色の混ざりを拒む。
@@ -78,7 +78,7 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
     }
     let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
     let shift = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
-    let pat = if use_pattern { pattern(api, brush, &target.pixels, &target.dc.attributes)? } else { Pattern::Solid(0) };
+    let pat = if use_pattern { pattern(api, brush, &target.pixels, &target.dc.attributes)? } else { Some(Pattern::Solid(0)) };
     Ok(BlitInput { target, area, source, shift, pat })
 }
 
@@ -96,7 +96,10 @@ pub(in crate::win::gdi32) fn bit_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, widt
     let Some((code, input)) = blit_entry(ctx, API, rop, [dc, x, y, width, height, source_dc, source_x, source_y])? else {
         return Ok(Reply::Return(TRUE));
     };
-    blit(ctx, API, &input.target, input.area, (&input.source.pixels, input.shift), (code, &input.pat))?;
+    // 中空のブラシでパターンを使う ROP は何も描かずに成功する (Windows 実機 guest/hollowfill.golden)。
+    if let Some(pat) = &input.pat {
+        blit(ctx, API, &input.target, input.area, (&input.source.pixels, input.shift), (code, pat))?;
+    }
     Ok(Reply::Return(TRUE))
 }
 
@@ -192,7 +195,7 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     let target = input.target;
     let area = input.area;
     let source = input.source;
-    let pat = input.pat;
+    let pat = input.pat.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     let shift = input.shift;
     // マスク: NULL なら全部背景。白黒の装置のビットマップならその画素、他は FALSE (実機と同じ)。
     let mask_pixels = if mask == 0 {
@@ -471,7 +474,7 @@ pub(in crate::win::gdi32) fn stretch_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, 
     // 転送先の画素ごとに転送元を選ぶ。縮む方向ではモードに従って畳む。
     let (sw, sh) = (i64::from(swidth.cast_signed()), i64::from(sheight.cast_signed()));
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
-    let job = ScaledBlit { target: &input.target, area: input.area, pat: &input.pat, pixels: &pixels, sw, sh, dw, dh, mode, code };
+    let job = ScaledBlit { target: &input.target, area: input.area, pat: input.pat.as_ref().ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?, pixels: &pixels, sw, sh, dw, dh, mode, code };
     paint_scaled(ctx, &job)?;
     Ok(Reply::Return(TRUE))
 }
@@ -503,7 +506,7 @@ pub(super) fn dib_row(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bits: u32, 
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::gdi32) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(in crate::win) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, width, height, xs, ys, swidth, sheight, bits, info, usage, rop): (u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "StretchDIBits";
     if dc == 0 {
         return Ok(Reply::Return(0));
@@ -555,7 +558,7 @@ pub(in crate::win::gdi32) fn stretch_di_bits(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x,
     let (dw, dh) = (i64::from(width.cast_signed()), i64::from(height.cast_signed()));
     let area = Area { left: dx, top: dy, right: dx.checked_add(dw).ok_or(state("矩形"))?, bottom: dy.checked_add(dh).ok_or(state("矩形"))? };
     let brush = selected_brush(ctx, &target.dc)?;
-    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?;
+    let pat = pattern(API, brush, &target.pixels, &target.dc.attributes)?.ok_or(unsupported(API, Gdi32Case::RopWithHollowBrush))?;
     if !uses_source(code) {
         fill(ctx, API, &target, area, brush, code)?;
         return Ok(Reply::Return(success));

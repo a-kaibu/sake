@@ -1,6 +1,6 @@
 //! A の文字の種類と大文字・小文字の写し (`GetStringTypeA`・`LCMapStringA` の写し)。
 //!
-//! Windows 実機 (guest/ctypea.golden・guest/lcmapsize.golden): バイトの列を、地域の ANSI コードページ (日本語は 932、
+//! Windows 実機 (guest/ctypea.golden・guest/lcmapsize.golden・guest/lcmapshort.golden・guest/lcmappair.golden): バイトの列を、地域の ANSI コードページ (日本語は 932、
 //! 英語は 1252、0 は実行の既定) の MultiByteToWideChar と同じに UTF-16 にし、W の表を引く。種類は文字ごとに一つの WORD
 //! (二バイトの文字も一つ)。写しは同じコードページの WideCharToMultiByte と同じにバイトへ戻し、入れ物が足りなければ、
 //! 入る文字まで書いて 0 を返す。
