@@ -29,7 +29,7 @@ const TICK: u64 = 156_250;
 /// 100 ナノ秒の数 `ticks` を、過ぎた割り込みの分だけにしたもの。
 ///
 /// # 契約
-/// - 後: `ticks` を超えない最大の [`TICK`] の倍数 @kani(charged_time)
+/// - 後: `ticks` から [`TICK`] で割った余りを引いた数 (`ticks` を超えず、[`TICK`] より離れない) @kani(charged_time)
 ///
 /// 篩型で絞らない: 時間はどの値でも
 #[flux_rs::spec(fn(u64) -> u64)]

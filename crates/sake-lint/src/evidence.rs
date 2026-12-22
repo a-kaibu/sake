@@ -53,6 +53,7 @@ pub(crate) const GOLDEN_RULE: Rule = Rule {
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("! python -B scripts/ci/timer_resolution.py", "false")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace(" || python -B scripts/ci/timer_resolution.py --after", "")),
         |repo| repo.edit(WINDOWS_SH, |text| text.replace("then run_native_timed", "then run_native")),
+        |repo| repo.edit(WINDOWS_SH, |text| text.replace("        settle_ime \"$name\"\n", "")),
         |repo| repo.edit(GUESTS_SH, |text| text.replace("|waitcycle)", ")")),
         |repo| repo.edit(SAKE_WINDOWS_SH, |text| text.replace("run_on_sake 0 1 \"${alone[@]}\" || failed=1\n", "")),
         |repo| repo.edit(GUESTS_SH, |text| text.replace("export PYTHONUTF8=1\n", "")),
@@ -214,6 +215,9 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !repo.text(GUESTS_SH).contains(&timed) {
         report.add(GUESTS_SH, 1, format!("timeBeginPeriod を呼ぶゲストの一覧が、実際に呼ぶものと違う: {timed}"));
     }
+    if IME_CALLS.iter().any(|call| !repo.text(WINDOWS_SH).contains(call)) {
+        report.add(WINDOWS_SH, 1, "選んだゲストの前に IME の状態の窓を出す設定を切らない (届くはずのない WM_IME_NOTIFY が届き、前のゲストの全てを 45〜100 秒かけて動かし直す)");
+    }
     if !repo.text(GUEST_BIN).contains(GUEST_BIN_WRITES) {
         report.add(GUEST_BIN, 1, format!("{WINDOWS_SH} が実機で動かすゲストを、実機と比べる一覧から作って書き出していない"));
     }
@@ -232,6 +236,12 @@ const TIMER_CALLS: [&str; 3] = [
     "if [[ \"$name\" =~ $timed ]]; then run_native_timed \"$name\"; else",
     "if ! python -B scripts/ci/timer_resolution.py; then",
     "\"target/windows-$name.txt\" || python -B scripts/ci/timer_resolution.py --after; then",
+];
+/// 一覧で gui より後のゲストの前に、IME の状態の窓を出す設定を切る所。
+const IME_CALLS: [&str; 3] = [
+    "after_gui=\" $(sed -n '1,/^name = \"gui\"$/!s/^name = \"\\(.*\\)\"$/\\1/p' guest/guests.toml | tr '\\n' ' ')\"\n",
+    "        python -B scripts/ci/ime_status.py\n        ime=hidden\n",
+    "    for name in \"${listed[@]}\"; do\n        settle_ime \"$name\"\n",
 ];
 /// 並べて動かすものが互いに乱さないための手順: 実機の時刻を測る間は他のものを走らせず、sake の組は自分の写しで動かし、時刻を測るゲストは
 /// 他の組が終わってから動かす。

@@ -4,7 +4,7 @@ use super::api::{answered, created, made, works};
 use super::cases::DwriteCase;
 use super::factory::{begun, string};
 use super::first::Work;
-use super::fonts::{self, FAMILIES, FamilyRow, Look, RENEWED, TYPOGRAPHIC, TYPOGRAPHIC_RENEWED};
+use super::fonts::{self, FamilyRow, JAPANESE, Look, WESTERN};
 use super::held::{dropped, face_at, factory_mut, kind_at, referenced};
 use super::object::{Asked, Face, Home, Kind, Model};
 use super::text::measured;
@@ -24,21 +24,24 @@ pub(super) const E_FAIL: u32 = 0x8000_4005;
 /// 集まり `this` の家族の並び。
 ///
 /// # 契約
-/// - 拒む: 集まりでないポインタか、書体の並びを測っていないコードページの機械なら `End`
-/// - 後: 1252 の機械の、分け方と、更新を確かめた後かで決まる並び @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwfresh::the_default_host_matches_windows) @test(sake::guests dwtypo::the_default_host_matches_windows) @test(sake::guests dwtypofresh::the_default_host_matches_windows)
+/// - 拒む: 集まりでないポインタなら `End`
+/// - 後: 機械の ANSI コードページと、分け方と、更新を確かめた後かで決まる並び @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwfresh::the_default_host_matches_windows) @test(sake::guests dwtypo::the_default_host_matches_windows) @test(sake::guests dwtypofresh::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&[FamilyRow], End>)]
 fn families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'static [FamilyRow], End> {
     let Kind::Collection { model, renewed, .. } = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    match (ctx.core().code_page, model, renewed) {
-        (CodePage::Western, Model::Shapes, false) => Ok(&FAMILIES),
-        (CodePage::Western, Model::Shapes, true) => Ok(&RENEWED),
-        (CodePage::Western, Model::Typographic, false) => Ok(&TYPOGRAPHIC),
-        (CodePage::Western, Model::Typographic, true) => Ok(&TYPOGRAPHIC_RENEWED),
-        (CodePage::Japanese, _, _) => Err(unsupported(api, DwriteCase::JapaneseFonts)),
-    }
+    let machine = match ctx.core().code_page {
+        CodePage::Western => &WESTERN,
+        CodePage::Japanese => &JAPANESE,
+    };
+    Ok(match (model, renewed) {
+        (Model::Shapes, false) => machine.shapes,
+        (Model::Shapes, true) => machine.shapes_renewed,
+        (Model::Typographic, false) => machine.typographic,
+        (Model::Typographic, true) => machine.typographic_renewed,
+    })
 }
 
 /// 工場 `factory` の、求め方 `asked` のシステムの書体の集まりに、参照を一つ足す。
@@ -64,11 +67,27 @@ pub(super) fn system_collection(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str
     Ok(collection)
 }
 
+/// 更新を確かめた呼び出しが残す最後のエラー。変えなければ `None`。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを変えない場合 (CI の Windows Server の二度目から) は `None`
+/// - 後: 工場で初めてなら 0。二度目からは、CI の Windows Server は変えず、808 の Windows 11 は 3 (登録された置き場所の一つが無い) @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests dwcollect_matches_japanese_windows)
+///
+/// 篩型で絞らない: 場合を分けるだけ
+#[flux_rs::spec(fn(bool, CodePage) -> Option<WinError>)]
+const fn left_by_check(first: bool, machine: CodePage) -> Option<WinError> {
+    match (first, machine) {
+        (true, CodePage::Western | CodePage::Japanese) => Some(WinError::SUCCESS),
+        (false, CodePage::Western) => None,
+        (false, CodePage::Japanese) => Some(WinError::PATH_NOT_FOUND),
+    }
+}
+
 /// システムの書体の集まりを `out` へ書く。
 ///
 /// # 契約
-/// - 拒む: 工場でないポインタか、書体の並びを測っていないコードページの機械なら `End`。書けない出力先なら access violation
-/// - 後: [`system_collection`] の集まり。プロセスで初めての形式か集まりか、工場ごとに初めての更新を確かめる呼び出し (`check` が 0 でない) なら最後のエラーが 0。初めて更新を確かめた工場は、それまでの集まりを分け合うのをやめる @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests dwfirstlist::the_default_host_matches_windows) @test(sake::guests dwcollect::the_default_host_matches_windows)
+/// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
+/// - 後: [`system_collection`] の集まり。プロセスで初めての形式か集まりなら最後のエラーが 0、更新を確かめる呼び出し (`check` が 0 でない) なら最後のエラーは [`left_by_check`]。初めて更新を確かめた工場は、それまでの集まりを分け合うのをやめる @test(sake::guests dwfirstchecked::the_default_host_matches_windows) @test(sake::guests dwfirstlist::the_default_host_matches_windows) @test(sake::guests dwcollect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 工場の参照を増やした後で、区画を作るか書く途中で止まる
 ///
@@ -79,10 +98,15 @@ fn gathered(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, out, check)
         return Ok(reply);
     }
     works(ctx, Work::Format)?;
-    let body = factory_mut(ctx, api, this)?;
-    if check != 0 && !core::mem::replace(&mut body.checked, true) {
-        body.collections.clear();
-        ctx.set_last_error(WinError::SUCCESS)?;
+    if check != 0 {
+        let body = factory_mut(ctx, api, this)?;
+        let first = !core::mem::replace(&mut body.checked, true);
+        if first {
+            body.collections.clear();
+        }
+        if let Some(error) = left_by_check(first, ctx.core().code_page) {
+            ctx.set_last_error(error)?;
+        }
     }
     let collection = system_collection(ctx, api, this, asked)?;
     families(ctx, api, collection)?;
@@ -103,7 +127,7 @@ pub(super) const fn model_of(number: u32) -> Model {
 /// IDWriteFactory::GetSystemFontCollection。
 ///
 /// # 契約
-/// - 拒む: 工場でないポインタか、書体の並びを測っていないコードページの機械なら `End`。書けない出力先なら access violation
+/// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
@@ -117,7 +141,7 @@ pub(super) fn get_system_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, o
 /// IDWriteFactory3::GetSystemFontCollection。
 ///
 /// # 契約
-/// - 拒む: 工場でないポインタか、書体の並びを測っていないコードページの機械なら `End`。書けない出力先なら access violation
+/// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
@@ -131,7 +155,7 @@ pub(super) fn get_system_font_collection_3(ctx: &mut Ctx<'_, '_, Dwrite>, (this,
 /// IDWriteFactory6::GetSystemFontCollection。
 ///
 /// # 契約
-/// - 拒む: 工場でないポインタか、書体の並びを測っていないコードページの機械なら `End`。書けない出力先なら access violation
+/// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 頼まれた分け方 ([`model_of`]) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる
@@ -145,7 +169,7 @@ pub(super) fn get_system_font_collection_6(ctx: &mut Ctx<'_, '_, Dwrite>, (this,
 /// IDWriteFactory7::GetSystemFontCollection。
 ///
 /// # 契約
-/// - 拒む: 工場でないポインタか、書体の並びを測っていないコードページの機械なら `End`。書けない出力先なら access violation
+/// - 拒む: 工場でないポインタなら `End`。書けない出力先なら access violation
 /// - 後: 頼まれた分け方 ([`model_of`]) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 区画を作った後で書く途中で止まる

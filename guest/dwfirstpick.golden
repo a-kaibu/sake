@@ -1,0 +1,6 @@
+dwfirstpick: start
+factory=0x00000000
+collection=0x00000000
+different.0 asked=180 different=0
+different.1 asked=760 different=0
+dwfirstpick: done

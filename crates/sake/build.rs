@@ -35,8 +35,8 @@
 //! usp10 の文字の種類の表 (`OUT_DIR/scripts_table.rs`) と、寸法を全て測ったフォントの表 (`OUT_DIR/measured_fonts_table.rs`) も
 //! guest/dxfont.golden と guest/dxfont.ja-golden から作る (build/dxfont.rs)。
 //!
-//! DirectWrite のシステムの書体の集まりの表 (`OUT_DIR/dwfonts_table.rs`) は guest/dwfonts.golden・dwfresh.golden・dwtypo.golden・
-//! dwtypofresh.golden から作る (build/dwfonts.rs)。
+//! DirectWrite のシステムの書体の集まりの表 (`OUT_DIR/dwfonts_table.rs`) は guest/dwfonts・dwfresh・dwtypo・dwtypofresh の
+//! .golden と .ja-golden から作る (build/dwfonts.rs)。
 //!
 //! ハッシュの形: パスの順 (バイト列の順) に、ワークスペースからの相対パス、0、内容の長さ
 //! (u64 の little endian)、内容。
@@ -109,13 +109,17 @@ fn emit(out: &Path, golden: &Path, name: &str, generate: impl Fn(&str) -> Result
     Ok(())
 }
 
-/// DirectWrite の書体の集まりの表を、二つの方式の、更新を確かめる前と後の出力から書き、それらの golden のパスを返す。
-fn dwfonts_table(guest: &Path, out: &Path) -> Result<[PathBuf; 4], Box<dyn Error>> {
-    let goldens = ["dwfonts", "dwfresh", "dwtypo", "dwtypofresh"].map(|name| guest.join(format!("{name}.golden")));
-    let mut texts = [const { String::new() }; 4];
-    for (golden, text) in goldens.iter().zip(&mut texts) {
-        println!("cargo:rerun-if-changed={}", golden.display());
-        *text = fs::read_to_string(golden)?;
+/// DirectWrite の書体の集まりの表を、機械ごとの、二つの方式の、更新を確かめる前と後の出力から書き、それらの golden のパスを返す。
+fn dwfonts_table(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let mut texts = dwfonts::MACHINES.map(|_| [const { String::new() }; 4]);
+    let mut goldens = Vec::new();
+    for (machine, texts) in dwfonts::MACHINES.iter().zip(&mut texts) {
+        for (name, text) in ["dwfonts", "dwfresh", "dwtypo", "dwtypofresh"].iter().zip(texts) {
+            let golden = guest.join(format!("{name}.{}", machine.extension));
+            println!("cargo:rerun-if-changed={}", golden.display());
+            *text = fs::read_to_string(&golden)?;
+            goldens.push(golden);
+        }
     }
     fs::write(out.join("dwfonts_table.rs"), literal::readable(&dwfonts::generate(&texts)?))?;
     Ok(goldens)
@@ -234,8 +238,14 @@ fn spi_table(guest: &Path, out: &Path, parameters: &Path) -> Result<(), Box<dyn 
     Ok(())
 }
 
-/// 地域の番号と名前・別の書き方・OEM の大文字の表を作り、読んだ goldens を返す。
-fn locale_id_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Error>> {
+/// 地域の名前・並べ方の違う地域・既定の地域・番号・別の書き方・OEM の大文字の表を作り、読んだ goldens を返す。
+fn locale_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 6], Box<dyn Error>> {
+    let localesex = guest.join("localesex.golden");
+    emit(out, &localesex, "locale_names_table.rs", localenames::generate)?;
+    let localealt = guest.join("localealt.golden");
+    emit(out, &localealt, "locale_alternates_table.rs", localenames::alternates)?;
+    let localedef = guest.join("localedef.golden");
+    emit(out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let numbered = guest.join("localetab.golden");
     emit(out, &numbered, "locale_ids_table.rs", localeids::generate)?;
     let ids = guest.join("localeids.golden");
@@ -243,7 +253,7 @@ fn locale_id_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Er
     let numbers = fs::read_to_string(&numbered)?;
     let forms = guest.join("localeform.golden");
     emit(out, &forms, "locale_alias_table.rs", |golden| localeids::aliases(golden, &numbers))?;
-    Ok([numbered, ids, forms])
+    Ok([localesex, localealt, localedef, numbered, ids, forms])
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -299,12 +309,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &gdiplist, "families_table.rs", |golden| families::generate(golden, &families::WESTERN))?;
     let menu_files = menu_tables(&guest, &out, &measured)?;
     let dwfonts = dwfonts_table(&guest, &out)?;
-    let localesex = guest.join("localesex.golden");
-    emit(&out, &localesex, "locale_names_table.rs", localenames::generate)?;
-    let localealt = guest.join("localealt.golden");
-    emit(&out, &localealt, "locale_alternates_table.rs", localenames::alternates)?;
-    let localedef = guest.join("localedef.golden");
-    emit(&out, &localedef, "locale_defaults_table.rs", localenames::defaults)?;
     let mixer_golden = guest.join("mixer.golden");
     emit(&out, &mixer_golden, "mixer_table.rs", mixer::generate)?;
     let dxsound = guest.join("dxsound.golden");
@@ -316,8 +320,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &d3d9state, "d3d9_state.rs", d3d9::states)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localealt, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
-    files.extend(locale_id_tables(&guest, &out)?);
+    let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
+    files.extend(locale_tables(&guest, &out)?);
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dwfonts);
