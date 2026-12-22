@@ -71,13 +71,3 @@ UrlApplySchemeA@16
 UrlApplySchemeW@16
 UrlGetPartA@20
 UrlGetPartW@20
-PathAppendA@8
-PathAppendW@8
-PathCanonicalizeA@8
-PathCanonicalizeW@8
-PathCombineA@12
-PathCombineW@12
-PathFileExistsA@4
-PathFileExistsW@4
-PathIsDirectoryA@4
-PathIsDirectoryW@4
