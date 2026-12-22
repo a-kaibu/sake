@@ -14,10 +14,22 @@ use crate::win::modules::{Module, breadth_first};
 /// 篩型で絞らない: 番号は並びの中の位置で、外のものは辿らない
 #[flux_rs::spec(fn(&[(bool, Vec<usize>)]) -> Vec<usize>)]
 fn unreached(edges: &[(bool, Vec<usize>)]) -> Vec<usize> {
-    let roots: Vec<usize> = edges.iter().enumerate().filter(|(_, (root, _))| *root).map(|(index, _)| index).collect();
-    let targets: Vec<Vec<usize>> = edges.iter().map(|(_, targets)| targets.clone()).collect();
+    let mut roots = Vec::new();
+    let mut targets = Vec::new();
+    for (index, (root, next)) in edges.iter().enumerate() {
+        if *root {
+            roots.push(index);
+        }
+        targets.push(next.clone());
+    }
     let reached = breadth_first(&roots, &targets);
-    (0..edges.len()).filter(|index| !reached.contains(index)).collect()
+    let mut out = Vec::new();
+    for index in 0..edges.len() {
+        if !reached.contains(&index) {
+            out.push(index);
+        }
+    }
+    out
 }
 
 /// `first` を放したときに終わりの知らせを送る順。`edges` は [`unreached`] と同じ。
@@ -35,14 +47,36 @@ fn detach_order(edges: &[(bool, Vec<usize>)], first: usize) -> Option<Vec<usize>
     let mut order: Vec<usize> = Vec::new();
     let mut open = vec![first];
     while let Some(at) = open.pop() {
-        let held = edges.iter().enumerate().any(|(index, (_, targets))| targets.contains(&at) && !order.contains(&index));
-        if held || order.contains(&at) || edges.get(at).is_none_or(|(root, _)| *root) {
+        let Some((root, targets)) = edges.get(at) else { continue };
+        if *root || order.contains(&at) || held(edges, &order, at) {
             continue;
         }
         order.push(at);
-        open.extend(edges.get(at).into_iter().flat_map(|(_, targets)| targets.iter().rev()).copied());
+        let mut left = targets.len();
+        while left > 0 {
+            left = left.saturating_sub(1);
+            if let Some(target) = targets.get(left) {
+                open.push(*target);
+            }
+        }
     }
     (order.len() == unreached(edges).len()).then_some(order)
+}
+
+/// `at` を import する DLL のうち、まだ `order` に入っていないものがあるか。
+///
+/// # 契約
+/// - 後: 番号が `order` に無く、`edges` で `at` へ続くものがあれば真 @test(modules_leave_depth_first_after_their_importers)
+///
+/// 篩型で絞らない: 番号は並びの中の位置で、外のものは無い
+#[flux_rs::spec(fn(&[(bool, Vec<usize>)], &[usize], usize) -> bool)]
+fn held(edges: &[(bool, Vec<usize>)], order: &[usize], at: usize) -> bool {
+    for (index, (_, targets)) in edges.iter().enumerate() {
+        if targets.contains(&at) && !order.contains(&index) {
+            return true;
+        }
+    }
+    false
 }
 
 /// 読み込んだ DLL の [`unreached`] と [`detach_order`] の見る形。
@@ -51,8 +85,17 @@ fn detach_order(edges: &[(bool, Vec<usize>)], first: usize) -> Option<Vec<usize>
 /// - 後: 並びの順に、根か (起動のときからあるか、読み込んだ数が 0 でない) と、import する読み込んだ DLL の番号
 #[flux_rs::spec(fn(&[Module]) -> Vec<(bool, Vec<usize>)>)]
 fn edges(modules: &[Module]) -> Vec<(bool, Vec<usize>)> {
-    let index = |name: &String| modules.iter().position(|other| other.name == *name);
-    modules.iter().map(|loaded| (loaded.pinned || loaded.loads != 0, loaded.needs.iter().filter_map(index).collect())).collect()
+    let mut out = Vec::new();
+    for loaded in modules {
+        let mut targets = Vec::new();
+        for name in &loaded.needs {
+            if let Some(index) = modules.iter().position(|other| other.name == *name) {
+                targets.push(index);
+            }
+        }
+        out.push((loaded.pinned || loaded.loads != 0, targets));
+    }
+    out
 }
 
 /// 終わりの知らせを送って外す DLL の名前 (送る順)。作れるのは [`leaving`] だけなので、順は必ず [`detach_order`]。
@@ -75,7 +118,10 @@ impl Leaving {
     /// - 後: `told` にある名前は元の順のまま一つ目、他は二つ目 @test(sake::guests loadplug::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self, &[String]) -> (Self, Vec<String>))]
     pub(super) fn told(self, told: &[String]) -> (Self, Vec<String>) {
-        let (seen, unseen) = self.0.into_iter().partition(|name| told.contains(name));
+        let (mut seen, mut unseen) = (Vec::new(), Vec::new());
+        for name in self.0 {
+            if told.contains(&name) { seen.push(name) } else { unseen.push(name) }
+        }
         (Self(seen), unseen)
     }
 }
@@ -94,7 +140,13 @@ pub(super) fn leaving(modules: &[Module], api: &'static str, first: usize) -> Re
         return Ok(Leaving(Vec::new()));
     }
     let order = detach_order(&edges, first).ok_or(unsupported(api, Kernel32Case::ImportCycle))?;
-    Ok(Leaving(order.into_iter().filter_map(|index| modules.get(index)).map(|loaded| loaded.name.clone()).collect()))
+    let mut names = Vec::new();
+    for index in order {
+        if let Some(loaded) = modules.get(index) {
+            names.push(loaded.name.clone());
+        }
+    }
+    Ok(Leaving(names))
 }
 
 #[cfg(test)]

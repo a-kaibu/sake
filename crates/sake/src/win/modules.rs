@@ -268,46 +268,65 @@ impl Windows {
     /// - 変える: self
     /// - 失敗: 変えうる self — 番号をつける途中で止まる
     pub(super) fn number_placed<'a>(&mut self, roots: impl Iterator<Item = &'a str>) -> Result<(), End> {
-        let mut last = self.core.modules.iter().map(|loaded| loaded.placed).max().unwrap_or(0);
-        let mut open = last;
+        let mut open = self.last_placed();
         for root in roots {
-            if let Some(at) = self.core.modules.iter().position(|loaded| loaded.name == root) {
-                last = self.number_after(at, last)?;
-            }
+            self.number_next(self.core.modules.iter().position(|loaded| loaded.name == root))?;
         }
-        while open < last {
+        while open < self.last_placed() {
             open = open.saturating_add(1);
-            let Some(at) = self.core.modules.iter().position(|loaded| loaded.placed == open) else { continue };
-            let mut import = 0_usize;
-            while let Some(name) = self.core.modules.get(at).and_then(|loaded| loaded.needs.get(import)) {
-                if let Some(needed) = self.core.modules.iter().position(|loaded| loaded.name == *name) {
-                    last = self.number_after(needed, last)?;
-                }
-                import = import.saturating_add(1);
-            }
+            self.number_needs(open)?;
         }
         Ok(())
     }
 
-    /// 並びの `at` 番目の DLL に番号が無ければ、`last` の次の番号をつける。
+    /// 最後につけた、置いた順の番号。
+    ///
+    /// # 契約
+    /// - 後: 並びの DLL の番号の最大 (無ければ 0)
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    fn last_placed(&self) -> u32 {
+        self.core.modules.iter().map(|loaded| loaded.placed).max().unwrap_or(0)
+    }
+
+    /// 番号 `placed` の DLL の import するゲストの DLL に、import の順に番号をつける。
     ///
     /// # 契約
     /// - 拒む: 番号があふれれば内部の不変条件の違反
-    /// - 後: 最後につけた番号を返す (つけなければ `last` のまま)
+    /// - 後: 番号 `placed` の DLL の import する DLL の全てに番号がある @test(sake::guests loadplug::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 番号をつける途中で止まる
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (無い番号は何もしない)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), End>)]
+    fn number_needs(&mut self, placed: u32) -> Result<(), End> {
+        let Some(at) = self.core.modules.iter().position(|loaded| loaded.placed == placed) else { return Ok(()) };
+        let count = self.core.modules.get(at).map_or(0, |loaded| loaded.needs.len());
+        for import in 0..count {
+            let name = self.core.modules.get(at).and_then(|loaded| loaded.needs.get(import));
+            let needed = name.and_then(|name| self.core.modules.iter().position(|loaded| loaded.name == *name));
+            self.number_next(needed)?;
+        }
+        Ok(())
+    }
+
+    /// 並びの `at` 番目の DLL に番号が無ければ、最後の番号の次をつける。
+    ///
+    /// # 契約
+    /// - 拒む: 番号があふれれば内部の不変条件の違反
+    /// - 後: `at` の DLL に番号がある (`None` か並びの外なら何もしない)
     /// - 変える: self
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 並びの外の番号は何もしない
-    #[flux_rs::spec(fn(&mut Self, usize, u32) -> Result<u32, End>)]
-    fn number_after(&mut self, at: usize, last: u32) -> Result<u32, End> {
-        match self.core.modules.get_mut(at) {
-            Some(module) if module.placed == 0 => {
-                let next = last.checked_add(1).ok_or(state("DLL を置いた順の番号があふれた"))?;
-                module.placed = next;
-                Ok(next)
-            }
-            _ => Ok(last),
+    #[flux_rs::spec(fn(&mut Self, Option<usize>) -> Result<(), End>)]
+    fn number_next(&mut self, at: Option<usize>) -> Result<(), End> {
+        let next = self.last_placed().checked_add(1).ok_or(state("DLL を置いた順の番号があふれた"))?;
+        if let Some(module) = at.and_then(|at| self.core.modules.get_mut(at)).filter(|module| module.placed == 0) {
+            module.placed = next;
         }
+        Ok(())
     }
 
     /// 実行中に読んだゲストの DLL `found` と、`root` が import する読み込んでいないゲストの DLL を、依存の先から置く。`altered` なら実行ファイルと同じ所の DLL は使わない。
@@ -540,7 +559,11 @@ pub(super) fn breadth_first(roots: &[usize], edges: &[Vec<usize>]) -> Vec<usize>
     while let Some(at) = open.pop_front() {
         if !order.contains(&at) {
             order.push(at);
-            open.extend(edges.get(at).into_iter().flatten().copied());
+            if let Some(targets) = edges.get(at) {
+                for target in targets {
+                    open.push_back(*target);
+                }
+            }
         }
     }
     order

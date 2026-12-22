@@ -88,7 +88,13 @@ impl Kernel32 {
     /// - 後: 放さない表の DLL の名前 (名前の順)
     #[flux_rs::spec(fn(&Self) -> Vec<String>)]
     pub(in crate::win) fn imported_tables(&self) -> Vec<String> {
-        self.table_modules.iter().filter(|(_, module)| module.imported).map(|(stem, _)| stem.clone()).collect()
+        let mut out = Vec::new();
+        for (stem, module) in &self.table_modules {
+            if module.imported {
+                out.push(stem.clone());
+            }
+        }
+        out
     }
 
     /// 実行中の読み込みで新しく import に書かれたものとなった (`before` に無い) 表の DLL を、放せる数に変える ([`KEPT`] の DLL は放さない)。

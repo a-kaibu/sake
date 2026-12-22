@@ -363,20 +363,20 @@ pub(super) fn text_line(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, un
     crate::win::gdi32::text::strike_draw::font_line(gdi, api, font, units)
 }
 
-/// DC `dc` の (0, 0) からの (幅, 高さ) `size` の各画素を `pixel` の色にする。
+/// DC `dc` の (0, 0) から、行ごとの色 `rows` の絵を置く。
 ///
 /// # 契約
 /// - 拒む: 描けない面なら `End`
-/// - 後: DC の描ける範囲の画素が `pixel(x, y)` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 後: DC の描ける範囲の (x, y) の画素が `rows` の y 行目の x 番目の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを塗った後で止まる
 ///
 /// 篩型で絞らない: 大きさはどの値でも (面の外は切る)
-#[flux_rs::spec(fn<F>(&mut Ctx<User>, &str, Hgdi, (i32, i32), F) -> Result<(), End>)]
-pub(super) fn plot<F: Fn(i32, i32) -> crate::win::gdi32::surface::Rgb>(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, size: (i32, i32), pixel: F) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hgdi, &[Vec<crate::win::gdi32::surface::Rgb>]) -> Result<(), End>)]
+pub(super) fn plot(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, rows: &[Vec<crate::win::gdi32::surface::Rgb>]) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::gdi32::control::plot(&mut Ctx::new(win, env, at), api, dc, size, pixel)
+    crate::win::gdi32::control::plot(&mut Ctx::new(win, env, at), api, dc, rows)
 }
 
 /// DC `dc` の `place` を左上に、行 `line` を色 `ink` で描く (背景は塗らない)。

@@ -66,27 +66,43 @@ impl Gdi {
     }
 }
 
-/// DC `dc` の論理の (0, 0) からの (`width`, `height`) の各画素を `pixel(x, y)` の色にする。
+/// DC `dc` の論理の (0, 0) から、行ごとの色 `rows` の絵を置く。
 ///
 /// # 契約
-/// - 拒む: 描けない面、32 ビットに収まらない位置、表せない色なら `End`
-/// - 後: 面と切り抜きの中の (x, y) の画素が `pixel(x, y)`、他は前のまま @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 拒む: 描けない面、32 ビットに収まらない大きさ、表せない色なら `End`
+/// - 後: 面と切り抜きの中の (x, y) の画素が `rows` の y 行目の x 番目の色、絵の外は前のまま @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを塗った後で止まる
 ///
 /// 篩型で絞らない: 大きさはどの値でも (面の外は切る)
-#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, &str, Hgdi, (i32, i32), F) -> Result<(), End>)]
-pub(crate) fn plot<F: Fn(i32, i32) -> Rgb>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, (width, height): (i32, i32), pixel: F) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, &[Vec<Rgb>]) -> Result<(), End>)]
+pub(crate) fn plot(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, rows: &[Vec<Rgb>]) -> Result<(), End> {
     let target = draw_target(ctx, api, dc.0)?;
     let (left, top) = target.dc.device(0, 0);
-    let (depth, palette) = (target.pixels.layout().depth(), target.pixels.palette().to_vec());
-    for part in target.clip.intersect(Area::at(left, top, i64::from(width), i64::from(height))).areas() {
-        paint(ctx, &target.pixels, *part, |px, py, _| {
-            let local = |at: u32, origin: i64| i32::try_from(i64::from(at).wrapping_sub(origin)).map_err(|_| unsupported(api, Gdi32Case::TooWide));
-            to_raw(pixel(local(px, left)?, local(py, top)?), depth, &palette).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
+    let depth = target.pixels.layout().depth();
+    let palette = target.pixels.palette().to_vec();
+    let length = |count: usize| i64::try_from(count).map_err(|_| unsupported(api, Gdi32Case::TooWide));
+    let (width, height) = (length(rows.first().map_or(0, Vec::len))?, length(rows.len())?);
+    for part in target.clip.intersect(Area::at(left, top, width, height)).areas() {
+        paint(ctx, &target.pixels, *part, |px, py, old| {
+            let Some(color) = color_at(rows, i64::from(px).wrapping_sub(left), i64::from(py).wrapping_sub(top)) else { return Ok(old) };
+            to_raw(color, depth, &palette).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
         })?;
     }
     Ok(())
+}
+
+/// 行ごとの色 `rows` の (`x`, `y`) の色。
+///
+/// # 契約
+/// - 拒む: 絵の外なら `None`
+/// - 後: y 行目の x 番目の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (外は `None`)
+#[flux_rs::spec(fn(&[Vec<Rgb>], i64, i64) -> Option<Rgb>)]
+fn color_at(rows: &[Vec<Rgb>], x: i64, y: i64) -> Option<Rgb> {
+    let row = rows.get(usize::try_from(y).ok()?)?;
+    row.get(usize::try_from(x).ok()?).copied()
 }
 
 #[cfg(test)]

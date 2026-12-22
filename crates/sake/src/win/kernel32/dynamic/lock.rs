@@ -47,33 +47,44 @@ impl Windows {
     /// - 失敗: 変えうる env, self — 合図を作った後で止まる
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, LoaderResume) -> Result<Option<Reply>, End>)]
     pub(in crate::win) fn loader_enter(&mut self, env: &mut Env<'_>, thread: ThreadId, resume: LoaderResume) -> Result<Option<Reply>, End> {
-        let process = self.core.process;
-        let lock = &mut self.kernel32.loader.lock;
-        let (depth, mine) = lock.owner.map_or((0, false), |owner| (owner.depth, owner.thread == thread));
+        let held = self.kernel32.loader.lock.owner;
+        let (depth, mine) = held.map_or((0, false), |owner| (owner.depth, owner.thread == thread));
         if depth == 0 || mine {
             let depth = entered(depth, mine).ok_or(state("ローダの錠の深さがあふれた"))?;
-            lock.owner = Some(Owner { thread, depth });
+            self.kernel32.loader.lock.owner = Some(Owner { thread, depth });
             return Ok(None);
         }
-        let waiting = lock.waiting.checked_add(1).ok_or(state("ローダの錠を待つスレッドの数があふれた"))?;
-        let wake = if let Some(wake) = lock.wake {
-            wake
-        } else {
-            let wake = or_limit(env.kernel.create_object(process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
-            lock.wake = Some(wake);
-            wake
-        };
+        let waiting = self.kernel32.loader.lock.waiting.checked_add(1).ok_or(state("ローダの錠を待つスレッドの数があふれた"))?;
+        let wake = self.loader_wake(env)?;
         // 残った合図 (起こしたスレッドが待たずに終わった) は受け取ってから待ち直す。
         for _ in 0..2 {
             match or_limit(env.kernel.wait(thread, &[wake], WaitMode::Any, Deadline::Never, Interruptible::No))?.map_err(End::Limit)? {
                 WaitStart::Blocked => {
-                    lock.waiting = waiting;
+                    self.kernel32.loader.lock.waiting = waiting;
                     return Ok(Some(Reply::Block(Pending::Loader { resume })));
                 }
                 WaitStart::Done(_) => {}
             }
         }
         Err(state("ローダの錠の合図が二つ残っていた"))
+    }
+
+    /// 錠が空いたことを待つスレッドへ知らせる合図。無ければ作って覚える。
+    ///
+    /// # 契約
+    /// - 拒む: 合図を作れなければ `Limit`、kome の失敗は `End`
+    /// - 後: 覚えている合図。次からは同じものを返す @test(sake::guests loaderlock::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self, &mut Env) -> Result<ObjectId, End>)]
+    fn loader_wake(&mut self, env: &mut Env<'_>) -> Result<ObjectId, End> {
+        let known = self.kernel32.loader.lock.wake;
+        if let Some(wake) = known {
+            return Ok(wake);
+        }
+        let wake = or_limit(env.kernel.create_object(self.core.process, SignalSpec::new(SignalMode::Consume, 1)))?.map_err(End::Limit)?;
+        self.kernel32.loader.lock.wake = Some(wake);
+        Ok(wake)
     }
 
     /// スレッド `thread` がローダの錠から一つ出る。空けば、待つスレッドの一つを起こす。

@@ -76,6 +76,7 @@
 //!   止まらないが、解く条件が膨らむ (module を section に分ける、sake-wasm の batch.rs。この関数一つで crate の検査の
 //!   半分)。読む位置を持つ型 (`Reader`) のメソッドにする。
 
+mod chains;
 mod guards;
 
 use crate::{Repo, Report, Rule};
@@ -285,6 +286,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         }
         guards::check(path, text, report);
         let lines: Vec<&str> = text.lines().collect();
+        chains::check(path, &lines, report);
         for at in filtered_flat_maps(&lines) {
             report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
         }
@@ -546,6 +548,12 @@ fn collected_default(repo: &mut Repo) {
 pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     advancing,
     borrowed_loop,
+    chains::coloured,
+    chains::deep,
+    chains::flattened,
+    chains::joined,
+    chains::numbered,
+    chains::selected,
     closure_tuple_filter,
     collected_default,
     dyn_fn_argument,

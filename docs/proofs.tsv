@@ -90,7 +90,7 @@ gdi_six_pairs	13	全ての標本と、番号の同じ標本の組、任意の隣
 gdi_six_raised	1	全ての二つの標本の組
 gdi_six_span	1	全ての 64 ビットの範囲の端と全ての標本
 gdi_six_windows	7	全ての三つの画素の標本
-gdi_strike_bit_place	1	全ての幅と、その中の全ての位置
+gdi_strike_bit_place	4	全ての幅と、その中の全ての位置
 gdi_system_bold	1	全ての 32 ビットの太さ
 gdi_system_chars	5	任意の usFirstCharIndex と usLastCharIndex。最初が 0 で最後が 0xFF 以上のときだけ 0・0xFF・1・2 で、他は断ること
 gdi_system_hinted	1	全ての符号位置・面の種類・大きさ

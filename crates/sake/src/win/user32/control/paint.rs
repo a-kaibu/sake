@@ -149,7 +149,15 @@ pub(in crate::win::user32) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: 
     let look = Look { shape, width: width.cast_signed(), height: height.cast_signed(), text: extent, digit, pressed, focus };
     look.measured().map_err(|case| unsupported(API, case))?;
     let palette = |color: Color| Rgb::from_colorref(system_color(color.index())).unwrap_or(Rgb { red: 0, green: 0, blue: 0 });
-    super::super::needs::plot(ctx, API, dc, (look.width, look.height), |x, y| palette(look.pixel(x, y)))?;
+    let mut rows = Vec::new();
+    for y in 0..look.height {
+        let mut row = Vec::new();
+        for x in 0..look.width {
+            row.push(palette(look.pixel(x, y)));
+        }
+        rows.push(row);
+    }
+    super::super::needs::plot(ctx, API, dc, &rows)?;
     if let Some(line) = line {
         super::super::needs::put_line(ctx, API, dc, look.text_at(), &line, palette(Color::Text))?;
     }

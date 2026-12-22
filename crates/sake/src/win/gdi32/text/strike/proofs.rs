@@ -2,7 +2,7 @@
 
 /// 任意の幅と、その中の位置で、点の場所がビットの列の y × 幅 + x 番目 (バイトの上位のビットから) であること。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(4)]
 fn gdi_strike_bit_place() {
     let (width, x, y): (u8, u8, u8) = (kani::any(), kani::any(), kani::any());
     kani::assume(x < width);
