@@ -28,7 +28,8 @@ static void *take(const char *name, DWORD flags) {
     t(MAIN, name); f(MAIN, "hr", (DWORD)hr); f(MAIN, "sample", sample == NULL ? 0 : sample == (void *)0x55555555 ? 2 : 1); end(MAIN);
     return hr == S_OK ? sample : NULL;
 }
-static void facts(void *sample) {
+/* 一度も時刻を持たない標本の時刻の欄は、実機では塊の前の中身なので `timed` が FALSE なら書かない。 */
+static void facts_of(void *sample, BOOL timed) {
     TIME from = 0x55, to = 0x55;
     void *type = (void *)0x55555555;
     BYTE *data = NULL;
@@ -43,9 +44,13 @@ static void facts(void *sample) {
     if (type != NULL && hr == S_OK) { CoTaskMemFree(type); }
     memset(props, 0x55, sizeof props);
     f(MAIN, "props", (DWORD)CALL3(sample, 19, sizeof props, props));
-    for (i = 0; i < 12; i++) { t(MAIN, ","); x(MAIN, i == 9 || i == 10 ? props[i] != 0 : props[i]); }
+    for (i = 0; i < 12; i++) {
+        t(MAIN, ",");
+        if (timed || i < 4 || i > 7) { x(MAIN, i == 9 || i == 10 ? props[i] != 0 : props[i]); }
+    }
     end(MAIN);
 }
+static void facts(void *sample) { facts_of(sample, TRUE); }
 /* 塊の大きさを `size`、中に書く大きさを `inside` にして SetProperties を呼ぶ。他の欄は決まった値。 */
 static void change(void *sample, const char *name, DWORD size, DWORD inside, DWORD flags, LONG actual, BYTE *data, LONG room) {
     DWORD props[13];
@@ -102,7 +107,7 @@ static void samples(void) {
     res("Commit", CALL1(allocator, 5));
     ask(3, 200, 1, 0);
     a = take("first", 0);
-    facts(a);
+    facts_of(a, FALSE);
     b = take("second", 0);
     take("none left", 4);
     CALL2(a, 3, &data); CALL2(b, 3, &again);
@@ -139,7 +144,7 @@ static void samples(void) {
     change(a, "back", 48, 48, 0, 50, data, 100);
     memset(props, 0x55, sizeof props);
     res("GetProperties 8", CALL3(a, 19, 8, props));
-    facts(b);
+    facts_of(b, FALSE);
     res("AddRef", (HRESULT)ADDREF(a)); res("Release", (HRESULT)RELEASE(a));
     waited("waited for release", let_go, a);
     a = take("again", 0);
@@ -151,7 +156,7 @@ static void samples(void) {
     res("Release", (HRESULT)RELEASE(a)); res("Release", (HRESULT)RELEASE(b));
     ask(1, 40, 1, 0);
     res("Commit", CALL1(allocator, 5));
-    a = take("after", 0); facts(a);
+    a = take("after", 0); facts_of(a, FALSE);
     decommit(NULL);
     res("allocator Release", (HRESULT)RELEASE(allocator));
     res("sample Release", (HRESULT)RELEASE(a));
@@ -164,6 +169,30 @@ static DWORD advise(const char *name, int slot, TIME base, TIME stream, HANDLE h
     HRESULT hr = ((ADVISE)SLOT(timer, slot))(timer, base, stream, handle, &cookie);
     t(MAIN, name); f(MAIN, "hr", (DWORD)hr); f(MAIN, "cookie", cookie != 0); end(MAIN);
     return cookie;
+}
+/* 無いファイルの RenderFile: 無いディレクトリ、名前に使えない文字、長すぎる名前。BGI.exe は ANSI の文字列をワイド文字の名前として渡す。 */
+static void missing(const char *what, const WCH *name) {
+    HRESULT hr;
+    SetLastError(77);
+    hr = ((HRESULT(WINAPI *)(void *, const WCH *, const WCH *))SLOT(graph, 13))(graph, name, NULL);
+    t(MAIN, what); f(MAIN, "hr", (DWORD)hr); f(MAIN, "error", GetLastError()); end(MAIN);
+}
+static void names(void) {
+    static WCH longest[401];
+    int i;
+    missing("RenderFile file", L"SakeNone");
+    missing("RenderFile empty", L"");
+    missing("RenderFile directory", L"SakeNone\\SakeNone.mpg");
+    missing("RenderFile deep", L"SakeNone\\SakeNone\\SakeNone");
+    missing("RenderFile star", L"SakeNone*");
+    missing("RenderFile bar", L"SakeNone|");
+    missing("RenderFile kanji", L"\x4344\x6f4d\x6976\x5265");
+    for (i = 0; i < 250; i++) { longest[i] = 'n'; }
+    missing("RenderFile 250", longest);
+    for (i = 0; i < 300; i++) { longest[i] = 'n'; }
+    missing("RenderFile 300", longest);
+    for (i = 0; i < 400; i++) { longest[i] = 0x6f4d; }
+    missing("RenderFile 400", longest);
 }
 static void clocks(void) {
     void *filter = NULL;
@@ -193,6 +222,7 @@ static void clocks(void) {
     res(" Unadvise", CALL2(timer, 6, cookie));
     advise("period zero", 5, now, 0, semaphore); advise("period before", 5, -1, 200000, semaphore);
     RELEASE(timer); RELEASE(filter);
+    names();
     res("graph released", (HRESULT)RELEASE(graph));
 }
 
