@@ -2578,3 +2578,8 @@ golden = true
 name = "dlgfocus"
 about = "作っている途中の隠れたダイアログの中でフォーカスをダイアログ自身とコンボボックスへ移すときのメッセージの順を問うゲスト (`guest/dlgfocus.c`、体験版 2061)。"
 golden = true
+
+[[guest]]
+name = "dlgstart"
+about = "孫のウィンドウがフォーカスを持ったまま見えるモーダルのダイアログの、メッセージの順と絵・進み具合・文字の替えを問うゲスト (`guest/dlgstart.c`、体験版 2061)。"
+golden = true
