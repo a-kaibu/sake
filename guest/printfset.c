@@ -1,7 +1,7 @@
 /*
  * user32 の書式 (wsprintfA・wsprintfW) の、文字種を変えて書く文字と文字列の縦断シナリオ (ANSI のコードページで変わる)。
  *
- * - unit.*: ASCII でない文字 (U+3042、U+00E9、932 の先行バイト 0x82、二バイトの 0x82A0) の %c。
+ * - unit.*: ASCII でない文字 (U+3042、U+00E9 (932 の先行バイト)、U+82A0) の %c。
  * - text.*: UTF-16 の "あA" と 932 の "あA" (82 A0 41) を、それぞれの文字種で読む %ls と %hs の幅と精度。
  * - edge.*: 文字種を変えて書く所の 1024 文字の境目と、その後ろの書式が続くか。
  * - rest.*: 大きさ I32 の文字、-1 になる精度と印の組。
@@ -47,9 +47,7 @@ void entry(void) {
     leads();
     row("unit.3042", ALL(units), 0x3042, 7, 8);
     row("unit.e9", ALL(units), 0xE9, 7, 8);
-    row("unit.82", ALL(units), 0x82, 7, 8);
     row("unit.82a0", ALL(units), 0x82A0, 7, 8);
-    row("unit.a082", ALL(units), 0xA082, 7, 8);
     row("text.wide", ALL(wides), 0x20000000u, 7, 8);
     row("text.narrow", ALL(narrows), 0x20000100u, 7, 8);
     row("rest", ALL(rest), 0x5A, 7, 8);

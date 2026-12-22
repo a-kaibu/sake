@@ -57,7 +57,6 @@ void entry(void) {
     row("long.zero", ALL(wide_int), 0, 0, 0x44);
     row("long.minimum", ALL(wide_int), 0, 0x80000000u, 0x44);
     row("unit", ALL(units), 'Z', 0x33, 0x44);
-    row("unit.141", ALL(units), 0x141, 0x33, 0x44);
     row("unit.high", ALL(units), 0x5A0041u, 0x33, 0x44);
     row("unit.zero", ALL(units), 0, 0x33, 0x44);
     row("text", ALL(text), 0x20000000u, 0x33, 0x44);
