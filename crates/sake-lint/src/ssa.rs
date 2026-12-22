@@ -5,7 +5,21 @@
 //! - その試験の答えの照合は `unsat` (同値) を求める。
 //! - CI のジョブ test は試験の前に、週次の変異試験も、固定した版の z3 を入れる (scripts/ci/z3.sh)。
 
-use crate::{Repo, Report};
+use crate::{Kind, Repo, Report, Rule};
+
+/// 規則 ssa-validated。
+pub(crate) const RULE: Rule = Rule {
+    id: "ssa-validated", kind: Kind::Ledger,
+    about: "Guest SSA のブロックを変換する関数は、どれも翻訳の検証の試験 (tests/ssa/smt.rs) が z3 で前後の同値 (unsat) を確かめ、全ての試験を走らせる CI のジョブは z3 を入れる",
+    check: ssa_validated,
+    breaks: &[
+        |repo| repo.append("crates/sake-ssa/src/simplify.rs", "/// 二度の簡約。\npub fn twice(block: &Block) -> Block { simplify(&simplify(block)) }"),
+        |repo| repo.edit(SMT_TESTS, |text| text.replace("fn simplify_is_equivalent_", "fn simplify_runs_")),
+        |repo| repo.edit(SMT_TESTS, |text| text.replace("assert_eq!(answer, \"unsat\"", "assert_ne!(answer, \"unknown\"")),
+        |repo| repo.edit(crate::rules::CI, |text| text.replace("scripts/ci/nextest.sh && scripts/ci/z3.sh", "scripts/ci/nextest.sh")),
+        |repo| repo.edit(crate::weekly::WEEKLY, |text| text.replace("          scripts/ci/z3.sh\n", "")),
+    ],
+};
 
 /// Guest SSA の crate のコード。
 pub(crate) const SSA_SRC: &str = "crates/sake-ssa/src/";
