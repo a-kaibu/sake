@@ -68,9 +68,14 @@ static void *factory, *dxgi, *adapter;
 static HWND window;
 static DWORD listening;
 
+/* カーソルがたまたまウィンドウの上にあると届くメッセージ (WM_SETCURSOR・WM_NCHITTEST・ウィンドウの中と外のマウス)。 */
+static BOOL of_mouse(UINT msg) {
+    return msg == 0x0020u || msg == 0x0084u || (msg >= 0x00A0u && msg <= 0x00A9u) || (msg >= 0x0200u && msg <= 0x020Eu) || (msg >= 0x02A0u && msg <= 0x02A3u);
+}
+
 /* 走らせるたびに変わるか、よそから届くメッセージは書かない。途中の最後のエラーも、まれに 0 になるので書かない。 */
 static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    if (listening && msg < 0xC000u && msg != 0x003Du && msg != 0x007Fu && msg != 0x0088u && msg != 0x0282u && msg != 0x000Du && msg != 0x000Eu && msg != 0x0164u) {
+    if (listening && msg < 0xC000u && msg != 0x003Du && msg != 0x007Fu && msg != 0x0088u && msg != 0x0282u && msg != 0x000Du && msg != 0x000Eu && msg != 0x0164u && !of_mouse(msg)) {
         put("  message");
         put_value("msg", msg);
         if (msg == WM_SIZE) {
@@ -97,7 +102,7 @@ static void pump(const char *name) {
     put(name);
     put(" posted");
     while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) {
-        if (msg.message < 0xC000u && msg.hwnd == window) {
+        if (msg.message < 0xC000u && msg.hwnd == window && !of_mouse(msg.message)) {
             put_value("msg", msg.message);
         }
         DispatchMessageA(&msg);

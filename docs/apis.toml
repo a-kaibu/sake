@@ -215,7 +215,6 @@ unsupported = [
     "D3d11Case::CreationFlags",
     "D3d11Case::DriverType",
     "D3d11Case::FeatureLevel",
-    "D3d11Case::NotContext",
     "D3d11Case::NullOut",
     "DxgiCase::BadPointer",
     "DxgiCase::NotAdapter",
@@ -227,366 +226,266 @@ verified = ["d3d11device.golden: create, make.null_levels, make.one_level, make.
 module = "d3d11"
 name = "ID3D10Buffer::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D10Buffer::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D10Buffer::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D10Buffer::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D10Buffer::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11BlendState1::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11BlendState1::GetDesc"
 contract = "直した説明を版 0 の並びで書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotState", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotState", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: blend.default, blend.off.garbage", "d3d11state.golden: blend.desc"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11BlendState1::GetDesc1"
 contract = "直した説明を書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotState", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotState", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11state.golden: blend.desc1"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11BlendState1::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11BlendState1::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11BlendState1::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11BlendState1::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11BlendState1::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Buffer::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Buffer::GetDesc"
 contract = "作ったときの説明を、段の数は数え直した値で書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Buffer::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Buffer::GetEvictionPriority"
 contract = "DXGI_RESOURCE_PRIORITY_NORMAL (0x78000000)。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotResource", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Buffer::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Buffer::GetType"
 contract = "バッファは 1、2D は 3、3D は 4 を書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Buffer::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Buffer::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Buffer::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilState::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilState::GetDesc"
 contract = "直した説明を書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotState", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotState", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: depth.default, depth.default.no_stencil"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilState::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilState::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilState::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilState::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilState::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilView::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilView::GetDesc"
 contract = "形・次元・番の範囲の、次元の使う語だけを書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: srv, rtv, dsv, uav"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilView::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilView::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilView::GetResource"
 contract = "見る資源の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: srv, rtv, dsv, uav"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilView::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilView::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DepthStencilView::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
@@ -597,7 +496,6 @@ unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::FeatureFormat",
     "D3d11Case::Format",
-    "D3d11Case::NotContext",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
@@ -608,13 +506,7 @@ verified = ["d3d11device.golden: feature"]
 module = "d3d11"
 name = "ID3D11Device3::CheckFormatSupport"
 contract = "使い道の旗を書いて S_OK。使い道の無い形は 0 を書いて E_FAIL。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotDevice",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: format"]
 
 [[api]]
@@ -623,7 +515,6 @@ name = "ID3D11Device3::CheckMultisampleQualityLevels"
 contract = "段の数を書いて S_OK、形が無ければ 0 を書いて E_INVALIDARG。"
 unsupported = [
     "D3d11Case::Format",
-    "D3d11Case::NotContext",
     "D3d11Case::SampleCount",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
@@ -638,9 +529,6 @@ contract = "受ける説明なら混ぜ方の状態で S_OK、誤った説明は
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::LogicOp",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
@@ -654,9 +542,6 @@ contract = "受ける説明なら混ぜ方の状態で S_OK、誤った説明は
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::LogicOp",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
@@ -669,9 +554,7 @@ name = "ID3D11Device3::CreateBuffer"
 contract = "受ける説明なら参照 1 のバッファで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
+    "D3d11Case::BufferFlags",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
@@ -685,7 +568,6 @@ contract = "他の段の入れ物は E_INVALIDARG で NULL。"
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::ClassLinkage",
-    "D3d11Case::NotContext",
     "D3d11Case::ShaderModel",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
@@ -697,15 +579,7 @@ verified = ["d3d11shader.golden: vs.as.compute, ps.as.compute"]
 module = "d3d11"
 name = "ID3D11Device3::CreateDepthStencilState"
 contract = "受ける説明なら深さとステンシルの状態で S_OK、誤った説明は E_INVALIDARG で NULL。"
-unsupported = [
-    "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotDevice",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::BadPointer", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: depth.zero, depth.default, depth.stencil, depth.bad, depth.off.bad"]
 
 [[api]]
@@ -714,8 +588,6 @@ name = "ID3D11Device3::CreateDepthStencilView"
 contract = "受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL。"
 unsupported = [
     "D3d11Case::BufferView",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
     "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
@@ -730,7 +602,6 @@ contract = "他の段の入れ物は E_INVALIDARG で NULL。"
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::ClassLinkage",
-    "D3d11Case::NotContext",
     "D3d11Case::ShaderModel",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
@@ -745,7 +616,6 @@ contract = "他の段の入れ物は E_INVALIDARG で NULL。"
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::ClassLinkage",
-    "D3d11Case::NotContext",
     "D3d11Case::ShaderModel",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
@@ -760,7 +630,6 @@ contract = "他の段の入れ物は E_INVALIDARG で NULL。"
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::ClassLinkage",
-    "D3d11Case::NotContext",
     "D3d11Case::ShaderModel",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
@@ -775,7 +644,6 @@ contract = "頂点シェーダの入力に合う並びなら参照 1 の並び�
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::LayoutElements",
-    "D3d11Case::NotContext",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
@@ -789,7 +657,6 @@ contract = "良い画素シェーダの入れ物なら参照 1 のシェーダ�
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::ClassLinkage",
-    "D3d11Case::NotContext",
     "D3d11Case::ShaderModel",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
@@ -803,9 +670,6 @@ name = "ID3D11Device3::CreateQuery"
 contract = "受ける種類なら参照 1 の問い合わせで S_OK、他は E_INVALIDARG で NULL。出力先が NULL なら作らず S_FALSE。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::QueryFlags",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
@@ -820,9 +684,6 @@ contract = "受ける説明なら塗り方の状態で S_OK、誤った説明は
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::ForcedSamples",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
@@ -835,9 +696,7 @@ name = "ID3D11Device3::CreateRasterizerState1"
 contract = "受ける説明なら塗り方の状態で S_OK、誤った説明は E_INVALIDARG で NULL。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
+    "D3d11Case::ForcedSamples",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
@@ -850,8 +709,6 @@ name = "ID3D11Device3::CreateRenderTargetView"
 contract = "受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL。"
 unsupported = [
     "D3d11Case::BufferView",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
     "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
@@ -863,15 +720,7 @@ verified = ["d3d11make.golden: rtv, layers"]
 module = "d3d11"
 name = "ID3D11Device3::CreateSamplerState"
 contract = "受ける説明なら標本の取り方の状態で S_OK、誤った説明は E_INVALIDARG で NULL。"
-unsupported = [
-    "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotDevice",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::BadPointer", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: sampler.zero, sampler.default, sampler.ignored, sampler.anisotropic, sampler.anisotropy17, sampler.address6", "d3d11state.golden: sampler.border, sampler.used, sampler.compare"]
 
 [[api]]
@@ -880,8 +729,6 @@ name = "ID3D11Device3::CreateShaderResourceView"
 contract = "受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL。"
 unsupported = [
     "D3d11Case::BufferView",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
     "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
@@ -895,9 +742,10 @@ name = "ID3D11Device3::CreateTexture2D"
 contract = "受ける説明なら参照 1 のテクスチャで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
+    "D3d11Case::Format",
+    "D3d11Case::HugeTexture",
+    "D3d11Case::TextureFlags",
+    "D3d11Case::VideoFormat",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
@@ -910,9 +758,8 @@ name = "ID3D11Device3::CreateTexture3D"
 contract = "受ける説明なら参照 1 のテクスチャで S_OK、誤った説明か NULL の説明は E_INVALIDARG で NULL。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
+    "D3d11Case::TextureFlags",
+    "D3d11Case::VideoFormat",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
     "DxgiCase::NotObject",
@@ -925,8 +772,6 @@ name = "ID3D11Device3::CreateUnorderedAccessView"
 contract = "受ける説明なら参照 1 の見え方で S_OK、誤った説明は E_INVALIDARG で NULL。"
 unsupported = [
     "D3d11Case::BufferView",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
     "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
@@ -941,7 +786,6 @@ contract = "良い頂点シェーダの入れ物なら参照 1 のシェーダ�
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::ClassLinkage",
-    "D3d11Case::NotContext",
     "D3d11Case::ShaderModel",
     "DxgiCase::BadPointer",
     "DxgiCase::NotDevice",
@@ -953,111 +797,91 @@ verified = ["d3d11shader.golden: vs.as.vertex, ps.as.vertex, plain, checksum, nu
 module = "d3d11"
 name = "ID3D11Device3::GetCreationFlags"
 contract = "作った旗。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotDevice", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: flags"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::GetDeviceRemovedReason"
 contract = "S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotDevice", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: removed"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::GetExceptionMode"
 contract = "0。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotDevice", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: exception"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::GetFeatureLevel"
 contract = "作ったときの段。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotDevice", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: level"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::GetImmediateContext"
 contract = "直ちの文脈の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::GetImmediateContext1"
 contract = "直ちの文脈の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::GetImmediateContext2"
 contract = "直ちの文脈の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DeviceContext2::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DeviceContext2::Begin"
 contract = "End まで答えが無くなる。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotQuery", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotContext", "D3d11Case::NotQuery", "DxgiCase::NotObject"]
 verified = ["d3d11use.golden: event, occlusion, timestamp, disjoint, statistics, predicate"]
 
 [[api]]
@@ -1067,12 +891,9 @@ contract = "旗の選んだ深さとステンシルだけが渡した値。0 か
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::ClearFormat",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::NotView",
     "D3d11Case::ReadOnlyDepth",
-    "DxgiCase::BadPointer",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
 ]
@@ -1085,11 +906,8 @@ contract = "見える全ての画素が色の値。"
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::ClearFormat",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::NotView",
-    "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11use.golden: clear"]
@@ -1098,13 +916,7 @@ verified = ["d3d11use.golden: clear"]
 module = "d3d11"
 name = "ID3D11DeviceContext2::ClearState"
 contract = "全ての口が空で、描く範囲と切り抜きが無く、混ぜる係数が 1・覆いが全てのビット・ステンシルの基準が 0。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::NotContext", "DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11use.golden: clear_state.target"]
 
 [[api]]
@@ -1114,10 +926,8 @@ contract = "次元・仲間・寸法・段・枚・標本の数が同じ、別�
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::CopyTarget",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
     "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11use.golden: copy.larger, new"]
@@ -1129,11 +939,9 @@ contract = "写し元の箱の画素を写し先へ写す。空か逆さの箱�
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::CopyTarget",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
     "D3d11Case::NotResource",
     "D3d11Case::OutsideResource",
-    "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11use.golden: region.array, region.part, region.nothing, region.srgb, region.float, region.itself"]
@@ -1159,7 +967,6 @@ unsupported = [
     "D3d11Case::ClassLinkage",
     "D3d11Case::NotContext",
     "D3d11Case::NotShader",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1172,12 +979,9 @@ name = "ID3D11DeviceContext2::DSSetShaderResources"
 contract = "領域シェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::NotView",
     "D3d11Case::ResourceSlots",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1188,14 +992,14 @@ verified = ["d3d11state.golden: stage"]
 module = "d3d11"
 name = "ID3D11DeviceContext2::End"
 contract = "答えが出来る。時刻の答えは今の時計。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotQuery", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotContext", "D3d11Case::NotQuery", "DxgiCase::NotObject"]
 verified = ["d3d11use.golden: event, occlusion, timestamp, disjoint, statistics, predicate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DeviceContext2::Flush"
 contract = "何も変えない。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotContext", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: second.flushed"]
 
 [[api]]
@@ -1219,7 +1023,6 @@ unsupported = [
     "D3d11Case::ClassLinkage",
     "D3d11Case::NotContext",
     "D3d11Case::NotShader",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1232,12 +1035,9 @@ name = "ID3D11DeviceContext2::GSSetShaderResources"
 contract = "形のシェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::NotView",
     "D3d11Case::ResourceSlots",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1248,7 +1048,7 @@ verified = ["d3d11use.golden: srv.set, srv.while_target, srv.after_target"]
 module = "d3d11"
 name = "ID3D11DeviceContext2::GetContextFlags"
 contract = "0。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotContext", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: context.flags"]
 
 [[api]]
@@ -1269,27 +1069,21 @@ verified = ["d3d11use.golden: event, occlusion, timestamp, disjoint, statistics,
 module = "d3d11"
 name = "ID3D11DeviceContext2::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DeviceContext2::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DeviceContext2::GetType"
 contract = "D3D11_DEVICE_CONTEXT_IMMEDIATE (0)。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotContext", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: context.type"]
 
 [[api]]
@@ -1313,7 +1107,6 @@ unsupported = [
     "D3d11Case::ClassLinkage",
     "D3d11Case::NotContext",
     "D3d11Case::NotShader",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1326,12 +1119,9 @@ name = "ID3D11DeviceContext2::HSSetShaderResources"
 contract = "外殻シェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::NotView",
     "D3d11Case::ResourceSlots",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1352,7 +1142,6 @@ contract = "頂点の並びの口がその物 (NULL なら空)。"
 unsupported = [
     "D3d11Case::NotContext",
     "D3d11Case::NotShader",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1405,11 +1194,8 @@ name = "ID3D11DeviceContext2::OMSetBlendState"
 contract = "混ぜ方の状態 (NULL なら空)・混ぜる係数 (NULL なら全て 1)・標本の覆いが渡した値。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::NotState",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1423,7 +1209,6 @@ contract = "深さの状態 (NULL なら空) と、下の 8 ビットのステ�
 unsupported = [
     "D3d11Case::NotContext",
     "D3d11Case::NotState",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1436,15 +1221,12 @@ name = "ID3D11DeviceContext2::OMSetRenderTargets"
 contract = "寸法の違う組は何も変えない。他は渡さない口が空になり、描く先の番を見るシェーダの資源は口から外れる。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::NotView",
     "D3d11Case::ReadOnlyDepth",
     "D3d11Case::TargetCount",
     "D3d11Case::TargetLayers",
     "D3d11Case::TargetTwice",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1479,7 +1261,6 @@ unsupported = [
     "D3d11Case::ClassLinkage",
     "D3d11Case::NotContext",
     "D3d11Case::NotShader",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1492,12 +1273,9 @@ name = "ID3D11DeviceContext2::PSSetShaderResources"
 contract = "画素シェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::NotView",
     "D3d11Case::ResourceSlots",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1508,15 +1286,7 @@ verified = ["d3d11use.golden: srv.set, srv.while_target, srv.after_target"]
 module = "d3d11"
 name = "ID3D11DeviceContext2::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
@@ -1551,13 +1321,7 @@ verified = ["d3d11use.golden: viewports, viewports.three, viewports.one", "d3d11
 module = "d3d11"
 name = "ID3D11DeviceContext2::RSSetScissorRects"
 contract = "全ての矩形が正しければ渡した並びになり、一つでも逆さなら何も変えない。"
-unsupported = [
-    "D3d11Case::BadPointer",
-    "D3d11Case::NotContext",
-    "D3d11Case::ViewportCount",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::BadPointer", "D3d11Case::NotContext", "D3d11Case::ViewportCount", "DxgiCase::NotObject"]
 verified = ["d3d11use.golden: scissors", "d3d11swap.golden: scissors"]
 
 [[api]]
@@ -1567,11 +1331,8 @@ contract = "全ての範囲が正しければ渡した並びになり、一つ�
 unsupported = [
     "D3d11Case::BadPointer",
     "D3d11Case::FarViewport",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::ViewportCount",
-    "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11use.golden: viewports, viewports.three, viewports.one", "d3d11state.golden: viewports.mixed, viewports.zero", "d3d11swap.golden: viewport"]
@@ -1580,27 +1341,21 @@ verified = ["d3d11use.golden: viewports, viewports.three, viewports.one", "d3d11
 module = "d3d11"
 name = "ID3D11DeviceContext2::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DeviceContext2::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11DeviceContext2::Unmap"
 contract = "何も変えない。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotContext", "D3d11Case::NotResource", "DxgiCase::NotObject"]
 verified = ["d3d11use.golden: dynamic, dynamic.sub1, dynamic.wait, dynamic.flag1, staging.write, staging.read, default, map"]
 
 [[api]]
@@ -1609,12 +1364,10 @@ name = "ID3D11DeviceContext2::UpdateSubresource"
 contract = "箱の画素をゲストのメモリから写す。空か逆さの箱と無い番は何も変えない。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
     "D3d11Case::NotResource",
     "D3d11Case::OutsideResource",
     "D3d11Case::UpdateTarget",
-    "DxgiCase::BadPointer",
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11use.golden: update, update.part, update.nothing, update.pitch0, update.blocks, update.block"]
@@ -1647,7 +1400,6 @@ unsupported = [
     "D3d11Case::ClassLinkage",
     "D3d11Case::NotContext",
     "D3d11Case::NotShader",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1660,12 +1412,9 @@ name = "ID3D11DeviceContext2::VSSetShaderResources"
 contract = "頂点シェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
     "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::NotView",
     "D3d11Case::ResourceSlots",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -1676,871 +1425,623 @@ verified = ["d3d11use.golden: srv.set, srv.while_target, srv.after_target"]
 module = "d3d11"
 name = "ID3D11InputLayout::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11InputLayout::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11InputLayout::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11InputLayout::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11InputLayout::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11InputLayout::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11PixelShader::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11PixelShader::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11PixelShader::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11PixelShader::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11PixelShader::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11PixelShader::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Query::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Query::GetDataSize"
 contract = "種類の答えのバイト数。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotQuery", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotQuery", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: query, predicate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Query::GetDesc"
 contract = "種類と旗を書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotQuery", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotQuery", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: query, predicate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Query::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Query::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Query::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Query::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Query::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RasterizerState1::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RasterizerState1::GetDesc"
 contract = "直した説明の、版 0 の 10 語を書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotState", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotState", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: raster.default, raster.bools", "d3d11state.golden: raster.desc"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RasterizerState1::GetDesc1"
 contract = "直した説明を書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotState", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotState", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11state.golden: raster.desc1"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RasterizerState1::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RasterizerState1::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RasterizerState1::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RasterizerState1::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RasterizerState1::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RenderTargetView::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RenderTargetView::GetDesc"
 contract = "形・次元・番の範囲の、次元の使う語だけを書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: srv, rtv, dsv, uav"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RenderTargetView::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RenderTargetView::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RenderTargetView::GetResource"
 contract = "見る資源の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: srv, rtv, dsv, uav"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RenderTargetView::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RenderTargetView::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11RenderTargetView::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11SamplerState::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11SamplerState::GetDesc"
 contract = "直した説明を書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotState", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotState", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: sampler.default", "d3d11state.golden: sampler.border.desc, sampler.used.desc, sampler.compare.desc"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11SamplerState::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11SamplerState::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11SamplerState::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11SamplerState::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11SamplerState::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11ShaderResourceView::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11ShaderResourceView::GetDesc"
 contract = "形・次元・番の範囲の、次元の使う語だけを書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: srv, rtv, dsv, uav"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11ShaderResourceView::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11ShaderResourceView::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11ShaderResourceView::GetResource"
 contract = "見る資源の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: srv, rtv, dsv, uav"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11ShaderResourceView::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11ShaderResourceView::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11ShaderResourceView::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture2D::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture2D::GetDesc"
 contract = "作ったときの説明を、段の数は数え直した値で書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture2D::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture2D::GetEvictionPriority"
 contract = "DXGI_RESOURCE_PRIORITY_NORMAL (0x78000000)。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotResource", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture2D::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture2D::GetType"
 contract = "バッファは 1、2D は 3、3D は 4 を書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture2D::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture2D::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture2D::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture3D::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture3D::GetDesc"
 contract = "作ったときの説明を、段の数は数え直した値で書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture3D::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture3D::GetEvictionPriority"
 contract = "DXGI_RESOURCE_PRIORITY_NORMAL (0x78000000)。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotResource", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture3D::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture3D::GetType"
 contract = "バッファは 1、2D は 3、3D は 4 を書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotResource", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: texture.good, buffer.constant, volume"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture3D::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture3D::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Texture3D::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11UnorderedAccessView::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11UnorderedAccessView::GetDesc"
 contract = "形・次元・番の範囲の、次元の使う語だけを書く。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: srv, rtv, dsv, uav"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11UnorderedAccessView::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11UnorderedAccessView::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11UnorderedAccessView::GetResource"
 contract = "見る資源の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["D3d11Case::NotView", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11make.golden: srv, rtv, dsv, uav"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11UnorderedAccessView::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11UnorderedAccessView::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11UnorderedAccessView::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11VertexShader::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11VertexShader::GetDevice"
 contract = "装置の主な面を書き、参照を一つ増やす。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11VertexShader::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11VertexShader::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11VertexShader::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11VertexShader::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "d3d11"
 name = "ID3DUserDefinedAnnotation::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "ID3DUserDefinedAnnotation::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "ID3DUserDefinedAnnotation::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "d3d11"
 name = "IUnknown::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "d3d11"
 name = "IUnknown::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "d3d11"
 name = "IUnknown::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
@@ -6032,9 +5533,6 @@ name = "CreateDXGIFactory"
 contract = "答える面があれば参照 1 で S_OK、無ければ E_NOINTERFACE で NULL を書く。"
 unsupported = [
     "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::LaterInterface",
@@ -6049,9 +5547,6 @@ name = "CreateDXGIFactory1"
 contract = "答える面があれば参照 1 で S_OK、無ければ E_NOINTERFACE で NULL を書く。"
 unsupported = [
     "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::LaterInterface",
@@ -6064,42 +5559,28 @@ verified = ["dxgifirst.golden: create1.factory, create1.factory1, create1.nothin
 module = "dxgi"
 name = "IDXGIAdapter2::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIAdapter2::EnumOutputs"
 contract = "画面の出力のあるアダプタの 0 番は、アダプタの参照を一つ持つ新しい出力で S_OK。他は NULL を書いて DXGI_ERROR_NOT_FOUND。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotAdapter", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotAdapter", "DxgiCase::NotObject"]
 verified = ["dxgifirst.golden: output"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIAdapter2::GetDesc"
 contract = "DXGI_ADAPTER_DESC を書いて S_OK。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotAdapter",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotAdapter", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["dxgifirst.golden: desc"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIAdapter2::GetDesc1"
 contract = "DXGI_ADAPTER_DESC の後に旗を書いて S_OK。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotAdapter",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotAdapter", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["dxgifirst.golden: desc1"]
 
 [[api]]
@@ -6108,9 +5589,6 @@ name = "IDXGIAdapter2::GetParent"
 contract = "アダプタと鎖は工場、装置はアダプタ、資源は装置の面。答えない IID は E_NOINTERFACE で NULL。"
 unsupported = [
     "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::BufferParent",
     "DxgiCase::FactoryParent",
@@ -6123,62 +5601,42 @@ verified = ["d3d11swap.golden: dxgi.parent, dxgi.parent.device, resource.parent,
 module = "dxgi"
 name = "IDXGIAdapter2::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIAdapter2::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIAdapter2::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIAdapter2::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIDevice3::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIDevice3::GetAdapter"
 contract = "アダプタの主な面を書き、参照を一つ増やして S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: dxgi.adapter"]
 
 [[api]]
@@ -6187,9 +5645,6 @@ name = "IDXGIDevice3::GetParent"
 contract = "アダプタと鎖は工場、装置はアダプタ、資源は装置の面。答えない IID は E_NOINTERFACE で NULL。"
 unsupported = [
     "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::BufferParent",
     "DxgiCase::FactoryParent",
@@ -6202,55 +5657,35 @@ verified = ["d3d11swap.golden: dxgi.parent, dxgi.parent.device, resource.parent,
 module = "dxgi"
 name = "IDXGIDevice3::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIDevice3::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIDevice3::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIDevice3::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIFactory2::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
@@ -6260,9 +5695,6 @@ contract = "装置・窓・説明のどれかが無ければ、出力先に触�
 unsupported = [
     "D3d11Case::Format",
     "D3d11Case::HugeTexture",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::NotView",
     "D3d11Case::TextureFlags",
     "D3d11Case::VideoFormat",
@@ -6282,106 +5714,77 @@ verified = ["d3d11swap.golden: chain, second, bad.format, bad.samples0, bad.buff
 module = "dxgi"
 name = "IDXGIFactory2::EnumAdapters"
 contract = "番号のアダプタがあれば、尋ねるごとに新しい、工場の参照を一つ持つオブジェクトで S_OK。終わりの番号は NULL を書いて DXGI_ERROR_NOT_FOUND。出力先が NULL なら DXGI_ERROR_INVALID_CALL。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["dxgifirst.golden: adapter, enum.null"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIFactory2::EnumAdapters1"
 contract = "番号のアダプタがあれば、尋ねるごとに新しい、工場の参照を一つ持つオブジェクトで S_OK。終わりの番号は NULL を書いて DXGI_ERROR_NOT_FOUND。出力先が NULL なら DXGI_ERROR_INVALID_CALL。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["dxgifirst.golden: adapter, enum.null"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIFactory2::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIFactory2::GetWindowAssociation"
 contract = "結び付けた後でも NULL を書いて S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotFactory", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotFactory", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: association"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIFactory2::IsWindowedStereoEnabled"
 contract = "偽。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotFactory", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotFactory", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: stereo"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIFactory2::MakeWindowAssociation"
 contract = "DXGI_MWA_NO_WINDOW_CHANGES・NO_ALT_ENTER・NO_PRINT_SCREEN だけの旗は S_OK、他の旗は DXGI_ERROR_INVALID_CALL。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "D3d11Case::NotView",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainWindow",
-    "DxgiCase::NotFactory",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::NotView", "DxgiCase::ChainWindow", "DxgiCase::NotFactory", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: association"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIFactory2::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIFactory2::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIFactory2::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIOutput::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIOutput::GetDesc"
 contract = "画面の装置の名前、画面の長方形、つながっていて回していないこと、主なモニタを書いて S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["dxgifirst.golden: output"]
 
 [[api]]
@@ -6390,9 +5793,6 @@ name = "IDXGIOutput::GetParent"
 contract = "アダプタと鎖は工場、装置はアダプタ、資源は装置の面。答えない IID は E_NOINTERFACE で NULL。"
 unsupported = [
     "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::BufferParent",
     "DxgiCase::FactoryParent",
@@ -6405,70 +5805,42 @@ verified = ["d3d11swap.golden: dxgi.parent, dxgi.parent.device, resource.parent,
 module = "dxgi"
 name = "IDXGIOutput::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIOutput::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIOutput::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIOutput::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIResource1::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIResource1::GetDevice"
 contract = "装置の面で S_OK。答えない IID は E_NOINTERFACE で NULL。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: chain.device, resource.device"]
 
 [[api]]
@@ -6477,9 +5849,6 @@ name = "IDXGIResource1::GetParent"
 contract = "アダプタと鎖は工場、装置はアダプタ、資源は装置の面。答えない IID は E_NOINTERFACE で NULL。"
 unsupported = [
     "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::BufferParent",
     "DxgiCase::FactoryParent",
@@ -6492,70 +5861,42 @@ verified = ["d3d11swap.golden: dxgi.parent, dxgi.parent.device, resource.parent,
 module = "dxgi"
 name = "IDXGIResource1::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIResource1::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIResource1::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGIResource1::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISurface2::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISurface2::GetDevice"
 contract = "装置の面で S_OK。答えない IID は E_NOINTERFACE で NULL。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: chain.device, resource.device"]
 
 [[api]]
@@ -6564,9 +5905,6 @@ name = "IDXGISurface2::GetParent"
 contract = "アダプタと鎖は工場、装置はアダプタ、資源は装置の面。答えない IID は E_NOINTERFACE で NULL。"
 unsupported = [
     "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::BufferParent",
     "DxgiCase::FactoryParent",
@@ -6579,55 +5917,35 @@ verified = ["d3d11swap.golden: dxgi.parent, dxgi.parent.device, resource.parent,
 module = "dxgi"
 name = "IDXGISurface2::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISurface2::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISurface2::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISurface2::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISwapChain3::AddRef"
 contract = "増やした後の数。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release", "d3d11make.golden: release"]
 
 [[api]]
@@ -6636,9 +5954,6 @@ name = "IDXGISwapChain3::GetBuffer"
 contract = "0 番は裏の面の、iid に答える面で S_OK。答えなければ E_NOINTERFACE、番号が数より大きければ DXGI_ERROR_INVALID_CALL で、どちらも NULL を書く。"
 unsupported = [
     "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::LaterBuffer",
     "DxgiCase::LaterInterface",
@@ -6651,77 +5966,63 @@ verified = ["d3d11swap.golden: buffer, buffer.again, buffer.surface, buffer.1, b
 module = "dxgi"
 name = "IDXGISwapChain3::GetContainingOutput"
 contract = "装置のアダプタに出力があれば、尋ねるごとに新しい、アダプタの参照を一つ持つ出力で S_OK。無ければ NULL を書いて DXGI_ERROR_UNSUPPORTED。最後のエラーは変えない。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: output", "d3d11output.golden: hidden, shown"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISwapChain3::GetDesc"
 contract = "今の大きさと形、作ったときの刷新の速さ・走査・伸ばし方・標本・使い道・数・窓・出し方・旗を書いて S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: chain, resized, after"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISwapChain3::GetDesc1"
 contract = "今の説明を書いて S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: chain, resized, after"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISwapChain3::GetDevice"
 contract = "装置の面で S_OK。答えない IID は E_NOINTERFACE で NULL。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: chain.device, resource.device"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISwapChain3::GetFrameStatistics"
 contract = "出力の無いアダプタの装置の鎖は DXGI_ERROR_UNSUPPORTED で何も書かない。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::FrameStatistics",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::FrameStatistics", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: statistics"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISwapChain3::GetFullscreenDesc"
 contract = "作ったときの全画面の説明を書いて S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: chain, resized, after"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISwapChain3::GetFullscreenState"
 contract = "窓の中 (0) と NULL の出力を書いて S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: fullscreen"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISwapChain3::GetHwnd"
 contract = "出す先のウィンドウを書いて S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: chain, resized, after"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISwapChain3::GetLastPresentCount"
 contract = "出した数を書いて S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: presented"]
 
 [[api]]
@@ -6730,9 +6031,6 @@ name = "IDXGISwapChain3::GetParent"
 contract = "アダプタと鎖は工場、装置はアダプタ、資源は装置の面。答えない IID は E_NOINTERFACE で NULL。"
 unsupported = [
     "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::BufferParent",
     "DxgiCase::FactoryParent",
@@ -6745,13 +6043,7 @@ verified = ["d3d11swap.golden: dxgi.parent, dxgi.parent.device, resource.parent,
 module = "dxgi"
 name = "IDXGISwapChain3::GetPrivateData"
 contract = "無ければ DXGI_ERROR_NOT_FOUND で大きさ 0、data が NULL なら S_OK で大きさ、足りなければ DXGI_ERROR_MORE_DATA で大きさ、足りれば写して S_OK で大きさ。"
-unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
@@ -6760,11 +6052,7 @@ name = "IDXGISwapChain3::Present"
 contract = "待つ数が 4 より大きければ DXGI_ERROR_INVALID_CALL、DXGI_PRESENT_TEST は何もせず S_OK (どちらも最後のエラーを変えない)。他は見えるウィンドウなら裏の面の画素を見せ、出した数を一つ増やして S_OK、最後のエラーは 0。裏の面の中身と結び付けは残る。"
 unsupported = [
     "D3d11Case::BadPointer",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::NotView",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainFormat",
     "DxgiCase::ChainStretch",
     "DxgiCase::ChainWindow",
@@ -6779,28 +6067,14 @@ verified = ["d3d11swap.golden: present.hidden, present.shown, present.test, pres
 module = "dxgi"
 name = "IDXGISwapChain3::QueryInterface"
 contract = "答える面があれば S_OK で番地を書いて参照を一つ増やし、無ければ E_NOINTERFACE で NULL を書く。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
-    "DxgiCase::BadPointer",
-    "DxgiCase::LaterInterface",
-    "DxgiCase::NotObject",
-]
+unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::LaterInterface", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: device.query.unknown, device.query.device3, device.query.dxgi, device.query.multithread, context.query.context2, context.query.annotation", "dxgifirst.golden: query.unknown, query.factory1, query.adapter2, query.nothing", "d3d11make.golden: target, srv, buffer, query"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISwapChain3::Release"
 contract = "減らした後の数。0 なら、内の参照が無ければオブジェクトは無い。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainBufferBound",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainBufferBound", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11device.golden: immediate, context.release, adapter.release", "d3d11make.golden: release", "d3d11swap.golden: chain.release, released"]
 
 [[api]]
@@ -6810,13 +6084,9 @@ contract = "ゲストが裏の面か見え方を持てば DXGI_ERROR_INVALID_CAL
 unsupported = [
     "D3d11Case::Format",
     "D3d11Case::HugeTexture",
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "D3d11Case::NotView",
     "D3d11Case::TextureFlags",
     "D3d11Case::VideoFormat",
-    "DxgiCase::BadPointer",
     "DxgiCase::ChainBufferBound",
     "DxgiCase::ChainFormat",
     "DxgiCase::ChainWindow",
@@ -6832,9 +6102,6 @@ module = "dxgi"
 name = "IDXGISwapChain3::ResizeTarget"
 contract = "説明が NULL なら DXGI_ERROR_INVALID_CALL。他はウィンドウの中の寸法が説明の大きさになるように SetWindowPos と同じ列でウィンドウを置いて S_OK。"
 unsupported = [
-    "D3d11Case::MapFlags",
-    "D3d11Case::NotContext",
-    "D3d11Case::NotResource",
     "DxgiCase::BadPointer",
     "DxgiCase::NotChain",
     "DxgiCase::NotObject",
@@ -6852,20 +6119,14 @@ verified = ["d3d11swap.golden: target, target.after, target.same", "d3d11output.
 module = "dxgi"
 name = "IDXGISwapChain3::SetFullscreenState"
 contract = "窓の中のまま S_OK。最後のエラーは変えない。"
-unsupported = [
-    "D3d11Case::NotContext",
-    "DxgiCase::BadPointer",
-    "DxgiCase::ChainFullscreen",
-    "DxgiCase::NotChain",
-    "DxgiCase::NotObject",
-]
+unsupported = ["DxgiCase::ChainFullscreen", "DxgiCase::NotChain", "DxgiCase::NotObject"]
 verified = ["d3d11swap.golden: fullscreen.off"]
 
 [[api]]
 module = "dxgi"
 name = "IDXGISwapChain3::SetPrivateData"
 contract = "データの番地が NULL で大きさが 0 なら外し、付いていれば S_OK、無ければ S_FALSE。他は写して S_OK。"
-unsupported = ["D3d11Case::NotContext", "DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotObject", "DxgiCase::NullPrivateData"]
 verified = ["d3d11swap.golden: private, device.private"]
 
 [[api]]
