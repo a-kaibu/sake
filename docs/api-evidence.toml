@@ -2377,6 +2377,114 @@ kani = "find_alone_pairs"
 domain = "長さ 1 と 2 の任意の列と探す側の、一字ずつ単独の比べ方"
 
 [[check]]
+apis = ["comctl32!DllGetVersion", "shlwapi!DllGetVersion"]
+clauses = []
+kani = "dll_version_words"
+domain = "任意の cbSize と版の、書く語とその数"
+
+[[check]]
+apis = ["shlwapi!FDSA_DeleteItem", "shlwapi!FDSA_Destroy", "shlwapi!FDSA_Initialize", "shlwapi!FDSA_InsertItem"]
+clauses = []
+kani = "fdsa_round_trip"
+domain = "構造体の任意の 16 バイト"
+
+[[check]]
+apis = ["shlwapi!FDSA_InsertItem"]
+clauses = []
+kani = "fdsa_inserts"
+domain = "任意の構造体と番号の、入れる番号と持てる数。位置の比べは数が 12 ビットの範囲"
+
+[[check]]
+apis = ["shlwapi!FDSA_DeleteItem"]
+clauses = []
+kani = "fdsa_deletes"
+domain = "任意の構造体と番号の、消せるか"
+
+[[check]]
+apis = ["shlwapi!FDSA_Initialize"]
+clauses = []
+kani = "fdsa_starts"
+domain = "8 ビットの範囲の全ての大きさ・伸ばす数・数の、書く構造体と 0 で埋める大きさ"
+
+[[check]]
+apis = ["shlwapi!IsOS"]
+clauses = []
+kani = "os_kinds"
+domain = "任意の種類の答えと最後のエラー"
+
+[[check]]
+apis = ["shlwapi!SHSearchMapInt"]
+clauses = []
+kani = "search_places"
+domain = "任意の数と番号の、配列の位置"
+
+[[check]]
+apis = ["shlwapi!SHStrDupA", "shlwapi!SHStrDupW"]
+clauses = []
+kani = "duplicate_sizes"
+domain = "任意の長さの写しの大きさ"
+
+[[check]]
+apis = ["shlwapi!SHAllocShared", "shlwapi!SHFreeShared", "shlwapi!SHLockShared"]
+clauses = []
+kani = "shared_owners"
+domain = "任意のプロセスの番号の持ち主"
+
+[[check]]
+apis = ["shlwapi!SHFreeShared", "shlwapi!SHLockShared", "shlwapi!SHUnlockShared"]
+clauses = []
+kani = "shared_locks"
+domain = "任意のハンドルと持ち主の、番地と返すか"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW", "shlwapi!UrlGetPartA", "shlwapi!UrlGetPartW"]
+clauses = []
+kani = "url_answers"
+domain = "任意の部分の番号・長さ・大きさの答え"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW", "shlwapi!UrlGetPartA", "shlwapi!UrlGetPartW"]
+clauses = []
+kani = "url_scheme_ends"
+domain = "任意の 5 単位の列のスキームの終わり"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW", "shlwapi!UrlGetPartA", "shlwapi!UrlGetPartW"]
+clauses = []
+kani = "url_words"
+domain = "任意の 3 単位の列の、大小を区別しない初めの語"
+
+[[check]]
+apis = ["shlwapi!UrlGetPartA", "shlwapi!UrlGetPartW"]
+clauses = []
+kani = "url_part_spans"
+domain = "// の後の任意の 3 単位の、宛先の部分の範囲"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW"]
+clauses = []
+kani = "url_applied_flags"
+domain = "任意の 4 単位の列と任意の旗の、付けるもの"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW"]
+clauses = []
+kani = "url_units"
+domain = "任意の単位の種類と、ファイルの名前の中の書き方"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW", "shlwapi!UrlGetPartA", "shlwapi!UrlGetPartW"]
+clauses = []
+kani = "url_drives"
+domain = "任意の 3 単位の列の、ドライブとファイルの名前の見分け"
+
+[[check]]
+apis = ["shlwapi!UrlApplySchemeA", "shlwapi!UrlApplySchemeW"]
+clauses = []
+kani = "url_fragments"
+domain = "任意の 5 単位の列の、印の初めと終わりの点"
+
+[[check]]
 apis = ["shlwapi!StrRStrIA", "shlwapi!StrRStrIW", "shlwapi!StrStrA", "shlwapi!StrStrIA", "shlwapi!StrStrIW", "shlwapi!StrStrW"]
 clauses = []
 kani = "find_first_errors"

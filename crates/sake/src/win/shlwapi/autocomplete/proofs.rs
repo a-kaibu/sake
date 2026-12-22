@@ -19,8 +19,14 @@ fn autocomplete_refusals() {
         Err(ShlwapiCase::AutoCompleteWithCom) => assert!(flags == SHACF_FILESYS_ONLY && edit && com),
         Err(
             ShlwapiCase::BrokenText
+            | ShlwapiCase::FdsaForeignItems
+            | ShlwapiCase::FdsaShape
             | ShlwapiCase::LastOutsideText
             | ShlwapiCase::LongPath
+            | ShlwapiCase::OutOfHeap
+            | ShlwapiCase::SharedWithOtherProcess
+            | ShlwapiCase::UnknownShared
+            | ShlwapiCase::UnmappableText
             | ShlwapiCase::UnmeasuredFirstAnsiPathCall
             | ShlwapiCase::UnmeasuredNullPath
             | ShlwapiCase::UnmeasuredWeights
@@ -28,7 +34,7 @@ fn autocomplete_refusals() {
             | ShlwapiCase::UnreadableText
             | ShlwapiCase::UnwritablePath,
         ) => {
-            panic!("SHAutoComplete はパスと文字列の関数の使い方で拒まない")
+            panic!("SHAutoComplete はほかの関数の使い方で拒まない")
         }
     }
 }

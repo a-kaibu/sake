@@ -8,13 +8,17 @@ use crate::{Repo, Report, Rule};
 /// GitHub Actions の伏せ字。
 const MASK: &str = "***";
 
+/// 伏せ字でない並び: URL の文字の格子 (guest/urlchars.h) は、入れた文字と同じ所を `*` と書くので、`/` の行の `file:///` は
+/// `file:***`、`w` の行の `http://www` は `http://***` になる。伏せ字は URL をスキームの初めから隠すので、スキームは前に残らない。
+const SWEPT: [&str; 3] = ["file:***", "http:***", "http://***"];
+
 /// 実機の出力の写しの名前の終わり。
 const ORACLES: [&str; 3] = [".golden", ".ja-golden", "ja.txt"];
 
 /// 実機の出力の写しに伏せ字が無い。
 pub(crate) fn masked_oracles(repo: &Repo, report: &mut Report) {
     for (path, text) in ORACLES.into_iter().flat_map(|suffix| repo.under("guest/", suffix)) {
-        for (at, _) in text.lines().enumerate().filter(|(_, line)| line.contains(MASK)) {
+        for (at, _) in text.lines().enumerate().filter(|(_, line)| SWEPT.into_iter().fold(line.to_owned(), |line, swept| line.replace(swept, "")).contains(MASK)) {
             report.add(path, at.saturating_add(1), "CI のログの伏せ字 *** が実機の出力に混ざっている: 出力のファイルか 808 の出力の SHA-256 と合わせて元の字に戻す");
         }
     }
@@ -29,6 +33,7 @@ pub(crate) const RULE: Rule = Rule {
     breaks: &[
         |repo| repo.edit("guest/strgridw.golden", |text| text.replacen("sa1=", "***=", 1)),
         |repo| repo.edit("guest/strgrid.ja-golden", |text| format!("{text}***\r\n")),
+        |repo| repo.edit("guest/urlcharsw.golden", |text| text.replacen("ftp://u:p@", "***", 1)),
         |repo| repo.edit("guest/strkindja.txt", |text| text.replacen("kind", "***", 1)),
     ],
 };

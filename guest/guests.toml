@@ -3437,3 +3437,39 @@ name = "screenhd"
 about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "shlmisc"
+about = "shlwapi の小さい関数 (SHSearchMapInt・FDSA_*・IsOS・SHStrDup・共有メモリ・DllGetVersion) を問うゲスト (`guest/shlmisc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "urlgrid"
+about = "shlwapi の URL の関数 (UrlGetPart・UrlApplyScheme の A) を、スキーム・区切り・宛先・続きの組の全てに通す格子のゲスト (`guest/urlgrid.c`、中身は `guest/urlgrid.h`)。一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "urlgridw"
+about = "shlwapi の URL の関数 (UrlGetPart・UrlApplyScheme の W) を、スキーム・区切り・宛先・続きの組の全てに通す格子のゲスト (`guest/urlgridw.c`、中身は `guest/urlgrid.h`)。一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "urlchars"
+about = "shlwapi の URL の関数 (UrlGetPart・UrlApplyScheme の A) の型紙に一つの文字 (1 バイトと、0x83 で始まる 2 バイト) を入れ、パスと宛先の形も並べて問う格子のゲスト (`guest/urlchars.c`、中身は `guest/urlchars.h`)。一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "urlcharsw"
+about = "shlwapi の URL の関数 (UrlGetPart・UrlApplyScheme の W) の型紙に 1 から 0xFFFF の全ての単位を入れ、パスと宛先の形も並べて問う格子のゲスト (`guest/urlcharsw.c`、中身は `guest/urlchars.h`)。呼び出しが 260 万回あり、crates/sake の win/shlwapi/url/tests.rs が規則を全ての行と比べる。"
+golden = true
+own = true
+tests = "urlchars"
+measured_only = true
+codepage = 1252

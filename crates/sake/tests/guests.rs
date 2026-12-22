@@ -178,6 +178,24 @@ fn strgrid_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("strgrid"), Ok(()));
 }
 
+/// `guest/shlmisc.c` (shlwapi の小さい関数) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn shlmisc_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("shlmisc"), Ok(()));
+}
+
+/// `guest/urlchars.c` (URL の関数の A の文字の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn urlchars_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("urlchars"), Ok(()));
+}
+
+/// `guest/urlgrid.c` (URL の関数の A の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn urlgrid_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("urlgrid"), Ok(()));
+}
+
 /// `guest/strgridw.c` (部分文字列を探す関数の W の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn strgridw_matches_japanese_windows() {

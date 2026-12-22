@@ -24,6 +24,7 @@ use self::env::{Repair, abi};
 pub mod gdi32;
 pub mod geom;
 mod division;
+mod dllversion;
 mod exports;
 pub mod pixels;
 mod gdiplus;

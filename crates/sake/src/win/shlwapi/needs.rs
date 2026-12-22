@@ -5,7 +5,7 @@ use kome::ThreadId;
 
 use crate::end::End;
 use crate::win::ctx::Ctx;
-use crate::win::kernel32::compare;
+use crate::win::kernel32::{compare, heap};
 use crate::win::user32::Hwnd;
 
 use super::Shlwapi;
@@ -46,4 +46,35 @@ pub(super) fn first_compare(ctx: &mut Ctx<'_, '_, Shlwapi>) -> Result<bool, End>
     let at = ctx.at();
     let (win, env) = ctx.whole();
     compare::first_compare(&mut Ctx::new(win, env, at))
+}
+
+/// プロセスのヒープから `size` バイトのブロックを取る (`zeroed` なら 0 で埋める。SHStrDup の CoTaskMemAlloc、FDSA の LocalAlloc)。
+///
+/// # 契約
+/// - 拒む: 確保できなければ `None`。領域を足す途中の失敗は `End`
+/// - 後: 使っているブロックの先頭 @test(sake::guests shlmisc::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 領域を足す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, u32, bool) -> Result<Option<u32>, End>)]
+pub(super) fn heap_alloc(ctx: &mut Ctx<'_, '_, Shlwapi>, size: u32, zeroed: bool) -> Result<Option<u32>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::alloc_bytes(&mut Ctx::new(win, env, at), size, zeroed)
+}
+
+/// プロセスのヒープの使っているブロック `start` を返す。
+///
+/// # 契約
+/// - 拒む: 使っているブロックの先頭でなければ `false` で何も変えない
+/// - 後: ブロックを解放して `true` @test(sake::guests shlmisc::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shlwapi>, u32) -> bool)]
+pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Shlwapi>, start: u32) -> bool {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    heap::free_bytes(&mut Ctx::new(win, env, at), start)
 }

@@ -426,16 +426,16 @@ enum Op {
 ///
 /// # 契約
 /// - 拒む: 今どちらの準備もしなければ `None` (変えない)
-/// - 後: 両方なら、StrStrA (`alone`) は並べ方の準備が後で 0、他は A の準備が後で ERROR_SXS_KEY_NOT_FOUND @kani(find_first_errors) @test(sake::guests strfirsts_matches_japanese_windows) @test(sake::guests strfirsti_matches_japanese_windows)
+/// - 後: 両方なら、932 の StrStrA (`sorts_last`) は並べ方の準備が後で 0、他は A の準備が後で ERROR_SXS_KEY_NOT_FOUND @kani(find_first_errors) @test(sake::guests strfirsts_matches_japanese_windows) @test(sake::guests strfirsti_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 真偽を写すだけ
 #[flux_rs::spec(fn(bool, bool, bool) -> Option<WinError>)]
-const fn prepared(converted: bool, sorted: bool, alone: bool) -> Option<WinError> {
+const fn prepared(converted: bool, sorted: bool, sorts_last: bool) -> Option<WinError> {
     match (converted, sorted) {
         (false, false) => None,
         (true, false) => Some(WinError::SXS_KEY_NOT_FOUND),
         (false, true) => Some(WinError::SUCCESS),
-        (true, true) => Some(if alone { WinError::SUCCESS } else { WinError::SXS_KEY_NOT_FOUND }),
+        (true, true) => Some(if sorts_last { WinError::SUCCESS } else { WinError::SXS_KEY_NOT_FOUND }),
     }
 }
 
@@ -457,10 +457,12 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
     let (sought, _) = read_pieces(ctx, api, family, wanted)?;
     let locale = ctx.core().code_page;
     let any = !pieces.is_empty();
+    let splits = locale == CodePage::Japanese;
     let (found, converts, sorts) = match op {
         Op::Alone => {
+            // 932 は二バイトの字を分けるのに A の準備を使い、1252 は並べ方で比べるときだけ使う (guest/strfirsta.c・strfirstx.c)。
             let (found, sorted) = find_alone(&pieces, &sought, locale);
-            (found, any, sorted)
+            (found, if splits { any } else { sorted }, sorted)
         }
         Op::First(first) => {
             // StrStrW は、探す側の初めの字がどこかにあるときだけ並べ方を使う (guest/strfirstm.c)。
@@ -478,7 +480,7 @@ fn run(ctx: &mut Ctx<'_, '_, Shlwapi>, api: &'static str, family: Family, op: Op
     };
     let converted = family == Family::Ansi && converts && ctx.dll_mut().first.begin_ansi();
     let sorted = sorts && needs::first_compare(ctx)?;
-    if let Some(error) = prepared(converted, sorted, op == Op::Alone) {
+    if let Some(error) = prepared(converted, sorted, splits && op == Op::Alone) {
         ctx.set_last_error(error)?;
     }
     let place = match found {

@@ -145,6 +145,13 @@ verified = ["crtthread.golden: policy.AppPolicyGetThreadInitializationType.found
 
 [[api]]
 module = "comctl32"
+name = "DllGetVersion"
+contract = "cbSize が 20 (DLLVERSIONINFO) か 32 (DLLVERSIONINFO2) なら版 5.82、組 0x295A、種類 2 (DLLVERSIONINFO2 は 0x00050052_295A2149 も) を書いて S_OK、他の大きさは何も書かずに E_INVALIDARG。最後のエラーは変えない。"
+unsupported = []
+verified = ["shlmisc.golden: comctl32.dll", "shlmisc.ja-golden: (comctl32.dll の全ての行)"]
+
+[[api]]
+module = "comctl32"
 name = "ImageList_Destroy"
 contract = "NULL は FALSE。並びは二つの帯のビットマップごと消して TRUE。最後のエラーは変えない。"
 unsupported = ["Comctl32Case::UnknownList"]
@@ -8215,6 +8222,48 @@ verified = ["runas.golden: runas returned, runas waited, child quoted, child cwd
 
 [[api]]
 module = "shlwapi"
+name = "DllGetVersion"
+contract = "cbSize が 20 (DLLVERSIONINFO) か 32 (DLLVERSIONINFO2) なら版 10.0、組 0x295A、種類 1 (DLLVERSIONINFO2 は 0x000A0000_295A2754 も) を書いて S_OK、他の大きさは何も書かずに E_INVALIDARG。最後のエラーは変えない。"
+unsupported = []
+verified = ["shlmisc.golden: shlwapi.dll", "shlmisc.ja-golden: (shlwapi.dll の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "FDSA_DeleteItem"
+contract = "構造体 FDSA は呼び手が持つ。範囲の内の番号なら後ろを詰めて TRUE (終わりの要素の跡は残る)、外なら FALSE。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::FdsaShape"]
+verified = ["shlmisc.golden: (FDSA_* の全ての行)", "shlmisc.ja-golden: (FDSA_* の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "FDSA_Destroy"
+contract = "構造体 FDSA は呼び手が持つ。ヒープの配列なら返して FALSE、初めの配列のままなら TRUE。構造体は変えない。配列の番地が 0xFFFFFFFF の印つきの構造体は TRUE と ERROR_INVALID_HANDLE。"
+unsupported = ["ShlwapiCase::FdsaForeignItems"]
+verified = ["shlmisc.golden: (FDSA_* の全ての行)", "shlmisc.ja-golden: (FDSA_* の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "FDSA_Initialize"
+contract = "構造体 FDSA は呼び手が持つ。伸ばす数 (1 より小さければ 1) で初めの配列の数が割り切れなければ何も書かずに FALSE。割り切れれば初めの配列を 0 で埋め、数 0 の構造体を書いて TRUE。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::FdsaShape"]
+verified = ["shlmisc.golden: (FDSA_* の全ての行)", "shlmisc.ja-golden: (FDSA_* の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "FDSA_InsertItem"
+contract = "構造体 FDSA は呼び手が持つ。番号 (数より大きければ終わり) に要素を写して入れて番号を返す。一杯なら伸ばす数だけ大きいヒープの配列 (増えた所は 0) に移す。負の番号と、伸ばす数が 0 の一杯の配列は -1。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::FdsaForeignItems", "ShlwapiCase::FdsaShape", "ShlwapiCase::OutOfHeap"]
+verified = ["shlmisc.golden: (FDSA_* の全ての行)", "shlmisc.ja-golden: (FDSA_* の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "IsOS"
+contract = "Windows 11 Home の 32 ビットのプロセスに当たる種類だけ TRUE、知らない種類は FALSE。最後のエラーは、種類 0x0E の初めが 0、0x1C の初めが ERROR_IO_PENDING、0x23 がいつも ERROR_FILE_NOT_FOUND、他は変えない。"
+unsupported = []
+verified = ["shlmisc.golden: isos", "shlmisc.ja-golden: isos"]
+
+[[api]]
+module = "shlwapi"
 name = "PathAddBackslashA"
 contract = "最後の字が `\\` でなければ `\\` を足し、新しい終わりの 0 のアドレスを返す。長さが 259 単位以上なら NULL で変えない。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
 unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
@@ -8551,10 +8600,59 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 
 [[api]]
 module = "shlwapi"
+name = "SHAllocShared"
+contract = "プロセス 0 か自分のプロセスの共有ブロックを作り、元の写し (元が NULL なら 0) を入れてハンドルを返す。プロセス 0 なら最後のエラーは 0、他は変えない。"
+unsupported = ["ShlwapiCase::OutOfHeap", "ShlwapiCase::SharedWithOtherProcess", "ShlwapiCase::UnreadableText"]
+verified = ["shlmisc.golden: (共有メモリの全ての行)"]
+
+[[api]]
+module = "shlwapi"
 name = "SHAutoComplete"
 contract = "COM を初期化していないスレッドの Edit に SHACF_FILESYS_ONLY で呼ぶと、自動補完のオブジェクトを作れずに何も付けず (手続きを替えず、DLL も読み込まない) E_OUTOFMEMORY を返し、最後のエラーを ERROR_TOO_MANY_POSTS にする。"
 unsupported = ["ShlwapiCase::UnmeasuredAutoCompleteFlags", "ShlwapiCase::UnmeasuredAutoCompleteWindow", "ShlwapiCase::AutoCompleteWithCom", "User32Case::ControlProcOnOtherWindow", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredControlMessage", "User32Case::UnmeasuredStaticImage"]
 verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.text, cb.add, cb.add2, cb.count, pb.set, pb.get, enable.off, enable.on", "dialog.golden: (init の child の font・code の値)", "dialog.golden: image.loaded, image", "comboedit.golden: autocomplete, autocomplete.dialog, autocomplete.proc_same"]
+
+[[api]]
+module = "shlwapi"
+name = "SHFreeShared"
+contract = "自分のプロセスの共有ブロックを返す。NULL のハンドルとプロセス 0 は何もしない。"
+unsupported = ["ShlwapiCase::SharedWithOtherProcess", "ShlwapiCase::UnknownShared"]
+verified = ["shlmisc.golden: (共有メモリの全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "SHLockShared"
+contract = "自分のプロセスの共有ブロックの番地。NULL のハンドルとプロセス 0 は NULL。"
+unsupported = ["ShlwapiCase::SharedWithOtherProcess", "ShlwapiCase::UnknownShared"]
+verified = ["shlmisc.golden: (共有メモリの全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "SHSearchMapInt"
+contract = "元の配列に鍵と同じ値があれば、その番号の写しの配列の値、無ければ -1。最後のエラーは変えない。"
+unsupported = []
+verified = ["shlmisc.golden: (SHSearchMapInt の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "SHStrDupA"
+contract = "既定の ANSI コードページの文字列を UTF-16 にした写しを CoTaskMemAlloc のブロックで渡して S_OK。変換できない列は置き換えの文字。NULL の文字列は出力先に NULL を書いて E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::OutOfHeap", "ShlwapiCase::UnreadableText"]
+verified = ["shlmisc.golden: dup.a", "shlmisc.ja-golden: dup.a"]
+
+[[api]]
+module = "shlwapi"
+name = "SHStrDupW"
+contract = "文字列の写しを CoTaskMemAlloc のブロックで渡して S_OK。NULL の文字列は出力先に NULL を書いて E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::OutOfHeap", "ShlwapiCase::UnreadableText"]
+verified = ["shlmisc.golden: dup.w", "shlmisc.ja-golden: dup.w"]
+
+[[api]]
+module = "shlwapi"
+name = "SHUnlockShared"
+contract = "SHLockShared の番地を返して TRUE。"
+unsupported = ["ShlwapiCase::UnknownShared"]
+verified = ["shlmisc.golden: (共有メモリの全ての行)"]
 
 [[api]]
 module = "shlwapi"
@@ -8597,6 +8695,34 @@ name = "StrStrW"
 contract = "探す側と初めの字が同じ単位で、続く字も大小を区別する並べ方で同じ列の、初めのアドレス。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
 unsupported = ["ShlwapiCase::UnmeasuredWeights", "ShlwapiCase::UnreadableText"]
 verified = ["strgridw.golden: (sa0 から sf340 の、4 字の長さ 0 から 4 の全ての列の行の ss の欄)", "strgridw.golden: null", "strgridw.ja-golden: (全ての行の ss の欄)", "strsame.golden: (仲間の全ての行)", "strmarkc.golden: (前の字ごとの印の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "UrlApplySchemeA"
+contract = "スキームの無い URL (URL_APPLY_FORCEAPPLY なら在っても) に、ファイルの推測 (ドライブと UNC の名前を file の URL にする)、名前の推測 (ftp・www・home・mosaic)、既定の http:// の順に、頼まれた初めのものを付ける。付けないなら何も書かずに S_FALSE。URL・バッファ・大きさのどれかが NULL か、大きさが 0 なら E_INVALIDARG。終わりの 0 まで収まらなければ要る大きさを書いて E_POINTER。A は既定の ANSI コードページの間を往復し、長さはバイトの数で、空の URL だけが最後のエラーを ERROR_INVALID_PARAMETER にする。"
+unsupported = ["ShlwapiCase::UnmappableText", "ShlwapiCase::UnreadableText"]
+verified = ["urlgrid.golden: (全ての行)", "urlgrid.ja-golden: (全ての行)", "urlchars.golden: (全ての行)", "urlchars.ja-golden: (全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "UrlApplySchemeW"
+contract = "スキームの無い URL (URL_APPLY_FORCEAPPLY なら在っても) に、ファイルの推測 (ドライブと UNC の名前を file の URL にする)、名前の推測 (ftp・www・home・mosaic)、既定の http:// の順に、頼まれた初めのものを付ける。付けないなら何も書かずに S_FALSE。URL・バッファ・大きさのどれかが NULL か、大きさが 0 なら E_INVALIDARG。終わりの 0 まで収まらなければ要る大きさを書いて E_POINTER。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::UnmappableText", "ShlwapiCase::UnreadableText"]
+verified = ["urlgridw.golden: (全ての行)", "urlcharsw.golden: (全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "UrlGetPartA"
+contract = "URL の部分 (スキーム・宛先・名前・合言葉・番号・問い合わせ) を写す。宛先を持つスキームは ftp・gopher・http・https・news・nntp・snews・telnet と、宛先だけの file。無い部分は E_INVALIDARG、宛先の無い URL は E_FAIL、7 からの部分は E_UNEXPECTED。URL_PARTFLAG_KEEPSCHEME は宛先の部分の前にスキームと `:` を置く。URL・バッファ・大きさのどれかが NULL か、大きさが 0 なら E_INVALIDARG。終わりの 0 まで収まらなければ要る大きさを書いて E_POINTER。空の部分は A が S_FALSE、W が S_OK。A は既定の ANSI コードページの間を往復し、長さはバイトの数で、空の URL だけが最後のエラーを ERROR_INVALID_PARAMETER にする。"
+unsupported = ["ShlwapiCase::UnmappableText", "ShlwapiCase::UnreadableText"]
+verified = ["urlgrid.golden: (全ての行)", "urlgrid.ja-golden: (全ての行)", "urlchars.golden: (全ての行)", "urlchars.ja-golden: (全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "UrlGetPartW"
+contract = "URL の部分 (スキーム・宛先・名前・合言葉・番号・問い合わせ) を写す。宛先を持つスキームは ftp・gopher・http・https・news・nntp・snews・telnet と、宛先だけの file。無い部分は E_INVALIDARG、宛先の無い URL は E_FAIL、7 からの部分は E_UNEXPECTED。URL_PARTFLAG_KEEPSCHEME は宛先の部分の前にスキームと `:` を置く。URL・バッファ・大きさのどれかが NULL か、大きさが 0 なら E_INVALIDARG。終わりの 0 まで収まらなければ要る大きさを書いて E_POINTER。空の部分は A が S_FALSE、W が S_OK。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::UnmappableText", "ShlwapiCase::UnreadableText"]
+verified = ["urlgridw.golden: (全ての行)", "urlcharsw.golden: (全ての行)"]
 
 [[api]]
 module = "user32"
