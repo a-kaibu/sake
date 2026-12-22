@@ -7,6 +7,9 @@ use crate::win::api::unsupported;
 use crate::win::cases::Advapi32Case;
 use crate::win::state;
 
+/// Inno Setup の作るアンインストールの鍵の名前の終わり。
+const INNO_KEY: &str = "_is1";
+
 /// 名前の区切りの読み方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Spelling {
@@ -57,21 +60,22 @@ pub(super) const fn segment(spelling: Spelling, empty: bool) -> Option<bool> {
 /// 子を探す。知らない子を通るかも確かめる。
 ///
 /// # 契約
-/// - 拒む: 無いキー、中身を測っていない (Windows の持つ [`Known::Partial`]・[`Known::Values`] の) キーの並べていない子なら `End`
-/// - 後: 大文字と小文字を区別せずに一致する子。無ければ `None`
+/// - 拒む: 無いキー、中身を測っていない (Windows の持つ [`Known::Partial`]・[`Known::Values`] の) キーの並べていない子と、[`Known::Installed`] のキーの Inno Setup の鍵でない子なら `End`
+/// - 後: 大文字と小文字を区別せずに一致する子。無ければ `None` @test(sake::guests unins::the_default_host_matches_windows)
 pub(super) fn child(registry: &Registry, api: &'static str, parent: KeyId, name: &str) -> Result<Option<KeyId>, End> {
     let node = registry.node(parent).ok_or(state("レジストリのキー"))?;
     match (node.children.get(&folded(name)), node.known) {
         (Some(id), _) => Ok(Some(*id)),
         (None, Known::All | Known::Names) => Ok(None),
-        (None, Known::Values | Known::Partial) => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
+        (None, Known::Installed) if name.ends_with(INNO_KEY) => Ok(None),
+        (None, Known::Values | Known::Partial | Known::Installed) => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
     }
 }
 
 /// 名前の並び (`\` で区切る) をたどる。
 ///
 /// # 契約
-/// - 拒む: [`parts`]・[`child`] の拒む名前なら `End`
+/// - 拒む: [`parts`]・[`child`] の拒む名前か、在るかを知らない [`Known::Installed`] のキーで終わる名前なら `End`
 /// - 後: 名前の並びを `spelling` で読んだ先のキー (空の名前は `from`)。無ければ `None`
 pub(super) fn walk(registry: &Registry, api: &'static str, from: KeyId, name: &str, spelling: Spelling) -> Result<Option<KeyId>, End> {
     if name.is_empty() {
@@ -84,5 +88,8 @@ pub(super) fn walk(registry: &Registry, api: &'static str, from: KeyId, name: &s
             None => return Ok(None),
         }
     }
-    Ok(Some(at))
+    match registry.node(at).ok_or(state("レジストリのキー"))?.known {
+        Known::Installed => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
+        Known::All | Known::Values | Known::Names | Known::Partial => Ok(Some(at)),
+    }
 }

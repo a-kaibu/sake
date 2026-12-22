@@ -2183,8 +2183,31 @@ about = "コードページ 932 で、RICHEDIT の手続きを受け継いだ子
 exit = 42
 
 [[guest]]
+name = "richbare"
+about = "kernel32・user32・gdi32 だけを import したプロセスが riched20.dll と riched32.dll を続けて読み込んだ後の、読み込まれている DLL を書くゲスト (`guest/richbare.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rich20"
+about = "riched20.dll の RichEdit20A の手続きを受け継いだクラスの子を作り、文書を EM_STREAMIN で読むゲスト (`guest/rich20.c`、体験版 c02c の TRichEditViewer)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "rich20ja"
+about = "コードページ 932 で、RichEdit20A の手続きを受け継いだ子に日本語の文書を EM_STREAMIN で読むゲスト (`guest/rich20ja.c`、期待は guest/rich20ja.ja-golden、体験版 c02c)。"
+exit = 42
+
+[[guest]]
 name = "stdctl"
 about = "Common-Controls 6 の manifest のあるプロセスで、LISTBOX・BUTTON・STATIC の手続きを受け継いだクラスの子を作るゲスト (`guest/stdctl.c`、資源は `guest/stdctl.rc`、体験版 c02c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ctltwo"
+about = "システムのクラスの手続きを受け継いだ子の二つ目以降と、孫のボタンと、子の MoveWindow のゲスト (`guest/ctltwo.c`、資源は `guest/ctltwo.rc`、体験版 c02c)。"
 golden = true
 codepage = 1252
 
@@ -2496,6 +2519,11 @@ name = "wow64dir"
 about = "32 ビットのシステムのディレクトリ (GetSystemWow64DirectoryA) を確かめるゲスト (`guest/wow64dir.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "unins"
+about = "入れていないアプリの Inno Setup のアンインストールの鍵を RegOpenKeyExA で開くゲスト (`guest/unins.c`、体験版 c02c)。"
+golden = true
 
 [[guest]]
 name = "wincurver"

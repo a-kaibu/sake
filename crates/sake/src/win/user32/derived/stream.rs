@@ -1,10 +1,10 @@
-//! RICHEDIT の EM_STREAMIN: ゲストの呼び返しから文書を読む。
+//! RICHEDIT と RichEdit20A の EM_STREAMIN: ゲストの呼び返しから文書を読む。
 //!
-//! Windows 実機 (guest/richview.golden・guest/richja.ja-golden):
+//! Windows 実機 (guest/richview.golden・guest/richja.ja-golden・guest/rich20.golden・guest/rich20ja.ja-golden):
 //! - SF_TEXT は、0xFFE バイトずつ、呼び返しが 0 バイトを渡すまで呼ぶ。文書は読んだものに替わり、読んだバイト数を返す。
 //! - SF_RTF は、0xFFC バイトを一度呼び、RTF でなければ文書を空にし、dwError を -16 にして 0 を返す。プロセスで最初の SF_RTF は、呼び返しの
 //!   前に最後のエラーを 0 にする。
-//! - どちらも変えた印を立て、終わりに最後のエラーを ERROR_INVALID_HANDLE にする。
+//! - 変えた印は [`super::rich::modified_after`]。どちらも終わりに最後のエラーを ERROR_INVALID_HANDLE にする。
 
 use crate::end::End;
 use crate::guest::Va;
@@ -19,8 +19,10 @@ use crate::win::kernel32::codepage::cp932;
 use crate::win::user32::User;
 use crate::win::state;
 use super::super::Hwnd;
-use super::RICH_EDIT_PROC;
+use super::rich::Change;
 
+/// 断る訳に書く名前。
+const API: &str = "EM_STREAMIN";
 /// EDITSTREAM の dwError の位置。
 const ERROR_OFFSET: u32 = 4;
 /// RTF でない文書の dwError。
@@ -136,13 +138,13 @@ pub(super) fn plain(code_page: CodePage, text: &[u8]) -> bool {
 /// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 pub(super) fn begin(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, stream: u32) -> Result<Reply, End> {
-    let format = Format::of(wparam).ok_or(unsupported(RICH_EDIT_PROC, User32Case::UnmeasuredStream))?;
+    let format = Format::of(wparam).ok_or(unsupported(API, User32Case::UnmeasuredStream))?;
     let [cookie, error, callback] = match ctx.read_or_raise::<[u32; 3]>(Va::new(stream))? {
         Ok(fields) => fields,
         Err(reply) => return Ok(reply),
     };
     if error != 0 || callback == 0 {
-        return Err(unsupported(RICH_EDIT_PROC, User32Case::UnmeasuredStream));
+        return Err(unsupported(API, User32Case::UnmeasuredStream));
     }
     if format == Format::Rtf && !core::mem::replace(&mut ctx.dll_mut().local.rich_read, true) {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -179,7 +181,7 @@ fn ask(streaming: Streaming) -> Reply {
 /// 篩型で絞らない: ゲストの手続きの答えはどの値でも (受け取って確かめるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Streaming, u32, &[Vec<u8>]) -> Result<Reply, End>)]
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, mut streaming: Streaming, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
-    let unmeasured = unsupported(RICH_EDIT_PROC, User32Case::UnmeasuredStream);
+    let unmeasured = unsupported(API, User32Case::UnmeasuredStream);
     let [buffer, count] = contents else { return Err(state("EM_STREAMIN の呼び返しの中身")) };
     let count = u32::from_le_bytes(count.as_slice().try_into().map_err(|_| state("EM_STREAMIN のバイト数の欄"))?);
     let Some(given) = usize::try_from(count).ok().and_then(|count| buffer.get(..count)).filter(|_| result == 0) else {
@@ -190,18 +192,18 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, mut streaming: Streaming, re
     match format {
         Format::Text if !given.is_empty() => {
             // 字の途中で切れた呼び返しの後の Windows の数え方は測っていない。
-            if plain(ctx.core().code_page, given) { Ok(ask(streaming)) } else { Err(unsupported(RICH_EDIT_PROC, User32Case::UnmeasuredRichCharacters)) }
+            if plain(ctx.core().code_page, given) { Ok(ask(streaming)) } else { Err(unsupported(API, User32Case::UnmeasuredRichCharacters)) }
         }
         Format::Text => {
             let read = u32::try_from(streaming.text.len()).map_err(|_| state("読んだ文書の長さ"))?;
-            super::rich::replace(ctx.dll_mut(), hwnd, streaming.text)?;
+            super::rich::replace(ctx.dll_mut(), hwnd, Change::Read, streaming.text)?;
             ctx.fail(WinError::INVALID_HANDLE, read)
         }
         Format::Rtf => {
             if given.len() < RTF_START.len() || given.starts_with(RTF_START) {
-                return Err(unsupported(RICH_EDIT_PROC, User32Case::RtfDocument));
+                return Err(unsupported(API, User32Case::RtfDocument));
             }
-            super::rich::replace(ctx.dll_mut(), hwnd, Vec::new())?;
+            super::rich::replace(ctx.dll_mut(), hwnd, Change::Refused, Vec::new())?;
             if let Err(reply) = ctx.write_or_raise(Va::new(stream.wrapping_add(ERROR_OFFSET)), &NOT_RTF.to_le_bytes())? {
                 return Ok(reply);
             }

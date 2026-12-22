@@ -5,7 +5,8 @@
 //! 元の手続きを CallWindowProcA で呼ぶ。元の手続き ([`Base`] ごとの sake.dll の入口) は、初めに受ける WM_NCCREATE で、ウィンドウに
 //! 自分の状態 ([`Derived`]) を持たせる。
 //!
-//! Windows 実機 (808、体験版 c02c と同じ形) で測ったこと: RICHEDIT は guest/richview.golden と guest/richja.ja-golden、LISTBOX・BUTTON・STATIC
+//! Windows 実機 (808、体験版 c02c と同じ形) で測ったこと: RICHEDIT は guest/richview.golden と guest/richja.ja-golden、
+//! RichEdit20A は guest/rich20.golden と guest/rich20ja.ja-golden、LISTBOX・BUTTON・STATIC
 //! (Common-Controls 6 の manifest のあるプロセス) は guest/stdctl.golden。
 //!
 //! どの種類も、見えない親の中の隠れた子だけを扱う。
@@ -20,7 +21,7 @@ mod button;
 mod label;
 
 pub use self::class::Queries;
-pub use self::rich::RichText;
+pub use self::rich::{Edition, RichText};
 pub(super) use self::button::NFR_ANSI;
 pub(super) use self::uistate::{WM_CHANGEUISTATE, WM_QUERYUISTATE, WM_UPDATEUISTATE, change as change_ui_state, query as query_ui_state, update as update_ui_state};
 
@@ -37,6 +38,8 @@ use super::api::WM_NCCREATE;
 
 /// RICHEDIT の手続きの、sake.dll の入口の名前。
 pub(super) const RICH_EDIT_PROC: &str = "RichEditProc";
+/// RichEdit20A の手続きの、sake.dll の入口の名前。
+pub(super) const RICH_EDIT_20_PROC: &str = "RichEdit20AProc";
 /// LISTBOX の手続きの、sake.dll の入口の名前。
 pub(super) const LIST_BOX_PROC: &str = "ListBoxProc";
 /// BUTTON の手続きの、sake.dll の入口の名前。
@@ -74,8 +77,8 @@ pub enum Derived {
 /// 受け継がれるシステムのクラス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Base {
-    /// RICHEDIT。
-    RichEdit,
+    /// RICHEDIT か RichEdit20A。
+    RichEdit(Edition),
     /// LISTBOX。
     ListBox,
     /// BUTTON。
@@ -94,7 +97,8 @@ impl Base {
     #[flux_rs::spec(fn(Self) -> &str)]
     const fn proc_name(self) -> &'static str {
         match self {
-            Base::RichEdit => RICH_EDIT_PROC,
+            Base::RichEdit(Edition::One) => RICH_EDIT_PROC,
+            Base::RichEdit(Edition::Two) => RICH_EDIT_20_PROC,
             Base::ListBox => LIST_BOX_PROC,
             Base::Button => BUTTON_PROC,
             Base::Static => STATIC_PROC,
@@ -132,7 +136,7 @@ fn receive(ctx: &mut Ctx<'_, '_, User>, base: Base, [hwnd, message, wparam, lpar
     let child = matches!(window.family, Family::Child { .. });
     let derived = match &window.role {
         Role::Control(_) => return super::control::control_proc(ctx, (hwnd, message, wparam, lparam)),
-        Role::Guest if message == WM_NCCREATE && child => return create(ctx, base, handle, [wparam, lparam]),
+        Role::Guest if message == WM_NCCREATE && child => return create(ctx, base, handle, lparam),
         Role::Derived(derived) => derived.as_ref().clone(),
         Role::Guest | Role::Dialog(_) | Role::Screen => return Err(unsupported(api, User32Case::ControlProcOnOtherWindow)),
     };
@@ -143,11 +147,11 @@ fn receive(ctx: &mut Ctx<'_, '_, User>, base: Base, [hwnd, message, wparam, lpar
         return Ok(Reply::Return(0));
     }
     match (base, derived) {
-        (Base::RichEdit, Derived::RichEdit(rich)) => rich::message(ctx, handle, rich, [message, wparam, lparam]),
+        (Base::RichEdit(edition), Derived::RichEdit(rich)) if rich.edition() == edition => rich::message(ctx, handle, rich, [message, wparam, lparam]),
         (Base::ListBox, Derived::ListBox { font }) => list::message(ctx, handle, font, [message, wparam, lparam]),
         (Base::Button, Derived::Button { font, default }) => button::message(ctx, handle, (font, default), [message, wparam, lparam]),
         (Base::Static, Derived::Static { font }) => label::message(ctx, handle, font, [message, wparam, lparam]),
-        (Base::RichEdit | Base::ListBox | Base::Button | Base::Static, Derived::RichEdit(_) | Derived::ListBox { .. } | Derived::Button { .. } | Derived::Static { .. }) => {
+        (Base::RichEdit(_) | Base::ListBox | Base::Button | Base::Static, Derived::RichEdit(_) | Derived::ListBox { .. } | Derived::Button { .. } | Derived::Static { .. }) => {
             Err(unsupported(api, User32Case::ControlProcOnOtherWindow))
         }
     }
@@ -162,8 +166,8 @@ fn receive(ctx: &mut Ctx<'_, '_, User>, base: Base, [hwnd, message, wparam, lpar
 /// - 失敗: 変えうる ctx — 状態を持たせた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Base, Hwnd, [u32; 2]) -> Result<Reply, End>)]
-fn create(ctx: &mut Ctx<'_, '_, User>, base: Base, hwnd: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Base, Hwnd, u32) -> Result<Reply, End>)]
+fn create(ctx: &mut Ctx<'_, '_, User>, base: Base, hwnd: Hwnd, lparam: u32) -> Result<Reply, End> {
     let api = base.proc_name();
     let [_, _, _, _, _, _, _, _, style, title, _, ex_style] = match ctx.read_or_raise::<[u32; 12]>(Va::new(lparam))? {
         Ok(fields) => fields,
@@ -179,7 +183,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, base: Base, hwnd: Hwnd, [wparam, lparam]:
     }
     let themed = class::common_controls_6(ctx, api)?;
     let derived = match base {
-        Base::RichEdit => return rich::create(ctx, hwnd, creation),
+        Base::RichEdit(edition) => return rich::create(ctx, hwnd, edition, creation),
         Base::ListBox | Base::Button | Base::Static if !themed => None,
         Base::ListBox => list::created(creation),
         Base::Button => button::created(creation),
@@ -187,7 +191,8 @@ fn create(ctx: &mut Ctx<'_, '_, User>, base: Base, hwnd: Hwnd, [wparam, lparam]:
     };
     let derived = derived.ok_or(unsupported(api, User32Case::UnmeasuredDerivedCreation))?;
     adopt(ctx, hwnd, derived)?;
-    super::defproc::def_window_proc_a(ctx, (hwnd.0, WM_NCCREATE, wparam, lparam))
+    // 題名は長さを切らずに覚える (guest/ctltwo.golden の label.length)。
+    set_text(ctx, api, hwnd, title, None)
 }
 
 /// ウィンドウ `hwnd` に状態 `derived` を持たせる。
@@ -259,7 +264,21 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, text: u3
 /// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win) fn rich_edit_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    receive(ctx, Base::RichEdit, [hwnd, message, wparam, lparam])
+    receive(ctx, Base::RichEdit(Edition::One), [hwnd, message, wparam, lparam])
+}
+
+/// RichEdit20A の手続き (sake.dll の RichEdit20AProc)。
+///
+/// # 契約
+/// - 拒む: [`receive`] の拒むもの
+/// - 後: [`receive`] の答え @test(sake::guests rich20::the_default_host_matches_windows) @test(sake::guests rich20ja_matches_japanese_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`receive`] の失敗
+///
+/// 篩型で絞らない: ゲストの手続きの引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(in crate::win) fn rich_edit_20_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    receive(ctx, Base::RichEdit(Edition::Two), [hwnd, message, wparam, lparam])
 }
 
 /// LISTBOX の手続き (sake.dll の ListBoxProc)。

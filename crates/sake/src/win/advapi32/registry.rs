@@ -192,7 +192,7 @@ fn known_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) -> Re
     let Some(id) = resolve(ctx, api, key)? else { return Ok(None) };
     match ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.known {
         Known::All => Ok(Some(id)),
-        Known::Values | Known::Names | Known::Partial => Err(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder)),
+        Known::Values | Known::Names | Known::Partial | Known::Installed => Err(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder)),
     }
 }
 
@@ -210,7 +210,7 @@ fn readable_key(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, key: u32) ->
     let Some(id) = resolve(ctx, api, key)? else { return Ok(None) };
     match ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?.known {
         Known::All | Known::Values => Ok(Some(id)),
-        Known::Names | Known::Partial => Err(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder)),
+        Known::Names | Known::Partial | Known::Installed => Err(unsupported(api, Advapi32Case::WindowsKeyValuesAndOrder)),
     }
 }
 
@@ -633,7 +633,7 @@ fn reg_delete_key_a(ctx: &mut Ctx<'_, '_, Advapi32>, (key, name): (u32, u32)) ->
     let node = ctx.dll().registry.node(id).ok_or(state("レジストリのキー"))?;
     match node.known {
         Known::All => {}
-        Known::Values | Known::Names | Known::Partial => return Err(unsupported(API, Advapi32Case::WindowsKeyValuesAndOrder)),
+        Known::Values | Known::Names | Known::Partial | Known::Installed => return Err(unsupported(API, Advapi32Case::WindowsKeyValuesAndOrder)),
     }
     if !node.children.is_empty() {
         return Ok(Reply::Return(ACCESS_DENIED));

@@ -353,6 +353,12 @@ fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repaint): (u32,
     if window.thread != at.thread {
         return Err(unsupported(API, User32Case::OtherThreadsWindow));
     }
+    if let super::Family::Child { parent, .. } = window.family {
+        if repaint == 0 {
+            return Err(unsupported(API, User32Case::ChildWindowPos));
+        }
+        return super::child::arrange::arrange(ctx, Hwnd(hwnd), parent, [HWND_TOP, x, y, cx, cy, super::child::arrange::PLACE_FLAGS]);
+    }
     move_window_case(window.visible, window.style, repaint != 0).map_err(|case| unsupported(API, case))?;
     move_hidden(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed))
 }
@@ -400,7 +406,7 @@ pub(in crate::win::user32) fn moved_flags(now: Rect, target: Rect) -> Option<u32
 ///
 /// # 契約
 /// - 拒む: 位置だけが変わり、ずらした座標が 32 ビットに収まらなければ `End`。移す先が無ければ内部の不変条件の違反
-/// - 後: ウィンドウが無くなったか、範囲に収めた移す先が今の長方形と同じなら、移す先を忘れて段は無い。位置だけが違えば、ウィンドウとクライアントの長方形をずらし、WM_WINDOWPOSCHANGED とアイコンを尋ねる段 @test(sake::guests wizpop::the_default_host_matches_windows)。大きさも違えば WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、アイコンを尋ねる段 @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests scrollbars::the_default_host_matches_windows)
+/// - 後: ウィンドウが無くなったか、範囲に収めた移す先が今の長方形と同じなら、移す先を忘れて段は無い。位置だけが違えば、ウィンドウとクライアントの長方形をずらし、WM_WINDOWPOSCHANGED と (子でなければ) アイコンを尋ねる段 @test(sake::guests wizpop::the_default_host_matches_windows)。大きさも違えば WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、(子でなければ) アイコンを尋ねる段 @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests scrollbars::the_default_host_matches_windows)
 /// - 変える: user
 /// - 失敗: 変えうる user — 移す先を忘れた後で、子孫の座標が 32 ビットに収まらないと分かって止まる
 ///
@@ -409,6 +415,9 @@ pub(in crate::win::user32) fn moved_flags(now: Rect, target: Rect) -> Option<u32
 pub(super) fn moved_steps(user: &mut User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let target = user.placing.get(&hwnd).copied().ok_or(crate::win::state("動かす先の長方形が無い"))?;
     let now = user.windows.get(&hwnd).map(|window| (window.window, window.client));
+    // 子には題名の欄が無く、アイコンを尋ねない (guest/ctltwo.golden の movewindow)。
+    let child = user.windows.get(&hwnd).is_some_and(|window| matches!(window.family, super::Family::Child { .. }));
+    let icons = (!child).then_some(Step::AskIcons(hwnd));
     let Some((now, client, kept)) = now.and_then(|(now, client)| moved_flags(now, target).map(|kept| (now, client, kept))) else {
         user.placing.remove(&hwnd);
         return Ok(Vec::new());
@@ -420,13 +429,10 @@ pub(super) fn moved_steps(user: &mut User, hwnd: Hwnd) -> Result<Vec<Step>, End>
         let shift = target.left.checked_sub(now.left).zip(target.top.checked_sub(now.top));
         let client = shift.and_then(|(across, down)| client.moved(across, down));
         client.and_then(|client| user.place(hwnd, target, client)).ok_or(unsupported("SetWindowPos", User32Case::MoveOverflow))?;
-        return Ok(vec![changed, Step::AskIcons(hwnd)]);
+        return Ok([changed].into_iter().chain(icons).collect());
     }
-    Ok(vec![
-        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: HWND_TOP, flags: MOVE_CALC | kept }, Check::CalcSize(hwnd)),
-        changed,
-        Step::AskIcons(hwnd),
-    ])
+    let sized = send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after: HWND_TOP, flags: MOVE_CALC | kept }, Check::CalcSize(hwnd));
+    Ok([sized, changed].into_iter().chain(icons).collect())
 }
 
 /// # 契約

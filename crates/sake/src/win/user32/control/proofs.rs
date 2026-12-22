@@ -11,7 +11,7 @@ fn user_system_class_atoms_differ() {
     let (Some(left), Some(right)) = (all[a].atom(), all[b].atom()) else { panic!("user32 のクラスにアトムが無い") };
     assert!(left < 0xC000);
     assert_ne!(left, right);
-    assert!(SystemClass::RichEdit.atom().is_none() && SystemClass::RichEdit20A.atom().is_none());
+    assert!(SystemClass::RichEdit.atom().is_none() && SystemClass::RichEdit20A.atom().is_none() && SystemClass::RichEdit20W.atom().is_none());
 }
 
 /// ダイアログの符号: 押しボタンだけが DLGC_BUTTON を持ち、既定の押しボタンと他の押しボタンは別の印。

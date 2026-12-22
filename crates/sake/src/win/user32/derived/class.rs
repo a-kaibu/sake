@@ -1,4 +1,4 @@
-//! GetClassInfoA が答えるシステムのクラス (EDIT・LISTBOX・BUTTON・STATIC・COMBOBOX・SCROLLBAR と、riched32 の RICHEDIT)。
+//! GetClassInfoA が答えるシステムのクラス (EDIT・LISTBOX・BUTTON・STATIC・COMBOBOX・SCROLLBAR と、riched20・riched32 の RichEdit のクラス)。
 //!
 //! Windows 実機: システムのクラスは、モジュールが NULL でも自分のモジュールでも引け、hInstance の欄は問うたモジュールになる。
 //! Common-Controls 6 の manifest のあるプロセス (guest/stdctl.golden・guest/clsinit.golden) は comctl32 の版 6 のクラスを、無いプロセス
@@ -256,21 +256,18 @@ pub(in crate::win::user32) fn describe(ctx: &mut Ctx<'_, '_, User>, api: &'stati
     Ok(([style, proc_addr, 0, window_extra, instance, 0, cursor.0, background, 0, name], atom))
 }
 
-/// モジュール `instance` に問うた RICHEDIT の WNDCLASSA の語とアトム (riched32 を読み込んだ後)。
+/// モジュール `instance` に問うた RichEdit のクラスの WNDCLASSA の語とアトム (そのクラスを作る DLL を読み込んだ後)。
 ///
 /// # 契約
-/// - 拒む: RichEdit20A (GetClassInfoA で測っていない) なら `End`、境界の入口が尽きれば内部の不変条件の違反
-/// - 後: GetClassInfoExA と同じ様式・手続き・追加のバイト・背景に、問うたモジュールと名前。カーソルは NULL で、最後のエラーは変えない @test(sake::guests richview::the_default_host_matches_windows)
+/// - 拒む: 境界の入口が尽きれば内部の不変条件の違反
+/// - 後: GetClassInfoExA と同じ様式・手続き・追加のバイト・背景に、問うたモジュールと名前。カーソルは NULL で、最後のエラーは変えない @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests rich20::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — クラスを登録する途中で止まる
 ///
 /// 篩型で絞らない: モジュールと番地はどの値でも (写すだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, SystemClass, u32, u32) -> Result<([u32; 10], u16), End>)]
-pub(in crate::win::user32) fn describe_rich(ctx: &mut Ctx<'_, '_, User>, api: &'static str, class: SystemClass, instance: u32, name: u32) -> Result<([u32; 10], u16), End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, SystemClass, u32, u32) -> Result<([u32; 10], u16), End>)]
+pub(in crate::win::user32) fn describe_rich(ctx: &mut Ctx<'_, '_, User>, class: SystemClass, instance: u32, name: u32) -> Result<([u32; 10], u16), End> {
     use super::super::richedit::{CLASS_BACKGROUND, CLASS_STYLE};
-    if class != SystemClass::RichEdit {
-        return Err(unsupported(api, User32Case::GlobalClassLookup));
-    }
     let (atom, proc_addr) = super::super::control::ensure_class(ctx, class)?;
     Ok(([CLASS_STYLE, proc_addr, 0, class.window_extra(), instance, 0, 0, CLASS_BACKGROUND, 0, name], atom))
 }

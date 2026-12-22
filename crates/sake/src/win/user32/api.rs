@@ -279,7 +279,7 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
             }
             match (known, rich) {
                 (Some(class), _) => super::derived::class::describe(ctx, API, class, instance, class_name)?,
-                (None, Some(class)) => super::derived::class::describe_rich(ctx, API, class, instance, class_name)?,
+                (None, Some(class)) => super::derived::class::describe_rich(ctx, class, instance, class_name)?,
                 (None, None) if SYSTEM_CLASSES.contains(&key.as_slice()) => return Err(unsupported(API, User32Case::NullModuleSystemClass)),
                 (None, None) => return ctx.fail(WinError::CLASS_DOES_NOT_EXIST, 0),
             }

@@ -60,7 +60,7 @@ fn fill(registry: &mut Registry, key: KeyId, values: &[Row]) {
 ///
 /// # 契約
 /// - 前: `microsoft` に Windows の子は無い @caller
-/// - 後: 子を知らない Windows の下に、値 `values` の全てを知っている CurrentVersion と、無い値 [`NO_OWNER`] だけを知っている Windows NT の CurrentVersion を足す @test(sake::guests wincurver::the_default_host_matches_windows)
+/// - 後: 子を知らない Windows の下に、値 `values` の全てを知っている CurrentVersion (と、入れたアプリの鍵の親 Uninstall) と、無い値 [`NO_OWNER`] だけを知っている Windows NT の CurrentVersion を足す @test(sake::guests wincurver::the_default_host_matches_windows)
 /// - 変える: registry
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
@@ -69,6 +69,7 @@ pub(super) fn add(registry: &mut Registry, microsoft: KeyId, values: &[Row]) {
     let windows = registry.add(microsoft, "Windows", Known::Partial);
     let current = registry.add(windows, "CurrentVersion", Known::Values);
     fill(registry, current, values);
+    registry.add(current, "Uninstall", Known::Installed);
     let nt = registry.add(microsoft, "Windows NT", Known::Partial);
     let current = registry.add(nt, "CurrentVersion", Known::Partial);
     if let Some(node) = registry.node_mut(current) {

@@ -35,6 +35,9 @@ pub(super) enum Known {
     Names,
     /// 並べた子があることだけ。他の子・持つ値の他の値・並びは知らない (根と会社のキー)。
     Partial,
+    /// 入れたアプリの鍵の親 (Uninstall)。在るかも中身も入れたアプリで変わるので、このキー自身と他の子は知らない。Inno Setup の鍵
+    /// (名前が `_is1` で終わる) は、ゲストが作った (並べた) 子の他は無い (guest/unins.golden)。
+    Installed,
 }
 
 /// 文字列の値の種類。
@@ -125,6 +128,11 @@ impl Registry {
             let software = self.add(root, "Software", Known::Names);
             for vendor in vendors {
                 let id = self.add(software, vendor, Known::Partial);
+                if root == USER_ROOT && *vendor == "Microsoft" {
+                    let windows = self.add(id, "Windows", Known::Partial);
+                    let current = self.add(windows, "CurrentVersion", Known::Partial);
+                    self.add(current, "Uninstall", Known::Installed);
+                }
                 if root == MACHINE_ROOT && *vendor == "Microsoft" {
                     // HKEY_LOCAL_MACHINE\Software\Microsoft\Direct3D は値が無く、子のキーは三つ (guest/regopen.golden の d3d.*)。
                     let direct3d = self.add(id, "Direct3D", Known::All);

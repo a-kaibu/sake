@@ -129,6 +129,8 @@ pub enum SystemClass {
     RichEdit,
     /// RichEdit20A (riched32 が一緒に読み込む riched20、[`super::richedit`])。
     RichEdit20A,
+    /// RichEdit20W (riched20 の W 版のクラス)。
+    RichEdit20W,
     /// VideoRenderer (動画を映す quartz のウィンドウ、[`super::screen`])。
     Screen,
 }
@@ -152,6 +154,7 @@ impl SystemClass {
             Self::Progress => b"msctls_progress32",
             Self::RichEdit => b"RICHEDIT",
             Self::RichEdit20A => b"RichEdit20A",
+            Self::RichEdit20W => b"RichEdit20W",
             Self::Screen => b"VideoRenderer",
         }
     }
@@ -174,7 +177,7 @@ impl SystemClass {
             Self::Static => Some(0x8082),
             Self::ComboBox => Some(0x8085),
             Self::Progress => Some(0x80A0),
-            Self::RichEdit | Self::RichEdit20A | Self::Screen => None,
+            Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W | Self::Screen => None,
         }
     }
 
@@ -189,7 +192,7 @@ impl SystemClass {
     pub const fn window_extra(self) -> u32 {
         match self {
             Self::Dialog => 30,
-            Self::RichEdit | Self::RichEdit20A => 4,
+            Self::RichEdit | Self::RichEdit20A | Self::RichEdit20W => 4,
             Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::Screen => 0,
         }
     }
@@ -220,14 +223,15 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Button => super::needs::api_gate(ctx, Dll::Sake, super::derived::BUTTON_PROC)?,
         SystemClass::Static => super::needs::api_gate(ctx, Dll::Sake, super::derived::STATIC_PROC)?,
         SystemClass::RichEdit => super::needs::api_gate(ctx, Dll::Sake, super::derived::RICH_EDIT_PROC)?,
-        SystemClass::Edit | SystemClass::ComboBox | SystemClass::Progress | SystemClass::RichEdit20A | SystemClass::Screen => super::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?,
+        SystemClass::RichEdit20A => super::needs::api_gate(ctx, Dll::Sake, super::derived::RICH_EDIT_20_PROC)?,
+        SystemClass::Edit | SystemClass::ComboBox | SystemClass::Progress | SystemClass::RichEdit20W | SystemClass::Screen => super::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?,
     };
     let atom = match class.atom() {
         Some(atom) => atom,
         None => ctx.dll_mut().take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?,
     };
     let (style, background) = match class {
-        SystemClass::RichEdit | SystemClass::RichEdit20A => (super::richedit::CLASS_STYLE, super::richedit::CLASS_BACKGROUND),
+        SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::RichEdit20W => (super::richedit::CLASS_STYLE, super::richedit::CLASS_BACKGROUND),
         SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
     };
     let entry = Class {

@@ -6,17 +6,18 @@ use crate::win::api::{Api, api};
 use crate::win::kernel32::slots::tls_expand;
 use crate::win::kernel32::sync::{section_wait, section_wake};
 use crate::win::user32::control::control_proc;
-use crate::win::user32::derived::{button_proc, list_box_proc, rich_edit_proc, static_proc};
+use crate::win::user32::derived::{button_proc, list_box_proc, rich_edit_20_proc, rich_edit_proc, static_proc};
 use crate::win::user32::msg::peek_message;
 
-/// kernelbase.dll だけが呼ぶ関数と、システムのコントロール (Edit など) のウィンドウの手続きの入口 (ControlProc と、ゲストのクラスが受け継ぐ RichEditProc・ListBoxProc・ButtonProc・StaticProc)。
-pub static APIS: [Api; 9] = [
+/// kernelbase.dll だけが呼ぶ関数と、システムのコントロール (Edit など) のウィンドウの手続きの入口 (ControlProc と、ゲストのクラスが受け継ぐ RichEditProc・RichEdit20AProc・ListBoxProc・ButtonProc・StaticProc)。
+pub static APIS: [Api; 10] = [
     api!(Sake, "SectionWait", section_wait),
     api!(Sake, "SectionWake", section_wake),
     api!(Sake, "TlsExpand", tls_expand),
     api!(Sake, "PeekMessageHost", peek_message, crate::win::api::FirstUse::CALLED),
     api!(Sake, "ControlProc", control_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "RichEditProc", rich_edit_proc, crate::win::api::FirstUse::BOTH),
+    api!(Sake, "RichEdit20AProc", rich_edit_20_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "ListBoxProc", list_box_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "ButtonProc", button_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "StaticProc", static_proc, crate::win::api::FirstUse::BOTH),

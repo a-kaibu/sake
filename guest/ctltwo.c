@@ -89,6 +89,8 @@ void entry(void) {
     derive("button", "BUTTON", "SakeButton", 5, 5);
     window("grandchild", 5, "SakeButton", 0, 0x44010000u, "On page", 4, 5, 97, 21, page);
     window("child", 5, "SakeButton", 0, 0x44010000u, "On form", 471, 302, 97, 21, form);
+    /* 5 番の手続きはボタンのもの。other は SakePage なので外す。 */
+    inherited[5] = NULL;
     other = window("other", 5, "SakePage", 0, WS_PAGE, "", 0, 0, 487, 219, form);
     put_value("other.uistate", (DWORD)SendMessageA(other, WM_QUERYUISTATE, 0, 0));
     put("\r\n");
@@ -105,6 +107,7 @@ void entry(void) {
     move(made[2], 205, 64, 351, 222);
     move(made[2], 205, 64, 300, 40);
     place("sized", made[2], NULL, 0, 0, 310, 50, 0x16u);
+    move(made[2], 200, 60, 320, 60);
     made[3] = window("label3", 5, "SakeLabel", 0, 0x44000180u, "", 0, 0, 0, 0, other);
     text_length("label3.length", made[3]);
     drain();

@@ -10,15 +10,17 @@ use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::super::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
-use super::super::{Family, Hwnd};
+use super::super::{Family, Hwnd, Rect};
 use super::{Spot, spot};
 
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。
 const REORDER_FLAGS: u32 = 0x0013;
 /// SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW。
 const REVEAL_FLAGS: u32 = 0x0057;
-/// SWP_NOZORDER | SWP_NOACTIVATE。
-const PLACE_FLAGS: u32 = 0x0014;
+/// SWP_NOZORDER | SWP_NOACTIVATE (MoveWindow も同じ)。
+pub(in crate::win::user32) const PLACE_FLAGS: u32 = 0x0014;
+/// SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE。
+const SIZE_FLAGS: u32 = 0x0016;
 /// 隠れた親の中の、位置も大きさも変わらない WM_WINDOWPOSCHANGED に足される旗 (SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE)。
 const UNMOVED: u32 = 0x0008 | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
 
@@ -42,12 +44,14 @@ pub(super) enum Arrangement {
     Reveal,
     /// 渡した位置と大きさに置く。
     Place,
+    /// 渡した大きさにする。
+    Size,
 }
 
 /// SetWindowPos の後ろの窓 `after` と旗 `flags` の形。
 ///
 /// # 契約
-/// - 拒む: 旗が SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE か、後ろの窓が NULL でそれに SWP_NOZORDER | SWP_SHOWWINDOW を足した形か SWP_NOZORDER | SWP_NOACTIVATE でなければ `None`
+/// - 拒む: 旗が SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE か、後ろの窓が NULL でそれに SWP_NOZORDER | SWP_SHOWWINDOW を足した形か SWP_NOZORDER | SWP_NOACTIVATE (に SWP_NOMOVE を足した形) でなければ `None`
 /// - 後: 並びを替える形の後ろの窓は、HWND_TOP なら上、HWND_BOTTOM なら下、他は兄弟の番号 @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @kani(user_child_arrangement)
 ///
 /// 篩型で絞らない: 語はどの値でも (比べるだけ)
@@ -60,6 +64,7 @@ pub(super) const fn arrangement(after: u32, flags: u32) -> Option<Arrangement> {
         (sibling, REORDER_FLAGS) => Some(Arrangement::Reorder(Slot::Under(Hwnd(sibling)))),
         (0, REVEAL_FLAGS) => Some(Arrangement::Reveal),
         (0, PLACE_FLAGS) => Some(Arrangement::Place),
+        (0, SIZE_FLAGS) => Some(Arrangement::Size),
         _ => None,
     }
 }
@@ -103,8 +108,8 @@ fn move_to(siblings: &mut Vec<Hwnd>, hwnd: Hwnd, slot: Slot) {
 /// 親 `parent` の隠れた子 `hwnd` の SetWindowPos。`request` は後ろの窓・x・y・cx・cy・旗。
 ///
 /// # 契約
-/// - 拒む: コントロール、[`arrangement`] の拒む形、見える親の中、並びに無い兄弟の後ろ、見えると印のある子を見せること、今と違う置き場所 (Windows で測っていない) なら `End`。親か並びの中の子が無ければ内部の不変条件の違反
-/// - 後: 渡した値の WM_WINDOWPOSCHANGING を送り、もう並びの行き先にいるか同じ置き場所ならそれで終え、他は並びを替えるか WS_VISIBLE を立てて、親のクライアントの左上からの位置の WM_WINDOWPOSCHANGED を送って TRUE を返す列を始める。最後のエラーは変えない @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows)
+/// - 拒む: コントロール、[`arrangement`] の拒む形、見える親の中、並びに無い兄弟の後ろ、見えると印のある子を見せること、負の大きさ (Windows で測っていない) なら `End`。親か並びの中の子が無ければ内部の不変条件の違反
+/// - 後: 渡した値の WM_WINDOWPOSCHANGING を送り、もう並びの行き先にいるか同じ置き場所ならそれで終え、他は並びを替えるか WS_VISIBLE を立てて、親のクライアントの左上からの位置の WM_WINDOWPOSCHANGED を送るか、違う置き場所なら [`super::super::place::moved_steps`] を送って TRUE を返す列を始める。最後のエラーは変えない @test(sake::guests ownedtool::the_default_host_matches_windows) @test(sake::guests stdctl::the_default_host_matches_windows) @test(sake::guests ctltwo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 /// - 順序: 並びか様式を替えてから WM_WINDOWPOSCHANGED を送る
@@ -122,7 +127,9 @@ pub(in crate::win::user32) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, p
         return Err(unsupported(API, User32Case::ChildInShownParent));
     }
     let given = [x, y, cx, cy].map(u32::cast_signed);
-    let Spot { place, .. } = spot(user, hwnd)?;
+    let Spot { rect, place } = spot(user, hwnd)?;
+    let pos = |message, rect, flags| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after, rect, flags }), check: Check::Nothing });
+    let asking = pos(WM_WINDOWPOSCHANGING, given, flags);
     let effect = match asked {
         Arrangement::Reorder(slot) => {
             let siblings = &user.window(parent.0).ok_or(state("子の親が無い"))?.children;
@@ -134,11 +141,23 @@ pub(in crate::win::user32) fn arrange(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, p
         }
         Arrangement::Reveal if window.visible => return Err(refused),
         Arrangement::Reveal => Some(Effect::ShowChild(hwnd)),
-        Arrangement::Place if given != place => return Err(refused),
-        Arrangement::Place => None,
+        Arrangement::Place | Arrangement::Size => {
+            let [x, y, width, height] = given;
+            let corner = match asked {
+                Arrangement::Size => [place[0], place[1]],
+                Arrangement::Reorder(_) | Arrangement::Reveal | Arrangement::Place => [x, y],
+            };
+            if width < 0 || height < 0 {
+                return Err(refused);
+            }
+            let left = rect.left.wrapping_sub(place[0]).wrapping_add(corner[0]);
+            let top = rect.top.wrapping_sub(place[1]).wrapping_add(corner[1]);
+            ctx.dll_mut().placing.insert(hwnd, Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) });
+            let thread = ctx.thread();
+            return seq::run(ctx, thread, vec![asking, Step::MoveHidden(hwnd)], Done::Value(TRUE));
+        }
     };
-    let pos = |message, rect, flags| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam: Param::Pos(WindowPos { hwnd, after, rect, flags }), check: Check::Nothing });
-    let mut steps = vec![pos(WM_WINDOWPOSCHANGING, given, flags)];
+    let mut steps = vec![asking];
     if let Some(effect) = effect {
         steps.push(Step::Effect(effect));
         steps.push(pos(WM_WINDOWPOSCHANGED, place, flags | UNMOVED));
@@ -207,7 +226,8 @@ mod proofs {
             }
             Some(Arrangement::Reveal) => assert!(after == 0 && flags == 0x57),
             Some(Arrangement::Place) => assert!(after == 0 && flags == 0x14),
-            None => assert!(flags != 0x13 && (after != 0 || flags != 0x57 && flags != 0x14)),
+            Some(Arrangement::Size) => assert!(after == 0 && flags == 0x16),
+            None => assert!(flags != 0x13 && (after != 0 || flags != 0x57 && flags != 0x14 && flags != 0x16)),
         }
     }
 }
