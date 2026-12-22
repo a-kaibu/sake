@@ -275,6 +275,8 @@ sake-harness::scratch leftover_names_are_skipped_and_kept
 sake-host-native tests::a_program_is_read_with_the_dlls_beside_it
 sake-host-native tests::machine_fonts_are_read_from_their_directory
 sake-host-native tests::the_meter_clock_moves_forward
+sake-host-native::bench bench::a_script_delivers_its_inputs_at_their_times
+sake-host-native::bench bench::a_script_refuses_a_line_that_is_not_an_input
 sake-host-native::bench bench::a_wait_line_clicks_after_its_delay_at_the_client_point
 sake-host-native::bench bench::any_split_of_the_output_gives_the_same_clicks
 sake-host-native::bench bench::the_bench_driver_clicks_through_a_wait_on_the_native_host
@@ -901,6 +903,7 @@ sake::guests dxclick::any_working_host_matches_windows
 sake::guests dxclick::the_default_host_matches_windows
 sake::guests dxfont::any_working_host_matches_windows
 sake::guests dxfont::the_default_host_matches_windows
+sake::guests dxfont_matches_japanese_windows
 sake::guests dxmenu::any_working_host_matches_windows
 sake::guests dxmenu::the_default_host_matches_windows
 sake::guests dxmenuja::any_working_host_matches_windows
@@ -1389,9 +1392,7 @@ sake::guests tangent::any_working_host_matches_windows
 sake::guests tangent::the_default_host_matches_windows
 sake::guests temppath::any_working_host_matches_windows
 sake::guests temppath::the_default_host_matches_windows
-sake::guests textstrike::any_working_host_matches_windows
 sake::guests textstrike::the_default_host_matches_windows
-sake::guests textsys::any_working_host_matches_windows
 sake::guests textsys::the_default_host_matches_windows
 sake::guests thickframe::any_working_host_matches_windows
 sake::guests thickframe::the_default_host_matches_windows

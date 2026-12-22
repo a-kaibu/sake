@@ -47,6 +47,10 @@ pub enum Role {
     Dialog(super::dialog::Modal),
 }
 
+// どのウィンドウもこの大きさを持つ (ウィンドウの表の節は十一個分をまとめて取る)。大きな中身の種類は Box に置く。
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(core::mem::size_of::<Role>() <= 48);
+
 /// 家族の関数。
 pub static APIS: [Api; 6] = [
     api!(User32, "GetWindow", get_window),

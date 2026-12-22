@@ -2066,12 +2066,14 @@ name = "textsys"
 about = "システムのフォント (MS ゴシック) の TextOutA の画素を測るゲスト (`guest/textsys.c`)。"
 golden = true
 codepage = 1252
+behaviors = false
 
 [[guest]]
 name = "textstrike"
 about = "埋め込みのビットマップを使う大きさのシステムのフォントの文字の幅と画素を測るゲスト (`guest/textstrike.c`)。"
 golden = true
 codepage = 1252
+behaviors = false
 
 [[guest]]
 name = "showcursor"

@@ -278,7 +278,7 @@ pub enum Kind {
     /// CBS_DROPDOWN の ComboBox。
     ComboBox {
         /// 一覧。
-        list: List,
+        list: Box<List>,
         /// 開いた一覧の高さ (画素)。
         dropped: i32,
     },
@@ -461,7 +461,7 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
                 return Err(User32Case::UnmeasuredControlStyle);
             }
             let style = (style & !WS_VSCROLL) | CBS_HASSTRINGS;
-            Ok(Plan { class: SystemClass::ComboBox, style, ex_style, kind: Kind::ComboBox { list: List::new(style & CBS_SORT != 0), dropped: 0 } })
+            Ok(Plan { class: SystemClass::ComboBox, style, ex_style, kind: Kind::ComboBox { list: Box::new(List::new(style & CBS_SORT != 0)), dropped: 0 } })
         }
         ItemClass::Named(name) if *name == PROGRESS_CLASS.encode_utf16().collect::<Vec<u16>>() => {
             if !comctl32 {
