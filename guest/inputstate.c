@@ -85,13 +85,15 @@ static const char *const kinds[KINDS] = {"key", "move", "button", "timer", "pain
 static const DWORD masks[KINDS] = {1, 2, 4, 0x10, 0x20};
 static const UINT ranges[][2] = {{0, 0}, {0x600, 0x601}, {0x100, 0x100}, {0x101, 0x101}, {0x109, 0x10F}, {0x200, 0x200}, {0x201, 0x201}, {0x202, 0x20A}, {0x113, 0x113}, {0x0F, 0x0F}, {0xFF, 0x300}, {0x100, 0}, {0x300, 0x10}};
 
-static void make(int kind, int step) {
+static int moves;
+
+static void make(int kind) {
     switch (kind) {
         case KEY:
             send(INPUT_KEYBOARD, 0x7C, 0);
             break;
         case MOVE:
-            send(INPUT_MOUSE, step % 2 ? 100 : 160, 0x8001);
+            send(INPUT_MOUSE, moves++ % 2 ? 100 : 160, 0x8001);
             break;
         case BUTTON:
             send(INPUT_MOUSE, 0, MOUSEEVENTF_LEFTDOWN);
@@ -116,6 +118,58 @@ static void unmake(int kind) {
     }
 }
 
+/* 同じ取り出しを続けたときの印。last_error と番号と、その後の一つの種類の印。 */
+static void look(const char *name, UINT how, DWORD mask) {
+    MSG m;
+    m.message = 0;
+    SetLastError(MARK);
+    put(name);
+    answer(" peek", (DWORD)PeekMessageA(&m, NULL, 0, 0, how));
+    put("  message=");
+    put_hex(m.message);
+    answer(" status", GetQueueStatus(mask));
+}
+
+static void repeats(void) {
+    make(MOVE);
+    look("move.first", PM_NOREMOVE, 2);
+    look("move.second", PM_NOREMOVE, 2);
+    look("move.take", PM_REMOVE, 2);
+    look("move.none", PM_NOREMOVE, 2);
+    drain();
+    make(MOVE);
+    look("move.straight", PM_REMOVE, 2);
+    drain();
+    make(BUTTON);
+    look("button.first", PM_NOREMOVE, 4);
+    look("button.take", PM_REMOVE, 6);
+    look("button.none", PM_NOREMOVE, 6);
+    unmake(BUTTON);
+    drain();
+    SetTimer(win, 5, 1000, NULL);
+    Sleep(1100);
+    look("timer.first", PM_NOREMOVE, 0x10);
+    look("timer.second", PM_NOREMOVE, 0x10);
+    look("timer.take", PM_REMOVE, 0x10);
+    look("timer.none", PM_NOREMOVE, 0x10);
+    Sleep(1000);
+    answer("timer.again", GetQueueStatus(0x10));
+    look("timer.again", PM_REMOVE, 0x10);
+    KillTimer(win, 5);
+    drain();
+    InvalidateRect(win, NULL, 0);
+    answer("paint.first", GetQueueStatus(0x20));
+    InvalidateRect(win, NULL, 0);
+    answer("paint.second", GetQueueStatus(0x20));
+    look("paint.peek", PM_REMOVE, 0x20);
+    InvalidateRect(win, NULL, 0);
+    look("paint.peek", PM_REMOVE, 0x20);
+    ValidateRect(win, NULL);
+    InvalidateRect(win, NULL, 0);
+    answer("paint.third", GetQueueStatus(0x20));
+    drain();
+}
+
 void entry(void) {
     MSG m;
     int kind;
@@ -132,7 +186,7 @@ void entry(void) {
     Sleep(200);
     drain();
     for (kind = 0; kind < KINDS; kind++) {
-        make(kind, 0);
+        make(kind);
         put(kinds[kind]);
         put("\r\n");
         state(masks[kind]);
@@ -140,7 +194,7 @@ void entry(void) {
         unmake(kind);
         drain();
         for (i = 0; i < (int)(sizeof ranges / sizeof ranges[0]); i++) {
-            make(kind, i);
+            make(kind);
             put(kinds[kind]);
             put(" ");
             put_hex(ranges[i][0]);
@@ -158,6 +212,7 @@ void entry(void) {
         }
     }
     SetLastError(MARK);
+    repeats();
     answer("none.pointer", (DWORD)PostThreadMessageA(3, 0x0C, 0, 0));
     answer("none.listbox", (DWORD)PostThreadMessageA(3, 0x189, 0, 0));
     put("inputstate: end\r\n");
