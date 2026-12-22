@@ -36,7 +36,7 @@ static const GUID CLASSES[] = {
 };
 
 /* 入口が受けるかを調べる IID。Debug..Debug6, Tools..Tools2, DRED の設定..設定2, SDKConfiguration, SDKConfiguration1, DeviceFactory,
- * DeviceConfiguration, 装置, 装置の検査, 知らせの列 */
+ * DeviceConfiguration, 装置, 装置の検査, 知らせの列 (装置へも照会する) */
 static const GUID OPENED[] = {
     {0x344488B7, 0x6846, 0x474B, {0xB9, 0x89, 0xF0, 0x27, 0x44, 0x82, 0x45, 0xE0}},
     {0xAFFAA4CA, 0x63FE, 0x4D8E, {0xB8, 0xAD, 0x15, 0x90, 0x00, 0xAF, 0x43, 0x04}},
@@ -58,6 +58,18 @@ static const GUID OPENED[] = {
     {0x189819F1, 0x1DB6, 0x4B57, {0xBE, 0x54, 0x18, 0x21, 0x33, 0x9B, 0x85, 0xF7}},
     {0x3FEBD6DD, 0x4973, 0x4787, {0x81, 0x94, 0xE4, 0x5F, 0x9E, 0x28, 0x92, 0x3E}},
     {0x0742A90B, 0xC387, 0x483F, {0xB9, 0x46, 0x30, 0xA7, 0xE4, 0xE6, 0x14, 0x58}},
+};
+/* 新しい装置の IID (ID3D12Device11..14) と、装置が答えそうな他の IID: IDXGIObject, IDXGIDevice, IDXGIAdapter, ID3D12DeviceChild, ID3D12Pageable */
+static const GUID NEWER[] = {
+    {0x5405C344, 0xD457, 0x444E, {0xB4, 0xDD, 0x23, 0x66, 0xE4, 0x5A, 0xEE, 0x39}},
+    {0x5AF5C532, 0x4C91, 0x4CD0, {0xB5, 0x41, 0x15, 0xA4, 0x05, 0x39, 0x5F, 0xC5}},
+    {0x14EECFFC, 0x4DF8, 0x40F7, {0xA1, 0x18, 0x5C, 0x81, 0x6F, 0x45, 0x69, 0x5E}},
+    {0x5F6E592D, 0xD895, 0x44C2, {0x8E, 0x4A, 0x88, 0xAD, 0x49, 0x26, 0xD3, 0x23}},
+    {0xAEC22FB8, 0x76F3, 0x4639, {0x9B, 0xE0, 0x28, 0xEB, 0x43, 0xA6, 0x7A, 0x2E}},
+    {0x54EC77FA, 0x1377, 0x44E6, {0x8C, 0x32, 0x88, 0xFD, 0x5F, 0x44, 0xC8, 0x4C}},
+    {0x2411E7E1, 0x12AC, 0x4CCF, {0xBD, 0x14, 0x97, 0x98, 0xE8, 0x53, 0x4D, 0xC0}},
+    {0x905DB94B, 0xA00C, 0x4140, {0x9D, 0xF5, 0x2B, 0x64, 0xCA, 0x9E, 0xA3, 0x57}},
+    {0x63EE58FB, 0x1268, 0x4835, {0x86, 0xDA, 0xF0, 0x08, 0xCE, 0x62, 0xF0, 0xD6}},
 };
 /* 実験の機能: ShaderModels, TiledResourceTier4, MetaCommand, ComputeOnlyDevices */
 static const GUID FEATURES[] = {
@@ -141,6 +153,17 @@ static void creations(void) {
     void *first, *second, *unknown = UNSET;
     DWORD i;
     HRESULT hr;
+    /* 装置が無い時の失敗と、作らない確かめ */
+    device("cold.level", 0, NULL, 0xA000, &DEVICE[0]);
+    device("cold.level", 1, NULL, 0xC200, &DEVICE[0]);
+    SetLastError(1234);
+    line("cold.check", (DWORD)D3D12CreateDevice(NULL, 0xB000, &DEVICE[0], NULL));
+    line("cold.check.last", GetLastError());
+    SetLastError(1234);
+    line("cold.check", (DWORD)D3D12CreateDevice(NULL, 0xA000, &DEVICE[0], NULL));
+    line("cold.check.last", GetLastError());
+    device("cold.iid", 0, NULL, 0xB000, &NOBODY);
+    device("cold.iid", 1, NULL, 0xB000, &NOBODY);
     first = device("device", 0, NULL, 0xB000, &DEVICE[0]);
     second = device("device", 1, NULL, 0xB000, &DEVICE[0]);
     line("device.same", first == second);
@@ -149,10 +172,11 @@ static void creations(void) {
         line("device.refs", release(first));
         line("device.removed", (DWORD)SLOT(CALL0, first, 37)(first));
         line("device.nodes", (DWORD)SLOT(CALL0, first, 7)(first));
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < 8; i++) {
+            DWORD kind = i < 6 ? i : (i == 6 ? 0x80000000u : 0xFFFFFFFFu);
             put("device.increment.");
-            put_hex(i);
-            field("=", (DWORD)SLOT(CALL1, first, 15)(first, i));
+            put_hex(kind);
+            field("=", (DWORD)SLOT(CALL1, first, 15)(first, kind));
             put("\r\n");
         }
         hr = SLOT(CALL2, first, 0)(first, (DWORD)&IUNKNOWN, (DWORD)&unknown);
@@ -175,6 +199,34 @@ static void creations(void) {
                 release(found);
             }
         }
+        for (i = 0; i < sizeof(OPENED) / sizeof(OPENED[0]); i++) {
+            void *found = UNSET;
+            hr = SLOT(CALL2, first, 0)(first, (DWORD)&OPENED[i], (DWORD)&found);
+            put("device.opened.");
+            put_hex(i);
+            field("=", (DWORD)hr);
+            field(" out=", shown(found));
+            field(" same=", found == first);
+            put("\r\n");
+            if (shown(found) == 1) {
+                release(found);
+            }
+        }
+        for (i = 0; i < sizeof(NEWER) / sizeof(NEWER[0]); i++) {
+            void *found = UNSET;
+            hr = SLOT(CALL2, first, 0)(first, (DWORD)&NEWER[i], (DWORD)&found);
+            put("device.newer.");
+            put_hex(i);
+            field("=", (DWORD)hr);
+            field(" out=", shown(found));
+            field(" same=", found == first);
+            put("\r\n");
+            if (shown(found) == 1) {
+                release(found);
+            }
+        }
+        line("device.refs.end", (DWORD)SLOT(CALL0, first, 1)(first));
+        line("device.refs.end", release(first));
     }
     for (i = 0; i < 16; i++) {
         void *made = device("level", i, NULL, levels[i], &DEVICE[0]);
