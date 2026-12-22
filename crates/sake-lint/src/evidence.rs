@@ -56,6 +56,7 @@ pub(crate) const GOLDEN_RULE: Rule = Rule {
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("export PYTHONUTF8=1\n", "")),
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("wait \"$release\" || released=$?\n", "")),
         |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("local root=\"target/sake-guest-$worker\"", "local root=\"$out\"")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace(" --measured-font-list", "")),
         |repo| repo.edit(GUEST_BIN, |text| text.replace("dir.join(format!(\"{}.exe\", guest.name))", "dir.join(format!(\"{}.dat\", guest.name))")),
         |repo| repo.edit("guest/track.c", |text| text.replace("    line(\"last_input\", take_last_input());\n", "")),
     ],
@@ -161,6 +162,9 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !SEPARATE.iter().all(|step| repo.text(WINDOWS_SH).contains(step)) {
         report.add(WINDOWS_SH, 1, format!("並べて動かす sake の組が自分の写し (C:\\) を持たないか、実機の比較がビルドの終わりを待たない: {SEPARATE:?}"));
     }
+    if !repo.text(WINDOWS_SH).contains(MEASURED_LIST) {
+        report.add(WINDOWS_SH, 1, format!("sake の実ホストの書体の一覧が、比べる記録と同じ実機で測ったものでない: {MEASURED_LIST:?}"));
+    }
     let guests = crate::guests::listed(repo, report);
     let goldens: Vec<&str> = repo.under("guest/", ".golden").map(|(path, _)| path).collect();
     if goldens.is_empty() {
@@ -219,6 +223,8 @@ const TIMER_CALLS: [&str; 3] = [
 ];
 /// 並べて動かすものが互いに乱さないための手順: ビルドの終わりを待ってから実機の時刻を測り、sake の組は自分の写しで動かす。
 const SEPARATE: [&str; 3] = ["\nwait \"$release\" || released=$?\n", "local root=\"target/sake-guest-$worker\"\n", "\"$(exe_of \"$name\" \"$root\")\" --fonts"];
+/// 実機の出力と比べる sake の実ホストは、書体の一覧も実機で測ったものにする (試験の `FontList::Measured` と同じ)。
+const MEASURED_LIST: &str = " run \"$(exe_of \"$name\" \"$root\")\" --fonts target/fonts --measured-font-list ";
 /// sake-guest が全てのゲストを書き出す所。
 const GUEST_BIN_WRITES: &str = "sake_testkit::GUESTS.iter().try_for_each(|guest| std::fs::write(dir.join(format!(\"{}.exe\", guest.name)), guest.exe))";
 
