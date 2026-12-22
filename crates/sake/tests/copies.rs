@@ -8,7 +8,7 @@
 mod copies {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
+    use sake::run::Options;
     use sake_testkit::synth::writer;
 
     /// 書き込みの大きさ。
@@ -19,7 +19,7 @@ mod copies {
         let exe = writer(SIZE);
         let mut host = FakeHost::new(Behavior { chunk, ..Behavior::default() });
         let mut outcome = None;
-        let info = allocation_counter::measure(|| outcome = Some(run(&mut host, &exe, Options::default())));
+        let info = allocation_counter::measure(|| outcome = Some(host.run(&exe, Options::default())));
         assert_eq!(outcome.map(|outcome| outcome.end), Some(End::Exited { code: 1, exception: None }));
         assert_eq!(host.file("written.txt").map(<[u8]>::len), Some(usize::try_from(SIZE).unwrap()));
         info.bytes_total

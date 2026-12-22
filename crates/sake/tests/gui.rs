@@ -22,7 +22,7 @@ mod gui {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{Frame, Sound, SoundFormat};
-    use sake::run::{Options, Reference, Speakers, run};
+    use sake::run::{Options, Reference, Speakers};
     use sake::trace::{self, text};
     use sake::win::gdi32::surface::{Area, Region};
     use sake_testkit::{GUI, GUI_EXIT, GUI_GOLDEN};
@@ -41,7 +41,7 @@ mod gui {
     #[test]
     fn the_gui_scenario_matches_windows() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, GUI, Options::default());
+        let outcome = host.run(GUI, Options::default());
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         assert_eq!(outcome.end, End::Exited { code: GUI_EXIT, exception: None }, "{stdout}");
         assert_eq!(stdout, String::from_utf8_lossy(GUI_GOLDEN));
@@ -58,7 +58,7 @@ mod gui {
     #[test]
     fn the_host_sees_what_the_guest_reads() {
         let mut host = FakeHost::new(Behavior::default());
-        run(&mut host, GUI, without_speakers());
+        host.run(GUI, without_speakers());
         let frame = host.frames().last().cloned().unwrap();
         assert_eq!((frame.left, frame.top, frame.width, frame.height), (100, 100, 160, 120));
         let golden = String::from_utf8_lossy(GUI_GOLDEN).into_owned();
@@ -81,7 +81,7 @@ mod gui {
     #[test]
     fn without_a_speaker_only_the_sound_lines_differ() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, GUI, without_speakers());
+        let outcome = host.run(GUI, without_speakers());
         assert_eq!(outcome.end, End::Exited { code: GUI_EXIT, exception: None });
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         let golden = String::from_utf8_lossy(GUI_GOLDEN).into_owned();

@@ -9,14 +9,14 @@ mod gdi {
     use proptest::prelude::*;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
+    use sake::run::Options;
     use sake::win::gdi32::surface::{Area, Depth, Layout, Quad, Region, Rgb, from_raw, rop3, to_raw, uses_pattern, uses_source};
     use sake_testkit::{GDI, GDI_EXIT, GDI_GOLDEN};
 
     #[test]
     fn the_gdi_scenario_matches_windows() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, GDI, Options::default());
+        let outcome = host.run(GDI, Options::default());
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         assert_eq!(outcome.end, End::Exited { code: GDI_EXIT, exception: None }, "{stdout}");
         assert_eq!(stdout, String::from_utf8_lossy(GDI_GOLDEN));

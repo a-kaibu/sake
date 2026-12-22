@@ -97,6 +97,7 @@ fn the_contracts_rule_detects_the_fourth_quarter_of_its_breakages() {
 /// 壊し方の一覧を分ける数。
 const QUARTERS: usize = 4;
 
+/// 並べるのは nextest に任せ、一つの試験は一つの構文木を引き継ぐ (試験の中でも並べると、同じ構文木を CPU の数の二乗だけ作り直した)。
 fn contract_breakages_are_detected(quarter: usize) {
     let clean = repo();
     let found: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id == CONTRACTS).collect();
@@ -105,12 +106,10 @@ fn contract_breakages_are_detected(quarter: usize) {
         let size = rule.breaks.len().div_ceil(QUARTERS);
         let offset = size.saturating_mul(quarter).min(rule.breaks.len());
         let breaks = &rule.breaks[offset..offset.saturating_add(size).min(rule.breaks.len())];
-        crate::each_in_groups(breaks, |group| {
-            let mut trees = crate::Trees::new();
-            for &(at, breakage) in group {
-                breakage_is_detected(rule, &clean, offset.saturating_add(at), *breakage, &mut trees);
-            }
-        });
+        let mut trees = crate::Trees::new();
+        for (at, &breakage) in breaks.iter().enumerate() {
+            breakage_is_detected(rule, &clean, offset.saturating_add(at), breakage, &mut trees);
+        }
     }
 }
 
