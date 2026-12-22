@@ -273,7 +273,7 @@ fn ansi_format(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, code_page: Co
 /// 作った文字 `text` を入れ物に書いて答える。
 ///
 /// # 契約
-/// - 拒む: 長さを表せないか、1252 の制御文字があれば `Unsupported`
+/// - 拒む: 長さを表せなければ `Unsupported`
 /// - 後: 大きさ 0 なら終わりの 0 を含む長さだけを返し、収まれば書いて同じ長さを返す。収まらなければ 0 と ERROR_INSUFFICIENT_BUFFER で、A 版は収まるバイトまで書く @test(sake::guests datefmt::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -285,7 +285,7 @@ fn write(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, chars: Chars, code_
         Chars::Wide => (terminated(text), text.len().saturating_add(1)),
         Chars::Ansi => {
             let mut bytes = match code_page {
-                CodePage::Western => text.iter().map(|unit| western_fit(*unit)).collect::<Option<Vec<u8>>>().ok_or_else(|| unsupported(api, Kernel32Case::CharNotIn1252))?,
+                CodePage::Western => text.iter().map(|unit| western_fit(*unit)).collect::<Vec<u8>>(),
                 CodePage::Japanese => cp932_bytes(text),
             };
             bytes.push(0);

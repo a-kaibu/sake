@@ -1,0 +1,20 @@
+// guest/accelmake.c の資源: 名前 MAKEACC (1252 と 932 で違う文字になる 0x80 以上の文字の行と、仮想キーの行) と番号 7 と 8 の表。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+MAKEACC ACCELERATORS
+BEGIN
+    0x70, 301, VIRTKEY, SHIFT
+    "b", 302
+    0x20AC, 303, ASCII
+END
+
+7 ACCELERATORS
+BEGIN
+    0x71, 401, VIRTKEY
+END
+
+8 ACCELERATORS
+BEGIN
+    0x72, 501, VIRTKEY
+END

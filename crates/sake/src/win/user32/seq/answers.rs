@@ -30,8 +30,7 @@ impl Check {
             | Check::Fill { .. }
             | Check::Equals(_)
             | Check::MenuInit(_)
-            | Check::IconFound
-            | Check::SamePlace { .. } => None,
+            | Check::IconFound => None,
         }
     }
 }

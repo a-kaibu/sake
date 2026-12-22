@@ -2,8 +2,10 @@
 //! 列を空にしては `MsgWaitForMultipleObjects(1, &process, FALSE, INFINITE, QS_ALLINPUT)` で子の終わりか新しい入力を待つ。
 //!
 //! Windows 実機 (guest/msgwait.golden) で測った規則:
-//! - 待つ種類が QS_SENDMESSAGE を含み、別のスレッドから送られて手続きへまだ渡していないメッセージがあれば WAIT_OBJECT_0 + nCount
-//!   (sent.first・sent.again)。含まなければ数えない (guest/msgwaitall.golden の sent.*)。
+//! - 待つ種類が QS_SENDMESSAGE を含み、別のスレッドから送られて手続きへまだ渡していないメッセージの新しい印があれば WAIT_OBJECT_0 + nCount
+//!   (sent.first・sent.again)。含まなければ数えず (guest/msgwaitall.golden の sent.*)、GetQueueStatus で印を降ろした後は解けない
+//!   (guest/queuestat.golden の sent.waiting)。
+//! - 待つ種類はどのビットでもよく、知らないビットもエラーにしない (guest/inputscan.golden の mask)。
 //! - 最後に確かめた後で入った入力 ([`super::changes`]) が待つ種類と重なれば、シグナルの対象があっても先に
 //!   WAIT_OBJECT_0 + nCount (event.both)。
 //! - fWaitAll が FALSE なら、次にシグナルの対象の最も前のもの (event.only)。TRUE なら、全ての対象がシグナルで、かつ
@@ -20,7 +22,8 @@
 
 use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
-use super::changes::{QS_ALLINPUT, QS_KEY, QS_PAINT, QS_POSTMESSAGE, QS_SENDMESSAGE, QS_TIMER, Seen, newer};
+use super::changes::{QS_ALLINPUT, QS_TIMER};
+use super::msgstate::fresh;
 use super::User;
 use crate::end::{End, or_limit};
 use crate::guest::Va;
@@ -41,15 +44,6 @@ pub static APIS: [Api; 2] = [
 /// 名前 (拒むとき)。
 const API: &str = "MsgWaitForMultipleObjects";
 
-/// 測った待つ種類 (guest/msgwait.golden。0xFF は Inno Setup の起動役の待つ種類で ff.*、0x4BF は guest/msgwaitall.golden)。
-const MEASURED_MASKS: [u32; 5] = [QS_ALLINPUT, QS_KEY, QS_POSTMESSAGE, QS_INNO, QS_PAL];
-
-/// Inno Setup の起動役の待つ種類 (QS_ALLINPUT から QS_ALLPOSTMESSAGE と QS_RAWINPUT を除いたもの)。
-const QS_INNO: u32 = 0x00FF;
-
-/// 体験版 2037 (Softpal の PAL.dll) の待つ種類 (QS_ALLINPUT から QS_SENDMESSAGE を除いたもの)。
-const QS_PAL: u32 = 0x04BF;
-
 /// 一度の呼び出しで待ちを始め直す回数の上限 (列の合図が新しい入力の無いまま解けるたびに始め直す)。
 const RETRIES: u32 = 8;
 
@@ -66,17 +60,6 @@ pub enum Caller {
 }
 
 impl Caller {
-    /// 名前 (拒むとき)。
-    ///
-    /// # 契約
-    /// - 後: 関数の名前 @test(the_callers_answer_as_measured)
-    const fn api(self) -> &'static str {
-        match self {
-            Caller::MsgWait => API,
-            Caller::WaitMessage => "WaitMessage",
-        }
-    }
-
     /// 新しい入力があるときの、`count` 個の対象を待つ呼び出しの答え。
     ///
     /// # 契約
@@ -122,21 +105,10 @@ impl MsgWait {
     }
 }
 
-/// 待つ種類 `mask` が測ったものか。
-///
-/// # 契約
-/// - 後: QS_ALLINPUT・QS_KEY・QS_POSTMESSAGE・0xFF・0x4BF なら真 @kani(user_msgwait_masks)
-///
-/// 篩型で絞らない: 種類はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
-pub(crate) fn measured_mask(mask: u32) -> bool {
-    MEASURED_MASKS.contains(&mask)
-}
-
 /// `MsgWaitForMultipleObjects(nCount, pHandles, fWaitAll, dwMilliseconds, dwWakeMask)`。
 ///
 /// # 契約
-/// - 拒む: 測っていない待つ種類・64 個以上の対象・読めないハンドルの並び・同じ対象を二度・mutex と待ちを扱わないハンドル・測っていない入力の残りは `End`
+/// - 拒む: 64 個以上の対象・読めないハンドルの並び・同じ対象を二度・mutex と待ちを扱わないハンドルは `End`
 /// - 後: [`evaluate`] の答え。無いハンドルなら ERROR_INVALID_HANDLE で WAIT_FAILED @test(sake::guests msgwait::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを始める途中か、最後のエラーを書く途中で止まる
@@ -144,9 +116,6 @@ pub(crate) fn measured_mask(mask: u32) -> bool {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn msg_wait_for_multiple_objects(ctx: &mut Ctx<'_, '_, User>, (count, handles, all, millis, mask): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
-    if !measured_mask(mask) {
-        return Err(unsupported(API, User32Case::UnmeasuredWakeMask));
-    }
     if count > MOST_OBJECTS {
         return Err(unsupported(API, User32Case::TooManyWaitObjects));
     }
@@ -196,6 +165,8 @@ fn wait_message(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, WaitOutcome) -> Result<Reply, End>)]
 pub(crate) fn woken(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, outcome: WaitOutcome) -> Result<Reply, End> {
     let wait = ctx.dll_mut().msgwaits.remove(&thread).ok_or(state("列の待ちの続きが無い"))?;
+    let now = ctx.now();
+    super::msg::queue(ctx.dll_mut(), thread)?.read = super::hung::Read::at(now);
     let watched = wait.watched()?;
     match outcome {
         WaitOutcome::Signaled { index } if index < watched => Ok(Reply::Return(WAIT_OBJECT_0.saturating_add(index))),
@@ -209,7 +180,7 @@ pub(crate) fn woken(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, outcome: Wait
 /// 今の列と対象を確かめ、答えるか待つ。
 ///
 /// # 契約
-/// - 拒む: 測っていない入力の残りか、待ちを始められなければ `End`
+/// - 拒む: 待ちを始められなければ `End`
 /// - 後: 送られたメッセージか新しい入力があれば [`Caller::input`] (全てを待つなら、残った合図でも [`all_objects`] の答え)。次に、全てを待たなければシグナルの対象の位置、残った合図があれば取って [`Caller::input`]。期限が来ていれば WAIT_TIMEOUT。他は対象 (全てを待つなら無し) と列の合図と次のタイマの期限で待つ @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests msgwaitall::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を作った後や待ちを始めた後で止まる
@@ -223,9 +194,10 @@ fn evaluate(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Res
     for _ in 0..RETRIES {
         let now = ctx.now();
         super::msg::ensure_queue_in(ctx, thread)?;
+        super::msg::queue(ctx.dll_mut(), thread)?.read = super::hung::Read::at(now);
         let (user, _, env) = ctx.parts();
         super::input::late::idle(user, env, thread)?;
-        let fresh = fresh_input(ctx.dll(), thread, (wait.caller, wait.mask), now)?;
+        let fresh = fresh_input(ctx.dll(), thread, wait.mask, now)?;
         let queue = super::msg::queue(ctx.dll_mut(), thread)?;
         if wait.all && (fresh || queue.lit) {
             queue.lit = true;
@@ -257,7 +229,7 @@ fn evaluate(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Res
             Ok(WaitStart::Done(WaitOutcome::TimedOut)) => {
                 if let Deadline::At(due) = wait.deadline
                     && due <= ctx.now()
-                    && !fresh_input(ctx.dll(), thread, (wait.caller, wait.mask), ctx.now())?
+                    && !fresh_input(ctx.dll(), thread, wait.mask, ctx.now())?
                 {
                     return Ok(Reply::Return(WAIT_TIMEOUT));
                 }
@@ -265,6 +237,7 @@ fn evaluate(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Res
             Ok(WaitStart::Done(WaitOutcome::AllSignaled | WaitOutcome::Interrupted)) => return Err(state("「どれか」の待ちが他の答えで解けた")),
             Ok(WaitStart::Blocked) => {
                 ctx.dll_mut().msgwaits.insert(thread, wait);
+                super::msg::queue(ctx.dll_mut(), thread)?.read.wait();
                 return Ok(Reply::Block(Pending::MsgWait));
             }
             Err(resource) => return Err(End::Limit(resource)),
@@ -306,65 +279,50 @@ fn all_objects(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> 
         Ok(WaitStart::Done(WaitOutcome::Signaled { .. } | WaitOutcome::Interrupted)) => Err(state("「すべて」の待ちが他の答えで解けた")),
         Ok(WaitStart::Blocked) => {
             ctx.dll_mut().msgwaits.insert(thread, wait);
+            super::msg::queue(ctx.dll_mut(), thread)?.read.wait();
             Ok(Reply::Block(Pending::MsgWait))
         }
         Err(resource) => Err(End::Limit(resource)),
     }
 }
 
-/// `caller` が待つ `thread` の列に、待つ種類 `mask` の新しい入力か送られたメッセージがあるか。
+/// `thread` の列に、待つ種類 `mask` の新しい入力か送られたメッセージがあるか。
 ///
 /// # 契約
-/// - 拒む: 列が無い、待つ種類に描き直しがあって描き直しの要るウィンドウがある、または確かめ方を測っていない取り出しの前から残る入力があれば `End`
-/// - 後: 送られたメッセージ (QS_SENDMESSAGE)、`mask` と重なる印、最後に確かめた後に期限の来たタイマ (QS_TIMER) のどれかがあれば真 @test(sake::guests msgwait::the_default_host_matches_windows)
+/// - 拒む: 列が無ければ `End`
+/// - 後: `mask` の種類の新しい印 ([`fresh`]) があれば真。印は降ろさない @test(sake::guests msgwait::the_default_host_matches_windows) @test(sake::guests queuestat::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類と時刻はどの値でも (確かめるだけ)
-#[flux_rs::spec(fn(&User, ThreadId, (Caller, u32), Instant) -> Result<bool, End>)]
-fn fresh_input(user: &User, thread: ThreadId, (caller, mask): (Caller, u32), now: Instant) -> Result<bool, End> {
-    let queue = user.queues.get(&thread).ok_or(state("メッセージの列が無い"))?;
-    if (mask & QS_SENDMESSAGE != 0 && !queue.incoming.is_empty()) || queue.changes.pending(mask) != 0 {
-        return Ok(true);
-    }
-    if mask & QS_PAINT != 0 {
-        for (hwnd, window) in &user.windows {
-            if window.thread == thread && !window.update.is_empty() && super::family::shown(user, *hwnd) {
-                return Err(unsupported(caller.api(), User32Case::PaintWake));
-            }
-        }
-    }
-    let seen = queue.changes.seen();
-    if mask & QS_TIMER != 0 {
-        for timer in &user.timers {
-            if timer.thread == thread && timer.due <= now {
-                match newer(seen, timer.due) {
-                    Some(true) => return Ok(true),
-                    Some(false) => {}
-                    None => return Err(unsupported(caller.api(), User32Case::UnmeasuredWakeAfterFilteredRetrieve)),
-                }
-            }
-        }
-    }
-    if let Seen::Partly(_) = seen
-        && (!queue.posted().is_empty() || queue.quit().is_some() || !queue.input().is_empty())
-    {
-        return Err(unsupported(caller.api(), User32Case::UnmeasuredWakeAfterFilteredRetrieve));
-    }
-    Ok(false)
+#[flux_rs::spec(fn(&User, ThreadId, u32, Instant) -> Result<bool, End>)]
+fn fresh_input(user: &User, thread: ThreadId, mask: u32, now: Instant) -> Result<bool, End> {
+    Ok(wakes(fresh(user, thread, now)?, mask))
 }
 
-/// `thread` のタイマのうち、今 `now` より後に期限の来る最も早い期限。
+/// 新しい印 `fresh` が、種類 `mask` の待ちを解くか。
 ///
 /// # 契約
-/// - 拒む: `now` より後の期限のタイマが無ければ `None`
-/// - 後: `now` より後の期限のうち最も早いもの @test(sake::guests msgwait::the_default_host_matches_windows)
+/// - 後: 待つ種類と重なる印があれば真 @kani(user_msgwait_masks)
+///
+/// 篩型で絞らない: 印はどの値でも (重ねるだけ)
+#[flux_rs::spec(fn(u32, u32) -> bool)]
+const fn wakes(fresh: u32, mask: u32) -> bool {
+    fresh & mask != 0
+}
+
+/// `thread` のタイマのうち、今 `now` より後に印の立つ最も早い時刻 ([`super::Timer::fires`])。
+///
+/// # 契約
+/// - 拒む: `now` より後に印の立つタイマが無ければ `None`
+/// - 後: `now` より後に印の立つ時刻のうち最も早いもの @test(sake::guests msgwait::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&User, ThreadId, Instant) -> Option<Instant>)]
 fn next_timer(user: &User, thread: ThreadId, now: Instant) -> Option<Instant> {
     let mut first: Option<Instant> = None;
     for timer in &user.timers {
-        if timer.thread == thread && timer.due > now {
-            first = Some(first.map_or(timer.due, |best| best.min(timer.due)));
+        let fires = timer.fires();
+        if timer.thread == thread && fires > now {
+            first = Some(first.map_or(fires, |best| best.min(fires)));
         }
     }
     first
@@ -380,6 +338,5 @@ mod tests {
     #[test]
     fn the_callers_answer_as_measured() {
         assert_eq!((Caller::MsgWait.input(0), Caller::MsgWait.input(1), Caller::WaitMessage.input(0)), (0, 1, 1));
-        assert_eq!((Caller::MsgWait.api(), Caller::WaitMessage.api()), ("MsgWaitForMultipleObjects", "WaitMessage"));
     }
 }

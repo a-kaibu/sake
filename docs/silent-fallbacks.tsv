@@ -100,9 +100,7 @@ crates/sake/src/win/oleaut32/picture/jpeg/color.rs	1
 crates/sake/src/win/oleaut32/picture/jpeg/idct.rs	1
 crates/sake/src/win/user32/api.rs	1
 crates/sake/src/win/user32/bytemap.rs	1
-crates/sake/src/win/user32/menu/insert.rs	1
 crates/sake/src/win/user32/menu/mod.rs	1
-crates/sake/src/win/user32/menu/system.rs	1
 crates/sake/src/win/user32/paint.rs	1
 crates/sake/src/win/user32/resource.rs	2
 crates/sake/src/win/user32/retrieve.rs	1

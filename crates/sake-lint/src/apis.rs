@@ -185,8 +185,8 @@ fn foreign_cases(sources: &[(&str, &str)], entries: &[(usize, Api)], report: &mu
     let mut called: BTreeMap<(&str, String), bool> = BTreeMap::new();
     for (at, api) in entries {
         for case in &api.unsupported {
-            let Some(owner) = case.split_once("Case::").map(|(owner, _)| owner.to_ascii_lowercase()) else { continue };
-            let known = *called.entry((api.module.as_str(), owner.clone())).or_insert_with(|| owner == api.module || calls(sources, &api.module, &owner));
+            let Some((owner, _)) = case.split_once("Case::") else { continue };
+            let known = *called.entry((api.module.as_str(), owner.to_owned())).or_insert_with(|| calls(sources, &api.module, owner));
             if !known {
                 report.add(APIS_TOML, *at, format!("{}!{}: 扱わない使い方 {case} は、{} の実装が呼ばない DLL のもの", api.module, api.name, api.module));
             }
@@ -194,13 +194,30 @@ fn foreign_cases(sources: &[(&str, &str)], entries: &[(usize, Api)], report: &mu
     }
 }
 
-/// DLL `module` の実装が、DLL (か共通の核) `other` の名前を使うか、`other` の扱わない使い方を呼び手の関数の名前で返す共通の関数
-/// ([`reporting`]) を使うか。実装が無ければ真。
-fn calls(sources: &[(&str, &str)], module: &str, other: &str) -> bool {
+/// DLL `module` の実装が、列挙 `<owner>Case` を持つ DLL (か共通の核) そのものか、その名前を使うか、その扱わない使い方を呼び手の関数の
+/// 名前で返す共通の関数 ([`reporting`]) を使うか。実装が無ければ真。
+fn calls(sources: &[(&str, &str)], module: &str, owner: &str) -> bool {
+    let lower = owner.to_ascii_lowercase();
+    let home = declaring(sources, owner).unwrap_or(&lower);
     let folder = format!("{WIN_DIR}{module}/");
-    let shared = reporting(sources, &format!("{other}case"));
+    let shared = reporting(sources, &format!("{lower}case"));
     let mut files = sources.iter().filter(|(path, _)| path.starts_with(&folder)).peekable();
-    files.peek().is_none() || files.any(|(_, text)| words(text).any(|word| word == other || shared.contains(word)))
+    if home == module || files.peek().is_none() {
+        return true;
+    }
+    let named: BTreeSet<&str> = files.clone().flat_map(|(_, text)| words(text)).collect();
+    if named.contains(lower.as_str()) || named.contains(home) || named.iter().any(|word| shared.contains(word)) {
+        return true;
+    }
+    // 自分の関数を持たず、他の DLL の処理を表に並べるだけの DLL (xaudio2_8) は、その DLL と同じ。
+    !named.contains("fn") && files.flat_map(|(_, text)| text.lines()).filter_map(|line| line.strip_prefix("use crate::win::")?.split_once("::")).any(|(next, _)| next != "api" && calls(sources, next, owner))
+}
+
+/// 列挙 `<owner>Case` を宣言する cases.rs のフォルダーの名前 (DLL の名前。x3daudio1_7 の列挙は `X3daudioCase`)。
+fn declaring<'a>(sources: &[(&'a str, &'a str)], owner: &str) -> Option<&'a str> {
+    let head = format!("{owner}Case, ");
+    let (path, _) = sources.iter().find(|(path, text)| declares_cases(path) && text.lines().any(|line| line.trim().starts_with(&head)))?;
+    Some(path.strip_prefix(WIN_DIR)?.split_once('/')?.0)
 }
 
 /// 列挙 `cases` (小文字) を使う共通の部品 (win/ の直下のファイル) の、呼び手の関数の名前 `api` を受け取る関数の名前。

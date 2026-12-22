@@ -40,6 +40,7 @@ pub mod geom;
 mod division;
 mod exports;
 mod fault;
+pub(in crate::win) mod float;
 mod gates;
 pub mod drawing;
 pub mod pixels;
@@ -55,6 +56,9 @@ mod d3d9;
 mod msacm32;
 mod usp10;
 mod wtsapi32;
+mod x3daudio1_7;
+mod xaudio2_8;
+mod xaudio2_9;
 mod avrt;
 mod xinput1_3;
 mod xinput1_4;
@@ -285,6 +289,8 @@ pub struct Windows {
     wtsapi32: wtsapi32::Wtsapi32,
     /// XInput の三つの版の状態 (知らせを止めているか)。
     xinput1_4: xinput1_4::Xinput,
+    /// X3DAudio の状態 (何も覚えない)。
+    x3daudio1_7: x3daudio1_7::X3daudio,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
     uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
@@ -336,6 +342,8 @@ pub struct Core {
     pub(in crate::win) image_base: u32,
     /// 実行ファイルのイメージの大きさ (バイト) と export (プロファイラーが名前を付けるのに使う)。
     pub(in crate::win) image_size: u32,
+    /// 実行ファイルの求める Windows の版 (枠の太さなどを決める。[`user32::frame::FrameEra`])。
+    pub(in crate::win) subsystem_version: crate::pe::SubsystemVersion,
     pub(in crate::win) image_exports: crate::pe::Exports,
     /// 実行ファイルに資源のディレクトリがある。
     pub(in crate::win) image_resources: user32::resource::ModuleResources,
@@ -437,6 +445,7 @@ impl Windows {
             wtsapi32: wtsapi32::Wtsapi32::default(),
             avrt: avrt::Avrt::default(),
             xinput1_4: xinput1_4::Xinput::default(),
+            x3daudio1_7: x3daudio1_7::X3daudio,
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32::default(),

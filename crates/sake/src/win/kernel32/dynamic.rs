@@ -69,7 +69,7 @@ pub(in crate::win) struct TableModule {
     base: Option<u32>,
     /// import に書かれたか、一度読み込むと放さない DLL (プロセスの終わりまで読み込んだまま)。
     imported: bool,
-    /// 名前を GetProcAddress で一度でも引き当てたか ([`FORWARDING`] の DLL の最初だけ最後のエラーが変わる)。
+    /// 名前を GetProcAddress で一度でも引き当てたか ([`forwarding::FORWARDING`] の DLL の最初だけ最後のエラーが変わる)。
     resolved: bool,
     /// `LoadLibraryA` の数から `FreeLibrary` の数を引いた数。
     loads: u32,
@@ -89,12 +89,6 @@ const _: () = assert!(core::mem::size_of::<TableModule>() == core::mem::size_of:
 
 /// 表の DLL: ".dll" を外した小文字の名前から状態へ。
 pub(in crate::win) type TableModules = BTreeMap<String, TableModule>;
-
-
-/// export が別の DLL への回送の DLL と、回送先が要る DLL。その DLL をまだ読み込んでいなければ、最初に引き当てた名前だけ、読み込むので
-/// 最後のエラーが ERROR_SXS_KEY_NOT_FOUND になる (guest/loadusp.golden の ScriptItemize。user32 を import する guest/dxfont.golden の
-/// scripts.error は変わらない)。
-const FORWARDING: [(&str, &str); 1] = [("usp10", "user32")];
 
 /// 初めの表の DLL: どのプロセスにも読み込まれている DLL を、プロセスの終わりまで読み込んだままのものとして持つ。
 ///
@@ -124,7 +118,10 @@ impl Windows {
             keep_user32(&mut self.kernel32.table_modules);
         }
         together::keep_stays(&mut self.kernel32.table_modules, &stem);
-        self.kernel32.table_modules.entry(stem).or_default().imported = true;
+        forwarding::keep(&mut self.kernel32.table_modules, &stem);
+        let module = self.kernel32.table_modules.entry(stem).or_default();
+        module.imported = true;
+        module.resolved = true;
     }
 
     /// 表の DLL `stem` を import したか読み込んだままか (ページは置かない)。
@@ -594,7 +591,7 @@ fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
 ///
 /// # 契約
 /// - 拒む: 序数を測っていない表の DLL の、互換層に無い序数と、コモンコントロール版 6 を求める実行ファイルの、版 5.82 が export しない comctl32 の名前と序数は `Unsupported`
-/// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口 (Windows の export に無い名前と序数は実行ファイルと同じく NULL)、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)。回送の DLL ([`FORWARDING`]) の最初に引き当てた名前は、回送先の要る DLL を読み込んでいなければ最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする @test(sake::guests loadusp::the_default_host_matches_windows)
+/// - 後: 実行ファイル (NULL のハンドルを含む) とゲストの DLL は export の表の関数 (無ければ NULL と、名前なら ERROR_PROC_NOT_FOUND、序数なら ERROR_INVALID_ORDINAL)、読み込んだ表の DLL は表の関数か呼ばれたら止まる入口 (Windows の export に無い名前と序数は実行ファイルと同じく NULL)、どちらでもないハンドルは NULL と ERROR_MOD_NOT_FOUND @test(sake::guests dynamic::the_default_host_matches_windows)。回送の DLL ([`forwarding::FORWARDING`]) の最初に引き当てた名前は、回送先の DLL を読み込んでいなければ、それを読み込んだ後の最後のエラーにする @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests loadfwd::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -653,10 +650,7 @@ fn get_proc_address(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, name): (u32, u32))
         Lookup::Absent => return ctx.fail(not_found(&symbol), 0),
         Lookup::Unmeasured => return Err(unmeasured),
     };
-    let first = ctx.dll_mut().table_modules.get_mut(&stem).is_some_and(|module| !core::mem::replace(&mut module.resolved, true));
-    if first && FORWARDING.iter().any(|&(dll, needed)| dll == stem && !loaded_table(ctx, needed)) {
-        ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
-    }
+    forwarding::resolved(ctx, &stem)?;
     let addr = needs::gate_address(ctx, target).ok_or(End::Unsupported(crate::end::Unsupported::TooManyImports))?;
     Ok(Reply::Return(addr))
 }
@@ -775,6 +769,7 @@ const fn thread_calls_answer(module: HandleKind) -> ThreadCalls {
 }
 
 mod counts;
+mod forwarding;
 mod together;
 pub(super) use self::counts::{count_found, release};
 use self::counts::release_table;

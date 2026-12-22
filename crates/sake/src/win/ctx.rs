@@ -241,6 +241,31 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
         super::abi::Guest::or_raise(super::abi::write_bytes(self.win.core.process, self.env, addr, bytes), self.at)
     }
 
+    /// 呼び出し元が引数を捨てる (cdecl の) 関数の、スタックに積まれた `N` 語の引数。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無ければ `End`
+    /// - 後: 戻り番地の次からの語。触れられなければ呼んだ位置の access violation の答え @test(sake::guests trialmisc::the_default_host_matches_windows)
+    /// - 変える: self.env
+    /// - 失敗: 変えうる self.env — 読むために借りる。ゲストの状態は変えない
+    ///
+    /// 篩型で絞らない: 語の数と積まれた語はどの値でも (読むだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<Result<[u32; N], Reply>, End>)]
+    pub(crate) fn stacked<const N: usize>(&mut self) -> Result<Result<[u32; N], Reply>, End> {
+        let first = self.stack_args()?;
+        self.read_or_raise(first)
+    }
+
+    /// 呼び出し元が積んだ一つ目の引数の番地。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無ければ `End`
+    /// - 後: 戻り番地の次の番地 @test(sake::guests trialmisc::the_default_host_matches_windows)
+    pub(crate) fn stack_args(&self) -> Result<Va, End> {
+        let thread = self.win.core.threads.get(&self.at.thread).ok_or(super::state("スレッドの状態が無い"))?;
+        Ok(Va::new(thread.cpu.reg(sake_cpu::Reg::Esp)).wrapping_add(4))
+    }
+
     /// ゲストの `addr` の 32 ビットの値を `change` で書き換えて前の値を返す。触れられなければ、呼んだ位置の書く access violation の答え。
     ///
     /// # 契約

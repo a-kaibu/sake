@@ -204,6 +204,11 @@ impl WinError {
     /// NULL の出力先に書けなかった SystemParametersInfoA の ERROR_NOACCESS (guest/spi.golden の null)。番地 0 は
     /// 見張りのページにならない。
     pub const NULL_OUTPUT: WinError = WinError::NOACCESS;
+    /// 負の大きさの GetKeyNameText と、数が 0 で入れ物のある GetKeyboardLayoutList の ERROR_NOACCESS (guest/keynames.golden)。
+    /// 番地に触れる前に大きさで断るので、見張りのページにならない。
+    pub const KEYBOARD_ROOM: WinError = WinError::NOACCESS;
+    /// 負の数の CopyAcceleratorTableA・W の ERROR_NOACCESS (guest/accelmake.golden の copy.minus)。番地に触れる前に数で断る。
+    pub const NEGATIVE_ACCEL_COUNT: WinError = WinError::NOACCESS;
     /// 始まった読み込みの STATUS_ACCESS_VIOLATION を最後のエラーにした ERROR_NOACCESS。始める前に確かめた受け取り先が、
     /// 読んでいる間に書けなくなったとき。
     pub const BUFFER_LOST: WinError = WinError::NOACCESS;
@@ -259,8 +264,6 @@ impl WinError {
     pub const MESSAGE_SYNC_ONLY: WinError = WinError(1159);
     /// ERROR_INVALID_MONITOR_HANDLE
     pub const INVALID_MONITOR_HANDLE: WinError = WinError(1461);
-    /// ERROR_INVALID_THREAD_ID
-    pub const INVALID_THREAD_ID: WinError = WinError(1444);
     /// ERROR_INVALID_WINDOW_HANDLE
     pub const INVALID_WINDOW_HANDLE: WinError = WinError(1400);
     /// ERROR_NO_SCROLLBARS
@@ -291,6 +294,8 @@ impl WinError {
     pub const CLASS_HAS_WINDOWS: WinError = WinError(1412);
     /// ERROR_CONTROL_ID_NOT_FOUND (その番号の子が無い。guest/dialog.golden の item.missing)。
     pub const CONTROL_ID_NOT_FOUND: WinError = WinError(1421);
+    /// ERROR_INVALID_THREAD_ID (guest/queuestat.golden の thread.without)。
+    pub const INVALID_THREAD_ID: WinError = WinError(1444);
     /// ERROR_INVALID_INDEX
     pub const INVALID_INDEX: WinError = WinError(1413);
     /// ERROR_INVALID_TASK_NAME: 登録の無い仕事の名前。
