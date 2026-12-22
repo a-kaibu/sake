@@ -1,0 +1,179 @@
+LIBRARY user32.dll
+EXPORTS
+RegisterClassA@4
+RegisterClassExA@4
+RegisterClassExW@4
+UnregisterClassA@8
+CreateWindowExA@48
+DestroyWindow@4
+IsWindow@4
+DefWindowProcA@16
+SendMessageA@16
+PostMessageA@16
+PeekMessageA@20
+GetMessageA@16
+DispatchMessageA@4
+PostQuitMessage@4
+SetTimer@16
+KillTimer@8
+GetWindowLongA@8
+SetWindowLongA@12
+FillRect@12
+ShowWindow@8
+SetForegroundWindow@4
+GetForegroundWindow@0
+SetFocus@4
+GetFocus@0
+SetCursorPos@8
+TrackMouseEvent@4
+SetCapture@4
+ReleaseCapture@0
+GetCapture@0
+GetCursorPos@4
+SendInput@12
+GetKeyState@4
+GetAsyncKeyState@4
+TranslateMessage@4
+BeginPaint@8
+EndPaint@8
+InvalidateRect@12
+UpdateWindow@4
+GetDC@4
+ReleaseDC@8
+LoadImageA@24
+GetKeyboardLayout@4
+GetKeyboardLayoutNameA@4
+LoadKeyboardLayoutA@8
+GetKeyboardState@4
+MapVirtualKeyExA@12
+ToAsciiEx@24
+ToUnicode@24
+GetKeyboardType@4
+GetSystemMetrics@4
+AdjustWindowRectEx@16
+AdjustWindowRect@12
+GetWindowRect@8
+GetClientRect@8
+GetMenu@4
+SetWindowPos@28
+IsWindowVisible@4
+EnumDisplaySettingsA@12
+ChangeDisplaySettingsA@8
+CreateCursor@28
+DestroyCursor@4
+GetCursor@0
+SetCursor@4
+PtInRect@12
+IsZoomed@4
+ClientToScreen@8
+GetParent@4
+ScreenToClient@8
+SetWindowTextA@8
+GetWindowTextA@12
+GetWindowTextLengthA@4
+LoadStringA@16
+LoadStringW@16
+LoadIconA@8
+LoadCursorA@8
+DestroyIcon@4
+RegisterWindowMessageA@4
+SetPropA@12
+GetPropA@8
+RemovePropA@8
+SwapMouseButton@4
+SystemParametersInfoA@16
+EnumDisplayMonitors@16
+GetMonitorInfoA@8
+MonitorFromPoint@12
+MonitorFromRect@8
+MonitorFromWindow@8
+OemToCharA@8
+CharToOemA@8
+OemToCharBuffA@12
+CharToOemBuffA@12
+LoadAcceleratorsA@8
+TranslateAcceleratorA@12
+CopyAcceleratorTableA@12
+LoadMenuA@8
+GetMenuItemCount@4
+GetSubMenu@8
+GetMenuItemID@8
+GetMenuItemRect@16
+CharLowerA@4
+CharLowerBuffA@8
+CharLowerW@4
+CharUpperA@4
+CharUpperBuffA@8
+CharUpperW@4
+CharNextA@4
+CharPrevA@8
+GetClassInfoA@12
+GetClassInfoExA@12
+GetClassInfoExW@12
+SetClassLongA@12
+GetClassLongA@8
+GetSystemMenu@8
+DeleteMenu@12
+RemoveMenu@12
+RegisterClipboardFormatA@4
+EnumWindows@8
+GetWindowThreadProcessId@8
+GetSysColor@4
+GetMenuState@12
+SetMenuItemInfoA@16
+InsertMenuItemA@16
+GetMenuStringA@20
+SetMenu@8
+DrawMenuBar@4
+CheckMenuItem@12
+EnableMenuItem@12
+AppendMenuA@16
+    FrameRect@12
+    InvertRect@8
+    SetRect@20
+    SetRectEmpty@4
+    CopyRect@8
+    InflateRect@12
+    OffsetRect@12
+    IsRectEmpty@4
+    UnionRect@12
+    IntersectRect@12
+    SubtractRect@12
+    EqualRect@8
+LoadBitmapA@8
+wsprintfA
+FindWindowA@8
+GetDesktopWindow@0
+DialogBoxParamA@20
+EndDialog@8
+GetDlgItem@8
+SetDlgItemTextA@12
+GetDlgItemTextA@16
+SendDlgItemMessageA@20
+MapDialogRect@8
+GetDialogBaseUnits@0
+GetClassNameA@12
+GetWindow@8
+MapWindowPoints@16
+IsWindowEnabled@4
+EnableWindow@8
+GetDlgCtrlID@4
+FindWindowExA@16
+ShowCursor@4
+MoveWindow@24
+CallWindowProcA@20
+GetActiveWindow@0
+GetScrollInfo@12
+RedrawWindow@16
+SetKeyboardState@4
+IsIconic@4
+CreateMenu@0
+CreatePopupMenu@0
+DestroyMenu@4
+WINNLSEnableIME@8
+    CreateCaret@16
+    SetCaretPos@8
+    GetCaretPos@4
+    DestroyCaret@0
+    WindowFromPoint@8
+    GetUpdateRect@12
