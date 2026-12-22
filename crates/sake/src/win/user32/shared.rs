@@ -218,13 +218,13 @@ impl User {
     pub(super) fn invalidate_family(&mut self, hwnd: Hwnd) -> Option<()> {
         let window = self.windows.get_mut(&hwnd)?;
         let (width, height) = window.client.size();
-        window.update = Region::rect(Area::at(0, 0, i64::from(width), i64::from(height)));
+        window.update.replace(Region::rect(Area::at(0, 0, i64::from(width), i64::from(height))));
         window.erase = true;
         for child in super::family::descendants(self, hwnd) {
             if let Some(area) = self.child_area(child).filter(|area| !area.is_empty())
                 && let Some(entry) = self.windows.get_mut(&child)
             {
-                entry.update = Region::rect(area);
+                entry.update.replace(Region::rect(area));
                 entry.erase = true;
             }
         }

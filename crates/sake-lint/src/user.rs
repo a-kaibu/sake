@@ -25,8 +25,10 @@ const DEFPROC_RS: &str = "crates/sake/src/win/user32/defproc.rs";
 /// sake が手続きへメッセージを送る所。
 const USER_DIR: &str = "crates/sake/src/win/user32/";
 
-/// 手続きへ送る形 (`send(`・`Send::values(`・`Send {`・取り出しの `call(win,`)。
-const SENDS: [&str; 4] = ["send(", "Send::values(", "Send {", "call(win,"];
+/// コントロールにも他のウィンドウにも送る形 (EnableWindow)。ControlProc と DefWindowProcA の両方が扱う。
+const EITHER: &str = "send_either(";
+/// 手続きへ送る形 (`send(`・`Send::values(`・`Send {`・取り出しの `call(win,`・[`EITHER`])。
+const SENDS: [&str; 5] = ["send(", "Send::values(", "Send {", "call(win,", EITHER];
 
 /// 送る形のある行の WM_X と行。
 fn sent(text: &str) -> Vec<(String, usize)> {
@@ -110,7 +112,7 @@ fn hides_message(line: &str, form: &str) -> bool {
 /// sake の手続きのままのダイアログ (`send_dialog(`) へ送るメッセージは DefDlgProcA の既定の処理が扱う。番号の名前は引数に直に書く。
 pub fn own_procedures_handle_sent(repo: &Repo, report: &mut Report) {
     let targets: [(&str, &str, &str, &[&str]); 2] = [
-        (CONTROL_RS, "control_proc", "ControlProc", &["send_control(", "Send::control(", "Send::any_control("]),
+        (CONTROL_RS, "control_proc", "ControlProc", &["send_control(", "Send::control(", EITHER]),
         (DIALOG_RS, "default", "DefDlgProcA の既定の処理", &["send_dialog("]),
     ];
     for (file, function, title, forms) in targets {
@@ -140,13 +142,13 @@ pub(crate) fn unhandled_cancel_mode(repo: &mut Repo) {
 }
 
 /// 自己試験: 手続きを差し替えていてもよいコントロールへ、ControlProc の扱わない番号を送る。
-pub(crate) fn unhandled_any_control(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/family.rs", |text| text.replace("Send::any_control(control, WM_ENABLE, TRUE, 0)", "Send::any_control(control, WM_UNKNOWN, TRUE, 0)"));
+pub(crate) fn unhandled_either(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/user32/family.rs", |text| text.replace("send_either(WM_ENABLE, TRUE)", "send_either(WM_UNKNOWN, TRUE)"));
 }
 
 /// 自己試験: 送る番号を閉包の引数で受け取り、名前を同じ行に書かない (体験版 9ecf の EnableWindow の書き方)。
-pub(crate) fn hidden_any_control(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/family.rs", |text| text.replace("Send::any_control(control, WM_ENABLE, TRUE, 0)", "Send::any_control(control, message, TRUE, 0)"));
+pub(crate) fn hidden_either(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/user32/family.rs", |text| text.replace("send_either(WM_ENABLE, TRUE)", "send_either(message, TRUE)"));
 }
 
 /// 自己試験: DefDlgProcA の既定の処理が WM_INITDIALOG を扱わなくなる。

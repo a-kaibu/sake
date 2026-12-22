@@ -1,34 +1,17 @@
-//! 振る舞いの性質試験がかつて落とした、偽のホストの振る舞いの一覧 (guests.rs がもう一度確かめる)。
+//! かつてゲストが落ちたホストの振る舞い。
 
-use sake_host_fake::{Behavior, CancelPolicy, Timing};
+use sake_host_fake::{CancelPolicy, Timing};
 
 /// 振る舞いの性質試験がかつて落とした (縮めた) ホストの振る舞いと、そのときのゲスト (名前が `guest` で始まるゲスト)。
 pub struct Regression {
     pub guest: &'static str,
-    latency: u64,
-    timing: Timing,
-    cancel: CancelPolicy,
-    duplicate: bool,
-    step_cost: u64,
-    utc: u64,
-    bias: i32,
-}
-
-impl Regression {
-    /// そのときのホストの振る舞い。
-    pub fn behavior(&self) -> Behavior {
-        Behavior {
-            latency: kome::Duration::from_nanos(self.latency),
-            timing: self.timing,
-            chunk: None,
-            fail: None,
-            cancel: self.cancel,
-            duplicate: self.duplicate,
-            step_cost: kome::Duration::from_nanos(self.step_cost),
-            halt_after: None,
-            wall: sake::host::WallClock { utc: self.utc, bias: self.bias },
-        }
-    }
+    pub latency: u64,
+    pub timing: Timing,
+    pub cancel: CancelPolicy,
+    pub duplicate: bool,
+    pub step_cost: u64,
+    pub utc: u64,
+    pub bias: i32,
 }
 
 /// かつて落ちた振る舞い (それぞれのゲストの試験の proptest-regressions から写した)。
