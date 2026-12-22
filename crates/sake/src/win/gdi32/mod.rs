@@ -526,15 +526,6 @@ impl Gdi {
         self.dead_dcs.insert(handle);
     }
 
-    /// DeleteDC で消した DC のハンドルか。
-    ///
-    /// # 契約
-    /// - 後: `retire_dc` で消した DC のハンドルなら `true` @test(sake::guests fontselect::the_default_host_matches_windows)
-    #[must_use]
-    pub fn is_dead_dc(&self, handle: Hgdi) -> bool {
-        self.dead_dcs.contains(&handle)
-    }
-
     /// DC が作られたときに選ばれているペン。
     ///
     /// # 契約
