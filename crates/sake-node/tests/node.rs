@@ -249,6 +249,45 @@ process.stdout.write(`${seen.size}
         assert!(number(&translated.metrics, "translated") > 0, "輪が翻訳されていない");
     }
 
+    /// つないで入ったブロック C が、自分の次の命令の即値を書き換える。書き込みは C の命令に照らすので、C はそこで止まり、書き換えた
+    /// 後の命令を実行する (入口のブロック A は別の頁にあり、A に照らすと書き換えを見落とす)。C が書くのは、最後の 5 周に入るときの
+    /// 一度だけで、それまでは A と C はつながったままである。答えは 195 × 1 + 5 × 5。
+    ///
+    /// ```text
+    /// +0:       mov ecx, 200
+    /// +5:       xor edx, edx
+    /// +7:       A: lea ebx, [esp-64]
+    /// +11:      mov esi, C+4
+    /// +16:      cmp ecx, 5
+    /// +19:      cmovz ebx, esi
+    /// +22:      jmp C
+    /// +0x1000:  C: mov [ebx], cl
+    /// +0x1002:  add edx, 1
+    /// +0x1005:  dec ecx
+    /// +0x1006:  jnz A
+    /// +0x100C:  mov eax, edx        ; 終了コード
+    /// ```
+    #[test]
+    fn a_linked_block_that_rewrites_itself_runs_its_new_instruction() {
+        let dir = guests("rewrite-self");
+        let entry = sake_testkit::synth::BASE + 0x1000;
+        let c = entry + 0x1000;
+        let rel = |at: u32, len: u32, to: u32| to.wrapping_sub(entry + at + len).to_le_bytes();
+        let mut code = vec![0xB9, 200, 0, 0, 0, 0x31, 0xD2, 0x8D, 0x5C, 0x24, 0xC0, 0xBE];
+        code.extend((c + 4).to_le_bytes());
+        code.extend([0x83, 0xF9, 5, 0x0F, 0x44, 0xDE, 0xE9]);
+        code.extend(rel(22, 5, c));
+        code.resize(0x1000, 0xCC);
+        code.extend([0x88, 0x0B, 0x83, 0xC2, 1, 0x49, 0x0F, 0x85]);
+        code.extend(rel(0x1006, 6, entry + 7));
+        code.extend([0x89, 0xD0]);
+        std::fs::write(dir.join("rewrite.exe"), sake_testkit::synth::self_modifying(&code)).unwrap();
+        let translated = run(&dir, "rewrite.exe", false);
+        let reference = run(&dir, "rewrite.exe", true);
+        assert_eq!((translated.code, reference.code), (Some(220), Some(220)));
+        assert!(number(&translated.metrics, "block_calls") < 100, "A と C がつながっていない: {}", translated.metrics);
+    }
+
     /// 全てのブロックを baseline で訳しても (演算は sake_node.wasm の演算の口を呼び、掛け算と割り算の二語目は
     /// 受け口の jit_high が覚えた値で答える)、計算のゲストは参照実行器と同じ出力・終了コード・命令の数で終わる。
     #[test]

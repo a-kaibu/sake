@@ -109,6 +109,22 @@ process.stdout.write(`${translated} ${sake.liveBlocks()} ${sake.linkedSlots()}\n
         }
     }
 
+    /// 呼び出しと戻りで三つのブロックを渡り、まだ触れていないスタックの頁を読むだけのループは、ブロックがつながり、読んだ頁が速い経路の表に載るので、
+    /// 呼び口へもメモリの受け口へもほとんど戻らない。
+    #[test]
+    fn linked_calls_on_node_stay_in_translated_code() {
+        // mov ecx, 0x2000; L: call F; dec ecx; jnz L; exit(0); F: add eax, [rsp + rcx * 4 - 0x9000]; ret
+        let code = [0xB9, 0, 0x20, 0, 0, 0xE8, 13, 0, 0, 0, 0xFF, 0xC9, 0x75, 0xF7, 0x31, 0xFF, 0xB8, 1, 0, 0, 2, 0x0F, 5, 0x03, 0x84, 0x8C, 0, 0x70, 0xFF, 0xFF, 0xC3];
+        let dir = empty("linked");
+        std::fs::write(dir.join("linked"), sake_testkit::mac::program(&code, &[]).unwrap()).unwrap();
+        let translated = run_args(&dir, "linked", false, &["--mac"]);
+        let reference = run_args(&dir, "linked", true, &["--mac"]);
+        let count = |key| number(&translated.metrics, key);
+        assert_eq!((translated.code, reference.code), (Some(0), Some(0)));
+        assert_eq!(count("steps"), number(&reference.metrics, "steps"));
+        assert!(count("steps") > 5 * 0x2000 && count("block_calls") < 200 && count("memory_calls") < 200, "{}", translated.metrics);
+    }
+
     /// Wasm の一つの命令で書けない演算 (64 ビットの積の上の半分) を、V8 のブロックが受け口を通して呼ぶ。
     #[test]
     fn a_wide_product_on_node_is_computed_by_the_host() {
