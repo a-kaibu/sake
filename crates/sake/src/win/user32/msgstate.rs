@@ -12,10 +12,12 @@
 use kome::{Instant, ThreadId};
 
 use super::{Hwnd, User};
-use super::changes::{QS_KEY, QS_MOUSEBUTTON, QS_PAINT, QS_TIMER};
+use super::changes::{QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_PAINT, QS_TIMER};
+use super::input::late;
 use super::queue::Last;
 use crate::end::End;
-use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::{Reply, state};
@@ -40,8 +42,8 @@ const KNOWN: u32 = 0x5DFF;
 /// GetQueueStatus の答え: 列にあるもの `waiting` と新しいもの `fresh` のうち、尋ねた種類 `flags`。
 ///
 /// # 契約
-/// - 拒む: 知らない種類があれば `None` @kani(user_queue_status_words)
-/// - 後: 上位の語が列にあるもの、下位の語がそのうち新しいもの。どちらも尋ねた種類だけ @kani(user_queue_status_words)
+/// - 拒む: 知らない種類があれば `None` @kani(user_queue_status_flags)
+/// - 後: 上位の語が列にあるもの、下位の語がそのうち新しいもの。どちらも尋ねた種類だけ @kani(user_queue_status_flags)
 ///
 /// 篩型で絞らない: 印はどの値でも (重なりを見るだけ)
 #[flux_rs::spec(fn(u32, u32, u32) -> Option<u32>)]
@@ -115,8 +117,8 @@ fn freshly_painted(user: &User, thread: ThreadId) -> Option<Hwnd> {
 }
 
 /// # 契約
-/// - 拒む: 列を作れないか、最後のエラーを書けなければ `End`
-/// - 後: [`status`] の答えで、尋ねた種類の新しい印を降ろす。知らない種類があれば何も降ろさず ERROR_INVALID_FLAGS で 0 @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests inputstate::the_default_host_matches_windows)
+/// - 拒む: マウスの動きを尋ねたときにまだ積んでいない動き ([`late`]。動いた直後の印は Windows で測っていない) があるか、列を作れないか、最後のエラーを書けなければ `End`
+/// - 後: 期限の来たマウスの動きを積んでから、[`status`] の答えで、尋ねた種類の新しい印を降ろす。知らない種類があれば何も降ろさず ERROR_INVALID_FLAGS で 0 @test(sake::guests queuestat::the_default_host_matches_windows) @test(sake::guests inputstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を作った後か、最後のエラーを書く途中で止まる
 ///
@@ -126,7 +128,11 @@ fn get_queue_status(ctx: &mut Ctx<'_, '_, User>, (flags,): (u32,)) -> Result<Rep
     let thread = ctx.thread();
     super::msg::ensure_queue_in(ctx, thread)?;
     let now = ctx.now();
-    let user = ctx.dll_mut();
+    let (user, _, env) = ctx.parts();
+    late::overdue(user, env)?;
+    if flags & QS_MOUSEMOVE != 0 && late::awaited(user, thread) {
+        return Err(unsupported("GetQueueStatus", User32Case::UnmeasuredQueueStatus));
+    }
     let Some(answer) = status(flags, waiting(user, thread, now)?, fresh(user, thread, now)?) else {
         return ctx.fail(WinError::INVALID_FLAGS, 0);
     };

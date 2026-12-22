@@ -79,7 +79,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::Raise(hwnd) => user.raise(hwnd),
         Effect::Foreground => user.desktop.activation.bring_front(),
         Effect::Deactivate => user.desktop.activation.deactivate(),
-        Effect::Arranged => mouse_move(user, env)?,
+        Effect::Arranged => mouse_move(user, env, 0)?,
         Effect::Invalidate(hwnd) => {
             user.invalidate_family(hwnd).ok_or(state("描き直すウィンドウが無い"))?;
         }

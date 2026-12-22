@@ -38,7 +38,7 @@ use crate::win::{Reply, state};
 
 /// SystemParametersInfoA。
 pub static APIS: [Api; 1] = [
-    api!(User32, "SystemParametersInfoA", system_parameters_info_a, crate::win::api::FirstUse::SharesMetrics),
+    api!(User32, "SystemParametersInfoA", system_parameters_info_a, crate::win::api::FirstUse::SharesMetrics, loads Metrics),
 ];
 
 /// 単純な操作の測った結果。

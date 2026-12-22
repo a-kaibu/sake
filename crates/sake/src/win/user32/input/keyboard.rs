@@ -25,7 +25,7 @@ use crate::win::Reply;
 pub static APIS: [Api; 14] = [
     api!(User32, "GetKeyboardLayout", get_keyboard_layout, crate::win::api::FirstUse::BOTH),
     api!(User32, "GetKeyboardLayoutNameA", get_keyboard_layout_name_a),
-    api!(User32, "LoadKeyboardLayoutA", load_keyboard_layout_a),
+    api!(User32, "LoadKeyboardLayoutA", load_keyboard_layout_a, loads Unmeasured),
     api!(User32, "GetKeyboardState", get_keyboard_state),
     api!(User32, "SetKeyboardState", set_keyboard_state),
     api!(User32, "MapVirtualKeyExA", map_virtual_key_ex_a, crate::win::api::FirstUse::CALLED),

@@ -330,3 +330,19 @@ fn user_layout_switch() {
     let known = hkl < 2 || hkl == 0x0409 || hkl == 0x0409_0409;
     assert_eq!(super::keynames::switched(hkl), if known { 0x0409_0409 } else { 0 });
 }
+
+/// 画面の内へ収めた点は画面の内にあり、内の点は動かず、外の軸は近い端になる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_cursor_on_screen() {
+    let (x, y): (i32, i32) = (kani::any(), kani::any());
+    let size = if kani::any() { crate::run::Screen::Xga } else { crate::run::Screen::Hd };
+    let at = super::on_screen(size, x, y);
+    let screen = crate::win::user32::desktop::desktop_rect(size);
+    assert!(screen.contains(at.x, at.y));
+    if screen.contains(x, y) {
+        assert_eq!((at.x, at.y), (x, y));
+    }
+    assert!(x >= 0 || at.x == 0);
+    assert!(y < screen.bottom || at.y == screen.bottom - 1);
+}

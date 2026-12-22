@@ -10,7 +10,7 @@ use super::status;
 /// 任意の種類と印: 知らない種類があるときだけ断り、他は上位の語が列にあるもの、下位の語が新しいもので、尋ねない種類は出ない。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_queue_status_words() {
+fn user_queue_status_flags() {
     let (flags, waiting, fresh): (u32, u32, u32) = kani::any();
     match status(flags, waiting, fresh) {
         None => assert!(flags & 0xFFFF_A200 != 0),
@@ -25,7 +25,7 @@ fn user_queue_status_words() {
 /// 任意の位置と語: 位置は横が下位、縦が上位の語で、追加の語を替えても時刻と位置は変わらず、前の語が返る。
 #[kani::proof]
 #[kani::unwind(1)]
-fn user_last_message() {
+fn user_message_extra() {
     let (x, y): (i32, i32) = kani::any();
     let (time, extra, put): (u32, u32, u32) = kani::any();
     let mut last = Last::taken(TickCount::from_guest(time), Point { x, y }, extra);

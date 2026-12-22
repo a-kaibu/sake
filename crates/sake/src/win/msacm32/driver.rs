@@ -23,7 +23,7 @@ pub static APIS: [Api; 5] = [
     api!(Msacm32, "acmDriverClose", acm_driver_close),
     api!(Msacm32, "acmDriverEnum", acm_driver_enum),
     api!(Msacm32, "acmDriverID", acm_driver_id),
-    api!(Msacm32, "acmDriverOpen", acm_driver_open),
+    api!(Msacm32, "acmDriverOpen", acm_driver_open, loads Unmeasured),
     api!(Msacm32, "acmGetVersion", acm_get_version),
 ];
 

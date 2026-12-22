@@ -265,6 +265,18 @@ pub fn host_len(len: u32) -> usize {
     usize::try_from(len).unwrap_or(usize::MAX)
 }
 
+/// 32 ビットの数を 64 ビットにする (const の関数で使えるように、バイトで写す)。
+///
+/// # 契約
+/// - 後: 同じ値 @kani(acm_pcm_sizes)
+///
+/// 篩型で絞らない: 数はどの値でも (写すだけ)
+#[flux_rs::spec(fn(u32) -> u64)]
+pub(crate) const fn long(value: u32) -> u64 {
+    let [a, b, c, d] = value.to_le_bytes();
+    u64::from_le_bytes([a, b, c, d, 0, 0, 0, 0])
+}
+
 /// ゲストのメモリに小さい端のバイトで並べる整数。
 pub trait Little: Copy {
     /// 小さい端のバイトを `out` の後ろに足す。

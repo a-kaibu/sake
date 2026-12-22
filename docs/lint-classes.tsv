@@ -60,6 +60,7 @@ geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の�
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
 guest-casts	番人	ゲストの C の関数の型。clang の旗 -Wcast-function-type-strict が合わない型への変換を断り、規則は旗を外す変更を止める
+guest-option-size	番人	ゲストの getsockopt は guest/sock.h の ask_option だけが呼び、置き場より長い長さは clang の diagnose_if が翻訳の誤りにする (試験 an_option_longer_than_its_buffer_does_not_compile)。規則はその口を通らない呼び出しと、検査を外すことを止める
 guest-seh	意味	
 guest-shared-answers	意味	
 guest-stack-depth	意味	
@@ -82,6 +83,7 @@ link-sets	意味
 link-table-owner	意味	
 links-kept-sealed	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
+machine-ids	方針	公開のリポジトリに、測った人の機械の装置を書かない
 masked-oracles	意味	
 measured-tables	意味	
 merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルと道具の配布物を置かない

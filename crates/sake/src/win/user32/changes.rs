@@ -27,6 +27,8 @@ pub(crate) const QS_PAINT: u32 = 0x0020;
 pub(crate) const QS_SENDMESSAGE: u32 = 0x0040;
 /// QS_ALLPOSTMESSAGE: 投函したメッセージ (番号の範囲の無い取り出しだけが降ろす)。
 pub(crate) const QS_ALLPOSTMESSAGE: u32 = 0x0100;
+/// QS_RAWINPUT: 登録した機器の生の入力 (WM_INPUT)。
+pub(crate) const QS_RAWINPUT: u32 = 0x0400;
 /// QS_ALLINPUT: 全ての入力。
 pub(crate) const QS_ALLINPUT: u32 = 0x04FF;
 

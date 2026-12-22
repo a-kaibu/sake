@@ -12,7 +12,7 @@ use crate::{Repo, Report, Rule};
 /// 枠の太さを決める所。
 const ERA: &str = "crates/sake/src/win/user32/frame/era.rs";
 /// その証明 (値を照らすだけ)。
-const PROOFS: &str = "crates/sake/src/win/user32/frame/proofs.rs";
+const PROOFS: &str = "crates/sake/src/win/user32/frame/once/proofs.rs";
 /// 枠の太さの値の名前。
 const VALUES: [&str; 3] = ["SM_CXFRAME", "SM_CXFIXEDFRAME", "SM_CXPADDEDBORDER"];
 /// 枠の幅を渡す所。

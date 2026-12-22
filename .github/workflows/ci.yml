@@ -54,6 +54,7 @@ jobs:
       bench: ${{ steps.jobs.outputs.bench }}
       kani: ${{ steps.jobs.outputs.kani }}
       flux: ${{ steps.jobs.outputs.flux }}
+      wasm: ${{ steps.jobs.outputs.wasm }}
       arm64: ${{ steps.jobs.outputs.arm64 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -541,6 +542,30 @@ jobs:
         env:
           FLUXFLAGS: -Fcatch-bugs=yes -Ftimings=yes
         run: scripts/ci/flux.sh
+
+  wasm:
+    # Chrome で動かす製品 (sake-node の wasm32) を、配る設定のまま作る。他のジョブはこの機械の sake だけを作るので、wasm32 の
+    # コンパイラだけが止まる計算 (PR 222 のアルファの試験の表) を見つけられない。最適化の設定が違うと止まる形が変わるので、
+    # 途中結果は引き継がず、外の crate だけを rust-cache から戻す。main の push でも走らせる: 別々に緑だった PR の合わさりを確かめ、
+    # rust-cache を残すのも main の run だけ。
+    name: wasm
+    needs: scope
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.wasm == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: LLVM の道具
+        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: wasm
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: rustup target add wasm32-unknown-unknown
+      - name: sake-node の wasm32 の release
+        run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
 
   windows:
     # Windows 実機で guest/headless.golden を確かめ、sake の実ホストの結果と比べる。

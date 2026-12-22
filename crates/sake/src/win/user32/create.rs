@@ -208,7 +208,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     }
     if menu != 0 {
         if ctx.dll().menus.get(menu).is_none() {
-            return Err(unsupported(api, User32Case::NotMenuMenuHandle));
+            return Err(unsupported(api, User32Case::NotMenuHandle));
         }
         if ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu)) {
             return Err(unsupported(api, User32Case::OtherWindowMenu));
@@ -275,8 +275,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         children: Vec::new(),
         role: super::Role::Guest,
     };
-    ctx.dll_mut().windows.insert(hwnd, window);
-    ctx.dll_mut().fronted(hwnd, false);
+    super::stacking::enter(ctx, hwnd, window);
     let args = created(args, rect, placement.ex_style);
     ctx.dll_mut().creating.insert(hwnd, args);
     if let Some(error) = entry_error {

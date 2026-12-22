@@ -182,6 +182,8 @@ pub struct Image {
     pub subsystem_version: SubsystemVersion,
     /// 望む基底以外へ配置できるか (再配置の情報が取り除かれていない)。
     pub relocatable: bool,
+    /// IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE の印があるか (Windows は印のあるイメージの再配置を、写しのもとの側で済ませる)。
+    pub dynamic_base: bool,
     /// 望む基底に置いたときの内容。長さはページの倍数で、イメージの大きさに等しい。
     pub contents: Vec<u8>,
     /// ページごとの権限。`None` のページには内容を見せない。
@@ -302,6 +304,8 @@ const DIR_EXPORT: usize = 0;
 const DIR_IMPORT: usize = 1;
 const DIR_RESOURCE: usize = 2;
 const DIR_RELOC: usize = 5;
+/// IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE。
+const DYNAMIC_BASE: u16 = 0x40;
 const DIR_TLS: usize = 9;
 const DIR_LOAD_CONFIG: usize = 10;
 const DIR_COM: usize = 14;
@@ -520,6 +524,7 @@ fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
         subsystem: opt.subsystem,
         subsystem_version: opt.subsystem_version,
         relocatable: characteristics & 1 == 0 && directory(DIR_RELOC).is_some(),
+        dynamic_base: opt.dll_characteristics & DYNAMIC_BASE != 0,
         handlers: seh::handlers(&contents, opt.base, opt.dll_characteristics, directory(DIR_LOAD_CONFIG))?,
         contents,
         pages,

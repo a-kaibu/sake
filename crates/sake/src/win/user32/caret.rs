@@ -131,11 +131,8 @@ fn create_caret(ctx: &mut Ctx<'_, '_, User>, (hwnd, bitmap, cx, cy): (u32, u32, 
     if hwnd == 0 {
         return super::imewnd::missing(ctx, hwnd, FALSE);
     }
+    super::paint::own(ctx, API, hwnd)?;
     let thread = ctx.thread();
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if window.thread != thread {
-        return Err(unsupported(API, User32Case::OtherThreadsWindow));
-    }
     let size = match bitmap {
         0 | GRAY => (cx, cy),
         bitmap => super::needs::bitmap_size(ctx, Hgdi(bitmap)).ok_or(unsupported(API, User32Case::CaretWithoutBitmap))?,

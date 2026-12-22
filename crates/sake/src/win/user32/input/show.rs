@@ -158,6 +158,7 @@ pub(super) fn reveal_family(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
     user.style_hidden.forget(hwnd);
     user.raise(hwnd);
+    user.local.ever_shown = true;
     Ok(())
 }
 

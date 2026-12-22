@@ -47,6 +47,7 @@ pub(crate) mod menu;
 pub(crate) mod scroll;
 pub(crate) mod spi;
 pub(crate) mod monitors;
+pub(super) mod station;
 pub(crate) mod atoms;
 pub(crate) mod enumerate;
 mod ancestry;
@@ -81,6 +82,9 @@ mod proofs;
 mod geometry_tests;
 pub(super) mod resource;
 pub(super) mod bytemap;
+mod notices;
+mod rawinput;
+mod touch;
 pub(super) mod charstep;
 pub(super) mod chartype;
 pub(super) mod derived;
@@ -305,6 +309,10 @@ pub struct Local {
     pub classes: BTreeMap<u16, Class>,
     /// GetSystemMetrics と SystemParametersInfoA のプロセスで一度だけ最後のエラーを 0 にする呼び出しの状態。
     pub metrics: frame::MetricsOnce,
+    /// ウィンドウを一度でも見せたか (初めて見せるときに読み込まれる DLL がある。[`crate::win::companions`])。
+    pub(in crate::win) ever_shown: bool,
+    /// 装置の知らせの登録。
+    notices: notices::Notices,
 }
 
 /// user32 の状態。
@@ -345,12 +353,16 @@ pub struct User {
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     pub placing: BTreeMap<Hwnd, Rect>,
+    /// 渡したデスクトップとウィンドウステーションのハンドル。
+    pub station: station::Handed,
     /// 様式の書き換えで隠したウィンドウ。
     pub(in crate::win) style_hidden: place::style::StyleHidden,
     /// 見えるまま動かしている途中のウィンドウの、次の WM_NCPAINT に渡す枠の描き直しの領域 (画面の座標。[`reshape`])。
     pub exposed: BTreeMap<Hwnd, crate::win::gdi32::surface::Region>,
     /// CreateCursor のカーソルと、スレッドごとの今のカーソル。
     pub cursors: cursor::Cursors,
+    /// タッチの入力を受けるウィンドウと、登録の旗 (RegisterTouchWindow)。
+    pub touches: BTreeMap<Hwnd, u32>,
     /// システムのクラスを引き継いだゲストのクラスのウィンドウの、元の手続きの状態。
     pub derived: BTreeMap<Hwnd, derived::Derived>,
     /// アクセラレータの表。
@@ -363,6 +375,8 @@ pub struct User {
     pub menus: menu::Menus,
     /// スレッドごとの、途中のウィンドウの列挙 (入れ子の順)。
     pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
+    /// プロセスごとの、生の入力の機器の登録。
+    pub(in crate::win) raw_inputs: BTreeMap<kome::ProcessId, input::raw::Registrations>,
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
     quiet: peek::Quiet,
     /// 済ませた画面の書き換え ([`refresh`])。
@@ -498,7 +512,7 @@ impl User {
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
     /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、スレッドの最後のウィンドウなら既定の IME のウィンドウも消し ([`ime::Switches::windowless`])、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.cursors, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.style_hidden, self.timers, self.windows
+    /// - 変える: self.local, self.carets, self.cursors, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.style_hidden, self.timers, self.touches, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
         self.style_hidden.forget(hwnd);
@@ -518,6 +532,7 @@ impl User {
             Family::Top | Family::Child { .. } => None,
         });
         self.dcs.forget(hwnd);
+        self.touches.remove(&hwnd);
         self.cursors.forget_derived_icon(hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
@@ -541,7 +556,7 @@ impl User {
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
     /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.quiet, self.timers, self.windows, self.style_hidden
+    /// - 変える: self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.quiet, self.style_hidden, self.timers, self.touches, self.windows
     /// - 失敗: 変えうる self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.quiet, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
@@ -580,7 +595,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 63] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 67] = [
     &accel::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
@@ -625,7 +640,6 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 63] = [
     &menu::marks::APIS,
     &menu::whole::APIS,
     &msgstate::APIS,
-    &validate::APIS,
     &menu::names::APIS,
     &menu::resource::APIS,
     &menu::rect::APIS,
@@ -634,6 +648,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 63] = [
     &menu::system::APIS,
     &longs::APIS,
     &monitors::APIS,
+    &station::APIS,
     &msgw::APIS,
     &place::APIS,
     &printf::APIS,
@@ -644,6 +659,10 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 63] = [
     &spi::APIS,
     &syscolor::APIS,
     &wintext::APIS,
+    &notices::APIS,
+    &rawinput::APIS,
+    &touch::APIS,
+    &validate::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for User {}

@@ -14,6 +14,7 @@ use crate::win::abi::{self, Guest};
 use kome::{Deadline, Interruptible, Instant, ThreadId, WaitMode, WaitStart};
 
 use super::hit::{Fate, Hit};
+use super::input::raw::Raw;
 use super::input::{Kind, Queued, point_lparam};
 use super::input::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use super::seq::{self, Check, Done, Param, Send, Step};
@@ -135,6 +136,18 @@ impl Retrieve {
     }
 }
 
+/// 取り出したメッセージと一緒に列へ覚えるもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Carried {
+    /// 付け足しの値 (GetMessageExtraInfo)。
+    extra: u32,
+    /// 取り除いた WM_INPUT のハンドルと中身 (GetRawInputData)。
+    raw: Option<(u32, Raw)>,
+}
+
+/// 入力でないメッセージ: 付け足しの値は 0 (guest/rawmsg.golden の extra.noremove・extra.remove・extra.timer)。
+const PLAIN: Carried = Carried { extra: 0, raw: None };
+
 /// メッセージ `message` を渡した後で、最後のエラーを 0 にするか。Windows 実機 (guest/charmsg.golden): 四つの関数のどれも、WM_CHAR を
 /// 取り除いたときだけ 0 にし、残して見たときと他のメッセージでは変えない (ウィンドウの文字種は関わらない)。
 ///
@@ -152,14 +165,15 @@ pub(super) const fn clears_error(message: u32, removed: bool) -> bool {
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: メッセージの時刻と位置と追加の語 `extra` を覚える ([`Last`])。渡し先がモーダルのダイアログならその輪へ渡す。ゲストならメッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。([`clears_error`] なら最後のエラーは 0) 書けなければ access violation @test(sake::guests charmsg::the_default_host_matches_windows)
+/// - 後: メッセージの時刻と位置と付け足しの値を覚え ([`Last`])、取り除く取り出しは前の WM_INPUT の中身を忘れる。渡し先がモーダルのダイアログならその輪へ渡す。ゲストならメッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す ([`clears_error`] なら最後のエラーは 0)。書けなければ access violation @test(sake::guests charmsg::the_default_host_matches_windows) @test(sake::guests rawmsg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 追加の語はどの値でも (覚えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Retrieve, Message, u32) -> Result<Reply, End>)]
-fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, message: Message, extra: u32) -> Result<Reply, End> {
-    super::msg::queue(ctx.dll_mut(), thread)?.last = Last::taken(message.time, message.pt, extra);
+fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, message: Message, carried: Carried) -> Result<Reply, End> {
+    let queue = super::msg::queue(ctx.dll_mut(), thread)?;
+    queue.last = Last::taken(message.time, message.pt, carried.extra);
+    if retrieve.removes() {
+        queue.raw = carried.raw;
+    }
     let msg = match retrieve.out {
         Out::Guest(msg) => msg,
         Out::Dialog(hwnd) => return super::dialog::modal::deliver(ctx, thread, hwnd, message),
@@ -215,7 +229,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
             return seq::run(ctx, thread, vec![step], Done::Retrieve(fresh));
         }
         if let Some(message) = ctx.dll_mut().take_posted(thread, fresh.filter, fresh.removes(), now) {
-            return deliver(ctx, thread, fresh, message, 0);
+            return deliver(ctx, thread, fresh, message, PLAIN);
         }
         let (user, _, env) = ctx.parts();
         super::input::late::overdue(user, env)?;
@@ -227,14 +241,14 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
             return input(ctx, thread, fresh, entry);
         }
         if let Some(message) = paint(ctx, thread, fresh.filter, now) {
-            return deliver(ctx, thread, fresh, message, 0);
+            return deliver(ctx, thread, fresh, message, PLAIN);
         }
         let (user, _, env) = ctx.parts();
         if super::input::late::idle(user, env, thread)? {
             continue;
         }
         if let Some(message) = ctx.dll_mut().take_timer(thread, fresh.filter, fresh.removes(), now) {
-            return deliver(ctx, thread, fresh, message, 0);
+            return deliver(ctx, thread, fresh, message, PLAIN);
         }
         if let How::Peek { .. } = retrieve.how {
             // 番号の範囲の無い選び方で取り出せるものが無いと分かったら、同じ hwnd のゲストの PeekMessageA が境界を出ずに答える印を立てる。
@@ -289,14 +303,14 @@ fn through_is_own(user: &User, entry: &Queued) -> bool {
 /// # 契約
 /// - 前: `entry` はスレッドの入力の列にある @caller
 /// - 拒む: 入力を扱えなければ `End`
-/// - 後: キーと WM_MOUSELEAVE と (取り出す今か届いた時に) 捕まえたマウスはその場で取り出す。他のマウスとホイールは WM_NCHITTEST を送って当たりを確かめる答え
+/// - 後: キーと WM_INPUT と WM_MOUSELEAVE と (取り出す今か届いた時に) 捕まえたマウスはその場で取り出す。他のマウスとホイールは WM_NCHITTEST を送って当たりを確かめる答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 取り出す途中で止まる
 fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entry: Queued) -> Result<Reply, End> {
     // 届いた後で宛先のウィンドウが捕まえたマウスも、捕まえたものと同じ (押しで捕まえるボタンの離し。Windows 実機 guest/dxclick.golden の cancel)。
     let holds = ctx.dll().desktop.capture == Some(Hwnd(entry.message.hwnd));
     match entry.kind {
-        Kind::Key { .. } | Kind::Leave => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
+        Kind::Key { .. } | Kind::Leave | Kind::Raw(_) => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
         Kind::Mouse { captured, .. } if captured || holds => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
         Kind::Mouse { .. } if !through_is_own(ctx.dll(), &entry) => Err(unsupported("GetMessageA", User32Case::MouseOverChild)),
         Kind::Mouse { .. } => call(ctx, Hwnd(entry.message.hwnd), WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
@@ -352,9 +366,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
                         return finish(ctx, thread, retrieve, serial, hit);
                     }
                     let message = double_click(ctx, thread, &entry, hit).unwrap_or(entry.message);
-                    deliver(ctx, thread, retrieve, hit.message(message), entry.extra)
+                    deliver(ctx, thread, retrieve, hit.message(message), Carried { extra: entry.extra, raw: None })
                 }
-                (Kind::Leave, _) => Err(state("当たりを確かめない WM_MOUSELEAVE の当たりの戻り")),
+                (Kind::Leave | Kind::Raw(_), _) => Err(state("当たりを確かめないメッセージの当たりの戻り")),
                 (Kind::Key { .. } | Kind::Mouse { .. }, true) => {
                     if !hit.sets_cursor() {
                         return finish(ctx, thread, retrieve, serial, hit);
@@ -488,7 +502,7 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
     let entry = queue.input().iter().find(|entry| entry.serial == serial).copied().ok_or(state("入力のメッセージが無い"))?;
     let fate = hit.fate(matches!(entry.kind, Kind::Wheel { .. }));
     if !retrieve.removes() && fate == Fate::Deliver {
-        return deliver(ctx, thread, retrieve, hit.message(entry.message), entry.extra);
+        return deliver(ctx, thread, retrieve, hit.message(entry.message), Carried { extra: entry.extra, raw: None });
     }
     let double = double_click(ctx, thread, &entry, hit);
     let queue = ctx.dll_mut().queues.get_mut(&thread).ok_or(state("メッセージの列が無い"))?;
@@ -515,10 +529,11 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, ser
                 };
             }
         }
-        Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave => {}
+        Kind::Mouse { button: None, .. } | Kind::Wheel { .. } | Kind::Leave | Kind::Raw(_) => {}
     }
+    let raw = if let Kind::Raw(raw) = entry.kind { Some((entry.message.lparam, raw)) } else { None };
     match fate {
-        Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message), entry.extra),
+        Fate::Deliver => deliver(ctx, thread, retrieve, hit.message(message), Carried { extra: entry.extra, raw }),
         Fate::Discard => retrieve_with(ctx, thread, retrieve.at(Stage::Fresh)),
     }
 }

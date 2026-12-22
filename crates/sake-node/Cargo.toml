@@ -21,6 +21,7 @@ sake-cpu.workspace = true
 sake-guestmem.workspace = true
 sake-isa.workspace = true
 sake-jit.workspace = true
+sake-linux.workspace = true
 sake-mac.workspace = true
 sake-meter.workspace = true
 sake-ssa.workspace = true

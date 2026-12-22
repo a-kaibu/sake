@@ -1,7 +1,7 @@
 //! 規則 `apc-free`: sake はスレッドへ APC (非同期の手続きの呼び出し) を積まない。
 //!
-//! kernel32 の WaitForSingleObjectEx は、警告可能な待ちを警告可能でない待ちと同じに扱う (`win/kernel32/wait.rs` の
-//! `alerts`)。積まれた APC が無ければ Windows 実機でも同じ答えになる (guest/waittimer.golden の ex_*) が、APC を
+//! kernel32 の WaitForSingleObjectEx と SleepEx は、警告可能な待ちを警告可能でない待ちと同じに扱う (`win/kernel32/wait.rs` の
+//! `alerts`)。積まれた APC が無ければ Windows 実機でも同じ答えになる (guest/waittimer.golden の ex_*・guest/sleepex.golden) が、APC を
 //! 積む API を足すと、警告可能な待ちは APC を呼んで WAIT_IO_COMPLETION を返さなければならない。ここは APC を
 //! 積む API を表に足していないことと、SetWaitableTimer が完了の手続きを拒むことを見る。足すときは、この規則と
 //! 一緒に待ちの APC の配達を作る。
@@ -13,14 +13,13 @@ const WAITABLE_RS: &str = "crates/sake/src/win/kernel32/waitable.rs";
 /// SetWaitableTimer が完了の手続きを拒む行。
 const ROUTINE_REFUSAL: &str = "return Err(unsupported(API, Kernel32Case::WaitableTimerRoutine));";
 /// スレッドへ APC を積む API。
-const APC_QUEUERS: [&str; 7] = [
+const APC_QUEUERS: [&str; 6] = [
     "QueueUserAPC",
     "ReadFileEx",
     "WriteFileEx",
     "SetWaitableTimerEx",
     "ReadDirectoryChangesW",
     "NtQueueApcThread",
-    "SleepEx",
 ];
 
 /// APC を積む API が表に無く、SetWaitableTimer が完了の手続きを拒む。
@@ -29,7 +28,7 @@ fn apc_free(repo: &Repo, report: &mut Report) {
         for (at, line) in text.lines().enumerate() {
             for (_, name) in crate::apis::api_rows(crate::code(line)) {
                 if APC_QUEUERS.contains(&name) {
-                    report.add(path, at.saturating_add(1), format!("APC を積む {name} を表に足している (WaitForSingleObjectEx の警告可能な待ちが APC を配らない。win/kernel32/wait.rs の alerts と一緒に作る)"));
+                    report.add(path, at.saturating_add(1), format!("APC を積む {name} を表に足している (WaitForSingleObjectEx・SleepEx の警告可能な待ちが APC を配らない。win/kernel32/wait.rs の alerts と一緒に作る)"));
                 }
             }
         }
