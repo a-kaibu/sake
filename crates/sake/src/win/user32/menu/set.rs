@@ -128,7 +128,7 @@ fn framed_off_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
 /// # 契約
 /// - 前: [`framable`] が通ったウィンドウ
 /// - 拒む: 列を処理できなければ `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 移す先を今の長方形にし、Windows と同じ順の列を `reframe` の旗と後ろの窓で始める (`reframe.cleared` なら初めに最後のエラーを 0 にする)。題名の欄があれば、プロセスで最初に枠を変えるか題名の欄のアイコンを尋ねるなら WM_WINDOWPOSCHANGED の後で最後のエラーを 0 にし、ウィンドウでまだアイコンを尋ねていない (`caption_icons_asked`) なら最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る。送り終えたら `value` を返す @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows)
+/// - 後: 移す先を今の長方形にし、Windows と同じ順の列を `reframe` の旗と後ろの窓で始める (`reframe.cleared` か、題名の欄のあるウィンドウの枠を作る間に初めて決めるなら、初めに最後のエラーを 0 にする)。題名の欄があれば、プロセスで最初に枠を変えるか題名の欄のアイコンを尋ねるなら WM_WINDOWPOSCHANGED の後で最後のエラーを 0 にし、ウィンドウでまだアイコンを尋ねていない (`caption_icons_asked`) なら最後に WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送る。送り終えたら `value` を返す @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先と枠を変えた印を覚えた後で列を始める途中で止まる
 ///
@@ -141,8 +141,6 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
     // WM_NCCALCSIZE の前 (WM_NCCREATE の中) に枠を変えると、題名の欄の枠の用意が初めに最後のエラーを 0 にする
     // (Windows 実機 guest/vclform.golden の nccreate.setmenu)。
     let titled = captioned(window.style);
-    // 題名の欄の無いウィンドウは、アイコンも最後のエラーも変えない (Windows 実機 guest/ownedpop.golden の pos.top)。
-    let asks = if titled { super::super::caption::ask_icons_once(ctx.dll_mut(), hwnd) } else { super::super::caption::IconsAsked::default() };
     ctx.dll_mut().placing.insert(hwnd, rect);
     let prepares = ctx.dll_mut().windows.get_mut(&hwnd).is_some_and(|window| window.border.prepare()) && titled;
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
@@ -156,15 +154,14 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
         send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after, flags: calc }, Check::CalcSize(hwnd)),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd, client, after, flags: placed }, Check::Nothing),
     ]);
-    if asks.first_in_process {
-        steps.push(Step::Succeed);
+    // 題名の欄の無いウィンドウは、アイコンも最後のエラーも変えない (Windows 実機 guest/ownedpop.golden の pos.top)。
+    if titled {
+        steps.push(Step::LoadIcons);
     }
     if menu {
         steps.push(super::init::init_step(hwnd));
     }
-    if asks.first_in_window {
-        steps.extend(super::super::caption::icon_steps(hwnd));
-    }
+    steps.push(Step::AskIcons(hwnd));
     seq::run(ctx, at.thread, steps, Done::Value(value))
 }
 

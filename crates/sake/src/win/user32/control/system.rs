@@ -1,14 +1,12 @@
-//! 手続きがホストのシステムのクラス (コントロールと #32770) の、名前・アトム・追加のバイト数と、クラスの表への登録。
+//! 手続きがホストのシステムのクラスと、クラスの表への登録。
 
+use super::{COMBO_PROC, CONTROL_PROC};
 use crate::end::End;
 use crate::win::api::Dll;
 use crate::win::ctx::Ctx;
 use crate::win::state;
 use crate::win::user32::usage::Usage;
-use crate::win::user32::{Class, Encoding, User, class_key, needs, richedit};
-
-/// コントロールの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
-pub(super) const CONTROL_PROC: &str = "ControlProc";
+use crate::win::user32::{Class, Encoding, User};
 
 /// 手続きがホストのシステムのクラス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -106,7 +104,7 @@ impl SystemClass {
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<User>, SystemClass) -> Result<(u16, u32), End>)]
 pub(in crate::win::user32) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> Result<(u16, u32), End> {
-    let key = class_key(class.name().to_vec());
+    let key = crate::win::user32::class_key(class.name().to_vec());
     let found = match class.atom() {
         Some(atom) => ctx.dll().local.classes.contains_key(&atom).then_some(atom),
         None => ctx.dll().find_class(&key, 0),
@@ -116,9 +114,10 @@ pub(in crate::win::user32) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: S
         return Ok((atom, entry.proc_addr));
     }
     let proc_addr = match class {
-        SystemClass::Dialog => needs::api_gate(ctx, Dll::User32, "DefDlgProcA")?,
-        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::Screen => {
-            needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?
+        SystemClass::Dialog => crate::win::user32::needs::api_gate(ctx, Dll::User32, "DefDlgProcA")?,
+        SystemClass::ComboBox => crate::win::user32::needs::api_gate(ctx, Dll::Sake, COMBO_PROC)?,
+        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::Progress | SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::Screen => {
+            crate::win::user32::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?
         }
     };
     let atom = match class.atom() {
@@ -126,12 +125,12 @@ pub(in crate::win::user32) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: S
         None => ctx.dll_mut().take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?,
     };
     let (style, background) = match class {
-        SystemClass::RichEdit | SystemClass::RichEdit20A => (richedit::CLASS_STYLE, richedit::CLASS_BACKGROUND),
+        SystemClass::RichEdit | SystemClass::RichEdit20A => (crate::win::user32::richedit::CLASS_STYLE, crate::win::user32::richedit::CLASS_BACKGROUND),
         SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
     };
     let entry = Class {
         encoding: Encoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
-        style, window_extra: class.window_extra(), icon: 0, icon_small: super::super::winicon::SmallIcon::Absent, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
+        style, window_extra: class.window_extra(), icon: 0, icon_small: crate::win::user32::winicon::SmallIcon::Absent, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);
     Ok((atom, proc_addr))

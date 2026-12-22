@@ -186,12 +186,13 @@ pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (u32,
 /// ゲストの作ったウィンドウの表に無いハンドル `hwnd` の最後のエラー。ERROR_INVALID_WINDOW_HANDLE を作るのはここだけ。
 ///
 /// # 契約
-/// - 拒む: 既定の IME のウィンドウなら `Unsupported` (その API で使うのを測っていない)
+/// - 拒む: 既定の IME のウィンドウと、引き継いだコンボボックスの開く一覧の番号 ([`super::derived::refuse_list`]) なら `Unsupported` (その API で使うのを測っていない)
 /// - 後: ERROR_INVALID_WINDOW_HANDLE @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests gdipgfx::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, u32) -> Result<WinError, End>)]
 pub(in crate::win) fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
+    super::derived::refuse_list(user, Hwnd(hwnd))?;
     if user.ime_windows.owner(hwnd).is_some() { Err(unsupported(API, User32Case::ImeWindowOtherUse)) } else { Ok(WinError::INVALID_WINDOW_HANDLE) }
 }
 

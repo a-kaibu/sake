@@ -5,6 +5,7 @@
 //! 正にし、PS_NULL の色を 0 にする。色の上位のバイト (PALETTEINDEX・PALETTERGB と他の値) は変えない。
 //! LOGPEN の太さの y は常に 0 (CreatePenIndirect の y は読まない)。
 
+use crate::win::gdi32::colorref::ColorRef;
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -44,7 +45,7 @@ pub struct Pen {
     /// 太さ (0 以上)。
     pub width: u32,
     /// 色 (COLORREF。上位のバイトも持つ)。
-    pub color: u32,
+    pub color: ColorRef,
     /// ExtCreatePen で作った PS_NULL でないペンなら真 (GetObjectA は EXTLOGPEN の形になる)。
     pub ext: bool,
 }
@@ -58,14 +59,14 @@ impl Pen {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(u32, i32, u32) -> Option<Pen>)]
-    pub const fn made(style: u32, width: i32, color: u32) -> Option<Self> {
+    #[flux_rs::spec(fn(u32, i32, ColorRef) -> Option<Pen>)]
+    pub const fn made(style: u32, width: i32, color: ColorRef) -> Option<Self> {
         let kind = style & !PS_GEOMETRIC;
         if kind > MEASURED_STYLE {
             return None;
         }
         let style = if kind > PS_INSIDEFRAME || style & PS_GEOMETRIC != 0 { 0 } else { kind };
-        let color = if style == PS_NULL { 0 } else { color };
+        let color = if style == PS_NULL { ColorRef(0) } else { color };
         Some(Pen { style, width: width.unsigned_abs(), color, ext: false })
     }
 
@@ -79,7 +80,7 @@ impl Pen {
     #[flux_rs::spec(fn(Self) -> [u8; 16])]
     pub fn logpen(self) -> [u8; 16] {
         let mut bytes = [0u8; 16];
-        for (slot, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip([self.style, self.width, 0, self.color]) {
+        for (slot, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip([self.style, self.width, 0, self.color.word()]) {
             *slot = word.to_le_bytes();
         }
         bytes
@@ -97,7 +98,7 @@ impl Pen {
     #[flux_rs::spec(fn(Self) -> [u8; 24])]
     pub fn extlogpen(self) -> [u8; 24] {
         let mut bytes = [0u8; 24];
-        for (slot, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip([self.style, self.width, 0, self.color, 0, 0]) {
+        for (slot, word) in bytes.as_chunks_mut::<4>().0.iter_mut().zip([self.style, self.width, 0, self.color.word(), 0, 0]) {
             *slot = word.to_le_bytes();
         }
         bytes
@@ -115,7 +116,7 @@ impl Pen {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, u32, i32, u32) -> Result<Reply, End>)]
 fn make(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, style: u32, width: i32, color: u32) -> Result<Reply, End> {
-    let pen = Pen::made(style, width, color).ok_or(unsupported(api, Gdi32Case::UnmeasuredLineStyle))?;
+    let pen = Pen::made(style, width, ColorRef(color)).ok_or(unsupported(api, Gdi32Case::UnmeasuredLineStyle))?;
     insert_pen(ctx, pen)
 }
 
@@ -193,7 +194,7 @@ fn ext_create_pen(ctx: &mut Ctx<'_, '_, Gdi>, (style, width, brush, style_count,
             return ctx.fail(WinError::INVALID_PARAMETER, 0);
         }
     }
-    let color = if kind == PS_NULL { 0 } else { color };
+    let color = if kind == PS_NULL { ColorRef(0) } else { ColorRef(color) };
     insert_pen(ctx, Pen { style, width, color, ext: kind != PS_NULL })
 }
 

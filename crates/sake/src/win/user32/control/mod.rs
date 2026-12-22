@@ -32,6 +32,11 @@ use super::input::{WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
 use super::{Encoding, Hwnd, Role};
 use self::combo::List;
 
+/// コントロールの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
+pub(super) const CONTROL_PROC: &str = "ControlProc";
+/// ComboBox の手続きの名前 (引き継いだクラスのウィンドウも受ける。[`super::derived::combo`])。
+pub(super) const COMBO_PROC: &str = "ComboBoxProc";
+
 /// WS_BORDER。
 pub(super) const WS_BORDER: u32 = 0x0080_0000;
 /// WS_VSCROLL。
@@ -613,9 +618,6 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
     }
 }
 
-mod class;
-pub use self::class::SystemClass;
-pub(super) use self::class::ensure_class;
 mod created;
 pub(super) mod button;
 pub(super) mod edit;
@@ -634,6 +636,9 @@ mod owned;
 pub(super) use self::owned::edits_text;
 use self::owned::set_font;
 
+mod system;
+pub use self::system::SystemClass;
+pub(super) use self::system::ensure_class;
 mod top;
 pub(super) use self::top::create_top_static;
 

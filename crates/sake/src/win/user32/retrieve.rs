@@ -261,17 +261,14 @@ fn paint(ctx: &Ctx<'_, '_, User>, thread: ThreadId, filter: Filter, now: Instant
 /// 入力 `entry` の点で、マウスを通すと見なしたコントロールの手続きが、どれも差し替えられていないか。
 ///
 /// # 契約
-/// - 拒む: [`super::control::own_control`] の拒むもの
 /// - 後: 点を含む、マウスを通す見える兄弟か子が全て元の手続きなら真 @test(sake::guests ctlinput::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 手続きの入口を足した後で止まる
-fn through_is_own(ctx: &mut Ctx<'_, '_, User>, entry: &Queued) -> Result<bool, End> {
-    for hwnd in ctx.dll().seen_through(Hwnd(entry.message.hwnd), entry.message.pt) {
-        if super::control::own_control(ctx, hwnd)?.is_none() {
-            return Ok(false);
+fn through_is_own(user: &User, entry: &Queued) -> bool {
+    for hwnd in user.seen_through(Hwnd(entry.message.hwnd), entry.message.pt) {
+        if super::control::own_control(user, hwnd).is_none() {
+            return false;
         }
     }
-    Ok(true)
+    true
 }
 
 /// 入力のメッセージ。マウスとホイールは当たりを確かめてから。
@@ -288,7 +285,7 @@ fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entr
     match entry.kind {
         Kind::Key { .. } | Kind::Leave => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
         Kind::Mouse { captured, .. } if captured || holds => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
-        Kind::Mouse { .. } if !through_is_own(ctx, &entry)? => Err(unsupported("GetMessageA", User32Case::MouseOverChild)),
+        Kind::Mouse { .. } if !through_is_own(ctx.dll(), &entry) => Err(unsupported("GetMessageA", User32Case::MouseOverChild)),
         Kind::Mouse { .. } => call(ctx, Hwnd(entry.message.hwnd), WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
         Kind::Wheel { hit } => call(ctx, hit, WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
     }
