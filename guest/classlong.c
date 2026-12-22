@@ -9,7 +9,8 @@
  * - again: 余分のバイトを書いたクラスを消して、同じ名前で登録し直した後の余分のバイト。
  * - moved: モジュールを替えたクラスの、前のモジュールと新しいモジュールでの GetClassInfoA。
  * - limit: 余分のバイト数ごとの登録の答え。infow: GetClassInfoExW の余分のバイト数。
- * - scan: -40 から -1 の全ての番号の読み取り (番地とハンドルは pointer)。
+ * - scan: 名前の無い番号の読み書き (小さいアイコンと手続きと、Windows の内部の値の -2・-6・-27 を除く -40 から -1)。
+ * - icons: 大きいアイコンだけを渡したクラスの、アイコンの書き込みの重なり。
  * - missing・desktop: 無いウィンドウと GetDesktopWindow のウィンドウの読み書き (デスクトップは今の値だけを書く)。
  */
 #include "wintree.h"
@@ -252,24 +253,42 @@ static void scan(HWND hwnd) {
     int index;
     for (index = -40; index < 0; index++) {
         DWORD got;
-        DWORD error;
-        SetLastError(MARK);
-        got = GetClassLongA(hwnd, index);
-        error = GetLastError();
-        put("scan ");
-        put_hex((DWORD)index);
-        put("=");
-        if (got == atom) {
-            put("atom");
-        } else if (got >= 0x10000u) {
-            put("pointer");
-        } else {
-            put_hex(got);
+        if (index == -34 || index == -27 || index == -24 || index == -6 || index == -2) {
+            continue;
         }
-        put(" error=");
-        put_hex(error);
+        begin("scan", index);
+        got = GetClassLongA(hwnd, index);
+        answer("read", got);
+        if (got == atom && index != -32) {
+            answer("write", SetClassLongA(hwnd, index, 1));
+            answer("then", GetClassLongA(hwnd, index));
+        }
         put("\r\n");
     }
+}
+
+/* 大きいアイコンから小さいアイコンを作るクラスの、同じ値と NULL を重ねて書いた答え。 */
+static void icons(void) {
+    HWND hwnd;
+    plain("SakeLongIcons");
+    hwnd = window("SakeLongIcons");
+    begin("icons", -14);
+    answer("same", SetClassLongA(hwnd, -14, (LONG)icon));
+    answer("null", SetClassLongA(hwnd, -14, 0));
+    answer("null", SetClassLongA(hwnd, -14, 0));
+    answer("icon", SetClassLongA(hwnd, -14, (LONG)icon));
+    answer("same", SetClassLongA(hwnd, -14, (LONG)icon));
+    put("\r\n");
+    begin("icons", -34);
+    answer("null", SetClassLongA(hwnd, -34, 0));
+    answer("icon", SetClassLongA(hwnd, -34, (LONG)icon));
+    answer("same", SetClassLongA(hwnd, -34, (LONG)icon));
+    answer("big", SetClassLongA(hwnd, -14, (LONG)icon));
+    answer("null", SetClassLongA(hwnd, -34, 0));
+    answer("null", SetClassLongA(hwnd, -34, 0));
+    answer("big", SetClassLongA(hwnd, -14, (LONG)icon));
+    put("\r\n");
+    DestroyWindow(hwnd);
 }
 
 static void wide(void) {
@@ -378,6 +397,7 @@ void entry(void) {
     hwnd = window("SakeLongInfo");
     read("again", hwnd, 0);
     DestroyWindow(hwnd);
+    icons();
     moved();
     limit(1);
     limit(40);
