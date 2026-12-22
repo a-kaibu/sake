@@ -10,6 +10,19 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 25
     steps:
+      - name: monotile
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > monotile.exe
+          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
+          B64
+          set +e
+          timeout 1200 ./monotile.exe > monotile.txt
+          echo "exit-monotile=$?"
+          echo "BEGIN-monotile"
+          gzip -9c monotile.txt | base64 -w 4000
+          echo "END-monotile"
       - name: cellmap
         if: always()
         shell: bash
