@@ -511,14 +511,15 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
     Some(Ttf { upm, head_box, hhea, left_bearing: header.as_ref().and_then(|header| header.i16(12)), num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family })
 }
 
+/// 文字対応表 `cmap` の中の、字の対応を引く形式 4 の副表と、その対応。
+///
 /// # 契約
-/// - 前: cmap は文字対応表
 /// - 拒む: 見出しまたは副表の位置を読み取れなければ `None`
-/// - 後: (3, 10)・(3, 1)・(3, 0) の優先順で読めた最初の形式 4 の表。無ければ空
+/// - 後: (3, 10)・(3, 1)・(3, 0) の優先順で読めた最初の形式 4 の副表。無ければ空の副表
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Reader) -> Option<Vec<(u32, u16)>>)]
-pub(super) fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
+#[flux_rs::spec(fn(Reader) -> Option<(&[u8], Vec<(u32, u16)>)>)]
+fn unicode_map(cmap: Reader<'_>) -> Option<(&[u8], Vec<(u32, u16)>)> {
     let subs = usize::from(cmap.u16(2)?);
     let mut cands: Vec<(u16, usize)> = Vec::new();
     for i in 0..subs {
@@ -542,10 +543,48 @@ pub(super) fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
     for (_, offset) in cands {
         let Some(subtable) = cmap.bytes.get(offset..) else { continue };
         if let Some(parsed) = cmap4(subtable) {
-            return Some(parsed);
+            return Some((subtable, parsed));
         }
     }
-    Some(Vec::new())
+    Some((&[], Vec::new()))
+}
+
+/// # 契約
+/// - 前: cmap は文字対応表
+/// - 拒む: 見出しまたは副表の位置を読み取れなければ `None`
+/// - 後: [`unicode_map`] の対応。無ければ空
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
+#[flux_rs::spec(fn(Reader) -> Option<Vec<(u32, u16)>>)]
+pub(super) fn character_map(cmap: Reader<'_>) -> Option<Vec<(u32, u16)>> {
+    Some(unicode_map(cmap)?.1)
+}
+
+/// 文字対応表の区間ごとの (初めの字、字の数)。終わりの印の区間 (0xFFFF) は含まない。
+///
+/// # 契約
+/// - 拒む: 形式 4 の副表が無いか、区間の中にグリフの無い字があれば `None`
+/// - 後: 隣り合う区間もつながない、副表の順の並び @test(the_segments_are_kept_apart) @test(sake::guests texttable::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(Reader) -> Option<Vec<(u16, u16)>>)]
+pub(super) fn segments(cmap: Reader<'_>) -> Option<Vec<(u16, u16)>> {
+    let (subtable, pairs) = unicode_map(cmap)?;
+    let r = Reader { bytes: subtable };
+    let doubled = usize::from(r.u16(6)?);
+    let mut found = Vec::new();
+    let mut mapped = 0usize;
+    for at in (0..doubled).step_by(2) {
+        let end = r.u16(at.checked_add(14)?)?;
+        let start = r.u16(at.checked_add(doubled)?.checked_add(16)?)?;
+        if start == u16::MAX {
+            continue;
+        }
+        let count = end.checked_sub(start)?.checked_add(1)?;
+        mapped = mapped.checked_add(usize::from(count))?;
+        found.push((start, count));
+    }
+    (mapped == pairs.len()).then_some(found)
 }
 
 /// 符号位置のグリフの番号 (無ければ 0)。
