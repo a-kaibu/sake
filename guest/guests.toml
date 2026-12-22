@@ -1,7 +1,7 @@
 # ゲストの一覧: 試験のゲスト (guest/<名前>.c) を足すときに書く唯一の所。
 #
 # sake-testkit の build.rs がここからゲストをビルドし、実行ファイル・golden・終了コードの定数 (名前の大文字) と
-# 一覧 sake_testkit::GUESTS を作る。CI の Windows のジョブ (scripts/ci/windows.sh) は `sake-guest --list` で
+# 一覧 sake_testkit::GUESTS を作る。CI の Windows のジョブ (scripts/ci/windows.sh) は `native-guest --list` で
 # golden のあるゲストを、ここの順に実機で動かす (前のゲストの入力が後のゲストの前面の判定に効くので順は意味を持つ)。
 #
 # 欄:

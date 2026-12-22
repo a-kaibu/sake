@@ -237,6 +237,10 @@ dependencies = [
 [[package]]
 name = "sake-guestbuild"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml",
+]
 
 [[package]]
 name = "sake-guestmem"
@@ -281,9 +285,7 @@ name = "sake-testkit"
 version = "0.1.0"
 dependencies = [
  "sake-guestbuild",
- "serde",
  "sha2",
- "toml",
 ]
 
 [[package]]
