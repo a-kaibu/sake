@@ -285,6 +285,7 @@ fixed3d_bytes_return	5	任意の 8 ビットの段と 1 から 8 の桁数と、
 fixed3d_depths	1	任意の 32 ビットのビット列
 fixed3d_fans	40	扇の、二つから五つの頂点の多角形。長い多角形は guest/d3d8scene.c の縦断試験
 fixed3d_layouts	10	任意の 32 ビットの頂点の形
+fixed3d_pairs	1	全ての画素の番号と、描く先の始まりの組
 fixed3d_pieces	74	五つの番号の並びと、全ての形
 fixed3d_products	1	任意の 8 ビットの値と割合
 fixed3d_shapes	4	任意の番号と 16 ビットまでの数
@@ -504,6 +505,8 @@ kana_extra_shape	8	sortkey::kana_extra: 空の列と任意のかな一つ (主�
 kernel32_japanese_screen_names	20	画面の言語の表の任意の種類と、任意の地域 (英語・日本語)。日本語の設定の値が画面の言語の表を先に引き、0 で終わることを検査。表に無い種類 (英語の画面の表と同じ) は試験 japanese_screen_names_come_first が測った全ての種類で確かめ、ゲストへの書き込みと長さの扱いを除く
 kernel_sort_ordinal_932	2	全ての u16 の値で、932 の文字だけが 0 から 11347 の重ならない番号を持ち、1 バイトの文字は 68 より小さい。
 kernel_sort_primary_order	4	長さ 2 までの全ての主の重みの列と切れの組で、順は入れ替えると逆、切れていなければバイトの辞書順、同じ列は決めない。
+kernelbase_address_wait	4	kernelbase.c の WaitOnAddress (CBMC)。任意の値・比べる値・大きさ・時間・最後のエラー・互換層の答え。8 バイトの値の比べ方は park.rs と guest/waitaddr.c、並行に動く他のスレッドを除く
+kernelbase_address_wake	4	kernelbase.c の WakeByAddressSingle・WakeByAddressAll (CBMC)。任意の番地と最後のエラー
 kernelbase_clock	4	kernelbase.c の GetTickCount・timeGetTime (CBMC)。スレッド環境に置いた任意の 32 ビットの値と最後のエラー。値を置く互換層 (show_clock) と fs の読み書きを除く
 kernelbase_condition_sleep	4	kernelbase.c の SleepConditionVariableCS・SRW (CBMC)。任意の時間・旗・起こされたか・最後のエラー、一度入った待つスレッドの無いセクションか錠。並行に動く他のスレッドを除く
 kernelbase_condition_wake	4	kernelbase.c の WakeConditionVariable・WakeAllConditionVariable (CBMC)。任意の語
@@ -794,6 +797,8 @@ user_dialog_message_input	1	任意のメッセージの番号
 user_dialog_template_names	6	任意の 8 バイトと 0 から 8 の読み始め。名前 (無い・番号・文字) の読みが止まらずに答え、読んだ分だけ進むこと。見出し・項目の並びの読みと資源の探索を除く
 user_dialog_units_to_pixels	5	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
 user_display_asked	15	DEVMODEA の六つの欄と今の縦横の u32 全域 (設定の表は 13 の大きさ)
+user_display_device	1	全ての尋ねる装置と u32 の全ての番号と旗
+user_display_filled	8	u32 の全ての cb
 user_display_request	15	request: u32 の全ての大きさの組と二つの画面。DEVMODEA の読み取りとメッセージを除く
 user_display_settings	4	任意の 32 ビットの番号。名前の比較とゲストの書き込みを除く
 user_drawn_window	1	任意のウィンドウの値と、ハンドルの種類の全ての組
@@ -807,7 +812,7 @@ user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無�
 user_family_sibling_step	4	三つの子の並びの全ての位置。次と前が隣で、端の先が無いこと。ウィンドウの作成と破棄を除く
 user_foreground_bring	1	bring_case: 見え方・フォーカス・前面でない印・活性のウィンドウの全ての組と任意のハンドル
 user_frame_outside	5	frame_outside: ±4096 の全ての長方形の組、画面 1280x720、全ての点
-user_frame_request	1	u32 の全ての後ろの窓と旗
+user_frame_request	1	u32 の全ての後ろの窓と旗、全ての重なりの立場
 user_framed_call	1	見え方・形の全ての組と全ての表示の指定
 user_framed_show	1	三つの真偽の全ての組
 user_from_point_frame	1	全ての様式・大きさ・点
@@ -844,7 +849,8 @@ user_metrics_first_dialog	1	二つの準備の全5状態と、ダイアログの
 user_monitor_info_form	1	二つの文字種と、任意の 32 ビットの cbSize
 user_monitor_overlap	1	任意の i32 の点・矩形と仮想の単一画面 1024×768。画面内の点、交差領域、空の矩形を左上の点として検索する規則。旗・窓の検索・呼び返し・ゲストメモリを除く
 user_mouse_aim	1	任意の二つのハンドルの有無と値、ボタン
-user_move_window_case	1	u32 の全ての様式と真偽
+user_move_flags	1	全ての真偽
+user_move_window_case	1	u32 の全ての様式
 user_msgwait_masks	5	任意の待つ種類
 user_nc_destroy_target	1	任意の番号
 user_next_atom	1	0 と 0xC000 以上の任意の 16 ビットの覚えた値
@@ -866,6 +872,7 @@ user_posting	1	任意の番号・wParam・lParam・宛先と二つの設定・�
 user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収めた値が範囲の中 (逆さなら下端)。メッセージの処理を除く
 user_quiet_show_case	1	u32 の全ての様式と真偽の組
 user_raise_case	1	活性か・持ち主が見えるか・他の見えるウィンドウの全ての組
+user_raised_front	1	全ての重なりの立場と SWP_NOOWNERZORDER の有無
 user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換する順序と逆変換を 128 ビットの値と照合。呼出し側の構造体の配置やゲストメモリを除く
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
@@ -906,6 +913,7 @@ user_timer_is_new_after_the_check	1	任意の時刻二つ
 user_timer_reply	1	user32 のタイマ
 user_title_count	1	任意の 32 ビットの題名の長さと入れ物の大きさ、二つの文字種
 user_tool_window	1	任意の様式と拡張の様式
+user_tracked_floor	1	四辺が i32 の全ての長方形
 user_uncover_local	1	任意の長方形・原点・点
 user_us_letters_and_space	14	米国配列の英字 26 キーと空白。Shift・Ctrl・Alt・Caps Lock の各状態は任意の u8、残りは 0。us_char の ASCII 値か変換なしを検査。キーの解放、列への投函、ゲストメモリを除く
 user_visible_move_case	5	visible_move_case: u32 の全ての様式と真偽

@@ -94,6 +94,7 @@ mod usage;
 mod message;
 mod postable;
 mod richedit;
+mod stacking;
 mod uncover;
 mod refresh;
 pub use self::class::class_key;

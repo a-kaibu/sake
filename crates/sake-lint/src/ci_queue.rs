@@ -67,6 +67,8 @@ const READY_SH: &str = "scripts/ci/ready.sh";
 const NOW: &str = "gh api \"repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER\" --jq '.draft | not'";
 /// main の push で重いジョブを飛ばす所。
 const PUSHED: &str = "if [ \"$GITHUB_EVENT_NAME\" = push ]; then\n    ready=false\n";
+/// PR では走らず、main の run だけが走らせるジョブの条件。
+const MAIN_ONLY: &str = "&& github.ref == 'refs/heads/main'";
 /// 下書きの PR でも走らせる早いジョブ。
 const LIGHT: [&str; 5] = ["scope", "lint", "clippy", "test", "windows"];
 /// 配布の実行ファイルを入れる台本と、その呼び方。
@@ -203,7 +205,8 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
 /// 下書きの PR で走るのは早いジョブだけ。早いジョブは下書きでも走る。
 fn drafts(found: &[(&str, usize, Vec<&str>)], report: &mut Report) {
     for (name, line, body) in found {
-        let skipped = body.iter().find_map(|row| row.strip_prefix("    if: ")).is_some_and(|text| text.contains(READY));
+        let condition = body.iter().find_map(|row| row.strip_prefix("    if: ")).unwrap_or_default();
+        let skipped = condition.contains(READY) || condition.contains(MAIN_ONLY);
         match (LIGHT.contains(name), skipped) {
             (false, false) => report.add(CI, *line, format!("重いジョブ {name} が下書きの PR でも走る (`{READY}`)")),
             (true, true) => report.add(CI, *line, format!("早いジョブ {name} が下書きの PR で走らない")),

@@ -188,7 +188,7 @@ pub(super) struct Brush<'a> {
     /// 段の手順。
     chain: Chain<'a>,
     /// 頂点の位置の元の画素。変換した頂点ならビューポートの左上、変換する頂点なら描く先の左上。
-    base: [u16; 2],
+    pub(super) base: [u16; 2],
     /// 描く画素の、`base` からの横と縦の範囲 (ビューポートの中)。
     pub(super) window: [std::ops::Range<u16>; 2],
 }

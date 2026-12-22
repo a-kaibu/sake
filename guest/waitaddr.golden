@@ -1,0 +1,75 @@
+waitaddr: start
+synch.WaitOnAddress returned=0x00000001 error=0x00001234
+synch.WakeByAddressSingle returned=0x00000001 error=0x00001234
+synch.WakeByAddressAll returned=0x00000001 error=0x00001234
+kernel32.WaitOnAddress returned=0x00000000 error=0x0000007f
+kernel32.WakeByAddressSingle returned=0x00000000 error=0x0000007f
+kernel32.WakeByAddressAll returned=0x00000000 error=0x0000007f
+one:
+same.timeout0 returned=0x00000000 error=0x000005b4
+same.timeout30 returned=0x00000000 error=0x000005b4
+outside.differs returned=0x00000000 error=0x000005b4
+last.differs returned=0x00000001 error=0x00001234
+first.differs returned=0x00000001 error=0x00001234
+two:
+same.timeout0 returned=0x00000000 error=0x000005b4
+same.timeout30 returned=0x00000000 error=0x000005b4
+outside.differs returned=0x00000000 error=0x000005b4
+last.differs returned=0x00000001 error=0x00001234
+first.differs returned=0x00000001 error=0x00001234
+four:
+same.timeout0 returned=0x00000000 error=0x000005b4
+same.timeout30 returned=0x00000000 error=0x000005b4
+outside.differs returned=0x00000000 error=0x000005b4
+last.differs returned=0x00000001 error=0x00001234
+first.differs returned=0x00000001 error=0x00001234
+eight:
+same.timeout0 returned=0x00000000 error=0x000005b4
+same.timeout30 returned=0x00000000 error=0x000005b4
+outside.differs returned=0x00000000 error=0x000005b4
+last.differs returned=0x00000001 error=0x00001234
+first.differs returned=0x00000001 error=0x00001234
+size0 returned=0x00000000 error=0x00000057
+size3 returned=0x00000000 error=0x00000057
+size5 returned=0x00000000 error=0x00000057
+size16 returned=0x00000000 error=0x00000057
+size3.differs returned=0x00000000 error=0x00000057
+size3.null returned=0x00000000 error=0x00000057
+unaligned2 returned=0x00000000 error=0x000005b4
+unaligned4 returned=0x00000000 error=0x000005b4
+unaligned4.differs returned=0x00000001 error=0x00001234
+unaligned.compare returned=0x00000001 error=0x00001234
+wake.one.nobody returned=0x00000000 error=0x00001234
+wake.all.nobody returned=0x00000000 error=0x00001234
+wake.one.null returned=0x00000000 error=0x00001234
+wake.all.null returned=0x00000000 error=0x00001234
+wake.one.unmapped returned=0x00000000 error=0x00001234
+wake.not_kept returned=0x00000000 error=0x000005b4
+changed.asleep=0x00000102
+changed.woken waited=0x00000000 code=0x00000001 error=0x00001234
+same.woken waited=0x00000000 code=0x00000001 error=0x00001234
+single.first=0x00000001
+single.second=0x00000002
+single.a waited=0x00000000 code=0x00000001 error=0x00001234
+single.b waited=0x00000000 code=0x00000001 error=0x00001234
+single.c waited=0x00000000 code=0x00000001 error=0x00001234
+single.order=abc
+all.asleep=0x00000000
+all.a waited=0x00000000 code=0x00000001 error=0x00001234
+all.b waited=0x00000000 code=0x00000001 error=0x00001234
+all.c waited=0x00000000 code=0x00000001 error=0x00001234
+near.none=0x00000000
+near.byte1.order=b
+near.byte4.order=c
+near.a waited=0x00000000 code=0x00000001 error=0x00001234
+near.b waited=0x00000000 code=0x00000001 error=0x00001234
+near.c waited=0x00000000 code=0x00000001 error=0x00001234
+late.a waited=0x00000000 code=0x00000000 error=0x000005b4
+late.b waited=0x00000000 code=0x00000001 error=0x00001234
+late.order=ab
+fixed.protect=0x00000001
+fixed.size4 returned=0x00000000 error=0x000005b4
+fixed.size8 escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000001 address=0x00000000
+fault.address escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000001 address=0x00000000
+fault.compare escaped=0x00000001 code=0xc0000005 params=0x00000002 kind=0x00000000 address=0x00000000
+waitaddr: end

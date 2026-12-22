@@ -3478,6 +3478,16 @@ clauses = []
 kani = "kernelbase_critsec_try_enter"
 
 [[check]]
+apis = ["kernelbase!WaitOnAddress"]
+clauses = []
+kani = "kernelbase_address_wait"
+
+[[check]]
+apis = ["kernelbase!WakeByAddressSingle", "kernelbase!WakeByAddressAll"]
+clauses = []
+kani = "kernelbase_address_wake"
+
+[[check]]
 apis = ["kernelbase!WakeConditionVariable", "kernelbase!WakeAllConditionVariable"]
 clauses = []
 kani = "kernelbase_condition_wake"
@@ -3971,10 +3981,10 @@ clauses = []
 kani = "crt_read_unsupported_matches_the_exact_pair"
 
 [[check]]
-apis = ["sake!ParkEnter", "sake!ParkWait", "sake!ParkWake"]
+apis = ["sake!ParkEnter", "sake!ParkMatching", "sake!ParkWait", "sake!ParkWake"]
 clauses = []
 kani = "park_wake_counts"
-domain = "起こすスレッドの数の決め方 (全ての種類・列の長さ・先頭から続く共有の数)。列の順と語の書き換えは park.rs の試験と guest/srwlock.c の縦断試験、ゲストの C の規則は CBMC の kernelbase_srw_*・kernelbase_condition_*・kernelbase_once_*"
+domain = "起こすスレッドの数の決め方 (全ての種類・列の長さ・先頭から続く共有の数)。列の順と語の書き換えは park.rs の試験と guest/srwlock.c の縦断試験、ゲストの C の規則は CBMC の kernelbase_srw_*・kernelbase_condition_*・kernelbase_once_*・kernelbase_address_*"
 
 [[check]]
 apis = ["sake!SectionWait", "sake!SectionWake"]
@@ -4675,6 +4685,18 @@ kani = "user_end_paint"
 domain = "EndPaint が DC にすること。描いた面とホストへの出力を除く"
 
 [[check]]
+apis = ["user32!EnumDisplayDevicesA", "user32!EnumDisplayDevicesW"]
+clauses = []
+kani = "user_display_device"
+domain = "尋ねる装置・番号・旗ごとの答える装置。u32 の全ての番号と旗。文字の並べ方とゲストの読み書きを除く"
+
+[[check]]
+apis = ["user32!EnumDisplayDevicesA", "user32!EnumDisplayDevicesW"]
+clauses = []
+kani = "user_display_filled"
+domain = "cb ごとの埋める長さ。u32 の全ての cb"
+
+[[check]]
 apis = ["user32!EnumDisplaySettingsA"]
 clauses = []
 kani = "user_display_settings"
@@ -5063,10 +5085,22 @@ kani = "user_relocation"
 domain = "位置と大きさが変わるかの全ての組"
 
 [[check]]
+apis = ["user32!MoveWindow", "user32!SetWindowPos"]
+clauses = []
+kani = "user_tracked_floor"
+domain = "最小の追える大きさに収めた長方形。全ての 32 ビットの長方形"
+
+[[check]]
 apis = ["user32!MoveWindow"]
 clauses = []
 kani = "user_client_grows"
 domain = "クライアントが左上を動かして広がるかの判定。画面の座標の全ての長方形の組"
+
+[[check]]
+apis = ["user32!MoveWindow"]
+clauses = []
+kani = "user_move_flags"
+domain = "描き直しを求めるかの全ての真偽"
 
 [[check]]
 apis = ["user32!MoveWindow"]
