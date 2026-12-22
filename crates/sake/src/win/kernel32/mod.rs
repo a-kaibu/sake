@@ -46,6 +46,7 @@ pub(super) mod nls;
 pub(super) mod nls_table;
 pub(super) mod objects;
 pub(super) mod open;
+pub(in crate::win) mod lookup;
 pub mod path;
 pub(super) mod pointer;
 pub(super) mod priority;
