@@ -113,7 +113,7 @@ pub(crate) fn silent_create(repo: &mut Repo) {
 
 /// 自己試験: 読むだけの開き方を、切り詰める開き方にする。
 pub(crate) fn silent_truncate(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/version/fileversion.rs", |text| text.replacen("create: Create::Never, truncate: false", "create: Create::Never, truncate: true", 1));
+    repo.edit("crates/sake/src/win/kernel32/dynamic.rs", |text| text.replacen("create: Create::Never, truncate: false", "create: Create::Never, truncate: true", 1));
 }
 
 /// 自己試験: 通知を伝えない所で属性を変える。
