@@ -138,4 +138,5 @@ void entry(void) {
     release(styles[2]);
     release(styles[3]);
     shape_end("d2dmark");
+    ExitProcess(42);
 }
