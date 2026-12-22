@@ -2317,6 +2317,11 @@ about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日�
 exit = 42
 
 [[guest]]
+name = "widefont"
+about = "W の書体の関数 (EnumFontFamiliesExW・CreateFontW・GetOutlineTextMetricsW・TextOutW・GetCharABCWidthsFloatW・GetTextExtentPoint32W) を日本語版 Windows (932) と比べるゲスト (`guest/widefont.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
 name = "swpmenu"
 about = "メニューの行のある隠れたポップアップを SetWindowPos (HWND_NOTOPMOST、旗 0) で動かして活性にし、SW_SHOW・SetFocus で見せるゲスト (`guest/swpmenu.c`、体験版 4025)。"
 golden = true
@@ -2762,6 +2767,42 @@ name = "childsnap"
 about = "子のプロセスのいるときのプロセスの一覧の写しを確かめるゲスト (`guest/childsnap.c`): 子の待つ間・終わった後・ハンドルを閉じた後の子の項目と、子から見た自分と親の項目。"
 golden = true
 exit = 42
+
+[[guest]]
+name = "secmany"
+about = "1 万 2 千個のクリティカルセクションと、回る回数を固定したセクション・記録を付けないセクションの待ち (`guest/secmany.c`)。体験版 47d8 の手順。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "modex"
+about = "GetModuleHandleExW の旗ごとの答えと読み込んだ数 (`guest/modex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtthread"
+about = "静的に組み込んだ UCRT のスレッドの始まりと終わりが見る物 (PEB の ProcessParameters・AppPolicy・FreeLibraryAndExitThread) を確かめるゲスト (`guest/crtthread.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "valloctop"
+about = "上から取る確保 (VirtualAlloc の MEM_TOP_DOWN) を確かめるゲスト (`guest/valloctop.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cursor8"
+about = "32x32・256 色のカーソルの資源の読み込みと破棄を確かめるゲスト (`guest/cursor8.c`、資源は `guest/cursor8.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipstart"
+about = "GDI+ の起動と終わり (GdiplusStartup・GdiplusShutdown) を確かめるゲスト (`guest/gdipstart.c`)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "ctypea"

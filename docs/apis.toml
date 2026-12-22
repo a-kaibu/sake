@@ -172,6 +172,20 @@ unsupported = ["Advapi32Case::Reserved", "Advapi32Case::NonAsciiString", "Advapi
 verified = ["registry.golden: set.sz, set.sz_open, set.dword, set.binary"]
 
 [[api]]
+module = "appcore"
+name = "AppPolicyGetProcessTerminationMethod"
+contract = "デスクトップのアプリの方針 AppPolicyProcessTerminationMethod_ExitProcess (0)。今のプロセスのトークン (-4) と実効のトークン (-6) は方針を書いて 0。今のスレッドのトークン (-5) は方針に 0 を書いて 0xD000007C (STATUS_NO_TOKEN)。NULL は何も書かずに ERROR_INVALID_PARAMETER (87)。答えは戻り値だけで、最後のエラーは変えない。書けない出力先はゲストのメモリ例外。"
+unsupported = ["AppcoreCase::OpenedToken"]
+verified = ["crtthread.golden: policy.AppPolicyGetProcessTerminationMethod.found, policy.AppPolicyGetProcessTerminationMethod.effective, policy.AppPolicyGetProcessTerminationMethod.process, policy.AppPolicyGetProcessTerminationMethod.thread, policy.AppPolicyGetProcessTerminationMethod.null"]
+
+[[api]]
+module = "appcore"
+name = "AppPolicyGetThreadInitializationType"
+contract = "デスクトップのアプリの方針 AppPolicyThreadInitializationType_None (0)。今のプロセスのトークン (-4) と実効のトークン (-6) は方針を書いて 0。今のスレッドのトークン (-5) は方針に 0 を書いて 0xD000007C (STATUS_NO_TOKEN)。NULL は何も書かずに ERROR_INVALID_PARAMETER (87)。答えは戻り値だけで、最後のエラーは変えない。書けない出力先はゲストのメモリ例外。"
+unsupported = ["AppcoreCase::OpenedToken"]
+verified = ["crtthread.golden: policy.AppPolicyGetThreadInitializationType.found, policy.AppPolicyGetThreadInitializationType.effective, policy.AppPolicyGetThreadInitializationType.process, policy.AppPolicyGetThreadInitializationType.thread, policy.AppPolicyGetThreadInitializationType.null"]
+
+[[api]]
 module = "comctl32"
 name = "ImageList_Destroy"
 contract = "NULL は FALSE。並びは二つの帯のビットマップごと消して TRUE。最後のエラーは変えない。"
@@ -4536,6 +4550,13 @@ verified = ["fontw.ja-golden: trial, arial, ascii31, ascii32, wide16, null"]
 
 [[api]]
 module = "gdi32"
+name = "CreateFontW"
+contract = "引数の LOGFONTW から作るのと同じ新しいフォントのハンドル: 高さ・幅・傾き 2 つ・太さはそのまま、斜体・下線・取り消し線・文字集合・精度 2 つ・品質・形は引数の下位のバイト。名前は最初の NUL までを既定の ANSI コードページのバイトにして覚える。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::UnreadableName", "Gdi32Case::NameWithoutNul", "Gdi32Case::WideNameNotInAnsi", "Gdi32Case::WideNameOver32AnsiBytes"]
+verified = ["widefont.ja-golden: font.made, font.error"]
+
+[[api]]
+module = "gdi32"
 name = "CreateHalftonePalette"
 contract = "画面の DC と NULL で、測った 256 項目の論理パレット (0 から 9 と 246 から 255 は旗 0 の既定の色、他は旗 PC_NOCOLLAPSE) を作ってハンドルを返す。最後のエラーは変えない。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::HalftoneOtherDc"]
@@ -4655,6 +4676,13 @@ unsupported = [
     "Gdi32Case::UnmeasuredCharsetAndName",
 ]
 verified = ["fontenum.golden: default, shiftjis, ansi, arial, arial.ansi, system, upper, missing, stop.first, stop.third, flags, screen.default, screen.arial, fields, pitch, shiftjis.pitch, answer.five"]
+
+[[api]]
+module = "gdi32"
+name = "EnumFontFamiliesExW"
+contract = "LOGFONTW の文字集合と名前の組の書体を呼び戻し (ENUMLOGFONTEXW、NEWTEXTMETRICEXW、FontType、lParam) へ渡す。「ＭＳ ゴシック」は文字集合 0・0x80・0x86・0x88 で一つ、DEFAULT_CHARSET で 0x80・0・0xA1・0xA2・0xBA・0xEE・0xCC の七つ。呼び戻しが 0 を返すと止めて 0、全て渡せば最後の呼び戻しの答え、書体が無ければ呼ばずに 1。最後のエラーは変えない。932 の設定だけを日本語の Windows 11 の 808 の PC で測った (guest/widefont.ja-golden)。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadableLogFont", "Gdi32Case::NameWithoutNul", "Gdi32Case::UnmeasuredCharsetAndName"]
+verified = ["widefont.ja-golden: enum.0x00000080, enum.0x00000088, enum.0x00000086, enum.0x00000000, enum.0x00000001"]
 
 [[api]]
 module = "gdi32"
@@ -4813,6 +4841,13 @@ verified = ["gditext.golden: abc.AB, abc.null"]
 
 [[api]]
 module = "gdi32"
+name = "GetCharABCWidthsFloatW"
+contract = "一つの文字の前の隙間・字の幅・後ろの隙間を ABCFLOAT に書いて TRUE。平滑化しない 8 ビットの DIB では、命令で升目へ合わせた輪郭の両端に一番近い画素の境 (半分は輪郭の外の側) から測る。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::UnmeasuredWideFont"]
+verified = ["widefont.ja-golden: latin.abc, kanji.abc, kana.abc"]
+
+[[api]]
+module = "gdi32"
 name = "GetCharWidth32A"
 contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、SHIFTJIS_CHARSET では 0x82a0 のような 16 bit の cp932 の番号も測る。cp932 として正しくない番号は glyph 0 の幅、0xffff を越える番号は FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは 0x20-0x7E の各々の hmtx の送り幅を (値 × 大きさ + em / 2) / em にした値。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ReversedRange", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ControlCharacter"]
@@ -4944,6 +4979,13 @@ verified = ["outlinetm.ja-golden: p24, p24b, p12, p17, u24, g24, p24.english, nu
 
 [[api]]
 module = "gdi32"
+name = "GetOutlineTextMetricsW"
+contract = "OUTLINETEXTMETRICW (216 バイト) と日本語の名前 (ファミリ・全体の名前・形・識別の名前) を書いて全体の大きさを返す。出力先が NULL なら大きさだけを返す。212 バイトでは同じ内容の前の 212 バイトを書いて 212。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredWideFont"]
+verified = ["widefont.ja-golden: outline.need, outline.got, outline.bytes, outline.after, outline.fixed, outline.fixed.names, outline.fixed.size"]
+
+[[api]]
+module = "gdi32"
 name = "GetPaletteEntries"
 contract = "出力先が NULL なら項目の数。他は始めの番号から数の分まで (項目の終わりまで) の PALETTEENTRY を書いてその数を返す (始めが項目の数なら 0)。最後のエラーは変えない。GDI のオブジェクトでないハンドル (消したパレットを含む) は 0 と ERROR_INVALID_HANDLE。"
 unsupported = ["Gdi32Case::NonPaletteGdiObject", "Gdi32Case::NullOutNonzeroStart", "Gdi32Case::StartBeyondCount", "Gdi32Case::UnwritableOut"]
@@ -5044,9 +5086,9 @@ verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello,
 [[api]]
 module = "gdi32"
 name = "GetTextExtentPoint32W"
-contract = "機械のフォント (msgothic.ttc の三つの面) で、文字ごとの hmtx の送り幅を画素にした値の和 (太さ 700 は 1 文字ごとに 1 を足さない) と em の画素の数を SIZE に書いて TRUE (長さ 0 は 0, 0)。NULL の DC は 0 と ERROR_INVALID_PARAMETER で何も書かない。成功は最後のエラーを変えない。"
+contract = "機械のフォント (msgothic.ttc の三つの面) で、文字ごとの hmtx の送り幅を画素にした値の和 (太さ 700 は 1 文字ごとに 1 を足さない) と em の画素の数を SIZE に書いて TRUE (長さ 0 は 0, 0)。NULL の DC は 0 と ERROR_INVALID_PARAMETER で何も書かない。空でない文字列の成功は最後のエラーを 0 にし、空なら変えない。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::TooWide"]
-verified = ["fonttrial.golden: script, mixed, empty, ascii, null.dc"]
+verified = ["fonttrial.golden: script, mixed, empty, ascii, null.dc", "widefont.ja-golden: latin.abc, kanji.abc, kana.abc"]
 
 [[api]]
 module = "gdi32"
@@ -5512,10 +5554,31 @@ verified = ["textsys.golden: letters.0x00000028.0x00000000, letters.0x00000028.0
 
 [[api]]
 module = "gdi32"
+name = "TextOutW"
+contract = "UTF-16 の文字列を描いて TRUE。8 ビットの DIB では、機械のフォントの輪郭を命令で升目へ合わせ、平滑化せずに文字の色で描く。不透明なら文字の範囲を先に背景の色で塗る。最後のエラーは 0。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::PaletteTextColor", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnmeasuredWideFont"]
+verified = ["widefont.ja-golden: latin.drawn, latin_on_gray.drawn, moved.drawn, two.drawn, signs.drawn, digits.drawn, katakana.drawn, marks.drawn, dense.drawn, dots.drawn, mixed.drawn, latin.error, latin_on_gray.error, moved.error, two.error, signs.error, digits.error, katakana.error, marks.error, dense.error, dots.error, mixed.error, latin.other, latin_on_gray.other, moved.other, two.other, signs.other, digits.other, katakana.other, marks.other, dense.other, dots.other, mixed.other"]
+
+[[api]]
+module = "gdi32"
 name = "UnrealizeObject"
 contract = "ブラシ (標準のものも) は TRUE、NULL とペンは FALSE。どれも最後のエラーは変えない。"
 unsupported = ["Gdi32Case::NotBrushOrPen"]
 verified = ["dcstate.golden: unrealize.brush, unrealize.stock, unrealize.null, unrealize.pen"]
+
+[[api]]
+module = "gdiplus"
+name = "GdiplusShutdown"
+contract = "起動の数を一つ減らす (0 の印でも)。最後のエラーは変えない。"
+unsupported = ["GdiplusCase::NotRunning", "GdiplusCase::UnknownToken"]
+verified = ["gdipstart.golden: zero.running, third.stopped, second.stopped, first.stopped, restart.stopped, zero.stopped, no_codecs_first.stopped"]
+
+[[api]]
+module = "gdiplus"
+name = "GdiplusStartup"
+contract = "起動の構造が NULL なら InvalidParameter (2)、版 1・2・3 でなければ UnsupportedGdiplusVersion (17)、版 1 で裏のスレッドを抑えて出力の構造が無ければ InvalidParameter で、どれも印と最後のエラーを変えない。他は 0 でない印を起動ごとに違う値で書き、起動の数を増やして Ok (0) を返す。数が 0 のときの起動だけが最後のエラーを 0 にする。裏のスレッドを抑えない起動は出力の構造を書かない。読み書きできない番地はゲストのメモリ例外。"
+unsupported = ["GdiplusCase::DebugCallback", "GdiplusCase::NullToken", "GdiplusCase::OwnThread", "GdiplusCase::TokensRunOut", "GdiplusCase::UnmeasuredVersion", "GdiplusCase::WatchedThreads"]
+verified = ["gdipstart.golden: null_input, null_input.error, null_input.token, version0 status, version2 status, version3 status, version4 status, version_most status, suppress_no_output status, first status, second status, differs, no_codecs status, restart status, restart.hook, restart.unhook, no_codecs_first status"]
 
 [[api]]
 module = "imm32"
@@ -5967,6 +6030,13 @@ verified = ["dynamic.golden: ddraw.free.first, ddraw.free.second, ddraw.free.aga
 
 [[api]]
 module = "kernel32"
+name = "FreeLibraryAndExitThread"
+contract = "FreeLibrary と同じにモジュールの読み込んだ数を一つ減らし (読み込んでいないハンドルと NULL は無視する)、ExitThread と同じに呼んだスレッドを code で終える。呼び出し元へは戻らない。"
+unsupported = ["Kernel32Case::ClassDllRelease", "Kernel32Case::GuestDllUnloadedByExit", "Kernel32Case::ImportCycle"]
+verified = ["crtthread.golden: leave.exe, leave.null, leave.ddraw, leave.ddraw.kept, leave.ddraw_last, leave.ddraw_last.kept"]
+
+[[api]]
+module = "kernel32"
 name = "FreeResource"
 contract = "FALSE を返し、最後のエラーは変えない。"
 unsupported = []
@@ -6217,9 +6287,9 @@ verified = ["window.golden: instance.ok", "modules.golden: module.exe, module.ex
 [[api]]
 module = "kernel32"
 name = "GetModuleHandleExW"
-contract = "FROM_ADDRESS | UNCHANGED_REFCOUNT (0x6) で、アドレスを含む配置済みのゲスト PE (実行ファイルまたは DLL) を引く。在れば 4 バイトの出力先に基底を書き、1 を返して最後のエラーを変えない。像の外の通常のアドレスなら同じ出力先に NULL を書き、0 と ERROR_MOD_NOT_FOUND (126)。参照数は変えない。互換層の入口や疑似 DLL はゲスト PE に含めない。sake では出力先全部を確かめてから書き、書けない出力先はゲストのメモリ例外。"
-unsupported = ["Kernel32Case::FlagsNot6OrZeroAddress"]
-verified = ["moduleowner.golden: exe, dll, private"]
+contract = "旗 FROM_ADDRESS (4) が無ければ GetModuleHandleW と同じに名前で (NULL は実行ファイル)、有ればアドレスを含む配置済みのゲスト PE (実行ファイルまたは DLL) を引く。在れば 4 バイトの出力先に基底を書き、1 を返して最後のエラーを変えない。無ければ NULL を書き、0 と ERROR_MOD_NOT_FOUND (126)。旗 8、PIN (1) と UNCHANGED_REFCOUNT (2) の組、FROM_ADDRESS で NULL のアドレスは NULL を書き、0 と ERROR_INVALID_PARAMETER (87)。見つけた表の DLL の読み込んだ数は、旗 1・2 が無ければ一つ増え (FreeLibrary で返す)、UNCHANGED_REFCOUNT なら変わらない。sake では出力先全部を確かめてから書き、書けない出力先はゲストのメモリ例外。"
+unsupported = ["Kernel32Case::LoadCountOverflow", "Kernel32Case::UnmeasuredModuleFlags", "Kernel32Case::AddressInBuiltinDll", "Kernel32Case::PinnedLoadedDll", "Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::UnloadedBuiltinDll", "Kernel32Case::BuiltinDllName", "Kernel32Case::ClassDllCompanionLookup", "Kernel32Case::LoadCountOverflow"]
+verified = ["moduleowner.golden: exe, dll, private", "modex.golden: (flags.* と count.* の全ての行)"]
 
 [[api]]
 module = "kernel32"
@@ -7341,9 +7411,9 @@ verified = ["versionmask.golden: v5.1, v6.0, v6.1, v6.2, v6.2sp1, v6.3, v10.0, q
 [[api]]
 module = "kernel32"
 name = "VirtualAlloc"
-contract = "MEM_RESERVE・MEM_COMMIT・その両方。予約は 64 KiB に揃えた先頭から、ページに揃えた終わりまで。アドレスが NULL の MEM_COMMIT は予約して確定する。確定したページは 0 で埋まり、既に確定したページは内容を保って権限だけ変わる。予約の無い範囲・領域をまたぐ確定・使用中の範囲の予約は ERROR_INVALID_ADDRESS、大きさ 0・不正な種類・不正な保護は ERROR_INVALID_PARAMETER、資源の不足は ERROR_NOT_ENOUGH_MEMORY。PAGE_GUARD は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE と組めて (予約にも付く)、PAGE_NOACCESS・PAGE_GUARD だけ・PAGE_NOCACHE との組は ERROR_INVALID_PARAMETER。見張りのページは下の権限が許す触れ方で一度だけ STATUS_GUARD_PAGE_VIOLATION (引数は触れ方とアドレス) を起こし、そのページの見張りが外れる。下の権限が許さない触れ方は見張りを残して STATUS_ACCESS_VIOLATION。SEC_RESERVE の写像の見え方の中の MEM_COMMIT は写像のページを確定し、その見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY、PAGE_READWRITE は ERROR_INVALID_PARAMETER)、同じ写像の他の見え方はそれぞれの見え方の権限で見せる。既に確定したページは求めた権限になる。見え方の外にかかる範囲と見え方の中の MEM_RESERVE は ERROR_INVALID_ADDRESS。"
+contract = "MEM_RESERVE・MEM_COMMIT・その両方と、それに MEM_TOP_DOWN を足したもの (アドレスが NULL なら最も高い空き、そうでなければ足さないときと同じ)。予約は 64 KiB に揃えた先頭から、ページに揃えた終わりまで。アドレスが NULL の MEM_COMMIT は予約して確定する。確定したページは 0 で埋まり、既に確定したページは内容を保って権限だけ変わる。予約の無い範囲・領域をまたぐ確定・使用中の範囲の予約は ERROR_INVALID_ADDRESS、大きさ 0・不正な種類・不正な保護は ERROR_INVALID_PARAMETER、資源の不足は ERROR_NOT_ENOUGH_MEMORY。PAGE_GUARD は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE と組めて (予約にも付く)、PAGE_NOACCESS・PAGE_GUARD だけ・PAGE_NOCACHE との組は ERROR_INVALID_PARAMETER。見張りのページは下の権限が許す触れ方で一度だけ STATUS_GUARD_PAGE_VIOLATION (引数は触れ方とアドレス) を起こし、そのページの見張りが外れる。下の権限が許さない触れ方は見張りを残して STATUS_ACCESS_VIOLATION。SEC_RESERVE の写像の見え方の中の MEM_COMMIT は写像のページを確定し、その見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY、PAGE_READWRITE は ERROR_INVALID_PARAMETER)、同じ写像の他の見え方はそれぞれの見え方の権限で見せる。既に確定したページは求めた権限になる。見え方の外にかかる範囲と見え方の中の MEM_RESERVE は ERROR_INVALID_ADDRESS。"
 unsupported = ["Kernel32Case::OtherAllocationType", "Kernel32Case::PageCache", "Kernel32Case::PageWriteCopy", "Kernel32Case::PageExecute", "Kernel32Case::AddressOutsideUserRange", "Kernel32Case::AddressInForeignAllocation", "Kernel32Case::UnmeasuredViewCommit", "Kernel32Case::ViewsInOtherProcesses"]
-verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern", "guard.golden: alloc.rw_guard:, alloc.ro_guard:, alloc.rx_guard:, alloc.rwx_guard:, alloc.noaccess_guard:, alloc.guard_only:, alloc.guard_nocache:, alloc.reserve_guard:", "filemap.golden: reserve.commit:", "filemap2.golden: reserve.commit_readonly:, reserve.reserve_only:, reserve.commit_copy_view:, reserve.commit_writecopy:, reserve.commit_all:, reserve.commit_past:"]
+verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern", "guard.golden: alloc.rw_guard:, alloc.ro_guard:, alloc.rx_guard:, alloc.rwx_guard:, alloc.noaccess_guard:, alloc.guard_only:, alloc.guard_nocache:, alloc.reserve_guard:", "filemap.golden: reserve.commit:", "filemap2.golden: reserve.commit_readonly:, reserve.reserve_only:, reserve.commit_copy_view:, reserve.commit_writecopy:, reserve.commit_all:, reserve.commit_past:", "valloctop.golden: bottom, top, second, top.above_bottom, second.below_top, second.above_bottom, commit_only, reserve, reserve.commit, again, top.again_same, at, top_down_only"]
 
 [[api]]
 module = "kernel32"
@@ -7934,9 +8004,9 @@ verified = ["window.golden: peek.keep, peek, peek.empty, timer.none", "peekquiet
 [[api]]
 module = "sake"
 name = "SectionWait"
-contract = "sake の kernelbase.dll (guest/crt/kernelbase.c) の EnterCriticalSection だけが、LockCount の待つスレッドの数に自分を数えた後で呼ぶ。初めて待つセクションには記録の置き場 (初めて要るときにシステムの範囲に取る) から記録 (RTL_CRITICAL_SECTION_DEBUG: Type 0、CriticalSection、EntryCount 0、ContentionCount 1、Flags 0) を取って記録をつなぐ列に加え、DebugInfo を向ける。記録があれば ContentionCount を一つ足す。SpinCount の回る回数を一つ減らす。それからセクションの起こす合図が来ていれば受け取って戻り、来ていなければ来るまで待つ。値を返さない (ゲストが待つ数から抜けて入り直す)。初期化していないセクション、互換層が置いた形でない DebugInfo・SpinCount、回る回数が 0 の SpinCount、記録 1024 個を使い切ったときは止める。"
-unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::ForeignSectionFields", "Kernel32Case::DynamicSpinCountAtZero", "Kernel32Case::ContendedSectionRecordsFull"]
-verified = ["critsec.golden: wait.blocked, contended.lock_count, contended.lock_semaphore, worker.entered, worker.recursion, worker.owner_ok, after.worker.lock_count, total", "csreinit.golden: (contended・contended2 の debug と spin_count の全ての行)"]
+contract = "sake の kernelbase.dll (guest/crt/kernelbase.c) の EnterCriticalSection だけが、LockCount の待つスレッドの数に自分を数えた後で呼ぶ。初めて待つセクションには記録の置き場 (初めて要るときにシステムの範囲に取る) から記録 (RTL_CRITICAL_SECTION_DEBUG: Type 0、CriticalSection、EntryCount 0、ContentionCount 1、Flags 0) を取って記録をつなぐ列に加え、DebugInfo を向ける。記録があれば ContentionCount を一つ足す。NO_DEBUG_INFO の印のセクションには記録を付けない (DebugInfo は -1 のまま)。DYNAMIC_SPIN の印があれば SpinCount の回る回数を一つ減らし、固定した回る回数は変えない。それからセクションの起こす合図が来ていれば受け取って戻り、来ていなければ来るまで待つ。値を返さない (ゲストが待つ数から抜けて入り直す)。初期化していないセクション、互換層が置いた形でない DebugInfo・SpinCount、RESOURCE_TYPE の印、回る回数が 0 の SpinCount、記録 1024 個を使い切ったときは止める。"
+unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::ForeignSectionFields", "Kernel32Case::DynamicSpinCountAtZero", "Kernel32Case::ContendedResourceSection", "Kernel32Case::ContendedSectionRecordsFull"]
+verified = ["critsec.golden: wait.blocked, contended.lock_count, contended.lock_semaphore, worker.entered, worker.recursion, worker.owner_ok, after.worker.lock_count, total", "csreinit.golden: (contended・contended2 の debug と spin_count の全ての行)", "secmany.golden: (contend.* の全ての行)"]
 
 [[api]]
 module = "sake"
@@ -9398,9 +9468,9 @@ verified = ["loadbitmap.golden: mono, four, eight, eightused, rgb555, rgb565, rg
 [[api]]
 module = "user32"
 name = "LoadCursorA"
-contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは RT_GROUP_CURSOR を名前 (大文字と小文字を区別しない) か番号で引き、在れば (一つだけの項目は書いた大きさに関わらずその像を使う)最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (DestroyCursor しても消えない) を返し、無ければ NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
+contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは RT_GROUP_CURSOR を名前 (大文字と小文字を区別しない) か番号で引き、在れば (一つだけの項目は書いた大きさに関わらずその像を使う。像は 32x32 の白黒か 256 色) 最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (DestroyCursor しても消えない) を返し、無ければ NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
 unsupported = ["User32Case::NameNotNumber", "User32Case::UnmeasuredIndex", "User32Case::NotImageHandle", "User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::MultilingualResource", "User32Case::CursorResourceTooLarge", "User32Case::UnreadableCursorResource", "User32Case::BrokenCursorSet", "User32Case::CursorSetMultiImage", "User32Case::CursorNot32x32Mono", "User32Case::ShortCursorImage", "User32Case::CursorSetWithoutImage", "User32Case::CursorHandlesExhausted", "User32Case::ModuleWithoutResources", "User32Case::NameOver256Bytes"]
-verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor", "rescursor.golden: name, name.again, name.lower, id, id.differs, id.again, missing.name, missing.id, image.id, system.id, arrow.differs, name.after_destroy, krkr.form, wide.form"]
+verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor", "rescursor.golden: name, name.again, name.lower, id, id.differs, id.again, missing.name, missing.id, image.id, system.id, arrow.differs, name.after_destroy, krkr.form, wide.form", "cursor8.golden: loaded, loaded.error, again.same, again.error, arrow.differs, destroy, after_destroy.same"]
 
 [[api]]
 module = "user32"
