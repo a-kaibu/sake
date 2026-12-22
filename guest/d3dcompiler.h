@@ -3,6 +3,7 @@
 #define SAKE_GUEST_D3DCOMPILER_H
 
 #include "out.h"
+#include "sehseen.h"
 
 IMPORT DWORD WINAPI D3DCreateBlob(DWORD size, void **blob);
 IMPORT DWORD WINAPI D3DGetBlobPart(const void *data, DWORD size, DWORD part, DWORD flags, void **blob);
@@ -248,6 +249,99 @@ static void show_answer(DWORD result, void *blob) {
         SLOT(COUNT, blob, BLOB_RELEASE)(blob);
     }
     end_row();
+}
+
+/* d3dcompiler の関数を一つ呼び、答えか、DLL の中で起きた例外を一行に書く。 */
+enum Call { GET, STRIP, SET, IN, OUT, IN_OUT, DEBUG, CREATE, CALLS };
+static const char *const CALL_NAMES[CALLS] = {"get", "strip", "set", "in", "out", "in_out", "debug", "create"};
+
+static struct {
+    enum Call call;
+    const void *data;
+    DWORD size;
+    DWORD part;
+    DWORD flags;
+    const void *content;
+    DWORD content_size;
+    void **blob;
+    DWORD result;
+} now;
+
+static void *made;
+
+static void dispatch(void) {
+    switch (now.call) {
+    case GET:
+        now.result = D3DGetBlobPart(now.data, now.size, now.part, now.flags, now.blob);
+        break;
+    case STRIP:
+        now.result = D3DStripShader(now.data, now.size, now.flags, now.blob);
+        break;
+    case SET:
+        now.result = D3DSetBlobPart(now.data, now.size, now.part, now.flags, now.content, now.content_size, now.blob);
+        break;
+    case IN:
+        now.result = D3DGetInputSignatureBlob(now.data, now.size, now.blob);
+        break;
+    case OUT:
+        now.result = D3DGetOutputSignatureBlob(now.data, now.size, now.blob);
+        break;
+    case IN_OUT:
+        now.result = D3DGetInputAndOutputSignatureBlob(now.data, now.size, now.blob);
+        break;
+    case DEBUG:
+        now.result = D3DGetDebugInfo(now.data, now.size, now.blob);
+        break;
+    default:
+        now.result = D3DCreateBlob(now.size, now.blob);
+        break;
+    }
+}
+
+/* DLL の中の例外: 番号と、読んだか書いたかを行に足して抜け出す。 */
+static int __cdecl on_raise(ExceptionRecord *record, Registration *frame, Context *context, void *dispatcher) {
+    (void)context;
+    (void)dispatcher;
+    if ((record->flags & 6u) != 0) {
+        return CONTINUE_SEARCH;
+    }
+    field(" raised=", record->code);
+    field(" write=", record->info[0]);
+    unwind_to(frame, record, 0);
+    resume_at(frame);
+}
+
+/* `now` の関数を呼ぶ。出力先の blob は、呼ぶ前は KEPT。 */
+static void call(const char *name) {
+    Registration frame;
+    text(name);
+    made = KEPT;
+    SetLastError(1234);
+    if (attempt(&frame, on_raise, dispatch) != 0) {
+        end_row();
+    } else {
+        show_answer(now.result, made);
+    }
+}
+
+/* 入れ物 `data` への呼び出しを `now` に組む。 */
+static void about(enum Call which, const void *data, DWORD size, DWORD part, DWORD flags) {
+    now.call = which;
+    now.data = data;
+    now.size = size;
+    now.part = part;
+    now.flags = flags;
+    now.content = "abcd";
+    now.content_size = 4;
+    now.blob = &made;
+}
+
+/* `box` の番地 `at` に 4 バイトの値を書く。 */
+static void patch(DWORD at, DWORD value) {
+    DWORD i;
+    for (i = 0; i < 4; i++) {
+        ((unsigned char *)box)[at + i] = (unsigned char)(value >> (8 * i));
+    }
 }
 
 #endif
