@@ -9,6 +9,23 @@
 - もう返した DC の EndPaint は TRUE で最後のエラーを変えない。GetDC の DC を渡しても TRUE で、その DC を返す (後の ReleaseDC は最後のエラーを変えずに 0)。
 - WM_PAINT の手続きが BeginPaint も DefWindowProcA も呼ばずに戻ると、DispatchMessageA と UpdateWindow は、消去を求められていれば続けて WM_ERASEBKGND を一度送る。更新の領域は残って次の WM_PAINT が来るが、消去はもう来ない。WM_ERASEBKGND が 0 を返したら、後の BeginPaint の fErase が 1。DispatchMessageA の答えは WM_PAINT の手続きの結果のまま。
 
+## CS_SAVEBITS・持ち主のあるモーダルのダイアログ (guest/savebits.golden・dlgowner.golden・dlgfirst.golden・dlgcombo.golden・dlgrich.golden、808、2026-12-21、体験版 2061)
+
+- CS_SAVEBITS (0x800) は登録でき、GetClassInfoA もその様式を返す。隠れたポップアップと題名の欄のあるウィンドウを作って壊す間の
+  メッセージ・長方形・最後のエラーは様式 0 のクラスと同じ
+- DialogBoxParamA の hWndParent が隠れたダイアログ (WM_INITDIALOG の処理中) のとき、持ち主へ WM_CANCELMODE (まだ動いている)、
+  WS_DISABLED を付けて WM_ENABLE (0) を送ってから、中のダイアログを作る。無い雛形なら何も送らない。どれも最後のエラーを変えない
+- hWndParent が子のコントロールなら、その一番上の親が持ち主になる。GetParent・GetWindow(GW_OWNER)・GWL_HWNDPARENT はどれも持ち主
+- DS_CENTER は持ち主でなく作業の領域の真ん中 (小さい中のダイアログの center_dx が 0)
+- EndDialog は持ち主の WS_DISABLED を外して WM_ENABLE (1) を送ってから、中のダイアログへ SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING を送る
+- プロセスで最初のダイアログは、WM_INITDIALOG の答え (真でも偽でも) の後で最後のエラーを 0 にする (WM_CHANGEUISTATE の入口で見える)。
+  後のダイアログでは変わらない。最初の WS_TABSTOP の子の種類にはよらない (押しボタン・像と文字と刻んだ線と枠の Static・Edit・
+  コンボボックス。guest/dlgcombo.golden・dlgowner.golden)。進み具合の棒を作るか riched32.dll (か riched20.dll) を読み込むとこの準備も済み、最初のダイアログでも変わらない (oncedialog.golden・
+  dlgfirst.golden・dlgrich.golden)。uxtheme・msctf・ole32・oleaut32・usp10 の読み込みでは済まない
+- 最初の GetSystemMetrics(SM_CXSIZE) の準備は、コンボボックス・進み具合の棒・RichEdit を持つダイアログだけが済ませる (riched32.dll の読み込みは済ませない)。他の子のダイアログの後の
+  最初の SM_CXSIZE は最後のエラーを 0 にする (guest/dlgfirst.golden)。最初の GetSystemMetrics の準備はどのダイアログも済ませる
+- Edit への EM_EXLIMITTEXT・EM_SETBKGNDCOLOR (RICHEDIT だけのメッセージ) は 0 を返し、最後のエラーを変えない
+
 ## ComboBox の中の Edit と FindWindowExA (guest/comboedit.golden、808、2026-12-20)
 
 - FindWindowExA は親の直の子だけを Z 順に見る。ComboBox (CBS_DROPDOWN) の中の "EDIT" は見つかるが、ダイアログから "EDIT" を探しても ComboBox の中の Edit は当たらない。after に最後の子を渡すと 0。クラス NULL・題 "" (空の題の子) でも見つかる。見つかっても見つからなくても最後のエラーは変えず、何も送らない。
@@ -53,6 +70,16 @@
 ## クラスの様式の読み書き (guest/classstyle.golden、808、2026-12-21、体験版 0b71)
 
 - GetClassLongA(GCL_STYLE) は登録した様式。SetClassLongA(GCL_STYLE) は前の様式を返し、同じクラスの他のウィンドウと GetClassInfoA にすぐ見える。どちらも最後のエラーを変えない。CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の組だけを測った。
+
+## システムの範囲のメッセージの PostMessageA (guest/postsys.golden、CI の Windows Server 2025、2026-12-22、体験版 4666 の 2 回目の起動)
+
+- 番号 0x20000 以上は、宛先を確かめる前に ERROR_INVALID_PARAMETER で FALSE。0x400 から 0x1FFFF はそのまま積み、最後のエラーを変えない。
+- WM_USER より下は、無効なウィンドウなら番号によらず ERROR_INVALID_WINDOW_HANDLE。有効なら番号で決まる: 多く (WM_COMMAND など) はそのまま積み、ポインタを渡すもの (WM_SETTEXT など) は ERROR_MESSAGE_SYNC_ONLY (1159)。WM_CREATE・WM_COPYDATA などは先に lParam の先を読み、読めなければ ERROR_NOACCESS、NULL なら 1159。0x38 と 0x53 は中身が 0 の構造体に ERROR_INVALID_PARAMETER。
+- WM_CHAR・WM_DEADCHAR・WM_SYSCHAR・WM_SYSDEADCHAR・WM_IME_CHAR の wParam は下位の 1 バイト、WM_CHARTOITEM・WM_SETHOTKEY・EM_SETPASSWORDCHAR・WM_IME_COMPOSITION・WM_MENUCHAR・0x159 は下位の語だけになる (ANSI コードページ 1252)。
+- CB_DIR と LB_DIR は wParam に 0x2000 (DDL_POSTMSGS) が付く。0x60 はウィンドウへなら 0x80000000 が付き、スレッドへならそのまま。
+- hwnd が NULL の CB_GETLBTEXT と LB_GETTEXT は、最後のエラーが ERROR_INVALID_WINDOW_HANDLE で TRUE を返し、何も積まない。
+- 0x3C は ERROR_ACCESS_DENIED、0x11B は ERROR_INVALID_MESSAGE、WM_GESTURE (0x119) は NULL の lParam に ERROR_INVALID_PARAMETER。
+- ポインター・タッチ (0x230-0x257)、DWM と拡大率 (0x2E0-0x349)、DDE (0x3E0-0x3FF) は、でたらめな lParam での全番号の試しが実機のプロセスを STATUS_HEAP_CORRUPTION で落としたので測っていない。
 
 ## ダイアログと最後のエラー・像の Static (guest/oncedialog.golden・guest/dialog.golden の image、CI の Windows、2026-12-20)
 
