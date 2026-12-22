@@ -20,6 +20,12 @@ impl Measured for &[u8] {
     }
 }
 
+impl Measured for (&[u8], CodePage) {
+    fn measured(&self) -> (&[u8], CodePage) {
+        *self
+    }
+}
+
 impl Measured for JapaneseGolden {
     fn measured(&self) -> (&[u8], CodePage) {
         (self.0, CodePage::Japanese)

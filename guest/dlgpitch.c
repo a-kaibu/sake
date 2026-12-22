@@ -47,11 +47,17 @@ static LRESULT WINAPI proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpar
 }
 
 void entry(void) {
-    static const char *const FORMS[] = {"OLDUI", "EXUI", "OLDPG", "EXPG", "OLDPGJA", "EXPGJA", "OLDGOTHIC", "EXGOTHIC", "OLDGOTHICJA", "EXGOTHICJA"};
+    static const char *const FORMS[] = {
+        "OLDUI", "OLDSHELLUI", "EXPLAINUI", "EXUI",
+        "OLDPG", "OLDSHELLPG", "EXPLAINPG", "EXPG",
+        "OLDPGJA", "OLDSHELLPGJA", "EXPLAINPGJA", "EXPGJA",
+        "OLDGOTHIC", "OLDSHELLGOTHIC", "EXPLAINGOTHIC", "EXGOTHIC",
+        "OLDGOTHICJA", "OLDSHELLGOTHICJA", "EXPLAINGOTHICJA", "EXGOTHICJA",
+    };
     int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("dlgpitch: start\r\n");
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < 20; i++) {
         DialogBoxParamA(GetModuleHandleA(NULL), FORMS[i], NULL, proc, (LPARAM)FORMS[i]);
     }
     put("dlgpitch: end\r\n");

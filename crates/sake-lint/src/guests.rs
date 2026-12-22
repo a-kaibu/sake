@@ -31,9 +31,21 @@ pub(crate) struct Guest {
     /// golden を crates/sake/tests/<name>.rs が自分で比べる。
     #[serde(default)]
     pub(crate) own: bool,
-    /// guests.rs が振る舞いの性質試験も作る。
-    #[serde(default = "safeseh_default")]
-    pub(crate) behaviors: bool,
+    #[serde(default)]
+    pub(crate) behaviors: Behaviors,
+}
+
+/// guests.rs が偽のホストの様々な振る舞いで比べる試験の作り方。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Behaviors {
+    /// 全ての振る舞い。
+    #[default]
+    Any,
+    /// 命令の速さだけは既定のまま。
+    Paced,
+    /// 作らない。
+    None,
 }
 
 /// golden のゲストごとに crates/sake/tests/guests.rs が作る試験。
@@ -91,7 +103,7 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
     for (at, guest) in &guests {
         let name = &guest.name;
         if guest.golden && !guest.own {
-            for test in SCENARIO_TESTS.iter().take(if guest.behaviors { 2 } else { 1 }) {
+            for test in SCENARIO_TESTS.iter().take(if guest.behaviors == Behaviors::None { 1 } else { 2 }) {
                 let id = format!("{SCENARIO_BINARY} {name}::{test}");
                 if !listed.contains(&id.as_str()) {
                     report.add(GUESTS_TOML, *at, format!("試験 {id} が {} に無い", crate::scope::TESTS_TXT));

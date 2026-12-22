@@ -50,20 +50,38 @@ struct Guest {
     /// crates/sake/tests/<name>.rs が表として使う)。own のゲストだけが持てる。
     #[serde(default)]
     measured_only: bool,
-    /// 偽のホストの様々な振る舞いでも比べる (既定)。false は一度の実行が重いゲスト。
-    #[serde(default = "behaviors_default")]
-    behaviors: bool,
+    #[serde(default)]
+    behaviors: Behaviors,
+}
+
+/// 偽のホストの様々な振る舞いで比べる試験の作り方 (guest/guests.toml の behaviors)。
+#[derive(Clone, Copy, Default, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Behaviors {
+    /// 全ての振る舞い。
+    #[default]
+    Any,
+    /// 命令の速さだけは既定のまま (画素にキャレットの点滅が写るゲスト)。
+    Paced,
+    /// 作らない (一度の実行が重いゲスト)。
+    None,
+}
+
+impl Behaviors {
+    /// `scenarios!` が分ける語。
+    const fn word(self) -> &'static str {
+        match self {
+            Behaviors::Any => "any",
+            Behaviors::Paced => "paced",
+            Behaviors::None => "none",
+        }
+    }
 }
 
 /// lld-link の既定の /SAFESEH で作る。SEH のハンドラを置くゲストは表を持たない像として作る: lld-link は
 /// 登録したハンドラの表が空なら像に IMAGE_DLLCHARACTERISTICS_NO_SEH を立て、Windows はその像のハンドラを
 /// 全て拒む (SafeSEH の表と NO_SEH は sehsafe と sehnoseh で確かめる)。
 const fn safeseh_default() -> bool {
-    true
-}
-
-/// 既定では、偽のホストの様々な振る舞いでも比べる。
-const fn behaviors_default() -> bool {
     true
 }
 
@@ -146,8 +164,8 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
             !entry.measured_only,
         )?;
     }
-    let golden: Vec<String> = list.iter().enumerate().filter(|(_, entry)| entry.golden && !entry.own).map(|(index, entry)| format!("{} {index} {}", entry.name, entry.behaviors)).collect();
-    writeln!(out, "/// golden のあるゲストごとに、名前と [`GUESTS`] の番号と振る舞いの性質試験を作るかを並べて `$m!` を呼ぶ (縦断シナリオの試験をゲストごとに作る)。")?;
+    let golden: Vec<String> = list.iter().enumerate().filter(|(_, entry)| entry.golden && !entry.own).map(|(index, entry)| format!("{} {index} {}", entry.name, entry.behaviors.word())).collect();
+    writeln!(out, "/// golden のあるゲストごとに、名前と [`GUESTS`] の番号と振る舞いの性質試験の作り方 (any・paced・none) を並べて `$m!` を呼ぶ (縦断シナリオの試験をゲストごとに作る)。")?;
     writeln!(out, "#[macro_export]\nmacro_rules! each_golden_guest {{\n    ($m:ident) => {{\n        $m! {{ {} }}\n    }};\n}}\n", golden.join(" "))?;
     writeln!(out, "/// 全てのゲスト (guest/guests.toml の順。CI の Windows 実機はこの順に golden のあるゲストを動かす)。")?;
     writeln!(out, "pub static GUESTS: [Guest; {}] = [\n{table}];", list.len())?;

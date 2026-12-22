@@ -21,7 +21,8 @@ fn matches_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<(
         let program = sake::run::Program::exe(guest.exe).named(name).with_fonts(fonts);
         // Windows 実機 (CI) と同じく、実行ファイルは記憶域の根 (sake の C:\) にある (guest/childproc.c は自分を子として起こす)。
         let beside = [(guest.file, guest.exe)];
-        scenario::matches_windows_with_files(program, golden, guest.stderr.unwrap_or_default(), guest.exit, behavior, &beside)
+        let code_page = if guest.codepage == Some(932) { sake::run::CodePage::Japanese } else { sake::run::CodePage::Western };
+        scenario::matches_windows_with_files(program, (golden, code_page), guest.stderr.unwrap_or_default(), guest.exit, behavior, &beside)
     })
 }
 
@@ -248,13 +249,17 @@ fn earlier_failing_behaviors_match_windows() {
     }
 }
 
-/// ゲストごとの試験のモジュール。振る舞いの性質試験は、guest/guests.toml で `behaviors = false` のゲストには作らない。
+/// ゲストごとの試験のモジュール。振る舞いの性質試験は、guest/guests.toml の behaviors の通りに作る。
 #[cfg(test)]
 macro_rules! scenarios {
     ($($name:ident $index:literal $behaviors:ident)*) => {
         $(scenarios!(@guest $name $index $behaviors);)*
     };
-    (@guest $name:ident $index:literal true) => {
+    (@guest $name:ident $index:literal any) => { scenarios!(@property $name $index |behavior| behavior); };
+    (@guest $name:ident $index:literal paced) => {
+        scenarios!(@property $name $index |behavior| sake_host_fake::Behavior { step_cost: sake_host_fake::Behavior::default().step_cost, ..behavior });
+    };
+    (@property $name:ident $index:literal |$given:ident| $used:expr) => {
         mod $name {
             use proptest::prelude::*;
 
@@ -268,13 +273,13 @@ macro_rules! scenarios {
 
                 /// どの振る舞いのホストでも、標準出力と終了コードは同じ。
                 #[test]
-                fn any_working_host_matches_windows(behavior in super::behaviors::behaviors()) {
-                    prop_assert_eq!(super::matches_windows($index, behavior), Ok(()));
+                fn any_working_host_matches_windows($given in super::behaviors::behaviors()) {
+                    prop_assert_eq!(super::matches_windows($index, $used), Ok(()));
                 }
             }
         }
     };
-    (@guest $name:ident $index:literal false) => {
+    (@guest $name:ident $index:literal none) => {
         mod $name {
             #[test]
             fn the_default_host_matches_windows() {

@@ -10,7 +10,8 @@
 # - golden: guest/<name>.golden (Windows 実機の標準出力) があり、CI の Windows 実機と sake で比べる。
 # - exit: Windows 実機の終了コード (既定 42)。golden か exit のあるゲストは定数 <名前>_EXIT も作る。
 # - stderr: guest/<name>.stderr (Windows 実機の標準エラー) も比べる。
-# - codepage: sake (実ホスト) を動かす ANSI コードページ (CI の Windows は 1252。既定は sake の既定 932)。
+# - codepage: sake (実ホスト) を動かす ANSI コードページ (CI の Windows は 1252。既定は sake の既定 932)。932 と書いたゲストは
+#   cargo test でも 932 で動かす (資源の宣言でプロセスのコードページを日本語にするか、932 でも 1252 でも同じ答えのゲスト)。
 # - file: 実機と sake で動かすときの実行ファイルの名前 (既定 <name>.exe)。
 # - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
 # - gui: true なら GUI のサブシステムで link する (コンソールの窓を作らない。起こし直した子のコンソールの窓が前面を取ると、
@@ -20,7 +21,9 @@
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
 # - measured_only: golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows は実機だけで動かす)。
 #   own のゲストだけが持てる。
-# - behaviors: false なら guests.rs は偽のホストの様々な振る舞いの性質試験を作らない (一度の実行が重いゲスト)。
+# - behaviors: guests.rs の、偽のホストの様々な振る舞いの性質試験。既定の "any" は全ての振る舞い、"paced" は命令の速さだけ
+#   既定のまま (画素にキャレットの点滅が写り、Windows でも書く間に 530 ミリ秒が過ぎれば出力が変わるゲスト)、"none" は作らない
+#   (一度の実行が重いゲスト)。
 
 [[guest]]
 name = "headless"
@@ -383,7 +386,7 @@ golden = true
 name = "cp932"
 about = "コードページ 932 の縦断シナリオのゲスト (`guest/cp932.c`)。"
 golden = true
-behaviors = false
+behaviors = "none"
 
 [[guest]]
 name = "stdio"
@@ -952,7 +955,7 @@ name = "postsys"
 about = "WM_USER より下の全ての番号のメッセージを PostMessageA で投函した答えと、取り出した中身を確かめるゲスト (`guest/postsys.c`)。"
 golden = true
 codepage = 1252
-behaviors = false
+behaviors = "none"
 
 [[guest]]
 name = "fileshare"
@@ -1621,7 +1624,7 @@ name = "lcmapex"
 about = "地域の名前で問う大文字・小文字の写し (LCMapStringEx) を確かめるゲスト (`guest/lcmapex.c`)。全ての UTF-16 単位を 8 つの名前で引くので一度の実行が重く (偽のホストの既定で 2 秒、CI の 8 通りの振る舞いで 30 秒を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
 codepage = 1252
-behaviors = false
+behaviors = "none"
 
 [[guest]]
 name = "localesex"
@@ -2085,14 +2088,14 @@ name = "textsys"
 about = "システムのフォント (MS ゴシック) の TextOutA の画素を測るゲスト (`guest/textsys.c`)。"
 golden = true
 codepage = 1252
-behaviors = false
+behaviors = "none"
 
 [[guest]]
 name = "textstrike"
 about = "埋め込みのビットマップを使う大きさのシステムのフォントの文字の幅と画素を測るゲスト (`guest/textstrike.c`)。"
 golden = true
 codepage = 1252
-behaviors = false
+behaviors = "none"
 
 [[guest]]
 name = "showcursor"
@@ -2364,13 +2367,13 @@ name = "pathgrid"
 about = "shlwapi のパスの関数 (A) 24 種を、6 字の長さ 0 から 4 の全ての文字列と手で選んだ文字列に通す格子のゲスト (`guest/pathgrid.c`、中身は `guest/pathgrid.h`)。約 4 万回の呼び出しで一度の実行が重く (偽のホストの既定で 7 秒、CI の 8 通りの振る舞いで 30 秒を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
 codepage = 1252
-behaviors = false
+behaviors = "none"
 
 [[guest]]
 name = "pathgridw"
 about = "shlwapi のパスの関数 (W) 24 種を、6 字の長さ 0 から 4 の全ての文字列と手で選んだ文字列に通す格子のゲスト (`guest/pathgridw.c`、中身は `guest/pathgrid.h`)。約 4 万回の呼び出しで一度の実行が重く (偽のホストの既定で 7 秒、CI の 8 通りの振る舞いで 30 秒を超える)、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
-behaviors = false
+behaviors = "none"
 
 [[guest]]
 name = "movecopy"
@@ -2704,11 +2707,13 @@ codepage = 1252
 name = "richja"
 about = "見えるダイアログの RichEdit 1.0 が日本語の書体で一行の記録を描く所・行の高さ・キャレットのゲスト (`guest/richja.c`、体験版 2061)。"
 golden = true
+codepage = 932
 
 [[guest]]
 name = "sfxfile"
 about = "入れ物の長さを大きく偽った文字の変換と SetFileAttributesW を問うゲスト (`guest/sfxfile.c`、体験版 2061)。"
 golden = true
+codepage = 932
 
 [[guest]]
 name = "sfxrich"
@@ -2909,3 +2914,5 @@ golden = true
 name = "dlgstart"
 about = "孫のウィンドウがフォーカスを持ったまま見えるモーダルのダイアログの、メッセージの順と絵・進み具合・文字の替えを問うゲスト (`guest/dlgstart.c`、体験版 2061)。"
 golden = true
+behaviors = "paced"
+

@@ -546,12 +546,13 @@ mod tests {
     use super::{Rules, sort_key, sort_key_general};
     use crate::run::CodePage;
 
+    /// 一バイトのキーは一般の手順と同じ。932 の 0x80 以上の一バイトは一般の手順の扱わない、測ったキー ([`super::single_byte_key`])。
     #[test]
     fn single_byte_keys_match_the_general_encoder() {
-        for code_page in [CodePage::Western, CodePage::Japanese] {
+        for (code_page, last) in [(CodePage::Western, u8::MAX), (CodePage::Japanese, 0x7F)] {
             for (ignore_case, string_sort) in [(false, false), (false, true), (true, false), (true, true)] {
                 let rules = Rules { ignore_case, string_sort, code_page };
-                for byte in 0..=u8::MAX {
+                for byte in 0..=last {
                     assert_eq!(sort_key(&[byte], rules), sort_key_general(&[byte], rules));
                 }
             }
