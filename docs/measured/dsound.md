@@ -31,6 +31,12 @@
 - 通知は DirectSound のサービススレッドが再生位置を時計で追い、位置を越えるとイベントを signal する。ループでは折り返しを数えて毎周 signal する。再生開始位置と同じ位置 (0 を含む) も再生開始で signal され、再生中に前へ位置を飛ばすと飛び越えた位置も signal される。明示の Stop で再生が止まるときだけ DSBPN_OFFSETSTOP を signal する。非ループ再生の自然な終わりでは signal されず、終わった後の Stop でも signal されない。サービスの入口は winmm と同じ音サービスの gate を使い、thread 番号で winmm/dsound を振り分ける。
 - 通知イベントは DirectSound が保持しない。登録したハンドルを閉じると最後のハンドルならイベントは消え、通知の時刻を過ぎても合図されない。名前つきイベントを開き直しても新しいイベントになる (clv-*)。後ろへ位置を戻すと同じ通知は進み直したとき再度合図される (back-*)。通知の interface を全部手放しても登録は残り、通知は合図される (norel-*)。バッファを先に手放しても Notify は使え、最後の Notify を手放すとバッファも外れる (life-*・use-*)。二度目の QueryInterface は同じポインタで、参照を 0 まで手放して引き直しても実機では同じポインタだった。
 
+## DirectSoundCreate の DSBUFFERDESC (guest/dsoundseven.golden、808、2026-12-21、体験版 2199)
+
+- 序数 1 は DirectSoundCreate。
+- DirectSoundCreate の装置は 0x24 の DSBUFFERDESC の guid3DAlgorithm を、DS3DALG_NO_VIRTUALIZATION でなければ読まない: 知らない値でも DSBCAPS_CTRL3D の有無に依らず DS_OK。DirectSoundCreate8 の装置は知らない値を E_INVALIDARG にする (dsound8.golden)。
+- DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D が無ければ一次・二次とも E_INVALIDARG (出力先は 0)、あれば DS_OK。
+
 ## DirectSoundCreate の装置の 0x24 バイトの DSBUFFERDESC と一次バッファの旗 (guest/dsdesc7.golden、808 実機、2026-12-21、体験版 0b71)
 
 - DSOUND.dll の序数 1 は DirectSoundCreate。IDirectSound の装置も 0x14 と 0x24 バイトの DSBUFFERDESC を受ける。0x20 と 0x28 は E_INVALIDARG で、出力先に触れない。

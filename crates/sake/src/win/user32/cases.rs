@@ -172,6 +172,8 @@ cases! {
         ModalKeyboard = "モーダルのダイアログのキー",
         ModalQuit = "モーダルのダイアログの間の WM_QUIT",
         ModifierHeldByThread = "修飾のキーを押したスレッド",
+        ModifyDataOrPopupToSeparator = "データのある項目かサブメニューの項目を区切りに ModifyMenuA で替える",
+        ModifyMenuBarItem = "ウィンドウのメニューの行の項目を ModifyMenuA で替える",
         ModuleClassInfoEx = "モジュールを明示した GetClassInfoExA",
         ModuleImageWithResources = "資源のディレクトリのあるモジュールの像",
         ModuleWithoutBitmaps = "RT_BITMAP の資源の無いモジュール (LoadBitmapA)",

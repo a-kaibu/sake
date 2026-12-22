@@ -5,20 +5,18 @@
 //! 警告可能でない待ちと同じ答えになる (Windows 実機: guest/waittimer.golden の ex_*)。
 
 use crate::win::cases::Kernel32Case;
-use kome::{Deadline, Instant, Interruptible, WaitMode, WaitStart};
+use kome::{Deadline, Instant, Interruptible, ObjectId, WaitMode, WaitStart};
 
 use crate::win::winmm::timer::Periods;
 
 use crate::win::error::{INFINITE, WAIT_FAILED, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::api::{Api, api, pseudo, unsupported};
-use crate::win::{Pending, Reply, state};
+use crate::win::{Core, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::mutex::MutexKey;
-use crate::win::Core;
-use kome::ObjectId;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [

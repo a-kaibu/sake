@@ -2396,6 +2396,38 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "menuedit"
+about = "CreateMenu・CreatePopupMenu で作ったメニューの項目を InsertMenuA・ModifyMenuA で足し替えるゲスト (`guest/menuedit.c`、体験版 2199)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "seekex"
+about = "SetFilePointerEx の始まり・負の位置・64 ビットの位置・扱えないハンドルを確かめるゲスト (`guest/seekex.c`、体験版 2199)。"
+golden = true
+
+[[guest]]
+name = "waitmany"
+about = "WaitForMultipleObjects のどれか・全て、セキュリティ属性つきの CreateThread、GetThreadPriority を確かめるゲスト (`guest/waitmany.c`、体験版 2199)。"
+golden = true
+
+[[guest]]
+name = "dsoundseven"
+about = "DirectSoundCreate の装置の 0x24 バイトの DSBUFFERDESC と guid3DAlgorithm を確かめるゲスト (`guest/dsoundseven.c`、体験版 2199)。"
+golden = true
+
+[[guest]]
+name = "ddclipfree"
+about = "DirectDrawCreateClipper のクリッパと、枠のあるウィンドウへの主面の転送を確かめるゲスト (`guest/ddclipfree.c`、体験版 2199)。"
+golden = true
+
+[[guest]]
+name = "mcierror"
+about = "mciGetErrorStringA の番号ごとの文と短い入れ物を確かめるゲスト (`guest/mcierror.c`、体験版 2199)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolhelp"
 about = "プロセスの一覧の写し (CreateToolhelp32Snapshot・Process32First・Process32Next) の最初・次・自分の項目、終わり、大きさの誤り、写しでないハンドルを確かめるゲスト (`guest/toolhelp.c`、体験版 0b71)。"
 golden = true

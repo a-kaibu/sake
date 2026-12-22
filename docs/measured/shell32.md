@@ -12,6 +12,10 @@
 - そのハンドルを hIcon にしたクラスの最初の重なるウィンドウは、CreateWindowExA の最初のメッセージの前に最後のエラーを
   ERROR_INVALID_HANDLE にする。同じクラスの次のウィンドウは変えない
 
+## SHGetSpecialFolderLocation の CSIDL_PROGRAM_FILES (guest/shfolder.golden、808、2026-12-21)
+
+- S_OK で項目 3 個の ITEMIDLIST を返し、最後のエラーは 0。SHGetPathFromIDListA は成功し、道はユーザーのフォルダの下でない。
+
 ## ShellExecuteExA (guest/runas.golden、808、2026-12-21、体験版 c02c)
 
 - SHELLEXECUTEINFOA は体験版 c02c の Inno Setup の形: cbSize 60、fMask 0x800540 (SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI | SEE_MASK_NOZONECHECKS)、hwnd・lpDirectory NULL、nShow 1。lpFile は自分の実行ファイルの完全な道筋、lpParameters は "/child"。
