@@ -371,7 +371,7 @@ verified = ["d3d9caps.golden: caps.0x00000000, caps.0x00000001, caps.0x00000002,
 module = "d3d9"
 name = "IDirect3D9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9caps.golden: release", "d3d9init.golden: d3d.release, getd3d.release"]
 
 [[api]]
@@ -380,6 +380,13 @@ name = "IDirect3DDevice9::AddRef"
 contract = "参照を一つ増やした後の数。"
 unsupported = ["D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: dev.refs"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::BeginScene"
+contract = "場面の外なら場面を始めて D3D_OK、場面の中なら D3DERR_INVALIDCALL で何も変えない。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9state.golden: scene.begin, begin, begin.again, scene.error"]
 
 [[api]]
 module = "d3d9"
@@ -394,6 +401,20 @@ name = "IDirect3DDevice9::CreateOffscreenPlainSurface"
 contract = "参照 1 の、画素の全て 0 の新しい面。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::PlainSurface", "D3d9Case::SharedHandle", "D3d9Case::UnwritableOut"]
 verified = ["d3d9init.golden: memory, memory.desc"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::CreatePixelShader"
+contract = "ps_1_1 の決まりに合う語の列から、参照 1 の新しいピクセルシェーダーを作り、装置の参照を一つ増やす。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::PixelShaderCode", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
+verified = ["d3d9shade.golden: shader, shader.error, shader.refs, shader.apart, dev.refs"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::CreateRenderTarget"
+contract = "X8R8G8B8 で標本を重ねない描く先の面を、画素の全て 0、参照 1 で作って D3D_OK。装置の参照が一つ増える。一辺が 0 なら NULL を書いて D3DERR_INVALIDCALL。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::SharedHandle", "D3d9Case::TargetShape", "D3d9Case::UnwritableOut"]
+verified = ["d3d9frame.golden: rendertarget, rendertarget.desc, rendertarget.refs, rendertarget.zero, rendertarget.zero.out"]
 
 [[api]]
 module = "d3d9"
@@ -422,6 +443,34 @@ name = "IDirect3DDevice9::CreateVertexDeclaration"
 contract = "参照 1 の新しい頂点の宣言 (同じ要素でも別のオブジェクト)。"
 unsupported = ["D3d9Case::DeclarationElement", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
 verified = ["d3d9init.golden: decl, decl.same, decl.refs"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::DrawPrimitive"
+contract = "流れ 0 の頂点バッファの、画面の座標と色と座標一組の頂点 (FVF 0x144) を、据えた状態の固定機能で描く先に描いて D3D_OK。場面の外でも描く。個数 0 は何も描かない。覆い方・補間・標本・変調・混ぜ・丸めは docs/measured/d3d9.md のとおりで、画素は実機と一致する。"
+unsupported = ["D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::NotVertexBuffer", "D3d9Case::UnreadableArgs"]
+verified = ["d3d9draw.golden: cover.half, cover.whole, cover.near, cover.fine, cover.past, cover.shared, cover.shared.digest, cover.ccw, cover.none, gouraud.row0, gouraud.row300, gouraud.digest, point.wrap, linear.wrap, linear.clamp, point.zoom, point.zoom.digest, linear.zoom.row100, linear.zoom.digest, trial.row0, trial.row0.end, trial.row1, trial.row300, trial.row575, trial.digest, modulate.digest, modulate.row127, modulate.row255, blend.black, blend.black.row128, blend.white, blend.white.row127, blend.gray, blend.gray.row77, blend.one, blend.one.row77, word.none.replace, word.none.sum, word.none.over, word.none.glow, word.alpha.replace, word.alpha.sum, word.alpha.over, word.alpha.glow, word.opaque.replace, word.opaque.over", "d3d9coord.golden: trial.u, trial.v, full.u, full.v, part.u, part.v, same.u, same.v, sprite.u, sprite.v", "d3d9point.golden: odd.u, odd.v, odd.sprite.u, odd.sprite.v, point.trial.u, point.trial.v, point.same.u, point.same.v, point.half.u, point.half.v", "d3d9state.golden: scene.draw, draw.outside, draw.zero, draw.error"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::DrawPrimitiveUP"
+contract = "ゲストのメモリの頂点を、画面の座標と一つか二つの色と座標一組 (FVF 0x144 と 0x1C4) として DrawPrimitive と同じ規則で描いて D3D_OK。鏡面の状態が効いていれば、テクスチャに頂点の色を掛けた後で二つ目の色を足し、255 で止めてから混ぜる。描いた後の頂点の流れの 0 番は無い。個数 0 は何も描かない。"
+unsupported = ["D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs"]
+verified = ["d3d9frame.golden: draw.trial, draw.gray, draw.specular, draw.specular.off, draw.add, stream, stream.null, stream.offset, stream.stride, up.zero, up.outside"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::EndScene"
+contract = "場面の中なら場面を終えて D3D_OK、場面の外なら D3DERR_INVALIDCALL で何も変えない。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9state.golden: scene.end, end.first, end, end.again, scene.error"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::GetAvailableTextureMem"
+contract = "使えるテクスチャのメモリの量 (1 MiB の倍数のバイト数)。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9frame.golden: memory.multiple", "d3d9view.golden: room.first, room.target, room.plain, room.plain.gone, room.dynamic, room.managed, room.system, room.chain, room.vertices, room.back"]
 
 [[api]]
 module = "d3d9"
@@ -467,10 +516,31 @@ verified = ["d3d9init.golden: mode"]
 
 [[api]]
 module = "d3d9"
+name = "IDirect3DDevice9::GetFVF"
+contract = "据えた頂点の形の語を書いて D3D_OK。据えていなければ 0。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: fvf.get, fvf.none, fvf.value"]
+
+[[api]]
+module = "d3d9"
 name = "IDirect3DDevice9::GetNumberOfSwapChains"
 contract = "1。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: swapchains"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::GetRasterStatus"
+contract = "鎖 0 なら帰線の間か (帰線の間は走査線 0) と今の走査線の 8 バイトを書いて D3D_OK。無い鎖は D3DERR_INVALIDCALL で何も書かない。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: raster, raster.error, raster.filled, raster.all, raster.blank.line, raster.wide, raster.chain1, raster.chain1.kept"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::GetRenderState"
+contract = "番号 0 から 209 の描画の状態の値を書いて D3D_OK。装置の作ったときの値は測った表。使われない番号は D3DERR_INVALIDCALL。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: render.0x00000000, render.0x00000001, render.0x00000002, render.0x00000003, render.0x00000004, render.0x00000005, render.0x00000006, render.0x00000007, render.0x00000008, render.0x00000009, render.0x0000000a, render.0x0000000b, render.0x0000000c, render.0x0000000d, render.0x0000000e, render.0x0000000f, render.0x00000010, render.0x00000011, render.0x00000012, render.0x00000013, render.0x00000014, render.0x00000015, render.0x00000016, render.0x00000017, render.0x00000018, render.0x00000019, render.0x0000001a, render.0x0000001b, render.0x0000001c, render.0x0000001d, render.0x0000001e, render.0x0000001f, render.0x00000020, render.0x00000021, render.0x00000022, render.0x00000023, render.0x00000024, render.0x00000025, render.0x00000026, render.0x00000027, render.0x00000028, render.0x00000029, render.0x0000002a, render.0x0000002b, render.0x0000002c, render.0x0000002d, render.0x0000002e, render.0x0000002f, render.0x00000030, render.0x00000031, render.0x00000032, render.0x00000033, render.0x00000034, render.0x00000035, render.0x00000036, render.0x00000037, render.0x00000038, render.0x00000039, render.0x0000003a, render.0x0000003b, render.0x0000003c, render.0x0000003d, render.0x0000003e, render.0x0000003f, render.0x00000040, render.0x00000041, render.0x00000042, render.0x00000043, render.0x00000044, render.0x00000045, render.0x00000046, render.0x00000047, render.0x00000048, render.0x00000049, render.0x0000004a, render.0x0000004b, render.0x0000004c, render.0x0000004d, render.0x0000004e, render.0x0000004f, render.0x00000050, render.0x00000051, render.0x00000052, render.0x00000053, render.0x00000054, render.0x00000055, render.0x00000056, render.0x00000057, render.0x00000058, render.0x00000059, render.0x0000005a, render.0x0000005b, render.0x0000005c, render.0x0000005d, render.0x0000005e, render.0x0000005f, render.0x00000060, render.0x00000061, render.0x00000062, render.0x00000063, render.0x00000064, render.0x00000065, render.0x00000066, render.0x00000067, render.0x00000068, render.0x00000069, render.0x0000006a, render.0x0000006b, render.0x0000006c, render.0x0000006d, render.0x0000006e, render.0x0000006f, render.0x00000070, render.0x00000071, render.0x00000072, render.0x00000073, render.0x00000074, render.0x00000075, render.0x00000076, render.0x00000077, render.0x00000078, render.0x00000079, render.0x0000007a, render.0x0000007b, render.0x0000007c, render.0x0000007d, render.0x0000007e, render.0x0000007f, render.0x00000080, render.0x00000081, render.0x00000082, render.0x00000083, render.0x00000084, render.0x00000085, render.0x00000086, render.0x00000087, render.0x00000088, render.0x00000089, render.0x0000008a, render.0x0000008b, render.0x0000008c, render.0x0000008d, render.0x0000008e, render.0x0000008f, render.0x00000090, render.0x00000091, render.0x00000092, render.0x00000093, render.0x00000094, render.0x00000095, render.0x00000096, render.0x00000097, render.0x00000098, render.0x00000099, render.0x0000009a, render.0x0000009b, render.0x0000009c, render.0x0000009d, render.0x0000009e, render.0x0000009f, render.0x000000a0, render.0x000000a1, render.0x000000a2, render.0x000000a3, render.0x000000a4, render.0x000000a5, render.0x000000a6, render.0x000000a7, render.0x000000a8, render.0x000000a9, render.0x000000aa, render.0x000000ab, render.0x000000ac, render.0x000000ad, render.0x000000ae, render.0x000000af, render.0x000000b0, render.0x000000b1, render.0x000000b2, render.0x000000b3, render.0x000000b4, render.0x000000b5, render.0x000000b6, render.0x000000b7, render.0x000000b8, render.0x000000b9, render.0x000000ba, render.0x000000bb, render.0x000000bc, render.0x000000bd, render.0x000000be, render.0x000000bf, render.0x000000c0, render.0x000000c1, render.0x000000c2, render.0x000000c3, render.0x000000c4, render.0x000000c5, render.0x000000c6, render.0x000000c7, render.0x000000c8, render.0x000000c9, render.0x000000ca, render.0x000000cb, render.0x000000cc, render.0x000000cd, render.0x000000ce, render.0x000000cf, render.0x000000d0, render.0x000000d1, render.0x000000d2, render.0x000000d3"]
 
 [[api]]
 module = "d3d9"
@@ -488,6 +558,34 @@ verified = ["d3d9init.golden: read, pixels"]
 
 [[api]]
 module = "d3d9"
+name = "IDirect3DDevice9::GetSamplerState"
+contract = "標本器 0 から 15、番号 0 から 13 の標本の状態の値を書いて D3D_OK。装置の作ったときの値は測った表。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: sampler.0x00000000.0x00000000, sampler.0x00000000.0x00000001, sampler.0x00000000.0x00000002, sampler.0x00000000.0x00000003, sampler.0x00000000.0x00000004, sampler.0x00000000.0x00000005, sampler.0x00000000.0x00000006, sampler.0x00000000.0x00000007, sampler.0x00000000.0x00000008, sampler.0x00000000.0x00000009, sampler.0x00000000.0x0000000a, sampler.0x00000000.0x0000000b, sampler.0x00000000.0x0000000c, sampler.0x00000000.0x0000000d, sampler.0x00000000.0x0000000e, sampler.0x00000001.0x00000000, sampler.0x00000001.0x00000001, sampler.0x00000001.0x00000002, sampler.0x00000001.0x00000003, sampler.0x00000001.0x00000004, sampler.0x00000001.0x00000005, sampler.0x00000001.0x00000006, sampler.0x00000001.0x00000007, sampler.0x00000001.0x00000008, sampler.0x00000001.0x00000009, sampler.0x00000001.0x0000000a, sampler.0x00000001.0x0000000b, sampler.0x00000001.0x0000000c, sampler.0x00000001.0x0000000d, sampler.0x00000001.0x0000000e, sampler.0x00000002.0x00000000, sampler.0x00000002.0x00000001, sampler.0x00000002.0x00000002, sampler.0x00000002.0x00000003, sampler.0x00000002.0x00000004, sampler.0x00000002.0x00000005, sampler.0x00000002.0x00000006, sampler.0x00000002.0x00000007, sampler.0x00000002.0x00000008, sampler.0x00000002.0x00000009, sampler.0x00000002.0x0000000a, sampler.0x00000002.0x0000000b, sampler.0x00000002.0x0000000c, sampler.0x00000002.0x0000000d, sampler.0x00000002.0x0000000e, sampler.0x00000003.0x00000000, sampler.0x00000003.0x00000001, sampler.0x00000003.0x00000002, sampler.0x00000003.0x00000003, sampler.0x00000003.0x00000004, sampler.0x00000003.0x00000005, sampler.0x00000003.0x00000006, sampler.0x00000003.0x00000007, sampler.0x00000003.0x00000008, sampler.0x00000003.0x00000009, sampler.0x00000003.0x0000000a, sampler.0x00000003.0x0000000b, sampler.0x00000003.0x0000000c, sampler.0x00000003.0x0000000d, sampler.0x00000003.0x0000000e, sampler.0x00000004.0x00000000, sampler.0x00000004.0x00000001, sampler.0x00000004.0x00000002, sampler.0x00000004.0x00000003, sampler.0x00000004.0x00000004, sampler.0x00000004.0x00000005, sampler.0x00000004.0x00000006, sampler.0x00000004.0x00000007, sampler.0x00000004.0x00000008, sampler.0x00000004.0x00000009, sampler.0x00000004.0x0000000a, sampler.0x00000004.0x0000000b, sampler.0x00000004.0x0000000c, sampler.0x00000004.0x0000000d, sampler.0x00000004.0x0000000e, sampler.0x00000005.0x00000000, sampler.0x00000005.0x00000001, sampler.0x00000005.0x00000002, sampler.0x00000005.0x00000003, sampler.0x00000005.0x00000004, sampler.0x00000005.0x00000005, sampler.0x00000005.0x00000006, sampler.0x00000005.0x00000007, sampler.0x00000005.0x00000008, sampler.0x00000005.0x00000009, sampler.0x00000005.0x0000000a, sampler.0x00000005.0x0000000b, sampler.0x00000005.0x0000000c, sampler.0x00000005.0x0000000d, sampler.0x00000005.0x0000000e, sampler.0x00000006.0x00000000, sampler.0x00000006.0x00000001, sampler.0x00000006.0x00000002, sampler.0x00000006.0x00000003, sampler.0x00000006.0x00000004, sampler.0x00000006.0x00000005, sampler.0x00000006.0x00000006, sampler.0x00000006.0x00000007, sampler.0x00000006.0x00000008, sampler.0x00000006.0x00000009, sampler.0x00000006.0x0000000a, sampler.0x00000006.0x0000000b, sampler.0x00000006.0x0000000c, sampler.0x00000006.0x0000000d, sampler.0x00000006.0x0000000e, sampler.0x00000007.0x00000000, sampler.0x00000007.0x00000001, sampler.0x00000007.0x00000002, sampler.0x00000007.0x00000003, sampler.0x00000007.0x00000004, sampler.0x00000007.0x00000005, sampler.0x00000007.0x00000006, sampler.0x00000007.0x00000007, sampler.0x00000007.0x00000008, sampler.0x00000007.0x00000009, sampler.0x00000007.0x0000000a, sampler.0x00000007.0x0000000b, sampler.0x00000007.0x0000000c, sampler.0x00000007.0x0000000d, sampler.0x00000007.0x0000000e, sampler.0x00000008.0x00000000, sampler.0x00000008.0x00000001, sampler.0x00000008.0x00000002, sampler.0x00000008.0x00000003, sampler.0x00000008.0x00000004, sampler.0x00000008.0x00000005, sampler.0x00000008.0x00000006, sampler.0x00000008.0x00000007, sampler.0x00000008.0x00000008, sampler.0x00000008.0x00000009, sampler.0x00000008.0x0000000a, sampler.0x00000008.0x0000000b, sampler.0x00000008.0x0000000c, sampler.0x00000008.0x0000000d, sampler.0x00000008.0x0000000e, sampler.0x00000009.0x00000000, sampler.0x00000009.0x00000001, sampler.0x00000009.0x00000002, sampler.0x00000009.0x00000003, sampler.0x00000009.0x00000004, sampler.0x00000009.0x00000005, sampler.0x00000009.0x00000006, sampler.0x00000009.0x00000007, sampler.0x00000009.0x00000008, sampler.0x00000009.0x00000009, sampler.0x00000009.0x0000000a, sampler.0x00000009.0x0000000b, sampler.0x00000009.0x0000000c, sampler.0x00000009.0x0000000d, sampler.0x00000009.0x0000000e, sampler.0x0000000a.0x00000000, sampler.0x0000000a.0x00000001, sampler.0x0000000a.0x00000002, sampler.0x0000000a.0x00000003, sampler.0x0000000a.0x00000004, sampler.0x0000000a.0x00000005, sampler.0x0000000a.0x00000006, sampler.0x0000000a.0x00000007, sampler.0x0000000a.0x00000008, sampler.0x0000000a.0x00000009, sampler.0x0000000a.0x0000000a, sampler.0x0000000a.0x0000000b, sampler.0x0000000a.0x0000000c, sampler.0x0000000a.0x0000000d, sampler.0x0000000a.0x0000000e, sampler.0x0000000b.0x00000000, sampler.0x0000000b.0x00000001, sampler.0x0000000b.0x00000002, sampler.0x0000000b.0x00000003, sampler.0x0000000b.0x00000004, sampler.0x0000000b.0x00000005, sampler.0x0000000b.0x00000006, sampler.0x0000000b.0x00000007, sampler.0x0000000b.0x00000008, sampler.0x0000000b.0x00000009, sampler.0x0000000b.0x0000000a, sampler.0x0000000b.0x0000000b, sampler.0x0000000b.0x0000000c, sampler.0x0000000b.0x0000000d, sampler.0x0000000b.0x0000000e, sampler.0x0000000c.0x00000000, sampler.0x0000000c.0x00000001, sampler.0x0000000c.0x00000002, sampler.0x0000000c.0x00000003, sampler.0x0000000c.0x00000004, sampler.0x0000000c.0x00000005, sampler.0x0000000c.0x00000006, sampler.0x0000000c.0x00000007, sampler.0x0000000c.0x00000008, sampler.0x0000000c.0x00000009, sampler.0x0000000c.0x0000000a, sampler.0x0000000c.0x0000000b, sampler.0x0000000c.0x0000000c, sampler.0x0000000c.0x0000000d, sampler.0x0000000c.0x0000000e, sampler.0x0000000d.0x00000000, sampler.0x0000000d.0x00000001, sampler.0x0000000d.0x00000002, sampler.0x0000000d.0x00000003, sampler.0x0000000d.0x00000004, sampler.0x0000000d.0x00000005, sampler.0x0000000d.0x00000006, sampler.0x0000000d.0x00000007, sampler.0x0000000d.0x00000008, sampler.0x0000000d.0x00000009, sampler.0x0000000d.0x0000000a, sampler.0x0000000d.0x0000000b, sampler.0x0000000d.0x0000000c, sampler.0x0000000d.0x0000000d, sampler.0x0000000d.0x0000000e, sampler.0x0000000e.0x00000000, sampler.0x0000000e.0x00000001, sampler.0x0000000e.0x00000002, sampler.0x0000000e.0x00000003, sampler.0x0000000e.0x00000004, sampler.0x0000000e.0x00000005, sampler.0x0000000e.0x00000006, sampler.0x0000000e.0x00000007, sampler.0x0000000e.0x00000008, sampler.0x0000000e.0x00000009, sampler.0x0000000e.0x0000000a, sampler.0x0000000e.0x0000000b, sampler.0x0000000e.0x0000000c, sampler.0x0000000e.0x0000000d, sampler.0x0000000e.0x0000000e, sampler.0x0000000f.0x00000000, sampler.0x0000000f.0x00000001, sampler.0x0000000f.0x00000002, sampler.0x0000000f.0x00000003, sampler.0x0000000f.0x00000004, sampler.0x0000000f.0x00000005, sampler.0x0000000f.0x00000006, sampler.0x0000000f.0x00000007, sampler.0x0000000f.0x00000008, sampler.0x0000000f.0x00000009, sampler.0x0000000f.0x0000000a, sampler.0x0000000f.0x0000000b, sampler.0x0000000f.0x0000000c, sampler.0x0000000f.0x0000000d, sampler.0x0000000f.0x0000000e"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::GetStreamSource"
+contract = "流れ 0 の頂点バッファの参照を一つ増やし、番地と始まりと間隔を書いて D3D_OK。無ければ NULL。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StreamIndex", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: stream.none, stream.none.null, stream.none.words, stream.get, stream.same, stream.words"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::GetTexture"
+contract = "据えたテクスチャの参照を一つ増やし、番地を書いて D3D_OK。無ければ NULL。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: texture.get.none, texture.get.none.null, texture.get, texture.same"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::GetTextureStageState"
+contract = "段 0 から 7、番号 0 から 32 のテクスチャの段の状態の値を書いて D3D_OK。装置の作ったときの値は測った表。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: stage.0x00000000.0x00000000, stage.0x00000000.0x00000001, stage.0x00000000.0x00000002, stage.0x00000000.0x00000003, stage.0x00000000.0x00000004, stage.0x00000000.0x00000005, stage.0x00000000.0x00000006, stage.0x00000000.0x00000007, stage.0x00000000.0x00000008, stage.0x00000000.0x00000009, stage.0x00000000.0x0000000a, stage.0x00000000.0x0000000b, stage.0x00000000.0x0000000c, stage.0x00000000.0x0000000d, stage.0x00000000.0x0000000e, stage.0x00000000.0x0000000f, stage.0x00000000.0x00000010, stage.0x00000000.0x00000011, stage.0x00000000.0x00000012, stage.0x00000000.0x00000013, stage.0x00000000.0x00000014, stage.0x00000000.0x00000015, stage.0x00000000.0x00000016, stage.0x00000000.0x00000017, stage.0x00000000.0x00000018, stage.0x00000000.0x00000019, stage.0x00000000.0x0000001a, stage.0x00000000.0x0000001b, stage.0x00000000.0x0000001c, stage.0x00000000.0x0000001d, stage.0x00000000.0x0000001e, stage.0x00000000.0x0000001f, stage.0x00000000.0x00000020, stage.0x00000000.0x00000021, stage.0x00000001.0x00000000, stage.0x00000001.0x00000001, stage.0x00000001.0x00000002, stage.0x00000001.0x00000003, stage.0x00000001.0x00000004, stage.0x00000001.0x00000005, stage.0x00000001.0x00000006, stage.0x00000001.0x00000007, stage.0x00000001.0x00000008, stage.0x00000001.0x00000009, stage.0x00000001.0x0000000a, stage.0x00000001.0x0000000b, stage.0x00000001.0x0000000c, stage.0x00000001.0x0000000d, stage.0x00000001.0x0000000e, stage.0x00000001.0x0000000f, stage.0x00000001.0x00000010, stage.0x00000001.0x00000011, stage.0x00000001.0x00000012, stage.0x00000001.0x00000013, stage.0x00000001.0x00000014, stage.0x00000001.0x00000015, stage.0x00000001.0x00000016, stage.0x00000001.0x00000017, stage.0x00000001.0x00000018, stage.0x00000001.0x00000019, stage.0x00000001.0x0000001a, stage.0x00000001.0x0000001b, stage.0x00000001.0x0000001c, stage.0x00000001.0x0000001d, stage.0x00000001.0x0000001e, stage.0x00000001.0x0000001f, stage.0x00000001.0x00000020, stage.0x00000001.0x00000021, stage.0x00000002.0x00000000, stage.0x00000002.0x00000001, stage.0x00000002.0x00000002, stage.0x00000002.0x00000003, stage.0x00000002.0x00000004, stage.0x00000002.0x00000005, stage.0x00000002.0x00000006, stage.0x00000002.0x00000007, stage.0x00000002.0x00000008, stage.0x00000002.0x00000009, stage.0x00000002.0x0000000a, stage.0x00000002.0x0000000b, stage.0x00000002.0x0000000c, stage.0x00000002.0x0000000d, stage.0x00000002.0x0000000e, stage.0x00000002.0x0000000f, stage.0x00000002.0x00000010, stage.0x00000002.0x00000011, stage.0x00000002.0x00000012, stage.0x00000002.0x00000013, stage.0x00000002.0x00000014, stage.0x00000002.0x00000015, stage.0x00000002.0x00000016, stage.0x00000002.0x00000017, stage.0x00000002.0x00000018, stage.0x00000002.0x00000019, stage.0x00000002.0x0000001a, stage.0x00000002.0x0000001b, stage.0x00000002.0x0000001c, stage.0x00000002.0x0000001d, stage.0x00000002.0x0000001e, stage.0x00000002.0x0000001f, stage.0x00000002.0x00000020, stage.0x00000002.0x00000021, stage.0x00000003.0x00000000, stage.0x00000003.0x00000001, stage.0x00000003.0x00000002, stage.0x00000003.0x00000003, stage.0x00000003.0x00000004, stage.0x00000003.0x00000005, stage.0x00000003.0x00000006, stage.0x00000003.0x00000007, stage.0x00000003.0x00000008, stage.0x00000003.0x00000009, stage.0x00000003.0x0000000a, stage.0x00000003.0x0000000b, stage.0x00000003.0x0000000c, stage.0x00000003.0x0000000d, stage.0x00000003.0x0000000e, stage.0x00000003.0x0000000f, stage.0x00000003.0x00000010, stage.0x00000003.0x00000011, stage.0x00000003.0x00000012, stage.0x00000003.0x00000013, stage.0x00000003.0x00000014, stage.0x00000003.0x00000015, stage.0x00000003.0x00000016, stage.0x00000003.0x00000017, stage.0x00000003.0x00000018, stage.0x00000003.0x00000019, stage.0x00000003.0x0000001a, stage.0x00000003.0x0000001b, stage.0x00000003.0x0000001c, stage.0x00000003.0x0000001d, stage.0x00000003.0x0000001e, stage.0x00000003.0x0000001f, stage.0x00000003.0x00000020, stage.0x00000003.0x00000021, stage.0x00000004.0x00000000, stage.0x00000004.0x00000001, stage.0x00000004.0x00000002, stage.0x00000004.0x00000003, stage.0x00000004.0x00000004, stage.0x00000004.0x00000005, stage.0x00000004.0x00000006, stage.0x00000004.0x00000007, stage.0x00000004.0x00000008, stage.0x00000004.0x00000009, stage.0x00000004.0x0000000a, stage.0x00000004.0x0000000b, stage.0x00000004.0x0000000c, stage.0x00000004.0x0000000d, stage.0x00000004.0x0000000e, stage.0x00000004.0x0000000f, stage.0x00000004.0x00000010, stage.0x00000004.0x00000011, stage.0x00000004.0x00000012, stage.0x00000004.0x00000013, stage.0x00000004.0x00000014, stage.0x00000004.0x00000015, stage.0x00000004.0x00000016, stage.0x00000004.0x00000017, stage.0x00000004.0x00000018, stage.0x00000004.0x00000019, stage.0x00000004.0x0000001a, stage.0x00000004.0x0000001b, stage.0x00000004.0x0000001c, stage.0x00000004.0x0000001d, stage.0x00000004.0x0000001e, stage.0x00000004.0x0000001f, stage.0x00000004.0x00000020, stage.0x00000004.0x00000021, stage.0x00000005.0x00000000, stage.0x00000005.0x00000001, stage.0x00000005.0x00000002, stage.0x00000005.0x00000003, stage.0x00000005.0x00000004, stage.0x00000005.0x00000005, stage.0x00000005.0x00000006, stage.0x00000005.0x00000007, stage.0x00000005.0x00000008, stage.0x00000005.0x00000009, stage.0x00000005.0x0000000a, stage.0x00000005.0x0000000b, stage.0x00000005.0x0000000c, stage.0x00000005.0x0000000d, stage.0x00000005.0x0000000e, stage.0x00000005.0x0000000f, stage.0x00000005.0x00000010, stage.0x00000005.0x00000011, stage.0x00000005.0x00000012, stage.0x00000005.0x00000013, stage.0x00000005.0x00000014, stage.0x00000005.0x00000015, stage.0x00000005.0x00000016, stage.0x00000005.0x00000017, stage.0x00000005.0x00000018, stage.0x00000005.0x00000019, stage.0x00000005.0x0000001a, stage.0x00000005.0x0000001b, stage.0x00000005.0x0000001c, stage.0x00000005.0x0000001d, stage.0x00000005.0x0000001e, stage.0x00000005.0x0000001f, stage.0x00000005.0x00000020, stage.0x00000005.0x00000021, stage.0x00000006.0x00000000, stage.0x00000006.0x00000001, stage.0x00000006.0x00000002, stage.0x00000006.0x00000003, stage.0x00000006.0x00000004, stage.0x00000006.0x00000005, stage.0x00000006.0x00000006, stage.0x00000006.0x00000007, stage.0x00000006.0x00000008, stage.0x00000006.0x00000009, stage.0x00000006.0x0000000a, stage.0x00000006.0x0000000b, stage.0x00000006.0x0000000c, stage.0x00000006.0x0000000d, stage.0x00000006.0x0000000e, stage.0x00000006.0x0000000f, stage.0x00000006.0x00000010, stage.0x00000006.0x00000011, stage.0x00000006.0x00000012, stage.0x00000006.0x00000013, stage.0x00000006.0x00000014, stage.0x00000006.0x00000015, stage.0x00000006.0x00000016, stage.0x00000006.0x00000017, stage.0x00000006.0x00000018, stage.0x00000006.0x00000019, stage.0x00000006.0x0000001a, stage.0x00000006.0x0000001b, stage.0x00000006.0x0000001c, stage.0x00000006.0x0000001d, stage.0x00000006.0x0000001e, stage.0x00000006.0x0000001f, stage.0x00000006.0x00000020, stage.0x00000006.0x00000021, stage.0x00000007.0x00000000, stage.0x00000007.0x00000001, stage.0x00000007.0x00000002, stage.0x00000007.0x00000003, stage.0x00000007.0x00000004, stage.0x00000007.0x00000005, stage.0x00000007.0x00000006, stage.0x00000007.0x00000007, stage.0x00000007.0x00000008, stage.0x00000007.0x00000009, stage.0x00000007.0x0000000a, stage.0x00000007.0x0000000b, stage.0x00000007.0x0000000c, stage.0x00000007.0x0000000d, stage.0x00000007.0x0000000e, stage.0x00000007.0x0000000f, stage.0x00000007.0x00000010, stage.0x00000007.0x00000011, stage.0x00000007.0x00000012, stage.0x00000007.0x00000013, stage.0x00000007.0x00000014, stage.0x00000007.0x00000015, stage.0x00000007.0x00000016, stage.0x00000007.0x00000017, stage.0x00000007.0x00000018, stage.0x00000007.0x00000019, stage.0x00000007.0x0000001a, stage.0x00000007.0x0000001b, stage.0x00000007.0x0000001c, stage.0x00000007.0x0000001d, stage.0x00000007.0x0000001e, stage.0x00000007.0x0000001f, stage.0x00000007.0x00000020, stage.0x00000007.0x00000021"]
+
+[[api]]
+module = "d3d9"
 name = "IDirect3DDevice9::GetTransform"
 contract = "出力先に 据えた行列 (据えていなければ単位行列)。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::TransformState", "D3d9Case::UnwritableOut"]
@@ -496,16 +594,72 @@ verified = ["d3d9init.golden: transform.get"]
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::GetViewport"
-contract = "出力先に  D3DVIEWPORT9 (左上 0、描く先の大きさ、深度 0 から 1)。"
+contract = "出力先に今の視野の D3DVIEWPORT9。始めと描く先を据えた後は、描く先の全体で深度は 0 から 1。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnwritableOut"]
-verified = ["d3d9init.golden: viewport"]
+verified = ["d3d9init.golden: viewport", "d3d9frame.golden: view.first, view.small, view.texture, view.frame, view.again"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::Present"
+contract = "裏の面をクライアント領域の大きさのまま窓へ写して D3D_OK。最後のエラーを 0 にする。場面の中でも D3D_OK。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::PresentChain", "D3d9Case::PresentPart", "D3d9Case::PresentStretch", "D3d9Case::WindowMissing"]
+verified = ["d3d9state.golden: present.inside, present, present.error, present.again, present.again.error, window.pixel"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる (裏の面と深度の面も消え、IDirect3D9 の参照が一つ減る。x87 の精度は戻さない)。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: dev.refs, dev.release, float.released"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetFVF"
+contract = "頂点の形の語を据えて D3D_OK。0 でも D3D_OK で前の語が残る。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9state.golden: fvf.set, fvf.value, fvf.zero"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetRenderState"
+contract = "番号 0 から 209 の描画の状態を、どの値でも、値のまま据えて D3D_OK。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex"]
+verified = ["d3d9state.golden: set.render.0x00000016, set.render.0x00000007, set.render.0x00000089, set.render.0x0000001b, set.render.0x000000ab, set.render.0x00000014, set.render.0x00000013, set.render.0x00000000, set.render.0x00000006"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetRenderTarget"
+contract = "0 番の描く先を渡した面にし、視野をその面の全体にして D3D_OK。面の見せる参照は変わらず、参照が 0 になった描く先は外したときに消える。NULL・4 番を超える番号・描く先にできない面は D3DERR_INVALIDCALL で何も変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::TargetIndex"]
+verified = ["d3d9frame.golden: target.texture, view.texture, level.refs.bound, target.frame, view.frame, target.same, target.again, view.again, target.null, target.index, target.plain"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetSamplerState"
+contract = "標本器 0 から 15、番号 0 から 13 の標本の状態を、値のまま据えて D3D_OK。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex"]
+verified = ["d3d9state.golden: set.sampler.0x00000000.0x00000006, set.sampler.0x00000000.0x00000005, set.sampler.0x00000000.0x00000000"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetStreamSource"
+contract = "流れ 0 に頂点バッファと始まりと間隔を据えて D3D_OK。見せる参照の数は変わらず、据えたバッファは外すまで残る。NULL は外す。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotVertexBuffer", "D3d9Case::StreamIndex"]
+verified = ["d3d9state.golden: stream.set, buffer.refs, buffer.release, buffer.last, stream.unset"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetTexture"
+contract = "標本器にテクスチャを据えて D3D_OK。見せる参照の数は変わらず、据えたテクスチャは参照が無くなっても外すまで残る。SYSTEMMEM のテクスチャは D3DERR_INVALIDCALL、NULL は外す。"
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotTexture", "D3d9Case::StateIndex"]
+verified = ["d3d9state.golden: texture.set, texture.refs, texture.release, texture.set.system, texture.set.null, texture.last, texture.unset"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetTextureStageState"
+contract = "段 0 から 7、番号 0 から 32 のテクスチャの段の状態を、値のまま据えて D3D_OK。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex"]
+verified = ["d3d9state.golden: set.stage.0x00000000.0x00000001, set.stage.0x00000000.0x00000002, set.stage.0x00000000.0x00000003, set.stage.0x00000000.0x00000004, set.stage.0x00000000.0x00000005, set.stage.0x00000000.0x00000006, set.stage.0x00000000.0x00000000, set.stage.0x00000000.0x0000000c"]
 
 [[api]]
 module = "d3d9"
@@ -516,10 +670,45 @@ verified = ["d3d9init.golden: transform, transform.get"]
 
 [[api]]
 module = "d3d9"
+name = "IDirect3DDevice9::SetViewport"
+contract = "視野を渡した D3DVIEWPORT9 にして D3D_OK。描くことと Clear はその範囲と描く先の重なりだけに及ぶ。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnreadableArgs"]
+verified = ["d3d9frame.golden: view.small, view.again", "d3d9view.golden: view.set, view.get, view.clear, view.clear.digest, view.rects, view.rects.digest, view.draw, view.draw.digest, view.pair"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::StretchRect"
+contract = "大きさの同じ矩形の画素を、別の面へそのまま写して D3D_OK。NULL の矩形は面の全体。場面の中でも写す。同じ面・SYSTEMMEM の面から・面の外か空か裏返しの矩形・線形より上の取り方は D3DERR_INVALIDCALL で何も写さない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::StretchShape", "D3d9Case::UnreadableArgs"]
+verified = ["d3d9frame.golden: stretch.trial, stretch.part, stretch.null, stretch.past, stretch.turned, stretch.empty, stretch.same, stretch.filter, stretch.memory, stretch.scene"]
+
+[[api]]
+module = "d3d9"
 name = "IDirect3DDevice9::TestCooperativeLevel"
 contract = "D3D_OK。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: cooperative"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::UpdateTexture"
+contract = "SYSTEMMEM のテクスチャの汚れた矩形だけを DEFAULT のテクスチャへ写して、汚れを消して D3D_OK。他の置き場の組か同じものは D3DERR_INVALIDCALL で何も変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut", "D3d9Case::UpdateHeld", "D3d9Case::UpdateShape"]
+verified = ["d3d9tex.golden: update, update.show, update.clean, update.clean.show, update.dirty, update.dirty.show, update.two, update.two.show, update.null, update.null.show, update.bad, update.bad.show, update.part, update.part.show, update.read, update.read.show, update.dc, update.dc.show, update.first, update.first.show, update.second, update.second.show, update.managed, update.from.managed, update.from.default, update.same"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DPixelShader9::AddRef"
+contract = "参照を一つ増やした後の数。"
+unsupported = ["D3d9Case::NotDirect3dObject"]
+verified = ["d3d9shade.golden: shader.addref"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DPixelShader9::Release"
+contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなり、装置の参照を一つ手放す。"
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9shade.golden: shader.release, dev.refs"]
 
 [[api]]
 module = "d3d9"
@@ -553,7 +742,7 @@ verified = ["d3d9perf.golden: instruction.early, instruction, report"]
 module = "d3d9"
 name = "IDirect3DShaderValidator9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9perf.golden: release, validator.release"]
 
 [[api]]
@@ -567,7 +756,7 @@ verified = ["d3d9init.golden: block.refs"]
 module = "d3d9"
 name = "IDirect3DStateBlock9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: block.release"]
 
 [[api]]
@@ -576,6 +765,13 @@ name = "IDirect3DSurface9::AddRef"
 contract = "参照を一つ増やした後の数。"
 unsupported = ["D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: back.refs, level.refs"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSurface9::GetDC"
+contract = "面の画素のメモリを描く先にするメモリ DC を作り、ハンドルを書いて D3D_OK (GDI の描画は画素に直に届き、4 バイト目は 0 になる)。Lock か GetDC をしている面と Lock できない面は D3DERR_INVALIDCALL で何も書かない。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::UnwritableOut"]
+verified = ["d3d9tex.golden: dc, dc.some, dc.error, dc.pixel, dc.outside, dc.again, dc.again.out, dc.lock, dc.texlock, locked.dc, back.dc, memory.dc, system.a8r8g8b8, managed.x8r8g8b8, default.x8r8g8b8, dynamic.x8r8g8b8"]
 
 [[api]]
 module = "d3d9"
@@ -595,15 +791,22 @@ verified = ["d3d9init.golden: back.type"]
 module = "d3d9"
 name = "IDirect3DSurface9::LockRect"
 contract = "CPU が触れる面 (MANAGED・SYSTEMMEM・DYNAMIC) の矩形 (NULL なら全体) の左上の番地と行の幅を書いて D3D_OK。Lock 済みか面からはみ出す矩形なら INVALIDCALL で出力先に触れない。DEFAULT の面と深度の面は INVALIDCALL で D3DLOCKED_RECT を 0 にする。"
-unsupported = ["D3d9Case::LockFlags", "D3d9Case::LockOutside", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
+unsupported = ["D3d9Case::LockFlags", "D3d9Case::LockOutside", "D3d9Case::LockTarget", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
 verified = ["d3d9init.golden: back.lock, depth.lock, level0.lock, level0.zero, level0.lock2, level0.part, level0.part.first"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DSurface9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: back.release, depth.release, level.release, memory.release, target.release"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSurface9::ReleaseDC"
+contract = "面の貸した DC を消して D3D_OK。違うハンドルか、貸していなければ D3DERR_INVALIDCALL で何も変えない。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface"]
+verified = ["d3d9tex.golden: release.other, release.null, release, release.error, release.again, written"]
 
 [[api]]
 module = "d3d9"
@@ -611,6 +814,13 @@ name = "IDirect3DSurface9::UnlockRect"
 contract = "面は Lock していない。"
 unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface"]
 verified = ["d3d9init.golden: level0.unlock, level0.unlock2"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DTexture9::AddDirtyRect"
+contract = "矩形 (NULL は全体) を汚れに足して D3D_OK。空か裏返しか外へ出る矩形は D3DERR_INVALIDCALL で何も変えない。汚れは 6 つまで別々で、7 つ目で全体になる。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs"]
+verified = ["d3d9tex.golden: dirty, dirty.one, dirty.two, dirty.null, dirty.past, dirty.negative, dirty.empty, dirty.reversed, dirty.many, dirty.again, default.dirty, managed.dirty"]
 
 [[api]]
 module = "d3d9"
@@ -651,14 +861,14 @@ verified = ["d3d9init.golden: managed11"]
 module = "d3d9"
 name = "IDirect3DTexture9::LockRect"
 contract = "段が無ければ INVALIDCALL で出力先に触れず、在ればその段の面の LockRect と同じ。"
-unsupported = ["D3d9Case::LockFlags", "D3d9Case::LockOutside", "D3d9Case::NotDirect3dObject", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
+unsupported = ["D3d9Case::LockFlags", "D3d9Case::LockOutside", "D3d9Case::LockTarget", "D3d9Case::NotDirect3dObject", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
 verified = ["d3d9init.golden: texlock, texlock.past, default1.lock, managed1.lock, managed1.kept, dynamic1.lock, system1.lock"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DTexture9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる (段の面の参照はテクスチャの参照)。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: tex.release"]
 
 [[api]]
@@ -700,7 +910,7 @@ verified = ["d3d9init.golden: lock, relock, data, lock.all, lock.all.data, lock.
 module = "d3d9"
 name = "IDirect3DVertexBuffer9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: release"]
 
 [[api]]
@@ -721,7 +931,7 @@ verified = ["d3d9init.golden: decl.refs"]
 module = "d3d9"
 name = "IDirect3DVertexDeclaration9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: decl.release"]
 
 [[api]]
@@ -3103,7 +3313,6 @@ module = "ddraw"
 name = "IDirectDrawSurface7::ReleaseDC"
 contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
 unsupported = [
-    "DdrawCase::NotSurfaceDc",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
@@ -3530,7 +3739,6 @@ module = "ddraw"
 name = "IDirectDrawSurface::ReleaseDC"
 contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
 unsupported = [
-    "DdrawCase::NotSurfaceDc",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
@@ -3996,15 +4204,14 @@ verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, c
 [[api]]
 module = "dsound"
 name = "IDirectSound::DuplicateSoundBuffer"
-contract = "Initialize の前の装置は DSERR_UNINITIALIZED。NULL のバッファは出力に触れずに E_INVALIDARG。バッファは別ポインタに複写して DS_OK。音のデータを共有し、再生位置と通知先は別に持つ。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "Initialize の前の装置は DSERR_UNINITIALIZED。NULL のバッファは出力に触れずに E_INVALIDARG。バッファは音量・パン・周波数を写した同じ版の別ポインタに複写して DS_OK、最後のエラーは ERROR_SXS_KEY_NOT_FOUND。音のデータを共有し、再生位置と通知先は別に持つ。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotDevice",
     "DsoundCase::DuplicateNonBuffer",
     "DsoundCase::UnwritableOut",
-    "DsoundCase::DuplicateVersion8",
 ]
-verified = ["dsound.golden: dup-sec, dup-sec-out, dup-sec-same, dup-null, dup-null-out", "comdsound.golden: seven.duplicate, seven.duplicate.null, eight.duplicate, eight.duplicate.null"]
+verified = ["dsound.golden: dup-sec, dup-sec-out, dup-sec-same, dup-null, dup-null-out", "dsdup8.golden: duplicate, copy.buffer8", "comdsound.golden: seven.duplicate, seven.duplicate.null, eight.duplicate, eight.duplicate.null"]
 
 [[api]]
 module = "dsound"
@@ -4127,7 +4334,7 @@ verified = ["dsound.golden: buf-getfmt-hr, buf-fmt-ch, buf-fmt-rate, buf-fmt-bit
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::GetFrequency"
-contract = "再生の周波数を書いて DS_OK。0 は元の rate として読む。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "再生の周波数を書いて DS_OK。0 は元の rate として読む。NULL の出力先は E_INVALIDARG、周波数の制御の旗の無いバッファは何も変えずに DSERR_CONTROLUNAVAIL。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
@@ -4138,7 +4345,7 @@ verified = ["dsound.golden: getfreq-hr, freq0, freq-after"]
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::GetPan"
-contract = "パンを書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "パンを書いて DS_OK。NULL の出力先は E_INVALIDARG、パンの制御の旗の無いバッファは何も変えずに DSERR_CONTROLUNAVAIL。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
@@ -4160,7 +4367,7 @@ verified = ["dsound.golden: buf-status0-hr, buf-status0, status-playing, status-
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::GetVolume"
-contract = "音量を書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "音量を書いて DS_OK。NULL の出力先は E_INVALIDARG、音量の制御の旗の無いバッファは何も変えずに DSERR_CONTROLUNAVAIL。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
@@ -4261,7 +4468,7 @@ verified = ["dsound.golden: buf-setfmt-null, buf-setfmt-same, buf-setfmt-diff, p
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::SetFrequency"
-contract = "周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG。再生中の実効周波数の変更時だけ出力を開き直す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG。再生中の実効周波数の変更時だけ出力を開き直す。周波数の制御の旗の無いバッファは何も変えずに DSERR_CONTROLUNAVAIL。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
@@ -4271,7 +4478,7 @@ verified = ["dsound.golden: setfreq-22050, setfreq-low, setfreq-high, setfreq-ze
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::SetPan"
-contract = "パンが ±10000 なら覚えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "パンが ±10000 なら覚えて DS_OK、外は E_INVALIDARG。パンの制御の旗の無いバッファは何も変えずに DSERR_CONTROLUNAVAIL。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
@@ -4281,7 +4488,7 @@ verified = ["dsound.golden: setpan-0, setpan-neg, setpan-pos, setpan-over"]
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::SetVolume"
-contract = "音量が 0 から -10000 なら覚えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "音量が 0 から -10000 なら覚えて DS_OK、外は E_INVALIDARG。音量の制御の旗の無いバッファは何も変えずに DSERR_CONTROLUNAVAIL。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",

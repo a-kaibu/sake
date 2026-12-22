@@ -161,6 +161,23 @@ pub fn present(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) {
     }
 }
 
+/// 他の DLL の面 (DirectDraw の主面、Direct3D 9 の裏の面) を写すために、ウィンドウの面を `draw` で書き換えてホストへ見せる。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無いか、`draw` が拒めば `End`
+/// - 後: `draw` が書いたウィンドウの面をホストへの出力に足した @test(sake::guests ddclip::the_default_host_matches_windows)
+/// - 変える: user, env
+/// - 失敗: 変えうる user — `draw` が書く途中で止まる
+/// - 順序: 書いてから描いた印を付け、最後にホストへ見せる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn<F>(&mut User, &mut Env, Hwnd, F) -> Result<(), End>)]
+pub(in crate::win) fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, draw: F) -> Result<(), End> {
+    user.draw(hwnd, draw).ok_or(state("面を写すウィンドウが無い"))??;
+    present(user, env, hwnd);
+    Ok(())
+}
+
 /// 面の画素 `pixels` のウィンドウの画面。大きさが無ければ `None`。
 ///
 /// # 契約

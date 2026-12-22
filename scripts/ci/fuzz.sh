@@ -1,6 +1,6 @@
 #!/bin/sh
 # fuzz の一つの対象を決まった時間だけ動かす: scripts/ci/fuzz.sh <対象> [秒]。
-# 対象は fuzz/Cargo.toml の [[bin]] (decode、pe、gate)。PE の対象には、試験のゲストの実行ファイル
+# 対象は fuzz/Cargo.toml の [[bin]] (decode、pe、gate、ne)。PE の対象には、試験のゲストの実行ファイル
 # と関数を呼ぶ実行ファイルを種として渡す。止まった入力は fuzz/artifacts/<対象>/ に残る。
 set -eu
 target=${1:?対象}

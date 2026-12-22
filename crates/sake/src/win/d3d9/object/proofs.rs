@@ -6,10 +6,11 @@ use crate::win::d3d9::vtables;
 
 /// 段の面か、中身の要らない種類の一つ。
 fn any_kind() -> Kind {
-    match kani::any::<u8>() % 5 {
+    match kani::any::<u8>() % 6 {
         0 => Kind::Factory,
         1 => Kind::VertexBuffer(VertexBuffer { device: kani::any(), length: kani::any(), usage: kani::any(), fvf: kani::any(), pool: kani::any(), base: Va::new(kani::any()) }),
         2 => Kind::Declaration { device: kani::any() },
+        4 => Kind::PixelShader { device: kani::any() },
         3 => Kind::Surface(Surface::Level { texture: kani::any(), level: kani::any() }),
         _ => Kind::StateBlock { device: kani::any() },
     }
@@ -24,6 +25,7 @@ fn d3d9_kind_interfaces() {
         Kind::Factory => &vtables::IDIRECT3D9,
         Kind::VertexBuffer(_) => &vtables::IDIRECT3DVERTEXBUFFER9,
         Kind::Declaration { .. } => &vtables::IDIRECT3DVERTEXDECLARATION9,
+        Kind::PixelShader { .. } => &vtables::IDIRECT3DPIXELSHADER9,
         Kind::Surface(_) => &vtables::IDIRECT3DSURFACE9,
         _ => &vtables::IDIRECT3DSTATEBLOCK9,
     };
