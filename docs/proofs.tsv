@@ -80,11 +80,20 @@ critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
+d2d_arcs	1	弧の記述の 7 語の全ての値
 d2d_channel_is_clamped	1	全ての値
 d2d_color_routes	1	全ての番号の組
+d2d_factory_arguments	1	種類と度合いの全ての値
+d2d_first_fault_stays	5	口への全ての三つの呼び出しの並び
+d2d_group_sources	4	塗り方と番号の全ての値、二つの図形の並び
+d2d_interfaces	31	測った 25 個の IID と 10 種類の物の全ての組
 d2d_invertible_diagonals	1	一方の対角が 1 の対角行列の、有限の全ての値
 d2d_leaning_fixes_its_center	7	原点の周りの全ての係数と、係数 0 の有限の全ての点
+d2d_objects_hold_their_parts	13	工場・図形・道のポインタの全ての値
+d2d_paths_open_once	3	線の数の全ての値と、開け閉めの前後の全ての呼び出し
 d2d_right_angles	6	0・90・180・270 度と一回り
+d2d_stroke_styles	8	記述の 7 語と並びの有無と個数の全ての値
+d2d_values_are_kept	49	図形の数と行列の語の全ての値
 d3d12_classes_make_their_kinds	17	任意の二つのクラス
 d3d12_debug_kinds_answer	17	任意の IID
 d3d12_descriptor_flags_take_one_data_flag	1	全ての 32 ビットの旗
@@ -407,6 +416,8 @@ gdiplus_covered_samples	1	標本の範囲の全 i32 と、長さ 2^31 までの�
 gdiplus_deep_products	5	0 から 8192 の全ての値と割合 (scaled)。
 gdiplus_drawn_pairs	1	5 画素の全ての色と位置、番地の全ての余り (drawn)。
 gdiplus_edge_crossings	1	両端の位置と行の全ての i8 (Edge::between・crossing)。
+gdiplus_font_cells	4	表の寸法の全ての値 (Cells::of)。
+gdiplus_font_sizes	1	全ての大きさの bit・形・単位の u32 (Font::of)。
 gdiplus_format_numbers	1	番号とその最大の全 u32 の組 (numbered)。
 gdiplus_format_stops	4	始めの幅と二つの位置の全てのビット列と、空の並び (Format::set_stops)。
 gdiplus_hatch_styles	1	GpHatchStyle と二つの色の全 u32 (Hatch::of)。
@@ -417,6 +428,8 @@ gdiplus_line_focus	1	頂の場所と高さの全てのビット列 (Focus::of)�
 gdiplus_line_modes	1	LinearGradientMode の全 u32 (mode_angle)。
 gdiplus_line_short_blends	3	空と一つの並びの全ての値と位置 (Blend::of_factors・of_colors)。
 gdiplus_line_wraps	1	塗り方の番号の全 u32 (wraps と Line::rewrap。他の欄は変わらない)。
+gdiplus_logfont_heights	1	全ての i32 の高さと、全ての高さを測った族か (em_of)。
+gdiplus_logfont_weights	1	全ての i32 の太さ (is_bold)。
 gdiplus_matrix_elements	7	行列の六つの要素の全てのビット列 (Matrix::of と elements が NaN でもビットのまま往復する)。
 gdiplus_matrix_handles_differ	1	行列・道・筆・線の端のポインタの、渡した数の全ての組 (next_handle)。番号が尽きるときを除く
 gdiplus_matrix_order	1	GpMatrixOrder の全 u32 (Order::of)。
@@ -745,6 +758,7 @@ user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式�
 user_control_prepares	1	任意の様式と、棒・Edit・押しボタン・文字と枠の Static
 user_cross_process_message	1	任意の番号
 user_cursor_shown_after	1	i32 の全ての数と真偽
+user_cursor_sight	1	i32 の全ての表示の数と、無いか任意のハンドルのカーソル
 user_derived_style	1	全ての様式とタブ・コンボボックスの様式
 user_desktop_longs	1	desktop_long の全ての番号と next_window_handle の全ての覚え
 user_destroyed_menu_ending	1	ending: システムメニュー・サブメニュー・ウィンドウのメニューの真偽の全ての組

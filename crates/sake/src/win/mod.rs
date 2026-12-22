@@ -274,7 +274,7 @@ pub struct Windows {
     ddraw: ddraw::Ddraw,
     /// 作った ID3DBlob。
     d3dcompiler: d3dcompiler::D3dcompiler,
-    /// Direct2D の状態 (無い)。
+    /// Direct2D のオブジェクト。
     d2d1: d2d1::D2d1,
     /// D3DX 9 の状態。
     d3dx9: d3dx9::D3dx9,
@@ -450,7 +450,7 @@ impl Windows {
             winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
             d3dcompiler: d3dcompiler::D3dcompiler::default(),
-            d2d1: d2d1::D2d1,
+            d2d1: d2d1::D2d1::default(),
             d3dx9: d3dx9::D3dx9::default(),
             d3d12: d3d12::D3d12::default(),
             dinput8: dinput8::Dinput8::default(),

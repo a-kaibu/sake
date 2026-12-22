@@ -307,6 +307,15 @@ impl<I, E, M> WideTranslator<I, E, M> {
 }
 
 impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
+    /// 置いているブロックを全て捨て、module を実行器へ返す。
+    ///
+    /// # 契約
+    /// - 後: つなぎを外し、置いているブロックを全て捨てて module を実行器へ返し、冷たい入口の数も忘れる @test(translated_programs_end_as_the_reference)
+    /// - 変える: self.shelf
+    pub fn forget(&mut self) {
+        self.shelf.forget();
+    }
+
     /// 番地 `start` から翻訳して置く。もうすぐ翻訳する冷たい入口も一緒に翻訳し、一つの module にまとめて読み込む。
     ///
     /// # 契約

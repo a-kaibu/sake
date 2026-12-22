@@ -98,7 +98,7 @@ impl Parked {
             msacm32: msacm32::Msacm32::default(),
             msvfw32: msvfw32::Msvfw32::default(),
             d3d12: d3d12::D3d12::default(),
-            d2d1: d2d1::D2d1,
+            d2d1: d2d1::D2d1::default(),
             d3d8: d3d8::D3d8::default(),
             d3d9: d3d9::D3d9::default(),
             d3dcompiler: d3dcompiler::D3dcompiler::default(),
