@@ -3275,3 +3275,23 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "d3dreflect"
+about = "D3DReflect の、実機のコンパイラの作ったシェーダーの反映の全ての答えの縦断シナリオのゲスト (`guest/d3dreflect.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dreflectbad"
+about = "D3DReflect の断り方と QueryInterface の答えのゲスト (`guest/d3dreflectbad.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dreflectkin"
+about = "反映の型どうしの比較と、無いものと NULL の引数の答えのゲスト (`guest/d3dreflectkin.c`)。"
+golden = true
+
+[[guest]]
+name = "d3dreflectedge"
+about = "組み立てた入れ物への D3DReflect の答えのゲスト (`guest/d3dreflectedge.c`)。"
+golden = true
