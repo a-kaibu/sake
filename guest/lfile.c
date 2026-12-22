@@ -8,6 +8,7 @@
  * - _lcreat: 属性 0〜0x80、在るファイルの切り詰め、読み取り専用・隠しの先、ディレクトリ、無いディレクトリ、許す共有。
  * - _lread・_hread: 終わりまで、終わりの先、長さ 0、書くだけのハンドル、閉じたハンドル、触れないバッファ。
  * - _lwrite・_hwrite: 書く、長さ 0 (今の位置で切る・伸ばす)、読むだけのハンドル、閉じたハンドル、触れないバッファ。
+ * - 触れないバッファの WriteFile・ReadFile (同じ要求なので同じエラーか) と、途中から触れないバッファ、標準出力。
  * - _llseek: 三つの起点、負の位置、知らない起点、閉じたハンドル。
  * - _lclose: 開いているハンドル、閉じたハンドル。
  *
@@ -95,7 +96,10 @@ static void second(const char *label, const char *name, DWORD access) {
 static void shares(const char *name) {
     second(" share.read=", name, GENERIC_READ);
     second(" share.write=", name, GENERIC_WRITE);
-    second(" share.delete=", name, 0x00010000u);
+    /* 消すには、開いているハンドルが削除の共有を許す必要がある。 */
+    SetLastError(MARK);
+    put_value(" delete", (DWORD)DeleteFileA(name));
+    put_value(" error", GetLastError());
 }
 
 static void open_mode(int mode) {
@@ -247,6 +251,32 @@ static void reads(void) {
     answer("llseek.closed", (DWORD)_llseek(file, 0, 0));
 }
 
+/* 触れないバッファと、最後の 2 バイトだけが触れるバッファの WriteFile。 */
+static void untouchable(const char *label, HANDLE file) {
+    char *page = VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    DWORD done = MARK;
+    DWORD result;
+    DWORD error;
+    SetLastError(MARK);
+    result = (DWORD)WriteFile(file, UNTOUCHABLE, 4, &done, NULL);
+    error = GetLastError();
+    put(label);
+    put_value(" result", result);
+    put_value(" error", error);
+    put_value(" done", done);
+    put("\r\n");
+    done = MARK;
+    SetLastError(MARK);
+    result = (DWORD)WriteFile(file, page + 4094, 4, &done, NULL);
+    error = GetLastError();
+    put(label);
+    put_value(".across result", result);
+    put_value(" error", error);
+    put_value(" done", done);
+    put("\r\n");
+    VirtualFree(page, 0, MEM_RELEASE);
+}
+
 static void writes(void) {
     HFILE file = _lcreat("w.tmp", 0);
     SetLastError(MARK);
@@ -279,6 +309,9 @@ static void writes(void) {
     answer("lwrite.untouchable", _lwrite(file, UNTOUCHABLE, 4));
     SetLastError(MARK);
     answer("hwrite.untouchable", (DWORD)_hwrite(file, UNTOUCHABLE, 4));
+    untouchable("writefile", (HANDLE)(DWORD)file);
+    untouchable("writefile.stdout", out);
+    content("untouchable.content", "w.tmp");
     _lclose(file);
     file = _lopen("w.tmp", 1);
     SetLastError(MARK);

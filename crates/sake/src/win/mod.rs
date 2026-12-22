@@ -48,6 +48,7 @@ mod modules;
 mod launch;
 mod procs;
 mod records;
+mod report;
 mod security;
 mod threads;
 pub mod user32;
@@ -271,8 +272,10 @@ pub enum Pending {
         direction: Direction,
         /// 対象がファイルなら、そのファイル。
         file: Option<FileKey>,
-        /// 転送したバイト数を書く場所。
-        count: Va,
+        /// 転送したバイト数。
+        done: u32,
+        /// 結果の伝え方。
+        report: report::Report,
         /// 終端したときに決まった、ゲストへ返すエラー。
         error: Option<WinError>,
         /// 終端したときに決まった、ゲストの中で起こす例外。

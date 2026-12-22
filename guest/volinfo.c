@@ -3,8 +3,8 @@
  * GetLogicalDrives・GetLogicalDriveStringsW・GetDiskFreeSpaceW・GetDiskFreeSpaceExW・GetWindowsDirectoryW・
  * GetSystemDirectoryW・GetSystemWow64DirectoryW・GetSystemWindowsDirectoryA/W)。
  *
- * ラベル・通し番号・ドライブの並び・空きの大きさは機械で変わるので、書くのは答えと最後のエラー、値の間の関係 (A と W が
- * 同じ、入れ物の大きさごとに書くもの) だけ。入れ物の大きさは、名前の長さ + 1 からの差で書く。
+ * 通し番号・ドライブの並び・空きの大きさは機械で変わるので、書くのは答えと最後のエラー、値の間の関係 (A と W が同じ、
+ * 入れ物の大きさごとに書くもの) だけ。ラベルは Windows を入れたときの既定の "Windows" の長さだけを書く。
  *
  * 各呼び出しの前に最後のエラーを 1234 にし、入れ物を 0x5555 で埋める。
  */
@@ -19,6 +19,7 @@ IMPORT UINT WINAPI GetDriveTypeW(const WCHAR *root);
 IMPORT DWORD WINAPI GetLogicalDrives(void);
 IMPORT DWORD WINAPI GetLogicalDriveStringsA(DWORD size, char *text);
 IMPORT DWORD WINAPI GetLogicalDriveStringsW(DWORD size, WCHAR *text);
+IMPORT BOOL WINAPI GetDiskFreeSpaceA(LPCSTR root, DWORD *sectors, DWORD *bytes, DWORD *free_clusters, DWORD *clusters);
 IMPORT BOOL WINAPI GetDiskFreeSpaceW(const WCHAR *root, DWORD *sectors, DWORD *bytes, DWORD *free_clusters, DWORD *clusters);
 IMPORT BOOL WINAPI GetDiskFreeSpaceExW(const WCHAR *root, unsigned long long *available, unsigned long long *total, unsigned long long *free_bytes);
 IMPORT UINT WINAPI GetWindowsDirectoryW(WCHAR *text, UINT size);
@@ -30,6 +31,7 @@ IMPORT UINT WINAPI GetSystemWindowsDirectoryW(WCHAR *text, UINT size);
 #define MARK 1234u
 #define ROOM 300u
 #define FILL 0x5555u
+#define UNSET 0x55555555u
 
 static WCHAR text_w[ROOM];
 static WCHAR system_w[ROOM];
@@ -222,6 +224,19 @@ static void put_name(const char *name) {
     put("]");
 }
 
+/* 失敗したときは出力先の値も書く (成功の値は機械で変わるので書かない)。 */
+static void free_line(const char *label, const char *name, DWORD result, DWORD error, const DWORD *four) {
+    DWORD i;
+    put(label);
+    put_name(name);
+    put_value(" result", result);
+    put_value(" error", error);
+    for (i = 0; i < 4; i++) {
+        put_value(" value", result ? four[i] != UNSET : four[i]);
+    }
+    put("\r\n");
+}
+
 static void names(void) {
     DWORD i;
     for (i = 0; i < sizeof NAMES / sizeof NAMES[0]; i++) {
@@ -270,14 +285,14 @@ static void names(void) {
         put_value(" error", error);
         put("\r\n");
         SetLastError(MARK);
+        result = (DWORD)GetDiskFreeSpaceA(name, &four[0], &four[1], &four[2], &four[3]);
+        error = GetLastError();
+        free_line("free_a", name, result, error, four);
+        four[0] = four[1] = four[2] = four[3] = UNSET;
+        SetLastError(MARK);
         result = (DWORD)GetDiskFreeSpaceW(widen(name), &four[0], &four[1], &four[2], &four[3]);
         error = GetLastError();
-        put("free_w");
-        put_name(name);
-        put_value(" result", result);
-        put_value(" error", error);
-        put_value(" set", (four[0] != 0x55555555u) + (four[1] != 0x55555555u) + (four[2] != 0x55555555u) + (four[3] != 0x55555555u));
-        put("\r\n");
+        free_line("free_w", name, result, error, four);
         SetLastError(MARK);
         result = (DWORD)GetDiskFreeSpaceExW(widen(name), &three[0], &three[1], &three[2]);
         error = GetLastError();
@@ -352,9 +367,8 @@ static void sizes(void) {
         put_value(" label_touched_minus_need", (wide ? touched_w(text_w) : touched_a(text_a)) - label_need);
         put("\r\n");
     }
-    for (i = 0; i < 6; i++) {
-        /* 0、要る大きさより一つ小さい、ちょうど。 */
-        DWORD size = i / 2 == 0 ? 0 : label_need - (2 - i / 2);
+    for (i = 0; i < 2 * (label_need + 1); i++) {
+        DWORD size = i / 2;
         BOOL wide = (i & 1u) != 0;
         BOOL done;
         DWORD error;
@@ -365,7 +379,7 @@ static void sizes(void) {
                     : GetVolumeInformationA("C:\\", text_a, size, &serial, &longest, &flags, system_a, ROOM);
         error = GetLastError();
         put(wide ? "label_size_w" : "label_size_a");
-        put(i / 2 == 0 ? " zero" : i / 2 == 1 ? " one_short" : " exact");
+        put_value(" size", size);
         put_value(" result", (DWORD)done);
         put_value(" error", error);
         put_value(" touched_minus_size", (wide ? touched_w(text_w) : touched_a(text_a)) - size);

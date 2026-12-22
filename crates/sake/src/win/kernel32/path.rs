@@ -39,9 +39,9 @@ const fn forbidden(unit: u16) -> bool {
 }
 
 /// 名前の中で意味を持つ ASCII の文字の UTF-16 の単位。
-const BACKSLASH: u16 = 0x5C;
+pub(super) const BACKSLASH: u16 = 0x5C;
 const SLASH: u16 = 0x2F;
-const COLON: u16 = 0x3A;
+pub(super) const COLON: u16 = 0x3A;
 const DOT: u16 = 0x2E;
 const SPACE: u16 = 0x20;
 const LESS: u16 = 0x3C;
@@ -58,7 +58,7 @@ const STAR: u16 = 0x2A;
 ///
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 #[flux_rs::sig(fn(u16) -> bool)]
-const fn separator(unit: u16) -> bool {
+pub(super) const fn separator(unit: u16) -> bool {
     unit == BACKSLASH || unit == SLASH
 }
 
@@ -92,7 +92,7 @@ fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], CodePage) -> Result<Vec<u16>, PathError>)]
-fn decode(name: &[u8], code_page: CodePage) -> Result<Vec<u16>, PathError> {
+pub(super) fn decode(name: &[u8], code_page: CodePage) -> Result<Vec<u16>, PathError> {
     match code_page {
         CodePage::Western => Ok(name.iter().map(|byte| western_unit(*byte)).collect()),
         CodePage::Japanese => {
@@ -359,15 +359,48 @@ pub fn full_name(name: &[u8], code_page: CodePage, current: &HostPath) -> Result
     Ok(FullName { bytes: encode_units(&text, code_page)?, part: (!trailing).then_some(before) })
 }
 
-/// 現在のディレクトリ `current` の名前 (`GetCurrentDirectoryA` の答え)。
+/// 単位 `units` と終わりの 0 の、ゲストへ書くバイト。
 ///
 /// # 契約
-/// - 拒む: `code_page` に無い文字は扱わない
-/// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだバイト (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows)
+/// - 後: 各単位の下位・上位のバイトの後に 0 が二つ @test(sake::guests volinfo::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
-#[flux_rs::spec(fn(&HostPath, CodePage) -> Result<Vec<u8>, PathError>)]
-pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, PathError> {
+/// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
+#[flux_rs::spec(fn(&[u16]) -> Vec<u8>)]
+pub(super) fn terminated(units: &[u16]) -> Vec<u8> {
+    units.iter().chain(&[0]).flat_map(|unit| unit.to_le_bytes()).collect()
+}
+
+/// 名前の始まりのドライブの文字 (`x:` の `x`)。
+///
+/// # 契約
+/// - 後: 英字と `:` で始まればその英字 (大文字と小文字はそのまま)、他は `None` @kani(drive_names) @kani(drive_root_forms)
+///
+/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
+#[flux_rs::spec(fn(&[u16]) -> Option<u8>)]
+pub(super) fn drive_letter(name: &[u16]) -> Option<u8> {
+    let (Some(first), Some(&COLON)) = (name.first(), name.get(1)) else { return None };
+    u8::try_from(*first).ok().filter(u8::is_ascii_alphabetic)
+}
+
+/// `\\?\` の後の名前 (付いていなければ `None`)。
+///
+/// # 契約
+/// - 後: 始まりの 4 単位が `\\?\` ならその後、他は `None` @test(sake::guests volinfo::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
+#[flux_rs::spec(fn(&[u16]) -> Option<&[u16]>)]
+pub(super) fn verbatim(name: &[u16]) -> Option<&[u16]> {
+    name.strip_prefix(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH])
+}
+
+/// 現在のディレクトリ `current` の名前の UTF-16 の単位。
+///
+/// # 契約
+/// - 後: 根は `C:\`、他は `C:\` に部分を `\` で繋いだ単位 (終わりに区切りを付けない、guest/curdir.golden) @test(sake::guests curdir::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 道筋はどの長さでも (繋ぐだけ)
+#[flux_rs::spec(fn(&HostPath) -> Vec<u16>)]
+pub(super) fn current_units(current: &HostPath) -> Vec<u16> {
     let mut text = ascii_units(b"C:\\");
     for (at, part) in current.parts().iter().enumerate() {
         if at > 0 {
@@ -375,7 +408,19 @@ pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, 
         }
         text.extend(part.to_units());
     }
-    encode_units(&text, code_page)
+    text
+}
+
+/// 現在のディレクトリ `current` の名前 (`GetCurrentDirectoryA` の答え)。
+///
+/// # 契約
+/// - 拒む: `code_page` に無い文字は扱わない
+/// - 後: [`current_units`] のバイト @test(sake::guests curdir::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 語はどの値でも (読み書きするか返すだけ)
+#[flux_rs::spec(fn(&HostPath, CodePage) -> Result<Vec<u8>, PathError>)]
+pub fn current_name(current: &HostPath, code_page: CodePage) -> Result<Vec<u8>, PathError> {
+    encode_units(&current_units(current), code_page)
 }
 
 /// FindFirstFileA の名前を分けた結果: 探すディレクトリと、最後の部分の型紙。

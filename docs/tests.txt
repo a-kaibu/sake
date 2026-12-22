@@ -766,6 +766,8 @@ sake::guests abort::any_working_host_matches_windows
 sake::guests abort::the_default_host_matches_windows
 sake::guests accel::any_working_host_matches_windows
 sake::guests accel::the_default_host_matches_windows
+sake::guests acls::any_working_host_matches_windows
+sake::guests acls::the_default_host_matches_windows
 sake::guests acp::any_working_host_matches_windows
 sake::guests acp::the_default_host_matches_windows
 sake::guests addr16::any_working_host_matches_windows
@@ -1671,6 +1673,8 @@ sake::guests shutblock::any_working_host_matches_windows
 sake::guests shutblock::the_default_host_matches_windows
 sake::guests sidcheck::any_working_host_matches_windows
 sake::guests sidcheck::the_default_host_matches_windows
+sake::guests sids::any_working_host_matches_windows
+sake::guests sids::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows
 sake::guests signal::the_default_host_matches_windows
 sake::guests sleepgrid::any_working_host_matches_windows

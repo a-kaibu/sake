@@ -1,5 +1,6 @@
 //! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
 
+use crate::win::report::Report;
 use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::callback::After;
@@ -273,7 +274,7 @@ impl Windows {
                 let reply = user32::msg::retrieve(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, out, filter)?;
                 self.reply(env, thread, frame, reply)
             }
-            Pending::Transfer { io, error, fault, settled, file: _, direction: _, count: _ } => {
+            Pending::Transfer { io, done, report, error, fault, settled, file: _, direction: _ } => {
                 if !settled || !matches!(outcome, WaitOutcome::Signaled { .. }) {
                     return Err(state("終端していない読み書きの待機が解けた"));
                 }
@@ -285,9 +286,9 @@ impl Windows {
                 match error {
                     Some(error) => {
                         self.set_last_error(env, thread, error)?;
-                        self.resume(env, thread, frame, 0)
+                        self.resume(env, thread, frame, report.failed())
                     }
-                    None => self.resume(env, thread, frame, 1),
+                    None => self.resume(env, thread, frame, report.finished(done)),
                 }
             }
             Pending::Whole { io, file: _, reader, answer } => {
@@ -312,7 +313,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 待つスレッドの無い要求、読み書きを待っていないスレッド、ホストの記憶域の失敗、32 ビットに収まらない転送量、または内容が短ければ `End`
-    /// - 後: 読みなら内容をバッファへ書き (書けなければ NOACCESS で 0)、転送量 (長さを変える要求は書かない) と最後のエラーと例外を待ちに書いて、終端したと覚える。長さを変える要求が済めば道筋の長さをその長さにする @test(short_transfers_are_continued_until_the_request_is_whole)
+    /// - 後: 読みなら内容をバッファへ書き (書けなければ NOACCESS で 0)、転送量 (番地へ書く形 [`Report::Counted`] だけゲストへも書く) と最後のエラーと例外を待ちに書いて、終端したと覚える。長さを変える要求が済めば道筋の長さをその長さにする @test(short_transfers_are_continued_until_the_request_is_whole)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — バッファへ書いた後で止まる @test(an_unmappable_host_failure_stops_the_run)
     /// - 順序: ゲストから見える出力を全て書いてから終端を覚える (公開はその後で実行統括が行う) @test(a_denied_read_fails_inside_the_guest)
@@ -341,7 +342,7 @@ impl Windows {
             entry.pending = Some((Pending::Whole { io: waited, file, reader, answer: Some(answer) }, frame));
             return Ok(());
         }
-        let Some((Pending::Transfer { io: waited, direction, file, count, error: _, fault: kept, settled: _ }, frame)) = pending else {
+        let Some((Pending::Transfer { io: waited, direction, file, done: _, report, error: _, fault: kept, settled: _ }, frame)) = pending else {
             return Err(state("読み書きを待っていないスレッドの要求が終端した"));
         };
         let (transferred, failure) = match outcome {
@@ -372,14 +373,14 @@ impl Windows {
         if error.is_some() {
             done = 0;
         }
-        let count_written = match direction {
-            Direction::Resize { .. } => Ok(()),
-            Direction::Read { .. } | Direction::Write => abi::write_u32(process, env, count, done).or_fault()?,
+        let count_written = match report {
+            Report::Flag | Report::Returned => Ok(()),
+            Report::Counted(count) => abi::write_u32(process, env, count, done).or_fault()?,
         };
         let fault = count_written.err().map(|memory_fault| access_violation(eip, memory_fault));
         // 待ちは写せる値なので、書き換えた全体を置き直す。
         let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-        entry.pending = Some((Pending::Transfer { io: waited, direction, file, count, error, fault: fault.or(kept), settled: true }, frame));
+        entry.pending = Some((Pending::Transfer { io: waited, direction, file, done, report, error, fault: fault.or(kept), settled: true }, frame));
         if let Some(key) = file {
             if let Direction::Resize { len } = direction
                 && error.is_none()
