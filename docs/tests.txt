@@ -434,6 +434,13 @@ sake-cpu::segmented contract::transaction_opcodes_are_invalid
 sake-cpu::segmented contract::user_code_cannot_touch_ports_or_the_interrupt_flag
 sake-cpu::segmented flat::flat_segments_behave_like_the_flat_interpreter
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
+sake-files::macos macos::a_directory_is_entered_through_its_descriptor
+sake-files::macos macos::a_failed_store_leaves_the_tables_whole
+sake-files::macos macos::a_refused_call_changes_nothing
+sake-files::macos macos::contents_are_kept_as_written
+sake-files::macos macos::every_case_answers_as_macos_did
+sake-files::macos macos::nothing_is_left_behind
+sake-files::macos macos::the_tables_agree_after_any_operations
 sake-guestbuild::kept an_object_is_made_again_only_when_a_file_it_takes_in_changes
 sake-harness::scratch a_missing_parent_is_an_error
 sake-harness::scratch concurrent_scratches_never_share_a_directory
