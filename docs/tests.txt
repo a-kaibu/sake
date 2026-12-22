@@ -1511,6 +1511,12 @@ sake::guests cxxasync::any_working_host_matches_windows
 sake::guests cxxasync::the_default_host_matches_windows
 sake::guests cxxescape::any_working_host_matches_windows
 sake::guests cxxescape::the_default_host_matches_windows
+sake::guests d2dbegin::any_working_host_matches_windows
+sake::guests d2dbegin::the_default_host_matches_windows
+sake::guests d2dbitmap::any_working_host_matches_windows
+sake::guests d2dbitmap::the_default_host_matches_windows
+sake::guests d2dbrush::any_working_host_matches_windows
+sake::guests d2dbrush::the_default_host_matches_windows
 sake::guests d2derriid::any_working_host_matches_windows
 sake::guests d2derriid::the_default_host_matches_windows
 sake::guests d2derrlevel::any_working_host_matches_windows
@@ -1522,6 +1528,12 @@ sake::guests d2dload::the_default_host_matches_windows
 sake::guests d2dmath::the_default_host_matches_windows
 sake::guests d2dnull::any_working_host_matches_windows
 sake::guests d2dnull::the_default_host_matches_windows
+sake::guests d2dorder::any_working_host_matches_windows
+sake::guests d2dorder::the_default_host_matches_windows
+sake::guests d2dpaint::any_working_host_matches_windows
+sake::guests d2dpaint::the_default_host_matches_windows
+sake::guests d2dtarget::any_working_host_matches_windows
+sake::guests d2dtarget::the_default_host_matches_windows
 sake::guests d3d11device::any_working_host_matches_windows
 sake::guests d3d11device::the_default_host_matches_windows
 sake::guests d3d11formats::any_working_host_matches_windows
