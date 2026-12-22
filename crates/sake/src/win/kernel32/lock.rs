@@ -52,7 +52,7 @@ pub(super) fn lockable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u
         Some(Object::ConsoleOutput(_)) => return Err(unsupported(api, Kernel32Case::LockConsole)),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Socket(_)) => return Err(unsupported(api, Kernel32Case::SocketHandle)),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => (false, Lockable::Refused(WinError::INVALID_HANDLE)),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => (false, Lockable::Refused(WinError::INVALID_HANDLE)),
     };
     if busy { Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite)) } else { Ok(target) }
 }

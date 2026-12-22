@@ -71,12 +71,14 @@ pub(super) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, handle: Handle, object: Obj
             let (dll, core, env) = ctx.parts();
             crate::win::kernel32::pipe::close(dll, core, env, end)?;
         }
+        Object::Port(port) => crate::win::kernel32::ports::close(ctx, port)?,
         Object::File(key) => {
             let (dll, core, env) = ctx.parts();
             let written = core.files.close(key, env.host);
             crate::win::kernel32::notify::written(core, env, written)?;
             // 閉じたハンドルの錠は外れる。
             crate::win::kernel32::lockex::freed(dll, core, env)?;
+            crate::win::kernel32::overlapped::closed(ctx, key)?;
         }
         Object::Event(object) => {
             // 最後のハンドルでも、合図はハンドルごとに保持した分を放すだけでよい。

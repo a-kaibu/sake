@@ -19,7 +19,8 @@ use crate::win::env::Env;
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::overlapped::{self, Area, Notice, Status};
+use crate::win::kernel32::notice::{self, Area, Notice};
+use crate::win::kernel32::overlapped::Status;
 use crate::win::kernel32::park::signal_of;
 use crate::win::{Core, Pending, Reply, state};
 
@@ -79,13 +80,13 @@ pub enum Outs {
     Read {
         /// 読み込む先。
         buffer: Va,
-        /// 転送量 (OVERLAPPED があれば無くてよい)。
-        count: Option<Va>,
+        /// 転送量 を書く所 (0 なら書かない)。
+        count: Va,
     },
     /// WriteFile: 転送量。
     Write {
-        /// 転送量 (OVERLAPPED があれば無くてよい)。
-        count: Option<Va>,
+        /// 転送量 を書く所 (0 なら書かない)。
+        count: Va,
     },
     /// FlushFileBuffers。
     Flush,
@@ -237,7 +238,7 @@ fn start(ctx: &mut Ctx<'_, '_, Kernel32>, end: PipeEnd, work: Work, outs: Outs, 
         return answer(ctx, done, outs, notice);
     }
     if let Some(notice) = notice {
-        overlapped::kept(ctx, notice)?;
+        notice::kept(ctx, notice)?;
     }
     let signal = signal_of(ctx, thread)?;
     match or_limit(ctx.env().kernel.wait(thread, &[signal], WaitMode::Any, Deadline::Never, Interruptible::No))? {
@@ -262,7 +263,7 @@ pub(in crate::win) fn woken(ctx: &mut Ctx<'_, '_, Kernel32>, outs: Outs, notice:
     let done = ctx.dll_mut().pipes.done.remove(&thread).ok_or(state("起こしたスレッドのパイプの答えが無い"))?;
     let reply = answer(ctx, done, outs, notice)?;
     if let Some(notice) = notice {
-        overlapped::left(ctx, notice)?;
+        notice::left(ctx, notice)?;
     }
     Ok(reply)
 }
@@ -278,7 +279,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, done: Done, outs: Outs, notice: Optio
     let (bytes, buffer, numbers) = match (done, outs) {
         (Done::Failed(error), Outs::Read { .. } | Outs::Write { .. } | Outs::Peek(_) | Outs::Flush) => {
             if let Some(notice) = notice
-                && let Err(reply) = overlapped::settled(ctx, notice, Status::PipeBroken, 0)?
+                && let Err(reply) = notice::settled(ctx, notice, Status::PipeBroken, 0)?
             {
                 return Ok(reply);
             }
@@ -287,11 +288,11 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, done: Done, outs: Outs, notice: Optio
         (Done::Flushed, Outs::Flush) => return Ok(Reply::Return(TRUE)),
         (Done::Read(bytes), Outs::Read { buffer, count }) => {
             let len = short(bytes.len())?;
-            (bytes, buffer, [(count.map_or(0, Va::get), len), (0, 0), (0, 0)])
+            (bytes, buffer, [(count.get(), len), (0, 0), (0, 0)])
         }
         (Done::Wrote(len), Outs::Write { count }) => {
             let len = short(len)?;
-            (Vec::new(), Va::new(0), [(count.map_or(0, Va::get), len), (0, 0), (0, 0)])
+            (Vec::new(), Va::new(0), [(count.get(), len), (0, 0), (0, 0)])
         }
         (Done::Peeked(bytes, held), Outs::Peek([buffer, count, available, left])) => {
             let len = short(bytes.len())?;
@@ -310,7 +311,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, done: Done, outs: Outs, notice: Optio
     }
     let [(_, len), ..] = numbers;
     if let Some(notice) = notice
-        && let Err(reply) = overlapped::settled(ctx, notice, Status::Success, len)?
+        && let Err(reply) = notice::settled(ctx, notice, Status::Success, len)?
     {
         return Ok(reply);
     }
@@ -394,7 +395,7 @@ fn peek_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count,
         Some(Object::Key(..) | Object::Desktop | Object::Station) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
         Some(Object::Socket(_)) => return Err(unsupported(API, Kernel32Case::SocketHandle)),
         Some(Object::File(_) | Object::Null) => return ctx.fail(WinError::INVALID_FUNCTION, FALSE),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => {
             return ctx.fail(WinError::INVALID_HANDLE, FALSE);
         }
     };
@@ -407,23 +408,23 @@ fn peek_named_pipe(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, buffer, len, count,
 /// パイプの端 `end` の ReadFile (`reading`) か WriteFile。転送量は呼び出し元が 0 に、`area` の Internal は STATUS_PENDING にしてある。
 ///
 /// # 契約
-/// - 拒む: [`start`] と [`overlapped::opened`] の拒むもの
+/// - 拒む: [`start`] と [`notice::placed`] の拒むもの
 /// - 後: 違う端は ERROR_ACCESS_DENIED、イベントでないハンドルは ERROR_INVALID_HANDLE、OVERLAPPED の扱えない位置は ERROR_INVALID_PARAMETER、読む端の無い書き込みは ERROR_NO_DATA、触れないバッファはその誤りで FALSE。他は [`start`] の返事 (位置は見ない) @test(sake::guests pipe::the_default_host_matches_windows) @test(sake::guests overlapedge::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — [`start`] に従う
 /// - 順序: 端 → 読む先のバッファ → イベント → 位置 → 読む端の有無 → 書く中身
 ///
 /// 篩型で絞らない: 番地と長さはゲストが決める
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, PipeEnd, bool, (Va, u32), Option<Va>, Option<Area>) -> Result<Reply, End>)]
-pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, end: PipeEnd, reading: bool, (buffer, len): (Va, u32), count: Option<Va>, area: Option<Area>) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, PipeEnd, bool, (Va, u32), Va, Option<Area>) -> Result<Reply, End>)]
+pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, end: PipeEnd, reading: bool, (buffer, len): (Va, u32), count: Va, area: Option<Area>) -> Result<Reply, End> {
     if reading != (end.side == Side::Read) {
         return ctx.fail(WinError::ACCESS_DENIED, FALSE);
     }
     if reading && let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
         return ctx.fail(WinError::of_buffer(fault), FALSE);
     }
-    let notice = match overlapped::placed(ctx, if reading { "ReadFile" } else { "WriteFile" }, area, reading)? {
-        Ok(placed) => placed.map(|(notice, _)| notice),
+    let notice = match notice::placed(ctx, area, reading)? {
+        Ok(notice) => notice,
         Err(error) => return ctx.fail(error, FALSE),
     };
     if reading {

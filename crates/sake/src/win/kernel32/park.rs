@@ -63,6 +63,15 @@ const fn woken_count(how: u32, leading_shared: usize, len: usize) -> Option<usiz
 }
 
 impl Parking {
+    /// 一度でも並んだスレッド `thread` の起こす合図。
+    ///
+    /// # 契約
+    /// - 拒む: 作っていなければ `None`
+    /// - 後: [`signal_of`] の作った合図 @test(sake::guests iocp::the_default_host_matches_windows)
+    pub(super) fn signal(&self, thread: ThreadId) -> Option<ObjectId> {
+        self.signals.get(&thread).copied()
+    }
+
     /// `address` の列の先頭から `how` の数だけ取り出す。
     ///
     /// # 契約

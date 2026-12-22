@@ -1,9 +1,9 @@
 //! スレッドが止まっている理由と、待ちが解けてから答えるのに要るもの。
 
-use kome::{IoId, ObjectId};
+use kome::IoId;
 
 use super::error::WinError;
-use super::kernel32::overlapped::Notice;
+use super::kernel32::notice::Notice;
 use super::{kernel32, user32};
 use crate::end::Exception;
 use crate::guest::Va;
@@ -24,49 +24,6 @@ pub enum Direction {
         /// 新しい長さ。
         len: u64,
     },
-}
-
-impl Pending {
-    /// 待つ間保持しているイベント (済めばシグナルにしてから放す OVERLAPPED のもの)。
-    ///
-    /// # 契約
-    /// - 拒む: 保持していなければ `None`
-    /// - 後: 済んでいない読み書き・錠・パイプの OVERLAPPED のイベント @test(sake::guests overlapedge::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> Option<ObjectId>)]
-    pub(super) fn held_event(self) -> Option<ObjectId> {
-        match self {
-            Pending::Transfer { overlapped, settled: false, .. } => overlapped?.notice.event,
-            Pending::FileLock { notice } => notice.event,
-            Pending::Pipe { notice, .. } => notice?.event,
-            Pending::Transfer { settled: true, .. }
-            | Pending::Wait
-            | Pending::Mutex { .. }
-            | Pending::Many
-            | Pending::Section { .. }
-            | Pending::Park { .. }
-            | Pending::Sleep
-            | Pending::Loader { .. }
-            | Pending::Wave
-            | Pending::Played
-            | Pending::Timer
-            | Pending::Reply
-            | Pending::StepReply
-            | Pending::Text(_)
-            | Pending::MsgWait
-            | Pending::Completion { .. }
-            | Pending::Message { .. }
-            | Pending::Whole { .. } => None,
-        }
-    }
-}
-
-/// 同期の読み書きに渡された OVERLAPPED。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Overlapped {
-    /// 結果を書く所とイベント (待つ間保持する)。
-    pub notice: Notice,
-    /// 要求を出す前のファイルの位置 (読み書きに失敗すれば戻す)。
-    pub origin: u64,
 }
 
 /// ローダの錠が空いてから続ける所。
@@ -116,6 +73,18 @@ pub enum Pending {
         /// 列が空になれば 0 にする語のビット。
         mark: u32,
     },
+    /// 完了ポートの知らせの待機。知らせを渡されるか、ポートが閉じるか、時間切れで解ける。
+    Port {
+        /// 待っているポート。
+        port: kernel32::ports::PortKey,
+        /// 受けたものを書く場所。
+        want: kernel32::ports::Want,
+    },
+    /// 位置を渡す読み書き (続きは [`kernel32::Kernel32::overlaps`])。
+    Overlapped {
+        /// kome の要求。
+        io: IoId,
+    },
     /// ローダの錠の待機。
     Loader {
         /// 錠が空いてから続ける所。
@@ -160,10 +129,8 @@ pub enum Pending {
         direction: Direction,
         /// 対象がファイルなら、そのファイル。
         file: Option<FileKey>,
-        /// 転送したバイト数を書く場所 (OVERLAPPED があれば無くてよい)。
-        count: Option<Va>,
-        /// 位置と結果の場所を決める OVERLAPPED。
-        overlapped: Option<Overlapped>,
+        /// 転送したバイト数を書く場所。
+        count: Va,
         /// 終端したときに決まった、ゲストへ返すエラー。
         error: Option<WinError>,
         /// 終端したときに決まった、ゲストの中で起こす例外。
@@ -182,6 +149,48 @@ pub enum Pending {
         /// 終端したときに決まった答え。
         answer: Option<Answered>,
     },
+}
+
+impl Pending {
+    /// 待つ間保持しているイベント (済めばシグナルにしてから放す OVERLAPPED のもの)。
+    ///
+    /// # 契約
+    /// - 拒む: 保持していなければ `None`
+    /// - 後: 済んでいない錠かパイプの OVERLAPPED のイベント @test(sake::guests overlapedge::the_default_host_matches_windows)
+    pub(in crate::win) fn held_event(self) -> Option<kome::ObjectId> {
+        match self {
+            Pending::FileLock { notice } => notice.event,
+            Pending::Pipe { notice, .. } => notice?.event,
+            Pending::Wait
+            | Pending::Sleep
+            | Pending::Mutex { .. }
+            | Pending::Many
+            | Pending::Section { .. }
+            | Pending::Park { .. }
+            | Pending::Port { .. }
+            | Pending::Overlapped { .. }
+            | Pending::Loader { .. }
+            | Pending::Wave
+            | Pending::Played
+            | Pending::Timer
+            | Pending::Reply
+            | Pending::StepReply
+            | Pending::Text(_)
+            | Pending::MsgWait
+            | Pending::Completion { .. }
+            | Pending::Message { .. }
+            | Pending::Transfer { .. }
+            | Pending::Whole { .. } => None,
+        }
+    }
+
+    /// 完了ポートの知らせを受けて動いているスレッドが、この待ちの間は動いている数から外れるか。
+    ///
+    /// # 契約
+    /// - 後: ポートの知らせの待ち (求めた時に外してある) と、記憶域の転送の待ち (中身が記憶にあるファイルの読み書きは Windows ではスレッドを止めない) は偽、他は真 @test(sake::guests iocp::the_default_host_matches_windows)
+    pub(in crate::win) const fn leaves_port(self) -> bool {
+        !matches!(self, Pending::Port { .. } | Pending::Overlapped { .. } | Pending::Transfer { .. } | Pending::Whole { .. })
+    }
 }
 
 /// ファイル全体を読み終えてから答える関数の種類 (問い合わせはそれぞれの DLL の表に要求の番号で覚える)。
