@@ -9,6 +9,7 @@
 
 use kome::Resource;
 
+use super::family::Family;
 use super::api::{BI_RGB, DIB_RGB_COLORS, HEADER_LEN, header_word};
 use super::surface::{Depth, Layout, Quad, Rgb, from_raw, to_raw};
 use super::{Bitmap, Brush, Device, Dib, Format, Gdi, Hgdi, Object, device};
@@ -141,11 +142,10 @@ impl Gdi {
     /// # 契約
     /// - 拒む: オブジェクトが尽きれば `None` で何も変えない
     /// - 後: 模様をハンドルで引けるブラシ @test(sake::guests bmpmake::the_default_host_matches_windows)
-    /// - 変える: self.next, self.objects, self.tiles
+    /// - 変える: self.handles, self.objects, self.tiles
     /// - 失敗: 何も変えない
     fn insert_tile(&mut self, tile: Tile) -> Option<Hgdi> {
-        let next = Hgdi(self.next);
-        let handle = self.insert(Object::Brush(Brush::Tile(next)))?;
+        let handle = self.insert(Object::Brush(Brush::Tile(self.handles.coming(Family::Brush)?)))?;
         self.tiles.insert(handle, tile);
         Some(handle)
     }

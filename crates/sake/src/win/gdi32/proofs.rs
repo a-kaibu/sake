@@ -258,7 +258,7 @@ fn gdi_color_entries() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_handle_families() {
-    use super::{FIRST_HANDLE, family::{Family, HANDLE_STEP}};
+    use super::{FIRST_HANDLE, family::{Family, HANDLE_STEP, Handles}};
     let any = || match kani::any::<u8>() % 6 {
         0 => Family::Dc,
         1 => Family::Bitmap,
@@ -272,6 +272,10 @@ fn gdi_handle_families() {
     let handle = |at: u16, family: Family| super::Hgdi(FIRST_HANDLE + u32::from(at) * HANDLE_STEP + family.bits());
     assert_eq!(Family::from_handle(handle(first, left)), Some(left));
     assert_eq!(handle(first, left) == handle(second, right), first == second && left == right);
+    assert_eq!(Handles::FIRST.coming(left), Some(handle(0, left)));
+    let after = Handles::FIRST.advanced().unwrap();
+    assert_eq!(after.coming(right), Some(handle(1, right)));
+    assert!(after.covers(handle(0, left)) && !after.covers(handle(1, right)));
     let word: u32 = kani::any();
     if let Some(family) = Family::from_handle(super::Hgdi(word)) {
         assert_eq!(word % HANDLE_STEP, family.bits());

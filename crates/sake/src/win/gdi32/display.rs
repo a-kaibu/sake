@@ -122,7 +122,7 @@ impl Gdi {
     /// # 契約
     /// - 拒む: オブジェクトが尽きれば `None`
     /// - 後: 画面へ描く新しい DC を作り、段階 `display` で覚えてハンドルを返す @test(sake::guests createdc::the_default_host_matches_windows)
-    /// - 変える: self.objects, self.next, self.displays
+    /// - 変える: self.objects, self.handles, self.displays
     /// - 失敗: 何も変えない @test(sake::guests createdc::the_default_host_matches_windows)
     pub fn create_display_dc(&mut self, display: Display) -> Option<Hgdi> {
         let handle = self.screen_dc()?;

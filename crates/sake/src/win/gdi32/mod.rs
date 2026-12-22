@@ -51,7 +51,7 @@ use crate::guest::Va;
 use crate::win::user32::Hwnd;
 use self::brushorigin::BrushOrigin;
 use self::text::font::Font;
-use self::family::{Family, HANDLE_STEP};
+use self::family::{Family, Handles};
 use self::pen::Pen;
 use self::surface::{Layout, Quad, Region};
 
@@ -381,7 +381,7 @@ pub enum Life {
 #[derive(Debug)]
 pub struct Gdi {
     objects: BTreeMap<Hgdi, Object>,
-    next: u32,
+    handles: Handles,
     /// スレッドごとの途中の書体の列挙 (EnumFontFamiliesExA、呼び戻しの中の列挙は後ろに積む)。
     pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::FontWalk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
@@ -417,7 +417,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default() }
+        Gdi { objects, handles: Handles::FIRST, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), batches: BTreeMap::new(), dimensions: BTreeMap::new(), profile_named: false, managed: BTreeSet::new(), tiles: BTreeMap::new(), font_list: crate::run::FontList::default() }
     }
 }
 
@@ -580,7 +580,7 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 原点 0、白のブラシ、描ける範囲 `system` の、ウィンドウのクライアントへ描く DC を登録してハンドルを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.next, self.objects
+    /// - 変える: self.handles, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn window_dc(&mut self, hwnd: Hwnd, system: Option<Region>) -> Option<Hgdi> {
         let dc = self.new_dc(Surface::Window(hwnd), system);
@@ -592,7 +592,7 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 原点 0、白のブラシの、画面の DC を登録してハンドルを返す @test(the_screen_scenario_translated_matches_windows)
-    /// - 変える: self.next, self.objects
+    /// - 変える: self.handles, self.objects
     /// - 失敗: 何も変えない @test(the_screen_scenario_translated_matches_windows)
     pub fn screen_dc(&mut self) -> Option<Hgdi> {
         let dc = self.new_dc(Surface::Screen, None);
@@ -681,18 +681,18 @@ impl Gdi {
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
     /// - 後: 次の番号に種類の番号を足したハンドルで登録し、そのハンドルを返す。前に返したハンドルは二度と返さない @test(the_gdi_scenario_matches_windows) @kani(gdi_handle_families)
-    /// - 変える: self.next, self.objects
+    /// - 変える: self.handles, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn insert(&mut self, object: Object) -> Option<Hgdi> {
-        let handle = Hgdi(self.next.checked_add(Family::of(&object).bits())?);
-        let next = self.next.checked_add(HANDLE_STEP)?;
+        let handle = self.handles.coming(Family::of(&object))?;
+        let next = self.handles.advanced()?;
         if let Object::Dc(dc) = &object && let Some(bitmap) = dc.state.bitmap() {
             if !self.available_bitmap(bitmap, handle) {
                 return None;
             }
             self.set_owner(bitmap, Some(handle));
         }
-        self.next = next;
+        self.handles = next;
         self.objects.insert(handle, object);
         Some(handle)
     }
