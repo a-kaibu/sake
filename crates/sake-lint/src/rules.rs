@@ -255,6 +255,7 @@ pub const RULES: &[Rule] = &[
     crate::no_pie::RULE,
     crate::trials::RULE,
     crate::trials_store::RULE,
+    crate::trial_installs::RULE,
     crate::nodeguests::RULE,
     crate::test_build::RULE,
     crate::lazy_flags::RULE,
