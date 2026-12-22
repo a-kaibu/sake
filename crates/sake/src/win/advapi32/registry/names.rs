@@ -1,7 +1,7 @@
 //! レジストリのキーの名前を `\\` で区切ってたどる (RegOpenKeyA・RegOpenKeyExA・RegCreateKeyExA・RegDeleteKeyA)。
 //! 開くときの区切りの読み方は Windows 実機 (808、guest/regslash.golden) で測った。
 
-use super::tree::{KeyId, Known, Registry, folded};
+use super::tree::{KeyId, Known, Registry, folded, units};
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::Advapi32Case;
@@ -64,7 +64,7 @@ pub(super) const fn segment(spelling: Spelling, empty: bool) -> Option<bool> {
 ///
 /// # 契約
 /// - 拒む: 無いキー、中身を測っていない (Windows の持つ [`Known::Partial`]・[`Known::Values`] の) キーの並べていない子なら `End`
-/// - 後: 大文字と小文字を区別せずに一致する子。無ければ `None`
+/// - 後: 大文字と小文字を区別せずに一致する子。無いと測った子を含め、無ければ `None` @test(sake::guests cpukey::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&Registry, &str, KeyId, &[u16]) -> Result<Option<KeyId>, End>)]
@@ -72,6 +72,7 @@ pub(super) fn child(registry: &Registry, api: &'static str, parent: KeyId, name:
     let node = registry.node(parent).ok_or(state("レジストリのキー"))?;
     match (node.children.get(&folded(name)), node.known) {
         (Some(id), _) => Ok(Some(*id)),
+        (None, Known::Partial) if node.missing.iter().any(|missing| folded(&units(missing)) == folded(name)) => Ok(None),
         (None, Known::All | Known::Names) => Ok(None),
         (None, Known::Values | Known::Partial) => Err(unsupported(api, Advapi32Case::UnmeasuredWindowsSubkey)),
     }

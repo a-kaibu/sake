@@ -92,6 +92,8 @@ pub(super) struct Node {
     pub(super) values: Vec<Value>,
     /// 値の全てを知らないキーの、無いと測った値の名前。
     pub(super) absent: &'static [&'static str],
+    /// 子の全てを知らないキーの、無いと測った子の名前。
+    pub(super) missing: &'static [&'static str],
 }
 
 /// 大文字と小文字を区別しない名前の比べ方 (大文字にした名前)。
@@ -159,6 +161,12 @@ impl Registry {
             let software = self.add_root(MACHINE_ROOT_64, "HKEY_LOCAL_MACHINE", Known::Partial);
             let microsoft = self.add(software, &units("Microsoft"), Known::Partial);
             windows::add(self, microsoft, &windows::VALUES_64);
+            if let Some(user) = self.node_mut(USER_ROOT) {
+                user.missing = &["HARDWARE"];
+            }
+            for machine in [MACHINE_ROOT, MACHINE_ROOT_64] {
+                super::processor::add(self, machine);
+            }
         }
         match root {
             Root::User => USER_ROOT,
@@ -174,7 +182,7 @@ impl Registry {
     /// - 後: Software のキーの番号
     /// - 変える: self.nodes, self.next
     fn add_root(&mut self, id: KeyId, name: &str, software: Known) -> KeyId {
-        self.nodes.insert(id, Node { name: units(name), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: &[] });
+        self.nodes.insert(id, Node { name: units(name), parent: None, known: Known::Partial, children: BTreeMap::new(), values: Vec::new(), absent: &[], missing: &[] });
         self.add(id, &units("Software"), software)
     }
 
@@ -223,7 +231,7 @@ impl Registry {
     pub(super) fn add(&mut self, parent: KeyId, name: &[u16], known: Known) -> KeyId {
         self.next = self.next.saturating_add(1);
         let id = KeyId(self.next);
-        self.nodes.insert(id, Node { name: name.to_owned(), parent: Some(parent), known, children: BTreeMap::new(), values: Vec::new(), absent: &[] });
+        self.nodes.insert(id, Node { name: name.to_owned(), parent: Some(parent), known, children: BTreeMap::new(), values: Vec::new(), absent: &[], missing: &[] });
         if let Some(node) = self.nodes.get_mut(&parent) {
             node.children.insert(folded(name), id);
         }

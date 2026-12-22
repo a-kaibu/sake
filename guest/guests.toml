@@ -4474,6 +4474,11 @@ about = "答える者のいない名前の getaddrinfo のゲスト (`guest/netn
 golden = true
 
 [[guest]]
+name = "cpukey"
+about = "レジストリの一つ目の CPU の説明を、CPUID の答えと比べるゲスト (`guest/cpukey.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
 name = "filegeneric"
 about = "FILE_GENERIC_READ と FILE_GENERIC_WRITE の両方で開くファイルのゲスト (`guest/filegeneric.c`、体験版 35b2 の Unity)。"
 golden = true

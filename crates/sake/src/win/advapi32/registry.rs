@@ -20,6 +20,7 @@
 
 mod answers;
 mod names;
+mod processor;
 #[cfg(kani)]
 mod proofs;
 mod rights;
