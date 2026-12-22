@@ -12,31 +12,11 @@ use std::fmt::Write as _;
 use proptest::prelude::*;
 use sake_macho::{END, Image, PAGE, Refusal, Region, Rights, load};
 
-const FILES: &str = include_str!("macos/loads.txt");
 const ANSWERS: &str = include_str!("macos/answers.txt");
-
-/// 十六進の並び。
-fn unhex(text: &str) -> Vec<u8> {
-    text.as_bytes().chunks(2).map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()).collect()
-}
 
 /// 名前と内容。
 fn files() -> Vec<(&'static str, Vec<u8>)> {
-    let mut all: Vec<(&str, Vec<u8>)> = Vec::new();
-    for line in FILES.lines() {
-        let words: Vec<&str> = line.split_whitespace().collect();
-        match words.as_slice() {
-            ["case", name] => all.push((name, Vec::new())),
-            ["file", size] => all.last_mut().unwrap().1 = vec![0; size.parse().unwrap()],
-            ["at", at, data] => {
-                let (at, data): (usize, _) = (at.parse().unwrap(), unhex(data));
-                all.last_mut().unwrap().1[at..][..data.len()].copy_from_slice(&data);
-            }
-            ["run" | "end"] | [] => {}
-            [first, ..] => assert!(first.starts_with('#'), "知らない行: {line}"),
-        }
-    }
-    all
+    sake_testkit::mac::files().unwrap().into_iter().map(|(name, file, _)| (name, file)).collect()
 }
 
 /// 終わり方: `exit` か `signal` と、その番号。

@@ -322,6 +322,7 @@ sake-bench tests::the_scenarios_of_shard_4_exit
 sake-bench tests::the_scenarios_of_shard_5_exit
 sake-census tests::every_kind_has_a_distinct_name
 sake-census tests::the_path_skips_exits_and_follows_branches_out
+sake-cli::cli a_mac_command_runs_with_its_arguments
 sake-cli::cli bad_arguments_exit_with_usage
 sake-cli::cli machine_fonts_are_part_of_the_recorded_program
 sake-cli::cli replay_takes_its_settings_from_the_record
@@ -545,8 +546,6 @@ sake-lint tests::the_contracts_rule_detects_its_breakages_in_group_7
 sake-lint tests::the_repository_is_clean
 sake-lint::weekly_report a_complete_clean_week_reports_nothing
 sake-lint::weekly_report missing_empty_or_failed_results_are_reported
-sake-linux areas::tests::gaps_match_an_exhaustive_search
-sake-linux areas::tests::the_table_follows_a_page_map
 sake-linux calls::tests::errors_come_back_as_negative_numbers
 sake-linux calls::tests::wide_identities_overflow_in_the_old_calls
 sake-linux elf::tests::a_segment_shows_whole_file_pages
@@ -573,6 +572,17 @@ sake-linux::run reading_consumes_the_input_in_order
 sake-linux::run the_step_limit_stops_an_endless_program
 sake-linux::run unknown_calls_stop_with_their_number
 sake-linux::run uses_without_an_answer_stop_with_their_name
+sake-mac::macos macos::a_failed_start_changes_nothing_for_the_next
+sake-mac::macos macos::a_stack_too_long_is_refused
+sake-mac::macos macos::a_transfer_takes_only_what_is_there
+sake-mac::macos macos::answers_reach_the_right_registers_and_outlets
+sake-mac::macos macos::every_call_answers_as_macos_did
+sake-mac::macos macos::every_file_ends_as_on_macos
+sake-mac::macos macos::the_registers_come_from_the_file
+sake-mac::macos macos::the_stack_reads_back_as_given
+sake-mac::macos macos::the_time_stamp_is_the_time_of_the_host
+sake-mac::macos macos::traps_end_with_the_signal_xnu_chooses
+sake-mac::macos macos::unknown_calls_stop_with_their_number
 sake-macho::macos macos::every_file_starts_as_on_macos
 sake-macho::macos macos::every_image_is_whole_pages_of_its_own
 sake-macho::macos macos::recorded_segments_read_the_same_as_object
@@ -636,6 +646,15 @@ sake-node::node node::the_node_host_matches_windows_with_v8_compiled_blocks
 sake-node::node node::the_setend_scenario_on_node_matches_windows
 sake-node::node node::the_window_scenario_on_node_matches_windows
 sake-node::node node::two_copies_of_the_node_host_never_make_the_same_fresh_bytes
+sake-process areas::tests::gaps_match_an_exhaustive_search
+sake-process areas::tests::the_table_follows_a_page_map
+sake-process::space space::a_broken_run_stops_the_process
+sake-process::space space::a_run_goes_on_until_the_host_or_the_limit_stops_it
+sake-process::space space::a_space_follows_a_page_map
+sake-process::space space::a_space_out_of_resources_still_ends_clean
+sake-process::space space::a_thread_waits_until_it_is_resumed
+sake-process::space space::an_empty_range_is_refused
+sake-process::space space::pages_round_as_the_quotient_does
 sake-prof fetch::tests::names_become_utf8_from_cp932
 sake-prof tests::any_profile_keeps_its_total_in_the_table
 sake-prof tests::diff_shows_what_moved_between_two_profiles
@@ -1847,6 +1866,7 @@ sake::guests globalmem::the_default_host_matches_windows
 sake::guests glyphadvance::the_default_host_matches_windows
 sake::guests glyphbits::the_default_host_matches_windows
 sake::guests glyphbold_matches_japanese_windows
+sake::guests glyphchar_matches_japanese_windows
 sake::guests glyphdense::the_default_host_matches_windows
 sake::guests glyphdense_matches_japanese_windows
 sake::guests glyphforms::the_default_host_matches_windows
@@ -2436,6 +2456,10 @@ sake::guests thickframe::any_working_host_matches_windows
 sake::guests thickframe::the_default_host_matches_windows
 sake::guests threadexit::any_working_host_matches_windows
 sake::guests threadexit::the_default_host_matches_windows
+sake::guests threadflags::any_working_host_matches_windows
+sake::guests threadflags::the_default_host_matches_windows
+sake::guests threadstack::any_working_host_matches_windows
+sake::guests threadstack::the_default_host_matches_windows
 sake::guests tickcount64_native::any_working_host_matches_windows
 sake::guests tickcount64_native::the_default_host_matches_windows
 sake::guests tickcount::any_working_host_matches_windows
@@ -2865,6 +2889,7 @@ sake::vmfail vmfail::a_refused_allocation_reaches_the_guest
 sake::vmfail vmfail::the_default_host_matches_windows
 sake::watches watches::watches_follow_the_measured_requests
 sake::watches watches::watches_of_an_ended_process_are_forgotten
+sake::wide_memory wide_memory::wide_accesses_are_whole_or_change_nothing
 sake::window window::any_speed_gives_the_windows_output
 sake::window window::the_default_host_matches_windows
 sake::window window::the_same_inputs_give_the_same_run

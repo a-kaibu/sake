@@ -8959,9 +8959,9 @@ verified = ["dxfont.golden: arial14, arial15b, gothic"]
 [[api]]
 module = "gdi32"
 name = "GetGlyphOutlineA"
-contract = "GGO_BITMAP では、黒い箱 (上がりと下がりの範囲の行) の寸法と原点 (x0, 範囲の最後の行+1) と進みを GLYPHMETRICS に、上から下で DWORD に揃えた行のビットマップをバッファに書き、必要なバイト数を返す。最後のエラーは変えない。 機械のフォント (msgothic.ttc の面) では、文字をコードページで Unicode にした GetGlyphOutlineW の答えと同じ。"
+contract = "GGO_BITMAP では、黒い箱 (上がりと下がりの範囲の行) の寸法と原点 (x0, 範囲の最後の行+1) と進みを GLYPHMETRICS に、上から下で DWORD に揃えた行のビットマップをバッファに書き、必要なバイト数を返す。最後のエラーは変えない。 機械のフォント (msgothic.ttc の面) では、文字をフォントの文字集合のコードページで Unicode にした GetGlyphOutlineW の答えと同じ。文字の上の 16 ビットは見ない。SHIFTJIS_CHARSET では、上のバイトが 932 の先のバイトなら 2 バイトの字 (932 に無い組は U+30FB、後のバイトが 0 なら 0 と ERROR_INVALID_PARAMETER)、他は下のバイトだけの字。ANSI_CHARSET では下のバイトを 1252 で読む。面に無い制御文字は面の既定の文字 (U+FF65 のグリフ)。"
 unsupported = ["Gdi32Case::OtherGlyphFormat", "Gdi32Case::NotDc", "Gdi32Case::OtherGlyphMatrix", "Gdi32Case::BlankGlyphBuffer", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::LinkedFontGlyph", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::TooWide", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::UnwritableGlyphMetrics", "Gdi32Case::UnwritableBitmap"]
-verified = ["glyphbold.ja-golden: glyph", "gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, a16.bits, a16b.need, a16b.bits"]
+verified = ["glyphbold.ja-golden: glyph", "glyphchar.ja-golden: MS, char, 0x00000000, 0x00000008, 0x00000010, 0x00000018, 0x00000020, 0x00000028, 0x00000080, 0x000000a0", "gdifont.golden: a16.need, a16.bx, a16.by, a16.ox, a16.oy, a16.inc, a16.bits, a16b.need, a16b.bits"]
 
 [[api]]
 module = "gdi32"
@@ -11387,9 +11387,9 @@ verified = ["semaphore.golden: create, create.error, create.zero_max, create.ove
 [[api]]
 module = "kernel32"
 name = "CreateThread"
-contract = "start(parameter) から実行するスレッドを作り、ハンドルを返す。CREATE_SUSPENDED (4) なら止めて作り、ResumeThread まで動かさない (待機は時間切れ、終了コードは STILL_ACTIVE)。最後のエラーは変えない。セキュリティ属性は記述子が NULL のものだけを受ける。スタックの大きさ 0 は実行ファイルの既定。ID の出力先があれば、作った後に書く (書けなければスレッドは動いたまま、呼び出し元でアクセス違反の例外)。資源の不足は NULL と ERROR_NOT_ENOUGH_MEMORY。開始関数から戻ると、戻り値を終了コードにして終わる。実行ファイルに TLS があれば、新しいスレッドの TLS の変数は初めの内容から始まる。開始関数の前に、読み込んだ DLL の初期化の関数を初期化の順に、続けて実行ファイルの TLS の関数を DLL_THREAD_ATTACH (2) で呼び、戻った後に DLL を逆の順に、続けて TLS の関数を DLL_THREAD_DETACH (3) で呼ぶ。"
-unsupported = ["Kernel32Case::SecurityDescriptorGiven", "Kernel32Case::UnreadableSecurityAttributes", "Kernel32Case::OtherCreationFlags"]
-verified = ["suspended.golden: create.ok, create.id, create.error, before.counter, before.code, before.wait", "headless.golden: thread.ok, wait.thread, thread.code", "tls.golden: worker.counter, worker.seen_reason, worker.detach.reason, worker.detach.counter, thread.code", "waitmany.golden: secure, secure.id", "dll.golden: log.0x00000003.worker, log.0x00000006.worker, log.0x00000009.worker, thread.code"]
+contract = "start(parameter) から実行するスレッドを作り、ハンドルを返す。CREATE_SUSPENDED (4) なら止めて作り、ResumeThread まで動かさない (待機は時間切れ、終了コードは STILL_ACTIVE)。4 と STACK_SIZE_PARAM_IS_A_RESERVATION (0x10000) の他のフラグのビットは見ない。最後のエラーは変えない。セキュリティ属性は記述子が NULL のものだけを受ける。スタックの大きさの引数は、0x10000 があれば予約、無ければ初めに確定する大きさで、もう一方と 0 のときは実行ファイルのヘッダの値。確定が予約に届けば確定を 1 MiB の倍数へ、届かなければ予約を 64 KiB の倍数へ切り上げた大きさを予約する。それが 0x7FFE0000 を超えれば NULL と ERROR_INVALID_ADDRESS、0x7FFF0000 も超えれば ERROR_INVALID_PARAMETER。ID の出力先があれば、作った後に書く (書けなければスレッドは動いたまま、呼び出し元でアクセス違反の例外)。資源の不足は NULL と ERROR_NOT_ENOUGH_MEMORY。開始関数から戻ると、戻り値を終了コードにして終わる。実行ファイルに TLS があれば、新しいスレッドの TLS の変数は初めの内容から始まる。開始関数の前に、読み込んだ DLL の初期化の関数を初期化の順に、続けて実行ファイルの TLS の関数を DLL_THREAD_ATTACH (2) で呼び、戻った後に DLL を逆の順に、続けて TLS の関数を DLL_THREAD_DETACH (3) で呼ぶ。"
+unsupported = ["Kernel32Case::SecurityDescriptorGiven", "Kernel32Case::UnreadableSecurityAttributes"]
+verified = ["suspended.golden: create.ok, create.id, create.error, before.counter, before.code, before.wait", "threadflags.golden: flags, stack", "threadstack.golden: first, stack", "headless.golden: thread.ok, wait.thread, thread.code", "tls.golden: worker.counter, worker.seen_reason, worker.detach.reason, worker.detach.counter, thread.code", "waitmany.golden: secure, secure.id", "dll.golden: log.0x00000003.worker, log.0x00000006.worker, log.0x00000009.worker, thread.code"]
 
 [[api]]
 module = "kernel32"
