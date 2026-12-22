@@ -177,7 +177,7 @@ pub const RULES: &[Rule] = &[
             node::serial_counts,
             node::remeasured_gate_check,
             node::every_ab_slowed,
-            node::unsaved_built,
+            node::unsaved_built, node::skipped_built, node::built_differently,
         ],
     },
     Rule {
