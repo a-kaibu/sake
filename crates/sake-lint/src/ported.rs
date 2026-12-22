@@ -14,7 +14,7 @@ struct Ported {
 }
 
 /// 移した表の全て。
-const PORTED: [Ported; 14] = [
+const PORTED: [Ported; 17] = [
     Ported { table: "crates/sake/src/win/crypt32/decode.rs", dll: "Crypt32", guests: &["cryptdec", "cryptgrid"] },
     Ported { table: "crates/sake/src/win/crypt32/encode.rs", dll: "Crypt32", guests: &["cryptenc"] },
     Ported { table: "crates/sake/src/win/dnsapi/names.rs", dll: "Dnsapi", guests: &["dnsname", "dnsmore"] },
@@ -22,11 +22,14 @@ const PORTED: [Ported; 14] = [
     Ported { table: "crates/sake/src/win/msdmo/mediatype.rs", dll: "Msdmo", guests: &["mediatype"] },
     Ported { table: "crates/sake/src/win/ole32/guidtext.rs", dll: "Ole32", guests: &["guidtext"] },
     Ported { table: "crates/sake/src/win/ole32/malloc.rs", dll: "Ole32", guests: &["guidtext", "shmalloc"] },
+    Ported { table: "crates/sake/src/win/oleaut32/bstr.rs", dll: "Oleaut32", guests: &["bstr", "bstrmore"] },
     Ported { table: "crates/sake/src/win/oleaut32/errinfo.rs", dll: "Oleaut32", guests: &["errinfo", "errgive"] },
     Ported { table: "crates/sake/src/win/oleaut32/safearray/access.rs", dll: "Oleaut32", guests: &["samake", "sause"] },
+    Ported { table: "crates/sake/src/win/oleaut32/safearray/copy.rs", dll: "Oleaut32", guests: &["saown"] },
     Ported { table: "crates/sake/src/win/oleaut32/safearray/make.rs", dll: "Oleaut32", guests: &["samake", "sause"] },
     Ported { table: "crates/sake/src/win/oleaut32/safearray/redim.rs", dll: "Oleaut32", guests: &["samake", "sause"] },
     Ported { table: "crates/sake/src/win/oleaut32/safearray/release.rs", dll: "Oleaut32", guests: &["samake", "sause"] },
+    Ported { table: "crates/sake/src/win/oleaut32/variant.rs", dll: "Oleaut32", guests: &["varhold"] },
     Ported { table: "crates/sake/src/win/rpcrt4/uuid.rs", dll: "Rpcrt4", guests: &["uuid"] },
     Ported { table: "crates/sake/src/win/ws2_32/address.rs", dll: "Ws2_32", guests: &["netaddr"] },
 ];

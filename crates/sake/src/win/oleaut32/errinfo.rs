@@ -18,11 +18,13 @@ use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::{Env, Reply};
 use crate::win::api::{Api, api};
-use crate::win::callback::{Arg, Callback, Then};
+use crate::win::callback::{Arg, Then};
 use crate::win::cases::Oleaut32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::oleaut32::Oleaut32;
+
+use super::object::{Method, call};
 
 #[cfg(kani)]
 mod proofs;
@@ -41,34 +43,6 @@ const S_FALSE: u32 = 1;
 const E_INVALIDARG: u32 = 0x8007_0057;
 /// IID_IErrorInfo {1CF2B120-547D-101B-8E65-08002B2BD119}。
 const IID_ERROR_INFO: [u8; 16] = [0x20, 0xB1, 0xF2, 0x1C, 0x7D, 0x54, 0x1B, 0x10, 0x8E, 0x65, 0x08, 0x00, 0x2B, 0x2B, 0xD1, 0x19];
-
-/// IUnknown の関数。値は表の中の位置。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Method {
-    /// QueryInterface。
-    Query,
-    /// AddRef。
-    Keep,
-    /// Release。
-    Release,
-}
-
-impl Method {
-    /// 関数の表の中のバイトの位置。
-    ///
-    /// # 契約
-    /// - 後: 0・4・8 @test(sake::guests errinfo::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(Self) -> u32)]
-    const fn offset(self) -> u32 {
-        match self {
-            Method::Query => 0,
-            Method::Keep => 4,
-            Method::Release => 8,
-        }
-    }
-}
 
 /// 一つのスレッドの情報。情報に触れたスレッドだけが持つ。
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -168,43 +142,6 @@ pub enum Step {
         /// GetErrorInfo の出力先。
         out: u32,
     },
-}
-
-/// オブジェクト `object` の関数の番地。
-///
-/// # 契約
-/// - 拒む: 読めなければ access violation の答え、kome の失敗なら `End`
-/// - 後: 関数の表の `method` の語 @test(sake::guests errinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, Method) -> Result<Result<u32, Reply>, End>)]
-fn target(ctx: &mut Ctx<'_, '_, Oleaut32>, object: u32, method: Method) -> Result<Result<u32, Reply>, End> {
-    match ctx.read_or_raise::<u32>(Va::new(object))? {
-        Ok(table) => ctx.read_or_raise::<u32>(Va::new(table.wrapping_add(method.offset()))),
-        Err(raised) => Ok(Err(raised)),
-    }
-}
-
-/// オブジェクト `object` の関数を `rest` の引数で呼ぶ。
-///
-/// # 契約
-/// - 拒む: [`target`] の拒むもの
-/// - 後: 呼び、戻ったら `then` へ進む答え @test(sake::guests errinfo::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストの関数を呼ぶだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, Method, Vec<Arg>, Then) -> Result<Reply, End>)]
-fn call(ctx: &mut Ctx<'_, '_, Oleaut32>, object: u32, method: Method, rest: Vec<Arg>, then: Then) -> Result<Reply, End> {
-    let target = match target(ctx, object, method)? {
-        Ok(target) => target,
-        Err(raised) => return Ok(raised),
-    };
-    let mut args = vec![Arg::Value(object)];
-    args.extend(rest);
-    Ok(Reply::Call(Callback { target, args, then }))
 }
 
 /// 手放した情報 `object` を Release し、`answer` を返す答え (最後の CoUninitialize)。

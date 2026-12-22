@@ -11,28 +11,40 @@ use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::oleaut32::Oleaut32;
+use crate::win::oleaut32::work::{Op, Work, start};
 
+use super::elements::{Elements, Job};
 use super::layout::{self, Bound, CREATE_VECTOR, FIXED_SIZE, Redim, size};
-use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, E_OUTOFMEMORY, S_OK, Stop, block, bounds_at, bytes_at, failed, free, put, settled};
+use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, E_OUTOFMEMORY, Stop, block, bounds_at, bytes_at, failed, free, put};
 
 /// 作り直す関数。
 pub static APIS: [Api; 1] = [
     api!(Oleaut32, "SafeArrayRedim", safe_array_redim),
 ];
 
-const API: &str = "SafeArrayRedim";
+/// 決まった作り直し。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::win::oleaut32) struct Change {
+    array: Array,
+    /// 新しい最後の次元の範囲。
+    bound: Bound,
+    /// 今のデータの大きさ。
+    old: u32,
+    /// 新しいデータの大きさ。
+    new: u32,
+}
 
-/// 番地 `array` の配列の最後の次元を、番地 `bound` の範囲にする。
+/// 番地 `array` の配列の最後の次元を、番地 `bound` の範囲にする手順を積む。
 ///
 /// # 契約
-/// - 拒む: NULL と、要素の在るはずのデータの無い配列は E_INVALIDARG、作り直せない配列は DISP_E_ARRAYISLOCKED、大きすぎれば E_OUTOFMEMORY の答え。落ちる要素が放すものを持てば `Unsupported`、kome の失敗なら `End`
-/// - 後: S_OK で最後のエラーは 0。規則はこのファイルの先頭 @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記述を書く途中で止まる
+/// - 拒む: NULL と、要素の在るはずのデータの無い配列は E_INVALIDARG、作り直せない配列は DISP_E_ARRAYISLOCKED、大きすぎれば E_OUTOFMEMORY の答え。レコードの配列は `Unsupported`、kome の失敗なら `End`
+/// - 後: 落ちる要素の持つものを番地の順に放してから [`resize`]。最後のエラーは 0 @test(sake::guests sause::the_default_host_matches_windows) @test(sake::guests saown::the_default_host_matches_windows)
+/// - 変える: ctx, work
+/// - 失敗: 変えうる ctx, work — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32, u32) -> Result<u32, Stop>)]
-fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, bound: u32) -> Result<u32, Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, u32) -> Result<(), Stop>)]
+fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, array: u32, bound: u32) -> Result<(), Stop> {
     if bound == 0 {
         return Err(failed(E_INVALIDARG));
     }
@@ -41,37 +53,52 @@ fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, bound: u32) -> Result<u32
         return Err(failed(DISP_E_ARRAYISLOCKED));
     }
     let wanted = bounds_at(ctx, Va::new(bound), 1)?;
+    let &[bound] = wanted.as_slice() else { return Err(failed(E_INVALIDARG)) };
     let bounds = bounds_at(ctx, array.bounds(), array.dims)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     let after: Vec<Bound> = wanted.iter().chain(bounds.iter().skip(1)).copied().collect();
     let (Some(old), Some(new)) = (size(array.element, &bounds), size(array.element, &after)) else {
         return Err(failed(E_OUTOFMEMORY));
     };
+    work.next(&[Op::Resize(Change { array, bound, old, new })]);
+    if array.data != 0 && let Some(owned) = array.owned(work.api())? {
+        work.next(&[Op::Elements(Elements::new(owned, array, new, old, Job::Drop))]);
+    }
+    Ok(())
+}
+
+/// 落ちる要素を放し終えた配列を作り直す。
+///
+/// # 契約
+/// - 拒む: 要素の在るはずのデータの無い配列は E_INVALIDARG、取れなければ E_OUTOFMEMORY の答え。kome の失敗なら `End`
+/// - 後: 規則はこのファイルの先頭 @test(sake::guests sause::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記述を書く途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Change) -> Result<(), Stop>)]
+pub(in crate::win::oleaut32) fn resize(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, change: Change) -> Result<(), Stop> {
+    let Change { array, bound, old, new } = change;
     match layout::redim(array.has(CREATE_VECTOR), array.data != 0, old, new) {
         Redim::Missing => return Err(failed(E_INVALIDARG)),
-        Redim::Keep => array.check_empty(ctx, API, new, old)?,
-        Redim::Move => moved(ctx, array, old, new)?,
+        Redim::Keep => {}
+        Redim::Move => moved(ctx, api, array, old, new)?,
     }
-    let bytes: Vec<u8> = wanted.iter().flat_map(|bound| bound.to_bytes()).collect();
-    put(ctx, array.bounds(), &bytes)?;
-    Ok(S_OK)
+    put(ctx, array.bounds(), &bound.to_bytes())
 }
 
 /// 配列 `array` の `old` バイトのデータを、`new` バイトの新しいブロックへ移す。
 ///
 /// # 契約
-/// - 拒む: 取れなければ E_OUTOFMEMORY の答えで、最後のエラーは、記述と同じブロックのデータなら ERROR_NOT_ENOUGH_MEMORY、他は 0。落ちる要素が放すものを持てば `Unsupported`、kome の失敗なら `End`
+/// - 拒む: 取れなければ E_OUTOFMEMORY の答えで、最後のエラーは、記述と同じブロックのデータなら ERROR_NOT_ENOUGH_MEMORY、他は 0。kome の失敗なら `End`
 /// - 後: 初めの `new` バイトまでを写し、増えた所は 0。元のブロックは放した @test(sake::guests sause::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 新しいブロックへ写す途中で止まる
 ///
 /// 篩型で絞らない: 大きさはどの値でも (ヒープが断る)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Array, u32, u32) -> Result<(), Stop>)]
-fn moved(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array, old: u32, new: u32) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Array, u32, u32) -> Result<(), Stop>)]
+fn moved(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: Array, old: u32, new: u32) -> Result<(), Stop> {
     let vector = array.has(CREATE_VECTOR);
-    if array.data != 0 {
-        array.check_empty(ctx, API, new, old)?;
-    }
     let Some(data) = block(ctx, new)? else {
         if !vector {
             ctx.set_last_error(WinError::SUCCESS)?;
@@ -84,7 +111,7 @@ fn moved(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array, old: u32, new: u32) -> R
         if vector {
             array.set_features(ctx, array.features & !CREATE_VECTOR)?;
         } else {
-            free(ctx, API, array.data)?;
+            free(ctx, api, array.data)?;
         }
     }
     array.set_data(ctx, data)
@@ -101,5 +128,7 @@ fn moved(ctx: &mut Ctx<'_, '_, Oleaut32>, array: Array, old: u32, new: u32) -> R
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
 fn safe_array_redim(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, bound): (u32, u32)) -> Result<Reply, End> {
-    settled(change(ctx, array, bound))
+    let mut work = Work::new("SafeArrayRedim");
+    let first = change(ctx, &mut work, array, bound);
+    start(ctx, work, first)
 }

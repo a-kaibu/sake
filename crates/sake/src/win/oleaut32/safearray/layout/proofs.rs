@@ -1,6 +1,6 @@
 //! SAFEARRAY の型・大きさ・添字の性質。Windows 実機との照合は guest/samake.c と guest/sause.c の縦断試験。
 
-use super::{BORROWED, Bound, HAVE_IID, HAVE_VARTYPE, OWNING, RECORD, Redim, element, hidden, place, redim, size, vartype};
+use super::{BORROWED, Bound, HAVE_IID, HAVE_VARTYPE, Owned, RECORD, Redim, copied, element, hidden, owned, place, redim, size, vartype};
 
 fn any_bound() -> Bound {
     Bound { count: kani::any(), low: kani::any() }
@@ -45,7 +45,7 @@ fn safearray_types() {
     assert!(kept == HAVE_IID || kept == HAVE_VARTYPE || kept == RECORD);
     if let Some((bytes, features)) = element(kind) {
         assert!(bytes.is_power_of_two() && bytes <= 16);
-        assert_eq!(features & !OWNING, 0);
+        assert_eq!(copied(features), features);
         assert_eq!(features & (BORROWED | RECORD), 0);
         let upper: u16 = kani::any();
         assert_eq!(vartype(kept | features, u32::from(upper) << 16 | u32::from(kind)), Some(kind));
@@ -94,4 +94,26 @@ fn safearray_redim_plans() {
         Redim::Move => assert!(data || (old == 0 && new != 0)),
         Redim::Missing => assert!(!data && old != 0),
     }
+}
+
+/// 任意の型で、放すものを持つのは BSTR・オブジェクト・VARIANT の要素だけ。写しの旗は持つものも型の旗も変えず、写しの写しと同じ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn safearray_owned() {
+    let kind: u16 = kani::any();
+    if let Some((_, features)) = element(kind) {
+        let expected = match kind {
+            8 => Some(Owned::Text),
+            9 | 0xD => Some(Owned::Object),
+            0xC => Some(Owned::Variant),
+            _ => None,
+        };
+        assert_eq!(owned(features), expected);
+    }
+    let features: u16 = kani::any();
+    let kept = copied(features);
+    assert_eq!(owned(kept), owned(features));
+    assert_eq!(kept & (HAVE_IID | HAVE_VARTYPE), features & (HAVE_IID | HAVE_VARTYPE));
+    assert_eq!(kept & (BORROWED | RECORD), 0);
+    assert_eq!(copied(kept), kept);
 }

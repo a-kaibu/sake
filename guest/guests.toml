@@ -4589,6 +4589,24 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "bstrmore"
+about = "oleaut32 の BSTR の残りの関数のゲスト (`guest/bstrmore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varhold"
+about = "oleaut32 の VARIANT を空にする・写す関数の、全ての種類のゲスト (`guest/varhold.c`、書き方は guest/variant.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "saown"
+about = "oleaut32 の、BSTR・オブジェクト・VARIANT を持つ SAFEARRAY のゲスト (`guest/saown.c`、書き方は guest/variant.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "uuid"
 about = "rpcrt4: UUID と文字列の全ての関数のゲスト (`guest/uuid.c`)。"
 golden = true

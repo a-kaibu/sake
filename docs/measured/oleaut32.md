@@ -8,6 +8,12 @@
 - SysReAllocStringLen は TRUE で最後のエラーは 0。元が NULL なら前の中身を長さの分だけ残し、自分の中を指す元も正しく写す。NULL の BSTR には新しく作る。大きすぎる長さなら FALSE で前の BSTR と最後のエラーを保つ。
 - SysFreeString は最後のエラーを 0 にし、NULL なら何もせず変えない。
 
+## BSTR の残り (bstrmore.golden、windows-2025)
+
+- SysAllocStringByteLen は奇数の長さも作り、終わりの 2 バイトの 0 はその直後。SysStringLen は切り捨て。0xFFFFFFEB 以上は最後のエラーを
+  変えずに NULL、それより短くて入らない長さは ERROR_NOT_ENOUGH_MEMORY
+- SysReAllocString の元が NULL なら、前の BSTR を放して NULL を置き TRUE
+
 ## SAFEARRAY (samake.golden・sause.golden、windows-2025)
 
 - 記述は CoTaskMemAlloc の一つのブロック。先頭の 16 バイトに IID (FADF_HAVEIID) か、その最後の語に型 (FADF_HAVEVARTYPE) を置き、
@@ -25,6 +31,29 @@
   増えなければ動かない
 - SafeArrayDestroyData は、FADF_STATIC ならデータを 0 で埋めて残し、FADF_AUTO・FADF_EMBEDDED なら触れない
 - FADF_RECORD の立った配列は、放すときに記述の前の IRecordInfo を呼ぶ (無ければ落ちる)
+
+### 放すものを持つ要素 (saown.golden、windows-2025)
+
+- 放すのは番地の順。FADF_AUTO・FADF_STATIC・FADF_EMBEDDED の配列も、データの場所を残すだけで要素の持つものは放す。知らない種類の
+  VARIANT は飛ばす
+- SafeArrayPutElement は、オブジェクトなら前の値を Release してから新しい値を AddRef する。SafeArrayCopyData は逆に AddRef が先
+- SafeArrayPutElement の NULL の BSTR は NULL のまま。SafeArrayGetElement は NULL の BSTR を長さ 0 の BSTR で返す。VARIANT は、
+  種類を 0 にしてから VariantCopy と同じに写す。出力に前からあるものは放さない
+- SafeArrayRedim で減らすと、落ちる要素を放してから移す。増えた要素は 0
+- SafeArrayCopy は、記述の前の 16 バイトをそのまま写し、旗は型・IID・要素の旗だけを残し、錠は 0。写せない VARIANT に当たると、作りかけの
+  配列を放して NULL を書く
+- SafeArrayCopyData は次元の数と各次元の数だけを比べる。型・要素の大きさ・下限・錠は見ず、元の大きさのバイトを写す
+- データの無い配列の SafeArrayCopy は落ちる
+
+## VARIANT (varhold.golden、windows-2025)
+
+- 種類は 0-E・10-17・24。VT_ARRAY・VT_BYREF・両方の付いたものは、0 と 1 を除いた同じもの。他は DISP_E_BADVARTYPE。48 (VT_CLSID) の
+  VariantClear は落ちる
+- VariantClear は種類の語だけを 0 にし、予約の語と中身は残る。VariantInit は 16 バイト全てを 0 にする
+- VariantCopy は元の種類を先に確かめる。数・参照・オブジェクトは 16 バイト全てを写し、BSTR・配列・レコードは種類と中身だけを書く (行き先の
+  予約の語が残る)。NULL の BSTR は長さ 0 の BSTR、NULL の配列は NULL
+- VariantCopyInd は、参照なら行き先を空にしてから先の種類を確かめる。書くのは種類と値の幅だけ (DECIMAL は 16 バイト)。配列の旗が在れば
+  他のビットを見ずに写す。VARIANT の参照は一度だけ辿り、その先も VARIANT の参照なら E_INVALIDARG
 
 ## スレッドのエラーの情報 (errinfo.golden・errgive.golden・errtouch.golden・errorder.golden、windows-2025)
 

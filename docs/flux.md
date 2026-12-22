@@ -110,6 +110,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | flat_map の中で別の表を参照の型紙の閉包で写す (`a.iter().flat_map(\|&x\| b.iter().map(move \|&y\| (x, y))).nth(n)` — ambiguous substitution) | 番号を割った商と余りで二つの表を引く (lint flux-ice) |
 | `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))` で中身を分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` の条件を `match` の前の `if` で判定する (lint flux-ice) |
 | 組の同じ所を `Some(列挙::列挙子)` で分ける腕と、条件付きの `None` の腕を一つの `match` に並べる (`(WM_LBUTTONUP, Some(Hold::Mouse)) => ..` と `(WM_KEYDOWN, None) if .. => ..`; place_ty.rs の index out of bounds) | 条件を真偽値にして組に加える (lint flux-ice) |
+| `Some(列挙::列挙子)` で分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` を `let .. else` で先に分ける (lint flux-ice) |
 | 関数の引数に閉包の trait object (`v: &dyn Fn(Value) -> String`) を取って呼ぶ (assertion `left == right`) | 閉包は呼ばれる関数の中で作る (lint flux-ice) |
 | build script の閉包の中で組の形の閉包の `.iter().filter(\|(..)\| ..)` (impossible case reached) | 名前のある関数の `for` 文で集める (lint flux-ice) |
 | 注釈の中に `impl Trait` (`#[flux_rs::spec(fn(.., impl Fn(..) -> ..) -> ..)]` — flux-desugar の desugar.rs が unwrap で止まる) | 総称の引数にする (`fn f<F: Fn(..) -> ..>(..)`、注釈には `F` と書く) (lint flux-ice) |

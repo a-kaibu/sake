@@ -1,5 +1,6 @@
 //! SAFEARRAY を放す関数。どれも NULL は何もせず S_OK。
 //!
+//! - 要素の持つもの (BSTR・オブジェクト・VARIANT) は、番地の順に放す。知らない種類の VARIANT と錠のかかった配列の VARIANT は、そのまま残す。
 //! - 自分のものでない配列 (FADF_AUTO・STATIC・EMBEDDED) は、データも記述も放さない。STATIC はデータを 0 で埋める。
 //! - 記述と同じブロックのデータは、番地と FADF_CREATEVECTOR を消すだけ。
 //! - SafeArrayDestroyDescriptor は、旗もデータも見ずに記述を放す。
@@ -10,9 +11,11 @@ use crate::win::Reply;
 use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::oleaut32::Oleaut32;
+use crate::win::oleaut32::work::{Op, Work, start};
 
+use super::elements::{Elements, Job};
 use super::layout::{BORROWED, CREATE_VECTOR, STATIC, size};
-use super::{Array, DISP_E_ARRAYISLOCKED, HIDDEN, S_OK, Stop, bounds_at, failed, free, put, settled};
+use super::{Array, DISP_E_ARRAYISLOCKED, E_INVALIDARG, HIDDEN, S_OK, Stop, bounds_at, failed, free, put, settled};
 
 /// 配列を放す関数。
 pub static APIS: [Api; 3] = [
@@ -24,66 +27,100 @@ pub static APIS: [Api; 3] = [
 /// 番地 `array` の、錠のかかっていない配列。
 ///
 /// # 契約
-/// - 拒む: NULL は S_OK、錠がかかっていれば DISP_E_ARRAYISLOCKED の答え。kome の失敗なら `End`
+/// - 拒む: NULL なら `None`、錠がかかっていれば DISP_E_ARRAYISLOCKED の答え。kome の失敗なら `End`
 /// - 後: 記述の欄 @test(sake::guests sause::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Array, Stop>)]
-fn unlocked(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<Array, Stop> {
-    let array = Array::read(ctx, array, S_OK)?;
-    if array.locks == 0 { Ok(array) } else { Err(failed(DISP_E_ARRAYISLOCKED)) }
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<Option<Array>, Stop>)]
+fn unlocked(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<Option<Array>, Stop> {
+    if array == 0 {
+        return Ok(None);
+    }
+    let array = Array::read(ctx, array, E_INVALIDARG)?;
+    if array.locks == 0 { Ok(Some(array)) } else { Err(failed(DISP_E_ARRAYISLOCKED)) }
 }
 
-/// 配列 `array` のデータを放す。
+/// 番地 `array` の配列に錠がかかっているか。NULL は偽。
 ///
 /// # 契約
-/// - 拒む: 放すものを持つ要素が在れば `api` の `Unsupported`、kome の失敗なら `End`
+/// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
+/// - 後: 錠の数が 0 でなければ真 @test(sake::guests varhold::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<bool, Stop>)]
+pub(in crate::win::oleaut32) fn locked(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<bool, Stop> {
+    Ok(array != 0 && Array::read(ctx, array, E_INVALIDARG)?.locks != 0)
+}
+
+/// 番地 `array` の配列のデータを、要素の持つものと共に放し、`whole` なら自分のものの記述も放す手順を積む。
+///
+/// # 契約
+/// - 拒む: 錠がかかっていれば DISP_E_ARRAYISLOCKED の答え。レコードの配列は `Unsupported`、kome の失敗なら `End`
+/// - 後: NULL は何もしない。要素は番地の順に放す (自分のものでない配列も)。他の規則はこのファイルの先頭 @test(sake::guests sause::the_default_host_matches_windows) @test(sake::guests saown::the_default_host_matches_windows)
+/// - 変える: ctx, work
+/// - 失敗: 変えうる ctx, work — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, bool) -> Result<(), Stop>)]
+pub(in crate::win::oleaut32) fn destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, array: u32, whole: bool) -> Result<(), Stop> {
+    let Some(array) = unlocked(ctx, array)? else { return Ok(()) };
+    let bounds = bounds_at(ctx, array.bounds(), array.dims)?;
+    let bytes = if array.data == 0 { 0 } else { size(array.element, &bounds).unwrap_or(u32::MAX) };
+    work.next(&[Op::Finish { array, bytes, whole }]);
+    if bytes != 0 && let Some(owned) = array.owned(work.api())? {
+        work.next(&[Op::Elements(Elements::new(owned, array, 0, bytes, Job::Drop))]);
+    }
+    Ok(())
+}
+
+/// 要素を放し終えた配列 `array` の `bytes` バイトのデータを放し、`whole` なら自分のものの記述も放す。
+///
+/// # 契約
+/// - 拒む: 割り当て器のブロックでなければ `api` の `Unsupported`、kome の失敗なら `End`
 /// - 後: 規則はこのファイルの先頭 @test(sake::guests sause::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 記述を書く途中で止まる
+/// - 失敗: 変えうる ctx — データを放した後で止まる
 ///
-/// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Array) -> Result<(), Stop>)]
-fn release_data(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: Array) -> Result<(), Stop> {
-    if array.data == 0 {
-        return Ok(());
-    }
-    let bounds = bounds_at(ctx, array.bounds(), array.dims)?;
-    let bytes = size(array.element, &bounds).unwrap_or(u32::MAX);
-    array.check_empty(ctx, api, 0, bytes)?;
-    if array.has(STATIC) {
-        return put(ctx, Va::new(array.data), &vec![0; host_len(bytes)]);
+/// 篩型で絞らない: 大きさはどの値でも (ゲストのメモリへ書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Array, u32, bool) -> Result<(), Stop>)]
+pub(in crate::win::oleaut32) fn finish(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: Array, bytes: u32, whole: bool) -> Result<(), Stop> {
+    if array.has(STATIC) && array.data != 0 {
+        put(ctx, Va::new(array.data), &vec![0; host_len(bytes)])?;
     }
     if array.has(BORROWED) {
         return Ok(());
     }
-    if array.has(CREATE_VECTOR) {
-        array.set_features(ctx, array.features & !CREATE_VECTOR)?;
-    } else {
-        free(ctx, api, array.data)?;
+    if array.data != 0 {
+        if array.has(CREATE_VECTOR) {
+            array.set_features(ctx, array.features & !CREATE_VECTOR)?;
+        } else {
+            free(ctx, api, array.data)?;
+        }
+        array.set_data(ctx, 0)?;
     }
-    array.set_data(ctx, 0)
-}
-
-/// 番地 `array` の配列のデータを放し、`whole` なら自分のものの記述も放す。
-///
-/// # 契約
-/// - 拒む: NULL は S_OK、錠がかかっていれば DISP_E_ARRAYISLOCKED の答え。放すものを持つ要素が在れば `api` の `Unsupported`、kome の失敗なら `End`
-/// - 後: S_OK @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — データを放した後で止まる
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32, bool) -> Result<u32, Stop>)]
-fn destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32, whole: bool) -> Result<u32, Stop> {
-    let array = unlocked(ctx, array)?;
-    release_data(ctx, api, array)?;
-    if whole && !array.has(BORROWED) {
+    if whole {
         free(ctx, api, array.at.wrapping_sub(HIDDEN))?;
     }
-    Ok(S_OK)
+    Ok(())
+}
+
+/// 番地 `array` の配列の錠を一つ外す (錠をかけた関数の後始末)。
+///
+/// # 契約
+/// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
+/// - 後: 錠の数を一つ減らした @test(sake::guests saown::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<(), Stop>)]
+pub(in crate::win::oleaut32) fn unlock(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<(), Stop> {
+    let array = Array::read(ctx, array, E_INVALIDARG)?;
+    array.set_locks(ctx, array.locks.saturating_sub(1))
 }
 
 /// 番地 `array` の記述だけを放す。
@@ -97,7 +134,7 @@ fn destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32, whole
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, u32) -> Result<u32, Stop>)]
 fn forget(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<u32, Stop> {
-    let array = unlocked(ctx, array)?;
+    let Some(array) = unlocked(ctx, array)? else { return Ok(S_OK) };
     free(ctx, "SafeArrayDestroyDescriptor", array.at.wrapping_sub(HIDDEN))?;
     Ok(S_OK)
 }
@@ -113,7 +150,9 @@ fn forget(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<u32, Stop> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
 fn safe_array_destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<Reply, End> {
-    settled(destroy(ctx, "SafeArrayDestroy", array, true))
+    let mut work = Work::new("SafeArrayDestroy");
+    let first = destroy(ctx, &mut work, array, true);
+    start(ctx, work, first)
 }
 
 /// `SafeArrayDestroyData(配列)`。
@@ -127,7 +166,9 @@ fn safe_array_destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
 fn safe_array_destroy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<Reply, End> {
-    settled(destroy(ctx, "SafeArrayDestroyData", array, false))
+    let mut work = Work::new("SafeArrayDestroyData");
+    let first = destroy(ctx, &mut work, array, false);
+    start(ctx, work, first)
 }
 
 /// `SafeArrayDestroyDescriptor(配列)`。

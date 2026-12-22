@@ -4209,6 +4209,18 @@ kani = "safearray_types"
 domain = "全ての型の、要素の大きさと旗と、記述から引いた型が元の型に戻ること。"
 
 [[check]]
+apis = ["oleaut32!SafeArrayCopy", "oleaut32!SafeArrayCopyData", "oleaut32!SafeArrayDestroy", "oleaut32!SafeArrayDestroyData", "oleaut32!SafeArrayRedim", "oleaut32!SafeArrayGetElement", "oleaut32!SafeArrayPutElement"]
+clauses = []
+kani = "safearray_owned"
+domain = "全ての 16 ビットの型と旗の、要素の持つものと写しの旗"
+
+[[check]]
+apis = ["oleaut32!SafeArrayCopy", "oleaut32!SafeArrayCopyData", "oleaut32!SafeArrayDestroy", "oleaut32!SafeArrayDestroyData", "oleaut32!SafeArrayRedim"]
+clauses = []
+kani = "safearray_elements_stay_inside"
+domain = "4 バイトと 16 バイトの要素の、任意の範囲と番地の初めの三つ"
+
+[[check]]
 apis = ["oleaut32!SafeArrayDestroy", "oleaut32!SafeArrayDestroyData", "oleaut32!SafeArrayDestroyDescriptor"]
 clauses = []
 kani = "safearray_bounds_read_back"
@@ -4245,6 +4257,18 @@ kani = "ole_error_slot"
 domain = "持っている情報・新しい情報・渡した情報の任意の番地。"
 
 [[check]]
+apis = ["oleaut32!SysAllocString", "oleaut32!SysAllocStringByteLen", "oleaut32!SysReAllocString", "oleaut32!SysStringLen", "oleaut32!SysStringByteLen"]
+clauses = []
+kani = "oleaut_bstr_block"
+domain = "8 の倍数の全ての番地"
+
+[[check]]
+apis = ["oleaut32!SysAllocString", "oleaut32!SysAllocStringByteLen", "oleaut32!SysReAllocString", "oleaut32!VariantCopy", "oleaut32!VariantCopyInd"]
+clauses = []
+kani = "oleaut_bstr_byte_room"
+domain = "全てのバイトの長さ"
+
+[[check]]
 apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysFreeString"]
 clauses = []
 kani = "oleaut_bstr_block"
@@ -4255,6 +4279,36 @@ apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen"]
 clauses = []
 kani = "oleaut_bstr_room"
 domain = "全ての長さ"
+
+[[check]]
+apis = ["oleaut32!VariantClear", "oleaut32!VariantCopy", "oleaut32!VariantCopyInd", "oleaut32!SafeArrayCopy", "oleaut32!SafeArrayCopyData", "oleaut32!SafeArrayDestroy", "oleaut32!SafeArrayDestroyData", "oleaut32!SafeArrayRedim", "oleaut32!SafeArrayGetElement", "oleaut32!SafeArrayPutElement"]
+clauses = []
+kani = "oleaut_work_failure"
+domain = "任意の番地の、失敗の後に残る後始末"
+
+[[check]]
+apis = ["oleaut32!VariantClear", "oleaut32!VariantCopy", "oleaut32!VariantCopyInd", "oleaut32!SafeArrayCopy", "oleaut32!SafeArrayCopyData", "oleaut32!SafeArrayDestroy", "oleaut32!SafeArrayDestroyData", "oleaut32!SafeArrayRedim", "oleaut32!SafeArrayGetElement", "oleaut32!SafeArrayPutElement"]
+clauses = []
+kani = "oleaut_work_order"
+domain = "任意の番地の三つの手順の進む順"
+
+[[check]]
+apis = ["oleaut32!VariantClear", "oleaut32!VariantCopy", "oleaut32!VariantCopyInd"]
+clauses = []
+kani = "variant_kinds"
+domain = "全ての 16 ビットの種類の、持つものと断り方"
+
+[[check]]
+apis = ["oleaut32!VariantCopyInd"]
+clauses = []
+kani = "variant_targets"
+domain = "全ての 16 ビットの参照の種類の、参照の先の持ち方"
+
+[[check]]
+apis = ["oleaut32!VariantInit"]
+clauses = []
+kani = "variant_kinds"
+domain = "VariantInit の書く種類 0 を含む、全ての 16 ビットの種類の持つもの。書く 16 バイトは guest/varhold.c の縦断試験。"
 
 [[check]]
 apis = ["quartz!IBasicAudio::put_Volume", "quartz!IBasicAudio::get_Volume", "quartz!IBasicAudio::put_Balance", "quartz!IBasicAudio::get_Balance"]

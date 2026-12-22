@@ -8,6 +8,8 @@ SafeArrayAccessData@8
 SafeArrayAllocData@4
 SafeArrayAllocDescriptor@8
 SafeArrayAllocDescriptorEx@12
+SafeArrayCopy@8
+SafeArrayCopyData@8
 SafeArrayCreate@12
 SafeArrayCreateEx@16
 SafeArrayCreateVector@12
@@ -28,3 +30,14 @@ SafeArrayUnaccessData@4
 SafeArrayUnlock@4
 GetErrorInfo@8
 SetErrorInfo@8
+SysAllocString@4 @2 NONAME
+SysReAllocString@8 @3 NONAME
+SysStringLen@4 @7 NONAME
+VariantInit@4 @8 NONAME
+VariantClear@4 @9 NONAME
+VariantCopy@8 @10 NONAME
+VariantCopyInd@8 @11 NONAME
+SysStringByteLen@4 @149 NONAME
+SysAllocStringByteLen@8 @150 NONAME
+VariantChangeType@16 @12 NONAME
+VariantChangeTypeEx@20 @147 NONAME

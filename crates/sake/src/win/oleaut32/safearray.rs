@@ -1,6 +1,6 @@
 //! SAFEARRAY (oleaut32 の `SafeArray*`)。
 //!
-//! 全て Windows 実機 (guest/samake.golden・guest/sause.golden) で測った。
+//! 全て Windows 実機 (guest/samake.golden・guest/sause.golden・guest/saown.golden) で測った。
 //! - 記述は CoTaskMemAlloc の一つのブロックで、先頭の [`HIDDEN`] バイトに型 (記述のすぐ前の語) か IID を置き、その後ろに記述の
 //!   [`HEAD`] バイトと、範囲 (数と下限) を次元の逆の順に並べる。データは別のブロックで、SafeArrayCreateVector だけは記述と同じ
 //!   ブロックの範囲のすぐ後ろ。
@@ -8,22 +8,24 @@
 //! - 錠のかかった配列は、放すのも作り直すのも DISP_E_ARRAYISLOCKED。
 
 pub(in crate::win) mod access;
+pub(in crate::win) mod copy;
+pub(super) mod elements;
 mod layout;
 pub(in crate::win) mod make;
 pub(in crate::win) mod redim;
 pub(in crate::win) mod release;
 
 use crate::end::End;
-use crate::guest::{Va, host_len};
-use crate::win::Reply;
-use crate::win::abi::{self, Guest};
+use crate::guest::Va;
 use crate::win::api::unsupported;
 use crate::win::cases::Oleaut32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::oleaut32::{Oleaut32, needs};
 
-use self::layout::Bound;
+use super::answer::{DISP_E_ARRAYISLOCKED, DISP_E_BADINDEX, DISP_E_OVERFLOW, E_INVALIDARG, E_OUTOFMEMORY, E_POINTER, E_UNEXPECTED, S_OK, Stop, after, bytes_at, failed, put, settled};
+
+use self::layout::{Bound, Owned};
 
 /// 記述の前の、型か IID の置き場所の大きさ。
 const HIDDEN: u32 = 16;
@@ -31,104 +33,6 @@ const HIDDEN: u32 = 16;
 const HEAD: u32 = 16;
 /// 範囲一つの大きさ。
 const BOUND: u32 = 8;
-
-/// S_OK。
-const S_OK: u32 = 0;
-/// E_INVALIDARG。
-const E_INVALIDARG: u32 = 0x8007_0057;
-/// E_OUTOFMEMORY。
-const E_OUTOFMEMORY: u32 = 0x8007_000E;
-/// E_POINTER。
-const E_POINTER: u32 = 0x8000_4003;
-/// E_UNEXPECTED (錠の数の端)。
-const E_UNEXPECTED: u32 = 0x8000_FFFF;
-/// DISP_E_OVERFLOW。
-const DISP_E_OVERFLOW: u32 = 0x8002_000A;
-/// DISP_E_BADINDEX。
-const DISP_E_BADINDEX: u32 = 0x8002_000B;
-/// DISP_E_ARRAYISLOCKED。
-const DISP_E_ARRAYISLOCKED: u32 = 0x8002_000D;
-
-/// 処理の途中で決まった終わり方。
-enum Stop {
-    /// ゲストへの答え (失敗の HRESULT か access violation)。
-    Answer(Reply),
-    /// 実行の終わり。
-    End(End),
-}
-
-impl From<End> for Stop {
-    fn from(end: End) -> Self {
-        Stop::End(end)
-    }
-}
-
-/// 失敗の HRESULT `code` で終わる。
-///
-/// # 契約
-/// - 後: `code` を返す答え
-///
-/// 篩型で絞らない: 値はどの値でも (返すだけ)
-#[flux_rs::spec(fn(u32) -> Stop)]
-const fn failed(code: u32) -> Stop {
-    Stop::Answer(Reply::Return(code))
-}
-
-/// 処理の答え `done` を API の答えにする。
-///
-/// # 契約
-/// - 拒む: 実行の終わりなら `End`
-/// - 後: 値か、途中で決まった答え
-///
-/// 篩型で絞らない: 値はどの値でも (返すだけ)
-#[flux_rs::spec(fn(Result<u32, Stop>) -> Result<Reply, End>)]
-fn settled(done: Result<u32, Stop>) -> Result<Reply, End> {
-    match done {
-        Ok(value) => Ok(Reply::Return(value)),
-        Err(Stop::Answer(reply)) => Ok(reply),
-        Err(Stop::End(end)) => Err(end),
-    }
-}
-
-/// 番地 `start` から `offset` バイト後ろ。
-///
-/// # 契約
-/// - 後: 32 ビットで回る和
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストの足し算と同じに回る)
-#[flux_rs::spec(fn(u32, u32) -> Va)]
-const fn after(start: u32, offset: u32) -> Va {
-    Va::new(start.wrapping_add(offset))
-}
-
-/// `at` へ `bytes` を書く。
-///
-/// # 契約
-/// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
-/// - 後: 書いた @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地とバイト列はどの値でも (ゲストのメモリに書くだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va, &[u8]) -> Result<(), Stop>)]
-fn put(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, bytes: &[u8]) -> Result<(), Stop> {
-    ctx.write_or_raise(at, bytes)?.map_err(Stop::Answer)
-}
-
-/// `at` の `len` バイト。
-///
-/// # 契約
-/// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
-/// - 後: 読んだバイト @test(sake::guests sause::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
-///
-/// 篩型で絞らない: 番地と長さはどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Va, u32) -> Result<Vec<u8>, Stop>)]
-fn bytes_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, len: u32) -> Result<Vec<u8>, Stop> {
-    let call = ctx.at();
-    abi::read_vec(ctx.process(), ctx.env(), at, host_len(len)).or_raise(call)?.map_err(Stop::Answer)
-}
 
 /// 番地 `at` の範囲 `count` 個 (置いてある順)。
 ///
@@ -162,7 +66,7 @@ fn indices_at(ctx: &mut Ctx<'_, '_, Oleaut32>, at: Va, count: u16) -> Result<Vec
 
 /// ゲストの記述の、範囲の前までの欄。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Array {
+pub(super) struct Array {
     /// 記述の番地。
     at: u32,
     dims: u16,
@@ -260,21 +164,19 @@ impl Array {
         put(ctx, after(self.at, 12), &data.to_le_bytes())
     }
 
-    /// データの `from` バイト目から `to` バイト目の前までに、放すものを持つ要素が無いことを確かめる。
+    /// 要素の持つ、放すもの。
     ///
     /// # 契約
-    /// - 拒む: 放すもののある型の配列に、0 でないバイトがあれば `api` の `Unsupported`。触れられなければ access violation の答え、kome の失敗なら `End`
-    /// - 後: 数の配列か、全ての要素が空 @test(sake::guests samake::the_default_host_matches_windows)
-    /// - 変える: ctx
-    /// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+    /// - 拒む: レコードの配列 (FADF_RECORD) は `api` の `Unsupported`。数の配列なら `None`
+    /// - 後: [`layout::owned`] @test(sake::guests saown::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 位置はどの値でも (ゲストのメモリを読むだけ)
-    #[flux_rs::spec(fn(Self, &mut Ctx<Oleaut32>, &str, u32, u32) -> Result<(), Stop>)]
-    fn check_empty(self, ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, from: u32, to: u32) -> Result<(), Stop> {
-        if self.has(layout::OWNING) && from < to && bytes_at(ctx, after(self.data, from), to.saturating_sub(from))?.iter().any(|byte| *byte != 0) {
-            return Err(unsupported(api, Oleaut32Case::OwningElements).into());
+    /// 篩型で絞らない: 整数を受け取らない
+    #[flux_rs::spec(fn(Self, &str) -> Result<Option<Owned>, Stop>)]
+    fn owned(self, api: &'static str) -> Result<Option<Owned>, Stop> {
+        if self.has(layout::RECORD) {
+            return Err(unsupported(api, Oleaut32Case::RecordArray).into());
         }
-        Ok(())
+        Ok(layout::owned(self.features))
     }
 }
 

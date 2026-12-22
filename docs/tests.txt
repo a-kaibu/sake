@@ -1218,6 +1218,8 @@ sake::guests bootdlg::any_working_host_matches_windows
 sake::guests bootdlg::the_default_host_matches_windows
 sake::guests bstr::any_working_host_matches_windows
 sake::guests bstr::the_default_host_matches_windows
+sake::guests bstrmore::any_working_host_matches_windows
+sake::guests bstrmore::the_default_host_matches_windows
 sake::guests bytealign::any_working_host_matches_windows
 sake::guests bytealign::the_default_host_matches_windows
 sake::guests calendar::any_working_host_matches_windows
@@ -2397,6 +2399,8 @@ sake::guests runas::any_working_host_matches_windows
 sake::guests runas::the_default_host_matches_windows
 sake::guests samake::any_working_host_matches_windows
 sake::guests samake::the_default_host_matches_windows
+sake::guests saown::any_working_host_matches_windows
+sake::guests saown::the_default_host_matches_windows
 sake::guests sause::any_working_host_matches_windows
 sake::guests sause::the_default_host_matches_windows
 sake::guests savebits::any_working_host_matches_windows
@@ -2664,6 +2668,8 @@ sake::guests uxthemev6::any_working_host_matches_windows
 sake::guests uxthemev6::the_default_host_matches_windows
 sake::guests valloctop::any_working_host_matches_windows
 sake::guests valloctop::the_default_host_matches_windows
+sake::guests varhold::any_working_host_matches_windows
+sake::guests varhold::the_default_host_matches_windows
 sake::guests vclform::any_working_host_matches_windows
 sake::guests vclform::the_default_host_matches_windows
 sake::guests vectored::any_working_host_matches_windows

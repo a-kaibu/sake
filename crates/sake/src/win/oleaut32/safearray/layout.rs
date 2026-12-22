@@ -26,8 +26,8 @@ pub(super) const DISPATCH: u16 = 0x400;
 const VARIANT: u16 = 0x800;
 /// データが記述と同じブロックにある。
 pub(super) const CREATE_VECTOR: u16 = 0x2000;
-/// 要素が、放すものを持つ。
-pub(super) const OWNING: u16 = RECORD | BSTR | UNKNOWN | DISPATCH | VARIANT;
+/// 写しに残る旗。
+const COPIED: u16 = HAVE_VARTYPE | HAVE_IID | BSTR | UNKNOWN | DISPATCH | VARIANT;
 
 /// VT_DISPATCH。
 pub(super) const VT_DISPATCH: u16 = 9;
@@ -115,6 +115,48 @@ pub(super) const fn element(vartype: u16) -> Option<(u32, u16)> {
         0xC => (16, VARIANT),
         _ => return None,
     })
+}
+
+/// 要素の持つ、放すもの。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::win::oleaut32) enum Owned {
+    /// BSTR。
+    Text,
+    /// オブジェクト。
+    Object,
+    /// VARIANT。
+    Variant,
+}
+
+/// 旗 `features` の配列の要素の持つ、放すもの (レコードは [`RECORD`] で別に分ける)。
+///
+/// # 契約
+/// - 拒む: 数の配列なら `None`
+/// - 後: 旗のとおり @kani(safearray_owned) @test(sake::guests saown::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+#[flux_rs::spec(fn(u16) -> Option<Owned>)]
+pub(super) const fn owned(features: u16) -> Option<Owned> {
+    if features & BSTR != 0 {
+        Some(Owned::Text)
+    } else if features & (UNKNOWN | DISPATCH) != 0 {
+        Some(Owned::Object)
+    } else if features & VARIANT != 0 {
+        Some(Owned::Variant)
+    } else {
+        None
+    }
+}
+
+/// 旗 `features` の配列の写しの旗。
+///
+/// # 契約
+/// - 後: 型・IID の旗と要素の旗だけが残り、置き場所の旗と作り直しの旗は消える @kani(safearray_owned) @test(sake::guests saown::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+#[flux_rs::spec(fn(u16) -> u16)]
+pub(super) const fn copied(features: u16) -> u16 {
+    features & COPIED
 }
 
 /// 型 `vartype` の記述の前に置くものの旗。

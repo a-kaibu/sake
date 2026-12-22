@@ -13726,6 +13726,20 @@ verified = ["samake.golden: a.0, a.3, a.9, a.d, a.ffff"]
 
 [[api]]
 module = "oleaut32"
+name = "SafeArrayCopy"
+contract = "配列と要素の写しを作って書く。NULL の配列は NULL。要素を写せなければ作りかけの配列を放して NULL とその HRESULT。出力が NULL なら E_INVALIDARG。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["saown.golden: copy.8, copy.9, copy.c, copy.plain.7, copy.null, copy.nowhere, copy.empty, bad.copy"]
+
+[[api]]
+module = "oleaut32"
+name = "SafeArrayCopyData"
+contract = "次元の数と各次元の数が同じ配列へ要素を写し、前の要素の持つものを放す。NULL と形の違う配列は E_INVALIDARG。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId", "Oleaut32Case::ElementsMismatch"]
+verified = ["saown.golden: copydata.8, copydata.9, copydata.c, copydata.dims, copydata.shape, copydata.type, bad.data"]
+
+[[api]]
+module = "oleaut32"
 name = "SafeArrayCreate"
 contract = "要素が全て 0 の配列を作る。要素にならない型・0 個か 0xFFFF を超える次元・NULL の範囲は NULL で最後のエラーは変えない。大きさが 32 ビットを超えるか取れなければ NULL で最後のエラーは 0。"
 unsupported = []
@@ -13749,15 +13763,15 @@ verified = ["samake.golden: v.3, v.9, nv.0, nv.9, nv.12"]
 module = "oleaut32"
 name = "SafeArrayDestroy"
 contract = "データと記述を放す。NULL は S_OK、錠があれば DISP_E_ARRAYISLOCKED。自分のものでない記述は残し、FADF_STATIC のデータは 0 で埋める。"
-unsupported = ["Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::OwningElements"]
-verified = ["sause.golden: f.all.0, f.all.1, f.all.2, f.all.2000, k.locked"]
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["sause.golden: f.all.0, f.all.1, f.all.2, f.all.2000, k.locked", "saown.golden: all.8, all.9, all.c, lent.all.d.1, bad.all"]
 
 [[api]]
 module = "oleaut32"
 name = "SafeArrayDestroyData"
 contract = "データを放す。記述と同じブロックのデータは番地と FADF_CREATEVECTOR を消すだけ、FADF_STATIC のデータは 0 で埋める。NULL は S_OK、錠があれば DISP_E_ARRAYISLOCKED。"
-unsupported = ["Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::OwningElements"]
-verified = ["sause.golden: f.data.0, f.data.1, f.data.2, f.data.2000, f.data.2002"]
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["sause.golden: f.data.0, f.data.1, f.data.2, f.data.2000, f.data.2002", "saown.golden: data.8, data.9, data.c, static.9, lent.data.d.1"]
 
 [[api]]
 module = "oleaut32"
@@ -13777,8 +13791,8 @@ verified = ["sause.golden: g.dim, g.null"]
 module = "oleaut32"
 name = "SafeArrayGetElement"
 contract = "要素を写す。間だけ錠をかけ、かけられなければ E_UNEXPECTED で錠の数を一つ減らす。NULL とデータの無い配列は E_INVALIDARG、範囲の外は DISP_E_BADINDEX。"
-unsupported = ["Oleaut32Case::OwningElements"]
-verified = ["sause.golden: i.all.3, i.null.3, l.ffff, e.nodata"]
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["sause.golden: i.all.3, i.null.3, l.ffff, e.nodata", "saown.golden: get.8.0, get.8.1, get.9.1, get.c.1, get.string.c, bad.get"]
 
 [[api]]
 module = "oleaut32"
@@ -13826,15 +13840,15 @@ verified = ["sause.golden: i.all.3, i.null.3, e.nodata"]
 module = "oleaut32"
 name = "SafeArrayPutElement"
 contract = "要素へ写す。間だけ錠をかけ、かけられなければ E_UNEXPECTED。NULL の配列と添字、データの無い配列は E_INVALIDARG、範囲の外は DISP_E_BADINDEX。"
-unsupported = ["Oleaut32Case::OwningElements"]
-verified = ["sause.golden: i.all.3, i.null.3, l.ffff, e.nodata"]
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["sause.golden: i.all.3, i.null.3, l.ffff, e.nodata", "saown.golden: put.8.1, put.9.2, put.c.2, put.null.9, bad.put"]
 
 [[api]]
 module = "oleaut32"
 name = "SafeArrayRedim"
 contract = "右端の次元の範囲を替え、要素を写す。錠か FADF_FIXEDSIZE があれば DISP_E_ARRAYISLOCKED、NULL と要素の在るはずのデータの無い配列は E_INVALIDARG、大きすぎれば E_OUTOFMEMORY。"
-unsupported = ["Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::OwningElements"]
-verified = ["sause.golden: r.0, r.1, r.vector.2, r.vector.5, f.redim.10, m.nodata, m.huge"]
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["sause.golden: r.0, r.1, r.vector.2, r.vector.5, f.redim.10, m.nodata, m.huge", "saown.golden: less.8, less.9, less.c, more.c"]
 
 [[api]]
 module = "oleaut32"
@@ -13859,6 +13873,20 @@ verified = ["errinfo.golden: set.none, set.a, set.b, set.reserved", "errtouch.go
 
 [[api]]
 module = "oleaut32"
+name = "SysAllocString"
+contract = "NUL の前までの BSTR を作り、最後のエラーを 0 にする。NULL なら NULL で最後のエラーは変えない。"
+unsupported = ["Oleaut32Case::BstrUnreadable"]
+verified = ["bstrmore.golden: text.null, text.empty, text"]
+
+[[api]]
+module = "oleaut32"
+name = "SysAllocStringByteLen"
+contract = "バイトの長さの BSTR を作る。元が NULL なら中身は書かない。0xFFFFFFEB 以上の長さは最後のエラーを変えずに NULL、入らない長さは ERROR_NOT_ENOUGH_MEMORY。"
+unsupported = ["Oleaut32Case::BstrUnreadable"]
+verified = ["bstrmore.golden: bytes.0, bytes.3, null.3, null.ffffffea, null.ffffffeb"]
+
+[[api]]
+module = "oleaut32"
 name = "SysAllocStringLen"
 contract = "8 バイトの境の + 4 の番地に、前の 4 バイトにバイトの数、終わりに 0 を持つ BSTR を取って元の中身を写し (NULL なら書かない)、最後のエラーを 0 にする。長さが 0x80000000 以上なら最後のエラーを変えずに NULL、ヒープに入らなければ ERROR_NOT_ENOUGH_MEMORY で NULL。序数 4 でも import できる。"
 unsupported = ["Oleaut32Case::BstrLengthUnmeasured", "Oleaut32Case::BstrUnreadable"]
@@ -13873,10 +13901,59 @@ verified = ["bstr.golden: free, free.null, free.error"]
 
 [[api]]
 module = "oleaut32"
+name = "SysReAllocString"
+contract = "NUL の前までの新しい BSTR に入れ替えて TRUE。元は前の BSTR の中を指せる。元が NULL なら前の BSTR を放して NULL を置く。"
+unsupported = ["Oleaut32Case::BstrUnreadable", "Oleaut32Case::BstrNotAllocated"]
+verified = ["bstrmore.golden: re.null, re.text, re.inside, re.none, re.none.null"]
+
+[[api]]
+module = "oleaut32"
 name = "SysReAllocStringLen"
 contract = "BSTR (NULL なら新しく) を取り直して元の中身を写し (NULL なら前の中身の短い方の長さを保つ。元は前の BSTR の中を指せる)、番地を書き、最後のエラーを 0 にして TRUE。長さが 0x80000000 以上なら何も変えずに FALSE。序数 5 でも import できる。"
 unsupported = ["Oleaut32Case::BstrLengthUnmeasured", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrResizeFailed"]
 verified = ["bstr.golden: re.null.text, re.longer, re.grow.null, re.shrink.null, re.inside, re.zero, re.zero.null, re.text, re.huge"]
+
+[[api]]
+module = "oleaut32"
+name = "SysStringByteLen"
+contract = "BSTR のバイトの長さ。NULL は 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["bstrmore.golden: len.null, len.zero, len.odd"]
+
+[[api]]
+module = "oleaut32"
+name = "SysStringLen"
+contract = "BSTR の UTF-16 の単位の数 (奇数のバイトは切り捨て)。NULL は 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["bstrmore.golden: len.null, len.zero, len.odd"]
+
+[[api]]
+module = "oleaut32"
+name = "VariantClear"
+contract = "持っている BSTR・オブジェクト・SAFEARRAY を放し、種類の語だけを 0 にする。種類でなければ DISP_E_BADVARTYPE、錠のかかった配列は DISP_E_ARRAYISLOCKED で何も変えない。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["varhold.golden: clear.3, clear.8, clear.d, clear.2003, clear.4003, clear.f, locked.clear", "saown.golden: inside.clear"]
+
+[[api]]
+module = "oleaut32"
+name = "VariantCopy"
+contract = "元の種類を確かめ、行き先を空にして写す。BSTR と配列は写しを作り、オブジェクトは AddRef する。同じ番地なら何もしない。種類でなければ DISP_E_BADVARTYPE。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["varhold.golden: copy.3, copy.8, copy.d, copy.2003, copy.4024, over.object, over.bad, self.copy.d, null.string, null.record, odd.copy, locked.from", "saown.golden: inside.copy"]
+
+[[api]]
+module = "oleaut32"
+name = "VariantCopyInd"
+contract = "参照なら行き先を空にして参照の先を写す (VARIANT の参照は一度だけ辿る)。参照でなければ VariantCopy と同じ。参照の先になれない種類は E_INVALIDARG。"
+unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]
+verified = ["varhold.golden: ind.2, ind.3, ind.5, ind.8, ind.c, ind.d, ind.e, ind.f, ind.2003, self.ind.4003, nested.number, nested.twice, nested.bad"]
+
+[[api]]
+module = "oleaut32"
+name = "VariantInit"
+contract = "VARIANT の 16 バイトを 0 にする。"
+unsupported = []
+verified = ["varhold.golden: init"]
 
 [[api]]
 module = "quartz"

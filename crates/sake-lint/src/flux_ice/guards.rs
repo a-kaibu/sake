@@ -45,7 +45,7 @@ impl<'ast> Visit<'ast> for Guards<'_> {
             self.report.add(self.path, line, "切れ端の型紙の要素の組の中で列挙子の中身を分けると Flux が ICE で止まる (fold_unfold.rs の invalid downcast。切れ端を作る前の値で分ける)");
         }
         if held_then_guarded_none(node) {
-            self.report.add(self.path, line, "組の同じ所を Some(列挙::列挙子) で分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。条件を真偽値にして組に加える)");
+            self.report.add(self.path, line, "Some(列挙::列挙子) で分ける腕と、条件付きの None の腕を (組なら同じ所に) 一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None を let else で先に分けるか、条件を真偽値にして組に加える)");
         }
         if guarded_beside_whole(node) {
             self.report.add(self.path, line, "欄の Option の match で、中身の欄を条件にした Some の腕と、残りをまとめた条件なしの腕 (`Some(_) | None`) を並べると Flux が合流で止まる (E0999。Option::filter で条件を先に当て、Some と None だけに分ける)");
@@ -169,7 +169,12 @@ fn parted_then_guarded_none(node: &ExprMatch) -> bool {
 
 // match (message, hold) { (WM_LBUTTONUP, Some(Hold::Mouse)) => .., (WM_KEYDOWN, None) if wparam == VK_SPACE => .., .. }
 // (ボタンの入力の列、user32/control/button.rs。PR #222 で手元の Flux が止まった)
+// match held(kind) { None if quiet => .., Some(Held::Plain) => .., Some(Held::Array) if .. => .., .. }
+// (VARIANT を空にする手順、oleaut32/variant.rs。PR #269 で手元の Flux が止まった)
 fn held_then_guarded_none(node: &ExprMatch) -> bool {
+    if node.arms.iter().any(|arm| some_variant(&arm.pat)) && node.arms.iter().any(|arm| arm.guard.is_some() && none(&arm.pat)) {
+        return true;
+    }
     let places = |arm: &Arm, wanted: fn(&Pat) -> bool| -> Vec<usize> {
         let Pat::Tuple(tuple) = &arm.pat else { return Vec::new() };
         tuple.elems.iter().enumerate().filter(|(_, elem)| wanted(elem)).map(|(place, _)| place).collect()
@@ -466,6 +471,20 @@ fn sample(message: u32, hold: Option<Hold>, space: bool) -> bool {
 
 pub(super) fn guarded_none_held(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/control/button.rs", GUARDED_NONE_HELD);
+}
+
+const GUARDED_NONE_VARIANT: &str = "
+fn sample(held: Option<Held>, quiet: bool) -> bool {
+    match held {
+        None if quiet => true,
+        Some(Held::Plain) => true,
+        _ => false,
+    }
+}
+";
+
+pub(super) fn guarded_none_variant(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/oleaut32/variant.rs", GUARDED_NONE_VARIANT);
 }
 
 pub(super) fn guarded_none_tuple(repo: &mut crate::Repo) {
