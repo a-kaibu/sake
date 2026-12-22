@@ -25,7 +25,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
 use crate::win::user32::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU, WindowMenu};
+use crate::win::user32::menu::{WindowMenu, init_menu};
 use crate::win::user32::seq::{self, Check, Done, Param, Send, Step, WindowPos};
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -104,6 +104,24 @@ impl Reframe {
 /// SetMenu・DrawMenuBar の枠を変える形 (guest/setmenu.golden)。
 const MENU_REFRAME: Reframe = Reframe::unordered(0);
 
+/// 枠が画面の外にある見えるウィンドウの DrawMenuBar の形 (旗に SWP_NOREDRAW が付かない。guest/fullwin.golden の widebar)。
+const OFF_SCREEN_REFRAME: Reframe = Reframe { requested: SWP_FRAME, after: 0, calc: SWP_FRAME | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed: SWP_FRAME, cleared: false };
+
+/// 枠 (メニューの行を含む) が画面の外にある、呼んだスレッドの見えるメニューつきのウィンドウで、もうアイコンを尋ねたか。描き直す枠が
+/// 無いので、隠れたウィンドウと同じく WM_NCPAINT も WM_ERASEBKGND も送らない (画面の全体へ広げた体験版 2199 の
+/// ウィンドウ。guest/fullwin.golden の widebar)。
+///
+/// # 契約
+/// - 後: 上の形なら真 @test(sake::guests fullwin::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (ウィンドウを探すだけ)
+#[flux_rs::spec(fn(&Ctx<User>, At, u32) -> bool)]
+fn framed_off_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
+    ctx.dll().window(hwnd).is_some_and(|window| {
+        window.thread == at.thread && window.visible && window.menu.is_some() && window.caption_icons_asked && super::super::grow::frame_hidden(window, ctx.dll().desktop.screen)
+    })
+}
+
 /// 枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU、
 /// ウィンドウで最初なら WM_GETICON) を始める。
 ///
@@ -138,7 +156,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
         steps.push(Step::Succeed);
     }
     if menu {
-        steps.push(send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(hwnd), Check::Equals(INIT_RESULT)));
+        steps.push(init_menu(hwnd));
     }
     if asks.first_in_window {
         steps.extend(super::super::caption::icon_steps(hwnd));
@@ -212,8 +230,8 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Rep
 }
 
 /// # 契約
-/// - 拒む: [`framable`] の拒むウィンドウなら `End`
-/// - 後: 枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
+/// - 拒む: 枠の見えない見えるウィンドウ ([`framed_off_screen`]) の他の、[`framable`] の拒むウィンドウなら `End`
+/// - 後: 枠を変える列 ([`frame_changed`]) を始めて TRUE @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests killmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -222,6 +240,9 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Rep
 fn draw_menu_bar(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "DrawMenuBar";
+    if framed_off_screen(ctx, at, hwnd) {
+        return frame_changed(ctx, Hwnd(hwnd), OFF_SCREEN_REFRAME, TRUE);
+    }
     framable(ctx, API, at, hwnd)?;
     frame_changed(ctx, Hwnd(hwnd), MENU_REFRAME, TRUE)
 }

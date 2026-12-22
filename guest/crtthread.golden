@@ -1,0 +1,27 @@
+crtthread: start
+params.present=0x00000001
+params.flags_top=0x00000000
+params.normalized=0x00000001
+params.sizes_ordered=0x00000001
+params.output=0x00000001
+runtime.loaded=0x00000001
+runtime.error=0x000004d2
+runtime.is_appcore=0x00000001
+policy.AppPolicyGetThreadInitializationType.found=0x00000001
+policy.AppPolicyGetThreadInitializationType.effective returned=0x00000000 value=0x00000000 error=0x000004d2
+policy.AppPolicyGetThreadInitializationType.process returned=0x00000000 value=0x00000000 error=0x000004d2
+policy.AppPolicyGetThreadInitializationType.thread returned=0xd000007c value=0x00000000 error=0x000004d2
+policy.AppPolicyGetThreadInitializationType.null returned=0x00000057 value=0xcccccccc error=0x000004d2
+policy.AppPolicyGetProcessTerminationMethod.found=0x00000001
+policy.AppPolicyGetProcessTerminationMethod.effective returned=0x00000000 value=0x00000000 error=0x000004d2
+policy.AppPolicyGetProcessTerminationMethod.process returned=0x00000000 value=0x00000000 error=0x000004d2
+policy.AppPolicyGetProcessTerminationMethod.thread returned=0xd000007c value=0x00000000 error=0x000004d2
+policy.AppPolicyGetProcessTerminationMethod.null returned=0x00000057 value=0xcccccccc error=0x000004d2
+own.referenced=0x00000001
+leave.exe waited=0x00000000 code=0x00000077
+leave.null waited=0x00000000 code=0x00000077
+leave.ddraw waited=0x00000000 code=0x00000077
+leave.ddraw.kept=0x00000001
+leave.ddraw_last waited=0x00000000 code=0x00000077
+leave.ddraw_last.kept=0x00000000
+crtthread: exit

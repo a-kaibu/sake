@@ -14,7 +14,7 @@ growth.handles	48
 growth.interpreted	1685297
 growth.invalidated	0
 growth.ios	0
-growth.objects	68
+growth.objects	49
 growth.sound_starved	0
 growth.threads	0
 growth.timers	0
@@ -34,7 +34,7 @@ peak.handles	51
 peak.interpreted	1685297
 peak.invalidated	0
 peak.ios	0
-peak.objects	71
+peak.objects	52
 peak.sound_starved	0
 peak.threads	1
 peak.timers	0

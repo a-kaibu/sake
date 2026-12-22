@@ -12,7 +12,7 @@
       出力のディレクトリの <sha>.summary (summary の出力) と <sha>.seconds (実時間) を読み、基準と照らす。
       GITHUB_STEP_SUMMARY があれば、体験版ごとの表 (エンジン・年・終わり方・命令・画面・秒) をそこへ書く。
   trial_bench.py cross <docs/trials.tsv> [sha]
-      参照実行器と比べる行 (sha・codepage・cross・exe) をタブ区切りで出す。cross は比べる頭の命令数で、全ての行に
+      参照実行器と比べる行 (sha・codepage・cross・screen・exe) をタブ区切りで出す。cross は比べる頭の命令数で、全ての行に
       1 以上 steps 以下の数が要る (読めない行があれば落ちる)。
 """
 
@@ -81,7 +81,7 @@ def went_back(expected, got):
 
 
 def read_trials(path):
-    """docs/trials.tsv の行 (sha・codepage・steps・engine・year・exe・layer・cross・about)。"""
+    """docs/trials.tsv の行 (sha・codepage・steps・engine・year・exe・layer・cross・screen・about)。"""
     rows = []
     with open(path, encoding="utf-8") as file:
         for line in file:
@@ -89,13 +89,13 @@ def read_trials(path):
             if not line or line.startswith("#"):
                 continue
             fields = line.split("\t")
-            if len(fields) != 9:
-                raise ValueError(f"{path}: 欄が 9 つでない行: {line}")
-            sha, codepage, steps, engine, year, exe, layer, cross, about = fields
+            if len(fields) != 10:
+                raise ValueError(f"{path}: 欄が 10 でない行: {line}")
+            sha, codepage, steps, engine, year, exe, layer, cross, screen, about = fields
             steps, cross = whole(path, sha, "steps", steps), whole(path, sha, "cross", cross)
             if cross > steps:
                 raise ValueError(f"{path}: {sha} の cross ({cross}) が steps ({steps}) より多い")
-            rows.append({"sha": sha, "codepage": codepage, "steps": steps, "engine": engine, "year": year, "exe": exe, "layer": layer, "cross": cross, "about": about})
+            rows.append({"sha": sha, "codepage": codepage, "steps": steps, "engine": engine, "year": year, "exe": exe, "layer": layer, "cross": cross, "screen": screen, "about": about})
     return rows
 
 
@@ -107,8 +107,8 @@ def whole(path, sha, name, text):
 
 
 def cross_rows(trials, only):
-    """参照実行器と比べる行 (sha・codepage・cross・exe) をタブ区切りで。only が空でなければその sha だけ。"""
-    return [f"{t['sha']}\t{t['codepage']}\t{t['cross']}\t{t['exe']}" for t in trials if not only or t["sha"] == only]
+    """参照実行器と比べる行 (sha・codepage・cross・screen・exe) をタブ区切りで。only が空でなければその sha だけ。"""
+    return [f"{t['sha']}\t{t['codepage']}\t{t['cross']}\t{t['screen']}\t{t['exe']}" for t in trials if not only or t["sha"] == only]
 
 
 def check(trials, baselines, outputs, update):

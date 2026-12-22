@@ -381,7 +381,7 @@ mod tests {
 
     #[test]
     fn wide_registration_keeps_one_owner_procedure_and_encoding() {
-        let mut user = User::default();
+        let mut user = User::new(crate::run::Screen::Xga);
         let owner = 0x0040_0000;
         let proc = 0x0040_1040;
         let fields = [48, 0, proc, 0, 0, owner, 0, 0, 0, 0, 0x0040_3020, 0];
