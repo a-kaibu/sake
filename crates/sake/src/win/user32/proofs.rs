@@ -255,7 +255,7 @@ fn user_frame_request() {
         }
         Some(request) => {
             assert_eq!(request.requested, flags);
-            assert_eq!(request.after, crate::win::user32::input::api::OTHER_APP_WINDOW);
+            assert_eq!(request.after, crate::win::user32::input::foreground::OTHER_APP_WINDOW);
             assert_eq!(request.calc, request.placed | 0x1800);
             if flags == 0x233 {
                 assert!(after == (-2i32).cast_unsigned() || after == 0);

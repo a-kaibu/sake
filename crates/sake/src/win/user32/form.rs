@@ -13,7 +13,7 @@ use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::api::{WM_MOVE, WM_SIZE};
 use super::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
-use super::input::api::OTHER_APP_WINDOW;
+use super::input::foreground::OTHER_APP_WINDOW;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use super::{Hwnd, Point};
 

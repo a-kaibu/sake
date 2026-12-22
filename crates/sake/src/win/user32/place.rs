@@ -20,7 +20,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use super::input::{OTHER_APP_THREAD, SWP_ZORDER, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use super::input::api::OTHER_APP_WINDOW;
+use super::input::foreground::OTHER_APP_WINDOW;
 use super::frame::WS_CLIPSIBLINGS;
 use super::menu::set::{Reframe, SWP_FRAME};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};

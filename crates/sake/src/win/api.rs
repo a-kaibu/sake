@@ -175,7 +175,8 @@ impl Dll {
     /// (guest/dynamic.golden)。
     ///
     /// # 契約
-    /// - 後: usp10 は `None`、wtsapi32 は ERROR_FILE_NOT_FOUND、他は ERROR_SUCCESS @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
+    /// - 拒む: 最後のエラーを変えない usp10 は `None`
+    /// - 後: wtsapi32 は ERROR_FILE_NOT_FOUND、他は ERROR_SUCCESS @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
     #[must_use]
     pub const fn error_after_load(self) -> Option<WinError> {
         match self {

@@ -13,8 +13,10 @@
 //! WM_IME_SETCONTEXT を送る。
 
 mod effect;
+mod focus;
 
 pub use self::effect::Effect;
+use self::focus::{drop_focus, focus, unfocus};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -663,37 +665,6 @@ pub const fn position(rect: super::Rect) -> [i32; 4] {
     [rect.left, rect.top, rect.right.saturating_sub(rect.left), rect.bottom.saturating_sub(rect.top)]
 }
 
-/// フォーカスを `hwnd` へ移す段。
-///
-/// # 契約
-/// - 拒む: 別の一番上の親の下のウィンドウからの移動、またはキューを作れなければ `End`
-/// - 後: 既にそのウィンドウなら何もしない。同じ一番上の親の下のウィンドウからは [`switch_focus`]。無ければ焦点を移し、見えていれば入力文脈の状態の窓を開いたことにし ([`super::Window::ime_status_open`])、WM_IME_SETCONTEXT と WM_SETFOCUS (wParam は [`super::input::Desktop::partner`]) を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — キューを作った後で止まる
-fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    super::msg::ensure_queue_in(ctx, thread)?;
-    // 借りた欄を読みながら同じ欄へ書くと Flux が止まるので、先に写す。
-    let focused = super::msg::queue(ctx.dll_mut(), thread)?.focus;
-    match focused {
-        Some(current) if current == hwnd => Ok(Vec::new()),
-        Some(current) if ctx.dll().root(current) == ctx.dll().root(hwnd) => switch_focus(ctx, thread, current, hwnd),
-        Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
-        None => {
-            super::msg::queue(ctx.dll_mut(), thread)?.focus = Some(hwnd);
-            if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
-                window.ime_status_open = window.visible;
-            }
-            let partner = ctx.dll().desktop.partner_word();
-            let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
-            let set_focus = Step::Send(Send::values(hwnd, WM_SETFOCUS, partner, 0));
-            if super::needs::ime_detached(ctx, hwnd) {
-                return Ok(vec![context, Step::Error(crate::win::error::WinError::INVALID_HANDLE), set_focus, Step::Succeed]);
-            }
-            Ok(vec![context, set_focus])
-        }
-    }
-}
-
 /// WM_PAINT を送るウィンドウか: 見えていて、更新の領域がある。
 ///
 /// # 契約
@@ -702,55 +673,6 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
 #[must_use]
 pub(super) fn needs_paint(user: &User, hwnd: Hwnd) -> bool {
     super::family::shown(user, hwnd) && user.window(hwnd.0).is_some_and(|window| !window.update.is_empty())
-}
-
-/// 同じ一番上の親の下で、フォーカスを `current` から `hwnd` へ移す段。
-///
-/// Windows 実機 (guest/dxmenu.golden): ダイアログとその子の間では、WM_KILLFOCUS (移る先)・WM_IME_SETCONTEXT (0) を元へ、
-/// WM_IME_SETCONTEXT (1)・WM_SETFOCUS (元) を先へ送る。先の WM_IME_SETCONTEXT の既定の処理は WM_IME_NOTIFY を送らない。
-/// 失う側の描き直しは最後のエラーを変えず、得る側の描き直しでは 0 (guest/ctlpaint.golden)。
-///
-/// # 契約
-/// - 拒む: 待ち行列が無ければ内部の不変条件の違反。imm32 で入力文脈を外したウィンドウなら `End` (測っていない)
-/// - 後: フォーカスを替え、上の四つを送る段と、間に最後のエラーを 0 にする段 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 待ち行列を引く途中で止まる
-fn switch_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, current: Hwnd, hwnd: Hwnd) -> Result<Vec<Step>, End> {
-    if super::needs::ime_detached(ctx, hwnd) || super::needs::ime_detached(ctx, current) {
-        return Err(unsupported(API, User32Case::FocusFromOtherWindow));
-    }
-    super::msg::queue(ctx.dll_mut(), thread)?.focus = Some(hwnd);
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
-        window.ime_status_open = false;
-    }
-    Ok(vec![
-        Step::Send(Send::values(current, WM_KILLFOCUS, hwnd.0, 0)),
-        Step::Send(Send::values(current, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
-        Step::Succeed,
-        Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
-        Step::Send(Send::values(hwnd, WM_SETFOCUS, current.0, 0)),
-    ])
-}
-
-/// フォーカスを外す段 (新しいフォーカスはこのスレッドに無い)。
-///
-/// # 契約
-/// - 後: 焦点があれば外し、WM_KILLFOCUS (wParam は [`super::input::Desktop::partner`]) と WM_IME_SETCONTEXT を送る段。無ければ何もしない @test(sake::guests mcivideo::the_default_host_matches_windows)
-/// - 変える: ctx
-fn unfocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
-    let Some(hwnd) = ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
-    let partner = ctx.dll().desktop.partner_word();
-    vec![Step::Send(Send::values(hwnd, WM_KILLFOCUS, partner, 0)), Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
-}
-
-/// フォーカスを WM_KILLFOCUS を送らずに外す段。
-///
-/// # 契約
-/// - 後: フォーカスがあれば外し、WM_IME_SETCONTEXT (0、ISC_SHOWUIALL) の段。無ければ何もしない @test(sake::guests showframed::the_default_host_matches_windows)
-/// - 変える: ctx
-fn drop_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
-    let Some(hwnd) = ctx.dll_mut().queues.get_mut(&thread).and_then(|queue| queue.focus.take()) else { return Vec::new() };
-    vec![Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL))]
 }
 
 /// 列を送り終えた。

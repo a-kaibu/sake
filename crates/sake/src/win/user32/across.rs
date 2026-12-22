@@ -11,7 +11,7 @@ mod proofs;
 use kome::ThreadId;
 
 use super::frame::{WS_CAPTION, WS_POPUP};
-use super::input::api::OTHER_APP_WINDOW;
+use super::input::foreground::OTHER_APP_WINDOW;
 use super::defproc::{WM_ERASEBKGND, WM_NCPAINT};
 use super::input::{self, OTHER_APP_THREAD, Raise, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use super::place::{HWND_NOTOPMOST, Presence, WS_CHILD};
