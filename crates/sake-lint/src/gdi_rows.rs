@@ -133,11 +133,11 @@ pub(crate) const MOVIE_RULE: Rule = Rule {
 };
 
 /// Direct3D 9 の三角形の画素を塗るファイル。
-const RASTER: &str = "crates/sake/src/win/d3d9/raster.rs";
+const RASTER: &str = "crates/sake/src/win/drawing/raster.rs";
 /// 並びをまとめて混ぜるファイル。
-const WHOLE: &str = "crates/sake/src/win/d3d9/raster/whole.rs";
-/// 裏の面を窓へ写すファイル。
-const PRESENT: &str = "crates/sake/src/win/d3d9/present.rs";
+const WHOLE: &str = "crates/sake/src/win/drawing/raster/whole.rs";
+/// 命令を塗り、窓へ見せる画素の四つ目を消すファイル。
+const PAINT: &str = "crates/sake/src/win/drawing.rs";
 /// 端数の無いテクセルの並びをまとめて混ぜる呼び出し (アルファの試験の無いときと、するとき)。
 const WHOLE_ROWS: [&str; 2] = ["whole::row(self.dye, blend, alpha, texels, rest)", "whole::tested(self.dye, blend, alpha, drawn, texels, rest)"];
 /// 長さの決まった並びの上で混ぜる周。長さの分からない並びを一つずつつなぐと、コンパイラは SIMD の命令にしない。
@@ -153,7 +153,7 @@ fn d3d9_rows(repo: &Repo, report: &mut Report) {
             report.add(WHOLE, 1, format!("長さの決まった並びの周 ({lanes}) が無い: コンパイラが SIMD の命令にできない"));
         }
     }
-    for path in [WHOLE, PRESENT] {
+    for path in [WHOLE, PAINT] {
         for (line, content) in (1usize..).zip(repo.text(path).lines()) {
             if content.contains(".flatten()") || content.contains(".flat_map(") {
                 report.add(path, line, "画素の成分を一つずつつなぐ並びは SIMD の命令にならない: 画素の配列のまま計算する");
@@ -179,7 +179,7 @@ fn chains_channels(repo: &mut Repo) {
 
 /// 自己試験: 窓へ写す画素を一バイトずつつなぐ。
 fn presents_by_byte(repo: &mut Repo) {
-    repo.append(PRESENT, "fn slow(pixels: &[[u8; 4]]) -> Vec<u8> { pixels.iter().flat_map(|[blue, green, red, _]| [*blue, *green, *red, 0]).collect() }\n");
+    repo.append(PAINT, "fn slow(pixels: &[[u8; 4]]) -> Vec<u8> { pixels.iter().flat_map(|[blue, green, red, _]| [*blue, *green, *red, 0]).collect() }\n");
 }
 
 /// Direct3D 9 の画素の規則。
