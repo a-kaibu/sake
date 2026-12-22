@@ -169,6 +169,18 @@ fn settled(size: Size, bits: u64) -> u64 {
     }
 }
 
+/// 指数の欄。
+///
+/// # 契約
+/// - 後: 符号を除いたビット `magnitude` の、仮数の欄より上 (16 ビットに収まる)
+///
+/// 篩型で絞らない: ビットの並びはどの値でも
+#[flux_rs::spec(fn(Size, u64) -> u32)]
+fn exponent_of(size: Size, magnitude: u64) -> u32 {
+    let [low, high, ..] = magnitude.wrapping_shr(layout(size).fraction).to_le_bytes();
+    u32::from(u16::from_le_bytes([low, high]))
+}
+
 /// 整数の値への丸め。
 ///
 /// # 契約
@@ -183,7 +195,7 @@ fn rounded(size: Size, toward: Toward, x: u64) -> u64 {
     let Layout { fraction, bias, .. } = layout(size);
     let sign = sign_of(size, x);
     let magnitude = x ^ sign;
-    let exponent = u32::try_from(magnitude.wrapping_shr(fraction)).unwrap_or(u32::MAX);
+    let exponent = exponent_of(size, magnitude);
     let whole = bias.saturating_add(fraction);
     if exponent >= whole || magnitude == 0 {
         return x;
@@ -325,7 +337,7 @@ pub fn to_word(sign: Sign, size: Size, width: IntWidth, x: u64) -> u64 {
     let Layout { fraction, bias, .. } = layout(size);
     let negative = sign_of(size, x) != 0;
     let magnitude = x ^ sign_of(size, x);
-    let exponent = u32::try_from(magnitude.wrapping_shr(fraction)).unwrap_or(u32::MAX);
+    let exponent = exponent_of(size, magnitude);
     // 2 の `up` 乗以上、2 の `up + 1` 乗未満。
     let Some(up) = exponent.checked_sub(bias) else { return 0 };
     let top = 1u64.wrapping_shl(bits.wrapping_sub(1));

@@ -130,44 +130,60 @@ macro_rules! host {
 host!(double_bin, double_un, f64, doubles, double_bits, 64);
 host!(single_bin, single_un, f32, singles, single_bits, 32);
 
-/// 変換の定義 (ホストの変換は、範囲の外を近い方の端に、NaN を 0 にする)。
-#[expect(clippy::as_conversions, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss, reason = "ホストの変換の規則そのものが定義")]
+/// 整数に最も近い (同じ近さなら偶数の) 倍精度の値の定義。標準ライブラリの十進の読み取りは、正しく丸める。
+fn nearest_double(x: i128) -> i128 {
+    double_bits(x.to_string().parse().unwrap())
+}
+
+/// 整数に最も近い単精度の値の定義。
+fn nearest_single(x: i128) -> i128 {
+    single_bits(x.to_string().parse().unwrap())
+}
+
+/// 0 の方へ丸めて、`bits` ビットの整数の範囲の近い方の端に収めた値の定義 (NaN は 0)。小数点以下を捨てた十進の表示は正確。
+fn whole(x: f64, sign: Sign, bits: u32) -> i128 {
+    if x.is_nan() {
+        return 0;
+    }
+    clamp(format!("{:.0}", x.trunc()).parse().unwrap_or(if x < 0.0 { i128::MIN } else { i128::MAX }), bits, sign)
+}
+
+/// 変換の定義。
 fn changed(op: Change, a: u128) -> u128 {
-    let ints = |sign| seen(a, 32, sign);
+    let ints = |sign| seen(a, 32, sign).into_iter();
     let low = |lanes: [i128; 2]| glue(&[lanes[0], lanes[1], 0, 0], 32);
     let (one, two) = (singles(a), doubles(a));
     match op {
         Change::Promote => glue(&[double_bits(f64::from(one[0])), double_bits(f64::from(one[1]))], 64),
-        Change::Demote => low([single_bits(two[0] as f32), single_bits(two[1] as f32)]),
-        Change::FromInts(sign, Size::Single) => glue(&ints(sign).into_iter().map(|x| single_bits(x as f32)).collect::<Vec<i128>>(), 32),
-        Change::FromInts(sign, Size::Double) => glue(&ints(sign).into_iter().take(2).map(|x| double_bits(x as f64)).collect::<Vec<i128>>(), 64),
-        Change::ToInts(Sign::Signed, Size::Single) => glue(&one.into_iter().map(|x| i128::from(x as i32)).collect::<Vec<i128>>(), 32),
-        Change::ToInts(Sign::Unsigned, Size::Single) => glue(&one.into_iter().map(|x| i128::from(x as u32)).collect::<Vec<i128>>(), 32),
-        Change::ToInts(Sign::Signed, Size::Double) => low([i128::from(two[0] as i32), i128::from(two[1] as i32)]),
-        Change::ToInts(Sign::Unsigned, Size::Double) => low([i128::from(two[0] as u32), i128::from(two[1] as u32)]),
+        // 倍精度の値は、どれも小数点以下 1074 桁までの十進で正確に書ける。
+        Change::Demote => low([0, 1].map(|at| single_bits(format!("{:.1074}", two[at]).parse().unwrap()))),
+        Change::FromInts(sign, Size::Single) => glue(&ints(sign).map(nearest_single).collect::<Vec<i128>>(), 32),
+        Change::FromInts(sign, Size::Double) => glue(&ints(sign).take(2).map(nearest_double).collect::<Vec<i128>>(), 64),
+        Change::ToInts(sign, Size::Single) => glue(&[0, 1, 2, 3].map(|at| whole(f64::from(one[at]), sign, 32)), 32),
+        Change::ToInts(sign, Size::Double) => low([0, 1].map(|at| whole(two[at], sign, 32))),
     }
 }
 
 /// 一語の整数を浮動小数点にして全ての欄に並べた値の定義。
-#[expect(clippy::as_conversions, clippy::cast_precision_loss, reason = "ホストの変換の規則そのものが定義")]
 fn from_word(sign: Sign, size: Size, x: u64) -> u128 {
-    match (sign, size) {
-        (Sign::Signed, Size::Single) => glue(&[single_bits(x.cast_signed() as f32); 4], 32),
-        (Sign::Unsigned, Size::Single) => glue(&[single_bits(x as f32); 4], 32),
-        (Sign::Signed, Size::Double) => glue(&[double_bits(x.cast_signed() as f64); 2], 64),
-        (Sign::Unsigned, Size::Double) => glue(&[double_bits(x as f64); 2], 64),
+    let x = match sign {
+        Sign::Signed => i128::from(x.cast_signed()),
+        Sign::Unsigned => i128::from(x),
+    };
+    match size {
+        Size::Single => glue(&[nearest_single(x); 4], 32),
+        Size::Double => glue(&[nearest_double(x); 2], 64),
     }
 }
 
 /// 最下位の欄を一語の整数にした値の定義。
-#[expect(clippy::as_conversions, clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "ホストの変換の規則そのものが定義")]
 fn to_word(sign: Sign, size: Size, a: u128) -> u64 {
-    match (sign, size) {
-        (Sign::Signed, Size::Single) => (singles(a)[0] as i64).cast_unsigned(),
-        (Sign::Unsigned, Size::Single) => singles(a)[0] as u64,
-        (Sign::Signed, Size::Double) => (doubles(a)[0] as i64).cast_unsigned(),
-        (Sign::Unsigned, Size::Double) => doubles(a)[0] as u64,
-    }
+    let x = match size {
+        Size::Single => f64::from(singles(a)[0]),
+        Size::Double => doubles(a)[0],
+    };
+    let bytes = whole(x, sign, 64).to_le_bytes();
+    u64::from_le_bytes(core::array::from_fn(|at| bytes[at]))
 }
 
 /// 整数の列で書いた二項演算の定義。

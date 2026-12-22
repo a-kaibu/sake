@@ -119,7 +119,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 拒む: 近似の演算 (RCP・RSQRT) なら `None`
     /// - 後: 参照実行器の Mxcsr::binary と同じ、`dst` に書く値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.settled
+    /// - 変える: self
     pub(super) fn float_op(&mut self, op: Float, lanes: Lanes, dst: XmmReg, src: Xmm) -> Option<V128> {
         let (size, extent) = (lanes.size(), extent(lanes));
         let b = match extent {
@@ -160,6 +160,9 @@ impl Exec<'_> {
     /// # 契約
     /// - 後: MXCSR を確かめてからの [`Floats::arithmetic`]
     /// - 変える: self.b, self.settled
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, FloatBin, Size, Extent, [V128; 2]) -> V128)]
     fn computed(&mut self, op: FloatBin, size: Size, extent: Extent, values: [V128; 2]) -> V128 {
         self.steady();
         self.arithmetic(op, size, extent, values)
@@ -169,7 +172,10 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 入力に非正規化数か NaN があれば抜け、他は `op` の値 (入力の一つなので、それも非正規化数でも NaN でもない)
-    /// - 変える: self.b, self.settled
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, FloatBin, Size, Extent, [V128; 2]) -> V128)]
     fn chosen(&mut self, op: FloatBin, size: Size, extent: Extent, [a, b]: [V128; 2]) -> V128 {
         self.require_inputs(size, extent, [a, b]);
         let value = self.float(op, size, a, b);
@@ -181,7 +187,10 @@ impl Exec<'_> {
     /// # 契約
     /// - 前: `a` と `b` は NaN でない @caller
     /// - 後: 述語が成り立つ欄が全て 1、他は 0 の値
-    /// - 変える: self.b
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, Predicate, Size, [V128; 2]) -> V128)]
     fn predicate(&mut self, predicate: Predicate, size: Size, [a, b]: [V128; 2]) -> V128 {
         let (order, [a, b]) = match predicate {
             Predicate::Equal => (Order::Equal, [a, b]),
@@ -200,7 +209,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 小さければ CF、等しければ ZF、大きければどれも立てず、OF・SF・AF・PF は 0。非正規化数か NaN なら抜ける @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.settled, self.flags
+    /// - 変える: self
     pub(super) fn compare_flags(&mut self, size: Size, a: XmmReg, b: Xmm) {
         let b = self.scalar(size, b);
         let a = self.lowest(size, self.xmm(a));
@@ -215,7 +224,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 大きさ `from` の最下位の欄をもう一方の大きさにして、`dst` の最下位の欄だけを替えた値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.settled
+    /// - 変える: self
     pub(super) fn resize(&mut self, from: Size, dst: XmmReg, src: Xmm) -> V128 {
         let b = self.scalar(from, src);
         let value = match from {
@@ -232,7 +241,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の変換と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.settled
+    /// - 変える: self
     pub(super) fn convert(&mut self, kind: Convert, src: Xmm) -> V128 {
         match kind {
             Convert::Packed(Size::Single) => {
@@ -264,7 +273,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 範囲の外の欄か NaN があれば抜け、他は丸めた整数の欄 (倍精度は下の二つで、上は 0)
-    /// - 変える: self.b, self.settled
+    /// - 変える: self
     fn integers(&mut self, size: Size, truncate: bool, src: Xmm) -> V128 {
         let b = self.whole(src, true);
         self.steady();
@@ -277,8 +286,8 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 幅 `width` の符号つきの整数を大きさ `size` にして、`dst` の最下位の欄だけを替えた値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.settled
-    pub(super) fn from_int(&mut self, size: Size, width: Width, dst: XmmReg, src: Place) -> V128 {
+    /// - 変える: self
+    pub(super) fn float_from_int(&mut self, size: Size, width: Width, dst: XmmReg, src: Place) -> V128 {
         let value = self.read(width, src);
         let value = self.b.sign_extend(width, value);
         // 32 ビットの整数は、倍精度でいつも正確。
@@ -294,8 +303,8 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: `dst` を、丸めた幅 `width` の符号つきの整数 (上は 0) にする。範囲の外か NaN なら抜ける @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b, self.settled, self.next
-    pub(super) fn to_int(&mut self, size: Size, truncate: bool, width: Width, dst: Reg, src: Xmm) {
+    /// - 変える: self
+    pub(super) fn float_to_int(&mut self, size: Size, truncate: bool, width: Width, dst: Reg, src: Xmm) {
         let b = self.scalar(size, src);
         self.steady();
         let whole = self.vector(Packed::Un(VectorUn::Float(FloatUn::Round(toward(truncate)), size), b));

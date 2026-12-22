@@ -119,15 +119,15 @@ pub(crate) trait Floats {
     /// - 後: `a op b` の値
     /// - 変える: self
     fn float(&mut self, op: FloatBin, size: Size, a: V128, b: V128) -> V128 {
-        self.vector(Packed::Bin(VectorBin::Float(op, size), [a, b]))
+        self.lanewise(VectorBin::Float(op, size), a, b)
     }
 
-    /// ビットごとの和か積。
+    /// 欄ごとかビットごとの二項演算。
     ///
     /// # 契約
-    /// - 後: `op` が `VectorBin::Or` なら和、`VectorBin::And` なら積の値
+    /// - 後: `a op b` の値
     /// - 変える: self
-    fn joined(&mut self, op: VectorBin, a: V128, b: V128) -> V128 {
+    fn lanewise(&mut self, op: VectorBin, a: V128, b: V128) -> V128 {
         self.vector(Packed::Bin(op, [a, b]))
     }
 
@@ -170,7 +170,7 @@ pub(crate) trait Floats {
         let (above, infinity) = (self.every(size, above), self.every(size, bounds(size).infinity));
         let large = self.float(FloatBin::Compare(Order::Less), size, above, magnitude);
         let small = self.float(FloatBin::Compare(Order::Less), size, magnitude, infinity);
-        self.joined(VectorBin::And, large, small)
+        self.lanewise(VectorBin::And, large, small)
     }
 
     /// 絶対値が `least` 以上か 0 の欄の覆い。
@@ -186,7 +186,7 @@ pub(crate) trait Floats {
         let least = self.every(size, least);
         let large = self.float(FloatBin::Compare(Order::LessEqual), size, least, magnitude);
         let zero = self.zeros(size, x);
-        self.joined(VectorBin::Or, large, zero)
+        self.lanewise(VectorBin::Or, large, zero)
     }
 
     /// 覆い `ok` の、計算する欄が全て成り立たなければ抜ける。
@@ -237,11 +237,14 @@ pub(crate) trait Floats {
     /// # 契約
     /// - 後: `a` か `b` の `extent` の欄に非正規化数か NaN があれば抜ける作用。どちらもそうでないと覚える
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, Size, Extent, [V128; 2]) -> ())]
     fn require_inputs(&mut self, size: Size, extent: Extent, [a, b]: [V128; 2]) {
         let first = self.input(size, extent, a);
         let second = if a == b { None } else { self.input(size, extent, b) };
         let ok = match (first, second) {
-            (Some(a), Some(b)) => self.joined(VectorBin::And, a, b),
+            (Some(a), Some(b)) => self.lanewise(VectorBin::And, a, b),
             (Some(ok), None) | (None, Some(ok)) => ok,
             (None, None) => return,
         };
@@ -257,7 +260,7 @@ pub(crate) trait Floats {
     /// - 変える: self
     fn require_result(&mut self, size: Size, extent: Extent, r: V128, exact: V128) -> V128 {
         let normal = self.finite_above(size, r, bounds(size).least);
-        let ok = self.joined(VectorBin::Or, normal, exact);
+        let ok = self.lanewise(VectorBin::Or, normal, exact);
         self.require(size, extent, ok);
         self.readable(size, extent, r)
     }
@@ -268,6 +271,9 @@ pub(crate) trait Floats {
     /// - 前: `op` は和・差・積・商のどれか。制御の語は確かめてある @caller
     /// - 後: `extent` の欄が `a op b` の値 (他の欄は意味の無い値)。不正確の他の印を変えうるなら抜ける作用を足す @test(x64_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, FloatBin, Size, Extent, [V128; 2]) -> V128)]
     fn arithmetic(&mut self, op: FloatBin, size: Size, extent: Extent, [a, b]: [V128; 2]) -> V128 {
         if Self::DENORMALS_SIGNAL {
             self.require_inputs(size, extent, [a, b]);
@@ -277,13 +283,13 @@ pub(crate) trait Floats {
         let exact = match op {
             FloatBin::Mul => {
                 let (a, b) = (self.zeros(size, a), self.zeros(size, b));
-                let either = self.joined(VectorBin::Or, a, b);
+                let either = self.lanewise(VectorBin::Or, a, b);
                 let zero = self.zeros(size, r);
-                self.joined(VectorBin::And, zero, either)
+                self.lanewise(VectorBin::And, zero, either)
             }
             FloatBin::Div => {
                 let (a, zero) = (self.zeros(size, a), self.zeros(size, r));
-                self.joined(VectorBin::And, zero, a)
+                self.lanewise(VectorBin::And, zero, a)
             }
             FloatBin::Add | FloatBin::Sub | FloatBin::Least | FloatBin::Most | FloatBin::Compare(_) => self.zeros(size, r),
         };
@@ -332,7 +338,7 @@ pub(crate) trait Floats {
         let wide = self.vector(Packed::Un(VectorUn::Change(crate::ir::vector::Change::Promote), r));
         let normal = self.finite_above(Size::Double, wide, LEAST_SINGLE);
         let zero = self.zeros(Size::Double, a);
-        let ok = self.joined(VectorBin::Or, normal, zero);
+        let ok = self.lanewise(VectorBin::Or, normal, zero);
         self.require(Size::Double, extent, ok);
         self.readable(Size::Single, extent, r)
     }
@@ -355,7 +361,7 @@ pub(crate) trait Floats {
         let (low, high) = (self.every(size, top | sign), self.every(size, top));
         let above = self.float(FloatBin::Compare(Order::LessEqual), size, low, x);
         let below = self.float(FloatBin::Compare(Order::Less), size, x, high);
-        let ok = self.joined(VectorBin::And, above, below);
+        let ok = self.lanewise(VectorBin::And, above, below);
         self.require(size, extent, ok);
     }
 

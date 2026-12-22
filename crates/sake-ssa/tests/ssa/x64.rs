@@ -126,7 +126,9 @@ fn ordinary_x64_floats_stay_in_the_block() {
         let size = [Size::Single, Size::Double].into_iter().find(|size| {
             (0..50).all(|_| {
                 let mut cpu = Cpu::new(CODE);
-                XmmReg::ALL.into_iter().for_each(|reg| cpu.set_xmm(reg, plain(&mut rng, *size)));
+                for reg in XmmReg::ALL {
+                    cpu.set_xmm(reg, plain(&mut rng, *size));
+                }
                 cpu.set_reg(Reg::Rcx, rng.next());
                 cpu.mxcsr = Mxcsr::from_bits(STEADY);
                 stays(block, &cpu)

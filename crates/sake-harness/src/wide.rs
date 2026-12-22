@@ -162,9 +162,9 @@ pub fn case<C: Guest>(seed: u64, count: usize, lifts: impl Fn(&mut Flat, u64) ->
         *byte = rng.byte();
     }
     // 四つに一つの 16 バイトは、浮動小数点の値。
-    for slot in ram.bytes.chunks_exact_mut(16).skip(CODE_BYTES / 16) {
+    for slot in ram.bytes.as_chunks_mut().0.iter_mut().skip(CODE_BYTES / 16) {
         if rng.below(4) == 0 {
-            slot.copy_from_slice(&floats(&mut rng).to_le_bytes());
+            *slot = floats(&mut rng).to_le_bytes();
         }
     }
     let mut cpu = C::entry(&mut rng);

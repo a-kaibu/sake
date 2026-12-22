@@ -53,22 +53,31 @@ fn computes(op: Packed) -> Option<Size> {
         Packed::Bin(VectorBin::Float(FloatBin::Add | FloatBin::Sub | FloatBin::Mul | FloatBin::Div, size), _) | Packed::Un(VectorUn::Float(FloatUn::Sqrt | FloatUn::Round(_), size), _) => Some(size),
         Packed::Un(VectorUn::Change(Change::Promote), _) => Some(Size::Double),
         Packed::Un(VectorUn::Change(Change::Demote), _) => Some(Size::Single),
-        _ => None,
+        Packed::Const(_)
+        | Packed::Join(_)
+        | Packed::Splat(..)
+        | Packed::Bin(..)
+        | Packed::Un(..)
+        | Packed::Shift(..)
+        | Packed::Pick(..)
+        | Packed::Shuffle(..)
+        | Packed::Half(..)
+        | Packed::Mask(..)
+        | Packed::FromWord(..)
+        | Packed::ToWord(..)
+        | Packed::Test(..) => None,
     }
 }
 
 /// NaN の欄を、評価の決まった NaN にした値。
 fn canonical(size: Size, value: u128) -> u128 {
-    match size {
-        Size::Single => (0..4).fold(value, |value, at| {
-            let lane = u32::try_from(value >> (at * 32) & u128::from(u32::MAX)).unwrap();
-            if f32::from_bits(lane).is_nan() { value & !(u128::from(u32::MAX) << (at * 32)) | u128::from(NAN32) << (at * 32) } else { value }
-        }),
-        Size::Double => (0..2).fold(value, |value, at| {
-            let lane = u64::try_from(value >> (at * 64) & u128::from(u64::MAX)).unwrap();
-            if f64::from_bits(lane).is_nan() { value & !(u128::from(u64::MAX) << (at * 64)) | u128::from(NAN64) << (at * 64) } else { value }
-        }),
+    let bytes = value.to_le_bytes();
+    u128::from_le_bytes(match size {
+        Size::Single => bytes.as_chunks::<4>().0.iter().map(|lane| if f32::from_le_bytes(*lane).is_nan() { u32::try_from(NAN32).unwrap().to_le_bytes() } else { *lane }).collect::<Vec<_>>().concat(),
+        Size::Double => bytes.as_chunks::<8>().0.iter().map(|lane| if f64::from_le_bytes(*lane).is_nan() { NAN64.to_le_bytes() } else { *lane }).collect::<Vec<_>>().concat(),
     }
+    .try_into()
+    .unwrap())
 }
 
 /// 128 ビットの値の演算は、どれも module の中で評価と同じ値になる (計算の結果の NaN のビットは、評価の決まった NaN に揃えて比べる)。

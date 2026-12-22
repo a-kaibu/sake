@@ -159,13 +159,6 @@ fn shuffle(kind: Shuffle, imm: u8) -> [u8; 16] {
 }
 
 impl Exec<'_> {
-    /// # 契約
-    /// - 後: `a op b` の値
-    /// - 変える: self.b
-    fn lanewise(&mut self, op: VectorBin, a: V128, b: V128) -> V128 {
-        self.vector(Packed::Bin(op, [a, b]))
-    }
-
     /// 半分 (一語)。
     ///
     /// # 契約
@@ -317,10 +310,10 @@ impl Exec<'_> {
             }
             Sse::CompareFlags { size, signaling: _, a, b } => self.compare_flags(size, a, b),
             Sse::ConvertFromInt { size, width, dst, src } => {
-                let value = self.from_int(size, width, dst, src);
+                let value = self.float_from_int(size, width, dst, src);
                 self.set_xmm(dst, value);
             }
-            Sse::ConvertToInt { size, truncate, width, dst, src } => self.to_int(size, truncate, width, dst, src),
+            Sse::ConvertToInt { size, truncate, width, dst, src } => self.float_to_int(size, truncate, width, dst, src),
             Sse::Binary { op, dst, src } => {
                 let b = self.whole(src, true);
                 let a = self.xmm(dst);
@@ -449,7 +442,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 参照実行器の欄のシフトと同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b
+    /// - 変える: self
     fn shifted(&mut self, op: Shift, lane: Lane, a: V128, by: Value) -> V128 {
         let bits = lane.bits();
         let fits = self.b.bin_n(Bin::Ult, by, bits);
@@ -470,7 +463,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 拒む: 浮動小数点の演算 ([`super::float`] が写す) と、SSE2 に無い幅の組なら `None`
     /// - 後: 参照実行器の演算と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b
+    /// - 変える: self
     fn binary(&mut self, op: Binary, a: V128, b: V128) -> Option<V128> {
         Some(match op {
             Binary::Bits(Bits::And) => self.lanewise(VectorBin::And, a, b),
@@ -493,7 +486,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 拒む: SSE2 に無い幅の組なら `None`
     /// - 後: 参照実行器の欄の演算と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b
+    /// - 変える: self
     fn int(&mut self, op: Int, lane: Lane, a: V128, b: V128) -> Option<V128> {
         let op = match op {
             Int::Add => VectorBin::Add(lane),
@@ -521,7 +514,7 @@ impl Exec<'_> {
     ///
     /// # 契約
     /// - 後: 欄ごとの 32 ビットの積の上の 16 ビット
-    /// - 変える: self.b
+    /// - 変える: self
     fn high_words(&mut self, sign: Sign, a: V128, b: V128) -> V128 {
         let low = self.lanewise(VectorBin::MulLong(sign, Half::Low, Short::W), a, b);
         let high = self.lanewise(VectorBin::MulLong(sign, Half::High, Short::W), a, b);
@@ -533,7 +526,7 @@ impl Exec<'_> {
     /// # 契約
     /// - 拒む: SSE2 に無い幅の組なら `None`
     /// - 後: 参照実行器の演算と同じ値 @test(x64_blocks_and_their_rewrites_match_the_reference)
-    /// - 変える: self.b
+    /// - 変える: self
     fn mix(&mut self, op: Mix, a: V128, b: V128) -> Option<V128> {
         Some(match op {
             Mix::UnpackLow(lane) => self.vector(Packed::Shuffle([a, b], unpack(lane, false))),

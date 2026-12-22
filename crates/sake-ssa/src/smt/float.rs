@@ -262,8 +262,8 @@ pub(super) fn asked(body: &str, check: &str) -> String {
 /// 同値の問い `query` の浮動小数点の関数に、IEEE 754 の理論で書いた中身を与えた問い。
 ///
 /// # 契約
-/// - 後: 関数の宣言を定義に置き換え、z3 に解き方を任せる問い。浮動小数点の関数を使わない問いは、そのまま @test(vector_formulas_mean_what_the_lane_functions_compute)
+/// - 後: 関数の宣言を定義に置き換え、浮動小数点の理論の解き方を使う問い。浮動小数点の関数を使わない問いは、そのまま @test(vector_formulas_mean_what_the_lane_functions_compute)
 #[must_use]
 pub fn interpreted(query: &str) -> String {
-    query.replacen(&prelude(false), &prelude(true), 1).replacen(CHECK, "(check-sat)\n", 1)
+    query.replacen(&prelude(false), &prelude(true), 1).replacen(CHECK, "(check-sat-using qffp)\n", 1)
 }
