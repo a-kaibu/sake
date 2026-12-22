@@ -54,6 +54,7 @@ pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
 mod destroy;
+mod postable;
 mod richedit;
 mod timers;
 pub use timers::Timer;
