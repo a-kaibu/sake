@@ -1220,6 +1220,8 @@ sake::guests apistub::any_working_host_matches_windows
 sake::guests apistub::the_default_host_matches_windows
 sake::guests asmps10::any_working_host_matches_windows
 sake::guests asmps10::the_default_host_matches_windows
+sake::guests asyncio::any_working_host_matches_windows
+sake::guests asyncio::the_default_host_matches_windows
 sake::guests atof::any_working_host_matches_windows
 sake::guests atof::the_default_host_matches_windows
 sake::guests atoms::any_working_host_matches_windows
@@ -2013,6 +2015,8 @@ sake::guests insertmenu::any_working_host_matches_windows
 sake::guests insertmenu::the_default_host_matches_windows
 sake::guests invalall::any_working_host_matches_windows
 sake::guests invalall::the_default_host_matches_windows
+sake::guests iocp::any_working_host_matches_windows
+sake::guests iocp::the_default_host_matches_windows
 sake::guests joystick::any_working_host_matches_windows
 sake::guests joystick::the_default_host_matches_windows
 sake::guests jump::any_working_host_matches_windows
