@@ -122,6 +122,28 @@ static void both(const char *title, DWORD code) {
     open_wide("wide.parse", "ab", code, NULL, MMIO_PARSE);
 }
 
+/* 据えていない符号で、在るか無いファイルを開く。開けたファイルの符号と、手続きが 'DOS ' のものかを書く。 */
+static void unknown(const char *name, char *path) {
+    MMIOINFO info;
+    HMMIO mmio;
+    DWORD i;
+    for (i = 0; i < sizeof info; i++) {
+        ((BYTE *)&info)[i] = 0;
+    }
+    info.io_proc_code = FOURCC('N', 'O', 'N', 'E');
+    SetLastError(MARK);
+    mmio = mmioOpenA(path, &info, MMIO_READ);
+    answer(name, mmio != NULL);
+    put_value(" ret", info.error_ret);
+    if (mmio != NULL) {
+        mmioGetInfo(mmio, &info, 0);
+        put_value(" code", info.io_proc_code);
+        put(info.io_proc == (void *)mmioInstallIOProcA(FOURCC('D', 'O', 'S', ' '), NULL, MMIO_FINDPROC) ? " dos" : " other");
+        mmioClose(mmio, 0);
+    }
+    end();
+}
+
 void entry(void) {
     DWORD narrow = FOURCC('N', 'A', 'R', ' ');
     DWORD broad = FOURCC('W', 'I', 'D', ' ');
@@ -153,6 +175,11 @@ void entry(void) {
     widen(wide, "a");
     wide[1] = 0x3042;
     open_wide("wide.wid", NULL, broad, NULL, MMIO_READ);
+    widen(wide, "abcd");
+    wide[1] = 0x0100;
+    wide[2] = 0xFF41;
+    wide[3] = 0xE9;
+    open_wide("wide.near", NULL, narrow, NULL, MMIO_READ);
     line("remove.narrow.wide", mmioInstallIOProcW(narrow, NULL, MMIO_REMOVEPROC) == procedure);
     line("remove.wide.narrow", mmioInstallIOProcA(broad, NULL, MMIO_REMOVEPROC) == procedure);
     line("find.dos", mmioInstallIOProcW(FOURCC('D', 'O', 'S', ' '), NULL, MMIO_FINDPROC) == mmioInstallIOProcA(FOURCC('D', 'O', 'S', ' '), NULL, MMIO_FINDPROC));
@@ -163,6 +190,8 @@ void entry(void) {
     WriteFile(handle, "0123456789", 10, &written, NULL);
     CloseHandle(handle);
     open_wide("read", "mmiowide.tmp", 0, NULL, MMIO_READ);
+    unknown("unknown", "mmiowide.tmp");
+    unknown("unknown.none", "mmionone.tmp");
     open_wide("none", "mmionone.tmp", 0, NULL, MMIO_READ);
     open_wide("empty", "", 0, NULL, MMIO_READ);
     open_wide("folder", ".", 0, NULL, MMIO_READ);

@@ -1,1 +1,1 @@
-mmiowide xinputoff
+mmiowide

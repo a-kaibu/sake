@@ -9,7 +9,7 @@ use crate::win::xinput1_4::Xinput;
 use crate::win::xinput1_4::pads::{self, Reports, Strokes, Version};
 
 /// 実装している xinput1_3 の関数。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 8] = [
     api!(Xinput1_3, "XInputGetState", get_state),
     api!(Xinput1_3, "XInputSetState", set_state),
     api!(Xinput1_3, "XInputGetCapabilities", get_capabilities),
@@ -17,6 +17,7 @@ pub static APIS: [Api; 7] = [
     api!(Xinput1_3, "XInputGetBatteryInformation", get_battery_information),
     api!(Xinput1_3, "XInputGetKeystroke", get_keystroke),
     api!(Xinput1_3, "XInputGetStateEx", get_state_ex),
+    api!(Xinput1_3, "XInputGetDSoundAudioDeviceGuids", get_dsound_audio_device_guids),
 ];
 
 /// XInputGetState — コントローラ `user` の状態を尋ねる。
@@ -116,4 +117,18 @@ fn get_keystroke(ctx: &mut Ctx<'_, '_, Xinput>, (user, _reserved, out): (u32, u3
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, Va)) -> Result<Reply, End>)]
 fn get_state_ex(ctx: &mut Ctx<'_, '_, Xinput>, (user, state): (u32, Va)) -> Result<Reply, End> {
     pads::ask(ctx, Version::V1_3, user, state.get() != 0)
+}
+
+/// XInputGetDSoundAudioDeviceGuids — コントローラ `user` のヘッドセットの DirectSound の装置を尋ねる。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`。入れ物に書けなければ access violation
+/// - 後: [`pads::sound_devices`] の答え @test(sake::guests xinput::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, Va, Va)) -> Result<Reply, End>)]
+fn get_dsound_audio_device_guids(ctx: &mut Ctx<'_, '_, Xinput>, (user, render, capture): (u32, Va, Va)) -> Result<Reply, End> {
+    pads::sound_devices(ctx, Version::V1_3, user, render, capture)
 }

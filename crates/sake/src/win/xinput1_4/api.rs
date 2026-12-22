@@ -9,7 +9,7 @@ use super::Xinput;
 use super::pads::{self, Reports, Strokes, Version};
 
 /// 実装している xinput1_4 の関数。
-pub static APIS: [Api; 7] = [
+pub static APIS: [Api; 8] = [
     api!(Xinput1_4, "XInputGetState", get_state),
     api!(Xinput1_4, "XInputSetState", set_state),
     api!(Xinput1_4, "XInputGetCapabilities", get_capabilities),
@@ -17,6 +17,7 @@ pub static APIS: [Api; 7] = [
     api!(Xinput1_4, "XInputGetBatteryInformation", get_battery_information),
     api!(Xinput1_4, "XInputGetKeystroke", get_keystroke),
     api!(Xinput1_4, "XInputGetStateEx", get_state_ex),
+    api!(Xinput1_4, "XInputGetAudioDeviceIds", get_audio_device_ids),
 ];
 
 /// XInputGetState — コントローラ `user` の状態を尋ねる。
@@ -116,4 +117,18 @@ fn get_keystroke(ctx: &mut Ctx<'_, '_, Xinput>, (user, _reserved, out): (u32, u3
 #[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, Va)) -> Result<Reply, End>)]
 fn get_state_ex(ctx: &mut Ctx<'_, '_, Xinput>, (user, state): (u32, Va)) -> Result<Reply, End> {
     pads::ask(ctx, Version::V1_4, user, state.get() != 0)
+}
+
+/// XInputGetAudioDeviceIds — コントローラ `user` のヘッドセットの音の端点の名前を尋ねる。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: 二つの長さのどちらかが NULL なら ERROR_BAD_ARGUMENTS (名前の入れ物は NULL でもよい)。他は [`pads::headset`] の答え。入れ物にも長さにも書かない @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Xinput>, (u32, Va, Va, Va, Va)) -> Result<Reply, End>)]
+fn get_audio_device_ids(ctx: &mut Ctx<'_, '_, Xinput>, (user, _render, render_count, _capture, capture_count): (u32, Va, Va, Va, Va)) -> Result<Reply, End> {
+    pads::headset(ctx, user, render_count.get() != 0 && capture_count.get() != 0)
 }

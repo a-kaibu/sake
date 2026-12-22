@@ -1,6 +1,27 @@
 xinputoff: start
 xinput9_1_0.dll loaded error=0x000004d2
+  null.sound.first user=0x00000000 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.second user=0x00000000 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.both user=0x00000000 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.first user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.second user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.both user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.first user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.second user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.both user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
 xinput1_3.dll loaded error=0x00000000
+  null.stroke user=0x00000000 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.first user=0x00000000 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.second user=0x00000000 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.both user=0x00000000 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.stroke user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.first user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.second user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.both user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.stroke user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.first user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.second user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.sound.both user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
   off error=0x000004d2
   state user=0x00000000 got=0x0000048f error=0x000004d2 written=0x00000000 sum=0x46aab800
   caps user=0x00000000 got=0x0000048f error=0x000004d2 written=0x00000000 sum=0x46aab800
@@ -48,6 +69,24 @@ xinput1_3.dll loaded error=0x00000000
   on error=0x000004d2
   on user=0x00000000 got=0x0000048f error=0x00000000 written=0x00000000 sum=0x46aab800
 xinput1_4.dll loaded error=0x000036b7
+  null.stroke user=0x00000000 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.all user=0x00000000 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.count user=0x00000000 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.second user=0x00000000 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.render user=0x00000000 got=0x0000048f error=0x00000000 written=0x00000000 sum=0x46aab800
+  null.audio.capture user=0x00000000 got=0x0000048f error=0x00000000 written=0x00000000 sum=0x46aab800
+  null.stroke user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.all user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.count user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.second user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.render user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.capture user=0x00000004 got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.stroke user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.all user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.count user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.second user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.render user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
+  null.audio.capture user=0x000000ff got=0x000000a0 error=0x000004d2 written=0x00000000 sum=0x46aab800
   off error=0x000004d2
   state user=0x00000000 got=0x0000048f error=0x000004d2 written=0x00000000 sum=0x46aab800
   caps user=0x00000000 got=0x0000048f error=0x000004d2 written=0x00000000 sum=0x46aab800

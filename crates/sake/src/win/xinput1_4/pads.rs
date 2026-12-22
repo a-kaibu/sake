@@ -221,3 +221,40 @@ pub(in crate::win) fn keystroke(ctx: &mut Ctx<'_, '_, Xinput>, version: Version,
     }
     reply(ctx, got.answer)
 }
+
+/// `XInputGetDSoundAudioDeviceGuids` の答え。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`。入れ物に書けなければ access violation
+/// - 後: 二つの入れ物のどちらかが NULL なら ERROR_BAD_ARGUMENTS。9.1.0 は二つの GUID を 0 にし (番号に関わらず)、1.3 は書かない。答えは [`headset`] @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 入れ物に書いた後で最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Xinput>, Version, u32, Va, Va) -> Result<Reply, End>)]
+pub(in crate::win) fn sound_devices(ctx: &mut Ctx<'_, '_, Xinput>, version: Version, user: u32, render: Va, capture: Va) -> Result<Reply, End> {
+    const GUID_LEN: usize = 16;
+    let valid = render.get() != 0 && capture.get() != 0;
+    if valid && version == Version::V9_1_0 {
+        for out in [render, capture] {
+            if let Err(raised) = ctx.write_or_raise(out, &[0; GUID_LEN])? {
+                return Ok(raised);
+            }
+        }
+    }
+    headset(ctx, user, valid)
+}
+
+/// ヘッドセットの音の装置を尋ねる関数の答え。`valid` は他の引数が正しいか。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: [`absent`] の答え。`XInputEnable(FALSE)` で止めていても最後のエラーを 0 にする @test(sake::guests xinputoff::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Xinput>, u32, bool) -> Result<Reply, End>)]
+pub(in crate::win) fn headset(ctx: &mut Ctx<'_, '_, Xinput>, user: u32, valid: bool) -> Result<Reply, End> {
+    reply(ctx, absent(user, valid, Reports::On))
+}
