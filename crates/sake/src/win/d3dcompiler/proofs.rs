@@ -13,7 +13,7 @@ use super::program::{Level, declared, declares, level, read_program};
 use super::reflect::{answers as reflects, made_by, named};
 use super::reflection::{Statistics, address};
 use super::resources::{Name, Resources, Type, interface_slot, read_binding};
-use super::signature::pixel_system;
+use super::signature::{holds, pixel_system};
 
 /// 全ての頭: 受ける頭は DXBC・版 1・言われた大きさのもので、位置の表は (32 ビットの計算のまま) 入れ物に収まる。
 #[kani::proof]
@@ -299,4 +299,19 @@ fn d3dcompiler_bindings() {
     let Some(read) = read_binding(&body, false, 0) else { panic!("中身に収まる記録") };
     assert!(read.shape == [words[1], words[5], words[6], words[7], words[2], words[3], words[4]] && read.space == [0, words[5]]);
     assert!(read.name.place == Place(32) && read.name.text.is_empty());
+}
+
+/// 全ての数と大きさ: 数が増えても大きさが減っても受けられるようにはならず、0 個はどの大きさでも、1 個は要素より 16 バイト短い大きさから受ける。
+#[kani::proof]
+#[kani::unwind(4)]
+fn d3dcompiler_signature_sizes() {
+    let (count, size): (u32, u32) = (kani::any(), kani::any());
+    let bytes = crate::guest::host_len(size);
+    for (tag, least) in [(*b"ISGN", 8), (*b"OSG5", 12), (*b"PSG1", 16)] {
+        assert!(holds(0, tag, bytes));
+        assert_eq!(holds(1, tag, bytes), size >= least);
+        if count > 0 && holds(count, tag, bytes) {
+            assert!(holds(count - 1, tag, bytes) && u64::from(count) * 24 <= u64::from(size) + 16);
+        }
+    }
 }

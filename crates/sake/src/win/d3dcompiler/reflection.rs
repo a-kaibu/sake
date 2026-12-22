@@ -7,7 +7,7 @@ use super::container::Container;
 use super::part::Tag;
 use super::program::{Level, Program, level, read_program};
 use super::resources::{Resources, read_resources};
-use super::signature::{Parameter, read_signature};
+use super::signature::{Parameter, holds, read_signature};
 
 /// 入力の署名 (先のものほど優先。部品を取り出す関数とは逆に、古い版を先に選ぶ)。
 const INPUTS: &[Tag] = &[*b"ISGN", *b"ISG1"];
@@ -134,7 +134,7 @@ impl Reflection {
         let mut signatures = [Vec::new(), Vec::new(), Vec::new()];
         for (read, found) in signatures.iter_mut().zip([Some(input), Some(output), find(PATCHES)]) {
             if let Some((tag, body)) = found {
-                if body.size() < 8 {
+                if !body.word(0).is_some_and(|count| holds(count, tag, body.size())) {
                     return Err(Unread::Missing);
                 }
                 *read = read_signature(&body, tag, pixel).ok_or(Unread::Broken)?;

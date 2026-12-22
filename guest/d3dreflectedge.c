@@ -303,6 +303,7 @@ static void declarations(void) {
 static void signatures(void) {
     static const char *const NAMES[] = {"SV_Target", "sv_target", "SV_Depth", "sV_dEPTH", "SV_DepthGreaterEqual", "SV_DepthLessEqual", "SV_Coverage", "SV_StencilRef", "SV_InnerCoverage", "SV_Position", "SV_Targets", "SV_Dept", "COLOR"};
     static const char *const IN[] = {"ISGN", "ISG1"}, *const OUT[] = {"OSGN", "OSG5", "OSG1"}, *const PATCH[] = {"PCSG", "PSG1"};
+    static const DWORD SIZES[][2] = {{0, 0}, {0, 1}, {0, 3}, {0, 4}, {0, 5}, {0, 8}, {0, 9}, {1, 1}, {1, 4}, {2, 1}, {2, 4}, {2, 24}, {3, 1}, {3, 40}};
     DWORD i, k, size;
     for (i = 0; i < 2; i++) {
         size = signature(NAMES, SOME(NAMES), 24, i * 5);
@@ -350,15 +351,20 @@ static void signatures(void) {
     size = signature(TWO, 2, 24, 0);
     add("ISGN", words, size);
     reflect("same twice", box, finish());
-    for (i = 0; i <= 8; i += 4) {
-        words[0] = 0;
-        words[1] = 8;
-        with_program(0x50);
-        add("ISGN", words, i);
-        brief("input bytes", i);
-        with_program(0x50);
-        add("PCSG", words, i);
-        brief("patch bytes", i);
+    /* 受ける大きさの境目 (数, 大きさ)。1 個以上で受けると、Windows は区画の外も読むので、断る大きさだけを書く。 */
+    for (i = 0; i < SOME(SIZES); i++) {
+        for (k = 0; k < 3; k++) {
+            static const char *const KINDS[] = {"ISGN", "OSG5", "PSG1"};
+            static const DWORD STRIDES[] = {24, 28, 32};
+            DWORD many = SIZES[i][0], bytes = many == 0 ? SIZES[i][1] : STRIDES[k] * many - 16 - SIZES[i][1];
+            words[0] = many;
+            words[1] = 8;
+            with_program(0x50);
+            add(KINDS[k], words, bytes);
+            say(KINDS[k]);
+            hex(many);
+            brief(" bytes", bytes);
+        }
     }
 }
 

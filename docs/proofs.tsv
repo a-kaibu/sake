@@ -95,6 +95,7 @@ d3dcompiler_pixel_names	21	SV_Target の全ての大文字と小文字の組
 d3dcompiler_programs	21	20 バイトまでの全ての本体
 d3dcompiler_reflection_interfaces	17	任意の IID
 d3dcompiler_reflection_names	4	任意の 2 バイトの名前三つ
+d3dcompiler_signature_sizes	4	任意の数と大きさ
 d3dcompiler_statistics_order	38	統計の区画の任意の 37 語
 d3dcompiler_strip_flags	5	任意の旗と印
 d3dcompiler_type_relations	5	三つの型の任意の記録の位置

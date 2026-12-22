@@ -340,6 +340,12 @@ kani = "d3dcompiler_statistics_order"
 domain = "統計の区画の任意の 37 語"
 
 [[check]]
+apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::GetInputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetOutputParameterDesc", "d3dcompiler!ID3D11ShaderReflection::GetPatchConstantParameterDesc"]
+clauses = []
+kani = "d3dcompiler_signature_sizes"
+domain = "任意の数と大きさ"
+
+[[check]]
 apis = ["d3dcompiler!D3DReflect", "d3dcompiler!ID3D11ShaderReflection::GetThreadGroupSize"]
 clauses = []
 kani = "d3dcompiler_programs"

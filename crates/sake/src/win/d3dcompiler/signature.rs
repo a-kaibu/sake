@@ -65,25 +65,50 @@ pub(super) fn pixel_system(text: &[u8]) -> u32 {
     0
 }
 
+/// 印 `tag` の一つの要素のバイト数。
+///
+/// # 契約
+/// - 後: 24 に、流れの番号と精度のそれぞれ 4 を足した数 @test(sake::guests d3dreflect::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 印はどの値でも (署名でない印は 24)
+#[flux_rs::spec(fn([u8; _]) -> u32)]
+const fn stride(tag: Tag) -> u32 {
+    match extended(tag) {
+        (false, false) => 24,
+        (true, false) | (false, true) => 28,
+        (true, true) => 32,
+    }
+}
+
+/// `size` バイトの、印 `tag` の区画が、要素 `count` 個の署名として受けられる大きさか。
+///
+/// # 契約
+/// - 後: Windows は頭の 8 バイトを数えず、最後の要素の後ろの 8 バイトも求めないので、要素の大きさの和より 16 バイトまで短くてよい @kani(d3dcompiler_signature_sizes) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 数も大きさもどの値でも (64 ビットで比べるので溢れない)
+#[flux_rs::spec(fn(u32, [u8; _], usize) -> bool)]
+pub(super) const fn holds(count: u32, tag: Tag, size: usize) -> bool {
+    (count as u64).saturating_mul(stride(tag) as u64) <= (size as u64).saturating_add(16)
+}
+
 /// 印 `tag` の署名の区画 `body` を読む。
 ///
 /// # 契約
-/// - 拒む: 頭が無いか、区画の外を指せば `None`
+/// - 拒む: 数が無いか、区画の外を指せば `None`
 /// - 後: 記録の順の要素。画素シェーダー (`pixel`) では、決まった意味の番号が 0 の要素の番号を名前から決める @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectedge::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどの値でも (壊れた区画を拒むのが仕事)
 #[flux_rs::spec(fn(&Body, [u8; _], bool) -> Option<Vec<Parameter>>)]
 pub(super) fn read_signature(body: &Body<'_>, tag: Tag, pixel: bool) -> Option<Vec<Parameter>> {
-    let [count, table] = body.words(0)?;
-    let (streamed, precise) = extended(tag);
-    let stride = match (streamed, precise) {
-        (false, false) => 24,
-        (true, false) | (false, true) => 28,
-        (true, true) => 32,
-    };
+    let count = body.word(0)?;
     let mut parameters = Vec::new();
+    if count == 0 {
+        return Some(parameters);
+    }
+    let table = body.word(4)?;
+    let (streamed, precise) = extended(tag);
     for number in 0..count {
-        let at = Body::entry(table, stride, number)?;
+        let at = Body::entry(table, stride(tag), number)?;
         let (stream, at) = if streamed { (body.word(at)?, at.checked_add(4)?) } else { (0, at) };
         let [label, index, system, component, register, masks] = body.words(at)?;
         let [used, always, _, _] = masks.to_le_bytes();
