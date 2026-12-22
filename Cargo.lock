@@ -487,6 +487,7 @@ name = "sake-cli"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "getrandom",
  "sake",
  "sake-bench",
  "sake-harness",

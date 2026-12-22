@@ -5,7 +5,6 @@ use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use sake::host::Clock as _;
 use sake::run::Reference;
 use sake_host_native::NativeHost;
 use sake_linux::end::{End, Signal};
@@ -100,15 +99,11 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     };
     let mut host = NativeHost::new(PathBuf::new());
     let process = std::process::id();
-    // AT_RANDOM は実行ごとに違う値であればよい (ゲストがスタックの検査の値などに使う)。
-    let [a, b, c, d, e, f, g, h] = host.wall().utc.to_le_bytes();
-    let [i, j, k, l] = process.to_le_bytes();
-    let random = [a, b, c, d, e, f, g, h, i, j, k, l, a, b, c, d];
     let Some(name) = invocation.arguments.first() else { return ExitCode::from(crate::USAGE) };
     let arguments: Vec<_> = invocation.arguments.iter().map(CString::as_c_str).collect();
     let environment: Vec<_> = invocation.environment.iter().map(CString::as_c_str).collect();
     let identity = Identity { user: 1000, group: 1000, process, parent: 1 };
-    let contents = Contents { path: name, arguments: &arguments, environment: &environment, identity, random };
+    let contents = Contents { path: name, arguments: &arguments, environment: &environment, identity };
     let mut options = Options::default();
     if let Some(steps) = invocation.steps {
         options.step_limit = steps;

@@ -12,6 +12,9 @@ enum {
     SYS_getegid32 = 202, SYS_gettid = 224,
     SYS_set_thread_area = 243, SYS_get_thread_area = 244, SYS_exit_group = 252, SYS_ioctl = 54,
     SYS_poll = 168, SYS_rt_sigaction = 174, SYS_rt_sigprocmask = 175, SYS_sigaltstack = 186,
+    SYS_time = 13, SYS_setuid = 23, SYS_setgid = 46, SYS_getrlimit = 76, SYS_gettimeofday = 78, SYS_prctl = 172,
+    SYS_sendfile = 187, SYS_ugetrlimit = 191, SYS_setuid32 = 213, SYS_setgid32 = 214, SYS_sendfile64 = 239,
+    SYS_clock_gettime = 265, SYS_prlimit64 = 340, SYS_getrandom = 355, SYS_rseq = 386, SYS_clock_gettime64 = 403,
     SYS_set_tid_address = 258, SYS_set_robust_list = 311,
 };
 

@@ -23,7 +23,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<Option<[u8; N]>, Failure>)]
-    fn given<const N: usize>(&mut self, at: u32) -> Result<Option<[u8; N]>, Failure> {
+    pub(super) fn given<const N: usize>(&mut self, at: u32) -> Result<Option<[u8; N]>, Failure> {
         if at == 0 {
             return Ok(None);
         }
@@ -41,7 +41,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     ///
     /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32, &[u8]) -> Result<u32, Failure>)]
-    fn give(&mut self, at: u32, bytes: &[u8]) -> Result<u32, Failure> {
+    pub(super) fn give(&mut self, at: u32, bytes: &[u8]) -> Result<u32, Failure> {
         if at != 0 && self.memory.copy_out(at, bytes)? < bytes.len() { Err(Errno::BadAddress.into()) } else { Ok(0) }
     }
 

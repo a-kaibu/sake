@@ -1,4 +1,4 @@
-//! このプロセスの標準入力。待たずに様子を見られるように、別のスレッドが先に読む。
+//! このプロセスの標準入力と、OS の乱数。標準入力は、待たずに様子を見られるように、別のスレッドが先に読む。
 
 use std::io;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, sync_channel};
@@ -91,6 +91,13 @@ impl Input for StandardInput {
     fn consume(&mut self, count: usize) {
         self.done = self.done.saturating_add(count);
     }
+
+    ///
+    /// 篩型で絞らない: 切れ端はどの長さでも (埋めるだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut [u8]) -> Result<(), StorageError>)]
+    fn random(&mut self, out: &mut [u8]) -> Result<(), StorageError> {
+        getrandom::fill(out).map_err(|_| StorageError::Failed)
+    }
 }
 
 #[cfg(test)]
@@ -116,6 +123,16 @@ mod tests {
         // 終わった入力は、何度見ても終わっている。
         assert_eq!(input.arrived().unwrap(), b"");
         assert_eq!(input.wait(None).unwrap(), Arrival::Ended);
+    }
+
+    #[test]
+    fn random_bytes_differ() {
+        let mut input = StandardInput::new(io::empty());
+        let [mut first, mut second] = [[0; 32]; 2];
+        input.random(&mut first).unwrap();
+        input.random(&mut second).unwrap();
+        assert_ne!(first, second);
+        assert_ne!(first, [0; 32]);
     }
 
     #[test]

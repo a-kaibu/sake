@@ -10,7 +10,7 @@ use crate::{Repo, Report, Rule};
 const SOURCE: &str = "crates/sake-linux/src/";
 
 /// モジュールと、使ってよい他のモジュール。
-const LAYERS: [(&str, &[&str]); 14] = [
+const LAYERS: [(&str, &[&str]); 15] = [
     ("lib", &[]),
     ("areas", &[]),
     ("errno", &[]),
@@ -19,11 +19,12 @@ const LAYERS: [(&str, &[&str]); 14] = [
     ("end", &["elf"]),
     ("space", &["end"]),
     ("stack", &["elf"]),
+    ("thread", &["errno", "stack"]),
     ("mman", &["areas", "elf", "end", "errno", "space", "stack"]),
     ("segments", &["errno"]),
     ("signals", &["end", "errno"]),
-    ("calls", &["end", "errno", "input", "mman", "segments", "signals", "stack"]),
-    ("run", &["calls", "elf", "end", "input", "mman", "segments", "signals", "space", "stack"]),
+    ("calls", &["end", "errno", "input", "mman", "segments", "signals", "thread"]),
+    ("run", &["calls", "elf", "end", "input", "mman", "segments", "signals", "space", "stack", "thread"]),
     ("tests", &[]),
 ];
 

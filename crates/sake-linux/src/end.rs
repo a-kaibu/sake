@@ -75,6 +75,16 @@ pub enum Case {
     PipeControl,
     /// 起きるはずの無いことを限りなく待つか、届いたバイトを読まずに入力の終わりを待つ (`poll`)。
     EndlessPoll,
+    /// 他のプロセスの資源の上限 (`prlimit64`)。
+    OtherProcess,
+    /// 資源の上限を替える (`prlimit64`)。
+    ChangeLimit,
+    /// 名前の読み書きでない命令 (`prctl`)。
+    ProcessControl,
+    /// 区間の番地を入れたまま、やり直せる区間を届ける (`rseq`)。
+    ActiveSection,
+    /// 使った CPU の時間か、他のプロセスか記述子の指す時計 (`clock_gettime`)。
+    OtherClock,
 }
 
 /// 実行の終わり方。

@@ -129,7 +129,7 @@ impl Placed {
         words.extend(arguments.iter().map(CString::as_c_str));
         let environment: Vec<CString> = ENVIRONMENT.iter().map(|(name, value)| CString::new(format!("{name}={value}"))).collect::<Result<_, _>>()?;
         let environment: Vec<&CStr> = environment.iter().map(CString::as_c_str).collect();
-        let contents = Contents { path: &path, arguments: &words, environment: &environment, identity, random: [7; 16] };
+        let contents = Contents { path: &path, arguments: &words, environment: &environment, identity };
         // この機械の、置ける最も低い番地。
         let lowest = std::fs::read_to_string("/proc/sys/vm/mmap_min_addr")?.trim().parse()?;
         let mut host = FakeHost::new(Behavior::default());
@@ -354,6 +354,12 @@ fn segment_operations() -> impl Strategy<Value = Vec<[u32; 6]>> {
 #[test]
 fn startup_calls_match_linux() {
     assert_eq!(place(linux::STARTUP).unwrap().compare(&[], &[]).unwrap().end, Finish::Exited(0));
+}
+
+/// glibc が始めに使うシステムコールの答えが、この機械の Linux の通り。最後は、書けない並びを届けて SIGSEGV で終わる。
+#[test]
+fn runtime_calls_match_linux() {
+    assert_eq!(place(linux::RUNTIME).unwrap().compare(&[], &[]).unwrap().end, Finish::Signaled(11));
 }
 
 /// シグナルの設定と poll の操作の並び (guest/linux/signal.c)。

@@ -13,7 +13,7 @@ use sake_testkit::linux;
 fn start(exe: &[u8], input: &mut impl Input, options: Options) -> (Outcome, Vec<u8>) {
     let mut host = FakeHost::new(Behavior::default());
     let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
-    let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity, random: [0; 16] };
+    let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity };
     let outcome = run(&mut host, input, &mut Reference, exe, contents, options);
     (outcome, host.stdout().to_vec())
 }
@@ -52,6 +52,11 @@ impl Input for Pieces {
                 self.left.remove(0);
             }
         }
+    }
+
+    fn random(&mut self, out: &mut [u8]) -> Result<(), StorageError> {
+        out.fill(1);
+        Ok(())
     }
 }
 

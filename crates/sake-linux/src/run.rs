@@ -21,6 +21,7 @@ use crate::segments::{Refused, Segments};
 use crate::signals::{Fate, Signals};
 use crate::space::Space;
 use crate::stack::{self, Contents};
+use crate::thread::Thread;
 
 /// 実行の設定。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,6 +62,7 @@ const TIME_STAMP_LEN: u32 = 2;
 struct Process<R> {
     memory: ProcessMemory<R>,
     thread: ThreadId,
+    own: Thread,
     cpu: Cpu,
     segments: Segments,
     signals: Signals,
@@ -77,12 +79,12 @@ struct Process<R> {
 #[flux_rs::spec(fn<H, I, X>(&mut H, &mut I, &mut X, &[u8], Contents, Options) -> Outcome)]
 pub fn run<H: Clock + Console + Control, I: Input, X: Executor>(host: &mut H, input: &mut I, executor: &mut X, exe: &[u8], contents: Contents<'_>, options: Options) -> Outcome {
     let region = executor.begin();
-    let mut process = match load(host, region, exe, contents, options) {
+    let mut process = match load(host, input, region, exe, contents, options) {
         Ok(process) => process,
         Err(end) => return Outcome { end, steps: 0, peak_guest_bytes: 0 },
     };
     let end = loop {
-        match process.advance(host, input, executor, contents, options) {
+        match process.advance(host, input, executor, options) {
             Ok(None) => {}
             Ok(Some(end)) | Err(end) => break end,
         }
@@ -93,20 +95,22 @@ pub fn run<H: Clock + Console + Control, I: Input, X: Executor>(host: &mut H, in
 /// 実行ファイルを置き、最初のスレッドを実行待ちにする。
 ///
 /// # 契約
-/// - 拒む: 読めないか扱わない実行ファイル、大きすぎる引数、kome の失敗と資源の上限なら `End`
+/// - 拒む: 読めないか扱わない実行ファイル、大きすぎる引数、乱数を作れないホスト、kome の失敗と資源の上限なら `End`
 /// - 後: 区画と最初のスタックを置き、入口から始まるスレッドを持つプロセス
-/// - 変える: host
-/// - 失敗: 変えうる host — 実行の識別を取った後で止まる
+/// - 変える: host, input
+/// - 失敗: 変えうる host, input — 乱数か実行の識別を取った後で止まる
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn<H, R>(&mut H, R, &[u8], Contents, Options) -> Result<Process<R>, End>)]
-fn load<H: Control, R: sake_guestmem::region::Region>(host: &mut H, region: R, exe: &[u8], contents: Contents<'_>, options: Options) -> Result<Process<R>, End> {
+#[flux_rs::spec(fn<H, I, R>(&mut H, &mut I, R, &[u8], Contents, Options) -> Result<Process<R>, End>)]
+fn load<H: Control, I: Input, R: sake_guestmem::region::Region>(host: &mut H, input: &mut I, region: R, exe: &[u8], contents: Contents<'_>, options: Options) -> Result<Process<R>, End> {
     let image = elf::parse(exe, TASK_END).map_err(|error| match error {
         ElfError::Unsupported(feature) => End::Unsupported(Unsupported::Image(feature)),
         ElfError::Malformed(malformed) => End::BadImage(malformed),
     })?;
     let [.., features] = cpuid::leaf(FEATURE_LEAF);
-    let stack = stack::initial(TASK_END, &image, contents, features).ok_or(End::ArgumentsTooLong)?;
+    let mut random = [0; 16];
+    input.random(&mut random).map_err(End::Host)?;
+    let stack = stack::initial(TASK_END, &image, contents, features, random).ok_or(End::ArgumentsTooLong)?;
     let (kernel, _) = Kernel::new(host.begin(), options.limits)?;
     let (mark, entry) = (image.stack, image.entry);
     let mut memory = ProcessMemory::new(Space::new(kernel, region)?, image, u64::from(options.lowest))?;
@@ -116,7 +120,7 @@ fn load<H: Control, R: sake_guestmem::region::Region>(host: &mut H, region: R, e
     let mut cpu = Cpu::new(entry.get());
     cpu.set_reg(Reg::Esp, stack.pointer.get());
     cpu.selectors = Selectors::LINUX;
-    Ok(Process { memory, thread, cpu, segments: Segments::default(), signals: Signals::default(), steps: 0 })
+    Ok(Process { memory, thread, own: Thread::new(contents.path, contents.identity), cpu, segments: Segments::default(), signals: Signals::default(), steps: 0 })
 }
 
 /// CPU のアクセスの種類の、kome での種類。
@@ -152,7 +156,7 @@ impl<R: sake_guestmem::region::Region> Process<R> {
     /// - 後: プロセスが終わっていればその終わり方、続くなら `None`
     /// - 変える: executor, host, self
     /// - 失敗: 変えうる executor, host, self — 進める途中で止まる
-    fn advance<H: Clock + Console + Control, I: Input, X: Executor<Region = R>>(&mut self, host: &mut H, input: &mut I, executor: &mut X, contents: Contents<'_>, options: Options) -> Result<Option<End>, End> {
+    fn advance<H: Clock + Console + Control, I: Input, X: Executor<Region = R>>(&mut self, host: &mut H, input: &mut I, executor: &mut X, options: Options) -> Result<Option<End>, End> {
         if host.halted() {
             return Ok(Some(End::Halted));
         }
@@ -166,13 +170,14 @@ impl<R: sake_guestmem::region::Region> Process<R> {
         let end = match exit {
             Exit::Budget => return Ok(None),
             Exit::Trap(Trap::Interrupt(calls::VECTOR)) => {
-                let mut service = Service { memory: &mut self.memory, host, input, identity: contents.identity, segments: &mut self.segments, signals: &mut self.signals };
+                let mut service = Service { memory: &mut self.memory, host, input, thread: &mut self.own, segments: &mut self.segments, signals: &mut self.signals };
                 match service.call(&mut self.cpu)? {
                     calls::Outcome::Continue => {
                         self.cpu.selectors = self.cpu.selectors.returned();
                         return self.resume();
                     }
                     calls::Outcome::Exit(code) => End::Exited(code),
+                    calls::Outcome::Killed(signal) => End::Signaled(signal),
                 }
             }
             Exit::Fault(at) => {

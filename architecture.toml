@@ -145,7 +145,7 @@ process_globals = []
 
 [component.sake-cli]
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
-dependencies = ["flux-rs", "sake", "sake-bench", "sake-host-native", "sake-linux", "sake-prof"]
+dependencies = ["flux-rs", "getrandom", "sake", "sake-bench", "sake-host-native", "sake-linux", "sake-prof"]
 unsafe = false
 host_io = ["build.rs", "src/linux.rs", "src/linux/input.rs", "src/main.rs", "tests/prof.rs"]
 io_paths = []

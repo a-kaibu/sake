@@ -24,3 +24,5 @@ pub const SEGMENT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-segme
 pub const STARTUP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-startup.elf"));
 /// シグナルの設定と poll を行い、答えを書く (guest/linux/signal.c)。
 pub const SIGNAL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-signal.elf"));
+/// glibc が始めに使うシステムコール (乱数・上限・名前・時刻・使う人など) の答えを書く。
+pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-runtime.elf"));

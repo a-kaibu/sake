@@ -15,6 +15,8 @@ pub enum Errno {
     Access,
     /// EFAULT: 触れられない番地。
     BadAddress,
+    /// EBUSY: 既に届けてある。
+    Busy,
     /// EEXIST: 既にある。
     Exists,
     /// ENODEV: その記述子は対応づけられない。
@@ -23,6 +25,8 @@ pub enum Errno {
     Invalid,
     /// ENOTTY: 端末でない記述子への、端末への命令。
     NotTerminal,
+    /// ESPIPE: 位置を持たない。
+    NotSeekable,
     /// ENOSYS: その番号のシステムコールは無い。
     NoCall,
 }
@@ -42,10 +46,12 @@ impl Errno {
             Errno::NoMemory => 12,
             Errno::Access => 13,
             Errno::BadAddress => 14,
+            Errno::Busy => 16,
             Errno::Exists => 17,
             Errno::NoDevice => 19,
             Errno::Invalid => 22,
             Errno::NotTerminal => 25,
+            Errno::NotSeekable => 29,
             Errno::NoCall => 38,
         }
     }
