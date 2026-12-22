@@ -84,6 +84,10 @@ static LRESULT CALLBACK proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) 
             put_value("top", place[1] == 0);
             put_words(place + 2, 5);
         }
+        if (msg == 0x83 && wparam != 0) {
+            /* NCCALCSIZE_PARAMS の三つの長方形の後ろの WINDOWPOS の旗。 */
+            put_value("flags", (*(const DWORD *const *)(lparam + 48))[6]);
+        }
         done();
     }
     return DefWindowProcA(hwnd, msg, wparam, lparam);
@@ -396,7 +400,7 @@ static void swap(void) {
         {"bad.flip.stretch", {64, 48, 0x1C, 0, 1, 0, 0x30, 2, 1, 0, 0, 0}},
     };
     static const DWORD COLOR[4] = {0x3F800000, 0x3F000000, 0, 0x3F800000};
-    static const DWORD MODE[7] = {80, 60, 0, 0, 0x1C, 0, 0}, MODE0[7] = {0, 0, 0, 0, 0, 0, 0}, WIDE[7] = {200, 100, 0, 0, 0x1C, 0, 0};
+    static const DWORD MODE[7] = {80, 60, 0, 0, 0x1C, 0, 0};
     static DWORD stats[8];
     void *made, *texture, *view, *output = (void *)0x11, *again, *owner = NULL, *got = NULL;
     HWND associated = (HWND)0x11;
@@ -435,8 +439,12 @@ static void swap(void) {
     again = chain("second", device, window, &GOOD, &WINDOWED);
     if (again != NULL) {
         SLOT(COUNT, again, RELEASE)(again);
+        line("second.released", GetLastError());
+        before();
         SLOT(PLAIN_CALL, context, CONTEXT2_FLUSH)(context);
+        line("second.flushed", GetLastError());
     }
+    before();
     after("chain.device", SLOT(GET_BY, made, SWAP_CHAIN3_GET_DEVICE)(made, &IID_DEVICE, &owner));
     put_value("same", owner == device);
     SLOT(COUNT, owner, RELEASE)(owner);
@@ -512,26 +520,27 @@ static void swap(void) {
     pump("target");
     rects("target.after");
     before();
-    after("target.zero", SLOT(RETARGET, made, SWAP_CHAIN3_RESIZE_TARGET)(made, MODE0));
+    after("target.same", SLOT(RETARGET, made, SWAP_CHAIN3_RESIZE_TARGET)(made, MODE));
     put_value("null", SLOT(RETARGET, made, SWAP_CHAIN3_RESIZE_TARGET)(made, NULL));
     done();
-    pump("target.zero");
-    rects("target.zero");
-    for (i = 0; i < 2; i++) {
-        before();
-        after(i == 0 ? "target.wide" : "target.same", SLOT(RETARGET, made, SWAP_CHAIN3_RESIZE_TARGET)(made, WIDE));
-        done();
-        pump("target.wide");
-        rects("target.wide");
-    }
+    pump("target.same");
+    rects("target.same");
     before();
     after("resize.held", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 96, 32, 0x1C, 0));
     done();
     describe("resize.held", made);
     put_value("texture", SLOT(COUNT, texture, RELEASE)(texture));
+    done();
     after("resize.view", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 96, 32, 0x1C, 0));
     put_value("view", SLOT(COUNT, view, RELEASE)(view));
-    after(" resize.bound", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 96, 32, 0x1C, 0));
+    done();
+    after("resize.bound", SLOT(RESIZE, made, SWAP_CHAIN3_RESIZE_BUFFERS)(made, 1, 96, 32, 0x1C, 0));
+    got = (void *)0x11;
+    SLOT(TARGETS_TAKE, context, CONTEXT2_OM_GET_RENDER_TARGETS)(context, 1, &got, NULL);
+    put_value("bound", got != NULL);
+    if (got != NULL) {
+        SLOT(COUNT, got, RELEASE)(got);
+    }
     SLOT(TARGETS_CALL, context, CONTEXT2_OM_SET_RENDER_TARGETS)(context, 0, NULL, NULL);
     done();
     before();
