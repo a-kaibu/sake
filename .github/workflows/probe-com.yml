@@ -1,0 +1,220 @@
+name: probe-com
+on:
+  push:
+    branches: [claude/project-thread-7t22ef]
+    paths: ['.github/workflows/probe-com.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: wcsunits
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > wcsunits.exe
+          H4sIAJqWKmsC/+1WXUwcVRQ+U4a6LD+7/hBbtTokvLS2650ZMWLEbEhZSKSyLRWMpui6O7KLsNvMzggkPixuMYwEn3wgJJIS+lBNTUxK+TGWQilosNRYbII8
+          2Fo12eJfbSwiKYz3zOwPCpW++QAnuXvPPfe753zn3Htn774Xm4ABABb+KU5YX5poy3nkkxzoy5jKG2TKp/IO+gNh7rAcqpU9DZzXEwyGFO5ViZPVIBcIcnsr
+          KrmGkE9y5AO4SwDKGRaebT7fnfB3BbYwmUwOwNYVhOzxlmCF+hYTgpLowc0m16SBs9UA2uMO7ClXCSnjAJ7+r+ScLLTRbjfFPQR3LkfXwTsUqUmhfRYbJ7R1
+          dfGpi1ccss+jeKgvxjRgzmBdtUdOhwmDbSx1Qm6TCsCIQ5bqQ14wcsLcDH9Zq3DFsCkbSupu6rnHOCf0AnHC0F1Ui91PzTG8G0PbcWhB1C499ygduD9j83EV
+          P1IWeZNhoMPJqPPa1To44N6vF6ALPfcExb0wxo+8ph0BllqcRUC/MOr15yurq/wsKQY/jv04VcfouccpnJ8/o+sA7Tv66EC7nrdQ7dano+cstoETT+CKwpji
+          Gv3RnjEeKWLJXmDUBwr3WKii3tOTRTtn4YRq0QpQ/enh2KOUn2ZMmyatwE5/J9KNla6WZYgAqF01L7906BqmEndpa+2nNwI5uk96hxd1Xe+5j9qL9DSKtsa6
+          6KRhaOvchhF7UX+nG+vlUmf5edcQ3uH2IgylLU7PtV5UclzRUTa6bFF/G8YSdmSdukW9urRFbWp6LnrVpn0VGa1uuxSZItFFq63/kq3/G1vxbCLgzrUCPqdd
+          i47eii4zjUMJHJPAdbgZLReViQgu2JPiZBRhYTrWOnJbTguUUyx6xaaNIqdx5LRAOY0bnGZaFo1gmbH36Meo3QjS1oVBis2IKVr9SWggCe2QGa3AIPYWrimy
+          DaRbkRGbz/9SYlJk8012JchuyaL+etpk9xGyK6HT2pcpetrZyKRJ72yc3nI85k30ZYRq68ZQLjPuPu0vpLfENJ5KQieT0A4XY9R24m1c8phtoACPDq+XGtS0
+          G+ZeliIzndbtjMnsNDIr1W7c0V4egjX2ssIsmk738mT28DJ1l4A7YM2zttM8azEbnTZPM0TPsXiOx6rcPamdhxV3dHA7GvCW/sHPa99V7Xf7EbLyqpo1Qk9j
+          5zdlw4lXaT4sOaDRG1aDASX8FBdWPLKSbV1hkYK+7OTLI/Fes//rf+QIl9LZPPMd1LnCdje19XFr/wd9Su2TtM3S9nMcs8CtPwdQ0hRQ3HLIK4XDdFQqKZWK
+          r8wT9NVLkBjLgWDtQZpjNVqq5YAiuQLGdCDcaCQP8LokB6V6UXD46uuhIfyGV1YMdUOI3XwTsiSD5JAdZBcpJwdIDQmRZtJC3iU95GMyREbIF2SGfEt+IHMk
+          jX+Q380L/JP8M3wF/z7fy3/Aj/MX+K/573lRKBScQo1QKzQIqnBRmBEuC0tCupgp3isGxJCoip1it3hM/FAcFD8XL4iXxd/FP8UlMe3xzZfY/yN/A7zO1wcA
+          DgAA
+          B64
+          set +e
+          timeout 60 ./wcsunits.exe > wcsunits.txt
+          echo "exit=$?"
+          sha256sum wcsunits.txt
+          echo BEGIN-wcsunits
+          gzip -9c wcsunits.txt | base64 -w 4000
+          echo END-wcsunits
+      - name: wcsunith
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > wcsunith.exe
+          H4sIAJqWKmsC/+1WXUwcVRQ+007psoWd1Yi2xtYh4aWt3d6Z6TZBS7JiWXigdgsVjKbVdXfsLi67ZHZGtokPi1sMI9kHEx8aTBpIm+oDfYJC0ZZCKWhQNEiI
+          Sl9aEnVb7U+alqyblvHemf1BodI3H+Akd++55373nO+ce+/s3fdGBCgAoOGf4oDlJYKb5fkvLdCbP1F8jqqeKD7o84fZJil0RHI3sh53MBiS2XdEVlKCrD/I
+          7t1fyzaGvKKtBMBVAVBN0XArLt/O+LsKa6gNlAUgbwEha7plWBF9jQEhkunBRWfXrAVHqw60ph1Yc64yUsUC7Pmv5Bw0tOHuBYx7Dh5fOpfB22QxIuOeodOE
+          8hYXH7t42yZ53bIb+6IMA8kZzIv2yGEzYLCRxk7QI1IBGLJJYiDkAT0nkpvur2ARrhxWZUVJw32t6BTrgJOAHDCwHmuJZ7A5Qe7GwCYyNBHUNq2oEw9cX9Ml
+          ZBU3VBX9gKIg7qCUOXW2AWpcBzQ7caEVdWPc6yPc0LvqMaCxxVEG+Auj3Hmttr7OR6Ny8JGxj0w1UFrRFxg+CFGAi5oG0L65F4/VO8XJepc2FbtsYvq7d5NF
+          pQnZOfyrNX80WkajvUApz5buMGFFebKrAHeO0jHFpNqJ+seWxHZMUdWnDZNqt+LfsXX6SmfLvE6o4/Bbbx66TrJJu2Ra+/ClIDRdPZ7BlKZpXU9he5m2FkAx
+          JzrwpG5oO76RRDxJ9I9PkJI5lRluzjlArnF7GQmlpqZutP4oW5yxYTo2b1JuD5IqxgvOPsBenWpKnZi6EZtl1MnocH3bdHQCxVJmpm+a6fuFKZ/JBNy6VMBX
+          1eux4Qexeap5IIOjMri4i1KLiDIWJQt25DjpRUhOJVqHHskpiTklYlcZdZhwGiWckpjTqM7p55aUHmxD4lP8PWrXg7R1kCDlRsQcrb4s1J+FxiVKtevEPiRr
+          ypj+dWbCiC7hblYYFOkSg10FYffQpNy6YLA7Q9hV4Gn1hxw99VJ03KB3KU1vPh3zPvGlh2o7QUI5jbj71L8IvYdU89ksdDwLjTspvbZjH5ElO5l+Ozk6nFap
+          U1PvGntZSZhpuG4XDWYXCLNK9e5j7eUhWGIv9xtF0/Be9hQOzmN3GbgNljxrW42zlmDwtHGaIXaZJud4pM7Vldt5WHBNz20iBnJR73Fz6rW6Ay4fgSy8rUaN
+          iKeR71ZlZYlHPtok2qDZE1aCftn3IhuW3ZJcaF5gEYPewuzLI/Nes/7rf+QYm9PpYuMddHyB7Qls62WX/g86j+3juM3g9mcak2SXnwOoiPhllxTyiOEwHlWK
+          cq3srXIHvQERMmPJHzxyEOdYTyz1kl8WnX592h9u1pMHeE+UgmJA4G3eQAAaw+97JFlXV4RYjTchjfKRBW1G21A1qkGHUQgdRS3oE3QK9aDzaAR9j66ga+h3
+          dBPlcVu4nZyde4l7mavhOrnTXDf3DTfJ/cT9xu3m9/Cv8G6+gW/iI/w0f4Wf5UEwCRbhaSEgSEJE+EzoEj4XzghfCd8Kk8KscE9ICbArb9fqS+z/kb8BxyRw
+          EgAOAAA=
+          B64
+          set +e
+          timeout 60 ./wcsunith.exe > wcsunith.txt
+          echo "exit=$?"
+          sha256sum wcsunith.txt
+          echo BEGIN-wcsunith
+          gzip -9c wcsunith.txt | base64 -w 4000
+          echo END-wcsunith
+      - name: wcskinds
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > wcskinds.exe
+          H4sIAJqWKmsC/+1Wb2xTVRQ/b+uwG91eQ6hhouONNMaglPenz2SEhbqMbtEphQ1mhiClfdkKWzfbVxlRw0ZZ3FvT6AdNCB80ky98MGpA/kz5s6XbIJERFQkI
+          GCYkpIABJEjmJHue+14fLVDmPpAYIye575573u+ce37n3nfffbWhHSgAMMG94oJ/lnZsRXO+KYKv80dK91M1I6V1TYEw0xZqbQx5WxifNxhslZl1EhOKBJlA
+          kKlcWsu0tPolhx3AswSghjLBrjzzWSPeKORQ06kigGkZCVlTzciK6Dk6hIjRgyftkwuuLg1oTQWwpkMZ8gYDsGgycjjVV6RD3NMwdTmAePsk7x2y1C5j/15e
+          KqFpDxYfQ6x1hPxe2QuwnNINhDMUPJCiy6HDYBaJwT6USr8jJDW3+nRO2uKSeJYHcBXwWP5Xsv4P1dbPuGAHsC7om41asg7NMdsxVPtm4qMpF7dgMoDG6KAp
+          ZvuJ2AEf600aUjOeJsZCYjQnF+vGvvkklplMMU+1HcCB54hJ+zK4/uqOdykK4i4qclu5sB6We5apIplftQ0i7vXEitr6ldHfLEqd3awc51R6X6WdUSrtplQA
+          et/1FWqd3YKzKAlVtptWqLbv0TE6aC5LRPJUk/1q9cBFa36io9yEUanIU2XPmFGJzOi1YOcqG4uYlXKiXmWU35OtyE/RALpRKbficzhP841XUZ2qSgPENz9B
+          V4x1qoDHJb1lk6qq6OpE193hw3/hqHcmwsvVXIBIQfIcdpqhe9ssMuMOovd8SipUFTnTU7L1rLzAHVtkN/CfG/h4NaUUph17StxbzypHI6eu5ikDiO/8U3OY
+          nnwHu5gGjL9EadGHO4lDOXfb3UeOAmX8xJWuH+Uid3TAFJ0wR64fIksRt+y5g7m6lXFl5MSV6AVa+aFjoL77ZMcIGx0voPeepPf+TFecMdKyZaPxmnI5OnAn
+          OkFt7NtdeGgCwxnwSznZWH9SjqzdkTPRQcuaN1etvtyPqNTC0F27cEBWWzneU4xFmae5u42AH2cNSGoSOWcQjWmrpYydSHb13083ZtMqZJAeQ9LJ6CitDBDS
+          Q4T0GJIe0kif7hxP1XZOjuHZvZ1MW6HY7uW99y70FnV3korUMmwhLvPT2Wk76lEsRjc1+WIYuLUGLu6h9MyHO7StQe8TC7Dn1Cp9h9zQS1ZFklIxqcN6UgdJ
+          UlXKjakV6yZkLdZSPS81s1hHIHuxFmBi5szEburVekhiN6dUrQbIUq10Vvdv3edhsq2bJD9K/UAAsocTKz296cJCxrm2v5gYyMl2i7ut/LpymaeJQDKPN0Uk
+          rnh2rUkc+/fFH2gMyA4Ie1skfLZ5fdh5m9uavA7Y6AtvCAT94YVMWPaG5MKCDIsU9BfevY0Ydzjrff+WbUxaX1iq3412Ztiq0HaMyf5fGkX7NWwTqfcFiH0S
+          21xsjtKpYwCWtAdkT6jVJ4XDZE5JrpX91d6gv1kib+tDAVlyB7RBILxRow667pM3tUkpXStTSteqBLBBCgWlZoF3+JuboSX8ti8ka+p/TKz6ndDE5rNFbDFb
+          wnLsi6ybfYVtYBtZhf2APcqeZ5PsdXaczedozsbN5l7mVnFerpFr4WLcR9x27iA3xH3HzeWf4x38Mr6eX837+Hb+Q/4zfif/BZ/gz/PFwhzhWaFSqBGWC17h
+          S2GP8K1wShgVLgnXBLezxlnrfMu5ybnZ+b7zF+dF52WnRZwhzhJLxBfEMnGx6BHXiU1iUJTFx/e1Ry1/A9ueg0sADgAA
+          B64
+          set +e
+          timeout 60 ./wcskinds.exe > wcskinds.txt
+          echo "exit=$?"
+          sha256sum wcskinds.txt
+          echo BEGIN-wcskinds
+          gzip -9c wcskinds.txt | base64 -w 4000
+          echo END-wcskinds
+      - name: wcsdigits
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > wcsdigits.exe
+          H4sIAJqWKmsC/+1WTWwbVRCebRfkuoltEFHDT8pGGCFK477dbQ4pWHJDa1sitE4THFREwbWX1sFZo/UuySFITpegPCL3UPVQQYRIywmVA0pJ60qEmKQJQs2B
+          RpFoD6j05BQkpIhGSVRleW/XWweShp7g0I60fvNm5s18Mzuzz68e7AIGAFj4OwXg36mLPK6nL7rg3Kap2gtM01Rt69FkhntPSR9RYh1cPCbLaZU7LHGKJnNJ
+          mduzv4XrSCcknxcgshegiWFhpPXrXba/67CB2cy4LDA2IE/psVFRfgPAwyWJvUKkfGYjBHpNQ0/JgafsyqYwB/DSesmRUN1k2U7snoJ7pwFiX72O3qdKXSpZ
+          T2wsAWJXF5+4eNunJGJqjGwYS0BzBscqiAFfyaya+kB3TWXUp0ipdNzKyXy51J9zlV0jPKD7itpvGVWfcwE4AygAeQfhiluIuEhnI/8k3dKma99mVA2QTWSS
+          9dJT/Gg4280wkAsw2jy+0Q4HIs1GPXVhVH1B7F4fe62lLar/7sipXnbSnFHeCPXXnSW6d3C3l2335vZ42UjUmNHHKxp2etUwXny+4D5/NetniRdGe6KhxkEY
+          7dHBCrIEGiY1B/ZT9retxR3EHTbVlgj7PeR34iHzZKjHgCyAdsoEro87Dr31xptjJbfu3ijpe4ptSB5ZNAxj8DEi9htkGDVn8UWiMwV9p6pp0DOU//gzWpSg
+          do2fD+bpkPWb0fDS9M3eK6orqBdYfdmh/TFCw+UqvrlNvAbxEp6avqnfcOOfsoW2vpnsFNKXnO7hGffwVXfjNTvgj8waAffhWb1wW19mOvO23WnbLhdhcBVl
+          JrL0QF0Zk1mHheli7+hdMS0QTEX9uhsXKKZLFNMCwXTJxPRzz5IZbHOxngTrN4P0fUKDNFoRy7CG75g675jmGhkT/MQxesRvA58FG3iYwZVl4KhnseRikqI3
+          NbndJRc91GKH+3w9fcOkbcwM8ZxV7xDNzSC5fWfl9i3NLYTn7qneB2GNeu+3EjNIvYcqR5aJO9v8BVizH7Zb/VCsIGqr6cDssWhksJwhrJiUC49TAZ2VP/l5
+          /Gu0OXKUmqwcGFxPj+rj7KGxy/8pyVrHYUnxQWc8k0geSaqZXVxGjSlqpXOlSJITldZlYd/Xnn98Rz7kynyRs+7Bkytktwh/llv7G3SOyL8nz5WS/hdufTnA
+          3q6kGlHScSmTIbuQpLaoiXBMTqQkqm1TkqoUTJobkoSaTgG8KymylBIFXyKVgo7M+3FFNdn7njzWfwIWbUIuVIO2oSZ0AMnoBPoUnUZfoYtoFE2gy2gWAf8I
+          v4Wv4Z/hd/LH+D7+OP8lP8Tn+R/4amGr8KzwsvCK0CzEhZSgCB8Jx4WTwoAwJywIy0Kt+JxYJ4ribnGf2CpKYqf4gaiLWHxQ/P+f/gIUyX9dAAwAAA==
+          B64
+          set +e
+          timeout 60 ./wcsdigits.exe > wcsdigits.txt
+          echo "exit=$?"
+          sha256sum wcsdigits.txt
+          echo BEGIN-wcsdigits
+          gzip -9c wcsdigits.txt | base64 -w 4000
+          echo END-wcsdigits
+      - name: wcsdigith
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > wcsdigith.exe
+          H4sIAJqWKmsC/+1WYWwTdRR/N05TytY26uJAkSPWGBC6/91Zk6lN6mTtPgw5mHYGI1rac+vsruR6JzNZYufRZMfShA+LIQaJEz4u8QMwGOhY2dgMcSayzAgf
+          DPKpgMaEwLJVsvP/v+vR6cbkk36Al1zv/d97/9/7vXf/d9etOzuBAgAa/i5B+HfpxJdr3WkXHF85uf4U1TS5/s22RJrZI6da5WgHE4tKUkphdouMrEpMQmK2
+          bGtmOlJx0ecFEBoAmiga5D9//8nGuwIV1CrKZZGxCXlKl82K6BUAj5Ys9h2E8p4VEMyagZ4SgKcMZUsjA/DqcsXhVF34tgnHPQ33L4dwfM0yfp8idir43rei
+          RIhe3HwM8b5PjkeVKF5QloHUDI5FFIO+UlgNwUD3LGXEJ4vJVMyqyXy4BM+5KK4eHsoDJe23jeovmSAcARSEIQfWCk9ic4HMxtBTZEkOXftGo/oQXggTtJfs
+          YkcaM10UBbkgpc7oV9thh7Dd8BMIo/oojnt79K3mloj2myOneOkJc0bPQgagd/MA9n6gd3npdm9ui5cWIsa0NlZZ96JXadTnNuTdJy9lAjTGodQ1dWsdWFEf
+          66/Et2DdhOrQA0S98UyhFgPqptsy6QEP/h1/xNwZ7jbI2KgHTeramGPXe++8O1qCdWcj+OQTdsek4TnDMPqfwOaAgcdRdRZewT7T0HOwhiQ9QvT9h0lbQupl
+          diY0RMas18ymF6euZy8qrpCWp7V5h/rHMEmXqzxxB6OG9KI+OXVdu+rWf8zkW3qmM5NIKzrdg9PuwUvu+st2wgvUEgnf0K9p+TvaPLV3yI77yo7LCZReTZTx
+          DNmwuczJ7MPsVCE7ck9Os5hTQbvi1vOE03nCaRZzOm9y+rm7aCZbVfDjZL1mkp7PSZJ6K2OZ1uDdUOfd0Fw9ZZIf/5RsCdjEr4FNvJHSq8rEUfdcCWKCsDc9
+          uddKEN0kotZ90k+eMGuEzQr1m1a/w6Q2A9d21qrtW1JbWL95X/3eCUv0e5tVmIH7faxqeB7D2eEvwJLnYZN1HgqV2G0dOjDPWEToL1cIC2bl1GpiINNyi53R
+          f41sF9pIyMKR0f1kqzZG7xr9/j8USe3YLco+2BtLxxOtCaXtZSatRGWlyrnQJErxKutjYX+vPf94j+xjynqBsb6DfQtst7E+wCz9DjqO7efwdbHk/4VZ3g7Q
+          0JlQBDkVE9NpvAqLSrMSb4xK8aRIvC1yQhFDCXOBi1BSSYAPRVkSkzzniyeT0JH+KCYrpvrAi8f6T0CjlciF1qKNqAntQHtQH/oCHUVfo2/QOfQd+gHdQBXs
+          4+xqdh37HPsSu4/dzx5gB9gT7Bn2AruGY7jnuQZuK9fMiZzEKVwPd4D7jDvM3eKKHPDP8hv4Wt7Pv84LfIRv5T/mP+GzfC//sPn/v/wFxnVG2AAMAAA=
+          B64
+          set +e
+          timeout 60 ./wcsdigith.exe > wcsdigith.txt
+          echo "exit=$?"
+          sha256sum wcsdigith.txt
+          echo BEGIN-wcsdigith
+          gzip -9c wcsdigith.txt | base64 -w 4000
+          echo END-wcsdigith
+      - name: wcsblank
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > wcsblank.exe
+          H4sIAJqWKmsC/+1Wf2gbVRz/3hY1y/ILsVidY1cJKJOl795RxmSRrLbp1G7LWtuK02qa3Fy6NJHL3VakQupRyLkFxL+6IbpuKoIIhc2SKpaWbsk/LWJL59xf
+          syDEOfGPam1D7fneXa6ptqv+p7B94fK+7/s+38/38+69dy8HXuwGBgAs8Ffzwz9bN3mcO75wwqUtk1VZpnGy6vlj0ST7uph4TQx1seFQPJ6Q2A6BFeU4G42z
+          dYea2a5ERPB6AIL1AI2MBaYzb86ZfDdgE7OVcRpiTEHu0mOqov4mgHtLEbOFYDlnM/j7dKC7ROAuU5nWyALs3WhypFQPaRDBPQL/3s4RfOUG415J6JZI2765
+          JMiy9uUTile9YiQkhcgQYwTonMG6RqLfa8CgknKg205l1CsKsUTYmJO+uJTPtgZXC3ftjrLO37SKD1k/XADkh2EH8QoPknCBno3hHbRLN13nTq3iHOkE8xYP
+          zeJG96d6GAYyfkaeV2c7oSl4WKuhFFrFJwT3wnhLc1urcsueqfNYjuZJRt6/BLAbOK0h85LHqv5wqmaQ4I6qez2d1uYW7apy2a4s3Cc/RxP21Hms8r6Uz0L4
+          GHlbymfVnfsH7KT178nLVtVH3Z+2F7yEepA5TwFGTPW5ye95mtrQq0EKQD6rT4EUaH/lyMvjJVpXXyU5AVTlxY6RoqZpAw+QsE8jx1K2Ff4gp04PpPsrac0L
+          1H/7ffp6AvJ1bj4wTI/bKb2WWpy+2TclOQPKmEVZtsq/jNByGfvnS4Q1oBbVyembyqxL/SY11paeSU0ipWhzDc24hr5z1V43C55er+BB9UdlbElZZk4Om7iI
+          icsEGbWCOrkUTdhV1qS/hYXpQt/obTUtEE0F5YZLHaOarlBNC0TTFV3Ttd6iXmxr4XfKpxdJn6VFao2KZVlDK9CJFWimltHF596iKT5T+KewvnC0QqGWKZ5l
+          VEeZo9rYAJDdTRBf0m+cq/5a72IprYmm6ejMPqNy+gzNuugYWSaTNes/AeuuaLWxogU7Gc7dQ3cG6LukNThQ1girdn32IRqg+/5Xbl79vvVw8BiFrN78ag1N
+          VS5b2scn/vdGDyVARywUP+6Fk+Gk7j3JJqWQKDlsqyJCPOIo3Rfmne3+27ckzZb9W6xxF/avii0Sf5Bd/zuUJfEcea6WxmfZjeMA9d1RKSgmwkIySXoNgtQs
+          RfaH4pGYQEfbxKgkBKJ6h0xCSsQAjgtiXIjx2BuJxaAreSIsSrp7R5vb+E9gQVuQE21HO1EjakJvoPfQR+gzlEU5NIGm0LdoDtm4bVwV9xi3i3uKO829y/Vz
+          l7ivuHFuinsUP46r8QHcgo/gLnwC9+B38Bn8Af4Y5/HXeAb/jOfwItawg3+YZ3mOf5p/hj/Et/B3b9//3v4E5z6xTgAMAAA=
+          B64
+          set +e
+          timeout 60 ./wcsblank.exe > wcsblank.txt
+          echo "exit=$?"
+          sha256sum wcsblank.txt
+          echo BEGIN-wcsblank
+          gzip -9c wcsblank.txt | base64 -w 4000
+          echo END-wcsblank
+      - name: wcsblanh
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > wcsblanh.exe
+          H4sIAJqWKmsC/+1WXWwUVRQ+A6suZf9ibKyRhkH3xRq2d+6kIRg2GZp2IVJl20rXiPxsdwe7ZbtrZmfoPjRm66TJjrg+GB+wJoSCiSQ+2ARtWkxKm9JWE0qC
+          BQSesIlxRRJebC1r7XjvzE632lJ90wROMnvPPfc73/nuzP3ZV95IAwMANvirCfDPliaPa/N5F3y5YWrLINMwteW1tliKfVtKviWFO9hIOJFIymyryEpKgo0l
+          2Lq9zWxHMir6vADBeoAGxgY/NXYes/huwzpmI+MyxViCPMXHUkX9dQCPFyNWC8FSznoQegygp0jgKVFZ1sAC7FhrcqRUF2kQwW2Cf2+nCL5ijXGfLKZl0h5e
+          XxRkW/nyCcVhnxQNy2EyxJgBOmewr5Ao+EwYVFAO9MCpjPgkMZ6MmHMyPi7lK1uBq4VH9lBZ+6xe/ikrwBlAAgw5iZd/moTzdG8MbaZduujaq/TyU6QTnLR5
+          aRY3sjvTxTCQExhlTptph6Zgo15DKfTyswT3+ti+5lCLeteRq/PajkySjElhAWAbXIAMQO5Nr1378XhNP0Ee0XZ42+3N+/Tr6kWHOv+EsoembK/z2pWdGb+N
+          MDLKsxm/3XCe7HOQVtg+qdg1P3V/qcz7CHk/c5oCzJjm95Df0zR1V7cO5HRTeo1JkAIHD+0/MFakdfdUkD1AdZ5rHS7out73FAn7dbIxlbL8H2TfGYHsiQpa
+          8wz13ztJX1BAucXNBYbohjtu1NIK03d6vpNdAXXUpi7alXvDtFzO8dUCYQ1oBW1q+o4649auZEZD2WuZKaQWytwD19wDN921t6yC769W8FXtZ3V0QV1kOocs
+          XNTC5YKMVk6diQxN2FrSZLyF+el8z8gDNc0TTXn1tlsbpZrGqaZ5omnc0HSju2AU25j/jfIZRbK9tEitWbEka2AJemkJmqtlDPET79IUvyX8c1hdOFqi0EoU
+          LzOas8RRbS4AGNxGEF/TU85df6P7fjGtiaYZ6NxOs3L2Y5p1zjm8SCZr1X8RVv2i1eYXzTvI8MRjdGWAsUpagn0ljbBs3Q8+QwN05f/KzWk/tDQG2yhk+fLX
+          amiqetF2cOzS/9zopgRojYcTR33QGUlRr+0lNiWHJdlZtiwiJqLO4n1h3dmev50lWbbk32XNu/DEsth94vezq59DgyQ+QZ7rxfEZdu04QH06JgelZERMpUhv
+          lyg3y9Hd4UQ0LtLRkBSTxUDM6JBJyMk4wFFRSohxHvui8Th0pI5FJNlwH2rzmP8JbGgDcqFKVIUaUBPqQifRZ+gLdB59gy6jq+gmmkUOrpJ7nnuBq+YE7gPu
+          I66XG+AucOPcVc6LqzCH9+IQPoCTOI3fwR/iT3AfPou/xVfw9/gensW/Y4Z385v453ier+f38I18iH90+/739iegDbldAAwAAA==
+          B64
+          set +e
+          timeout 60 ./wcsblanh.exe > wcsblanh.txt
+          echo "exit=$?"
+          sha256sum wcsblanh.txt
+          echo BEGIN-wcsblanh
+          gzip -9c wcsblanh.txt | base64 -w 4000
+          echo END-wcsblanh
+      - name: wcsfold
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > wcsfold.exe
+          H4sIAJqWKmsC/+1WXUwcVRQ+Q7fNFtifNKJttTLE+mC1670z5QHTTVYqC0mRLqLQVEW3u6MsLrtkdkZI6gN0IWEga2JiFDU2kPpg7EvTlp81ipAVmqj4R2oV
+          +tDyoCv+NVgJRcJ478zOLpZVSEx8aU8y3HPP/e6533f2/vDokVZgAMAEfzcXrG+t5LMWvm+Fc1sni4aZysmixxsCEbZZDD8veptYnzcUCkvsUYEV5RAbCLGP
+          HKphm8J+wbEbwFMGUMmYoOqNw5yR7zLkMHmMVSdjELKnPoMV9XMAtqQiRguezJxN4OrUgPZUAnsmlWEVLMD+fxNHluolzQMEdxds3PrWwTskoVUi7fKmFCHT
+          2uKTFM86RL9X8gLczugBqhnMayi6HDoMttMc6B+ljDpEIRj26Zq0H5fmy12DK4VbdlPZEzV1tY1/qAXvsC44CcgF8a3ES5rItsMLPc7TpINnbEMJj3ox+rHJ
+          NjRakpAOMldtQ8k2p4nAGXlnyV4zceRt/fmkcZUkZLOyi7o/3RMHmmuWLKNoGD2u7LKTvxObtekHqtr/BHIDyW/p4AHQFz733xbeTHMFNriwBqaXQXwn9egp
+          a9yjFvSRjue8aTctEx6taHuJYSDmYuQFZbYRHvNUq8W0XmrBuwR3OJFiZeusz9GrqnzevaNjRtrTfxuJu50qOfBybvJhMqpFunq3U9Ynqd99t7tjRr6EF9xx
+          eox7nJSnsjiV7ByVrO7omCm6YpZ/G6HEegrohFj+wLKqqm5lUZmcSkYv25SxtrG6rvG2SRRdzLUNjtsGv7OVftu+pK2al/yUMWZ2vUmXLVW0TpXyY3RsObrC
+          tAymoX1paKyU0dhNHKdT9mbYabVcmprr/PpGdmleS4TXXHTWpnxFeV2gvJYIrwsar2mjGPuYLMXIkIobuHwDF6tgFIvGqY1OcLZfT7Geo8S0kVg1o4ubaKcQ
+          lBZ2HrILe9A2VEz3CFbLNX3KvK6snCpTibKPdGUfUmXlyvyGlB2BLMoO6cpUouysZWSFpDPg92eDd5+4j+wstzydzCfD+raF+meefDpR6+nPFAFWbdHhHTRA
+          N+k1vKBcqa32NFDI6p2qFNOp5EjVJz4jFgy3OEBudkCLL/JcOOh/iI1IXlGy5GYCQshvSb8Uxnttv+Ee6WAz/gqrv4OvrorlFQGcZrPfQR+Q+Cfkm06Nf0/a
+          eXb9MYCy1oDkEcM+IRIhvXJBqpH8Fd6QPyjQ0ToxIAnugNaRwi1EqiCC7svNzdR/QRBDQpDnHP5gEJoiL/pESXNvIrPr/xOYkQVtQ4VoPypDlagO1aMACiMZ
+          HUM9qBcNoBE0jr5EF9EsSqJf0TVkwlZ8J3biA/gg9mEZH8Pt+DV8Bv+M5/F1fAdXyN3L7eOOc13cy9x73Fkuzk1y33CXuKvcIrfCbeGf4o/yDXwP/wr/Ov82
+          f4of5kf4L/gr/A/8L/zv/K13+f+yvwB+LQvmAAwAAA==
+          B64
+          set +e
+          timeout 60 ./wcsfold.exe > wcsfold.txt
+          echo "exit=$?"
+          sha256sum wcsfold.txt
+          echo BEGIN-wcsfold
+          gzip -9c wcsfold.txt | base64 -w 4000
+          echo END-wcsfold
