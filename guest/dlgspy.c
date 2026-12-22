@@ -559,6 +559,7 @@ void entry(void) {
     mouse(MOUSEEVENTF_LEFTUP);
     pump("default.click");
     put_value("destroy", (DWORD)DestroyWindow(made));
+    leave_keyboard_last();
     put("\r\ndlgspy: exit\r\n");
     ExitProcess(42);
 }

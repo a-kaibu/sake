@@ -16,7 +16,7 @@ mod effect;
 mod focus;
 
 pub use self::effect::{Effect, Hold};
-use self::focus::{drop_focus, focus, refocus, unfocus};
+use self::focus::{drop_focus, focus, unfocus};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -162,8 +162,13 @@ pub enum Check {
     /// WM_SIZE と WM_MOVE ([`super::Window::size_pending`]) は、動かしても枠を変えても送っていないまま (Windows 実機
     /// guest/showmoved.golden・guest/setmenu.golden)。
     CalcSize(Hwnd),
-    /// WM_CTLCOLOR* の答えのブラシと、送った DC でコントロールを描く ([`super::control::paint::draw`])。
-    Control(Hwnd),
+    /// コントロールの色の問い: 答えのブラシと DC の色で、コントロールの部分を描く。
+    Control {
+        /// コントロール。
+        control: Hwnd,
+        /// 描く部分。
+        part: super::control::paint::Part,
+    },
     /// 答えを、次の [`Step::Dialog`] へ渡す。
     Answer,
     /// WM_CTLCOLORDLG の答えのブラシで、ウィンドウのクライアントの全体を DC `dc` に塗る (自分のクラスのダイアログの WM_ERASEBKGND)。
@@ -247,8 +252,6 @@ pub enum Step {
     /// そのスレッドのフォーカスを、WM_KILLFOCUS を送らずに外す (WM_IME_SETCONTEXT (0) だけを送る。Windows 実機
     /// guest/showframed.golden: 前面でない活性のウィンドウを壊すとき)。
     DropFocus,
-    /// 同じ親の自分のコントロールの間でフォーカスを移す (無ければ [`Step::Focus`]、既にあれば何もしない)。
-    Refocus(Hwnd),
     /// コントロールが見えていれば、全体をその場で描き直す。
     Repaint(Hwnd),
     /// ウィンドウが見えていて更新の領域があれば、WM_PAINT を送る。
@@ -297,6 +300,10 @@ pub enum Done {
     BeginPaint(super::paint::Painting),
     /// メニューの行を並べ、WM_NCCALCSIZE の長方形を書く。
     MenuBar(super::menu::Placing),
+    /// 見せ終えたモーダルのダイアログのメッセージの輪を始める。
+    ModalBegin(Hwnd),
+    /// モーダルのダイアログのメッセージの輪を続ける。
+    Modal(Hwnd),
     /// 持ち主を止め終えたダイアログ ([`super::User::openings`] の最後) を作る。
     OpenDialog,
     /// GetMenuItemRect の忘れた行を並べ直し、長方形を書く。
@@ -361,15 +368,9 @@ pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
     let sent = sequence.sent.take().ok_or(state("送ったメッセージの記録が無い"))?;
-    if let Check::Control(hwnd) = sent.check {
-        super::control::paint::draw(ctx, hwnd, sent.dc.ok_or(state("コントロールの DC が無い"))?, result)?;
-    }
-    if let Some(dc) = sent.dc {
-        super::needs::discard_dc(ctx, dc);
-    }
     let first = contents.first().map(Vec::as_slice);
     match sent.check {
-        Check::Nothing | Check::Control(_) => {}
+        Check::Nothing => {}
         Check::Answer => {
             ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?.answer = result;
         }
@@ -419,6 +420,11 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
                 window.unerased = result == 0;
             }
         }
+        Check::Control { control, part } => super::control::paint::draw(ctx, control, part, sent.dc.ok_or(state("コントロールの DC が無い"))?, result)?,
+    }
+    // 描く確かめが使い終わってから消す。
+    if let Some(dc) = sent.dc {
+        super::needs::discard_dc(ctx, dc);
     }
     if let Some((bytes, fixed)) = sent.fixed
         && first.is_none_or(|got| got != bytes.as_slice())
@@ -467,7 +473,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     | Check::ZeroUnsupported(_)
                     | Check::Track(_)
                     | Check::CalcSize(_)
-                    | Check::Control(_)
+                    | Check::Control { .. }
                     | Check::Fill { .. }
                     | Check::Equals(_)
                     | Check::SamePlace { .. } => None,
@@ -500,7 +506,6 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
                 if active && none { focus(ctx, thread, hwnd)? } else { Vec::new() }
             }
-            Step::Refocus(hwnd) => refocus(ctx, thread, hwnd)?,
             Step::Repaint(hwnd) => super::control::paint::repaint_steps(ctx.dll(), hwnd)?,
             Step::Paint(hwnd) => {
                 if needs_paint(ctx.dll(), hwnd) { vec![Step::Send(Send::values(hwnd, super::retrieve::WM_PAINT, 0, 0)), Step::Painted(hwnd)] } else { Vec::new() }
@@ -539,7 +544,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
         Check::Nothing | Check::Erase(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::Answer => {}
-        Check::Track(_) | Check::CalcSize(_) | Check::Control(_) | Check::Fill { .. } | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify => {
+        Check::Track(_) | Check::CalcSize(_) | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Fill { .. } => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
     }
@@ -712,6 +717,8 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::Destroy { hwnd, done } => super::destroy::destroy_hidden(ctx, hwnd, done),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
+        Done::ModalBegin(hwnd) => super::dialog::modal::begin(ctx, thread, hwnd),
+        Done::Modal(hwnd) => super::dialog::modal::next(ctx, thread, hwnd),
         Done::OpenDialog => super::dialog::owner::open(ctx, thread),
         Done::MenuRect(relaying) => super::menu::rect::relaid(ctx, relaying),
     }

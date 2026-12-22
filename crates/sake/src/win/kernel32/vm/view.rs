@@ -142,7 +142,7 @@ impl Windows {
     pub(in crate::win) fn view_at(&self, addr: u32) -> Option<(u32, Allocation, View)> {
         match self.allocation_of(addr)? {
             (base, allocation @ Allocation { origin: Origin::View(view), .. }) => Some((base, allocation, view)),
-            (_, Allocation { origin: Origin::Virtual | Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. }) => None,
+            (_, Allocation { origin: Origin::Virtual | Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer, .. }) => None,
         }
     }
 
@@ -220,7 +220,7 @@ impl Windows {
             None => Found::Nothing,
             Some((_, Allocation { origin: Origin::Virtual, .. })) => Found::Private,
             Some((_, Allocation { origin: Origin::View(_), .. })) => Found::View,
-            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer, .. })) => Found::Other,
+            Some((_, Allocation { origin: Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer, .. })) => Found::Other,
         };
         match unmap_answer(found) {
             Unmap::Remove => {}
@@ -321,7 +321,7 @@ impl Windows {
             .iter()
             .filter_map(|(&at, allocation)| match allocation.origin {
                 Origin::View(other) if other.section == view.section => Some((at, allocation.len, other)),
-                Origin::View(_) | Origin::Virtual | Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::SoundBuffer => None,
+                Origin::View(_) | Origin::Virtual | Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer => None,
             })
             .collect();
         if u32::try_from(views.len()).ok() != Some(shown.views) {

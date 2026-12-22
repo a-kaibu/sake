@@ -71,6 +71,22 @@ mod codeset {
         }
     }
 
+    /// 既に翻訳したコードの頁をもう一度守っても (同じ頁の次のブロックを訳すたびに起きる)、表は変わらず、頁は書けないまま。
+    #[test]
+    fn a_page_already_holding_code_is_protected_again_without_touching_the_table() {
+        let (mut kernel, [writer], mut backings, mut region, source) = shared(Limits::DEFAULT, PAGE);
+        backings.map(&mut kernel, writer, GuestRange::new(GuestAddr::new(0x10000), PAGE).unwrap(), source, Prot::READ_WRITE_EXECUTE).unwrap();
+        let mut memory = Memory::new(&kernel, writer, &mut backings, &mut region).with_blocks(Some(0));
+        memory.missed(0x10000, true);
+        assert!(writes_fast(&memory, 0x10000));
+        assert!(memory.protect_code(sake_guestmem::Page::of(0x10000)));
+        assert!(!writes_fast(&memory, 0x10000));
+        let epoch = memory.fast().unwrap().table.epoch();
+        assert!(memory.protect_code(sake_guestmem::Page::of(0x10000)));
+        assert_eq!(memory.fast().unwrap().table.epoch(), epoch);
+        assert!(!writes_fast(&memory, 0x10000));
+    }
+
     /// 表へ知らせずに変えたアドレス空間 (写しからの復元・プロセスの終了と同じく、通知の無い `unmap`) は、
     /// 次にアクセスを作るときに表を合わせて捨てる: 外した頁へ速い経路で書けない。
     #[test]
@@ -88,11 +104,12 @@ mod codeset {
 
     /// 縦断 (自前レビュー kome 282563c §N1): コードの頁は、それを翻訳する実行の中からだけ守れる。実行が一つでも
     /// あれば、実行の外のアクセス (互換層のサービス) からは守らない。自分の実行の中からなら守れ、別のプロセスの
-    /// 実行も動いていれば守らない (他の実行が古い表で書き込みうる)。
+    /// 実行も動いていれば、まだコードでない頁は守らない (他の実行が古い表で書き込みうる)。既に守った頁は、守った時に
+    /// どの表も書き込みの側を空けているので、守られたままと答える。
     #[test]
     fn code_is_protected_from_inside_the_run_that_translates_it() {
-        let (mut kernel, [runner, other], mut backings, mut region, source) = shared(Limits::DEFAULT.with_workers(2), PAGE);
-        backings.map(&mut kernel, runner, GuestRange::new(GuestAddr::new(0x40000), PAGE).unwrap(), source, Prot::READ_EXECUTE).unwrap();
+        let (mut kernel, [runner, other], mut backings, mut region, source) = shared(Limits::DEFAULT.with_workers(2), 2 * PAGE);
+        backings.map(&mut kernel, runner, GuestRange::new(GuestAddr::new(0x40000), 2 * PAGE).unwrap(), source, Prot::READ_EXECUTE).unwrap();
         kernel.create_thread(runner, Start::Ready).unwrap();
         let permit = kernel.grant(WorkerId::new(0)).unwrap().unwrap();
         assert_eq!(permit.process(), runner);
@@ -107,6 +124,7 @@ mod codeset {
         let second = kernel.grant(WorkerId::new(1)).unwrap().unwrap();
         assert_eq!(second.process(), other);
         let mut crowded = Memory::new(&kernel, runner, &mut backings, &mut region).with_blocks(Some(0)).in_run(&permit);
-        assert!(!crowded.protect_code(sake_guestmem::Page::of(0x40000)), "別の実行が動いている間に守った");
+        assert!(!crowded.protect_code(sake_guestmem::Page::of(0x41000)), "別の実行が動いている間に守った");
+        assert!(crowded.protect_code(sake_guestmem::Page::of(0x40000)), "既に守った頁が守られていない");
     }
 }

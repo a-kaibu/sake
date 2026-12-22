@@ -17,7 +17,7 @@ const BUTTONS: u32 = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON;
 ///
 /// # 契約
 /// - 拒む: 捕まえておらず、点が見える子の上なら `End`。宛先が無ければ `None`
-/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows) @test(a_point_over_a_shown_child_has_no_parent_target)
+/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows) @test(a_point_over_a_shown_child_finds_its_window)
 /// - 失敗: 何も変えない
 pub(in crate::win::user32) fn mouse_target(user: &User, pt: Point, button: bool) -> Result<Option<(Hwnd, bool)>, End> {
     let (capture, under) = (user.desktop.capture, user.window_at(pt));
@@ -48,7 +48,7 @@ pub(in crate::win::user32) const fn aim(capture: Option<Hwnd>, under: Option<Hwn
 ///
 /// # 契約
 /// - 拒む: マウスを通す Static の他の、見える子のどれの上でもなければ偽
-/// - 後: 点を含む長方形の、マウスを通さない見える子があれば真 @test(a_point_over_a_shown_child_has_no_parent_target)
+/// - 後: 点を含む長方形の、マウスを通さない見える子があれば真 @test(a_point_over_a_shown_child_finds_its_window)
 fn over_child(user: &User, hwnd: Hwnd, pt: Point) -> bool {
     user.window(hwnd.0).is_some_and(|parent| parent.children.iter().any(|child| user.window(child.0).is_some_and(|window| {
         let through = matches!(&window.role, Role::Control(control) if control.kind.mouse(window.style) == Mouse::Through);

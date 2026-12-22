@@ -1,0 +1,433 @@
+//! コントロールの絵: 種類・大きさ・状態・文字の寸法から、描くもの ([`Op`]) の並びを決める。描くのは gdi32 の
+//! [`crate::win::gdi32::look`]。
+//!
+//! Windows 実機 (guest/dxmenu.golden・guest/ctlpaint.golden の pixels、視覚の様式の無いコントロール) の形:
+//! - 押しボタン: 外の縁は上と左が COLOR_3DHILIGHT・下と右が COLOR_3DDKSHADOW、内の縁は COLOR_3DLIGHT と COLOR_3DSHADOW。押している間は
+//!   上と左が COLOR_3DDKSHADOW と COLOR_3DSHADOW、下と右が COLOR_3DHILIGHT と COLOR_3DLIGHT (guest/ctlpaint.golden)。既定の
+//!   押しボタンはその外に COLOR_WINDOWFRAME の枠があり、縁は 1 だけ内になり、押している間の縁は COLOR_3DSHADOW の一重。
+//!   フォーカスの点線は縁から 3 だけ内。文字は、下線の 1 行を足した高さの真ん中で、押している間は右と下へ 1 ずれる。
+//! - チェック ボックス: 左の、高さの真ん中に 13 × 13 の沈んだ箱。文字は左から [`check_text`]、フォーカスの点線は文字を
+//!   左と上に 1、右に 1、下に 2 だけ囲み、コントロールの中に収める。無効なら箱の内は COLOR_3DFACE、印は COLOR_3DSHADOW、文字は右下に 1 ずれた COLOR_3DHILIGHT の上の COLOR_3DSHADOW。
+//!   使えないボタンの文字は、フォントの品質によらず白黒の画素。フォーカスの点線は、COLOR_3DFACE との排他的論理和。
+//! - 組の枠: 文字の高さの半分から下の、刻んだ線の矩形。文字は左から 9 で、その左右 2 までは線を消す。
+//! - コンボボックス: 沈んだ縁 (2) の内をブラシで塗り、右に 17 の幅の浮いたボタンと下向きの三角 ([`arrow_of`])。
+//! - Edit: 文字の左に、フォントの余白 ([`crate::win::gdi32::Gdi::edit_margin`])。
+
+use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::look::{Op, Smoothing, TextSize, edges};
+use crate::win::gdi32::surface::{Area, Rgb};
+use crate::win::user32::syscolor::{Color, rgb};
+
+use super::SM_CXVSCROLL;
+
+/// Static の文字の揃え方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Align {
+    /// 左 (SS_LEFT)。
+    Left,
+    /// 真ん中 (SS_CENTER)。
+    Center,
+    /// 右 (SS_RIGHT)。
+    Right,
+}
+
+/// ボタンの状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shown {
+    /// 印があるか (押しボタンは `None`)。
+    pub checked: Option<bool>,
+    /// 押されて見えるか。
+    pub pressed: bool,
+    /// フォーカスがあるか。
+    pub focused: bool,
+}
+
+/// 描くコントロールの種類と状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    /// 押しボタン。
+    Push {
+        /// 既定の押しボタンか。
+        default: bool,
+        /// 押されて見えるか。
+        pressed: bool,
+        /// フォーカスがあるか。
+        focused: bool,
+    },
+    /// チェック ボックス。
+    Check {
+        /// 印・押された見かけ・フォーカス。
+        shown: Shown,
+        /// 使えるか。
+        enabled: bool,
+        /// 文字の左端 ([`check_text`])。
+        left: i64,
+    },
+    /// 組の枠。
+    Group,
+    /// 一行の文字の Static。
+    Text(Align),
+    /// コンボボックスの縁とボタン。
+    Combo {
+        /// 使えるか。
+        enabled: bool,
+        /// 三角 ([`arrow_of`])。
+        arrow: Arrow,
+    },
+    /// Edit の背景。
+    EditBack,
+    /// Edit の文字。
+    EditText {
+        /// 使えるか。
+        enabled: bool,
+        /// 左の余白。
+        left: i64,
+    },
+}
+
+/// コントロールの文字と、その寸法。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Label {
+    /// 文字 (接頭の & を除いた後)。
+    pub text: Vec<u8>,
+    /// 寸法。
+    pub size: TextSize,
+    /// 下線を引く文字の、左端からの位置と幅。
+    pub underline: Option<(i64, i64)>,
+}
+
+/// 描くときの色。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Paints {
+    /// WM_CTLCOLOR* の答えのブラシ。
+    pub brush: Hgdi,
+    /// DC の文字の色。
+    pub text: Rgb,
+}
+
+/// 箱の辺。
+pub(super) const BOX: i64 = 13;
+/// チェック ボックスの箱と文字の間の、「0」の幅の半分のほかの幅。
+const CHECK_GAP: i64 = 2;
+/// 押しボタンの縁からフォーカスの点線まで。
+const FOCUS_INSET: i64 = 3;
+/// 組の枠の文字の左端。
+pub(super) const GROUP_TEXT: i64 = 9;
+/// 組の枠の文字の左右の、線を消す幅。
+const GROUP_GAP: i64 = 2;
+/// 下線の太さ。文字を高さの真ん中に置くときは、下線の分も入れる。
+const UNDERLINE: i64 = 1;
+/// 印の、箱の左上からの (列の始め, 列の終わり, 行)。
+const MARK: [(i64, i64, i64); 9] = [(9, 10, 3), (8, 10, 4), (3, 4, 5), (7, 10, 5), (3, 5, 6), (6, 9, 6), (3, 8, 7), (4, 7, 8), (5, 6, 9)];
+
+/// 開くボタンの下向きの三角。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Arrow {
+    /// ボタンの左上からの位置。
+    at: (i64, i64),
+    /// 行の数。一番上の行の幅は行の数の 2 倍より 1 狭く、一行ごとに左右が 1 縮む。
+    rows: i64,
+}
+
+/// 高さ `height` のコンボボックスの三角。
+///
+/// # 契約
+/// - 拒む: 20 と 19 の他は測っていないので `None`
+/// - 後: 20 は幅 7 の 4 行 (guest/dxmenu.golden)、19 は幅 5 の 3 行 (guest/dxmenuja.golden) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 高さはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> Option<Arrow>)]
+#[must_use]
+pub const fn arrow_of(height: u32) -> Option<Arrow> {
+    match height {
+        20 => Some(Arrow { at: (4, 6), rows: 4 }),
+        19 => Some(Arrow { at: (6, 7), rows: 3 }),
+        _ => None,
+    }
+}
+
+/// 「0」の幅が `digit` のフォントの、チェック ボックスの文字の左端。
+///
+/// # 契約
+/// - 後: 箱の幅 13 と 2 と、`digit` の半分 (切り捨て) の和。guest/dxmenu.golden は 4 で 17、guest/dxmenuja.golden と guest/ctlpaint.golden は 6 で 18、guest/ctlpaint.golden は 8 で 19 @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 幅はどの値でも (飽和する)
+#[flux_rs::spec(fn(i64) -> i64)]
+#[must_use]
+pub const fn check_text(digit: i64) -> i64 {
+    BOX.saturating_add(CHECK_GAP).saturating_add(digit.wrapping_div(2))
+}
+
+/// 矩形 `area` を各辺から `by` だけ縮めたもの。
+///
+/// # 契約
+/// - 後: 四辺を内へ `by` 動かした矩形 @kani(user_look_nested)
+///
+/// 篩型で絞らない: 座標はどの値でも (飽和する)
+#[flux_rs::spec(fn(Area, i64) -> Area)]
+#[must_use]
+pub const fn nested(area: Area, by: i64) -> Area {
+    Area { left: area.left.saturating_add(by), top: area.top.saturating_add(by), right: area.right.saturating_sub(by), bottom: area.bottom.saturating_sub(by) }
+}
+
+/// 矩形 `area` の幅 1 の縁: 上と左は `lit`、下と右は `dark` (右上と左下の角は `dark`)。
+///
+/// # 契約
+/// - 後: `ops` の後ろに四つの塗りを足した @test(the_edge_gives_the_corners_to_the_lower_right)
+/// - 変える: ops
+fn edge(ops: &mut Vec<Op>, area: Area, lit: Color, dark: Color) {
+    let Area { left, top, right, bottom } = area;
+    let (inner_right, inner_bottom) = (right.saturating_sub(1), bottom.saturating_sub(1));
+    ops.push(Op::Fill(Area { left, top, right: inner_right, bottom: top.saturating_add(1) }, rgb(lit)));
+    ops.push(Op::Fill(Area { left, top, right: left.saturating_add(1), bottom: inner_bottom }, rgb(lit)));
+    ops.push(Op::Fill(Area { left: inner_right, top, right, bottom }, rgb(dark)));
+    ops.push(Op::Fill(Area { left, top: inner_bottom, right, bottom }, rgb(dark)));
+}
+
+/// 文字 `label` を左上 `at` に色 `color` で描く (下線は基線の下を 1 行空けた 1 行)。
+///
+/// # 契約
+/// - 後: `ops` の後ろに文字と、下線があればその塗りを足した @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ops
+///
+/// 篩型で絞らない: 座標はどの値でも (飽和する)
+#[flux_rs::spec(fn(&mut Vec<Op>, &Label, (i64, i64), Rgb, Smoothing))]
+fn write(ops: &mut Vec<Op>, label: &Label, at: (i64, i64), color: Rgb, smoothing: Smoothing) {
+    if label.text.is_empty() {
+        return;
+    }
+    ops.push(Op::Text(at, label.text.clone(), color, smoothing));
+    if let Some((from, width)) = label.underline {
+        let left = at.0.saturating_add(from);
+        let top = at.1.saturating_add(label.size.ascent).saturating_add(UNDERLINE);
+        ops.push(Op::Fill(Area { left, top, right: left.saturating_add(width), bottom: top.saturating_add(1) }, color));
+    }
+}
+
+/// 使えないコントロールの文字: 右下に 1 ずれた明るい文字の上に暗い文字。
+///
+/// # 契約
+/// - 後: `ops` の後ろに二度の文字を足した @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ops
+///
+/// 篩型で絞らない: 座標はどの値でも (飽和する)
+#[flux_rs::spec(fn(&mut Vec<Op>, &Label, (i64, i64)))]
+fn write_disabled(ops: &mut Vec<Op>, label: &Label, at: (i64, i64)) {
+    write(ops, label, (at.0.saturating_add(1), at.1.saturating_add(1)), rgb(Color::Hilight3d), Smoothing::Never);
+    write(ops, label, at, rgb(Color::Shadow3d), Smoothing::Never);
+}
+
+/// 大きさ `size` の箱を、幅か高さ `room` の真ん中に置いた端 (割り算は切り捨て)。
+///
+/// # 契約
+/// - 後: (`room` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_control_face)
+///
+/// 篩型で絞らない: 長さはどの値でも (飽和する)
+#[flux_rs::spec(fn(i64, i64) -> i64)]
+#[must_use]
+pub const fn middle(room: i64, size: i64) -> i64 {
+    room.saturating_sub(size).wrapping_div(2)
+}
+
+/// 押しボタン。
+///
+/// # 契約
+/// - 後: `ops` の後ろに、枠・縁・面・文字・点線の並びを足した @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ops
+///
+/// 篩型で絞らない: 大きさはどの値でも (飽和する)
+#[flux_rs::spec(fn(&mut Vec<Op>, Area, &Label, Paints, bool, bool, bool))]
+fn push_button(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, default: bool, pressed: bool, focused: bool) {
+    let body = if default {
+        for part in edges(whole) {
+            ops.push(Op::Fill(part, rgb(Color::WindowFrame)));
+        }
+        nested(whole, 1)
+    } else {
+        whole
+    };
+    ops.push(Op::Brush(body, paints.brush));
+    if pressed && default {
+        for part in edges(body) {
+            ops.push(Op::Fill(part, rgb(Color::Shadow3d)));
+        }
+    } else if pressed {
+        edge(ops, body, Color::DarkShadow3d, Color::Hilight3d);
+        edge(ops, nested(body, 1), Color::Shadow3d, Color::Light3d);
+    } else {
+        edge(ops, body, Color::Hilight3d, Color::DarkShadow3d);
+        edge(ops, nested(body, 1), Color::Light3d, Color::Shadow3d);
+    }
+    let shift = i64::from(pressed);
+    let at = (middle(whole.right, label.size.width).saturating_add(shift), middle(whole.bottom, label.size.height.saturating_add(UNDERLINE)).saturating_add(shift));
+    write(ops, label, at, rgb(Color::ButtonText), Smoothing::Font);
+    if focused {
+        ops.push(Op::Dots(nested(body, FOCUS_INSET), rgb(Color::Face3d)));
+    }
+}
+
+/// チェック ボックス。
+///
+/// # 契約
+/// - 後: `ops` の後ろに、背景・箱・印・文字・点線の並びを足した @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ops
+///
+/// 篩型で絞らない: 大きさはどの値でも (飽和する)
+#[flux_rs::spec(fn(&mut Vec<Op>, Area, &Label, Paints, Shown, bool, i64))]
+fn check_box(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints, shown: Shown, enabled: bool, left: i64) {
+    let Shown { checked, pressed, focused } = shown;
+    ops.push(Op::Brush(whole, paints.brush));
+    let top = middle(whole.bottom, BOX);
+    let frame = Area { left: 0, top, right: BOX, bottom: top.saturating_add(BOX) };
+    let inside = if enabled && !pressed { Color::Window } else { Color::Face3d };
+    ops.push(Op::Fill(frame, rgb(inside)));
+    edge(ops, frame, Color::Shadow3d, Color::Hilight3d);
+    edge(ops, nested(frame, 1), Color::DarkShadow3d, Color::Light3d);
+    if checked == Some(true) {
+        let ink = if enabled { Color::WindowText } else { Color::Shadow3d };
+        for (from, to, row) in MARK {
+            let top = top.saturating_add(row);
+            ops.push(Op::Fill(Area { left: from, top, right: to, bottom: top.saturating_add(1) }, rgb(ink)));
+        }
+    }
+    let at = (left, middle(whole.bottom, label.size.height.saturating_add(UNDERLINE)));
+    if enabled {
+        write(ops, label, at, paints.text, Smoothing::Font);
+    } else {
+        write_disabled(ops, label, at);
+    }
+    if focused {
+        let around = Area { left: left.saturating_sub(1), top: at.1.saturating_sub(1), right: left.saturating_add(label.size.width).saturating_add(1), bottom: at.1.saturating_add(label.size.height).saturating_add(2) };
+        ops.push(Op::Dots(around.intersect(whole), rgb(Color::Face3d)));
+    }
+}
+
+/// 組の枠。
+///
+/// # 契約
+/// - 後: `ops` の後ろに、刻んだ線・線を消す塗り・文字の並びを足した @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ops
+fn group_box(ops: &mut Vec<Op>, whole: Area, label: &Label, paints: Paints) {
+    let line = Area { top: label.size.height.wrapping_div(2), ..whole };
+    edge(ops, line, Color::Shadow3d, Color::Hilight3d);
+    edge(ops, nested(line, 1), Color::Hilight3d, Color::Shadow3d);
+    if !label.text.is_empty() {
+        let right = GROUP_TEXT.saturating_add(label.size.width).saturating_add(GROUP_GAP);
+        ops.push(Op::Brush(Area { left: GROUP_TEXT.saturating_sub(GROUP_GAP), top: 0, right, bottom: label.size.height }, paints.brush));
+        write(ops, label, (GROUP_TEXT, 0), paints.text, Smoothing::Font);
+    }
+}
+
+/// コンボボックスの縁とボタン。
+///
+/// # 契約
+/// - 後: `ops` の後ろに、縁・内の塗り・ボタン・三角の並びを足した @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ops
+fn combo_box(ops: &mut Vec<Op>, whole: Area, brush: Hgdi, enabled: bool, triangle: Arrow) {
+    edge(ops, whole, Color::Shadow3d, Color::Hilight3d);
+    edge(ops, nested(whole, 1), Color::DarkShadow3d, Color::Light3d);
+    let inside = nested(whole, 2);
+    ops.push(Op::Brush(inside, brush));
+    let button = Area { left: inside.right.saturating_sub(i64::from(SM_CXVSCROLL)), ..inside };
+    ops.push(Op::Fill(button, rgb(Color::Face3d)));
+    edge(ops, button, Color::Light3d, Color::DarkShadow3d);
+    edge(ops, nested(button, 1), Color::Hilight3d, Color::Shadow3d);
+    let at = (button.left.saturating_add(triangle.at.0), button.top.saturating_add(triangle.at.1));
+    if enabled {
+        arrow(ops, at, triangle.rows, Color::ButtonText);
+    } else {
+        arrow(ops, (at.0.saturating_add(1), at.1.saturating_add(1)), triangle.rows, Color::Hilight3d);
+        arrow(ops, at, triangle.rows, Color::Shadow3d);
+    }
+}
+
+/// `rows` 行の下向きの三角を、左上 `at` に描く。
+///
+/// # 契約
+/// - 後: `ops` の後ろに行ごとの塗りを足した @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ops
+///
+/// 篩型で絞らない: 座標はどの値でも (飽和する)
+#[flux_rs::spec(fn(&mut Vec<Op>, (i64, i64), i64, Color))]
+fn arrow(ops: &mut Vec<Op>, at: (i64, i64), rows: i64, ink: Color) {
+    let width = rows.saturating_mul(2).saturating_sub(1);
+    for row in 0..rows {
+        let (left, top) = (at.0.saturating_add(row), at.1.saturating_add(row));
+        let right = at.0.saturating_add(width).saturating_sub(row);
+        ops.push(Op::Fill(Area { left, top, right, bottom: top.saturating_add(1) }, rgb(ink)));
+    }
+}
+
+/// 大きさ `(width, height)` のコントロールの絵の並び。
+///
+/// # 契約
+/// - 後: モジュールの説明の形の、描く順の並び @test(sake::guests dxmenu::the_default_host_matches_windows) @test(the_edge_gives_the_corners_to_the_lower_right)
+///
+/// 篩型で絞らない: 大きさはどの値でも (飽和する)
+#[flux_rs::spec(fn(Look, (u32, u32), &Label, Paints) -> Vec<Op>)]
+#[must_use]
+pub fn ops(look: Look, (width, height): (u32, u32), label: &Label, paints: Paints) -> Vec<Op> {
+    let whole = Area { left: 0, top: 0, right: i64::from(width), bottom: i64::from(height) };
+    let mut ops = Vec::new();
+    match look {
+        Look::Push { default, pressed, focused } => push_button(&mut ops, whole, label, paints, default, pressed, focused),
+        Look::Check { shown, enabled, left } => check_box(&mut ops, whole, label, paints, shown, enabled, left),
+        Look::Group => group_box(&mut ops, whole, label, paints),
+        Look::Text(align) => {
+            ops.push(Op::Brush(whole, paints.brush));
+            let spare = whole.right.saturating_sub(label.size.width);
+            let left = match align {
+                Align::Left => 0,
+                Align::Center => spare.wrapping_div(2),
+                Align::Right => spare,
+            };
+            write(&mut ops, label, (left, 0), paints.text, Smoothing::Font);
+        }
+        Look::Combo { enabled, arrow } => combo_box(&mut ops, whole, paints.brush, enabled, arrow),
+        Look::EditBack => ops.push(Op::Brush(whole, paints.brush)),
+        Look::EditText { enabled, left } => write(&mut ops, label, (left, 0), if enabled { paints.text } else { rgb(Color::GrayText) }, Smoothing::Font),
+    }
+    ops
+}
+
+/// 文字 `text` の接頭の & を解いたもの。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Mnemonic {
+    /// & を除いた文字。
+    pub text: Vec<u8>,
+    /// 下線を引く文字の、`text` の中のバイトの範囲。
+    pub marked: Option<(usize, usize)>,
+}
+
+/// 文字 `text` の接頭の & を解く: & は消えて次の文字に下線、&& は一つの & になる。`lead` は二バイトの文字の先頭のバイトか。
+///
+/// # 契約
+/// - 後: & を除いた文字と、最後に & の付いた文字のバイトの範囲 @test(ampersands_mark_the_next_letter) @test(sake::guests dxmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
+#[flux_rs::spec(fn<L>(&[u8], L) -> Mnemonic)]
+#[must_use]
+pub fn mnemonic<L: Fn(u8) -> bool>(text: &[u8], lead: L) -> Mnemonic {
+    let mut found = Mnemonic::default();
+    let mut rest = text.iter().copied();
+    let mut marked = false;
+    while let Some(byte) = rest.next() {
+        if byte == b'&' && !marked {
+            marked = true;
+            continue;
+        }
+        let from = found.text.len();
+        found.text.push(byte);
+        if lead(byte) && let Some(trail) = rest.next() {
+            found.text.push(trail);
+        }
+        if marked && byte != b'&' {
+            found.marked = Some((from, found.text.len()));
+        }
+        marked = false;
+    }
+    found
+}
+
+#[cfg(test)]
+mod tests;

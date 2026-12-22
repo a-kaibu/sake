@@ -9,6 +9,9 @@ increment.wrap=0x80000000 after=0x80000000 error=0x000004d2
 decrement.wrap=0xffffffff after=0xffffffff error=0x000004d2
 increment.odd=0x0000002a after=0x0000002a error=0x000004d2
 exchange.odd=0x0000002a after=0xfffffffd error=0x000004d2
+compare=0x00000005 after=0x00000008 error=0x000004d2
+compare.differs=0x00000008 after=0x00000008 error=0x000004d2
+compare.odd=0xfffffffd after=0x00000007 error=0x000004d2
 lead.count=0x00000000
 lead.differ=0x00000000
 lead.error=0x000004d2

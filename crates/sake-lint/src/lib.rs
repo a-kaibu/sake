@@ -64,6 +64,7 @@ mod meter;
 mod codepage;
 mod guest_text;
 mod names;
+mod gdi_rows;
 mod geom_types;
 mod oracle_tests;
 mod path_grid;
@@ -71,6 +72,7 @@ mod rounding;
 mod absent_dll;
 mod block_limit;
 mod apc_free;
+mod last_input;
 mod lent_objects;
 mod miss_links;
 mod mmx_tier;
@@ -162,6 +164,9 @@ impl Repo {
                 // UTF-8 でないバイトを置き換えて持つ。
                 let bytes = std::fs::read(entry.path())?;
                 self.files.insert(path, String::from_utf8_lossy(&bytes).into_owned().into());
+            } else if leftovers::packaged(&path) {
+                // 中身は文字でないので読まず、置いてあることだけを規則に見せる。
+                self.files.insert(path, "".into());
             }
         }
         Ok(())

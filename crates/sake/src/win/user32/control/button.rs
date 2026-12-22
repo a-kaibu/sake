@@ -19,7 +19,8 @@ use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::super::family::{self, Family};
 use super::super::seq::{self, Done, Effect, Hold, Send, Step, WM_KILLFOCUS, WM_SETFOCUS};
-use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_MOUSEMOVE};
+use super::super::accel::WM_COMMAND;
+use super::super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
 use super::super::{Hwnd, Role};
 use super::{BS_DEFPUSHBUTTON, Control, Kind};
 
@@ -37,22 +38,40 @@ pub(in crate::win::user32) const BM_SETSTYLE: u32 = 0x00F4;
 pub(super) const BM_CLICK: u32 = 0x00F5;
 /// BM_SETDONTCLICK (フォーカスを受けても押したことにしない印。押しボタンとチェックボックスはフォーカスで押したことにならない)。
 pub(in crate::win::user32) const BM_SETDONTCLICK: u32 = 0x00F8;
-/// WM_LBUTTONDOWN。
-pub(in crate::win::user32) const WM_LBUTTONDOWN: u32 = 0x0201;
-/// WM_LBUTTONUP。
-pub(in crate::win::user32) const WM_LBUTTONUP: u32 = 0x0202;
 /// WM_LBUTTONDBLCLK。
 pub(in crate::win::user32) const WM_LBUTTONDBLCLK: u32 = 0x0203;
 /// WM_CAPTURECHANGED。
 pub(super) const WM_CAPTURECHANGED: u32 = 0x0215;
-/// WM_COMMAND。
-pub(in crate::win::user32) const WM_COMMAND: u32 = 0x0111;
 /// VK_SPACE。
 pub(in crate::win::user32) const VK_SPACE: u32 = 0x20;
 /// BST_CHECKED。
 const BST_CHECKED: u32 = 1;
 /// ボタンの処理の名前 (止めたときの文)。
 const API: &str = "ControlProc";
+
+/// 押しボタン `hwnd` を既定にするか、既定をやめる (様式の BS_DEFPUSHBUTTON も。壊れていれば何もしない)。
+///
+/// # 契約
+/// - 拒む: 押しボタンでなければ内部の不変条件の違反
+/// - 後: 既定の印と様式の BS_DEFPUSHBUTTON が `default` @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 何も変えない
+pub(in crate::win::user32) fn set_default(user: &mut User, hwnd: Hwnd, default: bool) -> Result<(), End> {
+    let Some(window) = user.window(hwnd.0) else {
+        return Ok(());
+    };
+    let Role::Control(Control { kind: Kind::PushButton { .. }, .. }) = &window.role else {
+        return Err(state("既定にする押しボタンが無い"));
+    };
+    let style = window.style & !BS_DEFPUSHBUTTON | if default { BS_DEFPUSHBUTTON } else { 0 };
+    if let Some(window) = user.windows.get_mut(&hwnd) {
+        window.style = style;
+    }
+    if let Some(Control { kind: Kind::PushButton { default: slot }, .. }) = user.control_mut(hwnd) {
+        *slot = default;
+    }
+    Ok(())
+}
 
 /// ボタン `hwnd` の種類と、押した形と、捕まえ方。
 ///
@@ -134,15 +153,11 @@ fn release_steps(user: &User, hwnd: Hwnd, kind: &Kind, pressed: bool) -> Result<
 /// 篩型で絞らない: 様式はどの値でも (測った二つの他は拒む)
 #[flux_rs::spec(fn(&mut User, Hwnd, u32, bool) -> Result<Vec<Step>, End>)]
 fn restyle(user: &mut User, hwnd: Hwnd, style: u32, redraw: bool) -> Result<Vec<Step>, End> {
-    let window = user.windows.get_mut(&hwnd).ok_or(state("ボタンのコントロールが無い"))?;
-    let Role::Control(Control { kind: Kind::PushButton { default }, .. }) = &mut window.role else {
-        return Err(unsupported(API, User32Case::UnmeasuredButtonStyle));
-    };
-    if style > BS_DEFPUSHBUTTON {
+    let (kind, _, _) = button(user, hwnd)?;
+    if !matches!(kind, Kind::PushButton { .. }) || style > BS_DEFPUSHBUTTON {
         return Err(unsupported(API, User32Case::UnmeasuredButtonStyle));
     }
-    *default = style == BS_DEFPUSHBUTTON;
-    window.style = (window.style & 0xFFFF_0000) | style;
+    set_default(user, hwnd, style == BS_DEFPUSHBUTTON)?;
     let steps = if redraw && family::shown(user, hwnd) { vec![Step::Effect(Effect::Redraw { hwnd, erase: true })] } else { Vec::new() };
     Ok(steps)
 }
@@ -150,7 +165,7 @@ fn restyle(user: &mut User, hwnd: Hwnd, style: u32, redraw: bool) -> Result<Vec<
 /// マウスかスペースのキーのメッセージの段。
 ///
 /// # 契約
-/// - 拒む: 見えないボタン、捕まえている間の測っていないキーなら `End`
+/// - 拒む: 見えないか使えないボタン、他のウィンドウが捕まえている間のボタン、捕まえている間の測っていないキーなら `End`
 /// - 後: モジュールの説明の順の列。関わらないものは空 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dlgspy::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
@@ -165,7 +180,11 @@ fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u3
     if !family::shown(user, hwnd) {
         return Err(unsupported(API, User32Case::HiddenButtonClick));
     }
-    let press = |hold: Hold, down: bool| vec![Step::Refocus(hwnd), Step::Effect(Effect::Capture { hwnd, hold }), Step::tell(hwnd, BM_SETSTATE, u32::from(down), 0)];
+    let disabled = user.window(hwnd.0).is_some_and(|window| window.style & family::WS_DISABLED != 0);
+    if disabled || user.desktop.capture.is_some_and(|other| other != hwnd) {
+        return Err(unsupported(API, User32Case::DisabledButtonPress));
+    }
+    let press = |hold: Hold, down: bool| vec![Step::Focus(hwnd), Step::Effect(Effect::Capture { hwnd, hold }), Step::tell(hwnd, BM_SETSTATE, u32::from(down), 0)];
     match (message, hold, wparam == VK_SPACE) {
         (WM_LBUTTONDOWN | WM_LBUTTONDBLCLK, None, _) => Ok(press(Hold::Mouse, inside)),
         (WM_KEYDOWN, None, true) => Ok(press(Hold::Key, true)),
@@ -190,7 +209,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
     let (kind, pressed, hold) = button(ctx.dll(), hwnd)?;
     let checked = match kind {
         Kind::CheckBox { checked, .. } => Some(checked),
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => None,
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => None,
     };
     let steps = match message {
         BM_GETCHECK => return Ok(Reply::Return(u32::from(checked == Some(true)))),
@@ -211,7 +230,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
             let next = wparam != 0;
             if next == pressed {
                 // 形が変わらなければ、押しボタンも最後のエラーを変えずに描き直す (guest/dlgspy.golden の quit.down の WM_MOUSEMOVE)。
-                if family::shown(ctx.dll(), hwnd) { vec![Step::Send(super::paint::color_message(ctx.dll(), hwnd, false)?)] } else { Vec::new() }
+                if family::shown(ctx.dll(), hwnd) { super::paint::color_steps(ctx.dll(), hwnd, false)? } else { Vec::new() }
             } else {
                 vec![Step::Effect(Effect::Press { hwnd, pressed: next }), Step::Repaint(hwnd)]
             }

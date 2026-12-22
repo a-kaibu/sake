@@ -25,7 +25,7 @@ fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> W
         atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, text: Vec::new(), user_data: 0,
         extra: Vec::new(), life: Life::Alive, visible: false, update: crate::win::gdi32::surface::Region::default(), erase: false, unerased: false,
         canvas: crate::win::user32::canvas::Canvas::default(),
-        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, unframed: false, deactivations: 0, props: Vec::new(), menu: None, big_icon: 0, system_menu: None,
+        drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, ime_status_open: false, unframed: false, deactivations: 0, props: Vec::new(), menu: None, big_icon: 0, system_menu: None,
         shutdown_reason: false, family, children, role: Role::Guest,
     }
 }
@@ -64,7 +64,7 @@ fn topmost_windows_stay_in_front() {
 /// 受け方を測っていない見えるコントロール (枠の Static) の上の点は、捕まえていなければ宛先を決めない (親へ届いたことにしない)。文字の Static は
 /// 親へ通し、押しボタンは自分が受ける。子の外と、隠れた子の上は親。見えるゲストのクラスの子の上はその子。
 #[test]
-fn a_point_over_a_shown_child_has_no_parent_target() {
+fn a_point_over_a_shown_child_finds_its_window() {
     let mut user = User::default();
     user.windows.insert(Hwnd(2), Window { visible: true, ..window(rect(0, 0, 100, 50), 0, Family::Top, vec![Hwnd(4)]) });
     user.windows.insert(Hwnd(4), Window { visible: true, ..window(rect(10, 10, 20, 20), 0, Family::Child { parent: Hwnd(2), id: 1 }, Vec::new()) });

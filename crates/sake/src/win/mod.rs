@@ -13,7 +13,9 @@ mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
 pub mod d3dx9;
+pub mod dinput;
 pub mod dinput8;
+pub mod quartz;
 pub mod dsound;
 mod env;
 pub mod error;
@@ -28,6 +30,9 @@ mod mpr;
 mod msvfw32;
 mod ws2_32;
 mod imm32;
+mod d3d9;
+mod msacm32;
+mod usp10;
 mod wtsapi32;
 mod uxtheme;
 mod shlwapi;
@@ -59,7 +64,7 @@ use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
-use crate::guest::{GRANULE, PAGE, Va, align_up};
+use crate::guest::{PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
 use crate::pe::{Image, Import, Symbol};
 use crate::svc::files::{FileKey, Files};
@@ -253,8 +258,8 @@ pub enum Pending {
     MsgWait,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
-        /// MSG を書く場所。
-        msg: Va,
+        /// 取り出したメッセージの渡し先。
+        out: user32::retrieve::Out,
         /// 取り出すメッセージの選び方。
         filter: user32::Filter,
     },
@@ -370,9 +375,12 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
-    /// DirectInput のオブジェクト。
+    /// D3DX 9 のバッファ。
     d3dx9: d3dx9::D3dx9,
+    /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
+    /// DirectShow のフィルタグラフ。
+    quartz: quartz::Quartz,
     dsound: dsound::Dsound,
     /// kernel32 の状態。
     kernel32: kernel32::Kernel32,
@@ -390,6 +398,12 @@ pub struct Windows {
     ws2_32: ws2_32::Ws2_32,
     /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
     imm32: imm32::Imm32,
+    /// Direct3D 9 のオブジェクト。
+    d3d9: d3d9::D3d9,
+    /// msacm32 の状態 (開いている HACMDRIVER)。
+    msacm32: msacm32::Msacm32,
+    /// usp10 の状態 (文字の種類の表と SCRIPT_CACHE)。
+    usp10: usp10::Usp10,
     /// wtsapi32 の状態 (セッションの通知の登録)。
     wtsapi32: wtsapi32::Wtsapi32,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
@@ -451,6 +465,8 @@ pub struct Core {
     pub(in crate::win) modules: Vec<modules::Module>,
     /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
     pub(in crate::win) periods: winmm::timer::Periods,
+    /// スレッド環境に時計の値を最後に置いたスレッドと、その時刻 ([`Windows::show_clock`])。
+    pub(in crate::win) clock_shown: Option<(ThreadId, kome::Instant)>,
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
     pub(in crate::win) message_filter: user32::filter::MessageFilter,
     /// 起こされ方で決まる権利 (管理者に上げたか)。
@@ -604,6 +620,7 @@ impl Windows {
             ddraw: ddraw::Ddraw::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
+            quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),
@@ -613,6 +630,9 @@ impl Windows {
             msvfw32: msvfw32::Msvfw32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
+            d3d9: d3d9::D3d9::default(),
+            msacm32: msacm32::Msacm32::default(),
+            usp10: usp10::Usp10::default(),
             wtsapi32: wtsapi32::Wtsapi32::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),

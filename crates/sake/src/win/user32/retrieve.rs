@@ -29,13 +29,13 @@ use crate::win::{Pending, Reply, access_violation, state};
 pub const WM_PAINT: u32 = 0x000F;
 /// WM_NCHITTEST。
 pub const WM_NCHITTEST: u32 = 0x0084;
+/// WM_MOUSEACTIVATE。
+pub const WM_MOUSEACTIVATE: u32 = 0x0021;
+/// `WM_MOUSEACTIVATE` の答え。窓を手前に出し、マウスの通知も捨てない。
+pub const MA_ACTIVATE: u32 = 1;
 /// WM_SETCURSOR。
 pub const WM_SETCURSOR: u32 = 0x0020;
 pub use super::hit::HTCLIENT;
-/// WM_MOUSEACTIVATE。
-pub const WM_MOUSEACTIVATE: u32 = 0x0021;
-/// MA_ACTIVATE。
-pub(super) const MA_ACTIVATE: u32 = 1;
 /// CS_DBLCLKS。
 const CS_DBLCLKS: u32 = 0x0008;
 /// 二度押しの時間 (GetDoubleClickTime の既定、ミリ秒)。
@@ -68,8 +68,8 @@ pub enum Stage {
         /// 入力の番号。
         serial: u64,
     },
-    /// 子の上で押したボタンの、親への WM_PARENTNOTIFY と子への WM_MOUSEACTIVATE の終わりを待つ。
-    Pressing {
+    /// WM_MOUSEACTIVATE の戻りを待つ。
+    Activating {
         /// 入力の番号。
         serial: u64,
         /// WM_NCHITTEST の答え。
@@ -84,11 +84,20 @@ pub enum Stage {
     },
 }
 
+/// 取り出したメッセージの渡し先。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Out {
+    /// ゲストの MSG。
+    Guest(Va),
+    /// モーダルのダイアログのメッセージの輪 ([`super::dialog::modal`])。
+    Dialog(Hwnd),
+}
+
 /// 取り出しの途中。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Retrieve {
-    /// MSG を書く場所。
-    pub msg: Va,
+    /// メッセージの渡し先。
+    pub out: Out,
     /// 選び方。
     pub filter: Filter,
     /// 取り出し方。
@@ -103,8 +112,8 @@ impl Retrieve {
     /// # 契約
     /// - 後: 初めから選ぶ取り出し @test(the_input_scenario_matches_windows)
     #[must_use]
-    pub const fn new(msg: Va, filter: Filter, how: How) -> Retrieve {
-        Retrieve { msg, filter, how, stage: Stage::Fresh }
+    pub const fn new(out: Out, filter: Filter, how: How) -> Retrieve {
+        Retrieve { out, filter, how, stage: Stage::Fresh }
     }
 
     /// # 契約
@@ -127,16 +136,20 @@ impl Retrieve {
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: メッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。書けなければ access violation
+/// - 後: 渡し先がモーダルのダイアログならその輪へ渡す。ゲストならメッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す。書けなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
-fn deliver(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, retrieve: Retrieve, message: Message) -> Result<Reply, End> {
+fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, message: Message) -> Result<Reply, End> {
+    let msg = match retrieve.out {
+        Out::Guest(msg) => msg,
+        Out::Dialog(hwnd) => return super::dialog::modal::deliver(ctx, thread, hwnd, message),
+    };
     let eip = ctx.at().eip;
     let value = match retrieve.how {
         How::Get => u32::from(message.message != WM_QUIT),
         How::Peek { .. } => TRUE,
     };
-    match abi::write_bytes(ctx.core().process, ctx.env(), retrieve.msg, &message.to_bytes()).or_fault()? {
+    match abi::write_bytes(ctx.core().process, ctx.env(), msg, &message.to_bytes()).or_fault()? {
         Ok(()) => Ok(Reply::Return(value)),
         Err(fault) => Ok(Reply::Raise(access_violation(eip, fault))),
     }
@@ -208,7 +221,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;
         let deadline = ctx.dll().next_due(thread, fresh.filter).map_or(Deadline::Never, Deadline::At);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
-            Ok(WaitStart::Blocked) => return Ok(Reply::Block(Pending::Message { msg: fresh.msg, filter: fresh.filter })),
+            Ok(WaitStart::Blocked) => return Ok(Reply::Block(Pending::Message { out: fresh.out, filter: fresh.filter })),
             Ok(WaitStart::Done(_)) => {}
             Err(resource) => return Err(End::Limit(resource)),
         }
@@ -247,14 +260,17 @@ fn through_is_own(ctx: &mut Ctx<'_, '_, User>, entry: &Queued) -> Result<bool, E
 /// # 契約
 /// - 前: `entry` はスレッドの入力の列にある @caller
 /// - 拒む: 入力を扱えなければ `End`
-/// - 後: キーと WM_MOUSELEAVE と捕まえたマウスはその場で取り出す。他のマウスとホイールは WM_NCHITTEST を送って当たりを確かめる答え
+/// - 後: キーと WM_MOUSELEAVE と (取り出す今か届いた時に) 捕まえたマウスはその場で取り出す。他のマウスとホイールは WM_NCHITTEST を送って当たりを確かめる答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 取り出す途中で止まる
 fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entry: Queued) -> Result<Reply, End> {
+    // 届いた後で宛先のウィンドウが捕まえたマウスも、捕まえたものと同じ (押しで捕まえるボタンの離し。Windows 実機 guest/dxclick.golden の cancel)。
+    let holds = ctx.dll().desktop.capture == Some(Hwnd(entry.message.hwnd));
     match entry.kind {
-        Kind::Key { .. } | Kind::Leave | Kind::Mouse { captured: true, .. } => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
-        Kind::Mouse { captured: false, .. } if !through_is_own(ctx, &entry)? => Err(unsupported("GetMessageA", User32Case::MouseOverChild)),
-        Kind::Mouse { captured: false, .. } => call(ctx, Hwnd(entry.message.hwnd), WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
+        Kind::Key { .. } | Kind::Leave => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
+        Kind::Mouse { captured, .. } if captured || holds => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
+        Kind::Mouse { .. } if !through_is_own(ctx, &entry)? => Err(unsupported("GetMessageA", User32Case::MouseOverChild)),
+        Kind::Mouse { .. } => call(ctx, Hwnd(entry.message.hwnd), WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
         Kind::Wheel { hit } => call(ctx, hit, WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
     }
 }
@@ -268,7 +284,7 @@ fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entr
 /// - 失敗: 変えうる ctx — 続きの途中で止まる
 pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve) -> Result<Reply, End> {
     match retrieve.stage {
-        Stage::Pressing { .. } => returned(ctx, thread, retrieve, MA_ACTIVATE),
+        Stage::Activating { .. } => returned(ctx, thread, retrieve, MA_ACTIVATE),
         Stage::Fresh | Stage::Hitting { .. } | Stage::Cursoring { .. } => retrieve_with(ctx, thread, retrieve),
     }
 }
@@ -276,8 +292,8 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: R
 /// 取り出しの途中で呼んだ手続きが戻った。
 ///
 /// # 契約
-/// - 拒む: 取り出しの途中でない、下のウィンドウへ通す当たり (HTTRANSPARENT)、または続きを扱えなければ `End`
-/// - 後: 入力が既に無ければ選び直す。当たりを確かめたら、取り除かないなら二度押しを見て返し、取り除くならホイールはそのまま、子の上で押したボタンは [`press_steps`] を始め、他は (ボタンのメッセージなら最後のエラーを 0 にして、guest/dlgspy.golden の window.down) WM_SETCURSOR を送る。カーソルを決めたら取り出す @test(the_input_scenario_matches_windows)
+/// - 拒む: 取り出しの途中でない、下のウィンドウへ通す当たり (HTTRANSPARENT)、MA_ACTIVATE でない WM_MOUSEACTIVATE の答え、または続きを扱えなければ `End`
+/// - 後: 入力が既に無ければ選び直す。当たりを確かめたら、取り除かないなら二度押しを見て返し、取り除くならホイールはそのまま、他は (活性のウィンドウの子の上で押したなら WM_MOUSEACTIVATE を送って MA_ACTIVATE を受けてから、他のボタンのメッセージなら最後のエラーを 0 にしてから) WM_SETCURSOR を送る。カーソルを決めたら取り出す @test(the_input_scenario_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 取り出す途中で止まる @test(an_unmappable_host_failure_stops_the_run)
 ///
@@ -286,7 +302,7 @@ pub(crate) fn resumed(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: R
 pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, result: u32) -> Result<Reply, End> {
     let serial = match retrieve.stage {
         Stage::Fresh => return Err(state("取り出しの途中でない手続きの戻り")),
-        Stage::Hitting { serial } | Stage::Pressing { serial, .. } | Stage::Cursoring { serial, .. } => serial,
+        Stage::Hitting { serial } | Stage::Activating { serial, .. } | Stage::Cursoring { serial, .. } => serial,
     };
     let found = ctx.dll().queues.get(&thread).and_then(|queue| queue.input().iter().find(|entry| entry.serial == serial)).copied();
     // 手続きの中で入力が取り出された。初めから選び直す。
@@ -314,59 +330,75 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
                     if !hit.sets_cursor() {
                         return finish(ctx, thread, retrieve, serial, hit);
                     }
-                    if let Kind::Mouse { button: Some((_, true)), .. } = entry.kind
-                        && let Some(steps) = press_steps(ctx.dll(), &entry, hit)
-                    {
-                        return seq::run(ctx, thread, steps, Done::Retrieve(retrieve.at(Stage::Pressing { serial, hit })));
+                    let hwnd = Hwnd(entry.message.hwnd);
+                    // 活性のウィンドウの子の上で押すと、活性化を問う (活性のウィンドウそのものでは問わない: guest/nchit.golden)。
+                    if matches!(entry.kind, Kind::Mouse { button: Some((_, true)), .. }) && ctx.dll().desktop.activation.active() != Some(hwnd) {
+                        let steps = press_steps(ctx.dll(), &entry, hit)?;
+                        return seq::run(ctx, thread, steps, Done::Retrieve(retrieve.at(Stage::Activating { serial, hit })));
                     }
-                    if let Kind::Mouse { button: Some(_), .. } = entry.kind {
+                    // ボタンのメッセージは最後のエラーを 0 にする (guest/dlgspy.golden の window.down)。
+                    if matches!(entry.kind, Kind::Mouse { button: Some(_), .. }) {
                         ctx.set_last_error(crate::win::error::WinError::SUCCESS)?;
                     }
                     set_cursor(ctx, retrieve, &entry, hit)
                 }
             }
         }
-        Stage::Pressing { hit, .. } => set_cursor(ctx, retrieve, &entry, hit),
+        Stage::Activating { hit, .. } => {
+            if result != MA_ACTIVATE {
+                return Err(unsupported("GetMessageA", User32Case::MouseActivateAnswer));
+            }
+            set_cursor(ctx, retrieve, &entry, hit)
+        }
         Stage::Cursoring { serial, hit } => finish(ctx, thread, retrieve, serial, hit),
     }
 }
 
-/// 当たりの確かめた入力 `entry` の宛先へ WM_SETCURSOR を送る。
+/// WM_MOUSEACTIVATE と WM_SETCURSOR の lParam: 下位は当たり、上位はマウスのメッセージ。
 ///
 /// # 契約
-/// - 拒む: [`call`] の拒むもの
-/// - 後: 宛先と、当たりと番号の lParam の WM_SETCURSOR を、取り出しの続きとして呼ぶ答え @test(the_input_scenario_matches_windows)
+/// - 後: 当たりの番号の下位 16 ビットと、メッセージの番号 @test(the_input_scenario_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (語を組むだけ)
+#[flux_rs::spec(fn(&Queued, Hit) -> u32)]
+const fn pointed(entry: &Queued, hit: Hit) -> u32 {
+    entry.message.message << 16 | (hit.code() & 0xFFFF)
+}
+
+/// 活性のウィンドウの子の上で押したボタン `entry` の、WM_SETCURSOR の前の段。
+///
+/// Windows 実機 (guest/ctlinput.golden の check.down・ok.down): 最後のエラーを 0 にし、WS_EX_NOPARENTNOTIFY の無い子なら親へ
+/// WM_PARENTNOTIFY (ボタンの番号、親のクライアントの点) を、子へ WM_MOUSEACTIVATE (いちばん上の親、当たりと番号) を送る。
+/// ダイアログの項目 (WS_EX_NOPARENTNOTIFY) は知らせない (guest/dxclick.golden)。
+///
+/// # 契約
+/// - 拒む: 宛先かその親が無ければ内部の不変条件の違反
+/// - 後: 上の順の段 @test(sake::guests ctlinput::the_default_host_matches_windows) @test(sake::guests dxclick::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+fn press_steps(user: &User, entry: &Queued, hit: Hit) -> Result<Vec<Step>, End> {
+    let missing = || state("押したウィンドウの一番上の親が無い");
+    let hwnd = Hwnd(entry.message.hwnd);
+    let root = user.root(hwnd).ok_or(missing())?;
+    let mut steps = vec![Step::Succeed];
+    if let Some(parent) = user.parent_of(hwnd)
+        && user.window(hwnd.0).ok_or(missing())?.ex_style & super::input::WS_EX_NOPARENTNOTIFY == 0
+    {
+        let origin = user.window(parent.0).ok_or(missing())?.client;
+        steps.push(Step::tell(parent, super::child::WM_PARENTNOTIFY, entry.message.message, point_lparam(origin.to_client(entry.message.pt))));
+    }
+    steps.push(Step::Send(Send { hwnd, message: WM_MOUSEACTIVATE, wparam: Param::Value(root.0), lparam: Param::Value(pointed(entry, hit)), check: Check::Equals(MA_ACTIVATE) }));
+    Ok(steps)
+}
+
+/// マウスの入力の宛先へ WM_SETCURSOR を送る (戻れば取り出す)。
+///
+/// # 契約
+/// - 拒む: 送り先のウィンドウが無ければ `End`
+/// - 後: 手続きを、カーソルを決める段の続きとして呼ぶ答え @test(the_input_scenario_matches_windows)
 /// - 失敗: 何も変えない
 fn set_cursor(ctx: &Ctx<'_, '_, User>, retrieve: Retrieve, entry: &Queued, hit: Hit) -> Result<Reply, End> {
     let hwnd = Hwnd(entry.message.hwnd);
-    let lparam = entry.message.message << 16 | (hit.code() & 0xFFFF);
-    call(ctx, hwnd, WM_SETCURSOR, hwnd.0, lparam, retrieve.at(Stage::Cursoring { serial: entry.serial, hit }))
-}
-
-/// 子の上で押したボタン `entry` の、WM_SETCURSOR の前の段。
-///
-/// Windows 実機 (guest/ctlinput.golden の check.down・ok.down): 最後のエラーを 0 にし、親へ WM_PARENTNOTIFY (ボタンの番号、親の
-/// クライアントの点) を、子へ WM_MOUSEACTIVATE (いちばん上の親、当たりと番号) を送る。活性のウィンドウそのものの上で押したときは送らない。
-///
-/// # 契約
-/// - 拒む: 宛先が子でなければ `None`
-/// - 後: 上の順の段 @test(sake::guests ctlinput::the_default_host_matches_windows)
-fn press_steps(user: &User, entry: &Queued, hit: Hit) -> Option<Vec<Step>> {
-    let hwnd = Hwnd(entry.message.hwnd);
-    let parent = user.parent_of(hwnd)?;
-    let origin = user.window(parent.0)?.client;
-    let activate = Send {
-        hwnd,
-        message: WM_MOUSEACTIVATE,
-        wparam: Param::Value(user.root(hwnd)?.0),
-        lparam: Param::Value(entry.message.message << 16 | (hit.code() & 0xFFFF)),
-        check: Check::Equals(MA_ACTIVATE),
-    };
-    Some(vec![
-        Step::Succeed,
-        Step::Send(Send::values(parent, super::child::WM_PARENTNOTIFY, entry.message.message, point_lparam(origin.to_client(entry.message.pt)))),
-        Step::Send(activate),
-    ])
+    call(ctx, hwnd, WM_SETCURSOR, hwnd.0, pointed(entry, hit), retrieve.at(Stage::Cursoring { serial: entry.serial, hit }))
 }
 
 /// 当たりの確かめた入力の下 (同じ点) に、同じスレッドの別の見えるウィンドウがあるか。

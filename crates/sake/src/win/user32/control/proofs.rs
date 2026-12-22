@@ -144,3 +144,43 @@ fn user_button_point() {
 use super::super::dialog::template::ItemClass;
 use super::super::frame::dialog::Prepares;
 use super::{Kind, SystemClass, clamp, created_size, plan};
+
+/// 四辺を内へ同じだけ動かした矩形。幅と高さは 2 倍だけ縮む。
+#[kani::proof]
+#[kani::unwind(5)]
+fn user_look_nested() {
+    use crate::win::gdi32::surface::Area;
+    let at: [i32; 4] = kani::any();
+    let by: u16 = kani::any();
+    let [left, top, right, bottom] = at.map(i64::from);
+    let by = i64::from(by);
+    let inner = super::look::nested(Area { left, top, right, bottom }, by);
+    assert_eq!((inner.left - left, inner.top - top), (by, by));
+    assert_eq!((inner.right - inner.left, inner.bottom - inner.top), (right - left - 2 * by, bottom - top - 2 * by));
+}
+
+/// 真ん中に置いた箱の、両側の余りの差は 1 以下。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_control_face() {
+    let (room, size): (i32, i32) = (kani::any(), kani::any());
+    let (room, size) = (i64::from(room), i64::from(size));
+    let before = super::look::middle(room, size);
+    let after = room - size - before;
+    assert!((after - before).abs() <= 1);
+    assert!(room < size || before >= 0);
+}
+
+/// user32 が描くのに使う色の番号は、GetSysColor の表の中にあり、[`rgb`](crate::win::user32::syscolor::rgb) は表のその色。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_colors_are_in_the_table() {
+    use crate::win::user32::syscolor::{Color, SYSTEM_COLORS, rgb};
+    let all = [Color::Window, Color::WindowFrame, Color::WindowText, Color::Face3d, Color::Shadow3d, Color::GrayText, Color::ButtonText, Color::Hilight3d, Color::DarkShadow3d, Color::Light3d];
+    let at: usize = kani::any();
+    kani::assume(at < all.len());
+    let index = usize::from(all[at].index());
+    assert!(index < SYSTEM_COLORS.len());
+    let color = rgb(all[at]);
+    assert_eq!(u32::from_le_bytes([color.red, color.green, color.blue, 0]), SYSTEM_COLORS[index] & 0x00FF_FFFF);
+}

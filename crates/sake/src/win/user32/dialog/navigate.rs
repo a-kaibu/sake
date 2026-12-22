@@ -20,7 +20,8 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
 use super::super::control::WM_GETDLGCODE;
-use super::super::control::button::{BM_SETDONTCLICK, BM_SETSTYLE, VK_SPACE, WM_COMMAND};
+use super::super::control::button::{BM_SETDONTCLICK, BM_SETSTYLE, VK_SPACE};
+use super::super::accel::WM_COMMAND;
 use super::super::family::{Family, WS_DISABLED};
 use super::super::input::keys::VK_SHIFT;
 use super::super::seq::{self, Check, Done, Param, Send, Step};
@@ -458,7 +459,7 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
         Act::Tabbed(shift) => {
             selectable(answer)?;
             let [code, to] = shift_steps(shift);
-            Ok(vec![Step::Refocus(shift.to), code, to])
+            Ok(vec![Step::Focus(shift.to), code, to])
         }
         Act::Arrowed(shift) => {
             if answer & DLGC_RADIOBUTTON != 0 {
@@ -475,7 +476,7 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
         Act::Entering { shift, quiet } => {
             selectable(answer)?;
             let [code, to] = shift_steps(shift);
-            let mut steps = vec![Step::Refocus(shift.to)];
+            let mut steps = vec![Step::Focus(shift.to)];
             if quiet {
                 steps.push(Step::tell(shift.to, BM_SETDONTCLICK, 0, 0));
             }

@@ -16,7 +16,8 @@
 //     側だけ V8 が次の実行の中で訳し直し、変えていない側と比べて 2 倍の CPU 時間が何十組も続いた (GC の時機は
 //     割り当てたバイト数で決まるので、測り直しても同じ側が遅いまま)。
 //   - 組を測る前に各側を `ab.warm` 回ずつ動かす。初めの 20 回ほどは V8 が sake_node.wasm の関数を最適化し直す時間が、
-//     関数ごとに違う回に入り、同じ速さでも比が 1.4 まで揺れる。
+//     関数ごとに違う回に入り、同じ速さでも比が 1.4 まで揺れる。温める回が 12 回だった頃は、420 組の中央値が 1.00 の
+//     変更でも初めの 3 組の中央値が 1.15 になり、CI が二度とも上限を超えた。`SETTLED` 回より少なくしない。
 //   - 組ごとに各側を `ab.runs` 回ずつ交互に動かし、各側の最小を取る (割り込まれた回を捨てる)。
 //   - 中央値が上限を超えたら組を測り直し、二度とも超えたときだけ落ちる (本当の退行は二度とも超える)。
 //   CPU 時間は実行の全体 (翻訳したブロックの Module・Instance・初回呼び出しを含む) を数える。翻訳した Wasm の
@@ -91,6 +92,14 @@ class Side {
   }
 }
 
+// V8 が sake_node.wasm の関数を最適化し終えるまでに各側を動かす回数。
+const SETTLED = 40;
+
+// 比べる前に温める回数が足りているか。
+function settled({ warm }) {
+  return warm >= SETTLED;
+}
+
 // 前後の比較: 各側を `warm` 回ずつ動かしてから、`pairs` 組の CPU 時間の比 (後 / 前) を測る。順は回ごとに入れ替える。
 async function compare(sides, { warm, pairs, runs }) {
   const order = (at) => (at % 2 === 0 ? ["after", "before"] : ["before", "after"]);
@@ -105,6 +114,10 @@ async function compare(sides, { warm, pairs, runs }) {
 }
 
 if (process.argv[2] === "--test-ab") {
+  // V8 が落ち着く前の回を比べない。
+  assert.ok(settled({ warm: SETTLED }));
+  assert.ok(!settled({ warm: SETTLED - 1 }));
+  assert.ok(settled(JSON.parse(fs.readFileSync(new URL("../docs/bench.json", import.meta.url), "utf8")).ab));
   // 割り込まれた回 (大きい値) は最小で捨てる。
   assert.equal(pairRatio([100, 300, 100], [100, 100, 400]), 1);
   assert.equal(pairRatio([150, 160], [100, 120]), 1.5);

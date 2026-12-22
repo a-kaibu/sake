@@ -26,7 +26,7 @@ fn square() -> Vec<Vec<OutlinePoint>> {
 /// 四角に命令 `code` を実行した点。
 fn fitted(functions: &[u8], code: &[u8]) -> Option<Vec<(i64, i64)>> {
     let mut machine = blank(functions, &[])?;
-    Some(machine.fit(&square(), code)?.concat().iter().map(|point| (point.x, point.y)).collect())
+    Some(machine.fit(&square(), [0, 40], code)?.concat().iter().map(|point| (point.x, point.y)).collect())
 }
 
 /// 輪郭の一回りを、続く制御点の真ん中の点を足して 1/128 画素にし、続く同じ点を除いて、最も小さい並びから始めた点の列にする
@@ -99,7 +99,7 @@ fn the_scan_control_follows_the_size() {
     // SCANCTRL の条件: 上限より大きい縦 64 画素では補わず、測っていない条件のビットは断る。
     let scan = |low: u8, high: u8, kind: u8| blank(&[], &[0xB8, high, low, 0x85, 0xB0, kind, 0x8D]).unwrap().dropout();
     assert_eq!([scan(63, 1, 0), scan(64, 1, 0), scan(64, 0, 0), scan(64, 2, 0), scan(255, 1, 2)], [Some(Dropout::Off), Some(Dropout::WithStubs), Some(Dropout::Off), None, None]);
-    let silent = blank(&[], &[0xB1, 1, 1, 0x8E]).unwrap().fit(&square(), &[0xFF]).unwrap();
+    let silent = blank(&[], &[0xB1, 1, 1, 0x8E]).unwrap().fit(&square(), [0, 40], &[0xFF]).unwrap();
     assert_eq!(silent[0][3], Point { x: 1280, y: 2560, on: true });
 }
 
@@ -151,6 +151,21 @@ fn the_controls_stretch_with_the_axis() {
     assert_eq!(fitted(&[], &[0xB0, 2, 0x45]), None);
 }
 
+/// 送り幅の両端は画素の境に丸めてから命令が動かし、輪郭の点の次の番号で引けること。前後の触った点の補間は両端に及ばないこと。
+#[test]
+fn the_advance_ends_move_with_the_instructions() {
+    // em が 64 単位で横 32 画素: 1 単位は半画素。
+    let advance = |sides: [i64; 2], code: &[u8]| {
+        let mut machine = blank(&[], &[]).unwrap();
+        machine.fit(&square(), sides, code).unwrap();
+        machine.advance()
+    };
+    assert_eq!([advance([0, 40], &[]), advance([1, 40], &[]), advance([-1, 41], &[])], [Some(20), Some(19), Some(21)]);
+    // 点 6 (終わりの点) を横へ 64 と 31 動かし、IUP[x]。
+    assert_eq!([64, 31].map(|by| advance([0, 40], &[0x01, 0xB1, 6, by, 0x38, 0x31])), [Some(21), Some(20)]);
+    assert_eq!(blank(&[], &[]).unwrap().advance(), None);
+}
+
 /// MDRP・IP・SHC が基準の点からの距離と比で点を動かすこと。
 #[test]
 fn the_points_move_from_their_references() {
@@ -161,7 +176,7 @@ fn the_points_move_from_their_references() {
     let shifted = fitted(&[], &[0x00, 0xB1, 0, 5, 0x38, 0xB2, 0, 0, 0, 0x11, 0x35]).unwrap();
     assert_eq!(shifted.iter().map(|point| point.1).collect::<Vec<_>>(), [5, 2565, 2565, 2565, 5]);
     assert_eq!(fitted(&[], &[0xB0, 1, 0x35]), None);
-    assert_eq!(fitted(&[], &[0xB0, 5, 0x46]), None);
+    assert_eq!(fitted(&[], &[0xB0, 7, 0x46]), None);
 }
 
 /// IUP は、触った点の間の点は比を保ち、外の点は近い方と同じだけ動かすこと。

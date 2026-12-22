@@ -601,6 +601,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
         // ゲストの PeekMessageA が読む「列が空」の印は、タイマーの期限を過ぎていれば実行の前に消す。
         win.clock_reached(&mut self.env())?;
+        win.show_clock(&mut self.env(), thread)?;
         let (ran, broken, fault) = self.execute(win, &permit, &mut cpu, budget);
         let ran = ran.map_err(|broken| End::Broken(Broken::Executor(broken)))?;
         if let Some(broken) = broken {
