@@ -100,6 +100,7 @@ mod crt;
 mod test_build;
 mod testfloat;
 mod license;
+mod linux_abi;
 mod lints;
 mod os_free_files;
 mod syntax;

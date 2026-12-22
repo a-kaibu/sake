@@ -31,6 +31,7 @@ attributes_keep_only_settable_bits	1	任意の 32 ビットの属性の値と前
 attributes_show_normal_only_alone	1	任意の 32 ビットの属性の値
 autocomplete_refusals	1	autocomplete::unattached: 任意の旗、Edit か、COM の全ての組。確かめる順
 averages_round_half_up	1	全ての四つの画素
+backed_extents_stay_inside_the_file	1	任意の 64 ビットのファイルの大きさと指定した大きさ
 bit_scan_finds_a_set_bit	1	全ての幅、全ての値、両方の向き
 calendar_request_rules	4	全ての u32 の呼び戻し・地域・暦・種類と二つのコードページ
 calendar_text_ascii	3	1252 の ASCII 一文字の文字列
@@ -42,6 +43,19 @@ child_quoted_end	6	4 バイトまでの引用符で始まるコマンド行
 child_reported_exit_code	1	任意の終了コード
 child_with_extension	8	3 バイトの名前
 class_dll_release_rule	1	paths::Release::refused: 四つの真偽の全ての組
+clipboard_adds_the_missing_text_formats	4	文字の形式の有無の全ての組
+clipboard_empties	3	任意の形式と手
+clipboard_handles_stay_in_their_process	1	任意の二つのプロセスと手
+clipboard_listeners_are_a_set	4	任意の二つの窓
+clipboard_names_fit_the_buffer	6	4 バイトまでの任意の名前と任意の大きさ
+clipboard_opens_for_one_window	1	任意の二つの窓 (NULL を含む) とスレッドの同じかどうか
+clipboard_places_in_order	4	任意の違う二つの形式と任意の問い
+clipboard_replaces_the_same_format	3	任意の形式と二つの手
+clipboard_sources_are_placed	1	文字の形式の有無の全ての組と作る形式
+clipboard_text_formats_round_trip	1	任意の番号
+clipboard_text_is_terminated	7	5 バイトまでの任意の中身と形式
+clipboard_viewer_is_the_last_set	1	任意の窓 (NULL を含む)
+clipboard_wide_names_are_ascii	4	任意の 2 語の名前
 close_pseudo_handles	1	CloseHandle が何もしない疑似ハンドルは 0xFFFFFFFF と 0xFFFFFFFE だけ
 codepage_utf8_decode_is_measured	5	4 バイトまでの任意の列
 codepage_utf8_encode_is_measured	5	任意の 2 単位
@@ -87,16 +101,26 @@ d3dx_register_words	1	全ての登録と印
 d3dx_written_registers	4	任意の登録と印への三つの書き込み
 ddraw_callback_depth	1	記述の二つの形
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
+ddraw_copies_hold_nothing	1	任意の本体の番地
+ddraw_device_holds	1	描く仕組みの三つ
 ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
 ddraw_empty_rects_hold_no_pixel	1	Rect::is_empty: 全ての 32 ビットの矩形と点
 ddraw_faces_join	1	渡した面の版の全ての組
 ddraw_fast_key	1	BltFast の WAIT・転送元・宛先の指定 8 通りと任意の転送元のキー (未設定を含む)。キーの選択とエラーだけ。矩形・クリッパ・転送を除く
+ddraw_hal_edges_are_half_a_pixel_early	1	16 ビットの整数の境の全て、戻りは f32 の全てのビット
+ddraw_hal_texels_come_back	1	大きさ 800・600・40・32 の全ての境、戻りは f32 の全てのビット
 ddraw_hardware_transform	1	236 バイトの全ての値
 ddraw_lending_adds_one_reference	1	lent: 全ての 32 ビットの参照の数。オブジェクトの表とゲストへの書き込みを除く
+ddraw_lending_adds_the_references	1	lent: 全ての 32 ビットの参照の数と増やす数。オブジェクトの表とゲストへの書き込みを除く
 ddraw_mode_flags	1	旗 u32 全域
 ddraw_mode_words	13	縦横と周波数の u32 全域・記述の二つの形 (深さは 32)
 ddraw_named_memory	1	面の性質の全ての 32 ビットの値
+ddraw_older_faces_are_apart	1	版の全ての組と任意の番地
 ddraw_returnable_dc	1	貸した DC の有無と、任意の 32 ビットのハンドルの組。DC を消すことを除く
+ddraw_scenes_open_and_close	1	シーンの中と外、入ると出るの四つの組
+ddraw_stage_defaults	1	段とステートの u32 全域
+ddraw_stage_writes	1	ステートの番号の u32 全域
+ddraw_state_defaults	1	ステートの全ての番号とハードウェアの装置の二つ
 ddraw_surface_kind	1	種類の旗の全ての 32 ビットの値
 decode_prefixes_never_panic	17	長さ 0 から 15 の全てのバイト列の接頭辞の読み取り (続きは tests/decode.rs)
 default_locale_names	7	利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)
@@ -270,6 +294,8 @@ kernelbase_tls_set_value	4	kernelbase.c の TlsSetValue (CBMC)。任意の 32 �
 lcmapex_measured_names	23	LCMapStringEx の地域の名前は ASCII の大文字と小文字を区別せず測った名前だけ
 levels_are_odd	1	全ての係数・倍率・重み
 linked_menu_targets	1	linked: 全ての種類・番号・ハンドルの組
+linux_highest_gap	4	二つまでの、重ならない任意の範囲 (スタックか否か) と任意の 32 ビットの下限・上限・長さ・隙間。範囲が三つ以上は性質試験 gaps_match_an_exhaustive_search が比べる
+linux_page_protection	1	全ての旗のビットの組
 load_ex_routes	1	search_system32 の全 u32 の旗と Route::after の任意の最後のエラーの組。
 load_touch_marks_writable_pages	3	2 ページのイメージの全ての位置・権限・写しの印
 loader_lock_depth	1	全ての u32 の深さと、自分が持つか
@@ -281,6 +307,8 @@ locale_kind_flags	1	EnumSystemLocalesEx の地域の種類の旗は 0x11 と 0x2
 locale_listing_flags	6	listing: 全ての u32 の旗
 lstrcat_backward_writes	5	backward_write の任意の書き先の終わり、長さ 0..3 の列、任意の順番。番地とバイトと範囲の外。
 lstrcpy_unit_ends	3	全ての 2 バイト
+mapped_files_are_not_cut	1	任意の写像の大きさ (無しも) と 64 ビットのファイルの前後の大きさ
+mapped_writes_stay_inside_the_backing	1	任意の 64 ビットの実体の大きさと位置、8 バイトまでの任意の中身
 mci_error_codes_stay_in_the_table	1	mci_code: 全ての 32 ビットの番号。文の表とゲストへの書き込みを除く
 menu_handles_never_repeat	1	minted: 全ての 32 ビットの控え。メニューの表への出し入れを除く
 menu_info_changes	1	change_of・marks_of: 全ての 32 ビットの欄・種類・状態
@@ -317,6 +345,7 @@ ole_clsid_hex_digit	1	任意の 16 ビットの単位
 ole_reference_added	1	参照の数の全ての u32
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
 ole_release_rule	1	coinit::ole_release: OLE と COM の回数の全ての u32 の組
+only_minus_one_continues	1	任意の 32 ビットの答え
 packed_header_rules	1	52 バイトの全ての見出し
 packed_rle_rules	5	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
 page_boundaries_are_the_nearest	1	全ての 64 ビットの番地
@@ -428,6 +457,7 @@ unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
 user32_shown	2	user32 visible create shown
 user32_shutdown_reason	2	終了を止める理由の有無と操作の全組
 user_absolute_pixel	1	全ての 32 ビットの座標と画面の長さ
+user_accelerator_first_match	4	任意の二行と、任意の値の仮想キーか文字
 user_accept_files_style	1	u32 の全ての様式と指定
 user_access_actions	1	任意の 32 ビットの操作の番号と大きさ
 user_across_reveal	1	任意の後ろの窓・旗・様式・メニューの有無・見え方・他のアプリが前面か
@@ -567,6 +597,7 @@ usp10_layout_fits	1	値を持たない (表の大きさは決まっている)
 uxtheme_app_themed_answer	1	テーマの有無の問いの答え
 valid_code_page_table	40	u32 の全てのコードページの番号
 valid_locale_table	16	u32 の全ての地域の番号と旗
+vectored_numbers_are_fresh	1	任意の使った範囲 (0 を含まない) と先頭・末尾
 version_condition_mask	2	64 ビットの任意の前の値・0 から 8 の一番上のビットと任意の下のビット・任意の条件、9 から 31 のビット
 version_ex_tail	1	引数の無い一つの値
 version_full_size	1	u16 の全ての資源の長さと u32 の全ての値
