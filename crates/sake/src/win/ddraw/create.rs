@@ -46,6 +46,7 @@ const DDSD_OTHER_KEYS: u32 = 0xe000;
 
 const DDPF_FOURCC: u32 = 0x4;
 const DDPF_RGB: u32 = 0x40;
+const DDPF_ALPHA: u32 = 0x2;
 const DDPF_YUV_ON_RGB: u32 = 0x240;
 const DDPF_ZBUFFER: u32 = 0x400;
 const DDPF_STENCILBUFFER: u32 = 0x4000;
@@ -183,7 +184,7 @@ pub(super) const DISPLAY: PixelFormat = PixelFormat { size: FORMAT_LEN, flags: D
 
 /// 記述の求める画素の形式。
 ///
-/// 実機: DDPF_FOURCC ならビット数とマスクを、ほかなら FourCC を読まない。DDPF_ALPHAPIXELS の無い DDPF_RGB だけの形式の α のマスクも読まない。
+/// 実機: DDPF_FOURCC ならビット数とマスクを、ほかなら FourCC を読まない。DDPF_RGB だけか DDPF_ALPHA だけの形式の α のマスクも読まない。
 ///
 /// # 契約
 /// - 拒む: どの行とも違えば `None`
@@ -194,7 +195,7 @@ pub(super) const DISPLAY: PixelFormat = PixelFormat { size: FORMAT_LEN, flags: D
 fn known(asked: &PixelFormat) -> Option<Known> {
     let PixelFormat { size: _, flags, four_cc, bits, masks: [red, green, blue, alpha] } = *asked;
     let coded = flags & DDPF_FOURCC != 0;
-    let alpha = if flags & !DDPF_RGB == 0 { 0 } else { alpha };
+    let alpha = if flags & !DDPF_RGB == 0 || flags == DDPF_ALPHA { 0 } else { alpha };
     let key = if coded { (flags, four_cc, 0, [red, green, blue, alpha]) } else { (flags, 0, bits, [red, green, blue, alpha]) };
     KNOWN.into_iter().chain([NV12]).find(|row| (row.flags, row.four_cc, row.bits, row.masks) == key)
 }
@@ -792,7 +793,9 @@ impl Asked<'_> {
         if named && !system && self.caps(DDSCAPS_TEXTURE) && large {
             return Err(DDERR_INVALIDPIXELFORMAT);
         }
-        match offer.video {
+        // 実機: 深度の面は、dwCaps3 の下の 8 ビット (標本の数) を指定するとビデオメモリに作れない。
+        let video = if self.caps(DDSCAPS_ZBUFFER) && self.desc.caps.caps3 & 0xff != 0 { None } else { offer.video };
+        match video {
             Some(align) if !system => Ok(Some(align)),
             None if named && !system => Err(E_NOTIMPL),
             Some(_) | None if offer.system => Ok(None),

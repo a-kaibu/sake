@@ -3,84 +3,26 @@
  *
  * 転送元が A4R4G4B4 か 8 ビットの色表の、キー付きの転送は測らない: 808 の表示装置 (RTX 2080 Ti) が障害を起こして止まり、面が失われる。
  */
-#include "ddmake.h"
+#include "ddpix.h"
 
-typedef HRESULT(WINAPI *BLT)(void *self, DWORD *to, void *source, DWORD *from, DWORD flags, DWORD *fx);
-typedef HRESULT(WINAPI *LOCK)(void *self, DWORD *rect, DWORD *desc, DWORD flags, HANDLE event);
+static const struct form FORMS[] = {IS_RGB555, IS_RGB565, IS_A1RGB5, IS_RGB32, IS_ARGB32, IS_A4RGB4};
 
-struct form {
-    const char *name;
-    DWORD format[7];
-    /* 色のどこかのビットだけを変えた値と、色でないビット。 */
+/* 色のどこかのビットだけを変えた値と、色でないビット。 */
+static const struct {
     DWORD near[3];
     DWORD spare;
-};
-
-static const struct form FORMS[] = {
-    {"rgb555", {0x40, 0, 16, 0x7c00, 0x3e0, 0x1f, 0}, {0x0001, 0x0020, 0x4000}, 0x8000},
-    {"rgb565", {0x40, 0, 16, 0xf800, 0x7e0, 0x1f, 0}, {0x0001, 0x0020, 0x8000}, 0},
-    {"a1rgb5", {0x41, 0, 16, 0x7c00, 0x3e0, 0x1f, 0x8000}, {0x0001, 0x0020, 0x4000}, 0x8000},
-    {"rgb32", {0x40, 0, 32, 0xff0000, 0xff00, 0xff, 0}, {0x00000001, 0x00000100, 0x00800000}, 0xff000000},
-    {"argb32", {0x41, 0, 32, 0xff0000, 0xff00, 0xff, 0xff000000}, {0x00000001, 0x00000100, 0x00800000}, 0xff000000},
-    {"a4rgb4", {0x41, 0, 16, 0xf00, 0xf0, 0xf, 0xf000}, {1, 0x10, 0x800}, 0xf000},
+} CLOSE[] = {
+    {{0x0001, 0x0020, 0x4000}, 0x8000},
+    {{0x0001, 0x0020, 0x8000}, 0},
+    {{0x0001, 0x0020, 0x4000}, 0x8000},
+    {{0x00000001, 0x00000100, 0x00800000}, 0xff000000},
+    {{0x00000001, 0x00000100, 0x00800000}, 0xff000000},
 };
 #define KEYED_COUNT 5
-#define RGB565 1
 #define RGB32 3
 #define A4RGB4 5
 
-static DWORD got[31];
 static DWORD fx[25];
-
-static BYTE *open_pixels(void *surface) {
-    DWORD i;
-    for (i = 0; i < 31; i++) {
-        got[i] = 0;
-    }
-    got[0] = 0x7c;
-    if (((LOCK)SLOT(surface, 25))(surface, NULL, got, 1, NULL) != 0) {
-        /* 面が失われた。後の測定は表示装置に触れるので、ここで終える。 */
-        put(" unlocked\r\n");
-        ExitProcess(1);
-    }
-    return (BYTE *)got[9];
-}
-
-static void close_pixels(void *surface) {
-    ((CALL2)SLOT(surface, 32))(surface, NULL);
-}
-
-static void *made(const struct form *form, DWORD width, DWORD height) {
-    struct wanted wanted = {HAS_CAPS | HAS_SIZE | HAS_FORMAT, 0, 0, 0, {PLAIN | VIDEO, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
-    void *surface;
-    DWORD i;
-    wanted.width = width;
-    wanted.height = height;
-    for (i = 0; i < 7; i++) {
-        wanted.format[i] = form->format[i];
-    }
-    if (make(0, &wanted, &surface) != 0) {
-        put("unmade\r\n");
-        ExitProcess(1);
-    }
-    return surface;
-}
-
-static void store(BYTE *at, DWORD bytes, DWORD value) {
-    DWORD i;
-    for (i = 0; i < bytes; i++) {
-        at[i] = (BYTE)(value >> (8 * i));
-    }
-}
-
-static DWORD load(const BYTE *at, DWORD bytes) {
-    DWORD value = 0;
-    DWORD i;
-    for (i = 0; i < bytes; i++) {
-        value |= (DWORD)at[i] << (8 * i);
-    }
-    return value;
-}
 
 /* 転送元の画素の青へ横の番号、緑へ縦の番号の、下の 4 ビットを書く。 */
 static void number(void *surface, DWORD bytes, DWORD size) {
@@ -128,8 +70,8 @@ static void scale(void *target, void *source, const char *name, DWORD down, DWOR
 
 static void scales(const struct form *form) {
     static const DWORD LONG[][2] = {{16, 7}, {7, 16}, {16, 40}, {40, 16}, {100, 33}, {33, 100}, {90, 72}, {72, 90}, {64, 128}, {128, 64}, {127, 128}, {128, 127}};
-    void *source = made(form, 144, 144);
-    void *target = made(&FORMS[RGB32], 144, 144);
+    void *source = made(form, PLAIN | VIDEO, 144, 144);
+    void *target = made(&FORMS[RGB32], PLAIN | VIDEO, 144, 144);
     DWORD down;
     DWORD from;
     DWORD to;
@@ -156,26 +98,26 @@ static void scales(const struct form *form) {
 /* キーに近い 8 つの画素の一行を写し、書かれた画素を 1、透けた画素を 0 で並べる。後の行は 2 倍に広げた 16 画素。 */
 static void keyed(const struct form *from, const struct form *to, DWORD spare, DWORD wide, DWORD over) {
     DWORD base = 0x00355335u & (from->format[2] == 16 ? 0x7fffu : 0xffffffu);
-    DWORD high = from->spare & (0u - from->spare);
+    DWORD high = CLOSE[from - FORMS].spare & (0u - CLOSE[from - FORMS].spare);
     DWORD key[2];
     DWORD pixels[8];
     DWORD ends[8] = {0, 0, 8, 1, 0, 0, 8, 1};
     DWORD in = from->format[2] / 8;
     DWORD out_bytes = to->format[2] / 8;
-    void *source = made(from, 8, 1);
-    void *target = made(to, 16, 1);
+    void *source = made(from, PLAIN | VIDEO, 8, 1);
+    void *target = made(to, PLAIN | VIDEO, 16, 1);
     BYTE *bytes;
     HRESULT hr;
     DWORD i;
     pixels[0] = base;
-    pixels[1] = base | from->spare;
+    pixels[1] = base | CLOSE[from - FORMS].spare;
     pixels[2] = base | high;
-    pixels[3] = base ^ from->near[0];
-    pixels[4] = base ^ from->near[1];
-    pixels[5] = base ^ from->near[2];
-    pixels[6] = (base ^ from->near[0]) | from->spare;
+    pixels[3] = base ^ CLOSE[from - FORMS].near[0];
+    pixels[4] = base ^ CLOSE[from - FORMS].near[1];
+    pixels[5] = base ^ CLOSE[from - FORMS].near[2];
+    pixels[6] = (base ^ CLOSE[from - FORMS].near[0]) | CLOSE[from - FORMS].spare;
     pixels[7] = 0;
-    key[0] = key[1] = spare == 0 ? base : spare == 1 ? base | from->spare : spare == 2 ? base | high : 0;
+    key[0] = key[1] = spare == 0 ? base : spare == 1 ? base | CLOSE[from - FORMS].spare : spare == 2 ? base | high : 0;
     ends[2] = wide != 0 ? 16 : 8;
     bytes = open_pixels(source);
     for (i = 0; i < 8; i++) {

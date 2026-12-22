@@ -239,7 +239,7 @@ fn parts(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, plane: Plane, (le
 ///
 /// # 契約
 /// - 拒む: 付いている面が表に無ければ `End` (内部の不変条件の違反)
-/// - 後: 根の番号が付いている面の番号より小さく、付いている面は [`Chain`] の並びをたどる順 @test(sake::guests ddfound::the_default_host_matches_windows)
+/// - 後: 根の番号が付いている面の番号より小さく、付いている面は次の段、ほかの面の旗の下からの順 @test(sake::guests ddfound::the_default_host_matches_windows)
 /// - 変える: ddraw
 /// - 失敗: 変えうる ddraw — 途中まで番号を付け直す
 ///
@@ -253,9 +253,9 @@ fn renumber(ddraw: &mut Ddraw, root: u32) -> Result<(), End> {
         ddraw.objects.get_mut(&at).ok_or(state("作った面のオブジェクト"))?.serial = serial;
         match &super::api::surface(ddraw, API, at)?.chain {
             Chain::Whole { parts } | Chain::Part { parts } => {
-                // 同じ面の次の段が、キューブマップのほかの面より先。
+                // 同じ面の次の段が、キューブマップのほかの面より先。ほかの面は、付いている並びの逆 (旗の下から順) に作られる。
                 for sublevel in [false, true] {
-                    for part in parts.iter().rev() {
+                    for part in parts {
                         if (super::api::surface(ddraw, API, *part)?.caps.caps2 & DDSCAPS2_MIPMAPSUBLEVEL != 0) == sublevel {
                             rest.push(*part);
                         }
@@ -291,7 +291,7 @@ fn sublevels(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, face: u32, le
 ///
 /// # 契約
 /// - 拒む: 場所が尽きれば `Limit`
-/// - 後: 辺を段の数だけ半分にした (1 画素を下回らない) 面の番地。一番大きい段のほかは DDSCAPS2_MIPMAPSUBLEVEL を持つ @test(sake::guests ddmips::the_default_host_matches_windows)
+/// - 後: 辺を段の数だけ半分にした (1 画素を下回らない) 面の番地。一番大きい段のほかは DDSCAPS2_MIPMAPSUBLEVEL を持つ。記述の色のキーは根の面だけが持つ @test(sake::guests ddparts::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリを確保した後で止まる
 /// - 順序: メモリを確保してから面を作る
@@ -309,5 +309,5 @@ fn part(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, (face, level): (u3
     let mipmaps = plan.mipmaps.and(levels.checked_sub(level));
     let pixels = backing(ctx, plane)?;
     let surface = Surface::new(Owner { face: this, refs: 0 }, plan, plane, Some(pixels), version);
-    insert(ctx, Surface { caps, mipmaps, chain: Chain::Part { parts: below.into_iter().collect() }, ..surface })
+    insert(ctx, Surface { caps, mipmaps, key: None, chain: Chain::Part { parts: below.into_iter().collect() }, ..surface })
 }

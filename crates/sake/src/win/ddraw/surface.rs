@@ -321,7 +321,8 @@ pub(super) const fn key_flags(flags: u32) -> Option<u32> {
 }
 
 /// # 契約
-/// - 拒む: 面でない、主面、読めないキーなら `End`。[`key_flags`] の誤りと、DDCKEY_COLORSPACE の低い値と高い値の違うキーは DDERR_NOCOLORKEYHW
+/// - 拒む: 面でない、主面、読めないキーなら `End`。IDirectDrawSurface7 のミップマップの下の段は DDERR_NOTONMIPMAPSUBLEVEL @test(sake::guests ddparts::the_default_host_matches_windows)。
+///   次に [`key_flags`] の誤りと、DDCKEY_COLORSPACE の低い値と高い値の違うキーは DDERR_NOCOLORKEYHW
 /// - 後: 面の転送元の色のキーを、渡された低い値のままにして DD_OK。NULL ならキーを外す @test(sake::guests ddflags::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キーを読むために借りる。面は変えない
@@ -332,6 +333,9 @@ pub(super) fn set_color_key(ctx: &mut Ctx<'_, '_, Ddraw>, (this, flags, key): (u
     const API: &str = "IDirectDrawSurface7::SetColorKey";
     let current = surface(ctx.dll(), API, this)?;
     pixels_of(current, API)?;
+    if current.caps.caps2 & DDSCAPS2_MIPMAPSUBLEVEL != 0 && surface_version(ctx.dll(), API, this)? == SurfaceVersion::Seventh {
+        return Ok(Reply::Return(DDERR_NOTONMIPMAPSUBLEVEL));
+    }
     // 実機: NULL はキーを外して DD_OK (ddraw.golden の keynone)。
     if let Some(error) = key_flags(flags) {
         return Ok(Reply::Return(error));

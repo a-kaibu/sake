@@ -339,7 +339,7 @@ pub(crate) struct Surface {
     pub(crate) plane: Plane,
     /// Lock している矩形 (NULL で Lock した全体も面いっぱいの矩形に直して入れる)。
     pub(crate) locks: Vec<Rect>,
-    /// 転送元の色のキー (DDCKEY_SRCBLT)。渡されたままの値で、画素のビットに絞るのは転送のとき ([`Surface::color_key`])。
+    /// 転送元の色のキー (DDCKEY_SRCBLT)。渡されたままの値で、画素のビットに絞るのは転送のとき ([`blit::Key`])。
     pub(crate) key: Option<u32>,
     /// 付けた色表。
     pub(crate) palette: Option<u32>,

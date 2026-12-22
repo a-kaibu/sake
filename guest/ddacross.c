@@ -1,29 +1,13 @@
 /*
- * システムメモリの、いろいろな形式の面とビデオメモリの面の間の転送と、主面への転送。
+ * システムメモリの、いろいろな形式の面とビデオメモリの面の間の転送。
  *
  * DXT の面は測らない: 808 の Windows では、DirectDraw がプロセスのヒープを壊して終わる。
  */
-#include "ddmake.h"
-#include "gdi.h"
-#include "paint.h"
-
-typedef HRESULT(WINAPI *BLT)(void *self, DWORD *to, void *source, DWORD *from, DWORD flags, DWORD *fx);
-typedef HRESULT(WINAPI *LOCK)(void *self, DWORD *rect, DWORD *desc, DWORD flags, HANDLE event);
-
-struct form {
-    const char *name;
-    DWORD format[7];
-};
+#include "ddpix.h"
 
 #define TARGET_COUNT 7
 static const struct form TARGETS[TARGET_COUNT] = {
-    {"rgb565", {0x40, 0, 16, 0xf800, 0x7e0, 0x1f, 0}},
-    {"rgb555", {0x40, 0, 16, 0x7c00, 0x3e0, 0x1f, 0}},
-    {"a1rgb5", {0x41, 0, 16, 0x7c00, 0x3e0, 0x1f, 0x8000}},
-    {"rgb32", {0x40, 0, 32, 0xff0000, 0xff00, 0xff, 0}},
-    {"argb32", {0x41, 0, 32, 0xff0000, 0xff00, 0xff, 0xff000000}},
-    {"a4rgb4", {0x41, 0, 16, 0xf00, 0xf0, 0xf, 0xf000}},
-    {"pal8", {0x60, 0, 8, 0, 0, 0, 0}},
+    IS_RGB565, IS_RGB555, IS_A1RGB5, IS_RGB32, IS_ARGB32, IS_A4RGB4, IS_PAL8,
 };
 
 static const struct form SOURCES[] = {
@@ -36,8 +20,8 @@ static const struct form SOURCES[] = {
     {"l8", {0x20000, 0, 8, 0xff, 0, 0, 0}},
     {"a8l8", {0x20001, 0, 16, 0xff, 0, 0, 0xff00}},
     {"v8u8", {0x80000, 0, 16, 0xff, 0xff00, 0, 0}},
-    {"a1rgb5", {0x41, 0, 16, 0x7c00, 0x3e0, 0x1f, 0x8000}},
-    {"a4rgb4", {0x41, 0, 16, 0xf00, 0xf0, 0xf, 0xf000}},
+    IS_A1RGB5,
+    IS_A4RGB4,
     {"r3g3b2", {0x40, 0, 8, 0xe0, 0x1c, 0x3, 0}},
     {"rgb24", {0x40, 0, 24, 0xff0000, 0xff00, 0xff, 0}},
     {"a8p8", {0x61, 0, 16, 0, 0, 0, 0xff00}},
@@ -50,57 +34,12 @@ static const struct form SOURCES[] = {
     {"bgr32", {0x40, 0, 32, 0xff, 0xff00, 0xff0000, 0}},
     {"abgr32", {0x41, 0, 32, 0xff, 0xff00, 0xff0000, 0xff000000}},
     {"premul", {0x8041, 0, 32, 0xff0000, 0xff00, 0xff, 0xff000000}},
-    {"pal8", {0x60, 0, 8, 0, 0, 0, 0}},
-    {"argb32", {0x41, 0, 32, 0xff0000, 0xff00, 0xff, 0xff000000}},
-    {"rgb555", {0x40, 0, 16, 0x7c00, 0x3e0, 0x1f, 0}},
-    {"rgb565", {0x40, 0, 16, 0xf800, 0x7e0, 0x1f, 0}},
-    {"rgb32", {0x40, 0, 32, 0xff0000, 0xff00, 0xff, 0}},
+    IS_PAL8,
+    IS_ARGB32,
+    IS_RGB555,
+    IS_RGB565,
+    IS_RGB32,
 };
-
-static DWORD got[31];
-
-static BYTE *open_pixels(void *surface) {
-    DWORD i;
-    for (i = 0; i < 31; i++) {
-        got[i] = 0;
-    }
-    got[0] = 0x7c;
-    if (((LOCK)SLOT(surface, 25))(surface, NULL, got, 1, NULL) != 0) {
-        /* 面が失われた。後の測定は表示装置に触れるので、ここで終える。 */
-        put(" unlocked\r\n");
-        ExitProcess(1);
-    }
-    return (BYTE *)got[9];
-}
-
-static void close_pixels(void *surface) {
-    ((CALL2)SLOT(surface, 32))(surface, NULL);
-}
-
-static void *made(const struct form *form, DWORD caps, DWORD width, DWORD height) {
-    struct wanted wanted = {HAS_CAPS | HAS_SIZE | HAS_FORMAT, 0, 0, 0, {caps, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
-    void *surface;
-    DWORD i;
-    wanted.width = width;
-    wanted.height = height;
-    for (i = 0; i < 7; i++) {
-        wanted.format[i] = form->format[i];
-    }
-    if (make(0, &wanted, &surface) != 0) {
-        return NULL;
-    }
-    return surface;
-}
-
-static void store(BYTE *at, DWORD bytes, DWORD value) {
-    if (bytes == 4) {
-        *(DWORD *)at = value;
-    } else if (bytes == 2) {
-        *(WORD *)at = (WORD)value;
-    } else {
-        *at = (BYTE)value;
-    }
-}
 
 /* システムメモリの面から、ビデオメモリの面と、ビデオメモリの面からシステムメモリの面へ。 */
 static void across(const struct form *from, const struct form *to, DWORD back) {
@@ -167,51 +106,6 @@ static void across(const struct form *from, const struct form *to, DWORD back) {
 }
 
 /* クリッパにウィンドウを付けた主面への、同じ大きさと拡大の転送の答え。 */
-static void primary(void) {
-    static const DWORD PLACES[] = {PLAIN | SYSTEM, PLAIN | VIDEO};
-    static const struct form RGB24 = {"rgb24", {0x40, 0, 24, 0xff0000, 0xff00, 0xff, 0}};
-    HWND window = CreateWindowExA(0, "STATIC", "", 0x90000000u, 40, 40, 64, 64, NULL, NULL, NULL, NULL);
-    struct wanted wanted = {HAS_CAPS, 0, 0, 0, {0x200, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
-    void *clipper = NULL;
-    void *front;
-    DWORD place;
-    DWORD i;
-    if (make(0, &wanted, &front) != 0 || ((CALL4)SLOT(dd[0], 4))(dd[0], NULL, &clipper, NULL) != 0) {
-        put("no primary\r\n");
-        ExitProcess(1);
-    }
-    ((CALL3)SLOT(clipper, 8))(clipper, NULL, window);
-    ((CALL2)SLOT(front, 28))(front, clipper);
-    for (place = 0; place < 2; place++) {
-        for (i = 0; i <= TARGET_COUNT; i++) {
-            const struct form *form = i == TARGET_COUNT ? &RGB24 : &TARGETS[i];
-            DWORD ends[8] = {40, 40, 56, 48, 0, 0, 16, 8};
-            void *source = made(form, PLACES[place], 16, 8);
-            BYTE *pixels;
-            put("primary");
-            word("place", place);
-            put(" ");
-            put(form->name);
-            if (source == NULL) {
-                put(" unmade\r\n");
-                continue;
-            }
-            pixels = open_pixels(source);
-            store(pixels, 1, 0);
-            close_pixels(source);
-            word("same", (DWORD)((BLT)SLOT(front, 5))(front, ends, source, ends + 4, 0x1000000, NULL));
-            ends[2] = 72;
-            ends[3] = 64;
-            word("grow", (DWORD)((BLT)SLOT(front, 5))(front, ends, source, ends + 4, 0x1000000, NULL));
-            put("\r\n");
-            release(source);
-        }
-    }
-    release(front);
-    release(clipper);
-    DestroyWindow(window);
-}
-
 void entry(void) {
     DWORD i;
     DWORD k;
@@ -224,7 +118,6 @@ void entry(void) {
             across(&SOURCES[i], &TARGETS[k], 1);
         }
     }
-    primary();
     end_all();
     put("ddacross: exit\r\n");
     ExitProcess(42);

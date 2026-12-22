@@ -8,7 +8,7 @@ use crate::win::cases::DdrawCase;
 use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, device, device_mut, laid_out, read_word, surface, write_out};
 use super::faces::{DrawVersion, Faces, SurfaceVersion};
 use super::refs::{draw_version, lend, new_object, surface_face};
-use super::{DDSCAPS_PRIMARYSURFACE, Kind, Owner, Surface};
+use super::{Chain, DDSCAPS_PRIMARYSURFACE, Kind, Owner, Surface};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
@@ -766,7 +766,7 @@ pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out):
         return Ok(Reply::Return(DDERR_CANTDUPLICATE));
     }
     // 実機: 写しは DirectDraw と IDirect3D7 の参照を持たず、画素を最後まで持つ面が元の分を持つ (ddrefs.golden の copied・one)。
-    let copy = Surface { owner: Owner { face: this, refs: 0 }, d3d7: None, owns_backing: false, faces: Faces::new(version), locks: Vec::new(), dc: None, ..original.clone() };
+    let copy = Surface { owner: Owner { face: this, refs: 0 }, d3d7: None, owns_backing: false, faces: Faces::new(version), locks: Vec::new(), dc: None, chain: Chain::None, ..original.clone() };
     let addr = new_object(ctx, version.interface(), Kind::Surface(copy))?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
     Ok(Reply::Return(DD_OK))

@@ -95,7 +95,7 @@ static inline void only(DWORD root, const struct wanted *wanted) {
     }
 }
 
-static void end_all(void) {
+static inline void end_all(void) {
     DWORD root;
     for (root = 0; root < ROOT_COUNT; root++) {
         release(dd[root]);

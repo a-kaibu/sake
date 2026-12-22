@@ -8,7 +8,7 @@ use super::blit::{Cell, Format, Means};
 use super::desc::PixelFormat;
 use super::surface::E_FAIL;
 use super::tint::Tint;
-use super::{DDSCAPS_VIDEOMEMORY, Surface};
+use super::{DDSCAPS_TEXTURE, DDSCAPS_VIDEOMEMORY, Surface};
 use crate::win::cases::DdrawCase;
 
 const DDPF_RGB: u32 = 0x40;
@@ -39,18 +39,37 @@ pub(super) struct Side {
     described: PixelFormat,
     pub(super) format: Format,
     video: bool,
+    texture: bool,
 }
 
 impl Side {
     /// 面 `surface` の、転送から見たところ。
     ///
     /// # 契約
-    /// - 後: 面の記述の形式・画素の形式と、ビデオメモリにあるか
+    /// - 後: 面の記述の形式・画素の形式と、ビデオメモリにあるか・テクスチャか
     ///
     /// 篩型で絞らない: 状態を写すだけ
     #[flux_rs::spec(fn(&Surface) -> Side)]
     pub(super) const fn of(surface: &Surface) -> Side {
-        Side { described: surface.described, format: surface.format(), video: surface.is(DDSCAPS_VIDEOMEMORY) }
+        Side { described: surface.described, format: surface.format(), video: surface.is(DDSCAPS_VIDEOMEMORY), texture: surface.is(DDSCAPS_TEXTURE) }
+    }
+
+    /// 表示装置が画素を読む形式か。置き場所をまたぐ転送は、そうでない形式の画素を写さない。
+    ///
+    /// # 契約
+    /// - 後: 名のある RGB と 8 ビットの色表と、[`SAMPLED`] の形式なら真 @test(sake::guests ddacross::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 形式はどれでも (照らすだけ)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    fn sampled(&self) -> bool {
+        match self.format {
+            Format::Rgb32 | Format::Argb32 | Format::Rgb555 | Format::Rgb565 | Format::Argb1555 | Format::Argb4444 | Format::Indexed8 => true,
+            Format::Rgb24 | Format::Raw(Cell::Pair | Cell::Planar | Cell::Block8 | Cell::Block16) => false,
+            Format::Raw(Cell::Bits1 | Cell::Bits2 | Cell::Bits4 | Cell::Bits8 | Cell::Bits16 | Cell::Bits24 | Cell::Bits32) => {
+                let PixelFormat { flags, bits, masks, .. } = self.described;
+                SAMPLED.contains(&(flags, bits, masks))
+            }
+        }
     }
 
     /// 画素の種類。
@@ -79,6 +98,15 @@ impl Side {
         }
     }
 }
+
+/// 表示装置の読む、RGB でない形式の旗・ビット数・マスク: α だけ・明るさ・明るさと α・傾き・傾きと明るさ。
+const SAMPLED: [(u32, u32, [u32; 4]); 5] = [
+    (0x2, 8, [0; 4]),
+    (0x2_0000, 8, [0xff, 0, 0, 0]),
+    (0x2_0001, 16, [0xff, 0, 0, 0xff00]),
+    (0x8_0000, 16, [0xff, 0xff00, 0, 0]),
+    (0xc_0000, 32, [0xff, 0xff00, 0xff_0000, 0]),
+];
 
 /// 転送の矩形と効果の、写し方を分けるところ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -202,24 +230,30 @@ fn device(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Ref
 /// システムメモリとビデオメモリの間の転送。
 ///
 /// # 契約
-/// - 拒む: 形式が違えば、拡大・縮小・キー・鏡映は E_NOTIMPL、同じ大きさでも画素のバイト数が違えば E_FAIL。ただし 16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる。
-///   YUV と DXT は測れない使い方 @test(sake::guests ddcross::the_default_host_matches_windows) @test(sake::guests ddacross::the_default_host_matches_windows)
+/// - 拒む: 形式が違えば、拡大・縮小・キー・鏡映は E_NOTIMPL、同じ大きさでも、画素のバイト数が違うか表示装置の読まない形式なら E_FAIL。ただし 16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる。
+///   DXT と、同じ形式の YUV などは測れない使い方 @test(sake::guests ddcross::the_default_host_matches_windows) @test(sake::guests ddacross::the_default_host_matches_windows)
 /// - 後: 同じ形式なら CPU の写し方。違えば、画素のビットをそのまま写すか、変えながら写す
 ///
 /// 篩型で絞らない: 形式はどれでも (照らすだけ)
 #[flux_rs::spec(fn(&Side, &Side, Shape, bool) -> Result<Way, Refusal>)]
 fn crossing(onto: &Side, from: &Side, shape: Shape, same: bool) -> Result<Way, Refusal> {
-    let known = |side: &Side| matches!(side.cloth(), Cloth::Color | Cloth::Depth);
-    if !known(onto) || !known(from) {
-        return Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer));
-    }
     if same {
-        return Ok(Way::Pixels);
+        // 実機: 表示装置への転送路は、色表の番号のテクスチャと、テクスチャでない番号の面を違う形式とみなす。拡大・縮小・キー・鏡映は CPU が写す。
+        if onto.format == Format::Indexed8 && onto.texture != from.texture && shape.level && !shape.keyed && !shape.mirrored {
+            return Err(Refusal::Answer(E_FAIL));
+        }
+        return match onto.cloth() {
+            Cloth::Color | Cloth::Depth => Ok(Way::Pixels),
+            Cloth::Loose | Cloth::Pair | Cloth::Planar | Cloth::Block => Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer)),
+        };
+    }
+    if onto.cloth() == Cloth::Block || from.cloth() == Cloth::Block {
+        return Err(Refusal::Unmeasured(DdrawCase::DeviceTransfer));
     }
     if !shape.level || shape.keyed || shape.mirrored {
         return Err(Refusal::Answer(E_NOTIMPL));
     }
-    if onto.format.bytes() == from.format.bytes() {
+    if onto.sampled() && from.sampled() && onto.format.bytes() == from.format.bytes() {
         return Ok(Way::Device { means: Means::Device, tint: None });
     }
     if onto.video && matches!((from.format, onto.format), (Format::Rgb555 | Format::Rgb565 | Format::Argb1555, Format::Rgb32)) {

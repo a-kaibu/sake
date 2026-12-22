@@ -3,83 +3,12 @@
  *
  * 転送元が A4R4G4B4 か 8 ビットの色表の、キー付きの転送は測らない: 808 の表示装置 (RTX 2080 Ti) が障害を起こして止まり、面が失われる。
  */
-#include "ddmake.h"
-
-typedef HRESULT(WINAPI *BLT)(void *self, DWORD *to, void *source, DWORD *from, DWORD flags, DWORD *fx);
-typedef HRESULT(WINAPI *LOCK)(void *self, DWORD *rect, DWORD *desc, DWORD flags, HANDLE event);
-
-struct form {
-    const char *name;
-    DWORD format[7];
-};
+#include "ddpix.h"
 
 #define TARGET_COUNT 7
 static const struct form TARGETS[TARGET_COUNT] = {
-    {"rgb565", {0x40, 0, 16, 0xf800, 0x7e0, 0x1f, 0}},
-    {"rgb555", {0x40, 0, 16, 0x7c00, 0x3e0, 0x1f, 0}},
-    {"a1rgb5", {0x41, 0, 16, 0x7c00, 0x3e0, 0x1f, 0x8000}},
-    {"rgb32", {0x40, 0, 32, 0xff0000, 0xff00, 0xff, 0}},
-    {"argb32", {0x41, 0, 32, 0xff0000, 0xff00, 0xff, 0xff000000}},
-    {"a4rgb4", {0x41, 0, 16, 0xf00, 0xf0, 0xf, 0xf000}},
-    {"pal8", {0x60, 0, 8, 0, 0, 0, 0}},
+    IS_RGB565, IS_RGB555, IS_A1RGB5, IS_RGB32, IS_ARGB32, IS_A4RGB4, IS_PAL8,
 };
-
-static DWORD got[31];
-
-static BYTE *open_pixels(void *surface) {
-    DWORD i;
-    for (i = 0; i < 31; i++) {
-        got[i] = 0;
-    }
-    got[0] = 0x7c;
-    if (((LOCK)SLOT(surface, 25))(surface, NULL, got, 1, NULL) != 0) {
-        /* 面が失われた。後の測定は表示装置に触れるので、ここで終える。 */
-        put(" unlocked\r\n");
-        ExitProcess(1);
-    }
-    return (BYTE *)got[9];
-}
-
-static void close_pixels(void *surface) {
-    ((CALL2)SLOT(surface, 32))(surface, NULL);
-}
-
-static void *made(const struct form *form, DWORD caps, DWORD width, DWORD height) {
-    struct wanted wanted = {HAS_CAPS | HAS_SIZE | HAS_FORMAT, 0, 0, 0, {caps, 0, 0, 0}, {0, 0, 0, 0, 0, 0, 0}};
-    void *surface;
-    DWORD i;
-    wanted.width = width;
-    wanted.height = height;
-    for (i = 0; i < 7; i++) {
-        wanted.format[i] = form->format[i];
-    }
-    if (make(0, &wanted, &surface) != 0) {
-        return NULL;
-    }
-    return surface;
-}
-
-static void store(BYTE *at, DWORD bytes, DWORD value) {
-    if (bytes == 4) {
-        *(DWORD *)at = value;
-    } else if (bytes == 2) {
-        *(WORD *)at = (WORD)value;
-    } else {
-        *at = (BYTE)value;
-    }
-}
-
-static DWORD load(const BYTE *at, DWORD bytes) {
-    return bytes == 4 ? *(const DWORD *)at : bytes == 2 ? *(const WORD *)at : *at;
-}
-
-/* 二桁の 16 進。 */
-static void digits(DWORD value) {
-    char text[3] = {0, 0, 0};
-    text[0] = "0123456789abcdef"[value >> 4 & 15];
-    text[1] = "0123456789abcdef"[value & 15];
-    put(text);
-}
 
 /* 形式の `channel` 番目の色のマスクと、その一番下のビット。 */
 static DWORD low_bit(DWORD mask) {

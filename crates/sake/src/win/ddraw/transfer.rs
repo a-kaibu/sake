@@ -31,7 +31,7 @@ const DDBLTFX_ROTATE270: u32 = 0x20;
 const DDBLTFX_ROTATE90: u32 = 0x40;
 const DDBLTFAST_DONOTWAIT: u32 = 0x20;
 const DDERR_NODDROPSHW: u32 = 0x8876_0240;
-const DDERR_NOMIRRORHW: u32 = 0x8876_0037;
+const DDERR_EXCEPTION: u32 = 0x8876_0037;
 const DDERR_NOROTATIONHW: u32 = 0x8876_0122;
 const DDERR_NOSTRETCHHW: u32 = 0x8876_0136;
 const DDERR_NORASTEROPHW: u32 = 0x8876_0118;
@@ -216,7 +216,7 @@ pub(super) enum Work {
     },
     /// 転送先を一つの値で塗る。
     Paint(Paint),
-    /// 転送元の無い鏡映。転送先の矩形を確かめた後で DDERR_NOMIRRORHW になる。
+    /// 転送元の無い鏡映。転送先の矩形を確かめた後で DDERR_EXCEPTION になる。
     MirrorOfNothing,
 }
 
@@ -250,7 +250,7 @@ pub(super) const fn needs_fx(flags: u32) -> bool {
 ///
 /// # 契約
 /// - 前: `fx` は [`needs_fx`] の旗があれば渡された DDBLTFX
-/// - 拒む: 上から順に: 宛先のキーの差し替えは DDERR_NOCOLORKEYHW。DDBLT_KEYSRC は、転送元が無ければ DDERR_INVALIDOBJECT、キーが無ければ DDERR_INVALIDPARAMS。
+/// - 拒む: 上から順に: 宛先のキーの差し替えは DDERR_NOCOLORKEYHW。DDBLT_KEYSRC は、転送元が無ければ DDERR_INVALIDOBJECT、キーが無いか、キーの差し替えと一緒なら DDERR_INVALIDPARAMS。
 ///   DDBLT_KEYDEST は DDERR_INVALIDPARAMS。塗り・DDFX・DDROPS・角度・ROP の二つ以上の組は、塗りが無ければ DDERR_INVALIDPARAMS。
 ///   転送元のある塗りと、面の種類に合わない塗りは DDERR_INVALIDPARAMS。扱わない効果 (Y の伸縮の算法・回転・DDROPS・ROP) はそれぞれの「装置に無い」誤り。
 ///   転送元も塗る値も無ければ DDERR_INVALIDPARAMS
@@ -264,6 +264,8 @@ pub(super) fn plan(flags: u32, fx: &BltFx, onto: Onto, from: Option<From>) -> Re
     }
     let kept = match (flags & DDBLT_KEYSRC != 0, from) {
         (true, None) => return Err(DDERR_INVALIDOBJECT),
+        // 実機: キーの差し替えと一緒なら、決めたキーがあっても断る。
+        (true, Some(_)) if flags & DDBLT_KEYSRCOVERRIDE != 0 => return Err(DDERR_INVALIDPARAMS),
         (true, Some(from)) => Some(from.0.ok_or(DDERR_INVALIDPARAMS)?),
         (false, _) => None,
     };
@@ -366,7 +368,7 @@ fn read_fx(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, flags: u32, fx: u32)
 /// # 契約
 /// - 拒む: 面でないハンドル、読めない引数、`to_primary` の拒む主面への転送なら `End`。
 ///   ほかは次の順に最初に当たるエラー: `read_fx` の誤り、Lock か DC の残る面は DDERR_SURFACEBUSY、[`plan`] の誤り、リストの無いクリッパは DDERR_NOCLIPLIST、
-///   転送先の空か面の外の矩形は DDERR_INVALIDRECT、転送元の無い鏡映は DDERR_NOMIRRORHW、転送元の空か面の外の矩形は DDERR_INVALIDRECT、
+///   転送先の空か面の外の矩形は DDERR_INVALIDRECT、転送元の無い鏡映は DDERR_EXCEPTION、転送元の空か面の外の矩形は DDERR_INVALIDRECT、
 ///   ほかは [`send`] の答え
 /// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を [`blit::stretch`] の規則で写すか、値で塗って DD_OK @test(sake::guests ddmix::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -400,24 +402,44 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
     let Some(origin) = origin else {
         let value = match work {
             Work::Paint(value) => value,
-            Work::MirrorOfNothing => return Ok(Reply::Return(DDERR_NOMIRRORHW)),
+            Work::MirrorOfNothing => return Ok(Reply::Return(DDERR_EXCEPTION)),
             Work::Copy { .. } => return Err(state("転送元の無い写し")),
         };
-        if lent(target) {
-            return Ok(Reply::Return(E_FAIL));
-        }
-        if let Err(refusal) = between::paints(&Side::of(target)) {
-            return refused(API, refusal);
-        }
-        paint(ctx, this, to, value, &clip)?;
-        return Ok(Reply::Return(DD_OK));
+        return fill(ctx, this, to, value, &clip);
     };
     let from = from.unwrap_or(origin.plane.bounds());
     if !origin.plane.contains(from) {
         return Ok(Reply::Return(DDERR_INVALIDRECT));
     }
-    let Work::Copy { mirror, key } = work else { return Err(state("転送元のある塗りつぶし")) };
-    send(ctx, API, (this, source), Sent { from, to, mirror, key }, &clip)
+    match work {
+        Work::Copy { mirror, key } => send(ctx, API, (this, source), Sent { from, to, mirror, key }, &clip),
+        // 転送元を見ないラスター演算。転送元の矩形は確かめる。
+        Work::Paint(value) => fill(ctx, this, to, value, &clip),
+        Work::MirrorOfNothing => Err(state("転送元のある、転送元の無い鏡映")),
+    }
+}
+
+/// 面 `this` の矩形 `to` を塗る。
+///
+/// # 契約
+/// - 拒む: ビデオメモリの写しの面 (DuplicateSurface) は E_FAIL、[`between::paints`] の拒む形式のエラー、`paint` の拒むものなら `End`
+/// - 後: `paint` で塗って DD_OK @test(sake::guests ddpaint::the_default_host_matches_windows) @test(sake::guests ddmix::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — `paint` に従う
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, Rect, Paint, &Clip) -> Result<Reply, End>)]
+fn fill(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, value: Paint, clip: &Clip) -> Result<Reply, End> {
+    const API: &str = "IDirectDrawSurface7::Blt";
+    let target = surface(ctx.dll(), API, this)?;
+    if lent(target) {
+        return Ok(Reply::Return(E_FAIL));
+    }
+    if let Err(refusal) = between::paints(&Side::of(target)) {
+        return refused(API, refusal);
+    }
+    paint(ctx, this, to, value, clip)?;
+    Ok(Reply::Return(DD_OK))
 }
 
 /// 確かめた矩形と効果の転送。
