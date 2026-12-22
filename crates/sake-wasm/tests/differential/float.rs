@@ -53,7 +53,7 @@ fn memory(op: Op) -> Option<(usize, bool)> {
     }
 }
 
-/// 参照実行器が、全ての例外を隠した制御語 `control` で計算 `op` の命令を一つ実行した答え (値は使う幅だけ)。
+/// 参照実行器が、下位桁あふれの他の例外を隠した制御語 `control` (下位桁あふれは `control` のとおり) で計算 `op` の命令を一つ実行した答え (値は使う幅だけ)。
 fn reference(op: Op, control: u16, a: F80, b: F80) -> Answer {
     let at = usize::try_from(MEMORY.checked_sub(CODE).unwrap()).unwrap();
     let mut ram = Ram::new(false);
@@ -61,7 +61,7 @@ fn reference(op: Op, control: u16, a: F80, b: F80) -> Answer {
     ram.bytes[..code.len()].copy_from_slice(code);
     let mut cpu = Cpu::new(CODE);
     cpu.set_reg(Reg::Esp, MEMORY.checked_add(16).unwrap());
-    cpu.fpu.set_control(control | 0x3F);
+    cpu.fpu.set_control(control | 0x2F);
     let loads = matches!(memory(op), Some((_, false)));
     if loads {
         ram.bytes[at..at.checked_add(8).unwrap()].copy_from_slice(&a.significand.to_le_bytes());
@@ -129,6 +129,23 @@ proptest! {
             got.value = u64::from_le_bytes(bytes);
         }
         prop_assert_eq!(got, reference(op, control, a, b), "{:?} {:#06x} {:?} {:?}", op, control, a, b);
+    }
+}
+
+/// 正確で小さすぎる結果 (最小の正規化数の半分) は、下位桁あふれを隠していれば答え、隠していなければ断る (参照実行器は指数をずらした値を書いて
+/// 下位桁あふれを起こす)。その計算のブロックも参照実行器と等しい。
+#[test]
+fn an_exact_tiny_result_is_refused_only_while_underflow_is_unmasked() {
+    let (least, half) = (F80 { significand: 1 << 63, sign_exponent: 1 }, F80::from_f64_bits(0.5f64.to_bits()).value);
+    for (control, refused) in [(0x037F_u16, false), (0x036F, true)] {
+        let got = compute(Op::Mul, control, least, half);
+        assert_eq!((got.meta & REFUSED != 0, got), (refused, reference(Op::Mul, control, least, half)), "{control:#06x}");
+        // fmul st0,st1
+        let (ram, mut cpu) = entry(&[0xD8, 0xC9], &[], &[1.0, 0.5], control, 0);
+        let mut parts = cpu.fpu.parts();
+        parts.regs[usize::from(parts.top)] = least;
+        cpu.fpu.set_parts(parts);
+        same_for(&mut direct(), &ram, cpu, None, 1);
     }
 }
 

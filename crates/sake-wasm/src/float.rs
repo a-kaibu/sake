@@ -163,16 +163,19 @@ impl Answer {
     }
 
     /// # 契約
-    /// - 後: 丸めた 80 ビットの値 `rounded` の答え
-    fn rounded(rounded: Rounded) -> Answer {
-        Answer::new(rounded.value.significand, rounded.value.sign_exponent, rounded.raised, rounded.up)
+    /// - 後: 丸めた 80 ビットの値 `rounded` の答え。小さすぎる結果で制御語 `control` が下位桁あふれを隠していなければ、正確でも REFUSED だけ (参照実行器は指数をずらした値を書き、下位桁あふれを起こす) @test(an_exact_tiny_result_is_refused_only_while_underflow_is_unmasked)
+    ///
+    /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
+    #[flux_rs::spec(fn(Rounded, u16) -> Answer)]
+    fn rounded(rounded: Rounded, control: u16) -> Answer {
+        Answer::new(rounded.value.significand, rounded.value.sign_exponent, rounded.raised_under(control), rounded.up)
     }
 }
 
 /// 演算 `op` を、制御語 `control` の精度と丸めで `a` と `b` に施す。
 ///
 /// # 契約
-/// - 後: 参照実行器の x87 の命令と同じ計算の値と、不正確だけが起きたなら PE と切り上げたか。無効な演算・非正規化数・0 での割り算・上位桁あふれ・下位桁あふれが起きるなら REFUSED @test(float_answers_match_the_reference_instructions)
+/// - 後: 参照実行器の x87 の命令と同じ計算の値と、不正確だけが起きたなら PE と切り上げたか。無効な演算・非正規化数・0 での割り算・上位桁あふれ・下位桁あふれ (隠していなければ正確な小さすぎる結果も) が起きるなら REFUSED @test(float_answers_match_the_reference_instructions)
 ///
 /// 篩型で絞らない: 値と制御語はどの値でも (計算するだけ)
 #[must_use]
@@ -192,16 +195,16 @@ pub fn compute(op: Op, control: u16, a: F80, b: F80) -> Answer {
         Answer::new(value.significand, value.sign_exponent, Exceptions::NONE, false)
     };
     match op {
-        Op::Add => Answer::rounded(a.add(b, precision, rounding)),
-        Op::Sub => Answer::rounded(a.sub(b, precision, rounding)),
-        Op::Mul => Answer::rounded(a.mul(b, precision, rounding)),
-        Op::Div => Answer::rounded(a.div(b, precision, rounding)),
-        Op::Sqrt => Answer::rounded(a.sqrt(precision, rounding)),
-        Op::Round => Answer::rounded(a.round_int(rounding)),
+        Op::Add => Answer::rounded(a.add(b, precision, rounding), control),
+        Op::Sub => Answer::rounded(a.sub(b, precision, rounding), control),
+        Op::Mul => Answer::rounded(a.mul(b, precision, rounding), control),
+        Op::Div => Answer::rounded(a.div(b, precision, rounding), control),
+        Op::Sqrt => Answer::rounded(a.sqrt(precision, rounding), control),
+        Op::Round => Answer::rounded(a.round_int(rounding), control),
         Op::Compare => compare(true),
         Op::CompareQuiet => compare(false),
-        Op::FromSingle => Answer::rounded(F80::from_f32_bits(low32(a.significand))),
-        Op::FromDouble => Answer::rounded(F80::from_f64_bits(a.significand)),
+        Op::FromSingle => Answer::rounded(F80::from_f32_bits(low32(a.significand)), control),
+        Op::FromDouble => Answer::rounded(F80::from_f64_bits(a.significand), control),
         Op::FromShort => whole(i64::from(Width::W16.sign_extend(low32(a.significand)).cast_signed())),
         Op::FromWord => whole(i64::from(low32(a.significand).cast_signed())),
         Op::FromInteger => whole(a.significand.cast_signed()),

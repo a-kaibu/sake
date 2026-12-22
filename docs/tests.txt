@@ -597,6 +597,7 @@ sake-wasm::differential fast::repeated_moves_and_stores_are_done_at_once
 sake-wasm::differential fast::repeated_moves_and_stores_run_the_same
 sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential float::a_block_leaving_for_its_precision_is_rebuilt_in_the_extended_form
+sake-wasm::differential float::an_exact_tiny_result_is_refused_only_while_underflow_is_unmasked
 sake-wasm::differential float::extended_blocks_run_the_same_as_the_reference
 sake-wasm::differential float::extended_blocks_stay_in_the_module_at_every_precision_and_rounding
 sake-wasm::differential float::float_answers_match_the_reference_instructions

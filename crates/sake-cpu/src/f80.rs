@@ -264,6 +264,19 @@ impl Rounded {
     const fn also(self, raised: Exceptions) -> Rounded {
         Rounded { value: self.value, raised: self.raised.with(raised), up: self.up, wrapped: self.wrapped }
     }
+
+    /// 制御語 `control` のもとで起きる例外。
+    ///
+    /// # 契約
+    /// - 後: 起きた例外。結果が小さすぎて `control` が下位桁あふれを隠していなければ、正確でも下位桁あふれを足す (隠していれば、正確な小さすぎる結果は例外を起こさない) @test(an_exact_tiny_result_is_refused_only_while_underflow_is_unmasked)
+    ///
+    /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Rounded, u16) -> Exceptions)]
+    pub const fn raised_under(self, control: u16) -> Exceptions {
+        let tiny = self.wrapped.is_some() && !self.raised.contains(Exceptions::OVERFLOW);
+        if tiny && control & Exceptions::UNDERFLOW.bits() == 0 { self.raised.with(Exceptions::UNDERFLOW) } else { self.raised }
+    }
 }
 
 /// 値の種類。
