@@ -101,7 +101,7 @@ pub static INTERFACES: [&Interface; 46] = [
     &crate::win::quartz::graph::IGRAPHBUILDER,
     &crate::win::quartz::graph::IMEDIACONTROL,
     &crate::win::quartz::graph::FILTERGRAPH_UNKNOWN,
-    &crate::win::d3dx9::vtables::ID3DXBUFFER,
+    &crate::win::d3dcompiler::vtables::ID3DBLOB,
 ];
 
 /// インターフェイスの番号。

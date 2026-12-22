@@ -12,6 +12,7 @@ mod calls;
 mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
+pub mod d3dcompiler;
 pub mod d3dx9;
 pub mod dinput;
 pub mod dinput8;
@@ -375,7 +376,9 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
-    /// D3DX 9 のバッファ。
+    /// 作った ID3DBlob。
+    d3dcompiler: d3dcompiler::D3dcompiler,
+    /// D3DX 9 の状態。
     d3dx9: d3dx9::D3dx9,
     /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
@@ -618,6 +621,7 @@ impl Windows {
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
+            d3dcompiler: d3dcompiler::D3dcompiler::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
