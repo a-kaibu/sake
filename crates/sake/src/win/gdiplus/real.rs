@@ -86,7 +86,7 @@ impl Real {
     /// # 契約
     /// - 後: INT に入らない数と NaN は -2^31 @test(sake::guests gdipline::the_default_host_matches_windows)
     pub(super) fn through_int(self) -> Real {
-        Real::from_int(ieee::to_int(Size::Single, u64::from(self.0), Mode::NEAREST, true).0.cast_signed())
+        Real::from_int(low32(ieee::to_int(Size::Single, u64::from(self.0), Mode::NEAREST, true, IntWidth::Dword).0).cast_signed())
     }
 
     /// `other` との小さい方 (MINSS)。
