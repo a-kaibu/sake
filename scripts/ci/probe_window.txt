@@ -1,1 +1,1 @@
-accelmake accelkeys
+accelmake accelkeys bestfit
