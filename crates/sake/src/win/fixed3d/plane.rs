@@ -104,25 +104,37 @@ pub(super) struct Slopes {
 pub(super) struct Spot<'a> {
     /// 値の元。
     surface: &'a Slopes,
-    /// 画素の番号。
-    pixel: [u16; 2],
+    /// 足跡を取る 2 × 2 画素の、左上の画素の中心。
+    first: [f32; 2],
     /// 画素の中心。
     center: [f32; 2],
     /// 同次の座標の逆数 ([`Near::Scaled`] ならその逆数)。
     weight: f32,
 }
 
+/// 描く先の番号 `base` から数えた画素 `at` を含む、描く先の偶数番目からの 2 画素の、初めの画素の中心。
+///
+/// # 契約
+/// - 後: 描く先の番号が偶数なら画素そのもの、奇数なら一つ前の中心 (D3D8.TEX.QUAD) @kani(fixed3d_pairs)
+///
+/// 篩型で絞らない: 番号はどの値でも (一つ前は -1 番になり得る)
+#[flux_rs::spec(fn(u16, u16) -> f32)]
+pub(super) fn paired(at: u16, base: u16) -> f32 {
+    f32::from(at) + 0.5 - f32::from((at ^ base) & 1)
+}
+
 impl Slopes {
-    /// 画素 `pixel` の値。
+    /// 描く先の `base` から数えた画素 `pixel` の値。
     ///
     /// # 契約
     /// - 後: 画素の中心の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 画素はどれでも (平面は全ての位置で定まる)
-    #[flux_rs::spec(fn(&Self, [u16; _]) -> Spot)]
-    pub(super) fn spot(&self, pixel: [u16; 2]) -> Spot<'_> {
+    #[flux_rs::spec(fn(&Self, [u16; _], [u16; _]) -> Spot)]
+    pub(super) fn spot(&self, pixel: [u16; 2], base: [u16; 2]) -> Spot<'_> {
         let center = pixel.map(|at| f32::from(at) + 0.5);
-        Spot { surface: self, pixel, center, weight: self.near.weight(&self.planes.rhw(), center) }
+        let ([column, row], [left, top]) = (pixel, base);
+        Spot { surface: self, first: [paired(column, left), paired(row, top)], center, weight: self.near.weight(&self.planes.rhw(), center) }
     }
 }
 
@@ -238,7 +250,7 @@ impl Varied for Spot<'_> {
     #[flux_rs::spec(fn(&Self, usize) -> Footprint)]
     fn footprint(&self, stage: usize) -> Footprint {
         let Slopes { planes, near, .. } = self.surface;
-        let [left, top] = self.pixel.map(|at| f32::from(at & !1) + 0.5);
+        let [left, top] = self.first;
         let set = planes.coordinates_of(stage);
         let at = |place: [f32; 2]| {
             let weight = near.weight(&planes.rhw(), place);
