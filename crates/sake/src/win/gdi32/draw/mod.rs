@@ -47,7 +47,7 @@ use super::arc;
 use super::dcattr::undrawable;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
-use super::tile::{self, Cells};
+use super::tile::{self, Cells, Reading};
 use super::wide;
 use super::Attributes;
 use self::pixel::Mix;
@@ -266,18 +266,48 @@ enum Pattern {
     Checker([u32; 2]),
     /// 前景・背景・形 (0..=5)・ブラシの原点。
     Hatch { fore: u32, back: u32, style: u32, origin: [i32; 2] },
-    /// ビットマップの模様 (上の行からの生の値・幅と高さ・ブラシの原点)。
-    Tile { cells: Vec<u32>, size: [u32; 2], origin: [i32; 2] },
+    /// ビットマップの模様 (上の行からの生の値・幅と高さ・ブラシの原点・一画素のバイト数)。
+    Tile { cells: Vec<u32>, size: [u32; 2], origin: [i32; 2], step: u32 },
+}
+
+/// 塗る矩形の左の端と混ぜ方に合わせた模様。ビットマップの模様の並びはその二つで変わるので、画素の値はここからだけ読む。
+struct Laid<'a> {
+    pattern: &'a Pattern,
+    /// 矩形の左の端。
+    left: u32,
+    /// 左の端の画素の、模様の行の中のバイトの位置 (ビットマップの模様だけ)。
+    lead: u32,
 }
 
 impl Pattern {
+    /// 装置の座標の矩形 `area` を `reading` の混ぜ方で塗る模様。
+    ///
     /// # 契約
-    /// - 後: 装置の座標 (`x`, `y`) の画素の模様の値
+    /// - 拒む: 左の端が面の外なら `End` (内部の不変条件の違反)
+    /// - 後: 左の端から [`tile::lead`] の位置で始まる模様 @test(sake::guests patphase::the_default_host_matches_windows)
+    /// - 変える: なし
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 矩形はどの値でも (面の外は断る)
+    #[flux_rs::spec(fn(&Self, Area, Reading) -> Result<Laid, End>)]
+    fn laid(&self, area: Area, reading: Reading) -> Result<Laid<'_>, End> {
+        let left = u32::try_from(area.left).map_err(|_| state("面の外の画素"))?;
+        let lead = match self {
+            Pattern::Tile { size: [width, _], origin: [from, _], step, .. } => tile::lead(left, *from, *width, *step, reading),
+            Pattern::Solid(_) | Pattern::Checker(_) | Pattern::Hatch { .. } => 0,
+        };
+        Ok(Laid { pattern: self, left, lead })
+    }
+}
+
+impl Laid<'_> {
+    /// # 契約
+    /// - 後: 装置の座標 (`x`, `y`) の画素の模様の値 @test(sake::guests patphase::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, u32, u32) -> u32)]
     fn at(&self, x: u32, y: u32) -> u32 {
-        match self {
+        match self.pattern {
             Pattern::Solid(value) => *value,
             Pattern::Checker([even, odd]) => if x.wrapping_add(y).is_multiple_of(2) { *even } else { *odd },
             Pattern::Hatch { fore, back, style, origin } => {
@@ -294,9 +324,10 @@ impl Pattern {
                 };
                 if line { *fore } else { *back }
             }
-            Pattern::Tile { cells, size: [width, height], origin: [left, top] } => {
-                let index = host_len(tile::wrap(y, *top, *height)).wrapping_mul(host_len(*width)).wrapping_add(host_len(tile::wrap(x, *left, *width)));
-                cells.get(index).copied().unwrap_or(0)
+            Pattern::Tile { cells, size: [width, height], origin: [_, top], step } => {
+                let row = host_len(tile::wrap(y, *top, *height)).wrapping_mul(host_len(*width));
+                let at = self.lead.wrapping_add(x.wrapping_sub(self.left).wrapping_mul(*step));
+                tile::pixel(cells.get(row..).unwrap_or(&[]), at, *width, *step)
             }
         }
     }
@@ -349,7 +380,7 @@ fn pattern(gdi: &Gdi, api: &'static str, brush: Brush, pixels: &Pixels, attribut
                 // 32 ビットの面へは上の 8 ビットも写す (guest/bmpmake.golden の pattern.dib32)。
                 cells.push(if pixels.layout().depth() == Depth::Rgb32 { word } else { color_of(Rgb { red, green, blue })? });
             }
-            Pattern::Tile { cells, size: [tile.width, tile.height], origin: attributes.brush_origin }
+            Pattern::Tile { cells, size: [tile.width, tile.height], origin: attributes.brush_origin, step: u32::from(pixels.layout().depth().bits() / 8).max(1) }
         }
     }))
 }
@@ -555,6 +586,7 @@ pub(super) fn fill(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
         return Ok(());
     }
     for part in clipped.areas() {
+        let pat = pat.laid(*part, Reading::of_rop3(code))?;
         paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop3(code, pat.at(x, y), 0, old)))?;
     }
     Ok(())
@@ -576,6 +608,7 @@ fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, ar
     let Some(pat) = pattern(ctx.dll(), api, brush, &target.pixels, &target.dc.attributes)? else { return Ok(()) };
     let mode = target.dc.attributes.rop2;
     for part in clipped.areas() {
+        let pat = pat.laid(*part, Reading::of_rop2(mode))?;
         paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop2(mode, pat.at(x, y), old)))?;
     }
     Ok(())

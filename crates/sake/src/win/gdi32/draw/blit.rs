@@ -148,6 +148,7 @@ pub(super) fn blit(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
     let parts = read_blit_parts(ctx, api, target, within, (source, mix, (dx, dy)))?;
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
+        let pat = pat.laid(part, Reading::of_rop3(code))?;
         paint(ctx, &target.pixels, part, |x, y, old| Ok(rop3(code, pat.at(x, y), next.next().ok_or(state("転送元の画素の数"))?, old)))?;
     }
     Ok(())
@@ -200,6 +201,7 @@ pub(in crate::win::gdi32) fn mask_blt(ctx: &mut Ctx<'_, '_, Gdi>, (dc, x, y, wid
     let (mx, my) = (i64::from(mx.cast_signed()), i64::from(my.cast_signed()));
     for (part, pixels) in parts {
         let mut next = pixels.into_iter();
+        let pat = pat.laid(part, Reading::Mixed)?;
         paint(ctx, &target.pixels, part, |x, y, old| {
             let s = next.next().ok_or(state("転送元の画素の数"))?;
             // マスクの画素: 白なら前景、他は背景。面の外は背景とみなす。
@@ -617,6 +619,7 @@ pub(super) fn paint_scaled(ctx: &mut Ctx<'_, '_, Gdi>, job: &ScaledBlit<'_>) -> 
         if scale_copy::copy_window(ctx, job, part) {
             continue;
         }
+        let pat = pat.laid(part, Reading::of_rop3(code))?;
         paint(ctx, &target.pixels, part, |px, py, old| {
             let src = scaled_pixel(job, px, py)?;
             Ok(rop3(code, pat.at(px, py), src, old))

@@ -458,6 +458,7 @@ pub(super) fn fill_fixed_rows_pattern(ctx: &mut Ctx<'_, '_, Gdi>, target: &Targe
             let area = Area { left: *left, top: *y, right: *right, bottom: y.checked_add(1).ok_or(state("図形の行"))? };
             for part in target.clip.intersect(area).areas() {
                 let part = *part;
+                let pat = pat.laid(part, Reading::of_rop2(target.dc.attributes.rop2))?;
                 paint(ctx, &target.pixels, part, |px, py, old| Ok(scan_fill_value(target, px, pat.at(px, py), old)))?;
             }
         }

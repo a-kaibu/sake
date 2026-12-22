@@ -225,6 +225,9 @@ gdi_system_scaled	1	任意の 16 ビットの値・8 ビットの大きさと em
 gdi_system_wide_chars	9	全ての文字の範囲と文字集合
 gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
 gdi_text_length	1	TextOutA の長さの道 (負の長さ・既定のフォントのメモリ DC の長さ 0・描く)。全ての u32 の長さと既定のフォントか否か。DC の状態の読み出しと描画を除く
+gdi_tile_lead	1	模様の行の始まり: 任意の 16 ビットの座標と原点、255 以下の幅、4 以下のバイト数、二つの読み方
+gdi_tile_pixel	4	模様の画素: 任意の 24 ビットの三画素の行と、255 までのバイトの位置
+gdi_tile_readings	1	模様の読み方: 任意の 32 ビットの ROP2 の形と、同じ混ぜ方の三項の ROP の番号
 gdi_tile_wrap	1	模様の中の位置: 任意の 16 ビットの座標と原点、255 以下の大きさ
 gdi_undrawable	1	描画を止める設定: 任意の 32 ビットの向き・色の管理・色空間
 gdi_wide_name_field	6	4 単位の欄と、5 単位までの全ての名前

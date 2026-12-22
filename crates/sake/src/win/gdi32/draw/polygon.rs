@@ -167,6 +167,7 @@ pub(super) fn scan_fill(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, loops: &[Ve
                 let area = Area { left, top: y, right, bottom: y.saturating_add(1) };
                 for part in target.clip.intersect(area).areas() {
                     let part = *part;
+                    let pat = pat.laid(part, Reading::of_rop2(target.dc.attributes.rop2))?;
                     paint(ctx, &target.pixels, part, |px, py, old| Ok(scan_fill_value(target, px, pat.at(px, py), old)))?;
                 }
             }

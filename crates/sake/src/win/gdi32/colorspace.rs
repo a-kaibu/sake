@@ -163,6 +163,7 @@ fn head_words(bytes: &[u8]) -> Option<[u32; 17]> {
 /// # 契約
 /// - 後: 道筋の区切り (`\`・`/`・`:`) を含まず、sRGB のプロファイルの名前とも違えば真 @test(only_plain_unknown_names_are_missing)
 /// - 変える: なし
+#[flux_rs::spec(fn(&[u16]) -> bool)]
 fn missing_profile(name: &[u16]) -> bool {
     let folded = |unit: u16| u8::try_from(unit).map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()));
     let plain = !name.iter().any(|unit| br"\/:".iter().any(|byte| *unit == u16::from(*byte)));
@@ -316,6 +317,8 @@ pub(super) fn choose(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: u32, spa
 /// # 契約
 /// - 後: 17 語の見出しと名前。A は名前の NUL まで (残りの入れ物には触らない)、W は 0 で埋めた 0x24C バイト @test(sake::guests colorsp::the_default_host_matches_windows)
 /// - 変える: なし
+///
+/// 篩型で絞らない: 語はどの値でも (並べるだけ)
 #[flux_rs::spec(fn(&ColorSpace, bool) -> Vec<u8>)]
 fn log_bytes(space: &ColorSpace, wide: bool) -> Vec<u8> {
     let mut bytes = Vec::new();

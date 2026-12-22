@@ -9,6 +9,13 @@
 IMPORT HBITMAP WINAPI CreateCompatibleBitmap(HDC dc, int width, int height);
 IMPORT HBRUSH WINAPI CreatePatternBrush(HBITMAP bitmap);
 IMPORT int WINAPI SetROP2(HDC dc, int mode);
+IMPORT HBITMAP WINAPI CreateBitmap(int width, int height, UINT planes, UINT bits, const void *data);
+IMPORT int WINAPI SetStretchBltMode(HDC dc, int mode);
+IMPORT BOOL WINAPI StretchBlt(HDC dst, int x, int y, int width, int height, HDC src, int sx, int sy, int swidth, int sheight, DWORD rop);
+IMPORT BOOL WINAPI MaskBlt(HDC dst, int x, int y, int width, int height, HDC src, int sx, int sy, HBITMAP mask, int mx, int my, DWORD rop);
+IMPORT BOOL WINAPI FrameRgn(HDC dc, HRGN region, HBRUSH brush, int width, int height);
+IMPORT BOOL WINAPI Polygon(HDC dc, const POINT *points, int count);
+IMPORT BOOL WINAPI RoundRect(HDC dc, int left, int top, int right, int bottom, int width, int height);
 IMPORT BOOL WINAPI Rectangle(HDC dc, int left, int top, int right, int bottom);
 IMPORT BOOL WINAPI Ellipse(HDC dc, int left, int top, int right, int bottom);
 IMPORT HRGN WINAPI CreateRectRgn(int left, int top, int right, int bottom);
@@ -223,6 +230,97 @@ static void figures(const char *name, HDC dc, BYTE *bits, int bytes, int size) {
     DeleteObject(brush);
 }
 
+/* 色表が 16 色か 2 色の面 (bits は幅 WIDE の行) を、番号の並ぶ模様で負の位相から塗った行。 */
+static void indexed(const char *name, HDC dc, BYTE *bits, DWORD bytes) {
+    static const DWORD operations[] = {PATCOPY, PATINVERT, PATAND, 0x00FA0089u};
+    int size;
+    DWORD i;
+    DWORD j;
+    put(name);
+    put(":\r\n");
+    for (size = 1; size <= 9; size++) {
+        HBRUSH brush = ramp(size, 0);
+        HGDIOBJ old = SelectObject(dc, brush);
+        put_hex((DWORD)size);
+        put("\r\n");
+        for (i = 0; i < 4; i++) {
+            for (j = 1; j < 7; j++) {
+                blank(bits, 1, operations[i] == PATAND ? 0xFF : 0);
+                SetBrushOrgEx(dc, (int)j, 0, NULL);
+                PatBlt(dc, 1, 0, 30, 1, operations[i]);
+                GdiFlush();
+                words(" row", bits, bytes / 4);
+            }
+        }
+        SelectObject(dc, old);
+        DeleteObject(brush);
+    }
+}
+
+/* 模様を使う他の転送と図形を、大きさ size の模様で負の位相から描いた行。 */
+static void others(const char *name, HDC dc, BYTE *bits, int bytes, int size, HDC source) {
+    static const POINT corners[] = {{1, 0}, {11, 0}, {11, 5}, {1, 5}};
+    static const BYTE white[80] = {
+        0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA,
+    };
+    HBITMAP mask = CreateBitmap(16, 1, 1, 1, white);
+    HBRUSH brush = bytes_of(size);
+    HGDIOBJ old = SelectObject(dc, brush);
+    HGDIOBJ pen = SelectObject(dc, GetStockObject(8));
+    HRGN region = CreateRectRgn(1, 0, 11, 6);
+    int i;
+    put(name);
+    put(":\r\n");
+    SetBrushOrgEx(dc, 3, 0, NULL);
+    SetStretchBltMode(dc, 3);
+    for (i = 0; i < 9; i++) {
+        DWORD answer = 0;
+        blank(bits, bytes, 0x36);
+        switch (i) {
+        case 0:
+            answer = StretchBlt(dc, 1, 0, 10, 1, source, 0, 0, 5, 1, 0x00C000CAu);
+            break;
+        case 1:
+            answer = StretchBlt(dc, 1, 0, 10, 1, source, 0, 0, 5, 1, 0x00FB0A09u);
+            break;
+        case 2:
+            answer = MaskBlt(dc, 1, 0, 10, 1, source, 0, 0, mask, 0, 0, 0xAAF00021u);
+            break;
+        case 3:
+            answer = MaskBlt(dc, 1, 0, 10, 1, source, 0, 0, mask, 0, 0, 0xF0C000CAu);
+            break;
+        case 4:
+            answer = MaskBlt(dc, 1, 0, 10, 1, source, 0, 0, NULL, 0, 0, 0xAAF00021u);
+            break;
+        case 5:
+            answer = FrameRgn(dc, region, brush, 2, 2);
+            break;
+        case 6:
+            answer = Polygon(dc, corners, 4);
+            break;
+        case 7:
+            answer = StretchBlt(dc, 1, 0, 10, 1, source, 0, 0, 5, 1, PATCOPY);
+            break;
+        default:
+            answer = RoundRect(dc, 1, 0, 12, 8, 4, 4);
+            break;
+        }
+        GdiFlush();
+        put(" ");
+        put_hex((DWORD)i);
+        put(" ");
+        put_hex(answer);
+        words("", bits, (DWORD)(3 * bytes));
+        put("  third");
+        words("", bits + 3 * ((WIDE * bytes + 3) & ~3), (DWORD)(3 * bytes));
+    }
+    SelectObject(dc, pen);
+    SelectObject(dc, old);
+    DeleteObject(region);
+    DeleteObject(brush);
+    DeleteObject(mask);
+}
+
 void entry(void) {
     BYTE *bits32;
     BYTE *bits24;
@@ -285,6 +383,12 @@ void entry(void) {
         operations("sourced.4", dc24, bits24, 3, 4, source);
         operations("sourced.5", dc24, bits24, 3, 5, source);
         figures("figures.4", dc24, bits24, 3, 4);
+        others("others.3", dc24, bits24, 3, 3, source);
+        others("others.5", dc24, bits24, 3, 5, source);
+        SelectObject(device, section(WIDE, TALL, 4, (void **)&from));
+        indexed("indexed4", device, from, 20);
+        SelectObject(device, section(WIDE, TALL, 1, (void **)&from));
+        indexed("indexed1", device, from, 8);
     }
     ExitProcess(42);
 }

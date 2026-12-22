@@ -4,6 +4,7 @@ use crate::win::cases::Gdi32Case;
 use super::{Area, DcState, End, Hgdi, PATCOPY, Region, Reply, Target, fill, paint, pattern, selected_brush, state, draw_target, unsupported};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
+use crate::win::gdi32::tile::Reading;
 
 /// # 契約
 /// - 拒む: DC か領域でないハンドル、描画先を用意できなければ `End`
@@ -154,6 +155,7 @@ pub(in crate::win::gdi32) fn frame_rgn(ctx: &mut Ctx<'_, '_, Gdi>, (dc, rgn, bru
                     let (px, py) = target.dc.device(logical_coord(x)?, logical_coord(y)?);
                     if target.clip.contains(px, py) {
                         let cell = Area { left: px, top: py, right: px.saturating_add(1), bottom: py.saturating_add(1) };
+                        let pat = pat.laid(cell, Reading::Plain)?;
                         paint(ctx, &target.pixels, cell, |px_, py_, _| Ok(pat.at(px_, py_)))?;
                     }
                 }

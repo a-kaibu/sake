@@ -288,3 +288,92 @@ pub(super) fn painted(cells: &[bool], text: Rgb, back: Rgb) -> Vec<u32> {
 
 #[cfg(kani)]
 mod proofs;
+
+/// 模様の行の読み方。どちらになるかは模様と転送先の混ぜ方で決まる (guest/patphase.golden の operations と figures)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Reading {
+    /// 模様の値を写す・反転して写す・転送先と XOR する。幅 4 以上の模様は、原点からの差のとおりの画素から始まる。
+    Plain,
+    /// 他の混ぜ方。どの幅の模様も [`Reading::Plain`] の幅 3 以下と同じ。
+    Mixed,
+}
+
+/// `Reading::Plain` で、原点からの差を符号なしで読む模様の幅の最大。
+const NARROW: u32 = 3;
+
+impl Reading {
+    /// 三項の ROP の番号 `code` の読み方。
+    ///
+    /// # 契約
+    /// - 後: 模様だけを写す 0xF0、反転して写す 0x0F、転送先と XOR する 0x5A だけが `Plain` @test(sake::guests patphase::the_default_host_matches_windows)
+    /// - 変える: なし
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (証明 gdi_tile_readings が全ての値を確かめる)
+    #[flux_rs::spec(fn(u8) -> Reading)]
+    pub(super) const fn of_rop3(code: u8) -> Reading {
+        match code {
+            0xF0 | 0x0F | 0x5A => Reading::Plain,
+            _ => Reading::Mixed,
+        }
+    }
+
+    /// ROP2 の形 `mode` の読み方。
+    ///
+    /// # 契約
+    /// - 後: R2_COPYPEN・R2_NOTCOPYPEN・R2_XORPEN だけが `Plain` @kani(gdi_tile_readings) @test(sake::guests patphase::the_default_host_matches_windows)
+    /// - 変える: なし
+    ///
+    /// 篩型で絞らない: 形はどの値でも (証明 gdi_tile_readings が全ての値を確かめる)
+    #[flux_rs::spec(fn(u32) -> Reading)]
+    pub(super) const fn of_rop2(mode: u32) -> Reading {
+        match mode {
+            4 | 7 | 13 => Reading::Plain,
+            _ => Reading::Mixed,
+        }
+    }
+}
+
+/// 装置の座標 `left` から塗り始める行が最初に読む、幅 `size` の模様の行の中のバイトの位置 (`step` は一画素のバイト数)。
+///
+/// 原点より左から始まる行は、幅 3 以下の模様か [`Reading::Mixed`] なら、負の差のバイト数を符号なしの 32 ビットと読んだ余りから始まる。
+/// 24 ビットの面では画素の境に揃わず、色のバイトがずれる (guest/patphase.golden)。
+///
+/// # 契約
+/// - 前: `size` は 0 でなく、`size * step` は 2^32 より小さい
+/// - 後: 模様の行のバイト数より小さい位置。原点か右から始まる行では、どちらの読み方も原点からの差のとおりの画素の先頭 @kani(gdi_tile_lead) @test(sake::guests patphase::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 位置と原点はどの値でも (証明 gdi_tile_lead が全ての値を確かめる)
+#[flux_rs::spec(fn(u32, i32, u32, u32, Reading) -> u32)]
+pub(super) fn lead(left: u32, origin: i32, size: u32, step: u32, reading: Reading) -> u32 {
+    if reading == Reading::Plain && size > NARROW {
+        return wrap(left, origin, size).wrapping_mul(step);
+    }
+    let bytes = left.wrapping_sub(origin.cast_unsigned()).wrapping_mul(step);
+    bytes.checked_rem(size.wrapping_mul(step)).unwrap_or(0)
+}
+
+/// 幅 `size` の模様の行 `row` の、バイトの位置 `at` (行のバイト数で折り返す) から始まる画素の値。
+///
+/// # 契約
+/// - 前: `step` は 1 から 4 で、`row` は一画素に一つの生の値を `size` 個以上持つ
+/// - 後: 画素の境なら生の値そのまま。境でなければ (24 ビットの面だけ) 隣り合う二つの値のバイトを続けて読んだ値 @kani(gdi_tile_pixel) @test(sake::guests patphase::the_default_host_matches_windows)
+/// - 変える: なし
+///
+/// 篩型で絞らない: 位置はどの値でも (行のバイト数で折り返す)
+#[flux_rs::spec(fn(&[u32], u32, u32, u32) -> u32)]
+pub(super) fn pixel(row: &[u32], at: u32, size: u32, step: u32) -> u32 {
+    let whole = size.wrapping_mul(step);
+    let at = at.checked_rem(whole).unwrap_or(0);
+    let (index, inside) = (at.checked_div(step).unwrap_or(0), at.checked_rem(step).unwrap_or(0));
+    let first = row.get(host_len(index)).copied().unwrap_or(0);
+    if inside == 0 {
+        return first;
+    }
+    let next = if index.wrapping_add(1) < size { index.wrapping_add(1) } else { 0 };
+    let second = row.get(host_len(next)).copied().unwrap_or(0);
+    let shift = inside.wrapping_mul(8);
+    let keep = step.wrapping_mul(8).wrapping_sub(shift);
+    let mask = u32::MAX.wrapping_shr(32u32.wrapping_sub(step.wrapping_mul(8)));
+    (first.wrapping_shr(shift) | second.wrapping_shl(keep)) & mask
+}

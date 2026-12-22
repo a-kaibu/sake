@@ -1585,6 +1585,8 @@ sake::guests palsys::the_default_host_matches_windows
 sake::guests pathgrid::the_default_host_matches_windows
 sake::guests pathgrid_matches_japanese_windows
 sake::guests pathgridw::the_default_host_matches_windows
+sake::guests patphase::any_working_host_matches_windows
+sake::guests patphase::the_default_host_matches_windows
 sake::guests perfcounter::any_working_host_matches_windows
 sake::guests perfcounter::the_default_host_matches_windows
 sake::guests pointer::any_working_host_matches_windows

@@ -248,6 +248,24 @@ fn combine<F: Fn([u8; 4], [u8; 4]) -> Option<[u8; 4]>>(ctx: &mut Ctx<'_, '_, Gdi
     Ok(())
 }
 
+/// 転送元の矩形を読み、[`combine`] で転送先へ書く。
+///
+/// # 契約
+/// - 拒む: [`job`] と [`combine`] の拒むもの
+/// - 後: 転送元の矩形が面をはみ出れば何も描かずに ERROR_INVALID_PARAMETER で FALSE。他は `mix` の値を書いて TRUE @test(sake::guests msimg::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 転送元を読むために借りるか、前の矩形を書いた後で止まる
+///
+/// 篩型で絞らない: 位置と大きさはどの値でも ([`job`] が確かめる)
+#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, &str, (Target, &Target), [u32; 8], F) -> Result<Reply, End>)]
+fn transfer<F: Fn([u8; 4], [u8; 4]) -> Option<[u8; 4]>>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, surfaces: (Target, &Target), place: [u32; 8], mix: F) -> Result<Reply, End> {
+    let Some(job) = job(ctx, api, surfaces, place)? else {
+        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    };
+    combine(ctx, &job, mix)?;
+    Ok(Reply::Return(TRUE))
+}
+
 /// AlphaBlend と GdiAlphaBlend: 転送元の画素をアルファで転送先に混ぜる。`blend` は BLENDFUNCTION の 4 バイト。
 ///
 /// # 契約
@@ -282,21 +300,17 @@ pub(in crate::win) fn alpha_blend(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str,
     if per_pixel && matches!(source.pixels, Pixels::Window { .. }) {
         return Err(unsupported(api, Gdi32Case::WindowAlpha));
     }
-    let Some(job) = job(ctx, api, (target, &source), [x, y, width, height, sx, sy, swidth, sheight])? else {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    };
+    let place = [x, y, width, height, sx, sy, swidth, sheight];
     if per_pixel {
-        combine(ctx, &job, |source, target| Some(covered(source, target, constant)))?;
-    } else {
-        combine(ctx, &job, |source, target| {
-            let mut out = target;
-            for (slot, value) in out.iter_mut().zip(source) {
-                *slot = faded(value, *slot, constant);
-            }
-            Some(out)
-        })?;
+        return transfer(ctx, api, (target, &source), place, |source, target| Some(covered(source, target, constant)));
     }
-    Ok(Reply::Return(TRUE))
+    transfer(ctx, api, (target, &source), place, |source, target| {
+        let mut out = target;
+        for (slot, value) in out.iter_mut().zip(source) {
+            *slot = faded(value, *slot, constant);
+        }
+        Some(out)
+    })
 }
 
 /// TransparentBlt と GdiTransparentBlt: キーの色 `key` でない画素だけを写す。
@@ -319,11 +333,7 @@ pub(in crate::win) fn transparent_blt(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static 
     }
     let (target, source, _) = surfaces(ctx, api, dc, source_dc)?;
     let Rgb { red, green, blue } = colorref::drawn(key, ctx.dll().palette(source.dc.palette).unwrap_or(&[]));
-    let Some(job) = job(ctx, api, (target, &source), [x, y, width, height, sx, sy, swidth, sheight])? else {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
-    };
-    combine(ctx, &job, |[b, g, r, _], _| if [b, g, r] == [blue, green, red] { None } else { Some([b, g, r, 0]) })?;
-    Ok(Reply::Return(TRUE))
+    transfer(ctx, api, (target, &source), [x, y, width, height, sx, sy, swidth, sheight], |[b, g, r, _], _| if [b, g, r] == [blue, green, red] { None } else { Some([b, g, r, 0]) })
 }
 
 /// # 契約
