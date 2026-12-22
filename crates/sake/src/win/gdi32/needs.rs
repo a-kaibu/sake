@@ -6,6 +6,7 @@ use core::ops::Range;
 use crate::end::End;
 use crate::guest::{PageLen, Va};
 use crate::host::HostPath;
+use crate::run::Screen;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::kernel32::vm::Origin;
@@ -123,4 +124,15 @@ pub(super) fn font_path(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, name: u32
         Named::Raise(reply) => Ok(Err(reply)),
         Named::Fail(_) => Err(crate::win::api::unsupported(api, crate::win::cases::Gdi32Case::UnmeasuredFontFileName)),
     }
+}
+
+/// 今の画面の大きさ (user32 のデスクトップ)。
+///
+/// # 契約
+/// - 後: 実行の設定か ChangeDisplaySettingsA で替わった画面 @test(sake::guests screenhd::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 状態の値を返すだけ
+#[flux_rs::spec(fn(&Ctx<Gdi>) -> Screen)]
+pub(super) const fn screen(ctx: &Ctx<'_, '_, Gdi>) -> Screen {
+    ctx.view().user32.desktop.screen
 }

@@ -77,6 +77,21 @@ pub enum Effect {
     },
     /// 移す先の長方形 ([`crate::win::user32::User::placing`]) を忘れる (長方形の変わらない MoveWindow の WM_WINDOWPOSCHANGING の後)。
     Unplace(Hwnd),
+    /// 見えるウィンドウのクライアントが、前の大きさ `before` (幅と高さ) から左上を保って広がった: 面の画素を新しい行の
+    /// 幅へ並べ直し、広がった所だけを更新の領域に足して消去を求める ([`crate::win::user32::grow::grown`])。
+    Grown {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 前のクライアントの幅と高さ。
+        before: (u32, u32),
+    },
+    /// 様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。SetWindowLongA)。
+    Style {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 新しい様式。
+        value: u32,
+    },
     /// 拡張様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。DragAcceptFiles)。
     ExStyle {
         /// ウィンドウ。

@@ -16,6 +16,22 @@ pub struct Canvas(Vec<u8>);
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Drawn(bool);
 
+impl Canvas {
+    /// クライアントが前の大きさ `before` から今の大きさ `now` へ広がったことを画素の並びへ写す。
+    ///
+    /// # 契約
+    /// - 後: まだ描いていなければ空のまま。他は画素を今の行の幅へ並べ直す ([`super::grow::relaid`]) @test(sake::guests fullwin::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (足りない所を 0 にする)
+    #[flux_rs::spec(fn(&mut Self, (u32, u32), (u32, u32)))]
+    pub(super) fn widen(&mut self, before: (u32, u32), now: (u32, u32)) {
+        if !self.0.is_empty() {
+            self.0 = super::grow::relaid(&self.0, crate::guest::host_len(before.0), crate::guest::host_len(now.0), crate::guest::host_len(now.1));
+        }
+    }
+}
+
 impl User {
     /// ウィンドウ `hwnd` のクライアントの画素。まだ描いていなければ短いか空。
     ///

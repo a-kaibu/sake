@@ -643,6 +643,12 @@ test = "sake win::gdi32::device::dibits::tests::all_scanline_orders_and_offsets"
 domain = "高さ 1..4、全ての開始行 0..高さ と行数 0..高さ+1、両向きの走査線を 7 形式 × 7 形式で照合。色変換・ゲストメモリは除く"
 
 [[check]]
+apis = ["gdi32!GetDeviceCaps"]
+clauses = []
+kani = "gdi_caps_follow_the_screen"
+domain = "画面に付いて動く番号。全ての番号と値。測った表を除く"
+
+[[check]]
 apis = ["gdi32!GetGlyphOutlineA", "gdi32!GetGlyphOutlineW"]
 clauses = []
 kani = "gdi_glyphmetrics_bytes"
@@ -2221,6 +2227,12 @@ kani = "user_display_asked"
 domain = "DEVMODEA の欄と今の画面の任意の値で、設定があるかの答えと拒む形"
 
 [[check]]
+apis = ["user32!ChangeDisplaySettingsA"]
+clauses = []
+kani = "user_display_request"
+domain = "求めた大きさの分け方。全ての大きさの組。DEVMODEA の読み取りとメッセージを除く"
+
+[[check]]
 apis = ["user32!ChangeWindowMessageFilter", "user32!DisableProcessWindowsGhosting"]
 clauses = []
 kani = "user_message_filter_outcome"
@@ -2369,7 +2381,7 @@ kani = "user_pointed_cursor"
 apis = ["user32!DefWindowProcA"]
 clauses = []
 kani = "user_style_change_asks"
-domain = "WM_STYLECHANGED の既定の処理がアイコンを尋ねるか"
+domain = "WM_STYLECHANGED の既定の処理がメニューの行の知らせを送るか、アイコンを尋ねるか"
 
 [[check]]
 apis = ["user32!DefWindowProcW", "user32!SendMessageA", "user32!SetWindowTextA", "user32!SetWindowTextW"]
@@ -2423,6 +2435,12 @@ kani = "user_dialog_font_case"
 apis = ["user32!DialogBoxParamA"]
 clauses = []
 kani = "user_dialog_template_names"
+
+[[check]]
+apis = ["user32!DrawMenuBar"]
+clauses = []
+kani = "user_frame_outside"
+domain = "見えるウィンドウの枠が画面の外にあるかの判定。±4096 の全ての長方形の組。メッセージの列を除く"
 
 [[check]]
 apis = ["user32!EndDialog", "user32!GetDialogBaseUnits"]
@@ -2592,6 +2610,12 @@ kani = "user_measured_system_menu_style"
 domain = "GetSystemMenu の測った様式"
 
 [[check]]
+apis = ["user32!GetSystemMetrics", "user32!EnumDisplaySettingsA"]
+clauses = []
+kani = "user_screen_metrics_follow_the_screen"
+domain = "画面の大きさと、画面に付いて動く番号。全ての番号。測った表を除く"
+
+[[check]]
 apis = ["user32!GetSystemMetrics"]
 clauses = []
 kani = "user_metric_wide_history_scope"
@@ -2750,8 +2774,26 @@ domain = "単一画面 1024×768 の境界前後と i32 の両端から選ぶ点
 [[check]]
 apis = ["user32!MoveWindow"]
 clauses = []
+kani = "user_client_grows"
+domain = "クライアントが左上を動かして広がるかの判定。画面の座標の全ての長方形の組"
+
+[[check]]
+apis = ["user32!MoveWindow"]
+clauses = []
 kani = "user_move_window_case"
 domain = "全ての様式"
+
+[[check]]
+apis = ["user32!MoveWindow"]
+clauses = []
+kani = "user_relaid_rows"
+domain = "広がった面へ前の画素を写す並び。前の面の全ての 16 バイト、四つの大きさの組"
+
+[[check]]
+apis = ["user32!MoveWindow"]
+clauses = []
+kani = "user_visible_move_case"
+domain = "見えるウィンドウの MoveWindow の測った形。全ての様式と真偽。メッセージの列を除く"
 
 [[check]]
 apis = ["user32!MsgWaitForMultipleObjects"]
@@ -2885,6 +2927,18 @@ apis = ["user32!SetWindowLongA", "user32!SetWindowLongW"]
 clauses = []
 kani = "user_kept_style"
 domain = "GWL_STYLE で覚える様式。全ての様式と親の有無"
+
+[[check]]
+apis = ["user32!SetWindowLongA"]
+clauses = []
+kani = "user_ex_style_rewrite"
+domain = "GWL_EXSTYLE の WS_EX_TOPMOST を足す形。全ての拡張様式の組。メッセージの列を除く"
+
+[[check]]
+apis = ["user32!SetWindowLongA"]
+clauses = []
+kani = "user_style_rewrite"
+domain = "GWL_STYLE の測った変化。全ての様式の組。メッセージの列を除く"
 
 [[check]]
 apis = ["user32!SetWindowPos"]

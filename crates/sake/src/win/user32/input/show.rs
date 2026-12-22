@@ -9,6 +9,7 @@ use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
+use crate::win::gdi32::surface::Region;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
 use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU};
@@ -104,5 +105,25 @@ pub(super) fn reveal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     window.style |= super::super::api::WS_VISIBLE;
     user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
     user.raise(hwnd);
+    Ok(())
+}
+
+/// 最上位のウィンドウ `hwnd` を見えないものにする (メッセージは送らない)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: WS_VISIBLE を下ろし、更新の領域と消去の求めを空にし、Z 順から外す @test(sake::guests swphide::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut User, Hwnd) -> Result<(), End>)]
+pub(super) fn conceal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
+    let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
+    window.visible = false;
+    window.update = Region::default();
+    window.erase = false;
+    window.style &= !super::super::api::WS_VISIBLE;
+    user.desktop.zorder.retain(|entry| *entry != hwnd);
     Ok(())
 }

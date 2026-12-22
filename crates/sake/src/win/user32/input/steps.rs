@@ -69,6 +69,15 @@ pub(in crate::win::user32) enum Place {
     Front,
 }
 
+/// 活性にしたウィンドウへフォーカスを移した後に残る最後のエラー。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum Focused {
+    /// 次に枠を描くので、描き終わるまで残す ([`Step::FocusBeforePaint`])。
+    BeforePaint,
+    /// すぐ落ち着かせる ([`Step::FocusIfNone`])。
+    Settled,
+}
+
 /// 同じプロセスに活性のウィンドウが無いとき `hwnd` を活性にする段: Z 順の WM_WINDOWPOSCHANGING、WM_ACTIVATEAPP (1)、WM_NCACTIVATE (前面なら 1、
 /// 他のアプリが前面なら 0)、WM_ACTIVATE (1)、フォーカス (Windows 実機 guest/sdlwindow.golden・showframed.golden・widewin.golden・
 /// showpoparea.golden)。
@@ -77,8 +86,8 @@ pub(in crate::win::user32) enum Place {
 /// - 後: 上の順の段。後ろの窓は他のアプリのウィンドウ @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, Place) -> [Step; 6])]
-pub(in crate::win::user32) fn activated_steps(hwnd: Hwnd, place: Place) -> [Step; 6] {
+#[flux_rs::spec(fn(Hwnd, Place, Focused) -> [Step; 6])]
+pub(in crate::win::user32) fn activated_steps(hwnd: Hwnd, place: Place, focused: Focused) -> [Step; 6] {
     let (activate, active) = match place {
         Place::Behind => (Effect::ActivateBehind(hwnd), 0),
         Place::Hidden => (Effect::ActivateHidden(hwnd), 0),
@@ -91,7 +100,10 @@ pub(in crate::win::user32) fn activated_steps(hwnd: Hwnd, place: Place) -> [Step
         send(WM_ACTIVATEAPP, 1, Param::Value(OTHER_APP_THREAD)),
         send(WM_NCACTIVATE, active, Param::Value(0)),
         send(WM_ACTIVATE, 1, Param::Value(0)),
-        Step::FocusIfNone(hwnd),
+        match focused {
+            Focused::BeforePaint => Step::FocusBeforePaint(hwnd),
+            Focused::Settled => Step::FocusIfNone(hwnd),
+        },
     ]
 }
 

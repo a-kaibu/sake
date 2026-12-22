@@ -15,6 +15,60 @@ pub struct Options {
     pub speakers: Speakers,
     /// 既定の ANSI コードページ (ゲストの GetACP と CP_ACP が見る)。
     pub code_page: CodePage,
+    /// 画面の大きさ (ゲストの GetSystemMetrics・EnumDisplaySettingsA とデスクトップの長方形が見る)。
+    pub screen: Screen,
+}
+
+/// ゲストから見える画面の、始めの大きさ。Windows 実機で測った大きさだけがある (guest/screenhd.golden ほか)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Screen {
+    /// 1024x768 (CI の Windows 実機と同じ)。
+    #[default]
+    Xga,
+    /// 1280x720。横に長い画面を要る作品のため。
+    Hd,
+}
+
+impl Screen {
+    /// 測った全ての大きさ。
+    pub const ALL: [Screen; 2] = [Screen::Xga, Screen::Hd];
+
+    /// 幅と高さ (画素)。
+    ///
+    /// # 契約
+    /// - 後: どちらも 640・480 以上の、記録の形の名前と同じ大きさ @test(sake::guests screenhd::the_default_host_matches_windows) @kani(user_screen_metrics_follow_the_screen)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 引数の種類ごとに決まった値を返すだけ
+    #[flux_rs::spec(fn(Self) -> (i32, i32))]
+    pub const fn size(self) -> (i32, i32) {
+        match self {
+            Screen::Xga => (1024, 768),
+            Screen::Hd => (1280, 720),
+        }
+    }
+
+    /// 記録の形の名前。
+    ///
+    /// # 契約
+    /// - 後: 記録の形の名前 (`from_name` で戻る) @test(any_recorded_run_replays_the_same)
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Screen::Xga => "1024x768",
+            Screen::Hd => "1280x720",
+        }
+    }
+
+    /// 記録の形の名前から。
+    ///
+    /// # 契約
+    /// - 拒む: 知らない名前なら `None`
+    /// - 後: その名前の大きさ (`name` の逆) @test(any_recorded_run_replays_the_same)
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Screen> {
+        Screen::ALL.into_iter().find(|screen| screen.name() == name)
+    }
 }
 
 /// ゲストから見える既定の ANSI コードページ (機械の地域の設定)。
@@ -102,7 +156,7 @@ impl Speakers {
 
 impl Default for Options {
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, speakers: Speakers::Virtual, code_page: CodePage::Japanese }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, speakers: Speakers::Virtual, code_page: CodePage::Japanese, screen: Screen::Xga }
     }
 }
 

@@ -281,7 +281,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
     }
     if placement.min_max {
         let insets = super::frame::insets(api, placement.style, placement.ex_style, false)?;
-        let info = super::frame::min_max(insets);
+        let info = super::frame::min_max(ctx.dll().desktop.screen, insets);
         return send(ctx, hwnd, WM_GETMINMAXINFO, Arg::Value(0), Arg::Block(info), Then::Create { hwnd, step: CreateStep::MinMax });
     }
     send(ctx, hwnd, WM_NCCREATE, Arg::Value(0), Arg::Block(create_struct(&args)), Then::Create { hwnd, step: CreateStep::NcCreate })

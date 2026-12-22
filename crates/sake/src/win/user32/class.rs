@@ -361,7 +361,7 @@ mod tests {
 
     #[test]
     fn wide_registration_keeps_one_owner_procedure_and_encoding() {
-        let mut user = User::default();
+        let mut user = User::new(crate::run::Screen::Xga);
         let owner = 0x0040_0000;
         let proc_addr = 0x0040_1040;
         let key = class_key(b"SakeObserveWideClass".to_vec());
