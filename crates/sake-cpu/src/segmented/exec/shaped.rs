@@ -81,7 +81,7 @@ impl<W: World> Run<'_, W> {
     ///
     /// 篩型で絞らない: 値はビットの並びで、添字には使わない
     #[flux_rs::spec(fn(&mut Self, Width, u32, u32))]
-    fn compared(&mut self, width: Width, a: u32, b: u32) {
+    const fn compared(&mut self, width: Width, a: u32, b: u32) {
         self.regs.flags = alu::sub(width, a, b, false).1.apply(self.regs.flags);
     }
 
@@ -114,7 +114,7 @@ impl<W: World> Run<'_, W> {
     ///
     /// 篩型で絞らない: 値はビットの並びで、添字には使わない
     #[flux_rs::spec(fn(&mut Self, u32, Update))]
-    fn adjusted(&mut self, value: u32, update: Update) {
+    const fn adjusted(&mut self, value: u32, update: Update) {
         self.regs.set_part(RegRef::accumulator(Width::W16), value);
         self.regs.flags = update.apply(self.regs.flags);
         self.undefined = update.undefined();
