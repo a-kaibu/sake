@@ -1676,6 +1676,13 @@ about = "DS_SHELLFONT のダイアログの書体 MS Shell Dlg 2 の行の寸法
 exit = 42
 
 [[guest]]
+name = "shelllink"
+about = "MS Shell Dlg 2 が日本語の字を引く MS UI Gothic の大きさを実機で測るゲスト (`guest/shelllink.c`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
 name = "fontw"
 about = "LOGFONTW からフォントを作る CreateFontIndirectW を日本語版 Windows (932) と比べるゲスト (`guest/fontw.c`)。"
 exit = 42
