@@ -131,7 +131,7 @@ fn shared_kind(handle: Hcursor) -> Option<Kind> {
 /// システムの共有のアイコンかカーソルか。
 ///
 /// # 契約
-/// - 後: LoadIconA(NULL, ..) か LoadCursorA(NULL, ..) の返す共有のハンドルなら真 @test(super::iconinfo::tests::undrawn_pictures_are_refused)
+/// - 後: LoadIconA(NULL, ..) か LoadCursorA(NULL, ..) の返す共有のハンドルなら真 @test(undrawn_pictures_are_refused)
 #[must_use]
 pub(super) fn is_shared(handle: Hcursor) -> bool {
     shared_kind(handle).is_some()

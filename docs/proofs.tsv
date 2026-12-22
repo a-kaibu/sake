@@ -785,6 +785,7 @@ rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加�
 rooms_hold_what_was_asked	1	全ての 16 ビットの大きさ
 runtime_kinds	1	RoInitialize の種類の全ての u32。
 search_places	1	search の番号を引く規則
+searched_name_shapes	6	placed・undotted・trimmed: 4 単位までの全ての並び
 section_init_and_delete	33	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
 section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
 section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つときの SpinCount と記録を付けるかと記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
@@ -963,6 +964,7 @@ user_hidden_shape	1	任意の 32 ビットの旗
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
 user_hit_results	1	全 u32 の WM_NCHITTEST の答え
 user_icon_answers	1	任意の 32 ビットの二つのアイコンと種類
+user_icon_plane_bit	1	任意の 256 までの幅と高さの面の、任意の二つの画素
 user_icon_replaced	1	任意の 32 ビットの二つのアイコン・種類・新しいアイコンと、見えるか
 user_iconic_style	1	全ての 32 ビットの様式
 user_ime_switch	1	引数の形 (NULL・無い・自分・他のスレッド) とフォーカスの全ての組、ハンドル u32 全域、ウィンドウの有無
@@ -1044,6 +1046,7 @@ user_shell_face	16	任意の 32 ビットの様式と両方のコードページ
 user_show_owned_case	1	全ての様式と、送り残しと他のウィンドウの有無の全ての組
 user_shown_flags	1	Z 順の先頭にいるか・前面でないか・様式で隠したかの全ての組
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
+user_stack_layers	1	最前面か否かと間柄の全ての組
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形
 user_style_rewrite	5	style_rewrite_case: u32 の全ての様式の組と真偽
 user_swap_mouse_button	1	FALSE だけを受ける全ての引数

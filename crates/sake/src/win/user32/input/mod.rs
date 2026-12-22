@@ -171,8 +171,8 @@ pub struct Desktop {
     pub activation: Activation,
     /// 他のアプリへ移る前に活性だったウィンドウ。
     pub last_active: Option<Hwnd>,
-    /// 最上位のウィンドウの全ての重なりの順 (前から。隠れたものも含む。書くのは [`super::stacking`] と、壊したウィンドウを外す [`Desktop::forget`] だけ)。
-    pub stack: Vec<Hwnd>,
+    /// 最上位のウィンドウの全ての重なりの順。
+    pub(in crate::win::user32) stack: super::stacking::Stack,
     /// 見せたか活性にしたときに、見えるウィンドウの先頭へ動かしたウィンドウ (隠すと外れる)。見せるときに重なりの順がもう
     /// 変わらないかを決める ([`super::input::show`])。書くのは [`super::stacking`] と [`Desktop::forget`]。
     pub lifted: std::collections::BTreeSet<Hwnd>,
@@ -234,7 +234,7 @@ impl Desktop {
             pointer: pointer::Pointer::new(centre(screen)),
             activation: Activation::default(),
             last_active: None,
-            stack: Vec::new(),
+            stack: super::stacking::Stack::default(),
             lifted: std::collections::BTreeSet::new(),
             front: None,
             tracking: None,
@@ -265,7 +265,7 @@ impl Desktop {
     /// - 後: Z 順と重なりの先頭から外し、前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.activation, self.last_active, self.stack, self.lifted, self.front, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
-        self.stack.retain(|entry| *entry != hwnd);
+        self.stack.remove(hwnd);
         self.lifted.remove(&hwnd);
         if self.front == Some(hwnd) {
             self.front = None;

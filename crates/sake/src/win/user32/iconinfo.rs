@@ -62,7 +62,7 @@ enum Colors {
 }
 
 /// GetIconInfo の答えの元。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 struct Planes {
     /// ホットスポット。
     hot: (i32, i32),
@@ -89,7 +89,7 @@ const fn plane_bit(width: u32, x: u32, y: u32) -> (u32, u32) {
 /// 大きさ `size` の白黒の面 `plane` の画素 (1 は白、0 は黒)。
 ///
 /// # 契約
-/// - 後: 上の行から並べた幅 × 高さの色 (面に無いバイトは 0) @test(tests::planes_expand_from_the_top_bit)
+/// - 後: 上の行から並べた幅 × 高さの色 (面に無いバイトは 0) @test(planes_expand_from_the_top_bit)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8], (u32, u32)) -> Vec<Rgb>)]
@@ -109,7 +109,7 @@ fn expanded(plane: &[u8], (width, height): (u32, u32)) -> Vec<Rgb> {
 /// 作ったカーソル `cursor` の写し。
 ///
 /// # 契約
-/// - 後: 白黒は AND の画素の後に XOR の画素、色のカーソルは AND の画素と色 @test(sake::guests iconinfo::the_default_host_matches_windows) @test(tests::a_mono_cursor_stacks_its_planes)
+/// - 後: 白黒は AND の画素の後に XOR の画素、色のカーソルは AND の画素と色 @test(sake::guests iconinfo::the_default_host_matches_windows) @test(a_mono_cursor_stacks_its_planes)
 ///
 /// 篩型で絞らない: 面の長さは作ったときに確かめてある (写すだけ)
 #[flux_rs::spec(fn(&Cursor) -> Planes)]
@@ -144,7 +144,7 @@ fn arrow() -> Planes {
 /// ハンドル `handle` のカーソルの写し。
 ///
 /// # 契約
-/// - 拒む: 始めの今のカーソル、IDC_ARROW でないシステムのカーソル、像を読んでいないアイコン、消える印のついたカーソルは、その違い @test(tests::undrawn_pictures_are_refused)
+/// - 拒む: 始めの今のカーソル、IDC_ARROW でないシステムのカーソル、像を読んでいないアイコン、消える印のついたカーソルは、その違い @test(undrawn_pictures_are_refused)
 /// - 後: 作ったカーソルか資源のカーソルか矢印ならその写し、無いハンドルなら `None` @test(sake::guests iconinfo::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)

@@ -189,7 +189,7 @@ fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply
     }
     let user = ctx.dll();
     let mut found = Vec::new();
-    for hwnd in user.desktop.stack.iter().filter(|hwnd| user.windows.get(hwnd).is_some_and(|window| window.visible)) {
+    for hwnd in user.desktop.stack.front_first().iter().filter(|hwnd| user.windows.get(hwnd).is_some_and(|window| window.visible)) {
         gather(user, *hwnd, pt, &mut found).map_err(|case| unsupported(API, case))?;
     }
     let mut rest = found.into_iter();

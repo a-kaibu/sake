@@ -159,10 +159,14 @@ sake win::kernel32::dynamic::tests::the_measured_routes_are_unique_and_keep_erro
 sake win::kernel32::dynamic::together::tests::companions_live_as_long_as_their_dll
 sake win::kernel32::dynamic::together::tests::the_table_matches_the_golden
 sake win::kernel32::environ::expand::tests::environment_names_expand_once
+sake win::kernel32::folders::tests::system_dlls_live_in_their_directories
 sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::flags_choose_what_to_find_and_how_to_count
 sake win::kernel32::library::tests::module_files_are_the_inverse_of_stems
 sake win::kernel32::library::tests::settled_paths_name_one_file
+sake win::kernel32::lookup::tests::blank_names_are_refused
+sake win::kernel32::lookup::tests::extensions_join_undotted_names
+sake win::kernel32::lookup::tests::listed_places_lose_one_dot
 sake win::kernel32::lookup::tests::placed_names_are_not_searched
 sake win::kernel32::mapping::backed::tests::only_the_bytes_inside_the_section_are_written
 sake win::kernel32::mapping::tests::section_specs_match_the_golden
@@ -254,6 +258,9 @@ sake win::user32::geometry_tests::exhaustive_rect_byte_positions
 sake win::user32::geometry_tests::exhaustive_rect_displacements
 sake win::user32::geometry_tests::exhaustive_rect_geometry
 sake win::user32::geometry_tests::exhaustive_rect_sets
+sake win::user32::iconinfo::tests::a_mono_cursor_stacks_its_planes
+sake win::user32::iconinfo::tests::planes_expand_from_the_top_bit
+sake win::user32::iconinfo::tests::undrawn_pictures_are_refused
 sake win::user32::imewnd::tests::a_default_window_is_not_missing_while_its_thread_has_windows
 sake win::user32::input::under::tests::the_pointer_reaches_the_deepest_shown_child
 sake win::user32::menu::font::tests::a_mark_does_not_separate_a_pair
@@ -275,6 +282,7 @@ sake win::user32::richedit::tests::rich_classes_are_named_like_windows
 sake win::user32::shared::tests::a_child_draws_on_the_surface_the_host_sees
 sake win::user32::shared::tests::a_child_row_maps_pixel_by_pixel
 sake win::user32::shared::tests::a_hung_drawing_is_painted_when_read
+sake win::user32::shared::tests::a_lifted_window_brings_its_owner_and_siblings
 sake win::user32::shared::tests::a_moved_form_is_shown_again
 sake win::user32::shared::tests::a_point_over_a_shown_child_finds_its_window
 sake win::user32::shared::tests::placing_a_window_carries_its_children
@@ -1354,6 +1362,8 @@ sake::guests chgkinds::any_working_host_matches_windows
 sake::guests chgkinds::the_default_host_matches_windows
 sake::guests chgnotif::any_working_host_matches_windows
 sake::guests chgnotif::the_default_host_matches_windows
+sake::guests childback::any_working_host_matches_windows
+sake::guests childback::the_default_host_matches_windows
 sake::guests childclass::any_working_host_matches_windows
 sake::guests childclass::the_default_host_matches_windows
 sake::guests childdlg::any_working_host_matches_windows
@@ -1887,6 +1897,8 @@ sake::guests entryret::the_default_host_matches_windows
 sake::guests enumdev::any_working_host_matches_windows
 sake::guests enumdev::the_default_host_matches_windows
 sake::guests enumfonts_matches_japanese_windows
+sake::guests enumthread::any_working_host_matches_windows
+sake::guests enumthread::the_default_host_matches_windows
 sake::guests environ::any_working_host_matches_windows
 sake::guests environ::the_default_host_matches_windows
 sake::guests envw::any_working_host_matches_windows
@@ -2181,6 +2193,8 @@ sake::guests iconerr::any_working_host_matches_windows
 sake::guests iconerr::the_default_host_matches_windows
 sake::guests iconfirst::any_working_host_matches_windows
 sake::guests iconfirst::the_default_host_matches_windows
+sake::guests iconinfo::any_working_host_matches_windows
+sake::guests iconinfo::the_default_host_matches_windows
 sake::guests icons::any_working_host_matches_windows
 sake::guests icons::the_default_host_matches_windows
 sake::guests iconvis::any_working_host_matches_windows
@@ -2654,6 +2668,8 @@ sake::guests screenhd::any_working_host_matches_windows
 sake::guests screenhd::the_default_host_matches_windows
 sake::guests sdlwindow::any_working_host_matches_windows
 sake::guests sdlwindow::the_default_host_matches_windows
+sake::guests searchname::any_working_host_matches_windows
+sake::guests searchname::the_default_host_matches_windows
 sake::guests secdir::any_working_host_matches_windows
 sake::guests secdir::the_default_host_matches_windows
 sake::guests secmany::any_working_host_matches_windows

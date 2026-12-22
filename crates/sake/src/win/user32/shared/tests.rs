@@ -57,7 +57,7 @@ fn orders(windows: &[(u32, u32, Family)], lifts: &[(u32, Lift)]) -> Vec<Vec<u32>
     let mut orders = Vec::new();
     for (hwnd, lift) in lifts {
         user.fronted(Hwnd(*hwnd), *lift);
-        orders.push(user.desktop.stack.iter().map(|hwnd| hwnd.0).collect());
+        orders.push(user.desktop.stack.front_first().iter().map(|hwnd| hwnd.0).collect());
     }
     orders
 }

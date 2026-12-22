@@ -4067,6 +4067,12 @@ kani = "event_mark_counts"
 domain = "SetEvent と ResetEvent の置く数 (2 つの変え方)。ハンドルの見分けと待ちは guest/resetevent.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!SearchPathA", "kernel32!SearchPathW", "kernel32!NeedCurrentDirectoryForExePathA", "kernel32!NeedCurrentDirectoryForExePathW"]
+clauses = []
+kani = "searched_name_shapes"
+domain = "探す名前の形 (4 単位までの全ての名前)。環境変数での答えは guest/searchname.c の縦断試験。"
+
+[[check]]
 apis = ["kernel32!SetCurrentDirectoryW", "kernel32!RemoveDirectoryW"]
 clauses = []
 kani = "folders_wide_errors"
@@ -5726,6 +5732,13 @@ kani = "user_display_settings"
 domain = "全ての番号について、設定の有無と dmFields・ビット数・大きさ。Windows の値は縦断試験 (guest/screen.golden・guest/screendev.golden)。"
 
 [[check]]
+apis = ["user32!EnumThreadWindows", "user32!EnumWindows"]
+clauses = []
+kani = "user_stack_layers"
+test = "sake::guests enumthread::the_default_host_matches_windows"
+domain = "重なりの順の段。最前面か否かと間柄の全ての組"
+
+[[check]]
 apis = ["user32!FindWindowA"]
 clauses = []
 kani = "findwin_title_fold"
@@ -5865,6 +5878,13 @@ apis = ["user32!GetForegroundWindow", "user32!SetForegroundWindow"]
 clauses = []
 kani = "user_activation_changes"
 domain = "前面と活性の変え方の任意の三つの並びと任意のハンドル"
+
+[[check]]
+apis = ["user32!GetIconInfo"]
+clauses = []
+kani = "user_icon_plane_bit"
+test = "sake::guests iconinfo::the_default_host_matches_windows"
+domain = "256 までの任意の幅と高さの面の、任意の二つの画素の読む所"
 
 [[check]]
 apis = ["user32!GetMenu"]

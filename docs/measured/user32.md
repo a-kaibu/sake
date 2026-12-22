@@ -764,3 +764,19 @@ ValidateRect は ERROR_INVALID_WINDOW_HANDLE。
 - 題名の欄のあるメニューの無いウィンドウへの WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) はウィンドウごとに一度だけ。枠の変化 (DrawMenuBar・SetMenu・SWP_FRAMECHANGED)、DefWindowProcA(WM_NCACTIVATE)、DefWindowProcA(WM_STYLECHANGED) のうち最初のものが送り、後のものは送らない (WM_NCACTIVATE の後の DrawMenuBar、DragAcceptFiles の後の WM_NCACTIVATE・DrawMenuBar は WM_GETICON を送らない)。
 - 最後のエラーを 0 にするのはプロセスで最初の一度だけで、どの呼び出しが尋ねたかによらない (最初のウィンドウの WM_STYLECHANGED が 0 にした後は、別のウィンドウの最初の DrawMenuBar も 1234 のまま)。
 - DefWindowProcA(WM_STYLECHANGED) は様式が変わらなければ何も送らない。拡張様式が変わった、まだ尋ねていない隠れたウィンドウで WM_GETICON を送る。
+
+## 最上位のウィンドウの全ての重なりの順と EnumThreadWindows (guest/enumthread.golden、808、2026-12-22、体験版 9ecf)
+
+- EnumThreadWindows は、そのスレッドの最上位のウィンドウ (隠れたもの、持ち主のあるものも) を重なりの順に渡し、既定の IME のウィンドウを終わりに渡す。始めの並びのうち途中で壊したものは飛ばす。0 を返せば止めて 0。
+- ウィンドウの無い呼んだスレッドは TRUE。無い番号、終わったスレッド、ウィンドウもメッセージの列も持たない他のスレッドは ERROR_INVALID_PARAMETER を立てて TRUE。
+- 見せるか活性にすると、自分を持ち主にするものをすぐ上に連れ、その下に同じ持ち主を辿る他のウィンドウと持ち主が続いて先頭へ行く。隠しても順は変わらない。SWP_NOZORDER・SW_SHOWNA のように順を変えない見せ方もある。
+- 既定の IME のウィンドウのクラス名は、どのスレッドのものでも `IME`。
+
+## GetIconInfo (guest/iconinfo.golden、808、2026-12-22、体験版 9ecf)
+
+- 白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の 1 ビットの hbmMask だけで、hbmColor は NULL。色のカーソルは 1 ビットの AND の面と、上の 8 ビットが 0 の 32 ビットの色の面。呼ぶたびに別のビットマップ。
+- 無いか壊したカーソルは何も書かず FALSE と ERROR_INVALID_CURSOR_HANDLE。成功は最後のエラーを変えない。
+
+## 別のスレッドの子の順を変える SetWindowPos (guest/childback.golden、808、2026-12-22、体験版 9ecf)
+
+- 子を作ったスレッドの手続きが、そのスレッドの上でメッセージを受ける。呼んだ側はそれが終わるのを待ち、順は同じスレッドから呼んだときと同じになる。

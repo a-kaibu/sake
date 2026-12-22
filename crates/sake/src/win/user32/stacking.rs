@@ -86,6 +86,36 @@ const fn layer(topmost: bool, kin: Kin) -> u8 {
     }
 }
 
+/// 最上位のウィンドウの全ての重なりの順 (前から。隠れたものも含む)。
+///
+/// 並べるのはこのモジュールだけで、他は [`Stack::front_first`] で読む (中身を外へ書かせないので、順を他の決まりで変えられない)。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(in crate::win::user32) struct Stack(Vec<Hwnd>);
+
+impl Stack {
+    /// 前から並んだウィンドウ。
+    ///
+    /// # 契約
+    /// - 後: 重なりの順の全てのウィンドウ @test(topmost_windows_stay_in_front)
+    #[must_use]
+    #[flux_rs::spec(fn(&Stack) -> &[Hwnd])]
+    pub(in crate::win::user32) fn front_first(&self) -> &[Hwnd] {
+        &self.0
+    }
+
+    /// 壊したウィンドウ `hwnd` を外す。他の順は変えない。
+    ///
+    /// # 契約
+    /// - 後: `hwnd` が無く、他は今の順のまま @test(sake::guests enumthread::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (無ければ何もしない)
+    #[flux_rs::spec(fn(&mut Stack, Hwnd))]
+    pub(in crate::win::user32) fn remove(&mut self, hwnd: Hwnd) {
+        self.0.retain(|entry| *entry != hwnd);
+    }
+}
+
 impl User {
     /// ウィンドウ `hwnd` の持ち主を辿った先の、持ち主の無いウィンドウ。途中で `through` を通ったかも返す (`hwnd` 自身も数える)。
     ///
@@ -128,7 +158,7 @@ impl User {
     /// - 後: 重なりの順で最初の見えるウィンドウ @test(sake::guests otherwin::the_default_host_matches_windows)
     #[must_use]
     pub(in crate::win::user32) fn frontmost(&self) -> Option<Hwnd> {
-        self.desktop.stack.iter().copied().find(|hwnd| self.windows.get(hwnd).is_some_and(|window| window.visible))
+        self.desktop.stack.front_first().iter().copied().find(|hwnd| self.windows.get(hwnd).is_some_and(|window| window.visible))
     }
 
     /// ウィンドウ `hwnd` を組ごと重なりの先頭へ動かす。
@@ -170,13 +200,13 @@ impl User {
             return;
         }
         let topmost = |target: Hwnd| self.windows.get(&target).is_some_and(|window| window.ex_style & super::frame::WS_EX_TOPMOST != 0);
-        let mut stack = core::mem::take(&mut self.desktop.stack);
+        let Stack(mut stack) = core::mem::take(&mut self.desktop.stack);
         if !stack.contains(&hwnd) {
             stack.insert(0, hwnd);
         }
         stack.sort_by_key(|other| layer(topmost(*other), self.kin(*other, hwnd, lift)));
         let ordinary = !topmost(hwnd);
-        self.desktop.stack = stack;
+        self.desktop.stack = Stack(stack);
         if ordinary {
             self.desktop.front = raised_front(self.standing(hwnd), lift == Lift::Alone).then_some(hwnd);
         }

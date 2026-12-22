@@ -304,7 +304,7 @@ pub(crate) fn read_name_units(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str
 ///
 /// # 契約
 /// - 拒む: NULL の名前、MAX_PATH を超える名前、[`decode`] の扱わない名前なら `api` の `Unsupported`。kome の失敗は `End`
-/// - 後: 名前の単位 (A 版は既定の ANSI コードページから [`decode`] したもの)。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchname::the_default_host_matches_windows) @test(sake::guests volinfo::the_default_host_matches_windows)
+/// - 後: 名前の単位 (A 版は既定の ANSI コードページから [`decode`] したもの)。読めなければ呼び出し元のスレッドの access violation の答え @test(sake::guests searchname::the_default_host_matches_windows) 
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読む途中で止まる
 ///
@@ -332,7 +332,7 @@ const IN_WINDOWS: &str = "twain_32.dll";
 /// 道筋 `path` が、Windows 実機のシステムのディレクトリに在る DLL ([`Windows::present_dll`]) か。
 ///
 /// # 契約
-/// - 後: `C:\Windows\System32` か `C:\Windows\SysWOW64` のすぐ下の、[`IN_WINDOWS`] でない一覧の名前か、`C:\Windows` のすぐ下の [`IN_WINDOWS`] なら真 (どれも大文字と小文字を区別しない) @test(sake::guests searchpath::the_default_host_matches_windows) @test(system_dlls_live_in_their_directories)
+/// - 後: `C:\Windows\System32` か `C:\Windows\SysWOW64` のすぐ下の、[`IN_WINDOWS`] でない一覧の名前か、`C:\Windows` のすぐ下の [`IN_WINDOWS`] なら真 (どれも大文字と小文字を区別しない) @test(sake::guests searchname::the_default_host_matches_windows) @test(system_dlls_live_in_their_directories)
 pub(super) fn is_system_dll(path: &HostPath) -> bool {
     let Some(parts) = path.parts().iter().map(|part| part.as_str().map(str::to_ascii_lowercase)).collect::<Option<Vec<String>>>() else { return false };
     match parts.iter().map(String::as_str).collect::<Vec<&str>>().as_slice() {
@@ -857,4 +857,21 @@ fn move_to(ctx: &mut Ctx<'_, '_, Kernel32>, path: HostPath) -> Result<Reply, End
     }
     ctx.dll_mut().current_dir = path;
     Ok(Reply::Return(TRUE))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HostPath, is_system_dll};
+    use crate::text::Wtf8;
+
+    #[test]
+    fn system_dlls_live_in_their_directories() {
+        let path = |parts: &[&str]| HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
+        for found in [&["Windows", "SYSTEM32", "Kernel32.DLL"][..], &["windows", "syswow64", "user32.dll"], &["Windows", "TWAIN_32.dll"]] {
+            assert!(is_system_dll(&path(found)), "{found:?}");
+        }
+        for absent in [&["Windows", "kernel32.dll"][..], &["Windows", "System32", "twain_32.dll"], &["Windows", "System32", "kernel32"], &["System32", "kernel32.dll"], &["Windows", "System32", "missing.tmp"], &[]] {
+            assert!(!is_system_dll(&path(absent)), "{absent:?}");
+        }
+    }
 }

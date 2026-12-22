@@ -143,7 +143,7 @@ impl Cursors {
     /// `handle` が、像を読まずに振ったアイコンのハンドルか。
     ///
     /// # 契約
-    /// - 後: 資源のアイコンの共有のハンドルか、ウィンドウのために作った小さいアイコンか、ExtractIconA のアイコンなら真 @test(super::iconinfo::tests::undrawn_pictures_are_refused)
+    /// - 後: 資源のアイコンの共有のハンドルか、ウィンドウのために作った小さいアイコンか、ExtractIconA のアイコンなら真 @test(undrawn_pictures_are_refused)
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, Hcursor) -> bool)]

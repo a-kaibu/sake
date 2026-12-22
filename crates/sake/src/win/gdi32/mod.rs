@@ -9,6 +9,7 @@ pub mod colorref;
 pub mod api;
 mod arc;
 mod dc;
+pub(in crate::win) mod artwork;
 mod family;
 pub mod display;
 pub mod blend;
@@ -127,16 +128,7 @@ pub enum Bitmap {
     Device(Device),
     /// Windows の絵 (システムのカーソル) の色の面の写し。絵は Windows のもので、大きさだけを持つ。
     /// 画素に触れる関数は、この形を必ず見分けて止まる。
-    Artwork(Artwork),
-}
-
-/// Windows の絵の写しの、画面と同じ 32 ビットのビットマップの大きさ (画素)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Artwork {
-    /// 幅。
-    pub width: u32,
-    /// 高さ。
-    pub height: u32,
+    Artwork(artwork::Artwork),
 }
 
 impl Bitmap {
@@ -152,8 +144,7 @@ impl Bitmap {
         match self {
             Self::Default => (1, 1),
             Self::Dib(dib) => (dib.layout.width(), dib.layout.height()),
-            Self::Device(device) => (device.width, device.height),
-            Self::Artwork(artwork) => (artwork.width, artwork.height),
+            Self::Device(Device { width, height, .. }) | Self::Artwork(artwork::Artwork { width, height }) => (*width, *height),
         }
     }
 }

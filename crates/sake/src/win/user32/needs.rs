@@ -281,7 +281,7 @@ pub(super) fn mono_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32, 
 /// システムのカーソルの色の面の写しのビットマップを gdi32 に作る (GetIconInfo)。
 ///
 /// # 契約
-/// - 拒む: [`crate::win::gdi32::device::insert_artwork`] の拒むもの
+/// - 拒む: [`crate::win::gdi32::artwork::insert_artwork`] の拒むもの
 /// - 後: 新しいビットマップのハンドル @test(sake::guests iconinfo::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
@@ -291,7 +291,7 @@ pub(super) fn mono_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32, 
 pub(super) fn artwork_bitmap(ctx: &mut Ctx<'_, '_, User>, width: u32, height: u32) -> Result<u32, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    crate::win::gdi32::device::insert_artwork(&mut Ctx::new(win, env, at), width, height)
+    crate::win::gdi32::artwork::insert_artwork(&mut Ctx::new(win, env, at), width, height)
 }
 
 /// 詰めた DIB から読んだ画素 `pixels` の 32 ビットの装置のビットマップを gdi32 に作る (LoadBitmapA)。

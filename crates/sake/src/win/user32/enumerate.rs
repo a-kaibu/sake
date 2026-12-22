@@ -180,8 +180,8 @@ fn enum_thread_windows(ctx: &mut Ctx<'_, '_, User>, (id, proc_addr, data): (u32,
     };
     let user = ctx.dll();
     refuse_lists(user, API)?;
-    let mut order = Vec::with_capacity(user.desktop.stack.len().saturating_add(1));
-    for hwnd in &user.desktop.stack {
+    let mut order = Vec::with_capacity(user.desktop.stack.front_first().len().saturating_add(1));
+    for hwnd in user.desktop.stack.front_first() {
         let window = user.window(hwnd.0).ok_or(state("重なりの順のウィンドウが無い"))?;
         if window.thread == thread && listed_top(window, API, User32Case::EnumWithDyingWindow)? {
             order.push(*hwnd);

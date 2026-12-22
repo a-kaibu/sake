@@ -67,7 +67,7 @@ impl User {
     /// - 後: 点を含む見えるウィンドウのうち Z 順の最も前のものの、点を含む最も奥の、止めていない、マウスを受ける見える子 (無ければそれ自身) @test(sake::guests formstay::the_default_host_matches_windows) @test(the_input_scenario_matches_windows) @test(the_pointer_reaches_the_deepest_shown_child)
     #[must_use]
     pub fn window_at(&self, pt: Point) -> Option<Hwnd> {
-        deepest(&self.desktop.stack, |hwnd| {
+        deepest(self.desktop.stack.front_first(), |hwnd| {
             let window = self.window(hwnd.0).filter(|window| window.visible && window.window.contains(pt.x, pt.y))?;
             Some(Pane { role: &window.role, style: window.style, children: &window.children })
         })

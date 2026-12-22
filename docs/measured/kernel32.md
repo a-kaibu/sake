@@ -703,3 +703,10 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 
 - KERNELBASE へ移すだけの kernel32 の関数 (VirtualAlloc・VirtualProtect・GlobalAlloc・LoadLibraryA・MapViewOfFile・lstrlenA) の入口は `8B FF 55 8B EC 5D FF 25 <番地> CC CC CC CC`。CreateFileA・ReadFile などは `FF 25 <番地> CC ..` で、入口の 8 バイトに 0xCC がある。椎名里緒 (0b71) は入口の 8 バイトに 0xCC があると起動しない。sake の関数の入口は全て前の形。
 - 入口のページの VirtualQuery は MEM_COMMIT・PAGE_EXECUTE_READ・MEM_IMAGE、確保の時の権限は PAGE_EXECUTE_WRITECOPY。
+
+## 在るファイルを探す (guest/searchname.golden、CI の Windows、2026-12-22、体験版 9ecf)
+
+- 所を書いていない名前は、中にディレクトリを含んでも、渡した所を順に探す。所を渡さなければ、実行ファイルの所、現在の所、SYSTEM32、System、Windows、PATH。根か区切りで始まる名前と、始めの部分が `.` か `..` の名前は現在の所からだけ。
+- 拡張子は名前の最後の部分に点が無いときだけ足す。見つけた名前は、探した所と書いた名前の綴りのまま繋ぐ。
+- W 版は見つからないときと入れ物が足りないときに名前の部分の番地を NULL にし、A 版は出力に触らない。
+- NeedCurrentDirectoryForExePath は、名前に `\` があるか、環境変数 NoDefaultCurrentDirectoryInExePath が無ければ TRUE。

@@ -11855,7 +11855,7 @@ verified = ["gdi.golden: dib8.table, dib8.table.3"]
 module = "gdi32"
 name = "GetDIBits"
 contract = "画素を読まない (lpvBits が NULL) 呼び出し: ビット数 0 の見出しには BITMAPINFOHEADER (幅、高さ、planes 1、32 ビット、BI_BITFIELDS、画素の長さ、他は 0) を書き、32 ビットの BI_BITFIELDS の見出しには続く赤・緑・青のマスク (0xFF0000・0xFF00・0xFF) を書く。最後のエラーは変えず、行の数 (高さまで) を返す。画素を読む呼び出し (lpvBits あり): 同じ幅の 1/4/8/16 (555, 565)/24/32 ビット間で各走査線の画素を変換する (16/24/32 から 8 への変換は除く)。16 ビットの BI_BITFIELDS は元が 565 の場合だけ 565、他は 555 でマスクも返す。走査線は画像の下から数え、写す行は詰めて並ぶ (下向きならメモリの行 j は走査線 start+j、上向きなら写す範囲の上から j 番目)。画像全体のバイト数を biSizeImage に書き、biClrUsed と biClrImportant を 0 にする。戻り値は写した行数 (0 行でも 1)。DC かビットマップが NULL なら 0。 行の末尾の余白は 0 にし、最後のバイトの使わないビットも 0 にする。 画面と互換のビットマップは 32・24・16 ビットで (32 ビットは上の 8 ビットまで: WHITENESS で塗った画素は 0xFF、BLACKNESS と作ったままは 0)、白黒のビットマップは 32 ビットで、同じ形の DIB と同じ規則で読む。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::OtherDeviceBitmap", "Gdi32Case::NonzeroStartScan", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherBitfieldsLayout", "Gdi32Case::UnwritableBitmapInfo", "Gdi32Case::ReadPixelsNotDibSection", "Gdi32Case::FormMismatch", "Gdi32Case::ZeroHeightForm", "Gdi32Case::UnreadablePixelMemory", "Gdi32Case::UnwritablePixelMemory", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::TrueColorTo8BitPalette", "Gdi32Case::UnmeasuredSpareBytes", "Gdi32Case::DibBadSize"]
+unsupported = ["Gdi32Case::ArtworkPixels", "Gdi32Case::NotDc", "Gdi32Case::OtherDeviceBitmap", "Gdi32Case::NonzeroStartScan", "Gdi32Case::DibPalColors", "Gdi32Case::UnreadableBitmapInfo", "Gdi32Case::OtherInfoHeader", "Gdi32Case::OtherBitfieldsLayout", "Gdi32Case::UnwritableBitmapInfo", "Gdi32Case::ReadPixelsNotDibSection", "Gdi32Case::FormMismatch", "Gdi32Case::ZeroHeightForm", "Gdi32Case::UnreadablePixelMemory", "Gdi32Case::UnwritablePixelMemory", "Gdi32Case::PixelOutsideColorTable", "Gdi32Case::ColorsBeyondBitCount", "Gdi32Case::TrueColorTo8BitPalette", "Gdi32Case::UnmeasuredSpareBytes", "Gdi32Case::DibBadSize"]
 verified = ["screen.golden: dibits.first, dibits.first.error, info.first, dibits.second, dibits.second.error, info.second", "gdibits.golden: get.all, get.part, get.over, get.top, nulldc.get, nullbmp.get", "dibpad.golden: (全ての行)", "compatbits.golden: white, white.screen, white.top_down, white.24, fresh, up, down, part, over, beyond"]
 
 [[api]]
@@ -12305,6 +12305,7 @@ module = "gdi32"
 name = "SelectObject"
 contract = "ビットマップ・ブラシ・ペン・論理フォントを DC に選び、同じ種類の前のオブジェクトを返す (DC の作成時のペンは BLACK_PEN、フォントはメモリ DC も画面の DC も SYSTEM_FONT)。別の DC に選んである (保存中を含む) 装置のビットマップと消したフォントは選ばずに NULL。最後のエラーは変えない。標準のパレットは ERROR_INVALID_FUNCTION、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE、DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL。NULL のオブジェクトは何も選ばずに NULL (最後のエラーは変えない)。"
 unsupported = [
+    "Gdi32Case::ArtworkPixels",
     "Gdi32Case::NotDc",
     "Gdi32Case::BitmapSelectedInOtherDc",
     "Gdi32Case::UnselectableHandle",
@@ -16109,6 +16110,20 @@ verified = ["cp932.golden: single.00, single.80, single.a0, single.f0, single.lo
 
 [[api]]
 module = "kernel32"
+name = "NeedCurrentDirectoryForExePathA"
+contract = "環境変数 NoDefaultCurrentDirectoryInExePath が無ければ TRUE、あれば名前が \\ を含むか。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::NameOverMaxPath", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::NullName", "Kernel32Case::SurrogateIn932Table"]
+verified = ["searchname.golden: need"]
+
+[[api]]
+module = "kernel32"
+name = "NeedCurrentDirectoryForExePathW"
+contract = "環境変数 NoDefaultCurrentDirectoryInExePath が無ければ TRUE、あれば名前が \\ を含むか。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::NameOverMaxPath", "Kernel32Case::NullName"]
+verified = ["searchname.golden: need"]
+
+[[api]]
+module = "kernel32"
 name = "OpenEventA"
 contract = "EVENT_ALL_ACCESS で、名前のイベント (別のプロセスが作ったものも) の新しいハンドルを返し、最後のエラーは変えない。無い名前は NULL と ERROR_FILE_NOT_FOUND (OpenSemaphoreA と同じ)。"
 unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::UnmeasuredInherit", "Kernel32Case::UnmeasuredOpenName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UnreadableName", "Kernel32Case::UndecodableObjectName", "Kernel32Case::NameWithBackslash"]
@@ -16289,6 +16304,20 @@ name = "RtlUnwind"
 contract = "行き先の登録より内側のハンドラを、巻き戻しの印 (行き先が NULL なら EXCEPTION_EXIT_UNWIND も) を立てた記録 (渡されなければ STATUS_UNWIND の記録) で呼んで連なりから外し、行き先で EAX を ReturnValue にして呼び出し元へ戻る。行き先より外の登録は STATUS_INVALID_UNWIND_TARGET、スタックの外の登録は STATUS_BAD_STACK を上げる。連なりに無い行き先 (最初の登録より下) は、どのハンドラも巻き戻しで呼ばずに続けられない STATUS_INVALID_UNWIND_TARGET を上げる。渡された記録のフラグへ巻き戻しの印を書き足すので、読めない記録は読み込み、読めて書けない記録は書き込みの access violation (引数 1 と記録 + 4) を上げる。Windows 実機は戻るとき EBX・ESI・EDI を保たない (中で捉えた値に戻すので、呼ぶ側が保つ。C のランタイムの _global_unwind2 と同じ) が、sake は呼んだときの値に戻す。"
 unsupported = []
 verified = ["seh.golden: unwind.value, unwind.calls, unwind.code0, unwind.flags0, unwind.params0, unwind.code1, unwind.flags1, unwind.head_is_target", "sehrefuse.golden: refused.unwound, refused.head_is_frame", "sehdisposition.golden: refused.unwound, refused.head_is_frame", "sehunwindro.golden: code, params, access, offset, unwinding", "sehbadtarget.golden: handler.code, handler.flags, handled", "sehframe.golden: unwound, saved.inside"]
+
+[[api]]
+module = "kernel32"
+name = "SearchPathA"
+contract = "所の並び (; で分け、空の所は現在のディレクトリ、NULL は既定の並び) から名前を探し、完全な名前を書いて長さを返す。名前の最後の部分に点が無ければ拡張子を足し、終わりの点と空白は捨てる。ドライブか区切りか . か .. で始まる名前は現在のディレクトリからだけ。入れ物が足りなければ終わりの 0 を含む長さ。NULL か空の名前は 0 と ERROR_INVALID_PARAMETER、無ければ ERROR_FILE_NOT_FOUND。失敗と不足ではどの出力にも触らない。"
+unsupported = ["Kernel32Case::CharNotIn1252", "Kernel32Case::CharNotIn932", "Kernel32Case::CharOutsideBmp", "Kernel32Case::ColonInName", "Kernel32Case::DosDeviceName", "Kernel32Case::InvalidName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::TextTooLong", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::UnreadableSearchDirectory"]
+verified = ["searchname.golden: search"]
+
+[[api]]
+module = "kernel32"
+name = "SearchPathW"
+contract = "所の並び (; で分け、空の所は現在のディレクトリ、NULL は既定の並び) から名前を探し、完全な名前を書いて長さを返す。名前の最後の部分に点が無ければ拡張子を足し、終わりの点と空白は捨てる。ドライブか区切りか . か .. で始まる名前は現在のディレクトリからだけ。入れ物が足りなければ終わりの 0 を含む長さ。NULL か空の名前は 0 と ERROR_INVALID_PARAMETER、無ければ ERROR_FILE_NOT_FOUND。W 版は失敗と不足で名前の部分の番地を NULL にし、不足 (大きさ 0 を除く) と既定の並びでの失敗では空の名前を書く。"
+unsupported = ["Kernel32Case::ColonInName", "Kernel32Case::DosDeviceName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::TextTooLong", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::UnreadableSearchDirectory"]
+verified = ["searchname.golden: search"]
 
 [[api]]
 module = "kernel32"
@@ -18743,9 +18772,16 @@ verified = ["screen.golden: current, mode, mode.end, registry, named.registry, n
 
 [[api]]
 module = "user32"
+name = "EnumThreadWindows"
+contract = "スレッドの最上位のウィンドウ (隠れたもの、持ち主のあるものも) を重なりの順に、既定の IME のウィンドウを終わりに、呼び返しへ (ウィンドウ、データ) で渡す。始めの並びのうち壊したものは飛ばす。呼び返しが 0 を返せば止めて 0、他は最後の呼び返しの答え。ウィンドウの無い呼んだスレッドは TRUE。無い番号と、ウィンドウもメッセージの列も持たない他のスレッドは ERROR_INVALID_PARAMETER で TRUE。他は最後のエラーを変えない。"
+unsupported = ["User32Case::EnumThreadZero", "User32Case::EnumWithDyingWindow", "User32Case::ComboListWindow"]
+verified = ["enumthread.golden: (全ての行)"]
+
+[[api]]
+module = "user32"
 name = "EnumWindows"
 contract = "このプロセスのウィンドウ (sake にプロセスの外のウィンドウは無い) を新しく作った順 (Z 順) に、呼び返しへ (ウィンドウ、データ) で渡す。呼び返しが 0 を返せば止めて FALSE、全て呼べば TRUE。壊したウィンドウは来ない。最後のエラーは変えない。"
-unsupported = ["User32Case::EnumWithVisible", "User32Case::EnumWithDyingWindow", "User32Case::WindowDestroyedInCallback", "User32Case::ComboListWindow"]
+unsupported = ["User32Case::EnumWithVisible", "User32Case::EnumWithDyingWindow", "User32Case::ComboListWindow"]
 verified = ["krkrmisc.golden: enum.all, enum.stop, enum.gone"]
 
 [[api]]
@@ -18989,6 +19025,13 @@ name = "GetForegroundWindow"
 contract = "このアプリが前面なら活性のウィンドウ (別のスレッドのものも)。活性のウィンドウが無いか前面でなければ、他のアプリのウィンドウ (sake のウィンドウと重ならない奇数のハンドル)。"
 unsupported = ["User32Case::OtherAppWindowForeground", "User32Case::ForegroundComing"]
 verified = ["input.golden: foreground.window, peer.foreground.window", "sdlwindow.golden: created, shown, foreground", "otherwin.golden: foreground.after"]
+
+[[api]]
+module = "user32"
+name = "GetIconInfo"
+contract = "カーソルの印 (0)、熱点、新しいビットマップの hbmMask と hbmColor を書いて TRUE。白黒のカーソルは AND の面の下に XOR の面を続けた高さ二倍の hbmMask と NULL の hbmColor、色のカーソルは 1 ビットの AND の面と、上の 8 ビットが 0 の 32 ビットの色の面。最後のエラーは変えない。無いか壊したカーソルは何も書かず FALSE と ERROR_INVALID_CURSOR_HANDLE。"
+unsupported = ["User32Case::SystemCursorPlanes", "User32Case::UncreatedOrDyingCursor", "User32Case::UnwritableOut"]
+verified = ["iconinfo.golden: (全ての行)"]
 
 [[api]]
 module = "user32"
