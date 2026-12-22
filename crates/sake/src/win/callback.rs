@@ -260,7 +260,7 @@ impl Then {
     /// # 契約
     /// - 拒む: EnumDisplayModes の呼び返しでなければ `None`
     /// - 後: 遠い端 0xD4 と近い端 0x2C @test(sake::guests ddstack::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> Option<({v: u32 | v == 0xD4}, {v: u32 | v == 0x2C})>)]
+    #[flux_rs::spec(fn(&Self) -> Option<(u32{v: v == 0xD4}, u32{v: v == 0x2C})>)]
     const fn cleared(&self) -> Option<(u32, u32)> {
         if matches!(self, Self::DDrawEnumModes { .. }) { Some((0xD4, 0x2C)) } else { None }
     }
