@@ -28,6 +28,18 @@ cases! {
         PaintedDevice = "GDI の DC かウィンドウを描く先にした塗り",
         PathGradientFill = "道のグラデーションの筆での塗り",
         TurnedTexture = "整数の平行移動の他の行列か、一画素でない長さの単位での、絵の筆の塗り",
+        UnmeasuredMachine = "機械の書体の一覧を測っていないコードページでの、機械の書体の集まり",
+        UnlistedFont = "測った機械の書体の一覧からは有無の決まらない、ASCII でない書体の名前",
+        UnmeasuredNameLanguage = "英語と日本語の他の言語の名前を持つ渡した書体の、その言語の名前の問い合わせ",
+        UnreadableFont = "書体の印はあるが、表を読めない中身の書体",
+        SameFamily = "集まりに既にある名前の族の書体の追加",
+        InstalledCollection = "機械の書体の集まりを GdipDeletePrivateFontCollection で消すこと",
+        UnopenableFontFile = "共有できないか、大き過ぎるか、読み込みを出せない書体のファイル",
+        FontFileReadFailed = "書体のファイルの読み込みの失敗",
+        NullGraphics = "長さがインチで決まる単位のフォントの、NULL の描く先での高さ (Windows は落ちる)",
+        UnmeasuredLogFontDc = "DC でない GDI の物を DC にした、LOGFONT からのフォント",
+        UnmeasuredLogFont = "測っていない名前・文字集合・太さ・高さの LOGFONT からのフォント",
+        UnmeasuredFaceName = "LOGFONT の名前の欄に収まらないか、既定のコードページに無い字のある書体の名前",
         NotAnArrow = "矢じりでない線の端への、矢じりの関数 (Windows は別の物の欄を読み書きする)",
     }
 }

@@ -415,10 +415,6 @@ pub(super) fn guarded_none_fields(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_FIELDS);
 }
 
-pub(super) fn guarded_twice_in_some(repo: &mut crate::Repo) {
-    repo.append("crates/sake/src/win/gdi32/deletion.rs", GUARDED_TWICE_IN_SOME);
-}
-
 pub(super) fn guarded_none_tuple(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_TUPLE);
 }
@@ -441,6 +437,10 @@ pub(super) fn literal_fields(repo: &mut crate::Repo) {
 
 pub(super) fn braced_variants(repo: &mut crate::Repo) {
     repo.append("crates/sake-wasm/src/tier/xmm.rs", BRACED);
+}
+
+pub(super) fn guarded_twice_in_some(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/gdi32/deletion.rs", GUARDED_TWICE_IN_SOME);
 }
 
 #[cfg(test)]

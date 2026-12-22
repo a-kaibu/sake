@@ -1,5 +1,5 @@
 //! 64 ビットの CPU から見たメモリ。32 ビットの CPU と同じ kome の対応・実体・見張り・書き込みの数を通し、違うのは番地の
-//! 幅だけ。速い経路の表は 32 ビットの番地で引くので使わず、命令の取り出しは最後に読んだ頁を覚える。
+//! 幅だけ。速い経路の表は、64 ビットの番地で引くもの ([`super::table::Word`]) を使う。
 
 use sake_cpu::exec::{Access, Bus, MemFault};
 use sake_isa::Addr64;
@@ -36,8 +36,13 @@ impl Bus<Addr64> for Memory<'_> {
     /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
     #[flux_rs::spec(fn(&mut Self, Addr64, &mut [u8]) -> Result<(), MemFault<Addr64>>)]
     fn load(&mut self, addr: Addr64, out: &mut [u8]) -> Result<(), MemFault<Addr64>> {
+        if self.through_table::<u64>(addr.get(), out.len(), kome::Access::Read, &mut Transfer::Load(&mut *out)) {
+            return Ok(());
+        }
         self.walk(addr, out.len(), Access::Read, Transfer::Probe)?;
-        self.walk(addr, out.len(), Access::Read, Transfer::Load(out))
+        self.walk(addr, out.len(), Access::Read, Transfer::Load(out))?;
+        self.remember::<u64>(addr.get(), out.len(), false);
+        Ok(())
     }
 
     /// # 契約
@@ -62,7 +67,12 @@ impl Bus<Addr64> for Memory<'_> {
     /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
     #[flux_rs::spec(fn(&mut Self, Addr64, &[u8]) -> Result<(), MemFault<Addr64>>)]
     fn store(&mut self, addr: Addr64, data: &[u8]) -> Result<(), MemFault<Addr64>> {
+        if self.through_table::<u64>(addr.get(), data.len(), kome::Access::Write, &mut Transfer::Store(data)) {
+            return Ok(());
+        }
         self.walk(addr, data.len(), Access::Write, Transfer::Probe)?;
-        self.walk(addr, data.len(), Access::Write, Transfer::Store(data))
+        self.walk(addr, data.len(), Access::Write, Transfer::Store(data))?;
+        self.remember::<u64>(addr.get(), data.len(), true);
+        Ok(())
     }
 }
