@@ -177,7 +177,7 @@ static HRESULT WINAPI zfmt_cb(DWORD *format, void *ctx) {
     return 0;
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -349,5 +349,5 @@ int WINAPI entry(void) {
         put("\r\n");
     }
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }

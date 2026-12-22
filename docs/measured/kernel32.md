@@ -390,6 +390,12 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 体験版 2061 (WinRAR の自己解凍) は riched32.dll を読めれば使用許諾の欄を RichEdit に替え、読めなければ Edit のまま進む。
   4907 は usp10.dll を読み込む。
 
+## 実行ファイルの入口から戻る (guest/entryret.golden、2026-12-22)
+
+- 他のスレッドが動いている間に入口から戻ると、最初のスレッドだけが終わる。TLS の関数は DLL_THREAD_DETACH で呼ばれ、持っていた mutex は WAIT_ABANDONED で解ける。プロセスは続く。
+- 最後のスレッドが開始関数から戻ると、そのスレッドで TLS の関数を DLL_PROCESS_DETACH で呼び、その戻り値でプロセスが終わる。
+- CI の Windows で d3d7dev・d3d7draw が入口から戻ると、約 2,000 回に 1 回、スレッドプールのスレッドが残ってプロセスが終わらなかった (cdb で見ると最初のスレッドは無く、残りは NtWaitForWorkViaWorkerFactory で待つ)。ゲストは ExitProcess で終わる。
+
 ## 差し込みの無い文の FormatMessage (guest/fmtnoins.golden、808、2026-12-21、3 回同じ、体験版 35b2 の mono.dll)
 
 - FORMAT_MESSAGE_IGNORE_INSERTS が無くても、差し込みの無い文の答え (長さ・文・最後のエラー・ALLOCATE_BUFFER のブロック) は有るときと同じ。

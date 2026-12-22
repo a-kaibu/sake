@@ -109,7 +109,7 @@ static void put_rs(DEV *dev, const char *tag, DWORD state) {
     put("\r\n");
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -222,5 +222,5 @@ int WINAPI entry(void) {
     /* 不正なトークンの apply は実機でクラッシュする (測定済み — プローブには残せない) */
     (void)rt;
     ExitProcess(42);
-    return 42;
+    ExitProcess(42);
 }

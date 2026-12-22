@@ -150,7 +150,7 @@ static void get_clip_plane(DEV *dev, const char *tag, DWORD index, DWORD *plane)
     put4(tag, plane);
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -272,5 +272,5 @@ int WINAPI entry(void) {
 
     (void)rt;
     ExitProcess(42);
-    return 42;
+    ExitProcess(42);
 }

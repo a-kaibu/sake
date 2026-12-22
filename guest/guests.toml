@@ -2043,6 +2043,11 @@ codepage = 1252
 name = "flsexit"
 about = "スレッドとプロセスの終わりの FLS の後始末と TLS の関数の順を問うゲスト (`guest/flsexit.c`)。"
 golden = true
+
+[[guest]]
+name = "entryret"
+about = "他のスレッドを残して実行ファイルの入口から戻るゲスト (`guest/entryret.c`)。"
+golden = true
 codepage = 1252
 
 [[guest]]
