@@ -406,7 +406,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         super::menu::WM_UAHMEASUREMENUITEM => super::menu::measure_item(ctx, lparam),
         super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, encoding, handle, wparam, lparam),
         super::wintext::WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, encoding, handle).map(Reply::Return),
-        WM_SETICON | WM_GETICON => icon_message(ctx, api, handle, message, [wparam, lparam]),
+        WM_SETICON | WM_GETICON => super::winicon::icon_message(ctx, api, handle, message, [wparam, lparam]),
         // 子はまず親に問う。親の答えが既定の処理の答え (Windows 実機 guest/dxclick.golden: ダイアログにボタンの WM_MOUSEACTIVATE が届く)。
         WM_MOUSEACTIVATE if let Some(parent) = ctx.dll().parent_of(handle) => super::api::send(ctx, parent, message, Arg::Value(wparam), Arg::Value(lparam), Then::Result),
         WM_MOUSEACTIVATE if lparam & 0xFFFF == HTCLIENT => Ok(Reply::Return(MA_ACTIVATE)),
@@ -559,42 +559,6 @@ fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, w
     }
     let steps = super::menu::draw_steps(ctx, handle, false)?;
     seq::run(ctx, at.thread, steps, Done::Value(0))
-}
-
-/// WM_SETICON・WM_GETICON の既定の処理。実機 (guest/delphiapp.golden): WM_SETICON は大きいアイコンを替えて前のアイコンを
-/// 返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は小さいアイコンを替えていなければ 0。
-/// ICON_SMALL2 は大きいアイコンを替えていなければ、クラスのアイコンがあっても 0 (guest/menuicon.golden)。
-///
-/// # 契約
-/// - 前: `message` は WM_SETICON か WM_GETICON @caller
-/// - 拒む: ICON_BIG の他か NULL のアイコンの WM_SETICON、大きいアイコンを替えた後の ICON_SMALL2 と他の種類の WM_GETICON は `Unsupported`
-/// - 後: 上の答え @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32, [u32; 2]) -> Result<Reply, End>)]
-fn icon_message(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, message: u32, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
-    if message == WM_GETICON {
-        return match wparam {
-            ICON_BIG => Ok(Reply::Return(ctx.dll().window(handle.0).map_or(0, |window| window.big_icon))),
-            ICON_SMALL => Ok(Reply::Return(0)),
-            // WM_SETICON で大きいアイコンを替えていなければ、クラスのアイコンがあっても 0 (Windows 実機 guest/menuicon.golden)。
-            ICON_SMALL2 => match ctx.dll().window(handle.0).map_or(0, |window| window.big_icon) {
-                0 => Ok(Reply::Return(0)),
-                _ => Err(unsupported(api, User32Case::SmallIconFromSetBigIcon)),
-            },
-            _ => Err(unsupported(api, User32Case::OtherGetIcon)),
-        };
-    }
-    if wparam != ICON_BIG || lparam == 0 {
-        return Err(unsupported(api, User32Case::OtherSetIcon));
-    }
-    let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
-    match core::mem::replace(&mut window.big_icon, lparam) {
-        0 => ctx.fail(WinError::INVALID_HANDLE, 0),
-        old => Ok(Reply::Return(old)),
-    }
 }
 
 /// WM_NCCALCSIZE の既定の処理: `lparam` の (wParam が 1 なら NCCALCSIZE_PARAMS の最初の) 長方形

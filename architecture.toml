@@ -71,6 +71,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-files]
+about = "Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る"
+dependencies = ["flux-rs"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-macho]
 about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算"
 dependencies = ["flux-rs", "sake-guestmem"]

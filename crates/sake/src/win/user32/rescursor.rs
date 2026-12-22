@@ -561,27 +561,27 @@ pub fn is_loaded(user: &User, handle: Hcursor) -> bool {
     user.cursors.loaded.values().any(|loaded| *loaded == handle)
 }
 
-/// LoadIconA(モジュール, 名前) の資源のディレクトリのあるモジュール。
+/// LoadIconA・LoadIconW・LoadImageA の (モジュール, 名前) の共有の大きさ `size` のアイコン。資源のディレクトリのあるモジュール。
 ///
 /// # 契約
 /// - 拒む: [`read_name`]・[`single`] の拒むもの、ハンドルが尽きれば `End`
-/// - 後: 在るアイコンの組は最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドルを返す (番号と名前は別の組なら別のハンドル)。無い組 (像の番号も) とアイコンの組の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND @test(the_rescursor_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
+/// - 後: 在るアイコンの組は最後のエラーを 0 にして (モジュール, 名前, 大きさ) ごとの共有のハンドルを返す (番号と名前は別の組なら別のハンドル)。無い組 (像の番号も) とアイコンの組の無いモジュールは NULL と ERROR_RESOURCE_TYPE_NOT_FOUND @test(the_rescursor_scenario_translated_matches_windows) @test(the_resicon_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, &str, u32, u32) -> Result<Reply, End>)]
-pub(super) fn load_icon(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, api: &'static str, module: u32, name: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Encoding, &str, (u32, u32), super::cursor::IconSize) -> Result<Reply, End>)]
+pub(super) fn load_icon(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, api: &'static str, (module, name): (u32, u32), size: super::cursor::IconSize) -> Result<Reply, End> {
     let key = match name_key(ctx, encoding, api, name)? {
         Ok(key) => key,
         Err(reply) => return Ok(reply),
     };
-    if let Some(handle) = ctx.dll().cursors.shared_icon(module, &key) {
+    if let Some(handle) = ctx.dll().cursors.shared_icon(module, &key, size) {
         return ctx.fail(WinError::SUCCESS, handle.0);
     }
     if single(ctx.core(), api, module, RT_GROUP_ICON, &key)?.is_none() {
         return ctx.fail(WinError::RESOURCE_TYPE_NOT_FOUND, 0);
     }
-    let handle = ctx.dll_mut().cursors.insert_icon(module, key).ok_or(unsupported(api, User32Case::IconHandlesExhausted))?;
+    let handle = ctx.dll_mut().cursors.insert_icon(module, key, size).ok_or(unsupported(api, User32Case::IconHandlesExhausted))?;
     ctx.fail(WinError::SUCCESS, handle.0)
 }

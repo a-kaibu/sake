@@ -22,6 +22,7 @@ pub(crate) const SCOPE: &[&str] = &[
     "crates/sake-cli/src/",
     "crates/sake-cpu/src/",
     "crates/sake-crt/src/",
+    "crates/sake-files/src/",
     "crates/sake-guestmem/src/",
     "crates/sake-host-fake/src/",
     "crates/sake-host-native/src/",

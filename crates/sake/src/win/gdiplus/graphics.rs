@@ -228,7 +228,7 @@ fn create_from_dc(ctx: &mut Ctx<'_, '_, Gdiplus>, (dc, out): (u32, Va)) -> Resul
 /// `GdipCreateFromHWND(ウィンドウ, 出力先)`。
 ///
 /// # 契約
-/// - 拒む: [`objects::give_object`] の拒むもの
+/// - 拒む: [`objects::give_object`] と [`needs::absent_window`] の拒むもの
 /// - 後: 起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter。無いウィンドウなら NULL を書いて OutOfMemory で、最後のエラーは ERROR_INVALID_WINDOW_HANDLE。他 (NULL なら画面) は始めの設定の描く先のポインタを書いて Ok @test(sake::guests gdipgfx::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -243,7 +243,8 @@ fn create_from_window(ctx: &mut Ctx<'_, '_, Gdiplus>, (window, out): (u32, Va)) 
     if window == 0 || needs::has_window(ctx, window) {
         return objects::give_object(ctx, API, Graphics::on(Target::Window(window)), out);
     }
-    ctx.set_last_error(WinError::INVALID_WINDOW_HANDLE)?;
+    let error = needs::absent_window(ctx, window)?;
+    ctx.set_last_error(error)?;
     objects::give_nothing(ctx, Status::OutOfMemory, out)
 }
 

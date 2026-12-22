@@ -93,6 +93,7 @@ no-skipped-tests	方針	試験を外さない
 node-contract	意味	
 node-guests	意味	
 oracle-tests	意味	
+os-free-files	番人	旗・失敗・命令は型 (Access・Status・Refusal) でだけ渡す。規則は OS の番号や名前がその型の代わりに入ることを止める
 outside-locks	意味	
 own-procedures	番人	sake の手続きのままのウィンドウは control::OwnControl・OwnDialog (own_control・own_dialog だけが作る)。規則はそれへ送る番号を ControlProc と DefDlgProcA の既定の処理の腕と照らす
 owned-state	番人	状態は一人の持ち主が &mut で変える。規則は決めた crate で cell・sync・thread を使うことを止める (crate ごとの禁止は clippy の全体の設定では書けない)
