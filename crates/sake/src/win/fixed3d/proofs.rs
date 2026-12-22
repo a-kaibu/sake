@@ -142,6 +142,18 @@ fn fixed3d_strips() {
     assert!(strip(&[0, 1]).is_empty());
 }
 
+/// 回しても並びの向きは同じで、初めの頂点より小さい頂点は無く、同じ値なら回さない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn fixed3d_turns() {
+    let keys: [i16; 3] = kani::any();
+    let [a, b, c] = [0usize, 1, 2];
+    let made = turned([a, b, c], |at| keys[*at]);
+    assert!([[a, b, c], [b, c, a], [c, a, b]].contains(&made));
+    assert!(keys.iter().all(|key| *key >= keys[made[0]]));
+    assert!(keys[made[0]] != keys[0] || made == [a, b, c]);
+}
+
 /// 8 ビットの値と割合の積は、値の 256 倍を超えず、割合が全部なら値の 256 倍に 1 足りないまで。
 #[kani::proof]
 #[kani::unwind(1)]

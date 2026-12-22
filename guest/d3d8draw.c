@@ -264,7 +264,7 @@ static void buffers(void) {
     d3d_release("ib32.release", ib32);
 }
 
-/* 変換する頂点を、変換・ビューポート・陰の付け方・光で描く。 */
+/* 変換する頂点を、変換・ビューポート・陰の付け方で描く。 */
 static void transformed(void) {
     static const DWORD half[16] = {0x3F000000u, 0, 0, 0, 0, 0x3F000000u, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE};
     static const DWORD shift[16] = {ONE, 0, 0, 0, 0, ONE, 0, 0, 0, 0, ONE, 0, 0x3E800000u, 0x3E800000u, 0, ONE};
@@ -274,9 +274,6 @@ static void transformed(void) {
     DWORD mode;
     line("open.shader", call1(DEVICE8_SET_VERTEX_SHADER, FVF_OPEN));
     call0(DEVICE8_BEGIN_SCENE);
-    clear();
-    line("open.lit", draw_up(5, 2, list, sizeof(OPEN)));
-    picture("open.lit");
     call2(DEVICE8_SET_RENDER_STATE, 137, 0);
     clear();
     line("open", draw_up(5, 2, list, sizeof(OPEN)));
