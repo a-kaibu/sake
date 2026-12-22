@@ -10,7 +10,6 @@
  * - chars.<状態>: キーの状態ごとに、文字になる全ての仮想キーの「キー:文字」(状態は 1 Shift・2 Ctrl・4 Alt・8 Caps Lock
  *   の和)。chars.<状態>.others: ToAscii・ToAsciiEx・ToUnicodeEx が ToUnicode と違う数。
  * - name.<ビット>: 走査コードごとの名前 (ビットは 1 拡張キー・2 左右を区別しない印)。names.others: A と W が違う数。
- * - packet.*: VK_PACKET と離した印の、ToUnicodeEx と ToAscii の答え。
  * - text.*: 長さと答えと最後のエラー。
  * - list.*・activate.*: 配列の一覧と、配列の切り替え (activate.focus.*: 焦点のあるウィンドウへ届いたメッセージの数)。
  */
@@ -148,6 +147,14 @@ static void maps(void) {
     result("map.big", MapVirtualKeyW(0x10041u, 0));
     SetLastError(MARK);
     result("map.big_scan", MapVirtualKeyW(0x1001Eu, 1));
+    SetLastError(MARK);
+    result("map.big_char", MapVirtualKeyW(0x10041u, 2));
+    SetLastError(MARK);
+    result("map.big_ex", MapVirtualKeyW(0x10041u, 4));
+    SetLastError(MARK);
+    result("map.no_char", MapVirtualKeyW(0x70u, 2));
+    SetLastError(MARK);
+    result("map.last_type", MapVirtualKeyW(0x41u, 0xFFFFFFFFu));
 }
 
 static void scans(void) {
@@ -220,36 +227,6 @@ static void chars(void) {
         put("\r\n");
         result("chars.others", others);
     }
-}
-
-/* 文字を走査コードで運ぶ仮想キー (VK_PACKET) と、離した印のある走査コード。 */
-static void packet(const char *name, UINT vk, UINT scan, BYTE ctrl, int len) {
-    BYTE keys[256];
-    WCHAR wide[4] = {0xCCCC, 0xCCCC, 0xCCCC, 0xCCCC};
-    WORD ascii = 0xCCCC;
-    DWORD i;
-    for (i = 0; i < 256; i++) {
-        keys[i] = 0;
-    }
-    keys[VK_CONTROL] = ctrl;
-    put("packet.");
-    put(name);
-    SetLastError(MARK);
-    result(".wide", (DWORD)ToUnicodeEx(vk, scan, keys, wide, len, 0, layout));
-    put("packet.");
-    put(name);
-    put(".text=");
-    for (i = 0; i < 4; i++) {
-        put_unit(wide[i]);
-        put(" ");
-    }
-    put("\r\npacket.");
-    put(name);
-    SetLastError(MARK);
-    result(".narrow", (DWORD)ToAscii(vk, scan, keys, &ascii, 0));
-    put("packet.");
-    put(name);
-    line(".ascii", ascii);
 }
 
 static void names(void) {
@@ -415,16 +392,6 @@ void entry(void) {
     sized("nothing.minus", 0x00780000, -1);
     sized("low", 0x001E1234, 8);
     sized("high", (LONG)0xC01E0001u, 8);
-    packet("kana", 0xE7, 0x3042, 0, 4);
-    packet("a", 0xE7, 0x0061, 0, 4);
-    packet("accent", 0xE7, 0x00E9, 0, 4);
-    packet("up", 0xE7, 0x8061, 0, 4);
-    packet("wide", 0xE7, 0x10061, 0, 4);
-    packet("ctrl", 0xE7, 0x0061, 0x80, 4);
-    packet("one", 0xE7, 0x0061, 0, 1);
-    packet("a.up", 'A', 0x801E, 0, 4);
-    packet("a.one", 'A', 0x001E, 0, 1);
-    packet("dead.scan", 'A', 0x3042, 0, 4);
     layouts();
     focused();
     ExitProcess(42);
