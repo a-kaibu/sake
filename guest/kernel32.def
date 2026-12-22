@@ -41,6 +41,8 @@ FileTimeToLocalFileTime@8
 FileTimeToSystemTime@8
 FindClose@4
 FindFirstFileA@8
+FindFirstFileExA@24
+FindFirstFileExW@24
 FindFirstFileW@8
 FindNextFileA@8
 FindNextFileW@8
@@ -231,6 +233,7 @@ SetEnvironmentVariableA@8
 SetErrorMode@4
 SetEvent@4
 SetFileAttributesA@8
+SetFileAttributesW@8
 SetFilePointer@16
 SetFilePointerEx@20
 SetHandleCount@4
@@ -241,6 +244,7 @@ SetUnhandledExceptionFilter@4
 SetWaitableTimer@24
 SizeofResource@8
 Sleep@4
+SleepEx@8
 SuspendThread@4
 SystemTimeToFileTime@8
 TlsAlloc@0

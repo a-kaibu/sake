@@ -63,7 +63,7 @@ fn wait_for_single_object(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, millis): (u3
 ///
 /// 篩型で絞らない: BOOL はどの値でも (APC が無いので答えは同じ)
 #[flux_rs::sig(fn(u32) -> Interruptible)]
-const fn alerts(alertable: u32) -> Interruptible {
+pub(super) const fn alerts(alertable: u32) -> Interruptible {
     match alertable {
         0 | 1..=u32::MAX => Interruptible::No,
     }

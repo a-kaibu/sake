@@ -1003,6 +1003,8 @@ sake::guests fileshare::any_working_host_matches_windows
 sake::guests fileshare::the_default_host_matches_windows
 sake::guests filetimes::any_working_host_matches_windows
 sake::guests filetimes::the_default_host_matches_windows
+sake::guests findex::any_working_host_matches_windows
+sake::guests findex::the_default_host_matches_windows
 sake::guests findfile::any_working_host_matches_windows
 sake::guests findfile::the_default_host_matches_windows
 sake::guests findfilew::any_working_host_matches_windows
@@ -1470,6 +1472,8 @@ sake::guests sidcheck::any_working_host_matches_windows
 sake::guests sidcheck::the_default_host_matches_windows
 sake::guests signal::any_working_host_matches_windows
 sake::guests signal::the_default_host_matches_windows
+sake::guests sleepex::any_working_host_matches_windows
+sake::guests sleepex::the_default_host_matches_windows
 sake::guests sleepgrid::any_working_host_matches_windows
 sake::guests sleepgrid::the_default_host_matches_windows
 sake::guests slist::any_working_host_matches_windows

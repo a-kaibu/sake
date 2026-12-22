@@ -28,6 +28,13 @@
   (932 でも `C\xf4te d\x92Ivoire`)。地域にコードページが無い (LOCALE_IDEFAULTANSICODEPAGE が 0) Māori は既定の ANSI
   コードページで最も近い文字になる (1252 は `Maori`、932 は `M?ori`)。
 
+## FindFirstFileExA・W と SetFileAttributesW と SleepEx (guest/findex.golden・sleepex.golden、808、2026-12-22、3 回同じ、体験版 35b2 の mono.dll)
+
+- FindFirstFileEx は FindFirstFile と同じ検索。返す面 0 と 1 を受け、2 は ERROR_INVALID_PARAMETER。探し方 1 (FindExSearchLimitToDirectories) と旗 2 (FIND_FIRST_EX_LARGE_FETCH) は答えを変えない (ファイルも返る)。
+- WIN32_FIND_DATA の名前と別名は 0 までを書き、欄の残りのバイトには触れない (A も W も)。
+- SetFileAttributesW は 0x2020 をそのまま残す。無いファイルは ERROR_FILE_NOT_FOUND。
+- SleepEx は待っている APC が無ければ、警告できる待ちもできない待ちも 0 を返し、最後のエラーを変えない。
+
 ## FindResourceW (guest/findresw.golden、808、2026-12-20)
 
 - UTF-16 の名前と種類で、FindResourceA と全く同じ答えと最後のエラーを返す (名前・小文字・番号・"#10" の種類・"#7" の名前・文字列の種類と番号の名前・NULL のモジュール・無い名前 0x716・無い種類 0x715)。見つかれば最後のエラーは変えない。

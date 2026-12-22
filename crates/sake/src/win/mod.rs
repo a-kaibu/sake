@@ -216,6 +216,8 @@ pub enum Direction {
 pub enum Pending {
     /// `WaitForSingleObject` の待機。
     Wait,
+    /// `Sleep`・`SleepEx` の待機。期限で解けて 0 を返す。
+    Sleep,
     /// mutex の待機。合図を取れば持ち主になる。
     Mutex {
         /// 待っている mutex。

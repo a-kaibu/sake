@@ -1094,10 +1094,16 @@ kani = "expand_fit_rule"
 domain = "ExpandEnvironmentStringsA の書き先の大きさと答え (UTF-16 の単位の数・ANSI のバイトの数・大きさの全ての値)"
 
 [[check]]
-apis = ["kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW"]
+apis = ["kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW", "kernel32!FindFirstFileExA", "kernel32!FindFirstFileExW"]
 clauses = []
 kani = "find_dot_entries"
 domain = "一覧の . と .. の数"
+
+[[check]]
+apis = ["kernel32!FindFirstFileExA", "kernel32!FindFirstFileExW"]
+clauses = []
+kani = "find_ex_levels"
+domain = "任意の 32 ビットの返す面・探し方・絞り込み・旗"
 
 [[check]]
 apis = ["kernel32!FindResourceW"]
@@ -1209,7 +1215,7 @@ kani = "thread_objects"
 domain = "任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。"
 
 [[check]]
-apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW"]
+apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW", "kernel32!FindFirstFileExA", "kernel32!FindFirstFileExW"]
 clauses = []
 kani = "file_attribute_bits_of_files"
 domain = "ファイルの属性のビット"
@@ -1693,13 +1699,13 @@ kani = "host_resize_has_no_continuation"
 domain = "SetEndOfFile の長さを変える要求"
 
 [[check]]
-apis = ["kernel32!SetFileAttributesA", "kernel32!GetFileAttributesA"]
+apis = ["kernel32!SetFileAttributesA", "kernel32!SetFileAttributesW", "kernel32!GetFileAttributesA"]
 clauses = []
 kani = "attributes_keep_only_settable_bits"
 domain = "任意の 32 ビットの属性の値と前の印"
 
 [[check]]
-apis = ["kernel32!SetFileAttributesA"]
+apis = ["kernel32!SetFileAttributesA", "kernel32!SetFileAttributesW"]
 clauses = []
 kani = "set_attributes_by_kind"
 domain = "任意の 32 ビットの属性の値とファイル・ディレクトリ"
@@ -1817,7 +1823,7 @@ kani = "wait_refused_handles"
 domain = "待ちを扱わないハンドル"
 
 [[check]]
-apis = ["kernel32!WaitForSingleObjectEx"]
+apis = ["kernel32!WaitForSingleObjectEx", "kernel32!SleepEx"]
 clauses = []
 kani = "wait_alertable_without_apcs"
 domain = "警告可能な待ちの割り込みの受け方"

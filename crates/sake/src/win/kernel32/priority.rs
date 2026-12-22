@@ -1,4 +1,4 @@
-//! スレッドの進め方 (kernel32 の `GetCurrentThread`・`SetThreadPriority`・`GetThreadPriority`・`Sleep`・`ResumeThread`)。
+//! スレッドの進め方 (kernel32 の `GetCurrentThread`・`SetThreadPriority`・`GetThreadPriority`・`Sleep`・`SleepEx`・`ResumeThread`)。
 //!
 //! SDL 1.2 の音のスレッドは、始めに自分の優先度を THREAD_PRIORITY_HIGHEST にする
 //! (guest/semaphore.golden)。sake のスレッドの進め方は優先度で変わらないので、優先度は
@@ -17,14 +17,16 @@ use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::sync::caller;
+use crate::win::kernel32::wait::alerts;
 
 /// スレッドの疑似ハンドルと優先度の関数。
-pub static APIS: [Api; 5] = [
+pub static APIS: [Api; 6] = [
     api!(Kernel32, "ResumeThread", resume_thread),
     api!(Kernel32, "GetCurrentThread", get_current_thread),
     api!(Kernel32, "SetThreadPriority", set_thread_priority),
     api!(Kernel32, "GetThreadPriority", get_thread_priority),
     api!(Kernel32, "Sleep", sleep),
+    api!(Kernel32, "SleepEx", sleep_ex),
 ];
 
 /// GetThreadPriority の失敗 (THREAD_PRIORITY_ERROR_RETURN)。
@@ -156,21 +158,47 @@ fn get_thread_priority(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Re
     Ok(Reply::Return(priority.word()))
 }
 
+/// 時間だけを待つ (Sleep・SleepEx)。割り込みの受け方は `interruptible`。
+///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 0 なら直ぐに戻る。INFINITE なら戻らない。他は今から `millis` ミリ秒後の期限まで呼んだスレッドを止める (戻る値は無い)。待ちを始められなければ直ぐに戻る
+/// - 後: 0 なら直ぐに 0 を返す。INFINITE なら戻らない。他は今から `millis` ミリ秒後の期限まで呼んだスレッドを止めて 0 を返す (最後のエラーは変えない)。待ちを始められなければ直ぐに戻る @test(sake::guests sleepex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待ちを始める途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn sleep(ctx: &mut Ctx<'_, '_, Kernel32>, (millis,): (u32,)) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32, Interruptible) -> Result<Reply, End>)]
+fn rest(ctx: &mut Ctx<'_, '_, Kernel32>, millis: u32, interruptible: Interruptible) -> Result<Reply, End> {
     let deadline = crate::win::kernel32::wait::deadline_after(&ctx.core().periods, ctx.now(), millis);
     let thread = ctx.thread();
-    match or_limit(ctx.env().kernel.wait(thread, &[], WaitMode::Any, deadline, Interruptible::No))? {
-        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Wait)),
+    match or_limit(ctx.env().kernel.wait(thread, &[], WaitMode::Any, deadline, interruptible))? {
+        Ok(WaitStart::Blocked) => Ok(Reply::Block(Pending::Sleep)),
         Ok(WaitStart::Done(_)) | Err(_) => Ok(Reply::Return(0)),
     }
+}
+
+/// # 契約
+/// - 拒む: [`rest`] と同じ
+/// - 後: [`rest`] と同じ待ち (戻る値は無い)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`rest`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+fn sleep(ctx: &mut Ctx<'_, '_, Kernel32>, (millis,): (u32,)) -> Result<Reply, End> {
+    rest(ctx, millis, Interruptible::No)
+}
+
+/// # 契約
+/// - 拒む: [`rest`] と同じ
+/// - 後: [`alerts`] の割り込みの受け方の [`rest`]。積まれた APC はいつも無い (sake に APC を積む API が無い) ので、`alertable` は答えを変えない @test(sake::guests sleepex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`rest`] と同じ
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn sleep_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (millis, alertable): (u32, u32)) -> Result<Reply, End> {
+    rest(ctx, millis, alerts(alertable))
 }
 
 /// スレッドを指すハンドルの指す先。

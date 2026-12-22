@@ -59,6 +59,7 @@ cases! {
         ExhaustedFindHandle = "尽きた検索のハンドル",
         ExistingFileAsDatafile = "在るファイルをデータファイルとして読み込む",
         ExportsUnmeasured = "export の名前を Windows で測っていない DLL の GetProcAddress",
+        FindExOptions = "FindFirstFileEx の絞り込みと測っていない探し方と旗",
         FixedBlock = "固定のブロック",
         FixedBlockDiscardableOrDdeShare = "固定のブロックの捨てられる印か DDE の共有の印",
         FixedHeapUnderOnePage = "1 ページ以下の伸びないヒープ",

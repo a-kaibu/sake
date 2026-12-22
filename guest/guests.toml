@@ -2814,3 +2814,13 @@ golden = true
 name = "d3d11swap"
 about = "ウィンドウの画面へ出す鎖のゲスト (`guest/d3d11swap.c`、体験版 35b2 の Unity)。"
 golden = true
+
+[[guest]]
+name = "findex"
+about = "FindFirstFileExA・FindFirstFileExW と SetFileAttributesW を確かめるゲスト (`guest/findex.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "sleepex"
+about = "SleepEx の戻り値と最後のエラーを確かめるゲスト (`guest/sleepex.c`、体験版 35b2)。"
+golden = true

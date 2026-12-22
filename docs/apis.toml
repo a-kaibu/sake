@@ -7669,6 +7669,20 @@ verified = ["findfile.golden: exact, case, empty, long, dir, missing, missing_di
 
 [[api]]
 module = "kernel32"
+name = "FindFirstFileExA"
+contract = "FindFirstFileA と同じ検索で、WIN32_FIND_DATAA を書いて検索のハンドルを返す。返す面は FindExInfoStandard (0) と FindExInfoBasic (1) (別名はどちらも空)、他は ERROR_INVALID_PARAMETER で INVALID_HANDLE_VALUE。探し方 0・1 と旗 FIND_FIRST_EX_LARGE_FETCH では答えが変わらない。"
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::NameNotAnsi", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut", "Kernel32Case::FindExOptions"]
+verified = ["findex.golden: find.a, find.a.missing, find.a.all, find.a.end"]
+
+[[api]]
+module = "kernel32"
+name = "FindFirstFileExW"
+contract = "UTF-16 の名前の FindFirstFileExA: WIN32_FIND_DATAW を書く。"
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut", "Kernel32Case::FindExOptions"]
+verified = ["findex.golden: find.w, find.w.basic, find.w.level2, find.w.missing, find.w.missing_directory, find.w.missing_all, find.w.large, find.w.directories"]
+
+[[api]]
+module = "kernel32"
 name = "FindFirstFileW"
 contract = "UTF-16 の名前の FindFirstFileA: 同じ型紙と順と誤りで、WIN32_FIND_DATAW (名前は置かれた綴りの UTF-16、dwReserved0・dwReserved1 には触れない) を書く。"
 unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName", "Kernel32Case::DriveWithoutSeparator", "Kernel32Case::UnusablePatternChar", "Kernel32Case::PatternEndsWithDotOrSpace", "Kernel32Case::SearchPathInFile", "Kernel32Case::ExhaustedFindHandle", "Kernel32Case::NameTooLong", "Kernel32Case::UnwritableOut"]
@@ -9161,6 +9175,22 @@ verified = ["fileattr.golden: attr.created, attr.readonly, attr.normal, attr.zer
 
 [[api]]
 module = "kernel32"
+name = "SetFileAttributesW"
+contract = "UTF-16 の名前の SetFileAttributesA: 同じ印を残し、同じ誤り。"
+unsupported = [
+    "Kernel32Case::NullName",
+    "Kernel32Case::NameOverMaxPath",
+    "Kernel32Case::UncOrDeviceNamespace",
+    "Kernel32Case::DriveOtherThanC",
+    "Kernel32Case::ColonInName",
+    "Kernel32Case::NameEndsWithDotOrSpace",
+    "Kernel32Case::DosDeviceName",
+    "Kernel32Case::PathWithoutName",
+]
+verified = ["findex.golden: set.w, set.w.missing"]
+
+[[api]]
+module = "kernel32"
 name = "SetFilePointer"
 contract = "ファイルの位置を始め・今の位置・終わりから動かし、新しい位置の下の 32 ビットを返す (成功は最後のエラーを変えない。ただし下の 32 ビットが INVALID_SET_FILE_POINTER と同じ値なら 0 にする)。上の半分の指し先があれば 64 ビットの距離として読み、新しい位置の上の半分を書く。無ければ距離は符号つきの 32 ビットで、新しい位置が 4 GiB 以上なら INVALID_SET_FILE_POINTER と ERROR_INVALID_PARAMETER。負の位置は ERROR_NEGATIVE_SEEK、知らない動かし方は ERROR_INVALID_PARAMETER で、失敗では位置を動かさない。終わりより先へも動かせる。ファイルでないハンドルは ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
@@ -9221,6 +9251,13 @@ name = "Sleep"
 contract = "0 は直ぐに戻る。INFINITE は戻らない。他は今からその時間の後まで呼んだスレッドを止める。"
 unsupported = []
 verified = ["semaphore.golden: woken.before, release.thread"]
+
+[[api]]
+module = "kernel32"
+name = "SleepEx"
+contract = "Sleep と同じ待ちの後に 0 を返す。最後のエラーは変えない。sake のゲストは APC を積めないので、警告できる待ちも同じ。"
+unsupported = []
+verified = ["sleepex.golden: alertable, alertable.zero, plain, plain.zero"]
 
 [[api]]
 module = "kernel32"
