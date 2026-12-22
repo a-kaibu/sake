@@ -1,4 +1,0 @@
-# 初めて起動したときに出る、ウィンドウモードの設定の窓で OK を押す
-input 100000000 move 520 435
-input 120000000 button left down
-input 200000000 button left up
