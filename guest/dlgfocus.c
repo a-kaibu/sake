@@ -248,6 +248,13 @@ static LRESULT CALLBACK dialog_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         pick(0);
         pick(5);
         selects(PLAIN);
+        text(PLAIN, "xy");
+        text(PLAIN, "");
+        text(PLAIN, "");
+        pick(5);
+        text(COMBO, "outer");
+        text(COMBO, "");
+        text(COMBO, "");
         put("end\r\n");
         logging = 1;
         EndDialog(hwnd, 7);
