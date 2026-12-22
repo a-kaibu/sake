@@ -155,11 +155,31 @@ impl Rails {
     /// # 契約
     /// - 後: 縁に点が一つずつ増える @test(sake::guests d2dstroke::the_default_host_matches_windows)
     /// - 変える: self
-    pub(super) fn extend(&mut self, pen: &Pen, to: Way, aim: Way) {
+    fn extend(&mut self, pen: &Pen, to: Way, aim: Way) {
         let beside = pen.beside(aim);
         self.left.line(&[to - beside]);
         self.right.line(&[to + beside]);
         (self.aim, self.at) = (aim, to);
+    }
+
+    /// ペン `pen` の上の向きを変えずに、点 `to` まで直線の縁を足す。
+    ///
+    /// # 契約
+    /// - 後: 左右に一つずつ足す @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) fn straight(&mut self, pen: &Pen, to: Way) {
+        let aim = self.aim;
+        self.extend(pen, to, aim);
+    }
+
+    /// 今の点に、長さの無い直線の縁をもう一度足す。
+    ///
+    /// # 契約
+    /// - 後: 左右に一つずつ足す @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) fn rest(&mut self, pen: &Pen) {
+        let at = self.at;
+        self.straight(pen, at);
     }
 
     /// 真後ろへ折り返す角を足す。丸い角は足さない。

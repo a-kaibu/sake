@@ -188,8 +188,9 @@ impl Ruler<'_> {
         let margin = self.edges.iter().map(|edge| NEAR / edge.stride).fold(NEAR, Double::larger);
         let first = self.edges.partition_point(|edge| edge.to.at_most(at - margin));
         let length = self.length();
-        self.edges.iter().skip(first)
-            .take_while(|edge| edge.to.below(at + margin) && edge.to.below(length))
+        let edges = self.edges.get(first..).unwrap_or_default();
+        let end = edges.partition_point(|edge| edge.to.below(at + margin) && edge.to.below(length));
+        edges.iter().take(end)
             .find(|edge| edge.advances() && edge.turns() && ((edge.to - at).abs() * edge.stride).below(NEAR))
             .map(|edge| edge.to)
     }

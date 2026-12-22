@@ -613,6 +613,7 @@ sake-lint fallbacks::tests::fallbacks_are_counted_after_the_matching_parenthesis
 sake-lint flux_arms::tests::a_borrowed_payload_is_found_only_next_to_a_sibling_field
 sake-lint flux_arms::tests::loops_in_two_arms_are_found_only_for_a_variant_with_a_payload
 sake-lint flux_arms::tests::loops_over_windows_in_one_of_two_arms_are_found
+sake-lint flux_borrows::tests::each_stopping_borrow_is_found_and_its_rewrite_is_not
 sake-lint flux_ice::calls::tests::only_free_functions_passed_twice_are_found
 sake-lint flux_ice::carried::tests::only_a_lent_local_moved_under_a_condition_is_found
 sake-lint flux_ice::chains::tests::each_shape_is_found_once

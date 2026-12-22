@@ -73,7 +73,7 @@ impl Run {
     ///
     /// 篩型で絞らない: 端はどれでも (選ぶだけ)
     #[flux_rs::spec(fn(&Self, [Cap; 2], Cap) -> [Cap; 2])]
-    pub(super) fn still(&self, [begin, finish]: [Cap; 2], dash: Cap) -> [Cap; 2] {
+    pub(super) const fn still(&self, [begin, finish]: [Cap; 2], dash: Cap) -> [Cap; 2] {
         let [start, end] = self.rims;
         if self.contour.closed { [Cap::Round; 2] } else { [start.cap(begin, Cap::Flat), end.cap(finish, dash)] }
     }
@@ -132,7 +132,9 @@ impl Contour {
             (true, true) => Rim::Seam,
             (true, false) => Rim::Gap,
         };
-        core::iter::successors(stretch(&marks, 0), |[_, to]| stretch(&marks, *to)).map(|[from, to]| {
+        let mut runs = Vec::new();
+        let mut next = stretch(&marks, 0);
+        while let Some([from, to]) = next {
             let start = from.checked_sub(1).and_then(|index| pieces.get(index)).map_or(self.start, Piece::last);
             let contour = Contour {
                 start,
@@ -141,8 +143,10 @@ impl Contour {
                 closed: false,
                 filled: self.filled,
             };
-            Run { contour, rims: [if from == 0 { edge } else { Rim::Gap }, if to == pieces.len() { edge } else { Rim::Gap }] }
-        }).collect()
+            runs.push(Run { contour, rims: [if from == 0 { edge } else { Rim::Gap }, if to == pieces.len() { edge } else { Rim::Gap }] });
+            next = stretch(&marks, to);
+        }
+        runs
     }
 
     /// [`Contour::runs`] の並びの、閉じた輪郭の始めの点をまたぐ二つを一つにつないだ並び。

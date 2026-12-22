@@ -112,7 +112,7 @@ fn sided(pen: &Pen, points: [Way; 4], ways: [Way; 4], (join, sides): (Join, bool
     let [right, left] = rails.starts();
     for (point, from, to) in [(q, first, second), (r, second, third), (s, third, fourth), (p, fourth, first)] {
         if sides {
-            rails.extend(pen, point, rails.aim);
+            rails.straight(pen, point);
         }
         rails.corner(pen, [from, to], join);
     }
@@ -168,9 +168,8 @@ impl Tracer<'_> {
         } else if span.starts && span.from.equals(zero) && span.to.equals(zero) && head.is_some_and(|edge| !edge.advances()) {
             edges.partition_point(|edge| edge.to.equals(zero)).min(most)
         } else if span.to.equals(end.to) && span.from.below(span.to) && !span.ends {
-            let closing = edges.iter().skip(last.saturating_add(1)).take_while(|edge| {
-                !edge.advances() && edge.to.equals(span.to) && (edge.curve.is_some() || span.joins)
-            });
+            let (to, joins) = (span.to, span.joins);
+            let closing = edges.iter().skip(last.saturating_add(1)).take_while(|edge| !edge.advances() && edge.to.equals(to) && (edge.curve.is_some() || joins));
             last.saturating_add(closing.count())
         } else {
             last
@@ -264,7 +263,7 @@ impl Tracer<'_> {
                     rails.curve(pen, (point, heading, curve.last || index == last), [previous, incoming])
                 } else {
                     if edge.advances() {
-                        rails.extend(pen, point, rails.aim);
+                        rails.straight(pen, point);
                     }
                     edge.tangent
                 };
@@ -272,7 +271,7 @@ impl Tracer<'_> {
             }
             let stops = span.to.below(end.to) || (self.closed && !span.joins) || span.before_tail;
             if stops && span.from.below(span.to) && self.edges.get(last).is_some_and(|edge| edge.curve.is_none() && edge.to == span.to) {
-                rails.extend(pen, rails.at, rails.aim);
+                rails.rest(pen);
             }
         }
         if span.joins && let Some(head) = self.head {

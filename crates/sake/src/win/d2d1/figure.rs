@@ -336,8 +336,8 @@ impl Outline {
     ///
     /// # 契約
     /// - 後: 塗らない輪郭は無い @test(sake::guests d2dgeom::the_default_host_matches_windows)
-    fn filled(&self) -> impl Iterator<Item = &Contour> {
-        self.contours.iter().filter(|contour| contour.filled)
+    fn filled(&self) -> Vec<&Contour> {
+        self.contours.iter().filter(|contour| contour.filled).collect()
     }
 
     /// 塗る輪郭の点の全て。
@@ -360,7 +360,7 @@ impl Outline {
     /// # 契約
     /// - 後: 塗る輪郭に曲線が一つでもあれば `true` @test(sake::guests d2dgeom::the_default_host_matches_windows)
     fn curved(&self) -> bool {
-        self.filled().any(|contour| contour.pieces.iter().any(|piece| matches!(piece, Piece::Curve(_))))
+        self.filled().iter().any(|contour| contour.pieces.iter().any(|piece| matches!(piece, Piece::Curve(_))))
     }
 }
 
@@ -540,7 +540,7 @@ type Laid = Option<Vec<Vec<Mark>>>;
 fn straight(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool) -> Result<Laid, D2d1Case> {
     let own = stages.iter().copied().reduce(product);
     let whole = own.map_or(last, |own| product(own, last));
-    let shapes: Vec<Vec<Point>> = outline.filled().map(|contour| {
+    let shapes: Vec<Vec<Point>> = outline.filled().into_iter().map(|contour| {
         core::iter::once(contour.start).chain(contour.pieces.iter().map(Piece::last)).collect()
     }).collect();
     let through = |points: &[Point], matrix: Matrix| -> Vec<Point> { points.iter().map(|point| moved(matrix, *point)).collect() };
@@ -572,7 +572,7 @@ fn straight(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool
 /// - 後: 塗る輪郭ごとの、縦、横の順に切った多角形 @test(sake::guests d2dedge::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&Outline, Grid) -> Result<Vec<Vec<[i32; 2]>>, D2d1Case>)]
 fn fenced(outline: &Outline, grid: Grid) -> Result<Vec<Vec<Mark>>, D2d1Case> {
-    outline.filled().map(|contour| {
+    outline.filled().into_iter().map(|contour| {
         Ok(guarded(&guarded(&polygon(contour), true)?, false)?.into_iter().map(|point| grid.mark(point)).collect())
     }).collect()
 }
@@ -608,7 +608,7 @@ fn bent(outline: &Outline, (stages, last): (&[Matrix], Matrix), smooth: bool, se
     let grid = if smooth && !wide { Grid::Smooth } else { cut };
     let edge = if smooth { 8 } else { 0 };
     let [right, bottom] = seen.map(|side| side.min(i32::MAX.cast_unsigned()).cast_signed().saturating_mul(16).saturating_add(edge));
-    let polygons = placed.filled().map(|contour| {
+    let polygons = placed.filled().into_iter().map(|contour| {
         let mut at = grid.mark(contour.start);
         let mut points = vec![at];
         for piece in &contour.pieces {

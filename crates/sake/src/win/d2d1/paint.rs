@@ -119,11 +119,12 @@ impl Canvas {
     /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dshape::the_default_host_matches_windows) @test(sake::guests d2dgeom::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &Figure) -> Result<Option<Placed>, D2d1Case>)]
     pub(super) fn shape(&self, figure: &Figure) -> Result<Option<Placed>, D2d1Case> {
-        if let [(Outline { kind: Kind::Rectangle(rect), .. }, stages)] = figure.parts.as_slice()
-            && stages.is_empty()
+        if let [part] = figure.parts.as_slice()
+            && let Kind::Rectangle(rect) = part.0.kind
+            && part.1.is_empty()
             && upright(self.matrix)
         {
-            return self.place(*rect);
+            return self.place(rect);
         }
         Ok(self.masked(&figure.polygons(self.matrix, self.smooth, self.pixels)?, figure.winding, self.sampling()))
     }

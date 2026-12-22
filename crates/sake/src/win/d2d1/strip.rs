@@ -165,7 +165,8 @@ pub(super) fn held(mut contours: Vec<Contour>, most: Real) -> Vec<Contour> {
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(&[[Real; 2]], Real) -> bool)]
 pub(super) fn diagonal(points: &[Point], most: Real) -> bool {
-    let mut far = points.iter().filter(|point| point.iter().any(|at| most.at_most(at.abs())));
+    let far = |point: &Point| point.iter().any(|at| most.at_most(at.abs()));
     let same = |[x, y]: &Point| (x.abs() == y.abs()).then(|| x.below(Real::ZERO) == y.below(Real::ZERO));
-    far.next().and_then(same).is_some_and(|first| far.all(|point| same(point) == Some(first)))
+    let first = points.iter().find(|point| far(point)).and_then(same);
+    first.is_some() && points.iter().all(|point| !far(point) || same(point) == first)
 }

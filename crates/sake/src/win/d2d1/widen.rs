@@ -174,13 +174,10 @@ pub(super) fn widened(outline: &Outline, matrix: Matrix, width: Real, look: Look
         if lines.is_empty() && contour.pieces.is_empty() {
             return Vec::new();
         }
-        match traced(&pen, &contour, (lines, matrix), look) {
-            Some(made) => made,
-            None => {
-                let tangent = Way { x: Double::of(matrix[0]), y: Double::of(matrix[1]) };
-                vec![spot(&pen, Way::straight(matrix, contour.start), tangent, still)]
-            }
-        }
+        traced(&pen, &contour, (lines, matrix), look).unwrap_or_else(|| {
+            let tangent = Way { x: Double::of(matrix[0]), y: Double::of(matrix[1]) };
+            vec![spot(&pen, Way::straight(matrix, contour.start), tangent, still)]
+        })
     }).collect())
 }
 
@@ -207,16 +204,15 @@ fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Lo
             skipped_first |= rails.is_none();
             continue;
         }
-        let held = match &mut rails {
-            Some((held, _, _)) => {
-                held.corner(pen, [heading, into], Look::after(join.rounded(round), skipped));
-                held
-            }
-            None => &mut rails.insert((Rails::new(pen, at, pen.aim(into)), into, round)).0,
+        let (mut held, first, turned) = if let Some((mut held, first, turned)) = rails.take() {
+            held.corner(pen, [heading, into], Look::after(join.rounded(round), skipped));
+            (held, first, turned)
+        } else {
+            (Rails::new(pen, at, pen.aim(into)), into, round)
         };
         skipped = false;
         match line {
-            Stretch::Line(to) => held.extend(pen, to, held.aim),
+            Stretch::Line(to) => held.straight(pen, to),
             Stretch::Curve(points) => {
                 let mut from = [at, pen.ahead(held.aim)];
                 for station in stations(at, points, out) {
@@ -224,6 +220,7 @@ fn traced(pen: &Pen, contour: &Contour, (lines, matrix): (Vec<Line>, Matrix), Lo
                 }
             }
         }
+        rails = Some((held, first, turned));
         (heading, at) = (out, line.end());
     }
     let (mut rails, first, round) = rails?;
