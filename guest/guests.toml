@@ -4362,6 +4362,16 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "d2ddash"
+about = "Direct2D の線の書式と旗の端の場合 (点線のずれと長さ、つぶれた長方形、引かない線と丸い角) の画素のゲスト (`guest/d2ddash.c`)。"
+golden = true
+
+[[guest]]
+name = "d2dedge"
+about = "Direct2D の塗りと線の端の場合 (混ぜ方の丸め、図形の集まり、遠くはみ出す線) の画素のゲスト (`guest/d2dedge.c`)。"
+golden = true
+
+[[guest]]
 name = "d2derriid"
 about = "D2D1CreateFactory の後の最後のエラーのゲスト (`guest/d2derriid.c`)。プロセスで最初の失敗がIIDの誤りのとき。"
 golden = true
