@@ -9759,8 +9759,8 @@ verified = ["localesex.golden: loc.aa, loc.ja-JP, loc.zu-ZA, all, stop, stop.cal
 module = "kernel32"
 name = "ExitProcess"
 contract = "全てのスレッドを終わらせ、未完了の I/O の取消を求め、終端してから回収する。プロセスの終了コードになる。他のスレッドを終わらせた後、呼んだスレッドで、読み込んだ DLL の初期化の関数を初期化の逆の順に、続けて実行ファイルの TLS の関数を、DLL_PROCESS_DETACH (0) で呼んでから終わる (DLL の三つ目の引数は NULL でない)。最初のスレッドが入口から戻ったときも同じ。"
-unsupported = ["Kernel32Case::ExitWithMapping"]
-verified = ["headless.golden: (終了コード 42)", "tls.golden: process.detach.reason, process.detach.counter, process.detach.base", "dll.golden: detach.tls, detach.dllmod, detach.dllmod.reserved, detach.dllbase, detach.dllbase.reserved"]
+unsupported = []
+verified = ["headless.golden: (終了コード 42)", "sharemap.golden: exit.code, kept.after, view.after, orphan.open:", "tls.golden: process.detach.reason, process.detach.counter, process.detach.base", "dll.golden: detach.tls, detach.dllmod, detach.dllmod.reserved, detach.dllbase, detach.dllbase.reserved"]
 
 [[api]]
 module = "kernel32"
@@ -10623,6 +10623,13 @@ verified = ["heap.golden: small, small.align, small.error, zeroed.align, zeroed.
 
 [[api]]
 module = "kernel32"
+name = "HeapCompact"
+contract = "空いた範囲と、初めの区画の確定していない残りの、一番長いもののバイト数 (0 でない)。ブロックは動かさず中身も変えない。測った旗 (1・2・4・8・0x10・0x40000・0x80000000) は答えを変えない。最後のエラーは変えない。"
+unsupported = ["Kernel32Case::NotProcessOrCreatedHeap", "Kernel32Case::OtherHeapFlags", "Kernel32Case::HeapWithoutFreeSpace"]
+verified = ["heapcompact.golden: process, fresh, forty, half, flags.1, flags.80000000, kept, empty, fixed.length"]
+
+[[api]]
+module = "kernel32"
 name = "HeapCreate"
 contract = "64 KiB の境の区画を取り、その先頭をハンドルにして返す (呼ぶたびに別のヒープ、プロセスのヒープとも違う。最後のエラーは変えない)。最大の大きさが 0 なら伸びるヒープ。他は初めの大きさと最大の大きい方だけを使い、最大の大きさが初めの大きさより小さくても作れる。"
 unsupported = ["Kernel32Case::OtherHeapOption", "Kernel32Case::SizeOver32Bits", "Kernel32Case::FixedHeapUnderOnePage", "Kernel32Case::SlotsExhausted"]
@@ -10971,9 +10978,9 @@ verified = ["childproc.golden: proc.0x00000001"]
 [[api]]
 module = "kernel32"
 name = "OpenFileMappingA"
-contract = "名前の写像の新しいハンドルを返し、最後のエラーは変えない。FILE_MAP_ALL_ACCESS のハンドルはどの見え方も、FILE_MAP_READ と FILE_MAP_COPY のハンドルは読む見え方と書くまで共有の見え方だけを許す。名前が NULL なら ERROR_INVALID_PARAMETER、無い名前 (最後のハンドルが閉じた名前も) は ERROR_FILE_NOT_FOUND、イベント・mutex・セマフォの名前は ERROR_INVALID_HANDLE で NULL。"
+contract = "名前の写像の新しいハンドルを返し、最後のエラーは変えない。FILE_MAP_ALL_ACCESS のハンドルはどの見え方も、FILE_MAP_READ と FILE_MAP_COPY のハンドルは読む見え方と書くまで共有の見え方だけ、FILE_MAP_WRITE のハンドルは読み書きの見え方だけ、FILE_MAP_READ | FILE_MAP_WRITE のハンドルはその三つを許す。他のプロセスの作った写像も開け、写像はどのプロセスのハンドルも見え方も無くなるまで生きる。名前が NULL なら ERROR_INVALID_PARAMETER、無い名前 (最後のハンドルが閉じた名前も) は ERROR_FILE_NOT_FOUND、イベント・mutex・セマフォの名前は ERROR_INVALID_HANDLE で NULL。"
 unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritedMapping", "Kernel32Case::EmptyMappingName"]
-verified = ["filemap.golden: named.open.ok, named.gone.ok, named.open_event.ok, named.open_null.ok", "filemap2.golden: open.read.ok, open.copy.ok, views_only.open.ok, unmapped.open.ok"]
+verified = ["sharemap.golden: open.write:, open.read_write:, kept.open:, kept.gone:, view.child_alive:, view.open:, parent.held_by_child:, parent.open:", "filemap.golden: named.open.ok, named.gone.ok, named.open_event.ok, named.open_null.ok", "filemap2.golden: open.read.ok, open.copy.ok, views_only.open.ok, unmapped.open.ok"]
 
 [[api]]
 module = "kernel32"
@@ -11349,9 +11356,9 @@ verified = ["versionmask.golden: v5.1, v6.0, v6.1, v6.2, v6.2sp1, v6.3, v10.0, q
 [[api]]
 module = "kernel32"
 name = "VirtualAlloc"
-contract = "MEM_RESERVE・MEM_COMMIT・その両方と、それに MEM_TOP_DOWN を足したもの (アドレスが NULL なら最も高い空き、そうでなければ足さないときと同じ)。予約は 64 KiB に揃えた先頭から、ページに揃えた終わりまで。アドレスが NULL の MEM_COMMIT は予約して確定する。確定したページは 0 で埋まり、既に確定したページは内容を保って権限だけ変わる。予約の無い範囲・領域をまたぐ確定・使用中の範囲の予約は ERROR_INVALID_ADDRESS、大きさ 0・不正な種類・不正な保護は ERROR_INVALID_PARAMETER、資源の不足は ERROR_NOT_ENOUGH_MEMORY。PAGE_GUARD は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE と組めて (予約にも付く)、PAGE_NOACCESS・PAGE_GUARD だけ・PAGE_NOCACHE との組は ERROR_INVALID_PARAMETER。見張りのページは下の権限が許す触れ方で一度だけ STATUS_GUARD_PAGE_VIOLATION (引数は触れ方とアドレス) を起こし、そのページの見張りが外れる。下の権限が許さない触れ方は見張りを残して STATUS_ACCESS_VIOLATION。SEC_RESERVE の写像の見え方の中の MEM_COMMIT は写像のページを確定し、その見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY、PAGE_READWRITE は ERROR_INVALID_PARAMETER)、同じ写像の他の見え方はそれぞれの見え方の権限で見せる。既に確定したページは求めた権限になる。見え方の外にかかる範囲と見え方の中の MEM_RESERVE は ERROR_INVALID_ADDRESS。"
-unsupported = ["Kernel32Case::OtherAllocationType", "Kernel32Case::PageCache", "Kernel32Case::PageWriteCopy", "Kernel32Case::PageExecute", "Kernel32Case::AddressOutsideUserRange", "Kernel32Case::AddressInForeignAllocation", "Kernel32Case::UnmeasuredViewCommit", "Kernel32Case::ViewsInOtherProcesses"]
-verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern", "guard.golden: alloc.rw_guard:, alloc.ro_guard:, alloc.rx_guard:, alloc.rwx_guard:, alloc.noaccess_guard:, alloc.guard_only:, alloc.guard_nocache:, alloc.reserve_guard:", "filemap.golden: reserve.commit:", "filemap2.golden: reserve.commit_readonly:, reserve.reserve_only:, reserve.commit_copy_view:, reserve.commit_writecopy:, reserve.commit_all:, reserve.commit_past:", "valloctop.golden: bottom, top, second, top.above_bottom, second.below_top, second.above_bottom, commit_only, reserve, reserve.commit, again, top.again_same, at, top_down_only"]
+contract = "MEM_RESERVE・MEM_COMMIT・その両方と、それに MEM_TOP_DOWN を足したもの (アドレスが NULL なら最も高い空き、そうでなければ足さないときと同じ)。予約は 64 KiB に揃えた先頭から、ページに揃えた終わりまで。アドレスが NULL の MEM_COMMIT は予約して確定する。確定したページは 0 で埋まり、既に確定したページは内容を保って権限だけ変わる。予約の無い範囲・領域をまたぐ確定・使用中の範囲の予約は ERROR_INVALID_ADDRESS、大きさ 0・不正な種類・不正な保護は ERROR_INVALID_PARAMETER、資源の不足は ERROR_NOT_ENOUGH_MEMORY。PAGE_GUARD は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE と組めて (予約にも付く)、PAGE_NOACCESS・PAGE_GUARD だけ・PAGE_NOCACHE との組は ERROR_INVALID_PARAMETER。見張りのページは下の権限が許す触れ方で一度だけ STATUS_GUARD_PAGE_VIOLATION (引数は触れ方とアドレス) を起こし、そのページの見張りが外れる。下の権限が許さない触れ方は見張りを残して STATUS_ACCESS_VIOLATION。SEC_RESERVE の写像の見え方の中の MEM_COMMIT は写像のページを確定し、その見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY、PAGE_READWRITE は ERROR_INVALID_PARAMETER)、同じ写像の他の見え方 (他のプロセスのものも) はそれぞれの見え方の権限で見せる。既に確定したページは求めた権限になる。見え方の外にかかる範囲と見え方の中の MEM_RESERVE は ERROR_INVALID_ADDRESS。"
+unsupported = ["Kernel32Case::OtherAllocationType", "Kernel32Case::PageCache", "Kernel32Case::PageWriteCopy", "Kernel32Case::PageExecute", "Kernel32Case::AddressOutsideUserRange", "Kernel32Case::AddressInForeignAllocation", "Kernel32Case::UnmeasuredViewCommit"]
+verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern", "guard.golden: alloc.rw_guard:, alloc.ro_guard:, alloc.rx_guard:, alloc.rwx_guard:, alloc.noaccess_guard:, alloc.guard_only:, alloc.guard_nocache:, alloc.reserve_guard:", "filemap.golden: reserve.commit:", "sharemap.golden: commit, reserve.by_child:, child.reserve.by_parent:", "filemap2.golden: reserve.commit_readonly:, reserve.reserve_only:, reserve.commit_copy_view:, reserve.commit_writecopy:, reserve.commit_all:, reserve.commit_past:", "valloctop.golden: bottom, top, second, top.above_bottom, second.below_top, second.above_bottom, commit_only, reserve, reserve.commit, again, top.again_same, at, top_down_only"]
 
 [[api]]
 module = "kernel32"
@@ -12003,6 +12010,34 @@ verified = ["bstr.golden: re.null.text, re.longer, re.grow.null, re.shrink.null,
 
 [[api]]
 module = "quartz"
+name = "IBasicAudio::get_Balance"
+contract = "何も書かずに、音楽を読み込む前は E_NOTIMPL、後は VFW_E_MONO_AUDIO_HW。最後のエラーは変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph"]
+verified = ["graphmidi.golden: balance"]
+
+[[api]]
+module = "quartz"
+name = "IBasicAudio::get_Volume"
+contract = "音楽を読み込む前は何も書かずに E_NOTIMPL。出力先が NULL なら E_POINTER。他は覚えた音量 (初めは 0) を書いて E_FAIL。最後のエラーは変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph"]
+verified = ["graphmidi.golden: volume, volume.null"]
+
+[[api]]
+module = "quartz"
+name = "IBasicAudio::put_Balance"
+contract = "音楽を読み込む前は E_NOTIMPL、後は VFW_E_MONO_AUDIO_HW。最後のエラーは変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph"]
+verified = ["graphmidi.golden: balance.put, balance.right"]
+
+[[api]]
+module = "quartz"
+name = "IBasicAudio::put_Volume"
+contract = "音楽を読み込む前は E_NOTIMPL、-10000 から 0 の外は E_INVALIDARG。他は値を覚えて E_FAIL (Windows の MIDI の出力は音量を受け付けない)。最後のエラーは変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph"]
+verified = ["graphmidi.golden: volume.put"]
+
+[[api]]
+module = "quartz"
 name = "IFilterGraph::AddRef"
 contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests comgraph::the_default_host_matches_windows)"
 unsupported = [
@@ -12013,22 +12048,64 @@ verified = ["comgraph.golden: addref, addref.object"]
 [[api]]
 module = "quartz"
 name = "IFilterGraph::QueryInterface"
-contract = "IGraphBuilder と IFilterGraph は一つのポインタ、IMediaControl と IUnknown はそれぞれ別のポインタを書いて参照を増やし S_OK。参照の数は一つ。IDirectSound は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests comgraph::the_default_host_matches_windows)"
+contract = "IGraphBuilder と IFilterGraph は一つのポインタ、IMediaEvent と IMediaEventEx も一つのポインタ、IMediaControl・IBasicAudio・IUnknown はそれぞれ別のポインタを書いて参照を増やし S_OK。参照の数は一つ。IDirectSound と IDispatch は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests comgraph::the_default_host_matches_windows)"
 unsupported = [
     "QuartzCase::NotGraph",
     "QuartzCase::NullInterfaceOut",
     "QuartzCase::UnmeasuredInterface",
 ]
-verified = ["comgraph.golden: query, cross.graph, cross.control, cross.unknown, cross.other"]
+verified = ["comgraph.golden: query, cross.graph, cross.control, cross.unknown, cross.other", "graphmidi.golden: event, eventex, event.same, audio, audio.same, audio.is_event, dispatch"]
 
 [[api]]
 module = "quartz"
 name = "IFilterGraph::Release"
-contract = "参照を一つ減らし、減らした後の数を返す。0 なら全てのポインタを空け、最後のエラーを 0 にする。 @test(sake::guests comgraph::the_default_host_matches_windows)"
+contract = "参照を一つ減らし、減らした後の数を返す。0 なら鳴っている音楽を止めて全てのポインタを空け、最後のエラーを 0 にする。 @test(sake::guests comgraph::the_default_host_matches_windows) @test(sake::quartz quartz::a_song_goes_to_the_host)"
 unsupported = [
     "QuartzCase::NotGraph",
 ]
-verified = ["comgraph.golden: release, last, last.error, release.got, release.object, cross.last"]
+verified = ["comgraph.golden: release, last, last.error, release.got, release.object, cross.last", "graphmidi.golden: close, event.released, audio.released"]
+
+[[api]]
+module = "quartz"
+name = "IGraphBuilder::RenderFile"
+contract = "標準 MIDI ファイル (RMID も) のファイル全体を読み、初めで止まった音楽にして S_OK (最後のエラー 0)。NULL の名前は E_POINTER (最後のエラーは変えない)、無いファイルは VFW_E_NOT_FOUND と ERROR_FILE_NOT_FOUND、空のファイルは 0x80040265、壊れた MIDI は 0x80040266 (どちらも最後のエラー 0)。音楽の長さは、見出しの数のトラックを同じ頭から並べた、終わりの印を除く最後の出来事の時刻。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph", "QuartzCase::PlayList", "QuartzCase::SecondRender", "QuartzCase::UnopenableFile", "QuartzCase::NotMidi", "QuartzCase::MidiDivision", "QuartzCase::MidiTooLong"]
+verified = ["graphmidi.golden: null, missing, empty, no_end, short_count, bad_tempo, no_status, cut, header, render, rmid, silent"]
+
+[[api]]
+module = "quartz"
+name = "IMediaControl::GetState"
+contract = "状態 (止まっている 0、一時停止 1、再生中 2、終わりに着いても 2) を書いて S_OK。状態の切り替えはいつも済んでいる。出力先が NULL なら E_POINTER。最後のエラーは変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph"]
+verified = ["graphmidi.golden: state, state.null, rendered, running, finished, stopped, paused"]
+
+[[api]]
+module = "quartz"
+name = "IMediaControl::Pause"
+contract = "今の所で一時停止する。止まっていたなら S_FALSE と最後のエラー 0、他は S_OK (最後のエラーは変えない)。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph", "QuartzCase::EmptyGraph"]
+verified = ["graphmidi.golden: pause, pause.again"]
+
+[[api]]
+module = "quartz"
+name = "IMediaControl::Run"
+contract = "今の所から鳴らし、ファイルと始める所をホストへ渡す。止まっていたなら S_FALSE と最後のエラー 0、一時停止中か再生中なら S_OK (最後のエラーは変えない)。途中で止めた後は初めから、終わりに着いた後は終わりから。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph", "QuartzCase::EmptyGraph"]
+verified = ["graphmidi.golden: run, run.again, rerun, resume, restart"]
+
+[[api]]
+module = "quartz"
+name = "IMediaControl::Stop"
+contract = "止めて S_OK。再生中か一時停止中だったなら最後のエラーは 0、止まっていたか音楽が無ければ変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph"]
+verified = ["graphmidi.golden: stop, stop.again, rendered.stop"]
+
+[[api]]
+module = "quartz"
+name = "IMediaEvent::WaitForCompletion"
+contract = "再生中でないか終わりの知らせを受け取り済みなら VFW_E_WRONG_STATE と番号 0。終わりまで待って S_OK と EC_COMPLETE (一度の再生に一度)、先に期限が来れば E_ABORT と番号 0。待つ間に投函されたメッセージは配らず、列に残っていれば登録したメッセージ AMUnblock を一つ投函して最後のエラーを 0 にする。他は最後のエラーを変えない。 @test(sake::guests graphmidi::the_default_host_matches_windows)"
+unsupported = ["QuartzCase::NotGraph", "QuartzCase::ChangedWhileWaiting", "QuartzCase::SentWhileWaiting"]
+verified = ["graphmidi.golden: wait, running.poll, running.timeout, finish, finished.wait, rerun.finish, resume.finish, whole, nothing, poll, waiting, again, drained"]
 
 [[api]]
 module = "sake"

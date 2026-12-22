@@ -936,6 +936,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "heapcompact"
+about = "HeapCompact (空いた範囲の長さ・旗・ブロックの中身・最後のエラー) を確かめるゲスト (`guest/heapcompact.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "heapcreate"
 about = "作ったヒープ (HeapCreate・HeapDestroy) を確かめるゲスト (`guest/heapcreate.c`)。"
 golden = true
@@ -3798,6 +3804,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "graphmidi"
+about = "DirectShow のフィルタグラフで MIDI のファイルを鳴らすゲスト (`guest/graphmidi.c`)。照会・RenderFile・再生・一時停止・停止・終わりの待ち・音量と、待つ間のメッセージ。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinputwheel"
 about = "DINPUT.dll のマウスに軸を一つだけ読む自作の形式を据え、持ち主のあるウィンドウの前面で回転・動きを読むゲスト (`guest/dinputwheel.c`、体験版 9ecf)。"
 golden = true
@@ -4187,6 +4199,12 @@ safeseh = false
 [[guest]]
 name = "oncefatal"
 about = "InitOnceExecuteOnce が初期化を終えられずにプロセスが終わることのゲスト (`guest/oncefatal.c`)。子のプロセスで、呼ばれるハンドラと終了コードを確かめる。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "sharemap"
+about = "名前の付いた写像を二つのプロセスで使うゲスト (`guest/sharemap.c`): 読み書き・書くまで共有・SEC_RESERVE の確定が互いに見えることと、持ったまま終わったプロセスの後の写像。"
 golden = true
 safeseh = false
 

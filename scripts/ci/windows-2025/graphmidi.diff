@@ -1,0 +1,20 @@
+--- guest/graphmidi.golden
++++ windows-2025/graphmidi
+@@ -42 +42 @@
+-no_end=0x80040266 error=0x00000000
++no_end=0x80040218 error=0x00000000
+@@ -45 +45 @@
+-short_count=0x80040266 error=0x00000000
++short_count=0x80040218 error=0x00000000
+@@ -48 +48 @@
+-bad_tempo=0x80040266 error=0x00000000
++bad_tempo=0x80040218 error=0x00000000
+@@ -51 +51 @@
+-no_status=0x80040266 error=0x00000000
++no_status=0x80040218 error=0x00000000
+@@ -54 +54 @@
+-cut=0x80040266 error=0x00000000
++cut=0x80040218 error=0x00000000
+@@ -57 +57 @@
+-header=0x80040266 error=0x00000000
++header=0x80040218 error=0x00000000
