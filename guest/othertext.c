@@ -5,7 +5,10 @@
  * 窓のスレッドはウィンドウを作って GetMessageA で待つ。呼ぶ側は wintext.c と同じ問い (入れ物の大きさ 16・3・1・0・-1、空の題名、
  * 自分で答える手続き、何も書かずに 0 を返す手続き、壊したウィンドウ) を別のスレッドからする。答え、入れ物の中身 (0xEE で埋めておく)、
  * 最後のエラー、手続きに来た WM_GETTEXT・WM_GETTEXTLENGTH の wparam と InSendMessage と、手続きが動いたのが窓のスレッドか、
- * WM_GETTEXT が来たときの入れ物の先頭を書く。
+ * WM_GETTEXT の lparam が呼ぶ側の入れ物そのものかを書く。
+ *
+ * - 呼ぶ側の入れ物より大きい数を大きさに渡したとき (own.size.*)。
+ * - 手続きが 6 文字と 0 を書いて別の長さを答えるとき (liar.*): どこまで呼ぶ側の入れ物へ写るか。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
@@ -22,6 +25,9 @@ IMPORT BOOL WINAPI InSendMessage(void);
 #define WM_GETTEXTLENGTH 0x000Eu
 
 static HWND own;
+static HWND liar;
+static LRESULT claim;
+static char *asked;
 static HWND empty;
 static HWND gone;
 static HANDLE ready;
@@ -60,9 +66,18 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         note_hex((DWORD)InSendMessage());
         note(" owner=");
         note_hex(GetCurrentThreadId() == owner_id);
-        if (msg == WM_GETTEXT && lparam != 0) {
-            note(" first=");
-            note_hex(*(unsigned char *)lparam);
+        if (msg == WM_GETTEXT) {
+            note(" same=");
+            note_hex((char *)lparam == asked);
+        }
+        if (hwnd == liar && msg == WM_GETTEXT) {
+            char *out_text = (char *)lparam;
+            int i;
+            for (i = 0; i < 6; i++) {
+                out_text[i] = (char)('P' + i);
+            }
+            out_text[6] = 0;
+            return claim;
         }
         if (hwnd == silent && msg == WM_GETTEXT) {
             return 0;
@@ -89,6 +104,7 @@ static void text(const char *name, HWND hwnd, int size) {
     seen_len = 0;
     seen[0] = 0;
     SetLastError(MARK);
+    asked = buffer;
     answer = GetWindowTextA(hwnd, buffer, size);
     put(name);
     put("=");
@@ -139,6 +155,7 @@ static DWORD WINAPI owner(LPVOID parameter) {
     empty = CreateWindowExA(0, "othertext", "", WS_POPUP, 0, 0, 10, 10, NULL, NULL, wc.instance, NULL);
     custom = CreateWindowExA(0, "othertext", "c", WS_POPUP, 0, 0, 10, 10, NULL, NULL, wc.instance, NULL);
     silent = CreateWindowExA(0, "othertext", "s", WS_POPUP, 0, 0, 10, 10, NULL, NULL, wc.instance, NULL);
+    liar = CreateWindowExA(0, "othertext", "l", WS_POPUP, 0, 0, 10, 10, NULL, NULL, wc.instance, NULL);
     gone = CreateWindowExA(0, "othertext", "g", WS_POPUP, 0, 0, 10, 10, NULL, NULL, wc.instance, NULL);
     DestroyWindow(gone);
     SetEvent(ready);
@@ -170,6 +187,25 @@ void entry(void) {
     text("silent.zero", silent, 0);
     text("gone", gone, 16);
     text_length("length.gone", gone);
+    text("own.size.0x20000", own, 0x20000);
+    text("own.size.0x100000", own, 0x100000);
+    text("own.size.0x10000000", own, 0x10000000);
+    text("own.size.0x7fffffff", own, 0x7FFFFFFF);
+    text("own.size.0x80000000", own, (int)0x80000000u);
+    text("own.size.-2", own, -2);
+    text("own.size.-0x10000000", own, -0x10000000);
+    claim = 0;
+    text("liar.0", liar, 16);
+    claim = 1;
+    text("liar.1", liar, 16);
+    claim = 3;
+    text("liar.3", liar, 16);
+    claim = 7;
+    text("liar.7", liar, 16);
+    claim = 100;
+    text("liar.100", liar, 16);
+    claim = -1;
+    text("liar.-1", liar, 16);
     SetWindowTextA(own, "Changed title");
     text("changed", own, 16);
     text("changed.cut", own, 8);
