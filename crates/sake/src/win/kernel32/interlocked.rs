@@ -41,7 +41,7 @@ impl Change {
     /// 前の値 `old` の次の値。
     ///
     /// # 契約
-    /// - 後: `Add` は 32 ビットで回る和、`Set` はその値、`Compare` は前の値が `comparand` と同じなら `value`、違えば前の値のまま @kani(interlocked_values)
+    /// - 後: `Add` は 32 ビットで回る和、`Set` はその値、`Compare` は前の値が `comparand` と同じなら `value`、違えば前の値のまま @kani(interlocked_values) @kani(interlocked_compared)
     ///
     /// 篩型で絞らない: 値はどの値でも (32 ビットで回るか写すだけ)
     #[flux_rs::sig(fn(Change, u32) -> u32)]

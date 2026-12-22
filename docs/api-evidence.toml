@@ -1537,7 +1537,13 @@ kani = "slist_empty_header"
 domain = "InitializeSListHead が書く空の頭。書き込みは guest/sysmisc.c の縦断試験"
 
 [[check]]
-apis = ["kernel32!InterlockedIncrement", "kernel32!InterlockedDecrement", "kernel32!InterlockedExchange", "kernel32!InterlockedExchangeAdd", "kernel32!InterlockedCompareExchange"]
+apis = ["kernel32!InterlockedCompareExchange"]
+clauses = []
+kani = "interlocked_compared"
+domain = "任意の三つの 32 ビットの語"
+
+[[check]]
+apis = ["kernel32!InterlockedIncrement", "kernel32!InterlockedDecrement", "kernel32!InterlockedExchange", "kernel32!InterlockedExchangeAdd"]
 clauses = []
 kani = "interlocked_values"
 domain = "書く値。ゲストのメモリの読み書きと例外は guest/intercmp.c・guest/krkrboot.c の縦断試験"
