@@ -64,6 +64,7 @@ impl Predefined {
     /// 赤・緑・青の段の数。灰色のパレットは `None`。
     ///
     /// # 契約
+    /// - 拒む: 灰色と白黒のパレットは `None`
     /// - 後: ハーフトーンなら段の数 @test(predefined_palettes_are_the_measured_ones)
     ///
     /// 篩型で絞らない: 列挙の値だけ
@@ -170,9 +171,24 @@ impl Palette {
         &self.colors
     }
 
+    /// 色の数 (256 まで)。
+    ///
+    /// # 契約
+    /// - 後: [`Palette::colors`] の長さ @test(predefined_palettes_are_the_measured_ones)
+    ///
+    /// 篩型で絞らない: 256 までの範囲は作るときに確かめる
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub const fn count(&self) -> u32 {
+        // 作るときに 256 色までと確かめてあるので、下の 16 ビットが全て。
+        let [low, high, ..] = self.colors.len().to_le_bytes();
+        u32::from_le_bytes([low, high, 0, 0])
+    }
+
     /// 決まったパレットなら、その種類。
     ///
     /// # 契約
+    /// - 拒む: 色を渡したパレットは `None`
     /// - 後: [`Palette::predefined`] に渡した種類 @test(predefined_palettes_are_the_measured_ones)
     #[must_use]
     #[flux_rs::spec(fn(&Self) -> Option<Predefined>)]
@@ -288,17 +304,4 @@ impl Nearest {
 }
 
 #[cfg(kani)]
-mod proofs {
-    //! 色の距離の Kani の証明。
-
-    use super::square;
-
-    /// 差の二乗は、順を入れ替えても同じで、65025 を超えない。
-    #[kani::proof]
-    #[kani::unwind(1)]
-    fn distances_are_squares() {
-        let (a, b): (u8, u8) = kani::any();
-        let apart = i32::from(a) - i32::from(b);
-        assert!(square(a, b) == u32::try_from(apart * apart).unwrap_or(u32::MAX) && square(a, b) == square(b, a) && square(a, b) <= 65_025);
-    }
-}
+mod proofs;

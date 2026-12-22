@@ -172,7 +172,8 @@ fn fresh(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, out
 /// `this` が工場であること。
 ///
 /// # 契約
-/// - 拒む: 工場でなければ `NotWicObject` で止まる @test(sake::guests wicfactory::the_default_host_matches_windows)
+/// - 拒む: 工場でなければ `NotWicObject` で止まる
+/// - 後: `this` は工場 @test(sake::guests wicfactory::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<(), Halt>)]
@@ -275,7 +276,8 @@ fn create_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, width, height, for
 /// 空でない大きさ。
 ///
 /// # 契約
-/// - 拒む: 幅か高さが 0 なら `InvalidArgument` @test(sake::guests wicbitmap::the_default_host_matches_windows)
+/// - 拒む: 幅か高さが 0 なら `InvalidArgument`
+/// - 後: 渡した幅と高さ @test(sake::guests wicbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 #[flux_rs::spec(fn(u32, u32) -> Result<Size, Refusal>)]
@@ -345,7 +347,7 @@ fn from_source(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, opti
     }
     let facts = source::outside(ctx, API, under)?;
     if option == 2 {
-        let copy = bitmap::copied(ctx, API, under, facts.size.whole())?;
+        let copy = bitmap::copied(ctx, API, under, facts.size.full())?;
         return hand_out(ctx, Object::Bitmap(copy), out);
     }
     if option == 0 && matches!(object(ctx, API, under)?, Object::Bitmap(_)) {

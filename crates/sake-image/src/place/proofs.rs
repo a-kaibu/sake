@@ -1,6 +1,6 @@
 //! 矩形と向きの計算の Kani の証明。
 
-use super::{Rect, Size, Turn, joined};
+use super::{Rect, Size, Turn, index, joined};
 
 /// どの値でもよい大きさ。
 fn any_size() -> Size {
@@ -64,5 +64,13 @@ fn shifted_bytes_join_their_neighbors() {
     let (shift, at): (u32, u32) = kani::any();
     kani::assume(shift <= 8 && at < 8);
     let wide = u32::from(high) << 8 | u32::from(low);
-    assert!((joined(high, low, shift) >> (7 - at)) & 1 == u8::try_from(wide >> (15 - at - shift) & 1).unwrap_or(2));
+    assert!((joined(high, low, shift) >> (7 - at)) & 1 == u8::from(wide >> (15 - at - shift) & 1 == 1));
+}
+
+/// 番目にした数は同じ数。
+#[kani::proof]
+#[kani::unwind(1)]
+fn counts_become_indices() {
+    let count: u32 = kani::any();
+    assert!(u32::try_from(index(count)) == Ok(count));
 }

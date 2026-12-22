@@ -33,10 +33,8 @@ enum Read {
     Table(Depth, Vec<Pixel>),
     /// 16 ビットの灰色。
     Gray16(Box<Curve>),
-    /// 5 ビットずつ。
-    Bgr555,
-    /// 5・6・5 ビット。
-    Bgr565,
+    /// 青と赤が 5 ビットずつの 16 ビット。
+    Packed(Green),
     /// 3 バイト。真なら赤から並ぶ。
     Three { red_first: bool },
     /// 4 バイト。
@@ -58,6 +56,45 @@ enum AlphaIn {
     Multiplied,
 }
 
+/// 16 ビットに詰めた三色の、緑の幅。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Green {
+    /// 5 ビット (上の 1 ビットは余り)。
+    Five,
+    /// 6 ビット。
+    Six,
+}
+
+impl Green {
+    /// 緑のビット数。
+    ///
+    /// # 契約
+    /// - 後: 5 か 6 @test(conversions_match_the_measured_rules)
+    ///
+    /// 篩型で絞らない: 列挙の値だけ
+    #[flux_rs::spec(fn(Self) -> u32)]
+    const fn bits(self) -> u32 {
+        match self {
+            Green::Five => 5,
+            Green::Six => 6,
+        }
+    }
+
+    /// 赤の一番下のビットの位置 (青の 5 ビットと緑の上)。
+    ///
+    /// # 契約
+    /// - 後: 10 か 11 @test(conversions_match_the_measured_rules)
+    ///
+    /// 篩型で絞らない: 列挙の値だけ
+    #[flux_rs::spec(fn(Self) -> u32)]
+    const fn red_at(self) -> u32 {
+        match self {
+            Green::Five => 10,
+            Green::Six => 11,
+        }
+    }
+}
+
 /// 先の形式の書き方。
 #[derive(Clone, Debug)]
 enum Write {
@@ -65,10 +102,8 @@ enum Write {
     Small(Depth, Value),
     /// 16 ビットの灰色。
     Gray16,
-    /// 5 ビットずつ。
-    Bgr555,
-    /// 5・6・5 ビット。
-    Bgr565,
+    /// 青と赤が 5 ビットずつの 16 ビット。
+    Packed(Green),
     /// 3 バイト。
     Three { red_first: bool },
     /// 4 バイト。
@@ -152,7 +187,8 @@ pub struct Conversion {
 #[flux_rs::spec(fn(u8, u8) -> u8)]
 fn divided(value: u8, alpha: u8) -> u8 {
     let reciprocal = 0x00ff_0000_u32.checked_div(u32::from(alpha)).unwrap_or(0);
-    u8::try_from(u32::from(value).wrapping_mul(reciprocal) >> 16).unwrap_or(u8::MAX)
+    let [byte, ..] = (u32::from(value).wrapping_mul(reciprocal) >> 16).min(0xff).to_le_bytes();
+    byte
 }
 
 /// 透明度を掛けた値。
@@ -271,8 +307,8 @@ impl Read {
             }
             Format::Index(depth) => Read::Table(depth, palette.ok_or(Refused::SourcePalette)?.pixels()),
             Format::Gray16 => Read::Gray16(Box::new(Curve::new())),
-            Format::Bgr555 => Read::Bgr555,
-            Format::Bgr565 => Read::Bgr565,
+            Format::Bgr555 => Read::Packed(Green::Five),
+            Format::Bgr565 => Read::Packed(Green::Six),
             Format::Bgr24 => Read::Three { red_first: false },
             Format::Rgb24 => Read::Three { red_first: true },
             Format::Bgr32 => Read::Four { red_first: false, alpha: AlphaIn::Opaque },
@@ -313,16 +349,10 @@ impl Read {
                     *pixel = [gray, gray, gray, u8::MAX];
                 }
             }
-            Read::Bgr555 => {
+            Read::Packed(green) => {
                 for (pixel, &word) in pixels.iter_mut().zip(source.as_chunks::<2>().0) {
                     let word = u16::from_le_bytes(word);
-                    *pixel = [widened(word, 0, 5), widened(word, 5, 5), widened(word, 10, 5), u8::MAX];
-                }
-            }
-            Read::Bgr565 => {
-                for (pixel, &word) in pixels.iter_mut().zip(source.as_chunks::<2>().0) {
-                    let word = u16::from_le_bytes(word);
-                    *pixel = [widened(word, 0, 5), widened(word, 5, 6), widened(word, 11, 5), u8::MAX];
+                    *pixel = [widened(word, 0, 5), widened(word, 5, green.bits()), widened(word, green.red_at(), 5), u8::MAX];
                 }
             }
             Read::Three { red_first } => {
@@ -375,8 +405,8 @@ impl Write {
             Format::Alpha8 => Write::Small(Depth::Eight, Value::Alpha),
             Format::Index(depth) => Write::Small(depth, Value::Nearest(Nearest::new(palette.ok_or(Refused::TargetPalette)?, depth))),
             Format::Gray16 => Write::Gray16,
-            Format::Bgr555 => Write::Bgr555,
-            Format::Bgr565 => Write::Bgr565,
+            Format::Bgr555 => Write::Packed(Green::Five),
+            Format::Bgr565 => Write::Packed(Green::Six),
             Format::Bgr24 => Write::Three { red_first: false },
             Format::Rgb24 => Write::Three { red_first: true },
             // 32bppBGR は 4 バイト目に透明度を残し、32bppRGB は 255 を書く。
@@ -423,14 +453,10 @@ impl Write {
                     *out = gray_word(word(red), word(green), word(blue)).to_le_bytes();
                 }
             }
-            Write::Bgr555 => {
+            Write::Packed(wide) => {
+                let (red_at, drop) = (wide.red_at(), 8_u32.wrapping_sub(wide.bits()));
                 for (out, &[blue, green, red, _]) in target.as_chunks_mut::<2>().0.iter_mut().zip(pixels) {
-                    *out = (u16::from(red >> 3) << 10 | u16::from(green >> 3) << 5 | u16::from(blue >> 3)).to_le_bytes();
-                }
-            }
-            Write::Bgr565 => {
-                for (out, &[blue, green, red, _]) in target.as_chunks_mut::<2>().0.iter_mut().zip(pixels) {
-                    *out = (u16::from(red >> 3) << 11 | u16::from(green >> 2) << 5 | u16::from(blue >> 3)).to_le_bytes();
+                    *out = (u16::from(red >> 3).wrapping_shl(red_at) | u16::from(green.wrapping_shr(drop)) << 5 | u16::from(blue >> 3)).to_le_bytes();
                 }
             }
             Write::Three { red_first } => {
@@ -466,6 +492,7 @@ impl Wide {
     /// 16 ビットの形式なら、その種類。
     ///
     /// # 契約
+    /// - 拒む: ほかの形式は `None`
     /// - 後: 16 ビットの灰色・三色・透明度つきだけ `Some` @test(conversions_match_the_measured_rules)
     ///
     /// 篩型で絞らない: 列挙の値だけ
@@ -509,6 +536,21 @@ impl Wide {
             Wide::Alpha => 4,
         }
     }
+
+    /// 一つの画素のバイト数。
+    ///
+    /// # 契約
+    /// - 後: 2・6・8 @test(conversions_match_the_measured_rules)
+    ///
+    /// 篩型で絞らない: 列挙の値だけ
+    #[flux_rs::spec(fn(Self) -> usize{v: v > 0})]
+    const fn bytes(self) -> usize {
+        match self {
+            Wide::Gray => 2,
+            Wide::Color => 6,
+            Wide::Alpha => 8,
+        }
+    }
 }
 
 /// 16 ビットの形式の一行の変換。
@@ -520,8 +562,8 @@ impl Wide {
 /// 篩型で絞らない: 全ての画素を受ける
 #[flux_rs::spec(fn(Wide, Wide, &[u8], &mut [u8]))]
 fn wide_row(from: Wide, to: Wide, source: &[u8], target: &mut [u8]) {
-    let (source, target) = (source.as_chunks::<2>().0, target.as_chunks_mut::<2>().0);
-    for (out, pixel) in target.chunks_exact_mut(to.words()).zip(source.chunks_exact(from.words())) {
+    let source = source.as_chunks::<2>().0;
+    for (out, pixel) in target.chunks_exact_mut(to.bytes()).zip(source.chunks_exact(from.words())) {
         let color = match *pixel {
             [gray] => {
                 let word = color_word(u16::from_le_bytes(gray)).to_le_bytes();
@@ -531,6 +573,7 @@ fn wide_row(from: Wide, to: Wide, source: &[u8], target: &mut [u8]) {
             [red, green, blue, alpha, ..] => [red, green, blue, alpha],
             [] | [_, _] => continue,
         };
+        let out = out.as_chunks_mut::<2>().0;
         if to == Wide::Gray {
             let [red, green, blue, _] = color.map(u16::from_le_bytes);
             out.fill(gray_word(red, green, blue).to_le_bytes());

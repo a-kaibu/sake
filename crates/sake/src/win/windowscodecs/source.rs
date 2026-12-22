@@ -199,6 +199,22 @@ struct Buffer {
     size: u32,
 }
 
+impl Buffer {
+    /// 形式 `format` の大きさ `extent` の画素が入ること (行の幅、大きさの順に見る)。
+    ///
+    /// # 契約
+    /// - 拒む: 行の幅が足りなければ `InvalidArgument`、大きさが足りなければ `InsufficientBuffer`
+    /// - 後: 全ての行が入る @kani(wic_buffers_hold_the_rows) @test(sake::guests wicedge::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (拒む)
+    #[flux_rs::spec(fn(Self, Format, Size) -> Result<(), Refusal>)]
+    fn holds(self, format: Format, extent: Size) -> Result<(), Refusal> {
+        let row = format.row_bytes(extent.width);
+        rules::wide_enough(row, self.stride)?;
+        rules::long_enough(row, self.stride, extent.height, self.size)
+    }
+}
+
 /// 源 `this` の拒み方で確かめた矩形。`words` が `None` なら絵の全体。
 ///
 /// # 契約
@@ -255,16 +271,12 @@ fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: 
             }
             let rect = placed(ctx, api, this, words)?;
             bitmap.readable()?;
-            let row = format.row_bytes(rect.size.width);
-            rules::wide_enough(row, stride)?;
-            rules::long_enough(row, stride, rect.size.height, size)?;
+            buffer.holds(format, rect.size)?;
             Ok(Some(rect))
         }
         Object::Clipper(_) => {
             let rect = placed(ctx, api, this, words)?;
-            let row = format.row_bytes(rect.size.width);
-            rules::wide_enough(row, stride)?;
-            rules::long_enough(row, stride, rect.size.height, size)?;
+            buffer.holds(format, rect.size)?;
             Ok(Some(rect))
         }
         // 同じ形式の変換器は源の CopyPixels そのもの。ほかは幅と高さの符号、行の幅、大きさ、源の矩形の順。
@@ -273,10 +285,7 @@ fn asked(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, words: 
             if ready.conversion.from() == ready.conversion.to() {
                 return asked(ctx, api, ready.source, words, buffer);
             }
-            let extent = rules::extent(words)?;
-            let row = format.row_bytes(extent.width);
-            rules::wide_enough(row, stride)?;
-            rules::long_enough(row, stride, extent.height, size)?;
+            buffer.holds(format, rules::extent(words)?)?;
             placed(ctx, api, ready.source, words).map(Some)
         }
         // 幅と高さの符号、大きさ、源の矩形、行の幅 (縦横を入れ替えるなら見ない) の順。

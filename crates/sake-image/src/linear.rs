@@ -9,6 +9,8 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
+use crate::place::index;
+
 /// 8 ビットの sRGB の値ごとの線形の値の 255 倍 (単精度のビット)。最後は終わりの節 255。
 ///
 /// 倍精度で求めて一度だけ単精度へ丸めた値で、15 番だけ一つ大きい (Windows の表がそうなっている)。
@@ -147,7 +149,9 @@ fn word_of_light(value: f32) -> u16 {
     let at = after.wrapping_sub(1);
     let (from, to) = (knot(at), knot(after));
     let part = whole((scaled - f64::from(from)) / f64::from(to - from) * 256.0 + 0.5);
-    let place = u32::try_from(at).unwrap_or(0).wrapping_mul(256).wrapping_add(part);
+    // 節は 256 個までなので、番号は一つのバイトに収まる。
+    let [knot_at, ..] = at.to_le_bytes();
+    let place = u32::from(knot_at).wrapping_mul(256).wrapping_add(part);
     let [_, _, low, high] = place.wrapping_mul(0x1_0101).to_le_bytes();
     u16::from_le_bytes([low, high])
 }
@@ -227,7 +231,7 @@ impl Curve {
             return u8::MAX;
         }
         let at = whole(f64::from(value * 3354.0) + 0.5);
-        self.bytes.get(usize::try_from(at).unwrap_or(usize::MAX)).copied().unwrap_or(u8::MAX)
+        self.bytes.get(index(at)).copied().unwrap_or(u8::MAX)
     }
 
     /// 三色 (赤・緑・青) の 8 ビットの値の、8 ビットの灰色。

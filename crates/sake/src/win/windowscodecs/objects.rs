@@ -176,7 +176,8 @@ pub(super) fn settled(result: Result<(), Halt>) -> Result<Reply, End> {
 /// 出力先か入力のポインタが NULL でないこと。
 ///
 /// # 契約
-/// - 拒む: NULL は E_INVALIDARG @test(sake::guests wicbitmap::the_default_host_matches_windows)
+/// - 拒む: NULL は E_INVALIDARG
+/// - 後: `addr` は NULL でない @test(sake::guests wicbitmap::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(Va) -> Result<(), Halt>)]

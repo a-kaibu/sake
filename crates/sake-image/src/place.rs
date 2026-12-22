@@ -75,7 +75,7 @@ impl Size {
     /// 篩型で絞らない: 大きさはどの値でも
     #[must_use]
     #[flux_rs::spec(fn(Self) -> Rect)]
-    pub const fn whole(self) -> Rect {
+    pub const fn full(self) -> Rect {
         Rect { x: 0, y: 0, size: self }
     }
 }
@@ -237,15 +237,19 @@ impl Turn {
     }
 }
 
+/// 番目は 32 ビット以上 (wasm32 と 64 ビットのホスト)。[`index`] は値を変えない。
+const _: () = assert!(usize::BITS >= u32::BITS, "番目が 32 ビットより狭い");
+
 /// 画素の数を番目にする。
 ///
 /// # 契約
-/// - 後: 同じ数。番目に収まらなければ番目の最大 @test(turns_match_the_measured_pictures)
+/// - 後: 同じ数 @test(turns_match_the_measured_pictures) @kani(counts_become_indices)
 ///
 /// 篩型で絞らない: 全ての値を受ける
 #[flux_rs::spec(fn(u32) -> usize)]
 pub(crate) fn index(count: u32) -> usize {
-    usize::try_from(count).unwrap_or(usize::MAX)
+    let [a, b, c, d] = count.to_le_bytes();
+    usize::from(u16::from_le_bytes([c, d])).wrapping_shl(16) | usize::from(u16::from_le_bytes([a, b]))
 }
 
 /// 詰めた 8 ビット未満の画素を、1 バイトに一つずつ広げる。
@@ -306,7 +310,7 @@ fn pack(bits: u8, width: u32, source: &[u8]) -> Vec<u8> {
 /// - 拒む: `source` か `target` が足りなければ `None`
 /// - 後: 画素の写し @test(rows_copy_from_any_pixel) @kani(shifted_bytes_join_their_neighbors)
 /// - 変える: target
-/// - 失敗: 変えない target
+/// - 失敗: 何も変えない @test(short_rows_are_refused)
 ///
 /// 篩型で絞らない: 位置はどの値でも (足りなければ拒む)
 #[must_use]
@@ -368,7 +372,7 @@ fn joined(high: u8, low: u8, shift: u32) -> u8 {
 /// - 拒む: `source` か `target` が足りなければ `None`
 /// - 後: 画素の写し。`target` のほかの画素のビットは変えない @test(rows_paste_at_any_pixel)
 /// - 変える: target
-/// - 失敗: 変えない target
+/// - 失敗: 何も変えない @test(short_rows_are_refused)
 ///
 /// 篩型で絞らない: 位置はどの値でも (足りなければ拒む)
 #[must_use]

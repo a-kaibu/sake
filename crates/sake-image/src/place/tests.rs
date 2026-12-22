@@ -33,7 +33,7 @@ fn turns_match_the_measured_pictures() {
     }
     // 画素の大きさと、行の端数。5x2 の絵の画素ごとの元は矩形の計算と同じ。
     let size = Size { width: 5, height: 2 };
-    assert_eq!(size.whole(), Rect { x: 0, y: 0, size });
+    assert_eq!(size.full(), Rect { x: 0, y: 0, size });
     for options in 0..32 {
         let turn = Turn::of_options(options);
         let shown = turn.size(size);
@@ -99,5 +99,18 @@ fn rows_paste_at_any_pixel() {
         }
         assert_eq!(paste_row(format, &[0; 4], 1, pixels, &mut [0; 4]), None);
         assert_eq!(paste_row(format, &[], 0, 1, &mut [0; 4]), None);
+    }
+}
+
+/// 足りない源か先は断り、先を変えない。
+#[test]
+fn short_rows_are_refused() {
+    for x in [0, 3] {
+        let mut target = [0xa5_u8; 2];
+        assert_eq!(copy_row(Format::BlackWhite, &[0xff], x, 9, &mut target), None, "源が足りない ({x})");
+        assert_eq!(copy_row(Format::BlackWhite, &[0xff; 3], x, 17, &mut target), None, "先が足りない ({x})");
+        assert_eq!(paste_row(Format::BlackWhite, &[0xff], x, 9, &mut target), None, "源が足りない ({x})");
+        assert_eq!(paste_row(Format::BlackWhite, &[0xff; 3], x, 17, &mut target), None, "先が足りない ({x})");
+        assert_eq!(target, [0xa5; 2]);
     }
 }

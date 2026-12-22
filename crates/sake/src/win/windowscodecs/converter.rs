@@ -78,7 +78,8 @@ impl Converter {
     /// 初期化した中身。
     ///
     /// # 契約
-    /// - 拒む: 初期化していないか、初期化を断った後なら `WrongState` @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
+    /// - 拒む: 初期化していないか、初期化を断った後なら `WrongState`
+    /// - 後: 初期化した中身を貸す @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (拒む)
     #[flux_rs::spec(fn(&Self) -> Result<&Ready, Refusal>)]
@@ -213,16 +214,14 @@ fn prepared(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, under: u32,
     } else {
         None
     };
-    let (write, palette) = match to {
-        Format::Index(depth) => {
-            let (colors, shown) = chosen(ctx, api, asked, 1_usize.wrapping_shl(u32::from(depth.bits())))?;
-            (Some(colors), shown)
-        }
-        _ if asked.palette != 0 => {
-            palette_at(ctx, api, asked.palette)?;
-            (None, Shown::Given(asked.palette))
-        }
-        _ => (None, Shown::None),
+    let (write, palette) = if let Format::Index(depth) = to {
+        let (colors, shown) = chosen(ctx, api, asked, 1_usize.wrapping_shl(u32::from(depth.bits())))?;
+        (Some(colors), shown)
+    } else if asked.palette != 0 {
+        palette_at(ctx, api, asked.palette)?;
+        (None, Shown::Given(asked.palette))
+    } else {
+        (None, Shown::None)
     };
     dithered(api, from, to, asked)?;
     if matches!(to, Format::Index(_)) && asked.threshold > 0.0 {
@@ -289,21 +288,13 @@ fn dithered(api: &'static str, from: Format, to: Format, asked: Asked) -> Result
     if asked.dither == 0 {
         return Ok(());
     }
-    let ordered = asked.dither < 8;
-    let refused = match to {
-        Format::BlackWhite => ordered,
-        Format::Index(_) => ordered && asked.palette != 0,
-        _ => false,
-    };
-    if refused {
+    // 白黒と、渡した色のパレットは、並べるディザ (1〜7) を受けない。
+    if asked.dither < 8 && (to == Format::BlackWhite || (matches!(to, Format::Index(_)) && asked.palette != 0)) {
         return Err(Refusal::InvalidArgument.into());
     }
-    match (from, to) {
-        (Format::Gray16 | Format::Rgb48 | Format::Rgba64, _) | (_, Format::Index(_) | Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Bgr555 | Format::Bgr565) => {
-            Err(unsupported(api, WindowscodecsCase::DitheredConversion).into())
-        }
-        (_, _) => Ok(()),
-    }
+    let deep = matches!(from, Format::Gray16 | Format::Rgb48 | Format::Rgba64);
+    let coarse = matches!(to, Format::Index(_) | Format::BlackWhite | Format::Gray2 | Format::Gray4 | Format::Bgr555 | Format::Bgr565);
+    if deep || coarse { Err(unsupported(api, WindowscodecsCase::DitheredConversion).into()) } else { Ok(()) }
 }
 
 /// IWICFormatConverter::CanConvert。

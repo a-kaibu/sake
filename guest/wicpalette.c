@@ -48,6 +48,7 @@ void entry(void) {
     DWORD got[4], actual;
     void *palette = NULL, *other = NULL, *bitmap = NULL;
     DWORD type, transparent;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     wic = factory();
     CALL1(wic, NEW_PALETTE, &palette);
     CALL1(wic, NEW_PALETTE, &other);

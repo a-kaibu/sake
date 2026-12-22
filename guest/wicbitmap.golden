@@ -23,6 +23,8 @@ huge.both=0x80070216
   out=0x00000002
 format.other=0x88982f50 error=0x00000000
   out=0x00000002
+format.any=0x88982f50
+  out=0x00000002
 format.zero=0x88982f50
   out=0x00000002
 out.null=0x80070057

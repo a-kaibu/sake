@@ -94,6 +94,7 @@ void entry(void) {
     DWORD i, base, size, address;
     DWORD colors[3] = {0xff102030u, 0x80405060u, 0xffffffffu};
     GUID format;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     wic = factory();
     for (i = 0; i < 64; i++) {
         data[i] = (unsigned char)(i * 7 + 1);

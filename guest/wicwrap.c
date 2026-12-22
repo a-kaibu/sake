@@ -111,6 +111,7 @@ void entry(void) {
     void *bits = NULL, *converter, *clipper, *held = NULL, *index = NULL, *palette;
     WICRECT rect = {0, 0, 2, 2};
     DWORD i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     wic = factory();
     for (i = 0; i < 3; i++) {
         DWORD j;

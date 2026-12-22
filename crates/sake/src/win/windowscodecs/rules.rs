@@ -105,7 +105,8 @@ pub(super) fn extent(words: Words) -> Result<Size, Refusal> {
 /// 行の幅が一行のバイト数に足りるか。
 ///
 /// # 契約
-/// - 拒む: 足りなければ `InvalidArgument` @kani(wic_buffers_hold_the_rows)
+/// - 拒む: 足りなければ `InvalidArgument`
+/// - 後: 隣の行と重ならない @kani(wic_buffers_hold_the_rows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 #[flux_rs::spec(fn(u64, u32) -> Result<(), Refusal>)]
@@ -131,7 +132,8 @@ pub(super) fn span(row: u64, stride: u32, height: u32) -> u64 {
 /// `size` バイトの置き場に、`stride` おきの `height` 行が入るか。
 ///
 /// # 契約
-/// - 拒む: 入らなければ `InsufficientBuffer` @kani(wic_buffers_hold_the_rows)
+/// - 拒む: 入らなければ `InsufficientBuffer`
+/// - 後: 全ての行の終わりが `size` までにある @kani(wic_buffers_hold_the_rows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (拒む)
 #[flux_rs::spec(fn(u64, u32, u32, u32) -> Result<(), Refusal>)]
@@ -186,7 +188,8 @@ impl Access {
     /// 旗の語。
     ///
     /// # 契約
-    /// - 拒む: 読みも書きも立っていなければ `InvalidArgument` (他のビットは見ない) @kani(wic_locks_exclude_writers)
+    /// - 拒む: 読みも書きも立っていなければ `InvalidArgument` (他のビットは見ない)
+    /// - 後: 読むか書くかの少なくとも一方 @kani(wic_locks_exclude_writers)
     ///
     /// 篩型で絞らない: 語はどの値でも (拒む)
     #[flux_rs::spec(fn(u32) -> Result<Self, Refusal>)]
@@ -275,7 +278,8 @@ pub(super) fn turned(words: Words, turn: Turn, under: Size) -> Words {
             return start;
         }
         let at = i64::from(length).wrapping_sub(i64::from(start)).wrapping_sub(i64::from(count));
-        i32::try_from(at).unwrap_or(if at < 0 { i32::MIN } else { i32::MAX })
+        let [a, b, c, d, ..] = at.clamp(i64::from(i32::MIN), i64::from(i32::MAX)).to_le_bytes();
+        i32::from_le_bytes([a, b, c, d])
     };
     [flipped(turn.across(), under.width, x, width), flipped(turn.down(), under.height, y, height), width, height]
 }

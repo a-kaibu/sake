@@ -92,8 +92,8 @@ impl Turner {
     /// - 後: 源への参照を一つ、縦と横を入れ替えるなら二つ @test(sake::guests wicedge::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
-    pub(super) fn holds(&self) -> Vec<u32> {
+    #[flux_rs::spec(fn(Self) -> Vec<u32>)]
+    pub(super) fn holds(self) -> Vec<u32> {
         if self.turn.swaps() { vec![self.source, self.source] } else { vec![self.source] }
     }
 }
@@ -104,7 +104,7 @@ impl Turner {
 /// - 拒む: 切り抜きでない物と、WIC の物でない源なら `End`。矩形を読めなければ access violation
 /// - 後: 初期化した後は WINCODEC_ERR_WRONGSTATE、源か矩形の NULL・空の矩形・はみ出す矩形は E_INVALIDARG。他は源の参照を一つ持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @kani(wic_rectangles_are_checked)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va)) -> Result<Reply, End>)]
@@ -118,7 +118,7 @@ fn clipper_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, rect):
 /// - 拒む: [`clipper_initialize`] の拒むもの
 /// - 後: 切り抜きは初期化した @test(sake::guests wicconvert::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, Va) -> Result<(), Halt>)]
@@ -146,7 +146,7 @@ fn clipped(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, rect: Va
 /// - 拒む: 向きの変換でない物と、WIC の物でない源なら `End`
 /// - 後: 初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL は E_INVALIDARG。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32)) -> Result<Reply, End>)]
@@ -160,7 +160,7 @@ fn flip_initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, options):
 /// - 拒む: [`flip_initialize`] の拒むもの
 /// - 後: 向きの変換は初期化した @test(sake::guests wicconvert::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読むために借り、参照の数があふれれば止まる。断った初期化は何も残さない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, u32) -> Result<(), Halt>)]

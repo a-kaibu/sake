@@ -113,7 +113,8 @@ impl Bitmap {
     /// CopyPixels ができるか。
     ///
     /// # 契約
-    /// - 拒む: 書く据え付けの間は `AlreadyLocked` @test(sake::guests wicbitmap::the_default_host_matches_windows)
+    /// - 拒む: 書く据え付けの間は `AlreadyLocked`
+    /// - 後: 読むだけの据え付けの間もできる @test(sake::guests wicbitmap::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 物はどれでも (拒む)
     #[flux_rs::spec(fn(&Self) -> Result<(), Refusal>)]
@@ -140,8 +141,19 @@ pub(in crate::win) struct Lock {
     at: u32,
     /// 置き場のバイト数。
     bytes: u32,
-    /// 別のブロックに写したなら、外すときに書き戻す矩形 (書き戻さないなら `None`)。
-    apart: Option<Option<Rect>>,
+    /// 置き場。
+    place: Place,
+}
+
+/// 据え付けの置き場。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Place {
+    /// ビットマップのブロックの中。
+    Inside,
+    /// 読むだけの写しのブロック。
+    Copy,
+    /// 外すときにビットマップの矩形へ書き戻すブロック。
+    Back(Rect),
 }
 
 impl Lock {
@@ -220,7 +232,8 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
     let first = u64::from(rect.x).wrapping_mul(u64::from(format.bits()));
     // 始まりの画素を含むバイトから、終わりの画素を含むバイトまでを読む。
     let across = u32::try_from(first / 8).map_err(|_| Refusal::ValueOverflow)?;
-    let inner = rect.x.wrapping_sub(u32::try_from(u64::from(across).wrapping_mul(8) / u64::from(format.bits()).max(1)).map_err(|_| Refusal::ValueOverflow)?);
+    // 一画素が一バイトより小さければ、バイトの中の位置が残る。
+    let inner = 8_u32.checked_div(u32::from(format.bits())).and_then(|each| rect.x.checked_rem(each)).unwrap_or(0);
     let long = source::row_len(format, rect.size.width.saturating_add(inner))?;
     let mut bytes = Vec::new();
     for y in rect.y..rect.y.saturating_add(rect.size.height) {
@@ -263,7 +276,7 @@ fn loaded(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) ->
 pub(super) fn load(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
     let bitmap = bitmap_at(ctx, api, this)?;
     let Pixels::Pending(under) = bitmap.pixels else { return Ok(()) };
-    let whole = bitmap.size.whole();
+    let whole = bitmap.size.full();
     let copy = copied(ctx, api, under, whole)?;
     *bitmap_mut(ctx, api, this)? = copy;
     drop_reference(ctx, api, under)?;
@@ -347,7 +360,7 @@ pub(super) fn held(ctx: &mut Ctx<'_, '_, Windowscodecs>, stride: u32, bytes: u64
 /// - 拒む: 持っていたブロックが使っているブロックでなければ `Internal`
 /// - 後: 自分のブロックはヒープに戻る @test(sake::guests wicbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — ヒープは使っていない番地に何もしない。止まるので続きは無い
 ///
 /// 篩型で絞らない: 物はどれでも
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &Bitmap) -> Result<(), End>)]
@@ -364,7 +377,7 @@ pub(super) fn discard(ctx: &mut Ctx<'_, '_, Windowscodecs>, bitmap: &Bitmap) -> 
 /// - 拒む: 使っているブロックの先頭でなければ `Internal`
 /// - 後: ブロックはヒープに戻る @test(sake::guests wicbitmap::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — ヒープは使っていない番地に何もしない。止まるので続きは無い
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32) -> Result<(), End>)]
@@ -386,8 +399,10 @@ pub(super) fn unlock(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, lo
     let bitmap = bitmap_mut(ctx, api, lock.bitmap)?;
     bitmap.locks = bitmap.locks.unlocked();
     let pixels = bitmap.pixels;
-    let Some(back) = lock.apart else { return Ok(()) };
-    if let (Some(rect), Pixels::Held(held)) = (back, pixels) {
+    if lock.place == Place::Inside {
+        return Ok(());
+    }
+    if let (Place::Back(rect), Pixels::Held(held)) = (lock.place, pixels) {
         match written_back(ctx, lock, rect, held) {
             Ok(()) => {}
             Err(Halt::End(end)) => return Err(end),
@@ -461,7 +476,7 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
         Pixels::Held(held) if first % 8 == 0 => {
             let across = u32::try_from(first / 8).map_err(|_| Refusal::ValueOverflow)?;
             let bytes = u32::try_from(rules::span(row, held.stride, rect.size.height)).map_err(|_| Refusal::ValueOverflow)?;
-            Lock { bitmap: this, size: rect.size, format, stride: held.stride, at: row_at(held, rect.y).wrapping_add(across), bytes, apart: None }
+            Lock { bitmap: this, size: rect.size, format, stride: held.stride, at: row_at(held, rect.y).wrapping_add(across), bytes, place: Place::Inside }
         }
         Pixels::Held(_) | Pixels::Pending(_) | Pixels::View(_) => {
             let read = source::rows(ctx, API, this, rect)?;
@@ -471,7 +486,7 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
                 write(ctx, Va::new(row_at(block, y)), line)?;
             }
             let bytes = block.stride.wrapping_mul(rect.size.height);
-            Lock { bitmap: this, size: rect.size, format, stride: block.stride, at: block.at, bytes, apart: Some(access.write.then_some(rect)) }
+            Lock { bitmap: this, size: rect.size, format, stride: block.stride, at: block.at, bytes, place: if access.write { Place::Back(rect) } else { Place::Copy } }
         }
     };
     bitmap_mut(ctx, API, this)?.locks = locks;

@@ -1,8 +1,8 @@
-//! WIC (Windows Imaging Component): windowscodecs.dll の工場 ([`factory`])・パレット ([`palette`])・ビットマップと据え付け
-//! ([`bitmap`])・画素の形式の変換 ([`converter`])・切り抜きと向きの変換 ([`transform`])。作るのは ole32 の `CoCreateInstance` で、
-//! 画素の計算は sake-image が持つ。返す値は Windows 実機の出力 (guest/wic*.golden) で確かめる。
+//! WIC (Windows Imaging Component): windowscodecs.dll。
 //!
-//! 絵の源 (IWICBitmapSource) は互いを指し、画素は CopyPixels のときに源をたどって読む ([`source`])。
+//! 工場 ([`factory`])・パレット ([`palette`])・ビットマップと据え付け ([`bitmap`])・画素の形式の変換 ([`converter`])・切り抜きと
+//! 向きの変換 ([`transform`])。作るのは ole32 の `CoCreateInstance` で、画素の計算は sake-image が持つ。返す値は Windows 実機の出力
+//! (guest/wic*.golden) で確かめる。絵の源 (IWICBitmapSource) は互いを指し、画素は CopyPixels のときに源をたどって読む ([`source`])。
 
 pub mod bitmap;
 pub mod cases;

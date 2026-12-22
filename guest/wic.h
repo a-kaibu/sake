@@ -285,7 +285,6 @@ static inline void ask(const char *name, void *object) {
 /* WIC の工場 (COM を初期化してから作る)。 */
 static inline void *factory(void) {
     void *made = NULL;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     CoInitialize(NULL);
     CoCreateInstance(&CLSID_WIC1, NULL, 1, &IID_FACTORY, &made);
     SetLastError(MARK);

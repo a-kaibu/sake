@@ -7534,14 +7534,14 @@ verified = ["krkrmisc.golden: guid.first, guid.second, guid.differ, guid.null, g
 [[api]]
 module = "ole32"
 name = "CoCreateInstance"
-contract = "sake の表のクラス (CLSID_DirectSound・CLSID_DirectSound8・CLSID_FilterGraph) のオブジェクトを作って IID のポインタを書き、S_OK。COM を初期化していないスレッドは CO_E_NOTINITIALIZED、進程内のサーバを含まない文脈は REGDB_E_CLASSNOTREG、集約は CLASS_E_NOAGGREGATION、答えない IID は E_NOINTERFACE で、どれも出力先は NULL。出力先の NULL は E_INVALIDARG。初期化したスレッドで出力先を書く答えの最後のエラーは、CLSID_FilterGraph の作り手の後は 0、他は ERROR_SXS_KEY_NOT_FOUND (CLSCTX_LOCAL_SERVER だけなら ERROR_INVALID_PARAMETER)。"
+contract = "sake の表のクラス (CLSID_DirectSound・CLSID_DirectSound8・CLSID_FilterGraph・CLSID_WICImagingFactory1・CLSID_WICImagingFactory2) のオブジェクトを作って IID のポインタを書き、S_OK。COM を初期化していないスレッドは CO_E_NOTINITIALIZED、進程内のサーバを含まない文脈は REGDB_E_CLASSNOTREG、DirectSound の集約は CLASS_E_NOAGGREGATION (WIC の工場は集約しない物を作る)、答えない IID は E_NOINTERFACE で、どれも出力先は NULL。出力先の NULL は E_INVALIDARG。初期化したスレッドで出力先を書く答えの最後のエラーは、CLSID_FilterGraph の作り手の後は 0、他は ERROR_SXS_KEY_NOT_FOUND (CLSCTX_LOCAL_SERVER だけなら ERROR_INVALID_PARAMETER)。"
 unsupported = [
     "Ole32Case::UnknownClass",
     "Ole32Case::UnmeasuredActivation",
     "Ole32Case::UnreadableGuid",
     "Ole32Case::NullOrUnwritableOut",
 ]
-verified = ["comdsound.golden: cold, cold_again, first, second, all, handler, local, context0, outer, unknown, ds8, buffer, eight, eight_ds, null.out, seven, after", "comgraph.golden: uninitialized, builder, builder.again, graph, control, unknown, other, local_server, any"]
+verified = ["comdsound.golden: cold, cold_again, first, second, all, handler, local, context0, outer, unknown, ds8, buffer, eight, eight_ds, null.out, seven, after", "comgraph.golden: uninitialized, builder, builder.again, graph, control, unknown, other, local_server, any", "wicfactory.golden: uninitialized, again, first.factory2, first.unknown, first.source, second, second.factory2, second.source, local_server, any, aggregate, aggregate.unknown"]
 
 [[api]]
 module = "ole32"
@@ -9922,6 +9922,364 @@ name = "VerQueryValueW"
 contract = "道筋 (UTF-16、ASCII の文字) を `\\` で区切り、子の名前を大文字と小文字を区別せずに辿る。二進の値は木の中の値の位置と wValueLength (バイト)、文字の値は木の中の UTF-16 の値の位置と wValueLength (終わりの 0 を含む文字数) を出力に書き (入れ物には何も書かない)、TRUE と最後のエラー 0。無い名前は長さの出力に 0 を書いて FALSE と ERROR_RESOURCE_TYPE_NOT_FOUND。"
 unsupported = ["VersionCase::NullBuffer", "Kernel32Case::NullName", "VersionCase::LongOrNonAsciiPath", "VersionCase::UnreadableBuffer", "VersionCase::BufferWithoutFe2x", "VersionCase::BrokenVersionInfo", "VersionCase::UnwritableLengthOut", "VersionCase::ValuePosition", "VersionCase::UnwritableValueOut"]
 verified = ["verinfow.golden: root.ok, translation.ok, file_version.ok, product_lower.ok, missing.ok, after_query.same_as_a"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmap::Lock"
+contract = "出力先の NULL と読み書きの旗の無い語は E_INVALIDARG、矩形は CopyPixels と同じ規則、書く据え付けか書こうとする据え付けがあれば WINCODEC_ERR_ALREADYLOCKED。他は据え付けの物を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows) @kani(wic_locks_exclude_writers)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: bw.byte, bw.bit, bw.end, first, then"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmap::SetPalette"
+contract = "NULL は E_INVALIDARG。他はパレットの写しを持って S_OK (据え付けの間でもよい) @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicwrap.golden: set, count"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmap::SetResolution"
+contract = "どの値でも横と縦の解像度にして S_OK (据え付けの間でもよい) @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: resolution.set, resolution.negative"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapClipper::Initialize"
+contract = "初期化した後は WINCODEC_ERR_WRONGSTATE、源か矩形の NULL・空の矩形・はみ出す矩形は E_INVALIDARG。他は源の参照を一つ持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @kani(wic_rectangles_are_checked)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignSource",
+]
+verified = ["wicconvert.golden: clip, clip.null.source, clip.null.rect, clip.outside, clip.empty, clip.negative"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapFlipRotator::Initialize"
+contract = "初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL は E_INVALIDARG。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignSource",
+]
+verified = ["wicconvert.golden: flip, flip.null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapLock::GetDataPointer"
+contract = "NULL は E_INVALIDARG。他は置き場のバイト数と先頭を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_buffers_hold_the_rows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: data, bytes, offset"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapLock::GetPixelFormat"
+contract = "NULL は E_INVALIDARG。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicwrap.golden: format.null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapLock::GetSize"
+contract = "NULL は E_INVALIDARG。他は矩形の幅と高さを書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: w, h"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapLock::GetStride"
+contract = "NULL は E_INVALIDARG。他は行の幅を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: stride, value"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource::CopyPalette"
+contract = "パレットの NULL は E_INVALIDARG、源がパレットを持たなければ PALETTEUNAVAILABLE、初期化していない物は palette の答え。他はパレットの中身を源のパレットにして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicwrap.golden: palette, count"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource::CopyPixels"
+contract = "引数の拒みは asked の順。他は矩形の画素を `stride` おきに書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicedge.golden: across, down, short"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource::GetPixelFormat"
+contract = "出力先の NULL は E_INVALIDARG、初期化していない物は facts の答え (大きさの変換だけは GUID_WICPixelFormatDontCare で S_OK)。他は形式の GUID を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: format, is, format.get.null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource::GetResolution"
+contract = "出力先の NULL は E_INVALIDARG、初期化していない物は facts の答え。他は横と縦の解像度 (double) を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicconvert::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: resolution, x.high, y.high, resolution.get.null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICBitmapSource::GetSize"
+contract = "出力先の NULL は E_INVALIDARG、初期化していない物は facts の答え。他は幅と高さを書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicbitmap.golden: size, size.null.w, size.null.h"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICFormatConverter::CanConvert"
+contract = "出力先の NULL は E_INVALIDARG。他は、二つとも知っている形式なら 1、そうでなければ 0 を書いて S_OK (初期化の前でもよい) @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::UnmeasuredFormat",
+]
+verified = ["wicconvert.golden: can.other, can.to.other, can.null.out"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICFormatConverter::Initialize"
+contract = "初期化した後は WINCODEC_ERR_WRONGSTATE、源の NULL と 0〜100 でないしきい値は E_INVALIDARG で、変換器は前のまま。その後の拒み (知らない形式・範囲の外のディザかパレットの種類・要るパレットが無い) は変換器を使えなくする。他は源の参照を持って S_OK @test(sake::guests wicconvert::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignSource",
+    "WindowscodecsCase::UnmeasuredFormat",
+    "WindowscodecsCase::CmykConversion",
+    "WindowscodecsCase::DitheredConversion",
+    "WindowscodecsCase::AlphaThreshold",
+    "WindowscodecsCase::OptimalPalette",
+]
+verified = ["wicconvert.golden: init, again, null.source, other.format, type.13, index.none, failed"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmap"
+contract = "拒みは出力先の NULL、cached、0 の幅か高さ、知らない形式、2^32 バイト以上の画素の順で、出力先は触らない。他は 0 の画素・0 の解像度のビットマップを作り、索引の形式は色の無いパレットを持つ @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_cache_options)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::UnmeasuredFormat",
+]
+verified = ["wicbitmap.golden: option0, option1, option2, option3, format.other, format.any"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmapClipper"
+contract = "初期化の前の切り抜きを作る @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: clipper"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmapFlipRotator"
+contract = "初期化の前の向きの変換を作る @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: flip"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmapFromMemory"
+contract = "断るときは出力先に NULL を書く。画素の NULL・0 の幅か高さ・一行に足りない行の幅は E_INVALIDARG、足りない大きさは WINCODEC_ERR_INSUFFICIENTBUFFER。他は渡した行の幅のままの写しを持つビットマップを作る (索引の形式もパレットは持たない) @test(sake::guests wicbitmap::the_default_host_matches_windows) @kani(wic_buffers_hold_the_rows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::UnmeasuredFormat",
+]
+verified = ["wicbitmap.golden: memory.bw, memory.bw.stride1"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmapFromSource"
+contract = "源か出力先の NULL と 3 以上の `option` は E_INVALIDARG。0 はビットマップの源ならその物に参照を足して返し、他の源なら毎回源を読むビットマップ、1 は初めて使うときに全て写すビットマップ、2 は今写したビットマップを作る @test(sake::guests wicwrap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignSource",
+]
+verified = ["wicwrap.golden: made, again"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmapFromSourceRect"
+contract = "源か出力先の NULL は E_INVALIDARG、範囲の拒みは cut。他は源に切り詰めた矩形を今写したビットマップを作る @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicedge::the_default_host_matches_windows) @kani(wic_ranges_are_cut)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignSource",
+]
+verified = ["wicedge.golden: converted.rect, converted.beyond"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateBitmapScaler"
+contract = "初期化の前の大きさの変換を作る @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: scaler"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreateFormatConverter"
+contract = "初期化の前の変換器を作る @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: converter"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICImagingFactory::CreatePalette"
+contract = "色の無いパレットを作る @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: palette"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::GetColorCount"
+contract = "NULL は E_INVALIDARG。他は色の数を書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: count"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::GetColors"
+contract = "並びか数の出力先の NULL は E_INVALIDARG。他は `count` 色までを書き、書いた数を書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: colors, actual"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::GetType"
+contract = "NULL は E_INVALIDARG。他は WICBitmapPaletteType を書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: type"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::HasAlpha"
+contract = "NULL は E_INVALIDARG。他は不透明でない色があるかを書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: alpha"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::InitializeCustom"
+contract = "257 色以上と、色があるのに NULL の並びは E_INVALIDARG。他は中身を渡した色にして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: one, many, many+1, null0, null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::InitializeFromBitmap"
+contract = "源の NULL と、2〜256 でない色の数は E_INVALIDARG @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::ForeignSource",
+    "WindowscodecsCase::OptimalPalette",
+]
+verified = ["wicpalette.golden: bitmap.count0, bitmap.count1, bitmap.count257, bitmap.null"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::InitializeFromPalette"
+contract = "NULL は E_INVALIDARG。他は中身を渡したパレットの写しにして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: from.new, other.from"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::InitializePredefined"
+contract = "決まったパレットの番号でなければ E_INVALIDARG。他は中身をそのパレットにして S_OK (0 でない `transparent` なら透明な色を足す) @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: bw, gray, color.again, failed"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::IsBlackWhite"
+contract = "NULL は E_INVALIDARG。他は黒と白の 2 色だけかを書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: bw"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICPalette::IsGrayscale"
+contract = "NULL は E_INVALIDARG。他は不透明な灰色だけかを書いて S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicpalette.golden: gray"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICUnknown::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: references"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICUnknown::QueryInterface"
+contract = "出力先の NULL は E_INVALIDARG。答える IID なら面ごとに決まった一つのポインタを書き、参照を一つ増やして S_OK。答えない IID は NULL を書いて E_NOINTERFACE @test(sake::guests wicfactory::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+    "WindowscodecsCase::UnmeasuredInterface",
+]
+verified = ["wicfactory.golden: unknown, factory, factory2, components, source"]
+
+[[api]]
+module = "windowscodecs"
+name = "IWICUnknown::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら物を消す @test(sake::guests wicfactory::the_default_host_matches_windows)"
+unsupported = [
+    "WindowscodecsCase::NotWicObject",
+]
+verified = ["wicfactory.golden: release, palette.last, wic.last"]
 
 [[api]]
 module = "winmm"

@@ -195,6 +195,7 @@ void entry(void) {
     void *a, *b, *c, *palette, *object, *held;
     WICRECT rect;
     DWORD i, j, k, base;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     wic = factory();
     for (i = 0; i < 64; i++) {
         data[i] = (unsigned char)(i * 29 + 3);

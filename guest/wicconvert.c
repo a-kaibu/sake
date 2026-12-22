@@ -76,6 +76,7 @@ void entry(void) {
     WICRECT rect;
     DWORD i, j;
     BOOL can;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     wic = factory();
     for (i = 0; i < 64; i++) {
         data[i] = (unsigned char)(i * 29 + 3);

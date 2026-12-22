@@ -1923,7 +1923,7 @@ domain = "CoCreateInstance の初期化の有無・出力先の NULL・全ての
 apis = ["ole32!CoCreateInstance"]
 clauses = []
 kani = "ole32_class_rules"
-domain = "表の三つのクラスの全て"
+domain = "表の四つのクラスの全て"
 
 [[check]]
 apis = ["ole32!CoGetMalloc", "ole32!IMalloc::AddRef", "ole32!IMalloc::Release", "ole32!IMalloc::Alloc", "ole32!IMalloc::Realloc", "ole32!IMalloc::Free", "ole32!IMalloc::GetSize", "ole32!IMalloc::HeapMinimize", "shell32!SHGetMalloc"]
@@ -3036,6 +3036,132 @@ apis = ["version!GetFileVersionInfoSizeA", "version!GetFileVersionInfoSizeW", "v
 clauses = []
 kani = "version_full_size"
 domain = "GetFileVersionInfoSizeA の大きさ"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmap::Lock", "windowscodecs!IWICUnknown::Release"]
+clauses = []
+kani = "wic_locks_exclude_writers"
+domain = "据え付けの全ての状態と任意の 32 ビットの旗"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapClipper::Initialize", "windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "inner_rectangles_stay_inside"
+domain = "任意の外と中の矩形"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapFlipRotator::Initialize", "windowscodecs!IWICBitmapSource::GetSize", "windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "turned_rectangles_show_the_same_pixels"
+domain = "任意の向き・絵の大きさ・矩形・画素"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmap::Lock", "windowscodecs!IWICBitmapClipper::Initialize"]
+clauses = []
+kani = "wic_rectangles_are_checked"
+domain = "任意の 32 ビットの矩形と絵の大きさ"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmap::Lock"]
+clauses = []
+kani = "rows_hold_every_pixel"
+domain = "任意の幅と形式"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmap::Lock"]
+clauses = []
+kani = "shifted_bytes_join_their_neighbors"
+domain = "任意の二つのバイトと 8 までのずれの全てのビット"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmapLock::GetDataPointer", "windowscodecs!IWICBitmapLock::GetStride", "windowscodecs!IWICImagingFactory::CreateBitmapFromMemory", "windowscodecs!IWICImagingFactory::CreateBitmap"]
+clauses = []
+kani = "wic_buffers_hold_the_rows"
+domain = "任意の行の幅・一行のバイト数・大きさと 64 行までの高さ"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "alpha_multiplies_and_divides"
+domain = "任意の 8 ビットの値と透明度"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "counts_become_indices"
+domain = "任意の 32 ビットの数"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "distances_are_squares"
+domain = "任意の 8 ビットの値の組"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "fields_widen_by_repeating_bits"
+domain = "任意の 16 ビットの画素と、5・6 ビットの全ての位置"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "gray_steps_fit_their_depth"
+domain = "任意の 8 ビットの灰色と 1・2・4 ビットの深さ"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "narrowing_rounds_to_even"
+domain = "0 と、単精度の正規化数の範囲の任意の倍精度"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "whole_parts_are_floors"
+domain = "0 以上 2^32 未満の任意の倍精度"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::CopyPixels"]
+clauses = []
+kani = "wic_turned_words"
+domain = "任意の絵の大きさと向きと、絵に収まる任意の矩形"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::GetPixelFormat", "windowscodecs!IWICBitmapLock::GetPixelFormat", "windowscodecs!IWICFormatConverter::Initialize", "windowscodecs!IWICFormatConverter::CanConvert", "windowscodecs!IWICImagingFactory::CreateBitmap", "windowscodecs!IWICImagingFactory::CreateBitmapFromMemory"]
+clauses = []
+kani = "wic_formats_round_trip"
+domain = "23 の形式の全て"
+
+[[check]]
+apis = ["windowscodecs!IWICBitmapSource::GetSize", "windowscodecs!IWICBitmapSource::GetPixelFormat", "windowscodecs!IWICBitmapSource::GetResolution", "windowscodecs!IWICBitmapSource::CopyPalette", "windowscodecs!IWICBitmapSource::CopyPixels", "windowscodecs!IWICBitmap::Lock", "windowscodecs!IWICBitmap::SetPalette", "windowscodecs!IWICBitmap::SetResolution", "windowscodecs!IWICBitmapLock::GetSize", "windowscodecs!IWICBitmapLock::GetStride", "windowscodecs!IWICBitmapLock::GetDataPointer", "windowscodecs!IWICBitmapLock::GetPixelFormat", "windowscodecs!IWICPalette::InitializePredefined", "windowscodecs!IWICPalette::InitializeCustom", "windowscodecs!IWICPalette::InitializeFromBitmap", "windowscodecs!IWICPalette::InitializeFromPalette", "windowscodecs!IWICPalette::GetType", "windowscodecs!IWICPalette::GetColorCount", "windowscodecs!IWICPalette::GetColors", "windowscodecs!IWICPalette::IsBlackWhite", "windowscodecs!IWICPalette::IsGrayscale", "windowscodecs!IWICPalette::HasAlpha", "windowscodecs!IWICFormatConverter::Initialize", "windowscodecs!IWICFormatConverter::CanConvert", "windowscodecs!IWICBitmapClipper::Initialize", "windowscodecs!IWICBitmapFlipRotator::Initialize", "windowscodecs!IWICImagingFactory::CreatePalette", "windowscodecs!IWICImagingFactory::CreateFormatConverter", "windowscodecs!IWICImagingFactory::CreateBitmapScaler", "windowscodecs!IWICImagingFactory::CreateBitmapClipper", "windowscodecs!IWICImagingFactory::CreateBitmapFlipRotator", "windowscodecs!IWICImagingFactory::CreateBitmap", "windowscodecs!IWICImagingFactory::CreateBitmapFromSource", "windowscodecs!IWICImagingFactory::CreateBitmapFromSourceRect", "windowscodecs!IWICImagingFactory::CreateBitmapFromMemory"]
+clauses = []
+kani = "wic_refusals_are_failures"
+domain = "失敗の答えの全ての組。どの拒みでどの答えになるかは guest/wic*.c の縦断試験"
+
+[[check]]
+apis = ["windowscodecs!IWICImagingFactory::CreateBitmap"]
+clauses = []
+kani = "wic_cache_options"
+domain = "任意の 32 ビットの option"
+
+[[check]]
+apis = ["windowscodecs!IWICImagingFactory::CreateBitmapFromSourceRect"]
+clauses = []
+kani = "wic_ranges_are_cut"
+domain = "任意の 32 ビットの始まり・長さ・源の長さ"
+
+[[check]]
+apis = ["windowscodecs!IWICPalette::InitializePredefined", "windowscodecs!IWICPalette::GetType", "windowscodecs!IWICFormatConverter::Initialize"]
+clauses = []
+kani = "wic_palette_types_round_trip"
+domain = "任意の 32 ビットの種類"
+
+[[check]]
+apis = ["windowscodecs!IWICUnknown::QueryInterface", "windowscodecs!IWICUnknown::AddRef", "windowscodecs!IWICUnknown::Release", "windowscodecs!IWICImagingFactory::CreatePalette", "windowscodecs!IWICImagingFactory::CreateFormatConverter", "windowscodecs!IWICImagingFactory::CreateBitmapScaler", "windowscodecs!IWICImagingFactory::CreateBitmapClipper", "windowscodecs!IWICImagingFactory::CreateBitmapFlipRotator", "ole32!CoCreateInstance"]
+clauses = []
+kani = "wic_faces_answer_themselves"
+domain = "作れる物の種類と WIC の IID の全ての組。参照の数は guest/wicfactory.c と guest/wicwrap.c の縦断試験"
 
 [[check]]
 apis = ["winmm!mciGetErrorStringA"]

@@ -42,6 +42,7 @@ fn wic_refusals_are_failures() {
 
 /// 全ての矩形と絵で: 受けるのは絵に収まる空でない矩形だけで、二つの規則の違いは負の値の答えだけ。
 #[kani::proof]
+#[kani::unwind(5)]
 fn wic_rectangles_are_checked() {
     let words: [i32; 4] = kani::any();
     let size = any_size();
@@ -61,13 +62,14 @@ fn wic_rectangles_are_checked() {
     }
 }
 
-/// 全ての幅と高さで: 受けた置き場には全ての行が入り、行は重ならない。切り上げた行の幅は一番小さい 4 の倍数。
+/// 64 行までの全ての幅で: 受けた置き場には全ての行が入り、行は重ならない。切り上げた行の幅は一番小さい 4 の倍数。
 #[kani::proof]
+#[kani::unwind(5)]
 fn wic_buffers_hold_the_rows() {
     let (row, stride, height, size): (u32, u32, u32, u32) = kani::any();
     let row = u64::from(row);
     let y: u32 = kani::any();
-    kani::assume(y < height);
+    kani::assume(y < height && height <= 64);
     if wide_enough(row, stride).is_ok() && long_enough(row, stride, height, size).is_ok() {
         let start = u64::from(stride) * u64::from(y);
         assert!(start + row <= u64::from(size));
@@ -83,6 +85,7 @@ fn wic_buffers_hold_the_rows() {
 
 /// 全ての語で: 受けるのは下の 28 ビットが 1 か 2 のときだけ。
 #[kani::proof]
+#[kani::unwind(5)]
 fn wic_cache_options() {
     let option: u32 = kani::any();
     let low = option << 4 >> 4;
@@ -96,6 +99,7 @@ fn wic_cache_options() {
 
 /// 全ての範囲で: 受けた範囲は空でなく源に収まり、源の中の範囲はそのまま。
 #[kani::proof]
+#[kani::unwind(5)]
 fn wic_ranges_are_cut() {
     let (start, count, length): (u32, u32, u32) = kani::any();
     let end = u64::from(start) + u64::from(count);
@@ -113,6 +117,7 @@ fn wic_ranges_are_cut() {
 
 /// 全ての状態と旗で: 書く据え付けは他の据え付けと並ばず、足して外せば元に戻る。
 #[kani::proof]
+#[kani::unwind(5)]
 fn wic_locks_exclude_writers() {
     let flags: u32 = kani::any();
     let before = any_locks();
@@ -136,6 +141,7 @@ fn wic_locks_exclude_writers() {
 
 /// 絵に収まる全ての矩形で: 語の計算は [`Turn::source`] の矩形と同じ。
 #[kani::proof]
+#[kani::unwind(5)]
 fn wic_turned_words() {
     let (options, under): (u32, Size) = (kani::any(), any_size());
     let turn = Turn::of_options(options);

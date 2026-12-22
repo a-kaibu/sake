@@ -1,0 +1,54 @@
+# windowscodecs (WIC) の実機の測定
+
+記録は CI の windows-2025 (WindowsCodecs.dll 10.0)。画素の値は komodaru/kikizake の wic の記録 (899 の変換) とも照らした。
+
+## 工場 (wicfactory.golden)
+
+- CLSID_WICImagingFactory1 と 2 のどちらも、IUnknown・IWICImagingFactory・IWICComponentFactory が一つのポインタで、
+  IWICImagingFactory2 だけ別。呼ぶたびに新しい物。外側のオブジェクトを渡しても集約せず、普通の物を参照 1 で作る
+- 成功と E_NOINTERFACE の後の最後のエラーは 0x36B7。プロセスで初めて DLL を載せる呼び出しだけは実行ごとに違う。CLSCTX_LOCAL_SERVER は
+  REGDB_E_CLASSNOTREG と 0x57
+- 工場でない物は IUnknown だけ別のポインタで、自分のインターフェイスと IWICBitmapSource は一つのポインタ。据え付けとパレットは
+  IWICBitmapSource を答えない。照会の出力先の NULL は E_INVALIDARG
+- 初期化の前の答えは、変換器が WRONGSTATE (0x88982F04)、切り抜き・向き・大きさの変換が NOTINITIALIZED (0x88982F0C)。大きさの変換だけは
+  GetPixelFormat が DontCare で S_OK、CopyPalette が PALETTEUNAVAILABLE (0x88982F45)
+- 最後のエラーを変えるのは、部品の表を初めて読む呼び出しだけで 0 にする: 知っている形式の CanConvert と、知らない形式を渡した呼び出しで
+  それぞれ一度ずつ。知らない形式が先なら、後の CanConvert は変えない
+- 登録されている形式は 89 (CreateComponentEnumerator の並び。`format.rs` の表)。登録の無い GUID は COMPONENTNOTFOUND (0x88982F50)
+
+## ビットマップ (wicbitmap・wicedge.golden)
+
+- CreateBitmap の option は下の 28 ビットだけを見て、0 は E_INVALIDARG、1・2 は成功、他は E_OUTOFMEMORY。大きさ 0 は E_INVALIDARG、
+  全体が 2^32 バイト以上なら VALUEOVERFLOW (0x80070216)。断るときは出力先に触らない。画素も解像度も 0、行の幅は 4 の倍数、索引の形式は
+  色の無いパレットを持つ
+- CreateBitmapFromMemory は渡した行の幅のまま写す。断るときは出力先を NULL にする。索引の形式もパレットを持たない
+- CopyPixels の拒みの順は物で違う。ビットマップ: 置き場の NULL、矩形 (負の値は 0x80070216、空とはみ出しは E_INVALIDARG)、据え付け、行の幅、
+  大きさ (0x88982F8C)。切り抜き: 負の値も E_INVALIDARG。変換器: 負の幅と高さ、行の幅、大きさ、源の矩形。向きの変換: 負の幅と高さ、
+  大きさ、源の矩形、行の幅で、縦横を入れ替えるなら行の幅を見ない。入れ替えず裏返すだけなら高さ 0 は S_OK
+- Lock は読むか書くかの旗が要る。読むだけどうしは並び、他は ALREADYLOCKED (0x88982F0D)。書く据え付けの間は CopyPixels も断る。置き場の
+  大きさは「行の幅 × (高さ - 1) + 一行のバイト数」。始まりがバイトの途中なら別のブロック (行の幅は 4 の倍数、大きさは行の幅 × 高さ) に
+  写し、外すときに矩形の画素だけ書き戻す
+
+## 源から作るビットマップ (wicwrap・wicedge.golden)
+
+- option 0: 源が IWICBitmap ならその物に参照を足して返す。他の源なら毎回源を読む物で、パレットと解像度は作ったときの写し。据え付けは写しの
+  ブロックで、書いた画素は捨てる。据え付けの間も CopyPixels は断らない
+- option 1: CopyPixels・Lock・CopyPalette・SetPalette・SetResolution のどれかで初めて全ての画素を写し、源の参照を返す。GetSize と
+  GetResolution では写さず、GetResolution はそれまで源の今の値を答える
+- option 2 と CreateBitmapFromSourceRect: 今写す。矩形は源に切り詰める。3 以上は E_INVALIDARG
+- 索引の形式だけパレットを引き継ぐ。源にパレットが無ければ、0 と 2 は作るときに、1 は初めて使うときに PALETTEUNAVAILABLE
+
+## 変換器 (wicconvert・wicedge.golden)
+
+- Initialize は、源の NULL と 0〜100 でないしきい値だけがやり直せる。その後の拒みは源の参照を二つ持ったまま使えない物にする。順は
+  知らない形式、同じ形式なら成功 (ディザもパレットも見ない)、範囲の外のディザ (9〜) と種類 (13〜)、源のパレット、先のパレット
+- 源への参照は、同じ形式なら三つ、変換するなら四つ
+- 索引の形式へは、渡したパレットが種類より先。色が形式の数より多ければ切り詰めた写しを持つ。決まったパレットは色の数が収まらなければ
+  E_INVALIDARG。1〜7 のディザは白黒と渡したパレットに使えない
+- CopyPalette は、同じ形式なら源のパレット、渡したパレットならその物の今の中身、決まったパレットならその種類。変換の表は Initialize で決まる
+
+## 画素の値
+
+- sRGB の 8 ビットの値と線形の光の間は 256 の節の表を引く。8 ビットへ戻すのは線形の値の 3354 等分の表、16 ビットへ戻すのは節の間の
+  256 等分。明るさは単精度で r × 0.2126 + g × 0.7152 + b × 0.0722 をこの順に足す。2^24 の全ての色で Windows と同じ
+- 8 ビット未満の形式への変換は、行の終わりのバイトの画素の無いビットを置き場のまま残す。写しはバイトごと

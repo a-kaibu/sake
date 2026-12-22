@@ -92,7 +92,7 @@ const fn number_of(kind: Option<Predefined>) -> u32 {
 /// - 拒む: パレットでない物なら `End`
 /// - 後: 決まったパレットの番号でなければ E_INVALIDARG。他は中身をそのパレットにして S_OK (0 でない `transparent` なら透明な色を足す) @test(sake::guests wicpalette::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 色を読むために借りる。パレットの中身は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, u32)) -> Result<Reply, End>)]
@@ -109,7 +109,7 @@ fn initialize_predefined(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, number, tr
 /// - 拒む: パレットでない物なら `End`。色を読めなければ access violation
 /// - 後: 257 色以上と、色があるのに NULL の並びは E_INVALIDARG。他は中身を渡した色にして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 色を読むために借りる。パレットの中身は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32)) -> Result<Reply, End>)]
@@ -123,7 +123,7 @@ fn initialize_custom(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, colors, count)
 /// - 拒む: [`initialize_custom`] の拒むもの
 /// - 後: パレットの中身は渡した色 @test(sake::guests wicpalette::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 色を読むために借りる。パレットの中身は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, Va, u32) -> Result<(), Halt>)]
@@ -145,8 +145,7 @@ fn customized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, colors: Va, count
 /// # 契約
 /// - 拒む: パレットでない物と、絵の源でない物なら `End`。測った拒みのほかは、絵の色から選ぶ規則を持たないので `OptimalPalette` で止まる
 /// - 後: 源の NULL と、2〜256 でない色の数は E_INVALIDARG @test(sake::guests wicpalette::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 変える: なし
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va, u32, u32)) -> Result<Reply, End>)]
@@ -164,7 +163,7 @@ fn initialize_from_bitmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, bitmap, c
 /// - 拒む: パレットでない物なら `End`
 /// - 後: NULL は E_INVALIDARG。他は中身を渡したパレットの写しにして S_OK @test(sake::guests wicpalette::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 色を読むために借りる。パレットの中身は変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32)) -> Result<Reply, End>)]
@@ -180,6 +179,9 @@ fn initialize_from_palette(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, from): (
 /// - 後: 出力先に `of` の答え @test(sake::guests wicpalette::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Va, fn(&Palette) -> u32) -> Result<Reply, End>)]
 fn told(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, out: Va, of: fn(&Palette) -> u32) -> Result<Reply, End> {
     settled(given(out).and_then(|()| palette_at(ctx, api, this)).and_then(|palette| write(ctx, out, &of(&palette).to_le_bytes())))
 }
@@ -209,7 +211,7 @@ fn get_type(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Res
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, Va)) -> Result<Reply, End>)]
 fn get_color_count(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result<Reply, End> {
-    told(ctx, "IWICPalette::GetColorCount", this, out, |palette| u32::try_from(palette.colors().len()).unwrap_or(256))
+    told(ctx, "IWICPalette::GetColorCount", this, out, Palette::count)
 }
 
 /// IWICPalette::GetColors。
