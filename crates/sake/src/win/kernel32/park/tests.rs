@@ -1,16 +1,10 @@
 //! 待つスレッドの列の試験: 並んだ順に取り出し、時間切れと終わったスレッドは列に残らない。
 
 use super::{PARK_ALL, PARK_LOCK, PARK_ONE, Parked, Parking};
-use kome::{AddrWidth, Kernel, Limits, PageSize, Start, ThreadId};
+use crate::win::threads::some_threads;
+use kome::ThreadId;
 
 const LOCK: u32 = 0x1000;
-
-/// 一つのプロセスの、違う `N` 個のスレッド。
-pub(in crate::win) fn threads<const N: usize>() -> [ThreadId; N] {
-    let mut kernel = Kernel::new(crate::host::Runs::default().next(), Limits::DEFAULT).unwrap().0;
-    let process = kernel.create_process(AddrWidth::Bits32, PageSize::new(4096).unwrap()).unwrap().0;
-    std::array::from_fn(|_| kernel.create_thread(process, Start::Ready).unwrap().0)
-}
 
 fn line(waiting: &[(ThreadId, bool)]) -> Parking {
     let mut parking = Parking::default();
@@ -24,7 +18,7 @@ fn taken(parking: &mut Parking, how: u32) -> Vec<ThreadId> {
 
 #[test]
 fn waking_takes_threads_in_line() {
-    let [a, b, c, d] = threads();
+    let [a, b, c, d] = some_threads();
     let mut parking = line(&[(a, true), (b, false), (c, false), (d, true)]);
     assert_eq!(taken(&mut parking, PARK_LOCK), [a]);
     assert_eq!(taken(&mut parking, PARK_LOCK), [b, c]);
@@ -39,7 +33,7 @@ fn waking_takes_threads_in_line() {
 
 #[test]
 fn a_thread_that_gives_up_leaves_the_line() {
-    let [a, b] = threads();
+    let [a, b] = some_threads();
     let mut parking = line(&[(a, false), (b, false)]);
     assert!(parking.leave(LOCK, a));
     assert!(!parking.leave(LOCK, a));
@@ -49,7 +43,7 @@ fn a_thread_that_gives_up_leaves_the_line() {
 
 #[test]
 fn an_ended_thread_leaves_every_line() {
-    let [a, b] = threads();
+    let [a, b] = some_threads();
     let mut parking = line(&[(a, false), (b, false)]);
     parking.queues.insert(LOCK + 4, [Parked { thread: a, exclusive: true }].into());
     assert_eq!(parking.forget(a), None);

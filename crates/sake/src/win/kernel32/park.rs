@@ -286,4 +286,4 @@ pub(in crate::win) fn park_wake(ctx: &mut Ctx<'_, '_, Kernel32>, (address, how, 
 #[cfg(kani)]
 mod proofs;
 #[cfg(test)]
-pub(in crate::win) mod tests;
+mod tests;
