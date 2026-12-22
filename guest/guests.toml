@@ -1820,6 +1820,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "eventw"
+about = "イベントの UTF-16 版 (CreateEventW) の名前・手動と自動・初めの状態を確かめるゲスト (`guest/eventw.c`、体験版 9e38)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "rootfind"
 about = "根のディレクトリの一覧の . と .. (FindFirstFileA・FindNextFileA)を確かめるゲスト (`guest/rootfind.c`)。"
 golden = true
@@ -4163,3 +4169,14 @@ name = "sharemap"
 about = "名前の付いた写像を二つのプロセスで使うゲスト (`guest/sharemap.c`): 読み書き・書くまで共有・SEC_RESERVE の確定が互いに見えることと、持ったまま終わったプロセスの後の写像。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "showmissing"
+about = "無いウィンドウへの ShowWindow の答えと最後のエラーを確かめるゲスト (`guest/showmissing.c`、体験版 9e38)。"
+golden = true
+
+[[guest]]
+name = "restyle"
+about = "見えるウィンドウの様式から WS_VISIBLE を外して隠し、置き直して見せ直すゲスト (`guest/restyle.c`、体験版 9e38)。"
+golden = true
+codepage = 1252

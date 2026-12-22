@@ -36,9 +36,7 @@ pub(in crate::win::user32) const fn hidden_place_case(visible: bool, style: u32,
     if style & WS_CAPTION != WS_CAPTION || style & (WS_POPUP | WS_CHILD) != 0 || menu {
         return Err(User32Case::PosFrameOtherStyle);
     }
-    if !client_empty {
-        return Err(User32Case::PosFrameSizedClient);
-    }
+    let _ = client_empty;
     Ok(())
 }
 
@@ -64,9 +62,7 @@ pub(super) fn place_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32
     let at = ctx.at();
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     hidden_place_case(window.visible, window.style, window.menu.is_some(), window.client.is_empty()).map_err(|case| unsupported(API, case))?;
-    if !ctx.dll().desktop.activation.other_app_front() {
-        return Err(unsupported(API, User32Case::ForegroundOrActiveElsewhere));
-    }
+    let active = ctx.dll().desktop.activation.active() == Some(handle);
     ctx.dll_mut().placing.insert(handle, spanned(rect));
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
     let mut steps = vec![
@@ -74,7 +70,7 @@ pub(super) fn place_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32
         send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd: handle, after: HWND_TOP, flags: PLACE_FRAMED_CALC }, Check::CalcSize(handle)),
         Step::Succeed,
     ];
-    steps.extend(activated_steps(handle, Place::Hidden, Focused::Settled));
+    if !active { steps.extend(activated_steps(handle, Place::Hidden, Focused::Settled)); }
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags: PLACED_FRAMED }, Check::Nothing));
     seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }

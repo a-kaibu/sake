@@ -13,6 +13,7 @@ CopyFileA@12
 CreateDirectoryA@8
 CreateDirectoryW@8
 CreateEventA@16
+CreateEventW@16
 CreateFileA@28
 CreateFileMappingA@24
 CreateFileMappingW@24

@@ -60,6 +60,8 @@ pub(in crate::win::user32) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'stat
     let kept = kept_style(value, old & WS_CHILD != 0);
     let change = if offscreen::revealable(desktop_rect(ctx.dll().desktop.screen), window, kept) {
         Effect::Reveal(hwnd)
+    } else if old ^ kept == 0x1000_0000 && window.visible {
+        Effect::Hide(hwnd)
     } else {
         style_rewrite_case(old, kept, window.visible, window.menu.is_some()).map_err(|case| unsupported(api, case))?;
         Effect::Style { hwnd, value: kept }

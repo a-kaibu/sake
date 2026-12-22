@@ -69,7 +69,8 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
                 Step::Send(Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client.left, y: client.top }))),
             ]
         }
-        (true, true) | (false, false) => return Err(unsupported("ShowWindow", User32Case::ShowActiveOtherForm)),
+        (false, false) => vec![],
+        (true, true) => return Err(unsupported("ShowWindow", User32Case::ShowActiveOtherForm)),
     };
     let desktop = &ctx.dll().desktop;
     let shown = shown_flags(desktop.zorder.contains(&handle), desktop.activation.behind()).map_err(|case| unsupported("ShowWindow", case))?;
