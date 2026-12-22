@@ -15,6 +15,19 @@ jobs:
           persist-credentials: false
       - shell: pwsh
         run: scripts/ci/system-fonts.ps1
+      - name: monobig
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > monobig.exe
+          H4sIAAAAAAAC/+1Xf2wTVRx/t91gYFm7ZJNFK7bLmSiB5e66IiPVdF0ZoEOKHa3K0HXtQVu6dnZ3ssSZdDkgO5smhBgT/kTwDw0xMeJkgNjbcAUDOIYZTFAZEphjmBLkxxxyfl/brYwZMfEPE9l3+b73fd/v533v++P17m3lay2IQAiRaDKZ0YOpBbjgyf0FaO+s4/p9RM1xfa3X16xrCoc2hF2NOrcrGAzxugZOFxaCOl9QZ11l1zWGPFwZhZBtKUI1BIkcI4vfGvd3HuUQjxAFCM1AacakyfB4VFjOyZrHZ7Qtm0QuMm9JATUZB5qsq3F6RYeQ6e+SiyC0GSYT4LTon1PvA/yW8VwLD/MCMhPQjKnFBxf1ZWGPi3chdI1IK3DOaPaUHpnL0jDUuQoGOoNTTcHFy8JcIORO54RzS+EKpuAsaJoeKlpjdzps/htK8Xc6M9pF0mbE3HQoxRfxKh9WiTwNjE8DMpFXBJKGwFIJSMm7ipLI04JEwJ9kXJxCm2BUFAU5HF4ViA4v3g4Oh8ChTTFil0rxHVhETZ8jmJiznT+Bo50IDL5440s9lXkVcIylLnlYo+7oq/hdvb3tVaMZVQqDuzCm8ynYNLQV4qkSx+YJXdXi3TzhMyYukVTUtKUIe7zKHE25U39x0td3LYmQPFx0r+tu+Qq4vs6crbir3t4dKy9k+sVLBHO9fcficnhQ26gechTk9OMW4sfNhcctFf+YJ3wYJSmzeDtX2OafrxT3gg3XTxypl2qo/H3xAUXpiexYi3+Xwk3m6AHs79C1ZDIpHbl1SR4mfcM4V8CSMTKGqx8zxSUtRfzAnJXO3Lok9cpDpHghSXRJQ8/0RkwliC+RBiKDM/fhH+ypIWlA/iU3f3MFrkdV2xhuhZCIgrfKqJYSuwvbRlOq7Uy8EwexH+MO/QjdeLeOLW2vY0qrhRtmUS4Vu6jnUsgLTNx8CEtejLfZHNCo85CUlGDiE80i9WbkxS0dVyBQOJXiEQzsntRT6WuvHiWh97B9wnBbh8ffcK0m9d+YhNGu9DuVfmifldIy8eWQTH6klSBQzExABZUYT2mjT5wBIJzS1YoRn0/llPS80+HP8VZgxxlVgqRwPXfiMwe+8hNWKvVSZfoYRRqVB0loHDFKyDHV0SiYY9r2L/HLF2RSkm+dlHrkX3PVHeUGcXCmetcJsQ+J8cKVwsVloqIRvkqhajdrzeCZFG8XCh+B01ZK5YzVURq7n/TqJiKJGnGwSn/KbPcTXmM2yH7mqhSgVGuw+tl71FH+oHY9BKyiWzrxpyZWSxVI109dEX9WS2dIZ/u5yDFaHJut7jin7oirLd3tOaJ8xyKO3hEGeqzUowi2lqRyjS+PtJJz0rXzo1gNpV1tgxBL7JNjg6QK1VvehJZmwplUyv6oiqqUjkgqShwF2MdwYMXD9a+/sXZd97Fp+t8RfrPg+8ph4CLgkcz1AV85qvEcDm1CzW4Xz3Nh5PZy7o0wLwHznPRlZPz+prnvu/KeLit/r0/fi3bfo7sMuvO6v/4mqcD2GPB8fXq9COZq4DrgJuCtwO8DfwC8B/gg8Df6f78XXvItPt4WDrm55mZYLeN4O+9Z7gp6Ahy2OsM+nqv2pRZVYc7FcxYf3+hqQhPrqlBjk4v3NQQ4a1VWa11hsXNu3hcKZnW2VEWDlrDQ7MVaKxfgeG5Vgx+AeL3M46sOZGyAtQRSWjug3HwWZed4y8aqUCAUzqxq4XaZWUOjglzAwJZ5AgG0wePLSPcR/iJO00NMmvT/BLPoAnouraVL6QX0ItpMv0Db6LW0i/bSIVqgW+l2eje9h/6UPkGfpucwjzM6xsS8zKxj9jKnmXPMTLaQ1bKl7ELWwC5hq9gVbB3bwHrZECuwb7O72U/YA6zMfssuNbxoWG2oN6w3bDK8Y7hsuGqYUa4qn27Cf0d/Ak1Yh+oAEAAA
+          B64
+          set +e
+          timeout 1200 ./monobig.exe > monobig.txt
+          echo "exit-monobig=$?"
+          echo "BEGIN-monobig"
+          gzip -9c monobig.txt | base64 -w 4000
+          echo "END-monobig"
       - name: textwide
         if: always()
         shell: bash
