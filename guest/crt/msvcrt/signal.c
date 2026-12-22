@@ -118,7 +118,8 @@ int raise(int number) {
     if (action == SIG_DFL) {
         ExitProcess(3);
     }
-    *slot = SIG_DFL;
+    /* Windows の msvcrt は、SIGILL と SIGSEGV の所に、隠した NULL をそのまま残す (guest/crtexcept.golden の raised の行)。 */
+    *slot = number == SIGILL || number == SIGSEGV ? (Handler)EncodePointer(NULL) : SIG_DFL;
     if (number == SIGFPE) {
         ((void(__cdecl *)(int, int))(void *)action)(SIGFPE, FPE_EXPLICITGEN);
     } else {

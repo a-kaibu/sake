@@ -22,6 +22,7 @@ IMPORT void WINAPI InitializeCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI EnterCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI LeaveCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI DeleteCriticalSection(CRITICAL_SECTION *section);
+IMPORT void *WINAPI EncodePointer(void *pointer);
 
 /* 確保 (heap.c)。 */
 extern CRITICAL_SECTION heap_lock;

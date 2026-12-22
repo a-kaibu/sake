@@ -24,6 +24,7 @@ IMPORT char ***__p___initenv(void);
 IMPORT unsigned int _controlfp(unsigned int value, unsigned int mask);
 IMPORT int _isatty(int fd);
 IMPORT int _get_osfhandle(int fd);
+IMPORT void *WINAPI EncodePointer(void *pointer);
 
 #define NO_ERRNO 77
 
@@ -209,6 +210,35 @@ static LONG WINAPI on_top(void *pointers) {
 
 IMPORT void *WINAPI SetUnhandledExceptionFilter(void *filter);
 
+static int broken(void *pointers) {
+    const DWORD *record = *(const DWORD *const *)pointers;
+    say("raised.code", (int)record[0]);
+    say("raised.at", record[3] == (DWORD)EncodePointer(NULL));
+    return 1;
+}
+
+/* raise は、SIGILL と SIGSEGV の関数の所に、SIG_DFL でなく隠した NULL (EncodePointer) を残す。 */
+static void raised(void) {
+    static const struct {
+        int number;
+        DWORD code;
+    } signals[] = {{4, 0xC000001Du}, {11, 0xC0000005u}, {8, 0xC000008Du}};
+    int i;
+    for (i = 0; i < (int)(sizeof signals / sizeof signals[0]); i++) {
+        signal(signals[i].number, (void(__cdecl *)(int))(void *)on_signal);
+        raise(signals[i].number);
+        __try {
+            say("raised.filter", _XcptFilter(signals[i].code, NULL));
+        } __except (broken(_exception_info())) {
+            say("raised.caught", signals[i].number);
+        }
+        signal(signals[i].number, (void(__cdecl *)(int))(void *)on_signal);
+        raise(signals[i].number);
+        say("raised.old", (void *)signal(signals[i].number, (void(__cdecl *)(int))0) == EncodePointer(NULL));
+        say("raised.reset", (int)signal(signals[i].number, (void(__cdecl *)(int))0));
+    }
+}
+
 static void filters(void) {
     __try {
         toss(0xE000000Au);
@@ -335,6 +365,7 @@ void entry(void) {
     inside_other();
     crossed();
     filters();
+    raised();
     registered();
     say("initenv", __p___initenv() == &__initenv);
     controls();
