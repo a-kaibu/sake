@@ -9,7 +9,8 @@ typedef long long LONGLONG;
 typedef void *HANDLE;
 typedef void *LPVOID;
 typedef const char *LPCSTR;
-typedef unsigned int SIZE_T;
+/* 番地の幅の整数 (i686 は 4 バイト、x64 は 8 バイト)。 */
+typedef __SIZE_TYPE__ SIZE_T;
 
 #define WINAPI __stdcall
 #define IMPORT __declspec(dllimport)
@@ -21,7 +22,7 @@ typedef unsigned int SIZE_T;
 #define NULL ((void *)0)
 #define TRUE 1
 #define FALSE 0
-#define INVALID_HANDLE_VALUE ((HANDLE)(unsigned int)0xFFFFFFFFu)
+#define INVALID_HANDLE_VALUE ((HANDLE)(SIZE_T)-1)
 #define STD_OUTPUT_HANDLE ((DWORD)-11)
 #define STD_ERROR_HANDLE ((DWORD)-12)
 #define GENERIC_READ 0x80000000u
