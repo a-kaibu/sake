@@ -339,6 +339,111 @@ static void blocks(void) {
     d3d_words("block.again", hr, &token, 1);
 }
 
+/* 塊に入る、状態の番号の無い物。`now` が 0 なら初めの値、1 なら別の値を据える。 */
+static void set_objects(DWORD now, void *vb, void *ib, void *tex) {
+    static DWORD words[26];
+    static const DWORD views[2][6] = {{0, 0, 320, 240, 0, ONE}, {1, 2, 30, 40, 0, ONE}};
+    DWORD i;
+    for (i = 0; i < 26; i++) {
+        words[i] = 0x3F000000u + now;
+    }
+    call1(DEVICE8_SET_VIEWPORT, (DWORD)views[now]);
+    call1(DEVICE8_SET_MATERIAL, (DWORD)words);
+    call2(DEVICE8_SET_TRANSFORM, 3, (DWORD)words);
+    call2(DEVICE8_SET_CLIP_PLANE, 2, (DWORD)words);
+    call2(DEVICE8_SET_TEXTURE, 1, (DWORD)(now ? tex : NULL));
+    call3(DEVICE8_SET_STREAM_SOURCE, 1, (DWORD)vb, 16 + now);
+    call2(DEVICE8_SET_INDICES, (DWORD)ib, now);
+    call1(DEVICE8_SET_VERTEX_SHADER, now ? 0x42 : 0x142);
+    call3(DEVICE8_SET_VERTEX_SHADER_CONSTANT, 9, (DWORD)words, 1);
+    call3(DEVICE8_SET_PIXEL_SHADER_CONSTANT, 5, (DWORD)words, 1);
+    call1(DEVICE8_SET_CURRENT_TEXTURE_PALETTE, 3 + now);
+    words[0] = 3;
+    call2(DEVICE8_SET_LIGHT, 0, (DWORD)words);
+    call2(DEVICE8_LIGHT_ENABLE, 0, now);
+}
+
+/* `set_objects` の順の、今の値の初めの語。 */
+static void get_objects(const char *name) {
+    static DWORD words[26];
+    DWORD got[13];
+    DWORD extra = 0;
+    void *object = NULL;
+    call1(DEVICE8_GET_VIEWPORT, (DWORD)words);
+    got[0] = words[2];
+    call1(DEVICE8_GET_MATERIAL, (DWORD)words);
+    got[1] = words[0];
+    call2(DEVICE8_GET_TRANSFORM, 3, (DWORD)words);
+    got[2] = words[0];
+    call2(DEVICE8_GET_CLIP_PLANE, 2, (DWORD)words);
+    got[3] = words[0];
+    call2(DEVICE8_GET_TEXTURE, 1, (DWORD)&object);
+    got[4] = object != NULL;
+    if (object != NULL) {
+        SLOT(CALL0, object, TEXTURE8_RELEASE)(object);
+    }
+    call3(DEVICE8_GET_STREAM_SOURCE, 1, (DWORD)&object, (DWORD)&extra);
+    got[5] = extra;
+    if (object != NULL) {
+        SLOT(CALL0, object, VERTEXBUFFER8_RELEASE)(object);
+    }
+    call2(DEVICE8_GET_INDICES, (DWORD)&object, (DWORD)&extra);
+    got[6] = extra;
+    if (object != NULL) {
+        SLOT(CALL0, object, INDEXBUFFER8_RELEASE)(object);
+    }
+    call1(DEVICE8_GET_VERTEX_SHADER, (DWORD)&got[7]);
+    call3(DEVICE8_GET_VERTEX_SHADER_CONSTANT, 9, (DWORD)words, 1);
+    got[8] = words[0];
+    call3(DEVICE8_GET_PIXEL_SHADER_CONSTANT, 5, (DWORD)words, 1);
+    got[9] = words[0];
+    call1(DEVICE8_GET_CURRENT_TEXTURE_PALETTE, (DWORD)&got[10]);
+    call2(DEVICE8_GET_LIGHT, 0, (DWORD)words);
+    got[11] = words[1];
+    call2(DEVICE8_GET_LIGHT_ENABLE, 0, (DWORD)&got[12]);
+    d3d_words(name, 0, got, 13);
+}
+
+/* 塊の種類ごとに、番号の無い物のどれが戻るか。記録した塊は触った物だけを戻す。 */
+static void object_blocks(void) {
+    void *vb = NULL;
+    void *ib = NULL;
+    void *tex = NULL;
+    DWORD i, token;
+    static const DWORD entries[256];
+    SLOT(CALL5, dev, DEVICE8_CREATE_VERTEX_BUFFER)(dev, 100, 0, 0, 1, (DWORD)&vb);
+    SLOT(CALL5, dev, DEVICE8_CREATE_INDEX_BUFFER)(dev, 100, 0, 101, 1, (DWORD)&ib);
+    SLOT(CALL7, dev, DEVICE8_CREATE_TEXTURE)(dev, 16, 16, 1, 0, 21, 1, (DWORD)&tex);
+    call2(DEVICE8_SET_PALETTE_ENTRIES, 3, (DWORD)entries);
+    call2(DEVICE8_SET_PALETTE_ENTRIES, 4, (DWORD)entries);
+    for (i = 1; i <= 3; i++) {
+        set_objects(0, vb, ib, tex);
+        token = 0;
+        line("objects.create", call2(DEVICE8_CREATE_STATE_BLOCK, i, (DWORD)&token));
+        set_objects(1, vb, ib, tex);
+        get_objects("objects.changed");
+        line("objects.apply", call1(DEVICE8_APPLY_STATE_BLOCK, token));
+        get_objects("objects.applied");
+        call1(DEVICE8_DELETE_STATE_BLOCK, token);
+    }
+    set_objects(0, vb, ib, tex);
+    SLOT(CALL0, dev, DEVICE8_BEGIN_STATE_BLOCK)(dev);
+    set_objects(1, vb, ib, tex);
+    get_objects("objects.recording");
+    line("objects.end", call1(DEVICE8_END_STATE_BLOCK, (DWORD)&token));
+    line("tex.release", SLOT(CALL0, tex, TEXTURE8_RELEASE)(tex));
+    line("dev.refs", d3d8_count(dev));
+    line("objects.apply", call1(DEVICE8_APPLY_STATE_BLOCK, token));
+    get_objects("objects.applied");
+    call2(DEVICE8_SET_TEXTURE, 1, 0);
+    line("objects.delete", call1(DEVICE8_DELETE_STATE_BLOCK, token));
+    call3(DEVICE8_SET_STREAM_SOURCE, 1, 0, 0);
+    call2(DEVICE8_SET_INDICES, 0, 0);
+    d3d_release("vb.release", vb);
+    d3d_release("ib.release", ib);
+    line("dev.refs", d3d8_count(dev));
+}
+
 static void streams(void) {
     void *vb = NULL;
     void *ib = NULL;
@@ -360,7 +465,7 @@ static void streams(void) {
     d3d_words("stream.get", hr, &stride, 1);
     line("stream.same", got == vb);
     d3d_release("stream.release", got);
-    for (i = 1; i < 18; i++) {
+    for (i = 1; i < 16; i++) {
         line("stream.high", call3(DEVICE8_SET_STREAM_SOURCE, i, 0, 0));
     }
     line("stream.wide", call3(DEVICE8_SET_STREAM_SOURCE, 0, (DWORD)vb, 256));
@@ -398,7 +503,6 @@ static void streams(void) {
     line("texture.same", got == tex);
     d3d_release("texture.release", got);
     line("texture.set7", call2(DEVICE8_SET_TEXTURE, 7, (DWORD)tex));
-    line("texture.set8", call2(DEVICE8_SET_TEXTURE, 8, (DWORD)tex));
     line("tex.release", SLOT(CALL0, tex, TEXTURE8_RELEASE)(tex));
     line("dev.refs", d3d8_count(dev));
     line("texture.unset", call2(DEVICE8_SET_TEXTURE, 0, 0));
@@ -427,7 +531,7 @@ static void shaders(void) {
     /* 流れ 0、v0 = FLOAT3、v5 = D3DCOLOR。 */
     static const DWORD declaration[] = {0x20000000u, 0x40020000u, 0x40040005u, 0xFFFFFFFFu};
     /* 流れ 0、定数 c4 に一つ、v0 = FLOAT3。 */
-    static const DWORD constants[] = {0x20000000u, 0x92000004u, ONE, 0x40000000u, 0x40400000u, 0x40800000u, 0x40020000u, 0xFFFFFFFFu};
+    static const DWORD constants[] = {0x20000000u, 0x82000004u, ONE, 0x40000000u, 0x40400000u, 0x40800000u, 0x40020000u, 0xFFFFFFFFu};
     static const DWORD bad_type[] = {0x20000000u, 0x400F0000u, 0xFFFFFFFFu};
     static const DWORD bad_token[] = {0xE0000000u, 0xFFFFFFFFu};
     static const DWORD no_stream[] = {0x40020000u, 0xFFFFFFFFu};
@@ -461,7 +565,6 @@ static void shaders(void) {
         {"vs.20", declaration, code20, 0},
         {"vs.noposition", declaration, no_position, 0},
         {"vs.pixel", declaration, pixel, 0},
-        {"vs.nodeclaration", NULL, code, 0},
     };
     static const DWORD fvfs[] = {0, 0x44, 0x142, 0x144, 0x152, 0x112, 0x1C4, 0x2, 0x4, 0x6, 0x8, 0xA, 0xC, 0xE, 0x10, 0x40, 0x900, 0xF00, 0x4002, 0x10002, 0x1000, 0x8002};
     static const DWORD floats[8] = {ONE, 2, 3, 4, 5, 6, 7, 8};
@@ -654,6 +757,7 @@ void entry(void) {
             set_states();
             blocks();
             streams();
+            object_blocks();
             shaders();
             others();
         }

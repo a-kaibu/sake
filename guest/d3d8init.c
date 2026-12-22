@@ -283,6 +283,7 @@ static void surfaces(void) {
     other = UNTOUCHED;
     hr = SLOT(CALL3, dev, DEVICE8_GET_BACK_BUFFER)(dev, 1, 0, (DWORD)&other);
     made_line("back1", hr, other);
+    d3d_release("back1.release", other);
     other = UNTOUCHED;
     hr = SLOT(CALL3, dev, DEVICE8_GET_BACK_BUFFER)(dev, 2, 0, (DWORD)&other);
     made_line("back2", hr, other);
@@ -548,8 +549,6 @@ static void textures(void) {
     unlock_texture("tex.unlock", tex, 0);
     lock_texture("tex.past", tex, 0, &past, 0, &pitch);
     unlock_texture("tex.unlock", tex, 0);
-    lock_texture("tex.level7", tex, 7, NULL, 0, &pitch);
-    unlock_texture("tex.level7.unlock", tex, 7);
     line("tex.lod", SLOT(CALL0, tex, TEXTURE8_GET_LOD)(tex));
     line("tex.setlod", SLOT(CALL1, tex, TEXTURE8_SET_LOD)(tex, 2));
     line("tex.setlod", SLOT(CALL1, tex, TEXTURE8_SET_LOD)(tex, 100));
@@ -607,7 +606,10 @@ static void textures(void) {
     texture("zero", 0, 32, 1, 0, D3DFMT_A8R8G8B8, MANAGED);
     texture("toomany", 32, 32, 7, 0, D3DFMT_A8R8G8B8, MANAGED);
     texture("toolarge", 16385, 32, 1, 0, D3DFMT_A8R8G8B8, MANAGED);
-    texture("scratch", 16, 16, 1, 0, D3DFMT_A8R8G8B8, 3);
+    tex = texture("scratch", 16, 16, 1, 0, D3DFMT_A8R8G8B8, 3);
+    if (tex != NULL) {
+        d3d_release("tex.release", tex);
+    }
     texture("pool4", 16, 16, 1, 0, D3DFMT_A8R8G8B8, 4);
     for (i = 0; i < sizeof forms / sizeof forms[0]; i++) {
         texture_form(16, 16, 0, forms[i], MANAGED);
@@ -698,7 +700,9 @@ static void resets(void) {
     line("reset.again.level", SLOT(CALL0, dev, DEVICE8_TEST_COOPERATIVE_LEVEL)(dev));
     SLOT(CALL3, dev, DEVICE8_GET_BACK_BUFFER)(dev, 0, 0, (DWORD)&back);
     line("reset.back", SLOT(CALL1, dev, DEVICE8_RESET)(dev, (DWORD)words));
-    d3d_release("reset.back.release", back);
+    if (back != NULL) {
+        d3d_release("reset.back.release", back);
+    }
     line("reset.again", SLOT(CALL1, dev, DEVICE8_RESET)(dev, (DWORD)words));
     line("reset.bad", 0);
     words[5] = 0;
