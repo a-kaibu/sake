@@ -15,18 +15,18 @@ fn made(source: &Path, out: &Path) -> Result<(SystemTime, Vec<u8>), String> {
 }
 
 /// 空の、ゲストのソースのフォルダとオブジェクトのフォルダ。
-fn folders(scratch: &Scratch) -> (PathBuf, PathBuf) {
+fn folders(scratch: &Scratch) -> std::io::Result<(PathBuf, PathBuf)> {
     let (source, out) = (scratch.join("guest"), scratch.join("out"));
     for dir in [&source, &out] {
-        fs::create_dir(dir).unwrap();
+        fs::create_dir(dir)?;
     }
-    (source, out)
+    Ok((source, out))
 }
 
 #[test]
 fn an_object_is_made_again_only_when_a_file_it_takes_in_changes() {
     let scratch = Scratch::new("kept objects").unwrap();
-    let (source, out) = folders(&scratch);
+    let (source, out) = folders(&scratch).unwrap();
     // 取り込むものはヘッダに限らない (guest/crt は .c を取り込む)。
     fs::write(source.join("one.c"), "#include \"part.c\"\nint one(void) { return PART; }\n").unwrap();
     fs::write(source.join("part.c"), "#define PART 1\n").unwrap();
@@ -55,7 +55,7 @@ fn an_object_is_made_again_only_when_a_file_it_takes_in_changes() {
 #[test]
 fn a_function_is_never_cast_to_a_type_that_does_not_fit() {
     let scratch = Scratch::new("cast functions").unwrap();
-    let (source, out) = folders(&scratch);
+    let (source, out) = folders(&scratch).unwrap();
     let program = |cast: &str| format!("int __stdcall kind(char c);\ntypedef int(__stdcall *Same)(char);\ntypedef int(__stdcall *Other)(unsigned);\nvoid *one(void) {{ return (void *)({cast})kind; }}\n");
     fs::write(source.join("one.c"), program("Same")).unwrap();
     made(&source, &out).unwrap();
