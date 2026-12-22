@@ -149,6 +149,13 @@ fn menu_tables(guest: &Path, out: &Path, cp932: &str) -> Result<[PathBuf; 7], Bo
     Ok(paths)
 }
 
+/// GDI+ の表を `OUT_DIR` に書き、読んだファイルを返す。
+fn gdiplus_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 1], Box<dyn Error>> {
+    let gdipbrk = guest.join("gdipbrk.golden");
+    emit(out, &gdipbrk, "breaks_table.rs", breaks::generate)?;
+    Ok([gdipbrk])
+}
+
 /// 書体の列挙の表を guest/fontenum.golden (1252)・guest/fontenum.932.txt (932)・guest/fontfam.ja-golden (932 の家族の列挙)・guest/widefont.ja-golden と guest/meiryow.ja-golden (932 の W の列挙) から
 /// `OUT_DIR/fontlist_table.rs` に書き、読んだ五つのファイルを返す。
 fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 5], Box<dyn Error>> {
@@ -249,8 +256,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     let table = indexed::system_colors(&fs::read_to_string(&dcstate)?).map_err(|error| format!("{}: {error}", dcstate.display()))?;
     fs::write(out.join("syscolor_table.rs"), literal::readable(&table))?;
     let [fontenum, fontenum_932, fontfam, widefont, meiryow] = fontlist_tables(&guest, &out)?;
-    let gdipbrk = guest.join("gdipbrk.golden");
-    emit(&out, &gdipbrk, "breaks_table.rs", breaks::generate)?;
     let gdiplist = guest.join("gdiplist.golden");
     emit(&out, &gdiplist, "families_table.rs", |golden| families::generate(golden, "WESTERN", "CI の 1252 の Windows"))?;
     let menu_files = menu_tables(&guest, &out, &measured)?;
@@ -271,7 +276,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     emit(&out, &d3d9state, "d3d9_state.rs", d3d9::states)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localealt, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, gdipbrk, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
+    let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localealt, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, meiryow, gdiplist, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese, guest.join("bestfit.golden")];
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dxfont);
@@ -279,6 +284,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     files.extend(direct3d_tables(&guest, &out, "d3d8", d3d8::generate)?);
     files.extend(direct3d_tables(&guest, &out, "d3d9", d3d9::generate)?);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
+    files.extend(gdiplus_tables(&guest, &out)?);
     walk(&guest.join("crt"), &mut files)?;
     for entry in fs::read_dir(&crates)? {
         let dir = entry?.path();
