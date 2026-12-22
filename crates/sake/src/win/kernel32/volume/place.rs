@@ -68,25 +68,78 @@ pub(super) enum Spelling {
 /// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
 #[flux_rs::spec(fn(&[u16]) -> Spelling)]
 pub(super) fn spelling(text: &[u16]) -> Spelling {
-    let known = |target: Target, closed: bool| Spelling::Known(Place { target, closed });
     let Some(&first) = text.first() else { return known(Target::Empty, false) };
+    let second = text.get(1).copied().unwrap_or(0);
     let closed = text.last().copied().is_some_and(separator);
-    if separator(first) && text.get(1).copied().is_some_and(separator) {
-        let prefixed = text.starts_with(&[BACKSLASH, BACKSLASH, QUESTION, BACKSLASH]) || text.starts_with(&[BACKSLASH, BACKSLASH, DOT, BACKSLASH]);
-        return match (prefixed, text.get(4), text.get(5), text.get(6), text.len()) {
-            (true, Some(&drive), Some(&COLON), None, 6) if is_c(drive) => known(Target::Device, false),
-            (true, Some(&drive), Some(&COLON), Some(&BACKSLASH), 7) if !separator(drive) => known(root_of(drive), true),
-            _ => Spelling::Unmeasured,
-        };
+    if separator(first) && separator(second) {
+        return device(text);
     }
-    if text.get(1) == Some(&COLON) && !separator(first) {
-        let tail = text.get(2..).unwrap_or_default();
+    let tail = text.get(2..).unwrap_or_default();
+    if second == COLON && !separator(first) {
         if !is_c(first) {
             return known(Target::OtherDrive, closed || tail.is_empty());
         }
-        let blank = tail.first().copied().is_some_and(separator) && tail.iter().skip(1).all(|unit| *unit == SPACE);
-        return if tail.is_empty() || blank { known(Target::Root, true) } else { Spelling::Path(closed) };
+        return if tail.is_empty() || blank(tail) { known(Target::Root, true) } else { Spelling::Path(closed) };
     }
+    if part_ends_with_colon(text) { known(Target::Invalid, closed) } else { Spelling::Path(closed) }
+}
+
+/// 記憶域に問わずに決まる形。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: `target` と `closed` の `Known` @kani(drive_spellings)
+#[flux_rs::spec(fn(Target, bool) -> Spelling)]
+const fn known(target: Target, closed: bool) -> Spelling {
+    Spelling::Known(Place { target, closed })
+}
+
+/// 区切り二つで始まる名前 `text` の形。
+///
+/// # 契約
+/// - 拒む: `\\?\` か `\\.\` の後が `C:` と `x:\` でなければ `Unmeasured`
+/// - 後: `C:` はドライブの装置、`x:\` は [`root_of`] の根 @kani(drive_spellings) @test(sake::guests volinfo::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
+#[flux_rs::spec(fn(&[u16]) -> Spelling)]
+fn device(text: &[u16]) -> Spelling {
+    let mut head = [0u16; 7];
+    for (slot, unit) in head.iter_mut().zip(text) {
+        *slot = *unit;
+    }
+    let [one, two, mark, three, drive, colon, last] = head;
+    let prefixed = one == BACKSLASH && two == BACKSLASH && (mark == QUESTION || mark == DOT) && three == BACKSLASH && colon == COLON;
+    if prefixed && text.len() == 6 && is_c(drive) {
+        known(Target::Device, false)
+    } else if prefixed && text.len() == 7 && last == BACKSLASH && !separator(drive) {
+        known(root_of(drive), true)
+    } else {
+        Spelling::Unmeasured
+    }
+}
+
+/// `C:` の後 `tail` が、区切り一つと空白だけか。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 区切りで始まり、残りが全て空白なら真 @kani(drive_spellings)
+///
+/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
+#[flux_rs::spec(fn(&[u16]) -> bool)]
+fn blank(tail: &[u16]) -> bool {
+    let Some((first, rest)) = tail.split_first() else { return false };
+    separator(*first) && rest.iter().all(|unit| *unit == SPACE)
+}
+
+/// 名前 `text` の最初の部分 (区切りの前まで) が `:` で終わるか。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 最初の区切りの前の単位が `:` なら真 (部分が空なら偽) @kani(drive_spellings)
+///
+/// 篩型で絞らない: 単位はゲストの値で、u16 の全ての値をとる
+#[flux_rs::spec(fn(&[u16]) -> bool)]
+fn part_ends_with_colon(text: &[u16]) -> bool {
     let mut colon = false;
     for unit in text {
         if separator(*unit) {
@@ -94,7 +147,7 @@ pub(super) fn spelling(text: &[u16]) -> Spelling {
         }
         colon = *unit == COLON;
     }
-    if colon { known(Target::Invalid, closed) } else { Spelling::Path(closed) }
+    colon
 }
 
 /// ドライブの文字 `drive` が C か。

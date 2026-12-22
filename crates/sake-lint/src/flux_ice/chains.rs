@@ -18,6 +18,9 @@
 //! - 借りた先を分ける match の腕の中で、同じ借りた先へ入れる (`match *slot { Some((seen, value)) if seen == *raw => value,
 //!   Some(_) | None => { .. *slot = Some((*raw, value)); value } }`): 同じく「error jumping to join point」で止まった (画素の行の
 //!   覚えた色、gdi32/draw/pixel.rs)。写した値を if で分け、入れるのは分けた後にする。
+//! - 切れ端の先頭を、固定長の配列の型紙で比べる (`matches!(text.get(..4), Some(&[BACKSLASH, BACKSLASH, QUESTION | DOT, BACKSLASH]))`):
+//!   flux-refineck の type_env.rs が「unexpected type with free vars」で止まった (ドライブの名前の前置き、
+//!   kernel32/volume/place.rs)。`starts_with` で比べるか、配列へ写してから一つずつ比べる。
 
 use crate::{Repo, Report};
 
@@ -32,6 +35,9 @@ fn chained(line: &str) -> Option<&'static str> {
     }
     if line.contains(".into_iter().flatten().copied()") {
         return Some("Option の並びを平らにして写すと Flux が ICE で止まる (impossible case reached。if let と for 文で積む)");
+    }
+    if line.split_once("matches!(").and_then(|(_, rest)| rest.split_once(".get(..")).is_some_and(|(_, rest)| rest.contains("Some(&[")) {
+        return Some("切れ端の先頭を固定長の配列の型紙で比べると Flux が ICE で止まる (unexpected type with free vars。starts_with で比べる)");
     }
     let returned = line.split_once(": Fn(i32, i32) -> ").and_then(|(_, rest)| rest.bytes().next());
     if returned.is_some_and(|byte| byte.is_ascii_uppercase()) {
@@ -250,6 +256,17 @@ fn broken(slot: &mut Option<(u32, u32)>, raw: u32) -> u32 {
 }
 ";
 
+const PREFIXED: &str = "
+fn broken(text: &[u16]) -> bool {
+    matches!(text.get(..2), Some(&[0x5C, 0x5C | 0x2F]))
+}
+";
+
+/// 自己試験: 名前の前置きを、固定長の配列の型紙で比べる (PR #233 の flux の失敗)。
+pub(super) fn prefixed(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/kernel32/volume/place.rs", PREFIXED);
+}
+
 /// 自己試験: 根の DLL を、組の形の filter と map で選ぶ。
 pub(super) fn selected(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/leave.rs", SELECTED);
@@ -294,7 +311,7 @@ pub(super) fn remembered(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, REMEMBERED, SELECTED, check};
+    use super::{COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, PREFIXED, REMEMBERED, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -305,7 +322,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
+        for text in [SELECTED, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, PREFIXED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -313,6 +330,8 @@ mod tests {
     #[test]
     fn shapes_flux_accepts_are_left_alone() {
         assert_eq!(count("face.cmap.get(at).filter(|(have, _)| *have == code).map(|(_, glyph)| *glyph)"), 0);
+        assert_eq!(count(&PREFIXED.replace("matches!(text.get(..2), Some(&[0x5C, 0x5C | 0x2F]))", "text.starts_with(&[0x5C, 0x5C])")), 0);
+        assert_eq!(count("    if data.get(..2) != Some(&[0xFF, 0xD8]) {"), 0);
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
         // 一重の繰り返し、別の関数の繰り返し。
         assert_eq!(count(&NUMBERED.replace("for row in rows {", "if let Some(row) = rows.first() {")), 0);
