@@ -3,7 +3,6 @@
 //! 子のウィンドウは自分の面を持たず、いちばん上の親の面に描く ([`super::shared`])。面の欄はこのファイルの外から見えないので、GDI も
 //! DirectDraw も動画も [`User::draw`] か [`User::cover`] を通り、子の面だけに書いて画面に出ないことは起こらない。
 
-use std::borrow::Cow;
 
 use super::shared::Shared;
 use super::{Hwnd, User};
@@ -46,21 +45,21 @@ impl Drawn {
 }
 
 impl User {
-    /// ウィンドウ `hwnd` のクライアントの画素。まだ描いていなければ短いか空。
+    /// ウィンドウ `hwnd` のクライアントの画素のうち、バイトの範囲 `range` の写し (子の写しの全体を作らない)。
     ///
     /// # 契約
     /// - 拒む: ウィンドウか先祖が無ければ `None`
-    /// - 後: 面の画素。子はいちばん上の親の面の中の写し @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(a_child_draws_on_the_surface_the_host_sees)
+    /// - 後: クライアントの画素 (上から下への 32 ビットの行) のその範囲。子はいちばん上の親の面の中の画素、面の外と、まだ描いていない面は 0 @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(a_child_draws_on_the_surface_the_host_sees)
     ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    /// 篩型で絞らない: 範囲はどの値でも (外は 0)
     #[must_use]
-    #[flux_rs::spec(fn(&Self, Hwnd) -> Option<Cow<[u8]>>)]
-    pub(in crate::win) fn pixels(&self, hwnd: Hwnd) -> Option<Cow<'_, [u8]>> {
+    #[flux_rs::spec(fn(&Self, Hwnd, core::ops::Range<usize>) -> Option<Vec<u8>>)]
+    pub(in crate::win) fn pixels_in(&self, hwnd: Hwnd, range: core::ops::Range<usize>) -> Option<Vec<u8>> {
         let root = self.root(hwnd)?;
         let canvas = &self.windows.get(&root)?.canvas;
         Some(match self.shared(hwnd) {
-            Some(shared) => Cow::Owned(shared.lift(&canvas.0)),
-            None => Cow::Borrowed(&canvas.0),
+            Some(shared) => shared.lift(&canvas.0, range),
+            None => canvas.0.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec),
         })
     }
 
@@ -84,7 +83,7 @@ impl User {
         canvas.resize(Shared::len(size), 0);
         let drawn = match shared {
             Some(shared) => {
-                let mut pixels = shared.lift(canvas);
+                let mut pixels = shared.lift(canvas, 0..Shared::len(shared.size()));
                 let drawn = draw(&mut pixels);
                 if drawn.is_ok() {
                     shared.lower(canvas, &pixels);

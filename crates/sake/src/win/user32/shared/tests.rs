@@ -104,7 +104,11 @@ fn a_child_row_maps_pixel_by_pixel() {
                         let (rx, ry) = (across + x, down + y);
                         pixel(if inside(rx, ry, root_size) { ry * root_size.0 + rx + 1 } else { 0 })
                     }).collect();
-                    assert_eq!(shared.lift(&surface), lifted);
+                    assert_eq!(shared.lift(&surface, 0..lifted.len()), lifted);
+                    // 行の途中から行の途中までの範囲も、全体の写しのその範囲。
+                    for range in [0..4, 4..lifted.len(), lifted.len() / 3..lifted.len() * 2 / 3, lifted.len()..lifted.len()] {
+                        assert_eq!(shared.lift(&surface, range.clone()), lifted.get(range).unwrap_or_default());
+                    }
                     let drawn: Vec<u8> = (0..size.0 * size.1).flat_map(|at| pixel(at + 1000)).collect();
                     let expected: Vec<u8> = (0..root_size.1).flat_map(|y| (0..root_size.0).map(move |x| (x, y))).flat_map(|(x, y)| {
                         let (cx, cy) = (x - across, y - down);
@@ -147,7 +151,8 @@ fn a_child_draws_on_the_surface_the_host_sees() {
     assert_eq!(user.draw(Hwnd(4), |pixels| { pixels.fill(9); Err::<(), u8>(7) }), Some(Err(7)));
     assert_eq!(user.take_drawn(Hwnd(2)), None);
     assert_eq!(user.draw(Hwnd(4), |pixels| { *pixels = vec![5; 8]; Ok::<(), u8>(()) }), Some(Ok(())));
-    assert_eq!(user.pixels(Hwnd(4)).as_deref(), Some(&[5, 5, 5, 5, 0, 0, 0, 0][..]));
+    assert_eq!(user.pixels_in(Hwnd(4), 0..8), Some(vec![5, 5, 5, 5, 0, 0, 0, 0]));
+    assert_eq!((user.pixels_in(Hwnd(4), 2..6), user.pixels_in(Hwnd(6), 0..1)), (Some(vec![5, 5, 0, 0]), None));
     let mut expected = vec![0; 24];
     expected[8..12].fill(5);
     assert_eq!(user.take_drawn(Hwnd(2)), Some(expected));
