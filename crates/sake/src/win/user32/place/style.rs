@@ -1,4 +1,4 @@
-//! SetWindowLongA の様式 (GWL_STYLE) と拡張様式 (GWL_EXSTYLE) の書き換え。
+//! SetWindowLongA・SetWindowLongW の様式 (GWL_STYLE) と拡張様式 (GWL_EXSTYLE) の書き換え。
 
 use super::{WS_CHILD, WS_EX_TOPMOST};
 use crate::end::End;
@@ -61,12 +61,12 @@ const POPUP_FRAME: u32 = frame::CAPTIONED_POPUP_BODY | frame::WS_MAXIMIZEBOX;
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let (old, visible, menu) = ctx.dll().window(hwnd.0).map_or((0, false, false), |window| (window.style, window.visible, window.menu.is_some()));
     let kept = kept_style(value, old & WS_CHILD != 0);
-    style_rewrite_case(old, kept, visible, menu).map_err(|case| unsupported("SetWindowLongA", case))?;
+    style_rewrite_case(old, kept, visible, menu).map_err(|case| unsupported(api, case))?;
     let send = |message, new| Step::Send(Send { hwnd, message, wparam: Param::Value(caption::GWL_STYLE), lparam: Param::Style([old, new]), check: Check::Nothing });
     let mut steps = vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::Style { hwnd, value: kept }), send(WM_STYLECHANGED, kept)];
     if old != kept && kept & frame::WS_CAPTION != frame::WS_CAPTION {
@@ -122,11 +122,11 @@ pub(in crate::win::user32) const fn ex_style_rewrite(old: u32, value: u32) -> Re
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_ex_style(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32) -> Result<Reply, End>)]
+pub(in crate::win::user32) fn set_ex_style(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let old = ctx.dll().window(hwnd.0).map_or(0, |window| window.ex_style);
-    let new = ex_style_rewrite(old, value).map_err(|case| unsupported("SetWindowLongA", case))?;
+    let new = ex_style_rewrite(old, value).map_err(|case| unsupported(api, case))?;
     let send = |message, after| Step::Send(Send { hwnd, message, wparam: Param::Value(caption::GWL_EXSTYLE), lparam: Param::Style([old, after]), check: Check::Nothing });
     seq::run(ctx, at.thread, vec![send(WM_STYLECHANGING, value), Step::Effect(Effect::ExStyle { hwnd, value: new }), send(WM_STYLECHANGED, new)], Done::Value(old))
 }

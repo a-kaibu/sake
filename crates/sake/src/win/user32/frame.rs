@@ -725,23 +725,22 @@ pub struct Placement {
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u32, u32, [u32; 4]) -> Result<Placement, End>)]
-pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
-    const API: &str = "CreateWindowExA";
+#[flux_rs::spec(fn(&str, u32, u32, [u32; 4]) -> Result<Placement, End>)]
+pub fn placement(api: &'static str, style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<Placement, End> {
     let overlapped = style & WS_POPUP == 0;
     // 重なるウィンドウの枠に関わらない拡張の様式だけを測った (guest/exbits.golden)。WS_EX_WINDOWEDGE は渡さなくても足される (guest/otherwin.golden)。
     if (ex_style & !(FRAME_NEUTRAL_EX | WS_EX_WINDOWEDGE) != 0 && !tool_window(style, ex_style)) || (ex_style != 0 && !overlapped) {
-        return Err(unsupported(API, User32Case::ExtendedStyle));
+        return Err(unsupported(api, User32Case::ExtendedStyle));
     }
     let (style, ex_style, (left, top), (cx, cy)) = if overlapped {
         if [cx, cy].contains(&CW_USEDEFAULT) {
-            return Err(unsupported(API, User32Case::DefaultSize));
+            return Err(unsupported(api, User32Case::DefaultSize));
         }
-        let style = overlapped_style(style).ok_or(unsupported(API, User32Case::OtherOverlappedStyle))?;
+        let style = overlapped_style(style).ok_or(unsupported(api, User32Case::OtherOverlappedStyle))?;
         let origin = match (x == CW_USEDEFAULT, y == CW_USEDEFAULT) {
             (true, true) => DEFAULT_POSITION,
             (false, false) => (x.cast_signed(), y.cast_signed()),
-            (true, false) | (false, true) => return Err(unsupported(API, User32Case::DefaultOnlyOneCoordinate)),
+            (true, false) | (false, true) => return Err(unsupported(api, User32Case::DefaultOnlyOneCoordinate)),
         };
         (style | WS_CLIPSIBLINGS, WS_EX_WINDOWEDGE | ex_style, origin, (cx, cy))
     } else {
@@ -754,10 +753,10 @@ pub fn placement(style: u32, ex_style: u32, [x, y, cx, cy]: [u32; 4]) -> Result<
         // TApplication、guest/createvis.golden: 作る列の後に ShowWindow(SW_SHOW) と同じ列を送る)。
         let visible = style & WS_VISIBLE != 0;
         let style = style & !WS_VISIBLE;
-        let Some((ex_style, min_max)) = popup_frame(style) else { return Err(unsupported(API, User32Case::OtherThanHiddenPopup)) };
-        let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(API, User32Case::PopupDefaultPosition))?;
+        let Some((ex_style, min_max)) = popup_frame(style) else { return Err(unsupported(api, User32Case::OtherThanHiddenPopup)) };
+        let (origin, size) = popup_default([x, y, cx, cy]).ok_or(unsupported(api, User32Case::PopupDefaultPosition))?;
         if visible && !visible_popup_measured(style, size) {
-            return Err(unsupported(API, User32Case::UnmeasuredVisiblePopup));
+            return Err(unsupported(api, User32Case::UnmeasuredVisiblePopup));
         }
         let rect = Rect { left: origin.0, top: origin.1, right: origin.0.saturating_add(size.0.cast_signed()), bottom: origin.1.saturating_add(size.1.cast_signed()) };
         return Ok(Placement { style: style | WS_CLIPSIBLINGS, ex_style, rect, overlapped, min_max, visible });

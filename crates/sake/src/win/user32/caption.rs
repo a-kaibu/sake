@@ -125,8 +125,8 @@ pub(super) const fn style_change_answer(index: u32, [old, new]: [u32; 2], captio
 /// - 失敗: 変えうる ctx — 尋ねた印を付けた後で列を始める途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
-pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32, lparam: u32) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, [u32; 2]) -> Result<Reply, End>)]
+pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
     let at = ctx.at();
     let styles = match ctx.read_or_raise::<[u32; 2]>(Va::new(lparam))? {
         Ok(styles) => styles,
@@ -136,7 +136,7 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u
         return Ok(Reply::Return(0));
     };
     let captioned = style & super::frame::WS_CAPTION == super::frame::WS_CAPTION;
-    let steps = match style_change_answer(wparam, styles, captioned, menu, asked).map_err(|case| crate::win::api::unsupported("DefWindowProcA", case))? {
+    let steps = match style_change_answer(wparam, styles, captioned, menu, asked).map_err(|case| crate::win::api::unsupported(api, case))? {
         StyleAnswer::Nothing => return Ok(Reply::Return(0)),
         StyleAnswer::AskIcons => ask_icons(ctx.dll_mut(), handle),
         StyleAnswer::InitMenu => vec![super::menu::init::init_step(handle)],

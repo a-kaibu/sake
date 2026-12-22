@@ -1,11 +1,15 @@
 //! 活性のまま隠れているウィンドウを見せる列。
 
-use super::api::{OTHER_APP_WINDOW, SWP_SHOW, WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW};
+#[cfg(kani)]
+mod proofs;
+
+use super::api::{OTHER_APP_WINDOW, SWP_SHOW, SWP_SHOWN, WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW};
 use super::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, point_lparam};
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
+use crate::win::gdi32::surface::Region;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
 use crate::win::user32::menu::init::init_step;
@@ -13,22 +17,38 @@ use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, Wind
 use crate::win::user32::{Hwnd, Point, User};
 use crate::win::{Reply, state};
 
-/// もう活性のウィンドウを見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機 guest/swpmenu.golden)。
-const SWP_SHOWN_ACTIVE: u32 = 0x1000_1843;
-/// Z 順が変わらなければ [`SWP_SHOWN_ACTIVE`] に足す旗 (SWP_NOZORDER)。
-const SWP_SHOWN_IN_PLACE: u32 = 0x0004;
-/// 前面のウィンドウなら [`SWP_SHOWN_ACTIVE`] に足す旗 (日本語版 Windows の 808 で、前面を取れたときの guest/swpmenu.c の出力)。
+/// Z 順がもう変わらないウィンドウなら [`SWP_SHOWN`] に足す旗 SWP_NOZORDER (Windows 実機 guest/swpmenu.golden・bootdlg.golden)。
+const SWP_NOZORDER: u32 = 0x0004;
+/// 前面のウィンドウなら更に足す旗 (日本語版 Windows の 808 で、前面を取れたときの guest/swpmenu.c の出力)。
 const SWP_SHOWN_FOREGROUND: u32 = 0x4000_0000;
 
+/// もう活性のウィンドウを見せ終えたときの WM_WINDOWPOSCHANGED の旗。IME のウィンドウをもう並べてあれば (`sorted`) Z 順は変わらず、
+/// SetWindowPos で活性にしてから初めて Z 順を渡すなら ([`crate::win::user32::Local::unsorted`]) 並べ直すので変わる。
+///
+/// # 契約
+/// - 拒む: 並べ直すのに前面 (`behind` が偽) なら測っていないので、その場合 @kani(user_shown_flags)
+/// - 後: 上の旗 @kani(user_shown_flags) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 真偽の組だけ
+#[flux_rs::spec(fn(bool, bool) -> Result<u32, User32Case>)]
+const fn shown_flags(sorted: bool, behind: bool) -> Result<u32, User32Case> {
+    match (sorted, behind) {
+        (true, true) => Ok(SWP_SHOWN | SWP_NOZORDER),
+        (true, false) => Ok(SWP_SHOWN | SWP_NOZORDER | SWP_SHOWN_FOREGROUND),
+        (false, true) => Ok(SWP_SHOWN),
+        (false, false) => Err(User32Case::ShowActiveOtherForm),
+    }
+}
+
 /// もう活性の、隠れたウィンドウを SW_SHOW で見せる (体験版 4025 は隠れたままの SetWindowPos が、2037 は子への SetFocus が
-/// 活性にした)。Windows 実機 (guest/swpmenu.golden・guest/bootdlg.golden) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、
+/// 活性にした)。Windows 実機 (guest/swpmenu.golden・bootdlg.golden・widewin.golden・showsized.golden) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、
 /// WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED、メニューの行があれば
 /// WM_UAHINITMENU、無ければまだ送っていない WM_SIZE と WM_MOVE (送ってあれば無い。体験版 4025 の全画面のポップアップ。guest/fullpop.golden)。活性化は済んでいるので送らず、前面も変えない。
 ///
 /// # 契約
 /// - 前: `handle` は呼んだスレッドの、隠れた活性のウィンドウ @caller
-/// - 拒む: メニューの行があって WM_SIZE と WM_MOVE をまだ送っていないウィンドウなら `End`
-/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す。IME のウィンドウを並べ直す前 ([`crate::win::user32::Local::unsorted`]) なら、並べ直したことにして WM_WINDOWPOSCHANGED に SWP_NOZORDER を付けない @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows)
+/// - 拒む: メニューの行があって WM_SIZE と WM_MOVE をまだ送っていないウィンドウと、[`shown_flags`] の拒む組なら `End`
+/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す。IME のウィンドウを並べ直す前 ([`crate::win::user32::Local::unsorted`]) なら、並べ直したことにする @test(sake::guests drawbar::the_default_host_matches_windows) @test(sake::guests swpmenu::the_default_host_matches_windows) @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows) @test(sake::guests showsized::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — WM_SIZE と WM_MOVE を送ったことにした後で列を始める途中で止まる
 ///
@@ -54,8 +74,7 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
         (true, true) => return Err(unsupported("ShowWindow", User32Case::ShowActiveOtherForm)),
     };
     let sorts = ctx.dll_mut().local.unsorted.take_if(|unsorted| *unsorted == handle).is_some();
-    let order = if sorts { 0 } else { SWP_SHOWN_IN_PLACE };
-    let shown = SWP_SHOWN_ACTIVE | order | if ctx.dll().desktop.activation.behind() { 0 } else { SWP_SHOWN_FOREGROUND };
+    let shown = shown_flags(!sorts, ctx.dll().desktop.activation.behind()).map_err(|case| unsupported("ShowWindow", case))?;
     let mut steps = vec![
         send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
         Step::Succeed,
@@ -93,5 +112,25 @@ pub(super) fn reveal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
     window.style |= super::super::api::WS_VISIBLE;
     user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
     user.raise(hwnd);
+    Ok(())
+}
+
+/// 最上位のウィンドウ `hwnd` を見えないものにする (メッセージは送らない)。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: WS_VISIBLE を下ろし、更新の領域と消去の求めを空にし、Z 順から外す @test(sake::guests swphide::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut User, Hwnd) -> Result<(), End>)]
+pub(super) fn conceal(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
+    let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
+    window.visible = false;
+    window.update = Region::default();
+    window.erase = false;
+    window.style &= !super::super::api::WS_VISIBLE;
+    user.desktop.zorder.retain(|entry| *entry != hwnd);
     Ok(())
 }

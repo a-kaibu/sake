@@ -192,7 +192,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, order: Order, r
     });
     match stacking {
         Stacking::Kept | Stacking::Sorted => {}
-        Stacking::Activated => steps.extend(super::activation_behind(handle)),
+        Stacking::Activated => steps.extend(super::super::input::activated_steps(handle, super::super::input::Place::Behind, super::super::input::Focused::Settled)),
         Stacking::Topmost => steps.push(Step::Effect(Effect::ExStyle { hwnd: handle, value: ex_style })),
     }
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags }, Check::Nothing));

@@ -13,7 +13,7 @@ use sake_cpu::{Cpu, Flags, Reg};
 /// 全ての答え。
 const DISPOSITIONS: [Disposition; 5] = [Disposition::ContinueExecution, Disposition::ContinueSearch, Disposition::Nested, Disposition::Collided, Disposition::Invalid];
 /// 全ての種類と段。
-const KINDS: [Kind; 4] = [Kind::Exception, Kind::Unwind, Kind::Final, Kind::Called];
+const KINDS: [Kind; 6] = [Kind::Exception, Kind::Unwind, Kind::Final, Kind::Called, Kind::WideText, Kind::AnsiText];
 const STAGES: [Stage; 4] = [Stage::Handler, Stage::Filter, Stage::Vectored, Stage::Continuing];
 
 prop_compose! {
@@ -23,7 +23,7 @@ prop_compose! {
 }
 
 prop_compose! {
-    fn any_block()(kind in 0usize..4, stage in 0usize..2, words: [u32; 12], call: [u32; 7]) -> Block {
+    fn any_block()(kind in 0usize..6, stage in 0usize..4, words: [u32; 12], call: [u32; 7]) -> Block {
         let [record, context, current, nested, dispatcher, target, first, second, next, handler, establisher, origin] = words;
         Block {
             kind: KINDS.get(kind).copied().unwrap_or(Kind::Exception),

@@ -16,7 +16,7 @@ pub(crate) const CONTRACTS_MD: &str = "docs/contracts.md";
 const LEDGER: &str = "docs/invariants.toml";
 
 /// 契約を求める範囲: 製品の crate。試験・検査・計測・lint の crate は外す。
-pub(crate) const SCOPE: [&str; 15] = [
+pub(crate) const SCOPE: &[&str] = &[
     "crates/sake/src/",
     "crates/sake-cli/src/",
     "crates/sake-cpu/src/",
@@ -24,7 +24,9 @@ pub(crate) const SCOPE: [&str; 15] = [
     "crates/sake-guestmem/src/",
     "crates/sake-host-fake/src/",
     "crates/sake-host-native/src/",
+    "crates/sake-isa/src/",
     "crates/sake-jit/src/",
+    "crates/sake-linux/src/",
     "crates/sake-macho/src/",
     "crates/sake-mpeg1/src/",
     "crates/sake-node/src/",
@@ -32,6 +34,7 @@ pub(crate) const SCOPE: [&str; 15] = [
     "crates/sake-wasm/src/",
     "crates/sake-wasmi/src/",
     "crates/sake-win16/src/",
+    "crates/sake-x64/src/",
 ];
 
 /// 範囲の中の、試験と証明でないファイル。
@@ -49,10 +52,23 @@ pub(crate) fn contracts(repo: &Repo, report: &mut Report) {
     if !repo.has(CONTRACTS_MD) {
         report.add(CONTRACTS_MD, 1, "契約の書き方の文書が無い");
     }
+    listed(repo, report);
     let demands = Demands { invariant_owners: &[], ordered_owners: &[] };
     let frames = BTreeSet::new();
     let setting = Setting { ledger: LEDGER, verus: "", tests: crate::scope::TESTS_TXT, demands, frames: Frames { owners: &[], methods: &frames }, library: kome_contract::KOME_LIBRARY };
     check_all(repo, &scope(repo), &setting, report);
+}
+
+/// Flux で検査する crate (製品の crate) は全て契約の範囲にある (新しい crate を [`SCOPE`] に足し忘れると、契約・篩型・
+/// 互換設定の規則がどれも見ない)。計測器 (sake-meter) は篩型だけを求める。
+fn listed(repo: &Repo, report: &mut Report) {
+    for (path, text) in repo.under("crates/", "/Cargo.toml") {
+        let sources = path.replacen("Cargo.toml", "src/", 1);
+        let known = SCOPE.contains(&sources.as_str()) || crate::flux_sigs::EXTRA.contains(&sources.as_str());
+        if text.contains("[package.metadata.flux]") && !known {
+            report.add(path, 1, "Flux で検査する crate が契約の範囲 (sake-lint の contract.rs の SCOPE) に無い");
+        }
+    }
 }
 
 /// この設定のファイル。
@@ -109,6 +125,8 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
         copied_analysis,
         no_library,
         own_check,
+        // 製品の crate を足して、範囲に足し忘れる。
+        |repo| repo.append("crates/sake-fresh/Cargo.toml", "[package]\nname = \"sake-fresh\"\n\n[package.metadata.flux]\nenabled = true"),
         // 49 個ある名前の試験を、名前だけで指す (どの試験が確かめるか決まらない)。
         |repo| repo.edit("crates/sake/src/win/kernel32/mutex.rs", |text| text.replacen("@test(sake::guests mutex::the_default_host_matches_windows)", "@test(the_default_host_matches_windows)", 1)),
         // 無い試験の識別で指す (binary が違う)。

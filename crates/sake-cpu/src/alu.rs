@@ -5,6 +5,10 @@
 
 use crate::state::{Flags, Width};
 
+mod bcd;
+
+pub use self::bcd::{Bcd, bcd};
+
 /// 演算によるフラグの変更。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 ///

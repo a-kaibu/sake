@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-cpu", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner"]
+members = ["crates/sake-isa", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -18,6 +18,7 @@ libm = "0.2.16"
 kome = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
 # 契約の解析 (sake-lint だけが使う開発用の crate)。kome と同じ revision。
 kome-contract = { git = "https://github.com/komodaru/kome", rev = "0be5d06535e6d81711f72904e4c38da6f59ffe55" }
+sake-isa = { path = "crates/sake-isa" }
 sake-cpu = { path = "crates/sake-cpu" }
 sake-ssa = { path = "crates/sake-ssa" }
 sake-testkit = { path = "crates/sake-testkit" }
@@ -30,6 +31,7 @@ sake-jit = { path = "crates/sake-jit" }
 sake-host-native = { path = "crates/sake-host-native" }
 sake-host-fake = { path = "crates/sake-host-fake" }
 sake-runner = { path = "crates/sake-runner" }
+sake-linux = { path = "crates/sake-linux" }
 sake-prof = { path = "crates/sake-prof" }
 sake-bench = { path = "crates/sake-bench" }
 sake-census = { path = "crates/sake-census" }
@@ -41,6 +43,7 @@ sake-wasmi = { path = "crates/sake-wasmi" }
 flux-rs = { git = "https://github.com/flux-rs/flux", rev = "d1df86961db05fbba7f7c57e2f55e4399adfbc56" }
 # 記録した実行ファイルの照合に使うハッシュ (純粋な Rust の実装だけ)。
 sha2 = { version = "0.10", default-features = false }
+md-5 = { version = "0.10", default-features = false }
 # baseline コンパイラの Wasm の符号化と、試験での検証・実行。
 wasm-encoder = { version = "0.263", default-features = false }
 wasmparser = { version = "0.263", default-features = false, features = ["std", "validate", "features", "simd"] }
@@ -159,6 +162,8 @@ opt-level = 2
 [profile.test.package.sake-host-fake]
 opt-level = 2
 [profile.test.package.sake-runner]
+opt-level = 2
+[profile.test.package.sake-linux]
 opt-level = 2
 [profile.test.package.sake-wasm]
 opt-level = 2

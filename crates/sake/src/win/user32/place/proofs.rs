@@ -111,3 +111,23 @@ fn user_hidden_shape() {
     let expected = if flags == 0 { Some(HiddenPlace::Activated) } else if flags == 0x41 { Some(HiddenPlace::Shown) } else { None };
     assert_eq!(hidden_shape(flags), expected);
 }
+
+/// クライアントの大きさが 0 の形だけを通す。任意の様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_hidden_place_case() {
+    let style: u32 = kani::any();
+    let (visible, menu, empty): (bool, bool, bool) = kani::any();
+    let got = super::hidden_place_case(visible, style, menu, empty);
+    let overlapped = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0;
+    let expected = if visible {
+        Err(User32Case::PosFrameVisible)
+    } else if !overlapped || menu {
+        Err(User32Case::PosFrameOtherStyle)
+    } else if !empty {
+        Err(User32Case::PosFrameSizedClient)
+    } else {
+        Ok(())
+    };
+    assert_eq!(got, expected);
+}

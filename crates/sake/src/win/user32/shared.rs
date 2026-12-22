@@ -196,20 +196,6 @@ impl User {
         self.desktop.zorder.insert(front.min(self.desktop.zorder.len()), hwnd);
     }
 
-    /// 見えるウィンドウだけを Z 順の先頭に置く (隠れたウィンドウは見せるときに置く。SetWindowPos は隠れたウィンドウも活性にする)。
-    ///
-    /// # 契約
-    /// - 後: 見えるウィンドウなら Z 順の先頭、隠れたか無いウィンドウなら何も変えない @test(sake::guests swpmenu::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut User, Hwnd))]
-    pub(super) fn raise_shown(&mut self, hwnd: Hwnd) {
-        if self.window(hwnd.0).is_some_and(|window| window.visible) {
-            self.raise(hwnd);
-        }
-    }
-
     /// ウィンドウ `hwnd` のいちばん上の親 (親の無いウィンドウは自分)。
     ///
     /// # 契約
@@ -242,6 +228,18 @@ impl User {
         Some(Shared { root, offset, size: child.size(), root_size: parent.size() })
     }
 
+    /// 画面の全体を、ウィンドウ `hwnd` のクライアントの座標にしたもの。
+    ///
+    /// # 契約
+    /// - 拒む: ウィンドウが無ければ `None`
+    /// - 後: 左上がクライアントの左上の負、大きさが画面の大きさの矩形 @test(sake::guests fulldraw::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win) fn screen_area(&self, hwnd: Hwnd) -> Option<Area> {
+        let window = self.windows.get(&hwnd)?;
+        let (width, height) = self.desktop.screen.size();
+        Some(Area::at(0i64.saturating_sub(i64::from(window.client.left)), 0i64.saturating_sub(i64::from(window.client.top)), i64::from(width), i64::from(height)))
+    }
+
     /// 領域 `region` (ウィンドウ `hwnd` のクライアントの座標) の、画面に入る所。ウィンドウの DC も BeginPaint の更新の矩形も画面から
     /// はみ出さない (Windows 実機 guest/fulldraw.golden の dc・paint)。
     ///
@@ -249,10 +247,7 @@ impl User {
     /// - 後: `region` と、画面をクライアントの座標にしたものの重なり。無いウィンドウは `region` のまま @test(sake::guests fulldraw::the_default_host_matches_windows)
     #[must_use]
     pub(super) fn on_screen(&self, hwnd: Hwnd, region: &Region) -> Region {
-        let Some(window) = self.windows.get(&hwnd) else { return region.clone() };
-        let (width, height) = self.desktop.screen.size();
-        let origin = (0i64.saturating_sub(i64::from(window.client.left)), 0i64.saturating_sub(i64::from(window.client.top)));
-        region.intersect(Area::at(origin.0, origin.1, i64::from(width), i64::from(height)))
+        self.screen_area(hwnd).map_or_else(|| region.clone(), |screen| region.intersect(screen))
     }
 
     /// 子のウィンドウ `hwnd` のクライアントのうち描ける所 (子のクライアントの座標): 全ての先祖のクライアントの中。隠れた子は空。

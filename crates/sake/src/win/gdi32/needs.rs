@@ -14,7 +14,7 @@ use crate::win::state;
 use crate::win::user32::Hwnd;
 
 use super::Gdi;
-use super::surface::Layout;
+use super::surface::{Area, Layout};
 
 /// DIB の画素を置く `len` バイトの領域をゲストのメモリに確保する (kernel32 の仮想メモリ)。
 ///
@@ -44,15 +44,35 @@ pub(super) fn release_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, base: Va) -> Result<(
     win.release(env, base)
 }
 
-/// DC のウィンドウ `hwnd` の面の並び (user32 のウィンドウの表)。
+/// DC のウィンドウ `hwnd` の、今描ける面の並び (user32 のウィンドウの表)。
+///
+/// 見えないウィンドウ、クライアントの大きさが 0 のウィンドウ、壊した後も残るクラスの DC の指すウィンドウは、描けるところの無い
+/// [`Layout::EMPTY`] (Windows 実機 guest/classdc.golden: 隠れたウィンドウの DC の GetClipBox は NULLREGION と空の矩形)。
 ///
 /// # 契約
-/// - 拒む: ウィンドウが無いか面の大きさが無ければ `End` (内部の不変条件の違反)
-/// - 後: ウィンドウのクライアントの面の並び @test(sake::gui gui::the_gui_scenario_matches_windows)
+/// - 拒む: 残るクラスの DC の他に、壊したウィンドウを指す DC なら `End` (内部の不変条件の違反)
+/// - 後: 見えるウィンドウのクライアントの面の並び。上の場合は空の並び @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout, End> {
-    ctx.view().user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))
+    let user = &ctx.view().user32;
+    let Some(window) = user.window(hwnd.0) else {
+        return if user.dcs.aims_at(hwnd) { Ok(Layout::EMPTY) } else { Err(state("DC のウィンドウが無い")) };
+    };
+    Ok(if crate::win::user32::family::shown(user, hwnd) { window.layout().unwrap_or(Layout::EMPTY) } else { Layout::EMPTY })
+}
+
+/// DC のウィンドウ `hwnd` の、今描ける範囲 (クライアントの座標): 面 ([`window_layout`]) のうち画面に入る所。ウィンドウの DC は画面から
+/// はみ出さない (Windows 実機 guest/fulldraw.golden の dc)。
+///
+/// # 契約
+/// - 拒む: [`window_layout`] の拒むウィンドウなら `End` (内部の不変条件の違反)
+/// - 後: 面の全体と画面の重なり @test(sake::guests fulldraw::the_default_host_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+pub(super) fn window_area(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Area, End> {
+    let bounds = window_layout(ctx, hwnd)?.bounds();
+    Ok(ctx.view().user32.screen_area(hwnd).map_or(bounds, |screen| bounds.intersect(screen)))
 }
 
 /// ウィンドウ `hwnd` の面の `range` のバイト。まだ描いていない面は 0。子のウィンドウの面は一番上の親の面の一部。
