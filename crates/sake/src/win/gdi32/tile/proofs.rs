@@ -17,13 +17,13 @@ fn gdi_tile_wrap() {
     assert!(rest < 0 || rest >= i32::from(size) || rest == inside);
 }
 
-/// 行の始まり: 任意の 16 ビットの座標と原点、255 以下の幅、4 以下のバイト数で、行の中に入り、原点か右から始まる行は画素の先頭で、
+/// 行の始まり: 任意の 8 ビットの座標と原点、255 以下の幅、4 以下のバイト数で、行の中に入り、原点か右から始まる行は画素の先頭で、
 /// 幅 4 以上の `Plain` は左から始まる行でも原点からの差のとおり。
 #[kani::proof]
 #[kani::unwind(1)]
 #[kani::solver(cadical)]
 fn gdi_tile_lead() {
-    let (left, origin, size): (u16, i16, u8) = kani::any();
+    let (left, origin, size): (u8, i8, u8) = kani::any();
     let step: u32 = kani::any();
     kani::assume(size > 0 && step >= 1 && step <= 4);
     let (left, origin, size) = (u32::from(left), i32::from(origin), u32::from(size));

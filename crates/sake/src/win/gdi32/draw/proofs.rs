@@ -81,7 +81,11 @@ fn gdi_point_counts() {
     let words: [[u8; 4]; 3] = kani::any();
     let counts = words.map(u32::from_le_bytes);
     match super::line::point_counts(&words) {
-        Some(found) => assert!(found[..] == counts[..] && counts[0] >= 2 && counts[1] >= 2 && counts[2] >= 2),
+        Some(found) => {
+            let at: usize = kani::any();
+            kani::assume(at < 3);
+            assert!(found.len() == 3 && found[at] == counts[at] && counts[at] >= 2);
+        }
         None => assert!(counts[0] < 2 || counts[1] < 2 || counts[2] < 2),
     }
 }

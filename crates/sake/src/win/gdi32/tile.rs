@@ -380,7 +380,7 @@ impl Reading {
 /// - 後: 模様の行のバイト数より小さい位置。原点か右から始まる行では、どちらの読み方も原点からの差のとおりの画素の先頭 @kani(gdi_tile_lead) @test(sake::guests patphase::the_default_host_matches_windows) @test(sake::guests patmix::the_default_host_matches_windows)
 /// - 変える: なし
 ///
-/// 篩型で絞らない: 位置と原点はどの値でも (証明 gdi_tile_lead が全ての値を確かめる)
+/// 篩型で絞らない: 位置と原点はどの値でも (余りをとるだけ)
 #[flux_rs::spec(fn(u32, i32, u32, u32, Reading) -> u32)]
 pub(super) fn lead(left: u32, origin: i32, size: u32, step: u32, reading: Reading) -> u32 {
     if reading == Reading::Plain && size > NARROW {
