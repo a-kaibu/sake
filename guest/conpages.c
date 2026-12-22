@@ -27,7 +27,9 @@ void entry(void) {
     DWORD output = GetConsoleOutputCP();
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    line("same", input == output);
+    /* 起動した者の chcp に依らないように、決まった番号から始める。 */
+    SetConsoleCP(437);
+    SetConsoleOutputCP(437);
     for (i = 0; i < sizeof pages / sizeof pages[0]; i++) {
         put("input ");
         put_hex(pages[i]);
@@ -38,8 +40,7 @@ void entry(void) {
         SetLastError(SENTINEL);
         after(SetConsoleOutputCP(pages[i]));
     }
-    put("restore");
-    SetLastError(SENTINEL);
-    after(SetConsoleCP(input) & SetConsoleOutputCP(output));
+    SetConsoleCP(input);
+    SetConsoleOutputCP(output);
     ExitProcess(42);
 }

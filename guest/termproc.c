@@ -196,6 +196,7 @@ void entry(void) {
     line("child.again.code", code);
     affinity("child.ended.affinity", info.process);
     result("child.ended.confine", (DWORD)SetProcessAffinityMask(info.process, 1));
+    result("child.ended.confine.outside", (DWORD)SetProcessAffinityMask(info.process, 0x80000000u));
     result("child.ended.confine.zero", (DWORD)SetProcessAffinityMask(info.process, 0));
     affinity("child.ended.kept", info.process);
     CloseHandle(info.process);
