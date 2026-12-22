@@ -95,11 +95,13 @@ pub enum Dll {
     Wtsapi32,
     /// 視覚のテーマ。
     Uxtheme,
+    /// Direct2D。
+    D2d1,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 27] = [Dll::Advapi32, Dll::Comctl32, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
+    pub const ALL: [Dll; 28] = [Dll::Advapi32, Dll::Comctl32, Dll::D2d1, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -135,6 +137,7 @@ impl Dll {
             Dll::Msacm32 => "msacm32",
             Dll::Wtsapi32 => "wtsapi32",
             Dll::Uxtheme => "uxtheme",
+            Dll::D2d1 => "d2d1",
         }
     }
 
@@ -174,6 +177,7 @@ impl Dll {
             Dll::D3d9 => &super::d3d9::TABLES,
             Dll::Msacm32 => &super::msacm32::TABLES,
             Dll::Uxtheme => &super::uxtheme::TABLES,
+            Dll::D2d1 => &super::d2d1::TABLES,
             Dll::Wtsapi32 => &super::wtsapi32::TABLES,
         }
     }
@@ -190,7 +194,7 @@ impl Dll {
         match self {
             Dll::Usp10 => None,
             Dll::Wtsapi32 => Some(WinError::FILE_NOT_FOUND),
-            Dll::Advapi32 | Dll::Comctl32 | Dll::D3d9 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
+            Dll::Advapi32 | Dll::Comctl32 | Dll::D2d1 | Dll::D3d9 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
             | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => Some(WinError::SUCCESS),
         }
     }

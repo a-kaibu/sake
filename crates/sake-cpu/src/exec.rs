@@ -18,6 +18,9 @@ mod ops;
 pub(crate) mod x87;
 mod sse;
 pub mod cpuid;
+mod returned;
+
+pub use self::returned::load_single;
 
 /// メモリへのアクセスの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

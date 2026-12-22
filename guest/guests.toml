@@ -3138,3 +3138,17 @@ name = "screenhd"
 about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d2dmath"
+about = "d2d1.dll の行列・三角関数・ベクトルの長さ・色空間の関数の結果のビットのゲスト (`guest/d2dmath.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "d2dnull"
+about = "d2d1.dll の行列・三角関数・色空間の関数へ NULL の番地を渡すゲスト (`guest/d2dnull.c`)。"
+golden = true
+codepage = 1252
+safeseh = false

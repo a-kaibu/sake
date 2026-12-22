@@ -190,6 +190,27 @@ impl Windows {
         self.resume(env, thread, frame, low)
     }
 
+    /// 単精度の戻り値を ST(0) に積み、スレッドを実行待ちへ戻す。
+    ///
+    /// # 契約
+    /// - 拒む: スレッドの状態が無い、またはスレッドを続けられなければ `End`
+    /// - 後: `bits` を FLD m32 と同じく ST(0) へ積み、ESP と EIP を枠 `frame` にして、スレッドを実行待ちへ戻す (float を返す関数は EAX を約束しない)。隠していない x87 の例外が待っていれば、FLD と同じ例外を上げる @test(sake::guests d2dmath::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 積んだ後でスレッドを続けられずに止まるか、例外を上げる途中で止まる
+    ///
+    /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, Frame, u32) -> Result<(), End>)]
+    pub(super) fn resume_single(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, bits: u32) -> Result<(), End> {
+        let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
+        let loaded = sake_cpu::exec::load_single(cpu, bits);
+        let (eax, eip, mxcsr) = (cpu.reg(Reg::Eax), cpu.eip, cpu.sse.mxcsr());
+        match loaded {
+            Ok(()) => self.resume(env, thread, frame, eax),
+            Err(sake_cpu::exec::Exit::Trap(trap)) => self.raise(env, thread, crate::run::exception(eip, trap, mxcsr)?),
+            Err(sake_cpu::exec::Exit::Budget | sake_cpu::exec::Exit::Gate(_) | sake_cpu::exec::Exit::Fault(_) | sake_cpu::exec::Exit::Unsupported(_) | sake_cpu::exec::Exit::TimeStamp) => Err(state("戻り値を積めない")),
+        }
+    }
+
     /// スレッド `thread` が RDTSC に当たった (CPU は命令の前の状態)。時刻の刻みの数を EDX:EAX に書いて次の命令へ進める。
     ///
     /// # 契約

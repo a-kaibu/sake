@@ -5,7 +5,7 @@
 // 補助の関数も試験の一部として、試験に許した書き方 (unwrap・添字) を使う。
 #[cfg(test)]
 mod contract {
-use sake_cpu::exec::{Access, BlockLimit, Bus, Cause, Exit, Gate, MemFault, decode_at, run, step, step_decoded};
+use sake_cpu::exec::{Access, BlockLimit, Bus, Cause, Exit, Gate, MemFault, decode_at, load_single, run, step, step_decoded};
 use sake_cpu::inst::Trap;
 use sake_cpu::alu::DivideError;
 use sake_cpu::{Cpu, Flags, Reg};
@@ -580,6 +580,44 @@ fn mmx_store_faults_keep_the_measured_transition() {
             }
         }
         assert_eq!(cpu.fpu, expected, "{code:02x?}");
+    }
+}
+
+/// float を返す関数の戻り ([`load_single`]) は、値の種類・スタックの空き・隠した例外と隠していない例外のどの組でも、
+/// メモリからの FLD m32 と同じ x87 の状態にし、他のレジスタを変えない。
+#[test]
+fn a_returned_float_is_loaded_like_fld() {
+    use sake_cpu::f80::F80;
+    let values = [0u32, 0x8000_0000, 0x3F80_0000, 1, 0x7F80_0000, 0x7FC0_0001, 0xFFC1_2345, 0x7F81_2345, 0xFFA0_0001];
+    for bits in values {
+        for depth in 0..=8 {
+            for control in [0x37Fu16, 0x37E, 0x37D, 0x340] {
+                // FLD DWORD PTR [EAX]
+                let mut ram = Ram::new(&[0xD9, 0x00]);
+                let mut loaded = fresh();
+                for _ in 0..depth {
+                    loaded.fpu.push(F80::ONE);
+                }
+                loaded.fpu.set_control(control);
+                let mut returned = loaded;
+                loaded.set_reg(Reg::Eax, READ_ONLY - 0x10);
+                ram.store(READ_ONLY - 0x10, &bits.to_le_bytes()).unwrap();
+                step(&mut loaded, &mut ram).unwrap();
+                let before = returned;
+                load_single(&mut returned, bits).unwrap();
+                let case = format!("{bits:08x} depth {depth} control {control:03x}");
+                assert_eq!(returned.fpu.status(), loaded.fpu.status(), "{case}");
+                assert_eq!(returned.fpu.tags(), loaded.fpu.tags(), "{case}");
+                assert_eq!(returned.fpu.stack(), loaded.fpu.stack(), "{case}");
+                assert_eq!((returned.regs, returned.eip), (before.regs, before.eip), "{case}");
+                // 隠していない例外が待っていれば、どちらも次の FLD の前で止まる。
+                let pending = returned.fpu.pending();
+                let again = load_single(&mut returned, bits);
+                loaded.eip = before.eip;
+                assert_eq!(again, step(&mut loaded, &mut ram).map(|_| ()), "{case}");
+                assert_eq!(again.is_err(), pending, "{case}");
+            }
+        }
     }
 }
 }

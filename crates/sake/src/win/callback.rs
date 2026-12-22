@@ -325,6 +325,7 @@ impl Windows {
         match reply {
             Reply::Return(value) => self.resume(env, thread, frame, value),
             Reply::Return64(value) => self.resume64(env, thread, frame, value),
+            Reply::ReturnSingle(bits) => self.resume_single(env, thread, frame, bits),
             Reply::Block(pending) => {
                 self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.pending = Some((pending, frame));
                 Ok(())
