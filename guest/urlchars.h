@@ -131,7 +131,7 @@ static void add_answer(DWORD row, LONG answer, DWORD size, TCH unit, TCH second)
             if (unit != 0 && at[0] == unit && (second == 0 || at[1] == second)) {
                 add(row, '*');
                 at += width;
-            } else if (unit != 0 && second == 0 && unit < 0x100u && at[0] == '%' && at[1] == (TCH)digit(unit >> 4) && at[2] == (TCH)digit(unit & 15u)) {
+            } else if (unit != 0 && second == 0 && (DWORD)unit < 0x100u && at[0] == '%' && at[1] == (TCH)digit(unit >> 4) && at[2] == (TCH)digit(unit & 15u)) {
                 add(row, '%');
                 add(row, '*');
                 at += 3;
