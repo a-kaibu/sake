@@ -3170,6 +3170,30 @@ behaviors = false
 codepage = 1252
 
 [[guest]]
+name = "zorda"
+about = "窓の並びを探す測定 (`guest/zorda.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "zordb"
+about = "窓の並びを探す測定 (`guest/zordb.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "zordc"
+about = "窓の並びを探す測定 (`guest/zordc.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "zordd"
+about = "窓の並びを探す測定 (`guest/zordd.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "drawbar"
 about = "見えるメニューつきのポップアップの DrawMenuBar を問うゲスト (`guest/drawbar.c`、体験版 4025)。"
 golden = true
