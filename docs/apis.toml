@@ -10435,6 +10435,13 @@ verified = ["gdipfam.golden: null.style, style.null"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipMeasureString"
+contract = "始める前なら GdiplusNotInitialized、描く先・文章・フォント・長方形・大きさの出力先のどれかが NULL なら InvalidParameter、長さが -1 より小さければ OutOfMemory で、何も書かない。長さ -1 は 0 の前まで。空の文章は全て 0。並べ方が NULL なら既定の並べ方。行に収まる一行の文章は字の幅の和、他は em を 2048 とする整数で行に割り付けた大きさと、NULL でない出力先へ入った字の数と行の数を書いて Ok。最後のエラーは変えない (Windows は中の表を作るか広げるときだけ 0 にする)。"
+unsupported = ["GdiplusCase::AbsentGlyph", "GdiplusCase::MarkedLine", "GdiplusCase::NarrowTrim", "GdiplusCase::OversizedText", "GdiplusCase::PathTrim", "GdiplusCase::ReshapingFace", "GdiplusCase::SubstitutedDigits", "GdiplusCase::TrailingTrim", "GdiplusCase::TurnedText", "GdiplusCase::UnknownObject", "GdiplusCase::UnloadedFace", "GdiplusCase::UnmeasuredLetter"]
+verified = ["gdipmeas.golden: null, length, flag, style, rect, trim, gothic, hint, face, tab", "gdipsize.golden: (書体・大きさ・単位・倍率の格子の全ての行)", "gdiplay.golden: (割り付けの格子の全ての行)", "gdipbrk.golden: kind, same, lone"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipMultiplyLineTransform"
 contract = "行列が NULL なら筆によらず何もせずに Ok、筆が NULL か行列に逆が無ければ InvalidParameter で何も変えない。他は行列を掛けて Ok。順は 0 が前、他は全て後。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
