@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::guest::Va;
-use crate::win::callback::{Arg, Callback, FlsCleanup, FlsDone, Then};
+use crate::win::callback::{Arg, Callback, Ending, FlsCleanup, FlsDone, Then};
 use crate::win::cases::Kernel32Case;
 use crate::win::ctx::{Ctx, FromArg};
 use crate::win::error::WinError;
@@ -221,15 +221,16 @@ fn fls_free(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw),): (Raw,)) -> Result<Repl
 /// # 契約
 /// - 拒む: スレッドかプロセスの終わりの続きの拒むもの
 /// - 後: 残りがあれば次を呼ぶ答え。無ければ `done` の答え (値を返す・スレッドの知らせと終わり・プロセスの知らせと終わり) @test(sake::guests fls::the_default_host_matches_windows) @test(sake::guests flsexit::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 終える途中で止まる
-pub(in crate::win) fn returned(win: &Windows, env: &mut Env<'_>, thread: ThreadId, pending: Vec<FlsCleanup>, done: FlsDone) -> Result<Reply, End> {
+/// - 変える: env, win
+/// - 失敗: 変えうる env, win — 終える途中で止まる
+pub(in crate::win) fn returned(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, pending: Vec<FlsCleanup>, done: FlsDone) -> Result<Reply, End> {
     if let Some(reply) = cleanups(pending, done) {
         return Ok(reply);
     }
     match done {
         FlsDone::Return(value) => Ok(Reply::Return(value)),
-        FlsDone::End(ending) => win.detach(env, thread, ending),
+        FlsDone::End(Ending::Thread(code)) => win.end_cleaned(env, thread, code),
+        FlsDone::End(ending @ Ending::Process(_)) => win.detach(env, thread, ending),
     }
 }
 

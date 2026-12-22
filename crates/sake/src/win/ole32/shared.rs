@@ -28,7 +28,7 @@ struct BodyId(u64);
 
 /// 一つの DLL の全てのオブジェクト。`F` はポインタの種類、`K` はオブジェクトの種類と状態。
 #[derive(Debug)]
-pub(in crate::win) struct Shared<F, K> {
+pub(in crate::win) struct SharedObjects<F, K> {
     bodies: BTreeMap<BodyId, Body<F, K>>,
     /// ポインタからオブジェクトへ。
     owners: BTreeMap<u32, BodyId>,
@@ -45,13 +45,13 @@ pub(in crate::win) enum Dropped {
     Last(Vec<u32>),
 }
 
-impl<F, K> Default for Shared<F, K> {
-    fn default() -> Shared<F, K> {
-        Shared { bodies: BTreeMap::new(), owners: BTreeMap::new(), next: 0 }
+impl<F, K> Default for SharedObjects<F, K> {
+    fn default() -> SharedObjects<F, K> {
+        SharedObjects { bodies: BTreeMap::new(), owners: BTreeMap::new(), next: 0 }
     }
 }
 
-impl<F: Copy + Ord, K: Copy> Shared<F, K> {
+impl<F: Copy + Ord, K: Copy> SharedObjects<F, K> {
     /// 新しいオブジェクトを、`face` のポインタ `addr` で覚える。
     ///
     /// # 契約
@@ -185,13 +185,13 @@ impl<F: Copy + Ord, K: Copy> Shared<F, K> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Dropped, Shared};
+    use super::{Dropped, SharedObjects};
     use crate::win::state;
 
     /// 面は別のポインタで、参照の数は一つ。最後の参照で全ての面を空ける。
     #[test]
     fn faces_share_one_reference_count() {
-        let mut objects: Shared<u8, char> = Shared::default();
+        let mut objects: SharedObjects<u8, char> = SharedObjects::default();
         objects.insert(0, 0x100, 'a');
         objects.insert(0, 0x200, 'b');
         assert_eq!(objects.kinds(), ['a', 'b']);

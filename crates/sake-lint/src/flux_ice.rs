@@ -74,12 +74,19 @@
 //!   (`match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }`): flux-refineck の
 //!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs。ReleaseDC と EndPaint、user32/paint.rs)。
 //!   `None` の腕の `| None` を分けても止まった。条件を match の前に判定する。
+//! - 何にも合う条件付きの腕と条件付きの Some の腕を一つの match に並べる (`match length { _ if !existed => .., Some(n) if how == X => .., .. }`):
+//!   flux-refineck の type_env.rs が内部の誤りで止まった (CreateFileA、kernel32/open.rs)。条件を match の前の if で判定する。
+//! - self の欄を写す if let に && で条件を続け、中で self のメソッドを呼ぶ (`if let Some(c) = self.coming && c.0 == h.0 { self.replace(..); }`):
+//!   合流で E0999 で止まった (user32/input/activation.rs)。欄を先に写し、真偽値を作ってから分ける。
 //! - 逆にした繰り返しを写して集める (`w.children.iter().rev().copied().collect()` と `pending.extend(w.children.iter().rev().copied())`):
 //!   flux-infer の projections.rs が止まった (子孫をたどる、user32/family.rs)。添字を減らす while 文で積む。
 //! - Option を並べた繰り返しを flatten して写す (`self.slots.iter().flatten().copied()`): flux-infer の projections.rs が
 //!   止まった (開いているハンドル、win/handles.rs)。for 文で Vec に積む。
 //! - self のメソッドに self の欄の欄を渡して `?` で抜ける (`self.switch_to(self.procs.root)?;`): flux-refineck の
 //!   place_ty.rs が止まった (プロセスを捨てる、win/procs/mod.rs)。先に `let root = self.procs.root;` で写す。
+//! - 整数の範囲を、引数を写した閉包の filter で絞って返す (`fn members(set: Set) -> impl Iterator<Item = u8> { (0u8..8).filter(move |mm| ..) }`):
+//!   flux-infer の projections.rs が「impossible case reached」で止まった (MM の集まりの番号、sake-wasm の tier/mmx.rs)。
+//!   呼ぶ側で for 文と if で書く。
 //! - 外の変数を進めながら借りを `Option` で返す閉包 (`let mut section = |id: u8| -> Option<&'a [u8]> { .. rest = ..; }`):
 //!   止まらないが、解く条件が膨らむ (module を section に分ける、sake-wasm の batch.rs。この関数一つで crate の検査の
 //!   半分)。読む位置を持つ型 (`Reader`) のメソッドにする。
@@ -88,6 +95,7 @@
 //!   「cannot unfold in `NoUnfold` mode」か「invalid field projection」で止まった (ホストのポインタの動き、
 //!   user32/input/pointer.rs)。欄を先に変数へ読む。
 
+mod chains;
 mod guards;
 mod lending;
 
@@ -155,7 +163,8 @@ fn advancing_closure(line: &str) -> bool {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 5] = [
+const PATTERNS: [(&str, &str); 6] = [
+    ("8).filter(move |", "整数の範囲を move の閉包の filter で絞った繰り返しを返すと Flux が ICE で止まる (impossible case reached。呼ぶ側で for 文と if で書く)"),
     (".take_while(|&i| i < ", "位置を比べる閉包の take_while の後に last を続けると Flux が ICE で止まる (impossible case reached、shlwapi の PathRemoveFileSpec。for 文と break で書く)"),
     (".take_while(|(", "組の形の引数の閉包を take_while に渡すと Flux が ICE で止まる (for 文と break で書く)"),
     (".take_while(|&&", "参照の参照の型紙の閉包を take_while に渡すと Flux が ICE で止まる (impossible case reached。for 文と break で書く)"),
@@ -236,30 +245,6 @@ fn nested_tuple_loop(lines: &[&str], at: usize) -> bool {
     false
 }
 
-/// 閉包の filter の後に閉包の flat_map を続ける行の位置: 同じ行に続けるか、`let 名前 = ..filter(|` で束ねた名前に
-/// `名前.flat_map(` を続ける。
-///
-/// # 契約
-/// - 後: 該当する行の位置 (0 から) の並び
-fn filtered_flat_maps(lines: &[&str]) -> Vec<usize> {
-    let mut names: Vec<&str> = Vec::new();
-    let mut found = Vec::new();
-    for (at, line) in lines.iter().enumerate() {
-        let body = line.trim_start();
-        if let Some((name, rest)) = body.strip_prefix("let ").and_then(|rest| rest.split_once(" = "))
-            && rest.contains(".filter(|")
-            && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
-        {
-            names.push(name);
-        }
-        let chained = line.split_once(".filter(|").is_some_and(|(_, rest)| rest.contains(".flat_map(|"));
-        if chained || names.iter().any(|name| line.contains(&format!("{name}.flat_map(|"))) {
-            found.push(at);
-        }
-    }
-    found
-}
-
 /// `first` で始まる行のすぐ次の行が `second` で始まる位置。閉包の filter の次の閉包の filter_map と、組の形の
 /// 閉包の filter の次の組の形の閉包の map (BTreeMap の iter を選んで写す形。Windows の DLL の読み込みの
 /// unmeasured_loads で projections.rs の impossible case reached) を探す。
@@ -314,9 +299,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         guards::check(path, text, report);
         lending::check(path, text, report);
         let lines: Vec<&str> = text.lines().collect();
-        for at in filtered_flat_maps(&lines) {
-            report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
-        }
+        chains::check(path, &lines, report);
         for at in written_through_variant(&lines) {
             report.add(path, at.saturating_add(1), "列挙の腕を可変で借りて中身へ書くと Flux が ICE で止まる (cannot unfold in NoUnfold mode。値で取り出して腕ごと入れ直す)");
         }
@@ -477,13 +460,6 @@ fn filter_then_map_lines(repo: &mut Repo) {
     });
 }
 
-/// 自己試験: 局所変数に置く値を、filter で束ねた繰り返しの flat_map で集める。
-fn filtered_flat_map(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/tier.rs", |text| {
-        format!("{text}\nfn broken(block: &Block) -> usize {{\n    let forcing = block.effects.iter(){}effect| !effect.touches_xmm());\n    forcing{}effect| effect.operands()).count()\n}}\n", ".filter(|", ".flat_map(|")
-    });
-}
-
 /// 自己試験: 終わっていないプロセスの番号を、filter と map の続きで一行に集める。
 fn filter_values(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/process.rs", |text| {
@@ -601,6 +577,13 @@ fn collected_default(repo: &mut Repo) {
 pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     advancing,
     borrowed_loop,
+    chains::coloured,
+    chains::deep,
+    chains::filtered_flat_map,
+    chains::flattened,
+    chains::joined,
+    chains::numbered,
+    chains::selected,
     closure_tuple_filter,
     collected_default,
     dyn_fn_argument,
@@ -613,15 +596,16 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     filter_then_map_lines,
     filter_then_map_tuple,
     filter_values,
-    filtered_flat_map,
     flattened_copy,
     guarded,
     guarded_fail,
     guards::braced_variants,
+    guards::chained_field,
     guards::field,
     guards::guarded_none,
     guards::guarded_none_fields,
     guards::guarded_none_tuple,
+    guards::guarded_wild_arm,
     guards::variants,
     impl_in_spec,
     inclusive_get,
@@ -631,6 +615,7 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     named_length,
     nested_tuples,
     optional_array,
+    ranged_filter,
     reassigned,
     rest_arm,
     rest_binding,
@@ -646,6 +631,11 @@ pub(crate) const BREAKS: &[fn(&mut Repo)] = &[
     take_while_tuple,
     variant_write,
 ];
+
+/// 自己試験: MM の集まりの番号を、範囲の filter の繰り返しで返す。
+fn ranged_filter(repo: &mut Repo) {
+    repo.edit("crates/sake-wasm/src/tier/mmx.rs", |text| format!("{text}\nfn broken(set: u8) -> impl Iterator<Item = u8> {{ (0u8..8){}mm| set & bit(*mm) != 0) }}\n", ".filter(move |"));
+}
 
 /// 自己試験: 他の見えるウィンドウのスレッドを、組の形の閉包の filter と map で一行に集める。
 fn filter_then_map_tuple(repo: &mut Repo) {

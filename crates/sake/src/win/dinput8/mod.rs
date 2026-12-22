@@ -18,14 +18,14 @@ mod proofs;
 pub mod vtables;
 
 use crate::win::ctx::DllState;
-use crate::win::ole32::shared::Shared;
+use crate::win::ole32::shared::SharedObjects;
 use crate::win::{Core, Windows};
 
 /// dinput8.dll と dinput.dll の状態。
 #[derive(Debug, Default)]
 pub struct Dinput8 {
     /// IDirectInput8 と装置。
-    pub(in crate::win) objects: Shared<object::Face, object::Kind>,
+    pub(in crate::win) objects: SharedObjects<object::Face, object::Kind>,
     /// dinput8.dll のどれかの装置を取得したことがあるか。
     pub(crate) acquired: bool,
 }

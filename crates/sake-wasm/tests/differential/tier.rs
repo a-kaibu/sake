@@ -78,8 +78,8 @@ fn x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
 }
 
 /// x87 と MMX の命令を混ぜた列を最適化の段で走らせても、参照実行器と止まり方・命令の数・x87 の状態 (MM レジスタが重なる
-/// レジスタの 80 ビット・TOP・空きの印・状態語)・XMM・メモリまで等しい。MMX の命令はブロックを止めて参照実行器が実行し、
-/// その前後の x87 のブロックは最適化の段の f64 の値の持ち方を通る。
+/// レジスタの 80 ビット・TOP・空きの印・状態語)・XMM・メモリまで等しい。x87 の命令と MMX の命令は別の
+/// ブロックになり、f64 の局所変数と v128 の局所変数の間を状態の記憶が渡す。
 #[test]
 fn mmx_and_x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
     let mut total = sake_meter::jit::Stats::default();

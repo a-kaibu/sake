@@ -56,13 +56,15 @@ fn lit(scan: &Scan, dropout: Dropout) -> Vec<(i64, i64)> {
 #[test]
 fn a_thin_stroke_keeps_a_sample() {
     // 列 0 と 1 の真ん中 (32 と 96) の間の縦の線と、行 0 と 1 の真ん中の間の横の線。先端の行と列は補わない。
-    let upright: Vec<_> = (1..=8).map(|row| (row, 0)).collect();
-    let level: Vec<_> = (1..=8).map(|column| (0, column)).collect();
-    for (corners_of, filled) in [([(40, 0), (40, 640), (60, 640), (60, 0)], upright), ([(0, 40), (0, 60), (640, 60), (640, 40)], level)] {
+    // SCANTYPE 0 は先端も補う。
+    let upright = |rows: std::ops::RangeInclusive<i64>| rows.map(|row| (row, 0)).collect::<Vec<_>>();
+    let level = |columns: std::ops::RangeInclusive<i64>| columns.map(|column| (0, column)).collect::<Vec<_>>();
+    for (corners_of, filled, whole) in [([(40, 0), (40, 640), (60, 640), (60, 0)], upright(1..=8), upright(0..=9)), ([(0, 40), (0, 60), (640, 60), (640, 40)], level(1..=8), level(0..=9))] {
         let mut scan = Scan::default();
         scan.contour(&corners(&corners_of)).unwrap();
         assert_eq!(lit(&scan, Dropout::Off), []);
         assert_eq!(lit(&scan, Dropout::WithoutStubs), filled);
+        assert_eq!(lit(&scan, Dropout::WithStubs), whole);
     }
     // 標本の真ん中に当たる線には何も足さない。
     let mut thick = Scan::default();
@@ -148,4 +150,13 @@ proptest! {
             }
         }
     }
+}
+
+#[test]
+fn a_reversed_overlap_is_lit() {
+    // 左の箱の右の辺より右から次の箱の辺が上る所: 並べた組は (終わり, 始まり) の順になり、Windows は間の標本を灯す
+    // (高さ 29 の U+7589、guest/glyphsizes.golden)。
+    let mut scan = Scan::default();
+    scan.contour(&corners(&[(0, 0), (192, 0), (192, 64), (0, 64)])).unwrap();
+    assert_eq!(lit(&scan, Dropout::Off), [(0, 0), (0, 1), (0, 2)]);
 }

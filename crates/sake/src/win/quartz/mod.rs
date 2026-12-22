@@ -5,14 +5,14 @@ pub mod cases;
 pub mod graph;
 
 use crate::win::ctx::DllState;
-use crate::win::ole32::shared::Shared;
+use crate::win::ole32::shared::SharedObjects;
 use crate::win::{Core, Windows};
 
 /// quartz.dll の状態。
 #[derive(Debug, Default)]
 pub struct Quartz {
     /// フィルタグラフ。
-    graphs: Shared<graph::Face, ()>,
+    graphs: SharedObjects<graph::Face, ()>,
 }
 
 impl DllState for Quartz {

@@ -192,6 +192,13 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
     };
     let width = header_word(&header, 4).cast_signed();
     let height = header_word(&header, 8).cast_signed();
+    if no_pixels(width, height) {
+        // 画素の無い大きさは ppvBits へ NULL を書いて NULL を返し、最後のエラーを変えない (guest/dibdevice.golden の section.*)。
+        if bits_out != 0 && abi::write_bytes(ctx.core().process, ctx.env(), Va::new(bits_out), &0u32.to_le_bytes()).or_none()?.is_none() {
+            return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
+        }
+        return Ok(Reply::Return(0));
+    }
     let layout = Layout::new(width, height, depth).ok_or(unsupported(API, Gdi32Case::DibBadSize))?;
     let palette = match depth {
         Depth::Indexed1 | Depth::Indexed4 | Depth::Indexed8 if usage == DibUsage::Palette => return Err(unsupported(API, Gdi32Case::DibPalColors)),
@@ -214,6 +221,49 @@ fn create_dib_section(ctx: &mut Ctx<'_, '_, Gdi>, (_dc, info, usage, bits_out, s
         return Err(unsupported(API, Gdi32Case::UnwritableBitsPointer));
     }
     Ok(Reply::Return(insert_dib(ctx, Dib { bits, mapped: dib_mapped(layout)?, layout, palette })?.0))
+}
+
+/// 幅 `width`、高さ `height` (負なら上の行から) の DIB に画素が無いか (Windows 実機 guest/dibdevice.golden の section.*)。
+///
+/// # 契約
+/// - 後: 幅が 0 以下か、高さが 0 なら真 @test(sake::guests dibdevice::the_default_host_matches_windows) @kani(gdi_dib_without_pixels)
+///
+/// 篩型で絞らない: 大きさはどの値でも (0 と比べるだけ)
+#[flux_rs::spec(fn(i32, i32) -> bool)]
+#[must_use]
+pub const fn no_pixels(width: i32, height: i32) -> bool {
+    width <= 0 || height == 0
+}
+
+/// SelectObject の、DC とオブジェクトの中身を見る前に決まること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Choice {
+    /// 最後のエラーを書いて NULL を返す。
+    Fail(WinError),
+    /// 生きている DC なら、何も選ばず最後のエラーも変えずに NULL を返す。
+    Nothing,
+    /// オブジェクトを DC に選ぶ。
+    Select,
+}
+
+/// DC `dc` (`dead` は DeleteDC で消したもの) へオブジェクト `object` (`font` はフォント) を選ぶときに、先に決まること。
+///
+/// # 契約
+/// - 後: フォントを NULL の DC に選べば ERROR_INVALID_HANDLE (guest/fontselect.golden の null.dc)、消した DC は ERROR_INVALID_PARAMETER (dead.dc)、NULL のオブジェクトは `Nothing` (guest/dibdevice.golden の select.null)、他は `Select` @kani(gdi_select_choice) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (0 と比べるだけ)
+#[flux_rs::spec(fn(u32, bool, u32, bool) -> Choice)]
+#[must_use]
+pub const fn choice(dc: u32, dead: bool, object: u32, font: bool) -> Choice {
+    if dc == 0 && font {
+        Choice::Fail(WinError::INVALID_HANDLE)
+    } else if dead {
+        Choice::Fail(WinError::INVALID_PARAMETER)
+    } else if object == 0 {
+        Choice::Nothing
+    } else {
+        Choice::Select
+    }
 }
 
 /// CreateDIBSection の使い方 (iUsage)。
@@ -352,7 +402,7 @@ pub(crate) fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: 
 
 /// # 契約
 /// - 拒む: DC でない (フォントを NULL の DC に選ぶ他)、選べないハンドル (作ったパレット・色空間を含む)、選んだまま消したペン、別の DC に選んであるビットマップ、ウィンドウの DC へのビットマップなら `End`
-/// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシ・ペン・フォントなら DC のブラシ・ペン・フォントを替え、前に選んでいたもののハンドルを返す (ペンは初め BLACK_PEN、フォントは初め SYSTEM_FONT。最後のエラーは変えない)。消したフォントは選ばずに NULL、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE で NULL、DeleteDC で消した DC なら ERROR_INVALID_PARAMETER で NULL、標準のパレットは ERROR_INVALID_FUNCTION で NULL @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows)
+/// - 後: ビットマップなら前のビットマップを放して新しいものを DC に選び、ブラシ・ペン・フォントなら DC のブラシ・ペン・フォントを替え、前に選んでいたもののハンドルを返す (ペンは初め BLACK_PEN、フォントは初め SYSTEM_FONT。最後のエラーは変えない)。消したフォントは選ばずに NULL、フォントを NULL の DC に選べば ERROR_INVALID_HANDLE で NULL、DeleteDC で消した DC なら ERROR_INVALID_PARAMETER で NULL、標準のパレットは ERROR_INVALID_FUNCTION で NULL、NULL のオブジェクトは何も選ばず最後のエラーも変えずに NULL @test(the_gdi_scenario_matches_windows) @test(the_stock_scenario_translated_matches_windows) @test(sake::guests fontselect::the_default_host_matches_windows) @test(sake::guests dibdevice::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 /// - 順序: 新しいビットマップを予約してから保存中でない前のものを放す
@@ -361,15 +411,15 @@ pub(crate) fn delete_dib(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, bitmap: 
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
 fn select_object(ctx: &mut Ctx<'_, '_, Gdi>, (dc, object): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "SelectObject";
-    // NULL の DC にフォントを選ぶと ERROR_INVALID_HANDLE で NULL (guest/fontselect.golden の null.dc)。
-    if dc == 0 && matches!(ctx.dll().get(Hgdi(object)), Some(Object::Font(..))) {
-        return ctx.fail(WinError::INVALID_HANDLE, 0);
-    }
-    // DeleteDC で消した DC は ERROR_INVALID_PARAMETER で NULL (guest/fontselect.golden の dead.dc)。
-    if ctx.dll().is_dead_dc(Hgdi(dc)) {
-        return ctx.fail(WinError::INVALID_PARAMETER, 0);
+    let font = matches!(ctx.dll().get(Hgdi(object)), Some(Object::Font(..)));
+    let choice = choice(dc, ctx.dll().is_dead_dc(Hgdi(dc)), object, font);
+    if let Choice::Fail(error) = choice {
+        return ctx.fail(error, 0);
     }
     dc_ref_of(ctx.dll(), API, dc)?;
+    if choice == Choice::Nothing {
+        return Ok(Reply::Return(0));
+    }
     let (object, dc) = (Hgdi(object), Hgdi(dc));
     // 標準のパレットは選べず、ERROR_INVALID_FUNCTION で NULL (guest/fontselect.golden の memory.stock15)。
     if ctx.dll().is_stock(object) && matches!(ctx.dll().get(object), Some(Object::Palette(_))) {

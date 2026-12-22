@@ -1,11 +1,11 @@
-//! DirectInput のオブジェクトの種類と面。参照の数は [`Shared`] が数える。
+//! DirectInput のオブジェクトの種類と面。参照の数は [`SharedObjects`] が数える。
 //!
 //! Windows 実機 (guest/dinput8.golden の *.query.*): 同じインターフェイスの照会は同じポインタ、A と W と IUnknown は互いに
 //! 別のポインタを返し、参照の数はどのポインタからも同じ一つを数える。
 
 use super::device::Device;
 use crate::win::user32::Travel;
-use crate::win::ole32::shared::Shared;
+use crate::win::ole32::shared::SharedObjects;
 
 /// オブジェクトのポインタの種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -69,7 +69,7 @@ impl Kind {
     }
 }
 
-impl Shared<Face, Kind> {
+impl SharedObjects<Face, Kind> {
     /// ポインタ `addr` の装置の状態。
     ///
     /// # 契約
@@ -104,14 +104,14 @@ impl Shared<Face, Kind> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Edition, Face, Gear, Kind, Shared};
+    use super::{Edition, Face, Gear, Kind, SharedObjects};
     use crate::win::dinput8::device::Device;
     use crate::win::user32::Travel;
 
     /// 読んだ動きの合計を覚えるのはマウスだけ。
     #[test]
     fn only_a_mouse_remembers_its_travel() {
-        let mut objects = Shared::default();
+        let mut objects = SharedObjects::default();
         let mouse = Kind::Device(Edition::Classic, Gear::Mouse(Travel::default()), Device::NEW);
         objects.insert(Face::Ansi, 0x100, Kind::Input(Edition::Eight));
         objects.insert(Face::Ansi, 0x200, mouse);

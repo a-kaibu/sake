@@ -12,12 +12,15 @@ pub(crate) mod outlinetm;
 pub(crate) mod draw;
 pub(crate) mod truetype;
 pub mod ttf;
+pub mod strike;
+pub(crate) mod strike_draw;
 pub mod sysface;
 pub mod system;
 mod cleartype;
-mod hinted;
+mod bytecode;
 pub(crate) mod glyphform;
 
+use crate::run::CodePage;
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
@@ -97,7 +100,7 @@ pub(super) fn memfont_of(gdi: &Gdi, dc: u32) -> Option<(&super::text::ttf::Ttf, 
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Gdi, u32) -> Option<(system::SystemFace, &font::Font)>)]
-fn sysfont_of(gdi: &Gdi, dc: u32) -> Option<(system::SystemFace, &font::Font)> {
+pub(super) fn sysfont_of(gdi: &Gdi, dc: u32) -> Option<(system::SystemFace, &font::Font)> {
     if dc == 0 {
         return None;
     }
@@ -118,12 +121,13 @@ fn sysfont_of(gdi: &Gdi, dc: u32) -> Option<(system::SystemFace, &font::Font)> {
 ///   描けない輪郭なら GlyphNotScanConvertible、他は UnmeasuredSystemFont @test(sake::guests sysfont::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn system_error(api: &'static str, error: system::SystemError) -> End {
+pub(super) fn system_error(api: &'static str, error: system::SystemError) -> End {
     match error {
         system::SystemError::NoFace => crate::win::state("機械のフォントの面が無い"),
         system::SystemError::Unsized => unsupported(api, Gdi32Case::FontSizeUndetermined),
         system::SystemError::MissingGlyph => unsupported(api, Gdi32Case::UnmeasuredCharacter),
         system::SystemError::Undrawable => unsupported(api, Gdi32Case::GlyphNotScanConvertible),
+        system::SystemError::Linked => unsupported(api, Gdi32Case::LinkedFontGlyph),
         system::SystemError::Styled | system::SystemError::Unmeasured => unsupported(api, Gdi32Case::UnmeasuredSystemFont),
     }
 }
@@ -137,10 +141,10 @@ fn system_error(api: &'static str, error: system::SystemError) -> End {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 文字の番号はどの値でも (範囲で分けるだけ)
-#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &font::Font, u32) -> Result<i32, End>)]
-fn system_advance(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &font::Font, code: u32) -> Result<i32, End> {
+#[flux_rs::spec(fn(&Gdi, &str, system::SystemFace, &font::Font, u32, CodePage) -> Result<i32, End>)]
+fn system_advance(gdi: &Gdi, api: &'static str, face: system::SystemFace, logical: &font::Font, code: u32, code_page: CodePage) -> Result<i32, End> {
     match code {
-        0x20..=0x7E => system::advance(&gdi.system, face, logical, code).map_err(|error| system_error(api, error)),
+        0x20..=0x7E => system::advance(&gdi.system, face, logical, code, code_page).map_err(|error| system_error(api, error)),
         0x00..=0x1F | 0x7F => Err(unsupported(api, Gdi32Case::ControlCharacter)),
         _ => Err(unsupported(api, Gdi32Case::NonAsciiCharacter)),
     }
@@ -336,8 +340,9 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
         let len = usize::try_from(len).map_err(|_| unsupported(API, Gdi32Case::TooWide))?;
         let bytes = if len == 0 { Vec::new() } else { abi::read_vec(core.process, env, Va::new(text), len).or_unsupported(API, Gdi32Case::UnreadableString)? };
         let mut width = 0i32;
-        for &byte in &bytes {
-            width = width.checked_add(system_advance(gdi, API, face, logical, u32::from(byte))?).ok_or(unsupported(API, Gdi32Case::TooWide))?;
+        for unit in strike_draw::units_of(API, logical, &bytes)? {
+            let advance = system::advance(&gdi.system, face, logical, u32::from(unit), core.code_page).map_err(|error| system_error(API, error))?;
+            width = width.checked_add(advance).ok_or(unsupported(API, Gdi32Case::TooWide))?;
         }
         let height = if len == 0 { 0 } else { system::height(&gdi.system, face, logical).map_err(|error| system_error(API, error))? };
         abi::write_bytes(core.process, env, Va::new(out), &wire::size_bytes(width, height)).or_unsupported(API, Gdi32Case::UnwritableOut)?;
@@ -399,7 +404,7 @@ fn get_text_extent_point32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
             0xD800..=0xDFFF => return Err(unsupported(API, Gdi32Case::UnmeasuredCharacter)),
             _ => {}
         }
-        let one = system::advance(&ctx.dll().system, face, logical, u32::from(unit)).map_err(|error| system_error(API, error))?;
+        let one = system::advance(&ctx.dll().system, face, logical, u32::from(unit), ctx.core().code_page).map_err(|error| system_error(API, error))?;
         width = width.checked_add(one).ok_or(unsupported(API, Gdi32Case::TooWide))?;
     }
     let height = system::height(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;
@@ -462,13 +467,14 @@ fn get_char_width32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out): (u32, 
         }
         return written_true(ctx, API, out, &bytes);
     }
+    let code_page = ctx.core().code_page;
     if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
         if last < first {
             return Err(unsupported(API, Gdi32Case::ReversedRange));
         }
         let mut bytes = Vec::new();
         for code in first..=last {
-            bytes.extend_from_slice(&system_advance(ctx.dll(), API, face, logical, code)?.to_le_bytes());
+            bytes.extend_from_slice(&system_advance(ctx.dll(), API, face, logical, code, code_page)?.to_le_bytes());
         }
         return written_true(ctx, API, out, &bytes);
     }
@@ -656,14 +662,15 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_glyph_outline_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ch, format, gm, size, buf, _mat): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+fn get_glyph_outline_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ch, format, gm, size, buf, matrix): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetGlyphOutlineA";
+    let Some((font, logical)) = memfont_of(ctx.dll(), dc) else {
+        let code = system::code_of(ch, ctx.core().code_page).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharacter))?;
+        return glyphform::answered(ctx, API, code, glyphform::Asked { dc, format, metrics: gm, size, buffer: buf, matrix });
+    };
     if format != 1 {
         return Err(unsupported(API, Gdi32Case::OtherGlyphFormat));
     }
-    let Some((font, logical)) = memfont_of(ctx.dll(), dc) else {
-        return Err(unsupported(API, Gdi32Case::NotMemoryFont));
-    };
     if ch > 0xFF {
         return Err(unsupported(API, Gdi32Case::NonAsciiCharacter));
     }

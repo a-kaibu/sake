@@ -1,6 +1,6 @@
 //! システムのフォントの純な関数の証明。
 
-use super::ppem;
+use super::{across, doubles, ppem};
 use crate::run::CodePage;
 
 /// 二つのコードページのどちらか。
@@ -94,6 +94,15 @@ fn gdi_system_wide_chars() {
     }
 }
 
+/// 任意の文字と面で、可変の幅の面の半角のカナのときだけ真になること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_hinted() {
+    let (code, fixed) = (kani::any(), kani::any());
+    let kana = (0xFF61..=0xFF9F).contains(&code);
+    assert_eq!(super::hinted(code, fixed), kana && !fixed);
+}
+
 /// 任意の太さで、550 までは面のまま、600 からは太字を合成し、間は断ること。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -101,4 +110,35 @@ fn gdi_system_bold() {
     let weight: u32 = kani::any();
     let want = if weight <= 550 { Some(false) } else if weight >= 600 { Some(true) } else { None };
     assert_eq!(super::bold(weight), want);
+}
+
+/// 任意の幅と縦の大きさで、MS ゴシックの平均の幅 (em の単位 256 の 128) では幅 0 が縦と同じ、正の幅がその 2 倍で、負の幅は断ること。
+/// 平均の幅が 0 か負でも断ること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_across() {
+    let (width, y): (i32, u32) = (i32::from(kani::any::<i16>()), kani::any());
+    let got = across(width, y, 128, 256);
+    if width < 0 {
+        assert_eq!(got, None);
+    } else if width == 0 {
+        assert_eq!(got, Some(y));
+    } else {
+        assert_eq!(got, Some(width.unsigned_abs() * 2));
+    }
+    let average: i16 = kani::any();
+    if width > 0 && average <= 0 {
+        assert_eq!(across(width, y, average, 256), None);
+    }
+}
+
+/// 任意の符号位置で、CP932 に無い字は断り、932 なら 2 バイトの字だけ、1252 なら 2 バイトの字かに関わらず測った四つの範囲の外だけが半角の 2 倍になること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_doubles() {
+    let (code, double): (u32, bool) = kani::any();
+    assert_eq!(doubles(code, None, code_page(kani::any())), None);
+    assert_eq!(doubles(code, Some(double), CodePage::Japanese), Some(double));
+    let outside = code > 0x451 && !(code >= 0x2160 && code <= 0x2312) && !(code >= 0x2500 && code <= 0x254B) && code != 0x3000;
+    assert_eq!(doubles(code, Some(double), CodePage::Western), Some(outside));
 }
