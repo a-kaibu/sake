@@ -445,6 +445,7 @@ fn other_files_are_refused_by_their_magic() {
     let file = write(&small(), 0);
     assert_eq!(parse(&file), Ok(small()));
     assert_eq!(parse(b"M"), Err(NeError::Truncated(Part::DosHeader)));
+    assert_eq!(parse(b"ZM"), Err(NeError::Malformed(Defect::DosMagic)));
     assert_eq!(parse(b"ZMxx"), Err(NeError::Malformed(Defect::DosMagic)));
     assert_eq!(parse(&file[..0x3F]), Err(NeError::Truncated(Part::DosHeader)));
     assert_eq!(parse(&file[..0x41]), Err(NeError::Truncated(Part::Header)));
@@ -455,6 +456,8 @@ fn other_files_are_refused_by_their_magic() {
     assert_eq!(patched(0x0C, 0x0802), Err(NeError::Unsupported(Feature::SelfLoading)));
     assert_eq!(patched(0x0C, 0x2002), Err(NeError::Unsupported(Feature::LinkErrors)));
     assert_eq!(patched(0x1C, 0xFE), Err(NeError::Malformed(Defect::SegmentCount)));
+    // 上限ちょうどの数は受け付けて、セグメントの表の後ろの中身を読む (ここでは別の表なので、行として壊れている)。
+    assert_ne!(patched(0x1C, MAX_SEGMENTS), Err(NeError::Malformed(Defect::SegmentCount)));
     // セグメントの印と、内容より小さい割り当て。
     assert_eq!(patched(0x44, 0x0009), Err(NeError::Unsupported(Feature::Iterated)));
     assert_eq!(patched(0x46, 15), Err(NeError::Malformed(Defect::SegmentSize)));
@@ -542,4 +545,26 @@ fn chains_that_meet_are_refused() {
     // 終わりを越える場所。
     assert_eq!(relocations::chain(&contents, &mut [false; 12], 10, Source::Far), bad);
     assert_eq!(relocations::chain(&contents, &mut [false; 12], 11, Source::LowByte), bad);
+}
+
+#[test]
+fn numbers_reach_exactly_the_last_row() {
+    let mut image = small();
+    let code = Segment { kind: Kind::Code { execute_only: false }, ..image.segments[0].clone() };
+    image.segments.insert(0, code);
+    image.modules = vec![Name::new(b"KERNEL").unwrap()];
+    let second = SegmentNumber(2);
+    assert_eq!((second.get(), second.index()), (2, 1));
+    image.auto_data = AutoData::Multiple(second);
+    let target = Target::Ordinal { module: 0, ordinal: 91 };
+    image.segments[0].relocations = vec![Relocation { source: Source::Far, target, additive: true, sites: vec![12] }];
+    // SP が 0 でも、自動データでないセグメントのスタックはその位置のまま。
+    image.stack = Stack::At(Far { segment: SegmentNumber(1), offset: 0 });
+    assert_eq!(parse(&write(&image, 0)), Ok(image));
+    // 参照するモジュールは一つだけなので、二つ目は無い。
+    let mut image = small();
+    image.modules = vec![Name::new(b"KERNEL").unwrap()];
+    let target = Target::Ordinal { module: 1, ordinal: 91 };
+    image.segments[0].relocations = vec![Relocation { source: Source::Far, target, additive: true, sites: vec![12] }];
+    assert_eq!(parse(&write(&image, 0)), Err(NeError::Malformed(Defect::RelocationTarget)));
 }
