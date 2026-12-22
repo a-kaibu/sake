@@ -234,5 +234,16 @@ fn is_equal_guid(ctx: &mut Ctx<'_, '_, Ole32>, (left, right): (u32, u32)) -> Res
     const API: &str = "IsEqualGUID";
     let left = read_guid(ctx, API, left)?;
     let right = read_guid(ctx, API, right)?;
-    Ok(Reply::Return(u32::from(left == right)))
+    Ok(Reply::Return(equality(&left, &right)))
+}
+
+/// 二つの GUID が同じかの BOOL。
+///
+/// # 契約
+/// - 後: 16 バイトの全てが同じなら 1、一つでも違えば 0 @kani(ole_guid_equality)
+///
+/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&Clsid, &Clsid) -> u32)]
+fn equality(left: &Clsid, right: &Clsid) -> u32 {
+    u32::from(left == right)
 }

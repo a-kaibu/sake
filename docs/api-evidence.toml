@@ -2066,6 +2066,12 @@ clauses = []
 kani = "ole_release_count"
 
 [[check]]
+apis = ["ole32!IsEqualGUID"]
+clauses = []
+kani = "ole_guid_equality"
+domain = "任意の二つの 16 バイトの GUID の答え。"
+
+[[check]]
 apis = ["ole32!OleInitialize", "ole32!CoInitialize"]
 clauses = []
 kani = "init_step_rule"
@@ -3228,6 +3234,12 @@ kani = "winmm_mmio_readable"
 apis = ["winmm!mmioStringToFOURCCA"]
 clauses = []
 kani = "winmm_fourcc_padding"
+
+[[check]]
+apis = ["ws2_32!WSASetLastError"]
+clauses = []
+kani = "teb_last_error_field"
+domain = "任意の番地のスレッド環境で、値を書く欄の場所と、他の欄と重ならないこと。値の読み書きは guest/netaddr.c の縦断試験。"
 
 [[check]]
 apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]

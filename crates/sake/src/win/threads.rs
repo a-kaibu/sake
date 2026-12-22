@@ -5,6 +5,9 @@ use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::callback::{After, Arg, Callback, Ending, FlsDone, Then};
 
+#[cfg(kani)]
+mod proofs;
+
 /// 32 ビットのスレッドを始めるときの x87 の制御語: 全ての例外を隠し、53 ビットの精度、最も近い値への丸め。
 const THREAD_CONTROL: u16 = 0x027F;
 
@@ -381,7 +384,7 @@ impl Windows {
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId, u32) -> Result<(), End>)]
     pub(super) fn keep_guest_error(&self, env: &mut Env<'_>, thread: ThreadId, number: u32) -> Result<(), End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        abi::write_u32(self.core.process, env, teb.wrapping_add(TEB_LAST_ERROR), number).or_fault()?
+        abi::write_u32(self.core.process, env, last_error_at(teb), number).or_fault()?
             .map_err(|_| state("スレッド環境へ書けない"))
     }
 
@@ -397,7 +400,7 @@ impl Windows {
     #[flux_rs::spec(fn(&Self, &mut Env, ThreadId) -> Result<u32, End>)]
     pub(super) fn last_error(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<u32, End> {
         let teb = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.teb;
-        abi::read_value::<u32>(self.core.process, env, teb.wrapping_add(TEB_LAST_ERROR)).or_fault()?
+        abi::read_value::<u32>(self.core.process, env, last_error_at(teb)).or_fault()?
             .map_err(|_| state("スレッド環境を読めない"))
     }
 
@@ -415,6 +418,17 @@ impl Windows {
         self.set_last_error(env, thread, error)?;
         Ok(Reply::Return(value))
     }
+}
+
+/// スレッド環境 `teb` の、最後のエラーコードの欄の番地。
+///
+/// # 契約
+/// - 後: 0x34 から 4 バイトの欄の先頭で、sake の書く他の欄と重ならない @kani(teb_last_error_field)
+///
+/// 篩型で絞らない: 番地はどの値でも (足すだけ)
+#[flux_rs::spec(fn(Va) -> Va)]
+const fn last_error_at(teb: Va) -> Va {
+    teb.wrapping_add(TEB_LAST_ERROR)
 }
 
 /// 試験のための、一つのプロセスの互いに違うスレッド。
