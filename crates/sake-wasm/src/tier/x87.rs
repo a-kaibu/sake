@@ -6,7 +6,7 @@
 //! - 入口で、ブロックが前提にする形 (読む欄が埋まり、積む先が空き) と、読む欄の値が倍精度で正確に表せること (0 か、
 //!   指数が倍精度の正規化数の範囲で仮数の下位 11 ビットが 0)、PM を隠していて待っている例外が無いことを確かめる
 //!   ([`flush`] の入口)。成り立たなければ、周の最初の x87 の命令の前で参照実行器へ抜ける。
-//! - 計算は、精度が 53 ビットで最も近い値への丸めで、PE が既に立っているときだけ ([`Locals::arith_ok`])。結果が
+//! - 計算は、精度がブロックの形 ([`Form::Native`]) の 53 ビットか 24 ビットで最も近い値への丸めで、PE が既に立っているときだけ ([`Locals::arith_ok`])。結果が
 //!   正規化数 (最小の正規化数より大きい) か正確な 0 でなければ命令の前で抜ける (倍精度と 53 ビットの精度の 80 ビットの
 //!   丸めが一致する範囲)。C1 (切り上げたか) は計算せず、演算と値を残し、ホストが作る ([`sake_cpu::fpu::LazyC1`])。
 //! - スタックの誤り (空きを読む、埋まった所へ積む) は翻訳のときに分かるので、その命令の前で必ず抜ける。
@@ -22,14 +22,15 @@ pub(super) use self::locals::{I32_LOCALS, I64_LOCALS, Locals};
 
 use sake_cpu::fpu::LazyC1;
 use sake_cpu::f80::Function;
+use sake_cpu::ieee::Size;
 use sake_cpu::inst::x87::{Operand, Real, Unary, X87};
 use sake_ssa::ir::{Block, Effect, Moves, Unit};
 
 /// レジスタの値の持ち方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Form {
-    /// f64 の局所変数 (53 ビットの精度のときだけ計算する)。
-    Double,
+    /// f64 の局所変数。制御語の精度がこの大きさ (倍精度は 53 ビット、単精度は 24 ビット) のときだけ計算する。
+    Native(Size),
     /// 80 ビットの値: 仮数の i64 と、符号・指数の i32 の局所変数の組 ([`Locals::exponent`])。丸めの要る計算は `env.float`
     /// (この番号の関数) に任せる。
     Extended(u32),
@@ -37,11 +38,11 @@ pub(super) enum Form {
 
 impl Form {
     /// # 契約
-    /// - 後: 頭 `head` が `env.float` を import するなら Extended、しなければ Double
-    pub(super) const fn of(head: &crate::head::Head) -> Form {
+    /// - 後: 頭 `head` が `env.float` を import するなら Extended、しなければ精度 `native` の Native
+    pub(super) const fn of(head: &crate::head::Head, native: Size) -> Form {
         match head.float() {
             Some(float) => Form::Extended(float),
-            None => Form::Double,
+            None => Form::Native(native),
         }
     }
 

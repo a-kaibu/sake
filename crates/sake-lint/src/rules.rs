@@ -255,6 +255,7 @@ pub const RULES: &[Rule] = &[
     crate::packed_simd::RULE,
     crate::simd_tier::GUARD_RULE,
     crate::simd_tier::RULE,
+    crate::x87_tier::RULE,
     crate::no_pie::RULE,
     crate::trials::RULE,
     crate::trials_store::RULE,

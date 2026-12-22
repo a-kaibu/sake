@@ -6,7 +6,7 @@ mod extended;
 
 use sake_cpu::Width;
 use sake_cpu::f80::{Function, Integer, Math};
-use sake_cpu::fpu::{C0, C1 as C1_BIT, C2, C3, CONDITIONS, EXCEPTIONS, LazyC1, STACK_FAULT};
+use sake_cpu::fpu::{C0, C1 as C1_BIT, C2, C3, CONDITIONS, Calc, EXCEPTIONS, LazyC1, STACK_FAULT};
 use sake_cpu::inst::x87::{Arith, Constant, Operand, Real, StatusTo, X87};
 use sake_ssa::ir::{Lifted, Span, Step, Value, X87Step};
 use wasm_encoder::Instruction;
@@ -54,6 +54,11 @@ pub(super) enum Bytes {
 const MAGNITUDE: i64 = i64::MAX;
 /// 最小の正規化数より一つ大きい値のビット。
 const ABOVE_MIN: i64 = 0x0010_0000_0000_0001;
+/// 倍精度の仮数の、単精度に無い下位のビット。
+const BELOW_SINGLE: i64 = 0x1FFF_FFFF;
+/// [`BELOW_SINGLE`] の一番上のビット。これだけが立つ値は、隣り合う二つの単精度の値の真ん中。
+const HALF_SINGLE: i64 = 0x1000_0000;
+const _: () = assert!(BELOW_SINGLE == (1 << 29) - 1 && HALF_SINGLE == 1 << 28);
 /// 無限大のビット。
 const INFINITY: i64 = 0x7FF0_0000_0000_0000;
 /// 単精度の指数のビット。
@@ -78,18 +83,18 @@ const CF_ZF: u32 = 0x41;
 const _: () = assert!(CF_ZF == sake_cpu::Flags::CF | sake_cpu::Flags::ZF);
 
 /// # 契約
-/// - 後: 演算 `op` (a が ST(0) か行き先) の遅延した C1 の演算と、施す順の二つの局所変数 (逆の形は入れ替える) @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+/// - 後: 演算 `op` (a が ST(0) か行き先) の計算と、施す順の二つの局所変数 (逆の形は入れ替える) @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
 ///
 /// 篩型で絞らない: 局所変数の番号はどの値でも (並べ替えて返すだけ)
-#[flux_rs::spec(fn(Arith, u32, u32) -> (LazyC1, u32, u32))]
-const fn ordered(op: Arith, a: u32, b: u32) -> (LazyC1, u32, u32) {
+#[flux_rs::spec(fn(Arith, u32, u32) -> (Calc, u32, u32))]
+const fn ordered(op: Arith, a: u32, b: u32) -> (Calc, u32, u32) {
     match op {
-        Arith::Add => (LazyC1::Add, a, b),
-        Arith::Mul => (LazyC1::Mul, a, b),
-        Arith::Sub => (LazyC1::Sub, a, b),
-        Arith::SubR => (LazyC1::Sub, b, a),
-        Arith::Div => (LazyC1::Div, a, b),
-        Arith::DivR => (LazyC1::Div, b, a),
+        Arith::Add => (Calc::Add, a, b),
+        Arith::Mul => (Calc::Mul, a, b),
+        Arith::Sub => (Calc::Sub, a, b),
+        Arith::SubR => (Calc::Sub, b, a),
+        Arith::Div => (Calc::Div, a, b),
+        Arith::DivR => (Calc::Div, b, a),
     }
 }
 
@@ -244,6 +249,7 @@ impl Tier<'_> {
                 let value = self.x87_fresh();
                 self.op(Instruction::F64Const(if which == Constant::One { 1.0 } else { 0.0 }.into()));
                 self.op(Instruction::LocalSet(value));
+                self.x87.singles.push(value);
                 put(&mut next, 0, value);
             }
             X87::Store { dst, pop: _, truncate } => {
@@ -540,16 +546,7 @@ impl Tier<'_> {
             Operand::Real(_, Real::F32) => {
                 self.x87_mode(Mode::Single, before, step);
                 self.op(Instruction::LocalGet(value));
-                self.op(Instruction::F32DemoteF64);
-                self.op(Instruction::I32ReinterpretF32);
-                self.op(Instruction::LocalTee(word));
-                // 符号を除いて、最小の正規化数より大きく無限大より小さいか。
-                self.konst(0x7FFF_FFFF);
-                self.op(Instruction::I32And);
-                self.konst(0x0080_0001);
-                self.op(Instruction::I32Sub);
-                self.konst(SINGLE_EXPONENT - 0x0080_0001);
-                self.op(Instruction::I32LtU);
+                self.x87_single_above_min(word);
                 self.x87_is_zero(value);
                 self.op(Instruction::I32Or);
                 self.op(Instruction::I32Eqz);

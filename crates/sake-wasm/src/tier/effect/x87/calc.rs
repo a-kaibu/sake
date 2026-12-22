@@ -3,14 +3,16 @@
 
 use sake_cpu::Flags;
 use sake_cpu::f80::Integer;
-use sake_cpu::fpu::LazyC1;
+use sake_cpu::fpu::{Calc, LazyC1};
+use sake_cpu::ieee::Size;
 use sake_cpu::inst::x87::{Arith, MoveIf, Operand, Real, Unary};
 use sake_ssa::ir::{Step, Value};
 use wasm_encoder::Instruction;
 
-use super::{ABOVE_MIN, C0, C1, C1_BIT, C3, CF_ZF, CONDITION, DOUBLE_EXPONENT, DOUBLE_NORMALS, EXACT_BIAS, EXACT_SPAN, INFINITY, MAGNITUDE, Mode, SINGLE_EXPONENT, SINGLE_NORMALS, Second, Track, ZeroFrom, ordered};
+use super::{ABOVE_MIN, BELOW_SINGLE, C0, C1, C1_BIT, C3, CF_ZF, CONDITION, DOUBLE_EXPONENT, DOUBLE_NORMALS, EXACT_BIAS, EXACT_SPAN, HALF_SINGLE, INFINITY, MAGNITUDE, Mode, SINGLE_EXPONENT, SINGLE_NORMALS, Second, Track, ZeroFrom, ordered};
 use crate::abi::Code;
 use crate::tier::Tier;
+use crate::tier::x87::Form;
 
 impl Tier<'_> {
     /// メモリの相手 `operand` の読んだ値 `src` (32 ビットの欄、下位から) を新しい f64 の局所変数にする。
@@ -108,7 +110,30 @@ impl Tier<'_> {
             }
         }
         self.op(Instruction::LocalSet(value));
+        if matches!(operand, Operand::Real(_, Real::F32) | Operand::Int(_, Integer::I16)) {
+            self.x87.singles.push(value);
+        }
         value
+    }
+
+    /// 積んである f64 を単精度へ丸めて、ビットを i32 の局所変数 `word` へ置き、最小の正規化数より大きい有限の値かを積む。
+    ///
+    /// # 契約
+    /// - 後: 丸めは最も近い値 (同じ近さなら偶数)。符号を除いたビットが 0x00800001 以上で無限大より小さければ真の i32 を積む命令を足す
+    /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 局所変数の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
+    pub(super) fn x87_single_above_min(&mut self, word: u32) {
+        self.op(Instruction::F32DemoteF64);
+        self.op(Instruction::I32ReinterpretF32);
+        self.op(Instruction::LocalTee(word));
+        self.konst(0x7FFF_FFFF);
+        self.op(Instruction::I32And);
+        self.konst(0x0080_0001);
+        self.op(Instruction::I32Sub);
+        self.konst(SINGLE_EXPONENT - 0x0080_0001);
+        self.op(Instruction::I32LtU);
     }
 
     /// f64 の局所変数 `local` が 0 (+0 か -0) かを積む。
@@ -125,23 +150,35 @@ impl Tier<'_> {
         self.op(Instruction::F64Eq);
     }
 
-    /// 結果 `r` の番人: 最小の正規化数より大きい有限の値か、`zero` の規則で正確な 0 でなければ `before` で抜ける。
+    /// `operands` を f64 で計算した結果 `r` を、ブロックの精度の結果にする: 単精度なら 24 ビットへ丸め直す。最小の正規化数より
+    /// 大きい有限の値か、`zero` の規則で正確な 0 でなければ `before` で抜ける。
+    ///
+    /// 53 ビットへ丸めてから 24 ビットへ丸めた値が、一度に 24 ビットへ丸めた値と違いうるのは、53 ビットへ丸めた値がちょうど
+    /// 単精度の二つの値の真ん中になるときだけ。どの値も 24 ビットなら、53 ≥ 2 × 24 + 2 なので違わない (真ん中なら正確)。
     ///
     /// # 契約
-    /// - 後: 条件が成り立たなければ `before` で Interpret で抜ける命令を足す
+    /// - 後: 条件が成り立たないか、単精度で `r` が二つの値の真ん中なのに単精度で表せない `operands` があれば、`before` で Interpret で抜け、単精度なら r を丸めた値にする命令を足す @test(single_precision_results_round_once_like_the_reference)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, ZeroFrom, Option<Step>, u32) -> ())]
-    fn x87_guard(&mut self, r: u32, zero: ZeroFrom, before: Option<Step>, step: u32) {
-        self.op(Instruction::LocalGet(r));
-        self.op(Instruction::I64ReinterpretF64);
-        self.op(Instruction::I64Const(MAGNITUDE));
-        self.op(Instruction::I64And);
-        self.op(Instruction::I64Const(ABOVE_MIN));
-        self.op(Instruction::I64Sub);
-        self.op(Instruction::I64Const(INFINITY - ABOVE_MIN));
-        self.op(Instruction::I64LtU);
+    #[flux_rs::spec(fn(&mut Self, u32, &[u32], ZeroFrom, Option<Step>, u32) -> ())]
+    fn x87_guard(&mut self, r: u32, operands: &[u32], zero: ZeroFrom, before: Option<Step>, step: u32) {
+        let word = self.x87.locals.tmp[1];
+        let single = self.x87.plan.form == Form::Native(Size::Single);
+        if single {
+            self.x87_twice_rounded(r, operands, before, step);
+            self.op(Instruction::LocalGet(r));
+            self.x87_single_above_min(word);
+        } else {
+            self.op(Instruction::LocalGet(r));
+            self.op(Instruction::I64ReinterpretF64);
+            self.op(Instruction::I64Const(MAGNITUDE));
+            self.op(Instruction::I64And);
+            self.op(Instruction::I64Const(ABOVE_MIN));
+            self.op(Instruction::I64Sub);
+            self.op(Instruction::I64Const(INFINITY - ABOVE_MIN));
+            self.op(Instruction::I64LtU);
+        }
         self.x87_is_zero(r);
         match zero {
             ZeroFrom::Any => {}
@@ -159,6 +196,46 @@ impl Tier<'_> {
         self.op(Instruction::I32Or);
         self.op(Instruction::I32Eqz);
         self.exit_if(before, step, Code::Interpret);
+        if single {
+            self.op(Instruction::LocalGet(word));
+            self.op(Instruction::F32ReinterpretI32);
+            self.op(Instruction::F64PromoteF32);
+            self.op(Instruction::LocalSet(r));
+            self.x87.singles.push(r);
+        }
+    }
+
+    /// 53 ビットへ丸めた結果 `r` が単精度の二つの値の真ん中で、`operands` に単精度で表せない値があれば抜ける
+    /// (表せると翻訳のときに分かっている値は見ない)。
+    ///
+    /// # 契約
+    /// - 後: どの値も表せると分かっていれば何も足さない。他は条件が成り立てば `before` で Interpret で抜ける命令を足す @test(single_precision_results_round_once_like_the_reference)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数・歩みの番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, &[u32], Option<Step>, u32) -> ())]
+    fn x87_twice_rounded(&mut self, r: u32, operands: &[u32], before: Option<Step>, step: u32) {
+        let mut unknown = operands.iter().copied().filter(|operand| !self.x87.singles.contains(operand)).collect::<Vec<u32>>().into_iter();
+        let Some(first) = unknown.next() else { return };
+        self.op(Instruction::LocalGet(first));
+        self.op(Instruction::I64ReinterpretF64);
+        for operand in unknown {
+            self.op(Instruction::LocalGet(operand));
+            self.op(Instruction::I64ReinterpretF64);
+            self.op(Instruction::I64Or);
+        }
+        self.op(Instruction::I64Const(BELOW_SINGLE));
+        self.op(Instruction::I64And);
+        self.op(Instruction::I64Const(0));
+        self.op(Instruction::I64Ne);
+        self.op(Instruction::LocalGet(r));
+        self.op(Instruction::I64ReinterpretF64);
+        self.op(Instruction::I64Const(BELOW_SINGLE));
+        self.op(Instruction::I64And);
+        self.op(Instruction::I64Const(HALF_SINGLE));
+        self.op(Instruction::I64Eq);
+        self.op(Instruction::I32And);
+        self.exit_if(before, step, Code::Interpret);
     }
 
     /// 四則 `op` を `a` (ST(0) か行き先) と `b` に施した結果の新しい局所変数。C1 を `next` に入れる。
@@ -170,25 +247,26 @@ impl Tier<'_> {
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Arith, u32, u32, &mut Track, Option<Step>, u32) -> u32)]
     pub(super) fn x87_arith(&mut self, op: Arith, a: u32, b: u32, next: &mut Track, before: Option<Step>, step: u32) -> u32 {
-        if self.x87.plan.form.extended() {
+        let Form::Native(size) = self.x87.plan.form else {
             Self::x87_known_c1(next);
             return self.x87_extended_arith(op, a, b, before, step);
-        }
+        };
         self.x87_mode(Mode::Arith, before, step);
-        let (lazy, first, second) = ordered(op, a, b);
+        let (calc, first, second) = ordered(op, a, b);
         let value = self.x87_fresh();
         self.op(Instruction::LocalGet(first));
         self.op(Instruction::LocalGet(second));
-        let (instruction, zero) = match lazy {
-            LazyC1::Add => (Instruction::F64Add, ZeroFrom::Any),
-            LazyC1::Sub => (Instruction::F64Sub, ZeroFrom::Any),
-            LazyC1::Mul => (Instruction::F64Mul, ZeroFrom::Either(first, second)),
-            LazyC1::Div | LazyC1::Sqrt | LazyC1::Round | LazyC1::Single | LazyC1::Int(_) => (Instruction::F64Div, ZeroFrom::First(first)),
+        let (instruction, zero) = match calc {
+            Calc::Add => (Instruction::F64Add, ZeroFrom::Any),
+            Calc::Sub => (Instruction::F64Sub, ZeroFrom::Any),
+            Calc::Mul => (Instruction::F64Mul, ZeroFrom::Either(first, second)),
+            Calc::Div => (Instruction::F64Div, ZeroFrom::First(first)),
+            Calc::Sqrt => return self.x87_unary(Unary::Sqrt, first, next, before, step),
         };
         self.op(instruction);
         self.op(Instruction::LocalSet(value));
-        self.x87_guard(value, zero, before, step);
-        next.c1 = C1::Lazy { op: lazy, a: first, b: Second::Value(second) };
+        self.x87_guard(value, &[first, second], zero, before, step);
+        next.c1 = C1::Lazy { op: LazyC1::Calc(calc, size), a: first, b: Second::Value(second) };
         value
     }
 
@@ -201,26 +279,29 @@ impl Tier<'_> {
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Unary, u32, &mut Track, Option<Step>, u32) -> u32)]
     pub(super) fn x87_unary(&mut self, unary: Unary, a: u32, next: &mut Track, before: Option<Step>, step: u32) -> u32 {
-        if self.x87.plan.form.extended() {
+        let Form::Native(size) = self.x87.plan.form else {
             if matches!(unary, Unary::Sqrt | Unary::Round) {
                 Self::x87_known_c1(next);
             }
             return self.x87_extended_unary(unary, a, before, step);
-        }
+        };
         let value = self.x87_fresh();
         match unary {
             Unary::Negate | Unary::Abs => {
                 self.op(Instruction::LocalGet(a));
                 self.op(if unary == Unary::Negate { Instruction::F64Neg } else { Instruction::F64Abs });
                 self.op(Instruction::LocalSet(value));
+                if self.x87.singles.contains(&a) {
+                    self.x87.singles.push(value);
+                }
             }
             Unary::Sqrt => {
                 self.x87_mode(Mode::Arith, before, step);
                 self.op(Instruction::LocalGet(a));
                 self.op(Instruction::F64Sqrt);
                 self.op(Instruction::LocalSet(value));
-                self.x87_guard(value, ZeroFrom::Any, before, step);
-                next.c1 = C1::Lazy { op: LazyC1::Sqrt, a, b: Second::Fixed(0) };
+                self.x87_guard(value, &[a], ZeroFrom::Any, before, step);
+                next.c1 = C1::Lazy { op: LazyC1::Calc(Calc::Sqrt, size), a, b: Second::Fixed(0) };
             }
             Unary::Round => {
                 self.x87_mode(Mode::Precise, before, step);
@@ -376,8 +457,8 @@ impl Tier<'_> {
         self.exit_if(before, step, Code::Interpret);
         self.op(Instruction::LocalGet(word));
         self.op(Instruction::LocalSet(l.cw));
-        if !self.x87.plan.form.extended() {
-            self.x87_modes();
+        if let Form::Native(size) = self.x87.plan.form {
+            self.x87_modes(size);
         }
         self.x87.arith_checked = false;
         self.x87.single_checked = false;

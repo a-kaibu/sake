@@ -614,7 +614,7 @@ sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same
 sake-wasm::differential fast::repeated_moves_and_stores_are_done_at_once
 sake-wasm::differential fast::repeated_moves_and_stores_run_the_same
 sake-wasm::differential fast::sse_blocks_with_the_fast_path_run_the_same
-sake-wasm::differential float::a_block_leaving_for_its_precision_is_rebuilt_in_the_extended_form
+sake-wasm::differential float::a_block_leaving_for_its_precision_is_rebuilt_for_it
 sake-wasm::differential float::a_deferred_c1_is_settled_at_the_entry_of_an_extended_block
 sake-wasm::differential float::an_exact_tiny_result_is_refused_only_while_underflow_is_unmasked
 sake-wasm::differential float::blocks_with_wide_instructions_take_the_extended_form
@@ -622,6 +622,8 @@ sake-wasm::differential float::extended_blocks_run_the_same_as_the_reference
 sake-wasm::differential float::extended_blocks_stay_in_the_module_at_every_precision_and_rounding
 sake-wasm::differential float::float_answers_match_the_reference_instructions
 sake-wasm::differential float::float_numbers_round_trip
+sake-wasm::differential float::single_precision_blocks_stay_in_the_module_without_calls
+sake-wasm::differential float::single_precision_results_round_once_like_the_reference
 sake-wasm::differential float::wide_instructions_stay_in_the_module_at_every_precision_and_rounding
 sake-wasm::differential keep::a_host_write_to_a_linked_block_between_runs_runs_the_new_code
 sake-wasm::differential keep::a_memory_without_a_stamp_relinks_every_run

@@ -55,7 +55,7 @@ impl Layout {
         // 値は、倍精度の形なら f64、80 ビットの形なら i64 と i32 の組。どちらも作業用の i64 の後に並ぶ。
         let (x87_reals, x87_wides) = match (x87.any, x87.form) {
             (false, _) => (0, u32::from(mmx.any)),
-            (true, x87::Form::Double) => (x87_values, x87::I64_LOCALS),
+            (true, x87::Form::Native(_)) => (x87_values, x87::I64_LOCALS),
             (true, x87::Form::Extended(_)) => (0, x87::I64_LOCALS.saturating_add(x87_values)),
         };
         let locals = x87::Locals::new(ENTRY.saturating_add(base_i32), x87_wide, x87_wide.saturating_add(x87::I64_LOCALS), homes);

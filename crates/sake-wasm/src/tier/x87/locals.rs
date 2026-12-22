@@ -15,7 +15,7 @@ pub(in crate::tier) struct Locals {
     pub(in crate::tier) ip: u32,
     /// 入口の形と値を確かめたか (i32)。
     pub(in crate::tier) ok: u32,
-    /// 四則と平方根を速い経路で計算できるか (i32: PE が立ち、53 ビットの精度・最も近い値への丸め)。
+    /// 四則と平方根を速い経路で計算できるか (i32: PE が立ち、制御語の精度がブロックの形の精度・最も近い値への丸め)。
     pub(in crate::tier) arith_ok: u32,
     /// FST m32 を速い経路で行えるか (i32: PE が立ち、最も近い値への丸め)。
     pub(in crate::tier) single_ok: u32,

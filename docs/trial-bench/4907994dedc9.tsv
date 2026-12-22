@@ -18,7 +18,7 @@ growth.objects	49
 growth.sound_starved	0
 growth.threads	0
 growth.timers	0
-growth.translated	14749
+growth.translated	14748
 input.unanswered	0
 input_to_frame.count	1
 input_to_frame.max	0
@@ -38,7 +38,7 @@ peak.objects	52
 peak.sound_starved	0
 peak.threads	1
 peak.timers	0
-peak.translated	14749
+peak.translated	14748
 sound.starved	0
 sound_gap.count	0
 sound_gap.max	0
@@ -55,9 +55,9 @@ stat.jit.flushes	0
 stat.jit.interpreted	559821
 stat.jit.invalidated	0
 stat.jit.links	40519
-stat.jit.optimized	14213
+stat.jit.optimized	14212
 stat.jit.optimized_steps	595101258
-stat.jit.translated	14749
+stat.jit.translated	14748
 stat.run.peak_guest_bytes	23855104
 stat.run.steps	600000000
 steps.total	600000000

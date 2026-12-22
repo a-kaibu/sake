@@ -593,16 +593,16 @@ pub(crate) fn optimize<R: Meter + ?Sized>(lifted: Block, passes: Passes, meter: 
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 #[flux_rs::spec(fn(&Head, &Block) -> Option<Vec<u8>>)]
 pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
-    module_with_exits(head, block, true)
+    module_with_exits(head, block, true, sake_cpu::ieee::Size::Double)
 }
 
 /// # 契約
 /// - 拒む: module と同じ
-/// - 後: module と同じ境界の Wasm を作る。compact_exits は出口の命令の書き方だけを選ぶ @test(compact_exits_are_enabled_by_default_and_change_only_the_emission)
+/// - 後: module と同じ境界の Wasm を作る。compact_exits は出口の命令の書き方だけを、native は `env.float` の無い頭のブロックが x87 を計算する精度を選ぶ @test(compact_exits_are_enabled_by_default_and_change_only_the_emission)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
-#[flux_rs::spec(fn(&Head, &Block, bool) -> Option<Vec<u8>>)]
-pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool) -> Option<Vec<u8>> {
+#[flux_rs::spec(fn(&Head, &Block, bool, sake_cpu::ieee::Size) -> Option<Vec<u8>>)]
+pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool, native: sake_cpu::ieee::Size) -> Option<Vec<u8>> {
     let times = block.checked_times()?;
     let last = *block.steps.last()?;
     let count = u32::try_from(block.steps.len()).ok()?;
@@ -637,7 +637,7 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool)
     };
     // x87 は、周の終わりのスタックの形が入口と同じときだけ周を繰り返す。
     let mmx_plan = mmx::Plan::new(block);
-    let x87_plan = x87::plan(block, loops, mmx_plan.any, x87::Form::of(head));
+    let x87_plan = x87::plan(block, loops, mmx_plan.any, x87::Form::of(head, native));
     let loops = x87_plan.loopable;
     // 読み書きが二つ以上か、読み書きのある周を繰り返しうるなら、表の先頭と領域の先頭を入口で一度だけ読む
     // (繰り返さない一つの読み書きなら読む回数は同じ)。

@@ -119,6 +119,7 @@ mod user;
 mod verified;
 mod weekly;
 mod words;
+mod x87_tier;
 
 use std::collections::BTreeMap;
 use std::path::Path;

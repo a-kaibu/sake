@@ -6,6 +6,7 @@
 //! して読み、抜け道は 80 ビットの形を書いてビットを下ろす。
 
 use sake_cpu::fpu::{C1 as C1_BIT, LazyC1};
+use sake_cpu::ieee::Size;
 use sake_ssa::ir::Step;
 use wasm_encoder::{BlockType, Instruction};
 
@@ -15,7 +16,7 @@ use crate::emit::at;
 use crate::tier::{DONE, Tier};
 
 /// 最適化の段の x87 の、翻訳の途中の状態。
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(in crate::tier) struct State {
     /// ブロックの見通し。
     pub(in crate::tier) plan: Plan,
@@ -35,13 +36,15 @@ pub(in crate::tier) struct State {
     pub(in crate::tier) next_value: u32,
     /// 次の RC の局所変数。
     pub(in crate::tier) next_rc: u32,
+    /// 値が単精度で正確に表せると分かっている f64 の局所変数 (一度だけ書くものだけを入れる。home は入れない)。
+    pub(in crate::tier) singles: Vec<u32>,
 }
 
 impl State {
     /// # 契約
     /// - 後: 周の入口の状態で、新しい局所変数を最初から使う
     pub(in crate::tier) const fn new(plan: Plan, locals: Locals) -> State {
-        State { plan, locals, track: Track::START, checked: false, arith_checked: false, single_checked: false, pe_checked: false, next_value: locals.value_first, next_rc: locals.rc_first }
+        State { plan, locals, track: Track::START, checked: false, arith_checked: false, single_checked: false, pe_checked: false, next_value: locals.value_first, next_rc: locals.rc_first, singles: Vec::new() }
     }
 }
 
@@ -128,7 +131,7 @@ impl Tier<'_> {
         self.op(Instruction::LocalSet(l.pe));
         match self.x87.plan.form {
             Form::Extended(float) => self.x87_settle_c1(float),
-            Form::Double => self.x87_modes(),
+            Form::Native(size) => self.x87_modes(size),
         }
         // PM を隠していて、待っている例外が無い。
         self.op(Instruction::LocalGet(l.cw));
@@ -230,14 +233,18 @@ impl Tier<'_> {
         self.op(Instruction::End);
     }
 
-    /// 制御語から arith_ok と single_ok を作る (pe は置いてある)。
+    /// 制御語から、精度 `size` で計算するブロックの arith_ok と single_ok を作る (pe は置いてある)。
     ///
     /// # 契約
-    /// - 後: arith_ok = pe かつ (cw & 0xF00) = 0x200、single_ok = pe かつ (cw & 0xC00) = 0 を置く命令を足す
+    /// - 後: arith_ok = pe かつ (cw & 0xF00) が倍精度なら 0x200、単精度なら 0、single_ok = pe かつ (cw & 0xC00) = 0 を置く命令を足す
     /// - 変える: self.code
-    pub(in crate::tier) fn x87_modes(&mut self) {
+    pub(in crate::tier) fn x87_modes(&mut self, size: Size) {
         let l = self.x87.locals;
-        for (local, mask, want) in [(l.arith_ok, 0xF00, 0x200), (l.single_ok, 0xC00, 0)] {
+        let precision = match size {
+            Size::Single => 0,
+            Size::Double => 0x200,
+        };
+        for (local, mask, want) in [(l.arith_ok, 0xF00, precision), (l.single_ok, 0xC00, 0)] {
             self.op(Instruction::LocalGet(l.cw));
             self.konst(mask);
             self.op(Instruction::I32And);

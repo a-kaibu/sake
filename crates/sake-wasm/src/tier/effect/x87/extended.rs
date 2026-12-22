@@ -6,7 +6,7 @@
 
 use sake_cpu::Width;
 use sake_cpu::f80::{F80, Integer, Rounding};
-use sake_cpu::fpu::LazyC1;
+use sake_cpu::fpu::Calc;
 use sake_cpu::inst::x87::{Arith, Constant, Operand, Real, Unary};
 use sake_ssa::ir::{Step, Value};
 use wasm_encoder::Instruction;
@@ -62,7 +62,7 @@ impl Tier<'_> {
         // 80 ビットの形の部品は、頭が env.float を持つときだけ使う (Form::of)。
         self.op(match self.x87.plan.form {
             Form::Extended(float) => Instruction::Call(float),
-            Form::Double => Instruction::Unreachable,
+            Form::Native(_) => Instruction::Unreachable,
         });
         self.op(Instruction::LocalSet(meta));
         self.op(Instruction::LocalSet(value));
@@ -208,12 +208,13 @@ impl Tier<'_> {
     /// 篩型で絞らない: 局所変数・歩みの番号はどの値でも (Wasm の命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Arith, u32, u32, Option<Step>, u32) -> u32)]
     pub(super) fn x87_extended_arith(&mut self, op: Arith, a: u32, b: u32, before: Option<Step>, step: u32) -> u32 {
-        let (lazy, first, second) = ordered(op, a, b);
-        let op = match lazy {
-            LazyC1::Add => Op::Add,
-            LazyC1::Sub => Op::Sub,
-            LazyC1::Mul => Op::Mul,
-            LazyC1::Div | LazyC1::Sqrt | LazyC1::Round | LazyC1::Single | LazyC1::Int(_) => Op::Div,
+        let (calc, first, second) = ordered(op, a, b);
+        let op = match calc {
+            Calc::Add => Op::Add,
+            Calc::Sub => Op::Sub,
+            Calc::Mul => Op::Mul,
+            Calc::Div => Op::Div,
+            Calc::Sqrt => Op::Sqrt,
         };
         let value = self.x87_computed(op, [Argument::Local(first), Argument::Local(second)], before, step);
         self.x87_answered(C1_BIT);

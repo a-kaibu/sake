@@ -5,7 +5,7 @@ use proptest::prelude::*;
 use sake_cpu::f80::{Class, F80, Integer};
 use sake_cpu::fpu::{C1, LazyC1};
 use sake_cpu::{Cpu, Reg};
-use sake_wasm::compiler::Compiler;
+use sake_wasm::compiler::{Compiler, Shape};
 use sake_wasm::float::{Answer, Op, REFUSED, STATUS, STATUS_SHIFT, answer, compute};
 
 use super::harness::{CODE, DATA, Jit, Ram, compare_case, direct, eager, same_for, x87_case};
@@ -210,7 +210,8 @@ fn extended_blocks_run_the_same_as_the_reference() {
 }
 
 /// 64 ビットと 24 ビットの精度のブロックは、PE が立っていなくても、どの丸めの方向でも、倍精度で表せない値でも module の中に
-/// 留まる (不正確の他の例外が無ければ参照実行器へ抜けない)。
+/// 留まる (不正確の他の例外が無ければ参照実行器へ抜けない)。24 ビットの精度の f64 の形は、PE が立つまでの計算と、最も近い値で
+/// ない丸めの方向で 80 ビットの形に作り直すときだけ抜ける。
 #[test]
 fn extended_blocks_stay_in_the_module_at_every_precision_and_rounding() {
     // fild dword [esp-8]; fmul st0,st0; fdiv st0,st2; faddp st1,st0; fst qword [esp-16]; fld qword [esp-16]; fcomp st2; fnstsw ax;
@@ -227,44 +228,111 @@ fn extended_blocks_stay_in_the_module_at_every_precision_and_rounding() {
                 same_for(&mut translator, &ram, cpu, None, 300);
             }
             let stats = translator.stats();
-            assert!(stats.optimized_steps == 600 && stats.fallbacks.inside == 0, "{control:#06x} {status:#x}: {stats:?}");
+            let native = control & 0x300 == 0;
+            let left = if native && (control & 0xC00 != 0 || status == 0) { 6 } else { 0 };
+            assert!(stats.fallbacks.inside <= left && stats.optimized_steps == 600 - stats.fallbacks.inside, "{control:#06x} {status:#x}: {stats:?}");
         }
     }
 }
 
-/// 53 ビットの精度で作った倍精度の形のブロックは、抜けても (非正規化数の読み込み) その形のまま。他の精度で抜けたら 80 ビットの形に
-/// 作り直され、53 ビットの精度に戻ってもその形のままで、どの場合も参照実行器と等しい。他の精度の間に作るブロックは初めから
-/// 80 ビットの形で、x87 を触らないブロックは命令が同じ。
+/// x87 のブロックは、入口の精度の形で作る。抜けても (非正規化数の読み込み) 精度が合っていればその形のまま。初めて他の精度で抜けたら
+/// その精度の形に、もう一度抜けたら 80 ビットの形に作り直し、その後はどの精度でもその形のままで、どの場合も参照実行器と等しい。
 #[test]
-fn a_block_leaving_for_its_precision_is_rebuilt_in_the_extended_form() {
+fn a_block_leaving_for_its_precision_is_rebuilt_for_it() {
     // fld dword [esp-8]; fmul st0,st1; fstp st0
     let body = [0xD9, 0x44, 0x24, 0xF8, 0xD8, 0xC9, 0xDD, 0xD8];
     let (denormal, one) = (1u32.to_le_bytes(), 1.0f32.to_le_bytes());
-    let made = |compiler: Compiler, ram: &Ram| compiler.compile(CODE, &ram.bytes[..body.len().checked_add(2).unwrap()], None).unwrap().block;
-    let run = |translator: &mut Jit, data: &[u8], control: u16| {
-        let (ram, cpu) = entry(&body, &[(8, data)], &[1.1], control, 0x20);
-        same_for(translator, &ram, cpu, None, 100);
-        (translator.block(CODE).unwrap().clone(), ram)
-    };
-    let mut translator = direct();
-    let (block, ram) = run(&mut translator, &denormal, 0x027F);
-    let (double, extended) = (made(Compiler::default(), &ram), made(Compiler::extended(), &ram));
-    assert_ne!(double.wasm, extended.wasm);
-    assert!(translator.stats().fallbacks.inside > 10);
-    assert_eq!(block, double);
-    // 値は別のメモリに置くので、同じ置き場で走らせ続けるために制御語だけを変える。
-    let (ram, mut cpu) = entry(&body, &[(8, &one)], &[1.1], 0x027F, 0x20);
-    let mut translator = direct();
-    let mut memory = ram.clone();
-    for (control, form) in [(0x027F, &double), (0x037F, &extended), (0x027F, &extended)] {
-        cpu.fpu.set_control(control);
-        let (mut expected, mut other) = (cpu, memory.clone());
-        let ran = sake_cpu::exec::run(&mut expected, &mut other, None, 100);
-        assert_eq!(translator.run(&mut cpu, &mut memory, None, 100).unwrap(), ran);
-        assert_eq!((cpu, &memory), (expected, &other));
-        assert_eq!(translator.block(CODE), Some(form), "{control:#06x}");
+    let made = |shape: Shape, ram: &Ram| Compiler::shaped(shape).compile(CODE, &ram.bytes[..body.len().checked_add(2).unwrap()], None).unwrap().block;
+    let (ram, _) = entry(&body, &[(8, &one)], &[1.5], 0x027F, 0x20);
+    let [double, single, extended] = [Shape::Double, Shape::Single, Shape::Extended].map(|shape| made(shape, &ram));
+    assert!(double.wasm != extended.wasm && single.wasm != extended.wasm && double.wasm != single.wasm);
+    for (control, native) in [(0x027F, &double), (0x007F, &single)] {
+        let (ram, cpu) = entry(&body, &[(8, &denormal)], &[1.5], control, 0x20);
+        let mut translator = direct();
+        same_for(&mut translator, &ram, cpu, None, 100);
+        assert!(translator.stats().fallbacks.inside > 10);
+        assert_eq!(translator.block(CODE), Some(native), "{control:#06x}");
     }
-    assert_eq!(run(&mut direct(), &one, 0x037F).0, extended);
+    let (d, s, e) = ((0x027F_u16, &double), (0x007F_u16, &single), (0x037F_u16, &extended));
+    let paths: [&[(u16, &sake_wasm::translate::Block)]; 5] = [
+        &[d, s, s, (0x027F, &extended), (0x007F, &extended), (0x037F, &extended)],
+        &[s, d, d, (0x007F, &extended), (0x027F, &extended)],
+        &[d, e, (0x027F, &extended), (0x007F, &extended)],
+        &[s, e, (0x007F, &extended)],
+        &[e, (0x007F, &extended), (0x027F, &extended)],
+    ];
+    // 値は別のメモリに置くので、同じ置き場で走らせ続けるために制御語だけを変える。
+    for path in paths {
+        let (mut memory, mut cpu) = entry(&body, &[(8, &one)], &[1.5], 0x027F, 0x20);
+        let mut translator = direct();
+        for (at, (control, form)) in path.iter().enumerate() {
+            cpu.fpu.set_control(*control);
+            let (mut expected, mut other) = (cpu, memory.clone());
+            let ran = sake_cpu::exec::run(&mut expected, &mut other, None, 100);
+            assert_eq!(translator.run(&mut cpu, &mut memory, None, 100).unwrap(), ran);
+            assert_eq!((cpu, &memory), (expected, &other));
+            assert_eq!(translator.block(CODE), Some(*form), "{at} 番目の {control:#06x}");
+        }
+    }
+}
+
+/// 24 ビットの精度のブロックは、`env.float` を呼ばない形で、四則・平方根・読み書き・整数・比較・FLDCW を module の中で計算し、
+/// 参照実行器へ抜けずに参照実行器と等しい (Direct3D 9 は、装置を作ったスレッドの x87 を 24 ビットの精度にする)。
+#[test]
+fn single_precision_blocks_stay_in_the_module_without_calls() {
+    // fld dword [esp-8]; fmul st0,st1; fadd st0,st2; fdiv st0,st1; fsubr st0,st2; fabs; fsqrt; fst dword [esp-16]; fild word [esp-20];
+    // fdivp st1,st0; fcom st1; fldcw [esp-24]; fst qword [esp-32]; fistp dword [esp-36]
+    let body = [
+        0xD9, 0x44, 0x24, 0xF8, 0xD8, 0xC9, 0xD8, 0xC2, 0xD8, 0xF1, 0xD8, 0xEA, 0xD9, 0xE1, 0xD9, 0xFA, 0xD9, 0x54, 0x24, 0xF0, 0xDF, 0x44, 0x24, 0xEC, 0xDE, 0xF9, 0xD8, 0xD1, 0xD9, 0x6C,
+        0x24, 0xE8, 0xDD, 0x54, 0x24, 0xE0, 0xDB, 0x5C, 0x24, 0xDC,
+    ];
+    let control = 0x007F_u16;
+    for (load, stack) in [(0.1f32, [1.1f64, 3.7]), (7.3, [f64::from(0.3f32), f64::from(9.9f32)]), (-2.5, [0.7, -8.25])] {
+        let (ram, cpu) = entry(&body, &[(8, &load.to_le_bytes()), (20, &7u16.to_le_bytes()), (24, &control.to_le_bytes())], &stack, control, 0x20);
+        let made = Compiler::shaped(Shape::Single).compile(CODE, &ram.bytes[..body.len().checked_add(2).unwrap()], None).unwrap().block;
+        assert!(!made.wasm.windows(5).any(|name| name == b"float"), "env.float を import しない");
+        let mut translator = direct();
+        same_for(&mut translator, &ram, cpu, None, 600);
+        assert_eq!(translator.block(CODE), Some(&made));
+        let stats = translator.stats();
+        assert!(stats.optimized_steps == 600 && stats.fallbacks.inside == 0, "{load} {stack:?}: {stats:?}");
+    }
+}
+
+/// 単精度の正規化数。
+fn single() -> impl Strategy<Value = f32> {
+    (any::<bool>(), 100u32..150, 0u32..1 << 23).prop_map(|(negative, exponent, fraction)| f32::from_bits(u32::from(negative) << 31 | exponent << 23 | fraction))
+}
+
+/// 24 ビットの精度の計算の相手: 単精度の値、単精度の二つの値の真ん中になる和や積を作る値、真ん中のすぐ隣の倍精度の値。
+fn single_operand() -> impl Strategy<Value = f64> {
+    let power = (993u64..1053).prop_map(|exponent| f64::from_bits(exponent << 52));
+    let beside = (single(), -2i64..=2, any::<bool>()).prop_map(|(value, off, half)| f64::from_bits(f64::from(value).to_bits().wrapping_add(if half { 1 << 28 } else { 0 }).wrapping_add_signed(off)));
+    let double = (any::<bool>(), 1000u64..1046, 0u64..1 << 52).prop_map(|(negative, exponent, fraction)| f64::from_bits(u64::from(negative) << 63 | exponent << 52 | fraction));
+    prop_oneof![4 => single().prop_map(f64::from), 1 => power, 3 => beside, 2 => double, 1 => Just(0.0)]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 4000, ..ProptestConfig::default() })]
+
+    /// 24 ビットの精度の四則と平方根は、f64 で計算して丸め直しても、一度だけ丸める参照実行器と値・C1 まで等しい
+    /// (53 ビットへの丸めが単精度の二つの値の真ん中を作る組も)。
+    #[test]
+    fn single_precision_results_round_once_like_the_reference(which in 0usize..5, a in single_operand(), b in single_operand(), read in single(), known in any::<bool>()) {
+        // 計算 st0,st1 (known なら相手を単精度のメモリから読む: 単精度で表せると分かっている値)
+        let registers: [[u8; 2]; 5] = [[0xD8, 0xC1], [0xD8, 0xE1], [0xD8, 0xC9], [0xD8, 0xF1], [0xD9, 0xFA]];
+        let memory: [[u8; 4]; 4] = [[0xD8, 0x44, 0x24, 0xF8], [0xD8, 0x64, 0x24, 0xF8], [0xD8, 0x4C, 0x24, 0xF8], [0xD8, 0x74, 0x24, 0xF8]];
+        // fld st0; 計算; fstp qword [esp-16]
+        let calculation = match memory.get(which) {
+            Some(code) if known => code.to_vec(),
+            Some(_) | None => registers[which].to_vec(),
+        };
+        let body = [&[0xD9, 0xC0], calculation.as_slice(), &[0xDD, 0x5C, 0x24, 0xF0]].concat();
+        let (ram, cpu) = entry(&body, &[(8, &read.to_le_bytes())], &[a, b], 0x007F, 0x20);
+        for budget in [2, 3, 40] {
+            same_for(&mut direct(), &ram, cpu, None, budget);
+        }
+    }
 }
 
 /// 80 ビットの形でしか計算できない命令 (80 ビットの読み書き、定数、三角関数・対数・べき乗、FSCALE・FXTRACT・余り、FXAM・FNCLEX) は、
@@ -314,7 +382,7 @@ fn wide_instructions_stay_in_the_module_at_every_precision_and_rounding() {
 fn blocks_with_wide_instructions_take_the_extended_form() {
     // fld st0; fmul st0,st0; (fldpi; fstp st0;) fstp st0
     let (plain, wide): (&[u8], &[u8]) = (&[0xD9, 0xC0, 0xD8, 0xC8, 0xDD, 0xD8], &[0xD9, 0xC0, 0xD8, 0xC8, 0xD9, 0xEB, 0xDD, 0xD8, 0xDD, 0xD8]);
-    for (body, compiler) in [(plain, Compiler::default()), (wide, Compiler::extended())] {
+    for (body, compiler) in [(plain, Compiler::default()), (wide, Compiler::shaped(Shape::Extended))] {
         for make in [direct, eager] {
             let (ram, cpu) = entry(body, &[], &[1.1], 0x027F, 0x20);
             let made = compiler.compile(CODE, &ram.bytes[..body.len().checked_add(2).unwrap()], None).unwrap().block;
