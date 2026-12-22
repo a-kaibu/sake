@@ -26,6 +26,8 @@ mod cache;
 #[cfg(test)]
 mod cold;
 #[cfg(test)]
+mod compare;
+#[cfg(test)]
 mod compiler;
 #[cfg(test)]
 mod encoding;
@@ -55,5 +57,7 @@ mod packed;
 mod rewrite;
 #[cfg(test)]
 mod tier;
+#[cfg(test)]
+mod vector;
 #[cfg(test)]
 mod x87;

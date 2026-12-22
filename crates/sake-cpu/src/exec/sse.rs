@@ -11,13 +11,14 @@ mod mmx;
 mod moves;
 
 use crate::ieee::Ieee;
-use crate::inst::sse::{Lane, Sse as Op, Xmm};
+use crate::inst::sse::{Lane, Sse as Op, Vector, Xmm};
 use crate::inst::{MemRef, Place, Trap};
 use crate::sse::Sse;
 use crate::state::{RegBits, Width};
 
 use super::{Bus, Ctx, Done, Exit, Saved, Store, address_of};
-use self::lanes::{Span, bits, lane, lanewise, mix, move_mask, shift_bytes, shuffle, with_lane};
+use self::arith::convert_bytes;
+use self::lanes::{bits, lane, move_mask, shift_bytes, shuffle, with_lane};
 
 /// 隠していない SSE の例外 `raised` の #XM。
 ///
@@ -183,19 +184,13 @@ impl<B: Bus> Ctx<'_, B> {
                 let (a, b) = self.pair(dst, src)?;
                 Ok(self.write_xmm(dst, bits(op, a, b)))
             }
-            Op::Compare { predicate, lanes, dst, src } => self.simd_compare(predicate, lanes, dst, src),
             Op::CompareFlags { size, signaling, a, b } => self.simd_compare_flags(size, signaling, a, b),
-            Op::Convert { kind, dst, src } => self.convert(kind, dst, src),
+            Op::Convert { kind, dst, src } => self.vector(Vector::Convert(kind), dst, src, convert_bytes(kind)),
+            Op::Resize { from, dst, src } => self.resize(from, dst, src),
             Op::ConvertFromInt { size, dst, src } => self.convert_from_int(size, dst, src),
             Op::ConvertToInt { size, truncate, dst, src } => self.convert_to_int(size, truncate, dst, src),
-            Op::Int { op, lane: width, dst, src } => {
-                let (a, b) = self.pair(dst, src)?;
-                Ok(self.write_xmm(dst, lanewise(width, a, b, |x, y| lanes::int(op, width, x, y))))
-            }
-            Op::Mix { op, dst, src } => {
-                let (a, b) = self.pair(dst, src)?;
-                Ok(self.write_xmm(dst, mix(op, Span::Xmm, a, b)))
-            }
+            Op::Int { op, lane, dst, src } => self.vector(Vector::Int(op, lane), dst, src, 16),
+            Op::Mix { op, dst, src } => self.vector(Vector::Mix(op), dst, src, 16),
             Op::Shift { op, lane: width, dst, count } => self.shift_lanes(op, width, dst, count),
             Op::ShiftBytes { left, dst, count } => {
                 let value = shift_bytes(left, self.old.sse.reg(dst), count);

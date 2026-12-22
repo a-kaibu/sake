@@ -5,7 +5,7 @@
 //! SSE3 以降の命令は扱わない。
 
 use crate::ieee::Size;
-use crate::inst::sse::{Bits, Convert, Count, Float, Half, Int, Lane, Lanes, Mix, Shift, Shuffle, Sse, Way, Xmm};
+use crate::inst::sse::{Bits, Convert, Count, Float, Half, Int, Lane, Lanes, Mix, Predicate, Shift, Shuffle, Sse, Way, Xmm};
 use crate::inst::{MemRef, Op, Rep};
 use crate::state::{Reg, RegBits, RegRef, Width};
 
@@ -195,15 +195,12 @@ fn float_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode
             };
             Sse::Float { op, lanes, dst: reg, src: rm.xmm() }
         }
-        0x5A => {
-            let kind = match prefix {
-                Mandatory::None => Convert::Packed(Size::Single),
-                Mandatory::Op => Convert::Packed(Size::Double),
-                Mandatory::Rep => Convert::Scalar(Size::Single),
-                Mandatory::Repne => Convert::Scalar(Size::Double),
-            };
-            Sse::Convert { kind, dst: reg, src: rm.xmm() }
-        }
+        0x5A => match prefix {
+            Mandatory::None => Sse::Convert { kind: Convert::Packed(Size::Single), dst: reg, src: rm.xmm() },
+            Mandatory::Op => Sse::Convert { kind: Convert::Packed(Size::Double), dst: reg, src: rm.xmm() },
+            Mandatory::Rep => Sse::Resize { from: Size::Single, dst: reg, src: rm.xmm() },
+            Mandatory::Repne => Sse::Resize { from: Size::Double, dst: reg, src: rm.xmm() },
+        },
         0x5B => {
             let kind = match prefix {
                 Mandatory::None => Convert::IntsToSingles,
@@ -213,7 +210,7 @@ fn float_op(cur: &mut Cursor<'_>, prefixes: &Prefixes, prefix: Mandatory, opcode
             };
             Sse::Convert { kind, dst: reg, src: rm.xmm() }
         }
-        0xC2 => Sse::Compare { predicate: cur.u8()? & 7, lanes, dst: reg, src: rm.xmm() },
+        0xC2 => Sse::Float { op: Float::Compare(Predicate::from_imm(cur.u8()?)), lanes, dst: reg, src: rm.xmm() },
         0xC6 if packed => Sse::Shuffle { kind: if prefix == Mandatory::Op { Shuffle::Doubles } else { Shuffle::Singles }, order: cur.u8()?, dst: reg, src: rm.xmm() },
         _ => return unsupported,
     })

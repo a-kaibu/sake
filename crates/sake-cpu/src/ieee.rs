@@ -118,6 +118,19 @@ pub enum Size {
 }
 
 impl Size {
+    /// もう一方の大きさ。
+    ///
+    /// # 契約
+    /// - 後: 単精度なら倍精度、倍精度なら単精度 @flux
+    #[must_use]
+    #[flux_rs::spec(fn(Size[@s]) -> Size[if s == Size::Single { Size::Double } else { Size::Single }])]
+    pub const fn other(self) -> Size {
+        match self {
+            Size::Single => Size::Double,
+            Size::Double => Size::Single,
+        }
+    }
+
     /// 形式の定数。
     ///
     /// # 契約

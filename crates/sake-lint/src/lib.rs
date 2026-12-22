@@ -75,7 +75,7 @@ mod apc_free;
 mod last_input;
 mod lent_objects;
 mod miss_links;
-mod mmx_tier;
+mod simd_tier;
 mod kept_links;
 mod link_sets;
 mod then_snapshots;

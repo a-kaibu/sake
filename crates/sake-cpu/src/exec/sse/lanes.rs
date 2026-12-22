@@ -2,7 +2,7 @@
 //! (幅の数から引き算で作らない。篩型の検査で桁あふれの無いことを確かめられる形)。
 
 use crate::ieee::Size;
-use crate::inst::sse::{Bits, Int, Lane, Lanes, Mix, Shift, Shuffle};
+use crate::inst::sse::{Bits, Int, Lane, Mix, Shift, Shuffle};
 
 /// 幅 `width` の欄の全てのビット。
 ///
@@ -148,15 +148,6 @@ pub(super) fn with_lane(value: u128, width: Lane, index: u32, lane: u64) -> u128
     (value & !place) | bits
 }
 
-/// 浮動小数点の欄の数と欄の幅 (欄の並び `lanes`)。
-///
-/// # 契約
-/// - 後: (欄の数、欄の幅)
-#[flux_rs::spec(fn(Lanes[@l]) -> (u32[if l == Lanes::Ps { 4 } else if l == Lanes::Pd { 2 } else { 1 }], Lane))]
-pub(super) const fn shape(lanes: Lanes) -> (u32, Lane) {
-    (lanes.count(), width(lanes.size()).1)
-}
-
 /// 浮動小数点の値のバイト数と欄の幅。
 ///
 /// # 契約
@@ -228,38 +219,6 @@ pub(super) fn move_mask(width: Lane, value: u128) -> u32 {
 pub(super) fn shift_bytes(left: bool, a: u128, count: u8) -> u128 {
     let by = u32::from(count).saturating_mul(8);
     if left { a.checked_shl(by).unwrap_or(0) } else { a.checked_shr(by).unwrap_or(0) }
-}
-
-/// CMPPS などの述語。
-///
-/// # 契約
-/// - 後: 述語 `predicate` (下位 3 ビット) が順序 `order` で成り立つか、静かな NaN でも無効な演算になる述語か (LT・LE・NLT・NLE)
-///
-/// 篩型で絞らない: 述語の即値は下位 3 ビットだけを見るので全ての値を受け付け、戻り値は真偽
-#[flux_rs::spec(fn(u8, Option<core::cmp::Ordering>) -> bool)]
-pub(super) fn predicate(predicate: u8, order: Option<core::cmp::Ordering>) -> bool {
-    use core::cmp::Ordering::{Equal, Greater, Less};
-    match predicate & 7 {
-        0 => order == Some(Equal),
-        1 => order == Some(Less),
-        2 => matches!(order, Some(Less | Equal)),
-        3 => order.is_none(),
-        4 => order != Some(Equal),
-        5 => order != Some(Less),
-        6 => !matches!(order, Some(Less | Equal)),
-        _ => matches!(order, Some(Less | Equal | Greater)),
-    }
-}
-
-/// 述語が静かな NaN でも無効な演算になるか (LT・LE・NLT・NLE)。
-///
-/// # 契約
-/// - 後: 述語の下位 3 ビットが 1・2・5・6 なら `true`
-///
-/// 篩型で絞らない: 述語の即値は下位 3 ビットだけを見るので全ての値を受け付け、戻り値は真偽
-#[flux_rs::spec(fn(u8) -> bool)]
-pub(super) const fn signaling(predicate: u8) -> bool {
-    matches!(predicate & 7, 1 | 2 | 5 | 6)
 }
 
 /// 欄ごとの整数の二項演算。

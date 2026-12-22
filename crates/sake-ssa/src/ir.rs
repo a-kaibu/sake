@@ -725,8 +725,8 @@ impl Effect {
             Self::StoreWide { addr, chunk: Chunk::Sixteen([a, b, c, d]) } => [Some(addr), Some(a), Some(b), Some(c), Some(d), None],
             Self::Trap { when, trap: _ } => [Some(when), None, None, None, None, None],
             Self::XmmStore { value, xmm: _, lane: _ } | Self::Float(Float::FromInt { value, size: _, dst: _ }) => [Some(value), None, None, None, None, None],
-            Self::Float(Float::Scalar { low, high, op: _, size: _, dst: _ } | Float::ToInt { low, high, size: _, truncate: _ } | Float::FromInts { values: [low, high], dst: _ }) => [Some(low), Some(high), None, None, None, None],
-            Self::Float(Float::Packed { src: [a, b, c, d], op: _, size: _, dst: _ }) => [Some(a), Some(b), Some(c), Some(d), None, None],
+            Self::Float(Float::Scalar { low, high, op: _, size: _, dst: _ } | Float::ToInt { low, high, size: _, truncate: _ } | Float::FromInts { values: [low, high], dst: _ } | Float::Resize { low, high, from: _, dst: _ } | Float::CompareFlags { low, high, size: _, signaling: _, a: _ } | Float::Shift { count: [low, high], op: _, lane: _, dst: _ }) => [Some(low), Some(high), None, None, None, None],
+            Self::Float(Float::Packed { src: [a, b, c, d], op: _, size: _, dst: _ } | Float::Vector { src: [a, b, c, d], op: _, dst: _ }) => [Some(a), Some(b), Some(c), Some(d), None, None],
             Self::X87(step) => step.values().map(Some),
         };
         used.into_iter().flatten()
@@ -740,9 +740,10 @@ impl Effect {
     #[must_use]
     pub const fn yields(self) -> bool {
         match self {
-            Effect::Load { .. } | Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::Mxcsr | Effect::Float(Float::ToInt { .. }) => true,
+            Effect::Load { .. } | Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::Mxcsr => true,
+            Effect::Float(float) => float.yields(),
             Effect::X87(step) => step.yields(),
-            Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::Packed { .. }) | Effect::X87Wait => false,
+            Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmStore { .. } | Effect::X87Wait => false,
         }
     }
 
@@ -756,9 +757,10 @@ impl Effect {
     #[must_use]
     pub const fn commits(self) -> bool {
         match self {
-            Effect::Store { .. } | Effect::StoreWide { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::FromInts { .. } | Float::Packed { .. }) => true,
+            Effect::Store { .. } | Effect::StoreWide { .. } | Effect::XmmStore { .. } => true,
+            Effect::Float(float) => !float.yields(),
             Effect::X87(step) => step.writes(),
-            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::Mxcsr | Effect::Float(Float::ToInt { .. }) | Effect::X87Wait => false,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::Mxcsr | Effect::X87Wait => false,
         }
     }
 

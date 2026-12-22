@@ -84,6 +84,16 @@ impl Machine<'_> {
         self.values.get(value.index()).copied().ok_or(BROKEN)
     }
 
+    /// # 契約
+    /// - 拒む: 値の番号がブロックの外なら `Broken`
+    /// - 後: 四つの値を下位の欄から並べた 128 ビット
+    ///
+    /// 篩型で絞らない: 計算した値はどの値でも (ブロックの意味そのもの)
+    #[flux_rs::spec(fn(&Self, [Value; 4]) -> Result<u128, Refused>)]
+    fn whole(&self, [a, b, c, d]: [Value; 4]) -> Result<u128, Refused> {
+        Ok(u128::from(quad(self.value(a)?, self.value(b)?)) | (u128::from(quad(self.value(c)?, self.value(d)?)) << 64))
+    }
+
     /// 時 `time` までに決まる値を計算する。
     ///
     /// # 契約
@@ -255,10 +265,14 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut 
         }
         Effect::Float(Float::FromInt { size, dst, value }) => sse.from_int(size, dst, machine.value(value)?).map(|()| 0).map_err(simd),
         Effect::Float(Float::ToInt { size, truncate, low, high }) => sse.to_int(size, truncate, quad(machine.value(low)?, machine.value(high)?)).map_err(simd),
-        Effect::Float(Float::Packed { op, size, dst, src: [a, b, c, d] }) => {
-            let src = u128::from(quad(machine.value(a)?, machine.value(b)?)) | (u128::from(quad(machine.value(c)?, machine.value(d)?)) << 64);
-            sse.packed(op.op(), size, dst, src).map(|()| 0).map_err(simd)
+        Effect::Float(Float::CompareFlags { size, signaling, a, low, high }) => sse.compare_flags(size, signaling, a, quad(machine.value(low)?, machine.value(high)?)).map_err(simd),
+        Effect::Float(Float::Shift { op, lane, dst, count: [low, high] }) => {
+            sse.shift(op, lane, dst, quad(machine.value(low)?, machine.value(high)?));
+            Ok(0)
         }
+        Effect::Float(Float::Resize { from, dst, low, high }) => sse.resize(from, dst, quad(machine.value(low)?, machine.value(high)?)).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Packed { op, size, dst, src }) => sse.packed(op.op(), size, dst, machine.whole(src)?).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Vector { op, dst, src }) => sse.vector(op, dst, machine.whole(src)?).map(|()| 0).map_err(simd),
         Effect::X87Wait => {
             if x87.now.pending() {
                 Err(Fault::Trap(Trap::FloatError(x87.now.pending_error())))

@@ -6,9 +6,9 @@
 //! (XMM の欄の書き込み・メモリへの書き込み) が後 ([`crate::ir::Block::well_formed`])。
 
 use sake_cpu::ieee::Size;
-use sake_cpu::inst::sse::{Bits, Convert, Count, Float as FloatOp, Half, Int, Lane, Lanes, Mix, Shift, Sse, Way, Xmm};
+use sake_cpu::inst::sse::{Bits, Convert, Count, Float as FloatOp, Half, Lane, Lanes, Mix, Shift, Sse, Vector, Way, Xmm};
 use sake_cpu::inst::{MemRef, Place, Trap};
-use sake_cpu::{RegBits, Width};
+use sake_cpu::{Flags, RegBits, Width};
 
 use super::Exec;
 use crate::ir::{Arith, Bin, Chunk, Effect, Float, Span, Value};
@@ -31,7 +31,7 @@ const fn lanes_of(size: Size) -> usize {
 ///
 /// # 契約
 /// - 拒む: RCP・RSQRT (持ち上げない: 近似の値は CPU ごとに違う) なら `None`
-/// - 後: ADD・SUB・MUL・DIV・SQRT・MIN・MAX ならその演算
+/// - 後: ADD・SUB・MUL・DIV・SQRT・MIN・MAX・CMP ならその演算
 const fn arith(op: FloatOp) -> Option<Arith> {
     match op {
         FloatOp::Add => Some(Arith::Add),
@@ -41,6 +41,7 @@ const fn arith(op: FloatOp) -> Option<Arith> {
         FloatOp::Sqrt => Some(Arith::Sqrt),
         FloatOp::Min => Some(Arith::Min),
         FloatOp::Max => Some(Arith::Max),
+        FloatOp::Compare(predicate) => Some(Arith::Compare(predicate)),
         FloatOp::Rcp | FloatOp::Rsqrt => None,
     }
 }
@@ -48,7 +49,7 @@ const fn arith(op: FloatOp) -> Option<Arith> {
 /// 持ち上げる SSE の命令か ([`crate::support::support`] と [`Exec::sse`] が同じ表を使う)。
 ///
 /// # 契約
-/// - 後: 128 ビット・スカラー・32 ビット・64 ビットの移動、MOVNTI、ビットの演算、スカラーとパックの ADD・SUB・MUL・DIV・SQRT・MIN・MAX、CVTSI2SS・CVTSI2SD・CVT(T)SS2SI・CVT(T)SD2SI、CVTDQ2PD、半分の移動、UNPCK・PUNPCK、並べ替え (SHUF・PSHUF)、即値のシフト、32・64 ビットの欄の足し引きと 32 ビットの欄の比較、MOVMSK・PMOVMSKB・PEXTRW・PINSRW、STMXCSR、PREFETCH なら真 @test(support_matches_what_the_lifter_does)
+/// - 後: 128 ビット・スカラー・32 ビット・64 ビットの移動、MOVNTI、ビットの演算、スカラーとパックの ADD・SUB・MUL・DIV・SQRT・MIN・MAX・CMP、COMIS・UCOMIS、CVTSI2SS・CVTSI2SD・CVT(T)SS2SI・CVT(T)SD2SI、全ての欄の並びの変換と CVTSS2SD・CVTSD2SS、半分の移動、並べ替えと詰め込み (UNPCK・PUNPCK・PACK・PMULUDQ・PMADDWD・PSADBW)、並べ替え (SHUF・PSHUF)、シフト、欄ごとの整数の演算、MOVMSK・PMOVMSKB・PEXTRW・PINSRW、STMXCSR、PREFETCH なら真 @test(support_matches_what_the_lifter_does)
 #[must_use]
 pub const fn lifted(op: Sse) -> bool {
     match op {
@@ -61,14 +62,15 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::Bits { .. }
         | Sse::ConvertFromInt { .. }
         | Sse::ConvertToInt { .. }
-        | Sse::Convert { kind: Convert::IntsToDoubles, .. }
+        | Sse::Convert { .. }
+        | Sse::Resize { .. }
         | Sse::MoveHalf { half: Half::LoadLow | Half::LoadHigh, .. }
         | Sse::MoveHalf { half: Half::StoreLow | Half::StoreHigh, other: Xmm::Mem(_), .. }
-        | Sse::Int { op: Int::Add | Int::Sub, lane: Lane::D | Lane::Q, .. }
-        | Sse::Int { op: Int::Equal | Int::Greater, lane: Lane::D, .. }
-        | Sse::Mix { op: Mix::UnpackLow(_) | Mix::UnpackHigh(_), .. }
-        | Sse::Shift { op: Shift::Left | Shift::Right, count: Count::Imm(_), .. }
-        | Sse::Shift { op: Shift::Arithmetic, lane: Lane::W | Lane::D, count: Count::Imm(_), .. }
+        | Sse::Int { .. }
+        | Sse::Mix { .. }
+        | Sse::CompareFlags { .. }
+        | Sse::Shift { op: Shift::Left | Shift::Right, .. }
+        | Sse::Shift { op: Shift::Arithmetic, lane: Lane::W | Lane::D, .. }
         | Sse::ShiftBytes { .. }
         | Sse::Shuffle { .. }
         | Sse::MoveMask { lane: Lane::B | Lane::D | Lane::Q, .. }
@@ -78,11 +80,6 @@ pub const fn lifted(op: Sse) -> bool {
         | Sse::Hint => true,
         Sse::Float { op, lanes: Lanes::Ss | Lanes::Sd | Lanes::Ps | Lanes::Pd, .. } => arith(op).is_some(),
         Sse::MoveHalf { .. }
-        | Sse::Compare { .. }
-        | Sse::CompareFlags { .. }
-        | Sse::Convert { .. }
-        | Sse::Int { .. }
-        | Sse::Mix { .. }
         | Sse::Shift { .. }
         | Sse::MoveMask { .. }
         | Sse::MaskedStore { .. }
@@ -139,24 +136,7 @@ impl Exec<'_> {
                 let result: alloc::vec::Vec<Value> = a.iter().zip(&b).map(|(x, y)| self.bitwise(op, *x, *y)).collect();
                 self.xmm_write(dst, &result);
             }
-            Sse::Float { op, lanes, dst, src } => {
-                let size = lanes.size();
-                let Some(op) = arith(op) else { return false };
-                let float = match lanes {
-                    Lanes::Ss | Lanes::Sd => {
-                        let [low, high] = self.scalar_operand(size, src);
-                        Float::Scalar { op, size, dst, low, high }
-                    }
-                    // パックのメモリのオペランドは 16 バイトに揃っていなければ #GP。
-                    Lanes::Ps | Lanes::Pd => {
-                        let lanes = self.xmm_lanes(src, Span::Sixteen, true);
-                        let zero = self.b.c(0);
-                        let lane = |at: usize| lanes.get(at).copied().unwrap_or(zero);
-                        Float::Packed { op, size, dst, src: [lane(0), lane(1), lane(2), lane(3)] }
-                    }
-                };
-                self.b.effects.push(Effect::Float(float));
-            }
+            Sse::Float { op, lanes, dst, src } => return self.arithmetic(op, lanes, dst, src),
             Sse::ConvertFromInt { size, dst, src } => {
                 let value = self.read(Width::W32, src);
                 self.b.effects.push(Effect::Float(Float::FromInt { size, dst, value }));
@@ -166,16 +146,33 @@ impl Exec<'_> {
                 let value = self.b.yielding(Effect::Float(Float::ToInt { size, truncate, low, high }));
                 self.set_part(dst, value);
             }
-            Sse::Convert { kind: Convert::IntsToDoubles, dst, src } => {
-                let source = self.sse_source(src, Span::Eight, false);
-                let values = [self.source_lane(source, 0), self.source_lane(source, 1)];
-                self.b.effects.push(Effect::Float(Float::FromInts { dst, values }));
+            Sse::Convert { kind, dst, src } => self.convert(kind, dst, src),
+            Sse::Resize { from, dst, src } => {
+                let [low, high] = self.scalar_operand(from, src);
+                self.b.effects.push(Effect::Float(Float::Resize { from, dst, low, high }));
             }
             Sse::MoveHalf { half, xmm, other } => return self.move_half(half, xmm, other),
-            Sse::Int { op, lane, dst, src } => return self.int_lanes(op, lane, dst, src),
-            Sse::Mix { op: Mix::UnpackLow(lane), dst, src } => self.unpack(lane, 0, dst, src),
-            Sse::Mix { op: Mix::UnpackHigh(lane), dst, src } => self.unpack(lane, 2, dst, src),
-            Sse::Shift { op, lane, dst, count: Count::Imm(count) } => return self.shift_lanes(op, lane, dst, count),
+            Sse::Int { op, lane, dst, src } => self.vector(Vector::Int(op, lane), dst, src, Span::Sixteen, true),
+            // 32・64 ビットの欄の並べ替えは、欄の移動だけで済む (スカラーの計算の前後に多い)。
+            Sse::Mix { op: Mix::UnpackLow(lane @ (Lane::D | Lane::Q)), dst, src } => self.unpack(lane == Lane::Q, 0, dst, src),
+            Sse::Mix { op: Mix::UnpackHigh(lane @ (Lane::D | Lane::Q)), dst, src } => self.unpack(lane == Lane::Q, 2, dst, src),
+            Sse::Mix { op, dst, src } => self.vector(Vector::Mix(op), dst, src, Span::Sixteen, true),
+            Sse::Shift { op, lane, dst, count } => {
+                let count = match count {
+                    Count::Imm(count) => [self.b.c(u32::from(count)), self.b.c(0)],
+                    // 量は下位の 64 ビットだけだが、メモリのオペランドは 16 バイトを読み、揃っていなければ #GP。
+                    Count::Xmm(src) => {
+                        let source = self.sse_source(src, Span::Sixteen, true);
+                        [self.source_lane(source, 0), self.source_lane(source, 1)]
+                    }
+                };
+                self.b.effects.push(Effect::Float(Float::Shift { op, lane, dst, count }));
+            }
+            Sse::CompareFlags { size, signaling, a, b } => {
+                let [low, high] = self.scalar_operand(size, b);
+                let value = self.b.yielding(Effect::Float(Float::CompareFlags { size, signaling, a, low, high }));
+                self.status(Flags::STATUS, value);
+            }
             Sse::ShiftBytes { left, dst, count } => self.shift_bytes(left, dst, count),
             Sse::Shuffle { kind, order, dst, src } => self.shuffle(kind, order, dst, src),
             Sse::MoveMask { lane, dst, src } => {
@@ -197,18 +194,73 @@ impl Exec<'_> {
             }
             // PREFETCH は何も読まず、何も変えない (番地が読めなくても失敗しない)。
             Sse::Hint => {}
-            Sse::Compare { .. }
-            | Sse::CompareFlags { .. }
-            | Sse::Convert { .. }
-            | Sse::Mix { .. }
-            | Sse::Shift { .. }
-            | Sse::MaskedStore { .. }
+            Sse::MaskedStore { .. }
             | Sse::LoadControl(_)
             | Sse::SaveAll(_)
             | Sse::RestoreAll(_)
             | Sse::Flush(_) => return false,
         }
         true
+    }
+
+    /// 浮動小数点の演算 (スカラーかパック)。持ち上げない演算なら `false`。
+    ///
+    /// # 契約
+    /// - 後: 二つ目のオペランドを読む作用と計算の作用を足して `true`。RCP・RSQRT は何も足さず `false` @test(sse_blocks_match_the_reference)
+    /// - 変える: self.b
+    fn arithmetic(&mut self, op: FloatOp, lanes: Lanes, dst: RegBits, src: Xmm) -> bool {
+        let size = lanes.size();
+        let Some(op) = arith(op) else { return false };
+        let float = match lanes {
+            Lanes::Ss | Lanes::Sd => {
+                let [low, high] = self.scalar_operand(size, src);
+                Float::Scalar { op, size, dst, low, high }
+            }
+            // パックのメモリのオペランドは 16 バイトに揃っていなければ #GP。
+            Lanes::Ps | Lanes::Pd => Float::Packed { op, size, dst, src: self.whole_operand(src, Span::Sixteen, true) },
+        };
+        self.b.effects.push(Effect::Float(float));
+        true
+    }
+
+    /// 二つの XMM の間の、欄の並びの変換 `kind`。
+    ///
+    /// # 契約
+    /// - 後: 二つ目のオペランド (下の 64 ビットだけを読む変換のメモリは 8 バイトで、揃っていなくてよい) を読む作用と、変換の作用を足す @test(sse_blocks_match_the_reference)
+    /// - 変える: self.b
+    fn convert(&mut self, kind: Convert, dst: RegBits, src: Xmm) {
+        match kind {
+            Convert::IntsToDoubles => {
+                let source = self.sse_source(src, Span::Eight, false);
+                let values = [self.source_lane(source, 0), self.source_lane(source, 1)];
+                self.b.effects.push(Effect::Float(Float::FromInts { dst, values }));
+            }
+            Convert::Packed(Size::Single) => self.vector(Vector::Convert(kind), dst, src, Span::Eight, false),
+            Convert::Packed(Size::Double) | Convert::IntsToSingles | Convert::SinglesToInts(_) | Convert::DoublesToInts(_) => self.vector(Vector::Convert(kind), dst, src, Span::Sixteen, true),
+        }
+    }
+
+    /// 二つ目のオペランドの四つの 32 ビットの欄: メモリなら大きさ `span` (`aligned` なら番地が 16 の倍数でなければ #GP)。
+    ///
+    /// # 契約
+    /// - 後: 四つの欄 (8 バイトの読み出しの上の二つは 0) を読む作用を足し、その値を返す @test(sse_blocks_match_the_reference)
+    /// - 変える: self.b
+    ///
+    /// 篩型で絞らない: 値の番号はブロックごとの関係で、一つの値の篩型には書けない
+    #[flux_rs::spec(fn(&mut Self, Xmm, Span, bool) -> [Value; 4])]
+    fn whole_operand(&mut self, src: Xmm, span: Span, aligned: bool) -> [Value; 4] {
+        let source = self.sse_source(src, span, aligned);
+        [0, 1, 2, 3].map(|lane| self.source_lane(source, lane))
+    }
+
+    /// 128 ビットの演算 `op`: 二つ目のオペランドはメモリなら大きさ `span` (`aligned` なら番地が 16 の倍数でなければ #GP)。
+    ///
+    /// # 契約
+    /// - 後: 二つ目のオペランドの四つの欄 (8 バイトの読み出しの上の二つは 0) を読む作用と、演算の作用を足す @test(sse_blocks_match_the_reference)
+    /// - 変える: self.b
+    fn vector(&mut self, op: Vector, dst: RegBits, src: Xmm, span: Span, aligned: bool) {
+        let src = self.whole_operand(src, span, aligned);
+        self.b.effects.push(Effect::Float(Float::Vector { op, dst, src }));
     }
 
     /// MOVSS・MOVSD: 下の欄 (32 か 64 ビット) の移動。

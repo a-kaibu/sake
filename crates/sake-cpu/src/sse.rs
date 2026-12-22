@@ -7,7 +7,7 @@
 use crate::f80::{Exceptions, Rounding};
 use crate::ieee::{self, Ieee, Mode, Size};
 use crate::inst::sse::Float;
-use crate::state::RegBits;
+use crate::state::{Flags, RegBits};
 
 /// MXCSR の電源投入の値 (全ての例外を隠し、近い方へ丸める)。Windows のスレッドもこの値で始まる。
 pub const MXCSR_INIT: u32 = 0x1F80;
@@ -64,6 +64,10 @@ pub fn float(op: Float, size: Size, a: u64, b: u64, mode: Mode) -> Ieee {
         Float::Sqrt => ieee::sqrt(size, b, mode),
         Float::Rcp => Ieee::exact(u64::from(ieee::reciprocal(single())), Exceptions::NONE),
         Float::Rsqrt => Ieee::exact(u64::from(ieee::reciprocal_root(single())), Exceptions::NONE),
+        Float::Compare(predicate) => {
+            let (order, raised) = ieee::compare(size, a, b, predicate.signaling(), mode.daz);
+            Ieee::exact(if predicate.holds(order) { lane_mask(size) } else { 0 }, raised)
+        }
     }
 }
 
@@ -251,6 +255,17 @@ impl Sse {
         Ok(())
     }
 
+    /// XMM `reg` の最下位の欄のビット。
+    ///
+    /// # 契約
+    /// - 後: 単精度なら下位 32 ビット、倍精度なら下位 64 ビット
+    ///
+    /// 篩型で絞らない: 欄は生のビットの並び
+    #[flux_rs::spec(fn(&Self, Size, reg: RegBits) -> u64)]
+    fn low(&self, size: Size, reg: RegBits) -> u64 {
+        u64::try_from(self.reg(reg) & u128::from(lane_mask(size))).unwrap_or(0)
+    }
+
     /// スカラーの演算 (ADDSS・SUBSD・SQRTSD など): XMM `dst` の最下位の欄を、その欄と二つ目のオペランドの
     /// 最下位の欄 `src` (単精度は下位 32 ビットだけを使う) に演算 `op` を当てた値にする。
     ///
@@ -263,8 +278,7 @@ impl Sse {
     #[flux_rs::spec(fn(&mut Self, Float, Size, dst: RegBits, u64) -> Result<(), Exceptions>)]
     pub fn scalar(&mut self, op: Float, size: Size, dst: RegBits, src: u64) -> Result<(), Exceptions> {
         let mask = lane_mask(size);
-        let a = u64::try_from(self.reg(dst) & u128::from(mask)).unwrap_or(0);
-        let result = float(op, size, a, src & mask, self.mode());
+        let result = float(op, size, self.low(size, dst), src & mask, self.mode());
         self.settle_low(size, dst, result)
     }
 
@@ -300,6 +314,28 @@ impl Sse {
         Ok(())
     }
 
+    /// COMISS・COMISD (`signaling`)・UCOMISS・UCOMISD: XMM `a` の最下位の欄と、二つ目のオペランドの最下位の欄 `b` を比べた
+    /// STATUS のフラグ (OF・SF・AF は 0)。
+    ///
+    /// # 契約
+    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後)
+    /// - 後: 起きた例外を MXCSR のフラグへ足し、順序が無ければ ZF・PF・CF、小さければ CF、等しければ ZF、大きければ 0 を返す @test(sse_instructions_match_the_cpu)
+    /// - 変える: self.mxcsr
+    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    ///
+    /// 篩型で絞らない: `b` は生のビットの並びで、結果はフラグのビットの並び
+    #[flux_rs::spec(fn(&mut Self, Size, bool, a: RegBits, u64) -> Result<u32, Exceptions>)]
+    pub fn compare_flags(&mut self, size: Size, signaling: bool, a: RegBits, b: u64) -> Result<u32, Exceptions> {
+        let (order, raised) = ieee::compare(size, self.low(size, a), b & lane_mask(size), signaling, self.mode().daz);
+        self.settle(&[Ieee::exact(0, raised)])?;
+        Ok(match order {
+            None => Flags::ZF | Flags::PF | Flags::CF,
+            Some(core::cmp::Ordering::Less) => Flags::CF,
+            Some(core::cmp::Ordering::Equal) => Flags::ZF,
+            Some(core::cmp::Ordering::Greater) => 0,
+        })
+    }
+
     /// CVTSI2SS・CVTSI2SD: XMM `dst` の最下位の欄を、符号付きの 32 ビットの整数 `value` を丸めた値にする。
     ///
     /// # 契約
@@ -311,6 +347,20 @@ impl Sse {
     pub fn from_int(&mut self, size: Size, dst: RegBits, value: u32) -> Result<(), Exceptions> {
         let result = ieee::from_int(size, i64::from(i32::from_ne_bytes(value.to_ne_bytes())), self.mode());
         self.settle_low(size, dst, result)
+    }
+
+    /// CVTSS2SD・CVTSD2SS: XMM `dst` の最下位の欄を、大きさ `from` の欄 `src` をもう一方の大きさに丸めた値にする。
+    ///
+    /// # 契約
+    /// - 拒む: 隠していない例外があれば、その例外 (#XM。フラグは立てた後、XMM は変えない)
+    /// - 後: 起きた例外を MXCSR のフラグへ足し、XMM `dst` の最下位の欄を変換した値にした (上の欄はそのまま) @test(sse_instructions_match_the_cpu)
+    /// - 変える: self.mxcsr, self.xmm
+    /// - 失敗: 変えうる self.mxcsr — #XM でも起きた例外のフラグは立つ @test(sse_unmasked_exceptions_match_the_cpu)
+    #[flux_rs::spec(fn(&mut Self, Size, dst: RegBits, u64) -> Result<(), Exceptions>)]
+    pub fn resize(&mut self, from: Size, dst: RegBits, src: u64) -> Result<(), Exceptions> {
+        let to = from.other();
+        let result = ieee::convert(from, to, src & lane_mask(from), self.mode());
+        self.settle_low(to, dst, result)
     }
 
     /// CVTDQ2PD: XMM `dst` の二つの倍精度の欄を、符号付きの 32 ビットの整数 `values` (下位から) の値にする。32 ビットの整数は

@@ -10,7 +10,7 @@ use crate::inst::sse::{Convert, Lane, Shuffle, Way, Xmm};
 use crate::inst::Trap;
 use crate::state::{RegBits, Width};
 
-use super::arith::first;
+use super::arith::{converted, first};
 use crate::f80::low;
 use super::lanes::{Span, bits, int, lane, lanewise, mix, move_mask, narrow_to, shift, shuffle, with_lane};
 use super::moves::masked;
@@ -178,7 +178,7 @@ impl<B: Bus> Ctx<'_, B> {
                     Size::Single => (Convert::IntsToSingles, Span::Mm),
                     Size::Double => (Convert::IntsToDoubles, Span::Xmm),
                 };
-                let (value, results, count) = self.converted(kind, old, ints);
+                let (value, results, count) = converted(kind, self.old.sse.mode(), ints);
                 let kept = old & !narrow_to(span, u128::MAX);
                 self.settle_into(dst, narrow_to(span, value) | kept, first(&results, count))
             }
@@ -192,7 +192,7 @@ impl<B: Bus> Ctx<'_, B> {
                     Size::Single => narrow_to(Span::Mm, self.xmm(src, 8, false)?),
                     Size::Double => self.xmm(src, 16, true)?,
                 };
-                let (ints, results, count) = self.converted(kind, 0, value);
+                let (ints, results, count) = converted(kind, self.old.sse.mode(), value);
                 self.settle(first(&results, count))?;
                 Ok(self.write_mm(dst, low(ints)))
             }

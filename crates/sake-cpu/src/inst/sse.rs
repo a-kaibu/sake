@@ -93,6 +93,114 @@ pub enum Float {
     Rcp,
     /// 平方根の逆数の近似 (RSQRT、単精度だけ)。
     Rsqrt,
+    /// 比較 (CMPPS・CMPPD・CMPSS・CMPSD): 述語が成り立つ欄を全て 1、成り立たない欄を全て 0。
+    Compare(Predicate),
+}
+
+/// CMPPS などの述語 (即値の下位 3 ビットの番号の順)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Predicate {
+    /// 等しい (EQ)。
+    Equal,
+    /// 小さい (LT)。
+    Less,
+    /// 小さいか等しい (LE)。
+    LessEqual,
+    /// 順序が無い (UNORD: どちらかが NaN)。
+    Unordered,
+    /// 等しくない (NEQ: 順序が無いときも)。
+    NotEqual,
+    /// 小さくない (NLT: 順序が無いときも)。
+    NotLess,
+    /// 小さくも等しくもない (NLE: 順序が無いときも)。
+    NotLessEqual,
+    /// 順序がある (ORD: どちらも NaN でない)。
+    Ordered,
+}
+
+impl Predicate {
+    /// 番号の順の全ての述語。
+    pub const ALL: [Predicate; 8] = [
+        Predicate::Equal,
+        Predicate::Less,
+        Predicate::LessEqual,
+        Predicate::Unordered,
+        Predicate::NotEqual,
+        Predicate::NotLess,
+        Predicate::NotLessEqual,
+        Predicate::Ordered,
+    ];
+
+    /// 即値 `imm` の下位 3 ビットの番号の述語。
+    ///
+    /// # 契約
+    /// - 後: 番号 `imm & 7` の述語 @test(predicates_hold_for_the_orders_of_the_manual)
+    ///
+    /// 篩型で絞らない: 即値は下位 3 ビットだけを見るので全ての値を受け付ける
+    #[must_use]
+    #[flux_rs::spec(fn(u8) -> Predicate)]
+    pub const fn from_imm(imm: u8) -> Predicate {
+        match imm & 7 {
+            0 => Predicate::Equal,
+            1 => Predicate::Less,
+            2 => Predicate::LessEqual,
+            3 => Predicate::Unordered,
+            4 => Predicate::NotEqual,
+            5 => Predicate::NotLess,
+            6 => Predicate::NotLessEqual,
+            _ => Predicate::Ordered,
+        }
+    }
+
+    /// 番号 (SMT の問いの種類の番号にも使う)。
+    ///
+    /// # 契約
+    /// - 後: 述語の番号 (0 から 7) @flux @test(predicates_hold_for_the_orders_of_the_manual)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32{v: v < 8})]
+    pub const fn number(self) -> u32 {
+        match self {
+            Predicate::Equal => 0,
+            Predicate::Less => 1,
+            Predicate::LessEqual => 2,
+            Predicate::Unordered => 3,
+            Predicate::NotEqual => 4,
+            Predicate::NotLess => 5,
+            Predicate::NotLessEqual => 6,
+            Predicate::Ordered => 7,
+        }
+    }
+
+    /// 二つの値の順序 `order` (どちらかが NaN なら `None`) で成り立つか。
+    ///
+    /// # 契約
+    /// - 後: 述語が `order` で成り立てば真 (NEQ・NLT・NLE・UNORD は順序が無いときも真) @test(predicates_hold_for_the_orders_of_the_manual)
+    #[must_use]
+    pub const fn holds(self, order: Option<core::cmp::Ordering>) -> bool {
+        use core::cmp::Ordering::{Equal, Greater, Less};
+        match self {
+            Predicate::Equal => matches!(order, Some(Equal)),
+            Predicate::Less => matches!(order, Some(Less)),
+            Predicate::LessEqual => matches!(order, Some(Less | Equal)),
+            Predicate::Unordered => order.is_none(),
+            Predicate::NotEqual => !matches!(order, Some(Equal)),
+            Predicate::NotLess => !matches!(order, Some(Less)),
+            Predicate::NotLessEqual => matches!(order, None | Some(Greater)),
+            Predicate::Ordered => order.is_some(),
+        }
+    }
+
+    /// 静かな NaN でも無効な演算になるか。
+    ///
+    /// # 契約
+    /// - 後: 大小を問う述語 (LT・LE・NLT・NLE) なら真 @test(predicates_hold_for_the_orders_of_the_manual)
+    #[must_use]
+    pub const fn signaling(self) -> bool {
+        match self {
+            Predicate::Less | Predicate::LessEqual | Predicate::NotLess | Predicate::NotLessEqual => true,
+            Predicate::Equal | Predicate::Unordered | Predicate::NotEqual | Predicate::Ordered => false,
+        }
+    }
 }
 
 /// ビットの演算 (ANDPS・ANDPD・PAND など、128 ビット全て)。
@@ -108,11 +216,9 @@ pub enum Bits {
     Xor,
 }
 
-/// 浮動小数点と整数の変換。
+/// 欄の並びの浮動小数点と整数の変換 (最下位の欄だけの変換は [`Sse::Resize`]・[`Sse::ConvertFromInt`]・[`Sse::ConvertToInt`])。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Convert {
-    /// CVTSS2SD・CVTSD2SS: 最下位の欄の大きさを変える (`from` の大きさから)。
-    Scalar(Size),
     /// CVTPS2PD (下位 2 つの単精度から倍精度 2 つ) と CVTPD2PS (倍精度 2 つを下位 2 つの単精度へ、上は 0)。
     Packed(Size),
     /// CVTDQ2PS: 整数 4 つから単精度 4 つ。
@@ -210,6 +316,17 @@ pub enum Mix {
     MulAdd,
     /// 8 ビットの差の絶対値の和 (PSADBW)。
     SumAbsDiff,
+}
+
+/// 128 ビットのレジスタを二つ読んで一つ目へ書く演算 (参照実行器と SSA の評価が共に [`crate::sse::Sse::vector`] で計算する)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Vector {
+    /// 欄ごとの整数の演算。
+    Int(Int, Lane),
+    /// 欄を並べ替える・混ぜる・詰める演算。
+    Mix(Mix),
+    /// 欄の並びの変換 (一つ目のオペランドは読まない)。
+    Convert(Convert),
 }
 
 /// シフトの向き。
@@ -370,17 +487,6 @@ pub enum Sse {
         /// 二つ目のオペランド。
         src: Xmm,
     },
-    /// CMPPS・CMPPD・CMPSS・CMPSD: 述語 (即値の下位 3 ビット) が成り立つ欄を全て 1、成り立たない欄を 0。
-    Compare {
-        /// 述語 (0 EQ、1 LT、2 LE、3 UNORD、4 NEQ、5 NLT、6 NLE、7 ORD)。
-        predicate: u8,
-        /// 欄の並び。
-        lanes: Lanes,
-        /// 一つ目のオペランドと結果。
-        dst: RegBits,
-        /// 二つ目のオペランド。
-        src: Xmm,
-    },
     /// COMISS・COMISD (`signaling`)・UCOMISS・UCOMISD: 最下位の欄を比べて ZF・PF・CF を書く (OF・SF・AF は 0)。
     CompareFlags {
         /// 大きさ。
@@ -396,6 +502,15 @@ pub enum Sse {
     Convert {
         /// 変換。
         kind: Convert,
+        /// 書く XMM。
+        dst: RegBits,
+        /// 読む元。
+        src: Xmm,
+    },
+    /// CVTSS2SD・CVTSD2SS: 最下位の欄の大きさを変える (上の欄はそのまま)。
+    Resize {
+        /// 読む欄の大きさ (書く欄はもう一方の大きさ)。
+        from: Size,
         /// 書く XMM。
         dst: RegBits,
         /// 読む元。
@@ -521,4 +636,33 @@ pub enum Sse {
     Hint,
     /// CLFLUSH: キャッシュの行を書き戻す。一つの CPU の上の結果は変わらないが、番地を読めなければ読み出しと同じ例外。
     Flush(MemRef),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Predicate;
+
+    /// 述語の番号と意味は、マニュアルの表 (CMPPD の imm8) を Rust の f64 の比較で書いたものと、全ての順序で同じ。
+    #[test]
+    fn predicates_hold_for_the_orders_of_the_manual() {
+        let manual: [(fn(f64, f64) -> bool, bool); 8] = [
+            (|a, b| a == b, false),
+            (|a, b| a < b, true),
+            (|a, b| a <= b, true),
+            (|a, b| a.is_nan() || b.is_nan(), false),
+            (|a, b| a != b, false),
+            (|a, b| a.is_nan() || b.is_nan() || a >= b, true),
+            (|a, b| a.is_nan() || b.is_nan() || a > b, true),
+            (|a, b| !(a.is_nan() || b.is_nan()), false),
+        ];
+        for ((imm, predicate), (holds, signaling)) in (0u8..).zip(Predicate::ALL).zip(manual) {
+            assert_eq!(Predicate::from_imm(imm), predicate);
+            assert_eq!(Predicate::from_imm(imm | 0xF8), predicate, "上位のビットは見ない");
+            assert_eq!(predicate.number(), u32::from(imm));
+            assert_eq!(predicate.signaling(), signaling, "{predicate:?}");
+            for (a, b) in [(1.0, 2.0), (2.0, 1.0), (1.0, 1.0), (0.0, -0.0), (f64::NAN, 1.0), (1.0, f64::NAN), (f64::NAN, f64::NAN), (f64::INFINITY, f64::NEG_INFINITY)] {
+                assert_eq!(predicate.holds(a.partial_cmp(&b)), holds(a, b), "{predicate:?} {a} {b}");
+            }
+        }
+    }
 }
