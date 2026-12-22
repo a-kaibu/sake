@@ -12,6 +12,7 @@ pub(crate) mod keyboard;
 pub mod keys;
 pub(crate) mod buttons;
 pub(crate) mod capture;
+mod show;
 pub(crate) mod track;
 
 use crate::win::cases::User32Case;

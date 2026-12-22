@@ -1,0 +1,53 @@
+//! 活性のまま隠れているウィンドウを見せる列。
+
+use super::api::{OTHER_APP_WINDOW, SWP_SHOW, WM_ERASEBKGND, WM_NCPAINT, WM_SHOWWINDOW};
+use super::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
+use crate::end::End;
+use crate::win::api::unsupported;
+use crate::win::cases::User32Case;
+use crate::win::ctx::Ctx;
+use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU};
+use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
+use crate::win::user32::{Hwnd, User};
+use crate::win::{Reply, state};
+
+/// もう活性のウィンドウを見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機 guest/swpmenu.golden。Z 順は変わらない)。
+const SWP_SHOWN_ACTIVE: u32 = 0x1000_1847;
+/// 前面のウィンドウなら [`SWP_SHOWN_ACTIVE`] に足す旗 (日本語版 Windows の 808 で、前面を取れたときの guest/swpmenu.c の出力)。
+const SWP_SHOWN_FOREGROUND: u32 = 0x4000_0000;
+
+/// もう活性の、メニューの行のある隠れたウィンドウを SW_SHOW で見せる (体験版 4025。隠れたままの SetWindowPos が活性にした)。
+/// Windows 実機 (guest/swpmenu.golden) の順: WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、
+/// WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED、WM_UAHINITMENU。活性化は済んでいるので送らない。
+///
+/// # 契約
+/// - 前: `handle` は呼んだスレッドの、隠れた活性の枠つきのウィンドウ @caller
+/// - 拒む: メニューの行の無いウィンドウ、WM_SIZE と WM_MOVE をまだ送っていないウィンドウなら `End`
+/// - 後: 上の順の列を始めて 0 (前は隠れていた) を返す @test(sake::guests swpmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Reply, End>)]
+pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<Reply, End> {
+    let at = ctx.at();
+    const API: &str = "ShowWindow";
+    let window = ctx.dll().window(handle.0).ok_or(state("見せるウィンドウが無い"))?;
+    if window.menu.is_none() || window.size_pending {
+        return Err(unsupported(API, User32Case::ShowActiveOtherForm));
+    }
+    let shown = SWP_SHOWN_ACTIVE | if ctx.dll().desktop.behind { 0 } else { SWP_SHOWN_FOREGROUND };
+    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
+    let steps = vec![
+        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
+        Step::Succeed,
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_SHOW }), Check::Nothing),
+        Step::Effect(Effect::Show(handle)),
+        send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),
+        send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
+        send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: OTHER_APP_WINDOW, flags: shown }, Check::Nothing),
+        send(WM_UAHINITMENU, Param::Value(0), Param::MenuInit(handle), Check::Equals(INIT_RESULT)),
+        Step::Effect(Effect::Arranged),
+    ];
+    seq::run(ctx, at.thread, steps, Done::Value(0))
+}
