@@ -30,11 +30,18 @@ fn span(line: &str) -> Result<(u16, u16, &str), String> {
 }
 
 /// 出力 `text` の、乱択の確かめより前の行。乱択で違いが出たか、確かめていなければ拒む。
-fn checked(text: &str) -> Result<impl Iterator<Item = &str>, String> {
+fn checked(text: &str) -> Result<Vec<&str>, String> {
     if !text.lines().any(|line| line == "different=0x00000000") {
         return Err("平らな字の乱択で違いが出たか、確かめていない".to_owned());
     }
-    Ok(text.lines().take_while(|line| !line.starts_with("plain=")))
+    let mut before = Vec::new();
+    for line in text.lines() {
+        if line.starts_with("plain=") {
+            break;
+        }
+        before.push(line);
+    }
+    Ok(before)
 }
 
 /// 仲間の行を、全ての単位の仲間の列にする。
@@ -101,7 +108,7 @@ fn class_table(doc: &str, name: &str, runs: &[(u16, u16, u16, bool)]) -> String 
 /// 働きの行を表 `name` にする。
 fn kind_table(doc: &str, name: &str, text: &str) -> Result<String, String> {
     let mut found = Vec::new();
-    for line in checked(text)?.filter(|line| *line != "kind") {
+    for line in checked(text)?.into_iter().filter(|line| *line != "kind") {
         let (from, to, mark) = span(line)?;
         let kind = match mark {
             "i" => "Ignored",
@@ -140,7 +147,7 @@ pub struct Measured<'a> {
 pub fn generate(western: Measured<'_>, japanese: Measured<'_>) -> Result<String, String> {
     let identity: Vec<u16> = (0..=u16::MAX).collect();
     let folded = [classes(western.folded.lines())?, classes(japanese.folded.lines())?];
-    let same = [classes(checked(western.same)?)?, classes(checked(japanese.same)?)?];
+    let same = [classes(checked(western.same)?.into_iter())?, classes(checked(japanese.same)?.into_iter())?];
     let mut out = class_table("英語版の、大小を区別しない仲間 (自分より小さいもの)。", "FOLDED_WESTERN", &runs(&folded[0], &identity)?);
     out.push_str(&class_table("日本語版の大小を区別しない仲間の、`FOLDED_WESTERN` と違う単位。", "FOLDED_JAPANESE", &runs(&folded[1], &folded[0])?));
     out.push_str(&class_table("英語版の大小を区別する仲間の、区別しない仲間と違う単位。", "SAME_WESTERN", &runs(&same[0], &folded[0])?));

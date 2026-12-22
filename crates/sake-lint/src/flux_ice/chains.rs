@@ -22,6 +22,8 @@
 //!   「impossible case reached」で止まった (PR #237 の flux の失敗、shlwapi/url/rules.rs)。位置を進める while で切り出す。
 //! - 文字列の単位の後に、スライスの写しを続けて集める (`scheme.encode_utf16().chain(url.iter().skip(skip).copied())`): 同じ所が
 //!   「cannot infer substitution」で止まった (同じ PR、shlwapi/url.rs)。集めた列に extend_from_slice で足す。
+//! - 借りたものの繰り返しを `Result` に包んで返す (`fn checked(text: &str) -> Result<impl Iterator<Item = &str>, String>`):
+//!   projections.rs が「impossible case reached」で止まった (build/fold.rs)。包まずに返すか、集めた列を返す。
 
 use crate::{Repo, Report};
 
@@ -42,6 +44,9 @@ fn chained(line: &str) -> Option<&'static str> {
     }
     if line.split_once(".encode_utf16().chain(").is_some_and(|(_, rest)| rest.contains(".copied()")) {
         return Some("文字列の単位の後にスライスの写しを続けると Flux が止まる (cannot infer substitution。extend_from_slice で足す)");
+    }
+    if line.contains("-> Result<impl Iterator<Item = &") {
+        return Some("借りたものの繰り返しを Result に包んで返すと Flux が ICE で止まる (impossible case reached。集めた列を返す)");
     }
     let returned = line.split_once(": Fn(i32, i32) -> ").and_then(|(_, rest)| rest.bytes().next());
     if returned.is_some_and(|byte| byte.is_ascii_uppercase()) {
@@ -210,6 +215,12 @@ fn broken(place: &[u16]) -> usize {
 }
 ";
 
+const WRAPPED: &str = "
+fn broken(text: &str) -> Result<impl Iterator<Item = &str>, String> {
+    Ok(text.lines())
+}
+";
+
 const PREFIXED: &str = "
 fn broken(scheme: &str, url: &[u16]) -> Vec<u16> {
     scheme.encode_utf16().chain(url.iter().skip(1).copied()).collect()
@@ -294,6 +305,11 @@ pub(super) fn divided(repo: &mut Repo) {
     repo.append("crates/sake/src/win/shlwapi/url/rules.rs", DIVIDED);
 }
 
+/// 自己試験: 借りた行の繰り返しを Result に包んで返す (build/fold.rs の flux の失敗)。
+pub(super) fn wrapped(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/shlwapi/url/rules.rs", WRAPPED);
+}
+
 /// 自己試験: 始まりの文字列に、URL の写しを続けて集める (PR #237 の flux の失敗)。
 pub(super) fn prefixed(repo: &mut Repo) {
     repo.append("crates/sake/src/win/shlwapi/url.rs", PREFIXED);
@@ -337,7 +353,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
+        for text in [SELECTED, FLATTENED, DIVIDED, WRAPPED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -349,6 +365,9 @@ mod tests {
         // 文字列を分ける形、終わりの 0 だけを続ける形。
         assert_eq!(count("rest.split_inclusive('\\n')"), 0);
         assert_eq!(count("text.encode_utf16().chain(core::iter::once(0)).collect()"), 0);
+        // 包まない形、借りないものの形。
+        assert_eq!(count(&WRAPPED.replace("Result<impl Iterator<Item = &str>, String>", "impl Iterator<Item = &str>")), 0);
+        assert_eq!(count(&WRAPPED.replace("Item = &str", "Item = usize")), 0);
         // 一重の繰り返し、別の関数の繰り返し。
         assert_eq!(count(&NUMBERED.replace("for row in rows {", "if let Some(row) = rows.first() {")), 0);
         assert_eq!(count(&format!("{}{}", "fn before() {\n    for a in b {\n    }\n}\n", NUMBERED.replace("for at in row {", "if let Some(at) = row.first() {"))), 0);
