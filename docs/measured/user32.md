@@ -92,6 +92,7 @@
 - WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN の重なるウィンドウを隠したまま作り、MoveWindow で動かすと、その場で WM_MOVE と WM_SIZE が届く。それでも初めて見せる ShowWindow(SW_SHOW) は、前面の活性化と WM_WINDOWPOSCHANGED の後に WM_SIZE と WM_MOVE をもう一度送る。
 - 枠を変える SetWindowPos (0x37) と、同じ長方形への MoveWindow も、この「まだ送っていない」印を変えない。
 - WM_IME_NOTIFY の数・WM_SETFOCUS のときの最後のエラー・WM_SYNCPAINT は実行ごとに変わるので、このゲストは書かない。
+- CI の実機 (Windows Server 2025) は showpoparea と同じく前面を取れない: GetForegroundWindow が自分のウィンドウでなく、WM_NCACTIVATE は 0 で、壊すときの非活性化の 4 つのメッセージが来ない。他の行は 808 と同じ (scripts/ci/windows-2025/showmoved.diff)。
 
 ## 区切りとメニューの項目の印 (guest/menusep.golden)
 
