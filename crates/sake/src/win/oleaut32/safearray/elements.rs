@@ -4,7 +4,7 @@ use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::oleaut32::Oleaut32;
 use crate::win::oleaut32::answer::{Stop, put, word_at};
-use crate::win::oleaut32::work::{Op, Work};
+use crate::win::oleaut32::work::{Op, Errand};
 use crate::win::oleaut32::{bstr, variant};
 
 use super::Array;
@@ -92,8 +92,8 @@ pub(super) fn text(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u
 /// - 失敗: 変えうる ctx, work — 要素を書く途中で止まる
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, Elements) -> Result<(), Stop>)]
-pub(in crate::win::oleaut32) fn step(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, elements: Elements) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, Elements) -> Result<(), Stop>)]
+pub(in crate::win::oleaut32) fn step(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, elements: Elements) -> Result<(), Stop> {
     let Some(rest) = elements.rest() else { return Ok(()) };
     let at = elements.at;
     work.next(&[Op::Elements(rest)]);

@@ -37,6 +37,15 @@ static void short_sort(char *lo, char *hi, size_t width, Compare compare) {
     }
 }
 
+/* 並べる物が無いか。引数の誤りはここで知らせる。 */
+static int nothing_to_sort(const void *base, size_t count, size_t width, Compare compare) {
+    if ((base == NULL && count != 0) || width == 0 || compare == NULL) {
+        invalid_parameter();
+        return 1;
+    }
+    return count < 2;
+}
+
 void qsort(void *base, size_t count, size_t width, Compare compare) {
     char *lo;
     char *hi;
@@ -47,11 +56,7 @@ void qsort(void *base, size_t count, size_t width, Compare compare) {
     char *lo_stack[STACK_SIZE];
     char *hi_stack[STACK_SIZE];
     int top = 0;
-    if ((base == NULL && count != 0) || width == 0 || compare == NULL) {
-        invalid_parameter();
-        return;
-    }
-    if (count < 2) {
+    if (nothing_to_sort(base, count, width, compare)) {
         return;
     }
     lo = (char *)base;

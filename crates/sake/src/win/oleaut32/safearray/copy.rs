@@ -11,7 +11,7 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Oleaut32Case;
 use crate::win::ctx::Ctx;
 use crate::win::oleaut32::Oleaut32;
-use crate::win::oleaut32::work::{Op, Work, start};
+use crate::win::oleaut32::work::{Op, Errand, start};
 
 use super::elements::{Elements, Job};
 use super::layout::{Owned, copied, size};
@@ -32,8 +32,8 @@ pub static APIS: [Api; 2] = [
 /// - 失敗: 変えうる ctx, work — 新しい記述を書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, u32) -> Result<(), Stop>)]
-pub(in crate::win::oleaut32) fn duplicate(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, array: u32, out: u32) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
+pub(in crate::win::oleaut32) fn duplicate(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, out: u32) -> Result<(), Stop> {
     put(ctx, Va::new(out), &[0; 4])?;
     if array == 0 {
         return Ok(());
@@ -132,8 +132,8 @@ fn whole(ctx: &mut Ctx<'_, '_, Oleaut32>, twin: Twin) -> Result<(), Stop> {
 /// - 失敗: 変えうる ctx, work — 書く途中で止まる
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, Twin) -> Result<(), Stop>)]
-fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, twin: Twin) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, Twin) -> Result<(), Stop>)]
+fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, twin: Twin) -> Result<(), Stop> {
     let Some(owned) = twin.owned.filter(|_| twin.bytes != 0) else { return whole(ctx, twin) };
     work.next(&[Op::Elements(Elements::new(owned, twin.to, 0, twin.bytes, Job::Replace { from: twin.from.data }))]);
     Ok(())
@@ -148,8 +148,8 @@ fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, twin: Twin) -> Result<
 /// - 失敗: 変えうる ctx, work — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, u32) -> Result<(), Stop>)]
-pub(in crate::win::oleaut32) fn discard(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, array: u32, out: u32) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
+pub(in crate::win::oleaut32) fn discard(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, out: u32) -> Result<(), Stop> {
     put(ctx, Va::new(out), &[0; 4])?;
     release::destroy(ctx, work, array, true)
 }
@@ -163,8 +163,8 @@ pub(in crate::win::oleaut32) fn discard(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &
 /// - 失敗: 変えうる ctx, work — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, u32) -> Result<(), Stop>)]
-fn copy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, from: u32, to: u32) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
+fn copy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, from: u32, to: u32) -> Result<(), Stop> {
     let from = Array::read(ctx, from, E_INVALIDARG)?;
     let to = Array::read(ctx, to, E_INVALIDARG)?;
     let (old, new) = (bounds_at(ctx, to.bounds(), to.dims)?, bounds_at(ctx, from.bounds(), from.dims)?);
@@ -193,7 +193,7 @@ fn safe_array_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (u32, u32)) ->
     if out == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let mut work = Work::new("SafeArrayCopy");
+    let mut work = Errand::new("SafeArrayCopy");
     let first = duplicate(ctx, &mut work, array, out);
     start(ctx, work, first)
 }
@@ -209,7 +209,7 @@ fn safe_array_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, out): (u32, u32)) ->
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
 fn safe_array_copy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (from, to): (u32, u32)) -> Result<Reply, End> {
-    let mut work = Work::new("SafeArrayCopyData");
+    let mut work = Errand::new("SafeArrayCopyData");
     let first = copy_data(ctx, &mut work, from, to);
     start(ctx, work, first)
 }

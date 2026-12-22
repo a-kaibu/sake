@@ -241,9 +241,12 @@ void msvcrt_heap_refuses(void) {
     }
 }
 
+/* 引数の誤りと一つ以下の要素では、比べる関数を呼ばない (呼ぶ道はここで終わり、並べ替えの中を探さない)。 */
 static int compares(const void *a, const void *b) {
     (void)a;
     (void)b;
+    __CPROVER_assert(0, "比べる物が無い");
+    __CPROVER_assume(0);
     return 0;
 }
 
@@ -274,13 +277,23 @@ void msvcrt_other_refuses(void) {
         ANSWERS(localtime(&early) == NULL, UNTOUCHED, 0);
     }
     if ((place == NULL && count != 0) || width == 0 || compare == NULL) {
-        REFUSED((qsort(place, count, width, compare), 1));
-    } else if (count < 2) {
-        PASSES((qsort(place, count, width, compare), 1));
+        REFUSED(nothing_to_sort(place, count, width, compare) == 1);
+    } else {
+        PASSES(nothing_to_sort(place, count, width, compare) == (count < 2));
     }
+    REFUSED((qsort(NULL, 2, 1, compares), 1));
+    REFUSED((qsort(text, 2, 0, compares), 1));
+    REFUSED((qsort(text, 2, 1, NULL), 1));
+    PASSES((qsort(NULL, 0, 1, compares), 1));
+    PASSES((qsort(text, 1, 1, compares), 1));
     if (number != 2 && number != 4 && number != 8 && number != 11 && number != 15 && number != 21 && number != 22) {
-        REFUSED(raise(number) == -1);
+        /* raise は、関数を置く所の無い番号の全てを同じ所で断る。 */
+        __CPROVER_assert(action_of(number) == NULL, "知らない合図には関数を置く所が無い");
     }
+    REFUSED(raise(0) == -1);
+    REFUSED(raise(1) == -1);
+    REFUSED(raise(23) == -1);
+    REFUSED(raise(-1) == -1);
     if (number < 0 || number > 5) {
         REFUSED(setlocale(number, nondet_int() ? "C" : NULL) == NULL);
     } else {

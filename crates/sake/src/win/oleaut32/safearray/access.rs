@@ -12,7 +12,7 @@ use crate::win::Reply;
 use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::oleaut32::answer::word_at;
-use crate::win::oleaut32::work::{Op, Work, start};
+use crate::win::oleaut32::work::{Op, Errand, start};
 use crate::win::oleaut32::{Oleaut32, bstr, variant};
 
 use super::elements::text;
@@ -193,8 +193,8 @@ fn point(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32, indices: u32, out: u32) ->
 /// - 失敗: 変えうる ctx, work — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, u32, u32) -> Result<(), Stop>)]
-fn store(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, array: u32, indices: u32, value: u32) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32, u32) -> Result<(), Stop>)]
+fn store(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, indices: u32, value: u32) -> Result<(), Stop> {
     let array = Array::read(ctx, array, E_INVALIDARG)?;
     if indices == 0 {
         return Err(failed(E_INVALIDARG));
@@ -234,8 +234,8 @@ fn store(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, array: u32, indices: 
 /// - 失敗: 変えうる ctx, work — 書く途中で止まる
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, Array) -> Result<(), Stop>)]
-fn hold(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, array: Array) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, Array) -> Result<(), Stop>)]
+fn hold(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: Array) -> Result<(), Stop> {
     array.set_locks(ctx, array.locks.saturating_add(1))?;
     work.next(&[Op::Unlock(array.at)]);
     Ok(())
@@ -250,8 +250,8 @@ fn hold(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, array: Array) -> Resul
 /// - 失敗: 変えうる ctx, work — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, u32, u32) -> Result<(), Stop>)]
-fn load(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, array: u32, indices: u32, value: u32) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32, u32) -> Result<(), Stop>)]
+fn load(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, indices: u32, value: u32) -> Result<(), Stop> {
     let array = Array::read(ctx, array, E_INVALIDARG)?;
     if indices == 0 || value == 0 {
         return Err(failed(E_INVALIDARG));
@@ -321,7 +321,7 @@ fn safe_array_get_dim(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn safe_array_get_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, value): (u32, u32, u32)) -> Result<Reply, End> {
-    let mut work = Work::new("SafeArrayGetElement");
+    let mut work = Errand::new("SafeArrayGetElement");
     let first = load(ctx, &mut work, array, indices, value);
     start(ctx, work, first)
 }
@@ -421,7 +421,7 @@ fn safe_array_ptr_of_index(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, out
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn safe_array_put_element(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, indices, value): (u32, u32, u32)) -> Result<Reply, End> {
-    let mut work = Work::new("SafeArrayPutElement");
+    let mut work = Errand::new("SafeArrayPutElement");
     let first = store(ctx, &mut work, array, indices, value);
     start(ctx, work, first)
 }

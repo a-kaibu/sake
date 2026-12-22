@@ -1,6 +1,6 @@
 //! 途中でゲストの AddRef・Release を呼ぶ処理 (VARIANT と、放すものを持つ SAFEARRAY)。
 //!
-//! 処理は小さな手順 [`Op`] の積み重ね [`Work`] で、上から一つずつ進める ([`run`])。オブジェクトの関数を呼ぶ手順に来たら、残りの手順を持って
+//! 処理は小さな手順 [`Op`] の積み重ね [`Errand`] で、上から一つずつ進める ([`run`])。オブジェクトの関数を呼ぶ手順に来たら、残りの手順を持って
 //! ゲストへ渡り、戻ったら続きから進む。手順が HRESULT で失敗すれば、残りのうち後始末 ([`Op::on_failure`]) だけを進めて、その HRESULT を返す。
 
 use crate::end::End;
@@ -145,7 +145,7 @@ impl Op {
 
 /// 残りの手順と、終わったときの答え。
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Work {
+pub struct Errand {
     /// 呼ばれた API の名前。
     api: &'static str,
     /// 残りの手順。後ろから進める。
@@ -156,25 +156,25 @@ pub struct Work {
     asked: Option<(u16, u32)>,
 }
 
-impl Work {
+impl Errand {
     /// `api` の空の処理。
     ///
     /// # 契約
     /// - 後: 手順は無く、答えは S_OK
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&str) -> Work)]
-    pub(super) const fn new(api: &'static str) -> Work {
-        Work { api, ops: Vec::new(), answer: S_OK, asked: None }
+    #[flux_rs::spec(fn(&str) -> Errand)]
+    pub(super) const fn new(api: &'static str) -> Errand {
+        Errand { api, ops: Vec::new(), answer: S_OK, asked: None }
     }
 
     /// 呼ばれた API の名前。
     ///
     /// # 契約
-    /// - 後: [`Work::new`] に渡した名前
+    /// - 後: [`Errand::new`] に渡した名前
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Work) -> &str)]
+    #[flux_rs::spec(fn(&Errand) -> &str)]
     pub(super) const fn api(&self) -> &'static str {
         self.api
     }
@@ -186,7 +186,7 @@ impl Work {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&mut Work, &[Op]))]
+    #[flux_rs::spec(fn(&mut Errand, &[Op]))]
     pub(super) fn next(&mut self, ops: &[Op]) {
         self.ops.extend(ops.iter().rev());
     }
@@ -198,7 +198,7 @@ impl Work {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 値はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Work, u32))]
+    #[flux_rs::spec(fn(&mut Errand, u32))]
     fn fail(&mut self, code: u32) {
         self.answer = code;
         let mut kept = Vec::new();
@@ -220,8 +220,8 @@ impl Work {
 /// - 失敗: 変えうる ctx, work — 手順の途中で止まる
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, Op) -> Result<Option<(u32, Method, Vec<Arg>)>, Stop>)]
-fn step(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, op: Op) -> Result<Option<(u32, Method, Vec<Arg>)>, Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, Op) -> Result<Option<(u32, Method, Vec<Arg>)>, Stop>)]
+fn step(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, op: Op) -> Result<Option<(u32, Method, Vec<Arg>)>, Stop> {
     match op {
         Op::Keep(0) | Op::Release(0) => {}
         Op::Keep(object) => return Ok(Some((object, Method::Keep, Vec::new()))),
@@ -258,8 +258,8 @@ fn step(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, op: Op) -> Result<Opti
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Work, Stop) -> Result<Option<Reply>, End>)]
-fn stopped(work: &mut Work, stop: Stop) -> Result<Option<Reply>, End> {
+#[flux_rs::spec(fn(&mut Errand, Stop) -> Result<Option<Reply>, End>)]
+fn stopped(work: &mut Errand, stop: Stop) -> Result<Option<Reply>, End> {
     match stop {
         Stop::Answer(Reply::Return(code)) => {
             work.fail(code);
@@ -279,8 +279,8 @@ fn stopped(work: &mut Work, stop: Stop) -> Result<Option<Reply>, End> {
 /// - 失敗: 変えうる ctx — 手順の途中で止まる
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Work, Result<(), Stop>) -> Result<Reply, End>)]
-pub(super) fn start(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Work, first: Result<(), Stop>) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Errand, Result<(), Stop>) -> Result<Reply, End>)]
+pub(super) fn start(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Errand, first: Result<(), Stop>) -> Result<Reply, End> {
     if let Err(stop) = first && let Some(reply) = stopped(&mut work, stop)? {
         return Ok(reply);
     }
@@ -298,8 +298,8 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Work, first: Resu
 /// 手順は VARIANT か配列の要素一つにつき決まった数しか増えないので、必ず終わる。
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Work) -> Result<Reply, End>)]
-fn run(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Work) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Errand) -> Result<Reply, End>)]
+fn run(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Errand) -> Result<Reply, End> {
     while let Some(op) = work.ops.pop() {
         match step(ctx, &mut work, op) {
             Ok(None) => {}
@@ -323,8 +323,8 @@ fn run(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Work) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx, work.asked — 手順の途中で止まる
 ///
 /// 篩型で絞らない: 答えはゲストの値で、u32 の全ての値をとる
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Work, u32, &[Vec<u8>]) -> Result<Reply, End>)]
-pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Work, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Errand, u32, &[Vec<u8>]) -> Result<Reply, End>)]
+pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Errand, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
     if let Some((kind, to)) = work.asked.take() {
         if result.cast_signed() < 0 {
             work.fail(result);

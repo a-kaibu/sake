@@ -11,7 +11,7 @@ use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::oleaut32::Oleaut32;
-use crate::win::oleaut32::work::{Op, Work, start};
+use crate::win::oleaut32::work::{Op, Errand, start};
 
 use super::elements::{Elements, Job};
 use super::layout::{self, Bound, CREATE_VECTOR, FIXED_SIZE, Redim, size};
@@ -43,8 +43,8 @@ pub(in crate::win::oleaut32) struct Change {
 /// - 失敗: 変えうる ctx, work — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, u32) -> Result<(), Stop>)]
-fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, array: u32, bound: u32) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
+fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, bound: u32) -> Result<(), Stop> {
     if bound == 0 {
         return Err(failed(E_INVALIDARG));
     }
@@ -128,7 +128,7 @@ fn moved(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: Array, old: 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
 fn safe_array_redim(ctx: &mut Ctx<'_, '_, Oleaut32>, (array, bound): (u32, u32)) -> Result<Reply, End> {
-    let mut work = Work::new("SafeArrayRedim");
+    let mut work = Errand::new("SafeArrayRedim");
     let first = change(ctx, &mut work, array, bound);
     start(ctx, work, first)
 }

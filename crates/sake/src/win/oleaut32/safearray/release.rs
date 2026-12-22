@@ -11,7 +11,7 @@ use crate::win::Reply;
 use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::oleaut32::Oleaut32;
-use crate::win::oleaut32::work::{Op, Work, start};
+use crate::win::oleaut32::work::{Op, Errand, start};
 
 use super::elements::{Elements, Job};
 use super::layout::{BORROWED, CREATE_VECTOR, STATIC, size};
@@ -65,8 +65,8 @@ pub(in crate::win::oleaut32) fn locked(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u
 /// - 失敗: 変えうる ctx, work — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, bool) -> Result<(), Stop>)]
-pub(in crate::win::oleaut32) fn destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, array: u32, whole: bool) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, bool) -> Result<(), Stop>)]
+pub(in crate::win::oleaut32) fn destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, array: u32, whole: bool) -> Result<(), Stop> {
     let Some(array) = unlocked(ctx, array)? else { return Ok(()) };
     let bounds = bounds_at(ctx, array.bounds(), array.dims)?;
     let bytes = if array.data == 0 { 0 } else { size(array.element, &bounds).unwrap_or(u32::MAX) };
@@ -150,7 +150,7 @@ fn forget(ctx: &mut Ctx<'_, '_, Oleaut32>, array: u32) -> Result<u32, Stop> {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
 fn safe_array_destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<Reply, End> {
-    let mut work = Work::new("SafeArrayDestroy");
+    let mut work = Errand::new("SafeArrayDestroy");
     let first = destroy(ctx, &mut work, array, true);
     start(ctx, work, first)
 }
@@ -166,7 +166,7 @@ fn safe_array_destroy(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
 fn safe_array_destroy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, (array,): (u32,)) -> Result<Reply, End> {
-    let mut work = Work::new("SafeArrayDestroyData");
+    let mut work = Errand::new("SafeArrayDestroyData");
     let first = destroy(ctx, &mut work, array, false);
     start(ctx, work, first)
 }

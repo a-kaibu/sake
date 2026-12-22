@@ -1,13 +1,13 @@
 //! 手順の積み重ねの性質。Windows 実機との照合は guest/varhold.c・guest/saown.c の縦断試験。
 
-use super::{Op, Work};
+use super::{Op, Errand};
 
 /// 積んだ手順は前から順に、元の残りより先に進む。任意のオブジェクトの三つの手順。
 #[kani::proof]
 #[kani::unwind(4)]
 fn oleaut_work_order() {
     let (first, second, rest): (u32, u32, u32) = kani::any();
-    let mut work = Work::new("VariantCopy");
+    let mut work = Errand::new("VariantCopy");
     work.next(&[Op::Keep(rest)]);
     work.next(&[Op::Release(first), Op::Keep(second)]);
     assert_eq!(work.ops.pop(), Some(Op::Release(first)));

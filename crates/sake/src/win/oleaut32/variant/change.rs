@@ -20,7 +20,7 @@ use crate::win::oleaut32::Oleaut32;
 use crate::win::oleaut32::answer::{DISP_E_BADVARTYPE, DISP_E_OVERFLOW, DISP_E_TYPEMISMATCH, E_INVALIDARG, Stop, after, bytes_at, failed, word_at};
 use crate::win::oleaut32::bstr;
 use crate::win::oleaut32::safearray::{bytes, copy};
-use crate::win::oleaut32::work::{Op, Work, start};
+use crate::win::oleaut32::work::{Op, Errand, start};
 use crate::guest::Va;
 
 use super::kind::{ARRAY, BYREF, DECIMAL, Target, held, target};
@@ -189,8 +189,8 @@ const fn own(value: Stored, at: u32) -> Reference {
 /// - 変える: work
 ///
 /// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Work, u32, [u32; 4]))]
-fn deliver(work: &mut Work, to: u32, words: [u32; 4]) {
+#[flux_rs::spec(fn(&mut Errand, u32, [u32; 4]))]
+fn deliver(work: &mut Errand, to: u32, words: [u32; 4]) {
     work.next(&[Op::Clear { at: to, quiet: false }, Op::Store { to, words }]);
 }
 
@@ -214,8 +214,8 @@ fn words(kind: u16, bits: u64) -> [u32; 4] {
 /// - 失敗: 変えうる ctx, work — 最後のエラーを 0 にした後で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, u32, Asked) -> Result<(), Stop>)]
-fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, to: u32, from: u32, asked: Asked) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32, Asked) -> Result<(), Stop>)]
+fn change(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32, asked: Asked) -> Result<(), Stop> {
     let api = work.api();
     if asked.flags & !MEASURED != 0 {
         return Err(unsupported(api, Oleaut32Case::ChangeFlags).into());
@@ -442,8 +442,8 @@ fn this_year(ctx: &mut Ctx<'_, '_, Oleaut32>) -> u32 {
 /// - 変える: work
 ///
 /// 篩型で絞らない: 番地はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Work, u32, u16, u32))]
-pub(in crate::win::oleaut32) fn given(work: &mut Work, to: u32, kind: u16, object: u32) {
+#[flux_rs::spec(fn(&mut Errand, u32, u16, u32))]
+pub(in crate::win::oleaut32) fn given(work: &mut Errand, to: u32, kind: u16, object: u32) {
     deliver(work, to, words(kind, u64::from(object)));
 }
 
@@ -503,7 +503,7 @@ fn changed(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, (to, from): (u32,
         let [a, b, ..] = word.to_le_bytes();
         u16::from_le_bytes([a, b])
     };
-    let mut work = Work::new(api);
+    let mut work = Errand::new(api);
     let first = change(ctx, &mut work, to, from, Asked { kind: short(kind), flags: short(flags), locale });
     start(ctx, work, first)
 }

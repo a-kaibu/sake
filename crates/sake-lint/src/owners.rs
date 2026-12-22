@@ -153,7 +153,7 @@ const OWNERS: &[Owner] = &[
         scopes: &["crates/sake/src/win/oleaut32/"],
         homes: &["crates/sake/src/win/oleaut32/errinfo.rs", "crates/sake/src/win/oleaut32/object.rs", "crates/sake/src/win/oleaut32/work.rs"],
         names: &["Method::", "Reply::Call("],
-        why: "オブジェクトの関数を直に呼んでいる (oleaut32/work.rs の Op::Keep・Op::Release を積み、失敗したときの後始末を Work に任せる)",
+        why: "オブジェクトの関数を直に呼んでいる (oleaut32/work.rs の Op::Keep・Op::Release を積み、失敗したときの後始末を Errand に任せる)",
     },
 ];
 

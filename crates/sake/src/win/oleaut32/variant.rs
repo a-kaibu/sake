@@ -18,7 +18,7 @@ use crate::win::oleaut32::Oleaut32;
 use super::answer::{DISP_E_ARRAYISLOCKED, DISP_E_BADVARTYPE, E_INVALIDARG, S_OK, Stop, after, bytes_at, failed, put, settled, word_at};
 use super::bstr;
 use super::safearray::{copy, release};
-use super::work::{Op, Work, start};
+use super::work::{Op, Errand, start};
 
 pub(super) mod change;
 mod kind;
@@ -99,8 +99,8 @@ impl Stored {
 /// - 失敗: 変えうる ctx, work — 手順を積む途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, bool) -> Result<(), Stop>)]
-pub(super) fn clear(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, at: u32, quiet: bool) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, bool) -> Result<(), Stop>)]
+pub(super) fn clear(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, at: u32, quiet: bool) -> Result<(), Stop> {
     let value = Stored::read(ctx, at)?;
     if class_id(value.kind) {
         return Err(unsupported(work.api(), Oleaut32Case::VariantClassId).into());
@@ -138,8 +138,8 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, at: u32, q
 /// - 失敗: 変えうる ctx, work — 手順を積む途中で止まる
 ///
 /// 篩型で絞らない: 語はどの値でも (種類で分けるだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, [u32; 4]) -> Result<(), Stop>)]
-pub(super) fn release(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, [kind, _, low, _]: [u32; 4]) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, [u32; 4]) -> Result<(), Stop>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, [kind, _, low, _]: [u32; 4]) -> Result<(), Stop> {
     let [a, b, ..] = kind.to_le_bytes();
     match held(u16::from_le_bytes([a, b])) {
         Some(Held::Text) => work.next(&[Op::FreeText(low)]),
@@ -171,8 +171,8 @@ const fn refused(quiet: bool, code: u32) -> Result<(), Stop> {
 /// - 失敗: 変えうる ctx, work — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, u32) -> Result<(), Stop>)]
-pub(super) fn assign(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, to: u32, from: u32) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
+pub(super) fn assign(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32) -> Result<(), Stop> {
     if held(Stored::read(ctx, from)?.kind).is_none() {
         return Err(failed(DISP_E_BADVARTYPE));
     }
@@ -206,8 +206,8 @@ fn store(ctx: &mut Ctx<'_, '_, Oleaut32>, to: u32, kind: u16, bytes: &[u8]) -> R
 /// - 失敗: 変えうる ctx, work — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, u32) -> Result<(), Stop>)]
-pub(super) fn place(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, to: u32, from: u32) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
+pub(super) fn place(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32) -> Result<(), Stop> {
     let value = Stored::read(ctx, from)?;
     let [low, info] = value.data;
     let held = held(value.kind).ok_or(failed(DISP_E_BADVARTYPE))?;
@@ -247,8 +247,8 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, to: u32, f
 /// - 失敗: 変えうる ctx, work — 書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, Reference, bool) -> Result<(), Stop>)]
-pub(super) fn follow(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, to: u32, from: Reference, nested: bool) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, Reference, bool) -> Result<(), Stop>)]
+pub(super) fn follow(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: Reference, nested: bool) -> Result<(), Stop> {
     let kind = from.kind & !BYREF;
     match target(from.kind).ok_or(failed(E_INVALIDARG))? {
         Target::Bytes(count) => {
@@ -299,8 +299,8 @@ pub(super) fn follow(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, to: u32, 
 /// - 失敗: 変えうる ctx, work — 読むために借りるだけで何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, u32, u32) -> Result<(), Stop>)]
-fn assign_target(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, to: u32, from: u32) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Errand, u32, u32) -> Result<(), Stop>)]
+fn assign_target(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Errand, to: u32, from: u32) -> Result<(), Stop> {
     let value = Stored::read(ctx, from)?;
     if value.kind & BYREF == 0 {
         return assign(ctx, work, to, from);
@@ -334,7 +334,7 @@ fn variant_init(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (u32,)) -> Result<Rep
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32,)) -> Result<Reply, End>)]
 fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (u32,)) -> Result<Reply, End> {
-    let mut work = Work::new("VariantClear");
+    let mut work = Errand::new("VariantClear");
     let first = clear(ctx, &mut work, value, false);
     start(ctx, work, first)
 }
@@ -350,7 +350,7 @@ fn variant_clear(ctx: &mut Ctx<'_, '_, Oleaut32>, (value,): (u32,)) -> Result<Re
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
 fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (u32, u32)) -> Result<Reply, End> {
-    let mut work = Work::new("VariantCopy");
+    let mut work = Errand::new("VariantCopy");
     let first = assign(ctx, &mut work, to, from);
     start(ctx, work, first)
 }
@@ -366,7 +366,7 @@ fn variant_copy(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (u32, u32)) -> Resu
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32)) -> Result<Reply, End>)]
 fn variant_copy_ind(ctx: &mut Ctx<'_, '_, Oleaut32>, (to, from): (u32, u32)) -> Result<Reply, End> {
-    let mut work = Work::new("VariantCopyInd");
+    let mut work = Errand::new("VariantCopyInd");
     let first = assign_target(ctx, &mut work, to, from);
     start(ctx, work, first)
 }
