@@ -480,7 +480,8 @@ impl Parser {
 /// 篩型で絞らない: 位置はどの値でも
 #[flux_rs::spec(fn(&mut State, Place))]
 fn trailing(state: &mut State, hash: Place) {
-    let next = state.plain();
+    let queued = state.queue.pop_front();
+    let next = queued.unwrap_or_else(|| state.plain());
     if !next.ends() {
         let place = if state.calling.is_empty() { hash } else { next.place };
         state.report(place, "error X1501", &[b"unexpected tokens following preprocessor directive"]);
@@ -533,7 +534,9 @@ fn parse(state: &mut State) -> Result<Answer, Stop> {
     let token = match end {
         End::Done(value, token) => {
             if reader.fatal.is_some() {
-                if doubted {
+                if !token.ends() {
+                    state.unexpected(&token);
+                } else if doubted {
                     trailing(state, hash);
                 }
                 return Err(Stop::Failed);
