@@ -35,19 +35,39 @@ create_file_replaces_attributes	1	前にあったかと全ての開き方
 critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
+d3dx_blob_answers	1	任意の番地と長さ
+d3dx_reads_of_a_source	1	全ての印と選び方
+d3dx_register_words	1	全ての登録と印
+d3dx_written_registers	4	任意の登録と印への三つの書き込み
+ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
+ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
+ddraw_empty_rects_hold_no_pixel	1	Rect::is_empty: 全ての 32 ビットの矩形と点
 ddraw_fast_key	1	BltFast の WAIT・転送元・宛先の指定 8 通りと任意の転送元のキー (未設定を含む)。キーの選択とエラーだけ。矩形・クリッパ・転送を除く
+ddraw_lending_adds_one_reference	1	lent: 全ての 32 ビットの参照の数。オブジェクトの表とゲストへの書き込みを除く
 ddraw_primary_description	48	全てのコードページと説明の全ての位置
 decode_prefixes_never_panic	17	長さ 0 から 15 の全てのバイト列の接頭辞の読み取り (続きは tests/decode.rs)
 default_locale_names	7	利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)
 default_locale_of_code_page	1	locale_of の両方のコードページの設定。
+dinput_cooperative_level	1	任意の 32 ビットのハンドルと旗
+dinput_device_guids	17	GUID の全ての 16 バイト
+dinput_device_steps	5	装置の任意の四つの操作と任意の前面・版・数・大きさ
+dinput_enumeration	1	任意の 32 ビットの種類と旗
+dinput_keyboard_format	1	頭の六つの語・番号・オブジェクトの三つの語の全ての値
+dinput_version	1	任意の 32 ビットの版
+dinput_wanted_faces	17	GUID の全ての 16 バイトと二つの種類
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 の番地と 4 バイト
 division_brackets_the_quotient	1	床と天井への除算 (win/division.rs)。0 でない全ての i8 の除数と全ての i8 の値 (最小値 ÷ -1 を除く)。i32・i64・i128 は同じマクロの本体 (試験 floor_and_ceil_bracket_the_quotient が確かめる)
 drive_names	5	3 バイトまでの全ての名前
 drive_root_forms	5	drive_root の長さ 0..4 の全バイト列。空・根・他のドライブ・C: の下・未測定の分け方。
+drive_strings_answers	1	任意の 32 ビットの大きさ
+dsound_algorithm_verdicts	1	verdict: 二つの版、DSBCAPS_CTRL3D の有無、算法の四種類の全ての組
 dsound_buffer8	1	版 2 通り・一次か否か 2 通り
 dsound_desc_shape	1	DSBUFFERDESC の大きさ: u32 全域
 dsound_device_query	1	版 2 通り・照会 4 通り
+dsound_lock_flags	1	Lock の旗: u32 全域・再生中か否か
+dsound_lock_outs	5	Lock の出力先の NULL の 16 通りの組
+dsound_lock_split	1	Lock のバッファの長さ・位置・要求の長さ: u32 全域
 dsound_notification_distance	1	任意の u32 正の長さとバッファ内の開始位置・通知位置・移動先について次の通知までの正の距離と明示的な移動時の通過を検査。開始時の通知、停止の通知、時刻、イベント操作は除く
 dsound_playback_cursor	1	再生中のバイト位置。非ループは任意の u32 長と u64 累計、ループは長さ 1..32 と 0..31 周の全バイト、長さ 0。時刻・周波数・書き込み位置・ホスト出力は除く
 dsound_primary_flags	1	一次バッファの旗の全ての 32 ビットの値
@@ -139,16 +159,20 @@ locale_kind_flags	1	EnumSystemLocalesEx の地域の種類の旗は 0x11 と 0x2
 locale_listing_flags	6	listing: 全ての u32 の旗
 lstrcat_backward_writes	5	backward_write の任意の書き先の終わり、長さ 0..3 の列、任意の順番。番地とバイトと範囲の外。
 lstrcpy_unit_ends	3	全ての 2 バイト
+mci_error_codes_stay_in_the_table	1	mci_code: 全ての 32 ビットの番号。文の表とゲストへの書き込みを除く
+menu_handles_never_repeat	1	minted: 全ての 32 ビットの控え。メニューの表への出し入れを除く
 menu_item_state_bits	4	item_state: 全ての印・種類・番号と 0x1FF までの項目の数
 message_cut_rules	6	4 バイトの全ての列と 0..=4 の切る所
 message_language_rules	1	全ての u32 の言語の指定と二つのコードページ
 message_placement_rules	1	全ての u32 の長さと大きさ
 message_request_rules	1	全ての u32 の旗
+modified_menu_targets	1	replaced: 全ての種類・番号・ハンドルの組
 module_lookup_decisions	1	全ての真偽と三つのパスの種類
 module_path_written	5	GetModuleFileNameA・W が書くパスの切り詰めと終わりの 0 と文字の幅
 move_errors	1	移すときの全ての記憶域の失敗
 move_flags_replace	1	MoveFileExA の旗の全ての 32 ビットの値。名前と記憶域を除く
 multiplications_never_panic_and_stay_in_width	3	全ての幅、全ての 32 ビットの値
+null_names_become_separators	1	named: 全ての u32 の旗と名前の番地
 object_name_namespaces	16	dropped_prefix の長さ 0..9 の全ての UTF-16 の単位の列。Local\\ を外し Global\\ を残す鍵と他のバックスラッシュの拒否。
 ole32_activation	1	初期化の有無・出力先の NULL・全ての文脈・集約
 ole32_malloc_answers	1	全ての番地とブロックかどうか
@@ -156,6 +180,7 @@ ole32_malloc_gate	1	全ての番地と IMalloc の有無、全ての文脈
 ole32_task_free	1	全ての番地と解放できたか
 ole_clsid_braced	12	任意の 38 単位の波括弧の文字列での、書く長さ・全体の正しさ・最後のバイト。38 でない長さと ProgID を除く
 ole_clsid_hex_digit	1	任意の 16 ビットの単位
+ole_reference_added	1	参照の数の全ての u32
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
 ole_release_rule	1	coinit::ole_release: OLE と COM の回数の全ての u32 の組
 oleaut_bstr_block	1	8 の倍数の全ての u32 の番地
@@ -212,6 +237,7 @@ rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加�
 section_init_and_delete	33	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
 section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
 section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つ前の SpinCount と記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended_spin・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
+seek_moves_within_signed_positions	1	moved: 全ての 64 ビットの位置と符号つきの 64 ビットの距離
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 shell_execute_answer	2	全てのハンドル
 shell_execute_command	8	2 バイトの名前と引数の全て
@@ -230,6 +256,7 @@ system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
 temp_name_shape	8	u16 の全ての番号と区切りの有無
 thread_calls_decision	1	thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。
+thread_priorities_round_trip	1	Priority: 七つの優先度と全ての 32 ビットの語
 tick_clock_euclidean_order	1	任意の正の u64 の除数と余り。商が逆順なら入力も逆順になることを、共通の積を引いた余りの式で検査
 tick_clock_grid_boundaries	1	製品の時計関数で初回・2 回目の割り込みと u64 の飽和区間の端。全域の単調性と範囲は他の補題の合成
 tick_clock_phase_is_monotonic	1	任意の順序のある二つの u64 ナノ秒。飽和する位相の単調性と位相差の範囲
@@ -250,6 +277,7 @@ unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
 user32_shown	2	user32 visible create shown
 user32_shutdown_reason	2	終了を止める理由の有無と操作の全組
 user_accept_files_style	1	u32 の全ての様式と指定
+user_activation_changes	4	前面と活性の変え方の任意の三つの並びと任意のハンドル
 user_active_word	1	全ての u32 のハンドルと呼んだスレッドのものか
 user_animation_shape	1	SPI_GETANIMATION の uiParam と cbSize の答えの形
 user_ansi_class_ex_words	1	全ての 12 語
@@ -317,6 +345,8 @@ user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、�
 user_redraw_hidden	1	全ての旗と真偽の組
 user_replies_nest	5	三回までの積む・降ろすの並び、u8 の送り手
 user_saver	1	SystemParametersInfoA の全ての操作・uiParam・fWinIni と出力先が NULL か。書く語と最後のエラーの書き込みを除く
+user_scan_events	257	任意の二つのキーの出来事・任意の境・任意の番号
+user_scan_numbers	1	走査コードの全ての値
 user_screen_window	1	u32 の全てのハンドル
 user_scroll_info_words	1	任意の置いた側・求めた側と大きさ。ゲストのメモリの読み書きを除く
 user_scroll_set_empty	1	任意の範囲の入れ物 (無いものも) と側と大きさ。ゲストのメモリの読み書きを除く
@@ -347,7 +377,9 @@ view_reprotects_follow_the_measured_table	8	見え方のページの VirtualProt
 view_spans_follow_the_measured_table	2	写像の大きさ・位置・大きさの全ての 32 ビットの値
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 wait_alertable_without_apcs	1	全ての BOOL
+wait_counts_one_to_sixty_four	1	countable: 全ての 32 ビットの数
 wait_refused_handles	1	任意の権利の自分のプロセス・トークン、コンソール、任意のスレッド
+wait_values_keep_the_place	1	at: 1 から 64 の数の全ての位置と、捨てられたかどうか
 waitable_cancel_reply	1	動いていたかの両方
 waitable_due_nanos	1	全ての壁時計と期限
 waitable_expiry_on_the_grid	1	1 ミリ秒と 15.625 ミリ秒の間隔と 2^32 ナノ秒未満の期限

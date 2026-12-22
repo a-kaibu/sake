@@ -146,12 +146,10 @@ pub enum Check {
     ZeroUnsupported(User32Case),
     /// WM_GETMINMAXINFO の答えの追う大きさの範囲に、移す先の長方形を収める。
     Track(Hwnd),
-    /// WM_NCCALCSIZE の答え: 移す先の長方形をウィンドウの長方形に、答えの長方形をクライアントにする。
+    /// WM_NCCALCSIZE の答え: 移す先の長方形をウィンドウの長方形に、答えの長方形をクライアントにする。初めて見せるときの
+    /// WM_SIZE と WM_MOVE ([`super::Window::size_pending`]) は、動かしても枠を変えても送っていないまま (Windows 実機
+    /// guest/showmoved.golden・guest/setmenu.golden)。
     CalcSize(Hwnd),
-    /// 枠を変える (SWP_FRAMECHANGED) WM_NCCALCSIZE の答え: [`Check::CalcSize`] と同じだが、まだ送っていない WM_SIZE と
-    /// WM_MOVE ([`super::Window::size_pending`]) は送っていないままにする (Windows 実機 guest/setmenu.golden: WM_CREATE の
-    /// 中の SetMenu の後、CreateWindowExA は WM_SIZE と WM_MOVE を送らない)。
-    Framed(Hwnd),
     /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
     Equals(u32),
     /// 別のスレッドから送られたメッセージ: 手続きの戻り値を送り手へ答える ([`super::sent`])。
@@ -374,15 +372,12 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             let tracked = first.and_then(|info| super::frame::track(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
             ctx.dll_mut().placing.insert(hwnd, tracked);
         }
-        Check::CalcSize(hwnd) | Check::Framed(hwnd) => {
+        Check::CalcSize(hwnd) => {
             let rect = ctx.dll_mut().placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
             let client: [u8; 16] = first.and_then(|bytes| bytes.get(..16)).and_then(|bytes| bytes.try_into().ok()).ok_or(state("NCCALCSIZE_PARAMS"))?;
             let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
             window.window = rect;
             window.client = super::Rect::from_bytes(client);
-            if matches!(sent.check, Check::CalcSize(_)) {
-                window.size_pending = false;
-            }
         }
         Check::ZeroUnsupported(case) => {
             if result == 0 {
@@ -444,6 +439,11 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
         };
         let expanded = match step {
             Step::Send(send) => {
+                if send.message == input::WM_ACTIVATE && send.wparam == Param::Value(input::WA_INACTIVE)
+                    && let Some(window) = ctx.dll_mut().windows.get_mut(&send.hwnd)
+                {
+                    window.deactivations = window.deactivations.wrapping_add(1);
+                }
                 let sender = match send.check {
                     Check::Reply(sender) => Some(Sender::Waiting(sender)),
                     Check::Notify => Some(Sender::Notify),
@@ -452,7 +452,6 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     | Check::ZeroUnsupported(_)
                     | Check::Track(_)
                     | Check::CalcSize(_)
-                    | Check::Framed(_)
                     | Check::Equals(_)
                     | Check::SamePlace { .. } => None,
                 };
@@ -476,7 +475,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             }
             Step::Focus(hwnd) => focus(ctx, thread, hwnd)?,
             Step::FocusIfNone(hwnd) => {
-                let active = ctx.dll().desktop.active == Some(hwnd);
+                let active = ctx.dll().desktop.activation.active() == Some(hwnd);
                 let none = ctx.dll().queues.get(&thread).is_none_or(|queue| queue.focus.is_none());
                 if active && none { focus(ctx, thread, hwnd)? } else { Vec::new() }
             }

@@ -21,6 +21,8 @@ ClientToScreen@8
 CopyAcceleratorTableA@12
 CopyRect@8
 CreateCursor@28
+CreateMenu@0
+CreatePopupMenu@0
 CreateWindowExA@48
 DefWindowProcA@16
 DeleteMenu@12
@@ -91,6 +93,7 @@ GetWindowThreadProcessId@8
 InSendMessage@0
 InSendMessageEx@4
 InflateRect@12
+InsertMenuA@20
 InsertMenuItemA@16
 IntersectRect@12
 InvalidateRect@12
@@ -113,6 +116,7 @@ LoadStringW@16
 MapDialogRect@8
 MapVirtualKeyExA@12
 MapWindowPoints@16
+ModifyMenuA@20
 MonitorFromPoint@12
 MonitorFromRect@8
 MonitorFromWindow@8
