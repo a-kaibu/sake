@@ -9,7 +9,7 @@
  * - again: 余分のバイトを書いたクラスを消して、同じ名前で登録し直した後の余分のバイト。
  * - moved: モジュールを替えたクラスの、前のモジュールと新しいモジュールでの GetClassInfoA。
  * - limit: 余分のバイト数ごとの登録の答え。infow: GetClassInfoExW の余分のバイト数。
- * - scan: 名前の無い番号の読み書き (小さいアイコンと手続きと、Windows の内部の値の -2・-6・-27 を除く -40 から -1)。
+ * - scan: 名前の無い番号の読み書き (小さいアイコンと手続きと、Windows の内部の値の -2・-6・-27・-29 を除く -40 から -1)。
  * - icons: 大きいアイコンだけを渡したクラスの、アイコンの書き込みの重なり。
  * - missing・desktop: 無いウィンドウと GetDesktopWindow のウィンドウの読み書き (デスクトップは今の値だけを書く)。
  */
@@ -253,7 +253,7 @@ static void scan(HWND hwnd) {
     int index;
     for (index = -40; index < 0; index++) {
         DWORD got;
-        if (index == -34 || index == -27 || index == -24 || index == -6 || index == -2) {
+        if (index == -34 || index == -29 || index == -27 || index == -24 || index == -6 || index == -2) {
             continue;
         }
         begin("scan", index);
