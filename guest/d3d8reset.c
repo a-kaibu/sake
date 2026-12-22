@@ -49,11 +49,14 @@ static const DWORD declaration[] = {0x20000000u, 0x40020000u, 0xFFFFFFFFu};
 static const DWORD vertex_code[] = {0xFFFE0100u, 0x00000001u, 0xC00F0000u, 0x90E40000u, 0x0000FFFFu};
 static const DWORD pixel_code[] = {0xFFFF0100u, 0x00000001u, 0x800F0000u, 0x90E40000u, 0x0000FFFFu};
 
+static void *texture(DWORD side, DWORD levels, DWORD usage, DWORD pool);
+
 /* シェーダー・定数・灯り・パレット・据えた物は、Reset の後にどうなるか。 */
 static void kept(void) {
     DWORD vertex = 0, pixel = 0, size = 64, word = 0xCCCCCCCCu, hr;
     DWORD words[PRESENT8_WORDS];
     DWORD values[26];
+    void *bound = texture(4, 1, 0, MANAGED);
     line("vertex", SLOT(CALL4, dev, DEVICE8_CREATE_VERTEX_SHADER)(dev, (DWORD)declaration, (DWORD)vertex_code, (DWORD)&vertex, 0));
     line("vertex.handle", vertex);
     line("pixel", SLOT(CALL2, dev, DEVICE8_CREATE_PIXEL_SHADER)(dev, (DWORD)pixel_code, (DWORD)&pixel));
@@ -70,6 +73,12 @@ static void kept(void) {
     values[0] = 0x1Fu;
     values[1] = 0x2Fu;
     SLOT(CALL1, dev, DEVICE8_SET_CLIP_STATUS)(dev, (DWORD)values);
+    d3d_fill(values, 26, ONE);
+    SLOT(CALL2, dev, DEVICE8_SET_TRANSFORM)(dev, 2, (DWORD)values);
+    SLOT(CALL2, dev, DEVICE8_SET_TRANSFORM)(dev, 256, (DWORD)values);
+    SLOT(CALL1, dev, DEVICE8_SET_MATERIAL)(dev, (DWORD)values);
+    SLOT(CALL3, dev, DEVICE8_SET_TEXTURE_STAGE_STATE)(dev, 1, 1, 5);
+    SLOT(CALL2, dev, DEVICE8_SET_TEXTURE)(dev, 2, (DWORD)bound);
     present_words(words);
     line("kept.reset", SLOT(CALL1, dev, DEVICE8_RESET)(dev, (DWORD)words));
     hr = SLOT(CALL1, dev, DEVICE8_GET_VERTEX_SHADER)(dev, (DWORD)&word);
@@ -81,6 +90,15 @@ static void kept(void) {
     d3d_words("kept.vertex.constant", hr, values, 4);
     hr = SLOT(CALL3, dev, DEVICE8_GET_PIXEL_SHADER_CONSTANT)(dev, 2, (DWORD)values, 1);
     d3d_words("kept.pixel.constant", hr, values, 4);
+    hr = SLOT(CALL2, dev, DEVICE8_GET_TRANSFORM)(dev, 2, (DWORD)values);
+    d3d_words("kept.view", hr, values, 16);
+    hr = SLOT(CALL2, dev, DEVICE8_GET_TRANSFORM)(dev, 256, (DWORD)values);
+    d3d_words("kept.world", hr, values, 16);
+    hr = SLOT(CALL1, dev, DEVICE8_GET_MATERIAL)(dev, (DWORD)values);
+    d3d_words("kept.material", hr, values, 17);
+    hr = SLOT(CALL3, dev, DEVICE8_GET_TEXTURE_STAGE_STATE)(dev, 1, 1, (DWORD)&word);
+    d3d_words("kept.stage", hr, &word, 1);
+    d3d_release("kept.texture.release", bound);
     word = 0xCCCCCCCCu;
     hr = SLOT(CALL2, dev, DEVICE8_GET_LIGHT_ENABLE)(dev, 1, (DWORD)&word);
     d3d_words("kept.light", hr, &word, 1);
@@ -336,8 +354,9 @@ void entry(void) {
     update_shapes(8, 4, 8, 2);
     update_shapes(8, 2, 8, 4);
     update_shapes(8, 4, 4, 3);
-    update_shapes(4, 1, 8, 1);
-    update_shapes(4, 3, 8, 4);
+    update_shapes(8, 4, 8, 1);
+    update_shapes(8, 1, 8, 4);
+    update_shapes(16, 2, 8, 1);
     update_cube();
     update_volume();
     reset_with(0, 64, 0, 64);
