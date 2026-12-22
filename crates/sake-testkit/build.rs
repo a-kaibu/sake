@@ -177,7 +177,7 @@ const RUNTIMES: [&str; 1] = ["msvcrt"];
 const DLLS: [&str; 29] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "dsound", "dinput8", "d3dx9_35", "ws2_32", "imm32", "shlwapi", "dxgi", "d3d11", "hid", "winhttp", "msvfw32", "psapi", "gdiplus", "d3d9", "msacm32", "dinput"];
 
 fn build() -> Result<(), String> {
-    let (out, guest) = sake_guestbuild::dirs()?;
+    let (out, guest) = sake_guestbuild::dirs(&[""])?;
     let mut libs = Vec::new();
     for dll in DLLS {
         let lib = out.join(format!("{dll}.lib"));

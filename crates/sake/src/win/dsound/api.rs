@@ -7,7 +7,7 @@ use kome::{Instant, Resource};
 
 use super::stage::{Stage, ready_device};
 use super::{Buffer, Device, Kind, Object, Version};
-use super::version::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, device_answers, duplicable, primary_flags, verdict};
+use super::version::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, device_answers, primary_flags, verdict};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use super::Dsound;
@@ -680,9 +680,7 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
     };
     let capacity = if primary { PRIMARY_BYTES } else { bytes };
     let buffer = new_buffer(version, flags, capacity, (rate, channels, bits, align), primary.then_some(device), memory);
-    let table = if buffer8(version, primary) { &super::vtables::IDIRECTSOUNDBUFFER8 } else { &super::vtables::IDIRECTSOUNDBUFFER };
-    let addr = dnew_object(ctx, table, Kind::Buffer(buffer))?;
-    dwrite(ctx, API, out, &addr.to_le_bytes())?;
+    new_sound(ctx, API, out, buffer)?;
     Ok(Reply::Return(DS_OK))
 }
 
@@ -697,11 +695,27 @@ const PRIMARY_BYTES: u32 = 0x8000;
 /// DSBCAPS_CTRL3D。
 const DSBCAPS_CTRL3D: u32 = 0x10;
 
+/// 新しいバッファのオブジェクトを作り、番地を `out` に書く。
+///
+/// # 契約
+/// - 拒む: 書けない出力先か、メモリが足りなければ `End`
+/// - 後: 版 8 の装置の二次バッファは IDirectSoundBuffer8、他は IDirectSoundBuffer の表 @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — オブジェクトを作った後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書けなければ止まる)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, &str, u32, Buffer) -> Result<(), End>)]
+fn new_sound(ctx: &mut Ctx<'_, '_, Dsound>, api: &'static str, out: u32, buffer: Buffer) -> Result<(), End> {
+    let table = if buffer8(buffer.version, buffer.primary.is_some()) { &super::vtables::IDIRECTSOUNDBUFFER8 } else { &super::vtables::IDIRECTSOUNDBUFFER };
+    let addr = dnew_object(ctx, table, Kind::Buffer(buffer))?;
+    dwrite(ctx, api, out, &addr.to_le_bytes())
+}
+
 /// DuplicateSoundBuffer — 実機: 二次バッファを別のオブジェクトとして複写する。
 ///
 /// # 契約
 /// - 拒む: 装置・バッファでない、読めない/書けない出力先なら `End`
-/// - 後: NULL のバッファは出力に触れずに E_INVALIDARG @test(sake::guests comdsound::the_default_host_matches_windows)。バッファは別ポインタに複写して DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: NULL のバッファは出力に触れずに E_INVALIDARG @test(sake::guests comdsound::the_default_host_matches_windows)。バッファは音量・パン・周波数を写し、中身を共有し、位置が 0 の同じ版の別のバッファに複写して DS_OK。最後のエラーは ERROR_SXS_KEY_NOT_FOUND @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — オブジェクトを作るか書く途中で止まる
 ///
@@ -720,18 +734,15 @@ pub(super) fn duplicate_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, buf, 
     }
     let target = resolve_buffer(ctx, API, buf)?;
     let Kind::Buffer(buffer) = dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::DuplicateNonBuffer)) };
-    if !duplicable(buffer.version) {
-        return Err(unsupported(API, DsoundCase::DuplicateVersion8));
-    }
     // PCM のみ共有し、複製に元の通知先・再生位置・出力を継承させない。
     let format = (buffer.rate, buffer.channels, buffer.bits, buffer.align);
     let copied = Buffer {
         volume: buffer.volume,
         pan: buffer.pan,
         freq: buffer.freq,
-        ..new_buffer(Version::Seven, buffer.flags, buffer.bytes, format, buffer.primary, buffer.memory)
+        ..new_buffer(buffer.version, buffer.flags, buffer.bytes, format, buffer.primary, buffer.memory)
     };
-    let addr = dnew_object(ctx, &super::vtables::IDIRECTSOUNDBUFFER, Kind::Buffer(copied))?;
-    dwrite(ctx, API, out, &addr.to_le_bytes())?;
+    new_sound(ctx, API, out, copied)?;
+    ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
     Ok(Reply::Return(DS_OK))
 }

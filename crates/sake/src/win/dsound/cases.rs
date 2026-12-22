@@ -6,7 +6,6 @@ cases! {
         BufferDescSize = "0x14 でも 0x24 でもない DSBUFFERDESC の大きさ",
         CapsTooSmall = "DSCAPS より小さい大きさ",
         DuplicateNonBuffer = "バッファでないオブジェクトの複写",
-        DuplicateVersion8 = "IDirectSound8 の装置のバッファの複製",
         LockPrimaryBuffer = "協調レベル 4 (DSSCL_WRITEPRIMARY) の装置の一次バッファの Lock",
         NonPcmFormat = "PCM でない形式",
         NonzeroPlayReserved = "Play の reserved が 0 でない",

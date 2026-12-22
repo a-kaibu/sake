@@ -131,16 +131,20 @@ fn fontlist_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 4], Box<dyn Err
     Ok([fontenum, fontenum_932, fontfam, widefont])
 }
 
-/// Direct3D 9 のアダプターと装置の答えの表を guest/d3d9caps.golden と guest/d3d9init.golden から書き、二つの golden のパスを返す。
-fn d3d9_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Error>> {
+/// Direct3D 9 のアダプターと装置の答えの表を guest/d3d9caps.golden と guest/d3d9init.golden から、装置の最初の状態の表を
+/// guest/d3d9state.golden から書き、三つの golden のパスを返す。
+fn d3d9_tables(guest: &Path, out: &Path) -> Result<[PathBuf; 3], Box<dyn Error>> {
     let caps = guest.join("d3d9caps.golden");
     let init = guest.join("d3d9init.golden");
-    for golden in [&caps, &init] {
+    let state = guest.join("d3d9state.golden");
+    for golden in [&caps, &init, &state] {
         println!("cargo:rerun-if-changed={}", golden.display());
     }
     let table = d3d9::generate(&fs::read_to_string(&caps)?, &fs::read_to_string(&init)?).map_err(|error| format!("{}: {error}", caps.display()))?;
     fs::write(out.join("d3d9_table.rs"), literal::readable(&table))?;
-    Ok([caps, init])
+    let states = d3d9::states(&fs::read_to_string(&state)?).map_err(|error| format!("{}: {error}", state.display()))?;
+    fs::write(out.join("d3d9_state.rs"), literal::readable(&states))?;
+    Ok([caps, init, state])
 }
 
 /// 文字の種類の表とフォントごとの測った値を guest/dxfont.golden (1252) と guest/dxfont.ja-golden (932) から書き、二つの golden のパスを返す。

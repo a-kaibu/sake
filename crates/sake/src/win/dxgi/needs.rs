@@ -127,7 +127,7 @@ pub(super) fn window_face(ctx: &Ctx<'_, '_, Dxgi>, hwnd: Hwnd) -> Option<WindowF
 #[flux_rs::spec(fn(&mut Ctx<Dxgi>, Hwnd, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, Dxgi>, hwnd: Hwnd, pixels: Vec<u8>) -> Result<(), End> {
     let (win, env) = ctx.whole();
-    paint::draw_on(&mut win.user32, env, hwnd, |surface| {
+    paint::draw_over(&mut win.user32, env, hwnd, |surface| {
         *surface = pixels;
         Ok(())
     })
