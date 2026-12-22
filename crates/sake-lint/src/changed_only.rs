@@ -12,6 +12,7 @@
 //! - 残す前に試験の実行ファイルを消す (`build_cache.py trim`)。置き場は 10 GB で、main の run 一回分が 7 GB あったときは、リンターの分が
 //!   消されて PR が一から作り直した (2026-12-22、78 秒)。依存が変わる前の古い写しも同じ段で消す (main の run を重ねるうちに sake の写しが
 //!   四つになり、2.1 GB を戻すだけで 35 秒かかっていた)。
+//! - Chrome で動かす製品 (wasm) も途中結果を crate ごとに引き継ぐ。配る設定を変えないので、増分ビルドの設定は渡さない (`fresh shipped`)。
 //! - 選んだ試験のある crate だけを、crate の中の LTO なしで作り、crate sake の型の検査は 4 本のスレッドで進める。sake の単体試験は
 //!   ライブラリの中に作り、sake を一度だけコンパイルする (crates/sake-unit)。
 //! - 選んだものだけを作る main の run の途中結果も残すので、build_cache.py はファイルごとに中身を初めて見た時刻を持ち運ぶ
@@ -32,7 +33,7 @@
 //!   Rust のツールチェーンも入れない (2026-12-22、ツールチェーンと途中結果の用意に 40 秒、全てのゲストを sake-testkit に埋め込むのに 30〜50 秒かけて
 //!   いた)。sake の実ホストは別のジョブ (sake-windows) にする (実機の比較が sake のリリースのビルドを 1〜2 分半待っていた)。
 //! - Windows の sake の実ホストは、main の run が動かさないときも作って途中結果に残す (手元の Linux で、一から 94 秒が変えた所だけの 8 秒になる)。
-//! - 選び方の自己試験 (test_affected.py・test_build_cache.py) を CI が走らせる。
+//! - 選び方の自己試験 (test_affected.py・test_build_cache.py・test_cache_store.py) を CI が走らせる。
 //! - Windows でだけ作られる製品のコードは sake-host-native にだけ置く: sake の実ホストを Windows で動かすのは、この crate
 //!   (affected.py の `HOST`) を変えたときと毎朝だけ。
 
@@ -49,6 +50,8 @@ const CHOSEN: [&str; 9] = ["windows", "sake-windows", "trials", "oracle", "bench
 const WASM_ON_PUSH: &str = "needs.scope.outputs.checked == 'true'";
 /// Chrome で動かす製品を配る設定で作る段。
 const WASM: &str = "        run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked\n";
+/// 配る設定のまま作るジョブの、途中結果の時刻を直す段。
+const SHIPPED: &str = " -B scripts/ci/build_cache.py fresh shipped\n";
 /// ジョブの中で変えた所だけを選ぶ検査: (ジョブ, 走らせる段, 選ぶ台本, 選ぶ呼び出し)。
 const SELECTING: [(&str, &str, &str, &str); 6] = [
     ("lint", "run: scripts/ci/test.sh lint", "scripts/ci/test.sh", "affected.py lint \"$CHECK_BASE\""),
@@ -61,7 +64,7 @@ const SELECTING: [(&str, &str, &str, &str); 6] = [
 /// PR は合流のコミットとその親だけを取り出す (全ての枝の履歴を取ると 7〜9 秒)。main の push は、最後に成功した run のコミットまで辿る。
 const DEPTH: &str = "fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}\n";
 /// 途中結果を引き継ぐジョブ。
-const KEPT: [&str; 5] = ["lint", "clippy", "test", "windows", "sake-windows"];
+const KEPT: [&str; 6] = ["lint", "clippy", "test", "windows", "sake-windows", "wasm"];
 /// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
 const RARE: [&str; 2] = [
     "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|trial-stages\\.tsv|kikizake\\.rev)$|docs/trial-scenes/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
@@ -89,7 +92,7 @@ const ONCE: [(&str, &str); 5] = [
 /// 引き継ぐ途中結果のビルドは、crate の中の LTO をしない。
 const NO_LTO: &str = "\"CARGO_PROFILE_TEST_LTO\": \"off\"";
 /// crate sake の型の検査を並べて進める台本を、途中結果を引き継ぐビルドに渡す。
-const PARALLEL: &str = "SETTINGS | ({\"RUSTC_WRAPPER\": str(root / PARALLEL)} if posix else {})";
+const PARALLEL: &str = "({} if shipped else SETTINGS) | ({\"RUSTC_WRAPPER\": str(root / PARALLEL)} if posix else {})";
 const PARALLEL_SH: &str = "scripts/ci/rustc-parallel.sh";
 const THREADS: &str = "    *\" --crate-name sake \"*) RUSTC_BOOTSTRAP=sake exec \"$@\" -Zthreads=4 ;;\n";
 const BUILD_CACHE: &str = "scripts/ci/build_cache.py";
@@ -131,7 +134,7 @@ const TOOL_READY: [&str; 3] = ["key=\"$(git rev-parse HEAD:crates/sake-guestbuil
 const HEAVY: [&str; 3] = ["rustup toolchain install", "cargo ", "sake-testkit"];
 const WINDOWS_SH: &str = "scripts/ci/windows.sh";
 /// 選び方の自己試験の段。
-const SELF_TESTS: &str = "        run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py\n";
+const SELF_TESTS: &str = "        run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py && python3 -B scripts/ci/test_cache_store.py\n";
 /// 毎朝 5:43 JST (日曜は週次)。
 const MORNING: &str = "    - cron: \"43 20 * * 0-5\"\n";
 /// 変異試験は表と全件の検査の後 (どれが落ちても走る)。
@@ -212,7 +215,9 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
         let restore = "        if: env.CHECK_BASE != ''\n        uses: actions/cache/restore@";
         let key = format!("          restore-keys: target-{name}-\n");
         let save = format!("          key: target-{name}-${{{{ github.run_id }}}}\n");
-        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, " -B scripts/ci/build_cache.py fresh\n", TRIMMED, SAVED, &save];
+        // 配る設定で作るジョブには、機械語の分け方を変える増分ビルドの設定を渡さない。
+        let fresh = if name == "wasm" { SHIPPED } else { " -B scripts/ci/build_cache.py fresh\n" };
+        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, fresh, TRIMMED, SAVED, &save];
         if !in_order(job(ci, name), &steps) {
             report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・試験の実行ファイルを消す (trim)・main の run だけが残す の順でない"));
         }
@@ -349,11 +354,12 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit("scripts/ci/kani.py", |text| text.replace("affected.select_proofs(", "all_proofs(")),
         |repo| in_job(repo, "lint", " -B scripts/ci/build_cache.py fresh", " --version"),
         |repo| in_job(repo, "test", TRIMMED, " --version\n"),
+        |repo| in_job(repo, "wasm", SHIPPED, " -B scripts/ci/build_cache.py fresh\n"),
         |repo| in_job(repo, "windows", "        if: env.CHECK_BASE != ''\n", ""),
         |repo| in_job(repo, "test", SAVED, "if: \"!cancelled()\"\n        uses: actions/cache/save@"),
         |repo| in_job(repo, "lint", SAVED, "if: \"!cancelled() && env.CHECK_BASE == ''\"\n        uses: actions/cache/save@"),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace("else before[path][0] for", "else 0 for")),
-        |repo| repo.edit(BUILD_CACHE, |text| text.replace(PARALLEL, "SETTINGS")),
+        |repo| repo.edit(BUILD_CACHE, |text| text.replace(PARALLEL, "{} if shipped else SETTINGS")),
         |repo| repo.edit(PARALLEL_SH, |text| text.replace(" -Zthreads=4", "")),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace(NO_LTO, "\"CARGO_PROFILE_TEST_LTO\": \"thin\"")),
         |repo| repo.edit(AFFECTED, |text| text.replace("{*shared, f\"--package={krate}\", ", "{*shared, \"--workspace\", ")),
