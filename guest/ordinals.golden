@@ -1,0 +1,841 @@
+ordinals: start
+comctl32.dll first=0x00000002 functions=0x000001a5
+ 0x00000002 MenuHelp
+ 0x00000003 ShowHideMenuCtl
+ 0x00000004 GetEffectiveClientRect
+ 0x00000005 DrawStatusTextA
+ 0x00000006 CreateStatusWindowA
+ 0x00000007 CreateToolbar
+ 0x00000008 CreateMappedBitmap
+ 0x00000009 DPA_LoadStream
+ 0x0000000a DPA_SaveStream
+ 0x0000000b DPA_Merge
+ 0x0000000c CreatePropertySheetPage
+ 0x0000000d MakeDragList
+ 0x0000000e LBItemFromPt
+ 0x0000000f DrawInsert
+ 0x00000010 CreateUpDownControl
+ 0x00000011 InitCommonControls
+ 0x00000012 CreatePropertySheetPageA
+ 0x00000013 CreatePropertySheetPageW
+ 0x00000014 CreateStatusWindow
+ 0x00000015 CreateStatusWindowW
+ 0x00000016 CreateToolbarEx
+ 0x00000017 DestroyPropertySheetPage
+ 0x00000018 DllGetVersion
+ 0x00000019 DrawStatusText
+ 0x0000001a DrawStatusTextW
+ 0x0000001b FlatSB_EnableScrollBar
+ 0x0000001c FlatSB_GetScrollInfo
+ 0x0000001d FlatSB_GetScrollPos
+ 0x0000001e FlatSB_GetScrollProp
+ 0x0000001f FlatSB_GetScrollRange
+ 0x00000020 FlatSB_SetScrollInfo
+ 0x00000021 FlatSB_SetScrollPos
+ 0x00000022 FlatSB_SetScrollProp
+ 0x00000023 FlatSB_SetScrollRange
+ 0x00000024 FlatSB_ShowScrollBar
+ 0x00000025 GetMUILanguage
+ 0x00000026 ImageList_Add
+ 0x00000027 ImageList_AddIcon
+ 0x00000028 ImageList_AddMasked
+ 0x00000029 ImageList_BeginDrag
+ 0x0000002a ImageList_Copy
+ 0x0000002b ImageList_Create
+ 0x0000002c ImageList_Destroy
+ 0x0000002d ImageList_DragEnter
+ 0x0000002e ImageList_DragLeave
+ 0x0000002f ImageList_DragMove
+ 0x00000030 ImageList_DragShowNolock
+ 0x00000031 ImageList_Draw
+ 0x00000032 ImageList_DrawEx
+ 0x00000033 ImageList_DrawIndirect
+ 0x00000034 ImageList_Duplicate
+ 0x00000035 ImageList_EndDrag
+ 0x00000036 ImageList_GetBkColor
+ 0x00000037 ImageList_GetDragImage
+ 0x00000038 ImageList_GetFlags
+ 0x00000039 ImageList_GetIcon
+ 0x0000003a ImageList_GetIconSize
+ 0x0000003b ImageList_GetImageCount
+ 0x0000003c ImageList_GetImageInfo
+ 0x0000003d ImageList_GetImageRect
+ 0x0000003e ImageList_LoadImage
+ 0x0000003f ImageList_LoadImageA
+ 0x00000040 ImageList_LoadImageW
+ 0x00000041 ImageList_Merge
+ 0x00000042 ImageList_Read
+ 0x00000043 ImageList_Remove
+ 0x00000044 ImageList_Replace
+ 0x00000045 ImageList_ReplaceIcon
+ 0x00000046 ImageList_SetBkColor
+ 0x00000047
+ 0x00000048
+ 0x00000049
+ 0x0000004a
+ 0x0000004b ImageList_SetDragCursorImage
+ 0x0000004c ImageList_SetFilter
+ 0x0000004d ImageList_SetFlags
+ 0x0000004e ImageList_SetIconSize
+ 0x0000004f ImageList_SetImageCount
+ 0x00000050 ImageList_SetOverlayImage
+ 0x00000051 ImageList_Write
+ 0x00000052 InitCommonControlsEx
+ 0x00000053 InitMUILanguage
+ 0x00000054 InitializeFlatSB
+ 0x00000055 PropertySheet
+ 0x00000056 PropertySheetA
+ 0x00000057 PropertySheetW
+ 0x00000058 RegisterClassNameW
+ 0x00000059 UninitializeFlatSB
+ 0x0000005a _TrackMouseEvent
+ 0x00000097
+ 0x00000098 FreeMRUList
+ 0x00000099
+ 0x0000009a
+ 0x0000009b
+ 0x0000009c
+ 0x0000009d
+ 0x000000a3
+ 0x000000a4
+ 0x000000a7
+ 0x000000a9
+ 0x000000e9
+ 0x000000ea
+ 0x000000eb
+ 0x000000ec Str_SetPtrW
+ 0x00000140 DSA_Create
+ 0x00000141 DSA_Destroy
+ 0x00000142 DSA_GetItem
+ 0x00000143 DSA_GetItemPtr
+ 0x00000144 DSA_InsertItem
+ 0x00000145 DSA_SetItem
+ 0x00000146 DSA_DeleteItem
+ 0x00000147 DSA_DeleteAllItems
+ 0x00000148 DPA_Create
+ 0x00000149 DPA_Destroy
+ 0x0000014a DPA_Grow
+ 0x0000014b DPA_Clone
+ 0x0000014c DPA_GetPtr
+ 0x0000014d DPA_GetPtrIndex
+ 0x0000014e DPA_InsertPtr
+ 0x0000014f DPA_SetPtr
+ 0x00000150 DPA_DeletePtr
+ 0x00000151 DPA_DeleteAllPtrs
+ 0x00000152 DPA_Sort
+ 0x00000153 DPA_Search
+ 0x00000154 DPA_CreateEx
+ 0x00000155
+ 0x00000156
+ 0x0000015e
+ 0x0000015f
+ 0x00000160
+ 0x00000161
+ 0x00000162
+ 0x00000163
+ 0x00000164
+ 0x00000165
+ 0x00000166
+ 0x00000167
+ 0x00000168
+ 0x00000169
+ 0x0000016a
+ 0x0000016b
+ 0x0000016c
+ 0x0000016d
+ 0x0000016e
+ 0x0000016f
+ 0x00000170
+ 0x00000171
+ 0x00000174
+ 0x00000175
+ 0x00000176
+ 0x00000177
+ 0x00000178
+ 0x00000179
+ 0x0000017e
+ 0x0000017f
+ 0x00000180
+ 0x00000181 DPA_EnumCallback
+ 0x00000182 DPA_DestroyCallback
+ 0x00000183 DSA_EnumCallback
+ 0x00000184 DSA_DestroyCallback
+ 0x00000185
+ 0x00000186
+ 0x00000190 CreateMRUListW
+ 0x00000191 AddMRUStringW
+ 0x00000192
+ 0x00000193 EnumMRUListW
+ 0x00000194
+ 0x0000019a SetWindowSubclass
+ 0x0000019b
+ 0x0000019c RemoveWindowSubclass
+ 0x0000019d DefSubclassProc
+ 0x0000019e
+ 0x0000019f
+ 0x000001a0
+ 0x000001a1
+ 0x000001a2
+ 0x000001a3
+ 0x000001a4
+ 0x000001a5
+ 0x000001a6
+missing.found=0x00000000
+missing.error=0x000000b6
+dsound.dll first=0x00000001 functions=0x0000000c
+ 0x00000001 DirectSoundCreate
+ 0x00000002 DirectSoundEnumerateA
+ 0x00000003 DirectSoundEnumerateW
+ 0x00000004 DllCanUnloadNow
+ 0x00000005 DllGetClassObject
+ 0x00000006 DirectSoundCaptureCreate
+ 0x00000007 DirectSoundCaptureEnumerateA
+ 0x00000008 DirectSoundCaptureEnumerateW
+ 0x00000009 GetDeviceID
+ 0x0000000a DirectSoundFullDuplexCreate
+ 0x0000000b DirectSoundCreate8
+ 0x0000000c DirectSoundCaptureCreate8
+missing.found=0x00000000
+missing.error=0x000000b6
+oleaut32.dll first=0x00000002 functions=0x000001f7
+ 0x00000002 SysAllocString
+ 0x00000003 SysReAllocString
+ 0x00000004 SysAllocStringLen
+ 0x00000005 SysReAllocStringLen
+ 0x00000006 SysFreeString
+ 0x00000007 SysStringLen
+ 0x00000008 VariantInit
+ 0x00000009 VariantClear
+ 0x0000000a VariantCopy
+ 0x0000000b VariantCopyInd
+ 0x0000000c VariantChangeType
+ 0x0000000d VariantTimeToDosDateTime
+ 0x0000000e DosDateTimeToVariantTime
+ 0x0000000f SafeArrayCreate
+ 0x00000010 SafeArrayDestroy
+ 0x00000011 SafeArrayGetDim
+ 0x00000012 SafeArrayGetElemsize
+ 0x00000013 SafeArrayGetUBound
+ 0x00000014 SafeArrayGetLBound
+ 0x00000015 SafeArrayLock
+ 0x00000016 SafeArrayUnlock
+ 0x00000017 SafeArrayAccessData
+ 0x00000018 SafeArrayUnaccessData
+ 0x00000019 SafeArrayGetElement
+ 0x0000001a SafeArrayPutElement
+ 0x0000001b SafeArrayCopy
+ 0x0000001c DispGetParam
+ 0x0000001d DispGetIDsOfNames
+ 0x0000001e DispInvoke
+ 0x0000001f CreateDispTypeInfo
+ 0x00000020 CreateStdDispatch
+ 0x00000021 RegisterActiveObject
+ 0x00000022 RevokeActiveObject
+ 0x00000023 GetActiveObject
+ 0x00000024 SafeArrayAllocDescriptor
+ 0x00000025 SafeArrayAllocData
+ 0x00000026 SafeArrayDestroyDescriptor
+ 0x00000027 SafeArrayDestroyData
+ 0x00000028 SafeArrayRedim
+ 0x00000029 SafeArrayAllocDescriptorEx
+ 0x0000002a SafeArrayCreateEx
+ 0x0000002b SafeArrayCreateVectorEx
+ 0x0000002c SafeArraySetRecordInfo
+ 0x0000002d SafeArrayGetRecordInfo
+ 0x0000002e VarParseNumFromStr
+ 0x0000002f VarNumFromParseNum
+ 0x00000030 VarI2FromUI1
+ 0x00000031 VarI2FromI4
+ 0x00000032 VarI2FromR4
+ 0x00000033 VarI2FromR8
+ 0x00000034 VarI2FromCy
+ 0x00000035 VarI2FromDate
+ 0x00000036 VarI2FromStr
+ 0x00000037 VarI2FromDisp
+ 0x00000038 VarI2FromBool
+ 0x00000039 SafeArraySetIID
+ 0x0000003a VarI4FromUI1
+ 0x0000003b VarI4FromI2
+ 0x0000003c VarI4FromR4
+ 0x0000003d VarI4FromR8
+ 0x0000003e VarI4FromCy
+ 0x0000003f VarI4FromDate
+ 0x00000040 VarI4FromStr
+ 0x00000041 VarI4FromDisp
+ 0x00000042 VarI4FromBool
+ 0x00000043 SafeArrayGetIID
+ 0x00000044 VarR4FromUI1
+ 0x00000045 VarR4FromI2
+ 0x00000046 VarR4FromI4
+ 0x00000047 VarR4FromR8
+ 0x00000048 VarR4FromCy
+ 0x00000049 VarR4FromDate
+ 0x0000004a VarR4FromStr
+ 0x0000004b VarR4FromDisp
+ 0x0000004c VarR4FromBool
+ 0x0000004d SafeArrayGetVartype
+ 0x0000004e VarR8FromUI1
+ 0x0000004f VarR8FromI2
+ 0x00000050 VarR8FromI4
+ 0x00000051 VarR8FromR4
+ 0x00000052 VarR8FromCy
+ 0x00000053 VarR8FromDate
+ 0x00000054 VarR8FromStr
+ 0x00000055 VarR8FromDisp
+ 0x00000056 VarR8FromBool
+ 0x00000057 VarFormat
+ 0x00000058 VarDateFromUI1
+ 0x00000059 VarDateFromI2
+ 0x0000005a VarDateFromI4
+ 0x0000005b VarDateFromR4
+ 0x0000005c VarDateFromR8
+ 0x0000005d VarDateFromCy
+ 0x0000005e VarDateFromStr
+ 0x0000005f VarDateFromDisp
+ 0x00000060 VarDateFromBool
+ 0x00000061 VarFormatDateTime
+ 0x00000062 VarCyFromUI1
+ 0x00000063 VarCyFromI2
+ 0x00000064 VarCyFromI4
+ 0x00000065 VarCyFromR4
+ 0x00000066 VarCyFromR8
+ 0x00000067 VarCyFromDate
+ 0x00000068 VarCyFromStr
+ 0x00000069 VarCyFromDisp
+ 0x0000006a VarCyFromBool
+ 0x0000006b VarFormatNumber
+ 0x0000006c VarBstrFromUI1
+ 0x0000006d VarBstrFromI2
+ 0x0000006e VarBstrFromI4
+ 0x0000006f VarBstrFromR4
+ 0x00000070 VarBstrFromR8
+ 0x00000071 VarBstrFromCy
+ 0x00000072 VarBstrFromDate
+ 0x00000073 VarBstrFromDisp
+ 0x00000074 VarBstrFromBool
+ 0x00000075 VarFormatPercent
+ 0x00000076 VarBoolFromUI1
+ 0x00000077 VarBoolFromI2
+ 0x00000078 VarBoolFromI4
+ 0x00000079 VarBoolFromR4
+ 0x0000007a VarBoolFromR8
+ 0x0000007b VarBoolFromDate
+ 0x0000007c VarBoolFromCy
+ 0x0000007d VarBoolFromStr
+ 0x0000007e VarBoolFromDisp
+ 0x0000007f VarFormatCurrency
+ 0x00000080 VarWeekdayName
+ 0x00000081 VarMonthName
+ 0x00000082 VarUI1FromI2
+ 0x00000083 VarUI1FromI4
+ 0x00000084 VarUI1FromR4
+ 0x00000085 VarUI1FromR8
+ 0x00000086 VarUI1FromCy
+ 0x00000087 VarUI1FromDate
+ 0x00000088 VarUI1FromStr
+ 0x00000089 VarUI1FromDisp
+ 0x0000008a VarUI1FromBool
+ 0x0000008b VarFormatFromTokens
+ 0x0000008c VarTokenizeFormatString
+ 0x0000008d VarAdd
+ 0x0000008e VarAnd
+ 0x0000008f VarDiv
+ 0x00000090 DllCanUnloadNow
+ 0x00000091 DllGetClassObject
+ 0x00000092 DispCallFunc
+ 0x00000093 VariantChangeTypeEx
+ 0x00000094 SafeArrayPtrOfIndex
+ 0x00000095 SysStringByteLen
+ 0x00000096 SysAllocStringByteLen
+ 0x00000097 DllRegisterServer
+ 0x00000098 VarEqv
+ 0x00000099 VarIdiv
+ 0x0000009a VarImp
+ 0x0000009b VarMod
+ 0x0000009c VarMul
+ 0x0000009d VarOr
+ 0x0000009e VarPow
+ 0x0000009f VarSub
+ 0x000000a0 CreateTypeLib
+ 0x000000a1 LoadTypeLib
+ 0x000000a2 LoadRegTypeLib
+ 0x000000a3 RegisterTypeLib
+ 0x000000a4 QueryPathOfRegTypeLib
+ 0x000000a5 LHashValOfNameSys
+ 0x000000a6 LHashValOfNameSysA
+ 0x000000a7 VarXor
+ 0x000000a8 VarAbs
+ 0x000000a9 VarFix
+ 0x000000aa OaBuildVersion
+ 0x000000ab ClearCustData
+ 0x000000ac VarInt
+ 0x000000ad VarNeg
+ 0x000000ae VarNot
+ 0x000000af VarRound
+ 0x000000b0 VarCmp
+ 0x000000b1 VarDecAdd
+ 0x000000b2 VarDecDiv
+ 0x000000b3 VarDecMul
+ 0x000000b4 CreateTypeLib2
+ 0x000000b5 VarDecSub
+ 0x000000b6 VarDecAbs
+ 0x000000b7 LoadTypeLibEx
+ 0x000000b8 SystemTimeToVariantTime
+ 0x000000b9 VariantTimeToSystemTime
+ 0x000000ba UnRegisterTypeLib
+ 0x000000bb VarDecFix
+ 0x000000bc VarDecInt
+ 0x000000bd VarDecNeg
+ 0x000000be VarDecFromUI1
+ 0x000000bf VarDecFromI2
+ 0x000000c0 VarDecFromI4
+ 0x000000c1 VarDecFromR4
+ 0x000000c2 VarDecFromR8
+ 0x000000c3 VarDecFromDate
+ 0x000000c4 VarDecFromCy
+ 0x000000c5 VarDecFromStr
+ 0x000000c6 VarDecFromDisp
+ 0x000000c7 VarDecFromBool
+ 0x000000c8 GetErrorInfo
+ 0x000000c9 SetErrorInfo
+ 0x000000ca CreateErrorInfo
+ 0x000000cb VarDecRound
+ 0x000000cc VarDecCmp
+ 0x000000cd VarI2FromI1
+ 0x000000ce VarI2FromUI2
+ 0x000000cf VarI2FromUI4
+ 0x000000d0 VarI2FromDec
+ 0x000000d1 VarI4FromI1
+ 0x000000d2 VarI4FromUI2
+ 0x000000d3 VarI4FromUI4
+ 0x000000d4 VarI4FromDec
+ 0x000000d5 VarR4FromI1
+ 0x000000d6 VarR4FromUI2
+ 0x000000d7 VarR4FromUI4
+ 0x000000d8 VarR4FromDec
+ 0x000000d9 VarR8FromI1
+ 0x000000da VarR8FromUI2
+ 0x000000db VarR8FromUI4
+ 0x000000dc VarR8FromDec
+ 0x000000dd VarDateFromI1
+ 0x000000de VarDateFromUI2
+ 0x000000df VarDateFromUI4
+ 0x000000e0 VarDateFromDec
+ 0x000000e1 VarCyFromI1
+ 0x000000e2 VarCyFromUI2
+ 0x000000e3 VarCyFromUI4
+ 0x000000e4 VarCyFromDec
+ 0x000000e5 VarBstrFromI1
+ 0x000000e6 VarBstrFromUI2
+ 0x000000e7 VarBstrFromUI4
+ 0x000000e8 VarBstrFromDec
+ 0x000000e9 VarBoolFromI1
+ 0x000000ea VarBoolFromUI2
+ 0x000000eb VarBoolFromUI4
+ 0x000000ec VarBoolFromDec
+ 0x000000ed VarUI1FromI1
+ 0x000000ee VarUI1FromUI2
+ 0x000000ef VarUI1FromUI4
+ 0x000000f0 VarUI1FromDec
+ 0x000000f1 VarDecFromI1
+ 0x000000f2 VarDecFromUI2
+ 0x000000f3 VarDecFromUI4
+ 0x000000f4 VarI1FromUI1
+ 0x000000f5 VarI1FromI2
+ 0x000000f6 VarI1FromI4
+ 0x000000f7 VarI1FromR4
+ 0x000000f8 VarI1FromR8
+ 0x000000f9 VarI1FromDate
+ 0x000000fa VarI1FromCy
+ 0x000000fb VarI1FromStr
+ 0x000000fc VarI1FromDisp
+ 0x000000fd VarI1FromBool
+ 0x000000fe VarI1FromUI2
+ 0x000000ff VarI1FromUI4
+ 0x00000100 VarI1FromDec
+ 0x00000101 VarUI2FromUI1
+ 0x00000102 VarUI2FromI2
+ 0x00000103 VarUI2FromI4
+ 0x00000104 VarUI2FromR4
+ 0x00000105 VarUI2FromR8
+ 0x00000106 VarUI2FromDate
+ 0x00000107 VarUI2FromCy
+ 0x00000108 VarUI2FromStr
+ 0x00000109 VarUI2FromDisp
+ 0x0000010a VarUI2FromBool
+ 0x0000010b VarUI2FromI1
+ 0x0000010c VarUI2FromUI4
+ 0x0000010d VarUI2FromDec
+ 0x0000010e VarUI4FromUI1
+ 0x0000010f VarUI4FromI2
+ 0x00000110 VarUI4FromI4
+ 0x00000111 VarUI4FromR4
+ 0x00000112 VarUI4FromR8
+ 0x00000113 VarUI4FromDate
+ 0x00000114 VarUI4FromCy
+ 0x00000115 VarUI4FromStr
+ 0x00000116 VarUI4FromDisp
+ 0x00000117 VarUI4FromBool
+ 0x00000118 VarUI4FromI1
+ 0x00000119 VarUI4FromUI2
+ 0x0000011a VarUI4FromDec
+ 0x0000011b BSTR_UserSize
+ 0x0000011c BSTR_UserMarshal
+ 0x0000011d BSTR_UserUnmarshal
+ 0x0000011e BSTR_UserFree
+ 0x0000011f VARIANT_UserSize
+ 0x00000120 VARIANT_UserMarshal
+ 0x00000121 VARIANT_UserUnmarshal
+ 0x00000122 VARIANT_UserFree
+ 0x00000123 LPSAFEARRAY_UserSize
+ 0x00000124 LPSAFEARRAY_UserMarshal
+ 0x00000125 LPSAFEARRAY_UserUnmarshal
+ 0x00000126 LPSAFEARRAY_UserFree
+ 0x00000127 LPSAFEARRAY_Size
+ 0x00000128 LPSAFEARRAY_Marshal
+ 0x00000129 LPSAFEARRAY_Unmarshal
+ 0x0000012a VarDecCmpR8
+ 0x0000012b VarCyAdd
+ 0x0000012c DllUnregisterServer
+ 0x0000012d OACreateTypeLib2
+ 0x0000012e SafeArrayAddRef
+ 0x0000012f VarCyMul
+ 0x00000130 VarCyMulI4
+ 0x00000131 VarCySub
+ 0x00000132 VarCyAbs
+ 0x00000133 VarCyFix
+ 0x00000134 VarCyInt
+ 0x00000135 VarCyNeg
+ 0x00000136 VarCyRound
+ 0x00000137 VarCyCmp
+ 0x00000138 VarCyCmpR8
+ 0x00000139 VarBstrCat
+ 0x0000013a VarBstrCmp
+ 0x0000013b VarR8Pow
+ 0x0000013c VarR4CmpR8
+ 0x0000013d VarR8Round
+ 0x0000013e VarCat
+ 0x0000013f VarDateFromUdateEx
+ 0x00000140 SafeArrayReleaseData
+ 0x00000141 SafeArrayReleaseDescriptor
+ 0x00000142 GetRecordInfoFromGuids
+ 0x00000143 GetRecordInfoFromTypeInfo
+ 0x00000144 SysAddRefString
+ 0x00000145 SetVarConversionLocaleSetting
+ 0x00000146 GetVarConversionLocaleSetting
+ 0x00000147 SetOaNoCache
+ 0x00000148 SysReleaseString
+ 0x00000149 VarCyMulI8
+ 0x0000014a VarDateFromUdate
+ 0x0000014b VarUdateFromDate
+ 0x0000014c GetAltMonthNames
+ 0x0000014d VarI8FromUI1
+ 0x0000014e VarI8FromI2
+ 0x0000014f VarI8FromR4
+ 0x00000150 VarI8FromR8
+ 0x00000151 VarI8FromCy
+ 0x00000152 VarI8FromDate
+ 0x00000153 VarI8FromStr
+ 0x00000154 VarI8FromDisp
+ 0x00000155 VarI8FromBool
+ 0x00000156 VarI8FromI1
+ 0x00000157 VarI8FromUI2
+ 0x00000158 VarI8FromUI4
+ 0x00000159 VarI8FromDec
+ 0x0000015a VarI2FromI8
+ 0x0000015b VarI2FromUI8
+ 0x0000015c VarI4FromI8
+ 0x0000015d VarI4FromUI8
+ 0x00000168 VarR4FromI8
+ 0x00000169 VarR4FromUI8
+ 0x0000016a VarR8FromI8
+ 0x0000016b VarR8FromUI8
+ 0x0000016c VarDateFromI8
+ 0x0000016d VarDateFromUI8
+ 0x0000016e VarCyFromI8
+ 0x0000016f VarCyFromUI8
+ 0x00000170 VarBstrFromI8
+ 0x00000171 VarBstrFromUI8
+ 0x00000172 VarBoolFromI8
+ 0x00000173 VarBoolFromUI8
+ 0x00000174 VarUI1FromI8
+ 0x00000175 VarUI1FromUI8
+ 0x00000176 VarDecFromI8
+ 0x00000177 VarDecFromUI8
+ 0x00000178 VarI1FromI8
+ 0x00000179 VarI1FromUI8
+ 0x0000017a VarUI2FromI8
+ 0x0000017b VarUI2FromUI8
+ 0x00000191 OleLoadPictureEx
+ 0x00000192 OleLoadPictureFileEx
+ 0x0000019b SafeArrayCreateVector
+ 0x0000019c SafeArrayCopyData
+ 0x0000019d VectorFromBstr
+ 0x0000019e BstrFromVector
+ 0x0000019f OleIconToCursor
+ 0x000001a0 OleCreatePropertyFrameIndirect
+ 0x000001a1 OleCreatePropertyFrame
+ 0x000001a2 OleLoadPicture
+ 0x000001a3 OleCreatePictureIndirect
+ 0x000001a4 OleCreateFontIndirect
+ 0x000001a5 OleTranslateColor
+ 0x000001a6 OleLoadPictureFile
+ 0x000001a7 OleSavePictureFile
+ 0x000001a8 OleLoadPicturePath
+ 0x000001a9 VarUI4FromI8
+ 0x000001aa VarUI4FromUI8
+ 0x000001ab VarI8FromUI8
+ 0x000001ac VarUI8FromI8
+ 0x000001ad VarUI8FromUI1
+ 0x000001ae VarUI8FromI2
+ 0x000001af VarUI8FromR4
+ 0x000001b0 VarUI8FromR8
+ 0x000001b1 VarUI8FromCy
+ 0x000001b2 VarUI8FromDate
+ 0x000001b3 VarUI8FromStr
+ 0x000001b4 VarUI8FromDisp
+ 0x000001b5 VarUI8FromBool
+ 0x000001b6 VarUI8FromI1
+ 0x000001b7 VarUI8FromUI2
+ 0x000001b8 VarUI8FromUI4
+ 0x000001b9 VarUI8FromDec
+ 0x000001ba RegisterTypeLibForUser
+ 0x000001bb UnRegisterTypeLibForUser
+ 0x000001bc OaEnablePerUserTLibRegistration
+ 0x000001bd HWND_UserFree
+ 0x000001be HWND_UserMarshal
+ 0x000001bf HWND_UserSize
+ 0x000001c0 HWND_UserUnmarshal
+ 0x000001f4 OACleanup
+ 0x000001f5
+ 0x000001f6
+ 0x000001f7
+ 0x000001f8
+missing.found=0x00000000
+missing.error=0x000000b6
+ws2_32.dll first=0x00000001 functions=0x000001f4
+ 0x00000001 accept
+ 0x00000002 bind
+ 0x00000003 closesocket
+ 0x00000004 connect
+ 0x00000005 getpeername
+ 0x00000006 getsockname
+ 0x00000007 getsockopt
+ 0x00000008 htonl
+ 0x00000009 htons
+ 0x0000000a ioctlsocket
+ 0x0000000b inet_addr
+ 0x0000000c inet_ntoa
+ 0x0000000d listen
+ 0x0000000e ntohl
+ 0x0000000f ntohs
+ 0x00000010 recv
+ 0x00000011 recvfrom
+ 0x00000012 select
+ 0x00000013 send
+ 0x00000014 sendto
+ 0x00000015 setsockopt
+ 0x00000016 shutdown
+ 0x00000017 socket
+ 0x00000018 FreeAddrInfoEx
+ 0x00000019 FreeAddrInfoExW
+ 0x0000001a FreeAddrInfoW
+ 0x0000001b GetAddrInfoExA
+ 0x0000001c GetAddrInfoExCancel
+ 0x0000001d GetAddrInfoExOverlappedResult
+ 0x0000001e GetAddrInfoExW
+ 0x0000001f GetAddrInfoW
+ 0x00000020 GetHostNameW
+ 0x00000021 GetNameInfoW
+ 0x00000022 InetNtopW
+ 0x00000023 InetPtonW
+ 0x00000024 ProcessSocketNotifications
+ 0x00000025 SetAddrInfoExA
+ 0x00000026 SetAddrInfoExW
+ 0x00000027 WPUCompleteOverlappedRequest
+ 0x00000028 WPUGetProviderPathEx
+ 0x00000029 WSAAccept
+ 0x0000002a WSAAddressToStringA
+ 0x0000002b WSAAddressToStringW
+ 0x0000002c WSAAdvertiseProvider
+ 0x0000002d WSACloseEvent
+ 0x0000002e WSAConnect
+ 0x0000002f WSAConnectByList
+ 0x00000030 WSAConnectByNameA
+ 0x00000031 WSAConnectByNameW
+ 0x00000032 WSACreateEvent
+ 0x00000033 gethostbyaddr
+ 0x00000034 gethostbyname
+ 0x00000035 getprotobyname
+ 0x00000036 getprotobynumber
+ 0x00000037 getservbyname
+ 0x00000038 getservbyport
+ 0x00000039 gethostname
+ 0x0000003a WSADuplicateSocketA
+ 0x0000003b WSADuplicateSocketW
+ 0x0000003c WSAEnumNameSpaceProvidersA
+ 0x0000003d WSAEnumNameSpaceProvidersExA
+ 0x0000003e WSAEnumNameSpaceProvidersExW
+ 0x0000003f WSAEnumNameSpaceProvidersW
+ 0x00000040 WSAEnumNetworkEvents
+ 0x00000041 WSAEnumProtocolsA
+ 0x00000042 WSAEnumProtocolsW
+ 0x00000043 WSAEventSelect
+ 0x00000044 WSAGetOverlappedResult
+ 0x00000045 WSAGetQOSByName
+ 0x00000046 WSAGetServiceClassInfoA
+ 0x00000047 WSAGetServiceClassInfoW
+ 0x00000048 WSAGetServiceClassNameByClassIdA
+ 0x00000049 WSAGetServiceClassNameByClassIdW
+ 0x0000004a WSAHtonl
+ 0x0000004b WSAHtons
+ 0x0000004c WSAInstallServiceClassA
+ 0x0000004d WSAInstallServiceClassW
+ 0x0000004e WSAIoctl
+ 0x0000004f WSAJoinLeaf
+ 0x00000050 WSALookupServiceBeginA
+ 0x00000051 WSALookupServiceBeginW
+ 0x00000052 WSALookupServiceEnd
+ 0x00000053 WSALookupServiceNextA
+ 0x00000054 WSALookupServiceNextW
+ 0x00000055 WSANSPIoctl
+ 0x00000056 WSANtohl
+ 0x00000057 WSANtohs
+ 0x00000058 WSAPoll
+ 0x00000059 WSAProviderCompleteAsyncCall
+ 0x0000005a WSAProviderConfigChange
+ 0x0000005b WSARecv
+ 0x0000005c WSARecvDisconnect
+ 0x0000005d WSARecvFrom
+ 0x0000005e WSARemoveServiceClass
+ 0x0000005f WSAResetEvent
+ 0x00000060 WSASend
+ 0x00000061 WSASendDisconnect
+ 0x00000062 WSASendMsg
+ 0x00000063 WSASendTo
+ 0x00000064 WSASetEvent
+ 0x00000065 WSAAsyncSelect
+ 0x00000066 WSAAsyncGetHostByAddr
+ 0x00000067 WSAAsyncGetHostByName
+ 0x00000068 WSAAsyncGetProtoByNumber
+ 0x00000069 WSAAsyncGetProtoByName
+ 0x0000006a WSAAsyncGetServByPort
+ 0x0000006b WSAAsyncGetServByName
+ 0x0000006c WSACancelAsyncRequest
+ 0x0000006d WSASetBlockingHook
+ 0x0000006e WSAUnhookBlockingHook
+ 0x0000006f WSAGetLastError
+ 0x00000070 WSASetLastError
+ 0x00000071 WSACancelBlockingCall
+ 0x00000072 WSAIsBlocking
+ 0x00000073 WSAStartup
+ 0x00000074 WSACleanup
+ 0x00000075 WSASetServiceA
+ 0x00000076 WSASetServiceW
+ 0x00000077 WSASocketA
+ 0x00000078 WSASocketW
+ 0x00000079 WSAStringToAddressA
+ 0x0000007a WSAStringToAddressW
+ 0x0000007b WSAUnadvertiseProvider
+ 0x0000007c WSAWaitForMultipleEvents
+ 0x0000007d WSApSetPostRoutine
+ 0x0000007e WSCDeinstallProvider
+ 0x0000007f WSCDeinstallProviderEx
+ 0x00000080 WSCEnableNSProvider
+ 0x00000081 WSCEnumProtocols
+ 0x00000082 WSCEnumProtocolsEx
+ 0x00000083 WSCGetApplicationCategory
+ 0x00000084 WSCGetApplicationCategoryEx
+ 0x00000085 WSCGetProviderInfo
+ 0x00000086 WSCGetProviderPath
+ 0x00000087 WSCInstallNameSpace
+ 0x00000088 WSCInstallNameSpaceEx2
+ 0x00000089 WSCInstallNameSpaceEx
+ 0x0000008a WSCInstallProvider
+ 0x0000008b WSCInstallProviderAndChains
+ 0x0000008c WSCInstallProviderEx
+ 0x0000008d WSCSetApplicationCategory
+ 0x0000008e WSCSetApplicationCategoryEx
+ 0x0000008f WSCSetProviderInfo
+ 0x00000090 WSCUnInstallNameSpace
+ 0x00000091 WSCUnInstallNameSpaceEx2
+ 0x00000092 WSCUpdateProvider
+ 0x00000093 WSCUpdateProviderEx
+ 0x00000094 WSCWriteNameSpaceOrder
+ 0x00000095 WSCWriteProviderOrder
+ 0x00000096 WSCWriteProviderOrderEx
+ 0x00000097 __WSAFDIsSet
+ 0x00000098 WahCloseApcHelper
+ 0x00000099 WahCloseHandleHelper
+ 0x0000009a WahCloseNotificationHandleHelper
+ 0x0000009b WahCloseSocketHandle
+ 0x0000009c WahCloseThread
+ 0x0000009d WahCompleteRequest
+ 0x0000009e WahCreateHandleContextTable
+ 0x0000009f WahCreateNotificationHandle
+ 0x000000a0 WahCreateSocketHandle
+ 0x000000a1 WahDestroyHandleContextTable
+ 0x000000a2 WahDisableNonIFSHandleSupport
+ 0x000000a3 WahEnableNonIFSHandleSupport
+ 0x000000a4 WahEnumerateHandleContexts
+ 0x000000a5 WahInsertHandleContext
+ 0x000000a6 WahNotifyAllProcesses
+ 0x000000a7 WahOpenApcHelper
+ 0x000000a8 WahOpenCurrentThread
+ 0x000000a9 WahOpenHandleHelper
+ 0x000000aa WahOpenNotificationHandleHelper
+ 0x000000ab WahQueueUserApc
+ 0x000000ac WahReferenceContextByHandle
+ 0x000000ad WahRemoveHandleContext
+ 0x000000ae WahWaitForNotification
+ 0x000000af WahWriteLSPEvent
+ 0x000000b0 freeaddrinfo
+ 0x000000b1 getaddrinfo
+ 0x000000b2 getnameinfo
+ 0x000000b3 inet_ntop
+ 0x000000b4 inet_pton
+ 0x000001f4 WEP
+missing.found=0x00000000
+missing.error=0x000000b6
+xinput1_3.dll first=0x00000001 functions=0x00000067
+ 0x00000001 DllMain
+ 0x00000002 XInputGetState
+ 0x00000003 XInputSetState
+ 0x00000004 XInputGetCapabilities
+ 0x00000005 XInputEnable
+ 0x00000006 XInputGetDSoundAudioDeviceGuids
+ 0x00000007 XInputGetBatteryInformation
+ 0x00000008 XInputGetKeystroke
+ 0x00000064
+ 0x00000065
+ 0x00000066
+ 0x00000067
+missing.found=0x00000000
+missing.error=0x000000b6
+xinput1_4.dll first=0x00000001 functions=0x0000006d
+ 0x00000001 DllMain
+ 0x00000002 XInputGetState
+ 0x00000003 XInputSetState
+ 0x00000004 XInputGetCapabilities
+ 0x00000005 XInputEnable
+ 0x00000007 XInputGetBatteryInformation
+ 0x00000008 XInputGetKeystroke
+ 0x0000000a XInputGetAudioDeviceIds
+ 0x00000064
+ 0x00000065
+ 0x00000066
+ 0x00000067
+ 0x00000068
+ 0x0000006c
+ 0x0000006d
+missing.found=0x00000000
+missing.error=0x000000b6
+xinput9_1_0.dll first=0x00000001 functions=0x00000005
+ 0x00000001 DllMain
+ 0x00000002 XInputGetCapabilities
+ 0x00000003 XInputGetDSoundAudioDeviceGuids
+ 0x00000004 XInputGetState
+ 0x00000005 XInputSetState
+missing.found=0x00000000
+missing.error=0x000000b6
+ordinals: end

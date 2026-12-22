@@ -22,6 +22,7 @@ mmioDescend@16
 mmioFlush@8
 mmioGetInfo@12
 mmioInstallIOProcA@12
+mmioInstallIOProcW@12
 mmioOpenA@12
 mmioOpenW@12
 mmioRead@12

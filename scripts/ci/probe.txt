@@ -1,1 +1,1 @@
-xinput xinputoff exportsxinput ordinals
+mmiowide
