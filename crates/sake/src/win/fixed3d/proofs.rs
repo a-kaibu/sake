@@ -66,6 +66,19 @@ fn fixed3d_blocks() {
     }
 }
 
+/// Direct3D 8 の Clear の色の段: 丸めた段と元の比の差は半分の刻みまで。両端は両端へ行く。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d8_clear_channels() {
+    let channel: u8 = kani::any();
+    let bits: u32 = kani::any();
+    kani::assume((1..=6).contains(&bits));
+    let most = (1u32 << bits) - 1;
+    let made = quantized(share(channel), bits);
+    assert!(made <= most);
+    assert!((u32::from(channel) * most).abs_diff(made * 255) <= 127);
+}
+
 /// 8 バイトの塊は DXT1 だけで読め、16 バイトの塊はどの種類でも読める。
 #[kani::proof]
 #[kani::unwind(5)]

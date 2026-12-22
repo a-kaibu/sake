@@ -83,6 +83,7 @@ d3d8_back_counts	1	任意の数と任意の表への出し方
 d3d8_behaviors	1	任意の 32 ビットの旗
 d3d8_block_kinds	1	表を引かない九つの状態と、任意の 32 ビットの番号と塊の種類
 d3d8_buffer_usages	1	任意の使い道と置き場所
+d3d8_clear_channels	1	任意の 8 ビットの段と 1 から 6 の桁数
 d3d8_descriptions	1	A8R8G8B8 の任意の大きさ・使い道・置き場所・標本の数
 d3d8_dirty_levels	1	16 ビットまでの任意の大きさと矩形の左右、段は 0 から 15。A8R8G8B8
 d3d8_display_modes	32	任意の 32 ビットの番号

@@ -124,6 +124,7 @@ mod ssa_ops;
 #[cfg(test)]
 mod tests;
 mod typed;
+mod unsettled_drawn;
 mod user;
 mod verified;
 mod weekly;

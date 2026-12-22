@@ -139,7 +139,7 @@ apis = [
     "d3d8!IDirect3DDevice8::Clear",
 ]
 clauses = []
-kani = "fixed3d_bytes_return"
+kani = "d3d8_clear_channels"
 domain = "色の段の丸め方。塗る範囲は guest/d3d8lock.c の縦断試験"
 
 [[check]]
