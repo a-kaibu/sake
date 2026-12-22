@@ -61,7 +61,7 @@ pub(super) fn foreign_thread(ctx: &Ctx<'_, '_, Kernel32>, id: u32) -> bool {
 ///
 /// 篩型で絞らない: 時間はどの値でも (覚えた値を返すだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>) -> u64)]
-pub(super) fn busy_nanos(ctx: &Ctx<'_, '_, Kernel32>) -> u64 {
+pub(super) const fn busy_nanos(ctx: &Ctx<'_, '_, Kernel32>) -> u64 {
     ctx.view().busy_nanos()
 }
 

@@ -12,6 +12,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, CURRENT_PROCESS, CURRENT_THREAD, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::handles::{Handle, Object};
+use crate::win::kernel32::settings::granted;
 use crate::win::kernel32::priority::{Aimed, SET_ANY, aimed};
 use crate::win::{Reply, state};
 use crate::end::End;
@@ -138,7 +139,7 @@ const SET_INFORMATION_THREAD: u32 = 0x20;
 
 /// # 契約
 /// - 拒む: PROCESS_ALL_ACCESS の外の権利と、スレッドの ID を渡されたら `Unsupported`。ハンドルが尽きれば `Limit`
-/// - 後: 自分のプロセスの ID なら (継承の指定に関わらず) 権利を覚えたハンドルを返し、最後のエラーを変えない。他の ID (0 を含む) は ERROR_INVALID_PARAMETER で NULL (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
+/// - 後: 自分のプロセスの ID (下位 2 ビットは見ない) なら (継承の指定に関わらず) 権利を覚えたハンドルを返し、最後のエラーを変えない。他の ID (0 を含む) は ERROR_INVALID_PARAMETER で NULL (guest/affinity.golden) @test(the_affinity_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -149,6 +150,7 @@ fn open_process(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u
     if access & !ALL_ACCESS != 0 {
         return Err(unsupported(API, Kernel32Case::RightsBeyondAllAccess));
     }
+    let id = super::identity::numbered(id);
     if ctx.core().threads.values().any(|thread| thread.id == id) {
         return Err(unsupported(API, Kernel32Case::ThreadId));
     }
@@ -226,8 +228,10 @@ fn set_thread_ideal_processor(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, processo
         ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.id
     } else {
         match ctx.core().handles.get(Handle(handle)) {
-            Some(Object::Thread(thread)) if thread.access & SET_ANY != 0 => thread.id,
-            Some(Object::Thread(_)) => return ctx.fail(WinError::ACCESS_DENIED, u32::MAX),
+            Some(Object::Thread(thread)) => match granted(thread.access, SET_ANY) {
+                Ok(()) => thread.id,
+                Err(error) => return ctx.fail(error, u32::MAX),
+            },
             Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
             Some(Object::ChildThread(_)) => return Err(unsupported(API, Kernel32Case::ChildThreadHandle)),
             Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {

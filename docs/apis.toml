@@ -8586,6 +8586,13 @@ verified = ["nativeinfo.golden: native.error, native.architecture, native.reserv
 
 [[api]]
 module = "kernel32"
+name = "GetPriorityClass"
+contract = "プロセスの優先度の種類 (最後のエラーは変えない)。問えないハンドルは 0。"
+unsupported = ["Kernel32Case::ChildProcessSettings"]
+verified = ["procthr.golden: priority"]
+
+[[api]]
+module = "kernel32"
 name = "GetPrivateProfileIntA"
 contract = "GetPrivateProfileStringA と同じく値を探し、符号・0x の 16 進・10 進の数字を数字でない文字まで読む (数字で始まらなければ 0、負は 2 の補数)。在れば最後のエラーは 0 で、空の値は既定の値。無ければ既定の値で ERROR_FILE_NOT_FOUND。"
 unsupported = [
@@ -8706,10 +8713,24 @@ verified = ["heap.golden: heap, heap.same"]
 
 [[api]]
 module = "kernel32"
+name = "GetProcessId"
+contract = "自分のプロセスの番号 (最後のエラーは変えない)。問う権利の無いハンドルは ERROR_ACCESS_DENIED、プロセスでないハンドルは ERROR_INVALID_HANDLE で 0。"
+unsupported = ["Kernel32Case::ChildProcessSettings"]
+verified = ["procthr.golden: ids"]
+
+[[api]]
+module = "kernel32"
 name = "GetProcessPriorityBoost"
 contract = "プロセスの優先度を上げないなら 1、上げるなら 0 を書いて TRUE。問えないハンドルは FALSE で書かない。"
 unsupported = ["Kernel32Case::ChildProcessSettings"]
 verified = ["procthr.golden: boost"]
+
+[[api]]
+module = "kernel32"
+name = "GetProcessTimes"
+contract = "プロセスの始まりの時刻、終わり (0)、核の時間 (0)、利用者の時間 (全てのスレッドの和、15.625 ミリ秒の倍数) を順に書いて TRUE。問えないハンドルは FALSE で書かない。"
+unsupported = ["Kernel32Case::ChildProcessSettings"]
+verified = ["procthr.golden: times"]
 
 [[api]]
 module = "kernel32"
@@ -8825,6 +8846,13 @@ verified = ["zones.golden: precise"]
 
 [[api]]
 module = "kernel32"
+name = "GetSystemTimes"
+contract = "全ての CPU の空き・核 (空きを含む)・利用者の時間を、NULL でない出力先に順に書いて TRUE (最後のエラーは変えない)。"
+unsupported = []
+verified = ["procthr.golden: times"]
+
+[[api]]
+module = "kernel32"
 name = "GetSystemWindowsDirectoryA"
 contract = "GetWindowsDirectoryA と同じ名前と入れ物の決まり。"
 unsupported = ["Kernel32Case::NullBufferNonzeroSize"]
@@ -8881,6 +8909,13 @@ verified = ["procthr.golden: mode"]
 
 [[api]]
 module = "kernel32"
+name = "GetThreadId"
+contract = "スレッドの番号 (終わっていても。最後のエラーは変えない)。問う権利の無いハンドルは ERROR_ACCESS_DENIED、スレッドでないハンドルは ERROR_INVALID_HANDLE で 0。"
+unsupported = ["Kernel32Case::ChildThreadPriority"]
+verified = ["procthr.golden: ids"]
+
+[[api]]
+module = "kernel32"
 name = "GetThreadLocale"
 contract = "スレッドの地域 = 既定の地域 (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
 unsupported = []
@@ -8899,6 +8934,13 @@ name = "GetThreadPriorityBoost"
 contract = "スレッドの優先度を上げないなら 1、上げるなら 0 を書いて TRUE。スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE で書かない。"
 unsupported = ["Kernel32Case::ChildThreadPriority"]
 verified = ["procthr.golden: boost"]
+
+[[api]]
+module = "kernel32"
+name = "GetThreadTimes"
+contract = "スレッドの始まりと終わりの時刻 (動いていれば終わりは 0)、核の時間 (0)、利用者の時間 (15.625 ミリ秒の倍数) を順に書いて TRUE。問えないハンドルは FALSE で書かない。"
+unsupported = ["Kernel32Case::ChildThreadPriority"]
+verified = ["procthr.golden: times"]
 
 [[api]]
 module = "kernel32"
@@ -9578,6 +9620,13 @@ verified = ["semname.golden: open, open_missing"]
 
 [[api]]
 module = "kernel32"
+name = "OpenThread"
+contract = "自分のプロセスのスレッドの番号 (終わっていてもハンドルが残っていれば。下位 2 ビットは見ない) なら、求めた権利だけを持つハンドル。他の番号は ERROR_INVALID_PARAMETER で NULL。"
+unsupported = ["Kernel32Case::RightsBeyondAllAccess", "Kernel32Case::ThreadId"]
+verified = ["procthr.golden: ids"]
+
+[[api]]
+module = "kernel32"
 name = "Process32First"
 contract = "写しの最初の項目 (番号 0 の [System Process]) を PROCESSENTRY32 の dwSize の後へ書いて TRUE。名前の終わりの 0 の後と dwSize は変えず、最後のエラーも変えない。dwSize が 296 より小さければ ERROR_BAD_LENGTH、写しでないハンドルは ERROR_INVALID_HANDLE で、項目に触れずに FALSE。"
 unsupported = ["Kernel32Case::SnapshotSizeAndHandle"]
@@ -9824,6 +9873,13 @@ verified = ["process.golden: handles.0, handles.1, handles.20, handles.255, hand
 
 [[api]]
 module = "kernel32"
+name = "SetPriorityClass"
+contract = "種類のビットのうち最も低い種類を覚えて TRUE (sake の進め方は変わらず、一覧の写しの優先度に見える)。種類の無い値は (ハンドルより先に) ERROR_INVALID_PARAMETER。背景の処理の始まりは種類を NORMAL にし、最中の始まりは 402、最中でない終わりは 403。"
+unsupported = ["Kernel32Case::ChildProcessSettings"]
+verified = ["procthr.golden: priority, background"]
+
+[[api]]
+module = "kernel32"
 name = "SetProcessPriorityBoost"
 contract = "0 でなければ、プロセスと今ある全てのスレッドの優先度を上げないことを覚えて TRUE。プロセスでないハンドルは ERROR_INVALID_HANDLE、PROCESS_SET_INFORMATION の無いハンドルは ERROR_ACCESS_DENIED で FALSE。"
 unsupported = ["Kernel32Case::ChildProcessSettings"]
@@ -9905,6 +9961,13 @@ name = "Sleep"
 contract = "0 は直ぐに戻る。INFINITE は戻らない。他は今からその時間の後まで呼んだスレッドを止める。"
 unsupported = []
 verified = ["semaphore.golden: woken.before, release.thread"]
+
+[[api]]
+module = "kernel32"
+name = "SwitchToThread"
+contract = "他に実行待ちのスレッドがあれば譲って 1、無ければ 0 (最後のエラーは変えない)。"
+unsupported = []
+verified = ["procthr.golden: switch"]
 
 [[api]]
 module = "kernel32"

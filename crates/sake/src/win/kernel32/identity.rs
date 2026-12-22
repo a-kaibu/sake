@@ -57,6 +57,17 @@ fn get_thread_id(ctx: &mut Ctx<'_, '_, Kernel32>, (thread,): (u32,)) -> Result<R
     }
 }
 
+/// 渡された番号 `id` が指すプロセスかスレッドの番号。
+///
+/// # 契約
+/// - 後: `id` の下位 2 ビットを 0 にした 4 の倍数 @kani(ids_are_multiples_of_four) @test(sake::guests procthr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
+pub(super) const fn numbered(id: u32) -> u32 {
+    id & !3
+}
+
 /// `OpenThread(権利, 継承, 番号)`。
 ///
 /// # 契約
@@ -72,18 +83,19 @@ fn open_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (access, _inherit, id): (u32, u3
     if access & !ThreadRef::ALL_ACCESS != 0 {
         return Err(unsupported(API, Kernel32Case::RightsBeyondAllAccess));
     }
-    let id = id & !3;
-    if ctx.parts().1.records.open_handle(id).is_none() {
+    let id = numbered(id);
+    if ctx.core().records.exit(id).is_none() {
         if needs::foreign_thread(ctx, id) {
             return Err(unsupported(API, Kernel32Case::ThreadId));
         }
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    match ctx.parts().1.handles.insert(Object::Thread(ThreadRef { id, access })) {
-        Some(handle) => Ok(Reply::Return(handle.0)),
-        None => {
-            ctx.parts().1.records.close(id).or(Err(state("開いたばかりのスレッドの記録")))?;
-            Err(End::Limit(Resource::HostMemory))
-        }
-    }
+    let Some(handle) = ctx.parts().1.handles.insert(Object::Thread(ThreadRef { id, access })) else {
+        return Err(End::Limit(Resource::HostMemory));
+    };
+    ctx.parts().1.records.open_handle(id).ok_or(state("開いたスレッドの記録が無い"))?;
+    Ok(Reply::Return(handle.0))
 }
+
+#[cfg(kani)]
+mod proofs;

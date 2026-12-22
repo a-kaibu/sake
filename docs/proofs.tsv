@@ -37,12 +37,14 @@ attributes_show_normal_only_alone	1	任意の 32 ビットの属性の値
 autocomplete_refusals	1	autocomplete::unattached: 任意の旗、Edit か、COM の全ての組。確かめる順
 averages_round_half_up	1	全ての四つの画素
 backed_extents_stay_inside_the_file	1	任意の 64 ビットのファイルの大きさと指定した大きさ
+background_modes	8	Settings::classify: 全ての値の二つの要求の列
 bad_pointer_spans	1	全ての番地と長さ
 bit_scan_finds_a_set_bit	1	全ての幅、全ての値、両方の向き
 calendar_request_rules	4	全ての u32 の呼び戻し・地域・暦・種類と二つのコードページ
 calendar_text_ascii	3	1252 の ASCII 一文字の文字列
 calendar_text_encoding	3	全ての文字
 change_filter	1	任意の 32 ビットのフィルタ、ファイルとディレクトリ
+charged_time	1	times の charged と system: 全ての 64 ビットの時間
 child_measured_arguments	1	任意の 7 つの引数
 child_name_ends_at	6	4 バイトまでのコマンド行と位置
 child_quoted_end	6	4 バイトまでの引用符で始まるコマンド行
@@ -300,6 +302,7 @@ gdiplus_matrix_order	1	GpMatrixOrder の全 u32 (Order::of)。
 gdiplus_nan_operands	1	単精度の四則の NaN の答え (settle) の、オペランドと答えの全てのビット列。NaN でない答えの値は除く (IEEE で決まる)
 gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
+handle_rights	1	granted: 全ての権利の組
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
 hfile_closed	1	任意の 32 ビットの CloseHandle の答え
@@ -307,6 +310,7 @@ hfile_created_attributes	1	任意の 32 ビットの属性
 hfile_open_modes	1	任意の 32 ビットの開き方
 high_products_are_floors	1	全ての 16 ビットの二つの値
 host_resize_has_no_continuation	1	u64 の全てのファイル・長さ・済んだ量
+ids_are_multiples_of_four	1	numbered: 全ての番号
 imagelist_cell	1	16 ビットの番号と 8 ビットの大きさ。枠が画像の大きさを持ち、違う番号の枠が重ならないこと。ゲストへの書き込みを除く
 imagelist_chunk	1	任意の残りと 4096 までの行の幅。4096 バイトも残りも超えず、行の倍数で必ず進むこと。流れの読み込みを除く
 imagelist_handles	1	任意の 32 ビットの最も大きいハンドルと、並びの無い場合。表の探索とビットマップの寿命を除く
@@ -426,6 +430,7 @@ plug_counts	1	全ての 32 ビットの読み込んだ数と印と三つの数�
 pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測った回し方と cookie の形。
 policy_answers_by_token	1	AppPolicyGet* のトークンの引数の全ての 32 ビットの値 (token・answer)。ゲストのメモリへ書くことを除く
 printf_fill_and_refusal	1	fill_of の任意の書式と長さ、integer_unmeasured の任意の書式と整数の種類と u32 の値。
+priority_classes	8	Class::of・bit・base: 全ての 32 ビットの値
 proc_lookup_decision	1	lookup の export の有無 (3 通り) と任意の互換層の関数の有無。
 process_error_modes	1	combined: 全ての前の値と渡した値
 processor_feature_rules	2	present の全 u32 の番号と bit の全ての語と位置。CPU に依らない番号 9・11・12・23 と 64 以上の答え。
@@ -486,6 +491,7 @@ sort_order_follows_primary_weights	3	主の重みだけの一文字は part で�
 stack_guarantees	1	Habits::guarantee: 0x1000 ページ未満の前の保証と、全ての大きさ
 startup_record_layout	18	startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
 summer_lies_between_the_cuts	1	in_summer: 全ての時刻
+switch_answers	1	switched: 全ての実行待ちの数
 system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の 2 バイトの名前、区切りと大文字小文字、前の部分の一文字の書き換え
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
 temp_name_shape	8	u16 の全ての番号と区切りの有無

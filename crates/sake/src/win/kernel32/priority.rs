@@ -16,6 +16,7 @@ use crate::end::or_limit;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::settings::granted;
 use crate::win::kernel32::sync::caller;
 
 /// スレッドの疑似ハンドルと優先度の関数。
@@ -117,8 +118,7 @@ pub(super) fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: 
         return caller(ctx, ctx.thread()).map(Ok);
     }
     match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Thread(thread)) if thread.access & right != 0 => Ok(Ok(thread.id)),
-        Some(Object::Thread(_)) => Ok(Err(WinError::ACCESS_DENIED)),
+        Some(Object::Thread(thread)) => Ok(granted(thread.access, right).map(|()| thread.id)),
         Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::Change(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Key(_)) | None => Ok(Err(WinError::INVALID_HANDLE)),
         Some(Object::ChildThread(_)) => Err(unsupported(api, Kernel32Case::ChildThreadPriority)),
     }
@@ -185,6 +185,17 @@ fn sleep(ctx: &mut Ctx<'_, '_, Kernel32>, (millis,): (u32,)) -> Result<Reply, En
     }
 }
 
+/// 他に `ready` 本の実行待ちのスレッドがあるときの SwitchToThread の答え。
+///
+/// # 契約
+/// - 後: 一本でもあれば 1、無ければ 0 @kani(switch_answers)
+///
+/// 篩型で絞らない: 数はどの値でも (0 と比べるだけ)
+#[flux_rs::spec(fn(usize) -> u32)]
+const fn switched(ready: usize) -> u32 {
+    if ready > 0 { 1 } else { 0 }
+}
+
 /// `SwitchToThread()`。互換層の関数から戻るスレッドは、いつも同じ優先度の実行待ちの列の後ろへ並ぶので、他に実行待ちがあれば譲る。
 ///
 /// # 契約
@@ -193,7 +204,7 @@ fn sleep(ctx: &mut Ctx<'_, '_, Kernel32>, (millis,): (u32,)) -> Result<Reply, En
 /// - 変える: なし
 /// - 失敗: 何も変えない
 fn switch_to_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(u32::from(ctx.env().kernel.ready_count() > 0)))
+    Ok(Reply::Return(switched(ctx.env().kernel.ready_count())))
 }
 
 /// スレッドを指すハンドルの指す先。

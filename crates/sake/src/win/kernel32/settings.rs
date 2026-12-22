@@ -179,6 +179,18 @@ fn own<R>(ctx: &mut Ctx<'_, '_, Kernel32>, act: impl FnOnce(&mut Habits) -> R) -
     Ok(act(habits))
 }
 
+/// 権利 `access` のハンドルで、`right` のどれかの権利の要ることができるか。
+///
+/// # 契約
+/// - 拒む: `access` が `right` のどれも持たなければ ERROR_ACCESS_DENIED @kani(handle_rights)
+/// - 後: 一つでも持てば `Ok` @kani(handle_rights) @test(sake::guests procthr::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
+#[flux_rs::spec(fn(u32, u32) -> Result<(), WinError>)]
+pub(super) const fn granted(access: u32, right: u32) -> Result<(), WinError> {
+    if access & right != 0 { Ok(()) } else { Err(WinError::ACCESS_DENIED) }
+}
+
 /// ハンドル `handle` が `right` のどれかの権利で指す、自分のプロセス。
 ///
 /// # 契約
@@ -192,8 +204,7 @@ pub(super) fn own_process(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle
         return Ok(Ok(()));
     }
     match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Process(access)) if access & right != 0 => Ok(Ok(())),
-        Some(Object::Process(_)) => Ok(Err(WinError::ACCESS_DENIED)),
+        Some(Object::Process(access)) => Ok(granted(access, right)),
         Some(Object::ChildProcess(_)) => Err(unsupported(api, Kernel32Case::ChildProcessSettings)),
         Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Key(_) | Object::Change(_)) | None => {
             Ok(Err(WinError::INVALID_HANDLE))

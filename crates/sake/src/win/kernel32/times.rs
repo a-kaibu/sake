@@ -26,6 +26,17 @@ pub static APIS: [Api; 3] = [
 /// 時計の割り込みの間隔 (100 ナノ秒の数、15.625 ミリ秒)。
 const TICK: u64 = 156_250;
 
+/// 100 ナノ秒の数 `ticks` を、過ぎた割り込みの分だけにしたもの。
+///
+/// # 契約
+/// - 後: `ticks` を超えない最大の [`TICK`] の倍数 @kani(charged_time)
+///
+/// 篩型で絞らない: 時間はどの値でも
+#[flux_rs::spec(fn(u64) -> u64)]
+const fn whole_ticks(ticks: u64) -> u64 {
+    ticks.saturating_sub(ticks % TICK)
+}
+
 /// CPU の時間 `nanos` ナノ秒を、過ぎた割り込みの数の 100 ナノ秒で数えたもの。
 ///
 /// # 契約
@@ -34,8 +45,7 @@ const TICK: u64 = 156_250;
 /// 篩型で絞らない: 時間はどの値でも
 #[flux_rs::spec(fn(u64) -> u64)]
 const fn charged(nanos: u64) -> u64 {
-    let hundreds = nanos / 100;
-    hundreds - hundreds % TICK
+    whole_ticks(nanos / 100)
 }
 
 /// 始まりから `uptime` (100 ナノ秒の数) の間に、全てのプロセスが `busy` ナノ秒を使ったシステムの、空き・核・利用者の時間。
@@ -45,9 +55,9 @@ const fn charged(nanos: u64) -> u64 {
 ///
 /// 篩型で絞らない: 時間はどの値でも (引き算と掛け算は端で止まる)
 #[flux_rs::spec(fn(u64, u64) -> [u64; 3])]
-const fn system(uptime: u64, busy: u64) -> [u64; 3] {
+fn system(uptime: u64, busy: u64) -> [u64; 3] {
     let user = charged(busy);
-    let whole = (uptime - uptime % TICK).saturating_mul(PROCESSORS.count_ones() as u64);
+    let whole = whole_ticks(uptime).saturating_mul(u64::from(PROCESSORS.count_ones()));
     let idle = whole.saturating_sub(user);
     [idle, idle, user]
 }
@@ -59,6 +69,9 @@ const fn system(uptime: u64, busy: u64) -> [u64; 3] {
 /// - 後: 四つの出力先に時刻と時間を書く @test(sake::guests procthr::the_default_host_matches_windows) @test(sake::guests rawptrk::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中の出力先に書けずに止まる
+///
+/// 篩型で絞らない: 番地と時刻はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, [Va; 4], Lifespan) -> Result<Reply, End>)]
 fn write_life(ctx: &mut Ctx<'_, '_, Kernel32>, [created, exited, kernel, user]: [Va; 4], life: Lifespan) -> Result<Reply, End> {
     for (at, ticks) in [(created, life.created), (exited, life.exited), (kernel, 0), (user, charged(life.spent))] {
         if let Err(reply) = ctx.write_or_raise(at, &file_time(ticks))? {

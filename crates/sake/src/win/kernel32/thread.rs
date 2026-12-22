@@ -13,6 +13,7 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 use crate::win::kernel32::priority::QUERY_ANY;
+use crate::win::kernel32::settings::granted;
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -68,8 +69,10 @@ fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u3
     const API: &str = "GetExitCodeThread";
     pseudo(API, handle)?;
     let id = match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Thread(thread)) if thread.access & QUERY_ANY != 0 => thread.id,
-        Some(Object::Thread(_)) => return ctx.fail(WinError::ACCESS_DENIED, FALSE),
+        Some(Object::Thread(thread)) => match granted(thread.access, QUERY_ANY) {
+            Ok(()) => thread.id,
+            Err(error) => return ctx.fail(error, FALSE),
+        },
         Some(Object::ChildThread(child)) => {
             let code = super::child::reported_exit_code(ctx.main_thread_exit_code(child.process)?);
             return write_exit_code(ctx, code_out, code);
