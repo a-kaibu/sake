@@ -1,7 +1,6 @@
 //! 一語の演算と簡約の検証: 32 ビットと 64 ビットの CPU の、手で組んだ値だけのブロックで、演算の値が整数の定義と、z3 の問いの
 //! 式の意味が実行と同じで、定数で割る割り算などの書き換えの前後が同値である。
 
-use sake_ssa::ir::vector::Packed;
 use sake_ssa::ir::{Bin, Block, Node, NodeOf, Step, Stop, Un, V128, Value, Wide};
 use sake_ssa::isa::{Isa, Statepoint, Word, X86};
 use sake_ssa::simplify::{simplify, unsigned_magic};
@@ -48,9 +47,9 @@ impl Probe for X64 {
     const FLAGS: sake_ssa::x64::Input = sake_ssa::x64::Input::Flags;
 
     fn state(nodes: &mut Vec<NodeOf<X64>>, value: Value, flags: Value) -> sake_ssa::x64::State {
-        let zero = V128(Value(u32::try_from(nodes.len()).unwrap()));
-        nodes.push(Node::Packed(Packed::Const([0, 0])));
-        sake_ssa::x64::State { regs: [value; 16], flags, rip: value, xmm: [zero; 16] }
+        let xmm = V128(Value(u32::try_from(nodes.len()).unwrap()));
+        nodes.push(Node::Input(sake_ssa::x64::Input::Xmm(sake_x64::XmmReg::ALL[0])));
+        sake_ssa::x64::State { regs: [value; 16], flags, rip: value, xmm: [xmm; 16] }
     }
 
     fn run(block: &Block<X64>, first: u64) -> u64 {

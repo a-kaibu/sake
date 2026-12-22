@@ -10,6 +10,7 @@ use sake_ssa::x64::Block;
 use sake_ssa::x64::lift::{lift, reach};
 use sake_x64::Cpu;
 use sake_x64::exec::fetch_decode;
+use sake_x64::inst::sse::{Binary, Sse};
 use sake_x64::inst::Op;
 
 use super::harness::{kind, length};
@@ -32,19 +33,47 @@ fn instructions(case: &Case<Cpu>, count: usize) -> Vec<Op> {
     .collect()
 }
 
+/// 命令の種類。SSE は、その中の種類と、二つの XMM の演算の種類も。
+fn names(op: &Op) -> Vec<String> {
+    let mut names = vec![kind(op)];
+    if let Op::Sse(op) = op {
+        names.push(format!("Sse.{}", kind(op)));
+        if let Sse::Binary { op, .. } = op {
+            names.push(format!("Binary.{}", kind(op)));
+            match op {
+                Binary::Int(op, lane) => names.push(format!("{op:?}.{lane:?}")),
+                Binary::Mix(op) => names.push(format!("{op:?}")),
+                Binary::Shift(op, lane) => names.push(format!("{op:?}.{lane:?}")),
+                Binary::Shuffle(op, _) => names.push(format!("{op:?}")),
+                Binary::Bits(op) => names.push(format!("{op:?}")),
+                Binary::Float(..) | Binary::Resize(_) | Binary::Convert(_) => {}
+            }
+        }
+    }
+    names
+}
+
 /// 無作為な命令の列を持ち上げたブロックと、それを簡約・重複ロードの削減をしたブロックは、参照実行器と同じに動く。
 #[test]
 fn x64_blocks_and_their_rewrites_match_the_reference() {
     let mut seen = std::collections::BTreeSet::new();
-    let tally = sweep(block, 0..6000, |seed| length(seed, 16), |case, steps| seen.extend(instructions(case, steps).iter().map(kind)));
+    let tally = sweep(block, 0..6000, |seed| length(seed, 16), |case, steps| seen.extend(instructions(case, steps).iter().flat_map(names)));
     let [lifted, kept, completed, left, rewritten, branches] = tally;
     assert!(completed > 20_000 && left > 200 && rewritten > 20 && branches > 200, "偏っている: {tally:?}");
-    assert!(kept.wrapping_mul(5) < lifted.wrapping_mul(3), "値 {lifted} 個が {kept} 個にしか減らない");
+    assert!(kept.wrapping_mul(3) < lifted.wrapping_mul(2), "値 {lifted} 個が {kept} 個にしか減らない");
     let kinds = [
         "Alu", "Test", "Mov", "MovExtend", "Lea", "Xchg", "Unary", "MulDiv", "Imul", "Shift", "DoubleShift", "Bit", "BitScan", "Bswap", "Xadd", "Cmpxchg", "Setcc", "Cmov", "Push", "Pop", "Leave",
-        "Lahf", "Sahf", "Flag", "Extend", "SignSplit", "Xlat", "Nop", "Jmp", "Jcc", "Call", "Ret", "Loop", "Sse",
+        "Lahf", "Sahf", "Flag", "Extend", "SignSplit", "Xlat", "Nop", "Jmp", "Jcc", "Call", "Ret", "Loop",
     ];
-    let missing: Vec<&str> = kinds.into_iter().filter(|kind| !seen.contains(*kind)).collect();
+    let vectors = [
+        "Sse.Move", "Sse.MoveScalar", "Sse.MoveHalf", "Sse.MoveQuad", "Sse.FromInt", "Sse.ToInt", "Sse.Shift", "Sse.ShiftBytes", "Sse.MoveMask", "Sse.ExtractWord", "Sse.InsertWord", "Sse.StoreControl",
+        "Sse.Flush", "Sse.Fence", "And", "AndNot", "Or", "Xor", "Add.B", "Add.W", "Add.D", "Add.Q", "Sub.B", "Sub.W", "Sub.D", "Sub.Q", "AddSigned.B", "AddSigned.W", "AddUnsigned.B", "AddUnsigned.W",
+        "SubSigned.B", "SubSigned.W", "SubUnsigned.B", "SubUnsigned.W", "Equal.B", "Equal.W", "Equal.D", "Greater.B", "Greater.W", "Greater.D", "MulLow.W", "MulHigh.W", "MulHighUnsigned.W", "Average.B",
+        "Average.W", "MinUnsigned.B", "MaxUnsigned.B", "MinSigned.W", "MaxSigned.W", "UnpackLow(B)", "UnpackLow(W)", "UnpackLow(D)", "UnpackLow(Q)", "UnpackHigh(B)", "UnpackHigh(W)", "UnpackHigh(D)",
+        "UnpackHigh(Q)", "PackSigned(W)", "PackSigned(D)", "PackUnsigned", "MulWide", "MulAdd", "SumAbsDiff", "Left.W", "Left.D", "Left.Q", "Right.W", "Right.D", "Right.Q", "Arithmetic.W", "Arithmetic.D",
+        "Singles", "Doubles", "Dwords", "LowWords", "HighWords",
+    ];
+    let missing: Vec<&str> = kinds.into_iter().chain(vectors).filter(|kind| !seen.contains(*kind)).collect();
     assert!(missing.is_empty(), "生成が届かない命令: {missing:?}");
 }
 

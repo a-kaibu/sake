@@ -289,6 +289,12 @@ pub trait Lanes: Copy + Debug + Eq + Hash {
     /// # 契約
     /// - 後: 作る値の種類 @test(vector_nodes_mean_what_the_lane_functions_compute)
     fn kind(self) -> Kind;
+    /// 既にある 128 ビットの値と同じ値。
+    ///
+    /// # 契約
+    /// - 拒む: 128 ビットの値を持たない CPU なら `None`
+    /// - 後: `value` と同じ 128 ビットの値を作る演算 @test(vector_nodes_mean_what_the_lane_functions_compute)
+    fn same(value: Value) -> Option<Self>;
     /// 使う値を `map` で置き換えた演算。
     ///
     /// # 契約
@@ -333,6 +339,10 @@ impl Lanes for NoVector {
 
     fn kind(self) -> Kind {
         match self {}
+    }
+
+    fn same(_value: Value) -> Option<NoVector> {
+        None
     }
 
     fn map(self, _map: impl FnMut(Value) -> Value) -> NoVector {
@@ -595,6 +605,10 @@ impl Lanes for Packed {
             Packed::Half(..) | Packed::Mask(..) => Kind::Word,
             Packed::Const(_) | Packed::Join(_) | Packed::Splat(..) | Packed::Shift(..) | Packed::Bin(..) | Packed::Un(..) | Packed::Pick(..) | Packed::Shuffle(..) => Kind::Vector,
         }
+    }
+
+    fn same(value: Value) -> Option<Packed> {
+        Some(Packed::Bin(VectorBin::Or, [V128(value); 2]))
     }
 
     fn map(self, mut map: impl FnMut(Value) -> Value) -> Packed {

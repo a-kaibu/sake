@@ -8,7 +8,7 @@
 
 use alloc::string::String;
 
-use crate::ir::{Bin, Block, Node, NodeOf, Value, Wide};
+use crate::ir::{Bin, Block, Kind, Node, NodeOf, Value, Wide};
 use crate::isa::{Entry, Isa, Statepoint, Word, amount};
 
 use super::{Shape, comparable};
@@ -220,10 +220,14 @@ pub fn linear_equivalence<M: Isa>(a: &Block<M>, b: &Block<M>) -> Result<String, 
     if !a.effects.is_empty() || !b.effects.is_empty() {
         return Err(Linear::Effects);
     }
-    let modulus = modulus::<M::Word>();
     let mut out = String::from("(set-logic QF_LIA)\n");
     for input in M::Input::all() {
         let name = input.name();
+        // 128 ビットの入口は、どの式も使わない値 (Packed は線形でない)。等しいかだけを比べる。
+        let modulus = match input.kind() {
+            Kind::Word => alloc::format!("{}", modulus::<M::Word>()),
+            Kind::Vector => String::from("340282366920938463463374607431768211456"),
+        };
         out.push_str(&alloc::format!("(declare-const {name} Int)\n(assert (and (<= 0 {name}) (< {name} {modulus})))\n"));
     }
     for (prefix, block) in [('a', a), ('b', b)] {

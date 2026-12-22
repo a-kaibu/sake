@@ -194,6 +194,7 @@ fn vector_nodes_mean_what_the_lane_functions_compute() {
             }
         }
     }
+    assert_eq!(Packed::same(Value(7)), Some(Packed::Bin(VectorBin::Or, [V128(Value(7)); 2])));
     for width in [Tiny::B.lane(), Tiny::W.lane(), Short::D.lane(), Middle::D.halved()] {
         assert!(width.bits() <= 32);
     }
