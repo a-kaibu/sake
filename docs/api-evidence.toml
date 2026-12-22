@@ -140,6 +140,36 @@ kani = "advapi_token_member"
 domain = "トークンの所属"
 
 [[check]]
+apis = ["advapi32!ConvertSidToStringSidA", "advapi32!ConvertSidToStringSidW"]
+clauses = []
+kani = "sid_text_bytes"
+domain = "全ての版・権限・二つの部分での、SID のバイトの並び"
+
+[[check]]
+apis = ["advapi32!ConvertStringSidToSidA", "advapi32!ConvertStringSidToSidW"]
+clauses = []
+kani = "sid_text_numbers"
+domain = "4 単位までの全ての並びでの、数の読み方"
+
+[[check]]
+apis = ["advapi32!CreateWellKnownSid"]
+clauses = []
+kani = "domain_sids_append_one_part"
+domain = "24 バイトの全ての領域の SID と全ての部分"
+
+[[check]]
+apis = ["advapi32!CreateWellKnownSid"]
+clauses = []
+kani = "known_sids_match_only_themselves"
+domain = "全ての権限と 6 個までの部分での、決まった SID のバイト"
+
+[[check]]
+apis = ["advapi32!GetSidLengthRequired", "advapi32!GetLengthSid", "advapi32!CopySid", "advapi32!EqualSid", "advapi32!GetSidIdentifierAuthority", "advapi32!GetSidSubAuthority", "advapi32!GetSidSubAuthorityCount"]
+clauses = []
+kani = "sid_places"
+domain = "全ての部分の数と番号での、SID の大きさと部分の場所"
+
+[[check]]
 apis = ["advapi32!GetTokenInformation", "advapi32!OpenProcessToken"]
 clauses = []
 kani = "advapi_token_answer"
@@ -150,6 +180,18 @@ apis = ["advapi32!GetUserNameA"]
 clauses = []
 kani = "account_name_room"
 domain = "名前の収まる入れ物の大きさ"
+
+[[check]]
+apis = ["advapi32!IsValidSid", "advapi32!InitializeSid"]
+clauses = []
+kani = "sid_validity"
+domain = "版と部分の数の全ての値での、SID の正しさ"
+
+[[check]]
+apis = ["advapi32!IsWellKnownSid"]
+clauses = []
+kani = "known_sid_shapes"
+domain = "28 バイトの全ての SID と全ての種類と部分での、領域とログオンの種類の形"
 
 [[check]]
 apis = ["advapi32!RegOpenKeyA", "advapi32!RegEnumValueA"]

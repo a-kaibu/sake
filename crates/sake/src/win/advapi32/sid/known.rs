@@ -15,7 +15,7 @@ use crate::win::cases::Advapi32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 
-use super::REVISION;
+use super::{HEAD, REVISION, sid_len};
 use super::memory::{MOST_SUB_AUTHORITIES, read_valid};
 
 /// 決まった SID の関数。
@@ -36,7 +36,7 @@ enum Known {
 }
 
 /// 種類 0 からの SID の決まり方。
-static KNOWN: [Known; 121] = [
+static KNOWN: [Known; 122] = [
     Known::Fixed(0, &[0]),
     Known::Fixed(1, &[0]),
     Known::Fixed(2, &[0]),
@@ -158,6 +158,7 @@ static KNOWN: [Known; 121] = [
     Known::Fixed(18, &[3]),
     Known::Fixed(5, &[32, 583]),
     Known::Fixed(5, &[32, 584]),
+    Known::Fixed(5, &[32, 585]),
 ];
 
 /// ログオンごとの SID (S-1-5-5-X-Y) の種類。作れないが、当てはまるかは答える。
@@ -171,7 +172,7 @@ const DOMAIN_HEAD: [u8; 12] = [1, 5, 0, 0, 0, 0, 0, 5, 21, 0, 0, 0];
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 表の値。表の外の種類は `Known::None` @kani(known_sids_match_only_themselves) @test(sake::guests sidtext::the_default_host_matches_windows)
+/// - 後: 表の値。表の外の種類は `Known::None` @test(sake::guests sidtext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はゲストの値で、u32 の全ての値をとる
 #[flux_rs::spec(fn(u32) -> Known)]
@@ -180,6 +181,28 @@ fn known(kind: u32) -> Known {
         Some(known) => *known,
         None => Known::None,
     }
+}
+
+/// 決まった SID のうち最も長いもの (部分が 6 個) の大きさ。
+const LONGEST_FIXED: usize = 32;
+
+/// 権限の最後のバイトが `authority`、部分が `parts` の SID のバイトと、使う長さ。
+///
+/// # 契約
+/// - 拒む: 部分が 6 個を超えれば `None`
+/// - 後: 版 1・部分の数・権限・部分の並びと、8 + 4 × 部分の数 @kani(known_sids_match_only_themselves) @test(sake::guests sids::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 並びはどの長さでも (収まらなければ断る)
+#[flux_rs::spec(fn(u8, &[u32]) -> Option<([u8; 32], usize)>)]
+fn fixed(authority: u8, parts: &[u32]) -> Option<([u8; LONGEST_FIXED], usize)> {
+    let len = sid_len(u8::try_from(parts.len()).ok()?);
+    let mut bytes = [0u8; LONGEST_FIXED];
+    let head = [REVISION, u8::try_from(parts.len()).ok()?, 0, 0, 0, 0, 0, authority];
+    bytes.first_chunk_mut::<8>()?.copy_from_slice(&head);
+    for (slot, part) in bytes.get_mut(HEAD..len)?.chunks_exact_mut(4).zip(parts) {
+        slot.copy_from_slice(&part.to_le_bytes());
+    }
+    Some((bytes, len))
 }
 
 /// 決まり方 `known` と領域の SID `domain` から作った SID のバイト。
@@ -193,11 +216,8 @@ fn known(kind: u32) -> Known {
 fn made(known: Known, domain: Option<&[u8]>) -> Option<Vec<u8>> {
     match known {
         Known::Fixed(authority, parts) => {
-            let mut bytes = vec![REVISION, u8::try_from(parts.len()).ok()?, 0, 0, 0, 0, 0, authority];
-            for part in parts {
-                bytes.extend_from_slice(&part.to_le_bytes());
-            }
-            Some(bytes)
+            let (bytes, len) = fixed(authority, parts)?;
+            Some(bytes.get(..len)?.to_vec())
         }
         Known::Domain(part) => {
             let mut bytes = domain?.to_vec();
@@ -213,25 +233,25 @@ fn made(known: Known, domain: Option<&[u8]>) -> Option<Vec<u8>> {
     }
 }
 
-/// SID のバイト `sid` が種類 `kind` に当てはまるか。
+/// SID のバイト `sid` が、決まり方が `known` の種類 `kind` に当てはまるか。
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: 決まった SID は同じバイト、領域の種類は S-1-5-21 の後に部分が三つと決まった部分の一つ、ログオンの種類は S-1-5-5 の後に部分が二つ。他の種類は偽 @kani(known_sids_match_only_themselves) @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
+/// - 後: 決まった SID は同じバイト、領域の種類は S-1-5-21 の後に部分が三つと決まった部分の一つ、ログオンの種類は S-1-5-5 の後に部分が二つ。他の種類は偽 @kani(known_sid_shapes) @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: SID はゲストのメモリのもので、どの長さでも (比べるだけ)
-#[flux_rs::spec(fn(u32, &[u8]) -> bool)]
-fn matches(kind: u32, sid: &[u8]) -> bool {
-    match known(kind) {
-        Known::Fixed(..) => made(known(kind), None).is_some_and(|bytes| bytes == sid),
+#[flux_rs::spec(fn(Known, u32, &[u8]) -> bool)]
+fn matches(known: Known, kind: u32, sid: &[u8]) -> bool {
+    match known {
+        Known::Fixed(authority, parts) => fixed(authority, parts).is_some_and(|(bytes, len)| bytes.get(..len) == Some(sid)),
         Known::Domain(part) => sid.len() == 28 && sid.starts_with(&DOMAIN_HEAD) && sid.ends_with(&part.to_le_bytes()),
         Known::None => kind == LOGON_IDS && sid.len() == 20 && sid.starts_with(&LOGON_HEAD),
     }
 }
 
 /// # 契約
-/// - 拒む: NULL でない読めない領域と、大きさの足りる NULL の入れ物は `Unsupported`。大きさと入れ物に触れなければ access violation の返事
-/// - 後: 領域が NULL でなく正しくないか、[`made`] が作れなければ何も書かずに ERROR_INVALID_PARAMETER。大きさが足りなければ要る大きさだけを書いて ERROR_INSUFFICIENT_BUFFER (どちらも FALSE)。足りれば SID と大きさを書いて TRUE で、最後のエラーは変えない @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
+/// - 拒む: 大きさの足りる NULL の入れ物は `Unsupported`。大きさと入れ物に触れなければ access violation の返事
+/// - 後: 領域が NULL でなく、読めないか正しくないか、[`made`] が作れなければ何も書かずに ERROR_INVALID_PARAMETER。大きさが足りなければ要る大きさだけを書いて ERROR_INSUFFICIENT_BUFFER (どちらも FALSE)。足りれば SID と大きさを書いて TRUE で、最後のエラーは変えない @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — SID を書いた後で大きさを書く途中で止まる
 ///
@@ -246,7 +266,7 @@ fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, si
     let base = if domain.get() == 0 {
         None
     } else {
-        let Some(base) = read_valid(ctx, API, domain)? else {
+        let Some(base) = read_valid(ctx, domain)? else {
             return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
         };
         Some(base)
@@ -254,7 +274,7 @@ fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, si
     let Some(bytes) = made(known(kind), base.as_deref()) else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
-    let need = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
+    let need = crate::guest::len32(bytes.len()).ok_or(unsupported(API, Advapi32Case::UnwritableReceiver))?;
     if room < need {
         if let Err(reply) = ctx.write_or_raise(size, &need.to_le_bytes())? {
             return Ok(reply);
@@ -274,16 +294,16 @@ fn create_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (kind, domain, sid, si
 }
 
 /// # 契約
-/// - 拒む: 読めない SID (NULL も) は `Unsupported`
-/// - 後: 正しくない SID は FALSE で最後のエラーを変えない。正しければ [`matches`] かを返して、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
+/// - 拒む: kome の失敗は `End`
+/// - 後: 正しくない SID (NULL も読めないものも) は FALSE で最後のエラーを変えない。正しければ [`matches`] かを返して、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, u32)) -> Result<Reply, End>)]
 fn is_well_known_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, kind): (Va, u32)) -> Result<Reply, End> {
-    match read_valid(ctx, "IsWellKnownSid", sid)? {
-        Some(bytes) => ctx.fail(WinError::SUCCESS, if matches(kind, &bytes) { TRUE } else { FALSE }),
+    match read_valid(ctx, sid)? {
+        Some(bytes) => ctx.fail(WinError::SUCCESS, if matches(known(kind), kind, &bytes) { TRUE } else { FALSE }),
         None => Ok(Reply::Return(FALSE)),
     }
 }

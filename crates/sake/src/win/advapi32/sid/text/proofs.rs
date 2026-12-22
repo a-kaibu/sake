@@ -1,6 +1,6 @@
 //! SID の文字の数の読み方とバイトの並びの証明 (`digit`・`number`・`bytes_of`)。文字の全体は guest/sids.c と guest/sidtext.c の縦断試験。
 
-use super::{bytes_of, digit, number};
+use super::{bytes_of, digit, number, saturated};
 
 /// 全ての単位で、桁の値は基数より小さく、10 進の桁は 16 進でも同じ値になる。
 #[kani::proof]
@@ -13,6 +13,8 @@ fn sid_text_digits() {
     assert!(sixteen.is_none_or(|value| value < 16));
     let letter = u8::try_from(unit).is_ok_and(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_digit());
     assert_eq!(sixteen.is_some() && ten.is_none(), letter);
+    let value: u64 = kani::any();
+    assert_eq!(u64::from(saturated(value)), value.min(0xFFFF_FFFF));
 }
 
 /// 4 単位までの全ての並びで、数は先頭の桁の全てを読み、残りは桁で始まらず、桁が無ければ断る。
@@ -20,8 +22,10 @@ fn sid_text_digits() {
 #[kani::unwind(6)]
 fn sid_text_numbers() {
     let units: [u16; 4] = kani::any();
-    let hex = units[0] == 0x30 && (units[1] == 0x58 || units[1] == 0x78);
-    let start = if hex { 2 } else { 0 };
+    let marked = units[0] == 0x30 && (units[1] == 0x58 || units[1] == 0x78);
+    let sixteen: bool = kani::any();
+    let hex = marked || sixteen;
+    let start = if marked { 2 } else { 0 };
     let mut value = 0u64;
     let mut end = start;
     while end < 4 {
@@ -29,7 +33,7 @@ fn sid_text_numbers() {
         value = value * if hex { 16 } else { 10 } + u64::from(digit);
         end += 1;
     }
-    match number(&units) {
+    match number(&units, sixteen) {
         None => assert_eq!(end, start),
         Some((read, rest)) => {
             assert!(end > start);

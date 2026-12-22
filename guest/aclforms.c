@@ -5,10 +5,11 @@
  * - 項目の種類 0〜0x18 を、版 2・3・4 の一覧に、正しい SID・版の壊れた SID・部分の数の大きすぎる SID・小さい項目で置いて確かめる。
  *   物の種類の旗のある項目 (5〜8・0xB〜0xF) は、旗 0〜3 の SID の場所も。
  * - 項目の大きさの端数、一覧の大きさの端数と、InitializeAcl の 0xFFFD・0xFFFE、二つ以上の引数の誤り。
+ * - 組になった項目 (4)・方針の項目 (0x13)・属性の項目 (0x12・0x15)・知らない種類の、形と大きさ。
  * - 足す・入れるときに、一覧・版・旗・SID・大きさの誤りを二つずつ重ねて、どのエラーが先か。
  * - GetAce・GetAclInformation に、壊れた一覧と NULL。
  *
- * 各呼び出しの前に最後のエラーを 1234 にする。
+ * 大きさ 0 の項目を AddAce に渡すと Windows は並びを進めずに戻らないので、呼ばない。各呼び出しの前に最後のエラーを 1234 にする。
  */
 #include "out.h"
 
@@ -128,6 +129,85 @@ static void types(void) {
     }
 }
 
+/* 項目の `at` のバイト (一覧の先頭から) に SID を置く。 */
+static void place(DWORD at, const DWORD *sid) {
+    DWORD i;
+    for (i = 0; i < 16; i++) {
+        ((BYTE8 *)acl)[at + i] = ((const BYTE8 *)sid)[i];
+    }
+}
+
+static void shapes(void) {
+    static const BYTE8 SPECIAL[] = {0x12, 0x13, 0x15};
+    static const WORD16 SIZES[] = {24, 28, 32, 40, 64};
+    BYTE8 revision;
+    DWORD i;
+    DWORD k;
+    for (revision = 2; revision <= 4; revision++) {
+        put_value("compound revision", revision);
+        for (i = 0; i < 4; i++) {
+            /* 48 バイトの項目: 組の種類 (i)、二つの SID。 */
+            one_ace(revision, 4, 44, 20, users, i);
+            place(36, users);
+            put_value(" kind", i);
+            put_value(" both", valid());
+            place(36, broken);
+            put_value(" second_broken", valid());
+            place(36, users);
+            place(20, broken);
+            put_value(" first_broken", valid());
+        }
+        one_ace(revision, 4, 28, 20, users, 1);
+        put_value(" one_sid", valid());
+        one_ace(revision, 4, 40, 20, users, 1);
+        place(36, users);
+        put_value(" cut", valid());
+        one_ace(revision, 4, 48, 20, users, 1);
+        place(36, users);
+        put_value(" longer", valid());
+        put("\r\n");
+    }
+    for (k = 0; k < sizeof SPECIAL; k++) {
+        put_value("special type", SPECIAL[k]);
+        for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) {
+            one_ace(2, SPECIAL[k], SIZES[i], 16, users, 0);
+            put_value(" size", SIZES[i]);
+            put_value(" valid", valid());
+        }
+        one_ace(2, SPECIAL[k], 20, 16, users, 0);
+        ((BYTE8 *)acl)[17] = 1;
+        ((BYTE8 *)acl)[23] = 17;
+        put_value(" policy", valid());
+        ((WORD16 *)acl)[5] = 24;
+        put_value(" policy24", valid());
+        ((WORD16 *)acl)[5] = 20;
+        ((BYTE8 *)acl)[23] = 1;
+        acl[6] = 0;
+        put_value(" world", valid());
+        ((WORD16 *)acl)[5] = 40;
+        put_value(" world40", valid());
+        put("\r\n");
+    }
+    put("unknown type");
+    for (i = 1; i <= 9; i++) {
+        one_ace(2, 0x16, (WORD16)i, 0, NULL, 0);
+        put_value(" size", i);
+        put_value(" valid", valid());
+    }
+    one_ace(2, 0x55, 192, 0, NULL, 0);
+    put_value(" full", valid());
+    one_ace(2, 0x55, 196, 0, NULL, 0);
+    put_value(" over", valid());
+    put("\r\n");
+    SetLastError(MARK);
+    answer("unreadable", (DWORD)IsValidAcl((const void *)0x1000u));
+    SetLastError(MARK);
+    answer(" add", (DWORD)AddAccessAllowedAce((void *)0x1000u, 2, 1, users));
+    SetLastError(MARK);
+    answer(" insert", (DWORD)AddAce((void *)0x1000u, 2, 0, list, 0));
+    put("\r\n");
+}
+
 static void edges(void) {
     static const WORD16 SIZES[] = {24, 25, 26, 27, 28, 191, 192, 193, 196};
     static const DWORD INITIAL[] = {0xFFFC, 0xFFFD, 0xFFFE, 0xFFFF, 7};
@@ -234,9 +314,6 @@ static void inserts(void) {
     broken_list(0);
     SetLastError(MARK);
     answer("insert.bytes3", (DWORD)AddAce(acl, 2, 0, list, 3));
-    ((WORD16 *)list)[1] = 0;
-    SetLastError(MARK);
-    answer(" zero_sized", (DWORD)AddAce(acl, 2, 0, list, 24));
     ((WORD16 *)list)[1] = 26;
     SetLastError(MARK);
     answer(" size26", (DWORD)AddAce(acl, 2, 0, list, 26));
@@ -283,6 +360,7 @@ void entry(void) {
     put("aclforms: start\r\n");
     prepare();
     types();
+    shapes();
     edges();
     precedence();
     inserts();

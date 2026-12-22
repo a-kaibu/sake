@@ -253,8 +253,10 @@ static void reads(void) {
     answer("llseek.closed", (DWORD)_llseek(file, 0, 0));
 }
 
-/* 触れないバッファと、最初の 2 バイトだけが触れるバッファと、見張りのページのバッファ (二回目は見張りの外れた後) の WriteFile。 */
-static void untouchable(const char *label, HANDLE file) {
+/* 触れないバッファと、最初の 2 バイトだけが触れるバッファと、`guarded` なら見張りのページのバッファ (二回目は見張りの外れた後) の
+   WriteFile。書き溜めの効いたファイル (何度も書いた標準出力) では、Windows は見張りに触れた後で書き直して成功するので、
+   見張りは開いたばかりのファイルだけで測る。 */
+static void untouchable(const char *label, HANDLE file, BOOL guarded) {
     char *page = VirtualAlloc(NULL, 4096, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     DWORD done = MARK;
     DWORD result;
@@ -276,6 +278,9 @@ static void untouchable(const char *label, HANDLE file) {
     put_value(" error", error);
     put_value(" done", done);
     put("\r\n");
+    if (!guarded) {
+        return;
+    }
     for (error = 0; error < 4096; error++) {
         page[error] = 'g';
     }
@@ -329,8 +334,8 @@ static void writes(void) {
     answer("lwrite.untouchable", _lwrite(file, UNTOUCHABLE, 4));
     SetLastError(MARK);
     answer("hwrite.untouchable", (DWORD)_hwrite(file, UNTOUCHABLE, 4));
-    untouchable("writefile", (HANDLE)(DWORD)file);
-    untouchable("writefile.stdout", out);
+    untouchable("writefile", (HANDLE)(DWORD)file, TRUE);
+    untouchable("writefile.stdout", out, FALSE);
     content("untouchable.content", "w.tmp");
     _lclose(file);
     file = _lopen("w.tmp", 1);

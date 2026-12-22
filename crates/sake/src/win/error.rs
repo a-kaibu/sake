@@ -170,13 +170,13 @@ impl WinError {
     /// writefile) ので、呼び手は必ず向きを言う。
     ///
     /// # 契約
-    /// - 後: 見張りに触れたなら GUARD_PAGE_VIOLATION。他は、カーネルが書く受け取り先なら NOACCESS、読む渡し元なら INVALID_USER_BUFFER @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests lfile::the_default_host_matches_windows)
+    /// - 後: カーネルが読む渡し元なら INVALID_USER_BUFFER。書く受け取り先なら、見張りに触れたら GUARD_PAGE_VIOLATION、他は NOACCESS @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests lfile::the_default_host_matches_windows)
     #[must_use]
     pub const fn of_buffer(fault: sake_cpu::exec::MemFault, side: Side) -> WinError {
         match (fault.cause, side) {
-            (sake_cpu::exec::Cause::Guard, Side::Out | Side::In) => WinError::GUARD_PAGE_VIOLATION,
+            (sake_cpu::exec::Cause::Guard, Side::Out) => WinError::GUARD_PAGE_VIOLATION,
             (sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection, Side::Out) => WinError::NOACCESS,
-            (sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection, Side::In) => WinError::INVALID_USER_BUFFER,
+            (sake_cpu::exec::Cause::Guard | sake_cpu::exec::Cause::NotPresent | sake_cpu::exec::Cause::Protection, Side::In) => WinError::INVALID_USER_BUFFER,
         }
     }
     /// ERROR_NOT_A_REPARSE_POINT

@@ -1,7 +1,7 @@
 //! 互換層の関数の台帳: 実装の表 (`api!`) と docs/apis.toml の関数、扱わない使い方の列挙子 (`<DLL>Case::<名前>`) が一致する。引数の数は処理の関数の
 //! 引数の型から決まる (`api::arity`) ので台帳に書かない。
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
 
@@ -161,6 +161,29 @@ fn cases_listed(sources: &[(&str, &str)], entries: &[(usize, Api)], report: &mut
             report.add(APIS_TOML, *at, format!("{}: 台帳の扱わない使い方 {case} は列挙に無い", api.name));
         }
     }
+    foreign_cases(sources, entries, report);
+}
+
+/// 台帳の扱わない使い方は、その関数の DLL のものか、その DLL の実装が呼ぶ DLL のものである (他の関数の項目を写し間違えない)。
+/// 実装のフォルダーの無い DLL (sake 自身の関数) は調べない。
+fn foreign_cases(sources: &[(&str, &str)], entries: &[(usize, Api)], report: &mut Report) {
+    let mut called: BTreeMap<(&str, String), bool> = BTreeMap::new();
+    for (at, api) in entries {
+        for case in &api.unsupported {
+            let Some(owner) = case.split_once("Case::").map(|(owner, _)| owner.to_ascii_lowercase()) else { continue };
+            let known = *called.entry((api.module.as_str(), owner.clone())).or_insert_with(|| owner == api.module || calls(sources, &api.module, &owner));
+            if !known {
+                report.add(APIS_TOML, *at, format!("{}!{}: 扱わない使い方 {case} は、{} の実装が呼ばない DLL のもの", api.module, api.name, api.module));
+            }
+        }
+    }
+}
+
+/// DLL `module` の実装が、DLL (か共通の核) `other` の名前を使うか。実装が無ければ真。
+fn calls(sources: &[(&str, &str)], module: &str, other: &str) -> bool {
+    let folder = format!("{WIN_DIR}{module}/");
+    let mut files = sources.iter().filter(|(path, _)| path.starts_with(&folder)).peekable();
+    files.peek().is_none() || files.any(|(_, text)| text.lines().map(crate::code).any(|line| line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).any(|word| word == other)))
 }
 
 /// 規則 api-ledger と、それが検出しなければならない壊し方。
@@ -183,6 +206,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(APIS_TOML, |text| text.replace("User32Case::SystemMessageToOtherProcess", "User32Case::Broadcast")),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("unsupported = [", "unsupported = [\"Kernel32Case::NoLongerStopped\", ", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("contract = \"", "contract = \" \"\n# ", 1)),
+        // 他の DLL の関数の扱わない使い方を、呼ばない DLL の関数へ写し間違える。
+        |repo| repo.edit(APIS_TOML, |text| text.replacen("unsupported = [\"Kernel32Case::DriveNameUnmeasured\"", "unsupported = [\"Wtsapi32Case::OtherThreadsWindow\"", 1)),
         // 名前に `_` のある DLL (ws2_32) の表の行も読む。
         |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"WSAStartup\"", "name = \"WSAStartupEx\"", 1)),
     ],

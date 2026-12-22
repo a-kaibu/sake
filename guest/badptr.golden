@@ -12,7 +12,7 @@ read last_byte bytes=0x00000001 result=0x00000000 error=0x000004d2
 read kernel bytes=0x00000001 result=0x00000001 error=0x000004d2
 read top bytes=0x00000001 result=0x00000001 error=0x000004d2
 read wraps bytes=0xffffffff result=0x00000001 error=0x000004d2
-read wraps_over bytes=0xfef20000 result=0x00000001 error=0x000004d2
+read wraps_over result=0x00000001 error=0x000004d2
 code null result=0x00000001 error=0x000004d2
 code data result=0x00000000 error=0x000004d2
 code noaccess result=0x00000001 error=0x000004d2

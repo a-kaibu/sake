@@ -8,7 +8,7 @@
 mod proofs;
 
 use crate::end::End;
-use crate::guest::{Va, le_bytes};
+use crate::guest::{Va, le_bytes, len32};
 use crate::text::Wide;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
@@ -31,6 +31,10 @@ pub static APIS: [Api; 4] = [
 
 /// 読む文字の数の上限 (部分は 2 文字以上なので、収まる文字の部分の数は 255 を超えない)。
 const LONGEST: usize = 512;
+/// 版・権限・部分の区切り。
+const DASH: u16 = 0x2D;
+/// 記述子の文字の中で SID の後に来る文字 (`)`・`,`・`;`)。
+const ENDINGS: [u16; 3] = [0x29, 0x2C, 0x3B];
 /// 権限の上限 (48 ビット)。
 const MOST_AUTHORITY: u64 = 0xFFFF_FFFF_FFFF;
 
@@ -147,19 +151,30 @@ fn digit(unit: u16, hex: bool) -> Option<u8> {
     u8::try_from(unit.wrapping_sub(from)).ok()
 }
 
-/// `units` の先頭の数と、その後の並び。
+/// `units` が 16 進の印 (0x か 0X) で始まるか。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 0 の後が x か X なら真 @kani(sid_text_numbers)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (先頭を見るだけ)
+#[flux_rs::spec(fn(&[u16]) -> bool)]
+fn marked(units: &[u16]) -> bool {
+    units.first() == Some(&0x30) && matches!(units.get(1), Some(0x58 | 0x78))
+}
+
+/// `units` の先頭の数と、その後の並び。`sixteen` なら印が無くても 16 進で読む。
 ///
 /// # 契約
 /// - 拒む: 桁が一つも無ければ `None`
-/// - 後: 0x か 0X で始まれば 16 進、でなければ 10 進の値 (64 ビットを超えれば上限に止まる) と、桁の後の並び @kani(sid_text_numbers) @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
+/// - 後: `sixteen` か、0x か 0X で始まれば 16 進、でなければ 10 進の値 (64 ビットを超えれば上限に止まる) と、桁の後の並び @kani(sid_text_numbers) @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (前から読むだけ)
-#[flux_rs::spec(fn(&[u16]) -> Option<(u64, &[u16])>)]
-fn number(units: &[u16]) -> Option<(u64, &[u16])> {
-    let (hex, mut rest) = match units {
-        [0x30, 0x58 | 0x78, rest @ ..] => (true, rest),
-        _ => (false, units),
-    };
+#[flux_rs::spec(fn(&[u16], bool) -> Option<(u64, &[u16])>)]
+fn number(units: &[u16], sixteen: bool) -> Option<(u64, &[u16])> {
+    let marked = marked(units);
+    let hex = sixteen || marked;
+    let mut rest = if marked { units.get(2..).unwrap_or_default() } else { units };
     let base = if hex { 16 } else { 10 };
     let mut value = 0u64;
     let mut read = false;
@@ -170,6 +185,36 @@ fn number(units: &[u16]) -> Option<(u64, &[u16])> {
         rest = tail;
     }
     if read { Some((value, rest)) } else { None }
+}
+
+/// `units` の先頭の `-` の後の数と、その後の並び。
+///
+/// # 契約
+/// - 拒む: `-` で始まらないか、後に数が無ければ `None`
+/// - 後: [`number`] の値と並び @test(sake::guests sidtext::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (前から読むだけ)
+#[flux_rs::spec(fn(&[u16], bool) -> Option<(u64, &[u16])>)]
+fn dashed(units: &[u16], sixteen: bool) -> Option<(u64, &[u16])> {
+    if units.first() != Some(&DASH) {
+        return None;
+    }
+    number(units.get(1..)?, sixteen)
+}
+
+/// 部分の値 `value` (32 ビットを超えれば上限に止まる)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 32 ビットに収まればその値、超えれば 0xFFFFFFFF @kani(sid_text_digits) @test(sake::guests sids::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも (上限で止めるだけ)
+#[flux_rs::spec(fn(u64) -> u32)]
+fn saturated(value: u64) -> u32 {
+    match u32::try_from(value) {
+        Ok(value) => value,
+        Err(_) => u32::MAX,
+    }
 }
 
 /// 短い名前 `first`・`second` の SID のバイト。
@@ -203,21 +248,20 @@ fn alias(first: u16, second: u16) -> Option<Vec<u8>> {
 /// - 後: 終わりまで `-` と数の組が一つ以上なら SID。数の後が `)`・`,`・`;` なら `Cleared`、他は `Refused` @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (前から読むだけ)
-#[flux_rs::spec(fn(u8, u64, &[u16]) -> Parsed)]
-fn parse_parts(revision: u8, authority: u64, units: &[u16]) -> Parsed {
+#[flux_rs::spec(fn(u8, u64, &[u16], bool) -> Parsed)]
+fn parse_parts(revision: u8, authority: u64, units: &[u16], sixteen: bool) -> Parsed {
     let mut parts = Vec::new();
     let mut rest = units;
-    loop {
-        match rest.split_first() {
-            Some((0x2D, tail)) => {
-                let Some((part, next)) = number(tail) else { return Parsed::Refused };
-                parts.push(u32::try_from(part).unwrap_or(u32::MAX));
-                rest = next;
-            }
-            Some((0x29 | 0x2C | 0x3B, _)) if !parts.is_empty() => return Parsed::Cleared,
-            None if !parts.is_empty() => break,
-            Some(_) | None => return Parsed::Refused,
-        }
+    while rest.first() == Some(&DASH) {
+        let Some((part, next)) = dashed(rest, sixteen) else { return Parsed::Refused };
+        parts.push(saturated(part));
+        rest = next;
+    }
+    if parts.is_empty() {
+        return Parsed::Refused;
+    }
+    if let Some(after) = rest.first() {
+        return if ENDINGS.contains(after) { Parsed::Cleared } else { Parsed::Refused };
     }
     match bytes_of(revision, authority, &parts) {
         Some(bytes) => Parsed::Sid(bytes),
@@ -240,15 +284,18 @@ fn parse(units: &[u16]) -> Parsed {
             None => Parsed::Refused,
         };
     }
-    let [0x53 | 0x73, 0x2D, rest @ ..] = units else { return Parsed::Refused };
-    let Some((revision, rest)) = number(rest) else { return Parsed::Refused };
+    if !matches!(units.first(), Some(0x53 | 0x73)) {
+        return Parsed::Refused;
+    }
+    // 版を 0x で書くと、後の数は印が無くても 16 進になる (権限の 0x は権限だけ)。
+    let sixteen = marked(units.get(2..).unwrap_or_default());
+    let Some((revision, rest)) = dashed(units.get(1..).unwrap_or_default(), sixteen) else { return Parsed::Refused };
     let Ok(revision) = u8::try_from(revision) else { return Parsed::Refused };
-    let Some((0x2D, rest)) = rest.split_first() else { return Parsed::Refused };
-    let Some((authority, rest)) = number(rest) else { return Parsed::Refused };
+    let Some((authority, rest)) = dashed(rest, sixteen) else { return Parsed::Refused };
     if authority > MOST_AUTHORITY {
         return Parsed::Refused;
     }
-    parse_parts(revision, authority, rest)
+    parse_parts(revision, authority, rest, sixteen)
 }
 
 /// 正しい SID のバイト `sid` の文字。
@@ -282,7 +329,7 @@ fn text_of(sid: &[u8]) -> String {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, &[u8], Va) -> Result<Reply, End>)]
 fn hand_over(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, bytes: &[u8], out: Va) -> Result<Reply, End> {
-    let size = u32::try_from(bytes.len()).unwrap_or(u32::MAX);
+    let size = len32(bytes.len()).ok_or(unsupported(api, Advapi32Case::HeapExhausted))?;
     let block = needs::heap_block(ctx, size)?.ok_or(unsupported(api, Advapi32Case::HeapExhausted))?;
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(block), bytes).or_unsupported(api, Advapi32Case::UnwritableReceiver)?;
     if let Err(reply) = ctx.write_or_raise(out, &block.to_le_bytes())? {
@@ -294,27 +341,28 @@ fn hand_over(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, bytes: &[u8], o
 /// SID の文字 (文字の幅を決める前)。
 ///
 /// # 契約
-/// - 拒む: 読めない SID は `api` の `Unsupported`
-/// - 後: 文字。SID か `out` が NULL なら ERROR_INVALID_PARAMETER、正しくない SID なら ERROR_INVALID_SID の FALSE の返事 @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
+/// - 拒む: kome の失敗は `End`
+/// - 後: 文字。SID か `out` が NULL なら ERROR_INVALID_PARAMETER、読めないか正しくないか版が 1 でない SID なら ERROR_INVALID_SID の FALSE の返事 @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Va, Va) -> Result<Result<String, Reply>, End>)]
-fn sid_text(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, sid: Va, out: Va) -> Result<Result<String, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va, Va) -> Result<Result<String, Reply>, End>)]
+fn sid_text(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va, out: Va) -> Result<Result<String, Reply>, End> {
     if sid.get() == 0 || out.get() == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE).map(Err);
     }
-    match read_valid(ctx, api, sid)? {
-        Some(bytes) => Ok(Ok(text_of(&bytes))),
-        None => ctx.fail(WinError::INVALID_SID, FALSE).map(Err),
+    // IsValidSid は版の下の 4 ビットだけを見るが、ここは 1 だけを受け付ける (guest/sidtext.golden の revision17)。
+    match read_valid(ctx, sid)? {
+        Some(bytes) if bytes.first() == Some(&REVISION) => Ok(Ok(text_of(&bytes))),
+        Some(_) | None => ctx.fail(WinError::INVALID_SID, FALSE).map(Err),
     }
 }
 
 /// 読んだ文字 `text` を SID にして `out` へ渡す。
 ///
 /// # 契約
-/// - 拒む: 全角の数字の他の全角の文字は `api` の `Unsupported`
+/// - 拒む: [`hand_over`] と同じ
 /// - 後: [`parse`] の SID のブロックを渡す ([`hand_over`])。`Refused` は触れずに、`Cleared` は NULL を書いて、ERROR_INVALID_SID で FALSE @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
@@ -322,9 +370,6 @@ fn sid_text(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, sid: Va, out: Va
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, &Wide, Va) -> Result<Reply, End>)]
 fn sid_from(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, text: &Wide, out: Va) -> Result<Reply, End> {
-    if text.units().iter().any(|unit| matches!(unit, 0xFF01..=0xFF0F | 0xFF1A..=0xFF5E)) {
-        return Err(unsupported(api, Advapi32Case::FullwidthSidText));
-    }
     match parse(text.units()) {
         Parsed::Sid(bytes) => return hand_over(ctx, api, &bytes, out),
         Parsed::Cleared => {
@@ -347,7 +392,7 @@ fn sid_from(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, text: &Wide, out
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va)) -> Result<Reply, End>)]
 fn convert_sid_to_string_sid_a(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "ConvertSidToStringSidA";
-    match sid_text(ctx, API, sid, out)? {
+    match sid_text(ctx, sid, out)? {
         Ok(text) => hand_over(ctx, API, &[text.as_bytes(), &[0]].concat(), out),
         Err(reply) => Ok(reply),
     }
@@ -385,7 +430,7 @@ fn convert_string_sid_to_sid_a(ctx: &mut Ctx<'_, '_, Advapi32>, (text, out): (Va
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va, Va)) -> Result<Reply, End>)]
 fn convert_sid_to_string_sid_w(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, out): (Va, Va)) -> Result<Reply, End> {
     const API: &str = "ConvertSidToStringSidW";
-    match sid_text(ctx, API, sid, out)? {
+    match sid_text(ctx, sid, out)? {
         Ok(text) => hand_over(ctx, API, &le_bytes(&text.encode_utf16().chain([0]).collect::<Vec<u16>>()), out),
         Err(reply) => Ok(reply),
     }

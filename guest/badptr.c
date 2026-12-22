@@ -35,7 +35,10 @@ static void read_at(const char *label, const void *at, DWORD bytes) {
     result = (DWORD)IsBadReadPtr(at, bytes);
     put("read ");
     put(label);
-    put_value(" bytes", bytes);
+    /* 番地から決まる長さは実行ごとに違うので書かない。 */
+    if (bytes < 0x10000u || bytes == 0xFFFFFFFFu) {
+        put_value(" bytes", bytes);
+    }
     put_value(" result", result);
     put_value(" error", GetLastError());
     put("\r\n");

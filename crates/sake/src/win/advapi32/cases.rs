@@ -6,7 +6,6 @@ cases! {
         ClassName = "クラスの名前",
         DeletedKeyHandle = "消したキーのハンドル",
         EmptyName = "空の名前",
-        FullwidthSidText = "SID の文字の中の、数字でない全角の文字",
         HeapExhausted = "尽きたプロセスのヒープ",
         KeyNameEmptySegment = "空の区切りのあるキーの名前",
         KeyNameLeadingBackslash = "RegOpenKeyExA の他の関数の、先頭が \\ のキーの名前",

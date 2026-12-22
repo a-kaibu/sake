@@ -104,6 +104,7 @@ lwrite.untouchable result=0xffffffff error=0x000006f8
 hwrite.untouchable result=0xffffffff error=0x000006f8
 writefile result=0x00000000 error=0x000006f8 done=0x00000000
 writefile.across result=0x00000000 error=0x000006f8 done=0x00000000
+writefile.guarded result=0x00000000 error=0x000006f8 done=0x00000000 again=0x00000001 error=0x000004d2 done=0x00000000
 writefile.stdout result=0x00000000 error=0x000006f8 done=0x00000000
 writefile.stdout.across result=0x00000000 error=0x000006f8 done=0x00000000
 untouchable.content size=0x00000007 bytes=ABCD...

@@ -92,6 +92,7 @@ dinput_wanted_faces	17	GUID の全ての 16 バイトと四つの種類
 directory_name_answer	1	directory_answer の全 u32 の名前の長さと大きさ。終端まで入るときだけ書き、返す値は長さか終端込みの要る大きさ。
 directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 の番地と 4 バイト
 division_brackets_the_quotient	1	床と天井への除算 (win/division.rs)。0 でない全ての i8 の除数と全ての i8 の値 (最小値 ÷ -1 を除く)。i32・i64・i128 は同じマクロの本体 (試験 floor_and_ceil_bracket_the_quotient が確かめる)
+domain_sids_append_one_part	25	24 バイトの全ての領域の SID と全ての部分
 drive_masks	4	任意の英大文字のドライブ
 drive_names	9	7 単位までの全ての UTF-16 の名前
 drive_root_forms	1	名前の指すもの 9 通りと終わり方と、空きの問い合わせの 2 つの形
@@ -236,6 +237,8 @@ kernelbase_peek_message	8	kernelbase.c の PeekMessageA (CBMC)。任意の hwnd�
 kernelbase_thread_ids	4	kernelbase.c の GetCurrentThreadId・GetCurrentProcessId (CBMC)。任意の 32 ビットの ID と最後のエラー。fs の読み書きを除く
 kernelbase_tls_get_value	4	kernelbase.c の TlsGetValue (CBMC)。任意の 32 ビットの番号、任意の値、追加の欄の有無、任意の最後のエラー。fs の読み書きを除く
 kernelbase_tls_set_value	4	kernelbase.c の TlsSetValue (CBMC)。任意の 32 ビットの番号と値、追加の欄の有無、TlsExpand の任意の答え。TlsExpand の中身 (Rust 側の tls_expansion_cells) と fs の読み書きを除く
+known_sid_shapes	13	28 バイトの全ての SID と全ての種類と部分
+known_sids_match_only_themselves	33	全ての権限と 6 個までの部分
 lcmapex_measured_names	23	LCMapStringEx の地域の名前は ASCII の大文字と小文字を区別せず測った名前だけ
 levels_are_odd	1	全ての係数・倍率・重み
 linked_menu_targets	1	linked: 全ての種類・番号・ハンドルの組
@@ -357,6 +360,11 @@ shell_extracts_own_first_icon	1	任意の番号と、実行ファイル自身か
 shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
 shifts_never_panic_and_stay_in_width	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 shifts_write_carry_and_overflow_when_the_count_is_not_zero	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
+sid_places	1	全ての部分の数と番号
+sid_text_bytes	3	全ての版・権限・二つの部分
+sid_text_digits	1	全ての単位
+sid_text_numbers	6	4 単位までの全ての並び
+sid_validity	1	版と部分の数の全ての値
 signed_division_never_panics	1	全ての幅、全ての被除数と除数
 slist_empty_header	1	InitializeSListHead の空の頭は次の項目・深さ・数が 0
 sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と両方の地域。測った文字は 0x01-0x7F、NORM_IGNORECASE で大文字は小文字と同じものをキーに足し、区別と大文字と小文字の重みは測った値

@@ -26,10 +26,94 @@ verified = ["sidcheck.golden: admins, users, power", "runas.golden: child type"]
 
 [[api]]
 module = "advapi32"
+name = "ConvertSidToStringSidA"
+contract = "SID の文字 (S-1-権限-部分...。権限は 32 ビットを超えれば 0x の 16 進) を新しいブロックに置き、番地を書いて TRUE (最後のエラーは 0)。NULL の引数は FALSE と ERROR_INVALID_PARAMETER、正しくない SID は FALSE と ERROR_INVALID_SID。"
+unsupported = ["Advapi32Case::HeapExhausted", "Advapi32Case::UnwritableReceiver"]
+verified = ["sids.golden: text"]
+
+[[api]]
+module = "advapi32"
+name = "ConvertSidToStringSidW"
+contract = "SID の文字 (S-1-権限-部分...。権限は 32 ビットを超えれば 0x の 16 進) を新しいブロックに置き、番地を書いて TRUE (最後のエラーは 0)。NULL の引数は FALSE と ERROR_INVALID_PARAMETER、正しくない SID は FALSE と ERROR_INVALID_SID。"
+unsupported = ["Advapi32Case::HeapExhausted", "Advapi32Case::UnwritableReceiver"]
+verified = ["sids.golden: text"]
+
+[[api]]
+module = "advapi32"
+name = "ConvertStringSidToSidA"
+contract = "SID の文字か 2 文字の短い名前を読み、SID を新しいブロックに置き、番地を書いて TRUE (最後のエラーは 0)。NULL の引数は FALSE と ERROR_INVALID_PARAMETER、読めない文字は FALSE と ERROR_INVALID_SID (部分の後に ) , ; が続けば受け取り先へ NULL を書く)。"
+unsupported = ["Advapi32Case::HeapExhausted", "Advapi32Case::UnwritableReceiver", "Advapi32Case::SidTextOver512", "Advapi32Case::UnreadableName"]
+verified = ["sids.golden: parse", "sidtext.golden: alias, ending, form"]
+
+[[api]]
+module = "advapi32"
+name = "ConvertStringSidToSidW"
+contract = "SID の文字か 2 文字の短い名前を読み、SID を新しいブロックに置き、番地を書いて TRUE (最後のエラーは 0)。NULL の引数は FALSE と ERROR_INVALID_PARAMETER、読めない文字は FALSE と ERROR_INVALID_SID (部分の後に ) , ; が続けば受け取り先へ NULL を書く)。"
+unsupported = ["Advapi32Case::HeapExhausted", "Advapi32Case::UnwritableReceiver", "Advapi32Case::SidTextOver512"]
+verified = ["sids.golden: parse", "sidtext.golden: alias, ending, form"]
+
+[[api]]
+module = "advapi32"
+name = "CopySid"
+contract = "入れ物の大きさに収まれば SID のバイトを写して TRUE (正しいかは見ない。最後のエラーは変えない)。収まらなければ何も書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。"
+unsupported = []
+verified = ["sids.golden: copy"]
+
+[[api]]
+module = "advapi32"
+name = "CreateWellKnownSid"
+contract = "種類で決まった SID、または領域の SID に決まった部分を足した SID を書いて TRUE (最後のエラーは変えない)。正しくない領域・領域の無い領域の種類・作れない種類は FALSE と ERROR_INVALID_PARAMETER。大きさが足りなければ要る大きさだけを書いて FALSE と ERROR_INSUFFICIENT_BUFFER。"
+unsupported = ["Advapi32Case::UnwritableReceiver"]
+verified = ["sids.golden: known, known.room", "sidtext.golden: create"]
+
+[[api]]
+module = "advapi32"
+name = "EqualSid"
+contract = "版・部分の数・権限・部分が全て同じなら TRUE (正しいかは見ない)。最後のエラーを 0 にする。"
+unsupported = []
+verified = ["sids.golden: equal"]
+
+[[api]]
+module = "advapi32"
 name = "FreeSid"
 contract = "AllocateAndInitializeSid が作った SID のブロックを返して NULL を返す。最後のエラーは変えない。"
 unsupported = ["Advapi32Case::NotAllocatedSid"]
 verified = ["sidcheck.golden: admins, users, power", "runas.golden: child type"]
+
+[[api]]
+module = "advapi32"
+name = "GetLengthSid"
+contract = "部分の数の言う大きさ (8 + 4 × 数。正しいかは見ない)。最後のエラーを 0 にする。"
+unsupported = []
+verified = ["sids.golden: length"]
+
+[[api]]
+module = "advapi32"
+name = "GetSidIdentifierAuthority"
+contract = "権限の番地 (SID の番地 + 2)。最後のエラーを 0 にする。"
+unsupported = []
+verified = ["sids.golden: length"]
+
+[[api]]
+module = "advapi32"
+name = "GetSidLengthRequired"
+contract = "8 + 4 × 部分の数 (数は BYTE で、上限を見ない)。最後のエラーは変えない。"
+unsupported = []
+verified = ["sids.golden: required"]
+
+[[api]]
+module = "advapi32"
+name = "GetSidSubAuthority"
+contract = "部分の番地 (SID の番地 + 8 + 4 × 番号。数を超える番号も断らない)。最後のエラーを 0 にする。"
+unsupported = []
+verified = ["sids.golden: length"]
+
+[[api]]
+module = "advapi32"
+name = "GetSidSubAuthorityCount"
+contract = "部分の数の番地 (SID の番地 + 1)。最後のエラーを 0 にする。"
+unsupported = []
+verified = ["sids.golden: length"]
 
 [[api]]
 module = "advapi32"
@@ -44,6 +128,27 @@ name = "GetUserNameA"
 contract = "利用者の名前 (sake は shell32 の特別なフォルダーと同じ sake) を終わりの 0 まで書き、大きさへ書いた長さ (終わりの 0 を含む) を書いて TRUE。最後のエラーは変えない。大きさが足りなければ (NULL の入れ物の大きさ 0 も) 入れ物に触れず、大きさへ要る長さの倍を書いて ERROR_INSUFFICIENT_BUFFER で FALSE。"
 unsupported = []
 verified = ["username.golden: first, size, longer_than_one, full, exact, short, one, zero, null.zero"]
+
+[[api]]
+module = "advapi32"
+name = "InitializeSid"
+contract = "部分が 15 個までなら、版 1・数・権限の 8 バイトを書いて TRUE (最後のエラーは変えない)。超えれば何も書かずに FALSE と ERROR_INVALID_PARAMETER。"
+unsupported = []
+verified = ["sids.golden: required"]
+
+[[api]]
+module = "advapi32"
+name = "IsValidSid"
+contract = "版の下の 4 ビットが 1 で部分が 15 個までなら TRUE (最後のエラーは変えない)。NULL と他は FALSE と ERROR_INVALID_SID。"
+unsupported = []
+verified = ["sids.golden: valid"]
+
+[[api]]
+module = "advapi32"
+name = "IsWellKnownSid"
+contract = "正しい SID が種類に当てはまるか (領域の種類は S-1-5-21 の後の三つの部分をどれでも、ログオンの種類は S-1-5-5 の後の二つの部分をどれでも許す)。最後のエラーを 0 にする。正しくない SID は FALSE で最後のエラーを変えない。"
+unsupported = []
+verified = ["sids.golden: known", "sidtext.golden: matches"]
 
 [[api]]
 module = "advapi32"
@@ -5609,7 +5714,7 @@ verified = ["movecopy.golden: copy.absent, copy.exists_fail, copy.exists_overwri
 module = "kernel32"
 name = "CopyFileW"
 contract = "CopyFileA の W 版。名前は UTF-16 で、他は同じ。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::PathWithoutName"]
 verified = ["movecopyw.golden: (出力の全て)"]
 
 [[api]]
@@ -6094,14 +6199,14 @@ verified = ["fileattr.golden: disk.null.ex, disk.root.ex, disk.lower.ex, disk.no
 module = "kernel32"
 name = "GetDiskFreeSpaceExW"
 contract = "GetDiskFreeSpaceExA の W 版。名前は UTF-16 で、他は同じ。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::DriveNameUnmeasured", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
 verified = ["volinfo.golden: free_ex_w"]
 
 [[api]]
 module = "kernel32"
 name = "GetDiskFreeSpaceW"
 contract = "GetDiskFreeSpaceA の W 版。名前は UTF-16 で、他は同じ。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::DriveNameUnmeasured", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
 verified = ["volinfo.golden: free_w, free_a"]
 
 [[api]]
@@ -6115,7 +6220,7 @@ verified = ["trialmisc.golden: drive.root, drive.lower, drive.no_slash, drive.fo
 module = "kernel32"
 name = "GetDriveTypeW"
 contract = "GetDriveTypeA の W 版。名前は UTF-16 で、他は同じ。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::DriveNameUnmeasured"]
 verified = ["volinfo.golden: type_w"]
 
 [[api]]
@@ -6492,7 +6597,7 @@ verified = ["windir.golden: sys.full, sys.full.length_matches, sys.full.text, sy
 module = "kernel32"
 name = "GetSystemDirectoryW"
 contract = "GetSystemDirectoryA の W 版。大きさと長さは UTF-16 の単位で数える。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::NullBufferNonzeroSize"]
 verified = ["volinfo.golden: system, system.null"]
 
 [[api]]
@@ -6520,14 +6625,14 @@ verified = ["clock.golden: wall.error, wall.forward, time.between"]
 module = "kernel32"
 name = "GetSystemWindowsDirectoryA"
 contract = "GetWindowsDirectoryA と同じ名前と入れ物の決まり。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::NullBufferNonzeroSize"]
 verified = ["volinfo.golden: syswindows_a, syswindows_a.null"]
 
 [[api]]
 module = "kernel32"
 name = "GetSystemWindowsDirectoryW"
 contract = "GetWindowsDirectoryW と同じ名前と入れ物の決まり。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::NullBufferNonzeroSize"]
 verified = ["volinfo.golden: syswindows, syswindows.null"]
 
 [[api]]
@@ -6541,7 +6646,7 @@ verified = ["wow64dir.golden: full, full.length_matches, full.text, query, zero,
 module = "kernel32"
 name = "GetSystemWow64DirectoryW"
 contract = "C:\\Windows\\SysWOW64 を GetSystemDirectoryW と同じ入れ物の決まりで書く。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::NullBufferNonzeroSize"]
 verified = ["volinfo.golden: wow64, wow64.null"]
 
 [[api]]
@@ -6632,14 +6737,14 @@ verified = ["version.golden: ok, size, major, minor, build, platform, csd.nonzer
 module = "kernel32"
 name = "GetVolumeInformationA"
 contract = "C: のラベル (Windows)・通し番号・部分の名前の最も長い長さ (255)・旗 (0x03E72EFF)・ファイルシステム (NTFS) を NULL でない出し先へ書いて TRUE (最後のエラーは変えない)。名前は NULL か根の形 (C:・C:\\・C:/・\\・\\\\?\\C:\\ など) だけで、空の名前・C: でないドライブ・途中の無い名前は ERROR_PATH_NOT_FOUND、区切りで終わらない名前と使えない名前は ERROR_INVALID_NAME、根でないディレクトリは ERROR_DIR_NOT_ROOT、ファイルは ERROR_DIRECTORY、無い名前は ERROR_FILE_NOT_FOUND で FALSE。入れ物の大きさがラベルは 3、ファイルシステムは 1 までなら何も書かずに ERROR_MORE_DATA、ラベルが入らなければ何も書かずに ERROR_BAD_LENGTH、ファイルシステムの名前が入らなければ通し番号だけを書いて ERROR_BAD_LENGTH。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::DriveNameUnmeasured"]
 verified = ["volinfo.golden: volume_a, label_size_a, system_size_a, nothing_a"]
 
 [[api]]
 module = "kernel32"
 name = "GetVolumeInformationW"
 contract = "GetVolumeInformationA の W 版。大きさは UTF-16 の単位で数え、ファイルシステムの名前が入らないときもラベルは書く。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::DriveNameUnmeasured"]
 verified = ["volinfo.golden: volume_w, label_size_w, system_size_w, nothing_w"]
 
 [[api]]
@@ -6653,7 +6758,7 @@ verified = ["windir.golden: full, full.length_matches, full.text, query, short, 
 module = "kernel32"
 name = "GetWindowsDirectoryW"
 contract = "GetWindowsDirectoryA の W 版。大きさと長さは UTF-16 の単位で数える。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::NullBufferNonzeroSize"]
 verified = ["volinfo.golden: windows, windows.null"]
 
 [[api]]
@@ -7072,14 +7177,14 @@ verified = ["movecopy.golden: ex.zero_exists, ex.unknown_flag, ex.copy_allowed, 
 module = "kernel32"
 name = "MoveFileExW"
 contract = "MoveFileExA の W 版。名前は UTF-16 で、他は同じ。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::MoveFlagsUnmeasured", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::PathWithoutName", "Kernel32Case::ReplaceClosedAwaitingRequests"]
 verified = ["movecopyw.golden: (出力の全て)"]
 
 [[api]]
 module = "kernel32"
 name = "MoveFileW"
 contract = "MoveFileA の W 版。名前は UTF-16 で、他は同じ。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::PathWithoutName"]
 verified = ["movecopyw.golden: (出力の全て)"]
 
 [[api]]
@@ -7599,28 +7704,28 @@ verified = ["lfile.golden: hwrite.on_reader, hwrite.five, hwrite.zero_grows, hwr
 module = "kernel32"
 name = "_lclose"
 contract = "CloseHandle で閉じて 0 を返す。断られれば HFILE_ERROR。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle"]
 verified = ["lfile.golden: lclose.open, lclose.closed"]
 
 [[api]]
 module = "kernel32"
 name = "_lcreat"
 contract = "CreateFileA の CREATE_ALWAYS と同じに、読み書きの権利と共有で作って開く。属性 8 (ボリュームのラベル) は読み捨てる。作れなければ HFILE_ERROR。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::OtherFileAttributes", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
 verified = ["lfile.golden: lcreat.attributes, lcreat.over, lcreat.over.content, lcreat.over_readonly, lcreat.over_hidden, lcreat.over_hidden_as_hidden, lcreat.dir, lcreat.missing_dir, lcreat.empty"]
 
 [[api]]
 module = "kernel32"
 name = "_llseek"
 contract = "上の半分の指し先の無い SetFilePointer と同じに位置を動かす。起点が 0 から 2 でなければ最後のエラーを変えずに HFILE_ERROR。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::ConsoleHandle", "Kernel32Case::ConcurrentSyncReadWrite", "Kernel32Case::RegistryKeyHandle"]
 verified = ["lfile.golden: llseek.closed, llseek.start, llseek.beyond, llseek.current, llseek.negative, llseek.negative_current, llseek.origin_three, llseek.origin_minus, llseek.where"]
 
 [[api]]
 module = "kernel32"
 name = "_lopen"
 contract = "在るファイルを開いてハンドルを返す (最後のエラーは 0)。ビット 1 があれば読み書き、無くてビット 0 があれば書くだけ、他は読むだけ。共有は 0x70 のビットで、0x10 は無し、0x20 は読み、0x30 は書き、他は読み書き (消す共有は許さない)。開けなければ CreateFileA の OPEN_EXISTING と同じエラーで HFILE_ERROR。"
-unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
+unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::NameUnreadableIn932", "Kernel32Case::SurrogateIn932Table", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
 verified = ["lfile.golden: lopen.mode, lopen.missing, lopen.missing_dir, lopen.dir, lopen.dir_write, lopen.empty, lopen.invalid, lopen.case, lopen.readonly_read, lopen.readonly_write, lopen.readonly_both"]
 
 [[api]]

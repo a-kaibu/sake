@@ -1,7 +1,7 @@
-//! メモリの中の SID の正しさと場所の証明 (`valid`・`part_at`・`size_of`)。ゲストのメモリの読み書きは guest/sids.c の縦断試験。
+//! メモリの中の SID の正しさと場所の証明 (`valid`・`part_at`・`bytes_needed`)。ゲストのメモリの読み書きは guest/sids.c の縦断試験。
 
 use super::super::sid_len;
-use super::{part_at, size_of, valid};
+use super::{part_at, bytes_needed, valid};
 
 /// 全ての版と数で、正しいのは版の下の半分が 1 で部分が 15 個までのものだけ。
 #[kani::proof]
@@ -16,8 +16,8 @@ fn sid_validity() {
 #[kani::unwind(1)]
 fn sid_places() {
     let count: u8 = kani::any();
-    assert_eq!(size_of(count), part_at(u32::from(count)));
-    assert_eq!(usize::try_from(size_of(count)), Ok(sid_len(count)));
+    assert_eq!(bytes_needed(count), part_at(u32::from(count)));
+    assert_eq!(usize::try_from(bytes_needed(count)), Ok(sid_len(count)));
     let index: u32 = kani::any();
     assert_eq!(part_at(index.wrapping_add(1)), part_at(index).wrapping_add(4));
     assert_eq!(part_at(0), 8);

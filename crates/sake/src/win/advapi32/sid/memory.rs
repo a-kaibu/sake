@@ -12,7 +12,6 @@ use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::advapi32::Advapi32;
 use crate::win::api::{Api, FALSE, TRUE, api};
-use crate::win::cases::Advapi32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 
@@ -61,19 +60,19 @@ const fn part_at(index: u32) -> u32 {
 /// 番地 `sid` の正しい SID のバイト。確かめてから読む関数が使う。
 ///
 /// # 契約
-/// - 拒む: 読めなければ `api` の `Unsupported`、kome の失敗は `End`
-/// - 後: [`valid`] ならそのバイト、そうでなければ `None` @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
+/// - 拒む: kome の失敗は `End`
+/// - 後: 全てを読めて [`valid`] ならそのバイト、そうでなければ (NULL も) `None` @test(sake::guests sids::the_default_host_matches_windows) @test(sake::guests sidtext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Advapi32>, &str, Va) -> Result<Option<Vec<u8>>, End>)]
-pub(super) fn read_valid(ctx: &mut Ctx<'_, '_, Advapi32>, api: &'static str, sid: Va) -> Result<Option<Vec<u8>>, End> {
-    let [revision, count] = abi::read_value::<[u8; 2]>(ctx.process(), ctx.env(), sid).or_unsupported(api, Advapi32Case::UnreadableArgs)?;
+#[flux_rs::spec(fn(&mut Ctx<Advapi32>, Va) -> Result<Option<Vec<u8>>, End>)]
+pub(super) fn read_valid(ctx: &mut Ctx<'_, '_, Advapi32>, sid: Va) -> Result<Option<Vec<u8>>, End> {
+    let Ok([revision, count]) = abi::read_value::<[u8; 2]>(ctx.process(), ctx.env(), sid).or_fault()? else { return Ok(None) };
     if !valid(revision, count) {
         return Ok(None);
     }
-    abi::read_vec(ctx.process(), ctx.env(), sid, sid_len(count)).or_unsupported(api, Advapi32Case::UnreadableArgs).map(Some)
+    Ok(abi::read_vec(ctx.process(), ctx.env(), sid, sid_len(count)).or_fault()?.ok())
 }
 
 /// 番地 `sid` の SID のバイト (部分の数の言う長さ)。
@@ -127,7 +126,7 @@ fn initialize_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, authority, count): (Va,
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (u32,)) -> Result<Reply, End>)]
 fn get_sid_length_required(_ctx: &mut Ctx<'_, '_, Advapi32>, (count,): (u32,)) -> Result<Reply, End> {
     let [count, ..] = count.to_le_bytes();
-    Ok(Reply::Return(size_of(count)))
+    Ok(Reply::Return(bytes_needed(count)))
 }
 
 /// 部分の数 `count` の SID の大きさ (ゲストへ返す値)。
@@ -136,20 +135,20 @@ fn get_sid_length_required(_ctx: &mut Ctx<'_, '_, Advapi32>, (count,): (u32,)) -
 /// - 拒む: なし
 /// - 後: [`sid_len`] と同じ値 @kani(sid_places)
 #[flux_rs::spec(fn(u8) -> u32{v: v >= 8})]
-fn size_of(count: u8) -> u32 {
+fn bytes_needed(count: u8) -> u32 {
     u32::from(count).saturating_mul(4).saturating_add(8)
 }
 
 /// # 契約
-/// - 拒む: NULL でない、読めない SID は `Unsupported`
-/// - 後: [`valid`] な SID なら TRUE (最後のエラーは変えない)。NULL と他は ERROR_INVALID_SID で FALSE @test(sake::guests sids::the_default_host_matches_windows)
+/// - 拒む: kome の失敗は `End`
+/// - 後: [`valid`] な SID なら TRUE (最後のエラーは変えない)。他は (NULL も読めない SID も) ERROR_INVALID_SID で FALSE @test(sake::guests sids::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Advapi32>, (Va,)) -> Result<Reply, End>)]
 fn is_valid_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Reply, End> {
-    if sid.get() != 0 && read_valid(ctx, "IsValidSid", sid)?.is_some() {
+    if read_valid(ctx, sid)?.is_some() {
         return Ok(Reply::Return(TRUE));
     }
     ctx.fail(WinError::INVALID_SID, FALSE)
@@ -168,7 +167,7 @@ fn get_length_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (Va,)) -> Result<Repl
         Ok(head) => head,
         Err(reply) => return Ok(reply),
     };
-    ctx.fail(WinError::SUCCESS, size_of(count))
+    ctx.fail(WinError::SUCCESS, bytes_needed(count))
 }
 
 /// # 契約
@@ -214,7 +213,7 @@ fn equal_sid(ctx: &mut Ctx<'_, '_, Advapi32>, (one, two): (Va, Va)) -> Result<Re
 }
 
 /// # 契約
-/// - 拒む: なし
+/// - 拒む: kome の失敗は `End`
 /// - 後: 権限の番地 (先頭から 2 バイト)。SID を読まずに、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -226,7 +225,7 @@ fn get_sid_identifier_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid,): (u32,))
 }
 
 /// # 契約
-/// - 拒む: なし
+/// - 拒む: kome の失敗は `End`
 /// - 後: 部分 `index` の番地 ([`part_at`])。SID を読まず、数を超える番号も断らずに、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -238,7 +237,7 @@ fn get_sid_sub_authority(ctx: &mut Ctx<'_, '_, Advapi32>, (sid, index): (u32, u3
 }
 
 /// # 契約
-/// - 拒む: なし
+/// - 拒む: kome の失敗は `End`
 /// - 後: 部分の数の番地 (先頭から 1 バイト)。SID を読まずに、最後のエラーを 0 にする @test(sake::guests sids::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
