@@ -13,7 +13,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use sake_guestbuild::guests::{self, Guest};
-use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, Language, Library, LinuxCpu, Machine, StackMark};
+use sake_guestbuild::{compile, link_dll, link_exe, linux_exe, DllEntry, Language, Library, LinuxCpu, Machine, StackMark};
 
 /// 文字列を Rust の文字列の字句にする。
 fn literal(text: &str) -> String {
@@ -106,15 +106,8 @@ const LINUX_GUESTS: [(LinuxCpu, &str, &str, StackMark); 26] = [
 /// 実行ファイルを、既定の形 (4 GiB より上を望む) と、4 GiB より下だけに置く形で。
 fn x64(guest: &Path, out: &Path) -> Result<(), String> {
     let (source, out) = (guest.join("x64"), out.join("x64"));
-    std::fs::create_dir_all(&out).map_err(|error| format!("{}: {error}", out.display()))?;
     let kernel32 = out.join("kernel32.lib");
-    // i686 の .def の名前には stdcall の飾り (@ と引数のバイト数) が付く。x64 の名前には飾りが無い。
-    let decorated = guest.join("kernel32.def");
-    let text = std::fs::read_to_string(&decorated).map_err(|error| format!("{}: {error}", decorated.display()))?;
-    let plain: Vec<&str> = text.lines().map(|line| line.split_once('@').map_or(line, |(name, _)| name)).collect();
-    let def = out.join("kernel32.def");
-    std::fs::write(&def, plain.join("\n")).map_err(|error| format!("{}: {error}", def.display()))?;
-    import_library(Machine::X64, &def, &kernel32)?;
+    guests::wide_library(&guest.join("kernel32.def"), &kernel32)?;
     let parts = compile(Machine::X64, &source, &out, "parts", Language::C, &[])?;
     let (dll, implib) = (out.join("parts64.dll"), out.join("parts64.lib"));
     let library = Library { machine: Machine::X64, def: &source.join("parts.def"), dll: &dll, implib: &implib, entry: DllEntry::DllMain };
