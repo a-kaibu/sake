@@ -47,7 +47,6 @@ pub(crate) mod menu;
 pub(crate) mod scroll;
 pub(crate) mod spi;
 pub(crate) mod monitors;
-mod adapters;
 pub(super) mod station;
 pub(crate) mod atoms;
 pub(crate) mod enumerate;
@@ -101,6 +100,7 @@ mod usage;
 mod message;
 mod postable;
 mod richedit;
+mod stacking;
 mod uncover;
 mod refresh;
 pub use self::class::class_key;
@@ -574,7 +574,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 56] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 55] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -614,7 +614,6 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 56] = [
     &menu::system::APIS,
     &longs::APIS,
     &monitors::APIS,
-    &adapters::APIS,
     &station::APIS,
     &msgw::APIS,
     &place::APIS,

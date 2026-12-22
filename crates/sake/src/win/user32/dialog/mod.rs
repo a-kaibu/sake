@@ -316,8 +316,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         children: Vec::new(),
         role: shape.role,
     };
-    ctx.dll_mut().windows.insert(hwnd, window);
-    ctx.parts().1.deeds.mark(crate::win::companions::Deed::Window);
+    super::stacking::enter(ctx, hwnd, window);
     if let Family::Child { parent, .. } = shape.family {
         ctx.dll_mut().windows.get_mut(&parent).ok_or(state("子の親が無い"))?.children.push(hwnd);
     }

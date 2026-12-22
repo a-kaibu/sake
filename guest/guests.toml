@@ -4897,3 +4897,19 @@ golden = true
 name = "d2dfact"
 about = "Direct2D の工場 (ID2D1Factory) と、図形・線の書式・描画の状態の作り方、照会、参照の数、値を読む方法、口の順の誤りのゲスト (`guest/d2dfact.c`)。"
 golden = true
+
+[[guest]]
+name = "movequiet"
+about = "大きさを変えられる枠つきのウィンドウの MoveWindow (描き直しを求めない・追える大きさを超える・WM_SIZE の中で呼ぶ) のゲスト (`guest/movequiet.c`、体験版 113f)。"
+golden = true
+
+[[guest]]
+name = "reframeshown"
+about = "見えるウィンドウの枠を変える SetWindowPos の描き直しと重なりの先頭のゲスト (`guest/reframeshown.c`、体験版 113f)。"
+golden = true
+
+[[guest]]
+name = "enumdev"
+about = "画面の装置の列挙 (EnumDisplayDevicesA・W) のゲスト (`guest/enumdev.c`、体験版 113f)。"
+golden = true
+safeseh = false

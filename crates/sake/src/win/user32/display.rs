@@ -1,10 +1,11 @@
-//! 画面の設定: EnumDisplaySettingsA と、ChangeDisplaySettingsA (試しは `change`、画面を替えるのは `switch`)。
+//! 画面の設定: EnumDisplaySettingsA と、装置の列挙 (`devices`) と、ChangeDisplaySettingsA (試しは `change`、画面を替えるのは `switch`)。
 //!
 //! 今の設定は画面の大きさの 32 ビット、64 Hz。番号の順の設定は 13 の大きさを 32・16・8 ビットの順に
 //! 並べた 39 個 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_VideoInit は今の設定と、番号の順の
 //! 全ての設定を読む。0xFFFFFFFD 番は大きさと 64 Hz だけの設定である。装置名は画面の装置の名前だけが通り、登録の設定は始めの画面 (切り替えなければ今の設定と同じ) (guest/screendev.golden)。
 
 pub(in crate::win::user32) mod change;
+mod devices;
 pub(in crate::win::user32) mod switch;
 
 use crate::win::cases::User32Case;
@@ -12,19 +13,21 @@ use crate::win::ctx::Ctx;
 use crate::run::Screen;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
-use super::adapters::{ADAPTER_NAME, NAME_LIMIT};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::Reply;
 use self::change::change_display_settings_a;
+use self::devices::{NAME_ROOM, enum_display_devices_a, enum_display_devices_w};
 
 #[cfg(kani)]
 mod proofs;
 
 /// 画面の設定の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 4] = [
     api!(User32, "ChangeDisplaySettingsA", change_display_settings_a),
+    api!(User32, "EnumDisplayDevicesA", enum_display_devices_a),
+    api!(User32, "EnumDisplayDevicesW", enum_display_devices_w),
     api!(User32, "EnumDisplaySettingsA", enum_display_settings_a),
 ];
 
@@ -34,6 +37,8 @@ const ENUM_CURRENT_SETTINGS: u32 = 0xFFFF_FFFF;
 const ENUM_REGISTRY_SETTINGS: u32 = 0xFFFF_FFFE;
 /// ENUM_REGISTRY_SETTINGS の一つ前の番号 (大きさと周波数だけの設定)。
 const ENUM_BARE_SETTINGS: u32 = 0xFFFF_FFFD;
+/// ただ一つの画面の装置の名 (EnumDisplayDevicesA の DeviceName、GetMonitorInfoA の szDevice、GetAdapterIdentifier の DeviceName)。
+const DEVICE: &[u8] = b"\\\\.\\DISPLAY1";
 /// Windows が書く dmSize (DEVMODEA の dmICMMethod より前の大きさ)。
 const DEVMODE_SIZE: u32 = 124;
 /// DEVMODEA の dmSize (と dmDriverExtra)・dmSpecVersion・dmBitsPerPel の位置。
@@ -155,8 +160,8 @@ fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode)
         return Ok(fault);
     }
     if device != 0 {
-        let name = abi::read_c_string(ctx.process(), ctx.env(), Va::new(device), NAME_LIMIT).or_unsupported(API, User32Case::UnreadableName)?;
-        if !name.is_some_and(|name| name.eq_ignore_ascii_case(ADAPTER_NAME)) {
+        let name = abi::read_c_string(ctx.process(), ctx.env(), Va::new(device), NAME_ROOM).or_unsupported(API, User32Case::UnreadableName)?;
+        if !name.is_some_and(|name| name.eq_ignore_ascii_case(DEVICE)) {
             return Ok(Reply::Return(FALSE));
         }
     }

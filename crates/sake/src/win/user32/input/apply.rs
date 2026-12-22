@@ -90,7 +90,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             user.desktop.activation.activate_behind(hwnd);
             user.raise(hwnd);
         }
-        Effect::ActivateHidden(hwnd) => user.desktop.activation.activate_behind(hwnd),
+        Effect::ActivateHidden(hwnd) => user.activate_hidden(hwnd),
         Effect::Raise(hwnd) => user.raise(hwnd),
         Effect::Foreground => user.desktop.activation.bring_front(),
         Effect::Deactivate => user.desktop.activation.deactivate(),

@@ -5119,10 +5119,16 @@ kani = "user_end_paint"
 domain = "EndPaint が DC にすること。描いた面とホストへの出力を除く"
 
 [[check]]
-apis = ["user32!EnumDisplayDevicesA"]
+apis = ["user32!EnumDisplayDevicesA", "user32!EnumDisplayDevicesW"]
 clauses = []
-kani = "display_device_fields"
-domain = "画面の装置・モニター・無い装置の 420 バイトの欄の全体。"
+kani = "user_display_device"
+domain = "尋ねる装置・番号・旗ごとの答える装置。u32 の全ての番号と旗。文字の並べ方とゲストの読み書きを除く"
+
+[[check]]
+apis = ["user32!EnumDisplayDevicesA", "user32!EnumDisplayDevicesW"]
+clauses = []
+kani = "user_display_filled"
+domain = "cb ごとの埋める長さ。u32 の全ての cb"
 
 [[check]]
 apis = ["user32!EnumDisplaySettingsA"]
@@ -5549,10 +5555,22 @@ kani = "user_relocation"
 domain = "位置と大きさが変わるかの全ての組"
 
 [[check]]
+apis = ["user32!MoveWindow", "user32!SetWindowPos"]
+clauses = []
+kani = "user_tracked_floor"
+domain = "最小の追える大きさに収めた長方形。全ての 32 ビットの長方形"
+
+[[check]]
 apis = ["user32!MoveWindow"]
 clauses = []
 kani = "user_client_grows"
 domain = "クライアントが左上を動かして広がるかの判定。画面の座標の全ての長方形の組"
+
+[[check]]
+apis = ["user32!MoveWindow"]
+clauses = []
+kani = "user_move_flags"
+domain = "描き直しを求めるかの全ての真偽"
 
 [[check]]
 apis = ["user32!MoveWindow"]
