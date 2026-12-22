@@ -60,13 +60,14 @@ breakage_groups! {
 /// 試験間の並列化は nextest に任せ、同じ試験の全規則で構文木を再利用する。
 fn rule_breakages_are_detected(group: usize) {
     let clean = repo();
+    let changed = Changed::read();
     let mut trees = crate::Trees::new();
     let cases = RULES.iter().filter(|rule| rule.id != CONTRACTS).flat_map(|rule| {
         assert!(!rule.breaks.is_empty(), "{}: 壊し方が一つも無い規則", rule.id);
         rule.breaks.iter().enumerate().map(move |(at, &breakage)| (rule, at, breakage))
     });
     for (rule, at, breakage) in cases.skip(group).step_by(GROUPS) {
-        breakage_is_detected(rule, &clean, at, breakage, &mut trees);
+        breakage_is_detected(rule, &clean, at, breakage, &mut trees, &changed);
     }
 }
 
@@ -106,13 +107,14 @@ contract_groups! {
 /// 並べるのは nextest に任せ、一つの試験は一つの構文木を引き継ぐ (試験の中でも並べると、同じ構文木を CPU の数の二乗だけ作り直した)。
 fn contract_breakages_are_detected(group: usize) {
     let clean = repo();
+    let changed = Changed::read();
     let mut trees = crate::Trees::new();
     let found: Vec<&crate::Rule> = RULES.iter().filter(|rule| rule.id == CONTRACTS).collect();
     assert_eq!(found.len(), 1, "規則 {CONTRACTS} が一つだけ無い");
     for rule in found {
         assert!(group < rule.breaks.len(), "規則 {CONTRACTS} の壊し方が組 {group} に一つも無い");
         for (at, &breakage) in rule.breaks.iter().enumerate().skip(group).step_by(CONTRACT_GROUPS) {
-            breakage_is_detected(rule, &clean, at, breakage, &mut trees);
+            breakage_is_detected(rule, &clean, at, breakage, &mut trees, &changed);
         }
     }
 }
@@ -120,11 +122,52 @@ fn contract_breakages_are_detected(group: usize) {
 /// 別の試験で確かめる、壊し方の多い規則。
 const CONTRACTS: &str = "contracts";
 
-fn breakage_is_detected(rule: &crate::Rule, clean: &Repo, at: usize, breakage: fn(&mut Repo), trees: &mut crate::Trees) {
+/// 確かめ直す壊し方の範囲: PR が変えたファイルの一覧 (`SAKE_LINT_CHANGED` のファイル、scripts/ci/affected.py lint が書く)。
+/// 無ければ全ての壊し方を確かめる (毎朝の run と手元)。規則の答えを変えるのは、規則のソースと、壊し方が触るファイルだけ。
+struct Changed(Option<Vec<String>>);
+
+impl Changed {
+    fn read() -> Changed {
+        Changed(crate::listed_changes().unwrap())
+    }
+
+    /// この変更で `rule` の壊し方 (`clean` を `broken` にする) を確かめ直すか。
+    fn concerns(&self, rule: &crate::Rule, clean: &Repo, broken: &Repo) -> bool {
+        let Some(changed) = &self.0 else { return true };
+        let own = format!("id: \"{}\"", rule.id);
+        changed.iter().any(|path| {
+            let source = path.starts_with("crates/sake-lint/src/");
+            // 規則を書いていないリンターのファイルは、どの規則も使う道具。
+            let used = source && (clean.text(path).contains(&own) || !clean.text(path).contains("id: \""));
+            used || path.starts_with("Cargo.") || clean.has(path) != broken.has(path) || clean.text(path) != broken.text(path)
+        })
+    }
+}
+
+/// 変えたファイルに触れる壊し方と、変えた規則の壊し方だけを確かめ直す。
+#[test]
+fn only_the_breakages_a_change_concerns_are_checked_again() {
+    let clean = repo();
+    let rule = RULES.iter().find(|rule| rule.id == "ci-queue").unwrap();
+    let mut broken = clean.clone();
+    broken.append(".github/workflows/ci.yml", "x");
+    let concerns = |paths: &[&str]| Changed(Some(paths.iter().map(|&path| path.to_owned()).collect())).concerns(rule, &clean, &broken);
+    assert!(Changed(None).concerns(rule, &clean, &broken));
+    assert!(concerns(&["docs/tests.txt", ".github/workflows/ci.yml"]));
+    assert!(concerns(&["crates/sake-lint/src/ci_queue.rs"]));
+    assert!(concerns(&["crates/sake-lint/src/syntax.rs"]));
+    assert!(!concerns(&["docs/tests.txt", "crates/sake-lint/src/pins.rs"]));
+    assert!(!concerns(&[]));
+}
+
+fn breakage_is_detected(rule: &crate::Rule, clean: &Repo, at: usize, breakage: fn(&mut Repo), trees: &mut crate::Trees, changed: &Changed) {
     let mut broken = clean.clone();
     breakage(&mut broken);
     // 失敗時にリポジトリ全体を二度出力しない。
     assert!(&broken != clean, "{} の壊し方 {at} が何も変えていない (置き換える文字列が無くなった)", rule.id);
+    if !changed.concerns(rule, clean, &broken) {
+        return;
+    }
     let findings = crate::check_reusing(rule, &broken, trees);
     assert!(!findings.is_empty(), "{} が壊し方 {at} を検出しなかった", rule.id);
     // 壊し方が構文を壊しただけなら、規則そのものを確かめたことにならない。
