@@ -5,11 +5,20 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::abi::{self, Guest};
 use super::api::{NAME_LIMIT, SYSTEM_CLASSES, name};
-use super::{Class, ClassEncoding, User};
+use super::{Class, User};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::api::unsupported;
 use crate::win::error::WinError;
+
+/// クラスを登録した手続きの文字種。呼び出す側の API の文字種とは限らない。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClassEncoding {
+    /// WNDCLASSA。
+    Ansi,
+    /// WNDCLASSEXW。
+    Wide,
+}
 
 /// クラスの名前を比べるための形 (ASCII の大文字)。
 ///

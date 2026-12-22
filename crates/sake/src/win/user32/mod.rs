@@ -55,7 +55,7 @@ pub(crate) mod family;
 mod destroy;
 mod postable;
 mod richedit;
-pub use class::class_key;
+pub use class::{ClassEncoding, class_key};
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, VecDeque};
@@ -245,15 +245,6 @@ impl Filter {
         };
         target && range
     }
-}
-
-/// クラスを登録した手続きの文字種。呼び出す側の API の文字種とは限らない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ClassEncoding {
-    /// WNDCLASSA。
-    Ansi,
-    /// WNDCLASSEXW。
-    Wide,
 }
 
 /// ウィンドウクラス。
