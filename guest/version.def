@@ -1,8 +1,8 @@
 LIBRARY version.dll
 EXPORTS
-GetFileVersionInfoSizeA@8
 GetFileVersionInfoA@16
-VerQueryValueA@16
+GetFileVersionInfoSizeA@8
 GetFileVersionInfoSizeW@8
 GetFileVersionInfoW@16
+VerQueryValueA@16
 VerQueryValueW@16

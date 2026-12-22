@@ -1,5 +1,20 @@
 # ole32 の実機の測定
 
+## CoCreateInstance (comdsound.golden、808、体験版 7766)
+
+- COM を初期化していないスレッドは、登録の無いクラスでも CO_E_NOTINITIALIZED。プロセスで最初の呼び出しは最後のエラーを 0 にし、
+  二度目からと CoUninitialize の後は変えない
+- CLSID_DirectSound (47d4d946) は IID_IDirectSound と IID_IUnknown、CLSID_DirectSound8 (3901cc3f) は IID_IDirectSound8 と
+  IID_IDirectSound を答える。CLSID_DirectSound の IID_IDirectSound8 は E_NOINTERFACE
+- 文脈 0・2 (CLSCTX_INPROC_HANDLER) は REGDB_E_CLASSNOTREG と最後のエラー 0x36B7、4 (CLSCTX_LOCAL_SERVER) は
+  REGDB_E_CLASSNOTREG と 0x57。1 と 0x17 は作る
+- 集約は CLASS_E_NOAGGREGATION、出力先の NULL は E_INVALIDARG (最後のエラーは変えない)。他の失敗は出力先を NULL にする
+- 初期化したスレッドの答えの後の最後のエラーは成功でも 0x36B7 (ERROR_SXS_KEY_NOT_FOUND)。初期化の後の最初の成功だけは実行ごとに
+  0 と 0x36B7 のどちらにもなる (探りでは書かない)。sake は 0x36B7
+- 登録の無いクラスは REGDB_E_CLASSNOTREG。どのクラスが登録されているかは機械で違うので、sake の表に無いクラスは止まる
+- サーバの DLL を載せた後の最後の CoUninitialize は最後のエラーを 0 にする (載せていなければ 0x7E、coinit.golden)
+- CoTaskMemAlloc・CoTaskMemFree (NULL も) は最後のエラーを変えない
+
 ## OLE の初期化 (oleinit.golden、808)
 
 - OleInitialize(NULL) は COM の初期化の回数を CoInitialize(NULL) と同じく足す: 初めては S_OK と最後のエラー 0、二度目は S_FALSE で
@@ -18,18 +33,3 @@
 - 他は ProgID。大文字と小文字を区別しない。Shell.Explorer は Shell.Explorer.2 (8856F961-…) と同じ。無い ProgID・終わりに空白のある
   ProgID・波括弧の無い GUID は 0 の GUID を書いて CO_E_CLASSSTRING (golden には入れていない。sake は測っていない ProgID を止める)
 - 最後のエラーは、プロセスで最初に ProgID を引いたときだけ ERROR_NO_TOKEN (0x3F0)。OLE を初期化しているかによらず、二度目からは変えない
-
-## CoCreateInstance (comdsound.golden、808、体験版 7766)
-
-- COM を初期化していないスレッドは、登録の無いクラスでも CO_E_NOTINITIALIZED。プロセスで最初の呼び出しは最後のエラーを 0 にし、
-  二度目からと CoUninitialize の後は変えない
-- CLSID_DirectSound (47d4d946) は IID_IDirectSound と IID_IUnknown、CLSID_DirectSound8 (3901cc3f) は IID_IDirectSound8 と
-  IID_IDirectSound を答える。CLSID_DirectSound の IID_IDirectSound8 は E_NOINTERFACE
-- 文脈 0・2 (CLSCTX_INPROC_HANDLER) は REGDB_E_CLASSNOTREG と最後のエラー 0x36B7、4 (CLSCTX_LOCAL_SERVER) は
-  REGDB_E_CLASSNOTREG と 0x57。1 と 0x17 は作る
-- 集約は CLASS_E_NOAGGREGATION、出力先の NULL は E_INVALIDARG (最後のエラーは変えない)。他の失敗は出力先を NULL にする
-- 初期化したスレッドの答えの後の最後のエラーは成功でも 0x36B7 (ERROR_SXS_KEY_NOT_FOUND)。初期化の後の最初の成功だけは実行ごとに
-  0 と 0x36B7 のどちらにもなる (探りでは書かない)。sake は 0x36B7
-- 登録の無いクラスは REGDB_E_CLASSNOTREG。どのクラスが登録されているかは機械で違うので、sake の表に無いクラスは止まる
-- サーバの DLL を載せた後の最後の CoUninitialize は最後のエラーを 0 にする (載せていなければ 0x7E、coinit.golden)
-- CoTaskMemAlloc・CoTaskMemFree (NULL も) は最後のエラーを変えない

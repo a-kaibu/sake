@@ -2,6 +2,15 @@
 
 実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。
 
+## CoCreateInstance で作った装置 (guest/comdsound.golden、808 実機、体験版 7766)
+
+- Initialize の前は、IUnknown の三つの方法だけが働き、CreateSoundBuffer・GetCaps・DuplicateSoundBuffer・SetCooperativeLevel・Compact・
+  GetSpeakerConfig・SetSpeakerConfig は DSERR_UNINITIALIZED (0x887800AA) で、出力先にも最後のエラーにも触れない。
+- Initialize(NULL) は DS_OK と最後のエラー 0、二度目は DSERR_ALREADYINITIALIZED で最後のエラーを変えない。後の答えは DirectSoundCreate の装置と同じ。
+- 7 の装置も 0x24 の DSBUFFERDESC (guid3DAlgorithm が 0) を受ける。
+- DuplicateSoundBuffer の NULL のバッファは E_INVALIDARG で、出力先に触れない。
+- GetSpeakerConfig は毎回最後のエラーを 0x36B7 にする (DirectSoundCreate の装置でも、COM を初期化していなくても)。DirectSoundCreate の成功は最後のエラーを 0 にする。
+
 ## DirectSound (dsound.golden で確定)
 
 - DirectSoundCreate の出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別オブジェクト
@@ -22,6 +31,12 @@
 - 通知は DirectSound のサービススレッドが再生位置を時計で追い、位置を越えるとイベントを signal する。ループでは折り返しを数えて毎周 signal する。再生開始位置と同じ位置 (0 を含む) も再生開始で signal され、再生中に前へ位置を飛ばすと飛び越えた位置も signal される。明示の Stop で再生が止まるときだけ DSBPN_OFFSETSTOP を signal する。非ループ再生の自然な終わりでは signal されず、終わった後の Stop でも signal されない。サービスの入口は winmm と同じ音サービスの gate を使い、thread 番号で winmm/dsound を振り分ける。
 - 通知イベントは DirectSound が保持しない。登録したハンドルを閉じると最後のハンドルならイベントは消え、通知の時刻を過ぎても合図されない。名前つきイベントを開き直しても新しいイベントになる (clv-*)。後ろへ位置を戻すと同じ通知は進み直したとき再度合図される (back-*)。通知の interface を全部手放しても登録は残り、通知は合図される (norel-*)。バッファを先に手放しても Notify は使え、最後の Notify を手放すとバッファも外れる (life-*・use-*)。二度目の QueryInterface は同じポインタで、参照を 0 まで手放して引き直しても実機では同じポインタだった。
 
+## DirectSoundCreate の装置の 0x24 バイトの DSBUFFERDESC と一次バッファの旗 (guest/dsdesc7.golden、808 実機、2026-12-21、体験版 0b71)
+
+- DSOUND.dll の序数 1 は DirectSoundCreate。IDirectSound の装置も 0x14 と 0x24 バイトの DSBUFFERDESC を受ける。0x20 と 0x28 は E_INVALIDARG で、出力先に触れない。
+- 一次バッファの旗は DSBCAPS_PRIMARYBUFFER だけか、CTRLVOLUME か STICKYFOCUS を足して作れ、GetCaps は LOCSOFTWARE (8) を足した旗を返す。GLOBALFOCUS (0x8001) は E_INVALIDARG で、出力先に触れない (NULL も書かない)。
+- 二次バッファ (0x80E0) の GetCaps は 0x80E8。複製も同じ。IDirectSoundBuffer8 の照会は E_NOINTERFACE。
+
 ## DirectSoundCreate8 (guest/dsound8.golden、808 実機、体験版 f5b8)
 
 - 作成の行列は DirectSoundCreate と同じ: 出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION (出力先は 0)。
@@ -37,18 +52,3 @@
 - DirectSoundEnumerateA の渡した GUID はどれも DirectSoundCreate で作れる (IDirectSound8 の照会は E_NOINTERFACE のまま)。無い GUID は DSERR_NODRIVER (0x88780078) で出力先に触れない。
 - DirectSoundCreate の装置も 0x24 バイトの DSBUFFERDESC を受ける。協調レベルを据える前でも、一次 (旗 5) と二次 (旗 0) を作れる。
 - 一次バッファは STATIC (0x2)・CTRLFREQUENCY (0x20)・CTRLPOSITIONNOTIFY (0x100)・CTRLFX (0x200)・GLOBALFOCUS (0x8000) のどれかがあると E_INVALIDARG。LOCHARDWARE・LOCSOFTWARE・CTRL3D・CTRLPAN・CTRLVOLUME・STICKYFOCUS・GETCURRENTPOSITION2 は受け、GetCaps の旗は渡した旗と LOCSOFTWARE の論理和。LOCDEFER (0x40000) は 0x24 バイトなら受け、0x14 バイトでは E_INVALIDARG。
-
-## DirectSoundCreate の装置の 0x24 バイトの DSBUFFERDESC と一次バッファの旗 (guest/dsdesc7.golden、808 実機、2026-12-21、体験版 0b71)
-
-- DSOUND.dll の序数 1 は DirectSoundCreate。IDirectSound の装置も 0x14 と 0x24 バイトの DSBUFFERDESC を受ける。0x20 と 0x28 は E_INVALIDARG で、出力先に触れない。
-- 一次バッファの旗は DSBCAPS_PRIMARYBUFFER だけか、CTRLVOLUME か STICKYFOCUS を足して作れ、GetCaps は LOCSOFTWARE (8) を足した旗を返す。GLOBALFOCUS (0x8001) は E_INVALIDARG で、出力先に触れない (NULL も書かない)。
-- 二次バッファ (0x80E0) の GetCaps は 0x80E8。複製も同じ。IDirectSoundBuffer8 の照会は E_NOINTERFACE。
-
-## CoCreateInstance で作った装置 (guest/comdsound.golden、808 実機、体験版 7766)
-
-- Initialize の前は、IUnknown の三つの方法だけが働き、CreateSoundBuffer・GetCaps・DuplicateSoundBuffer・SetCooperativeLevel・Compact・
-  GetSpeakerConfig・SetSpeakerConfig は DSERR_UNINITIALIZED (0x887800AA) で、出力先にも最後のエラーにも触れない。
-- Initialize(NULL) は DS_OK と最後のエラー 0、二度目は DSERR_ALREADYINITIALIZED で最後のエラーを変えない。後の答えは DirectSoundCreate の装置と同じ。
-- 7 の装置も 0x24 の DSBUFFERDESC (guid3DAlgorithm が 0) を受ける。
-- DuplicateSoundBuffer の NULL のバッファは E_INVALIDARG で、出力先に触れない。
-- GetSpeakerConfig は毎回最後のエラーを 0x36B7 にする (DirectSoundCreate の装置でも、COM を初期化していなくても)。DirectSoundCreate の成功は最後のエラーを 0 にする。
