@@ -17,7 +17,7 @@ impl Kind {
         match self {
             Self::Progress { .. } => Some(WinError::INVALID_HANDLE),
             Self::RichEdit { .. } => Some(WinError::ACCESS_DENIED),
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::CheckBox { .. } | Self::Edit { .. } | Self::ComboBox { .. } => None,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::CheckBox { .. } | Self::GroupBox | Self::Edit { .. } | Self::ComboBox { .. } => None,
         }
     }
 
@@ -35,7 +35,7 @@ impl Kind {
             Self::Progress { .. } => Prepares::SizeAndDialog,
             Self::RichEdit { .. } => Prepares::Size,
             Self::Edit { .. } | Self::ComboBox { .. } => if style & super::WS_VSCROLL != 0 { Prepares::Size } else { Prepares::Nothing },
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::CheckBox { .. } => Prepares::Nothing,
+            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::CheckBox { .. } | Self::GroupBox => Prepares::Nothing,
         }
     }
 }

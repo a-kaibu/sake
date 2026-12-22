@@ -6,9 +6,11 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use kome::{SignalMode, SignalOp, SignalSpec, ThreadId};
 
+use super::dialog::DialogStep;
+use super::paint::PaintSender;
 use super::api::{send, window_or_fail};
 use super::postable::{LAST_MESSAGE, PostTo, Posting, posting};
-use super::retrieve::{How, Retrieve, retrieve_with};
+use super::retrieve::{How, Out, Retrieve, retrieve_with};
 use super::{Filter, Hwnd, Message, Queue, Target, TickCount, WM_TIMER};
 use crate::end::{End, or_limit};
 
@@ -269,7 +271,7 @@ pub(in crate::win) fn peek_message(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, firs
     }
     let Some(target) = target(ctx, hwnd) else { return ctx.fail(WinError::INVALID_WINDOW_HANDLE, FALSE) };
     let how = How::Peek { remove: flags & PM_REMOVE != 0 };
-    retrieve_with(ctx, at.thread, Retrieve::new(Va::new(msg), Filter::new(target, first, last), how))
+    retrieve_with(ctx, at.thread, Retrieve::new(Out::Guest(Va::new(msg)), Filter::new(target, first, last), how))
 }
 
 /// # 契約
@@ -283,7 +285,7 @@ pub(in crate::win) fn peek_message(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, firs
 pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     let Some(target) = target(ctx, hwnd) else { return ctx.fail(WinError::INVALID_WINDOW_HANDLE, u32::MAX) };
-    retrieve(ctx, at.thread, Va::new(msg), Filter::new(target, first, last))
+    retrieve(ctx, at.thread, Out::Guest(Va::new(msg)), Filter::new(target, first, last))
 }
 
 /// GetMessageA の取り出し (待ちが解けた後も)。
@@ -293,8 +295,8 @@ pub(super) fn get_message_a(ctx: &mut Ctx<'_, '_, User>, (msg, hwnd, first, last
 /// - 後: GetMessageA の取り出し (待ちが解けた後も)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 取り出す途中で止まる
-pub(crate) fn retrieve(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, msg: Va, filter: Filter) -> Result<Reply, End> {
-    retrieve_with(ctx, thread, Retrieve::new(msg, filter, How::Get))
+pub(crate) fn retrieve(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, out: Out, filter: Filter) -> Result<Reply, End> {
+    retrieve_with(ctx, thread, Retrieve::new(out, filter, How::Get))
 }
 
 /// ゲストの番地 `msg` の MSG を読む。読めなければ、呼び出しの例外の答え。
@@ -325,12 +327,44 @@ pub(super) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<M
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) -> Result<Reply, End> {
+    match read_msg(ctx, msg)? {
+        Ok(message) => dispatch(ctx, message, Dispatcher::Guest),
+        Err(reply) => Ok(reply),
+    }
+}
+
+/// メッセージを配った者。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dispatcher {
+    /// ゲストの DispatchMessageA。
+    Guest,
+    /// モーダルのダイアログのメッセージの輪。
+    Dialog(Hwnd),
+}
+
+impl Dispatcher {
+    /// WM_PAINT でないメッセージの手続きが戻った後の続き。
+    ///
+    /// # 契約
+    /// - 後: DispatchMessageA は手続きの結果を返し、ダイアログの輪は次のメッセージへ進む @test(sake::guests dxmenu::the_default_host_matches_windows)
+    const fn then(self) -> Then {
+        match self {
+            Dispatcher::Guest => Then::Result,
+            Dispatcher::Dialog(hwnd) => Then::Dialog { hwnd, step: DialogStep::Dispatched },
+        }
+    }
+}
+
+/// メッセージ `message` を `caller` の代わりに宛先の手続きへ送る。
+///
+/// # 契約
+/// - 拒む: 登録していない TIMERPROC の WM_TIMER、または別のスレッドのウィンドウなら `End`
+/// - 後: [`dispatch_message_a`] の、メッセージを読んだ後の処理 @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wparam, lparam, time: _, pt: _ }: Message, caller: Dispatcher) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "DispatchMessageA";
-    let Message { hwnd, message, wparam, lparam, time: _, pt: _ } = match read_msg(ctx, msg)? {
-        Ok(read) => read,
-        Err(reply) => return Ok(reply),
-    };
     if message == WM_TIMER && lparam != 0 {
         let registered = ctx.dll().timers.iter().any(|timer| timer.thread == at.thread && timer.hwnd == hwnd && timer.id == wparam && timer.proc_addr == lparam);
         if !registered {
@@ -339,7 +373,7 @@ pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) ->
         let now = TickCount::at(ctx.now()).get();
         let args = [hwnd, WM_TIMER, wparam, now].map(Arg::Value).to_vec();
         // 手続きの EAX をそのまま返す (TIMERPROC は値を返さない型だが、Windows 実機はそうする)。
-        return Ok(Reply::Call(Callback { target: lparam, args, then: Then::Result }));
+        return Ok(Reply::Call(Callback { target: lparam, args, then: caller.then() }));
     }
     if hwnd == 0 {
         return Ok(Reply::Return(0));
@@ -351,7 +385,7 @@ pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) ->
     if window.thread != at.thread {
         return Err(unsupported(API, User32Case::MessageToOtherThreadWindow));
     }
-    let then = if message == super::retrieve::WM_PAINT { Then::Painted { hwnd: Hwnd(hwnd), answer: super::paint::PaintAnswer::Dispatched } } else { Then::Result };
+    let then = if message == super::retrieve::WM_PAINT { Then::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) } } else { caller.then() };
     send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), then)
 }
 

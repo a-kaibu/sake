@@ -60,6 +60,7 @@ GetDIBColorTable@16
 GetDIBits@28
 GetDeviceCaps@8
 GetDeviceGammaRamp@8
+GetFontLanguageInfo@4
 GetGlyphOutlineA@28
 GetGlyphOutlineW@28
 GetMapMode@4

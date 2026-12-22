@@ -95,7 +95,7 @@ tests = [
     "sake-host-native::native_host native_host::an_empty_root_is_the_current_directory",
 ]
 functions = [
-    "crates/sake-host-native/src/lib.rs storage_root",
+    "crates/sake-host-native/src/program.rs storage_root",
 ]
 
 [[guard]]
@@ -966,6 +966,33 @@ functions = [
     "crates/sake-wasm/src/abi.rs fills",
     "crates/sake-wasm/src/fast.rs open",
     "crates/sake-wasmi/src/lib.rs Wasmi::missed",
+]
+
+[[guard]]
+replaces = "fast-path-entry"
+keeps = "速い経路で外れた頁を表に載せたとき、実行器は写しの変わった項目だけを書き直す (体験版 a3fd は外れるたびに表の全てを写し、6 億命令に 59 秒かかっていた)。表が別の所も変えたときは全てを写す"
+tests = [
+    "sake-wasm::differential fast::a_missed_page_rewrites_only_its_entry",
+    "sake-wasm::differential fast::optimized_blocks_with_the_fast_path_run_the_same",
+    "sake::memory memory::a_table_copied_entry_by_entry_equals_the_whole_copy",
+]
+functions = [
+    "crates/sake-wasmi/src/lib.rs Wasmi::missed",
+    "crates/sake/src/mem/table.rs Table::fill",
+]
+
+[[guard]]
+replaces = "repeated-moves-at-once"
+keeps = "REP MOVS・REP STOS は、頁の中の続く回を memory.copy・memory.fill で一度に進め、メモリ・レジスタ・命令の数は一回ずつの参照実行器と同じ (体験版 113f は命令の 1 割を超える)"
+tests = [
+    "sake-wasm::differential fast::repeated_moves_and_stores_are_done_at_once",
+    "sake-wasm::differential fast::repeated_moves_and_stores_run_the_same",
+]
+functions = [
+    "crates/sake-wasm/src/emit/ops/string/bulk.rs bulk",
+    "crates/sake-wasm/src/emit/ops/string/bulk.rs copy",
+    "crates/sake-wasm/src/emit/ops/string/bulk.rs each",
+    "crates/sake-wasm/src/emit/ops/string/bulk.rs fill",
 ]
 
 [[guard]]

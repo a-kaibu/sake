@@ -139,6 +139,12 @@ pub const RULES: &[Rule] = &[
         breaks: &[crate::guest::single_temp_numbers, crate::guest::single_clocks],
     },
     Rule {
+        id: "guest-stack-depth", kind: crate::Kind::Structure,
+        about: "ゲストは入口のスタックポインタを引数のアドレスから数えず、naked の関数の最初の命令で取る (clang は引数を自分の枠に置き直す)",
+        check: crate::guest::stack_depths,
+        breaks: &[crate::guest::depth_from_argument, crate::guest::depth_without_entry],
+    },
+    Rule {
         id: "guest-seh", kind: crate::Kind::Structure,
         about: "SEH のハンドラを積むゲストは /SAFESEH:NO で作るか SafeSEH の表か NO_SEH の像を確かめるゲストで、RtlUnwind は EBX・ESI・EDI を保つ unwind_to で、登録のハンドラは ESP を戻す call_handler で呼ぶ",
         check: crate::guest::seh,

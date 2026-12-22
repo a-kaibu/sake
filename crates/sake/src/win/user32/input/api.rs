@@ -37,13 +37,13 @@ const SW_RESTORE: u32 = 9;
 /// 見えるウィンドウへの ShowWindow の結果 (Windows 実機)。
 const WAS_VISIBLE: u32 = 0x18;
 /// WM_SHOWWINDOW・WM_NCPAINT・WM_ERASEBKGND。
-pub(super) const WM_SHOWWINDOW: u32 = 0x0018;
-pub(super) const WM_NCPAINT: u32 = 0x0085;
+pub(in crate::win::user32) const WM_SHOWWINDOW: u32 = 0x0018;
+pub(in crate::win::user32) const WM_NCPAINT: u32 = 0x0085;
 pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 /// 見せるときの SWP の組 (SWP_SHOWWINDOW・SWP_NOSIZE・SWP_NOMOVE)。
-pub(super) const SWP_SHOW: u32 = 0x0043;
+pub(in crate::win::user32) const SWP_SHOW: u32 = 0x0043;
 /// 見せ終えたときの WM_WINDOWPOSCHANGED の組 (Windows 実機)。
-pub(super) const SWP_SHOWN: u32 = 0x1000_1843;
+pub(in crate::win::user32) const SWP_SHOWN: u32 = 0x1000_1843;
 /// WM_KEYDOWN・WM_KEYUP・WM_CHAR・WM_SYSKEYDOWN・WM_SYSKEYUP。
 const WM_KEYDOWN: u32 = 0x0100;
 const WM_KEYUP: u32 = 0x0101;
@@ -417,41 +417,6 @@ pub(in crate::win::user32) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, ():
 }
 
 /// # 契約
-/// - 拒む: アプリのウィンドウの上で位置の変わらない呼び出しなら `End`
-/// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かして WM_MOUSEMOVE を積み、TRUE を返す
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<Reply, End> {
-    let (x, y) = (x.cast_signed(), y.cast_signed());
-    if ctx.dll().desktop.cursor == (Point { x, y }) {
-        // 下にこのアプリのウィンドウが無ければ、WM_MOUSEMOVE を作るかに関わらず何も届かない。
-        if ctx.dll().window_at(Point { x, y }).is_none() {
-            return Ok(Reply::Return(TRUE));
-        }
-        return Err(unsupported("SetCursorPos", User32Case::SetCursorPosSameSpot));
-    }
-    let (user, _, env) = ctx.parts();
-    input::move_cursor(user, env, x, y)?;
-    Ok(Reply::Return(TRUE))
-}
-
-/// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: カーソルの位置を POINT に書いて TRUE。書けなければ access violation
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn get_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (point,): (u32,)) -> Result<Reply, End> {
-    let cursor = ctx.dll().desktop.cursor;
-    crate::win::user32::frame::write_point(ctx, point, [cursor.x, cursor.y])
-}
-
-/// # 契約
 /// - 拒む: 256 以上の仮想キーなら `End`
 /// - 後: 呼んだスレッドの待ち行列が見たキーの状態 (押した印と切り替えの印)。待ち行列が無ければ 0
 /// - 変える: なし
@@ -658,3 +623,4 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
     }
     Ok(Reply::Return(TRUE))
 }
+

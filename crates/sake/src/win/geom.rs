@@ -118,6 +118,18 @@ impl Rect<i32> {
         (span(self.left, self.right), span(self.top, self.bottom))
     }
 
+    /// 幅か高さが 0 か、裏返しか。
+    ///
+    /// # 契約
+    /// - 後: [`Rect::size`] の幅か高さが 0 @test(rectangles_round_trip_and_never_have_a_negative_size)
+    ///
+    /// 篩型で絞らない: 座標はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(Self) -> bool)]
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        self.right <= self.left || self.bottom <= self.top
+    }
+
     /// 幅。空か裏返しなら `None`。
     ///
     /// # 契約

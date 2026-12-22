@@ -262,6 +262,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         size_pending: placement.overlapped,
         unframed: false,
         caption_icons_asked: false,
+        ime_status_open: false,
         deactivations: 0,
         shutdown_reason: false,
         props: Vec::new(),
@@ -289,11 +290,11 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
 /// CreateWindowExA が最初のメッセージの前に書く最後のエラー (Windows 実機 guest/createerr・iconerr・iconfirst・
 /// iconadjust・oncepopup・onceadjust・oncemetrics・ownedpop.golden)。IDI_APPLICATION のアイコンのクラスの最初のウィンドウ
 /// (重なるウィンドウもポップアップも。`used` が偽) は ERROR_INVALID_HANDLE にし、続けて (ポップアップも) プロセスで最初の GetSystemMetrics の準備を共にし、まだなら 0 にする。資源の
-/// アイコンとアイコンの無いクラスは準備の他に変えない。
+/// アイコンとアイコンの無いクラスは準備の他に変えない。ExtractIconA のアイコンのクラスは IDI_APPLICATION と同じ (guest/dxutwin.golden)。
 ///
 /// # 契約
 /// - 拒む: 測っていないクラスのアイコン、[`super::frame::MetricsOnce::first`] の拒むものなら `End`
-/// - 後: 書く最後のエラー (書かなければ `None`) @test(sake::guests iconerr::the_default_host_matches_windows) @test(sake::guests iconfirst::the_default_host_matches_windows) @test(sake::guests iconadjust::the_default_host_matches_windows) @test(sake::guests oncepopup::the_default_host_matches_windows)
+/// - 後: 書く最後のエラー (書かなければ `None`) @test(sake::guests iconerr::the_default_host_matches_windows) @test(sake::guests iconfirst::the_default_host_matches_windows) @test(sake::guests iconadjust::the_default_host_matches_windows) @test(sake::guests oncepopup::the_default_host_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -301,14 +302,15 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, bool) -> Result<Option<WinError>, End>)]
 fn entry_error(ctx: &mut Ctx<'_, '_, User>, api: &'static str, icon: u32, used: bool) -> Result<Option<WinError>, End> {
     let system = super::icons::shared_icon(super::cursor::Hcursor(icon));
-    let known = icon == 0 || system == Some(IDI_APPLICATION) || super::rescursor::is_loaded_icon(ctx.dll(), super::cursor::Hcursor(icon));
+    let extracted = ctx.dll().cursors.is_extracted(super::cursor::Hcursor(icon));
+    let known = extracted || icon == 0 || system == Some(IDI_APPLICATION) || super::rescursor::is_loaded_icon(ctx.dll(), super::cursor::Hcursor(icon));
     if !known {
         return Err(unsupported(api, User32Case::UnmeasuredClassIcon));
     }
     if ctx.dll_mut().local.metrics.first(api)? {
         return Ok(Some(WinError::SUCCESS));
     }
-    Ok((!used && system.is_some()).then_some(WinError::INVALID_HANDLE))
+    Ok((!used && (system.is_some() || extracted)).then_some(WinError::INVALID_HANDLE))
 }
 
 /// IDI_APPLICATION。

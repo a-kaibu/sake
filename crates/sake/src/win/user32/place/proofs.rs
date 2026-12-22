@@ -23,14 +23,27 @@ fn user_hidden_place_case() {
     assert_eq!(got, expected);
 }
 
-/// 書いた様式の覚え方: 親の無いウィンドウは WS_CLIPSIBLINGS (0x04000000) を足すだけで、子は変えない。任意の様式。
+/// 重なるウィンドウの様式は WS_CLIPSIBLINGS だけが足され、子の様式はそのまま。二度書いても同じ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_kept_style() {
-    let (value, top): (u32, bool) = kani::any();
-    let got = super::kept_style(value, top);
-    assert!(got & !0x0400_0000 == value & !0x0400_0000);
-    assert!(got & 0x0400_0000 == if top { 0x0400_0000 } else { value & 0x0400_0000 });
+    use super::kept_style;
+    let value: u32 = kani::any();
+    let child: bool = kani::any();
+    let kept = kept_style(value, child);
+    assert_eq!(kept & !0x0400_0000, value & !0x0400_0000);
+    assert_eq!(kept & 0x0400_0000 != 0, !child || value & 0x0400_0000 != 0);
+    assert_eq!(kept_style(kept, child), kept);
+}
+
+/// 隠れたウィンドウを置く形は旗 0 と SWP_NOSIZE | SWP_SHOWWINDOW だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_hidden_shape() {
+    use super::{HiddenPlace, hidden_shape};
+    let flags: u32 = kani::any();
+    let expected = if flags == 0 { Some(HiddenPlace::Activated) } else if flags == 0x41 { Some(HiddenPlace::Shown) } else { None };
+    assert_eq!(hidden_shape(flags), expected);
 }
 
 /// 子の無いトップレベルだけを隠し、見えるものは前面でない活性のときだけ、隠れたものはいつでも受ける。

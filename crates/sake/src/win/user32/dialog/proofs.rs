@@ -1,6 +1,8 @@
 //! ダイアログの規則の証明: 単位から画素、真ん中の置き方、手続きの答えをそのまま返すメッセージ。テンプレートの名前の読み方は template/proofs.rs。
 
-use super::{centered, direct_result, mul_div, to_pixels};
+use super::{centered, direct_result, shell_face, to_pixels};
+use crate::win::kernel32::muldiv::mul_div;
+use crate::run::CodePage;
 use crate::win::cases::User32Case;
 
 /// 単位から画素へは、横の二つを横の単位、縦の二つを縦の単位で別々に MulDiv する。
@@ -108,10 +110,10 @@ fn user_dialog_font_case() {
 #[kani::unwind(1)]
 fn user_dialog_color_messages() {
     let message: u32 = kani::any();
-    let index = super::own_class::color_index(message);
-    assert_eq!(index.is_some(), (0x0132..=0x0138).contains(&message) && message != 0x0137);
-    if let Some(index) = index {
-        assert_eq!(index, if message == 0x0133 || message == 0x0134 { 5 } else { 15 });
+    let color = super::own_class::color_of(message);
+    assert_eq!(color.is_some(), (0x0132..=0x0138).contains(&message) && message != 0x0137);
+    if let Some(color) = color {
+        assert_eq!(color.index(), if message == 0x0133 || message == 0x0134 { 5 } else { 15 });
     }
 }
 
@@ -125,4 +127,17 @@ fn user_dialog_message_input() {
     let client = (0x0200..=0x020E).contains(&message) && message != 0x0200;
     let frame = (0x00A0..=0x00AD).contains(&message) && message != 0x00A0;
     assert_eq!(input, key || client || frame);
+}
+
+/// 任意の様式とコードページで、932 の DS_SETFONT と DS_FIXEDSYS の揃った MS Shell Dlg だけが MS Shell Dlg 2 になること。
+#[kani::proof]
+#[kani::unwind(16)]
+fn user_shell_face() {
+    let style: u32 = kani::any();
+    let page = if kani::any() { CodePage::Japanese } else { CodePage::Western };
+    let replaced: &[u8] = b"MS Shell Dlg 2";
+    let named: &[u8] = b"MS Shell Dlg";
+    let want = if matches!(page, CodePage::Japanese) && style & 0x48 == 0x48 { replaced } else { named };
+    assert_eq!(shell_face(style, named, page), want);
+    assert_eq!(shell_face(style, b"MS UI Gothic", page), b"MS UI Gothic");
 }

@@ -374,8 +374,8 @@ fn user_get_menu_field() {
     assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
-/// WM_STYLECHANGED の既定の処理は、様式が変わらなければ尋ねず、変われば測った形 (拡張様式、題名の欄があってメニューの
-/// 無いウィンドウ) でだけ、まだ尋ねていないウィンドウが尋ねる。任意の番号・様式・ウィンドウの形。
+/// WM_STYLECHANGED の既定の処理は、題名の欄があってメニューの無いウィンドウだけが、まだ尋ねていなければ尋ね、他のウィンドウは
+/// 様式が変わらなければ尋ねない。任意の番号・様式・ウィンドウの形。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_style_change_asks() {
@@ -383,11 +383,12 @@ fn user_style_change_asks() {
     let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
     let answer = crate::win::user32::caption::style_change_asks(index, [old, new], captioned, menu, asked);
     let extended = index == crate::win::user32::caption::GWL_EXSTYLE;
+    let style = index == crate::win::user32::caption::GWL_STYLE;
     match answer {
-        Ok(true) => assert!(extended && captioned && !menu && !asked),
-        Ok(false) => assert!((old == new && (!extended || !captioned)) || (extended && captioned && asked && (!menu || old == new))),
-        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && !extended),
-        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!(extended && ((!captioned && old != new) || (captioned && menu && (old != new || !asked)))),
+        Ok(true) => assert!((extended || style) && captioned && !menu && !asked),
+        Ok(false) => assert!((old == new && (!(extended || style) || !captioned || (menu && (asked || style)))) || ((extended || style) && captioned && !menu && asked)),
+        Err(crate::win::cases::User32Case::StyleChangedOtherIndex) => assert!(old != new && !(extended || style)),
+        Err(crate::win::cases::User32Case::StyleChangedOtherWindow) => assert!((extended || style) && ((!captioned && old != new) || (captioned && menu && (old != new || (extended && !asked))))),
         Err(_) => panic!("他の拒む形は無い"),
     }
 }
@@ -550,8 +551,6 @@ fn user_tool_window() {
     let tool = ex_style == 0x80 || ex_style == 0x180;
     assert_eq!(crate::win::user32::frame::tool_window(style, ex_style), form && tool);
 }
-
-
 
 /// クラスの欄は GCL_HICON (-14) と GCL_STYLE (-26) だけ、様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の 8 通りだけ。任意の番号と様式。
 #[kani::proof]

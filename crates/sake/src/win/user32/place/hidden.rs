@@ -133,7 +133,7 @@ pub(super) fn replace(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4])
         let calc = Param::CalcSize { hwnd: handle, after: OTHER_APP_WINDOW, flags: flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE };
         send(WM_NCCALCSIZE, Param::Value(1), calc, Check::CalcSize(handle))
     } else {
-        Step::Effect(Effect::Shift(handle))
+        Step::Effect(Effect::Move(handle))
     });
     if activates {
         steps.extend(super::super::input::activated_steps(handle, super::super::input::Place::Behind));

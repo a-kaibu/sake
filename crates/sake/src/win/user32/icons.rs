@@ -136,6 +136,18 @@ pub fn shared_cursor(cursor: super::cursor::Shared) -> Option<Hcursor> {
     handle_of(Kind::Cursor, cursor.number())
 }
 
+/// アプリケーションの絵 (LoadIconA(NULL, IDI_APPLICATION)) の共有のハンドル。
+///
+/// # 契約
+/// - 後: 0 でない共有のハンドル @test(sake::guests dxsound::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルは表の値 (引くだけ)
+#[must_use]
+#[flux_rs::spec(fn() -> u32)]
+pub fn application_icon() -> u32 {
+    handle_of(Kind::Icon, 32512).map_or(0, |handle| handle.0)
+}
+
 /// 共有のアイコン (LoadIconA(NULL, ..) のハンドル) の番号。
 ///
 /// # 契約
