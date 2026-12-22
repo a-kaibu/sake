@@ -19,6 +19,7 @@ mod movie;
 pub mod mmio;
 mod needs;
 pub mod timer;
+pub mod wasapi;
 
 #[cfg(kani)]
 mod proofs;
@@ -86,6 +87,8 @@ pub struct Winmm {
     pub mixers: mixer::Mixers,
     /// メモリの上の RIFF のファイル ([`mmio`])。
     pub mmio: mmio::Mmio,
+    /// 音の終端と WASAPI ([`wasapi`])。
+    pub audio: wasapi::Audio,
     /// 次の HWAVEOUT。
     next: u32,
     /// 装置の数を尋ねたか。
@@ -114,7 +117,7 @@ impl Winmm {
     /// - 後: 開いた装置もサービスも無く、次の HWAVEOUT が初めの値の状態 @test(the_audio_scenario_matches_windows)
     #[must_use]
     pub fn new(speakers: crate::run::Speakers) -> Winmm {
-        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), movies: mcimovie::Movies::default(), mixers: mixer::Mixers::default(), mmio: mmio::Mmio::default(), next: 0, counted: false }
+        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), movies: mcimovie::Movies::default(), mixers: mixer::Mixers::default(), mmio: mmio::Mmio::default(), audio: wasapi::Audio::default(), next: 0, counted: false }
     }
 
     /// 装置の数を尋ねる。装置をまだ数えても開いてもいなかったかを答える。

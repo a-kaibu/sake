@@ -55,7 +55,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 60] = [
+pub static INTERFACES: [&Interface; 68] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -108,6 +108,14 @@ pub static INTERFACES: [&Interface; 60] = [
     &crate::win::ole32::wmi::vtables::IWBEMSERVICES,
     &crate::win::ole32::wmi::vtables::IENUMWBEMCLASSOBJECT,
     &crate::win::ole32::wmi::vtables::IWBEMCLASSOBJECT,
+    &crate::win::winmm::wasapi::vtables::IMMDEVICEENUMERATOR,
+    &crate::win::winmm::wasapi::vtables::IMMDEVICECOLLECTION,
+    &crate::win::winmm::wasapi::vtables::IMMDEVICE,
+    &crate::win::winmm::wasapi::vtables::IMMENDPOINT,
+    &crate::win::winmm::wasapi::vtables::IPROPERTYSTORE,
+    &crate::win::winmm::wasapi::vtables::IAUDIOCLIENT,
+    &crate::win::winmm::wasapi::vtables::IAUDIORENDERCLIENT,
+    &crate::win::winmm::wasapi::vtables::IUNKNOWN,
     &crate::win::oleaut32::picture::IPICTURE,
     &crate::win::dinput8::vtables::IDIRECTINPUT8A,
     &crate::win::dinput8::vtables::IDIRECTINPUT8W,

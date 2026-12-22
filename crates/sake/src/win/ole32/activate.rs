@@ -53,6 +53,8 @@ pub(in crate::win) enum Class {
     DirectSound8,
     /// CLSID_WbemLocator {4590F811-1D3A-11D0-891F-00AA004B2E24}。
     WbemLocator,
+    /// CLSID_MMDeviceEnumerator {BCDE0395-E52F-467C-8E3D-C4579291692E}。
+    MMDeviceEnumerator,
 }
 
 /// CLSID_DirectSound の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
@@ -61,6 +63,8 @@ const CLSID_DIRECT_SOUND: [u8; 16] = [0x46, 0xD9, 0xD4, 0x47, 0xE8, 0x62, 0xCF, 
 const CLSID_DIRECT_SOUND8: [u8; 16] = [0x3F, 0xCC, 0x01, 0x39, 0xB5, 0x84, 0xA4, 0x4F, 0xBA, 0x35, 0xAA, 0x81, 0x72, 0xB8, 0xA0, 0x9B];
 /// CLSID_WbemLocator の 16 バイト。
 const CLSID_WBEM_LOCATOR: [u8; 16] = guid(0x4590_F811, 0x1D3A, 0x11D0, [0x89, 0x1F, 0x00, 0xAA, 0x00, 0x4B, 0x2E, 0x24]);
+/// CLSID_MMDeviceEnumerator の 16 バイト。
+const CLSID_MM_DEVICE_ENUMERATOR: [u8; 16] = guid(0xBCDE_0395, 0xE52F, 0x467C, [0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E]);
 
 impl Class {
     /// CLSID のクラス。
@@ -76,6 +80,7 @@ impl Class {
             CLSID_DIRECT_SOUND => Some(Class::DirectSound),
             CLSID_DIRECT_SOUND8 => Some(Class::DirectSound8),
             CLSID_WBEM_LOCATOR => Some(Class::WbemLocator),
+            CLSID_MM_DEVICE_ENUMERATOR => Some(Class::MMDeviceEnumerator),
             _ => None,
         }
     }
@@ -83,12 +88,13 @@ impl Class {
     /// サーバの DLL を載せる動作。
     ///
     /// # 契約
-    /// - 後: WbemLocator は [`Deed::WmiLocator`]、測っていないクラスは [`Deed::Unmeasured`] @test(sake::guests wmimods::the_default_host_matches_windows)
+    /// - 後: WbemLocator は [`Deed::WmiLocator`]、MMDeviceEnumerator は [`Deed::SoundEnumerator`]、測っていないクラスは [`Deed::Unmeasured`] @test(sake::guests wmimods::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self) -> Deed)]
     const fn deed(self) -> Deed {
         match self {
             Class::DirectSound | Class::DirectSound8 => Deed::Unmeasured,
             Class::WbemLocator => Deed::WmiLocator,
+            Class::MMDeviceEnumerator => Deed::SoundEnumerator,
         }
     }
 }
@@ -223,6 +229,7 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
                 Class::DirectSound => super::needs::make_sound_device(ctx, false, wanted)?,
                 Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
                 Class::WbemLocator => super::wmi::activate(ctx, API, wanted)?,
+                Class::MMDeviceEnumerator => super::needs::find_sound_endpoints(ctx, API, wanted)?,
             };
             ctx.parts().1.deeds.mark(Deed::ClassSearch);
             ctx.parts().1.deeds.mark(class.deed());

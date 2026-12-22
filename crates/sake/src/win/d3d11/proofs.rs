@@ -4,7 +4,7 @@ use super::create::{Access, mips};
 use super::device::{Accepted, accepted, known_level};
 use super::encode::{half, uint8, unorm};
 use super::features::answer;
-use super::formats::{Samples, quality};
+use super::formats::{NoLevels, Samples, quality};
 use super::map::allowed;
 use super::raster::{scissor, viewport};
 use super::resource::Usage;
@@ -96,19 +96,18 @@ fn d3d11_feature_sizes() {
     }
 }
 
-/// 測った数 (1・2・4・8・16) だけに答え、形が無ければ全て拒み、段は 1 か 0。
+/// 任意の数で: 形があれば 1 から 32 の数に答え、段は受ける数で 1、他で 0。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3d11_sample_counts() {
     let (samples, count): (Samples, u32) = kani::any();
-    let measured = count.is_power_of_two() && count <= 16;
-    match quality(samples, count) {
-        Some(Err(_)) => assert!(measured && samples == Samples::Unknown),
-        Some(Ok(levels)) => {
-            assert!(measured && samples != Samples::Unknown);
-            assert_eq!(levels, u32::from(samples == Samples::All || count == 1));
-        }
-        None => assert!(!measured),
+    let answer = quality(samples, count);
+    assert_eq!(answer == Err(NoLevels::Format), samples == Samples::Unknown);
+    if samples != Samples::Unknown {
+        assert_eq!(answer.is_ok(), count >= 1 && count <= 32);
+        let taken = count == 1 || (samples == Samples::All && count.is_power_of_two() && count <= 16);
+        assert_eq!(answer == Ok(1), taken);
+        assert!(answer.is_err() || taken || answer == Ok(0));
     }
 }
 

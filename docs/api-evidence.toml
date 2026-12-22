@@ -3355,6 +3355,54 @@ kani = "winhttp_config_bytes"
 domain = "書く 16 バイト"
 
 [[check]]
+apis = ["winmm!IAudioClient::AddRef", "winmm!IAudioClient::QueryInterface", "winmm!IAudioClient::Release", "winmm!IAudioRenderClient::AddRef", "winmm!IAudioRenderClient::QueryInterface", "winmm!IAudioRenderClient::Release", "winmm!IMMDevice::AddRef", "winmm!IMMDevice::QueryInterface", "winmm!IMMDevice::Release", "winmm!IMMDeviceCollection::AddRef", "winmm!IMMDeviceCollection::QueryInterface", "winmm!IMMDeviceCollection::Release", "winmm!IMMDeviceEnumerator::AddRef", "winmm!IMMDeviceEnumerator::QueryInterface", "winmm!IMMDeviceEnumerator::Release", "winmm!IMMEndpoint::AddRef", "winmm!IMMEndpoint::QueryInterface", "winmm!IMMEndpoint::Release", "winmm!IPropertyStore::AddRef", "winmm!IPropertyStore::QueryInterface", "winmm!IPropertyStore::Release", "winmm!IUnknown::AddRef", "winmm!IUnknown::QueryInterface", "winmm!IUnknown::Release"]
+clauses = []
+kani = "wasapi_faces"
+domain = "六つの種類のオブジェクトの全ての値と、九つのインターフェイスの全ての組。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IAudioClient::GetBufferSize", "winmm!IAudioClient::GetDevicePeriod", "winmm!IAudioClient::GetStreamLatency", "winmm!IAudioClient::Initialize"]
+clauses = []
+kani = "wasapi_buffer_frames"
+domain = "全ての 64 ビットの長さ。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IAudioClient::GetCurrentPadding", "winmm!IAudioClient::SetEventHandle", "winmm!IAudioClient::Start", "winmm!IAudioClient::Stop"]
+clauses = []
+kani = "wasapi_taken"
+domain = "全ての 32 ビットの溜まりと 64 ビットの境の数。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IAudioClient::GetMixFormat", "winmm!IAudioClient::Initialize", "winmm!IAudioClient::IsFormatSupported", "winmm!IMMDevice::Activate"]
+clauses = []
+kani = "wasapi_verdicts"
+domain = "形式の欄の全ての値。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IAudioClient::GetService", "winmm!IAudioClient::Reset", "winmm!IAudioRenderClient::GetBuffer", "winmm!IAudioRenderClient::ReleaseBuffer"]
+clauses = []
+kani = "wasapi_lending"
+domain = "区画に収まる全ての溜まりと、全ての貸した数・借りる数・旗。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IAudioRenderClient::ReleaseBuffer"]
+clauses = []
+kani = "wasapi_narrowed"
+domain = "全ての 32 ビットの単精度の値。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IMMDevice::GetId", "winmm!IMMDevice::GetState", "winmm!IMMDeviceCollection::GetCount", "winmm!IMMDeviceCollection::Item", "winmm!IMMDeviceEnumerator::EnumAudioEndpoints", "winmm!IMMDeviceEnumerator::GetDefaultAudioEndpoint", "winmm!IMMDeviceEnumerator::GetDevice", "winmm!IMMEndpoint::GetDataFlow"]
+clauses = []
+kani = "wasapi_asked"
+domain = "全ての 32 ビットの向きと状態。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
+apis = ["winmm!IMMDevice::OpenPropertyStore", "winmm!IPropertyStore::GetValue", "ole32!PropVariantClear"]
+clauses = []
+kani = "wasapi_properties"
+domain = "全ての 16 バイトの束と 32 ビットの番号。Windows の値は縦断試験 (guest/wasapidev.c・wasapiclient.c・wasapirender.c)。"
+
+[[check]]
 apis = ["winmm!mciGetErrorStringA"]
 clauses = []
 kani = "mci_error_codes_stay_in_the_table"

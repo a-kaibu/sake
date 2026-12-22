@@ -547,22 +547,16 @@ verified = ["d3d11device.golden: feature"]
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::CheckFormatSupport"
-contract = "使い道の旗を書いて S_OK。使い道の無い形は 0 を書いて E_FAIL。"
-unsupported = ["D3d11Case::Format", "DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
-verified = ["d3d11device.golden: format"]
+contract = "使い道の旗を書いて S_OK。使い道の無い形と、名のある番号の外の形は 0 を書いて E_FAIL。最後のエラーは変えない。書けない出力先 (NULL も) は access violation。"
+unsupported = ["DxgiCase::NotDevice", "DxgiCase::NotObject"]
+verified = ["d3d11device.golden: format", "d3d11formats.golden: formats"]
 
 [[api]]
 module = "d3d11"
 name = "ID3D11Device3::CheckMultisampleQualityLevels"
-contract = "段の数を書いて S_OK、形が無ければ 0 を書いて E_INVALIDARG。"
-unsupported = [
-    "D3d11Case::Format",
-    "D3d11Case::SampleCount",
-    "DxgiCase::BadPointer",
-    "DxgiCase::NotDevice",
-    "DxgiCase::NotObject",
-]
-verified = ["d3d11device.golden: format"]
+contract = "標本 1・2・4・8・16 を受ける形は 1、受けない数 (32 まで) は 0 を書いて S_OK。0 と 32 より多い数は 0 を書いて E_FAIL。無い形と NULL の出力先は何も書かず E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["DxgiCase::BadPointer", "DxgiCase::NotDevice", "DxgiCase::NotObject"]
+verified = ["d3d11device.golden: format", "d3d11formats.golden: formats, levels.null, levels.null.unknown"]
 
 [[api]]
 module = "d3d11"
@@ -9868,6 +9862,16 @@ unsupported = ["Ole32Case::OleUninitializeWithoutOle"]
 verified = ["oleinit.golden: ole.uninit.first, ole.uninit.second, ole.uninit.extra"]
 
 [[api]]
+module = "ole32"
+name = "PropVariantClear"
+contract = "VT_LPWSTR の文字列を CoTaskMemFree と同じく返し、16 バイトを全て 0 にして S_OK。最後のエラーは変えない。読み書きできなければ access violation。"
+unsupported = [
+    "Ole32Case::NotHeapBlock",
+    "Ole32Case::PropertyType",
+]
+verified = ["wasapidev.golden: clear"]
+
+[[api]]
 module = "oleaut32"
 name = "IPicture::Release"
 contract = "参照を一つ減らして残りの数を返す。0 になればビットマップを消す。最後のエラーは変えない。"
@@ -12240,6 +12244,517 @@ name = "WinHttpGetIEProxyConfigForCurrentUser"
 contract = "設定を変えていない利用者の設定 (自動検出 TRUE、三つの文字列 NULL) を書いて TRUE、最後のエラーを 0 にする。NULL の受け取り先は FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = ["WinhttpCase::UnwritableConfig"]
 verified = ["netmisc.golden: proxy, proxy.again, proxy.null"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す (もう一つのポインタとは数を分け合う)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapiclient.golden: client.faces"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::GetBufferSize"
+contract = "区画のフレームの数を書いて S_OK。出力先が NULL なら E_POINTER、用意していなければ書かずに AUDCLNT_E_NOT_INITIALIZED。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapiclient.golden: before, size, size.null"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::GetCurrentPadding"
+contract = "溜まっているフレームの数を書いて S_OK。出力先が NULL なら E_POINTER、用意していなければ書かずに AUDCLNT_E_NOT_INITIALIZED。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapiclient.golden: before, padding.null", "wasapirender.golden: padding"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::GetDevicePeriod"
+contract = "両方の出力先が NULL なら E_POINTER。他は NULL でない出力先に 10 ミリ秒を書いて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapiclient.golden: period, period.usual, period.least, period.null"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::GetMixFormat"
+contract = "出力先が NULL なら E_POINTER。他は混ぜる形式の新しい写しを書いて S_OK で、プロセスで初めの問い合わせなら最後のエラーは 0。"
+unsupported = [
+    "WinmmCase::AudioHeapFull",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapiclient.golden: mix, mix.again, mix.null"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::GetService"
+contract = "出力先が NULL なら E_POINTER。用意していなければ NULL を書いて AUDCLNT_E_NOT_INITIALIZED。IAudioRenderClient なら、生きている間は同じ出力の面を書いて参照を増やし S_OK。IAudioCaptureClient は AUDCLNT_E_WRONG_ENDPOINT_TYPE、IUnknown と IAudioClient は E_NOINTERFACE で、NULL を書く。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioInterface",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapiclient.golden: service.render, service.capture, service.unknown, service.client, service.null", "wasapirender.golden: service, service.again"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::GetStreamLatency"
+contract = "0 を書いて S_OK。出力先が NULL なら E_POINTER、用意していなければ書かずに AUDCLNT_E_NOT_INITIALIZED。二度目の Initialize を断った後は AUDCLNT_E_DEVICE_INVALIDATED。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapiclient.golden: before, latency"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::Initialize"
+contract = "用意してあれば AUDCLNT_E_ALREADY_INITIALIZED。知らないモードと欄の食い違う形式は E_INVALIDARG、NULL の形式は E_POINTER、知らない旗は AUDCLNT_E_INVALID_STREAM_FLAG、混ぜる形式と違う周波数かチャンネルの数は AUDCLNT_E_UNSUPPORTED_FORMAT。他は区画を確保して S_OK で、プロセスで初めの用意なら最後のエラーは 0。"
+unsupported = [
+    "WinmmCase::AudioExclusive",
+    "WinmmCase::AudioFormat",
+    "WinmmCase::AudioHeapFull",
+    "WinmmCase::AudioInitialize",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+]
+verified = ["wasapiclient.golden: first, prepare, periodic, flags.bad, mode.bad, format.null, format.44100, format.pcm16, format.mono, format.align, format.average, prepare.again"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::IsFormatSupported"
+contract = "近い形式の出力先が NULL なら E_POINTER。他は出力先に NULL を書いて、NULL の形式は E_POINTER、知らないモードは AUDCLNT_E_UNSUPPORTED_FORMAT、欄の食い違う形式は E_INVALIDARG、受け入れる形式は S_OK。混ぜる形式と違う周波数かチャンネルの数なら、混ぜる形式の新しい写しを書いて S_FALSE。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioExclusive",
+    "WinmmCase::AudioFormat",
+    "WinmmCase::AudioHeapFull",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapiclient.golden: mix.itself, float, float.44100, float.24000, float.mono, float.six, float.plain, pcm16, pcm16.44100, pcm8, pcm24, pcm32, mode.bad, closest.null, mask.none, align.bad, average.bad, format.null"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::QueryInterface"
+contract = "自分の IID と IUnknown と、同じ物の他のインターフェイスは、その物のポインタを書いて参照を増やし S_OK (IUnknown が別のポインタの物もある)。測った他のインターフェイスは NULL を書いて E_NOINTERFACE。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioInterface",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapiclient.golden: client.faces"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::Release"
+contract = "参照を一つ減らし、残りの数を返す。0 になれば物と、物の持つ参照を手放す (列挙する物は隠れた参照が残る)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapiclient.golden: client.faces"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::Reset"
+contract = "用意していなければ AUDCLNT_E_NOT_INITIALIZED、鳴っていれば AUDCLNT_E_NOT_STOPPED、区画を貸してあれば AUDCLNT_E_BUFFER_OPERATION_PENDING (プロセスで初めなら最後のエラーは 0)。他は溜まりを捨てて S_OK。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapirender.golden: reset, reset.borrowed, reset.again, reset.running, reset.running.borrowed, reset.stopped"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::SetEventHandle"
+contract = "NULL のハンドルは E_INVALIDARG。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioEvent",
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapiclient.golden: before, event"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::Start"
+contract = "用意していなければ AUDCLNT_E_NOT_INITIALIZED、鳴っていれば AUDCLNT_E_NOT_STOPPED。他は鳴らし始めて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapiclient.golden: start", "wasapirender.golden: start, start.again, start.empty"]
+
+[[api]]
+module = "winmm"
+name = "IAudioClient::Stop"
+contract = "用意していなければ AUDCLNT_E_NOT_INITIALIZED、止まっていれば S_FALSE。他は溜まりを残して止めて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapirender.golden: stop.first, stop, stop.again"]
+
+[[api]]
+module = "winmm"
+name = "IAudioRenderClient::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す (もう一つのポインタとは数を分け合う)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapiclient.golden: service.faces"]
+
+[[api]]
+module = "winmm"
+name = "IAudioRenderClient::GetBuffer"
+contract = "出力先が NULL なら E_POINTER。貸してあれば AUDCLNT_E_OUT_OF_ORDER、空きより多ければ AUDCLNT_E_BUFFER_TOO_LARGE で NULL を書く。0 フレームは NULL を書いて S_OK。他は区画の先頭を書いて S_OK (前に置いた中身は残る)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapirender.golden: borrow.none, borrow.beyond, borrow.null, borrow.whole, borrow.twice, borrow.next, borrow.over, borrow.full, borrow.orphan", "wasapiface.golden: kept, kept.last, silent"]
+
+[[api]]
+module = "winmm"
+name = "IAudioRenderClient::QueryInterface"
+contract = "自分の IID と IUnknown と、同じ物の他のインターフェイスは、その物のポインタを書いて参照を増やし S_OK (IUnknown が別のポインタの物もある)。測った他のインターフェイスは NULL を書いて E_NOINTERFACE。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioInterface",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapiclient.golden: service.faces"]
+
+[[api]]
+module = "winmm"
+name = "IAudioRenderClient::Release"
+contract = "参照を一つ減らし、残りの数を返す。0 になれば物と、物の持つ参照を手放す (列挙する物は隠れた参照が残る)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapiclient.golden: service.faces"]
+
+[[api]]
+module = "winmm"
+name = "IAudioRenderClient::ReleaseBuffer"
+contract = "貸していなければ、0 フレームは S_OK、他は AUDCLNT_E_OUT_OF_ORDER。貸してあれば、旗 4 は E_INVALIDARG、貸した数より多ければ AUDCLNT_E_INVALID_SIZE で、貸したまま。他は区画の頭の `frames` フレーム (無音の旗なら無音) を溜まりに足して S_OK。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::AudioReleaseFlags",
+    "WinmmCase::UnreadableAudioArgument",
+]
+verified = ["wasapirender.golden: return.first, return.nothing, return.nothing.flag, return.first.flag, return.none, return.beyond, return.flag, return.part, return.cancel, return.orphan"]
+
+[[api]]
+module = "winmm"
+name = "IMMDevice::Activate"
+contract = "出力先が NULL なら E_POINTER。IAudioClient なら新しいクライアントを書いて S_OK で、最後のエラーは ERROR_SXS_KEY_NOT_FOUND。他は NULL を書いて E_NOINTERFACE。"
+unsupported = [
+    "WinmmCase::AudioActivation",
+    "WinmmCase::AudioInterface",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: activate, activate.again, activate.inprocess, activate.server, activate.unknown, activate.wrong, activate.null"]
+
+[[api]]
+module = "winmm"
+name = "IMMDevice::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す (もう一つのポインタとは数を分け合う)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapidev.golden: device.faces"]
+
+[[api]]
+module = "winmm"
+name = "IMMDevice::GetId"
+contract = "出力先が NULL なら E_POINTER。他は番号の新しい文字列を書いて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioHeapFull",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: id, id.again, id.null"]
+
+[[api]]
+module = "winmm"
+name = "IMMDevice::GetState"
+contract = "出力先が NULL なら E_POINTER。他は DEVICE_STATE_ACTIVE を書いて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: state, state.null"]
+
+[[api]]
+module = "winmm"
+name = "IMMDevice::OpenPropertyStore"
+contract = "出力先が NULL なら E_POINTER。使い方が 3 以上なら NULL を書いて E_INVALIDARG。他は、終端が使い方ごとに一つずつ持ち続ける名前の項目を書いて参照を増やし S_OK。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: open, open.write, open.both, open.bad, open.null", "wasapiface.golden: store.same, store.both, store.kept"]
+
+[[api]]
+module = "winmm"
+name = "IMMDevice::QueryInterface"
+contract = "自分の IID と IUnknown と、同じ物の他のインターフェイスは、その物のポインタを書いて参照を増やし S_OK (IUnknown が別のポインタの物もある)。測った他のインターフェイスは NULL を書いて E_NOINTERFACE。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioInterface",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: device.faces"]
+
+[[api]]
+module = "winmm"
+name = "IMMDevice::Release"
+contract = "参照を一つ減らし、残りの数を返す。0 になれば物と、物の持つ参照を手放す (列挙する物は隠れた参照が残る)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapidev.golden: device.faces"]
+
+[[api]]
+module = "winmm"
+name = "IMMDeviceCollection::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す (もう一つのポインタとは数を分け合う)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapidev.golden: collection.faces"]
+
+[[api]]
+module = "winmm"
+name = "IMMDeviceCollection::GetCount"
+contract = "出力先が NULL なら E_POINTER。他は終端の数を書いて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: count, count.null"]
+
+[[api]]
+module = "winmm"
+name = "IMMDeviceCollection::Item"
+contract = "出力先が NULL なら E_POINTER。番号が数以上なら NULL を書いて E_INVALIDARG。他は集まりの持つ終端を書いて参照を増やし S_OK。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: item, item.again, item.beyond, item.null"]
+
+[[api]]
+module = "winmm"
+name = "IMMDeviceCollection::QueryInterface"
+contract = "自分の IID と IUnknown と、同じ物の他のインターフェイスは、その物のポインタを書いて参照を増やし S_OK (IUnknown が別のポインタの物もある)。測った他のインターフェイスは NULL を書いて E_NOINTERFACE。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioInterface",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: collection.faces"]
+
+[[api]]
+module = "winmm"
+name = "IMMDeviceCollection::Release"
+contract = "参照を一つ減らし、残りの数を返す。0 になれば物と、物の持つ参照を手放す (列挙する物は隠れた参照が残る)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapidev.golden: collection.faces"]
+
+[[api]]
+module = "winmm"
+name = "IMMDeviceEnumerator::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す (もう一つのポインタとは数を分け合う)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapidev.golden: enumerator.faces"]
+
+[[api]]
+module = "winmm"
+name = "IMMDeviceEnumerator::EnumAudioEndpoints"
+contract = "出力先が NULL なら E_POINTER。受けない向きか状態なら NULL を書いて E_INVALIDARG。他は、出力の終端を求めていて仮想の装置があれば一つ、無ければ空の新しい集まりを書いて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioHeapFull",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::AudioStates",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: render, render.again, both, states, flow.bad, state.none, state.bad, list.null"]
+
+[[api]]
+module = "winmm"
+name = "IMMDeviceEnumerator::GetDefaultAudioEndpoint"
+contract = "出力先が NULL なら E_POINTER。受けない役割 (3 以上) は出力先を残して E_INVALIDARG、受けない向き (2 以上) は NULL を書いて E_INVALIDARG。その向きの終端が無ければ NULL を書いて ERROR_NOT_FOUND。他は新しい終端を書いて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioHeapFull",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: default, default.again, default.multimedia, default.talk, role.bad, flow.both, flow.bad, default.null"]
+
+[[api]]
+module = "winmm"
+name = "IMMDeviceEnumerator::GetDevice"
+contract = "番号が NULL なら NULL を書いて E_POINTER。終端の番号なら新しい終端を書いて S_OK。他は NULL を書いて 波括弧で始まらなければ E_INVALIDARG、装置の無い番号なら ERROR_NOT_FOUND。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioEndpointName",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: named, named.bad, named.other, named.null"]
+
+[[api]]
+module = "winmm"
+name = "IMMDeviceEnumerator::QueryInterface"
+contract = "自分の IID と IUnknown と、同じ物の他のインターフェイスは、その物のポインタを書いて参照を増やし S_OK (IUnknown が別のポインタの物もある)。測った他のインターフェイスは NULL を書いて E_NOINTERFACE。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioInterface",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: enumerator.faces"]
+
+[[api]]
+module = "winmm"
+name = "IMMDeviceEnumerator::Release"
+contract = "参照を一つ減らし、残りの数を返す。0 になれば物と、物の持つ参照を手放す (列挙する物は隠れた参照が残る)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapidev.golden: enumerator.faces"]
+
+[[api]]
+module = "winmm"
+name = "IMMEndpoint::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す (もう一つのポインタとは数を分け合う)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapidev.golden: endpoint.faces"]
+
+[[api]]
+module = "winmm"
+name = "IMMEndpoint::GetDataFlow"
+contract = "出力先が NULL なら E_POINTER。他は eRender を書いて S_OK。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: flow, flow.null"]
+
+[[api]]
+module = "winmm"
+name = "IMMEndpoint::QueryInterface"
+contract = "自分の IID と IUnknown と、同じ物の他のインターフェイスは、その物のポインタを書いて参照を増やし S_OK (IUnknown が別のポインタの物もある)。測った他のインターフェイスは NULL を書いて E_NOINTERFACE。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioInterface",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: endpoint.faces"]
+
+[[api]]
+module = "winmm"
+name = "IMMEndpoint::Release"
+contract = "参照を一つ減らし、残りの数を返す。0 になれば物と、物の持つ参照を手放す (列挙する物は隠れた参照が残る)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapidev.golden: endpoint.faces"]
+
+[[api]]
+module = "winmm"
+name = "IPropertyStore::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す (もう一つのポインタとは数を分け合う)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapidev.golden: store.faces"]
+
+[[api]]
+module = "winmm"
+name = "IPropertyStore::GetValue"
+contract = "名前の新しい文字列を VT_LPWSTR の PROPVARIANT に書いて (他の欄は 0) S_OK。最後のエラーは、機械の名前と付け根の名前は 0、他は変えない。"
+unsupported = [
+    "WinmmCase::AudioHeapFull",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::AudioProperty",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: description, full, adapter"]
+
+[[api]]
+module = "winmm"
+name = "IPropertyStore::QueryInterface"
+contract = "自分の IID と IUnknown と、同じ物の他のインターフェイスは、その物のポインタを書いて参照を増やし S_OK (IUnknown が別のポインタの物もある)。測った他のインターフェイスは NULL を書いて E_NOINTERFACE。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioInterface",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapidev.golden: store.faces"]
+
+[[api]]
+module = "winmm"
+name = "IPropertyStore::Release"
+contract = "参照を一つ減らし、残りの数を返す。0 になれば物と、物の持つ参照を手放す (列挙する物は隠れた参照が残る)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapidev.golden: store.faces"]
+
+[[api]]
+module = "winmm"
+name = "IUnknown::AddRef"
+contract = "参照を一つ増やし、増やした後の数を返す (もう一つのポインタとは数を分け合う)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapiface.golden: inner.add"]
+
+[[api]]
+module = "winmm"
+name = "IUnknown::QueryInterface"
+contract = "自分の IID と IUnknown と、同じ物の他のインターフェイスは、その物のポインタを書いて参照を増やし S_OK (IUnknown が別のポインタの物もある)。測った他のインターフェイスは NULL を書いて E_NOINTERFACE。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioInterface",
+    "WinmmCase::AudioNotObject",
+    "WinmmCase::UnreadableAudioArgument",
+    "WinmmCase::UnwritableAudioOut",
+]
+verified = ["wasapiface.golden: back, itself"]
+
+[[api]]
+module = "winmm"
+name = "IUnknown::Release"
+contract = "参照を一つ減らし、残りの数を返す。0 になれば物と、物の持つ参照を手放す (列挙する物は隠れた参照が残る)。最後のエラーは変えない。"
+unsupported = [
+    "WinmmCase::AudioNotObject",
+]
+verified = ["wasapiface.golden: inner.release"]
 
 [[api]]
 module = "winmm"

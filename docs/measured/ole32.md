@@ -24,6 +24,10 @@
 - FindWindowExA(HWND_MESSAGE, ..) は他のプロセスのメッセージだけの窓 (OleMainThreadWndClass・CLIPBRDWNDCLASS) も見つけるので、
   OLE の窓の有る無しはゲストの出力に使えない (初期化の前から found)
 
+## PropVariantClear (guest/wasapidev.golden、808、2026-12-22、体験版 35b2)
+
+- VT_LPWSTR の文字列は CoTaskMemFree と同じく返し、16 バイトを全て 0 にして S_OK。最後のエラーは変えない。
+
 ## WMI (wmi.golden・wmimods.golden、808、2026-12-22、体験版 35b2)
 
 - 場所を探す物 (CLSID_WbemLocator) は文脈 1 と 0x17 で作れ、作るごとに新しい。IWbemLocator と IUnknown は同じポインタ。

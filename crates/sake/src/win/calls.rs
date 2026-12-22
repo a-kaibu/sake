@@ -501,6 +501,7 @@ impl Windows {
             }
         }
         self.winmm.movies.release(env);
+        self.winmm.audio.close(env);
         for (handle, wave) in &mut self.winmm.waves {
             if !wave.closed {
                 wave.closed = true;

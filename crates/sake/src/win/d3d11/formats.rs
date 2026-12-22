@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d11device.golden): 「Microsoft Basic Render Driver」の装置の答え。
 
 use crate::end::End;
+use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d11Case;
@@ -27,6 +28,9 @@ pub(super) enum Samples {
 }
 
 use Samples::{All, One, Unknown};
+
+/// 段の数を答える標本の数の終わり (D3D11_MAX_MULTISAMPLE_SAMPLE_COUNT)。
+const MOST_ASKED: u32 = 32;
 
 /// DXGI_FORMAT の番号の順の、使い道の旗 (D3D11_FORMAT_SUPPORT) と標本の数。
 static FORMATS: [(u32, Samples); 0x86] = [
@@ -91,46 +95,66 @@ pub(in crate::win) fn support(format: u32) -> u32 {
     usize::try_from(format).ok().and_then(|format| FORMATS.get(format)).map_or(0, |(support, _)| *support)
 }
 
+/// 形 `format` の標本の数。
+///
+/// # 契約
+/// - 後: 表の値、表の外は `Unknown` @test(sake::guests d3d11formats::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> Samples)]
+pub(super) fn samples(format: u32) -> Samples {
+    usize::try_from(format).ok().and_then(|format| FORMATS.get(format)).map_or(Samples::Unknown, |(_, samples)| *samples)
+}
+
+/// 質の段を答えない訳。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum NoLevels {
+    /// 形が無い: 何も書かず E_INVALIDARG。
+    Format,
+    /// 0 か 32 より多い標本: 0 を書いて E_FAIL。
+    Count,
+}
+
 /// 標本 `count` 個の質の段の数。
 ///
 /// # 契約
-/// - 拒む: 測っていない数 (1・2・4・8・16 の他) は `None`
-/// - 後: 形があれば段の数 (受けない数は 0)、無ければ E_INVALIDARG @test(sake::guests d3d11device::the_default_host_matches_windows) @kani(d3d11_sample_counts)
+/// - 拒む: 形が無ければ `Format`、数が 0 か [`MOST_ASKED`] より多ければ `Count`
+/// - 後: 受ける数 (16 までの 2 の冪、標本が 1 つだけの形なら 1) は 1、他は 0 @test(sake::guests d3d11formats::the_default_host_matches_windows) @kani(d3d11_sample_counts)
 ///
 /// 篩型で絞らない: 数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(Samples, u32) -> Option<Result<u32, u32>>)]
-pub(super) const fn quality(samples: Samples, count: u32) -> Option<Result<u32, u32>> {
+#[flux_rs::spec(fn(Samples, u32) -> Result<u32, NoLevels>)]
+pub(super) const fn quality(samples: Samples, count: u32) -> Result<u32, NoLevels> {
     match (samples, count) {
-        (Samples::Unknown, 1 | 2 | 4 | 8 | 16) => Some(Err(E_INVALIDARG)),
-        (Samples::One, 1) | (Samples::All, 1 | 2 | 4 | 8 | 16) => Some(Ok(1)),
-        (Samples::One, 2 | 4 | 8 | 16) => Some(Ok(0)),
-        _ => None,
+        (Samples::Unknown, _) => Err(NoLevels::Format),
+        (_, 0) => Err(NoLevels::Count),
+        (Samples::One, 1) | (Samples::All, 1 | 2 | 4 | 8 | 16) => Ok(1),
+        (_, count) if count > MOST_ASKED => Err(NoLevels::Count),
+        _ => Ok(0),
     }
 }
 
 /// ID3D11Device::CheckFormatSupport。
 ///
 /// # 契約
-/// - 拒む: 装置でない、測っていない番号の形、書けない出力先なら `End`
-/// - 後: 使い道の旗を書いて S_OK。使い道の無い形は 0 を書いて E_FAIL @test(sake::guests d3d11device::the_default_host_matches_windows)
+/// - 拒む: 装置でないポインタなら `End`。書けない出力先 (NULL も) は access violation
+/// - 後: 使い道の旗を書いて S_OK。使い道の無い形と、名のある番号の外の形は 0 を書いて E_FAIL @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests d3d11formats::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn check_format_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, out): (u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "ID3D11Device::CheckFormatSupport";
-    ctx.dll().device(API, this)?;
-    let (support, _) = of(API, format)?;
-    put(ctx, API, out, &support.to_le_bytes())?;
-    Ok(Reply::Return(if support == 0 { E_FAIL } else { S_OK }))
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, Va)) -> Result<Reply, End>)]
+pub(super) fn check_format_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, out): (u32, u32, Va)) -> Result<Reply, End> {
+    ctx.dll().device("ID3D11Device::CheckFormatSupport", this)?;
+    let support = support(format);
+    let answer = if support == 0 { E_FAIL } else { S_OK };
+    Ok(ctx.write_or_raise(out, &support.to_le_bytes())?.err().unwrap_or(Reply::Return(answer)))
 }
 
 /// ID3D11Device::CheckMultisampleQualityLevels。
 ///
 /// # 契約
-/// - 拒む: 装置でない、測っていない番号の形か標本の数、書けない出力先なら `End`
-/// - 後: 段の数を書いて S_OK、形が無ければ 0 を書いて E_INVALIDARG @test(sake::guests d3d11device::the_default_host_matches_windows)
+/// - 拒む: 装置でないポインタ、書けない出力先なら `End`
+/// - 後: 形が無いか出力先が NULL なら何も書かず E_INVALIDARG。他は [`quality`] の段の数を書いて S_OK で、段を答えない数なら 0 を書いて E_FAIL @test(sake::guests d3d11device::the_default_host_matches_windows) @test(sake::guests d3d11formats::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -139,8 +163,12 @@ pub(super) fn check_format_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, o
 pub(super) fn check_multisample_quality_levels(ctx: &mut Ctx<'_, '_, Dxgi>, (this, format, count, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CheckMultisampleQualityLevels";
     ctx.dll().device(API, this)?;
-    let (_, samples) = of(API, format)?;
-    let answer = quality(samples, count).ok_or(unsupported(API, D3d11Case::SampleCount))?;
-    put(ctx, API, out, &answer.unwrap_or(0).to_le_bytes())?;
-    Ok(Reply::Return(answer.err().unwrap_or(S_OK)))
+    let (levels, answer) = match quality(samples(format), count) {
+        _ if out == 0 => return Ok(Reply::Return(E_INVALIDARG)),
+        Err(NoLevels::Format) => return Ok(Reply::Return(E_INVALIDARG)),
+        Err(NoLevels::Count) => (0, E_FAIL),
+        Ok(levels) => (levels, S_OK),
+    };
+    put(ctx, API, out, &levels.to_le_bytes())?;
+    Ok(Reply::Return(answer))
 }

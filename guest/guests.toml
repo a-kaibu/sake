@@ -3168,6 +3168,11 @@ about = "Direct3D 11 の装置を作って能力を調べる縦断シナリオ�
 golden = true
 
 [[guest]]
+name = "d3d11formats"
+about = "Direct3D 11 の形の表の外の番号と標本の数を尋ねるゲスト (`guest/d3d11formats.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
 name = "d3d11make"
 about = "Direct3D 11 の資源・見え方・状態を作るゲスト (`guest/d3d11make.c`、体験版 35b2 の Unity)。"
 golden = true
@@ -3343,5 +3348,36 @@ codepage = 1252
 [[guest]]
 name = "wmimods"
 about = "WMI を使う間に読み込まれる DLL のゲスト (`guest/wmimods.c`、体験版 35b2)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wasapidev"
+about = "音の終端の列挙・番号・名前の項目・クライアントの起動の答えのゲスト (`guest/wasapidev.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "wasapiclient"
+about = "WASAPI の共有モードのクライアントの形式の受け入れと用意の答えのゲスト (`guest/wasapiclient.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "wasapinone"
+about = "音の入力の終端が無い機械の答えのゲスト (`guest/wasapinone.c`、体験版 35b2 の FMOD)。"
+golden = true
+
+[[guest]]
+name = "wasapirender"
+about = "WASAPI の出力の区画の貸し借りと時計どおりの消費のゲスト (`guest/wasapirender.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "wasapiface"
+about = "音の終端のオブジェクトの参照の持ち方と、返した後の区画の中身のゲスト (`guest/wasapiface.c`、体験版 35b2)。"
+golden = true
+
+[[guest]]
+name = "wasapimods"
+about = "音の終端と WASAPI を使う間に読み込まれる DLL のゲスト (`guest/wasapimods.c`、体験版 35b2)。"
 golden = true
 codepage = 1252

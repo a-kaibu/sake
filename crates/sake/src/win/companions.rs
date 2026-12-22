@@ -168,24 +168,32 @@ pub(in crate::win) enum Deed {
     WmiConnection,
     /// AMSI を用意した (sake の機械にはマルウェア対策の提供者が登録されていない)。
     Antimalware,
+    /// 音の終端を列挙する物を作った。
+    SoundEnumerator,
+    /// 音の終端のクライアントを作った。
+    SoundClient,
+    /// 音の終端の混ぜる形式を尋ねた。
+    SoundMix,
+    /// 音の終端のクライアントを用意した。
+    SoundPrepare,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 23] = [
+    const ALL: [Deed; 27] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
-        Deed::Unmeasured,
+        Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::Unmeasured,
     ];
 
     /// 動作の印のビット。
     ///
     /// # 契約
     /// - 後: 動作ごとに違う一つのビット @kani(companion_deeds)
-    #[flux_rs::sig(fn(Deed) -> u32{v: v >= 1 && v <= 0x400000})]
+    #[flux_rs::sig(fn(Deed) -> u32{v: v >= 1 && v <= 0x4000000})]
     const fn bit(self) -> u32 {
         match self {
             Deed::Window => 1,
@@ -211,6 +219,10 @@ impl Deed {
             Deed::WmiConnection => 0x10_0000,
             Deed::ClassSearch => 0x20_0000,
             Deed::Antimalware => 0x40_0000,
+            Deed::SoundEnumerator => 0x80_0000,
+            Deed::SoundClient => 0x100_0000,
+            Deed::SoundMix => 0x200_0000,
+            Deed::SoundPrepare => 0x400_0000,
         }
     }
 
@@ -256,6 +268,10 @@ impl Deed {
             Deed::WmiLocator => &["msvcrt", "wbemcomn", "wbemprox"],
             Deed::WmiConnection => &["combase", "fastprox", "msvcrt", "rpcrt4", "ucrtbase", "wbemcomn", "wbemsvc"],
             Deed::Antimalware => &["amsi", "msvcrt", "rpcrt4"],
+            Deed::SoundEnumerator => &["cfgmgr32", "devobj", "mmdevapi"],
+            Deed::SoundClient => &["audioses", "sechost", "shcore"],
+            Deed::SoundMix => &["resourcepolicyclient"],
+            Deed::SoundPrepare => &["powrprof", "umpdc"],
             Deed::Unmeasured => &[],
         }
     }

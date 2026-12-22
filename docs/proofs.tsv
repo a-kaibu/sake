@@ -554,6 +554,14 @@ waitable_cancel_reply	1	動いていたかの両方
 waitable_due_nanos	1	全ての壁時計と期限
 waitable_expiry_on_the_grid	1	1 ミリ秒と 15.625 ミリ秒の間隔と 2^32 ナノ秒未満の期限
 waitable_signal_mode	1	全ての BOOL
+wasapi_asked	1	全ての 32 ビットの向きと状態
+wasapi_buffer_frames	1	全ての 64 ビットの長さ
+wasapi_faces	1	六つの種類のオブジェクトの全ての値と、九つのインターフェイスの全ての組
+wasapi_lending	1	区画に収まる全ての溜まりと、全ての貸した数・借りる数・旗
+wasapi_narrowed	1	全ての 32 ビットの単精度の値
+wasapi_properties	17	全ての 16 バイトの束と 32 ビットの番号
+wasapi_taken	1	全ての 32 ビットの溜まりと 64 ビットの境の数
+wasapi_verdicts	1	形式の欄の全ての値
 watch_kinds	1	通知のフィルタの任意の 32 ビットの組
 watch_requests	1	待っている要求の任意の 32 ビットの数と溜まった変化の有無
 wide_append_layout	4	append_wide の 0..2 バイトの前の列と 0..2 単位の UTF-16。位置・LE の並び・終端。

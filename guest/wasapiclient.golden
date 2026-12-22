@@ -1,0 +1,332 @@
+wasapiclient: start
+initialize=0x00000000
+before
+  size=0x88890001 error=0x000004d2
+  word=0x00000055
+  latency=0x88890001
+  word=0x00000055
+  word=0x00000066
+  padding=0x88890001 error=0x000004d2
+  word=0x00000055
+  stop=0x88890001 error=0x000004d2
+  reset=0x88890001 error=0x000004d2
+  event=0x80070057 error=0x000004d2
+  service=0x88890001 error=0x000004d2
+  service=null
+start=0x88890001 error=0x000004d2
+mix=0x00000000 error=0x00000000
+  mix=set
+  tag=0x0000fffe
+  channels=0x00000002
+  rate=0x0000bb80
+  average=0x0005dc00
+  align=0x00000008
+  bits=0x00000020
+  extra=0x00000016
+  valid=0x00000020
+  mask=0x00000003
+  kind=0x00000003
+mix.again=0x00000000 error=0x000004d2
+same=0x00000000
+mix.null=0x80004003 error=0x000004d2
+period=0x00000000 error=0x000004d2
+  usual=0x000186a0
+  usual=0x00000000
+  least.some=0x00000001
+period.usual=0x00000000 error=0x000004d2
+period.least=0x00000000 error=0x000004d2
+period.null=0x80004003 error=0x000004d2
+mix.itself=0x00000000 error=0x000004d2
+  closest=null
+float=0x00000000 error=0x000004d2
+  closest=null
+float.44100=0x00000001 error=0x000004d2
+  closest=set
+  tag=0x0000fffe
+  channels=0x00000002
+  rate=0x0000bb80
+  average=0x0005dc00
+  align=0x00000008
+  bits=0x00000020
+  extra=0x00000016
+  valid=0x00000020
+  mask=0x00000003
+  kind=0x00000003
+float.24000=0x00000001 error=0x000004d2
+  closest=set
+  tag=0x0000fffe
+  channels=0x00000002
+  rate=0x0000bb80
+  average=0x0005dc00
+  align=0x00000008
+  bits=0x00000020
+  extra=0x00000016
+  valid=0x00000020
+  mask=0x00000003
+  kind=0x00000003
+float.mono=0x00000001 error=0x000004d2
+  closest=set
+  tag=0x0000fffe
+  channels=0x00000002
+  rate=0x0000bb80
+  average=0x0005dc00
+  align=0x00000008
+  bits=0x00000020
+  extra=0x00000016
+  valid=0x00000020
+  mask=0x00000003
+  kind=0x00000003
+float.six=0x00000001 error=0x000004d2
+  closest=set
+  tag=0x0000fffe
+  channels=0x00000002
+  rate=0x0000bb80
+  average=0x0005dc00
+  align=0x00000008
+  bits=0x00000020
+  extra=0x00000016
+  valid=0x00000020
+  mask=0x00000003
+  kind=0x00000003
+float.plain=0x00000000 error=0x000004d2
+  closest=null
+pcm16=0x00000000 error=0x000004d2
+  closest=null
+pcm16.44100=0x00000001 error=0x000004d2
+  closest=set
+  tag=0x0000fffe
+  channels=0x00000002
+  rate=0x0000bb80
+  average=0x0005dc00
+  align=0x00000008
+  bits=0x00000020
+  extra=0x00000016
+  valid=0x00000020
+  mask=0x00000003
+  kind=0x00000003
+pcm16.mono=0x00000001 error=0x000004d2
+  closest=set
+  tag=0x0000fffe
+  channels=0x00000002
+  rate=0x0000bb80
+  average=0x0005dc00
+  align=0x00000008
+  bits=0x00000020
+  extra=0x00000016
+  valid=0x00000020
+  mask=0x00000003
+  kind=0x00000003
+pcm16.plain=0x00000000 error=0x000004d2
+  closest=null
+pcm16.plain.44100=0x00000001 error=0x000004d2
+  closest=set
+  tag=0x0000fffe
+  channels=0x00000002
+  rate=0x0000bb80
+  average=0x0005dc00
+  align=0x00000008
+  bits=0x00000020
+  extra=0x00000016
+  valid=0x00000020
+  mask=0x00000003
+  kind=0x00000003
+pcm8=0x00000000 error=0x000004d2
+  closest=null
+pcm24=0x00000000 error=0x000004d2
+  closest=null
+pcm32=0x00000000 error=0x000004d2
+  closest=null
+mode.bad=0x88890008 error=0x000004d2
+  closest=null
+closest.null=0x80004003 error=0x000004d2
+mask.none=0x00000000 error=0x000004d2
+  closest=null
+align.bad=0x80070057 error=0x000004d2
+  closest=null
+average.bad=0x80070057 error=0x000004d2
+  closest=null
+format.null=0x80004003 error=0x000004d2
+  closest=null
+first=0x00000000 error=0x00000000
+length 0x00000000
+ prepare=0x00000000
+  size=0x00000420
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x00000001
+ prepare=0x00000000
+  size=0x00000420
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x000186a0
+ prepare=0x00000000
+  size=0x00000420
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x00030d40
+ prepare=0x00000000
+  size=0x00000420
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x00033450
+ prepare=0x00000000
+  size=0x00000420
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x00034155
+ prepare=0x00000000
+  size=0x00000420
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x00035b60
+ prepare=0x00000000
+  size=0x00000420
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x000493e0
+ prepare=0x00000000
+  size=0x000005a0
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x00061a80
+ prepare=0x00000000
+  size=0x00000780
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x000682aa
+ prepare=0x00000000
+  size=0x00000800
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x0007a120
+ prepare=0x00000000
+  size=0x00000960
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x000f4240
+ prepare=0x00000000
+  size=0x000012c0
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x004c4b40
+ prepare=0x00000000
+  size=0x00005dc0
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x01312d00
+ prepare=0x00000000
+  size=0x00017700
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x01312d01
+ prepare=0x00000000
+  size=0x00017700
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+length 0x01c9c380
+ prepare=0x00000000
+  size=0x00023280
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+periodic=0x00000000
+  size=0x00000780
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+flags.bad=0x88890021
+mode.bad=0x80070057
+format.null=0x80004003
+format.44100=0x88890008
+format.pcm16=0x00000000
+  size=0x00000780
+  latency=0x00000000
+  latency=0x00000000
+  latency=0x00000000
+format.mono=0x88890008
+format.align=0x80070057
+format.average=0x80070057
+prepare=0x00000000
+prepare.again=0x88890002 error=0x000004d2
+after
+  size=0x00000000 error=0x000004d2
+  word=0x00000780
+  latency=0x88890004
+  word=0x00000055
+  word=0x00000066
+  padding=0x00000000 error=0x000004d2
+  word=0x00000000
+  stop=0x00000001 error=0x000004d2
+  reset=0x00000000 error=0x000004d2
+  event=0x80070057 error=0x000004d2
+  service=0x00000000 error=0x000004d2
+  service=set
+size.null=0x80004003 error=0x000004d2
+padding.null=0x80004003 error=0x000004d2
+service.render=0x00000000 error=0x000004d2
+  made=set
+  same=0x00000001
+  first=0x00000001
+ service.faces
+  add=0x00000003 error=0x000004d2
+  release=0x00000002 error=0x000004d2
+  unknown=0x00000000 error=0x000004d2
+  other=set
+  enumerator=0x80004002 error=0x000004d2
+  other=null
+  collection=0x80004002 error=0x000004d2
+  other=null
+  device=0x80004002 error=0x000004d2
+  other=null
+  endpoint=0x80004002 error=0x000004d2
+  other=null
+  store=0x80004002 error=0x000004d2
+  other=null
+  client=0x80004002 error=0x000004d2
+  other=null
+  render=0x00000000 error=0x000004d2
+  itself=set
+  release=0x00000001 error=0x000004d2
+service.capture=0x88890003 error=0x000004d2
+  made=null
+service.unknown=0x80004002 error=0x000004d2
+  made=null
+service.client=0x80004002 error=0x000004d2
+  made=null
+service.null=0x80004003 error=0x000004d2
+client.faces
+  add=0x00000003 error=0x000004d2
+  release=0x00000002 error=0x000004d2
+  unknown=0x00000000 error=0x000004d2
+  other=set
+  enumerator=0x80004002 error=0x000004d2
+  other=null
+  collection=0x80004002 error=0x000004d2
+  other=null
+  device=0x80004002 error=0x000004d2
+  other=null
+  endpoint=0x80004002 error=0x000004d2
+  other=null
+  store=0x80004002 error=0x000004d2
+  other=null
+  client=0x00000000 error=0x000004d2
+  itself=set
+  render=0x80004002 error=0x000004d2
+  other=null
+client.release=0x00000001 error=0x000004d2
+wasapiclient: end

@@ -13,4 +13,5 @@ CoUninitialize@0
 CreateStreamOnHGlobal@12
 OleInitialize@4
 OleUninitialize@0
+PropVariantClear@4
 StringFromGUID2@12

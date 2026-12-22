@@ -19,6 +19,7 @@ cases! {
         ReservedGivenToEx = "CoInitializeEx の NULL でない予約の引数",
         ReservedOnUninitializedThread = "初期化していないスレッドへの NULL でない予約の引数",
         SingleOnMultiThread = "複数のスレッドのアパートメントのスレッドの CoInitialize か OleInitialize",
+        PropertyType = "VT_LPWSTR でない PROPVARIANT",
         UnknownClass = "sake が作り手を持たないクラス",
         OtherBlanket = "WMI の接続でない代理か、測っていない引数の CoSetProxyBlanket",
         UnmeasuredActivation = "測っていない組合せの引数の CoCreateInstance",

@@ -6,7 +6,7 @@ use super::Kind as Child;
 use super::resource::{BIND_CONSTANT, BIND_DEPTH, BIND_INDEX, BIND_SHADER, BIND_STREAM, BIND_TARGET, BIND_UNORDERED, BIND_VERTEX, CPU_READ, CPU_WRITE, MISC_CUBE, MISC_INDIRECT, MISC_MIPS, MISC_RAW, MISC_STRUCTURED, Resource, Shape, Usage};
 use super::store::{Memory, layout};
 use super::unit::{Block, Unit, serves, unit};
-use super::formats::{of, quality, support};
+use super::formats::{quality, samples as table, support};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
@@ -244,7 +244,7 @@ fn plane(desc: [u32; 11]) -> Result<Resource, Refused> {
         return Err(Refused::Unmeasured(D3d11Case::HugeTexture));
     }
     let cube = misc & MISC_CUBE != 0 && (width != height || !array.is_multiple_of(6));
-    let sampled = samples.is_power_of_two() && samples <= 16 && matches!(of("", format).map(|(_, table)| quality(table, samples)), Ok(Some(Ok(levels))) if grade < levels);
+    let sampled = samples.is_power_of_two() && samples <= 16 && quality(table(format), samples).is_ok_and(|levels| grade < levels);
     if cube || !sampled || array > MOST_SLICES {
         return Err(BAD);
     }
