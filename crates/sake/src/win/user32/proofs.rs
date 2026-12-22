@@ -556,3 +556,16 @@ fn user_class_fields() {
     let style: u32 = kani::any();
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }
+
+/// 変えるのは伸びない大きさだけで、同じ大きさは変えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_fit_size() {
+    use crate::win::user32::place::fit::{Fit, fit};
+    let (old, new): ((u32, u32), (u32, u32)) = kani::any();
+    match fit(old, new) {
+        None => assert!(new.0 > old.0 || new.1 > old.1),
+        Some(Fit::Same) => assert_eq!(old, new),
+        Some(Fit::Shrunk) => assert!(old != new && new.0 <= old.0 && new.1 <= old.1),
+    }
+}

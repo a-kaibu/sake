@@ -22,7 +22,7 @@ const RESIZE: u32 = SWP_NOMOVE | SWP_NOZORDER;
 /// 置く前と後の大きさの関係。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(kani, derive(kani::Arbitrary))]
-pub(super) enum Fit {
+pub(in crate::win::user32) enum Fit {
     /// 変わらない。
     Same,
     /// どちらの辺も伸びない。

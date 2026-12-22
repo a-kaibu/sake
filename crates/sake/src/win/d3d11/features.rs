@@ -52,12 +52,12 @@ static ANSWERS: [&[u32]; 21] = [
 /// - 後: 番号の語。14 番は 0 の語を一つ足した大きさも受ける @test(sake::guests d3d11device::the_default_host_matches_windows) @kani(d3d11_feature_sizes)
 ///
 /// 篩型で絞らない: 番号と大きさはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<Vec<u32>>)]
-pub(super) fn answer(feature: u32, size: u32) -> Option<Vec<u32>> {
-    let words = ANSWERS.get(usize::try_from(feature).ok()?)?;
+#[flux_rs::spec(fn(u32, u32) -> Option<(&[u32], bool)>)]
+pub(super) fn answer(feature: u32, size: u32) -> Option<(&'static [u32], bool)> {
+    let words = *ANSWERS.get(usize::try_from(feature).ok()?)?;
     let plain = u32::try_from(words.len()).ok()?.checked_mul(4)?;
     let longer = feature == OPTIONS2 && plain.checked_add(4) == Some(size);
-    (size == plain || longer).then(|| words.iter().copied().chain(longer.then_some(0)).collect())
+    (size == plain || longer).then_some((words, longer))
 }
 
 /// ID3D11Device::CheckFeatureSupport。
@@ -73,9 +73,13 @@ pub(super) fn answer(feature: u32, size: u32) -> Option<Vec<u32>> {
 pub(super) fn check_feature_support(ctx: &mut Ctx<'_, '_, Dxgi>, (this, feature, data, size): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "ID3D11Device::CheckFeatureSupport";
     ctx.dll().device(API, this)?;
-    let Some(mut words) = answer(feature, size) else {
+    let Some((words, longer)) = answer(feature, size) else {
         return Ok(Reply::Return(E_INVALIDARG));
     };
+    let mut words = words.to_vec();
+    if longer {
+        words.push(0);
+    }
     if feature == FORMAT_SUPPORT || feature == FORMAT_SUPPORT2 {
         let format: u32 = abi::read_value(ctx.process(), ctx.env(), Va::new(data)).or_unsupported(API, D3d11Case::BadPointer)?;
         let support = match (feature, format) {

@@ -13,6 +13,8 @@ sake win::api::tests::every_api_is_found_where_the_tables_put_it
 sake win::api::tests::every_dll_is_named_back
 sake win::api::tests::every_ordinal_names_an_api
 sake win::api::tests::names_are_unique_within_a_module
+sake win::d3d11::dxbc::tests::a_truncated_container_is_refused
+sake win::d3d11::dxbc::tests::the_checksum_is_md5_with_another_tail
 sake win::d3dx9::asm::lexer::tests::tokens_follow_the_measured_forms
 sake win::d3dx9::asm::operand::tests::masks_and_selectors_follow_the_measured_forms
 sake win::d3dx9::asm::operand::tests::registers_split_into_bank_number_and_suffix
@@ -29,6 +31,7 @@ sake win::dsound::cursor_tests::exhaustive_playback_cursors
 sake win::dsound::gain::tests::attenuation_matches_decibels
 sake win::dsound::gain::tests::mono_preserves_silence_and_ignores_pan
 sake win::dsound::gain::tests::stereo_applies_volume_and_pan
+sake win::dxgi::iid::tests::every_name_is_found_once
 sake win::env::tests::only_copies_and_entries_are_repaired
 sake win::error::tests::codes_keep_their_number
 sake win::gdi32::device::dibits::tests::all_scanline_orders_and_offsets
@@ -767,6 +770,20 @@ sake::guests curdirw::any_working_host_matches_windows
 sake::guests curdirw::the_default_host_matches_windows
 sake::guests cursor::any_working_host_matches_windows
 sake::guests cursor::the_default_host_matches_windows
+sake::guests d3d11device::any_working_host_matches_windows
+sake::guests d3d11device::the_default_host_matches_windows
+sake::guests d3d11make::any_working_host_matches_windows
+sake::guests d3d11make::the_default_host_matches_windows
+sake::guests d3d11output::any_working_host_matches_windows
+sake::guests d3d11output::the_default_host_matches_windows
+sake::guests d3d11shader::any_working_host_matches_windows
+sake::guests d3d11shader::the_default_host_matches_windows
+sake::guests d3d11state::any_working_host_matches_windows
+sake::guests d3d11state::the_default_host_matches_windows
+sake::guests d3d11swap::any_working_host_matches_windows
+sake::guests d3d11swap::the_default_host_matches_windows
+sake::guests d3d11use::any_working_host_matches_windows
+sake::guests d3d11use::the_default_host_matches_windows
 sake::guests d3d7atest::any_working_host_matches_windows
 sake::guests d3d7atest::the_default_host_matches_windows
 sake::guests d3d7blend::any_working_host_matches_windows
@@ -927,6 +944,8 @@ sake::guests dsoundseven::any_working_host_matches_windows
 sake::guests dsoundseven::the_default_host_matches_windows
 sake::guests dupself::any_working_host_matches_windows
 sake::guests dupself::the_default_host_matches_windows
+sake::guests dxgifirst::any_working_host_matches_windows
+sake::guests dxgifirst::the_default_host_matches_windows
 sake::guests dynamic::any_working_host_matches_windows
 sake::guests dynamic::the_default_host_matches_windows
 sake::guests earlier_failing_behaviors_match_windows

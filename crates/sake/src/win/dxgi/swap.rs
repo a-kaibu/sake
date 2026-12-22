@@ -3,7 +3,7 @@
 //! 実機 (guest/d3d11swap.golden): 鎖は装置の見せる参照を一つ、工場の見せる参照を二つ持つ。裏の面は鎖が内に持ち、
 //! 見せている間は鎖の見せる参照を一つ持つ。
 
-mod show;
+pub(super) mod show;
 
 pub(super) use self::show::{get_containing_output, get_frame_statistics, get_fullscreen_state, present, resize_buffers, resize_target, set_fullscreen_state};
 

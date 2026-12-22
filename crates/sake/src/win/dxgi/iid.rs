@@ -7,6 +7,7 @@ use crate::win::ole32::com::guid;
 
 /// IID の 16 バイトの名前。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(in crate::win) enum Iid {
     /// IUnknown。
     Unknown,

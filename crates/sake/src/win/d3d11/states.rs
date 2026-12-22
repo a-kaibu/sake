@@ -15,6 +15,7 @@ use crate::win::ole32::com::S_OK;
 
 /// 状態の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub(in crate::win) enum Class {
     /// ID3D11BlendState1。
     Blend,
