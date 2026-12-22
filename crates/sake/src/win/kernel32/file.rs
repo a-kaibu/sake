@@ -16,11 +16,12 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::{Direction, Outgoing, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
-use crate::host::{Create, HostPath, OpenHow, StorageError, Stream, Transfer};
+use crate::host::{FileToken, Create, HostPath, OpenHow, StorageError, Stream, Transfer};
 use crate::svc::files::{FileKey, Share, Span};
 use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::overlapped;
 use crate::win::kernel32::mapping::{Cut, USER_MAPPED_FILE, cut, held, written};
 
 /// 関数の表。
@@ -71,7 +72,7 @@ fn set_end_of_file(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result
         Object::File(key) => key,
         Object::ConsoleOutput(_) | Object::ConsoleInput => return Err(unsupported(API, Kernel32Case::ResizeConsole)),
         Object::Key(..) | Object::Desktop | Object::Station => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) => {
+        Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) => {
             return Err(unsupported(API, Kernel32Case::ResizeKernelObject));
         }
     };
@@ -151,15 +152,15 @@ const fn channel(object: Option<Object>, reading: bool) -> Result<Option<Channel
         Some(Object::ConsoleInput) => Err(Kernel32Case::ConsoleInput),
         Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(Kernel32Case::RegistryKeyHandle),
         Some(Object::Socket(_)) => Err(Kernel32Case::SocketHandle),
-        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(None),
+        Some(Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => Ok(None),
     }
 }
 
 /// `ReadFile` (`buffer_access` が書き込み) と `WriteFile` (読み出し)。
 ///
 /// # 契約
-/// - 拒む: OVERLAPPED、転送量の出力先が無い、コンソールの出力からの読み出しかコンソールの入力、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
-/// - 後: 転送量を 0 にしてから、無いハンドル (疑似ハンドルを含む)・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、触れないバッファは ERROR_NOACCESS (ファイルへ書くなら ERROR_INVALID_USER_BUFFER)、他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION で FALSE (位置は動かさない)。長さ 0 なら TRUE。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる
+/// - 拒む: コンソールの出力からの読み出しかコンソールの入力、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
+/// - 後: OVERLAPPED を渡せば [`overlapped::transfer`] の答え。他は転送量を (書き先があれば) 0 にしてから、無いハンドル (疑似ハンドルを含む)・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、FILE_FLAG_OVERLAPPED のファイルは (読み込みなら受け取り先を確かめてから) ERROR_INVALID_PARAMETER、触れないバッファは ERROR_NOACCESS (ファイルへ書くなら ERROR_INVALID_USER_BUFFER)、他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION で FALSE (位置は動かさない)。長さ 0 なら TRUE。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送量を 0 にした後で拒むか、待機を登録した後で要求を出す途中で止まる
 /// - 順序: 転送量を 0 にしてからハンドルを確かめ、バッファと錠 (読み出しはバッファが先、書き込みは錠が先) を確かめてから待機を登録し、その後で要求を出す
@@ -169,19 +170,21 @@ const fn channel(object: Option<Object>, reading: bool) -> Result<Option<Channel
 fn transfer(
     ctx: &mut Ctx<'_, '_, Kernel32>,
     api: &'static str,
-    [handle, buffer, len, count, overlapped]: [u32; 5],
+    [handle, buffer, len, count, given]: [u32; 5],
     buffer_access: Access,
 ) -> Result<Reply, End> {
     let reading = buffer_access == Access::Write;
-    if overlapped != 0 {
-        return Err(unsupported(api, Kernel32Case::OverlappedGiven));
+    if given != 0 {
+        return overlapped::transfer(ctx, api, [handle, buffer, len, count, given], buffer_access);
     }
-    if count == 0 {
-        return Err(unsupported(api, Kernel32Case::NoOverlappedNoCountOut));
-    }
+    // FILE_FLAG_OVERLAPPED のファイルは今の位置を持たないので、OVERLAPPED の無い読み書きを拒む (guest/asyncio.golden の
+    // leaves.no_overlapped)。転送量の出力先は、あれば先に 0 にする。
+    let placeless = matches!(ctx.core().handles.get(Handle(handle)), Some(Object::File(key)) if ctx.core().asyncs.contains_key(&key));
     // 転送量は、要求を出す前に呼び出し元のスレッドの中で 0 にする。
     let count = Va::new(count);
-    if let Err(reply) = ctx.write_or_raise(count, &0u32.to_le_bytes())? {
+    if count.get() != 0
+        && let Err(reply) = ctx.write_or_raise(count, &0u32.to_le_bytes())?
+    {
         return Ok(reply);
     }
     let Some(channel) = channel(ctx.core().handles.get(Handle(handle)), reading).map_err(|case| unsupported(api, case))? else {
@@ -197,6 +200,13 @@ fn transfer(
             let allowed = if reading { open.readable() } else { open.writable() };
             if !allowed {
                 return ctx.fail(WinError::ACCESS_DENIED, FALSE);
+            }
+            if placeless {
+                // 読み込みは受け取り先を先に確かめる (guest/asyncio.golden の async の nothing.bad_buffer)。
+                if reading && let Err(fault) = abi::probe(ctx.process(), ctx.env(), Va::new(buffer), host_len(len), Access::Write).or_fault()? {
+                    return ctx.fail(WinError::of_buffer(fault), FALSE);
+                }
+                return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
             }
             if open.busy() {
                 return Err(unsupported(api, Kernel32Case::ConcurrentSyncReadWrite));
@@ -235,9 +245,7 @@ fn transfer(
             (Outgoing::Storage(Transfer::Read { file: token, offset, len }), Direction::Read { buffer })
         }
         (Request::Write { data }, Some((key, token, offset)), _) => {
-            let data = crate::host::Payload::new(data);
-            written(ctx, key, offset, &data)?;
-            (Outgoing::Storage(Transfer::Write { file: token, offset, data }), Direction::Write)
+            (Outgoing::Storage(writing(ctx, (key, token), offset, data)?), Direction::Write)
         }
         (Request::Write { data }, None, Some(stream)) => (Outgoing::Console { stream, data }, Direction::Write),
         (Request::Read { .. } | Request::Write { .. }, None, _) => return Err(state("転送先の無い要求")),
@@ -245,6 +253,22 @@ fn transfer(
     let file = file_state.map(|(key, _, _)| key);
     let Some(io) = issue(ctx, outgoing, file)? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE) };
     Ok(Reply::Block(Pending::Transfer { io, direction, file, count, error: None, fault: None, settled: false }))
+}
+
+/// 中身 `data` をファイルの `offset` へ書く転送。同じファイルの写像には、要求を出す前に見せる。
+///
+/// # 契約
+/// - 拒む: 写像の見え方へ書けなければ `End`
+/// - 後: 写像の見え方に `data` が見え、返した転送を出せばファイルへ同じ中身を書く @test(sake::guests filemapro::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 写像へ書く途中で止まる
+///
+/// 篩型で絞らない: 位置はどの値でも (移すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (FileKey, FileToken), u64, Vec<u8>) -> Result<Transfer, End>)]
+pub(super) fn writing(ctx: &mut Ctx<'_, '_, Kernel32>, (key, token): (FileKey, FileToken), offset: u64, data: Vec<u8>) -> Result<Transfer, End> {
+    let data = crate::host::Payload::new(data);
+    written(ctx, key, offset, &data)?;
+    Ok(Transfer::Write { file: token, offset, data })
 }
 
 /// 同期の読み書き `outgoing` を出し、呼び出し元のスレッドをその終端の待ちにする (ReadFile・WriteFile と初期化ファイルの読み込み)。

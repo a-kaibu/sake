@@ -50,6 +50,7 @@ cases! {
         UnmeasuredMethod = "測っていない方法",
         UnmeasuredMethodOrUse = "測っていない方法か使い方",
         UnmeasuredMovieAudio = "動画の音の、測っていない方法",
+        UnmeasuredOverlappedStatus = "測っていない NTSTATUS の結果",
         UnmeasuredPinInterface = "復号器の出口のピンが答えるか測っていない IID",
         UnmeasuredRuntimeError = "測っていない実行時のエラーの番号",
         WideConversion = "広い文字の変換 (C・S・lc・ls・w)",

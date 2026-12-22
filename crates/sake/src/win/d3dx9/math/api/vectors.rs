@@ -8,7 +8,7 @@ use crate::win::cases::D3dx9Case;
 use crate::win::ctx::Ctx;
 use crate::win::d3dx9::{D3dx9, needs};
 
-use super::super::float::{Floats, Single};
+use crate::win::float::{Floats, Single, thread};
 use super::super::matrix;
 use super::super::plane;
 use super::super::projection::{self, Irreversible, Placed, Viewport};
@@ -99,11 +99,11 @@ pub(super) fn plane_intersect_line(ctx: &mut Ctx<'_, '_, D3dx9>, (out, plane, fr
     let (plane, from, to) = (guest!(out.read(ctx, plane)), guest!(out.read(ctx, from)), guest!(out.read(ctx, to)));
     let floats = needs::floats(ctx, "D3DXPlaneIntersectLine")?;
     let left = plane::left_lanes(floats.singles(needs::upper_lanes(ctx)?));
-    needs::settle(ctx, left)?;
+    thread::settle(ctx, left)?;
     match plane::intersect_line(floats.singles(plane), floats.singles(from), floats.singles(to)) {
         Ok(point) => answer(ctx, out, point),
         Err(raised) => {
-            needs::settle(ctx, raised)?;
+            thread::settle(ctx, raised)?;
             Ok(Reply::Return(0))
         }
     }
