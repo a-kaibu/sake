@@ -39,7 +39,7 @@ fn add_dlls(by_dll: &mut BTreeMap<String, BTreeSet<String>>, text: &str) -> Resu
     let mut current: Option<String> = None;
     let lines: Vec<&str> = text.split("\r\n").collect();
     for (at, line) in lines.iter().enumerate().filter(|(_, line)| line.contains(".dll ") && !line.starts_with(' ')) {
-        let (written, listed) = (declared(line)?, lines.iter().skip(at + 1).take_while(|name| name.starts_with(' ')).count());
+        let (written, listed) = (declared(line)?, lines.iter().skip(at).skip(1).take_while(|name| name.starts_with(' ')).count());
         if written != listed {
             return Err(format!("{line} の後の名前が {listed} 個で names= の {written} と合わない"));
         }

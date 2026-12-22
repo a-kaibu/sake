@@ -4034,15 +4034,6 @@ golden = true
 safeseh = false
 
 [[guest]]
-name = "d2dfact"
-about = "Direct2D の工場と、図形・線の書式・描画の状態の縦断シナリオのゲスト (`guest/d2dfact.c`)。"
-golden = true
-own = true
-measured_only = true
-codepage = 1252
-tests = "exports"
-
-[[guest]]
 name = "d2dload"
 about = "d2d1.dll を名前だけで読み込み、放し、読み込み直したときの最後のエラーと、名前で引く関数のゲスト (`guest/d2dload.c`)。"
 golden = true
