@@ -465,7 +465,7 @@ pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Winmm>) -> Result<Reply, End
             mci::write_number(ctx, request.api, at, id)?;
             mci::succeed(ctx)
         }
-        After::Text(talk) => talk.answer(ctx, &id.to_string()),
+        After::Text(talk) => talk.answer(ctx, &mcistring::Said::Number(id)),
         After::Once { talk, order, wait: true } if matches!(order, Order::Play(_)) => match started(ctx, talk, id, &order)? {
             Ok(()) => wait(ctx, id, Waited::Close(id)),
             Err(code) => Ok(Reply::Return(code.word())),

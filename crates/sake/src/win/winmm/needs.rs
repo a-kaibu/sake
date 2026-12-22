@@ -174,19 +174,26 @@ pub(super) fn answer_text(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &st
     }
 }
 
-/// 答えの文 `text` の、`chars` の文字の形での長さ (終わりの 0 を含めない)。
+/// 答えの文 `text` の、`chars` の文字の形で `room` 文字までの頭。
 ///
 /// # 契約
-/// - 拒む: [`answer_text`] の拒むもの
-/// - 後: バイトか UTF-16 の単位の数 @test(sake::guests mciwave::the_default_host_matches_windows)
+/// - 拒む: [`answer_text`] の拒むもの。一文字が一つの単位でない文を縮めることは `UnmeasuredAnsiName`
+/// - 後: 全て収まれば `None`、他は初めの `room` 文字 @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 文はどの長さでも (数えるだけ)
-#[flux_rs::spec(fn(&Ctx<Winmm>, &str, &str, Chars) -> Result<usize, End>)]
-pub(super) fn text_len(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &str, chars: Chars) -> Result<usize, End> {
-    match chars {
-        Chars::Ansi => Ok(answer_text(ctx, api, text, chars)?.len().saturating_sub(1)),
-        Chars::Wide => Ok(text.encode_utf16().count()),
+/// 篩型で絞らない: 文はどの長さでも (数えて切るだけ)
+#[flux_rs::spec(fn(&Ctx<Winmm>, &str, &str, Chars, usize) -> Result<Option<&str>, End>)]
+pub(super) fn shortened<'t>(ctx: &Ctx<'_, '_, Winmm>, api: &'static str, text: &'t str, chars: Chars, room: usize) -> Result<Option<&'t str>, End> {
+    let length = match chars {
+        Chars::Ansi => answer_text(ctx, api, text, chars)?.len().saturating_sub(1),
+        Chars::Wide => text.encode_utf16().count(),
+    };
+    if length <= room {
+        return Ok(None);
     }
+    if !text.is_ascii() {
+        return Err(unsupported(api, WinmmCase::UnmeasuredAnsiName));
+    }
+    text.get(..room).map(Some).ok_or(unsupported(api, WinmmCase::UnmeasuredAnsiName))
 }
 
 /// 道筋 `path` の動画のファイル全体の読み込みを始める (kernel32 の [`read_whole`](crate::win::kernel32::file::read_whole))。

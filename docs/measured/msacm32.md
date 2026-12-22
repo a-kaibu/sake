@@ -7,12 +7,13 @@
   元は全て使い、書いた数は 0。それより前のブロックの標本は出力先に書かれている
 - 足りない最後のブロックは、IMA は捨て (使った数には入る)、Microsoft は頭があれば復号する。ACM_STREAMCONVERTF_BLOCKALIGN なら使った数にも入らない
 - 出力先が足りなければ、IMA は一フレーム、Microsoft は一つの標本の単位で切る
+- ACM_STREAMOPENF_NONREALTIME の無い流れで、IMA は一秒の標本 (チャンネルの数と周波数の積) が 88200 を越えれば ACMERR_NOTPOSSIBLE。Microsoft に上限は無い (guest/acmrates.golden)
 - IMA の nAvgBytesPerSec はどの値でも開ける。cbSize・wBitsPerSample・フレームの数・係数が標準と違えば ACMERR_NOTPOSSIBLE
 - acmStreamPrepareHeader と acmStreamConvert は最後のエラーを 0 にする (PCM どうしの変換は変えない)
 
 ## Microsoft ADPCM の圧縮 (guest/acmpack.golden・guest/acmmode.golden)
 
-- ACM_STREAMOPENF_NONREALTIME の無い流れは、いつも係数の番号 1 と始めの歩幅 128 を使う。IMA ADPCM は旗で変わらない
+- ACM_STREAMOPENF_NONREALTIME の無い流れは、いつも係数の番号 1 と始めの歩幅 128 を使う。IMA ADPCM の答えは旗で変わらない
 - ACM_STREAMOPENF_NONREALTIME の流れは、チャンネルごとに全ての係数でブロックを圧縮し、標本との差の二乗の和が最も小さいもの (同じなら番号の
   小さいもの) を使う。始めの歩幅は、三つ目から五つ目の標本と見込みの差の大きさの和の 1/12 (16 より小さければ 16)。無い標本は 0 として見る
 - ブロックの残りが一フレームだけなら、二つ目のフレームを 0 にして頭だけを書く。ACM_STREAMCONVERTF_BLOCKALIGN で一ブロックに満たなければ何も使わない
@@ -27,7 +28,6 @@
 
 ## アプリが足した駆動部 (guest/acmuser.golden、CI の Windows)
 
-- 並びは、このプロセスだけに足したもの (fdwSupport に LOCAL)、Windows の六つ、全てのプロセスへ足したもの
 - 足すと手続きに届く順は DRV_LOAD、DRV_ENABLE、DRV_OPEN (二つ目の引数は 0)、ACMDM_DRIVER_DETAILS、形式の種類ごとの ACMDM_FORMATTAG_DETAILS。
   DRV_LOAD か DRV_OPEN に 0 を答えると MMSYSERR_NODRIVER。全てのプロセスへ足すと、他の駆動部へ ACMDM_DRIVER_NOTIFY が届く
 - 説明した数の形式の種類を答えない駆動部を足すと、Windows では呼び手のプロセスが異常終了する
@@ -36,7 +36,14 @@
 - 駆動部を決めない acmFormatTagDetails は、その種類を扱う並びの終わりの駆動部に聞く。最も大きいものは、大きさの同じ中の初め
 - 駆動部を決めない acmFormatSuggest は、求めた種類の大きさを並びの終わりの駆動部に聞いてから、並びの順に ACMDM_FORMAT_SUGGEST を送る
 - 流れの知らせは、開いた駆動部の dwDriverId を渡す。頭の dwReservedDriver の後ろに、流れのハンドルと、用意したときの元と先を覚える
-- 大きさを変えたまま下ろすと、駆動部が呼ばれる間だけ頭の大きさは用意したときの値に戻り、答えは MMSYSERR_INVALPARAM
+- 大きさを変えたまま下ろすと、頭の大きさは用意したときの値に戻り、答えは MMSYSERR_INVALPARAM。Windows の駆動部の流れでも同じ
+- 並びは、このプロセスだけの駆動部 (fdwSupport に LOCAL) が新しい順、Windows の駆動部、全てのプロセスの駆動部。全てのプロセスの駆動部が二つあれば、acmDriverEnum と
+  acmMetrics の優先の順位の問いのたびに入れ替わり、全ての駆動部へ ACMDM_DRIVER_NOTIFY が届く
+- 全てのプロセスの駆動部を三つ足すか、二つあるときに外すと、Windows では呼び手のプロセスが異常終了する
+- 流れを開く相手は、元と先が同じ種類なら ACMDRIVERDETAILS_SUPPORTF_CONVERTER、違えば SUPPORTF_CODEC の駆動部。駆動部を決めなければ、PCM でない側
+  (どちらも PCM でなければ元) の種類の説明を聞き、その fdwSupport にも同じ旗があるものだけを開く。決めた駆動部には種類を確かめずに ACMDM_STREAM_OPEN を送る
+- DRV_OPEN の pszAliasName は、acmDriverAdd に渡したモジュールの完全な名前の小文字
+- プロセスが終わるときに残った駆動部には、並びの順に DRV_CLOSE、DRV_DISABLE、DRV_FREE が届く。全てのプロセスの駆動部が二つあれば、その二つには届かない
 
 ## 形式の勧め (guest/acmedge.golden・guest/acmadmin.golden・guest/acmleft.golden)
 

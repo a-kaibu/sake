@@ -1,6 +1,6 @@
 //! 管理の数 (acmMetrics)。決まりは Windows 実機 (guest/acmstream.golden・guest/acmadmin.golden・guest/acmedge.golden) で測った。
 
-use super::Msacm32;
+use super::{Msacm32, own};
 use super::driver::{AcmDriver, SUPPORT_CODEC, INVALHANDLE, INVALPARAM, NOERROR, NOTPOSSIBLE, NOTSUPPORTED, Place, every, load, put};
 use crate::end::End;
 use crate::win::Reply;
@@ -13,6 +13,9 @@ mod proofs;
 
 /// 数の関数。
 pub static APIS: [Api; 1] = [api!(Msacm32, "acmMetrics", acm_metrics)];
+
+/// ACM_METRIC_DRIVER_PRIORITY。
+const PRIORITY: u32 = 101;
 
 /// 聞く相手。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,8 +80,8 @@ const fn measure(metric: u32, subject: Subject, facts: Facts) -> Measure {
         (51, Subject::All | Subject::Listed | Subject::Opened) => Measure { answer: NOTPOSSIBLE, value: Some(0), clears: false },
         (50 | 51, Subject::Stream) => absent(None),
         (100, Subject::Listed) => Measure { answer: NOERROR, value: Some(facts.support), clears: false },
-        (101, Subject::Listed) => counted(facts.priority),
-        (1..=6 | 20..=24, Subject::Listed | Subject::Opened | Subject::Stream) | (100 | 101, Subject::All | Subject::Opened | Subject::Stream) => absent(Some(0)),
+        (PRIORITY, Subject::Listed) => counted(facts.priority),
+        (1..=6 | 20..=24, Subject::Listed | Subject::Opened | Subject::Stream) | (100 | PRIORITY, Subject::All | Subject::Opened | Subject::Stream) => absent(Some(0)),
         (0 | 7..=19 | 25..=29 | 32..=49 | 52..=99 | 102.., Subject::All | Subject::Listed | Subject::Opened | Subject::Stream) => Measure { answer: NOTSUPPORTED, value: None, clears: false },
     }
 }
@@ -146,6 +149,24 @@ impl Msacm32 {
     }
 }
 
+/// 並びを確かめて知らせた後の、駆動部 `object` の優先の順位の答え。最後のエラーは、知らせの間に変わったまま。
+///
+/// # 契約
+/// - 拒む: 書けない出力先なら `End`
+/// - 後: 今の並びの順位を書いて MMSYSERR_NOERROR。知らせの間に外した駆動部は MMSYSERR_INVALHANDLE @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ハンドルと番地はどの値でも (表に無ければ答えを断る)
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32) -> Result<Reply, End>)]
+pub(super) fn priority(ctx: &mut Ctx<'_, '_, Msacm32>, object: u32, out: u32) -> Result<Reply, End> {
+    let state = ctx.dll();
+    let own = state.own_facts(object).map(|facts| facts.priority);
+    let Some(priority) = own.or(Place::listed(object).map(Place::priority)) else { return Ok(Reply::Return(INVALHANDLE)) };
+    put(ctx, "acmMetrics", out, 0, priority)?;
+    Ok(Reply::Return(NOERROR))
+}
+
 /// acmMetrics。
 ///
 /// # 契約
@@ -165,6 +186,12 @@ fn acm_metrics(ctx: &mut Ctx<'_, '_, Msacm32>, (object, metric, out): (u32, u32,
         return Ok(Reply::Return(INVALPARAM));
     }
     load(ctx)?;
+    if metric == PRIORITY
+        && matches!(subject, Subject::Listed)
+        && let Some(reply) = own::refresh(ctx, "acmMetrics", own::Refreshed::Priority { object, out })?
+    {
+        return Ok(reply);
+    }
     let state = ctx.dll();
     let (mut codecs, mut converters, mut most) = (0u32, 0u32, state.own_largest(None).unwrap_or_default());
     for (_, driver) in every() {

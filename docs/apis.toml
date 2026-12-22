@@ -11373,14 +11373,14 @@ verified = ["krkrpaths.golden: unc.windows, unc.missing"]
 module = "msacm32"
 name = "acmDriverAddA"
 contract = "出力先が NULL なら MMSYSERR_INVALPARAM、知らない旗は MMSYSERR_INVALFLAG。他は出力先を NULL に、最後のエラーを 0 にし、名前の種類の NULL は MMSYSERR_NODRIVER、ウィンドウの種類の NULL は MMSYSERR_INVALHANDLE、手続きか HINSTANCE が NULL か順位が 0 でなければ MMSYSERR_INVALPARAM、同じ手続きを同じ範囲に既に足していれば MMSYSERR_ERROR。他は手続きへ DRV_LOAD から順に知らせ、説明と形式の種類を聞いて、断ればその答え、受ければ新しい HACMDRIVERID を書いて MMSYSERR_NOERROR。"
-unsupported = ["Msacm32Case::DriversRunOut", "Msacm32Case::OwnMemory", "Msacm32Case::OwnSupport", "Msacm32Case::RefusedOwnTag", "Msacm32Case::UnmeasuredAdd", "Msacm32Case::UnwritableOut"]
+unsupported = ["Msacm32Case::CrowdedGlobals", "Msacm32Case::DriversRunOut", "Msacm32Case::OwnMemory", "Msacm32Case::OwnSupport", "Msacm32Case::RefusedOwnTag", "Msacm32Case::UnmeasuredAdd", "Msacm32Case::UnwritableOut"]
 verified = ["acmuser.golden: add, add.kind, add.noid, add.noinstance, add.null, add.null.name, add.null.window, add.priority, add.refused"]
 
 [[api]]
 module = "msacm32"
 name = "acmDriverAddW"
 contract = "出力先が NULL なら MMSYSERR_INVALPARAM、知らない旗は MMSYSERR_INVALFLAG。他は出力先を NULL に、最後のエラーを 0 にし、名前の種類の NULL は MMSYSERR_NODRIVER、ウィンドウの種類の NULL は MMSYSERR_INVALHANDLE、手続きか HINSTANCE が NULL か順位が 0 でなければ MMSYSERR_INVALPARAM、同じ手続きを同じ範囲に既に足していれば MMSYSERR_ERROR。他は手続きへ DRV_LOAD から順に知らせ、説明と形式の種類を聞いて、断ればその答え、受ければ新しい HACMDRIVERID を書いて MMSYSERR_NOERROR。"
-unsupported = ["Msacm32Case::DriversRunOut", "Msacm32Case::OwnMemory", "Msacm32Case::OwnSupport", "Msacm32Case::RefusedOwnTag", "Msacm32Case::UnmeasuredAdd", "Msacm32Case::UnwritableOut"]
+unsupported = ["Msacm32Case::CrowdedGlobals", "Msacm32Case::DriversRunOut", "Msacm32Case::OwnMemory", "Msacm32Case::OwnSupport", "Msacm32Case::RefusedOwnTag", "Msacm32Case::UnmeasuredAdd", "Msacm32Case::UnwritableOut"]
 verified = ["acmuser.golden: add, add.kind, add.noid, add.noinstance, add.null, add.null.name, add.null.window, add.priority, add.refused"]
 
 [[api]]
@@ -11429,7 +11429,7 @@ verified = ["dxsound.golden: open, open.handle, open.again, open.same, open.null
 module = "msacm32"
 name = "acmDriverRemove"
 contract = "知らない駆動部は MMSYSERR_INVALHANDLE (最後のエラーは変えない)、開いたままなら最後のエラーを 0 にして MMSYSERR_ALLOCATED。他は DRV_CLOSE・DRV_DISABLE・DRV_FREE を送って外し、全てのプロセスへ足したものなら残りの駆動部へ ACMDM_DRIVER_NOTIFY を送って MMSYSERR_NOERROR。"
-unsupported = ["Msacm32Case::OwnMemory", "Msacm32Case::RemovedBuiltIn", "Msacm32Case::UnmeasuredRemove"]
+unsupported = ["Msacm32Case::CrowdedGlobals", "Msacm32Case::OwnMemory", "Msacm32Case::RemovedBuiltIn", "Msacm32Case::UnmeasuredRemove"]
 verified = ["acmuser.golden: remove, remove.bad, remove.flag, remove.null, remove.open"]
 
 [[api]]

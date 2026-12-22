@@ -384,6 +384,23 @@ fn acm_driver_enum(ctx: &mut Ctx<'_, '_, Msacm32>, (target, instance, flags): (u
         return Ok(Reply::Return(INVALFLAG));
     }
     load(ctx)?;
+    if let Some(reply) = own::refresh(ctx, "acmDriverEnum", own::Refreshed::Enum { target, instance, flags })? {
+        return Ok(reply);
+    }
+    listed(ctx, target, instance, flags)
+}
+
+/// 今の並びの全ての駆動部で、呼び返し `target` を呼び始める。
+///
+/// # 契約
+/// - 拒む: 最後のエラーを書けなければ `End`
+/// - 後: このプロセスだけの駆動部 (`flags` に ACM_DRIVERENUMF_NOLOCAL があれば除く)、[`every`]、全てのプロセスの駆動部の順の [`enumerate`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番地と番号と旗はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, u32) -> Result<Reply, End>)]
+pub(super) fn listed(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, flags: u32) -> Result<Reply, End> {
     let state = ctx.dll();
     let mut rest = if flags & ENUM_NO_LOCAL == 0 { state.own_ids(false) } else { Vec::new() };
     for (place, driver) in every() {

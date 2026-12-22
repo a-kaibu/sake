@@ -2851,6 +2851,12 @@ domain = "PCM どうしの変換の、出力先に収まる元のフレーム"
 [[check]]
 apis = ["msacm32!acmStreamOpen"]
 clauses = []
+kani = "acm_adpcm_prompt"
+domain = "実時間で受け取る周波数"
+
+[[check]]
+apis = ["msacm32!acmStreamOpen"]
+clauses = []
 kani = "acm_stream_listeners"
 domain = "知らせの受け手の決め方"
 

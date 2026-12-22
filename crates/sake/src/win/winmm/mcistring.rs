@@ -30,6 +30,49 @@ pub static APIS: [Api; 2] = [
 /// MCI_GETDEVCAPS_DEVICE_TYPE。
 const CAPABILITY_TYPE: u32 = 4;
 
+/// 数を答えるのに要る入れ物の文字数。符号つきの 32 ビットの十進の文字と終わりの 0 が収まる大きさ。
+const NUMBER_ROOM: u32 = 12;
+
+/// 文字列の命令の答え。入れ物に収まらないときの決まりが、種類ごとに違う。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Said {
+    /// 数。
+    Number(u32),
+    /// winmm の持つ語 (状態、真偽、時の単位、装置の種類)。
+    Word(&'static str),
+    /// info の、装置の名前。
+    Product,
+    /// info の、ファイルの完全な名前。
+    File(String),
+}
+
+impl Said {
+    /// 答えの文の全て。
+    ///
+    /// # 契約
+    /// - 後: 数は十進の文字、他はそのままの文 @test(answers_are_words) @test(sake::guests mciwave::the_default_host_matches_windows)
+    fn text(&self) -> String {
+        match self {
+            Said::Number(value) => value.to_string(),
+            Said::Word(word) => (*word).to_owned(),
+            Said::Product => "Sound".to_owned(),
+            Said::File(full) => full.clone(),
+        }
+    }
+
+    /// info の答えか。
+    ///
+    /// # 契約
+    /// - 後: 装置の名前とファイルの名前なら真 @test(sake::guests mciwave::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    const fn informs(&self) -> bool {
+        match self {
+            Said::Product | Said::File(_) => true,
+            Said::Number(_) | Said::Word(_) => false,
+        }
+    }
+}
+
 /// 文字列の命令の、呼ばれた関数と答えの入れ物。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Talk {
@@ -73,29 +116,32 @@ impl Talk {
         self.put(ctx, "")
     }
 
-    /// 文 `text` で答える。
+    /// `said` を答える。
     ///
     /// # 契約
-    /// - 拒む: [`Talk::put`] の拒むもの
-    /// - 後: 終わりの 0 まで (A 版はさらに 1 バイトの余りまで) 収まれば文を書いて 0。大きさ 0 なら空にして 0、収まらなければ空にして MCIERR_PARAM_OVERFLOW @test(sake::guests mciwave::the_default_host_matches_windows)
+    /// - 拒む: [`Talk::put`] の拒むもの。既定の ANSI のコードページで一文字が一バイトでない文を縮めることは `UnmeasuredAnsiName`
+    /// - 後: 大きさ 0 なら [`Talk::clear`] をして、info は MCIERR_PARAM_OVERFLOW、他は 0。数は [`NUMBER_ROOM`] に満たない入れ物なら空にして MCIERR_PARAM_OVERFLOW。他は終わりの 0 と合わせて収まるだけ書き、ファイルの名前が縮んだときだけ MCIERR_PARAM_OVERFLOW。W 版の info は入れ物の終わりの文字も 0 @test(sake::guests mciwave::the_default_host_matches_windows)
     /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 書く途中で止まる
-    ///
-    /// 篩型で絞らない: 文はどの長さでも (写すだけ)
-    #[flux_rs::spec(fn(Talk, &mut Ctx<Winmm>, &str) -> Result<Reply, End>)]
-    pub(super) fn answer(self, ctx: &mut Ctx<'_, '_, Winmm>, text: &str) -> Result<Reply, End> {
-        if self.size == 0 {
-            return self.done(ctx, Ok(()));
-        }
-        let ended = match self.chars {
-            Chars::Ansi => 2,
-            Chars::Wide => 1,
+    pub(super) fn answer(self, ctx: &mut Ctx<'_, '_, Winmm>, said: &Said) -> Result<Reply, End> {
+        let Some(last) = self.size.checked_sub(1) else {
+            return self.done(ctx, if said.informs() { Err(Code::AnswerOverflow) } else { Ok(()) });
         };
-        if self.at.get() != 0 && needs::text_len(ctx, self.api, text, self.chars)?.saturating_add(ended) > crate::guest::host_len(self.size) {
+        if self.at.get() == 0 {
+            return self.settle(ctx, Ok(()));
+        }
+        if matches!(said, Said::Number(_)) && self.size < NUMBER_ROOM {
             return self.done(ctx, Err(Code::AnswerOverflow));
         }
-        self.put(ctx, text)?;
-        self.settle(ctx, Ok(()))
+        let text = said.text();
+        let kept = needs::shortened(ctx, self.api, &text, self.chars, crate::guest::host_len(last))?;
+        self.put(ctx, kept.unwrap_or(&text))?;
+        if said.informs() && self.chars == Chars::Wide {
+            let end = self.at.get().wrapping_add(last.wrapping_mul(2));
+            let (_, core, env) = ctx.parts();
+            abi::write_bytes(core.process, env, Va::new(end), &[0, 0]).or_fault()?.map_err(|_| unsupported(self.api, WinmmCase::UnwritableAnswerBuffer))?;
+        }
+        self.settle(ctx, if kept.is_some() && matches!(said, Said::File(_)) { Err(Code::AnswerOverflow) } else { Ok(()) })
     }
 
     /// 命令を読む段の誤りを答える。
@@ -269,7 +315,7 @@ fn open_text(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, file: String, Opening { k
     }
     if kind.is_none() && file.eq_ignore_ascii_case(WAVEAUDIO) {
         let id = mciwave::open_empty(ctx, alias.unwrap_or(file));
-        return talk.answer(ctx, &id.to_string());
+        return talk.answer(ctx, &Said::Number(id));
     }
     if let Err(code) = wave_kind(talk.api, kind.as_deref(), &file)? {
         return talk.done(ctx, Err(code));
@@ -310,20 +356,20 @@ pub(super) fn device(ctx: &mut Ctx<'_, '_, Winmm>, talk: Talk, id: u32, order: &
         Order::Status(item, track) => {
             return match mciwave::status(ctx, talk.api, id, *item, *track)? {
                 Ok(value) => {
-                    let text = status_text(ctx.dll().decks.unit(id), *item, value);
-                    talk.answer(ctx, &text)
+                    let said = status_answer(ctx.dll().decks.unit(id), *item, value);
+                    talk.answer(ctx, &said)
                 }
                 Err(code) => talk.done(ctx, Err(code)),
             };
         }
         Order::Capability(item) => {
             let value = mciwave::capability(*item).ok_or(unsupported(talk.api, WinmmCase::UnmeasuredMciWord))?;
-            return talk.answer(ctx, if *item == CAPABILITY_TYPE { WAVEAUDIO } else { truth(value) });
+            return talk.answer(ctx, &Said::Word(if *item == CAPABILITY_TYPE { WAVEAUDIO } else { truth(value) }));
         }
-        Order::Product => return talk.answer(ctx, "Sound"),
+        Order::Product => return talk.answer(ctx, &Said::Product),
         Order::File => {
             let full = ctx.dll().decks.file(id).ok_or(unsupported(talk.api, WinmmCase::EmptyWaveDevice))?;
-            return talk.answer(ctx, &full);
+            return talk.answer(ctx, &Said::File(full));
         }
         Order::Open(_) => return Err(crate::win::state("open が開いた装置へ届いた")),
     };
@@ -341,19 +387,19 @@ const fn truth(value: u32) -> &'static str {
     if value == 0 { "false" } else { "true" }
 }
 
-/// status の項目 `item` の値 `value` の答えの文字。
+/// status の項目 `item` の値 `value` の答え。
 ///
 /// # 契約
-/// - 後: 状態と時の単位は名前、用意と媒体の有無は真偽、他は十進の数 @test(answers_are_words) @test(sake::guests mciwave::the_default_host_matches_windows)
+/// - 後: 状態と時の単位は名前、用意と媒体の有無は真偽、他は数 @test(answers_are_words) @test(sake::guests mciwave::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 値はどれでも (文字にするだけ)
-#[flux_rs::spec(fn(Option<Unit>, u32, u32) -> String)]
-fn status_text(unit: Option<Unit>, item: u32, value: u32) -> String {
+/// 篩型で絞らない: 値はどれでも (写すだけ)
+#[flux_rs::spec(fn(Option<Unit>, u32, u32) -> Said)]
+const fn status_answer(unit: Option<Unit>, item: u32, value: u32) -> Said {
     match (item, unit) {
-        (STATUS_MODE, _) => mciwave::mode_name(value).to_owned(),
-        (STATUS_FORMAT, Some(unit)) => unit.name().to_owned(),
-        (STATUS_MEDIA | STATUS_READY, _) => truth(value).to_owned(),
-        _ => value.to_string(),
+        (STATUS_MODE, _) => Said::Word(mciwave::mode_name(value)),
+        (STATUS_FORMAT, Some(unit)) => Said::Word(unit.name()),
+        (STATUS_MEDIA | STATUS_READY, _) => Said::Word(truth(value)),
+        _ => Said::Number(value),
     }
 }
 
@@ -388,12 +434,12 @@ fn mci_send_string_w(ctx: &mut Ctx<'_, '_, Winmm>, args: (u32, Va, u32, u32)) ->
 #[cfg(test)]
 mod tests {
     use super::super::mci::STATUS_LENGTH;
-    use super::{STATUS_FORMAT, STATUS_MODE, STATUS_READY, Unit, status_text};
+    use super::{STATUS_FORMAT, STATUS_MODE, STATUS_READY, Unit, status_answer};
 
     /// 答えの文字は項目ごとに名前か真偽か数。
     #[test]
     fn answers_are_words() {
-        let text = |item, value| status_text(Some(Unit::Samples), item, value);
+        let text = |item, value| status_answer(Some(Unit::Samples), item, value).text();
         assert_eq!([text(STATUS_MODE, 0x20D), text(STATUS_MODE, 0x20E), text(STATUS_MODE, 0x211)], ["stopped", "playing", "paused"]);
         assert_eq!([text(STATUS_FORMAT, 9), text(STATUS_READY, 1), text(STATUS_READY, 0), text(STATUS_LENGTH, 250)], ["samples", "true", "false", "250"]);
     }

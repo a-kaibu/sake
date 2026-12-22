@@ -40,6 +40,7 @@ static DWORD tag_limit = 2;
 static const ACMSTREAMHEADER *given_header;
 static HACMSTREAM given_stream;
 static DWORD last_instance;
+static DWORD own_support = 1;
 
 /* ACMSTREAMHEADER の後ろの、管理が使う欄。番地は 0 かどうかと、流れと同じかどうかだけを書く。 */
 static void put_reserved(const DWORD *words);
@@ -112,7 +113,7 @@ static LRESULT describe(DWORD *words) {
     words[3] = 0x000100FF;
     words[4] = 0x03320000;
     words[5] = 0x01000000;
-    words[6] = 1;
+    words[6] = own_support;
     words[7] = 2;
     wide_copy((WORD *)&words[10], "XOR8");
     wide_copy((WORD *)&words[26], "XOR 8 test codec");
@@ -142,6 +143,19 @@ static void put_wide(const char *name, const WORD *text) {
         put(letter);
     }
     put("\"");
+}
+
+/* 別名は実行ファイルの小文字の道筋。置いた場所で変わるので、完全な名前かと、最後の名前だけを書く。 */
+static void put_place(const WORD *text) {
+    const WORD *tail = text;
+    const WORD *next;
+    for (next = text; *next != 0; next++) {
+        if (*next == '\\') {
+            tail = next + 1;
+        }
+    }
+    put(text[0] >= 'a' && text[0] <= 'z' && text[1] == ':' && text[2] == '\\' ? " rooted" : " relative");
+    put_wide(" alias", tail);
 }
 
 static LRESULT CALLBACK procedure(DWORD id, HANDLE driver, UINT msg, LPARAM one, LPARAM two) {
@@ -175,7 +189,7 @@ static LRESULT CALLBACK procedure(DWORD id, HANDLE driver, UINT msg, LPARAM one,
         if (two != 0) {
             words_of(" open", second, 9, 0xC0);
             put_wide(" section", (const WORD *)second[6]);
-            put_wide(" alias", (const WORD *)second[7]);
+            put_place((const WORD *)second[7]);
         }
         answer_value = (LRESULT)next_open;
         break;
@@ -505,8 +519,14 @@ static void built_in(WORD bits) {
     header_of(&header);
     said("convert", acmStreamConvert(stream, &header, 4));
     header_of(&header);
-    said("unprepare", acmStreamUnprepareHeader(stream, &header, 0));
+    header.source_length = 100;
+    header.target_length = 200;
+    said("unprepare.changed", acmStreamUnprepareHeader(stream, &header, 0));
     header_of(&header);
+    put_value("   lengths", header.source_length);
+    put_value(" ", header.target_length);
+    end();
+    said("unprepare", acmStreamUnprepareHeader(stream, &header, 0));
     said("close", acmStreamClose(stream, 0));
 }
 
@@ -706,9 +726,40 @@ static void several(void) {
     suggested("suggest.pcm", NULL, 1, 0, 50);
     suggested("suggest.pcm.tag", NULL, 1, 0x10000, 50);
     flow("any", NULL, 0, 0);
-    for (i = 0; i < 6; i++) {
-        said("remove", acmDriverRemove(mine[i], 0));
+    /* 全てのプロセスの駆動部が二つあるときにそれを外すと、呼び手のプロセスが異常終了する。残りはプロセスの終わりに片付く。 */
+    said("remove", acmDriverRemove(mine[0], 0));
+}
+
+/* 元と先の種類の組ごとの、開く相手。`support` は駆動部の説明の fdwSupport。 */
+static void openings(DWORD support) {
+    static const WORD tags[][2] = {{OWN, 1}, {OWN, 5}, {5, 1}, {5, OWN}, {1, OWN}, {1, 5}, {5, 6}, {OWN, OWN}, {1, 1}, {5, 5}, {7, OWN}, {OWN, 7}, {0, 1}, {OWN, 0}};
+    HACMDRIVERID id = NULL;
+    HACMDRIVER driver = NULL;
+    DWORD i;
+    int k;
+    put_value("-- openings", support);
+    end();
+    own_support = support;
+    SetLastError(MARK);
+    said("add", acmDriverAddA(&id, GetModuleHandleA(NULL), (LPARAM)procedure, 0, 3));
+    said("driver", acmDriverOpen(&driver, id, 0));
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < sizeof tags / sizeof tags[0]; i++) {
+            FORMAT from;
+            FORMAT to;
+            own_format(&from, tags[i][0], 8000);
+            own_format(&to, tags[i][1], tags[i][0] == tags[i][1] ? 11025 : 8000);
+            put(k == 0 ? "any" : "own");
+            put_value(" from", tags[i][0]);
+            put_value(" to", tags[i][1]);
+            end();
+            SetLastError(MARK);
+            said("query", acmStreamOpen(NULL, k == 0 ? NULL : driver, &from, &to, NULL, 0, 0, 1));
+        }
     }
+    said("close", acmDriverClose(driver, 0));
+    said("remove", acmDriverRemove(id, 0));
+    own_support = 1;
 }
 
 void entry(void) {
@@ -740,10 +791,13 @@ void entry(void) {
         said("enum.built", acmDriverEnum(collect, 0, 0));
     }
     refusals();
-    several();
+    openings(1);
+    openings(2);
+    openings(3);
     built_in(8);
     built_in(16);
     built_in(4);
+    several();
     put("acmuser: end\r\n");
     ExitProcess(42);
 }

@@ -76,11 +76,28 @@ static void send_file(void) {
     end();
 }
 
+/* 完全な名前の初めの文字は、ファイルを置いた場所で変わるので書かない。 */
+static void send_cut(UINT size) {
+    char text[300];
+    int i;
+    for (i = 0; i < 300; i++) {
+        text[i] = 'Z';
+    }
+    SetLastError(MARK);
+    answer("info.cut", mciSendStringA("info se file", text, size, NULL));
+    put(" rest=");
+    for (i = 1; i < 6; i++) {
+        put_hex((BYTE)text[i]);
+        put(i < 5 ? "," : "");
+    }
+    end();
+}
+
 /* 答えの入れ物の大きさ size の命令。 */
 static void send_short(const char *command, UINT size) {
-    char text[8];
+    char text[300];
     int i;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < 300; i++) {
         text[i] = 'Z';
     }
     put("short[");
@@ -89,9 +106,9 @@ static void send_short(const char *command, UINT size) {
     SetLastError(MARK);
     answer(" result", mciSendStringA(command, text, size, NULL));
     put(" bytes=");
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < 16; i++) {
         put_hex((BYTE)text[i]);
-        put(i < 3 ? "," : "");
+        put(i < 15 ? "," : "");
     }
     end();
 }
@@ -115,6 +132,10 @@ static void send_wide(const char *command, UINT size) {
     for (i = 0; i < 20 && text[i] != 0; i++) {
         piece[0] = (char)text[i];
         put(piece);
+    }
+    put(" ends=");
+    for (i = 0; i < 20; i++) {
+        put(text[i] == 0 ? "0" : ".");
     }
     end();
 }
@@ -334,6 +355,28 @@ void entry(void) {
     send_short("status none length", 0);
     send_short("status none length", 1);
     send_wide("status se length", 4);
+    for (i = 1; i < 14; i++) {
+        send_short("status se length", (UINT)i);
+        send_wide("status se length", (UINT)i);
+        send_short("status se mode", (UINT)i);
+        send_wide("status se media present", (UINT)i);
+        send_short("info se product", (UINT)i);
+        send_wide("info se product", (UINT)i);
+    }
+    send_short("info se product", 0);
+    send_wide("info se product", 0);
+    send_short("status se mode", 0);
+    send_short("capability se device type", 5);
+    send_short("status se time format", 3);
+    send_short("status se channels", 11);
+    send_short("status se channels", 12);
+    send_short("info se file", 0);
+    send_short("info se file", 1);
+    send_wide("info se file", 1);
+    send_cut(4);
+    send_short("open mciwave2.wav type waveaudio alias small", 8);
+    send_short("status small mode", 4);
+    send_short("close small", 0);
     send_short("seek se to 0", 0);
     send_wide("status none length", 64);
     send_wide("open mciwave2.wav type waveaudio alias second", 64);

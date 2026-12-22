@@ -37,6 +37,8 @@ pub(super) struct Whom {
     pub(super) procedure: u32,
     /// HDRVR。
     pub(super) module: u32,
+    /// acmDriverAdd に渡した HINSTANCE。
+    pub(super) owner: u32,
     /// DRV_OPEN の答えた dwDriverId。
     pub(super) instance: u32,
 }
@@ -73,6 +75,8 @@ pub(super) enum Want {
         /// 中身。
         bytes: Vec<u8>,
     },
+    /// 基底がこの番地のモジュールの、小文字の道筋。答えは終わりの 0 までの UTF-16 の中身。
+    Alias(u32),
     /// 最後のエラーを 0 にする。
     Quiet,
 }

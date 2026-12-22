@@ -16,8 +16,12 @@ const SUGGEST_SIZE: u32 = 0x18;
 const OPEN_SIZE: u32 = 0x24;
 const AUDIO_CODEC: u32 = 0x6364_7561;
 const OPEN_VERSION: u32 = 0x0500_0000;
+/// pszSectionName の文と、その UTF-16 のバイト数。
+const SECTION: &str = "Drivers32\0";
+const SECTION_SIZE: u32 = 20;
+const _: () = assert!(SECTION.len() == 10);
 /// fdwSupport の ACMDRIVERDETAILS_SUPPORTF_CONVERTER。
-const SUPPORT_CONVERTER: u32 = 2;
+pub(super) const SUPPORT_CONVERTER: u32 = 2;
 /// MMSYSERR_ERROR。
 const ERROR: u32 = 1;
 /// ACMDM_DRIVER_ABOUT の、画面を出さずに扱うかだけを聞くウィンドウ。
@@ -81,10 +85,8 @@ pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[W
     script.tell(whom, ADDED, 0, 0)?;
     script.tell(whom, ABOUT, ASK_ABOUT, 0)?;
     if global {
-        for other in others {
-            script.tell(*other, NOTIFY, 0, 0)?;
-        }
-        script.tell(whom, NOTIFY, 0, 0)?;
+        announce(script, others)?;
+        announce(script, &[whom])?;
     }
     Ok(Ok(Added { whom, global, support: if global { support } else { support | LOCAL }, tags }))
 }
@@ -93,17 +95,44 @@ pub(super) fn add(script: &mut Script<'_>, whom: Whom, global: bool, others: &[W
 ///
 /// # 契約
 /// - 拒む: 答えの要ること
-/// - 後: 閉じて外す知らせを送る。`others` があれば、それぞれに ACMDM_DRIVER_NOTIFY を送って最後のエラーを 0 にする @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 後: 閉じて外す知らせを送る。`others` があれば、最後のエラーを 0 にしてから、それぞれに ACMDM_DRIVER_NOTIFY を送る @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, Whom, Option<&[Whom]>) -> Result<(), _>)]
 pub(super) fn remove(script: &mut Script<'_>, whom: Whom, others: Option<&[Whom]>) -> Step<()> {
     farewell(script, whom)?;
     let Some(others) = others else { return Ok(()) };
-    for other in others {
-        script.tell(*other, NOTIFY, 0, 0)?;
-    }
     script.ask(Want::Quiet)?;
+    announce(script, others)
+}
+
+/// 並びが変わったことを知らせる。
+///
+/// # 契約
+/// - 拒む: 答えの要ること
+/// - 後: `everyone` の順に ACMDM_DRIVER_NOTIFY を送る。答えは見ない @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 変える: script
+/// - 失敗: 変えうる script — 途中の答えまで進む
+#[flux_rs::spec(fn(&mut Script, &[Whom]) -> Result<(), _>)]
+pub(super) fn announce(script: &mut Script<'_>, everyone: &[Whom]) -> Step<()> {
+    for whom in everyone {
+        script.tell(*whom, NOTIFY, 0, 0)?;
+    }
+    Ok(())
+}
+
+/// プロセスの終わりに、残った駆動部を片付ける。
+///
+/// # 契約
+/// - 拒む: 答えの要ること
+/// - 後: `everyone` の順に、閉じて外す知らせを送る @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 変える: script
+/// - 失敗: 変えうる script — 途中の答えまで進む
+#[flux_rs::spec(fn(&mut Script, &[Whom]) -> Result<(), _>)]
+pub(super) fn leave(script: &mut Script<'_>, everyone: &[Whom]) -> Step<()> {
+    for whom in everyone {
+        farewell(script, *whom)?;
+    }
     Ok(())
 }
 
@@ -118,12 +147,14 @@ pub(super) fn remove(script: &mut Script<'_>, whom: Whom, others: Option<&[Whom]
 /// 篩型で絞らない: 答えはどの値でも (手続きの値を返すだけ)
 #[flux_rs::spec(fn(&mut Script, Whom) -> Result<Result<Whom, u32>, _>)]
 pub(super) fn open(script: &mut Script<'_>, whom: Whom) -> Step<Result<Whom, u32>> {
-    // pszSectionName は "Drivers32"、pszAliasName は名前で足していない駆動部なので空。
-    let section: Vec<u16> = "Drivers32\0\0".encode_utf16().collect();
-    let names = le_bytes(&section);
-    let at = script.ask(Want::Place(OPEN_SIZE.saturating_add(24)))?.value;
+    // pszSectionName は "Drivers32"、pszAliasName は足したモジュールの小文字の道筋。
+    let mut names = le_bytes(&SECTION.encode_utf16().collect::<Vec<u16>>());
+    let alias = script.ask(Want::Alias(whom.owner))?.block;
+    names.extend(alias);
+    let size = u32::try_from(names.len()).map_err(|_| Stop::Refuse(Msacm32Case::OwnMemory))?;
+    let at = script.ask(Want::Place(OPEN_SIZE.saturating_add(size)))?.value;
     let section_at = at.wrapping_add(OPEN_SIZE);
-    script.store(at, &[OPEN_SIZE, AUDIO_CODEC, 0, OPEN_VERSION, 0, 0, section_at, section_at.wrapping_add(20), 0])?;
+    script.store(at, &[OPEN_SIZE, AUDIO_CODEC, 0, OPEN_VERSION, 0, 0, section_at, section_at.wrapping_add(SECTION_SIZE), 0])?;
     script.ask(Want::Store { at: section_at, bytes: names })?;
     let instance = script.tell(whom, OPEN, 0, at)?;
     Ok(if instance == 0 { Err(ERROR) } else { Ok(Whom { instance, ..whom }) })

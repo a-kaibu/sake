@@ -26,6 +26,9 @@ pub(super) const TAG_ULAW: u16 = 7;
 pub(super) const TAG_GSM: u16 = 0x31;
 pub(super) const TAG_MPEG: u16 = 0x55;
 
+/// IMA ADPCM の駆動部が実時間で間に合うとする、一秒の標本の数の上限 (二つのチャンネルの 44100 Hz)。
+const IMA_SAMPLES: u32 = 88200;
+
 /// ADPCM の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Codec {
@@ -59,6 +62,18 @@ impl Codec {
         match self {
             Codec::Ima => (4, 1),
             Codec::Ms => (7, 2),
+        }
+    }
+
+    /// 実時間の流れで間に合うとする形式か。
+    ///
+    /// # 契約
+    /// - 後: IMA は一秒の標本 (チャンネルの数と周波数の積) が [`IMA_SAMPLES`] まで、Microsoft はいつも真 @kani(acm_adpcm_prompt) @test(sake::guests acmrates::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self, Channels, NonZeroU32) -> bool)]
+    const fn prompt(self, channels: Channels, rate: NonZeroU32) -> bool {
+        match self {
+            Codec::Ima => rate.get().saturating_mul(channels.count()) <= IMA_SAMPLES,
+            Codec::Ms => true,
         }
     }
 
@@ -427,13 +442,17 @@ pub(super) struct Manner {
 }
 
 impl Conversion {
-    /// `from` から `to`。
+    /// 流れの開き方 `care` での、`from` から `to`。
     ///
     /// # 契約
-    /// - 拒む: ADPCM どうしか、ADPCM と PCM でチャンネルか周波数が違えば `None`
-    /// - 後: その組の変換 @test(sake::guests acmadpcm::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Format, &Format) -> Option<Conversion>)]
-    pub(super) fn new(from: &Format, to: &Format) -> Option<Conversion> {
+    /// - 拒む: ADPCM どうしか、ADPCM と PCM でチャンネルか周波数が違うか、実時間 ([`Care::Quick`]) で間に合わない形式 ([`Codec::prompt`]) なら `None`
+    /// - 後: その組の変換 @test(sake::guests acmadpcm::the_default_host_matches_windows) @test(sake::guests acmrates::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Format, &Format, Care) -> Option<Conversion>)]
+    pub(super) fn new(from: &Format, to: &Format, care: Care) -> Option<Conversion> {
+        let late = |format: &Format| matches!(format, Format::Adpcm(Adpcm { codec, channels, rate, .. }) if !codec.prompt(*channels, *rate));
+        if care == Care::Quick && (late(from) || late(to)) {
+            return None;
+        }
         match (*from, *to) {
             (Format::Pcm(from), Format::Pcm(to)) => Some(Conversion::Pcm { from, to }),
             (Format::Adpcm(from), Format::Pcm(to)) => (from.channels == to.channels && from.rate == to.rate).then_some(Conversion::Decode { from, to }),

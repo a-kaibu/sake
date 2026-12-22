@@ -30,6 +30,8 @@ pub struct Msacm32 {
     streamed: u32,
     /// アプリが足した駆動部。鍵は足した順の番号。
     added: BTreeMap<u32, own::Added>,
+    /// アプリが足した駆動部のうち、全てのプロセスのものの番号。並びの順。
+    globals: Vec<u32>,
     /// 今までに足した駆動部の数。
     adds: u32,
     /// 開いている HACMDRIVER から、アプリが足した駆動部へ。

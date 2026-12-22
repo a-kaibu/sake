@@ -3,6 +3,7 @@
 cases! {
     /// msacm32 の、扱わない使い方。
     Msacm32Case, Msacm32 {
+        CrowdedGlobals = "全てのプロセスの駆動部を三つ足すか、二つあるときに外す (Windows 実機では呼び手のプロセスが異常終了する)",
         DriversRunOut = "HACMDRIVER の値が尽きた",
         OtherCodec = "ADPCM の他の圧縮の形式",
         OwnFilter = "アプリが足した駆動部へ渡すフィルター",

@@ -1,7 +1,8 @@
 //! アプリが足した駆動部 (acmDriverAddA/W の ACM_DRIVERADDF_FUNCTION)。
 //!
 //! 駆動部は呼び手の手続き (DRIVERPROC) で、管理は全ての仕事を知らせとして頼む。決まりは Windows 実機 (guest/acmuser.golden) で測った。
-//! 並びは、このプロセスだけの駆動部、Windows に入っている駆動部、全てのプロセスの駆動部の順で、同じ種類の中では足した順。
+//! 並びは、このプロセスだけの駆動部 (新しい順)、Windows に入っている駆動部、全てのプロセスの駆動部の順。全てのプロセスの駆動部が
+//! 二つあれば、並びを確かめる関数 ([`refresh`]) のたびに入れ替わり、全ての駆動部へ知らせが届く。
 //! 手順は [`manage`] と [`flow`]、手順を進めるのは [`run`]。
 
 mod flow;
@@ -13,7 +14,7 @@ mod script;
 use std::collections::BTreeMap;
 
 use super::Msacm32;
-use super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOTPOSSIBLE, Object, Place, load, put};
+use super::driver::{INVALFLAG, INVALHANDLE, INVALPARAM, NODRIVER, NOTPOSSIBLE, Object, Place, SUPPORT_CODEC, load, put};
 use super::format::TAG_PCM;
 use super::needs::Text;
 use super::stream::{Buffers, OPEN_ASYNC, OpenArgs};
@@ -27,9 +28,10 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 
 use self::flow::{Beginning, Begun, Candidate};
-pub(super) use self::flow::{FLAGS, KEPT};
+pub(super) use self::flow::{FLAGS, GIVEN, KEPT, ROOM};
 pub(super) use self::heads::{convert, end, prepare, size, unprepare};
-use self::manage::Suggestion;
+use self::manage::{SUPPORT_CONVERTER, Suggestion};
+pub(super) use self::run::Refreshed;
 use self::run::{Operation, start};
 use self::script::Whom;
 
@@ -54,6 +56,8 @@ const ADD_NOTIFY: u32 = 4;
 const ADD_GLOBAL: u32 = 8;
 /// 駆動部を使っている間に外した答え (MMSYSERR_ALLOCATED)。
 const ALLOCATED: u32 = 4;
+/// 一つのプロセスが足せる、全てのプロセスの駆動部の数。
+const MOST_GLOBALS: usize = 2;
 /// MMSYSERR_ERROR。
 const ERROR: u32 = 1;
 /// 元の種類を PCM に決めて勧めを聞く旗 (ACM_FORMATSUGGESTF_WFORMATTAG)。
@@ -171,24 +175,68 @@ impl Msacm32 {
     /// 全てのプロセスの駆動部か (`global`)、このプロセスだけの駆動部。
     ///
     /// # 契約
-    /// - 後: 足した順 @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 後: 並びの順。このプロセスだけの駆動部は新しいものが先 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表の鍵を返すだけ)
     #[flux_rs::spec(fn(&Self, bool) -> Vec<(u32, &Added)>)]
     fn roster(&self, global: bool) -> Vec<(u32, &Added)> {
         let mut found = Vec::new();
-        for (serial, added) in &self.added {
-            if added.global == global {
+        if global {
+            for serial in &self.globals {
+                if let Some(added) = self.added.get(serial) {
+                    found.push((*serial, added));
+                }
+            }
+            return found;
+        }
+        for (serial, added) in self.added.iter().rev() {
+            if !added.global {
                 found.push((*serial, added));
             }
         }
         found
     }
 
+    /// 足した駆動部 `added` を、番号 `serial` で並びに入れる。
+    ///
+    /// # 契約
+    /// - 後: 全てのプロセスの駆動部なら、その並びの終わりに入る @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表の鍵にするだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, Added))]
+    fn enlist(&mut self, serial: u32, added: Added) {
+        if added.global {
+            self.globals.push(serial);
+        }
+        self.added.insert(serial, added);
+    }
+
+    /// 番号 `serial` の駆動部を並びから除く。
+    ///
+    /// # 契約
+    /// - 後: 表と並びのどちらにも無い @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表の鍵を除くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32))]
+    fn dismiss(&mut self, serial: u32) {
+        self.added.remove(&serial);
+        self.globals.retain(|kept| *kept != serial);
+    }
+
+    /// プロセスの終わりに片付けの知らせを送る駆動部が残っているか。
+    ///
+    /// # 契約
+    /// - 後: 足して外していない駆動部があれば真 @test(sake::guests acmuser::the_default_host_matches_windows)
+    pub(in crate::win) fn keeps_drivers(&self) -> bool {
+        !self.added.is_empty()
+    }
+
     /// 足した駆動部の HACMDRIVERID と fdwSupport。
     ///
     /// # 契約
-    /// - 後: 種類 (`global`) の中の足した順 @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 後: 種類 (`global`) の中の並びの順 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表の鍵を返すだけ)
     #[flux_rs::spec(fn(&Self, bool) -> Vec<(u32, u32)>)]
@@ -262,9 +310,10 @@ impl Msacm32 {
         let mut priority = 0;
         if added.global {
             priority = Place::count();
-            for (other, _) in self.roster(true) {
-                if other <= serial {
-                    priority = priority.saturating_add(1);
+            for other in &self.globals {
+                priority = priority.saturating_add(1);
+                if *other == serial {
+                    break;
                 }
             }
         }
@@ -333,7 +382,7 @@ impl Msacm32 {
     /// 元 `from` と先 `to` の両方を扱う駆動部。
     ///
     /// # 契約
-    /// - 後: 種類 (`global`) の中の足した順 @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 後: 種類 (`global`) の中の並びの順 @test(sake::guests acmuser::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
     #[flux_rs::spec(fn(&Self, bool, u32, Option<u32>) -> Vec<(u32, Whom)>)]
@@ -342,6 +391,23 @@ impl Msacm32 {
         for (serial, added) in self.roster(global) {
             if added.handles(from) && to.is_none_or(|to| added.handles(to)) {
                 found.push((serial, added.whom));
+            }
+        }
+        found
+    }
+
+    /// 種類 `tag` の形式を `kind` (ACMDRIVERDETAILS_SUPPORTF_CODEC か CONVERTER) で変換するという駆動部。
+    ///
+    /// # 契約
+    /// - 後: 種類 (`global`) の中の並びの順 @test(sake::guests acmuser::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号と旗はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, bool, u32, u32) -> Vec<Candidate>)]
+    fn openers(&self, global: bool, tag: u32, kind: u32) -> Vec<Candidate> {
+        let mut found = Vec::new();
+        for (serial, added) in self.roster(global) {
+            if added.support & kind != 0 && added.handles(tag) {
+                found.push(Candidate::Own { serial, whom: added.whom });
             }
         }
         found
@@ -367,7 +433,7 @@ impl Msacm32 {
 /// 駆動部を足す。
 ///
 /// # 契約
-/// - 拒む: 名前で足すこと、ウィンドウへの知らせ、決まりの無い種類の 2 は `UnmeasuredAdd`。書けない出力先と尽きたハンドルは `Unsupported`
+/// - 拒む: 三つ目の全てのプロセスの駆動部は `CrowdedGlobals`。名前で足すこと、ウィンドウへの知らせ、決まりの無い種類の 2 は `UnmeasuredAdd`。書けない出力先と尽きたハンドルは `Unsupported`
 /// - 後: 出力先が NULL なら MMSYSERR_INVALPARAM、知らない旗は MMSYSERR_INVALFLAG (どちらも他を変えない)。他は出力先を NULL に、最後のエラーを 0 にし、NULL の名前は MMSYSERR_NODRIVER、NULL のウィンドウは MMSYSERR_INVALHANDLE、手続きか HINSTANCE が NULL か順位が 0 でなければ MMSYSERR_INVALPARAM、同じ手続きを既に足していれば MMSYSERR_ERROR、他は [`manage::add`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 出力先を書いた後で止まることがある
@@ -396,11 +462,14 @@ fn add(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, (out, instance, param,
     if state.added.values().any(|added| added.whom.procedure == param && added.global == global) {
         return Ok(Reply::Return(ERROR));
     }
+    if global && state.globals.len() >= MOST_GLOBALS {
+        return Err(unsupported(api, Msacm32Case::CrowdedGlobals));
+    }
     let serial = state.adds;
     let others = state.everyone();
     let module = Object::Module.handle(serial).ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
     ctx.dll_mut().adds = serial.saturating_add(1);
-    let whom = Whom { procedure: param, module, instance: 0 };
+    let whom = Whom { procedure: param, module, owner: instance, instance: 0 };
     start(ctx, api, Operation::Add { serial, whom, global, others, out })
 }
 
@@ -413,6 +482,41 @@ impl Msacm32 {
     fn everyone(&self) -> Vec<Whom> {
         self.roster(false).into_iter().chain(self.roster(true)).map(|(_, added)| added.whom).collect()
     }
+}
+
+/// 並びを確かめる。確かめた後の `then` を続ける。
+///
+/// # 契約
+/// - 拒む: [`start`] の拒むもの
+/// - 後: 全てのプロセスの駆動部が二つなければ `None` で何も変えない。あれば二つを入れ替え、最後のエラーを 0 にして、全ての駆動部へ並びの順に ACMDM_DRIVER_NOTIFY を送った後の `then` の答え @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, Refreshed) -> Result<Option<Reply>, End>)]
+pub(super) fn refresh(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, then: Refreshed) -> Result<Option<Reply>, End> {
+    let state = ctx.dll_mut();
+    if state.globals.len() < MOST_GLOBALS {
+        return Ok(None);
+    }
+    state.globals.reverse();
+    let everyone = state.everyone();
+    start(ctx, api, Operation::Refresh { everyone, then }).map(Some)
+}
+
+/// 終了コード `code` で終わるプロセスの、残った駆動部を片付ける。片付けた後は DLL への `next` 番目の知らせから続ける。
+///
+/// # 契約
+/// - 拒む: [`start`] の拒むもの
+/// - 後: 並びの順に DRV_CLOSE・DRV_DISABLE・DRV_FREE を送り (全てのプロセスの駆動部は、二つあればどちらにも送らない)、駆動部の無いプロセスとして終わりを続ける @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 途中まで進んで止まる
+///
+/// 篩型で絞らない: 番号と終了コードはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32) -> Result<Reply, End>)]
+pub(in crate::win) fn leave(ctx: &mut Ctx<'_, '_, Msacm32>, next: u32, code: u32) -> Result<Reply, End> {
+    let state = ctx.dll();
+    let globals = if state.globals.len() < MOST_GLOBALS { state.roster(true) } else { Vec::new() };
+    let everyone = state.roster(false).into_iter().chain(globals).map(|(_, added)| added.whom).collect();
+    start(ctx, "ExitProcess", Operation::Leave { everyone, next, code })
 }
 
 /// acmDriverAddA。手続きで足す駆動部には文字列の引数が無い。
@@ -446,8 +550,8 @@ fn acm_driver_add_w(ctx: &mut Ctx<'_, '_, Msacm32>, args: (u32, u32, u32, u32, u
 /// acmDriverRemove。
 ///
 /// # 契約
-/// - 拒む: Windows に入っている駆動部を外すことは `RemovedBuiltIn`、0 と 1 でない旗は `UnmeasuredRemove`
-/// - 後: 知らない駆動部は MMSYSERR_INVALHANDLE、開いたままなら最後のエラーを 0 にして MMSYSERR_ALLOCATED、他は [`manage::remove`] の後で MMSYSERR_NOERROR。全てのプロセスの駆動部を旗 0 で外せば他の駆動部へ知らせる @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 拒む: Windows に入っている駆動部を外すことは `RemovedBuiltIn`、全てのプロセスの駆動部が二つあるときにそれを外すことは `CrowdedGlobals`、0 と 1 でない旗は `UnmeasuredRemove`
+/// - 後: 知らない駆動部は MMSYSERR_INVALHANDLE、開いたままなら最後のエラーを 0 にして MMSYSERR_ALLOCATED、他は [`manage::remove`] の後で MMSYSERR_NOERROR。全てのプロセスの駆動部を外せば他の駆動部へ知らせる @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後で止まることがある
 ///
@@ -465,10 +569,14 @@ fn acm_driver_remove(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (u32, u32)
         return Err(unsupported(API, Msacm32Case::UnmeasuredRemove));
     }
     let used = state.opened_own.values().any(|open| open.serial == serial) || state.flows.values().any(|flow| flow.begun.serial == serial);
-    let others = (global && flags == 0).then(|| state.everyone().into_iter().filter(|other| *other != whom).collect());
+    let others = global.then(|| state.everyone().into_iter().filter(|other| *other != whom).collect());
+    let crowded = global && state.globals.len() >= MOST_GLOBALS;
     ctx.set_last_error(WinError::SUCCESS)?;
     if used {
         return Ok(Reply::Return(ALLOCATED));
+    }
+    if crowded {
+        return Err(unsupported(API, Msacm32Case::CrowdedGlobals));
     }
     start(ctx, API, Operation::Remove { serial, whom, others })
 }
@@ -615,12 +723,13 @@ pub(super) fn suggest(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, asked: 
     let wished = if flags & SUGGEST_TAG == 0 { None } else { Some(short(ctx, api, to)?) };
     if handle != 0 {
         let Some(whom) = ctx.dll().own_opened(handle) else { return Ok(None) };
+        let open = ctx.dll().opened_own.get(&handle).map_or(whom, |open| open.whom);
         let Some(size) = ctx.dll().own_named(handle).and_then(|added| added.size(wished)) else { return Ok(Some(Reply::Return(NOTPOSSIBLE))) };
         if wished.is_none() && room < size {
             return Ok(Some(Reply::Return(INVALPARAM)));
         }
         let sizer = wished.map(|tag| (whom, tag));
-        let asked = Suggestion { from, given, to, room, flags, sizer, before: vec![whom], built_in: None, after: Vec::new(), searching: false, implied: false };
+        let asked = Suggestion { from, given, to, room, flags, sizer, before: vec![open], built_in: None, after: Vec::new(), searching: false, implied: false };
         return start(ctx, api, Operation::Suggest(asked)).map(Some);
     }
     let implied = wished.is_none() && source == u32::from(TAG_PCM);
@@ -662,7 +771,7 @@ pub(super) fn short(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, at: u32) 
 ///
 /// # 契約
 /// - 拒む: 足した駆動部へのフィルターは `OwnFilter`、尽きた HACMSTREAM、読めない形式は `Unsupported`。[`start`] の拒むもの
-/// - 後: 足した駆動部が関わらなければ `None`。開いた駆動部を決めた非同期の流れと扱わない種類は ACMERR_NOTPOSSIBLE、他は [`flow::begin`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 後: 足した駆動部が関わらなければ `None`。開いた駆動部を決めた非同期の流れと、その駆動部のしない仕事 (同じ種類どうしの変換器か、違う種類の圧縮器) は ACMERR_NOTPOSSIBLE、他は [`flow::begin`] の答え @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中まで進んで止まる
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, &str, OpenArgs) -> Result<Option<Reply>, End>)]
@@ -679,11 +788,13 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, args: Ope
     }
     let (source, given) = shape(ctx, api, args.from)?;
     let (target, room) = shape(ctx, api, args.to)?;
+    // 同じ種類どうしは変換器、違えば圧縮器の仕事で、駆動部は PCM でない側の種類で探す。
+    let kind = if source == target { SUPPORT_CONVERTER } else { SUPPORT_CODEC };
+    let tag = if source == u32::from(TAG_PCM) { target } else { source };
     let state = ctx.dll();
-    let own = |global: bool| -> Vec<Candidate> { state.both(global, source, Some(target)).into_iter().map(|(serial, whom)| Candidate::Own { serial, whom }).collect() };
-    let (mut candidates, after) = (own(false), own(true));
+    let (mut candidates, after) = (state.openers(false, tag, kind), state.openers(true, tag, kind));
     if let Some(open) = opened
-        && !candidates.iter().chain(&after).any(|candidate| matches!(candidate, Candidate::Own { serial, .. } if *serial == open.serial))
+        && state.added.get(&open.serial).is_none_or(|added| added.support & kind == 0)
     {
         return Ok(Some(Reply::Return(NOTPOSSIBLE)));
     }
@@ -706,7 +817,7 @@ pub(super) fn begin(ctx: &mut Ctx<'_, '_, Msacm32>, api: &'static str, args: Ope
     let size = second.saturating_add(room).saturating_add(4);
     formats.resize(host_len(size), 0);
     let opened = opened.map(|open| (open.serial, open.whom));
-    let asked = Beginning { tag: source, formats, second, size, callback: args.callback, instance: args.instance, flags: args.flags, handle, opened, candidates };
+    let asked = Beginning { tag, kind, formats, second, size, callback: args.callback, instance: args.instance, flags: args.flags, handle, opened, candidates };
     start(ctx, api, Operation::Begin { asked, args }).map(Some)
 }
 

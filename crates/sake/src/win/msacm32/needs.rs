@@ -2,11 +2,15 @@
 
 use super::Msacm32;
 use crate::end::End;
+use crate::guest::le_bytes;
 use crate::run::CodePage;
+use crate::win::callback::After;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::codepage::{ansi, wide};
+use crate::win::kernel32::ctype;
 use crate::win::kernel32::heap;
 use crate::win::user32::icons;
+use crate::win::{Reply, TlsReason};
 
 /// 絵を持つ駆動部の HICON。仮想の駆動部の絵は、user32 の共有のアプリケーションの絵。
 ///
@@ -109,4 +113,38 @@ pub(super) fn heap_free(ctx: &mut Ctx<'_, '_, Msacm32>, start: u32) -> bool {
     let at = ctx.at();
     let (win, env) = ctx.whole();
     heap::free_bytes(&mut Ctx::new(win, env, at), start)
+}
+
+/// 基底が `module` のモジュールの道筋の、小文字の UTF-16 の並び。
+///
+/// # 契約
+/// - 拒む: 読み込んだモジュールでないか、道筋を UTF-16 に直せなければ `None`
+/// - 後: 終わりの 0 までのバイト @test(sake::guests acmuser::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (表に無ければ拒む)
+#[flux_rs::spec(fn(&Ctx<Msacm32>, u32) -> Option<Vec<u8>>)]
+pub(super) fn module_alias(ctx: &Ctx<'_, '_, Msacm32>, module: u32) -> Option<Vec<u8>> {
+    let win = ctx.view();
+    let mut units = wide(win.module_path(module)?, win.core.code_page)?;
+    for unit in &mut units {
+        *unit = ctype::lower(*unit);
+    }
+    units.push(0);
+    Some(le_bytes(&units))
+}
+
+/// 終わるプロセスの駆動部を片付けた後の、DLL への知らせの続き。
+///
+/// # 契約
+/// - 拒む: 知らせる関数を読めないか、プロセスを終えられなければ `End`
+/// - 後: `next` 番目の知らせから続ける @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 終える途中で止まる
+///
+/// 篩型で絞らない: 番号と終了コードはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32) -> Result<Reply, End>)]
+pub(super) fn leave_on(ctx: &mut Ctx<'_, '_, Msacm32>, next: u32, code: u32) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    let (win, env) = ctx.whole();
+    win.notify(env, thread, TlsReason::ProcessDetach, next, After::Exit(code))
 }

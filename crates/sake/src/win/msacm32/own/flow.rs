@@ -10,6 +10,9 @@ use crate::win::msacm32::stream::{Buffers, DONE, OPEN_QUERY, PREPARED};
 const INSTANCE: u32 = 0x28;
 const SIZE: u32 = 0x10;
 
+/// ACMFORMATTAGDETAILSW の fdwSupport の語の番号。
+const TAG_SUPPORT_AT: usize = 4;
+
 /// 流れを開く相手。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Candidate {
@@ -27,8 +30,9 @@ pub(super) enum Candidate {
 /// 流れを開く引数。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Beginning {
-    /// 元の形式の wFormatTag。
+    /// 駆動部を探す種類と、その仕事 (ACMDRIVERDETAILS_SUPPORTF_CODEC か CONVERTER)。
     pub(super) tag: u32,
+    pub(super) kind: u32,
     /// 元の形式と (四の倍数まで 0 で埋めた後の) 先の形式のバイト。
     pub(super) formats: Vec<u8>,
     /// 先の形式の始まりの位置と、二つの形式のバイト数。
@@ -126,7 +130,7 @@ pub(super) fn begin(script: &mut Script<'_>, asked: &Beginning) -> Step<Start> {
 ///
 /// # 契約
 /// - 拒む: 答えの要ること
-/// - 後: 元の種類の説明、開くこと、開けるかの問いの全てに応じた初めの駆動部。無ければ最後のエラーを 0 にして ACMERR_NOTPOSSIBLE @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 後: 探す種類の説明、開くこと、開けるかの問いの全てに応じた初めの駆動部。無ければ最後のエラーを 0 にして ACMERR_NOTPOSSIBLE @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
 #[flux_rs::spec(fn(&mut Script, &Beginning) -> Result<Start, _>)]
@@ -145,7 +149,7 @@ fn first(script: &mut Script<'_>, asked: &Beginning) -> Step<Start> {
 ///
 /// # 契約
 /// - 拒む: 答えの要ること
-/// - 後: 元の種類の説明か、開くことか、開けるかの問いを断れば `None` (開いていれば閉じる)。問いだけなら閉じて MMSYSERR_NOERROR、他は開いた流れ。開けると答えた後で断れば閉じてその答え @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 後: 探す種類の説明 (その fdwSupport に仕事が無いことを含む) か、開くことか、開けるかの問いを断れば `None` (開いていれば閉じる)。問いだけなら閉じて MMSYSERR_NOERROR、他は開いた流れ。開けると答えた後で断れば閉じてその答え @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
 ///
@@ -153,7 +157,7 @@ fn first(script: &mut Script<'_>, asked: &Beginning) -> Step<Start> {
 #[flux_rs::spec(fn(&mut Script, u32, Whom, &Beginning) -> Result<Option<Start>, _>)]
 fn tried(script: &mut Script<'_>, serial: u32, whom: Whom, asked: &Beginning) -> Step<Option<Start>> {
     let told = script.show(whom, TAG_DETAILS, block(&[manage::TAG_SIZE, 0, asked.tag], host_len(manage::TAG_SIZE)), 1)?;
-    if told.value != NOERROR {
+    if told.value != NOERROR || word(&told.block, TAG_SUPPORT_AT) & asked.kind == 0 {
         return Ok(None);
     }
     let Ok(whom) = manage::open(script, whom)? else { return Ok(None) };
@@ -230,8 +234,8 @@ pub(in crate::win::msacm32) const FLAGS: u32 = 44;
 pub(in crate::win::msacm32) const KEPT: u32 = 64;
 
 /// ACMSTREAMHEADER の cbSrcLength と cbDstLength の位置。
-const GIVEN: u32 = 16;
-const ROOM: u32 = 32;
+pub(in crate::win::msacm32) const GIVEN: u32 = 16;
+pub(in crate::win::msacm32) const ROOM: u32 = 32;
 
 /// 変換する。使った数と書いた数は呼び手が 0 にしてある。
 ///
@@ -257,22 +261,18 @@ pub(super) fn convert(script: &mut Script<'_>, begun: &Begun, head: &Head, flags
 ///
 /// # 契約
 /// - 拒む: 答えの要ること
-/// - 後: ACMDM_STREAM_UNPREPARE に MMSYSERR_NOTSUPPORTED でない失敗を答えればその答え、他は管理の欄を 0 にし PREPARED の印を下ろして、元と先が用意したとき (`before`) と同じなら MMSYSERR_NOERROR、違えば MMSYSERR_INVALPARAM。知らせる間の頭の大きさは用意したときのもの @test(sake::guests acmuser::the_default_host_matches_windows)
+/// - 後: ACMDM_STREAM_UNPREPARE に MMSYSERR_NOTSUPPORTED でない失敗を答えればその答え、他は管理の欄を 0 にし PREPARED の印を下ろして、元と先が用意したとき (`before`) と同じなら MMSYSERR_NOERROR、違えば MMSYSERR_INVALPARAM。頭の大きさは、知らせる前に用意したときのものに戻る @test(sake::guests acmuser::the_default_host_matches_windows)
 /// - 変える: script
 /// - 失敗: 変えうる script — 途中の答えまで進む
 ///
-/// 篩型で絞らない: 大きさと番地はどの値でも (書き戻すだけ)
+/// 篩型で絞らない: 大きさと番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Script, &Begun, &Head, &Buffers) -> Result<u32, _>)]
 pub(super) fn unprepare(script: &mut Script<'_>, begun: &Begun, head: &Head, before: &Buffers) -> Step<u32> {
     script.store(head.at.wrapping_add(FLAGS), &[0])?;
-    let lengths = [(GIVEN, before.given, head.buffers.given), (ROOM, before.room, head.buffers.room)];
-    for (at, kept, _) in lengths {
+    for (at, kept) in [(GIVEN, before.given), (ROOM, before.room)] {
         script.store(head.at.wrapping_add(at), &[kept])?;
     }
     let answer = script.tell(begun.whom, STREAM_UNPREPARE, begun.at, head.at)?;
-    for (at, _, now) in lengths {
-        script.store(head.at.wrapping_add(at), &[now])?;
-    }
     if answer != NOERROR && answer != NOTSUPPORTED {
         return Ok(answer);
     }

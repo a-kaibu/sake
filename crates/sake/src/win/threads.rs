@@ -217,6 +217,15 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, TlsReason, u32, After) -> Result<Reply, End>)]
     pub(crate) fn notify(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After) -> Result<Reply, End> {
         let notices = self.notices(env, reason)?;
+        // msacm32 はゲストの DLL より先に初期化しているので、ゲストの DLL の後、実行ファイルの TLS の関数の前に片付ける。
+        let upcoming = usize::try_from(next).ok().and_then(|at| notices.get(at));
+        if let (TlsReason::ProcessDetach, After::Exit(code)) = (reason, after)
+            && self.msacm32.keeps_drivers()
+            && upcoming.is_none_or(|(_, base, _)| *base == self.core.image_base)
+        {
+            let at = super::api::At { thread, eip: 0 };
+            return super::msacm32::own::leave(&mut super::ctx::Ctx::new(self, env, at), next, code);
+        }
         if let Some(&(target, base, reserved)) = usize::try_from(next).ok().and_then(|at| notices.get(at)) {
             let args = vec![Arg::Value(base), Arg::Value(reason.value()), Arg::Value(reserved)];
             return Ok(Reply::Call(Callback { target, args, then: Then::Notify { reason, next: next.wrapping_add(1), after } }));
@@ -322,7 +331,7 @@ impl Windows {
             return Ok(reply);
         }
         let pending = self.kernel32.fls.thread_ends(thread);
-        if pending.is_empty() && self.notices(env, TlsReason::ProcessDetach)?.is_empty() {
+        if pending.is_empty() && self.ends_quietly(env, TlsReason::ProcessDetach)? {
             env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);
         }
@@ -334,6 +343,18 @@ impl Windows {
             Some(reply) => Ok(reply),
             None => self.detach(env, thread, Ending::Process(code)),
         }
+    }
+
+    /// `reason` で終わるときに、呼ぶゲストの関数が無いか。
+    ///
+    /// # 契約
+    /// - 拒む: 知らせる関数を読めなければ `End`
+    /// - 後: 知らせる関数 ([`Windows::notices`]) も、プロセスの終わりに msacm32 が片付ける駆動部も無ければ真 @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
+    fn ends_quietly(&self, env: &mut Env<'_>, reason: TlsReason) -> Result<bool, End> {
+        let kept = reason == TlsReason::ProcessDetach && self.msacm32.keeps_drivers();
+        Ok(!kept && self.notices(env, reason)?.is_empty())
     }
 
     /// FLS の後始末の後: 知らせる関数があれば DLL_THREAD_DETACH (スレッド) か DLL_PROCESS_DETACH (プロセス) で
@@ -350,7 +371,7 @@ impl Windows {
             Ending::Thread(code) => (TlsReason::ThreadDetach, code),
             Ending::Process(code) => (TlsReason::ProcessDetach, code),
         };
-        if self.notices(env, reason)?.is_empty() {
+        if self.ends_quietly(env, reason)? {
             self.loader_leave(env, thread)?;
             match ending {
                 Ending::Thread(_) => env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?,

@@ -16,8 +16,26 @@ use crate::win::error::WinError;
 use crate::win::msacm32::Msacm32;
 use crate::win::msacm32::driver::{INVALPARAM, NOERROR, NOTPOSSIBLE, put};
 use crate::win::msacm32::needs::{self, Text};
-use crate::win::msacm32::{details, stream, tags};
+use crate::win::msacm32::{details, driver, metrics, stream, tags};
 use crate::win::state;
+
+/// 並びを確かめて知らせた後の続き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::msacm32) enum Refreshed {
+    /// acmDriverEnum の列挙。
+    Enum {
+        /// 呼び返しと、その値と、旗。
+        target: u32,
+        instance: u32,
+        flags: u32,
+    },
+    /// acmMetrics の優先の順位。
+    Priority {
+        /// 聞いたハンドルと、書く先。
+        object: u32,
+        out: u32,
+    },
+}
 
 /// 進める手順。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,6 +59,21 @@ pub(super) enum Operation {
         whom: Whom,
         /// 後で知らせる他の駆動部。
         others: Option<Vec<Whom>>,
+    },
+    /// 並びを確かめて入れ替えた知らせ。
+    Refresh {
+        /// 全ての駆動部。並びの順。
+        everyone: Vec<Whom>,
+        /// 続き。
+        then: Refreshed,
+    },
+    /// プロセスの終わりの片付け。
+    Leave {
+        /// 全ての駆動部。並びの順。
+        everyone: Vec<Whom>,
+        /// 続ける、DLL への知らせの番号と、プロセスの終了コード。
+        next: u32,
+        code: u32,
     },
     /// acmDriverOpen。
     Open {
@@ -145,6 +178,10 @@ enum Done {
     Started(Start),
     /// 大きさ。
     Sized(u32),
+    /// 並びを知らせ終えた。
+    Refreshed(Refreshed),
+    /// 片付け終えた。DLL への知らせの番号と、プロセスの終了コード。
+    Left(u32, u32),
 }
 
 /// 進めている関数。
@@ -179,6 +216,15 @@ fn walk(script: &mut Script<'_>, operation: &Operation) -> Step<Done> {
         Operation::Remove { whom, others, .. } => {
             manage::remove(script, *whom, others.as_deref())?;
             Done::Answer(NOERROR)
+        }
+        Operation::Refresh { everyone, then } => {
+            script.ask(Want::Quiet)?;
+            manage::announce(script, everyone)?;
+            Done::Refreshed(*then)
+        }
+        Operation::Leave { everyone, next, code } => {
+            manage::leave(script, everyone)?;
+            Done::Left(*next, *code)
         }
         Operation::Open { whom, .. } => match manage::open(script, *whom)? {
             Ok(whom) => Done::Opened(whom),
@@ -252,6 +298,11 @@ fn advance(ctx: &mut Ctx<'_, '_, Msacm32>, mut job: Job) -> Result<Reply, End> {
                 abi::write_bytes(ctx.process(), ctx.env(), Va::new(at), &bytes).or_unsupported(api, Msacm32Case::UnwritableOut)?;
                 0
             }
+            Err(Stop::Want(Want::Alias(module))) => {
+                let block = needs::module_alias(ctx, module).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?;
+                job.past.push(Answer { value: 0, block });
+                continue;
+            }
             Err(Stop::Want(Want::Quiet)) => {
                 ctx.set_last_error(WinError::SUCCESS)?;
                 0
@@ -311,7 +362,7 @@ fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Result<Reply,
         Done::Added(added) => {
             if let Operation::Add { serial, out, .. } = operation {
                 let id = super::id(serial).ok_or(unsupported(api, Msacm32Case::DriversRunOut))?;
-                ctx.dll_mut().added.insert(serial, added);
+                ctx.dll_mut().enlist(serial, added);
                 put(ctx, api, out, 0, id)?;
             }
             NOERROR
@@ -336,6 +387,12 @@ fn finish(ctx: &mut Ctx<'_, '_, Msacm32>, job: Job, done: Done) -> Result<Reply,
             let told = tags::converted(ctx, block, kind).ok_or(unsupported(api, Msacm32Case::UnmeasuredText))?;
             abi::write_bytes(ctx.process(), ctx.env(), Va::new(out.wrapping_add(4)), &told).or_unsupported(api, Msacm32Case::UnwritableOut)?;
             NOERROR
+        }
+        Done::Refreshed(Refreshed::Enum { target, instance, flags }) => return driver::listed(ctx, target, instance, flags),
+        Done::Refreshed(Refreshed::Priority { object, out }) => return metrics::priority(ctx, object, out),
+        Done::Left(next, code) => {
+            ctx.dll_mut().added.clear();
+            return needs::leave_on(ctx, next, code);
         }
         Done::Started(Start::Answer(answer)) => answer,
         Done::Started(Start::BuiltIn) => {
@@ -374,7 +431,7 @@ fn settle(ctx: &mut Ctx<'_, '_, Msacm32>, operation: &Operation, answer: u32) {
     }
     match operation {
         Operation::Remove { serial, .. } => {
-            ctx.dll_mut().added.remove(serial);
+            ctx.dll_mut().dismiss(*serial);
         }
         Operation::Close { handle, .. } => {
             ctx.dll_mut().opened_own.remove(handle);
@@ -393,6 +450,6 @@ fn settle(ctx: &mut Ctx<'_, '_, Msacm32>, operation: &Operation, answer: u32) {
             ctx.dll_mut().flows.remove(handle);
             needs::heap_free(ctx, begun.at);
         }
-        Operation::Add { .. } | Operation::Open { .. } | Operation::Details { .. } | Operation::Tag { .. } | Operation::Suggest(_) | Operation::Begin { .. } | Operation::Size { .. } | Operation::Convert { .. } => {}
+        Operation::Add { .. } | Operation::Refresh { .. } | Operation::Leave { .. } | Operation::Open { .. } | Operation::Details { .. } | Operation::Tag { .. } | Operation::Suggest(_) | Operation::Begin { .. } | Operation::Size { .. } | Operation::Convert { .. } => {}
     }
 }

@@ -238,6 +238,17 @@ fn filtered(ctx: &mut Ctx<'_, '_, Msacm32>, filter: u32, same: bool) -> Result<u
     Ok(NOTPOSSIBLE)
 }
 
+/// acmStreamOpen の旗 `flags` の、流れの開き方。
+///
+/// # 契約
+/// - 後: ACM_STREAMOPENF_NONREALTIME があれば [`Care::Best`]、無ければ [`Care::Quick`] @test(sake::guests acmpack::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (一つの桁を見るだけ)
+#[flux_rs::spec(fn(u32) -> Care)]
+const fn care(flags: u32) -> Care {
+    if flags & OPEN_NONREALTIME == 0 { Care::Quick } else { Care::Best }
+}
+
 /// Windows に入っている駆動部が、駆動部を決めない `args` の変換をするか。扱わない圧縮の形式なら、開くときに断るように真。
 ///
 /// # 契約
@@ -256,7 +267,7 @@ pub(super) fn converts(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> Result
         return Ok(true);
     }
     let Some((from, to)) = Format::read(ctx, API, args.from)?.zip(Format::read(ctx, API, args.to)?) else { return Ok(false) };
-    Ok(Conversion::new(&from, &to).is_some_and(|conversion| converter(&conversion, &from, &to, None).is_some()))
+    Ok(Conversion::new(&from, &to, care(args.flags)).is_some_and(|conversion| converter(&conversion, &from, &to, None).is_some()))
 }
 
 /// 知らせの受け手の決め方を受け取るか。
@@ -340,12 +351,14 @@ pub(super) fn open_built_in(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> R
     const API: &str = "acmStreamOpen";
     let OpenArgs { out, driver, from, to, filter, flags, .. } = args;
     let asked = ctx.dll().open.get(&driver).copied();
-    let formats = Format::read(ctx, API, from)?.zip(Format::read(ctx, API, to)?);
+    // 片方の種類を扱う駆動部が無ければ、もう片方が測っていない圧縮でも開けない。
+    let handled = Place::handled(own::short(ctx, API, from)?) && Place::handled(own::short(ctx, API, to)?);
+    let formats = if handled { Format::read(ctx, API, from)?.zip(Format::read(ctx, API, to)?) } else { None };
     load(ctx)?;
     if filter != 0 {
         return filtered(ctx, filter, formats.is_some_and(|(from, to)| from == to)).map(Reply::Return);
     }
-    let conversion = formats.and_then(|(from, to)| Conversion::new(&from, &to));
+    let conversion = formats.and_then(|(from, to)| Conversion::new(&from, &to, care(flags)));
     let keeps = asked.and_then(Place::driver).is_some_and(|driver| !driver.is_codec() || conversion.is_some_and(|conversion| !conversion.by_codec()));
     if !keeps {
         ctx.set_last_error(WinError::SUCCESS)?;
@@ -360,8 +373,7 @@ pub(super) fn open_built_in(ctx: &mut Ctx<'_, '_, Msacm32>, args: OpenArgs) -> R
     }
     let handle = ctx.dll_mut().issue_stream().ok_or(unsupported(API, Msacm32Case::StreamsRunOut))?;
     put(ctx, API, out, 0, handle)?;
-    let care = if flags & OPEN_NONREALTIME == 0 { Care::Quick } else { Care::Best };
-    ctx.dll_mut().streams.insert(handle, Stream { place, conversion, care, strides: Strides::default(), prepared: BTreeMap::new() });
+    ctx.dll_mut().streams.insert(handle, Stream { place, conversion, care: care(flags), strides: Strides::default(), prepared: BTreeMap::new() });
     Ok(Reply::Return(NOERROR))
 }
 
@@ -540,7 +552,7 @@ fn acm_stream_prepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, args: (u32, u32, u3
 ///
 /// # 契約
 /// - 拒む: 読めないか書けない頭なら `End`
-/// - 後: 開いていない流れは MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、NULL の頭は MMSYSERR_INVALPARAM、他は用意していない頭は ACMERR_UNPREPARED、他の流れで用意した頭は MMSYSERR_INVALHANDLE、足した駆動部の流れは [`own::unprepare`] の答え。他は覚えた欄を 0 にし PREPARED の印を下ろし、番地と大きさが用意したときと同じなら MMSYSERR_NOERROR、違えば MMSYSERR_INVALPARAM @test(sake::guests acmuser::the_default_host_matches_windows) @test(sake::guests acmstream::the_default_host_matches_windows)
+/// - 後: 開いていない流れは MMSYSERR_INVALHANDLE、0 でない旗は MMSYSERR_INVALFLAG、NULL の頭は MMSYSERR_INVALPARAM、他は用意していない頭は ACMERR_UNPREPARED、他の流れで用意した頭は MMSYSERR_INVALHANDLE、足した駆動部の流れは [`own::unprepare`] の答え。他は覚えた欄を 0 にし、二つの大きさを用意したときのものに戻し、PREPARED の印を下ろし、番地と大きさが用意したときと同じなら MMSYSERR_NOERROR、違えば MMSYSERR_INVALPARAM @test(sake::guests acmuser::the_default_host_matches_windows) @test(sake::guests acmstream::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 頭の印を書く途中で止まる
 ///
@@ -567,6 +579,8 @@ fn acm_stream_unprepare_header(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, addr, fl
     touch(ctx, &conversion)?;
     put(ctx, API, addr, FLAGS, 0)?;
     keep(ctx, API, addr, None)?;
+    put(ctx, API, addr, own::GIVEN, before.given)?;
+    put(ctx, API, addr, own::ROOM, before.room)?;
     put(ctx, API, addr, 4, header.status & !PREPARED)?;
     Ok(Reply::Return(if before == header.buffers { NOERROR } else { INVALPARAM }))
 }
