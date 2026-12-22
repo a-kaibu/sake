@@ -73,7 +73,7 @@ static void pair(const struct form *from, const struct form *to, DWORD mixed) {
     for (i = 0; i < 256; i++) {
         DWORD value = pixel(from, i, mixed);
         if (from->format[2] == 16) {
-            ((WORD *)pixels)[i] = (WORD)value;
+            ((WORD *)pixels)[i] = (WORD)(value | (from->width[3] == 0 && from->width[1] == 5 ? 0x8000u : 0));
         } else {
             /* X の欄には 0 でない値を入れる。 */
             ((DWORD *)pixels)[i] = value | (from->width[3] == 0 ? 0x5a000000u : 0);
@@ -88,7 +88,8 @@ static void pair(const struct form *from, const struct form *to, DWORD mixed) {
     word("hr", (DWORD)hr);
     put("\r\n");
     pixels = open_pixels(target);
-    for (i = 0; i < 256; i++) {
+    /* 断られた転送の転送先は、作ったときに決まらない中身のまま。 */
+    for (i = 0; i < (hr == 0 ? 256u : 0u); i++) {
         put(" ");
         put_hex(load(to, pixels, i));
         if (i % 16 == 15) {

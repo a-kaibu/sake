@@ -339,8 +339,6 @@ impl Asked<'_> {
         let refused = self.caps2 & !KNOWN_CAPS2 & !DDSCAPS2_STEREO != 0
             || caps3 & !KNOWN_CAPS3 != 0
             || caps4 != 0
-            || !self.caps(DDSCAPS_TEXTURE) && self.caps2(TEXTURE_CAPS2)
-            || self.caps2(DDSCAPS2_FACES) && !self.caps2(DDSCAPS2_CUBEMAP)
             || self.caps2(DDSCAPS2_MANAGED) && self.caps(DDSCAPS_SYSTEMMEMORY | DDSCAPS_VIDEOMEMORY);
         if refused { Err(DDERR_INVALIDCAPS) } else { Ok(()) }
     }
@@ -375,6 +373,9 @@ impl Asked<'_> {
         if levels && !(mipmap && complex && self.caps(DDSCAPS_TEXTURE)) {
             return Err(DDERR_INVALIDCAPS);
         }
+        if levels && self.loose_faces() {
+            return Err(DDERR_INVALIDCAPS);
+        }
         let sized = self.flags & SIZED == SIZED;
         if mipmap && (complex || self.caps(DDSCAPS_TEXTURE)) && sized && !self.caps2(DDSCAPS2_VOLUME) {
             let SurfaceDesc { width, height, mipmaps, .. } = *self.desc;
@@ -401,7 +402,9 @@ impl Asked<'_> {
         const LINKED: u32 = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_TEXTURE | DDSCAPS_PRIMARYSURFACE;
         let (complex, flip, mipmap) = (self.caps(DDSCAPS_COMPLEX), self.caps(DDSCAPS_FLIP), self.caps(DDSCAPS_MIPMAP));
         let both = |one: u32, other: u32| self.caps(one) && self.caps(other);
-        let early = self.caps2(DDSCAPS2_STEREO)
+        let early = !self.caps(DDSCAPS_TEXTURE) && self.caps2(TEXTURE_CAPS2)
+            || self.loose_faces()
+            || self.caps2(DDSCAPS2_STEREO)
             || both(DDSCAPS_LOCALVIDMEM, DDSCAPS_NONLOCALVIDMEM)
             || self.caps(DDSCAPS_EXECUTEBUFFER) && self.caps & !BUFFER != 0
             || mipmap && (!self.caps(DDSCAPS_TEXTURE) || self.caps(DDSCAPS_ZBUFFER))
@@ -410,7 +413,8 @@ impl Asked<'_> {
             return Err(DDERR_INVALIDCAPS);
         }
         let kind = self.caps & KINDS;
-        if kind == DDSCAPS_OVERLAY && !complex {
+        let backed = complex && self.has(DDSD_BACKBUFFERCOUNT) && self.desc.back_buffers != 0;
+        if kind == DDSCAPS_OVERLAY && (!complex || flip && backed) {
             return Err(DDERR_NOOVERLAYHW);
         }
         if kind.count_ones() > 1 || both(DDSCAPS_PRIMARYSURFACE, DDSCAPS_ZBUFFER) || self.caps(DDSCAPS_OPTIMIZED) && !self.caps(DDSCAPS_TEXTURE) {
@@ -420,7 +424,7 @@ impl Asked<'_> {
             return Err(DDERR_INVALIDPARAMS);
         }
         let cube = self.caps2(DDSCAPS2_CUBEMAP) && self.caps(DDSCAPS_TEXTURE);
-        let linked = complex && self.has(DDSD_BACKBUFFERCOUNT) && self.desc.back_buffers != 0 && self.caps(LINKED);
+        let linked = backed && self.caps(LINKED);
         if complex && !mipmap && !flip && !cube || flip && !linked { Err(DDERR_INVALIDCAPS) } else { Ok(()) }
     }
 
@@ -442,8 +446,8 @@ impl Asked<'_> {
         }
         if let Some(format) = self.format() && !cube {
             let depth_flag = self.has(DDSD_ZBUFFERBITDEPTH);
-            let commands = self.caps(DDSCAPS_EXECUTEBUFFER) && self.caps(DDSCAPS_VIDEOMEMORY) && !self.caps2(DDSCAPS2_NOTUSERLOCKABLE) && !depth_flag && !self.has(DDSD_OTHER_KEYS);
-            let overlaid = format.flags == DDPF_YUV_ON_RGB && !depth_flag;
+            let commands = self.caps(DDSCAPS_EXECUTEBUFFER) && self.caps(DDSCAPS_VIDEOMEMORY) && !self.caps2(DDSCAPS2_NOTUSERLOCKABLE) && !depth_flag && !self.has(DDSD_OTHER_KEYS) && !self.cuts_blocks();
+            let overlaid = format.flags == DDPF_YUV_ON_RGB && !depth_flag && !self.caps(DDSCAPS_PRIMARYSURFACE);
             let odd_depth = self.caps(DDSCAPS_ZBUFFER) && format.flags == DDPF_ZBUFFER && format.bits == 15 && !(self.second() && depth_flag);
             if commands || overlaid || odd_depth {
                 return Err(DDERR_INVALIDPIXELFORMAT);
@@ -514,8 +518,30 @@ impl Asked<'_> {
         if self.has(DDSD_ZBUFFERBITDEPTH) && (self.second() || !self.caps(DDSCAPS_ZBUFFER)) {
             return Err(DDERR_INVALIDPARAMS);
         }
+        if self.cuts_blocks() { Err(DDERR_INVALIDPARAMS) } else { Ok(()) }
+    }
+
+    /// キューブマップでない面に、キューブマップの面の旗があるか。
+    ///
+    /// # 契約
+    /// - 後: 面の旗があり、DDSCAPS2_CUBEMAP が無ければ真 @test(sake::guests ddmany::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    const fn loose_faces(&self) -> bool {
+        self.caps2(DDSCAPS2_FACES) && !self.caps2(DDSCAPS2_CUBEMAP)
+    }
+
+    /// 4×4 画素のまとまりを切る大きさの DXT の面か。
+    ///
+    /// # 契約
+    /// - 後: DXT の形式で、幅か高さが 4 の倍数でなければ真 @test(sake::guests ddformat::the_default_host_matches_windows) @test(sake::guests ddmany::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさと形式はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    fn cuts_blocks(&self) -> bool {
         let blocks = self.format().is_some_and(|format| format.flags & DDPF_FOURCC != 0 && format.four_cc.to_le_bytes().starts_with(b"DXT"));
-        if blocks && (!width.is_multiple_of(4) || !height.is_multiple_of(4)) { Err(DDERR_INVALIDPARAMS) } else { Ok(()) }
+        blocks && !(self.desc.width.is_multiple_of(4) && self.desc.height.is_multiple_of(4))
     }
 
     /// 深度の面の形式。
@@ -648,7 +674,8 @@ pub(super) fn plan(version: DrawVersion, desc: &SurfaceDesc, exclusive: bool) ->
     asked.counts()?;
     asked.kinds()?;
     asked.leftovers()?;
-    let kept = desc.flags & DDSD_KEPT;
+    // 実機: 旗は、同じ場所を指す画素の形式の大きさの欄が 0 でないときだけ残る (guest/ddfvf.golden)。
+    let kept = if asked.second() && desc.format.size != 0 { desc.flags & DDSD_KEPT } else { 0 };
     let key = asked.has(DDSD_CKSRCBLT).then_some(desc.src_blt.low);
     let stage = (asked.second() && asked.has(DDSD_TEXTURESTAGE)).then_some(desc.texture_stage);
     let caps2 = asked.caps2 & !DDSCAPS2_MIPMAPSUBLEVEL;
@@ -663,7 +690,8 @@ pub(super) fn plan(version: DrawVersion, desc: &SurfaceDesc, exclusive: bool) ->
     }
     asked.sizes()?;
     let offer = if asked.caps(DDSCAPS_ZBUFFER) { asked.depth()? } else { asked.color()? };
-    if asked.has(DDSD_OTHER_KEYS) {
+    // 転送元のキーは一つの値だけで、範囲は指定できない。
+    if asked.has(DDSD_OTHER_KEYS) || asked.has(DDSD_CKSRCBLT) && desc.src_blt.low != desc.src_blt.high {
         return Err(DDERR_NOCOLORKEYHW);
     }
     if asked.caps(DDSCAPS_EXECUTEBUFFER) {
