@@ -15,10 +15,11 @@ jobs:
       - shell: pwsh
         run: scripts/ci/audio-device.ps1
       - run: |
+          curl -fsSL -o x.cab https://download.microsoft.com/download/1/7/1/1718CCC4-6315-4D8E-9543-8E28A4E18C4C/APR2007_xinput_x86.cab && sha256sum x.cab && mkdir -p out && expand.exe x.cab "-F:*" out && ls -l out && sha256sum out/*.dll || true
           export PATH="/c/Program Files/LLVM/bin:$PATH"
           bash scripts/ci/probe.sh . out $(cat scripts/ci/probe.txt)
           cd out
           for g in $(cat ../scripts/ci/probe.txt); do
-            code=0; timeout 60 ./$g.exe > $g.txt || code=$?
+            code=0; timeout 60 ./$g.exe | head -c 3000000 > $g.txt || code=$?
             echo "@@BEGIN $g exit=$code"; gzip -9 -c $g.txt | base64 -w 1000; echo "@@END $g $(sha256sum < $g.txt)"
           done

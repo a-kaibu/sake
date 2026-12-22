@@ -16,6 +16,7 @@
 #define MMIO_REMOVEPROC 0x20000u
 #define MMIO_FINDPROC 0x40000u
 
+IMPORT BOOL WINAPI SetCurrentDirectoryA(LPCSTR name);
 IMPORT DWORD WINAPI GetFullPathNameA(LPCSTR name, DWORD size, char *path, char **part);
 
 static void end(void) {
@@ -143,6 +144,29 @@ void entry(void) {
     mmio = open("parse.none", path, MMIO_PARSE);
     put(equal(path, full) ? " full" : " other");
     end();
+    named("missing.inside", "mmionone\\a.tmp");
+    CreateDirectoryA("mmiodir", NULL);
+    SetCurrentDirectoryA("mmiodir");
+    named("search.exe", "mmioname.tmp");
+    mmio = mmioOpenA("mmioname.tmp", NULL, MMIO_WRITE);
+    line("search.exe.write", mmio != NULL);
+    mmioClose(mmio, 0);
+    named("search.up", "..\\mmioname.tmp");
+    line("search.exist", mmioOpenA("mmioname.tmp", NULL, MMIO_EXIST) != NULL);
+    line("search.delete", mmioOpenA("mmioname.tmp", NULL, MMIO_DELETE) != NULL);
+    handle = CreateFileA("..\\mmioname.tmp", GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    line("search.deleted", handle == INVALID_HANDLE_VALUE);
+    CloseHandle(handle);
+    mmio = mmioOpenA("mmioname.tmp", NULL, MMIO_CREATE | MMIO_WRITE);
+    line("search.create", mmio != NULL);
+    mmioWrite(mmio, "xyz", 3);
+    mmioClose(mmio, 0);
+    mmio = mmioOpenA("mmioname.tmp", NULL, MMIO_READ);
+    line("search.both", (DWORD)mmioSeek(mmio, 0, 2));
+    mmioClose(mmio, 0);
+    line("search.here", DeleteFileA("mmioname.tmp"));
+    SetCurrentDirectoryA("..");
+    RemoveDirectoryA("mmiodir");
     named("folder", ".");
     named("search.windows", "win.ini");
     named("search.system", "winmm.dll");
@@ -188,6 +212,34 @@ void entry(void) {
     line("part.last", image[5]);
     line("part.read", (DWORD)mmioRead(mmio, path, 20));
     line("part.close", mmioClose(mmio, 0));
+    /* 確保した入れ物と、伸ばす大きさ。 */
+    for (i = 0; i < 2; i++) {
+        info.buffer = i == 0 ? NULL : image;
+        info.buffer_size = 6;
+        info.info[0] = 16;
+        mmio = mmioOpenA(NULL, &info, MMIO_READWRITE);
+        line("grow.open", mmio != NULL);
+        SetLastError(MARK);
+        answer("grow.write", (DWORD)mmioWrite(mmio, "abcdefgh", 8));
+        end();
+        answer("grow.more", (DWORD)mmioWrite(mmio, "0123456789012345678901234567890123456789", 40));
+        end();
+        mmioGetInfo(mmio, &info, 0);
+        put_value("grow.info flags", info.flags);
+        put_value(" cch", (DWORD)info.buffer_size);
+        put_value(" next", (DWORD)(info.next - info.buffer));
+        put_value(" endread", (DWORD)(info.end_read - info.buffer));
+        put_value(" endwrite", (DWORD)(info.end_write - info.buffer));
+        put_value(" info0", info.info[0]);
+        put(info.buffer == image ? " same" : " other");
+        end();
+        line("grow.end", (DWORD)mmioSeek(mmio, 0, 2));
+        line("grow.close", mmioClose(mmio, 0));
+        for (written = 0; written < sizeof info; written++) {
+            ((BYTE *)&info)[written] = 0;
+        }
+        info.io_proc_code = FOURCC('M', 'E', 'M', ' ');
+    }
     line("fhopen.close", mmioClose(NULL, 0x10));
     DeleteFileA("mmioname.tmp");
     put("mmioname: end\r\n");

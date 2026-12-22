@@ -23,6 +23,7 @@ static LONG fail_message = -1;
 static LONG fail_value;
 static BOOL still;
 static BOOL quiet;
+static DWORD told;
 
 static void end(void) {
     put("\r\n");
@@ -62,11 +63,15 @@ static void put_fields(const MMIOINFO *info) {
 static LONG CALLBACK procedure(MMIOINFO *info, UINT message, LONG first, LONG second) {
     LONG i;
     LONG count;
+    if (++told > 1000) {
+        put("too many messages\r\n");
+        ExitProcess(3);
+    }
     if (!quiet) {
         put_value("  message", message);
         if (message == 0 || message == 1 || message == 5) {
             put_at(" at", (void *)first);
-        } else {
+        } else if (message != 3) {
             put_value(" first", (DWORD)first);
         }
         put_value(" second", (DWORD)second);
@@ -262,7 +267,6 @@ static void reading(void) {
     read("less.0", 0);
     read("less.2", 2);
     read("less.14", 14);
-    read("less.minus", -1);
     close("less.close", 0);
     open("same", ROOM, MMIO_READ);
     read("same.16", 16);
