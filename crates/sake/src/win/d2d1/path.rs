@@ -31,6 +31,8 @@ pub(super) enum Step {
     Begin(bool),
     /// 線を足す方法: 足す線の数。
     Segments(u32),
+    /// AddArc: 描ける弧か。
+    Arc(bool),
     /// EndFigure: 知っている終わり方なら、閉じるか。
     End(Option<bool>),
 }
@@ -73,27 +75,34 @@ impl Drawing {
     /// 呼び出し `step` の後の口。
     ///
     /// # 契約
-    /// - 後: 誤りを覚えた口は何も変えない。図形の途中の始まり、図形の外の線と終わりは `State`、知らない値は `Argument` の誤り @kani(d2d_first_fault_stays) @test(sake::guests d2dfact::the_default_host_matches_windows)
+    /// - 後: 誤りを覚えた口は何も変えない。図形の途中の始まり、図形の外の線と終わりは `State`、知らない値と描けない弧は `Argument` の誤り @kani(d2d_first_fault_stays) @test(sake::guests d2dfact::the_default_host_matches_windows)
     /// - 変える: self
     fn take(&mut self, step: Step) {
         if self.fault.is_some() {
             return;
         }
+        let misplaced = match step {
+            Step::Setting(_) => false,
+            Step::Begin(_) => self.inside,
+            Step::Segments(_) | Step::Arc(_) | Step::End(_) => !self.inside,
+        };
+        if misplaced {
+            self.fail(Fault::State);
+            return;
+        }
         match step {
             Step::Setting(true) => {}
-            Step::Begin(_) if self.inside => self.fail(Fault::State),
             Step::Begin(true) => {
                 self.inside = true;
                 self.counts.figures = self.counts.figures.saturating_add(1);
             }
-            Step::Segments(_) if !self.inside => self.fail(Fault::State),
             Step::Segments(count) => self.counts.segments = self.counts.segments.saturating_add(count),
-            Step::End(_) if !self.inside => self.fail(Fault::State),
-            Step::Setting(false) | Step::Begin(false) | Step::End(None) => self.fail(Fault::Argument),
+            Step::Arc(true) => self.counts.segments = self.counts.segments.saturating_add(1),
             Step::End(Some(closed)) => {
                 self.inside = false;
                 self.counts.segments = self.counts.segments.saturating_add(u32::from(closed));
             }
+            Step::Setting(false) | Step::Begin(false) | Step::Arc(false) | Step::End(None) => self.fail(Fault::Argument),
         }
     }
 }
