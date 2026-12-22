@@ -15,6 +15,7 @@
 #
 # TRIALS_STAGES=true なら上の 1 と 2 の代わりに、題名の画面が出るか (docs/trial-scenes の台本と Windows の記録) を決めて、台帳
 # docs/trial-stages.tsv と照らす (scripts/ci/trial_stages.py。朝の全件検査。TRIAL_STAGES_UPDATE=1 なら台帳を書き直す)。
+# 台本の期限は仮想の時刻なので、実時間でも 1 本を TRIAL_STAGES_SECONDS 秒 (既定 600) で止め、着かなかったとする。
 #
 # TRIAL_BENCH_UPDATE=1 なら基準を書き直す。TRIALS_ONLY=<sha> なら一つだけ。
 set -euo pipefail
@@ -82,7 +83,8 @@ input_of() {
 export -f input_of
 
 root="$(pwd)"
-export sake games out root runs
+stage_seconds="${TRIAL_STAGES_SECONDS:-600}"
+export sake games out root runs stage_seconds
 
 # 体験版 $1 が題名の画面に着くか (報告は $out/stages/<sha>/report.txt)。着いた画面の絵は成人向けのことがあるので置いたままにせず消す。
 stage_one() {
@@ -91,9 +93,10 @@ stage_one() {
   [ ! -f "$root/docs/trial-scenes/$sha/excluded.txt" ] || return 0
   rm -rf "$place"
   mkdir -p "$place"
-  python3 -B scripts/ci/trial_scenes.py program "docs/trial-scenes/$sha" > "$place/program.txt"
+  python3 -B scripts/ci/trial_scenes.py program docs/trials.tsv "docs/trial-scenes/$sha" > "$place/program.txt"
   path="$(fresh "$sha" stages "$exe")" || return 1
-  (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$place/run.sakeprof" --engine optimizing --codepage "$codepage" --screen "$screen" --fonts "$root/target/fonts" --steps 1000000000000 --virtual-clock --no-guest --scenes "$place/program.txt" --shots "$place" > "$place/run.log" 2>&1) || true
+  (cd "$(dirname "$path")" && timeout "$stage_seconds" "$sake" prof run "$path" -o "$place/run.sakeprof" --engine optimizing --codepage "$codepage" --screen "$screen" --fonts "$root/target/fonts" --steps 1000000000000 --virtual-clock --no-guest --scenes "$place/program.txt" --shots "$place" > "$place/run.log" 2>&1) \
+    || [ "$?" -ne 124 ] || printf 'late 実時間の上限 %s 秒で止めた\n' "$stage_seconds" > "$place/report.txt"
   [ -n "${TRIAL_STAGES_KEEP_SHOTS:-}" ] || rm -f "$place"/*.bmp
   rm -rf "$runs/$sha.stages"
 }
