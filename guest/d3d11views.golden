@@ -1,0 +1,103 @@
+d3d11views: start
+device=0x00000000
+ texture=0x00000000 srv=0x00000000 uav=0x00000000 rtv=0x00000000
+ texture=0x00000000 srv=0x00000000 uav=0x00000000 rtv=0x00000000
+ texture=0x00000000 srv=0x00000000 uav=0x00000000 rtv=0x00000000
+ texture=0x00000000 dsv=0x00000000
+unordered.none 00000000
+unordered.two cg000000
+unordered.again 0g00c000
+unordered.edge 0000000cg0000000000000000000000000000000000000000000000000000000
+unordered.last 00000000g000000000000000000000000000000000000000000000000000000c
+unordered removed=0x00000000
+unordered.twice 00000000
+unordered.then.resource 0
+unordered.then.pixel 0
+resource.then.unordered 0
+pixel.then.unordered 0
+unordered.last c0
+unordered removed=0x00000000
+none 0000 0 00000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+both d000 n 0g000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+keep.targets d000 n 0k000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+keep.views h000 0 0k000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+only.views 0000 0 c0000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+start.inside d000 0 0k000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+start.gap d000 0 000k0000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+zero.views d000 0 00000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+two.views 0000 0 00cg0000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+targets.after l000 n 00000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+same.texture l000 n 00000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+twice 0000 0 00000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+compute.then.output 0000 0 c0000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+output.then.compute 0000 0 00000000 0c
+ pixel 00
+ compute 00
+ removed=0x00000000
+compute.then.target d000 0 00000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+target.then.compute 0000 0 00000000 c0
+ pixel 00
+ compute 00
+ removed=0x00000000
+resource.then.output 0000 0 c0000000 00
+ pixel 0f
+ compute 0f
+ removed=0x00000000
+output.then.resource 0000 0 c0000000 00
+ pixel 0f
+ compute 0f
+ removed=0x00000000
+keep.all 0000 0 c0000000 00
+ pixel 0f
+ compute 0f
+ removed=0x00000000
+cleared 0000 0 00000000 00
+ pixel 00
+ compute 00
+ removed=0x00000000
+ count=0x00000001
+ release=0x00000000 release=0x00000000 release=0x00000000 release=0x00000000 release=0x00000000 release=0x00000000 release=0x00000000 release=0x00000000 release=0x00000000 release=0x00000000 release=0x00000000 release=0x00000000 release=0x00000000 release=0x00000000
+ context.release=0x00000000 device.release=0x00000000
+d3d11views: end

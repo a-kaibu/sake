@@ -2666,6 +2666,18 @@ verified = ["d3d11slots.golden: set.first, get.first, count.a"]
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::CSGetUnorderedAccessViews"
+contract = "口の見え方 (参照を一つずつ増やす) か NULL を並べて書く。"
+unsupported = [
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11views.golden: unordered.none, unordered.two, unordered.edge, unordered.last, cleared"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::CSSetConstantBuffers"
 contract = "計算シェーダの口がそのバッファの全体 (NULL なら空)。"
 unsupported = [
@@ -2727,6 +2739,21 @@ unsupported = [
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11slots.golden: set.first, get.first, count.a"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::CSSetUnorderedAccessViews"
+contract = "計算の段の口がその見え方。同じ画素を見る他の読む口と書く口は空になる。同じ画素を見る二つを渡せば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotView",
+    "D3d11Case::OutsideSlots",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11views.golden: unordered.two, unordered.again, unordered.edge, unordered.last, unordered.twice, resource.then.unordered, pixel.then.unordered, output.then.compute, target.then.compute"]
 
 [[api]]
 module = "d3d11"
@@ -3369,6 +3396,19 @@ verified = ["d3d11use.golden: targets.none, targets.set, targets.clear, targets.
 
 [[api]]
 module = "d3d11"
+name = "ID3D11DeviceContext2::OMGetRenderTargetsAndUnorderedAccessViews"
+contract = "NULL でない出力先に、描く先・深さ・順番の無い見え方 (参照を一つずつ増やす) か NULL を書く。"
+unsupported = [
+    "D3d11Case::NotContext",
+    "D3d11Case::OutsideSlots",
+    "D3d11Case::TargetCount",
+    "DxgiCase::BadPointer",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11views.golden: none, both, keep.targets, two.views, cleared"]
+
+[[api]]
+module = "d3d11"
 name = "ID3D11DeviceContext2::OMSetBlendState"
 contract = "混ぜ方の状態 (NULL なら空)・混ぜる係数 (NULL なら全て 1)・標本の覆いが渡した値。"
 unsupported = [
@@ -3411,6 +3451,25 @@ unsupported = [
     "DxgiCase::NotObject",
 ]
 verified = ["d3d11use.golden: targets.none, targets.set, targets.clear, targets.mismatch"]
+
+[[api]]
+module = "d3d11"
+name = "ID3D11DeviceContext2::OMSetRenderTargetsAndUnorderedAccessViews"
+contract = "描く先・深さ・順番の無い見え方の口が渡した物。D3D11_KEEP_* の数なら、その側は前のまま。同じ画素を見る二つがあれば何も変えない。"
+unsupported = [
+    "D3d11Case::BadPointer",
+    "D3d11Case::NotContext",
+    "D3d11Case::NotView",
+    "D3d11Case::OutsideSlots",
+    "D3d11Case::ReadOnlyDepth",
+    "D3d11Case::SharedSlots",
+    "D3d11Case::TargetCount",
+    "D3d11Case::TargetTwice",
+    "DxgiCase::ChainBufferBound",
+    "DxgiCase::NotChain",
+    "DxgiCase::NotObject",
+]
+verified = ["d3d11views.golden: none, both, keep.targets, keep.views, only.views, start.inside, start.gap, zero.views, two.views, same.texture, twice, compute.then.output, resource.then.output, keep.all"]
 
 [[api]]
 module = "d3d11"

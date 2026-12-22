@@ -4527,6 +4527,11 @@ about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲ�
 golden = true
 
 [[guest]]
+name = "d3d11views"
+about = "Direct3D 11 の書く口、計算の段の順番の無い見え方と、描く先と並べる見え方のゲスト (`guest/d3d11views.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d11state"
 about = "Direct3D 11.1 の状態の物と、外殻・領域・形のシェーダの口を確かめるゲスト (`guest/d3d11state.c`、体験版 35b2 の Unity)。"
 golden = true

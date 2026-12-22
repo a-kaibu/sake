@@ -1595,6 +1595,8 @@ sake::guests d3d11swap::any_working_host_matches_windows
 sake::guests d3d11swap::the_default_host_matches_windows
 sake::guests d3d11use::any_working_host_matches_windows
 sake::guests d3d11use::the_default_host_matches_windows
+sake::guests d3d11views::any_working_host_matches_windows
+sake::guests d3d11views::the_default_host_matches_windows
 sake::guests d3d7atest::any_working_host_matches_windows
 sake::guests d3d7atest::the_default_host_matches_windows
 sake::guests d3d7blend::any_working_host_matches_windows
