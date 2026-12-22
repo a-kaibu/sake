@@ -361,9 +361,9 @@ process_globals = []
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-isa", "sake-jit", "sake-mac", "sake-meter", "sake-ssa", "sake-wasm"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-isa", "sake-jit", "sake-linux", "sake-mac", "sake-meter", "sake-ssa", "sake-wasm"]
 unsafe = true
-host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/common/mod.rs", "tests/mac.rs", "tests/node.rs"]
+host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/command/mod.rs", "tests/common/mod.rs", "tests/linux.rs", "tests/mac.rs", "tests/node.rs"]
 io_paths = ["crate::imports"]
 real_time = []
 thread_locals = ["src/engine.rs", "src/exports.rs"]

@@ -52,9 +52,6 @@ static ALLOCATOR: sake_prof::alloc::Counting = sake_prof::alloc::Counting;
 
 /// ゲストの終了以外で終わったときの終了コード。
 const NOT_EXITED: u8 = 125;
-
-/// Linux と Mac のコマンドの書いたファイルの内容の大きさの上限 (バイト)。
-const FILES_MAX: u64 = 1 << 30;
 /// 引数の誤り。
 const USAGE: u8 = 2;
 /// 再生が記録と違った。

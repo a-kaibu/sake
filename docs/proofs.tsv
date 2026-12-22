@@ -5,9 +5,16 @@ absent_device_names	16	9 バイトまでの全てのバイト列の名前
 account_name_room	1	入れ物の大きさの全ての 32 ビットの値
 acm_adpcm_blocks	1	二つの圧縮、二つのチャンネルの数、全ての 16 ビットのブロックの大きさ、全ての 0 でない周波数
 acm_adpcm_narrow	1	全ての 32 ビットの値と全てのバイト
-acm_handle_ordinals	1	任意の番号と任意の 32 ビットのハンドル。駆動部の番号と開いた駆動部のハンドルの両方の並び。表の引き方とゲストの読み書きを除く
+acm_adpcm_prompt	3	二つの圧縮、二つのチャンネルの数、全ての 0 でない周波数
+acm_details_sizes	1	値を持たない (二つの構造体の大きさは決まっている)
+acm_filled_over	1	二つの駆動部の書く欄の全ての値と有無
+acm_handle_ordinals	1	任意の番号と任意の 32 ビットのハンドルと、三つの種類の組。表の引き方とゲストの読み書きを除く
+acm_ima_pack	4	全ての頭と全ての標本
 acm_ima_steps	1	全ての頭と、差分を渡す全てのバイト
-acm_metric_answers	1	全ての問いと、65535 までの駆動部の数
+acm_law_shapes	1	全ての 0 でない周波数、全てのチャンネルとビット数、全ての種類の番号
+acm_metric_answers	1	全ての問いと四つの種類の相手と、65535 までの駆動部の数と任意の大きさ・能力・順位
+acm_ms_first_delta	4	全ての標本と、番号 1 (512 と -256) の他の係数の組。和の式は係数が 0 の組だけで確かめる (他の組と番号 1 は guest/acmmode.c の縦断試験)
+acm_ms_pack	1	16 以上の全ての歩幅と全ての標本。見込みが 0 になる係数の組で確かめる (他の組の見込みは guest/acmpack.c の縦断試験)
 acm_ms_steps	1	全ての頭と、差分を渡す全てのバイト。標本の値の式は係数が 0 の組だけで確かめる (他の組は guest/acmadpcm.c の縦断試験)
 acm_pcm_levels	1	全ての 8 ビットの標本と全ての 16 ビットの標本
 acm_pcm_pace	1	255 までの 0 でない周波数の全ての組と、大きい方の周波数より小さい全ての誤差からの一フレーム
@@ -15,8 +22,13 @@ acm_pcm_room	1	255 までの 0 でない周波数の全ての組、全てのチ�
 acm_pcm_shapes	1	全ての 16 ビットのチャンネルの数とビット数
 acm_pcm_sizes	1	31 までの 0 でない周波数の全ての組、全てのチャンネルとビット数、63 バイトまでの大きさ
 acm_prepared_buffers	1	全ての番地と大きさの組
-acm_stream_flags	1	全てのハンドルと旗
+acm_script_replay	4	二つまでの覚えた答えの数と全ての値、尽きた後の二つの頼み
+acm_script_words	13	11 バイトの全ての中身と、全ての位置と値
+acm_stream_flags	1	流れが開いているかと全ての旗
+acm_stream_listeners	1	全ての番地と値と旗
+acm_tag_queries	1	全ての旗
 acm_version_word	1	値を持たない (版の語は決まっている)
+acm_wish_fits	1	全ての欄の値と、決めた欄の全ての組
 add_and_sub_stay_in_width	1	全ての幅、全ての 32 ビットの値、全てのキャリー
 addition_flags_mean_what_the_comparisons_say	6	両方の幅、全ての 64 ビットの値の組、全ての条件
 additions_and_subtractions_are_exact	1	64 ビットの全ての値の組と全てのキャリー
@@ -73,14 +85,29 @@ condition_variable_init	4	kernelbase.c の InitializeConditionVariable・Initial
 conditional_compares_agree_with_the_model_of_arm	5	CCMN・CCMP の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 conditional_selects_agree_with_the_model_of_arm	5	CSEL・CSINC・CSINV・CSNEG の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 control_removal_rule	1	remove::quiet_removal: 二つの真偽と任意の拡張の様式
+control_sse_names	14	msvcrt の control.c の対応の表 (CBMC)。MXCSR の制御の欄と、その番号の全ての値
+control_x87_names	14	msvcrt の control.c の対応の表 (CBMC)。x87 の制御語の欄と、その番号の全ての値
 copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 copy_errors	1	写すときの全ての記憶域の失敗
 create_file_hint_flags	1	u32 の全ての旗
 create_file_refuses_marked_files	1	任意の 32 ビットの属性・開き方・旗と書くかどうか
 create_file_replaces_attributes	1	前にあったかと全ての開き方
 critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
+crt_cxx_destroys_thrown	5	msvcrt の cxx.c の destroy_thrown (CBMC)。任意の例外の記録と、片付ける関数の有無
+crt_cxx_selects_the_first_catch	5	msvcrt の __CxxFrameHandler の catch の選び方 (CBMC)。二つの try と二つずつの catch、二文字までの型の名前、任意の修飾と状態。catch の変数と本体の後は guest/cxx.c の実測
+crt_cxx_throw_raises	5	msvcrt の _CxxThrowException (CBMC)。任意の物の番地と型の情報の有無・修飾
+crt_cxx_unwinds_states	5	msvcrt の __CxxFrameHandler の巻き戻し (CBMC)。四つまでの状態の任意の後始末の表
+crt_dllonexit_appends	5	msvcrt の __dllonexit (CBMC)。三つまでの登録と、確保の成否
+crt_except_handler_scopes	5	msvcrt の _except_handler3 (CBMC)。四つまでの段の任意の入れ子・式の任意の答え・任意の例外の記録 (C++ の物を除く)
+crt_initenv_place	5	msvcrt の __p___initenv (CBMC)。任意の番地
+crt_isatty_reads_the_mark	5	msvcrt の _isatty (CBMC)。全ての番号と、その番号の任意の印
+crt_osfhandle_reads_the_handle	5	msvcrt の _get_osfhandle (CBMC)。全ての番号と、その番号の任意の印とハンドル
+crt_purecall_raises	5	msvcrt の _purecall (CBMC)。引数は無い
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
+crt_terminate_never_returns	5	msvcrt の terminate (CBMC)。引数は無い
+crt_type_info_frees_its_name	5	msvcrt の type_info のデストラクタ (CBMC)。任意の名前の番地
+crt_xcpt_filter_signals	11	msvcrt の _XcptFilter (CBMC)。全ての例外の番号と、合図ごとの既定・無視・関数
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
 d2d_arcs	1	弧の記述の 7 語の全ての値
 d2d_channel_is_clamped	1	全ての値
@@ -523,7 +550,14 @@ lstrcat_backward_writes	5	backward_write の任意の書き先の終わり、長
 lstrcpy_unit_ends	3	二つの文字種の全ての 2 バイトと、任意の 32 ビットの番地
 mapped_files_are_not_cut	1	任意の写像の大きさ (無しも) と 64 ビットのファイルの前後の大きさ
 mapped_writes_stay_inside_the_backing	1	任意の 64 ビットの実体の大きさと位置、8 バイトまでの任意の中身
+mci_capabilities	1	全ての 32 ビットの項目
 mci_error_codes_stay_in_the_table	1	mci_code: 全ての 32 ビットの番号。文の表とゲストへの書き込みを除く
+mci_failure_codes	1	全ての失敗
+mci_millis	1	8 ビットの一秒のバイト数と 16 ビットの位置。ミリ秒の単位
+mci_positions	1	全ての 32 ビットの値と一秒のバイト数、1・2・4 バイトのフレーム。フレームとバイトの単位
+mci_streams	1	2^28 より小さい全ての番号
+mci_units	1	全ての 32 ビットの番号と全ての単位
+mci_wave_position	1	22050 Hz・2 チャンネル・16 ビットの形式の、全ての位置と時刻
 menu_handles_never_repeat	1	minted: 全ての 32 ビットの控え。メニューの表への出し入れを除く
 menu_info_changes	1	change_of・marks_of: 全ての 32 ビットの欄・種類・状態
 menu_info_items	1	named・marked: 全ての種類・番号・印の組
@@ -937,6 +971,11 @@ waitable_expiry_on_the_grid	1	1 ミリ秒と 15.625 ミリ秒の間隔と 2^32 �
 waitable_signal_mode	1	全ての BOOL
 watch_kinds	1	通知のフィルタの任意の 32 ビットの組
 watch_requests	1	待っている要求の任意の 32 ビットの数と溜まった変化の有無
+wave_caps_sizes	1	全ての 32 ビットの大きさと番地、A 版と W 版
+wave_messages	1	番号と HWAVEOUT の全ての先と、全ての 32 ビットのメッセージ
+wave_routes	1	全ての 32 ビットの番号と全ての先
+wave_text_keeps	1	全ての文の長さと 32 ビットの大きさ
+wave_volume_words	1	全ての 32 ビットの語と 16 ビットの大きさ
 wide_append_layout	4	append_wide の 0..2 バイトの前の列と 0..2 単位の UTF-16。位置・LE の並び・終端。
 wide_moves_agree_with_the_model_of_arm	5	MOVK・MOVN・MOVZ の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 wide_products_agree_with_the_model_of_arm	5	X の MADD・MSUB の、全てのレジスタの値と全てのフラグ

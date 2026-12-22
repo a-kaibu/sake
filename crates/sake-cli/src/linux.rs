@@ -7,11 +7,9 @@ use std::process::ExitCode;
 
 use sake::host::Clock as _;
 use sake::run::Reference;
-use sake_files::Reading;
-use sake_files::store::InMemory;
 use sake_host_native::NativeHost;
 use sake_linux::abi::Abi;
-use sake_linux::disk::Disk;
+use sake_linux::disk::home;
 use sake_linux::elf::machine;
 use sake_linux::end::End;
 use sake_linux::machine::{Arm64, I386};
@@ -22,9 +20,6 @@ use sake_linux::stack::{Contents, Identity};
 mod input;
 
 use self::input::StandardInput;
-
-/// 根のディレクトリの権限。木はこの実行だけのもので、使う人が持つ。
-const ROOT_MODE: u16 = 0o755;
 
 /// コマンドの名前。
 pub(crate) const COMMAND: &str = "linux";
@@ -114,7 +109,7 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     if let Some(steps) = invocation.steps {
         options.step_limit = steps;
     }
-    let mut disk = match Disk::new(identity, ROOT_MODE, Reading::Relative, InMemory::new(crate::FILES_MAX), host.wall()) {
+    let mut disk = match home(identity, host.wall()) {
         Ok(disk) => disk,
         Err(failure) => {
             eprintln!("sake: ファイルの木を作れない: {failure:?}");
@@ -123,7 +118,7 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     };
     let mut input = StandardInput::new(io::stdin());
     finish(&match machine(&exe) {
-        Some(Abi::Arm64) => run(&mut host, &mut input, &mut disk, Arm64::default(), &exe, contents, options),
+        Some(Abi::Arm64) => run(&mut host, &mut input, &mut disk, Arm64::new(&mut Reference), &exe, contents, options),
         Some(Abi::I386) | None => run(&mut host, &mut input, &mut disk, I386::new(&mut Reference), &exe, contents, options),
     })
 }

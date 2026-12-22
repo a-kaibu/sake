@@ -18,7 +18,8 @@ mod macos {
     use sake_mac::end::{Case, End, Signal, Unsupported};
     use sake::run::WideExecutor;
     use sake_jit::WideJit;
-    use sake_mac::run::{self, Options, Outcome, Reference};
+    use sake::run::Reference;
+    use sake_mac::run::{self, Options, Outcome};
     use sake_process::abort::Abort;
     use sake_process::space::Space;
     use sake_mac::stack::{Contents, Stack, Taken, initial};

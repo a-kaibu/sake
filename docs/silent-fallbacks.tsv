@@ -111,4 +111,3 @@ crates/sake/src/win/user32/spi.rs	1
 crates/sake/src/win/user32/wintext.rs	2
 crates/sake/src/win/version/fileversion.rs	2
 crates/sake/src/win/winmm/device.rs	4
-crates/sake/src/win/winmm/errortext.rs	1

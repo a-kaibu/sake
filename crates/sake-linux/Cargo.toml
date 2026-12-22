@@ -25,6 +25,7 @@ sake-harness.workspace = true
 sake-host-fake.workspace = true
 sake-jit.workspace = true
 sake-runner.workspace = true
+sake-ssa.workspace = true
 sake-testkit.workspace = true
 sake-wasm.workspace = true
 sake-wasmi.workspace = true

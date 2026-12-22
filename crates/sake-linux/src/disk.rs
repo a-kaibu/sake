@@ -2,7 +2,7 @@
 
 use sake::host::{Stream, WallClock};
 use sake_cpu::alu::low32;
-use sake_files::store::Store;
+use sake_files::store::{InMemory, Store};
 use sake_files::{Access, Answer, Files, Reading, Rules, Start, Time};
 
 use crate::stack::Identity;
@@ -55,6 +55,24 @@ pub struct Disk<S> {
     pub(crate) started: Time,
 }
 
+/// メモリの中のファイルの内容の大きさの上限 (バイト)。
+const FILES_MAX: u64 = 1 << 30;
+
+/// 始めのディレクトリの権限。木はこの実行だけのもので、使う人が持つ。
+const HOME_MODE: u16 = 0o755;
+
+/// 時刻 `wall` に作った、`identity` の持つ空のディレクトリに居るプロセスのファイル。書いたファイルはメモリの中だけにある。
+///
+/// # 契約
+/// - 拒む: 標準の入出力を開けなければ、その理由
+/// - 後: 標準の入出力だけが開いている @test(sake-linux disk::tests::a_program_starts_in_an_empty_directory)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(Identity, WallClock) -> Result<Disk<InMemory>, sake_files::Failure>)]
+pub fn home(identity: Identity, wall: WallClock) -> Answer<Disk<InMemory>> {
+    Disk::new(identity, HOME_MODE, Reading::Relative, InMemory::new(FILES_MAX), wall)
+}
+
 impl<S: Store> Disk<S> {
     /// 時刻 `wall` に作った、`identity` の持つ、権限 `mode` の空の根のディレクトリに居て、標準の入出力だけが開いているプロセスのファイル。
     /// 読んだ時刻は `reading` の通りに残す。
@@ -96,6 +114,15 @@ impl<S: Store> Disk<S> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_starts_in_an_empty_directory() {
+        let disk = home(Identity { user: 7, group: 8, process: 2, parent: 1 }, WallClock::FIXED).unwrap();
+        let shown = disk.files.stat_current().unwrap();
+        // (tmpfs の空のディレクトリの大きさは 40 バイト: `.` と `..` で 20 ずつ)
+        assert_eq!((shown.mode, shown.links, shown.size, shown.owner), (0o755, 2, 40, sake_files::Identity { user: 7, group: 8 }));
+        assert_eq!(disk.files.open_between(0, i32::MAX), [0, 1, 2]);
+    }
 
     #[test]
     fn files_keep_the_time_of_the_last_tick() {

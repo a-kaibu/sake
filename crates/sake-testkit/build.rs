@@ -12,7 +12,7 @@ mod literal;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, LinuxCpu, StackMark};
+use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, Language, LinuxCpu, StackMark};
 
 /// ゲストの一覧の置き場 (guest/ からの名前)。
 const LIST: &str = "guests.toml";
@@ -22,6 +22,28 @@ const LIST: &str = "guests.toml";
 #[serde(deny_unknown_fields)]
 struct List {
     guest: Vec<Guest>,
+}
+
+/// 源の言語の欄。
+#[derive(Clone, Copy, Default, serde::Deserialize)]
+enum Source {
+    #[default]
+    #[serde(rename = "c")]
+    C,
+    #[serde(rename = "c++")]
+    Cxx,
+    #[serde(rename = "c++-asynchronous")]
+    CxxAsynchronous,
+}
+
+impl From<Source> for Language {
+    fn from(source: Source) -> Self {
+        match source {
+            Source::C => Self::C,
+            Source::Cxx => Self::Cxx,
+            Source::CxxAsynchronous => Self::CxxAsynchronous,
+        }
+    }
 }
 
 /// 一つのゲスト。欄の意味は guest/guests.toml の頭に書く。
@@ -40,6 +62,8 @@ struct Guest {
     file: Option<String>,
     #[serde(default = "safeseh_default")]
     safeseh: bool,
+    #[serde(default)]
+    language: Source,
     #[serde(default)]
     gui: bool,
     #[serde(default)]
@@ -226,7 +250,7 @@ fn build() -> Result<(), String> {
         libs.push(lib);
     }
     for name in GUEST_DLLS {
-        let obj = compile(&guest, &out, name)?;
+        let obj = compile(&guest, &out, name, Language::C)?;
         let dll = out.join(format!("{name}.dll"));
         let lib = out.join(format!("{name}.lib"));
         let mut extra = vec![DLL_BASE];
@@ -237,7 +261,7 @@ fn build() -> Result<(), String> {
     let list = read_list(&guest)?;
     sake_guestbuild::each(&list, |entry| {
         let name = entry.name.as_str();
-        let mut objects = vec![compile(&guest, &out, name)?];
+        let mut objects = vec![compile(&guest, &out, name, entry.language.into())?];
         objects.extend(sake_guestbuild::resources(&guest, &out, name)?);
         let exe = out.join(format!("{name}.exe"));
         let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
