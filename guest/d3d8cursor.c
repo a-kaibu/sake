@@ -22,6 +22,7 @@ typedef struct {
 IMPORT BOOL WINAPI GetCursorInfo(SEEN *seen);
 IMPORT BOOL WINAPI GetIconInfo(HCURSOR cursor, PARTS *parts);
 IMPORT HCURSOR WINAPI GetCursor(void);
+IMPORT HCURSOR WINAPI SetCursor(HCURSOR cursor);
 IMPORT HCURSOR WINAPI LoadCursorA(HINSTANCE instance, LPCSTR name);
 IMPORT void WINAPI Sleep(DWORD ms);
 IMPORT BOOL WINAPI ClientToScreen(HWND hwnd, POINT *point);
@@ -67,20 +68,31 @@ static void look(const char *name) {
     d3d_words(name, 0, got, 7);
 }
 
+/* 溜まったメッセージを処理せずに見る、今の印: NULL か、初めの矢印か、前に見た印と同じか。 */
+static void now(const char *name, DWORD answer) {
+    static HCURSOR before;
+    HCURSOR seen = GetCursor();
+    DWORD got[3];
+    got[0] = seen == NULL;
+    got[1] = seen == first;
+    got[2] = seen == before;
+    before = seen;
+    d3d_words(name, answer, got, 3);
+}
+
 /* 今の印の形: 起点と、マスクと色の絵の大きさと初めの行の語。 */
 static void shape(const char *name) {
     static DWORD bytes[64 * 64];
-    SEEN seen = {sizeof(SEEN), 0, NULL, {0, 0}};
+    HCURSOR seen = GetCursor();
     PARTS parts = {0, 0, 0, NULL, NULL};
     DWORD form[6] = {0, 0, 0, 0, 0, 0};
     DWORD got[3];
     LONG n;
-    GetCursorInfo(&seen);
-    if (seen.cursor == first || seen.cursor == NULL) {
+    if (seen == first || seen == NULL) {
         line("shape.none", 0);
         return;
     }
-    got[0] = (DWORD)GetIconInfo(seen.cursor, &parts);
+    got[0] = (DWORD)GetIconInfo(seen, &parts);
     got[1] = parts.x;
     got[2] = parts.y;
     d3d_words(name, (DWORD)parts.is_icon, got, 3);
@@ -125,9 +137,10 @@ static void properties(void) {
         void *made = image(sizes[i][0], sizes[i][1], 0xFF400000u);
         d3d_words("set", call3(DEVICE8_SET_CURSOR_PROPERTIES, 3 + i, 5, (DWORD)made), sizes[i], 2);
         look("set");
-        line("show", call1(DEVICE8_SHOW_CURSOR, 1));
-        look("shown");
+        now("show", call1(DEVICE8_SHOW_CURSOR, 1));
         shape("shape");
+        look("shown");
+        now("kept", 0);
         line("show.again", call1(DEVICE8_SHOW_CURSOR, 1));
         line("hide", call1(DEVICE8_SHOW_CURSOR, 0));
         look("hidden");
@@ -161,6 +174,34 @@ static void positions(void) {
     call3(DEVICE8_SET_CURSOR_POSITION, (DWORD)-7, (DWORD)-9, 0);
     look("moved.negative");
     line("setcursor", setcursors > 0);
+}
+
+/* 印を替えた後の答え: ソフトが SetCursor で替えた印、見せたまま据えた別の絵、放した後の絵。 */
+static void turns(void) {
+    void *a = image(32, 32, 0xFF400000u);
+    void *b = image(16, 16, 0xFF004000u);
+    now("turn.set", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)a));
+    now("turn.show", call1(DEVICE8_SHOW_CURSOR, 1));
+    now("turn.other", call3(DEVICE8_SET_CURSOR_PROPERTIES, 1, 2, (DWORD)b));
+    shape("turn.shape");
+    now("turn.show.other", call1(DEVICE8_SHOW_CURSOR, 1));
+    shape("turn.shape");
+    SetCursor(first);
+    now("arrow", 0);
+    now("arrow.show", call1(DEVICE8_SHOW_CURSOR, 1));
+    SetCursor(first);
+    now("arrow.hide", call1(DEVICE8_SHOW_CURSOR, 0));
+    now("arrow.hide.again", call1(DEVICE8_SHOW_CURSOR, 0));
+    now("null.show", call1(DEVICE8_SHOW_CURSOR, 1));
+    SetCursor(NULL);
+    now("null.hide", call1(DEVICE8_SHOW_CURSOR, 0));
+    SetCursor(first);
+    now("arrow.set", call3(DEVICE8_SET_CURSOR_PROPERTIES, 0, 0, (DWORD)a));
+    now("arrow.bad", call3(DEVICE8_SET_CURSOR_PROPERTIES, 40, 0, (DWORD)a));
+    now("two.show", call1(DEVICE8_SHOW_CURSOR, 2));
+    now("two.hide", call1(DEVICE8_SHOW_CURSOR, 0));
+    d3d_release("turn.release", a);
+    d3d_release("turn.release", b);
 }
 
 /* 裏の面を塗って出し、画面の写しの窓の中と外の画素を書く。 */
@@ -224,6 +265,7 @@ void entry(void) {
     words[7] = 1;
     line("device", SLOT(CALL6, d3d, D3D8_CREATE_DEVICE)(d3d, 0, 1, (DWORD)shown, 0x20, (DWORD)words, (DWORD)&dev));
     properties();
+    turns();
     positions();
     front();
     put("d3d8cursor: end\r\n");
