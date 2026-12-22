@@ -1,7 +1,7 @@
 # 数	値 (scripts/ci/trial_bench.py check --update が書く。仮想の時計で動かした sake prof summary)
 blocks.count	694
 calls.captured	0
-end	Unsupported(Api { api: "CreateWindowExA", case: User32(User32Case::ParentOrOwner「親・持ち主の指定」) })
+end	Unsupported(Api { api: "CreateWindowExA", case: User32(User32Case::OwnedNotHiddenOverlapped「隠れた重なるウィンドウでない、持ち主のあるウィンドウ」) })
 frame_gap.count	0
 frame_gap.max	0
 frame_gap.p50	0
