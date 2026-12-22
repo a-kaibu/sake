@@ -2669,19 +2669,19 @@ codepage = 1252
 
 [[guest]]
 name = "formmenu"
-about = "メニューの項目の全ての欄 (種類・状態・番号・サブメニュー) を InsertMenuItemA で足し、RemoveMenu・DestroyMenu で外して壊すゲスト (`guest/formmenu.c`、体験版 9ecf)。"
+about = "メニューの項目の全ての欄を InsertMenuItemA で足し、隠れた VCL のフォームのメニューの行を作り直し、フォームを動かして平らなスクロールバーを置くゲスト (`guest/formmenu.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
 
 [[guest]]
 name = "formbar"
-about = "隠れたフォームのメニューの行の項目を足し引きし、付けたままのメニューを壊して作り直すゲスト (`guest/formbar.c`、体験版 9ecf)。"
+about = "隠れたフォームのメニューの行の項目を足し引きし、付けたままのメニューを壊して作り直し、大きさを変えるゲスト (`guest/formbar.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
 
 [[guest]]
 name = "vclform"
-about = "WM_NCCREATE の中で SetMenu と GetSystemMenu を呼び、空のメニューを差し替える VCL のフォームのゲスト (`guest/vclform.c`、体験版 9ecf)。"
+about = "WM_NCCREATE の中で SetMenu と GetSystemMenu を呼び、空のメニューの差し替え・アイコン・移動・子を試す VCL のフォームのゲスト (`guest/vclform.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
 
@@ -3291,6 +3291,11 @@ golden = true
 [[guest]]
 name = "d3d8lock"
 about = "Direct3D 8 の Lock の旗と矩形・面の形式・書き換えた所だけの UpdateTexture・スワップチェーンを使うゲスト (`guest/d3d8lock.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8placed"
+about = "Direct3D 8 の変換済みの頂点の、座標を作る段の座標を読むゲスト (`guest/d3d8placed.c`)。"
 golden = true
 
 [[guest]]
@@ -4299,6 +4304,38 @@ codepage = 1252
 tests = "exports"
 
 [[guest]]
+name = "imewnd"
+about = "既定の IME のウィンドウ (WINNLSEnableIME・ImmGetDefaultIMEWnd・ImmSetOpenStatus・ImmSetConversionStatus)を確かめるゲスト (`guest/imewnd.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ctlinput"
+about = "起動のときの設定の窓のチェックボックスと押しボタンを SendInput のマウスとキーで動かすときの、活性化・メッセージの順・IsDialogMessageA の答えを確かめるゲスト (`guest/ctlinput.c`)。"
+golden = true
+
+[[guest]]
+name = "dlgspy"
+about = "IsDialogMessageA がコントロールへ問うメッセージと、フォーカスで既定に替わる押しボタンの様式と画素を、コントロールの手続きを差し替えて確かめるゲスト (`guest/dlgspy.c`)。"
+golden = true
+
+[[guest]]
+name = "shownormal"
+about = "作ったままの隠れた枠つきのウィンドウを SW_SHOWNORMAL で見せる縦断シナリオのゲスト (`guest/shownormal.c`、体験版 2037)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "filepseudo"
+about = "疑似ハンドルと NULL を渡した ReadFile・WriteFile・SetEndOfFile のゲスト (`guest/filepseudo.c`、体験版 2037)。"
+golden = true
+
+[[guest]]
+name = "msgwaitall"
+about = "全てを待つ MsgWaitForMultipleObjects のゲスト (`guest/msgwaitall.c`、体験版 2037 の音のスレッドの待ち): 対象と入力の揃う順、期限切れで残る自動のイベント、二つの対象、待つ種類 0x4BF を確かめる。"
+golden = true
+
+[[guest]]
 name = "exportsdi"
 about = "dinput.dll・dinput8.dll が export する名前を全て書くゲスト (`guest/exportsdi.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
 golden = true
@@ -4625,3 +4662,73 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "movequiet"
+about = "大きさを変えられる枠つきのウィンドウの MoveWindow (描き直しを求めない・追える大きさを超える・WM_SIZE の中で呼ぶ) のゲスト (`guest/movequiet.c`、体験版 113f)。"
+golden = true
+
+[[guest]]
+name = "reframeshown"
+about = "見えるウィンドウの枠を変える SetWindowPos の描き直しと重なりの先頭のゲスト (`guest/reframeshown.c`、体験版 113f)。"
+golden = true
+
+[[guest]]
+name = "enumdev"
+about = "画面の装置の列挙 (EnumDisplayDevicesA・W) のゲスト (`guest/enumdev.c`、体験版 113f)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "waitaddr"
+about = "番地の値を待つ関数 (WaitOnAddress・WakeByAddressSingle・WakeByAddressAll) の縦断シナリオのゲスト (`guest/waitaddr.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "d3d9pal"
+about = "Lock できる A8R8G8B8 の裏の面の装置・SetDialogBoxMode・三角形の扇とアルファの試験の DrawPrimitiveUP の Direct3D 9 のゲスト (`guest/d3d9pal.c`、体験版 2037)。読み返した面の全ての画素の要約を取るので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+codepage = 1252
+
+[[guest]]
+name = "ddenumex"
+about = "DirectDrawEnumerateExA の旗ごとの呼び戻しと、装置の GUID で作る DirectDraw 本体のゲスト (`guest/ddenumex.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "formshow"
+about = "メニューと子のある VCL のフォームを見せ、見えるフォームのメニューの行を替えるゲスト (`guest/formshow.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "formstay"
+about = "見える VCL のフォームのメニューの行と大きさを替え、点の下のウィンドウと描き直しの範囲を見るゲスト (`guest/formstay.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "formbare"
+about = "子の無い見えるフォームのメニューの行を替え、描き直しの待ちを GetUpdateRect で見るゲスト (`guest/formbare.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "flatform"
+about = "コモンコントロール版 5.82 の平らなスクロールバーと、手続きが WINDOWPOS の旗を足す SetWindowPos のゲスト (`guest/flatform.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fiber"
+about = "ファイバーの縦断シナリオのゲスト (`guest/fiber.c`): 変換・切り替え・ファイバーごとの FLS とスタック・浮動小数点の制御・スレッドの終わり。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "fiberproc"
+about = "ウィンドウの手続きの中でのファイバーの切り替えの縦断シナリオのゲスト (`guest/fiberproc.c`): 手続きの途中で別のファイバーへ移って同じウィンドウへ送り、入れ子の順と入れ子でない順で戻る。"
+golden = true

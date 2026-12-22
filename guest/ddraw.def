@@ -4,4 +4,5 @@ DirectDrawCreate@12
 DirectDrawCreateClipper@12
 DirectDrawCreateEx@16
 DirectDrawEnumerateA@8
+DirectDrawEnumerateExA@12
 GetSurfaceFromDC@12

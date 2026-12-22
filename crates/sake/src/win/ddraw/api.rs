@@ -35,7 +35,7 @@ pub static APIS: [Api; 5] = [
 const PRIMARY_ENGLISH: &[u8] = b"Primary Display Driver\0";
 const PRIMARY_JAPANESE: &[u8] = b"\x83\x76\x83\x89\x83\x43\x83\x7d\x83\x8a \x83\x66\x83\x42\x83\x58\x83\x76\x83\x8c\x83\x43 \x83\x68\x83\x89\x83\x43\x83\x6f\x81\x5b\0";
 /// 最初の表示の装置の名前。
-const PRIMARY_NAME: &[u8] = b"display\0";
+pub(super) const PRIMARY_NAME: &[u8] = b"display\0";
 
 /// コードページ `page` の Windows の、最初の表示の装置の説明 (終わりの 0 を含む)。
 ///
@@ -76,6 +76,8 @@ pub(super) const E_NOTIMPL: u32 = 0x8000_4001;
 pub(super) const E_OUTOFMEMORY: u32 = 0x8007_000e;
 pub(super) const E_INVALIDARG: u32 = 0x8007_0057;
 pub(super) const DDERR_INVALIDPARAMS: u32 = 0x8007_0057;
+/// 参照機に無い装置の GUID。
+pub(super) const DDERR_INVALIDDIRECTDRAWGUID: u32 = 0x8876_0231;
 pub(super) const DDERR_INVALIDRECT: u32 = 0x8876_0096;
 pub(super) const DDERR_SURFACEBUSY: u32 = 0x8876_01AE;
 pub(super) const DDERR_NOCOOPERATIVELEVELSET: u32 = 0x8876_00D4;

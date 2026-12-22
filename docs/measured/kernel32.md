@@ -300,6 +300,25 @@
 - 値そのものはヒープの見出しと区画の並びで決まり、実行のたびに変わる。大きさを決めたヒープ (初め 0x1000、最大 0x10000) の作ったばかりの
   答えは 0xF000。
 
+## ファイバー (guest/fiber.golden・guest/fiberproc.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- スレッド環境の 0x10 は、一度もファイバーにしていないスレッドで 0x1E00、ファイバーなら記録の番地、ConvertFiberToThread の後は 0。記録の先頭は引数 (GetFiberData)。
+- どの関数も成功なら最後のエラーを変えない。もうファイバーなら 1280、ファイバーでなければ 1281、FIBER_FLAG_FLOAT_SWITCH の他のフラグは 87。
+- ファイバーごとなのはレジスタ・スタックの範囲・例外の登録・FLS。最後のエラーと TLS はスレッドのもの。作っただけのファイバーは FLS の欄を持たず、FlsGetValue は 87。
+- 関数が受け取る引数は作ったときの値で、始める前に記録の先頭を書き換えても変わらない (GetFiberData は書き換えた値)。
+- x87 と SSE の制御の値は、フラグの付いたファイバーだけが離れるときに覚え、続けるときに戻す。フラグの無いファイバーは前のファイバーの値のまま続ける。フラグの付いた新しいファイバーは 0x027F と 0x1F80 で始まる。
+- スタックの大きさの決め方は CreateThread と同じ。CreateFiber の大きさは確定する分。
+- ファイバーの関数が戻るとスレッドは終了コード 0、今のファイバーを DeleteFiber で消すと 1 で終わる。
+- DeleteFiber は眠っているファイバーの FLS の後始末を、呼んだスレッドの上で呼ぶ。FlsFree は全てのスレッドとファイバーの値の後始末を、欄を作った順 (最初に FlsSetValue した順) に呼ぶ。
+- 途中まで動いたファイバーは別のスレッドで続けられ、FLS は付いて行き TLS は新しいスレッドのもの。
+- ファイバーでないスレッドの SwitchToFiber は、スレッド環境の 0x10 の値 + 0xB8 への書き込みのアクセス違反 (戻した後は 0xB8、初めからスレッドなら 0x1EB8)。
+- ウィンドウの手続きの途中で切り替えてよく、それぞれの SendMessageA は、先に始めた方が先に終わっても自分の手続きの答えを受け取る。
+
+## ファイルでない番号への ReadFile・WriteFile・SetEndOfFile (guest/filepseudo.golden、CI の Windows、2026-12-22、体験版 2037)
+
+- 疑似ハンドル (現在のプロセスの 0xFFFFFFFF・現在のスレッドの 0xFFFFFFFE) と NULL は、どれも FALSE で ERROR_INVALID_HANDLE。
+- ReadFile と WriteFile は、大きさが 0 でもバッファが NULL でも同じ答えで、数えた大きさへ 0 を書き、バッファには触れない。
+
 ## ファイルの時刻の比べ方・地方時の変換・ディスクの空き・属性 (guest/fileattr.golden、CI の Windows (windows-2025)、2026-12-21)
 
 - CompareFileTime は 64 ビットの符号なしで比べて -1・0・1。LocalFileTimeToFileTime は地方時にずれを足して TRUE (同じ入れ物でもよい)。
@@ -520,6 +539,15 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 ## 画面の言語 (guest/uilang.ja-golden、808 日本語版、2026-12-20)
 
 - GetUserDefaultUILanguage・GetSystemDefaultUILanguage・GetSystemDefaultLangID は三つとも 0x0411 を返し、最後のエラーを変えない。英語版の CI の値は guest/uilang.golden (CI の Windows で取る)。
+
+## 番地の値の待ち (guest/waitaddr.golden、CI の Windows (windows-2025)、2026-12-22)
+
+- WaitOnAddress・WakeByAddressSingle・WakeByAddressAll は kernelbase (api-ms-win-core-synch-l1-2-0) だけが書き出す。kernel32 からの GetProcAddress は NULL と 127。
+- 大きさは 1・2・4・8 だけで、他は番地に触れずに FALSE と 87。境界に合わない番地も待てる。値が違えば待たずに TRUE、時間切れは FALSE と 1460。TRUE は最後のエラーを変えない。
+- 起こされれば値が変わっていなくても TRUE。値が変わっただけでは起きない。起こす側は番地に触れず (NULL でもよい)、待つスレッドの無いときに起こした分は残らない。WakeByAddressSingle は先に待ったスレッドから起こす。
+- 起きるのは同じ番地を待つスレッドだけで、待つ大きさは関わらない (隣のバイトを待つスレッドは起きない)。
+- 8 バイトの値は LOCK CMPXCHG8B で読むので、書けない番地では書くアクセス違反 (4 バイトは読むだけのページで待てる)。
+- 読めない番地で抜けると、ntdll の待つスレッドの列に消えたスタックの記録が残り、同じ列 (番地 32 バイトごと) の後の呼び出しは終わらないことがある。sake は列に加える前に値を読むので残らない。
 
 ## 空の名前・根を消す・探す順 (guest/mmiowide.golden・mmioname.golden・bestfit.golden、CI の Windows、2026-12-22)
 

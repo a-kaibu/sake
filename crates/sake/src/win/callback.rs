@@ -96,6 +96,13 @@ pub enum Then {
     },
     /// EnumSurfaces・EnumAttachedSurfaces の続き (残りの面は、呼び返しの後に照らし直す)。
     DDrawEnumSurfaces(Box<crate::win::ddraw::search::Walk>),
+    /// DirectDrawEnumerateExA の最初の装置の続き ([`crate::win::ddraw::drivers`])。
+    DDrawAttached {
+        /// 呼び返しのアドレス。
+        target: u32,
+        /// 呼び返しに渡すデータ。
+        context: u32,
+    },
     /// IDirectDraw7::EnumDisplayModes の続き。
     DDrawEnumModes {
         /// 呼び返しのアドレス。
@@ -129,6 +136,8 @@ pub enum Then {
     ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
     /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。
     Mmio(Box<crate::win::winmm::mmio::run::Job>),
+    /// 平らなスクロールバーの手続きが WM_NCCALCSIZE を元の手続きへ渡した続き ([`crate::win::comctl32::flat::size_returned`])。
+    FlatSize(crate::win::comctl32::flat::Sizing),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。
@@ -206,6 +215,8 @@ pub struct FlsCleanup {
 pub enum FlsDone {
     /// 関数 (`FlsFree`) の結果としてこの値を返す。
     Return(u32),
+    /// 眠っているファイバー (記録の番地) を消す続き (`DeleteFiber`)。
+    Fiber(u32),
     /// スレッドかプロセスの終わりの続き。
     End(Ending),
 }
@@ -365,6 +376,7 @@ impl Windows {
             Reply::Raise(exception) => self.raise(env, thread, exception),
             Reply::Call(callback) => self.call_guest(env, thread, frame, callback),
             Reply::Seh(request) => self.seh(env, thread, frame, request),
+            Reply::Fiber(record) => self.switch_fiber(env, thread, frame, record),
         }
     }
 

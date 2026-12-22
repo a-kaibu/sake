@@ -11,6 +11,7 @@ mod ask;
 mod attach;
 mod between;
 mod create;
+pub(crate) mod drivers;
 mod formats;
 mod make;
 pub(crate) mod faces;
@@ -645,8 +646,9 @@ impl crate::win::ctx::DllState for Ddraw {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Ddraw`] の [`crate::win::api::Dll::tables`])。win/ddraw/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &api::APIS,
+    &drivers::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Ddraw {}

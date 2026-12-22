@@ -2,6 +2,7 @@
 
 use crate::alu::{self, Update};
 use crate::inst::{Alu, FlagOp, MulDiv, Op, Place, Trap, Unary};
+use crate::segment::SegmentLoad;
 use crate::state::{Flags, Reg, RegRef, Width};
 
 use super::{Bus, Ctx, Done, Exit, Store, address_of, offset_of, segment_base};
@@ -142,6 +143,20 @@ impl<B: Bus> Ctx<'_, B> {
                     Done::store(self.write(width, dst, found))
                 }
             }
+            Op::Cmpxchg8b { mem } => {
+                let addr = address_of(self.old, mem);
+                let found = u64::from_le_bytes(self.load_array::<8>(addr)?);
+                let pair = |high: Reg, low: Reg| u64::from(self.old.reg(high)) << 32 | u64::from(self.old.reg(low));
+                let equal = pair(Reg::Edx, Reg::Eax) == found;
+                let written = if equal { pair(Reg::Ecx, Reg::Ebx) } else { found };
+                if !equal {
+                    let [a, b, c, d, e, f, g, h] = found.to_le_bytes();
+                    self.next.set_reg(Reg::Eax, u32::from_le_bytes([a, b, c, d]));
+                    self.next.set_reg(Reg::Edx, u32::from_le_bytes([e, f, g, h]));
+                }
+                self.next.flags = self.old.flags.with(Flags::ZF, if equal { Flags::ZF } else { 0 });
+                Done::store(Some(Store::bytes(addr, &written.to_le_bytes())))
+            }
             Op::Setcc { cond, dst } => {
                 let value = u32::from(cond.holds(self.old.flags));
                 Done::store(self.write(Width::W8, dst, value))
@@ -271,6 +286,18 @@ impl<B: Bus> Ctx<'_, B> {
                 Done::NOTHING
             }
             Op::Rdtsc => return Err(Exit::TimeStamp),
+            Op::StoreSegment { width, dst, src } => {
+                let value = u32::from(self.old.selectors.get(src));
+                let width = match dst {
+                    Place::Reg(_) => width,
+                    Place::Mem(_) => Width::W16,
+                };
+                Done::store(self.write(width, dst, value))
+            }
+            Op::LoadSegment { dst, src } => {
+                let [low, high, ..] = self.read(Width::W16, src)?.to_le_bytes();
+                return Err(Exit::LoadSegment(SegmentLoad { dst, selector: u16::from_le_bytes([low, high]), next: self.next.eip }));
+            }
             Op::Trap(trap) => match trap {
                 Trap::DivideError(_) | Trap::InvalidOpcode | Trap::Privileged | Trap::TooLong | Trap::FloatError(_) | Trap::SimdError(_) | Trap::Protection => return Err(Exit::Trap(trap)),
                 Trap::Breakpoint | Trap::Overflow | Trap::Interrupt(_) | Trap::SingleStep => {

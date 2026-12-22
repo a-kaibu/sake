@@ -47,6 +47,8 @@ sake-wasm = { path = "crates/sake-wasm" }
 sake-wasmi = { path = "crates/sake-wasmi" }
 # 篩型の注釈 (cargo flux が検査する。通常のビルドでは何もしない属性)。revision を固定する。
 flux-rs = { git = "https://github.com/flux-rs/flux", rev = "d1df86961db05fbba7f7c57e2f55e4399adfbc56" }
+# OS の乱数 (sake-cli が、ゲストの getrandom の元にする)。
+getrandom = { version = "0.4", default-features = false }
 # 記録した実行ファイルの照合に使うハッシュ (純粋な Rust の実装だけ)。
 sha2 = { version = "0.10", default-features = false }
 md-5 = { version = "0.10", default-features = false }

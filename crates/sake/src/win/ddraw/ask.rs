@@ -1,6 +1,7 @@
 //! DirectDraw を作る関数と、DirectDraw・IDirect3D7・面・Direct3D の物の QueryInterface。
 
-use super::api::{DD_OK, E_INVALIDARG, device, read_in, surface, write_out};
+use super::api::{DD_OK, DDERR_INVALIDDIRECTDRAWGUID, E_INVALIDARG, device, read_in, surface, write_out};
+use super::drivers::is_display;
 use super::faces::{Direct3dVersion, DrawVersion, Maker, SurfaceVersion, TextureVersion};
 use super::refs::{d3d_face, draw_face, gamma_face, lend, new_object, surface_face, texture_face};
 use super::{Device, Kind};
@@ -22,8 +23,8 @@ const IID_IDIRECTDRAWCOLORCONTROL: [u8; 16] = guid(0x4B9F_0EE0, 0x0D7E, 0x11D0, 
 /// 新しい DirectDraw を作って、その番地を `out` へ書く。
 ///
 /// # 契約
-/// - 拒む: 既定以外の表示装置、集約、書けない出力先なら `End`。区画が尽きれば `Limit`
-/// - 後: `version` のインターフェイスを参照 1 で作り、その番地を書いて DD_OK @test(sake::guests ddfaces::the_default_host_matches_windows)
+/// - 拒む: DDCREATE_HARDWAREONLY・DDCREATE_EMULATIONONLY と読めない GUID、集約、書けない出力先なら `End`。区画が尽きれば `Limit`
+/// - 後: `version` のインターフェイスを参照 1 で作り、その番地を書いて DD_OK @test(sake::guests ddfaces::the_default_host_matches_windows)。参照機に無い装置の GUID なら番地に NULL を書いて DDERR_INVALIDDIRECTDRAWGUID @test(sake::guests ddenumex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 作った後で書けずに止まる
 /// - 順序: 作ってから番地を書く
@@ -31,11 +32,11 @@ const IID_IDIRECTDRAWCOLORCONTROL: [u8; 16] = guid(0x4B9F_0EE0, 0x0D7E, 0x11D0, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (u32, u32, u32), DrawVersion, Maker) -> Result<Reply, End>)]
 fn create(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (driver, out, outer): (u32, u32, u32), version: DrawVersion, maker: Maker) -> Result<Reply, End> {
-    if driver != 0 {
-        return Err(unsupported(api, DdrawCase::OtherDisplayDevice));
-    }
     if outer != 0 {
         return Err(unsupported(api, DdrawCase::Aggregation));
+    }
+    if !is_display(ctx, api, driver)? {
+        return refuse(ctx, api, out, DDERR_INVALIDDIRECTDRAWGUID);
     }
     let addr = new_object(ctx, version.interface(), Kind::Device(Box::new(Device::new(version, maker))))?;
     write_out(ctx, api, out, &addr.to_le_bytes())?;
@@ -52,7 +53,7 @@ fn create(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (driver, out, outer):
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn direct_draw_create_ex(ctx: &mut Ctx<'_, '_, Ddraw>, (driver, out, iid, outer): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "DirectDrawCreateEx";
-    if driver == 0 && outer == 0 && DrawVersion::of_iid(&read_iid(ctx, API, iid)?) != Some(DrawVersion::Seventh) {
+    if outer == 0 && is_display(ctx, API, driver)? && DrawVersion::of_iid(&read_iid(ctx, API, iid)?) != Some(DrawVersion::Seventh) {
         return Ok(Reply::Return(E_INVALIDARG));
     }
     create(ctx, API, (driver, out, outer), DrawVersion::Seventh, Maker::Ex)

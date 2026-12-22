@@ -302,7 +302,7 @@ where
     let (want, fault) = match reference.exit {
         Exit::Budget => (Code::Next, None),
         Exit::Fault(fault) => (Code::Fault, Some(fault)),
-        Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => panic!("{what}: 参照実行器の止まり方 {:?}", reference.exit),
+        Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => panic!("{what}: 参照実行器の止まり方 {:?}", reference.exit),
     };
     assert_eq!((called.code, called.steps, called.fault), (want.number(), reference.steps, fault), "{what}");
     assert_eq!((got, actual), (expected, memory), "{what}");
