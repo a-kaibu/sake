@@ -84,7 +84,7 @@ void entry(void) {
     ask("own.null_process", own, GetCurrentThreadId(), 0);
     ask("other", other_window, other_thread, 1);
     ask("gone", gone, 0, 1);
-    ask("bogus", (HWND)0x00123456u, 0, 1);
+    ask("bogus", (HWND)0x0012FFF0u, 0, 1);
     ask("null", NULL, 0, 1);
 
     SetEvent(done);

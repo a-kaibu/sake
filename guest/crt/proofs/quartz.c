@@ -169,7 +169,7 @@ void quartz_notify(void) {
     graph.face[FACE_SINK].graph = &graph;
     graph.renderers = renderers;
     graph.done = done;
-    graph.window = nondet_bool() ? (HWND)4 : NULL;
+    graph.window = nondet_bool() ? (HWND)0xFFF0u : NULL;
     last = code == EC_COMPLETE && done + 1 == renderers;
     hr = sink_notify(&graph.face[FACE_SINK], code, first, second);
     /* 測っていない知らせとフィルタの NULL は互換層が止めるので、ここへは来ない。 */

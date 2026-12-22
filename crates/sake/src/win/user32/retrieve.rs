@@ -18,6 +18,8 @@ use super::input::raw::Raw;
 use super::input::{Kind, Queued, point_lparam};
 use super::input::keys::{VK_LBUTTON, VK_MBUTTON, VK_RBUTTON};
 use super::seq::{self, Check, Done, Param, Send, Step};
+use super::changes::{QS_PAINT, covered};
+use super::queue::Last;
 use super::{Filter, Hwnd, Message, TickCount, WM_QUIT};
 use crate::end::{End, or_limit};
 use crate::guest::Va;
@@ -41,7 +43,7 @@ pub use super::hit::HTCLIENT;
 /// CS_DBLCLKS。
 const CS_DBLCLKS: u32 = 0x0008;
 /// 二度押しの時間 (GetDoubleClickTime の既定、ミリ秒)。
-const DOUBLE_CLICK_TIME: u32 = 500;
+pub(super) const DOUBLE_CLICK_TIME: u32 = 500;
 /// 二度押しの範囲の半分 (SM_CXDOUBLECLK・SM_CYDOUBLECLK の既定 4 の半分)。
 const DOUBLE_CLICK_HALF: i32 = 2;
 /// 一度の GetMessageA の中で、待ちが解けてから取り出し直す回数の上限 (古い知らせを一度捨てる分と、
@@ -169,19 +171,19 @@ pub(super) const fn clears_error(message: u32, removed: bool) -> bool {
 ///
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 渡し先がモーダルのダイアログならその輪へ渡す。ゲストならメッセージを書き、付け足しの値を覚え、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す ([`clears_error`] なら最後のエラーは 0)。取り除く取り出しは前の WM_INPUT の中身を忘れる。書けなければ access violation
+/// - 後: メッセージの時刻と位置と付け足しの値を覚え ([`Last`])、取り除く取り出しは前の WM_INPUT の中身を忘れる。渡し先がモーダルのダイアログならその輪へ渡す。ゲストならメッセージを書き、GetMessage は WM_QUIT でないか、PeekMessage は TRUE を返す ([`clears_error`] なら最後のエラーは 0)。書けなければ access violation @test(sake::guests charmsg::the_default_host_matches_windows) @test(sake::guests rawmsg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, message: Message, carried: Carried) -> Result<Reply, End> {
+    let queue = super::msg::queue(ctx.dll_mut(), thread)?;
+    queue.last = Last::taken(message.time, message.pt, carried.extra);
+    if retrieve.removes() {
+        queue.raw = carried.raw;
+    }
     let msg = match retrieve.out {
         Out::Guest(msg) => msg,
         Out::Dialog(hwnd) => return super::dialog::modal::deliver(ctx, thread, hwnd, message),
     };
-    let queue = super::msg::queue(ctx.dll_mut(), thread)?;
-    queue.extra = carried.extra;
-    if retrieve.removes() {
-        queue.raw = carried.raw;
-    }
     let eip = ctx.at().eip;
     let value = match retrieve.how {
         How::Get => u32::from(message.message != WM_QUIT),
@@ -223,8 +225,13 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         let now = ctx.now();
         super::msg::ensure_queue_in(ctx, thread)?;
         let queue = super::msg::queue(ctx.dll_mut(), thread)?;
-        queue.changes.checked(retrieve.how, fresh.filter, now);
-        if let Some(step) = queue.incoming.pop_front() {
+        queue.looked(fresh.filter.range, now);
+        if covered(fresh.filter.range) & QS_PAINT != 0 {
+            super::msgstate::painted_noticed(ctx.dll_mut(), thread);
+        }
+        let queue = super::msg::queue(ctx.dll_mut(), thread)?;
+        queue.read = super::hung::Read::at(now);
+        if let Some(step) = queue.next_incoming() {
             return seq::run(ctx, thread, vec![step], Done::Retrieve(fresh));
         }
         if let Some(message) = ctx.dll_mut().take_posted(thread, fresh.filter, fresh.removes(), now) {
@@ -261,8 +268,10 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         let deadline = ctx.dll().next_due(thread, fresh.filter).map_or(Deadline::Never, Deadline::At);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
             Ok(WaitStart::Blocked) => {
+                let queue = super::msg::queue(ctx.dll_mut(), thread)?;
+                queue.read.wait();
                 // 待つと、MsgWaitForMultipleObjects の残した列の合図は取られる (guest/msgwaitall.golden の stale.get)。
-                super::msg::queue(ctx.dll_mut(), thread)?.lit = false;
+                queue.lit = false;
                 return Ok(Reply::Block(Pending::Message { out: fresh.out, filter: fresh.filter }));
             }
             Ok(WaitStart::Done(_)) => {}
@@ -450,6 +459,17 @@ fn thread_window_below(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued
     ctx.dll().windows.iter().any(|(hwnd, window)| hwnd.0 != entry.message.hwnd && window.thread == thread && super::family::listed(window.family) && window.visible && window.window.contains(pt.x, pt.y))
 }
 
+/// 時刻 `first` の押しの後の、時刻 `second` の押しが、二度押しと数える時間のうちか (時刻は 32 ビットで回る)。
+///
+/// # 契約
+/// - 後: 間が [`DOUBLE_CLICK_TIME`] 以下なら真 @kani(user_double_click_time)
+///
+/// 篩型で絞らない: 時刻はどの値でも (回る引き算)
+#[flux_rs::spec(fn(u32, u32) -> bool)]
+pub(super) const fn within_double_click(first: u32, second: u32) -> bool {
+    second.wrapping_sub(first) <= DOUBLE_CLICK_TIME
+}
+
 /// 押したボタンが二度押しなら、二度押しのメッセージ。
 ///
 /// # 契約
@@ -461,7 +481,7 @@ fn double_click(ctx: &Ctx<'_, '_, User>, thread: ThreadId, entry: &Queued, hit: 
     let style = ctx.dll().local.classes.get(&window.atom).map_or(0, |class| class.style);
     let click = ctx.dll().queues.get(&thread)?.click?;
     let near = |a: i32, b: i32| a.saturating_sub(DOUBLE_CLICK_HALF) <= b && b < a.saturating_add(DOUBLE_CLICK_HALF);
-    let quick = entry.message.time.get().wrapping_sub(click.time.get()) <= DOUBLE_CLICK_TIME;
+    let quick = within_double_click(click.time.get(), entry.message.time.get());
     let same = click.button == pressed && click.hwnd.0 == entry.message.hwnd && near(click.pt.x, entry.message.pt.x) && near(click.pt.y, entry.message.pt.y);
     // システムの Button は二度押しを受けるクラス (guest/dlgspy.golden の check.double・ok.double)。
     let button = matches!(&window.role, super::Role::Control(control) if matches!(control.kind, super::control::Kind::PushButton { .. } | super::control::Kind::CheckBox { .. }));

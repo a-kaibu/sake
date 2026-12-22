@@ -7,34 +7,19 @@
 #[path = "common/behaviors.rs"]
 mod behaviors;
 #[cfg(test)]
+#[path = "common/listed.rs"]
+mod listed;
+#[cfg(test)]
+#[path = "common/regressions.rs"]
+mod regressions;
+#[cfg(test)]
 #[path = "common/scenario.rs"]
 mod scenario;
-#[cfg(test)]
-#[path = "common/fixtures.rs"]
-mod fixtures;
-#[cfg(test)]
-use self::fixtures::{matches_japanese_windows, restarting_matches_japanese_windows, with_machine_fonts};
 
-/// 一覧の `index` 番目のゲストを `behavior` のホストで、CI の Windows 実機と同じ実行ファイルの名前と機械のフォント
-/// (Windows 実機の C:\Windows\Fonts と同じファイル、[`sake_testkit::machine_fonts`]) で動かす。
 #[cfg(test)]
-fn matches_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<(), String> {
-    steps_matching_windows(index, behavior).map(|_steps| ())
-}
-
-/// [`matches_windows`] を確かめ、ゲストの命令の数を返す。
+use self::listed::{matches_japanese_windows, matches_windows, restarting_matches_japanese_windows, steps_matching_windows, with_machine_fonts};
 #[cfg(test)]
-fn steps_matching_windows(index: usize, behavior: sake_host_fake::Behavior) -> Result<u64, String> {
-    let guest = sake_testkit::GUESTS.get(index).ok_or("一覧に無いゲスト")?;
-    let golden = guest.golden.ok_or("golden が無い")?;
-    let name = sake::run::ExeName::new(guest.file).ok_or("実行ファイルの名前")?;
-    with_machine_fonts(|fonts| {
-        let program = sake::run::Program::exe(guest.exe).named(name).with_fonts(fonts);
-        // Windows 実機 (CI) と同じく、実行ファイルは記憶域の根 (sake の C:\) にある (guest/childproc.c は自分を子として起こす)。
-        let beside = [(guest.file, guest.exe)];
-        scenario::steps_matching_windows(program, golden, guest.stderr.unwrap_or_default(), guest.exit, behavior, &beside)
-    })
-}
+use self::regressions::REGRESSIONS;
 
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
 #[test]
@@ -43,6 +28,42 @@ fn every_japanese_golden_has_a_test() {
         let compared = format!("matches_japanese_windows(\"{name}\")");
         assert!(include_str!("guests.rs").contains(&compared), "{name} の ja-golden を比べる試験が無い");
     }
+}
+
+/// 日本語の文字の WM_CHAR と WM_SYSCHAR の読み方。
+#[test]
+fn accelansi_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("accelansi"), Ok(()));
+}
+
+/// 日本語の設定のアクセラレータのキーの合い方。
+#[test]
+fn accelkeys_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("accelkeys"), Ok(()));
+}
+
+/// 日本語の設定で作って写すアクセラレータの表。
+#[test]
+fn accelmake_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("accelmake"), Ok(()));
+}
+
+/// 日本語の設定で読む MENUITEMINFO の欄と名前。
+#[test]
+fn menuquery_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menuquery"), Ok(()));
+}
+
+/// 日本語の設定で 2 バイトの文字の途中までの入れ物へ読む名前。
+#[test]
+fn menusplit_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menusplit"), Ok(()));
+}
+
+/// 日本語の設定で付けて読む、A と W のメニューの項目の名前。
+#[test]
+fn menuwide_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menuwide"), Ok(()));
 }
 
 /// `guest/ddenuma.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
@@ -332,6 +353,12 @@ fn fontsubst_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontsubst"), Ok(()));
 }
 
+/// `guest/shelldlg.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn shelldlg_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("shelldlg"), Ok(()));
+}
+
 /// `guest/fontw.c` は日本語版 Windows 実機 (932) と同じ。
 #[test]
 fn fontw_matches_japanese_windows() {
@@ -378,6 +405,18 @@ fn charlower_matches_japanese_windows() {
 #[test]
 fn charprev_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("charprev"), Ok(()));
+}
+
+/// `guest/chartype.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn chartype_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("chartype"), Ok(()));
+}
+
+/// `guest/charpages.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn charpages_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("charpages"), Ok(()));
 }
 
 /// `guest/pathgrid.c` (shlwapi のパスの関数の A の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
@@ -577,44 +616,6 @@ fn outlinetm_matches_japanese_windows() {
 fn enumfonts_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("enumfonts"), Ok(()));
 }
-
-/// 振る舞いの性質試験がかつて落とした (縮めた) ホストの振る舞いと、そのときのゲスト (名前が `guest` で始まるゲスト)。
-#[cfg(test)]
-struct Regression {
-    guest: &'static str,
-    latency: u64,
-    timing: Timing,
-    cancel: CancelPolicy,
-    duplicate: bool,
-    step_cost: u64,
-    utc: u64,
-    bias: i32,
-}
-
-#[cfg(test)]
-use sake_host_fake::{CancelPolicy, Timing};
-
-/// かつて落ちた振る舞い (それぞれのゲストの試験の proptest-regressions から写した)。
-#[cfg(test)]
-const REGRESSIONS: [Regression; 17] = [
-    Regression { guest: "capture", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 980, utc: 119_014_471_550_000_000, bias: 555 },
-    Regression { guest: "devbitmap", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 481, utc: 137_631_895_040_000_000, bias: -750 },
-    Regression { guest: "devcaps", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 2, utc: 134_394_349_750_000_000, bias: -480 },
-    Regression { guest: "fontselect", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 2, utc: 133_520_187_700_000_000, bias: 150 },
-    Regression { guest: "insertmenu", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 3, utc: 132_117_315_690_000_000, bias: -390 },
-    Regression { guest: "menustate", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 150, utc: 120_549_140_500_000_000, bias: -465 },
-    Regression { guest: "monitors", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 210, utc: 129_095_282_420_000_000, bias: -615 },
-    Regression { guest: "namedmutex", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 3, utc: 120_765_553_050_000_000, bias: -825 },
-    Regression { guest: "oncedraw", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 646, utc: 137_480_397_180_000_000, bias: 60 },
-    Regression { guest: "onceinput", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 14, utc: 137_542_338_900_000_000, bias: 525 },
-    Regression { guest: "oncemisc", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 7, utc: 122_628_930_380_000_000, bias: 375 },
-    Regression { guest: "oncesetitem", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 1, utc: 122_560_904_840_000_000, bias: -810 },
-    Regression { guest: "sdlwindow", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 222, utc: 122_931_428_690_000_000, bias: 510 },
-    Regression { guest: "seh", latency: 28860, timing: Timing::Unannounced, cancel: CancelPolicy::Honor, duplicate: true, step_cost: 1997, utc: 119_027_870_630_000_000, bias: -165 },
-    Regression { guest: "showframed", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Ignore, duplicate: false, step_cost: 30, utc: 134_035_073_820_000_000, bias: 45 },
-    Regression { guest: "track", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 3, utc: 135_137_448_270_000_000, bias: 75 },
-    Regression { guest: "wintext", latency: 0, timing: Timing::Announced, cancel: CancelPolicy::Honor, duplicate: false, step_cost: 0, utc: 136_438_678_440_000_000, bias: -255 },
-];
 
 /// かつて落ちた振る舞いでも、そのゲストは Windows 実機と同じ。
 #[test]
