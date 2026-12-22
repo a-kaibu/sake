@@ -104,8 +104,10 @@ pub enum Then {
         target: u32,
         /// 呼び返しに渡すデータ。
         context: u32,
-        /// 次に呼ぶモードの番号。
+        /// 次に呼ぶ番号。
         next: usize,
+        /// 渡し方。
+        listing: crate::win::ddraw::query::Listing,
     },
     /// IDirect3DDevice7::EnumTextureFormats の続き。
     D3dEnumFormats {

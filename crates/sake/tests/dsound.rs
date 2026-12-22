@@ -9,13 +9,13 @@ mod dsound {
     use sake::end::End;
     use sake::host::Sound;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
+    use sake::run::Options;
     use sake_testkit::{DSOUND, DSOUND_EXIT, DSOUND_GOLDEN};
 
     #[test]
     fn the_dsound_scenario_matches_windows() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, DSOUND, Options::default());
+        let outcome = host.run(DSOUND, Options::default());
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         assert_eq!(outcome.end, End::Exited { code: DSOUND_EXIT, exception: None }, "{stdout}");
         assert_eq!(stdout, String::from_utf8_lossy(DSOUND_GOLDEN));

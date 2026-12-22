@@ -4,7 +4,8 @@ use std::fmt::Write as _;
 
 use sake::end::End;
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::{Arguments, Executor, Options, Program, Reference, run_program};
+use sake::run::{Arguments, Options, Program, Reference};
+use sake_runner::Runner;
 use sake_testkit::METRICS_LOADSTRING_OUTCOMES_CAPTURE;
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};
 use sake_wasmi::Wasmi;
@@ -28,9 +29,9 @@ fn observed(mode: usize, scope: &str) -> Result<(u32, String), &'static str> {
     Ok((exit.ok_or("missing observed exit")?, output))
 }
 
-fn matches<X: Executor>(executor: &mut X, program: Program<'_>, exit: u32, stdout: &str, scope: &str) -> sake::run::Outcome {
+fn matches<X: Runner>(executor: &mut X, program: Program<'_>, exit: u32, stdout: &str, scope: &str) -> sake::run::Outcome {
     let mut host = FakeHost::new(Behavior::default());
-    let outcome = run_program(&mut host, executor, program, Options::default());
+    let outcome = executor.run_on(&mut host, program, Options::default());
     assert_eq!(outcome.end, End::Exited { code: exit, exception: None }, "{scope}");
     assert_eq!(host.stdout(), stdout.as_bytes(), "{scope}");
     assert!(host.stderr().is_empty(), "{scope}");

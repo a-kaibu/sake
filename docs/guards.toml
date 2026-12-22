@@ -930,15 +930,21 @@ functions = [
 
 [[guard]]
 replaces = "menu-measured"
-keeps = "メニューの行は guest/menu.golden から build.rs が作った表だけで並べ、表に無い文字のある名前は測っていない幅で並べずに拒む。ウィンドウを忘れるときはメニューも壊す (guest/menu.golden の .destroy)"
+keeps = "メニューの行は guest/menu.golden (1252) と guest/menu.ja-golden・guest/menuchars.ja-golden (932) から build.rs が作った書体の表だけで並べ、書体は既定の ANSI コードページから MenuFont::of だけが選ぶ (幅の表は外から見えない)。名前の幅は続く文字の組の字詰めも含み、組を計った出力 (guest/menupairs.golden・menupairs.ja-golden・menukanji.txt) が無いか途中で終わっているか計れなかった項目があれば、表を作らない。表に無い文字のある名前は、測っていない幅で並べずに拒む。ウィンドウを忘れるときはメニューも壊す (guest/menu.golden の .destroy)"
 tests = [
-    "sake win::user32::menu::tests::a_name_with_an_unmeasured_char_is_refused",
+    "sake win::user32::menu::font::tests::a_name_with_an_unmeasured_char_is_refused",
+    "sake win::user32::menu::font::tests::a_mark_does_not_separate_a_pair",
+    "sake::tables tables::the_menu_table_refuses_missing_or_conflicting_widths",
+    "sake::guests menu_matches_japanese_windows",
+    "sake::guests menuchars_matches_japanese_windows",
+    "sake::guests menupairs_matches_japanese_windows",
+    "sake::guests menupairs::the_default_host_matches_windows",
     "sake::guests menu::any_working_host_matches_windows",
     "sake::guests menu::the_default_host_matches_windows",
     "sake::translated_api translated_api::the_menu_scenario_translated_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/menu/mod.rs text_width",
+    "crates/sake/src/win/user32/menu/font.rs MenuFont::text_width",
     "crates/sake/src/win/user32/mod.rs User::forget",
 ]
 
