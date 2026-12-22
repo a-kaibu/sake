@@ -77,7 +77,7 @@ const DEPTH: &str = "fetch-depth: ${{ github.event_name == 'pull_request' && 2 |
 const KEPT: [&str; 7] = ["lint", "clippy", "test", "windows", "sake-windows", "wasm", "arm64"];
 /// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
 const RARE: [&str; 2] = [
-    "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|trial-stages\\.tsv|kikizake\\.rev)$|docs/trial-scenes/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
+    "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|trial-stages\\.tsv|kikizake\\.rev)$|docs/trial-(?:bench|input|scenes)/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
     "        \"bench\": matches(change, r\"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
 ];
 /// 途中結果を残す段は main の run だけ (PR が残すと、他の PR から見えないものが置き場を埋める)。
@@ -169,7 +169,7 @@ const NIGHTLY_LINES: [(&str, &str); 8] = [
     ("        run: python3 -B scripts/ci/kani.py map target/maps/proofs.json.gz\n", "証明の表を作らない"),
     (AFTER_MAPS, "変異試験を表と全件の検査より先に出す (枠を塞ぎ、表が待つ)"),
     ("      fail-fast: false\n      max-parallel: 8\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "変異試験の全ての shard を同時に出す (20 個の枠を塞ぎ、PR の検査が待つ)"),
-    ("    needs: [checks, map, maps, plan, mutants_diff, records, sail]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
+    ("    needs: [checks, map, maps, plan, mutants_diff, records, sail, ship]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
 ];
 /// PR の起点は、試す合流のコミットの main の側の親。
 const MERGED_ONTO: &str = "    pull_request) base=\"$(git rev-parse --verify \"HEAD^2^{commit}\" > /dev/null && git rev-parse \"HEAD^1\")\" ;;\n";

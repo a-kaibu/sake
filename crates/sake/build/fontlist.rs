@@ -95,10 +95,15 @@ fn head(text: &str) -> Result<(u32, [String; 3], &str), String> {
     Ok((kind, [face, full, style], rest))
 }
 
-/// 行の終わりの欄 (LOGFONTA の 7 語、TEXTMETRICA の 14 語、TrueType なら ntm の 4 語と、`sig` なら FONTSIGNATURE の 6 語)。
+/// 行の終わりの欄 (LOGFONTA の 7 語、TEXTMETRICA の文字集合の語の前の 13 語、TrueType なら ntm の 4 語と、`sig` なら FONTSIGNATURE の 6 語)。
 fn tail(text: &str, kind: u32, rest: &str, sig: bool) -> Result<(Vec<u32>, Vec<u32>, Option<Vec<u32>>), String> {
     let (font, rest) = field(rest, "lf", 7)?;
-    let (metric, rest) = field(rest, "tm", 14)?;
+    let (mut metric, rest) = field(rest, "tm", 14)?;
+    // TEXTMETRICA の最後の語 (文字集合のバイト) は LOGFONTA の文字集合と同じなので、表には書かない (fontlist.rs の charset_word)。
+    let charset = metric.pop();
+    if charset != font.get(5).map(|word| word >> 24) {
+        return Err(format!("TEXTMETRICA と LOGFONTA の文字集合が違う: {text}"));
+    }
     let truetype = if kind & TRUETYPE != 0 {
         let (mut words, mut rest) = field(rest, "ntm", 4)?;
         if sig {
@@ -266,9 +271,9 @@ pub fn generate(output: &[u8], acp_page: u32, suffix: &str) -> Result<String, St
     let mut out = format!("/// 測った列挙の書体 (同じ行は一度だけ)。\npub(crate) static FONT_ROWS{suffix}: [Listed; {}] = [\n", unique.len());
     for row in &unique {
         let [face, full, style, script] = &row.strings;
-        let truetype = row.truetype.as_ref().map_or_else(|| "None".to_owned(), |words| format!("Some([{}])", list(words)));
+        let truetype = row.truetype.as_ref().map_or_else(|| "None".to_owned(), |words| format!("Some(&[{}])", list(words)));
         out.push_str(&format!(
-            "    Listed {{ kind: {:#x}, face: {}, full: {}, style: {}, script: {}, font: [{}], metric: [{}], truetype: {truetype} }},\n",
+            "    Listed {{ kind: {:#x}, face: {}, full: {}, style: {}, script: {}, font: &[{}], metric: &[{}], truetype: {truetype} }},\n",
             row.kind,
             bytes_literal(face),
             bytes_literal(full),
@@ -332,9 +337,9 @@ pub fn generate_families(output: &[u8]) -> Result<String, String> {
     let mut out = format!("/// 測った家族の列挙の書体 (同じ行は一度だけ)。\npub(crate) static FAMILY_ROWS_932: [Family; {}] = [\n", unique.len());
     for row in &unique {
         let [face, full, style] = &row.strings;
-        let truetype = row.truetype.as_ref().map_or_else(|| "None".to_owned(), |words| format!("Some([{}])", list(words)));
+        let truetype = row.truetype.as_ref().map_or_else(|| "None".to_owned(), |words| format!("Some(&[{}])", list(words)));
         out.push_str(&format!(
-            "    Family {{ kind: {:#x}, face: {}, full: {}, style: {}, font: [{}], metric: [{}], truetype: {truetype} }},\n",
+            "    Family {{ kind: {:#x}, face: {}, full: {}, style: {}, font: &[{}], metric: &[{}], truetype: {truetype} }},\n",
             row.kind,
             bytes_literal(face),
             bytes_literal(full),

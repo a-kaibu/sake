@@ -40,6 +40,7 @@ pub mod geom;
 mod division;
 mod exports;
 mod fault;
+mod flat;
 pub(in crate::win) mod float;
 mod gates;
 pub mod drawing;
@@ -97,6 +98,7 @@ mod userland;
 pub mod windowscodecs;
 pub mod winmm;
 pub(crate) mod win16;
+mod win64;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -313,6 +315,8 @@ pub struct Windows {
     crt: crt::Crt,
     /// 16 ビットのプログラムの状態。
     win16: win16::Win16,
+    /// x64 のプログラムの状態。
+    win64: win64::Win64,
     /// 複数のプロセス: 最初のプロセス、休んでいるプロセスの状態、回収した子の終了コード ([`procs`])。
     procs: procs::Procs,
 }
@@ -418,7 +422,7 @@ impl Windows {
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack(), options.code_page, libraries, Rights::default()),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack().ok_or(End::Limit(kome::Resource::BackingBytes))?, options.code_page, libraries, Rights::default()),
             user32: user32::User::new(options.screen),
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
@@ -464,6 +468,7 @@ impl Windows {
             comctl32: comctl32::Comctl32::default(),
             crt: crt::Crt,
             win16: win16::Win16::default(),
+            win64: win64::Win64::default(),
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
