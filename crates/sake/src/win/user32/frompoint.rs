@@ -4,7 +4,12 @@
 //! - 点の下の、見えて使えるウィンドウを前から、子を親より先に探す。隠れた子と使えない子は飛ばす。
 //! - 見つけたウィンドウが呼んだスレッドのものなら、画面の点を lParam にした WM_NCHITTEST を送る。答えが HTTRANSPARENT なら次の
 //!   ウィンドウへ移り、他の答え (HTNOWHERE・HTERROR も) ならそのウィンドウを返す。別のスレッドのウィンドウには何も送らずに返す。
+//! - 題名の欄の内側 (左右から 8、上から 8 より内) では手続きに尋ねずにそのウィンドウ。上の縁の残りは、アイコンとボタンと題名の
+//!   並びで変わる ([`asks`]、guest/formmove.golden。題名の欄がある大きさを変えられないウィンドウ)。
 //! - 画面の外の点は NULL、画面の上でウィンドウの無い点はデスクトップ。最後のエラーは変えない。
+
+#[cfg(kani)]
+mod proofs;
 
 use crate::end::End;
 use crate::win::Reply;
@@ -15,7 +20,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::hit::Hit;
 use crate::win::user32::input::point_lparam;
 use crate::win::user32::retrieve::WM_NCHITTEST;
-use crate::win::user32::{Hwnd, Point, User, desktop, family};
+use crate::win::user32::{Hwnd, Point, User, Window, desktop, family, frame};
 
 /// 点のウィンドウの関数。
 pub static APIS: [Api; 1] = [
@@ -27,6 +32,106 @@ const API: &str = "WindowFromPoint";
 
 /// WS_DISABLED。
 const WS_DISABLED: u32 = 0x0800_0000;
+
+/// 測った枠 (96 dpi、大きさを変えられない題名の欄のあるウィンドウ) の、左右と下の縁の幅。
+const EDGE: i32 = 8;
+/// 測った枠の、上の縁と題名の欄の高さ。
+const CAPTION: i32 = 31;
+/// HTCAPTION・HTBORDER。
+const HTCAPTION: u32 = 2;
+const HTBORDER: u32 = 18;
+
+/// 測った枠の様式か: 題名の欄があり、大きさを変える枠の無い、ポップアップでも子でもないウィンドウ。
+///
+/// # 契約
+/// - 後: 上の様式なら真 @kani(user_from_point_frame)
+///
+/// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> bool)]
+const fn measured_frame(style: u32) -> bool {
+    frame::captioned(style) && style & (frame::WS_THICKFRAME | frame::WS_POPUP | family::WS_CHILD) == 0
+}
+
+/// 幅が `width` の測った枠のウィンドウの左上から (`x`, `y`) の点で、WindowFromPoint が手続きに尋ねるか。
+///
+/// # 契約
+/// - 拒む: 上の縁の、一番上の行と題名の欄の内側の間 (アイコンとボタンと題名の並びで変わる) なら `None`
+/// - 後: 題名の欄の内側では偽、一番上の行と題名の欄より下では真 @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_from_point_frame)
+///
+/// 篩型で絞らない: 点と幅はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(i32, i32, i32) -> Option<bool>)]
+const fn asks(width: i32, x: i32, y: i32) -> Option<bool> {
+    if y == 0 || y >= CAPTION {
+        return Some(true);
+    }
+    if y >= EDGE && x >= EDGE && x < width.saturating_sub(EDGE) {
+        return Some(false);
+    }
+    None
+}
+
+/// 大きさが `size` の測った枠のウィンドウの左上から (`x`, `y`) の、クライアントの外の点の WM_NCHITTEST の既定の答え。
+///
+/// # 契約
+/// - 拒む: 一番上の行と、題名の欄より下の外側から 2 画素の他は `None` (縁の内側の答えは一様でない)
+/// - 後: 一番上の行は HTCAPTION、題名の欄より下の外側から 2 画素は HTBORDER @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_from_point_frame)
+///
+/// 篩型で絞らない: 点と大きさはどの値でも (比べるだけ)
+#[flux_rs::spec(fn((i32, i32), i32, i32) -> Option<u32>)]
+const fn frame_hit(size: (i32, i32), x: i32, y: i32) -> Option<u32> {
+    if y == 0 {
+        return Some(HTCAPTION);
+    }
+    let outer = x < 2 || x >= size.0.saturating_sub(2) || y >= size.1.saturating_sub(2);
+    if y >= CAPTION && outer { Some(HTBORDER) } else { None }
+}
+
+/// ウィンドウの左上から見た点と、ウィンドウの大きさ。
+///
+/// # 契約
+/// - 後: 左上からの x・y と、幅・高さ (回る) @test(sake::guests formmove::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 点はどの値でも (引くだけ)
+#[flux_rs::spec(fn(&Window, Point) -> ((i32, i32), i32, i32))]
+const fn inside(window: &Window, pt: Point) -> ((i32, i32), i32, i32) {
+    let rect = window.window;
+    ((rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)), pt.x.wrapping_sub(rect.left), pt.y.wrapping_sub(rect.top))
+}
+
+/// 枠 (クライアントの外) の点 `pt` の WM_NCHITTEST の既定の答え。
+///
+/// # 契約
+/// - 拒む: [`measured_frame`] でないかメニューの行のあるウィンドウ、[`frame_hit`] の拒む点なら `None`
+/// - 後: [`frame_hit`] @test(sake::guests formmove::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 点はどの値でも (引くだけ)
+#[flux_rs::spec(fn(&Window, Point) -> Option<u32>)]
+pub(super) const fn default_hit(window: &Window, pt: Point) -> Option<u32> {
+    if window.menu.is_some() || !measured_frame(window.style) {
+        return None;
+    }
+    let (size, x, y) = inside(window, pt);
+    frame_hit(size, x, y)
+}
+
+/// 点 `pt` の下のウィンドウ `window` の手続きに WM_NCHITTEST を尋ねるか。
+///
+/// # 契約
+/// - 拒む: クライアントの外で、[`measured_frame`] でないかメニューの行のあるウィンドウ、[`asks`] の拒む点なら `None`
+/// - 後: クライアントなら真、枠なら [`asks`] @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests frompt::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 点はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&Window, Point) -> Option<bool>)]
+fn window_asks(window: &Window, pt: Point) -> Option<bool> {
+    if window.client.contains(pt.x, pt.y) {
+        return Some(true);
+    }
+    if window.menu.is_some() || !measured_frame(window.style) {
+        return None;
+    }
+    let ((width, _), x, y) = inside(window, pt);
+    asks(width, x, y)
+}
 
 /// 点 `pt` を含む `hwnd` とその子孫の、見えて使えるものを、当たりを確かめる順に `found` へ足す。
 ///
@@ -54,8 +159,8 @@ fn gather(user: &User, hwnd: Hwnd, pt: Point, found: &mut Vec<Hwnd>) -> Result<(
 /// 点 `pt` を、`passed` (透かしたウィンドウ) の後から確かめる。
 ///
 /// # 契約
-/// - 拒む: [`gather`] の拒むもの。透かしたのが子か、手続きの中で壊されていれば (Windows で測っていない) `End`
-/// - 後: 画面の外の点は NULL (guest/rawinput.golden の from.outside)。次のウィンドウが呼んだスレッドのものなら WM_NCHITTEST を送る答え、別のスレッドのものならそのハンドル、無ければデスクトップ @test(sake::guests frompt::the_default_host_matches_windows)
+/// - 拒む: [`gather`] と [`window_asks`] の拒むもの。透かしたのが子か、手続きの中で壊されていれば (Windows で測っていない) `End`
+/// - 後: 画面の外の点は NULL (guest/rawinput.golden の from.outside)。次のウィンドウが呼んだスレッドのものなら [`window_asks`] に従い WM_NCHITTEST を送る答えかそのハンドル、別のスレッドのものならそのハンドル、無ければデスクトップ @test(sake::guests frompt::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&Ctx<User>, Point, Option<Hwnd>) -> Result<Reply, End>)]
 fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply, End> {
@@ -76,6 +181,9 @@ fn ask(ctx: &Ctx<'_, '_, User>, pt: Point, passed: Option<Hwnd>) -> Result<Reply
     let Some(hwnd) = rest.next() else { return Ok(Reply::Return(desktop::DESKTOP)) };
     let Some(window) = user.window(hwnd.0) else { return Ok(Reply::Return(desktop::DESKTOP)) };
     if window.thread != ctx.thread() {
+        return Ok(Reply::Return(hwnd.0));
+    }
+    if !window_asks(window, pt).ok_or(unsupported(API, User32Case::NcHitTestOnFrame))? {
         return Ok(Reply::Return(hwnd.0));
     }
     let args = [hwnd.0, WM_NCHITTEST, 0, point_lparam(pt)].map(Arg::Value).to_vec();
@@ -106,7 +214,7 @@ fn window_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<
 ///
 /// 篩型で絞らない: 答えはどの値でも (分けるだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd, Point, u32) -> Result<Reply, End>)]
-pub(super) fn returned(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, pt: Point, result: u32) -> Result<Reply, End> {
+pub(super) fn answered(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, pt: Point, result: u32) -> Result<Reply, End> {
     match Hit::of(result) {
         Hit::Transparent => ask(ctx, pt, Some(hwnd)),
         Hit::Client | Hit::Outside(_) => Ok(Reply::Return(hwnd.0)),

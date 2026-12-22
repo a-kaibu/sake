@@ -1,5 +1,6 @@
 /*
- * d3d8.dll と d3dx9_35.dll を名前で読み込んだ直後の最後のエラーと、一緒に読み込まれる DLL (体験版 35b2 の読み込みの規則に足す二つ)。
+ * 後から足した七つの DLL (d3d8・d3dx9_35・d3dx9_43・ksproxy.ax・ksuser・msdmo・olepro32) を名前で読み込んだ直後の最後のエラーと、
+ * 一緒に読み込まれる DLL (体験版 35b2 の読み込みの規則に足すもの)。
  *
  * 読み込みごとに自分をもう一つ起こす。
  * - pairs: 子は一つめ ('@' なら無し) を読み込み、最後のエラーを 1234 にして二つめを LoadLibraryA で読み込み、終了コードを、その後の
@@ -33,20 +34,22 @@ IMPORT BOOL WINAPI GetExitCodeProcess(HANDLE process, DWORD *code);
 #define MISSING 0x20000000u
 #define COUNT_OF(list) (sizeof(list) / sizeof(list)[0])
 
-/* 初めの二つが測る DLL、後は guest/loadpairs.c の一覧。 */
+/* 初めの七つが測る DLL、後は guest/loadpairs.c の一覧。 */
 static const char *const NAMES[] = {
-    "d3d8.dll", "d3dx9_35.dll",
+    "d3d8.dll", "d3dx9_35.dll", "d3dx9_43.dll", "ksproxy.ax", "ksuser.dll", "msdmo.dll", "olepro32.dll",
     "advapi32.dll", "avrt.dll", "combase.dll", "comctl32.dll", "d3d11.dll", "d3d9.dll", "ddraw.dll", "dinput.dll", "dinput8.dll", "dsound.dll",
     "dxgi.dll", "gdi32.dll", "gdiplus.dll", "hid.dll", "imm32.dll", "kernel.appcore.dll", "kernel32.dll", "mpr.dll", "msacm32.dll", "msvfw32.dll",
     "ole32.dll", "oleaut32.dll", "psapi.dll", "quartz.dll", "shcore.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "usp10.dll", "uxtheme.dll",
     "version.dll", "winhttp.dll", "winmm.dll", "ws2_32.dll", "wtsapi32.dll",
 };
-#define MEASURED 2u
+#define MEASURED 7u
 
 static const char *const BESIDE[] = {
-    "advapi32.dll", "combase.dll", "crypt32.dll", "d3d8.dll", "d3d8thk.dll", "d3d9.dll", "d3dx9_35.dll", "dwmapi.dll", "dxcore.dll", "dxgi.dll",
-    "gdi32.dll", "gdi32full.dll", "imm32.dll", "kernel.appcore.dll", "msvcp_win.dll", "msvcrt.dll", "psapi.dll", "rpcrt4.dll", "sechost.dll",
-    "ucrtbase.dll", "user32.dll", "version.dll", "win32u.dll",
+    "advapi32.dll", "bcrypt.dll", "bcryptprimitives.dll", "cfgmgr32.dll", "combase.dll", "crypt32.dll", "d3d8.dll", "d3d8thk.dll",
+    "d3dx9_35.dll", "d3dx9_43.dll", "devobj.dll", "dwmapi.dll", "dxcore.dll", "gdi32.dll", "gdi32full.dll", "imm32.dll",
+    "kernel.appcore.dll", "ksproxy.ax", "ksuser.dll", "msdmo.dll", "msvcp_win.dll", "msvcrt.dll", "ole32.dll", "oleaut32.dll",
+    "olepro32.dll", "psapi.dll", "rpcrt4.dll", "sechost.dll", "setupapi.dll", "shcore.dll", "shlwapi.dll", "ucrtbase.dll",
+    "user32.dll", "win32u.dll", "wintrust.dll",
 };
 
 static void pair(char first, char second) {

@@ -33,6 +33,7 @@ pub(crate) use self::pixel::draw_bitmap;
 pub(crate) use self::rect::{fill_rect, frame_rect, invert_rect};
 pub(super) use self::shape::*;
 
+use crate::win::gdi32::colorref::ColorRef;
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
@@ -43,7 +44,6 @@ use super::arc;
 use super::regions::{COMPLEXREGION, Mode, NULLREGION, SIMPLEREGION, combine_scanline, complexity};
 use super::surface::{Area, Band, Depth, Layout, Quad, Region, Rgb, SRCCOPY, from_raw, rop3, to_raw, uses_pattern, uses_source};
 use super::wide;
-use super::Attributes;
 use super::{Bitmap, Brush, DcState, Dib, Format, Hgdi, Surface, device};
 use crate::end::End;
 use crate::guest::host_len;
@@ -98,6 +98,21 @@ pub(super) struct Target {
     pub dc: DcState,
     pub pixels: Pixels,
     pub clip: Region,
+}
+
+impl Target {
+    /// COLORREF の、この描く先での色。
+    ///
+    /// # 契約
+    /// - 拒む: [`ColorRef::color`] の拒む COLORREF なら `End`
+    /// - 後: DC の選ぶパレットと画素の色表で求めた色 @test(sake::guests palrgb::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, &str, ColorRef) -> Result<Rgb, End>)]
+    pub(super) fn color(&self, api: &'static str, color: ColorRef) -> Result<Rgb, End> {
+        color.color(self.dc.palette == Gdi::default_palette(), self.pixels.palette()).map_err(|case| unsupported(api, case))
+    }
 }
 
 /// DC と、その DC が描く画素。
@@ -288,12 +303,14 @@ impl Pattern {
 /// - 拒む: 色表が空の 8 ビット以下の DIB、`device::mono_brush` の拒む色なら `End`
 /// - 後: ブラシの色の、画素の形式の生の値 (色表なら最も近い色の番号) の一色。白黒の装置のビットマップは `device::mono_brush` の網かけ
 /// - 失敗: 何も変えない
-fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attributes) -> Result<Option<Pattern>, End> {
+fn pattern(api: &'static str, brush: Brush, target: &Target) -> Result<Option<Pattern>, End> {
+    let (pixels, attributes) = (&target.pixels, &target.dc.attributes);
     let mono = matches!(pixels, Pixels::Device { format: Format::Mono, .. });
     let raw = |color: Rgb| to_raw(color, Depth::Rgb32, &[]).ok_or(state("32 ビットの色"));
     let color_of = |color: Rgb| to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable));
     Ok(Some(match brush {
         Brush::Solid(color) => {
+            let color = target.color(api, color)?;
             if mono {
                 let [even, odd] = device::mono_brush(api, color)?;
                 Pattern::Checker([raw(even)?, raw(odd)?])
@@ -307,8 +324,8 @@ fn pattern(api: &'static str, brush: Brush, pixels: &Pixels, attributes: &Attrib
                 return Err(unsupported(api, Gdi32Case::HatchBrushToMono));
             }
             // 実機 (guest/gdihatch.golden): TRANSPARENT でも PatBlt では背景を塗る。
-            let back = Rgb::from_colorref(attributes.background).ok_or(unsupported(api, Gdi32Case::PaletteBackgroundColor))?;
-            Pattern::Hatch { fore: color_of(color)?, back: color_of(back)?, style, origin: attributes.brush_origin }
+            let back = target.color(api, attributes.background)?;
+            Pattern::Hatch { fore: color_of(target.color(api, color)?)?, back: color_of(back)?, style, origin: attributes.brush_origin }
         }
         Brush::Dib(pattern) => {
             if mono {
@@ -514,7 +531,7 @@ pub(super) fn fill(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Targe
         }
         return Ok(());
     }
-    let pat = if uses_pattern(code) { pattern(api, brush, &target.pixels, &target.dc.attributes)? } else { Some(Pattern::Solid(0)) };
+    let pat = if uses_pattern(code) { pattern(api, brush, target)? } else { Some(Pattern::Solid(0)) };
     let Some(pat) = pat else { return Ok(()) };
     if let (PATCOPY, Pattern::Solid(raw), Pixels::Device { bitmap, format: Format::Screen, .. }) = (code, &pat, &target.pixels) {
         // PATCOPY は転送先を参照しない。
@@ -544,7 +561,7 @@ fn fill_shape(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, ar
     if clipped.is_empty() {
         return Ok(());
     }
-    let Some(pat) = pattern(api, brush, &target.pixels, &target.dc.attributes)? else { return Ok(()) };
+    let Some(pat) = pattern(api, brush, target)? else { return Ok(()) };
     let mode = target.dc.attributes.rop2;
     for part in clipped.areas() {
         paint(ctx, &target.pixels, *part, |x, y, old| Ok(rop2(mode, pat.at(x, y), old)))?;

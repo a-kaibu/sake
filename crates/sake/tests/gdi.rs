@@ -216,7 +216,6 @@ mod gdi {
             if matches!(depth, Depth::Rgb24 | Depth::Rgb32) {
                 prop_assert_eq!(back, color);
             }
-            prop_assert_eq!(Rgb::from_colorref(color.colorref()), Some(color));
         }
 
         /// 最も近い色は、色表のどの色よりも遠くない (同じ距離なら小さい番号)。
@@ -269,7 +268,6 @@ mod gdi {
             prop_assert_eq!(Quad::from_bytes(quad).bytes(), quad);
             prop_assert_eq!(from_raw(raw, Depth::Rgb32, &[]), from_raw((raw & 0x00FF_FFFF) | (high << 24), Depth::Rgb32, &[]));
             prop_assert_eq!(from_raw(raw & 0x7FFF, Depth::Rgb555, &[]), from_raw((raw & 0x7FFF) | 0x8000, Depth::Rgb555, &[]));
-            prop_assert!(Rgb::from_colorref(raw | 0x0100_0000).is_none());
         }
 
         /// 領域は足した矩形の点の和で、矩形は互いに重ならない。重なり・囲む矩形・平行移動・引き算も

@@ -102,11 +102,11 @@ const fn rule(dll: Dll) -> Left {
     }
 }
 
-/// 関数を作らない DLL ([`crate::win::kernel32::dynamic::EXPORT_DLLS`]) `stem` を読み込んだ後の最後のエラーの決まり方。
+/// 関数を作らない DLL ([`crate::win::kernel32::dynamic::NAMED_DLLS`]) `stem` を読み込んだ後の最後のエラーの決まり方。
 ///
 /// # 契約
 /// - 拒む: 上に無い名前なら `None`
-/// - 後: 808 で測った決まり方 @test(sake::guests loaddx::the_default_host_matches_windows) @test(every_named_dll_has_a_rule_and_a_closure)
+/// - 後: 808 で測った決まり方 @test(sake::guests loaddx::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows) @test(every_named_dll_has_a_rule_and_a_closure)
 fn named_rule(stem: &str) -> Option<Left> {
     match stem {
         "ksproxy.ax" => Some(Left::Always(WinError::SUCCESS)),
@@ -177,10 +177,10 @@ mod tests {
     /// 関数を作らない DLL は、どれも読み込んだ後の最後のエラーと一緒に読み込まれる DLL を測ってあり、関数の表を持たない。
     #[test]
     fn every_named_dll_has_a_rule_and_a_closure() {
-        for dll in crate::win::kernel32::dynamic::EXPORT_DLLS {
-            assert!(super::named_rule(dll).is_some(), "{dll}");
-            assert!(super::super::closure(dll).is_some(), "{dll}");
-            assert!(super::Dll::named(dll).is_none(), "{dll}");
+        for dll in crate::win::kernel32::dynamic::NAMED_DLLS {
+            assert!(super::named_rule(dll.name).is_some(), "{}", dll.name);
+            assert!(super::super::closure(dll.name).is_some(), "{}", dll.name);
+            assert!(super::Dll::named(dll.name).is_none(), "{}", dll.name);
         }
     }
 }

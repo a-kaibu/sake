@@ -130,6 +130,8 @@ impl User {
             sequences: BTreeMap::new(),
             dcs: super::paint::Dcs::default(),
             placing: BTreeMap::new(),
+            exposed: BTreeMap::new(),
+            derived: BTreeMap::new(),
             cursors: super::cursor::Cursors::default(),
             touches: BTreeMap::new(),
             accels: super::accel::Accels::default(),
