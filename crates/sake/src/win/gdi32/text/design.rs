@@ -71,6 +71,25 @@ fn grouped(cmap: Reader<'_>, point: u32) -> Option<u16> {
     u16::try_from(group(low, 8)?.checked_add(after)?).ok()
 }
 
+/// gasp の表 `table` の、大きさ `pixels` の行の振る舞いの印。
+///
+/// # 契約
+/// - 拒む: 表が読めないか、どの行の範囲にも入らなければ `None`
+/// - 後: 上限が `pixels` 以上の初めの行の印 @test(the_ranges_give_their_behavior)
+///
+/// 篩型で絞らない: 表はどの並びでも (確かめて読む)
+#[flux_rs::spec(fn(&[u8], u16) -> Option<u16>)]
+pub(in crate::win) fn behavior(table: &[u8], pixels: u16) -> Option<u16> {
+    let table = Reader { bytes: table };
+    for index in 0..usize::from(table.u16(2)?) {
+        let at = index.checked_mul(4)?.checked_add(4)?;
+        if pixels <= table.u16(at)? {
+            return table.u16(at.checked_add(2)?);
+        }
+    }
+    None
+}
+
 /// 表の言語ごとの文字列。
 pub(in crate::win) type Localized = Vec<(u16, Vec<u16>)>;
 
@@ -203,7 +222,7 @@ impl FontFile {
 #[cfg(test)]
 mod tests {
     use super::super::ttf::Reader;
-    use super::{grouped, long_metric};
+    use super::{behavior, grouped, long_metric};
 
     /// 長い欄の後ろのグリフは最後の送りと、続く余白。
     #[test]
@@ -225,5 +244,13 @@ mod tests {
             *format = 4;
         }
         assert_eq!(map(&other, 0x20), None);
+    }
+
+    /// 大きさは、上限が足りる初めの行に入る。
+    #[test]
+    fn the_ranges_give_their_behavior() {
+        let table = [0, 1, 0, 2, 0, 9, 0, 10, 0, 20, 0, 5];
+        assert_eq!([0, 9, 10, 20, 21].map(|pixels| behavior(&table, pixels)), [Some(10), Some(10), Some(5), Some(5), None]);
+        assert_eq!(behavior(&[0, 1], 9), None);
     }
 }

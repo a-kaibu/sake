@@ -1,5 +1,7 @@
 //! IDWriteTextFormat から IDWriteTextFormat3 の、性質を据える・読む方法。値の範囲は [`super::format`] が決める。
 
+use kome::Resource;
+
 use super::api::E_INVALIDARG;
 use super::cases::DwriteCase;
 use super::format::{Choice, Copy, Format, Shown, Spacing, Trimming, copy};
@@ -99,19 +101,20 @@ pub(super) fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Re
     })
 }
 
-/// ゲストの `at` から `size` バイトを読む。
+/// ゲストの `at` から、一つ `each` バイトの要素を `count` 個読む。
 ///
 /// # 契約
-/// - 拒む: 読む途中で実行が止まれば `End`
+/// - 拒む: 大きさがホストの番地に収まらなければ `Limit`
 /// - 後: バイト列。読めなければ access violation の答え @test(sake::guests dwface::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
 /// 篩型で絞らない: 番地と大きさはどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
-pub(super) fn read_bytes(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, size: u32) -> Result<Result<Vec<u8>, Reply>, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End>)]
+pub(super) fn read_bytes(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, (count, each): (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End> {
+    let size = host_len(count).checked_mul(each).ok_or(End::Limit(Resource::BackingBytes))?;
     let (process, place) = (ctx.process(), ctx.at());
-    abi::read_vec(process, ctx.env(), at, host_len(size)).or_raise(place)
+    abi::read_vec(process, ctx.env(), at, size).or_raise(place)
 }
 
 /// 名前の単位の数を、ゲストの 32 ビットの数で。

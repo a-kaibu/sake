@@ -15,7 +15,7 @@ use super::real::positive;
 use super::text::read_bytes;
 use super::{Dwrite, needs};
 use crate::end::End;
-use crate::guest::{Va, le_bytes};
+use crate::guest::{Va, host_len, le_bytes};
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::callback::{Arg, Callback, Then};
@@ -193,10 +193,9 @@ impl Pen {
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, u32) -> Result<Result<Vec<Option<[f32; N]>>, Reply>, End>)]
 fn read_reals<const N: usize>(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, count: u32) -> Result<Result<Vec<Option<[f32; N]>>, Reply>, End> {
     if at.get() == 0 {
-        return Ok(Ok(vec![None; crate::guest::host_len(count)]));
+        return Ok(Ok(vec![None; host_len(count)]));
     }
-    let size = crate::guest::host_len(count).checked_mul(N).and_then(|words| words.checked_mul(4)).and_then(crate::guest::len32).ok_or(End::Limit(kome::Resource::Memory))?;
-    Ok(read_bytes(ctx, at, size)?.map(|bytes| {
+    Ok(read_bytes(ctx, at, (count, size_of::<[f32; N]>()))?.map(|bytes| {
         let words: Vec<f32> = bytes.chunks_exact(4).filter_map(|word| word.try_into().ok().map(f32::from_le_bytes)).collect();
         words.chunks_exact(N).map(|chunk| chunk.try_into().ok()).collect()
     }))

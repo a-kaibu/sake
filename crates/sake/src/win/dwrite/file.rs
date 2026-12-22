@@ -112,7 +112,7 @@ fn file_of(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(u
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, (u32, Va, u32)) -> Result<Result<Option<(u64, Vec<u16>)>, Reply>, End>)]
 fn given_key(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, (this, key, size): (u32, Va, u32)) -> Result<Result<Option<(u64, Vec<u16>)>, Reply>, End> {
     let Kind::Loader = kind(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    Ok(super::text::read_bytes(ctx, key, size)?.map(|bytes| read_key(&bytes)))
+    Ok(super::text::read_bytes(ctx, key, (size, 1))?.map(|bytes| read_key(&bytes)))
 }
 
 /// IDWriteFontFace::GetFiles。

@@ -4,6 +4,7 @@
  * - gdi: 画素にした大きさが 0 に近いか、とても大きいときの GetGdiCompatibleMetrics。
  * - mode: 画素にした大きさが 1 に満たないときの GetRecommendedRenderingMode。
  * - text: 0x7FFFFFFF を超える入れ物の大きさの GetString と GetLocaleName。
+ * - empty outline: 字の無い並びの、誤った大きさと NULL の受け手の GetGlyphRunOutline。
  * - table: 二度取った表が同じポインタか、放した後と、実体を放した後。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -14,6 +15,7 @@ typedef HRESULT(WINAPI *GDIFN)(void *self, DWORD em, DWORD ppd, const void *tran
 typedef HRESULT(WINAPI *MODEFN)(void *self, DWORD em, DWORD ppd, DWORD measuring, void *params, DWORD *mode);
 typedef HRESULT(WINAPI *TABLEFN)(void *self, DWORD tag, const void **data, DWORD *size, void **context, BOOL *exists);
 typedef void(WINAPI *RELEASETABLEFN)(void *self, void *context);
+typedef HRESULT(WINAPI *OUTLINEFN)(void *self, DWORD em, const unsigned short *glyphs, const DWORD *advances, const void *offsets, DWORD count, BOOL sideways, BOOL right_to_left, void *sink);
 typedef HRESULT(WINAPI *DESIGNFN)(void *self, const unsigned short *glyphs, DWORD count, int *metrics, BOOL sideways);
 
 static const WCHAR GOTHIC[] = {'M', 'S', ' ', 'G', 'o', 't', 'h', 'i', 'c', 0};
@@ -89,6 +91,15 @@ static void none_design(void) {
     result("none design", SLOT(face, 10, DESIGNFN)(face, &glyph, 0, metrics, 0));
 }
 static void null_gdi(void) { result("null gdi", SLOT(face, 16, GDIFN)(face, F_ONE, F_ONE, NULL, NULL)); }
+/* 字の無い並びは受け手を呼ばないので、受け手は書体の実体で足りる。 */
+static void no_outline(const char *name, DWORD em, void *sink) {
+    result(name, SLOT(face, 14, OUTLINEFN)(face, em, NULL, NULL, NULL, 0, 0, 0, sink));
+}
+static void empty_outline(void) {
+    no_outline("empty outline", F_ONE, face);
+    no_outline("empty outline wrong em", 0, face);
+    no_outline("empty outline null sink", F_ONE, NULL);
+}
 static void tables(void) {
     const void *first = NULL, *second = NULL, *third = NULL;
     void *contexts[3] = {NULL, NULL, NULL};
@@ -149,6 +160,7 @@ void entry(void) {
     guarded("null design out", null_design_out);
     guarded("none design", none_design);
     guarded("null gdi", null_gdi);
+    guarded("empty outline", empty_outline);
     add_ref(face);
     tables();
     guarded("null text", null_text);

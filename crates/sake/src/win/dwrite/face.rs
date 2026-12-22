@@ -1,5 +1,7 @@
 //! 書体の実体 (IDWriteFontFace) の、寸法と字の番号と表の方法。数の規則は [`super::measure`] が決める。
 
+use kome::Resource;
+
 use super::api::{E_INVALIDARG, works};
 use super::cases::DwriteCase;
 use super::first::Work;
@@ -9,7 +11,7 @@ use super::params::params;
 use super::text::{given, measured, read_bytes};
 use super::{Dwrite, needs};
 use crate::end::End;
-use crate::guest::{Va, le_bytes};
+use crate::guest::{Va, host_len, le_bytes};
 use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::ctx::Ctx;
@@ -26,8 +28,7 @@ use crate::win::ole32::com::S_OK;
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (Va, u32), u32) -> Result<Result<Vec<u16>, Reply>, End>)]
 pub(super) fn read_glyphs(ctx: &mut Ctx<'_, '_, Dwrite>, (at, count): (Va, u32), glyphs: u32) -> Result<Result<Vec<u16>, Reply>, End> {
-    let size = count.checked_mul(2).ok_or(End::Limit(kome::Resource::Memory))?;
-    Ok(read_bytes(ctx, at, size)?.map(|bytes| {
+    Ok(read_bytes(ctx, at, (count, 2))?.map(|bytes| {
         bytes.chunks_exact(2).filter_map(|pair| pair.try_into().ok().map(u16::from_le_bytes)).map(|glyph| if u32::from(glyph) < glyphs { glyph } else { 0 }).collect()
     }))
 }
@@ -162,12 +163,11 @@ pub(super) fn get_glyph_indices(ctx: &mut Ctx<'_, '_, Dwrite>, (this, points, co
     if count == 0 {
         return Ok(Reply::Return(S_OK));
     }
-    let size = count.checked_mul(4).ok_or(End::Limit(kome::Resource::Memory))?;
     if points.get() == 0 {
-        let zeros = vec![0; crate::guest::host_len(size.div_euclid(2))];
+        let zeros = vec![0; host_len(count.checked_mul(2).ok_or(End::Limit(Resource::BackingBytes))?)];
         return Ok(ctx.write_or_raise(out, &zeros)?.err().unwrap_or(Reply::Return(E_INVALIDARG)));
     }
-    let points = match read_bytes(ctx, points, size)? {
+    let points = match read_bytes(ctx, points, (count, 4))? {
         Ok(points) => points,
         Err(reply) => return Ok(reply),
     };
@@ -250,7 +250,7 @@ pub(super) fn get_recommended_rendering_mode(ctx: &mut Ctx<'_, '_, Dwrite>, (thi
     if settings == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let chosen = params(ctx, API, settings)?.modes.old_rendering();
+    let chosen = params(ctx, API, settings)?.old_mode();
     let (file, face) = needs::font_file(ctx, API, look)?;
     match recommended(chosen, (em, ratio), measuring, file.table(face, *b"gasp").unwrap_or_default()) {
         Some(mode) => given(ctx, out, &[mode]),

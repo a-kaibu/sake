@@ -32,7 +32,7 @@ pub(super) const E_FAIL: u32 = 0x8000_4005;
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str) -> Result<&[FamilyRow], End>)]
 fn families(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str) -> Result<&'static [FamilyRow], End> {
     match ctx.core().code_page {
-        CodePage::Western => Ok(FAMILIES),
+        CodePage::Western => Ok(&FAMILIES),
         CodePage::Japanese => Err(unsupported(api, DwriteCase::JapaneseFonts)),
     }
 }

@@ -3,7 +3,6 @@
 //! どの作る方法も、出力先へまず NULL を書いてから引数を確かめる (Windows 実機 guest/dwfactory.golden・dwparams.golden の null out は、
 //! 引数が誤っていても access violation)。
 
-use super::cases::DwriteCase;
 use super::first::Work;
 use super::ids::{face_of, factory_face};
 use super::held::{dropped, kind, retained};
@@ -12,7 +11,7 @@ use super::Dwrite;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
+use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::ole32::com::S_OK;
