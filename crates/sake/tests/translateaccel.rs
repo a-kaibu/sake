@@ -33,7 +33,7 @@ mod translateaccel {
     #[test]
     fn a_key_held_by_input_is_a_modifier() {
         let (end, text) = local("s", true);
-        assert_eq!(end, End::Exit(43), "{text}");
+        assert_eq!(end, End::Exited { code: 43, exception: None }, "{text}");
         assert_eq!(text.split("shift.f5").nth(1), Some(""), "{text}");
     }
 }

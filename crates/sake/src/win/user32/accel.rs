@@ -21,8 +21,8 @@
 mod proofs;
 mod table;
 
-pub use table::{Accels, Row};
-use table::{copy_accelerator_table_a, copy_accelerator_table_w, create_accelerator_table_a, create_accelerator_table_w, destroy_accelerator_table, load_accelerators_a, load_accelerators_w};
+pub use self::table::{Accels, Row};
+use self::table::{Text, copy_accelerator_table_a, copy_accelerator_table_w, create_accelerator_table_a, create_accelerator_table_w, destroy_accelerator_table, load_accelerators_a, load_accelerators_w};
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -32,7 +32,9 @@ use crate::win::abi::{self, Guest};
 use super::input::keys::{VK_CONTROL, VK_MENU, VK_SHIFT};
 
 use super::Hwnd;
+use super::family::WS_DISABLED;
 use super::frame::WS_SYSMENU;
+use super::syscommand::WM_SYSCOMMAND;
 use super::seq::{self, Done, Send, Step};
 use crate::end::End;
 use crate::guest::Va;
@@ -74,16 +76,12 @@ const WM_SYSKEYDOWN: u32 = 0x0104;
 const WM_SYSCHAR: u32 = 0x0106;
 /// WM_COMMAND。
 pub const WM_COMMAND: u32 = 0x0111;
-/// WM_SYSCOMMAND。
-const WM_SYSCOMMAND: u32 = 0x0112;
 /// WM_INITMENU。
 pub const WM_INITMENU: u32 = 0x0116;
 /// WM_INITMENUPOPUP。
 pub const WM_INITMENUPOPUP: u32 = 0x0117;
 /// WM_UNINITMENUPOPUP。
 pub const WM_UNINITMENUPOPUP: u32 = 0x0125;
-/// WS_DISABLED。
-const WS_DISABLED: u32 = 0x0800_0000;
 /// WS_MINIMIZE。
 pub(in crate::win::user32) const WS_MINIMIZE: u32 = 0x2000_0000;
 /// アクセラレータから来た WM_COMMAND の wParam と WM_SYSCOMMAND の lParam の上位の語。
@@ -132,22 +130,36 @@ fn japanese_units([first, second]: [u8; 2]) -> [u16; 2] {
     [single(first), single(second)]
 }
 
-/// TranslateAcceleratorA が WM_CHAR (`system` なら WM_SYSCHAR) の wParam から読む文字。
+/// TranslateAcceleratorA が WM_CHAR (`system` なら WM_SYSCHAR) の wParam から文字の列として読む二バイト (読む順)。
 ///
 /// # 契約
-/// - 後: 下位の二バイトを ANSI の文字の列として読んだ UTF-16 の二つの単位の、最初を下位、次を上位に置いた値 (二つ目が文字なら 16 ビットのどの行とも合わない)。日本語の設定の WM_CHAR は、上位のバイトが 0 でなければ上位のバイトから読む (先頭のバイトを上位に置く WM_CHAR の形)。上位の 16 ビットは見ないが、日本語の設定の WM_CHAR の最上位のビットが立てば `None` (どの行とも合わない) @kani(user_accel_typed_ignores_high_word) @test(sake::guests accelansi::the_default_host_matches_windows) @test(sake::guests accelansi_matches_japanese_windows)
+/// - 拒む: 日本語の設定の WM_CHAR で最上位のビットが立てば `None` (どの行とも合わない)
+/// - 後: 下位のバイト、次のバイトの順。日本語の設定の WM_CHAR は、次のバイトが 0 でなければ逆の順 (先頭のバイトを上位に置く WM_CHAR の形)。他の上位の 16 ビットは見ない @kani(user_accel_typed_bytes) @test(sake::guests accelansi::the_default_host_matches_windows) @test(sake::guests accelansi_matches_japanese_windows)
 ///
-/// 篩型で絞らない: 値はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(CodePage, u32, bool) -> Option<u32>)]
-fn typed(pages: CodePage, wparam: u32, system: bool) -> Option<u32> {
+/// 篩型で絞らない: 値はどの値でも (ビットを見るだけ)
+#[flux_rs::spec(fn(CodePage, u32, bool) -> Option<[u8; 2]>)]
+fn typed_bytes(pages: CodePage, wparam: u32, system: bool) -> Option<[u8; 2]> {
     let [low, high, _, _] = wparam.to_le_bytes();
+    match pages {
+        CodePage::Japanese if !system && wparam & NEVER_TYPED != 0 => None,
+        CodePage::Japanese if !system && high != 0 => Some([high, low]),
+        CodePage::Western | CodePage::Japanese => Some([low, high]),
+    }
+}
+
+/// [`typed_bytes`] の二バイトの文字。
+///
+/// # 契約
+/// - 後: 二バイトを `pages` の文字の列として読んだ UTF-16 の二つの単位の、最初を下位、次を上位に置いた値 (二つ目が文字なら 16 ビットのどの行とも合わない) @test(sake::guests accelansi::the_default_host_matches_windows) @test(sake::guests accelansi_matches_japanese_windows)
+///
+/// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(CodePage, [u8; 2]) -> u32)]
+fn typed(pages: CodePage, bytes: [u8; 2]) -> u32 {
     let [first, second] = match pages {
-        CodePage::Western => [western_unit(low), western_unit(high)],
-        CodePage::Japanese if !system && wparam & NEVER_TYPED != 0 => return None,
-        CodePage::Japanese if !system && high != 0 => japanese_units([high, low]),
-        CodePage::Japanese => japanese_units([low, high]),
+        CodePage::Western => bytes.map(western_unit),
+        CodePage::Japanese => japanese_units(bytes),
     };
-    Some(u32::from(second) << 16 | u32::from(first))
+    u32::from(second) << 16 | u32::from(first)
 }
 
 /// 見つかった番号の行き先。
@@ -286,8 +298,8 @@ pub fn stage_steps(user: &User, route: Route, stage: Stage) -> Result<Vec<Step>,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
-    let pages = ctx.core().code_page;
-    translate(ctx, "TranslateAcceleratorA", args, |wparam, system| typed(pages, wparam, system))
+    let text = Text::Ansi(ctx.core().code_page);
+    translate(ctx, "TranslateAcceleratorA", args, text)
 }
 
 /// TranslateAcceleratorW。
@@ -301,11 +313,11 @@ fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn translate_accelerator_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -> Result<Reply, End> {
-    translate(ctx, "TranslateAcceleratorW", args, |wparam, _| Some(wparam))
+    translate(ctx, "TranslateAcceleratorW", args, Text::Wide)
 }
 
-/// キーのメッセージを表の行に合わせ、合えばウィンドウへ WM_COMMAND か WM_SYSCOMMAND を送る。`read` は WM_CHAR と WM_SYSCHAR (真) の
-/// wParam の文字。
+/// キーのメッセージを表の行に合わせ、合えばウィンドウへ WM_COMMAND か WM_SYSCOMMAND を送る。`text` は WM_CHAR と WM_SYSCHAR の
+/// wParam の文字の読み方。
 ///
 /// # 契約
 /// - 拒む: 読めない MSG、他のスレッドのウィンドウ、メニューに番号のある最小化したウィンドウ、[`route`] の拒むもの、列を処理できなければ `End`
@@ -313,7 +325,10 @@ fn translate_accelerator_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32)) -
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メッセージを送る途中で止まる
 /// - 順序: WM_INITMENU → WM_INITMENUPOPUP → WM_COMMAND か WM_SYSCOMMAND → WM_UNINITMENUPOPUP @test(sake::guests translateaccel::the_default_host_matches_windows)
-fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg): (u32, u32, u32), read: impl Fn(u32, bool) -> Option<u32>) -> Result<Reply, End> {
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, (u32, u32, u32), Text) -> Result<Reply, End>)]
+fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg): (u32, u32, u32), text: Text) -> Result<Reply, End> {
     let at = ctx.at();
     let Ok([_, message, wparam]) = abi::read_value::<[u32; 3]>(ctx.core().process, ctx.env(), Va::new(msg)).or_fault()? else {
         return Err(unsupported(api, User32Case::UnreadableMsg));
@@ -327,9 +342,10 @@ fn translate(ctx: &mut Ctx<'_, '_, User>, api: &'static str, (hwnd, table, msg):
     let Some(rows) = ctx.dll().accels.rows(table) else {
         return ctx.fail(WinError::INVALID_ACCEL_HANDLE, 0);
     };
-    let input = match message {
-        WM_KEYDOWN | WM_SYSKEYDOWN => Some(Input::Virtual(wparam)),
-        _ => read(wparam, message == WM_SYSCHAR).map(Input::Char),
+    let input = match (message, text) {
+        (WM_KEYDOWN | WM_SYSKEYDOWN, _) => Some(Input::Virtual(wparam)),
+        (_, Text::Wide) => Some(Input::Char(wparam)),
+        (_, Text::Ansi(pages)) => typed_bytes(pages, wparam, message == WM_SYSCHAR).map(|bytes| Input::Char(typed(pages, bytes))),
     };
     let keys = ctx.dll().queues.get(&at.thread).map(|queue| &queue.keys);
     let held = [(VK_SHIFT, FSHIFT), (VK_CONTROL, FCONTROL), (VK_MENU, FALT)].iter().fold(0, |held, &(vk, flag)| if keys.is_some_and(|keys| keys.down(vk)) { held | flag } else { held });

@@ -3289,3 +3289,9 @@ name = "enabletop"
 about = "コントロールでない隠れたウィンドウの EnableWindow のゲスト (`guest/enabletop.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "sysclose"
+about = "隠れたウィンドウへの WM_SYSCOMMAND (SC_CLOSE とシステムの番号でない番号) の DefWindowProcA のゲスト (`guest/sysclose.c`)。"
+golden = true
+codepage = 1252

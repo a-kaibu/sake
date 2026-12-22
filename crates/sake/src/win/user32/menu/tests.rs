@@ -1,4 +1,5 @@
 use super::edit::{Ending, ending_of};
+use super::system::SystemMenu;
 use super::{Bar, Item, Menu, Menus, Target, WindowMenu};
 use crate::win::cases::User32Case;
 use crate::win::user32::shared::tests::{rect, window};
@@ -48,7 +49,7 @@ fn destroying_a_system_menu_or_a_submenu_is_refused() {
     let mut insert = |items| user.menus.insert(Menu { items, ..Menu::default() }).unwrap_or(0);
     let (popup, linked, system) = (insert(Vec::new()), insert(Vec::new()), insert(Vec::new()));
     let holder = insert(vec![item(Target::Popup(popup)), item(Target::Linked { id: 7, sub: linked, separator: false })]);
-    user.windows.insert(Hwnd(2), Window { system_menu: Some(system), ..window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()) });
+    user.windows.insert(Hwnd(2), Window { system_menu: Some(SystemMenu { menu: system, bar: 0 }), ..window(rect(0, 0, 10, 10), 0, Family::Top, Vec::new()) });
     assert!([popup, linked, system, holder].iter().all(|&menu| user.menus.get(menu).is_some()));
     assert_eq!(ending_of(&user, system), Err(User32Case::DestroySystemMenu));
     assert_eq!([popup, linked].map(|menu| ending_of(&user, menu)), [Err(User32Case::DestroySubmenu); 2]);

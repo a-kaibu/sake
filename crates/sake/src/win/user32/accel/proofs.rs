@@ -1,6 +1,6 @@
 //! アクセラレータのキーの合い方と、WM_CHAR の文字の読み方の、任意の値についての性質。
 
-use super::{FALT, FCONTROL, FSHIFT, FVIRTKEY, Input, JAPANESE_DEFAULT, NEVER_TYPED, Row, japanese_units, matches, typed};
+use super::{FALT, FCONTROL, FSHIFT, FVIRTKEY, Input, JAPANESE_DEFAULT, NEVER_TYPED, Row, japanese_units, matches, typed_bytes};
 use crate::run::CodePage;
 use crate::win::kernel32::codepage::cp932;
 
@@ -19,7 +19,7 @@ fn user_accel_matching() {
 
 /// 任意の二バイト: 先頭のバイトから始まれば一つの単位で、二つ目は 0。他は一つ目が次のバイトに依らず、終わりの先頭のバイトは 0。
 #[kani::proof]
-#[kani::unwind(2)]
+#[kani::unwind(5)]
 fn user_accel_japanese_pair() {
     let (first, second, other): (u8, u8, u8) = kani::any();
     let [unit, next] = japanese_units([first, second]);
@@ -36,16 +36,19 @@ fn user_accel_japanese_pair() {
     }
 }
 
-/// 任意の wParam: 上位の 16 ビットは読む文字を変えない。日本語の設定の WM_CHAR だけは、最上位のビットが立てばどの文字でもない。
+/// 任意の wParam: 上位の 16 ビットは読むバイトを変えない。日本語の設定の WM_CHAR だけは、最上位のビットが立てばどの文字でもなく、上位のバイトが
+/// あればそこから読む。
 #[kani::proof]
-#[kani::unwind(29)]
-fn user_accel_typed_ignores_high_word() {
+#[kani::unwind(1)]
+fn user_accel_typed_bytes() {
     let (wparam, system): (u32, bool) = kani::any();
-    let pages = if kani::any() { CodePage::Western } else { CodePage::Japanese };
-    let read = typed(pages, wparam, system);
-    let never = pages == CodePage::Japanese && !system && wparam & NEVER_TYPED != 0;
-    assert_eq!(read.is_none(), never);
-    if !never {
-        assert_eq!(read, typed(pages, wparam & 0xFFFF, system));
+    let japanese: bool = kani::any();
+    let pages = if japanese { CodePage::Japanese } else { CodePage::Western };
+    let (low, high) = ((wparam & 0xFF) as u8, (wparam >> 8 & 0xFF) as u8);
+    let read = typed_bytes(pages, wparam, system);
+    if japanese && !system {
+        assert_eq!(read, (wparam & NEVER_TYPED == 0).then_some(if high == 0 { [low, 0] } else { [high, low] }));
+    } else {
+        assert_eq!(read, Some([low, high]));
     }
 }

@@ -383,6 +383,14 @@ unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
 user32_shown	2	user32 visible create shown
 user32_shutdown_reason	2	終了を止める理由の有無と操作の全組
 user_absolute_pixel	1	全ての 32 ビットの座標と画面の長さ
+user_accel_ansi_key	1	一バイト・二バイト・無しの変換の任意のバイトと、任意の上位のバイト
+user_accel_ansi_unit	28	全てのバイトと、1252・932
+user_accel_counts	1	任意の u32 の行の数
+user_accel_handles	1	任意の u32 の覚えから二度作る。32 ビットを超える所も
+user_accel_japanese_pair	5	932 の任意の二バイト
+user_accel_matching	1	任意の行・u32 のキー・修飾の組
+user_accel_row_round_trip	29	任意の 6 バイトの一行。仮想キーの行は三つの読み方、文字の行は UTF-16
+user_accel_typed_bytes	1	任意の u32 の wParam、WM_CHAR・WM_SYSCHAR、1252・932
 user_accept_files_style	1	u32 の全ての様式と指定
 user_access_actions	1	任意の 32 ビットの操作の番号と大きさ
 user_across_reveal	1	任意の後ろの窓・旗・様式・メニューの有無・見え方・他のアプリが前面か
@@ -511,6 +519,7 @@ user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンド
 user_style_rewrite	5	style_rewrite_case: u32 の全ての様式の組と真偽
 user_swap_mouse_button	1	FALSE だけを受ける全ての引数
 user_system_class_atoms_differ	1	六つのシステムのクラス全ての組。アトムが互いに違い 0xC000 未満であること。クラスの登録とゲストのメモリを除く
+user_system_command_kind	1	任意の u32 の wParam
 user_system_menu_items	5	u16 の全ての番号
 user_timer_is_new_after_the_check	1	任意の時刻二つ
 user_timer_reply	1	user32 のタイマ

@@ -4,6 +4,7 @@ ActivateKeyboardLayout@8
 AdjustWindowRect@12
 AdjustWindowRectEx@16
 AppendMenuA@16
+AppendMenuW@16
 BeginPaint@8
 CallWindowProcA@20
 ChangeDisplaySettingsA@8
@@ -25,6 +26,7 @@ CharUpperBuffA@8
 CharUpperBuffW@8
 CharUpperW@4
 CheckMenuItem@12
+CheckMenuRadioItem@20
 ClientToScreen@8
 ClipCursor@4
 CopyAcceleratorTableA@12
@@ -91,11 +93,15 @@ GetKeyboardLayoutNameA@4
 GetKeyboardState@4
 GetKeyboardType@4
 GetMenu@4
+GetMenuCheckMarkDimensions@0
 GetMenuItemCount@4
 GetMenuItemID@8
+GetMenuItemInfoA@16
+GetMenuItemInfoW@16
 GetMenuItemRect@16
 GetMenuState@12
 GetMenuStringA@20
+GetMenuStringW@20
 GetMessageA@16
 GetMonitorInfoA@8
 GetParent@4
@@ -115,6 +121,8 @@ InSendMessageEx@4
 InflateRect@12
 InsertMenuA@20
 InsertMenuItemA@16
+InsertMenuItemW@16
+InsertMenuW@20
 IntersectRect@12
 InvalidateRect@12
 InvertRect@8
@@ -125,6 +133,7 @@ IsCharLowerA@4
 IsCharUpperA@4
 IsDialogMessageA@8
 IsIconic@4
+IsMenu@4
 IsRectEmpty@4
 IsWindow@4
 IsWindowEnabled@4
@@ -140,6 +149,9 @@ LoadIconA@8
 LoadImageA@24
 LoadKeyboardLayoutA@8
 LoadMenuA@8
+LoadMenuIndirectA@4
+LoadMenuIndirectW@4
+LoadMenuW@8
 LoadStringA@16
 LoadStringW@16
 MapDialogRect@8
@@ -149,6 +161,7 @@ MapVirtualKeyExW@12
 MapVirtualKeyW@8
 MapWindowPoints@16
 ModifyMenuA@20
+ModifyMenuW@20
 MonitorFromPoint@12
 MonitorFromRect@8
 MonitorFromWindow@8
@@ -185,7 +198,9 @@ SetFocus@4
 SetForegroundWindow@4
 SetKeyboardState@4
 SetMenu@8
+SetMenuItemBitmaps@20
 SetMenuItemInfoA@16
+SetMenuItemInfoW@16
 SetPropA@12
 SetRect@20
 SetRectEmpty@4

@@ -3,7 +3,7 @@
 //!
 //! 全て Windows 実機 (guest/accel.golden・accelmake.golden、日本語版は accelmake.ja-golden) で測った:
 //! - 表の文字の行は UTF-16 のキーを持つ。W の関数はキーをそのまま読み書きし、A の関数は作るときに下位のバイトだけを ANSI の一バイトとして
-//!   読み ([`stored_key`])、写すときに ANSI のバイトへ戻す ([`ansi_key`])。仮想キーの行はどちらも変えない。
+//!   読み ([`ansi_unit`])、写すときに ANSI のバイトへ戻す ([`ansi_key`])。仮想キーの行はどちらも変えない。
 //! - 表の終わりの印 (fVirt の 0x80) と、fVirt の次の詰め物のバイトは残らない (写した詰め物は 0)。
 //! - 作った表は作るたびに別のハンドルで、一度の DestroyAcceleratorTable で消える。資源の表は (モジュール, 名前) ごとに一つのハンドルで、
 //!   読んだ回数だけ消して初めて消え (それまでは FALSE で、最後のエラーは変わらない)、その後に読むと新しいハンドルになる。
@@ -25,7 +25,7 @@ use crate::win::kernel32::codepage::cp932::{self, Encoded, Invalid};
 use crate::win::kernel32::codepage::western_unit;
 use crate::win::user32::User;
 use crate::win::user32::rescursor::{resource_key, table_bytes, wide_resource_key};
-use crate::win::Reply;
+use crate::win::{Reply, state};
 
 /// アクセラレータの表の資源の種類 (RT_ACCELERATOR)。
 const RT_ACCELERATOR: u16 = 9;
@@ -57,7 +57,7 @@ pub struct Row {
 
 /// 一つの表。
 #[derive(Debug)]
-struct Table {
+struct AccelTable {
     rows: Vec<Row>,
     owner: Owner,
 }
@@ -80,7 +80,7 @@ enum Owner {
 #[derive(Debug, Default)]
 pub struct Accels {
     /// ハンドルから表へ。
-    tables: BTreeMap<u32, Table>,
+    tables: BTreeMap<u32, AccelTable>,
     /// (モジュール, 名前) から共有のハンドルへ。
     loaded: BTreeMap<(u32, Key), u32>,
     next: u32,
@@ -127,21 +127,22 @@ impl Accels {
     fn insert(&mut self, rows: Vec<Row>, owner: Owner) -> Option<u32> {
         let (handle, next) = minted(self.next)?;
         self.next = next;
-        self.tables.insert(handle, Table { rows, owner });
+        self.tables.insert(handle, AccelTable { rows, owner });
         Some(handle)
     }
 
     /// 前に読んだ資源の表をもう一度読む。
     ///
     /// # 契約
-    /// - 後: 生きている表なら、読んだ回数を増やしてその共有のハンドル。無ければ `None` @test(sake::guests accelmake::the_default_host_matches_windows)
+    /// - 拒む: まだ読んでいない名前は `None`
+    /// - 後: 生きている表なら、読んだ回数を増やしてその共有のハンドル @test(sake::guests accelmake::the_default_host_matches_windows)
     /// - 変える: self.tables
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, &(u32, Key)) -> Option<u32>)]
     fn reload(&mut self, name: &(u32, Key)) -> Option<u32> {
         let handle = *self.loaded.get(name)?;
-        if let Some(Table { owner: Owner::Resource { again, .. }, .. }) = self.tables.get_mut(&handle) {
+        if let Some(AccelTable { owner: Owner::Resource { again, .. }, .. }) = self.tables.get_mut(&handle) {
             *again = again.saturating_add(1);
         }
         Some(handle)
@@ -218,46 +219,65 @@ pub(super) enum Text {
     Ansi(CodePage),
 }
 
+/// CreateAcceleratorTableA が覚える、ANSI の一バイト `byte` の文字の行のキー。
+///
+/// # 契約
+/// - 後: 一バイトの文字列として UTF-16 にした単位 (932 の先頭のバイトは文字にならず 0) @kani(user_accel_ansi_unit) @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
+///
+/// 篩型で絞らない: バイトはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(CodePage, u8) -> u16)]
+pub(super) fn ansi_unit(pages: CodePage, byte: u8) -> u16 {
+    match pages {
+        CodePage::Western => western_unit(byte),
+        CodePage::Japanese if cp932::is_lead(byte) => 0,
+        CodePage::Japanese => cp932::decode_one(byte, &[], Invalid::Replace).map_or(0, |(unit, _)| unit),
+    }
+}
+
+/// CopyAcceleratorTableA が書く、上位のバイトが `high` の UTF-16 の単位を ANSI にした `encoded` の、文字の行のキー。
+///
+/// # 契約
+/// - 後: 一バイトの文字なら下位のバイトだけを替え (上位のバイトは UTF-16 のまま)、932 の二バイトの文字なら先頭のバイトを下位に置く。似た文字も無ければ `?` の一バイト @kani(user_accel_ansi_key) @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
+///
+/// 篩型で絞らない: バイトはどの値でも (写すだけ)
+#[flux_rs::spec(fn(Encoded, u8) -> u16)]
+pub(super) fn ansi_key(encoded: Encoded, high: u8) -> u16 {
+    u16::from_le_bytes(match encoded {
+        Encoded::One(byte) => [byte, high],
+        Encoded::Two(lead, trail) => [lead, trail],
+        Encoded::Default => [b'?', high],
+    })
+}
+
 /// CreateAcceleratorTableA・W が覚える文字の行のキー。
 ///
 /// # 契約
-/// - 後: UTF-16 はそのまま。ANSI は下位のバイトだけを一バイトの文字列として UTF-16 にしたもの (932 の先頭のバイトは文字にならず 0) @kani(user_accel_key_low_byte) @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
+/// - 後: UTF-16 はそのまま。ANSI は下位のバイトだけの [`ansi_unit`] @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
 ///
 /// 篩型で絞らない: キーはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(Text, u16) -> u16)]
-pub(super) fn stored_key(text: Text, key: u16) -> u16 {
+fn stored_key(text: Text, key: u16) -> u16 {
     let [low, _] = key.to_le_bytes();
     match text {
         Text::Wide => key,
-        Text::Ansi(CodePage::Western) => western_unit(low),
-        Text::Ansi(CodePage::Japanese) => {
-            if cp932::is_lead(low) {
-                return 0;
-            }
-            cp932::decode_one(low, &[], Invalid::Replace).map_or(0, |(unit, _)| unit)
-        }
+        Text::Ansi(pages) => ansi_unit(pages, low),
     }
 }
 
 /// CopyAcceleratorTableA・W が書く文字の行のキー。
 ///
 /// # 契約
-/// - 後: UTF-16 はそのまま。ANSI は、一バイトの文字なら下位のバイトだけを替え (上位のバイトは UTF-16 のまま)、932 の二バイトの文字なら先頭のバイトを下位に置く。似た文字も無ければ `?` の一バイト @kani(user_accel_key_low_byte) @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
+/// - 後: UTF-16 はそのまま。ANSI は最も近い文字の [`ansi_key`] @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
 ///
 /// 篩型で絞らない: キーはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(Text, u16) -> u16)]
-pub(super) fn copied_key(text: Text, key: u16) -> u16 {
+fn copied_key(text: Text, key: u16) -> u16 {
     let [_, high] = key.to_le_bytes();
-    let encoded = match text {
-        Text::Wide => return key,
-        Text::Ansi(CodePage::Western) => best_fit::western(key).map_or(Encoded::Default, Encoded::One),
-        Text::Ansi(CodePage::Japanese) => cp932::encode(key, true),
-    };
-    u16::from_le_bytes(match encoded {
-        Encoded::One(byte) => [byte, high],
-        Encoded::Two(lead, trail) => [lead, trail],
-        Encoded::Default => [b'?', high],
-    })
+    match text {
+        Text::Wide => key,
+        Text::Ansi(CodePage::Western) => ansi_key(best_fit::western(key).map_or(Encoded::Default, Encoded::One), high),
+        Text::Ansi(CodePage::Japanese) => ansi_key(cp932::encode(key, true), high),
+    }
 }
 
 /// ゲストの ACCEL の一行から、覚える行。
@@ -266,7 +286,7 @@ pub(super) fn copied_key(text: Text, key: u16) -> u16 {
 /// - 後: fVirt は終わりの印を除き、詰め物は捨てる。仮想キーの行のキーはそのまま、文字の行のキーは [`stored_key`] @kani(user_accel_row_round_trip) @test(sake::guests accelmake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: バイトはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Text, [u8; 6]) -> Row)]
+#[flux_rs::spec(fn(Text, [u8; _]) -> Row)]
 pub(super) fn read_row(text: Text, [flags, _, k0, k1, c0, c1]: [u8; ACCEL_ROW]) -> Row {
     let key = u16::from_le_bytes([k0, k1]);
     let key = if flags & FVIRTKEY == 0 { stored_key(text, key) } else { key };
@@ -279,7 +299,7 @@ pub(super) fn read_row(text: Text, [flags, _, k0, k1, c0, c1]: [u8; ACCEL_ROW]) 
 /// - 後: 詰め物は 0。仮想キーの行のキーはそのまま、文字の行のキーは [`copied_key`] @kani(user_accel_row_round_trip) @test(sake::guests accelmake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 行はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Text, Row) -> [u8; 6])]
+#[flux_rs::spec(fn(Text, Row) -> [u8; _])]
 pub(super) fn written_row(text: Text, row: Row) -> [u8; ACCEL_ROW] {
     let key = if row.flags & FVIRTKEY == 0 { copied_key(text, row.key) } else { row.key };
     let ([k0, k1], [c0, c1]) = (key.to_le_bytes(), row.cmd.to_le_bytes());
@@ -289,7 +309,8 @@ pub(super) fn written_row(text: Text, row: Row) -> [u8; ACCEL_ROW] {
 /// 作る表の行の数。
 ///
 /// # 契約
-/// - 後: 1 から 32767 ならその数、他 (0・負・32768 から) は `None` (ERROR_INVALID_PARAMETER) @kani(user_accel_counts) @test(sake::guests accelmake::the_default_host_matches_windows)
+/// - 拒む: 0・負・32768 からは `None` (ERROR_INVALID_PARAMETER) @kani(user_accel_counts)
+/// - 後: 1 から 32767 ならその数 @kani(user_accel_counts) @test(sake::guests accelmake::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> Option<usize>)]
@@ -425,6 +446,7 @@ pub(super) fn load_accelerators_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 2]) -
 /// 表の行を写す。
 ///
 /// # 契約
+/// - 拒む: kome の失敗なら `End`
 /// - 後: 表でない値は 0 と ERROR_INVALID_ACCEL_HANDLE。入れ物が NULL なら (数に関わらず) 行の数。負の数と書けない入れ物は 0 と ERROR_NOACCESS。他は min(数, 行の数) の行を [`written_row`] の形で書いてその数を返す @test(sake::guests accelmake::the_default_host_matches_windows) @test(sake::guests accelmake_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書くか最後のエラーを書く途中で止まる
@@ -436,7 +458,7 @@ fn copy(ctx: &mut Ctx<'_, '_, User>, text: Text, [table, entries, count]: [u32; 
     let Some(rows) = user.accels.rows(table) else {
         return ctx.fail(WinError::INVALID_ACCEL_HANDLE, 0);
     };
-    let total = u32::try_from(rows.len()).unwrap_or(u32::MAX);
+    let total = crate::guest::len32(rows.len()).ok_or(state("32 ビットを超えるアクセラレータの行の数"))?;
     if entries == 0 {
         return Ok(Reply::Return(total));
     }
@@ -483,6 +505,7 @@ pub(super) fn copy_accelerator_table_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 
 /// 表を消す。
 ///
 /// # 契約
+/// - 拒む: kome の失敗なら `End`
 /// - 後: 作った表と、読んだ回数だけ消した資源の表は消えて TRUE。読んだ回数の残る資源の表は FALSE。どちらも最後のエラーは変えない。表でない値は FALSE と ERROR_INVALID_ACCEL_HANDLE @test(sake::guests accelmake::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる

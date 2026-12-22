@@ -2387,6 +2387,36 @@ kani = "user_clip_release"
 domain = "囲いを解く呼び出しの答え"
 
 [[check]]
+apis = ["user32!CopyAcceleratorTableA"]
+clauses = []
+kani = "user_accel_ansi_key"
+domain = "変換の結果の任意のバイトと、任意の上位のバイト"
+
+[[check]]
+apis = ["user32!CreateAcceleratorTableA", "user32!CreateAcceleratorTableW", "user32!CopyAcceleratorTableA", "user32!CopyAcceleratorTableW"]
+clauses = []
+kani = "user_accel_row_round_trip"
+domain = "任意の 6 バイトの一行"
+
+[[check]]
+apis = ["user32!CreateAcceleratorTableA", "user32!CreateAcceleratorTableW", "user32!LoadAcceleratorsA", "user32!LoadAcceleratorsW", "user32!DestroyAcceleratorTable"]
+clauses = []
+kani = "user_accel_handles"
+domain = "任意の u32 の覚え"
+
+[[check]]
+apis = ["user32!CreateAcceleratorTableA", "user32!CreateAcceleratorTableW"]
+clauses = []
+kani = "user_accel_counts"
+domain = "任意の u32 の行の数"
+
+[[check]]
+apis = ["user32!CreateAcceleratorTableA"]
+clauses = []
+kani = "user_accel_ansi_unit"
+domain = "全てのバイトと、1252・932"
+
+[[check]]
 apis = ["user32!CreateCaret", "user32!SetCaretPos", "user32!GetCaretPos", "user32!DestroyCaret"]
 clauses = []
 kani = "user_caret_keeps_its_place"
@@ -2505,6 +2535,12 @@ apis = ["user32!DefWindowProcA"]
 clauses = []
 kani = "user_style_change_asks"
 domain = "WM_STYLECHANGED の既定の処理がメニューの行の知らせを送るか、アイコンを尋ねるか"
+
+[[check]]
+apis = ["user32!DefWindowProcA"]
+clauses = []
+kani = "user_system_command_kind"
+domain = "任意の u32 の wParam"
 
 [[check]]
 apis = ["user32!DestroyMenu"]
@@ -3144,6 +3180,24 @@ apis = ["user32!ToAscii", "user32!ToAsciiEx", "user32!ToUnicode", "user32!ToUnic
 clauses = []
 kani = "user_typed_ignored_bits"
 domain = "任意の仮想キーと走査コードの全 u32 (キーの状態は全て離したもの)。ゲストの読み書きを除く"
+
+[[check]]
+apis = ["user32!TranslateAcceleratorA", "user32!TranslateAcceleratorW"]
+clauses = []
+kani = "user_accel_matching"
+domain = "任意の行・u32 のキー・修飾の組"
+
+[[check]]
+apis = ["user32!TranslateAcceleratorA"]
+clauses = []
+kani = "user_accel_japanese_pair"
+domain = "932 の任意の二バイト"
+
+[[check]]
+apis = ["user32!TranslateAcceleratorA"]
+clauses = []
+kani = "user_accel_typed_bytes"
+domain = "任意の u32 の wParam、WM_CHAR・WM_SYSCHAR、1252・932"
 
 [[check]]
 apis = ["user32!TranslateMessage", "user32!ToAsciiEx", "user32!ToUnicode"]

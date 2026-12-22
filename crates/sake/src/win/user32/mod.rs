@@ -43,6 +43,7 @@ pub(crate) mod atoms;
 pub(crate) mod enumerate;
 pub(crate) mod wintext;
 pub(crate) mod syscolor;
+mod syscommand;
 mod printf;
 pub mod retrieve;
 pub mod seq;

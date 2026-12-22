@@ -127,6 +127,12 @@
 - 932 の Windows (808) は前の状態 (スレッドの初めは TRUE) を返す。状態が変わらなければ何も送らず最後のエラーも変えない。変わるなら、フォーカスのあるウィンドウ (指すか NULL) へ WM_IME_SETCONTEXT を 0・1 の順に送り、最後のエラーは 0。ウィンドウの無いスレッドの NULL は何も送らず、最後のエラーも変えない。
 - 切ったままでも、ウィンドウの破棄と次のウィンドウのフォーカスは、入っているときと同じ WM_IME_SETCONTEXT を送る。
 
+## WM_SYSCOMMAND の既定の処理 (guest/sysclose.golden、CI、2026-12-22)
+
+- SC_CLOSE は、システムメニューの無いウィンドウ・CS_NOCLOSE のクラス・システムメニューの項目を灰色にした後や消した後でも WM_CLOSE (0, 0) を送って 0。
+  下位の 4 ビットは見ないが、上位の語のある番号 (0x1F060) は何もしない。
+- 止まっているウィンドウと、マウスを捕まえたウィンドウのある間 (他のウィンドウでも) は何も送らない。
+
 ## WS_VISIBLE で作るポップアップ (guest/createvis.golden、808 と CI の Windows、2026-12-21、体験版 c02c)
 
 - Delphi の TApplication と同じ様式 0x94CA0000 (WS_POPUP | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX)、位置 (512, 384)、大きさ 0: 作る列 (WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE) の後に、隠れて作ってから ShowWindow(SW_SHOW) を呼ぶのと同じ列 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで。大きさの無いポップアップの SW_SHOWDEFAULT とも同じ) を CreateWindowExA の中で送る。最後のエラーは 0 のまま返る。
@@ -143,6 +149,29 @@
 ## wvsprintfA (guest/wvsprintf.golden、808、2026-12-21、体験版 0b71)
 
 - 書式は wsprintfA と同じで、引数を渡した番地から 4 バイトずつ読む。最後のエラーは変えない。
+
+## アクセラレータの合い方と知らせ (guest/accelkeys.golden・accelansi.golden・accelinit.golden、CI と 808、2026-12-22、masu からの移植)
+
+- 引数の確かめの順は、メッセージの種類、NULL のウィンドウ、無いウィンドウ (1400)、表 (1403)。
+- 仮想キーの行は Shift・Ctrl・Alt の全てを比べ、文字の行は Alt だけを FALT と比べる。CapsLock と左右の Shift の片方だけの状態は見ない。
+- TranslateAcceleratorA は wParam の下位の二バイトを文字の列として読む。日本語版の WM_CHAR は上位のバイトが 0 でなければ上位から読み、WM_SYSCHAR は
+  いつも下位から読む。日本語版の WM_CHAR だけは最上位のビットが立つとどの行とも合わない。先頭のバイトに合わない次のバイトは U+30FB。
+- 番号 0 はメニューに番号 0 の区切りがあっても探さない。ウィンドウのメニューを先に、次にシステムメニューを探す。
+- 選べるかは項目と最上段の項目だけで決まり、間のポップアップの灰色は見ない。
+- WM_INITMENU を送る前に覚えるのは最上段の位置で、送った後のメニューの同じ位置の項目がポップアップなら WM_INITMENUPOPUP を送る。
+  番号の項目が消えていても WM_COMMAND は送り、WM_COMMAND を送る直前に番号の項目が無ければ WM_UNINITMENUPOPUP を送らない。
+- GetSystemMenu を呼んでいないウィンドウは、どれも同じシステムメニューを使う。GetSystemMenu はそのウィンドウだけの別のメニューを作る。
+- どの関数もプロセスで最初の GetSystemMetrics の準備をしない (guest/onceaccel.golden)。
+
+## アクセラレータの表 (guest/accelmake.golden・accelmake.ja-golden・bestfit.golden、CI と 808、2026-12-22、masu からの移植)
+
+- 作る関数が残す fVirt は下位の 7 ビットで、次の詰め物のバイトは 0 になる。W の負の数は NULL と 87 で、A の負の数は行を読む途中で落ちる。
+  読めない行は A が access violation、W が NULL (最後のエラーは変わらない)。
+- A で作る文字の行のキーは下位のバイトだけを読む。日本語版では先頭のバイトは 0、A0 は F8F0、FD から FF は F8F1 から F8F3 になる。
+- A で写す文字の行のキーは、一バイトの文字なら下位のバイトだけが替わり、UTF-16 の上位のバイトがそのまま残る。1252 は似た文字
+  (guest/bestfit.golden の 580 個) に替え、無ければ `?`。
+- 入れ物が NULL の写す関数は、数が負でも行の数を返す。
+- 資源の表の DestroyAcceleratorTable は、読んだ回数に達するまで FALSE を返して最後のエラーを変えない。
 
 ## ウィンドウのタイマの番号 0 (guest/timerzero.golden、808、2026-12-21)
 
@@ -186,6 +215,11 @@
 - SetWindowPos(HWND_TOP・HWND_BOTTOM、0x13) は WM_WINDOWPOSCHANGING を送り、並びが変わるときだけ WM_WINDOWPOSCHANGED (0x181B) も
   送る。
 - WS_EX_CLIENTEDGE のクライアントは四辺で 2 だけ内。
+
+## コントロールでないウィンドウの EnableWindow (guest/enabletop.golden、CI、2026-12-22)
+
+- 止めるときは、もう止まっていても WM_CANCELMODE を送る。WM_CANCELMODE の間はまだ WS_DISABLED が替わっておらず、WM_ENABLE の前に替わる。
+- 動いているウィンドウを動かしても何も送らない。子のウィンドウでも同じ。
 
 ## システムの範囲のメッセージの PostMessageA (guest/postsys.golden、CI の Windows Server 2025、2026-12-22、体験版 4666 の 2 回目の起動)
 
@@ -394,6 +428,10 @@
 - SetWindowLongA(GWL_WNDPROC) は最後のエラーを変えない。CallWindowProcA は前の (Static の) 手続きを呼び、最後のエラーを変えない。Static の手続きは WM_DWMNCRENDERINGCHANGED・WM_UAHDESTROYWINDOW・WM_DESTROY・WM_NCDESTROY に 0 を返す。
 - DestroyWindow は WM_DESTROY の手続きが最後のエラーを 1234 にしても、WM_NCDESTROY の前に 0 にする (壊すウィンドウ。子孫の WM_NCDESTROY は測っていない)。
 - CharPrevA は最後のエラーを変えず、プロセスで最初の GetSystemMetrics の準備を済ませない (後の AdjustWindowRectEx が最後のエラーを 0 にする)。
+
+## 灰色と無効の最上段の項目 (guest/graybar.golden、CI、2026-12-22)
+
+- 資源の GRAYED は 1、INACTIVE は 2、両方は 3 として GetMenuState に現れる。WM_UAHMEASUREMENUITEM の語と並べた長方形は、印の無い項目と同じ。
 
 ## 画面いっぱいに広げる (guest/fullwin.golden、CI の Windows、2026-12-22、体験版 2199)
 
