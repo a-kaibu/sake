@@ -89,7 +89,7 @@ const fn rule(dll: Dll) -> Left {
         Dll::Dwrite => Left::Always(WinError::INSUFFICIENT_BUFFER),
         Dll::Comctl32 => Left::Always(WinError::MOD_NOT_FOUND),
         Dll::D2d1 | Dll::D3d11 | Dll::D3d8 | Dll::D3d9 | Dll::Dinput8 | Dll::Dsound | Dll::Dxgi | Dll::Mpr | Dll::Msacm32 | Dll::Quartz | Dll::Uxtheme | Dll::Winmm | Dll::Xinput1_3 => Left::Always(WinError::SUCCESS),
-        Dll::D3dx9 => Left::Without(Witness::User32, WinError::SXS_KEY_NOT_FOUND, None),
+        Dll::D3dx9 | Dll::Msimg32 => Left::Without(Witness::User32, WinError::SXS_KEY_NOT_FOUND, None),
         Dll::Ddraw => Left::Without(Witness::Dxgi, WinError::SUCCESS, None),
         Dll::Gdi32 | Dll::Imm32 | Dll::User32 | Dll::Xinput1_4 => Left::Always(WinError::SXS_KEY_NOT_FOUND),
         Dll::Msvfw32 => Left::Without(Witness::Winmm, WinError::SUCCESS, Some(WinError::MOD_NOT_FOUND)),
@@ -98,7 +98,6 @@ const fn rule(dll: Dll) -> Left {
         Dll::Shcore | Dll::Shlwapi | Dll::Winhttp | Dll::Ws2_32 => Left::Without(Witness::Ucrtbase, WinError::SUCCESS, None),
         Dll::Shell32 => Left::Shell,
         Dll::Gdiplus => Left::Gdiplus,
-        Dll::Msimg32 => Left::Without(Witness::User32, WinError::SXS_KEY_NOT_FOUND, None),
         Dll::Wtsapi32 => Left::Without(Witness::Combase, WinError::FILE_NOT_FOUND, None),
         // sake の表は互換層だけの関数。
         Dll::Sake => Left::Unmeasured,
