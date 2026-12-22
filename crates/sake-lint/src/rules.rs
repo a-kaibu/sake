@@ -266,6 +266,8 @@ pub const RULES: &[Rule] = &[
     crate::fast::OBSERVED_RULE,
     crate::license::RULE,
     crate::x87::RULE,
+    crate::proof_vtables::RULE,
+    crate::flux_arms::RULE,
     crate::flux_ice::RULE,
     crate::flux_sigs::RULE,
     crate::query_scan::RULE,
