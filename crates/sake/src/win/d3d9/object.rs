@@ -113,23 +113,67 @@ pub(super) enum Kind {
     },
 }
 
-impl Kind {
-    /// この種類のオブジェクトの関数の表。作る所は表を選ばず、種類がただ一つに決める。
+/// COM のインターフェイス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ComKind {
+    /// IDirect3D9。
+    Factory,
+    /// IDirect3DDevice9。
+    Device,
+    /// IDirect3DSurface9。
+    Surface,
+    /// IDirect3DTexture9。
+    Texture,
+    /// IDirect3DVertexBuffer9。
+    VertexBuffer,
+    /// IDirect3DVertexDeclaration9。
+    Declaration,
+    /// IDirect3DPixelShader9。
+    PixelShader,
+    /// シェーダーの検査器。
+    Validator,
+    /// IDirect3DStateBlock9。
+    StateBlock,
+}
+
+impl ComKind {
+    /// 関数の表。作る所は表を選ばない。
     ///
     /// # 契約
-    /// - 後: 種類のインターフェイスの表 @kani(d3d9_kind_interfaces) @test(sake::guests d3d9init::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self) -> &Interface)]
-    pub(super) const fn interface(&self) -> &'static Interface {
+    /// - 後: インターフェイスの表 @test(sake::guests d3d9init::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self) -> &Interface)]
+    pub(super) const fn interface(self) -> &'static Interface {
         match self {
-            Kind::Factory => &vtables::IDIRECT3D9,
-            Kind::Device(_) => &vtables::IDIRECT3DDEVICE9,
-            Kind::Surface(_) => &vtables::IDIRECT3DSURFACE9,
-            Kind::Texture(_) => &vtables::IDIRECT3DTEXTURE9,
-            Kind::VertexBuffer(_) => &vtables::IDIRECT3DVERTEXBUFFER9,
-            Kind::Declaration { .. } => &vtables::IDIRECT3DVERTEXDECLARATION9,
-            Kind::PixelShader { .. } => &vtables::IDIRECT3DPIXELSHADER9,
-            Kind::Validator(_) => &vtables::IDIRECT3DSHADERVALIDATOR9,
-            Kind::StateBlock { .. } => &vtables::IDIRECT3DSTATEBLOCK9,
+            ComKind::Factory => &vtables::IDIRECT3D9,
+            ComKind::Device => &vtables::IDIRECT3DDEVICE9,
+            ComKind::Surface => &vtables::IDIRECT3DSURFACE9,
+            ComKind::Texture => &vtables::IDIRECT3DTEXTURE9,
+            ComKind::VertexBuffer => &vtables::IDIRECT3DVERTEXBUFFER9,
+            ComKind::Declaration => &vtables::IDIRECT3DVERTEXDECLARATION9,
+            ComKind::PixelShader => &vtables::IDIRECT3DPIXELSHADER9,
+            ComKind::Validator => &vtables::IDIRECT3DSHADERVALIDATOR9,
+            ComKind::StateBlock => &vtables::IDIRECT3DSTATEBLOCK9,
+        }
+    }
+}
+
+impl Kind {
+    /// この種類のオブジェクトのインターフェイス。
+    ///
+    /// # 契約
+    /// - 後: 種類がただ一つに決めるインターフェイス @kani(d3d9_kind_interfaces) @test(sake::guests d3d9init::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> ComKind)]
+    pub(super) const fn com_kind(&self) -> ComKind {
+        match self {
+            Kind::Factory => ComKind::Factory,
+            Kind::Device(_) => ComKind::Device,
+            Kind::Surface(_) => ComKind::Surface,
+            Kind::Texture(_) => ComKind::Texture,
+            Kind::VertexBuffer(_) => ComKind::VertexBuffer,
+            Kind::Declaration { .. } => ComKind::Declaration,
+            Kind::PixelShader { .. } => ComKind::PixelShader,
+            Kind::Validator(_) => ComKind::Validator,
+            Kind::StateBlock { .. } => ComKind::StateBlock,
         }
     }
 
@@ -475,7 +519,7 @@ impl D3d9 {
 /// 篩型で絞らない: 参照の数はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Kind) -> Result<u32, End>)]
 pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d9>, refs: u32, kind: Kind) -> Result<u32, End> {
-    let addr = ctx.com_object(kind.interface())?;
+    let addr = ctx.com_object(kind.com_kind().interface())?;
     ctx.dll_mut().adopt(addr, refs, kind);
     Ok(addr)
 }
