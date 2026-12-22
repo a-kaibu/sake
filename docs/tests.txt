@@ -892,6 +892,8 @@ sake::guests enddisp::any_working_host_matches_windows
 sake::guests enddisp::the_default_host_matches_windows
 sake::guests endstray::any_working_host_matches_windows
 sake::guests endstray::the_default_host_matches_windows
+sake::guests entryret::any_working_host_matches_windows
+sake::guests entryret::the_default_host_matches_windows
 sake::guests environ::any_working_host_matches_windows
 sake::guests environ::the_default_host_matches_windows
 sake::guests envw::any_working_host_matches_windows

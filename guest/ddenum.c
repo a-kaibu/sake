@@ -36,7 +36,7 @@ static HRESULT WINAPI modes_stop_cb(DDSURFACEDESC2 *desc, void *ctx) {
     return 0;
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -111,5 +111,5 @@ int WINAPI entry(void) {
     line("vblank", (DWORD)dd7->vtbl->get_vertical_blank_status(dd7, (BOOL *)&vblank));
 
     ExitProcess(42);
-    return 42;
+    ExitProcess(42);
 }

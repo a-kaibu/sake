@@ -174,7 +174,7 @@ static void dump_tex(SURFACE *tex, const char *tag) {
     tex->vtbl->unlock(tex, NULL);
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -325,5 +325,5 @@ int WINAPI entry(void) {
     line("vbqi-bogus", (DWORD)vb->vtbl->query_interface(vb, &IID_BOGUS, &qiout));
     (void)rt;
     ExitProcess(42);
-    return 42;
+    ExitProcess(42);
 }

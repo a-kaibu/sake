@@ -253,7 +253,7 @@ static void picture(const CANVAS *c, const char *text, int height, int weight) {
     unfont(c, made);
 }
 
-int entry(void) {
+void entry(void) {
     /* あ 家 ア 襲 漢 と、二つの半角の組。 */
     static const char LETTERS[] = "\x82\xa0\x89\xc6\x83\x41\x8f\x50\x8a\xbf|_g@";
     static const int WEIGHTS[] = {0, 100, 400, 550, 600, 700, 900};
@@ -273,7 +273,7 @@ int entry(void) {
     wide = canvas(490, 62, 24);
     deep = canvas(200, 62, 32);
     if (small.bits == NULL || middle.bits == NULL || wide.bits == NULL || deep.bits == NULL) {
-        return 1;
+        ExitProcess(1);
     }
     for (i = 0; i < 7; i++) {
         metrics(&small, 40, WEIGHTS[i]);
@@ -321,5 +321,5 @@ int entry(void) {
     errors(&small);
     picture(&small, "\x82\xa0", 23, 400);
     picture(&small, "\x82\xa0", 24, 700);
-    return 42;
+    ExitProcess(42);
 }

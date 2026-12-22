@@ -167,7 +167,7 @@ static void blend_case(DEV *dev, SURFACE *rt, const char *tag, DWORD clearcolor,
     dev->vtbl->set_render_state(dev, D3DRS_DESTBLEND, D3DBLEND_ZERO);
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -291,5 +291,5 @@ int WINAPI entry(void) {
     dev->vtbl->set_render_state(dev, D3DRS_SRCBLEND, 99);
     blend_case(dev, rt, "blend99draw", 0x00646464, 0x80ff0000, 1, 99, D3DBLEND_INVSRCALPHA);
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }
