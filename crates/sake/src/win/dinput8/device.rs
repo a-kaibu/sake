@@ -1,6 +1,8 @@
 //! 装置の取得の規則: 協調レベル・取得・失うこと・状態を読めるか。ゲストのメモリにも窓にも触れない純粋な規則で、全ての入力を
 //! Kani で確かめ、Windows 実機 (guest/dinput8.golden・guest/dinputfg.golden) と照合する。
 
+use super::object::Edition;
+use crate::win::error::WinError;
 use crate::win::user32::Hwnd;
 
 /// S_FALSE (取得は既に取得していた、解放は取得していなかった)。
@@ -92,8 +94,54 @@ pub(crate) struct Device {
 pub(crate) struct Acquired {
     /// 返す値。
     pub(crate) result: u32,
-    /// 最後のエラーを 0 にするか。
-    pub(crate) clears_error: bool,
+    /// 前面のウィンドウに結び付けて (DISCL_FOREGROUND) 取得したか。
+    pub(crate) foreground: bool,
+}
+
+/// 取得の前の、最後のエラーに効く様子 (DLL ごとに違う)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Before {
+    /// dinput.dll。
+    Classic {
+        /// 他の dinput.dll の装置を取得しているか。
+        others: bool,
+    },
+    /// dinput8.dll。
+    Eight {
+        /// このプロセスで初めての取得か。
+        first: bool,
+    },
+}
+
+/// 成功した取得の後の最後のエラー (`None` は変えない)。`foreground` は [`Acquired::foreground`]。
+///
+/// # 契約
+/// - 拒む: 無し
+/// - 後: dinput.dll は、他の装置を取得していなくて DISCL_FOREGROUND なら 0、他は ERROR_INVALID_HANDLE。dinput8.dll は、DISCL_FOREGROUND かプロセスで初めての取得なら 0、他は変えない @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @test(sake::guests dinput8::the_default_host_matches_windows) @kani(dinput_last_errors)
+///
+/// 篩型で絞らない: どの組でも (場合を分けるだけ)
+#[flux_rs::spec(fn(Before, bool) -> Option<WinError>)]
+pub(crate) const fn error_after_acquire(before: Before, foreground: bool) -> Option<WinError> {
+    match (before, foreground) {
+        (Before::Classic { others: false } | Before::Eight { .. }, true) | (Before::Eight { first: true }, false) => Some(WinError::SUCCESS),
+        (Before::Classic { .. }, _) => Some(WinError::INVALID_HANDLE),
+        (Before::Eight { first: false }, false) => None,
+    }
+}
+
+/// 解放の答え `result` の後の最後のエラー (`None` は変えない)。
+///
+/// # 契約
+/// - 拒む: 無し
+/// - 後: dinput.dll の、取得していた装置の解放だけが ERROR_INVALID_HANDLE にする @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_last_errors)
+///
+/// 篩型で絞らない: 答えはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Edition, u32) -> Option<WinError>)]
+pub(crate) const fn error_after_unacquire(edition: Edition, result: u32) -> Option<WinError> {
+    match edition {
+        Edition::Classic if result == DI_OK => Some(WinError::INVALID_HANDLE),
+        Edition::Classic | Edition::Eight => None,
+    }
 }
 
 /// SetCooperativeLevel の旗とウィンドウの答え。
@@ -193,31 +241,31 @@ impl Device {
         DI_OK
     }
 
-    /// 取得する。`keys` は今までに届いたキーの出来事の数、`first` はこのプロセスでまだどの装置も取得していないか。
+    /// 取得する。`keys` は今までに届いたキーの出来事の数。
     ///
     /// # 契約
-    /// - 後: 形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE でどちらも何も変えない。DISCL_FOREGROUND のウィンドウが前面でなければ、失った取得も忘れて DIERR_OTHERAPPHASPRIO。他は取得して DI_OK で、DISCL_FOREGROUND の取得とプロセスの初めての取得だけが最後のエラーを 0 にする @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
+    /// - 後: 形式を据えていなければ DIERR_INVALIDPARAM、既に取得していれば S_FALSE でどちらも何も変えない。DISCL_FOREGROUND のウィンドウが前面でなければ、失った取得も忘れて DIERR_OTHERAPPHASPRIO。他は取得して DI_OK @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows) @kani(dinput_device_steps)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 回数と数はどの値でも (比べて覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, Front, u64, bool) -> Acquired)]
-    pub(crate) fn acquire(&mut self, front: Front, keys: u64, first: bool) -> Acquired {
+    #[flux_rs::spec(fn(&mut Self, Front, u64) -> Acquired)]
+    pub(crate) fn acquire(&mut self, front: Front, keys: u64) -> Acquired {
         if !self.format {
-            return Acquired { result: DIERR_INVALIDPARAM, clears_error: false };
+            return Acquired { result: DIERR_INVALIDPARAM, foreground: false };
         }
         if matches!(self.standing(front), Standing::Acquired { .. }) {
-            return Acquired { result: S_FALSE, clears_error: false };
+            return Acquired { result: S_FALSE, foreground: false };
         }
         let losses = match (self.level, front.losses) {
             (Level::Unset | Level::Background, _) => None,
             (Level::Foreground(hwnd), Some(losses)) if front.hwnd == Some(hwnd) => Some(losses),
             (Level::Foreground(_), _) => {
                 self.hold = Hold::Idle;
-                return Acquired { result: DIERR_OTHERAPPHASPRIO, clears_error: false };
+                return Acquired { result: DIERR_OTHERAPPHASPRIO, foreground: false };
             }
         };
         self.hold = Hold::Held { since: keys, losses };
-        Acquired { result: DI_OK, clears_error: first || losses.is_some() }
+        Acquired { result: DI_OK, foreground: losses.is_some() }
     }
 
     /// 取得をやめる。

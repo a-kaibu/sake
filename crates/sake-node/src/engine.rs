@@ -184,9 +184,6 @@ pub fn store_word(addr: u32, len: u32, value: u32, running: u32) -> i32 {
     if filled { memory(false, addr, len, running) } else { -1 }
 }
 
-/// 表を持たないメモリのブロックが引く、何も載っていない表 (sake_node.wasm の記憶の中)。
-static NEVER_TABLE: [u32; sake_guestmem::tlb::TLB_WORDS] = abi::NEVER_TABLE;
-
 /// 状態の記憶に書く速い経路の番地。ブロックは sake_node.wasm の記憶を `env.guest` として import
 /// するので、表も領域もこの Wasm の記憶の中の番地のまま渡す。表が無いか項目の数が違えば、何も
 /// 載っていない表。番地が 32 ビットに収まらない (Wasm の記憶の中でない) なら失敗。
@@ -198,7 +195,7 @@ fn bases<B: Backing>(bus: &B) -> Result<abi::Bases, &'static str> {
     const FAR: &str = "速い経路の表が sake_node.wasm の記憶の中に無い";
     match bus.fast().filter(|fast| fast.table.slots() == sake_guestmem::tlb::TLB_SLOTS) {
         Some(fast) => Ok(abi::Bases { tlb: u32::try_from(fast.table.host_addr()).map_err(|_| FAR)?, region: fast.region }),
-        None => Ok(abi::Bases { tlb: u32::try_from(NEVER_TABLE.as_ptr().addr()).map_err(|_| FAR)?, region: 0 }),
+        None => Ok(abi::Bases { tlb: u32::try_from(abi::NEVER_TABLE.as_ptr().addr()).map_err(|_| FAR)?, region: 0 }),
     }
 }
 

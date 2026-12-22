@@ -13,7 +13,9 @@ mod crt;
 pub(crate) mod ctx;
 pub mod ddraw;
 pub mod d3dx9;
+pub mod dinput;
 pub mod dinput8;
+pub mod quartz;
 pub mod dsound;
 mod env;
 pub mod error;
@@ -392,9 +394,12 @@ pub struct Windows {
     winmm: winmm::Winmm,
     /// DirectDraw のオブジェクト。
     ddraw: ddraw::Ddraw,
-    /// DirectInput のオブジェクト。
+    /// D3DX 9 のバッファ。
     d3dx9: d3dx9::D3dx9,
+    /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
+    /// DirectShow のフィルタグラフ。
+    quartz: quartz::Quartz,
     dsound: dsound::Dsound,
     /// kernel32 の状態。
     kernel32: kernel32::Kernel32,
@@ -477,6 +482,8 @@ pub struct Core {
     pub(in crate::win) modules: Vec<modules::Module>,
     /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
     pub(in crate::win) periods: winmm::timer::Periods,
+    /// スレッド環境に時計の値を最後に置いたスレッドと、その時刻 ([`Windows::show_clock`])。
+    pub(in crate::win) clock_shown: Option<(ThreadId, kome::Instant)>,
     /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
     pub(in crate::win) message_filter: user32::filter::MessageFilter,
     /// 起こされ方で決まる権利 (管理者に上げたか)。
@@ -630,6 +637,7 @@ impl Windows {
             ddraw: ddraw::Ddraw::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
+            quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
             kernel32: kernel32::Kernel32::new(),
             ole32: ole32::Ole32::default(),

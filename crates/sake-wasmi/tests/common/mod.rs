@@ -101,8 +101,9 @@ impl Backing for Watched {
         None
     }
 
-    fn missed(&mut self, _: u32, _: bool) {
+    fn missed(&mut self, _: u32, _: bool) -> sake_guestmem::backing::Filled {
         // 表が無いので載せる所が無い。
+        sake_guestmem::backing::Filled::Any
     }
 
     fn protect_code(&mut self, _: Page) -> bool {

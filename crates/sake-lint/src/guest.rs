@@ -82,6 +82,11 @@ pub(crate) fn raw_width_error(repo: &mut Repo) {
 const AGAIN: &str = "again(";
 /// 同じゲストが両方を呼ぶと、割り込みの遅れで一度だけ外れて見える性質を比べる呼び出しの組。
 const SHARED_ANSWERS: [(&str, &str); 2] = [("GetTickCount()", "timeGetTime()"), ("GetTempFileNameA(", "+ 1u")];
+/// 両方を呼ぶが互いには比べないファイルと理由。
+const NOT_COMPARED: [(&str, &str); 2] = [
+    ("guest/clockspin.c", "それぞれの時計を、同じ時計の前の値とだけ比べる"),
+    ("guest/crt/proofs/kernelbase.c", "証明が置いた値と比べる (時計は動かない)"),
+];
 /// 自己試験に使う、他のプロセスが動かす値のゲスト。
 const SHARED_GUESTS: [&str; 2] = ["guest/tickcount.c", "guest/tmpname.c"];
 
@@ -93,6 +98,9 @@ pub fn shared_answers(repo: &Repo, report: &mut Report) {
         }
     }
     for (path, text) in repo.under(GUEST_DIR, ".c") {
+        if NOT_COMPARED.iter().any(|(known, _)| *known == path) {
+            continue;
+        }
         if !text.contains(AGAIN) && let Some((first, second)) = SHARED_ANSWERS.iter().find(|&&pair| compares(text, pair)) {
             report.add(path, 1, format!("{first} と {second} の比べた答えは、他のプロセスや割り込みの遅れで一度だけ外れる: {AGAIN}…) (guest/again.h) で確かめる"));
         }
