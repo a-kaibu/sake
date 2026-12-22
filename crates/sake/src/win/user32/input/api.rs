@@ -14,7 +14,8 @@ use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE};
 use crate::win::user32::defproc::SIZE_RESTORED;
-use crate::win::user32::input::{self, OTHER_APP_THREAD, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver, point_lparam};
+use crate::win::user32::input::pointer::absolute_pixel;
+use crate::win::user32::input::{self, OTHER_APP_THREAD, SCREEN, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING, activation_steps, deactivation_steps, deliver, point_lparam};
 use crate::win::user32::menu::{INIT_RESULT, WM_UAHINITMENU};
 use crate::win::user32::input::keys::{VK_PACKET, us_char};
 use crate::win::user32::msg::{post, read_msg};
@@ -58,8 +59,8 @@ const INPUT_KEYBOARD: u32 = 1;
 const KEYEVENTF_EXTENDEDKEY: u32 = 0x0001;
 const KEYEVENTF_KEYUP: u32 = 0x0002;
 const KEYEVENTF_UNICODE: u32 = 0x0004;
-/// MOUSEEVENTF_MOVE (MOUSEEVENTF_ABSOLUTE の無い、相対の動き)。
-const MOUSEEVENTF_MOVE: u32 = 0x0001;
+/// MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_MOVE (画面を 65536 に分けた位置への動き)。
+const MOUSEEVENTF_MOVE_TO: u32 = 0x8001;
 /// 扱う MOUSEEVENTF_* (ボタンとホイール) と、その出来事。
 const MOUSE_FLAGS: [(u32, Option<(Button, bool)>); 7] = [
     (0x0002, Some((Button::Left, true))),
@@ -589,20 +590,15 @@ const fn raw_input(words: [u32; 7]) -> RawInput {
 enum Injected {
     /// ホストからも来る出来事。
     Event(InputEvent),
-    /// マウスの相対の動き。
-    MoveBy {
-        /// 右への動き。
-        dx: i32,
-        /// 下への動き。
-        dy: i32,
-    },
+    /// マウスの、画面の画素への動き。
+    MoveTo(Point),
 }
 
 /// INPUT 一つを出来事にする。
 ///
 /// # 契約
-/// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、相対の動きかボタンかホイールの一つ以外の MOUSEEVENTF、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
-/// - 後: INPUT 一つの出来事 (キー、文字、相対の動き、ボタン、ホイール)
+/// - 拒む: 時刻の指定、KEYEVENTF_SCANCODE と知らない旗、仮想キーか拡張キーを伴う KEYEVENTF_UNICODE、256 以上の仮想キー、8 ビットを超える走査コード、位置への動きかボタンかホイールの一つ以外の MOUSEEVENTF (相対の動きはポインタの加速を受ける)、0 から 65535 でない位置、16 ビットを超えるホイールの量、INPUT_HARDWARE と知らない種類なら `End`
+/// - 後: INPUT 一つの出来事 (キー、文字、位置への動き、ボタン、ホイール)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
@@ -632,8 +628,11 @@ fn input_event(words: [u32; 7]) -> Result<Injected, End> {
             if time != 0 {
                 return Err(unsupported(API, User32Case::TimedInput));
             }
-            if flags == MOUSEEVENTF_MOVE {
-                return Ok(Injected::MoveBy { dx, dy });
+            if flags == MOUSEEVENTF_MOVE_TO {
+                return match (absolute_pixel(dx, SCREEN.x), absolute_pixel(dy, SCREEN.y)) {
+                    (Some(x), Some(y)) => Ok(Injected::MoveTo(Point { x, y })),
+                    (_, _) => Err(unsupported(API, User32Case::OtherMouseEvent)),
+                };
             }
             let mut found = MOUSE_FLAGS.iter().filter(|(flag, _)| flags & flag != 0);
             let known = MOUSE_FLAGS.iter().fold(0, |all, (flag, _)| all | flag);
@@ -677,7 +676,7 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
         let (user, core, env) = ctx.parts();
         match event {
             Injected::Event(event) => input::inject_event(user, core.process, env, event)?,
-            Injected::MoveBy { dx, dy } => input::move_by(user, core.process, env, dx, dy)?,
+            Injected::MoveTo(to) => input::move_to(user, core.process, env, to)?,
         }
     }
     Ok(Reply::Return(count))

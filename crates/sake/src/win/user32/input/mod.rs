@@ -540,7 +540,7 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
     }
 }
 
-/// マウスを今の位置から (`dx`, `dy`) だけ動かす (SendInput の MOUSEEVENTF_MOVE)。
+/// マウスを `to` へ動かす (SendInput の MOUSEEVENTF_ABSOLUTE)。動きは今のカーソルの位置からの差。
 ///
 /// # 契約
 /// - 拒む: [`move_cursor`] の拒むもの
@@ -548,12 +548,12 @@ pub fn inject_event(user: &mut User, process: ProcessId, env: &mut Env<'_>, even
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 動きを足した後で積む途中で止まる
 ///
-/// 篩型で絞らない: 動きはどの値でも (足して画面の内へ収めるだけ)
-#[flux_rs::spec(fn(&mut User, ProcessId, &mut Env, i32, i32) -> Result<(), End>)]
-pub(super) fn move_by(user: &mut User, process: ProcessId, env: &mut Env<'_>, dx: i32, dy: i32) -> Result<(), End> {
-    user.desktop.pointer.moved(pointer::Travel { x: dx, y: dy, wheel: 0 });
+/// 篩型で絞らない: 位置はどの値でも (差を足して画面の内へ収めるだけ)
+#[flux_rs::spec(fn(&mut User, ProcessId, &mut Env, Point) -> Result<(), End>)]
+pub(super) fn move_to(user: &mut User, process: ProcessId, env: &mut Env<'_>, to: Point) -> Result<(), End> {
     let from = user.desktop.cursor;
-    move_cursor(user, process, env, from.x.saturating_add(dx), from.y.saturating_add(dy))
+    user.desktop.pointer.moved(pointer::Travel { x: to.x.wrapping_sub(from.x), y: to.y.wrapping_sub(from.y), wheel: 0 });
+    move_cursor(user, process, env, to.x, to.y)
 }
 
 /// # 契約

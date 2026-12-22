@@ -1,4 +1,4 @@
-//! マウスの動きの合計とボタンの最後の出来事: DirectInput の装置が読む、ウィンドウにもフォーカスにも依らないマウスの状態。
+//! マウスの動きの合計と押しているボタン: DirectInput の装置が読む、ウィンドウにもフォーカスにも依らないマウスの状態。
 //!
 //! 動きは合計で覚えるので、装置は最後に読んだときの合計を持つだけで、読んでからの動きを差で作れる (走査コードの
 //! [`super::scans::Scans`] と同じ作り)。SetCursorPos はカーソルだけを動かし、ここには載らない (guest/dinput5.golden の cursor_pos)。
@@ -37,28 +37,18 @@ impl Travel {
     }
 }
 
-/// 一つのボタンの最後の出来事。
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Last {
-    /// 押したか。
-    down: bool,
-    /// 出来事の通し番号 (1 から。0 はまだ無い)。
-    at: u64,
-}
-
-/// マウスの動きの合計と、左・右・中のボタンの最後の出来事。
+/// マウスの動きの合計と、左・右・中のボタンを押しているか。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pointer {
     travel: Travel,
     /// ホストのポインタの最後の位置 (ホストは位置だけを知らせるので、差が動きになる)。
     at: Point,
-    buttons: [Last; 3],
-    events: u64,
+    buttons: [bool; 3],
 }
 
 impl Default for Pointer {
     fn default() -> Pointer {
-        Pointer { travel: Travel::default(), at: Point { x: SCREEN.x / 2, y: SCREEN.y / 2 }, buttons: [Last::default(); 3], events: 0 }
+        Pointer { travel: Travel::default(), at: Point { x: SCREEN.x / 2, y: SCREEN.y / 2 }, buttons: [false; 3] }
     }
 }
 
@@ -86,18 +76,6 @@ impl Pointer {
         self.travel
     }
 
-    /// 今までのボタンの出来事の数。
-    ///
-    /// # 契約
-    /// - 後: 今までの [`Pointer::press`] の数 @kani(user_pointer_buttons)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (読むだけ)
-    #[flux_rs::spec(fn(&Self) -> u64)]
-    #[must_use]
-    pub const fn events(&self) -> u64 {
-        self.events
-    }
-
     /// 動きを足す。
     ///
     /// # 契約
@@ -121,24 +99,37 @@ impl Pointer {
     /// ボタンの出来事を一つ覚える。
     ///
     /// # 契約
-    /// - 後: 出来事の数は一つ増え、そのボタンの最後の出来事はこれ。他のボタンは変えない @kani(user_pointer_buttons)
+    /// - 後: そのボタンを押しているかは `down`。他のボタンは変えない @kani(user_pointer_buttons)
     /// - 変える: self
     pub fn press(&mut self, button: Button, down: bool) {
-        self.events = self.events.wrapping_add(1);
-        if let Some(last) = self.buttons.get_mut(slot(button)) {
-            *last = Last { down, at: self.events };
+        if let Some(held) = self.buttons.get_mut(slot(button)) {
+            *held = down;
         }
     }
 
-    /// `since` 個目の後の出来事だけを見た、左・右・中のボタンの状態。
+    /// 左・右・中のボタンの状態 (取得の前から押しているものも含む。guest/dinput5.golden の held.state)。
     ///
     /// # 契約
-    /// - 後: 最後の出来事が `since` 個目の後で押したものなら 0x80、他は 0 @kani(user_pointer_buttons)
-    ///
-    /// 篩型で絞らない: 数はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&Self, u64) -> [u8; 3])]
+    /// - 後: 押しているボタンが 0x80、他は 0 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_buttons)
     #[must_use]
-    pub fn since(&self, since: u64) -> [u8; 3] {
-        self.buttons.map(|last| if last.down && last.at > since { 0x80 } else { 0 })
+    pub fn buttons(&self) -> [u8; 3] {
+        self.buttons.map(|held| if held { 0x80 } else { 0 })
+    }
+}
+
+/// MOUSEEVENTF_ABSOLUTE の 0 から 65535 の座標 `at` の、長さ `extent` の画面の画素 (実機は小数を切り捨てる)。
+///
+/// # 契約
+/// - 拒む: 0 から 65535 でない座標なら `None`
+/// - 前: `extent` は 0 から 0x7FFF
+/// - 後: 画面を 65536 に分けた座標のある画素 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_absolute_pixel)
+///
+/// 篩型で絞らない: 座標はどの値でも (範囲を確かめる)
+#[flux_rs::spec(fn(i32, i32) -> Option<i32>)]
+#[must_use]
+pub const fn absolute_pixel(at: i32, extent: i32) -> Option<i32> {
+    match at {
+        0..=0xFFFF => Some(at.wrapping_mul(extent) >> 16),
+        _ => None,
     }
 }

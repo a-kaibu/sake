@@ -223,7 +223,7 @@ cases! {
         OtherMenuState = "MFS_CHECKED の他の状態",
         OtherMenuStateMask = "MIIM_STATE の他の欄",
         OtherMenuType = "MFT_STRING の他の種類",
-        OtherMouseEvent = "ボタンかホイールの一つ以外の MOUSEEVENTF (移動・XBUTTON・横のホイール・組)",
+        OtherMouseEvent = "画面の内の位置への動きかボタンかホイールの一つ以外の MOUSEEVENTF (相対の移動・XBUTTON・横のホイール・組)",
         OtherOverlappedStyle = "題名の欄・システムメニュー・最小化と最大化のボタン・大きさを変える枠以外の様式の重なるウィンドウ",
         OtherSetIcon = "ICON_BIG の他か NULL のアイコンの WM_SETICON",
         OtherSetWindowPosFlags = "SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組",

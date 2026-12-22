@@ -497,7 +497,7 @@ pub(crate) fn unacquire(ctx: &mut Ctx<'_, '_, Dinput8>, (this,): (u32,)) -> Resu
 ///
 /// # 契約
 /// - 拒む: 装置でないポインタなら `End`。書けない番地なら access violation
-/// - 後: [`Device::readable`] の失敗の値なら何も書かない。読めれば、取得してから届いたキーの出来事だけの状態か、前に読んでからのマウスの動きと取得してから押したボタンを書いて DI_OK。最後のエラーは変えない @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows)
+/// - 後: [`Device::readable`] の失敗の値なら何も書かない。読めれば、取得してから届いたキーの出来事だけの状態か、前に読んでからのマウスの動きと押しているボタンを書いて DI_OK。最後のエラーは変えない @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinputfg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -522,7 +522,7 @@ pub(crate) fn get_device_state(ctx: &mut Ctx<'_, '_, Dinput8>, (this, size, data
         }
         Gear::Mouse(read) => {
             let travel = needs::travel(ctx);
-            let state = mouse::state(travel.since(read), needs::buttons_since(ctx, since));
+            let state = mouse::state(travel.since(read), needs::buttons(ctx));
             ctx.dll_mut().objects.read_to(this, travel);
             ctx.write_or_raise(data, &state)?
         }

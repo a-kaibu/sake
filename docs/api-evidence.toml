@@ -90,7 +90,7 @@ domain = "三つの軸の動きと三つのボタンのバイトの全ての値"
 apis = ["dinput!IDirectInputDevice::GetDeviceState"]
 clauses = []
 kani = "user_pointer_buttons"
-domain = "任意の二つのボタンの出来事と任意の境"
+domain = "任意の二つのボタンの出来事"
 
 [[check]]
 apis = ["dinput!IDirectInputDevice::SetDataFormat"]
@@ -1855,6 +1855,12 @@ domain = "i386 の通常の W 登録、同一所有者の大小違いの W 重�
 # 登録の五行だけの SHA-256 (CRLF): f1446008e07c0d0b4c60fe2886728a342f62bd5b667fbb89732f905c44804331
 # 元の w/s/a は別プロセス。classexw は 2 種の W 照会の成功も含めた別の PE で、三手順と引数なしの通しを比較。
 # A の照会の所有者、短い宣言の後の W 照会の失敗も観測したが、いずれも実装の照会範囲・golden には含めない。
+
+[[check]]
+apis = ["user32!SendInput"]
+clauses = []
+kani = "user_absolute_pixel"
+domain = "全ての 32 ビットの座標と 0x7FFF までの画面の長さ"
 
 [[check]]
 apis = ["user32!SetMenu"]

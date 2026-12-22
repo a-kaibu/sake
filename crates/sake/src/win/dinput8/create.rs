@@ -16,14 +16,14 @@ const DIERR_BETADIRECTINPUTVERSION: u32 = 0x8007_0481;
 /// 世代 `edition` の DLL に版 `version` を求めた失敗の値。
 ///
 /// # 契約
-/// - 拒む: 失敗しない版 (dinput8.dll は 0x0800、dinput.dll は 0x0300・0x0500・0x050A・0x05B2・0x0700) は `None`
+/// - 拒む: 失敗しない版 (dinput8.dll は 0x0800、dinput.dll は 0x0300・0x0500・0x050A・0x05B2・0x0602・0x061A・0x0700) は `None`
 /// - 後: 0 は DIERR_NOTINITIALIZED、古い版は DIERR_BETADIRECTINPUTVERSION、新しい版は DIERR_OLDDIRECTINPUTVERSION @test(sake::guests dinput8::the_default_host_matches_windows) @test(sake::guests dinput5::the_default_host_matches_windows) @kani(dinput_version)
 ///
 /// 篩型で絞らない: 版はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Edition, u32) -> Option<u32>)]
 pub(crate) const fn version_failure(edition: Edition, version: u32) -> Option<u32> {
     let (known, newest) = match edition {
-        Edition::Classic => (matches!(version, 0x0300 | 0x0500 | 0x050A | 0x05B2 | CLASSIC_VERSION), CLASSIC_VERSION),
+        Edition::Classic => (matches!(version, 0x0300 | 0x0500 | 0x050A | 0x05B2 | 0x0602 | 0x061A | CLASSIC_VERSION), CLASSIC_VERSION),
         Edition::Eight => (version == VERSION, VERSION),
     };
     if known {

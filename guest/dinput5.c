@@ -232,6 +232,18 @@ static void send(LONG dx, LONG dy, DWORD data, DWORD flags) {
     settle();
 }
 
+/* 画素 (x, y) の真ん中を指す MOUSEEVENTF_ABSOLUTE の動き。画面は 1024x768 (gui の測定と同じ)。相対の動きは
+ * ポインタの加速で変わるので使わない。 */
+static void go(LONG x, LONG y) {
+    send(x * 64 + 32, (y * 65536 + 32768) / 768, 0, 0x8001u);
+}
+
+/* 0 から 65535 の座標の、カーソルの画素への対応。 */
+static void corner(LONG x, LONG y) {
+    send(x, y, 0, 0x8001u);
+    cursor("absolute");
+}
+
 static void *device_of(void *input, const char *name, const GUID *guid) {
     void *device = NULL;
     HRESULT hr;
@@ -250,6 +262,7 @@ void entry(void) {
     void *input = NULL;
     void *keyboard;
     void *mouse;
+    void *other;
     void *got;
     DATAFORMAT bad;
     HRESULT hr;
@@ -364,12 +377,12 @@ void entry(void) {
     mouse_state("front.mouse.state.20", mouse, 20u);
     format("front.mouse.format", mouse, &mouse_format);
     cooperate("front.mouse.coop", mouse, window, 6u);
-    send(5, 3, 0, 1u);
+    go(205, 173);
     cursor("move.cursor");
     mouse_state("move", mouse, 16u);
     mouse_state("move.again", mouse, 16u);
-    send(2, -1, 0, 1u);
-    send(1, -1, 0, 1u);
+    go(207, 172);
+    go(208, 171);
     cursor("move.twice.cursor");
     mouse_state("move.twice", mouse, 16u);
     send(0, 0, 120, MOUSEEVENTF_WHEEL);
@@ -387,7 +400,9 @@ void entry(void) {
     SetCursorPos(210, 180);
     settle();
     mouse_state("cursor_pos", mouse, 16u);
-    send(3, 0, 0, 1u);
+    go(213, 181);
+    cursor("after_cursor_pos.cursor");
+    mouse_state("after_cursor_pos", mouse, 16u);
     simple("front.mouse.unacquire", mouse, 8);
     simple("front.mouse.unacquire.again", mouse, 8);
     mouse_state("front.mouse.state.after", mouse, 16u);
@@ -395,13 +410,48 @@ void entry(void) {
     mouse_state("front.mouse.reacquired", mouse, 16u);
     simple("held.unacquire", mouse, 8);
     send(0, 0, 0, MOUSEEVENTF_LEFTDOWN);
-    send(4, 2, 0, 1u);
+    go(217, 183);
     simple("held.acquire", mouse, 7);
     mouse_state("held.state", mouse, 16u);
     send(0, 0, 0, MOUSEEVENTF_LEFTUP);
     mouse_state("held.up", mouse, 16u);
     simple("front.keyboard.acquire", keyboard, 7);
     keyboard_state("front.keyboard.state", keyboard, 256u);
+
+    /* 最後のエラーの行列: 二つの装置の取得と解放の順。 */
+    simple("both.mouse.unacquire", mouse, 8);
+    simple("alone.keyboard.unacquire", keyboard, 8);
+    simple("alone.keyboard.acquire", keyboard, 7);
+    simple("alone.keyboard.unacquire", keyboard, 8);
+    simple("alone.keyboard.acquire", keyboard, 7);
+    simple("second.mouse.acquire", mouse, 7);
+    simple("second.keyboard.unacquire", keyboard, 8);
+    simple("second.keyboard.acquire", keyboard, 7);
+    simple("first.mouse.unacquire", mouse, 8);
+    simple("again.mouse.acquire", mouse, 7);
+    other = device_of(input, "other", &MOUSE);
+    format("other.format", other, &mouse_format);
+    cooperate("other.coop", other, window, 6u);
+    simple("other.acquire", other, 7);
+    go(219, 184);
+    mouse_state("other.state", other, 16u);
+    mouse_state("other.first.state", mouse, 16u);
+    simple("other.unacquire", other, 8);
+    line("other.release", SLOT(other, 2, REFFN)(other));
+
+    corner(0, 0);
+    corner(63, 85);
+    corner(64, 86);
+    corner(65, 87);
+    corner(127, 170);
+    corner(128, 171);
+    corner(32767, 32767);
+    corner(32768, 32768);
+    corner(65471, 65450);
+    corner(65472, 65451);
+    corner(65535, 65535);
+    go(200, 170);
+    mouse_state("absolute.state", mouse, 16u);
 
     line("keyboard.release", SLOT(keyboard, 2, REFFN)(keyboard));
     line("input.release.first", SLOT(input, 2, REFFN)(input));

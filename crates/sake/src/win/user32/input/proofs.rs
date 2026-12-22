@@ -95,7 +95,7 @@ fn user_pointer_travel() {
     assert_eq!((to.x.wrapping_add(left.x), to.y.wrapping_add(left.y), left.wheel), (next.x, next.y, 0));
 }
 
-/// 任意の二つのボタンの出来事と任意の境: 境の後の最後の出来事が押したものであるボタンだけが 0x80。
+/// 任意の二つのボタンの出来事: 最後の出来事が押したものであるボタンだけが 0x80。
 #[kani::proof]
 #[kani::unwind(4)]
 fn user_pointer_buttons() {
@@ -107,14 +107,12 @@ fn user_pointer_buttons() {
         _ => Button::Middle,
     };
     let mut pointer = Pointer::default();
-    let since: u64 = kani::any();
     let mut expected = [0u8; 3];
-    for at in 1..=2 {
+    for _ in 0..2 {
         let button = any();
         let down: bool = kani::any();
         pointer.press(button, down);
-        assert_eq!(pointer.events(), at);
-        let state = if down && at > since { 0x80 } else { 0 };
+        let state = if down { 0x80 } else { 0 };
         match button {
             Button::Left => expected[0] = state,
             Button::Right => expected[1] = state,
@@ -122,5 +120,21 @@ fn user_pointer_buttons() {
         }
         assert!(slot(button) < 3);
     }
-    assert_eq!(pointer.since(since), expected);
+    assert_eq!(pointer.buttons(), expected);
+}
+
+/// 全ての座標と画面の長さ: 画素は、65536 に分けた画面でその座標の入る一つで、画面の内にある。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_absolute_pixel() {
+    use super::pointer::absolute_pixel;
+    let at: i32 = kani::any();
+    let extent: i32 = kani::any();
+    kani::assume((0..=0x7FFF).contains(&extent));
+    let answer = absolute_pixel(at, extent);
+    assert_eq!(answer.is_some(), at >= 0 && at <= 65535);
+    if let Some(pixel) = answer {
+        let product = i64::from(at) * i64::from(extent);
+        assert!(i64::from(pixel) * 65536 <= product && product < (i64::from(pixel) + 1) * 65536);
+    }
 }

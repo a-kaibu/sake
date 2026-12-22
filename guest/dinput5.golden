@@ -39,6 +39,8 @@ version=0x00000300
 version=0x00000500
 version=0x0000050a
 version=0x000005b2
+version=0x00000602
+version=0x0000061a
 version=0x00000700
 create.no_instance=0x80070057 error=0x00000000
   out=0x00000000
@@ -150,6 +152,9 @@ right.up=0x00000000 error=0x000004d2
   x=0x00000000 y=0x00000000 z=0x00000000 buttons=0x00000000 after=0x55555555
 cursor_pos=0x00000000 error=0x000004d2
   x=0x00000000 y=0x00000000 z=0x00000000 buttons=0x00000000 after=0x55555555
+after_cursor_pos.cursor x=0x000000d5 y=0x000000b5
+after_cursor_pos=0x00000000 error=0x000004d2
+  x=0x00000003 y=0x00000001 z=0x00000000 buttons=0x00000000 after=0x55555555
 front.mouse.unacquire=0x00000000 error=0x000004d2
 front.mouse.unacquire.again=0x00000001 error=0x000004d2
 front.mouse.state.after=0x8007000c error=0x000004d2
@@ -160,12 +165,46 @@ front.mouse.reacquired=0x00000000 error=0x000004d2
 held.unacquire=0x00000000 error=0x000004d2
 held.acquire=0x00000000 error=0x00000000
 held.state=0x00000000 error=0x000004d2
-  x=0x00000000 y=0x00000000 z=0x00000000 buttons=0x00000000 after=0x55555555
+  x=0x00000000 y=0x00000000 z=0x00000000 buttons=0x00000080 after=0x55555555
 held.up=0x00000000 error=0x000004d2
   x=0x00000000 y=0x00000000 z=0x00000000 buttons=0x00000000 after=0x55555555
 front.keyboard.acquire=0x00000000 error=0x00000000
 front.keyboard.state=0x00000000 error=0x000004d2
   written=0x00000100
+both.mouse.unacquire=0x00000000 error=0x000004d2
+alone.keyboard.unacquire=0x00000000 error=0x000004d2
+alone.keyboard.acquire=0x00000000 error=0x00000000
+alone.keyboard.unacquire=0x00000000 error=0x000004d2
+alone.keyboard.acquire=0x00000000 error=0x00000000
+second.mouse.acquire=0x00000000 error=0x00000000
+second.keyboard.unacquire=0x00000000 error=0x000004d2
+second.keyboard.acquire=0x00000000 error=0x00000000
+first.mouse.unacquire=0x00000000 error=0x000004d2
+again.mouse.acquire=0x00000000 error=0x00000000
+other=0x00000000 error=0x00000000
+  out=0x00000001
+other.format=0x00000000 error=0x000004d2
+other.coop=0x00000000 error=0x000004d2
+other.acquire=0x00000000 error=0x00000000
+other.state=0x00000000 error=0x000004d2
+  x=0x00000002 y=0x00000001 z=0x00000000 buttons=0x00000000 after=0x55555555
+other.first.state=0x00000000 error=0x000004d2
+  x=0x00000002 y=0x00000001 z=0x00000000 buttons=0x00000000 after=0x55555555
+other.unacquire=0x00000000 error=0x000004d2
+other.release=0x00000000
+absolute x=0x00000000 y=0x00000000
+absolute x=0x00000000 y=0x00000000
+absolute x=0x00000001 y=0x00000001
+absolute x=0x00000001 y=0x00000001
+absolute x=0x00000001 y=0x00000001
+absolute x=0x00000002 y=0x00000002
+absolute x=0x000001ff y=0x0000017f
+absolute x=0x00000200 y=0x00000180
+absolute x=0x000003fe y=0x000002fe
+absolute x=0x000003ff y=0x000002ff
+absolute x=0x000003ff y=0x000002ff
+absolute.state=0x00000000 error=0x000004d2
+  x=0xffffffed y=0xfffffff2 z=0x00000000 buttons=0x00000000 after=0x55555555
 keyboard.release=0x00000000
 input.release.first=0x00000000
 mouse.after_input=0x00000000 error=0x000004d2
