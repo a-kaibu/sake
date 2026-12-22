@@ -128,6 +128,8 @@ pub fn compile(dir: &Path, out: &Path, name: &str) -> Result<PathBuf, String> {
             "-fno-builtin",
             "-fno-stack-protector",
             "-mno-stack-arg-probe",
+            // オブジェクトに作った時刻を書かない (同じ材料から同じ中身を作る)。
+            "-mno-incremental-linker-compatible",
             "-Wall",
             "-Wextra",
             "-Werror",

@@ -22,7 +22,7 @@ pub static APIS: [Api; 2] = [
 
 /// RaiseException の例外のアドレスの、関数の入口からの位置。Windows では関数の本体の中 (RtlRaiseException
 /// から戻る所) で、入口でも呼び出し元へ戻る所でもない (guest/seh.golden の raise)。入口の枠の中に置く。
-const RAISE_SITE: u32 = 8;
+pub(in crate::win::kernel32) const RAISE_SITE: u32 = 8;
 const _: () = assert!(RAISE_SITE < GATE_SLOT);
 
 /// 関数が求める配送。
@@ -32,6 +32,8 @@ pub enum Request {
     Raise(RaisedRecord),
     /// 続けられない失敗として、この記録をベクタ化された例外のハンドラだけに見せてプロセスを終える。
     Fail(RaisedRecord),
+    /// 呼び出し元へ戻る所で、デバッガへの文字列の例外を配る。
+    Print(super::print::Printed),
     /// 巻き戻す。
     Unwind {
         /// 行き先の登録 (0 は連なりの全て)。
@@ -171,7 +173,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
-    /// - 後: 例外なら呼び出し元へ戻る所の CONTEXT で配り、続けられない失敗ならベクタ化された例外のハンドラだけに見せてプロセスを終える。巻き戻しなら、EAX を戻す値にした呼び出し元へ戻る所の CONTEXT と (無ければ作った) 記録を置き、記録に巻き戻しの印を立てて連なりの先頭から巻き戻す。渡された記録が読めなければ読み込み、書けなければ書き込みの access violation を上げる @test(sake::guests seh::the_default_host_matches_windows) @test(unwinding_with_a_read_only_record_keeps_the_runtime_whole)
+    /// - 後: 例外と文字列の例外なら呼び出し元へ戻る所の CONTEXT で配り、続けられない失敗ならベクタ化された例外のハンドラだけに見せてプロセスを終える。巻き戻しなら、EAX を戻す値にした呼び出し元へ戻る所の CONTEXT と (無ければ作った) 記録を置き、記録に巻き戻しの印を立てて連なりの先頭から巻き戻す。渡された記録が読めなければ読み込み、書けなければ書き込みの access violation を上げる @test(sake::guests seh::the_default_host_matches_windows) @test(unwinding_with_a_read_only_record_keeps_the_runtime_whole)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     pub(in crate::win) fn seh(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, request: Request) -> Result<(), End> {
@@ -180,7 +182,8 @@ impl Windows {
         cpu.set_reg(Reg::Esp, frame.esp);
         match request {
             Request::Raise(RaisedRecord(record)) => self.dispatch(env, thread, sp, record, &encode(&cpu, frame.ret)),
-            Request::Fail(RaisedRecord(record)) => self.dispatch_as(env, thread, Kind::Fatal, sp, (record, &encode(&cpu, frame.ret))),
+            Request::Fail(RaisedRecord(record)) => self.dispatch_as(env, thread, (Kind::Fatal, sp), record, &encode(&cpu, frame.ret)),
+            Request::Print(printed) => self.print(env, thread, sp, printed, &encode(&cpu, frame.ret)),
             Request::Unwind { target, record, value } => {
                 cpu.set_reg(Reg::Eax, value);
                 let ctx = sp.wrapping_sub(CONTEXT_BYTES) & !3;
@@ -227,8 +230,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 行き先 (行き先が無い巻き戻しは連なりの終わり) に着けば CONTEXT で続ける (底の巻き戻しは元の例外の番号で終える)。行き先がある巻き戻しで連なりが終われば記録の番号でプロセスを終える。行き先より外の登録なら STATUS_INVALID_UNWIND_TARGET、スタックの外の登録なら STATUS_BAD_STACK を上げる。入れ子の登録と底の登録はその場で答えて外し、他はハンドラを呼ぶ @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, u32) -> Result<(), End>)]
@@ -240,7 +243,7 @@ impl Windows {
             if reg == block.target || (reg == NO_HANDLER && block.target == NO_HANDLER) {
                 return match block.kind {
                     Kind::Final => self.final_arrived(env, block),
-                    Kind::Unwind | Kind::Exception | Kind::Called | Kind::Fatal => self.continue_from(env, thread, block.context),
+                    Kind::Unwind | Kind::Exception | Kind::Called | Kind::WideText | Kind::AnsiText | Kind::Fatal => self.continue_from(env, thread, block.context),
                 };
             }
             if reg == NO_HANDLER {
@@ -295,8 +298,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 探し続けるなら呼んだ登録、衝突なら配送の文脈の登録を外して次から巻き戻す。他の答えは STATUS_INVALID_DISPOSITION を上げる @test(sake::guests seh::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, Disposition) -> Result<(), End>)]

@@ -206,6 +206,7 @@ OpenMutexA@12
 OpenMutexW@12
 OpenProcess@12
 OpenSemaphoreA@12
+OutputDebugStringW@4
 Process32First@8
 Process32Next@8
 QueryPerformanceCounter@4
@@ -270,8 +271,11 @@ WideCharToMultiByte@32
 WriteFile@20
 lstrcatA@8
 lstrcmpA@8
+lstrcmpW@8
 lstrcmpiA@8
+lstrcmpiW@8
 lstrcpyA@8
 lstrcpyW@8
 lstrcpynA@12
 lstrlenA@4
+lstrlenW@4

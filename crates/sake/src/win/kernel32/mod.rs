@@ -13,6 +13,7 @@ pub(super) mod compare;
 pub(in crate::win) mod sortkey;
 pub(super) mod console;
 pub(crate) mod ctype;
+pub(super) mod debug;
 pub(super) mod dostime;
 pub(super) mod dynamic;
 pub(super) mod environ;
@@ -196,7 +197,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 60] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 61] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -209,6 +210,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 60] = [
     &compare::APIS,
     &console::APIS,
     &ctype::APIS,
+    &debug::APIS,
     &dostime::APIS,
     &dynamic::APIS,
     &environ::APIS,
