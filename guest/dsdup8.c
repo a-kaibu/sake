@@ -112,6 +112,13 @@ static void sound(void *ds, DWORD size, DWORD flags) {
     if (buffer == NULL) {
         return;
     }
+    /* 範囲の外の値と、読む先の NULL (制御の旗の無いときにどちらの誤りが先か)。 */
+    line("bad.volume", (DWORD)SLOT(CALL1, buffer, 15)(buffer, 1));
+    line("bad.pan", (DWORD)SLOT(CALL1, buffer, 16)(buffer, 20000));
+    line("bad.frequency", (DWORD)SLOT(CALL1, buffer, 17)(buffer, 1));
+    line("null.volume", (DWORD)SLOT(CALL1, buffer, 6)(buffer, 0));
+    line("null.pan", (DWORD)SLOT(CALL1, buffer, 7)(buffer, 0));
+    line("null.frequency", (DWORD)SLOT(CALL1, buffer, 8)(buffer, 0));
     line("set.volume", (DWORD)SLOT(CALL1, buffer, 15)(buffer, (DWORD)-600));
     line("set.pan", (DWORD)SLOT(CALL1, buffer, 16)(buffer, 300));
     line("set.frequency", (DWORD)SLOT(CALL1, buffer, 17)(buffer, 11025));
