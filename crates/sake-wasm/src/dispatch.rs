@@ -416,8 +416,10 @@ impl<E, M> Translator<E, M> {
                 self.shelf.link(bus, eip, meter).map_err(Broken::Engine)?;
             }
             let Some(entry) = self.shelf.blocks.get_mut(eip) else { continue };
+            // 段は印を付ける前に写す (可変で借りた後に同じ欄を型紙で分けると Flux が止まる)。
+            let tier = entry.content.tier;
             let first = entry.entered();
-            let (stage, tier) = match entry.content.tier {
+            let (stage, tier) = match tier {
                 Tier::Baseline(_) | Tier::Settled => (Stage::Baseline, sake_meter::Tier::Baseline),
                 Tier::Optimized => (Stage::Optimized, sake_meter::Tier::Optimized),
             };

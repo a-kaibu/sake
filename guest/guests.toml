@@ -2623,6 +2623,23 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "loadiconw"
+about = "LoadIconW・LoadCursorW が A の版と同じハンドルと最後のエラーを返すことを確かめるゲスト (`guest/loadiconw.c`、資源は `guest/loadiconw.rc`)。"
+golden = true
+
+[[guest]]
+name = "widewin"
+about = "W のクラスとウィンドウを体験版 9e38 と同じ順に作って見せるゲスト (`guest/widewin.c`、資源は `guest/widewin.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "classdc"
+about = "CS_CLASSDC のクラスのウィンドウの間で共有する DC を確かめるゲスト (`guest/classdc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "toolhelp"
 about = "プロセスの一覧の写し (CreateToolhelp32Snapshot・Process32First・Process32Next) の最初・次・自分の項目、終わり、大きさの誤り、写しでないハンドルを確かめるゲスト (`guest/toolhelp.c`、体験版 0b71)。"
 golden = true
@@ -3529,3 +3546,53 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "sysmenustyle"
+about = "様式ごとのシステムメニューの項目を確かめるゲスト (`guest/sysmenustyle.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "monitorw"
+about = "GetMonitorInfoW の cbSize と装置名を確かめるゲスト (`guest/monitorw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showsized"
+about = "大きさを変えて活性になった後に SW_SHOWDEFAULT で見せるウィンドウを確かめるゲスト (`guest/showsized.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cryptmd5"
+about = "暗号のサービスの MD5 (CryptCreateHash など) を確かめるゲスト (`guest/cryptmd5.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wsprintfw"
+about = "wsprintfW の書式を確かめるゲスト (`guest/wsprintfw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cmpw"
+about = "lstrcmpW・lstrcmpiW・lstrlenW を確かめるゲスト (`guest/cmpw.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dbgstrv"
+about = "ベクタ化されたハンドラが見る OutputDebugStringW の二つの例外と、続けると答えたときを確かめるゲスト (`guest/dbgstrv.c`)。"
+golden = true
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dbgstrw"
+about = "デバッガの付いていないプロセスの OutputDebugStringW を確かめるゲスト (`guest/dbgstrw.c`)。"
+golden = true
+codepage = 1252
+safeseh = false

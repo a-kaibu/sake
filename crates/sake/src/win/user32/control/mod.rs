@@ -29,7 +29,7 @@ use crate::win::callback::{Arg, Then};
 use crate::win::{Reply, state};
 use super::dialog::template::ItemClass;
 use super::input::{WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE};
-use super::{Class, ClassEncoding, Hwnd, Role};
+use super::{Class, Encoding, Hwnd, Role};
 use self::combo::List;
 
 /// コントロールの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
@@ -211,7 +211,7 @@ impl SystemClass {
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<User>, SystemClass) -> Result<(u16, u32), End>)]
 pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> Result<(u16, u32), End> {
-    let key = super::class_key(class.name());
+    let key = super::class_key(class.name().to_vec());
     let found = match class.atom() {
         Some(atom) => ctx.dll().local.classes.contains_key(&atom).then_some(atom),
         None => ctx.dll().find_class(&key, 0),
@@ -235,7 +235,7 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
         SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
     };
     let entry = Class {
-        encoding: ClassEncoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
+        encoding: Encoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
         style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);
@@ -638,14 +638,15 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
                 Ok(text) => text,
                 Err(reply) => return Ok(reply),
             };
+            let title = super::wintext::title(ctx, &text)?;
             if let Kind::Edit { multiline, in_combo: false } = kind {
-                return edit::set_text(ctx, handle, multiline, text);
+                return edit::set_text(ctx, handle, multiline, title);
             }
-            ctx.dll_mut().windows.get_mut(&text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = text;
+            ctx.dll_mut().windows.get_mut(&text_owner).ok_or(state("文字を持つウィンドウが無い"))?.text = title;
             Ok(Reply::Return(TRUE))
         }
-        WM_GETTEXT => super::wintext::default_get_text(ctx, text_owner, wparam, lparam),
-        WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, text_owner))),
+        WM_GETTEXT => super::wintext::default_get_text(ctx, Encoding::Ansi, text_owner, wparam, lparam),
+        WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, Encoding::Ansi, text_owner).map(Reply::Return),
         WM_SETFONT => {
             if lparam != 0 && super::family::shown(ctx.dll(), handle) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));

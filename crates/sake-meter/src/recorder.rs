@@ -177,13 +177,12 @@ impl Blocks {
     }
 
     /// # 契約
-    /// - 後: 全ての段の、段・先頭の番地・数え @test(block_runs_are_summed_per_entry_and_tier)
+    /// - 後: 全ての段と、その数え @test(block_runs_are_summed_per_entry_and_tier)
     ///
-    /// 篩型で絞らない: 番地と数えはどの値でも (並べるだけ)
-    #[flux_rs::spec(fn(&Self) -> impl Iterator<Item = (Tier, u64, &BlockStat)>)]
-    fn rows(&self) -> impl Iterator<Item = (Tier, u64, &BlockStat)> {
-        let baseline = self.baseline.iter().map(|(entry, stat)| (Tier::Baseline, *entry, stat));
-        baseline.chain(self.optimized.iter().map(|(entry, stat)| (Tier::Optimized, *entry, stat)))
+    /// 篩型で絞らない: 番地はどの値でも (貸すだけ)
+    #[flux_rs::spec(fn(&Self) -> [(Tier, &BTreeMap<u64, BlockStat>); 2])]
+    const fn tiers(&self) -> [(Tier, &BTreeMap<u64, BlockStat>); 2] {
+        [(Tier::Baseline, &self.baseline), (Tier::Optimized, &self.optimized)]
     }
 }
 
@@ -339,7 +338,12 @@ impl<C: Clock, A: Allocs> Recorder<C, A> {
             rows.push(Row { stack: self.path(NodeId(index)), self_ns: node.total_ns.saturating_sub(inner_ns), calls: node.calls, steps: node.steps, alloc_bytes: own.bytes, allocs: own.count });
         }
         let meta = Meta { unbalanced: self.unbalanced, clock_reads: self.reads, read_cost_ns: self.read_cost_ns, sampling: self.sampling, dropped: self.dropped };
-        let mut blocks: Vec<BlockRow> = self.blocks.rows().map(|(tier, entry, stat)| BlockRow { entry, tier, calls: stat.calls, steps: stat.steps, exits: stat.exits, place: self.names.place(entry) }).collect();
+        let mut blocks = Vec::new();
+        for (tier, stats) in self.blocks.tiers() {
+            for (entry, stat) in stats {
+                blocks.push(BlockRow { entry: *entry, tier, calls: stat.calls, steps: stat.steps, exits: stat.exits, place: self.names.place(*entry) });
+            }
+        }
         blocks.sort_by(|a, b| b.steps.cmp(&a.steps).then(a.entry.cmp(&b.entry)).then(a.tier.cmp(&b.tier)));
         let stats = self.stats.iter().map(|(key, value)| ((*key).to_owned(), *value)).collect();
         let missing = self.missing.iter().map(|((module, symbol), called)| Missing { module: module.clone(), symbol: symbol.clone(), called: *called }).collect();
