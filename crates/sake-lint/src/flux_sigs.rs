@@ -124,6 +124,8 @@ pub(crate) enum Signed {
     Bare,
     /// 注釈に寿命 (`'static` など) を書いた。Flux の注釈の文法は寿命を読めず、構文の誤りで crate 全体を確かめられなくなる。
     Lifetime,
+    /// 注釈に定数の総称の宣言 (`fn<const N: usize>(..)`) を書いた。Flux の注釈の文法は読めず、構文の誤りになる。
+    ConstGeneric,
     /// 関数が `a::B` と道で書いた型を、注釈が最後の名前 `B` だけで書いた (`B` が使われていなければ Flux は E0999 「cannot find type」で止まる)。
     Unqualified,
     /// 注釈が型を `super::super::` と二段以上の親から辿って書いた。Flux はその道を解けず「not found in this scope」で止まる
@@ -144,6 +146,9 @@ fn signed(sig: &syn::Signature, attrs: &[syn::Attribute], aliases: &BTreeSet<Str
         let written = attr.meta.require_list().map_or_default(|list| list.tokens.to_string());
         if written.contains('\'') {
             return Signed::Lifetime;
+        }
+        if written.replace(' ', "").contains("fn<const") {
+            return Signed::ConstGeneric;
         }
         if written.replace(' ', "").contains("super::super::") {
             return Signed::Ancestor;
@@ -453,6 +458,9 @@ pub fn flux_signed(repo: &Repo, report: &mut Report) {
                 report.add(path, *line, format!("`{name}` の篩型の注釈が型を `super::super::` から辿って書いた (Flux は解けず「not found in this scope」で止まる。`use` で入れた名前で書く)"));
                 continue;
             }
+            Signed::ConstGeneric => {
+                report.add(path, *line, format!("`{name}` の篩型の注釈に定数の総称の宣言 (fn<const N: usize>) がある (Flux は読めず構文の誤りになる。宣言を書かずに `N` を使う)"));
+            }
             Signed::Lifetime => {
                 report.add(path, *line, format!("`{name}` の篩型の注釈に寿命 ('static など) がある (Flux は読めず構文の誤りになる。`&[u8]` のように寿命を書かない)"));
                 continue;
@@ -516,6 +524,11 @@ fn lifetime_in_signature(repo: &mut Repo) {
     repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 定まった綴り\n#[flux_rs::spec(fn(u32) -> &'static [u8])]\npub const fn added_with_lifetime(_: u32) -> &'static [u8] {\n    b\"a\"\n}\n");
 }
 
+/// 自己試験: 注釈に定数の総称を宣言する (ddraw/blit.rs の `pick` で Flux の構文の誤りになった形)。
+fn const_generic_in_signature(repo: &mut Repo) {
+    repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 足した関数\n#[flux_rs::spec(fn<const N: usize>(&[u8; N]) -> usize)]\npub const fn added_with_const_generic<const N: usize>(_: &[u8; N]) -> usize {\n    N\n}\n");
+}
+
 /// 自己試験: 組の引数を開いて書いた注釈 (fileversion.rs の query_value で Flux が E0999 で止まった形)。
 fn tuple_spread(repo: &mut Repo) {
     repo.append("crates/sake-guestmem/src/lib.rs", "\n/// 足した関数。\n///\n/// 篩型で絞らない: 足した関数\n#[flux_rs::spec(fn(u32, u32, u32) -> u32)]\npub const fn added_with_spread_pair(a: u32, (b, _c): (u32, u32)) -> u32 {\n    a ^ b\n}\n");
@@ -537,7 +550,7 @@ fn literal_length(repo: &mut Repo) {
 }
 
 /// 自己試験の壊し方。
-pub(crate) const BREAKS: [fn(&mut Repo); 11] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, lifetime_in_signature, tuple_spread, unqualified_type, ancestor_path, literal_length];
+pub(crate) const BREAKS: [fn(&mut Repo); 12] = [unsigned_function, stale_row, dropped_row, bare_signature, misplaced_row, missing_priority_path, lifetime_in_signature, const_generic_in_signature, tuple_spread, unqualified_type, ancestor_path, literal_length];
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
@@ -588,11 +601,17 @@ fn literal(fields: &[u32; FIELDS]) -> bool { true }
 /// 篩型で絞らない: 写すだけ。
 #[flux_rs::spec(fn(&[u32; _]) -> bool)]
 fn wildcard(fields: &[u32; FIELDS]) -> bool { true }
+/// 篩型で絞らない: 写すだけ。
+#[flux_rs::spec(fn<const N: usize>(&[u8; N]) -> usize)]
+fn declared<const N: usize>(bytes: &[u8; N]) -> usize { N }
+/// 篩型で絞らない: 写すだけ。
+#[flux_rs::spec(fn(&[u8; N]) -> usize)]
+fn used<const N: usize>(bytes: &[u8; N]) -> usize { N }
 ").unwrap();
         let mut functions = Functions::default();
         functions.aliases.insert("RegBits".to_owned());
         functions.visit_file(&file);
         let names: Vec<(&str, Signed)> = functions.found.iter().map(|(name, _, signed)| (name.as_str(), *signed)).collect();
-        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes), ("aliased", Signed::Yes), ("short", Signed::Unqualified), ("spelled", Signed::Yes), ("climbed", Signed::Ancestor), ("literal", Signed::Length), ("wildcard", Signed::Yes)]);
+        assert_eq!(names, [("free", Signed::Yes), ("free::inner", Signed::Exempt), ("A::new", Signed::Exempt), ("<A as Display>::fmt", Signed::Exempt), ("<A<u8> as From<u8>>::from", Signed::No), ("T::need", Signed::Exempt), ("slots", Signed::No), ("bare", Signed::Bare), ("explained", Signed::Yes), ("aliased", Signed::Yes), ("short", Signed::Unqualified), ("spelled", Signed::Yes), ("climbed", Signed::Ancestor), ("literal", Signed::Length), ("wildcard", Signed::Yes), ("declared", Signed::ConstGeneric), ("used", Signed::Yes)]);
     }
 }

@@ -632,7 +632,7 @@ impl Work<'_> {
 /// - 変える: out
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn<const N: usize>(&mut [[u8; N]], &[u8], &[usize], Option<u32>) -> Option<()>)]
+#[flux_rs::spec(fn(&mut [[u8; N]], &[u8], &[usize], Option<u32>) -> Option<()>)]
 fn pick<const N: usize>(out: &mut [[u8; N]], line: &[u8], columns: &[usize], key: Option<u32>) -> Option<()> {
     let word = key.map(u32::to_le_bytes);
     let key = word.as_ref().and_then(|word| word.first_chunk::<N>());

@@ -38,6 +38,9 @@ impl<'ast> Visit<'ast> for Guards<'_> {
         if parted_then_guarded_none(node) {
             self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..)) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
         }
+        if nested_beside_guard(node) {
+            self.report.add(self.path, line, "列挙子の中の構造体の欄をさらに列挙子で分ける型紙 (`E::V(T { field: F::W { .. }, .. })`) と条件付きの腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。欄の判定を別の関数にして match の前の if で分ける)");
+        }
         if guarded_wild(node) {
             self.report.add(self.path, line, "何にも合う条件付きの腕 (`_ if ..`) と条件付きの Some の腕 (組の中の Some も) を一つの match に並べると Flux が合流で止まる (type_env.rs の内部エラー。条件を match の前の if で判定する)");
         }
@@ -102,6 +105,27 @@ fn parted_then_guarded_none(node: &ExprMatch) -> bool {
     });
     let guarded_none = node.arms.iter().any(|arm| arm.guard.is_some() && matches!(&arm.pat, Pat::Ident(ident) if ident.ident == "None" && ident.subpat.is_none()));
     parts && guarded_none
+}
+
+// match &object.kind { Kind::Device(device) if .. => .., Kind::Surface(Surface { chain: Chain::Back { .. }, .. }) => .., .. }
+// (連鎖の裏の面の Release、ddraw/api.rs の drop_ref)
+fn nested_beside_guard(node: &ExprMatch) -> bool {
+    node.arms.iter().any(|arm| arm.guard.is_some()) && node.arms.iter().any(|arm| parts_inner_field(&arm.pat))
+}
+
+/// 列挙子の中の構造体の型紙が、欄をさらに列挙子で分けるか。
+fn parts_inner_field(pat: &Pat) -> bool {
+    let Pat::TupleStruct(outer) = pat else { return false };
+    let two_step = |path: &Path| path.segments.len() == 2;
+    two_step(&outer.path)
+        && outer.elems.iter().any(|elem| {
+            let Pat::Struct(inner) = elem else { return false };
+            inner.fields.iter().any(|field| match &*field.pat {
+                Pat::Struct(variant) => two_step(&variant.path),
+                Pat::TupleStruct(variant) => two_step(&variant.path),
+                _ => false,
+            })
+        })
 }
 
 fn name(expr: &Expr) -> Option<&Ident> {
@@ -289,6 +313,16 @@ fn sample(given: Option<(bool, DcKind)>, released: bool) -> u32 {
 }
 ";
 
+const NESTED_FIELD: &str = "
+fn sample(kind: &Kind) -> u32 {
+    match kind {
+        Kind::Device(device) if device.children > 0 => 1,
+        Kind::Surface(Surface { chain: Chain::Back { .. }, .. }) => 2,
+        Kind::Device(_) | Kind::Surface(_) => 3,
+    }
+}
+";
+
 const GUARDED_WILD: &str = "
 fn sample(length: Option<u64>, existed: bool, always: bool) -> u32 {
     match length {
@@ -341,6 +375,10 @@ pub(super) fn guarded_none_tuple(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_TUPLE);
 }
 
+pub(super) fn nested_field(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/ddraw/api.rs", NESTED_FIELD);
+}
+
 pub(super) fn guarded_none(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/kernel32/mapping.rs", GUARDED_NONE);
 }
@@ -363,7 +401,7 @@ pub(super) fn braced_variants(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, GUARDED_WILD, LITERALS, VARIANTS, check};
+    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, GUARDED_WILD, LITERALS, NESTED_FIELD, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -399,6 +437,10 @@ mod tests {
         assert_eq!(count(&CHAINED_FIELD.replace(" && coming.0 == hwnd.0", "")), 0);
         assert_eq!(count(&CHAINED_FIELD.replace("= self.coming", "= coming")), 0);
         assert_eq!(count(&CHAINED_FIELD.replace("self.replace(self.focused, None)", "replace(coming)")), 0);
+        assert_eq!(count(NESTED_FIELD), 1);
+        assert_eq!(count(&NESTED_FIELD.replace(" if device.children > 0", "")), 0);
+        assert_eq!(count(&NESTED_FIELD.replace("Surface { chain: Chain::Back { .. }, .. }", "surface")), 0);
+        assert_eq!(count(&NESTED_FIELD.replace("chain: Chain::Back { .. }", "chain")), 0);
         assert_eq!(count(BRACED), 1);
         assert_eq!(count(&BRACED.replace("Effect::XmmLoad { .. } | ", "")), 0);
         assert_eq!(count("fn bad() { match (k, r) { (K::A { .. } | K::B { .. }, true) if f() => 1, (K::A { .. } | K::B { .. }, true) => 2 } }"), 1);

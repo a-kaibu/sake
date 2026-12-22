@@ -514,6 +514,24 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u32,)) -> Result<R
     Ok(Reply::Return(drop_ref(ctx, this)?))
 }
 
+/// 参照が尽きても残るオブジェクトか。
+///
+/// 実機: 古いインターフェイスの残る本体は、v7 の参照が尽きても状態を残す (ddlegacy.golden — qi-v7-rel で 0 を返すが、
+/// 古い方はその後も動く)。連鎖の裏の面は、先頭の面と共に消える (ddflip.golden の release.back2 と kikizake ddflip)。
+///
+/// # 契約
+/// - 後: 子が無く古いインターフェイスの残る本体と、連鎖の裏の面なら真 @test(sake::guests ddflip::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 種類はどの値でも (全関数)
+#[flux_rs::spec(fn(&Kind) -> bool)]
+const fn lingers(kind: &Kind) -> bool {
+    match kind {
+        Kind::Device(device) => device.legacy.is_some() && device.children == 0,
+        Kind::Surface(surface) => matches!(surface.chain, Chain::Back { .. }),
+        Kind::Legacy { .. } | Kind::LegacyVersioned { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::D3d7 { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => false,
+    }
+}
+
 /// 参照を一つ減らし、0 になったら壊す。残りの数を返す。
 ///
 /// # 契約
@@ -542,18 +560,11 @@ pub(super) fn drop_ref(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32) -> Result<u32, E
         return Ok(refs);
     }
     let api = method_name(&object.kind, false);
+    if lingers(&object.kind) {
+        object.refs = 0;
+        return Ok(0);
+    }
     match &object.kind {
-        // 実機: 古いインターフェイスの残る本体は、v7 の参照が尽きても状態を残す
-        // (ddlegacy.golden — qi-v7-rel で 0 を返すが、古い方はその後も動く)。
-        Kind::Device(device) if device.legacy.is_some() && device.children == 0 => {
-            object.refs = 0;
-            return Ok(0);
-        }
-        // 実機: 連鎖の裏の面は参照が尽きても残り、先頭の面と共に消える (ddflip.golden の release.back2 と kikizake ddflip)。
-        Kind::Surface(Surface { chain: Chain::Back { .. }, .. }) => {
-            object.refs = 0;
-            return Ok(0);
-        }
         Kind::Device(device) if device.children > 0 || device.legacy.is_some() => {
             return Err(unsupported(api, DdrawCase::ReleaseWithLiveChildren));
         }

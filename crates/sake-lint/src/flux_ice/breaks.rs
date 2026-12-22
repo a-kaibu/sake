@@ -210,6 +210,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::guarded_wild_arm,
     guards::guarded_wild_tuple,
     guards::literal_fields,
+    guards::nested_field,
     guards::variants,
     impl_in_spec,
     inclusive_get,
