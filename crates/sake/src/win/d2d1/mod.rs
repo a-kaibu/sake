@@ -51,6 +51,7 @@ mod state;
 mod stroke;
 mod style;
 mod target;
+mod tile;
 mod widen;
 pub mod vtables;
 

@@ -26,15 +26,16 @@ impl Canvas {
     ///
     /// # 契約
     /// - 拒む: [`Canvas::shape`] の断る遠い長方形は `WideDrawing`
-    /// - 後: 滑らかで一つの長方形なら長方形を塗る置き方、他は並べた長方形の置き方。`winding` は塗り方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    /// - 後: 滑らかで一つの長方形なら長方形を塗る置き方、画素ごとに塗る斜めの線は [`Canvas::tiled`] の置き方、他は並べた長方形の置き方。`winding` は塗り方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
-    #[flux_rs::spec(fn(&Self, [Real; 4], Real, bool) -> Result<Option<Placed>, D2d1Case>)]
-    fn framed(&self, rect: [Real; 4], width: Real, winding: bool) -> Result<Option<Placed>, D2d1Case> {
+    #[flux_rs::spec(fn(&Self, [Real; 4], Real, bool) -> Result<Vec<Placed>, D2d1Case>)]
+    fn framed(&self, rect: [Real; 4], width: Real, winding: bool) -> Result<Vec<Placed>, D2d1Case> {
         let tiles = tiles(rect, width);
         match tiles.as_slice() {
-            [tile] if self.smooth && upright(self.matrix) => self.place(*tile),
-            _ => self.shape(&Figure::of(paved(tiles, winding))),
+            [tile] if self.smooth && upright(self.matrix) => self.place(*tile).map(Vec::from_iter),
+            [_, _, ..] if !self.smooth && !upright(self.matrix) => Ok(self.tiled(&tiles)),
+            _ => self.shape(&Figure::of(paved(tiles, winding))).map(Vec::from_iter),
         }
     }
 
@@ -43,10 +44,10 @@ impl Canvas {
     /// # 契約
     /// - 拒む: 遠過ぎる線は `WideDrawing`、旗のある線を持つ道は `FlaggedSegments`
     /// - 後: 線の縁の輪郭を塗る置き方。有限でない数があるか、塗る画素が無ければ `None` @test(sake::guests d2dstroke::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(&Self, &Figure, Real, Option<&Stroke>) -> Result<Option<Placed>, D2d1Case>)]
-    fn lined(&self, figure: &Figure, width: Real, style: Option<&Stroke>) -> Result<Option<Placed>, D2d1Case> {
+    #[flux_rs::spec(fn(&Self, &Figure, Real, Option<&Stroke>) -> Result<Vec<Placed>, D2d1Case>)]
+    fn lined(&self, figure: &Figure, width: Real, style: Option<&Stroke>) -> Result<Vec<Placed>, D2d1Case> {
         if !width.is_finite() || !self.matrix.iter().all(|value| value.is_finite()) {
-            return Ok(None);
+            return Ok(Vec::new());
         }
         let (look, dashes) = (style.map_or(Look::PLAIN, Look::of), style.and_then(Dashes::of));
         if let [(outline, stages)] = figure.parts.as_slice()
@@ -54,7 +55,7 @@ impl Canvas {
             && dashes.is_none()
         {
             let edges = match outline.kind {
-                Kind::Rectangle(rect) if !rect.iter().all(|value| value.is_finite()) => return Ok(None),
+                Kind::Rectangle(rect) if !rect.iter().all(|value| value.is_finite()) => return Ok(Vec::new()),
                 Kind::Rectangle(rect) if squared(look.join) => return self.framed(rect, width, false),
                 Kind::Rectangle(rect) => Some(banded(rect, width, look.join)),
                 Kind::Round(rect, [across, down]) if across.equals(down) => Some(hoop(ordered(rect), across, width)),
@@ -62,7 +63,7 @@ impl Canvas {
             };
             if let Some(contours) = edges {
                 let edges = Outline { contours, ..Outline::empty() }.through(self.matrix);
-                return if edges.finite() { self.traced(edges.contours, false) } else { Ok(None) };
+                return if edges.finite() { self.traced(edges.contours, false).map(Vec::from_iter) } else { Ok(Vec::new()) };
             }
         }
         let mut contours: Vec<Contour> = Vec::new();
@@ -72,14 +73,14 @@ impl Canvas {
             }
             let (outline, course) = coursed(outline, stages);
             if !outline.finite() {
-                return Ok(None);
+                return Ok(Vec::new());
             }
             contours.extend(match dashes.as_ref().filter(|dashes| !dashes.solid(course)) {
                 Some(dashes) => dashed((&outline, course), self.matrix, width, (look, dashes))?,
                 None => widened(&outline, self.matrix, width, look)?,
             });
         }
-        self.traced(contours, true)
+        self.traced(contours, true).map(Vec::from_iter)
     }
 }
 
@@ -119,13 +120,15 @@ fn styled(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, style): (u32, u
 #[flux_rs::spec(fn<F>(&mut Ctx<D2d1>, &str, (u32, u32, u32), F) -> Result<Reply, End>)]
 fn draw<F>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, brush, style): (u32, u32, u32), plan: F) -> Result<Reply, End>
 where
-    F: FnOnce(&Canvas, Option<&Stroke>) -> Result<Option<Placed>, D2d1Case>,
+    F: FnOnce(&Canvas, Option<&Stroke>) -> Result<Vec<Placed>, D2d1Case>,
 {
     let Ok(style) = styled(ctx, api, (this, style))? else { return Ok(Reply::Return(0)) };
     paint(ctx, api, this, |dll, canvas| {
-        let Some(placed) = plan(&canvas, style.as_ref()).map_err(|case| unsupported(api, case))? else { return Ok(None) };
-        let source = ink(dll, api, brush, (&canvas, &placed))?;
-        Ok(Some(Step::Fill(placed, Box::new(source))))
+        let placed = plan(&canvas, style.as_ref()).map_err(|case| unsupported(api, case))?;
+        placed.into_iter().map(|placed| {
+            let source = ink(dll, api, brush, (&canvas, &placed))?;
+            Ok(Step::Fill(placed, Box::new(source)))
+        }).collect::<Result<Vec<Step>, End>>()
     })
 }
 
@@ -149,7 +152,7 @@ pub(super) fn draw_rectangle(ctx: &mut Ctx<'_, '_, D2d1>, (this, rect, brush, wi
     draw(ctx, API, (this, brush, style), |canvas, style| match style {
         Some(_) => canvas.lined(&Figure::of(Outline::rectangle(rect)), width, style),
         None if rect.iter().chain(&canvas.matrix).chain(&[width]).all(|value| value.is_finite()) => canvas.framed(rect, width, true),
-        None => Ok(None),
+        None => Ok(Vec::new()),
     })
 }
 

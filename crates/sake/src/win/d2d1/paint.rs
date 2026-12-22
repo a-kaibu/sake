@@ -8,7 +8,8 @@ use super::image::{Area, Image, Pixel};
 use super::matrix::Matrix;
 use super::picture::Picture;
 use super::ramp::Ramp;
-use super::scan::Mask;
+use super::scan::{Mask, Sampling};
+use super::tile::triangles;
 use crate::win::cases::D2d1Case;
 use crate::win::real::Real;
 
@@ -118,7 +119,7 @@ impl Canvas {
     /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dshape::the_default_host_matches_windows) @test(sake::guests d2dgeom::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &Figure) -> Result<Option<Placed>, D2d1Case>)]
     pub(super) fn shape(&self, figure: &Figure) -> Result<Option<Placed>, D2d1Case> {
-        Ok(self.masked(&figure.polygons(self.matrix, self.smooth, self.pixels)?, figure.winding))
+        Ok(self.masked(&figure.polygons(self.matrix, self.smooth, self.pixels)?, figure.winding, self.sampling()))
     }
 
     /// 塗る先の画素の座標にある、線の縁の輪郭 `contours` の置き方。
@@ -127,20 +128,39 @@ impl Canvas {
     /// - 拒む: [`Figure::traced`] の断る遠い輪郭は `WideDrawing`
     /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dstroke::the_default_host_matches_windows)
     pub(super) fn traced(&self, contours: Vec<Contour>, winding: bool) -> Result<Option<Placed>, D2d1Case> {
-        Ok(self.masked(&Figure::traced(contours, self.smooth, self.pixels)?, winding))
+        Ok(self.masked(&Figure::traced(contours, self.smooth, self.pixels)?, winding, self.sampling()))
     }
 
-    /// 格子に置いた多角形 `polygons` の置き方。`winding` は塗り方。
+    /// 斜めの長方形の並び `tiles` を滑らかにせずに塗る、三角形ごとの置き方。
+    ///
+    /// # 契約
+    /// - 後: 塗る順の、画素のある三角形の置き方 @test(sake::guests d2dstroke::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (計算するだけ)
+    #[flux_rs::spec(fn(&Self, &[[Real; 4]]) -> Vec<Placed>)]
+    pub(super) fn tiled(&self, tiles: &[Edges]) -> Vec<Placed> {
+        triangles(tiles, self.matrix, self.pixels).into_iter().filter_map(|triangle| self.masked(&[triangle], true, Sampling::Fine)).collect()
+    }
+
+    /// 図形の点の取り方。
+    ///
+    /// # 契約
+    /// - 後: 滑らかに塗るなら [`Sampling::Smooth`]
+    const fn sampling(&self) -> Sampling {
+        if self.smooth { Sampling::Smooth } else { Sampling::Whole }
+    }
+
+    /// 格子に置いた多角形 `polygons` の置き方。`winding` は塗り方、`sampling` は点の取り方。
     ///
     /// # 契約
     /// - 後: 画素を覆う割合の表。塗る画素が無ければ `None` @test(sake::guests d2dshape::the_default_host_matches_windows)
-    fn masked(&self, polygons: &[Vec<Mark>], winding: bool) -> Option<Placed> {
-        let area = super::scan::reach(polygons)?.intersect(self.area);
+    fn masked(&self, polygons: &[Vec<Mark>], winding: bool, sampling: Sampling) -> Option<Placed> {
+        let area = super::scan::reach(polygons, sampling)?.intersect(self.area);
         let [width, height] = area.sides();
         if width == 0 || height == 0 {
             return None;
         }
-        let mask = Mask::new(polygons, winding, self.smooth, area);
+        let mask = Mask::new(polygons, winding, sampling, area);
         Some(Placed { form: Form::Shape(mask), origin: [area.left, area.top], end: [area.right, area.bottom], area })
     }
 }

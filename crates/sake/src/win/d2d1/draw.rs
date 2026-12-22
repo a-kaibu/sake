@@ -79,7 +79,7 @@ impl Target {
     }
 }
 
-/// 描画先 `this` に、`plan` の決めた描く命令を足す。
+/// 描画先 `this` に、`plan` の決めた描く命令を順に足す。
 ///
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `NotObject`、色を 1 バイトずつ持たない描画先は `UnpaintedFormat`、`plan` の断った使い方なら `End`
@@ -88,14 +88,20 @@ impl Target {
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn<F>(&mut Ctx<D2d1>, &str, u32, F) -> Result<Reply, End>)]
-pub(super) fn paint<F: FnOnce(&D2d1, Canvas) -> Result<Option<Step>, End>>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, plan: F) -> Result<Reply, End> {
+#[flux_rs::spec(fn<P, F>(&mut Ctx<D2d1>, &str, u32, F) -> Result<Reply, End>)]
+pub(super) fn paint<P, F>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, this: u32, plan: F) -> Result<Reply, End>
+where
+    P: IntoIterator<Item = Step>,
+    F: FnOnce(&D2d1, Canvas) -> Result<P, End>,
+{
     let held = target(ctx.dll(), api, this)?;
     if held.format.order().is_none() {
         return Err(unsupported(api, D2d1Case::UnpaintedFormat));
     }
-    if let Some(step) = plan(ctx.dll(), held.canvas())? {
-        change(ctx, api, this)?.queue.add(step);
+    let steps = plan(ctx.dll(), held.canvas())?;
+    let queue = &mut change(ctx, api, this)?.queue;
+    for step in steps {
+        queue.add(step);
     }
     Ok(Reply::Return(0))
 }
