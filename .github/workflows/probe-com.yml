@@ -10,28 +10,34 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 10
     steps:
-      - name: errorder
+      - name: errtouch
         if: always()
         shell: bash
         run: |
-          base64 -d <<'B64' | gunzip > errorder.exe
-          H4sIAFWEKmsC/+1WXWwUVRQ+0w5kW7fbJenCkqDOxiZWjZs7IxA1iiu6S5uUMmVxV6UWh91bdpZhR2dnpRpjSDYYx2ajjyb6gjzoC4kxPLQk4uIaJCi+oA88
-          qMUYszEQHwTShzbjuTPT/Sv+RB58oCc5c849P98998792/n8NHAAwEM7xeCfaRo5cPepAJzsuRCZ5UYvRPbk1KLwkqEfMJRDQkYpFHRT2E8Fo1QQ1ILw9K6k
-          cEjP0ugggBwHGOV4qO1Y/+4y3jx0cXdwAbeYtZ4x6PFyVUzvarqXJcjNQXRD7KgTGPQAgk2oRu2Cm/KXhF0dQTGBcZvg39Mixm/+G3/UpNMmyjNdXkH8yslH
-          iBejRlYxFYArnGtgYwbfihJjUTcMwgyDeHG9K+KqUYNqesYdk/NzWZx/Rdx2WKXbivLX7VAwEoPjfhKDuXuFGNS3ojl3OBgDO+RjniDznMJ2fQo9c93rUJtg
-          2giLZmsyf78d4jFU/oofZKBidfjI6xwHlRhXumH9nIfd8ri9hfVgh8IY92xNFqvWZYuTx/Nrco8gTJv3Cx5SYlWW5XFZtkOAJuts3kZ1ANWUHVrEhMlaOiWL
-          N6x5i6TkfF9uYwfI54Bq2t4SdCx+N1FAkUY5hFKslr/kJ/dhX61A/py/A8hLc/G83DbcJtAzyXRqxhwcsBO+ObZl62tx8/afHuPrS2y6HmCmP/Az84ZPvBqf
-          YzvWWrhYP1o1A/HyGb685Cv9/hmbz8qmE4u2bcetBevSxXp5vr8ik8pwurzQ27/9fP0TjNhZri2Wl7jDP8wkfJP79r7g9S5j9+HG1PbknugYjD3mVaaBV1mG
-          VfYgMz1365Wt76jMmRinuKRsfX1sAOt43O4GKG09u2bDZjxuWtbL7Eb0OivmmnU5D+NyLkzaixerlWHO6mMob73HnAi/t/bNKt0KjeJuZnweWS1M6dEp1Sia
-          fb2gaHhfNFrUMHQjS41HhaKpGMwypRXxi7cKVYq0LYIWsn2NG2j5fg92nDvnhBY94t6bV1ps36NNQL7WYvsJ20ORm59jBO3bkMeQJ5BzyK8gv4n8gZfzsSdn
-          I/89B+ApTS/SYaWQ1ShrGVQx6Z4ciizzxqdVUzb0DC0WsZXQik9qzr3r6ElqphStxPJ2UDNpZhswkFZUM6EbSbVwQKO79udphr0S0oZq0oTq9qSPFFRTVTT1
-          NScDweJszkfwrwEcpEaBag9J0aymga7RpqaUTK9xU8ITgr0fuNWr8PYk3Jhs4fKkhwRImNxF7iFDRCKPkRFykLxMysQi75APyQlykpwj35LvyCUyT34lV8l1
-          sk7cIN4pDor3iaL4sLhN/FH8RfxN1KRXpbel96Vj0kfSp9Ks5L5fnf1PeOIj7jvVeXqS1en/v+lPXYgRgwAOAAA=
+          base64 -d <<'B64' | gunzip > errtouch.exe
+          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
+          +6NaABAAAA==
           B64
           set +e
-          timeout 60 ./errorder.exe > errorder.txt
+          timeout 60 ./errtouch.exe > errtouch.txt
           echo "exit=$?"
-          sha256sum errorder.txt
-          echo BEGIN-errorder
-          gzip -9c errorder.txt | base64 -w 4000
-          echo END-errorder
+          sha256sum errtouch.txt
+          echo BEGIN-errtouch
+          gzip -9c errtouch.txt | base64 -w 4000
+          echo END-errtouch
