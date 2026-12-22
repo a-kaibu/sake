@@ -1866,7 +1866,7 @@ domain = "i386 の通常の W 登録、同一所有者の大小違いの W 重�
 apis = ["user32!SendInput"]
 clauses = []
 kani = "user_absolute_pixel"
-domain = "全ての 32 ビットの座標と 0x7FFF までの画面の長さ"
+domain = "全ての 32 ビットの座標と画面の長さ"
 
 [[check]]
 apis = ["user32!SetMenu"]

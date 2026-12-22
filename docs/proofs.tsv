@@ -244,7 +244,7 @@ unhandled_filter_answer	1	未処理の例外の関数の答えの全ての 32 �
 unmap_answers_follow_the_measured_table	1	UnmapViewOfFile が見つける確保の全ての種類
 unsigned_division_is_exact_in_8_bits	1	8 ビットの全ての被除数と除数 (16・32 ビットは性質試験と実 CPU との比較)
 unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
-user_absolute_pixel	1	全ての 32 ビットの座標と 0x7FFF までの画面の長さ
+user_absolute_pixel	1	全ての 32 ビットの座標と画面の長さ
 user_accept_files_style	1	u32 の全ての様式と指定
 user_activation_changes	4	前面と活性の変え方の任意の三つの並びと任意のハンドル
 user_ansi_class_ex_words	1	全ての 12 語

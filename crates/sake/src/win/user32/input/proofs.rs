@@ -130,7 +130,6 @@ fn user_absolute_pixel() {
     use super::pointer::absolute_pixel;
     let at: i32 = kani::any();
     let extent: i32 = kani::any();
-    kani::assume((0..=0x7FFF).contains(&extent));
     let answer = absolute_pixel(at, extent);
     assert_eq!(answer.is_some(), at >= 0 && at <= 65535);
     if let Some(pixel) = answer {

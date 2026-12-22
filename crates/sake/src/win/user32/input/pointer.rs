@@ -111,6 +111,9 @@ impl Pointer {
     ///
     /// # 契約
     /// - 後: 押しているボタンが 0x80、他は 0 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_pointer_buttons)
+    ///
+    /// 篩型で絞らない: どのボタンの組でも (並べるだけ)
+    #[flux_rs::spec(fn(&Self) -> [u8; 3])]
     #[must_use]
     pub fn buttons(&self) -> [u8; 3] {
         self.buttons.map(|held| if held { 0x80 } else { 0 })
@@ -121,15 +124,14 @@ impl Pointer {
 ///
 /// # 契約
 /// - 拒む: 0 から 65535 でない座標なら `None`
-/// - 前: `extent` は 0 から 0x7FFF
 /// - 後: 画面を 65536 に分けた座標のある画素 @test(sake::guests dinput5::the_default_host_matches_windows) @kani(user_absolute_pixel)
 ///
-/// 篩型で絞らない: 座標はどの値でも (範囲を確かめる)
+/// 篩型で絞らない: 座標と長さはどの値でも (座標の範囲を確かめる)
 #[flux_rs::spec(fn(i32, i32) -> Option<i32>)]
 #[must_use]
-pub const fn absolute_pixel(at: i32, extent: i32) -> Option<i32> {
+pub fn absolute_pixel(at: i32, extent: i32) -> Option<i32> {
     match at {
-        0..=0xFFFF => Some(at.wrapping_mul(extent) >> 16),
+        0..=0xFFFF => i32::try_from(i64::from(at).wrapping_mul(i64::from(extent)) >> 16).ok(),
         _ => None,
     }
 }

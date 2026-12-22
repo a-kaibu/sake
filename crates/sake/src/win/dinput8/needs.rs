@@ -55,6 +55,9 @@ pub(super) const fn travel(ctx: &Ctx<'_, '_, Dinput8>) -> Travel {
 /// # 契約
 /// - 後: 押しているボタンのバイトが 0x80、他は 0 @test(sake::guests dinput5::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: どのボタンの組でも (読むだけ)
+#[flux_rs::spec(fn(&Ctx<Dinput8>) -> [u8; 3])]
 pub(super) fn buttons(ctx: &Ctx<'_, '_, Dinput8>) -> [u8; 3] {
     ctx.view().user32.desktop.pointer.buttons()
 }
