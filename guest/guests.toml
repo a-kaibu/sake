@@ -1080,6 +1080,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "threadflags"
+about = "CreateThread の作成のフラグとスタックの大きさのゲスト (`guest/threadflags.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "affinity"
 about = "プロセスとスレッドの CPU の割り当てのゲスト (`guest/affinity.c`)。"
 golden = true
@@ -3369,6 +3375,11 @@ about = "GetGlyphOutlineW の形を体験版の大きさと高さ 12 の CP932 �
 golden = true
 codepage = 1252
 behaviors = false
+
+[[guest]]
+name = "glyphchar"
+about = "GetGlyphOutlineA の文字の引数の読み方 (先のバイトでない上のバイト・上の 16 ビット・CP932 に無い並び・面に無い字) を日本語版 Windows (932) と比べるゲスト (`guest/glyphchar.c`、体験版 7766)。"
+exit = 42
 
 [[guest]]
 name = "glyphdense"

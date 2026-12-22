@@ -1626,6 +1626,7 @@ sake::guests globalmem::the_default_host_matches_windows
 sake::guests glyphadvance::the_default_host_matches_windows
 sake::guests glyphbits::the_default_host_matches_windows
 sake::guests glyphbold_matches_japanese_windows
+sake::guests glyphchar_matches_japanese_windows
 sake::guests glyphdense::the_default_host_matches_windows
 sake::guests glyphdense_matches_japanese_windows
 sake::guests glyphforms::the_default_host_matches_windows
