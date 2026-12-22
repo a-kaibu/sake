@@ -361,3 +361,29 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 
 - 頭は 8 バイト: 先頭の項目、深さ (16 ビット)、最後の 16 ビット。入れても取っても最後の 16 ビットは 0 のまま。
 - InterlockedPushEntrySList は前の先頭を、InterlockedPopEntrySList は取った項目を、InterlockedFlushSList は前の先頭を返す。取った項目の次の番地は残る。空なら NULL。最後のエラーは変えない。
+
+## 差し込みの無い文の FormatMessage (guest/fmtnoins.golden、808、2026-12-21、3 回同じ、体験版 35b2 の mono.dll)
+
+- FORMAT_MESSAGE_IGNORE_INSERTS が無くても、差し込みの無い文の答え (長さ・文・最後のエラー・ALLOCATE_BUFFER のブロック) は有るときと同じ。
+- 足りない入れ物の答えも同じ (W 版は大きさ - 1 単位までと 0、A 版は何も書かない。ERROR_INSUFFICIENT_BUFFER)。
+
+## メモリの量と CPU の並び (guest/machinfo.golden、808、2026-12-21、3 回同じ、体験版 35b2)
+
+- GlobalMemoryStatusEx: 長さの欄が 64 でなければ FALSE と ERROR_INVALID_PARAMETER で何も書かない。成功は最後のエラーを変えない。
+  物理と頁ファイルの量はページの倍数、頁ファイルの全体は物理の全体以上、仮想の全体は 0x7FFE0000、仮想の空きは GlobalMemoryStatus と同じ、拡張の空きは 0。
+- GetLogicalProcessorInformation: 項目は 24 バイト、最初はコア。コア・節・キャッシュ・パッケージだけが並び、使わない欄は 0。コアのマスクの和は
+  GetSystemInfo のマスク。NULL と 0・一バイト足りない大きさは FALSE と ERROR_INSUFFICIENT_BUFFER で要る大きさだけを書く。大きさの所が NULL なら
+  ERROR_INVALID_PARAMETER。
+- 量と並びそのものは機械で違うので、欄の関係だけを golden にした。sake の機械は物理 8 GiB・頁ファイル 10 GiB・四つのコア。
+
+## スレッドの停止とレジスタ (guest/suspend.golden、808、2026-12-22、3 回同じ、体験版 35b2 の mono.dll)
+
+- SuspendThread は前の停止の数を返す。数 127 の次は 0xFFFFFFFF と ERROR_SIGNAL_REFUSED (0x9C)。終わったスレッドは ERROR_ACCESS_DENIED、NULL とイベントの
+  ハンドルは ERROR_INVALID_HANDLE。成功は最後のエラーを変えない。自分を止めたスレッドは、再開されてから 0 で返る。
+- 待っているスレッドを止めると、待っているイベントを立てても再開するまで終わらない。
+- GetThreadContext は旗の部分だけを書き (制御 [0xB4, 0xCC)、整数 [0x9C, 0xB4)、セグメント [0x8C, 0x9C)、x87 [0x1C, 0x8C)、デバッグ [4, 0x1C)、
+  拡張 [0xCC, 0x1EC))、旗に 0x10000 を足す。0x10000 の無い旗でも成功する。CONTEXT_XSTATE (0x10040) は FALSE と ERROR_INVALID_PARAMETER。
+- まだ動いていないスレッド: EAX が開始関数、EBX が引数、他の汎用レジスタは 0、EFLAGS は 0x202、CS 0x23・SS と DS と ES と GS 0x2B・FS 0x53、EIP はシステムの中。
+  開始関数に着いたときの EFLAGS には ZF と PF が立っている (繰り返しの中で止めたスレッドの 0xCD5 のビットが 0x45)。
+- API の中で待つスレッドと自分の CONTEXT は、EIP がシステムの中で、ESP が呼んだ所のすぐ下。
+- 終わったスレッドは FALSE と ERROR_GEN_FAILURE、NULL とイベントは ERROR_INVALID_HANDLE。

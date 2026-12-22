@@ -105,6 +105,9 @@ static MESSAGES: [Message; 17] = [
 ///
 /// # 契約
 /// - 後: どの文も `%` を含まない (含めばコンパイルの誤り)
+///
+/// 篩型で絞らない: 文の並びはどれでも (読むだけ)
+#[flux_rs::spec(fn(&[Message]) -> bool)]
 const fn without_inserts(messages: &[Message]) -> bool {
     let mut rest = messages;
     while let Some((message, tail)) = rest.split_first() {

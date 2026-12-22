@@ -907,6 +907,8 @@ sake::guests flsorder::any_working_host_matches_windows
 sake::guests flsorder::the_default_host_matches_windows
 sake::guests flushic::any_working_host_matches_windows
 sake::guests flushic::the_default_host_matches_windows
+sake::guests fmtnoins::any_working_host_matches_windows
+sake::guests fmtnoins::the_default_host_matches_windows
 sake::guests folders::any_working_host_matches_windows
 sake::guests folders::the_default_host_matches_windows
 sake::guests fontenum::any_working_host_matches_windows
@@ -1075,6 +1077,8 @@ sake::guests lstrcmpa::any_working_host_matches_windows
 sake::guests lstrcmpa::the_default_host_matches_windows
 sake::guests lstrw::any_working_host_matches_windows
 sake::guests lstrw::the_default_host_matches_windows
+sake::guests machinfo::any_working_host_matches_windows
+sake::guests machinfo::the_default_host_matches_windows
 sake::guests mapmode::any_working_host_matches_windows
 sake::guests mapmode::the_default_host_matches_windows
 sake::guests mbcs::any_working_host_matches_windows
@@ -1352,6 +1356,8 @@ sake::guests stdio::any_working_host_matches_windows
 sake::guests stdio::the_default_host_matches_windows
 sake::guests stock::any_working_host_matches_windows
 sake::guests stock::the_default_host_matches_windows
+sake::guests suspend::any_working_host_matches_windows
+sake::guests suspend::the_default_host_matches_windows
 sake::guests suspended::any_working_host_matches_windows
 sake::guests suspended::the_default_host_matches_windows
 sake::guests swapbutton::any_working_host_matches_windows

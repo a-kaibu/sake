@@ -2093,3 +2093,27 @@ apis = ["ws2_32!getsockopt", "ws2_32!setsockopt", "ws2_32!ioctlsocket", "ws2_32!
 clauses = []
 kani = "ws2_option_answers"
 domain = "設定の答えとバイトの入れ替え。ゲストのメモリの読み書きは guest/sockopen.c・sockend.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!GlobalMemoryStatus", "kernel32!GlobalMemoryStatusEx"]
+clauses = []
+kani = "memory_status_clamps"
+domain = "量の切り詰めと量の関係。書き込みは guest/machinfo.c・guest/krkrboot.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!GetLogicalProcessorInformation"]
+clauses = []
+kani = "logical_processor_entries"
+domain = "並べる項目。大きさの答えと書き込みは guest/machinfo.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!SuspendThread"]
+clauses = []
+kani = "suspend_limit"
+domain = "停止の数の上限。止めたスレッドが進まないことは guest/suspend.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!GetThreadContext"]
+clauses = []
+kani = "context_part_ranges"
+domain = "旗ごとの書く範囲。レジスタの値は guest/suspend.c の縦断試験"

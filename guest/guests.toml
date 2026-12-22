@@ -2485,3 +2485,9 @@ golden = true
 name = "suspend"
 about = "スレッドを止めて状態を読む関数 (SuspendThread・GetThreadContext) のゲスト (`guest/suspend.c`、体験版 35b2 の mono)。"
 golden = true
+
+[[guest]]
+name = "intercmp"
+about = "比べる交換と足す交換 (InterlockedCompareExchange・InterlockedExchangeAdd)、触れない番地での不可分の操作の例外のゲスト (`guest/intercmp.c`、体験版 35b2 の mono)。"
+golden = true
+safeseh = false

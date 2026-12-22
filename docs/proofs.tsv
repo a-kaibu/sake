@@ -349,3 +349,7 @@ slist_push_pop	9	一方向のリストの頭 (Head)。全ての 8 バイトと�
 temp_path_answers	1	GetTempPathW の書くものと返す値 (temp_answer)。32767 単位までの全ての名前の長さと、全 u32 の大きさ
 ws2_socket_choices	1	socket の引数の決め方 (choose)。全 u32 の家族・種類・手順
 ws2_option_answers	5	ソケットの設定の答え (option_of・got) と htons の入れ替え (swapped)。全 u32 の段・番号・長さ・値
+memory_status_clamps	1	GlobalMemoryStatus の量の切り詰め (clamped)。全 u64 の量と全 u32 の上限、sake の機械の量の関係
+logical_processor_entries	20	GetLogicalProcessorInformation の全ての項目 (entry・laid)。コアのマスクが重ならずに全ての CPU を覆う
+suspend_limit	1	SuspendThread の停止の数の上限 (below_limit)。全 u32 の数
+context_part_ranges	1	GetThreadContext の旗ごとの欄の範囲 (part)。全 u32 の旗の組

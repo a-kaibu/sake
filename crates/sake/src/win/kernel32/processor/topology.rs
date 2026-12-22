@@ -100,7 +100,7 @@ const fn entry(at: usize) -> (u32, Relation) {
 /// - 後: マスク、関係の番号 (コア 0・節 1・キャッシュ 2・パッケージ 3)、キャッシュなら水準・組の数・行・大きさ・種類、他の欄は 0 @kani(logical_processor_entries)
 ///
 /// 篩型で絞らない: 欄はどの値でも (並べるだけ)
-#[flux_rs::spec(fn((u32, Relation)) -> [u8; 24])]
+#[flux_rs::spec(fn((u32, Relation)) -> [u8; _])]
 const fn laid((mask, relation): (u32, Relation)) -> [u8; ENTRY] {
     let [m0, m1, m2, m3] = mask.to_le_bytes();
     let (number, level, ways, line, size, holds) = match relation {

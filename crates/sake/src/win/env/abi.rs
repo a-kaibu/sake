@@ -221,6 +221,30 @@ pub(crate) fn write_u32(process: ProcessId, env: &mut Env<'_>, addr: Va, value: 
     write_bytes(process, env, addr, &value.to_le_bytes())
 }
 
+/// `addr` の 32 ビットの値を `change` で書き換え、前の値を返す。CPU の読んで書く一つの命令と同じく、
+/// 触れられなければ書く触れ方の失敗。
+///
+/// # 契約
+/// - 拒む: 書けなければ書く触れ方の `Fault`、kome の失敗なら `End`
+/// - 後: `addr` へ `change(前の値)` を書き、前の値を返す @test(sake::guests intercmp::the_default_host_matches_windows)
+/// - 変える: env
+/// - 失敗: 変えうる env — 触れるために `Env::mem` で書き換えられる形で借りる。ゲストのメモリは変えない
+/// - 順序: 書けることを確かめてから読む
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn<F>(ProcessId, &mut Env, Va, F) -> Result<u32, GuestError>)]
+pub(crate) fn modify_u32<F: Fn(u32) -> u32>(process: ProcessId, env: &mut Env<'_>, addr: Va, change: F) -> Result<u32, GuestError> {
+    env.mem(process, |mem| {
+        let mut bytes = [0; 4];
+        mem.probe(addr, bytes.len(), sake_cpu::exec::Access::Write)?;
+        mem.read(addr, &mut bytes)?;
+        let old = u32::from_le_bytes(bytes);
+        mem.write(addr, &change(old).to_le_bytes())?;
+        Ok(old)
+    })?
+    .map_err(GuestError::Fault)
+}
+
 /// `addr` から 0 で終わるバイト列を、終わりの 0 を含めずに最大 `limit` バイトまで読む。
 ///
 /// # 契約

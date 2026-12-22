@@ -161,6 +161,8 @@ GlobalMemoryStatus@4
 InterlockedIncrement@4
 InterlockedDecrement@4
 InterlockedExchange@8
+InterlockedCompareExchange@12
+InterlockedExchangeAdd@8
 IsDBCSLeadByte@4
 GetLocalTime@4
 GetSystemTime@4
