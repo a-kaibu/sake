@@ -180,7 +180,7 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 31] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35", "d2d1", "crypt32", "rpcrt4", "dnsapi", "imagehlp", "msdmo"];
+const DLLS: [&str; 32] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "msvfw32", "dsound", "ws2_32", "imm32", "shlwapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "dinput8", "d3dx9_35", "d2d1", "dwrite", "crypt32", "rpcrt4", "dnsapi", "imagehlp", "msdmo"];
 
 /// Linux のゲスト (guest/linux/<名前>.c) と、作る実行ファイルの名前と印。
 const LINUX_GUESTS: [(&str, &str, StackMark); 9] = [

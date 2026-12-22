@@ -330,6 +330,224 @@ domain = "Lock できる矩形と、StretchRect の元と先の矩形"
 
 [[check]]
 apis = [
+    "dwrite!DWriteCreateFactory", "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateMonitorRenderingParams", "dwrite!IDWriteFactory::CreateNumberSubstitution", "dwrite!IDWriteFactory::CreateRenderingParams", "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_first_works"
+domain = "最後のエラーを 0 にする初めての仕事の判定。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!DWriteCreateFactory", "dwrite!IDWriteFactory::QueryInterface",
+]
+clauses = []
+kani = "dwrite_factory_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteRenderingParams::GetRenderingMode",
+]
+clauses = []
+kani = "dwrite_params_ranges"
+domain = "受ける値の組と、古い並びの描画の方法。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteTextFormat::SetIncrementalTabStop",
+]
+clauses = []
+kani = "dwrite_float_ranges"
+domain = "小数の引数の範囲と単精度の比較の一致。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::AddRef",
+    "dwrite!IDWriteNumberSubstitution::AddRef",
+    "dwrite!IDWriteRenderingParams::AddRef",
+    "dwrite!IDWriteTextFormat::AddRef",
+]
+clauses = []
+kani = "ole_reference_added"
+domain = "参照の数の全ての u32"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution",
+]
+clauses = []
+kani = "dwrite_locale_shapes"
+domain = "NLS の初めて見る名前の形。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution",
+]
+clauses = []
+kani = "dwrite_locale_stages"
+domain = "NLS の名前の部分の続き方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution",
+]
+clauses = []
+kani = "dwrite_substitution_methods"
+domain = "方法の番号の分け方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution", "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_locale_tags"
+domain = "区切りの並びとしての名前の形。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution", "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_locale_units"
+domain = "小文字への変換と部分の数え方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_design_ranges"
+domain = "受ける太さ・傾き・幅・大きさの組。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_four_times"
+domain = "既定のタブの幅の計算。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::Release",
+    "dwrite!IDWriteNumberSubstitution::Release",
+    "dwrite!IDWriteRenderingParams::Release",
+    "dwrite!IDWriteTextFormat::Release",
+]
+clauses = []
+kani = "ole_release_count"
+domain = "参照の数の全ての u32"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteNumberSubstitution::QueryInterface",
+]
+clauses = []
+kani = "dwrite_substitution_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteRenderingParams::GetClearTypeLevel",
+    "dwrite!IDWriteRenderingParams::GetEnhancedContrast",
+    "dwrite!IDWriteRenderingParams::GetGamma",
+    "dwrite!IDWriteRenderingParams::GetGrayscaleEnhancedContrast",
+    "dwrite!IDWriteRenderingParams::GetGridFitMode",
+    "dwrite!IDWriteRenderingParams::GetPixelGeometry",
+    "dwrite!IDWriteRenderingParams::GetRenderingMode",
+    "dwrite!IDWriteRenderingParams::GetRenderingMode1",
+]
+clauses = []
+kani = "dwrite_params_answers"
+domain = "読む値と返すレジスタ。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteRenderingParams::QueryInterface",
+]
+clauses = []
+kani = "dwrite_params_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat2::GetLineSpacing",
+    "dwrite!IDWriteTextFormat2::SetLineSpacing",
+    "dwrite!IDWriteTextFormat::GetLineSpacing",
+    "dwrite!IDWriteTextFormat::GetTrimming",
+    "dwrite!IDWriteTextFormat::SetLineSpacing",
+    "dwrite!IDWriteTextFormat::SetTrimming",
+]
+clauses = []
+kani = "dwrite_format_words"
+domain = "構造体の語の並び。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat2::SetLineSpacing", "dwrite!IDWriteTextFormat::SetLineSpacing",
+]
+clauses = []
+kani = "dwrite_spacing_ranges"
+domain = "受ける行の間隔の組。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetAutomaticFontAxes", "dwrite!IDWriteTextFormat::GetFlowDirection", "dwrite!IDWriteTextFormat::GetLastLineWrapping", "dwrite!IDWriteTextFormat::GetOpticalAlignment", "dwrite!IDWriteTextFormat::GetParagraphAlignment", "dwrite!IDWriteTextFormat::GetReadingDirection", "dwrite!IDWriteTextFormat::GetTextAlignment", "dwrite!IDWriteTextFormat::GetVerticalGlyphOrientation", "dwrite!IDWriteTextFormat::GetWordWrapping", "dwrite!IDWriteTextFormat::SetAutomaticFontAxes", "dwrite!IDWriteTextFormat::SetFlowDirection", "dwrite!IDWriteTextFormat::SetLastLineWrapping", "dwrite!IDWriteTextFormat::SetOpticalAlignment", "dwrite!IDWriteTextFormat::SetParagraphAlignment", "dwrite!IDWriteTextFormat::SetReadingDirection", "dwrite!IDWriteTextFormat::SetTextAlignment", "dwrite!IDWriteTextFormat::SetVerticalGlyphOrientation", "dwrite!IDWriteTextFormat::SetWordWrapping",
+]
+clauses = []
+kani = "dwrite_choice_steps"
+domain = "番号の性質の範囲と、他の性質を変えないこと。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetFontAxisValueCount",
+    "dwrite!IDWriteTextFormat::GetFontFallback",
+    "dwrite!IDWriteTextFormat::QueryInterface",
+    "dwrite!IDWriteTextFormat::SetFontFallback",
+]
+clauses = []
+kani = "dwrite_format_ids"
+domain = "IID と面の対応。決まった値だけを答える方法と、ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetFontFamilyName", "dwrite!IDWriteTextFormat::GetLocaleName",
+]
+clauses = []
+kani = "dwrite_name_copy"
+domain = "写す単位の数と失敗。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetFontFamilyNameLength",
+    "dwrite!IDWriteTextFormat::GetLocaleNameLength",
+]
+clauses = []
+kani = "dwrite_name_lengths"
+domain = "長さの 32 ビットへの変換。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetFontSize",
+    "dwrite!IDWriteTextFormat::GetFontStretch",
+    "dwrite!IDWriteTextFormat::GetFontStyle",
+    "dwrite!IDWriteTextFormat::GetFontWeight",
+    "dwrite!IDWriteTextFormat::GetIncrementalTabStop",
+]
+clauses = []
+kani = "dwrite_format_answers"
+domain = "読む値と返すレジスタ。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::SetTrimming",
+]
+clauses = []
+kani = "dwrite_trimming_ranges"
+domain = "受ける切り方の組。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "gdi32!GetFontLanguageInfo", "usp10!ScriptGetFontProperties",
 ]
 clauses = []
@@ -1760,6 +1978,34 @@ clauses = []
 kani = "gdiplus_texture_parts"
 test = "sake::guests gdiptex::the_default_host_matches_windows"
 domain = "絵の大きさと長方形の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_edge_crossings"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "両端の位置と行の全ての i8 (Edge::between・crossing)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_trace_centers"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "全ての i32 の位置 (center)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_trace_diamond"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "全ての i32 の差の組 (in_diamond)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_trace_steps"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "16 ビットの全ての位置と終わり、32 ビットの全ての誤差 (Walk::step)"
 
 [[check]]
 apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
@@ -5248,13 +5494,13 @@ domain = "枠の点で手続きに尋ねるかと既定の当たり。全ての�
 apis = ["user32!wsprintfA", "user32!wsprintfW", "user32!wvsprintfA"]
 clauses = []
 kani = "printf_fill_and_refusal"
-domain = "wsprintfA の幅の詰め方と、整数の書式で測っていない組の決め方 (任意の書式と値)。書式の読み方、引数、数字の文字と Windows との照合は guest/trialmisc.c の縦断試験。"
+domain = "整数の精度と幅に足す文字の数 (任意の 32 ビットの幅と精度、20 桁までの桁の数) と、拒む組。書式の読み方、引数、数字の文字、上限と Windows との照合は guest/printfint.c と guest/printfend.c の縦断試験。"
 
 [[check]]
 apis = ["user32!wsprintfA", "user32!wsprintfW"]
 clauses = []
 kani = "printf_units"
-domain = "文字の単位の ASCII の値と、%c の引数の一単位 (任意の 16 ビットの単位と 32 ビットの引数、二つの文字種)。書式の読み方と Windows との照合は guest/wsprintfw.c と guest/trialmisc.c の縦断試験。"
+domain = "文字の単位の ASCII の値、%c の引数の一単位、大きさごとの整数の読み方と文字種 (任意の 16 ビットの単位と 32 ビットの引数、全ての大きさ、二つの文字種)。書式の読み方と Windows との照合は guest/printfint.c と guest/printfset.c の縦断試験。"
 
 [[check]]
 apis = ["usp10!ScriptRecordDigitSubstitution"]
