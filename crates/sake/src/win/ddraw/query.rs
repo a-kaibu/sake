@@ -10,7 +10,7 @@ use super::api::{DD_OK, DDERR_NOTFOUND, E_INVALIDARG, device, device_mut, laid_o
 use super::faces::{Faces, SurfaceVersion};
 use super::refs::{children, core_of, draw_version, lend, new_object, retain, surface_face};
 use super::surface::describe;
-use super::{Kind, Owner, Role, Surface};
+use super::{DDSCAPS_PRIMARYSURFACE, Kind, Owner, Surface};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
@@ -909,9 +909,8 @@ pub(super) fn duplicate_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, surf, out):
     }
     let version = draw_version(ctx.dll(), API, this)?.surface();
     let original = surface(ctx.dll(), API, surf)?;
-    match original.role {
-        Role::Primary | Role::PrimaryChain { .. } => return Ok(Reply::Return(DDERR_CANTDUPLICATE)),
-        Role::Offscreen { .. } => {}
+    if original.is(DDSCAPS_PRIMARYSURFACE) {
+        return Ok(Reply::Return(DDERR_CANTDUPLICATE));
     }
     // 実機: 写しは DirectDraw と IDirect3D7 の参照を持たず、画素を最後まで持つ面が元の分を持つ (ddrefs.golden の copied・one)。
     let copy = Surface { owner: Owner { face: this, refs: 0 }, d3d7: None, owns_backing: false, faces: Faces::new(version), locks: Vec::new(), dc: None, ..original.clone() };

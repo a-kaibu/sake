@@ -41,8 +41,8 @@ fn rasterizer_of(guid: &[u8]) -> Result<Rasterizer, u32> {
 /// 篩型で絞らない: 状態を見るだけ
 #[flux_rs::spec(fn(&Surface, Rasterizer) -> Option<u32>)]
 const fn unusable_target(target: &Surface, rasterizer: Rasterizer) -> Option<u32> {
-    let in_video = target.caps() & super::super::DDSCAPS_VIDEOMEMORY != 0;
-    match (target.d3d, rasterizer, in_video) {
+    let in_video = target.is(super::super::DDSCAPS_VIDEOMEMORY);
+    match (target.is(super::super::DDSCAPS_3DDEVICE), rasterizer, in_video) {
         (false, _, _) => Some(DDERR_INVALIDSURFACETYPE),
         (true, Rasterizer::Hal | Rasterizer::Tnl, false) => Some(DDERR_NO3D),
         (true, Rasterizer::Hal | Rasterizer::Tnl, true) | (true, Rasterizer::Rgb | Rasterizer::Mmx, _) => None,
@@ -410,7 +410,7 @@ pub(in crate::win::ddraw) fn set_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (th
     if target == 0 {
         return Ok(Reply::Return(DDERR_SETRT_NULL));
     }
-    if !surface(ctx.dll(), API, target)?.d3d {
+    if !surface(ctx.dll(), API, target)?.is(super::super::DDSCAPS_3DDEVICE) {
         return Ok(Reply::Return(DDERR_INVALIDSURFACETYPE));
     }
     retain(ctx, API, target)?;
@@ -477,18 +477,18 @@ pub(in crate::win::ddraw) fn pre_load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, _obje
 pub(in crate::win::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, point, src, rect, _flags): (u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::Load";
     let _ = device7(ctx.dll(), API, this)?;
-    let (dst_plane, dst_texture) = {
+    let (dst_plane, dst_format, dst_texture) = {
         let surface = surface(ctx.dll(), API, dst)?;
-        (surface.plane, surface.is_texture())
+        (surface.plane, surface.described, surface.is(super::super::DDSCAPS_TEXTURE))
     };
-    let (src_plane, src_texture) = {
+    let (src_plane, src_format, src_texture) = {
         let surface = surface(ctx.dll(), API, src)?;
-        (surface.plane, surface.is_texture())
+        (surface.plane, surface.described, surface.is(super::super::DDSCAPS_TEXTURE))
     };
     if !dst_texture || !src_texture || dst_plane.width() != src_plane.width() || dst_plane.height() != src_plane.height() {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
     }
-    if dst_plane.format() != src_plane.format() {
+    if !dst_format.same(&src_format) || !dst_plane.format().is_flat() {
         return Err(unsupported(API, DdrawCase::LoadMixedTextureFormats));
     }
     let from = match read_rect(ctx, API, rect)? {

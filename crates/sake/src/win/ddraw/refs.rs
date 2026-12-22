@@ -4,7 +4,7 @@
 //! 作ったものは、作った DirectDraw のインターフェイスの参照を持つ。持つ数は版と物で違う ([`super::faces::DrawVersion::held`]・guest/ddhold.golden)。
 
 use super::faces::{DrawVersion, SurfaceVersion};
-use super::{Chain, Clipper, Device, Kind, Object, Owner, Palette, Surface};
+use super::{Backing, Chain, Clipper, Device, Kind, Object, Owner, Palette, Surface};
 use super::api::{surface_mut, write_out};
 use crate::end::End;
 use crate::guest::Va;
@@ -329,10 +329,10 @@ pub(super) const fn dropped(refs: u32, count: u32) -> Option<u32> {
 
 /// 本体 `core` のどの版の参照も尽きたか。
 ///
-/// 実機: 連鎖の裏の面は、参照が尽きても先頭の面がある間は残る (ddflip.golden の release.back2 と kikizake ddflip)。
+/// 実機: 連鎖の裏の面と、ミップマップやキューブマップの根でない面は、参照が尽きても先頭や根の面がある間は残る (ddflip.golden の release.back2 と kikizake ddflip、ddmips.golden)。
 ///
 /// # 契約
-/// - 後: 本体とほかの版の参照が全て 0 で、連鎖の裏の面でなければ真 @test(sake::guests ddflip::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
+/// - 後: 本体とほかの版の参照が全て 0 で、[`Chain::is_part`] の面でなければ真 @test(sake::guests ddflip::the_default_host_matches_windows) @test(sake::guests ddrefs::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ddraw, u32) -> bool)]
@@ -341,7 +341,7 @@ fn spent(ddraw: &Ddraw, core: u32) -> bool {
     let Some(object) = ddraw.objects.get(&core) else { return false };
     let faces = match &object.kind {
         Kind::Device(device) => device.faces.others(),
-        Kind::Surface(Surface { chain: Chain::Back { .. }, .. }) => return false,
+        Kind::Surface(surface) if surface.chain.is_part() => return false,
         Kind::Surface(surface) => surface.faces.others(),
         Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::D3d7 { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => Vec::new(),
     };
@@ -484,9 +484,10 @@ fn destroy_children(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) 
         detach_all(ctx, child)?;
     }
     for child in children(ctx.dll(), core) {
-        // 先に消えた連鎖の先頭と一緒に消えた裏の面は、もう無い。裏の面は先頭が消す。
+        // 先に消えた連鎖の先頭や根の面と一緒に消えた面は、もう無い。ほかの面と共に消える面は、その面が消す。
         match ctx.dll().objects.get(&child).map(|object| &object.kind) {
-            None | Some(Kind::Surface(Surface { chain: Chain::Back { .. }, .. })) => {}
+            None => {}
+            Some(Kind::Surface(surface)) if surface.chain.is_part() => {}
             Some(_) => destroy(ctx, api, child)?,
         }
     }
@@ -557,7 +558,7 @@ fn forget(ctx: &mut Ctx<'_, '_, Ddraw>, at: u32) -> Result<(), End> {
 ///
 /// # 契約
 /// - 拒む: 連鎖の輪が壊れていれば `End` (内部の不変条件の違反)。[`destroy`] の拒むもの
-/// - 後: ほかの版のインターフェイスと裏の面が消え、主面の印が外れ、画素のメモリは写しに譲るか返し、作った DirectDraw の参照を手放した
+/// - 後: ほかの版のインターフェイスと、裏の面や付いている段と面が消え、主面の印が外れ、画素のメモリは写しに譲るか返し、作った DirectDraw の参照を手放した
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 後始末の途中で止まる
 ///
@@ -567,20 +568,28 @@ fn destroy_surface(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32, s
     for face in surface.faces.others() {
         forget(ctx, face)?;
     }
-    // 先頭はもう表に無いので、裏の面だけをたどる。
-    if let Chain::Front { next, backs: _ } = surface.chain {
-        let mut back = next;
-        while back != core {
-            let Chain::Back { next } = std::mem::replace(&mut surface_mut(ctx.dll_mut(), api, back)?.chain, Chain::None) else { return Err(state("連鎖の輪が壊れている")) };
-            destroy(ctx, api, back)?;
-            back = next;
+    match &surface.chain {
+        Chain::None | Chain::Back { .. } => {}
+        // 先頭はもう表に無いので、裏の面だけをたどる。
+        Chain::Front { next, backs: _ } => {
+            let mut back = *next;
+            while back != core {
+                let Chain::Back { next } = std::mem::replace(&mut surface_mut(ctx.dll_mut(), api, back)?.chain, Chain::None) else { return Err(state("連鎖の輪が壊れている")) };
+                destroy(ctx, api, back)?;
+                back = next;
+            }
+        }
+        Chain::Whole { parts } | Chain::Part { parts } => {
+            for part in parts {
+                destroy(ctx, api, *part)?;
+            }
         }
     }
     let device = super::api::device_mut(ctx.dll_mut(), api, surface.owner.face)?;
     if device.primary == Some(core) {
         device.primary = None;
     }
-    if let Some((pixels, _)) = surface.backing()
+    if let Some(Backing { pixels, reserved: _ }) = surface.backing
         && surface.owns_backing
     {
         if bequeath(ctx.dll_mut(), pixels, &surface) {
@@ -608,7 +617,7 @@ fn bequeath(ddraw: &mut Ddraw, pixels: u32, gone: &Surface) -> bool {
     for object in ddraw.objects.values_mut() {
         if let Kind::Surface(surface) = &mut object.kind
             && !surface.owns_backing
-            && surface.backing().is_some_and(|(at, _)| at == pixels)
+            && surface.backing.is_some_and(|backing| backing.pixels == pixels)
         {
             surface.owns_backing = true;
             surface.owner = gone.owner;

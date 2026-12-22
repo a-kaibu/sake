@@ -5,9 +5,8 @@ use kome::ProcessId;
 use super::api::*;
 use super::blit::{self, Format, Mirror, Plane, Rect, Source, Transfer, Within};
 use super::desc::{BltFx, Layout};
-use super::memory::Memory;
 use super::surface::{DDERR_INVALIDOBJECT, E_FAIL, pixels_of};
-use super::{Clipper, Kind, Role, Surface};
+use super::{Clipper, DDSCAPS_PRIMARYSURFACE, DDSCAPS_VIDEOMEMORY, DDSCAPS_ZBUFFER, Kind, Surface};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::abi::{self, Guest};
@@ -191,7 +190,7 @@ impl Clip {
 #[flux_rs::spec(fn(&Ddraw, &str, u32) -> Result<Clip, End>)]
 fn clip_of(ddraw: &Ddraw, api: &'static str, this: u32) -> Result<Clip, End> {
     let surface = surface(ddraw, api, this)?;
-    if matches!(surface.role, Role::Primary) {
+    if surface.is(DDSCAPS_PRIMARYSURFACE) && surface.backing.is_none() {
         return Ok(Clip::Window);
     }
     let Some(clipper) = surface.clipper else { return Ok(Clip::Free) };
@@ -389,8 +388,8 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
     if busy(target) || origin.is_some_and(busy) {
         return Ok(Reply::Return(DDERR_SURFACEBUSY));
     }
-    let onto = Onto { depth: target.zbuffer, format: target.format() };
-    let work = match plan(flags, &fx, onto, origin.map(|origin| From { key: origin.key, format: origin.format() })) {
+    let onto = Onto { depth: target.is(DDSCAPS_ZBUFFER), format: target.format() };
+    let work = match plan(flags, &fx, onto, origin.map(|origin| From { key: origin.color_key(), format: origin.format() })) {
         Ok(work) => work,
         Err(error) => return Ok(Reply::Return(error)),
     };
@@ -408,6 +407,7 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
         if lent(target) {
             return Ok(Reply::Return(E_FAIL));
         }
+        flat(target, API)?;
         paint(ctx, this, to, value, &clip)?;
         return Ok(Reply::Return(DD_OK));
     };
@@ -418,6 +418,8 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
     if target.format().bytes() != origin.format().bytes() {
         return Ok(Reply::Return(E_NOTIMPL));
     }
+    flat(target, API)?;
+    flat(origin, API)?;
     if lent(target) || lent(origin) {
         return Ok(Reply::Return(E_FAIL));
     }
@@ -436,6 +438,18 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
     Ok(Reply::Return(DD_OK))
 }
 
+/// 転送できる面か。
+///
+/// # 契約
+/// - 拒む: 画素ごとに番地の無い形式 (4 ビット以下・YUV・DXT) は、Windows の答えを測っていないので `End`
+/// - 後: 画素ごとに番地がある
+///
+/// 篩型で絞らない: 状態を見るだけ
+#[flux_rs::spec(fn(&Surface, &str) -> Result<(), End>)]
+fn flat(surface: &Surface, api: &'static str) -> Result<(), End> {
+    if surface.format().is_flat() { Ok(()) } else { Err(unsupported(api, DdrawCase::BlockFormatTransfer)) }
+}
+
 /// ビデオメモリの、画素を他の面に借りる写し (DuplicateSurface) か (実機: 転送のどちら側でも E_FAIL)。
 ///
 /// # 契約
@@ -444,7 +458,7 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
 /// 篩型で絞らない: 状態を見るだけ
 #[flux_rs::spec(fn(&Surface) -> bool)]
 const fn lent(surface: &Surface) -> bool {
-    !surface.owns_backing && !matches!(surface.role, Role::Offscreen { memory: Memory::System, .. })
+    !surface.owns_backing && surface.is(DDSCAPS_VIDEOMEMORY)
 }
 
 /// オフスクリーン面からオフスクリーン面への転送。
@@ -613,7 +627,7 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     }
     let (width, height) = from.size();
     let Some(to) = Rect::at(x, y, width, height).filter(|to| target.plane.contains(*to)) else { return Ok(Reply::Return(DDERR_INVALIDRECT)) };
-    let key = match fast_key(flags, origin.key) {
+    let key = match fast_key(flags, origin.color_key()) {
         Ok(key) => key,
         Err(hr) => return Ok(Reply::Return(hr)),
     };
@@ -626,6 +640,8 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     if target.format().bytes() != origin.format().bytes() {
         return Ok(Reply::Return(E_NOTIMPL));
     }
+    flat(target, API)?;
+    flat(origin, API)?;
     if lent(target) || lent(origin) {
         return Ok(Reply::Return(E_FAIL));
     }

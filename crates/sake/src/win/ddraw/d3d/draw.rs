@@ -5,7 +5,7 @@ use super::super::api::{DD_OK, read_in, surface};
 use super::super::blit::{self, Rect};
 use super::super::raster;
 use super::super::transfer::{read_surface_band, write_band};
-use super::render::{parse_vertices, remap_by_indices, render};
+use super::render::{drawn_depth, parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_flat_bytes, draw_xyz_primitive};
 use super::{E_INVALIDARG, device7};
 use crate::end::End;
@@ -47,6 +47,9 @@ pub(in crate::win::ddraw) fn clear(ctx: &mut Ctx<'_, '_, Ddraw>, (this, count, r
         let zsurface = surface(ctx.dll(), API, surface_id)?.zbuf;
         if zsurface.is_none() {
             return Ok(Reply::Return(D3DERR_ZBUFFER_NOTPRESENT));
+        }
+        if let Some(depth) = zsurface {
+            drawn_depth(surface(ctx.dll(), API, depth)?, API)?;
         }
         zsurface
     } else {

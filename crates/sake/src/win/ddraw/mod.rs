@@ -8,8 +8,9 @@
 pub mod cases;
 pub mod api;
 mod ask;
+mod create;
+mod make;
 pub(crate) mod faces;
-mod memory;
 mod needs;
 pub mod d3d;
 pub mod blit;
@@ -28,6 +29,8 @@ pub mod vtables;
 use std::collections::BTreeMap;
 
 use self::blit::{Format, Plane, Rect};
+use self::create::Plan;
+use self::desc::{Caps2, PixelFormat};
 use self::faces::{DrawVersion, Faces, Maker, SurfaceVersion};
 
 use super::user32::Hwnd;
@@ -241,35 +244,19 @@ impl Device {
     }
 }
 
-/// 面の役目。
+/// 面の画素のメモリ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Role {
-    /// 主面 (画面)。画素のメモリを持たない。
-    Primary,
-    /// 連鎖の主面。排他レベルの連鎖は画素のメモリを持ち、Flip で前の面の画素を見せる。
-    PrimaryChain {
-        /// 画素の先頭の番地。
-        pixels: u32,
-        /// 確保した長さ。
-        reserved: u32,
-    },
-    /// オフスクリーン面。画素はゲストのメモリにある。
-    Offscreen {
-        /// 画素の先頭の番地。
-        pixels: u32,
-        /// 確保した長さ。
-        reserved: u32,
-        /// 画素のメモリの場所。
-        memory: memory::Memory,
-        /// 面の種類。
-        shape: memory::Shape,
-    },
+pub(crate) struct Backing {
+    /// 画素の先頭の番地。
+    pub(crate) pixels: u32,
+    /// 確保した長さ。
+    pub(crate) reserved: u32,
 }
 
-/// Flip の連鎖の中の位置。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// 一度の CreateSurface で共に作った面の中の位置。
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Chain {
-    /// 連鎖でない面。
+    /// 一つだけの面。
     None,
     /// 連鎖の先頭 (front buffer)。`next` は最初の裏の面。
     Front {
@@ -283,6 +270,32 @@ pub(crate) enum Chain {
         /// 連鎖の次の面。
         next: u32,
     },
+    /// ミップマップやキューブマップの根の面。
+    Whole {
+        /// 付いている面。キューブマップなら面の旗の上から順に並び、最後が次の段。
+        parts: Vec<u32>,
+    },
+    /// ミップマップの下の段か、キューブマップの根でない面。根の面と共に消える。
+    Part {
+        /// 付いている次の段 (最後の段なら空)。
+        parts: Vec<u32>,
+    },
+}
+
+impl Chain {
+    /// ほかの面と共に消える面か。
+    ///
+    /// # 契約
+    /// - 後: 連鎖の裏の面と、ミップマップやキューブマップの根でない面なら真 @test(sake::guests ddrefs::the_default_host_matches_windows) @test(sake::guests ddmips::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 列挙子を見るだけ
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    pub(crate) const fn is_part(&self) -> bool {
+        match self {
+            Chain::Back { .. } | Chain::Part { .. } => true,
+            Chain::None | Chain::Front { .. } | Chain::Whole { .. } => false,
+        }
+    }
 }
 
 /// 面の状態。
@@ -294,13 +307,23 @@ pub(crate) struct Surface {
     pub(crate) uniqueness: u32,
     /// 貼り付けたユーザーのデータ (SetPrivateData) — GUID のバイト列を鍵に。
     pub(crate) private_data: std::collections::BTreeMap<[u8; 16], Vec<u8>>,
-    /// 役目。
-    pub(crate) role: Role,
+    /// 性質 (DDSCAPS2)。作るときに決まり、変わらない。
+    pub(crate) caps: Caps2,
+    /// GetPixelFormat と記述が返す形式。
+    pub(crate) described: PixelFormat,
+    /// ミップマップの段の数 (DDSCAPS_MIPMAP の面だけ)。
+    pub(crate) mipmaps: Option<u32>,
+    /// テクスチャの段 (DDSD_TEXTURESTAGE を指定して作った面だけ)。
+    pub(crate) stage: Option<u32>,
+    /// 記述にそのまま残る旗。
+    pub(crate) kept: u32,
+    /// 画素のメモリ。排他でない主面は持たない。
+    pub(crate) backing: Option<Backing>,
     /// 画素の並び。
     pub(crate) plane: Plane,
     /// Lock している矩形 (NULL で Lock した全体も面いっぱいの矩形に直して入れる)。
     pub(crate) locks: Vec<Rect>,
-    /// 転送元の色のキー (DDCKEY_SRCBLT)。
+    /// 転送元の色のキー (DDCKEY_SRCBLT)。渡されたままの値で、画素のビットに絞るのは転送のとき ([`Surface::color_key`])。
     pub(crate) key: Option<u32>,
     /// 付けた色表。
     pub(crate) palette: Option<u32>,
@@ -312,10 +335,6 @@ pub(crate) struct Surface {
     pub(crate) dc: Option<u32>,
     /// 参照を一つ持つ IDirect3D7。DirectDrawCreateEx の DirectDraw から作ったテクスチャの面だけが持つ (guest/ddowner.golden)。
     pub(crate) d3d7: Option<u32>,
-    /// DDSCAPS_3DDEVICE を指定して作った面か。
-    pub(crate) d3d: bool,
-    /// 深度の面として作られたか (DDSCAPS_ZBUFFER)。
-    pub(crate) zbuffer: bool,
     /// 貼り付けられた深度の面 (AddAttachedSurface)。
     pub(crate) zbuf: Option<u32>,
     /// 画素の確保を持つか。DuplicateSurface の写しは元の面に借りるので外さない。
@@ -325,102 +344,51 @@ pub(crate) struct Surface {
 }
 
 impl Surface {
-    /// 作ったばかりの面。連鎖でも深度の面でも描画先でもない。
+    /// 計画 `plan` の根の面。まだ連鎖にも組にも入っていない。
     ///
     /// # 契約
-    /// - 後: 役目と並びを持ち、Lock・キー・色表・クリッパ・DC・深度の面の無い面 @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
+    /// - 後: 計画の性質・形式・キーと、並びと画素を持ち、Lock・色表・クリッパ・DC・深度の面の無い面 @test(sake::ddraw ddraw::the_ddraw_scenario_matches_windows)
     ///
     /// 篩型で絞らない: 装置の番号と並びはどの値でも (置くだけ)
-    #[flux_rs::spec(fn(Owner, Role, Plane, SurfaceVersion) -> Surface)]
-    pub(crate) const fn new(owner: Owner, role: Role, plane: Plane, version: SurfaceVersion) -> Surface {
+    #[flux_rs::spec(fn(Owner, &Plan, Plane, Option<Backing>, SurfaceVersion) -> Surface)]
+    pub(super) const fn new(owner: Owner, plan: &Plan, plane: Plane, backing: Option<Backing>, version: SurfaceVersion) -> Surface {
+        let Plan { body: _, group: _, caps, described, mipmaps, key, stage, kept } = *plan;
         Surface {
-            owner, role, plane,
+            owner, caps, described, mipmaps, key, stage, kept, plane, backing,
             faces: Faces::new(version),
             uniqueness: 1,
             private_data: std::collections::BTreeMap::new(),
             locks: Vec::new(),
-            key: None,
             palette: None,
             clipper: None,
             chain: Chain::None,
             dc: None,
             d3d7: None,
-            d3d: false,
-            zbuffer: false,
             zbuf: None,
             owns_backing: true,
         }
     }
 
-    /// 画素の番地と確保した長さ (連鎖の主面かオフスクリーン面)。画素を持たない主面は `None`。
+    /// 性質の最初の語に `bits` のどれかがあるか。
     ///
     /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 面の画素の番地と確保した長さ (画素を持たなければ `None`)
+    /// - 後: 一つでもあれば真
     ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Option<(u32, u32)>)]
-    pub(crate) const fn backing(&self) -> Option<(u32, u32)> {
-        match self.role {
-            Role::Primary => None,
-            Role::PrimaryChain { pixels, reserved } | Role::Offscreen { pixels, reserved, .. } => Some((pixels, reserved)),
-        }
+    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
+    pub(crate) const fn is(&self, bits: u32) -> bool {
+        self.caps.caps & bits != 0
     }
 
-    /// 画素の番地を連鎖の回転で取り換える。
+    /// 転送が比べる転送元の色のキー。
     ///
     /// # 契約
-    /// - 拒む: 失敗しない
-    /// - 後: 画素の番地と確保した長さを `backing` にし、前の値を返す (画素を持たなければ `None`)
-    /// - 変える: self.role
+    /// - 後: キーを画素のビットに絞った値 @test(sake::guests ddkey::the_default_host_matches_windows)
     ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, Option<(u32, u32)>) -> Option<(u32, u32)>)]
-    pub(crate) const fn take_backing(&mut self, backing: Option<(u32, u32)>) -> Option<(u32, u32)> {
-        let old = self.backing();
-        if let Some((pixels, reserved)) = backing {
-            self.role = match self.role {
-                Role::Primary => Role::Primary,
-                Role::PrimaryChain { .. } => Role::PrimaryChain { pixels, reserved },
-                Role::Offscreen { memory, shape, .. } => Role::Offscreen { pixels, reserved, memory, shape },
-            };
-        }
-        old
-    }
-}
-
-impl Surface {
-    /// DDSCAPS_TEXTURE を指定して作った面か。
-    ///
-    /// # 契約
-    /// - 後: テクスチャの面なら真 @test(sake::guests d3d7hal::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 列挙子を見るだけ
-    #[flux_rs::spec(fn(&Self) -> bool)]
-    pub(crate) const fn is_texture(&self) -> bool {
-        matches!(self.role, Role::Offscreen { shape: memory::Shape::Texture, .. })
-    }
-
-    /// DDSCAPS の値 (実機: 主面 0x1000C200、システムメモリ 0x840、ビデオメモリ 0x10004040。
-    /// 連鎖の面は COMPLEX・FLIP と、先頭は FRONTBUFFER、裏は BACKBUFFER を持つ)。
-    ///
-    /// # 契約
-    /// - 後: 面の役割と連鎖の位置の DDSCAPS (実機の値)
-    ///
-    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self) -> u32)]
-    pub(crate) const fn caps(&self) -> u32 {
-        let base = match self.role {
-            Role::Primary | Role::PrimaryChain { .. } => DDSCAPS_LOCALVIDMEM | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY | DDSCAPS_PRIMARYSURFACE,
-            Role::Offscreen { memory, shape, .. } => memory.caps() | shape.caps(),
-        };
-        let chained = match self.chain {
-            Chain::None => base,
-            Chain::Front { .. } => base | DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_FRONTBUFFER,
-            Chain::Back { .. } => base | DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_BACKBUFFER,
-        };
-        let with_d3d = if self.d3d { chained | DDSCAPS_3DDEVICE } else { chained };
-        if self.zbuffer { with_d3d | DDSCAPS_ZBUFFER } else { with_d3d }
+    /// 篩型で絞らない: キーはどの値でも (ビットを絞るだけ)
+    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
+    pub(crate) fn color_key(&self) -> Option<u32> {
+        self.key.map(|key| self.format().keyed(key))
     }
 
     /// 画素の形式。

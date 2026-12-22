@@ -261,7 +261,7 @@ fn expand(format: Format, raw: u32) -> Option<(u32, u32, u32, u32)> {
         // 16 ビットと 24 ビットにアルファは無い — 不透明 (255)
         Format::Rgb555 | Format::Rgb565 | Format::Rgb24 => 255,
         Format::Rgb32 | Format::Argb32 => raw >> 24,
-        Format::Indexed8 => return None,
+        Format::Indexed8 | Format::Raw(_) => return None,
     };
     Some((u32::from(r), u32::from(g), u32::from(b), alpha))
 }

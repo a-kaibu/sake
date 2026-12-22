@@ -57,7 +57,7 @@ static HRESULT make(DWORD root, const struct wanted *wanted, void **made) {
     return ((CALL4)SLOT(dd[root], 6))(dd[root], desc, made, NULL);
 }
 
-/* 記述の全部の欄のうち、画素の番地でないもの。 */
+/* 記述の全部の欄のうち、画素の番地でも、画面の大きさで決まる主面の大きさでもないもの。 */
 static void described(void *surface, DWORD root) {
     static DWORD got[31];
     DWORD i;
@@ -67,7 +67,7 @@ static void described(void *surface, DWORD root) {
     got[0] = root < 2 ? 0x7c : 0x6c;
     word("desc", (DWORD)((CALL2)SLOT(surface, 22))(surface, got));
     for (i = 1; i < got[0] / 4; i++) {
-        if (i != 9 && got[i] != 0) {
+        if (i != 9 && got[i] != 0 && !((got[26] & 0x200) != 0 && i >= 2 && i <= 4)) {
             char name[3] = {(char)('0' + i / 10), (char)('0' + i % 10), 0};
             word(name, got[i]);
         }

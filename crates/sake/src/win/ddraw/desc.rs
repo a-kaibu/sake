@@ -5,13 +5,8 @@
 //! 位置は前の欄の大きさの和になる。大きさ ([`Layout::LEN`]) は const の表明で ddraw.h の sizeof
 //! と照合し、読むときは長さがちょうどであることを確かめる。
 
-use super::blit::Format;
 use crate::end::End;
 use crate::win::state;
-
-const DDPF_ALPHAPIXELS: u32 = 0x1;
-const DDPF_PALETTEINDEXED8: u32 = 0x20;
-const DDPF_RGB: u32 = 0x40;
 
 /// DDSURFACEDESC2 の大きさ (sizeof)。
 pub(super) const DESC_LEN: u32 = <SurfaceDesc as Layout>::LEN;
@@ -172,7 +167,7 @@ impl Layout for ColorKey {
 
 /// DDPIXELFORMAT。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct PixelFormat {
+pub(crate) struct PixelFormat {
     pub size: u32,
     pub flags: u32,
     pub four_cc: u32,
@@ -182,27 +177,15 @@ pub(super) struct PixelFormat {
 }
 
 impl PixelFormat {
-    /// 面の画素の形式 `format` の記述。
+    /// 大きさの欄のほかが同じか。
     ///
     /// # 契約
-    /// - 後: 大きさ・旗 (RGB と、色表の番号なら PALETTEINDEXED8、α があれば ALPHAPIXELS)・ビット数・色マスク @kani(ddraw_pixel_formats_round_trip)
-    pub(super) const fn of(format: Format) -> PixelFormat {
-        let extra = match format {
-            Format::Argb32 => DDPF_ALPHAPIXELS,
-            Format::Indexed8 => DDPF_PALETTEINDEXED8,
-            Format::Rgb32 | Format::Rgb24 | Format::Rgb555 | Format::Rgb565 => 0,
-        };
-        let [red, green, blue] = format.mask_words();
-        PixelFormat { size: FORMAT_LEN, flags: DDPF_RGB | extra, four_cc: 0, bits: format.bits(), masks: [red, green, blue, format.alpha_mask()] }
-    }
-
-    /// 作る面に求められた形式。
+    /// - 後: 旗・FourCC・ビット数・マスクが全て同じなら真
     ///
-    /// # 契約
-    /// - 拒む: どの形式の記述とも違えば `None` @kani(ddraw_pixel_formats_round_trip)
-    /// - 後: 記述が [`PixelFormat::of`] と同じになる形式 @kani(ddraw_pixel_formats_round_trip)
-    pub(super) fn wanted(self) -> Option<Format> {
-        Format::ALL.into_iter().find(|format| PixelFormat::of(*format) == self)
+    /// 篩型で絞らない: 語はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, &Self) -> bool)]
+    pub(super) fn same(&self, other: &PixelFormat) -> bool {
+        PixelFormat { size: other.size, ..*self } == *other
     }
 }
 
@@ -230,11 +213,25 @@ impl Layout for PixelFormat {
 
 /// DDSCAPS2。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Caps2 {
+pub(crate) struct Caps2 {
     pub caps: u32,
     pub caps2: u32,
     pub caps3: u32,
     pub caps4: u32,
+}
+
+impl Caps2 {
+    /// 付いている面の性質 `self` が、GetAttachedSurface の求める性質 `asked` に当たるか。
+    ///
+    /// # 契約
+    /// - 後: 求めるどの語のビットも全て持てば真。求めるビットが一つも無ければ偽 @kani(ddraw_attachments_hold_every_asked_bit) @test(sake::guests ddmips::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 旗はどの値でも (ビットを見るだけ)
+    #[flux_rs::spec(fn(Self, Self) -> bool)]
+    pub(super) const fn answers(self, asked: Caps2) -> bool {
+        let missing = asked.caps & !self.caps | asked.caps2 & !self.caps2 | asked.caps3 & !self.caps3 | asked.caps4 & !self.caps4;
+        missing == 0 && asked.caps | asked.caps2 | asked.caps3 | asked.caps4 != 0
+    }
 }
 
 impl Layout for Caps2 {

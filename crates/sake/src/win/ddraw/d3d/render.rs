@@ -2,6 +2,7 @@
 
 use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, surface};
+use super::super::Surface;
 use super::super::refs::{drop_ref, retain};
 use super::super::blit::Format;
 use super::super::raster::{self, Vertex, rasterize, vertex};
@@ -12,6 +13,18 @@ use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::win::api::unsupported;
 use crate::win::{Reply, state};
+
+/// 描くときに読み書きできる深度の面か。
+///
+/// # 契約
+/// - 拒む: 16 ビットのほかの深度は、描いた値を Windows と比べていないので `End`
+/// - 後: 16 ビットの深度の面
+///
+/// 篩型で絞らない: 状態を見るだけ
+#[flux_rs::spec(fn(&Surface, &str) -> Result<(), End>)]
+pub(super) fn drawn_depth(surface: &Surface, api: &'static str) -> Result<(), End> {
+    if surface.described.bits == 16 && surface.described.flags == 0x400 { Ok(()) } else { Err(unsupported(api, DdrawCase::DrawnDepthFormat)) }
+}
 
 /// 索引で頂点を並べ替える — 実機は範囲外の索引で落ちるので、超える索引は扱えない使い方とする。
 /// `indices` はゲストの番地と 16 ビットの索引の数。無ければ頂点をそのまま返す。
@@ -199,8 +212,11 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
         && let Ok(texsurf) = surface(ddraw, api, tex_handle)
         && texsurf.format() != Format::Indexed8
     {
+        if texsurf.format().masks().is_none() {
+            return Err(unsupported(api, DdrawCase::DrawnTextureFormat));
+        }
         // 実機: COLORKEYENABLE (41) が立っていて面にキーがあれば、合うテクセルは透ける (d3d7ckey.golden)
-        let key = if key_enabled { texsurf.key } else { None };
+        let key = if key_enabled { texsurf.color_key() } else { None };
         tex_band = read_band(process, env, api, texsurf, texsurf.plane.bounds()).ok().map(|texband| (texband, texsurf.plane, texsurf.format(), key));
     }
     // 深度 — 描画先に深度の面が貼り付いていて、テスト (ステート 7) が効いていれば読む
@@ -210,6 +226,7 @@ pub(super) fn render(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32,
     let zfunc = dev.states.get(23).copied().unwrap_or(4);
     let mut zband = None;
     if zenable && let Some(zbuf) = zbuf_id && let Ok(zsurface) = surface(ddraw, api, zbuf) {
+        drawn_depth(zsurface, api)?;
         let zbounds = zsurface.plane.bounds();
         zband = read_band(process, env, api, zsurface, zbounds).ok();
     }
