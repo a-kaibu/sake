@@ -1,4 +1,4 @@
-//! スレッドの IME: 入り切り (user32 の WINNLSEnableIME) と、既定の IME のウィンドウ (imm32 の ImmGetDefaultIMEWnd の答え)。
+//! スレッドの IME の入り切り (user32 の WINNLSEnableIME) と、入力文脈の変化の知らせ (既定の IME のウィンドウは [`super::imewnd`])。
 //!
 //! 1252 の Windows (CI、guest/winnls.golden) の WINNLSEnableIME は、いつも FALSE と ERROR_CALL_NOT_IMPLEMENTED で何も送らない。
 //!
@@ -8,14 +8,11 @@
 //! 状態だけを変えて最後のエラーを 0 にする。ウィンドウの無いスレッドの NULL は、最後のエラーも変えない。切ったままでも、フォーカスの
 //! 移りは入っているときと同じ WM_IME_SETCONTEXT を送る。フォーカスを得たことの無いプロセスで初めて送ったときだけ、最後のエラーは
 //! ERROR_INVALID_HANDLE で終わる。
-//!
-//! 既定の IME のウィンドウは、ウィンドウのあるスレッドに一つある。WM_IME_CONTROL の IMC_CLOSESTATUSWINDOW と IMC_OPENSTATUSWINDOW には 0 を返し、
-//! 最後のエラーは 0 になる。閉じている間は、フォーカスの移りで WM_IME_NOTIFY (IMN_OPENSTATUSWINDOW と IMN_CLOSESTATUSWINDOW) を送らない。
 
 #[cfg(kani)]
 mod proofs;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use kome::ThreadId;
 
@@ -29,15 +26,6 @@ use crate::win::error::WinError;
 use crate::win::user32::seq::{self, Done, ISC_SHOWUIALL, Step, WM_IME_NOTIFY, WM_IME_SETCONTEXT};
 use crate::win::user32::{Hwnd, User};
 
-/// WM_IME_CONTROL。
-const WM_IME_CONTROL: u32 = 0x0283;
-/// IMC_CLOSESTATUSWINDOW。
-const IMC_CLOSESTATUSWINDOW: u32 = 0x21;
-/// IMC_OPENSTATUSWINDOW。
-const IMC_OPENSTATUSWINDOW: u32 = 0x22;
-/// 止めたときの名前。
-const OWN: &str = "既定の IME のウィンドウ";
-
 /// IME の入り切りの関数。
 pub static APIS: [Api; 1] = [
     api!(User32, "WINNLSEnableIME", winnls_enable_ime),
@@ -48,61 +36,18 @@ pub static APIS: [Api; 1] = [
 pub struct Switches {
     /// WINNLSEnableIME で IME を切ったスレッド。
     off: BTreeSet<ThreadId>,
-    /// 既定の IME のウィンドウ (初めて尋ねたときに番号を決め、スレッドのウィンドウが無くなれば消える)。
-    windows: BTreeMap<ThreadId, Hwnd>,
-    /// IMC_CLOSESTATUSWINDOW で状態の窓を閉じたスレッド。
-    closed: BTreeSet<ThreadId>,
 }
 
 impl Switches {
-    /// `hwnd` が既定の IME のウィンドウなら、そのスレッド。
-    ///
-    /// # 契約
-    /// - 拒む: 既定の IME のウィンドウでなければ `None`
-    /// - 後: そのウィンドウを持つスレッド @test(sake::guests imewnd::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> Option<ThreadId>)]
-    pub(in crate::win::user32) fn owner(&self, hwnd: u32) -> Option<ThreadId> {
-        self.windows.iter().find(|(_, window)| window.0 == hwnd).map(|(thread, _)| *thread)
-    }
-
-    /// スレッド `thread` の状態の窓が閉じているか。
-    ///
-    /// # 契約
-    /// - 後: IMC_CLOSESTATUSWINDOW の後で開けていなければ真 @test(sake::guests imewnd::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: スレッドはどれでも (表を引くだけ)
-    #[must_use]
-    #[flux_rs::spec(fn(&Self, ThreadId) -> bool)]
-    pub(in crate::win::user32) fn status_closed(&self, thread: ThreadId) -> bool {
-        self.closed.contains(&thread)
-    }
-
-    /// スレッド `thread` の最後のウィンドウが無くなった。
-    ///
-    /// # 契約
-    /// - 後: 既定の IME のウィンドウと、その状態の窓の開け閉めを忘れる @test(sake::guests imewnd::the_default_host_matches_windows)
-    /// - 変える: self.windows, self.closed
-    ///
-    /// 篩型で絞らない: スレッドはどれでも (表から除くだけ)
-    #[flux_rs::spec(fn(&mut Self, ThreadId))]
-    pub(in crate::win::user32) fn windowless(&mut self, thread: ThreadId) {
-        self.windows.remove(&thread);
-        self.closed.remove(&thread);
-    }
-
     /// スレッド `thread` が終わった。
     ///
     /// # 契約
-    /// - 後: そのスレッドの IME の状態を全て忘れる @test(sake::guests winnls::the_default_host_matches_windows)
-    /// - 変える: self.windows, self.closed, self.off
+    /// - 後: そのスレッドの入り切りを忘れる @test(sake::guests winnls::the_default_host_matches_windows)
+    /// - 変える: self.off
     ///
     /// 篩型で絞らない: スレッドはどれでも (表から除くだけ)
     #[flux_rs::spec(fn(&mut Self, ThreadId))]
     pub(in crate::win::user32) fn exited(&mut self, thread: ThreadId) {
-        self.windowless(thread);
         self.off.remove(&thread);
     }
 }
@@ -150,22 +95,6 @@ pub(in crate::win::user32) const fn switch(named: Named, focus: Option<Hwnd>, wi
     }
 }
 
-/// `hwnd` が既定の IME のウィンドウでないことを確かめる (ウィンドウの表に無いので、無いウィンドウの答えを返す前に見る)。
-///
-/// # 契約
-/// - 拒む: 既定の IME のウィンドウなら `End`
-/// - 後: 他なら `Ok(())` @test(sake::guests imewnd::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&User, u32) -> Result<(), End>)]
-pub(in crate::win::user32) fn not_ime(user: &User, hwnd: u32) -> Result<(), End> {
-    match user.ime.owner(hwnd) {
-        Some(_) => Err(unsupported(OWN, User32Case::ImeWindow)),
-        None => Ok(()),
-    }
-}
-
 /// `WINNLSEnableIME(ウィンドウ, 入れるか)`。
 ///
 /// # 契約
@@ -190,7 +119,7 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) ->
     if was == on {
         return Ok(Reply::Return(u32::from(was)));
     }
-    not_ime(user, hwnd)?;
+    super::imewnd::absent(user, hwnd)?;
     let named = match (hwnd, user.window(hwnd).map(|window| window.thread == thread)) {
         (0, _) => Named::Null,
         (_, None) => Named::Missing,
@@ -221,54 +150,6 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) ->
         Switch::Silent => ctx.fail(WinError::SUCCESS, u32::from(was)),
         Switch::Untouched => Ok(Reply::Return(u32::from(was))),
     }
-}
-
-/// 呼んだスレッドの既定の IME のウィンドウ (ImmGetDefaultIMEWnd)。初めてなら番号を決める。
-///
-/// # 契約
-/// - 拒む: ウィンドウの番号が尽きれば `End`
-/// - 後: スレッドにウィンドウがあれば、いつも同じ番号。無ければ `None` @test(sake::guests imewnd::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 番号が尽きたときは何も書かない
-pub(in crate::win) fn default_window(ctx: &mut Ctx<'_, '_, User>) -> Result<Option<Hwnd>, End> {
-    let thread = ctx.at().thread;
-    let user = ctx.dll_mut();
-    if let Some(window) = user.ime.windows.get(&thread) {
-        return Ok(Some(*window));
-    }
-    if !user.windows.values().any(|window| window.thread == thread) {
-        return Ok(None);
-    }
-    let window = user.take_hwnd().ok_or(End::Limit(kome::Resource::HostMemory))?;
-    user.ime.windows.insert(thread, window);
-    Ok(Some(window))
-}
-
-/// スレッド `owner` の既定の IME のウィンドウへのメッセージ (SendMessageA)。
-///
-/// # 契約
-/// - 拒む: 他のスレッドの既定の IME のウィンドウと、WM_IME_CONTROL の状態の窓の開け閉め (lParam は 0) でないメッセージなら `End`
-/// - 後: 状態の窓の開け閉めを覚え、最後のエラーを 0 にして 0 @test(sake::guests imewnd::the_default_host_matches_windows) @test(sake::guests imewnd_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 覚えた後で最後のエラーを書く途中で止まる
-///
-/// 篩型で絞らない: 番号と引数はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, u32, u32, u32) -> Result<Reply, End>)]
-pub(in crate::win::user32) fn control(ctx: &mut Ctx<'_, '_, User>, owner: ThreadId, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
-    if owner != ctx.at().thread || message != WM_IME_CONTROL || lparam != 0 {
-        return Err(unsupported(OWN, User32Case::ImeWindow));
-    }
-    let closed = &mut ctx.dll_mut().ime.closed;
-    match wparam {
-        IMC_CLOSESTATUSWINDOW => {
-            closed.insert(owner);
-        }
-        IMC_OPENSTATUSWINDOW => {
-            closed.remove(&owner);
-        }
-        _ => return Err(unsupported(OWN, User32Case::ImeWindow)),
-    }
-    ctx.fail(WinError::SUCCESS, 0)
 }
 
 /// 入力文脈の変化を、フォーカスのあるウィンドウ `target` へ WM_IME_NOTIFY で知らせ、TRUE と最後のエラー 0 で終える (imm32)。

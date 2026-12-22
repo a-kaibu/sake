@@ -23,6 +23,12 @@
 - ImmReleaseContext は TRUE を返し、最後のエラーは変えない。同じ入力文脈を二度返しても TRUE。
 - ImmAssociateContext(NULL, NULL) は NULL を返し、最後のエラーは変えない。
 
+## 既定の IME のウィンドウ (guest/immwnd.golden、808、2026-12-21、体験版 47d8)
+
+- ImmGetDefaultIMEWnd(NULL) は、スレッドにウィンドウを作る前は NULL、作った後はクラス "IME"・様式 0x8C000000 のそのスレッドのウィンドウ。どのウィンドウ・NULL・入力文脈を外したウィンドウで問うても同じハンドルで、最後のエラーは変えない。
+- そこへの SendMessageW の WM_IME_CONTROL (IMC_CLOSESTATUSWINDOW 0x21・IMC_OPENSTATUSWINDOW 0x22) は 0 を返し、最後のエラーは 0。
+- SendMessageW(NULL, ..) は 0 で ERROR_INVALID_WINDOW_HANDLE。
+
 ## 既定の IME のウィンドウと入力文脈の状態 (imewnd.golden・imewnd.ja-golden、CI と 808、2026-12-22、体験版 2037)
 
 - ImmGetDefaultIMEWnd は、ウィンドウを作る前と全て壊した後の NULL には NULL。ウィンドウがあれば NULL でも自分のどのウィンドウでも (WM_CREATE の中でも) 同じウィンドウ。最後のエラーは変えない。無いウィンドウは NULL と 1400。

@@ -14,7 +14,7 @@ const GWL_WNDPROC: u32 = (-4i32).cast_unsigned();
 const GWL_HINSTANCE: u32 = (-6i32).cast_unsigned();
 const GWL_HWNDPARENT: u32 = (-8i32).cast_unsigned();
 const GWL_ID: u32 = (-12i32).cast_unsigned();
-const GWL_STYLE: u32 = (-16i32).cast_unsigned();
+pub(super) const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
 const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
 
@@ -82,7 +82,7 @@ fn get_window_long_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Re
 
 /// # 契約
 /// - 拒む: ウィンドウと文字種の違う関数の GWL_WNDPROC (手続きの変換を測っていない)、最後のエラーを書けないか、コントロールの追加のバイトなら `End`。デスクトップの GWL_STYLE・GWL_EXSTYLE の他の番号 (Windows で測っていない) は `Unsupported`
-/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親と番号 (親の無いウィンドウは 0)、0 以上の位置は追加のバイトの語。デスクトップは [`desktop::desktop_long`] @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)。無いウィンドウか範囲の外なら最後のエラーを付けて 0
+/// - 後: 手続き・モジュール・様式・拡張の様式・利用者の値、子の親と番号 (親の無いウィンドウは 0)、0 以上の位置は追加のバイトの語。デスクトップは [`desktop::desktop_long`]、既定の IME のウィンドウは [`super::imewnd::long`] @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests desktopwin::the_default_host_matches_windows) @test(sake::guests dialog::the_default_host_matches_windows)。無いウィンドウか範囲の外なら最後のエラーを付けて 0
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -91,6 +91,9 @@ fn get_window_long_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32)) -> Result<Re
 fn get_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, (hwnd, index): (u32, u32)) -> Result<Reply, End> {
     if hwnd == desktop::DESKTOP {
         return desktop::desktop_long(index).map(Reply::Return).ok_or(unsupported(api, User32Case::UnmeasuredDesktopLong));
+    }
+    if encoding == Encoding::Wide && super::imewnd::is_own(ctx, hwnd)? {
+        return super::imewnd::long(index);
     }
     require_same_proc(ctx, api, encoding, Hwnd(hwnd), index)?;
     let window = match window_or_fail(ctx, hwnd, 0)? {

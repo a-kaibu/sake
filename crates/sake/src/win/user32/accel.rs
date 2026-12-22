@@ -27,6 +27,7 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
+use super::input::api::WM_CHAR;
 use super::input::keys::{VK_CONTROL, VK_MENU, VK_SHIFT};
 
 use super::rescursor::{resource_key, table_bytes};
@@ -60,8 +61,6 @@ const FVIRTKEY: u8 = 0x01;
 const MODIFIERS: u8 = 0x04 | 0x08 | 0x10;
 /// WM_KEYDOWN。
 const WM_KEYDOWN: u32 = 0x0100;
-/// WM_CHAR。
-const WM_CHAR: u32 = 0x0102;
 /// WM_SYSKEYDOWN。
 const WM_SYSKEYDOWN: u32 = 0x0104;
 /// WM_SYSCHAR。

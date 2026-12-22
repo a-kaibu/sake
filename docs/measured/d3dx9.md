@@ -1,4 +1,4 @@
-# D3DX 9 (d3dx9_35.dll) の、Windows 実機で測った規則
+# D3DX 9 (d3dx9_35.dll・d3dx9_43.dll) の、Windows 実機で測った規則
 
 実機の出力 (`guest/<名前>.golden`、Windows の CI が三者一致を確かめる) から決めた規則。実装はこの規則に従い、規則を変えるときは golden を測り直す。DLL は Windows に付かないので、CI は scripts/ci/redist.ps1 で Microsoft の再頒布の書庫から、808 と同じ SHA-256 のものを置く。
 
@@ -34,3 +34,9 @@
 - 配列の変換は、答えと入力を同じ場所に置いても、一つの構造体の別の欄に置いても、離した場所と同じ答えになる。
 - 平面と直線の交点は、呼ぶ前から xmm5 と xmm6 の上の二つの欄に残っていた値にも 0 を足すので、そこに非正規化数か SNaN が在ると旗が立つ。直線が平行でも、始点から面までの距離の計算の旗が残る。
 - 例外の旗は、答えに入らない成分の計算の分も MXCSR と x87 の状態語に残る。最後のエラーは変えない。
+
+## 読み込みと export の名前 (guest/loaddx43.golden・loaddx43u.golden・loaddx35.golden・loaddx35u.golden・exportsd3dx.golden・exportsdx43.golden、2026-12-22、体験版 47d8)
+
+- LoadLibraryA で初めて読み込むと、user32 をまだ読み込んでいないプロセス (kernel32 だけを import) では成功しても最後のエラーが ERROR_SXS_KEY_NOT_FOUND (14007) になる。user32 と gdi32 を import した実行ファイルでは変わらない。二つ目の版を読み込んでも変わらない (一つ目が user32 を読み込んでいる)。35 版と 43 版は同じ。
+- GetProcAddress は大文字と小文字を区別し、無い名前は NULL と ERROR_PROC_NOT_FOUND。二度読み込んで一度放しても読み込んだまま。
+- export は 35 版が 0x14E 個、43 版が 0x149 個で、全て名前を持つ。
