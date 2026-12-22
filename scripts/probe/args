@@ -1,34 +1,12 @@
-*
-aa-bb_c
-aa-111_c
-aa-bbbb_bb
-aa-bbbb_bb_c
-aa-bbbb-bb_c
-aa-x_c
-aa-x_c_d
-aa-x-c_d
-aa-x-c-d aa_x_c-d
-a_b-c
-a-b_c
-a-b-c_d
-aa-bb-bbbbbbbbb aa_bb
-aa-b aa_bb aa-bb aa_bb AA_BB
-aa_bb-bbbbbbbbb
-aa_bb_bbbbbbbbb
-aa-bb-c-ddddddddd aa-bb_c aa_bb_c
-g:aa-bb aa_bb
-aa-bb g:aa_bb
-aa-bb-c aa-bb aa_bb
-1:en-b1 1:en-b1 0:en-b1
-1:aa-b1 0:aa-b1
-1:aa_bb 1:aa-bb 1:aa_bb
-aa_bbbb aa_bbbb_cc
-aa_b aa-b aa_b
-2:aa-bb aa_bb
-zh-Hant-TW-b1 zh-Hant-TW_b1
-en_US_b1 en-US_b1 en_US_b1
-en_US-b1
-en_US-b1bbbbbbb
-en-US_b1bbbbbbb
-aa-bb_b1bbbbbbb-c
+@
+2:aa-bb 0:aa_bb
+5:aa-bb 0:aa_bb
+1:aa-bb 0:aa_bb
+g:en-b1 1:en-b1
+1:x-b1 1:x-bbbbbbbbb
+1:x-b-bb-ccc
+1:ja-b1 1:zz-b1 1:ja-JP-b1 1:ja-JP-b11111111
+1:zh-Hant-b1 1:sr-Latn-b1 1:sr-Latn-RS-b1 1:aa-Latn-b1 1:en-Latn-b1 1:aa-DJ-b1
+1:en-Latn 1:en-DJ 1:en-XX 1:en-Latn-XX
+4:aa-b1 4:en-b1 3:aa-b1 3:en-b1
 
