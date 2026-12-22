@@ -14,6 +14,9 @@ IMPORT DWORD WINAPI D3DCompileFromFile(const WCHAR *name, const void *defines, c
 /* 画素の入口の関数。 */
 #define PIXEL "float4 main(float4 c : COLOR) : SV_Target { return c; }\n"
 
+/* é の付いた名前。 */
+static const WCHAR ACCENT[] = {0xE9, '.', 'h', 0};
+
 /* 一つの呼び出しの引数。`outs` の 1 は容器、2 は誤りの文の出力先を渡す。 */
 typedef struct {
     const char *what;
@@ -186,7 +189,9 @@ static DWORD placed;
 static void try_place(void) {
     void *code = KEPT, *errors = KEPT;
     DWORD result;
-    if (placed < 2) {
+    if (placed >= 9) {
+        result = D3DCompile((const void *)(placed == 9 ? 4 : 0), 8, NULL, NULL, NULL, "main", placed == 11 ? "ps_4_0" : "zz", placed == 11 ? 0x40 : 0, 0, &code, &errors);
+    } else if (placed < 2) {
         result = D3DCompile((const void *)(placed * 4), 8, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, &code, &errors);
     } else if (placed == 5) {
         result = D3DCompileFromFile(L"good.hlsl", NULL, NULL, "main", NULL, 0, 0, &code, &errors);
@@ -232,6 +237,19 @@ static void faults(void) {
         {"no target, flags", PIXEL, NULL, NULL, NULL, "main", NULL, 0x40, 0, 3},
         {"no start, bad target", PIXEL, NULL, NULL, NULL, NULL, "zz", 0, 0, 3},
         {"no start, flags", PIXEL, NULL, NULL, NULL, NULL, "ps_4_0", 0x40, 0, 3},
+        {"no start, both names", PIXEL, NULL, NULL, NULL, NULL, "ps_4_0", 0xC00000, 0, 3},
+        {"no start, both modes", PIXEL, NULL, NULL, NULL, NULL, "ps_4_0", 0x1800, 0, 3},
+        {"no start, alias", PIXEL, NULL, NULL, NULL, NULL, "ps_4_0", 0x80000, 0, 3},
+        {"no start, old target", PIXEL, NULL, NULL, NULL, NULL, "ps_1_1", 0, 0, 3},
+        {"library", PIXEL, NULL, NULL, NULL, "main", "lib_4_0", 0, 0, 3},
+        {"library, flags", PIXEL, NULL, NULL, NULL, "main", "lib_4_0", 0x40, 0, 3},
+        {"effect 4", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 4, 3},
+        {"effect 3", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 3, 3},
+        {"effect 8", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 8, 3},
+        {"effect 10", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 16, 3},
+        {"effect 80000000", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0x80000000, 3},
+        {"bad name place, bad target", PIXEL, (const char *)4, NULL, NULL, "main", "zz", 0, 0, 3},
+        {"bad defines place, bad target", PIXEL, NULL, (const void *)4, NULL, "main", "zz", 0, 0, 3},
         {"bad target place", PIXEL, NULL, NULL, NULL, "main", (const char *)4, 0, 0, 3},
         {"bad start place", PIXEL, NULL, NULL, NULL, (const char *)4, "ps_4_0", 0, 0, 3},
         {"bad start place, wrong", "x", "n", NULL, NULL, (const char *)4, "ps_4_0", 0, 0, 3},
@@ -241,7 +259,7 @@ static void faults(void) {
         {"bad value place", PIXEL, NULL, VALUED, NULL, "main", "ps_4_0", 0, 0, 3},
         {"bad handler place, unused", PIXEL, NULL, NULL, (const void *)4, "main", "ps_4_0", 0, 0, 3},
     };
-    static const char *const PARTS[] = {"no source, sized", "bad source place", "bad code place", "bad errors place", "bad errors place, wrong", "file, no target", "file, missing, no target", "file, bad name place", "bad second place"};
+    static const char *const PARTS[] = {"no source, sized", "bad source place", "bad code place", "bad errors place", "bad errors place, wrong", "file, no target", "file, missing, no target", "file, bad name place", "bad second place", "bad source place, bad target", "no source, sized, bad target", "no source, sized, flags"};
     DWORD i;
     Registration frame;
     for (i = 0; i < SOME(BAD); i++) {
@@ -305,6 +323,7 @@ static void files(void) {
     filed("file, include, standard", L"sub\\with.hlsl", STANDARD, "main", "ps_4_0", 0, 3);
     filed("file, include, handler", L"sub\\with.hlsl", &handler, "main", "ps_4_0", 0, 3);
     filed("file, no start", L"good.hlsl", NULL, NULL, "ps_4_0", 0, 3);
+    filed("file, accent", ACCENT, NULL, "main", "ps_4_0", 0, 3);
     filed("file, no code", L"good.hlsl", NULL, "main", "ps_4_0", 0, 2);
     filed("file, no errors", L"good.hlsl", NULL, "main", "ps_4_0", 0, 1);
     filed("file, bad flags", L"good.hlsl", NULL, "main", "ps_4_0", 0x40, 3);
@@ -318,6 +337,7 @@ void entry(void) {
     SetCurrentDirectoryA(PLACE);
     CreateDirectoryA("sub", NULL);
     place("good.hlsl", PIXEL);
+    place("\351.h", "\nx y z;\n");
     place("empty.hlsl", "");
     place("wrong.hlsl", "\nx y z;\n");
     place("def.h", "#define Q 5\n");
@@ -345,6 +365,7 @@ void entry(void) {
     files();
     faults();
     DeleteFileA("good.hlsl");
+    DeleteFileA("\351.h");
     DeleteFileA("empty.hlsl");
     DeleteFileA("wrong.hlsl");
     DeleteFileA("def.h");
