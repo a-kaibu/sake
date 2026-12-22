@@ -23,8 +23,8 @@ use super::Hwnd;
 
 /// WM_NCPAINT。
 const WM_NCPAINT: u32 = 0x0085;
-/// SWP_NOACTIVATE。
-const SWP_NOACTIVATE: u32 = 0x0010;
+/// SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE。
+const SWP_ZORDER_QUIET: u32 = 0x0013;
 /// 前へ出した WM_WINDOWPOSCHANGED の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE)。
 const SWP_RAISED: u32 = SWP_ZORDER | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE;
 
@@ -78,7 +78,7 @@ pub(super) fn above(user: &User, hwnd: Hwnd, root: Hwnd) -> bool {
 #[must_use]
 #[flux_rs::spec(fn(bool) -> u32{v: v == 3 || v == 19})]
 const fn group_flags(target: bool) -> u32 {
-    if target { SWP_ZORDER } else { SWP_ZORDER | SWP_NOACTIVATE }
+    if target { SWP_ZORDER } else { SWP_ZORDER_QUIET }
 }
 
 /// 組 `chain` ([`group`]) を、`target` を前へ出すために並べ直す段 (`None` なら活性にしないで出す)。
@@ -198,10 +198,16 @@ fn successor(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(Hwnd, Vec<Hwnd>), U
 /// 篩型で絞らない: 組はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&User, &[Hwnd]) -> Option<bool>)]
 fn in_order(user: &User, chain: &[Hwnd]) -> Option<bool> {
-    let shown = |hwnd: &&Hwnd| user.window(hwnd.0).is_some_and(|window| window.visible);
-    let placed = chain.iter().filter(shown).zip(&user.desktop.zorder).all(|(want, at)| want == at);
-    let whole = chain.iter().filter(shown).count() <= user.desktop.zorder.len();
-    if placed && whole { Some(!user.desktop.under_owner.is_some_and(|under| chain.contains(&under))) } else { None }
+    let mut at = 0_usize;
+    for hwnd in chain {
+        if user.window(hwnd.0).is_some_and(|window| window.visible) {
+            if user.desktop.zorder.get(at) != Some(hwnd) {
+                return None;
+            }
+            at = at.saturating_add(1);
+        }
+    }
+    Some(!user.desktop.under_owner.is_some_and(|under| chain.contains(&under)))
 }
 
 /// 前面でない活性のウィンドウ `active` から、同じ組 `chain` の `target` へ活性を移す段。
