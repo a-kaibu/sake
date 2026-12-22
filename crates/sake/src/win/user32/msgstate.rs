@@ -11,7 +11,7 @@
 
 use kome::{Instant, ThreadId};
 
-use super::User;
+use super::{Hwnd, User};
 use super::changes::{QS_KEY, QS_MOUSEBUTTON, QS_PAINT, QS_TIMER};
 use super::queue::Last;
 use crate::end::End;
@@ -91,17 +91,27 @@ pub(super) fn fresh(user: &User, thread: ThreadId, now: Instant) -> Result<u32, 
 /// 篩型で絞らない: スレッドはどれでも
 #[flux_rs::spec(fn(&mut User, ThreadId))]
 pub(super) fn painted_noticed(user: &mut User, thread: ThreadId) {
-    let mut seen = Vec::new();
+    while let Some(hwnd) = freshly_painted(user, thread) {
+        let Some(window) = user.windows.get_mut(&hwnd) else { return };
+        window.update.noticed();
+    }
+}
+
+/// 更新の領域が新しい、`thread` の見えるウィンドウの一つ。
+///
+/// # 契約
+/// - 拒む: 無ければ `None`
+/// - 後: 更新の領域の新しい印がある見えるウィンドウ @test(sake::guests inputstate::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: スレッドはどれでも
+#[flux_rs::spec(fn(&User, ThreadId) -> Option<Hwnd>)]
+fn freshly_painted(user: &User, thread: ThreadId) -> Option<Hwnd> {
     for (hwnd, window) in &user.windows {
         if window.thread == thread && window.update.fresh() && super::family::shown(user, *hwnd) {
-            seen.push(*hwnd);
+            return Some(*hwnd);
         }
     }
-    for hwnd in seen {
-        if let Some(window) = user.windows.get_mut(&hwnd) {
-            window.update.noticed();
-        }
-    }
+    None
 }
 
 /// # 契約

@@ -23,7 +23,7 @@ use crate::win::gdi32::surface::{Area, Region};
 use crate::win::user32::defproc::WM_ERASEBKGND;
 use crate::win::user32::paint::own;
 use crate::win::user32::seq::{self, Check, Done, Param, Send, Step};
-use crate::win::user32::{Border, Hwnd, Rect, Role, User, family, needs};
+use crate::win::user32::{Border, Hwnd, Rect, Role, User, Window, family, needs};
 use crate::win::{Reply, access_violation, state};
 
 #[cfg(kani)]
@@ -91,7 +91,7 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd,
     let bounds = seq::window_bounds(ctx, hwnd)?;
     let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
     let (origin, clips) = ((i64::from(window.client.left), i64::from(window.client.top)), window.style & WS_CLIPCHILDREN != 0);
-    let mut changes = vec![(hwnd, areas.iter().map(|area| area.intersect(bounds)).filter(|area| !area.is_empty()).collect::<Vec<_>>())];
+    let mut children = Vec::new();
     for child in family::descendants(ctx.dll(), hwnd) {
         if !family::shown(ctx.dll(), child) {
             continue;
@@ -99,12 +99,11 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd,
         let user = ctx.dll();
         let (Some(room), Some(entry)) = (user.child_area(child), user.window(child.0)) else { return Err(state("子のウィンドウが無い")) };
         let shift = (origin.0.saturating_sub(i64::from(entry.client.left)), origin.1.saturating_sub(i64::from(entry.client.top)));
-        let own = [room];
         let reached: Vec<Area> = areas.iter().map(|area| shifted(*area, shift).intersect(room)).filter(|area| !area.is_empty()).collect();
         if reached.is_empty() {
             continue;
         }
-        let whole = combine_scanline(&own, &reached, Mode::Diff).is_empty();
+        let whole = combine_scanline(&[room], &reached, Mode::Diff).is_empty();
         let measured = match change {
             Change::Add { erase } => whole && !erase && !clips,
             Change::Cut => whole || entry.update.is_empty(),
@@ -112,28 +111,50 @@ pub(super) fn change(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd,
         if !measured {
             return Err(unsupported(api, User32Case::InvalidateParentOfChildren));
         }
-        changes.push((child, reached));
+        children.push((child, shift, room));
     }
-    for (hwnd, areas) in changes {
-        let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("ウィンドウが無い"))?;
-        match change {
-            Change::Add { erase } => {
-                for area in &areas {
-                    window.update.add(*area);
-                }
-                if erase && !areas.is_empty() {
-                    window.erase = true;
-                    window.unerased = true;
-                }
-            }
-            Change::Cut => {
-                let left = combine_scanline(window.update.areas(), &areas, Mode::Diff);
-                window.erase &= !left.is_empty();
-                window.update.replace(left);
-            }
-        }
+    let windows = &mut ctx.dll_mut().windows;
+    apply(windows.get_mut(&hwnd).ok_or(state("ウィンドウが無い"))?, areas, (0, 0), bounds, change);
+    for (child, shift, room) in children {
+        apply(windows.get_mut(&child).ok_or(state("ウィンドウが無い"))?, areas, shift, room, change);
     }
     Ok(())
+}
+
+/// `window` の更新の領域を、`areas` を `shift` だけずらして `room` の内に狭めたもので変える。
+///
+/// # 契約
+/// - 後: 足すか減らす。消去を求めて足せば消去の印が立ち、減らして空になれば降りる @test(sake::guests validate::the_default_host_matches_windows) @test(sake::guests validatemore::the_default_host_matches_windows)
+/// - 変える: window
+///
+/// 篩型で絞らない: 座標はどの値でも (端で止まる)
+#[flux_rs::spec(fn(&mut Window, &[Area], (i64, i64), Area, Change))]
+fn apply(window: &mut Window, areas: &[Area], shift: (i64, i64), room: Area, change: Change) {
+    match change {
+        Change::Add { erase } => {
+            for area in areas {
+                let area = shifted(*area, shift).intersect(room);
+                if area.is_empty() {
+                    continue;
+                }
+                window.update.add(area);
+                window.erase |= erase;
+                window.unerased |= erase;
+            }
+        }
+        Change::Cut => {
+            let mut cut = Vec::with_capacity(areas.len());
+            for area in areas {
+                let area = shifted(*area, shift).intersect(room);
+                if !area.is_empty() {
+                    cut.push(area);
+                }
+            }
+            let left = combine_scanline(window.update.areas(), &cut, Mode::Diff);
+            window.erase &= !left.is_empty();
+            window.update.replace(left);
+        }
+    }
 }
 
 /// 呼んだスレッドのウィンドウ `hwnd` か、無いウィンドウの答え。
