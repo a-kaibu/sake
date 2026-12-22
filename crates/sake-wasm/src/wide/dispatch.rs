@@ -319,6 +319,18 @@ impl<I, E, M> WideTranslator<I, E, M> {
         self.shelf.blocks.len()
     }
 
+    /// 置いているブロックの Wasm のバイト数の合計。
+    ///
+    /// # 契約
+    /// - 後: 置いているブロックの Wasm のバイト数の合計 @test(any_x64_cache_limits_run_the_same_as_the_reference)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
+    pub const fn bytes(&self) -> usize {
+        self.shelf.blocks.bytes()
+    }
+
     /// 実行器 (書き換えられる)。
     ///
     /// # 契約
