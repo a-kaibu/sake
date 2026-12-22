@@ -220,17 +220,32 @@ golden = true
 
 [[guest]]
 name = "ddlistable"
-about = "形式だけの記述で作れる面の列挙のゲスト (`guest/ddlistable.c`)。"
+about = "形式だけの記述で作れる面の、IDirectDraw7 の列挙のゲスト (`guest/ddlistable.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistable1"
+about = "形式だけの記述で作れる面の、IDirectDraw の列挙のゲスト (`guest/ddlistable1.c`)。"
 golden = true
 
 [[guest]]
 name = "ddlistcaps"
-about = "能力と形式の記述で作れる面の列挙のゲスト (`guest/ddlistcaps.c`)。"
+about = "能力と形式の記述で作れる面の、IDirectDraw7 の列挙のゲスト (`guest/ddlistcaps.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistcaps1"
+about = "能力と形式の記述で作れる面の、IDirectDraw の列挙のゲスト (`guest/ddlistcaps1.c`)。"
 golden = true
 
 [[guest]]
 name = "ddlistkind"
-about = "能力と大きさだけの記述で作れる面の列挙のゲスト (`guest/ddlistkind.c`)。"
+about = "能力と大きさだけの記述で作れる面の、IDirectDraw7 の列挙のゲスト (`guest/ddlistkind.c`)。"
+golden = true
+
+[[guest]]
+name = "ddlistkind1"
+about = "能力と大きさだけの記述で作れる面の、IDirectDraw の列挙のゲスト (`guest/ddlistkind1.c`)。"
 golden = true
 
 [[guest]]
@@ -290,7 +305,12 @@ golden = true
 
 [[guest]]
 name = "ddkeyed"
-about = "ビデオメモリの面の間の転送の、キーの読み方のゲスト (`guest/ddkeyed.c`)。"
+about = "32 ビットの面への、キー付きの転送のキーの読み方のゲスト (`guest/ddkeyed.c`)。"
+golden = true
+
+[[guest]]
+name = "ddkeyed16"
+about = "16 ビットの面への、キー付きの転送のキーの読み方のゲスト (`guest/ddkeyed16.c`)。"
 golden = true
 
 [[guest]]

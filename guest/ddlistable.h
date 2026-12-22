@@ -1,6 +1,6 @@
 /*
  * 作れる面の列挙 (EnumSurfaces の DDENUMSURFACES_CANBECREATED) の渡す記述。一つのゲストで全部を列挙すると性質試験で繰り返すには命令が多いので、
- * 記述を ddlistable・ddlistcaps・ddlistkind に分ける。
+ * 記述の種類と DirectDraw の版で分ける: IDirectDraw7 は ddlistable・ddlistcaps・ddlistkind、古い記述の IDirectDraw は名前の終わりに 1 を付ける。
  */
 #include "ddsearch.h"
 
@@ -54,15 +54,12 @@ static void creatable(DWORD root, DWORD first, DWORD last) {
     }
 }
 
-/* 記述の `first` から `last` の前までを、IDirectDraw7 と古い記述の版で列挙する。 */
-static void listable(const char *name, DWORD first, DWORD last) {
-    DWORD root;
+/* 記述の `first` から `last` の前までを、`root` の版で列挙する。 */
+static void listable(const char *name, DWORD root, DWORD first, DWORD last) {
     put(name);
     put(": start\r\n");
     open_all(EX);
-    for (root = 0; root < ROOT_COUNT; root += 3) {
-        creatable(root, first, last);
-    }
+    creatable(root, first, last);
     end_all();
     put(name);
     put(": exit\r\n");
