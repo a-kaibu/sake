@@ -93,6 +93,7 @@ GetDlgItem@8
 GetDlgItemTextA@16
 GetFocus@0
 GetForegroundWindow@0
+GetIconInfo@8
 GetKeyState@4
 GetKeyboardLayout@4
 GetKeyboardLayoutNameA@4
