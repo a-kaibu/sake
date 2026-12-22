@@ -47,6 +47,8 @@ const DLGC_RADIOBUTTON: u32 = 0x0040;
 const DLGC_WANTCHARS: u32 = 0x0080;
 /// DLGC_BUTTON。
 const DLGC_BUTTON: u32 = 0x2000;
+/// DLGC_STATIC: 静的なコントロール。矢印ではフォーカスを移さない。
+const DLGC_STATIC: u32 = 0x0100;
 /// 押しボタンの符号。
 const PUSH: u32 = DLGC_DEFPUSHBUTTON | DLGC_UNDEFPUSHBUTTON;
 /// BS_PUSHBUTTON と BS_DEFPUSHBUTTON。
@@ -169,28 +171,37 @@ pub(super) fn next_tab(stops: &[Stop], at: usize, way: Way) -> usize {
     at
 }
 
-/// 並び `stops` の `at` の組の端の位置: 組の初め (`way` が次) か、終わり (前)。組は WS_GROUP の子から、次の WS_GROUP の子の前まで。
+/// 並び `stops` の `at` から、組の中で `way` へ一つ進んだ位置。組は WS_GROUP の子から次の WS_GROUP の子の前までで、並びの端を
+/// またぐ (Windows 実機 guest/dlgspy.golden の down.wrap・up.wrap: 並びの初めの WS_GROUP の無い子は、最後の組の終わり)。
 ///
 /// # 契約
-/// - 後: 組の初めは `at` から前へ見て初めの WS_GROUP (無ければ並びの初め)、終わりは次の WS_GROUP の手前 (無ければ並びの終わり) @kani(user_dialog_walks)
+/// - 後: 進む先が組の中ならそこ。組を出るなら、次へは組の初めの WS_GROUP の子、前へは組の終わりの子。WS_GROUP が並びに無ければ巡るだけ @kani(user_dialog_walks) @test(sake::guests dlgspy::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (一周で終わる)
 #[must_use]
 #[flux_rs::spec(fn(&[Stop], usize, Way) -> usize)]
-fn group_edge(stops: &[Stop], at: usize, way: Way) -> usize {
+fn beside(stops: &[Stop], at: usize, way: Way) -> usize {
     let leads = |place: usize| stops.get(place).is_some_and(|stop| stop.style & WS_GROUP != 0);
+    let near = step(at, stops.len(), way);
+    // 組を出るのは、次へ進んで WS_GROUP の子に着くときと、WS_GROUP の子から前へ進むとき。
+    let (leaves, back) = match way {
+        Way::Next => (leads(near), Way::Previous),
+        Way::Previous => (leads(at), Way::Next),
+    };
+    if !leaves {
+        return near;
+    }
     let mut place = at;
-    match way {
-        Way::Next => {
-            while place > 0 && !leads(place) {
-                place = place.saturating_sub(1);
-            }
+    for _ in 0..stops.len() {
+        let beyond = step(place, stops.len(), back);
+        let edge = match way {
+            Way::Next => leads(place),
+            Way::Previous => leads(beyond),
+        };
+        if edge {
+            return place;
         }
-        Way::Previous => {
-            while place.saturating_add(1) < stops.len() && !leads(place.saturating_add(1)) {
-                place = place.saturating_add(1);
-            }
-        }
+        place = beyond;
     }
     place
 }
@@ -205,14 +216,9 @@ fn group_edge(stops: &[Stop], at: usize, way: Way) -> usize {
 #[must_use]
 #[flux_rs::spec(fn(&[Stop], usize, Way) -> usize)]
 pub(super) fn next_in_group(stops: &[Stop], at: usize, way: Way) -> usize {
-    let opposite = match way {
-        Way::Next => Way::Previous,
-        Way::Previous => Way::Next,
-    };
-    let (last, first) = (group_edge(stops, at, opposite), group_edge(stops, at, way));
     let mut place = at;
     for _ in 0..stops.len() {
-        place = if place == last { first } else { step(place, stops.len(), way) };
+        place = beside(stops, place, way);
         if place == at || stops.get(place).is_some_and(|stop| stop.open) {
             return place;
         }
@@ -462,6 +468,9 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
         Act::Arrowed(shift) => {
             if answer & DLGC_RADIOBUTTON != 0 {
                 return Err(unsupported(API, User32Case::DialogArrowToRadio));
+            }
+            if answer & DLGC_STATIC != 0 {
+                return Ok(Vec::new());
             }
             let quiet = answer & PUSH != 0;
             let mut steps = if quiet { vec![tell(shift.to, BM_SETDONTCLICK, 1, 0)] } else { Vec::new() };

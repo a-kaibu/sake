@@ -339,6 +339,7 @@ user_animation_shape	1	SPI_GETANIMATION の uiParam と cbSize の答えの形
 user_ansi_class_ex_words	1	全ての 12 語
 user_ansi_class_gate	1	クラスの文字種の 2 通り。A の照会・作成・解除の共通の拒否。名前とアトムからの到達と順序は試験で別に確認。
 user_button_point	1	任意の 32 ビットの引数と大きさ
+user_button_state	1	印・押した形・フォーカスの有無と、捕まえ方の全ての組
 user_captioned_style	1	全ての 32 ビットの様式
 user_changes_follow_the_peeks	1	任意の印・取り出し・選び方・時刻
 user_changing_sizes	1	u32 の全ての旗と様式
@@ -358,6 +359,7 @@ user_control_dialog_codes	1	全てのコントロールの種類と押しボタ�
 user_control_etched_size	1	全ての Static の種類と任意の i32 の幅と高さ。刻んだ線の細い向きが 2、長い向きが 2 減ること。様式の解釈を除く
 user_control_extra_bytes	1	u32 の全ての番号とコントロールか否か。名前のある 7 つの番号は断らず、コントロールの他の番号だけを断ること。追加のバイトの読み書きを除く
 user_control_face	1	縦横・文字・字の幅が 0 から 255 の全ての形と状態
+user_control_mouse	1	任意の様式と、押しボタン・チェック ボックス・文字と枠の Static
 user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式、全てのクラス、3D の有無。WS_CHILD・WS_VISIBLE・WS_DISABLED を残し WS_BORDER を落とすこと。ウィンドウの作成を除く
 user_control_prepares	1	任意の様式と、棒・Edit・押しボタン・文字と枠の Static
 user_cross_process_message	1	任意の番号
@@ -369,9 +371,11 @@ user_dialog_direct_results	1	u32 の全てのメッセージ番号。手続き�
 user_dialog_end_value	1	任意のダイアログの状態と二つの EndDialog の値。最後の値を覚え他の欄を変えないこと、系の基準の単位の横 8・縦 16。メッセージの送り方を除く
 user_dialog_font_case	1	基準の単位を決められない全ての理由 (機械のフォントの理由も全て)。結びつかない・機械のフォントの寸法・他の扱わない使い方。ダイアログを作る流れを除く
 user_dialog_item_lookup	4	三つの子の任意の家族の位置 (親の無い、任意の親と番号の子) と任意の親と番号。並びの順で最初の当たる子。ウィンドウの表から並びを作る所を除く
+user_dialog_keys	1	任意の仮想キーと任意の DLGC の符号
 user_dialog_message_input	1	任意のメッセージの番号
 user_dialog_template_names	6	任意の 8 バイトと 0 から 8 の読み始め。名前 (無い・番号・文字) の読みが止まらずに答え、読んだ分だけ進むこと。見出し・項目の並びの読みと資源の探索を除く
 user_dialog_units_to_pixels	5	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
+user_dialog_walks	6	四つまでの子の、見えて使えるか・WS_TABSTOP・WS_GROUP の全ての組と、全ての位置と向き
 user_end_paint	1	EndPaint の DC の全ての 32 ビットの値・出どころ・ウィンドウの一致・返した印
 user_family_get_parent	1	任意の番号の子・持ち主のあるウィンドウ・親の無いウィンドウと全ての様式。GetParent と GW_OWNER の答え。ウィンドウの表の探索を除く
 user_family_long_words	1	任意の親の番号と子の番号の子、持ち主のある・無いウィンドウ。GWL_HWNDPARENT・GetParent と GWL_ID・GetDlgCtrlID の語、列挙に現れるか。ウィンドウの表の探索を除く

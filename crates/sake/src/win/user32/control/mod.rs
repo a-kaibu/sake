@@ -709,7 +709,7 @@ pub const fn clamp(pos: i32, low: i32, high: i32) -> i32 {
 /// コントロールの手続き (sake.dll の ControlProc)。
 ///
 /// # 契約
-/// - 拒む: コントロールでないウィンドウ、測っていないメッセージ、NULL でない lParam の WM_GETDLGCODE、見えるコントロールの描き直し、
+/// - 拒む: コントロールでないウィンドウ、測っていないメッセージ、ボタンと文字の Static の他への NULL でない lParam の WM_GETDLGCODE、見えるコントロールの描き直し、
 ///   コンボボックスの外の Edit の WM_SETTEXT、長すぎる文字なら `End`
 /// - 後: 文字を替えて TRUE・文字を写して長さ・長さ・フォントを覚えて 0・覚えたフォント・ダイアログの符号・CB_ADDSTRING の位置と
 ///   CB_GETCOUNT の数・PBM_SETPOS の前の位置と PBM_GETPOS の位置・像の Static の STM_SETIMAGE の前の像と STM_GETIMAGE の像、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0、Edit への EM_EXLIMITTEXT・EM_SETBKGNDCOLOR は 0 @test(sake::guests dlgowner::the_default_host_matches_windows)
@@ -773,7 +773,8 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
         }
         WM_GETFONT => Ok(Reply::Return(if kind.takes_font() { font } else { 0 })),
         WM_GETDLGCODE => {
-            if lparam != 0 && !is_button {
+            // ボタンと文字の Static は MSG を見ずに答える (guest/dlgspy.golden の down.last と down.wrap)。
+            if lparam != 0 && !is_button && !matches!(kind, Kind::TextStatic) {
                 return Err(unsupported(API, User32Case::DialogCodeWithMessage));
             }
             kind.dialog_code().map(Reply::Return).ok_or(unsupported(API, User32Case::UnmeasuredControlMessage))

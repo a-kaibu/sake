@@ -32,14 +32,20 @@ fn user_control_dialog_codes() {
     assert_eq!(Kind::RichEdit { limit: 0x7FFF }.dialog_code(), None);
 }
 
-/// BM_GETSTATE の四つの印は互いに重ならず、各々が自分の状態だけで決まる。
+/// BM_GETSTATE の印は互いに重ならず、各々が自分の状態だけで決まる。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_button_state() {
-    let (checked, pressed, focus, captured): (bool, bool, bool, bool) = kani::any();
-    let word = super::button::state_word(checked, pressed, focus, captured);
-    assert_eq!([word & 0x01 != 0, word & 0x04 != 0, word & 0x08 != 0, word & 0x60 == 0x60], [checked, pressed, focus, captured]);
-    assert!(captured || word & 0x60 == 0);
+    use super::super::seq::Hold;
+    let (checked, pressed, focus): (bool, bool, bool) = kani::any();
+    let hold = match kani::any::<u8>() % 3 {
+        0 => None,
+        1 => Some(Hold::Mouse),
+        _ => Some(Hold::Key),
+    };
+    let word = super::button::state_word(checked, pressed, focus, hold);
+    assert_eq!([word & 0x01 != 0, word & 0x04 != 0, word & 0x08 != 0], [checked, pressed, focus]);
+    assert_eq!([word & 0x20 != 0, word & 0x40 != 0], [hold.is_some(), hold == Some(Hold::Mouse)]);
     assert_eq!(word & !0x6D, 0);
 }
 
