@@ -43,8 +43,8 @@ pub enum Unlifted {
     /// 持ち上げない SSE・SSE2 の命令 (パックの浮動小数点の演算・比較・変換、整数の欄の演算、並べ替え、MXCSR の
     /// 読み書き、FXSAVE・FXRSTOR など。持ち上げる形は `lift::sse_lifted`)。
     Sse,
-    /// MMX の命令 (MM レジスタは x87 の物理的なレジスタの仮数に重なり、命令は TOP と空きの印を変える。参照実行器の
-    /// sake_cpu::exec::sse::mmx が計算する)。
+    /// 持ち上げない MMX の命令 (XMM に触れる CVTPI2PS・CVTPS2PI・MOVQ2DQ・MOVDQ2Q などと MASKMOVQ。持ち上げる形は
+    /// `lift::mmx_lifted`)。
     Mmx,
     /// CPUID (CPU の機能の表は参照実行器が持つ)。
     Cpuid,
@@ -56,7 +56,7 @@ pub enum Unlifted {
 /// 命令 `op` の扱い。
 ///
 /// # 契約
-/// - 後: 命令 `op` の扱い: 持ち上げる分岐でない命令 (割り算を含む) は Body、分岐・呼び出し・復帰は Branch、それ以外はブロックを止める理由 (回転・累算器への掛け算・ビットの命令・文字列・割り込み・x87・持ち上げない SSE など) @test(support_matches_what_the_lifter_does) @test(every_unlifted_kind_ends_the_block_before_it)
+/// - 後: 命令 `op` の扱い: 持ち上げる分岐でない命令 (割り算を含む) は Body、分岐・呼び出し・復帰は Branch、それ以外はブロックを止める理由 (回転・累算器への掛け算・ビットの命令・文字列・割り込み・持ち上げない x87・SSE・MMX など) @test(support_matches_what_the_lifter_does) @test(every_unlifted_kind_ends_the_block_before_it)
 #[must_use]
 pub const fn support(op: Op) -> Support {
     match op {
@@ -109,7 +109,13 @@ pub const fn support(op: Op) -> Support {
                 Support::Stops(Unlifted::Sse)
             }
         }
-        Op::Mmx(_) => Support::Stops(Unlifted::Mmx),
+        Op::Mmx(op) => {
+            if crate::lift::mmx_lifted(op) {
+                Support::Body
+            } else {
+                Support::Stops(Unlifted::Mmx)
+            }
+        }
         Op::Cpuid => Support::Stops(Unlifted::Cpuid),
         Op::Rdtsc => Support::Stops(Unlifted::Rdtsc),
     }

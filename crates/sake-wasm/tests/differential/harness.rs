@@ -198,8 +198,13 @@ pub(super) fn x87_case(seed: u64, count: usize) -> Case {
     looping_case(seed, count, sake_harness::x87_program, sake_harness::x87_entry)
 }
 
-/// 種 `seed` の、x87 と MMX の命令を混ぜた列 (先頭へ戻って何周もする) の場合 ([`sake_harness::mmx_program`]・[`sake_harness::x87_entry`])。
+/// 種 `seed` の、`count` 個の持ち上げる MMX の命令の列 (先頭へ戻って何周もする) の場合 ([`sake_harness::mmx_run`]・[`sake_harness::mmx_entry`])。
 pub(super) fn mmx_case(seed: u64, count: usize) -> Case {
+    looping_case(seed, count, sake_harness::mmx_run, sake_harness::mmx_entry)
+}
+
+/// 種 `seed` の、x87 と MMX の命令を混ぜた列 (先頭へ戻って何周もする) の場合 ([`sake_harness::mmx_program`]・[`sake_harness::x87_entry`])。
+pub(super) fn mixed_case(seed: u64, count: usize) -> Case {
     looping_case(seed, count, sake_harness::mmx_program, sake_harness::x87_entry)
 }
 

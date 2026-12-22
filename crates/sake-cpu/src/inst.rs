@@ -100,6 +100,22 @@ pub enum Place {
     Mem(MemRef),
 }
 
+impl Place {
+    /// メモリの場所を番地 `addr` そのもの ([`MemRef::absolute`]) にした場所 (レジスタはそのまま)。
+    ///
+    /// # 契約
+    /// - 後: メモリなら番地が `addr` のメモリ、レジスタならそのまま @test(mmx_blocks_match_the_reference)
+    ///
+    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
+    #[flux_rs::spec(fn(Place, u32) -> Place)]
+    pub(crate) const fn at_address(self, addr: u32) -> Place {
+        match self {
+            Place::Reg(reg) => Place::Reg(reg),
+            Place::Mem(_) => Place::Mem(MemRef::absolute(addr)),
+        }
+    }
+}
+
 /// 読む値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Value {

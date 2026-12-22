@@ -118,7 +118,7 @@ fn writes(effect: Effect) -> u16 {
         Effect::XmmStore { xmm, lane, value: _ } => bit(half(xmm, lane)),
         Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ }) => bit(half(dst, 0)),
         Effect::Float(Float::Packed { dst, op: _, size: _, src: _ }) => both(dst),
-        Effect::Float(Float::ToInt { .. }) | Effect::XmmLoad { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) => 0,
+        Effect::Float(Float::ToInt { .. }) | Effect::XmmLoad { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) => 0,
     }
 }
 
@@ -134,7 +134,7 @@ fn reads(effect: Effect) -> u16 {
         Effect::XmmLoad { xmm, lane } | Effect::XmmStore { xmm, lane, value: _ } => bit(half(xmm, lane)),
         Effect::Float(Float::Scalar { dst, op: _, size: _, low: _, high: _ } | Float::FromInt { dst, size: _, value: _ }) => bit(half(dst, 0)),
         Effect::Float(Float::Packed { dst, op: _, size: _, src: _ }) => both(dst),
-        Effect::Float(Float::ToInt { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) => 0,
+        Effect::Float(Float::ToInt { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) => 0,
     }
 }
 
@@ -151,7 +151,7 @@ fn xmm_read(block: &Block, value: Value) -> Option<(usize, usize, u8)> {
     let k = k.index();
     match block.effects.get(k).copied()? {
         Effect::XmmLoad { xmm, lane } => Some((k, half(xmm, lane), lane & 3)),
-        Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::XmmStore { .. } | Effect::Float(_) => None,
+        Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) | Effect::XmmStore { .. } | Effect::Float(_) => None,
     }
 }
 
@@ -189,7 +189,7 @@ fn direct_vector(block: &Block, k: usize, src: [Value; 4]) -> Option<Vector> {
                 }
                 wide = Some(of);
             }
-            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::XmmStore { .. } | Effect::Float(_) => return None,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) | Effect::XmmStore { .. } | Effect::Float(_) => return None,
         }
     }
     match (xmm, wide) {
@@ -237,7 +237,7 @@ fn pair_values(block: &Block, paired: &[bool], k: usize) -> Option<(usize, Value
     let first = k.checked_sub(1).filter(|first| paired.get(*first).copied().unwrap_or(false))?;
     let value = |at: usize| match block.effects.get(at).copied() {
         Some(Effect::XmmStore { value, xmm: _, lane: _ }) => Some(value),
-        Some(Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::XmmLoad { .. } | Effect::Float(_)) | None => None,
+        Some(Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) | Effect::XmmLoad { .. } | Effect::Float(_)) | None => None,
     };
     Some((first, value(first)?, value(k)?))
 }
@@ -259,7 +259,7 @@ fn wide_pair(block: &Block, paired: &[bool], k: usize) -> Option<u32> {
         let Some(Node::Load(at)) = block.node(value) else { return None };
         match block.effects.get(at.index()).copied()? {
             Effect::LoadLane { of, lane } => Some((of, lane)),
-            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => None,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => None,
         }
     };
     let (of, low_lane) = lane_of(low)?;
@@ -292,7 +292,7 @@ fn copy_pair(block: &Block, paired: &[bool], k: usize) -> Option<usize> {
         .all(|effect| match *effect {
             Effect::XmmLoad { .. } => true,
             Effect::XmmStore { xmm, lane, value: _ } => half(xmm, lane) != source,
-            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Float(_) => false,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) | Effect::Float(_) => false,
         })
         .then_some(source)
 }
@@ -371,7 +371,7 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
         .enumerate()
         .map(|(k, effect)| match *effect {
             Effect::Float(Float::Scalar { size, low, high, op: _, dst: _ } | Float::ToInt { size, low, high, truncate: _ }) => direct_half(block, k, size, low, high),
-            Effect::Float(Float::FromInt { .. } | Float::Packed { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) => None,
+            Effect::Float(Float::FromInt { .. } | Float::Packed { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) => None,
         })
         .collect();
     let vector: Vec<Option<Vector>> = effects
@@ -379,7 +379,7 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
         .enumerate()
         .map(|(k, effect)| match *effect {
             Effect::Float(Float::Packed { src, op: _, size: _, dst: _ }) => direct_vector(block, k, src),
-            Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::ToInt { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) => None,
+            Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::ToInt { .. }) | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) => None,
         })
         .collect();
     // v128 の写し: パックの計算が書く XMM と、直に読む XMM。
@@ -543,7 +543,7 @@ impl super::Tier<'_> {
         let stored = self.xmm.store_halves.get(at).copied().flatten().map_or(0, |[low, high]| bit(low) | bit(high));
         match effect {
             Effect::Float(Float::Packed { .. }) => 0,
-            Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::ToInt { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) => {
+            Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::ToInt { .. }) | Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) => {
                 reads(effect) | writes(effect) | listed(&self.xmm.direct) | listed(&self.xmm.copy) | stored
             }
         }
@@ -632,7 +632,7 @@ impl super::Tier<'_> {
         // 組の二つ目なら一つ目の値 (下位の欄)。
         let first = at.checked_sub(1).filter(|before| paired(*before)).and_then(|before| match self.block.effects.get(before).copied() {
             Some(Effect::XmmStore { value, xmm: _, lane: _ }) => Some(value),
-            Some(Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::XmmLoad { .. } | Effect::Float(_)) | None => None,
+            Some(Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) | Effect::XmmLoad { .. } | Effect::Float(_)) | None => None,
         });
         if let Some(offset) = self.xmm.wide.get(at).copied().flatten() {
             self.konst(0);

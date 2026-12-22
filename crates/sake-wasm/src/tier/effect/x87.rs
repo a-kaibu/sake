@@ -364,7 +364,7 @@ impl Tier<'_> {
                 self.op(Instruction::I64Store(crate::fast::at_scratch(0)));
             }
         }
-        self.transfer_with(addr, len, before, step, after, |tier| tier.x87.track = next);
+        self.transfer_with(addr, len, before, step, after, (|_: &mut Self| {}, |tier: &mut Self| tier.x87.track = next));
         crate::fast::close(&mut self.code);
         self.x87.track = next;
     }

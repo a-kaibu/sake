@@ -3,6 +3,7 @@
 
 mod float;
 mod guard;
+mod mmx;
 mod packed;
 mod x87;
 
@@ -98,6 +99,7 @@ impl Tier<'_> {
             Effect::Float(float) => self.float(k, float, before, step),
             Effect::X87Wait => self.x87_enter(before, step),
             Effect::X87(x87) => self.x87(k, x87, before, step, after),
+            Effect::Mmx(mmx) => self.mmx(k, mmx, before, step, after),
             Effect::Store { addr, value, width } => {
                 let len = width.bytes();
                 crate::fast::open(&mut self.code, crate::fast::Access::Store(width, local(self.block, value)), local(self.block, addr), self.entry, self.bases);
@@ -153,19 +155,20 @@ impl Tier<'_> {
     /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Value, u32, Option<Step>, u32, Step) -> ())]
     fn block_transfer(&mut self, addr: Value, len: u32, before: Option<Step>, step: u32, after: Step) {
-        self.transfer_with(addr, len, before, step, after, |_| {});
+        self.transfer_with(addr, len, before, step, after, (|_: &mut Self| {}, |_: &mut Self| {}));
     }
 
-    /// block_transfer と同じ。失敗の抜け道と書き換えの抜け道の間で `between` を呼ぶ (x87 の命令は、書き換えの抜け道が
-    /// 命令の後の x87 の状態を書くように、ここで翻訳の途中の状態を命令の後にする)。
+    /// block_transfer と同じ。失敗の抜け道の初めで `faulted` を、失敗の抜け道と書き換えの抜け道の間で `between` を呼ぶ (x87 と
+    /// MMX の命令は、書き換えの抜け道が命令の後の状態を書くように、`between` で翻訳の途中の状態を命令の後にする。書けなかった
+    /// MMX の命令は `faulted` で TOP を 0 にする)。
     ///
     /// # 契約
-    /// - 後: block_transfer と同じ命令を足し、失敗の抜け道の後・書き換えの抜け道の前に between を呼ぶ
+    /// - 後: block_transfer と同じ命令を足し、失敗の抜け道の中の初めに faulted を、失敗の抜け道の後・書き換えの抜け道の前に between を呼ぶ
     /// - 変える: self
     ///
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn<F>(&mut Self, Value, u32, Option<Step>, u32, Step, F) -> ())]
-    pub(in crate::tier) fn transfer_with<F: FnOnce(&mut Self)>(&mut self, addr: Value, len: u32, before: Option<Step>, step: u32, after: Step, between: F) {
+    #[flux_rs::spec(fn<G, F>(&mut Self, Value, u32, Option<Step>, u32, Step, (G, F)) -> ())]
+    pub(in crate::tier) fn transfer_with<G: FnOnce(&mut Self), F: FnOnce(&mut Self)>(&mut self, addr: Value, len: u32, before: Option<Step>, step: u32, after: Step, (faulted, between): (G, F)) {
         self.op(Instruction::LocalGet(local(self.block, addr)));
         self.konst(len);
         self.op(Instruction::Call(Import::Store.index()));
@@ -173,7 +176,10 @@ impl Tier<'_> {
         self.op(Instruction::LocalGet(self.status));
         self.op(Instruction::I32Const(Stored::Fault.number()));
         self.op(Instruction::I32Eq);
-        self.exit_if(before, step, Code::Fault);
+        self.op(Instruction::If(wasm_encoder::BlockType::Empty));
+        faulted(self);
+        self.exit(before, step, Code::Fault);
+        self.op(Instruction::End);
         between(self);
         self.op(Instruction::LocalGet(self.status));
         self.op(Instruction::I32Const(Stored::Code.number()));
@@ -181,4 +187,3 @@ impl Tier<'_> {
         self.exit_if(Some(after), step.saturating_add(1), Code::Next);
     }
 }
-

@@ -5,7 +5,7 @@
 //! 生成する形 (`addr` は番地の局所変数、`entry` は作業用の局所変数):
 //!
 //! ```text
-//! block $done (読み出しなら result i32)
+//! block $done (読み出しなら result i32、v128 の下位への読み出しなら result v128)
 //!   block $slow
 //!     (2・4 バイト) 頁の中の位置 > 頁の大きさ − 幅 なら br $slow   ;; 頁を跨ぐ
 //!     entry = TLB_BASE + ((addr >> 12) & (TLB_SLOTS − 1)) × 12
@@ -59,6 +59,53 @@ pub(crate) enum Access {
     LoadWide(Span),
     /// 値の局所変数 `wide` (下位から、大きさの分だけ) を書く。
     StoreWide(Span, Wide),
+    /// v128 の下位の `Low` を読む (残りの欄を 0 にした v128 を一つ積む)。
+    LoadLow(Low),
+    /// v128 の局所変数の下位の `Low` を書く。
+    StoreLow(Low, u32),
+}
+
+/// v128 の下位から読み書きする大きさ (MMX の命令のメモリの相手)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Low {
+    /// 4 バイト。
+    Four,
+    /// 8 バイト。
+    Eight,
+}
+
+impl Low {
+    /// # 契約
+    /// - 後: バイト数 @flux
+    #[flux_rs::spec(fn(Self) -> u32{v: v == 4 || v == 8})]
+    pub(crate) const fn bytes(self) -> u32 {
+        match self {
+            Low::Four => 4,
+            Low::Eight => 8,
+        }
+    }
+
+    /// 番地から読み、残りの欄を 0 にした v128 を積む命令。
+    ///
+    /// # 契約
+    /// - 後: 即値 `memarg` の load32_zero か load64_zero
+    pub(crate) const fn reading(self, memarg: MemArg) -> Instruction<'static> {
+        match self {
+            Low::Four => Instruction::V128Load32Zero(memarg),
+            Low::Eight => Instruction::V128Load64Zero(memarg),
+        }
+    }
+
+    /// v128 の最下位の欄を番地へ書く命令。
+    ///
+    /// # 契約
+    /// - 後: 即値 `memarg` の欄 0 の store32_lane か store64_lane
+    pub(crate) const fn writing(self, memarg: MemArg) -> Instruction<'static> {
+        match self {
+            Low::Four => Instruction::V128Store32Lane { memarg, lane: 0 },
+            Low::Eight => Instruction::V128Store64Lane { memarg, lane: 0 },
+        }
+    }
 }
 
 /// 広い書き込みの値の局所変数。
@@ -74,10 +121,11 @@ impl Access {
     /// # 契約
     /// - 後: アクセスのバイト数 @flux
     #[flux_rs::spec(fn(Self) -> u32{v: v == 1 || v == 2 || v == 4 || v == 8 || v == 16})]
-    const fn bytes(self) -> u32 {
+    pub(crate) const fn bytes(self) -> u32 {
         match self {
             Access::Load(width) | Access::Store(width, _) => width.bytes(),
             Access::LoadWide(span) | Access::StoreWide(span, _) => span.bytes(),
+            Access::LoadLow(low) | Access::StoreLow(low, _) => low.bytes(),
         }
     }
 
@@ -88,8 +136,8 @@ impl Access {
     #[flux_rs::spec(fn(Self) -> u32{v: v == 0 || v == 4})]
     const fn tag(self) -> u32 {
         match self {
-            Access::Load(_) | Access::LoadWide(_) => 0,
-            Access::Store(..) | Access::StoreWide(..) => 4,
+            Access::Load(_) | Access::LoadWide(_) | Access::LoadLow(_) => 0,
+            Access::Store(..) | Access::StoreWide(..) | Access::StoreLow(..) => 4,
         }
     }
 }
@@ -150,7 +198,7 @@ const ADDEND: u32 = 8;
 /// [`close`] を呼ぶ。遅い経路の中の分岐から見ると、外のブロックが一つ増えている。
 ///
 /// # 契約
-/// - 前: `addr` と `entry` は i32 の局所変数の番号で、`Store` の値も i32 の局所変数 @caller
+/// - 前: `addr` と `entry` は i32 の局所変数の番号で、`Store` の値も i32 の、`StoreLow` の値は v128 の局所変数 @caller
 /// - 後: 速い経路を書く: 頁の番号の下位で表の項目を選び、印が頁に合い頁をまたがなければ領域の中を直に読み書きして `$done` へ抜ける。合わなければ遅い経路の前 (`$done` の中、`$slow` の後) で止まる。呼び手は遅い経路を書いてから close を呼ぶ @test(a_loop_over_data_takes_the_fast_path) @test(byte_and_word_accesses_take_the_fast_path_except_across_pages)
 /// - 変える: code.bytes, code.depth
 ///
@@ -159,7 +207,8 @@ const ADDEND: u32 = 8;
 pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases: Bases) {
     code.push(Instruction::Block(match access {
         Access::Load(_) => BlockType::Result(ValType::I32),
-        Access::Store(..) | Access::LoadWide(_) | Access::StoreWide(..) => BlockType::Empty,
+        Access::LoadLow(_) => BlockType::Result(ValType::V128),
+        Access::Store(..) | Access::LoadWide(_) | Access::StoreWide(..) | Access::StoreLow(..) => BlockType::Empty,
     }));
     code.push(Instruction::Block(BlockType::Empty));
     let bytes = access.bytes();
@@ -214,6 +263,11 @@ pub(crate) fn open(code: &mut Body, access: Access, addr: u32, entry: u32, bases
                 code.push(Instruction::I64Load(guest(at, 0)));
                 code.push(Instruction::I64Store(at_scratch(at)));
             }
+        }
+        Access::LoadLow(low) => code.push(low.reading(guest(0, 0))),
+        Access::StoreLow(low, value) => {
+            code.push(Instruction::LocalGet(value));
+            code.push(low.writing(guest(0, 0)));
         }
         Access::StoreWide(span, Wide::Lanes(lanes)) => {
             code.push(Instruction::LocalSet(entry));

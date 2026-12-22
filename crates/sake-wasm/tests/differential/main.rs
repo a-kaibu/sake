@@ -44,6 +44,8 @@ mod link;
 #[cfg(test)]
 mod metered;
 #[cfg(test)]
+mod mmx;
+#[cfg(test)]
 mod packed;
 #[cfg(test)]
 mod rewrite;

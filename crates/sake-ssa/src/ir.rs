@@ -8,8 +8,10 @@ use alloc::vec::Vec;
 use sake_cpu::inst::{Atomicity, Trap};
 use sake_cpu::{Reg, RegBits, Width};
 
+mod mmx;
 mod sse;
 mod x87;
+pub use self::mmx::{LiftedMmx, MmxStep};
 pub use self::sse::{Arith, Chunk, Float, Span};
 pub use self::x87::{Lifted, Moves, X87Step};
 
@@ -349,6 +351,8 @@ pub enum Effect {
     /// x87 の命令の計算 ([`X87Step`])。x87 の状態の変更は命令の最後の作用の後で決まる。メモリへ書く命令は、この作用が
     /// 書く (命令の最後の作用)。
     X87(X87Step),
+    /// MMX の命令 ([`MmxStep`])。待っている例外の確かめとメモリの相手の読み書きも、この作用が行う (命令の唯一の作用)。
+    Mmx(MmxStep),
 }
 
 /// 遅延したフラグの演算の種類。
@@ -533,6 +537,9 @@ pub enum Stop {
     Limit,
     /// 次の命令は境界の範囲 (API の入口) にある。
     Gate,
+    /// 次の命令は x87 と MMX の間を移る: 同じレジスタを、x87 の命令は浮動小数点数、MMX の命令は 64 ビットの並びとして持つので、
+    /// 一つのブロックはどちらか一方だけを含む (次の命令から次のブロックが始まる)。
+    Switch,
 }
 
 /// 一つのブロック。
@@ -628,10 +635,10 @@ impl Block {
     /// 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は作用 k より前に決まる値
     /// だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の中で書く作用 ([`Effect::commits`]) の後は
     /// XMM の欄の書き込みだけで (書いた後に命令が止まらない)、メモリへの書き込みは範囲の最後に一つまでで、
-    /// statepoint はその命令までに決まる値だけを使う。
+    /// x87 と MMX の命令は一方だけで、statepoint はその命令までに決まる値だけを使う。
     ///
     /// # 契約
-    /// - 後: 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は時 k までに決まる値だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の中で書く作用 (Effect::commits) の後は XMM の欄の書き込みだけで、メモリへの書き込みは範囲の最後に一つまでで、statepoint はその命令の範囲の終わりまでに決まる値だけを使う @test(malformed_blocks_are_refused)
+    /// - 後: 値の番号の約束が成り立つか: どの値も前の値だけを使い、作用 k は時 k までに決まる値だけを使い、命令の作用の範囲は順に並んで全ての作用を覆い、命令の中で書く作用 (Effect::commits) の後は XMM の欄の書き込みだけで、メモリへの書き込みは範囲の最後に一つまでで、x87 と MMX の命令は一方だけで、statepoint はその命令の範囲の終わりまでに決まる値だけを使う @test(malformed_blocks_are_refused)
     #[must_use]
     pub fn well_formed(&self) -> bool {
         self.checked_times().is_some()
@@ -673,8 +680,12 @@ impl Block {
                         return false;
                     }
                 }
-                Effect::Load { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => wide = None,
+                Effect::Load { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) => wide = None,
             }
+        }
+        // 一つのブロックは x87 の命令と MMX の命令の一方だけを含む (Stop::Switch)。
+        if self.effects.iter().any(|effect| matches!(effect, Effect::X87(_))) && self.effects.iter().any(|effect| matches!(effect, Effect::Mmx(_))) {
+            return false;
         }
         let mut expected = 0u32;
         for step in &self.steps {
@@ -709,7 +720,7 @@ impl Effect {
         let used: [Option<Value>; 5] = match self {
             Self::Load { addr, width: _ } | Self::LoadWide { addr, span: _ } => [Some(addr), None, None, None, None],
             Self::LoadLane { of: _, lane: _ } | Self::XmmLoad { xmm: _, lane: _ } | Self::X87Wait => [None, None, None, None, None],
-            Self::Store { addr, value, width: _ } => [Some(addr), Some(value), None, None, None],
+            Self::Store { addr, value, width: _ } | Self::Mmx(MmxStep { addr, value, op: _, at: _, len: _ }) => [Some(addr), Some(value), None, None, None],
             Self::StoreWide { addr, chunk: Chunk::Eight([a, b]) } => [Some(addr), Some(a), Some(b), None, None],
             Self::StoreWide { addr, chunk: Chunk::Sixteen([a, b, c, d]) } => [Some(addr), Some(a), Some(b), Some(c), Some(d)],
             Self::Trap { when, trap: _ } => [Some(when), None, None, None, None],
@@ -724,12 +735,13 @@ impl Effect {
     /// 値 (`Node::Load(作用の番号)`) を返す作用か (読み出し、XMM の欄の読み出し、整数への変換、FCOMI の形と FNSTSW AX)。
     ///
     /// # 契約
-    /// - 後: 読み出し・XMM の欄の読み出し・整数への変換と、値を返す x87 の命令 (X87Step::yields) なら真 @test(simplify_is_equivalent_on_random_blocks)
+    /// - 後: 読み出し・XMM の欄の読み出し・整数への変換と、値を返す x87 と MMX の命令 (X87Step::yields・MmxStep::yields) なら真 @test(simplify_is_equivalent_on_random_blocks)
     #[must_use]
     pub const fn yields(self) -> bool {
         match self {
             Effect::Load { .. } | Effect::LoadLane { .. } | Effect::XmmLoad { .. } | Effect::Float(Float::ToInt { .. }) => true,
             Effect::X87(step) => step.yields(),
+            Effect::Mmx(step) => step.yields(),
             Effect::LoadWide { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::Packed { .. }) | Effect::X87Wait => false,
         }
     }
@@ -740,12 +752,13 @@ impl Effect {
     /// x87 の作用はメモリへ書くものだけ (x87 の状態の変更は命令の最後の作用の後で決まる)。
     ///
     /// # 契約
-    /// - 後: 書き込み・広い書き込み・XMM の欄の書き込み・XMM へ書く浮動小数点の作用・メモリへ書く x87 の作用なら真 @test(malformed_blocks_are_refused)
+    /// - 後: 書き込み・広い書き込み・XMM の欄の書き込み・XMM へ書く浮動小数点の作用・メモリへ書く x87 と MMX の作用なら真 @test(malformed_blocks_are_refused)
     #[must_use]
     pub const fn commits(self) -> bool {
         match self {
             Effect::Store { .. } | Effect::StoreWide { .. } | Effect::XmmStore { .. } | Effect::Float(Float::Scalar { .. } | Float::FromInt { .. } | Float::Packed { .. }) => true,
             Effect::X87(step) => step.writes(),
+            Effect::Mmx(step) => step.writes(),
             Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::Float(Float::ToInt { .. }) | Effect::X87Wait => false,
         }
     }
@@ -758,18 +771,18 @@ impl Effect {
     pub const fn touches_xmm(self) -> bool {
         match self {
             Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => true,
-            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) => false,
+            Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) => false,
         }
     }
 
     /// x87 の状態を読み書きする作用か (それを含むブロックを走らせる呼び出しは、状態の記憶に x87 の状態を写す)。
     ///
     /// # 契約
-    /// - 後: x87 の待つ確かめと x87 の命令の計算なら真 @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 後: x87 の待つ確かめと x87・MMX の命令なら真 @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier) @test(mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
     #[must_use]
     pub const fn touches_x87(self) -> bool {
         match self {
-            Effect::X87Wait | Effect::X87(_) => true,
+            Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) => true,
             Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) => false,
         }
     }
@@ -778,12 +791,13 @@ impl Effect {
     /// ([`Block::well_formed`]): 書き込みが実行中のブロックの命令を変えると、最適化の段はその場で命令の後の状態で抜ける。
     ///
     /// # 契約
-    /// - 後: 書き込みか広い書き込みかメモリへ書く x87 の作用なら真 @test(malformed_blocks_are_refused)
+    /// - 後: 書き込みか広い書き込みかメモリへ書く x87 と MMX の作用なら真 @test(malformed_blocks_are_refused)
     #[must_use]
     pub const fn writes_memory(self) -> bool {
         match self {
             Effect::Store { .. } | Effect::StoreWide { .. } => true,
             Effect::X87(step) => step.writes(),
+            Effect::Mmx(step) => step.writes(),
             Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait => false,
         }
     }
@@ -797,7 +811,7 @@ impl Effect {
     pub const fn access(self) -> Option<(Value, Width)> {
         match self {
             Effect::Load { width, addr } | Effect::Store { width, addr, value: _ } => Some((addr, width)),
-            Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::StoreWide { .. } | Effect::Trap { when: _, trap: _ } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => None,
+            Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::StoreWide { .. } | Effect::Trap { when: _, trap: _ } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) => None,
         }
     }
 }

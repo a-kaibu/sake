@@ -72,12 +72,13 @@ pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
                         }
                     }
                 }
-                // 別名の頁があれば、どの書き込みも前の読み出しの値を変えうる (x87 の命令の書き込みも)。
+                // 別名の頁があれば、どの書き込みも前の読み出しの値を変えうる (x87 と MMX の命令の書き込みも)。
                 Effect::Store { .. } | Effect::StoreWide { .. } => known.clear(),
                 Effect::X87(step) if step.writes() => known.clear(),
-                // 例外と XMM の作用と書かない x87 の作用はメモリを変えない。
+                Effect::Mmx(step) if step.writes() => known.clear(),
+                // 例外と XMM の作用と書かない x87・MMX の作用はメモリを変えない。
                 // 広い読み出しは除かない (欄の読み出しが続く)。
-                Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) => {}
+                Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Trap { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_) => {}
             }
         }
     }
@@ -94,7 +95,7 @@ pub fn dedupe_loads_changed(block: &Block) -> Option<Block> {
         // 欄の読み出しは、番号を付け直した広い読み出しを指す (広い読み出しは除かないので必ず残る)。
         effects.push(match *effect {
             Effect::LoadLane { of, lane } => Effect::LoadLane { of: renumber.renumbered(of)?, lane },
-            other @ (Effect::Load { .. } | Effect::Store { .. } | Effect::Trap { .. } | Effect::LoadWide { .. } | Effect::StoreWide { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_)) => other,
+            other @ (Effect::Load { .. } | Effect::Store { .. } | Effect::Trap { .. } | Effect::LoadWide { .. } | Effect::StoreWide { .. } | Effect::XmmLoad { .. } | Effect::XmmStore { .. } | Effect::Float(_) | Effect::X87Wait | Effect::X87(_) | Effect::Mmx(_)) => other,
         });
     }
     let mut steps = Vec::with_capacity(block.steps.len());

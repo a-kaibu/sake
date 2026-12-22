@@ -564,6 +564,7 @@ fn remap_effect(effect: Effect, map: impl Fn(Value) -> Value) -> Effect {
         Effect::Float(Float::Packed { op, size, dst, src }) => Effect::Float(Float::Packed { op, size, dst, src: src.map(map) }),
         Effect::X87Wait => Effect::X87Wait,
         Effect::X87(step) => Effect::X87(step.map(map)),
+        Effect::Mmx(step) => Effect::Mmx(step.map(map)),
     }
 }
 

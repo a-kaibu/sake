@@ -6,7 +6,7 @@ use proptest::prelude::*;
 
 use sake_cpu::Reg;
 
-use super::harness::{ALIAS, DATA, Jit, case, compare_case, direct, eager, program, mmx_case, same_for, sse_case, x87_case};
+use super::harness::{ALIAS, DATA, Jit, case, compare_case, direct, eager, program, mixed_case, mmx_case, same_for, sse_case, x87_case};
 
 
 /// 同じ場合を二度走らせる (二度目は最適化の段のブロックを使う)。
@@ -78,12 +78,31 @@ fn x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
 }
 
 /// x87 と MMX の命令を混ぜた列を最適化の段で走らせても、参照実行器と止まり方・命令の数・x87 の状態 (MM レジスタが重なる
-/// レジスタの 80 ビット・TOP・空きの印・状態語)・XMM・メモリまで等しい。MMX の命令はブロックを止めて参照実行器が実行し、
-/// その前後の x87 のブロックは最適化の段の f64 の値の持ち方を通る。
+/// レジスタの 80 ビット・TOP・空きの印・状態語)・XMM・メモリまで等しい。ブロックは x87 と MMX の切り替わりで分かれ、f64 と
+/// v128 の値の持ち方を状態の記憶で受け渡す。
 #[test]
 fn mmx_and_x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
     let mut total = sake_meter::jit::Stats::default();
     for seed in 0..2000u64 {
+        let mut translator = eager();
+        let count = 1usize.wrapping_add(usize::try_from(seed % 12).unwrap());
+        compare_case(seed, mixed_case(seed, count), &mut translator).unwrap();
+        compare_case(seed, mixed_case(seed, count), &mut translator).unwrap();
+        let stats = translator.stats();
+        total.optimized = total.optimized.wrapping_add(stats.optimized);
+        total.optimized_steps = total.optimized_steps.wrapping_add(stats.optimized_steps);
+    }
+    assert!(total.optimized > 300, "最適化の段へ上げたブロックが {} 個", total.optimized);
+    assert!(total.optimized_steps > 5_000, "最適化の段が実行した命令が {} 個", total.optimized_steps);
+}
+
+/// 持ち上げる MMX の命令の列 (欄の幅の端の値・x87 の値の残ったレジスタ・待っている例外・頁を跨ぐアクセス・書けない番地を含み、先頭へ戻って
+/// 何周もする) を最適化の段で走らせても、参照実行器と止まり方・命令の数・状態 (MM レジスタの重なる 80 ビット・TOP・空きの印)・メモリ
+/// まで等しい。
+#[test]
+fn mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
+    let mut total = sake_meter::jit::Stats::default();
+    for seed in 0..3000u64 {
         let mut translator = eager();
         let count = 1usize.wrapping_add(usize::try_from(seed % 12).unwrap());
         compare_case(seed, mmx_case(seed, count), &mut translator).unwrap();
@@ -92,8 +111,8 @@ fn mmx_and_x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier() {
         total.optimized = total.optimized.wrapping_add(stats.optimized);
         total.optimized_steps = total.optimized_steps.wrapping_add(stats.optimized_steps);
     }
-    assert!(total.optimized > 300, "最適化の段へ上げたブロックが {} 個", total.optimized);
-    assert!(total.optimized_steps > 5_000, "最適化の段が実行した命令が {} 個", total.optimized_steps);
+    assert!(total.optimized > 1000, "最適化の段へ上げたブロックが {} 個", total.optimized);
+    assert!(total.optimized_steps > 50_000, "最適化の段が実行した命令が {} 個", total.optimized_steps);
 }
 
 /// 整数への変換の範囲の境の値 (2^31 - 0.5 は偶数への丸めで範囲の外、-2^31 - 0.5 は中、NaN・無限大) で、

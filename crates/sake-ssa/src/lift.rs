@@ -17,9 +17,11 @@ use crate::ir::{Bin, Block, Effect, Input, Lazy, LazyKind, LazyOp, Node, State, 
 use crate::support::{Support, support};
 
 mod control;
+mod mmx;
 mod sse;
 mod x87;
 
+pub use self::mmx::lifted as mmx_lifted;
 pub use self::sse::lifted as sse_lifted;
 pub use self::x87::lifted as x87_lifted;
 
@@ -75,7 +77,7 @@ pub fn lift_bytes(start: u32, bytes: &[u8], gate: Option<Gate>, limit: BlockLimi
 
 /// # 契約
 /// - 前: fetch は引数の番地の命令を解読し、読めないか解読できなければ None を返す
-/// - 後: 上限 `limit`、境界、解読、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す
+/// - 後: 上限 `limit`、境界、解読、x87 と MMX の間の移り、持ち上げ、分岐の順で終端を判定し、命令ごとに statepoint を残す
 ///
 /// 篩型で絞らない: 番地は巡回し、命令の読み出しはどの結果でも (読めなければ終端)
 #[flux_rs::spec(fn<F>(u32, Option<Gate>, BlockLimit, F) -> Block)]
@@ -84,7 +86,7 @@ fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limi
     let (regs, flags) = b.entry();
     let fs = b.push(Node::Input(Input::FsBase));
     let gs = b.push(Node::Input(Input::GsBase));
-    let mut lifter = Lifter { b, now: Regs { regs, flags }, fs, gs, steps: Vec::new(), lazy: None };
+    let mut lifter = Lifter { b, now: Regs { regs, flags }, fs, gs, steps: Vec::new(), lazy: None, holds: None };
     let mut eip = start;
     let stop = loop {
         if limit.reached(lifter.steps.len()) {
@@ -94,6 +96,9 @@ fn lift_with<F: FnMut(u32) -> Option<Inst>>(start: u32, gate: Option<Gate>, limi
             break Stop::Gate;
         }
         let Some(inst) = fetch(eip) else { break Stop::Undecodable };
+        if lifter.switches(inst.op) {
+            break Stop::Switch;
+        }
         let next = eip.wrapping_add(u32::from(inst.len));
         if !lifter.instruction(inst.op, inst.atomicity, inst.len, next) {
             break Stop::Unlifted;
@@ -145,14 +150,48 @@ struct Lifter {
     steps: Vec<Step>,
     /// 今の EFLAGS (`now.flags`) の遅延した形 (あれば)。
     lazy: Option<Lazy>,
+    /// ここまでの命令が x87 のレジスタをどう持つか (触れる命令がまだ無ければ `None`)。
+    holds: Option<Holds>,
+}
+
+/// ブロックの中での x87 の物理的なレジスタの持ち方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Holds {
+    /// x87 の命令の浮動小数点数。
+    Reals,
+    /// MMX の命令の 64 ビットの並び。
+    Packed,
+}
+
+/// 命令 `op` の x87 のレジスタの持ち方。
+///
+/// # 契約
+/// - 拒む: x87 の命令でも MMX の命令でもなければ `None`
+/// - 後: x87 の命令なら Reals、MMX の命令なら Packed
+const fn holds(op: Op) -> Option<Holds> {
+    if matches!(op, Op::X87(_)) {
+        Some(Holds::Reals)
+    } else if matches!(op, Op::Mmx(_)) {
+        Some(Holds::Packed)
+    } else {
+        None
+    }
 }
 
 impl Lifter {
+    /// 命令 `op` が、ここまでの命令と x87 のレジスタの持ち方を変えるか (x87 と MMX の間の移り)。
+    ///
+    /// # 契約
+    /// - 後: ここまでに x87 か MMX の命令があり、`op` がもう一方なら真 @test(a_block_ends_before_a_switch_between_x87_and_mmx)
+    const fn switches(&self, op: Op) -> bool {
+        matches!((self.holds, holds(op)), (Some(Holds::Reals), Some(Holds::Packed)) | (Some(Holds::Packed), Some(Holds::Reals)))
+    }
+
     /// 一つの命令を足す。持ち上げない命令なら、何も足さずに `false`。
     ///
     /// # 契約
     /// - 後: 命令 `op` (`len` バイト、次の命令は `next`) を写して一つの命令 (作用の範囲と命令の後の状態) を足し、`true`。持ち上げない命令か、値か作用の番号が 32 ビットに収まらなくなったなら、作った値と作用を全て戻して `false`
-    /// - 変える: self.b, self.now, self.steps, self.lazy
+    /// - 変える: self.b, self.now, self.steps, self.lazy, self.holds
     ///
     /// 篩型で絞らない: 長さと次の番地はどの値でも (32 ビットで巡回する)
     #[flux_rs::spec(fn(&mut Self, Op, Atomicity, u8, u32) -> bool)]
@@ -186,6 +225,7 @@ impl Lifter {
         // その形を持つ (他の式で入れ直したら持たない)。
         self.lazy = if after.flags == self.now.flags { self.lazy } else { written.filter(|(_, flags)| *flags == after.flags).map(|(lazy, _)| lazy) };
         self.now = after;
+        self.holds = self.holds.or(holds(op));
         self.steps.push(Step { first, end, after: State { regs: after.regs, flags: after.flags, eip }, atomicity, lazy: self.lazy });
         true
     }
@@ -584,6 +624,7 @@ impl Exec<'_> {
             Op::Unary { op, width, dst } => self.unary(op, width, dst),
             Op::Sse(op) => return self.sse(op),
             Op::X87(op) => return self.x87(op, self.at, self.len),
+            Op::Mmx(op) => return self.mmx(op, self.at, self.len),
             Op::Shift { op, width, dst, count } => {
                 let Some(op) = shift3(op) else { return false };
                 self.shift(op, width, dst, count);
@@ -640,7 +681,6 @@ impl Exec<'_> {
             | Op::Str { .. }
             | Op::Trap(_)
             | Op::Into
-            | Op::Mmx(_)
             | Op::Cpuid
             | Op::Rdtsc
             | Op::Call { .. }
