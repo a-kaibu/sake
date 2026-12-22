@@ -217,6 +217,7 @@ dependencies = [
  "sake-cpu",
  "sake-host-fake",
  "sake-testkit",
+ "sake-win16",
 ]
 
 [[package]]
@@ -269,6 +270,13 @@ dependencies = [
  "serde",
  "sha2",
  "toml",
+]
+
+[[package]]
+name = "sake-win16"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
 ]
 
 [[package]]
