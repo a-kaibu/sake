@@ -420,5 +420,5 @@ void entry(void) {
     decoding();
     nulls();
     RELEASE(wic);
-    ExitProcess(0);
+    ExitProcess(42);
 }

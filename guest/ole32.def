@@ -9,6 +9,7 @@ CoTaskMemAlloc@4
 CoTaskMemFree@4
 CoUninitialize@0
 CreateStreamOnHGlobal@12
+GetHGlobalFromStream@8
 OleInitialize@4
 OleUninitialize@0
 StringFromGUID2@12

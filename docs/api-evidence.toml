@@ -2174,15 +2174,39 @@ kani = "ole32_task_free"
 domain = "解放を受ける番地 (全ての番地と、ブロックとして解放できたか)"
 
 [[check]]
+apis = ["ole32!CreateStreamOnHGlobal", "ole32!GetHGlobalFromStream", "ole32!IStream::SetSize", "ole32!IStream::Commit", "ole32!IStream::Revert", "ole32!IStream::LockRegion", "ole32!IStream::UnlockRegion"]
+clauses = []
+kani = "ole_stream_answers"
+domain = "任意の番地の NULL の断り方、任意の大きさのブロックのバイト数、状態に触れない四つの方法の答え。流れの表とブロックの伸縮は guest/olestream.c の縦断試験"
+
+[[check]]
 apis = ["ole32!IMalloc::DidAlloc"]
 clauses = []
 kani = "ole32_malloc_answers"
 domain = "DidAlloc の全ての番地"
 
 [[check]]
+apis = ["ole32!IStream::AddRef", "ole32!IStream::Clone", "ole32!IStream::QueryInterface"]
+clauses = []
+kani = "ole_reference_added"
+domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["ole32!IStream::Read", "ole32!IStream::Write", "ole32!IStream::Seek", "ole32!IStream::CopyTo", "oleaut32!OleLoadPicture"]
+clauses = []
+kani = "ole_stream_places"
+domain = "任意の位置・大きさ・頼まれた数・起点・移動量での、読めるバイト数と動いた後の位置。ブロックの伸縮と写しは guest/olestream.c と guest/olepicpos.c の縦断試験"
+
+[[check]]
 apis = ["ole32!IStream::Release", "oleaut32!IPicture::Release"]
 clauses = []
 kani = "ole_release_count"
+
+[[check]]
+apis = ["ole32!IStream::Stat"]
+clauses = []
+kani = "ole_stream_status"
+domain = "任意の大きさの STATSTG の 72 バイト全て"
 
 [[check]]
 apis = ["ole32!OleInitialize", "ole32!CoInitialize"]

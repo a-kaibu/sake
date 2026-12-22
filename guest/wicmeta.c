@@ -315,5 +315,5 @@ void entry(void) {
         show("skip 100", CALL1(names, ENUM_SKIP, 100));
     }
     RELEASE(wic);
-    ExitProcess(0);
+    ExitProcess(42);
 }

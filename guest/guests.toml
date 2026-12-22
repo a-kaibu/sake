@@ -1347,6 +1347,18 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "olestream"
+about = "HGLOBAL の上の流れ (CreateStreamOnHGlobal) の全ての方法と GetHGlobalFromStreamを確かめるゲスト (`guest/olestream.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "olepicpos"
+about = "流れの途中の位置からの OleLoadPictureを確かめるゲスト (`guest/olepicpos.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "olepicture"
 about = "JPEG を OleLoadPicture で読む (CreateStreamOnHGlobal・IPicture)を確かめるゲスト (`guest/olepicture.c`)。"
 golden = true

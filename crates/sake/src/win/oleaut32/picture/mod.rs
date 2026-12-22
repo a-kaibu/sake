@@ -1,8 +1,8 @@
 //! OLE の絵: oleaut32 の `OleLoadPicture` (ole32 の流れ [`crate::win::ole32::stream`] の JPEG を読んだ IPicture)。
 //!
 //! 全て Windows 実機 (guest/olepicture.golden) で測った。
-//! - OleLoadPicture(流れ, 0, FALSE, IID_IPicture, &絵): 流れの全てを JPEG として読み ([`jpeg`])、S_OK で最後の
-//!   エラーを 0 にする。流れの参照は増やさない (後の Release が 0 を返す)。絵は下から上の 24 ビットの DIB の
+//! - OleLoadPicture(流れ, 0, FALSE, IID_IPicture, &絵): 流れの位置から終わりまでを JPEG として読み ([`jpeg`])、S_OK で最後の
+//!   エラーを 0 にする。流れの位置は終わりへ進む (guest/olepicpos.golden)。流れの参照は増やさない (後の Release が 0 を返す)。絵は下から上の 24 ビットの DIB の
 //!   ビットマップ (灰色の JPEG も 24 ビットで B=G=R) で、HIMETRIC の大きさは画素の数を 96 DPI で換算して丸めた値
 //!   (MulDiv(画素, 2540, 96))。
 //! - IPicture の get_Type は PICTYPE_BITMAP (1)、get_Width・get_Height は HIMETRIC の大きさ、get_Handle は
@@ -109,9 +109,6 @@ fn himetric(api: &'static str, pixels: u32) -> Result<i32, End> {
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, iid, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "OleLoadPicture";
-    let Some(memory) = crate::win::oleaut32::needs::hglobal(ctx, stream) else {
-        return Err(unsupported(API, Oleaut32Case::StreamNotFromHglobal));
-    };
     if size != 0 {
         return Err(unsupported(API, Oleaut32Case::NonzeroSizeArg));
     }
@@ -125,11 +122,9 @@ fn ole_load_picture(ctx: &mut Ctx<'_, '_, Oleaut32>, (stream, size, run_mode, ii
     if guid != IID_IPICTURE {
         return Err(unsupported(API, Oleaut32Case::OtherPictureIid));
     }
-    let (data, len) = crate::win::oleaut32::needs::picture_contents(ctx, API, memory)?;
-    let mut bytes = vec![0u8; crate::guest::host_len(len)];
-    if abi::read_into(ctx.process(), ctx.env(), Va::new(data), &mut bytes).or_fault()?.is_err() {
-        return Err(state("動かせるブロックの中身を読めない"));
-    }
+    let Some(bytes) = crate::win::oleaut32::needs::rest_of_stream(ctx, API, stream)? else {
+        return Err(unsupported(API, Oleaut32Case::StreamNotFromHglobal));
+    };
     let image = jpeg::decode(&bytes).map_err(|refusal| match refusal {
         jpeg::Refusal::Unsupported(why) => unsupported(API, why),
         jpeg::Refusal::Invariant(why) => state(why),

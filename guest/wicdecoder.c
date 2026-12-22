@@ -385,5 +385,5 @@ void entry(void) {
     named(small, files[0].size);
     nulls(small, files[0].size);
     RELEASE(wic);
-    ExitProcess(0);
+    ExitProcess(42);
 }

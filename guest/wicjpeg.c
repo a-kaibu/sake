@@ -46,5 +46,5 @@ void entry(void) {
         SetLastError(MARK);
     }
     RELEASE(wic);
-    ExitProcess(0);
+    ExitProcess(42);
 }

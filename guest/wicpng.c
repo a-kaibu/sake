@@ -246,5 +246,5 @@ void entry(void) {
     broken();
     whole_files();
     RELEASE(wic);
-    ExitProcess(0);
+    ExitProcess(42);
 }

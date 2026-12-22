@@ -333,6 +333,22 @@ impl<T: Copy> Counted<T> {
         self.objects.insert(addr, (1, value));
     }
 
+    /// `addr` のオブジェクトの値を `value` に置き換える (参照の数は変えない)。
+    ///
+    /// # 契約
+    /// - 拒む: 表に無ければ `state` の失敗
+    /// - 後: `addr` の値は `value` @test(sake::guests olestream::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, T) -> Result<(), End>)]
+    pub(in crate::win) fn counted_put(&mut self, addr: u32, value: T) -> Result<(), End> {
+        let (_, old) = self.objects.get_mut(&addr).ok_or(state("参照を数えるオブジェクトが無い"))?;
+        *old = value;
+        Ok(())
+    }
+
     /// 参照を一つ増やす。
     ///
     /// # 契約

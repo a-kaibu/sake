@@ -370,5 +370,5 @@ void entry(void) {
         }
     }
     RELEASE(wic);
-    ExitProcess(0);
+    ExitProcess(42);
 }

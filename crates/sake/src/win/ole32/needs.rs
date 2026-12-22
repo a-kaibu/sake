@@ -10,36 +10,68 @@ use crate::win::windowscodecs::factory;
 
 use super::Ole32;
 
-/// 動かせるブロック `handle` の中身の場所と頼まれた大きさ (kernel32 のブロックの表)。
+/// 流れのブロック `handle` の今の中身 (kernel32 のブロックの表)。
 ///
 /// # 契約
-/// - 拒む: 動かせるブロックでない手、捨てたブロックなら `End`
-/// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 拒む: Global のブロックでない手なら `End`
+/// - 後: 中身の場所・大きさ・鍵を外すと最後のエラーが 0 になるか @test(sake::guests olestream::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックの表は変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<(u32, u32), End>)]
-pub(super) fn moveable_contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<global::Contents, End>)]
+pub(super) fn contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<global::Contents, End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    global::moveable_contents(&Ctx::new(win, env, at), api, handle)
+    global::contents(&Ctx::new(win, env, at), api, handle)
 }
 
-/// 動かせるブロック `handle` を GlobalFree と同じく解放する (流れの Release の fDeleteOnRelease)。
+/// 流れのための空の動かせるブロック。
 ///
 /// # 契約
-/// - 拒む: 動かせるブロックでない手なら `End`
-/// - 後: ブロックを解放した。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 拒む: ブロックを取れなければ `End`
+/// - 後: 大きさ 0 のブロックの手 @test(sake::guests olestream::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 確かめた後で解放の途中で止まる
+/// - 失敗: 変えうる ctx — ヒープを足す途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らず、返す手はどの値でも (載せるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str) -> Result<u32, End>)]
+pub(super) fn empty_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str) -> Result<u32, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    global::alloc_empty(&mut Ctx::new(win, env, at), api)
+}
+
+/// 流れのブロック `handle` を `bytes` バイトにする。
+///
+/// # 契約
+/// - 拒む: Global のブロックでない手か、伸縮できなければ `End`
+/// - 後: 伸縮した後の手。伸びた所は 0 @test(sake::guests olestream::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 中身を写す途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32, u32) -> Result<u32, End>)]
+pub(super) fn resize_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32, bytes: u32) -> Result<u32, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    global::resize(&mut Ctx::new(win, env, at), api, handle, bytes)
+}
+
+/// 流れのブロック `handle` を解放する。
+///
+/// # 契約
+/// - 拒む: Global のブロックでない手なら `End`
+/// - 後: ブロックを解放した @test(sake::guests olepicture::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、解放する前の状態のまま
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<(), End>)]
-pub(super) fn free_moveable(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(), End> {
+pub(super) fn free_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    global::free_moveable(&mut Ctx::new(win, env, at), api, handle)
+    global::free_block(&mut Ctx::new(win, env, at), api, handle)
 }
 
 /// プロセスのヒープから `size` バイトのブロックを取る (IMalloc::Alloc)。

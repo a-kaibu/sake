@@ -8063,17 +8063,16 @@ verified = ["coinit.golden: uninit.before, uninit.first, uninit.second, uninit.a
 [[api]]
 module = "ole32"
 name = "CreateStreamOnHGlobal"
-contract = "動かせるブロックの HGLOBAL の上の流れ (IStream) を参照 1 で作り、*ppstm に書いて S_OK。最後のエラーを 0 にする。流れは Release で参照が 0 になると HGLOBAL を解放する (fDeleteOnRelease が TRUE)。HGLOBAL の鍵の数は変えない。"
-unsupported = [
-    "Ole32Case::NullHglobal",
-    "Ole32Case::KeepOnRelease",
-    "Kernel32Case::DiscardedMoveableBlock",
-    "Kernel32Case::FixedBlock",
-    "Kernel32Case::NotGlobalBlock",
-    "Kernel32Case::MoveablePointerAsHandle",
-    "Ole32Case::NullOrUnwritableOut",
-]
-verified = ["olepicture.golden: stream"]
+contract = "HGLOBAL の上の流れ (IStream) を参照 1 で作り、*ppstm に書いて S_OK。最後のエラーを 0 にする。HGLOBAL が NULL なら空の動かせるブロック (DDE の共有の印) を作る。固定のブロックも使える。流れの大きさは GlobalSize。HGLOBAL の鍵の数は変えない。出力先が NULL なら E_INVALIDARG。"
+unsupported = ["Kernel32Case::NotGlobalBlock", "Kernel32Case::MoveablePointerAsHandle", "Kernel32Case::StreamBlockUnavailable", "Ole32Case::NullOrUnwritableOut"]
+verified = ["olepicture.golden: stream", "olestream.golden: create, create null out"]
+
+[[api]]
+module = "ole32"
+name = "GetHGlobalFromStream"
+contract = "流れの今の HGLOBAL を書いて S_OK。固定のブロックの流れは伸びた後の手になる。流れか出力先が NULL なら E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut"]
+verified = ["olestream.golden: block, same block, block null, block null out"]
 
 [[api]]
 module = "ole32"
@@ -8133,12 +8132,101 @@ verified = ["shmalloc.golden: ref.release, ref.release2, ref.release3"]
 
 [[api]]
 module = "ole32"
+name = "IStream::AddRef"
+contract = "参照を一つ増やして、増やした後の数を返す。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream"]
+verified = ["olestream.golden: add"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Clone"
+contract = "中身を分け合い、同じ位置から始まる別の流れを参照 1 で作って S_OK。位置は別々に動く。出力先が NULL なら E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut"]
+verified = ["olestream.golden: clone, same, clone null"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Commit"
+contract = "旗によらず何もしないで S_OK。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream"]
+verified = ["olestream.golden: commit"]
+
+[[api]]
+module = "ole32"
+name = "IStream::CopyTo"
+contract = "位置から終わりまでの cb (64 ビット) バイトまでを、写す先の位置へ書いて S_OK。元の位置は書いた後で進む (同じ流れなら二度進む)。位置が終わりより先なら STG_E_SEEKERROR で 0 バイト。読んだ数と書いた数の出力先は NULL でもよい。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut", "Kernel32Case::NotGlobalBlock", "Kernel32Case::MoveablePointerAsHandle", "Ole32Case::StreamBlockShrunk", "Ole32Case::StreamOver4GiB", "Kernel32Case::StreamBlockUnavailable"]
+verified = ["olestream.golden: copy 5, copy 100, copy end, copy high, copy self, copy past, copy without counts, copy twin"]
+
+[[api]]
+module = "ole32"
+name = "IStream::LockRegion"
+contract = "引数によらず STG_E_INVALIDFUNCTION。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream"]
+verified = ["olestream.golden: lock, lock 0"]
+
+[[api]]
+module = "ole32"
+name = "IStream::QueryInterface"
+contract = "IUnknown・ISequentialStream・IStream は同じポインタで参照を一つ増やして S_OK。IMarshal・IAgileObject・IPersist・IPersistStream・IStorage・ILockBytes・IDispatch・WIC の面は NULL を書いて E_NOINTERFACE。出力先が NULL なら E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut", "Ole32Case::UnmeasuredStreamInterface", "Ole32Case::UnreadableGuid"]
+verified = ["olestream.golden: query, same, query null"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Read"
+contract = "位置から終わりまでの cb バイトまでを写し、位置を進めて S_OK。終わりから先なら 0 バイト。読んだ数の出力先は NULL でもよい。触れるときだけ、鍵の無い動かせるブロックなら最後のエラーを 0 にする。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut", "Kernel32Case::NotGlobalBlock", "Kernel32Case::MoveablePointerAsHandle", "Ole32Case::StreamBlockShrunk", "Ole32Case::StreamOver4GiB"]
+verified = ["olestream.golden: read, done, got, read without count, read null 0"]
+
+[[api]]
+module = "ole32"
 name = "IStream::Release"
-contract = "参照を一つ減らして残りの数を返す。0 になれば HGLOBAL を GlobalFree と同じく解放し (後の GlobalSize は 0 と ERROR_INVALID_HANDLE)、最後のエラーを 0 にする。"
-unsupported = [
-    "Ole32Case::NotStream",
-]
-verified = ["olepicture.golden: picture.release"]
+contract = "参照を一つ減らして残りの数を返す。0 になれば流れを消し、中身を分け合う流れ (Clone) が残っていなければ、fDeleteOnRelease の HGLOBAL を GlobalFree と同じく解放して、最後のエラーを (解放しなくても) 0 にする。"
+unsupported = ["Ole32Case::NotStream", "Kernel32Case::NotGlobalBlock", "Kernel32Case::MoveablePointerAsHandle"]
+verified = ["olepicture.golden: picture.release", "olestream.golden: release, error"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Revert"
+contract = "何もしないで S_OK。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream"]
+verified = ["olestream.golden: revert"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Seek"
+contract = "移動量の下の 32 ビットだけを符号付きで見る。先頭・位置・終わりから動かし、0 を下回るか 2^32 以上になる位置と、知らない起点は STG_E_SEEKERROR で動かない。どちらも今の位置を書く (出力先は NULL でもよい)。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut"]
+verified = ["olestream.golden: seek, at, seek without answer"]
+
+[[api]]
+module = "ole32"
+name = "IStream::SetSize"
+contract = "大きさの下の 32 ビットだけを見る。HGLOBAL をちょうどその大きさ (0 なら 1 バイト) にして S_OK。伸びた所は 0。位置と最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream", "Kernel32Case::NotGlobalBlock", "Kernel32Case::MoveablePointerAsHandle", "Kernel32Case::StreamBlockUnavailable"]
+verified = ["olestream.golden: set, size, data"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Stat"
+contract = "旗によらず、種類 STGTY_STREAM と流れの大きさの他は全て 0 の STATSTG を書いて S_OK (名前は NULL)。出力先が NULL なら E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut"]
+verified = ["olestream.golden: stat, name, info, stat null"]
+
+[[api]]
+module = "ole32"
+name = "IStream::UnlockRegion"
+contract = "引数によらず STG_E_INVALIDFUNCTION。最後のエラーは変えない。"
+unsupported = ["Ole32Case::NotStream"]
+verified = ["olestream.golden: unlock"]
+
+[[api]]
+module = "ole32"
+name = "IStream::Write"
+contract = "位置へ書いて S_OK。終わりを越えれば HGLOBAL を書いた後の終わりにちょうど伸ばし、間は 0。0 バイトの書き込みも、位置が終わりより先なら位置まで伸ばす。書いた数の出力先は NULL でもよい。触れるときだけ、鍵の無い動かせるブロックなら最後のエラーを 0 にする。"
+unsupported = ["Ole32Case::NotStream", "Ole32Case::NullOrUnwritableOut", "Kernel32Case::NotGlobalBlock", "Kernel32Case::MoveablePointerAsHandle", "Ole32Case::StreamBlockShrunk", "Ole32Case::StreamOver4GiB", "Kernel32Case::StreamBlockUnavailable", "Ole32Case::UnreadableBytes"]
+verified = ["olestream.golden: write, size, data, write without count, write null 0"]
 
 [[api]]
 module = "ole32"
@@ -8227,20 +8315,20 @@ verified = ["olepicture.golden: type.hr"]
 [[api]]
 module = "oleaut32"
 name = "OleLoadPicture"
-contract = "CreateStreamOnHGlobal の流れの HGLOBAL の全てを baseline の JPEG として読み (libjpeg の整数の精密な逆 DCT・滑らかな色差の拡大・YCbCr の表と全ての画素が同じ)、下から上の 24 ビットの DIB のビットマップ (灰色も B=G=R の 24 ビット) の IPicture を参照 1 で作って *ppvObj に書き、S_OK。最後のエラーを 0 にする。流れの参照は増やさない。HIMETRIC の大きさは MulDiv(画素, 2540, 96)。oleaut32 の序数 418 でも import できる。"
+contract = "CreateStreamOnHGlobal の流れの位置から終わりまでを baseline の JPEG として読み (libjpeg の整数の精密な逆 DCT・滑らかな色差の拡大・YCbCr の表と全ての画素が同じ)、下から上の 24 ビットの DIB のビットマップ (灰色も B=G=R の 24 ビット) の IPicture を参照 1 で作って *ppvObj に書き、S_OK。最後のエラーを 0 にし、流れの位置は終わりへ進む。流れの参照は増やさない。HIMETRIC の大きさは MulDiv(画素, 2540, 96)。oleaut32 の序数 418 でも import できる。"
 unsupported = [
     "Oleaut32Case::StreamNotFromHglobal",
     "Oleaut32Case::NonzeroSizeArg",
     "Oleaut32Case::RunMode",
     "Oleaut32Case::UnreadableIid",
     "Oleaut32Case::OtherPictureIid",
-    "Kernel32Case::DiscardedMoveableBlock",
-    "Kernel32Case::FixedBlock",
     "Kernel32Case::NotGlobalBlock",
     "Kernel32Case::MoveablePointerAsHandle",
     "Oleaut32Case::PictureTooLarge",
     "Gdi32Case::PictureTooLarge",
     "Gdi32Case::PictureZeroOrTooLarge",
+    "Ole32Case::StreamBlockShrunk",
+    "Ole32Case::StreamOver4GiB",
     "Ole32Case::NullOrUnwritableOut",
     "Oleaut32Case::HuffmanCodeBeyondLength",
     "Oleaut32Case::HuffmanCountMismatch",
@@ -8291,7 +8379,7 @@ unsupported = [
     "Oleaut32Case::DcDiffOver15Bits",
     "Oleaut32Case::AcPositionOver63",
 ]
-verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY"]
+verified = ["olepicture.golden: load, row, first, N444, G422, RST, GRAY", "olepicpos.golden: load, at, wide"]
 
 [[api]]
 module = "quartz"
