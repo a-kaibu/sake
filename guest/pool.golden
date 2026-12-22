@@ -74,8 +74,8 @@ timer.only_once.period returned=0x00000001 error=0x00001234
 timer.only_once.period waited=0x00000000
 timer.only_once.period parameter=0x00002222 timed_out=0x00000001 other_thread=0x00000001
 timer.only_once.period returned=0x00000001 error=0x00001234
-timer.only_once.again waited=0x00000102
-timer.only_once.count=0x00000001
+timer.only_once.again waited=0x00000000
+timer.only_once.count=0x00000002
 timer.long returned=0x00000001 error=0x00001234
 timer.long waited=0x00000000
 timer.long parameter=0x00002222 timed_out=0x00000001 other_thread=0x00000001

@@ -907,3 +907,63 @@ module = "kernelbase"
 name = "WakeByAddressAll"
 contract = "同じ番地で待つ全てのスレッドを、待つ大きさに関わらず起こす。隣の番地で待つスレッドは起こさない。番地に触れない。最後のエラーは変えない。"
 verified = ["waitaddr.golden: wake.all.nobody, wake.all.null, all.a, all.b, all.c, near.none, near.byte1.order, near.byte4.order"]
+
+[[function]]
+module = "kernelbase"
+name = "QueueUserWorkItem"
+contract = "work(parameter) を裏のスレッドで呼ぶように頼んで TRUE。最後のエラーは変えない。フラグはどの値も受け、WT_EXECUTELONGFUNCTION ならふさがったスレッドを待たずにスレッドを足す。前の仕事が終わらなければスレッドを増やす (上限 500)。関数の戻り値は捨てる。記憶かスレッドを作れなければ FALSE と ERROR_NOT_ENOUGH_MEMORY。"
+verified = ["pool.golden: work.default, work.io, work.wait_thread, work.once, work.long, work.timer_thread, work.persistent, work.flag2, work.flag40, work.flag100, work.flag200, work.limit4, work.flag80000000, work.held, work.beside, work.released, work.crowd"]
+
+[[function]]
+module = "kernelbase"
+name = "CreateTimerQueue"
+contract = "空のタイマーの列を作って返す。最後のエラーは変えない。記憶が無ければ NULL と ERROR_NOT_ENOUGH_MEMORY。"
+verified = ["pool.golden: queue"]
+
+[[function]]
+module = "kernelbase"
+name = "CreateTimerQueueTimer"
+contract = "due ミリ秒の後に一度、period が 0 でなければその後 period ミリ秒ごとに、function(parameter, TRUE) を裏のスレッドで呼ぶタイマーを作って timer に書き TRUE。列の NULL は既定の列。due の INFINITE は動かない (変えれば動く)。WT_EXECUTEONLYONCE でも間隔があれば繰り返す。前の関数が終わらなくても次を別のスレッドで呼び、WT_EXECUTEINTIMERTHREAD なら一つのスレッドで一つずつ呼ぶ (他のタイマーは待たせない)。最後のエラーは変えない。"
+verified = ["pool.golden: timer.once, timer.zero, timer.repeat, timer.default_queue, timer.in_timer_thread, timer.only_once, timer.only_once.period, timer.only_once.again, timer.only_once.count, timer.long, overlap.default, overlap.long, overlap.timer_thread, overlap.more, held.other, due.infinite"]
+
+[[function]]
+module = "kernelbase"
+name = "ChangeTimerQueueTimer"
+contract = "タイマーの期限を今から due ミリ秒の後、間隔を period にして TRUE。もう動いた一度きりのタイマーは、TRUE を返すだけで動かない。NULL は FALSE と ERROR_INVALID_PARAMETER。最後のエラーは成功なら変えない。"
+verified = ["pool.golden: change.sooner, change.expired, due.infinite.change, change.period, change.later, change.back, change.expired.period, change.null"]
+
+[[function]]
+module = "kernelbase"
+name = "DeleteTimerQueueTimer"
+contract = "タイマーを消す。関数が動いていなければ TRUE。動いていれば、completion が INVALID_HANDLE_VALUE なら終わるまで待って TRUE、他は FALSE と ERROR_IO_PENDING で、終わったときに completion のイベント (NULL でなければ) を合図する。動いていなければすぐに合図する。列は見ない。タイマーの NULL は FALSE と ERROR_INVALID_PARAMETER。"
+verified = ["pool.golden: delete.expired, delete.idle, delete.idle.event, delete.idle.wait, delete.idle.count, delete.busy, delete.busy.before, delete.busy.after, delete.busy.count, delete.inside, delete.inside.returned, delete.inside.error, delete.null, delete.other_queue"]
+
+[[function]]
+module = "kernelbase"
+name = "DeleteTimerQueueEx"
+contract = "列とその全てのタイマーを消す。答えと completion の意味は DeleteTimerQueueTimer と同じ。NULL の列は FALSE と ERROR_INVALID_HANDLE。"
+verified = ["pool.golden: queue.delete.event, queue.delete.quiet, queue.delete.count, queue.delete.wait, queue.delete.none, queue.delete.null, queue.busy.event, queue.busy.before, queue.busy.after, queue.busy.none"]
+
+[[function]]
+module = "kernelbase"
+name = "DeleteTimerQueue"
+contract = "completion が NULL の DeleteTimerQueueEx と同じ。"
+verified = ["pool.golden: queue.delete.old, queue.delete.old.null"]
+
+[[function]]
+module = "kernelbase"
+name = "RegisterWaitForSingleObject"
+contract = "対象が合図されるたびに function(parameter, FALSE) を、milliseconds の間に合図が無いたびに function(parameter, TRUE) を裏のスレッドで呼ぶ登録を作って wait に書き TRUE。WT_EXECUTEONLYONCE なら一度だけ。前の関数が終わらなくても次の合図を取って別のスレッドで呼ぶ。WT_EXECUTEINWAITTHREAD なら一つのスレッドで一つずつ呼ぶ (他の登録は待たせない)。最後のエラーは変えない。対象の NULL は wait に NULL を書いて FALSE と ERROR_INVALID_PARAMETER。待てない対象か、登録の間に閉じた対象は扱わない (CrtUnsupported)。"
+verified = ["pool.golden: wait.register, wait.quiet, wait.signal, wait.again, wait.again.count, wait.once, wait.once.again, wait.once.object, wait.timeout, wait.manual, wait.in_wait_thread, wait.busy, wait.busy.second, wait.busy.most, wait.busy.object, wait.thread_held, wait.thread_held.other, wait.object_null, wait.object_null.handle"]
+
+[[function]]
+module = "kernelbase"
+name = "UnregisterWaitEx"
+contract = "登録を外す。戻った後の合図は対象に残る。答えと completion の意味は DeleteTimerQueueTimer と同じ。NULL は FALSE と ERROR_INVALID_HANDLE。"
+verified = ["pool.golden: wait.unregister.wait, wait.after, wait.after.object, wait.once.unregister, wait.timeout.unregister, wait.in_wait_thread.unregister, wait.idle.unregister.null, wait.null.ex, wait.busy.unregister, wait.busy.before, wait.busy.after"]
+
+[[function]]
+module = "kernelbase"
+name = "UnregisterWait"
+contract = "completion が NULL の UnregisterWaitEx と同じ。"
+verified = ["pool.golden: wait.idle.unregister, wait.null, wait.held.unregister"]

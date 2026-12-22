@@ -66,6 +66,7 @@ struct Entry {
     WAIT_OR_TIMER function;
     LPVOID parameter;
     Lane *lane;
+    /* 待ちの登録が一度だけ動くか。 */
     BOOL once;
     /* 期限か合図を待っているか。 */
     BOOL armed;
@@ -442,7 +443,8 @@ static void schedule(Entry *entry, DWORD due, DWORD period) {
 static void expire(Entry *entry, MILLIS at) {
     MILLIS due = entry->due;
     disarm(entry);
-    if (entry->period && !entry->once) {
+    /* 間隔があれば、WT_EXECUTEONLYONCE でも繰り返す (guest/pool.golden の timer.only_once.count)。 */
+    if (entry->period) {
         arm(entry, next_due(due, entry->period, at));
     } else {
         entry->spent = TRUE;
