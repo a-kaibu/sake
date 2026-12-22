@@ -23,7 +23,7 @@ pub(crate) struct Guest {
     /// guest/<name>.golden があり、CI の Windows 実機と比べる。
     #[serde(default)]
     pub(crate) golden: bool,
-    /// sake (実ホスト) を動かす ANSI コードページ。
+    /// sake (実ホスト) を動かす ANSI コードページ (無ければ 1252)。
     pub(crate) codepage: Option<u16>,
     /// false なら /SAFESEH:NO で link する。
     #[serde(default = "safeseh_default")]

@@ -18,7 +18,7 @@ use crate::win::{Direction, Outgoing, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
 use crate::host::{Create, FileToken, HostPath, OpenHow, StorageError, Transfer};
-use crate::svc::files::{FileKey, Share};
+use crate::svc::files::{FileKey, Share, Span};
 use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
 use crate::win::kernel32::Kernel32;
@@ -201,10 +201,10 @@ fn overlapped_transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
 ///
 /// # 契約
 /// - 拒む: 疑似ハンドル、コンソールの出力からの読み出しかコンソールの入力、同じファイルへの同時の同期読み書きなら `End`。ファイルかスレッドの状態が無いか、要求の前に終端が届けば内部の不変条件の違反
-/// - 後: 無いハンドル・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、触れないバッファは ERROR_NOACCESS で失敗の値。長さ 0 なら 0 バイトの転送の値。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる @test(short_transfers_are_continued_until_the_request_is_whole) @test(sake::guests lfile::the_default_host_matches_windows)
+/// - 後: 無いハンドル・ファイルでないハンドルは ERROR_INVALID_HANDLE、許されない向きは ERROR_ACCESS_DENIED、触れないバッファは [`WinError::of_buffer`]、他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION で失敗の値 (位置は動かさない)。長さ 0 なら 0 バイトの転送の値。他は待機を登録してから要求を出し、ファイルの要求を数えてスレッドを待たせる @test(short_transfers_are_continued_until_the_request_is_whole) @test(sake::guests lfile::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 待機を登録した後で要求を出す途中で止まる
-/// - 順序: ハンドルを確かめ、バッファを確かめてから待機を登録し、その後で要求を出す
+/// - 順序: ハンドルを確かめ、バッファと錠 (読み出しはバッファが先、書き込みは錠が先) を確かめてから待機を登録し、その後で要求を出す
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, [u32; 3], Access, Report) -> Result<Reply, End>)]
@@ -232,14 +232,22 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
     if len == 0 {
         return Ok(Reply::Return(report.finished(0)));
     }
-    // カーネルは要求を受け付ける前にバッファの全体を確かめ、触れなければエラーを返す。
+    let barred = file_state.is_some_and(|(key, _, offset)| ctx.core().files.barred(key, Span::within(offset, u64::from(len))));
+    // 読み出しは、カーネルが要求を受け付ける前にバッファの全体を確かめてから、錠を見る。書き込みは錠を見てから中身を読む
+    // (guest/filelock.golden の nobuffer)。
     let buffer = Va::new(buffer);
     let request = if reading {
         if let Err(fault) = abi::probe(ctx.process(), ctx.env(), buffer, host_len(len), Access::Write).or_fault()? {
             return ctx.fail(WinError::of_buffer(fault, Side::Out), report.failed());
         }
+        if barred {
+            return ctx.fail(WinError::LOCK_VIOLATION, report.failed());
+        }
         Request::Read { buffer, len }
     } else {
+        if barred {
+            return ctx.fail(WinError::LOCK_VIOLATION, report.failed());
+        }
         let mut data = vec![0u8; host_len(len)];
         if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), buffer, &mut data).or_fault()? {
             return ctx.fail(WinError::of_buffer(fault, Side::In), report.failed());
@@ -312,7 +320,7 @@ pub(in crate::win) enum Unstarted {
     NoDirectory,
     /// 無いの他の理由で開けない (ディレクトリ、アクセスの拒否)。
     Unopenable,
-    /// 開いているファイルと共有できない。
+    /// 開いているファイルと共有できないか、範囲に錠がある。
     Shared,
     /// 4 GiB を超える。
     TooLarge,
@@ -351,7 +359,7 @@ pub(in crate::win) fn read_whole<D: DllState>(ctx: &mut Ctx<'_, '_, D>, path: &H
     };
     let share = Share { read: true, write: writers == Writers::Allowed, delete: false };
     let folded = path.folded();
-    if ctx.core().files.conflicts(&folded, true, false, share) {
+    if ctx.core().files.conflicts(&folded, true, false, share) || ctx.core().files.locked(&folded, Span::within(0, opened.len)) {
         ctx.env().host.close(opened.file);
         return Ok(Err(Unstarted::Shared));
     }

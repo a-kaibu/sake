@@ -97,6 +97,12 @@ impl WinError {
     pub const BAD_LENGTH: WinError = WinError(24);
     /// ERROR_SHARING_VIOLATION
     pub const SHARING_VIOLATION: WinError = WinError(32);
+    /// ERROR_LOCK_VIOLATION (他が錠を掛けた範囲、guest/filelock.golden)
+    pub const LOCK_VIOLATION: WinError = WinError(33);
+    /// ERROR_NOT_LOCKED (掛けていない範囲の錠を外す、guest/filelock.golden)
+    pub const NOT_LOCKED: WinError = WinError(158);
+    /// ERROR_INVALID_LOCK_RANGE (64 ビットをあふれる範囲、guest/filelock.golden)
+    pub const INVALID_LOCK_RANGE: WinError = WinError(307);
     /// ERROR_FILE_EXISTS
     pub const FILE_EXISTS: WinError = WinError(80);
     /// ERROR_INVALID_PARAMETER
@@ -170,7 +176,7 @@ impl WinError {
     /// writefile) ので、呼び手は必ず向きを言う。
     ///
     /// # 契約
-    /// - 後: カーネルが読む渡し元なら INVALID_USER_BUFFER。書く受け取り先なら、見張りに触れたら GUARD_PAGE_VIOLATION、他は NOACCESS @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests lfile::the_default_host_matches_windows)
+    /// - 後: カーネルが読む渡し元なら INVALID_USER_BUFFER。書く受け取り先なら、見張りに触れたら GUARD_PAGE_VIOLATION、他は NOACCESS @test(sake::guests guard::the_default_host_matches_windows) @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::guests lfile::the_default_host_matches_windows) @test(sake::guests filelock::the_default_host_matches_windows)
     #[must_use]
     pub const fn of_buffer(fault: sake_cpu::exec::MemFault, side: Side) -> WinError {
         match (fault.cause, side) {

@@ -224,6 +224,9 @@ static inline void put_arguments(UINT msg, WPARAM wparam, LPARAM lparam) {
         put_named(" lparam", (DWORD)lparam);
         break;
     case WM_GETMINMAXINFO:
+    case 0x0091u:
+    case 0x0092u:
+    case 0x0093u:
     case 0x0094u:
     case 0x0095u:
         break;
