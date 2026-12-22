@@ -36,6 +36,8 @@ static void root_words(const char *name, const ROOT *root, DWORD version) {
     field("=", root->parameters);
     field(" samplers=", root->samplers);
     field(" flags=", root->flags);
+    field(" at=", shown(root->parameter));
+    field(" ", shown(root->sampler));
     put("\r\n");
     for (i = 0; i < root->parameters; i++) {
         DWORD words[4];
@@ -191,16 +193,16 @@ static void plain(void) {
 }
 
 static void both_ways(void) {
-    void *made = NULL;
-    HRESULT hr = D3D12CreateRootSignatureDeserializer(whole, whole_size, &DESERIALIZER, &made);
+    void *made = NULL, *old = NULL;
+    HRESULT hr = D3D12CreateRootSignatureDeserializer(whole, whole_size, &DESERIALIZER, &old);
     field(" old=", (DWORD)hr);
-    if (hr == 0) {
-        release(made);
-    }
-    made = NULL;
     hr = D3D12CreateVersionedRootSignatureDeserializer(whole, whole_size, &VERSIONED_DESERIALIZER, &made);
     field(" new=", (DWORD)hr);
     put("\r\n");
+    if (old != NULL) {
+        root_words(" old", (const ROOT *)SLOT(CALL0, old, 3)(old), 1);
+        release(old);
+    }
     if (hr == 0) {
         const VERSIONED *own = (const VERSIONED *)SLOT(CALL0, made, 4)(made);
         line(" version", own->version);
