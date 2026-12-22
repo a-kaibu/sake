@@ -3,6 +3,7 @@
 //! kernel32・user32 の側にある。
 
 use crate::win::api::{Api, api};
+use crate::win::comctl32::flat::flat_proc;
 use crate::win::kernel32::park::{park_enter, park_matching, park_wait, park_wake};
 use crate::win::kernel32::seh::unwind::{raise_status, report_failure};
 use crate::win::kernel32::slots::tls_expand;
@@ -13,8 +14,8 @@ use crate::win::user32::derived::tab::tab_proc;
 use crate::win::user32::msg::peek_message;
 
 /// kernelbase.dll だけが呼ぶ関数と、システムのコントロール (Static・Button など) のウィンドウの手続きの入口 (ControlProc、引き継いだクラスの
-/// ウィンドウも受ける ComboBoxProc・TabProc と、一行の Edit の手続きを GetWindowLongA で読んだときの EditProcA)。
-pub static APIS: [Api; 14] = [
+/// ウィンドウも受ける ComboBoxProc・TabProc と、一行の Edit の手続きを GetWindowLongA で読んだときの EditProcA)、comctl32 の平らなスクロールバーがウィンドウの手続きに差し替える入口 (FlatProc)。
+pub static APIS: [Api; 15] = [
     api!(Sake, "SectionWait", section_wait),
     api!(Sake, "SectionWake", section_wake),
     api!(Sake, "ParkEnter", park_enter),
@@ -27,6 +28,7 @@ pub static APIS: [Api; 14] = [
     api!(Sake, "PeekMessageHost", peek_message, crate::win::api::FirstUse::CALLED),
     api!(Sake, "ControlProc", control_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "ComboBoxProc", combo_proc, crate::win::api::FirstUse::BOTH),
+    api!(Sake, "FlatProc", flat_proc, crate::win::api::FirstUse::UNMEASURED),
     api!(Sake, "TabProc", tab_proc, crate::win::api::FirstUse::BOTH),
     api!(Sake, "EditProcA", control_proc, crate::win::api::FirstUse::UNMEASURED),
 ];

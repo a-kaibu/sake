@@ -66,7 +66,8 @@ close_pseudo_handles	1	CloseHandle が何もしない疑似ハンドルは 0xFFF
 codepage_utf8_decode_is_measured	5	4 バイトまでの任意の列
 codepage_utf8_encode_is_measured	5	任意の 2 単位
 codepage_western_round_trip	28	1 バイト
-comctl_flat_idle	1	版 6 か否かと二つの関数の全ての組。manifest の読み取りを除く
+comctl_flat_forwards	1	メッセージの番号と wParam の u32 全域、性質か範囲を置いたか否か。元の手続きを呼ぶことを除く
+comctl_flat_idle	1	版 6 か否か、性質の番号の u32 全域、差し替えたウィンドウか否かの全ての組。manifest の読み取りを除く
 comctl_init_decision	1	InitCommonControlsEx の決め方 decide の全 u32 の大きさ・種類・登録済みの種類。拒否・未測定・登録後の集合と 0x582 を残すかを確かめる。ゲストのメモリの読み書きを除く。
 condition_variable_init	4	kernelbase.c の InitializeConditionVariable・InitializeSRWLock・InitOnceInitialize (CBMC)。任意の前の語と最後のエラー
 conditional_compares_agree_with_the_model_of_arm	5	CCMN・CCMP の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
@@ -161,6 +162,7 @@ ddraw_copies_hold_nothing	1	任意の本体の番地
 ddraw_device_holds	1	描く仕組みの三つ
 ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
 ddraw_empty_rects_hold_no_pixel	1	Rect::is_empty: 全ての 32 ビットの矩形と点
+ddraw_enumerate_flags	1	旗の u32 全域
 ddraw_faces_join	1	渡した面の版の全ての組
 ddraw_fast_key	1	BltFast の WAIT・転送元・宛先の指定 8 通りと任意の転送元のキー (未設定を含む)。キーの選択とエラーだけ。矩形・クリッパ・転送を除く
 ddraw_hal_edges_are_half_a_pixel_early	1	16 ビットの整数の境の全て、戻りは f32 の全てのビット
@@ -259,6 +261,11 @@ fdsa_deletes	1	fdsa の Array::holds: 任意の構造体と番号
 fdsa_inserts	1	fdsa の Array::insert: 任意の構造体と番号。位置の掛け算の比べは数が 12 ビットの範囲
 fdsa_round_trip	17	fdsa の構造体の任意の 16 バイト
 fdsa_starts	1	fdsa の started: 大きさ・伸ばす数・数が 8 ビットの範囲の全ての組と任意の番地
+fiber_acts	1	切り替えと消去のすること。ファイバーの様子の全ての場合。様子の求め方とスタックの入れ替えを除く
+fiber_conversion	1	ファイバーにする・戻す・確かめる答え。今のファイバーの有無と番地、フラグの全ての値。記録を取ることとスレッド環境に書くことを除く
+fiber_flags	1	ファイバーを作るフラグの全ての u32。作ること・切り替えを除く
+fiber_floats	1	離れるファイバーの持つ制御の値。持つかと x87・SSE の全ての値。続けるときの読み込みを除く
+fiber_stack_sizes	1	ファイバーのスタックの確定と予約の大きさ、実行ファイルのヘッダの値の全ての u32。予約の丸めと取ることを除く
 fields_do_not_carry	7	6 バイトの全ての内容、全ての位置・番地・書き方、足し込むかどうか
 fields_never_pass_the_end	8	6 バイトまでの全てのバイト列と全ての位置
 file_attribute_bits_of_files	1	一時ファイルかの両方
@@ -352,6 +359,7 @@ gdi_look_edges_do_not_overlap	5	任意の左上と点、2 以上の任意の幅�
 gdi_map_mode_step	1	u32 の全ての形
 gdi_measured_font_row	30	任意の二組の七語と、4 バイトまでの任意の名前。表と DC の引き方を除く
 gdi_mono_stride	1	CreateBitmap・SetBitmapBits の白黒の行のバイト数。あふれない全ての u32 の幅。ゲストのメモリと画素の書き込みを除く
+gdi_origin_bytes	1	原点の x・y の i32 全域
 gdi_outline_fits	1	任意の全体の大きさと出力先の大きさ。書く部分が出力先に収まること。ゲストへの書き込みを除く
 gdi_outline_language	1	二つの既定のコードページ。932 は 0x411、1252 は 0x409
 gdi_outline_scaled	1	任意の符号付き 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。最も近い画素 (半分は 0 から遠い方) で、0 の em は断ること。面の表の探索を除く
@@ -792,6 +800,7 @@ user_ime_window	1	既定の IME のウィンドウへ送る全ての番号と引
 user_in_send_ex	1	一番内側の送り手の三つの形
 user_insert_menu_item_shape	1	u32 の全ての欄・種類・データ
 user_japanese_byte_maps	16	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
+user_kept_by_procedure	1	渡した旗と残った旗の u32 全域の組
 user_kept_dc_kind	1	任意の 32 ビットの様式とアトム
 user_kept_style	1	任意の 32 ビットの様式
 user_letter_units	16	任意の ASCII の単位
@@ -877,6 +886,7 @@ user_title_count	1	任意の 32 ビットの題名の長さと入れ物の大き
 user_tool_window	1	任意の様式と拡張の様式
 user_tracked_floor	1	四辺が i32 の全ての長方形
 user_uncover_local	1	任意の長方形・原点・点
+user_update_sides	33	囲む長方形の四つの辺の i64 全域と空の領域
 user_us_letters_and_space	14	米国配列の英字 26 キーと空白。Shift・Ctrl・Alt・Caps Lock の各状態は任意の u8、残りは 0。us_char の ASCII 値か変換なしを検査。キーの解放、列への投函、ゲストメモリを除く
 user_visible_move_case	5	visible_move_case: u32 の全ての様式と真偽
 user_visible_popup_measured	1	WS_VISIBLE で作るポップアップの測った様式と大きさ

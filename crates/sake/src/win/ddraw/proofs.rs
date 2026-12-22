@@ -355,3 +355,11 @@ fn ddraw_stage_defaults() {
         assert_eq!(value, if state == 0 { 0xffff_ffff } else { 0 });
     }
 }
+
+/// DirectDrawEnumerateExA の旗: 三つの旗だけを受け、モニターに付いた装置を渡すかは DDENUM_ATTACHEDSECONDARYDEVICES (1) だけで決まる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_enumerate_flags() {
+    let flags: u32 = kani::any();
+    assert_eq!(super::drivers::lists_attached(flags), if flags < 8 { Some(flags & 1 != 0) } else { None });
+}
