@@ -65,7 +65,7 @@ mod dll {
     /// export の表: 名前・序数だけ・データ・転送。DLL と実行ファイルの取り違えは対応範囲の外。
     #[test]
     fn exports_are_read_by_name_ordinal_and_forward() {
-        let image = parse_dll(DLLMOD).unwrap();
+        let image = parse_dll::<u32>(DLLMOD).unwrap();
         assert!(image.dll);
         assert!(matches!(image.exports.by_name("call_table"), Some(Export::Code(_))));
         assert!(matches!(image.exports.by_name("dll_value"), Some(Export::Code(_))));
@@ -74,8 +74,8 @@ mod dll {
         assert_eq!(image.exports.by_name("forwarded_count"), Some(&Export::Forward("dllbase.log_count".to_owned())));
         assert_eq!(image.exports.by_name("by_ordinal"), None);
         assert_eq!(image.exports.by_ordinal(6), None);
-        assert_eq!(parse(DLLMOD).err(), Some(PeError::Unsupported(Feature::Dll)));
-        assert_eq!(parse_dll(DLL).err(), Some(PeError::Unsupported(Feature::NotDll)));
+        assert_eq!(parse::<u32>(DLLMOD).err(), Some(PeError::Unsupported(Feature::Dll)));
+        assert_eq!(parse_dll::<u32>(DLL).err(), Some(PeError::Unsupported(Feature::NotDll)));
     }
 
     proptest! {

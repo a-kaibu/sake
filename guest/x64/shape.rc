@@ -1,0 +1,2 @@
+1 RCDATA { "x64" }
+WORDS RCDATA { 1, 2, 3 }

@@ -57,7 +57,7 @@ fn info_of(api: &'static str, file: &[u8]) -> Result<Result<Vec<u8>, WinError>, 
         return Ok(Err(NOT_IMAGE));
     }
     // DLL の印のあるファイルと無いファイルは別の入口で読む。
-    let Ok(image) = pe::parse(file).or_else(|_| pe::parse_dll(file)) else { return Err(unsupported(api, VersionCase::NotExecutable)) };
+    let Ok(image) = pe::parse::<u32>(file).or_else(|_| pe::parse_dll(file)) else { return Err(unsupported(api, VersionCase::NotExecutable)) };
     let Some(resources) = image.resources else { return Ok(Err(NO_RESOURCES)) };
     let data = resources.only(RT_VERSION).ok_or(unsupported(api, VersionCase::NotOneLanguage))?;
     let from = crate::guest::host_len(data.rva);

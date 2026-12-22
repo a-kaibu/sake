@@ -2709,8 +2709,13 @@ sake::path path::search_names_split_like_windows
 sake::path path::wide_names_keep_lone_surrogates
 sake::path path::wide_parts_are_the_units_between_separators
 sake::pe_object pe_object::a_damaged_header_still_reads_the_same_as_object
+sake::pe_object pe_object::a_damaged_x64_header_still_reads_the_same_as_object
+sake::pe_object pe_object::a_file_of_the_other_width_is_refused_by_its_machine
+sake::pe_object pe_object::a_function_table_outside_the_image_is_refused
 sake::pe_object pe_object::every_guest_image_reads_the_same_as_object
+sake::pe_object pe_object::every_x64_function_is_found_by_each_of_its_addresses
 sake::pe_object pe_object::no_data_directories_is_read_by_sake_and_refused_by_object
+sake::pe_object pe_object::the_x64_thread_storage_reads_the_same_as_object
 sake::peekquiet a_peek_loop_sees_every_way_a_message_arrives
 sake::peekquiet translated_peek_loops_see_the_timer
 sake::printf printf::the_random_doubles_have_the_exact_digits

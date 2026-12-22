@@ -116,7 +116,7 @@ fn a_memory_limit_ends_the_guest_with_an_access_violation() {
     // 確保に失敗したゲストは NULL を読み、処理されない例外で終わる。
     // イメージ、最初のスレッドのスタック、プロセスとスレッドの環境の 2 ページは置けるが、
     // ゲストが求める 64 KiB は置けない上限。
-    let image = sake::pe::parse(HEADLESS).map_err(|error| format!("{error:?}")).unwrap();
+    let image = sake::pe::parse::<u32>(HEADLESS).map_err(|error| format!("{error:?}")).unwrap();
     let stack = sake::guest::align_up(image.stack.reserve, sake::guest::GRANULE).unwrap();
     let before = u64::from(image.size()) + u64::from(stack) + 2 * u64::from(sake::guest::PAGE);
     let limit = before + u64::from(sake::guest::GRANULE) - u64::from(sake::guest::PAGE);
