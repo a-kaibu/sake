@@ -4,7 +4,7 @@ use super::{FIXED_LEN, Fit, fit, language, scaled};
 use crate::run::CodePage;
 
 /// 任意の符号付き 16 ビットの値と 8 ビットの大きさで、TrueType の em の単位 (0・256・1000・1024・2048) の各々について
-/// [`scaled`] が (値 × 大きさ) / em に最も近い画素 (半分は上) で、0 の em は断ること。
+/// [`scaled`] が (値 × 大きさ) / em に最も近い画素 (半分は 0 から遠い方) で、0 の em は断ること。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_outline_scaled() {
@@ -21,8 +21,8 @@ fn gdi_outline_scaled() {
         let value = i64::from(got.unwrap());
         let upm = i64::from(upm);
         let exact = i64::from(units) * i64::from(ppem) * 2;
-        assert!((2 * value - 1) * upm <= exact);
-        assert!(exact < (2 * value + 1) * upm);
+        let apart = (2 * value * upm - exact) * i64::from(units.signum());
+        assert!(-upm < apart && apart <= upm);
     }
 }
 

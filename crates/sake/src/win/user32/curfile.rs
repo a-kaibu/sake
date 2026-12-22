@@ -16,6 +16,7 @@ use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
+use crate::win::gdi32::surface::Depth;
 use crate::win::kernel32::file::{Started, Unstarted};
 use crate::win::{Answered, Pending, Reply, Whole, state};
 
@@ -61,7 +62,7 @@ fn parse(file: &[u8]) -> Result<Option<Cursor>, User32Case> {
     }
     let (len, start) = (host_len(dword(file, 14)), host_len(dword(file, 18)));
     match file.get(start..start.saturating_add(len)) {
-        Some(dib) => dib_shape(hot, dib).map(Some),
+        Some(dib) => dib_shape(hot, dib, Depth::Indexed4).map(Some),
         None => Ok(None),
     }
 }

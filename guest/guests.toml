@@ -109,16 +109,6 @@ about = "DirectDraw 7 の列挙と残量の照会のゲスト (`guest/ddenum.c`)
 golden = true
 
 [[guest]]
-name = "ddrate"
-about = "DirectDraw 7 の表示モードの列挙の旗のゲスト (`guest/ddrate.c`)。"
-golden = true
-
-[[guest]]
-name = "ddresidue"
-about = "DirectDraw の列挙の呼び返しのスタックの深さのゲスト (`guest/ddresidue.c`)。"
-golden = true
-
-[[guest]]
 name = "ddquery"
 about = "DirectDraw 7 の残りの照会のゲスト (`guest/ddquery.c`)。"
 golden = true
@@ -568,12 +558,6 @@ codepage = 1252
 [[guest]]
 name = "screen"
 about = "画面の調べのゲスト (`guest/screen.c`)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "cdstest"
-about = "ChangeDisplaySettingsA の試しのゲスト (`guest/cdstest.c`)。"
 golden = true
 codepage = 1252
 
@@ -2317,33 +2301,9 @@ about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日�
 exit = 42
 
 [[guest]]
-name = "swpmenu"
-about = "メニューの行のある隠れたポップアップを SetWindowPos (HWND_NOTOPMOST、旗 0) で動かして活性にし、SW_SHOW・SetFocus で見せるゲスト (`guest/swpmenu.c`、体験版 4025)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "menuchars"
-about = "メニューの行の文字の幅を 932 の全ての文字と下線の印 & で問うゲスト (`guest/menuchars.c`、体験版 4025・2199)。日本語版 Windows 実機 (808) の出力 guest/menuchars.ja-golden が sake の表になる。"
+name = "widefont"
+about = "W の書体の関数 (EnumFontFamiliesExW・CreateFontW・GetOutlineTextMetricsW・TextOutW・GetCharABCWidthsFloatW・GetTextExtentPoint32W) を日本語版 Windows (932) と比べるゲスト (`guest/widefont.c`、体験版 47d8)。"
 exit = 42
-
-[[guest]]
-name = "menupairs"
-about = "メニューの行の文字の組の幅が一文字ずつの和と違うところ (字詰め) を、機械の ANSI コードページの文字で探すゲスト (`guest/menupairs.c`、体験版 4025・2199)。golden と日本語版 Windows 実機 (808) の guest/menupairs.ja-golden が sake の表になる。"
-golden = true
-exit = 42
-codepage = 1252
-
-[[guest]]
-name = "menukanji"
-about = "932 の漢字と他の文字の組の幅にメニューの行の字詰めが無いことを確かめるゲスト (`guest/menukanji.c`、体験版 4025・2199)。日本語版 Windows 実機 (808) の出力 guest/menukanji.txt を sake の表を作る crates/sake/build/menu.rs が読む (CI の Windows は 1252 なので golden を持たない)。"
-exit = 42
-
-[[guest]]
-name = "winnls"
-about = "WINNLSEnableIME の答えとメッセージを問うゲスト (`guest/winnls.c`、体験版 4025)。"
-golden = true
-codepage = 1252
 
 [[guest]]
 name = "sortkey932"
@@ -2381,11 +2341,6 @@ about = "MsgWaitForMultipleObjects のゲスト (`guest/msgwait.c`、体験版 c
 golden = true
 
 [[guest]]
-name = "waitmsg"
-about = "WaitMessage のゲスト (`guest/waitmsg.c`、体験版 7766 の動画の再生中の待ち): 投函・覗き・取り出しの後の待ち、タイマ、別のスレッドから送られたメッセージ、PostQuitMessage を確かめる。"
-golden = true
-
-[[guest]]
 name = "msgfilter"
 about = "ChangeWindowMessageFilter の足す・除く・範囲の外の答えと最後のエラーを書くゲスト (`guest/msgfilter.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
@@ -2408,16 +2363,6 @@ name = "token"
 about = "OpenProcessToken と GetTokenInformation の昇格の種類のゲスト (`guest/token.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
 codepage = 1252
-
-[[guest]]
-name = "othershow"
-about = "別のスレッドのウィンドウを見せる SetWindowPos の WINDOWPOS と WM_SYNCPAINT の中身と、システムの色のクラスのブラシを確かめるゲスト (`guest/othershow.c`、体験版 a3fd)。"
-golden = true
-
-[[guest]]
-name = "otherwin"
-about = "別のスレッドのウィンドウへの SetWindowPos・SetForegroundWindow・SetWindowTextA・GetDC を確かめるゲスト (`guest/otherwin.c`、体験版 a3fd)。"
-golden = true
 
 [[guest]]
 name = "notify"
@@ -2490,12 +2435,6 @@ golden = true
 [[guest]]
 name = "mcierror"
 about = "mciGetErrorStringA の番号ごとの文と短い入れ物を確かめるゲスト (`guest/mcierror.c`、体験版 2199)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "loadplug"
-about = "実行中にゲストの DLL を完全な名前で読み込み、放す (LoadLibraryExA の LOAD_WITH_ALTERED_SEARCH_PATH・LoadLibraryA・FreeLibrary) ことを確かめるゲスト (`guest/loadplug.c`)。読み込む DLL (plugbase・plugtop・plugfail・plugside・plugwide) は資源に持ち、自分で書き出す。"
 golden = true
 codepage = 1252
 
@@ -2591,11 +2530,6 @@ golden = true
 [[guest]]
 name = "endstray"
 about = "BeginPaint を呼ばない EndPaint (NULL・返した後・GetDC の DC) の答えと、残る更新の領域を確かめるゲスト (`guest/endstray.c`、体験版 0b71)。"
-golden = true
-
-[[guest]]
-name = "paintkids"
-about = "子のコントロールのあるウィンドウの UpdateWindow で、親が描き直しを済ませずに戻った後の消去と子の描き直しの順を確かめるゲスト (`guest/paintkids.c`)。"
 golden = true
 
 [[guest]]
@@ -2747,6 +2681,42 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "secmany"
+about = "1 万 2 千個のクリティカルセクションと、回る回数を固定したセクション・記録を付けないセクションの待ち (`guest/secmany.c`)。体験版 47d8 の手順。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "modex"
+about = "GetModuleHandleExW の旗ごとの答えと読み込んだ数 (`guest/modex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtthread"
+about = "静的に組み込んだ UCRT のスレッドの始まりと終わりが見る物 (PEB の ProcessParameters・AppPolicy・FreeLibraryAndExitThread) を確かめるゲスト (`guest/crtthread.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "valloctop"
+about = "上から取る確保 (VirtualAlloc の MEM_TOP_DOWN) を確かめるゲスト (`guest/valloctop.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cursor8"
+about = "32x32・256 色のカーソルの資源の読み込みと破棄を確かめるゲスト (`guest/cursor8.c`、資源は `guest/cursor8.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipstart"
+about = "GDI+ の起動と終わり (GdiplusStartup・GdiplusShutdown) を確かめるゲスト (`guest/gdipstart.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ctypea"
 about = "A の文字の種類 (GetStringTypeA) と大文字・小文字の写し (LCMapStringA の LCMAP_LOWERCASE・LCMAP_UPPERCASE) を 0x00-0xFF の全てのバイトと NULL・長さの違いで確かめるゲスト (`guest/ctypea.c`、体験版 9ecf)。"
 golden = true
@@ -2755,18 +2725,6 @@ codepage = 1252
 [[guest]]
 name = "lcmapsize"
 about = "LCMapStringA の長い列での最後のエラーを、足りる入れ物・数だけを問う形・ちょうどの入れ物で確かめるゲスト (`guest/lcmapsize.c`、体験版 9ecf)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "lcmapshort"
-about = "LCMapStringA の足りない入れ物と英語の地域、GetStringTypeA の長い列での最後のエラーを確かめるゲスト (`guest/lcmapshort.c`、体験版 9ecf)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "lcmappair"
-about = "LCMapStringA と GetStringTypeA の、二バイトの文字だけの長い列での最後のエラーを確かめるゲスト (`guest/lcmappair.c`、体験版 9ecf)。"
 golden = true
 codepage = 1252
 
@@ -2807,24 +2765,6 @@ golden = true
 codepage = 1252
 
 [[guest]]
-name = "fontbold"
-about = "機械のフォント (msgothic.ttc の MS PGothic) の太さ 700 の GetTextExtentPoint32W と GetGlyphOutlineW の画素を確かめるゲスト (`guest/fontbold.c`、体験版 9ecf)。"
-golden = true
-codepage = 1252
-
-[[guest]]
-name = "glyphbold"
-about = "太さと幅を指定した機械のフォント (MS ゴシック) の GetTextMetricsA と GetGlyphOutlineA を日本語版 Windows (932) と比べるゲスト (`guest/glyphbold.c`、体験版 e155)。"
-exit = 42
-
-[[guest]]
-name = "glyphadvance"
-about = "等幅の MS Gothic の送り幅と形を、半角の幅に端数の出る高さ 17 で CP932 の全ての字について確かめるゲスト (`guest/glyphadvance.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
-golden = true
-codepage = 1252
-behaviors = false
-
-[[guest]]
 name = "glyphhash"
 about = "GetGlyphOutlineW の形を CP932 の全ての文字で確かめるゲスト (guest/glyphhash.c)。約 1 万の字を走査変換するので、振る舞いの性質試験は作らない。"
 golden = true
@@ -2832,91 +2772,8 @@ codepage = 1252
 behaviors = false
 
 [[guest]]
-name = "glyphsizes"
-about = "GetGlyphOutlineW の形を MS Gothic の高さごとに確かめるゲスト (`guest/glyphsizes.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
-golden = true
-codepage = 1252
-behaviors = false
-
-[[guest]]
-name = "glyphlarge"
-about = "GetGlyphOutlineW の形を MS Gothic の大きい高さごとに確かめるゲスト (`guest/glyphlarge.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
-golden = true
-codepage = 1252
-behaviors = false
-
-[[guest]]
-name = "glyphwidths"
-about = "GetGlyphOutlineW の形を MS Gothic の高さと幅の組ごとに確かめるゲスト (`guest/glyphwidths.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
-golden = true
-codepage = 1252
-behaviors = false
-
-[[guest]]
-name = "glyphwhole"
-about = "GetGlyphOutlineW の形を体験版の大きさと高さ 12 の CP932 の全ての字で確かめるゲスト (`guest/glyphwhole.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
-golden = true
-codepage = 1252
-behaviors = false
-
-[[guest]]
-name = "glyphdense"
-about = "GetGlyphOutlineW の形を高さ 17 と太字の高さ 18 の CP932 の全ての字で確かめるゲスト (`guest/glyphdense.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
-golden = true
-codepage = 1252
-behaviors = false
-
-[[guest]]
-name = "glyphforms"
-about = "GetGlyphOutlineW の灰色の形を形式と太さと高さごとに確かめるゲスト (`guest/glyphforms.c`)。約 5 千の字を走査変換するので、振る舞いの性質試験は作らない。"
-golden = true
-codepage = 1252
-behaviors = false
-
-[[guest]]
-name = "glyphbits"
-about = "GetGlyphOutlineW の白黒の形を CP932 の全ての文字で確かめるゲスト (`guest/glyphbits.c`)。約 1 万の字を走査変換するので、振る舞いの性質試験は作らない。"
-golden = true
-codepage = 1252
-behaviors = false
-
-[[guest]]
-name = "ddvidmem"
-about = "メモリの場所を名指した DirectDraw の面 (IDirectDraw7 と IDirectDraw2) のゲスト (`guest/ddvidmem.c`、体験版 9ecf)。"
-golden = true
-
-[[guest]]
-name = "ddtexmem"
-about = "メモリの場所を名指したテクスチャと種類の旗の無い面、二つの世代の GetCaps のゲスト (`guest/ddtexmem.c`、体験版 9ecf)。"
-golden = true
-
-[[guest]]
-name = "d3d7hal"
-about = "Direct3D 7 の HAL・T&L HAL の装置を作れる描画先の場所と、HAL の GetCaps のゲスト (`guest/d3d7hal.c`、体験版 9ecf)。"
-golden = true
-
-[[guest]]
-name = "sehframe"
-about = "例外の処理の関数に入ったときのレジスタとスタックの並びのゲスト (`guest/sehframe.c`、体験版 9ecf の Borland の処理の関数)。"
-golden = true
-safeseh = false
-
-[[guest]]
-name = "drawdib"
-about = "msvfw32 の DrawDibOpen・DrawDibDraw・DrawDibClose のゲスト (`guest/drawdib.c`、体験版 9ecf)。"
-golden = true
-
-[[guest]]
-name = "exportsvfw"
-about = "msvfw32.dll が export する名前を全て書くゲスト (`guest/exportsvfw.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
-golden = true
-own = true
-measured_only = true
-codepage = 1252
-
-[[guest]]
-name = "hollowfill"
-about = "中空のブラシでの矩形・領域・転送の塗りのゲスト (`guest/hollowfill.c`、体験版 9ecf)。"
+name = "waitmsg"
+about = "WaitMessage のゲスト (`guest/waitmsg.c`、体験版 7766 の動画の再生中の待ち): 投函・覗き・取り出しの後の待ち、タイマ、別のスレッドから送られたメッセージ、PostQuitMessage を確かめる。"
 golden = true
 
 [[guest]]
@@ -3019,6 +2876,145 @@ golden = true
 [[guest]]
 name = "dsoundord"
 about = "dsound.dll の公開の序数 1・2・11 が指す関数のゲスト (`guest/dsoundord.c`)。"
+golden = true
+
+[[guest]]
+name = "othershow"
+about = "別のスレッドのウィンドウを見せる SetWindowPos の WINDOWPOS と WM_SYNCPAINT の中身と、システムの色のクラスのブラシを確かめるゲスト (`guest/othershow.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "otherwin"
+about = "別のスレッドのウィンドウへの SetWindowPos・SetForegroundWindow・SetWindowTextA・GetDC を確かめるゲスト (`guest/otherwin.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "loadplug"
+about = "実行中にゲストの DLL を完全な名前で読み込み、放す (LoadLibraryExA の LOAD_WITH_ALTERED_SEARCH_PATH・LoadLibraryA・FreeLibrary) ことを確かめるゲスト (`guest/loadplug.c`)。読み込む DLL (plugbase・plugtop・plugfail・plugside・plugwide) は資源に持ち、自分で書き出す。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "paintkids"
+about = "子のコントロールのあるウィンドウの UpdateWindow で、親が描き直しを済ませずに戻った後の消去と子の描き直しの順を確かめるゲスト (`guest/paintkids.c`)。"
+golden = true
+
+[[guest]]
+name = "lcmapshort"
+about = "LCMapStringA の足りない入れ物と英語の地域、GetStringTypeA の長い列での最後のエラーを確かめるゲスト (`guest/lcmapshort.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "lcmappair"
+about = "LCMapStringA と GetStringTypeA の、二バイトの文字だけの長い列での最後のエラーを確かめるゲスト (`guest/lcmappair.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontbold"
+about = "機械のフォント (msgothic.ttc の MS PGothic) の太さ 700 の GetTextExtentPoint32W と GetGlyphOutlineW の画素を確かめるゲスト (`guest/fontbold.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "glyphbold"
+about = "太さと幅を指定した機械のフォント (MS ゴシック) の GetTextMetricsA と GetGlyphOutlineA を日本語版 Windows (932) と比べるゲスト (`guest/glyphbold.c`、体験版 e155)。"
+exit = 42
+
+[[guest]]
+name = "glyphadvance"
+about = "等幅の MS Gothic の送り幅と形を、半角の幅に端数の出る高さ 17 で CP932 の全ての字について確かめるゲスト (`guest/glyphadvance.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphsizes"
+about = "GetGlyphOutlineW の形を MS Gothic の高さごとに確かめるゲスト (`guest/glyphsizes.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphlarge"
+about = "GetGlyphOutlineW の形を MS Gothic の大きい高さごとに確かめるゲスト (`guest/glyphlarge.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphwidths"
+about = "GetGlyphOutlineW の形を MS Gothic の高さと幅の組ごとに確かめるゲスト (`guest/glyphwidths.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphwhole"
+about = "GetGlyphOutlineW の形を体験版の大きさと高さ 12 の CP932 の全ての字で確かめるゲスト (`guest/glyphwhole.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphdense"
+about = "GetGlyphOutlineW の形を高さ 17 と太字の高さ 18 の CP932 の全ての字で確かめるゲスト (`guest/glyphdense.c`)。何千もの字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphforms"
+about = "GetGlyphOutlineW の灰色の形を形式と太さと高さごとに確かめるゲスト (`guest/glyphforms.c`)。約 5 千の字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "glyphbits"
+about = "GetGlyphOutlineW の白黒の形を CP932 の全ての文字で確かめるゲスト (`guest/glyphbits.c`)。約 1 万の字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "ddvidmem"
+about = "メモリの場所を名指した DirectDraw の面 (IDirectDraw7 と IDirectDraw2) のゲスト (`guest/ddvidmem.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "ddtexmem"
+about = "メモリの場所を名指したテクスチャと種類の旗の無い面、二つの世代の GetCaps のゲスト (`guest/ddtexmem.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "d3d7hal"
+about = "Direct3D 7 の HAL・T&L HAL の装置を作れる描画先の場所と、HAL の GetCaps のゲスト (`guest/d3d7hal.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "sehframe"
+about = "例外の処理の関数に入ったときのレジスタとスタックの並びのゲスト (`guest/sehframe.c`、体験版 9ecf の Borland の処理の関数)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "drawdib"
+about = "msvfw32 の DrawDibOpen・DrawDibDraw・DrawDibClose のゲスト (`guest/drawdib.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "exportsvfw"
+about = "msvfw32.dll が export する名前を全て書くゲスト (`guest/exportsvfw.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "hollowfill"
+about = "中空のブラシでの矩形・領域・転送の塗りのゲスト (`guest/hollowfill.c`、体験版 9ecf)。"
 golden = true
 
 [[guest]]
@@ -3136,6 +3132,51 @@ codepage = 1252
 [[guest]]
 name = "screenhd"
 about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "ddrate"
+about = "DirectDraw 7 の表示モードの列挙の旗のゲスト (`guest/ddrate.c`)。"
+golden = true
+
+[[guest]]
+name = "ddresidue"
+about = "DirectDraw の列挙の呼び返しのスタックの深さのゲスト (`guest/ddresidue.c`)。"
+golden = true
+
+[[guest]]
+name = "cdstest"
+about = "ChangeDisplaySettingsA の試しのゲスト (`guest/cdstest.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "swpmenu"
+about = "メニューの行のある隠れたポップアップを SetWindowPos (HWND_NOTOPMOST、旗 0) で動かして活性にし、SW_SHOW・SetFocus で見せるゲスト (`guest/swpmenu.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menuchars"
+about = "メニューの行の文字の幅を 932 の全ての文字と下線の印 & で問うゲスト (`guest/menuchars.c`、体験版 4025・2199)。日本語版 Windows 実機 (808) の出力 guest/menuchars.ja-golden が sake の表になる。"
+exit = 42
+
+[[guest]]
+name = "menupairs"
+about = "メニューの行の文字の組の幅が一文字ずつの和と違うところ (字詰め) を、機械の ANSI コードページの文字で探すゲスト (`guest/menupairs.c`、体験版 4025・2199)。golden と日本語版 Windows 実機 (808) の guest/menupairs.ja-golden が sake の表になる。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "menukanji"
+about = "932 の漢字と他の文字の組の幅にメニューの行の字詰めが無いことを確かめるゲスト (`guest/menukanji.c`、体験版 4025・2199)。日本語版 Windows 実機 (808) の出力 guest/menukanji.txt を sake の表を作る crates/sake/build/menu.rs が読む (CI の Windows は 1252 なので golden を持たない)。"
+exit = 42
+
+[[guest]]
+name = "winnls"
+about = "WINNLSEnableIME の答えとメッセージを問うゲスト (`guest/winnls.c`、体験版 4025)。"
 golden = true
 codepage = 1252
 
