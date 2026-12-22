@@ -1,0 +1,100 @@
+//! まだ画素にしていない描く命令の並び。
+//!
+//! Direct2D は描く命令を溜め、Flush か EndDraw か CopyFromRenderTarget で初めて画素にする (guest/d2dorder.golden の pending.* の行)。
+//! 命令は、使う色とビットマップの画素を呼ばれたときのまま持つ。
+
+use super::image::{Area, Image, Pixel};
+use super::paint::{Clip, Placed, Source, wash};
+
+/// 描く命令。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Step {
+    /// 範囲の全てを一つの色にする。
+    Clear(Pixel, Area),
+    /// 長方形を塗る。
+    Fill(Placed, Box<Source>),
+    /// 切り抜きを積む。
+    Push(Clip),
+    /// 一番内側の切り抜きを外し、滑らかな縁を積む前の画素と混ぜる。
+    Pop,
+}
+
+/// 描く命令と、それが描く範囲を決める切り抜き。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Queue {
+    /// 全ての命令を終えたときに積んでいる切り抜き (後が内側)。EndDraw までに外さなかった物は、次の一枚にも残る。
+    clips: Vec<Clip>,
+    /// まだ画素にしていない命令。
+    steps: Vec<Step>,
+    /// 画素にした命令の積んだ切り抜きと、滑らかな切り抜きなら積む前の画素。
+    held: Vec<(Clip, Option<Image>)>,
+}
+
+impl Queue {
+    /// 命令も切り抜きも無い並び。
+    ///
+    /// # 契約
+    /// - 後: 空 @test(sake::guests d2dorder::the_default_host_matches_windows)
+    pub(super) const fn new() -> Queue {
+        Queue { clips: Vec::new(), steps: Vec::new(), held: Vec::new() }
+    }
+
+    /// 次の命令が、範囲 `whole` のうち描ける範囲。
+    ///
+    /// # 契約
+    /// - 後: 一番内側の切り抜きの範囲。切り抜きが無ければ `whole` @test(sake::guests d2dorder::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 範囲はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self, Area) -> Area)]
+    pub(super) fn room(&self, whole: Area) -> Area {
+        self.clips.last().map_or(whole, Clip::area)
+    }
+
+    /// 命令 `step` を並びの終わりに足す。
+    ///
+    /// # 契約
+    /// - 後: 切り抜きの命令なら [`Queue::room`] も変わる @test(sake::guests d2dorder::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) fn add(&mut self, step: Step) {
+        match &step {
+            Step::Push(clip) => self.clips.push(clip.clone()),
+            Step::Pop => drop(self.clips.pop()),
+            Step::Clear(..) | Step::Fill(..) => {}
+        }
+        self.steps.push(step);
+    }
+
+    /// 溜めた命令を全て `image` に描く。
+    ///
+    /// # 契約
+    /// - 後: 命令を足した順に描いた画素。並びは空になり、切り抜きは残る @test(sake::guests d2dorder::the_default_host_matches_windows)
+    /// - 変える: self, image
+    #[flux_rs::spec(fn(&mut Self, &mut Image))]
+    pub(super) fn run(&mut self, image: &mut Image) {
+        for step in core::mem::take(&mut self.steps) {
+            match step {
+                Step::Clear(color, area) => wash(image, area, color),
+                Step::Fill(placed, source) => placed.fill(image, &source),
+                Step::Push(clip) => {
+                    let before = clip.smooth().then(|| image.crop(clip.area()));
+                    self.held.push((clip, before));
+                }
+                Step::Pop => {
+                    if let Some((clip, Some(before))) = self.held.pop() {
+                        clip.finish(image, &before, self.held.last().map(|(outer, _)| outer));
+                    }
+                }
+            }
+        }
+    }
+
+    /// 積んだ切り抜きの全てを、画素を混ぜずに捨てる。
+    ///
+    /// # 契約
+    /// - 前: [`Queue::run`] の直後 @caller
+    /// - 後: 切り抜きも命令も無い @test(sake::guests d2dorder::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) fn abandon(&mut self) {
+        *self = Queue::new();
+    }
+}

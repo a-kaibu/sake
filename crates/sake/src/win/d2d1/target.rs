@@ -7,10 +7,10 @@
 use super::D2d1;
 use super::bitmap::Bitmap;
 use super::factory::{DPI, E_INVALIDARG, PLAIN_STATE, reals, refuse};
-use super::form::{self, Extent, LARGEST, TOO_LARGE, Wish};
+use super::form::{self, Extent, Format, LARGEST, TOO_LARGE, Wish};
 use super::image::Image;
 use super::object::{Object, Thing, create, given, hand_over, release, stranger, thing};
-use super::paint::Clip;
+use super::queue::Queue;
 use super::scene::{Fault, Scene, WRONG_STATE};
 use super::state::{State, write_tags};
 use crate::end::End;
@@ -42,6 +42,8 @@ pub(super) enum Place {
         hwnd: u32,
         /// 大きさを変えるのに失敗して、描いた物を見せられないか。
         lost: bool,
+        /// 描いた画素。誤りの無い EndDraw がウィンドウへ見せる。
+        image: Image,
     },
     /// ビットマップのポインタ。
     Bitmap(u32),
@@ -54,14 +56,18 @@ pub(super) struct Target {
     pub(super) factory: u32,
     /// 描く先。
     pub(super) place: Place,
-    /// 描く画素。EndDraw がウィンドウかビットマップへ見せる。
-    pub(super) image: Image,
+    /// 描く画素の幅と高さ。
+    pub(super) pixels: [u32; 2],
+    /// 描く画素の形式。
+    pub(super) format: Format,
     /// 横と縦の一インチの点の数。
     pub(super) dots: [Real; 2],
     /// 変換と滑らかさと印。
     pub(super) state: State,
     /// 描く一枚の状態。
-    pub(super) scene: Scene<Clip>,
+    pub(super) scene: Scene,
+    /// まだ画素にしていない命令。
+    pub(super) queue: Queue,
 }
 
 impl Target {
@@ -71,9 +77,9 @@ impl Target {
     /// - 後: 変換は単位行列、滑らかさと印は 0 で、描いている間でない @test(sake::guests d2dtarget::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(u32, Place, Image, [Real; 2]) -> Target)]
-    const fn new(factory: u32, place: Place, image: Image, dots: [Real; 2]) -> Target {
-        Target { factory, place, image, dots, state: State::new(PLAIN_STATE), scene: Scene::new() }
+    #[flux_rs::spec(fn(u32, Place, ([u32; 2], Format), [Real; 2]) -> Target)]
+    const fn new(factory: u32, place: Place, (pixels, format): ([u32; 2], Format), dots: [Real; 2]) -> Target {
+        Target { factory, place, pixels, format, dots, state: State::new(PLAIN_STATE), scene: Scene::new(), queue: Queue::new() }
     }
 }
 
@@ -180,7 +186,7 @@ pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, prop
     }
     let image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
     let device = create(ctx, API, Object::Device(this))?;
-    let target = Target::new(this, Place::Window { kind, hwnd, lost: false }, image, dots);
+    let target = Target::new(this, Place::Window { kind, hwnd, lost: false, image }, (pixels, format), dots);
     let addr = create(ctx, API, Object::Owned(device, Thing::Target(Box::new(target))))?;
     release(ctx, (device,))?;
     Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
@@ -199,7 +205,7 @@ pub(super) fn create_hwnd_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, prop
 pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, size, pixels, format, options, out): (u32, Va, Va, Va, u32, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::CreateCompatibleRenderTarget";
     let parent = target(ctx.dll(), API, this)?;
-    let (factory, held, held_pixels, [across, down]) = (parent.factory, parent.image.format(), parent.image.pixels(), parent.dots);
+    let (factory, held, held_pixels, [across, down]) = (parent.factory, parent.format, parent.pixels, parent.dots);
     given(API, &[out])?;
     let size = match optional::<2>(ctx, size)? {
         Ok(size) => size.map(reals),
@@ -231,9 +237,9 @@ pub(super) fn create_compatible_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this
     let (pixels, dots) = (sides.map(|side: Extent| side.pixels), sides.map(|side| side.dots));
     let image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
     let device = thing(ctx.dll(), API, this)?.0;
-    let bitmap = Bitmap { image: image.clone(), scale: sides.map(|side| side.scale), dots };
+    let bitmap = Bitmap { image, scale: sides.map(|side| side.scale), dots };
     let bitmap = create(ctx, API, Object::Owned(device, Thing::Bitmap(bitmap)))?;
-    let made = Target::new(factory, Place::Bitmap(bitmap), image, dots);
+    let made = Target::new(factory, Place::Bitmap(bitmap), (pixels, format), dots);
     let addr = create(ctx, API, Object::Owned(device, Thing::Target(Box::new(made))))?;
     release(ctx, (bitmap,))?;
     Ok(ctx.write_or_raise(out, &addr.to_le_bytes())?.err().unwrap_or(Reply::Return(S_OK)))
@@ -306,14 +312,14 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (u32, Va)) -> Re
     const API: &str = "ID2D1HwndRenderTarget::Resize";
     given(API, &[size])?;
     let held = target(ctx.dll(), API, this)?;
-    let (format, pixels) = (held.image.format(), held.image.pixels());
+    let (format, pixels) = (held.format, held.pixels);
     let drawing = held.scene.drawing();
     let asked = match ctx.read_or_raise::<[u32; 2]>(size)? {
         Ok(asked) => asked,
         Err(raised) => return Ok(raised),
     };
     let target = change(ctx, API, this)?;
-    let Place::Window { lost, .. } = &mut target.place else { return Err(stranger(API)) };
+    let Place::Window { lost, image, .. } = &mut target.place else { return Err(stranger(API)) };
     if drawing {
         return Ok(Reply::Return(WRONG_STATE));
     }
@@ -323,7 +329,8 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (u32, Va)) -> Re
     }
     *lost = false;
     if asked != pixels {
-        target.image = Image::new(asked, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
+        *image = Image::new(asked, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
+        target.pixels = asked;
     }
     Ok(Reply::Return(S_OK))
 }
@@ -332,7 +339,7 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (u32, Va)) -> Re
 ///
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
-/// - 後: 描いている間になる。合わせた描画先は、ビットマップの今の画素から描く。もう描いている間なら D2DERR_WRONG_STATE を覚える @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
+/// - 後: 描いている間になる。もう描いている間なら D2DERR_WRONG_STATE を覚える @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
@@ -340,11 +347,6 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (u32, Va)) -> Re
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::BeginDraw";
-    let held = target(ctx.dll(), API, this)?;
-    if let (Place::Bitmap(bitmap), false) = (&held.place, held.scene.drawing()) {
-        let image = super::bitmap::bitmap(ctx.dll(), API, *bitmap)?.image.clone();
-        change(ctx, API, this)?.image = image;
-    }
     let target = change(ctx, API, this)?;
     target.scene.begin(target.state.tags);
     Ok(Reply::Return(0))
@@ -354,7 +356,7 @@ pub(super) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result
 ///
 /// # 契約
 /// - 拒む: 描画先のポインタでなければ `End`
-/// - 後: 覚えた誤りと、そのときの印を NULL でない出力先に書いて返し、誤りを忘れる。誤りが無ければ S_OK と印の 0 @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
+/// - 後: 溜めた命令を画素にし、覚えた誤りと、そのときの印を NULL でない出力先に書いて返し、誤りを忘れる。誤りを覚えていれば、残っている切り抜きを全て捨てる。誤りが無ければ S_OK と印の 0 @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -362,7 +364,11 @@ pub(super) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::Flush";
+    super::draw::settle(ctx, API, this)?;
     let target = change(ctx, API, this)?;
+    if target.scene.fault().is_some() {
+        target.queue.abandon();
+    }
     let Fault { code, tags } = target.scene.flush(target.state.tags);
     Ok(write_tags(ctx, [first, second], tags)?.unwrap_or(Reply::Return(code)))
 }
@@ -371,7 +377,7 @@ pub(super) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32, Va
 ///
 /// # 契約
 /// - 拒む: 描画先のポインタでないか、ウィンドウが無ければ `End`
-/// - 後: 誤りが無ければ描いた物をウィンドウかビットマップへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
+/// - 後: 溜めた命令を画素にし、誤りが無ければウィンドウへ見せ、覚えた誤りと、そのときの印を NULL でない出力先に書いて返す。誤りが無ければ S_OK と印の 0、この一枚で積んだ切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED で、切り抜きは次の一枚にも残る。その前に誤りを覚えていれば、残っている切り抜きを全て捨てる @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ウィンドウへ見せた後で書く途中で止まる
 /// - 順序: 見せてから印を書く
@@ -380,8 +386,12 @@ pub(super) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32, Va
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn end_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::EndDraw";
+    super::draw::settle(ctx, API, this)?;
     let target = change(ctx, API, this)?;
     let drawing = target.scene.drawing();
+    if target.scene.fault().is_some() {
+        target.queue.abandon();
+    }
     let Fault { code, tags } = target.scene.end(target.state.tags);
     let lost = matches!(target.place, Place::Window { lost: true, .. });
     let code = if lost && drawing && code == S_OK { RECREATE_TARGET } else { code };

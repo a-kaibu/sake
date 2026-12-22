@@ -29,6 +29,7 @@ mod path;
 mod picture;
 #[cfg(kani)]
 mod proofs;
+mod queue;
 mod ramp;
 mod scene;
 mod sink;

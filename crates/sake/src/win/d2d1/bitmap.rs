@@ -6,7 +6,7 @@ use super::form::{self, LARGEST, count};
 use super::image::{Area, Image};
 use super::object::{Object, Thing, given, stranger, thing};
 use super::state::structure;
-use super::target::{keep, optional, target};
+use super::target::{Place, keep, optional, target};
 use crate::end::End;
 use crate::guest::{Va, host_len};
 use crate::win::Reply;
@@ -259,7 +259,7 @@ fn copy(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, point): (u32, Va)
 ///
 /// # 契約
 /// - 拒む: ビットマップか描画先のポインタでなければ `End`
-/// - 後: 描画先の、今までに描いた画素の範囲を写して S_OK。描画先が誤りを覚えていればその HRESULT、切り抜きを積んでいれば D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT、形式が違えば E_INVALIDARG @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
+/// - 後: 描画先の溜めた命令を画素にし、その範囲を写して S_OK。描画先が誤りを覚えていれば、画素にはしてその HRESULT。この一枚の切り抜きを積んでいれば、画素にせずに D2DERR_RENDER_TARGET_HAS_LAYER_OR_CLIPRECT。形式が違えば E_INVALIDARG @test(sake::guests d2dbitmap::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
@@ -268,14 +268,19 @@ fn copy(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, point): (u32, Va)
 pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point, from, source): (u32, Va, u32, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Bitmap::CopyFromRenderTarget";
     bitmap(ctx.dll(), API, this)?;
-    let held = target(ctx.dll(), API, from)?;
-    if let Some(fault) = held.scene.fault() {
-        return Ok(Reply::Return(fault.code));
-    }
-    if !held.scene.clips().is_empty() {
+    let scene = &target(ctx.dll(), API, from)?.scene;
+    let (fault, depth) = (scene.fault(), scene.depth());
+    if fault.is_none() && depth != 0 {
         return Ok(Reply::Return(CLIPPED));
     }
-    let image = held.image.clone();
+    super::draw::settle(ctx, API, from)?;
+    if let Some(fault) = fault {
+        return Ok(Reply::Return(fault.code));
+    }
+    let image = match &target(ctx.dll(), API, from)?.place {
+        Place::Window { image, .. } => image.clone(),
+        Place::Bitmap(drawn) => bitmap(ctx.dll(), API, *drawn)?.image.clone(),
+    };
     copy(ctx, API, (this, point), &image, source)
 }
 

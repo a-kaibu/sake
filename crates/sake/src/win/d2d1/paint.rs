@@ -12,11 +12,9 @@ use crate::win::real::Real;
 /// 切り抜きの縁を整数に直す前に収める、画素の座標の大きさ。一番大きい描画先の一辺より大きい。
 const FAR: Real = Real::of(16_777_216.0);
 
-/// 描く先と、描く決まり。
-#[derive(Debug)]
-pub(super) struct Canvas<'i> {
-    /// 画素。
-    pub(super) image: &'i mut Image,
+/// 描く決まり。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Canvas {
     /// 積んだ切り抜きの全てに入る範囲。
     pub(super) area: Area,
     /// 1/96 インチの座標から画素への行列。
@@ -26,17 +24,17 @@ pub(super) struct Canvas<'i> {
 }
 
 /// 塗る色。
-#[derive(Debug)]
-pub(super) enum Source<'i> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum Source {
     /// どこでも同じ色。
     Solid(Pixel),
     /// 線形グラデーション。
     Ramp(Ramp),
     /// ビットマップ。
-    Picture(Picture<'i>),
+    Picture(Picture),
 }
 
-impl Source<'_> {
+impl Source {
     /// 画素 (`x`, `y`) の、透けを掛けた色。
     ///
     /// # 契約
@@ -62,9 +60,13 @@ pub(super) struct Placed {
     pub(super) origin: [u32; 2],
     /// 塗りうる画素の、右と下の端。
     pub(super) end: [u32; 2],
+    /// 切り抜きの全てに入る範囲。
+    area: Area,
+    /// 縁を滑らかにするか。
+    smooth: bool,
 }
 
-impl Canvas<'_> {
+impl Canvas {
     /// 長方形 `rect` の置き方。
     ///
     /// # 契約
@@ -93,36 +95,39 @@ impl Canvas<'_> {
             let edge = edge.larger(-FAR).smaller(FAR);
             (if self.smooth { edge.floored() } else { raised(edge - Real::HALF) }).max(0).cast_unsigned().max(least)
         };
-        Ok(Some(Placed { bounds, origin: [start(left, self.area.left), start(top, self.area.top)], end: [last, below] }))
+        Ok(Some(Placed { bounds, origin: [start(left, self.area.left), start(top, self.area.top)], end: [last, below], area: self.area, smooth: self.smooth }))
     }
+}
 
-    /// 置いた長方形 `placed` を `source` で塗る。
+impl Placed {
+
+    /// 置いた長方形を、`image` の画素に `source` で塗る。
     ///
     /// # 契約
     /// - 後: 範囲の中の画素に、覆う割合を掛けた色を重ねる @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    /// - 変える: self
-    pub(super) fn fill(&mut self, placed: &Placed, source: &Source<'_>) {
-        let cover = Cover::new(placed.bounds, self.smooth);
+    /// - 変える: image
+    pub(super) fn fill(&self, image: &mut Image, source: &Source) {
+        let cover = Cover::new(self.bounds, self.smooth);
         for (x, y) in cover.area().intersect(self.area).places() {
             let level = cover.level(x, y);
-            if let Some(below) = self.image.color(x, y).filter(|_| level != 0) {
-                self.image.paint(x, y, over(scaled(source.at(x, y), level), below));
+            if let Some(below) = image.color(x, y).filter(|_| level != 0) {
+                image.paint(x, y, over(scaled(source.at(x, y), level), below));
             }
         }
     }
+}
 
-    /// 範囲の全てを `color` にする。
-    ///
-    /// # 契約
-    /// - 後: 切り抜きの中の画素が `color` @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    /// - 変える: self
-    ///
-    /// 篩型で絞らない: 色はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&mut Self, [u8; 4]))]
-    pub(super) fn clear(&mut self, color: Pixel) {
-        for (x, y) in self.area.places() {
-            self.image.paint(x, y, color);
-        }
+/// `image` の範囲 `area` の全てを `color` にする。
+///
+/// # 契約
+/// - 後: 範囲の中の画素が `color` @test(sake::guests d2dpaint::the_default_host_matches_windows)
+/// - 変える: image
+///
+/// 篩型で絞らない: 色はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut Image, Area, [u8; 4]))]
+pub(super) fn wash(image: &mut Image, area: Area, color: Pixel) {
+    for (x, y) in area.places() {
+        image.paint(x, y, color);
     }
 }
 
@@ -133,12 +138,12 @@ pub(super) struct Clip {
     edges: Edges,
     /// 外側の切り抜きとも重なる、描ける範囲。
     area: Area,
-    /// 滑らかな切り抜きなら、積んだときの範囲の画素。
-    before: Option<Image>,
+    /// 縁が滑らかか。
+    smooth: bool,
 }
 
 impl Clip {
-    /// 長方形 `rect` の切り抜きを、画素 `canvas` に積むときの値。
+    /// 長方形 `rect` の切り抜きを、決まり `canvas` で積むときの値。
     ///
     /// # 契約
     /// - 拒む: 有限でない縁は `WideDrawing`
@@ -146,7 +151,7 @@ impl Clip {
     ///
     /// 篩型で絞らない: 数はどの値でも (計算するだけ)
     #[flux_rs::spec(fn(&Canvas, [Real; 4]) -> Result<Clip, D2d1Case>)]
-    pub(super) fn new(canvas: &Canvas<'_>, rect: Edges) -> Result<Clip, D2d1Case> {
+    pub(super) fn new(canvas: &Canvas, rect: Edges) -> Result<Clip, D2d1Case> {
         let edges = bounds(canvas.matrix, rect);
         if !edges.iter().all(|edge| edge.is_finite()) {
             return Err(D2d1Case::WideDrawing);
@@ -161,14 +166,7 @@ impl Clip {
         };
         let [left, top, right, bottom] = [left, top, right, bottom].map(|edge| edge.max(0).cast_unsigned());
         let area = Area { left, top, right, bottom }.intersect(canvas.area);
-        let before = if canvas.smooth {
-            let mut held = Image::new(area.sides(), canvas.image.format()).ok_or(D2d1Case::HugeImage)?;
-            held.copy([0, 0], canvas.image, area);
-            Some(held)
-        } else {
-            None
-        };
-        Ok(Clip { edges, area, before })
+        Ok(Clip { edges, area, smooth: canvas.smooth })
     }
 
     /// 描ける範囲。
@@ -179,19 +177,26 @@ impl Clip {
         self.area
     }
 
-    /// 外したときに、縁の画素へ積む前の画素を混ぜる。`outer` はすぐ外側の切り抜き。
+    /// 縁が滑らかか。
+    ///
+    /// # 契約
+    /// - 後: 積んだときの滑らかさ
+    pub(super) const fn smooth(&self) -> bool {
+        self.smooth
+    }
+
+    /// 外したときに、縁の画素へ積む前の画素 `before` ([`Clip::area`] の写し) を混ぜる。`outer` はすぐ外側の切り抜き。
     ///
     /// # 契約
     /// - 後: 滑らかな切り抜きの、縁の掛かる画素だけが、外の割合だけ積む前の画素へ戻る。外側の滑らかな切り抜きと同じ縁は戻さない @test(sake::guests d2dpaint::the_default_host_matches_windows)
     /// - 変える: image
-    #[flux_rs::spec(fn(&Self, &mut Image, Option<&Clip>))]
-    pub(super) fn finish(&self, image: &mut Image, outer: Option<&Clip>) {
-        let Some(before) = &self.before else { return };
+    #[flux_rs::spec(fn(&Self, &mut Image, &Image, Option<&Clip>))]
+    pub(super) fn finish(&self, image: &mut Image, before: &Image, outer: Option<&Clip>) {
         let [left, top, right, bottom] = self.edges;
         if !left.below(right) || !top.below(bottom) {
             return;
         }
-        let outer = outer.filter(|outer| outer.before.is_some()).map(|outer| outer.edges);
+        let outer = outer.filter(|outer| outer.smooth).map(|outer| outer.edges);
         let shared = |pick: fn(Edges) -> Real| outer.is_some_and(|outer| pick(outer).equals(pick(self.edges)));
         let [width, height] = image.pixels().map(super::form::count);
         let across = Side { low: left.larger(Real::ZERO), high: right.smaller(width), low_shared: shared(|[left, _, _, _]| left), high_shared: shared(|[_, _, right, _]| right) };

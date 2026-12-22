@@ -429,7 +429,7 @@ impl Ramp {
     /// - 拒む: 位置の NaN は `GradientPosition`、固定小数点で歩けない位置は `WideSampling`、作れない並びは `GradientPosition`
     /// - 後: 色の表と歩き。線の長さが無ければ一色で、端の色を続けるなら前と後の色の真ん中、他は並びの全ての平均 @test(sake::guests d2dpaint::the_default_host_matches_windows)
     #[flux_rs::spec(fn((Vec<Stop>, u32, u32), ([Real; 2], [Real; 2]), &Look, (&Canvas, &Placed)) -> Result<Ramp, D2d1Case>)]
-    pub(super) fn new((stops, gamma, extend): (Vec<Stop>, u32, u32), (start, end): ([Real; 2], [Real; 2]), look: &Look, (canvas, placed): (&Canvas<'_>, &Placed)) -> Result<Ramp, D2d1Case> {
+    pub(super) fn new((stops, gamma, extend): (Vec<Stop>, u32, u32), (start, end): ([Real; 2], [Real; 2]), look: &Look, (canvas, placed): (&Canvas, &Placed)) -> Result<Ramp, D2d1Case> {
         if stops.iter().any(|stop| !stop.at.at_most(stop.at)) {
             return Err(D2d1Case::GradientPosition);
         }

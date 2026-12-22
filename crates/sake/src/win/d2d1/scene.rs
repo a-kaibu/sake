@@ -2,6 +2,9 @@
 //!
 //! 描く順の規則だけを持ち、画素には触れない。描く方法は [`Scene::draws`] が `true` のときだけ描く。
 
+#[cfg(kani)]
+mod proofs;
+
 /// D2DERR_WRONG_STATE。
 pub(super) const WRONG_STATE: u32 = 0x8899_0001;
 /// D2DERR_PUSH_POP_UNBALANCED。
@@ -23,22 +26,22 @@ pub(super) struct Fault {
 
 /// 描く一枚の状態。`C` は積んだ切り抜き。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Scene<C> {
+pub(super) struct Scene {
     /// BeginDraw と EndDraw の間か。
     drawing: bool,
     /// 覚えた初めの誤り。
     fault: Option<Fault>,
-    /// 積んだ切り抜き (後が内側)。
-    clips: Vec<C>,
+    /// この一枚で積んだ切り抜きの数。
+    depth: usize,
 }
 
-impl<C> Scene<C> {
+impl Scene {
     /// 何も描いていない状態。
     ///
     /// # 契約
     /// - 後: 描いている間でなく、誤りも切り抜きも無い @kani(d2d_first_error_ends_the_frame)
-    pub(super) const fn new() -> Scene<C> {
-        Scene { drawing: false, fault: None, clips: Vec::new() }
+    pub(super) const fn new() -> Scene {
+        Scene { drawing: false, fault: None, depth: 0 }
     }
 
     /// BeginDraw と EndDraw の間か。
@@ -58,15 +61,15 @@ impl<C> Scene<C> {
         self.fault
     }
 
-    /// 積んだ切り抜き。
+    /// この一枚で積んだ切り抜きの数。
     ///
     /// # 契約
-    /// - 後: 外側から内側への並び
+    /// - 後: 積んだ数から外した数を引いた数 @kani(d2d_first_error_ends_the_frame)
     ///
-    /// 篩型で絞らない: 切り抜きはどれでも (貸すだけ)
-    #[flux_rs::spec(fn(&Self) -> &[C])]
-    pub(super) fn clips(&self) -> &[C] {
-        &self.clips
+    /// 篩型で絞らない: 数はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
+    pub(super) const fn depth(&self) -> usize {
+        self.depth
     }
 
     /// 印が `tags` のときの誤り `code` を覚える。
@@ -111,35 +114,32 @@ impl<C> Scene<C> {
         self.drawing = true;
     }
 
-    /// 切り抜き `clip` を積む。
+    /// 切り抜きを一つ積む。
     ///
     /// # 契約
     /// - 前: [`Scene::draws`] が `true` @caller
-    /// - 後: 一番内側に `clip` がある @test(sake::guests d2dbegin::the_default_host_matches_windows)
+    /// - 後: [`Scene::depth`] が一つ増える @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
     /// - 変える: self
-    ///
-    /// 篩型で絞らない: 切り抜きはどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&mut Self, C))]
-    pub(super) fn push(&mut self, clip: C) {
-        self.clips.push(clip);
+    pub(super) const fn push(&mut self) {
+        self.depth = self.depth.saturating_add(1);
     }
 
     /// 一番内側の切り抜きを外す。
     ///
     /// # 契約
     /// - 前: [`Scene::draws`] が `true` @caller
-    /// - 拒む: 切り抜きが無ければ `None`
-    /// - 後: 外した切り抜き。無ければ D2DERR_PUSH_POP_UNBALANCED を覚えて `None` @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
+    /// - 後: 外せば `true`。この一枚で積んだ物が無ければ D2DERR_PUSH_POP_UNBALANCED を覚えて `false` @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 印はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&mut Self, [u32; 4]) -> Option<C>)]
-    pub(super) fn pop(&mut self, tags: Tags) -> Option<C> {
-        let clip = self.clips.pop();
-        if clip.is_none() {
+    #[flux_rs::spec(fn(&mut Self, [u32; 4]) -> bool)]
+    pub(super) fn pop(&mut self, tags: Tags) -> bool {
+        let Some(depth) = self.depth.checked_sub(1) else {
             self.record(UNBALANCED, tags);
-        }
-        clip
+            return false;
+        };
+        self.depth = depth;
+        true
     }
 
     /// Flush の答えと印。
@@ -150,11 +150,11 @@ impl<C> Scene<C> {
     ///
     /// 篩型で絞らない: 印はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, [u32; 4]) -> Fault)]
-    pub(super) fn flush(&mut self, tags: Tags) -> Fault {
+    pub(super) const fn flush(&mut self, tags: Tags) -> Fault {
         let plain = if self.drawing { Fault { code: FINE, tags: [0; 4] } } else { Fault { code: WRONG_STATE, tags } };
         match self.fault.take() {
             Some(fault) => {
-                self.clips.clear();
+                self.depth = 0;
                 fault
             }
             None => plain,
@@ -170,10 +170,10 @@ impl<C> Scene<C> {
     /// 篩型で絞らない: 印はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&mut Self, [u32; 4]) -> Fault)]
     pub(super) fn end(&mut self, tags: Tags) -> Fault {
-        if !self.clips.is_empty() {
+        if self.depth != 0 {
             self.record(UNBALANCED, tags);
         }
-        self.clips.clear();
+        self.depth = 0;
         let answer = self.flush(tags);
         self.drawing = false;
         answer

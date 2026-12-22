@@ -1,5 +1,7 @@
 //! 描画先とビットマップの画素。画素は形式のバイトの並びのまま持ち、読み書きは画素の範囲を [`Area`] で受ける。
 
+use std::rc::Rc;
+
 use super::form::{Format, IGNORED};
 use crate::guest::host_len;
 use crate::win::geom::Rect;
@@ -16,6 +18,9 @@ pub(super) type Pixel = [u8; 4];
 /// 画素の範囲。右と下の端は入らない。
 pub(super) type Area = Rect<u32>;
 
+/// 一つの画素の位置 (横、縦)。
+pub(super) type Spot = (u32, u32);
+
 /// 画素の並び。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Image {
@@ -23,8 +28,8 @@ pub(super) struct Image {
     pixels: [u32; 2],
     /// 画素の形式。
     format: Format,
-    /// 上の行から順の画素のバイト。
-    data: Vec<u8>,
+    /// 上の行から順の画素のバイト。写しは書くまで同じ並びを分け合う。
+    data: Rc<Vec<u8>>,
 }
 
 impl Area {
@@ -54,22 +59,20 @@ impl Area {
     ///
     /// # 契約
     /// - 後: 範囲の画素の (横、縦) が一度ずつ
-    pub(super) fn places(self) -> impl Iterator<Item = (u32, u32)> {
-        (self.top..self.bottom).flat_map(move |y| (self.left..self.right).map(move |x| (x, y)))
+    pub(super) fn places(&self) -> impl Iterator<Item = Spot> {
+        let Area { left, top, right, bottom } = *self;
+        (top..bottom).flat_map(move |y| (left..right).map(move |x| (x, y)))
     }
 }
 
 impl Image {
-    /// 画素の無い並び。
-    const NONE: Image = Image { pixels: [0, 0], format: Format { code: 0, alpha: IGNORED }, data: Vec::new() };
-
-    /// 画素を取り出し、代わりに [`Image::NONE`] を置く。描く間だけ、オブジェクトの表と画素を別々に借りるために使う。
+    /// 画素を取り出し、代わりに画素の無い並びを置く。ゲストのメモリから写す間だけ、オブジェクトの表と画素を別々に借りるために使う。
     ///
     /// # 契約
     /// - 後: 持っていた画素。自身は画素が無い @kani(d2d_images_are_taken)
     /// - 変える: self
-    pub(super) const fn take(&mut self) -> Image {
-        core::mem::replace(self, Image::NONE)
+    pub(super) fn take(&mut self) -> Image {
+        core::mem::replace(self, Image { pixels: [0, 0], format: Format { code: 0, alpha: IGNORED }, data: Rc::new(Vec::new()) })
     }
 
     /// 全てのバイトが 0 の、幅と高さが `pixels` の画素。
@@ -83,7 +86,7 @@ impl Image {
     pub(super) fn new(pixels: [u32; 2], format: Format) -> Option<Image> {
         let [width, height] = pixels.map(host_len);
         let len = width.checked_mul(height)?.checked_mul(format.bytes()).filter(|len| *len <= HUGE)?;
-        Some(Image { pixels, format, data: vec![0; len] })
+        Some(Image { pixels, format, data: Rc::new(vec![0; len]) })
     }
 
     /// 幅と高さ。
@@ -146,7 +149,7 @@ impl Image {
     pub(super) fn put_row(&mut self, x: u32, y: u32, bytes: &[u8]) {
         let count = bytes.len().checked_div(self.format.bytes()).and_then(|count| u32::try_from(count).ok());
         let Some(span) = count.and_then(|count| self.span(x, y, count)) else { return };
-        if let Some(held) = self.data.get_mut(span).filter(|held| held.len() == bytes.len()) {
+        if let Some(held) = Rc::make_mut(&mut self.data).get_mut(span).filter(|held| held.len() == bytes.len()) {
             held.copy_from_slice(bytes);
         }
     }
@@ -176,12 +179,23 @@ impl Image {
     #[flux_rs::spec(fn(&mut Self, u32, u32, [u8; 4]))]
     pub(super) fn paint(&mut self, x: u32, y: u32, color: Pixel) {
         let Some(order) = self.format.order() else { return };
-        let Some(held) = self.span(x, y, 1).and_then(|span| self.data.get_mut(span)) else { return };
+        let Some(held) = self.span(x, y, 1).and_then(|span| Rc::make_mut(&mut self.data).get_mut(span)) else { return };
         for (at, value) in order.into_iter().zip(color) {
             if let Some(byte) = held.get_mut(at) {
                 *byte = value;
             }
         }
+    }
+
+    /// 範囲 `area` の画素の写し。
+    ///
+    /// # 契約
+    /// - 後: `area` と同じ大きさで、画素の外の所は 0 @test(sake::guests d2dpaint::the_default_host_matches_windows)
+    pub(super) fn crop(&self, area: Area) -> Image {
+        let ([width, _], size) = (area.sides(), self.format.bytes());
+        let blank = vec![0; host_len(width).saturating_mul(size)];
+        let rows = (area.top..area.bottom).flat_map(|y| self.row(area.left, y, width).unwrap_or(&blank));
+        Image { pixels: area.sides(), format: self.format, data: Rc::new(rows.copied().collect()) }
     }
 
     /// `from` の範囲 `area` の画素を、位置 (`x`, `y`) から写す。

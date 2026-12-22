@@ -34,7 +34,7 @@ const PRESENTS: u32 = 3;
 /// 画面の描画先の IsSupported と作り方で測った形式。
 const WINDOW_MEASURED: [u32; 10] = [0, 2, 10, RGBA, 29, 61, COVERAGE, BGRA, 88, 91];
 /// 合わせた描画先の作り方で測った形式。
-const CHILD_MEASURED: [u32; 6] = [0, 2, RGBA, COVERAGE, BGRA, 88];
+const CHILD_MEASURED: [u32; 14] = [0, 2, 10, 11, 24, RGBA, 29, 49, 61, COVERAGE, BLOCKS, BGRA, 88, 91];
 
 /// 画素の形式 (D2D1_PIXEL_FORMAT)。作れると決まった組だけを持つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,7 +103,7 @@ const fn listed(codes: &[u32], code: u32) -> bool {
 ///
 /// # 契約
 /// - 拒む: 測っていない形式の番号は `UnmeasuredFormat`
-/// - 後: 形式の 0 は親の形式、透けの 0 は掛けた色。色の形式は掛けた色か透けを見ない色、覆いだけの形式は掛けた色か掛けない色で、他は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT @kani(d2d_child_formats) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+/// - 後: 形式の 0 は親の形式、透けの 0 は掛けた色。色を持つ形式は掛けた色か透けを見ない色、覆いだけの形式は掛けた色か掛けない色で、他は WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT @kani(d2d_child_formats) @test(sake::guests d2dtarget::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(Format, u32, u32) -> Result<Result<Format, u32>, D2d1Case>)]
@@ -114,7 +114,7 @@ pub(super) const fn child_format(parent: Format, code: u32, alpha: u32) -> Resul
     let code = if code == 0 { parent.code } else { code };
     let alpha = if alpha == 0 { PREMULTIPLIED } else { alpha };
     match (code, alpha) {
-        (2 | RGBA | BGRA, PREMULTIPLIED | IGNORED) | (COVERAGE, PREMULTIPLIED | 2) => Ok(Ok(Format { code, alpha })),
+        (2 | 10 | 11 | RGBA | 29 | BGRA | 91, PREMULTIPLIED | IGNORED) | (COVERAGE, PREMULTIPLIED | 2) => Ok(Ok(Format { code, alpha })),
         _ => Ok(Err(UNSUPPORTED_FORMAT)),
     }
 }

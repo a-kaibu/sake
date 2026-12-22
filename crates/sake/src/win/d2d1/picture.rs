@@ -89,10 +89,10 @@ pub(super) fn between([a, b, c, d]: Pixel, [e, f, g, h]: Pixel, weight: u8) -> P
 }
 
 /// ビットマップを描く頼み。
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Drawing<'i> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Drawing {
     /// 引く画素。
-    pub(super) image: &'i Image,
+    pub(super) image: Image,
     /// 1/96 インチあたりの画素の数。
     pub(super) scale: [Real; 2],
     /// 濃さ。
@@ -104,10 +104,10 @@ pub(super) struct Drawing<'i> {
 }
 
 /// 引き方の決まったビットマップ。
-#[derive(Clone, Copy, Debug)]
-pub(super) struct Picture<'i> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Picture {
     /// 描く頼み。
-    drawing: Drawing<'i>,
+    drawing: Drawing,
     /// 濃さのバイト。
     level: u8,
     /// 描く先の横の歩き。
@@ -143,7 +143,7 @@ pub(super) struct Taken {
     pub(super) place: Edges,
 }
 
-impl<'i> Drawing<'i> {
+impl Drawing {
     /// `source` の範囲を `place` へ描くときの、引く範囲と置く先。
     ///
     /// # 契約
@@ -185,7 +185,7 @@ impl<'i> Drawing<'i> {
     /// # 契約
     /// - 拒む: 16.16 で歩けない位置は `WideSampling`、色を 1 バイトずつ持たない形式は `UnpaintedFormat`
     /// - 後: 置く先から画素への逆の行列を、16.16 の歩きにした引き方。逆の行列が無ければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
-    pub(super) fn picture(self, canvas: &Canvas<'_>, placed: &Placed, taken: &Taken) -> Result<Option<Picture<'i>>, D2d1Case> {
+    pub(super) fn picture(self, canvas: &Canvas, placed: &Placed, taken: &Taken) -> Result<Option<Picture>, D2d1Case> {
         if self.image.format().order().is_none() {
             return Err(D2d1Case::UnpaintedFormat);
         }
@@ -200,7 +200,8 @@ impl<'i> Drawing<'i> {
         } else {
             (walk([left, right], xu, u, wide)?, walk([top, bottom], yv, v, tall)?)
         };
-        Ok(Some(Picture { drawing: self, level: byte(share(self.opacity)), across, down, turned }))
+        let level = byte(share(self.opacity));
+        Ok(Some(Picture { drawing: self, level, across, down, turned }))
     }
 }
 
@@ -223,7 +224,7 @@ fn back(matrix: Matrix, taken: &Taken) -> Option<Matrix> {
     inverse(product([across, zero, zero, down, x - left * across, y - top * down], matrix))
 }
 
-impl Picture<'_> {
+impl Picture {
     /// ビットマップの画素 (`x`, `y`)。外は一番近い端の画素。
     ///
     /// # 契約

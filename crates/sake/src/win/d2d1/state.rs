@@ -16,6 +16,9 @@ use crate::win::cases::D2d1Case;
 use crate::win::ctx::Ctx;
 use crate::win::real::Real;
 
+#[cfg(kani)]
+mod proofs;
+
 /// 最後の滑らかさ (D2D1_ANTIALIAS_MODE_ALIASED)。
 pub(super) const LAST_SMOOTHING: u32 = 1;
 /// 最後の文字の滑らかさ (D2D1_TEXT_ANTIALIAS_MODE_ALIASED)。
@@ -321,7 +324,7 @@ pub(super) fn restore_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): 
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetPixelFormat";
-    let format = target(ctx.dll(), API, this)?.image.format();
+    let format = target(ctx.dll(), API, this)?.format;
     structure(ctx, API, out, &[format.code, format.alpha])
 }
 
@@ -391,7 +394,7 @@ pub(super) fn write_dots(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, outs: [
 pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetSize";
     let held = target(ctx.dll(), API, this)?;
-    let ([width, height], [across, down]) = (held.image.pixels(), held.dots);
+    let ([width, height], [across, down]) = (held.pixels, held.dots);
     let size = raw([form::dips(width, across), form::dips(height, down)]);
     structure(ctx, API, out, &size)
 }
@@ -408,7 +411,7 @@ pub(super) fn get_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> R
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn get_pixel_size(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::GetPixelSize";
-    let pixels = target(ctx.dll(), API, this)?.image.pixels();
+    let pixels = target(ctx.dll(), API, this)?.pixels;
     structure(ctx, API, out, &pixels)
 }
 
@@ -443,7 +446,7 @@ pub(super) fn is_supported(ctx: &mut Ctx<'_, '_, D2d1>, (this, properties): (u32
     given(API, &[properties])?;
     let held = target(ctx.dll(), API, this)?;
     let Place::Window { kind, .. } = held.place else { return Err(unsupported(API, D2d1Case::UnmeasuredSupport)) };
-    let held = (kind, held.image.format());
+    let held = (kind, held.format);
     match ctx.read_or_raise::<[u32; 7]>(properties)? {
         Ok([kind, code, alpha, _, _, 0, 0]) => Ok(Reply::Return(u32::from(supports(held, [kind, code, alpha])))),
         Ok(_) => Err(unsupported(API, D2d1Case::UnmeasuredSupport)),
