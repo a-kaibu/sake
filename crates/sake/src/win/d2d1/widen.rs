@@ -1,6 +1,6 @@
 //! 図形の輪郭を線の太さだけ太らせて、縁の輪郭にする計算 (guest/d2dstroke.golden の trace.* と style.* の行)。
 
-use super::figure::{Contour, Kind, Outline, Piece};
+use super::figure::{Contour, Kind, Outline, Piece, same};
 use super::matrix::Matrix;
 use super::pen::{Cap, LOOSE, Pen, Stretch, Way};
 use super::rail::{Join, Rails, spot};
@@ -108,13 +108,13 @@ fn stretched(contour: &Contour, matrix: Matrix, round: bool) -> Vec<(Stretch, bo
     for piece in &contour.pieces {
         match piece {
             Piece::Line(to) => {
-                if !round || source != *to {
+                if !round || !same(source, *to) {
                     still = false;
                     lines.push((Stretch::Line(Way::straight(matrix, *to)), false));
                 }
             }
             Piece::Curve(points) => {
-                still = points.iter().all(|point| *point == source);
+                still = points.iter().all(|point| same(*point, source));
                 let ends = points.map(|point| Way::bent(matrix, point));
                 let [_, _, end] = ends;
                 lines.push((Stretch::Curve(ends), still && tiny(Way::straight(matrix, source), [end; 3])));
@@ -124,7 +124,7 @@ fn stretched(contour: &Contour, matrix: Matrix, round: bool) -> Vec<(Stretch, bo
     }
     let start = Way::straight(matrix, contour.start);
     let apart = lines.iter().rfind(|(_, empty)| !empty).is_some_and(|(line, _)| !line.end().meets(start));
-    if contour.closed && (!(round || still) || source != contour.start) && apart {
+    if contour.closed && (!(round || still) || !same(source, contour.start)) && apart {
         lines.push((Stretch::Line(start), false));
     }
     lines

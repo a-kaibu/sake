@@ -2,6 +2,7 @@
 
 use super::D2d1;
 use super::cover::upright;
+use super::dashed::{Dashes, coursed, dashed};
 use super::draw::{drawable_shape, drawn_rect, ink, paint, ready};
 use super::factory::WRONG_FACTORY;
 use super::figure::{Contour, Figure, Kind, Outline, ordered};
@@ -47,10 +48,10 @@ impl Canvas {
         if !width.is_finite() || !self.matrix.iter().all(|value| value.is_finite()) {
             return Ok(None);
         }
-        let look = style.map_or(Look::PLAIN, Look::of);
+        let (look, dashes) = (style.map_or(Look::PLAIN, Look::of), style.and_then(Dashes::of));
         if let [(outline, stages)] = figure.parts.as_slice()
             && stages.is_empty()
-            && style.is_none_or(|style| style.dashes.is_empty())
+            && dashes.is_none()
         {
             let edges = match outline.kind {
                 Kind::Rectangle(rect) if !rect.iter().all(|value| value.is_finite()) => return Ok(None),
@@ -69,11 +70,14 @@ impl Canvas {
             if outline.flagged {
                 return Err(D2d1Case::FlaggedSegments);
             }
-            let outline = stages.iter().fold(outline.clone(), |outline, matrix| outline.through(*matrix));
+            let (outline, course) = coursed(outline, stages);
             if !outline.finite() {
                 return Ok(None);
             }
-            contours.extend(widened(&outline, self.matrix, width, look)?);
+            contours.extend(match dashes.as_ref().filter(|dashes| !dashes.solid(course)) {
+                Some(dashes) => dashed((&outline, course), self.matrix, width, (look, dashes))?,
+                None => widened(&outline, self.matrix, width, look)?,
+            });
         }
         self.traced(contours, true)
     }

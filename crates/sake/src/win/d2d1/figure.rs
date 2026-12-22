@@ -464,6 +464,17 @@ impl Figure {
     }
 }
 
+/// 同じ点か (0 は符号によらない)。
+///
+/// # 契約
+/// - 後: 横も縦も同じ値なら `true` @kani(d2d_ordered_rectangles)
+///
+/// 篩型で絞らない: 数はどの値でも (比べるだけ)
+#[flux_rs::spec(fn([Real; 2], [Real; 2]) -> bool)]
+pub(super) const fn same([x, y]: Point, [across, down]: Point) -> bool {
+    x.equals(across) && y.equals(down)
+}
+
 /// 点の並びが全て有限か。
 ///
 /// # 契約

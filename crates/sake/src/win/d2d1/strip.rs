@@ -1,6 +1,6 @@
 //! 遠くまで伸びる曲線の輪郭を、塗れる範囲の帯で切る (guest/d2dshape.golden の edge.odd の行)。
 
-use super::figure::{Contour, Piece, Point};
+use super::figure::{Contour, Piece, Point, same};
 use super::smooth::divided;
 use crate::win::real::Real;
 
@@ -85,7 +85,7 @@ fn opened(contour: &Contour, down: bool, most: Real) -> Option<Vec<Piece>> {
             }
         }
     }
-    if at != contour.start {
+    if !same(at, contour.start) {
         pieces.push(Piece::Line(contour.start));
     }
     Some(pieces)
