@@ -1,4 +1,4 @@
-//! 行列・窓・切り取る面・状態の積み場と、図形の始めと終わりの関数。
+//! 行列・窓・切り取る面・状態の積み場と、図形の始めの関数。
 
 use sake_gl::command::Command;
 use sake_gl::component::Component;
@@ -15,11 +15,10 @@ use super::Opengl32;
 use super::commands::{Behind, Do, current, run};
 
 /// 行列と窓の関数。
-pub static APIS: [Api; 25] = [
+pub static APIS: [Api; 24] = [
     api!(Opengl32, "glBegin", Do(|(mode,): (u32,)| Command::Begin(mode))),
     api!(Opengl32, "glClipPlane", clip_plane),
     api!(Opengl32, "glDepthRange", Do(Command::DepthRange)),
-    api!(Opengl32, "glEnd", Do(|(): ()| Command::End)),
     api!(Opengl32, "glFinish", Do(|(): ()| Command::Flush)),
     api!(Opengl32, "glFlush", Do(|(): ()| Command::Flush)),
     api!(Opengl32, "glFrustum", Do(|planes: [f64; 6]| Command::Frustum(sides(planes)))),

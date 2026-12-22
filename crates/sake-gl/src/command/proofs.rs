@@ -239,7 +239,7 @@ fn gl_command_current() {
 fn gl_command_between() {
     let (word, other, value): (u32, u32, f32) = kani::any();
     let mut context = fresh();
-    assert!(context.apply(&Command::End) == Err(GlError::InvalidOperation));
+    assert!(context.end().is_err());
     context.drawing = Some(Primitive::Points);
     let answer = |context: &mut Context, command: Command| context.apply(&command) == Err(GlError::InvalidOperation);
     assert!(answer(&mut context, Command::Begin(other)));
@@ -261,7 +261,7 @@ fn gl_command_between() {
     assert!(context.material(word, other) == Err(GlError::InvalidOperation));
     assert!(context.plane(other) == Err(GlError::InvalidOperation));
     assert!(context.apply(&Command::Flush) == Ok(()));
-    assert!(context.apply(&Command::End) == Ok(()));
+    assert!(context.end().is_ok());
     assert!(context.drawing.is_none());
 }
 

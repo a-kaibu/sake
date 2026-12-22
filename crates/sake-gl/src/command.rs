@@ -12,6 +12,7 @@ use crate::matrix::{Matrix, Planes};
 use crate::names::{Compare, DestFactor, Face, HintMode, HintTarget, LogicOp, MatrixMode, PolygonMode, Primitive, Shade, Side, SourceFactor, StencilOp, Winding, gl_enum};
 use crate::number::narrow;
 use crate::pixel::{Amount, StoreValue, TransferValue};
+use crate::shape::Batch;
 use crate::state::{Area, Current};
 
 /// 数の渡し方。値が四つの名前 (色・位置・向き) は、番地で渡す呼び出しだけが受け付ける。
@@ -168,8 +169,8 @@ const SCENE_AMBIENT: u32 = 0xb53;
 pub enum Command {
     /// glBegin。
     Begin(u32),
-    /// glEnd。
-    End,
+    /// glVertex。
+    Vertex([f32; 4]),
     /// glFlush・glFinish。
     Flush,
     /// glEnable・glDisable。
@@ -286,10 +287,10 @@ impl Command {
     /// glBegin と glEnd の間で呼べるか。
     ///
     /// # 契約
-    /// - 後: 今の値と材質を変えるもの、glEnd、glFlush、glFinish だけが真 @test(only_vertex_values_change_between_begin_and_end)
+    /// - 後: 頂点を渡すもの、今の値と材質を変えるもの、glFlush、glFinish だけが真 @test(only_vertex_values_change_between_begin_and_end)
     #[must_use]
     pub const fn inside(&self) -> bool {
-        matches!(self, Command::End | Command::Flush | Command::Color(_) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
+        matches!(self, Command::Vertex(_) | Command::Flush | Command::Color(_) | Command::Normal(_) | Command::Index(_) | Command::Edge(_) | Command::Material(..))
     }
 }
 
@@ -381,9 +382,15 @@ impl Context {
         }
         let groups = &mut self.groups;
         match *command {
-            Command::Begin(primitive) => self.drawing = Some(known(Primitive::new(primitive))?),
-            Command::End => {
-                self.drawing.take().ok_or(GlError::InvalidOperation)?;
+            Command::Begin(primitive) => {
+                self.drawing = Some(known(Primitive::new(primitive))?);
+                self.batch = Batch { camera: self.camera(), vertices: Vec::new() };
+            }
+            Command::Vertex(place) => {
+                if let Some(drawing) = self.drawing {
+                    let vertex = self.vertex(&self.batch.camera, place, drawing);
+                    self.batch.vertices.push(vertex);
+                }
             }
             Command::Flush => {}
             Command::Enable(cap, on) => {
@@ -645,7 +652,7 @@ mod tests {
             Command::Ortho(NOTHING), Command::Frustum(NOTHING), Command::Viewport([0, 0, -1, 1]), Command::Scissor([0, 0, 1, -1]), Command::LineWidth(0.0), Command::PointSize(-1.0),
             Command::Light(0x4000, 0x1205, Given::One(129.0)), Command::Material(0x404, 0x1601, Given::One(-1.0)), Command::Fog(0xb62, Given::One(-1.0)),
         ];
-        let others = [(Command::End, GlError::InvalidOperation), (Command::PopMatrix, GlError::StackUnderflow), (Command::PopAttrib, GlError::StackUnderflow)];
+        let others = [(Command::PopMatrix, GlError::StackUnderflow), (Command::PopAttrib, GlError::StackUnderflow)];
         let all = enums.map(|command| (command, GlError::InvalidEnum)).into_iter().chain(values.map(|command| (command, GlError::InvalidValue))).chain(others);
         for (command, error) in all {
             let mut now = context();
@@ -718,9 +725,10 @@ mod tests {
         for command in [Command::Begin(0), Command::PushMatrix, Command::PushAttrib(0), Command::Light(0x4000, 0x1205, Given::One(1.0))] {
             assert_eq!(now.apply(&command), Err(GlError::InvalidOperation));
         }
-        for command in [Command::Flush, Command::Color([0.5; 4]), Command::Normal([0.0; 3]), Command::Index(4.0), Command::Edge(0), Command::Material(0x404, 0x1601, Given::One(3.0)), Command::End] {
+        for command in [Command::Flush, Command::Color([0.5; 4]), Command::Normal([0.0; 3]), Command::Index(4.0), Command::Edge(0), Command::Material(0x404, 0x1601, Given::One(3.0))] {
             now.apply(&command).unwrap();
         }
+        now.end().unwrap();
         assert_eq!((now.drawing, now.groups.current.index, now.groups.current.edge), (None, 4.0, 0));
     }
 

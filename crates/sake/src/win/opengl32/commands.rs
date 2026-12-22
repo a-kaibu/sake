@@ -12,6 +12,24 @@ use crate::win::{Env, Reply, Windows};
 
 use super::Opengl32;
 
+/// 今の文脈への呼び出し。
+pub(super) trait Run {
+    /// 今の文脈で行う。文脈が無ければ何もしない。
+    ///
+    /// # 契約
+    /// - 拒む: 描く先の画素を読み書きできなければ `End`
+    /// - 後: 値の無い関数の答え @test(sake::guests glset::the_default_host_matches_windows)
+    /// - 変える: ctx
+    /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
+    fn run(self, ctx: &mut Ctx<'_, '_, Opengl32>) -> Result<Reply, End>;
+}
+
+impl Run for Command {
+    fn run(self, ctx: &mut Ctx<'_, '_, Opengl32>) -> Result<Reply, End> {
+        Ok(run(ctx, &self))
+    }
+}
+
 /// 引数の値で呼び出しを作る関数 (glColor3f など)。
 #[derive(Clone, Copy)]
 pub(super) struct Do<F>(pub(super) F);
@@ -20,22 +38,22 @@ pub(super) struct Do<F>(pub(super) F);
 #[derive(Clone, Copy)]
 pub(super) struct Behind<F>(pub(super) F);
 
-impl<F, A: Args> Handle<(Opengl32, A)> for Do<F>
+impl<F, A: Args, R: Run> Handle<(Opengl32, A)> for Do<F>
 where
-    F: Copy + Fn(A) -> Command,
+    F: Copy + Fn(A) -> R,
 {
     const ARGS: u8 = arg_byte(A::COUNT);
 
     fn handle(self, win: &mut Windows, env: &mut Env<'_>, call: &Call<'_>) -> Result<Reply, End> {
         let Do(command) = self;
-        let run = move |ctx: &mut Ctx<'_, '_, Opengl32>, args: A| Ok(run(ctx, &command(args)));
+        let run = move |ctx: &mut Ctx<'_, '_, Opengl32>, args: A| command(args).run(ctx);
         Handle::<Typed<Opengl32, A>>::handle(run, win, env, call)
     }
 }
 
-impl<F, T: Layout> Handle<(Opengl32, T)> for Behind<F>
+impl<F, T: Layout, R: Run> Handle<(Opengl32, T)> for Behind<F>
 where
-    F: Copy + Fn(T) -> Command,
+    F: Copy + Fn(T) -> R,
 {
     const ARGS: u8 = 1;
 
@@ -45,10 +63,10 @@ where
             if !current(ctx) {
                 return Ok(Reply::Return(0));
             }
-            Ok(match ctx.read_or_raise::<T>(at)? {
-                Ok(values) => run(ctx, &command(values)),
-                Err(reply) => reply,
-            })
+            match ctx.read_or_raise::<T>(at)? {
+                Ok(values) => command(values).run(ctx),
+                Err(reply) => Ok(reply),
+            }
         };
         Handle::<Typed<Opengl32, (Va,)>>::handle(read, win, env, call)
     }

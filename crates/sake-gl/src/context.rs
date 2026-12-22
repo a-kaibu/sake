@@ -5,9 +5,10 @@ use crate::error::GlError;
 use crate::format::Format;
 use crate::maps::Maps;
 use crate::matrix::Matrix;
-use crate::stack::Stack;
 use crate::names::{MatrixMode, Primitive};
 use crate::pixel::Store;
+use crate::shape::Batch;
+use crate::stack::Stack;
 use crate::state::Groups;
 
 /// 物の座標の行列の積み場の深さ (GL_MAX_MODELVIEW_STACK_DEPTH)。
@@ -45,6 +46,10 @@ pub struct Context {
     pub maps: Maps,
     /// glBegin から glEnd までの間、つなぎ方。
     pub drawing: Option<Primitive>,
+    /// glBegin の後に渡された頂点。
+    pub batch: Batch,
+    /// 窓の中の glRect を GL_NEVER の奥行きの検査で描いたことがあるか。
+    pub primed: bool,
     /// 積んだ状態 (glPushAttrib)。
     saved: Vec<(Mask, Groups)>,
     /// 前の glGetError から後の最初の誤り。
@@ -61,7 +66,7 @@ impl Context {
     #[must_use]
     #[flux_rs::spec(fn(Format, u32, u32) -> Context)]
     pub fn new(format: Format, width: u32, height: u32) -> Context {
-        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, saved: Vec::new(), error: None }
+        Context { format, groups: Groups::new(format, width, height), matrices: Matrices::default(), unpack: Store::START, maps: Maps::default(), pack: Store::START, drawing: None, batch: Batch::START, primed: false, saved: Vec::new(), error: None }
     }
 
     /// glBegin と glEnd の外か。

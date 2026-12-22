@@ -2,10 +2,9 @@
 
 use crate::enable::Cap;
 use crate::number::narrow;
-use crate::state::Groups;
-
-/// Windows が窓の座標に足して持つ数。足して引くので、小さい端数は丸まる。
-const BIAS: f32 = 40960.0;
+use crate::shape::grid::Window;
+use crate::shape::smooth::{BIAS, Place};
+use crate::state::{Groups, Viewport};
 
 /// ラスタの位置と、そこでの色 (GL_CURRENT_BIT)。縦は面の上からの長さで持つので、面の高さが変わっても上からの所は同じ。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,6 +33,21 @@ impl Raster {
     pub fn at([x, y, z]: [f64; 3], clip: f32, height: u32) -> Raster {
         let down = f64::from(height) - y;
         Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], eye: 0.0 }
+    }
+
+    /// 切り取りの座標 `clip` の点へ動かした位置。`viewport` は高さ `height` の面の窓。
+    ///
+    /// # 契約
+    /// - 後: 使える位置。描く座標は倍精度で計算した窓の座標、読める座標は滑らかな形の座標から数を引いて縦を 1/256 だけ下げたもの @test(positions_come_from_the_clip_coordinates)
+    ///
+    /// 篩型で絞らない: どの座標でも
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, [f32; 4], &Viewport, u32) -> Raster)]
+    pub fn moved(&self, clip: [f32; 4], viewport: &Viewport, height: u32) -> Raster {
+        let window = Window::new(viewport);
+        let ([x, y], [_, _, z], [_, _, _, w]) = (window.place(clip), Window::divide(clip), clip);
+        let (depth, seen) = (window.depth(z), Place::new(clip, viewport.area, height));
+        Raster { valid: true, place: [x, f64::from(height) - y, f64::from(depth)], single: [seen.x - BIAS, (seen.y - BIAS) + 1.0 / 256.0, depth, w], ..*self }
     }
 
     /// 高さ `height` の面での、窓の座標。
@@ -111,7 +125,15 @@ mod tests {
     use super::Raster;
     use crate::enable::Cap;
     use crate::format::Number;
-    use crate::state::Groups;
+    use crate::state::{Area, Groups, Viewport};
+
+    #[test]
+    fn positions_come_from_the_clip_coordinates() {
+        let viewport = Viewport { area: Area { x: 0, y: 0, width: 4, height: 4 }, depth: [0.0, 1.0] };
+        let raster = Raster { valid: false, ..Raster::at([0.0; 3], 1.0, 8) }.moved([1.0, 0.0, 0.0, 2.0], &viewport, 8);
+        assert_eq!((raster.valid, raster.window(8)), (true, [3.0, 2.0, 0.5]));
+        assert_eq!(raster.shown(8), [3.0, 2.0 - 1.0 / 256.0, 0.5, 2.0]);
+    }
 
     #[test]
     fn positions_move_in_single_precision() {

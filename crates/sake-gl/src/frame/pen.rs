@@ -3,9 +3,11 @@
 
 use crate::enable::Cap;
 use crate::format::{Color, Depth};
+use crate::frame::thick::{Thick, blended_thick, stored_thick, weighted};
 use crate::frame::blend::{Pair, blended, blended_small, byte, dither, logic, passes, rounded};
 use crate::frame::cells::{Channels, largest};
 use crate::frame::{Bounds, Frame, Plane, fixed_depth, indexed, planes};
+use crate::light::Scales;
 use crate::number::index_word;
 use crate::state::Groups;
 
@@ -16,6 +18,8 @@ pub enum Distance {
     Window(f32),
     /// 32 ビットの面の固定小数点 (奥行きの画像の要素)。
     Fixed(u64),
+    /// 面に置く形にした値 (傾いた多角形と線)。
+    Stored(u64),
 }
 
 /// 色の成分を整数にするときの丸め方。
@@ -27,8 +31,12 @@ pub enum Rounding {
     Image,
     /// 1/32 を足して切り捨て。霧や光の掛かった多角形。
     Span,
-    /// いつも切り捨て。滑らかな線。
+    /// いつも切り捨て。色の変わる線。
     Floor,
+    /// 成分の倍率を掛けてある色で、切り捨て。滑らかな形。
+    Scaled,
+    /// 成分の倍率を掛けてある色で、面の色と重みで混ぜる。滑らかな細い線の速い道。
+    Weighted(u8),
 }
 
 /// 描く画素。
@@ -59,6 +67,8 @@ pub struct Pen<'a> {
     channels: Channels,
     /// 書く色の面。
     planes: &'static [Plane],
+    /// 描く画素の色の、成分の倍率。
+    scales: [f32; 4],
 }
 
 impl<'a> Pen<'a> {
@@ -71,7 +81,7 @@ impl<'a> Pen<'a> {
     pub fn new(frame: &'a mut Frame, groups: &'a Groups) -> Pen<'a> {
         let (bounds, format) = (writable(frame, groups), frame.format());
         let channels = frame.channels();
-        Pen { frame, groups, bounds, channels, planes: planes(format, groups.color.draw) }
+        Pen { frame, groups, bounds, channels, planes: planes(format, groups.color.draw), scales: Scales::drawn(format).get() }
     }
 
     /// 書いてよい範囲。
@@ -145,7 +155,9 @@ impl<'a> Pen<'a> {
         }
         let (compare, reference) = self.groups.color.alpha;
         let [_, _, _, alpha] = fragment.color;
-        passes(compare, u64::from(rounded(alpha)), u64::from(byte(reference * 255.0)))
+        let [_, _, _, scale] = self.scales;
+        let alpha = if fragment.rounding == Rounding::Scaled { byte(alpha * (255.0 / scale)) } else { rounded(alpha) };
+        passes(compare, u64::from(alpha), u64::from(byte(reference * 255.0)))
     }
 
     /// ステンシルと奥行きの検査を通るか。二つの面を書き換える。
@@ -167,7 +179,7 @@ impl<'a> Pen<'a> {
         if self.groups.enables.has(Cap::DepthTest) {
             let depth = self.frame.format.depth;
             let value = match (distance, depth) {
-                (Distance::Fixed(value), Depth::Bits32) => value,
+                (Distance::Fixed(value), Depth::Bits32) | (Distance::Stored(value), _) => value,
                 (Distance::Fixed(value), Depth::Bits16) => fixed_depth(super::depth_value(value, Depth::Bits32), depth),
                 (Distance::Window(value), _) => fixed_depth(value, depth),
             };
@@ -214,7 +226,8 @@ impl<'a> Pen<'a> {
     /// 篩型で絞らない: 番号は [`Pen::place`] の返したもの
     #[flux_rs::spec(fn(&mut Self, usize, &Fragment))]
     fn write_color(&mut self, at: usize, fragment: &Fragment) {
-        let color = fragment.color.map(|channel| channel.clamp(0.0, 1.0));
+        let thick = matches!(fragment.rounding, Rounding::Scaled | Rounding::Weighted(_));
+        let color = if thick { fragment.color } else { fragment.color.map(|channel| channel.clamp(0.0, 1.0)) };
         let [red_bits, green_bits, blue_bits] = self.channels.bits();
         let held_alpha = self.frame.alpha_at(at);
         let bits = [red_bits, green_bits, blue_bits, held_alpha.map_or(0, |_| 8)];
@@ -223,12 +236,18 @@ impl<'a> Pen<'a> {
         let threshold = (small && self.groups.enables.has(Cap::Dither)).then(|| dither(fragment.x, self.frame.down(fragment.y)));
         let written = state.mask.map(|mask| mask != 0);
         let storing = Storing { rounding: fragment.rounding, threshold, color: self.frame.format.color, whole: written == [true; 4] };
-        let drawn = (!self.groups.enables.has(Cap::Blend)).then(|| storing.stored(color, bits));
+        let blending = self.groups.enables.has(Cap::Blend);
+        let drawn = (!blending).then(|| if thick { stored_thick(color, bits, threshold) } else { storing.stored(color, bits) });
         for plane in self.planes {
             let Some(held) = self.frame.pixels_mut(*plane).get_mut(at) else { continue };
             let [red, green, blue] = self.channels.unpack(*held);
             let old = [red, green, blue, held_alpha.unwrap_or(0)];
             let mut new = drawn.unwrap_or_else(|| {
+                match fragment.rounding {
+                    Rounding::Scaled => return blended_thick(state.blend, Thick { source: color, held: old, scales: self.scales, bits }, if small { threshold.unwrap_or(0.5) } else { 0.0 }),
+                    Rounding::Weighted(weight) => return weighted(state.blend, color, [red, green, blue], weight, [red_bits, green_bits, blue_bits]),
+                    Rounding::Nearest | Rounding::Image | Rounding::Span | Rounding::Floor => {}
+                }
                 let pair = Pair { source: color.map(rounded), held: [red, green, blue], held_alpha };
                 if small { blended_small(state.blend, pair, [red_bits, green_bits, blue_bits], threshold.unwrap_or(0.5)) } else { blended(state.blend, pair) }
             });
@@ -293,7 +312,7 @@ impl Storing {
         }
         let thirty_second = 1.0 / 32.0;
         match (self.rounding, bits) {
-            (Rounding::Floor, _) | (Rounding::Image, 8) => 0.0,
+            (Rounding::Floor | Rounding::Scaled | Rounding::Weighted(_), _) | (Rounding::Image, 8) => 0.0,
             (Rounding::Span, 8) => thirty_second,
             // 全ての成分を書くときの、少ないビットの一色の画素。1 ビットの成分だけは半分を足す。
             (Rounding::Nearest | Rounding::Span, 2..8) if self.whole && !matches!(self.color, Color::Bits4) => thirty_second,

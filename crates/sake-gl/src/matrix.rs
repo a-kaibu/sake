@@ -40,6 +40,20 @@ impl Matrix {
         ]
     }
 
+    /// 頂点の列 `v` に掛けた列。四つの積を、w・x・y・z の順に足す。
+    ///
+    /// # 契約
+    /// - 後: 各行の四つの積を、最後の列のものから順に単精度で足した和 @test(vertices_start_from_their_w)
+    ///
+    /// 篩型で絞らない: どの値でも (受け取って写すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, [f32; 4]) -> [f32; 4])]
+    pub const fn project(&self, v: [f32; 4]) -> [f32; 4] {
+        let Matrix([a, b, c, d]) = *self;
+        let [x, y, z, w] = v;
+        Matrix([d, a, b, c]).apply([w, x, y, z])
+    }
+
     /// 右から `right` を掛けた行列。
     ///
     /// # 契約

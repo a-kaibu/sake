@@ -164,9 +164,36 @@ pub const fn index_word(value: f64) -> u32 {
     if size > 0x7fff_ffff { 0x8000_0000 } else if value.is_sign_negative() { size.wrapping_neg() } else { size }
 }
 
+/// 倍精度の値を 64 ビットの符号のある整数にする。
+///
+/// # 契約
+/// - 後: 0 へ寄せた整数。NaN は 0、範囲の外は端の整数 @test(signed_integers_go_both_ways)
+///
+/// 篩型で絞らない: どの整数もありうる
+#[must_use]
+#[flux_rs::spec(fn(f64) -> i64)]
+pub const fn whole(value: f64) -> i64 {
+    let size = wide(value.abs());
+    let size = if size > u64::MAX >> 1 { i64::MAX } else { size.cast_signed() };
+    if value.is_sign_negative() { size.saturating_neg() } else { size }
+}
+
+/// 整数を倍精度の値にする。
+///
+/// # 契約
+/// - 後: 2 の 53 乗までは同じ値、他は最も近い値 @test(signed_integers_go_both_ways)
+///
+/// 篩型で絞らない: どの整数でも
+#[must_use]
+#[flux_rs::spec(fn(i64) -> f64)]
+pub fn real(value: i64) -> f64 {
+    let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
+    f64::from(i32::from_le_bytes([e, f, g, h])) * 4_294_967_296.0 + f64::from(u32::from_le_bytes([a, b, c, d]))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{index, index_word, narrow, nearest, octet, truncated, unsigned, wide, word};
+    use super::{index, index_word, narrow, nearest, octet, real, truncated, unsigned, whole, wide, word};
 
     #[test]
     fn doubles_become_the_nearest_singles() {
@@ -196,5 +223,11 @@ mod tests {
         assert_eq!([0.999, 1.5, 4_294_967_296.0, 9_007_199_254_740_993.0, 36_028_797_018_963_968.0, -3.0, f64::NAN, 1e300].map(wide), [0, 1, 1 << 32, 9_007_199_254_740_992, 1 << 55, 0, 0, u64::MAX]);
         assert_eq!([255.9, 4_294_964_992.0, 4_294_967_296.0, -1.0].map(unsigned), [255, 4_294_964_992, u32::MAX, 0]);
         assert_eq!([7.9, -1.9, 2_147_483_647.5, 2_147_483_648.0, -2_147_483_648.0, f64::NAN].map(index_word), [7, u32::MAX, 0x7fff_ffff, 0x8000_0000, 0x8000_0000, 0x8000_0000]);
+    }
+
+    #[test]
+    fn signed_integers_go_both_ways() {
+        assert_eq!([2.9, -2.9, -0.0, f64::NAN, 1e300, -1e300].map(whole), [2, -2, 0, 0, i64::MAX, -i64::MAX]);
+        assert_eq!([5, -5, 1 << 40, -(1 << 40) - 1].map(real), [5.0, -5.0, 1_099_511_627_776.0, -1_099_511_627_777.0]);
     }
 }

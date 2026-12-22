@@ -629,7 +629,7 @@ mod tests {
         assert_eq!([now.get(0xb00, LOOK), now.light(0x4000, 0x1200), now.material(0x404, 0x1200)], [const { Err(GlError::InvalidOperation) }; 3]);
         assert_eq!(now.enabled(0xbd0), Err(GlError::InvalidOperation));
         assert_eq!((now.plane(0x3000), Context::text(0x1f00), now.ask_error()), (Err(GlError::InvalidOperation), Ok(Text::Vendor), Some(GlError::InvalidOperation)));
-        now.apply(&Command::End).unwrap();
+        now.end().unwrap();
         assert_eq!((now.plane(0x3006), Context::text(0x1f04), now.ask_error(), now.ask_error()), (Err(GlError::InvalidEnum), Err(GlError::InvalidEnum), Some(GlError::InvalidOperation), None));
     }
 }

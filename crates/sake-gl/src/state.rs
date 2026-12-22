@@ -240,6 +240,8 @@ pub struct Groups {
     pub hints: Hints,
     /// 切り抜きの矩形 (GL_SCISSOR_BIT)。
     pub scissor: Area,
+    /// 多角形の模様 (GL_POLYGON_STIPPLE_BIT)。下からの行ごとに、左の画素が下のビット。
+    pub stipple: [u32; 32],
 }
 
 impl Groups {
@@ -287,6 +289,7 @@ impl Groups {
             },
             hints: Hints::START,
             scissor: area,
+            stipple: [u32::MAX; 32],
         }
     }
 
@@ -297,7 +300,7 @@ impl Groups {
     /// - 変える: self
     pub fn restore(&mut self, saved: &Groups, mask: Mask) {
         // 全ての欄を名前で受け取るので、欄を足して組を書かなければコンパイルできない。
-        let Groups { enables, current, point_size, line, polygon, shade, lighting, fog, transfer, depth, clear_accum, stencil, viewport, planes, read, matrix, color, hints, scissor } = *saved;
+        let Groups { enables, current, point_size, line, polygon, shade, lighting, fog, transfer, depth, clear_accum, stencil, viewport, planes, read, matrix, color, hints, scissor, stipple } = *saved;
         self.enables.restore(enables, mask);
         back(mask, Group::Current, &mut self.current, current);
         back(mask, Group::Point, &mut self.point_size, point_size);
@@ -317,6 +320,7 @@ impl Groups {
         back(mask, Group::ColorBuffer, &mut self.color, color);
         back(mask, Group::Hint, &mut self.hints, hints);
         back(mask, Group::Scissor, &mut self.scissor, scissor);
+        back(mask, Group::PolygonStipple, &mut self.stipple, stipple);
     }
 }
 
@@ -376,6 +380,7 @@ mod tests {
         changed.color.clear = [1.0; 4];
         changed.hints.set(HintTarget::Fog, HintMode::Nicest);
         changed.scissor.x = 5;
+        changed.stipple = [5; 32];
         let mut all = changed;
         all.restore(&saved, Mask(u32::MAX));
         assert_eq!(all, saved);
@@ -384,6 +389,6 @@ mod tests {
             one.restore(&saved, Mask(1 << bit));
             one != changed
         });
-        assert_eq!(restored.collect::<Vec<_>>(), [0, 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 19]);
+        assert_eq!(restored.collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 19]);
     }
 }

@@ -102,3 +102,10 @@ fn inverses_undo_the_matrix() {
     }
     assert_eq!([Matrix::IDENTITY.scaled(1.0, 0.0, 1.0), Matrix([[1.0; 4]; 4])].map(|matrix| matrix.inverse_transposed()), [None, None]);
 }
+
+#[test]
+fn vertices_start_from_their_w() {
+    let matrix = Matrix([[1e8, 1.0, 0.0, 0.0], [-1e8, 2.0, 0.0, 0.0], [0.0, 3.0, 1.0, 0.0], [1.0, 4.0, 0.0, 1.0]]);
+    // 1 は 1e8 に足すと消えるので、w の積から足すと 0、x の積から足すと 1 になる。
+    assert_eq!((matrix.project([1.0; 4]), matrix.apply([1.0; 4])), ([0.0, 10.0, 1.0, 1.0], [1.0, 10.0, 1.0, 1.0]));
+}

@@ -64,6 +64,31 @@ impl From<DestFactor> for Factor {
     }
 }
 
+/// 0 から 1 の値から計算した、二つの係数。
+///
+/// # 契約
+/// - 後: 仕様の表の係数。(GL_SRC_ALPHA_SATURATE) はアルファの成分でも二つの小さい方 @test(factors_follow_the_table)
+///
+/// 篩型で絞らない: どの値でも
+#[must_use]
+#[flux_rs::spec(fn((SourceFactor, DestFactor), [f64; 2], [f64; 2]) -> [f64; 2])]
+pub fn factors((source, dest): (SourceFactor, DestFactor), [drawn, alpha]: [f64; 2], [held, held_alpha]: [f64; 2]) -> [f64; 2] {
+    let of = |which: Of| match which {
+        Of::Source => drawn,
+        Of::SourceAlpha => alpha,
+        Of::Held => held,
+        Of::HeldAlpha => held_alpha,
+    };
+    let one = |factor: Factor| match factor {
+        Factor::Zero => 0.0,
+        Factor::One => 1.0,
+        Factor::Times(which) => of(which),
+        Factor::Rest(which) => 1.0 - of(which),
+        Factor::Saturate => alpha.min(1.0 - held_alpha),
+    };
+    [one(Factor::from(source)), one(Factor::from(dest))]
+}
+
 /// 混ぜる二つの色。どれも 0 から 255。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pair {
@@ -302,5 +327,13 @@ mod tests {
     #[test]
     fn dithers_repeat_every_four_pixels() {
         assert_eq!([dither(0, 3), dither(1, 3), dither(3, 2), dither(4, 0), dither(2, 1)], [15.5, 7.5, 9.5, 0.5, 14.5].map(|value| value / 16.0));
+    }
+
+    #[test]
+    fn factors_follow_the_table() {
+        let both = |source, dest| super::factors((source, dest), [0.25, 0.5], [0.125, 0.75]);
+        assert_eq!(both(SourceFactor::Zero, DestFactor::One), [0.0, 1.0]);
+        assert_eq!(both(SourceFactor::DstColor, DestFactor::OneMinusSrcColor), [0.125, 0.75]);
+        assert_eq!(both(SourceFactor::SrcAlphaSaturate, DestFactor::OneMinusDstAlpha), [0.25, 0.25]);
     }
 }

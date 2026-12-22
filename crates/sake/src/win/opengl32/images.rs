@@ -32,7 +32,7 @@ pub static APIS: [Api; 3] = [
 ///
 /// # 契約
 /// - 後: 32 ビットで回る足し算の番地 @test(sake::guests gldib::the_default_host_matches_windows)
-fn place(base: Va, piece: &Piece) -> Va {
+pub(super) fn place(base: Va, piece: &Piece) -> Va {
     Va::new(base.get().wrapping_add(word(piece.at & u64::from(u32::MAX))))
 }
 
@@ -49,7 +49,7 @@ fn before(fault: MemFault, start: Va, group: u32) -> usize {
 }
 
 /// 読めたバイトと、途中で触れられなかったときの access violation の答え。
-type Read = (Vec<u8>, Option<Reply>);
+pub(super) type Read = (Vec<u8>, Option<Reply>);
 
 /// 画像の一行の一部 `piece` のバイト。
 ///
@@ -61,7 +61,7 @@ type Read = (Vec<u8>, Option<Reply>);
 ///
 /// 篩型で絞らない: 長さは [`Image::piece`] が決める
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, Va, &Piece, u32) -> Result<(Vec<u8>, Option<Reply>), End>)]
-fn bytes_of(ctx: &mut Ctx<'_, '_, Opengl32>, base: Va, piece: &Piece, group: u32) -> Result<Read, End> {
+pub(super) fn bytes_of(ctx: &mut Ctx<'_, '_, Opengl32>, base: Va, piece: &Piece, group: u32) -> Result<Read, End> {
     let (process, start) = (ctx.process(), place(base, piece));
     match read_vec(process, ctx.env(), start, index(word(piece.len))).or_fault()? {
         Ok(bytes) => Ok((bytes, None)),

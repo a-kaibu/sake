@@ -15,6 +15,7 @@ mod maps;
 pub(in crate::win) mod paint;
 mod query;
 pub(in crate::win) mod seen;
+mod shapes;
 mod transform;
 mod vertex;
 
@@ -84,7 +85,7 @@ impl crate::win::ctx::DllState for Opengl32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Opengl32`] の [`crate::win::api::Dll::tables`])。win/opengl32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 12] = [
     &contexts::APIS,
     &formats::APIS,
     &fragment::APIS,
@@ -94,6 +95,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 11] = [
     &maps::APIS,
     &paint::APIS,
     &query::APIS,
+    &shapes::APIS,
     &transform::APIS,
     &vertex::APIS,
 ];

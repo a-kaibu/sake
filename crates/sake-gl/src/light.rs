@@ -27,6 +27,28 @@ impl Scales {
         Scales([red, green, blue, alpha].map(|bits| f32::from(u8::MAX.checked_shr(u8::BITS.saturating_sub(u32::from(bits))).unwrap_or(0))))
     }
 
+    /// 成分ごとの倍率。
+    ///
+    /// # 契約
+    /// - 後: 赤・緑・青・アルファの倍率 @test(emission_is_kept_in_the_channels_scale)
+    ///
+    /// 篩型で絞らない: 形式が決める
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> [f32; 4])]
+    pub const fn get(self) -> [f32; 4] {
+        self.0
+    }
+
+    /// 形式 `format` の、描く画素の色の倍率。
+    ///
+    /// # 契約
+    /// - 後: [`Scales::new`] と同じで、無いアルファだけは赤と同じ @test(emission_is_kept_in_the_channels_scale)
+    #[must_use]
+    pub fn drawn(format: Format) -> Scales {
+        let Scales([red, green, blue, alpha]) = Scales::new(format);
+        Scales([red, green, blue, if format.alpha_bits() == 0 { red } else { alpha }])
+    }
+
     /// 色を成分の倍率に掛け、逆数を掛けて戻した値 (光の色・場面の環境光・放射・霧の色はこの形で覚える)。
     ///
     /// # 契約

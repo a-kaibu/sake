@@ -10,6 +10,7 @@ pub mod copy;
 pub mod draw;
 pub mod pen;
 pub mod read;
+pub mod thick;
 
 use crate::format::{Buffers, Depth, Format, Kind, STENCIL_BITS};
 use crate::frame::cells::{Cells, Channels};
@@ -487,6 +488,21 @@ pub fn fixed_depth(value: f32, depth: Depth) -> u64 {
         Depth::Bits32 => wide(f64::from(value).clamp(0.0, 1.0) * 4_294_967_296.0),
         Depth::Bits16 => u64::from(cleared_depth(f64::from(value), depth)),
     }
+}
+
+/// 塗りながら足した奥行き `value` の、面の値。
+///
+/// # 契約
+/// - 後: 32 ビットの面では 2 倍した下位 32 ビット、16 ビットの面では上から 2 ビット目からの 15 ビットの 2 倍 @test(depths_become_fixed_points)
+///
+/// 篩型で絞らない: どの値でも
+#[must_use]
+#[flux_rs::spec(fn(u32, Depth) -> u64)]
+pub fn stored_depth(value: u32, depth: Depth) -> u64 {
+    u64::from(match depth {
+        Depth::Bits32 => value << 1,
+        Depth::Bits16 => (value >> 15) & 0xfffe,
+    })
 }
 
 /// 消す奥行き `value` (0 から 1) の固定小数点。
