@@ -402,6 +402,20 @@ pub enum Origin {
     View(View),
 }
 
+impl Allocation {
+    /// 写像の見え方なら、その見え方。
+    ///
+    /// # 契約
+    /// - 拒む: 写像の見え方でなければ `None`
+    /// - 後: [`Origin::View`] の中身 @test(sake::guests filemap::the_default_host_matches_windows)
+    pub(in crate::win) const fn mapped_view(self) -> Option<View> {
+        match self.origin {
+            Origin::View(view) => Some(view),
+            Origin::Virtual | Origin::Image | Origin::Stack | Origin::Heap | Origin::CreatedHeap | Origin::Environment | Origin::ThreadTls | Origin::Com | Origin::DibBits | Origin::Surface | Origin::ScriptTables | Origin::SoundBuffer => None,
+        }
+    }
+}
+
 impl Origin {
     /// `VirtualQuery` の答える種類 (`Type`)。Windows で形の違う確保 (Windows はヒープから取るか、
     /// 区画を共有の写しにする) は、扱わない場合の名前。

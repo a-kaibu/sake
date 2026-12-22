@@ -664,6 +664,7 @@ sums_with_flags_agree_with_the_model_of_arm	5	ADDS・SUBS (CMP・CMN) の W と 
 suspend_limit	1	SuspendThread の停止の数の上限 (below_limit)。全 u32 の数
 system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の 2 バイトの名前、区切りと大文字小文字、前の部分の一文字の書き換え
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
+tags_are_not_part_of_an_address	1	全ての 64 ビットの番地と全てのビットの位置
 teb_last_error_field	9	任意の番地のスレッド環境
 temp_name_shape	8	u16 の全ての番号と区切りの有無
 temp_path_answers	1	GetTempPathW の書くものと返す値 (temp_answer)。32767 単位までの全ての名前の長さと、全 u32 の大きさ

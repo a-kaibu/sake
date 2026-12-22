@@ -13,6 +13,7 @@
 
 mod apis;
 mod changed_only;
+mod ci_scripts;
 mod ci_queue;
 mod flux_sigs;
 mod arch;

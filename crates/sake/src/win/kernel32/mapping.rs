@@ -8,14 +8,12 @@
 //! 見え方が残る間は生きる (guest/filemap2.golden の views_only.*)。見え方の置き方・外し方・VirtualQuery の
 //! 見え方は [`crate::win::kernel32::vm`] の見え方の部分にある。
 //!
-//! 規則は全て Windows 実機で測った (guest/filemap.golden・guest/filemap2.golden)。ファイルを裏にする写像は
-//! 扱わない場合として止める。
+//! 規則は全て Windows 実機で測った (guest/filemap.golden・guest/filemap2.golden・guest/sharemap.golden)。ファイルを裏にする
+//! 写像は [`backed`] にある。
 
-use std::collections::{BTreeMap, BTreeSet};
+use kome::{BackingId, Prot};
 
-use kome::{BackingId, ProcessId, Prot};
-
-use crate::end::End;
+use crate::end::{End, or_limit};
 use crate::guest::{PAGE, align_up};
 use crate::host::FoldedPath;
 use crate::win::{Answered, Reply};
@@ -57,6 +55,8 @@ const FILE_MAP_COPY: u32 = 0x1;
 const FILE_MAP_WRITE: u32 = 0x2;
 /// FILE_MAP_READ
 const FILE_MAP_READ: u32 = 0x4;
+/// FILE_MAP_READ | FILE_MAP_WRITE
+const FILE_MAP_READ_WRITE: u32 = 0x6;
 /// FILE_MAP_EXECUTE (SECTION_MAP_EXECUTE_EXPLICIT)
 const FILE_MAP_EXECUTE: u32 = 0x20;
 /// FILE_MAP_ALL_ACCESS
@@ -199,13 +199,17 @@ pub enum SectionRights {
     /// FILE_MAP_READ か FILE_MAP_COPY で開いたハンドル (kernel32 は FILE_MAP_COPY を FILE_MAP_READ で開く。
     /// guest/filemap2.golden の open.copy.view_read)。
     Read,
+    /// FILE_MAP_WRITE で開いたハンドル。
+    Write,
+    /// FILE_MAP_READ | FILE_MAP_WRITE で開いたハンドル。
+    ReadWrite,
 }
 
 /// OpenFileMappingA の権利の解釈。
 ///
 /// # 契約
 /// - 拒む: 他の権利は測っていない (None)
-/// - 後: FILE_MAP_ALL_ACCESS はどの見え方も、FILE_MAP_READ と FILE_MAP_COPY は読む見え方だけを許す @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap2::the_default_host_matches_windows)
+/// - 後: FILE_MAP_ALL_ACCESS はどの見え方も、FILE_MAP_READ と FILE_MAP_COPY は読む見え方だけ、FILE_MAP_WRITE は読み書きの見え方だけ、その両方はどちらも許す @kani(view_accesses_follow_the_measured_table) @test(sake::guests sharemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 権利はビットの集まりで、範囲で述べる数ではない
 #[flux_rs::sig(fn(u32) -> Option<SectionRights>)]
@@ -213,6 +217,8 @@ pub(in crate::win) const fn open_rights(access: u32) -> Option<SectionRights> {
     match access {
         FILE_MAP_ALL_ACCESS => Some(SectionRights::All),
         FILE_MAP_READ | FILE_MAP_COPY => Some(SectionRights::Read),
+        FILE_MAP_WRITE => Some(SectionRights::Write),
+        FILE_MAP_READ_WRITE => Some(SectionRights::ReadWrite),
         _ => None,
     }
 }
@@ -259,7 +265,7 @@ pub(in crate::win) enum Allowed {
 /// 写像の権限 `section` とハンドルの権利 `rights` で、見え方 `kind` を置けるか。
 ///
 /// # 契約
-/// - 後: 測った組の答え: READWRITE の写像は NOACCESS・読む・読み書き・書くまで共有を許し、実行して読むのは拒む。EXECUTE_READWRITE の写像は NOACCESS の他を許す。EXECUTE_READ の写像は読む・実行して読む・書くまで共有を許し、読み書きを拒む。READONLY と WRITECOPY の写像は読む・書くまで共有を許し、読み書きを拒み、READONLY は実行して読むのも拒む (guest/filemapro.golden の whole.execute)。読むだけのハンドルは読む・書くまで共有を許し、読み書きを拒む (guest/filemap.golden の readonly.*・writecopy.*・view.execute、guest/filemap2.golden の rw.*・xrw.*・xr.*・wc.*・open.*)。他は測っていない @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
+/// - 後: 測った組の答え: READWRITE の写像は NOACCESS・読む・読み書き・書くまで共有を許し、実行して読むのは拒む。EXECUTE_READWRITE の写像は NOACCESS の他を許す。EXECUTE_READ の写像は読む・実行して読む・書くまで共有を許し、読み書きを拒む。READONLY と WRITECOPY の写像は読む・書くまで共有を許し、読み書きを拒み、READONLY は実行して読むのも拒む (guest/filemapro.golden の whole.execute)。読むだけのハンドルは読む・書くまで共有を許して読み書きを拒み、書くだけのハンドルはその逆 (guest/sharemap.golden の open.*)。(guest/filemap.golden の readonly.*・writecopy.*・view.execute、guest/filemap2.golden の rw.*・xrw.*・xr.*・wc.*・open.*)。他は測っていない @kani(view_accesses_follow_the_measured_table) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests filemap2::the_default_host_matches_windows)
 pub(in crate::win) const fn allowed(section: SectionProtect, rights: SectionRights, kind: ViewKind) -> Allowed {
     let by_section = match (section, kind) {
         (SectionProtect::ReadWrite, ViewKind::NoAccess | ViewKind::Read | ViewKind::Write | ViewKind::Copy)
@@ -274,9 +280,12 @@ pub(in crate::win) const fn allowed(section: SectionProtect, rights: SectionRigh
         | (SectionProtect::WriteCopy, ViewKind::NoAccess | ViewKind::ExecuteRead | ViewKind::ExecuteWrite | ViewKind::ExecuteCopy) => Allowed::Unmeasured,
     };
     let by_rights = match (rights, kind) {
-        (SectionRights::All, _) | (SectionRights::Read, ViewKind::Read | ViewKind::Copy) => Allowed::Yes,
-        (SectionRights::Read, ViewKind::Write) => Allowed::Denied,
-        (SectionRights::Read, ViewKind::NoAccess | ViewKind::ExecuteRead | ViewKind::ExecuteWrite | ViewKind::ExecuteCopy) => Allowed::Unmeasured,
+        (SectionRights::All, _)
+        | (SectionRights::Read, ViewKind::Read | ViewKind::Copy)
+        | (SectionRights::Write, ViewKind::Write)
+        | (SectionRights::ReadWrite, ViewKind::Read | ViewKind::Write | ViewKind::Copy) => Allowed::Yes,
+        (SectionRights::Read, ViewKind::Write) | (SectionRights::Write, ViewKind::Read | ViewKind::Copy) => Allowed::Denied,
+        (SectionRights::Read | SectionRights::Write | SectionRights::ReadWrite, ViewKind::NoAccess | ViewKind::ExecuteRead | ViewKind::ExecuteWrite | ViewKind::ExecuteCopy) => Allowed::Unmeasured,
     };
     match (by_section, by_rights) {
         (Allowed::Unmeasured, _) | (_, Allowed::Unmeasured) => Allowed::Unmeasured,
@@ -328,134 +337,6 @@ pub(in crate::win) const fn span(len: u32, offset: u32, size: u32, exact: bool) 
     match align_up(end, PAGE) {
         Some(end) => Span::Valid(offset, end.wrapping_sub(offset)),
         None => Span::Unmeasured,
-    }
-}
-
-/// 一つの写像。
-#[derive(Debug)]
-pub(in crate::win) struct Section {
-    /// 内容の実体 (ページへ切り上げた大きさ)。
-    pub(in crate::win) backing: BackingId,
-    /// 実体の参照を持つプロセス。
-    holder: ProcessId,
-    /// 写像の大きさ (CreateFileMappingA の大きさ、バイト)。
-    pub(in crate::win) len: u32,
-    /// 写像の権限。
-    pub(in crate::win) protect: SectionProtect,
-    /// SEC_RESERVE で作った (ページは確定するまで予約だけ)。
-    pub(in crate::win) reserve: bool,
-    /// SEC_RESERVE の写像の、確定したページ (写像の中の位置)。
-    pub(in crate::win) committed: BTreeSet<u32>,
-    /// 置いている見え方の数。
-    pub(in crate::win) views: u32,
-    /// ハンドルがまだ開いている。
-    handles_open: bool,
-    /// 裏のファイルの道筋 (ページファイルの写像は None)。
-    file: Option<FoldedPath>,
-}
-
-/// プロセスの写像の表。
-#[derive(Debug, Default)]
-pub(in crate::win) struct Mappings {
-    /// 鍵から写像へ。
-    sections: BTreeMap<SectionKey, Section>,
-    /// 次の鍵の番号。
-    next: u32,
-}
-
-impl Mappings {
-    /// 鍵の写像。
-    ///
-    /// # 契約
-    /// - 拒む: 表に無ければ None
-    /// - 後: その写像 @test(sake::guests filemap::the_default_host_matches_windows)
-    pub(in crate::win) fn get(&self, key: SectionKey) -> Option<&Section> {
-        self.sections.get(&key)
-    }
-
-    /// 鍵の写像 (変えるため)。
-    ///
-    /// # 契約
-    /// - 拒む: 表に無ければ None
-    /// - 後: その写像 @test(sake::guests filemap2::the_default_host_matches_windows)
-    /// - 変える: self.sections
-    pub(in crate::win) fn get_mut(&mut self, key: SectionKey) -> Option<&mut Section> {
-        self.sections.get_mut(&key)
-    }
-
-    /// 道筋 `path` のファイルを裏にする写像のうち最も大きいものの大きさ。
-    ///
-    /// # 契約
-    /// - 拒む: そのファイルを裏にする写像が無ければ `None`
-    /// - 後: 最も大きい写像の大きさ @test(sake::guests filemapro::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (選ぶだけ)
-    #[flux_rs::spec(fn(&Self, &FoldedPath) -> Option<u32>)]
-    pub(in crate::win) fn largest_on(&self, path: &FoldedPath) -> Option<u32> {
-        let mut largest = None;
-        for section in self.sections.values() {
-            if section.file.as_ref() == Some(path) {
-                largest = largest.max(Some(section.len));
-            }
-        }
-        largest
-    }
-
-    /// 新しい写像を表に入れて鍵を返す。
-    ///
-    /// # 契約
-    /// - 拒む: 鍵の番号が尽きれば `state` の失敗 (何も変えない)
-    /// - 後: ハンドルが開いていて見え方の無い写像を、新しい鍵で入れた @test(sake::guests filemap::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (写像の大きさを覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, BackingId, ProcessId, u32, SectionProtect, bool, Option<FoldedPath>) -> Result<SectionKey, End>)]
-    fn insert(&mut self, backing: BackingId, holder: ProcessId, len: u32, protect: SectionProtect, reserve: bool, file: Option<FoldedPath>) -> Result<SectionKey, End> {
-        let key = SectionKey(self.next);
-        self.next = self.next.checked_add(1).ok_or(state("写像の鍵の番号"))?;
-        self.sections.insert(key, Section { backing, holder, len, protect, reserve, committed: BTreeSet::new(), views: 0, handles_open: true, file });
-        Ok(key)
-    }
-
-    /// 最後のハンドルが閉じたことを覚え、見え方も無ければ写像を表から外して返す (実体の参照は caller が放す)。
-    ///
-    /// # 契約
-    /// - 拒む: 写像が無ければ `state` の失敗
-    /// - 後: ハンドルは閉じた。見え方が無ければ表から外した写像 (実体と持ち主) @test(sake::guests filemap::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    pub(in crate::win) fn handles_closed(&mut self, key: SectionKey) -> Result<Option<(BackingId, ProcessId)>, End> {
-        let section = self.sections.get_mut(&key).ok_or(state("閉じる写像が無い"))?;
-        section.handles_open = false;
-        Ok(self.drop_unused(key))
-    }
-
-    /// 見え方を一つ外したことを数え、ハンドルも見え方も無ければ写像を表から外して返す。
-    ///
-    /// # 契約
-    /// - 拒む: 写像が無いか見え方の数が 0 なら `state` の失敗
-    /// - 後: 見え方の数が一つ減る。ハンドルも見え方も無ければ表から外した写像 (実体と持ち主) @test(sake::guests filemap2::the_default_host_matches_windows)
-    /// - 変える: self
-    /// - 失敗: 何も変えない
-    pub(in crate::win) fn view_removed(&mut self, key: SectionKey) -> Result<Option<(BackingId, ProcessId)>, End> {
-        let section = self.sections.get_mut(&key).ok_or(state("見え方の写像が無い"))?;
-        section.views = section.views.checked_sub(1).ok_or(state("写像の見え方の数"))?;
-        Ok(self.drop_unused(key))
-    }
-
-    /// ハンドルも見え方も無い写像を表から外す。
-    ///
-    /// # 契約
-    /// - 拒む: ハンドルか見え方が残れば None (何も変えない)
-    /// - 後: ハンドルも見え方も無い写像を表から外し、その実体と持ち主 @test(sake::guests filemap2::the_default_host_matches_windows)
-    /// - 変える: self
-    fn drop_unused(&mut self, key: SectionKey) -> Option<(BackingId, ProcessId)> {
-        let unused = self.sections.get(&key).is_some_and(|section| !section.handles_open && section.views == 0);
-        if !unused {
-            return None;
-        }
-        self.sections.remove(&key).map(|section| (section.backing, section.holder))
     }
 }
 
@@ -576,11 +457,18 @@ fn publish(ctx: &mut Ctx<'_, '_, Kernel32>, backing: BackingId, len: u32, (prote
 ///
 /// # 契約
 /// - 前: `key` は名前空間に登録した写像 @caller
-/// - 拒む: ハンドルが尽きれば `Limit`、登録が無ければ `state` の失敗
-/// - 後: 新しいハンドル @test(sake::guests filemap::the_default_host_matches_windows)
+/// - 拒む: 実体の参照かハンドルが尽きれば `Limit`、登録が無ければ `state` の失敗
+/// - 後: 新しいハンドル。呼び出し元のプロセスは写像の実体の参照を持つ (初めて開いたプロセスなら一つ得る) @test(sake::guests filemap::the_default_host_matches_windows) @test(sake::guests sharemap::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルを入れた後で登録が無いと分かれば止まる
+/// - 失敗: 変えうる ctx — 参照かハンドルを得た後で止まる
 fn section_handle(ctx: &mut Ctx<'_, '_, Kernel32>, key: SectionKey, rights: SectionRights) -> Result<Handle, End> {
+    let process = ctx.process();
+    let section = ctx.dll().mappings.get(key).ok_or(state("開く写像が無い"))?;
+    if !section.holders.contains(&process) {
+        let backing = section.backing;
+        or_limit(ctx.env().kernel.retain_backing(process, backing))?.map_err(End::Limit)?;
+        ctx.dll_mut().mappings.get_mut(key).ok_or(state("開く写像が無い"))?.holders.insert(process);
+    }
     let handle = ctx.parts().1.handles.insert(Object::Section(key, rights)).ok_or(End::Limit(kome::Resource::HostMemory))?;
     ctx.dll_mut().objects.opened(Shared::Section(key))?;
     Ok(handle)
@@ -708,30 +596,19 @@ pub(in crate::win) fn close(ctx: &mut Ctx<'_, '_, Kernel32>, key: SectionKey) ->
     match ctx.dll_mut().objects.closed(Shared::Section(key))? {
         Closed::Open => Ok(()),
         Closed::Last => {
-            if let Some((backing, holder)) = ctx.dll_mut().mappings.handles_closed(key)? {
-                release(ctx.env(), backing, holder)?;
+            if let Some(unused) = ctx.dll_mut().mappings.handles_closed(key)? {
+                release(ctx.env(), unused)?;
             }
             Ok(())
         }
     }
 }
 
-/// 使われなくなった写像の実体の参照を、持ち主のプロセスが生きていれば放す (終了したプロセスの参照は kome が放した)。
-///
-/// # 契約
-/// - 拒む: kome が放すのを拒めば `End`
-/// - 後: 持ち主が生きていれば実体の参照を放した @test(sake::guests filemap2::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 何も変えない
-pub(in crate::win) fn release(env: &mut crate::win::Env<'_>, backing: BackingId, holder: ProcessId) -> Result<(), End> {
-    if env.kernel.process_phase(holder) == Ok(kome::ProcessPhase::Alive) {
-        env.kernel.release_backing(holder, backing)?;
-    }
-    Ok(())
-}
-
 #[cfg(kani)]
 mod proofs;
+
+mod table;
+pub(in crate::win) use self::table::{Mappings, release};
 
 mod backed;
 pub(in crate::win) use self::backed::{SectionReads, settled, written};

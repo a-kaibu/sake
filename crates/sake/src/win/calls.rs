@@ -563,7 +563,7 @@ impl Windows {
     pub fn process_exited(&mut self, env: &mut Env<'_>, code: ExitCode) -> Result<(), End> {
         self.quiet_ended(env)?;
         self.core.exit = Some(u32::try_from(code.get() & 0xFFFF_FFFF).map_err(|_| state("終了コード"))?);
-        self.close_shared_at_exit()?;
+        self.close_shared_at_exit(env)?;
         self.core.handles.clear();
         self.release_host(env);
         self.core.records.clear();

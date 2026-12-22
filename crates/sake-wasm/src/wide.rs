@@ -25,6 +25,7 @@ use crate::body::Body;
 use crate::plan::{alloc_flags, inlined, order, reach, repeats, short_of};
 
 pub mod abi;
+pub mod arm64;
 pub mod dispatch;
 mod fast;
 pub mod head;
@@ -43,14 +44,14 @@ pub enum Act {
         /// 番地。
         addr: Value,
     },
-    /// 値の下位を `size` だけ書く。
+    /// 一度に書く。
     Store {
-        /// 大きさ。
-        size: Size,
         /// 番地。
         addr: Value,
         /// 値。
-        value: Value,
+        data: Data,
+        /// あれば、0 でないときだけ書く (書かないときは、書ける番地かも確かめない)。
+        when: Option<Value>,
     },
     /// 0 でなければ命令は完了しない。
     Leave {
@@ -59,7 +60,16 @@ pub enum Act {
     },
 }
 
-/// 一度の読み書きの大きさ。
+/// 一度に書く値。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Data {
+    /// 値の下位の、大きさの分。
+    One(Size, Value),
+    /// 続く 8 バイト二つ (番地の小さい側から)。全てを書くか、何も書かない。
+    Two([Value; 2]),
+}
+
+/// 一つの値の読み書きの大きさ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Size {
     /// 1 バイト。
