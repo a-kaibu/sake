@@ -5,7 +5,8 @@
 //! guest/dlgowner.golden が合わなくなった)。
 //!
 //! `INPUT_MOUSE` を書く関数の呼び出しのうち最後のものより後に、`INPUT_KEYBOARD` を書く関数か、キーボードの入力だけを送る
-//! guest/input.h の `leave_keyboard_last` の呼び出しがあることを、ファイルの行の順で見る。
+//! guest/input.h の `leave_keyboard_last` の呼び出しがあることを、ファイルの行の順で見る。マウスで終わるゲストは、実機で動く順
+//! (guest/guests.toml の順) のすぐ次のゲストが自分でキーボードの入力を送って終わるなら、その後の測定に残らない (input の次の gui)。
 
 use crate::{Repo, Report, Rule};
 
@@ -51,17 +52,40 @@ fn last_call(text: &str, names: &[&str]) -> Option<usize> {
     found.map(|(at, _)| at.saturating_add(1))
 }
 
-/// マウスの入力を送るゲストは、最後のマウスの入力より後にキーボードの入力を送る。
+/// ゲストの最後の入力。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ending {
+    /// 入力を送らない。
+    Silent,
+    /// キーボード。
+    Keyboard,
+    /// マウス (最後の呼び出しの行)。
+    Mouse(usize),
+}
+
+/// `text` の最後の入力。
+fn ending(text: &str) -> Ending {
+    let mouse = last_call(text, &senders(text, MOUSE_INPUT));
+    let mut keyboards = senders(text, KEYBOARD_INPUT);
+    keyboards.push(RESTORE);
+    let keyboard = last_call(text, &keyboards);
+    match mouse {
+        Some(line) if keyboard < mouse => Ending::Mouse(line),
+        None if text.contains(MOUSE_INPUT) => Ending::Mouse(1),
+        _ if keyboard.is_some() => Ending::Keyboard,
+        _ => Ending::Silent,
+    }
+}
+
+/// 最後の入力がマウスのゲストは、動く順 (guest/guests.toml の順) ですぐ次のゲストがキーボードの入力で終わる。
 fn last_input(repo: &Repo, report: &mut Report) {
+    let names: Vec<&str> = repo.text(crate::guests::GUESTS_TOML).lines().filter_map(|line| line.strip_prefix("name = \"")?.strip_suffix('"')).collect();
     for (path, text) in repo.under("guest/", ".c") {
-        if !text.contains(MOUSE_INPUT) {
-            continue;
-        }
-        let mouse = last_call(text, &senders(text, MOUSE_INPUT));
-        let mut keyboards = senders(text, KEYBOARD_INPUT);
-        keyboards.push(RESTORE);
-        if last_call(text, &keyboards) <= mouse {
-            report.add(path, mouse.unwrap_or(1), "最後の入力がマウスのまま終わる: 後に動く測定の答えが変わるので、この後でキーボードの入力を送るか leave_keyboard_last() を呼ぶ");
+        let Ending::Mouse(line) = ending(text) else { continue };
+        let name = path.trim_start_matches("guest/").trim_end_matches(".c");
+        let next = names.iter().skip_while(|known| **known != name).nth(1);
+        if next.is_none_or(|next| ending(repo.text(&format!("guest/{next}.c"))) != Ending::Keyboard) {
+            report.add(path, line, "最後の入力がマウスのまま終わる: 後に動く測定の答えが変わるので、この後でキーボードの入力を送るか leave_keyboard_last() を呼ぶ");
         }
     }
 }
@@ -70,12 +94,12 @@ fn last_input(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "last-input",
     kind: crate::Kind::Structure,
-    about: "マウスの入力 (INPUT_MOUSE) を送る測定は、最後の入力をキーボードにして終わる (キーボードの入力か leave_keyboard_last()。後に動く測定の答えを変えない)",
+    about: "マウスの入力 (INPUT_MOUSE) を送る測定は、最後の入力をキーボードにして終わる (キーボードの入力か leave_keyboard_last()) か、すぐ次に動く測定がそうして終わる (後に動く測定の答えを変えない)",
     check: last_input,
     breaks: &[
         |repo| repo.edit("guest/dinput5.c", |text| text.replacen("    leave_keyboard_last();\n", "", 1)),
         |repo| repo.edit("guest/nchit.c", |text| text.replacen("    leave_keyboard_last();\n", "", 1)),
         |repo| repo.edit("guest/gui.c", |text| text.replacen("    key('S');\n", "    key('S');\n    press(1, 1);\n", 1)),
-        |repo| repo.edit("guest/input.c", |text| text.replacen("    pump(\"after.unicode\");\n", "    pump(\"after.unicode\");\n    mouse(&inputs[0], MOUSEEVENTF_WHEEL, 120);\n", 1)),
+        |repo| repo.edit(crate::guests::GUESTS_TOML, |text| text.replacen("name = \"input\"\n", "name = \"sdlwindow\"\n", 1).replacen("name = \"nchit\"\n", "name = \"input\"\n", 1)),
     ],
 };
