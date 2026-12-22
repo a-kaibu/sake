@@ -1384,6 +1384,20 @@ verified = ["d3d8draw.golden: kind.up, after.up", "d3d8scene.golden: scene"]
 
 [[api]]
 module = "d3d8"
+name = "IDirect3DDevice8::DrawRectPatch"
+contract = "曲面は描けず、いつも E_FAIL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8draw.golden: rect.outside, rect, rect.1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DrawTriPatch"
+contract = "曲面は描けず、いつも E_FAIL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8draw.golden: tri.outside, tri, tri.1"]
+
+[[api]]
+module = "d3d8"
 name = "IDirect3DDevice8::EndScene"
 contract = "描き終えて D3D_OK。描いていなければ INVALIDCALL。"
 unsupported = ["D3d8Case::NotDirect3dObject"]
@@ -1535,6 +1549,13 @@ name = "IDirect3DDevice8::GetPixelShaderFunction"
 contract = "コードの語とバイト数を書いて D3D_OK。"
 unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::ShaderHandle", "D3d8Case::ShaderSize", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
 verified = ["d3d8state.golden: ps.function"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetRasterStatus"
+contract = "帰線の間か (帰線の間は走査線 0) と今の走査線の 8 バイトを書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8draw.golden: raster"]
 
 [[api]]
 module = "d3d8"

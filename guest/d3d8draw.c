@@ -302,6 +302,25 @@ static void transformed(void) {
     call1(DEVICE8_SET_VERTEX_SHADER, FVF);
 }
 
+/* 描けない曲面と、走査線の位置 (帰線の間かと、番号の大きさと、書かない三つ目の語)。 */
+static void rest(void) {
+    static const DWORD segments[4] = {ONE, ONE, ONE, ONE};
+    DWORD status[3] = {UNTOUCHED, UNTOUCHED, UNTOUCHED};
+    DWORD hr;
+    line("rect.outside", call3(DEVICE8_DRAW_RECT_PATCH, 0, (DWORD)segments, 0));
+    line("tri.outside", call3(DEVICE8_DRAW_TRI_PATCH, 0, (DWORD)segments, 0));
+    call0(DEVICE8_BEGIN_SCENE);
+    line("rect", call3(DEVICE8_DRAW_RECT_PATCH, 0, (DWORD)segments, 0));
+    line("tri", call3(DEVICE8_DRAW_TRI_PATCH, 0, (DWORD)segments, 0));
+    line("rect.1", call3(DEVICE8_DRAW_RECT_PATCH, 1, 0, 0));
+    line("tri.1", call3(DEVICE8_DRAW_TRI_PATCH, 1, 0, 0));
+    call0(DEVICE8_END_SCENE);
+    hr = call1(DEVICE8_GET_RASTER_STATUS, (DWORD)status);
+    status[1] = status[1] < 0x10000u;
+    status[0] = status[0] < 2;
+    d3d_words("raster", hr, status, 3);
+}
+
 void entry(void) {
     HINSTANCE instance = GetModuleHandleA(NULL);
     WNDCLASSA wc = {0, DefWindowProcA, 0, 0, NULL, NULL, NULL, NULL, NULL, "SakeD3d8draw"};
@@ -334,6 +353,7 @@ void entry(void) {
         returns();
         buffers();
         transformed();
+        rest();
         d3d_release("target.release", target);
         d3d_release("dev.release", dev);
     }

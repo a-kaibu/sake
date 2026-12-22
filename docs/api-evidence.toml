@@ -124,7 +124,7 @@ apis = [
     "d3d8!IDirect3DCubeTexture8::GetPriority", "d3d8!IDirect3DCubeTexture8::GetPrivateData", "d3d8!IDirect3DCubeTexture8::GetType",
     "d3d8!IDirect3DCubeTexture8::PreLoad", "d3d8!IDirect3DCubeTexture8::QueryInterface", "d3d8!IDirect3DCubeTexture8::SetLOD",
     "d3d8!IDirect3DCubeTexture8::SetPriority", "d3d8!IDirect3DCubeTexture8::SetPrivateData", "d3d8!IDirect3DCubeTexture8::UnlockRect",
-    "d3d8!IDirect3DDevice8::BeginScene", "d3d8!IDirect3DDevice8::DeletePatch", "d3d8!IDirect3DDevice8::DeletePixelShader",
+    "d3d8!IDirect3DDevice8::BeginScene", "d3d8!IDirect3DDevice8::DeletePatch", "d3d8!IDirect3DDevice8::DrawRectPatch", "d3d8!IDirect3DDevice8::DrawTriPatch", "d3d8!IDirect3DDevice8::DeletePixelShader",
     "d3d8!IDirect3DDevice8::DeleteVertexShader", "d3d8!IDirect3DDevice8::EndScene", "d3d8!IDirect3DDevice8::GetAvailableTextureMem",
     "d3d8!IDirect3DDevice8::GetBackBuffer", "d3d8!IDirect3DDevice8::GetClipStatus", "d3d8!IDirect3DDevice8::GetCreationParameters",
     "d3d8!IDirect3DDevice8::GetDepthStencilSurface", "d3d8!IDirect3DDevice8::GetDirect3D", "d3d8!IDirect3DDevice8::GetGammaRamp",
@@ -847,6 +847,12 @@ kani = "d2d_arcs"
 domain = "弧の記述の 7 語の全ての値"
 
 [[check]]
+apis = ["d3d8!IDirect3DDevice8::GetRasterStatus", "d3d9!IDirect3DDevice9::GetRasterStatus"]
+clauses = []
+kani = "d3d9_raster_wraps"
+domain = "毎秒 64 枚の走査線の位置。無い鎖と書き込みは guest/d3d9state.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!Direct3DCreate9"]
 clauses = []
 kani = "d3d9_versions"
@@ -923,12 +929,6 @@ apis = ["d3d9!IDirect3DDevice9::GetAvailableTextureMem"]
 clauses = []
 kani = "d3d9_texture_memory"
 domain = "任意の 64 ビットの使った量の答え。使った量の数え方は guest/d3d9view.c の縦断試験"
-
-[[check]]
-apis = ["d3d9!IDirect3DDevice9::GetRasterStatus"]
-clauses = []
-kani = "d3d9_raster_wraps"
-domain = "毎秒 64 枚の走査線の位置。無い鎖と書き込みは guest/d3d9state.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!IDirect3DShaderValidator9::Instruction"]

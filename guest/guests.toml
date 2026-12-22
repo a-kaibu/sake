@@ -3074,6 +3074,10 @@ about = "Direct3DCreate8 とアダプタ・表示の形・能力・形式の検�
 golden = true
 
 [[guest]]
+name = "d3d8cursor"
+about = "Direct3D 8 のマウスの印と画面の写しのゲスト (`guest/d3d8cursor.c`)。"
+
+[[guest]]
 name = "d3d8draw"
 about = "Direct3D 8 の描く関数の答え・流れと番号のバッファの画素を使うゲスト (`guest/d3d8draw.c`)。"
 golden = true
@@ -3092,6 +3096,10 @@ golden = true
 name = "d3d8placed"
 about = "Direct3D 8 の変換済みの頂点の、座標を作る段の座標を読むゲスト (`guest/d3d8placed.c`)。"
 golden = true
+
+[[guest]]
+name = "d3d8process"
+about = "Direct3D 8 の ProcessVertices が書く頂点を、形・変換・光・霧を変えて読むゲスト (`guest/d3d8process.c`)。"
 
 [[guest]]
 name = "d3d8reset"

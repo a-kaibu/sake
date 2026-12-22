@@ -13,7 +13,9 @@ use super::device::{create_device, get_creation_parameters, get_device_caps, get
 use super::factory::{check_depth_stencil_match, check_device_format, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor, register_software_device};
 use super::draw::{draw_indexed_primitive, draw_indexed_primitive_up, draw_primitive, draw_primitive_up};
 use super::fixed::{get_clip_plane, get_clip_status, get_current_texture_palette, get_light, get_light_enable, get_material, get_palette_entries, get_transform, get_viewport, light_enable, multiply_transform, set_clip_plane, set_clip_status, set_current_texture_palette, set_light, set_material, set_palette_entries, set_transform, set_viewport};
-use super::misc::{delete_patch, get_available_texture_mem, get_gamma_ramp, get_info, resource_manager_discard_bytes, set_cursor_properties, set_gamma_ramp, show_cursor, validate_device};
+use super::misc::{
+    delete_patch, draw_rect_patch, draw_tri_patch, get_available_texture_mem, get_gamma_ramp, get_info, get_raster_status, resource_manager_discard_bytes, set_cursor_properties, set_gamma_ramp, show_cursor, validate_device,
+};
 use super::object::{add_ref, release};
 use super::render::{get_render_state, get_texture_stage_state, set_render_state, set_texture_stage_state};
 use super::reset::{reset, test_cooperative_level};
@@ -72,7 +74,7 @@ pub static IDIRECT3DDEVICE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DDevice8::Reset", reset)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::Present", present)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetBackBuffer", get_back_buffer)),
-        Slot::Missing("IDirect3DDevice8::GetRasterStatus"),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::GetRasterStatus", get_raster_status)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::SetGammaRamp", set_gamma_ramp)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetGammaRamp", get_gamma_ramp)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::CreateTexture", create_texture)),
@@ -149,8 +151,8 @@ pub static IDIRECT3DDEVICE8: Interface = Interface {
         Slot::Api(api!(D3d8, "IDirect3DDevice8::SetPixelShaderConstant", set_pixel_shader_constant)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetPixelShaderConstant", get_pixel_shader_constant)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::GetPixelShaderFunction", get_pixel_shader_function)),
-        Slot::Missing("IDirect3DDevice8::DrawRectPatch"),
-        Slot::Missing("IDirect3DDevice8::DrawTriPatch"),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawRectPatch", draw_rect_patch)),
+        Slot::Api(api!(D3d8, "IDirect3DDevice8::DrawTriPatch", draw_tri_patch)),
         Slot::Api(api!(D3d8, "IDirect3DDevice8::DeletePatch", delete_patch)),
     ],
 };

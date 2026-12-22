@@ -1,0 +1,241 @@
+/*
+ * Direct3D 8 の頂点の変換のシナリオ (d3d8)。ProcessVertices の答えと、行き先のバッファの全ての語を、元と行き先の頂点の形・変換・
+ * 光・材質・霧・点の大きさ・書き写しの旗を変えて書く。
+ */
+#include "d3d8dev.h"
+
+#define UNTOUCHED 0xCCCCCCCCu
+#define ROWS 6u
+
+static DWORD width(DWORD fvf) {
+    static const DWORD places[8] = {0, 3, 4, 4, 5, 6, 7, 8};
+    DWORD words = places[(fvf >> 1) & 7];
+    DWORD i;
+    words += ((fvf >> 4) & 1) * 3 + ((fvf >> 5) & 1) + ((fvf >> 6) & 1) + ((fvf >> 7) & 1);
+    for (i = 0; i < ((fvf >> 8) & 15); i++) {
+        static const DWORD counts[4] = {2, 3, 4, 1};
+        words += counts[(fvf >> (16 + 2 * i)) & 3];
+    }
+    return words;
+}
+
+static void *buffer(DWORD fvf, DWORD size) {
+    void *made = NULL;
+    if (SLOT(CALL5, dev, DEVICE8_CREATE_VERTEX_BUFFER)(dev, size, 0, fvf, 2, (DWORD)&made) != 0) {
+        put("no buffer\r\n");
+        ExitProcess(2);
+    }
+    return made;
+}
+
+static DWORD *open_buffer(void *of) {
+    DWORD *bits = NULL;
+    SLOT(CALL4, of, VERTEXBUFFER8_LOCK)(of, 0, 0, (DWORD)&bits, 0);
+    return bits;
+}
+
+/* 乱数の頂点。位置は画面の辺りの値、法線は長さが 1 の辺り、座標は -2 から 2。 */
+static void fill(DWORD *to, DWORD fvf) {
+    DWORD v, k;
+    for (v = 0; v < ROWS; v++) {
+        to[0] = bits(real(1.5f));
+        to[1] = bits(real(1.5f));
+        to[2] = bits(real(1) + 0.5f);
+        to += 3;
+        if ((fvf & 0x10) != 0) {
+            for (k = 0; k < 3; k++) {
+                *to++ = bits(real(1));
+            }
+        }
+        if ((fvf & 0x20) != 0) {
+            *to++ = bits(real(4) + 5);
+        }
+        if ((fvf & 0x40) != 0) {
+            *to++ = word();
+        }
+        if ((fvf & 0x80) != 0) {
+            *to++ = word();
+        }
+        for (k = width(fvf & 0xFFFFFF00u); k > 0; k--) {
+            *to++ = bits(real(2));
+        }
+    }
+}
+
+/* 元 `from` の頂点を行き先 `into` の形に変換し、行き先の全ての語を書く。 */
+static void turn(const char *name, DWORD from, DWORD into, const DWORD *at, DWORD flags) {
+    void *source = buffer(from, ROWS * 4 * width(from));
+    void *wanted = buffer(into, ROWS * 4 * width(into));
+    DWORD *bits_of = open_buffer(source);
+    DWORD i, hr;
+    fill(bits_of, from);
+    SLOT(CALL0, source, VERTEXBUFFER8_UNLOCK)(source);
+    bits_of = open_buffer(wanted);
+    for (i = 0; i < ROWS * width(into); i++) {
+        bits_of[i] = UNTOUCHED;
+    }
+    SLOT(CALL0, wanted, VERTEXBUFFER8_UNLOCK)(wanted);
+    call1(DEVICE8_SET_VERTEX_SHADER, from);
+    call3(DEVICE8_SET_STREAM_SOURCE, 0, (DWORD)source, 4 * width(from));
+    hr = SLOT(CALL5, dev, DEVICE8_PROCESS_VERTICES)(dev, at[0], at[1], at[2], (DWORD)wanted, flags);
+    d3d_words(name, hr, &from, 1);
+    bits_of = open_buffer(wanted);
+    for (i = 0; i < ROWS; i++) {
+        d3d_words(" to", into, bits_of + i * width(into), width(into));
+    }
+    SLOT(CALL0, wanted, VERTEXBUFFER8_UNLOCK)(wanted);
+    call3(DEVICE8_SET_STREAM_SOURCE, 0, 0, 0);
+    SLOT(CALL0, source, VERTEXBUFFER8_RELEASE)(source);
+    SLOT(CALL0, wanted, VERTEXBUFFER8_RELEASE)(wanted);
+}
+
+static void matrix(DWORD which, float scale, float push, float near) {
+    DWORD m[16];
+    DWORD i;
+    for (i = 0; i < 16; i++) {
+        m[i] = bits(real(0.25f) + (i % 5 == 0 ? scale : 0) + (i == 14 ? push : 0) + (i == 11 ? near : 0));
+    }
+    call2(DEVICE8_SET_TRANSFORM, which, (DWORD)m);
+}
+
+static void light(DWORD index, DWORD kind) {
+    DWORD l[26];
+    DWORD k;
+    l[0] = kind;
+    for (k = 1; k < 13; k++) {
+        l[k] = bits((real(1) + 1) / 2);
+    }
+    l[13] = bits(real(2));
+    l[14] = bits(real(2));
+    l[15] = bits(-1 + real(1));
+    l[16] = bits(real(1));
+    l[17] = bits(real(1));
+    l[18] = bits(1);
+    l[19] = bits(8);
+    l[20] = bits(1.5f);
+    l[21] = bits(0.5f);
+    l[22] = bits(0.25f);
+    l[23] = bits(0.125f);
+    l[24] = bits(0.6f);
+    l[25] = bits(1.8f);
+    call2(DEVICE8_SET_LIGHT, index, (DWORD)l);
+    call2(DEVICE8_LIGHT_ENABLE, index, 1);
+}
+
+static void material(void) {
+    DWORD m[17];
+    DWORD k;
+    for (k = 0; k < 16; k++) {
+        m[k] = bits((real(1) + 1) / 2);
+    }
+    m[16] = bits(real(4) + 6);
+    call1(DEVICE8_SET_MATERIAL, (DWORD)m);
+}
+
+static const DWORD all[3] = {0, 0, ROWS};
+
+static void shapes(void) {
+    static const DWORD from[] = {0x02, 0x42, 0x52, 0x142, 0x1C2, 0x152, 0x1F2, 0x242, 0x10142};
+    static const DWORD into[] = {0x04, 0x44, 0xC4, 0x144, 0x1C4, 0x244, 0x20144, 0x1E4, 0x42, 0x142};
+    DWORD i, k;
+    for (i = 0; i < COUNT(from); i++) {
+        for (k = 0; k < COUNT(into); k++) {
+            turn("shape", from[i], into[k], all, 0);
+            turn("shape.kept", from[i], into[k], all, 1);
+        }
+    }
+}
+
+static void starts(void) {
+    static const DWORD at[][3] = {{1, 0, 3}, {0, 2, 3}, {2, 3, 2}, {0, 0, 0}, {5, 5, 1}};
+    DWORD i;
+    for (i = 0; i < COUNT(at); i++) {
+        turn("start", 0x142, 0x144, at[i], 0);
+        d3d_words("at", 0, at[i], 3);
+    }
+}
+
+static void views(void) {
+    DWORD i;
+    for (i = 0; i < 8; i++) {
+        DWORD v[6];
+        v[0] = below(8);
+        v[1] = below(8);
+        v[2] = 1 + below(16);
+        v[3] = 1 + below(16);
+        v[4] = bits((real(0.5f) + 0.5f) / 2);
+        v[5] = bits(1 - (real(0.25f) + 0.25f) / 2);
+        call1(DEVICE8_SET_VIEWPORT, (DWORD)v);
+        matrix(256, 1, 0, 0);
+        matrix(2, 1, 0.5f, 0);
+        matrix(3, 1, 0.5f, 0.75f);
+        render(136, i & 1);
+        turn("view", 0x142, 0x144, all, 0);
+    }
+    render(136, 1);
+}
+
+static void lights(void) {
+    DWORD i;
+    render(137, 1);
+    render(139, 0x00203040u);
+    for (i = 0; i < 24; i++) {
+        DWORD k;
+        material();
+        for (k = 0; k < 3; k++) {
+            call2(DEVICE8_LIGHT_ENABLE, k, 0);
+        }
+        light(0, 1 + i % 3);
+        if (i % 4 == 3) {
+            light(1, 1 + below(3));
+        }
+        render(29, i >> 1 & 1);
+        render(142, i >> 2 & 1);
+        render(143, i >> 3 & 1);
+        render(141, i % 5 != 0);
+        render(145, below(3));
+        render(146, below(3));
+        render(147, below(3));
+        render(148, below(3));
+        turn("light", 0x1D2, 0x1C4, all, 0);
+    }
+    render(137, 0);
+    render(29, 0);
+}
+
+static void fogs(void) {
+    DWORD i;
+    render(28, 1);
+    render(36, bits(0.25f));
+    render(37, bits(1.5f));
+    render(38, bits(0.75f));
+    for (i = 0; i < 8; i++) {
+        render(140, i & 3);
+        render(48, i >> 2);
+        turn("fog", 0x1C2, 0x1C4, all, 0);
+    }
+    render(28, 0);
+    render(140, 0);
+}
+
+static void refusals(void) {
+    turn("placed", 0x44, 0x44, all, 0);
+    turn("flags", 0x42, 0x44, all, 2);
+}
+
+void entry(void) {
+    static const DWORD whole[6] = {0, 0, SIDE, SIDE, 0, ONE};
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
+    start("d3d8process");
+    aim(21, NULL);
+    call1(DEVICE8_SET_VIEWPORT, (DWORD)whole);
+    render(137, 0);
+    shapes();
+    starts();
+    lights();
+    fogs();
+    views();
+    refusals();
+    put("d3d8process: end\r\n");
+    ExitProcess(42);
+}
