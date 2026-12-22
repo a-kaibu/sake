@@ -58,6 +58,12 @@ fn every_japanese_golden_has_a_test() {
     }
 }
 
+/// `guest/dxfont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn dxfont_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("dxfont"), Ok(()));
+}
+
 /// `guest/fontfam.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn fontfam_matches_japanese_windows() {
@@ -100,10 +106,22 @@ fn fontfilew_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontfilew"), Ok(()));
 }
 
+/// `guest/fontsubst.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn fontsubst_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("fontsubst"), Ok(()));
+}
+
 /// `guest/fontw.c` は日本語版 Windows 実機 (932) と同じ。
 #[test]
 fn fontw_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontw"), Ok(()));
+}
+
+/// `guest/kanawidth.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn kanawidth_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("kanawidth"), Ok(()));
 }
 
 /// `guest/glyphbold.c` は日本語版 Windows 実機 (932) と同じ。

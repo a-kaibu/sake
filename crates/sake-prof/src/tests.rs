@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use proptest::prelude::*;
 use sake_meter::profile::{Meta, Profile, Row};
 
-use crate::cli::{Command, DEFAULT_ARGS_LIMIT, DEFAULT_EVERY, Engine, Measure, parse};
+use crate::cli::{Command, DEFAULT_ARGS_LIMIT, DEFAULT_EVERY, Device, Engine, Measure, parse};
 use crate::flame::{escape, html, quote, tree_json};
 use crate::report::{OUTSIDE, Weight, diff, flat, folded, leaf, percent, signed, top, total};
 
@@ -108,7 +108,7 @@ fn the_command_line_is_read_and_refused_with_reasons() {
     let every = core::num::NonZeroU64::new(DEFAULT_EVERY);
     assert_eq!(
         parse(args("run game.exe")),
-        Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: measure("sake.sakeprof", Engine::Optimizing, every, None, DEFAULT_ARGS_LIMIT), root: None, steps: None, code_page: None, bench: false, record: None, clock: crate::cli::HostClock::Real })
+        Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: measure("sake.sakeprof", Engine::Optimizing, every, None, DEFAULT_ARGS_LIMIT), root: None, steps: None, code_page: None, device: Device::Absent, record: None, clock: crate::cli::HostClock::Real })
     );
     assert_eq!(
         parse(args("run game.exe -o a.sakeprof --engine reference --no-guest --root r --steps 9 --codepage 1252 --bench --record t.trace --virtual-clock --args kernel32!Create*,user32!* --args-limit 3")),
@@ -118,7 +118,7 @@ fn the_command_line_is_read_and_refused_with_reasons() {
             root: Some(PathBuf::from("r")),
             steps: Some(9),
             code_page: Some(sake::run::CodePage::Western),
-            bench: true,
+            device: Device::Bench,
             record: Some(PathBuf::from("t.trace")),
             clock: crate::cli::HostClock::Virtual,
         })
@@ -131,8 +131,10 @@ fn the_command_line_is_read_and_refused_with_reasons() {
     assert_eq!(parse(args("replay game.exe t.trace --fonts f")), Ok(Command::Replay { exe: PathBuf::from("game.exe"), trace: PathBuf::from("t.trace"), measure: fonted.clone(), cross: false }));
     assert_eq!(
         parse(args("run game.exe --fonts f")),
-        Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: fonted, root: None, steps: None, code_page: None, bench: false, record: None, clock: crate::cli::HostClock::Real })
+        Ok(Command::Run { exe: PathBuf::from("game.exe"), measure: fonted, root: None, steps: None, code_page: None, device: Device::Absent, record: None, clock: crate::cli::HostClock::Real })
     );
+    assert!(matches!(parse(args("run game.exe --input a.txt")), Ok(Command::Run { device: Device::Script(script), .. }) if script.as_path() == std::path::Path::new("a.txt")));
+    assert!(parse(args("run game.exe --bench --input a.txt")).unwrap_err().contains("--input"));
     assert!(parse(args("top a --fonts f")).unwrap_err().contains("--fonts"));
     assert!(parse(args("run game.exe --fonts")).unwrap_err().contains("--fonts の値"));
     assert_eq!(

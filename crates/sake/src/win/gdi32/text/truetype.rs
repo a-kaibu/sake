@@ -15,6 +15,7 @@
 //! - 太字の合成は各画素に左の隣の値を足す (mono なら 1 まで)。
 use crate::win::division::{ceil_div, floor_div};
 use crate::win::gdi32::text::font::Font;
+use super::cleartype;
 use crate::win::gdi32::text::ttf::{self, Ttf};
 
 /// n / d を半分上に丸める (d > 0)。
@@ -481,6 +482,24 @@ pub fn glyph_pixels(font: &Ttf, logical: &Font, z: &Sized, cp: u32) -> Option<Ve
     Some(pixels_mono(z, &rs)?.into_keys().collect())
 }
 
+/// 1 文字のグリフの ClearType の濃さの像。gasp も prep も無い書き手のフォントは、格子に合わせず縦横を平滑化し、細い所を補わない
+/// (Windows 実機 guest/dxmenu.golden の文字の画素)。
+///
+/// # 契約
+/// - 前: `z` はこのフォントの `sized` @type(Ttf)
+/// - 拒む: 太字か斜体の合成 (測っていない)、走査変換できないグリフなら `None`
+/// - 後: [`cleartype::image`] の像 @test(sake::guests dxmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ttf, &Sized, u32) -> Option<cleartype::Image>)]
+pub(super) fn glyph_image(font: &Ttf, z: &Sized, cp: u32) -> Option<cleartype::Image> {
+    if z.bold || z.italic {
+        return None;
+    }
+    let glyph = font.glyphs.get(usize::from(ttf::glyph_of(font, cp)))?;
+    let contours: Vec<Vec<ttf::OutlinePoint>> = glyph.iter().flat_map(|(_, contours)| contours).map(|contour| contour.iter().map(|(x, y)| ttf::OutlinePoint { x: *x, y: *y, on: true }).collect()).collect();
+    cleartype::image(&contours, font.upm, |_| Some(cleartype::Dropout::Off), u32::try_from(z.ppem).ok()?, false)
+}
 
 /// GetGlyphOutlineA (GGO_BITMAP) の答え。
 pub struct Outline {

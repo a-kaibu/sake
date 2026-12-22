@@ -7,7 +7,7 @@
 //!   走っている run は最後まで走り、待っている古いコミットの run だけを新しい push が置き換える (こた 2026-12-22「飛ばす」。
 //!   コミットごとの組では、続けてマージした数だけ 9 ジョブが枠を塞いだ)。
 //! - 取り消された run でジョブを始めない: ジョブの条件に `always()` を書かない (`!cancelled()` を使う)。
-//! - PR ごとの変異試験は一つのジョブ (差分の変異 30 件まで、`mutants.py pr`)。それを超える分と main に入った全ての
+//! - PR ごとの変異試験は一つのジョブ (差分の変異 10 件まで、`mutants.py pr`)。それを超える分と main に入った全ての
 //!   差分は夜間 (nightly.yml) が、変異の数から決めた shard で当てる (こた 2026-12-20「mutation は最低限にして
 //!   夜間バッチでもいい」。PR ごとの 8 個の shard が枠を塞いでいた)。
 //! - Windows のジョブは、ツールチェーン・cargo のキャッシュ・一時ファイルを速い D: (RUNNER_TEMP) に置く。既定の
@@ -65,7 +65,7 @@ const PLANNED: &str = "        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
 /// Windows のジョブが D: に移す環境変数 (GITHUB_ENV に書く行)。
 const D_DRIVE: [&str; 4] = ["echo \"CARGO_HOME=$root\\\\cargo\"", "echo \"RUSTUP_HOME=$root\\\\rustup\"", "echo \"TEMP=$root\\\\tmp\"", "echo \"TMP=$root\\\\tmp\""];
 /// 変異試験の子のプロセスに渡す増分ビルド。
-const INCREMENTAL: &str = "MUTANTS_ENV = {\"CARGO_INCREMENTAL\": \"1\"";
+const INCREMENTAL: &str = "MUTANTS_ENV = {\"CARGO_INCREMENTAL\": \"1\", \"CARGO_PROFILE_TEST_DEBUG\": \"0\"";
 
 /// `jobs:` の下のジョブ: (名前, 行番号, 中身の行)。
 fn jobs(text: &str) -> Vec<(&str, usize, Vec<&str>)> {
@@ -150,7 +150,7 @@ pub fn ci_queue(repo: &Repo, report: &mut Report) {
         }
     }
     if !repo.text(MUTANTS_PY).contains(INCREMENTAL) {
-        report.add(MUTANTS_PY, 1, "変異試験の子のプロセスに CARGO_INCREMENTAL=1 を渡していない (変異ごとに一から作り直す)");
+        report.add(MUTANTS_PY, 1, "変異試験の子のプロセスに CARGO_INCREMENTAL=1 と CARGO_PROFILE_TEST_DEBUG=0 を渡していない (変異ごとに一から作り直すか、デバッグの情報を全ての試験にリンクする)");
     }
 }
 
@@ -290,6 +290,11 @@ fn script_incremental(repo: &mut Repo) {
     repo.edit(MUTANTS_PY, |text| text.replace(INCREMENTAL, "MUTANTS_ENV = {\"CARGO_INCREMENTAL\": \"0\""));
 }
 
+/// 自己試験: 変異試験の試験にデバッグの情報を載せる。
+fn mutants_debug(repo: &mut Repo) {
+    repo.edit(MUTANTS_PY, |text| text.replace("\"CARGO_PROFILE_TEST_DEBUG\": \"0\", ", ""));
+}
+
 /// 自己試験: 証明ごとに cargo kani を呼ぶ (毎回コンパイルし直す)。
 fn kani_per_proof(repo: &mut Repo) {
     repo.edit(KANI_PY, |text| text.replace("\"-Z\", \"stubbing\",", "\"-Z\", \"stubbing\", \"--harness\", name,"));
@@ -314,7 +319,7 @@ fn kani_picked(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "ci-queue",
     kind: crate::Kind::Structure,
-    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の push は実行中を止めず、待っている古い run だけを置き換える)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、PR ごとの変異試験は一つのジョブ (30 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き (任意の値は Vec に集めず配列に選ぶ)、rust-cache は target/ の下を使う前に戻し、PR がこぞって足す台帳は名前の順に並べる",
+    about: "CI の待ち行列を詰まらせない: PR の新しい push と閉じた PR は実行中の run を取り消し (組は PR の番号で分け、main の push は実行中を止めず、待っている古い run だけを置き換える)、closed の run と取り消された run ではジョブを始めず、下書きの PR では早い検査だけを走らせて下書きを外したときに全てを走らせ、配布の実行ファイルがある道具はソースから作らず、PR ごとの変異試験は一つのジョブ (10 件まで) で残りは夜間が変異の数から決めた shard で当て、変異試験の増分ビルドは rust-cache に上書きされない形で渡し、Windows のジョブはツールチェーン・cargo のキャッシュ・一時ファイルを D: に置き、Kani の証明は crate ごとに一度のコンパイルで全て解き (任意の値は Vec に集めず配列に選ぶ)、rust-cache は target/ の下を使う前に戻し、PR がこぞって足す台帳は名前の順に並べる",
     check: ci_queue,
-    breaks: &[ledgers_unordered, checkout_before_cache, no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, no_cancel, ref_group, main_per_commit, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked, kani_collected],
+    breaks: &[ledgers_unordered, checkout_before_cache, no_closed, no_ready, heavy_on_draft, light_skipped, tool_from_source, no_cancel, ref_group, main_per_commit, open_job, always_job, fixed_shards, sharded_pr, env_incremental, script_incremental, mutants_debug, temp_on_c, kani_per_proof, kani_unrun, kani_unchecked, kani_picked, kani_collected],
 };

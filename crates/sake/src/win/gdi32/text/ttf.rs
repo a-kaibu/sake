@@ -36,6 +36,8 @@ pub struct Ttf {
     pub head_box: (i16, i16, i16, i16),
     /// hhea の ascender・descender・lineGap。
     pub hhea: Option<(i16, i16, i16)>,
+    /// hhea の minLeftSideBearing。
+    pub left_bearing: Option<i16>,
     /// maxp の numGlyphs。
     pub num_glyphs: u16,
     /// OS/2 表。
@@ -59,6 +61,7 @@ impl Clone for Ttf {
             upm: self.upm,
             head_box: self.head_box,
             hhea: self.hhea,
+            left_bearing: self.left_bearing,
             num_glyphs: self.num_glyphs,
             os2: self.os2,
             fixed_pitch: self.fixed_pitch,
@@ -136,6 +139,18 @@ impl<'a> Tables<'a> {
             }
         }
         None
+    }
+
+    /// 指定したタグの表の、ファイルの頭からの位置。
+    ///
+    /// # 契約
+    /// - 拒む: 指定したタグの表がなければ `None`
+    /// - 後: 一覧で最初にタグの合う表の位置 @test(the_linear_sizes_are_read)
+    ///
+    /// 篩型で絞らない: タグはどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, [u8; 4]) -> Option<usize>)]
+    pub(super) fn position(&self, tag: [u8; 4]) -> Option<usize> {
+        self.entries.iter().find(|entry| entry.0 == tag).map(|entry| entry.1)
     }
 }
 
@@ -486,14 +501,14 @@ pub fn parse(bytes: &[u8]) -> Option<Ttf> {
     };
     let glyphs = outlines(&list, num_glyphs, long_loca)?;
     let family = match list.get(*b"name") {
-        Some(name) => super::sysface::family_names(name)?.1,
+        Some(name) => super::sysface::family_names(name)?.english,
         None => Vec::new(),
     };
     let cmap = match list.get(*b"cmap") {
         Some(cmap) => character_map(cmap)?,
         None => Vec::new(),
     };
-    Some(Ttf { upm, head_box, hhea, num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family })
+    Some(Ttf { upm, head_box, hhea, left_bearing: header.as_ref().and_then(|header| header.i16(12)), num_glyphs, os2, fixed_pitch, advances, glyphs, cmap, family })
 }
 
 /// # 契約

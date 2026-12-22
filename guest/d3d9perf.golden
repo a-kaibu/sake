@@ -1,0 +1,269 @@
+d3d9perf: start
+d3d9=0x00000001
+Direct3DCreate9 0x00000001 0x000004d2
+Direct3DCreate9Ex 0x00000001 0x000004d2
+Direct3DShaderValidatorCreate9 0x00000001 0x000004d2
+DebugSetMute 0x00000001 0x000004d2
+DebugSetLevel 0x00000001 0x000004d2
+PSGPError 0x00000001 0x000004d2
+PSGPSampleTexture 0x00000001 0x000004d2
+D3DPERF_BeginEvent 0x00000001 0x000004d2
+D3DPERF_EndEvent 0x00000001 0x000004d2
+D3DPERF_GetStatus 0x00000001 0x000004d2
+D3DPERF_QueryRepeatFrame 0x00000001 0x000004d2
+D3DPERF_SetMarker 0x00000001 0x000004d2
+D3DPERF_SetOptions 0x00000001 0x000004d2
+D3DPERF_SetRegion 0x00000001 0x000004d2
+end.first=0xffffffff error=0x0000007e
+begin=0xffffffff error=0x000004d2
+begin=0xffffffff error=0x000004d2
+end=0xffffffff error=0x000004d2
+end=0xffffffff error=0x000004d2
+end=0xffffffff error=0x000004d2
+marker=0x00000000 error=0x000004d2
+region=0x00000000 error=0x000004d2
+repeat=0x00000000 error=0x000004d2
+status=0x00000000 error=0x000004d2
+options=0x00000000 error=0x000004d2
+status=0x00000000 error=0x000004d2
+options=0x00000000 error=0x000004d2
+mute=0x00000000 error=0x000004d2
+validator=0x00000001
+validator.same=0x00000000
+addref=0x00000002
+release=0x00000001
+instruction.early=0x80004005
+end.early=0x80004005
+early
+ begin=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+validator.release=0x00000000
+good_vs
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x00000000
+good_ps
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x00000000
+good_ps.0
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x00000000
+range_ps
+ begin=0x00000000
+ instruction=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000000c8 context=0x00000001 (Source param) Invalid register number: 32. Max allowed for this type is 31.
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x80004005
+unread_ps
+ begin=0x00000000
+ instruction=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000000cc context=0x00000001 Read of uninitialized components(*) in r3: *r/x/0 *g/y/1 *b/z/2 *a/w/3
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x80004005
+opcode_ps
+ begin=0x00000000
+ instruction=0x00000000
+  report file=shader.txt line=0x00000002 flags=0x00000002 id=0x000000be context=0x00000001 Instruction not supported by version ps_2_0 pixel shader.
+ instruction=0x00000000
+ instruction=0x00000000
+  report file=(null) line=0x00000000 flags=0x00000006 id=0x00000195 context=0x00000001 Pixel shader must minimally write to oC0 (with a mov instruction).
+ end=0x80004005
+partial_vs
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x00000000
+empty_ps
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x00000195 context=0x00000001 Pixel shader must minimally write to oC0 (with a mov instruction).
+ end=0x80004005
+version_ps
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x000000de context=0x00000001 Version Token: Shader version ps_9_0 is not supported. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+comment_ps
+  report file=(null) line=0xffffffff flags=0x00000000 id=0x000000eb context=0x00000001 IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.
+ begin=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+again
+  report file=(null) line=0x00000000 flags=0x00000000 id=0x000000eb context=0x00000001 IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.
+ begin=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+validator.release=0x00000000
+wide_vs11
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+  report file=shader.txt line=0x0000001e flags=0x00000002 id=0x000001e1 context=0x00000001 Scalar output registers (oFog, oPts) must have full write mask.
+ instruction=0x00000000
+  report file=shader.txt line=0x0000001f flags=0x00000002 id=0x000001e1 context=0x00000001 Scalar output registers (oFog, oPts) must have full write mask.
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x80004005
+wide_vs20
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+  report file=shader.txt line=0x00000020 flags=0x00000002 id=0x000001e3 context=0x00000001 Scalar output registers (oFog, oPts) must have full write mask.
+ instruction=0x00000000
+  report file=shader.txt line=0x00000021 flags=0x00000002 id=0x000001e3 context=0x00000001 Scalar output registers (oFog, oPts) must have full write mask.
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x80004005
+indexed_vs20
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x00000000
+unwritten_a0_vs20
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x00000000
+last_constant_vs
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+  report file=shader.txt line=0x00000004 flags=0x00000002 id=0x000001ae context=0x00000001 When writing to scalar output register, mov instruction must use replicate swizzle on source parameter(s), in order to select single component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ instruction=0x00000000
+  report file=shader.txt line=0x00000005 flags=0x00000002 id=0x000001ae context=0x00000001 When writing to scalar output register, mov instruction must use replicate swizzle on source parameter(s), in order to select single component. i.e. .x | .y | .z | .w (or rgba equivalent)
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x80004005
+comment_ps
+ begin=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ instruction=0x00000000
+ end=0x00000000
+version_ps
+ begin=0x00000000
+  report file=(null) line=0xffffffff flags=0x00000006 id=0x000000de context=0x00000001 Version Token: Shader version ps_9_0 is not supported. Aborting pixel shader validation.
+ instruction=0x80004005
+ instruction=0x80004005
+ end=0x80004005
+  report file=(null) line=0xffffffff flags=0x00000000 id=0x000000eb context=0x00000001 IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.
+begin.aborted=0x80004005
+  report file=(null) line=0x00000000 flags=0x00000000 id=0x000000eb context=0x00000001 IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.
+begin.aborted=0x80004005
+validator.release=0x00000000
+d3d9perf: end
