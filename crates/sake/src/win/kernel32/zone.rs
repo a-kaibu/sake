@@ -20,6 +20,7 @@ use crate::win::error::WinError;
 use super::Kernel32;
 use super::clock::{DAY_SECONDS, LARGEST, SECOND, TIME_ZONE_ID_UNKNOWN, ZONE_INFO_LEN, calendar, get_system_time_as_file_time, month_length};
 use super::dostime::{days_before, from_fields};
+use super::path::ascii_eq;
 
 /// 時差の決まりの関数。
 pub static APIS: [Api; 5] = [
@@ -115,7 +116,7 @@ impl Zone {
         }
         let (summer_bias, winter_bias) = (self.bias.wrapping_add(daylight_bias), self.bias.wrapping_add(standard_bias));
         let year = match way {
-            Way::ToLocal => shifted(ticks, self.bias, Way::ToLocal).map_or(own_year, |local| year_of(local)),
+            Way::ToLocal => shifted(ticks, self.bias, Way::ToLocal).map_or(own_year, year_of),
             Way::ToUtc => own_year,
         };
         let edge = |cut: &Cut, before: i32| {
@@ -375,9 +376,8 @@ fn get_time_zone_information_for_year(ctx: &mut Ctx<'_, '_, Kernel32>, (_year, z
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[u16]) -> Option<i32>)]
 fn named_bias(key: &[u16]) -> Option<i32> {
-    let name = String::from_utf16(key).ok()?;
     for (bias, known) in FIXED_ZONES {
-        if name.eq_ignore_ascii_case(known) {
+        if ascii_eq(key, known.as_bytes()) {
             return Some(bias);
         }
     }

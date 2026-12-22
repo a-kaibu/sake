@@ -79,7 +79,18 @@ fn read_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, addr: u32) -> Result<Result<u
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn get_system_time_as_file_time(ctx: &mut Ctx<'_, '_, Kernel32>, (out,): (u32,)) -> Result<Reply, End> {
     let now = ctx.env().host.wall().utc;
-    Ok(ctx.write_or_raise(Va::new(out), &now.to_le_bytes())?.err().unwrap_or(Reply::Return(0)))
+    Ok(ctx.write_or_raise(Va::new(out), &file_time(now))?.err().unwrap_or(Reply::Return(0)))
+}
+
+/// 1601 年からの 100 ナノ秒 `ticks` の FILETIME。
+///
+/// # 契約
+/// - 後: dwLowDateTime、dwHighDateTime の順の 8 バイト @kani(file_time_is_low_then_high)
+///
+/// 篩型で絞らない: 時刻は u64 の全ての値をとる
+#[flux_rs::sig(fn(u64) -> [u8; 8])]
+const fn file_time(ticks: u64) -> [u8; 8] {
+    ticks.to_le_bytes()
 }
 
 /// 地方時の情報を書く。

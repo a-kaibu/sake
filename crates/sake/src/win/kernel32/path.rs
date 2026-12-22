@@ -80,7 +80,7 @@ fn ascii_units(text: &[u8]) -> Vec<u16> {
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (比べるだけ)
 #[flux_rs::spec(fn(&[u16], &[u8]) -> bool)]
-fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
+pub(super) fn ascii_eq(units: &[u16], text: &[u8]) -> bool {
     units.len() == text.len() && units.iter().zip(text).all(|(unit, byte)| u8::try_from(*unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(byte)))
 }
 

@@ -549,7 +549,7 @@ mod tests {
             ("hmm'C''D'ss'C''D'tt'G'", "145CDPG"),
         ] {
             let format: Vec<u16> = format.encode_utf16().collect();
-            assert_eq!(String::from_utf16_lossy(&time.render(&format, Language::English, false, without_seconds)), expected);
+            assert_eq!(time.render(&format, Language::English, false, without_seconds), expected.encode_utf16().collect::<Vec<u16>>());
         }
     }
 
