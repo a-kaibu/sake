@@ -22,7 +22,7 @@ use crate::win::error::WinError;
 
 use super::Kernel32;
 use super::folders::Chars;
-use super::localename::default_locale_name;
+use super::localename::{default_locale_name, is_listed};
 use super::lookup::read_units;
 use super::nls::default_locale;
 use super::path::terminated;
@@ -230,8 +230,8 @@ impl Accepted {
 /// 名前 `name` の地域の番号。
 ///
 /// # 契約
-/// - 拒む: 表に無く、[`Accepted::accepts`] でない名前は `None`
-/// - 後: 表の名前 (別の書き方を含む) は、`neutral` ならその番号、でなければ国のある地域の番号。表に無い正しい形の名前は [`UNNUMBERED`] @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localetab::the_default_host_matches_windows)
+/// - 拒む: どの表にも無く、[`Accepted::accepts`] でない名前は `None`
+/// - 後: 表の名前 (別の書き方を含む) は、`neutral` ならその番号、でなければ国のある地域の番号。番号の無い列挙される地域 ([`is_listed`]) と、表に無い正しい形の名前は [`UNNUMBERED`] @test(sake::guests localeids::the_default_host_matches_windows) @test(sake::guests localetab::the_default_host_matches_windows)
 /// - 変える: accepted
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (表を引くだけ)
@@ -242,6 +242,8 @@ fn id_of(accepted: &mut Accepted, name: &[u16], neutral: bool) -> Option<u32> {
     }
     match ALIASES.iter().find(|alias| same_name(name, alias.name)) {
         Some(alias) => Some(if neutral { alias.id } else { alias.specific_id }),
+        // 番号の無い、列挙される地域は、表の名前なので `_` をどこにでも置ける。
+        None if is_listed(name) => Some(UNNUMBERED),
         None => accepted.accepts(name).then_some(UNNUMBERED),
     }
 }
@@ -407,6 +409,8 @@ mod tests {
             assert_eq!(numbered(own).map(|found| found.name), Some(known.name));
             assert_eq!(id_of(&mut Accepted::default(), &units(known.name), false), Some(known.specific_id));
         }
+        // 番号の無い列挙される地域は、初めてでも `_` で書ける。
+        assert_eq!(id_of(&mut Accepted::default(), &units("zh_Hans_HK"), false), Some(super::UNNUMBERED));
     }
 
     #[test]
