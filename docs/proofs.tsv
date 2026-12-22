@@ -1,6 +1,18 @@
 absent_device_names	16	9 バイトまでの全てのバイト列の名前
 account_name_room	1	入れ物の大きさの全ての 32 ビットの値
+acm_adpcm_blocks	1	二つの圧縮、二つのチャンネルの数、全ての 16 ビットのブロックの大きさ、全ての 0 でない周波数
+acm_adpcm_narrow	1	全ての 32 ビットの値と全てのバイト
 acm_handle_ordinals	1	任意の番号と任意の 32 ビットのハンドル。駆動部の番号と開いた駆動部のハンドルの両方の並び。表の引き方とゲストの読み書きを除く
+acm_ima_steps	1	全ての頭と、差分を渡す全てのバイト
+acm_metric_answers	1	全ての問いと、65535 までの駆動部の数
+acm_ms_steps	1	全ての頭と、差分を渡す全てのバイト。標本の値の式は係数が 0 の組だけで確かめる (他の組は guest/acmadpcm.c の縦断試験)
+acm_pcm_levels	1	全ての 8 ビットの標本と全ての 16 ビットの標本
+acm_pcm_pace	1	255 までの 0 でない周波数の全ての組と、大きい方の周波数より小さい全ての誤差からの一フレーム
+acm_pcm_room	1	255 までの 0 でない周波数の全ての組、全てのチャンネルとビット数、255 バイトまでの出力先
+acm_pcm_shapes	1	全ての 16 ビットのチャンネルの数とビット数
+acm_pcm_sizes	1	31 までの 0 でない周波数の全ての組、全てのチャンネルとビット数、63 バイトまでの大きさ
+acm_prepared_buffers	1	全ての番地と大きさの組
+acm_stream_flags	1	全てのハンドルと旗
 acm_version_word	1	値を持たない (版の語は決まっている)
 add_and_sub_stay_in_width	1	全ての幅、全ての 32 ビットの値、全てのキャリー
 address_module_reply_is_bounded_to_no_refcount	1	GetModuleHandleExW の旗 6 と全てのアドレス (ex_request)。NULL の他はアドレスから引き、読み込んだ数を変えないこと
@@ -131,6 +143,8 @@ f80_log_and_exp_never_panic	1	全ての 80 ビットの値と方向での FYL2X�
 f80_mul_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
 f80_scale_never_panics	1	全ての 80 ビットの値の組と丸めの方向での FSCALE。±0 でずらした正規化数はそのまま。値は実機の比較
 f80_sqrt_never_panics	1	全ての 80 ビットの値、全ての精度と丸めの方向。整数の平方根は任意の値に置き換える (値は TestFloat の比較と isqrt_is_the_floor_root)
+fields_do_not_carry	7	6 バイトの全ての内容、全ての位置・番地・書き方、足し込むかどうか
+fields_never_pass_the_end	8	6 バイトまでの全てのバイト列と全ての位置
 file_attribute_bits_of_files	1	一時ファイルかの両方
 file_flush_refusal	1	ファイルでないものと、書けるか否か
 file_lock_words	1	位置と長さの四つの語の全ての u32
@@ -358,13 +372,17 @@ registry_query_delivery	1	u32 の全ての番地と大きさ
 release_counts_down	1	表の DLL を放した後の読み込んだ数 (after_release)。全ての数と、import の有無
 reorder_index	1	order::reinsert_at: 長さ 4 までの並びの全ての from と at
 replaced_file_kinds	1	任意の 64 ビットの長さ
+resource_spans_stay_in_the_file	1	全てのファイルの長さ・区画の番号・数・幅
 resource_wide_ascii_units	1	全ての UTF-16 の語
 rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加のバイト・名前。11 の欄
 section_init_and_delete	33	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
 section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
 section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つときの SpinCount と記録を付けるかと記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
+sectors_scale_without_wrapping	1	全ての区画の番号と幅
 seek_moves_within_signed_positions	1	moved: 全ての 64 ビットの位置と符号つきの 64 ビットの距離
+segment_numbers_are_inside_the_table	1	全ての番号とセグメントの数
 seh_block_round_trip	29	配送の状態の全ての欄と、置く番地の全ての 32 ビットの値
+selectors_name_their_place	1	全ての位置と、セグメントレジスタの全ての値
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 shell_execute_answer	2	全てのハンドル
 shell_execute_command	8	2 バイトの名前と引数の全て
@@ -377,6 +395,8 @@ shifts_never_panic_and_stay_in_width	1	全ての種類、全ての幅、全て�
 shifts_write_carry_and_overflow_when_the_count_is_not_zero	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 signed_division_never_panics	1	全ての幅、全ての被除数と除数
 single_trunc	1	任意の 32 ビットのビット列
+sites_never_overlap	6	5 バイトの全ての内容、全ての始まり、全ての書き方
+sizes_name_sixty_four_kilobytes_by_zero	1	全ての 16 ビットの長さ
 slist_empty_header	1	InitializeSListHead の空の頭は次の項目・深さ・数が 0
 sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と両方の地域。測った文字は 0x01-0x7F、NORM_IGNORECASE で大文字は小文字と同じものをキーに足し、区別と大文字と小文字の重みは測った値
 sort_order_follows_primary_weights	3	主の重みだけの一文字は part で主の重みだけが違い、大文字は小文字と同じ主の重み (両方の地域)
@@ -392,6 +412,7 @@ tick_clock_phase_is_monotonic	1	任意の順序のある二つの u64 ナノ秒�
 tick_clock_rounding_error_is_bounded	1	全ての位相差と割り込み・ミリ秒未満の余り。整数ミリ秒での誤差は -16 から +1。タイマー配送を除く
 tick_clock_scale_is_exact	1	全ての u64 ナノ秒から生じうる割り込み数。正の拡大率で積があふれず、ナノ秒からミリ秒への整数除算と同じ比率になる
 tick_words_round_trip	1	任意の 64 ビットの整数、二語からの復元と下位語の剰余。ゲストのレジスタへの反映は縦断試験
+tiles_cover_the_block	1	全ての頭・長さ・何番目か
 time_stamp_follows_the_clock	1	全ての二つの時刻
 tls_expansion_cells	1	TLS の番号の置き場 (slots.rs の cell、TlsExpand が受け付ける番号)。任意の u32 の番号と TEB の番地。ゲストのメモリへの書き込みと頁の確保を除く
 toolhelp_entry_checks	1	dwSize の全ての 32 ビットの値と、写しの有無
@@ -575,9 +596,24 @@ winmm_chunk_end	1	全ての 32 ビットの中身の始まりと大きさ
 winmm_chunk_words	6	任意の 5 語
 winmm_find_accepts	6	全ての 32 ビットの旗、任意の探す塊と見つけた塊の名前と種類
 winmm_fourcc_padding	6	長さ 0 から 5 の任意のバイト列と大文字にするかどうか、任意の位置
+winmm_mmio_disk_moves	2	任意の状態と任意の答え
+winmm_mmio_given_fields	2	二つの任意の状態
 winmm_mmio_handles	1	全ての 32 ビットの次の番号
-winmm_mmio_memory_info	1	全ての 32 ビットの fccIOProc・pIOProc・cchBuffer・pchBuffer
-winmm_mmio_readable	1	全ての 32 ビットの大きさ・その中の位置・求める数
+winmm_mmio_info_words	2	全ての 18 語の MMIOINFO と番号
+winmm_mmio_memory_info	3	全ての 18 語の MMIOINFO と、確保した全ての 32 ビットの番地
+winmm_mmio_memory_write	2	入れ物の欄が正しい全ての状態、全ての 32 ビットの番地と数 (伸ばさない指定)
+winmm_mmio_opening	1	全ての 32 ビットの旗
+winmm_mmio_read_copies	3	入れ物の欄が正しく書いたままの中身の無い全ての状態 (読める中身が残る)、回らない番地の全ての範囲 (長さは 31 ビット)
+winmm_mmio_read_filled	3	入れ物の欄が正しく書いたままの中身の無い全ての状態 (読める中身が尽きた)、入れ物の大きさまでの任意の数の答え、回らない番地の全ての範囲 (長さは 31 ビット)
+winmm_mmio_readable	2	入れ物の欄が正しい全ての状態、全ての 32 ビットの番地と数
+winmm_mmio_replay	21	任意の状態と、任意の値と状態の一つの答え
+winmm_mmio_requests	1	全ての 32 ビットの旗
+winmm_mmio_seek_inside	2	入れ物の欄が正しい全ての状態と全ての 32 ビットの目当て
+winmm_mmio_spans	1	全ての 32 ビットの二つの番地
+winmm_mmio_write_back	3	入れ物の欄が正しい全ての状態と任意の一つの答え
+winmm_mmio_write_copies	3	入れ物の欄が正しく書いたままの中身の無い全ての状態、写す前と一度写した後、回らない番地の全ての範囲 (長さは 31 ビット)
 winmm_movie_motion	1	任意の始まり・動画の時刻・二つの時計の時刻
 ws2_startup_versions	1	u16 の全ての版
 wts_registrations	1	任意の 32 ビットの種類、登録の任意の 32 ビットの数と全ての範囲の組
+xinput_absent_answers	1	全ての 32 ビットの番号と BOOL、他の引数の正しさの両方
+xinput_absent_strokes	1	全ての 32 ビットの番号と BOOL、版と入れ物の有無の全ての組
