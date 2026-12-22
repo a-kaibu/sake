@@ -4,19 +4,37 @@ use crate::win::cases::DdrawCase;
 use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, adopt, drop_ref, lend, new_object, read_in, read_rect, read_words, retain, surface, write_out, write_words};
 use super::super::blit::Transfer;
 use super::super::surface::copy as copy_surface;
-use super::super::tables::{GUID_HAL, GUID_RGB, GUID_TNL, STATE_DEFAULTS};
-use super::super::{Device7 as Device7State, Kind};
-use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, d3d7_device, device7, device7_mut, mat_mul};
+use super::super::tables::{GUID_HAL, GUID_RGB, GUID_TNL, HAL_DEVICE_CAPS, RGB_CAPS, STATE_DEFAULTS};
+use super::super::{Device7 as Device7State, Kind, Rasterizer};
+use super::{DDERR_INVALIDSURFACETYPE, DDERR_NO3D, E_INVALIDARG, any_device7, d3d7_device, device7, device7_mut, mat_mul};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::win::api::unsupported;
 use crate::win::{Reply, state};
 
+/// 装置の GUID が指す描く仕組み。
+///
+/// # 契約
+/// - 拒む: RGB Emulation・HAL・T&L HAL のどれでもない GUID なら `None`
+/// - 後: GUID の描く仕組み @test(sake::guests d3d7hal::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: バイトはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<Rasterizer>)]
+fn rasterizer_of(guid: &[u8]) -> Option<Rasterizer> {
+    match guid {
+        _ if guid == GUID_RGB => Some(Rasterizer::Rgb),
+        _ if guid == GUID_HAL => Some(Rasterizer::Hal),
+        _ if guid == GUID_TNL => Some(Rasterizer::Tnl),
+        _ => None,
+    }
+}
+
 /// # 契約
 /// - 拒む: IDirect3D7 のオブジェクトでない、読めない GUID、描画先が DirectDraw のオブジェクトでない、
-///   書けない出力先なら `End`。知らない GUID は E_INVALIDARG、HAL・T&L HAL は DDERR_NO3D、
-///   DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE
+///   書けない出力先なら `End`。知らない GUID は E_INVALIDARG、
+///   DDSCAPS_3DDEVICE の無い面は DDERR_INVALIDSURFACETYPE、ビデオメモリに無い面の HAL・T&L HAL は DDERR_NO3D で、
+///   後の二つは出力先に NULL を書く @test(sake::guests d3d7hal::the_default_host_matches_windows)
 /// - 後: 面を描画先に持ちレンダーステートを既定にした装置を参照の数 1 で作り、面と IDirect3D7 の参照を
 ///   一つずつ増やして DirectDraw の子に数え、その番地を書いて DD_OK
 /// - 変える: ctx
@@ -29,20 +47,20 @@ pub(in crate::win::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
     const API: &str = "IDirect3D7::CreateDevice";
     let device = d3d7_device(ctx, API, this)?;
     let wanted = read_in(ctx, API, guid, 16)?;
-    if wanted == GUID_HAL || wanted == GUID_TNL {
-        // 実機: HAL・T&L HAL の装置はこのマシンでは作れない (測定マシンは古いハードウェアの加速を持たない)。
-        return Ok(Reply::Return(DDERR_NO3D));
-    }
-    if wanted != GUID_RGB {
-        return Ok(Reply::Return(E_INVALIDARG));
-    }
-    let surface_d3d = match ctx.dll().objects.get(&surface).map(|object| &object.kind) {
-        Some(Kind::Surface(target)) => target.d3d,
+    let Some(rasterizer) = rasterizer_of(&wanted) else { return Ok(Reply::Return(E_INVALIDARG)) };
+    let (surface_d3d, in_video) = match ctx.dll().objects.get(&surface).map(|object| &object.kind) {
+        Some(Kind::Surface(target)) => (target.d3d, target.caps() & super::super::DDSCAPS_VIDEOMEMORY != 0),
         Some(_) => return Err(unsupported(API, DdrawCase::NotDirectDrawSurface)),
         None => return Err(unsupported(API, DdrawCase::NotDirectDrawObject)),
     };
-    if !surface_d3d {
-        return Ok(Reply::Return(DDERR_INVALIDSURFACETYPE));
+    let refused = match (surface_d3d, rasterizer, in_video) {
+        (false, _, _) => Some(DDERR_INVALIDSURFACETYPE),
+        (true, Rasterizer::Hal | Rasterizer::Tnl, false) => Some(DDERR_NO3D),
+        (true, Rasterizer::Hal | Rasterizer::Tnl, true) | (true, Rasterizer::Rgb, _) => None,
+    };
+    if let Some(error) = refused {
+        write_out(ctx, API, out, &[0; 4])?;
+        return Ok(Reply::Return(error));
     }
     retain(ctx, API, surface)?;
     // 実機: 装置の作成で IDirect3D7 の参照は増えない — 本体の持つ参照だけが残る
@@ -58,7 +76,7 @@ pub(in crate::win::ddraw) fn create_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this, 
     }
     let viewport = initial_viewport(ctx, surface);
     let transforms = identity_transforms();
-    let kind = Kind::Device7(Box::new(Device7State { device, d3d: this, surface, vertex_buffer: None, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01ff_f000, [0x4500_0000, 0, 0x4500_0000, 0]), clip_planes: Vec::new() }));
+    let kind = Kind::Device7(Box::new(Device7State { rasterizer, device, d3d: this, surface, vertex_buffer: None, states, in_scene: false, viewport, transforms, textures: Vec::new(), texstates: Vec::new(), material: [0; 17], lights: Vec::new(), recording: None, state_blocks: Vec::new(), clip_status: (0x01ff_f000, [0x4500_0000, 0, 0x4500_0000, 0]), clip_planes: Vec::new() }));
     let addr = new_object(ctx, &super::super::vtables::IDIRECT3DDEVICE7, kind)?;
     adopt(ctx, API, device)?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
@@ -183,9 +201,9 @@ pub(in crate::win::ddraw) fn get_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 
 
 /// # 契約
-/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でなければ `End`、書けない出力先なら `End`
-/// - 後: D3DDEVICEDESC7 の 236 バイトを書く — このマシンで作れるのは RGB Emulation だけ
-///   なので RGB の caps (d3d7rt.golden — 列挙の caps と同じ) @test(sake::guests d3d7rt::the_default_host_matches_windows)
+/// - 拒む: オブジェクトが無いか IDirect3DDevice7 でないか、値を測っていない T&L HAL か、書けない出力先なら `End`
+/// - 後: D3DDEVICEDESC7 の 236 バイトを書く。RGB Emulation は列挙の値と同じ (d3d7rt.golden)、HAL は
+///   [`HAL_DEVICE_CAPS`] @test(sake::guests d3d7rt::the_default_host_matches_windows) @test(sake::guests d3d7hal::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書き込みの途中で止まりうる
 ///
@@ -193,8 +211,12 @@ pub(in crate::win::ddraw) fn get_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (th
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn get_device_caps(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetCaps";
-    let _ = device7(ctx.dll(), API, this)?;
-    write_out(ctx, API, caps, super::super::tables::RGB_CAPS)?;
+    let bytes = match any_device7(ctx.dll(), API, this)?.rasterizer {
+        Rasterizer::Rgb => RGB_CAPS,
+        Rasterizer::Hal => HAL_DEVICE_CAPS.as_slice(),
+        Rasterizer::Tnl => return Err(unsupported(API, DdrawCase::HardwareDevice)),
+    };
+    write_out(ctx, API, caps, bytes)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -451,11 +473,11 @@ pub(in crate::win::ddraw) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dst, poin
     let _ = device7(ctx.dll(), API, this)?;
     let (dst_plane, dst_texture) = {
         let surface = surface(ctx.dll(), API, dst)?;
-        (surface.plane, surface.texture)
+        (surface.plane, surface.is_texture())
     };
     let (src_plane, src_texture) = {
         let surface = surface(ctx.dll(), API, src)?;
-        (surface.plane, surface.texture)
+        (surface.plane, surface.is_texture())
     };
     if !dst_texture || !src_texture || dst_plane.width() != src_plane.width() || dst_plane.height() != src_plane.height() {
         return Ok(Reply::Return(DDERR_INVALIDPARAMS));
