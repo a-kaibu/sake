@@ -166,48 +166,6 @@ static void strings_of(void *strings) {
     }
 }
 
-static void information(const char *name, void *font) {
-    DWORD id;
-    for (id = 0; id <= 26; id++) {
-        void *strings = (void *)MARK;
-        BOOL exists = 9;
-        HRESULT hr;
-        SetLastError(MARK);
-        hr = SLOT(font, 9, STRINGSFN)(font, id, &strings, &exists);
-        add("info.");
-        add(name);
-        add_field(".", id);
-        add(" hr=");
-        add_hex((DWORD)hr, 8);
-        add_field(" exists=", (DWORD)exists);
-        add_field(" out=", kind_of(strings));
-        add_field(" error=", GetLastError());
-        if (hr == 0 && strings != NULL) {
-            DWORD count = SLOT(strings, 3, GETFN)(strings);
-            DWORD i;
-            for (i = 0; i < count; i++) {
-                DWORD k, length = 0;
-                text[0] = 0;
-                SLOT(strings, 6, TEXTFN)(strings, i, text, COUNT(text));
-                add(" ");
-                add_wide(text);
-                text[0] = 0;
-                SLOT(strings, 8, TEXTFN)(strings, i, text, COUNT(text));
-                SLOT(strings, 7, LENGTHFN)(strings, i, &length);
-                add_field(" length=", length);
-                for (k = 0; k < 60 && text[k] != 0; k++) {
-                }
-                text[k] = 0;
-                add(" \"");
-                add_wide(text);
-                add("\"");
-            }
-            release(strings);
-        }
-        flush();
-    }
-}
-
 static void characters(const char *name, void *font) {
     static const DWORD POINTS[] = {0, 0x20, 0x41, 0x7F, 0xA0, 0xA5, 0x3042, 0x4E00, 0x9FA5, 0xD800, 0xFF71, 0xFFFF, 0x10000, 0x1F600, 0x2000B, 0x10FFFF, 0x110000, 0xffffffffu};
     DWORD i;
