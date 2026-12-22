@@ -86,7 +86,7 @@ pub(super) struct Validator {
 }
 
 /// 報告の関数に渡す一つの報告。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 struct Report {
     /// ファイルの名前と行。
     place: (u32, u32),
@@ -132,18 +132,17 @@ impl Validator {
     /// 篩型で絞らない: 整数を受け取らない (段階を見るだけ)
     #[flux_rs::spec(fn(&mut Self) -> Option<(Option<Report>, u32)>)]
     fn begin(&mut self) -> Option<(Option<Report>, u32)> {
-        match &mut self.phase {
-            Phase::Fresh | Phase::Idle => {
-                self.phase = Phase::Begun;
-                Some((None, D3D_OK))
-            }
+        let (next, report, value) = match &self.phase {
+            Phase::Begun | Phase::Open { .. } => return None,
+            Phase::Fresh | Phase::Idle => (Phase::Begun, None, D3D_OK),
             Phase::Aborted { line } => {
-                let place = (0, std::mem::replace(line, 0));
-                Some((Some(Report { place, scope: Scope::Calls, id: 0xEB, text: "IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.".to_owned() }), E_FAIL))
+                let text = "IDirect3DShaderValidator9::Begin called out of order. ::End must be called first.".to_owned();
+                (Phase::Aborted { line: 0 }, Some(Report { place: (0, *line), scope: Scope::Calls, id: 0xEB, text }), E_FAIL)
             }
-            Phase::Broken => Some((None, E_FAIL)),
-            Phase::Begun | Phase::Open { .. } => None,
-        }
+            Phase::Broken => (Phase::Broken, None, E_FAIL),
+        };
+        self.phase = next;
+        Some((report, value))
     }
 
     /// 命令 `words` (場所 `place`) の答えと次の段階。
@@ -229,7 +228,7 @@ impl Validator {
 /// - 拒む: 尽きた資源なら `End`
 /// - 後: 参照 1 の新しい IDirect3DShaderValidator9 @test(sake::guests d3d9perf::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — COM の区画を足す途中で資源が尽きて止まる
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, ()) -> Result<Reply, End>)]
 fn create_validator(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
     let kind = Kind::Validator(Box::new(Validator { report: 0, context: 0, phase: Phase::Fresh }));
@@ -243,7 +242,10 @@ fn create_validator(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
 /// - 後: `step` の報告と答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — `step` の途中で止まる
-fn step(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, step: impl FnOnce(&mut Validator) -> Option<(Option<Report>, u32)>) -> Result<Reply, End> {
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32, F) -> Result<Reply, End>)]
+fn step<F: FnOnce(&mut Validator) -> Option<(Option<Report>, u32)>>(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32, step: F) -> Result<Reply, End> {
     let validator = ctx.dll_mut().validator_mut(api, this)?;
     let (report, value) = step(validator).ok_or(unsupported(api, D3d9Case::ShaderRule))?;
     Ok(validator.answer(report, value))
@@ -291,7 +293,7 @@ pub(super) fn instruction(ctx: &mut Ctx<'_, '_, D3d9>, (this, file, line, from, 
 /// - 拒む: IDirect3DShaderValidator9 でないか、測っていない終わり方なら `End`
 /// - 後: [`Validator::end`] の答え @test(sake::guests d3d9perf::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — [`step`] と同じ
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]

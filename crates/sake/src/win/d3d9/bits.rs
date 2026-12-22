@@ -39,7 +39,7 @@ impl DepthFormat {
     ///
     /// # 契約
     /// - 後: [`DepthFormat::from_word`] の逆 @kani(d3d9_depth_formats)
-    #[flux_rs::spec(fn(Self) -> u32)]
+    #[flux_rs::spec(fn(Self) -> u32{v: v == 80 || v == 75 || v == 77})]
     pub(super) const fn word(self) -> u32 {
         match self {
             DepthFormat::D16 => 80,

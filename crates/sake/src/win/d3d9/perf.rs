@@ -60,6 +60,7 @@ fn end_event(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: D3DPERF_EndEvent が計測の道具を探す前なら `End`
 /// - 後: -1 @test(sake::guests d3d9perf::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (使わない)
@@ -73,6 +74,7 @@ fn begin_event(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (u32, u32)) -> Resu
 /// # 契約
 /// - 拒む: D3DPERF_EndEvent が計測の道具を探す前なら `End`
 /// - 後: 0 (計測の道具は無い) @test(sake::guests d3d9perf::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, ()) -> Result<Reply, End>)]
 fn get_status(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
@@ -84,6 +86,7 @@ fn get_status(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: D3DPERF_EndEvent が計測の道具を探す前なら `End`
 /// - 後: FALSE @test(sake::guests d3d9perf::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, ()) -> Result<Reply, End>)]
 fn query_repeat_frame(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {
@@ -95,6 +98,7 @@ fn query_repeat_frame(ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End>
 /// # 契約
 /// - 拒む: D3DPERF_EndEvent が計測の道具を探す前なら `End`
 /// - 後: 何も起こさない @test(sake::guests d3d9perf::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (使わない)
@@ -108,6 +112,7 @@ fn set_marker(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (u32, u32)) -> Resul
 /// # 契約
 /// - 拒む: D3DPERF_EndEvent が計測の道具を探す前なら `End`
 /// - 後: 何も起こさない @test(sake::guests d3d9perf::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (使わない)
@@ -121,6 +126,7 @@ fn set_options(ctx: &mut Ctx<'_, '_, D3d9>, (_options,): (u32,)) -> Result<Reply
 /// # 契約
 /// - 拒む: D3DPERF_EndEvent が計測の道具を探す前なら `End`
 /// - 後: 何も起こさない @test(sake::guests d3d9perf::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (使わない)
@@ -132,7 +138,9 @@ fn set_region(ctx: &mut Ctx<'_, '_, D3d9>, (_color, _name): (u32, u32)) -> Resul
 /// DebugSetMute。デバッグの版でない d3d9.dll は何も出力しないので、黙らせるものは無い。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: 何も起こさず、最後のエラーも変えない @test(sake::guests d3d9perf::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, ()) -> Result<Reply, End>)]
 fn debug_set_mute(_ctx: &mut Ctx<'_, '_, D3d9>, (): ()) -> Result<Reply, End> {

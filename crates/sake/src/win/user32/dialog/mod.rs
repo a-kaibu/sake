@@ -21,6 +21,9 @@ pub mod template;
 pub(super) mod items;
 pub(super) mod modal;
 mod show;
+mod units;
+pub use units::{centered, to_pixels};
+use units::{ansi, font_height};
 pub(super) mod owner;
 #[cfg(test)]
 mod tests;
@@ -39,11 +42,11 @@ use crate::win::user32::User;
 use crate::win::{Reply, state};
 use kome::ThreadId;
 use super::control::{self, Control, Kind, SystemClass};
+use super::defproc::{UIS_INITIALIZE, WM_CHANGEUISTATE};
 use super::seq::{Check, Done, Effect, Param, Send, Step, WindowPos};
 use owner::Opening;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
 use template::{Name, Template};
-use crate::win::kernel32::muldiv::mul_div;
 use crate::win::gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
@@ -86,10 +89,6 @@ const DWLP_DLGPROC: usize = 4;
 const WM_INITDIALOG: u32 = 0x0110;
 /// WM_NCDESTROY。
 const WM_NCDESTROY: u32 = 0x0082;
-/// WM_CHANGEUISTATE。
-const WM_CHANGEUISTATE: u32 = 0x0127;
-/// UIS_INITIALIZE。
-const UIS_INITIALIZE: u32 = 3;
 /// DM_GETDEFID。
 const DM_GETDEFID: u32 = 0x0400;
 /// DC_HASDEFID。
@@ -99,8 +98,6 @@ const SWP_END: u32 = 0x0097;
 /// 見えるダイアログを隠した WM_WINDOWPOSCHANGED の旗 (SWP_END に SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE と、隠した印。
 /// Windows 実機 guest/dxmenu.golden)。
 const SWP_ENDED: u32 = 0x2000_0000 | SWP_END | super::seq::SWP_NOCLIENTSIZE | super::seq::SWP_NOCLIENTMOVE;
-/// 画面の縦の論理の点の数 (LOGPIXELSY)。
-const LOGPIXELSY: i32 = 96;
 /// GetDialogBaseUnits (系の書体の 8 × 16。Windows 実機 guest/dialog.golden の base.units)。
 const SYSTEM_BASE_UNITS: u32 = 0x0010_0008;
 
@@ -148,66 +145,6 @@ pub enum DialogStep {
     UiState,
     /// メッセージの輪が渡したメッセージ。
     Dispatched,
-}
-
-/// ダイアログの単位 (x, y, cx, cy) を基準の単位 `units` で画素にする (各々を MulDiv。横は 4、縦は 8 で割る)。
-///
-/// # 契約
-/// - 後: x と cx は MulDiv(値, 横, 4)、y と cy は MulDiv(値, 縦, 8) (Windows 実機 guest/dialog.golden の map と子の rect) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_dialog_units_to_pixels)
-///
-/// 篩型で絞らない: 値はどの値でも (MulDiv で計算する)
-#[flux_rs::spec(fn([i32; 4], (i32, i32)) -> [i32; 4])]
-#[must_use]
-pub fn to_pixels([x, y, cx, cy]: [i32; 4], (across, down): (i32, i32)) -> [i32; 4] {
-    [mul_div(x, across, 4), mul_div(y, down, 8), mul_div(cx, across, 4), mul_div(cy, down, 8)]
-}
-
-/// 大きさ `size` の箱を範囲 `low`..`high` の真ん中に置いた左端 (Windows 実機 guest/dialog.golden の center_dx: 割り算は切り捨て)。
-///
-/// # 契約
-/// - 拒む: 左端が 32 ビットに収まらなければ `None`
-/// - 後: `low` + (`high` - `low` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_dialog_centered)
-///
-/// 篩型で絞らない: 値はどの値でも (64 ビットで計算して収まらなければ拒む)
-#[flux_rs::spec(fn(i32, i32, i32) -> Option<i32>)]
-#[must_use]
-pub fn centered(low: i32, high: i32, size: i32) -> Option<i32> {
-    let room = i64::from(high).checked_sub(i64::from(low))?.checked_sub(i64::from(size))?;
-    i32::try_from(i64::from(low).checked_add(room.checked_div(2)?)?).ok()
-}
-
-/// テンプレートの書体のポイントの LOGFONT の高さ (-MulDiv(ポイント, LOGPIXELSY, 72))。
-///
-/// # 契約
-/// - 後: 8 ポイントは -11 (Windows 実機 guest/dialog.golden の font.height) @test(sake::guests dialog::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ポイントはどの値でも (MulDiv で計算する)
-#[must_use]
-#[flux_rs::spec(fn(u16) -> i32)]
-fn font_height(points: u16) -> i32 {
-    mul_div(i32::from(points), LOGPIXELSY, 72).saturating_neg()
-}
-
-/// UTF-16 の文字列を設定の code page (ANSI) のバイトにする。
-///
-/// # 契約
-/// - 拒む: 1252 の、ASCII でも仮名でも漢字 (U+4E00 から U+9FFF) でもない文字、932 の文字の無い字なら `None`
-/// - 後: ASCII はそのまま、932 は WideCharToMultiByte(932) の厳密な変換のバイト、1252 の仮名と漢字は `?` (Windows guest/dxmenuja.golden の text) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(CodePage, &[u16]) -> Option<Vec<u8>>)]
-fn ansi(code_page: CodePage, units: &[u16]) -> Option<Vec<u8>> {
-    let ascii = |unit: u16| u8::try_from(unit).ok().filter(u8::is_ascii);
-    if let Some(bytes) = units.iter().map(|unit| ascii(*unit)).collect::<Option<Vec<u8>>>() {
-        return Some(bytes);
-    }
-    match code_page {
-        CodePage::Western => units.iter().map(|unit| ascii(*unit).or(matches!(unit, 0x3040..=0x30FF | 0x4E00..=0x9FFF).then_some(b'?'))).collect(),
-        CodePage::Japanese => {
-            let filled = crate::win::kernel32::codepage::encode_into(units, false, b'?', None);
-            (!filled.used).then_some(filled.bytes)
-        }
-    }
 }
 
 /// 追加のバイトの `offset` の語。
@@ -774,9 +711,9 @@ pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message:
 /// ダイアログの既定の処理。
 ///
 /// # 契約
-/// - 拒む: 既定の押しボタンの無い DM_GETDEFID、UIS_INITIALIZE (0) でない WM_CHANGEUISTATE、DefWindowProcA の拒むものなら `End`
+/// - 拒む: 既定の押しボタンの無い DM_GETDEFID、DefWindowProcA の拒むものなら `End`
 /// - 後: WM_SETFONT と WM_INITDIALOG は 0、WM_GETFONT はダイアログのフォント、DM_GETDEFID は既定の押しボタンの番号と DC_HASDEFID、
-///   WM_CHANGEUISTATE (UIS_INITIALIZE、0) は何も送らず 0、WM_SETCURSOR はカーソルを矢印にして 0、WM_SETFOCUS は終わっていなければ最初の WS_TABSTOP の子へフォーカスを渡し、WM_ERASEBKGND は WM_CTLCOLORDLG の答えのブラシで塗って 1、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
+///   WM_SETCURSOR はカーソルを矢印にして 0、WM_SETFOCUS は終わっていなければ最初の WS_TABSTOP の子へフォーカスを渡し、WM_ERASEBKGND は WM_CTLCOLORDLG の答えのブラシで塗って 1、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
 ///   (Windows 実機 guest/dialog.golden の font.after)。他は DefWindowProcA @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DefWindowProcA の失敗
@@ -814,8 +751,8 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
             let ask = Send { hwnd, message: control::repaint::WM_CTLCOLORDLG, wparam: Param::Value(wparam), lparam: Param::Value(hwnd.0), check: Check::Fill { hwnd, dc: wparam } };
             super::seq::run(ctx, thread, vec![Step::Send(ask)], Done::Value(TRUE))
         }
-        WM_CHANGEUISTATE if wparam == UIS_INITIALIZE && lparam == 0 => Ok(Reply::Return(0)),
-        WM_CHANGEUISTATE => Err(unsupported(API, User32Case::UnmeasuredUiState)),
+        // sake が送る番号 (sake-lint own-procedures): DefWindowProcA の答えのまま。
+        WM_CHANGEUISTATE => super::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam)),
         WM_NCDESTROY => {
             super::needs::delete_font(ctx, crate::win::gdi32::Hgdi(modal.font));
             super::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam))

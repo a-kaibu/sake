@@ -5,6 +5,9 @@
 
 use super::spi::Answer;
 
+#[cfg(kani)]
+mod proofs;
+
 include!(concat!(env!("OUT_DIR"), "/access_keys_table.rs"));
 
 /// 補助の設定の種類。
@@ -81,7 +84,7 @@ impl AccessKeys {
     ///
     /// # 契約
     /// - 後: cbSize の後の語 @test(sake::guests spikeys::the_default_host_matches_windows)
-    /// - 変える: なし
+    /// - 変える: self.sticky, self.toggle, self.filter
     ///
     /// 篩型で絞らない: 語はどの値でも (欄を返すだけ)
     #[flux_rs::spec(fn(&mut Self, Kind) -> &mut [u32])]

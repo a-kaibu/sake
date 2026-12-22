@@ -44,7 +44,7 @@ enum Place {
 ///
 /// # 契約
 /// - 拒む: 読めなければ `None`
-/// - 後: 値 @test(tests::every_menu_letter_matches_the_other_reader)
+/// - 後: 値 @test(every_menu_letter_matches_the_other_reader)
 ///
 /// 篩型で絞らない: 位置はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Reader, usize) -> Option<usize>)]
@@ -56,7 +56,7 @@ fn offset(eblc: &Reader<'_>, at: usize) -> Option<usize> {
 ///
 /// # 契約
 /// - 拒む: 点が 1 ビットでないか、横に並べる印が無いか、読めないか、どの副表の範囲にも無ければ `None`
-/// - 後: 表の順で最初の、範囲に `glyph` を含む副表 @test(tests::every_menu_letter_matches_the_other_reader)
+/// - 後: 表の順で最初の、範囲に `glyph` を含む副表 @test(every_menu_letter_matches_the_other_reader)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Reader, usize, u16) -> Option<(u16, usize)>)]
@@ -84,7 +84,7 @@ fn subtable(eblc: &Reader<'_>, size: usize, glyph: u16) -> Option<(u16, usize)> 
 ///
 /// # 契約
 /// - 拒む: 読めないか、モジュールの説明に無い形式の組か、まばらな番号に無ければ `None`
-/// - 後: 索引の指す場所 @test(tests::every_menu_letter_matches_the_other_reader)
+/// - 後: 索引の指す場所 @test(every_menu_letter_matches_the_other_reader)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Reader, u16, usize, u16) -> Option<Place>)]
@@ -135,7 +135,7 @@ fn place(eblc: &Reader<'_>, first: u16, table: usize, glyph: u16) -> Option<Plac
 ///
 /// # 契約
 /// - 拒む: 寸法の長さが違うか、点が足りなければ `None`
-/// - 後: 高さ・幅・horiBearingX・horiBearingY・horiAdvance の寸法と、行の境を詰めた上位のビットからの点 @test(tests::the_dots_are_packed_across_rows)
+/// - 後: 高さ・幅・horiBearingX・horiBearingY・horiAdvance の寸法と、行の境を詰めた上位のビットからの点 @test(the_dots_are_packed_across_rows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
 #[flux_rs::spec(fn(&[u8], &[u8]) -> Option<Bitmap>)]
@@ -150,7 +150,7 @@ fn unpacked(metrics: &[u8], packed: &[u8]) -> Option<Bitmap> {
 ///
 /// # 契約
 /// - 拒む: その大きさに無いグリフか、モジュールの説明に無い形か、読めない表なら `None`
-/// - 後: 索引の指すビットマップ @test(tests::every_menu_letter_matches_the_other_reader)
+/// - 後: 索引の指すビットマップ @test(every_menu_letter_matches_the_other_reader)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Reader, &Reader, usize, u16) -> Option<Bitmap>)]

@@ -89,14 +89,11 @@ mod bench {
         let dir = sake_harness::Scratch::new("script-host").unwrap();
         let script = sake::trace::text::inputs("# 押す\ninput 5000000 move 3 4\n\ninput 5000000 button left down\ninput 9000000 button left up\n").unwrap();
         let mut host = NativeHost::new(dir.path().to_path_buf()).with_virtual_clock().with_script(script);
-        assert_eq!(host.next_input(), Some(at(5)));
-        assert_eq!(host.input(at(4)), None);
-        assert_eq!(host.input(at(5)), Some(InputEvent::Move { x: 3, y: 4 }));
-        assert_eq!(host.input(at(5)), Some(InputEvent::Button { button: Button::Left, down: true }));
-        assert_eq!(host.input(at(5)), None);
-        assert_eq!(host.next_input(), Some(at(9)));
-        assert_eq!(host.input(at(9)), Some(InputEvent::Button { button: Button::Left, down: false }));
-        assert_eq!(host.next_input(), None);
+        let button = |down| Some(InputEvent::Button { button: Button::Left, down });
+        // 聞く時刻と、聞く前の次の入力の時刻と、答え。
+        for (now, next, event) in [(4, Some(5), None), (5, Some(5), Some(InputEvent::Move { x: 3, y: 4 })), (5, Some(5), button(true)), (5, Some(9), None), (9, Some(9), button(false)), (9, None, None)] {
+            assert_eq!((host.next_input(), host.input(at(now))), (next.map(at), event), "{now}");
+        }
         assert!(!host.halted());
     }
 

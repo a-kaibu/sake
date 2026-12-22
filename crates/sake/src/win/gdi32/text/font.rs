@@ -620,6 +620,9 @@ impl Gdi {
     /// # 契約
     /// - 拒む: [`Gdi::base_units`] の拒むもの、はみ出しが基準の単位の幅の半分より小さいか、hhea の無い面 (測っていない) なら `Unsized`
     /// - 後: 上の余白 @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests dxmenuja::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 余白はフォントで決まる (狭い面は負にもなりうる)
+    #[flux_rs::spec(fn(&Self, Hgdi) -> Result<i32, BaseUnitsError>)]
     pub(in crate::win) fn edit_margin(&self, font: Hgdi) -> Result<i32, BaseUnitsError> {
         let Some(Object::Font(logical, Life::Live)) = self.get(font) else { return Err(BaseUnitsError::NotFont) };
         let (bearing, upm) = match logical.bound {

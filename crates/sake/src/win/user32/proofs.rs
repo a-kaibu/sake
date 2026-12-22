@@ -540,59 +540,6 @@ fn user_timer_reply() {
     assert!(hwnd == 0 || got != 0);
 }
 
-/// 補助の設定の操作は 0x32 から 0x35 と 0x3A・0x3B だけで、偶数は読み、次の奇数は同じ種類を書く。構造の大きさは cbSize と語の数。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_access_actions() {
-    use super::accesskeys::{Access, AccessKeys, action, fits, struct_size};
-    let number: u32 = kani::any();
-    let known = matches!(number, 0x32..=0x35 | 0x3A | 0x3B);
-    match action(number) {
-        None => assert!(!known),
-        Some(Access::Get(kind)) => {
-            assert!(known && number % 2 == 0);
-            assert_eq!(action(number + 1), Some(Access::Set(kind)));
-            assert_eq!(struct_size(kind) as usize, 4 + 4 * AccessKeys::default().words(kind).len());
-            let (param, size) = (kani::any(), kani::any());
-            assert_eq!(fits(kind, param, size), size == struct_size(kind) && (param == 0 || param == struct_size(kind)));
-        }
-        Some(Access::Set(_)) => assert!(known && number % 2 == 1),
-    }
-}
-
-/// 重なるウィンドウの様式は WS_CLIPSIBLINGS だけが足され、子の様式はそのまま。二度書いても同じ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_kept_style() {
-    use super::place::kept_style;
-    let value: u32 = kani::any();
-    let child: bool = kani::any();
-    let kept = kept_style(value, child);
-    assert_eq!(kept & !0x0400_0000, value & !0x0400_0000);
-    assert_eq!(kept & 0x0400_0000 != 0, !child || value & 0x0400_0000 != 0);
-    assert_eq!(kept_style(kept, child), kept);
-}
-
-/// 隠れたウィンドウを置く形は旗 0 と SWP_NOSIZE | SWP_SHOWWINDOW だけ。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_hidden_shape() {
-    use super::place::{HiddenPlace, hidden_shape};
-    let flags: u32 = kani::any();
-    let expected = if flags == 0 { Some(HiddenPlace::Activated) } else if flags == 0x41 { Some(HiddenPlace::Shown) } else { None };
-    assert_eq!(hidden_shape(flags), expected);
-}
-
-/// GetActiveWindow は呼んだスレッドの活性のウィンドウだけを返す。任意のハンドル。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_active_word() {
-    let (hwnd, own): (u32, bool) = (kani::any(), kani::any());
-    let word = crate::win::user32::input::api::active_word(Some(Hwnd(hwnd)), own);
-    assert_eq!(word, if own { hwnd } else { 0 });
-    assert_eq!(crate::win::user32::input::api::active_word(None, own), 0);
-}
-
 /// EndPaint: 返すのは自分のウィンドウの BeginPaint か GetDC の DC だけ、残すのは自分のウィンドウの持つ DC だけ。渡していない DC は
 /// NULL なら ERROR_DC_NOT_FOUND、もう返したものなら何もせず、他は断る。任意の DC・出どころ・返した印。
 #[kani::proof]

@@ -65,7 +65,7 @@ pub(super) fn accept_files(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: u32, accept: bo
 /// - 拒む: 実行ファイルにアイコンの組が無ければ `Err` の [`Shell32Case::ExtractIconNone`]、ハンドルが尽きれば [`Shell32Case::IconHandlesExhausted`]
 /// - 後: 新しいアイコンのハンドル @test(sake::guests dxutwin::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — user32 がハンドルを振る途中で尽きる
 ///
 /// 篩型で絞らない: 整数を受け取らず、返すハンドルはどの値でも (user32 が振る)
 #[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Result<u32, Shell32Case>)]

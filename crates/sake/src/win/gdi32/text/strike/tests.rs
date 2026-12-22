@@ -1,14 +1,7 @@
 //! 埋め込みのビットマップの読み出しを、別の読み手 (fontTools 4.69) で読んだ値と比べる。
 
 use super::{Bitmap, unpacked};
-use crate::win::gdi32::text::sysface::{Face, FontFile};
-
-/// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
-fn gothic() -> FontFile {
-    let fonts = sake_testkit::machine_fonts().unwrap();
-    let (_, bytes) = fonts.into_iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
-    FontFile::parse(&bytes).unwrap()
-}
+use crate::win::gdi32::text::sysface::{Face, FontFile, tests::gothic};
 
 /// 面 `face` の文字 `ch` の、em が `ppem` 画素の大きさのビットマップ。
 fn letter(file: &FontFile, face: &Face, ppem: u32, ch: char) -> Option<Bitmap> {

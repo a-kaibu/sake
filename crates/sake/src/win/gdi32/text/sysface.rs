@@ -381,7 +381,7 @@ impl FontFile {
     ///
     /// # 契約
     /// - 拒む: 面にその大きさが無いか、[`strike::bitmap`] の拒むものなら `None`
-    /// - 後: [`strike::bitmap`] の値 @test(strike::tests::every_menu_letter_matches_the_other_reader) @test(strike::tests::the_letters_without_a_bitmap_are_refused)
+    /// - 後: [`strike::bitmap`] の値 @test(every_menu_letter_matches_the_other_reader) @test(the_letters_without_a_bitmap_are_refused)
     ///
     /// 篩型で絞らない: 番号と大きさはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, &Face, u32, u16) -> Option<Bitmap>)]

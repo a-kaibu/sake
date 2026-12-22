@@ -40,7 +40,7 @@ fn font(golden: &str, (name, header, face): (&str, [u32; 7], &str)) -> Result<St
     if narrow.first_chunk::<11>() != wide.first_chunk::<11>() {
         return Err(format!("{name} の TEXTMETRICA と TEXTMETRICW の寸法が違う"));
     }
-    let [size, properties @ ..]: [u32; 4] = words(&section, "properties", 0)?;
+    let [size, a, b, c]: [u32; 4] = words(&section, "properties", 0)?;
     if size != 16 {
         return Err(format!("{name} の SCRIPT_FONTPROPERTIES の大きさが 16 でない"));
     }
@@ -48,7 +48,7 @@ fn font(golden: &str, (name, header, face): (&str, [u32; 7], &str)) -> Result<St
     let Some((tail, [0xCC, 0xCC, 0xCC])) = bytes.split_first_chunk::<9>() else {
         return Err(format!("{name} の TEXTMETRICA の終わりの三バイトを書いている"));
     };
-    Ok(format!("MeasuredFont {{ header: {header:?}, face: b{face:?}, language: {:#x}, wide: {wide:?}, tail: {tail:?}, properties: {properties:?} }}", hex(language)?))
+    Ok(format!("MeasuredFont {{ header: {header:?}, face: b{face:?}, language: {:#x}, wide: {wide:?}, tail: {tail:?}, properties: {:?} }}", hex(language)?, [a, b, c]))
 }
 
 /// guest/dxfont.golden から文字の種類の表 `SCRIPTS`。
@@ -65,7 +65,7 @@ pub fn scripts(golden: &str) -> Result<String, String> {
         let (first, second) = line.strip_prefix(' ').and_then(|rest| rest.split_once(',')).ok_or_else(|| format!("二語でない行: {line}"))?;
         items.push(format!("[{:#x}, {:#x}]", hex(first)?, hex(second)?));
     }
-    Ok(table("文字の種類ごとの SCRIPT_PROPERTIES の二語。", "static SCRIPTS", "[u32; 2]", &items))
+    Ok(table("文字の種類ごとの SCRIPT_PROPERTIES の二語。", "pub(super) static SCRIPTS", "[u32; 2]", &items))
 }
 
 /// guest/dxfont.golden (1252) と guest/dxfont.ja-golden (932) からフォントの表 `WESTERN_FONTS` と `JAPANESE_FONTS`。

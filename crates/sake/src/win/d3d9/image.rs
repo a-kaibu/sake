@@ -41,6 +41,24 @@ pub(super) enum Pixels {
     Depth,
 }
 
+impl Pixels {
+    /// ホストに置いた色の画素。
+    ///
+    /// # 契約
+    /// - 拒む: ホストに置いた色の面でなければ `None`
+    /// - 後: 行の詰まった画素 @test(sake::guests d3d9init::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 画素の数は面の形で決まる
+    #[flux_rs::spec(fn(&mut Self) -> Option<&mut Vec<u8>>)]
+    pub(super) const fn host_mut(&mut self) -> Option<&mut Vec<u8>> {
+        match self {
+            Pixels::Host(pixels) => Some(pixels),
+            Pixels::Guest(_) | Pixels::Depth => None,
+        }
+    }
+}
+
 /// 面の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Shape {
@@ -121,14 +139,15 @@ impl Image {
     /// CPU が Lock できない色の面 (画素は 0)。
     ///
     /// # 契約
-    /// - 拒む: バイト数が 32 ビットに収まらなければ `End`
+    /// - 拒む: [`Shape::bytes`] の拒むもの
     /// - 後: 画素の全て 0 の面
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 形はどの値でも (収まらなければ拒む)
     #[flux_rs::spec(fn(Shape) -> Result<Self, End>)]
     pub(super) fn hosted(shape: Shape) -> Result<Self, End> {
-        Ok(Image::new(shape, Pixels::Host(vec![0; host_len(shape.bytes()?)])))
+        let bytes = shape.bytes()?;
+        Ok(Image::new(shape, Pixels::Host(vec![0; host_len(bytes)])))
     }
 
     /// 単独の面が持つゲストのメモリの領域の先頭。
@@ -216,13 +235,14 @@ fn corner_offset(rect: &Rect<i32>, pitch: u32) -> Option<u32> {
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 面は Lock していない @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: ctx
+/// - 変える: d3d
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, Spot) -> Result<u32, End>)]
-pub(super) fn unlock_image(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, spot: Spot) -> Result<u32, End> {
-    spot.image_mut(ctx.dll_mut(), api)?.locked = false;
+#[flux_rs::spec(fn(&mut D3d9, &str, Spot) -> Result<u32, End>)]
+pub(super) fn unlock_image(d3d: &mut D3d9, api: &'static str, spot: Spot) -> Result<u32, End> {
+    let image = spot.image_mut(d3d, api)?;
+    image.locked = false;
     Ok(D3D_OK)
 }
 
@@ -286,6 +306,9 @@ pub(super) fn put_words(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, out: u32
 /// - 後: `from` からの `N` 語
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために `Env::mem` で書き換えられる形で借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, &str, u32) -> Result<[u32; N], End>)]
 pub(super) fn get_words<const N: usize>(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, from: u32) -> Result<[u32; N], End> {
     abi::read_value(ctx.process(), ctx.env(), Va::new(from)).or_unsupported(api, D3d9Case::UnreadableArgs)
 }

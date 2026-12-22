@@ -24,9 +24,9 @@ use super::{Control, Kind, SS_NOPREFIX, SS_TYPEMASK, STATIC_FLAGS};
 /// WM_CTLCOLOREDIT。
 pub(in crate::win::user32) const WM_CTLCOLOREDIT: u32 = 0x0133;
 /// WM_CTLCOLORLISTBOX。
-const WM_CTLCOLORLISTBOX: u32 = 0x0134;
+pub(in crate::win::user32) const WM_CTLCOLORLISTBOX: u32 = 0x0134;
 /// WM_CTLCOLORBTN。
-const WM_CTLCOLORBTN: u32 = 0x0135;
+pub(in crate::win::user32) const WM_CTLCOLORBTN: u32 = 0x0135;
 /// WM_CTLCOLORDLG。
 pub(in crate::win::user32) const WM_CTLCOLORDLG: u32 = 0x0136;
 /// WM_CTLCOLORSTATIC。
@@ -81,6 +81,9 @@ pub(super) fn control(user: &User, hwnd: Hwnd) -> Result<(&Window, &Control), En
 /// # 契約
 /// - 拒む: 絵を測っていない種類・様式なら `UnmeasuredControlLook`
 /// - 後: モジュールの説明の番号と部分 @test(sake::guests dxmenu::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 様式はどの値でも (分けるだけ)
+#[flux_rs::spec(fn(&Window, &Kind) -> Result<(u32, &[Part]), User32Case>)]
 fn asks(window: &Window, kind: &Kind) -> Result<(u32, &'static [Part]), User32Case> {
     let field = if window.style & crate::win::user32::family::WS_DISABLED != 0 { WM_CTLCOLORSTATIC } else { WM_CTLCOLOREDIT };
     match kind {
@@ -99,7 +102,7 @@ fn asks(window: &Window, kind: &Kind) -> Result<(u32, &'static [Part]), User32Ca
 /// - 拒む: コントロールでないか親が無ければ内部の不変条件の違反、[`asks`] の拒むものなら `End`
 /// - 後: 見えれば、問いごとに親へ色を問うて描く段と、ホストへ見せる段 (更新の領域は残る) @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
-pub(super) fn steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
+pub(super) fn redraw_steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
     let (window, control) = control(user, hwnd)?;
     if !crate::win::user32::family::shown(user, hwnd) {
         return Ok(Vec::new());
@@ -123,7 +126,7 @@ pub(super) fn steps(user: &User, hwnd: Hwnd) -> Result<Vec<Step>, End> {
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(super) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let mut steps = steps(ctx.dll(), hwnd)?;
+    let mut steps = redraw_steps(ctx.dll(), hwnd)?;
     steps.push(Step::Effect(Effect::Validate(hwnd)));
     seq::run(ctx, thread, steps, Done::Value(0))
 }
@@ -137,7 +140,7 @@ pub(super) fn paint_message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<R
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(super) fn focus_gained(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let steps = steps(ctx.dll(), hwnd)?;
+    let steps = redraw_steps(ctx.dll(), hwnd)?;
     seq::run(ctx, thread, steps, Done::Value(0))
 }
 
@@ -150,7 +153,7 @@ pub(super) fn focus_gained(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Re
 /// - 失敗: 変えうる ctx — 列を始めた後で止まる
 pub(super) fn focus_lost(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let thread = ctx.at().thread;
-    let mut steps = steps(ctx.dll(), hwnd)?;
+    let mut steps = redraw_steps(ctx.dll(), hwnd)?;
     if !steps.is_empty() {
         steps.push(Step::Effect(Effect::Invalidate(hwnd)));
     }
@@ -233,16 +236,25 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, par
     }
     let wide = i64::from(size.0);
     let blank = Label { text: Vec::new(), size: TextSize { width: 0, height: 0, ascent: 0 }, underline: None };
+    let measured = match &kind {
+        Kind::PushButton { .. } | Kind::GroupBox | Kind::TextStatic => enabled,
+        Kind::ComboBox { .. } | Kind::Edit { .. } => !focused,
+        Kind::CheckBox { .. } => true,
+        Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => false,
+    };
+    if !measured {
+        return Err(unsupported(API, User32Case::UnmeasuredControlLook));
+    }
     let (look, label) = match kind {
-        Kind::PushButton { default, pressed } if enabled => (Look::Push { default, pressed, focused }, label(ctx, dc, &words, true, wide)?),
+        Kind::PushButton { default, pressed } => (Look::Push { default, pressed, focused }, label(ctx, dc, &words, true, wide)?),
         Kind::CheckBox { checked, pressed } => {
             let left = look::check_text(crate::win::user32::needs::text_size(ctx, dc, b"0")?.width);
             (Look::Check { checked, pressed, focused, enabled, left }, label(ctx, dc, &words, true, wide.saturating_sub(left))?)
         }
-        Kind::GroupBox if enabled => (Look::Group, label(ctx, dc, &words, true, wide.saturating_sub(look::GROUP_TEXT))?),
-        Kind::TextStatic if enabled => (Look::Text, label(ctx, dc, &words, prefix, wide)?),
-        Kind::ComboBox { .. } if !focused => (Look::Combo { enabled, arrow: look::arrow_of(size.1).ok_or(unsupported(API, User32Case::UnmeasuredControlLook))? }, blank),
-        Kind::Edit { .. } if !focused => match part {
+        Kind::GroupBox => (Look::Group, label(ctx, dc, &words, true, wide.saturating_sub(look::GROUP_TEXT))?),
+        Kind::TextStatic => (Look::Text, label(ctx, dc, &words, prefix, wide)?),
+        Kind::ComboBox { .. } => (Look::Combo { enabled, arrow: look::arrow_of(size.1).ok_or(unsupported(API, User32Case::UnmeasuredControlLook))? }, blank),
+        Kind::Edit { .. } => match part {
             Part::Whole | Part::Back => (Look::EditBack, blank),
             Part::Text => {
                 let margin = crate::win::user32::needs::edit_margin(ctx, font).map_err(|error| unsupported(API, crate::win::user32::dialog::font_case(error)))?;
@@ -250,8 +262,7 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, par
                 (Look::EditText { enabled, left }, label(ctx, dc, &words, false, wide.saturating_sub(left))?)
             }
         },
-        Kind::PushButton { .. } | Kind::GroupBox | Kind::TextStatic | Kind::ComboBox { .. } | Kind::Edit { .. } | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic
-        | Kind::Progress { .. } | Kind::RichEdit { .. } => return Err(unsupported(API, User32Case::UnmeasuredControlLook)),
+        Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => return Err(unsupported(API, User32Case::UnmeasuredControlLook)),
     };
     let ops = look::ops(look, size, &label, Paints { brush, text: rgb(text) });
     crate::win::user32::needs::draw_look(ctx, dc, &ops)

@@ -308,3 +308,36 @@ gdi_six_raised	1	全ての二つの標本の組
 gdi_coverage_level	1	全ての 32 ビットの重みつきの数
 gdi_folded_levels	5	0 から 6 の全ての三色の濃さの組
 gdi_text_aligned	1	全ての揃えの値と、32 ビットの位置・幅・高さ・上がり
+d3d9_level_sizes	1	任意の幅と高さ、段は 0 から 31
+d3d9_clear_flags	1	任意の旗と、深度の面の四つの場合
+d3d9_depth_formats	1	任意の 32 ビットの形式
+d3d9_lock_rects	1	任意の 32 ビットの座標と大きさ
+d3d9_clear_rects	1	任意の 32 ビットの座標と大きさと点
+d3d9_single_control	1	任意の 16 ビットの制御語
+d3d9_plain_elements	1	任意の要素の二語
+d3d9_present_round_trip	58	任意の 14 語
+d3d9_transform_states	1	任意の 32 ビットの番号
+d3d9_versions	1	任意の 32 ビットの番号
+d3d9_shader_versions	1	任意の 32 ビットの語
+d3d9_address_component	1	任意の 32 ビットの語
+usp10_layout_fits	1	値を持たない (表の大きさは決まっている)
+usp10_digit_substitution	1	任意の 32 ビットのロケールと両方のコードページ
+gdi_system_brush_handles	1	任意の二つの番号
+gdi_look_edges_do_not_overlap	5	任意の左上と点、2 以上の任意の幅と高さ
+user_look_nested	5	任意の 32 ビットの座標と 16 ビットの幅
+user_look_middle	1	任意の 32 ビットの大きさ
+user_control_colors	1	任意のメッセージの番号
+user_button_state_bits	1	三つの状態の全ての組
+user_button_inside	1	任意の 16 ビットの座標と 32 ビットの大きさ
+user_colors_are_in_the_table	1	user32 が描くのに使う全ての色
+dsound_caps_flags	1	任意の 32 ビットの旗
+gdi_dialog_charset	1	両方のコードページ
+gdi_dialog_pitch	1	三つの訳と両方のコードページと幅の全ての組
+gdi_system_charset	1	全ての文字集合と両方のコードページ
+gdi_system_pitch_on	1	全ての 8 ビットの形と両方のコードページ
+interlocked_compared	1	任意の 32 ビットの三つの値
+user_access_actions	1	任意の 32 ビットの操作の番号と大きさ
+user_active_word	1	任意の 32 ビットのハンドル
+user_hidden_shape	1	任意の 32 ビットの旗
+user_kept_style	1	任意の 32 ビットの様式
+user_shell_face	16	任意の 32 ビットの様式と両方のコードページ、二つの書体の名前

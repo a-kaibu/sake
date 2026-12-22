@@ -271,7 +271,7 @@ fn measured_of(ctx: &Ctx<'_, '_, Gdi>, dc: u32) -> Option<&'static measured::Mea
 /// # 契約
 /// - 拒む: DC でないか、測っていないフォントなら `Unsupported`
 /// - 後: 測ったフォントの印。最後のエラーは変えない @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
-/// - 変える: ctx
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)

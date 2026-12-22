@@ -20,8 +20,6 @@
 //! - CB_ADDSTRING は足した位置 (0 から)、CB_GETCOUNT は数。PBM_SETPOS は前の位置、PBM_GETPOS は今の位置。
 
 use crate::end::End;
-use crate::guest::Va;
-use crate::win::abi::{self, Guest};
 use crate::win::api::{Dll, TRUE, unsupported};
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -235,85 +233,6 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     };
     ctx.dll_mut().classes.insert(atom, entry);
     Ok((atom, proc_addr))
-}
-
-/// 手続きが ControlProc の入口のままのコントロール。作れるのは [`own_control`] だけなので、これへ送るメッセージは
-/// 必ず [`control_proc`] が受ける (sake-lint user-default が、`send_control(`・`Send::control(` で送る番号を
-/// [`control_proc`] の腕と照らす)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OwnControl(Hwnd);
-
-/// 手続きが DefDlgProcA の入口のままのダイアログ。作れるのは [`own_dialog`] だけなので、これへ送るメッセージは
-/// ダイアログの手続きの後に必ず DefDlgProcA の既定の処理 (`dialog::default`) が受ける (sake-lint user-default が、
-/// `send_dialog(` で送る番号を `dialog::default` の腕と照らす)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OwnDialog(Hwnd);
-
-impl OwnControl {
-    /// ウィンドウの番号。
-    ///
-    /// # 契約
-    /// - 後: [`own_control`] が確かめたウィンドウ @test(sake::guests dialog::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn hwnd(self) -> Hwnd {
-        self.0
-    }
-}
-
-impl OwnDialog {
-    /// ウィンドウの番号。
-    ///
-    /// # 契約
-    /// - 後: [`own_dialog`] が確かめたウィンドウ @test(sake::guests dialog::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn hwnd(self) -> Hwnd {
-        self.0
-    }
-}
-
-/// ウィンドウ `hwnd` がコントロールで、手続きが ControlProc の入口のままなら、その証。
-///
-/// # 契約
-/// - 拒む: [`super::needs::api_gate`] の拒むもの
-/// - 後: 在るコントロールの手続きが ControlProc の入口なら `Some`、他 (ゲストが手続きを差し替えた、コントロールでない、無い) は `None` @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入口を足した後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Option<OwnControl>, End>)]
-pub(super) fn own_control(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Option<OwnControl>, End> {
-    let gate = super::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?;
-    let own = ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Control(_)) && window.proc_addr == gate);
-    Ok(own.then_some(OwnControl(hwnd)))
-}
-
-/// ウィンドウ `hwnd` がダイアログで、手続きが DefDlgProcA の入口のままなら、その証。
-///
-/// # 契約
-/// - 拒む: [`super::needs::api_gate`] の拒むもの
-/// - 後: 在るダイアログの手続きが DefDlgProcA の入口なら `Some`、他 (ゲストが手続きを差し替えた、ダイアログでない、無い) は `None` @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 入口を足した後で止まる
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd) -> Result<Option<OwnDialog>, End>)]
-pub(super) fn own_dialog(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Option<OwnDialog>, End> {
-    let gate = super::needs::api_gate(ctx, Dll::User32, "DefDlgProcA")?;
-    let own = ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Dialog(_)) && window.proc_addr == gate);
-    Ok(own.then_some(OwnDialog(hwnd)))
-}
-
-/// ダイアログ `dialog` の手続き (DefDlgProcA の入口) を呼ぶ。
-///
-/// # 契約
-/// - 拒む: [`super::api::send`] の拒むもの
-/// - 後: DefDlgProcA を (hwnd, message, wparam, lparam) で呼び、戻れば `then` へ続ける答え @test(sake::guests dialog::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 語はどの値でも (渡すだけ)
-#[flux_rs::spec(fn(&Ctx<User>, OwnDialog, u32, u32, u32, Then) -> Result<Reply, End>)]
-pub(super) fn send_dialog(ctx: &Ctx<'_, '_, User>, dialog: OwnDialog, message: u32, wparam: u32, lparam: u32, then: Then) -> Result<Reply, End> {
-    super::api::send(ctx, dialog.hwnd(), message, Arg::Value(wparam), Arg::Value(lparam), then)
 }
 
 /// コントロールの種類ごとの状態。
@@ -653,24 +572,6 @@ const PBM_GETPOS: u32 = 0x0408;
 /// コントロールの文字の長さの上限 (それを超える文字は読まない)。
 const TEXT_LIMIT: usize = 0x7FFF;
 
-/// コントロールの文字 (WM_SETTEXT の lParam、作るときの題名) をゲストの `addr` から読む。NULL は空の文字。
-///
-/// # 契約
-/// - 拒む: TEXT_LIMIT より長い文字なら `End`
-/// - 後: 終わりの 0 の前までのバイト。NULL なら空。読めなければ呼んだ位置の access violation の答え
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<Vec<u8>, Reply>, End>)]
-fn control_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, addr: u32) -> Result<Result<Vec<u8>, Reply>, End> {
-    if addr == 0 {
-        return Ok(Ok(Vec::new()));
-    }
-    let at = ctx.at();
-    abi::read_name(ctx.core().process, ctx.env(), Va::new(addr), TEXT_LIMIT, unsupported(api, User32Case::ControlTextTooLong)).or_raise(at)
-}
-
 /// 範囲 `low`..=`high` に収めた位置 (逆さの範囲は `low` 側を優先する)。
 ///
 /// # 契約
@@ -732,7 +633,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             if super::family::shown(ctx.dll(), handle) {
                 return Err(unsupported(API, User32Case::VisibleControlRepaint));
             }
-            let text = match control_text(ctx, API, lparam)? {
+            let text = match messages::control_text(ctx, API, lparam)? {
                 Ok(text) => text,
                 Err(reply) => return Ok(reply),
             };
@@ -855,6 +756,9 @@ pub(super) mod look;
 mod messages;
 pub(super) mod repaint;
 pub(super) mod order;
+mod own;
+pub use own::OwnControl;
+pub(super) use own::{own_control, own_dialog, send_dialog};
 pub(super) mod remove;
 
 mod top;

@@ -75,6 +75,7 @@ fn answered(api: &'static str, answer: Option<Answer>) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: IDirect3D9 でなければ `End`
 /// - 後: 1 @test(sake::guests d3d9caps::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -110,6 +111,7 @@ pub(super) fn get_adapter_identifier(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter
 /// # 契約
 /// - 拒む: IDirect3D9 でないか、測っていない形式なら `End`
 /// - 後: 形式の表示モードの数。無いアダプターは 0 @test(sake::guests d3d9caps::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -169,6 +171,7 @@ pub(super) fn get_adapter_display_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapt
 /// # 契約
 /// - 拒む: IDirect3D9 でないか、測っていない組なら `End`
 /// - 後: 実機の答え。無いアダプターは INVALIDCALL @test(sake::guests d3d9caps::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -187,6 +190,7 @@ pub(super) fn check_device_type(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kin
 /// # 契約
 /// - 拒む: IDirect3D9 でないか、測っていない組なら `End`
 /// - 後: 実機の答え。無いアダプターは INVALIDCALL @test(sake::guests d3d9caps::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -228,6 +232,7 @@ pub(super) fn check_device_multi_sample_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,
 /// # 契約
 /// - 拒む: IDirect3D9 でないか、測っていない組なら `End`
 /// - 後: 実機の答え。無いアダプターは INVALIDCALL @test(sake::guests d3d9caps::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -246,6 +251,7 @@ pub(super) fn check_depth_stencil_match(ctx: &mut Ctx<'_, '_, D3d9>, (this, adap
 /// # 契約
 /// - 拒む: IDirect3D9 でない、0 番でないアダプター、測っていない組なら `End`
 /// - 後: 実機の答え @test(sake::guests d3d9caps::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -285,6 +291,7 @@ pub(super) fn get_adapter_caps(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind
 /// # 契約
 /// - 拒む: IDirect3D9 でなければ `End`
 /// - 後: ただ一つの画面。無いアダプターは NULL @test(sake::guests d3d9caps::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)

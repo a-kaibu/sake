@@ -240,9 +240,9 @@ fn input(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: Retrieve, entr
     // 届いた後で宛先のウィンドウが捕まえたマウスも、捕まえたものと同じ (押しで捕まえるボタンの離し。Windows 実機 guest/dxclick.golden の cancel)。
     let holds = ctx.dll().desktop.capture == Some(Hwnd(entry.message.hwnd));
     match entry.kind {
-        Kind::Mouse { .. } if holds => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
-        Kind::Key { .. } | Kind::Leave | Kind::Mouse { captured: true, .. } => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
-        Kind::Mouse { captured: false, .. } => call(ctx, Hwnd(entry.message.hwnd), WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
+        Kind::Key { .. } | Kind::Leave => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
+        Kind::Mouse { captured, .. } if captured || holds => finish(ctx, thread, retrieve, entry.serial, Hit::Client),
+        Kind::Mouse { .. } => call(ctx, Hwnd(entry.message.hwnd), WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
         Kind::Wheel { hit } => call(ctx, hit, WM_NCHITTEST, 0, point_lparam(entry.message.pt), retrieve.at(Stage::Hitting { serial: entry.serial })),
     }
 }
@@ -312,6 +312,9 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
 ///
 /// # 契約
 /// - 後: 当たりの番号の下位 16 ビットと、メッセージの番号 @test(the_input_scenario_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (語を組むだけ)
+#[flux_rs::spec(fn(&Queued, Hit) -> u32)]
 const fn pointed(entry: &Queued, hit: Hit) -> u32 {
     entry.message.message << 16 | (hit.code() & 0xFFFF)
 }

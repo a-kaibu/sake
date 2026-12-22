@@ -48,7 +48,7 @@ const STEP: u32 = 2;
 
 /// 一つの駆動部。
 #[derive(Debug)]
-struct Driver {
+struct AcmDriver {
     /// ACMDRIVERDETAILSA の、cbStruct の後ろから cFilterTags までの語。
     words: [u32; 8],
     /// 絵を持つか。
@@ -61,11 +61,14 @@ struct Driver {
 
 include!(concat!(env!("OUT_DIR"), "/acm_table.rs"));
 
-impl Driver {
+impl AcmDriver {
     /// fdwSupport。
     ///
     /// # 契約
     /// - 後: 説明の fdwSupport の語 @test(sake::guests dxsound::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 実機の語はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
     const fn support(&self) -> u32 {
         let [_, _, _, _, _, support, _, _] = self.words;
         support
@@ -75,6 +78,9 @@ impl Driver {
     ///
     /// # 契約
     /// - 後: cbStruct、語、HICON、五つの文字列 @test(sake::guests dxsound::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 実機の語はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn details(&self) -> Vec<u8> {
         let icon = if self.icon { super::needs::driver_icon() } else { 0 };
         let mut bytes = le_bytes(&[DETAILS]);
@@ -108,8 +114,8 @@ fn ordinal(first: u32, handle: u32) -> Option<usize> {
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 別のファイルの駆動部なら最後のエラーは 0、PCM の変換なら変わらない @test(sake::guests dxsound::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
-fn touch(ctx: &mut Ctx<'_, '_, Msacm32>, driver: &Driver) -> Result<(), End> {
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+fn touch(ctx: &mut Ctx<'_, '_, Msacm32>, driver: &AcmDriver) -> Result<(), End> {
     if driver.support() & SUPPORT_CODEC != 0 {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
@@ -131,7 +137,9 @@ fn plain(api: &'static str, flags: u32) -> Result<(), End> {
 /// acmGetVersion。
 ///
 /// # 契約
+/// - 拒む: なし
 /// - 後: 5.0 (0x05000000)。最後のエラーは変えない @test(sake::guests dxsound::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, ()) -> Result<Reply, End>)]
 fn acm_get_version(_ctx: &mut Ctx<'_, '_, Msacm32>, (): ()) -> Result<Reply, End> {
@@ -141,10 +149,10 @@ fn acm_get_version(_ctx: &mut Ctx<'_, '_, Msacm32>, (): ()) -> Result<Reply, End
 /// acmDriverEnum。使えなくした駆動部は無いので、ACM_DRIVERENUMF_DISABLED は並びを変えない。
 ///
 /// # 契約
-/// - 拒む: 測っていない旗なら `End`
+/// - 拒む: 測っていない旗か、最後のエラーを書けなければ `End`
 /// - 後: 呼び返しが NULL なら MMSYSERR_INVALPARAM (最後のエラーは変えない)、他は最初の駆動部で呼び返しを呼ぶ @test(sake::guests dxsound::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, (u32, u32, u32)) -> Result<Reply, End>)]
@@ -164,7 +172,7 @@ fn acm_driver_enum(ctx: &mut Ctx<'_, '_, Msacm32>, (target, instance, flags): (u
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 駆動部があれば (HACMDRIVERID、`instance`、fdwSupport) の呼び返し、無ければ最後のエラーを 0 にして MMSYSERR_NOERROR @test(sake::guests dxsound::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地と番号はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, usize) -> Result<Reply, End>)]
@@ -184,7 +192,7 @@ fn enumerate(ctx: &mut Ctx<'_, '_, Msacm32>, target: u32, instance: u32, next: u
 /// - 拒む: 最後のエラーを書けなければ `End`
 /// - 後: 0 なら列挙を終え、他は次の駆動部 @test(sake::guests dxsound::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる @test(sake::guests dxsound::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地と番号はどの値でも (渡すだけ)
 #[flux_rs::spec(fn(&mut Ctx<Msacm32>, u32, u32, usize, u32) -> Result<Reply, End>)]
@@ -271,7 +279,7 @@ fn acm_driver_close(ctx: &mut Ctx<'_, '_, Msacm32>, (handle, flags): (u32, u32))
         touch(ctx, driver)?;
         return Ok(Reply::Return(NOERROR));
     }
-    let made = usize::try_from(ctx.dll().made).unwrap_or(usize::MAX);
+    let made = crate::guest::host_len(ctx.dll().made);
     if handle == 0 || ordinal(FIRST_OPEN, handle).is_some_and(|at| at < made) {
         return Ok(Reply::Return(INVALHANDLE));
     }

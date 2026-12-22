@@ -3,6 +3,11 @@
 //! 合うと言うのは DirectX 9 SDK のシェーダーの命令の規則を全て満たす命令だけ。誤りの番号と文は Windows 実機
 //! (guest/d3d9perf.golden) で測った誤りにだけ付け、どちらでもない命令は [`Verdict::Unmeasured`]。
 
+#[cfg(kani)]
+mod proofs;
+#[cfg(test)]
+mod tests;
+
 /// シェーダーの版。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Model {
@@ -19,7 +24,7 @@ impl Model {
     ///
     /// # 契約
     /// - 後: vs_1_1 は 0x1E1、vs_2_0 は 0x1E3 (Windows 実機 guest/d3d9perf.golden の wide_vs11・wide_vs20)。ps_2_0 は頂点の出力を書かないので使わない @test(sake::guests d3d9perf::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(Self) -> u32)]
+    #[flux_rs::spec(fn(Self) -> u32{v: v == 0x1E1 || v == 0x1E3})]
     const fn partial_scalar(self) -> u32 {
         match self {
             Model::Vertex11 => 0x1E1,
@@ -495,6 +500,3 @@ impl Program {
         }
     }
 }
-
-
-

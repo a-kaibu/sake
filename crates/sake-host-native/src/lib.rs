@@ -7,8 +7,8 @@ extern crate flux_core;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::ffi::OsString;
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
@@ -16,6 +16,12 @@ use kome::{Duration, Instant, InstanceId, IoId, IoOutcome};
 use sake::host::{fold_name, Change, Clock, WallClock, Console, Control, Create, Runs, FileToken, Finished, HostPath, Input, InputEvent, Pending, Listed, ListedKind, OpenHow, Opened, Ready, Relocate, Relocation, Sound, Speaker, Screen, Frame, Namespace, Transfers, StorageError, Stream, Ticket, Transfer};
 use sake::guest::{host_len, len64};
 use sake::text::Wtf8;
+
+mod device;
+mod program;
+
+use device::Device;
+pub use program::ProgramFiles;
 
 /// OS の機能を使うホスト。
 #[derive(Debug)]
@@ -28,31 +34,6 @@ pub struct NativeHost {
     runs: Runs,
     /// 入力の機器。
     device: Device,
-}
-
-/// 入力の機器。
-#[derive(Debug)]
-enum Device {
-    /// 無い。
-    Absent,
-    /// ベンチの台本の駆動 (`sake run --bench`)。
-    Bench(sake::host::bench::Driver),
-    /// 時刻を決めた入力の台本 (`sake prof run --input`)。
-    Script(Pending),
-}
-
-impl Device {
-    /// ベンチの台本の駆動。
-    ///
-    /// # 契約
-    /// - 拒む: ベンチの駆動でなければ `None`
-    /// - 後: ベンチの駆動 @test(the_bench_driver_clicks_through_a_wait_on_the_native_host)
-    const fn bench(&mut self) -> Option<&mut sake::host::bench::Driver> {
-        match self {
-            Device::Bench(driver) => Some(driver),
-            Device::Absent | Device::Script(_) => None,
-        }
-    }
 }
 
 /// 時刻の源。
@@ -619,7 +600,10 @@ impl Control for NativeHost {
     /// - 後: ベンチの駆動が台本の終わり (`BENCH-END`) を読んだら止める。他は止めない @test(each_open_gets_its_own_token_and_each_run_its_own_identity) @test(the_command_ends_a_bench_run_at_its_end_line)
     /// - 変える: なし
     fn halted(&mut self) -> bool {
-        self.device.bench().is_some_and(|driver| driver.ended())
+        match &self.device {
+            Device::Bench(driver) => driver.ended(),
+            Device::Absent | Device::Script(_) => false,
+        }
     }
 }
 
@@ -663,20 +647,6 @@ impl sake_meter::recorder::Clock for MeterClock {
     fn now_ns(&mut self) -> u64 {
         u64::try_from(self.0.elapsed().as_nanos()).unwrap_or(u64::MAX)
     }
-}
-
-/// 実行ファイルと、同じディレクトリの DLL ([`read_program`])。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ProgramFiles {
-    /// 実行ファイルの中身。
-    pub image: Vec<u8>,
-    /// 同じディレクトリの DLL (拡張子 .dll、大文字と小文字は区別しない) の名前と中身 (名前の順)。中身は実行するもの
-    /// ([`ProgramFiles::with`]) と写さずに分け持つ。
-    pub libraries: Vec<(String, std::rc::Rc<[u8]>)>,
-    /// 実行ファイルのファイルの名前。
-    pub file: String,
-    /// 機械のフォントのファイル ([`read_fonts`]) の名前と中身 (名前の順)。既定は無し。
-    pub fonts: Vec<(String, Vec<u8>)>,
 }
 
 /// 実行ファイル `exe` と、同じディレクトリの DLL を読む。
@@ -736,24 +706,6 @@ pub fn read_fonts(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     }
     fonts.sort();
     Ok(fonts)
-}
-
-impl ProgramFiles {
-    /// 実行するもの ([`sake::run::Program`]: 実行ファイル、DLL、名前) として `use_it` へ渡す。
-    ///
-    /// # Errors
-    ///
-    /// 実行ファイルの名前が使えない (空か、制御文字かパスに使えない文字を含む)。
-    ///
-    /// # 契約
-    /// - 拒む: 実行ファイルの名前が空か、制御文字か \ / : * ? " < > | を含めば、その理由の文 @test(a_program_is_read_with_the_dlls_beside_it)
-    /// - 後: DLL と機械のフォントを添えて名前を付けた実行するものを `use_it` へ渡した結果 @test(a_program_is_read_with_the_dlls_beside_it) @test(machine_fonts_are_read_from_their_directory)
-    pub fn with<R>(&self, use_it: impl FnOnce(sake::run::Program<'_>) -> R) -> Result<R, String> {
-        let shelf: Vec<sake::run::Library<'_>> = self.libraries.iter().map(|(name, bytes)| sake::run::Library { name, bytes: std::rc::Rc::clone(bytes) }).collect();
-        let fonts: Vec<sake::run::MachineFont<'_>> = self.fonts.iter().map(|(name, bytes)| sake::run::MachineFont { name, bytes }).collect();
-        let name = sake::run::ExeName::new(&self.file).ok_or_else(|| format!("{}: 実行ファイルの名前は空でなく、制御文字と \\ / : * ? \" < > | を含まない", self.file))?;
-        Ok(use_it(sake::run::Program::exe(&self.image).with_libraries(&shelf).with_fonts(&fonts).named(name)))
-    }
 }
 
 #[cfg(test)]

@@ -151,7 +151,7 @@ pub const fn nested(area: Area, by: i64) -> Area {
 /// 矩形 `area` の幅 1 の縁: 上と左は `lit`、下と右は `dark` (右上と左下の角は `dark`)。
 ///
 /// # 契約
-/// - 後: `ops` の後ろに四つの塗りを足した @test(tests::the_edge_gives_the_corners_to_the_lower_right)
+/// - 後: `ops` の後ろに四つの塗りを足した @test(the_edge_gives_the_corners_to_the_lower_right)
 /// - 変える: ops
 fn edge(ops: &mut Vec<Op>, area: Area, lit: Color, dark: Color) {
     let Area { left, top, right, bottom } = area;
@@ -335,7 +335,7 @@ fn arrow(ops: &mut Vec<Op>, at: (i64, i64), rows: i64, ink: Color) {
 /// 大きさ `(width, height)` のコントロールの絵の並び。
 ///
 /// # 契約
-/// - 後: モジュールの説明の形の、描く順の並び @test(sake::guests dxmenu::the_default_host_matches_windows) @test(tests::the_edge_gives_the_corners_to_the_lower_right)
+/// - 後: モジュールの説明の形の、描く順の並び @test(sake::guests dxmenu::the_default_host_matches_windows) @test(the_edge_gives_the_corners_to_the_lower_right)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (飽和する)
 #[flux_rs::spec(fn(Look, (u32, u32), &Label, Paints) -> Vec<Op>)]
@@ -370,7 +370,7 @@ pub struct Mnemonic {
 /// 文字 `text` の接頭の & を解く: & は消えて次の文字に下線、&& は一つの & になる。`lead` は二バイトの文字の先頭のバイトか。
 ///
 /// # 契約
-/// - 後: & を除いた文字と、最後に & の付いた文字のバイトの範囲 @test(tests::ampersands_mark_the_next_letter) @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: & を除いた文字と、最後に & の付いた文字のバイトの範囲 @test(ampersands_mark_the_next_letter) @test(sake::guests dxmenu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
 #[flux_rs::spec(fn<L>(&[u8], L) -> Mnemonic)]

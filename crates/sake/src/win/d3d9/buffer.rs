@@ -59,6 +59,7 @@ pub(super) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, length, u
 /// # 契約
 /// - 拒む: 頂点バッファでなければ `End`
 /// - 後: 6 @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -112,6 +113,7 @@ pub(super) fn lock_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, offset, _size, out
 /// # 契約
 /// - 拒む: 頂点バッファでなければ `End`
 /// - 後: D3D_OK @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)

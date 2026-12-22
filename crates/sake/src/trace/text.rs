@@ -685,7 +685,7 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
 /// # 契約
 /// - 拒む: 空でも `#` で始まるのでもない行が、入力の届く `input` の行でなければ `Format` @test(sake-host-native::bench bench::a_script_refuses_a_line_that_is_not_an_input)
 /// - 後: 書いた時刻に届く入力 (同じ時刻のものは書いた順) @test(sake-host-native::bench bench::a_script_delivers_its_inputs_at_their_times)
-/// - 失敗: 何も変えない
+/// - 失敗: 何も変えない @test(sake-host-native::bench bench::a_script_refuses_a_line_that_is_not_an_input)
 pub fn inputs(text: &str) -> Result<Pending, ReplayError> {
     let mut pending = Pending::default();
     for (line, text) in (1..).zip(text.lines()).filter(|(_, text)| !text.is_empty() && !text.starts_with('#')) {

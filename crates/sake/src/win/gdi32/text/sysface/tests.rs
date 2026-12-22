@@ -4,7 +4,7 @@ use super::{CharRange, FontFile, Panose, ScanControl};
 use crate::win::gdi32::text::cleartype::Dropout;
 
 /// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
-fn gothic() -> FontFile {
+pub(in crate::win::gdi32::text) fn gothic() -> FontFile {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let (_, bytes) = fonts.into_iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
     FontFile::parse(&bytes).unwrap()

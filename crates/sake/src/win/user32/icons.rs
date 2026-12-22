@@ -127,7 +127,10 @@ pub fn is_shared_cursor(handle: Hcursor) -> bool {
 ///
 /// # 契約
 /// - 後: 0 でない共有のハンドル @test(sake::guests dxsound::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルは表の値 (引くだけ)
 #[must_use]
+#[flux_rs::spec(fn() -> u32)]
 pub fn application_icon() -> u32 {
     handle_of(Kind::Icon, 32512).map_or(0, |handle| handle.0)
 }

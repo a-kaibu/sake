@@ -216,6 +216,78 @@ struct Flags {
     cross: bool,
 }
 
+impl Flags {
+    /// 引数一つ `arg` を読む。値は `args` の次から取る。
+    ///
+    /// # 契約
+    /// - 拒む: 知らないか値の無い選択肢、読めない値なら、その理由 @test(the_command_line_is_read_and_refused_with_reasons)
+    /// - 後: 選択肢なら覚えて `None`、選択肢でなければその引数 @test(the_command_line_is_read_and_refused_with_reasons)
+    /// - 変える: self, args
+    /// - 失敗: 変えうる args — 読めない値を取った後で断る
+    fn read(&mut self, arg: String, args: &mut impl Iterator<Item = String>) -> Result<Option<PathBuf>, String> {
+        let mut value = |name: &str| args.next().ok_or(format!("{name} の値がありません"));
+        match arg.as_str() {
+            "-o" => self.out = Some(PathBuf::from(value("-o")?)),
+            "--engine" => {
+                let name = value("--engine")?;
+                self.engine = Some(match name.as_str() {
+                    "reference" => Engine::Reference,
+                    "baseline" => Engine::Baseline,
+                    "optimizing" => Engine::Optimizing,
+                    _ => return Err(format!("--engine の値 {name}: reference・baseline・optimizing のどれか")),
+                });
+            }
+            "--every" => {
+                let text = value("--every")?;
+                self.every = Some(text.parse::<u64>().ok().filter(|every| *every > 0).ok_or(format!("--every の値 {text}: 1 以上の整数"))?);
+            }
+            "--no-guest" => self.no_guest = true,
+            "--root" => self.root = Some(PathBuf::from(value("--root")?)),
+            "--steps" => {
+                let text = value("--steps")?;
+                self.steps = Some(text.parse::<u64>().map_err(|error| format!("--steps の値 {text}: {error}"))?);
+            }
+            "--by" => {
+                let name = value("--by")?;
+                self.by = Some(Weight::from_name(&name).ok_or(format!("--by の値 {name}: time・steps・bytes・allocs・calls のどれか"))?);
+            }
+            "--kind" => {
+                let name = value("--kind")?;
+                if !KINDS.contains(&name.as_str()) {
+                    return Err(format!("--kind の値 {name}: {} のどれか", KINDS.join("・")));
+                }
+                self.kind = Some(name);
+            }
+            "-n" => {
+                let text = value("-n")?;
+                self.rows = Some(text.parse::<usize>().map_err(|error| format!("-n の値 {text}: {error}"))?);
+            }
+            "--title" => self.title = Some(value("--title")?),
+            "--args" => self.args = Some(value("--args")?),
+            "--args-limit" => {
+                let text = value("--args-limit")?;
+                self.args_limit = Some(text.parse::<u32>().ok().filter(|limit| *limit > 0).ok_or(format!("--args-limit の値 {text}: 1 以上の整数"))?);
+            }
+            "--codepage" => {
+                let text = value("--codepage")?;
+                self.code_page = Some(CodePage::from_name(&text).ok_or(format!("--codepage の値 {text}: 932 か 1252"))?);
+            }
+            "--fonts" => self.fonts = Some(PathBuf::from(value("--fonts")?)),
+            "--bench" => self.bench = true,
+            "--input" => self.input = Some(PathBuf::from(value("--input")?)),
+            "--record" => self.record = Some(PathBuf::from(value("--record")?)),
+            "--virtual-clock" => self.virtual_clock = true,
+            "--list" => self.list = true,
+            "--refresh" => self.refresh = true,
+            "--cross" => self.cross = true,
+            "--cache" => self.cache = Some(PathBuf::from(value("--cache")?)),
+            other if other.starts_with('-') => return Err(format!("知らない選択肢: {other}")),
+            _ => return Ok(Some(PathBuf::from(arg))),
+        }
+        Ok(None)
+    }
+}
+
 /// 引数を読む。
 ///
 /// # Errors
@@ -235,65 +307,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
         if arg.starts_with('-') {
             used.push(arg.clone());
         }
-        let mut value = |name: &str| args.next().ok_or(format!("{name} の値がありません"));
-        match arg.as_str() {
-            "-o" => flags.out = Some(PathBuf::from(value("-o")?)),
-            "--engine" => {
-                let name = value("--engine")?;
-                flags.engine = Some(match name.as_str() {
-                    "reference" => Engine::Reference,
-                    "baseline" => Engine::Baseline,
-                    "optimizing" => Engine::Optimizing,
-                    _ => return Err(format!("--engine の値 {name}: reference・baseline・optimizing のどれか")),
-                });
-            }
-            "--every" => {
-                let text = value("--every")?;
-                flags.every = Some(text.parse::<u64>().ok().filter(|every| *every > 0).ok_or(format!("--every の値 {text}: 1 以上の整数"))?);
-            }
-            "--no-guest" => flags.no_guest = true,
-            "--root" => flags.root = Some(PathBuf::from(value("--root")?)),
-            "--steps" => {
-                let text = value("--steps")?;
-                flags.steps = Some(text.parse::<u64>().map_err(|error| format!("--steps の値 {text}: {error}"))?);
-            }
-            "--by" => {
-                let name = value("--by")?;
-                flags.by = Some(Weight::from_name(&name).ok_or(format!("--by の値 {name}: time・steps・bytes・allocs・calls のどれか"))?);
-            }
-            "--kind" => {
-                let name = value("--kind")?;
-                if !KINDS.contains(&name.as_str()) {
-                    return Err(format!("--kind の値 {name}: {} のどれか", KINDS.join("・")));
-                }
-                flags.kind = Some(name);
-            }
-            "-n" => {
-                let text = value("-n")?;
-                flags.rows = Some(text.parse::<usize>().map_err(|error| format!("-n の値 {text}: {error}"))?);
-            }
-            "--title" => flags.title = Some(value("--title")?),
-            "--args" => flags.args = Some(value("--args")?),
-            "--args-limit" => {
-                let text = value("--args-limit")?;
-                flags.args_limit = Some(text.parse::<u32>().ok().filter(|limit| *limit > 0).ok_or(format!("--args-limit の値 {text}: 1 以上の整数"))?);
-            }
-            "--codepage" => {
-                let text = value("--codepage")?;
-                flags.code_page = Some(CodePage::from_name(&text).ok_or(format!("--codepage の値 {text}: 932 か 1252"))?);
-            }
-            "--fonts" => flags.fonts = Some(PathBuf::from(value("--fonts")?)),
-            "--bench" => flags.bench = true,
-            "--input" => flags.input = Some(PathBuf::from(value("--input")?)),
-            "--record" => flags.record = Some(PathBuf::from(value("--record")?)),
-            "--virtual-clock" => flags.virtual_clock = true,
-            "--list" => flags.list = true,
-            "--refresh" => flags.refresh = true,
-            "--cross" => flags.cross = true,
-            "--cache" => flags.cache = Some(PathBuf::from(value("--cache")?)),
-            other if other.starts_with('-') => return Err(format!("知らない選択肢: {other}")),
-            _ => positional.push(PathBuf::from(arg)),
-        }
+        positional.extend(flags.read(arg, &mut args)?);
     }
     let allowed = allowed(&command)?;
     if let Some(flag) = used.iter().find(|flag| !allowed.contains(&flag.as_str())) {

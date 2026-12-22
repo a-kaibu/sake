@@ -77,6 +77,9 @@ include!(concat!(env!("OUT_DIR"), "/d3d9_table.rs"));
 /// # 契約
 /// - 拒む: 無ければ `None`
 /// - 後: 初めに等しい番号
+///
+/// 篩型で絞らない: 列はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[K], &K) -> Option<usize>)]
 fn place<K: PartialEq>(keys: &[K], key: &K) -> Option<usize> {
     keys.iter().position(|known| known == key)
 }
@@ -219,7 +222,7 @@ pub(super) fn samples(kind: u32, format: u32, windowed: bool, count: u32) -> Opt
 /// - 後: 512 バイトの Driver と Description、32 バイトの DeviceName、DriverVersion から後ろの語 @test(sake::guests d3d9caps::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<[u8; IDENTIFIER]>)]
+#[flux_rs::spec(fn(u32) -> Option<[u8; _]>)]
 pub(super) fn identifier(flags: u32) -> Option<[u8; IDENTIFIER]> {
     let found = IDENTIFIERS.iter().find(|known| known.flags == flags)?;
     let mut bytes = [0; IDENTIFIER];

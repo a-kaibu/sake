@@ -113,6 +113,9 @@ fn dots(ctx: &mut Ctx<'_, '_, Gdi>, target: &Target, area: Area, mask: Rgb) -> R
 ///
 /// # 契約
 /// - 後: 上の辺・下の辺 (幅の全体) と、その間の左の辺・右の辺 @kani(gdi_look_edges_do_not_overlap)
+///
+/// 篩型で絞らない: 座標はどの値でも (端で止まる足し算)
+#[flux_rs::spec(fn(Area) -> [Area; 4])]
 #[must_use]
 pub(in crate::win) const fn edges(area: Area) -> [Area; 4] {
     let Area { left, top, right, bottom } = area;

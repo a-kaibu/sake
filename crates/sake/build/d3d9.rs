@@ -113,8 +113,8 @@ fn identifiers(golden: &str) -> Result<Vec<String>, String> {
         }
         let line = lines.next().unwrap_or("");
         let words = commas(line.strip_prefix(" numbers=0x00000000 ").ok_or_else(|| format!("numbers の行でない: {line}"))?)?;
-        match words.as_slice() {
-            [words @ .., UNTOUCHED, UNTOUCHED] if words.len() == 10 => found.push(format!("Identifier {{ flags: {flags}, texts: {texts:?}, words: {words:?} }}")),
+        match (words.get(..10), words.get(10..)) {
+            (Some(words), Some([UNTOUCHED, UNTOUCHED])) => found.push(format!("Identifier {{ flags: {flags}, texts: {texts:?}, words: {words:?} }}")),
             _ => return Err(format!("D3DADAPTER_IDENTIFIER9 の外を書いた numbers の行: {line}")),
         }
     }

@@ -30,6 +30,9 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 
+#[cfg(kani)]
+mod proofs;
+
 /// ウィンドウを置く関数。
 pub static APIS: [Api; 5] = [
     api!(User32, "SetWindowPos", set_window_pos),
@@ -135,7 +138,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         return move_dialog(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed), flags);
     }
     if flags == SWP_NOZORDER {
-        return move_shown(ctx, hwnd, [x, y, cx, cy].map(u32::cast_signed));
+        return move_shown(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed));
     }
     if after == HWND_TOPMOST && flags == SWP_ORDER_ONLY {
         return make_topmost(ctx, Hwnd(hwnd));
@@ -145,7 +148,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
         return Err(unsupported(API, User32Case::OtherZOrder));
     }
     if let Some(shape) = hidden_shape(flags) {
-        return place_hidden(ctx, hwnd, [x, y, cx, cy].map(u32::cast_signed), shape);
+        return place_hidden(ctx, Hwnd(hwnd), [x, y, cx, cy].map(u32::cast_signed), shape);
     }
     if flags != SWP_NOMOVE | SWP_NOCOPYBITS | SWP_SHOWWINDOW {
         return Err(unsupported(API, User32Case::OtherSetWindowPosFlags));
@@ -160,7 +163,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     let origin = window.window;
     let target = Rect { left: origin.left, top: origin.top, right: origin.left.saturating_add(cx.cast_signed()), bottom: origin.top.saturating_add(cy.cast_signed()) };
     ctx.dll_mut().placing.insert(handle, target);
-    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
+    let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
     let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags });
     let requested = [x, y, cx, cy].map(u32::cast_signed);
     let steps = vec![
@@ -287,6 +290,39 @@ pub(in crate::win::user32) const fn hidden_shape(flags: u32) -> Option<HiddenPla
     }
 }
 
+/// ウィンドウ `hwnd` へ送る段。
+///
+/// # 契約
+/// - 後: メッセージと引数と答えの見方をそのまま持つ段 @test(sake::guests swpmove::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: メッセージの番号はどの値でも (写すだけ)
+#[flux_rs::spec(fn(Hwnd, u32, Param, Param, Check) -> Step)]
+const fn sending(hwnd: Hwnd, message: u32, wparam: Param, lparam: Param, check: Check) -> Step {
+    Step::Send(Send { hwnd, message, wparam, lparam, check })
+}
+
+/// WM_WINDOWPOSCHANGING を送る段。
+///
+/// # 契約
+/// - 後: WINDOWPOS の値をそのまま渡す段 @test(sake::guests swpmove::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも (写すだけ)
+#[flux_rs::spec(fn(Hwnd, u32, [i32; 4], u32) -> Step)]
+const fn positioning(hwnd: Hwnd, after: u32, rect: [i32; 4], flags: u32) -> Step {
+    sending(hwnd, WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after, rect, flags }), Check::Nothing)
+}
+
+/// 左上と大きさ `rect` の長方形。
+///
+/// # 契約
+/// - 後: 右と下は左と上に幅と高さを足した値 (32 ビットで回る) @test(sake::guests swpmove::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも (回る足し算)
+#[flux_rs::spec(fn([i32; 4]) -> Rect)]
+const fn spanned([left, top, cx, cy]: [i32; 4]) -> Rect {
+    Rect { left, top, right: left.wrapping_add(cx), bottom: top.wrapping_add(cy) }
+}
+
 /// 隠れた重なるウィンドウを、今と同じ左上 (旗 0 なら同じ大きさ) へ置いて活性にするか、活性のウィンドウを見せる。
 ///
 /// Windows 実機 (guest/dxutwin.golden): 初めに最後のエラーを 0 にする。旗 0 は WM_WINDOWPOSCHANGING (渡した値、既定の処理が
@@ -302,19 +338,18 @@ pub(in crate::win::user32) const fn hidden_shape(flags: u32) -> Option<HiddenPla
 /// - 順序: 移す先を覚えてから列を始める
 ///
 /// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4], HiddenPlace) -> Result<Reply, End>)]
-fn place_hidden(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4], shape: HiddenPlace) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4], HiddenPlace) -> Result<Reply, End>)]
+fn place_hidden(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4], shape: HiddenPlace) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
     let at = ctx.at();
-    let handle = Hwnd(hwnd);
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     if window.visible || window.style & super::frame::WS_CAPTION != super::frame::WS_CAPTION || window.style & (super::frame::WS_POPUP | WS_CHILD) != 0 {
         return Err(unsupported(API, User32Case::VisibleOrFrameless));
     }
-    let [left, top, cx, cy] = rect;
+    let [left, top, _, _] = rect;
     let current = window.window;
     let target = match shape {
-        HiddenPlace::Activated => Rect { left, top, right: left.wrapping_add(cx), bottom: top.wrapping_add(cy) },
+        HiddenPlace::Activated => spanned(rect),
         HiddenPlace::Shown => Rect { left, top, ..current },
     };
     let grows = target != current;
@@ -331,8 +366,8 @@ fn place_hidden(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4], shape: H
     }
     ctx.set_last_error(WinError::SUCCESS)?;
     ctx.dll_mut().placing.insert(handle, target);
-    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let changing = |rect, flags| send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect, flags }), Check::Nothing);
+    let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
+    let changing = |rect, flags| positioning(handle, OTHER_APP_WINDOW, rect, flags);
     let steps = match shape {
         HiddenPlace::Activated if grows => vec![
             changing(rect, 0),
@@ -431,24 +466,22 @@ pub(in crate::win::user32) enum Presence {
 /// - 順序: 移す先を覚えてから列を始める
 ///
 /// 篩型で絞らない: 番地や長方形はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, [i32; 4]) -> Result<Reply, End>)]
-fn move_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, rect: [i32; 4]) -> Result<Reply, End> {
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, [i32; 4]) -> Result<Reply, End>)]
+fn move_shown(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32; 4]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
     let at = ctx.at();
-    let handle = Hwnd(hwnd);
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
+    let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
     let (width, height) = window.client.size();
     let presence = match (window.visible, ctx.dll().desktop.active == Some(handle)) {
         (false, _) => Presence::Hidden,
         (true, false) => Presence::Inactive,
         (true, true) => Presence::Active,
     };
-    let [left, top, cx, cy] = rect;
-    let target = Rect { left, top, right: left.wrapping_add(cx), bottom: top.wrapping_add(cy) };
+    let target = spanned(rect);
     let shape = shown_move_case(presence, window.style, window.menu.is_some(), width == 0 || height == 0, target == window.window).map_err(|case| unsupported(API, case))?;
     ctx.dll_mut().placing.insert(handle, target);
-    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
-    let changing = send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: HWND_TOP, rect, flags: SWP_NOZORDER }), Check::Nothing);
+    let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
+    let changing = positioning(handle, HWND_TOP, rect, SWP_NOZORDER);
     if matches!(shape, ShownMove::Same) {
         return seq::run(ctx, at.thread, vec![changing, Step::Effect(Effect::Unplace(handle))], Done::Value(TRUE));
     }
@@ -522,7 +555,7 @@ fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repaint): (u32,
     let asked = window.caption_icons_asked;
     let handle = Hwnd(hwnd);
     ctx.dll_mut().placing.insert(handle, target);
-    let send = |message, wparam, lparam, check| Step::Send(Send { hwnd: handle, message, wparam, lparam, check });
+    let send = |message, wparam, lparam, check| sending(handle, message, wparam, lparam, check);
     let mut steps = vec![send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: HWND_TOP, rect: [left, top, width, height], flags: MOVE_FLAGS }), Check::Nothing)];
     if unchanged {
         steps.push(Step::Effect(Effect::Unplace(handle)));

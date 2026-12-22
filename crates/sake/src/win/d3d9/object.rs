@@ -411,10 +411,10 @@ fn destroy(ctx: &mut Ctx<'_, '_, D3d9>, this: u32) -> Result<Option<u32>, End> {
     let object = ctx.dll_mut().objects.remove(&this).ok_or(state("消す Direct3D 9 のオブジェクトが無い"))?;
     let (owner, memory, children) = match object.kind {
         Kind::Factory | Kind::Validator(_) => (None, None, Vec::new()),
-        Kind::Device(device) => (Some(device.factory), None, device.surfaces().collect()),
+        Kind::Device(device) => (Some(device.factory), None, device.surfaces()),
         Kind::Surface(Surface::Level { texture, .. }) => (Some(texture), None, Vec::new()),
         Kind::Surface(Surface::Implicit { device, image } | Surface::Own { device, image }) => (Some(device), image.memory(), Vec::new()),
-        Kind::Texture(texture) => (Some(texture.device), texture.memory, texture.surfaces().collect()),
+        Kind::Texture(texture) => (Some(texture.device), texture.memory, texture.surfaces()),
         Kind::VertexBuffer(buffer) => (Some(buffer.device), Some(buffer.base), Vec::new()),
         Kind::Declaration { device } | Kind::StateBlock { device } => (Some(device), None, Vec::new()),
     };

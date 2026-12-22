@@ -240,7 +240,7 @@ pub fn access_keys(golden: &str) -> Result<String, String> {
         if hex(error)? != expected || usize::try_from(size).ok() != Some(4 * (count + 1)) {
             return Err(format!("{name} の最後のエラーか構造の大きさが違う: {line}"));
         }
-        let values = words.get(1..=count).ok_or_else(|| format!("{name} の語が足りない"))?;
+        let values = words.get(1..count.saturating_add(1)).ok_or_else(|| format!("{name} の語が足りない"))?;
         out.push_str(&table(&format!("始めの {doc} の cbSize の後の語 (guest/dxutwin.golden から build.rs が作る)。"), &format!("const {constant}"), "u32", &hexes(values)));
     }
     out.push_str(&table("プロセスで最初の呼び出しが最後のエラーを 0 にすることを測った操作 (SPI_GETSTICKYKEYS)。", "pub(super) const FIRST", "u32", &["0x3a".to_owned()]));

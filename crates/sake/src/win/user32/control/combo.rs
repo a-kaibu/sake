@@ -50,7 +50,7 @@ impl List {
     /// 空の一覧。
     ///
     /// # 契約
-    /// - 後: 項目も選びも無い一覧 @test(tests::a_sorted_list_inserts_in_order)
+    /// - 後: 項目も選びも無い一覧 @test(a_sorted_list_inserts_in_order)
     #[must_use]
     pub const fn new(sorted: bool) -> List {
         List { items: Vec::new(), sorted, selected: None }
@@ -74,9 +74,9 @@ impl List {
     /// # 契約
     /// - 拒む: 並びの順を決められないか、同じ順で綴りの違う項目があれば `ComboUnsortedText`、選んだ項目があるときに前へ入れるなら `ComboInsertBeforeSelection`
     ///   (どちらも Windows で測っていない)
-    /// - 後: 並べる一覧なら、`text` 以下の項目の後、他は終わりに入れた位置 @test(tests::a_sorted_list_inserts_in_order) @test(sake::guests dxmenu::the_default_host_matches_windows)
+    /// - 後: 並べる一覧なら、`text` 以下の項目の後、他は終わりに入れた位置 @test(a_sorted_list_inserts_in_order) @test(sake::guests dxmenu::the_default_host_matches_windows)
     /// - 変える: self
-    /// - 失敗: 何も変えない @test(tests::a_sorted_list_inserts_in_order)
+    /// - 失敗: 何も変えない @test(a_sorted_list_inserts_in_order)
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (比べて写すだけ)
     #[flux_rs::spec(fn<F>(&mut Self, Vec<u8>, F) -> Result<usize, User32Case>)]
@@ -104,7 +104,7 @@ impl List {
     ///
     /// # 契約
     /// - 拒む: 一覧の外の番号 (-1 も) なら `None`
-    /// - 後: 項目の位置 @test(tests::a_sorted_list_inserts_in_order)
+    /// - 後: 項目の位置 @test(a_sorted_list_inserts_in_order)
     ///
     /// 篩型で絞らない: 番号はどの値でも (外なら断る)
     #[flux_rs::spec(fn(&Self, u32) -> Option<usize>)]

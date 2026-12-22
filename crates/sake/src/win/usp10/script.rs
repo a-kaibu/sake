@@ -41,6 +41,8 @@ const CACHE_CELL: u32 = 16;
 ///
 /// # 契約
 /// - 後: (SCRIPT_PROPERTIES の並びの始まり、SCRIPT_CACHE の区画の始まり) の領域の先頭からの位置。どちらも並びの長さで決まる @kani(usp10_layout_fits)
+///
+/// 篩型で絞らない: 表の長さで決まる値 (範囲は usp10_layout_fits が確かめる)
 #[flux_rs::sig(fn() -> (u32, u32))]
 pub(super) const fn layout() -> (u32, u32) {
     // 225 種類なので 32 ビットに収まる。

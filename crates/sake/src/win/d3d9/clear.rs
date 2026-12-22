@@ -4,7 +4,7 @@
 //! それぞれの矩形と描く先の重なりを塗る (数 0 と矩形の列の組は何も塗らない)。色はアルファも含めた語をそのまま書く。
 
 use super::bits::{DepthFormat, clear_flags};
-use super::image::{Image, Pixels, get_words};
+use super::image::get_words;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::guest::host_len;
@@ -15,30 +15,44 @@ use crate::win::ctx::Ctx;
 use crate::win::geom::Rect;
 use crate::win::state;
 
-/// 面の矩形 `part` を語 `color` で塗る。
+/// 行の幅が `pitch` バイトの画素 `pixels` の矩形 `part` を語 `color` で塗る。
 ///
 /// # 契約
-/// - 前: `part` は面の中 @caller
-/// - 拒む: 面の行の幅が表せなければ `End`
+/// - 前: `part` は面の中で、`pitch` は 0 でない @caller
 /// - 後: 矩形の中の画素は `color`、外は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows)
-/// - 変える: image
-/// - 失敗: 何も変えない
+/// - 変える: pixels
 ///
 /// 篩型で絞らない: 色はどの値でも (書くだけ)
-#[flux_rs::spec(fn(&mut Image, Rect<u32>, u32) -> Result<(), End>)]
-fn paint(image: &mut Image, part: Rect<u32>, color: u32) -> Result<(), End> {
-    let pitch = host_len(image.shape.pitch()?);
-    let Pixels::Host(pixels) = &mut image.pixels else {
-        return Err(state("描く先の画素がホストに無い"));
-    };
+#[flux_rs::spec(fn(&mut [u8], u32, Rect<u32>, u32))]
+fn paint(pixels: &mut [u8], pitch: u32, part: Rect<u32>, color: u32) {
     let (left, width) = (host_len(part.left), host_len(part.right.saturating_sub(part.left)));
     let (top, height) = (host_len(part.top), host_len(part.bottom.saturating_sub(part.top)));
     let word = color.to_le_bytes();
-    for row in pixels.chunks_exact_mut(pitch).skip(top).take(height) {
-        for pixel in row.as_chunks_mut::<4>().0.iter_mut().skip(left).take(width) {
-            *pixel = word;
+    let pitch = host_len(pitch);
+    for row in top..top.saturating_add(height) {
+        let start = row.saturating_mul(pitch).saturating_add(left.saturating_mul(4));
+        if let Some(line) = pixels.get_mut(start..start.saturating_add(width.saturating_mul(4))) {
+            let (cells, _) = line.as_chunks_mut::<4>();
+            cells.fill(word);
         }
     }
+}
+
+/// 描く先 `target` の矩形 `part` を語 `color` で塗る。
+///
+/// # 契約
+/// - 前: `part` は面の中 @caller
+/// - 拒む: 面でないか、行の幅が表せないか、画素がホストに無ければ `End`
+/// - 後: 矩形の中の画素は `color`、外は変わらない @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 変える: d3d
+/// - 失敗: 変えうる d3d — 画素を借りられずに止まる
+///
+/// 篩型で絞らない: 番地と色はどの値でも (引いて書くだけ)
+#[flux_rs::spec(fn(&mut D3d9, &str, u32, Rect<u32>, u32) -> Result<(), End>)]
+fn fill(d3d: &mut D3d9, api: &'static str, target: u32, part: Rect<u32>, color: u32) -> Result<(), End> {
+    let image = d3d.image_mut(api, target)?;
+    let pitch = image.shape.pitch()?;
+    paint(image.pixels.host_mut().ok_or(state("描く先の画素がホストに無い"))?, pitch, part, color);
     Ok(())
 }
 
@@ -51,7 +65,7 @@ fn paint(image: &mut Image, part: Rect<u32>, color: u32) -> Result<(), End> {
 /// 篩型で絞らない: 座標はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn(Rect<i32>, Rect<u32>) -> Option<Rect<u32>>)]
 pub(super) fn clipped(rect: Rect<i32>, within: Rect<u32>) -> Option<Rect<u32>> {
-    let floor = |value: i32| u32::try_from(value).unwrap_or(0);
+    let floor = |value: i32| value.max(0).cast_unsigned();
     Rect { left: floor(rect.left), top: floor(rect.top), right: floor(rect.right), bottom: floor(rect.bottom) }.overlap(within)
 }
 
@@ -82,14 +96,14 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d9>, (this, count, rects, flags, col
     let shape = ctx.dll().image(API, target)?.shape;
     let all = Rect { left: 0, top: 0, right: shape.width, bottom: shape.height };
     if rects == 0 {
-        paint(ctx.dll_mut().image_mut(API, target)?, all, color)?;
+        fill(ctx.dll_mut(), API, target, all, color)?;
         return Ok(Reply::Return(D3D_OK));
     }
     for index in 0..count {
         let at = index.checked_mul(16).and_then(|skip| rects.checked_add(skip)).ok_or(unsupported(API, D3d9Case::UnreadableArgs))?;
         let [left, top, right, bottom] = get_words::<4>(ctx, API, at)?.map(u32::cast_signed);
         if let Some(part) = clipped(Rect { left, top, right, bottom }, all) {
-            paint(ctx.dll_mut().image_mut(API, target)?, part, color)?;
+            fill(ctx.dll_mut(), API, target, part, color)?;
         }
     }
     Ok(Reply::Return(D3D_OK))

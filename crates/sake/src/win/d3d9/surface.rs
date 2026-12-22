@@ -18,6 +18,7 @@ const TYPE_SURFACE: u32 = 1;
 /// # 契約
 /// - 拒む: 面でなければ `End`
 /// - 後: 1 @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -69,7 +70,7 @@ pub(super) fn lock_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this, out, rect, flags)
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn unlock_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(unlock_image(ctx, "IDirect3DSurface9::UnlockRect", Spot::Surface(this))?))
+    Ok(Reply::Return(unlock_image(ctx.dll_mut(), "IDirect3DSurface9::UnlockRect", Spot::Surface(this))?))
 }
 
 /// IDirect3DDevice9::CreateOffscreenPlainSurface。

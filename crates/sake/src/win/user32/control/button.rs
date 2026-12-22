@@ -37,6 +37,21 @@ pub enum Change {
     Default(bool),
 }
 
+/// `change` が替える欄と、その新しい値。
+///
+/// # 契約
+/// - 拒む: その状態を持たないウィンドウなら `None`
+/// - 後: ボタンの種類の、替える欄 @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: なし
+const fn slot(role: &mut Role, change: Change) -> Option<(&mut bool, bool)> {
+    match (role, change) {
+        (Role::Control(Control { kind: Kind::PushButton { pressed, .. } | Kind::CheckBox { pressed, .. }, .. }), Change::Pressed(value)) => Some((pressed, value)),
+        (Role::Control(Control { kind: Kind::CheckBox { checked, .. }, .. }), Change::Checked(value)) => Some((checked, value)),
+        (Role::Control(Control { kind: Kind::PushButton { default, .. }, .. }), Change::Default(value)) => Some((default, value)),
+        (Role::Control(_) | Role::Guest | Role::Dialog(_), Change::Pressed(_) | Change::Checked(_) | Change::Default(_)) => None,
+    }
+}
+
 /// ボタン `hwnd` の状態を替える (壊れていれば何もしない)。
 ///
 /// # 契約
@@ -46,14 +61,10 @@ pub enum Change {
 /// - 失敗: 何も変えない
 pub(in crate::win::user32) fn change(user: &mut User, hwnd: Hwnd, change: Change) -> Result<(), End> {
     let Some(window) = user.windows.get_mut(&hwnd) else { return Ok(()) };
-    match (&mut window.role, change) {
-        (Role::Control(Control { kind: Kind::PushButton { pressed, .. } | Kind::CheckBox { pressed, .. }, .. }), Change::Pressed(value)) => *pressed = value,
-        (Role::Control(Control { kind: Kind::CheckBox { checked, .. }, .. }), Change::Checked(value)) => *checked = value,
-        (Role::Control(Control { kind: Kind::PushButton { default, .. }, .. }), Change::Default(value)) => {
-            *default = value;
-            window.style = window.style & !BS_DEFPUSHBUTTON | if value { BS_DEFPUSHBUTTON } else { 0 };
-        }
-        (Role::Control(_) | Role::Guest | Role::Dialog(_), Change::Pressed(_) | Change::Checked(_) | Change::Default(_)) => return Err(state("状態を替えるボタンが無い")),
+    let (slot, value) = slot(&mut window.role, change).ok_or(state("状態を替えるボタンが無い"))?;
+    *slot = value;
+    if let Change::Default(value) = change {
+        window.style = window.style & !BS_DEFPUSHBUTTON | if value { BS_DEFPUSHBUTTON } else { 0 };
     }
     Ok(())
 }
@@ -123,7 +134,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     };
     let focused = user.queues.get(&window.thread).and_then(|queue| queue.focus) == Some(hwnd);
     let shown = Shown { checked, pressed, focused };
-    let draw = repaint::steps(user, hwnd)?;
+    let draw = repaint::redraw_steps(user, hwnd)?;
     let state_step = |change| Step::Effect(Effect::Button { hwnd, change });
     match message {
         BM_GETCHECK => Ok(Reply::Return(u32::from(checked == Some(true)))),

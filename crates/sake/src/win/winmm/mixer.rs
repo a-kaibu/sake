@@ -465,7 +465,7 @@ fn mixer_get_line_controls_a(ctx: &mut Ctx<'_, '_, Winmm>, (mixer, addr, flags):
         ALL_CONTROLS => line.controls,
         BY_CONTROL_TYPE => {
             let at = line.controls.iter().position(|control| control.words[CONTROL_TYPE_AT] == wanted).ok_or(unsupported(API, WinmmCase::MissingLineControl))?;
-            line.controls.get(at..=at).unwrap_or(&[])
+            line.controls.get(at..at.saturating_add(1)).unwrap_or(&[])
         }
         _ => return Err(unsupported(API, WinmmCase::ControlsOneById)),
     };

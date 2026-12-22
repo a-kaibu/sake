@@ -96,7 +96,8 @@ impl Cursors {
     /// スレッド `thread` の今のカーソルを `next` にする。
     ///
     /// # 契約
-    /// - 後: 前のカーソル。壊すのを待っていてもう誰のカーソルでもなければ、壊して `None` @test(the_cursor_scenario_translated_matches_windows)
+    /// - 拒む: 前のカーソルが無いか、壊すのを待っていてもう誰のカーソルでもないので壊したなら `None`
+    /// - 後: 前のカーソル @test(the_cursor_scenario_translated_matches_windows)
     /// - 変える: self.current, self.doomed, self.cursors
     fn show(&mut self, thread: ThreadId, next: Option<Hcursor>) -> Option<Hcursor> {
         let previous = self.of(thread);

@@ -2,6 +2,8 @@
 
 pub mod cases;
 mod needs;
+#[cfg(kani)]
+mod proofs;
 mod script;
 
 use std::collections::BTreeMap;

@@ -54,8 +54,11 @@ impl Device {
     ///
     /// # 契約
     /// - 後: 裏の面と自動の深度の面の番地
-    pub(super) fn surfaces(&self) -> impl Iterator<Item = u32> + '_ {
-        self.backs.iter().copied().chain(self.depth)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
+    pub(super) fn surfaces(&self) -> Vec<u32> {
+        self.backs.iter().copied().chain(self.depth).collect()
     }
 }
 
@@ -230,6 +233,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: D3D_OK @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -331,6 +335,7 @@ pub(super) fn get_creation_parameters(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): 
 /// # 契約
 /// - 拒む: 装置でなければ `End`
 /// - 後: 1 @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)

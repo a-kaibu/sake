@@ -72,8 +72,11 @@ impl Texture {
     ///
     /// # 契約
     /// - 後: 段の順の、作ったことのある面の番地
-    pub(super) fn surfaces(&self) -> impl Iterator<Item = u32> + '_ {
-        self.levels.iter().filter_map(|level| level.surface)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
+    pub(super) fn surfaces(&self) -> Vec<u32> {
+        self.levels.iter().filter_map(|level| level.surface).collect()
     }
 }
 
@@ -179,6 +182,7 @@ pub(super) fn create_texture(ctx: &mut Ctx<'_, '_, D3d9>, [this, width, height, 
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
 /// - 後: 3 @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -193,6 +197,7 @@ pub(super) fn texture_type(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Resu
 /// # 契約
 /// - 拒む: テクスチャでなければ `End`
 /// - 後: 段の数 @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -253,6 +258,20 @@ pub(super) fn get_surface_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out):
     Ok(Reply::Return(D3D_OK))
 }
 
+/// テクスチャ `this` の段 `level` の、Lock の相手としての場所。
+///
+/// # 契約
+/// - 拒む: テクスチャでなければ `End`
+/// - 後: 段が在ればその場所、無ければ `None` @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地と段の番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&D3d9, &str, u32, u32) -> Result<Option<Spot>, End>)]
+fn level_spot(d3d: &D3d9, api: &'static str, this: u32, level: u32) -> Result<Option<Spot>, End> {
+    let level = crate::guest::host_len(level);
+    Ok(d3d.texture(api, this)?.image(level).map(|_| Spot::Level(this, level)))
+}
+
 /// IDirect3DTexture9::LockRect。規則は [`lock_image`]。
 ///
 /// # 契約
@@ -265,11 +284,10 @@ pub(super) fn get_surface_level(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out):
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(super) fn lock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out, rect, flags): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture9::LockRect";
-    let level = crate::guest::host_len(level);
-    if ctx.dll().texture(API, this)?.image(level).is_none() {
-        return Ok(Reply::Return(INVALIDCALL));
+    match level_spot(ctx.dll(), API, this, level)? {
+        Some(spot) => Ok(Reply::Return(lock_image(ctx, API, spot, out, rect, flags)?)),
+        None => Ok(Reply::Return(INVALIDCALL)),
     }
-    Ok(Reply::Return(lock_image(ctx, API, Spot::Level(this, level), out, rect, flags)?))
 }
 
 /// IDirect3DTexture9::UnlockRect。
@@ -284,9 +302,8 @@ pub(super) fn lock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level, out, rect,
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn unlock_texture(ctx: &mut Ctx<'_, '_, D3d9>, (this, level): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DTexture9::UnlockRect";
-    let level = crate::guest::host_len(level);
-    if ctx.dll().texture(API, this)?.image(level).is_none() {
-        return Ok(Reply::Return(INVALIDCALL));
+    match level_spot(ctx.dll(), API, this, level)? {
+        Some(spot) => Ok(Reply::Return(unlock_image(ctx.dll_mut(), API, spot)?)),
+        None => Ok(Reply::Return(INVALIDCALL)),
     }
-    Ok(Reply::Return(unlock_image(ctx, API, Spot::Level(this, level))?))
 }
