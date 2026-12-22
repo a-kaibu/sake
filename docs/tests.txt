@@ -113,6 +113,7 @@ sake win::gdiplus::real::tests::double_arithmetic_matches_the_host
 sake win::gdiplus::real::tests::real_arithmetic_matches_the_cpu
 sake win::kernel32::affinity::tests::processors_are_the_measured_mask
 sake win::kernel32::codepage::tests::every_unit_has_japanese_ansi_bytes
+sake win::kernel32::codepage::tests::western_fit_matches_windows
 sake win::kernel32::dostime::tests::the_round_trip_lands_on_the_next_even_second
 sake win::kernel32::dynamic::leave::tests::modules_leave_depth_first_after_their_importers
 sake win::kernel32::dynamic::leave::tests::only_modules_reached_from_a_root_stay
@@ -125,6 +126,8 @@ sake win::kernel32::environ::expand::tests::environment_names_expand_once
 sake win::kernel32::inifile::tests::profile_lines_follow_the_measured_rules
 sake win::kernel32::library::tests::flags_choose_what_to_find_and_how_to_count
 sake win::kernel32::library::tests::settled_paths_name_one_file
+sake win::kernel32::lookup::tests::placed_names_are_not_searched
+sake win::kernel32::mapping::backed::tests::only_the_bytes_inside_the_section_are_written
 sake win::kernel32::mapping::tests::section_specs_match_the_golden
 sake win::kernel32::mapping::tests::view_accesses_match_the_golden
 sake win::kernel32::mapping::tests::view_spans_match_the_golden
@@ -135,6 +138,7 @@ sake win::kernel32::open::tests::every_disposition_has_one_meaning
 sake win::kernel32::seh::tests::a_context_round_trips_the_thread_state
 sake win::kernel32::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
 sake win::kernel32::seh::tests::each_disposition_leads_where_windows_goes
+sake win::kernel32::seh::vectored::tests::numbers_are_never_reused_and_keep_the_order
 sake win::kernel32::sortkey::primary::tests::the_measured_pairs_order_like_windows
 sake win::kernel32::sortkey::tests::single_byte_keys_match_the_general_encoder
 sake win::kernel32::sortkey::tests::the_japanese_yen_sorts_where_measured
@@ -215,6 +219,8 @@ sake win::user32::shared::tests::topmost_windows_stay_in_front
 sake win::userland::tests::every_userland_function_is_exported_by_kernelbase_and_not_by_the_tables
 sake win::version::fileversion::tests::the_measured_tree_answers_the_measured_queries
 sake win::winmm::mcimovie::tests::a_motion_follows_the_clock
+sake win::winmm::mmio::procs::tests::extensions_come_from_before_the_last_plus
+sake win::winmm::mmio::procs::tests::the_newest_procedure_of_a_code_wins
 sake win::winmm::movie::tests::a_movie_shows_every_picture_and_plays_every_sample
 sake win::winmm::movie::tests::late_steps_show_only_the_last_picture
 sake win::winmm::movie::tests::spans_round_up
@@ -408,6 +414,10 @@ sake-lint tests::the_contracts_rule_detects_the_third_quarter_of_its_breakages
 sake-lint tests::the_repository_is_clean
 sake-lint::weekly_report a_complete_clean_week_reports_nothing
 sake-lint::weekly_report missing_empty_or_failed_results_are_reported
+sake-macho::macos macos::every_file_starts_as_on_macos
+sake-macho::macos macos::every_image_is_whole_pages_of_its_own
+sake-macho::macos macos::recorded_segments_read_the_same_as_object
+sake-macho::macos macos::segments_read_the_same_as_object
 sake-meter tests::a_broken_profile_names_its_line
 sake-meter tests::allocations_are_charged_to_the_open_frames
 sake-meter tests::an_unclosed_frame_is_closed_by_its_parent_and_counted
@@ -551,6 +561,8 @@ sake-ssa::ssa x87::an_x87_store_writes_only_its_own_bytes
 sake-ssa::ssa x87::outcome_finds_a_wrong_x87_transformation
 sake-ssa::ssa x87::simplify_and_dedupe_are_equivalent_on_x87_blocks
 sake-ssa::ssa x87::x87_moves_match_the_reference
+sake-testkit tests::a_guest_without_windows_runs_alone
+sake-testkit tests::a_window_guest_runs_after_every_earlier_window_guest
 sake-wasm::adapter adapter::answer_refuses_other_arities
 sake-wasm::adapter adapter::arith_lists_every_operation_in_order
 sake-wasm::adapter adapter::arith_matches_helpers
@@ -725,6 +737,7 @@ sake::audio audio::the_audio_scenario_matches_windows
 sake::audio audio::the_device_counts_each_time_it_runs_dry
 sake::audio audio::the_device_follows_the_clock
 sake::audio audio::the_ring_is_a_bounded_queue
+sake::bestfit best_fit_lists_single_bytes_in_order
 sake::classexw measured_registration_rows_match_windows
 sake::classexw short_does_not_register_and_unmeasured_inputs_stop
 sake::classexw unsupported_crossings_stop_by_name_and_atom
@@ -769,6 +782,7 @@ sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::exports every_table_function_is_exported_by_windows
 sake::exportsux only_uxtheme_is_listed_with_its_declared_names
 sake::exportsvfw only_msvfw32_is_listed_with_its_declared_names
+sake::exportsxinput only_xinput_is_listed_with_its_declared_names
 sake::fake_host fake_host::the_fake_host_follows_the_model
 sake::files files::advancing_saturates
 sake::files files::closing_everything_drops_the_locks
@@ -808,6 +822,12 @@ sake::guests abort::any_working_host_matches_windows
 sake::guests abort::the_default_host_matches_windows
 sake::guests accel::any_working_host_matches_windows
 sake::guests accel::the_default_host_matches_windows
+sake::guests acmadpcm::any_working_host_matches_windows
+sake::guests acmadpcm::the_default_host_matches_windows
+sake::guests acmpcm::any_working_host_matches_windows
+sake::guests acmpcm::the_default_host_matches_windows
+sake::guests acmstream::any_working_host_matches_windows
+sake::guests acmstream::the_default_host_matches_windows
 sake::guests acp::any_working_host_matches_windows
 sake::guests acp::the_default_host_matches_windows
 sake::guests addr16::any_working_host_matches_windows
@@ -891,6 +911,10 @@ sake::guests classnomenu::any_working_host_matches_windows
 sake::guests classnomenu::the_default_host_matches_windows
 sake::guests classstyle::any_working_host_matches_windows
 sake::guests classstyle::the_default_host_matches_windows
+sake::guests clipboard2::any_working_host_matches_windows
+sake::guests clipboard2::the_default_host_matches_windows
+sake::guests clipboard::any_working_host_matches_windows
+sake::guests clipboard::the_default_host_matches_windows
 sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
 sake::guests clsidole::any_working_host_matches_windows
@@ -1211,6 +1235,8 @@ sake::guests filemap2::any_working_host_matches_windows
 sake::guests filemap2::the_default_host_matches_windows
 sake::guests filemap::any_working_host_matches_windows
 sake::guests filemap::the_default_host_matches_windows
+sake::guests filemapro::any_working_host_matches_windows
+sake::guests filemapro::the_default_host_matches_windows
 sake::guests filesec::any_working_host_matches_windows
 sake::guests filesec::the_default_host_matches_windows
 sake::guests fileshare::any_working_host_matches_windows
@@ -1524,12 +1550,26 @@ sake::guests mfzero::any_working_host_matches_windows
 sake::guests mfzero::the_default_host_matches_windows
 sake::guests mixer::any_working_host_matches_windows
 sake::guests mixer::the_default_host_matches_windows
+sake::guests mmiofail::any_working_host_matches_windows
+sake::guests mmiofail::the_default_host_matches_windows
+sake::guests mmiofile::any_working_host_matches_windows
+sake::guests mmiofile::the_default_host_matches_windows
 sake::guests mmiofirst::any_working_host_matches_windows
 sake::guests mmiofirst::the_default_host_matches_windows
 sake::guests mmiolate::any_working_host_matches_windows
 sake::guests mmiolate::the_default_host_matches_windows
 sake::guests mmiomem::any_working_host_matches_windows
 sake::guests mmiomem::the_default_host_matches_windows
+sake::guests mmioname::any_working_host_matches_windows
+sake::guests mmioname::the_default_host_matches_windows
+sake::guests mmioproc::any_working_host_matches_windows
+sake::guests mmioproc::the_default_host_matches_windows
+sake::guests mmiostep::any_working_host_matches_windows
+sake::guests mmiostep::the_default_host_matches_windows
+sake::guests mmiowide::any_working_host_matches_windows
+sake::guests mmiowide::the_default_host_matches_windows
+sake::guests mmiowrite::any_working_host_matches_windows
+sake::guests mmiowrite::the_default_host_matches_windows
 sake::guests mmtimer::any_working_host_matches_windows
 sake::guests mmtimer::the_default_host_matches_windows
 sake::guests mmx::any_working_host_matches_windows
@@ -1870,6 +1910,8 @@ sake::guests valloctop::any_working_host_matches_windows
 sake::guests valloctop::the_default_host_matches_windows
 sake::guests vclform::any_working_host_matches_windows
 sake::guests vclform::the_default_host_matches_windows
+sake::guests vectored::any_working_host_matches_windows
+sake::guests vectored::the_default_host_matches_windows
 sake::guests verinfow::any_working_host_matches_windows
 sake::guests verinfow::the_default_host_matches_windows
 sake::guests verother::any_working_host_matches_windows
@@ -1928,6 +1970,10 @@ sake::guests x87::any_working_host_matches_windows
 sake::guests x87::the_default_host_matches_windows
 sake::guests x87wrap::any_working_host_matches_windows
 sake::guests x87wrap::the_default_host_matches_windows
+sake::guests xinput::any_working_host_matches_windows
+sake::guests xinput::the_default_host_matches_windows
+sake::guests xinputoff::any_working_host_matches_windows
+sake::guests xinputoff::the_default_host_matches_windows
 sake::guests xmunhandled::any_working_host_matches_windows
 sake::guests xmunhandled::the_default_host_matches_windows
 sake::gui gui::recorded_input_replays_the_same
@@ -1991,6 +2037,7 @@ sake::nls nls::the_default_code_page_is_japanese
 sake::nls nls::the_japanese_messages_match_japanese_windows
 sake::nls nls::the_locales_match_japanese_windows
 sake::onceadjust onceadjust::only_measured_user32_calls_may_come_before_the_first_preparation
+sake::ordinals every_measured_ordinal_is_answered
 sake::path path::a_plain_name_matches_itself_in_any_case
 sake::path path::any_name_is_plain_parts_or_refused
 sake::path path::dos_wildcards_match_like_windows

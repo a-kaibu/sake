@@ -1,14 +1,14 @@
-//! Windows 実機の DLL の export の名前 (guest/exports.golden と、後から測った guest/exportsux.golden・guest/exportsvfw.golden) と、互換層の関数の表を突き合わせる。
+//! Windows 実機の DLL の export の名前 (guest/exports.golden と、後から測った guest/exportsux.golden・guest/exportsvfw.golden・guest/exportsxinput.golden) と、互換層の関数の表を突き合わせる。
 //! 表に置く関数は、実機の同じ DLL が export する名前でなければならない (実機に無い名前を互換層が作らない)。
 
-use sake::win::api::Dll;
-use sake_testkit::{EXPORTSUX_GOLDEN, EXPORTSVFW_GOLDEN, EXPORTS_GOLDEN};
+use sake::win::api::{Dll, ORDINALS};
+use sake_testkit::{EXPORTSUX_GOLDEN, EXPORTSVFW_GOLDEN, EXPORTSXINPUT_GOLDEN, EXPORTS_GOLDEN};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// golden を DLL ごとの名前の集まりに分ける。
 fn exported() -> Result<BTreeMap<String, BTreeSet<String>>, String> {
     let mut by_dll = BTreeMap::new();
-    for (path, golden) in [("guest/exports.golden", EXPORTS_GOLDEN), ("guest/exportsux.golden", EXPORTSUX_GOLDEN), ("guest/exportsvfw.golden", EXPORTSVFW_GOLDEN)] {
+    for (path, golden) in [("guest/exports.golden", EXPORTS_GOLDEN), ("guest/exportsux.golden", EXPORTSUX_GOLDEN), ("guest/exportsvfw.golden", EXPORTSVFW_GOLDEN), ("guest/exportsxinput.golden", EXPORTSXINPUT_GOLDEN)] {
         let text = std::str::from_utf8(golden).map_err(|error| format!("{path} が UTF-8 でない: {error}"))?;
         add_dlls(&mut by_dll, text)?;
     }
@@ -32,14 +32,16 @@ fn add_dlls(by_dll: &mut BTreeMap<String, BTreeSet<String>>, text: &str) -> Resu
 #[test]
 fn every_table_function_is_exported_by_windows() -> Result<(), String> {
     let by_dll = exported()?;
-    if !by_dll.contains_key("kernel32.dll") || !by_dll.contains_key("uxtheme.dll") || !by_dll.contains_key("msvfw32.dll") {
-        return Err("golden に kernel32.dll か uxtheme.dll か msvfw32.dll が無い".to_owned());
+    if let Some(missing) = ["kernel32.dll", "uxtheme.dll", "msvfw32.dll", "xinput1_4.dll"].into_iter().find(|dll| !by_dll.contains_key(*dll)) {
+        return Err(format!("golden に {missing} が無い"));
     }
     for dll in Dll::ALL {
         let Some(names) = by_dll.get(&format!("{}.dll", dll.name())) else { continue };
         for table in dll.tables() {
             for api in *table {
-                if !names.contains(api.name) {
+                // 名前の無い序数の関数の名前は、互換層の中だけのもの (序数は crates/sake/tests/ordinals.rs が確かめる)。
+                let nameless = ORDINALS.iter().any(|(owner, _, name)| *owner == dll && *name == api.name);
+                if names.contains(api.name) == nameless {
                     return Err(format!("{}.dll の {} は Windows の export に無い", dll.name(), api.name));
                 }
             }
