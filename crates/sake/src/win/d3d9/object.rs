@@ -13,7 +13,9 @@ use kome::Resource;
 
 use super::D3d9;
 use super::device::Device;
+use super::code::Stage;
 use super::image::{Image, POOL_DEFAULT};
+use super::shader::Shader;
 use super::texture::Texture;
 use super::validator::Validator;
 use super::vtables;
@@ -99,11 +101,8 @@ pub(super) enum Kind {
         /// 装置のオブジェクト。
         device: u32,
     },
-    /// IDirect3DPixelShader9。
-    PixelShader {
-        /// 装置のオブジェクト。
-        device: u32,
-    },
+    /// IDirect3DVertexShader9 か IDirect3DPixelShader9。
+    Shader(Shader),
     /// IDirect3DShaderValidator9。
     Validator(Box<Validator>),
     /// IDirect3DStateBlock9。
@@ -128,6 +127,8 @@ pub(super) enum ComKind {
     VertexBuffer,
     /// IDirect3DVertexDeclaration9。
     Declaration,
+    /// IDirect3DVertexShader9。
+    VertexShader,
     /// IDirect3DPixelShader9。
     PixelShader,
     /// シェーダーの検査器。
@@ -150,6 +151,7 @@ impl ComKind {
             ComKind::Texture => &vtables::IDIRECT3DTEXTURE9,
             ComKind::VertexBuffer => &vtables::IDIRECT3DVERTEXBUFFER9,
             ComKind::Declaration => &vtables::IDIRECT3DVERTEXDECLARATION9,
+            ComKind::VertexShader => &vtables::IDIRECT3DVERTEXSHADER9,
             ComKind::PixelShader => &vtables::IDIRECT3DPIXELSHADER9,
             ComKind::Validator => &vtables::IDIRECT3DSHADERVALIDATOR9,
             ComKind::StateBlock => &vtables::IDIRECT3DSTATEBLOCK9,
@@ -171,7 +173,10 @@ impl Kind {
             Kind::Texture(_) => ComKind::Texture,
             Kind::VertexBuffer(_) => ComKind::VertexBuffer,
             Kind::Declaration { .. } => ComKind::Declaration,
-            Kind::PixelShader { .. } => ComKind::PixelShader,
+            Kind::Shader(shader) => match shader.stage {
+                Stage::Vertex => ComKind::VertexShader,
+                Stage::Pixel => ComKind::PixelShader,
+            },
             Kind::Validator(_) => ComKind::Validator,
             Kind::StateBlock { .. } => ComKind::StateBlock,
         }
@@ -191,7 +196,8 @@ impl Kind {
             Kind::Device(device) => Some(device.factory),
             Kind::Texture(texture) => Some(texture.device),
             Kind::VertexBuffer(buffer) => Some(buffer.device),
-            Kind::Surface(Surface::Implicit { device, .. } | Surface::Own { device, .. }) | Kind::Declaration { device } | Kind::PixelShader { device } | Kind::StateBlock { device } => Some(*device),
+            Kind::Shader(shader) => Some(shader.device),
+            Kind::Surface(Surface::Implicit { device, .. } | Surface::Own { device, .. }) | Kind::Declaration { device } | Kind::StateBlock { device } => Some(*device),
         }
     }
 }
@@ -272,7 +278,7 @@ impl D3d9 {
                     }
                     Vec::new()
                 }
-                Kind::Factory | Kind::Device(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration { .. } | Kind::PixelShader { .. } | Kind::Validator(_) | Kind::StateBlock { .. } => Vec::new(),
+                Kind::Factory | Kind::Device(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration { .. } | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock { .. } => Vec::new(),
             };
             for image in images {
                 if image.shape.pool == POOL_DEFAULT {
@@ -432,6 +438,22 @@ impl D3d9 {
         Ok(buffer)
     }
 
+    /// 頂点かピクセルのシェーダー `this`。
+    ///
+    /// # 契約
+    /// - 拒む: IDirect3DVertexShader9 でも IDirect3DPixelShader9 でもなければ `End`
+    /// - 後: 作ったシェーダー
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &str, u32) -> Result<&Shader, End>)]
+    pub(super) fn shader(&self, api: &'static str, this: u32) -> Result<&Shader, End> {
+        let Kind::Shader(shader) = self.kind(api, this)? else {
+            return Err(unsupported(api, D3d9Case::NotShader));
+        };
+        Ok(shader)
+    }
+
     /// 検査 `this` の書き換えられる状態。
     ///
     /// # 契約
@@ -462,7 +484,7 @@ impl D3d9 {
         match self.kind(api, this)? {
             Kind::Surface(Surface::Level { texture, level: 0 }) => Ok(Some(*texture)),
             Kind::Surface(Surface::Level { .. } | Surface::Implicit { .. } | Surface::Own { .. }) => Ok(None),
-            Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::Declaration { .. } | Kind::PixelShader { .. } | Kind::Validator(_) | Kind::StateBlock { .. } => Err(unsupported(api, D3d9Case::NotSurface)),
+            Kind::Factory | Kind::Device(_) | Kind::Texture(_) | Kind::VertexBuffer(_) | Kind::Declaration { .. } | Kind::Shader(_) | Kind::Validator(_) | Kind::StateBlock { .. } => Err(unsupported(api, D3d9Case::NotSurface)),
         }
     }
 
@@ -676,7 +698,7 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) 
 fn destroy(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, this: u32) -> Result<(), End> {
     let object = ctx.dll_mut().objects.remove(&this).ok_or(state("消す Direct3D 9 のオブジェクトが無い"))?;
     let (memory, children, held) = match object.kind {
-        Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration { .. } | Kind::PixelShader { .. } | Kind::StateBlock { .. } => (None, Vec::new(), false),
+        Kind::Factory | Kind::Validator(_) | Kind::Surface(Surface::Level { .. }) | Kind::Declaration { .. } | Kind::Shader(_) | Kind::StateBlock { .. } => (None, Vec::new(), false),
         Kind::Device(device) => (None, device.surfaces().into_iter().chain(device.state.bound()).chain([ctx.dll().keeper(device.target)]).collect(), false),
         Kind::Surface(Surface::Implicit { image, .. } | Surface::Own { image, .. }) => (image.memory(), Vec::new(), image.drawn_on()),
         Kind::Texture(texture) => (texture.memory, texture.surfaces(), texture.drawn_on()),

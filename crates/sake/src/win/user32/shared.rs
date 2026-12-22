@@ -172,8 +172,8 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: ウィンドウが無いか、動かした座標が 32 ビットを超えれば `None` で何も変えない
-    /// - 後: 長方形が `window`・`client` で、子孫はクライアントの左上の動いた分だけ動く @test(placing_a_window_carries_its_children)
-    /// - 変える: self.windows
+    /// - 後: 長方形が `window`・`client` で、子孫はクライアントの左上の動いた分だけ動き、様式で隠したウィンドウの前に得た DC の描ける範囲は空になる @test(placing_a_window_carries_its_children)
+    /// - 変える: self.windows, self.style_hidden
     pub(super) fn place(&mut self, hwnd: Hwnd, window: Rect, client: Rect) -> Option<()> {
         let old = self.windows.get(&hwnd)?.client;
         let (across, down) = (client.left.checked_sub(old.left)?, client.top.checked_sub(old.top)?);
@@ -186,6 +186,7 @@ impl User {
             if let Some(entry) = self.windows.get_mut(&target) {
                 entry.window = window;
                 entry.client = client;
+                self.style_hidden.settle(target);
             }
         }
         Some(())

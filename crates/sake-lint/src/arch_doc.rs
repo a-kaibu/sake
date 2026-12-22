@@ -23,7 +23,10 @@ fn cell(text: &str) -> String {
 fn rendered(components: &[Component]) -> String {
     let mut out = format!("{BEGIN}\n\n| crate | 役割 | 依存してよいもの (architecture.toml の dependencies) |\n| --- | --- | --- |\n");
     for component in components {
-        let deps = if component.dependencies.is_empty() { "(なし)".to_owned() } else { component.dependencies.iter().map(|dep| format!("`{dep}`")).collect::<Vec<_>>().join("、") };
+        let mut deps = if component.dependencies.is_empty() { "(なし)".to_owned() } else { component.dependencies.iter().map(|dep| format!("`{dep}`")).collect::<Vec<_>>().join("、") };
+        for dep in &component.optional {
+            deps.push_str(&format!("、`{dep}` (feature が選ぶときだけ)"));
+        }
         out.push_str(&format!("| `{}` | {} | {} |\n", component.name, cell(&component.about), deps));
     }
     out.push('\n');
