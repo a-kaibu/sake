@@ -78,7 +78,7 @@ static inline void field(const char *name, DWORD value) {
 }
 
 /* 出力先の値: NULL は 0、元のままは 2、他は 1。 */
-static inline DWORD seen(const void *value) {
+static inline DWORD shown(const void *value) {
     return value == NULL ? 0u : (value == UNSET ? 2u : 1u);
 }
 

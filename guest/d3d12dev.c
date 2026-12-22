@@ -78,8 +78,8 @@ static void opened(void) {
             put("opened.");
             put_hex((k << 8) | i);
             field("=", (DWORD)hr);
-            field(" out=", seen(made));
-            if (seen(made) == 1) {
+            field(" out=", shown(made));
+            if (shown(made) == 1) {
                 field(" refs=", release(made));
             }
             put("\r\n");
@@ -111,7 +111,7 @@ static void exports(void) {
     for (i = 0; i < 8; i++) {
         void *named = GetProcAddress(module, names[i]);
         put(names[i]);
-        field("=", seen(named));
+        field("=", shown(named));
         for (k = 95; k < 130; k++) {
             if (named != NULL && GetProcAddress(module, (LPCSTR)k) == named) {
                 field(" ordinal=", k);
@@ -130,10 +130,10 @@ static void *device(const char *name, DWORD index, void *adapter, DWORD level, c
     put(".");
     put_hex(index);
     field("=", (DWORD)hr);
-    field(" out=", seen(made));
+    field(" out=", shown(made));
     field(" last=", GetLastError());
     put("\r\n");
-    return seen(made) == 1 ? made : NULL;
+    return shown(made) == 1 ? made : NULL;
 }
 
 static void creations(void) {
@@ -158,7 +158,7 @@ static void creations(void) {
         hr = SLOT(CALL2, first, 0)(first, (DWORD)&IUNKNOWN, (DWORD)&unknown);
         line("device.unknown", (DWORD)hr);
         line("device.unknown.same", unknown == first);
-        if (seen(unknown) == 1) {
+        if (shown(unknown) == 1) {
             release(unknown);
         }
         for (i = 0; i < 13; i++) {
@@ -168,10 +168,10 @@ static void creations(void) {
             put("device.query.");
             put_hex(i);
             field("=", (DWORD)hr);
-            field(" out=", seen(found));
+            field(" out=", shown(found));
             field(" same=", found == first);
             put("\r\n");
-            if (seen(found) == 1) {
+            if (shown(found) == 1) {
                 release(found);
             }
         }
@@ -222,10 +222,10 @@ static void others(void) {
     DWORD i;
     HRESULT hr = D3D12GetDebugInterface(&DEBUG, &made);
     line("debug", (DWORD)hr);
-    line("debug.out", seen(made));
+    line("debug.out", shown(made));
     made = UNSET;
     line("debug.nobody", (DWORD)D3D12GetDebugInterface(&NOBODY, &made));
-    line("debug.nobody.out", seen(made));
+    line("debug.nobody.out", shown(made));
     line("debug.null", (DWORD)D3D12GetDebugInterface(&DEBUG, NULL));
     line("debug.null.nobody", (DWORD)D3D12GetDebugInterface(&NOBODY, NULL));
     for (i = 0; i < 6; i++) {
@@ -234,11 +234,11 @@ static void others(void) {
         put("interface.");
         put_hex(i);
         field("=", (DWORD)hr);
-        field(" out=", seen(made));
+        field(" out=", shown(made));
         made = UNSET;
         hr = D3D12GetInterface(i < 5 ? &CLASSES[i] : &NOBODY, &NOBODY, &made);
         field(" nobody=", (DWORD)hr);
-        field(" out=", seen(made));
+        field(" out=", shown(made));
         put("\r\n");
     }
     line("experimental.none", (DWORD)D3D12EnableExperimentalFeatures(0, NULL, NULL, NULL));

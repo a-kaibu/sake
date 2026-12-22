@@ -3,7 +3,7 @@
  * の測定。直列化した塊を版ごとに読み、版を変えて取り、壊した入れ物と壊した RTS0 の答えを書く。
  */
 #include "d3d12.h"
-#include "seh.h"
+#include "sehseen.h"
 
 static const GUID IUNKNOWN = {0, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
 static const GUID NOBODY = {0x12345678, 1, 2, {3, 4, 5, 6, 7, 8, 9, 10}};
@@ -22,9 +22,9 @@ static void deserialize(const char *name, const void *data, DWORD size) {
         put(".");
         put_hex(i);
         field("=", (DWORD)hr);
-        field(" out=", seen(made));
+        field(" out=", shown(made));
         put("\r\n");
-        if (seen(made) == 1) {
+        if (shown(made) == 1) {
             line(" refs", release(made));
         }
     }
@@ -42,7 +42,7 @@ static void root_words(const char *name, const ROOT *root, DWORD version) {
         DWORD words[4];
         words[0] = p[i].type;
         words[1] = p[i].body[0];
-        words[2] = p[i].type == 0 ? seen((const void *)p[i].body[1]) : p[i].body[1];
+        words[2] = p[i].type == 0 ? shown((const void *)p[i].body[1]) : p[i].body[1];
         words[3] = p[i].visibility;
         put_words(words, 4);
         if (p[i].type == 1 || (p[i].type > 1 && version > 1)) {
@@ -105,10 +105,10 @@ static void read_back(void) {
                 put("back.new.as.");
                 put_hex(asked);
                 field("=", (DWORD)hr);
-                field(" out=", seen(got));
+                field(" out=", shown(got));
                 field(" own=", got == own);
                 put("\r\n");
-                if (seen(got) == 1) {
+                if (shown(got) == 1) {
                     line(" version", got->version);
                     root_words(" desc", &got->root, got->version);
                 }
@@ -192,26 +192,14 @@ static void plain(void) {
 }
 
 static int __cdecl caught(ExceptionRecord *record, Registration *frame, Context *context, void *dispatcher) {
+    (void)context;
     (void)dispatcher;
     if (record->flags & 6) {
         return CONTINUE_SEARCH;
     }
     field(" raised=", record->code);
-    {
-        static DWORD many;
-        field(" eip=", context->eip);
-        field(" at=", record->info[1]);
-        field(" esp=", context->esp);
-        field(" ebp=", context->ebp);
-        field(" frame=", (DWORD)frame);
-        field(" next=", (DWORD)frame->next);
-        field(" entry=", (DWORD)caught);
-        if (++many > 4) {
-            ExitProcess(3);
-        }
-    }
     put("\r\n");
-    RtlUnwind(frame, NULL, record, 0);
+    unwind_to(frame, record, 0);
     resume_at(frame);
 }
 
@@ -367,10 +355,10 @@ static void queries(void) {
             put("query.");
             put_hex((k << 8) | i);
             field("=", (DWORD)SLOT(CALL2, made, 0)(made, (DWORD)iid, (DWORD)&found));
-            field(" out=", seen(found));
+            field(" out=", shown(found));
             field(" same=", found == made);
             put("\r\n");
-            if (seen(found) == 1) {
+            if (shown(found) == 1) {
                 line(" refs", release(found));
             }
         }

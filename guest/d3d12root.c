@@ -99,19 +99,19 @@ static HRESULT serialize(DWORD version, void **blob, void **error) {
 
 static void report(HRESULT hr, void *blob, void *error) {
     put_hex((DWORD)hr);
-    if (seen(blob) == 1) {
+    if (shown(blob) == 1) {
         field(" size=", blob_size(blob));
         field(" fnv=", fnv(blob_bytes(blob), blob_size(blob)));
         release(blob);
     } else {
-        field(" blob=", seen(blob));
+        field(" blob=", shown(blob));
     }
-    if (seen(error) == 1) {
+    if (shown(error) == 1) {
         put(" ");
         put_text(blob_bytes(error), blob_size(error));
         release(error);
     } else {
-        field(" error=", seen(error));
+        field(" error=", shown(error));
     }
     put("\r\n");
 }
