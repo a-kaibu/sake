@@ -19,7 +19,7 @@ mod deadlines {
     use proptest::prelude::*;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, Outcome, run};
+    use sake::run::{Options, Outcome};
     use sake_testkit::{DEADLINES, HEADLESS, HEADLESS_DATA};
 
     /// 一度に処理する期限の数を `batch` にして `exe` を動かした結果と標準出力。
@@ -27,7 +27,7 @@ mod deadlines {
         let mut host = FakeHost::new(behavior);
         host.add_file("data.txt", HEADLESS_DATA);
         let batch = NonZeroU32::new(batch).unwrap();
-        let outcome = run(&mut host, exe, Options { limits: Limits::DEFAULT.with_advance_batch(batch), ..Options::default() });
+        let outcome = host.run(exe, Options { limits: Limits::DEFAULT.with_advance_batch(batch), ..Options::default() });
         (outcome, host.stdout().to_vec())
     }
 

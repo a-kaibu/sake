@@ -1,23 +1,22 @@
 //! 翻訳した実行を参照実行器と比べる道具 (translated.rs・translated_api.rs が使う)。
 
 use sake_host_fake::{Behavior, FakeHost, Seen};
-use sake::run::{Options, Outcome, Program, Reference, run_program};
+use sake::run::{Options, Outcome, Program, Reference};
+use sake_runner::{Jit, Runner};
 use sake_testkit::HEADLESS_DATA;
 use sake_wasm::TargetProfile;
 use sake_wasm::dispatch::{Limits as CacheLimits, Translator};
 use sake_wasmi::Wasmi;
-
-pub type Jit = sake_jit::Jit<Wasmi>;
 
 pub fn jit(profile: TargetProfile, limits: CacheLimits) -> Jit {
     sake_jit::Jit(Translator::new(Wasmi::new().unwrap(), profile, limits))
 }
 
 /// 実行の結果と、ホストから見えた全て (出力・画面・音・ファイル・開いたファイル・要求の数)。
-pub fn execute<X: sake::run::Executor>(program: Program<'_>, behavior: Behavior, options: Options, executor: &mut X) -> (Outcome, Seen) {
+pub fn execute<X: Runner>(program: Program<'_>, behavior: Behavior, options: Options, executor: &mut X) -> (Outcome, Seen) {
     let mut host = FakeHost::new(behavior);
     host.add_file("data.txt", HEADLESS_DATA);
-    let outcome = run_program(&mut host, executor, program, options);
+    let outcome = executor.run_on(&mut host, program, options);
     (outcome, host.seen())
 }
 

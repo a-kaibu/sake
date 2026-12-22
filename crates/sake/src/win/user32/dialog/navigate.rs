@@ -296,29 +296,21 @@ const fn ask(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
     Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Answer })
 }
 
-/// `hwnd` へ値の引数で送る段。
-///
-/// # 契約
-/// - 後: 答えを使わない送る段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と引数はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, u32, u32, u32) -> Step)]
-const fn tell(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
-    Step::Send(Send::values(hwnd, message, wparam, lparam))
-}
-
 /// メッセージをその宛先へ配る段。
 ///
 /// # 契約
 /// - 後: 宛先へメッセージを送る段 @test(sake::guests dlgspy::the_default_host_matches_windows)
 const fn dispatch(message: Message) -> Step {
-    tell(Hwnd(message.hwnd), message.message, message.wparam, message.lparam)
+    Step::tell(Hwnd(message.hwnd), message.message, message.wparam, message.lparam)
 }
 
 /// 既定の押しボタンを移す段。
 ///
 /// # 契約
 /// - 後: 移す先の符号を聞き、[`Act::To`] へ進む段 @test(sake::guests dlgspy::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (写すだけ)
+#[flux_rs::spec(fn(Shift) -> [Step; 2])]
 fn shift_steps(shift: Shift) -> [Step; 2] {
     [ask(shift.to, WM_GETDLGCODE, 0, 0), Step::Dialog(Act::To(shift))]
 }
@@ -409,6 +401,9 @@ pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, message: Message, msg: u32) -> 
 /// - 拒む: ダイアログの子に `focus` が無ければ内部の不変条件の違反
 /// - 後: 子の並び (作った順)、同じ順の行き先の情報、`focus` の位置
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd, Hwnd) -> Result<(Vec<Hwnd>, Vec<Stop>, usize), End>)]
 fn stops(user: &User, dialog: Hwnd, focus: Hwnd) -> Result<(Vec<Hwnd>, Vec<Stop>, usize), End> {
     let children = user.window(dialog.0).ok_or(state("ダイアログが無い"))?.children.clone();
     let at = children.iter().position(|child| *child == focus).ok_or(state("ダイアログの子でないフォーカス"))?;
@@ -430,7 +425,7 @@ fn command(user: &User, dialog: Hwnd, id: u32) -> Result<Vec<Step>, End> {
     if child.and_then(|child| user.window(child.0)).is_some_and(|window| window.style & WS_DISABLED != 0) {
         return Err(unsupported(API, User32Case::DisabledDialogCommand));
     }
-    Ok(vec![tell(dialog, WM_COMMAND, id, child.map_or(0, |child| child.0))])
+    Ok(vec![Step::tell(dialog, WM_COMMAND, id, child.map_or(0, |child| child.0))])
 }
 
 /// 前の段の答え `answer` を見て、続きの段を決める。
@@ -450,7 +445,7 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
             let focus = Hwnd(input.message.hwnd);
             if answer & DLGC_DEFPUSHBUTTON != 0 {
                 let Some(Family::Child { id, .. }) = ctx.dll().window(focus.0).map(|window| window.family) else { return Ok(Vec::new()) };
-                return Ok(vec![tell(input.dialog, WM_COMMAND, id & 0xFFFF, focus.0)]);
+                return Ok(vec![Step::tell(input.dialog, WM_COMMAND, id & 0xFFFF, focus.0)]);
             }
             Ok(vec![ask(input.dialog, DM_GETDEFID, 0, 0), Step::Dialog(Act::Chosen(input.dialog))])
         }
@@ -473,7 +468,7 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
                 return Ok(Vec::new());
             }
             let quiet = answer & PUSH != 0;
-            let mut steps = if quiet { vec![tell(shift.to, BM_SETDONTCLICK, 1, 0)] } else { Vec::new() };
+            let mut steps = if quiet { vec![Step::tell(shift.to, BM_SETDONTCLICK, 1, 0)] } else { Vec::new() };
             steps.extend([ask(shift.to, WM_GETDLGCODE, 0, 0), Step::Dialog(Act::Entering { shift, quiet })]);
             Ok(steps)
         }
@@ -482,7 +477,7 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
             let [code, to] = shift_steps(shift);
             let mut steps = vec![Step::Refocus(shift.to)];
             if quiet {
-                steps.push(tell(shift.to, BM_SETDONTCLICK, 0, 0));
+                steps.push(Step::tell(shift.to, BM_SETDONTCLICK, 0, 0));
             }
             steps.extend([code, to]);
             Ok(steps)
@@ -492,21 +487,21 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
                 if answer & DLGC_UNDEFPUSHBUTTON == 0 {
                     return Ok(Vec::new());
                 }
-                return Ok(vec![ask(shift.dialog, DM_GETDEFID, 0, 0), Step::Dialog(Act::Settled), tell(shift.to, BM_SETSTYLE, DEFAULT, 1)]);
+                return Ok(vec![ask(shift.dialog, DM_GETDEFID, 0, 0), Step::Dialog(Act::Settled), Step::tell(shift.to, BM_SETSTYLE, DEFAULT, 1)]);
             }
             Ok(vec![ask(shift.from, WM_GETDLGCODE, 0, 0), Step::Dialog(Act::From { shift, code: answer })])
         }
         Act::From { shift, code } => {
             let mut steps = if (answer | code) & PUSH != 0 { strip_steps(ctx.dll(), shift.dialog, shift.to) } else { Vec::new() };
             if code & DLGC_UNDEFPUSHBUTTON != 0 {
-                steps.push(tell(shift.to, BM_SETSTYLE, DEFAULT, 1));
+                steps.push(Step::tell(shift.to, BM_SETSTYLE, DEFAULT, 1));
             } else {
                 steps.push(ask(shift.dialog, DM_GETDEFID, 0, 0));
                 steps.push(Step::Dialog(Act::Settled));
             }
             Ok(steps)
         }
-        Act::Strip(child) => Ok(if answer & DLGC_DEFPUSHBUTTON != 0 { vec![tell(child, BM_SETSTYLE, PLAIN, 1)] } else { Vec::new() }),
+        Act::Strip(child) => Ok(if answer & DLGC_DEFPUSHBUTTON != 0 { vec![Step::tell(child, BM_SETSTYLE, PLAIN, 1)] } else { Vec::new() }),
         Act::Typed => {
             if answer & DLGC_BUTTON == 0 || answer & DLGC_WANTCHARS != 0 {
                 return Err(unsupported(API, User32Case::DialogInputMessage));

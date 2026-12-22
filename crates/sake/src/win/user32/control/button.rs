@@ -98,17 +98,6 @@ pub(super) const fn state_word(checked: bool, pressed: bool, focus: bool, hold: 
     held | (if checked { 0x01 } else { 0 }) | (if pressed { 0x04 } else { 0 }) | (if focus { 0x08 } else { 0 })
 }
 
-/// 自分 `hwnd` へ、値の引数で送る段。
-///
-/// # 契約
-/// - 後: 値の引数の送る段 @test(sake::guests dlgspy::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番号と引数はどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd, u32, u32, u32) -> Step)]
-const fn to_self(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
-    Step::Send(Send::values(hwnd, message, wparam, lparam))
-}
-
 /// 捕まえを終える段: 押した形なら戻し、自動のチェックボックスは印を替え、捕まえをやめて、親へ知らせる。
 ///
 /// # 契約
@@ -121,13 +110,13 @@ fn release_steps(user: &User, hwnd: Hwnd, kind: &Kind, pressed: bool) -> Result<
     };
     let mut steps = Vec::new();
     if pressed {
-        steps.push(to_self(hwnd, BM_SETSTATE, 0, 0));
+        steps.push(Step::tell(hwnd, BM_SETSTATE, 0, 0));
         if let Kind::CheckBox { automatic: true, checked } = kind {
-            steps.push(to_self(hwnd, BM_SETCHECK, u32::from(!*checked), 0));
+            steps.push(Step::tell(hwnd, BM_SETCHECK, u32::from(!*checked), 0));
         }
     }
     steps.push(Step::Effect(Effect::Release(hwnd)));
-    steps.push(to_self(hwnd, WM_CAPTURECHANGED, 0, 0));
+    steps.push(Step::tell(hwnd, WM_CAPTURECHANGED, 0, 0));
     if pressed {
         steps.push(Step::Send(Send::values(parent, WM_COMMAND, id & 0xFFFF, hwnd.0)));
     }
@@ -171,12 +160,12 @@ fn input_steps(user: &User, hwnd: Hwnd, message: u32, (wparam, lparam): (u32, u3
     let (kind, pressed, hold) = button(user, hwnd)?;
     let inside = point_inside(lparam, user.window(hwnd.0).ok_or(state("ボタンのコントロールが無い"))?.client.size());
     if message == WM_MOUSEMOVE {
-        return Ok(if hold == Some(Hold::Mouse) { vec![to_self(hwnd, BM_SETSTATE, u32::from(inside), 0)] } else { Vec::new() });
+        return Ok(if hold == Some(Hold::Mouse) { vec![Step::tell(hwnd, BM_SETSTATE, u32::from(inside), 0)] } else { Vec::new() });
     }
     if !family::shown(user, hwnd) {
         return Err(unsupported(API, User32Case::HiddenButtonClick));
     }
-    let press = |hold: Hold, down: bool| vec![Step::Refocus(hwnd), Step::Effect(Effect::Capture { hwnd, hold }), to_self(hwnd, BM_SETSTATE, u32::from(down), 0)];
+    let press = |hold: Hold, down: bool| vec![Step::Refocus(hwnd), Step::Effect(Effect::Capture { hwnd, hold }), Step::tell(hwnd, BM_SETSTATE, u32::from(down), 0)];
     match (message, hold) {
         (WM_LBUTTONDOWN | WM_LBUTTONDBLCLK, None) => Ok(press(Hold::Mouse, inside)),
         (WM_LBUTTONUP, Some(Hold::Mouse)) => release_steps(user, hwnd, &kind, pressed),
@@ -242,7 +231,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, (wp
             if !family::shown(ctx.dll(), hwnd) {
                 return Err(unsupported(API, User32Case::HiddenButtonClick));
             }
-            vec![to_self(hwnd, WM_LBUTTONDOWN, 0, 0), to_self(hwnd, WM_LBUTTONUP, 0, 0)]
+            vec![Step::tell(hwnd, WM_LBUTTONDOWN, 0, 0), Step::tell(hwnd, WM_LBUTTONUP, 0, 0)]
         }
         _ => input_steps(ctx.dll(), hwnd, message, (wparam, lparam))?,
     };

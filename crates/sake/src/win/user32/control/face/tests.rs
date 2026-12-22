@@ -58,9 +58,9 @@ fn the_focus_rectangles() {
     assert_eq!([3, 4, 5, 8].map(|y| row(&push, y)), ["W1 l1 .2 #1 .1 #1 .1 #1 .1 s1 d1", "W1 l1 .1 #1 .6 s1 d1", "W1 l1 .6 #1 .1 s1 d1", "W1 l1 .1 #1 .1 #1 .1 #1 .2 s1 d1"].map(String::from));
     // 既定の押しボタン (guest/dlgspy.golden の ok.down と ok.leave)。
     let default = Look { shape: Shape::Push { default: true }, focus: true, width: 20, ..PUSH };
-    assert_eq!([1, 4, 5, 18, 19].map(|y| row(&default, y)), ["f1 W17 d1 f1", "f1 W1 l1 .2 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 s1 d1 f1", "f1 W1 l1 .1 #1 .12 s1 d1 f1", "f1 W1 l1 .12 #1 .1 s1 d1 f1", "f1 W1 l1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .2 s1 d1 f1"].map(String::from));
+    assert_eq!([1, 4, 5, 18, 19].map(|y| row(&default, y)), ["f1 W17 d1 f1", "f1 W1 l1 .2 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 s1 d1 f1", "f1 W1 l1 .1 #1 .12 s1 d1 f1", "f1 W1 l1 .12 #1 .1 s1 d1 f1", "f1 W1 l1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .2 s1 d1 f1"].map(String::from));
     let held = Look { pressed: true, ..default };
-    assert_eq!([0, 1, 2, 4, 5, 22, 23].map(|y| row(&held, y)), ["f20", "f1 s18 f1", "f1 s1 .16 s1 f1", "f1 s1 .3 #1 .1 #1 .1 #1 .1 #1 .1 #1 .2 s1 f1", "f1 s1 .2 #1 .13 s1 f1", "f1 s18 f1", "f20"].map(String::from));
+    assert_eq!([0, 1, 2, 4, 5, 22, 23].map(|y| row(&held, y)), ["f20", "f1 s18 f1", "f1 s1 .16 s1 f1", "f1 s1 .3 #1 .1 #1 .1 #1 .1 #1 .1 #1 .1 #1 .2 s1 f1", "f1 s1 .2 #1 .13 s1 f1", "f1 s18 f1", "f20"].map(String::from));
     assert_eq!((default.text_at(), held.text_at()), ((10, 5), (11, 6)));
     let check = Look { focus: true, ..CHECK };
     let dots = |y: i32| (0..check.width).filter(|x| check.pixel(*x, y) == Color::Text && *x > 16).collect::<Vec<_>>();

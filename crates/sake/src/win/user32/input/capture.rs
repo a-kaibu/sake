@@ -11,7 +11,8 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
-use crate::win::user32::seq::{self, Done, Send, Step};
+use crate::win::env::Env;
+use crate::win::user32::seq::{self, Done, Hold, Send, Step};
 use crate::end::End;
 use crate::win::api::{Api, TRUE, api, unsupported};
 use crate::win::Reply;
@@ -85,4 +86,40 @@ fn release_capture(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 /// - 失敗: 何も変えない
 fn get_capture(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
     Ok(Reply::Return(ctx.dll().desktop.capture.map_or(0, |hwnd| hwnd.0)))
+}
+
+/// ボタンのコントロールがマウスを捕まえる ([`Effect::Capture`](crate::win::user32::seq::Effect))。
+///
+/// # 契約
+/// - 後: 捕まえるウィンドウを `hwnd` にし、コントロールがあれば押し方を覚える @test(sake::guests dlgspy::the_default_host_matches_windows)
+/// - 変える: user
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut User, Hwnd, Hold))]
+pub(super) fn hold(user: &mut User, hwnd: Hwnd, hold: Hold) {
+    user.desktop.capture = Some(hwnd);
+    if let Some(control) = user.control_mut(hwnd) {
+        control.hold = Some(hold);
+    }
+}
+
+/// ボタンのコントロールが捕まえをやめる ([`Effect::Release`](crate::win::user32::seq::Effect))。
+///
+/// # 契約
+/// - 拒む: [`super::late::later`] の拒むもの
+/// - 後: コントロールがあれば押し方を忘れ、`hwnd` が捕まえていれば捕まえをやめて動きを覚える @test(sake::guests dlgspy::the_default_host_matches_windows)
+/// - 変える: env, user
+/// - 失敗: 変えうる env, user — 捕まえをやめた後で動きを覚える途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut User, &mut Env, Hwnd) -> Result<(), End>)]
+pub(super) fn release(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd) -> Result<(), End> {
+    if let Some(control) = user.control_mut(hwnd) {
+        control.hold = None;
+    }
+    if user.desktop.capture == Some(hwnd) {
+        user.desktop.capture = None;
+        super::late::later(user, env)?;
+    }
+    Ok(())
 }

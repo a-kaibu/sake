@@ -426,6 +426,7 @@ dependencies = [
  "sake-jit",
  "sake-meter",
  "sake-mpeg1",
+ "sake-runner",
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
@@ -618,6 +619,16 @@ dependencies = [
  "sake",
  "sake-host-native",
  "sake-testkit",
+]
+
+[[package]]
+name = "sake-runner"
+version = "0.1.0"
+dependencies = [
+ "sake",
+ "sake-host-fake",
+ "sake-jit",
+ "sake-wasmi",
 ]
 
 [[package]]

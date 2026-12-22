@@ -105,7 +105,7 @@ fn user_active_word() {
 fn user_mouse_aim() {
     let (captured, inside, held, child): (bool, bool, bool, bool) = kani::any();
     let (owner, front) = (Hwnd(kani::any()), Hwnd(kani::any()));
-    let found = super::aim(captured.then_some(owner), inside.then_some(front), held, child);
+    let found = super::target::aim(captured.then_some(owner), inside.then_some(front), held, child);
     let refused = !captured && inside && child;
     assert_eq!(found.is_err(), refused);
     if let Ok(target) = found {

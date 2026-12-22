@@ -37,12 +37,22 @@ pub(in crate::win::user32) struct Moved {
 /// 篩型で絞らない: 位置はどの値でも (画面の内へ収める)
 #[flux_rs::spec(fn(&mut User, &mut Env, i32, i32) -> Result<(), End>)]
 pub(super) fn place(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
+    if put(user, x, y) { later(user, env) } else { Ok(()) }
+}
+
+/// カーソルの位置だけを変え、動いたかを答える。
+///
+/// # 契約
+/// - 後: 画面の内へ収めた位置をカーソルの位置にし、前と違えば真 @test(sake::guests dlgspy::the_default_host_matches_windows) @test(the_input_scenario_matches_windows)
+/// - 変える: user
+///
+/// 篩型で絞らない: 位置はどの値でも (画面の内へ収める)
+#[flux_rs::spec(fn(&mut User, i32, i32) -> bool)]
+pub(super) fn put(user: &mut User, x: i32, y: i32) -> bool {
     let pt = Point { x: x.clamp(0, SCREEN.x.saturating_sub(1)), y: y.clamp(0, SCREEN.y.saturating_sub(1)) };
-    if pt == user.desktop.cursor {
-        return Ok(());
-    }
+    let moved = pt != user.desktop.cursor;
     user.desktop.cursor = pt;
-    later(user, env)
+    moved
 }
 
 /// 動いたことを覚える。

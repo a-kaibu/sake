@@ -19,7 +19,9 @@ pub(crate) mod buttons;
 pub(crate) mod capture;
 pub(in crate::win::user32) mod focus;
 pub(in crate::win::user32) mod foreground;
+mod show;
 mod steps;
+mod target;
 pub(crate) mod track;
 mod under;
 
@@ -27,10 +29,10 @@ use crate::win::cases::User32Case;
 use kome::ThreadId;
 
 use self::activation::Activation;
+pub(in crate::win::user32) use self::target::mouse_target;
 pub use self::steps::{Raise, activation_steps, deactivation_steps};
 use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
 use super::seq::{Check, Effect, Send, Param, Step, WindowPos};
-use super::control::Mouse;
 use super::{Family, Hwnd, Message, Point, Role, TickCount};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
@@ -419,54 +421,6 @@ pub(super) fn mouse_move(user: &mut User, env: &mut Env<'_>) -> Result<(), End> 
     queue_input(user, env, hwnd, (WM_MOUSEMOVE, mk, lparam), Kind::Mouse { button: None, captured })
 }
 
-/// マウスのボタン。
-const BUTTONS: u32 = MK_LBUTTON | MK_RBUTTON | MK_MBUTTON;
-
-/// マウスのメッセージの宛先: 点の下にこのアプリのウィンドウがあるか、ボタンの出来事 (`button`) かボタンを押している
-/// 間は SetCapture のウィンドウ (捕まえた印つき)。捕まえていなければ点の下の見えるウィンドウ。Windows 実機: ボタンを
-/// 押していなければ、他のアプリの上の動きは捕まえたウィンドウへ届かない (guest/capture.golden)。
-///
-/// # 契約
-/// - 拒む: 捕まえておらず、点が見える子の上なら `End`。宛先が無ければ `None`
-/// - 後: 捕まえたウィンドウと `true`、または点の下の最も前の見えるウィンドウと `false` @test(the_capture_scenario_translated_matches_windows) @test(a_point_over_a_shown_child_has_no_parent_target)
-/// - 失敗: 何も変えない
-pub(super) fn mouse_target(user: &User, pt: Point, button: bool) -> Result<Option<(Hwnd, bool)>, End> {
-    let (capture, under) = (user.desktop.capture, user.window_at(pt));
-    let child = capture.is_none() && under.is_some_and(|hwnd| over_child(user, hwnd, pt));
-    aim(capture, under, button || user.desktop.mk() & BUTTONS != 0, child).map_err(|case| unsupported(INPUT, case))
-}
-
-/// マウスのメッセージの宛先を、捕まえたウィンドウ `capture`、点の下のウィンドウ `under`、ボタンの出来事か押している間か (`held`)、
-/// 点が `under` の見える子の上か (`child`) から決める。
-///
-/// # 契約
-/// - 拒む: 捕まえておらず `child` なら MouseOverChild
-/// - 後: 捕まえていて、`under` があるか `held` なら捕まえたウィンドウと `true`。捕まえていなければ `under` と `false`。他は `None` @kani(user_mouse_aim)
-///
-/// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Option<Hwnd>, Option<Hwnd>, bool, bool) -> Result<Option<(Hwnd, bool)>, User32Case>)]
-pub(in crate::win::user32) const fn aim(capture: Option<Hwnd>, under: Option<Hwnd>, held: bool, child: bool) -> Result<Option<(Hwnd, bool)>, User32Case> {
-    match (capture, under) {
-        (Some(hwnd), Some(_)) => Ok(Some((hwnd, true))),
-        (Some(hwnd), None) if held => Ok(Some((hwnd, true))),
-        (Some(_) | None, None) => Ok(None),
-        (None, Some(_)) if child => Err(User32Case::MouseOverChild),
-        (None, Some(hwnd)) => Ok(Some((hwnd, false))),
-    }
-}
-
-/// 点 `pt` がウィンドウ `hwnd` の見える子の上か (マウスを受ける子は [`super::User::window_at`] が先に降り、マウスを通す子は親が受けるので、残るのは受け方を測っていない子)。
-///
-/// # 契約
-/// - 拒む: マウスを通す Static の他の、見える子のどれの上でもなければ偽
-/// - 後: 点を含む長方形の、マウスを通さない見える子があれば真 @test(a_point_over_a_shown_child_has_no_parent_target)
-fn over_child(user: &User, hwnd: Hwnd, pt: Point) -> bool {
-    user.window(hwnd.0).is_some_and(|parent| parent.children.iter().any(|child| user.window(child.0).is_some_and(|window| {
-        let through = matches!(&window.role, Role::Control(control) if control.kind.mouse(window.style) == Mouse::Through);
-        window.visible && !through && window.window.contains(pt.x, pt.y)
-    })))
-}
-
 /// ボタンのメッセージの番号 (押したか離したか)。
 ///
 /// # 契約
@@ -507,11 +461,9 @@ const fn button_vk(button: Button) -> Vk {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut User, &mut Env, i32, i32) -> Result<(), End>)]
 fn move_cursor(user: &mut User, env: &mut Env<'_>, x: i32, y: i32) -> Result<(), End> {
-    let pt = Point { x: x.clamp(0, SCREEN.x.saturating_sub(1)), y: y.clamp(0, SCREEN.y.saturating_sub(1)) };
-    if pt == user.desktop.cursor {
+    if !late::put(user, x, y) {
         return Ok(());
     }
-    user.desktop.cursor = pt;
     user.desktop.moved = None;
     mouse_move(user, env)
 }
@@ -679,7 +631,7 @@ pub fn deliver(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, steps: Vec<Step>)
 ///
 /// # 契約
 /// - 拒む: 見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
-/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える、子の WS_VISIBLE を変える、下のウィンドウの描き直しを求める、枠を描いたことにする、フォーカスのやりとりの相手を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
+/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、大きさを変えずに移す先へ動かす、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える、子の WS_VISIBLE を変える、下のウィンドウの描き直しを求める、枠を描いたことにする、フォーカスのやりとりの相手を替える (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
 pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
@@ -717,16 +669,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             user.cursors.select(thread, Some(cursor));
         }
         Effect::Reorder { hwnd, end } => super::child::place(user, hwnd, end)?,
-        Effect::Show(hwnd) => {
-            if super::family::has_shown_guest_child(user, hwnd) {
-                return Err(crate::win::api::unsupported("ShowWindow", User32Case::ShowWithShownChild));
-            }
-            let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
-            window.visible = true;
-            window.style |= super::api::WS_VISIBLE;
-            user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
-            user.raise(hwnd);
-        }
+        Effect::Show(hwnd) => show::reveal(user, hwnd)?,
         Effect::Hide(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?;
             window.visible = false;
@@ -745,32 +688,19 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 *checked = !*checked;
             }
         }
-        Effect::Capture { hwnd, hold } => {
-            user.desktop.capture = Some(hwnd);
-            if let Some(control) = user.control_mut(hwnd) {
-                control.hold = Some(hold);
-            }
-        }
-        Effect::Release(hwnd) => {
-            if let Some(control) = user.control_mut(hwnd) {
-                control.hold = None;
-            }
-            if user.desktop.capture == Some(hwnd) {
-                user.desktop.capture = None;
-                late::later(user, env)?;
-            }
-        }
+        Effect::Capture { hwnd, hold } => capture::hold(user, hwnd, hold),
+        Effect::Release(hwnd) => capture::release(user, env, hwnd)?,
         Effect::Activate(hwnd) => {
             // 前面へ来る途中で壊されたウィンドウは活性にならない。
             if !user.windows.contains_key(&hwnd) {
                 return Ok(());
             }
             user.desktop.activation.activate(hwnd);
-            user.raise(hwnd);
+            user.raise_shown(hwnd);
         }
         Effect::ActivateBehind(hwnd) => {
             user.desktop.activation.activate_behind(hwnd);
-            user.raise(hwnd);
+            user.raise_shown(hwnd);
         }
         Effect::Foreground => user.desktop.activation.bring_front(),
         Effect::Deactivate => user.desktop.activation.deactivate(),
@@ -794,6 +724,15 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             if let Some(entry) = user.menus.get_mut(menu) {
                 entry.bar.inactive = inactive;
             }
+        }
+        Effect::Shift(hwnd) => {
+            let target = user.placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
+            let window = user.windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
+            let (dx, dy) = (target.left.wrapping_sub(window.window.left), target.top.wrapping_sub(window.window.top));
+            window.window = target;
+            let client = window.client;
+            let [left, top, right, bottom] = super::rects::offset([client.left, client.top, client.right, client.bottom], dx, dy);
+            window.client = super::Rect { left, top, right, bottom };
         }
         Effect::Unplace(hwnd) => {
             user.placing.remove(&hwnd);
