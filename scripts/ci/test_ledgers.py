@@ -51,6 +51,16 @@ class LedgersTest(unittest.TestCase):
         text, clean = ledgers.merged("crates/sake/src/win/user32/proofs.rs", base, ours, theirs)
         self.assertEqual((text, clean), ("//! 証明。\n\n" + "\n".join(map(proof, "acb")), True))
 
+    def test_imports_of_proofs_are_merged_by_line_and_never_doubled(self):
+        path = "crates/sake/src/win/dsound/proofs.rs"
+        base = "//! 説明\n\nuse super::{cursor, notify};\n\nfn a() {}\n"
+        ours = base.replace("notify};\n", "notify};\nuse crate::Case;\n") + "\nfn b() {}\n"
+        text, clean = ledgers.merged(path, base, ours, base + "\nfn c() {}\n")
+        self.assertEqual((text, clean), (ours.replace("fn b", "fn c() {}\n\nfn b"), True))
+        text, clean = ledgers.merged(path, base, ours, base.replace("cursor, ", "cursor, lock, "))
+        self.assertFalse(clean)
+        self.assertLess(text.index("lock, "), text.index("fn a"))
+
     def test_rules_added_at_the_same_place_by_both_sides_are_kept(self):
         def rules(*names):
             rows = "".join(f'    Rule {{\n        id: "{name}",\n    }},\n' if name.islower() else f"    {name}::RULE,\n" for name in names)
