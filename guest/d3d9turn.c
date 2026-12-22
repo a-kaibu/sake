@@ -25,6 +25,7 @@ static const TURNED TURNS[8] = {
 };
 
 static void *frame;
+static DWORD wide = 800, high = 600;
 
 static void *picture(DWORD side, BOOL ramp) {
     void *made = texture_of(side, side, 0, D3DFMT_A8R8G8B8, MANAGED);
@@ -58,7 +59,7 @@ static void turn(const char *name, const TURNED *shape, void *texture, DWORD col
     hr = SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 5, 2, (DWORD)list, sizeof(VERTEX));
     SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
     line(name, hr);
-    digest_of(frame, 800, 600);
+    digest_of(frame, wide, high);
 }
 
 /* 測定用: 四角形の中央の 64x64 画素の重み。 */
@@ -68,8 +69,8 @@ static void window_of(const TURNED *shape) {
     float cx = (shape->place[0] + shape->place[6]) / 2, cy = (shape->place[1] + shape->place[7]) / 2;
     left = cx < 32 ? 0 : (DWORD)(int)cx - 32;
     top = cy < 32 ? 0 : (DWORD)(int)cy - 32;
-    if (left > 736) { left = 736; }
-    if (top > 536) { top = 536; }
+    if (left > wide - 64) { left = wide - 64; }
+    if (top > high - 64) { top = high - 64; }
     line("window.left", left);
     line("window.top", top);
     SLOT(CALL3, memory, SURFACE9_LOCK_RECT)(memory, (DWORD)locked, 0, 0x10);
@@ -86,6 +87,19 @@ static void window_of(const TURNED *shape) {
     }
     SLOT(CALL0, memory, SURFACE9_UNLOCK_RECT)(memory);
 }
+
+/* 測定用: 描く先の大きさと、少しずつずらした位置。 */
+static void moved(const TURNED *shape, float x, float y, void *ramp) {
+    TURNED at = *shape;
+    DWORD i;
+    for (i = 0; i < 8; i++) { at.place[i] += i & 1 ? y : x; }
+    d3d_words("place", 0, (const DWORD *)at.place, 8);
+    turn("weights", &at, ramp, 0xFFFFFFFFu);
+    window_of(&at);
+}
+
+static void *surfaces[5];
+static void *copies[5];
 
 void entry(void) {
     void *ramps[2];
@@ -115,7 +129,32 @@ void entry(void) {
         render_state(0x1B, 1);
         turn("noise", &TURNS[i], noises[TURNS[i].side >> 8], 0xFFFFFFFFu);
     }
+    render_state(0x1B, 0);
+    for (i = 1; i < 7; i++) {
+        moved(&TURNS[5], 3.37f * (float)(int)i, -1.71f * (float)(int)i, ramps[1]);
+        moved(&TURNS[7], -2.63f * (float)(int)i, 5.19f * (float)(int)i, ramps[1]);
+    }
+    for (i = 0; i < 5; i++) {
+        static const WORD sizes[5][2] = {{640, 480}, {1024, 768}, {1280, 720}, {256, 256}, {801, 601}};
+        float x, y;
+        wide = sizes[i][0];
+        high = sizes[i][1];
+        x = (float)(int)wide - 800;
+        y = (float)(int)high - 600;
+        line("wide", wide);
+        SLOT(CALL8, dev, DEVICE9_CREATE_RENDER_TARGET)(dev, wide, high, D3DFMT_X8R8G8B8, 0, 0, 1, (DWORD)&surfaces[i], 0);
+        SLOT(CALL6, dev, DEVICE9_CREATE_OFFSCREEN_PLAIN_SURFACE)(dev, wide, high, D3DFMT_X8R8G8B8, SYSTEMMEM, (DWORD)&copies[i], 0);
+        SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)surfaces[i]);
+        frame = surfaces[i];
+        memory = copies[i];
+        moved(&TURNS[0], 0, 0, ramps[1]);
+        moved(&TURNS[1], x / 2, y / 2, ramps[0]);
+        moved(&TURNS[5], x, y, ramps[1]);
+        moved(&TURNS[6], x, 40 - TURNS[6].place[7], ramps[0]);
+        moved(&TURNS[7], x, y, ramps[1]);
+    }
     SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, 0);
+    ExitProcess(42);
     for (i = 0; i < 2; i++) {
         d3d_release("ramp", ramps[i]);
         d3d_release("noise", noises[i]);
