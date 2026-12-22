@@ -435,6 +435,10 @@ sake-linux::run reading_consumes_the_input_in_order
 sake-linux::run the_step_limit_stops_an_endless_program
 sake-linux::run unknown_calls_stop_with_their_number
 sake-linux::run uses_without_an_answer_stop_with_their_name
+sake-macho::macos macos::every_file_starts_as_on_macos
+sake-macho::macos macos::every_image_is_whole_pages_of_its_own
+sake-macho::macos macos::recorded_segments_read_the_same_as_object
+sake-macho::macos macos::segments_read_the_same_as_object
 sake-meter tests::a_broken_profile_names_its_line
 sake-meter tests::allocations_are_charged_to_the_open_frames
 sake-meter tests::an_unclosed_frame_is_closed_by_its_parent_and_counted
@@ -578,6 +582,8 @@ sake-ssa::ssa x87::an_x87_store_writes_only_its_own_bytes
 sake-ssa::ssa x87::outcome_finds_a_wrong_x87_transformation
 sake-ssa::ssa x87::simplify_and_dedupe_are_equivalent_on_x87_blocks
 sake-ssa::ssa x87::x87_moves_match_the_reference
+sake-testkit tests::a_guest_without_windows_runs_alone
+sake-testkit tests::a_window_guest_runs_after_every_earlier_window_guest
 sake-wasm::adapter adapter::answer_refuses_other_arities
 sake-wasm::adapter adapter::arith_lists_every_operation_in_order
 sake-wasm::adapter adapter::arith_matches_helpers

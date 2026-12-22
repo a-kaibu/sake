@@ -177,7 +177,7 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
 }
 
 /// windows.sh が実機で動かすゲストの一覧を得る呼び出し。
-const LIST_CALL: &str = "--bin sake-guest -- --list";
+const LIST_CALL: &str = "--bin sake-guest -- --list \"${names[@]}\")";
 /// 既定の分解能を測るゲストの前と、記録と違った測りの直後に、時計の割り込みの間隔を確かめる呼び出し。
 const TIMER_CALLS: [&str; 3] = [
     "if [[ \"$name\" =~ ^(sleepgrid|tickcount)$ ]]; then run_native_timed \"$name\"; else",
