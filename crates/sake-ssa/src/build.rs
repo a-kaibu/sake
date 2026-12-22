@@ -523,7 +523,7 @@ impl<M: Isa> Builder<M> {
     /// # 契約
     /// - 後: `x < y`、または `x = y` で `carry` が 1 (0 か 1)
     /// - 変える: self.full, self.nodes
-    fn below_or_same(&mut self, x: Value, y: Value, carry: Value) -> Value {
+    pub(crate) fn below_or_same(&mut self, x: Value, y: Value, carry: Value) -> Value {
         let below = self.bin(Bin::Ult, x, y);
         let same = self.bin(Bin::Eq, x, y);
         let same = self.bin(Bin::And, same, carry);

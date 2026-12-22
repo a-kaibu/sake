@@ -11,12 +11,13 @@
 #[cfg(kani)]
 mod proofs;
 
+use super::super::family::WS_CHILD;
 use super::super::frame::{WS_CAPTION, WS_EX_TOPMOST, WS_POPUP};
 use super::super::input::api::OTHER_APP_WINDOW;
 use super::super::input::WM_WINDOWPOSCHANGED;
 use super::super::seq::{self, Check, Done, Effect, Param, SWP_NOCLIENTMOVE, SWP_NOCLIENTSIZE, Send, Step};
 use super::super::{Hwnd, Rect, User};
-use super::{HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE, WS_CHILD};
+use super::{HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE};
 use crate::end::End;
 use crate::win::Reply;
 use crate::win::api::{TRUE, unsupported};

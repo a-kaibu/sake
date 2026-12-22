@@ -1,19 +1,17 @@
 //! SetWindowLongA・SetWindowLongW の様式 (GWL_STYLE) と拡張様式 (GWL_EXSTYLE) の書き換え。
 
-use super::{WS_CHILD, WS_EX_TOPMOST, offscreen};
+use super::{WS_EX_TOPMOST, offscreen};
 use crate::end::End;
 use crate::win::{Reply, state};
 use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
+use crate::win::user32::defproc::{WM_STYLECHANGED, WM_STYLECHANGING};
+use crate::win::user32::family::WS_CHILD;
 use crate::win::user32::frame::WS_CLIPSIBLINGS;
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step};
 use crate::win::user32::{Hwnd, User, Window, caption, create, frame};
 use crate::win::user32::desktop::desktop_rect;
-
-/// WM_STYLECHANGING・WM_STYLECHANGED。
-const WM_STYLECHANGING: u32 = 0x007C;
-const WM_STYLECHANGED: u32 = 0x007D;
 
 /// 重なるウィンドウへの様式 `value` の書き込みの後の様式。重なるウィンドウは WS_CLIPSIBLINGS を外せない (guest/dxutwin.golden の
 /// restyle: 0x00CA0000 を書くと 0x04CA0000 のまま)。

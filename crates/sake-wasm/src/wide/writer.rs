@@ -5,7 +5,7 @@ use sake_ssa::ir::{Bin, Block, Lazy, Node, NodeOf, Step, Un, Value, Wide};
 use sake_ssa::isa::{Entry, LazyFlags, Statepoint, Word};
 use wasm_encoder::{BlockType, Instruction};
 
-use super::{Act, FLAGS, Far, Target, abi, fast, stays, uses};
+use super::{Act, Data, FLAGS, Far, Target, abi, fast, stays, uses};
 use crate::abi::{Code, Stored};
 use crate::body::Body;
 use crate::divide::Stack;
@@ -427,26 +427,15 @@ impl<M: Target> Writer<'_, M> {
                     None => self.op(Instruction::Drop),
                 }
             }
-            Act::Store { size, addr, value } => {
-                let (addr, value) = (self.local(addr), self.local(value));
-                fast::open(&mut self.code, fast::Access::Store(size, value), addr);
-                self.op(Instruction::I32Const(0));
-                self.op(Instruction::LocalGet(value));
-                self.op(fast::store(size, at(abi::SCRATCH, 0)));
-                self.op(Instruction::LocalGet(addr));
-                self.op(Instruction::I32Const(size.bytes().cast_signed()));
-                self.op(Instruction::Call(STORE));
-                self.op(Instruction::LocalTee(STATUS));
-                self.op(Instruction::I32Const(Stored::Fault.number()));
-                self.op(Instruction::I32Eq);
-                self.leave_if(before, index);
-                self.op(Instruction::LocalGet(STATUS));
-                self.op(Instruction::I32Const(Stored::Code.number()));
-                self.op(Instruction::I32Eq);
-                self.op(Instruction::If(BlockType::Empty));
-                self.exit(Some(step), index.saturating_add(1), Code::Next);
-                self.op(Instruction::End);
-                self.op(Instruction::End);
+            Act::Store { addr, data, when } => {
+                if let Some(when) = when {
+                    self.truth(when);
+                    self.op(Instruction::If(BlockType::Empty));
+                }
+                self.write(addr, data, before, index, step);
+                if when.is_some() {
+                    self.op(Instruction::End);
+                }
             }
             Act::Leave { when } => {
                 self.truth(when);
@@ -454,6 +443,51 @@ impl<M: Target> Writer<'_, M> {
             }
         }
         Some(())
+    }
+
+    /// 命令 `step` の書き込み。命令の前の状態は `before` (無ければ周の入口)、その命令は `index` 番目。
+    ///
+    /// # 契約
+    /// - 前: `addr` と `data` の値は計算してある @caller
+    /// - 後: 速い経路で、外れたら import で書く命令を足す。完了しなければ命令の前の状態で Interpret、命令のバイトを書き換えたら命令の後の状態で Next
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, Value, Data, Option<&Step<M>>, u32, &Step<M>) -> ())]
+    fn write(&mut self, addr: Value, data: Data, before: Option<&Step<M>>, index: u32, step: &Step<M>) {
+        let addr = self.local(addr);
+        let access = match data {
+            Data::One(size, value) => fast::Access::Store(size, self.local(value)),
+            Data::Two([low, high]) => fast::Access::StorePair([self.local(low), self.local(high)]),
+        };
+        fast::open(&mut self.code, access, addr);
+        let mut stage = |value: u32, instruction: Instruction<'static>| {
+            self.op(Instruction::I32Const(0));
+            self.op(Instruction::LocalGet(value));
+            self.op(instruction);
+        };
+        match access {
+            fast::Access::Store(size, value) => stage(value, fast::store(size, at(abi::SCRATCH, 0))),
+            fast::Access::StorePair([low, high]) => {
+                stage(low, Instruction::I64Store(at(abi::SCRATCH, 3)));
+                stage(high, Instruction::I64Store(at(abi::SCRATCH.saturating_add(8), 3)));
+            }
+            fast::Access::Load(_) => {}
+        }
+        self.op(Instruction::LocalGet(addr));
+        self.op(Instruction::I32Const(access.bytes().cast_signed()));
+        self.op(Instruction::Call(STORE));
+        self.op(Instruction::LocalTee(STATUS));
+        self.op(Instruction::I32Const(Stored::Fault.number()));
+        self.op(Instruction::I32Eq);
+        self.leave_if(before, index);
+        self.op(Instruction::LocalGet(STATUS));
+        self.op(Instruction::I32Const(Stored::Code.number()));
+        self.op(Instruction::I32Eq);
+        self.op(Instruction::If(BlockType::Empty));
+        self.exit(Some(step), index.saturating_add(1), Code::Next);
+        self.op(Instruction::End);
+        self.op(Instruction::End);
     }
 
     /// スタックの上の i32 が 0 でなければ、命令の前の状態で抜ける。

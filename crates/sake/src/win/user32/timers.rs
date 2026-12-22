@@ -6,7 +6,14 @@ use core::num::NonZeroU64;
 use kome::{Instant, ThreadId};
 
 use crate::win::winmm::timer::interrupt_at_or_after;
-use super::{FIRST_THREAD_TIMER, Filter, Message, TIMER_MAXIMUM, TIMER_MINIMUM, TickCount, User, WM_TIMER};
+use super::{Filter, Message, TickCount, User, WM_TIMER};
+
+/// タイマの最も短い周期 (USER_TIMER_MINIMUM、ミリ秒)。
+pub const TIMER_MINIMUM: u32 = 0x0A;
+/// タイマの最も長い周期 (USER_TIMER_MAXIMUM、ミリ秒)。
+pub const TIMER_MAXIMUM: u32 = 0x7FFF_FFFF;
+/// 最初のスレッドのタイマの番号。
+const FIRST_THREAD_TIMER: u32 = 0x7FFF;
 
 /// タイマ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

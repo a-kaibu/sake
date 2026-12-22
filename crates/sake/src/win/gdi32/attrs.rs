@@ -6,13 +6,51 @@
 use crate::win::cases::Gdi32Case;
 use crate::guest::Va;
 use super::api::{dc_ref_of, solid_brush};
-use super::{Attributes, Hgdi, Object};
+use super::{Hgdi, Object};
 use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::{Reply, state};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
+use crate::win::gdi32::colorref::ColorRef;
+
+/// DC の属性 (guest/dcstate.golden: 作ったときは背景が白で OPAQUE、文字が黒、原点と位置が 0)。値は確かめずに覚える。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Attributes {
+    /// 背景の色 (SetBkColor の値そのまま)。
+    pub background: ColorRef,
+    /// 背景の形 (SetBkMode の値そのまま)。
+    pub mode: u32,
+    /// 文字の色 (SetTextColor の値そのまま)。
+    pub text: ColorRef,
+    /// ブラシの原点。
+    pub brush_origin: [i32; 2],
+    /// ペンの位置。
+    pub position: [i32; 2],
+    /// 伸縮の形 (SetStretchBltMode の値そのまま。作ったときは BLACKONWHITE = 1)。
+    pub stretch: u32,
+    /// 多角形の塗りの形 (SetPolyFillMode の値そのまま。作ったときは ALTERNATE = 1)。
+    pub polyfill: u32,
+    /// ペンの混ぜ方 (SetROP2 の値そのまま。作ったときは R2_COPYPEN = 13)。
+    pub rop2: u32,
+    /// 破線の位相 (最後に位置を動かしてから線の主軸に進んだ画素数。MoveToEx で 0 に戻る)。
+    pub dash: u32,
+    /// 文字の揃え (SetTextAlign の値そのまま。作ったときは 0。guest/gditext.golden)。
+    pub align: u32,
+    /// 文字の間隔 (SetTextCharacterExtra の値そのまま。作ったときは 0。guest/gditext.golden)。
+    pub extra: i32,
+    /// 円弧の向き (SetArcDirection の 1 か 2。作ったときは反時計回りの 1。guest/gditext.golden)。
+    pub arc_direction: u32,
+}
+
+/// OPAQUE。
+const OPAQUE: u32 = 2;
+
+impl Attributes {
+    /// 作ったときの属性。
+    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1 };
+}
 
 /// DC の属性とブラシの関数。
 pub static APIS: [Api; 28] = [
@@ -81,9 +119,9 @@ enum Point {
 #[flux_rs::spec(fn(&mut Attributes, Value) -> &mut u32)]
 const fn value_of(attributes: &mut Attributes, which: Value) -> &mut u32 {
     match which {
-        Value::Background => &mut attributes.background,
+        Value::Background => &mut attributes.background.0,
         Value::Mode => &mut attributes.mode,
-        Value::Text => &mut attributes.text,
+        Value::Text => &mut attributes.text.0,
         Value::Stretch => &mut attributes.stretch,
         Value::Polyfill => &mut attributes.polyfill,
         Value::Rop2 => &mut attributes.rop2,
@@ -164,9 +202,9 @@ fn get_value(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, [dc]: [u32; 1], whic
 #[flux_rs::spec(fn(&Attributes, Value) -> &u32)]
 const fn value_of_readonly(attributes: &Attributes, which: Value) -> &u32 {
     match which {
-        Value::Background => &attributes.background,
+        Value::Background => &attributes.background.0,
         Value::Mode => &attributes.mode,
-        Value::Text => &attributes.text,
+        Value::Text => &attributes.text.0,
         Value::Stretch => &attributes.stretch,
         Value::Polyfill => &attributes.polyfill,
         Value::Rop2 => &attributes.rop2,
@@ -416,8 +454,8 @@ fn get_current_position_ex(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) ->
 }
 
 /// # 契約
-/// - 拒む: BS_SOLID と BS_NULL 以外の形、PALETTEINDEX・PALETTERGB の色なら `Unsupported`。オブジェクトが尽きれば `Limit(Objects)`
-/// - 後: BS_SOLID はその色の単色のブラシ (ハッチは覚えない) を作ってハンドルを返す。BS_NULL は標準の NULL_BRUSH のハンドル。最後のエラーは変えない。LOGBRUSH を読めなければアクセス違反 @test(sake::guests dcstate::the_default_host_matches_windows)
+/// - 拒む: BS_SOLID と BS_NULL 以外の形なら `Unsupported`。オブジェクトが尽きれば `Limit(Objects)`
+/// - 後: BS_SOLID はその COLORREF (上の 8 ビットも) の単色のブラシ (ハッチは覚えない) を作ってハンドルを返す。BS_NULL は標準の NULL_BRUSH のハンドル。最後のエラーは変えない。LOGBRUSH を読めなければアクセス違反 @test(sake::guests dcstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる
 ///
@@ -430,7 +468,7 @@ fn create_brush_indirect(ctx: &mut Ctx<'_, '_, Gdi>, (brush,): (u32,)) -> Result
         Err(reply) => return Ok(reply),
     };
     match style {
-        BS_SOLID => solid_brush(ctx, API, color),
+        BS_SOLID => solid_brush(ctx, color),
         BS_NULL => Ok(Reply::Return(ctx.dll().stock(NULL_BRUSH).ok_or(state("標準の NULL_BRUSH"))?.0)),
         _ => Err(unsupported(API, Gdi32Case::OtherBrushStyle)),
     }

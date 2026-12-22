@@ -58,7 +58,7 @@ pub(super) fn blit_input(ctx: &Ctx<'_, '_, Gdi>, api: &'static str, args: [u32; 
     }
     let (sx, sy) = source.dc.device(source_x.cast_signed(), source_y.cast_signed());
     let shift = (sx.saturating_sub(area.left), sy.saturating_sub(area.top));
-    let pat = if use_pattern { pattern(api, brush, &target.pixels, &target.dc.attributes)? } else { Some(Pattern::Solid(0)) };
+    let pat = if use_pattern { pattern(api, brush, &target)? } else { Some(Pattern::Solid(0)) };
     Ok(BlitInput { target, area, source, shift, pat })
 }
 
