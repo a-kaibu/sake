@@ -64,6 +64,8 @@ pub enum Case {
     GrowingProtection,
     /// 使っているセグメントを、番地の全てを同じに読み書きできないものへ替える (`set_thread_area`)。
     PartialSegment,
+    /// パイプに届いている長さ・待たない読み書き・知らせと、端末の組に無い命令 (`ioctl`)。
+    PipeControl,
 }
 
 /// 実行の終わり方。

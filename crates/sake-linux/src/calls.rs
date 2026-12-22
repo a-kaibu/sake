@@ -25,6 +25,8 @@ const TRANSFER_LIMIT: u32 = 0x7FFF_F000;
 const VECTOR_LIMIT: u32 = 1024;
 /// パイプが一度に写す長さ。途中で触れられない番地に当たると、写し終えたこの長さの倍数だけが転送される。
 const PIPE_PIECE: usize = 4096;
+/// set_robust_list の並びの頭の長さ (i386 の robust_list_head)。
+const ROBUST_HEAD: u32 = 12;
 /// uname の欄の長さ (終わりの 0 を含む)。
 const UTS_FIELD: usize = 65;
 
@@ -67,6 +69,12 @@ pub enum Call {
     SetThreadArea,
     /// get_thread_area。
     GetThreadArea,
+    /// set_tid_address。
+    ThreadAddress,
+    /// set_robust_list。
+    RobustList,
+    /// ioctl。
+    Control,
 }
 
 impl Call {
@@ -88,6 +96,7 @@ impl Call {
             24 | 49 => Call::User16,
             45 => Call::Break,
             47 | 50 => Call::Group16,
+            54 => Call::Control,
             64 => Call::Parent,
             91 => Call::Unmap,
             122 => Call::Name,
@@ -99,6 +108,8 @@ impl Call {
             200 | 202 => Call::Group,
             243 => Call::SetThreadArea,
             244 => Call::GetThreadArea,
+            258 => Call::ThreadAddress,
+            311 => Call::RobustList,
             _ => return None,
         })
     }
@@ -168,6 +179,29 @@ const fn output(descriptor: u32) -> Result<Stream, Errno> {
     }
 }
 
+/// パイプへの ioctl の答え。
+///
+/// # 契約
+/// - 拒む: 開いていない記述子なら EBADF、端末への命令なら ENOTTY。届いている長さ・待たない読み書き・知らせと、他の命令は扱わない使い方
+/// - 後: exec で閉じる印の付け外しは 0 (exec は無い) @test(startup_calls_match_linux)
+///
+/// 篩型で絞らない: 記述子と命令はどの値でも (ゲストが決める)
+#[flux_rs::spec(fn(u32, u32) -> Result<u32, Failure>)]
+const fn control(descriptor: u32, command: u32) -> Result<u32, Failure> {
+    if direction(descriptor).is_none() {
+        return Err(Failure::Errno(Errno::BadDescriptor));
+    }
+    match command {
+        // FIONREAD、FIONBIO、FIOASYNC。
+        0x541B | 0x5421 | 0x5452 => Err(Failure::Unsupported(Case::PipeControl)),
+        // FIONCLEX、FIOCLEX。
+        0x5450 | 0x5451 => Ok(0),
+        // 端末の命令の組 (TCGETS から)。
+        0x5401..=0x545F => Err(Failure::Errno(Errno::NotTerminal)),
+        _ => Err(Failure::Unsupported(Case::PipeControl)),
+    }
+}
+
 /// 読み書きするゲストの範囲 (先頭と長さ)。
 type Piece = (u32, u32);
 
@@ -217,7 +251,8 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
             Call::Unmap => self.memory.unmap(first, second),
             Call::Protect => self.memory.protect(first, second, third),
             Call::Name => self.name(first),
-            Call::Process => Ok(self.identity.process),
+            // set_tid_address の答えもスレッドの番号。覚えた番地に 0 を書くのは、同じメモリを使う他のスレッドが残っているときだけ (スレッドは一つ)。
+            Call::Process | Call::ThreadAddress => Ok(self.identity.process),
             Call::Parent => Ok(self.identity.parent),
             Call::User16 => Ok(narrow(self.identity.user)),
             Call::Group16 => Ok(narrow(self.identity.group)),
@@ -225,6 +260,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
             Call::Group => Ok(self.identity.group),
             Call::SetThreadArea => self.set_thread_area(cpu, first),
             Call::GetThreadArea => self.get_thread_area(first),
+            // 並びは、プロセスの外と分け合うメモリの鍵を、持ち主が終わったと印すために読まれる (分け合うメモリは無い)。
+            Call::RobustList => if second == ROBUST_HEAD { Ok(0) } else { Err(Errno::Invalid.into()) },
+            Call::Control => control(first, second),
         };
         let result = match result {
             Ok(value) => Ok(value),
@@ -437,7 +475,7 @@ mod tests {
     #[test]
     fn errors_come_back_as_negative_numbers() {
         // 本物の Linux の番号 (asm-generic/errno-base.h・errno.h)。
-        let numbers = [(Errno::NotPermitted, 1), (Errno::NoProcess, 3), (Errno::BadDescriptor, 9), (Errno::NoMemory, 12), (Errno::Access, 13), (Errno::BadAddress, 14), (Errno::Exists, 17), (Errno::NoDevice, 19), (Errno::Invalid, 22), (Errno::NoCall, 38)];
+        let numbers = [(Errno::NotPermitted, 1), (Errno::NoProcess, 3), (Errno::BadDescriptor, 9), (Errno::NoMemory, 12), (Errno::Access, 13), (Errno::BadAddress, 14), (Errno::Exists, 17), (Errno::NoDevice, 19), (Errno::Invalid, 22), (Errno::NotTerminal, 25), (Errno::NoCall, 38)];
         for (error, number) in numbers {
             assert_eq!(answer(Err(error)), 0u32.wrapping_sub(number));
         }

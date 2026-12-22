@@ -20,3 +20,5 @@ pub const MEMORY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-memory
 pub const MEMORY_UNMARKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-memory-unmarked.elf"));
 /// 標準入力の操作の並びの通りに、記述子を書き、セグメントレジスタを読み書きする。
 pub const SEGMENT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-segment.elf"));
+/// C のランタイムが始めに使うシステムコールの答えを書く (guest/linux/startup.c)。
+pub const STARTUP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-startup.elf"));

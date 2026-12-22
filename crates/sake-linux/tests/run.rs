@@ -68,6 +68,18 @@ fn empty_selectors_come_back_from_a_system_call_as_zero() {
 }
 
 #[test]
+fn pipe_controls_without_an_answer_stop_with_their_name() {
+    // mov eax, 54; mov ebx, 1; mov ecx, 命令; int 0x80
+    for command in [0x541Bu32, 0x5421, 0x5452, 0x5460, 0x5400, 0, u32::MAX] {
+        let mut code = vec![0xB8, 54, 0, 0, 0, 0xBB, 1, 0, 0, 0, 0xB9];
+        code.extend(command.to_le_bytes());
+        code.extend([0xCD, 0x80]);
+        let (outcome, _) = start(&image(&code), &mut Whole(&[]), Options::default());
+        assert_eq!(outcome.end, End::Unsupported(Unsupported::Use { call: 54, case: Case::PipeControl }), "{command:#x}");
+    }
+}
+
+#[test]
 fn the_step_limit_stops_an_endless_program() {
     // jmp $
     let (outcome, _) = start(&image(&[0xEB, 0xFE]), &mut Whole(&[]), Options { step_limit: 1234, ..Options::default() });

@@ -21,6 +21,8 @@ pub enum Errno {
     NoDevice,
     /// EINVAL: 引数が正しくない。
     Invalid,
+    /// ENOTTY: 端末でない記述子への、端末への命令。
+    NotTerminal,
     /// ENOSYS: その番号のシステムコールは無い。
     NoCall,
 }
@@ -43,6 +45,7 @@ impl Errno {
             Errno::Exists => 17,
             Errno::NoDevice => 19,
             Errno::Invalid => 22,
+            Errno::NotTerminal => 25,
             Errno::NoCall => 38,
         }
     }

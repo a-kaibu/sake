@@ -485,12 +485,14 @@ sake-linux::native faults_of_unmarked_programs_end_with_the_same_signal_as_linux
 sake-linux::native memory_calls_match_linux
 sake-linux::native programs_run_under_the_same_limits_on_every_machine
 sake-linux::native sort_orders_like_linux
+sake-linux::native startup_calls_match_linux
 sake-linux::native the_first_stack_is_the_one_linux_makes
 sake-linux::native thread_areas_match_linux
 sake-linux::native transfers_fail_and_stop_where_linux_does
 sake-linux::run a_failing_input_stops_the_run
 sake-linux::run empty_selectors_come_back_from_a_system_call_as_zero
 sake-linux::run only_touched_pages_take_room
+sake-linux::run pipe_controls_without_an_answer_stop_with_their_name
 sake-linux::run reading_consumes_the_input_in_order
 sake-linux::run the_step_limit_stops_an_endless_program
 sake-linux::run unknown_calls_stop_with_their_number

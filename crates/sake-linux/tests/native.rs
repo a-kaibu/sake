@@ -331,6 +331,12 @@ fn segment_operations() -> impl Strategy<Value = Vec<[u32; 6]>> {
     prop::collection::vec(operation, 1..24)
 }
 
+/// C のランタイムが始めに使うシステムコールの答え。
+#[test]
+fn startup_calls_match_linux() {
+    assert_eq!(place(linux::STARTUP).unwrap().compare(&[], &[]).unwrap().end, Finish::Exited(0));
+}
+
 /// 特権の付いた空のセレクタ (1 から 3) は、カーネルから IRET で戻ると 0 になる。Intel の SDM が決める動きなので、Intel の機械でだけ照合する
 /// (sake の答えは tests/run.rs がどの機械でも確かめる)。
 #[test]
