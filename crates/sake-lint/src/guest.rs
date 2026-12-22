@@ -132,6 +132,42 @@ pub(crate) fn returning_entry(repo: &mut Repo) {
     repo.edit(WIN_H, |text| text.replace(NEVER_RETURNS, "void entry(void);\n"));
 }
 
+/// 変数か引数のアドレスを語にする式。
+const ADDRESS_WORD: &str = "(DWORD)&";
+/// 入口のスタックポインタを測るゲスト。
+const DEPTH_GUEST: &str = "guest/ddresidue.c";
+
+/// スタックポインタは引数のアドレスから数えず、入口の最初の命令 (naked の関数) で取る。clang は引数を自分の枠に置き直し、その場所を
+/// 引数のアドレスにするので、808 の EnumDisplayModes の深さを 8 バイト深く読み違えた。
+pub fn stack_depths(repo: &Repo, report: &mut Report) {
+    if !repo.text(DEPTH_GUEST).contains("movl %esp, _here") {
+        report.add(DEPTH_GUEST, 1, "入口のスタックポインタを最初の命令で取っていない");
+    }
+    for (path, text) in repo.under(GUEST_DIR, ".c").chain(repo.under(GUEST_DIR, ".h")) {
+        for (at, line) in text.lines().enumerate() {
+            if line.split(ADDRESS_WORD).skip(1).any(counts_from_address) {
+                report.add(path, at.saturating_add(1), "引数のアドレスからスタックポインタを数えない (コンパイラが引数を置き直す): naked の関数の最初の命令で ESP を取る");
+            }
+        }
+    }
+}
+
+/// 式 `(DWORD)&` の後の文 `rest` が、名前だけの変数のアドレスに数を足すか引くか。
+fn counts_from_address(rest: &str) -> bool {
+    let after = rest.trim_start_matches(|c: char| c.is_ascii_alphanumeric() || c == '_').trim_start_matches(')').trim_start();
+    after.starts_with('-') || after.starts_with('+')
+}
+
+/// 自己試験: 入口のスタックポインタを引数のアドレスから数える。
+pub(crate) fn depth_from_argument(repo: &mut Repo) {
+    repo.edit(DEPTH_GUEST, |text| text.replace("DWORD below = top - here;", "DWORD below = top - ((DWORD)&desc - 4);"));
+}
+
+/// 自己試験: 入口の命令でスタックポインタを取らない。
+pub(crate) fn depth_without_entry(repo: &mut Repo) {
+    repo.edit(DEPTH_GUEST, |text| text.replace("movl %esp, _here", "movl %ebp, _here"));
+}
+
 /// SEH のゲストの約束 ([`seh_images`] と [`unwind_saves`])。
 pub fn seh(repo: &Repo, report: &mut Report) {
     seh_images(repo, report);

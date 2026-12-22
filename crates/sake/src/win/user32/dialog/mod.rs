@@ -19,6 +19,11 @@
 
 pub mod template;
 pub(super) mod items;
+pub(super) mod modal;
+mod show;
+mod units;
+pub use self::units::{centered, to_pixels};
+use self::units::{ansi, font_height};
 pub(super) mod message;
 pub(super) mod own_class;
 pub(super) mod owner;
@@ -39,11 +44,11 @@ use crate::win::user32::User;
 use crate::win::{Reply, state};
 use kome::ThreadId;
 use super::control::{self, Control, Kind, SystemClass};
-use super::seq::{Check, Done, Param, Send, Step, WindowPos};
+use super::defproc::{UIS_INITIALIZE, WM_CHANGEUISTATE};
+use super::seq::{Check, Done, Effect, Param, Send, Step, WindowPos};
 use self::owner::Opening;
 use super::{Family, Hwnd, Life, Rect, Role, Window};
 use self::template::{Name, Template};
-use crate::win::kernel32::muldiv::mul_div;
 use crate::win::gdi32::text::font::BaseUnitsError;
 
 /// ダイアログの関数。
@@ -57,12 +62,17 @@ pub static APIS: [Api; 3] = [
 const RT_DIALOG: u16 = 5;
 /// DS_3DLOOK。
 const DS_3DLOOK: u32 = 0x0004;
+/// DS_FIXEDSYS (DS_SETFONT と一緒に DS_SHELLFONT。[`shell_face`])。
+const DS_FIXEDSYS: u32 = 0x0008;
 /// DS_MODALFRAME。
 const DS_MODALFRAME: u32 = 0x0080;
 /// DS_CENTER。
 const DS_CENTER: u32 = 0x0800;
-/// 測ったダイアログの様式 (DS_3DLOOK・DS_SETFONT・DS_MODALFRAME・DS_CENTER)。
-const DS_MEASURED: u32 = DS_3DLOOK | template::DS_SETFONT | DS_MODALFRAME | DS_CENTER;
+/// 測ったダイアログの様式 (DS_3DLOOK・DS_FIXEDSYS・DS_SETFONT・DS_MODALFRAME・DS_CENTER)。
+const DS_MEASURED: u32 = DS_3DLOOK | DS_FIXEDSYS | template::DS_SETFONT | DS_MODALFRAME | DS_CENTER;
+/// 題名の欄とシステムメニューのあるポップアップの様式 (WS_POPUP・WS_CAPTION・WS_SYSMENU。Windows 実機 guest/dxmenu.golden の style・ex: 拡張の
+/// 様式に WS_EX_WINDOWEDGE が付く)。
+const MENU_POPUP: u32 = 0x80C8_0000;
 /// WS_VISIBLE。
 const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_TABSTOP。
@@ -81,18 +91,15 @@ const DWLP_DLGPROC: usize = 4;
 const WM_INITDIALOG: u32 = 0x0110;
 /// WM_NCDESTROY。
 const WM_NCDESTROY: u32 = 0x0082;
-/// WM_CHANGEUISTATE。
-const WM_CHANGEUISTATE: u32 = 0x0127;
-/// UIS_INITIALIZE。
-const UIS_INITIALIZE: u32 = 3;
 /// DM_GETDEFID。
 const DM_GETDEFID: u32 = 0x0400;
 /// DC_HASDEFID。
 const DC_HASDEFID: u32 = 0x534B;
 /// EndDialog が隠す SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW)。
 const SWP_END: u32 = 0x0097;
-/// 画面の縦の論理の点の数 (LOGPIXELSY)。
-const LOGPIXELSY: i32 = 96;
+/// 見えるダイアログを隠した WM_WINDOWPOSCHANGED の旗 (SWP_END に SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE と、隠した印。
+/// Windows 実機 guest/dxmenu.golden)。
+const SWP_ENDED: u32 = 0x2000_0000 | SWP_END | super::seq::SWP_NOCLIENTSIZE | super::seq::SWP_NOCLIENTMOVE;
 /// GetDialogBaseUnits (系の書体の 8 × 16。Windows 実機 guest/dialog.golden の base.units)。
 const SYSTEM_BASE_UNITS: u32 = 0x0010_0008;
 
@@ -138,65 +145,8 @@ pub enum DialogStep {
     Init,
     /// WM_CHANGEUISTATE。
     UiState,
-}
-
-/// ダイアログの単位 (x, y, cx, cy) を基準の単位 `units` で画素にする (各々を MulDiv。横は 4、縦は 8 で割る)。
-///
-/// # 契約
-/// - 後: x と cx は MulDiv(値, 横, 4)、y と cy は MulDiv(値, 縦, 8) (Windows 実機 guest/dialog.golden の map と子の rect) @test(sake::guests dialog::the_default_host_matches_windows) @kani(user_dialog_units_to_pixels)
-///
-/// 篩型で絞らない: 値はどの値でも (MulDiv で計算する)
-#[flux_rs::spec(fn([i32; 4], (i32, i32)) -> [i32; 4])]
-#[must_use]
-pub fn to_pixels([x, y, cx, cy]: [i32; 4], (across, down): (i32, i32)) -> [i32; 4] {
-    [mul_div(x, across, 4), mul_div(y, down, 8), mul_div(cx, across, 4), mul_div(cy, down, 8)]
-}
-
-/// 大きさ `size` の箱を範囲 `low`..`high` の真ん中に置いた左端 (Windows 実機 guest/dialog.golden の center_dx: 割り算は切り捨て)。
-///
-/// # 契約
-/// - 拒む: 左端が 32 ビットに収まらなければ `None`
-/// - 後: `low` + (`high` - `low` - `size`) / 2 (0 へ向けて切り捨て) @kani(user_dialog_centered)
-///
-/// 篩型で絞らない: 値はどの値でも (64 ビットで計算して収まらなければ拒む)
-#[flux_rs::spec(fn(i32, i32, i32) -> Option<i32>)]
-#[must_use]
-pub fn centered(low: i32, high: i32, size: i32) -> Option<i32> {
-    let room = i64::from(high).checked_sub(i64::from(low))?.checked_sub(i64::from(size))?;
-    i32::try_from(i64::from(low).checked_add(room.checked_div(2)?)?).ok()
-}
-
-/// テンプレートの書体のポイントの LOGFONT の高さ (-MulDiv(ポイント, LOGPIXELSY, 72))。
-///
-/// # 契約
-/// - 後: 8 ポイントは -11 (Windows 実機 guest/dialog.golden の font.height) @test(sake::guests dialog::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: ポイントはどの値でも (MulDiv で計算する)
-#[must_use]
-#[flux_rs::spec(fn(u16) -> i32)]
-fn font_height(points: u16) -> i32 {
-    mul_div(i32::from(points), LOGPIXELSY, 72).saturating_neg()
-}
-
-/// UTF-16 の文字列を設定の code page (ANSI) のバイトにする。
-///
-/// # 契約
-/// - 拒む: 1252 の ASCII でない文字、932 の文字の無い字なら `None`
-/// - 後: ASCII はそのまま、932 は WideCharToMultiByte(932) の厳密な変換のバイト @test(sake::guests dialog::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (写すだけ)
-#[flux_rs::spec(fn(CodePage, &[u16]) -> Option<Vec<u8>>)]
-fn ansi(code_page: CodePage, units: &[u16]) -> Option<Vec<u8>> {
-    if let Some(bytes) = units.iter().map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii)).collect::<Option<Vec<u8>>>() {
-        return Some(bytes);
-    }
-    match code_page {
-        CodePage::Western => None,
-        CodePage::Japanese => {
-            let filled = crate::win::kernel32::codepage::encode_into(units, false, b'?', None);
-            (!filled.used).then_some(filled.bytes)
-        }
-    }
+    /// メッセージの輪が渡したメッセージ。
+    Dispatched,
 }
 
 /// 追加のバイトの `offset` の語。
@@ -352,6 +302,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         size_pending: false,
         unframed: false,
         caption_icons_asked: false,
+        ime_status_open: false,
         deactivations: 0,
         shutdown_reason: false,
         props: Vec::new(),
@@ -431,6 +382,24 @@ fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
     owner::disable_then_create(ctx, opening)
 }
 
+/// 様式 `style`・既定の ANSI コードページ `code_page` のダイアログの、テンプレートの書体の名前 `face` で作るフォントの名前。
+///
+/// Windows 実機 (guest/fontsubst.ja-golden の dialog.* の logical): 932 の DS_SHELLFONT (DS_SETFONT と DS_FIXEDSYS) のダイアログは
+/// MS Shell Dlg を MS Shell Dlg 2 に代える。
+///
+/// # 契約
+/// - 後: 932 で DS_SHELLFONT の MS Shell Dlg は MS Shell Dlg 2、他は `face` のまま @kani(user_shell_face) @test(sake::guests fontsubst_matches_japanese_windows)
+///
+/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(u32, &[u8], CodePage) -> &[u8])]
+fn shell_face(style: u32, face: &[u8], code_page: CodePage) -> &[u8] {
+    const SHELL_FONT: u32 = template::DS_SETFONT | DS_FIXEDSYS;
+    match code_page {
+        CodePage::Japanese if style & SHELL_FONT == SHELL_FONT && face == b"MS Shell Dlg" => b"MS Shell Dlg 2",
+        CodePage::Japanese | CodePage::Western => face,
+    }
+}
+
 /// テンプレート `template` のダイアログを隠したまま作り、WM_SETFONT を送る。
 ///
 /// テンプレートの書体の基準の単位を決められない理由の、扱わない使い方。
@@ -462,8 +431,13 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     if template.menu.is_some() || template.class.is_some() {
         return Err(unsupported(API, User32Case::DialogMenuOrClass));
     }
-    if style & 0xFFFF & !DS_MEASURED != 0 || style & DS_CENTER == 0 || template.ex_style != 0 {
+    if style & 0xFFFF & !DS_MEASURED != 0 || template.ex_style != 0 {
         return Err(unsupported(API, User32Case::UnmeasuredDialogStyle));
+    }
+    let center = style & DS_CENTER != 0;
+    // DS_CENTER の無いダイアログは、持ち主が無く位置が (0, 0) のものだけを測った (Windows 実機 guest/dxmenu.golden の created)。
+    if !center && (owner.is_some() || template.units.x != 0 || template.units.y != 0) {
+        return Err(unsupported(API, User32Case::DialogPosition));
     }
     let Some(font) = &template.font else {
         return Err(unsupported(API, User32Case::DialogWithoutFont));
@@ -471,27 +445,37 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
     let code_page = ctx.core().code_page;
     let face = ansi(code_page, &font.face).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
     let title = ansi(code_page, &template.title).ok_or(unsupported(API, User32Case::DialogTextNotAnsi))?;
-    let handle = super::needs::dialog_font(ctx, font_height(font.points), u32::from(font.weight.unwrap_or(400)), &face)?;
+    let handle = super::needs::dialog_font(ctx, font_height(font.points), u32::from(font.weight.unwrap_or(400)), shell_face(style, &face, code_page))?;
     let (across, down) = super::needs::base_units(ctx, handle).map_err(|error| unsupported(API, font_case(error)))?;
     let units = (across, down);
     let upper = (style & 0xFFFF_0000 & !WS_VISIBLE) | super::frame::WS_CLIPSIBLINGS;
     let [_, _, width, height] = to_pixels([0, 0, i32::from(template.units.cx), i32::from(template.units.cy)], units);
-    let frame = super::frame::placement(upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()])?;
-    let insets = super::frame::insets(API, frame.style, frame.ex_style, false)?;
+    let (frame_style, frame_ex) = if upper & !super::frame::WS_CLIPSIBLINGS == MENU_POPUP {
+        (upper, super::frame::WS_EX_WINDOWEDGE)
+    } else {
+        let frame = super::frame::placement(upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()])?;
+        (frame.style, frame.ex_style)
+    };
+    let insets = super::frame::insets(API, frame_style, frame_ex, false)?;
     let outer_width = width.saturating_add(insets.border.saturating_mul(2));
     let outer_height = height.saturating_add(insets.top).saturating_add(insets.border);
     let work = super::spi::work_area(ctx.dll().desktop.screen).ok_or(state("作業の領域"))?;
     if outer_width > work.right.saturating_sub(work.left) || outer_height > work.bottom.saturating_sub(work.top) {
         return Err(unsupported(API, User32Case::DialogLargerThanWorkArea));
     }
-    let left = centered(work.left, work.right, outer_width).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
-    let top = centered(work.top, work.bottom, outer_height).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
+    let (left, top) = if center {
+        let left = centered(work.left, work.right, outer_width).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
+        let top = centered(work.top, work.bottom, outer_height).ok_or(unsupported(API, User32Case::DialogLargerThanWorkArea))?;
+        (left, top)
+    } else {
+        (0, 0)
+    };
     let window = Rect { left, top, right: left.saturating_add(outer_width), bottom: top.saturating_add(outer_height) };
     let client = Rect { left: left.saturating_add(insets.border), top: top.saturating_add(insets.top), right: window.right.saturating_sub(insets.border), bottom: window.bottom.saturating_sub(insets.border) };
-    let ex_style = frame.ex_style | WS_EX_CONTROLPARENT | if style & DS_MODALFRAME != 0 { WS_EX_DLGMODALFRAME } else { 0 };
+    let ex_style = frame_ex | WS_EX_CONTROLPARENT | if style & DS_MODALFRAME != 0 { WS_EX_DLGMODALFRAME } else { 0 };
     let modal = Modal { font: handle.0, units, def_id: 0, focus: None, ended: None, param, owner };
     let shape = Shape {
-        class: SystemClass::Dialog, style: frame.style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: title,
+        class: SystemClass::Dialog, style: frame_style | (style & 0xFFFF) | DS_3DLOOK, ex_style, window, client, text: title,
         family: owner.map_or(Family::Top, |owner| Family::Owned { owner }), role: Role::Dialog(modal),
     };
     let hwnd = insert(ctx, instance, shape)?;
@@ -533,15 +517,15 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
         let [x, y, cx, cy] = to_pixels([i32::from(item.units.x), i32::from(item.units.y), i32::from(item.units.cx), i32::from(item.units.cy)], units);
         let (cx, cy) = control::created_size(&plan.kind, cx, cy);
         let (cy, kind) = match plan.kind {
-            Kind::ComboBox { items, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { items, dropped: cy }),
-            other @ (Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
+            Kind::ComboBox { list, .. } => (units.1.saturating_add(control::COMBO_EXTRA_HEIGHT), Kind::ComboBox { list, dropped: cy }),
+            other @ (Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. }) => (cy, other),
         };
         let left = origin.0.saturating_add(x);
         let top = origin.1.saturating_add(y);
         let window = Rect { left, top, right: left.saturating_add(cx), bottom: top.saturating_add(cy) };
         let ex_style = plan.ex_style | WS_EX_NOPARENTNOTIFY;
         let client = inset(window, child_edge(plan.style, ex_style));
-        if kind == (Kind::PushButton { default: true }) {
+        if matches!(kind, Kind::PushButton { default: true, .. }) {
             modal_mut(ctx.dll_mut(), hwnd)?.def_id = item.id;
         }
         let created_error = kind.created_error();
@@ -580,7 +564,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
 /// DialogBoxParamA の続き: 戻ってきたメッセージ `step` の答え `result` を受けて次を送る。
 ///
 /// # 契約
-/// - 拒む: 手続きの中で壊されたダイアログ、WM_INITDIALOG の後で終わっていない (見せる) ダイアログ、WS_TABSTOP の子の無いダイアログなら `End`
+/// - 拒む: 手続きの中で壊されたダイアログ、[`show::start`] の拒むもの、WS_TABSTOP の子の無いダイアログなら `End`
 /// - 後: WM_SETFONT の後は子を作って WM_INITDIALOG を送る。WM_INITDIALOG の 0 でない答えは最初の WS_TABSTOP の子をフォーカスの行き先に覚え、プロセスで最初のダイアログなら答えによらず最後のエラーを 0 にし ([`super::frame::MetricsOnce::first_dialog`])、
 ///   EndDialog が済んでいれば WM_CHANGEUISTATE (UIS_INITIALIZE、0) を送る。その後でダイアログを壊し、EndDialog の値を返す @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -589,7 +573,7 @@ fn create_children(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, template: &Template)
 ///
 /// 篩型で絞らない: 手続きの答えはどの値でも (0 か否かを見るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, ThreadId, Hwnd, DialogStep, u32) -> Result<Reply, End>)]
-pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, hwnd: Hwnd, step: DialogStep, result: u32) -> Result<Reply, End> {
+pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd, step: DialogStep, result: u32) -> Result<Reply, End> {
     const API: &str = "DialogBoxParamA";
     if modal(ctx.dll(), hwnd).is_none() {
         return Err(unsupported(API, User32Case::DialogDestroyedWhileCreating));
@@ -615,11 +599,12 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, hwnd: Hwnd, s
                 ctx.set_last_error(WinError::SUCCESS)?;
             }
             if modal(ctx.dll(), hwnd).and_then(|modal| modal.ended).is_none() {
-                return Err(unsupported(API, User32Case::DialogShow));
+                return show::start(ctx, thread, hwnd);
             }
             let own = control::own_dialog(ctx, hwnd)?.ok_or(unsupported(API, User32Case::DialogSubclassed))?;
             control::send_dialog(ctx, own, WM_CHANGEUISTATE, UIS_INITIALIZE, 0, Then::Dialog { hwnd, step: DialogStep::UiState })
         }
+        DialogStep::Dispatched => modal::next(ctx, thread, hwnd),
         DialogStep::UiState => {
             let ended = modal(ctx.dll(), hwnd).and_then(|modal| modal.ended).ok_or(state("終わったダイアログの値が無い"))?;
             ctx.dll_mut().dialogs.remove(&hwnd);
@@ -629,8 +614,8 @@ pub(crate) fn step(ctx: &mut Ctx<'_, '_, User>, _thread: ThreadId, hwnd: Hwnd, s
 }
 
 /// # 契約
-/// - 拒む: ダイアログでないウィンドウか、見えるダイアログなら `End`
-/// - 後: 値を覚え (二度目は上書き)、開くときに止めた持ち主があれば (一度だけ) 動かして WM_ENABLE (真) を送り、SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING を送って TRUE (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 拒む: ダイアログでないウィンドウか、持ち主のある見えるダイアログなら `End`
+/// - 後: 値を覚え (二度目は上書き)、開くときに止めた持ち主があれば (一度だけ) 動かして WM_ENABLE (真) を送り、(見えればフォーカスをダイアログへ戻してから) SWP_HIDEWINDOW の WM_WINDOWPOSCHANGING を送り、見えれば隠して WM_WINDOWPOSCHANGED を送って TRUE (最後のエラーは、見えるダイアログでは 0、隠れたダイアログでは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を覚えた後で列を始める途中で止まる
 ///
@@ -646,15 +631,27 @@ fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)) -> Result
     if modal(ctx.dll(), handle).is_none() {
         return Err(unsupported(API, User32Case::EndNonDialog));
     }
-    if super::family::shown(ctx.dll(), handle) {
-        return Err(unsupported(API, User32Case::EndVisibleDialog));
-    }
+    let shown = super::family::shown(ctx.dll(), handle);
     let modal = modal_mut(ctx.dll_mut(), handle)?;
     *modal = modal.ended_with(result);
     let owner = modal.owner.take();
     let pos = Param::Pos(WindowPos { hwnd: handle, after: 0, rect: [0; 4], flags: SWP_END });
     let mut steps = owner::enable_steps(owner);
+    // 見えるダイアログは、フォーカスをダイアログへ戻してから隠す (Windows 実機 guest/dxmenu.golden の end)。
+    if shown {
+        if steps.is_empty() {
+            steps.push(Step::Focus(handle));
+        } else {
+            return Err(unsupported(API, User32Case::DialogShowOwned));
+        }
+    }
     steps.push(Step::Send(Send { hwnd: handle, message: super::input::WM_WINDOWPOSCHANGING, wparam: Param::Value(0), lparam: pos, check: Check::Nothing }));
+    if shown {
+        let placed = Param::Placed { hwnd: handle, after: 0, flags: SWP_ENDED };
+        steps.push(Step::Effect(Effect::Hide(handle)));
+        steps.push(Step::Send(Send { hwnd: handle, message: super::input::WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: placed, check: Check::Nothing }));
+        steps.push(Step::Succeed);
+    }
     super::seq::run(ctx, at.thread, steps, Done::Value(TRUE))
 }
 
@@ -719,9 +716,9 @@ pub(crate) fn def_dlg_returned(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message:
 /// ダイアログの既定の処理。
 ///
 /// # 契約
-/// - 拒む: 既定の押しボタンの無い DM_GETDEFID、UIS_INITIALIZE (0) でない WM_CHANGEUISTATE、DefWindowProcA の拒むものなら `End`
+/// - 拒む: 既定の押しボタンの無い DM_GETDEFID、DefWindowProcA の拒むものなら `End`
 /// - 後: WM_SETFONT と WM_INITDIALOG は 0、WM_GETFONT はダイアログのフォント、DM_GETDEFID は既定の押しボタンの番号と DC_HASDEFID、
-///   WM_CHANGEUISTATE (UIS_INITIALIZE、0) は何も送らず 0、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
+///   WM_SETCURSOR はカーソルを矢印にして 0、WM_SETFOCUS は終わっていなければ最初の WS_TABSTOP の子へフォーカスを渡し、WM_ERASEBKGND は WM_CTLCOLORDLG の答えのブラシで塗って 1、WM_PARENTNOTIFY は何もせず 0 (DefWindowProcA と同じく子の知らせを受けるだけ)、WM_NCDESTROY はテンプレートの書体のフォントを消してから DefWindowProcA
 ///   (Windows 実機 guest/dialog.golden の font.after)。他は DefWindowProcA @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DefWindowProcA の失敗
@@ -738,10 +735,28 @@ fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, l
             0 => Err(unsupported(API, User32Case::GetDefIdWithoutDefault)),
             id => Ok(Reply::Return(DC_HASDEFID << 16 | (id & 0xFFFF))),
         },
-        WM_CHANGEUISTATE if wparam == UIS_INITIALIZE && lparam == 0 => Ok(Reply::Return(0)),
-        WM_CHANGEUISTATE => Err(unsupported(API, User32Case::UnmeasuredUiState)),
-        WM_NCDESTROY => {
-            super::needs::delete_font(ctx, crate::win::gdi32::Hgdi(modal.font));
+        // フォーカスを得たら最初の WS_TABSTOP の子へ渡す。終わったダイアログは持ったまま (Windows 実機 guest/dxmenu.golden)。
+        super::seq::WM_SETFOCUS if modal.ended.is_none() => {
+            if super::family::shown(ctx.dll(), hwnd) {
+                return Err(unsupported(API, User32Case::DialogFocusElsewhere));
+            }
+            let first = first_tab_stop(ctx.dll(), hwnd).ok_or(unsupported(API, User32Case::DialogWithoutTabStop))?;
+            let thread = ctx.at().thread;
+            super::seq::run(ctx, thread, vec![Step::Focus(first)], Done::Value(0))
+        }
+        // ダイアログとコントロールのクラスのカーソルは矢印 (子の上でも、親のダイアログが決める)。
+        super::retrieve::WM_SETCURSOR => {
+            let thread = ctx.at().thread;
+            ctx.dll_mut().cursors.show_arrow(thread);
+            Ok(Reply::Return(0))
+        }
+        // 背景はダイアログ自身に色を問うて塗る。
+        super::defproc::WM_ERASEBKGND => own_class::erase(ctx, hwnd, wparam),
+        // どちらも sake が送る番号 (sake-lint own-procedures) で、答えは DefWindowProcA のもの。
+        WM_CHANGEUISTATE | WM_NCDESTROY => {
+            if message == WM_NCDESTROY {
+                super::needs::delete_font(ctx, crate::win::gdi32::Hgdi(modal.font));
+            }
             super::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam))
         }
         _ => super::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam)),

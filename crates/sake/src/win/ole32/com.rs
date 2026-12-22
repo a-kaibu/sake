@@ -14,7 +14,7 @@ use kome::Resource;
 use crate::win::api::Api;
 use crate::win::{Env, GateTarget, Windows, state};
 use crate::end::End;
-use crate::guest::{GRANULE, Va};
+use crate::guest::{GRANULE, PageLen, Va};
 
 /// GUID の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
 ///
@@ -55,7 +55,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 38] = [
+pub static INTERFACES: [&Interface; 46] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -78,6 +78,14 @@ pub static INTERFACES: [&Interface; 38] = [
     &crate::win::ole32::stream::ISTREAM,
     &crate::win::ole32::malloc::IMALLOC,
     &crate::win::oleaut32::picture::IPICTURE,
+    &crate::win::d3d9::vtables::IDIRECT3D9,
+    &crate::win::d3d9::vtables::IDIRECT3DDEVICE9,
+    &crate::win::d3d9::vtables::IDIRECT3DTEXTURE9,
+    &crate::win::d3d9::vtables::IDIRECT3DSURFACE9,
+    &crate::win::d3d9::vtables::IDIRECT3DVERTEXBUFFER9,
+    &crate::win::d3d9::vtables::IDIRECT3DVERTEXDECLARATION9,
+    &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,
+    &crate::win::d3d9::vtables::IDIRECT3DSHADERVALIDATOR9,
     &crate::win::dinput8::vtables::IDIRECTINPUT8A,
     &crate::win::dinput8::vtables::IDIRECTINPUT8W,
     &crate::win::dinput8::vtables::IDIRECTINPUT8_UNKNOWN,
@@ -173,7 +181,7 @@ impl Windows {
         if len > GRANULE {
             return Err(state("COM の区画が確保の粒度より大きい"));
         }
-        let base = match self.allocate(env, GRANULE, crate::win::kernel32::vm::Origin::Com)? {
+        let base = match self.allocate(env, PageLen::GRANULE, crate::win::kernel32::vm::Origin::Com)? {
             Ok(base) => base,
             Err(resource) => return Ok(Err(resource)),
         };

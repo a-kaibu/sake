@@ -19,6 +19,8 @@ const WM_STYLECHANGING: u32 = 0x007C;
 const WM_STYLECHANGED: u32 = 0x007D;
 /// GWL_EXSTYLE (WM_STYLECHANGED の wParam)。
 pub(super) const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
+/// GWL_STYLE (WM_STYLECHANGED の wParam)。
+pub(super) const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 /// WS_EX_ACCEPTFILES。
 pub(super) const WS_EX_ACCEPTFILES: u32 = 0x0000_0010;
 
@@ -84,30 +86,31 @@ pub(super) enum StyleAnswer {
     InitMenu,
 }
 
-/// WM_STYLECHANGED の既定の処理が送るもの。題名の欄とメニューがある、アイコンを尋ねた後のウィンドウは、様式が変わっても
-/// 変わらなくてもメニューの行の WM_UAHINITMENU (guest/fullwin.golden の style・exstyle)。題名の欄があってメニューの無い
-/// ウィンドウの拡張様式 (GWL_EXSTYLE) では、値が変わらなくても、まだ尋ねていなければアイコンを尋ねる (guest/ownedform.golden の
-/// exstyle・dragaccept.golden の on)。様式 (GWL_STYLE) は値が変わらなければ何も送らない (guest/sdlwindow.golden の setstyle)。
+/// WM_STYLECHANGED の既定の処理が送るもの。様式 (GWL_STYLE) も拡張様式 (GWL_EXSTYLE) も、値が変わっても変わらなくても同じ:
+/// 題名の欄とメニューがある、アイコンを尋ねた後のウィンドウはメニューの行の WM_UAHINITMENU (guest/fullwin.golden の style・exstyle)。
+/// 題名の欄があってメニューの無いウィンドウは、まだ尋ねていなければアイコンを尋ねる (guest/dxutwin.golden の restyle・
+/// ownedform.golden の exstyle・dragaccept.golden の on。もう尋ねたウィンドウは guest/sdlwindow.golden の setstyle)。
 ///
 /// # 契約
-/// - 拒む: アイコンを尋ねる前の題名の欄とメニューのあるウィンドウか、メニューの無いか題名の欄の無いウィンドウの様式 (GWL_STYLE など) が変わるか、題名の欄の無いウィンドウの拡張様式が変わる (Windows で測っていない) ならその場合
-/// - 後: 上の答え @test(sake::guests ownedform::the_default_host_matches_windows) @kani(user_style_change_asks)
+/// - 拒む: 様式と拡張様式の他の番号で値が変わるか、題名の欄の無いウィンドウの値が変わるか、題名の欄とメニューのあるウィンドウがまだ尋ねていない (Windows で測っていない) ならその場合
+/// - 後: 上の答え @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests ownedform::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @kani(user_style_change_asks)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
 #[flux_rs::spec(fn(u32, [u32; 2], bool, bool, bool) -> Result<StyleAnswer, User32Case>)]
 pub(super) const fn style_change_answer(index: u32, [old, new]: [u32; 2], captioned: bool, menu: bool, asked: bool) -> Result<StyleAnswer, User32Case> {
-    if captioned && menu {
-        return if asked { Ok(StyleAnswer::InitMenu) } else { Err(User32Case::StyleChangedOtherWindow) };
+    let same = old == new;
+    if index != GWL_EXSTYLE && index != GWL_STYLE {
+        return if same { Ok(StyleAnswer::Nothing) } else { Err(User32Case::StyleChangedOtherIndex) };
     }
-    if captioned && index == GWL_EXSTYLE {
-        return Ok(if asked { StyleAnswer::Nothing } else { StyleAnswer::AskIcons });
+    match (captioned, menu, asked) {
+        (false, _, _) => if same { Ok(StyleAnswer::Nothing) } else { Err(User32Case::StyleChangedOtherWindow) },
+        (true, true, false) => Err(User32Case::StyleChangedOtherWindow),
+        (true, true, true) => Ok(StyleAnswer::InitMenu),
+        (true, false, true) => Ok(StyleAnswer::Nothing),
+        (true, false, false) => Ok(StyleAnswer::AskIcons),
     }
-    if old == new {
-        return Ok(StyleAnswer::Nothing);
-    }
-    Err(if index == GWL_EXSTYLE { User32Case::StyleChangedOtherWindow } else { User32Case::StyleChangedOtherIndex })
 }
 
 /// WM_STYLECHANGED の既定の処理: `lparam` の STYLESTRUCT を読み、[`style_change_answer`] の答えの段を送って 0。

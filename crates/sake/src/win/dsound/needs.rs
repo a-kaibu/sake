@@ -4,7 +4,7 @@
 use kome::{ObjectId, ThreadId};
 
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{PageLen, Va};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::vm::Origin;
 
@@ -19,8 +19,8 @@ use super::Dsound;
 /// - 失敗: 変えうる ctx — 確保する途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<Dsound>, u32) -> Result<Va, End>)]
-pub(super) fn allocate_sound(ctx: &mut Ctx<'_, '_, Dsound>, len: u32) -> Result<Va, End> {
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, PageLen) -> Result<Va, End>)]
+pub(super) fn allocate_sound(ctx: &mut Ctx<'_, '_, Dsound>, len: PageLen) -> Result<Va, End> {
     let (win, env) = ctx.whole();
     win.allocate(env, len, Origin::SoundBuffer)?.map_err(End::Limit)
 }

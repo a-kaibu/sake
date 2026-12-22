@@ -46,25 +46,38 @@ fn dsound_notification_distance() {
 #[kani::unwind(1)]
 fn dsound_desc_shape() {
     use super::Version;
-    use super::version::{DescShape, desc_shape};
+    use super::version::{Desc, DescShape, desc_shape};
     let size: u32 = kani::any();
     let eight: bool = kani::any();
     let version = if eight { Version::Eight } else { Version::Seven };
     let shape = desc_shape(version, size);
-    assert_eq!(shape == DescShape::Short, size == 0x14);
-    assert_eq!(shape == DescShape::WithAlgorithm, size == 0x24);
-    assert_eq!(shape == DescShape::Refused, !eight && (size == 0x20 || size == 0x28));
+    assert_eq!(shape == Desc::Taken(DescShape::Short), size == 0x14);
+    assert_eq!(shape == Desc::Taken(DescShape::WithAlgorithm), size == 0x24);
+    assert_eq!(shape == Desc::Refused, !eight && (size == 0x20 || size == 0x28));
 }
 
-/// 一次バッファは旗の無いものと、音量か前面の外でも鳴る印の一つを足したものを作り、全体で鳴る印を断る。
+/// 一次バッファの旗: 測った旗の外があれば止め、一つずつの旗の答えの論理和が組の答え。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(33)]
 fn dsound_primary_flags() {
-    use super::version::{PrimaryFlags, primary_flags};
+    use super::version::{DescShape, PrimaryFlags, primary_flags};
     let flags: u32 = kani::any();
-    let answer = primary_flags(flags);
-    assert_eq!(answer == PrimaryFlags::Made, flags == 1 || flags == 0x81 || flags == 0x4001);
-    assert_eq!(answer == PrimaryFlags::Refused, flags == 0x8001);
+    let shape = if kani::any() { DescShape::Short } else { DescShape::WithAlgorithm };
+    let mut unmeasured = false;
+    let mut refused = false;
+    for bit in 0..32 {
+        if flags >> bit & 1 != 0 {
+            match bit {
+                0 | 2 | 3 | 4 | 6 | 7 | 14 | 16 => {}
+                1 | 5 | 8 | 9 | 15 => refused = true,
+                18 => refused |= shape == DescShape::Short,
+                _ => unmeasured = true,
+            }
+        }
+    }
+    let answer = primary_flags(shape, flags);
+    assert_eq!(answer == PrimaryFlags::Unmeasured, unmeasured);
+    assert_eq!(answer == PrimaryFlags::Refused, !unmeasured && refused);
 }
 
 /// 既定の算法はいつも受け、他の算法は 8 の装置では DSBCAPS_CTRL3D が無ければ必ず拒み、受けるのは 7 の装置だけ。
@@ -186,4 +199,15 @@ fn dsound_play_looping() {
     } else {
         assert_eq!(answer, Ok((!primary || flags == 1).then_some(flags == 1)));
     }
+}
+
+/// GetCaps の旗は LOCSOFTWARE を必ず持ち、一次バッファだけ LOCHARDWARE を失い、他のビットは作ったときのまま。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_caps_flags() {
+    let flags: u32 = kani::any();
+    let caps = super::version::caps_flags(flags);
+    assert_ne!(caps & 0x8, 0);
+    assert_eq!(caps & !0xC, flags & !0xC);
+    assert_eq!(caps & 0x4, if flags & 1 != 0 { 0 } else { flags & 0x4 });
 }

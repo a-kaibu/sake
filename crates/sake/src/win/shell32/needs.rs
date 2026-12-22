@@ -2,6 +2,8 @@
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
 use crate::end::End;
+use crate::pe::Key;
+use crate::win::cases::Shell32Case;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::malloc;
 
@@ -54,6 +56,52 @@ pub(super) fn accept_files(ctx: &mut Ctx<'_, '_, Shell32>, hwnd: u32, accept: bo
     let at = ctx.at();
     let (win, env) = ctx.whole();
     crate::win::user32::caption::accept_files(&mut Ctx::new(win, env, at), hwnd, accept)
+}
+
+/// 実行ファイルの最初のアイコンの組から、共有でないアイコンを作る (user32 のアイコンの表)。最初は、名前の組、番号の組の順の先頭
+/// (EnumResourceNames の順)。
+///
+/// # 契約
+/// - 拒む: 実行ファイルにアイコンの組が無ければ `Err` の [`Shell32Case::ExtractIconNone`]、ハンドルが尽きれば [`Shell32Case::IconHandlesExhausted`]
+/// - 後: 新しいアイコンのハンドル @test(sake::guests dxutwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — user32 がハンドルを振る途中で尽きる
+///
+/// 篩型で絞らない: 整数を受け取らず、返すハンドルはどの値でも (user32 が振る)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Result<u32, Shell32Case>)]
+pub(super) fn first_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, Shell32Case> {
+    const RT_GROUP_ICON: Key = Key::Id(14);
+    let (win, _) = ctx.whole();
+    let module = win.core.image_base;
+    let Ok(Some(resources)) = win.core.resources_of(module) else {
+        return Err(Shell32Case::ExtractIconNone);
+    };
+    // 名前の組が番号の組より先 (資源の表の並び)。
+    let mut first = None;
+    for ((kind, name), _) in resources.all() {
+        if *kind != RT_GROUP_ICON {
+            continue;
+        }
+        if matches!(name, Key::Name(_)) {
+            first = Some(name);
+            break;
+        }
+        first = first.or(Some(name));
+    }
+    let first = first.ok_or(Shell32Case::ExtractIconNone)?.clone();
+    win.user32.cursors.extract_icon(module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
+}
+
+/// 実行ファイルのパスの ANSI のバイト。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: GetModuleFileNameA(NULL) と同じパス @test(sake::guests dxutwin::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない
+#[flux_rs::spec(fn(&Ctx<Shell32>) -> Option<&[u8]>)]
+pub(super) fn exe_path<'a>(ctx: &'a Ctx<'_, '_, Shell32>) -> Option<&'a [u8]> {
+    ctx.view().module_path(0)
 }
 
 /// kernel32 に、ドライブから書いた実行ファイル `file` をコマンド行 `command` (引数の無い呼び出しは `None`) で起こす読み込みを出させる (ShellExecuteExA。`elevated` は

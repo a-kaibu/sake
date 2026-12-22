@@ -45,7 +45,8 @@ while IFS=$'\t' read -r sha codepage steps engine year exe layer cross screen ab
     [ -d "$dir" ] || { echo "FAIL      $sha の層がまだ無い (trials-store のダイジェストを docs/trials.tsv に書く)" >&2; exit 1; }
     continue
   fi
-  if [ "$(cat "$dir.layer" 2>/dev/null)" != "$layer" ]; then
+  # 取った後に書かれたもの (体験版を直に動かしたゲームのセーブ) があれば、実行が変わるので取り直す。
+  if [ "$(cat "$dir.layer" 2>/dev/null)" != "$layer" ] || [ -n "$(find "$dir" -newer "$dir.layer" -print -quit)" ]; then
     rm -rf "$dir"
     python3 -B scripts/ci/trial_store.py pull "$repo" "$layer" "$dir"
     printf '%s' "$layer" > "$dir.layer"
@@ -63,13 +64,21 @@ fresh() {
 }
 export -f fresh
 
+# 体験版 $1 へ届ける入力の台本の選択肢 (docs/trial-input/<sha>.txt が在るときだけ)。
+input_of() {
+  local script="$root/docs/trial-input/$1.txt"
+  [ ! -f "$script" ] || printf -- '--input\n%s\n' "$script"
+}
+export -f input_of
+
 # 継続ベンチ: 体験版ごとに一つの処理 (CPU の数だけ並べる)。
 bench_one() {
   local sha="$1" codepage="$2" steps="$3" screen="$4" exe="$5"
-  local path start end
+  local path start end input
+  mapfile -t input < <(input_of "$sha")
   path="$(fresh "$sha" bench "$exe")"
   start="$(date +%s.%N)"
-  (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$root/$out/$sha.sakeprof" --engine optimizing --codepage "$codepage" --screen "$screen" --fonts "$root/target/fonts" --steps "$steps" --virtual-clock --every 1000000 > "$root/$out/$sha.log" 2>&1) || true
+  (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$root/$out/$sha.sakeprof" --engine optimizing --codepage "$codepage" --screen "$screen" --fonts "$root/target/fonts" --steps "$steps" --virtual-clock "${input[@]}" --every 1000000 > "$root/$out/$sha.log" 2>&1) || true
   end="$(date +%s.%N)"
   awk -v a="$start" -v b="$end" 'BEGIN { printf "%.1f\n", b - a }' > "$out/$sha.seconds"
   "$sake" prof summary "$out/$sha.sakeprof" > "$out/$sha.summary"
@@ -91,10 +100,11 @@ python3 -B scripts/ci/trial_bench.py check docs/trials.tsv docs/trial-bench "$ou
 # そこまでの実行が同じなら成り立つ。体験版ごとに一つの処理 (CPU の数だけ並べる) で、結果は $out/<sha>.cross に置く。
 cross_one() {
   local sha="$1" codepage="$2" cross="$3" screen="$4" exe="$5"
-  local path record verdict=ok
+  local path record verdict=ok input
+  mapfile -t input < <(input_of "$sha")
   path="$(fresh "$sha" record "$exe")"
   record="$root/$out/$sha.trace"
-  (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$record.reference.sakeprof" --fonts "$root/target/fonts" --engine reference --codepage "$codepage" --screen "$screen" --steps "$cross" --virtual-clock --no-guest --record "$record" >/dev/null) || true
+  (cd "$(dirname "$path")" && "$sake" prof run "$path" -o "$record.reference.sakeprof" --fonts "$root/target/fonts" --engine reference --codepage "$codepage" --screen "$screen" --steps "$cross" --virtual-clock --no-guest "${input[@]}" --record "$record" >/dev/null) || true
   for engine in baseline optimizing; do
     path="$(fresh "$sha" "$engine" "$exe")"
     if (cd "$(dirname "$path")" && "$sake" prof replay "$path" "$record" -o "$record.$engine.sakeprof" --fonts "$root/target/fonts" --engine "$engine" --no-guest --cross > "$root/$out/$sha.$engine.cross.log" 2>&1); then

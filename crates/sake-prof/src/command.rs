@@ -21,7 +21,7 @@ use sake_meter::profile::Profile;
 use sake_meter::recorder::Recorder;
 use crate::alloc::Counting;
 use crate::fetch;
-use crate::cli::{Command, DEFAULT_TRIAGE_ROWS, Engine, HELP, HostClock, Measure, parse};
+use crate::cli::{Command, DEFAULT_TRIAGE_ROWS, Device, Engine, HELP, HostClock, Measure, parse};
 use crate::triage::triage;
 use crate::mirror::{Archive, find, line};
 use crate::report::{diff, folded, top};
@@ -177,8 +177,15 @@ fn finish(outcome: &Outcome, bench: bool) -> u8 {
 /// - 拒む: 読めなければ理由
 /// - 後: 読んだ sake の記録
 fn read_trace(path: &Path) -> Result<Trace, String> {
+    read_text(path, text::parse)
+}
+
+/// # 契約
+/// - 拒む: 読めないか、UTF-8 でないか、`parse` が拒めば、道筋と理由
+/// - 後: ファイル `path` のテキストを `parse` で読んだもの
+fn read_text<T>(path: &Path, parse: impl FnOnce(&str) -> Result<T, ReplayError>) -> Result<T, String> {
     let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    let parsed = String::from_utf8(bytes).map_err(|_| ReplayError::Format { line: 0, reason: "UTF-8 でない" }).and_then(|text| text::parse(&text));
+    let parsed = String::from_utf8(bytes).map_err(|_| ReplayError::Format { line: 0, reason: "UTF-8 でない" }).and_then(|text| parse(&text));
     parsed.map_err(|error| format!("{}: {error:?}", path.display()))
 }
 
@@ -197,9 +204,15 @@ fn execute(command: Command) -> Result<u8, String> {
         }
     };
     match command {
-        Command::Run { exe, measure, root, steps, code_page, screen, bench, record, clock } => {
+        Command::Run { exe, measure, root, steps, code_page, screen, device, record, clock } => {
             let root = root.unwrap_or_else(|| exe.parent().map_or_default(Path::to_path_buf));
-            let host = if bench { NativeHost::new(root).with_bench() } else { NativeHost::new(root) };
+            let host = NativeHost::new(root);
+            let bench = device == Device::Bench;
+            let host = match device {
+                Device::Absent => host,
+                Device::Bench => host.with_bench(),
+                Device::Script(path) => host.with_script(read_text(&path, text::inputs)?),
+            };
             let host = match clock {
                 HostClock::Real => host,
                 HostClock::Virtual => host.with_virtual_clock(),

@@ -1,5 +1,4 @@
-//! SetWindowPos の SWP_HIDEWINDOW の形と、見えるウィンドウの MoveWindow と様式の書き換えの、測った形だけを通す判定の性質。
-//! メッセージの列は guest/swphide.c と guest/fullwin.c の縦断試験が見る。
+//! ウィンドウの置き方と様式の書き換えの規則の証明。メッセージの列は guest/swphide.c と guest/fullwin.c などの縦断試験が見る。
 
 use super::{Hiding, hide_case};
 use crate::win::cases::User32Case;
@@ -10,7 +9,7 @@ use crate::win::user32::Rect;
 #[kani::proof]
 #[kani::unwind(5)]
 fn user_visible_move_case() {
-    use crate::win::user32::place::{Presence, Target, VisibleMove, visible_move_case};
+    use crate::win::user32::place::{Presence, visible::{Target, VisibleMove, visible_move_case}};
     let style: u32 = kani::any();
     let [menu, repaint]: [bool; 2] = kani::any();
     let presence = match kani::any::<u8>() {
@@ -44,7 +43,7 @@ fn user_client_grows() {
     let sides = |rect: Rect| (rect.right - rect.left, rect.bottom - rect.top);
     let ((w, h), (wide, tall)) = (sides(old), sides(new));
     let expected = (old.left != new.left || old.top != new.top) && w <= wide && h <= tall && (w < wide || h < tall);
-    assert_eq!(crate::win::user32::place::client_grows(old, new), expected);
+    assert_eq!(crate::win::user32::place::visible::client_grows(old, new), expected);
 }
 
 /// SetWindowLongA の GWL_STYLE は、同じ様式か、見えるメニューつきの重なるウィンドウの WS_POPUP だけの変化を受ける。任意の様式。
@@ -54,7 +53,7 @@ fn user_style_rewrite() {
     let [old, new]: [u32; 2] = kani::any();
     let [visible, menu]: [bool; 2] = kani::any();
     let popup = old ^ new == 0x8000_0000 && visible && menu && old & 0x00C0_0000 == 0x00C0_0000 && old & 0x4000_0000 == 0;
-    assert_eq!(crate::win::user32::place::style_rewrite_case(old, new, visible, menu).is_ok(), old == new || popup);
+    assert_eq!(crate::win::user32::place::style::style_rewrite_case(old, new, visible, menu).is_ok(), old == new || popup);
 }
 
 /// SetWindowLongA の GWL_EXSTYLE は今と同じ値か WS_EX_TOPMOST だけを足す値を受け、拡張様式を変えない。任意の様式。
@@ -62,7 +61,7 @@ fn user_style_rewrite() {
 #[kani::unwind(5)]
 fn user_ex_style_rewrite() {
     let [old, value]: [u32; 2] = kani::any();
-    match crate::win::user32::place::ex_style_rewrite(old, value) {
+    match crate::win::user32::place::style::ex_style_rewrite(old, value) {
         Ok(new) => assert!(new == old && (value == old || (old ^ value == 8 && value & 8 == 8))),
         Err(_) => assert!(value != old && (old & 8 == 8 || value != old + 8)),
     }
@@ -83,4 +82,27 @@ fn user_hide_case() {
     } else {
         assert!(got == Ok(Hiding::Hidden));
     }
+}
+
+/// 重なるウィンドウの様式は WS_CLIPSIBLINGS だけが足され、子の様式はそのまま。二度書いても同じ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_kept_style() {
+    use super::style::kept_style;
+    let value: u32 = kani::any();
+    let child: bool = kani::any();
+    let kept = kept_style(value, child);
+    assert_eq!(kept & !0x0400_0000, value & !0x0400_0000);
+    assert_eq!(kept & 0x0400_0000 != 0, !child || value & 0x0400_0000 != 0);
+    assert_eq!(kept_style(kept, child), kept);
+}
+
+/// 隠れたウィンドウを置く形は旗 0 と SWP_NOSIZE | SWP_SHOWWINDOW だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_hidden_shape() {
+    use super::{HiddenPlace, hidden_shape};
+    let flags: u32 = kani::any();
+    let expected = if flags == 0 { Some(HiddenPlace::Activated) } else if flags == 0x41 { Some(HiddenPlace::Shown) } else { None };
+    assert_eq!(hidden_shape(flags), expected);
 }

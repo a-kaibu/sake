@@ -1,5 +1,7 @@
 absent_device_names	16	9 バイトまでの全てのバイト列の名前
 account_name_room	1	入れ物の大きさの全ての 32 ビットの値
+acm_handle_ordinals	1	任意の番号と任意の 32 ビットのハンドル。駆動部の番号と開いた駆動部のハンドルの両方の並び。表の引き方とゲストの読み書きを除く
+acm_version_word	1	値を持たない (版の語は決まっている)
 add_and_sub_stay_in_width	1	全ての幅、全ての 32 ビットの値、全てのキャリー
 address_module_reply_is_bounded_to_no_refcount	1	全ての旗・アドレス・配置済みの基底の有無と値。出力として返す基底と最後のエラー。アドレス範囲の探索とゲストのメモリは別の試験。
 advapi_sid_layout	41	権限 6 バイト・数・部分 8 つの全ての値
@@ -41,10 +43,26 @@ critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 cursor_image_parts	1	白黒と 16 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
+d3d9_address_component	1	任意の 32 ビットの語
+d3d9_clear_flags	1	任意の旗と、深度の面の四つの場合
+d3d9_clear_rects	1	任意の 32 ビットの座標と大きさと点
+d3d9_depth_formats	1	任意の 32 ビットの形式
+d3d9_kind_interfaces	1	段の面と、中身の要らない四つの種類。方法の中身を除く
+d3d9_level_sizes	1	任意の幅と高さ、段は 0 から 31
+d3d9_lock_rects	1	任意の 32 ビットの座標と大きさ
+d3d9_marker_answers	1	全ての計測の関数の種類と、道具を探したかの両方。最後のエラーの書き込みを除く
+d3d9_plain_elements	1	任意の要素の二語
+d3d9_present_round_trip	58	任意の 14 語
+d3d9_reference_counts	1	段の面と中身の要らない四つの種類の、任意の参照の数。装置の持つ面と、壊すときの連なりを除く
+d3d9_shader_versions	1	任意の 32 ビットの語
+d3d9_single_control	1	任意の 16 ビットの制御語
+d3d9_transform_states	1	任意の 32 ビットの番号
+d3d9_versions	1	任意の 32 ビットの番号
 d3dx_blob_answers	1	任意の番地と長さ
 d3dx_reads_of_a_source	1	全ての印と選び方
 d3dx_register_words	1	全ての登録と印
 d3dx_written_registers	4	任意の登録と印への三つの書き込み
+ddraw_callback_depth	1	記述の二つの形
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
 ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
 ddraw_empty_rects_hold_no_pixel	1	Rect::is_empty: 全ての 32 ビットの矩形と点
@@ -77,6 +95,7 @@ drive_root_forms	5	drive_root の長さ 0..4 の全バイト列。空・根・�
 drive_strings_answers	1	任意の 32 ビットの大きさ
 dsound_algorithm_verdicts	1	verdict: 二つの版、DSBCAPS_CTRL3D の有無、算法の四種類の全ての組
 dsound_buffer8	1	版 2 通り・一次か否か 2 通り
+dsound_caps_flags	1	任意の 32 ビットの旗
 dsound_desc_shape	1	DSBUFFERDESC の大きさ: u32 全域
 dsound_device_query	1	版 2 通り・照会 4 通り
 dsound_lock_flags	1	Lock の旗: u32 全域・再生中か否か
@@ -86,7 +105,7 @@ dsound_notification_distance	1	任意の u32 正の長さとバッファ内の�
 dsound_play_looping	1	play_looping: 一次か否か、予約の語と旗の全ての 32 ビットの値
 dsound_playback_cursor	1	再生中のバイト位置。非ループは任意の u32 長と u64 累計、ループは長さ 1..32 と 0..31 周の全バイト、長さ 0。時刻・周波数・書き込み位置・ホスト出力は除く
 dsound_primary_access	1	primary_access: 全ての 32 ビットの協調レベル
-dsound_primary_flags	1	一次バッファの旗の全ての 32 ビットの値
+dsound_primary_flags	33	旗 u32 全域・記述の形 2 通り
 dsound_stage	1	装置の段 2 通り
 event_mark_counts	1	2 つの変え方
 expand_fit_rule	1	expand::fit: 任意の UTF-16 の単位の数・バイトの数・書き先の大きさ。三つの答えと 32 ビットの終わり
@@ -109,7 +128,7 @@ flush_instruction_cache_true	1	memory::flush_answer: 任意のプロセスのハ
 folders_delete_file_errors	1	記憶域の失敗
 folders_wide_errors	1	全てのエラーの値と記憶域の失敗
 fpu_words_round_trip	9	全ての制御語・状態語・タグ語、積む値は全ての 80 ビットの値 (積む前の中身は FNINIT の 0)
-full_name_fresh_errors	10	full_name_fresh: version・user32 と 7 バイトまでの任意の名前
+full_name_fresh_errors	10	full_name_fresh: version・usp10・user32 と 7 バイトまでの任意の名前
 gdi_bytecode_ops	1	任意の命令のバイト。積む命令の数と語の別が番号の通りで、他の命令は積まないこと。命令の実行を除く
 gdi_bytecode_scaled	3	任意の 16 ビットの値と 255 画素までの大きさと、割る数 256・65536。半分を上へ丸めた最も近い整数で、0 の割る数と溢れは断ること
 gdi_bytecode_values	1	任意の 32 ビットの二つの値。比べる・足す・引く・反対・切り捨て・切り上げが仕様の通り
@@ -118,6 +137,8 @@ gdi_color_entries	1	任意の始まりと数と色表の長さ。DC の検査と
 gdi_coverage_level	1	全ての 32 ビットの重みつきの数
 gdi_deleted_font_object	1	DC に選んだままか否かの両方。消したフォントの GetObjectA の答え (0 か拒む)。オブジェクトの表の探索を除く
 gdi_device_pixels_spare	10	draw::device_pixels: 幅と高さ 1..=4、上の 8 ビットの有無、形式、ハンドル (全 u32)
+gdi_dialog_charset	1	両方のコードページ
+gdi_dialog_pitch	1	三つの訳と両方のコードページと幅の全ての組
 gdi_dib_section_rest	1	7 つのビット数と u32 の全ての幅・高さ・行の幅
 gdi_dib_usage	1	u32 の全ての使い方
 gdi_dib_without_pixels	1	全ての 32 ビットの幅と高さ
@@ -140,7 +161,9 @@ gdi_form_stride	1	四つの形と 2^20 までの幅。画素の全てを入れ�
 gdi_glyphmetrics_bytes	5	任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み。字の形とゲストへの書き込みを除く
 gdi_halftone_flags	1	256 の全ての番号
 gdi_hinted_units	1	任意の 32 ビットの 1/64 画素の座標と四つの形。標本の座標へ端数なく移ること。命令の実行を除く
+gdi_look_edges_do_not_overlap	5	任意の左上と点、2 以上の任意の幅と高さ
 gdi_map_mode_step	1	u32 の全ての形
+gdi_measured_font_row	30	任意の二組の七語と、4 バイトまでの任意の名前。表と DC の引き方を除く
 gdi_mono_stride	1	CreateBitmap・SetBitmapBits の白黒の行のバイト数。あふれない全ての u32 の幅。ゲストのメモリと画素の書き込みを除く
 gdi_outline_fits	1	任意の全体の大きさと出力先の大きさ。書く部分が出力先に収まること。ゲストへの書き込みを除く
 gdi_outline_language	1	二つの既定のコードページ。932 は 0x411、1252 は 0x409
@@ -162,9 +185,11 @@ gdi_spare_painted	6	3 画素の Screen・Mono の装置のビットマップと�
 gdi_strike_bit_place	4	全ての幅と、その中の全ての位置
 gdi_system_across	1	任意の 16 ビットの幅と 32 ビットの縦の大きさと 16 ビットの平均の幅。幅 0 は縦と同じ、正は平均の幅の比で、負の幅と正でない平均の幅は断ること
 gdi_system_bold	1	全ての 32 ビットの太さ
+gdi_system_brush_handles	1	任意の二つの番号
 gdi_system_chars	5	任意の usFirstCharIndex と usLastCharIndex。最初が 0 で最後が 0xFF 以上のときだけ 0・0xFF・1・2 で、他は断ること
+gdi_system_charset	1	全ての文字集合と両方のコードページ
 gdi_system_doubles	1	任意の 32 ビットの符号位置と、CP932 で 2 バイトの字か。二つのコードページの各々。CP932 の表を引くことを除く
-gdi_system_hinted	1	全ての符号位置・面の種類
+gdi_system_hinted	1	全ての 32 ビットの大きさと 8 ビットの比例し始める大きさ
 gdi_system_pitch_and_family	1	任意の PANOSE の二つのバイトと等幅の印。(2, 11) だけが測った答え (等幅 0x36・可変 0x27) を持ち、他は断ること
 gdi_system_ppem	1	任意の高さと行の形。負の高さはその大きさ、正の高さは行 = em の面でだけその大きさ、0 は断ること。面の表の探索を除く
 gdi_system_scaled	1	任意の 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。(値 × 大きさ + em / 2) / em の切り捨てで、0 の em は断ること。面の表の探索を除く
@@ -222,6 +247,9 @@ message_cut_rules	6	4 バイトの全ての列と 0..=4 の切る所
 message_language_rules	1	全ての u32 の言語の指定と二つのコードページ
 message_placement_rules	1	全ての u32 の長さと大きさ
 message_request_rules	1	全ての u32 の旗
+mixer_controls_form	1	任意の三語。制御の表とゲストの読み書きを除く
+mixer_details_form	1	任意の四語。制御の表とゲストの読み書きを除く
+mixer_open_window	1	任意の三語。ハンドルの付け方とゲストの読み書きを除く
 modified_menu_targets	1	replaced: 全ての種類・番号・ハンドルの組
 module_lookup_decisions	1	全ての真偽と三つのパスの種類
 module_path_written	5	GetModuleFileNameA・W が書くパスの切り詰めと終わりの 0 と文字の幅
@@ -246,32 +274,32 @@ ole_reference_added	1	参照の数の全ての u32
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
 ole_release_rule	1	coinit::ole_release: OLE と COM の回数の全ての u32 の組
 packed_header_rules	1	52 バイトの全ての見出し
-packed_rle_rules	10	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
-path_add_backslash_never_panics	10	path::rules の PathAddBackslash: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_add_extension_never_panics	10	path::rules の PathAddExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_find_extension_never_panics	10	path::rules の PathFindExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_find_file_name_never_panics	10	path::rules の PathFindFileName: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_find_next_component_never_panics	10	path::rules の PathFindNextComponent: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+packed_rle_rules	5	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
+path_add_backslash_never_panics	5	path::rules の PathAddBackslash: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_add_extension_never_panics	5	path::rules の PathAddExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_find_extension_never_panics	5	path::rules の PathFindExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_find_file_name_never_panics	5	path::rules の PathFindFileName: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_find_next_component_never_panics	5	path::rules の PathFindNextComponent: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_first_call	1	path::first_call: 初めの呼び出しの全ての状態、全ての族、全ての働き
-path_get_args_never_panics	10	path::rules の PathGetArgs: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_get_drive_number_never_panics	10	path::rules の PathGetDriveNumber: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_is_file_spec_never_panics	10	path::rules の PathIsFileSpec: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_is_relative_never_panics	10	path::rules の PathIsRelative: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_is_root_never_panics	10	path::rules の PathIsRoot: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_is_unc_never_panics	10	path::rules の PathIsUnc: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_is_unc_server_never_panics	10	path::rules の PathIsUncServer: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_is_unc_server_share_never_panics	10	path::rules の PathIsUncServerShare: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_quote_spaces_never_panics	10	path::rules の PathQuoteSpaces: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_remove_args_never_panics	10	path::rules の PathRemoveArgs: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_remove_backslash_never_panics	10	path::rules の PathRemoveBackslash: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_remove_blanks_never_panics	10	path::rules の PathRemoveBlanks: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_remove_extension_never_panics	10	path::rules の PathRemoveExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_remove_file_spec_never_panics	10	path::rules の PathRemoveFileSpec: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_rename_extension_never_panics	10	path::rules の PathRenameExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_skip_root_never_panics	10	path::rules の PathSkipRoot: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_strip_path_never_panics	10	path::rules の PathStripPath: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_strip_to_root_never_panics	10	path::rules の PathStripToRoot: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_unquote_spaces_never_panics	10	path::rules の PathUnquoteSpaces: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_get_args_never_panics	5	path::rules の PathGetArgs: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_get_drive_number_never_panics	5	path::rules の PathGetDriveNumber: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_is_file_spec_never_panics	5	path::rules の PathIsFileSpec: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_is_relative_never_panics	5	path::rules の PathIsRelative: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_is_root_never_panics	5	path::rules の PathIsRoot: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_is_unc_never_panics	5	path::rules の PathIsUnc: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_is_unc_server_never_panics	5	path::rules の PathIsUncServer: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_is_unc_server_share_never_panics	5	path::rules の PathIsUncServerShare: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_quote_spaces_never_panics	7	path::rules の PathQuoteSpaces: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_remove_args_never_panics	5	path::rules の PathRemoveArgs: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_remove_backslash_never_panics	5	path::rules の PathRemoveBackslash: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_remove_blanks_never_panics	5	path::rules の PathRemoveBlanks: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_remove_extension_never_panics	5	path::rules の PathRemoveExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_remove_file_spec_never_panics	5	path::rules の PathRemoveFileSpec: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_rename_extension_never_panics	5	path::rules の PathRenameExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_skip_root_never_panics	5	path::rules の PathSkipRoot: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_strip_path_never_panics	5	path::rules の PathStripPath: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_strip_to_root_never_panics	5	path::rules の PathStripToRoot: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
+path_unquote_spaces_never_panics	5	path::rules の PathUnquoteSpaces: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 peek_is_the_bits	1	残り 0〜5 バイトの全ての内容、全ての位置、25 ビットまでの全ての幅
 performance_count_is_monotonic_and_never_zero	1	任意の順序のある二つの u64 ナノ秒。高分解能の時計の値の単調性と 0 にならないこと (10000 以上)
 performance_count_tracks_the_clock	1	飽和しない全ての u64 ナノ秒。値 × 100 ns が時刻 + 1 ms を 100 ns に切り捨てた値であること
@@ -308,6 +336,7 @@ shell_execute_command	8	2 バイトの名前と引数の全て
 shell_execute_file	9	8 バイトまでの全ての名前
 shell_execute_shape	2	15 欄の全ての値
 shell_execute_verb	7	NULL と 5 バイトまでの全ての動詞
+shell_extracts_own_first_icon	1	任意の番号と、実行ファイル自身かの両方。資源の読みを除く
 shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
 shifts_never_panic_and_stay_in_width	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 shifts_write_carry_and_overflow_when_the_count_is_not_zero	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
@@ -342,6 +371,7 @@ user32_shown	2	user32 visible create shown
 user32_shutdown_reason	2	終了を止める理由の有無と操作の全組
 user_absolute_pixel	1	全ての 32 ビットの座標と画面の長さ
 user_accept_files_style	1	u32 の全ての様式と指定
+user_access_actions	1	任意の 32 ビットの操作の番号と大きさ
 user_across_reveal	1	任意の後ろの窓・旗・様式・メニューの有無・見え方・他のアプリが前面か
 user_activation_changes	4	前面と活性の変え方の任意の三つの並びと任意のハンドル
 user_active_word	1	任意のハンドルと、呼んだスレッドのものか否か
@@ -349,6 +379,7 @@ user_animation_shape	1	SPI_GETANIMATION の uiParam と cbSize の答えの形
 user_ansi_class_ex_words	1	全ての 12 語
 user_ansi_class_gate	1	クラスの文字種の 2 通り。A の照会・作成・解除の共通の拒否。名前とアトムからの到達と順序は試験で別に確認。
 user_button_point	1	任意の 32 ビットの引数と大きさ
+user_button_state_bits	1	三つの状態の全ての組
 user_captioned_style	1	全ての 32 ビットの様式
 user_changes_follow_the_peeks	1	任意の印・取り出し・選び方・時刻
 user_changing_sizes	1	u32 の全ての旗と様式
@@ -365,10 +396,12 @@ user_class_usage	1	任意の数
 user_client_coordinates	1	任意の i32 の RECT と点。原点の加減算を 32 ビットで折り返し、二方向の往復と各軸の変位を検査。ウィンドウ検索とゲストの読み書きを除く
 user_client_edges	1	任意の i32 の四辺と枠幅について窓への拡張とクライアントへの縮小の合成が逆転を補正した元の矩形。様式選択・メニュー・ゲストメモリを除く
 user_client_grows	5	client_grows: 画面の座標の全ての長方形の組
+user_clip_release	1	任意の 32 ビットの番地
+user_colors_are_in_the_table	1	user32 が描くのに使う全ての色
 user_control_dialog_codes	1	全てのコントロールの種類と押しボタンの既定の有無。WM_GETDLGCODE の値の DLGC_BUTTON と既定の印。メッセージの送り先を除く
 user_control_etched_size	1	全ての Static の種類と任意の i32 の幅と高さ。刻んだ線の細い向きが 2、長い向きが 2 減ること。様式の解釈を除く
 user_control_extra_bytes	1	u32 の全ての番号とコントロールか否か。名前のある 7 つの番号は断らず、コントロールの他の番号だけを断ること。追加のバイトの読み書きを除く
-user_control_face	1	縦横・文字・字の幅が 0 から 255 の全ての形と状態
+user_control_face	1	任意の 32 ビットの大きさ
 user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式、全てのクラス、3D の有無。WS_CHILD・WS_VISIBLE・WS_DISABLED を残し WS_BORDER を落とすこと。ウィンドウの作成を除く
 user_control_prepares	1	任意の様式と、棒・Edit・押しボタン・文字と枠の Static
 user_cross_process_message	1	任意の番号
@@ -385,6 +418,7 @@ user_dialog_template_names	6	任意の 8 バイトと 0 から 8 の読み始め
 user_dialog_units_to_pixels	5	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
 user_display_asked	15	DEVMODEA の六つの欄と今の縦横の u32 全域 (設定の表は 13 の大きさ)
 user_display_request	15	request: u32 の全ての大きさの組と二つの画面。DEVMODEA の読み取りとメッセージを除く
+user_display_settings	4	任意の 32 ビットの番号。名前の比較とゲストの書き込みを除く
 user_end_paint	1	EndPaint の DC の全ての 32 ビットの値・出どころ・ウィンドウの一致・返した印
 user_ex_style_rewrite	5	ex_style_rewrite: u32 の全ての拡張様式の組
 user_family_get_parent	1	任意の番号の子・持ち主のあるウィンドウ・親の無いウィンドウと全ての様式。GetParent と GW_OWNER の答え。ウィンドウの表の探索を除く
@@ -399,15 +433,18 @@ user_framed_call	1	見え方・形の全ての組と全ての表示の指定
 user_framed_show	1	三つの真偽の全ての組
 user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウィンドウは子の番号、上のウィンドウは付けたメニュー (無ければ 0)。ウィンドウの表の探索を除く
 user_hidden_move	1	様式 u32 全域・長方形二つの全域・活性 3 通り
+user_hidden_shape	1	任意の 32 ビットの旗
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
 user_iconic_style	1	全ての 32 ビットの様式
 user_ime_switch	1	ハンドル・フォーカス u32 全域・真偽 2 つ
 user_in_send_ex	1	一番内側の送り手の三つの形
 user_insert_menu_item_shape	1	u32 の全ての欄・種類・データ
 user_japanese_byte_maps	16	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
+user_kept_style	1	任意の 32 ビットの様式
 user_letter_units	16	任意の ASCII の単位
 user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI のバイト数 (1 か 2) と ASCII のそのままを検査。資源の塊の読み込みと切り詰めを除く
 user_load_string_w_count	1	RT_STRING の任意の u16 長と正の i32 容量。終端の余地、出力単位数の上限と最大性。PE の探索・メモリ・最後のエラーは除く
+user_look_nested	5	任意の 32 ビットの座標と 16 ビットの幅
 user_measured_system_menu_style	1	u32 の全ての様式
 user_menu_joins	1	二文字の全ての u16 の組
 user_menu_mark	6	& の続き 0 から 4・他の全ての u16
@@ -417,7 +454,7 @@ user_metric_wide_history_scope	1	二つの準備それぞれの全5状態。Load
 user_metrics_control_created	1	子の準備の全3種と、二つの準備の全5状態・ダイアログの準備の両方。済ませる準備だけが済みになること。どの子が済ませるかは縦断試験
 user_metrics_first_dialog	1	二つの準備の全5状態と、ダイアログの準備・riched32 の読み込みのそれぞれ両方。どちらも済んでいない最初の一度だけ真で、GetSystemMetrics の準備を変えないこと。Windows 自体の振る舞いは縦断試験
 user_monitor_overlap	1	任意の i32 の点・矩形と仮想の単一画面 1024×768。画面内の点、交差領域、空の矩形を左上の点として検索する規則。旗・窓の検索・呼び返し・ゲストメモリを除く
-user_mouse_aim	1	任意の二つのハンドルの有無と値、ボタン、子の上か否か
+user_mouse_aim	1	任意の二つのハンドルの有無と値、ボタン
 user_move_window_case	1	u32 の全ての様式と真偽
 user_msgwait_masks	5	任意の待つ種類
 user_nc_destroy_target	1	任意の番号
@@ -443,6 +480,7 @@ user_screen_metrics_follow_the_screen	1	on_screen と Screen::size: 全ての番
 user_screen_window	1	u32 の全てのハンドル
 user_set_keyboard_state_bits	258	任意の仮想キーの任意のバイト (他のキーは 0) と、読む任意の仮想キー
 user_shared_run	1	縦横 0 から 15 の子と親の面、-32 から 31 の位置、全ての画素
+user_shell_face	16	任意の 32 ビットの様式と両方のコードページ、二つの書体の名前
 user_shown_move_case	1	様式 u32 全域・真偽 4 つ
 user_style_change_asks	1	u32 の全ての番号と様式、全てのウィンドウの形
 user_style_rewrite	5	style_rewrite_case: u32 の全ての様式の組と真偽
@@ -461,6 +499,8 @@ user_wide_class_descriptor_words	1	i386 の WNDCLASSEXW の 12 語と、クラ�
 user_window_disabled_style	1	任意の u32 の様式と止めるか否か。WS_DISABLED だけが替わり、IsWindowEnabled の答えがその逆であること。メッセージの送り方を除く
 user_window_edges	1	任意の i32 の RECT と上下左右の枠幅 (左右と下は共通)。四辺の変位を 32 ビットで検査。様式の選択とゲストの読み書きを除く
 user_window_proc_target	1	任意の番地と文字種
+usp10_digit_substitution	1	任意の 32 ビットのロケールと両方のコードページ
+usp10_layout_fits	1	値を持たない (表の大きさは決まっている)
 uxtheme_app_themed_answer	1	テーマの有無の問いの答え
 valid_code_page_table	40	u32 の全てのコードページの番号
 valid_locale_table	16	u32 の全ての地域の番号と旗

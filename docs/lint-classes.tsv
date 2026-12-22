@@ -50,6 +50,7 @@ golden-on-windows	意味
 guards-tested	方針	Pin を試験へ移した約束
 guest-seh	意味	
 guest-shared-answers	意味	
+guest-stack-depth	意味	
 guest-stdout	体裁	ゲストの書き方の決まり
 guest-text	番人	ゲストの UTF-16 は sake::text の Wide・Wtf8 (String を作らない型) で持ち、HostPath と Listed::name は Wtf8。規則は型に String への道を足すこと、String に戻すこと、単位を一つずつ char にすることを止める
 guest-width-error	意味	
@@ -69,7 +70,7 @@ link-table-owner	意味
 links-kept-sealed	意味	
 lint-classes	方針	規則の分類 (レビュー 4db864a F09)
 measured-tables	意味	
-merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルを置かない
+merge-leftovers	体裁	取り込みの衝突を解いた後の残り物のファイルと道具の配布物を置かない
 meter-frames	意味	
 miss-keeps-links	意味	
 mmx-in-tier	意味	

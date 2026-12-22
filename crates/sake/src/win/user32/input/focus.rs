@@ -58,12 +58,12 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
     let root = ctx.dll().root(handle).ok_or(state("フォーカスを移すウィンドウが無い"))?;
     match current {
         Some(focus) if focus == handle => Ok(Reply::Return(hwnd)),
-        Some(focus) => seq::run(ctx, at.thread, vec![Step::Refocus(handle)], Done::Value(focus.0)),
+        Some(focus) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(focus.0)),
         None if root != handle => {
             let steps = focus_child_steps(ctx.dll(), root, handle).map_err(|case| unsupported(API, case))?;
             seq::run(ctx, at.thread, steps, Done::Value(0))
         }
-        None if ctx.dll().desktop.activation.active() == Some(handle) => seq::run(ctx, at.thread, vec![Step::FocusIfNone(handle)], Done::Value(0)),
+        None if ctx.dll().desktop.activation.active() == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
         None => Err(unsupported(API, User32Case::InactiveWindow)),
     }
 }

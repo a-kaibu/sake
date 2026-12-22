@@ -112,6 +112,7 @@ impl User {
             next_hwnd: 0,
             next_thread_timer: 0,
             next_order: 0,
+            access: super::accesskeys::AccessKeys::default(),
         }
     }
 }

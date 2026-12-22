@@ -371,23 +371,23 @@ fn user_get_menu_field() {
     assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
-/// WM_STYLECHANGED の既定の処理が送るもの: 題名の欄とメニューがあるウィンドウはアイコンを尋ねた後ならいつもメニューの行の知らせ (尋ねる前は拒む)、他は
-/// 様式が変わった測った形だけがアイコンを一度尋ねる。任意の様式と状態。
+/// WM_STYLECHANGED の既定の処理が送るもの: 様式と拡張様式では、題名の欄とメニューがあるウィンドウはアイコンを尋ねた後ならいつもメニューの行の
+/// 知らせ (尋ねる前は拒む)、題名の欄だけのウィンドウはまだ尋ねていなければアイコンを尋ね、題名の欄の無いウィンドウと他の番号は値が変わらなければ
+/// 何も送らない。任意の番号・様式・ウィンドウの形。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_style_change_asks() {
     use crate::win::cases::User32Case;
-    use crate::win::user32::caption::{GWL_EXSTYLE, StyleAnswer, style_change_answer};
+    use crate::win::user32::caption::{GWL_EXSTYLE, GWL_STYLE, StyleAnswer, style_change_answer};
     let (index, old, new): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
     let (captioned, menu, asked): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
-    let barred = captioned && menu;
-    let measured = index == GWL_EXSTYLE && captioned && !menu;
+    let measured = index == GWL_EXSTYLE || index == GWL_STYLE;
     match style_change_answer(index, [old, new], captioned, menu, asked) {
-        Ok(StyleAnswer::InitMenu) => assert!(barred && asked),
-        Ok(StyleAnswer::AskIcons) => assert!(measured && !asked),
-        Ok(StyleAnswer::Nothing) => assert!(!barred && ((measured && asked) || (!measured && old == new))),
-        Err(User32Case::StyleChangedOtherIndex) => assert!(!barred && old != new && index != GWL_EXSTYLE),
-        Err(User32Case::StyleChangedOtherWindow) => assert!(if barred { !asked } else { old != new && index == GWL_EXSTYLE && !measured }),
+        Ok(StyleAnswer::InitMenu) => assert!(measured && captioned && menu && asked),
+        Ok(StyleAnswer::AskIcons) => assert!(measured && captioned && !menu && !asked),
+        Ok(StyleAnswer::Nothing) => assert!((measured && captioned && !menu && asked) || (old == new && !(measured && captioned))),
+        Err(User32Case::StyleChangedOtherIndex) => assert!(!measured && old != new),
+        Err(User32Case::StyleChangedOtherWindow) => assert!(measured && ((captioned && menu && !asked) || (!captioned && old != new))),
         Err(_) => panic!("他の拒む形は無い"),
     }
 }

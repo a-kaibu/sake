@@ -137,6 +137,16 @@ fn ddraw_mode_flags() {
     }
 }
 
+/// EnumDisplayModes の呼び返しの深さ: どちらの形の記述でも、枠・記述・引数二つと戻り先の和が、実機で測った深さになる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_callback_depth() {
+    use super::query::DescForm;
+    let (form, depth) = if kani::any() { (DescForm::First, 0x280) } else { (DescForm::Second, 0x1c0) };
+    assert_eq!(form.frame() + form.size() + 12, depth);
+    assert_eq!(form.frame() % 4, 0);
+}
+
 /// モードの記述の語: 任意の縦横と周波数で、縦横・行のバイト数・周波数・深さが実機の位置にあり、どの語も短い形 (0x6c) に収まり、
 /// 二つの形の違いは大きさの語だけ。
 #[kani::proof]

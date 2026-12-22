@@ -9,7 +9,7 @@ use super::{d3d7_device, device7, fvf_stride, vertex_buffer};
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
-use crate::guest::{PAGE, align_up};
+use crate::guest::PageLen;
 use crate::win::api::unsupported;
 use crate::win::{Reply, state};
 
@@ -34,7 +34,7 @@ pub(in crate::win::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, 
     }
     let stride = fvf_stride(fvf);
     let size = stride.checked_mul(numverts).ok_or(unsupported(API, DdrawCase::VertexBufferTooLarge))?;
-    let reserved = align_up(size.max(1), PAGE).ok_or(unsupported(API, DdrawCase::VertexBufferTooLarge))?;
+    let reserved = PageLen::covering(size).ok_or(unsupported(API, DdrawCase::VertexBufferTooLarge))?;
     let base = super::super::needs::allocate_pixels(ctx, reserved)?;
     let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { device, fvf, numverts, memory: base.get() });
     let addr = new_object(ctx, &super::super::vtables::IDIRECT3DVERTEXBUFFER7, kind)?;

@@ -14,6 +14,9 @@ pub enum Step {
     /// `Hwnd` が活性のままで、そのスレッドにフォーカスが無ければ、フォーカスを移す
     /// (WM_ACTIVATE の手続きが移さなかった場合)。
     FocusIfNone(Hwnd),
+    /// [`Step::Focus`] の、WM_ACTIVATE の既定の処理のもの: 入力文脈を外したウィンドウの最後のエラーを残す (0 に戻すのは、活性化の列の
+    /// 後の段。guest/fullwin.golden の show)。
+    FocusActivated(Hwnd),
     /// [`Step::FocusIfNone`] の、次に WM_NCPAINT で枠を描く列のもの。`Hwnd` が imm32 で入力文脈を外したウィンドウなら、フォーカスを
     /// 移して ERROR_INVALID_HANDLE になった最後のエラーを、[`Step::FocusIfNone`] はすぐ 0 に戻し (guest/showpopcap.golden・
     /// swpmove.golden)、こちらは残す。0 に戻すのは枠を描き終えた後の [`super::Check::FramePainted`] (guest/fullwin.golden の show:
@@ -24,8 +27,6 @@ pub enum Step {
     /// そのスレッドのフォーカスを、WM_KILLFOCUS を送らずに外す (WM_IME_SETCONTEXT (0) だけを送る。Windows 実機
     /// guest/showframed.golden: 前面でない活性のウィンドウを壊すとき)。
     DropFocus,
-    /// 同じ親の自分のコントロールの間でフォーカスを移す (無ければ [`Step::Focus`]、既にあれば何もしない)。
-    Refocus(Hwnd),
     /// コントロールが見えていれば、全体をその場で描き直す。
     Repaint(Hwnd),
     /// ウィンドウが見えていて更新の領域があれば、WM_PAINT を送る。
@@ -60,6 +61,10 @@ pub enum Done {
     MenuBar(crate::win::user32::menu::Placing),
     /// 持ち主を止め終えたダイアログ ([`crate::win::user32::User::openings`] の最後) を作る。
     OpenDialog,
+    /// 見せ終えたモーダルのダイアログのメッセージの輪を始める。
+    ModalBegin(Hwnd),
+    /// モーダルのダイアログのメッセージの輪を続ける。
+    Modal(Hwnd),
     /// GetMenuItemRect の忘れた行を並べ直し、長方形を書く。
     MenuRect(crate::win::user32::menu::rect::Relaying),
 }

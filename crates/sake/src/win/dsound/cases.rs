@@ -17,7 +17,7 @@ cases! {
         NotifyFacadeBody = "Notify でない facade の本体",
         NotifyTargetNotBuffer = "バッファでない通知対象",
         NullCertificationOut = "VerifyCertification の出力先 NULL",
-        OtherDeviceGuid = "規定でない装置の GUID",
+        OtherDeviceGuid = "系の既定の装置を指す GUID (DSDEVID_DefaultPlayback など)",
         OtherLockFlags = "測っていない Lock の旗 (再生中のバッファの旗、二つ以上の旗)",
         OtherPlayFlags = "DSBPLAY_LOOPING 以外のフラグ",
         PrimaryAtWriteLevel = "協調レベル 4 (DSSCL_WRITEPRIMARY) の装置の一次バッファの SetFormat",
