@@ -90,7 +90,7 @@ pub(super) fn create_image_surface(ctx: &mut Ctx<'_, '_, D3d8>, (this, width, he
 ///
 /// # 契約
 /// - 拒む: 測っていない形式か標本の数なら `api` の `End`
-/// - 後: 大きさが 0 でなく、CheckDeviceFormat と CheckDeviceMultiSampleType が受ければ真 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
+/// - 後: 大きさが 0 でなく、CheckDeviceFormat と CheckDeviceMultiSampleType が受ければ真。描く先の標本の数 2 はどの描ける形式でも受ける @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
@@ -101,7 +101,10 @@ fn plain_creatable(api: &'static str, shape: Shape) -> Result<bool, End> {
     if !known || shape.width == 0 || shape.height == 0 {
         return Ok(false);
     }
-    Ok(shape.samples == 0 || samples(1, shape.format, true, shape.samples).ok_or(unmeasured)? == Answer::Ok)
+    match (shape.usage, shape.samples) {
+        (_, 0) | (USAGE_RENDERTARGET, 2) => Ok(true),
+        (_, count) => Ok(samples(1, shape.format, true, count).ok_or(unmeasured)? == Answer::Ok),
+    }
 }
 
 /// IDirect3DDevice8::CreateRenderTarget。

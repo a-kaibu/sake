@@ -41,7 +41,6 @@ pub(super) const fn accepts(version: u32) -> bool {
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]
 fn direct3d_create8(ctx: &mut Ctx<'_, '_, D3d8>, (version,): (u32,)) -> Result<Reply, End> {
-    const API: &str = "Direct3DCreate8";
     if !accepts(version) {
         return Ok(Reply::Return(0));
     }
@@ -110,10 +109,8 @@ pub(super) fn get_adapter_count(ctx: &mut Ctx<'_, '_, D3d8>, (this,): (u32,)) ->
 pub(super) fn get_adapter_identifier(ctx: &mut Ctx<'_, '_, D3d8>, (this, adapter, flags, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3D8::GetAdapterIdentifier";
     ctx.dll().factory(API, this)?;
-    if adapter != 0 {
-        return Ok(Reply::Return(INVALIDCALL));
-    }
-    let (bytes, answer) = identifier(flags).map_or(([0; IDENTIFIER], INVALIDCALL), |bytes| (bytes, D3D_OK));
+    let known = if adapter == 0 { identifier(flags) } else { None };
+    let (bytes, answer) = known.map_or(([0; IDENTIFIER], INVALIDCALL), |bytes| (bytes, D3D_OK));
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(out), &bytes).or_unsupported(API, D3d8Case::UnwritableOut)?;
     Ok(Reply::Return(answer))
 }
