@@ -104,6 +104,20 @@ fn emit(out: &Path, golden: &Path, name: &str, generate: fn(&str) -> Result<Stri
     Ok(())
 }
 
+/// 楕円の行の区間の表 elliptic40.hex (十六進の文字) を、同じ内容のバイト列にして `OUT_DIR/elliptic40.bin` に書く (文字のまま
+/// 埋め込むと wasm の中で倍の大きさになる)。
+fn elliptic_table(table: &Path, out: &Path) -> Result<(), Box<dyn Error>> {
+    println!("cargo:rerun-if-changed={}", table.display());
+    let text = fs::read_to_string(table)?;
+    let (pairs, rest) = text.trim_end().as_bytes().as_chunks::<2>();
+    if !rest.is_empty() {
+        return Err(format!("{}: 十六進の桁の数が奇数", table.display()).into());
+    }
+    let bytes = pairs.iter().map(|pair| u8::from_str_radix(str::from_utf8(pair)?, 16).map_err(Box::from)).collect::<Result<Vec<u8>, Box<dyn Error>>>()?;
+    fs::write(out.join("elliptic40.bin"), bytes)?;
+    Ok(())
+}
+
 /// DirectWrite の書体の集まりの表を、二つの方式の、更新を確かめる前と後の出力から書き、それらの golden のパスを返す。
 fn dwfonts_table(guest: &Path, out: &Path) -> Result<[PathBuf; 4], Box<dyn Error>> {
     let goldens = ["dwfonts", "dwfresh", "dwtypo", "dwtypofresh"].map(|name| guest.join(format!("{name}.golden")));
@@ -251,11 +265,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let table = indexed::device_caps(&fs::read_to_string(&devcaps)?, &fs::read_to_string(&dibcaps)?).map_err(|error| format!("{}: {error}", devcaps.display()))?;
     fs::write(out.join("devcaps_table.rs"), literal::readable(&table))?;
     let palette = guest.join("palette.golden");
-    let table = indexed::default_palette(&fs::read_to_string(&palette)?).map_err(|error| format!("{}: {error}", palette.display()))?;
-    fs::write(out.join("palette_table.rs"), literal::readable(&table))?;
+    emit(&out, &palette, "palette_table.rs", indexed::default_palette)?;
     emit(&out, &guest.join("bestfit.golden"), "bestfit_table.rs", bestfit::generate)?;
     emit(&out, &guest.join("halftone.golden"), "halftone_table.rs", halftone::generate)?;
     emit(&out, &guest.join("fontnames.932.txt"), "fontnames_table.rs", fontnames::generate)?;
+    elliptic_table(&manifest.join("src/win/gdi32/regions/elliptic40.hex"), &out)?;
     let stock = guest.join("stock.golden");
     let table = indexed::stock_objects(&fs::read_to_string(&stock)?).map_err(|error| format!("{}: {error}", stock.display()))?;
     fs::write(out.join("stock_table.rs"), literal::readable(&table))?;

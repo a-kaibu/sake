@@ -4,47 +4,14 @@
 //! それより大きい幅と高さは、測っていないので整数の楕円式による近似にする。
 use crate::win::division::{ceil_div, floor_div};
 
-/// 測った区間。幅と高さの組ごとに、各行の左端と右端 (排他) を 1 バイトずつ、
-/// 空の行は 0xff 0xff として hex にしたもの。幅が外側で高さが内側。
-const MEASURED: &str = include_str!("elliptic40.hex");
+/// 測った区間。幅と高さの組ごとに、各行の左端と右端 (排他) を 1 バイトずつ、空の行は 0xff 0xff。幅が外側で高さが内側。
+/// ビルドが elliptic40.hex (十六進の文字) から作る。長さは 40 の幅 × 780 行 × 2 バイト。
+static MEASURED: &[u8; 62_400] = include_bytes!(concat!(env!("OUT_DIR"), "/elliptic40.bin"));
 /// 1 つの幅について、高さ 1 から 40 までの行の数の和。
 const ROWS_PER_WIDTH: i64 = 780;
 
 /// 1 行の区間。
 pub(crate) type Row = (i64, i64);
-
-/// hex の 1 桁。
-///
-/// # 契約
-/// - 後: 0 から f の値。十六進でなければ 0
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u8) -> u8)]
-const fn hex_digit(byte: u8) -> u8 {
-    match byte {
-        b'0'..=b'9' => byte.wrapping_sub(b'0'),
-        b'a'..=b'f' => byte.wrapping_sub(b'a').wrapping_add(10),
-        _ => 0,
-    }
-}
-
-/// 測った表の 1 バイト。
-///
-/// # 契約
-/// - 後: `index` のバイト。表の外なら 0xff
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(usize) -> u8)]
-fn measured_byte(index: usize) -> u8 {
-    let Some(at) = index.checked_mul(2) else { return 0xff };
-    let bytes = MEASURED.as_bytes();
-    let (Some(hi), Some(lo)) = (bytes.get(at), bytes.get(at.saturating_add(1))) else { return 0xff };
-    hex_digit(*hi).wrapping_shl(4).wrapping_add(hex_digit(*lo))
-}
 
 /// 測った幅と高さの行。無い行は `None`。
 ///
@@ -64,8 +31,8 @@ fn measured_row(width: i64, height: i64, row: i64) -> Option<Row> {
     let height_index = height.saturating_sub(1).saturating_mul(height.saturating_sub(2)) / 2;
     let index = width.saturating_sub(1).saturating_mul(ROWS_PER_WIDTH).saturating_add(height_index).saturating_add(row);
     let index = usize::try_from(index).ok()?;
-    let left = measured_byte(index.saturating_mul(2));
-    let right = measured_byte(index.saturating_mul(2).saturating_add(1));
+    let (rows, _) = MEASURED.as_chunks::<2>();
+    let [left, right] = *rows.get(index)?;
     if left == 0xff {
         return None;
     }

@@ -208,6 +208,7 @@ pub const RULES: &[Rule] = &[
         breaks: &jit::TIER_BREAKS,
     },
     crate::link::RULE,
+    crate::ship::RULE,
     crate::deadlines::RULE,
     crate::quiet::RULE,
     crate::gdi_rows::COPY_RULE,
