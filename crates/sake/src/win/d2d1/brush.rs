@@ -97,7 +97,8 @@ fn look(ctx: &mut Ctx<'_, '_, D2d1>, from: Va) -> Result<Result<Look, Reply>, En
         return Ok(Ok(Look::PLAIN));
     }
     Ok(ctx.read_or_raise::<[u32; 7]>(from)?.map(|words| {
-        let [opacity, matrix @ ..] = reals(words);
+        let [opacity, xx, xy, yx, yy, x, y] = reals(words);
+        let matrix = [xx, xy, yx, yy, x, y];
         Look { opacity, matrix }
     }))
 }
@@ -477,7 +478,7 @@ pub(super) fn get_gradient_stop_count(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32
 pub(super) fn get_gradient_stops(ctx: &mut Ctx<'_, '_, D2d1>, (this, out, count): (u32, Va, u32)) -> Result<Reply, End> {
     const API: &str = "ID2D1GradientStopCollection::GetGradientStops";
     let held = &stops(ctx.dll(), API, this)?.stops;
-    let words: Vec<u32> = held.iter().take(crate::guest::host_len(count)).flatten().copied().collect();
+    let words = held.get(..crate::guest::host_len(count).min(held.len())).unwrap_or(held).concat();
     answer(ctx, API, out, &words)
 }
 

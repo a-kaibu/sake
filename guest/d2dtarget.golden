@@ -1255,6 +1255,120 @@ compatible.release=0x00000000
 compatible.bitmap.release=0x00000000
 compatible.format 0x00000057 0x00000004
 compatible=0x88982f80 out=0x00000000
+compatible.format 0x0000000a 0x00000003
+compatible=0x00000000 out=0x00000001
+compatible.get
+  format 0x0000000a 0x00000003 0xcccccccc
+  size 0x422aaaab 0x4219999a 0xcccccccc
+  pixels 0x00000040 0x00000030 0xcccccccc
+  dpi 0x43100000 0x42f00000 0xcccccccc
+compatible.bitmap=0x00000000 out=0x00000001
+compatible.bitmap.same=0x00000001
+compatible.bitmap.size 0x422aaaab 0x4219999a 0xcccccccc
+compatible.bitmap.pixels 0x00000040 0x00000030 0xcccccccc
+compatible.bitmap.format 0x0000000a 0x00000003 0xcccccccc
+compatible.refs=0x00000001
+compatible.release=0x00000000
+compatible.bitmap.release=0x00000000
+compatible.format 0x0000005b 0x00000003
+compatible=0x00000000 out=0x00000001
+compatible.get
+  format 0x0000005b 0x00000003 0xcccccccc
+  size 0x422aaaab 0x4219999a 0xcccccccc
+  pixels 0x00000040 0x00000030 0xcccccccc
+  dpi 0x43100000 0x42f00000 0xcccccccc
+compatible.bitmap=0x00000000 out=0x00000001
+compatible.bitmap.same=0x00000001
+compatible.bitmap.size 0x422aaaab 0x4219999a 0xcccccccc
+compatible.bitmap.pixels 0x00000040 0x00000030 0xcccccccc
+compatible.bitmap.format 0x0000005b 0x00000003 0xcccccccc
+compatible.refs=0x00000001
+compatible.release=0x00000000
+compatible.bitmap.release=0x00000000
+compatible.format 0x0000000a 0x00000002
+compatible=0x88982f80 out=0x00000000
+compatible.format 0x0000000b 0x00000001
+compatible=0x00000000 out=0x00000001
+compatible.get
+  format 0x0000000b 0x00000001 0xcccccccc
+  size 0x422aaaab 0x4219999a 0xcccccccc
+  pixels 0x00000040 0x00000030 0xcccccccc
+  dpi 0x43100000 0x42f00000 0xcccccccc
+compatible.bitmap=0x00000000 out=0x00000001
+compatible.bitmap.same=0x00000001
+compatible.bitmap.size 0x422aaaab 0x4219999a 0xcccccccc
+compatible.bitmap.pixels 0x00000040 0x00000030 0xcccccccc
+compatible.bitmap.format 0x0000000b 0x00000001 0xcccccccc
+compatible.refs=0x00000001
+compatible.release=0x00000000
+compatible.bitmap.release=0x00000000
+compatible.format 0x0000000b 0x00000003
+compatible=0x00000000 out=0x00000001
+compatible.get
+  format 0x0000000b 0x00000003 0xcccccccc
+  size 0x422aaaab 0x4219999a 0xcccccccc
+  pixels 0x00000040 0x00000030 0xcccccccc
+  dpi 0x43100000 0x42f00000 0xcccccccc
+compatible.bitmap=0x00000000 out=0x00000001
+compatible.bitmap.same=0x00000001
+compatible.bitmap.size 0x422aaaab 0x4219999a 0xcccccccc
+compatible.bitmap.pixels 0x00000040 0x00000030 0xcccccccc
+compatible.bitmap.format 0x0000000b 0x00000003 0xcccccccc
+compatible.refs=0x00000001
+compatible.release=0x00000000
+compatible.bitmap.release=0x00000000
+compatible.format 0x00000018 0x00000001
+compatible=0x88982f80 out=0x00000000
+compatible.format 0x00000018 0x00000003
+compatible=0x88982f80 out=0x00000000
+compatible.format 0x0000001d 0x00000001
+compatible=0x00000000 out=0x00000001
+compatible.get
+  format 0x0000001d 0x00000001 0xcccccccc
+  size 0x422aaaab 0x4219999a 0xcccccccc
+  pixels 0x00000040 0x00000030 0xcccccccc
+  dpi 0x43100000 0x42f00000 0xcccccccc
+compatible.bitmap=0x00000000 out=0x00000001
+compatible.bitmap.same=0x00000001
+compatible.bitmap.size 0x422aaaab 0x4219999a 0xcccccccc
+compatible.bitmap.pixels 0x00000040 0x00000030 0xcccccccc
+compatible.bitmap.format 0x0000001d 0x00000001 0xcccccccc
+compatible.refs=0x00000001
+compatible.release=0x00000000
+compatible.bitmap.release=0x00000000
+compatible.format 0x0000001d 0x00000003
+compatible=0x00000000 out=0x00000001
+compatible.get
+  format 0x0000001d 0x00000003 0xcccccccc
+  size 0x422aaaab 0x4219999a 0xcccccccc
+  pixels 0x00000040 0x00000030 0xcccccccc
+  dpi 0x43100000 0x42f00000 0xcccccccc
+compatible.bitmap=0x00000000 out=0x00000001
+compatible.bitmap.same=0x00000001
+compatible.bitmap.size 0x422aaaab 0x4219999a 0xcccccccc
+compatible.bitmap.pixels 0x00000040 0x00000030 0xcccccccc
+compatible.bitmap.format 0x0000001d 0x00000003 0xcccccccc
+compatible.refs=0x00000001
+compatible.release=0x00000000
+compatible.bitmap.release=0x00000000
+compatible.format 0x00000031 0x00000001
+compatible=0x88982f80 out=0x00000000
+compatible.format 0x00000031 0x00000003
+compatible=0x88982f80 out=0x00000000
+compatible.format 0x0000003d 0x00000001
+compatible=0x88982f80 out=0x00000000
+compatible.format 0x0000003d 0x00000003
+compatible=0x88982f80 out=0x00000000
+compatible.format 0x00000047 0x00000001
+compatible=0x88982f80 out=0x00000000
+compatible.format 0x00000047 0x00000003
+compatible=0x88982f80 out=0x00000000
+compatible.format 0x00000041 0x00000003
+compatible=0x88982f80 out=0x00000000
+compatible.format 0x00000058 0x00000001
+compatible=0x88982f80 out=0x00000000
+compatible.format 0x0000001c 0x00000002
+compatible=0x88982f80 out=0x00000000
 compatible.options=0x00000001
 compatible=0x00000000 out=0x00000001
 compatible.get

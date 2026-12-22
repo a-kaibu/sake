@@ -11,7 +11,7 @@ use super::form::{self, Extent, LARGEST, TOO_LARGE, Wish};
 use super::image::Image;
 use super::object::{Object, Thing, create, given, hand_over, release, stranger, thing};
 use super::paint::Clip;
-use super::session::{Fault, Session, WRONG_STATE};
+use super::scene::{Fault, Scene, WRONG_STATE};
 use super::state::{State, write_tags};
 use crate::end::End;
 use crate::guest::Va;
@@ -61,7 +61,7 @@ pub(super) struct Target {
     /// 変換と滑らかさと印。
     pub(super) state: State,
     /// 描く一枚の状態。
-    pub(super) session: Session<Clip>,
+    pub(super) scene: Scene<Clip>,
 }
 
 impl Target {
@@ -72,8 +72,8 @@ impl Target {
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[flux_rs::spec(fn(u32, Place, Image, [Real; 2]) -> Target)]
-    fn new(factory: u32, place: Place, image: Image, dots: [Real; 2]) -> Target {
-        Target { factory, place, image, dots, state: State::new(PLAIN_STATE), session: Session::new() }
+    const fn new(factory: u32, place: Place, image: Image, dots: [Real; 2]) -> Target {
+        Target { factory, place, image, dots, state: State::new(PLAIN_STATE), scene: Scene::new() }
     }
 }
 
@@ -289,7 +289,7 @@ pub(super) fn get_hwnd(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<R
 pub(super) fn check_window_state(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "ID2D1HwndRenderTarget::CheckWindowState";
     let Place::Window { hwnd, .. } = target(ctx.dll(), API, this)?.place else { return Err(stranger(API)) };
-    if super::needs::visible(ctx, hwnd) { Ok(Reply::Return(0)) } else { Err(unsupported(API, D2d1Case::HiddenWindow)) }
+    if super::needs::window_shown(ctx, hwnd) { Ok(Reply::Return(0)) } else { Err(unsupported(API, D2d1Case::HiddenWindow)) }
 }
 
 /// ID2D1HwndRenderTarget::Resize。
@@ -307,7 +307,7 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (u32, Va)) -> Re
     given(API, &[size])?;
     let held = target(ctx.dll(), API, this)?;
     let (format, pixels) = (held.image.format(), held.image.pixels());
-    let drawing = held.session.drawing();
+    let drawing = held.scene.drawing();
     let asked = match ctx.read_or_raise::<[u32; 2]>(size)? {
         Ok(asked) => asked,
         Err(raised) => return Ok(raised),
@@ -334,19 +334,19 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, D2d1>, (this, size): (u32, Va)) -> Re
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 描いている間になる。合わせた描画先は、ビットマップの今の画素から描く。もう描いている間なら D2DERR_WRONG_STATE を覚える @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::BeginDraw";
     let held = target(ctx.dll(), API, this)?;
-    if let (Place::Bitmap(bitmap), false) = (&held.place, held.session.drawing()) {
+    if let (Place::Bitmap(bitmap), false) = (&held.place, held.scene.drawing()) {
         let image = super::bitmap::bitmap(ctx.dll(), API, *bitmap)?.image.clone();
         change(ctx, API, this)?.image = image;
     }
     let target = change(ctx, API, this)?;
-    target.session.begin(target.state.tags);
+    target.scene.begin(target.state.tags);
     Ok(Reply::Return(0))
 }
 
@@ -363,7 +363,7 @@ pub(super) fn begin_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -> Result
 pub(super) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::Flush";
     let target = change(ctx, API, this)?;
-    let Fault { code, tags } = target.session.flush(target.state.tags);
+    let Fault { code, tags } = target.scene.flush(target.state.tags);
     Ok(write_tags(ctx, [first, second], tags)?.unwrap_or(Reply::Return(code)))
 }
 
@@ -381,8 +381,8 @@ pub(super) fn flush(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32, Va
 pub(super) fn end_draw(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::EndDraw";
     let target = change(ctx, API, this)?;
-    let drawing = target.session.drawing();
-    let Fault { code, tags } = target.session.end(target.state.tags);
+    let drawing = target.scene.drawing();
+    let Fault { code, tags } = target.scene.end(target.state.tags);
     let lost = matches!(target.place, Place::Window { lost: true, .. });
     let code = if lost && drawing && code == S_OK { RECREATE_TARGET } else { code };
     if drawing && code == S_OK {

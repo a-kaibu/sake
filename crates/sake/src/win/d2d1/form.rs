@@ -4,6 +4,9 @@ use super::factory::{DPI, E_INVALIDARG};
 use crate::win::cases::D2d1Case;
 use crate::win::real::Real;
 
+#[cfg(kani)]
+mod proofs;
+
 /// WINCODEC_ERR_UNSUPPORTEDPIXELFORMAT。
 const UNSUPPORTED_FORMAT: u32 = 0x8898_2F80;
 /// D2DERR_EXCEEDS_MAX_BITMAP_SIZE。

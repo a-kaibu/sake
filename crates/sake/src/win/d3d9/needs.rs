@@ -58,14 +58,8 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u3
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
-    if !ctx.view().user32.window(hwnd).ok_or(state("装置の窓が無い"))?.visible {
-        return Ok(());
-    }
     let (win, env) = ctx.whole();
-    crate::win::user32::paint::draw_over(&mut win.user32, env, Hwnd(hwnd), |surface| {
-        *surface = pixels;
-        Ok(())
-    })
+    crate::win::user32::paint::replace_client(&mut win.user32, env, Hwnd(hwnd), pixels)
 }
 
 /// 呼び出したスレッドの x87 の計算を単精度 (24 ビットの仮数) にする。丸め方と例外の隠し方は変えない。

@@ -5,6 +5,9 @@
 use super::image::Pixel;
 use crate::win::real::Real;
 
+#[cfg(kani)]
+mod proofs;
+
 /// 一バイトの最も大きい値。
 const FULL: Real = Real::of(255.0);
 /// 縁の混ぜ方が持つ段の数。
@@ -29,7 +32,8 @@ pub(super) const fn share(value: Real) -> Real {
 /// 篩型で絞らない: 数はどの値でも (範囲の外は端)
 #[flux_rs::spec(fn(Real) -> u8)]
 pub(super) fn byte(value: Real) -> u8 {
-    u8::try_from((value * FULL).nearest().clamp(0, 255)).unwrap_or(0)
+    let [low, ..] = (value * FULL).nearest().clamp(0, 255).to_le_bytes();
+    low
 }
 
 /// 赤、緑、青、透けの色 `color` に濃さ `opacity` を掛けた画素。
@@ -89,7 +93,7 @@ pub(super) fn over(color: Pixel, below: Pixel) -> Pixel {
 ///
 /// 篩型で絞らない: バイトはどの値でも
 #[flux_rs::spec(fn([u8; 4], [u8; 4]) -> [u8; 4])]
-fn sum([a, b, c, d]: Pixel, [e, f, g, h]: Pixel) -> Pixel {
+const fn sum([a, b, c, d]: Pixel, [e, f, g, h]: Pixel) -> Pixel {
     [a.saturating_add(e), b.saturating_add(f), c.saturating_add(g), d.saturating_add(h)]
 }
 

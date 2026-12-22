@@ -4,14 +4,13 @@
 use super::D2d1;
 use crate::end::End;
 use crate::win::ctx::Ctx;
-use crate::win::state;
 use crate::win::user32::Hwnd;
 
 /// ウィンドウ `hwnd` のクライアント領域の大きさ (user32 のウィンドウの表)。無ければ `None`。
 ///
 /// # 契約
+/// - 拒む: ウィンドウが無ければ `None`
 /// - 後: 今あるウィンドウのクライアント領域の幅と高さ @test(sake::guests d2dtarget::the_default_host_matches_windows)
-/// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<D2d1>, u32) -> Option<[u32; 2]>)]
@@ -27,7 +26,7 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> Option<[u32; 2]
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<D2d1>, u32) -> bool)]
-pub(super) fn visible(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
+pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
     ctx.view().user32.window(hwnd).is_some_and(|window| window.visible)
 }
 
@@ -43,12 +42,6 @@ pub(super) fn visible(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D2d1>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
-    if !ctx.view().user32.window(hwnd).ok_or(state("描画先のウィンドウが無い"))?.visible {
-        return Ok(());
-    }
     let (win, env) = ctx.whole();
-    crate::win::user32::paint::draw_over(&mut win.user32, env, Hwnd(hwnd), |surface| {
-        *surface = pixels;
-        Ok(())
-    })
+    crate::win::user32::paint::replace_client(&mut win.user32, env, Hwnd(hwnd), pixels)
 }

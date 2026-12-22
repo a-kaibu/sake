@@ -239,6 +239,27 @@ pub(in crate::win) fn draw_over<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(user
     Ok(())
 }
 
+/// ウィンドウ `hwnd` が見えていれば、クライアント領域の画素を他の DLL の描いた `pixels` にしてホストへ見せる。
+///
+/// # 契約
+/// - 前: `pixels` はクライアント領域の大きさの、青・緑・赤・0 の並び @caller
+/// - 拒む: ウィンドウが無ければ `End`
+/// - 後: 見えていれば面は `pixels`。見えていなければ何も変わらない @test(sake::guests d3d9state::the_default_host_matches_windows) @test(sake::guests d2dpaint::the_default_host_matches_windows)
+/// - 変える: user, env
+/// - 失敗: 変えうる user — 面を書き換えた後でホストへ見せる途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut User, &mut Env, Hwnd, Vec<u8>) -> Result<(), End>)]
+pub(in crate::win) fn replace_client(user: &mut User, env: &mut Env<'_>, hwnd: Hwnd, pixels: Vec<u8>) -> Result<(), End> {
+    if !user.window(hwnd.0).ok_or(state("画素を見せるウィンドウが無い"))?.visible {
+        return Ok(());
+    }
+    draw_over(user, env, hwnd, |surface| {
+        *surface = pixels;
+        Ok(())
+    })
+}
+
 /// 面の画素 `pixels` のウィンドウの画面。大きさが無ければ `None`。
 ///
 /// # 契約

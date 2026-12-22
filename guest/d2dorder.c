@@ -45,6 +45,84 @@ static void left_clips(void *brush, void *other) {
     }
 }
 
+/* 切り抜きを二つ残した後の一枚が、別の誤りで終わったときの切り抜き。 */
+static void left_faults(void *brush, void *other) {
+    DWORD way, mode;
+    for (mode = 0; mode < 2; mode++) {
+        for (way = 0; way < 7; way++) {
+            start();
+            line("two.start", end(target));
+            line("two.way", way);
+            begin(target);
+            if (way < 4) {
+                clip(2.5f, 1.5f, 20.0f, 14.0f, mode);
+                clip(3.5f, 2.5f, 15.0f, 11.0f, mode);
+                line("two.end", end(target));
+                begin(target);
+            }
+            rectangle(target, 0.0f, 0.0f, 10.0f, 7.0f, other);
+            if (way == 0) {
+                unclip();
+            }
+            if (way == 1 || way == 3) {
+                clip(4.0f, 9.0f, 6.0f, 10.0f, 7);
+            }
+            if (way == 2) {
+                clip(6.5f, 4.5f, 12.0f, 9.0f, mode);
+                rectangle(target, 0.0f, 0.0f, 24.0f, 16.0f, brush);
+                unclip();
+                unclip();
+            }
+            if (way >= 4) {
+                /* 積んだ切り抜きの中に描いた後の誤りを、EndDraw か Flush が返す。 */
+                clip(6.5f, 4.5f, 12.0f, 9.0f, mode);
+                rectangle(target, 0.0f, 0.0f, 24.0f, 16.0f, brush);
+                if (way == 6) {
+                    clip(2.5f, 1.5f, 20.0f, 7.0f, mode);
+                    rectangle(target, 0.0f, 0.0f, 24.0f, 16.0f, brush);
+                }
+                clip(4.0f, 9.0f, 6.0f, 10.0f, 7);
+            }
+            if (way == 3 || way == 5) {
+                line("two.flush", SLOT(CALL2, target, TARGET_FLUSH)(target, 0, 0));
+                rectangle(target, 0.0f, 12.0f, 24.0f, 16.0f, other);
+            }
+            line("two.fault", end(target));
+            begin(target);
+            rectangle(target, 1.0f, 3.0f, 23.0f, 6.0f, brush);
+            show("two.next", end(target));
+        }
+    }
+}
+
+/* 切り抜きを積んだまま写そうとした、合わせた描画先のビットマップ。 */
+static void clipped_copy(void *brush) {
+    static const float size[2] = {12.0f, 8.0f};
+    static const float place[4] = {2.0f, 1.0f, 9.0f, 7.0f};
+    static const DWORD part[4] = {2, 1, 6, 5};
+    void *child = NULL, *image = NULL, *copy = bitmap_from(12, 1, picture, BGRA, PREMULTIPLIED, 96.0f);
+    SLOT(CALL5, target, TARGET_CREATE_COMPATIBLE_RENDER_TARGET)(target, (DWORD)size, 0, 0, 0, (DWORD)&child);
+    SLOT(CALL1, child, TARGET_GET_BITMAP)(child, (DWORD)&image);
+    begin(child);
+    rectangle(child, 1.0f, 2.0f, 9.0f, 4.0f, brush);
+    SLOT(CALL2, child, TARGET_PUSH_AXIS_ALIGNED_CLIP)(child, (DWORD)place, PER_PRIMITIVE);
+    line("clipped.copy", SLOT(CALL3, copy, BITMAP_COPY_FROM_RENDER_TARGET)(copy, 0, (DWORD)child, 0));
+    start();
+    draw_bitmap(target, image, NULL, 1.0f, NEAREST, NULL);
+    show("clipped.shown", end(target));
+    /* 積んだ後で、下の画素を書き換える。 */
+    rectangle(child, 0.0f, 0.0f, 12.0f, 3.5f, brush);
+    line("clipped.memory", SLOT(CALL3, image, BITMAP_COPY_FROM_MEMORY)(image, (DWORD)part, (DWORD)picture, 16));
+    SLOT(CALL0, child, TARGET_POP_AXIS_ALIGNED_CLIP)(child);
+    line("clipped.end", end(child));
+    start();
+    draw_bitmap(target, image, NULL, 1.0f, NEAREST, NULL);
+    show("clipped.after", end(target));
+    release(copy);
+    release(child);
+    release(image);
+}
+
 /* 誤りの前と後と、誤りを Flush で受け取った後に描く。 */
 static void faults(void *brush, void *other) {
     start();
@@ -189,6 +267,7 @@ static void empties(void) {
 
 void entry(void) {
     void *brush, *other;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     paint_start("d2dorder");
     brush = solid(target, 1.0f, 0.25f, 0.0f, 0.75f);
     other = solid(target, 0.0f, 0.75f, 0.25f, 1.0f);
@@ -198,6 +277,8 @@ void entry(void) {
     pending(brush, other);
     between(brush);
     empties();
+    left_faults(brush, other);
+    clipped_copy(brush);
     release(other);
     release(brush);
     release(target);

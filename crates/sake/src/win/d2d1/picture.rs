@@ -9,6 +9,9 @@ use super::paint::{Canvas, Placed};
 use crate::win::cases::D2d1Case;
 use crate::win::real::Real;
 
+#[cfg(kani)]
+mod proofs;
+
 /// 16.16 の 1。
 const UNIT: Real = Real::of(65536.0);
 /// 32 ビットの符号付きの数に入らない初めの大きさ。
@@ -144,11 +147,12 @@ impl<'i> Drawing<'i> {
     /// `source` の範囲を `place` へ描くときの、引く範囲と置く先。
     ///
     /// # 契約
+    /// - 拒む: 描く物が無ければ `None`
     /// - 後: 範囲を渡さなければ全て、置く先を渡さなければ原点からの引く範囲と同じ大きさ。引く範囲か置く先に幅か高さが無いか、置く先が有限でなければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 数はどの値でも
     #[flux_rs::spec(fn(&Self, Option<[Real; 4]>, Option<[Real; 4]>) -> Option<Taken>)]
-    pub(super) fn take(&self, place: Option<Edges>, source: Option<Edges>) -> Option<Taken> {
+    pub(super) fn taken(&self, place: Option<Edges>, source: Option<Edges>) -> Option<Taken> {
         let ([wide, tall], [across, down]) = (self.image.pixels().map(count), self.scale);
         let (width, height) = (wide / across, tall / down);
         let [left, top, right, bottom] = match source {
@@ -229,7 +233,7 @@ impl Picture<'_> {
     #[flux_rs::spec(fn(&Self, i32, i32) -> [u8; 4])]
     fn texel(&self, x: i32, y: i32) -> Pixel {
         let [width, height] = self.drawing.image.pixels();
-        let held = |at: i32, size: u32| u32::try_from(at).unwrap_or(0).min(size.saturating_sub(1));
+        let held = |at: i32, size: u32| at.max(0).cast_unsigned().min(size.saturating_sub(1));
         let [blue, green, red, alpha] = self.drawing.image.color(held(x, width), held(y, height)).unwrap_or([0; 4]);
         [blue, green, red, if self.drawing.opaque { 255 } else { alpha }]
     }

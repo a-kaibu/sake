@@ -150,7 +150,7 @@ impl Class {
     ///
     /// # 契約
     /// - 後: 工場の直に作る物の他は `true` @kani(d2d_interfaces)
-    const fn from_device(self) -> bool {
+    const fn belongs_to_device(self) -> bool {
         match self {
             Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::Bitmap | Class::Solid | Class::Linear | Class::Stops => true,
             Class::Factory | Class::Rectangle | Class::Rounded | Class::Ellipse | Class::Group | Class::Transformed | Class::Path | Class::Sink | Class::Stroke | Class::Block => false,
@@ -237,5 +237,5 @@ pub(super) fn wanted(class: Class, iid: [u8; 16]) -> Result<Wanted, D2d1Case> {
     if class.is_target() && iid == INTEROP {
         return Ok(Wanted::Face(Face::Interop));
     }
-    if MEASURED.contains(&iid) || (class.from_device() && DEVICE_MEASURED.contains(&iid)) { Ok(Wanted::Refused) } else { Err(D2d1Case::UnmeasuredInterface) }
+    if MEASURED.contains(&iid) || (class.belongs_to_device() && DEVICE_MEASURED.contains(&iid)) { Ok(Wanted::Refused) } else { Err(D2d1Case::UnmeasuredInterface) }
 }

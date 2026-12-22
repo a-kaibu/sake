@@ -1296,6 +1296,12 @@ sake::guests cursor8::the_default_host_matches_windows
 sake::guests cursor::any_working_host_matches_windows
 sake::guests cursor::the_default_host_matches_windows
 sake::guests cursorinfo_matches_japanese_windows
+sake::guests d2dbegin::any_working_host_matches_windows
+sake::guests d2dbegin::the_default_host_matches_windows
+sake::guests d2dbitmap::any_working_host_matches_windows
+sake::guests d2dbitmap::the_default_host_matches_windows
+sake::guests d2dbrush::any_working_host_matches_windows
+sake::guests d2dbrush::the_default_host_matches_windows
 sake::guests d2derriid::any_working_host_matches_windows
 sake::guests d2derriid::the_default_host_matches_windows
 sake::guests d2derrlevel::any_working_host_matches_windows
@@ -1307,6 +1313,12 @@ sake::guests d2dload::the_default_host_matches_windows
 sake::guests d2dmath::the_default_host_matches_windows
 sake::guests d2dnull::any_working_host_matches_windows
 sake::guests d2dnull::the_default_host_matches_windows
+sake::guests d2dorder::any_working_host_matches_windows
+sake::guests d2dorder::the_default_host_matches_windows
+sake::guests d2dpaint::any_working_host_matches_windows
+sake::guests d2dpaint::the_default_host_matches_windows
+sake::guests d2dtarget::any_working_host_matches_windows
+sake::guests d2dtarget::the_default_host_matches_windows
 sake::guests d3d7atest::any_working_host_matches_windows
 sake::guests d3d7atest::the_default_host_matches_windows
 sake::guests d3d7blend::any_working_host_matches_windows

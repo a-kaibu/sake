@@ -106,6 +106,9 @@ impl Thing {
     ///
     /// # 契約
     /// - 後: 描画先は工場を二つと、合わせた描画先ならビットマップを二つ。線形グラデーションは色の並び @kani(d2d_objects_hold_their_parts) @test(sake::guests d2dtarget::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     fn holds(&self) -> Vec<u32> {
         match self {
             Thing::Target(target) => match target.place {
@@ -213,16 +216,16 @@ const fn interface(class: Class, face: Face) -> &'static Interface {
         (Face::Main, Class::Path) => &vtables::ID2D1PATHGEOMETRY1,
         (Face::Main, Class::Sink) => &vtables::ID2D1GEOMETRYSINK,
         (Face::Main, Class::Stroke) => &vtables::ID2D1STROKESTYLE1,
-        (Face::Context, _) => &vtables::ID2D1DEVICECONTEXT,
-        (Face::Interop, _) => &vtables::ID2D1GDIINTEROPRENDERTARGET,
+        (Face::Context, _) => &vtables::targets::ID2D1DEVICECONTEXT,
+        (Face::Interop, _) => &vtables::targets::ID2D1GDIINTEROPRENDERTARGET,
         (Face::Main, Class::Block) => &vtables::ID2D1DRAWINGSTATEBLOCK1,
-        (Face::Main, Class::Device) => &vtables::ID2D1DEVICE,
-        (Face::Main, Class::WindowTarget) => &vtables::ID2D1HWNDRENDERTARGET,
-        (Face::Main, Class::BitmapTarget) => &vtables::ID2D1BITMAPRENDERTARGET,
-        (Face::Main, Class::Bitmap) => &vtables::ID2D1BITMAP,
-        (Face::Main, Class::Solid) => &vtables::ID2D1SOLIDCOLORBRUSH,
-        (Face::Main, Class::Linear) => &vtables::ID2D1LINEARGRADIENTBRUSH,
-        (Face::Main, Class::Stops) => &vtables::ID2D1GRADIENTSTOPCOLLECTION,
+        (Face::Main, Class::Device) => &vtables::targets::ID2D1DEVICE,
+        (Face::Main, Class::WindowTarget) => &vtables::targets::ID2D1HWNDRENDERTARGET,
+        (Face::Main, Class::BitmapTarget) => &vtables::targets::ID2D1BITMAPRENDERTARGET,
+        (Face::Main, Class::Bitmap) => &vtables::targets::ID2D1BITMAP,
+        (Face::Main, Class::Solid) => &vtables::targets::ID2D1SOLIDCOLORBRUSH,
+        (Face::Main, Class::Linear) => &vtables::targets::ID2D1LINEARGRADIENTBRUSH,
+        (Face::Main, Class::Stops) => &vtables::targets::ID2D1GRADIENTSTOPCOLLECTION,
     }
 }
 

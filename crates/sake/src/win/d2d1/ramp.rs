@@ -15,6 +15,9 @@ use super::picture::{Walk, between};
 use crate::win::cases::D2d1Case;
 use crate::win::real::{Real, displayed};
 
+#[cfg(kani)]
+mod proofs;
+
 /// 位置を同じと見る差。
 const NEAR: Real = Real::from_bits(0x35A0_0000);
 /// 色の表の長さの限り。
@@ -62,6 +65,8 @@ enum Path {
 pub(super) struct Ramp {
     /// 色の表。
     texels: Vec<Pixel>,
+    /// 色の表の色の数。
+    length: u32,
     /// 範囲の外の塗り方 (D2D1_EXTEND_MODE)。
     extend: u32,
     /// 濃さのバイト。
@@ -119,6 +124,7 @@ impl Even {
     /// 頼まれた並び `stops` を、0 から 1 の並びにする。
     ///
     /// # 契約
+    /// - 拒む: 並びが無ければ `None`
     /// - 後: 位置の順に並べ、0 と 1 をまたぐ所は混ぜた色で切り、同じ位置の色は初めと最後の二つだけを残す。並びが無ければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも (NaN は呼ぶ側が断る)
@@ -227,7 +233,8 @@ impl Even {
 fn weighed(stops: &[Stop], (low, high): (Real, Real), pieces: Real) -> (Color, &[Stop]) {
     let mut total = [Real::ZERO; 4];
     let mut rest = stops;
-    while let [first, second, more @ ..] = rest {
+    while let (Some(first), Some(second)) = (rest.first(), rest.get(1)) {
+        let more = rest.get(2..).unwrap_or(&[]);
         let start = low.larger(first.at);
         let length = high.smaller(second.at) - start;
         if Real::ZERO.at_most(length) && !length.abs().below(NEAR) {
@@ -237,7 +244,7 @@ fn weighed(stops: &[Stop], (low, high): (Real, Real), pieces: Real) -> (Color, &
             total = [a + e * weight, b + f * weight, c + g * weight, d + h * weight];
         }
         // 同じ位置の二色の間には長さが無い。
-        let skip = matches!(more, [third, ..] if second.at.equals(third.at));
+        let skip = more.first().is_some_and(|third| second.at.equals(third.at));
         if !second.at.below(high) || more.len() <= usize::from(skip) {
             break;
         }
@@ -256,7 +263,8 @@ fn weighed(stops: &[Stop], (low, high): (Real, Real), pieces: Real) -> (Color, &
 pub(super) fn half_up(value: Real, most: u16) -> u16 {
     let near = value.nearest();
     let up = (Real::from_int(near) - value).equals(-Real::HALF);
-    u16::try_from(near.saturating_add(i32::from(up)).clamp(0, i32::from(most))).unwrap_or(0)
+    let [low, high, ..] = near.saturating_add(i32::from(up)).clamp(0, i32::from(most)).to_le_bytes();
+    u16::from_le_bytes([low, high])
 }
 
 /// 色 `color` を、混ぜ方 `gamma` の並びの画素にする。
@@ -335,6 +343,7 @@ pub(super) fn table_length(length: Option<Real>, extend: u32) -> u32 {
 /// 線 `from` から `to` までの、表の位置 (0 から 1) の係数 (横、縦、原点)。
 ///
 /// # 契約
+/// - 拒む: 線の長さが無ければ `None`
 /// - 後: 線の始めが表の初めの色の端、終わりが最後の色の端になる係数。線の長さが無ければ `None` @test(sake::guests d2dpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 数はどの値でも (計算するだけ)
@@ -434,13 +443,13 @@ impl Ramp {
             coefficients(from, to, length, extend).map(|path| (path, length))
         });
         let one = || if extend == CLAMP { vec![pixel(even.middle(), gamma)] } else { even.pieces(1, gamma) };
-        let Some((path, length)) = found else { return Ok(Ramp { texels: one(), extend, level, path: Path::Still }) };
+        let Some((path, length)) = found else { return Ok(Ramp { texels: one(), length: 1, extend, level, path: Path::Still }) };
         let texels = match (extend, length.checked_sub(2)) {
             (CLAMP, None) => one(),
             (CLAMP, Some(inner)) => core::iter::once(pixel(even.before, gamma)).chain(even.pieces(inner, gamma)).chain([pixel(even.after, gamma)]).collect(),
             (_, _) => even.pieces(length, gamma),
         };
-        Ok(Ramp { texels, extend, level, path: Path::new(path, length, placed)? })
+        Ok(Ramp { texels, length, extend, level, path: Path::new(path, length, placed)? })
     }
 
     /// 表の `at` 番目の色。外は [`Ramp`] の外の塗り方で決まる色。
@@ -451,7 +460,7 @@ impl Ramp {
     /// 篩型で絞らない: 番号はどの値でも
     #[flux_rs::spec(fn(&Self, i32) -> [u8; 4])]
     fn texel(&self, at: i32) -> Pixel {
-        self.texels.get(table_place(at, self.texels.len(), self.extend)).copied().unwrap_or([0; 4])
+        self.texels.get(crate::guest::host_len(table_place(at, self.length, self.extend))).copied().unwrap_or([0; 4])
     }
 
     /// 画素 (`x`, `y`) の色。
@@ -467,7 +476,7 @@ impl Ramp {
             Path::Across(walk) => walk.weighted(x),
             Path::Down(top, rows) => split(rows.get(crate::guest::host_len(y.wrapping_sub(*top))).copied().unwrap_or(0)),
             Path::Slope(path) => {
-                let place = slope(*path, [x, y], count(u32::try_from(self.texels.len()).unwrap_or(LONGEST)));
+                let place = slope(*path, [x, y], count(self.length));
                 let whole = place.floored();
                 split(whole.wrapping_mul(256).wrapping_add(((place - Real::from_int(whole)) * WEIGHTS + Real::HALF).floored()))
             }
@@ -491,12 +500,12 @@ pub(super) const fn split(place: i32) -> (i32, u8) {
 /// 長さ `length` の表の、`at` 番目の色の番号。
 ///
 /// # 契約
-/// - 後: 表の中の番号 (表が空なら 0)。端の色を続けるなら近い端、繰り返すなら余り、折り返すなら二周で戻る @kani(d2d_ramp_places)
+/// - 後: 表の中の番号 (長さは 1 から [`LONGEST`] に収める)。端の色を続けるなら近い端、繰り返すなら余り、折り返すなら二周で戻る @kani(d2d_ramp_places)
 ///
 /// 篩型で絞らない: 番号はどの値でも
-#[flux_rs::spec(fn(i32, usize, u32) -> usize)]
-pub(super) fn table_place(at: i32, length: usize, extend: u32) -> usize {
-    let size = i32::try_from(length).unwrap_or(i32::MAX).max(1);
+#[flux_rs::spec(fn(i32, u32, u32) -> u32)]
+pub(super) fn table_place(at: i32, length: u32, extend: u32) -> u32 {
+    let size = length.clamp(1, LONGEST).cast_signed();
     let last = size.saturating_sub(1);
     let place = match extend {
         CLAMP => at.clamp(0, last),
@@ -507,5 +516,5 @@ pub(super) fn table_place(at: i32, length: usize, extend: u32) -> usize {
             if place < size { place } else { double.saturating_sub(1).saturating_sub(place) }
         }
     };
-    usize::try_from(place).unwrap_or(0)
+    place.max(0).cast_unsigned()
 }

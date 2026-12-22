@@ -5,8 +5,12 @@
 
 use super::factory::DPI;
 use super::image::Area;
+use crate::win::division::{ceil_div, floor_div};
 use super::matrix::Matrix;
 use crate::win::real::Real;
+
+#[cfg(kani)]
+mod proofs;
 
 /// 縁を切る、画素の座標の大きさの限り。
 const GUARD: Real = Real::of(524_287.0);
@@ -78,15 +82,6 @@ pub(super) fn raised(value: Real) -> i32 {
     (-value).floored().saturating_neg()
 }
 
-/// `value` を `by` で割って切り上げた整数。
-///
-/// # 契約
-/// - 後: `by` 倍して `value` 以上になる最小の整数 @kani(d2d_rounds_up)
-#[flux_rs::spec(fn(i32, i32{by: by > 0}) -> i32)]
-const fn up(value: i32, by: i32) -> i32 {
-    value.saturating_neg().div_euclid(by).saturating_neg()
-}
-
 /// 覆う割合を持つ長方形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Cover {
@@ -106,11 +101,11 @@ impl Cover {
     /// 篩型で絞らない: 数はどの値でも (大き過ぎる縁は [`GUARD`] で切る)
     #[flux_rs::spec(fn([Real; 4], bool) -> Cover)]
     pub(super) fn new(bounds: Edges, smooth: bool) -> Cover {
-        let edges = bounds.map(|edge| up((edge.larger(-GUARD).smaller(GUARD) * STEPS).nearest(), 16));
+        let edges = bounds.map(|edge| ceil_div((edge.larger(-GUARD).smaller(GUARD) * STEPS).nearest(), 16));
         if smooth {
-            Cover { edges: edges.map(|edge| up(edge.saturating_sub(1).saturating_mul(SAMPLES), 16)), samples: SAMPLES }
+            Cover { edges: edges.map(|edge| ceil_div(edge.saturating_sub(1).saturating_mul(SAMPLES), 16)), samples: SAMPLES }
         } else {
-            Cover { edges: edges.map(|edge| up(edge.saturating_sub(8), 16)), samples: 1 }
+            Cover { edges: edges.map(|edge| ceil_div(edge.saturating_sub(8), 16)), samples: 1 }
         }
     }
 
@@ -120,8 +115,8 @@ impl Cover {
     /// - 後: 中の点を一つでも持つ画素を全て入れた範囲。0 より前の画素は入れない @kani(d2d_cover_levels)
     pub(super) fn area(&self) -> Area {
         let [left, top, right, bottom] = self.edges;
-        let first = |edge: i32| u32::try_from(edge.div_euclid(self.samples.max(1))).unwrap_or(0);
-        let last = |edge: i32| u32::try_from(up(edge, self.samples.max(1))).unwrap_or(0);
+        let first = |edge: i32| floor_div(edge, self.samples).max(0).cast_unsigned();
+        let last = |edge: i32| ceil_div(edge, self.samples).max(0).cast_unsigned();
         Area { left: first(left), top: first(top), right: last(right), bottom: last(bottom) }
     }
 
@@ -135,8 +130,8 @@ impl Cover {
     pub(super) fn level(&self, x: u32, y: u32) -> u8 {
         let [left, top, right, bottom] = self.edges;
         let inside = |at: u32, first: i32, last: i32| {
-            let start = i32::try_from(at).unwrap_or(i32::MAX).saturating_mul(self.samples);
-            u32::try_from(last.min(start.saturating_add(self.samples)).saturating_sub(first.max(start))).unwrap_or(0)
+            let start = at.min(i32::MAX.cast_unsigned()).cast_signed().saturating_mul(self.samples);
+            last.min(start.saturating_add(self.samples)).saturating_sub(first.max(start)).max(0).cast_unsigned()
         };
         let count = inside(x, left, right).saturating_mul(inside(y, top, bottom));
         let all = if self.samples == SAMPLES { count } else { count.saturating_mul(64) };

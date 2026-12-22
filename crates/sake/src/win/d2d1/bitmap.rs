@@ -94,7 +94,7 @@ pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, f
     }
     let mut image = Image::new(pixels, format).ok_or(unsupported(API, D2d1Case::HugeImage))?;
     if from.get() != 0
-        && let Err(raised) = load(ctx, &mut image, Area::whole(pixels), (from, pitch))?
+        && let Err(raised) = fill_rows(ctx, &mut image, Area::whole(pixels), (from, pitch))?
     {
         return Ok(raised);
     }
@@ -112,9 +112,9 @@ pub(super) fn create_bitmap(ctx: &mut Ctx<'_, '_, D2d1>, (this, width, height, f
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &mut Image, Area, (Va, u32)) -> Result<Result<(), Reply>, End>)]
-fn load(ctx: &mut Ctx<'_, '_, D2d1>, image: &mut Image, area: Area, (from, pitch): (Va, u32)) -> Result<Result<(), Reply>, End> {
-    let area = area.meet(Area::whole(image.pixels()));
-    let [across, down] = area.size();
+fn fill_rows(ctx: &mut Ctx<'_, '_, D2d1>, image: &mut Image, area: Area, (from, pitch): (Va, u32)) -> Result<Result<(), Reply>, End> {
+    let area = area.intersect(Area::whole(image.pixels()));
+    let [across, down] = area.sides();
     if across == 0 {
         return Ok(Ok(()));
     }
@@ -269,10 +269,10 @@ pub(super) fn copy_from_render_target(ctx: &mut Ctx<'_, '_, D2d1>, (this, point,
     const API: &str = "ID2D1Bitmap::CopyFromRenderTarget";
     bitmap(ctx.dll(), API, this)?;
     let held = target(ctx.dll(), API, from)?;
-    if let Some(fault) = held.session.fault() {
+    if let Some(fault) = held.scene.fault() {
         return Ok(Reply::Return(fault.code));
     }
-    if !held.session.clips().is_empty() {
+    if !held.scene.clips().is_empty() {
         return Ok(Reply::Return(CLIPPED));
     }
     let image = held.image.clone();
@@ -298,7 +298,7 @@ pub(super) fn copy_from_memory(ctx: &mut Ctx<'_, '_, D2d1>, (this, place, from, 
         Err(raised) => return Ok(raised),
     };
     let mut image = change(ctx, API, this)?.image.take();
-    let loaded = load(ctx, &mut image, area, (from, pitch));
+    let loaded = fill_rows(ctx, &mut image, area, (from, pitch));
     change(ctx, API, this)?.image = image;
     Ok(loaded?.err().unwrap_or(Reply::Return(S_OK)))
 }

@@ -6,7 +6,7 @@
 use super::D2d1;
 use super::factory::{DPI, answer, raw};
 use super::form::{self, LARGEST};
-use super::object::{Body, Object, given, made, stranger};
+use super::object::{Body, given, made, stranger};
 use super::target::{Place, Target, change, target};
 use crate::end::End;
 use crate::guest::{Va, le_bytes};
@@ -50,6 +50,9 @@ impl State {
     ///
     /// # 契約
     /// - 後: 滑らかさ、文字の滑らかさ、印、変換の順 @kani(d2d_states_round_trip) @test(sake::guests d2dbegin::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 語はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> [u32; 12])]
     pub(super) const fn words(&self) -> [u32; 12] {
         let ([a, b, c, d], [xx, xy, yx, yy, x, y]) = (self.tags, self.matrix);
         [self.smoothing, self.text, a, b, c, d, xx, xy, yx, yy, x, y]
@@ -79,10 +82,8 @@ impl State {
 /// 篩型で絞らない: 番地と値はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, Va, &[u32]) -> Result<Reply, End>)]
 pub(super) fn structure(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, out: Va, values: &[u32]) -> Result<Reply, End> {
-    Ok(match answer(ctx, api, out, values)? {
-        Reply::Return(_) => Reply::Return(out.get()),
-        raised => raised,
-    })
+    given(api, &[out])?;
+    Ok(ctx.write_or_raise(out, &le_bytes(values))?.err().unwrap_or(Reply::Return(out.get())))
 }
 
 /// 種類 `kind`、形式 `code`・`alpha` の描画先を頼む記述が、描画先 `held` の種類と形式に合うか。
@@ -110,7 +111,7 @@ const HARDWARE: u32 = 2;
 ///
 /// 篩型で絞らない: 番地はどの値でも (読むだけ)
 #[flux_rs::spec(fn<F>(&mut Ctx<D2d1>, &str, (u32, Va), F) -> Result<Reply, End>)]
-fn read_into<F: FnOnce(&mut Target, [u32; N]), const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, from): (u32, Va), set: F) -> Result<Reply, End>
+fn set_words<F: FnOnce(&mut Target, [u32; N]), const N: usize>(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, (this, from): (u32, Va), set: F) -> Result<Reply, End>
 where
     [u32; N]: crate::win::abi::Layout,
 {
@@ -137,7 +138,7 @@ where
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Va)) -> Result<Reply, End>)]
 pub(super) fn set_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, matrix): (u32, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SetTransform";
-    read_into(ctx, API, (this, matrix), |target, matrix| target.state.matrix = matrix)
+    set_words(ctx, API, (this, matrix), |target, matrix| target.state.matrix = matrix)
 }
 
 /// ID2D1RenderTarget::GetTransform。
@@ -162,7 +163,7 @@ pub(super) fn get_transform(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va))
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 0 か 1 なら滑らかさを変え、他は変えない @test(sake::guests d2dtarget::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32)) -> Result<Reply, End>)]
@@ -196,7 +197,7 @@ pub(super) fn get_antialias_mode(ctx: &mut Ctx<'_, '_, D2d1>, (this,): (u32,)) -
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 0 から 3 なら文字の滑らかさを変え、他は変えない @test(sake::guests d2dtarget::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32)) -> Result<Reply, End>)]
@@ -246,7 +247,7 @@ pub(super) fn get_text_rendering_params(ctx: &mut Ctx<'_, '_, D2d1>, (this, out)
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: 二つの 64 ビットの印を持つ @test(sake::guests d2dtarget::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
@@ -285,13 +286,7 @@ pub(super) fn get_tags(ctx: &mut Ctx<'_, '_, D2d1>, (this, first, second): (u32,
 pub(super) fn save_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "ID2D1RenderTarget::SaveDrawingState";
     let words = target(ctx.dll(), API, this)?.state.words();
-    match ctx.dll_mut().objects.kind_mut(block) {
-        Some(Object::Made(_, Body::Block(held))) => {
-            *held = words;
-            Ok(Reply::Return(0))
-        }
-        _ => Err(stranger(API)),
-    }
+    super::style::hold_state(ctx, API, block, words)
 }
 
 /// ID2D1RenderTarget::RestoreDrawingState。
@@ -300,7 +295,7 @@ pub(super) fn save_drawing_state(ctx: &mut Ctx<'_, '_, D2d1>, (this, block): (u3
 /// - 拒む: 描画先か描画の状態のポインタでなければ `End`
 /// - 後: 描画の状態を [`State::restored`] で描画先へ写す @test(sake::guests d2dbegin::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, u32)) -> Result<Reply, End>)]
@@ -336,7 +331,7 @@ pub(super) fn get_pixel_format(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, V
 /// - 拒む: 描画先のポインタでなければ `End`
 /// - 後: どちらも 0 なら 96、どちらも正なら渡した一インチの点の数を持ち、他は変えない @kani(d2d_dots) @test(sake::guests d2dtarget::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 描画先を書き換えるために借りる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, (u32, Real, Real)) -> Result<Reply, End>)]

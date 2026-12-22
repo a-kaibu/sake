@@ -1,6 +1,6 @@
 //! BeginDraw と EndDraw の間の決まり: 初めの誤りを覚えて Flush か EndDraw が返す (guest/d2dbegin.golden)。
 //!
-//! 描く順の規則だけを持ち、画素には触れない。描く方法は [`Session::draws`] が `true` のときだけ描く。
+//! 描く順の規則だけを持ち、画素には触れない。描く方法は [`Scene::draws`] が `true` のときだけ描く。
 
 /// D2DERR_WRONG_STATE。
 pub(super) const WRONG_STATE: u32 = 0x8899_0001;
@@ -23,7 +23,7 @@ pub(super) struct Fault {
 
 /// 描く一枚の状態。`C` は積んだ切り抜き。
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Session<C> {
+pub(super) struct Scene<C> {
     /// BeginDraw と EndDraw の間か。
     drawing: bool,
     /// 覚えた初めの誤り。
@@ -32,19 +32,19 @@ pub(super) struct Session<C> {
     clips: Vec<C>,
 }
 
-impl<C> Session<C> {
+impl<C> Scene<C> {
     /// 何も描いていない状態。
     ///
     /// # 契約
     /// - 後: 描いている間でなく、誤りも切り抜きも無い @kani(d2d_first_error_ends_the_frame)
-    pub(super) const fn new() -> Session<C> {
-        Session { drawing: false, fault: None, clips: Vec::new() }
+    pub(super) const fn new() -> Scene<C> {
+        Scene { drawing: false, fault: None, clips: Vec::new() }
     }
 
     /// BeginDraw と EndDraw の間か。
     ///
     /// # 契約
-    /// - 後: [`Session::begin`] の後で [`Session::end`] の前なら `true` @kani(d2d_first_error_ends_the_frame)
+    /// - 後: [`Scene::begin`] の後で [`Scene::end`] の前なら `true` @kani(d2d_first_error_ends_the_frame)
     pub(super) const fn drawing(&self) -> bool {
         self.drawing
     }
@@ -52,6 +52,7 @@ impl<C> Session<C> {
     /// 覚えた初めの誤り。
     ///
     /// # 契約
+    /// - 拒む: 覚えていなければ `None`
     /// - 後: 覚えていれば、その HRESULT と印 @kani(d2d_first_error_ends_the_frame)
     pub(super) const fn fault(&self) -> Option<Fault> {
         self.fault
@@ -61,6 +62,9 @@ impl<C> Session<C> {
     ///
     /// # 契約
     /// - 後: 外側から内側への並び
+    ///
+    /// 篩型で絞らない: 切り抜きはどれでも (貸すだけ)
+    #[flux_rs::spec(fn(&Self) -> &[C])]
     pub(super) fn clips(&self) -> &[C] {
         &self.clips
     }
@@ -110,7 +114,7 @@ impl<C> Session<C> {
     /// 切り抜き `clip` を積む。
     ///
     /// # 契約
-    /// - 前: [`Session::draws`] が `true` @caller
+    /// - 前: [`Scene::draws`] が `true` @caller
     /// - 後: 一番内側に `clip` がある @test(sake::guests d2dbegin::the_default_host_matches_windows)
     /// - 変える: self
     ///
@@ -123,7 +127,8 @@ impl<C> Session<C> {
     /// 一番内側の切り抜きを外す。
     ///
     /// # 契約
-    /// - 前: [`Session::draws`] が `true` @caller
+    /// - 前: [`Scene::draws`] が `true` @caller
+    /// - 拒む: 切り抜きが無ければ `None`
     /// - 後: 外した切り抜き。無ければ D2DERR_PUSH_POP_UNBALANCED を覚えて `None` @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
     /// - 変える: self
     ///
@@ -159,7 +164,7 @@ impl<C> Session<C> {
     /// EndDraw の答えと印。
     ///
     /// # 契約
-    /// - 後: 描いている間でなくなり、積んだ切り抜きと覚えた誤りを忘れる。答えは [`Session::flush`] と同じだが、誤りが無くて切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED と `tags` @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
+    /// - 後: 描いている間でなくなり、積んだ切り抜きと覚えた誤りを忘れる。答えは [`Scene::flush`] と同じだが、誤りが無くて切り抜きが残っていれば D2DERR_PUSH_POP_UNBALANCED と `tags` @kani(d2d_first_error_ends_the_frame) @test(sake::guests d2dbegin::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: 印はどの値でも (写すだけ)

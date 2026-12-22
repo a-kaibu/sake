@@ -146,7 +146,6 @@ static const DWORD picture[16] = {
 static inline void paint_start(const char *name) {
     static const DWORD properties[7] = {0, 0, 0, 0, 0, 0, 0};
     DWORD place[4];
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     target_start_at(name, 320, 30, WIDE, TALL);
     place[0] = (DWORD)window;
     place[1] = WIDE;

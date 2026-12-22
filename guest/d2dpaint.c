@@ -428,6 +428,7 @@ static void kinds(void) {
 
 void entry(void) {
     DWORD got[2];
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     paint_start("d2dpaint");
     /* 構造体を返す方法は、渡した番地を返す。 */
     line("structure", SLOT(CALL1, target, TARGET_GET_SIZE)(target, (DWORD)got) == (DWORD)got);

@@ -23,14 +23,16 @@ const D3D9_VTABLES_RS: &str = "crates/sake/src/win/d3d9/vtables.rs";
 const D3D9_H: &str = "guest/d3d9.h";
 /// Direct2D の表。
 const D2D1_VTABLES_RS: &str = "crates/sake/src/win/d2d1/vtables.rs";
+/// Direct2D の描画先と、描画先の作る物の表。
+const D2D1_TARGETS_RS: &str = "crates/sake/src/win/d2d1/vtables/targets.rs";
 /// Direct2D のゲストのヘッダ。
 const D2D_H: &str = "guest/d2d.h";
-/// 表とヘッダの組: (表、一覧での表の道、ヘッダ)。
-const PAIRS: [(&str, &str, &str); 4] = [
-    (VTABLES_RS, "&crate::win::ddraw::vtables::", DDRAW_H),
-    (D3D8_VTABLES_RS, "&crate::win::d3d8::vtables::", D3D8_H),
-    (D3D9_VTABLES_RS, "&crate::win::d3d9::vtables::", D3D9_H),
-    (D2D1_VTABLES_RS, "&crate::win::d2d1::vtables::", D2D_H),
+/// 表のファイルの並びとヘッダの組: ((表、一覧での表の道) の並び、ヘッダ)。
+const PAIRS: [(&[(&str, &str)], &str); 4] = [
+    (&[(VTABLES_RS, "&crate::win::ddraw::vtables::")], DDRAW_H),
+    (&[(D3D8_VTABLES_RS, "&crate::win::d3d8::vtables::")], D3D8_H),
+    (&[(D3D9_VTABLES_RS, "&crate::win::d3d9::vtables::")], D3D9_H),
+    (&[(D2D1_VTABLES_RS, "&crate::win::d2d1::vtables::"), (D2D1_TARGETS_RS, "&crate::win::d2d1::vtables::targets::")], D2D_H),
 ];
 /// 番号の列挙の最初の名前の終わり (前が、その列挙の名前の頭)。
 const FIRST: &str = "QUERY_INTERFACE,";
@@ -104,13 +106,13 @@ fn header(text: &str) -> Vec<(String, Vec<String>)> {
 
 /// 仮想関数の表はゲストのヘッダと同じ並びで、名前の前半は表のインターフェイスで、全て一覧にある。
 pub(crate) fn com_vtables(repo: &Repo, report: &mut Report) {
-    for (vtables, path, header) in PAIRS {
-        pair(repo, report, vtables, path, header);
+    for (files, header) in PAIRS {
+        pair(repo, report, files, header);
     }
 }
 
-/// 一つの表とヘッダの組を確かめる。
-fn pair(repo: &Repo, report: &mut Report, vtables: &str, path: &str, header_h: &str) {
+/// 一つのファイルの表を読み、名前の前半と、全ての表が一覧にあることを確かめる。
+fn listed_tables(repo: &Repo, report: &mut Report, vtables: &str, path: &str) -> Vec<Table> {
     let tables = tables(repo.text(vtables));
     if tables.is_empty() {
         report.add(vtables, 1, "仮想関数の表を読めない");
@@ -126,13 +128,22 @@ fn pair(repo: &Repo, report: &mut Report, vtables: &str, path: &str, header_h: &
             }
         }
     }
+    tables
+}
+
+/// 一組の表のファイルとヘッダを確かめる。
+fn pair(repo: &Repo, report: &mut Report, files: &[(&str, &str)], header_h: &str) {
+    let mut tables: Vec<(&str, Table)> = Vec::new();
+    for (vtables, path) in files {
+        tables.extend(listed_tables(repo, report, vtables, path).into_iter().map(|table| (*vtables, table)));
+    }
     let declared = header(repo.text(header_h));
     if declared.is_empty() {
         report.add(header_h, 1, "仮想関数の表 (注記つき) を読めない");
     }
     for (interface, methods) in declared {
-        let Some(table) = tables.iter().find(|table| table.name == interface) else {
-            report.add(header_h, 1, format!("{interface} の表が {vtables} に無い"));
+        let Some((vtables, table)) = tables.iter().find(|(_, table)| table.name == interface) else {
+            report.add(header_h, 1, format!("{interface} の表が Rust の表のファイルに無い"));
             continue;
         };
         if methods.len() > table.slots.len() {
@@ -215,5 +226,10 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         }),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d2d1::vtables::ID2D1GEOMETRYSINK,\n", "", 1)),
         |repo| repo.edit(D2D_H, |text| text.replacen("    SINK_END_FIGURE,\n", "", 1)),
+        // 分けたファイルの表も、並びと名前と一覧を見る。
+        |repo| repo.edit(D2D1_TARGETS_RS, |text| text.replacen("\"ID2D1Bitmap::CopyFromBitmap\"", "\"ID2D1Bitmap::CopyFromMemory\"", 1)),
+        |repo| repo.edit(D2D1_TARGETS_RS, |text| text.replacen("\"ID2D1Device::GetFactory\"", "\"ID2D1Bitmap::GetFactory\"", 1)),
+        |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d2d1::vtables::targets::ID2D1DEVICE,\n", "", 1)),
+        |repo| repo.edit(D2D_H, |text| text.replacen("    TARGET_FLUSH,\n", "", 1)),
     ],
 };

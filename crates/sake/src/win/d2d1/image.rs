@@ -2,6 +2,10 @@
 
 use super::form::{Format, IGNORED};
 use crate::guest::host_len;
+use crate::win::geom::Rect;
+
+#[cfg(kani)]
+mod proofs;
 
 /// 一枚の画素のバイト数の限り。これより大きい物は実機では作れるが、ここでは持てない。
 const HUGE: usize = 0x1000_0000;
@@ -10,17 +14,7 @@ const HUGE: usize = 0x1000_0000;
 pub(super) type Pixel = [u8; 4];
 
 /// 画素の範囲。右と下の端は入らない。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Area {
-    /// 左の端。
-    pub(super) left: u32,
-    /// 上の端。
-    pub(super) top: u32,
-    /// 右の端。
-    pub(super) right: u32,
-    /// 下の端。
-    pub(super) bottom: u32,
-}
+pub(super) type Area = Rect<u32>;
 
 /// 画素の並び。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,22 +39,14 @@ impl Area {
         Area { left: 0, top: 0, right, bottom }
     }
 
-    /// `other` と重なる範囲。
-    ///
-    /// # 契約
-    /// - 後: どちらにもある画素の範囲。重ならなければ、画素の無い範囲 @kani(d2d_areas_meet)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(Self, Self) -> Self)]
-    pub(super) fn meet(self, other: Area) -> Area {
-        Area { left: self.left.max(other.left), top: self.top.max(other.top), right: self.right.min(other.right), bottom: self.bottom.min(other.bottom) }
-    }
-
     /// 幅と高さ。
     ///
     /// # 契約
     /// - 後: 幅と高さ。逆さまの向きは 0 @kani(d2d_areas_meet)
-    pub(super) const fn size(self) -> [u32; 2] {
+    ///
+    /// 篩型で絞らない: 範囲はどの値でも (引くだけ)
+    #[flux_rs::spec(fn(Self) -> [u32; 2])]
+    pub(super) const fn sides(self) -> [u32; 2] {
         [self.right.saturating_sub(self.left), self.bottom.saturating_sub(self.top)]
     }
 
@@ -104,6 +90,9 @@ impl Image {
     ///
     /// # 契約
     /// - 後: 作ったときの大きさ @test(sake::guests d2dbitmap::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> [u32; 2])]
     pub(super) const fn pixels(&self) -> [u32; 2] {
         self.pixels
     }
@@ -123,7 +112,7 @@ impl Image {
     /// - 後: 行の中の続いた範囲
     ///
     /// 篩型で絞らない: 位置はどの値でも (外は `None`)
-    #[flux_rs::spec(fn(&Self, u32, u32, u32) -> Option<Range<usize>>)]
+    #[flux_rs::spec(fn(&Self, u32, u32, u32) -> Option<core::ops::Range<usize>>)]
     fn span(&self, x: u32, y: u32, count: u32) -> Option<core::ops::Range<usize>> {
         let [width, height] = self.pixels;
         if y >= height || x.checked_add(count)? > width {
@@ -205,7 +194,7 @@ impl Image {
     #[flux_rs::spec(fn(&mut Self, [u32; 2], &Image, Area))]
     pub(super) fn copy(&mut self, [x, y]: [u32; 2], from: &Image, area: Area) {
         let [width, height] = self.pixels;
-        let [across, down] = area.meet(Area::whole(from.pixels)).size();
+        let [across, down] = area.intersect(Area::whole(from.pixels)).sides();
         let count = across.min(width.saturating_sub(x));
         for row in 0..down.min(height.saturating_sub(y)) {
             if let Some(bytes) = from.row(area.left, area.top.saturating_add(row), count) {

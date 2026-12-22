@@ -85,13 +85,13 @@ impl Canvas<'_> {
         if !(left.abs().larger(right.abs()) * top.abs().larger(bottom.abs())).is_finite() {
             return Err(D2d1Case::WideDrawing);
         }
-        let Area { left: first, top: above, right: last, bottom: below } = Cover::new(bounds, self.smooth).area().meet(self.area);
+        let Area { left: first, top: above, right: last, bottom: below } = Cover::new(bounds, self.smooth).area().intersect(self.area);
         if first >= last || above >= below {
             return Ok(None);
         }
         let start = |edge: Real, least: u32| {
             let edge = edge.larger(-FAR).smaller(FAR);
-            u32::try_from(if self.smooth { edge.floored() } else { raised(edge - Real::HALF) }).unwrap_or(0).max(least)
+            (if self.smooth { edge.floored() } else { raised(edge - Real::HALF) }).max(0).cast_unsigned().max(least)
         };
         Ok(Some(Placed { bounds, origin: [start(left, self.area.left), start(top, self.area.top)], end: [last, below] }))
     }
@@ -103,7 +103,7 @@ impl Canvas<'_> {
     /// - 変える: self
     pub(super) fn fill(&mut self, placed: &Placed, source: &Source<'_>) {
         let cover = Cover::new(placed.bounds, self.smooth);
-        for (x, y) in cover.area().meet(self.area).places() {
+        for (x, y) in cover.area().intersect(self.area).places() {
             let level = cover.level(x, y);
             if let Some(below) = self.image.color(x, y).filter(|_| level != 0) {
                 self.image.paint(x, y, over(scaled(source.at(x, y), level), below));
@@ -159,10 +159,10 @@ impl Clip {
         } else {
             [left.floored(), top.floored(), raised(left), raised(top)]
         };
-        let [left, top, right, bottom] = [left, top, right, bottom].map(|edge| u32::try_from(edge).unwrap_or(0));
-        let area = Area { left, top, right, bottom }.meet(canvas.area);
+        let [left, top, right, bottom] = [left, top, right, bottom].map(|edge| edge.max(0).cast_unsigned());
+        let area = Area { left, top, right, bottom }.intersect(canvas.area);
         let before = if canvas.smooth {
-            let mut held = Image::new(area.size(), canvas.image.format()).ok_or(D2d1Case::HugeImage)?;
+            let mut held = Image::new(area.sides(), canvas.image.format()).ok_or(D2d1Case::HugeImage)?;
             held.copy([0, 0], canvas.image, area);
             Some(held)
         } else {

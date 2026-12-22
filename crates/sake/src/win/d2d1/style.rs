@@ -211,12 +211,26 @@ pub(super) fn set_description(ctx: &mut Ctx<'_, '_, D2d1>, (this, from): (u32, V
         Ok(state) => state,
         Err(raised) => return Ok(raised),
     };
-    match ctx.dll_mut().objects.kind_mut(this) {
+    hold_state(ctx, API, this, state)
+}
+
+/// 方法 `api` の受けた描画の状態 `block` の記述を `state` にする。
+///
+/// # 契約
+/// - 拒む: 描画の状態のポインタでなければ `End`
+/// - 後: 12 語の記述をそのまま持って 0 を返す @test(sake::guests d2dfact::the_default_host_matches_windows) @test(sake::guests d2dbegin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 語はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<D2d1>, &str, u32, [u32; 12]) -> Result<Reply, End>)]
+pub(super) fn hold_state(ctx: &mut Ctx<'_, '_, D2d1>, api: &'static str, block: u32, state: [u32; 12]) -> Result<Reply, End> {
+    match ctx.dll_mut().objects.kind_mut(block) {
         Some(Object::Made(_, Body::Block(held))) => {
             *held = state;
             Ok(Reply::Return(0))
         }
-        _ => Err(stranger(API)),
+        _ => Err(stranger(api)),
     }
 }
 

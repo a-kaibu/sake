@@ -30,7 +30,7 @@ mod picture;
 #[cfg(kani)]
 mod proofs;
 mod ramp;
-mod session;
+mod scene;
 mod sink;
 mod state;
 mod stroke;
