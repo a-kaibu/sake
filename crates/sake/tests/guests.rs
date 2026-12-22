@@ -64,6 +64,30 @@ fn fontfam_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("fontfam"), Ok(()));
 }
 
+/// `guest/menu.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn menu_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menu"), Ok(()));
+}
+
+/// `guest/menuchars.c` (932 の全ての文字と下線の印の、メニューの項目の幅) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn menuchars_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menuchars"), Ok(()));
+}
+
+/// `guest/menupairs.c` (メニューの隣り合う文字の組の字詰め) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn menupairs_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("menupairs"), Ok(()));
+}
+
+/// `guest/winnls.c` (IME の入り切り) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn winnls_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("winnls"), Ok(()));
+}
+
 /// `guest/fontsa.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn fontsa_matches_japanese_windows() {
