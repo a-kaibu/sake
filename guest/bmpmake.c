@@ -15,6 +15,7 @@ IMPORT HBITMAP WINAPI CreateCompatibleBitmap(HDC dc, int width, int height);
 IMPORT HBITMAP WINAPI CreateDIBitmap(HDC dc, const BITMAPINFOHEADER *header, DWORD init, const void *bits, const void *info, UINT usage);
 IMPORT HBRUSH WINAPI CreatePatternBrush(HBITMAP bitmap);
 IMPORT HBRUSH WINAPI CreateDIBPatternBrush(HANDLE packed, UINT usage);
+IMPORT HBRUSH WINAPI CreateDIBPatternBrushPt(const void *packed, UINT usage);
 IMPORT BOOL WINAPI SetPixelV(HDC dc, int x, int y, COLORREF color);
 IMPORT BOOL WINAPI PolyPolyline(HDC dc, const POINT *points, const DWORD *counts, DWORD count);
 IMPORT BOOL WINAPI SetBrushOrgEx(HDC dc, int x, int y, POINT *old);
@@ -194,6 +195,30 @@ static void indirect(void) {
     MADE("bitmap.height.minus", CreateBitmap(5, -3, 1, 1, NULL));
     MADE("bitmap.bits0", CreateBitmap(2, 2, 1, 0, NULL));
     MADE("bitmap.planes0", CreateBitmap(2, 2, 0, 1, NULL));
+    MADE("bitmap.zero.minus", CreateBitmap(0, -3, 1, 1, NULL));
+    MADE("bitmap.minus.zero", CreateBitmap(-3, 0, 1, 1, NULL));
+    MADE("bitmap.planes0.bits32", CreateBitmap(2, 2, 0, 32, color));
+    MADE("bitmap.planes0.bits0", CreateBitmap(2, 2, 0, 0, NULL));
+    bitmap.width = 20;
+    bitmap.height = 2;
+    bitmap.planes = 1;
+    bitmap.bits_pixel = 1;
+    bitmap.width_bytes = 0;
+    MADE("indirect.nobits.stride0", CreateBitmapIndirect(&bitmap));
+    bitmap.width_bytes = 2;
+    MADE("indirect.nobits.narrow", CreateBitmapIndirect(&bitmap));
+    bitmap.bits = (LPVOID)mono;
+    MADE("indirect.narrow", CreateBitmapIndirect(&bitmap));
+    bitmap.width = 0;
+    bitmap.width_bytes = 0;
+    MADE("indirect.width0.stride0", CreateBitmapIndirect(&bitmap));
+    bitmap.planes = 0;
+    bitmap.width_bytes = 2;
+    MADE("indirect.width0.planes0", CreateBitmapIndirect(&bitmap));
+    bitmap.width = 5;
+    bitmap.bits_pixel = 32;
+    bitmap.width_bytes = 20;
+    MADE("indirect.planes0.bits32", CreateBitmapIndirect(&bitmap));
 }
 
 static void discardable(void) {
@@ -206,6 +231,22 @@ static void discardable(void) {
     MADE("discard.null", CreateDiscardableBitmap(NULL, 5, 3));
     MADE("compatible.zero", CreateCompatibleBitmap(screen, 0, 3));
     MADE("compatible.null", CreateCompatibleBitmap(NULL, 5, 3));
+    MADE("compatible.minus", CreateCompatibleBitmap(screen, 5, -3));
+    MADE("compatible.zero.minus", CreateCompatibleBitmap(screen, 0, -3));
+    MADE("compatible.minus.zero", CreateCompatibleBitmap(screen, -5, 0));
+    MADE("compatible.notdc", CreateCompatibleBitmap((HDC)GetStockObject(0), 5, 3));
+    {
+        HBITMAP bitmap = CreateCompatibleBitmap(screen, 4, 4);
+        HGDIOBJ old = SelectObject(memory, bitmap);
+        MADE("compatible.ddb", CreateCompatibleBitmap(memory, 5, 3));
+        SelectObject(memory, old);
+        DeleteObject(bitmap);
+        bitmap = CreateBitmap(4, 4, 1, 1, NULL);
+        old = SelectObject(memory, bitmap);
+        MADE("compatible.mono", CreateCompatibleBitmap(memory, 5, 3));
+        SelectObject(memory, old);
+        DeleteObject(bitmap);
+    }
     DeleteDC(memory);
 }
 
@@ -234,6 +275,25 @@ static void dibitmap(void) {
     dib.header.height = 2;
     dib.header.width = -4;
     MADE("dibitmap.width.minus", CreateDIBitmap(screen, &dib.header, 0, NULL, NULL, 0));
+    dib.header.width = 0;
+    MADE("dibitmap.width0", CreateDIBitmap(screen, &dib.header, 0, NULL, NULL, 0));
+    header(4, 2, 24);
+    dib.rest[0] = 0x44112233u;
+    dib.rest[1] = 0x88775566u;
+    dib.rest[2] = 0xCCBBAA99u;
+    dib.rest[3] = 0x00FFEEDDu;
+    MADE("dibitmap.init24", CreateDIBitmap(screen, &dib.header, 4, dib.rest, &dib, 0));
+    header(4, 2, 8);
+    dib.header.clr_used = 3;
+    dib.rest[0] = 0x00112233u;
+    dib.rest[1] = 0x00445566u;
+    dib.rest[2] = 0x00778899u;
+    dib.rest[3] = 0x00020100u;
+    dib.rest[4] = 0x02010002u;
+    MADE("dibitmap.init8bpp", CreateDIBitmap(screen, &dib.header, 4, dib.rest + 3, &dib, 0));
+    header(4, 2, 32);
+    MADE("dibitmap.nobits", CreateDIBitmap(screen, &dib.header, 4, NULL, &dib, 0));
+    MADE("dibitmap.header.null", CreateDIBitmap(screen, NULL, 0, NULL, NULL, 0));
     header(5, 2, 1);
     dib.rest[0] = 0x00FF0000u;
     dib.rest[1] = 0x000000FFu;
@@ -328,6 +388,33 @@ static void patterns(void) {
     BRUSHED("dibpattern.mono", CreateDIBPatternBrush(global, 0));
     BRUSHED("dibpattern.usage3", CreateDIBPatternBrush(global, 3));
     GlobalFree(global);
+    /* 8x8 でない詰めた DIB も、そのままの大きさで並べるか。 */
+    global = GlobalAlloc(2, 40 + 60);
+    header(3, 5, 32);
+    at = GlobalLock(global);
+    for (x = 0; x < 10; x++) {
+        at[x] = ((DWORD *)&dib)[x];
+    }
+    for (x = 0; x < 15; x++) {
+        at[10 + x] = 0x80010305u * (x + 1);
+    }
+    BRUSHED("dibpattern.small", CreateDIBPatternBrush(global, 0));
+    BRUSHED("dibpattern.pointer", CreateDIBPatternBrushPt(at, 0));
+    at[2] = 0xFFFFFFFBu;
+    BRUSHED("dibpattern.topdown", CreateDIBPatternBrushPt(at, 0));
+    GlobalUnlock(global);
+    GlobalFree(global);
+    header(10, 2, 24);
+    {
+        static DWORD wide[10 + 16];
+        for (x = 0; x < 10; x++) {
+            wide[x] = ((DWORD *)&dib)[x];
+        }
+        for (x = 0; x < 16; x++) {
+            wide[10 + x] = 0x01020408u * (x + 1);
+        }
+        BRUSHED("dibpattern.wide", CreateDIBPatternBrushPt(wide, 0));
+    }
     BRUSHED("dibpattern.null", CreateDIBPatternBrush(NULL, 0));
 }
 

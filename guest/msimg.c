@@ -18,6 +18,7 @@ typedef struct {
 typedef BOOL(WINAPI *BLEND)(HDC, int, int, int, int, HDC, int, int, int, int, DWORD);
 typedef BOOL(WINAPI *GRADIENT)(HDC, const VERTEX *, DWORD, const void *, DWORD, DWORD);
 
+IMPORT HBITMAP WINAPI CreateCompatibleBitmap(HDC dc, int width, int height);
 IMPORT BOOL WINAPI AlphaBlend(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx, int scy, DWORD blend);
 IMPORT BOOL WINAPI TransparentBlt(HDC dst, int x, int y, int cx, int cy, HDC src, int sx, int sy, int scx, int scy, UINT color);
 IMPORT BOOL WINAPI GradientFill(HDC dc, const VERTEX *vertices, DWORD count, const void *mesh, DWORD meshes, DWORD mode);
@@ -41,6 +42,17 @@ static HDC canvas(DWORD **bits) {
     info.header.bit_count = 32;
     SelectObject(dc, CreateDIBSection(NULL, &info, 0, (LPVOID *)bits, NULL, 0));
     return dc;
+}
+
+static HBITMAP section(WORD bits) {
+    static BITMAPINFO256 info;
+    LPVOID at;
+    info.header.size = 40;
+    info.header.width = SIDE;
+    info.header.height = SIDE;
+    info.header.planes = 1;
+    info.header.bit_count = bits;
+    return CreateDIBSection(NULL, &info, 0, &at, NULL, 0);
 }
 
 static void clear(void) {
@@ -83,6 +95,75 @@ static void gradient(const char *name, HDC to, const VERTEX *vertices, DWORD cou
         ANSWER(i == 0 ? " msimg32" : " gdi32", with[i](to, vertices, count, mesh, meshes, mode));
         show(4);
     }
+}
+
+/* 面の種類ごとの転送: 転送先か転送元を他の形のビットマップの DC にして、結果を 32 ビットの DIB へ写して見せる。 */
+static void surface(const char *name, HBITMAP bitmap) {
+    static const int same[] = {1, 1, 6, 4, 0, 0, 6, 4};
+    static const int grown[] = {0, 0, 8, 4, 1, 0, 3, 2};
+    HDC dc = CreateCompatibleDC(NULL);
+    HGDIOBJ old = SelectObject(dc, bitmap);
+    int i;
+    put(name);
+    put(":\r\n");
+    for (i = 0; i < 4; i++) {
+        const int *at = i % 2 == 0 ? same : grown;
+        const DWORD last = i < 2 ? 0x00800000u : 0x01C00000u;
+        clear();
+        BitBlt(dc, 0, 0, SIDE, SIDE, target, 0, 0, SRCCOPY);
+        ANSWER(" onto", AlphaBlend(dc, at[0], at[1], at[2], at[3], source, at[4], at[5], at[6], at[7], last));
+        BitBlt(target, 0, 0, SIDE, SIDE, dc, 0, 0, SRCCOPY);
+        show(5);
+        clear();
+        BitBlt(dc, 0, 0, SIDE, SIDE, source, 0, 0, SRCCOPY);
+        ANSWER(" from", AlphaBlend(target, at[0], at[1], at[2], at[3], dc, at[4], at[5], at[6], at[7], last));
+        show(5);
+    }
+    for (i = 0; i < 2; i++) {
+        const int *at = i == 0 ? same : grown;
+        clear();
+        BitBlt(dc, 0, 0, SIDE, SIDE, target, 0, 0, SRCCOPY);
+        ANSWER(" key.onto", TransparentBlt(dc, at[0], at[1], at[2], at[3], source, at[4], at[5], at[6], at[7], 0x00FF00FFu));
+        BitBlt(target, 0, 0, SIDE, SIDE, dc, 0, 0, SRCCOPY);
+        show(5);
+        clear();
+        BitBlt(dc, 0, 0, SIDE, SIDE, source, 0, 0, SRCCOPY);
+        ANSWER(" key.from", TransparentBlt(target, at[0], at[1], at[2], at[3], dc, at[4], at[5], at[6], at[7], 0x00FF00FFu));
+        show(5);
+    }
+    SelectObject(dc, old);
+    DeleteObject(bitmap);
+    DeleteDC(dc);
+}
+
+/* 転送先と転送元の原点と clip の扱い。 */
+static void moved(void) {
+    static const int same[] = {1, 1, 6, 4, 0, 0, 6, 4};
+    static const DWORD pair[] = {0, 1};
+    static const VERTEX corners[] = {{0, 0, 0xFF00, 0, 0x1000, 0}, {8, 4, 0, 0x8000, 0xFF00, 0}};
+    HDC screen = GetDC(NULL);
+    IntersectClipRect(target, 2, 0, 5, 3);
+    both("alpha.clipped", 1, target, same, source, 0x00800000u);
+    both("transparent.clipped", 0, target, same, source, 0x00FF00FFu);
+    gradient("gradient.clipped", target, corners, 2, pair, 1, 0);
+    SelectClipRgn(target, NULL);
+    SetViewportOrgEx(target, -1, 1, NULL);
+    both("alpha.target.moved", 1, target, same, source, 0x00800000u);
+    both("transparent.target.moved", 0, target, same, source, 0x00FF00FFu);
+    gradient("gradient.target.moved", target, corners, 2, pair, 1, 0);
+    SetViewportOrgEx(target, 0, 0, NULL);
+    SetViewportOrgEx(source, 2, 1, NULL);
+    both("alpha.source.moved", 1, target, same, source, 0x00800000u);
+    both("transparent.source.moved", 0, target, same, source, 0x00FF00FFu);
+    SetViewportOrgEx(source, 0, 0, NULL);
+    IntersectClipRect(source, 2, 1, 4, 3);
+    both("alpha.source.clipped", 1, target, same, source, 0x00800000u);
+    both("transparent.source.clipped", 0, target, same, source, 0x00FF00FFu);
+    SelectClipRgn(source, NULL);
+    surface("ddb", CreateCompatibleBitmap(screen, SIDE, SIDE));
+    surface("dib24", section(24));
+    surface("dib16", section(16));
+    ReleaseDC(NULL, screen);
 }
 
 void entry(void) {
@@ -136,5 +217,6 @@ void entry(void) {
     gradient("gradient.none", target, corners, 2, pair, 0, 0);
     gradient("gradient.novertices", target, corners, 0, pair, 1, 0);
     gradient("gradient.nulldc", NULL, corners, 2, pair, 1, 0);
+    moved();
     ExitProcess(42);
 }
