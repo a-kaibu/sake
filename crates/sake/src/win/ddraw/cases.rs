@@ -33,7 +33,6 @@ cases! {
         ExclusiveTestMode = "排他でのモードの試験",
         FillColorOutsidePixel = "面の画素に収まらない塗りの色",
         FillWithSourceOrWithoutFx = "転送元のある塗りつぶしか、DDBLTFX の無い塗りつぶし",
-        FramedWindowClipperToPrimary = "枠のあるウィンドウのクリッパの主面への転送",
         IndexBeyondVertices = "頂点の数を超える索引",
         LoadMixedTextureFormats = "形式の違うテクスチャの間の Load",
         NonzeroFlag = "0 でないフラグ",

@@ -291,6 +291,69 @@ fn release_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<R
     Ok(Reply::Return(TRUE))
 }
 
+/// `key` の mutex の合図 (持ち主が無いときだけ 1)。
+///
+/// # 契約
+/// - 拒む: mutex の状態が無ければ `state` の失敗
+/// - 後: 合図の資源 @test(sake::guests waitmany::the_default_host_matches_windows)
+pub(super) fn signal_of(kernel32: &Kernel32, key: MutexKey) -> Result<ObjectId, End> {
+    Ok(kernel32.mutexes.table.get(&key).ok_or(state("mutex のハンドルに状態が無い"))?.signal)
+}
+
+/// スレッド `me` が `key` の mutex を持っているか (持っていれば待たずに重ねて持てる)。
+///
+/// # 契約
+/// - 拒む: mutex の状態が無ければ `state` の失敗
+/// - 後: 持ち主が `me` なら真 @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&Kernel32, MutexKey, u32) -> Result<bool, End>)]
+pub(super) fn holds(kernel32: &Kernel32, key: MutexKey, me: u32) -> Result<bool, End> {
+    Ok(kernel32.mutexes.table.get(&key).ok_or(state("mutex のハンドルに状態が無い"))?.owner == Some(me))
+}
+
+/// 持ち主が `key` の mutex をもう一度持つ (`api` は拒むときの名前)。
+///
+/// # 契約
+/// - 前: 呼び出したスレッドが持ち主 ([`holds`]) @caller
+/// - 拒む: mutex の状態が無ければ `state` の失敗、2^32 回重ねて持つことは止める
+/// - 後: 持った数が一つ増える @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
+/// - 変える: kernel32
+/// - 失敗: 何も変えない
+pub(super) fn hold_again(kernel32: &mut Kernel32, api: &'static str, key: MutexKey) -> Result<(), End> {
+    let mutex = kernel32.mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
+    mutex.recursion = mutex.recursion.checked_add(1).ok_or(unsupported(api, Kernel32Case::MutexRecursionOverflow))?;
+    Ok(())
+}
+
+/// 合図を取ったスレッド `me` が `key` の mutex の持ち主になる。
+///
+/// # 契約
+/// - 前: `key` の合図を取った @caller
+/// - 拒む: mutex の状態が無ければ `state` の失敗
+/// - 後: 持ち主は `me` で、捨てられていれば WAIT_ABANDONED、でなければ WAIT_OBJECT_0 @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
+/// - 変える: kernel32
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (持ち主にするだけ)
+#[flux_rs::spec(fn(&mut Kernel32, MutexKey, u32) -> Result<u32, End>)]
+pub(super) fn took(kernel32: &mut Kernel32, key: MutexKey, me: u32) -> Result<u32, End> {
+    Ok(kernel32.mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?.take(me))
+}
+
+/// スレッドが `key` の mutex を待ち始めた (解けたか終わったときに [`left_waiting`] で除く)。
+///
+/// # 契約
+/// - 拒む: mutex の状態が無いか、待つスレッドの数が溢れれば `state` の失敗
+/// - 後: 待つスレッドの数が一つ増える @test(sake::guests mutex::the_default_host_matches_windows) @test(sake::guests waitmany::the_default_host_matches_windows)
+/// - 変える: kernel32
+/// - 失敗: 何も変えない
+pub(super) fn entered_waiting(kernel32: &mut Kernel32, key: MutexKey) -> Result<(), End> {
+    let mutex = kernel32.mutexes.table.get_mut(&key).ok_or(state("mutex の状態が無い"))?;
+    mutex.waiters = mutex.waiters.checked_add(1).ok_or(state("mutex を待つスレッドの数"))?;
+    Ok(())
+}
+
 /// mutex を待つ。
 ///
 /// # 契約
@@ -302,21 +365,16 @@ fn release_mutex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<R
 pub(in crate::win) fn wait(ctx: &mut Ctx<'_, '_, Kernel32>, key: MutexKey, deadline: Deadline) -> Result<Reply, End> {
     let thread = ctx.thread();
     let me = caller(ctx, ctx.thread())?;
-    let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("mutex のハンドルに状態が無い"))?;
-    if mutex.owner == Some(me) {
-        mutex.recursion = mutex.recursion.checked_add(1).ok_or(unsupported("WaitForSingleObject", Kernel32Case::MutexRecursionOverflow))?;
+    if holds(ctx.dll(), key, me)? {
+        hold_again(ctx.dll_mut(), "WaitForSingleObject", key)?;
         return Ok(Reply::Return(WAIT_OBJECT_0));
     }
-    let signal = mutex.signal;
+    let signal = signal_of(ctx.dll(), key)?;
     match or_limit(ctx.env().kernel.wait(thread, &[signal], WaitMode::Any, deadline, Interruptible::No))? {
         Ok(WaitStart::Done(WaitOutcome::TimedOut)) => Ok(Reply::Return(WAIT_TIMEOUT)),
-        Ok(WaitStart::Done(_)) => {
-            let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("待った mutex の状態が無い"))?;
-            Ok(Reply::Return(mutex.take(me)))
-        }
+        Ok(WaitStart::Done(_)) => Ok(Reply::Return(took(ctx.dll_mut(), key, me)?)),
         Ok(WaitStart::Blocked) => {
-            let mutex = ctx.dll_mut().mutexes.table.get_mut(&key).ok_or(state("mutex の状態が無い"))?;
-            mutex.waiters = mutex.waiters.checked_add(1).ok_or(state("mutex を待つスレッドの数"))?;
+            entered_waiting(ctx.dll_mut(), key)?;
             Ok(Reply::Block(Pending::Mutex { key }))
         }
         Err(_) => ctx.fail(WinError::NO_SYSTEM_RESOURCES, WAIT_FAILED),
