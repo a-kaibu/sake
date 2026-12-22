@@ -1,0 +1,32 @@
+name: probe-gdi
+on:
+  push:
+    branches: [claude/project-thread-jobzfw]
+    paths: ['.github/workflows/probe-gdi.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          scripts/ci/redist.ps1 -Name d3dx9_35.dll -Want 2198022938156B790E9CFB0F7997494B66A11A1AD49B395BE58251D635B66B26 -Cab Aug2007_d3dx9_35_x86.cab -CabSum 4914D2B5C3251B00C0CC236F51AFE469728D92B50C953C66D213F079AC928EAC
+          scripts/ci/redist.ps1 -Name d3dx9_43.dll -Want 0B28546BE22C71834501F7D7185EDE5D79742457331C7EE09EFC14490DD64F5F -Cab Jun2010_d3dx9_43_x86.cab -CabSum 457C5CE48EAA0FE551B46DFFC1E4DCA985D261686D8D4E6BCED533EE1F682FCE
+      - name: loadimg
+        if: always()
+        shell: bash
+        run: |
+          base64 -d <<'B64' | gunzip > loadimg.exe
+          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
+          B64
+          set +e
+          timeout 90 ./loadimg.exe > loadimg.txt
+          echo "exit-loadimg=$?"
+          echo "BEGIN-loadimg"
+          gzip -9c loadimg.txt | base64 -w 4000
+          echo "END-loadimg"
