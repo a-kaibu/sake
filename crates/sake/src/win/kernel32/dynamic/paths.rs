@@ -1,6 +1,6 @@
 //! 表の DLL の、Windows が覚えているパス (GetModuleFileNameA が書くもの) の規則 (guest/loadexw.golden)。
 
-use crate::win::api::Dll;
+use crate::win::api::{AfterLoad, Dll};
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 
@@ -24,24 +24,26 @@ pub(super) const APISET_PATHS: [(&str, &str); 3] = [
 pub(super) const KEPT: [(&str, &str, &str); 1] = [("user32", "gdi32", r"C:\Windows\System32\GDI32.dll")];
 
 /// 関数を一つも作らず、読み込みと export の名前 (guest/exports*.golden) だけを作る DLL。`GetProcAddress` は在る名前に
-/// 呼ばれたら止まる入口を返す (guest/loaddmo.golden)。
+/// 呼ばれたら止まる入口を返す (guest/loaddmo.golden)。体験版 47d8 は起動で d3dx9_43.dll から D3DXCreateEffect を引き、効果を使う設定のときだけ
+/// 呼ぶ (guest/loaddx43.golden・exportsdx43.golden)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) struct NamedDll {
     /// DLL の名前 (".dll" を外した小文字)。
     pub(in crate::win) name: &'static str,
-    /// 名前だけで初めて読み込んだときの最後のエラー (`None` は変えない)。
-    pub(super) loaded: Option<WinError>,
+    /// 名前だけで初めて読み込んだ後の最後のエラー。
+    pub(super) loaded: AfterLoad,
     /// 全て放したときの最後のエラー (`None` は変えない)。
     pub(super) released: Option<WinError>,
 }
 
 /// 名前だけの DLL ([`NamedDll`]) の全て。最後のエラーは DLL の初期化と終わりの関数が残すもの (guest/loaddmo.golden の
-/// load・load.again と最後の free)。
-pub(in crate::win) const NAMED_DLLS: [NamedDll; 4] = [
-    NamedDll { name: "ksproxy.ax", loaded: Some(WinError::SUCCESS), released: Some(WinError::INVALID_HANDLE) },
-    NamedDll { name: "ksuser", loaded: None, released: None },
-    NamedDll { name: "msdmo", loaded: Some(WinError::FILE_NOT_FOUND), released: Some(WinError::SUCCESS) },
-    NamedDll { name: "olepro32", loaded: None, released: None },
+/// load・load.again と最後の free、guest/loaddx43.golden の load・free)。
+pub(in crate::win) const NAMED_DLLS: [NamedDll; 5] = [
+    NamedDll { name: "d3dx9_43", loaded: AfterLoad::WithUser32, released: None },
+    NamedDll { name: "ksproxy.ax", loaded: AfterLoad::Set(WinError::SUCCESS), released: Some(WinError::INVALID_HANDLE) },
+    NamedDll { name: "ksuser", loaded: AfterLoad::Kept, released: None },
+    NamedDll { name: "msdmo", loaded: AfterLoad::Set(WinError::FILE_NOT_FOUND), released: Some(WinError::SUCCESS) },
+    NamedDll { name: "olepro32", loaded: AfterLoad::Kept, released: None },
 ];
 
 /// 名前だけの DLL `stem`。
@@ -53,13 +55,12 @@ pub(in crate::win) fn named_dll(stem: &str) -> Option<&'static NamedDll> {
     NAMED_DLLS.iter().find(|dll| dll.name == stem)
 }
 
-/// 表の DLL `stem` を名前だけで初めて読み込んだときの最後のエラー (`None` は変えない)。
+/// 表の DLL `stem` を名前だけで初めて読み込んだときの最後のエラーの決まり。
 ///
 /// # 契約
-/// - 拒む: なし
 /// - 後: 名前だけの DLL は [`NamedDll::loaded`]、表の DLL は [`Dll::error_after_load`]、表の無いクラスだけの DLL は 0 (guest/richedit.golden) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
-pub(super) fn fresh_error(stem: &str) -> Option<WinError> {
-    named_dll(stem).map_or_else(|| Dll::named(stem).map_or(Some(WinError::SUCCESS), Dll::error_after_load), |dll| dll.loaded)
+pub(super) fn after_load(stem: &str) -> AfterLoad {
+    named_dll(stem).map_or_else(|| Dll::named(stem).map_or(AfterLoad::Set(WinError::SUCCESS), Dll::error_after_load), |dll| dll.loaded)
 }
 
 /// 関数を作らず、読み込みとウィンドウのクラスだけを作る DLL と、それを読み込んだ後に Windows 実機で読み込まれていた DLL。
@@ -88,6 +89,28 @@ pub(in crate::win) struct MeasuredSet {
     pub(in crate::win) extra: &'static [&'static str],
     /// 読み込んだ後に読み込まれていなかった DLL。
     pub(in crate::win) absent: &'static [&'static str],
+}
+
+/// DLL `stem` を読み込むと user32 と gdi32 も読み込まれるか: gdi32 を import する d3dx9 の版 (guest/loaddx43.golden・loaddx35.golden の user32・gdi32)。
+///
+/// # 契約
+/// - 後: d3dx9_35 と d3dx9_43 (user32 しだいの最後のエラーを残す [`AfterLoad::WithUser32`] の DLL) なら真 @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests loaddx35::the_default_host_matches_windows)
+pub(super) fn brings_user32(stem: &str) -> bool {
+    after_load(stem) == AfterLoad::WithUser32
+}
+
+/// user32 と、それと一緒に読み込まれる gdi32 を、読み込んだまま放さないものにする ([`KEPT`]。他の DLL と一緒に読み込まれたときのパスは
+/// 測っていないので、初めてならパスを持たない)。
+///
+/// # 契約
+/// - 後: user32 と gdi32 が放さない表の DLL になる @test(sake::guests loaddx43::the_default_host_matches_windows)
+/// - 変える: modules
+pub(super) fn keep_user32(modules: &mut super::TableModules) {
+    for (kept, companion, _) in KEPT {
+        for stem in [kept, companion] {
+            modules.entry(stem.to_owned()).or_default().imported = true;
+        }
+    }
 }
 
 /// クラスだけを作る DLL。riched32 は RichEdit 1.0 のクラス (RICHEDIT) を、一緒に読み込まれる riched20 は RichEdit20A を登録する。

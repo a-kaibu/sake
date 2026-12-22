@@ -186,7 +186,7 @@ fn load(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, kind: Kind, module: u32
         return match (resources.is_some(), kind) {
             (false, Kind::Icon | Kind::Cursor) => ctx.fail(WinError::RESOURCE_DATA_NOT_FOUND, 0),
             (true, Kind::Cursor) => super::rescursor::load(ctx, encoding, api, module, name),
-            (true, Kind::Icon) => super::rescursor::load_icon(ctx, encoding, api, module, name),
+            (true, Kind::Icon) => super::rescursor::load_icon(ctx, encoding, api, (module, name), super::cursor::IconSize::Default),
         };
     }
     if name > u32::from(u16::MAX) {

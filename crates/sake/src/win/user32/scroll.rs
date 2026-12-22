@@ -155,7 +155,7 @@ fn read_info(ctx: &mut Ctx<'_, '_, User>, api: &'static str, info: u32) -> Resul
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetScrollInfo";
-    let scroll = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.scroll;
+    let scroll = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.scroll.as_deref().copied();
     let side = side(bar).ok_or(unsupported(API, User32Case::ScrollBarOther))?;
     read_info(ctx, API, info)?;
     let Some(scroll) = scroll else { return ctx.fail(WinError::NO_SCROLLBARS, FALSE) };
@@ -192,11 +192,11 @@ pub(in crate::win) fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, api: &'static
     }
     // 作る間でクライアントをまだ決めていなければ、範囲を置くだけで枠を変えず、空になった入れ物も残る (guest/flatsb.golden)。
     if window.life == super::Life::Creating && window.border == super::Border::Raw {
-        window.scroll = set_empty(window.scroll, side, page, true);
+        window.scroll = set_empty(window.scroll.as_deref().copied(), side, page, true).map(Box::new);
         return Ok(Reply::Return(0));
     }
-    let scroll = set_empty(window.scroll, side, page, false);
-    window.scroll = scroll;
+    let scroll = set_empty(window.scroll.as_deref().copied(), side, page, false);
+    window.scroll = scroll.map(Box::new);
     let mut steps = vec![Step::Succeed, Step::AskIcons(handle)];
     if scroll.is_none() {
         steps.push(Step::Error(WinError::NO_SCROLLBARS));

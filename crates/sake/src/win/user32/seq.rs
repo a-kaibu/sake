@@ -12,6 +12,7 @@
 //! 移す)、フォーカスを移すと WM_IME_SETCONTEXT・WM_SETFOCUS を、外すと WM_KILLFOCUS・
 //! WM_IME_SETCONTEXT を送る。
 
+mod answers;
 mod effect;
 mod focus;
 mod outgoing;
@@ -178,8 +179,6 @@ pub enum Check {
     /// 見えるウィンドウの大きさを変える WM_NCCALCSIZE の答え: [`Check::CalcSize`] と同じ長方形にし、描いてある画素を残して描き直す
     /// 領域を覚える ([`super::reshape::resize`])。
     Resize(Hwnd),
-    /// 題名の欄のアイコンの WM_GETICON の答え: 0 でなければ、続けて送る残りの WM_GETICON を送らない (guest/qlieform.golden)。
-    Icon,
     /// コントロールの色の問い: 答えのブラシと DC の色で、コントロールの部分を描く。
     Control {
         /// コントロール。
@@ -194,6 +193,9 @@ pub enum Check {
         /// WM_ERASEBKGND の DC。
         dc: u32,
     },
+    /// WM_GETICON の答え: 0 でなければアイコンが見つかったので、すぐ後に続く WM_GETICON の段を送らずに捨てる (Windows 実機
+    /// guest/bgiwin.golden・qlieform.golden: アイコンを替えたウィンドウには ICON_SMALL2 だけを尋ねる)。
+    IconFound,
     /// ウィンドウのメニューの行の WM_UAHINITMENU の答え: 既定の処理の答えでなければ扱わない ([`super::menu::init::check_init`])。
     MenuInit(Hwnd),
     /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
@@ -327,14 +329,6 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     let first = contents.first().map(Vec::as_slice);
     match sent.check {
         Check::Nothing => {}
-        Check::Icon => {
-            if result != 0 {
-                let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
-                while matches!(sequence.steps.front(), Some(Step::Send(Send { check: Check::Icon, .. }))) {
-                    sequence.steps.pop_front();
-                }
-            }
-        }
         Check::FramePainted(hwnd) => settle(ctx, hwnd)?,
         Check::Fill { hwnd, dc } => {
             if ctx.dll().window(hwnd.0).is_some() {
@@ -362,6 +356,12 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         Check::ZeroUnsupported(case) => {
             if result == 0 {
                 return Err(unsupported(API, case));
+            }
+        }
+        Check::IconFound => {
+            if result != 0 {
+                let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+                sequence.skip(super::defproc::WM_GETICON);
             }
         }
         Check::SamePlace { hwnd, cmd, before } => super::accel::same_place(ctx, hwnd, cmd, before)?,
@@ -450,23 +450,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 {
                     window.deactivations = window.deactivations.wrapping_add(1);
                 }
-                let sender = match send.check {
-                    Check::Reply(sender) => Some(Sender::Waiting(sender)),
-                    Check::Notify => Some(Sender::Notify),
-                    Check::Nothing
-                    | Check::Erase(_)
-                    | Check::FramePainted(_)
-                    | Check::ZeroUnsupported(_)
-                    | Check::Track(_)
-                    | Check::CalcSize(_)
-                    | Check::Resize(_)
-                    | Check::Icon
-                    | Check::Control { .. }
-                    | Check::Fill { .. }
-                    | Check::Equals(_)
-                    | Check::MenuInit(_)
-                    | Check::SamePlace { .. } => None,
-                };
+                let sender = send.check.sender();
                 if let Some(sender) = sender {
                     super::msg::queue(ctx.dll_mut(), thread)?.replying.begin(sender);
                 }
@@ -535,8 +519,8 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
-        Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::Icon | Check::MenuInit(_) => {}
-        Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Fill { .. } => {
+        Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::MenuInit(_) => {}
+        Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify | Check::IconFound | Check::Control { .. } | Check::Fill { .. } => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
     }

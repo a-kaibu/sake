@@ -67,6 +67,15 @@ impl Clone for Cursor {
     }
 }
 
+/// 資源のアイコンを読むときに求めた大きさ。同じ組でも大きさが違えば別の共有のハンドル (Windows 実機 guest/bgiwin.golden)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum IconSize {
+    /// SM_CXICON・SM_CYICON (LoadIconA・LoadIconW)。
+    Default,
+    /// SM_CXSMICON・SM_CYSMICON の 16x16 (LoadImageA)。
+    Small,
+}
+
 /// カーソルの表。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Cursors {
@@ -78,9 +87,9 @@ pub struct Cursors {
     pub doomed: BTreeSet<Hcursor>,
     /// LoadCursorA が資源から作った共有のカーソル: (モジュール, 名前) から。
     pub loaded: BTreeMap<(u32, crate::pe::Key), Hcursor>,
-    /// LoadIconA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前) から。カーソルと同じハンドルの並び。
+    /// LoadIconA と LoadImageA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前, 大きさ) から。カーソルと同じハンドルの並び。
     /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
-    icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
+    icons: BTreeMap<(u32, crate::pe::Key, IconSize), Hcursor>,
     /// WM_SETICON の大きいアイコンからウィンドウごとに作った小さいアイコン (WM_GETICON の ICON_SMALL2)。ハンドルは同じ並び。
     derived: BTreeMap<super::Hwnd, Hcursor>,
     /// ExtractIconA が作った、共有でない資源のアイコン: ハンドルから像の組の (モジュール, 名前)。カーソルと同じハンドルの並び。
@@ -151,7 +160,7 @@ impl Cursors {
         Some(handle)
     }
 
-    /// (モジュール, 名前) に振った共有の資源のアイコン。
+    /// (モジュール, 名前, 大きさ) に振った共有の資源のアイコン。
     ///
     /// # 契約
     /// - 拒む: その組にまだ振っていなければ `None`
@@ -159,9 +168,9 @@ impl Cursors {
     #[must_use]
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32, &crate::pe::Key) -> Option<Hcursor>)]
-    pub fn shared_icon(&self, module: u32, name: &crate::pe::Key) -> Option<Hcursor> {
-        self.icons.get(&(module, name.clone())).copied()
+    #[flux_rs::spec(fn(&Self, u32, &crate::pe::Key, IconSize) -> Option<Hcursor>)]
+    pub fn shared_icon(&self, module: u32, name: &crate::pe::Key, size: IconSize) -> Option<Hcursor> {
+        self.icons.get(&(module, name.clone(), size)).copied()
     }
 
     /// 共有の資源のアイコンのハンドルか。
@@ -177,15 +186,15 @@ impl Cursors {
     ///
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`
-    /// - 後: 次の奇数のハンドルを (モジュール, 名前) の共有のアイコンにして返す @test(the_resicon_scenario_translated_matches_windows)
+    /// - 後: 次の奇数のハンドルを (モジュール, 名前, 大きさ) の共有のアイコンにして返す @test(the_resicon_scenario_translated_matches_windows)
     /// - 変える: self.icons, self.next
     /// - 失敗: 何も変えない @test(the_resicon_scenario_translated_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, crate::pe::Key) -> Option<Hcursor>)]
-    pub fn insert_icon(&mut self, module: u32, name: crate::pe::Key) -> Option<Hcursor> {
+    #[flux_rs::spec(fn(&mut Self, u32, crate::pe::Key, IconSize) -> Option<Hcursor>)]
+    pub fn insert_icon(&mut self, module: u32, name: crate::pe::Key, size: IconSize) -> Option<Hcursor> {
         let handle = self.take()?;
-        self.icons.insert((module, name), handle);
+        self.icons.insert((module, name, size), handle);
         Some(handle)
     }
 

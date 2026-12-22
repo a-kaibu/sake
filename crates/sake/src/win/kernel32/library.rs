@@ -180,7 +180,7 @@ pub(in crate::win) const fn unloaded(only_measured: bool) -> Unloaded {
 /// [`super::dynamic::CLASS_DLLS`] の DLL か、読み込みと名前だけを作る [`super::dynamic::NAMED_DLLS`] の DLL か)。
 ///
 /// # 契約
-/// - 後: どれかの表に `module` の関数があるか、クラスだけの DLL か、名前だけの DLL なら true @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows)
+/// - 後: どれかの表に `module` の関数があるか、クラスだけの DLL か、名前だけの DLL なら true @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows)
 pub(in crate::win) fn served(module: &str) -> bool {
     crate::win::api::Dll::named(module).is_some_and(|dll| dll.tables().iter().any(|apis| !apis.is_empty()))
         || super::dynamic::CLASS_DLLS.iter().any(|class| class.name == module)

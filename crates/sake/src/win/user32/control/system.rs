@@ -130,7 +130,7 @@ pub(in crate::win::user32) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: S
     };
     let entry = Class {
         encoding: Encoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
-        style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
+        style, window_extra: class.window_extra(), icon: 0, icon_small: crate::win::user32::winicon::SmallIcon::Absent, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);
     Ok((atom, proc_addr))

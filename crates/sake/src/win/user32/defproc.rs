@@ -58,14 +58,14 @@ const WM_CAPTURECHANGED: u32 = 0x0215;
 /// WM_MOUSELEAVE (TrackMouseEvent の追跡が積む)。
 const WM_MOUSELEAVE: u32 = 0x02A3;
 /// WM_NCUAHDRAWCAPTION (見えるウィンドウの題名を替えた DefWindowProcA が送る)。
-const WM_NCUAHDRAWCAPTION: u32 = 0x00AE;
+pub(super) const WM_NCUAHDRAWCAPTION: u32 = 0x00AE;
 /// DrawCaption の旗 DC_ACTIVE。
 const DC_ACTIVE: u32 = 0x0001;
 /// DrawCaption の旗 DC_TEXT。
 const DC_TEXT: u32 = 0x0008;
 /// 大きいアイコンを替えたときの WM_NCUAHDRAWCAPTION の wParam (DC_ICON | DC_TEXT と、名前の無い 0x2000。活性かによらない。
 /// Windows 実機 guest/iconvis.golden)。
-const ICON_CAPTION: u32 = 0x200C;
+pub(super) const ICON_CAPTION: u32 = 0x200C;
 /// WM_CHANGEUISTATE。
 pub(super) const WM_CHANGEUISTATE: u32 = 0x0127;
 /// UIS_INITIALIZE。
@@ -384,7 +384,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         super::menu::WM_UAHMEASUREMENUITEM => super::menu::measure_item(ctx, lparam),
         super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, encoding, handle, wparam, lparam),
         super::wintext::WM_GETTEXTLENGTH => super::wintext::default_text_length(ctx, encoding, handle).map(Reply::Return),
-        WM_SETICON | WM_GETICON => icon_message(ctx, api, handle, message, [wparam, lparam]),
+        WM_SETICON | WM_GETICON => super::winicon::icon_message(ctx, api, handle, message, [wparam, lparam]),
         // 子はまず親に問う。親の答えが既定の処理の答え (Windows 実機 guest/dxclick.golden: ダイアログにボタンの WM_MOUSEACTIVATE が届く)。
         WM_MOUSEACTIVATE if let Some(parent) = ctx.dll().parent_of(handle) => super::api::send(ctx, parent, message, Arg::Value(wparam), Arg::Value(lparam), Then::Result),
         WM_MOUSEACTIVATE if lparam & 0xFFFF == HTCLIENT => Ok(Reply::Return(MA_ACTIVATE)),
@@ -537,54 +537,6 @@ fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, w
     }
     let steps = super::menu::draw_steps(ctx, handle, false)?;
     seq::run(ctx, at.thread, steps, Done::Value(0))
-}
-
-/// WM_SETICON・WM_GETICON の既定の処理。実機 (guest/delphiapp.golden): WM_SETICON は大きいアイコンを替えて前のアイコンを
-/// 返し、替わるときだけ最後のエラーを ERROR_INVALID_HANDLE にして、題名の欄が見えていれば WM_NCUAHDRAWCAPTION を送る
-/// (guest/iconvis.golden)。WM_GETICON は小さいアイコンを替えていなければ 0。
-/// ICON_SMALL2 は大きいアイコンを替えていなければ、クラスのアイコンがあっても 0 (guest/menuicon.golden)。替えていれば、大きい
-/// アイコンから作った、ウィンドウごとの小さいアイコンのハンドル (guest/qlieform.golden)。WM_SETICON の後は、次に枠を描くときに
-/// 題名の欄のアイコンを尋ね直す (guest/qlieform.golden)。
-///
-/// # 契約
-/// - 前: `message` は WM_SETICON か WM_GETICON @caller
-/// - 拒む: ICON_BIG の他か NULL のアイコンの WM_SETICON、他の種類の WM_GETICON は `Unsupported`。ハンドルが尽きれば `Limit(Objects)`
-/// - 後: 上の答え @test(sake::guests iconvis::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書くか列を始める途中で止まる
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32, [u32; 2]) -> Result<Reply, End>)]
-fn icon_message(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: Hwnd, message: u32, [wparam, lparam]: [u32; 2]) -> Result<Reply, End> {
-    if message == WM_GETICON {
-        return match wparam {
-            ICON_BIG => Ok(Reply::Return(ctx.dll().window(handle.0).map_or(0, |window| window.big_icon))),
-            ICON_SMALL => Ok(Reply::Return(0)),
-            // WM_SETICON で大きいアイコンを替えていなければ、クラスのアイコンがあっても 0 (Windows 実機 guest/menuicon.golden)。
-            ICON_SMALL2 => match ctx.dll().window(handle.0).map_or(0, |window| window.big_icon) {
-                0 => Ok(Reply::Return(0)),
-                _ => Ok(Reply::Return(ctx.dll_mut().cursors.derived_icon(handle).ok_or(End::Limit(kome::Resource::Objects))?.0)),
-            },
-            _ => Err(unsupported(api, User32Case::OtherGetIcon)),
-        };
-    }
-    if wparam != ICON_BIG || lparam == 0 {
-        return Err(unsupported(api, User32Case::OtherSetIcon));
-    }
-    let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("ウィンドウが無い"))?;
-    if window.big_icon == lparam {
-        return Ok(Reply::Return(lparam));
-    }
-    window.caption_icons_asked = false;
-    let captioned = super::caption::shown(window);
-    let old = core::mem::replace(&mut window.big_icon, lparam);
-    ctx.dll_mut().cursors.forget_derived_icon(handle);
-    if !captioned {
-        return ctx.fail(WinError::INVALID_HANDLE, old);
-    }
-    let steps = vec![Step::Error(WinError::INVALID_HANDLE), Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, ICON_CAPTION, 0))];
-    let thread = ctx.at().thread;
-    seq::run(ctx, thread, steps, Done::Value(old))
 }
 
 /// WM_NCCALCSIZE の既定の処理: `lparam` の (wParam が 1 なら NCCALCSIZE_PARAMS の最初の) 長方形

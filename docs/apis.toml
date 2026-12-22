@@ -187,6 +187,13 @@ verified = ["crtthread.golden: policy.AppPolicyGetThreadInitializationType.found
 
 [[api]]
 module = "comctl32"
+name = "DllGetVersion"
+contract = "cbSize が 20 (DLLVERSIONINFO) か 32 (DLLVERSIONINFO2) なら版 5.82、組 0x295A、種類 2 (DLLVERSIONINFO2 は 0x00050052_295A2149 も) を書いて S_OK、他の大きさは何も書かずに E_INVALIDARG。最後のエラーは変えない。"
+unsupported = []
+verified = ["shlmisc.golden: comctl32.dll", "shlmisc.ja-golden: (comctl32.dll の全ての行)"]
+
+[[api]]
+module = "comctl32"
 name = "FlatSB_GetScrollPos"
 contract = "コモンコントロール版 6 では SB_HORZ・SB_VERT の位置の 0 を返す。範囲の入れ物があれば最後のエラーは変えず、無ければ ERROR_NO_SCROLLBARS。"
 unsupported = ["Comctl32Case::FlatWithoutVersion6", "User32Case::MissingWindow", "User32Case::ScrollBarOther"]
@@ -7986,7 +7993,7 @@ verified = ["gdipgfx.golden: stopped.dc, started.dc, started.dc_null, started.dc
 module = "gdiplus"
 name = "GdipCreateFromHWND"
 contract = "起きていなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter で出力先に触れない。無いウィンドウなら NULL を書いて OutOfMemory で、最後のエラーは ERROR_INVALID_WINDOW_HANDLE。他 (NULL なら画面) は GdipCreateFromHDC と同じ設定の描く先のポインタを書いて Ok。"
-unsupported = ["GdiplusCase::ObjectsRunOut"]
+unsupported = ["GdiplusCase::ObjectsRunOut", "User32Case::ImeWindowOtherUse"]
 verified = ["gdipgfx.golden: stopped.window_null, started.window_null, started.window_wrong, started.window_null_out"]
 
 [[api]]
@@ -9419,6 +9426,13 @@ verified = ["imestatus.ja-golden: get_conversion, get_conversion.conversion, get
 
 [[api]]
 module = "imm32"
+name = "ImmGetDefaultIMEWnd"
+contract = "プロセスがウィンドウを一つも作っていなければ NULL。他はスレッドの既定の IME のウィンドウ (クラス IME) で、NULL のウィンドウでも入力文脈を外したウィンドウでも同じ。最後のエラーは変えない。"
+unsupported = ["Imm32Case::MissingWindow", "Imm32Case::OtherThreadsWindow", "User32Case::ImeWindowWithoutWindows", "User32Case::ImeWindowOtherUse"]
+verified = ["immwnd.golden: before_windows.present, window.present, again.present, null.present, detached_window.present"]
+
+[[api]]
+module = "imm32"
 name = "ImmGetOpenStatus"
 contract = "日本語の設定で、スレッドの既定の入力文脈の開閉 (ImmSetOpenStatus に渡した値のまま、始めは 0) を返し、最後のエラーは 0。NULL の入力文脈は 0 を返し、最後のエラーを変えない。"
 unsupported = ["Imm32Case::StatusWithoutIme", "Imm32Case::UnknownContext"]
@@ -10760,9 +10774,9 @@ verified = ["casemap.golden: lcm.probe, lcm.size, lcm.size_minus1, lcm.minus1, l
 [[api]]
 module = "kernel32"
 name = "LoadLibraryA"
-contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0、wtsapi32.dll では ERROR_FILE_NOT_FOUND にする)、どれでもなければ、Windows 実機のシステムのディレクトリ (808 の SysWOW64 と Windows、system_dlls.txt) に無い名前は NULL と ERROR_MOD_NOT_FOUND、ある名前は Unsupported。他の成功は最後のエラーを変えない。C:\\Windows\\system32\\<名前> (区切りは \\ か /、大文字と小文字は問わない) の完全な名前は名前だけのときと同じ DLL とハンドルで、初めてなら覚えるパスは渡した綴り (/ は \\) にし、最後のエラーは version.dll では変えず user32.dll では ERROR_SXS_KEY_NOT_FOUND にする。読み込んであれば変えない。riched32.dll は読み込みの数を数え、一緒に読み込まれる DLL (riched20・usp10・msls31 など、import の組ごとに測った組) も数える。測った組の無い import の組では止める。msdmo・ksuser・ksproxy.ax・olepro32 は名前で読み込めるだけの表の DLL で、初めてなら最後のエラーを ksproxy.ax は 0、msdmo は ERROR_FILE_NOT_FOUND にし、他は変えない。パスを含む名前は (相対の名前は現在のディレクトリから、拡張子が無ければ .DLL を補い) そのファイルを読み、同じファイルを読み込んであれば数を一つ増やしてその基底。import する DLL を実行ファイルのディレクトリ、OS のディレクトリ、現在のディレクトリ、PATH の順に探し、依存の先から DllMain (DLL_PROCESS_ATTACH、三つ目の引数は NULL) を呼ぶ。最後のエラーは DllMain の残したもの。ファイルか依存の DLL が無ければ NULL と ERROR_MOD_NOT_FOUND、イメージでなければ ERROR_BAD_EXE_FORMAT、DllMain が FALSE なら外して ERROR_DLL_INIT_FAILED。他のスレッドの DllMain の途中なら終わるまで待つ。"
+contract = "名前は GetModuleHandleA と同じく比べる。読み込んだゲストの DLL と実行ファイルはその基底、互換層が関数の表で作る DLL は読み込んだ数を一つ増やしてハンドル (0 で埋めた一ページ。読み込んでいなかったなら最後のエラーを 0、wtsapi32.dll では ERROR_FILE_NOT_FOUND にする。d3dx9_35.dll と d3dx9_43.dll は user32 と gdi32 も読み込んで放さず、user32 がまだだったなら ERROR_SXS_KEY_NOT_FOUND にし、読み込んであったなら変えない。d3dx9_43.dll の名前は GetProcAddress が呼ばれたら止まる入口を返す)、どれでもなければ、Windows 実機のシステムのディレクトリ (808 の SysWOW64 と Windows、system_dlls.txt) に無い名前は NULL と ERROR_MOD_NOT_FOUND、ある名前は Unsupported。他の成功は最後のエラーを変えない。C:\\Windows\\system32\\<名前> (区切りは \\ か /、大文字と小文字は問わない) の完全な名前は名前だけのときと同じ DLL とハンドルで、初めてなら覚えるパスは渡した綴り (/ は \\) にし、最後のエラーは version.dll では変えず user32.dll では ERROR_SXS_KEY_NOT_FOUND にする。読み込んであれば変えない。riched32.dll は読み込みの数を数え、一緒に読み込まれる DLL (riched20・usp10・msls31 など、import の組ごとに測った組) も数える。測った組の無い import の組では止める。msdmo・ksuser・ksproxy.ax・olepro32 は名前で読み込めるだけの表の DLL で、初めてなら最後のエラーを ksproxy.ax は 0、msdmo は ERROR_FILE_NOT_FOUND にし、他は変えない。パスを含む名前は (相対の名前は現在のディレクトリから、拡張子が無ければ .DLL を補い) そのファイルを読み、同じファイルを読み込んであれば数を一つ増やしてその基底。import する DLL を実行ファイルのディレクトリ、OS のディレクトリ、現在のディレクトリ、PATH の順に探し、依存の先から DllMain (DLL_PROCESS_ATTACH、三つ目の引数は NULL) を呼ぶ。最後のエラーは DllMain の残したもの。ファイルか依存の DLL が無ければ NULL と ERROR_MOD_NOT_FOUND、イメージでなければ ERROR_BAD_EXE_FORMAT、DllMain が FALSE なら外して ERROR_DLL_INIT_FAILED。他のスレッドの DllMain の途中なら終わるまで待つ。"
 unsupported = ["Kernel32Case::NullName", "Kernel32Case::NameOver260Bytes", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::ServedDllByFullName", "Kernel32Case::LoadCountOverflow", "Kernel32Case::UnservedSystemDll", "Kernel32Case::ClassDllUnmeasuredImports", "Kernel32Case::UnloadedApisetHost", "Kernel32Case::SameNameOtherFile", "Kernel32Case::UnopenableLibrary", "Kernel32Case::ImportCycle"]
-verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load", "loadfull.golden: load.version_full, load.version_again, load.version_bare, load.version_forward, load.user32_full, load.missing_full", "richedit.golden: load.riched32", "richctl.golden: load.riched32", "apisetcom.golden: same_combase, same_ole32", "loadplug.golden: plain.missing_dependency, plain.top, bare, bare_base, relative, noext, slash", "loaddmo.golden: Msdmo.dll.load, Msdmo.dll.load.lower, Msdmo.dll.load.again, Ksuser.dll.load, Ksproxy.ax.load, Ksproxy.ax.load.again", "wtsnotif.golden: load, load.error"]
+verified = ["dynamic.golden: ddraw.load, ddraw.load.bare, ddraw.load.again, kernel32.load, msvcrt.load, missing.load", "loadfull.golden: load.version_full, load.version_again, load.version_bare, load.version_forward, load.user32_full, load.missing_full", "richedit.golden: load.riched32", "richctl.golden: load.riched32", "apisetcom.golden: same_combase, same_ole32", "loadplug.golden: plain.missing_dependency, plain.top, bare, bare_base, relative, noext, slash", "loaddmo.golden: Msdmo.dll.load, Msdmo.dll.load.lower, Msdmo.dll.load.again, Ksuser.dll.load, Ksproxy.ax.load, Ksproxy.ax.load.again", "wtsnotif.golden: load, load.error", "loaddx43.golden: load, user32, gdi32, again, other_version", "loaddx43u.golden: load, again, other_version", "loaddx35.golden: load, user32, gdi32, again, other_version", "loaddx35u.golden: load, again, other_version"]
 
 [[api]]
 module = "kernel32"
@@ -12132,6 +12146,48 @@ verified = ["runas.golden: runas returned, runas waited, child quoted, child cwd
 
 [[api]]
 module = "shlwapi"
+name = "DllGetVersion"
+contract = "cbSize が 20 (DLLVERSIONINFO) か 32 (DLLVERSIONINFO2) なら版 10.0、組 0x295A、種類 1 (DLLVERSIONINFO2 は 0x000A0000_295A2754 も) を書いて S_OK、他の大きさは何も書かずに E_INVALIDARG。最後のエラーは変えない。"
+unsupported = []
+verified = ["shlmisc.golden: shlwapi.dll", "shlmisc.ja-golden: (shlwapi.dll の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "FDSA_DeleteItem"
+contract = "構造体 FDSA は呼び手が持つ。範囲の内の番号なら後ろを詰めて TRUE (終わりの要素の跡は残る)、外なら FALSE。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::FdsaShape"]
+verified = ["shlmisc.golden: (FDSA_* の全ての行)", "shlmisc.ja-golden: (FDSA_* の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "FDSA_Destroy"
+contract = "構造体 FDSA は呼び手が持つ。ヒープの配列なら返して FALSE、初めの配列のままなら TRUE。構造体は変えない。配列の番地が 0xFFFFFFFF の印つきの構造体は TRUE と ERROR_INVALID_HANDLE。"
+unsupported = ["ShlwapiCase::FdsaForeignItems"]
+verified = ["shlmisc.golden: (FDSA_* の全ての行)", "shlmisc.ja-golden: (FDSA_* の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "FDSA_Initialize"
+contract = "構造体 FDSA は呼び手が持つ。伸ばす数 (1 より小さければ 1) で初めの配列の数が割り切れなければ何も書かずに FALSE。割り切れれば初めの配列を 0 で埋め、数 0 の構造体を書いて TRUE。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::FdsaShape"]
+verified = ["shlmisc.golden: (FDSA_* の全ての行)", "shlmisc.ja-golden: (FDSA_* の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "FDSA_InsertItem"
+contract = "構造体 FDSA は呼び手が持つ。番号 (数より大きければ終わり) に要素を写して入れて番号を返す。一杯なら伸ばす数だけ大きいヒープの配列 (増えた所は 0) に移す。負の番号と、伸ばす数が 0 の一杯の配列は -1。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::FdsaForeignItems", "ShlwapiCase::FdsaShape", "ShlwapiCase::OutOfHeap"]
+verified = ["shlmisc.golden: (FDSA_* の全ての行)", "shlmisc.ja-golden: (FDSA_* の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "IsOS"
+contract = "Windows 11 Home の 32 ビットのプロセスに当たる種類だけ TRUE、知らない種類は FALSE。最後のエラーは、種類 0x0E の初めが 0、0x1C の初めが ERROR_IO_PENDING、0x23 がいつも ERROR_FILE_NOT_FOUND、他は変えない。"
+unsupported = []
+verified = ["shlmisc.golden: isos", "shlmisc.ja-golden: isos"]
+
+[[api]]
+module = "shlwapi"
 name = "PathAddBackslashA"
 contract = "最後の字が `\\` でなければ `\\` を足し、新しい終わりの 0 のアドレスを返す。長さが 259 単位以上なら NULL で変えない。 最後のエラーは変えない (A は、プロセスで初めて空でない文字列に呼ぶ PathRemoveFileSpecA だけが ERROR_SXS_KEY_NOT_FOUND にする)。A の 932 は 2 バイトの字の 2 バイト目を区切りとして見ない。"
 unsupported = ["ShlwapiCase::UnmeasuredNullPath", "ShlwapiCase::UnreadablePath", "ShlwapiCase::LongPath", "ShlwapiCase::UnwritablePath", "ShlwapiCase::UnmeasuredFirstAnsiPathCall"]
@@ -12468,10 +12524,129 @@ verified = ["pathgridw.golden: (p0 から p1555 の 6 字の長さ 0 から 4 �
 
 [[api]]
 module = "shlwapi"
+name = "SHAllocShared"
+contract = "プロセス 0 か自分のプロセスの共有ブロックを作り、元の写し (元が NULL なら 0) を入れてハンドルを返す。プロセス 0 なら最後のエラーは 0、他は変えない。"
+unsupported = ["ShlwapiCase::OutOfHeap", "ShlwapiCase::SharedWithOtherProcess", "ShlwapiCase::UnreadableText"]
+verified = ["shlmisc.golden: (共有メモリの全ての行)"]
+
+[[api]]
+module = "shlwapi"
 name = "SHAutoComplete"
 contract = "COM を初期化していないスレッドの Edit に SHACF_FILESYS_ONLY で呼ぶと、自動補完のオブジェクトを作れずに何も付けず (手続きを替えず、DLL も読み込まない) E_OUTOFMEMORY を返し、最後のエラーを ERROR_TOO_MANY_POSTS にする。"
 unsupported = ["ShlwapiCase::UnmeasuredAutoCompleteFlags", "ShlwapiCase::UnmeasuredAutoCompleteWindow", "ShlwapiCase::AutoCompleteWithCom", "User32Case::ControlProcOnOtherWindow", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredControlMessage", "User32Case::UnmeasuredStaticImage"]
 verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.text, cb.add, cb.add2, cb.count, pb.set, pb.get, enable.off, enable.on", "dialog.golden: (init の child の font・code の値)", "dialog.golden: image.loaded, image", "comboedit.golden: autocomplete, autocomplete.dialog, autocomplete.proc_same"]
+
+[[api]]
+module = "shlwapi"
+name = "SHFreeShared"
+contract = "自分のプロセスの共有ブロックを返す。NULL のハンドルとプロセス 0 は何もしない。"
+unsupported = ["ShlwapiCase::SharedWithOtherProcess", "ShlwapiCase::UnknownShared"]
+verified = ["shlmisc.golden: (共有メモリの全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "SHLockShared"
+contract = "自分のプロセスの共有ブロックの番地。NULL のハンドルとプロセス 0 は NULL。"
+unsupported = ["ShlwapiCase::SharedWithOtherProcess", "ShlwapiCase::UnknownShared"]
+verified = ["shlmisc.golden: (共有メモリの全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "SHSearchMapInt"
+contract = "元の配列に鍵と同じ値があれば、その番号の写しの配列の値、無ければ -1。最後のエラーは変えない。"
+unsupported = []
+verified = ["shlmisc.golden: (SHSearchMapInt の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "SHStrDupA"
+contract = "既定の ANSI コードページの文字列を UTF-16 にした写しを CoTaskMemAlloc のブロックで渡して S_OK。変換できない列は置き換えの文字。NULL の文字列は出力先に NULL を書いて E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::OutOfHeap", "ShlwapiCase::UnreadableText"]
+verified = ["shlmisc.golden: dup.a", "shlmisc.ja-golden: dup.a"]
+
+[[api]]
+module = "shlwapi"
+name = "SHStrDupW"
+contract = "文字列の写しを CoTaskMemAlloc のブロックで渡して S_OK。NULL の文字列は出力先に NULL を書いて E_INVALIDARG。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::OutOfHeap", "ShlwapiCase::UnreadableText"]
+verified = ["shlmisc.golden: dup.w", "shlmisc.ja-golden: dup.w"]
+
+[[api]]
+module = "shlwapi"
+name = "SHUnlockShared"
+contract = "SHLockShared の番地を返して TRUE。"
+unsupported = ["ShlwapiCase::UnknownShared"]
+verified = ["shlmisc.golden: (共有メモリの全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "StrRStrIA"
+contract = "終わりの引数 (NULL は文字列の終わり) より前から始まり、大小を区別しない並べ方で探す側と同じ最後の列のアドレス。見つかった列は終わりの引数を越えてよい。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 932 は 2 バイトの字を一字として歩く。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
+unsupported = ["ShlwapiCase::BrokenText", "ShlwapiCase::LastOutsideText", "ShlwapiCase::UnmeasuredWeights", "ShlwapiCase::UnreadableText"]
+verified = ["strgrid.golden: (sa0 から sc340 の、4 字の長さ 0 から 4 の全ての列の行の rN と r0 から r4 の欄)", "strgrid.golden: null", "strgrid.ja-golden: (全ての行の rN と r0 から r4 の欄)", "strfirsta.golden: StrRStrIA", "strfirstw.golden: StrRStrIA"]
+
+[[api]]
+module = "shlwapi"
+name = "StrRStrIW"
+contract = "終わりの引数 (NULL は文字列の終わり) より前から始まり、大小を区別しない並べ方で探す側と同じ最後の列のアドレス。見つかった列は終わりの引数を越えてよい。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
+unsupported = ["ShlwapiCase::LastOutsideText", "ShlwapiCase::UnmeasuredWeights", "ShlwapiCase::UnreadableText"]
+verified = ["strgridw.golden: (sa0 から sf340 の、4 字の長さ 0 から 4 の全ての列の行の rN と r0 から r4 の欄)", "strgridw.golden: null", "strgridw.ja-golden: (全ての行の rN と r0 から r4 の欄)", "strfirst.golden: text.empty, last.start, wanted.empty, different, different.again"]
+
+[[api]]
+module = "shlwapi"
+name = "StrStrA"
+contract = "探す側と初めの字が同じ単位で、続く字も一字ずつ単独で大小を区別する並べ方で同じ、初めの所のアドレス。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 932 は 2 バイトの字を一字として歩く。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
+unsupported = ["ShlwapiCase::BrokenText", "ShlwapiCase::UnreadableText"]
+verified = ["strgrid.golden: (sa0 から sc340 の、4 字の長さ 0 から 4 の全ての列の行の ss の欄)", "strgrid.golden: null", "strgrid.ja-golden: (全ての行の ss の欄)", "strfirsta.golden: StrStrA, StrStrA.missing", "strfirstw.golden: StrStrA, StrStrA.missing"]
+
+[[api]]
+module = "shlwapi"
+name = "StrStrIA"
+contract = "大小を区別しない並べ方で探す側と同じ初めの列のアドレス。空の探す側は、無視される字 (U+00AD など) の初めの所。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 932 は 2 バイトの字を一字として歩く。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
+unsupported = ["ShlwapiCase::BrokenText", "ShlwapiCase::UnmeasuredWeights", "ShlwapiCase::UnreadableText"]
+verified = ["strgrid.golden: (sa0 から sc340 の、4 字の長さ 0 から 4 の全ての列の行の si の欄)", "strgrid.golden: null", "strgrid.ja-golden: (全ての行の si の欄)", "strfirsta.golden: StrStrIA", "strfirstw.golden: StrStrIA"]
+
+[[api]]
+module = "shlwapi"
+name = "StrStrIW"
+contract = "大小を区別しない並べ方で探す側と同じ初めの列のアドレス。空の探す側は、無視される字 (U+00AD など) の初めの所。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
+unsupported = ["ShlwapiCase::UnmeasuredWeights", "ShlwapiCase::UnreadableText"]
+verified = ["strgridw.golden: (sa0 から sf340 の、4 字の長さ 0 から 4 の全ての列の行の si の欄)", "strgridw.golden: null", "strgridw.ja-golden: (全ての行の si の欄)", "strkind.golden: (働きの全ての行)", "strmark.golden: (前の字ごとの印の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "StrStrW"
+contract = "探す側と初めの字が同じ単位で、続く字も大小を区別する並べ方で同じ列の、初めのアドレス。 並べ方は既定の ANSI コードページの版 (日本語版と英語版) の表で、長音と繰り返しの印は前の字の重みを受け継ぐ。 無ければ NULL、NULL の引数も NULL。最後のエラーは、プロセスで初めて字を比べるときの他は変えない。"
+unsupported = ["ShlwapiCase::UnmeasuredWeights", "ShlwapiCase::UnreadableText"]
+verified = ["strgridw.golden: (sa0 から sf340 の、4 字の長さ 0 から 4 の全ての列の行の ss の欄)", "strgridw.golden: null", "strgridw.ja-golden: (全ての行の ss の欄)", "strsame.golden: (仲間の全ての行)", "strmarkc.golden: (前の字ごとの印の全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "UrlApplySchemeA"
+contract = "スキームの無い URL (URL_APPLY_FORCEAPPLY なら在っても) に、ファイルの推測 (ドライブと UNC の名前を file の URL にする)、名前の推測 (ftp・www・home・mosaic)、既定の http:// の順に、頼まれた初めのものを付ける。付けないなら何も書かずに S_FALSE。URL・バッファ・大きさのどれかが NULL か、大きさが 0 なら E_INVALIDARG。終わりの 0 まで収まらなければ要る大きさを書いて E_POINTER。A は既定の ANSI コードページの間を往復し、長さはバイトの数で、空の URL だけが最後のエラーを ERROR_INVALID_PARAMETER にする。"
+unsupported = ["ShlwapiCase::UnmappableText", "ShlwapiCase::UnreadableText"]
+verified = ["urlgrid.golden: (全ての行)", "urlgrid.ja-golden: (全ての行)", "urlchars.golden: (全ての行)", "urlchars.ja-golden: (全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "UrlApplySchemeW"
+contract = "スキームの無い URL (URL_APPLY_FORCEAPPLY なら在っても) に、ファイルの推測 (ドライブと UNC の名前を file の URL にする)、名前の推測 (ftp・www・home・mosaic)、既定の http:// の順に、頼まれた初めのものを付ける。付けないなら何も書かずに S_FALSE。URL・バッファ・大きさのどれかが NULL か、大きさが 0 なら E_INVALIDARG。終わりの 0 まで収まらなければ要る大きさを書いて E_POINTER。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::UnmappableText", "ShlwapiCase::UnreadableText"]
+verified = ["urlgridw.golden: (全ての行)", "urlcharsw.golden: (全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "UrlGetPartA"
+contract = "URL の部分 (スキーム・宛先・名前・合言葉・番号・問い合わせ) を写す。宛先を持つスキームは ftp・gopher・http・https・news・nntp・snews・telnet と、宛先だけの file。無い部分は E_INVALIDARG、宛先の無い URL は E_FAIL、7 からの部分は E_UNEXPECTED。URL_PARTFLAG_KEEPSCHEME は宛先の部分の前にスキームと `:` を置く。URL・バッファ・大きさのどれかが NULL か、大きさが 0 なら E_INVALIDARG。終わりの 0 まで収まらなければ要る大きさを書いて E_POINTER。空の部分は A が S_FALSE、W が S_OK。A は既定の ANSI コードページの間を往復し、長さはバイトの数で、空の URL だけが最後のエラーを ERROR_INVALID_PARAMETER にする。"
+unsupported = ["ShlwapiCase::UnmappableText", "ShlwapiCase::UnreadableText"]
+verified = ["urlgrid.golden: (全ての行)", "urlgrid.ja-golden: (全ての行)", "urlchars.golden: (全ての行)", "urlchars.ja-golden: (全ての行)"]
+
+[[api]]
+module = "shlwapi"
+name = "UrlGetPartW"
+contract = "URL の部分 (スキーム・宛先・名前・合言葉・番号・問い合わせ) を写す。宛先を持つスキームは ftp・gopher・http・https・news・nntp・snews・telnet と、宛先だけの file。無い部分は E_INVALIDARG、宛先の無い URL は E_FAIL、7 からの部分は E_UNEXPECTED。URL_PARTFLAG_KEEPSCHEME は宛先の部分の前にスキームと `:` を置く。URL・バッファ・大きさのどれかが NULL か、大きさが 0 なら E_INVALIDARG。終わりの 0 まで収まらなければ要る大きさを書いて E_POINTER。空の部分は A が S_FALSE、W が S_OK。最後のエラーは変えない。"
+unsupported = ["ShlwapiCase::UnmappableText", "ShlwapiCase::UnreadableText"]
+verified = ["urlgridw.golden: (全ての行)", "urlcharsw.golden: (全ての行)"]
 
 [[api]]
 module = "user32"
@@ -12695,14 +12870,14 @@ verified = ["menuedit.golden: popup, popup.count"]
 [[api]]
 module = "user32"
 name = "CreateWindowExA"
-contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可。様式に WS_CLIPSIBLINGS を足し、題名の欄・システムメニュー・最小化のボタンのあるもの (最大化のボタン・大きさを変える枠を足してもよい) は拡張の様式に WS_EX_WINDOWEDGE を足し、WM_GETMINMAXINFO は大きさを変える枠のあるものだけに送る。位置と大きさの四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。親に渡した同じスレッドの親の無いウィンドウは持ち主になる (送るメッセージは持ち主の無いときと同じ)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。最後のエラーは、IDI_APPLICATION のクラスで初めて作るウィンドウなら最初のメッセージの前に ERROR_INVALID_HANDLE にし、続けてプロセスで最初の GetSystemMetrics の準備 (AdjustWindowRect(Ex) と共にする) がまだなら 0 にし、スレッドに他のウィンドウが無ければ WM_NCCREATE の後でも 0 にする。メニューを渡さずクラスに lpszMenuName があれば、クラスのモジュールのその資源のメニューを新しく作って持たせる。メニューはポップアップにも持たせられる (題名の欄の無いウィンドウの WM_NCCALCSIZE は WM_UAHMEASUREMENUITEM を送らない)。様式 0 の重なるウィンドウは題名の欄 (WS_CAPTION) を足す。クラス STATIC の様式 0・拡張の様式 0 の親の無いウィンドウは、手続きを ControlProc の入口にし、作成のメッセージを送らずに同じ様式・長方形 (大きさ 0 は追う大きさの最小) で題名を持たせて作り、最後のエラーを 0 にし、WM_DWMNCRENDERINGCHANGED (1) を投函する。riched32 を読み込んだ後の RICHEDIT は、見えないダイアログの子として題 \"\" で作るときだけ扱い、WS_VSCROLL を外して WS_EX_CLIENTEDGE を足し、ダイアログの縁だけ内に入れ、最後のエラーを ERROR_ACCESS_DENIED にし、ダイアログへ WM_PARENTNOTIFY を送る。ゲストのクラスの隠れたウィンドウの子に、STATIC (文字の左・中央・右) と BUTTON (押しボタン・既定の押しボタン・チェックボックス) を作れる: 渡した様式のまま (拡張の様式 0) 親のクライアントの座標に置き、プロセスでそのクラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY (WM_CREATE と番号) を送って子を返す。プロセスで最初の、作成の中で子を持ったウィンドウの作成は、終わりに最後のエラーを 0 にする。WS_BORDER だけの重なるウィンドウは様式に WS_CAPTION を足し、WS_EX_TOPMOST はそのまま持つ。WS_CHILD は、同じスレッドの生きた親の無いウィンドウの子として、ゲストのクラスのウィンドウを親のクライアントの左上からの位置に作る: 様式は WS_VISIBLE・WS_CLIPSIBLINGS・WS_CLIPCHILDREN と下の 16 ビット、拡張の様式は WS_EX_CLIENTEDGE (クライアントが四辺で 2 だけ内)・WS_EX_CONTROLPARENT。子へ WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE (親のクライアントの左上から)、親へ WM_PARENTNOTIFY (WM_CREATE と番号の下の 16 ビット)、WS_VISIBLE なら子へ WM_SHOWWINDOW (1) を送り、最後のエラーは変えない。WM_NCCREATE が 0 なら WM_NCDESTROY だけ、WM_CREATE が -1 なら DestroyWindow と同じ順で壊して 0。道具のウィンドウ (WS_EX_TOOLWINDOW の題名の欄とシステムメニューだけの重なるウィンドウ) も作る。 枠の無い隠れたポップアップは WS_EX_TOOLWINDOW でもよく、メッセージと長方形は変わらない。 WS_VISIBLE は題名の欄・システムメニュー・最小化のボタンのある大きさ 0 のポップアップだけ (他のアプリが前面で活性のウィンドウが無いとき): 作る列の後に、隠れて作ってから ShowWindow(SW_SHOW) を呼ぶのと同じ列 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで) を送り、ハンドルを返す (guest/createvis.golden)。 システムのクラス (SysTabControl32・ComboBox など) を引き継いだゲストのクラスの隠れた子も、手続きが CallWindowProcA で元の手続きへ渡せば同じ順に作れる。WS_VISIBLE の子を見える親の中に作ると、作成の後に見せる列を送り、枠と背景は最初の WM_PAINT で描く。"
+contract = "隠れた WS_POPUP (WS_CLIPSIBLINGS・WS_CLIPCHILDREN は可。様式に WS_CLIPSIBLINGS を足し、題名の欄・システムメニュー・最小化のボタンのあるもの (最大化のボタン・大きさを変える枠を足してもよい) は拡張の様式に WS_EX_WINDOWEDGE を足し、WM_GETMINMAXINFO は大きさを変える枠のあるものだけに送る。位置と大きさの四つとも CW_USEDEFAULT なら左上 (0, 0) と大きさ 0) と、題名の欄 (WS_CAPTION、WS_SYSMENU・WS_MINIMIZEBOX は可) の隠れた重なるウィンドウを作る。重なるウィンドウは様式に WS_CLIPSIBLINGS、拡張の様式に WS_EX_WINDOWEDGE を足し、CW_USEDEFAULT の位置を画面の中の決まった位置にし、まず WM_GETMINMAXINFO (画面を枠の幅だけ広げた最大の大きさ、枠の幅の負の最大の位置、SM_CXMINTRACK・SM_CXMAXTRACK の組) を送って、答えの追う大きさの範囲に大きさを収める。手続きへ WM_NCCREATE (CREATESTRUCTA。位置は決めた位置、拡張の様式は決めたもの、様式と大きさは渡したもの)、WM_NCCALCSIZE (wParam 0、画面の座標のウィンドウの長方形。戻った長方形がクライアント)、WM_CREATE (同じ CREATESTRUCTA)、ポップアップだけ WM_SIZE (SIZE_RESTORED、クライアントの幅と高さ) と WM_MOVE (クライアントの左上) の順に送り、ハンドルを返す (重なるウィンドウの WM_SIZE と WM_MOVE は見せるときに送る)。親に渡した同じスレッドの親の無いウィンドウは持ち主になる (送るメッセージは持ち主の無いときと同じ)。クラスが無ければ 0 と ERROR_CANNOT_FIND_WND_CLASS。最後のエラーは、IDI_APPLICATION のクラスで初めて作るウィンドウなら最初のメッセージの前に ERROR_INVALID_HANDLE にし、続けてプロセスで最初の GetSystemMetrics の準備 (AdjustWindowRect(Ex) と共にする) がまだなら 0 にし、スレッドに他のウィンドウが無ければ WM_NCCREATE の後でも 0 にする。メニューを渡さずクラスに lpszMenuName があれば、クラスのモジュールのその資源のメニューを新しく作って持たせる。メニューはポップアップにも持たせられる (題名の欄の無いウィンドウの WM_NCCALCSIZE は WM_UAHMEASUREMENUITEM を送らない)。様式 0 の重なるウィンドウは題名の欄 (WS_CAPTION) を足す。クラス STATIC の様式 0・拡張の様式 0 の親の無いウィンドウは、手続きを ControlProc の入口にし、作成のメッセージを送らずに同じ様式・長方形 (大きさ 0 は追う大きさの最小) で題名を持たせて作り、最後のエラーを 0 にし、WM_DWMNCRENDERINGCHANGED (1) を投函する。riched32 を読み込んだ後の RICHEDIT は、見えないダイアログの子として題 \"\" で作るときだけ扱い、WS_VSCROLL を外して WS_EX_CLIENTEDGE を足し、ダイアログの縁だけ内に入れ、最後のエラーを ERROR_ACCESS_DENIED にし、ダイアログへ WM_PARENTNOTIFY を送る。ゲストのクラスの隠れたウィンドウの子に、STATIC (文字の左・中央・右) と BUTTON (押しボタン・既定の押しボタン・チェックボックス) を作れる: 渡した様式のまま (拡張の様式 0) 親のクライアントの座標に置き、プロセスでそのクラスの最初のウィンドウなら最後のエラーを 0 にし、親へ WM_PARENTNOTIFY (WM_CREATE と番号) を送って子を返す。プロセスで最初の、作成の中で子を持ったウィンドウの作成は、終わりに最後のエラーを 0 にする。WS_BORDER だけの重なるウィンドウは様式に WS_CAPTION を足し、WS_EX_TOPMOST はそのまま持つ。WS_CHILD は、同じスレッドの生きた親の無いウィンドウの子として、ゲストのクラスのウィンドウを親のクライアントの左上からの位置に作る: 様式は WS_VISIBLE・WS_CLIPSIBLINGS・WS_CLIPCHILDREN と下の 16 ビット、拡張の様式は WS_EX_CLIENTEDGE (クライアントが四辺で 2 だけ内)・WS_EX_CONTROLPARENT。子へ WM_NCCREATE・WM_NCCALCSIZE・WM_CREATE・WM_SIZE・WM_MOVE (親のクライアントの左上から)、親へ WM_PARENTNOTIFY (WM_CREATE と番号の下の 16 ビット)、WS_VISIBLE なら子へ WM_SHOWWINDOW (1) を送り、最後のエラーは変えない。WM_NCCREATE が 0 なら WM_NCDESTROY だけ、WM_CREATE が -1 なら DestroyWindow と同じ順で壊して 0。道具のウィンドウ (WS_EX_TOOLWINDOW の題名の欄とシステムメニューだけの重なるウィンドウ) も作る。枠の無い隠れたポップアップは WS_EX_TOOLWINDOW でもよく、メッセージと長方形は変わらない。WS_VISIBLE は題名の欄・システムメニュー・最小化のボタンのある大きさ 0 のポップアップだけ (他のアプリが前面で活性のウィンドウが無いとき): 作る列の後に、隠れて作ってから ShowWindow(SW_SHOW) を呼ぶのと同じ列 (WM_SHOWWINDOW から WM_WINDOWPOSCHANGED まで) を送り、ハンドルを返す (guest/createvis.golden)。クラスに小さいアイコンが無く、クラスのアイコンが資源のアイコンなら、題名の欄のある最初のウィンドウだけが最初のメッセージの前に最後のエラーを 0 にする。システムのクラス (SysTabControl32・ComboBox など) を引き継いだゲストのクラスの隠れた子も、手続きが CallWindowProcA で元の手続きへ渡せば同じ順に作れる。WS_VISIBLE の子を見える親の中に作ると、作成の後に見せる列を送り、枠と背景は最初の WM_PAINT で描く。"
 unsupported = ["User32Case::WideClass", "User32Case::FirstSharedMetricsCall", "User32Case::UnmeasuredClassIcon", "User32Case::OtherThanHiddenPopup", "User32Case::OtherOverlappedStyle", "User32Case::ExtendedStyle", "User32Case::MissingOwner", "User32Case::OtherThreadOwner", "User32Case::ChildOwner", "User32Case::OwnerNotAlive", "User32Case::NotMenuMenuHandle", "User32Case::MissingClassMenuWithWindows", "User32Case::NonAsciiMenuName", "User32Case::ModuleWithoutResources", "User32Case::ExtendedMenuResource", "User32Case::OtherWindowMenu", "User32Case::DefaultSize", "User32Case::DefaultOnlyOneCoordinate", "User32Case::PopupDefaultPosition", "User32Case::SystemClass", "User32Case::CreateRefused", "User32Case::NameOver256Bytes", "User32Case::GlobalClassLookup", "User32Case::RichEditOutsideDialog", "User32Case::UnmeasuredRichEditClass", "User32Case::UnmeasuredRichEditCreation", "User32Case::OtherTopStaticStyle", "User32Case::TopStaticAmongWindows", "User32Case::ChildOfVisibleWindow", "User32Case::NegativeControlSize", "User32Case::UnmeasuredControlStyle", "User32Case::ChildStyle", "User32Case::ChildPlacement", "User32Case::MissingParent", "User32Case::OtherThreadParent", "User32Case::ChildOfChild", "User32Case::ParentNotAlive", "User32Case::ChildClassSystem", "User32Case::ChildClassMenu", "User32Case::UnmeasuredVisiblePopup", "User32Case::VisibleUnderOtherForeground", "User32Case::ControlParent"]
 verified = ["ovlzero.golden: proc, window, style, rects", "ovlstatic.golden: window, style, rects, text, peeked", "popsized.golden: maximizable.made, maximizable.style, captioned.made, captioned.style, thick.msg, thick.made, thick.style, plain.made", "window.golden: (create: begin から create: end まで)", "frame.golden: (create.sdl: begin から create.sdl: end まで、create.placed: begin から create.placed: end まで)", "frame.golden: create.sdl.ok, create.placed.ok", "delphiapp.golden: create.ok, app", "createerr.golden: (create の全ての行)", "popdefault.golden: captioned.msg, captioned.window, captioned.client, captioned.style, plain.window, plain.style", "classmenu.golden: overlapped.made, overlapped.client, popup.made, popup.client", "classnomenu.golden: ascii.made, sjis.made, number.made", "popmenu.golden: plain.msg, plain.made, plain.client, captioned.msg, captioned.made", "richedit.golden: create, rich.style, rich.class, rich", "bootdlg.golden: made.win, made.text, made.check, made.ok", "ctlpaint.golden: make", "createend.golden: first.plain, alone.child, beside.child", "createkids.golden: outside, inside, inside.again", "toolpopup.golden: tool.default, tool.logged", "childwin.golden: first result, second result, third result", "childlate.golden: first result, second result", "createvis.golden: create.call, window, state, rects, peek", "fgchain.golden: c window", "qlieform.golden: create", "qlieconf.golden: tabs result, sheet result, group result, combo result", "childshow.golden: second", "sysclass.golden: create", "childdlgerr.golden: (全ての行)"]
 
 [[api]]
 module = "user32"
 name = "CreateWindowExW"
-contract = "W で登録したクラスのウィンドウを CreateWindowExA と同じ順で作る (CREATESTRUCTW の名前は UTF-16 の渡したポインタ)。デスクトップを親にした重なるウィンドウは、CREATESTRUCT の親は渡したまま、持ち主も親も無いウィンドウになる。STATIC と RICHEDIT は扱わない。"
+contract = "W で登録したクラスのウィンドウを CreateWindowExA と同じ順で作る (CREATESTRUCTW の名前は UTF-16 の渡したポインタ)。デスクトップを親にした重なるウィンドウは、CREATESTRUCT の親は渡したまま、持ち主も親も無いウィンドウになる。STATIC と RICHEDIT は扱わない。 WS_EX_APPWINDOW は題名の欄・システムメニュー・最小化のボタンのポップアップで扱い、枠は変わらない。 クラスに小さいアイコンが無く、クラスのアイコンが資源のアイコンなら、題名の欄のある最初のウィンドウだけが最初のメッセージの前に最後のエラーを 0 にする。"
 unsupported = [
     "User32Case::FirstSharedMetricsCall",
     "User32Case::UnmeasuredClassIcon",
@@ -12731,7 +12906,7 @@ unsupported = [
     "User32Case::ClassNameOver256Words",
     "User32Case::VisibleUnderOtherForeground",
 ]
-verified = ["widewin.golden: (create.call から style まで)", "classdc.golden: window"]
+verified = ["widewin.golden: (create.call から style まで)", "classdc.golden: window", "bgiwin.golden: created", "ownerr.golden: plain, owndc, icon, appwindow, cursor, all"]
 
 [[api]]
 module = "user32"
@@ -12743,56 +12918,16 @@ verified = ["dialog.golden: defid, font.present, font.object, font.height, font.
 [[api]]
 module = "user32"
 name = "DefWindowProcA"
-contract = "WM_WINDOWPOSCHANGING は SWP_NOSIZE が無ければ重なるウィンドウに WM_GETMINMAXINFO を送り、答えの範囲に移す先の大きさを収めて 0。WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコン (無ければ 0) を返す。替わるときだけ最後のエラーを ERROR_INVALID_HANDLE にし、題名の欄が見えていれば WM_NCUAHDRAWCAPTION (0x200C) を送る。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウは、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和と続く組の字詰め + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_DISPLAYCHANGE・WM_STYLECHANGING・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシ (システムの色の番号 + 1 ならその色) で塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの位置が変われば (SWP_NOCLIENTMOVE が無ければ) WM_MOVE、大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0。WM_CANCELMODE (マウスを捕まえていないとき)・WM_ENABLE・WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。メニューの行の無い題名の欄のあるウィンドウの WM_NCACTIVATE は、見えるかどうかによらずウィンドウで最初の一度だけ WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (プロセスで最初の一度は最後のエラーを 0 に)、二度目からは何も送らずに TRUE。WM_STYLECHANGED は様式が変わらなければ 0。拡張様式が変わった題名の欄のあるメニューの無いウィンドウで、まだ WM_GETICON を送っていなければ (枠の変化・WM_NCACTIVATE・WM_STYLECHANGED で共通の一度)、ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って 0 (プロセスで最初の一度は最後のエラーを 0 に)。ImmAssociateContext で入力文脈を外したウィンドウの WM_IME_SETCONTEXT は WM_IME_NOTIFY を送らずに 0。WM_SETFONT・WM_GETFONT は何もせず 0。位置だけの変わった WM_WINDOWPOSCHANGED は WM_MOVE だけを送る。子のあるウィンドウの WM_CTLCOLOR* は DC の文字と背景の色を置いてブラシを返し、WM_PARENTNOTIFY は 0。WM_SETCURSOR は、子なら先に親へ同じ引数で送り、親が 0 を答えれば、大きさを変える当たりは枠の無いウィンドウと大きさを変える枠のあるウィンドウなら向きの矢印で 1、題名の欄だけのウィンドウなら IDC_ARROW で 0、マウスのメッセージのある HTCLIENT はクラスのカーソル (無ければ NULL) で 0、他は IDC_ARROW で 0。ウィンドウの引数が NULL なら何もせず 0。最後のエラーは変えない。WM_CTLCOLOR* は DC の文字と背景の色をシステムの色にしてシステムの色のブラシを返す。WM_MOUSEACTIVATE は親に送った答えか、親が無ければクライアントで MA_ACTIVATE。WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0。WM_SYNCPAINT (4) は WM_NCPAINT (1) と WM_ERASEBKGND を送って 0。"
-unsupported = ["User32Case::TruncateDoubleByteTitle", "User32Case::CancelModeWithCapture", "User32Case::WindowPosSizeOtherStyle", "User32Case::StyleChangedOtherIndex", "User32Case::StyleChangedOtherWindow", "User32Case::OtherSetIcon", "User32Case::OtherGetIcon", "User32Case::OtherLowMessage", "User32Case::ResourceIdTitle", "User32Case::NameOver256Bytes", "User32Case::DestroyDyingWindow", "User32Case::ActivateInactiveWindow", "Gdi32Case::ClassBrushNotBrush", "User32Case::PartialNcPaintWithMenu", "User32Case::NcPaintInactiveWithMenu", "User32Case::DrawWithoutMenuBar", "User32Case::DrawDestroyedMenuBar", "User32Case::DrawUnlaidMenuBar", "User32Case::DrawTopItemWithMark", "User32Case::DrawGrayTopItem", "User32Case::LayOutGrayTopItem", "User32Case::DrawItemOutOfRange", "User32Case::NcHitTestOnFrame", "User32Case::NcCalcSizeOtherWparam", "User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "User32Case::NcCalcSizeMenuWindow", "User32Case::UnmeasuredCharWidth", "User32Case::DestroyedMenu", "User32Case::MenuWithoutItems", "User32Case::ItemOverflowsRow", "User32Case::TooManyItems", "User32Case::DestroyedWhileMeasuring", "User32Case::RemovedWhileMeasuring", "User32Case::UahMeasureNotMenu", "User32Case::UahMeasureOutOfRange", "User32Case::NonDefaultAnswer", "User32Case::UahMeasureChanged", "User32Case::SetCursorAcrossFamily", "User32Case::SizingCursorOtherFrame", "User32Case::MenuInitAnswer", "User32Case::MouseActivateOffClient", "User32Case::UnmeasuredUiState", "User32Case::OtherSyncPaint", "User32Case::TitleNotAnsi", "User32Case::OtherEncodingText"]
+contract = "WM_WINDOWPOSCHANGING は SWP_NOSIZE が無ければ重なるウィンドウに WM_GETMINMAXINFO を送り、答えの範囲に移す先の大きさを収めて 0。WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコン (無ければ 0) を返す。替わるときだけ最後のエラーを ERROR_INVALID_HANDLE にし、題名の欄が見えていれば WM_NCUAHDRAWCAPTION (0x200C) を送る。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウは、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和と続く組の字詰め + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_DISPLAYCHANGE・WM_STYLECHANGING・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシ (システムの色の番号 + 1 ならその色) で塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの位置が変われば (SWP_NOCLIENTMOVE が無ければ) WM_MOVE、大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0。WM_CANCELMODE (マウスを捕まえていないとき)・WM_ENABLE・WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。メニューの行の無い題名の欄のあるウィンドウの WM_NCACTIVATE は、見えるかどうかによらずウィンドウで最初の一度だけ WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (プロセスで最初の一度は最後のエラーを 0 に)、二度目からは何も送らずに TRUE。WM_STYLECHANGED は様式が変わらなければ 0。拡張様式が変わった題名の欄のあるメニューの無いウィンドウで、まだ WM_GETICON を送っていなければ (枠の変化・WM_NCACTIVATE・WM_STYLECHANGED で共通の一度)、ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って 0 (プロセスで最初の一度は最後のエラーを 0 に)。ImmAssociateContext で入力文脈を外したウィンドウの WM_IME_SETCONTEXT は WM_IME_NOTIFY を送らずに 0。WM_SETFONT・WM_GETFONT は何もせず 0。位置だけの変わった WM_WINDOWPOSCHANGED は WM_MOVE だけを送る。子のあるウィンドウの WM_CTLCOLOR* は DC の文字と背景の色を置いてブラシを返し、WM_PARENTNOTIFY は 0。WM_SETCURSOR は、子なら先に親へ同じ引数で送り、親が 0 を答えれば、大きさを変える当たりは枠の無いウィンドウと大きさを変える枠のあるウィンドウなら向きの矢印で 1、題名の欄だけのウィンドウなら IDC_ARROW で 0、マウスのメッセージのある HTCLIENT はクラスのカーソル (無ければ NULL) で 0、他は IDC_ARROW で 0。ウィンドウの引数が NULL なら何もせず 0。最後のエラーは変えない。WM_CTLCOLOR* は DC の文字と背景の色をシステムの色にしてシステムの色のブラシを返す。WM_MOUSEACTIVATE は親に送った答えか、親が無ければクライアントで MA_ACTIVATE。WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0。WM_SYNCPAINT (4) は WM_NCPAINT (1) と WM_ERASEBKGND を送って 0。WM_SETICON (ICON_SMALL) は隠れたウィンドウの小さいアイコンを替えて前のアイコン (無ければ 0) を返し、最後のエラーを変えない。その後の WM_GETICON は ICON_SMALL でも ICON_SMALL2 でも替えた小さいアイコン。題名の欄のアイコンを尋ねる段は、ICON_SMALL2 に 0 でない答えが返れば後の二つを送らない。WM_WINDOWPOSCHANGED はクライアントの位置だけが変われば WM_MOVE だけを送る。"
+unsupported = ["User32Case::TruncateDoubleByteTitle", "User32Case::CancelModeWithCapture", "User32Case::WindowPosSizeOtherStyle", "User32Case::StyleChangedOtherIndex", "User32Case::StyleChangedOtherWindow", "User32Case::OtherSetIcon", "User32Case::OtherGetIcon", "User32Case::OtherLowMessage", "User32Case::ResourceIdTitle", "User32Case::NameOver256Bytes", "User32Case::DestroyDyingWindow", "User32Case::ActivateInactiveWindow", "Gdi32Case::ClassBrushNotBrush", "User32Case::PartialNcPaintWithMenu", "User32Case::NcPaintInactiveWithMenu", "User32Case::DrawWithoutMenuBar", "User32Case::DrawDestroyedMenuBar", "User32Case::DrawUnlaidMenuBar", "User32Case::DrawTopItemWithMark", "User32Case::DrawGrayTopItem", "User32Case::LayOutGrayTopItem", "User32Case::DrawItemOutOfRange", "User32Case::NcHitTestOnFrame", "User32Case::NcCalcSizeOtherWparam", "User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "User32Case::NcCalcSizeMenuWindow", "User32Case::UnmeasuredCharWidth", "User32Case::DestroyedMenu", "User32Case::MenuWithoutItems", "User32Case::ItemOverflowsRow", "User32Case::TooManyItems", "User32Case::DestroyedWhileMeasuring", "User32Case::RemovedWhileMeasuring", "User32Case::UahMeasureNotMenu", "User32Case::UahMeasureOutOfRange", "User32Case::NonDefaultAnswer", "User32Case::UahMeasureChanged", "User32Case::SetCursorAcrossFamily", "User32Case::SizingCursorOtherFrame", "User32Case::MenuInitAnswer", "User32Case::MouseActivateOffClient", "User32Case::UnmeasuredUiState", "User32Case::OtherSyncPaint", "User32Case::TitleNotAnsi", "User32Case::OtherEncodingText", "User32Case::BigIconFromSetSmallIcon", "User32Case::SetIconOtherState"]
 verified = ["fullwin.golden: style, exstyle, display, widen, widebar", "movewin.golden: move, move.again, move.other", "dragaccept.golden: on, framed.drawmenubar, activated.ncactivate, styled.on, styled.ncactivate", "translateaccel.golden: defproc.command, defproc.initmenu, defproc.initmenupopup, defproc.uninitmenupopup", "menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext", "delphiapp.golden: geticon.big.before, seticon.big, seticon.big.again, geticon.big, geticon.small", "ncactcap.golden: hidden_empty.off, hidden_empty.on, hidden_sized.off, hidden_sized.on, shown_empty.on, shown_empty.off", "flatsb.golden: setfont, getfont, setfont.direct, place.move.same.size", "defctl.golden: color, parentnotify", "iconvis.golden: (全ての行)", "setcurdef.golden: (全ての行)", "classcursor.golden: (全ての行)", "dxclick.golden: msg", "menu.ja-golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "menuchars.ja-golden: (text・single・row の全ての行)", "menupairs.golden: (ascii・pair・text の全ての行)", "menupairs.ja-golden: (ascii・pair・long・wide・text の全ての行)", "swpmenu.golden: (手続きが DefWindowProcA へ渡す全ての行)", "otherwin.golden: show"]
 
 [[api]]
 module = "user32"
 name = "DefWindowProcW"
 contract = "DefWindowProcA と同じ処理を W で登録したクラスのウィンドウにする。WM_SETTEXT・WM_NCCREATE の題名は UTF-16 で読み、WM_GETTEXT は UTF-16 の単位で大きさ - 1 まで (大きさは符号の無い数。負でも全て) 写して 0 を書き、写した単位の数を返す。"
-unsupported = [
-    "User32Case::OtherEncodingText",
-    "User32Case::WindowPosSizeOtherStyle",
-    "User32Case::StyleChangedOtherIndex",
-    "User32Case::StyleChangedOtherWindow",
-    "User32Case::OtherSetIcon",
-    "User32Case::SetCursorAcrossFamily",
-    "User32Case::OtherGetIcon",
-    "User32Case::OtherLowMessage",
-    "User32Case::ResourceIdTitle",
-    "User32Case::DestroyDyingWindow",
-    "User32Case::ActivateInactiveWindow",
-    "Gdi32Case::ClassBrushNotBrush",
-    "User32Case::PartialNcPaintWithMenu",
-    "User32Case::NcPaintInactiveWithMenu",
-    "User32Case::DrawWithoutMenuBar",
-    "User32Case::DrawDestroyedMenuBar",
-    "User32Case::DrawUnlaidMenuBar",
-    "User32Case::DrawTopItemWithMark",
-    "User32Case::DrawGrayTopItem",
-    "User32Case::LayOutGrayTopItem",
-    "User32Case::DrawItemOutOfRange",
-    "User32Case::SizingCursorOtherFrame",
-    "User32Case::NcHitTestOnFrame",
-    "User32Case::NcCalcSizeOtherWparam",
-    "User32Case::UnmeasuredStyleFrame",
-    "User32Case::UnmeasuredExtendedStyleFrame",
-    "User32Case::NcCalcSizeMenuWindow",
-    "User32Case::UnmeasuredCharWidth",
-    "User32Case::DestroyedMenu",
-    "User32Case::MenuWithoutItems",
-    "User32Case::ItemOverflowsRow",
-    "User32Case::TooManyItems",
-    "User32Case::DestroyedWhileMeasuring",
-    "User32Case::RemovedWhileMeasuring",
-    "User32Case::UahMeasureNotMenu",
-    "User32Case::UahMeasureOutOfRange",
-    "User32Case::NonDefaultAnswer",
-    "User32Case::UahMeasureChanged",
-    "User32Case::ControlTextTooLong",
-]
-verified = ["widewin.golden: (手続きが DefWindowProcW へ渡す全ての行)", "classdc.golden: window, destroy0, destroy1"]
+unsupported = ["User32Case::OtherEncodingText", "User32Case::WindowPosSizeOtherStyle", "User32Case::StyleChangedOtherIndex", "User32Case::StyleChangedOtherWindow", "User32Case::OtherSetIcon", "User32Case::SetCursorAcrossFamily", "User32Case::OtherGetIcon", "User32Case::OtherLowMessage", "User32Case::ResourceIdTitle", "User32Case::DestroyDyingWindow", "User32Case::ActivateInactiveWindow", "Gdi32Case::ClassBrushNotBrush", "User32Case::PartialNcPaintWithMenu", "User32Case::NcPaintInactiveWithMenu", "User32Case::DrawWithoutMenuBar", "User32Case::DrawDestroyedMenuBar", "User32Case::DrawUnlaidMenuBar", "User32Case::DrawTopItemWithMark", "User32Case::DrawGrayTopItem", "User32Case::LayOutGrayTopItem", "User32Case::DrawItemOutOfRange", "User32Case::SizingCursorOtherFrame", "User32Case::NcHitTestOnFrame", "User32Case::NcCalcSizeOtherWparam", "User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "User32Case::NcCalcSizeMenuWindow", "User32Case::UnmeasuredCharWidth", "User32Case::DestroyedMenu", "User32Case::MenuWithoutItems", "User32Case::ItemOverflowsRow", "User32Case::TooManyItems", "User32Case::DestroyedWhileMeasuring", "User32Case::RemovedWhileMeasuring", "User32Case::UahMeasureNotMenu", "User32Case::UahMeasureOutOfRange", "User32Case::NonDefaultAnswer", "User32Case::UahMeasureChanged", "User32Case::ControlTextTooLong", "User32Case::BigIconFromSetSmallIcon", "User32Case::SetIconOtherState"]
+verified = ["widewin.golden: (手続きが DefWindowProcW へ渡す全ての行)", "classdc.golden: window, destroy0, destroy1", "bgiwin.golden: seticon, geticon, seticon2"]
 
 [[api]]
 module = "user32"
@@ -12856,6 +12991,13 @@ name = "DispatchMessageA"
 contract = "WM_TIMER で lParam があれば、登録したその TIMERPROC を (hwnd, WM_TIMER, 番号, ミリ秒の時刻) で呼び、手続きの EAX を返す。hwnd が NULL なら 0。他はウィンドウの手続きを呼んでその結果を返す。WM_PAINT の手続きが描き直しを済ませずに戻って消去が残っていれば、続けて WM_ERASEBKGND を一度送る (更新の領域は残り、答えは WM_PAINT の手続きの結果)。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。"
 unsupported = ["User32Case::TimerWithoutProc", "User32Case::MessageToOtherThreadWindow"]
 verified = ["window.golden: dispatch, timerproc.hwnd, timerproc.msg, timerproc.id, timerproc.calls", "enddisp.golden: dispatch, rest"]
+
+[[api]]
+module = "user32"
+name = "DispatchMessageW"
+contract = "ウィンドウの手続きを呼んでその値を返す。ウィンドウの無いメッセージは 0。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::TimerWithoutProc", "User32Case::MessageToOtherThreadWindow", "User32Case::OtherEncodingText"]
+verified = ["msgwide.golden: dispatch.wide, dispatch.ansi, dispatch.thread, dispatch.key, dispatch.char, dispatch.gone"]
 
 [[api]]
 module = "user32"
@@ -12961,6 +13103,13 @@ name = "FindWindowExA"
 contract = "親の直の子だけを Z 順に、after が NULL なら最初の子から、子なら次の子から見て、クラス (名前は大文字と小文字を区別しない、アトム、NULL は全て) と題 (FindWindowA と同じ照合) の当たる最初の子を返す。無ければ 0。最後のエラーは変えず、何も送らない。CBS_DROPDOWN の ComboBox の子は中の Edit (番号 1001) だけ。"
 unsupported = ["User32Case::NameOver256Bytes", "User32Case::FindTitleNonAsciiIn1252", "User32Case::FindUnregisteredClass", "User32Case::FindChildOfNoWindow", "User32Case::FindAmongVisible", "User32Case::FindAfterNotChild", "User32Case::FindWithDyingWindow", "User32Case::FindEditTitle"]
 verified = ["comboedit.golden: find.combo.edit, find.combo.any, find.combo.after, find.combo.title, find.combo.static, find.dialog.edit, find.dialog.combo, inner.id, inner.class, inner.left"]
+
+[[api]]
+module = "user32"
+name = "FindWindowW"
+contract = "FindWindowA と同じ規則で、クラスと題を UTF-16 で受ける。最後のエラーは変えない。"
+unsupported = ["User32Case::NameOver256Bytes", "User32Case::ComboListWindow", "User32Case::FindWithDyingWindow", "User32Case::FindAmongVisible"]
+verified = ["msgwide.golden: find.class, find.class_fold, find.both, find.title, find.title_fold, find.other_title, find.no_class"]
 
 [[api]]
 module = "user32"
@@ -13248,6 +13397,13 @@ verified = ["window.golden: get.range, get.rest, get.timer, get.wait, get.thread
 
 [[api]]
 module = "user32"
+name = "GetMessageW"
+contract = "GetMessageA と同じ選び方と順で取り出し、WM_QUIT なら 0。"
+unsupported = []
+verified = ["msgwide.golden: get.wide, get.thread, get.quit"]
+
+[[api]]
+module = "user32"
 name = "GetMonitorInfoA"
 contract = "画面 (0x00010001) でない値 (NULL・次の値も) は ERROR_INVALID_MONITOR_HANDLE で FALSE (cbSize より先)。cbSize 40 と 72 の他は ERROR_INVALID_PARAMETER で FALSE。画面の矩形、作業の領域 (SPI_GETWORKAREA と同じ)、MONITORINFOF_PRIMARY を書き、72 なら装置名 \"\\\\.\\DISPLAY1\" を NUL まで書いて TRUE (最後のエラーは変えない)。読み書きできなければ access violation。"
 unsupported = ["User32Case::UnmeasuredWorkArea"]
@@ -13312,9 +13468,9 @@ verified = ["dcstate.golden: syscolor.00, syscolor.13, syscolor.30, syscolor.31,
 [[api]]
 module = "user32"
 name = "GetSystemMenu"
-contract = "GetMenuState は区切りが 0x803、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE が 0x20000000、他が 0。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。題名の欄とシステムメニュー (と最小化のボタン、最小化と最大化のボタン) の、大きさを変える枠の無い重なるウィンドウも同じ 7 項目。題名の欄のある隠れた重なるウィンドウとポップアップ (題名の欄・システムメニュー・最小化のボタンのポップアップは WS_VISIBLE で作った見えるものも) で、WS_SYSMENU があれば (枠とボタンの様式によらず) システムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。WS_SYSMENU が無ければ NULL。"
+contract = "GetMenuState は区切りが 0x803、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE が 0x20000000、他が 0。最後のエラーは変えない。ウィンドウを壊すとメニューも消える。題名の欄とシステムメニュー (と最小化のボタン、最小化と最大化のボタン) の、大きさを変える枠の無い重なるウィンドウも同じ 7 項目。題名の欄のある隠れた重なるウィンドウとポップアップ (題名の欄・システムメニュー・最小化のボタンのポップアップは WS_VISIBLE で作った見えるものも) で、WS_SYSMENU があれば (枠とボタンの様式によらず) システムメニュー (SC_RESTORE・SC_MOVE・SC_SIZE・SC_MINIMIZE・SC_MAXIMIZE・区切り・SC_CLOSE の 7 項目) を返し、何度呼んでも同じハンドル。WS_SYSMENU が無ければ NULL。NULL のウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL。"
 unsupported = ["User32Case::RevertSystemMenu", "User32Case::UnmeasuredMissingWindow", "User32Case::SystemMenuUnmeasuredStyle"]
-verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysmenuthick.golden: system, system.again, menu count", "formsys.golden: form result, maximizable result, tool result", "sysmenuvis.golden: system.call, system, same, menu count", "sysmenusingle.golden: (全ての行)", "sysmenustyle.golden: style"]
+verified = ["delphiapp.golden: sysmenu.ok, sysmenu.again, sysmenu.items", "sysmenuthick.golden: system, system.again, menu count", "formsys.golden: form result, maximizable result, tool result", "sysmenuvis.golden: system.call, system, same, menu count", "sysmenusingle.golden: (全ての行)", "sysmenustyle.golden: style", "bgiwin.golden: create.system_menu"]
 
 [[api]]
 module = "user32"
@@ -13547,24 +13703,7 @@ verified = ["curfile.golden: missing, missing.directory, color16, color16.again,
 module = "user32"
 name = "LoadCursorW"
 contract = "LoadCursorA と同じハンドルと最後のエラーを返す (名前は UTF-16)。"
-unsupported = [
-    "User32Case::NameNotNumber",
-    "User32Case::UnmeasuredIndex",
-    "User32Case::NotImageHandle",
-    "User32Case::NonAsciiResourceName",
-    "User32Case::ResourceNameWithHash",
-    "User32Case::MultilingualResource",
-    "User32Case::CursorResourceTooLarge",
-    "User32Case::UnreadableCursorResource",
-    "User32Case::BrokenCursorSet",
-    "User32Case::CursorSetMultiImage",
-    "User32Case::CursorNot32x32Mono",
-    "User32Case::ShortCursorImage",
-    "User32Case::CursorSetWithoutImage",
-    "User32Case::CursorHandlesExhausted",
-    "User32Case::ModuleWithoutResources",
-    "User32Case::NameOver256Bytes",
-]
+unsupported = ["User32Case::NameNotNumber", "User32Case::UnmeasuredIndex", "User32Case::NotImageHandle", "User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::MultilingualResource", "User32Case::CursorResourceTooLarge", "User32Case::UnreadableCursorResource", "User32Case::BrokenCursorSet", "User32Case::CursorSetMultiImage", "User32Case::CursorNot32x32Mono", "User32Case::ShortCursorImage", "User32Case::CursorSetWithoutImage", "User32Case::CursorHandlesExhausted", "User32Case::ModuleWithoutResources", "User32Case::NameOver256Bytes"]
 verified = ["loadiconw.golden: exe_cursor.0x00000065, exe_cursor.WIDEICON, cursor.0x00000000, cursor.0x00000001, cursor.0x00007eff, cursor.0x00007f00, cursor.0x00007f01, cursor.0x00007f02, cursor.0x00007f03, cursor.0x00007f04, cursor.0x00007f05, cursor.0x00007f77, cursor.0x00007f80, cursor.0x00007f81, cursor.0x00007f82, cursor.0x00007f83, cursor.0x00007f84, cursor.0x00007f85, cursor.0x00007f86, cursor.0x00007f87, cursor.0x00007f88, cursor.0x00007f89, cursor.0x00007f8a, cursor.0x00007f8b, cursor.0x00007f8c, cursor.0x00007f9f, cursor.0x00007fa0, cursor.0x0000ffff"]
 
 [[api]]
@@ -13594,9 +13733,9 @@ verified = ["loadiconw.golden: exe_icon.0x00000065, exe_icon.WIDEICON, exe_icon.
 [[api]]
 module = "user32"
 name = "LoadImageA"
-contract = "資源のディレクトリの無い実行ファイルとゲストの DLL は、名前・番号・種類・大きさ・LR_SHARED に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND。"
+contract = "資源のディレクトリの無い実行ファイルとゲストの DLL は、名前・番号・種類・大きさ・LR_SHARED に関わらず NULL と ERROR_RESOURCE_DATA_NOT_FOUND。 資源のディレクトリのあるモジュールからは、IMAGE_ICON・16x16・LR_SHARED だけの、在るアイコンの組を読む: 最後のエラーを 0 にし、(モジュール, 名前) ごとに同じ共有のハンドルを返す。LoadIconA のハンドルとは違う。"
 unsupported = ["User32Case::NullInstanceSystemImage", "User32Case::LoadFromFile", "User32Case::OtherImageType", "User32Case::NotImageHandle", "User32Case::ModuleImageWithResources"]
-verified = ["image.golden: icon.name, icon.number, icon.default_size, icon.sized, icon.shared, bitmap.name, bitmap.number, cursor.name, cursor.number"]
+verified = ["image.golden: icon.name, icon.number, icon.default_size, icon.sized, icon.shared, bitmap.name, bitmap.number, cursor.name, cursor.number", "bgiwin.golden: small.loaded"]
 
 [[api]]
 module = "user32"
@@ -13756,6 +13895,13 @@ verified = ["clipboard.golden: null.open, null.again, null.with_window, first.op
 
 [[api]]
 module = "user32"
+name = "PeekMessageW"
+contract = "PeekMessageA と同じ選び方と順で取り出す (列に入る文字は ASCII だけで、値も同じ)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+unsupported = ["User32Case::QueueStatusFilter"]
+verified = ["msgwide.golden: peek.kept, peek.ansi, peek.thread, peek.empty, peek.key, peek.char, peek.gone"]
+
+[[api]]
+module = "user32"
 name = "PostMessageA"
 contract = "ウィンドウの持ち主のスレッドの列 (hwnd が NULL なら呼んだスレッドの列) の後ろへ積み、待っている GetMessageA を起こして TRUE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。WM_USER より下は番号ごとに、そのまま積む、文字のメッセージなら wParam の下位だけを積む、ポインタを渡すメッセージなら FALSE と ERROR_MESSAGE_SYNC_ONLY のどれか。0x20000 以上の番号は FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = ["User32Case::Broadcast", "User32Case::PostedHandleMessage", "User32Case::PostedPointer", "User32Case::PostedWideText"]
@@ -13763,10 +13909,24 @@ verified = ["window.golden: post, proc.post.inside, post.destroyed, post.down, p
 
 [[api]]
 module = "user32"
+name = "PostMessageW"
+contract = "無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。他は持ち主のスレッド (NULL なら呼んだスレッド) の列へ積んで TRUE、最後のエラーは変えない。WM_USER より下の番号の扱いは PostMessageA と同じで、文字のメッセージは ASCII の一文字だけ。"
+unsupported = ["User32Case::Broadcast", "User32Case::PostedHandleMessage", "User32Case::PostedPointer", "User32Case::PostedWideWord"]
+verified = ["msgwide.golden: post.wide, post.ansi, post.null, post.key, post.gone"]
+
+[[api]]
+module = "user32"
 name = "PostQuitMessage"
 contract = "呼んだスレッドの列に終了コードを置き、待っている GetMessageA を起こす。WM_QUIT は投函したメッセージが無いときに取り出される。"
 unsupported = []
 verified = ["window.golden: get.quit, get.quit.msg, get.quit.wparam"]
+
+[[api]]
+module = "user32"
+name = "PostThreadMessageW"
+contract = "無いスレッドの番号は ERROR_INVALID_THREAD_ID で FALSE。他はスレッドの列へウィンドウの無いメッセージを積んで TRUE、最後のエラーは変えない。"
+unsupported = ["User32Case::PostedHandleMessage", "User32Case::PostedPointer", "User32Case::PostedWideWord", "User32Case::PostedThreadRefused", "User32Case::PostToThreadWithoutQueue"]
+verified = ["msgwide.golden: post.thread, post.no_thread"]
 
 [[api]]
 module = "user32"
@@ -13835,6 +13995,13 @@ name = "RegisterWindowMessageA"
 contract = "0xC000 以上の、同じ名前のグローバルのアトムとは違う番号を返し、大文字と小文字を区別しない同じ名前には同じ番号を返す (最後のエラーは変えない)。空の名前は最後のエラーを変えずに 0。番号はクラスのアトムと同じ user32 の表から取る。"
 unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow", "User32Case::NameOver256Bytes"]
 verified = ["atoms.golden: message.high, message.error, message.is_global, message.again, message.empty", "oncereg.golden: register"]
+
+[[api]]
+module = "user32"
+name = "RegisterWindowMessageW"
+contract = "名前の表は RegisterWindowMessageA と同じで、大文字と小文字を区別しない同じ名前には同じ番号。空の名前は 0。最後のエラーは変えない。"
+unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow"]
+verified = ["msgwide.golden: register.range, register.again, register.fold, register.ansi, register.other, register.empty"]
 
 [[api]]
 module = "user32"
@@ -13912,6 +14079,13 @@ name = "SendMessageA"
 contract = "同じスレッドのウィンドウの手続きをその場で呼び (入れ子にできる)、その結果を返す。別のスレッド (別のプロセスのものも) のウィンドウへは、そのスレッドがメッセージを取り出すときに投函より先に手続きを呼び (手続きの中の InSendMessage は TRUE)、その戻り値を答える。無いウィンドウは 0 と ERROR_INVALID_WINDOW_HANDLE。sake の手続きのコントロールは BM_GETCHECK・BM_SETCHECK・BM_GETSTATE・BM_SETSTATE・BM_SETSTYLE・CB_ADDSTRING・CB_GETCOUNT・CB_GETCURSEL・CB_GETLBTEXT・CB_GETLBTEXTLEN・CB_SETCURSEL を実機と同じく受ける。BM_SETCHECK は印を替えて (変わるときだけ) 描き直す。BM_CLICK と、ボタンへの WM_LBUTTONDOWN・WM_LBUTTONUP は、フォーカスを移し、捕まえ、押した形に描き、放した形に描いて親へ WM_COMMAND (BN_CLICKED) を送る。"
 unsupported = ["User32Case::Broadcast", "User32Case::IndeterminateCheck", "User32Case::HiddenButtonClick", "User32Case::TopLevelControlPaint", "User32Case::DisabledControlPaint", "User32Case::ControlColorBrush", "User32Case::ControlColorChanged", "User32Case::ControlTextMarks", "User32Case::ControlTextLargerThanControl", "User32Case::UnmeasuredControlFace", "User32Case::SystemMessageToOtherProcess", "User32Case::SendToSendingThread", "User32Case::ComboUnsortedText", "User32Case::ComboInsertBeforeSelection", "User32Case::OtherEncodingText"]
 verified = ["window.golden: send.result, proc.inner.result, send.destroyed", "ctlpaint.golden: check.set, check.get, check.on, check.off, check.same, click.check, click.get, click.push, down, up, down.check, up.check", "childproc.golden: proc.0x00000000", "dxmenu.golden: combo, check, check.set, check.style, check.clear, check.state, button.style, default.style"]
+
+[[api]]
+module = "user32"
+name = "SendMessageW"
+contract = "無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。既定の IME のウィンドウへの WM_IME_CONTROL の開閉は最後のエラーを 0 にして 0。他はクラスの文字種に関わらず同じ値で手続きを呼び、その値を返す (最後のエラーは変えない)。"
+unsupported = ["User32Case::Broadcast", "User32Case::SystemMessageToOtherProcess", "User32Case::SendToSendingThread", "User32Case::OtherEncodingText"]
+verified = ["msgwide.golden: send.wide, send.ansi, send.null, send.gone"]
 
 [[api]]
 module = "user32"
@@ -14042,9 +14216,9 @@ verified = ["window.golden: timer.set, timer.thread", "timerzero.golden: zero.se
 [[api]]
 module = "user32"
 name = "SetWindowLongA"
-contract = "GWL_WNDPROC (以後のメッセージはこの手続きへ)・GWL_USERDATA・追加のバイトを書き、前の値を返す (成功でも最後のエラーは変えない)。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。GWL_STYLE は今と同じ様式か、見える、題名の欄とメニューのあるウィンドウの WS_POPUP だけの変化: WM_STYLECHANGING と WM_STYLECHANGED (wParam GWL_STYLE、STYLESTRUCT は前と後の様式) を送り、前の様式を返す。GWL_EXSTYLE は今と同じ値か、今の拡張様式に WS_EX_TOPMOST を足す値だけ: WM_STYLECHANGING の後の値は足した値、WM_STYLECHANGED の後の値は今の値で、拡張様式は変わらず、前の値を返す。GWL_ID はゲストのクラスの子の番号を替えて前の番号を返す。W で登録したクラスのウィンドウの GWL_WNDPROC は扱わない。親の無いウィンドウの様式には WS_CLIPSIBLINGS をいつも足して覚え、WM_STYLECHANGED と後の問いに足した値が出る。"
+contract = "GWL_WNDPROC (以後のメッセージはこの手続きへ)・GWL_USERDATA・追加のバイトを書き、前の値を返す (成功でも最後のエラーは変えない)。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。GWL_STYLE は今と同じ様式か、見える、題名の欄とメニューのあるウィンドウの WS_POPUP だけの変化: WM_STYLECHANGING と WM_STYLECHANGED (wParam GWL_STYLE、STYLESTRUCT は前と後の様式) を送り、前の様式を返す。GWL_EXSTYLE は今と同じ値か、今の拡張様式に WS_EX_TOPMOST を足す値だけ: WM_STYLECHANGING の後の値は足した値、WM_STYLECHANGED の後の値は今の値で、拡張様式は変わらず、前の値を返す。GWL_ID はゲストのクラスの子の番号を替えて前の番号を返す。W で登録したクラスのウィンドウの GWL_WNDPROC は扱わない。親の無いウィンドウの様式には WS_CLIPSIBLINGS をいつも足して覚え、WM_STYLECHANGED と後の問いに足した値が出る。画面の外の隠れた題名の欄のあるポップアップの様式に WS_VISIBLE だけを足すと、WM_STYLECHANGING と WM_STYLECHANGED の間に見えるようになる。"
 unsupported = ["User32Case::RewriteModuleParentId", "User32Case::ChangeStyle", "User32Case::RewriteExtendedStyle", "User32Case::StyleStructRewritten", "User32Case::ControlExtraBytes", "User32Case::OtherEncodingProc"]
-verified = ["fullwin.golden: style, exstyle, styled, plain, restored", "window.golden: userdata.old", "sdlwindow.golden: (setstyle: begin から setstyle=0x04ca0000 まで)", "sdlwindow.golden: setstyle, style.after", "ownedform.golden: exstyle result", "editchild.golden: setproc, userdata"]
+verified = ["fullwin.golden: style, exstyle, styled, plain, restored", "window.golden: userdata.old", "sdlwindow.golden: (setstyle: begin から setstyle=0x04ca0000 まで)", "sdlwindow.golden: setstyle, style.after", "ownedform.golden: exstyle result", "editchild.golden: setproc, userdata", "bgiwin.golden: style, style2"]
 
 [[api]]
 module = "user32"
@@ -14063,9 +14237,9 @@ verified = ["widewin.golden: userdata, style_set, style"]
 [[api]]
 module = "user32"
 name = "SetWindowPos"
-contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST か HWND_TOP と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (0x233 は SWP_NOZORDER も) を足したもの。0x33 は初めに最後のエラーを 0 にする。題名の欄のあるウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。@test(sake::guests swpmove::the_default_host_matches_windows) 隠れた重なるウィンドウへの SWP_NOZORDER|SWP_NOACTIVATE は MoveWindow と同じ。大きさ 0 の題名の欄のあるメニューの無いポップアップへの SWP_NOSIZE|SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW は、他に見えるウィンドウが無ければ、WM_WINDOWPOSCHANGING (渡した値)、WM_WINDOWPOSCHANGED (0x10001857) を送り、まだなら題名の欄のアイコンを尋ねて、活性にせずに見せる。もう見えていれば WM_WINDOWPOSCHANGING だけを送る。見えないゲストのクラスの子への HWND_TOP・HWND_BOTTOM と SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE は、WM_WINDOWPOSCHANGING を送り、並びが変わるなら替えて WM_WINDOWPOSCHANGED (0x181B、親のクライアントの左上からの位置) を送って TRUE。最後のエラーは変えない。隠れた題名の欄のある (メニューの無い) 重なるウィンドウを初めて置く SWP_NOZORDER | SWP_FRAMECHANGED は、WM_WINDOWPOSCHANGING (渡した値)、WM_NCCALCSIZE (wParam 1)、最後のエラーを 0 にして Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足す) を送って TRUE。ウィンドウは隠れたまま活性になる。見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。@test(sake::guests swpnoz::the_default_host_matches_windows) 子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。前面で活性の見えるフォーム (題名の欄があり、子もメニューも無い) への SWP_NOZORDER|SWP_NOACTIVATE と SWP_NOMOVE を足したものは、WM_WINDOWPOSCHANGING を送り、同じ長方形なら終わる。大きさが変われば WM_NCCALCSIZE (wParam 1)・WM_NCPAINT (描いてある所を除いた領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED を送り、クライアントの絵を左上をそろえて運び、広がった所と待っていた領域を更新の領域にする。位置だけなら WM_NCCALCSIZE を送らず、待つ領域があるときだけ WM_NCPAINT と WM_ERASEBKGND を送る。変われば最後のエラーは 0。メニューの行と題名の欄のある隠れたポップアップへの HWND_NOTOPMOST と旗 0 は、最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (渡した値) と、大きさが変われば WM_NCCALCSIZE (1) を送り、活性でなければ Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化を送り、長方形が変われば WM_WINDOWPOSCHANGED (変わらないものの旗と SWP_NOREDRAW、活性のままなら SWP_NOZORDER) と WM_UAHINITMENU を送って TRUE。@test(sake::guests swpmenu::the_default_host_matches_windows) 同じプロセスの別のスレッドの、題名の欄のあるメニューの無い隠れた重なるウィンドウを HWND_NOTOPMOST と 0x43 で見せると、WM_WINDOWPOSCHANGING・WM_SYNCPAINT (4。既定の処理が WM_NCPAINT と WM_ERASEBKGND を送る)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主のスレッドへ一つずつ送り、全ての答えの後に TRUE。活性にも前面にもしない。見えて前面なら WM_WINDOWPOSCHANGING だけ。最後のエラーは変えない。"
-unsupported = ["User32Case::MissingWindow", "User32Case::VisibleWindow", "User32Case::FirstFrameChangeInProcess", "User32Case::OtherZOrder", "User32Case::OtherSetWindowPosFlags", "User32Case::VisibleOrFrameless", "User32Case::ForegroundOrActiveElsewhere", "User32Case::PosMoveHidden", "User32Case::PosMoveOtherStyle", "User32Case::PosMoveDrawnClient", "User32Case::PosMoveInactive", "User32Case::PosSameEmptyClient", "User32Case::MoveOtherStyle", "User32Case::MoveTracked", "User32Case::PlacedChild", "User32Case::QuietShowAmongVisible", "User32Case::QuietShowOtherStyle", "User32Case::QuietShowWithArea", "User32Case::ChildWindowPos", "User32Case::ChildInShownParent", "User32Case::HideUnmeasured", "User32Case::ReshapeInactive", "User32Case::ReshapeOtherStyle", "User32Case::ReshapeWithChildren", "User32Case::ReshapeBeforeIcons", "User32Case::ReshapeOverOwnWindow", "User32Case::ReshapeWithDc", "User32Case::ReplaceVisible", "User32Case::ReplaceOtherStyle", "User32Case::ActivateHiddenInPlace", "User32Case::HiddenPlaceMoves", "User32Case::OtherProcessWindow", "User32Case::AcrossOtherStyle", "User32Case::AcrossOtherForeground", "User32Case::SendToSendingThread", "User32Case::PosFrameSizedClient", "User32Case::PosFrameOtherStyle", "User32Case::PosFrameVisible"]
-verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: (pos.call から rects まで)", "swpmove.golden: pos2, pos3", "toolpopup.golden: app.show, app.show.again", "flatsb.golden: place.move.same.size, place.again, place.size, place.move.size", "ownedtool.golden: second.top result, second.bottom result", "childlate.golden: second.top result, second.top.again result, second.bottom result", "swphide.golden: hide.call, hide, state", "formmove.golden: wide, tall, grow, shrink, mixed, move, move.back, move.grow, same, size, size.same, pending.move, pending.keep.move, pending.grow", "qlieform.golden: form.wide, form.tall, app.show, form.center, front, front.away, wide, wide.size, tall, tall.size, left, up, same", "qlieconf.golden: front result, move result, size result, bottom result, move.same result", "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top", "swpmenu.golden: pos, same, move, size, back", "otherwin.golden: show, show.again, visible.after, foreground.after_show", "widewin.golden: (move.call から rects まで)"]
+contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST か HWND_TOP と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (0x233 は SWP_NOZORDER も) を足したもの。0x33 は初めに最後のエラーを 0 にする。題名の欄のあるウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。@test(sake::guests swpmove::the_default_host_matches_windows) 隠れた重なるウィンドウへの SWP_NOZORDER|SWP_NOACTIVATE は MoveWindow と同じ。大きさ 0 の題名の欄のあるメニューの無いポップアップへの SWP_NOSIZE|SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW は、他に見えるウィンドウが無ければ、WM_WINDOWPOSCHANGING (渡した値)、WM_WINDOWPOSCHANGED (0x10001857) を送り、まだなら題名の欄のアイコンを尋ねて、活性にせずに見せる。もう見えていれば WM_WINDOWPOSCHANGING だけを送る。見えないゲストのクラスの子への HWND_TOP・HWND_BOTTOM と SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE は、WM_WINDOWPOSCHANGING を送り、並びが変わるなら替えて WM_WINDOWPOSCHANGED (0x181B、親のクライアントの左上からの位置) を送って TRUE。最後のエラーは変えない。隠れた題名の欄のある (メニューの無い) 重なるウィンドウを初めて置く SWP_NOZORDER | SWP_FRAMECHANGED は、WM_WINDOWPOSCHANGING (渡した値)、WM_NCCALCSIZE (wParam 1)、最後のエラーを 0 にして Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足す) を送って TRUE。ウィンドウは隠れたまま活性になる。題名の欄がありメニューの無い大きさのあるポップアップは、画面の外で準備してから見せる四つの形 (体験版 47d8) も扱う: 隠れたものを画面の外へ置いて見せる HWND_NOTOPMOST と 0x559 は WM_WINDOWPOSCHANGED (0x10000D59) とまだなら WM_GETICON だけ、隠す 0x59B は WM_WINDOWPOSCHANGED (0x1D9B) だけ、今と同じ大きさの 0x10A は WM_WINDOWPOSCHANGING と他のアプリを前面に残す活性化 (もう活性なら WM_WINDOWPOSCHANGING だけ。活性で違う大きさなら続けて WM_NCCALCSIZE (0x190E) と WM_WINDOWPOSCHANGED (0x110A) を送り、左上を動かさずに大きさを変える)、HWND_TOP と 0x25 は WM_WINDOWPOSCHANGING、WM_NCCALCSIZE (0x1825)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x825) を送って動かす。どれも初めに最後のエラーを 0 にする。見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。@test(sake::guests swpnoz::the_default_host_matches_windows) 子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。前面で活性の見えるフォーム (題名の欄があり、子もメニューも無い) への SWP_NOZORDER|SWP_NOACTIVATE と SWP_NOMOVE を足したものは、WM_WINDOWPOSCHANGING を送り、同じ長方形なら終わる。大きさが変われば WM_NCCALCSIZE (wParam 1)・WM_NCPAINT (描いてある所を除いた領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED を送り、クライアントの絵を左上をそろえて運び、広がった所と待っていた領域を更新の領域にする。位置だけなら WM_NCCALCSIZE を送らず、待つ領域があるときだけ WM_NCPAINT と WM_ERASEBKGND を送る。変われば最後のエラーは 0。メニューの行と題名の欄のある隠れたポップアップへの HWND_NOTOPMOST と旗 0 は、最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (渡した値) と、大きさが変われば WM_NCCALCSIZE (1) を送り、活性でなければ Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化を送り、長方形が変われば WM_WINDOWPOSCHANGED (変わらないものの旗と SWP_NOREDRAW、活性のままなら SWP_NOZORDER) と WM_UAHINITMENU を送って TRUE。@test(sake::guests swpmenu::the_default_host_matches_windows) 同じプロセスの別のスレッドの、題名の欄のあるメニューの無い隠れた重なるウィンドウを HWND_NOTOPMOST と 0x43 で見せると、WM_WINDOWPOSCHANGING・WM_SYNCPAINT (4。既定の処理が WM_NCPAINT と WM_ERASEBKGND を送る)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主のスレッドへ一つずつ送り、全ての答えの後に TRUE。活性にも前面にもしない。見えて前面なら WM_WINDOWPOSCHANGING だけ。最後のエラーは変えない。"
+unsupported = ["User32Case::MissingWindow", "User32Case::VisibleWindow", "User32Case::FirstFrameChangeInProcess", "User32Case::OtherZOrder", "User32Case::OtherSetWindowPosFlags", "User32Case::VisibleOrFrameless", "User32Case::ForegroundOrActiveElsewhere", "User32Case::PosMoveHidden", "User32Case::PosMoveOtherStyle", "User32Case::PosMoveDrawnClient", "User32Case::PosMoveInactive", "User32Case::PosSameEmptyClient", "User32Case::MoveOtherStyle", "User32Case::MoveTracked", "User32Case::PlacedChild", "User32Case::QuietShowAmongVisible", "User32Case::QuietShowOtherStyle", "User32Case::QuietShowWithArea", "User32Case::ChildWindowPos", "User32Case::ChildInShownParent", "User32Case::HideUnmeasured", "User32Case::ReshapeInactive", "User32Case::ReshapeOtherStyle", "User32Case::ReshapeWithChildren", "User32Case::ReshapeBeforeIcons", "User32Case::ReshapeOverOwnWindow", "User32Case::ReshapeWithDc", "User32Case::ReplaceVisible", "User32Case::ReplaceOtherStyle", "User32Case::ActivateHiddenInPlace", "User32Case::HiddenPlaceMoves", "User32Case::OtherProcessWindow", "User32Case::AcrossOtherStyle", "User32Case::AcrossOtherForeground", "User32Case::SendToSendingThread", "User32Case::PosFrameSizedClient", "User32Case::PosFrameOtherStyle", "User32Case::PosFrameVisible", "User32Case::OffscreenOtherStage", "User32Case::OffscreenOtherWindow"]
+verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: (pos.call から rects まで)", "swpmove.golden: pos2, pos3", "toolpopup.golden: app.show, app.show.again", "flatsb.golden: place.move.same.size, place.again, place.size, place.move.size", "ownedtool.golden: second.top result, second.bottom result", "childlate.golden: second.top result, second.top.again result, second.bottom result", "swphide.golden: hide.call, hide, state", "formmove.golden: wide, tall, grow, shrink, mixed, move, move.back, move.grow, same, size, size.same, pending.move, pending.keep.move, pending.grow", "qlieform.golden: form.wide, form.tall, app.show, form.center, front, front.away, wide, wide.size, tall, tall.size, left, up, same", "qlieconf.golden: front result, move result, size result, bottom result, move.same result", "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top", "swpmenu.golden: pos, same, move, size, back", "otherwin.golden: show, show.again, visible.after, foreground.after_show", "widewin.golden: (move.call から rects まで)", "bgiwin.golden: away, hide, size, size2, frame", "bgigrow.golden: grow, grow2, shrink, regrow, frame"]
 
 [[api]]
 module = "user32"
@@ -14094,9 +14268,9 @@ verified = ["showcursor.golden: hide, hide.again, show, show.again, show.more, h
 [[api]]
 module = "user32"
 name = "ShowWindow"
-contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。見えない親の中のコントロールは WM_SHOWWINDOW だけを送って見えるかの印を替え、前の印 (0x18 か 0) を返す。子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。メニューの行の無い大きさ 0 の枠つきのポップアップへの SW_SHOW も SW_SHOWDEFAULT と同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。見える子を隠せば親の下になっていた所が親の更新の領域になる。もう活性の、メニューの行のある隠れたポップアップへの SW_SHOW は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847。前面なら 0x50001847)、WM_UAHINITMENU の順に送って 0。もう活性の、メニューの行の無い隠れたウィンドウへの SW_SHOW は、その列から Z 順の WM_WINDOWPOSCHANGING と活性化を除いた列を送って 0。"
+contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。見えない親の中のコントロールは WM_SHOWWINDOW だけを送って見えるかの印を替え、前の印 (0x18 か 0) を返す。子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。メニューの行の無い大きさ 0 の枠つきのポップアップへの SW_SHOW も SW_SHOWDEFAULT と同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。見える子を隠せば親の下になっていた所が親の更新の領域になる。もう活性の、メニューの行のある隠れたポップアップへの SW_SHOW は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847。前面なら 0x50001847)、WM_UAHINITMENU の順に送って 0。もう活性の、メニューの行の無い隠れたウィンドウへの SW_SHOW は、その列から Z 順の WM_WINDOWPOSCHANGING と活性化を除いた列を送って 0。活性の見える枠つきのウィンドウへの SW_SHOWNORMAL は、他のアプリが前面でも前面にせず、何も送らず 0x18 で、最後のエラーも変えない。"
 unsupported = ["User32Case::ClippedChildren", "User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::OtherShowForFramed", "User32Case::ShowVisibleFramed", "User32Case::ShowFramedPopupWithArea", "User32Case::ShowFramedAfterSizeMove", "User32Case::ShowFramedForegroundElsewhere", "User32Case::ShowNormalVisible", "User32Case::OtherShowCommand", "User32Case::ShowForegroundElsewhere", "User32Case::ActivateFromSameThreadWindow", "User32Case::WindowPosRewritten", "User32Case::NcActivateRefused", "User32Case::FocusFromOtherWindow", "User32Case::PlacedChild", "User32Case::OtherShowForChild", "User32Case::ShowOwnedAmongVisible", "User32Case::ShowOwnedOtherStyle", "User32Case::ShowWithShownChild", "User32Case::RestoreHiddenFramed", "User32Case::RestoreOtherFramed", "User32Case::ShowActiveOtherForm"]
-verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible", "bootdlg.golden: show, shown", "childdlg.golden: show result, show.again result", "ownedform.golden: show result", "createvis.golden: show.call, show", "showrestore.golden: restore.call, restore, state, rects", "showagain.golden: restore.call, restore, show.call, show, state, rects", "childshow.golden: first, show, show.again, hide, hide.again, second.hide, second.show", "qlieform.golden: form.show", "showmoved.golden: show, show.again", "swpmenu.golden: show", "editchild.golden: hide", "widewin.golden: (show.call から show まで)"]
+verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible", "bootdlg.golden: show, shown", "childdlg.golden: show result, show.again result", "ownedform.golden: show result", "createvis.golden: show.call, show", "showrestore.golden: restore.call, restore, state, rects", "showagain.golden: restore.call, restore, show.call, show, state, rects", "childshow.golden: first, show, show.again, hide, hide.again, second.hide, second.show", "qlieform.golden: form.show", "showmoved.golden: show, show.again", "swpmenu.golden: show", "editchild.golden: hide", "widewin.golden: (show.call から show まで)", "bgiwin.golden: show"]
 
 [[api]]
 module = "user32"
