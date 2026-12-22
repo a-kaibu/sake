@@ -1550,6 +1550,10 @@ sake::guests gdipdeep::any_working_host_matches_windows
 sake::guests gdipdeep::the_default_host_matches_windows
 sake::guests gdipfmt::any_working_host_matches_windows
 sake::guests gdipfmt::the_default_host_matches_windows
+sake::guests gdipgfx::any_working_host_matches_windows
+sake::guests gdipgfx::the_default_host_matches_windows
+sake::guests gdiphbm::any_working_host_matches_windows
+sake::guests gdiphbm::the_default_host_matches_windows
 sake::guests gdiplg::any_working_host_matches_windows
 sake::guests gdiplg::the_default_host_matches_windows
 sake::guests gdipline::any_working_host_matches_windows
