@@ -3479,6 +3479,16 @@ clauses = []
 kani = "kernelbase_srw_acquire"
 
 [[check]]
+apis = ["kernelbase!CreateTimerQueue", "kernelbase!DeleteTimerQueue", "kernelbase!DeleteTimerQueueEx"]
+clauses = []
+kani = "pool_queue_delete"
+
+[[check]]
+apis = ["kernelbase!CreateTimerQueueTimer", "kernelbase!ChangeTimerQueueTimer", "kernelbase!DeleteTimerQueueTimer"]
+clauses = []
+kani = "pool_timer_life"
+
+[[check]]
 apis = ["kernelbase!EnterCriticalSection"]
 clauses = []
 kani = "kernelbase_critsec_enter"
@@ -3527,6 +3537,16 @@ kani = "kernelbase_critsec_leave"
 apis = ["kernelbase!PeekMessageA"]
 clauses = []
 kani = "kernelbase_peek_message"
+
+[[check]]
+apis = ["kernelbase!QueueUserWorkItem"]
+clauses = []
+kani = "pool_queue_work"
+
+[[check]]
+apis = ["kernelbase!RegisterWaitForSingleObject", "kernelbase!UnregisterWait", "kernelbase!UnregisterWaitEx"]
+clauses = []
+kani = "pool_wait_life"
 
 [[check]]
 apis = ["kernelbase!ReleaseSRWLockExclusive", "kernelbase!ReleaseSRWLockShared", "sake!RaiseStatus"]
