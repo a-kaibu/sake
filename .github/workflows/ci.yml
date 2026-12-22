@@ -436,6 +436,38 @@ jobs:
       - name: kani
         run: python3 -B scripts/ci/kani.py "$CHECK_BASE"
 
+  flux-tool:
+    # Flux をソースから作るのは約 3 分半かかる。消されたキャッシュを次の main の run で作り直し、PR の flux に作らせない。
+    name: flux-tool
+    if: github.event.action != 'closed' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: tool
+        run: scripts/ci/flux-tool.sh key >> "$GITHUB_OUTPUT"
+      - id: kept
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.flux
+            ~/.rustup/toolchains/1.*
+            ~/.rustup/toolchains/nightly-*
+          key: ${{ steps.tool.outputs.key }}
+          lookup-only: true
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: rustup show active-toolchain || rustup toolchain install
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: scripts/ci/flux-tool.sh
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.flux
+            ~/.rustup/toolchains/1.*
+            ~/.rustup/toolchains/nightly-*
+          key: ${{ steps.tool.outputs.key }}
+
   flux:
     name: flux
     needs: scope
@@ -454,16 +486,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: scripts/ci/check-base.sh
+      - id: tool
+        run: scripts/ci/flux-tool.sh key >> "$GITHUB_OUTPUT"
+      - name: Flux (main の run の flux-tool が残す)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.flux
+            ~/.rustup/toolchains/1.*
+            ~/.rustup/toolchains/nightly-*
+          key: ${{ steps.tool.outputs.key }}
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           # 鍵を変えると、ツールチェインのキャッシュを作り直す (wasm32 の標準ライブラリを足したとき)。
-          key: flux-wasm32
+          key: flux-deps
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
-          cache-directories: |
-            ~/.flux
-            ~/.rustup/toolchains
       - name: flux
         # 検査器自身が停止したときにも、検査中の関数名をログに残す。遅い関数も crate ごとに 5 つ残る。
         env:
