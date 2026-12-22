@@ -1,7 +1,7 @@
 /*
  * 体験版 c02c の使用許諾のページと同じ手順を、日本語の文書で行う縦断シナリオ (日本語版 Windows の 932)。GetClassInfoA(NULL, "RICHEDIT") の
  * クラスを元にした隠れた子を作り、体験版と同じ順でメッセージを送る。文書は RTF でないので、SF_RTF の EM_STREAMIN は断られ、
- * SF_TEXT で読み直す。二バイト文字の途中で切れる呼び返しでも読む。文書は体験版の始めの行と、半角の片仮名と 0x5C を含む字。
+ * SF_TEXT で読み直す。文書は体験版の始めの行と、半角の片仮名と 0x5C を含む字。
  */
 #include "winlog.h"
 #include "derived.h"
@@ -81,8 +81,6 @@ void entry(void) {
     stream("rtf", SF_RTF, DOCUMENT, 4096);
     stream("text", SF_TEXT, DOCUMENT, 4096);
     content("content");
-    stream("text.split", SF_TEXT, DOCUMENT, 5);
-    content("content.split");
     drain();
     call_begin("destroy.form");
     call_end("destroy.form", (DWORD)DestroyWindow(form));

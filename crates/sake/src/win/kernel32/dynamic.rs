@@ -220,7 +220,7 @@ fn count_load(kernel32: &mut Kernel32, api: &'static str, stem: &str, path: Opti
     if fresh && let Some(class) = CLASS_DLLS.iter().find(|class| class.name == stem) {
         let index = paths::matching_set(class, &kernel32.unmeasured_loads()).ok_or(unsupported(api, Kernel32Case::ClassDllUnmeasuredImports))?;
         let set = index.of(class).ok_or(state("測った組が無い"))?;
-        for &companion in class.loads.iter().chain(set.extra) {
+        for &companion in class.loads.iter().copied().flatten().chain(set.extra) {
             let (_, companion_loads) = load_state(&kernel32.table_modules, companion);
             companions.push((companion, companion_loads.checked_add(1).ok_or(unsupported(api, Kernel32Case::LoadCountOverflow))?));
         }
@@ -500,8 +500,9 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Ch
     }
     let fresh = count_load(ctx.dll_mut(), api, &stem, Some(named_path(&text)))?;
     let handle = needs::table_handle(ctx, &stem)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
-    if fresh {
-        // 表の無いクラスだけの DLL は最後のエラーを 0 にする (guest/richedit.golden)。
+    let keeps_error = CLASS_DLLS.iter().find(|class| class.name == stem).is_some_and(|class| ctx.dll().class_set(class).is_some_and(|set| set.keeps_error));
+    if fresh && !keeps_error {
+        // 表の無いクラスだけの DLL は最後のエラーを 0 にする (guest/richedit.golden)。riched20 の後の riched32 だけは変えない (guest/richwiz.golden)。
         ctx.set_last_error(Dll::named(&stem).map_or(WinError::SUCCESS, Dll::error_after_load))?;
     }
     Ok(Reply::Return(handle))
@@ -548,7 +549,7 @@ fn free_library(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
 #[flux_rs::spec(fn(&TableModules, &str) -> bool)]
 fn loaded_companion(modules: &TableModules, stem: &str) -> bool {
     let loaded = |name: &str| modules.get(name).is_some_and(|module| module.imported || module.loads != 0);
-    CLASS_DLLS.iter().any(|class| (class.loads.contains(&stem) || class.sets.iter().any(|set| set.extra.contains(&stem))) && loaded(class.name) && loaded(stem))
+    CLASS_DLLS.iter().any(|class| (class.always_loads(stem) || class.sets.iter().any(|set| set.extra.contains(&stem))) && loaded(class.name) && loaded(stem))
 }
 
 /// 表の DLL `stem` を一つ放すと、測っていない [`CLASS_DLLS`] の手放し (クラスだけの DLL を全て放すか、それが一緒に
@@ -560,10 +561,11 @@ fn loaded_companion(modules: &TableModules, stem: &str) -> bool {
 /// 篩型で絞らない: 整数を受け取らず返さない
 #[flux_rs::spec(fn(&TableModules, &str) -> bool)]
 fn class_dll_release_unmeasured(modules: &TableModules, stem: &str) -> bool {
-    CLASS_DLLS.iter().any(|&ClassDll { name: dll, loads: companions, sets, .. }| {
+    CLASS_DLLS.iter().any(|class| {
+        let dll = class.name;
         let loaded = modules.get(dll).is_some_and(|module| module.imported || module.loads != 0);
         let last = modules.get(dll).is_some_and(|module| !module.imported && module.loads == 1);
-        let counted = companions.contains(&stem) || sets.iter().any(|set| set.extra.contains(&stem));
+        let counted = class.always_loads(stem) || class.sets.iter().any(|set| set.extra.contains(&stem));
         let imported = modules.get(stem).is_some_and(|module| module.imported);
         Release { class_last: dll == stem && last, counted, class_loaded: loaded, imported }.refused()
     })
@@ -759,7 +761,7 @@ pub(in crate::win) use self::plug::{Loader, resumed, returned, settled};
 mod paths;
 pub(in crate::win) use self::paths::{PathSource, TablePath, path_source};
 use self::paths::{APISET_PATHS, KEPT, RESIDENT, named_path};
-pub(in crate::win) use self::paths::{CLASS_DLLS, ClassDll};
+pub(in crate::win) use self::paths::CLASS_DLLS;
 use self::paths::Release;
 use self::fullname::load_full_name;
 mod absent;

@@ -56,7 +56,9 @@ static void ask(const char *name, HWND hwnd) {
     static char text[64];
     LRESULT font;
     put_family(name, hwnd);
+    logging = 0;
     font = SendMessageA(hwnd, WM_GETFONT, 0, 0);
+    logging = 1;
     put_value("font.given", font == (LRESULT)GetStockObject(17));
     put_value(" none", font == 0);
     put("\r\n");
@@ -72,6 +74,7 @@ static void button(HWND push, HWND page) {
     ask("made", push);
     tell("state", push, BM_GETSTATE, 0, 0);
     tell("check", push, BM_GETCHECK, 0, 0);
+    tell("reflected", push, CN_PARENTNOTIFY, 1, 0);
     tell("setfont", push, WM_SETFONT, (WPARAM)GetStockObject(17), 1);
     tell("settext", push, WM_SETTEXT, 0, (LPARAM)"&Other");
     place("below", push, page, 0, 0, 0, 0, 0x13u);
@@ -91,10 +94,19 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("stdctl: start\r\n");
     module = GetModuleHandleA(NULL);
+    class_info("own.edit", module, "EDIT", &info);
+    class_info("own.listbox", module, "LISTBOX", &info);
     class_info("own.button", module, "BUTTON", &info);
-    class_info("edit", NULL, "EDIT", &info);
+    class_info("own.button.again", module, "BUTTON", &info);
+    class_info("own.missing", module, "SakeNone", &info);
+    class_info("button", NULL, "BUTTON", &info);
+    class_info("static", NULL, "STATIC", &info);
+    class_info("own.static", module, "STATIC", &info);
     class_info("combobox", NULL, "COMBOBOX", &info);
+    class_info("combobox.again", NULL, "COMBOBOX", &info);
+    class_info("own.scrollbar", module, "SCROLLBAR", &info);
     class_info("scrollbar", NULL, "SCROLLBAR", &info);
+    class_info("edit", NULL, "EDIT", &info);
     derive("listbox", "LISTBOX", "SakeList", 2, 2);
     derive("button", "BUTTON", "SakeButton", 3, 4);
     derive("static", "STATIC", "SakeLabel", 5, 5);
@@ -119,6 +131,7 @@ void entry(void) {
     ask("made", list);
     tell("count", list, LB_GETCOUNT, 0, 0);
     tell("top", list, LB_GETTOPINDEX, 0, 0);
+    tell("reflected", list, CN_PARENTNOTIFY, 1, 0);
     tell("settop", list, LB_SETTOPINDEX, 0, 0);
     tell("height", list, LB_GETITEMHEIGHT, 0, 0);
     tell("setfont", list, WM_SETFONT, (WPARAM)GetStockObject(17), 1);
@@ -136,6 +149,7 @@ void entry(void) {
     button(chosen, page);
     label = window("label", 5, "SakeLabel", 0, 0x44000180u, "Welcome to the wizard", 205, 64, 351, 222, page);
     ask("made", label);
+    tell("reflected", label, CN_PARENTNOTIFY, 1, 0);
     tell("setfont", label, WM_SETFONT, (WPARAM)GetStockObject(17), 1);
     tell("settext", label, WM_SETTEXT, 0, (LPARAM)"Other text");
     place("keep", label, NULL, 0, 0, 0, 0, 0x13u);

@@ -19,6 +19,8 @@ IMPORT void *WINAPI GetStockObject(int object);
 #define WM_NOTIFY 0x004Eu
 #define WM_COMMAND 0x0111u
 #define WM_NOTIFYFORMAT 0x0055u
+/* VCL が親に届いた WM_PARENTNOTIFY を子へ渡し直す番号 (CN_BASE + WM_PARENTNOTIFY)。 */
+#define CN_PARENTNOTIFY 0xBE10u
 
 static HINSTANCE module;
 /* 名前をつけたウィンドウの、元の手続き (無ければ DefWindowProcA)。 */

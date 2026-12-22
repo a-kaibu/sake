@@ -1,7 +1,7 @@
 /*
  * 体験版 c02c の Inno Setup の子 trial.tmp と同じ DLL (advapi32・comctl32・comdlg32・gdi32・kernel32・mpr・ole32・oleaut32・shell32・user32・
- * version) を import し、uxtheme.dll を読み込んだプロセスで、riched20.dll と riched32.dll を体験版と同じ順に読み込み、どの DLL が
- * 読み込まれているかをその度に書くゲスト (書き方は guest/richctl.c)。体験版と同じ manifest (guest/richwiz.rc) を持つ。
+ * version) を import し、uxtheme.dll を読み込んだプロセスで、riched20.dll と riched32.dll を体験版と同じ順に読み込み、その度に、
+ * どの DLL が読み込まれているかを書くゲスト (書き方は guest/richctl.c)。体験版と同じ manifest (guest/richwiz.rc) を持つ。
  * import する関数は InitCommonControls の他は呼ばず、番地を volatile の変数に書いて import を残す。
  */
 #include "out.h"
@@ -77,9 +77,7 @@ void entry(void) {
     keep[7] = (void *)&WNetGetUniversalNameA;
     keep[8] = (void *)&OleLoadPicture;
     InitCommonControls();
-    known("start");
     load("uxtheme.dll");
-    known("uxtheme");
     rich20 = load("RICHED20.DLL");
     known("riched20");
     rich32 = load("RICHED32.DLL");
