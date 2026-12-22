@@ -11,6 +11,7 @@
 
 use sake_cpu::ieee::Size;
 use sake_ssa::ir::{Block, Effect, EffectId, Float, Node, Span, Unit, Value};
+use sake_ssa::isa::Statepoint;
 
 /// 半分の下位にある、入力の番人を通ることが分かったスカラー値。確かな欄の型は `size` に限る。
 #[derive(Clone, Copy, Debug)]
@@ -149,7 +150,7 @@ fn reads(effect: Effect) -> u16 {
 fn xmm_read(block: &Block, value: Value) -> Option<(usize, usize, u8)> {
     let Some(Node::Load(k)) = block.node(value) else { return None };
     let k = k.index();
-    match block.effects.get(k).copied()? {
+    match block.effect(k)? {
         Effect::XmmLoad { xmm, lane } => Some((k, half(xmm, lane), lane & 3)),
         Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) | Effect::XmmStore { .. } | Effect::Float(_) => None,
     }
@@ -175,7 +176,7 @@ fn direct_vector(block: &Block, k: usize, src: &[Value], span: Span) -> Option<V
         if load.index() != at {
             return None;
         }
-        match block.effects.get(at).copied()? {
+        match block.effect(at)? {
             // 条件は腕の中で判定する (同じ種類を条件の有無で二度分けると Flux が内部の誤りで止まる、docs/flux.md)。
             Effect::XmmLoad { xmm: reg, lane: read } => {
                 if read != lane || (xmm.is_some() && xmm != Some(reg)) {
@@ -196,7 +197,7 @@ fn direct_vector(block: &Block, k: usize, src: &[Value], span: Span) -> Option<V
         (Some(reg), None) => Some(Vector::Xmm(reg)),
         (None, Some(of)) => {
             let of_at = of.index();
-            let whole = matches!(block.effects.get(of_at).copied(), Some(Effect::LoadWide { span: read, addr: _ }) if read == span);
+            let whole = matches!(block.effect(of_at), Some(Effect::LoadWide { span: read, addr: _ }) if read == span);
             (whole && of_at.checked_add(1) == Some(first)).then_some(Vector::Scratch)
         }
         (Some(_), Some(_)) | (None, None) => None,
@@ -235,7 +236,7 @@ fn direct_half(block: &Block, k: usize, size: Size, low: Value, high: Value) -> 
 #[flux_rs::spec(fn(&Block, &[bool], usize) -> Option<(usize, Value, Value)>)]
 fn pair_values(block: &Block, paired: &[bool], k: usize) -> Option<(usize, Value, Value)> {
     let first = k.checked_sub(1).filter(|first| paired.get(*first).copied().unwrap_or(false))?;
-    let value = |at: usize| match block.effects.get(at).copied() {
+    let value = |at: usize| match block.effect(at) {
         Some(Effect::XmmStore { value, xmm: _, lane: _ }) => Some(value),
         Some(Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) | Effect::XmmLoad { .. } | Effect::Float(_)) | None => None,
     };
@@ -307,7 +308,7 @@ fn copy_pair(block: &Block, paired: &[bool], k: usize) -> Option<usize> {
 /// 篩型で絞らない: 位置はどの値でも (並びを探すだけ)
 #[flux_rs::spec(fn(&Block, usize) -> Option<[usize; 2]>)]
 fn halves_stored(block: &Block, k: usize) -> Option<[usize; 2]> {
-    let Some(Effect::StoreWide { chunk, addr: _ }) = block.effects.get(k).copied() else { return None };
+    let Some(Effect::StoreWide { chunk, addr: _ }) = block.effect(k) else { return None };
     let mut halves = [0usize; 2];
     let mut first = k;
     let lanes = chunk.lanes();
@@ -445,8 +446,8 @@ pub(crate) fn plan(block: &Block, first: u32) -> Plan {
         }
     }
     for step in &block.steps {
-        step.after.values().for_each(&mut count_use);
-        step.lazy.iter().flat_map(|lazy| lazy.values()).for_each(&mut count_use);
+        step.after().values().for_each(&mut count_use);
+        step.lazy().iter().flat_map(|lazy| lazy.values()).for_each(&mut count_use);
     }
     let silent = effects
         .iter()
@@ -635,7 +636,7 @@ impl super::Tier<'_> {
         let paired = |at: usize| self.xmm.paired.get(at).copied().unwrap_or(false);
         let half = half(xmm, lane);
         // 組の二つ目なら一つ目の値 (下位の欄)。
-        let first = at.checked_sub(1).filter(|before| paired(*before)).and_then(|before| match self.block.effects.get(before).copied() {
+        let first = at.checked_sub(1).filter(|before| paired(*before)).and_then(|before| match self.block.effect(before) {
             Some(Effect::XmmStore { value, xmm: _, lane: _ }) => Some(value),
             Some(Effect::Load { .. } | Effect::LoadWide { .. } | Effect::LoadLane { .. } | Effect::Store { .. } | Effect::StoreWide { .. } | Effect::Trap { .. } | Effect::Mxcsr | Effect::X87Wait | Effect::X87(_) | Effect::XmmLoad { .. } | Effect::Float(_)) | None => None,
         });

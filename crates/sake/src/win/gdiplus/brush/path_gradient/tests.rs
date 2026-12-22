@@ -2,7 +2,7 @@
 
 use super::rules::PathGradient;
 use crate::win::gdiplus::objects::Point;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 const GOLDEN: &str = include_str!("../../../../../../../guest/gdippgrad.golden");
 

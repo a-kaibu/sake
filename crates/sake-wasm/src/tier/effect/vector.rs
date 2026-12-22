@@ -9,7 +9,8 @@ use sake_ssa::ir::{Node, Step, Value, Vector};
 use wasm_encoder::Instruction;
 
 use super::super::Tier;
-use super::mmx::{int, shift};
+use super::mmx::int;
+use crate::lanes::shift;
 use crate::abi::Code;
 
 /// 幅 `lane` の欄を、二つの v128 の下半分 (`high` なら上半分) から交互に並べるバイトの並び。

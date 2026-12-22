@@ -24,7 +24,7 @@ use crate::win::gdiplus::image::Image;
 use crate::win::gdiplus::matrix::Matrix;
 use crate::win::gdiplus::path::Path;
 use crate::win::gdiplus::pen::Pen;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::region::Region;
 use crate::win::gdiplus::status::Status;
 use crate::win::geom;

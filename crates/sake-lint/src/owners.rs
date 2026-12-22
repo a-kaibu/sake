@@ -127,6 +127,13 @@ const OWNERS: &[Owner] = &[
         names: &["enum Cause ", "struct MemFault", "trait Bus", "struct Gate"],
         why: "CPU に依らない語彙 (Cause・MemFault・Bus・Gate) を定め直している (sake-isa の型を番地の型の引数つきで使う)",
     },
+    // Arm64 の番地の上の 8 ビットは札で、メモリの経路へは渡さない。
+    Owner {
+        scopes: &["crates/sake-arm64/src/"],
+        homes: &["crates/sake-arm64/src/exec.rs", "crates/sake-arm64/src/exec/tests.rs"],
+        names: &["bus.load(", "bus.store("],
+        why: "番地の札を除かずにメモリに触れている (exec.rs の load_data・store_data を通す)",
+    },
 ];
 
 /// 行 `code` に `name` が、識別子の続きでない所から現れるか。
@@ -156,7 +163,7 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・SetWindowPos の前面・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・SetWindowPos の前面・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙・Arm64 の札を除かないアクセス) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
         // 続きを作るときに残りを新しいバッファへ写す。
@@ -184,6 +191,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append("crates/sake/src/session.rs", "    impl super::host::Input for Keys {}"),
         |repo| repo.append("crates/sake/src/win/gdi32/text/encoding.rs", "const fn lead(byte: u8) -> bool { matches!(byte, 0x81..=0x9F | 0xE0..=0xFC) }"),
         |repo| repo.append("crates/sake-cpu/src/exec.rs", "pub trait Bus64 { fn load(&mut self, addr: u64, out: &mut [u8]) -> bool; }"),
+        |repo| repo.edit("crates/sake-arm64/src/exec/memory.rs", |text| text.replacen("load_data(bus, at, &mut out)", "bus.load(at, &mut out)", 1)),
         // 持ち主のファイルを移して表を直さない。
         |repo| repo.remove("crates/sake/src/mem/privatize.rs"),
     ],

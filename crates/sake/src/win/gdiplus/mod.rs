@@ -10,9 +10,9 @@ mod image;
 mod matrix;
 mod needs;
 mod objects;
+mod paint;
 mod path;
 mod pen;
-mod real;
 mod region;
 pub(super) mod startup;
 mod status;
@@ -49,7 +49,7 @@ impl crate::win::ctx::DllState for Gdiplus {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdiplus`] の [`crate::win::api::Dll::tables`])。win/gdiplus/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 17] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 18] = [
     &block::APIS,
     &brush::APIS,
     &brush::line::APIS,
@@ -63,6 +63,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 17] = [
     &image::pixel::APIS,
     &image::section::APIS,
     &matrix::APIS,
+    &paint::APIS,
     &path::APIS,
     &pen::APIS,
     &region::APIS,

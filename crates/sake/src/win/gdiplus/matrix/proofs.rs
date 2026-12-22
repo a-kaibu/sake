@@ -2,7 +2,7 @@
 //! guest/gdipmat.golden の全ての行と `tests` が照らす。
 
 use super::rules::{Matrix, Order};
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 /// 順として受け付けるのは 0 と 1 だけ。
 #[kani::proof]

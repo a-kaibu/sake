@@ -1,0 +1,30 @@
+--- guest/qlieform.golden
++++ windows-2025/qlieform
+@@ -178 +178 @@
+-  proc=form msg=0x00000086 wparam=0x00000001 lparam=0x00000000
++  proc=form msg=0x00000086 wparam=0x00000000 lparam=0x00000000
+@@ -209 +209 @@
+-form.shown active=form focus=form foreground=form
++form.shown active=form focus=form foreground=other
+@@ -233,5 +233,5 @@
+-form.front active=form focus=form foreground=form
+-peeked_all=0x00000001
+-from.client window=form
+-from.caption window=form
+-from.edge window=form
++form.front active=form focus=form foreground=other
++peeked_all=0x00000001
++from.client window=other
++from.caption window=other
++from.edge window=other
+@@ -394,10 +393,0 @@
+-  proc=form msg=0x00000086 wparam=0x00000000 lparam=0x00000000
+-  ret=form msg=0x00000086 result=0x00000001
+-  proc=form msg=0x00000006 wparam=0x00000000 window=0
+-  ret=form msg=0x00000006 result=0x00000000
+-  proc=form msg=0x0000001c wparam=0x00000000
+-  ret=form msg=0x0000001c result=0x00000000
+-  proc=app msg=0x0000001c wparam=0x00000000
+-  ret=app msg=0x0000001c result=0x00000000
+-  proc=form msg=0x00000008 window=0 lparam=0x00000000
+-  ret=form msg=0x00000008 result=0x00000000

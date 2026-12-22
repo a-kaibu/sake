@@ -15,7 +15,7 @@ use crate::win::gdiplus::graphics::page::{Page, Unit};
 use crate::win::gdiplus::image;
 use crate::win::gdiplus::needs;
 use crate::win::gdiplus::objects;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 /// 描く先の関数。
