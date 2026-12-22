@@ -99,6 +99,17 @@ impl Reframe {
     pub const fn unordered(after: u32) -> Reframe {
         Reframe { requested: SWP_FRAME, after, calc: SWP_CALC, placed: SWP_FRAME | SWP_NOREDRAW, cleared: false }
     }
+
+    /// 見えるウィンドウの形: WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の旗に SWP_NOREDRAW が付かない。
+    ///
+    /// # 契約
+    /// - 後: 二つの旗から SWP_NOREDRAW を除き、他は同じ @test(sake::guests reframeshown::the_default_host_matches_windows) @kani(user_frame_request)
+    ///
+    /// 篩型で絞らない: 旗はどの値でも (ビットを下ろすだけ)
+    #[flux_rs::spec(fn(Reframe) -> Reframe)]
+    pub const fn shown(self) -> Reframe {
+        Reframe { calc: self.calc & !SWP_NOREDRAW, placed: self.placed & !SWP_NOREDRAW, ..self }
+    }
 }
 
 /// SetMenu・DrawMenuBar の枠を変える形 (guest/setmenu.golden)。
@@ -169,7 +180,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
 ///
 /// # 契約
 /// - 拒む: [`framable`] の拒むウィンドウなら `End`
-/// - 後: 枠を変える列 ([`frame_changed`]) を `reframe` の形で始めて TRUE @test(sake::guests oncecapframe::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows)
+/// - 後: 枠を変える列 ([`frame_changed`]) を `reframe` の形で始めて TRUE @test(sake::guests oncecapframe::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests movequiet::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///

@@ -29,6 +29,16 @@ pub enum Step {
     DropFocus,
     /// 見えるウィンドウを、覚えた移す先へ大きさを変えずに運び、要れば枠と背景を描き直す ([`crate::win::user32::reshape::carry_shown`])。
     CarryShown(Hwnd),
+    /// WM_WINDOWPOSCHANGING の後で、覚えた移す先と今の長方形の違いから、動かす列を決める
+    /// ([`crate::win::user32::moving::relocated`])。
+    Relocate(Hwnd),
+    /// WM_NCCALCSIZE の答えがクライアントを `client` から変えていれば扱わない ([`crate::win::user32::place::reframe::same_client`])。
+    SameClient {
+        /// ウィンドウ。
+        hwnd: Hwnd,
+        /// 枠を変える前のクライアントの長方形 (画面の座標)。
+        client: crate::win::user32::Rect,
+    },
     /// 題名の欄のアイコンを、まだ尋ねていなければ尋ねる ([`crate::win::user32::caption::ask_icons`])。
     AskIcons(Hwnd),
     /// プロセスで最初に枠を変えるなら最後のエラーを 0 にする ([`crate::win::user32::caption::load_icons`])。

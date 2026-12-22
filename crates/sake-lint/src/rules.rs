@@ -239,6 +239,7 @@ pub const RULES: &[Rule] = &[
     crate::x87_tier::RULE,
     crate::no_pie::RULE,
     crate::trials::RULE,
+    crate::trial_scenes::RULE,
     crate::trials_store::RULE,
     crate::trial_installs::RULE,
     crate::nodeguests::RULE,

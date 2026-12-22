@@ -98,6 +98,7 @@ mod postable;
 mod richedit;
 pub(in crate::win) mod page;
 mod title_icons;
+mod stacking;
 mod uncover;
 mod refresh;
 pub use self::class::class_key;

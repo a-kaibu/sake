@@ -1,6 +1,6 @@
 //! 画面の大きさに付いて動く GetSystemMetrics の値と、WM_GETMINMAXINFO の初めの値。
 
-use super::{Insets, MAX_TRACK, MIN_TRACK, SM_CXMAXTRACK_INDEX, SM_CXSCREEN, SM_CYMAXTRACK_INDEX};
+use super::{Insets, Rect, MAX_TRACK, MIN_TRACK, SM_CXMAXTRACK_INDEX, SM_CXSCREEN, SM_CYMAXTRACK_INDEX};
 use crate::run::Screen;
 
 /// 既定の画面で測った GetSystemMetrics の番号 `index` の値 `value` の、画面 `screen` での値。画面の幅か高さに付いて動く番号は差だけ動き、
@@ -44,4 +44,32 @@ pub fn min_max(screen: Screen, insets: Insets) -> Vec<u8> {
         on_screen(screen, SM_CYMAXTRACK_INDEX, MAX_TRACK.1),
     ];
     crate::guest::le_bytes(&words)
+}
+
+/// 手続きが戻した WM_GETMINMAXINFO の答え `info` で、動かす長方形 `rect` の大きさを収めたもの。
+///
+/// 手続きが SM_CXMINTRACK・SM_CYMINTRACK より小さい ptMinTrackSize を書いても、その大きさより小さくはならない (Windows 実機
+/// guest/movequiet.golden の limits.flat・tiny・narrow)。
+///
+/// # 契約
+/// - 拒む: 40 バイトでなければ `None`
+/// - 後: [`super::track`] の長方形の、幅を SM_CXMINTRACK 以上、高さを SM_CYMINTRACK 以上にしたもの (左上は同じ) @test(sake::guests movequiet::the_default_host_matches_windows) @kani(user_tracked_floor)
+/// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
+#[must_use]
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(Rect, &[u8]) -> Option<Rect>)]
+pub fn tracked(rect: Rect, info: &[u8]) -> Option<Rect> {
+    super::track(rect, info).map(floored)
+}
+
+/// 大きさを SM_CXMINTRACK・SM_CYMINTRACK 以上にした長方形。
+///
+/// # 契約
+/// - 後: 左上は同じで、幅と高さがその値より小さければその値 @kani(user_tracked_floor)
+///
+/// 篩型で絞らない: 長方形はどの値でも (比べて足すだけ)
+#[flux_rs::spec(fn(Rect) -> Rect)]
+pub(in crate::win::user32) fn floored(rect: Rect) -> Rect {
+    Rect { right: rect.right.max(rect.left.saturating_add(MIN_TRACK.0)), bottom: rect.bottom.max(rect.top.saturating_add(MIN_TRACK.1)), ..rect }
 }

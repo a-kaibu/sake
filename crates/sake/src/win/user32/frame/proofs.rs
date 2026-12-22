@@ -95,6 +95,20 @@ fn user_screen_metrics_follow_the_screen() {
     assert_eq!(moved, expected);
 }
 
+/// 手続きが小さい範囲を答えても、動かす大きさは SM_CXMINTRACK・SM_CYMINTRACK より小さくならず、それ以上なら変わらない。左上は同じ。
+/// 任意の長方形。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_tracked_floor() {
+    let (left, top, right, bottom): (i32, i32, i32, i32) = kani::any();
+    let rect = crate::win::user32::Rect { left, top, right, bottom };
+    let got = super::screen::floored(rect);
+    assert_eq!((got.left, got.top), (left, top));
+    let (least_right, least_bottom) = (left.saturating_add(super::MIN_TRACK.0), top.saturating_add(super::MIN_TRACK.1));
+    assert_eq!(got.right, if right < least_right { least_right } else { right });
+    assert_eq!(got.bottom, if bottom < least_bottom { least_bottom } else { bottom });
+}
+
 /// フォーカスを当てると最初のダイアログの準備だけが済む。
 #[kani::proof]
 #[kani::unwind(1)]

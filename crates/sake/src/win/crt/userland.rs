@@ -3,7 +3,7 @@
 //! kernel32・user32 の側にある。
 
 use crate::win::api::{Api, api};
-use crate::win::kernel32::park::{park_enter, park_wait, park_wake};
+use crate::win::kernel32::park::{park_enter, park_matching, park_wait, park_wake};
 use crate::win::kernel32::seh::unwind::{raise_status, report_failure};
 use crate::win::kernel32::slots::tls_expand;
 use crate::win::kernel32::sync::{section_wait, section_wake};
@@ -16,10 +16,11 @@ use crate::win::user32::page::{page_close, page_load, page_open};
 /// kernelbase.dll だけが呼ぶ関数と、システムのコントロール (Static・Button など) のウィンドウの手続きの入口 (ControlProc、引き継いだクラスの
 /// ウィンドウも受ける ComboBoxProc・TabProc と、一行の Edit の手続きを GetWindowLongA で読んだときの EditProcA) と、WebBrowser の部品
 /// (guest/crt/sakeweb.c) が HTML の描画をランタイムの側へ任せる口 (PageOpen・PageLoad・PageClose)。
-pub static APIS: [Api; 16] = [
+pub static APIS: [Api; 17] = [
     api!(Sake, "SectionWait", section_wait),
     api!(Sake, "SectionWake", section_wake),
     api!(Sake, "ParkEnter", park_enter),
+    api!(Sake, "ParkMatching", park_matching),
     api!(Sake, "ParkWait", park_wait),
     api!(Sake, "ParkWake", park_wake),
     api!(Sake, "RaiseStatus", raise_status),

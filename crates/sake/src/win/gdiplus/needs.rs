@@ -3,10 +3,15 @@
 
 use crate::end::End;
 use crate::guest::Va;
+use crate::host::HostPath;
+use crate::win::Reply;
 use crate::win::TlsReason;
 use crate::win::ctx::Ctx;
+use crate::win::api::unsupported;
+use crate::win::cases::GdiplusCase;
 use crate::win::error::WinError;
 use crate::win::gdi32::{Hgdi, Object, api};
+use crate::win::kernel32::folders::{Chars, Named, read_path_in};
 use crate::win::kernel32::heap;
 
 use super::Gdiplus;
@@ -107,4 +112,24 @@ pub(super) fn section(ctx: &mut Ctx<'_, '_, Gdiplus>, name: &'static str, (width
     let at = ctx.at();
     let (win, env) = ctx.whole();
     api::strip_dib(&mut Ctx::new(win, env, at), name, width, height).map(|(handle, bits)| (handle.0, bits))
+}
+
+/// 関数 `api` の UTF-16 の名前の引数 `name` を読み、kernel32 の今のディレクトリから記憶域の道筋にする。
+///
+/// # 契約
+/// - 拒む: kernel32 の `read_path_in` の拒む名前、ゲストへ誤りを返す名前 (Windows で測っていない) なら `End`
+/// - 後: 道筋。読めない名前は呼び出し元のスレッドの access violation の答え @test(sake::guests gdipfam::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 名前を読む途中の kome の失敗
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, u32) -> Result<Result<HostPath, Reply>, End>)]
+pub(super) fn added_path(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, name: u32) -> Result<Result<HostPath, Reply>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    match read_path_in(&mut Ctx::new(win, env, at), api, name, Chars::Wide)? {
+        Named::Path(path) => Ok(Ok(path)),
+        Named::Raise(reply) => Ok(Err(reply)),
+        Named::Fail(_) => Err(unsupported(api, GdiplusCase::UnopenableFontFile)),
+    }
 }

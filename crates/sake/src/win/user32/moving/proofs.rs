@@ -1,6 +1,6 @@
 //! 長方形を替える純粋な規則の証明。
 
-use super::{move_window_case, relocation, resize_shown_case};
+use super::{move_flags, move_window_case, relocation, resize_shown_case, stay_case};
 use crate::win::user32::{Family, Hwnd, Rect};
 
 /// 任意の長方形。
@@ -29,6 +29,22 @@ fn user_move_window_case() {
         Family::Top | Family::Owned { .. } => style & 0x80C0_0000 == 0x00C0_0000 || style & 0x8004_0000 == 0x8000_0000,
     };
     assert_eq!(result.is_ok(), measured);
+}
+
+/// MoveWindow の WM_WINDOWPOSCHANGING の旗: 描き直しを求めないときだけ SWP_NOREDRAW が付く。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_move_flags() {
+    let repaint: bool = kani::any();
+    assert_eq!(move_flags(repaint), if repaint { 0x14 } else { 0x1C });
+}
+
+/// 見える重なるウィンドウの同じ長方形への MoveWindow: 活性でメニューの行の無いものだけを通す。全ての組。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_stay_case() {
+    let (menu, active): (bool, bool) = (kani::any(), kani::any());
+    assert_eq!(stay_case(menu, active).is_ok(), active && !menu);
 }
 
 /// 見えるウィンドウの測った形: 大きさだけを変え、描き直しを求め、CS_HREDRAW も CS_VREDRAW も無い、素の子だけを通し、旗は [`relocation`] の

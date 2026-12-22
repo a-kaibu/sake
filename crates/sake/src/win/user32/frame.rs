@@ -816,7 +816,7 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
 
 pub mod dialog;
 mod screen;
-pub use self::screen::min_max;
+pub use self::screen::{min_max, tracked};
 pub(super) use self::screen::on_screen;
 mod tool;
 pub use self::tool::tool_window;
