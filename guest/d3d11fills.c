@@ -1,7 +1,7 @@
 /*
  * Direct3D 11 の塗りつぶし・縮小した段の生成・標本のまとめ。
  *
- * - 描く先になる全ての形の ClearRenderTargetView と、書く側になる全ての形の ClearUnorderedAccessViewUint・Float の、画素のバイト。
+ * - 描く先になる全ての形の ClearRenderTargetView と、書く側になる全ての形の ClearUnorderedAccessViewUint・Float の、画素のバイト (初めの中身は 0x5A の並び)。
  * - GenerateMips の、偶数と奇数の寸法、枚と段を選んだ見え方。
  * - 塗った標本 4 つの面の ResolveSubresource。
  */
@@ -74,10 +74,15 @@ static const DWORD VALUES[][4] = {
 static void clears(const char *name, DWORD bind, DWORD make, DWORD slot, DWORD format) {
     PLANE desc = {4, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0};
     void *made, *view = NULL, *staging;
+    static DWORD noise[16];
+    INITIAL data = {noise, 64, 0};
     DWORD i;
+    for (i = 0; i < 16; i++) {
+        noise[i] = 0x5A5A5A5A;
+    }
     desc.format = format;
     desc.bind = bind;
-    made = plane(&desc, NULL);
+    made = plane(&desc, &data);
     if (made == NULL) {
         return;
     }
@@ -100,15 +105,16 @@ static DWORD shrunk(DWORD size, DWORD level) {
     return size >> level == 0 ? 1 : size >> level;
 }
 
-static void mips(DWORD width, DWORD height, DWORD format, DWORD first, DWORD many) {
+static void mips(DWORD width, DWORD height, DWORD format, DWORD first, DWORD many, DWORD array, DWORD slices) {
     static DWORD texels[4096];
-    PLANE desc = {0, 0, 0, 2, 0, 1, 0, 0, BIND_SRV | BIND_RTV, 0, MISC_MIPS};
+    PLANE desc = {0, 0, 0, 0, 0, 1, 0, 0, BIND_SRV | BIND_RTV, 0, MISC_MIPS};
     DWORD srv[6] = {0, 5, 0, 0, 0, 1};
     void *made, *view = NULL, *staging;
     DWORD i, seed = 0x1234567, levels = 0, slice;
     desc.width = width;
     desc.height = height;
     desc.format = format;
+    desc.array = array;
     for (i = 0; i < 4096; i++) {
         seed = seed * 1664525 + 1013904223;
         texels[i] = format == 0x29 ? 0x3F000000 | seed >> 9 : seed ^ seed >> 15;
@@ -122,12 +128,14 @@ static void mips(DWORD width, DWORD height, DWORD format, DWORD first, DWORD man
     put_value("format", format);
     put_value("first", first);
     put_value("many", many);
+    put_value("array", array);
+    put_value("slices", slices);
     put_value("made", made != NULL);
     done();
     if (made == NULL) {
         return;
     }
-    for (slice = 0; slice < 2; slice++) {
+    for (slice = 0; slice < array; slice++) {
         for (i = 0; i < levels; i++) {
             SLOT(void(WINAPI *)(void *, void *, DWORD, const DWORD *, const void *, DWORD, DWORD), context, CONTEXT2_UPDATE_SUBRESOURCE)(context, made, slice * levels + i, NULL, texels + slice * 7 + i * 3, width * 4, 0);
         }
@@ -135,12 +143,13 @@ static void mips(DWORD width, DWORD height, DWORD format, DWORD first, DWORD man
     srv[0] = format;
     srv[2] = first;
     srv[3] = many;
-    srv[4] = 1;
-    SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, srv, &view);
+    srv[4] = array - slices;
+    srv[5] = slices;
+    SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, array == 1 ? NULL : srv, &view);
     if (view != NULL) {
         CTX(PLAIN, CONTEXT2_GENERATE_MIPS)(context, view);
         staging = back(&desc, made);
-        for (slice = 0; slice < 2; slice++) {
+        for (slice = 0; slice < array; slice++) {
             for (i = 0; i < levels; i++) {
                 show("level", staging, slice * levels + i, shrunk(height, i), shrunk(width, i));
             }
@@ -184,16 +193,18 @@ void entry(void) {
         clears("uint", BIND_UAV, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, CONTEXT2_CLEAR_UNORDERED_ACCESS_VIEW_UINT, format);
         clears("float", BIND_UAV, DEVICE3_CREATE_UNORDERED_ACCESS_VIEW, CONTEXT2_CLEAR_UNORDERED_ACCESS_VIEW_FLOAT, format);
     }
-    mips(8, 8, 0x1C, 0, 0xFFFFFFFF);
-    mips(8, 8, 0x1D, 0, 0xFFFFFFFF);
-    mips(8, 4, 0x57, 0, 0xFFFFFFFF);
-    mips(5, 3, 0x1C, 0, 0xFFFFFFFF);
-    mips(7, 1, 0x1C, 0, 0xFFFFFFFF);
-    mips(1, 6, 0x1C, 0, 0xFFFFFFFF);
-    mips(16, 16, 0x1C, 1, 2);
-    mips(8, 8, 0x1C, 2, 1);
-    mips(8, 8, 0x29, 0, 0xFFFFFFFF);
-    mips(6, 5, 0x29, 0, 0xFFFFFFFF);
+    mips(8, 8, 0x1C, 0, 0xFFFFFFFF, 1, 1);
+    mips(8, 8, 0x1D, 0, 0xFFFFFFFF, 1, 1);
+    mips(8, 4, 0x57, 0, 0xFFFFFFFF, 1, 1);
+    mips(5, 3, 0x1C, 0, 0xFFFFFFFF, 1, 1);
+    mips(7, 1, 0x1C, 0, 0xFFFFFFFF, 1, 1);
+    mips(1, 6, 0x1C, 0, 0xFFFFFFFF, 1, 1);
+    mips(16, 16, 0x1C, 1, 2, 3, 2);
+    mips(8, 8, 0x1C, 0, 0xFFFFFFFF, 2, 2);
+    mips(8, 8, 0x1C, 0, 0xFFFFFFFF, 2, 1);
+    mips(8, 8, 0x1C, 2, 1, 2, 1);
+    mips(8, 8, 0x29, 0, 0xFFFFFFFF, 1, 1);
+    mips(6, 5, 0x29, 0, 0xFFFFFFFF, 1, 1);
     resolve(0x1C, VALUES[0]);
     resolve(0x1D, VALUES[4]);
     resolve(0x0A, VALUES[1]);
