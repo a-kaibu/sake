@@ -166,6 +166,12 @@ fn pathgrid_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("pathgrid"), Ok(()));
 }
 
+/// `guest/strgrid.c` (部分文字列を探す関数の A の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn strgrid_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("strgrid"), Ok(()));
+}
+
 /// `guest/charupper.c` は日本語版 Windows 実機 (932) と同じ。
 #[test]
 fn charupper_matches_japanese_windows() {

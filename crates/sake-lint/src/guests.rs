@@ -31,6 +31,8 @@ pub(crate) struct Guest {
     /// golden を crates/sake/tests/<name>.rs が自分で比べる。
     #[serde(default)]
     pub(crate) own: bool,
+    /// own の golden を比べる試験のファイルの名前 (既定は `name`)。
+    pub(crate) tests: Option<String>,
     /// guests.rs が振る舞いの性質試験も作る。
     #[serde(default = "safeseh_default")]
     pub(crate) behaviors: bool,
@@ -99,8 +101,9 @@ pub(crate) fn guests_listed(repo: &Repo, report: &mut Report) {
                 wanted.push(id);
             }
         }
-        if guest.own && !repo.text(&format!("crates/sake/tests/{name}.rs")).contains(&format!("{}_GOLDEN", name.to_ascii_uppercase())) {
-            report.add(GUESTS_TOML, *at, format!("own なのに crates/sake/tests/{name}.rs が {}_GOLDEN と比べない", name.to_ascii_uppercase()));
+        let file = format!("crates/sake/tests/{}.rs", guest.tests.as_ref().unwrap_or(name));
+        if guest.own && !repo.text(&file).contains(&format!("{}_GOLDEN", name.to_ascii_uppercase())) {
+            report.add(GUESTS_TOML, *at, format!("own なのに {file} が {}_GOLDEN と比べない", name.to_ascii_uppercase()));
         }
     }
     for (at, line) in listed.iter().enumerate() {
@@ -128,6 +131,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append(GUESTS_TOML, "[[guest]]\nname = \"tls\"\nabout = \"x\""),
         |repo| repo.edit(crate::scope::TESTS_TXT, |text| text.replacen("sake::guests accel::the_default_host_matches_windows\n", "", 1)),
         |repo| repo.edit(GUESTS_TOML, |text| text.replacen("name = \"accel\"\n", "name = \"accel\"\nown = true\n", 1)),
+        |repo| repo.edit("crates/sake/tests/strfold.rs", |text| text.replace("STRFOLD3_GOLDEN", "STRFOLD2_GOLDEN")),
         |repo| repo.edit(crate::scope::TESTS_TXT, |text| text.replacen("sake::guests accel::the_default_host_matches_windows\n", "sake::guests accel::the_default_host_matches_windows\nsake::guests accel::other\n", 1)),
         |repo| repo.append(TESTKIT_RS, "pub const OTHER: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/other.exe\"));"),
     ],

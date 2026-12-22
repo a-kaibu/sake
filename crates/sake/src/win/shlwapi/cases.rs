@@ -4,10 +4,14 @@ cases! {
     /// shlwapi の、扱わない使い方。
     ShlwapiCase, Shlwapi {
         AutoCompleteWithCom = "COM を初期化したスレッドの SHAutoComplete (自動補完のオブジェクトを作る)",
+        BrokenText = "932 の先頭のバイトの後ろに 0x40 より小さいバイトのある文字列を探す関数",
+        LastOutsideText = "文字列の外か単位の途中を指す終わりの StrRStrI",
         LongPath = "MAX_PATH (260 単位) を超える文字列のパスの関数",
         UnmeasuredFirstAnsiPathCall = "プロセスで初めての A のパスの関数が PathRemoveFileSpecA でない (W の後も含む) 空でない文字列の呼び出し",
         UnmeasuredNullPath = "NULL の文字列のパスの関数 (と NULL の拡張子の PathRenameExtension)",
+        UnmeasuredWeights = "結合する字か二つ以上の重みに広がる字、測っていない字の後の長音と繰り返しの印で答えの決まる StrStrI と StrRStrI",
         UnreadablePath = "読めない文字列のパスの関数",
+        UnreadableText = "読めない文字列を探す関数",
         UnwritablePath = "書き換えられない文字列のパスの関数",
         UnmeasuredAutoCompleteFlags = "SHACF_FILESYS_ONLY の他の旗の SHAutoComplete",
         UnmeasuredAutoCompleteWindow = "Edit のコントロールでないウィンドウの SHAutoComplete",

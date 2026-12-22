@@ -15,6 +15,8 @@
 //! ASCII の文字の並べ方の重みの表 (`OUT_DIR/sortkey_table.rs`) も guest/sortkey.golden から作り、日本語の 2 バイトの文字の重みの表
 //! (`OUT_DIR/sortkey_japanese_table.rs`) は guest/sortkeyja.ja-golden から作る (build/sortkey.rs)。
 //! 932 の ASCII でない文字の主の重みの表 (`OUT_DIR/sortkey932_table.rs`) は guest/sortkey932.txt (808 の日本語の Windows) から作る。
+//! 大小を区別しない比べ方で同じとみなす字の表 (`OUT_DIR/fold_table.rs`) は guest/strfold0.golden から strfold7.golden と guest/strfoldja.txt と
+//! guest/strkind.golden から作る (build/fold.rs)。
 //! OEM と ANSI のバイトの写しの表 (`OUT_DIR/oem_table.rs`) も guest/oemchar.golden から作る (build/oem.rs)。
 //! GetSysColor の表 (`OUT_DIR/syscolor_table.rs`) も guest/dcstate.golden から作る (build/indexed.rs)。
 //! 書体の列挙の表 (`OUT_DIR/fontlist_table.rs`) も guest/fontenum.golden (CI の 1252 の Windows) と guest/fontenum.932.txt
@@ -47,6 +49,8 @@ mod ctype;
 mod d3d9;
 #[path = "build/dxfont.rs"]
 mod dxfont;
+#[path = "build/fold.rs"]
+mod fold;
 #[path = "build/halftone.rs"]
 mod halftone;
 #[path = "build/indexed.rs"]
@@ -101,6 +105,18 @@ fn sortkey_tables(guest: &Path, out: &Path) -> Result<(PathBuf, PathBuf), Box<dy
     let japanese = guest.join("sortkeyja.ja-golden");
     emit(out, &japanese, "sortkey_japanese_table.rs", sortkey::japanese)?;
     Ok((ascii, japanese))
+}
+
+/// 大小を区別しない比べ方の仲間と働きの表を guest/strfold0.golden から strfold7.golden (英語)・guest/strfoldja.txt (日本語)・
+/// guest/strkind.golden から書き、読んだファイルのパスを返す。
+fn fold_tables(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let mut files: Vec<PathBuf> = (0..8).map(|part| guest.join(format!("strfold{part}.golden"))).collect();
+    let western = files.iter().map(fs::read_to_string).collect::<Result<String, _>>()?;
+    let (japanese, kinds) = (guest.join("strfoldja.txt"), guest.join("strkind.golden"));
+    let table = fold::generate(&western, &fs::read_to_string(&japanese)?, &fs::read_to_string(&kinds)?).map_err(|error| format!("guest/strfold*・strkind.golden: {error}"))?;
+    fs::write(out.join("fold_table.rs"), literal::readable(&table))?;
+    files.extend([japanese, kinds]);
+    Ok(files)
 }
 
 /// メニューの書体の表を guest/menu.golden (1252)・guest/menu.ja-golden と guest/menuchars.ja-golden (932)・guest/menu.rc から作る。
@@ -225,6 +241,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dxfont);
+    files.extend(fold_tables(&guest, &out)?);
     files.extend(d3d9_tables(&guest, &out)?);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;

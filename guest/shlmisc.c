@@ -2,6 +2,7 @@
  * shlwapi の小さい関数を問うゲスト: SHSearchMapInt、FDSA_* (大きさの決まった要素の動く配列)、IsOS、SHStrDupA・SHStrDupW、
  * 共有メモリ (SHAllocShared・SHLockShared・SHUnlockShared・SHFreeShared)、DllGetVersion (shlwapi と comctl32)。
  *
+ * SHUnlockShared(NULL) は Windows 自身がアクセス違反で落ちるので呼ばない (日本語版 Windows 11 の shcore.dll で 2 回測った)。
  * どの呼び出しも最後のエラーを 1234 にしてから行い、答えの後に書く。番地は「静的」「確保」「0」の別だけを書く。
  */
 #include "out.h"
@@ -177,6 +178,39 @@ static void fdsa(void) {
     destroy();
 }
 
+/*
+ * 初めの配列の大きさと FDSA_Initialize の答え。一行は要素の大きさ、一桁は初めの配列の要素の数 (-1 から 40)。初めの
+ * 配列のバイト数が負になる組は、Windows 自身が配列の外を 0 で埋めて落ちるので呼ばず `x` と書く。
+ */
+static void starts(void) {
+    static const int SIZES[] = {-1, 0, 1, 2, 3, 4, 5, 8, 16, 100, 255, 256, 257};
+    static const int GROWS[] = {-1, 0, 1, 2, 3, 40, 256};
+    static unsigned char wide[257 * 40];
+    DWORD s;
+    DWORD g;
+    DWORD at;
+    int count;
+    for (at = 0; at < 2; at++) {
+        for (g = 0; g < sizeof GROWS / sizeof GROWS[0]; g++) {
+            for (s = 0; s < sizeof SIZES / sizeof SIZES[0]; s++) {
+                put("start");
+                value("static", at);
+                value("grow", (DWORD)GROWS[g]);
+                value("size", (DWORD)SIZES[s]);
+                put(" ");
+                for (count = -1; count <= 40; count++) {
+                    if (at != 0 && SIZES[s] * count < 0) {
+                        put("x");
+                    } else {
+                        put(FDSA_Initialize(SIZES[s], GROWS[g], &array, at ? wide : NULL, count) ? "1" : "0");
+                    }
+                }
+                put("\r\n");
+            }
+        }
+    }
+}
+
 static void search(int count, int key) {
     static const int KEYS[] = {5, 7, 5, -1, 0};
     static const int VALUES[] = {50, 70, 51, 9, 90};
@@ -253,7 +287,7 @@ static void shared(void) {
         SetLastError(MARK);
         first = SHLockShared(handle, self);
         put(" lock");
-        value("offset", (DWORD)first & 0xFFFu);
+        value("aligned", ((DWORD)first & 7u) == 0);
         ends(first != NULL);
         SetLastError(MARK);
         second = SHLockShared(handle, self);
@@ -262,12 +296,12 @@ static void shared(void) {
         ends(second != NULL);
         if (first != NULL && second != NULL) {
             put(" bytes=");
-            bytes(first, 8);
-            first[1] = 0x77;
+            bytes(first, size < 8 ? size : 8);
+            if (size != 0) {
+                first[1] = 0x77;
+            }
             put(" other=");
-            bytes(second, 8);
-            put(" before=");
-            bytes(first - 4, 4);
+            bytes(second, size < 8 ? size : 8);
             put("\r\n");
         }
         SetLastError(MARK);
@@ -276,9 +310,6 @@ static void shared(void) {
         SetLastError(MARK);
         put(" free");
         ends((DWORD)SHFreeShared(handle, self));
-        SetLastError(MARK);
-        put(" unlock.after");
-        ends((DWORD)SHUnlockShared(first));
     }
     kept = SHAllocShared(DATA, 5, self);
     SetLastError(MARK);
@@ -290,9 +321,6 @@ static void shared(void) {
     SetLastError(MARK);
     put("shared.lock.null");
     ends(SHLockShared(NULL, self) != NULL);
-    SetLastError(MARK);
-    put("shared.unlock.null");
-    ends((DWORD)SHUnlockShared(NULL));
     SetLastError(MARK);
     put("shared.free.null");
     ends((DWORD)SHFreeShared(NULL, self));
@@ -340,13 +368,15 @@ void entry(void) {
     search(0, 5);
     search(-1, 5);
     fdsa();
-    put("isos");
-    SetLastError(MARK);
+    starts();
     for (i = 0; i <= 64; i++) {
-        value("", (DWORD)IsOS(i));
+        BOOL answer;
+        SetLastError(MARK);
+        answer = IsOS(i);
+        put("isos");
+        value("id", i);
+        ends((DWORD)answer);
     }
-    value("error", GetLastError());
-    put("\r\n");
     duplicate();
     shared();
     for (i = 0; i < sizeof SIZES / sizeof SIZES[0]; i++) {

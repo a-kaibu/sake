@@ -1,0 +1,235 @@
+//! 部分文字列を探す関数の規則 (ゲストのメモリに触れない純な関数)。
+//!
+//! 大小を区別しない比べ方 (StrStrI・StrRStrI) は、並べ方 (CompareString の NORM_IGNORECASE) で同じ列かを見る。Windows 実機で
+//! 測った決まり:
+//! - 字は [`Letter`] の三つの値で決まる: 同じとみなす仲間 (guest/strfold0.c から strfold7.c が全ての単位を総当たりで測った表)、
+//!   字の働き ([`Weight`]、guest/strkind.c)、印の組 ([`MarkGroup`]、guest/strmark.c)。
+//! - 平らな字だけの列は、長さが同じで一字ずつ仲間が同じときだけ同じ (guest/strkind.c の乱択 300 万組で違いは 0)。
+//! - 無視される字 (U+00AD など) は無いものとして比べる。
+//! - 長音と繰り返しの印は前の字で変わる (guest/strmark.c): 前がかななら同じ組の印とだけ同じ。前が他の字なら、長音・繰り返しの
+//!   印どうしと、前の字と同じ字とも同じになる。
+//! - 探す側の初めの字と仲間が同じ所だけを比べる (`\u{AD}k` の中の `k` は 1 の所で見つかる)。
+//!
+//! 結合する字と二つ以上の重みに広がる字 ([`Weight::Loose`]) は、同じ列なら同じで、違う列で答えがそれらの重みで変わりうるときは
+//! 決めない (`None`)。
+
+/// 字の働き。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Weight {
+    /// 一つの重みを持ち、並びに依らない。
+    Plain,
+    /// 重みが無い (無視される)。
+    Ignored,
+    /// 前の字で変わる印。
+    Mark(MarkGroup),
+    /// 前の字に結合するか、二つ以上の重みに広がる。
+    Loose,
+}
+
+/// 前の字で変わる印の組 (guest/strmark.c)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MarkGroup {
+    /// 長音 (U+30FC と U+2015)。
+    Long,
+    /// 半角の長音 (U+FF70)。
+    HalfLong,
+    /// 繰り返し (U+309D・U+30FD・U+3031・U+3033・U+3035)。
+    Repeat,
+    /// 濁点の付いた繰り返し (U+309E・U+30FE・U+3032・U+3034)。
+    Voiced,
+    /// 漢字の繰り返し (U+3005・U+303B)。
+    Ditto,
+    /// U+30A0。
+    Double,
+    /// U+A015。
+    Yi,
+}
+
+/// 印の前の字の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Before {
+    /// かな (U+3041-3096、U+30A1-30FA、U+FF66-FF9D の半角の長音の他)。
+    Kana,
+    /// 自分の仲間が前の字の重みそのもの (ASCII の英数字と空白、U+4E00-9FFF の漢字)。
+    Base,
+    /// 印がどの字とも同じにならない記号 (`-`、U+3001、U+30FB)。
+    Sign,
+    /// 測っていない。
+    Unmeasured,
+}
+
+/// 比べる字。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Letter {
+    /// UTF-16 の単位 (A の関数は既定の ANSI コードページで写した単位)。
+    pub(crate) unit: u16,
+    /// 同じとみなす仲間のうち最も小さい単位。
+    pub(crate) class: u16,
+    /// 字の働き。
+    pub(crate) weight: Weight,
+}
+
+/// 印の単位の組。
+///
+/// # 契約
+/// - 拒む: 印でなければ `None`
+/// - 後: guest/strmark.c で前の字がかなのときに同じになった組 @kani(find_mark_groups)
+///
+/// 篩型で絞らない: 単位はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u16) -> Option<MarkGroup>)]
+pub(crate) const fn mark_group(unit: u16) -> Option<MarkGroup> {
+    Some(match unit {
+        0x2015 | 0x30FC => MarkGroup::Long,
+        0xFF70 => MarkGroup::HalfLong,
+        0x3031 | 0x3033 | 0x3035 | 0x309D | 0x30FD => MarkGroup::Repeat,
+        0x3032 | 0x3034 | 0x309E | 0x30FE => MarkGroup::Voiced,
+        0x3005 | 0x303B => MarkGroup::Ditto,
+        0x30A0 => MarkGroup::Double,
+        0xA015 => MarkGroup::Yi,
+        _ => return None,
+    })
+}
+
+impl MarkGroup {
+    /// かなでない字の後で、前の字と同じ重みになる組か。
+    ///
+    /// # 契約
+    /// - 後: 長音 (全角と半角) と繰り返しなら真 @kani(find_mark_groups)
+    ///
+    /// 篩型で絞らない: 列挙子を写すだけ
+    #[flux_rs::spec(fn(Self) -> bool)]
+    pub(crate) const fn copies(self) -> bool {
+        matches!(self, MarkGroup::Long | MarkGroup::HalfLong | MarkGroup::Repeat)
+    }
+}
+
+/// 印の前の字 `unit` の種類。
+///
+/// # 契約
+/// - 後: [`Before`] の列挙子の書く範囲 @kani(find_mark_groups)
+///
+/// 篩型で絞らない: 単位はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u16) -> Before)]
+pub(crate) const fn before(unit: u16) -> Before {
+    match unit {
+        0x3041..=0x3096 | 0x30A1..=0x30FA | 0xFF66..=0xFF6F | 0xFF71..=0xFF9D => Before::Kana,
+        0x20 | 0x30..=0x39 | 0x41..=0x5A | 0x61..=0x7A | 0x4E00..=0x9FFF => Before::Base,
+        0x2D | 0x3001 | 0x30FB => Before::Sign,
+        _ => Before::Unmeasured,
+    }
+}
+
+/// 列 `letters` の、位置 `from` からの初めの無視されない字の位置。
+///
+/// # 契約
+/// - 拒む: 無ければ `None`
+/// - 後: `from` 以上の、無視されない字の最も小さい位置 @kani(find_equal_letters)
+///
+/// 篩型で絞らない: 位置はどの値でも (列の外なら無い)
+#[flux_rs::spec(fn(&[Letter], usize) -> Option<usize>)]
+fn next(letters: &[Letter], from: usize) -> Option<usize> {
+    let mut at = from;
+    while let Some(letter) = letters.get(at) {
+        if letter.weight != Weight::Ignored {
+            return Some(at);
+        }
+        at = at.saturating_add(1);
+    }
+    None
+}
+
+/// 位置 `from` からの初めの無視されない字が、前の字の重みを変えうる字か。
+///
+/// # 契約
+/// - 後: [`Weight::Loose`] の字なら真 @kani(find_equal_letters)
+///
+/// 篩型で絞らない: 位置はどの値でも (列の外なら偽)
+#[flux_rs::spec(fn(&[Letter], usize) -> bool)]
+fn loose_at(letters: &[Letter], from: usize) -> bool {
+    next(letters, from).and_then(|at| letters.get(at)).is_some_and(|letter| letter.weight == Weight::Loose)
+}
+
+/// 前の (無視されない) 字が `previous` のときの、二つの字 `a`・`b` の重みが同じか。
+///
+/// # 契約
+/// - 拒む: 測っていない組 (仲間の違う結合する字か広がる字、印の前の字が測っていない字か別の印) は `None`
+/// - 後: 平らな字どうしと、前の字の無い印は仲間で決まる。印は [`MarkGroup`] の決まり @kani(find_same_weight) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
+///
+/// 篩型で絞らない: 字はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(Option<Letter>, Letter, Letter) -> Option<bool>)]
+pub(crate) fn same(previous: Option<Letter>, a: Letter, b: Letter) -> Option<bool> {
+    if a.unit == b.unit {
+        return Some(true);
+    }
+    let marked = matches!(a.weight, Weight::Mark(_)) || matches!(b.weight, Weight::Mark(_));
+    if !marked && a.class == b.class {
+        return Some(true);
+    }
+    let (mark, other) = match (a.weight, b.weight) {
+        (Weight::Loose, _) | (_, Weight::Loose) => return None,
+        (Weight::Mark(mark), _) => (mark, b),
+        (_, Weight::Mark(mark)) => (mark, a),
+        (Weight::Plain | Weight::Ignored, Weight::Plain | Weight::Ignored) => return Some(false),
+    };
+    let Some(previous) = previous else { return Some(a.class == b.class) };
+    let kind = before(previous.unit);
+    if let Weight::Mark(group) = other.weight {
+        return if group == mark {
+            Some(true)
+        } else if previous.weight != Weight::Plain {
+            None
+        } else {
+            match kind {
+                Before::Kana => Some(false),
+                Before::Base | Before::Sign => Some(group.copies() && mark.copies()),
+                Before::Unmeasured => None,
+            }
+        };
+    }
+    if previous.weight != Weight::Plain {
+        return None;
+    }
+    match kind {
+        Before::Kana | Before::Sign => Some(false),
+        Before::Base => Some(mark.copies() && other.class == previous.class),
+        Before::Unmeasured => None,
+    }
+}
+
+/// 列 `text` の初めの `wanted` と同じ数の字が、大小を区別せずに `wanted` と同じか (`text` が短ければ終わりまで)。
+///
+/// # 契約
+/// - 拒む: 答えが測っていない重みで決まるなら `None`
+/// - 後: 初めの字の仲間が違えば偽。他は、無視される字を除いた列が [`same`] で一字ずつ同じで長さも同じなら真。どちらかが空なら真 @kani(find_equal_letters) @test(sake win::shlwapi::find::tests::the_rules_match_the_windows_grids)
+///
+/// 篩型で絞らない: 列はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[Letter], &[Letter]) -> Option<bool>)]
+pub(crate) fn begins(text: &[Letter], wanted: &[Letter]) -> Option<bool> {
+    let (Some(first), Some(sought)) = (text.first(), wanted.first()) else { return Some(true) };
+    if first.class != sought.class {
+        return Some(false);
+    }
+    let window = text.get(..wanted.len()).unwrap_or(text);
+    let (mut at, mut to) = (0usize, 0usize);
+    let mut previous = None;
+    loop {
+        let (left, right) = (next(window, at), next(wanted, to));
+        let (Some(i), Some(j)) = (left, right) else {
+            // 片方だけに残った字が結合する字か広がる字なら、前の字と合わせた重みが要る。
+            return if left.is_none() && right.is_none() {
+                Some(true)
+            } else if loose_at(window, at) || loose_at(wanted, to) {
+                None
+            } else {
+                Some(false)
+            };
+        };
+        let (Some(&a), Some(&b)) = (window.get(i), wanted.get(j)) else { return None };
+        (at, to) = (i.saturating_add(1), j.saturating_add(1));
+        if !same(previous, a, b)? {
+            // 続く結合する字が、違う方の字の重みを同じにしうる。
+            return if loose_at(window, at) || loose_at(wanted, to) { None } else { Some(false) };
+        }
+        previous = Some(a);
+    }
+}
