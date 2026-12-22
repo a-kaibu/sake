@@ -27,14 +27,18 @@ pub enum Step {
     /// そのスレッドのフォーカスを、WM_KILLFOCUS を送らずに外す (WM_IME_SETCONTEXT (0) だけを送る。Windows 実機
     /// guest/showframed.golden: 前面でない活性のウィンドウを壊すとき)。
     DropFocus,
+    /// 見えるウィンドウを、覚えた移す先へ大きさを変えずに運び、要れば枠と背景を描き直す ([`crate::win::user32::reshape::carry_shown`])。
+    CarryShown(Hwnd),
+    /// 題名の欄のアイコンを、まだ尋ねていなければ尋ねる ([`crate::win::user32::caption::ask_icons`])。
+    AskIcons(Hwnd),
+    /// プロセスで最初に枠を変えるなら最後のエラーを 0 にする ([`crate::win::user32::caption::load_icons`])。
+    LoadIcons,
     /// コントロールが見えていれば、全体をその場で描き直す。
     Repaint(Hwnd),
     /// ウィンドウが見えていて更新の領域があれば、WM_PAINT を送る。
     Paint(Hwnd),
     /// WM_PAINT の手続きが戻ったウィンドウに消去が残っていれば、WM_ERASEBKGND を送る ([`crate::win::user32::paint::erase_step`])。
     Painted(Hwnd),
-    /// アクセラレータの、WM_INITMENU の後の段 ([`crate::win::user32::accel::stage_steps`])。
-    Accelerate(crate::win::user32::accel::Route, crate::win::user32::accel::Stage),
     /// 状態を変える。
     Effect(Effect),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。

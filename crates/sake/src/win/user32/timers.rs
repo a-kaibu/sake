@@ -6,7 +6,14 @@ use core::num::NonZeroU64;
 use kome::{Instant, ThreadId};
 
 use crate::win::winmm::timer::interrupt_at_or_after;
-use super::{FIRST_THREAD_TIMER, Filter, Message, TIMER_MAXIMUM, TIMER_MINIMUM, TickCount, User, WM_TIMER};
+use super::{Filter, Message, TickCount, User, WM_TIMER};
+
+/// タイマの最も短い周期 (USER_TIMER_MINIMUM、ミリ秒)。
+pub const TIMER_MINIMUM: u32 = 0x0A;
+/// タイマの最も長い周期 (USER_TIMER_MAXIMUM、ミリ秒)。
+pub const TIMER_MAXIMUM: u32 = 0x7FFF_FFFF;
+/// 最初のスレッドのタイマの番号。
+const FIRST_THREAD_TIMER: u32 = 0x7FFF;
 
 /// タイマ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,47 +33,18 @@ pub struct Timer {
     /// 作った順。同じ時計の割り込みで出せる状態になったタイマは後に作ったものから出る (置き直しても変わらない。
     /// Windows 実機の guest/timerorder.golden)。
     pub order: u64,
-    /// 取り除かずに最後に見た時刻 (まだなら `None`)。その後の期限が来るまで、出せるタイマの印は立たない。
-    pub looked: Option<Instant>,
-}
-
-/// 期限 `due` から周期 `period` の倍数だけ進めた、`now` より後の最も近い時刻 (何周期過ぎても一つだけ)。
-///
-/// # 契約
-/// - 後: `due` から周期の倍数だけ後で、`now` より後の一周期以内 (`now` が期限の前なら期限の一周期後) @kani(user_timer_fires_again)
-///
-/// 篩型で絞らない: 時刻はどの値でも (端で止まる)
-#[flux_rs::spec(fn(Instant, NonZeroU64, Instant) -> Instant)]
-pub(super) fn following(due: Instant, period: NonZeroU64, now: Instant) -> Instant {
-    let late = now.nanos().saturating_sub(due.nanos());
-    let periods = (late / period).saturating_add(1);
-    Instant::from_nanos(due.nanos().saturating_add(periods.saturating_mul(period.get())))
 }
 
 impl Timer {
-    /// 出せるタイマの印 (QS_TIMER) が次に立つ (もう過ぎていれば立った) 時刻。
-    ///
-    /// # 契約
-    /// - 後: まだ見ていないか期限の前に見たなら期限、期限の後に見たならその後の最初の周期の時刻 @kani(user_timer_fires_again) @test(sake::guests inputscan::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 時刻はどの値でも (端で止まる)
-    #[flux_rs::spec(fn(&Self) -> Instant)]
-    #[must_use]
-    pub fn fires(&self) -> Instant {
-        match self.looked {
-            Some(looked) if looked >= self.due => following(self.due, self.period, looked),
-            Some(_) | None => self.due,
-        }
-    }
-
     /// 期限を、`now` より後になるまで周期の倍数だけ進める。
     ///
     /// # 契約
     /// - 後: 期限を周期の倍数だけ進め、`now` より後の最も近い期限にする (何周期過ぎても一つだけ) @test(taking_follows_the_windows_order)
-    /// - 変える: self.due, self.looked
+    /// - 変える: self.due
     pub fn restart(&mut self, now: Instant) {
-        self.looked = None;
-        self.due = following(self.due, self.period, now);
+        let late = now.nanos().saturating_sub(self.due.nanos());
+        let periods = (late / self.period).saturating_add(1);
+        self.due = Instant::from_nanos(self.due.nanos().saturating_add(periods.saturating_mul(self.period.get())));
     }
 }
 
@@ -89,7 +67,7 @@ impl User {
         let existing = self.timers.iter_mut().find(|timer| timer.thread == thread && timer.hwnd == hwnd && timer.id == id && (hwnd != 0 || id != 0));
         if let Some(timer) = existing {
             // 置き直したタイマは列の位置 (作った順) を保つ (Windows 実機の msgq2 の t3)。
-            *timer = Timer { period, due, proc_addr, looked: None, ..*timer };
+            *timer = Timer { period, due, proc_addr, ..*timer };
             return Some(id);
         }
         let order = self.next_order;
@@ -101,7 +79,7 @@ impl User {
         } else {
             id
         };
-        self.timers.push(Timer { thread, hwnd, id, period, due, proc_addr, order, looked: None });
+        self.timers.push(Timer { thread, hwnd, id, period, due, proc_addr, order });
         Some(id)
     }
 
@@ -141,7 +119,7 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 期限を過ぎた合うタイマが無ければ `None` で何も変えない
-    /// - 後: 期限を過ぎた合うタイマのうち、期限の後の割り込みが最も早く、同じなら最も後に作ったものの WM_TIMER。`remove` なら期限を進め、他は見た時刻を覚える @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)
+    /// - 後: 期限を過ぎた合うタイマのうち、期限の後の割り込みが最も早く、同じなら最も後に作ったものの WM_TIMER。`remove` なら期限を進める @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)
     /// - 変える: self.timers
     pub fn take_timer(&mut self, thread: ThreadId, filter: Filter, remove: bool, now: Instant) -> Option<Message> {
         let pt = self.desktop.cursor;
@@ -161,8 +139,6 @@ impl User {
         let message = Message { hwnd: due.hwnd, message: WM_TIMER, wparam: due.id, lparam: due.proc_addr, time: TickCount::at(now), pt };
         if remove {
             due.restart(now);
-        } else {
-            due.looked = Some(now);
         }
         Some(message)
     }

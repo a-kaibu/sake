@@ -10,8 +10,8 @@ type-complexity-threshold = 400
 arithmetic-side-effects-allowed = [
     "win::d3dx9::math::float::Single",
     "win::d3dx9::math::float::Wide",
-    "win::gdiplus::real::Real",
-    "win::gdiplus::real::double::Double",
+    "win::real::Real",
+    "win::real::double::Double",
 ]
 # 型・API の禁止は clippy で書く (lint の文字列の検査ではなく、名前の解決で当てる)。sake-lint の
 # clippy-disallowed が、ここに全ての欄があることを確かめる。
@@ -86,13 +86,6 @@ disallowed-methods = [
     # Windows の名前・文字列の写しは測った表 (sake::host::fold_name、kernel32 ctype) を、ASCII だけの写しは to_ascii_* を使う。
     { path = "str::to_lowercase", reason = "Unicode の小文字の表は Windows と違う。測った表 (sake::host::fold_name・kernel32 ctype) か to_ascii_lowercase を使う" },
     { path = "str::to_uppercase", reason = "Unicode の大文字の表は Windows と違う。測った表 (sake::host::fold_name・kernel32 ctype) か to_ascii_uppercase を使う" },
-    # Unicode の文字の種類は Windows の CT_CTYPE1 と違う (仮名は IsCharAlphaW で英字でない、割り当ての版も違う。
-    # guest/chartype.golden)。Windows の種類は測った表 (kernel32 ctype の ctype1・ctype3) を、ASCII だけなら is_ascii_* を使う。
-    { path = "char::is_alphabetic", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
-    { path = "char::is_alphanumeric", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
-    { path = "char::is_lowercase", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
-    { path = "char::is_uppercase", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
-    { path = "char::is_numeric", reason = "Unicode の文字の種類は Windows と違う。測った表 (kernel32 ctype) か is_ascii_* を使う" },
     { path = "char::to_lowercase", reason = "Unicode の小文字の表は Windows と違う。測った表 (sake::host::fold_code_point・kernel32 ctype) か to_ascii_lowercase を使う" },
     { path = "char::to_uppercase", reason = "Unicode の大文字の表は Windows と違う。測った表 (sake::host::fold_code_point・kernel32 ctype) か to_ascii_uppercase を使う" },
     # ゲストの UTF-16 (W 版の関数の文字列) は対になっていないサロゲートも正しい値。String へ変えると拒むか U+FFFD に
@@ -101,4 +94,6 @@ disallowed-methods = [
     { path = "std::string::String::from_utf16_lossy", reason = "対になっていないサロゲートを U+FFFD にして別の文字列にする。sake::text::Wtf8 を使う" },
     { path = "char::decode_utf16", reason = "対になっていないサロゲートを誤りか U+FFFD にする。sake::text::Wtf8::code_points を使う" },
     { path = "core::char::decode_utf16", reason = "対になっていないサロゲートを誤りか U+FFFD にする。sake::text::Wtf8::code_points を使う" },
+    # 伸ばすたびに全体を写す (ゲストのメモリの領域が、確保のたびに数十 MB を写していた)。
+    { path = "std::vec::Vec::try_reserve_exact", reason = "少しずつ伸ばすと毎回全体を写す。try_reserve を使う" },
 ]

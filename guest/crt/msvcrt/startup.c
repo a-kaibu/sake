@@ -16,9 +16,9 @@ int __mb_cur_max = 1;
 static int app_type;
 static void *user_matherr;
 
-/* atexit・_onexit で登録した関数 (登録の順)。exit と _cexit が逆の順に呼び、答えは見ない (atexit の関数は答えを持たない)。 */
-typedef int(__cdecl *OnExit)(void);
-static OnExit *exits;
+/* atexit・_onexit で登録した関数 (登録の順)。exit と _cexit が逆の順に呼ぶ。 */
+typedef void(__cdecl *Exit)(void);
+static Exit *exits;
 static size_t exit_count;
 static size_t exit_room;
 
@@ -236,18 +236,20 @@ void _initterm(Init *begin, Init *end) {
     }
 }
 
+typedef int(__cdecl *OnExit)(void);
+
 /* 関数を登録する。領域が取れなければ NULL。 */
 OnExit _onexit(OnExit function) {
     OnExit result = function;
     lock_number(EXIT_LOCK1);
     if (exit_count == exit_room) {
         size_t room = exit_room == 0 ? 32 : exit_room * 2;
-        OnExit *grown = (OnExit *)allocate(room * sizeof(OnExit));
+        Exit *grown = (Exit *)allocate(room * sizeof(Exit));
         if (grown == NULL) {
             result = NULL;
         } else {
             if (exits != NULL) {
-                memcpy(grown, exits, exit_count * sizeof(OnExit));
+                memcpy(grown, exits, exit_count * sizeof(Exit));
                 free(exits);
             }
             exits = grown;
@@ -255,20 +257,20 @@ OnExit _onexit(OnExit function) {
         }
     }
     if (result != NULL) {
-        exits[exit_count++] = function;
+        exits[exit_count++] = (Exit)function;
     }
     unlock_number(EXIT_LOCK1);
     return result;
 }
 
-int atexit(OnExit function) {
-    return _onexit(function) == NULL ? -1 : 0;
+int atexit(Exit function) {
+    return _onexit((OnExit)function) == NULL ? -1 : 0;
 }
 
 /* 登録した関数を逆の順に一度ずつ呼ぶ (呼ぶ関数が登録した関数も呼ぶ)。 */
 static void run_exits(void) {
     for (;;) {
-        OnExit function;
+        Exit function;
         lock_number(EXIT_LOCK1);
         if (exit_count == 0) {
             unlock_number(EXIT_LOCK1);

@@ -58,40 +58,16 @@ fn every_japanese_golden_has_a_test() {
     }
 }
 
-/// 日本語の文字の WM_CHAR と WM_SYSCHAR の読み方。
+/// `guest/ddenuma.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
-fn accelansi_matches_japanese_windows() {
-    assert_eq!(matches_japanese_windows("accelansi"), Ok(()));
+fn ddenuma_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("ddenuma"), Ok(()));
 }
 
-/// 日本語の設定のアクセラレータのキーの合い方。
+/// `guest/facefall.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
-fn accelkeys_matches_japanese_windows() {
-    assert_eq!(matches_japanese_windows("accelkeys"), Ok(()));
-}
-
-/// 日本語の設定で作って写すアクセラレータの表。
-#[test]
-fn accelmake_matches_japanese_windows() {
-    assert_eq!(matches_japanese_windows("accelmake"), Ok(()));
-}
-
-/// 日本語の設定で読む MENUITEMINFO の欄と名前。
-#[test]
-fn menuquery_matches_japanese_windows() {
-    assert_eq!(matches_japanese_windows("menuquery"), Ok(()));
-}
-
-/// 日本語の設定で 2 バイトの文字の途中までの入れ物へ読む名前。
-#[test]
-fn menusplit_matches_japanese_windows() {
-    assert_eq!(matches_japanese_windows("menusplit"), Ok(()));
-}
-
-/// 日本語の設定で付けて読む、A と W のメニューの項目の名前。
-#[test]
-fn menuwide_matches_japanese_windows() {
-    assert_eq!(matches_japanese_windows("menuwide"), Ok(()));
+fn facefall_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("facefall"), Ok(()));
 }
 
 /// `guest/widefont.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
@@ -178,6 +154,12 @@ fn glyphbold_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("glyphbold"), Ok(()));
 }
 
+/// `guest/glyphchar.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn glyphchar_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("glyphchar"), Ok(()));
+}
+
 /// `guest/glyphdense.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
 #[test]
 fn glyphdense_matches_japanese_windows() {
@@ -200,18 +182,6 @@ fn charlower_matches_japanese_windows() {
 #[test]
 fn charprev_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("charprev"), Ok(()));
-}
-
-/// `guest/chartype.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
-#[test]
-fn chartype_matches_japanese_windows() {
-    assert_eq!(matches_japanese_windows("chartype"), Ok(()));
-}
-
-/// `guest/charpages.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
-#[test]
-fn charpages_matches_japanese_windows() {
-    assert_eq!(matches_japanese_windows("charpages"), Ok(()));
 }
 
 /// `guest/pathgrid.c` (shlwapi のパスの関数の A の格子) は日本語版 Windows 実機 (932、808 の PC) と同じ。
@@ -362,6 +332,12 @@ fn nls_matches_japanese_windows() {
 #[test]
 fn oemchar_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("oemchar"), Ok(()));
+}
+
+/// `guest/printfset.c` は日本語版 Windows 実機 (932、808 の PC) と同じ。
+#[test]
+fn printfset_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("printfset"), Ok(()));
 }
 
 /// `guest/sortkeyja.c` は日本語版 Windows 実機 (932) と同じ。

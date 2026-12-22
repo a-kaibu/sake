@@ -16,7 +16,7 @@ const GWL_HWNDPARENT: u32 = (-8i32).cast_unsigned();
 const GWL_ID: u32 = (-12i32).cast_unsigned();
 pub(super) const GWL_STYLE: u32 = (-16i32).cast_unsigned();
 const GWL_EXSTYLE: u32 = (-20i32).cast_unsigned();
-pub(super) const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
+const GWL_USERDATA: u32 = (-21i32).cast_unsigned();
 
 /// 実装している関数。
 pub static APIS: [Api; 4] = [
@@ -174,7 +174,7 @@ fn set_window_long(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Enc
         GWL_EXSTYLE => return super::place::style::set_ex_style(ctx, api, Hwnd(hwnd), value),
         GWL_ID if window.role == super::Role::Guest && let super::Family::Child { id, .. } = &mut window.family => core::mem::replace(id, value),
         GWL_HINSTANCE | GWL_HWNDPARENT | GWL_ID => {
-            return Err(unsupported(api, User32Case::RewriteStyleModuleParentId));
+            return Err(unsupported(api, User32Case::RewriteModuleParentId));
         }
         _ if control_extra_bytes(index, matches!(window.role, super::Role::Control(_))) => return Err(unsupported(api, User32Case::ControlExtraBytes)),
         offset => {

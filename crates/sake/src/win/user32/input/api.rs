@@ -494,18 +494,6 @@ const fn raw_input(words: [u32; 7]) -> RawInput {
     }
 }
 
-/// INPUT の 7 語 `words` の dwExtraInfo (KEYBDINPUT は 5 語目、MOUSEINPUT は 7 語目)。
-///
-/// # 契約
-/// - 後: type がキーボードなら 5 語目、他は 7 語目 @test(sake::guests inputextra::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 語はどの値でも (選ぶだけ)
-#[flux_rs::spec(fn([u32; 7]) -> u32)]
-const fn extra_info(words: [u32; 7]) -> u32 {
-    let [kind, _, _, _, keyboard, _, mouse] = words;
-    if kind == INPUT_KEYBOARD { keyboard } else { mouse }
-}
-
 /// INPUT 一つの出来事。
 enum Injected {
     /// ホストからも来る出来事。
@@ -591,16 +579,14 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
             Ok(words) => words,
             Err(reply) => return Ok(reply),
         };
-        events.push((input_event(words, ctx.dll().desktop.screen)?, extra_info(words)));
+        events.push(input_event(words, ctx.dll().desktop.screen)?);
     }
-    for (event, extra) in events {
+    for event in events {
         let (user, _, env) = ctx.parts();
-        user.desktop.injected = extra;
         match event {
             Injected::Event(event) => input::inject_event(user, env, event)?,
             Injected::MoveTo(to) => input::move_to(user, env, to)?,
         }
-        user.desktop.injected = 0;
     }
     Ok(Reply::Return(count))
 }

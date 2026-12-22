@@ -3,7 +3,7 @@
  * glyphlarge.c・glyphwidths.c・glyphwhole.c・glyphdense.c が使う。グリフの命令は大きさで働きが変わり、幅を指定すると横と縦の大きさが違う。
  * 組ごとに 1 行で、A とあの送り幅と、字の数と、形の FNV-1a (glyphsteps.h) を書く。
  *
- * 半角の中点 (U+FF65) は尋ねない: Windows は等幅の面のこの字だけを、msgothic.ttc でなくつないだ別のフォントから描く。
+ * 半角の中点 (U+FF65) は尋ねない: Windows はこの字だけを、msgothic.ttc でなくつないだ別のフォントから描く。
  */
 #define LEFT_OUT 0xFF65u
 #include "glyphsteps.h"

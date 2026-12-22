@@ -10,33 +10,6 @@ pub(crate) const PROOFS_RS: &str = "crates/sake-cpu/src/proofs.rs";
 /// 証明の検証条件と範囲の表。
 pub(crate) const PROOFS_TSV: &str = "docs/proofs.tsv";
 
-/// 規則 golden-on-windows と、それが検出しなければならない壊し方。
-pub(crate) const GOLDEN_RULE: Rule = Rule {
-    id: "golden-on-windows", kind: crate::Kind::Ledger,
-    about: "guest/ の .golden はどれも guest/guests.toml で golden = true で、CI の Windows 実機のジョブが実機の出力と比べ、前面を確かめるゲストは先に入力を送ってから、SetForegroundWindow を呼ぶか前面のスレッドを GetGUIThreadInfo で問う",
-    check: golden_on_windows,
-    breaks: &[
-        |repo| repo.append("guest/other.golden", "x"),
-        |repo| repo.edit(crate::guests::GUESTS_TOML, |text| text.replacen("golden = true\n", "", 1)),
-        |repo| repo.append(crate::guests::GUESTS_TOML, "[[guest]]\nname = \"dllbase\"\nabout = \"x\"\ngolden = true"),
-        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("--bin sake-guest -- --list \"${names[@]}\"", "--bin sake-guest -- --list ALL")),
-        |repo| repo.edit(crate::guests::GUESTS_TOML, |text| text.replace("name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\ncodepage = 1252\n", "name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\ncodepage = 932\n")),
-        |repo| repo.edit(crate::rules::CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
-        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("! python -B scripts/ci/timer_resolution.py", "false")),
-        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace(" || python -B scripts/ci/timer_resolution.py --after", "")),
-        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("then run_native_timed", "then run_native")),
-        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("export PYTHONUTF8=1\n", "")),
-        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("wait \"$release\" || released=$?\n", "")),
-        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("local root=\"target/sake-guest-$worker\"", "local root=\"$out\"")),
-        |repo| repo.edit(GUEST_BIN, |text| text.replace("dir.join(format!(\"{}.exe\", guest.name))", "dir.join(format!(\"{}.dat\", guest.name))")),
-        |repo| repo.edit("guest/track.c", |text| text.replace("    line(\"last_input\", take_last_input());\n", "")),
-        |repo| repo.edit("guest/threadinfo.c", |text| text.replace("    put_hex(take_last_input());\n", "")),
-        |repo| repo.edit("guest/inputstate.c", |text| text.replace("    take_last_input();\n", "")),
-        |repo| repo.edit("guest/inputextra.c", |text| text.replace("    SetForegroundWindow(win);\n", "")),
-        |repo| repo.edit("guest/threadinfo.c", |text| text.replace("    put_hex((DWORD)SetForegroundWindow(tree[LONE]));\n", "")),
-    ],
-};
-
 /// 証明の範囲と照合の自己試験。
 pub(crate) const PROOFS_RULE: Rule = Rule {
     id: "proofs-listed",
@@ -58,6 +31,33 @@ pub(crate) const PROOFS_RULE: Rule = Rule {
 "]).collect()),
         // マージで両方の宣言を残したもの (Kani のときだけコンパイルが通らない)。
         |repo| repo.append("crates/sake/src/win/user32/place.rs", "#[cfg(kani)]\nmod proofs;"),
+    ],
+};
+
+/// 実機と比べるゲストの規則と自己試験。
+pub(crate) const GOLDEN_RULE: Rule = Rule {
+    id: "golden-on-windows",
+    kind: crate::Kind::Ledger,
+    about: "guest/ の .golden はどれも guest/guests.toml で golden = true で、CI の Windows 実機のジョブが実機の出力と比べ、前面を確かめるゲストは先に入力を送ってから SetForegroundWindow を呼ぶ",
+    check: golden_on_windows,
+    breaks: &[
+        |repo| repo.append("guest/other.golden", "x"),
+        |repo| repo.edit(crate::guests::GUESTS_TOML, |text| text.replacen("golden = true\n", "", 1)),
+        |repo| repo.append(crate::guests::GUESTS_TOML, "[[guest]]\nname = \"dllbase\"\nabout = \"x\"\ngolden = true"),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("--bin sake-guest -- \"$2\" \"${names[@]}\"", "--bin sake-guest -- --list ALL")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("list_guests ALL --list", "list_guests ALL --near")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("else failed=1; fi", "fi")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("\nif [ \"${#differed[@]}\" -gt 0 ]; then failed=1; fi\n", "\n")),
+        |repo| repo.edit(crate::guests::GUESTS_TOML, |text| text.replace("name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\ncodepage = 1252\n", "name = \"nls\"\nabout = \"地域の情報のゲスト (`guest/nls.c`)。\"\ngolden = true\ncodepage = 932\n")),
+        |repo| repo.edit(crate::rules::CI, |text| text.replace("run: scripts/ci/windows.sh", "run: true")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("! python -B scripts/ci/timer_resolution.py", "false")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace(" || python -B scripts/ci/timer_resolution.py --after", "")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("then run_native_timed", "then run_native")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("export PYTHONUTF8=1\n", "")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("wait \"$release\" || released=$?\n", "")),
+        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("local root=\"target/sake-guest-$worker\"", "local root=\"$out\"")),
+        |repo| repo.edit(GUEST_BIN, |text| text.replace("dir.join(format!(\"{}.exe\", guest.name))", "dir.join(format!(\"{}.dat\", guest.name))")),
+        |repo| repo.edit("guest/track.c", |text| text.replace("    line(\"last_input\", take_last_input());\n", "")),
     ],
 };
 
@@ -149,8 +149,8 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     if !repo.text(crate::rules::CI).contains(&format!("run: {WINDOWS_SH}")) {
         report.add(crate::rules::CI, 1, format!("CI の Windows のジョブが {WINDOWS_SH} を走らせていない"));
     }
-    if !repo.text(WINDOWS_SH).contains(LIST_CALL) {
-        report.add(WINDOWS_SH, 1, format!("{LIST_CALL} の一覧を実機で動かしていない"));
+    if let Some(call) = LIST_CALLS.iter().find(|call| !repo.text(WINDOWS_SH).contains(*call)) {
+        report.add(WINDOWS_SH, 1, format!("実機で動かすゲストの一覧の手順 {call:?} が無い (全件は一覧の順に動かし、選んだゲストが記録と違えば記録の順で確かめ直す)"));
     }
     if !repo.text(WINDOWS_SH).lines().any(|line| line == "export PYTHONUTF8=1") {
         report.add(WINDOWS_SH, 1, "Windows の Python が標準出力を UTF-8 で書かない (既定の 1252 では日本語の行で落ちる)");
@@ -190,17 +190,11 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
         let path = format!("guest/{}.c", guest.name);
         let text = repo.text(&path);
         let mut sent = false;
-        let mut taken = false;
         for (at, line) in text.lines().enumerate() {
             sent |= line.contains("take_last_input()") || line.contains("key(VK_SHIFT)");
-            let brings = line.contains("SetForegroundWindow(") && line.trim_start().starts_with("line(");
-            taken |= sent && line.contains("SetForegroundWindow(");
-            if earlier_input && (brings && !sent || line.contains(FOREGROUND_THREAD) && !taken) {
-                report.add(&path, at.saturating_add(1), "CI の順で前のゲストが入力を送るのに、前面を確かめる前に入力を送って前面を取っていない (take_last_input と SetForegroundWindow)。Windows 実機は前面を渡さない");
+            if earlier_input && !sent && line.contains("SetForegroundWindow(") && line.trim_start().starts_with("line(") {
+                report.add(&path, at.saturating_add(1), "CI の順で前のゲストが入力を送るのに、前面を確かめる前に入力を送っていない (take_last_input)。Windows 実機は 0 を返す");
             }
-        }
-        if earlier_input && !(sent && text.contains("SetForegroundWindow(")) && let Some((at, _)) = text.lines().enumerate().find(|(_, line)| line.contains(FOREGROUND_GUARD)) {
-            report.add(&path, at.saturating_add(1), "前面でなければ入力を送らずに終わるのに、先に入力を送って前面を取っていない (take_last_input と SetForegroundWindow)。Windows 実機は、前のゲストが最後の入力を受けていると前面を渡さない");
         }
         earlier_input |= text.contains("SendInput(") || text.contains("take_last_input()");
     }
@@ -209,8 +203,14 @@ pub(crate) fn golden_on_windows(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// windows.sh が実機で動かすゲストの一覧を得る呼び出し。
-const LIST_CALL: &str = "--bin sake-guest -- --list \"${names[@]}\")";
+/// windows.sh が実機で動かすゲストの一覧を得る呼び出しと、その結果を失敗にする所。
+const LIST_CALLS: [&str; 5] = [
+    "--bin sake-guest -- \"$2\" \"${names[@]}\")",
+    "    list_guests ALL --list\n    compare_native ALL\n",
+    "        list_guests \"${ordered[*]}\" --list\n        compare_native \"${ordered[*]}\"\n",
+    "then ordered+=(\"$name\"); else failed=1; fi\n",
+    "\nif [ \"${#differed[@]}\" -gt 0 ]; then failed=1; fi\n",
+];
 /// 既定の分解能を測るゲストの前と、記録と違った測りの直後に、時計の割り込みの間隔を確かめる呼び出し。
 const TIMER_CALLS: [&str; 3] = [
     "if [[ \"$name\" =~ ^(sleepgrid|tickcount)$ ]]; then run_native_timed \"$name\"; else",
@@ -219,10 +219,6 @@ const TIMER_CALLS: [&str; 3] = [
 ];
 /// 並べて動かすものが互いに乱さないための手順: ビルドの終わりを待ってから実機の時刻を測り、sake の組は自分の写しで動かす。
 const SEPARATE: [&str; 3] = ["\nwait \"$release\" || released=$?\n", "local root=\"target/sake-guest-$worker\"\n", "\"$(exe_of \"$name\" \"$root\")\" --fonts"];
-/// 前面のスレッドの、入力の持ち主を問う呼び出し。
-const FOREGROUND_THREAD: &str = "GetGUIThreadInfo(0,";
-/// 自分のウィンドウが前面でなければ入力を送らない確かめ。
-const FOREGROUND_GUARD: &str = "if (GetForegroundWindow() != ";
 /// sake-guest が全てのゲストを書き出す所。
 const GUEST_BIN_WRITES: &str = "sake_testkit::GUESTS.iter().try_for_each(|guest| std::fs::write(dir.join(format!(\"{}.exe\", guest.name)), guest.exe))";
 

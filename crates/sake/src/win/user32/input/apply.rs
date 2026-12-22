@@ -2,6 +2,7 @@
 
 use super::{mouse_move, show};
 use crate::end::End;
+use crate::win::gdi32::surface::Region;
 use crate::win::user32::api::WS_VISIBLE;
 use crate::win::user32::seq::Effect;
 use crate::win::user32::{User, child, control, family, grow, paint};
@@ -28,7 +29,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::HideChild(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
                 window.visible = false;
-                window.update.take();
+                window.update = Region::default();
                 window.erase = false;
                 window.border.painted();
                 window.style &= !WS_VISIBLE;
@@ -82,14 +83,14 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             if !user.windows.contains_key(&hwnd) {
                 return Ok(());
             }
-            user.activate(hwnd, false);
+            user.desktop.activation.activate(hwnd);
             user.raise(hwnd);
         }
         Effect::ActivateBehind(hwnd) => {
-            user.activate(hwnd, true);
+            user.desktop.activation.activate_behind(hwnd);
             user.raise(hwnd);
         }
-        Effect::ActivateHidden(hwnd) => user.activate(hwnd, true),
+        Effect::ActivateHidden(hwnd) => user.desktop.activation.activate_behind(hwnd),
         Effect::Raise(hwnd) => user.raise(hwnd),
         Effect::Foreground => user.desktop.activation.bring_front(),
         Effect::Deactivate => user.desktop.activation.deactivate(),
@@ -99,7 +100,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Validate(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.update.take();
+                window.update = Region::default();
             }
         }
         Effect::BarDrawn { menu, inactive } => {

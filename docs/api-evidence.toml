@@ -330,6 +330,224 @@ domain = "Lock できる矩形と、StretchRect の元と先の矩形"
 
 [[check]]
 apis = [
+    "dwrite!DWriteCreateFactory", "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateMonitorRenderingParams", "dwrite!IDWriteFactory::CreateNumberSubstitution", "dwrite!IDWriteFactory::CreateRenderingParams", "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_first_works"
+domain = "最後のエラーを 0 にする初めての仕事の判定。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!DWriteCreateFactory", "dwrite!IDWriteFactory::QueryInterface",
+]
+clauses = []
+kani = "dwrite_factory_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteRenderingParams::GetRenderingMode",
+]
+clauses = []
+kani = "dwrite_params_ranges"
+domain = "受ける値の組と、古い並びの描画の方法。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory1::CreateCustomRenderingParams", "dwrite!IDWriteFactory2::CreateCustomRenderingParams", "dwrite!IDWriteFactory3::CreateCustomRenderingParams", "dwrite!IDWriteFactory::CreateCustomRenderingParams", "dwrite!IDWriteTextFormat::SetIncrementalTabStop",
+]
+clauses = []
+kani = "dwrite_float_ranges"
+domain = "小数の引数の範囲と単精度の比較の一致。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::AddRef",
+    "dwrite!IDWriteNumberSubstitution::AddRef",
+    "dwrite!IDWriteRenderingParams::AddRef",
+    "dwrite!IDWriteTextFormat::AddRef",
+]
+clauses = []
+kani = "ole_reference_added"
+domain = "参照の数の全ての u32"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution",
+]
+clauses = []
+kani = "dwrite_locale_shapes"
+domain = "NLS の初めて見る名前の形。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution",
+]
+clauses = []
+kani = "dwrite_locale_stages"
+domain = "NLS の名前の部分の続き方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution",
+]
+clauses = []
+kani = "dwrite_substitution_methods"
+domain = "方法の番号の分け方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution", "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_locale_tags"
+domain = "区切りの並びとしての名前の形。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateNumberSubstitution", "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_locale_units"
+domain = "小文字への変換と部分の数え方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_design_ranges"
+domain = "受ける太さ・傾き・幅・大きさの組。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::CreateTextFormat",
+]
+clauses = []
+kani = "dwrite_four_times"
+domain = "既定のタブの幅の計算。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteFactory::Release",
+    "dwrite!IDWriteNumberSubstitution::Release",
+    "dwrite!IDWriteRenderingParams::Release",
+    "dwrite!IDWriteTextFormat::Release",
+]
+clauses = []
+kani = "ole_release_count"
+domain = "参照の数の全ての u32"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteNumberSubstitution::QueryInterface",
+]
+clauses = []
+kani = "dwrite_substitution_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteRenderingParams::GetClearTypeLevel",
+    "dwrite!IDWriteRenderingParams::GetEnhancedContrast",
+    "dwrite!IDWriteRenderingParams::GetGamma",
+    "dwrite!IDWriteRenderingParams::GetGrayscaleEnhancedContrast",
+    "dwrite!IDWriteRenderingParams::GetGridFitMode",
+    "dwrite!IDWriteRenderingParams::GetPixelGeometry",
+    "dwrite!IDWriteRenderingParams::GetRenderingMode",
+    "dwrite!IDWriteRenderingParams::GetRenderingMode1",
+]
+clauses = []
+kani = "dwrite_params_answers"
+domain = "読む値と返すレジスタ。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteRenderingParams::QueryInterface",
+]
+clauses = []
+kani = "dwrite_params_ids"
+domain = "IID と面の対応。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat2::GetLineSpacing",
+    "dwrite!IDWriteTextFormat2::SetLineSpacing",
+    "dwrite!IDWriteTextFormat::GetLineSpacing",
+    "dwrite!IDWriteTextFormat::GetTrimming",
+    "dwrite!IDWriteTextFormat::SetLineSpacing",
+    "dwrite!IDWriteTextFormat::SetTrimming",
+]
+clauses = []
+kani = "dwrite_format_words"
+domain = "構造体の語の並び。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat2::SetLineSpacing", "dwrite!IDWriteTextFormat::SetLineSpacing",
+]
+clauses = []
+kani = "dwrite_spacing_ranges"
+domain = "受ける行の間隔の組。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetAutomaticFontAxes", "dwrite!IDWriteTextFormat::GetFlowDirection", "dwrite!IDWriteTextFormat::GetLastLineWrapping", "dwrite!IDWriteTextFormat::GetOpticalAlignment", "dwrite!IDWriteTextFormat::GetParagraphAlignment", "dwrite!IDWriteTextFormat::GetReadingDirection", "dwrite!IDWriteTextFormat::GetTextAlignment", "dwrite!IDWriteTextFormat::GetVerticalGlyphOrientation", "dwrite!IDWriteTextFormat::GetWordWrapping", "dwrite!IDWriteTextFormat::SetAutomaticFontAxes", "dwrite!IDWriteTextFormat::SetFlowDirection", "dwrite!IDWriteTextFormat::SetLastLineWrapping", "dwrite!IDWriteTextFormat::SetOpticalAlignment", "dwrite!IDWriteTextFormat::SetParagraphAlignment", "dwrite!IDWriteTextFormat::SetReadingDirection", "dwrite!IDWriteTextFormat::SetTextAlignment", "dwrite!IDWriteTextFormat::SetVerticalGlyphOrientation", "dwrite!IDWriteTextFormat::SetWordWrapping",
+]
+clauses = []
+kani = "dwrite_choice_steps"
+domain = "番号の性質の範囲と、他の性質を変えないこと。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetFontAxisValueCount",
+    "dwrite!IDWriteTextFormat::GetFontFallback",
+    "dwrite!IDWriteTextFormat::QueryInterface",
+    "dwrite!IDWriteTextFormat::SetFontFallback",
+]
+clauses = []
+kani = "dwrite_format_ids"
+domain = "IID と面の対応。決まった値だけを答える方法と、ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetFontFamilyName", "dwrite!IDWriteTextFormat::GetLocaleName",
+]
+clauses = []
+kani = "dwrite_name_copy"
+domain = "写す単位の数と失敗。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetFontFamilyNameLength",
+    "dwrite!IDWriteTextFormat::GetLocaleNameLength",
+]
+clauses = []
+kani = "dwrite_name_lengths"
+domain = "長さの 32 ビットへの変換。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::GetFontSize",
+    "dwrite!IDWriteTextFormat::GetFontStretch",
+    "dwrite!IDWriteTextFormat::GetFontStyle",
+    "dwrite!IDWriteTextFormat::GetFontWeight",
+    "dwrite!IDWriteTextFormat::GetIncrementalTabStop",
+]
+clauses = []
+kani = "dwrite_format_answers"
+domain = "読む値と返すレジスタ。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
+    "dwrite!IDWriteTextFormat::SetTrimming",
+]
+clauses = []
+kani = "dwrite_trimming_ranges"
+domain = "受ける切り方の組。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "gdi32!GetFontLanguageInfo", "usp10!ScriptGetFontProperties",
 ]
 clauses = []
@@ -436,6 +654,18 @@ kani = "dll_version_words"
 domain = "任意の cbSize と版の、書く語とその数"
 
 [[check]]
+apis = ["comctl32!FlatSB_GetScrollPos"]
+clauses = []
+kani = "user_scroll_info_words"
+domain = "答える位置 0 (範囲の入れ物の位置はどの範囲でも 0)。ウィンドウの有無と最後のエラーを除く"
+
+[[check]]
+apis = ["comctl32!FlatSB_SetScrollInfo"]
+clauses = []
+kani = "user_scroll_set_empty"
+domain = "任意の縦横の範囲と大きさ"
+
+[[check]]
 apis = ["comctl32!ImageList_GetImageInfo"]
 clauses = []
 kani = "imagelist_cell"
@@ -470,6 +700,54 @@ apis = ["comctl32!InitCommonControls", "comctl32!InitCommonControlsEx"]
 clauses = []
 kani = "comctl_init_decision"
 domain = "InitCommonControlsEx の決め方 decide の全 u32 入力。InitCommonControls は decide を呼ばず登録を変えないことはコードの形で、Windows との照合は guest/commctl.c の縦断試験。窓のクラスの登録自体を除く。"
+
+[[check]]
+apis = ["comctl32!InitializeFlatSB", "comctl32!FlatSB_SetScrollProp"]
+clauses = []
+kani = "comctl_flat_idle"
+domain = "版 6 か否かと二つの関数の全ての組"
+
+[[check]]
+apis = ["d2d1!D2D1ConvertColorSpace"]
+clauses = []
+kani = "d2d_channel_is_clamped"
+domain = "0 から 1 に収めることと端の値の全てのビットの並び。曲線の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!D2D1ConvertColorSpace"]
+clauses = []
+kani = "d2d_color_routes"
+domain = "全ての色空間の番号の組。曲線の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!D2D1InvertMatrix", "d2d1!D2D1IsMatrixInvertible"]
+clauses = []
+kani = "d2d_invertible_diagonals"
+domain = "対角の一つが 1 の対角行列の全て。他の行列の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!D2D1MakeRotateMatrix", "d2d1!D2D1Vec3Length"]
+clauses = []
+kani = "real_classes"
+domain = "値の種類と符号の全てのビットの並び"
+
+[[check]]
+apis = ["d2d1!D2D1MakeRotateMatrix"]
+clauses = []
+kani = "d2d_right_angles"
+domain = "直角の倍数の正弦と余弦。他の角の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!D2D1MakeSkewMatrix"]
+clauses = []
+kani = "d2d_leaning_fixes_its_center"
+domain = "原点の周りの全ての係数と、係数 0 の有限の全ての点。角からの係数の値は guest/d2dmath.c の縦断試験"
+
+[[check]]
+apis = ["d2d1!D2D1SinCos", "d2d1!D2D1Tan"]
+clauses = []
+kani = "real_plain_angles"
+domain = "計算せずに決まる角 (無限大・NaN・0) の判定と答えの全てのビットの並び。他の角の値は guest/d2dmath.c の縦断試験"
 
 [[check]]
 apis = ["d3d9!Direct3DCreate9"]
@@ -616,6 +894,12 @@ kani = "ddraw_clipper_refusals"
 domain = "受けない引数の答えと出力先を書くかどうか"
 
 [[check]]
+apis = ["ddraw!DirectDrawEnumerateA"]
+clauses = []
+kani = "ddraw_primary_description"
+domain = "全てのコードページと位置"
+
+[[check]]
 apis = ["ddraw!IDirect3DDevice7::BeginScene", "ddraw!IDirect3DDevice7::EndScene"]
 clauses = []
 kani = "ddraw_scenes_open_and_close"
@@ -712,6 +996,12 @@ kani = "ddraw_device_holds"
 domain = "装置の描く仕組みからの、持っている本体の参照の数"
 
 [[check]]
+apis = ["ddraw!IDirectDraw::EnumDisplayModes", "ddraw!IDirectDraw2::EnumDisplayModes", "ddraw!IDirectDraw4::EnumDisplayModes", "ddraw!IDirectDraw7::EnumDisplayModes"]
+clauses = []
+kani = "ddraw_next_mode"
+domain = "全ての大きさの絞り込みと全ての開始の番号での次のモード。記述の読み書きと呼び返しを除く"
+
+[[check]]
 apis = ["ddraw!IDirectDrawSurface7::Blt"]
 clauses = []
 kani = "ddraw_distances_cover_every_coordinate"
@@ -734,6 +1024,12 @@ apis = ["ddraw!IDirectDrawSurface7::GetCaps", "ddraw!IDirectDrawSurface::GetCaps
 clauses = []
 kani = "ddraw_faces_join"
 domain = "渡した面の版の全ての組と GetCaps の書く語の数"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface::Blt"]
+clauses = []
+kani = "ddraw_empty_rects_hold_no_pixel"
+domain = "主面へ転送できる矩形"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface::BltFast", "ddraw!IDirectDrawSurface7::BltFast"]
@@ -880,6 +1176,12 @@ kani = "dsound_algorithm_verdicts"
 domain = "DSBUFFERDESC の 3D の算法の扱い"
 
 [[check]]
+apis = ["dsound!IDirectSound::CreateSoundBuffer"]
+clauses = []
+kani = "dsound_frame_len"
+domain = "バッファの長さの全域と再生できる形式のフレームの大きさ"
+
+[[check]]
 apis = ["dsound!IDirectSound::Initialize", "dsound!IDirectSound::Compact", "dsound!IDirectSound::GetCaps", "dsound!IDirectSound::GetSpeakerConfig", "dsound!IDirectSound::SetSpeakerConfig", "dsound!IDirectSound::SetCooperativeLevel", "dsound!IDirectSound::CreateSoundBuffer", "dsound!IDirectSound::DuplicateSoundBuffer"]
 clauses = []
 kani = "dsound_stage"
@@ -935,6 +1237,12 @@ kani = "dsound_buffer8"
 domain = "IDirectSoundBuffer8 の表と照会"
 
 [[check]]
+apis = ["dsound!IDirectSoundBuffer::SetCurrentPosition", "dsound!IDirectSoundBuffer::GetCurrentPosition"]
+clauses = []
+kani = "dsound_frame_start"
+domain = "位置の全域と再生できる形式のフレームの大きさ"
+
+[[check]]
 apis = ["dsound!IDirectSoundBuffer::SetCurrentPosition", "dsound!IDirectSoundNotify::SetNotificationPositions"]
 clauses = []
 kani = "dsound_notification_distance"
@@ -952,6 +1260,12 @@ apis = ["gdi32!AddFontResourceExA", "gdi32!AddFontResourceExW", "gdi32!RemoveFon
 clauses = []
 kani = "gdi_font_file_flags"
 domain = "AddFontResourceEx・RemoveFontResourceEx (A と W) の測った旗"
+
+[[check]]
+apis = ["gdi32!Arc", "gdi32!ArcTo", "gdi32!Chord", "gdi32!Pie", "gdi32!PolyBezier", "gdi32!PolyBezierTo", "gdi32!PolyPolygon", "gdi32!PolylineTo", "gdi32!RoundRect", "gdi32!CreateBrushIndirect", "gdi32!CreateHatchBrush", "gdi32!CreateSolidBrush"]
+clauses = []
+kani = "gdi_colorref_kinds"
+domain = "ペンとブラシの色の上の 8 ビットの印の意味。全ての 32 ビットの COLORREF。形を除く"
 
 [[check]]
 apis = ["gdi32!BitBlt", "gdi32!PatBlt"]
@@ -996,11 +1310,23 @@ kani = "gdi_dib_without_pixels"
 domain = "全ての 32 ビットの幅と高さ"
 
 [[check]]
+apis = ["gdi32!CreateDIBitmap"]
+clauses = []
+kani = "gdi_upright_header"
+domain = "下向きの見出しを上向きへ直す変換。長さ 13 までの全てのバイト列。画素の変換を除く"
+
+[[check]]
 apis = ["gdi32!CreateFontA", "gdi32!CreateFontW"]
 clauses = []
 kani = "gdi_font_header"
 test = "sake::guests createfont::the_default_host_matches_windows"
 domain = "引数の全ての値の並べ方"
+
+[[check]]
+apis = ["gdi32!CreateFontIndirectA"]
+clauses = []
+kani = "gdi_font_stand_in"
+domain = "機械に無い名前の代わりの面。全ての lfPitchAndFamily"
 
 [[check]]
 apis = ["gdi32!CreateFontIndirectW"]
@@ -1013,6 +1339,18 @@ apis = ["gdi32!CreateHalftonePalette"]
 clauses = []
 kani = "gdi_halftone_flags"
 domain = "全ての番号"
+
+[[check]]
+apis = ["gdi32!CreateICA"]
+clauses = []
+kani = "gdi_display_driver_name"
+domain = "7 バイトの全ての装置の名前"
+
+[[check]]
+apis = ["gdi32!CreateICA"]
+clauses = []
+kani = "gdi_display_transitions"
+domain = "ReleaseDC と DeleteDC の、DC の三つの段階の全ての遷移"
 
 [[check]]
 apis = ["gdi32!CreateRectRgn", "gdi32!CreateRectRgnIndirect"]
@@ -1087,6 +1425,12 @@ test = "sake win::gdi32::device::dibits::tests::all_scanline_orders_and_offsets"
 domain = "高さ 1..4、全ての開始行 0..高さ と行数 0..高さ+1、両向きの走査線を 7 形式 × 7 形式で照合。色変換・ゲストメモリは除く"
 
 [[check]]
+apis = ["gdi32!GetDIBits"]
+clauses = []
+kani = "gdi_dibits_rows"
+domain = "写す行の数と始めの行。全ての高さ・始めの走査線・行の数。画素の変換を除く"
+
+[[check]]
 apis = ["gdi32!GetDeviceCaps"]
 clauses = []
 kani = "gdi_caps_follow_the_screen"
@@ -1097,6 +1441,20 @@ apis = ["gdi32!GetGlyphOutlineA", "gdi32!GetGlyphOutlineW"]
 clauses = []
 kani = "gdi_glyphmetrics_bytes"
 domain = "任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineA"]
+clauses = []
+kani = "gdi_system_spelled"
+test = "sake::guests glyphchar_matches_japanese_windows"
+domain = "文字の引数の全ての 32 ビットの値と文字集合"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineA"]
+clauses = []
+kani = "gdi_system_undrawn"
+test = "sake::guests glyphchar_matches_japanese_windows"
+domain = "既定の文字のグリフで描く字。全ての 32 ビットの符号位置"
 
 [[check]]
 apis = ["gdi32!GetGlyphOutlineW", "gdi32!GetGlyphOutlineA", "gdi32!GetTextExtentPoint32W"]
@@ -1574,6 +1932,34 @@ test = "sake::guests gdiptex::the_default_host_matches_windows"
 domain = "絵の大きさと長方形の全 u32"
 
 [[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_edge_crossings"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "両端の位置と行の全ての i8 (Edge::between・crossing)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_trace_centers"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "全ての i32 の位置 (center)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_trace_diamond"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "全ての i32 の差の組 (in_diamond)"
+
+[[check]]
+apis = ["gdiplus!GdipDrawLineI"]
+clauses = []
+kani = "gdiplus_trace_steps"
+test = "sake::guests gdipdraw::the_default_host_matches_windows"
+domain = "16 ビットの全ての位置と終わり、32 ビットの全ての誤差 (Walk::step)"
+
+[[check]]
 apis = ["gdiplus!GdipFillRectangle", "gdiplus!GdipFillRectangleI"]
 clauses = []
 kani = "gdiplus_covered_samples"
@@ -1972,6 +2358,20 @@ apis = ["kernel32!CreateProcessA"]
 clauses = []
 kani = "child_with_extension"
 domain = "既定の拡張子"
+
+[[check]]
+apis = ["kernel32!CreateThread"]
+clauses = []
+kani = "stack_asked"
+test = "sake::guests threadflags::the_default_host_matches_windows"
+domain = "作成のフラグと大きさの引数の全ての値"
+
+[[check]]
+apis = ["kernel32!CreateThread"]
+clauses = []
+kani = "stack_reservation"
+test = "sake::guests threadstack::the_default_host_matches_windows"
+domain = "ヘッダの予約と確定・頼まれた大きさの全ての値"
 
 [[check]]
 apis = ["kernel32!CreateToolhelp32Snapshot"]
@@ -2400,6 +2800,12 @@ apis = ["kernel32!HeapAlloc", "kernel32!HeapReAlloc", "ole32!CoTaskMemAlloc"]
 clauses = []
 kani = "heap_block_rules"
 domain = "HeapAlloc・HeapReAlloc の容量の決め方 (全 u32) と受け付ける旗 (全 u32)。ブロックの置き場所、伸縮、写し、0 埋め、HEAP_GENERATE_EXCEPTIONS のヒープの失敗の扱いは heapcreate・heap の縦断試験。"
+
+[[check]]
+apis = ["kernel32!HeapCompact"]
+clauses = []
+kani = "heap_largest_free"
+domain = "空いた範囲四つと残りの全ての長さ。ヒープごとの空いた範囲の求め方と旗は heapcompact の縦断試験。"
 
 [[check]]
 apis = ["kernel32!HeapSetInformation"]
@@ -3136,6 +3542,24 @@ kani = "ole_guid_text_capacity"
 domain = "入れ物の大きさの全ての 32 ビットの値。"
 
 [[check]]
+apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen", "oleaut32!SysFreeString"]
+clauses = []
+kani = "oleaut_bstr_block"
+domain = "8 の倍数の全ての番地"
+
+[[check]]
+apis = ["oleaut32!SysAllocStringLen", "oleaut32!SysReAllocStringLen"]
+clauses = []
+kani = "oleaut_bstr_room"
+domain = "全ての長さ"
+
+[[check]]
+apis = ["quartz!IBasicAudio::put_Volume", "quartz!IBasicAudio::get_Volume", "quartz!IBasicAudio::put_Balance", "quartz!IBasicAudio::get_Balance"]
+clauses = []
+kani = "quartz_audio_answers"
+domain = "音楽の有無と、覚えた音量・頼む音量の全ての 32 ビットの値。"
+
+[[check]]
 apis = ["quartz!IFilterGraph::AddRef"]
 clauses = []
 kani = "ole_reference_added"
@@ -3146,6 +3570,42 @@ apis = ["quartz!IFilterGraph::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["quartz!IGraphBuilder::RenderFile"]
+clauses = []
+kani = "midi_data_lengths"
+domain = "状態のバイトに続くデータの長さの全ての値。"
+
+[[check]]
+apis = ["quartz!IGraphBuilder::RenderFile"]
+clauses = []
+kani = "midi_division_reads_every_word"
+domain = "一つの刻みの長さの全ての 16 ビットの値。"
+
+[[check]]
+apis = ["quartz!IGraphBuilder::RenderFile"]
+clauses = []
+kani = "midi_variable_numbers"
+domain = "MIDI の可変長の数の全ての五バイト。ファイルの読み込みと答えは graphmidi の縦断試験。"
+
+[[check]]
+apis = ["quartz!IMediaControl::Run", "quartz!IMediaControl::Pause", "quartz!IMediaControl::Stop", "quartz!IMediaControl::GetState", "quartz!IMediaEvent::WaitForCompletion"]
+clauses = []
+kani = "midi_playback_steps"
+domain = "長さ・今の所・時刻の全ての u64 と三つの状態からの一歩。最後のエラーと書く番地は graphmidi の縦断試験。"
+
+[[check]]
+apis = ["sake!ComboBoxProc", "sake!TabProc"]
+clauses = []
+kani = "user_derived_style"
+domain = "引き継いだウィンドウの測った様式。全ての様式"
+
+[[check]]
+apis = ["sake!ComboBoxProc"]
+clauses = []
+kani = "user_combo_choose"
+domain = "CB_SETCURSEL の答えと選び。全ての項目の数・選び・位置"
 
 [[check]]
 apis = ["sake!ControlProc", "sake!EditProcA"]
@@ -3172,6 +3632,24 @@ domain = "起こすスレッドの数の決め方 (全ての種類・列の長�
 apis = ["sake!SectionWait", "sake!SectionWake"]
 clauses = []
 kani = "section_wait_and_wake"
+
+[[check]]
+apis = ["sake!TabProc"]
+clauses = []
+kani = "user_tab_inner_rect"
+domain = "TCM_ADJUSTRECT の長方形。全ての座標とフォントの高さ"
+
+[[check]]
+apis = ["sake!TabProc"]
+clauses = []
+kani = "user_tab_select"
+domain = "TCM_SETCURSEL の答えと選び。全ての見出しの数・選び・位置"
+
+[[check]]
+apis = ["sake!TabProc"]
+clauses = []
+kani = "user_tab_text_fits"
+domain = "TCM_GETITEMA の文字の切り方。長さ 3 までの全ての文字と全ての入れ物の大きさ"
 
 [[check]]
 apis = ["sake!TlsExpand"]
@@ -3533,12 +4011,6 @@ kani = "url_part_spans"
 domain = "// の後の任意の 3 単位の、宛先の部分の範囲"
 
 [[check]]
-apis = ["user32!ActivateKeyboardLayout"]
-clauses = []
-kani = "user_layout_switch"
-domain = "全ての HKL の答え。印の検査を除く"
-
-[[check]]
 apis = ["user32!AddClipboardFormatListener", "user32!RemoveClipboardFormatListener"]
 clauses = []
 kani = "clipboard_listeners_are_a_set"
@@ -3552,16 +4024,10 @@ test = "sake win::user32::geometry_tests::exhaustive_adjust_window_styles"
 domain = "96 DPI の対象様式 1024 × 拡張 4 × メニュー 2 × 矩形 4 の 32768 組。実測値を使う枠幅と 32 ビット座標計算。メモリ操作と最後のエラーは除く"
 
 [[check]]
-apis = ["user32!AppendMenuA", "user32!AppendMenuW", "user32!InsertMenuA", "user32!InsertMenuW", "user32!ModifyMenuA", "user32!ModifyMenuW", "user32!InsertMenuItemA", "user32!InsertMenuItemW", "user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!LoadMenuA", "user32!LoadMenuW", "user32!LoadMenuIndirectA", "user32!LoadMenuIndirectW"]
-clauses = []
-kani = "null_names_become_separators"
-domain = "受ける全ての種類と状態と、名前か絵の有無での、区切りへの整え方。メニューの表は除く"
-
-[[check]]
-apis = ["user32!AppendMenuA", "user32!AppendMenuW", "user32!InsertMenuA", "user32!InsertMenuW", "user32!ModifyMenuA", "user32!ModifyMenuW", "user32!InsertMenuItemA", "user32!InsertMenuItemW", "user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW"]
+apis = ["user32!AppendMenuA"]
 clauses = []
 kani = "append_menu_kinds"
-domain = "全ての 32 ビットの種類・状態・旗の語の受け方と、状態のビットの替え方。名前とメニューの表は除く"
+domain = "AppendMenuA の旗の扱い"
 
 [[check]]
 apis = ["user32!CallWindowProcA"]
@@ -3588,33 +4054,16 @@ kani = "user_message_filter_outcome"
 domain = "ChangeWindowMessageFilter の答え outcome のメッセージと指定の全 u32 と三つの状態。DisableProcessWindowsGhosting はどの状態も読まず書かない (const fn で ctx に触れない) ことはコードの形で、Windows との照合は guest/noghost.c の縦断試験。濾過の表の読み書き (binary search) は guest/msgfilter.c の縦断試験。"
 
 [[check]]
-apis = ["user32!CharPrevA", "user32!CharPrevExA"]
+apis = ["user32!CharPrevA"]
 clauses = []
 kani = "user_char_prev_offset"
-domain = "任意の二つの先頭のバイトの範囲と長さ 1 から 5 のバイトで、戻る文字の頭が初めから進んだ文字の頭と同じこと。進む幅は同じ範囲の判定 is_lead を使う。コードページの表の引き方とゲストの読み取りを除く"
+domain = "CharPrevA の戻る位置"
 
 [[check]]
-apis = ["user32!CharPrevW", "user32!CharNextW"]
-clauses = []
-kani = "user_char_prev_units"
-domain = "長さ 1 から 6 の任意の印の並びで CharPrevW の戻る先。CharNextW は同じ印の判定を一単位ずつ進める。印の表の引き方とゲストの読み取りを除く"
-
-[[check]]
-apis = ["user32!CharUpperW", "user32!CharLowerW", "user32!CharUpperBuffW", "user32!CharLowerBuffW"]
+apis = ["user32!CharUpperW", "user32!CharLowerW"]
 clauses = []
 kani = "user_letter_units"
-domain = "CharLowerW・CharUpperW・CharLowerBuffW・CharUpperBuffW の一つの単位"
-
-[[check]]
-apis = ["user32!CheckMenuRadioItem"]
-clauses = []
-kani = "menu_radio_marks"
-domain = "受ける全ての種類と状態での、選んだ項目と他の項目の印。範囲の探し方は除く"
-
-[[check]]
-apis = ["user32!ChildWindowFromPoint", "user32!ChildWindowFromPointEx", "user32!RealChildWindowFromPoint"]
-clauses = []
-kani = "user_child_point_skips"
+domain = "CharLowerW・CharUpperW の一つの単位"
 
 [[check]]
 apis = ["user32!ClientToScreen", "user32!ScreenToClient"]
@@ -3634,36 +4083,6 @@ apis = ["user32!CloseClipboard"]
 clauses = []
 kani = "clipboard_adds_the_missing_text_formats"
 domain = "文字の形式の有無の全ての組"
-
-[[check]]
-apis = ["user32!CopyAcceleratorTableA"]
-clauses = []
-kani = "user_accel_ansi_key"
-domain = "変換の結果の任意のバイトと、任意の上位のバイト"
-
-[[check]]
-apis = ["user32!CreateAcceleratorTableA", "user32!CreateAcceleratorTableW", "user32!CopyAcceleratorTableA", "user32!CopyAcceleratorTableW"]
-clauses = []
-kani = "user_accel_row_round_trip"
-domain = "任意の 6 バイトの一行"
-
-[[check]]
-apis = ["user32!CreateAcceleratorTableA", "user32!CreateAcceleratorTableW", "user32!LoadAcceleratorsA", "user32!LoadAcceleratorsW", "user32!DestroyAcceleratorTable"]
-clauses = []
-kani = "user_accel_handles"
-domain = "任意の u32 の覚え"
-
-[[check]]
-apis = ["user32!CreateAcceleratorTableA", "user32!CreateAcceleratorTableW"]
-clauses = []
-kani = "user_accel_counts"
-domain = "任意の u32 の行の数"
-
-[[check]]
-apis = ["user32!CreateAcceleratorTableA"]
-clauses = []
-kani = "user_accel_ansi_unit"
-domain = "全てのバイトと、1252・932"
 
 [[check]]
 apis = ["user32!CreateCaret", "user32!SetCaretPos", "user32!GetCaretPos", "user32!DestroyCaret"]
@@ -3688,11 +4107,6 @@ domain = "クラスのアイコンで最初のメッセージの前に書く最�
 apis = ["user32!CreateWindowExA", "user32!DestroyWindow"]
 clauses = []
 kani = "user_child_notify"
-
-[[check]]
-apis = ["user32!CreateWindowExA", "user32!DestroyWindow"]
-clauses = []
-kani = "user_child_tells"
 
 [[check]]
 apis = ["user32!CreateWindowExA", "user32!UnregisterClassA"]
@@ -3810,18 +4224,13 @@ domain = "WM_NCCALCSIZE の Insets::client。各辺が i32 の両端・-1・0・
 apis = ["user32!DefWindowProcA"]
 clauses = []
 kani = "user_pointed_cursor"
+domain = "WM_SETCURSOR の既定の処理が選ぶカーソル。全ての様式・当たり・マウスのメッセージ"
 
 [[check]]
 apis = ["user32!DefWindowProcA"]
 clauses = []
 kani = "user_style_change_asks"
 domain = "WM_STYLECHANGED の既定の処理がメニューの行の知らせを送るか、アイコンを尋ねるか"
-
-[[check]]
-apis = ["user32!DefWindowProcA"]
-clauses = []
-kani = "user_system_command_kind"
-domain = "任意の u32 の wParam"
 
 [[check]]
 apis = ["user32!DefWindowProcW", "user32!SendMessageA", "user32!SetWindowTextA", "user32!SetWindowTextW"]
@@ -3889,6 +4298,18 @@ kani = "user_frame_outside"
 domain = "見えるウィンドウの枠が画面の外にあるかの判定。±4096 の全ての長方形の組。メッセージの列を除く"
 
 [[check]]
+apis = ["user32!DrawTextA"]
+clauses = []
+kani = "user_measured_text_plain"
+domain = "一行で測れる文字か。長さ 3 までの全てのバイト列"
+
+[[check]]
+apis = ["user32!DrawTextA"]
+clauses = []
+kani = "user_measured_text_rect"
+domain = "DT_CALCRECT の長方形。全ての左上の座標と文字の大きさ。文字の幅を除く"
+
+[[check]]
 apis = ["user32!EmptyClipboard", "user32!GetClipboardOwner", "user32!GetClipboardSequenceNumber"]
 clauses = []
 kani = "clipboard_empties"
@@ -3904,11 +4325,6 @@ apis = ["user32!EndPaint"]
 clauses = []
 kani = "user_end_paint"
 domain = "EndPaint が DC にすること。描いた面とホストへの出力を除く"
-
-[[check]]
-apis = ["user32!EnumChildWindows"]
-clauses = []
-kani = "user_child_enum_reach"
 
 [[check]]
 apis = ["user32!EnumDisplaySettingsA"]
@@ -3946,11 +4362,6 @@ apis = ["user32!GetActiveWindow"]
 clauses = []
 kani = "user_active_word"
 domain = "活性のウィンドウと呼んだスレッドの組の答え"
-
-[[check]]
-apis = ["user32!GetAncestor"]
-clauses = []
-kani = "user_ancestor_step"
 
 [[check]]
 apis = ["user32!GetClassInfoA", "user32!CreateWindowExA", "user32!UnregisterClassA"]
@@ -4050,50 +4461,10 @@ clauses = []
 kani = "user_dialog_item_lookup"
 
 [[check]]
-apis = ["user32!GetDoubleClickTime"]
-clauses = []
-kani = "user_double_click_time"
-domain = "全ての時刻の組で、取り出しが二度押しと数える時間が答えの 500 と同じこと"
-
-[[check]]
 apis = ["user32!GetForegroundWindow", "user32!SetForegroundWindow"]
 clauses = []
 kani = "user_activation_changes"
 domain = "前面と活性の変え方の任意の三つの並びと任意のハンドル"
-
-[[check]]
-apis = ["user32!GetGUIThreadInfo"]
-clauses = []
-kani = "user_caret_bounds"
-
-[[check]]
-apis = ["user32!GetInputState"]
-clauses = []
-kani = "user_input_state_lowers_two_marks"
-domain = "全ての印。装置からの入力が届くことは guest/inputstate.c の縦断試験"
-
-[[check]]
-apis = ["user32!GetKeyNameTextA", "user32!GetKeyNameTextW"]
-clauses = []
-kani = "user_key_name_fits"
-domain = "任意の大きさと 4 文字までの名前の切り方。名前の表の引き方とゲストの書き込みを除く"
-
-[[check]]
-apis = ["user32!GetKeyNameTextA", "user32!GetKeyNameTextW"]
-clauses = []
-kani = "user_key_name_index"
-domain = "任意の lParam の、名前の表の符号"
-
-[[check]]
-apis = ["user32!GetKeyboardLayoutList"]
-clauses = []
-kani = "user_layout_listing"
-domain = "全ての数と入れ物の有無で、返す・書く・失敗するの選び方。ゲストへの書き込みを除く"
-
-[[check]]
-apis = ["user32!GetLastActivePopup"]
-clauses = []
-kani = "user_popup_after_loss"
 
 [[check]]
 apis = ["user32!GetMenu"]
@@ -4101,52 +4472,10 @@ clauses = []
 kani = "user_get_menu_field"
 
 [[check]]
-apis = ["user32!GetMenuCheckMarkDimensions"]
-clauses = []
-kani = "user_menu_mark_size"
-domain = "96 dpi の決まった答え"
-
-[[check]]
-apis = ["user32!GetMenuDefaultItem"]
-clauses = []
-kani = "user_menu_default_usable"
-domain = "全ての状態と旗の組。メニューの表を引くことを除く"
-
-[[check]]
-apis = ["user32!GetMenuInfo", "user32!SetMenuInfo"]
-clauses = []
-kani = "user_menu_whole_fields"
-domain = "全ての欄と旗。ゲストの読み書きを除く"
-
-[[check]]
-apis = ["user32!GetMenuInfo", "user32!SetMenuInfo"]
-clauses = []
-kani = "user_menu_whole_header"
-domain = "全ての大きさ・旗・様式の受け方"
-
-[[check]]
 apis = ["user32!GetMenuState", "user32!CheckMenuItem", "user32!EnableMenuItem", "user32!LoadMenuA", "user32!DeleteMenu"]
 clauses = []
 kani = "menu_item_state_bits"
-domain = "受ける全ての種類と状態、絵、サブメニューの項目の数での GetMenuState の答え。項目の探し方は除く"
-
-[[check]]
-apis = ["user32!GetMenuStringA", "user32!GetMenuItemInfoA"]
-clauses = []
-kani = "user_text_whole_characters"
-domain = "任意の 5 バイトの CP932 の文字列を文字の境で切る所。変換とゲストへの書き込みを除く"
-
-[[check]]
-apis = ["user32!GetMenuStringA", "user32!GetMenuStringW", "user32!GetMenuItemInfoA", "user32!GetMenuItemInfoW"]
-clauses = []
-kani = "user_text_copies"
-domain = "全ての名前の長さと入れ物の大きさでの、書く単位の数。ゲストへの書き込みを除く"
-
-[[check]]
-apis = ["user32!GetMessageA", "sake!PeekMessageHost", "user32!MsgWaitForMultipleObjects", "user32!GetQueueStatus"]
-clauses = []
-kani = "user_changes_covered"
-domain = "取り出しの番号の範囲 (範囲なしも) の全てで、降ろす印。列から取り出すことは guest/inputscan.c の縦断試験"
+domain = "GetMenuState・CheckMenuItem・EnableMenuItem の項目の状態"
 
 [[check]]
 apis = ["user32!GetMessageA", "sake!PeekMessageHost"]
@@ -4163,12 +4492,6 @@ test = "sake::guests charmsg::the_default_host_matches_windows"
 domain = "取り出した後で最後のエラーを 0 にするメッセージの全ての番号"
 
 [[check]]
-apis = ["user32!GetMessageTime", "user32!GetMessagePos", "user32!GetMessageExtraInfo", "user32!SetMessageExtraInfo"]
-clauses = []
-kani = "user_last_message"
-domain = "全ての時刻・位置・追加の語。取り出しと列を探すことは除く"
-
-[[check]]
 apis = ["user32!GetMonitorInfoW", "user32!GetMonitorInfoA"]
 clauses = []
 kani = "user_monitor_info_form"
@@ -4180,16 +4503,10 @@ clauses = []
 kani = "user_family_get_parent"
 
 [[check]]
-apis = ["user32!GetQueueStatus"]
+apis = ["user32!GetScrollInfo"]
 clauses = []
-kani = "user_queue_status_words"
-domain = "全ての旗と二つの印の組での、答えの二つの語と拒み方。列を数えることを除く"
-
-[[check]]
-apis = ["user32!GetSysColorBrush"]
-clauses = []
-kani = "user_system_color_index"
-domain = "全ての番号の受け方。ブラシを作ることは除く"
+kani = "user_scroll_info_words"
+domain = "任意の縦横の範囲"
 
 [[check]]
 apis = ["user32!GetSystemMenu", "user32!GetMenuState"]
@@ -4201,7 +4518,7 @@ domain = "GetSystemMenu の項目"
 apis = ["user32!GetSystemMenu"]
 clauses = []
 kani = "user_measured_system_menu_style"
-domain = "GetSystemMenu の測った様式"
+domain = "GetSystemMenu の様式ごとのメニュー。u32 の全ての様式"
 
 [[check]]
 apis = ["user32!GetSystemMetrics", "user32!EnumDisplaySettingsA"]
@@ -4220,19 +4537,9 @@ domain = "Windows 2025 の同じ i686 ゲストを8プロセスで観測した�
 # PE SHA-256: 4deb436f8c58bcec5851580f72e03a31703a9a0a255d0c6a54411c758959ffbb
 
 [[check]]
-apis = ["user32!GetTopWindow"]
-clauses = []
-kani = "user_top_child"
-
-[[check]]
 apis = ["user32!GetWindow"]
 clauses = []
 kani = "user_family_sibling_step"
-
-[[check]]
-apis = ["user32!GetWindowInfo"]
-clauses = []
-kani = "user_info_borders"
 
 [[check]]
 apis = ["user32!GetWindowLongA", "user32!GetParent", "user32!GetDlgCtrlID", "user32!EnumWindows"]
@@ -4257,20 +4564,16 @@ kani = "user_title_count"
 domain = "全ての題名の長さと入れ物の大きさ"
 
 [[check]]
+apis = ["user32!GetWindowTextA"]
+clauses = []
+kani = "user_other_text_length"
+domain = "別のスレッドの題名の大きさと手続きの答えの全域"
+
+[[check]]
 apis = ["user32!GetWindowTextLengthA"]
 clauses = []
 kani = "user_text_messages"
 domain = "WM_GETTEXTLENGTH を含む、文字を運ぶメッセージの全ての番号"
-
-[[check]]
-apis = ["user32!GetWindowWord", "user32!SetWindowWord"]
-clauses = []
-kani = "user_extra_word_fits"
-
-[[check]]
-apis = ["user32!GetWindowWord", "user32!SetWindowWord"]
-clauses = []
-kani = "user_low_word_exchange"
 
 [[check]]
 apis = ["user32!InSendMessage"]
@@ -4292,51 +4595,22 @@ test = "sake win::user32::geometry_tests::exhaustive_rect_displacements"
 domain = "矩形の四辺と変位の各軸が i32 の両端・-1・0・1 の全 15625 組。平行移動・拡張の折り返しと逆転を検査。ゲストメモリは除く"
 
 [[check]]
-apis = ["user32!InsertMenuItemA", "user32!InsertMenuItemW", "user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!AppendMenuA", "user32!AppendMenuW", "user32!InsertMenuA", "user32!InsertMenuW", "user32!ModifyMenuA", "user32!ModifyMenuW"]
+apis = ["user32!InsertMenuA", "user32!AppendMenuA"]
 clauses = []
-kani = "modified_menu_targets"
-domain = "全ての前と後のサブメニューの組での、壊すサブメニュー"
+kani = "null_names_become_separators"
+domain = "項目の旗と名前の番地が決める種類"
 
 [[check]]
-apis = ["user32!InsertMenuItemA", "user32!InsertMenuItemW", "user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!GetMenuItemInfoA", "user32!GetMenuItemInfoW"]
-clauses = []
-kani = "user_insert_menu_item_shape"
-domain = "全ての 32 ビットの欄の旗・種類・状態の受け方と、dwTypeData の読み分け。ゲストの読み書きは除く"
-
-[[check]]
-apis = ["user32!InsertMenuItemA", "user32!InsertMenuItemW"]
+apis = ["user32!InsertMenuItemA"]
 clauses = []
 kani = "user_full_menu_item_shape"
-domain = "全ての欄を渡した新しい項目。名前の中身とメニューの表は除く"
+domain = "全ての欄の MENUITEMINFOA の fType・fState とサブメニューの有無の、全ての 32 ビットの組。名前とメニューの表は除く"
 
 [[check]]
-apis = ["user32!InvalidateRect", "user32!ValidateRect"]
+apis = ["user32!InsertMenuItemA"]
 clauses = []
-kani = "user_upright_rect"
-domain = "全ての矩形 (逆さも)"
-
-[[check]]
-apis = ["user32!InvalidateRgn", "user32!ValidateRgn", "user32!InvalidateRect", "user32!ValidateRect"]
-clauses = []
-kani = "user_shifted_area"
-domain = "全ての 32 ビットの座標の範囲とずれ"
-
-[[check]]
-apis = ["user32!InvalidateRgn", "user32!ValidateRgn", "user32!ValidateRect", "user32!GetUpdateRgn"]
-clauses = []
-kani = "user_update_becomes_new"
-domain = "更新の領域が空かどうかと印の全ての組。矩形の計算を除く"
-
-[[check]]
-apis = ["user32!IsCharAlphaA", "user32!IsCharAlphaW", "user32!IsCharAlphaNumericA", "user32!IsCharUpperA", "user32!IsCharLowerA"]
-clauses = []
-kani = "user_char_kinds"
-domain = "全ての文字の種類の印での答え。種類の表とコードページの表の引き方を除く"
-
-[[check]]
-apis = ["user32!IsChild"]
-clauses = []
-kani = "user_child_climb"
+kani = "user_insert_menu_item_shape"
+domain = "InsertMenuItemA の MENUITEMINFOA の形"
 
 [[check]]
 apis = ["user32!IsDialogMessageA"]
@@ -4345,20 +4619,9 @@ kani = "user_dialog_message_input"
 domain = "任意のメッセージの番号のうちキーとマウスのボタン"
 
 [[check]]
-apis = ["user32!IsHungAppWindow"]
-clauses = []
-kani = "user_hung_after_five_seconds"
-
-[[check]]
 apis = ["user32!IsIconic"]
 clauses = []
 kani = "user_iconic_style"
-
-[[check]]
-apis = ["user32!IsMenu"]
-clauses = []
-kani = "menu_handles_never_repeat"
-domain = "NULL を返さず、返したハンドルを使い回さないこと。表を引くところは除く"
 
 [[check]]
 apis = ["user32!IsWindowEnabled", "user32!EnableWindow"]
@@ -4402,12 +4665,6 @@ test = "sake::guests bgiwin::the_default_host_matches_windows"
 domain = "資源のあるモジュールから読む種類・大きさ・旗の全ての組"
 
 [[check]]
-apis = ["user32!LoadMenuA", "user32!LoadMenuW", "user32!LoadMenuIndirectA", "user32!LoadMenuIndirectW"]
-clauses = []
-kani = "menu_template_words"
-domain = "全ての版・旗・状態・印の語の受け方。名前と入れ子は除く"
-
-[[check]]
 apis = ["user32!LoadStringA"]
 clauses = []
 kani = "user_load_string_japanese_bytes"
@@ -4427,15 +4684,15 @@ domain = "Sake の同じ i686 ゲストの Windows 実測 11 行と、固定版 
 # 標準出力 SHA-256: b3d887cda42429ae51759454859c3cc75a7ffa23d4082ef85d3eacefc1890744
 
 [[check]]
-apis = ["user32!MapVirtualKeyA", "user32!MapVirtualKeyW", "user32!MapVirtualKeyExA", "user32!MapVirtualKeyExW"]
-clauses = []
-kani = "user_key_scan_prefixes"
-domain = "任意の前置きつきの走査コードの、前置きの無い走査コード。表の引き方を除く"
-
-[[check]]
 apis = ["user32!MapWindowPoints"]
 clauses = []
 kani = "user_family_points_moved"
+
+[[check]]
+apis = ["user32!ModifyMenuA"]
+clauses = []
+kani = "modified_menu_targets"
+domain = "取り替えた項目の行き先と壊すサブメニュー"
 
 [[check]]
 apis = ["user32!MonitorFromPoint", "user32!MonitorFromRect", "user32!MonitorFromWindow", "user32!EnumDisplayMonitors"]
@@ -4443,6 +4700,12 @@ clauses = []
 kani = "user_monitor_overlap"
 test = "sake win::user32::geometry_tests::exhaustive_monitor_edges"
 domain = "単一画面 1024×768 の境界前後と i32 の両端から選ぶ点 64 個と矩形 4096 個。各軸の画素列と交差を照合し、空の場合の検索と列挙を区別。旗・窓の検索・呼び返し・ゲストメモリを除く"
+
+[[check]]
+apis = ["user32!MoveWindow", "user32!SetWindowPos"]
+clauses = []
+kani = "user_relocation"
+domain = "位置と大きさが変わるかの全ての組"
 
 [[check]]
 apis = ["user32!MoveWindow"]
@@ -4478,7 +4741,7 @@ domain = "MsgWaitForMultipleObjects の新しい入力"
 apis = ["user32!MsgWaitForMultipleObjects"]
 clauses = []
 kani = "user_msgwait_masks"
-domain = "全ての印と待つ種類の組。列の印を集めることは除く"
+domain = "MsgWaitForMultipleObjects の新しい入力"
 
 [[check]]
 apis = ["user32!MsgWaitForMultipleObjects"]
@@ -4487,11 +4750,11 @@ kani = "user_timer_is_new_after_the_check"
 domain = "MsgWaitForMultipleObjects の新しい入力"
 
 [[check]]
-apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharUpperA", "user32!CharUpperBuffA", "user32!CharNextA", "user32!CharNextExA"]
+apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharUpperA", "user32!CharUpperBuffA", "user32!CharNextA"]
 clauses = []
 kani = "user_japanese_byte_maps"
 test = "sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay"
-domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字、CharNextA と日本語のコードページの CharNextExA の進み。文字列の写しとゲストの読み書きを除く"
+domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字、CharNextA の進み。文字列の写しとゲストの読み書きを除く"
 
 [[check]]
 apis = ["user32!OpenClipboard", "user32!CloseClipboard", "user32!GetOpenClipboardWindow"]
@@ -4507,12 +4770,6 @@ test = "sake::guests msgwide::the_default_host_matches_windows"
 domain = "投函の番号ごとの答えと積む wParam"
 
 [[check]]
-apis = ["user32!PostThreadMessageA"]
-clauses = []
-kani = "user_posting"
-domain = "全ての番号・wParam・lParam と二つの設定で、スレッド宛てに積む語。スレッドを探すことは除く"
-
-[[check]]
 apis = ["user32!PtInRect", "user32!GetClientRect", "user32!DefWindowProcA"]
 clauses = []
 kani = "user_rect_geometry"
@@ -4520,9 +4777,10 @@ test = "sake win::user32::geometry_tests::exhaustive_rect_geometry"
 domain = "矩形四辺と点の各軸が i32 の両端・-1・0・1 の全 15625 組。Rect::size と Rect::contains のみ。WM_NCHITTEST の振り分けは除く"
 
 [[check]]
-apis = ["user32!RealGetWindowClassA", "user32!RealGetWindowClassW"]
+apis = ["user32!RedrawWindow"]
 clauses = []
-kani = "user_real_class_fits"
+kani = "user_redraw_hidden"
+domain = "全ての旗と真偽の組"
 
 [[check]]
 apis = ["user32!RegisterClassExA"]
@@ -4557,16 +4815,10 @@ test = "sake::guests msgwide::the_default_host_matches_windows"
 domain = "新しい名前の番号。覚えた値の全て"
 
 [[check]]
-apis = ["user32!RemoveMenu", "user32!DeleteMenu"]
+apis = ["user32!RemoveMenu"]
 clauses = []
 kani = "user_removed_menu_index"
-domain = "全ての旗での、拒むか位置で探すかの選び方。メニューの表は除く"
-
-[[check]]
-apis = ["user32!ReplyMessage", "user32!InSendMessageEx"]
-clauses = []
-kani = "user_replies_nest"
-domain = "入れ子に送られた手続きの、答えと終わりの任意の順"
+domain = "全ての旗・位置・項目の数での外す位置の選び方。メニューの表は除く"
 
 [[check]]
 apis = ["user32!SendInput"]
@@ -4646,34 +4898,22 @@ clauses = []
 kani = "user_child_window_menu"
 
 [[check]]
-apis = ["user32!SetMenuDefaultItem"]
-clauses = []
-kani = "append_menu_kinds"
-domain = "項目の状態の、旗の置き換え。項目を探すことは除く"
-
-[[check]]
-apis = ["user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!GetSubMenu", "user32!GetMenuItemID", "user32!ModifyMenuA", "user32!ModifyMenuW"]
+apis = ["user32!SetMenuItemInfoA", "user32!GetSubMenu", "user32!GetMenuItemID"]
 clauses = []
 kani = "linked_menu_targets"
-domain = "全ての項目とハンドルでの、つないだ・外したサブメニューと番号の答え。メニューの表は除く"
+domain = "つないだ・外したサブメニューと壊すサブメニュー"
 
 [[check]]
-apis = ["user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW", "user32!SetMenuItemBitmaps"]
+apis = ["user32!SetMenuItemInfoA"]
 clauses = []
 kani = "menu_info_changes"
-domain = "全ての項目での、渡した欄と渡さない欄の値。項目の探し方と名前は除く"
+domain = "欄・種類・状態が決める変えるもの"
 
 [[check]]
-apis = ["user32!SetMenuItemInfoA", "user32!SetMenuItemInfoW"]
+apis = ["user32!SetMenuItemInfoA"]
 clauses = []
 kani = "menu_info_items"
-domain = "名前とビットマップの有無での種類と状態。名前の中身は除く"
-
-[[check]]
-apis = ["user32!SetTimer", "user32!GetQueueStatus"]
-clauses = []
-kani = "user_timer_fires_again"
-domain = "8 ビットの時刻・遅れ・周期での、読まれていないタイマの次の時刻"
+domain = "名前と印を付けた後の種類と印"
 
 [[check]]
 apis = ["user32!SetTimer"]
@@ -4776,6 +5016,12 @@ domain = "画面の外で準備する形の、その時のウィンドウの全�
 [[check]]
 apis = ["user32!SetWindowPos"]
 clauses = []
+kani = "user_quiet_show_case"
+domain = "全ての様式と真偽の組"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
 kani = "user_shown_move_case"
 domain = "SetWindowPos の SWP_NOZORDER の測った形"
 
@@ -4816,34 +5062,16 @@ kani = "user_animation_shape"
 domain = "SystemParametersInfoA の SPI_GETANIMATION"
 
 [[check]]
-apis = ["user32!ToAscii", "user32!ToAsciiEx", "user32!ToUnicode", "user32!ToUnicodeEx"]
+apis = ["user32!SystemParametersInfoA"]
 clauses = []
-kani = "user_typed_ignored_bits"
-domain = "任意の仮想キーと走査コードの全 u32 (キーの状態は全て離したもの)。ゲストの読み書きを除く"
-
-[[check]]
-apis = ["user32!TranslateAcceleratorA", "user32!TranslateAcceleratorW"]
-clauses = []
-kani = "user_accel_matching"
-domain = "任意の行・u32 のキー・修飾の組"
-
-[[check]]
-apis = ["user32!TranslateAcceleratorA"]
-clauses = []
-kani = "user_accel_japanese_pair"
-domain = "932 の任意の二バイト"
-
-[[check]]
-apis = ["user32!TranslateAcceleratorA"]
-clauses = []
-kani = "user_accel_typed_bytes"
-domain = "任意の u32 の wParam、WM_CHAR・WM_SYSCHAR、1252・932"
+kani = "user_saver"
+domain = "全ての操作・uiParam・fWinIni"
 
 [[check]]
 apis = ["user32!TranslateAcceleratorA"]
 clauses = []
 kani = "user_accelerator_first_match"
-domain = "任意の二行の表・修飾の組と任意の値の仮想キーか文字。最初に合う行。メッセージの送る順は guest/translateaccel.c の縦断試験"
+domain = "任意の二行の表と任意の値の仮想キーか文字。合う行と、止まる組。メッセージの送る順は guest/translateaccel.c の縦断試験"
 
 [[check]]
 apis = ["user32!TranslateMessage", "user32!ToAsciiEx", "user32!ToUnicode"]
@@ -4880,12 +5108,6 @@ clauses = []
 kani = "user_uncover_local"
 
 [[check]]
-apis = ["user32!VkKeyScanA", "user32!VkKeyScanW", "user32!VkKeyScanExA", "user32!VkKeyScanExW"]
-clauses = []
-kani = "user_typed_chars_come_back"
-domain = "全ての字で、答えのキーと修飾が米国の配列でその字を打つこと、A の 0x80 以上のバイト。HKL の検査を除く"
-
-[[check]]
 apis = ["user32!WINNLSEnableIME"]
 clauses = []
 kani = "user_ime_switch"
@@ -4903,16 +5125,22 @@ kani = "user_drawn_window"
 domain = "全てのウィンドウの値と DC の種類"
 
 [[check]]
+apis = ["user32!WindowFromPoint"]
+clauses = []
+kani = "user_from_point_frame"
+domain = "枠の点で手続きに尋ねるかと既定の当たり。全ての様式・大きさ・点"
+
+[[check]]
 apis = ["user32!wsprintfA", "user32!wsprintfW", "user32!wvsprintfA"]
 clauses = []
 kani = "printf_fill_and_refusal"
-domain = "wsprintfA の幅の詰め方と、整数の書式で測っていない組の決め方 (任意の書式と値)。書式の読み方、引数、数字の文字と Windows との照合は guest/trialmisc.c の縦断試験。"
+domain = "整数の精度と幅に足す文字の数 (任意の 32 ビットの幅と精度、20 桁までの桁の数) と、拒む組。書式の読み方、引数、数字の文字、上限と Windows との照合は guest/printfint.c と guest/printfend.c の縦断試験。"
 
 [[check]]
 apis = ["user32!wsprintfA", "user32!wsprintfW"]
 clauses = []
 kani = "printf_units"
-domain = "文字の単位の ASCII の値と、%c の引数の一単位 (任意の 16 ビットの単位と 32 ビットの引数、二つの文字種)。書式の読み方と Windows との照合は guest/wsprintfw.c と guest/trialmisc.c の縦断試験。"
+domain = "文字の単位の ASCII の値、%c の引数の一単位、大きさごとの整数の読み方と文字種 (任意の 16 ビットの単位と 32 ビットの引数、全ての大きさ、二つの文字種)。書式の読み方と Windows との照合は guest/printfint.c と guest/printfset.c の縦断試験。"
 
 [[check]]
 apis = ["usp10!ScriptRecordDigitSubstitution"]

@@ -13,50 +13,23 @@ use crate::win::gdi32::surface::Rgb;
 
 include!(concat!(env!("OUT_DIR"), "/syscolor_table.rs"));
 
-/// システムの色の番号 `index` の色 (COLORREF)。
+/// システムの色の番号 `index` の色。
 ///
 /// # 契約
-/// - 後: 表の中の番号は GetSysColor の答え、外は 0 @test(sake::guests dcstate::the_default_host_matches_windows)
+/// - 後: 表の中の番号は GetSysColor の答えの赤・緑・青、外は黒 @test(sake::guests dcstate::the_default_host_matches_windows)
 ///
-/// 篩型で絞らない: 番号はどの値でも (表の外は 0)
+/// 篩型で絞らない: 番号はどの値でも (表の外は黒)
 #[must_use]
-#[flux_rs::spec(fn(u8) -> u32)]
-pub(in crate::win) fn system_color(index: u8) -> u32 {
-    SYSTEM_COLORS.get(usize::from(index)).copied().unwrap_or(0)
+#[flux_rs::spec(fn(u8) -> Rgb)]
+pub(in crate::win) fn system_color(index: u8) -> Rgb {
+    let [red, green, blue, _] = SYSTEM_COLORS.get(usize::from(index)).copied().unwrap_or(0).to_le_bytes();
+    Rgb { red, green, blue }
 }
 
 /// システムの色の関数。
-pub static APIS: [Api; 2] = [
+pub static APIS: [Api; 1] = [
     api!(User32, "GetSysColor", get_sys_color),
-    api!(User32, "GetSysColorBrush", get_sys_color_brush),
 ];
-
-/// # 契約
-/// - 拒む: なし
-/// - 後: 表の番号なら、その色の、番号ごとに同じ消えないブラシ。表の外 (負も) は NULL。最後のエラーは変えない @test(sake::guests msgstate::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
-fn get_sys_color_brush(ctx: &mut Ctx<'_, '_, User>, (index,): (u32,)) -> Result<Reply, End> {
-    Ok(Reply::Return(known(index).map_or(0, |index| super::needs::system_brush(ctx, index))))
-}
-
-/// ゲストの色の番号 `index` のうち、表にあるもの。
-///
-/// # 契約
-/// - 拒む: 表の外 (負も) は `None`
-/// - 後: 表の番号はそのまま @kani(user_system_color_index)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<u8>)]
-fn known(index: u32) -> Option<u8> {
-    match u8::try_from(index) {
-        Ok(index) if usize::from(index) < SYSTEM_COLORS.len() => Some(index),
-        Ok(_) | Err(_) => None,
-    }
-}
 
 /// # 契約
 /// - 拒む: 最後のエラーを書けなければ `End`
@@ -142,6 +115,6 @@ pub fn rgb(color: Color) -> Rgb {
 #[flux_rs::spec(fn(u32) -> crate::win::gdi32::ClassBrush)]
 pub(super) fn class_brush(background: u32) -> crate::win::gdi32::ClassBrush {
     use crate::win::gdi32::ClassBrush;
-    let color = background.checked_sub(1).and_then(|index| usize::try_from(index).ok()).and_then(|index| SYSTEM_COLORS.get(index));
-    color.map_or(ClassBrush::Handle(background), |&color| ClassBrush::Color(color))
+    let index = background.checked_sub(1).and_then(|index| u8::try_from(index).ok()).filter(|index| usize::from(*index) < SYSTEM_COLORS.len());
+    index.map_or(ClassBrush::Handle(background), |index| ClassBrush::Color(system_color(index)))
 }

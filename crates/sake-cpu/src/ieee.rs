@@ -109,7 +109,7 @@ const _: () = assert!(consistent(&SINGLE, 8) && consistent(&DOUBLE, 11));
 
 /// 値の大きさ (単精度か倍精度か)。
 #[flux_rs::reflect]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Size {
     /// 単精度 (32 ビット。ビットは下位 32 ビットに置く)。
     Single,

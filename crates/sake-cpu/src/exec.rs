@@ -18,6 +18,9 @@ mod ops;
 pub mod x87;
 mod sse;
 pub mod cpuid;
+mod returned;
+
+pub use self::returned::load_single;
 
 pub use sake_isa::{Access, Bus, Cause, Gate, MemFault};
 
@@ -463,6 +466,59 @@ impl<B: Bus> Ctx<'_, B> {
         let value = self.load(Width::W16, esp)?;
         self.next.set_reg(Reg::Esp, esp.wrapping_add(2));
         Ok(value)
+    }
+
+    /// 8 つのレジスタを一度に積む書き込みを作り、ESP を進める (PUSHAD、`narrow` なら PUSHA)。
+    ///
+    /// # 契約
+    /// - 後: ESP を 32 (`narrow` なら 16) 減らし、新しい ESP から、命令の前の 8 つのレジスタ (`narrow` なら下の 16 ビット) を [`Reg::STACKED`] の順に並べる一つの書き込み @test(all_registers_push_and_pop_as_words) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
+    /// - 変える: self.next
+    fn push_all(&mut self, narrow: bool) -> Store {
+        let mut bytes = [0; 32];
+        let len: u8 = if narrow {
+            for (chunk, reg) in bytes.as_chunks_mut::<2>().0.iter_mut().zip(Reg::STACKED) {
+                let [low, high, ..] = self.old.reg(reg).to_le_bytes();
+                *chunk = [low, high];
+            }
+            16
+        } else {
+            for (chunk, reg) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(Reg::STACKED) {
+                *chunk = self.old.reg(reg).to_le_bytes();
+            }
+            32
+        };
+        let esp = self.old.reg(Reg::Esp).wrapping_sub(crate::u8_to_u32(len));
+        self.next.set_reg(Reg::Esp, esp);
+        Store { addr: esp, bytes, len, mask: u32::MAX }
+    }
+
+    /// 8 つのレジスタを一度に下ろし、ESP を進める (POPAD、`narrow` なら POPA)。積んであった ESP は捨てる。
+    ///
+    /// # 契約
+    /// - 拒む: スタックの 32 バイト (`narrow` なら 16 バイト) を読めなければ `Fault`
+    /// - 後: ESP の他のレジスタ (`narrow` なら下の 16 ビットだけ) が、[`Reg::STACKED`] の順に並ぶスタックの値になり、ESP は 32 (`narrow` なら 16) 増えた @test(all_registers_push_and_pop_as_words) @test(sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference)
+    /// - 変える: self.bus, self.next
+    /// - 失敗: 変えうる self.bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
+    fn pop_all(&mut self, narrow: bool) -> Result<(), Exit> {
+        let esp = self.old.reg(Reg::Esp);
+        let len = if narrow {
+            let mut bytes = [0; 16];
+            self.bus.load(esp, &mut bytes).map_err(Exit::Fault)?;
+            for (chunk, reg) in bytes.as_chunks::<2>().0.iter().zip(Reg::STACKED) {
+                self.next.set_part(crate::RegRef::low(Width::W16, reg), crate::u16_to_u32(u16::from_le_bytes(*chunk)));
+            }
+            16
+        } else {
+            let mut bytes = [0; 32];
+            self.bus.load(esp, &mut bytes).map_err(Exit::Fault)?;
+            for (chunk, reg) in bytes.as_chunks::<4>().0.iter().zip(Reg::STACKED) {
+                self.next.set_reg(reg, u32::from_le_bytes(*chunk));
+            }
+            32
+        };
+        // 積んであった ESP は捨てる。
+        self.next.set_reg(Reg::Esp, esp.wrapping_add(len));
+        Ok(())
     }
 
     /// # 契約

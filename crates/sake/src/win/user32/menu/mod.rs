@@ -16,30 +16,31 @@
 
 pub(crate) mod bar;
 pub(crate) mod font;
+mod handle;
 pub(crate) mod init;
 pub(crate) mod system;
 pub(crate) mod state;
-pub(crate) mod info;
-pub(crate) mod item;
-pub(crate) mod marks;
-pub(crate) mod names;
+pub(crate) mod insert;
 pub(crate) mod edit;
 pub(crate) mod set;
 pub(crate) mod rect;
 pub(crate) mod resource;
-pub(crate) mod whole;
+pub(crate) mod target;
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+use core::num::NonZeroU32;
 
 pub use self::bar::Bar;
+use self::handle::minted;
 use self::font::{MenuFont, TEXT_HEIGHT};
 pub use self::font::{ITEM_HEIGHT, ITEM_PAD};
-pub use self::item::Item;
-use self::item::{Fields, KINDS, MFS_DISABLED, MFS_GRAYED, MFT_RADIOCHECK};
+use self::resource::load_menu_a;
+pub use self::target::Target;
+use self::target::{linked, replaced};
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect};
 use crate::end::End;
@@ -50,7 +51,8 @@ use crate::win::gdi32::Hgdi;
 use crate::win::{Reply, access_violation};
 
 /// メニューの関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
+    api!(User32, "LoadMenuA", load_menu_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetMenuItemCount", get_menu_item_count, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetSubMenu", get_sub_menu, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetMenuItemID", get_menu_item_id, crate::win::api::FirstUse::CALLED),
@@ -78,12 +80,6 @@ const ODS_INACTIVE: u32 = 0x0080;
 const ODS_NOACCEL: u32 = 0x0100;
 /// メニューの行を描く処理の名前 (WM_NCACTIVATE と WM_NCPAINT の既定の処理)。
 const DRAW: &str = "DefWindowProcA";
-/// 最初のハンドル (ウィンドウ・アイコン・カーソル・アクセラレータの並びと重ならない奇数)。
-const FIRST_MENU: u32 = 0x0007_0001;
-/// ハンドルの間隔。
-const STEP: u32 = 2;
-/// 灰色で選べない項目の状態。
-const GRAY: u32 = MFS_GRAYED | MFS_DISABLED;
 /// 行の右の端から、項目の右が入ってはいけない幅 (guest/menu.golden の wrap.cx の行と chars の行)。
 pub const WRAP_ROOM: i32 = 7;
 /// メニューの行の全体の、行の高さの和に足す高さ (guest/menu.golden の上の枠の幅)。
@@ -93,6 +89,34 @@ const MEASURE_WORDS: usize = 23;
 /// MEASUREITEMSTRUCT の CtlType (ODT_MENU)。
 const ODT_MENU: u32 = 1;
 
+/// メニューの項目。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Item {
+    /// 印 (MF_CHECKED) がついているか。
+    pub checked: bool,
+    /// 灰色の (選べない、MF_GRAYED) 項目か。Windows 実機 (guest/translateaccel.golden) の TranslateAcceleratorA は、
+    /// ポップアップの中の灰色の項目には WM_COMMAND を送らない。
+    pub grayed: bool,
+    /// 選べない (MF_DISABLED) 項目か。Windows 実機 (guest/menusep.golden) は区切りを灰色で選べない項目にする。
+    pub disabled: bool,
+    /// 行き先。
+    pub target: Target,
+    /// 名前 (UTF-16)。
+    pub text: Vec<u16>,
+    /// メニューの行の項目として計った (WM_UAHMEASUREMENUITEM を送った) か。Windows 実機 (guest/setmenu.golden・
+    /// setmenuerr.golden) は、メニューの行を並べ直すとき (SetMenu・DrawMenuBar) WM_UAHINITMENU を送り、計っていない
+    /// 項目だけに WM_UAHMEASUREMENUITEM を送る。SetMenuItemInfoA は項目を計っていないことにする (最上段の項目の印を
+    /// 変えると、その一つを計り直す)。
+    pub measured: bool,
+    /// Windows の絵 (HBMMENU_POPUP_*) のついたシステムメニューの項目か。Windows 実機 (guest/sysmenuthick.golden) の
+    /// GetMenuState は、SC_RESTORE・SC_MINIMIZE・SC_MAXIMIZE・SC_CLOSE の項目に 0x20000000 を足す。
+    pub picture: bool,
+    /// アプリケーションの項目のデータ (InsertMenuItemA の MIIM_DATA の dwItemData。他の作り方は 0)。
+    pub data: u32,
+    /// ラジオの印の種類 (MFT_RADIOCHECK) か。GetMenuState は、サブメニューでない項目に 0x200 を足す (Windows 実機 guest/formmenu.golden)。
+    pub radio: bool,
+}
+
 /// メニュー。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Menu {
@@ -100,8 +124,6 @@ pub struct Menu {
     pub items: Vec<Item>,
     /// メニューの行としての状態 (UAHMENU の旗)。
     pub bar: Bar,
-    /// メニュー全体の欄 (SetMenuInfo)。
-    pub whole: whole::Whole,
 }
 
 impl Menu {
@@ -118,6 +140,15 @@ impl Menu {
     }
 }
 
+/// 位置で外した項目。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Removed {
+    /// 範囲の外で、何も外していない。
+    Missing,
+    /// 外した項目の行き先。
+    Item(Target),
+}
+
 /// そのハンドルはメニューでない (メニューを問う操作が拒んだ)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotMenu;
@@ -129,24 +160,6 @@ pub struct Menus {
     /// ウィンドウのメニューのまま DestroyMenu で壊されたメニュー。ハンドルは無効でも、別のメニューに替えるまで行に残る。
     kept: BTreeMap<u32, Menu>,
     next: u32,
-    /// GetSystemMenu をまだ呼んでいないウィンドウがどれも使う、初めのシステムメニュー ([`system::system_bar`])。
-    first_system: Option<system::MadeSystemMenu>,
-}
-
-/// 次に返すハンドルの控え `next` (0 はまだ返していない) から決まる、新しいハンドルと次の控え。
-///
-/// # 契約
-/// - 拒む: 次の控えが 32 ビットに収まらなければ `None`
-/// - 後: 初めは FIRST_MENU、後は控えそのもの。次の控えは返すハンドルより STEP 大きい @kani(menu_handles_never_repeat)
-///
-/// 篩型で絞らない: 控えはどの値でも (あふれは拒む)
-#[flux_rs::spec(fn(u32) -> Option<(u32, u32)>)]
-const fn minted(next: u32) -> Option<(u32, u32)> {
-    let handle = if next == 0 { FIRST_MENU } else { next };
-    match handle.checked_add(STEP) {
-        Some(next) => Some((handle, next)),
-        None => None,
-    }
 }
 
 impl Menus {
@@ -158,11 +171,11 @@ impl Menus {
     /// - 変える: self.menus, self.next
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, Menu) -> Option<u32>)]
-    pub(super) fn insert(&mut self, menu: Menu) -> Option<u32> {
+    #[flux_rs::spec(fn(&mut Self, Menu) -> Option<NonZeroU32>)]
+    pub(super) fn insert(&mut self, menu: Menu) -> Option<NonZeroU32> {
         let (handle, next) = minted(self.next)?;
         self.next = next;
-        self.menus.insert(handle, menu);
+        self.menus.insert(handle.get(), menu);
         Some(handle)
     }
 
@@ -179,21 +192,21 @@ impl Menus {
         self.menus.get(&handle)
     }
 
-    /// メニュー `handle` の位置 `index` の項目。
+    /// メニュー `handle` の位置 `position` の項目の行き先。
     ///
     /// # 契約
-    /// - 拒む: メニューでないハンドルと範囲の外の位置は `None`
-    /// - 後: その項目 @test(sake::guests menu::the_default_host_matches_windows)
-    #[must_use]
+    /// - 拒む: メニューでないハンドルは `NotMenu`
+    /// - 後: 範囲の中の位置の項目の行き先か、範囲の外 (負の位置も) の `None` @test(sake::guests menu::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32, usize) -> Option<&Item>)]
-    pub fn item(&self, handle: u32, index: usize) -> Option<&Item> {
-        self.menus.get(&handle)?.items.get(index)
+    #[flux_rs::spec(fn(&Self, u32, u32) -> Result<Option<Target>, NotMenu>)]
+    pub fn target(&self, handle: u32, position: u32) -> Result<Option<Target>, NotMenu> {
+        let menu = self.menus.get(&handle).ok_or(NotMenu)?;
+        Ok(usize::try_from(position.cast_signed()).ok().and_then(|index| menu.items.get(index)).map(|item| item.target))
     }
 
     /// メニュー `handle` から番号 `id` の項目を探す (MF_BYCOMMAND)。位置の順に見て、サブメニューの項目はその中を先に
-    /// 探す (guest/menustate.golden の dup の行: ポップアップの中の項目が、後の最上段の同じ番号の項目より先)。サブメニューの項目
+    /// 探す (guest/menustate.golden の dup の行: ポップアップの中の項目が、後の最上段の同じ番号の項目より先)。番号のあるサブメニューの項目
     /// そのものは、同じメニューの後の項目に見つからないときの控えで、控えが並べば最後のもの (guest/menuinfo.golden の dup・twice・nest の行)。
     ///
     /// # 契約
@@ -201,8 +214,8 @@ impl Menus {
     /// - 後: 見つかれば項目を持つメニューのハンドルと位置、無ければ `None` @test(sake::guests menustate::the_default_host_matches_windows) @test(sake::guests menuinfo::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&Self, u32, u32) -> Result<Option<(u32, usize)>, NotMenu>)]
-    pub fn find_command(&self, handle: u32, id: u32) -> Result<Option<(u32, usize)>, NotMenu> {
+    #[flux_rs::spec(fn(&Self, u32, u16) -> Result<Option<(u32, usize)>, NotMenu>)]
+    pub fn find_command(&self, handle: u32, id: u16) -> Result<Option<(u32, usize)>, NotMenu> {
         self.menus.get(&handle).ok_or(NotMenu)?;
         // 見ている途中のメニュー、次に見る位置、そのメニューの控え。
         let mut pending: Vec<(u32, usize, Option<usize>)> = vec![(handle, 0, None)];
@@ -214,32 +227,14 @@ impl Menus {
                 }
             };
             let next = index.saturating_add(1);
-            match item.sub {
-                Some(sub) => pending.extend([(at, next, if item.id == id { Some(index) } else { spare }), (sub, 0, None)]),
-                None if item.id == id => return Ok(Some((at, index))),
-                None => pending.push((at, next, spare)),
+            match item.target {
+                Target::Command(found) | Target::Separator(found) if found == id => return Ok(Some((at, index))),
+                Target::Command(_) | Target::Separator(_) => pending.push((at, next, spare)),
+                Target::Popup(sub) => pending.extend([(at, next, spare), (sub, 0, None)]),
+                Target::Linked { id: found, sub, .. } => pending.extend([(at, next, if found == id { Some(index) } else { spare }), (sub, 0, None)]),
             }
         }
         Ok(None)
-    }
-
-    /// メニュー `handle` と、そのサブメニュー (入れ子も) の項目の番号。
-    ///
-    /// # 契約
-    /// - 後: 在る番号を重ねずに小さい順に。メニューでないハンドルは空 @test(radio_ranges_stay_in_the_menu_of_the_lowest_id)
-    ///
-    /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> BTreeSet<u32>)]
-    pub fn ids(&self, handle: u32) -> BTreeSet<u32> {
-        let mut ids = BTreeSet::new();
-        let mut pending = vec![handle];
-        while let Some(at) = pending.pop() {
-            for item in self.menus.get(&at).into_iter().flat_map(|menu| &menu.items) {
-                ids.insert(item.id);
-                pending.extend(item.sub);
-            }
-        }
-        ids
     }
 
     /// メニュー `from` から (自分とサブメニューを入れ子まで) 辿ってメニュー `to` に着くか。
@@ -256,7 +251,7 @@ impl Menus {
             if at == to {
                 return true;
             }
-            pending.extend(self.menus.get(&at).into_iter().flat_map(|menu| &menu.items).filter_map(|item| item.sub));
+            pending.extend(self.menus.get(&at).into_iter().flat_map(|menu| &menu.items).filter_map(|item| item.target.submenu()));
         }
         false
     }
@@ -326,56 +321,122 @@ impl Menus {
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, usize, Item) -> Result<(), User32Case>)]
     pub fn insert_item(&mut self, handle: u32, index: usize, item: Item) -> Result<(), User32Case> {
-        self.holds_itself(handle, item.sub)?;
+        self.holds_itself(handle, item.target.submenu())?;
         let menu = self.menus.get_mut(&handle).ok_or(User32Case::DestroyedMenu)?;
         let at = index.min(menu.items.len());
         menu.items.insert(at, item);
         Ok(())
     }
 
-    /// メニュー `handle` の位置 `index` の項目の欄を書き換える (ModifyMenuA・SetMenuItemInfoA)。別のサブメニューに替えるか外せば、前のものを
-    /// (入れ子まで) 壊す (Windows 実機 guest/menuinfo.golden の unlinked.count・menuchange.golden)。
+    /// メニュー `handle` の位置 `index` の項目を `item` に取り替える (ModifyMenuA)。サブメニューの項目を番号の項目に替えようとしてもサブメニューは残り、
+    /// 名前と印だけが替わる (Windows 実機 guest/menuedit.golden の modify.plain)。別のサブメニューに替えると前のものを (入れ子まで) 壊す。
     ///
     /// # 契約
-    /// - 拒む: メニューでないハンドル、範囲の外の位置、[`Menus::holds_itself`] の輪を作るサブメニューは `Err` で何も変えない @test(a_submenu_never_holds_itself)
-    /// - 後: その項目は [`Item::apply`] の後のもの、外れた前のサブメニューは無い @test(sake::guests menuchange::the_default_host_matches_windows) @test(sake::guests menuedit::the_default_host_matches_windows)
+    /// - 拒む: メニューでないハンドル、範囲の外の位置、[`Menus::holds_itself`] の輪を作る項目は `Err` で何も変えない @test(a_submenu_never_holds_itself)
+    /// - 後: その位置の項目は `item` (前がサブメニューで `item` が番号か区切りなら、中身は前のサブメニューのまま)、別のサブメニューに替えたら前のものは無い @test(sake::guests menuedit::the_default_host_matches_windows)
     /// - 変える: self.menus
     /// - 失敗: 何も変えない @test(a_submenu_never_holds_itself)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, usize, Fields) -> Result<(), User32Case>)]
-    pub fn change_item(&mut self, handle: u32, index: usize, fields: Fields) -> Result<(), User32Case> {
-        self.holds_itself(handle, fields.sub)?;
-        let dropped = self.item_mut(handle, index).ok_or(User32Case::DestroyedMenu)?.apply(fields);
+    #[flux_rs::spec(fn(&mut Self, u32, usize, Item) -> Result<(), User32Case>)]
+    pub fn replace_item(&mut self, handle: u32, index: usize, item: Item) -> Result<(), User32Case> {
+        self.holds_itself(handle, item.target.submenu())?;
+        let slot = self.item_mut(handle, index).ok_or(User32Case::DestroyedMenu)?;
+        let (target, dropped) = replaced(slot.target, item.target);
+        *slot = Item { target, ..item };
         if let Some(sub) = dropped {
             self.destroy(sub);
         }
         Ok(())
     }
 
+    /// メニュー `handle` の位置 `index` の番号の項目を、サブメニュー `sub` (外すなら `None`) につなぐ (SetMenuItemInfoA の MIIM_SUBMENU)。
+    /// 別のサブメニューにつなぐか外せば、前のものを (入れ子まで) 壊す (Windows 実機 guest/menuinfo.golden の unlinked.count)。
+    ///
+    /// # 契約
+    /// - 拒む: メニューでないハンドル、範囲の外の位置、[`linked`] の拒む項目、[`Menus::holds_itself`] の輪を作るサブメニューは `Err` で何も変えない @test(a_submenu_never_holds_itself)
+    /// - 後: その項目の行き先は [`linked`] の答え、外れた前のサブメニューは無い @test(sake::guests menuinfo::the_default_host_matches_windows)
+    /// - 変える: self.menus
+    /// - 失敗: 何も変えない @test(a_submenu_never_holds_itself)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, usize, Option<u32>) -> Result<(), User32Case>)]
+    pub fn link_item(&mut self, handle: u32, index: usize, sub: Option<u32>) -> Result<(), User32Case> {
+        self.holds_itself(handle, sub)?;
+        let slot = self.item_mut(handle, index).ok_or(User32Case::DestroyedMenu)?;
+        let (target, dropped) = linked(slot.target, sub).ok_or(User32Case::LinkUnnumberedItem)?;
+        slot.target = target;
+        if let Some(sub) = dropped {
+            self.destroy(sub);
+        }
+        Ok(())
+    }
+
+    /// メニュー `handle` の、番号 `id` の項目 ([`Menus::find_command`] と同じ順で最初のもの) を消す (DeleteMenu の MF_BYCOMMAND)。
+    ///
+    /// # 契約
+    /// - 拒む: メニューでないハンドルは `None`
+    /// - 後: その番号の項目があれば最初のものを消して `Some(true)`、無ければ何も変えずに `Some(false)` @test(the_delphiapp_scenario_translated_matches_windows)
+    /// - 変える: self.menus
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, u16) -> Option<bool>)]
+    pub fn delete_command(&mut self, handle: u32, id: u16) -> Option<bool> {
+        let Some((owner, at)) = self.find_command(handle, id).ok()? else {
+            return Some(false);
+        };
+        self.delete_position(owner, at)
+    }
+
+    /// メニュー `handle` の位置 `index` の項目を消す (DeleteMenu の MF_BYPOSITION)。ポップアップの項目なら、そのサブメニューを
+    /// (入れ子まで) 壊す (Windows 実機 guest/killmenu.golden の pos.popup7.sub・pos.popup7.nested)。
+    ///
+    /// # 契約
+    /// - 拒む: メニューでないハンドルは `None`
+    /// - 後: 範囲の内の位置なら項目を消し (サブメニューも壊して) `Some(true)`、範囲の外なら何も変えずに `Some(false)` @test(sake::guests killmenu::the_default_host_matches_windows)
+    /// - 変える: self.menus
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32, usize) -> Option<bool>)]
+    pub fn delete_position(&mut self, handle: u32, index: usize) -> Option<bool> {
+        match self.remove_position(handle, index)? {
+            Removed::Missing => Some(false),
+            Removed::Item(target) => {
+                if let Some(sub) = target.submenu() {
+                    self.destroy(sub);
+                }
+                Some(true)
+            }
+        }
+    }
+
     /// メニュー `handle` を項目のサブメニューに持つメニューがあるか。
     ///
     /// # 契約
-    /// - 後: どれかの項目のサブメニューが `handle` なら真 @test(destroying_a_system_menu_or_a_submenu_is_refused)
+    /// - 後: どれかの項目の行き先が `handle` のサブメニューなら真 @test(destroying_a_system_menu_or_a_submenu_is_refused)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub fn is_submenu(&self, handle: u32) -> bool {
-        self.menus.values().any(|menu| menu.items.iter().any(|item| item.sub == Some(handle)))
+        self.menus.values().any(|menu| menu.items.iter().any(|item| item.target.submenu() == Some(handle)))
     }
 
-    /// メニュー `handle` の位置 `index` の項目を外す。サブメニューは壊さない。
+    /// メニュー `handle` の位置 `index` の項目を外す (RemoveMenu の MF_BYPOSITION)。サブメニューは壊さない (Windows 実機
+    /// guest/formmenu.golden の remove.popup の後の popup)。
     ///
     /// # 契約
-    /// - 拒む: メニューでないハンドルと範囲の外の位置は `None` で何も変えない
-    /// - 後: 外した項目 @test(sake::guests formmenu::the_default_host_matches_windows)
+    /// - 拒む: メニューでないハンドルは `None`
+    /// - 後: 範囲の内の位置なら項目を消し、その行き先、範囲の外なら何も変えずに `Missing` @test(sake::guests formmenu::the_default_host_matches_windows)
     /// - 変える: self.menus
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, usize) -> Option<Item>)]
-    pub fn remove_item(&mut self, handle: u32, index: usize) -> Option<Item> {
-        let menu = self.menus.get_mut(&handle).filter(|menu| index < menu.items.len())?;
-        Some(menu.items.remove(index))
+    #[flux_rs::spec(fn(&mut Self, u32, usize) -> Option<Removed>)]
+    pub fn remove_position(&mut self, handle: u32, index: usize) -> Option<Removed> {
+        let menu = self.menus.get_mut(&handle)?;
+        if index >= menu.items.len() {
+            return Some(Removed::Missing);
+        }
+        Some(Removed::Item(menu.items.remove(index).target))
     }
 
     /// ウィンドウのメニューの行のメニュー。壊されていても、行に残っていればその項目 (Windows 実機 guest/formbar.golden の
@@ -447,7 +508,7 @@ impl Menus {
         while let Some(handle) = pending.pop() {
             let Some(menu) = self.menus.remove(&handle) else { continue };
             for item in menu.items {
-                pending.extend(item.sub);
+                pending.extend(item.target.submenu());
             }
         }
     }
@@ -487,47 +548,36 @@ fn get_menu_item_count(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<R
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_sub_menu(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Result<Reply, End> {
-    let menus = &ctx.dll().menus;
-    if menus.get(menu).is_none() {
-        return ctx.fail(WinError::INVALID_MENU_HANDLE, 0);
+    match ctx.dll().menus.target(menu, position) {
+        Err(NotMenu) => ctx.fail(WinError::INVALID_MENU_HANDLE, 0),
+        Ok(found) => Ok(Reply::Return(found.and_then(Target::submenu).unwrap_or(0))),
     }
-    Ok(Reply::Return(menus.item(menu, crate::guest::host_len(position)).and_then(|item| item.sub).unwrap_or(0)))
 }
 
 /// # 契約
-/// - 拒む: kome の失敗なら `End`
-/// - 後: その位置の項目の番号。サブメニューの項目は -1 (最後のエラーは変えない)。範囲の外 (負も) は ERROR_INVALID_PARAMETER で -1。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menu::the_default_host_matches_windows)
+/// - 拒む: 負の位置、kome の失敗なら `End`
+/// - 後: その位置の項目の番号。サブメニューの項目は -1 (最後のエラーは変えない)。範囲の外は ERROR_INVALID_PARAMETER で -1。メニューでなければ ERROR_INVALID_MENU_HANDLE で -1 @test(sake::guests menu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 fn get_menu_item_id(ctx: &mut Ctx<'_, '_, User>, (menu, position): (u32, u32)) -> Result<Reply, End> {
-    let menus = &ctx.dll().menus;
-    if menus.get(menu).is_none() {
-        return ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX);
+    if ctx.dll().menus.get(menu).is_some() && position.cast_signed() < 0 {
+        return Err(unsupported("GetMenuItemID", User32Case::NegativePosition));
     }
-    match menus.item(menu, crate::guest::host_len(position)) {
-        Some(item) => Ok(Reply::Return(item.number())),
-        None => ctx.fail(WinError::INVALID_PARAMETER, u32::MAX),
+    match ctx.dll().menus.target(menu, position) {
+        Err(NotMenu) => ctx.fail(WinError::INVALID_MENU_HANDLE, u32::MAX),
+        Ok(Some(Target::Command(id) | Target::Separator(id))) => Ok(Reply::Return(u32::from(id))),
+        Ok(Some(Target::Popup(_) | Target::Linked { .. })) => Ok(Reply::Return(u32::MAX)),
+        Ok(None) => ctx.fail(WinError::INVALID_PARAMETER, u32::MAX),
     }
-}
-
-/// メニュー `menu` が、あるウィンドウのメニューの行そのものか。
-///
-/// # 契約
-/// - 後: どれかのウィンドウのメニューのハンドルなら `true` @test(sake::guests insertmenu::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<User>, u32) -> bool)]
-pub(in crate::win::user32) fn is_bar(ctx: &Ctx<'_, '_, User>, menu: u32) -> bool {
-    ctx.dll().windows.values().any(|window| window.menu.as_ref().is_some_and(|placed| placed.handle == menu))
 }
 
 /// メニュー `handle` の最上段の項目の幅 (文字の幅の和に [`ITEM_PAD`] を足す)。
 ///
 /// # 契約
-/// - 拒む: メニューでない、項目が無い、様式か高さの上限か背景を変えた ([`whole::Whole::plain`] でない)、[`MenuFont::text_width`] の拒む名前なら `End`
+/// - 拒む: メニューでない、項目が無い、[`MenuFont::text_width`] の拒む名前なら `End`
 /// - 後: 位置の順の各項目の (文字の幅の和、項目の幅) @test(sake::guests menu::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
@@ -537,13 +587,10 @@ pub(super) fn widths(ctx: &Ctx<'_, '_, User>, handle: u32) -> Result<Vec<(i32, i
     if menu.items.is_empty() {
         return Err(unsupported(LAYOUT, User32Case::MenuWithoutItems));
     }
-    if !menu.whole.plain() {
-        return Err(unsupported(LAYOUT, User32Case::MenuBarLook));
-    }
     let mut out = Vec::with_capacity(menu.items.len());
     let font = MenuFont::of(ctx.core().code_page);
     for item in &menu.items {
-        let text = font.text_width(item.name())?;
+        let text = font.text_width(&item.text)?;
         out.push((text, text.saturating_add(ITEM_PAD)));
     }
     Ok(out)
@@ -645,7 +692,7 @@ pub(super) fn measure_item(ctx: &mut Ctx<'_, '_, User>, lparam: u32) -> Result<R
     };
     let menu = ctx.dll().menus.get(words[6]).ok_or(unsupported(API, User32Case::UahMeasureNotMenu))?;
     let item = usize::try_from(words[9]).ok().and_then(|index| menu.items.get(index)).ok_or(unsupported(API, User32Case::UahMeasureOutOfRange))?;
-    measured(&mut words, MenuFont::of(ctx.core().code_page).text_width(item.name())?);
+    measured(&mut words, MenuFont::of(ctx.core().code_page).text_width(&item.text)?);
     let bytes: Vec<u8> = crate::guest::le_bytes(&words);
     match abi::write_bytes(ctx.core().process, ctx.env(), Va::new(lparam), &bytes).or_fault()? {
         Ok(()) => ctx.fail(WinError::SUCCESS, 0),
@@ -671,7 +718,7 @@ pub struct Placing {
 /// メニューつきのウィンドウの WM_NCCALCSIZE (wParam 0) の既定の処理: 計るメッセージを送り、終われば [`placed`] が行を並べる。
 ///
 /// # 契約
-/// - 拒む: [`widths`] の拒むメニュー、丸の印の他の種類かビットマップの最上段の項目、DC を作れない、列を処理できなければ `End`
+/// - 拒む: [`widths`] の拒むメニュー、灰色の最上段の項目、DC を作れない、列を処理できなければ `End`
 /// - 後: 計る DC を作り、WM_UAHINITMENU (今のメニューの旗。答えが 1 でなければ拒む) と、メニューを並べたことにした後の旗で、題名の欄のあるウィンドウなら、まだ計っていない最上段の項目ごとの WM_UAHMEASUREMENUITEM (手続きが既定の処理と違う中身を返せば拒む) を位置の順に送る列を始め、最上段の項目を全て計ったことにする (題名の欄の無いウィンドウは計らない) @test(sake::guests menu::the_default_host_matches_windows) @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests popmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
@@ -687,9 +734,9 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let captioned = ctx.dll().window(hwnd.0).is_some_and(|window| window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION);
     let dc = super::needs::window_dc(ctx, hwnd, None)?;
     let menu = ctx.dll_mut().menus.bar_mut(handle).ok_or(unsupported(LAYOUT, User32Case::DestroyedMenu))?;
-    // 灰色や選べない項目も、他と同じに並べる (Windows 実機 guest/formmenu.golden の draw.enabled・graybar.golden)。
-    if menu.items.iter().any(|item| item.kind.has(KINDS & !MFT_RADIOCHECK) || item.bitmap != 0) {
-        return Err(unsupported(LAYOUT, User32Case::LayOutTopItemKind));
+    // 計った後で灰色にした項目は、他と同じに並べる (Windows 実機 guest/formmenu.golden の draw.enabled)。
+    if menu.items.iter().any(|item| (item.grayed || item.disabled) && !item.measured || matches!(item.target, Target::Separator(_))) {
+        return Err(unsupported(LAYOUT, User32Case::LayOutGrayTopItem));
     }
     let mut steps = vec![Step::Send(Send {
         hwnd,
@@ -702,7 +749,10 @@ pub(super) fn calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, handle: u32, lp
     let flags = menu.bar.flags();
     let measuring = if captioned { menu.items.as_slice() } else { &[] };
     for (position, (item, &(text, _))) in measuring.iter().zip(&widths).enumerate().filter(|(_, (item, _))| !item.measured) {
-        let item = item.sub.unwrap_or(item.id);
+        let item = match item.target {
+            Target::Command(id) | Target::Separator(id) => u32::from(id),
+            Target::Popup(sub) | Target::Linked { sub, .. } => sub,
+        };
         let position = u32::try_from(position).map_err(|_| unsupported(LAYOUT, User32Case::TooManyItems))?;
         steps.push(Step::Send(Send { hwnd, message: WM_UAHMEASUREMENUITEM, wparam: Param::Value(0), lparam: Param::Measure(Measure::Item { menu: handle, dc, position, item, text, height_before, flags }), check: Check::Nothing }));
     }
@@ -750,20 +800,17 @@ fn drawn_bar<'a>(ctx: &'a Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<(&'a WindowMe
 /// 最上段の項目ごとの WM_UAHDRAWMENUITEM を位置の順に。
 ///
 /// # 契約
-/// - 拒む: ウィンドウかメニューの行が無い、並べていないメニューの行、MF_GRAYED と MF_DISABLED の両方の他の状態のある最上段の項目、丸の印の他の種類かビットマップの最上段の項目なら `End`
+/// - 拒む: ウィンドウかメニューの行が無い、並べていないメニューの行、印のある最上段の項目、MF_GRAYED と MF_DISABLED の片方だけの最上段の項目、最上段の区切りなら `End`
 /// - 後: 上の順の段 @test(sake::guests showframed::the_default_host_matches_windows)
 pub(super) fn draw_steps(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, inactive: bool) -> Result<Vec<Step>, End> {
     let (placed, menu) = drawn_bar(ctx, hwnd)?;
     if placed.items.len() != menu.items.len() {
         return Err(unsupported(DRAW, User32Case::DrawUnlaidMenuBar));
     }
-    if menu.items.iter().any(|item| item.kind.has(KINDS & !MFT_RADIOCHECK) || item.bitmap != 0) {
-        return Err(unsupported(DRAW, User32Case::LayOutTopItemKind));
-    }
-    if menu.items.iter().any(|item| item.state.bits() & !GRAY != 0) {
+    if menu.items.iter().any(|item| item.checked) {
         return Err(unsupported(DRAW, User32Case::DrawTopItemWithMark));
     }
-    if menu.items.iter().any(|item| !matches!(item.state.bits(), 0 | GRAY)) {
+    if menu.items.iter().any(|item| item.grayed != item.disabled || matches!(item.target, Target::Separator(_))) {
         return Err(unsupported(DRAW, User32Case::DrawGrayTopItem));
     }
     let send = |message, lparam, check| Step::Send(Send { hwnd, message, wparam: Param::Value(0), lparam, check });
@@ -812,9 +859,12 @@ pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32
     };
     let mut words = [0u32; DRAW_ITEM_WORDS];
     words[0] = ODT_MENU;
-    words[2] = item.sub.unwrap_or(item.id);
+    words[2] = match item.target {
+        Target::Command(id) | Target::Separator(id) => u32::from(id),
+        Target::Popup(sub) | Target::Linked { sub, .. } => sub,
+    };
     words[3] = ODA_DRAWENTIRE;
-    let grayed = if item.state.has(MFS_GRAYED) { ODS_GRAYED | ODS_DISABLED } else { 0 };
+    let grayed = if item.grayed { ODS_GRAYED | ODS_DISABLED } else { 0 };
     words[4] = ODS_NOACCEL | grayed | if menu.bar.inactive { ODS_INACTIVE } else { 0 };
     words[5] = placed.handle;
     words[6] = dc.0;
@@ -826,7 +876,7 @@ pub(super) fn draw_item_bytes(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, position: u32
     words[13] = dc.0;
     words[14] = menu.bar.flags();
     words[15] = position;
-    words[18] = MenuFont::of(ctx.core().code_page).text_width(item.name())?.cast_unsigned();
+    words[18] = MenuFont::of(ctx.core().code_page).text_width(&item.text)?.cast_unsigned();
     words[19] = TEXT_HEIGHT.cast_unsigned();
     Ok(crate::guest::le_bytes(&words))
 }

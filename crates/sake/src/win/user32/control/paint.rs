@@ -13,6 +13,7 @@ use crate::win::api::unsupported;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::colorref::ColorRef;
 use crate::win::gdi32::look::TextSize;
 use crate::win::gdi32::surface::Region;
 use crate::win::user32::User;
@@ -143,7 +144,7 @@ pub(in crate::win::user32) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd
         Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::GroupBox => 0,
         Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => state.font,
     };
-    let system = if update { Region::clone(&window.update) } else { whole };
+    let system = if update { window.update.clone() } else { whole };
     if update && let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
         window.erase = false;
     }
@@ -218,7 +219,7 @@ pub(in crate::win::user32) fn draw(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, part
     if brush != needs::system_brush(ctx, back.index()) {
         return Err(refuse(User32Case::ControlColorBrush));
     }
-    if needs::dc_colors(ctx, dc) != Some((system_color(Color::WindowText.index()), system_color(back.index()))) {
+    if needs::dc_colors(ctx, dc) != Some([Color::WindowText, back].map(|color| ColorRef::of(system_color(color.index()))).into()) {
         return Err(refuse(User32Case::ControlColorChanged));
     }
     needs::select_font(ctx, dc, font);

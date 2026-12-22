@@ -15,7 +15,7 @@ static DWORD given[5];
 static DWORD first;
 
 /* 見たレジスタを regs へ写してから inspect へ移る。 */
-int __cdecl bare(ExceptionRecord *record, Registration *frame, Context *context, void *dispatcher);
+void bare(void);
 __asm__(".text\n"
         ".globl _bare\n"
         "_bare:\n\t"
@@ -117,7 +117,7 @@ static void (*inner)(void);
 
 static __attribute__((noinline)) void nested(void) {
     Registration frame;
-    line("inner", attempt(&frame, bare, inner));
+    line("inner", attempt(&frame, (Handler)bare, inner));
 }
 
 void entry(void) {

@@ -1,6 +1,6 @@
 //! 重なるウィンドウの出入りで変わる、下のウィンドウの更新の領域。
 
-use crate::win::gdi32::surface::Area;
+use crate::win::gdi32::surface::{Area, Region};
 
 use super::{Rect, Window};
 
@@ -27,7 +27,7 @@ impl Window {
         if bounds.intersect(self.local(rect)) != bounds {
             return false;
         }
-        self.update.take();
+        self.update = Region::default();
         self.erase = false;
         true
     }

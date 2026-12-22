@@ -74,7 +74,6 @@ pub(super) fn create_window_ex_w(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -
 fn create_window_ex(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12]) -> Result<Reply, End> {
     let at = ctx.at();
     let api = encoding.create_window();
-    super::msg::ensure_queue_in(ctx, at.thread)?;
     let [_, class_name, _, style, _, _, _, _, parent, _, instance, _] = args;
     if parent != 0 && !(parent == super::desktop::DESKTOP && style & (super::frame::WS_POPUP | super::family::WS_CHILD) == 0) {
         if encoding == Encoding::Wide {
@@ -255,7 +254,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         extra: vec![0; crate::guest::host_len(extra)],
         life: Life::Creating,
         visible: false,
-        update: super::update::Update::default(),
+        update: crate::win::gdi32::surface::Region::default(),
         erase: false,
         unerased: false,
         canvas: super::canvas::Canvas::default(),
@@ -268,6 +267,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, args: [u32; 12], 
         shutdown_reason: false,
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
+        scroll: None,
         icons: super::winicon::WindowIcons::NONE,
         system_menu: None,
         family,

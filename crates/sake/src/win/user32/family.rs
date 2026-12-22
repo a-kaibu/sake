@@ -13,7 +13,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::{Reply, state};
-use super::seq::{Done, Effect, Send, Step};
+use super::seq::{Done, Send, Step};
 use super::{Encoding, Hwnd};
 
 /// ウィンドウの家族の中の位置。
@@ -111,7 +111,7 @@ pub(super) struct NotSibling;
 /// 親の語 (GetWindowLongA の GWL_HWNDPARENT の答え)。
 ///
 /// # 契約
-/// - 後: 子は親の番号、持ち主のあるウィンドウは持ち主の番号 (guest/ownedpop.golden の long_parent、dlgowner.golden の parent・hwndparent)、どちらも無ければ 0 (Windows 実機 guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows) @kani(user_family_long_words)
+/// - 後: 子は親の番号、持ち主のあるウィンドウは持ち主の番号 (guest/ownedpop.golden の long_parent、guest/dlgowner.golden の parent・hwndparent)、どちらも無ければ 0 (Windows 実機 guest/dialog.golden の dlg.parent) @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows) @test(sake::guests ownedpop::the_default_host_matches_windows) @kani(user_family_long_words)
 ///
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[must_use]
@@ -564,10 +564,10 @@ fn is_window_enabled(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Rep
 }
 
 /// # 契約
-/// - 拒む: フォーカスを持つウィンドウを止めるなら `End`
-/// - 後: 前に止まっていれば TRUE、動いていれば FALSE を返す。止めるなら (前に止まっていても) WM_CANCELMODE を送り、状態が変われば WS_DISABLED を替えて WM_ENABLE (動くか) を送る。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests enabletop::the_default_host_matches_windows)
+/// - 拒む: コントロールでないウィンドウか、フォーカスを持つコントロールを止めるなら `End`
+/// - 後: 前に止まっていれば TRUE、動いていれば FALSE を返す。状態が変われば WS_DISABLED を替え、止めるときは WM_CANCELMODE を、どちらも WM_ENABLE (動くか) を送る。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE @test(sake::guests dialog::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列の途中で止まる
+/// - 失敗: 変えうる ctx — 様式を替えた後で列を始める途中で止まる
 /// - 順序: (止めるなら WM_CANCELMODE →) 様式を替える → WM_ENABLE
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
@@ -581,25 +581,37 @@ fn enable_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) -> Res
     };
     let was_disabled = window.style & WS_DISABLED != 0;
     let handle = Hwnd(hwnd);
-    // コントロールにも他のウィンドウにも、今の手続きへ送る (sake-lint は、この形の番号を ControlProc と DefWindowProcA の両方が扱うかを見る)。
-    let send_either = |message: u32, wparam: u32| Step::Send(Send::values(handle, message, wparam, 0));
-    let steps = if enable != 0 {
-        if !was_disabled {
-            return Ok(Reply::Return(FALSE));
+    let Some(control) = super::control::any_control(ctx.dll(), handle) else {
+        return Err(unsupported(API, User32Case::EnableNonControl));
+    };
+    let steps = match (enable != 0, was_disabled) {
+        (true, false) | (false, true) => return Ok(Reply::Return(u32::from(was_disabled))),
+        (true, true) => {
+            set_disabled(ctx, handle, false)?;
+            vec![Step::Send(Send::any_control(control, WM_ENABLE, TRUE, 0))]
         }
-        vec![Step::Effect(Effect::Disabled { hwnd: handle, disabled: false }), send_either(WM_ENABLE, TRUE)]
-    } else {
-        if !was_disabled && ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
-            return Err(unsupported(API, User32Case::DisableFocusedControl));
+        (false, false) => {
+            if ctx.dll().queues.get(&at.thread).and_then(|queue| queue.focus) == Some(handle) {
+                return Err(unsupported(API, User32Case::DisableFocusedControl));
+            }
+            set_disabled(ctx, handle, true)?;
+            vec![Step::Send(Send::any_control(control, WM_CANCELMODE, 0, 0)), Step::Send(Send::any_control(control, WM_ENABLE, FALSE, 0))]
         }
-        // WM_CANCELMODE は止まっているウィンドウにも、様式を替える前に送る (Windows 実機 guest/enabletop.golden)。
-        let mut steps = vec![send_either(WM_CANCELMODE, 0)];
-        if !was_disabled {
-            steps.extend([Step::Effect(Effect::Disabled { hwnd: handle, disabled: true }), send_either(WM_ENABLE, FALSE)]);
-        }
-        steps
     };
     super::seq::run(ctx, at.thread, steps, Done::Value(u32::from(was_disabled)))
+}
+
+/// ウィンドウの WS_DISABLED を替える。
+///
+/// # 契約
+/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
+/// - 後: `disabled` なら WS_DISABLED を足し、他は外す
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+fn set_disabled(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, disabled: bool) -> Result<(), End> {
+    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("止めるウィンドウが無い"))?;
+    window.style = disabled_style(window.style, disabled);
+    Ok(())
 }
 
 /// GetMenu の答え: 家族の中の位置 `family` と付けたメニュー `menu` から。

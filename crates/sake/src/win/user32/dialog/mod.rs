@@ -80,7 +80,7 @@ const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_TABSTOP。
 const WS_TABSTOP: u32 = 0x0001_0000;
 /// WS_EX_DLGMODALFRAME。
-pub(super) const WS_EX_DLGMODALFRAME: u32 = 0x0000_0001;
+const WS_EX_DLGMODALFRAME: u32 = 0x0000_0001;
 /// WS_EX_NOPARENTNOTIFY。
 const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 /// WS_EX_CONTROLPARENT。
@@ -296,7 +296,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         extra: vec![0; crate::guest::host_len(shape.class.window_extra())],
         life: Life::Alive,
         visible: shape.style & WS_VISIBLE != 0 && !super::family::listed(shape.family),
-        update: crate::win::user32::update::Update::default(),
+        update: crate::win::gdi32::surface::Region::default(),
         erase: false,
         unerased: false,
         canvas: crate::win::user32::canvas::Canvas::default(),
@@ -311,6 +311,7 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         menu: None,
         icons: super::winicon::WindowIcons::NONE,
         system_menu: None,
+        scroll: None,
         family: shape.family,
         children: Vec::new(),
         role: shape.role,
@@ -375,7 +376,7 @@ fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
         Ok(Some(_) | None) | Err(_) => return Err(unsupported(API, User32Case::ModuleWithoutDialogs)),
     }
     let (_, core, env) = ctx.parts();
-    let Some((_, bytes)) = super::rescursor::table_bytes(core, env, API, module, RT_DIALOG, &key)? else {
+    let Some(bytes) = super::rescursor::table_bytes(core, env, API, module, RT_DIALOG, &key)? else {
         return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, u32::MAX);
     };
     let template = template::parse(&bytes).map_err(|_| unsupported(API, User32Case::MalformedDialogTemplate))?;

@@ -176,14 +176,21 @@ class Tests(Case):
         self.assertLessEqual({ALPHA, BETA}, self.picked({"guest/out.h": "x"}))
         self.assertEqual(self.picked({"guest/guests.toml": GUESTS.replace("golden = true\n", "golden = true\ngui = true\n", 1)}) & set(TABLE), {ALPHA})
 
-    def test_the_translated_engine_selects_the_node_tests(self):
-        self.assertIn("sake-node::node node::alpha_on_node_matches_windows", self.picked({"crates/sake-cpu/src/lib.rs": "pub fn step() {\n    2;\n}\n"}))
+    def test_the_node_host_selects_the_node_tests(self):
+        node = "sake-node::node node::alpha_on_node_matches_windows"
+        self.assertIn(node, self.picked({"node/run.mjs": "x"}))
+        self.assertNotIn(node, self.picked({"crates/sake-cpu/src/lib.rs": "pub fn step() {\n    2;\n}\n"}))
 
-    def test_without_a_table_or_with_a_changed_tool_everything_runs(self):
+    def test_without_a_table_or_with_another_toolchain_everything_runs(self):
         self.assertIsNone(affected.select_tests(self.change({"README.md": "x"}), None))
-        for path in ("Cargo.lock", "rust-toolchain.toml", "scripts/ci/test.sh"):
+        self.assertIsNone(self.picked({"rust-toolchain.toml": "x"}))
+
+    def test_a_setting_of_every_test_is_sampled_from_all(self):
+        table = {f"sake::guests g{at:03}::x": {f"f{at}"} for at in range(100)}
+        self.commit({"docs/tests.txt": TESTS + "".join(f"{row}\n" for row in table)})
+        for path in ("Cargo.lock", ".config/nextest.toml", "scripts/ci/test.sh"):
             with self.subTest(path):
-                self.assertIsNone(self.picked({path: "x"}))
+                self.assertEqual(len(self.picked({path: "x = 1"}, table) & set(table)), affected.SAMPLE)
         self.assertEqual(self.picked({"scripts/ci/affected.py": "x"}), set())
 
     def test_settings_that_only_add_do_not_select_everything(self):
@@ -197,7 +204,7 @@ class Tests(Case):
             with self.subTest(path=path, new=new):
                 text = more[path]
                 self.assertIn(old, text)
-                self.assertIsNone(self.picked({path: text.replace(old, new, 1)}))
+                self.assertEqual(self.picked({path: text.replace(old, new, 1)}), set(TABLE))
                 self.git("reset", "-q", "--hard", "HEAD^")
 
     def test_a_function_many_tests_reach_is_sampled_from_narrow_to_wide(self):
@@ -205,16 +212,23 @@ class Tests(Case):
         chosen = affected.sample([set(table), {"sake::guests g007::x"}], table)
         self.assertEqual(len(chosen), affected.SAMPLE)
         self.assertIn("sake::guests g007::x", chosen)
-        self.assertTrue(min(chosen) < "sake::guests g010" and max(chosen) > "sake::guests g190")
+        self.assertTrue(min(chosen) < "sake::guests g010" and max(chosen) > "sake::guests g150")
+
+    def test_a_wide_group_is_sampled_from_the_binaries_already_built(self):
+        wide = {f"sake::{binary} t{at:03}": {DRAW} for binary in ("gdi", "trace") for at in range(50)}
+        narrow = {"sake::trace own"}
+        self.assertEqual({row.partition(" ")[0] for row in affected.sample([set(wide), narrow], wide)}, {"sake::trace"})
+        few = {f"sake::gdi t{at:03}" for at in range(50)} | {"sake::trace t000"}
+        self.assertEqual(len(affected.sample([few, narrow], wide) - narrow), affected.SAMPLE)
 
     def test_the_arguments_name_each_selected_test(self):
         out = self.root / "chosen"
         affected.write_tests(self.change({MENU: SOURCE + "/// ```\n"}), {DRAWS, PICKS}, out)
-        read = {name: (out / name).read_text(encoding="utf-8").splitlines() for name in ("tests.txt", "targets", "filters", "documented")}
-        self.assertEqual(read, {"tests.txt": [DRAWS, PICKS], "targets": ["--lib", "--test=menu"], "documented": ["--package=sake"], "filters": [
+        read = {name: (out / name).read_text(encoding="utf-8").splitlines() for name in ("tests.txt", "packages", "filters", "documented")}
+        self.assertEqual(read, {"tests.txt": [DRAWS, PICKS], "packages": ["--lib", "--package=sake", "--package=sake-mpeg1", "--test=menu"], "documented": ["--package=sake"], "filters": [
             "--filterset=binary_id(=sake) and (test(=win::menu::tests::draws))", "--filterset=binary_id(=sake::menu) and (test(=menu::picks))"]})
         affected.write_tests(affected.Change("HEAD", self.root), None, out)
-        self.assertEqual((out / "targets").read_text(encoding="utf-8") + (out / "filters").read_text(encoding="utf-8"), "")
+        self.assertEqual((out / "packages").read_text(encoding="utf-8") + (out / "filters").read_text(encoding="utf-8"), "--exclude=sake-lint\n--workspace\n")
         self.assertEqual((out / "tests.txt").read_text(encoding="utf-8"), "".join(sorted(TESTS.splitlines(True))))
 
 
@@ -224,7 +238,9 @@ class Others(Case):
         self.assertEqual(affected.native_guests(self.change({"guest/user.h": "x"})), ({"alpha"}, set()))
         self.assertEqual(affected.native_guests(self.change({MENU: "x"})), (set(), set()))
         self.assertEqual(affected.native_guests(self.change({"crates/sake-host-native/src/lib.rs": "x"})), (set(), {"alpha", "beta"}))
-        self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "x"})), (None, None))
+        self.assertEqual(affected.native_guests(self.change({"scripts/ci/windows.sh": "x"})), ({"alpha", "beta"}, {"alpha", "beta"}))
+        self.assertEqual(affected.native_guests(self.change({"Cargo.toml": "x = 1"})), (set(), set()))
+        self.assertEqual(affected.native_guests(self.change({"rust-toolchain.toml": "x"})), (None, None))
 
     def test_a_long_list_is_picked_evenly(self):
         self.assertEqual(affected.spread(["a", "b", "c", "d"], 2), {"a", "c"})
@@ -240,7 +256,8 @@ class Others(Case):
         self.assertEqual(chosen - far, {"sake a", beside})
         self.assertEqual(len(chosen & far), affected.SAMPLE)
         self.assertIsNone(affected.select_proofs(change, None, ["sake a"]))
-        self.assertIsNone(affected.select_proofs(self.change({"Cargo.lock": "x = 1"}), table, ["sake a"]))
+        self.assertEqual(affected.select_proofs(self.change({"Cargo.lock": "x = 1"}), table, ["sake a", "sake b"]), {"sake a", "sake b"})
+        self.assertIsNone(affected.select_proofs(self.change({"rust-toolchain.toml": "x"}), table, ["sake a"]))
 
     def test_proofs_many_reach_are_sampled_and_new_ones_always_run(self):
         table = {f"sake p{at:03}": {DRAW} for at in range(100)}
@@ -265,8 +282,8 @@ class Others(Case):
     def test_every_job_has_an_answer(self):
         names = set(affected.jobs(None, None, None))
         for files, wanted in (({"README.md": "x"}, set()), ({MENU: "x"}, {"test", "kani", "flux"}),
-                              ({"crates/sake-cpu/src/lib.rs": "x"}, {"test", "oracle", "kani", "flux"}),
-                              ({"docs/trial-bench/a.tsv": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross"}), ({"docs/bench.json": "x"}, {"bench"}),
+                              ({"crates/sake-cpu/src/lib.rs": "x"}, {"oracle", "kani", "flux"}),
+                              ({"docs/trial-bench/a.tsv": "x", "docs/api-evidence.toml": "y"}, set()), ({"scripts/ci/trial_bench.py": "x"}, {"trials"}), ({"docs/trials.tsv": "x"}, {"trials", "cross"}), ({"docs/bench.json": "x"}, {"bench"}),
                               ({"guest/alpha.c": "x"}, {"test", "windows"})):
             with self.subTest(files):
                 change = self.change(files)
@@ -284,10 +301,20 @@ class Others(Case):
                 change = self.change(files)
                 self.assertEqual({name for name, on in affected.jobs(change, set(), set()).items() if on}, wanted)
 
+    def test_a_table_of_a_large_test_file_is_sampled(self):
+        many = [f"sake::menu case{at:03}" for at in range(100)]
+        source = "".join(f"#[test]\nfn case{at:03}() {{\n    one({at});\n}}\n\n" for at in range(100))
+        self.commit({"crates/sake/tests/menu.rs": "const TABLE: u32 = 1;\n\n" + source, "docs/tests.txt": "".join(f"{row}\n" for row in many)})
+        table = {row: {DRAW} for row in many}
+        change = self.change({"crates/sake/tests/menu.rs": "const TABLE: u32 = 2;\n\n" + source.replace("one(7)", "one(8)")})
+        chosen = affected.select_tests(change, table)
+        self.assertIn(many[7], chosen)
+        self.assertEqual(len(chosen), affected.SAMPLE)
+
     def test_the_linter_checks_again_only_what_a_rule_reads(self):
         rules = "crates/sake-lint/src/rules.rs"
         self.commit({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n];\n"})
-        self.assertEqual(affected.lint_changed(self.change({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n    b::RULE,\n];\n", "docs/a.md": "x"})), ["docs/a.md"])
+        self.assertEqual(affected.lint_changed(self.change({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n    b::RULE, c::ONE, c::TWO,\n];\n", "docs/a.md": "x"})), ["docs/a.md"])
         self.assertEqual(affected.lint_changed(self.change({rules: "pub static RULES: [Rule; 1] = [\n    a::RULE,\n    Rule { id: 1 },\n];\n"})), [rules])
 
 
