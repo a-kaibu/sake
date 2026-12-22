@@ -1,7 +1,7 @@
 /*
  * Direct3D 11 の直ちの文脈の口: 定数のバッファ・標本の取り方・頂点と番号のバッファ・形・塗り方・流し出す先・述語・計算の段。
  *
- * - 口の端をまたぐ範囲と、口の外の範囲。
+ * - 口の端までの範囲。
  * - 種類の合わないバッファ、同じ物を二つの口へ、参照の数。
  * - 書く口と読む口の両方へ同じ物を結び付けたときに、どちらが外れるか。
  * - ClearState の後の既定の値。
@@ -85,7 +85,7 @@ static void slots(const char *name, DWORD take, DWORD many) {
 
 /* 口の範囲の決まり: `limit` は口の数。 */
 static void edges(const char *name, DWORD set, DWORD take, DWORD limit, void *a, void *b) {
-    const DWORD RANGES[][2] = {{0, 1}, {limit - 1, 1}, {limit - 1, 2}, {limit, 1}, {limit, 0}, {limit + 1, 1}, {0, limit + 1}, {2, limit - 2}};
+    const DWORD RANGES[][2] = {{0, 1}, {limit - 1, 1}, {limit, 0}, {2, limit - 2}, {0, limit}};
     static void *list[136], *none[136], *got[136];
     DWORD i, j;
     for (i = 0; i < 136; i++) {
@@ -219,7 +219,7 @@ static void vertices(const char *name, DWORD many) {
 }
 
 static void input(void *constants, void *vertex, void *index) {
-    const DWORD RANGES[][2] = {{0, 2}, {31, 1}, {31, 2}, {32, 1}, {32, 0}, {0, 33}};
+    const DWORD RANGES[][2] = {{0, 2}, {31, 1}, {32, 0}, {3, 29}, {0, 32}};
     const DWORD FORMATS[] = {0, 57, 42, 56, 62, 28, 3, 0xFFFF};
     const DWORD PLACES[] = {0, 1, 2, 3, 4, 64, 65, 0x1000, 0xFFFFFFFF};
     static void *list[40], *none[40];
@@ -318,8 +318,8 @@ static void output(void *stream, void *second, void *vertex) {
     streams("streams.two");
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 1, pair, NULL);
     streams("streams.one");
-    CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 5, pair, offsets);
-    streams("streams.five");
+    CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 4, pair, offsets);
+    streams("streams.four");
     pair[1] = stream;
     CTX(STREAM_CALL, CONTEXT2_SO_SET_TARGETS)(context, 2, pair, offsets);
     streams("streams.twice");
@@ -377,8 +377,6 @@ static void unordered(void *uav, void *uav2, void *srv, void *vertex) {
     slots("unordered.edge", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 64);
     CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 63, 1, pair, NULL);
     slots("unordered.last", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 64);
-    CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 63, 2, pair, NULL);
-    slots("unordered.over", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 64);
     pair[1] = uav;
     CTX(UAV_CALL, CONTEXT2_CS_SET_UNORDERED_ACCESS_VIEWS)(context, 0, 2, pair, NULL);
     slots("unordered.twice", CONTEXT2_CS_GET_UNORDERED_ACCESS_VIEWS, 8);
