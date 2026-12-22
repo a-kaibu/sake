@@ -1,9 +1,316 @@
-#define SCENE_DUMP 1
+/*
+ * Direct3D 8 の画素のシナリオ (d3d8)。乱数で選んだ状態・テクスチャ・頂点の場面を描き、描く先の画素の FNV-1a を書く。規則ごとの画素は
+ * kikizake の d3d8draw が測り、ここは装置の状態と頂点と面から同じ画素になることを確かめる。
+ */
+#pragma clang diagnostic ignored "-Wunused-function"
+#define SCENE_DUMP
+#ifndef SAKE_GUEST_D3D8DEV_H
+#define SAKE_GUEST_D3D8DEV_H
+
+#include "out.h"
+#include "d3d8.h"
+
+/* clang が浮動小数点を使う翻訳単位に付ける印。 */
+int _fltused = 0;
+
+#define ONE 0x3F800000u
+#define SIDE 24u
+#define COUNT(list) (sizeof(list) / sizeof((list)[0]))
+
+static void *dev;
+static void *target;
+static DWORD seed = 0x2545F491u;
+
+static inline DWORD call0(DWORD slot) {
+    return SLOT(CALL0, dev, slot)(dev);
+}
+
+static inline DWORD call1(DWORD slot, DWORD a) {
+    if (slot == DEVICE8_SET_VIEWPORT) d3d_words(" V", 0, (DWORD*)a, 6); else d3d_words(" c1", slot, &a, 1);
+    return SLOT(CALL1, dev, slot)(dev, a);
+}
+
+static inline DWORD call2(DWORD slot, DWORD a, DWORD b) {
+    DWORD t[2] = {a, b};
+    if (slot == DEVICE8_SET_TRANSFORM) d3d_words(" T", a, (DWORD*)b, 16); else d3d_words(" c2", slot, t, 2);
+    return SLOT(CALL2, dev, slot)(dev, a, b);
+}
+
+static inline DWORD call3(DWORD slot, DWORD a, DWORD b, DWORD c) {
+    DWORD t[3] = {a, b, c};
+    d3d_words(" c3", slot, t, 3);
+    return SLOT(CALL3, dev, slot)(dev, a, b, c);
+}
+
+static inline DWORD word(void) {
+    seed ^= seed << 13;
+    seed ^= seed >> 17;
+    seed ^= seed << 5;
+    return seed;
+}
+
+static inline DWORD below(DWORD count) {
+    return (word() >> 8) % count;
+}
+
+/* `odds` 回に一回だけ真。 */
+static inline int rare(DWORD odds) {
+    return below(odds) == 0;
+}
+
+/* -8 から 8 の、1/64 の刻みの値。 */
+static inline float real(float scale) {
+    return ((float)(int)below(1025) - 512.0f) * scale / 512.0f;
+}
+
+static inline DWORD bits(float value) {
+    union {
+        float value;
+        DWORD bits;
+    } both;
+    both.value = value;
+    return both.bits;
+}
+
+static inline void render(DWORD state, DWORD value) {
+    call2(DEVICE8_SET_RENDER_STATE, state, value);
+}
+
+static inline void stage(DWORD index, DWORD state, DWORD value) {
+    call3(DEVICE8_SET_TEXTURE_STAGE_STATE, index, state, value);
+}
+
+/* 描く先の語ごとの FNV-1a と、0 でない語の数。 */
+static inline void picture(const char *name, DWORD number, DWORD hr) {
+    DWORD locked[2] = {0, 0};
+    DWORD form[8];
+    DWORD got[3];
+    DWORD hash = 0x811C9DC5u;
+    DWORD y, x, bytes;
+    DWORD lit = 0;
+    SLOT(CALL1, target, SURFACE8_GET_DESC)(target, (DWORD)form);
+    bytes = form[0] == 21 || form[0] == 22 ? 4 : 2;
+    if (SLOT(CALL3, target, SURFACE8_LOCK_RECT)(target, (DWORD)locked, 0, 0x10) != 0) {
+        line("unread", number);
+        return;
+    }
+    for (y = 0; y < SIDE; y++) {
+        const DWORD *row = (const DWORD *)(locked[1] + y * locked[0]);
+#ifdef SCENE_DUMP
+        d3d_words(" row", y, row, SIDE * bytes / 4);
+#endif
+        for (x = 0; x < SIDE * bytes / 4; x++) {
+            hash = (hash ^ row[x]) * 0x01000193u;
+            lit += row[x] != 0;
+        }
+    }
+    SLOT(CALL0, target, SURFACE8_UNLOCK_RECT)(target);
+    got[0] = number;
+    got[1] = lit;
+    got[2] = hash;
+    d3d_words(name, hr, got, 3);
+}
+
+/* 一辺 SIDE の、CPU が読める描く先を作って据える。深度の面は `depth` (0 なら無し)。 */
+static inline DWORD aim(DWORD format, void *depth) {
+    line(" AIM", format);
+    DWORD hr = SLOT(CALL6, dev, DEVICE8_CREATE_RENDER_TARGET)(dev, SIDE, SIDE, format, 0, 1, (DWORD)&target);
+    return hr | call2(DEVICE8_SET_RENDER_TARGET, (DWORD)target, (DWORD)depth);
+}
+
+static inline DWORD clear(DWORD flags, DWORD color, DWORD z, DWORD stencil) {
+    { DWORD t[3] = {color, z, stencil}; d3d_words(" CL", flags, t, 3); }
+    return SLOT(CALL6, dev, DEVICE8_CLEAR)(dev, 0, 0, flags, color, z, stencil);
+}
+
+static inline DWORD draw_up(DWORD kind, DWORD count, const void *list, DWORD words) {
+    DWORD n = kind == 1 ? count : kind == 2 ? 2 * count : kind == 3 ? count + 1 : kind == 4 ? 3 * count : count + 2;
+    d3d_words(" L", kind, list, n * words);
+    line(" count", count);
+    return SLOT(CALL4, dev, DEVICE8_DRAW_PRIMITIVE_UP)(dev, kind, count, (DWORD)list, 4 * words);
+}
+
+/* 窓と、旗 0x20 の装置を作る。 */
+static inline void start(const char *name) {
+    HINSTANCE instance = GetModuleHandleA(NULL);
+    WNDCLASSA wc = {0, DefWindowProcA, 0, 0, NULL, NULL, NULL, NULL, NULL, name};
+    DWORD words[PRESENT8_WORDS];
+    void *d3d;
+    HWND window;
+    wc.instance = instance;
+    RegisterClassA(&wc);
+    window = CreateWindowExA(0, name, name, 0x00CA0000u, 26, 26, 336, 279, NULL, NULL, instance, NULL);
+    d3d = Direct3DCreate8(220);
+    if (d3d == NULL) {
+        ExitProcess(1);
+    }
+    d3d_fill(words, PRESENT8_WORDS, 0);
+    words[0] = 320;
+    words[1] = 240;
+    words[2] = D3DFMT_X8R8G8B8;
+    words[3] = 1;
+    words[5] = 1;
+    words[6] = (DWORD)window;
+    words[7] = 1;
+    if (SLOT(CALL6, d3d, D3D8_CREATE_DEVICE)(d3d, 0, 1, (DWORD)window, 0x20, (DWORD)words, (DWORD)&dev) != 0) {
+        ExitProcess(3);
+    }
+}
+
+#endif
+/* Direct3D 8 の画素を乱数で測るゲスト (guest/d3d8scene.c と guest/d3d8rules.c) が共に使うテクスチャ・頂点・状態・行列。 */
+#ifndef SAKE_GUEST_D3D8SCENE_H
+#define SAKE_GUEST_D3D8SCENE_H
+
+
+#define TEXTURES 16u
+#define MOST 6u
+
+static void *textures[TEXTURES];
+
+static const DWORD target_formats[] = {21, 22, 23, 24, 25, 26, 21, 22};
+static const DWORD texture_formats[TEXTURES] = {21, 22, 23, 25, 26, 28, 41, 50, 51, 60, 63, 34, 0x31545844, 0x33545844, 0x35545844, 24};
+
+static inline void make_textures(void) {
+    static DWORD palette[256];
+    DWORD i;
+    for (i = 0; i < 256; i++) {
+        palette[i] = word();
+    }
+    d3d_words(" PAL", 0, palette, 256);
+    line("palette", call2(DEVICE8_SET_PALETTE_ENTRIES, 3, (DWORD)palette));
+    line("palette.current", call1(DEVICE8_SET_CURRENT_TEXTURE_PALETTE, 3));
+    for (i = 0; i < TEXTURES; i++) {
+        DWORD w = 4u << below(3);
+        DWORD h = 4u << below(3);
+        DWORD form[8];
+        DWORD locked[2] = {0, 0};
+        DWORD rows, y, x;
+        DWORD hr = SLOT(CALL7, dev, DEVICE8_CREATE_TEXTURE)(dev, w, h, 1, 0, texture_formats[i], 1, (DWORD)&textures[i]);
+        d3d_words("texture", hr, &texture_formats[i], 1);
+        SLOT(CALL2, textures[i], TEXTURE8_GET_LEVEL_DESC)(textures[i], 0, (DWORD)form);
+        SLOT(CALL4, textures[i], TEXTURE8_LOCK_RECT)(textures[i], 0, (DWORD)locked, 0, 0);
+        rows = texture_formats[i] > 0xFFFF ? h / 4 : h;
+        for (y = 0; y < rows; y++) {
+            for (x = 0; x < form[4] / rows; x++) {
+                ((BYTE *)(locked[1] + y * locked[0]))[x] = (BYTE)(word() >> 11);
+            }
+        }
+        { DWORD t[4] = {w, h, texture_formats[i], locked[0]}; d3d_words(" TX", i, t, 4); d3d_words(" TB", i, (DWORD*)locked[1], rows * locked[0] / 4); }
+        SLOT(CALL1, textures[i], TEXTURE8_UNLOCK_RECT)(textures[i], 0);
+    }
+}
+
+/* 頂点の形: 位置 (変換済みか)、点の大きさ、色、鏡面の色、座標の組の数。 */
+typedef struct {
+    DWORD fvf;
+    DWORD words;
+} VERTEX;
+
+static const VERTEX placed[] = {{0x44, 5}, {0x144, 7}, {0x1C4, 8}, {0x2C4, 10}, {0x244, 9}, {0x104, 6}, {0x2E4, 11}};
+static const VERTEX open[] = {{0x42, 4}, {0x142, 6}, {0x1C2, 7}, {0x2C2, 9}, {0x152, 9}};
+
+/* `count` 個の頂点を作り、`into` に続けて書く。`is_flat` なら変換済みの頂点に遠近を付けない。 */
+static inline void vertices(DWORD *into, const VERTEX *form, DWORD count, int is_flat) {
+    DWORD i;
+    DWORD fvf = form->fvf;
+    for (i = 0; i < count; i++) {
+        DWORD sets = fvf >> 8;
+        if ((fvf & 0xE) == 4) {
+            *into++ = bits(real(16) + 12);
+            *into++ = bits(real(16) + 12);
+            *into++ = bits(real(0.5f) + 0.5f);
+            *into++ = bits(is_flat || rare(2) ? 1.0f : real(0.75f) + 1.0f);
+        } else {
+            *into++ = bits(real(1.5f));
+            *into++ = bits(real(1.5f));
+            *into++ = bits(real(0.75f) + 0.5f);
+        }
+        if ((fvf & 0x10) != 0) {
+            *into++ = bits(real(1));
+            *into++ = bits(real(1));
+            *into++ = bits(real(1));
+        }
+        if ((fvf & 0x20) != 0) {
+            *into++ = bits(real(4) + 5);
+        }
+        if ((fvf & 0x40) != 0) {
+            *into++ = word();
+        }
+        if ((fvf & 0x80) != 0) {
+            *into++ = word();
+        }
+        while (sets-- != 0) {
+            *into++ = bits(real(2));
+            *into++ = bits(real(2));
+        }
+    }
+}
+
+typedef struct {
+    DWORD state;
+    DWORD usual;
+    DWORD least;
+    DWORD count;
+} CHOICE;
+
+/* 半分の場面では `usual`、他では `least` から `count` 個のどれか。 */
+static const CHOICE choices[] = {
+    {7, 1, 0, 2}, {9, 2, 1, 2}, {14, 1, 0, 2}, {15, 0, 1, 1}, {19, 2, 1, 13}, {20, 1, 1, 11}, {22, 1, 1, 3}, {23, 4, 1, 8}, {25, 8, 1, 8},
+    {27, 0, 1, 1}, {29, 0, 1, 1}, {35, 0, 0, 4}, {52, 0, 1, 1}, {53, 1, 1, 8}, {54, 1, 1, 8}, {55, 1, 1, 8}, {56, 8, 1, 8}, {168, 15, 0, 16}, {171, 1, 1, 5},
+};
+
+/* どの状態も `usual` にする。 */
+static inline void usual_states(void) {
+    DWORD i;
+    for (i = 0; i < COUNT(choices); i++) {
+        render(choices[i].state, choices[i].usual);
+    }
+    render(28, 0);
+}
+
+static inline DWORD argument(void) {
+    return below(5) | (rare(4) ? 0x10 : 0) | (rare(4) ? 0x20 : 0);
+}
+
+/* 色かアルファの演算。`first` は演算の状態の番号。 */
+static inline void combine(DWORD index, DWORD first, DWORD extra) {
+    static const DWORD operations[] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24, 25, 26, 4, 4, 2};
+    DWORD operation = operations[below(COUNT(operations))];
+    stage(index, first, first == 4 && operation >= 18 && operation <= 21 ? 4 : operation);
+    stage(index, first + 1, argument());
+    stage(index, first + 2, argument());
+    stage(index, extra, argument());
+}
+
+static inline void matrices(void) {
+    static const DWORD states[] = {2, 3, 16, 17, 18, 256};
+    DWORD i, k;
+    for (i = 0; i < COUNT(states); i++) {
+        DWORD matrix[16];
+        for (k = 0; k < 16; k++) {
+            matrix[k] = bits((k % 5 == 0 ? 1.0f : 0.0f) + real(0.25f));
+        }
+        if (states[i] < 16 || states[i] == 256) {
+            /* 奥行は手前と奥の面の間に、w は正に留める。 */
+            matrix[2] = bits(real(0.015625f));
+            matrix[6] = bits(real(0.015625f));
+            matrix[10] = bits(0.25f);
+            matrix[14] = bits(0.125f);
+            matrix[3] = bits(real(0.0625f));
+            matrix[7] = bits(real(0.0625f));
+            matrix[11] = bits(real(states[i] == 3 ? 0.5f : 0.0625f));
+            matrix[15] = ONE;
+        }
+        call2(DEVICE8_SET_TRANSFORM, states[i], (DWORD)matrix);
+    }
+}
+
+#endif
 /*
  * Direct3D 8 の画素の規則のシナリオ (d3d8)。標本・二つのテクスチャを見る演算・段の重ね・混ぜ・霧・段の答えの切り詰め・頂点を分け合う番号・
  * 頂点に無い座標と反射の色の規則を一つずつ効かせた描画を乱数で作り、描く先の画素の FNV-1a を書く。
  */
-#include "d3d8scene.h"
 
 static void plain(void) {
     usual_states();
@@ -236,6 +543,7 @@ static DWORD shared(DWORD i) {
         } while ((k > 0 && order[k] == order[k - 1]) || (k > 1 && order[k] == order[k - 2]));
     }
     call1(DEVICE8_SET_VERTEX_SHADER, form->fvf);
+    { DWORD t[12]; for (k = 0; k < 12; k++) t[k] = order[k]; d3d_words(" L", kinds[kind], list, MOST * form->words); d3d_words(" IX", 0, t, 12); line(" count", most[kind]); }
     return SLOT(CALL8, dev, DEVICE8_DRAW_INDEXED_PRIMITIVE_UP)(dev, kinds[kind], 0, MOST, most[kind], (DWORD)order, 101, (DWORD)list, 4 * form->words);
 }
 
@@ -327,6 +635,16 @@ static DWORD bared(DWORD i) {
     return even(form);
 }
 
+static inline int is_settled(const DWORD *list, DWORD count, DWORD number) {
+    DWORD i;
+    for (i = 0; i < count; i++) {
+        if (list[i] == number) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 typedef DWORD (*FAMILY)(DWORD);
 
 void entry(void) {
@@ -337,7 +655,7 @@ void entry(void) {
     DWORD f, i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     start("d3d8rules");
-    make_textures();
+    make_textures(); d3d_words(" tex", 0, (DWORD*)textures, TEXTURES);
     for (f = 0; f < COUNT(families); f++) {
         for (i = 0; i < counts[f]; i++) {
             DWORD hr = aim(f == 3 ? target_formats[below(COUNT(target_formats))] : 21, NULL);

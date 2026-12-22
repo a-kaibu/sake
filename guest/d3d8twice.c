@@ -1,3 +1,5 @@
+#pragma clang diagnostic ignored "-Wunused-const-variable"
+#pragma clang diagnostic ignored "-Wunused-variable"
 /*
  * Direct3D 8 の画素のシナリオ (d3d8)。乱数で選んだ状態・テクスチャ・頂点の場面を描き、描く先の画素の FNV-1a を書く。規則ごとの画素は
  * kikizake の d3d8draw が測り、ここは装置の状態と頂点と面から同じ画素になることを確かめる。
@@ -423,106 +425,7 @@ static void reveal(DWORD at) {
     render(171, 1);
 }
 
-static void twist(void) {
-    switch (variant) {
-    case 0: return;
-    case 1: break;
-    case 2: reveal(2); break;
-    case 3: reveal(2); stage(2, 24, 0); break;
-    case 4: reveal(2); stage(2, 11, 0x20000); break;
-    case 5: reveal(2); stage(2, 11, 0x10000); break;
-    case 6: reveal(2); stage(2, 11, 0x20000); stage(2, 24, 0); break;
-    case 7: reveal(2); stage(2, 11, 0x10000); stage(2, 24, 0); break;
-    case 8: reveal(0); stage(0, 11, 0x30000); break;
-    case 9: reveal(1); stage(1, 11, 0x30000); break;
-    case 10: reveal(0); break;
-    case 11: stage(2, 16, 1); stage(2, 17, 1); break;
-    case 12: stage(2, 13, 1); stage(2, 14, 1); break;
-    case 13: stage(2, 4, 2); break;
-    case 14: stage(2, 1, 2); stage(2, 2, 2); break;
-    case 15: stage(0, 11, 0); break;
-    case 16: stage(1, 11, 1); break;
-    case 17: reveal(2); stage(1, 1, 2); stage(1, 2, 0); stage(1, 4, 2); stage(1, 5, 0); break;
-    case 18: reveal(2); stage(0, 1, 2); stage(0, 2, 0); stage(0, 4, 2); stage(0, 5, 0); break;
-    case 19: reveal(2); render(9, 1); break;
-    case 20: reveal(2); render(22, 1); break;
-    case 21: reveal(2); stage(2, 16, 2); stage(2, 17, 2); break;
-    case 22: reveal(2); stage(2, 16, 3); stage(2, 17, 1); break;
-    case 23: reveal(2); stage(2, 11, 0x30001); break;
-    }
-}
 
-static DWORD draw(void) {
-    static DWORD list[MOST * 11];
-    static const DWORD kinds[] = {4, 5, 6, 4, 5, 6, 1, 2, 3};
-    static const DWORD most[] = {2, 4, 4, 2, 4, 4, 6, 3, 5};
-    static const WORD order[MOST] = {5, 3, 1, 0, 2, 4};
-    DWORD pick = below(COUNT(kinds));
-    int is_line = kinds[pick] == 2 || kinds[pick] == 3;
-    int is_open = !is_line && rare(3);
-    const VERTEX *form = is_open ? &open[below(COUNT(open))] : &placed[below(COUNT(placed))];
-    DWORD count = 1 + below(most[pick]);
-    vertices(list, form, MOST, is_line);
-    render_states(is_open);
-    texture_stages(form, is_open);
-    viewport();
-    if (is_open) {
-        matrices();
-    }
-    twist();
-    call1(DEVICE8_SET_VERTEX_SHADER, form->fvf);
-    if (rare(2)) {
-        d3d_words(" L", kinds[pick], list, MOST * form->words);
-        line(" count", count);
-        line(" indexed", 1);
-        return SLOT(CALL8, dev, DEVICE8_DRAW_INDEXED_PRIMITIVE_UP)(dev, kinds[pick], 0, MOST, count, (DWORD)order, 101, (DWORD)list, 4 * form->words);
-    }
-    return draw_up(kinds[pick], count, list, form->words);
-}
-
-static void scenes(void) {
-    void *depth = NULL;
-    DWORD i, k;
-    line("depth", SLOT(CALL5, dev, DEVICE8_CREATE_DEPTH_STENCIL_SURFACE)(dev, SIDE, SIDE, 75, 0, (DWORD)&depth));
-    for (i = 0; i < SCENES; i++) {
-        DWORD hr = aim(target_formats[below(COUNT(target_formats))], depth);
-        hr |= clear(7, word(), bits(real(0.5f) + 0.5f), below(256));
-        call0(DEVICE8_BEGIN_SCENE);
-        for (k = 0; k < DRAWS; k++) {
-            if ((i == 40 && k == 1) || (i == 166 && k == 2) || (i == 228 && k == 2)) {
-                DWORD kept = seed;
-                void *saved = target;
-                call0(DEVICE8_END_SCENE);
-                for (variant = 1; variant < 24; variant++) {
-                    DWORD got;
-                    seed = kept;
-                    aim(21, depth);
-                    clear(7, 0xFFFFFFFFu, bits(0.5f), 0);
-                    call0(DEVICE8_BEGIN_SCENE);
-                    got = draw();
-                    call0(DEVICE8_END_SCENE);
-                    picture("twice", i << 16 | variant, got);
-                    SLOT(CALL0, target, SURFACE8_RELEASE)(target);
-                }
-                variant = 0;
-                seed = kept;
-                target = saved;
-                call2(DEVICE8_SET_RENDER_TARGET, (DWORD)target, (DWORD)depth);
-                call0(DEVICE8_BEGIN_SCENE);
-            }
-            hr |= draw();
-#ifdef SCENE_DUMP
-            picture(" draw", k, hr);
-#endif
-        }
-        call0(DEVICE8_END_SCENE);
-        picture("scene", i, hr);
-        SLOT(CALL0, target, SURFACE8_RELEASE)(target);
-    }
-    SLOT(CALL0, depth, SURFACE8_RELEASE)(depth);
-}
-
-/* 画素を変えないはずの描画の状態を一つずつ変えた、同じ場面。 */
 static void quiet(void) {
     static const DWORD states[][3] = {
         {16, 0, 1}, {26, 1, 0}, {40, 1, 0}, {48, 1, 0}, {136, 0, 1}, {139, 0xFF804020u, 0}, {140, 1, 0}, {141, 0, 1}, {145, 0, 1}, {146, 0, 2},
@@ -571,89 +474,66 @@ static void quiet(void) {
     }
 }
 
-/* 手前と奥の面をまたぐ三角形と、遠近のある線。状態は初めのまま、一枚ずつ。 */
-static void beyond(void) {
-    static const DWORD kinds[] = {4, 2, 4, 2, 2};
-    DWORD i, k;
-    call2(DEVICE8_SET_TEXTURE, 0, 0);
-    for (i = 0; i < BEYOND; i++) {
-        DWORD list[3 * 5];
-        DWORD kind = kinds[i % COUNT(kinds)];
-        int is_open = i % COUNT(kinds) != 4;
-        const VERTEX *form = is_open ? &open[0] : &placed[0];
-        DWORD hr = aim(21, NULL);
-        clear(1, 0, ONE, 0);
-        for (k = 0; k < 4; k++) {
-            stage(k, 1, k == 0 ? 2 : 1);
-            stage(k, 4, k == 0 ? 2 : 1);
-            stage(k, 2, 0);
-            stage(k, 5, 0);
-        }
-        usual_states();
-        for (k = 2; k <= 256; k = k == 2 ? 3 : k == 3 ? 256 : 257) {
-            DWORD matrix[16];
-            DWORD at;
-            for (at = 0; at < 16; at++) {
-                matrix[at] = at % 5 == 0 ? ONE : 0;
+/* 変換済みの頂点の、座標を作る段が読む組。値の違う三つの組と、段・作り方・番号・行列の数の全ての組み合わせ。 */
+static void passes(void) {
+    static const DWORD fvfs[] = {0x44, 0x144, 0x244, 0x344};
+    static DWORD at[4 * 11];
+    DWORD n, s, g, i, m, v, k;
+    for (n = 0; n < 4; n++) {
+        DWORD words = 5 + 2 * n;
+        for (v = 0; v < 4; v++) {
+            DWORD *to = at + v * words;
+            to[0] = bits((v & 1) != 0 ? 30.0f : -1.0f);
+            to[1] = bits((v & 2) != 0 ? 30.0f : -1.0f);
+            to[2] = bits(0.5f);
+            to[3] = ONE;
+            to[4] = 0xFF804020u;
+            for (k = 0; k < n; k++) {
+                to[5 + 2 * k] = bits(0.125f + 0.25f * (float)(int)k + ((v & 1) != 0 ? 0.0625f : 0.0f));
+                to[6 + 2 * k] = bits(0.875f - 0.25f * (float)(int)k - ((v & 2) != 0 ? 0.0625f : 0.0f));
             }
-            if (k == 3 && i % 3 != 0) {
-                matrix[11] = bits(real(0.5f));
-            }
-            call2(DEVICE8_SET_TRANSFORM, k, (DWORD)matrix);
         }
-        vertices(list, form, 3, 0);
-        for (k = 0; is_open && k < 3; k++) {
-            list[k * form->words + 2] = bits(real(1) + 0.5f);
-        }
-        call1(DEVICE8_SET_VERTEX_SHADER, form->fvf);
-        call0(DEVICE8_BEGIN_SCENE);
-        hr |= draw_up(kind, 1, list, form->words);
-        call0(DEVICE8_END_SCENE);
-        picture("beyond", i, hr);
-        SLOT(CALL0, target, SURFACE8_RELEASE)(target);
-    }
-}
-
-/* 形式ごとの、置き場所と使い道の組で平らなテクスチャを作る答え (0 なら作れた) と、Lock の行の幅。 */
-static void pools(void) {
-    static const DWORD formats[] = {
-        20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 40, 41, 50, 51, 52, 60, 61, 62, 63, 64, 65, 67, 70, 71, 75, 77, 79, 80,
-        81, 82, 83, 110, 111, 112, 113, 114, 115, 116, 0x31545844, 0x32545844, 0x33545844, 0x34545844, 0x35545844, 0x59565955, 0x32595559,
-    };
-    static const DWORD places[][2] = {{0, 0}, {0, 1}, {0, 2}, {0, 3}, {1, 0}, {0x200, 0}, {0x200, 2}};
-    DWORD i, k;
-    for (i = 0; i < COUNT(formats); i++) {
-        DWORD got[COUNT(places) + 1];
-        got[COUNT(places)] = 0;
-        for (k = 0; k < COUNT(places); k++) {
-            void *made = NULL;
-            got[k] = SLOT(CALL7, dev, DEVICE8_CREATE_TEXTURE)(dev, 8, 8, 1, places[k][0], formats[i], places[k][1], (DWORD)&made);
-            if (made != NULL) {
-                if (k == 3) {
-                    DWORD locked[2] = {0, 0};
-                    SLOT(CALL4, made, TEXTURE8_LOCK_RECT)(made, 0, (DWORD)locked, 0, 0);
-                    SLOT(CALL1, made, TEXTURE8_UNLOCK_RECT)(made, 0);
-                    got[COUNT(places)] = locked[0];
+        for (s = 0; s < 4; s++) {
+            for (g = 0; g < 4; g++) {
+                for (i = 0; i < 4; i++) {
+                    for (m = 0; m < 3; m++) {
+                        DWORD hr;
+                        aim(21, 0);
+                        clear(1, 0x12345678u, ONE, 0);
+                        for (k = 0; k < s; k++) {
+                            stage(k, 1, 2); stage(k, 2, 0); stage(k, 4, 2); stage(k, 5, 0); stage(k, 11, k); stage(k, 24, 0);
+                            call2(DEVICE8_SET_TEXTURE, k, 0);
+                        }
+                        reveal(s);
+                        stage(s, 11, g << 16 | i);
+                        stage(s, 24, m == 2 ? 3 : 2 * m);
+                        call1(DEVICE8_SET_VERTEX_SHADER, fvfs[n]);
+                        call0(DEVICE8_BEGIN_SCENE);
+                        hr = draw_up(5, 2, at, words);
+                        call0(DEVICE8_END_SCENE);
+                        {
+                            DWORD locked[2] = {0, 0};
+                            DWORD t[7] = {n, s, g, i, m, 0, 0};
+                            SLOT(CALL3, target, SURFACE8_LOCK_RECT)(target, (DWORD)locked, 0, 0x10);
+                            t[5] = ((DWORD *)locked[1])[0];
+                            t[6] = ((DWORD *)(locked[1] + 23 * locked[0]))[23];
+                            SLOT(CALL0, target, SURFACE8_UNLOCK_RECT)(target);
+                            d3d_words("pass", hr, t, 7);
+                        }
+                        SLOT(CALL0, target, SURFACE8_RELEASE)(target);
+                    }
                 }
-                SLOT(CALL0, made, TEXTURE8_RELEASE)(made);
             }
         }
-        d3d_words("pool", formats[i], got, COUNT(got));
     }
 }
 
 void entry(void) {
-    DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
-    start("d3d8scene");
-    make_textures();
-    d3d_words(" tex", 0, (DWORD*)textures, TEXTURES);
+    start("d3d8pass");
     make_ramp();
     quiet();
-    scenes();
-    for (i = 0; i < TEXTURES; i++) {
-        SLOT(CALL0, textures[i], TEXTURE8_RELEASE)(textures[i]);
-    }
-    put("d3d8scene: end\r\n");
+    passes();
+    put("d3d8pass: end\r\n");
     ExitProcess(42);
 }

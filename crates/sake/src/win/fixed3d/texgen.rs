@@ -198,7 +198,7 @@ impl Coordinates {
             Origin::Position => [px, py, pz, 1.0],
             Origin::Reflection => {
                 let far = (px * px + py * py + pz * pz).sqrt();
-                let [ex, ey, ez] = if seen.local { [-px / far, -py / far, -pz / far] } else { [0.0, 0.0, 1.0] };
+                let [ex, ey, ez] = if seen.local { [-px / far, -py / far, -pz / far] } else { [0.0, 0.0, -1.0] };
                 let along = ex * nx + ey * ny + ez * nz;
                 [2.0 * along * nx - ex, 2.0 * along * ny - ey, 2.0 * along * nz - ez, 1.0]
             }
