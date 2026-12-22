@@ -2577,3 +2577,4 @@ golden = true
 [[guest]]
 name = "dlgfocus"
 about = "作っている途中の隠れたダイアログの中でフォーカスをダイアログ自身とコンボボックスへ移すときのメッセージの順を問うゲスト (`guest/dlgfocus.c`、体験版 2061)。"
+golden = true

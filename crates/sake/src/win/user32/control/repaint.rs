@@ -94,7 +94,7 @@ const fn asks(window: &Window, kind: &Kind) -> Result<(u32, &'static [Part]), Us
             if window.style & (SS_TYPEMASK | STATIC_FLAGS) & !SS_NOPREFIX == 0 { Ok((WM_CTLCOLORSTATIC, &[Part::Whole])) } else { Err(User32Case::UnmeasuredControlLook) }
         }
         Kind::ComboBox { .. } => Ok((field, &[Part::Whole])),
-        Kind::Edit { in_combo, multiline } => {
+        Kind::Edit { in_combo, multiline, .. } => {
             if *in_combo && !*multiline { Ok((field, &[Part::Back, Part::Text])) } else { Err(User32Case::UnmeasuredControlLook) }
         }
         Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::Progress { .. } | Kind::RichEdit { .. } => Err(User32Case::UnmeasuredControlLook),

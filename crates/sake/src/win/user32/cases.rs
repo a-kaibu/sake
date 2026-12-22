@@ -101,7 +101,7 @@ cases! {
         DrawTopItemWithMark = "印のある最上段の項目を描く",
         DrawUnlaidMenuBar = "並べていないメニューの行を描く",
         DrawWithoutMenuBar = "メニューの行の無いウィンドウを描く",
-        EditSetText = "コンボボックスの外の Edit の WM_SETTEXT",
+        EditSetText = "複数行の Edit の WM_SETTEXT",
         EmptyAppendedName = "AppendMenuA の空の名前",
         EmptyNameItemWithMark = "印 (MF_GRAYED・MF_CHECKED) のある名前の空のメニューの項目",
         EmptyNameOrSystemClass = "空の名前またはシステムのクラス",

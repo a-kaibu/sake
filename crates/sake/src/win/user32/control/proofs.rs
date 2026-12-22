@@ -27,7 +27,7 @@ fn user_control_dialog_codes() {
     let Some(button) = Kind::PushButton { default, pressed: kani::any() }.dialog_code() else { panic!("押しボタンの符号が無い") };
     assert_eq!(button & 0x2000, 0x2000);
     assert_eq!(button & 0x0030, if default { 0x0010 } else { 0x0020 });
-    let Some(edit) = Kind::Edit { multiline, in_combo }.dialog_code() else { panic!("Edit の符号が無い") };
+    let Some(edit) = Kind::Edit { multiline, in_combo, selection: super::edit::Selection::default() }.dialog_code() else { panic!("Edit の符号が無い") };
     assert_eq!(edit & 0x2000, 0);
     assert_eq!(edit & 0x0004 != 0, multiline);
     assert_eq!(Kind::TextStatic.dialog_code(), Some(0x0100));
@@ -178,9 +178,25 @@ fn user_control_preparations() {
     let style: u32 = kani::any();
     let scrolled = if style & 0x0020_0000 == 0 { Prepares::Nothing } else { Prepares::Size };
     assert_eq!(Kind::Progress { low: 0, high: 100, pos: 0 }.prepares(style), Prepares::SizeAndDialog);
-    assert_eq!(Kind::Edit { multiline: kani::any(), in_combo: kani::any() }.prepares(style), scrolled);
+    assert_eq!(Kind::Edit { multiline: kani::any(), in_combo: kani::any(), selection: super::edit::Selection::default() }.prepares(style), scrolled);
     assert_eq!(Kind::RichEdit { limit: kani::any() }.prepares(style), scrolled);
     assert_eq!(Kind::PushButton { default: kani::any() }.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::TextStatic.prepares(style), Prepares::Nothing);
     assert_eq!(Kind::FrameStatic.prepares(style), Prepares::Nothing);
+}
+
+/// EM_SETSEL の後の選択は、どの引数でも始め ≦ 終わり ≦ 長さで、-1 の始めは前の終わりに揃う。
+#[kani::proof]
+fn user_edit_selection() {
+    let len: u32 = kani::any();
+    let before = super::edit::Selection::default().chosen(kani::any(), kani::any(), len);
+    let (_, end) = before.ends();
+    let (from, to): (u32, u32) = (kani::any(), kani::any());
+    let (first, last) = before.chosen(from, to, len).ends();
+    assert!(first <= last && last <= len);
+    if from == u32::MAX {
+        assert_eq!((first, last), (end, end));
+    } else {
+        assert_eq!((first, last), (from.min(to).min(len), from.max(to).min(len)));
+    }
 }

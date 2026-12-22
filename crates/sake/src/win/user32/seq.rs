@@ -114,6 +114,8 @@ pub enum Param {
     MenuDraw(Hwnd),
     /// 送る間だけの、コントロール (宛先でなくその子孫) へ描く、コントロールのフォントを選んだ DC (WM_CTLCOLOR*)。
     Canvas(Hwnd),
+    /// 送るときに ComboBox の選んでいる項目の文字と終わりの NUL (選んでいなければ空の文字)。
+    Chosen(Hwnd),
     /// 送る間だけのウィンドウの DC で描く、メニューの行の項目の WM_UAHDRAWMENUITEM の中身 ([`super::menu::draw_item_bytes`])。
     MenuItem {
         /// ウィンドウ。
@@ -613,6 +615,7 @@ fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send) -> Result
                 }
                 Arg::Block(bytes)
             }
+            Param::Chosen(combo) => Arg::Block(super::control::combo::chosen_text(ctx.dll_mut(), combo)?),
             Param::Dc => {
                 let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| window.update.clone());
                 let system = if update.is_empty() { Region::rect(window_bounds(ctx, send.hwnd)?) } else { update };
