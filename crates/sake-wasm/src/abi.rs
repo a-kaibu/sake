@@ -58,17 +58,22 @@ pub const SCRATCH: u32 = 64;
 pub const SCRATCH_BYTES: u32 = 32;
 
 /// 遅い経路で答えた後に、その頁を速い経路の表に載せるアクセスの長さ: ブロックが速い経路で引く長さ (1・2・4 バイトと、
-/// SSE の 8・16 バイト)。他の長さ (実行器が import で読み書きする列など) は速い経路から外れて来たのではない。
+/// SSE と x87 の 8・10・16 バイト)。他の長さ (実行器が import で読み書きする列など) は速い経路から外れて来たのではない。
 ///
 /// # 契約
-/// - 後: 1・2・4・8・16 なら真 @test(an_sse_loop_over_data_takes_the_fast_path)
+/// - 後: 1・2・4・8・10・16 なら真 @test(an_sse_loop_over_data_takes_the_fast_path)
 #[must_use]
 ///
-/// 篩型で絞らない: 長さはどの値でも (1・2・4・8・16 かを返すだけ)
+/// 篩型で絞らない: 長さはどの値でも (1・2・4・8・10・16 かを返すだけ)
 #[flux_rs::spec(fn(usize) -> bool)]
 pub const fn fills(len: usize) -> bool {
-    matches!(len, 1 | 2 | 4 | 8 | 16)
+    matches!(len, 1 | 2 | 4 | 8 | 10 | 16)
 }
+// 直に読み書きする長さは全て表に載る (載らない長さは毎回遅い経路を通る)。
+const _: () = {
+    use sake_ssa::ir::Span;
+    assert!(matches!((Span::Eight.bytes(), Span::Ten.bytes(), Span::Sixteen.bytes()), (8, 10, 16)) && fills(8) && fills(10) && fills(16), "まとめて読み書きする長さが表に載らない");
+};
 /// いま走っているブロックの先頭の EIP。ブロックは入口で書く。つないだブロックへ移った後の書き込みは、
 /// ホストがこの値で実行中のブロックの命令を引いて照らす ([`Stored::of`])。
 pub const RUNNING: u32 = 96;

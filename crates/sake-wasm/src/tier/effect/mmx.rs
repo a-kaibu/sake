@@ -158,7 +158,7 @@ impl Tier<'_> {
                 self.op(Instruction::V128Load64Zero(at(abi::SCRATCH, 3)));
             }
             Mm::Mem(_) => {
-                let [low, high] = x.src;
+                let [low, high, _] = x.src;
                 self.value(low);
                 self.op(Instruction::I32x4Splat);
                 self.value(high);

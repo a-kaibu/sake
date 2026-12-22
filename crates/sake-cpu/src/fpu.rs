@@ -137,6 +137,27 @@ pub const fn condition(order: Option<Ordering>) -> u16 {
     }
 }
 
+/// FXAM の C3・C2・C0 (値の種類) と C1 (符号)。
+///
+/// # 契約
+/// - 後: FXAM の C3・C2・C0 (種類 `class`。空きは 101) と、`negative` なら C1 @test(x87_instructions_match_the_real_cpu)
+///
+/// 篩型で絞らない: 状態語のフラグの並びはビットの位置で決まり、添字・長さには使わない
+#[flux_rs::spec(fn(Option<Class>, bool) -> u16)]
+#[must_use]
+pub const fn examine(class: Option<Class>, negative: bool) -> u16 {
+    let kind = match class {
+        Some(Class::Unsupported) => 0,
+        Some(Class::Quiet | Class::Signaling) => C0,
+        Some(Class::Normal) => C2,
+        Some(Class::Infinity) => C2 | C0,
+        Some(Class::Zero) => C3,
+        None => C3 | C0,
+        Some(Class::Denormal) => C3 | C2,
+    };
+    if negative { kind | C1 } else { kind }
+}
+
 /// ST(i) から物理的な番号へ。
 ///
 /// # 契約

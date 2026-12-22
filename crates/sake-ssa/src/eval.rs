@@ -267,8 +267,8 @@ fn perform<B: Bus>(machine: &Machine<'_>, bus: &mut B, sse: &mut Sse, x87: &mut 
             }
         }
         Effect::X87(step) => {
-            let [low, high] = step.src;
-            let src = [machine.value(low)?, machine.value(high)?];
+            let [low, high, top] = step.src;
+            let src = [machine.value(low)?, machine.value(high)?, machine.value(top)?];
             match x87::compute(bus, step, &machine.entry, x87.now, machine.value(step.flags)?, src, machine.value(step.offset)?).map_err(|()| BROKEN)? {
                 Ok(computed) => {
                     let data = computed.written.get(..computed.len).ok_or(BROKEN)?;

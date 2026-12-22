@@ -39,27 +39,27 @@ impl<E, M> Translator<E, M> {
         Ok(())
     }
 
-    /// `eip` から最適化の段のブロックを作る (置かない)。`extended` なら x87 の値を 80 ビットのまま持つ形で、x87 を触るブロックなら
-    /// 入口を覚える (以後 `eip` はその形で作る)。
+    /// `eip` から最適化の段のブロックを作る (置かない)。`extended` か、その形でしか計算できない命令があれば、x87 の値を
+    /// 80 ビットのまま持つ形で作り、x87 を触るブロックなら入口を覚える (以後 `eip` はその形で作る)。
     ///
     /// # 契約
     /// - 拒む: 持ち上げる命令が無ければ Empty、module を作れなければ Unemitted
-    /// - 後: `extended` の形の翻訳器で作ったブロック。`extended` で x87 を触るなら extended に `eip` を入れる (上限に届いていれば先に空にする) @test(a_block_leaving_for_its_precision_is_rebuilt_in_the_extended_form) @test(any_cache_limits_run_the_same_as_the_reference)
+    /// - 後: [`lift`] の形の翻訳器で作ったブロックと、その形 (80 ビットなら真)。80 ビットの形で x87 を触るなら extended に `eip` を入れる (上限に届いていれば先に空にする) @test(a_block_leaving_for_its_precision_is_rebuilt_in_the_extended_form) @test(any_cache_limits_run_the_same_as_the_reference) @test(blocks_with_wide_instructions_take_the_extended_form)
     /// - 変える: bus, meter, self.extended, self.heads, self.stats
     /// - 失敗: 変えうる bus, meter, self.extended, self.heads, self.stats — 作った段までの計測と、初めて使う翻訳の頭
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-    #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, bool, &mut R) -> Result<Block, CompileError>)]
-    pub(super) fn build<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, extended: bool, meter: &mut R) -> Result<Block, CompileError> {
+    #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, bool, &mut R) -> Result<(Block, bool), CompileError>)]
+    pub(super) fn build<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, extended: bool, meter: &mut R) -> Result<(Block, bool), CompileError> {
         let limit = self.profile.block_limit;
-        let block = lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)).compiler(extended), &mut self.stats, meter)?;
+        let (block, extended) = lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), extended, &mut self.stats, meter)?;
         if extended && block.sync.x87 {
             if self.extended.len() >= self.limits.blocks {
                 self.extended.clear();
             }
             self.extended.insert(eip);
         }
-        Ok(block)
+        Ok((block, extended))
     }
 
     /// 置いてあるブロックを、同じ先頭の最適化の段のブロック `block` に替える。
@@ -101,7 +101,7 @@ impl<E, M> Translator<E, M> {
             return Ok(());
         }
         // 走っている間に命令が書き換わっていれば、別の命令のブロックになるか作れない (古いブロックは次に入るときに捨てる)。
-        let Ok(block) = self.build(bus, eip, gate, true, meter) else { return Ok(()) };
+        let Ok((block, _)) = self.build(bus, eip, gate, true, meter) else { return Ok(()) };
         if self.replace(bus, block, gate, meter)? {
             self.stats.translated = self.stats.translated.saturating_add(1);
         }

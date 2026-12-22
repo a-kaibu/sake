@@ -102,15 +102,46 @@ const REGISTER_FORMS: [(u8, u8); 34] = [
     (0xDF, 0xF0),
 ];
 
-/// 一つの相手の無い命令 (ModRM の形の 2 バイト): FCHS・FABS・FTST・FLD1・FLDZ・FSQRT・FRNDINT・FNOP・FNSTSW AX・FUCOMPP・FCOMPP、
-/// ときどき持ち上げない FXAM・FLDPI。
-const FIXED: [[u8; 2]; 13] = [[0xD9, 0xE0], [0xD9, 0xE1], [0xD9, 0xE4], [0xD9, 0xE8], [0xD9, 0xEE], [0xD9, 0xFA], [0xD9, 0xFC], [0xD9, 0xD0], [0xDF, 0xE0], [0xDA, 0xE9], [0xDE, 0xD9], [0xD9, 0xE5], [0xD9, 0xEB]];
+/// 結果か相手が 80 ビットの値になる命令: 定数、三角関数・対数・べき乗、FSCALE・FXTRACT・余りと FNCLEX (最適化の段は値を 80 ビットのまま持つ
+/// 形で訳す)。
+const WIDE: [[u8; 2]; 17] = [
+    [0xD9, 0xE9],
+    [0xD9, 0xEA],
+    [0xD9, 0xEB],
+    [0xD9, 0xEC],
+    [0xD9, 0xED],
+    [0xD9, 0xF0],
+    [0xD9, 0xF1],
+    [0xD9, 0xF2],
+    [0xD9, 0xF3],
+    [0xD9, 0xF4],
+    [0xD9, 0xF5],
+    [0xD9, 0xF8],
+    [0xD9, 0xF9],
+    [0xD9, 0xFB],
+    [0xD9, 0xFD],
+    [0xD9, 0xFE],
+    [0xD9, 0xFF],
+];
+
+/// 一つの相手の無い命令 (ModRM の形の 2 バイト): FCHS・FABS・FTST・FLD1・FLDZ・FSQRT・FRNDINT・FNOP・FNSTSW AX・FUCOMPP・FCOMPP。
+const FIXED: [[u8; 2]; 11] = [[0xD9, 0xE0], [0xD9, 0xE1], [0xD9, 0xE4], [0xD9, 0xE8], [0xD9, 0xEE], [0xD9, 0xFA], [0xD9, 0xFC], [0xD9, 0xD0], [0xDF, 0xE0], [0xDA, 0xE9], [0xDE, 0xD9]];
 
 /// x87 の命令 (ときどき FWAIT、EFLAGS を変える SAHF・CMP EAX, ECX と、持ち上げない形) を `count` 個並べた列。メモリの相手は
-/// `[EBX + disp8]` (多くは 8 の倍数)。
+/// `[EBX + disp8]` (多くは 8 の倍数)。4 本に 1 本は [`WIDE`] の命令・m80 の読み書き・FXAM と、持ち上げない FNINIT・FFREE を混ぜる。
 pub fn x87_program(rng: &mut Rng, count: usize) -> Vec<u8> {
     let mut bytes = Vec::new();
+    // 4 本に 1 本は、80 ビットの値になる命令と m80 の読み書きを混ぜる (残りは倍精度の形で訳せる列のまま)。
+    let wide = rng.below(4) == 0;
     for _ in 0..count {
+        if wide && rng.below(3) == 0 {
+            match rng.below(4) {
+                0 => bytes.extend([0xDB, rng.pick(&[0x6Bu8, 0x7B]).unwrap_or(0x6B), rng.byte() & 0xF8]),
+                1 => bytes.extend(rng.pick(&[[0xDBu8, 0xE2], [0xD9, 0xE5], [0xDB, 0xE3], [0xDD, 0xC0]]).unwrap_or([0xDB, 0xE2])),
+                _ => bytes.extend(rng.pick(&WIDE).unwrap_or([0xD9, 0xEB])),
+            }
+            continue;
+        }
         match rng.below(16) {
             0..=5 => {
                 let (opcode, reg) = rng.pick(&MEMORY_FORMS).unwrap_or((0xD9, 0));

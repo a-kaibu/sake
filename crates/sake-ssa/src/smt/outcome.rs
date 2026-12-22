@@ -143,9 +143,9 @@ const fn fault_addr(effect: Effect) -> Option<Value> {
     }
 }
 
-/// x87 の命令の計算の未解釈の関数 (名前と値の種類): 成否、後の状態、返す値、書くか、書く値の 32 ビットの欄 (下位から二つ)。入力は (命令の
-/// 番地、前の状態、読んだ値の二つの欄、メモリの相手の実効アドレス、EFLAGS)。
-const X87_FUNCTIONS: [(&str, &str); 6] = [("xok", "Bool"), ("xst", "(_ BitVec 32)"), ("xval", "(_ BitVec 32)"), ("xw", "Bool"), ("xl0", "(_ BitVec 32)"), ("xl1", "(_ BitVec 32)")];
+/// x87 の命令の計算の未解釈の関数 (名前と値の種類): 成否、後の状態、返す値、書くか、書く値の 32 ビットの欄 (下位から三つ)。入力は (命令の
+/// 番地、前の状態、読んだ値の三つの欄、メモリの相手の実効アドレス、EFLAGS)。
+const X87_FUNCTIONS: [(&str, &str); 7] = [("xok", "Bool"), ("xst", "(_ BitVec 32)"), ("xval", "(_ BitVec 32)"), ("xw", "Bool"), ("xl0", "(_ BitVec 32)"), ("xl1", "(_ BitVec 32)"), ("xl2", "(_ BitVec 32)")];
 
 /// 例外の番号 (違う例外は違う番号)。
 ///
@@ -256,8 +256,8 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
         let f = alloc::format!("{p}f{k}");
         let v = |value: Value| alloc::format!("{p}{}", value.0);
         if let Effect::X87(step) = *effect {
-            let [low, high] = step.src;
-            let args = alloc::format!("#x{:08x} {f} {} {} {} {}", step.at, v(low), v(high), v(step.offset), v(step.flags));
+            let [low, high, top] = step.src;
+            let args = alloc::format!("#x{:08x} {f} {} {} {} {} {}", step.at, v(low), v(high), v(top), v(step.offset), v(step.flags));
             for (name, sort) in X87_FUNCTIONS {
                 writeln!(out, "(define-fun {p}{name}{k} () {sort} ({name} {args}))").map_err(fmt)?;
             }
@@ -322,7 +322,7 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
                 writeln!(out, "(define-fun {p}l{k} () (_ BitVec 32) {p}flo{k})").map_err(fmt)?;
                 (m, x, alloc::format!("{p}fmx{k}"))
             }
-            // 書く x87 の命令は、書くなら書く値の欄を書く (64 ビットは二つの欄、16 ビットは下位)。
+            // 書く x87 の命令は、書くなら書く値の欄を書く (64 ビットは二つの欄、80 ビットは三つ目の下位も、16 ビットは下位)。
             Effect::X87(step) => match step.stored_bits() {
                 Some(bits) => {
                     let addr = v(step.addr);
@@ -330,6 +330,9 @@ fn define(out: &mut String, p: char, block: &Block) -> Result<(), Shape> {
                     let mut stored = if bits == 16 { write(&m, &addr, &low, Width::W16) } else { write(&m, &addr, &low, Width::W32) };
                     if bits >= 64 {
                         stored = write(&stored, &alloc::format!("(bvadd {addr} #x00000004)"), &alloc::format!("{p}xl1{k}"), Width::W32);
+                    }
+                    if bits == 80 {
+                        stored = write(&stored, &alloc::format!("(bvadd {addr} #x00000008)"), &alloc::format!("{p}xl2{k}"), Width::W16);
                     }
                     (alloc::format!("(ite {p}xw{k} {stored} {m})"), x, mx)
                 }
@@ -432,7 +435,7 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
     out.push_str("(define-fun phys ((v (_ BitVec 32))) (_ BitVec 32) (concat (frame ((_ extract 31 12) v)) ((_ extract 11 0) v)))\n");
     // メモリの違いは、違う番地 `probe` があることとして問う (配列どうしの等しさより速い)。
     out.push_str("(declare-const probe (_ BitVec 32))\n");
-    for (kind, bits) in [('r', 8), ('r', 16), ('r', 32), ('r', 64), ('r', 128), ('w', 8), ('w', 16), ('w', 32), ('w', 64), ('w', 80), ('w', 128)] {
+    for (kind, bits) in [('r', 8), ('r', 16), ('r', 32), ('r', 64), ('r', 80), ('r', 128), ('w', 8), ('w', 16), ('w', 32), ('w', 64), ('w', 80), ('w', 128)] {
         out.push_str(&alloc::format!("(declare-fun ok{kind}{bits} ((_ BitVec 32)) Bool)\n"));
     }
     // XMM と MXCSR、浮動小数点の作用の入力の組と、その未解釈の関数。XMM の違いは違う欄 `xprobe` があることとして問う。
@@ -443,7 +446,7 @@ pub fn outcome(a: &Block, b: &Block) -> Result<String, Shape> {
     // x87 の状態の印と、x87 の作用の未解釈の関数。
     out.push_str("(declare-const x87 (_ BitVec 32))\n(declare-fun xwait ((_ BitVec 32)) Bool)\n");
     for (name, sort) in X87_FUNCTIONS {
-        out.push_str(&alloc::format!("(declare-fun {name} ((_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32)) {sort})\n"));
+        out.push_str(&alloc::format!("(declare-fun {name} ((_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32) (_ BitVec 32)) {sort})\n"));
     }
     define(&mut out, 'a', a)?;
     define(&mut out, 'b', b)?;

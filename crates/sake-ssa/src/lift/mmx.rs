@@ -124,7 +124,8 @@ impl Exec<'_> {
             | Mmx::ToInts { .. }
             | Mmx::Empty => zero,
         };
-        let step = Effect::X87(X87Step { op: Unit::Mmx(lifted), at, len, src, offset: zero, addr, flags: zero });
+        let [low, high] = src;
+        let step = Effect::X87(X87Step { op: Unit::Mmx(lifted), at, len, src: [low, high, zero], offset: zero, addr, flags: zero });
         match lifted.target() {
             Some(target) => {
                 let value = self.b.yielding(step);

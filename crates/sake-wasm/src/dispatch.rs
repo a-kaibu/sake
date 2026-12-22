@@ -602,12 +602,15 @@ impl<E, M> Translator<E, M> {
         if self.limits.blocks == 0 {
             return Ok(false);
         }
-        let extended = extended || self.extended.contains(&eip);
-        let built = (self.profile.tiering == Tiering::Direct).then(|| self.build(bus, eip, gate, extended, meter));
+        let form = extended || self.extended.contains(&eip);
+        let built = (self.profile.tiering == Tiering::Direct).then(|| self.build(bus, eip, gate, form, meter));
         let limit = self.profile.block_limit;
         let head = &self.heads.get_or_insert_with(|| Heads::new(limit)).baseline;
+        // もうすぐ翻訳する入口を一緒に読み込むのは、いまの精度の形で作ったブロックだけ (53 ビットの精度で 80 ビットの形の module に
+        // まとめると、倍精度の形で速く走る入口まで 80 ビットの形になる)。
+        let shared = matches!(built, Some(Ok((_, form))) if form == extended);
         let (block, tier) = match built {
-            Some(Ok(block)) => (Some(block), Tier::Optimized),
+            Some(Ok((block, _))) => (Some(block), Tier::Optimized),
             Some(Err(CompileError::Empty(_))) => (baseline(bus, eip, gate, TargetProfile { block_limit: BlockLimit::ONE, ..self.profile }, head, meter), Tier::Settled),
             Some(Err(CompileError::Unemitted)) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
             None => (baseline(bus, eip, gate, self.profile, head, meter), if self.profile.tiering == Tiering::Baseline { Tier::Settled } else { Tier::Baseline(0) }),
@@ -617,7 +620,7 @@ impl<E, M> Translator<E, M> {
             return Ok(false);
         }
         let mut batch = vec![(block, tier)];
-        if tier == Tier::Optimized {
+        if shared {
             self.add_warm(bus, gate, extended, &mut batch, meter);
         }
         for (_, tier) in &batch {
@@ -682,7 +685,7 @@ impl<E, M> Translator<E, M> {
         entry.tier = Tier::Settled;
         let extended = extended || self.extended.contains(&eip);
         let block = match self.build(bus, eip, gate, extended, meter) {
-            Ok(block) => block,
+            Ok((block, _)) => block,
             // 最初の命令を持ち上げない: その命令だけの baseline のブロックに作り直す。続きの命令は
             // 別の入口になり、数えて最適化の段へ上がれる (作り直さないと、続きも baseline のまま走る)。
             Err(CompileError::Empty(_)) => return self.split_unlifted(bus, eip, gate, meter),

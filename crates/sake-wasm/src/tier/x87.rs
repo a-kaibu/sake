@@ -21,6 +21,7 @@ pub(super) use self::flush::State;
 pub(super) use self::locals::{I32_LOCALS, I64_LOCALS, Locals};
 
 use sake_cpu::fpu::LazyC1;
+use sake_cpu::f80::Function;
 use sake_cpu::inst::x87::{Operand, Real, Unary, X87};
 use sake_ssa::ir::{Block, Effect, Moves, Unit};
 
@@ -243,15 +244,15 @@ pub(super) enum SetsC1 {
     Kept,
     /// 0 にする。
     Zero,
-    /// 丸めが切り上げたか (遅延する)。
+    /// 計算が決める: 丸めが切り上げたか (倍精度の形では遅延する)、余りの商のビット、FXAM の符号。
     Rounded,
 }
 
 /// # 契約
-/// - 後: 速い経路の命令 `op` (スタックの誤りも隠していない例外も無い) が C1 をどうするか: FCOMI の形・FCMOVcc・状態語と制御語の命令・FWAIT・FNOP は変えない。丸める命令 (四則・平方根・FRNDINT・FST m32・FIST) は切り上げたか (FST m64 は正確なので 0)。他は 0 @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+/// - 後: 速い経路の命令 `op` (スタックの誤りも隠していない例外も無い) が C1 をどうするか: FCOMI の形・FCMOVcc・状態語と制御語の命令・FWAIT・FNOP は変えない。丸める命令 (四則・平方根・FRNDINT・FST m32・FIST・三角関数・対数・べき乗・FSCALE) は切り上げたか (倍精度の形の FST m64 は正確なので 0)、余りは商のビット、FXAM は符号。他は 0 @test(x87_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
 pub(super) const fn sets_c1(op: X87) -> SetsC1 {
     match op {
-        X87::Arith { .. } | X87::ArithTo { .. } | X87::Unary(Unary::Sqrt | Unary::Round) | X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(..), .. } => SetsC1::Rounded,
+        X87::Examine | X87::Trig(_) | X87::Math(_) | X87::Scale | X87::Remainder { .. } | X87::Arith { .. } | X87::ArithTo { .. } | X87::Unary(Unary::Sqrt | Unary::Round) | X87::Store { dst: Operand::Real(_, Real::F32) | Operand::Int(..), .. } => SetsC1::Rounded,
         X87::Load(_)
         | X87::Constant(_)
         | X87::Store { .. }
@@ -260,12 +261,7 @@ pub(super) const fn sets_c1(op: X87) -> SetsC1 {
         | X87::Test
         | X87::Unary(Unary::Negate | Unary::Abs)
         | X87::Exchange(_)
-        | X87::Examine
-        | X87::Trig(_)
-        | X87::Math(_)
-        | X87::Scale
         | X87::Extract
-        | X87::Remainder { .. }
         | X87::Free { .. }
         | X87::IncrementTop
         | X87::DecrementTop => SetsC1::Zero,
@@ -306,11 +302,6 @@ pub(super) const fn fresh(op: X87) -> (u32, u32) {
         | X87::Wait
         | X87::Nop
         | X87::Examine
-        | X87::Trig(_)
-        | X87::Math(_)
-        | X87::Scale
-        | X87::Extract
-        | X87::Remainder { .. }
         | X87::Free { .. }
         | X87::IncrementTop
         | X87::DecrementTop
@@ -321,7 +312,8 @@ pub(super) const fn fresh(op: X87) -> (u32, u32) {
         | X87::Init
         | X87::ClearExceptions
         | X87::Legacy => (0, 0),
-        X87::Load(_) | X87::Constant(_) | X87::ArithTo { .. } | X87::MoveIf { .. } | X87::Unary(Unary::Negate | Unary::Abs | Unary::Sqrt) | X87::Store { dst: Operand::Int(..), truncate: true, .. } => (1, 0),
+        X87::Trig(Function::SinCos | Function::Tan) | X87::Extract => (2, 0),
+        X87::Trig(Function::Sin | Function::Cos) | X87::Math(_) | X87::Scale | X87::Remainder { .. } | X87::Load(_) | X87::Constant(_) | X87::ArithTo { .. } | X87::MoveIf { .. } | X87::Unary(Unary::Negate | Unary::Abs | Unary::Sqrt) | X87::Store { dst: Operand::Int(..), truncate: true, .. } => (1, 0),
         X87::Unary(Unary::Round) | X87::Store { dst: Operand::Int(..), truncate: false, .. } => (1, 1),
         X87::Arith { op: _, src } => (memory(src).saturating_add(1), 0),
         X87::Compare { src, .. } => (memory(src), 0),
@@ -385,6 +377,12 @@ pub(super) fn plan(block: &Block, loops: bool, mmx: bool, form: Form) -> Plan {
             continue;
         }
         let op = lifted.get();
+        // 80 ビットの値になる命令は、倍精度の形では必ず抜ける。
+        if lifted.wide() && !form.extended() {
+            plan.end.dead = true;
+            plan.loopable = false;
+            continue;
+        }
         // FNSTSW は、C1 が前の命令の丸めに遅延していれば必ず抜ける (calc.rs の x87_status_word)。
         if !plan.end.apply(lifted.moves(), loops, &mut plan.needs) || (lazy_c1 && matches!(op, X87::StoreStatus(_))) {
             plan.end.dead = true;
@@ -405,7 +403,7 @@ pub(super) fn plan(block: &Block, loops: bool, mmx: bool, form: Form) -> Plan {
                 lazy_c1 = !form.extended();
             }
         }
-        plan.status |= matches!(op, X87::Compare { .. } | X87::Test);
+        plan.status |= matches!(op, X87::Compare { .. } | X87::Test | X87::ClearExceptions);
         if !op.control() {
             plan.end.ip = Some(step.at);
             plan.ip = true;

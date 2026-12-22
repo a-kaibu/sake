@@ -20,15 +20,15 @@ impl Tier<'_> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, Operand, [Value; 2], Option<Step>, u32) -> u32)]
-    pub(super) fn x87_memory(&mut self, operand: Operand, src: [Value; 2], before: Option<Step>, step: u32) -> u32 {
+    #[flux_rs::spec(fn(&mut Self, Operand, [Value; 3], Option<Step>, u32) -> u32)]
+    pub(super) fn x87_memory(&mut self, operand: Operand, src: [Value; 3], before: Option<Step>, step: u32) -> u32 {
         if self.x87.plan.form.extended() {
             return self.x87_extended_memory(operand, src, before, step);
         }
         let l = self.x87.locals;
         let (word, wide) = (l.tmp[1], l.wide[0]);
         let value = self.x87_fresh();
-        let [low, high] = src;
+        let [low, high, _] = src;
         let quad = |tier: &mut Self| {
             tier.value(low);
             tier.op(Instruction::I64ExtendI32U);
@@ -101,7 +101,7 @@ impl Tier<'_> {
                 self.op(Instruction::LocalGet(wide));
                 self.op(Instruction::F64ConvertI64S);
             }
-            // 持ち上げない形 (80 ビット・BCD) と ST(i) は来ない (handled)。来れば命令の前で抜ける。
+            // 倍精度の形で訳さない m80 と、持ち上げない形 (BCD) と ST(i) は来ない (handled)。来れば命令の前で抜ける。
             Operand::Real(_, Real::F80) | Operand::Bcd(_) | Operand::St(_) => {
                 self.exit(before, step, Code::Interpret);
                 self.op(Instruction::F64Const(0.0.into()));
@@ -260,7 +260,7 @@ impl Tier<'_> {
     pub(super) fn x87_condition(&mut self, a: u32, b: Option<u32>, unordered: bool, before: Option<Step>, step: u32) {
         if self.x87.plan.form.extended() {
             self.x87_extended_compare(a, b, unordered, before, step);
-            return self.x87_extended_condition();
+            return self.x87_answered(CONDITION);
         }
         let sw = self.x87.locals.sw;
         self.op(Instruction::LocalGet(sw));
@@ -351,11 +351,11 @@ impl Tier<'_> {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 局所変数・歩み・欄の番号はどの値でも (Wasm の命令を書くだけ)
-    #[flux_rs::spec(fn(&mut Self, [Value; 2], Option<Step>, u32) -> ())]
-    pub(super) fn x87_load_control(&mut self, src: [Value; 2], before: Option<Step>, step: u32) {
+    #[flux_rs::spec(fn(&mut Self, [Value; 3], Option<Step>, u32) -> ())]
+    pub(super) fn x87_load_control(&mut self, src: [Value; 3], before: Option<Step>, step: u32) {
         let l = self.x87.locals;
         let word = l.tmp[1];
-        let [low, _] = src;
+        let [low, ..] = src;
         self.value(low);
         self.konst(0x1F3F);
         self.op(Instruction::I32And);

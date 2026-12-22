@@ -13,7 +13,7 @@ mod unmasked;
 pub(super) use self::env::image;
 
 use crate::f80::{Class, Exceptions, F80, Function, Integer, Precision, Rounded, Rounding, Trig};
-use crate::fpu::{C0, C1, C2, C3, EXCEPTIONS, Fpu, STACK_FAULT, condition};
+use crate::fpu::{C0, C1, C2, C3, CONDITIONS, EXCEPTIONS, Fpu, STACK_FAULT, condition, examine};
 use crate::inst::MemRef;
 use crate::inst::x87::{Arith, Constant, MoveIf, Operand, PopCount, Real, StatusTo, Unary, X87};
 use crate::state::{Flags, Reg, RegBits, RegRef, Width};
@@ -107,35 +107,21 @@ const fn constant(constant: Constant) -> (u16, u64, bool) {
     }
 }
 
-/// # 契約
-/// - 後: 定数 `which` を方向 `rounding` で 64 ビットの仮数へ丸めた値 (精度の制御は効かない) @test(x87_instructions_match_the_real_cpu)
-const fn constant_value(which: Constant, rounding: Rounding) -> F80 {
-    let (sign_exponent, significand, nearest_up) = constant(which);
-    let exact = matches!(which, Constant::One | Constant::Zero);
-    let up = match rounding {
-        Rounding::Nearest => nearest_up,
-        Rounding::Up => !exact,
-        Rounding::Down | Rounding::Zero => false,
-    };
-    F80 { significand: if up { significand.wrapping_add(1) } else { significand }, sign_exponent }
-}
-
-/// FXAM の C3・C2・C0。
-///
-/// # 契約
-/// - 後: FXAM の C3・C2・C0 (空きは 101) @test(x87_instructions_match_the_real_cpu)
-///
-/// 篩型で絞らない: 状態語のフラグの並びはビットの位置で決まり、添字・長さには使わない
-#[flux_rs::spec(fn(Option<Class>) -> u16)]
-const fn examine(class: Option<Class>) -> u16 {
-    match class {
-        Some(Class::Unsupported) => 0,
-        Some(Class::Quiet | Class::Signaling) => C0,
-        Some(Class::Normal) => C2,
-        Some(Class::Infinity) => C2 | C0,
-        Some(Class::Zero) => C3,
-        None => C3 | C0,
-        Some(Class::Denormal) => C3 | C2,
+impl Constant {
+    /// 方向 `rounding` で 64 ビットの仮数へ丸めた値。
+    ///
+    /// # 契約
+    /// - 後: 定数を方向 `rounding` で 64 ビットの仮数へ丸めた値 (精度の制御は効かない) @test(x87_instructions_match_the_real_cpu)
+    #[must_use]
+    pub const fn value(self, rounding: Rounding) -> F80 {
+        let (sign_exponent, significand, nearest_up) = constant(self);
+        let exact = matches!(self, Constant::One | Constant::Zero);
+        let up = match rounding {
+            Rounding::Nearest => nearest_up,
+            Rounding::Up => !exact,
+            Rounding::Down | Rounding::Zero => false,
+        };
+        F80 { significand: if up { significand.wrapping_add(1) } else { significand }, sign_exponent }
     }
 }
 
@@ -296,7 +282,7 @@ impl<B: Bus> Ctx<'_, B> {
         Ok(match op {
             X87::Load(src) => self.load_st(src, raised)?,
             X87::Constant(which) => {
-                self.push_value(Some(constant_value(which, rounding)), raised);
+                self.push_value(Some(which.value(rounding)), raised);
                 Done::NOTHING
             }
             X87::Store { dst, pop, truncate } => {
@@ -339,9 +325,8 @@ impl<B: Bus> Ctx<'_, B> {
             }
             X87::Examine => {
                 let fpu = self.fpu();
-                let class = fpu.st(0).map(F80::class);
-                let sign = if fpu.raw(0).negative() { C1 } else { 0 };
-                fpu.set_status_bits(C3 | C2 | C1 | C0, examine(class) | sign);
+                let shown = examine(fpu.st(0).map(F80::class), fpu.raw(0).negative());
+                fpu.set_status_bits(CONDITIONS, shown);
                 Done::NOTHING
             }
             X87::Unary(unary) => self.unary(unary, precision, rounding, raised),

@@ -9,7 +9,7 @@ use sake_cpu::fpu::{C1 as C1_BIT, LazyC1};
 use sake_ssa::ir::Step;
 use wasm_encoder::{BlockType, Instruction};
 
-use super::{C1, Fill, Locals, Plan, Second, Track};
+use super::{C1, Fill, Form, Locals, Plan, Second, Track};
 use crate::abi::{self, Code};
 use crate::emit::at;
 use crate::tier::{DONE, Tier};
@@ -126,8 +126,9 @@ impl Tier<'_> {
         self.konst(1);
         self.op(Instruction::I32And);
         self.op(Instruction::LocalSet(l.pe));
-        if !self.x87.plan.form.extended() {
-            self.x87_modes();
+        match self.x87.plan.form {
+            Form::Extended(float) => self.x87_settle_c1(float),
+            Form::Double => self.x87_modes(),
         }
         // PM を隠していて、待っている例外が無い。
         self.op(Instruction::LocalGet(l.cw));
@@ -164,7 +165,7 @@ impl Tier<'_> {
         self.op(Instruction::I32Eq);
         self.op(Instruction::I32And);
         if self.x87.plan.form.extended() {
-            // C1 が状態語のビットにある (倍精度の形のブロックが遅延したままなら、参照実行器が作ってから入り直す)。
+            // C1 が状態語のビットにある (x87_settle_c1 が作れなければ、参照実行器が作ってから入り直す)。
             self.op(Instruction::LocalGet(l.kind));
             self.op(Instruction::I32Eqz);
             self.op(Instruction::I32And);
@@ -188,6 +189,45 @@ impl Tier<'_> {
                 self.x87_load_slot(slot, home);
             }
         }
+    }
+
+    /// 倍精度の形のブロックが遅延した C1 を、`env.float` (番号 `float`) に作らせて状態語へ入れる。
+    ///
+    /// # 契約
+    /// - 後: kind が 0 でなければ、演算の番号と二つの値のビットから作った C1 を sw へ入れ、kind を 0 (知らない番号なら 1) にする命令を足す @test(a_deferred_c1_is_settled_at_the_entry_of_an_extended_block)
+    /// - 変える: self.code
+    ///
+    /// 篩型で絞らない: 関数の番号はどの値でも (Wasm の命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
+    fn x87_settle_c1(&mut self, float: u32) {
+        let l = self.x87.locals;
+        self.op(Instruction::LocalGet(l.kind));
+        self.op(Instruction::If(BlockType::Empty));
+        self.konst(crate::float::Op::LazyC1.number());
+        self.op(Instruction::LocalGet(l.kind));
+        for value in [l.c1_a, l.c1_b] {
+            self.op(Instruction::LocalGet(value));
+            self.konst(0);
+        }
+        self.op(Instruction::Call(float));
+        self.op(Instruction::LocalSet(l.tmp[0]));
+        self.op(Instruction::Drop);
+        self.op(Instruction::LocalGet(l.sw));
+        self.konst(!u32::from(C1_BIT));
+        self.op(Instruction::I32And);
+        self.op(Instruction::LocalGet(l.tmp[0]));
+        self.konst(crate::float::STATUS_SHIFT);
+        self.op(Instruction::I32ShrU);
+        self.konst(u32::from(C1_BIT));
+        self.op(Instruction::I32And);
+        self.op(Instruction::I32Or);
+        self.op(Instruction::LocalSet(l.sw));
+        // REFUSED は最上位のビット。
+        self.op(Instruction::LocalGet(l.tmp[0]));
+        self.konst(31);
+        self.op(Instruction::I32ShrU);
+        self.op(Instruction::LocalSet(l.kind));
+        self.op(Instruction::End);
     }
 
     /// 制御語から arith_ok と single_ok を作る (pe は置いてある)。

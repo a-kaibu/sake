@@ -19,7 +19,7 @@ impl<E, M> Translator<E, M> {
     /// 上限まで (翻訳する入口は数えるのをやめた時に warm から外れている)。
     ///
     /// # 契約
-    /// - 後: warm の入口を番地の順に、batch が BATCH_MOST 個になるまで最適化の段で (`extended` なら 80 ビットの形で) 翻訳し、バイト数の合計が limits.bytes 以下に収まるものを batch に足して cold と warm から外す。翻訳できない入口と、`extended` でないのに 80 ビットの形で作ると覚えた入口は warm から外す (cold には残る) @test(warm_entries_are_loaded_in_one_module) @test(a_batch_holds_at_most_batch_most_blocks) @test(random_programs_run_the_same_when_batched)
+    /// - 後: warm の入口を番地の順に、batch が BATCH_MOST 個になるまで最適化の段で (`extended` なら 80 ビットの形で) 翻訳し、バイト数の合計が limits.bytes 以下に収まるものを batch に足して cold と warm から外す。翻訳できない入口と、`extended` でないのに 80 ビットの形になる入口 (覚えているか、作って分かった) は warm から外す (cold には残る) @test(warm_entries_are_loaded_in_one_module) @test(a_batch_holds_at_most_batch_most_blocks) @test(random_programs_run_the_same_when_batched)
     /// - 変える: bus, meter, self.cold, self.warm, self.extended, self.heads, self.stats, batch
     pub(super) fn add_warm<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, gate: Option<Gate>, extended: bool, batch: &mut Vec<(Block, Tier)>, meter: &mut R) {
         let mut bytes: usize = batch.iter().map(|(block, _)| block.wasm.len()).sum();
@@ -29,7 +29,10 @@ impl<E, M> Translator<E, M> {
             if !extended && self.extended.contains(&next) {
                 continue;
             }
-            let Ok(block) = self.build(bus, next, gate, extended, meter) else { continue };
+            let Ok((block, form)) = self.build(bus, next, gate, extended, meter) else { continue };
+            if form != extended {
+                continue;
+            }
             let Some(total) = bytes.checked_add(block.wasm.len()).filter(|total| *total <= self.limits.bytes) else { continue };
             bytes = total;
             self.cold.remove(&next);

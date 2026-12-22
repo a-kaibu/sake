@@ -61,22 +61,25 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
     block
 }
 
-/// `eip` から持ち上げ、簡約と重複ロードの削減をして、最適化の段で訳す。
+/// `eip` から持ち上げ、簡約と重複ロードの削減をして、最適化の段で訳す (`extended` か、持ち上げたブロックに 80 ビットの形でしか
+/// 計算できない命令があれば、80 ビットの形で)。訳した形も返す (80 ビットの形なら真)。
 ///
 /// # 契約
 /// - 拒む: 持ち上げる命令が無ければ Empty、module を作れなければ Unemitted
-/// - 後: `eip` から持ち上げて最適化の段で訳したブロック。段ごとに計測器の枠に入る。重複ロードを除いたら `stats.deduped` を一つ足す
+/// - 後: `eip` から持ち上げて最適化の段で訳したブロックと、それが 80 ビットの形か (`extended` か、wide な命令を持つブロックなら真) @test(blocks_with_wide_instructions_take_the_extended_form)。段ごとに計測器の枠に入る。重複ロードを除いたら `stats.deduped` を一つ足す
 /// - 変える: bus, meter, stats.deduped
 /// - 失敗: 変えうる bus, meter, stats.deduped — 実行した段までの読み出しと計測は残る
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, &Compiler, &mut Stats, &mut R) -> Result<Block, Error>)]
-pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, compiler: &Compiler, stats: &mut Stats, meter: &mut R) -> Result<Block, Error> {
+#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, &Heads, bool, &mut Stats, &mut R) -> Result<(Block, bool), Error>)]
+pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, heads: &Heads, extended: bool, stats: &mut Stats, meter: &mut R) -> Result<(Block, bool), Error> {
+    let compiler = heads.compiler(extended);
     let prepared = crate::tier::prepare_with(bus, eip, gate, compiler.passes, compiler.limit, meter);
     if prepared.deduped {
         stats.deduped = stats.deduped.saturating_add(1);
     }
-    compiler.emit(&prepared, meter)
+    let extended = extended || crate::tier::wide(&prepared.block);
+    Ok((heads.compiler(extended).emit(&prepared, meter)?, extended))
 }
 
 /// 参照実行器で一つ実行する。止まったなら、その結果。

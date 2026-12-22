@@ -21,7 +21,7 @@ use sake_cpu::Reg;
 use sake_cpu::exec::{BlockLimit, Bus, Gate};
 use sake_meter::{Frame, Meter, Phase};
 use sake_ssa::demand::{FlagsWrite, demand, flags_write, state_uses};
-use sake_ssa::ir::{Block, Input, Node, Step, Un, Value};
+use sake_ssa::ir::{Block, Effect, Input, Node, Step, Un, Unit, Value, X87Step};
 use wasm_encoder::Instruction;
 
 use crate::abi::{self, Code};
@@ -519,6 +519,14 @@ pub struct Prepared {
     pub block: Block,
     /// 重複ロードの削減が読み出しを除いたか (そのときだけ簡約し直した)。
     pub deduped: bool,
+}
+
+/// 80 ビットの形でしか計算できない x87 の命令 ([`sake_ssa::ir::Lifted::wide`]) を持つブロックか。
+///
+/// # 契約
+/// - 後: そういう命令の作用が一つでもあれば真 @test(blocks_with_wide_instructions_take_the_extended_form)
+pub(crate) fn wide(block: &Block) -> bool {
+    block.effects.iter().any(|effect| matches!(effect, Effect::X87(X87Step { op: Unit::X87(lifted), .. }) if lifted.wide()))
 }
 
 /// `eip` から持ち上げ、簡約と重複ロードの削減をする (段ごとに計測器の枠に入る)。実行の統括と、生成した

@@ -72,12 +72,14 @@ pub enum Float {
     },
 }
 
-/// 広い読み書き (SSE の 64・128 ビットのメモリのオペランド) の大きさ。
+/// 広い読み書き (SSE の 64・128 ビットと x87 の 64・80 ビットのメモリのオペランド) の大きさ。
 #[flux_rs::reflect]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Span {
     /// 8 バイト (32 ビットの欄が二つ)。
     Eight,
+    /// 10 バイト (32 ビットの欄が三つ。最後の欄は下位 16 ビットだけが読んだ値で、上位はどの値でもありうる)。
+    Ten,
     /// 16 バイト (32 ビットの欄が四つ)。
     Sixteen,
 }
@@ -86,12 +88,13 @@ impl Span {
     /// バイト数。
     ///
     /// # 契約
-    /// - 後: Eight は 8、Sixteen は 16 @test(sse_blocks_match_the_reference) @flux
+    /// - 後: Eight は 8、Ten は 10、Sixteen は 16 @test(sse_blocks_match_the_reference) @flux
     #[must_use]
-    #[flux_rs::spec(fn(Span[@s]) -> u32[if s == Span::Eight { 8 } else { 16 }])]
+    #[flux_rs::spec(fn(Span[@s]) -> u32[if s == Span::Eight { 8 } else if s == Span::Ten { 10 } else { 16 }])]
     pub const fn bytes(self) -> u32 {
         match self {
             Span::Eight => 8,
+            Span::Ten => 10,
             Span::Sixteen => 16,
         }
     }
@@ -99,12 +102,13 @@ impl Span {
     /// 32 ビットの欄の数。
     ///
     /// # 契約
-    /// - 後: Eight は 2、Sixteen は 4 @test(sse_blocks_match_the_reference) @flux
+    /// - 後: Eight は 2、Ten は 3、Sixteen は 4 @test(sse_blocks_match_the_reference) @flux
     #[must_use]
-    #[flux_rs::spec(fn(Span[@s]) -> u8[if s == Span::Eight { 2 } else { 4 }])]
+    #[flux_rs::spec(fn(Span[@s]) -> u8[if s == Span::Eight { 2 } else if s == Span::Ten { 3 } else { 4 }])]
     pub const fn lanes(self) -> u8 {
         match self {
             Span::Eight => 2,
+            Span::Ten => 3,
             Span::Sixteen => 4,
         }
     }
