@@ -674,8 +674,8 @@ impl Exec<'_> {
             | Op::MulDiv { .. }
             | Op::DoubleShift { .. }
             | Op::Bit { .. }
-            | Op::Pushad
-            | Op::Popad
+            | Op::Pushad { .. }
+            | Op::Popad { .. }
             | Op::Pushf { .. }
             | Op::Popf { .. }
             | Op::Str { .. }
