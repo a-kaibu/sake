@@ -1,3 +1,0 @@
-LIBRARY WINMM.dll
-EXPORTS
-waveInGetNumDevs@0

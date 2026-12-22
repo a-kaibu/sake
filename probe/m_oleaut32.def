@@ -1,3 +1,0 @@
-LIBRARY OLEAUT32.dll
-EXPORTS
-SysAllocString@4

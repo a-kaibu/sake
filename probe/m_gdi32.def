@@ -1,3 +1,0 @@
-LIBRARY GDI32.dll
-EXPORTS
-GetStockObject@4

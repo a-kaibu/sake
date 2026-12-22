@@ -147,11 +147,11 @@ pub const REAL_TIME: [&str; 2] = ["std::time", "std::thread::sleep"];
 /// 道筋 `patterns` (と、マクロ `macros`、メソッド `methods`、`foreign` なら外の関数の宣言) に触れる所。行と、触れたもの。
 fn touches(path: &str, text: &str, patterns: &[&str], macros: &[&str], methods: &[&str], foreign: bool, report: &mut Report) -> Vec<(usize, String)> {
     let Some(facts) = syntax::facts(path, text, report) else { return Vec::new() };
-    let mut found: Vec<(usize, String)> = facts.paths.into_iter().filter(|(_, used)| patterns.iter().any(|pattern| syntax::reaches(used, pattern))).collect();
-    found.extend(facts.macros.into_iter().filter(|(_, name)| name.rsplit("::").next().is_some_and(|last| macros.contains(&last))).map(|(line, name)| (line, format!("{name}!"))));
-    found.extend(facts.methods.into_iter().filter(|(_, name)| methods.contains(&name.as_str())).map(|(line, name)| (line, format!(".{name}()"))));
+    let mut found: Vec<(usize, String)> = facts.paths.iter().filter(|(_, used)| patterns.iter().any(|pattern| syntax::reaches(used, pattern))).cloned().collect();
+    found.extend(facts.macros.iter().filter(|(_, name)| name.rsplit("::").next().is_some_and(|last| macros.contains(&last))).map(|(line, name)| (*line, format!("{name}!"))));
+    found.extend(facts.methods.iter().filter(|(_, name)| methods.contains(&name.as_str())).map(|(line, name)| (*line, format!(".{name}()"))));
     if foreign {
-        found.extend(facts.foreign.into_iter().map(|line| (line, "extern { .. } (外の関数)".to_owned())));
+        found.extend(facts.foreign.iter().map(|line| (*line, "extern { .. } (外の関数)".to_owned())));
     }
     found.sort();
     found.dedup_by_key(|(line, _)| *line);
@@ -274,7 +274,8 @@ pub fn mutable_globals(repo: &Repo, report: &mut Report) {
         listed_files_exist(repo, &component, &component.thread_locals, "thread_locals", report);
         listed_files_exist(repo, &component, &component.process_globals, "process_globals", report);
         for (relative, path, text) in sources(repo, &component) {
-            for (line, kind) in syntax::facts(path, text, report).map_or_default(|facts| facts.globals) {
+            let Some(facts) = syntax::facts(path, text, report) else { continue };
+            for &(line, kind) in &facts.globals {
                 let (allowed, what) = match kind {
                     Global::Thread => (&component.thread_locals, "thread_local! は thread_locals"),
                     Global::Process => (&component.process_globals, "プロセスで共有する可変な static は process_globals"),

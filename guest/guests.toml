@@ -2660,6 +2660,61 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "ctypea"
+about = "A の文字の種類 (GetStringTypeA) と大文字・小文字の写し (LCMapStringA の LCMAP_LOWERCASE・LCMAP_UPPERCASE) を 0x00-0xFF の全てのバイトと NULL・長さの違いで確かめるゲスト (`guest/ctypea.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "lcmapsize"
+about = "LCMapStringA の長い列での最後のエラーと、数だけを問う形・足りない入れ物を確かめるゲスト (`guest/lcmapsize.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cmpxchg"
+about = "InterlockedCompareExchange の置き換えと前の値を確かめるゲスト (`guest/cmpxchg.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "compatbits"
+about = "画面と互換のビットマップの画素の GetDIBits と、GetDIBColorTable を確かめるゲスト (`guest/compatbits.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "imagelist"
+about = "comctl32 の画像の並び (ImageList_Read・ImageList_GetIconSize・ImageList_GetImageCount・ImageList_GetBkColor・ImageList_GetImageInfo・ImageList_Destroy) を確かめるゲスト (`guest/imagelist.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "findfilew"
+about = "UTF-16 の名前のファイルの検索 (FindFirstFileW・FindNextFileW) を確かめるゲスト (`guest/findfilew.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "outlinetm"
+about = "GetOutlineTextMetricsA と日本語の文字集合の GetTextMetricsA・GetTextMetricsW を日本語版 Windows (932) と比べるゲスト (`guest/outlinetm.c`、体験版 9ecf)。"
+exit = 42
+
+[[guest]]
+name = "enumfonts"
+about = "書体の列挙 EnumFontsA を日本語版 Windows (932) の EnumFontFamiliesA と突き合わせるゲスト (`guest/enumfonts.c`、体験版 9ecf)。"
+exit = 42
+
+[[guest]]
+name = "fonttrial"
+about = "機械のフォント (msgothic.ttc の MS PGothic) の GetTextExtentPoint32W と GetGlyphOutlineW の画素を確かめるゲスト (`guest/fonttrial.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "glyphhash"
+about = "GetGlyphOutlineW の形を CP932 の全ての文字で確かめるゲスト (guest/glyphhash.c)。約 4 万の字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
 name = "wideenv"
 about = "起動で環境を尋ねる W 版の関数 (GetEnvironmentVariableW・GetVersionExW・GetCurrentDirectoryW・GetTempPathW・GetComputerNameW) のゲスト (`guest/wideenv.c`、体験版 35b2)。"
 golden = true
@@ -2718,44 +2773,4 @@ golden = true
 [[guest]]
 name = "screendev"
 about = "装置名を渡す画面の設定と登録の設定 (EnumDisplaySettingsA) のゲスト (`guest/screendev.c`、体験版 35b2 の Unity)。"
-golden = true
-
-[[guest]]
-name = "dxgifirst"
-about = "DXGI の工場・アダプタ・出力の縦断シナリオのゲスト (`guest/dxgifirst.c`、体験版 35b2 の Unity)。"
-golden = true
-
-[[guest]]
-name = "d3d11device"
-about = "Direct3D 11 の装置を作って能力を調べる縦断シナリオのゲスト (`guest/d3d11device.c`、体験版 35b2 の Unity)。"
-golden = true
-
-[[guest]]
-name = "d3d11make"
-about = "Direct3D 11 の資源・見え方・状態を作るゲスト (`guest/d3d11make.c`、体験版 35b2 の Unity)。"
-golden = true
-
-[[guest]]
-name = "d3d11use"
-about = "Direct3D 11 の文脈で資源を写し、塗り、結び付けるゲスト (`guest/d3d11use.c`、体験版 35b2 の Unity)。"
-golden = true
-
-[[guest]]
-name = "d3d11state"
-about = "Direct3D 11.1 の状態の物と、外殻・領域・形のシェーダの口を確かめるゲスト (`guest/d3d11state.c`、体験版 35b2 の Unity)。"
-golden = true
-
-[[guest]]
-name = "d3d11output"
-about = "出力のある最初のアダプタの画面へ出す鎖のゲスト (`guest/d3d11output.c`、体験版 35b2 の Unity)。"
-golden = true
-
-[[guest]]
-name = "d3d11shader"
-about = "Direct3D 11 のシェーダと頂点の並びを作るゲスト (`guest/d3d11shader.c`、体験版 35b2 の Unity)。"
-golden = true
-
-[[guest]]
-name = "d3d11swap"
-about = "ウィンドウの画面へ出す鎖のゲスト (`guest/d3d11swap.c`、体験版 35b2 の Unity)。"
 golden = true

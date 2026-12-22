@@ -1,3 +1,0 @@
-LIBRARY ADVAPI32.dll
-EXPORTS
-RegCloseKey@4

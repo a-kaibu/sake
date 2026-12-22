@@ -1,3 +1,0 @@
-LIBRARY IMM32.dll
-EXPORTS
-ImmGetDefaultIMEWnd@4

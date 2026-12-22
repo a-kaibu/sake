@@ -77,6 +77,7 @@ mod link_sets;
 mod then_snapshots;
 mod arch_doc;
 mod clippy_conf;
+mod outside_locks;
 mod fallbacks;
 mod lint_classes;
 mod evict;
@@ -243,8 +244,14 @@ pub struct Report {
     trees: Trees,
 }
 
-/// 読んだ構文木。内容そのもので引く (ハッシュの衝突で別のファイルの木を返さない)。
-pub(crate) type Trees = BTreeMap<String, std::rc::Rc<syn::File>>;
+/// 読んだファイル。内容そのもので引く (ハッシュの衝突で別のファイルの木を返さない)。
+pub(crate) type Trees = BTreeMap<String, Tree>;
+
+/// 一つのファイルの構文木と、そこから集めた事実。事実は木だけで決まるので、最初に要る時に一度だけ集める。
+pub(crate) struct Tree {
+    file: std::rc::Rc<syn::File>,
+    facts: std::cell::OnceCell<std::rc::Rc<syntax::Facts>>,
+}
 
 impl std::fmt::Debug for Report {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -262,12 +269,22 @@ impl Report {
     /// `text` を読んだ構文木。同じ報告では同じ内容を読み直さない (lint の自己試験は壊し方ごとに全てのファイルを
     /// 読み直し、変わるのは一つのファイルだけ)。
     pub(crate) fn parsed(&mut self, text: &str) -> syn::Result<std::rc::Rc<syn::File>> {
-        if let Some(file) = self.trees.get(text) {
-            return Ok(std::rc::Rc::clone(file));
+        self.tree(text).map(|tree| std::rc::Rc::clone(&tree.file))
+    }
+
+    /// `text` の事実。構文木と同じく、同じ内容からは一度だけ集める。
+    pub(crate) fn facts(&mut self, text: &str) -> syn::Result<std::rc::Rc<syntax::Facts>> {
+        self.tree(text).map(|tree| std::rc::Rc::clone(tree.facts.get_or_init(|| std::rc::Rc::new(syntax::Facts::of(&tree.file)))))
+    }
+
+    fn tree(&mut self, text: &str) -> syn::Result<&Tree> {
+        match self.trees.entry(text.to_owned()) {
+            std::collections::btree_map::Entry::Occupied(known) => Ok(known.into_mut()),
+            std::collections::btree_map::Entry::Vacant(place) => {
+                let file = std::rc::Rc::new(syn::parse_file(text)?);
+                Ok(place.insert(Tree { file, facts: std::cell::OnceCell::new() }))
+            }
         }
-        let file = std::rc::Rc::new(syn::parse_file(text)?);
-        self.trees.insert(text.to_owned(), std::rc::Rc::clone(&file));
-        Ok(file)
     }
 
     /// 違反を一つ記録する。

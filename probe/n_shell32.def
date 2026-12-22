@@ -1,4 +1,0 @@
-LIBRARY SHELL32.dll
-EXPORTS
-SHGetKnownFolderPath@16
-SHGetFolderPathW@20

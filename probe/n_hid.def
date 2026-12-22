@@ -1,3 +1,0 @@
-LIBRARY HID.DLL
-EXPORTS
-HidD_GetHidGuid@4

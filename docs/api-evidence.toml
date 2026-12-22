@@ -93,6 +93,36 @@ kani = "release_step_rule"
 domain = "スレッドの種類と全ての u32 の回数。スレッドの表は guest/winrtinit.c の縦断試験。"
 
 [[check]]
+apis = ["comctl32!ImageList_GetImageInfo"]
+clauses = []
+kani = "imagelist_cell"
+domain = "16 ビットの番号と 8 ビットの大きさ"
+
+[[check]]
+apis = ["comctl32!ImageList_Read", "comctl32!ImageList_Destroy", "comctl32!ImageList_GetBkColor", "comctl32!ImageList_GetIconSize", "comctl32!ImageList_GetImageCount", "comctl32!ImageList_GetImageInfo"]
+clauses = []
+kani = "imagelist_handles"
+domain = "任意の 32 ビットの最も大きいハンドルと、並びの無い場合"
+
+[[check]]
+apis = ["comctl32!ImageList_Read"]
+clauses = []
+kani = "imagelist_chunk"
+domain = "任意の 32 ビットの残りと 4096 までの行の幅"
+
+[[check]]
+apis = ["comctl32!ImageList_Read"]
+clauses = []
+kani = "imagelist_opening"
+domain = "任意の 28 バイトの見出し"
+
+[[check]]
+apis = ["comctl32!ImageList_Read"]
+clauses = []
+kani = "imagelist_order"
+domain = "三つの印と色表の有無の全て"
+
+[[check]]
 apis = ["comctl32!InitCommonControls", "comctl32!InitCommonControlsEx"]
 clauses = []
 kani = "comctl_init_decision"
@@ -369,15 +399,98 @@ kani = "gdi_screen_bits_spare"
 domain = "GetBitmapBits の 32 ビットの並び (青・緑・赤・残した上の 8 ビット)"
 
 [[check]]
-apis = ["gdi32!GetCharWidth32A", "gdi32!GetTextExtentPoint32A", "gdi32!GetTextMetricsA"]
+apis = ["gdi32!GetCharWidth32A", "gdi32!GetTextExtentPoint32A", "gdi32!GetTextExtentPoint32W", "gdi32!GetTextMetricsA"]
 clauses = []
 kani = "gdi_system_scaled"
+
+[[check]]
+apis = ["gdi32!GetDIBColorTable", "gdi32!SetDIBColorTable"]
+clauses = []
+kani = "gdi_color_entries"
+domain = "任意の始まりと数と色表の長さ"
+
+[[check]]
+apis = ["gdi32!GetDIBits", "gdi32!PatBlt"]
+clauses = []
+kani = "gdi_spare_painted"
+domain = "3 画素の装置のビットマップと、塗る範囲・測っていない描画の範囲・値の全て"
 
 [[check]]
 apis = ["gdi32!GetDIBits", "gdi32!SetDIBits"]
 clauses = ["GDI.DIBITS.GET", "GDI.DIBITS.SET", "GDI.FMT.LAYOUT"]
 test = "sake win::gdi32::device::dibits::tests::all_scanline_orders_and_offsets"
 domain = "高さ 1..4、全ての開始行 0..高さ と行数 0..高さ+1、両向きの走査線を 7 形式 × 7 形式で照合。色変換・ゲストメモリは除く"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineA", "gdi32!GetGlyphOutlineW"]
+clauses = []
+kani = "gdi_glyphmetrics_bytes"
+domain = "任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW", "gdi32!TextOutA"]
+clauses = []
+kani = "gdi_scan_corner"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW"]
+clauses = []
+kani = "gdi_form_clamped"
+domain = "任意の 32 ビットの空でない二つの範囲"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW"]
+clauses = []
+kani = "gdi_form_covered"
+domain = "任意の 32 ビットの両端"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW"]
+clauses = []
+kani = "gdi_form_packed"
+domain = "任意の濃さの 10 画素と四つの形"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW"]
+clauses = []
+kani = "gdi_form_pixels"
+domain = "任意の 32 ビットの標本の範囲と 1・2・4・8 の標本の数"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW"]
+clauses = []
+kani = "gdi_form_shades"
+domain = "全ての 32 ビットの GGO の番号"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW"]
+clauses = []
+kani = "gdi_form_sizes"
+domain = "四つの形と任意の 32 ビットの大きさと 16 ビットの em の単位"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW"]
+clauses = []
+kani = "gdi_form_smear"
+domain = "任意の濃さの 4 画素と四つの形"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW"]
+clauses = []
+kani = "gdi_form_stride"
+domain = "四つの形と 2^20 までの幅"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW"]
+clauses = []
+kani = "gdi_hinted_units"
+domain = "全ての f32 のビットと、任意の i16 / 128"
+
+[[check]]
+apis = ["gdi32!GetGlyphOutlineW"]
+clauses = []
+kani = "gdi_scan_nearest"
+domain = "任意の 16 ビットの分子と 8 ビットの分母"
 
 [[check]]
 apis = ["gdi32!GetObjectA"]
@@ -389,6 +502,24 @@ apis = ["gdi32!GetObjectA"]
 clauses = []
 kani = "gdi_dib_section_rest"
 domain = "全ての DIB"
+
+[[check]]
+apis = ["gdi32!GetOutlineTextMetricsA"]
+clauses = []
+kani = "gdi_outline_fits"
+domain = "任意の全体の大きさと出力先の大きさ"
+
+[[check]]
+apis = ["gdi32!GetOutlineTextMetricsA"]
+clauses = []
+kani = "gdi_outline_language"
+domain = "二つの既定のコードページ"
+
+[[check]]
+apis = ["gdi32!GetOutlineTextMetricsA"]
+clauses = []
+kani = "gdi_outline_scaled"
+domain = "任意の符号付き 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048"
 
 [[check]]
 apis = ["gdi32!GetPixel", "gdi32!SetPixel", "oleaut32!IPicture::Render", "user32!FillRect"]
@@ -450,11 +581,6 @@ domain = "全ての形"
 apis = ["gdi32!TextOutA"]
 clauses = []
 kani = "gdi_folded_levels"
-
-[[check]]
-apis = ["gdi32!TextOutA"]
-clauses = []
-kani = "gdi_scan_corner"
 
 [[check]]
 apis = ["gdi32!TextOutA"]
@@ -701,10 +827,10 @@ kani = "expand_fit_rule"
 domain = "ExpandEnvironmentStringsA の書き先の大きさと答え (UTF-16 の単位の数・ANSI のバイトの数・大きさの全ての値)"
 
 [[check]]
-apis = ["kernel32!FindFirstFileA"]
+apis = ["kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW"]
 clauses = []
 kani = "find_dot_entries"
-domain = "FindFirstFileA の . と .. の数"
+domain = "一覧の . と .. の数"
 
 [[check]]
 apis = ["kernel32!FindResourceW"]
@@ -816,7 +942,7 @@ kani = "thread_objects"
 domain = "任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。"
 
 [[check]]
-apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA"]
+apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA", "kernel32!FindFirstFileW", "kernel32!FindNextFileW"]
 clauses = []
 kani = "file_attribute_bits_of_files"
 domain = "ファイルの属性のビット"
@@ -979,6 +1105,18 @@ apis = ["kernel32!GetStartupInfoW"]
 clauses = []
 kani = "wide_append_layout"
 domain = "GetStartupInfoW の UTF-16 の名前を作る append_wide の短い列。名前の中身は guest/modules.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!GetStringTypeA", "kernel32!LCMapStringA"]
+clauses = []
+kani = "ansi_regions"
+domain = "全ての 32 ビットの地域と二つの既定のコードページ"
+
+[[check]]
+apis = ["kernel32!GetStringTypeA", "kernel32!LCMapStringA"]
+clauses = []
+kani = "ansi_western_round_trip"
+domain = "全ての 256 バイトと U+0191"
 
 [[check]]
 apis = ["kernel32!GetSystemDefaultLCID"]
@@ -1160,6 +1298,12 @@ apis = ["kernel32!IsWow64Process"]
 clauses = []
 kani = "processor_wow64_answer"
 domain = "IsWow64Process の答え"
+
+[[check]]
+apis = ["kernel32!LCMapStringA"]
+clauses = []
+kani = "ansi_narrowed_fits"
+domain = "任意の二つの単位と、無いか 0 から 3 バイトの入れ物 (1252)"
 
 [[check]]
 apis = ["kernel32!LCMapStringEx"]

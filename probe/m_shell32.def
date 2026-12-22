@@ -1,3 +1,0 @@
-LIBRARY SHELL32.dll
-EXPORTS
-SHGetMalloc@4

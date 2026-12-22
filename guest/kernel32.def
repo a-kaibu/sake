@@ -41,7 +41,9 @@ FileTimeToLocalFileTime@8
 FileTimeToSystemTime@8
 FindClose@4
 FindFirstFileA@8
+FindFirstFileW@8
 FindNextFileA@8
+FindNextFileW@8
 FindResourceA@12
 FindResourceW@12
 FlsAlloc@4
@@ -110,6 +112,7 @@ GetProcessHeap@0
 GetStartupInfoA@4
 GetStartupInfoW@4
 GetStdHandle@4
+GetStringTypeA@20
 GetStringTypeW@16
 GetSystemDefaultLCID@0
 GetSystemDefaultLangID@0

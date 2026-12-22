@@ -1,3 +1,0 @@
-LIBRARY DNSAPI.dll
-EXPORTS
-DnsFree@8
