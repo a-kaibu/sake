@@ -241,6 +241,53 @@ const fn source(encoding: Encoding, size: Size, other: bool) -> Encoding {
     }
 }
 
+/// 16 ビットの wsprintf の書式が読む引数の一つ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win) enum Argument {
+    /// `l` の付かない `%d`・`%i`。
+    Signed,
+    /// `l` の付かない `%u`・`%x`・`%X`・`%c`。
+    Unsigned,
+    /// `l` の付く数。
+    Long,
+    /// `%s`。
+    Text,
+}
+
+/// 16 ビットの wsprintf の書式 `format` が読む引数の並び。
+///
+/// # 契約
+/// - 拒む: 32 ビットの Windows で増えた字 (`w`・`t`・`I`・`p`・`S`・`C`) を使う書式と、`l` の付く文字か文字列があれば `None`
+/// - 後: 引数を読む書式ごとに一つ、書いた順 @test(sake::win16 strings_are_copied_and_formatted) @test(sake::win16 later_formats_stop)
+///
+/// 篩型で絞らない: 書式はゲストのバイトで、u8 の全ての値をとる
+#[flux_rs::spec(fn(&[u8]) -> Option<Vec<Argument>>)]
+pub(in crate::win) fn arguments(format: &[u8]) -> Option<Vec<Argument>> {
+    let units: Vec<u16> = format.iter().copied().map(u16::from).collect();
+    let mut out = Vec::new();
+    let mut at = 0usize;
+    while let Some(&unit) = units.get(at) {
+        at = at.saturating_add(1);
+        if ascii(unit) != Some(b'%') {
+            continue;
+        }
+        let (found, after) = piece(&units, at);
+        if units.get(at..after)?.iter().any(|&unit| matches!(ascii(unit), Some(b'w' | b't' | b'I' | b'p' | b'S' | b'C'))) {
+            return None;
+        }
+        at = after;
+        let Piece::Convert(kind, spec) = found else { continue };
+        out.push(match (kind, spec.size) {
+            (Kind::Text | Kind::Character, Size::Long) => return None,
+            (Kind::Text, _) => Argument::Text,
+            (_, Size::Long) => Argument::Long,
+            (Kind::Signed, _) => Argument::Signed,
+            _ => Argument::Unsigned,
+        });
+    }
+    Some(out)
+}
+
 /// 文字種 `source` の `%c` の引数 `value` の一単位。
 ///
 /// # 契約

@@ -246,8 +246,8 @@ pub(super) enum Shown {
 /// 一つのテキストの形式。
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Format {
-    /// 作った工場のポインタ。
-    pub(super) factory: u32,
+    /// 書体の集まりのポインタ。
+    pub(super) collection: u32,
     /// フォントのファミリーの名前 (渡されたまま)。
     pub(super) family: Vec<u16>,
     /// 地域の名前 (ASCII の英字は小文字)。
@@ -273,9 +273,9 @@ impl Format {
     ///
     /// 篩型で絞らない: 性質はどの値でも (持つだけ)
     #[flux_rs::spec(fn(u32, Vec<u16>, Vec<u16>, Design) -> Self)]
-    pub(super) const fn new(factory: u32, family: Vec<u16>, locale: Vec<u16>, design: Design) -> Format {
+    pub(super) const fn new(collection: u32, family: Vec<u16>, locale: Vec<u16>, design: Design) -> Format {
         Format {
-            factory,
+            collection,
             family,
             locale,
             design,

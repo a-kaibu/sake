@@ -1,19 +1,23 @@
 //! IDWriteTextFormat から IDWriteTextFormat3 の、性質を据える・読む方法。値の範囲は [`super::format`] が決める。
 
-use super::api::E_INVALIDARG;
+use kome::Resource;
+
+use super::api::{E_INVALIDARG, answered};
 use super::cases::DwriteCase;
 use super::format::{Choice, Copy, Format, Shown, Spacing, Trimming, copy};
+use super::held::{kind_at, referenced};
 use super::object::Kind;
 use super::{Dwrite, real};
 use crate::end::End;
-use crate::guest::{Va, le_bytes};
+use crate::guest::{Va, host_len, le_bytes};
 use crate::win::Reply;
+use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::ctx::Ctx;
 use crate::win::ole32::com::S_OK;
 
 /// 入れ物が足りない失敗 (HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER))。
-const SHORT_BUFFER: u32 = 0x8007_007A;
+pub(super) const SHORT_BUFFER: u32 = 0x8007_007A;
 
 /// ポインタ `this` の形式。
 ///
@@ -25,10 +29,8 @@ const SHORT_BUFFER: u32 = 0x8007_007A;
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ctx<Dwrite>, &str, u32) -> Result<&Format, End>)]
 fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a Format, End> {
-    match ctx.dll().objects.kind_ref(this) {
-        Some(Kind::Format(format)) => Ok(format),
-        Some(Kind::Factory { .. } | Kind::Params(_) | Kind::Substitution) | None => Err(unsupported(api, DwriteCase::NotObject)),
-    }
+    let Kind::Format(format) = kind_at(ctx, api, this)? else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    Ok(format)
 }
 
 /// ポインタ `this` の形式を、書き換えられる形で借りる。
@@ -42,10 +44,8 @@ fn format<'a>(ctx: &'a Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Res
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<&mut Format, End>)]
 fn format_mut<'a>(ctx: &'a mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<&'a mut Format, End> {
-    match ctx.dll_mut().objects.kind_mut(this) {
-        Some(Kind::Format(format)) => Ok(format),
-        Some(Kind::Factory { .. } | Kind::Params(_) | Kind::Substitution) | None => Err(unsupported(api, DwriteCase::NotObject)),
-    }
+    let Some(Kind::Format(format)) = ctx.dll_mut().objects.kind_mut(this) else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    Ok(format)
 }
 
 /// 受けたかの答え。
@@ -94,11 +94,27 @@ fn chosen(ctx: &Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, choice: Choic
 ///
 /// 篩型で絞らない: 番地と語はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, &[u32]) -> Result<Reply, End>)]
-fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Result<Reply, End> {
+pub(super) fn given(ctx: &mut Ctx<'_, '_, Dwrite>, out: Va, words: &[u32]) -> Result<Reply, End> {
     Ok(match ctx.write_or_raise(out, words.iter().flat_map(|word| word.to_le_bytes()).collect::<Vec<u8>>().as_slice())? {
         Ok(()) => Reply::Return(S_OK),
         Err(reply) => reply,
     })
+}
+
+/// ゲストの `at` から、一つ `each` バイトの要素を `count` 個読む。
+///
+/// # 契約
+/// - 拒む: 大きさがホストの番地に収まらなければ `Limit`
+/// - 後: バイト列。読めなければ access violation の答え @test(sake::guests dwface::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる
+///
+/// 篩型で絞らない: 番地と大きさはどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Va, (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End>)]
+pub(super) fn read_items(ctx: &mut Ctx<'_, '_, Dwrite>, at: Va, (count, each): (u32, usize)) -> Result<Result<Vec<u8>, Reply>, End> {
+    let size = host_len(count).checked_mul(each).ok_or(End::Limit(Resource::BackingBytes))?;
+    let (process, place) = (ctx.process(), ctx.at());
+    abi::read_vec(process, ctx.env(), at, size).or_raise(place)
 }
 
 /// 名前の単位の数を、ゲストの 32 ビットの数で。
@@ -123,10 +139,24 @@ pub(super) fn measured(length: usize) -> Result<u32, End> {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, Vec<u16>, (Va, u32)) -> Result<Reply, End>)]
-fn name(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, mut units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
+pub(super) fn name(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
     if out.get() == 0 {
         return Err(unsupported(api, DwriteCase::NullNameBuffer));
     }
+    name_written(ctx, units, (out, size))
+}
+
+/// 名前 `units` を `size` 単位の入れ物 `out` へ写す。NULL の入れ物も書けない番地として扱う。
+///
+/// # 契約
+/// - 拒む: 名前の長さが 32 ビットを超えれば `End`。書けなければ access violation
+/// - 後: 入れば終わりの 0 まで書いて S_OK。足りなければ `size` - 1 単位と 0 を書いて (0 なら何も書かずに) HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)。大きさが 0x7FFFFFFF を超えれば 0 だけを書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, Vec<u16>, (Va, u32)) -> Result<Reply, End>)]
+pub(super) fn name_written(ctx: &mut Ctx<'_, '_, Dwrite>, mut units: Vec<u16>, (out, size): (Va, u32)) -> Result<Reply, End> {
     let length = measured(units.len())?;
     let result = match copy(length, size) {
         Copy::Nothing => return Ok(Reply::Return(SHORT_BUFFER)),
@@ -704,6 +734,23 @@ pub(super) fn set_font_fallback(ctx: &mut Ctx<'_, '_, Dwrite>, (this, fallback):
         return Err(unsupported(API, DwriteCase::GuestFallback));
     }
     Ok(Reply::Return(S_OK))
+}
+
+/// IDWriteTextFormat::GetFontCollection。
+///
+/// # 契約
+/// - 拒む: 形式でないポインタか、ゲストが集まりを多く放して忘れていれば `End`。書けなければ access violation
+/// - 後: 作ったときに持った集まりの参照を一つ増やしてから書いて S_OK (書けなくても参照は増えたまま) @test(sake::guests dwcollect::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va)) -> Result<Reply, End>)]
+pub(super) fn get_font_collection(ctx: &mut Ctx<'_, '_, Dwrite>, (this, out): (u32, Va)) -> Result<Reply, End> {
+    const API: &str = "IDWriteTextFormat::GetFontCollection";
+    let collection = format(ctx, API, this)?.collection;
+    referenced(ctx, API, collection)?;
+    answered(ctx, out, collection)
 }
 
 /// IDWriteTextFormat::GetFontFallback。

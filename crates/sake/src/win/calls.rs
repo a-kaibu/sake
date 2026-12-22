@@ -131,6 +131,8 @@ impl Windows {
                 let reply = winmm::timer::service(self, env, thread)?;
                 return self.reply(env, thread, frame, reply);
             }
+            GateTarget::Segmented => return self.resume16(env, thread, cpu.reg(Reg::Eax)),
+            GateTarget::Procedure(procedure) => return self.procedure16(env, thread, procedure),
             GateTarget::Missing { module, symbol } => {
                 return Err(End::Unsupported(Unsupported::Import { module, symbol }));
             }

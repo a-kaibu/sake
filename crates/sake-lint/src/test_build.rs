@@ -80,7 +80,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append("crates/sake/tests/common/scenario.rs", "fn again(host: &mut FakeHost) { sake::run::run_with(host, &mut Reference, &[], Options::default()); }"),
         |repo| repo.edit("crates/sake/tests/vmfail.rs", |text| text.replace("impl Executor for CappedReference", "impl Other for CappedReference")),
         |repo| repo.edit(GUESTS, |text| text.replacen("super::any_working_host_matches_windows($index);", "proptest!(|(behavior in super::behaviors::behaviors())| {});", 1)),
-        |repo| repo.edit(BUILD, |text| text.replace("sake_guestbuild::each(&list, |entry| {", "list.iter().try_for_each(|entry| {")),
+        |repo| repo.edit(BUILD, |text| text.replace("sake_guestbuild::each(&list, |entry| ", "list.iter().try_for_each(|entry| ")),
         |repo| repo.append(LINT_TESTS, "#[test]\nfn one_more_group() {\n    rule_breakages_are_detected(&repo(), 1);\n}"),
     ],
 };
