@@ -28,7 +28,7 @@ fn path_grid(repo: &Repo, report: &mut Report) {
         report.add(TABLE, 1, "パスの関数の表が無い");
         return;
     }
-    let names = table_names(repo.text(TABLE));
+    let names = crate::apis::table_names(repo.text(TABLE), "Shlwapi");
     if names.is_empty() {
         report.add(TABLE, 1, "パスの関数の表に関数が無い");
     }

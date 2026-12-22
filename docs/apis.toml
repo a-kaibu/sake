@@ -371,7 +371,7 @@ verified = ["d3d9caps.golden: caps.0x00000000, caps.0x00000001, caps.0x00000002,
 module = "d3d9"
 name = "IDirect3D9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9caps.golden: release", "d3d9init.golden: d3d.release, getd3d.release"]
 
 [[api]]
@@ -380,6 +380,13 @@ name = "IDirect3DDevice9::AddRef"
 contract = "参照を一つ増やした後の数。"
 unsupported = ["D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: dev.refs"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::BeginScene"
+contract = "場面の外なら場面を始めて D3D_OK、場面の中なら D3DERR_INVALIDCALL で何も変えない。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9state.golden: scene.begin, begin, begin.again, scene.error"]
 
 [[api]]
 module = "d3d9"
@@ -394,6 +401,20 @@ name = "IDirect3DDevice9::CreateOffscreenPlainSurface"
 contract = "参照 1 の、画素の全て 0 の新しい面。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::PlainSurface", "D3d9Case::SharedHandle", "D3d9Case::UnwritableOut"]
 verified = ["d3d9init.golden: memory, memory.desc"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::CreatePixelShader"
+contract = "ps_1_1 の決まりに合う語の列から、参照 1 の新しいピクセルシェーダーを作り、装置の参照を一つ増やす。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::PixelShaderCode", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
+verified = ["d3d9shade.golden: shader, shader.error, shader.refs, shader.apart, dev.refs"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::CreateRenderTarget"
+contract = "X8R8G8B8 で標本を重ねない描く先の面を、画素の全て 0、参照 1 で作って D3D_OK。装置の参照が一つ増える。一辺が 0 なら NULL を書いて D3DERR_INVALIDCALL。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::SharedHandle", "D3d9Case::TargetShape", "D3d9Case::UnwritableOut"]
+verified = ["d3d9frame.golden: rendertarget, rendertarget.desc, rendertarget.refs, rendertarget.zero, rendertarget.zero.out"]
 
 [[api]]
 module = "d3d9"
@@ -422,6 +443,34 @@ name = "IDirect3DDevice9::CreateVertexDeclaration"
 contract = "参照 1 の新しい頂点の宣言 (同じ要素でも別のオブジェクト)。"
 unsupported = ["D3d9Case::DeclarationElement", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
 verified = ["d3d9init.golden: decl, decl.same, decl.refs"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::DrawPrimitive"
+contract = "流れ 0 の頂点バッファの、画面の座標と色と座標一組の頂点 (FVF 0x144) を、据えた状態の固定機能で描く先に描いて D3D_OK。場面の外でも描く。個数 0 は何も描かない。覆い方・補間・標本・変調・混ぜ・丸めは docs/measured/d3d9.md のとおりで、画素は実機と一致する。"
+unsupported = ["D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::NotVertexBuffer", "D3d9Case::UnreadableArgs"]
+verified = ["d3d9draw.golden: cover.half, cover.whole, cover.near, cover.fine, cover.past, cover.shared, cover.shared.digest, cover.ccw, cover.none, gouraud.row0, gouraud.row300, gouraud.digest, point.wrap, linear.wrap, linear.clamp, point.zoom, point.zoom.digest, linear.zoom.row100, linear.zoom.digest, trial.row0, trial.row0.end, trial.row1, trial.row300, trial.row575, trial.digest, modulate.digest, modulate.row127, modulate.row255, blend.black, blend.black.row128, blend.white, blend.white.row127, blend.gray, blend.gray.row77, blend.one, blend.one.row77, word.none.replace, word.none.sum, word.none.over, word.none.glow, word.alpha.replace, word.alpha.sum, word.alpha.over, word.alpha.glow, word.opaque.replace, word.opaque.over", "d3d9coord.golden: trial.u, trial.v, full.u, full.v, part.u, part.v, same.u, same.v, sprite.u, sprite.v", "d3d9point.golden: odd.u, odd.v, odd.sprite.u, odd.sprite.v, point.trial.u, point.trial.v, point.same.u, point.same.v, point.half.u, point.half.v", "d3d9state.golden: scene.draw, draw.outside, draw.zero, draw.error"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::DrawPrimitiveUP"
+contract = "ゲストのメモリの頂点を、画面の座標と一つか二つの色と座標一組 (FVF 0x144 と 0x1C4) として DrawPrimitive と同じ規則で描いて D3D_OK。鏡面の状態が効いていれば、テクスチャに頂点の色を掛けた後で二つ目の色を足し、255 で止めてから混ぜる。描いた後の頂点の流れの 0 番は無い。個数 0 は何も描かない。"
+unsupported = ["D3d9Case::DrawPrimitiveKind", "D3d9Case::DrawState", "D3d9Case::DrawTexture", "D3d9Case::DrawVertex", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs"]
+verified = ["d3d9frame.golden: draw.trial, draw.gray, draw.specular, draw.specular.off, draw.add, stream, stream.null, stream.offset, stream.stride, up.zero, up.outside"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::EndScene"
+contract = "場面の中なら場面を終えて D3D_OK、場面の外なら D3DERR_INVALIDCALL で何も変えない。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9state.golden: scene.end, end.first, end, end.again, scene.error"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::GetAvailableTextureMem"
+contract = "使えるテクスチャのメモリの量 (1 MiB の倍数のバイト数)。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9frame.golden: memory.multiple", "d3d9view.golden: room.first, room.target, room.plain, room.plain.gone, room.dynamic, room.managed, room.system, room.chain, room.vertices, room.back"]
 
 [[api]]
 module = "d3d9"
@@ -467,10 +516,31 @@ verified = ["d3d9init.golden: mode"]
 
 [[api]]
 module = "d3d9"
+name = "IDirect3DDevice9::GetFVF"
+contract = "据えた頂点の形の語を書いて D3D_OK。据えていなければ 0。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: fvf.get, fvf.none, fvf.value"]
+
+[[api]]
+module = "d3d9"
 name = "IDirect3DDevice9::GetNumberOfSwapChains"
 contract = "1。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: swapchains"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::GetRasterStatus"
+contract = "鎖 0 なら帰線の間か (帰線の間は走査線 0) と今の走査線の 8 バイトを書いて D3D_OK。無い鎖は D3DERR_INVALIDCALL で何も書かない。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: raster, raster.error, raster.filled, raster.all, raster.blank.line, raster.wide, raster.chain1, raster.chain1.kept"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::GetRenderState"
+contract = "番号 0 から 209 の描画の状態の値を書いて D3D_OK。装置の作ったときの値は測った表。使われない番号は D3DERR_INVALIDCALL。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: render.0x00000000, render.0x00000001, render.0x00000002, render.0x00000003, render.0x00000004, render.0x00000005, render.0x00000006, render.0x00000007, render.0x00000008, render.0x00000009, render.0x0000000a, render.0x0000000b, render.0x0000000c, render.0x0000000d, render.0x0000000e, render.0x0000000f, render.0x00000010, render.0x00000011, render.0x00000012, render.0x00000013, render.0x00000014, render.0x00000015, render.0x00000016, render.0x00000017, render.0x00000018, render.0x00000019, render.0x0000001a, render.0x0000001b, render.0x0000001c, render.0x0000001d, render.0x0000001e, render.0x0000001f, render.0x00000020, render.0x00000021, render.0x00000022, render.0x00000023, render.0x00000024, render.0x00000025, render.0x00000026, render.0x00000027, render.0x00000028, render.0x00000029, render.0x0000002a, render.0x0000002b, render.0x0000002c, render.0x0000002d, render.0x0000002e, render.0x0000002f, render.0x00000030, render.0x00000031, render.0x00000032, render.0x00000033, render.0x00000034, render.0x00000035, render.0x00000036, render.0x00000037, render.0x00000038, render.0x00000039, render.0x0000003a, render.0x0000003b, render.0x0000003c, render.0x0000003d, render.0x0000003e, render.0x0000003f, render.0x00000040, render.0x00000041, render.0x00000042, render.0x00000043, render.0x00000044, render.0x00000045, render.0x00000046, render.0x00000047, render.0x00000048, render.0x00000049, render.0x0000004a, render.0x0000004b, render.0x0000004c, render.0x0000004d, render.0x0000004e, render.0x0000004f, render.0x00000050, render.0x00000051, render.0x00000052, render.0x00000053, render.0x00000054, render.0x00000055, render.0x00000056, render.0x00000057, render.0x00000058, render.0x00000059, render.0x0000005a, render.0x0000005b, render.0x0000005c, render.0x0000005d, render.0x0000005e, render.0x0000005f, render.0x00000060, render.0x00000061, render.0x00000062, render.0x00000063, render.0x00000064, render.0x00000065, render.0x00000066, render.0x00000067, render.0x00000068, render.0x00000069, render.0x0000006a, render.0x0000006b, render.0x0000006c, render.0x0000006d, render.0x0000006e, render.0x0000006f, render.0x00000070, render.0x00000071, render.0x00000072, render.0x00000073, render.0x00000074, render.0x00000075, render.0x00000076, render.0x00000077, render.0x00000078, render.0x00000079, render.0x0000007a, render.0x0000007b, render.0x0000007c, render.0x0000007d, render.0x0000007e, render.0x0000007f, render.0x00000080, render.0x00000081, render.0x00000082, render.0x00000083, render.0x00000084, render.0x00000085, render.0x00000086, render.0x00000087, render.0x00000088, render.0x00000089, render.0x0000008a, render.0x0000008b, render.0x0000008c, render.0x0000008d, render.0x0000008e, render.0x0000008f, render.0x00000090, render.0x00000091, render.0x00000092, render.0x00000093, render.0x00000094, render.0x00000095, render.0x00000096, render.0x00000097, render.0x00000098, render.0x00000099, render.0x0000009a, render.0x0000009b, render.0x0000009c, render.0x0000009d, render.0x0000009e, render.0x0000009f, render.0x000000a0, render.0x000000a1, render.0x000000a2, render.0x000000a3, render.0x000000a4, render.0x000000a5, render.0x000000a6, render.0x000000a7, render.0x000000a8, render.0x000000a9, render.0x000000aa, render.0x000000ab, render.0x000000ac, render.0x000000ad, render.0x000000ae, render.0x000000af, render.0x000000b0, render.0x000000b1, render.0x000000b2, render.0x000000b3, render.0x000000b4, render.0x000000b5, render.0x000000b6, render.0x000000b7, render.0x000000b8, render.0x000000b9, render.0x000000ba, render.0x000000bb, render.0x000000bc, render.0x000000bd, render.0x000000be, render.0x000000bf, render.0x000000c0, render.0x000000c1, render.0x000000c2, render.0x000000c3, render.0x000000c4, render.0x000000c5, render.0x000000c6, render.0x000000c7, render.0x000000c8, render.0x000000c9, render.0x000000ca, render.0x000000cb, render.0x000000cc, render.0x000000cd, render.0x000000ce, render.0x000000cf, render.0x000000d0, render.0x000000d1, render.0x000000d2, render.0x000000d3"]
 
 [[api]]
 module = "d3d9"
@@ -488,6 +558,34 @@ verified = ["d3d9init.golden: read, pixels"]
 
 [[api]]
 module = "d3d9"
+name = "IDirect3DDevice9::GetSamplerState"
+contract = "標本器 0 から 15、番号 0 から 13 の標本の状態の値を書いて D3D_OK。装置の作ったときの値は測った表。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: sampler.0x00000000.0x00000000, sampler.0x00000000.0x00000001, sampler.0x00000000.0x00000002, sampler.0x00000000.0x00000003, sampler.0x00000000.0x00000004, sampler.0x00000000.0x00000005, sampler.0x00000000.0x00000006, sampler.0x00000000.0x00000007, sampler.0x00000000.0x00000008, sampler.0x00000000.0x00000009, sampler.0x00000000.0x0000000a, sampler.0x00000000.0x0000000b, sampler.0x00000000.0x0000000c, sampler.0x00000000.0x0000000d, sampler.0x00000000.0x0000000e, sampler.0x00000001.0x00000000, sampler.0x00000001.0x00000001, sampler.0x00000001.0x00000002, sampler.0x00000001.0x00000003, sampler.0x00000001.0x00000004, sampler.0x00000001.0x00000005, sampler.0x00000001.0x00000006, sampler.0x00000001.0x00000007, sampler.0x00000001.0x00000008, sampler.0x00000001.0x00000009, sampler.0x00000001.0x0000000a, sampler.0x00000001.0x0000000b, sampler.0x00000001.0x0000000c, sampler.0x00000001.0x0000000d, sampler.0x00000001.0x0000000e, sampler.0x00000002.0x00000000, sampler.0x00000002.0x00000001, sampler.0x00000002.0x00000002, sampler.0x00000002.0x00000003, sampler.0x00000002.0x00000004, sampler.0x00000002.0x00000005, sampler.0x00000002.0x00000006, sampler.0x00000002.0x00000007, sampler.0x00000002.0x00000008, sampler.0x00000002.0x00000009, sampler.0x00000002.0x0000000a, sampler.0x00000002.0x0000000b, sampler.0x00000002.0x0000000c, sampler.0x00000002.0x0000000d, sampler.0x00000002.0x0000000e, sampler.0x00000003.0x00000000, sampler.0x00000003.0x00000001, sampler.0x00000003.0x00000002, sampler.0x00000003.0x00000003, sampler.0x00000003.0x00000004, sampler.0x00000003.0x00000005, sampler.0x00000003.0x00000006, sampler.0x00000003.0x00000007, sampler.0x00000003.0x00000008, sampler.0x00000003.0x00000009, sampler.0x00000003.0x0000000a, sampler.0x00000003.0x0000000b, sampler.0x00000003.0x0000000c, sampler.0x00000003.0x0000000d, sampler.0x00000003.0x0000000e, sampler.0x00000004.0x00000000, sampler.0x00000004.0x00000001, sampler.0x00000004.0x00000002, sampler.0x00000004.0x00000003, sampler.0x00000004.0x00000004, sampler.0x00000004.0x00000005, sampler.0x00000004.0x00000006, sampler.0x00000004.0x00000007, sampler.0x00000004.0x00000008, sampler.0x00000004.0x00000009, sampler.0x00000004.0x0000000a, sampler.0x00000004.0x0000000b, sampler.0x00000004.0x0000000c, sampler.0x00000004.0x0000000d, sampler.0x00000004.0x0000000e, sampler.0x00000005.0x00000000, sampler.0x00000005.0x00000001, sampler.0x00000005.0x00000002, sampler.0x00000005.0x00000003, sampler.0x00000005.0x00000004, sampler.0x00000005.0x00000005, sampler.0x00000005.0x00000006, sampler.0x00000005.0x00000007, sampler.0x00000005.0x00000008, sampler.0x00000005.0x00000009, sampler.0x00000005.0x0000000a, sampler.0x00000005.0x0000000b, sampler.0x00000005.0x0000000c, sampler.0x00000005.0x0000000d, sampler.0x00000005.0x0000000e, sampler.0x00000006.0x00000000, sampler.0x00000006.0x00000001, sampler.0x00000006.0x00000002, sampler.0x00000006.0x00000003, sampler.0x00000006.0x00000004, sampler.0x00000006.0x00000005, sampler.0x00000006.0x00000006, sampler.0x00000006.0x00000007, sampler.0x00000006.0x00000008, sampler.0x00000006.0x00000009, sampler.0x00000006.0x0000000a, sampler.0x00000006.0x0000000b, sampler.0x00000006.0x0000000c, sampler.0x00000006.0x0000000d, sampler.0x00000006.0x0000000e, sampler.0x00000007.0x00000000, sampler.0x00000007.0x00000001, sampler.0x00000007.0x00000002, sampler.0x00000007.0x00000003, sampler.0x00000007.0x00000004, sampler.0x00000007.0x00000005, sampler.0x00000007.0x00000006, sampler.0x00000007.0x00000007, sampler.0x00000007.0x00000008, sampler.0x00000007.0x00000009, sampler.0x00000007.0x0000000a, sampler.0x00000007.0x0000000b, sampler.0x00000007.0x0000000c, sampler.0x00000007.0x0000000d, sampler.0x00000007.0x0000000e, sampler.0x00000008.0x00000000, sampler.0x00000008.0x00000001, sampler.0x00000008.0x00000002, sampler.0x00000008.0x00000003, sampler.0x00000008.0x00000004, sampler.0x00000008.0x00000005, sampler.0x00000008.0x00000006, sampler.0x00000008.0x00000007, sampler.0x00000008.0x00000008, sampler.0x00000008.0x00000009, sampler.0x00000008.0x0000000a, sampler.0x00000008.0x0000000b, sampler.0x00000008.0x0000000c, sampler.0x00000008.0x0000000d, sampler.0x00000008.0x0000000e, sampler.0x00000009.0x00000000, sampler.0x00000009.0x00000001, sampler.0x00000009.0x00000002, sampler.0x00000009.0x00000003, sampler.0x00000009.0x00000004, sampler.0x00000009.0x00000005, sampler.0x00000009.0x00000006, sampler.0x00000009.0x00000007, sampler.0x00000009.0x00000008, sampler.0x00000009.0x00000009, sampler.0x00000009.0x0000000a, sampler.0x00000009.0x0000000b, sampler.0x00000009.0x0000000c, sampler.0x00000009.0x0000000d, sampler.0x00000009.0x0000000e, sampler.0x0000000a.0x00000000, sampler.0x0000000a.0x00000001, sampler.0x0000000a.0x00000002, sampler.0x0000000a.0x00000003, sampler.0x0000000a.0x00000004, sampler.0x0000000a.0x00000005, sampler.0x0000000a.0x00000006, sampler.0x0000000a.0x00000007, sampler.0x0000000a.0x00000008, sampler.0x0000000a.0x00000009, sampler.0x0000000a.0x0000000a, sampler.0x0000000a.0x0000000b, sampler.0x0000000a.0x0000000c, sampler.0x0000000a.0x0000000d, sampler.0x0000000a.0x0000000e, sampler.0x0000000b.0x00000000, sampler.0x0000000b.0x00000001, sampler.0x0000000b.0x00000002, sampler.0x0000000b.0x00000003, sampler.0x0000000b.0x00000004, sampler.0x0000000b.0x00000005, sampler.0x0000000b.0x00000006, sampler.0x0000000b.0x00000007, sampler.0x0000000b.0x00000008, sampler.0x0000000b.0x00000009, sampler.0x0000000b.0x0000000a, sampler.0x0000000b.0x0000000b, sampler.0x0000000b.0x0000000c, sampler.0x0000000b.0x0000000d, sampler.0x0000000b.0x0000000e, sampler.0x0000000c.0x00000000, sampler.0x0000000c.0x00000001, sampler.0x0000000c.0x00000002, sampler.0x0000000c.0x00000003, sampler.0x0000000c.0x00000004, sampler.0x0000000c.0x00000005, sampler.0x0000000c.0x00000006, sampler.0x0000000c.0x00000007, sampler.0x0000000c.0x00000008, sampler.0x0000000c.0x00000009, sampler.0x0000000c.0x0000000a, sampler.0x0000000c.0x0000000b, sampler.0x0000000c.0x0000000c, sampler.0x0000000c.0x0000000d, sampler.0x0000000c.0x0000000e, sampler.0x0000000d.0x00000000, sampler.0x0000000d.0x00000001, sampler.0x0000000d.0x00000002, sampler.0x0000000d.0x00000003, sampler.0x0000000d.0x00000004, sampler.0x0000000d.0x00000005, sampler.0x0000000d.0x00000006, sampler.0x0000000d.0x00000007, sampler.0x0000000d.0x00000008, sampler.0x0000000d.0x00000009, sampler.0x0000000d.0x0000000a, sampler.0x0000000d.0x0000000b, sampler.0x0000000d.0x0000000c, sampler.0x0000000d.0x0000000d, sampler.0x0000000d.0x0000000e, sampler.0x0000000e.0x00000000, sampler.0x0000000e.0x00000001, sampler.0x0000000e.0x00000002, sampler.0x0000000e.0x00000003, sampler.0x0000000e.0x00000004, sampler.0x0000000e.0x00000005, sampler.0x0000000e.0x00000006, sampler.0x0000000e.0x00000007, sampler.0x0000000e.0x00000008, sampler.0x0000000e.0x00000009, sampler.0x0000000e.0x0000000a, sampler.0x0000000e.0x0000000b, sampler.0x0000000e.0x0000000c, sampler.0x0000000e.0x0000000d, sampler.0x0000000e.0x0000000e, sampler.0x0000000f.0x00000000, sampler.0x0000000f.0x00000001, sampler.0x0000000f.0x00000002, sampler.0x0000000f.0x00000003, sampler.0x0000000f.0x00000004, sampler.0x0000000f.0x00000005, sampler.0x0000000f.0x00000006, sampler.0x0000000f.0x00000007, sampler.0x0000000f.0x00000008, sampler.0x0000000f.0x00000009, sampler.0x0000000f.0x0000000a, sampler.0x0000000f.0x0000000b, sampler.0x0000000f.0x0000000c, sampler.0x0000000f.0x0000000d, sampler.0x0000000f.0x0000000e"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::GetStreamSource"
+contract = "流れ 0 の頂点バッファの参照を一つ増やし、番地と始まりと間隔を書いて D3D_OK。無ければ NULL。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StreamIndex", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: stream.none, stream.none.null, stream.none.words, stream.get, stream.same, stream.words"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::GetTexture"
+contract = "据えたテクスチャの参照を一つ増やし、番地を書いて D3D_OK。無ければ NULL。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: texture.get.none, texture.get.none.null, texture.get, texture.same"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::GetTextureStageState"
+contract = "段 0 から 7、番号 0 から 32 のテクスチャの段の状態の値を書いて D3D_OK。装置の作ったときの値は測った表。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex", "D3d9Case::UnwritableOut"]
+verified = ["d3d9state.golden: stage.0x00000000.0x00000000, stage.0x00000000.0x00000001, stage.0x00000000.0x00000002, stage.0x00000000.0x00000003, stage.0x00000000.0x00000004, stage.0x00000000.0x00000005, stage.0x00000000.0x00000006, stage.0x00000000.0x00000007, stage.0x00000000.0x00000008, stage.0x00000000.0x00000009, stage.0x00000000.0x0000000a, stage.0x00000000.0x0000000b, stage.0x00000000.0x0000000c, stage.0x00000000.0x0000000d, stage.0x00000000.0x0000000e, stage.0x00000000.0x0000000f, stage.0x00000000.0x00000010, stage.0x00000000.0x00000011, stage.0x00000000.0x00000012, stage.0x00000000.0x00000013, stage.0x00000000.0x00000014, stage.0x00000000.0x00000015, stage.0x00000000.0x00000016, stage.0x00000000.0x00000017, stage.0x00000000.0x00000018, stage.0x00000000.0x00000019, stage.0x00000000.0x0000001a, stage.0x00000000.0x0000001b, stage.0x00000000.0x0000001c, stage.0x00000000.0x0000001d, stage.0x00000000.0x0000001e, stage.0x00000000.0x0000001f, stage.0x00000000.0x00000020, stage.0x00000000.0x00000021, stage.0x00000001.0x00000000, stage.0x00000001.0x00000001, stage.0x00000001.0x00000002, stage.0x00000001.0x00000003, stage.0x00000001.0x00000004, stage.0x00000001.0x00000005, stage.0x00000001.0x00000006, stage.0x00000001.0x00000007, stage.0x00000001.0x00000008, stage.0x00000001.0x00000009, stage.0x00000001.0x0000000a, stage.0x00000001.0x0000000b, stage.0x00000001.0x0000000c, stage.0x00000001.0x0000000d, stage.0x00000001.0x0000000e, stage.0x00000001.0x0000000f, stage.0x00000001.0x00000010, stage.0x00000001.0x00000011, stage.0x00000001.0x00000012, stage.0x00000001.0x00000013, stage.0x00000001.0x00000014, stage.0x00000001.0x00000015, stage.0x00000001.0x00000016, stage.0x00000001.0x00000017, stage.0x00000001.0x00000018, stage.0x00000001.0x00000019, stage.0x00000001.0x0000001a, stage.0x00000001.0x0000001b, stage.0x00000001.0x0000001c, stage.0x00000001.0x0000001d, stage.0x00000001.0x0000001e, stage.0x00000001.0x0000001f, stage.0x00000001.0x00000020, stage.0x00000001.0x00000021, stage.0x00000002.0x00000000, stage.0x00000002.0x00000001, stage.0x00000002.0x00000002, stage.0x00000002.0x00000003, stage.0x00000002.0x00000004, stage.0x00000002.0x00000005, stage.0x00000002.0x00000006, stage.0x00000002.0x00000007, stage.0x00000002.0x00000008, stage.0x00000002.0x00000009, stage.0x00000002.0x0000000a, stage.0x00000002.0x0000000b, stage.0x00000002.0x0000000c, stage.0x00000002.0x0000000d, stage.0x00000002.0x0000000e, stage.0x00000002.0x0000000f, stage.0x00000002.0x00000010, stage.0x00000002.0x00000011, stage.0x00000002.0x00000012, stage.0x00000002.0x00000013, stage.0x00000002.0x00000014, stage.0x00000002.0x00000015, stage.0x00000002.0x00000016, stage.0x00000002.0x00000017, stage.0x00000002.0x00000018, stage.0x00000002.0x00000019, stage.0x00000002.0x0000001a, stage.0x00000002.0x0000001b, stage.0x00000002.0x0000001c, stage.0x00000002.0x0000001d, stage.0x00000002.0x0000001e, stage.0x00000002.0x0000001f, stage.0x00000002.0x00000020, stage.0x00000002.0x00000021, stage.0x00000003.0x00000000, stage.0x00000003.0x00000001, stage.0x00000003.0x00000002, stage.0x00000003.0x00000003, stage.0x00000003.0x00000004, stage.0x00000003.0x00000005, stage.0x00000003.0x00000006, stage.0x00000003.0x00000007, stage.0x00000003.0x00000008, stage.0x00000003.0x00000009, stage.0x00000003.0x0000000a, stage.0x00000003.0x0000000b, stage.0x00000003.0x0000000c, stage.0x00000003.0x0000000d, stage.0x00000003.0x0000000e, stage.0x00000003.0x0000000f, stage.0x00000003.0x00000010, stage.0x00000003.0x00000011, stage.0x00000003.0x00000012, stage.0x00000003.0x00000013, stage.0x00000003.0x00000014, stage.0x00000003.0x00000015, stage.0x00000003.0x00000016, stage.0x00000003.0x00000017, stage.0x00000003.0x00000018, stage.0x00000003.0x00000019, stage.0x00000003.0x0000001a, stage.0x00000003.0x0000001b, stage.0x00000003.0x0000001c, stage.0x00000003.0x0000001d, stage.0x00000003.0x0000001e, stage.0x00000003.0x0000001f, stage.0x00000003.0x00000020, stage.0x00000003.0x00000021, stage.0x00000004.0x00000000, stage.0x00000004.0x00000001, stage.0x00000004.0x00000002, stage.0x00000004.0x00000003, stage.0x00000004.0x00000004, stage.0x00000004.0x00000005, stage.0x00000004.0x00000006, stage.0x00000004.0x00000007, stage.0x00000004.0x00000008, stage.0x00000004.0x00000009, stage.0x00000004.0x0000000a, stage.0x00000004.0x0000000b, stage.0x00000004.0x0000000c, stage.0x00000004.0x0000000d, stage.0x00000004.0x0000000e, stage.0x00000004.0x0000000f, stage.0x00000004.0x00000010, stage.0x00000004.0x00000011, stage.0x00000004.0x00000012, stage.0x00000004.0x00000013, stage.0x00000004.0x00000014, stage.0x00000004.0x00000015, stage.0x00000004.0x00000016, stage.0x00000004.0x00000017, stage.0x00000004.0x00000018, stage.0x00000004.0x00000019, stage.0x00000004.0x0000001a, stage.0x00000004.0x0000001b, stage.0x00000004.0x0000001c, stage.0x00000004.0x0000001d, stage.0x00000004.0x0000001e, stage.0x00000004.0x0000001f, stage.0x00000004.0x00000020, stage.0x00000004.0x00000021, stage.0x00000005.0x00000000, stage.0x00000005.0x00000001, stage.0x00000005.0x00000002, stage.0x00000005.0x00000003, stage.0x00000005.0x00000004, stage.0x00000005.0x00000005, stage.0x00000005.0x00000006, stage.0x00000005.0x00000007, stage.0x00000005.0x00000008, stage.0x00000005.0x00000009, stage.0x00000005.0x0000000a, stage.0x00000005.0x0000000b, stage.0x00000005.0x0000000c, stage.0x00000005.0x0000000d, stage.0x00000005.0x0000000e, stage.0x00000005.0x0000000f, stage.0x00000005.0x00000010, stage.0x00000005.0x00000011, stage.0x00000005.0x00000012, stage.0x00000005.0x00000013, stage.0x00000005.0x00000014, stage.0x00000005.0x00000015, stage.0x00000005.0x00000016, stage.0x00000005.0x00000017, stage.0x00000005.0x00000018, stage.0x00000005.0x00000019, stage.0x00000005.0x0000001a, stage.0x00000005.0x0000001b, stage.0x00000005.0x0000001c, stage.0x00000005.0x0000001d, stage.0x00000005.0x0000001e, stage.0x00000005.0x0000001f, stage.0x00000005.0x00000020, stage.0x00000005.0x00000021, stage.0x00000006.0x00000000, stage.0x00000006.0x00000001, stage.0x00000006.0x00000002, stage.0x00000006.0x00000003, stage.0x00000006.0x00000004, stage.0x00000006.0x00000005, stage.0x00000006.0x00000006, stage.0x00000006.0x00000007, stage.0x00000006.0x00000008, stage.0x00000006.0x00000009, stage.0x00000006.0x0000000a, stage.0x00000006.0x0000000b, stage.0x00000006.0x0000000c, stage.0x00000006.0x0000000d, stage.0x00000006.0x0000000e, stage.0x00000006.0x0000000f, stage.0x00000006.0x00000010, stage.0x00000006.0x00000011, stage.0x00000006.0x00000012, stage.0x00000006.0x00000013, stage.0x00000006.0x00000014, stage.0x00000006.0x00000015, stage.0x00000006.0x00000016, stage.0x00000006.0x00000017, stage.0x00000006.0x00000018, stage.0x00000006.0x00000019, stage.0x00000006.0x0000001a, stage.0x00000006.0x0000001b, stage.0x00000006.0x0000001c, stage.0x00000006.0x0000001d, stage.0x00000006.0x0000001e, stage.0x00000006.0x0000001f, stage.0x00000006.0x00000020, stage.0x00000006.0x00000021, stage.0x00000007.0x00000000, stage.0x00000007.0x00000001, stage.0x00000007.0x00000002, stage.0x00000007.0x00000003, stage.0x00000007.0x00000004, stage.0x00000007.0x00000005, stage.0x00000007.0x00000006, stage.0x00000007.0x00000007, stage.0x00000007.0x00000008, stage.0x00000007.0x00000009, stage.0x00000007.0x0000000a, stage.0x00000007.0x0000000b, stage.0x00000007.0x0000000c, stage.0x00000007.0x0000000d, stage.0x00000007.0x0000000e, stage.0x00000007.0x0000000f, stage.0x00000007.0x00000010, stage.0x00000007.0x00000011, stage.0x00000007.0x00000012, stage.0x00000007.0x00000013, stage.0x00000007.0x00000014, stage.0x00000007.0x00000015, stage.0x00000007.0x00000016, stage.0x00000007.0x00000017, stage.0x00000007.0x00000018, stage.0x00000007.0x00000019, stage.0x00000007.0x0000001a, stage.0x00000007.0x0000001b, stage.0x00000007.0x0000001c, stage.0x00000007.0x0000001d, stage.0x00000007.0x0000001e, stage.0x00000007.0x0000001f, stage.0x00000007.0x00000020, stage.0x00000007.0x00000021"]
+
+[[api]]
+module = "d3d9"
 name = "IDirect3DDevice9::GetTransform"
 contract = "出力先に 据えた行列 (据えていなければ単位行列)。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::TransformState", "D3d9Case::UnwritableOut"]
@@ -496,16 +594,72 @@ verified = ["d3d9init.golden: transform.get"]
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::GetViewport"
-contract = "出力先に  D3DVIEWPORT9 (左上 0、描く先の大きさ、深度 0 から 1)。"
+contract = "出力先に今の視野の D3DVIEWPORT9。始めと描く先を据えた後は、描く先の全体で深度は 0 から 1。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnwritableOut"]
-verified = ["d3d9init.golden: viewport"]
+verified = ["d3d9init.golden: viewport", "d3d9frame.golden: view.first, view.small, view.texture, view.frame, view.again"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::Present"
+contract = "裏の面をクライアント領域の大きさのまま窓へ写して D3D_OK。最後のエラーを 0 にする。場面の中でも D3D_OK。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::PresentChain", "D3d9Case::PresentPart", "D3d9Case::PresentStretch", "D3d9Case::WindowMissing"]
+verified = ["d3d9state.golden: present.inside, present, present.error, present.again, present.again.error, window.pixel"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DDevice9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる (裏の面と深度の面も消え、IDirect3D9 の参照が一つ減る。x87 の精度は戻さない)。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: dev.refs, dev.release, float.released"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetFVF"
+contract = "頂点の形の語を据えて D3D_OK。0 でも D3D_OK で前の語が残る。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9state.golden: fvf.set, fvf.value, fvf.zero"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetRenderState"
+contract = "番号 0 から 209 の描画の状態を、どの値でも、値のまま据えて D3D_OK。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex"]
+verified = ["d3d9state.golden: set.render.0x00000016, set.render.0x00000007, set.render.0x00000089, set.render.0x0000001b, set.render.0x000000ab, set.render.0x00000014, set.render.0x00000013, set.render.0x00000000, set.render.0x00000006"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetRenderTarget"
+contract = "0 番の描く先を渡した面にし、視野をその面の全体にして D3D_OK。面の見せる参照は変わらず、参照が 0 になった描く先は外したときに消える。NULL・4 番を超える番号・描く先にできない面は D3DERR_INVALIDCALL で何も変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::TargetIndex"]
+verified = ["d3d9frame.golden: target.texture, view.texture, level.refs.bound, target.frame, view.frame, target.same, target.again, view.again, target.null, target.index, target.plain"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetSamplerState"
+contract = "標本器 0 から 15、番号 0 から 13 の標本の状態を、値のまま据えて D3D_OK。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex"]
+verified = ["d3d9state.golden: set.sampler.0x00000000.0x00000006, set.sampler.0x00000000.0x00000005, set.sampler.0x00000000.0x00000000"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetStreamSource"
+contract = "流れ 0 に頂点バッファと始まりと間隔を据えて D3D_OK。見せる参照の数は変わらず、据えたバッファは外すまで残る。NULL は外す。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotVertexBuffer", "D3d9Case::StreamIndex"]
+verified = ["d3d9state.golden: stream.set, buffer.refs, buffer.release, buffer.last, stream.unset"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetTexture"
+contract = "標本器にテクスチャを据えて D3D_OK。見せる参照の数は変わらず、据えたテクスチャは参照が無くなっても外すまで残る。SYSTEMMEM のテクスチャは D3DERR_INVALIDCALL、NULL は外す。"
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotTexture", "D3d9Case::StateIndex"]
+verified = ["d3d9state.golden: texture.set, texture.refs, texture.release, texture.set.system, texture.set.null, texture.last, texture.unset"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::SetTextureStageState"
+contract = "段 0 から 7、番号 0 から 32 のテクスチャの段の状態を、値のまま据えて D3D_OK。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::StateIndex"]
+verified = ["d3d9state.golden: set.stage.0x00000000.0x00000001, set.stage.0x00000000.0x00000002, set.stage.0x00000000.0x00000003, set.stage.0x00000000.0x00000004, set.stage.0x00000000.0x00000005, set.stage.0x00000000.0x00000006, set.stage.0x00000000.0x00000000, set.stage.0x00000000.0x0000000c"]
 
 [[api]]
 module = "d3d9"
@@ -516,10 +670,45 @@ verified = ["d3d9init.golden: transform, transform.get"]
 
 [[api]]
 module = "d3d9"
+name = "IDirect3DDevice9::SetViewport"
+contract = "視野を渡した D3DVIEWPORT9 にして D3D_OK。描くことと Clear はその範囲と描く先の重なりだけに及ぶ。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::UnreadableArgs"]
+verified = ["d3d9frame.golden: view.small, view.again", "d3d9view.golden: view.set, view.get, view.clear, view.clear.digest, view.rects, view.rects.digest, view.draw, view.draw.digest, view.pair"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::StretchRect"
+contract = "大きさの同じ矩形の画素を、別の面へそのまま写して D3D_OK。NULL の矩形は面の全体。場面の中でも写す。同じ面・SYSTEMMEM の面から・面の外か空か裏返しの矩形・線形より上の取り方は D3DERR_INVALIDCALL で何も写さない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::NotTexture", "D3d9Case::StretchShape", "D3d9Case::UnreadableArgs"]
+verified = ["d3d9frame.golden: stretch.trial, stretch.part, stretch.null, stretch.past, stretch.turned, stretch.empty, stretch.same, stretch.filter, stretch.memory, stretch.scene"]
+
+[[api]]
+module = "d3d9"
 name = "IDirect3DDevice9::TestCooperativeLevel"
 contract = "D3D_OK。"
 unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: cooperative"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DDevice9::UpdateTexture"
+contract = "SYSTEMMEM のテクスチャの汚れた矩形だけを DEFAULT のテクスチャへ写して、汚れを消して D3D_OK。他の置き場の組か同じものは D3DERR_INVALIDCALL で何も変えない。"
+unsupported = ["D3d9Case::NotDevice", "D3d9Case::NotDirect3dObject", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut", "D3d9Case::UpdateHeld", "D3d9Case::UpdateShape"]
+verified = ["d3d9tex.golden: update, update.show, update.clean, update.clean.show, update.dirty, update.dirty.show, update.two, update.two.show, update.null, update.null.show, update.bad, update.bad.show, update.part, update.part.show, update.read, update.read.show, update.dc, update.dc.show, update.first, update.first.show, update.second, update.second.show, update.managed, update.from.managed, update.from.default, update.same"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DPixelShader9::AddRef"
+contract = "参照を一つ増やした後の数。"
+unsupported = ["D3d9Case::NotDirect3dObject"]
+verified = ["d3d9shade.golden: shader.addref"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DPixelShader9::Release"
+contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなり、装置の参照を一つ手放す。"
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
+verified = ["d3d9shade.golden: shader.release, dev.refs"]
 
 [[api]]
 module = "d3d9"
@@ -553,7 +742,7 @@ verified = ["d3d9perf.golden: instruction.early, instruction, report"]
 module = "d3d9"
 name = "IDirect3DShaderValidator9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9perf.golden: release, validator.release"]
 
 [[api]]
@@ -567,7 +756,7 @@ verified = ["d3d9init.golden: block.refs"]
 module = "d3d9"
 name = "IDirect3DStateBlock9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: block.release"]
 
 [[api]]
@@ -576,6 +765,13 @@ name = "IDirect3DSurface9::AddRef"
 contract = "参照を一つ増やした後の数。"
 unsupported = ["D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: back.refs, level.refs"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSurface9::GetDC"
+contract = "面の画素のメモリを描く先にするメモリ DC を作り、ハンドルを書いて D3D_OK (GDI の描画は画素に直に届き、4 バイト目は 0 になる)。Lock か GetDC をしている面と Lock できない面は D3DERR_INVALIDCALL で何も書かない。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::UnwritableOut"]
+verified = ["d3d9tex.golden: dc, dc.some, dc.error, dc.pixel, dc.outside, dc.again, dc.again.out, dc.lock, dc.texlock, locked.dc, back.dc, memory.dc, system.a8r8g8b8, managed.x8r8g8b8, default.x8r8g8b8, dynamic.x8r8g8b8"]
 
 [[api]]
 module = "d3d9"
@@ -595,15 +791,22 @@ verified = ["d3d9init.golden: back.type"]
 module = "d3d9"
 name = "IDirect3DSurface9::LockRect"
 contract = "CPU が触れる面 (MANAGED・SYSTEMMEM・DYNAMIC) の矩形 (NULL なら全体) の左上の番地と行の幅を書いて D3D_OK。Lock 済みか面からはみ出す矩形なら INVALIDCALL で出力先に触れない。DEFAULT の面と深度の面は INVALIDCALL で D3DLOCKED_RECT を 0 にする。"
-unsupported = ["D3d9Case::LockFlags", "D3d9Case::LockOutside", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
+unsupported = ["D3d9Case::LockFlags", "D3d9Case::LockOutside", "D3d9Case::LockTarget", "D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
 verified = ["d3d9init.golden: back.lock, depth.lock, level0.lock, level0.zero, level0.lock2, level0.part, level0.part.first"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DSurface9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: back.release, depth.release, level.release, memory.release, target.release"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DSurface9::ReleaseDC"
+contract = "面の貸した DC を消して D3D_OK。違うハンドルか、貸していなければ D3DERR_INVALIDCALL で何も変えない。最後のエラーは変えない。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface"]
+verified = ["d3d9tex.golden: release.other, release.null, release, release.error, release.again, written"]
 
 [[api]]
 module = "d3d9"
@@ -611,6 +814,13 @@ name = "IDirect3DSurface9::UnlockRect"
 contract = "面は Lock していない。"
 unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotSurface"]
 verified = ["d3d9init.golden: level0.unlock, level0.unlock2"]
+
+[[api]]
+module = "d3d9"
+name = "IDirect3DTexture9::AddDirtyRect"
+contract = "矩形 (NULL は全体) を汚れに足して D3D_OK。空か裏返しか外へ出る矩形は D3DERR_INVALIDCALL で何も変えない。汚れは 6 つまで別々で、7 つ目で全体になる。"
+unsupported = ["D3d9Case::NotDirect3dObject", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs"]
+verified = ["d3d9tex.golden: dirty, dirty.one, dirty.two, dirty.null, dirty.past, dirty.negative, dirty.empty, dirty.reversed, dirty.many, dirty.again, default.dirty, managed.dirty"]
 
 [[api]]
 module = "d3d9"
@@ -651,14 +861,14 @@ verified = ["d3d9init.golden: managed11"]
 module = "d3d9"
 name = "IDirect3DTexture9::LockRect"
 contract = "段が無ければ INVALIDCALL で出力先に触れず、在ればその段の面の LockRect と同じ。"
-unsupported = ["D3d9Case::LockFlags", "D3d9Case::LockOutside", "D3d9Case::NotDirect3dObject", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
+unsupported = ["D3d9Case::LockFlags", "D3d9Case::LockOutside", "D3d9Case::LockTarget", "D3d9Case::NotDirect3dObject", "D3d9Case::NotTexture", "D3d9Case::UnreadableArgs", "D3d9Case::UnwritableOut"]
 verified = ["d3d9init.golden: texlock, texlock.past, default1.lock, managed1.lock, managed1.kept, dynamic1.lock, system1.lock"]
 
 [[api]]
 module = "d3d9"
 name = "IDirect3DTexture9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる (段の面の参照はテクスチャの参照)。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: tex.release"]
 
 [[api]]
@@ -700,7 +910,7 @@ verified = ["d3d9init.golden: lock, relock, data, lock.all, lock.all.data, lock.
 module = "d3d9"
 name = "IDirect3DVertexBuffer9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: release"]
 
 [[api]]
@@ -721,7 +931,7 @@ verified = ["d3d9init.golden: decl.refs"]
 module = "d3d9"
 name = "IDirect3DVertexDeclaration9::Release"
 contract = "参照を一つ減らした後の数を返す。0 ならオブジェクトは無くなる。"
-unsupported = ["D3d9Case::NotDirect3dObject"]
+unsupported = ["D3d9Case::DcOutlivesSurface", "D3d9Case::NotDirect3dObject"]
 verified = ["d3d9init.golden: decl.release"]
 
 [[api]]
@@ -3103,7 +3313,6 @@ module = "ddraw"
 name = "IDirectDrawSurface7::ReleaseDC"
 contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
 unsupported = [
-    "DdrawCase::NotSurfaceDc",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
@@ -3530,7 +3739,6 @@ module = "ddraw"
 name = "IDirectDrawSurface::ReleaseDC"
 contract = "面の DC を消して DD_OK (画素のメモリは面のものなので解放しない)。DC を開いていなければ DDERR_NODC、開いていて違うハンドルなら DDERR_INVALIDPARAMS。"
 unsupported = [
-    "DdrawCase::NotSurfaceDc",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
@@ -3909,22 +4117,22 @@ verified = ["dinput8.golden: fresh.unacquire, nocoop.unacquire, trial.unacquire,
 [[api]]
 module = "dsound"
 name = "DirectSoundCreate"
-contract = "GUID が NULL か列挙する装置なら IDirectSound を作り、他の GUID は出力先に触れず DSERR_NODRIVER。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別のオブジェクト。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "規定の装置の IDirectSound を作る。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。二度作ると別のオブジェクト。 装置の GUID は NULL・全て 0・DSDEVID_DefaultPlayback・DSDEVID_DefaultVoicePlayback・列挙した装置のものが音を出す装置を指し、他は出力先に触れずに DSERR_NODRIVER と最後のエラー 0。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
-    "DsoundCase::OtherDeviceGuid",
+    "DsoundCase::UnreadableArgs",
     "DsoundCase::UnwritableOut",
 ]
-verified = ["dsound.golden: create-null-out, create, create-outer, create2, same-object", "dsdesc.golden: guids_all_good, guid.unknown", "dsdesc7.golden: ordinal.same, create, coop", "comdsound.golden: create.cold.made, create.warm.made"]
+verified = ["dsound.golden: create-null-out, create, create-outer, create2, same-object", "dsdesc.golden: guids_all_good, guid.unknown", "dsdesc7.golden: ordinal.same, create, coop", "comdsound.golden: create.cold.made, create.warm.made", "dsguid.golden: seven.none, seven.zero, seven.zero_again, seven.playback, seven.voice, seven.listed, seven.capture, seven.voice_capture, seven.other, seven.zero_outer, seven.zero_nowhere, seven.other_outer, seven.other_nowhere, seven.outer_nowhere"]
 
 [[api]]
 module = "dsound"
 name = "DirectSoundCreate8"
-contract = "GUID が NULL か列挙する装置なら IDirectSound8 を作り、他の GUID は出力先に触れず DSERR_NODRIVER。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。IDirectSound8 と IDirectSound の照会は同じポインタ。 @test(sake::guests dsound8::the_default_host_matches_windows)"
+contract = "規定の装置の IDirectSound8 を作る。出力先 NULL は E_INVALIDARG、集約は CLASS_E_NOAGGREGATION。IDirectSound8 と IDirectSound の照会は同じポインタ。 装置の GUID は NULL・全て 0・DSDEVID_DefaultPlayback・DSDEVID_DefaultVoicePlayback・列挙した装置のものが音を出す装置を指し、他は出力先に触れずに DSERR_NODRIVER と最後のエラー 0。 @test(sake::guests dsound8::the_default_host_matches_windows)"
 unsupported = [
-    "DsoundCase::OtherDeviceGuid",
+    "DsoundCase::UnreadableArgs",
     "DsoundCase::UnwritableOut",
 ]
-verified = ["dsound8.golden: create-null-out, create-outer, create", "dsdesc.golden: eight.guids_all_good, eight.guid.unknown"]
+verified = ["dsound8.golden: create-null-out, create-outer, create", "dsdesc.golden: eight.guids_all_good, eight.guid.unknown", "dsguid.golden: eight.none, eight.zero, eight.zero_again, eight.playback, eight.voice, eight.listed, eight.capture, eight.voice_capture, eight.other, eight.zero_outer, eight.zero_nowhere, eight.other_outer, eight.other_nowhere, eight.outer_nowhere"]
 
 [[api]]
 module = "dsound"
@@ -3974,15 +4182,14 @@ verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, c
 [[api]]
 module = "dsound"
 name = "IDirectSound::DuplicateSoundBuffer"
-contract = "Initialize の前の装置は DSERR_UNINITIALIZED。NULL のバッファは出力に触れずに E_INVALIDARG。バッファは別ポインタに複写して DS_OK。音のデータを共有し、再生位置と通知先は別に持つ。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "Initialize の前の装置は DSERR_UNINITIALIZED。NULL のバッファは出力に触れずに E_INVALIDARG。バッファは音量・パン・周波数を写した同じ版の別ポインタに複写して DS_OK、最後のエラーは ERROR_SXS_KEY_NOT_FOUND。音のデータを共有し、再生位置と通知先は別に持つ。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotDevice",
     "DsoundCase::DuplicateNonBuffer",
     "DsoundCase::UnwritableOut",
-    "DsoundCase::DuplicateVersion8",
 ]
-verified = ["dsound.golden: dup-sec, dup-sec-out, dup-sec-same, dup-null, dup-null-out", "comdsound.golden: seven.duplicate, seven.duplicate.null, eight.duplicate, eight.duplicate.null"]
+verified = ["dsound.golden: dup-sec, dup-sec-out, dup-sec-same, dup-null, dup-null-out", "dsdup8.golden: duplicate, copy.buffer8", "comdsound.golden: seven.duplicate, seven.duplicate.null, eight.duplicate, eight.duplicate.null"]
 
 [[api]]
 module = "dsound"
@@ -4011,13 +4218,13 @@ verified = ["dsound.golden: getspk-hr, spk0, getspk2-hr, spk-after0, getspk3-hr,
 [[api]]
 module = "dsound"
 name = "IDirectSound::Initialize"
-contract = "CoCreateInstance で作ったままの装置は、NULL の GUID で使えるようにして DS_OK と最後のエラー 0。使える装置は DSERR_ALREADYINITIALIZED。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "CoCreateInstance で作ったままの装置は、音を出す装置を指す GUID (NULL・全て 0・DSDEVID_DefaultPlayback・DSDEVID_DefaultVoicePlayback・列挙した装置のもの) で使えるようにして DS_OK、他の GUID は作ったままで DSERR_NODRIVER (どちらも最後のエラー 0)。使える装置は GUID を見ずに DSERR_ALREADYINITIALIZED。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotDevice",
-    "DsoundCase::OtherDeviceGuid",
+    "DsoundCase::UnreadableArgs",
 ]
-verified = ["dsound.golden: init-null", "comdsound.golden: seven.initialize, seven.initialize_again, eight.initialize, eight.initialize_again"]
+verified = ["dsound.golden: init-null", "comdsound.golden: seven.initialize, seven.initialize_again, eight.initialize, eight.initialize_again", "dsguid.golden: initialize.none, initialize.zero, initialize.playback, initialize.voice, initialize.listed, initialize.capture, initialize.other"]
 
 [[api]]
 module = "dsound"
@@ -4105,7 +4312,7 @@ verified = ["dsound.golden: buf-getfmt-hr, buf-fmt-ch, buf-fmt-rate, buf-fmt-bit
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::GetFrequency"
-contract = "再生の周波数を書いて DS_OK。0 は元の rate として読む。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "再生の周波数を書いて DS_OK。0 は元の rate として読む。NULL の出力先は E_INVALIDARG、周波数の制御の旗の無いバッファは何も変えずに DSERR_CONTROLUNAVAIL。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
@@ -4116,7 +4323,7 @@ verified = ["dsound.golden: getfreq-hr, freq0, freq-after"]
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::GetPan"
-contract = "パンを書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "パンを書いて DS_OK。NULL の出力先は E_INVALIDARG、パンの制御の旗の無いバッファは何も変えずに DSERR_CONTROLUNAVAIL。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
@@ -4138,7 +4345,7 @@ verified = ["dsound.golden: buf-status0-hr, buf-status0, status-playing, status-
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::GetVolume"
-contract = "音量を書いて DS_OK。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "音量を書いて DS_OK。NULL の出力先は E_INVALIDARG、音量の制御の旗の無いバッファは何も変えずに DSERR_CONTROLUNAVAIL。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
@@ -4239,7 +4446,7 @@ verified = ["dsound.golden: buf-setfmt-null, buf-setfmt-same, buf-setfmt-diff, p
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::SetFrequency"
-contract = "周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG。再生中の実効周波数の変更時だけ出力を開き直す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG。再生中の実効周波数の変更時だけ出力を開き直す。周波数の制御の旗の無いバッファは何も変えずに DSERR_CONTROLUNAVAIL。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
@@ -4249,7 +4456,7 @@ verified = ["dsound.golden: setfreq-22050, setfreq-low, setfreq-high, setfreq-ze
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::SetPan"
-contract = "パンが ±10000 なら覚えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "パンが ±10000 なら覚えて DS_OK、外は E_INVALIDARG。パンの制御の旗の無いバッファは何も変えずに DSERR_CONTROLUNAVAIL。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
@@ -4259,7 +4466,7 @@ verified = ["dsound.golden: setpan-0, setpan-neg, setpan-pos, setpan-over"]
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::SetVolume"
-contract = "音量が 0 から -10000 なら覚えて DS_OK、外は E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "音量が 0 から -10000 なら覚えて DS_OK、外は E_INVALIDARG。音量の制御の旗の無いバッファは何も変えずに DSERR_CONTROLUNAVAIL。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
@@ -5526,8 +5733,155 @@ verified = ["dcstate.golden: unrealize.brush, unrealize.stock, unrealize.null, u
 
 [[api]]
 module = "gdiplus"
+name = "GdipCloneMatrix"
+contract = "同じ要素の新しい行列を作ってポインタを書き Ok。行列か出力先が NULL なら InvalidParameter で出力先に触れない。"
+unsupported = ["GdiplusCase::MatricesRunOut", "GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: clone, clone.null, clone.null_out, untouched"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateMatrix"
+contract = "起動していなければ GdiplusNotInitialized (18)、出力先が NULL なら InvalidParameter (2)、他は恒等の行列を作ってポインタを書き Ok (0)。最後のエラーは変えない。"
+unsupported = ["GdiplusCase::MatricesRunOut"]
+verified = ["gdipmat.golden: create, create.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateMatrix2"
+contract = "六つの要素 (m11, m12, m21, m22, dx, dy) の行列を作ってポインタを書き Ok。要素のビットは NaN でも変えない。起動していなければ GdiplusNotInitialized、出力先が NULL なら InvalidParameter。"
+unsupported = ["GdiplusCase::MatricesRunOut"]
+verified = ["gdipmat.golden: create2, create2.null, m0 elements, m21 elements"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateMatrix3"
+contract = "REAL の長方形 (x, y, 幅, 高さ) の左上・右上・左下を三点へ移す行列を作る。行列式は ((x + 幅) (y + 高さ) - x y) - (y 幅 + x 高さ) で、大きさが 2^-23 より小さければ出力先へ NULL を書いて OutOfMemory (3)。起動していなければ GdiplusNotInitialized、どれかが NULL なら InvalidParameter で出力先に触れない。"
+unsupported = ["GdiplusCase::MatricesRunOut"]
+verified = ["gdipmat.golden: create3, create3.null_rect, create3.null_points, create3.null_out, rect"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateMatrix3I"
+contract = "GdipCreateMatrix3 と同じ。INT の長方形と三点を最も近い REAL に直してから計算する。"
+unsupported = ["GdiplusCase::MatricesRunOut"]
+verified = ["gdipmat.golden: create3i, create3i.null_rect, create3i.null_points, create3i.null_out, rect_i"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDeleteMatrix"
+contract = "行列を消して Ok。NULL なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: delete, delete.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetMatrixElements"
+contract = "m11, m12, m21, m22, dx, dy の順に六つの REAL を書いて Ok。行列か出力先が NULL なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: get.null, get.null_out, m4 elements"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipInvertMatrix"
+contract = "恒等とされる行列はそのまま、他は余因子に行列式の逆数を掛けた逆にして Ok。NULL か、行列式が 0 か、逆の要素に有限でないものがあれば InvalidParameter で変えない。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 invert, m7 invert, m12 invert, m13 invert, invert.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipIsMatrixEqual"
+contract = "同じポインタか、六つの要素が全て数として等しければ 1、他は 0 を書いて Ok。許容の幅は無く、0 と -0 は等しく、NaN は等しくない。どれかが NULL なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m0 equal, near, nan.self.answer, nan.clone.answer, nan.payload.answer, one.nan.answer, equal.null, equal.null_other, equal.null_out, answer.untouched"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipIsMatrixIdentity"
+contract = "点の変換で恒等とみなす行列 (せん断と、倍率の 1 との差が許容の幅より小さく、移動がちょうど 0) なら 1、他は 0 を書いて Ok。行列か出力先が NULL なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m0 identity, m16 identity, m19 identity, near, identity.null, identity.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipIsMatrixInvertible"
+contract = "GdipInvertMatrix が逆にできる行列なら 1、他は 0 を書いて Ok。行列か出力先が NULL なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 invertible, m7 invertible, m13 invertible, invertible.null, invertible.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipMultiplyMatrix"
+contract = "順が 0 (前) なら 掛ける行列 × 行列、1 (後) なら 行列 × 掛ける行列 にして Ok。積は単精度で (a b + c d) + e の順に丸める。どちらかが NULL なら InvalidParameter、同じ行列を掛けると順によらず ObjectBusy (4)、他の順は InvalidParameter で、どれも行列を変えない。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 prepend, m4 append, multiply.null, multiply.null_by, multiply.order2, multiply.order_negative, multiply.self, multiply.self_order2, multiply.null_order2, squared"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipRotateMatrix"
+contract = "度の回転を前か後に掛けて Ok。弧度は単精度の π/180 との積、sin と cos は x87 の FSINCOS を倍精度を経て単精度に丸めた値で、弧度の大きさが 2^63 以上なら先に π × 2^62 で割った余り (FPREM1) にする。無限大と NaN の角は全ての係数が NaN。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 rotate, angle, rotate.null, rotate.order2"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipScaleMatrix"
+contract = "拡大を前か後に掛けて Ok。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 scale, scale.null, scale.order2, after_orders"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipSetMatrixElements"
+contract = "行列の六つの要素を替えて Ok。NULL の行列なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: set, set.null, after_set"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipShearMatrix"
+contract = "せん断を前か後に掛けて Ok。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 shear, shear.null, shear.order2"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipTransformMatrixPoints"
+contract = "REAL の点を変換して Ok。行列の種類 (係数の大きさの最大の 0x3a1c4000 倍より小さいせん断は 0、1 との差が 0x3a1c4000 より小さい倍率は 1 とみなす) ごとに、恒等は触れず、移動は足すだけ、拡大は二つの係数だけで計算する。行列か点が NULL か数が 0 以下なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 points, m16 points, m18 points, points.null, points.null_points, points.zero, points.negative, points.untouched"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipTransformMatrixPointsI"
+contract = "INT の点を REAL に直し、GdipTransformMatrixPoints と同じ式で変換し、単精度で 0.5 を足して負の無限大の方向へ丸めて書く。NaN と 32 ビットに入らない値は 0x80000000。数が負なら他の引数によらず OutOfMemory、点が NULL で数が正なら読むところでゲストのメモリ例外、行列が NULL か数が 0 なら InvalidParameter。"
+unsupported = ["GdiplusCase::ManyPoints", "GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 points_i, round, points_i.null, points_i.null_zero, points_i.null_negative, points_i.none_negative, points_i.zero, points_i.negative"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipTranslateMatrix"
+contract = "移動を前か後に掛けて Ok。後なら移動の要素に足すだけ。行列が NULL か順が 0 でも 1 でもなければ InvalidParameter で変えない。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 translate, translate.null, translate.order2, translate.order_negative"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipVectorTransformMatrixPoints"
+contract = "REAL のベクトルを、移動を加えずに四つの係数で変換して Ok。恒等とされる行列なら触れない。行列か点が NULL か数が 0 以下なら InvalidParameter。"
+unsupported = ["GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 vectors, m16 vectors, vectors.null, vectors.null_points, vectors.zero, vectors.negative"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipVectorTransformMatrixPointsI"
+contract = "INT のベクトルを REAL に直して GdipVectorTransformMatrixPoints と同じ式で変換し、GdipTransformMatrixPointsI と同じく丸める。行列か点が NULL か数が 0 以下なら InvalidParameter。"
+unsupported = ["GdiplusCase::ManyPoints", "GdiplusCase::UnknownMatrix"]
+verified = ["gdipmat.golden: m4 vectors_i, vectors_i.null, vectors_i.null_points, vectors_i.zero, vectors_i.negative"]
+
+[[api]]
+module = "gdiplus"
 name = "GdiplusShutdown"
-contract = "起動の数を一つ減らす (0 の印でも)。最後のエラーは変えない。"
+contract = "起動の数を一つ減らし (0 の印でも)、0 になれば渡した物を全て消す。最後のエラーは変えない。"
 unsupported = ["GdiplusCase::NotRunning", "GdiplusCase::UnknownToken"]
 verified = ["gdipstart.golden: zero.running, third.stopped, second.stopped, first.stopped, restart.stopped, zero.stopped, no_codecs_first.stopped"]
 
@@ -5554,10 +5908,45 @@ verified = ["immctx.golden: get.null, get_detached.null, get_attached.null"]
 
 [[api]]
 module = "imm32"
+name = "ImmGetConversionStatus"
+contract = "日本語の設定で、スレッドの既定の入力文脈の変換の状態 (始めは 0x19) と文の状態 (始めは 8) を書いて TRUE、最後のエラーは 0。NULL の入力文脈は何も書かずに FALSE で、最後のエラーを変えない。"
+unsupported = ["Imm32Case::StatusWithoutIme", "Imm32Case::UnknownContext", "Imm32Case::NullStatusOutput"]
+verified = ["imestatus.ja-golden: get_conversion, get_conversion.conversion, get_conversion.sentence, get_conversion.both, null.get_conversion"]
+
+[[api]]
+module = "imm32"
+name = "ImmGetOpenStatus"
+contract = "日本語の設定で、スレッドの既定の入力文脈の開閉 (ImmSetOpenStatus に渡した値のまま、始めは 0) を返し、最後のエラーは 0。NULL の入力文脈は 0 を返し、最後のエラーを変えない。"
+unsupported = ["Imm32Case::StatusWithoutIme", "Imm32Case::UnknownContext"]
+verified = ["imestatus.ja-golden: get_open, get_open.after, get_open.two, get_open.closed, null.get_open"]
+
+[[api]]
+module = "imm32"
 name = "ImmReleaseContext"
 contract = "自分のスレッドのウィンドウとスレッドの既定の入力文脈なら (何度でも) TRUE を返し、最後のエラーは変えない。"
 unsupported = ["Imm32Case::MissingWindow", "Imm32Case::OtherThreadsWindow", "Imm32Case::ContextsRunOut", "Imm32Case::UnknownContext"]
 verified = ["immctx.golden: release.null, release_again.null"]
+
+[[api]]
+module = "imm32"
+name = "ImmSetCompositionFontA"
+contract = "日本語の設定で、LOGFONTA を読んでスレッドの既定の入力文脈へ据え、同じ値でもフォーカスのウィンドウへ WM_IME_NOTIFY (IMN_SETCOMPOSITIONFONT) を送って TRUE、最後のエラーは 0。NULL の入力文脈は FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Imm32Case::StatusWithoutIme", "Imm32Case::UnknownContext", "Imm32Case::FocusDetached"]
+verified = ["imestatus.ja-golden: font, font.again, null.font"]
+
+[[api]]
+module = "imm32"
+name = "ImmSetConversionStatus"
+contract = "日本語の設定で、スレッドの既定の入力文脈の変換の状態と文の状態を替えて TRUE、最後のエラーは 0。変わった値ごとに (変換の状態、文の状態の順) フォーカスのウィンドウへ WM_IME_NOTIFY (IMN_SETCONVERSIONMODE・IMN_SETSENTENCEMODE) を送る。NULL の入力文脈は FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Imm32Case::StatusWithoutIme", "Imm32Case::UnknownContext", "Imm32Case::FocusDetached"]
+verified = ["imestatus.ja-golden: set_conversion.same, set_conversion.conversion, set_conversion.sentence, set_conversion.both, null.set_conversion"]
+
+[[api]]
+module = "imm32"
+name = "ImmSetOpenStatus"
+contract = "日本語の設定で、スレッドの既定の入力文脈の開閉を渡した値にして TRUE、最後のエラーは 0。値が変わればフォーカスのウィンドウへ WM_IME_NOTIFY (IMN_SETOPENSTATUS) を送る。NULL の入力文脈は FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Imm32Case::StatusWithoutIme", "Imm32Case::UnknownContext", "Imm32Case::FocusDetached"]
+verified = ["imestatus.ja-golden: open, open.again, open.two, close, close.again, null.open"]
 
 [[api]]
 module = "kernel32"
@@ -5597,13 +5986,15 @@ verified = ["krkrboot.golden: compare.same, compare.terminated, compare.ignoreca
 [[api]]
 module = "kernel32"
 name = "CopyFileA"
-contract = "ファイルの中身を写して TRUE を返し、最後のエラーは 0。先が在れば、bFailIfExists なら ERROR_FILE_EXISTS で FALSE、でなければ中身を置き換える (先を開いたハンドルはそのまま新しい中身を読む)。同じファイル (大文字と小文字だけ違う名前も) へは bFailIfExists なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、元か先がディレクトリなら ERROR_ACCESS_DENIED、元を読みを許さずに開いているか、先を読みか書きを許さずに開いていれば ERROR_SHARING_VIOLATION で FALSE (先は作らない)。元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持つ。写した先は元の属性と ARCHIVE と在った先の属性を持ち、bFailIfExists でなく在った先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で写さない。"
+contract = "ファイルの中身を写して TRUE を返し、最後のエラーは 0。先が在れば、bFailIfExists なら ERROR_FILE_EXISTS で FALSE、でなければ中身を置き換える (先を開いたハンドルはそのまま新しい中身を読む)。同じファイル (大文字と小文字だけ違う名前も) へは bFailIfExists なら ERROR_FILE_EXISTS、でなければ ERROR_SHARING_VIOLATION。元が無ければ ERROR_FILE_NOT_FOUND、途中のディレクトリが無ければ ERROR_PATH_NOT_FOUND、元か先がディレクトリなら ERROR_ACCESS_DENIED、元を読みを許さずに開いているか、先を読みか書きを許さずに開いていれば ERROR_SHARING_VIOLATION で FALSE (先は作らない)。元か在った先が FILE_ATTRIBUTE_TEMPORARY なら先もそれを持つ。写した先は元の属性と ARCHIVE と在った先の属性を持ち、bFailIfExists でなく在った先が読み取り専用・隠し・システムなら ERROR_ACCESS_DENIED で写さない。写す範囲に錠があれば ERROR_LOCK_VIOLATION で FALSE とし、写し先は残らない (在ったものも消える)。"
 unsupported = [
+    "Kernel32Case::CopyLockedOntoOpen",
+    "Kernel32Case::CopyLockedWatched",
     "Kernel32Case::NullName",
     "Kernel32Case::NameOverMaxPath",
     "Kernel32Case::PathWithoutName",
 ]
-verified = ["movecopy.golden: copy.absent, copy.exists_fail, copy.exists_overwrite, copy.missing, copy.dir, copy.onto_dir, copy.self, copy.self_fail, copy.no_dir, copy.open_target_shared, copy.open_target_exclusive, copy.open_source_read_share, copy.open_source_exclusive, copy.empty, copy.onto_dir_fail, copy.self_case, copy.self_case_fail, copy.open_target_writer, copy.open_source_reader, copy.temporary_source, copy.onto_temporary"]
+verified = ["movecopy.golden: copy.absent, copy.exists_fail, copy.exists_overwrite, copy.missing, copy.dir, copy.onto_dir, copy.self, copy.self_fail, copy.no_dir, copy.open_target_shared, copy.open_target_exclusive, copy.open_source_read_share, copy.open_source_exclusive, copy.empty, copy.onto_dir_fail, copy.self_case, copy.self_case_fail, copy.open_target_writer, copy.open_source_reader, copy.temporary_source, copy.onto_temporary", "filelock.golden: copy.first, copy.free, copy.over, copy.past, copy.far, onto.copy"]
 
 [[api]]
 module = "kernel32"
@@ -5654,7 +6045,7 @@ unsupported = [
     "Kernel32Case::NameEndsWithDotOrSpace",
     "Kernel32Case::DosDeviceName",
 ]
-verified = ["devshare.golden: SICE.invalid, NTICE.invalid, DBXSTAND.invalid, EXSTAND.invalid, TRW.invalid, FILEVXD.invalid, FILEMON.invalid, REGVXD.invalid, REGMON.invalid", "headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create", "sysmisc.golden: hint.0x08000000.opened, hint.0x08000000.read, hint.0x10000000.opened, hint.0x08000080.opened", "tmpattr.golden: temporary.create, temporary.open_attrs, temporary.closed_attrs, temporary.again, temporary_normal.open_attrs, temporary_archive.open_attrs"]
+verified = ["devshare.golden: SICE.invalid, NTICE.invalid, DBXSTAND.invalid, EXSTAND.invalid, TRW.invalid, FILEVXD.invalid, FILEMON.invalid, REGVXD.invalid, REGMON.invalid", "headless.golden: open.missing.invalid, open.missing.error, open.ok, write.open.ok, write.reopen.ok", "filesec.golden: inherit, plain, length0, length100, missing, create", "sysmisc.golden: hint.0x08000000.opened, hint.0x08000000.read, hint.0x10000000.opened, hint.0x08000080.opened", "tmpattr.golden: temporary.create, temporary.open_attrs, temporary.closed_attrs, temporary.again, temporary_normal.open_attrs, temporary_archive.open_attrs", "writethru.golden: new.opened, new.after.opened, again.opened, truncate.opened", "filelock.golden: truncate, truncate.size"]
 
 [[api]]
 module = "kernel32"
@@ -5943,6 +6334,13 @@ name = "FlsSetValue"
 contract = "範囲の外は ERROR_INVALID_PARAMETER で FALSE。そうでなければ (番号を使っているかに関わらず) 呼んだスレッドの欄に値を置いて TRUE。スレッドとプロセスの終わりに、番号の順に後始末の関数を DLL の知らせより先に呼ぶ。"
 unsupported = ["Kernel32Case::FlsIndexZero"]
 verified = ["fls.golden: set.first, set.freed, set.outside, thread.cleanup, exit.cleanup.value, exit.cleanup.on_main", "flsexit.golden: fls.first(0x11), fls.second(0x22), tls.process_detach"]
+
+[[api]]
+module = "kernel32"
+name = "FlushFileBuffers"
+contract = "書けるファイルなら TRUE (書いた中身は WriteFile が終わる前に記憶域へ渡っている)、最後のエラーは変えない。書けないハンドルは ERROR_ACCESS_DENIED、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::LockConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ConcurrentSyncReadWrite"]
+verified = ["filelock.golden: flush.locked, null.flush, bad.flush, event.flush, reader.flush, writer.flush"]
 
 [[api]]
 module = "kernel32"
@@ -6934,6 +7332,13 @@ verified = ["globalmem.golden: local.fixed.unlock, fixed.local_unlock, local.mov
 
 [[api]]
 module = "kernel32"
+name = "LockFile"
+contract = "ファイルの範囲 (64 ビットの位置と長さ、終わりより後ろでもよい) に錠を掛けて TRUE、最後のエラーは変えない。同じハンドルのものでも錠とぶつかれば ERROR_LOCK_VIOLATION、64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE。長さ 0 の錠は他の範囲の内側にあるときだけぶつかる。錠はハンドルを閉じるまで残り、他のハンドルの ReadFile・WriteFile を拒む。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::LockConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ConcurrentSyncReadWrite"]
+verified = ["filelock.golden: lock.a, lock.a.again, lock.a.inside, lock.b.over, lock.b.next, zero.a, zero.b.around, edge.b.before, edge.b.after, edge.b.same, inner.b.start, inner.b.middle, inner.b.end, top.a, end.a, far.a, whole.a, last.a, wrap.a, null, bad, event, reader, writer, null.wrap, truncate.b, close.b"]
+
+[[api]]
+module = "kernel32"
 name = "LockResource"
 contract = "渡された値をそのまま返し、最後のエラーは変えない (NULL は NULL)。"
 unsupported = []
@@ -7081,7 +7486,7 @@ verified = ["seh.golden: raise.returned, raise:, raise.many:, raise.null:, neste
 [[api]]
 module = "kernel32"
 name = "ReadFile"
-contract = "*read を先に 0 にする。無効なハンドルは ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。"
+contract = "*read を先に 0 にする。無効なハンドルは ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS、同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない。バッファを先に確かめる)。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。"
 unsupported = [
     "Kernel32Case::OverlappedGiven",
     "Kernel32Case::NoOverlappedNoCountOut",
@@ -7090,7 +7495,7 @@ unsupported = [
     "Kernel32Case::ReadConsoleOutput",
     "Kernel32Case::ConcurrentSyncReadWrite",
 ]
-verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count"]
+verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count", "filelock.golden: read.a, read.b.locked, read.b.over, read.b.own, read.b.empty, read.a.over, nobuffer.locked.read, nobuffer.free.read, read.b.unlocked, zero.read.b, edge.read.b.before, edge.read.b.after, edge.read.b.last, end.read.b, end.read.b.past, whole.read.b, close.read.b"]
 
 [[api]]
 module = "kernel32"
@@ -7201,7 +7606,7 @@ module = "kernel32"
 name = "SetEndOfFile"
 contract = "ファイルの長さを今の位置にする (縮めるか 0 で伸ばす)。位置は動かさず、成功しても最後のエラーは変えずに TRUE。書けない (読むだけの) ハンドルは ERROR_ACCESS_DENIED、閉じたか無いハンドルは ERROR_INVALID_HANDLE で FALSE。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::ResizeConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ResizeKernelObject", "Kernel32Case::ConcurrentSyncReadWrite"]
-verified = ["setend.golden: shrink, same, grow, read, readonly, closed, bad"]
+verified = ["setend.golden: shrink, same, grow, read, readonly, closed, bad", "filelock.golden: cut.b, cut.size"]
 
 [[api]]
 module = "kernel32"
@@ -7340,6 +7745,13 @@ verified = ["uef.golden: execute, continue, search, two, minus_two, other_code, 
 
 [[api]]
 module = "kernel32"
+name = "UnlockFile"
+contract = "同じハンドルで掛けたちょうど同じ範囲の錠を一つ外して TRUE、最後のエラーは変えない。無ければ ERROR_NOT_LOCKED、64 ビットをあふれる範囲は ERROR_INVALID_LOCK_RANGE、ファイルでないハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::LockConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::ConcurrentSyncReadWrite"]
+verified = ["filelock.golden: unlock.a.part, unlock.a.wide, unlock.b.other, unlock.a, unlock.a.again, zero.a.off, zero.a.off.again, zero.a.off.third, wrap.a.off, null.off, bad.off, event.off, reader.off, null.wrap.off, truncate.a.off"]
+
+[[api]]
+module = "kernel32"
 name = "UnmapViewOfFile"
 contract = "見え方の中のアドレス (途中でも) で見え方を全て外して TRUE、最後のエラーは変えない。写像のハンドルを閉じた後も外せる。見え方の外 (外した後・NULL・VirtualAlloc の領域) は ERROR_INVALID_ADDRESS で FALSE。"
 unsupported = ["Kernel32Case::UnmapForeignAllocation"]
@@ -7453,7 +7865,7 @@ verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc
 [[api]]
 module = "kernel32"
 name = "WriteFile"
-contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。読めないバッファは ERROR_NOACCESS。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。"
+contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない)、読めないバッファはファイルへなら ERROR_INVALID_USER_BUFFER、コンソールへなら ERROR_NOACCESS (錠を先に確かめる)。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。"
 unsupported = [
     "Kernel32Case::OverlappedGiven",
     "Kernel32Case::NoOverlappedNoCountOut",
@@ -7461,7 +7873,7 @@ unsupported = [
     "Kernel32Case::ConsoleInput",
     "Kernel32Case::ConcurrentSyncReadWrite",
 ]
-verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text"]
+verified = ["headless.golden: (出力の全て)", "headless.golden: write.ok, write.count, write.read.text", "filelock.golden: write.a, write.b.locked, write.b.over, write.b.empty, write.b.free, end.write.b", "writethru.golden: new.wrote, over.wrote, empty.wrote, append.wrote, truncate.wrote"]
 
 [[api]]
 module = "kernel32"
@@ -7955,9 +8367,9 @@ verified = ["comgraph.golden: release, last, last.error, release.got, release.ob
 [[api]]
 module = "sake"
 name = "ControlProc"
-contract = "sake が作るシステムのコントロール (Static・Button・Edit・ComboBox・msctls_progress32) の手続き。WM_SETTEXT (ComboBox と中の Edit) は文字を替えて TRUE、WM_GETTEXT・WM_GETTEXTLENGTH は文字 (ComboBox は中の Edit の文字)、WM_SETFONT は文字を描くコントロールだけがフォントを覚え、WM_GETFONT は覚えたフォント (像の Static・刻んだ線・枠は 0)、WM_GETDLGCODE は種類ごとの値 (Static 0x100、押しボタン 0x2020、既定の押しボタン 0x2010、複数行の Edit 0x8d、ComboBox の中の Edit 0x89、ComboBox 0x81、進み具合の棒 0)、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0、CB_ADDSTRING は終わりに足した位置、CB_GETCOUNT は数、PBM_SETPOS は範囲に収めた位置に替えて前の位置、PBM_GETPOS は今の位置、像の Static の STM_SETIMAGE (IMAGE_BITMAP) は前の像 (初めは 0) を返して最後のエラーを変えず左上を動かさずにビットマップの大きさにする (SS_REALSIZEIMAGE でも)、STM_GETIMAGE は今の像。 RICHEDIT は WM_GETFONT 0、WM_GETTEXTLENGTH、EM_GETLIMITTEXT (初めは 0x7FFF)、WM_SETFONT は ERROR_INVALID_HANDLE で 1 (見える RICHEDIT は止める)、EM_EXLIMITTEXT (wParam 0) は上限を替えて 0、WM_DESTROY・WM_NCDESTROY は 0。"
+contract = "sake が作るシステムのコントロール (Static・Button・Edit・ComboBox・msctls_progress32) の手続き。WM_SETTEXT (ComboBox と中の Edit) は文字を替えて TRUE、一行の Edit への WM_SETTEXT は親へ WM_COMMAND の EN_UPDATE と EN_CHANGE を送り (空でない文字は最後のエラーを 0 にする)、EM_GETSEL は 0、EM_GETLIMITTEXT は 30000、WM_GETTEXT・WM_GETTEXTLENGTH は文字 (ComboBox は中の Edit の文字)、WM_SETFONT は文字を描くコントロールだけがフォントを覚え、WM_GETFONT は覚えたフォント (像の Static・刻んだ線・枠は 0)、WM_GETDLGCODE は種類ごとの値 (Static 0x100、押しボタン 0x2020、既定の押しボタン 0x2010、複数行の Edit 0x8d、ComboBox の中の Edit 0x89、ComboBox 0x81、進み具合の棒 0)、WM_ENABLE・WM_CANCELMODE・WM_DESTROY・WM_NCDESTROY は 0、CB_ADDSTRING は終わりに足した位置、CB_GETCOUNT は数、PBM_SETPOS は範囲に収めた位置に替えて前の位置、PBM_GETPOS は今の位置、像の Static の STM_SETIMAGE (IMAGE_BITMAP) は前の像 (初めは 0) を返して最後のエラーを変えず左上を動かさずにビットマップの大きさにする (SS_REALSIZEIMAGE でも)、STM_GETIMAGE は今の像。 RICHEDIT は WM_GETFONT 0、WM_GETTEXTLENGTH、EM_GETLIMITTEXT (初めは 0x7FFF)、WM_SETFONT は ERROR_INVALID_HANDLE で 1 (見える RICHEDIT は止める)、EM_EXLIMITTEXT (wParam 0) は上限を替えて 0、WM_DESTROY・WM_NCDESTROY は 0。"
 unsupported = ["User32Case::ControlProcOnOtherWindow", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredControlMessage", "User32Case::UnmeasuredStaticImage", "User32Case::UnmeasuredRichEditMessage"]
-verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.text, cb.add, cb.add2, cb.count, pb.set, pb.get, enable.off, enable.on", "dialog.golden: (init の child の font・code の値)", "dialog.golden: image.loaded, image", "richedit.golden: rich.font, setfont, rich.font_is_dialog, exlimit, rich.limit"]
+verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.text, cb.add, cb.add2, cb.count, pb.set, pb.get, enable.off, enable.on", "dialog.golden: (init の child の font・code の値)", "dialog.golden: image.loaded, image", "richedit.golden: rich.font, setfont, rich.font_is_dialog, exlimit, rich.limit", "editchild.golden: empty, setfont, getfont, text, text.same"]
 
 [[api]]
 module = "sake"
@@ -7965,6 +8377,13 @@ name = "CrtUnsupported"
 contract = "sake の C のランタイム (guest/crt/) だけが呼ぶ。渡された関数と使い方の組が crates/sake/src/win/crt/mod.rs の CASES にあれば、その組で実行を止める (End::Unsupported)。無い組は sake の誤りとして止める。"
 unsupported = ["CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax"]
 verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い、この関数は呼ばれない。組の一致は lint crt-ledger が確かめる)"]
+
+[[api]]
+module = "sake"
+name = "EditProcA"
+contract = "手続きを替えていない一行の Edit の GetWindowLongA (GWL_WNDPROC) が答える手続き (Windows では user32.dll の中の番地で、SetWindowLongA が返す最初の手続きと違う)。ControlProc と同じ仕事をする。"
+unsupported = ["User32Case::ControlProcOnOtherWindow", "User32Case::EditSetText", "User32Case::VisibleControlRepaint", "User32Case::ControlTextTooLong", "User32Case::DialogCodeWithMessage", "User32Case::UnmeasuredControlMessage", "User32Case::UnmeasuredStaticImage", "User32Case::UnmeasuredRichEditMessage"]
+verified = ["editchild.golden: getproc, setproc"]
 
 [[api]]
 module = "sake"
@@ -8800,9 +9219,9 @@ verified = ["menusep.golden: gray.sep, enable.sep, gray.text, disable.text, both
 [[api]]
 module = "user32"
 name = "EnableWindow"
-contract = "システムのコントロールの状態を替え、前に止まっていれば TRUE、動いていれば FALSE を返す。止めるときは WS_DISABLED を足して WM_CANCELMODE と WM_ENABLE (FALSE) を、動かすときは外して WM_ENABLE (TRUE) を送る。状態が変わらなければ何も送らない。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::EnableNonControl", "User32Case::EnableSubclassedControl", "User32Case::DisableFocusedControl"]
-verified = ["dialog.golden: enable.off, enable.off.again, enable.on"]
+contract = "システムのコントロール (手続きをゲストが差し替えたものも) の状態を替え、前に止まっていれば TRUE、動いていれば FALSE を返す。止めるときは WS_DISABLED を足して WM_CANCELMODE と WM_ENABLE (FALSE) を、動かすときは外して WM_ENABLE (TRUE) を送る。状態が変わらなければ何も送らない。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。"
+unsupported = ["User32Case::EnableNonControl", "User32Case::DisableFocusedControl"]
+verified = ["dialog.golden: enable.off, enable.off.again, enable.on", "editchild.golden: disable"]
 
 [[api]]
 module = "user32"
@@ -9177,9 +9596,9 @@ verified = ["dialog.golden: owner", "ownedpop.golden: popup parent, owner parent
 [[api]]
 module = "user32"
 name = "GetWindowLongA"
-contract = "GWL_WNDPROC・GWL_HINSTANCE・GWL_HWNDPARENT (子は親、持ち主のあるウィンドウは持ち主、他は 0)・GWL_ID (最上位は 0、子は番号)・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA と、追加のバイトの 4 バイト。デスクトップは測った様式と拡張の様式。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+contract = "GWL_WNDPROC (手続きを替えていない一行の Edit は EditProcA の入口)・GWL_HINSTANCE・GWL_HWNDPARENT (子は親、持ち主のあるウィンドウは持ち主、他は 0)・GWL_ID (最上位は 0、子は番号)・GWL_STYLE・GWL_EXSTYLE・GWL_USERDATA と、追加のバイトの 4 バイト。デスクトップは測った様式と拡張の様式。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
 unsupported = ["User32Case::ControlExtraBytes", "User32Case::UnmeasuredDesktopLong"]
-verified = ["window.golden: userdata, userdata.new"]
+verified = ["window.golden: userdata, userdata.new", "editchild.golden: getproc"]
 
 [[api]]
 module = "user32"
@@ -9789,7 +10208,7 @@ unsupported = [
     "User32Case::StyleStructRewritten",
     "User32Case::ControlExtraBytes",
 ]
-verified = ["fullwin.golden: style, exstyle, styled, plain, restored", "window.golden: userdata.old", "sdlwindow.golden: (setstyle: begin から setstyle=0x04ca0000 まで)", "sdlwindow.golden: setstyle, style.after", "ownedform.golden: exstyle result"]
+verified = ["fullwin.golden: style, exstyle, styled, plain, restored", "window.golden: userdata.old", "sdlwindow.golden: (setstyle: begin から setstyle=0x04ca0000 まで)", "sdlwindow.golden: setstyle, style.after", "ownedform.golden: exstyle result", "editchild.golden: setproc, userdata"]
 
 [[api]]
 module = "user32"
@@ -9828,7 +10247,7 @@ module = "user32"
 name = "SetWindowTextA"
 contract = "WM_SETTEXT (0、文字列) だけを送り、手続きの結果を返す (既定の処理は題名を替えて TRUE)。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。 別のスレッドのウィンドウなら持ち主のスレッドの手続きの答えまで待つ (最後のエラーは変えない)。"
 unsupported = ["User32Case::SendToSendingThread", "User32Case::SystemMessageToOtherProcess"]
-verified = ["sdlwindow.golden: settext", "otherwin.golden: title, title.visible"]
+verified = ["sdlwindow.golden: settext", "editchild.golden: settext, text, text.kana, text.null", "otherwin.golden: title, title.visible"]
 
 [[api]]
 module = "user32"
@@ -9840,8 +10259,9 @@ verified = ["showcursor.golden: hide, hide.again, show, show.again, show.more, h
 [[api]]
 module = "user32"
 name = "ShowWindow"
-contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。見えないダイアログの中の WS_VISIBLE のコントロールを SW_HIDE で隠すと 0x18 を返し、何も送らない。見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。メニューの行の無い大きさ 0 の枠つきのポップアップへの SW_SHOW も同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。 もう活性の、メニューの行のある隠れたポップアップへの SW_SHOW は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847。前面なら 0x50001847)、WM_UAHINITMENU の順に送って 0。"
+contract = "メニューの行の無い、WM_SIZE と WM_MOVE をまだ送っていない枠つきの隠れたウィンドウへの SW_SHOWDEFAULT は、メニューの行のあるウィンドウの列から WM_UAHINITMENU を除いた列を送って 0。隠れたウィンドウへの SW_HIDE は何も送らず 0。隠れたポップアップへの SW_SHOW・SW_SHOWNORMAL は、WM_SHOWWINDOW、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW|SWP_NOSIZE|SWP_NOMOVE)、Z 順の WM_WINDOWPOSCHANGING、活性化 (WM_ACTIVATEAPP (前に活性だったスレッド)・WM_NCACTIVATE・WM_ACTIVATE・フォーカス)、WM_NCPAINT (1)、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001843) の順に送り、0 を返す。別のスレッドのウィンドウが活性なら、そのスレッドへ非活性化を積む。大きさのある枠つきの隠れたポップアップと、WM_SIZE と WM_MOVE をまだ送っていないメニューの行の無い枠つきの隠れたウィンドウ (隠れている間に MoveWindow で動かしていても同じ) への SW_SHOW は、同じ列を前面の活性化で送り、後のウィンドウには WM_SIZE と WM_MOVE も続けて送る。見えるウィンドウへの SW_SHOW は何も送らず 0x18。メニューの行を持ち WM_SIZE と WM_MOVE を送っていない隠れた枠つきのウィンドウへの SW_SHOWDEFAULT (他のアプリが前面のとき) は、WM_DWMNCRENDERINGCHANGED (1) を積み、WM_SHOWWINDOW の後で最後のエラーを 0 にして、WM_WINDOWPOSCHANGING (0x43)・Z 順の WM_WINDOWPOSCHANGING・前面の後ろの活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0 で、メニューの行を活性でない色で描く)・WM_ACTIVATE・フォーカス)・WM_NCPAINT (1、メニューの行を描く)・WM_ERASEBKGND (クラスのブラシで消す)・WM_WINDOWPOSCHANGED (0x10001843)・WM_UAHINITMENU・WM_SIZE・WM_MOVE の順に送って 0。メニューの行の無い大きさ 0 の枠つきのポップアップ (WM_SIZE と WM_MOVE は作ったときに送ってある) への SW_SHOWDEFAULT は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (SWP_SHOWWINDOW)、Z 順の WM_WINDOWPOSCHANGING、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE・フォーカス)、WM_WINDOWPOSCHANGED を送り (WM_NCPAINT・WM_ERASEBKGND は送らない)、WM_DWMNCRENDERINGCHANGED を投函して 0。見えない親の中のコントロールは WM_SHOWWINDOW だけを送って見えるかの印を替え、前の印 (0x18 か 0) を返す。見えない親の中のゲストのクラスの子への SW_SHOW は WM_SHOWWINDOW (1) だけを送って 0、もう WS_VISIBLE なら何も送らず 0x18。見える親の中のゲストのクラスの子への SW_SHOW は、WM_SHOWWINDOW (1)・WM_WINDOWPOSCHANGING (0x57)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1857) を送って 0、見える子への SW_HIDE は WM_SHOWWINDOW (0)・WM_WINDOWPOSCHANGING (0x97)、親へ WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x1897) を送って 0x18。隠れた持ち主の題名の欄のあるウィンドウへの SW_SHOWNORMAL は、活性にして前面で見せる。メニューの行の無い大きさ 0 の枠つきのポップアップへの SW_SHOW も同じ列で 0 (guest/createvis.golden の shown)。最小化していない見えるそのポップアップへの SW_RESTORE と SW_SHOW は何も送らず最後のエラーを変えず 0x18 (guest/showrestore.golden、guest/showagain.golden)。子のある重なるウィンドウへの SW_SHOW は、他のアプリが前面なら前面にせず、WM_SHOWWINDOW、(最後のエラーを 0 に) WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847)、WM_SIZE、WM_MOVE の順に送って 0 を返し、子は一緒に見える。 もう活性の、メニューの行のある隠れたポップアップへの SW_SHOW は、WM_SHOWWINDOW、(最後のエラーを 0 に)、WM_WINDOWPOSCHANGING (0x43)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x10001847。前面なら 0x50001847)、WM_UAHINITMENU の順に送って 0。"
 unsupported = [
+    "User32Case::ClippedChildren",
     "User32Case::MissingWindow",
     "User32Case::OtherThreadsWindow",
     "User32Case::OtherShowForFramed",
@@ -9865,7 +10285,7 @@ unsupported = [
     "User32Case::RestoreHiddenFramed",
     "User32Case::RestoreOtherFramed",
 ]
-verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible", "bootdlg.golden: show, shown", "createvis.golden: show.call, show", "showrestore.golden: restore.call, restore, state, rects", "showagain.golden: restore.call, restore, show.call, show, state, rects", "childdlg.golden: show result, show.again result", "ownedform.golden: show result", "showmoved.golden: show, show.again", "swpmenu.golden: show"]
+verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showframed.golden: show, update, peek, rects", "showpopcap.golden: show", "showplain.golden: show, update, peek, rects", "richedit.golden: hide.edit, hide.rich, rich.visible", "bootdlg.golden: show, shown", "createvis.golden: show.call, show", "showrestore.golden: restore.call, restore, state, rects", "showagain.golden: restore.call, restore, show.call, show, state, rects", "childdlg.golden: show result, show.again result", "ownedform.golden: show result", "showmoved.golden: show, show.again", "swpmenu.golden: show", "editchild.golden: hide"]
 
 [[api]]
 module = "user32"

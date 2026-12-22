@@ -27,7 +27,7 @@ mod session {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost, Timing};
     use sake::host::{Clock, InputEvent, Output, Transfers};
-    use sake::run::{Executor, Options, Outcome, Program, Reference, Speakers};
+    use sake::run::{CodePage, Executor, Options, Outcome, Program, Reference, Speakers};
     use sake::run::{Pause, Requests, Slice, Wait};
     use sake::session::{Advanced, Ended, Flow, Refused, Session, Started};
     use sake_testkit::{DLL, DLL_EXIT, DLL_GOLDEN, EXIT_DURING_READ, GUI, GUI_EXIT, GUI_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN, INPUT, INPUT_EXIT, INPUT_GOLDEN};
@@ -41,7 +41,7 @@ mod session {
     }
 
     fn quiet() -> Options {
-        Options { speakers: Speakers::None, ..Options::default() }
+        Options { speakers: Speakers::None, code_page: CodePage::Western, ..Options::default() }
     }
 
     fn host(behavior: Behavior) -> FakeHost {
@@ -144,13 +144,13 @@ mod session {
 
     #[test]
     fn the_gui_scenario_through_a_session_matches_windows() {
-        let session = start(GUI, FakeHost::new(Behavior::default()), Options::default(), Flow::default());
+        let session = start(GUI, FakeHost::new(Behavior::default()), Options { code_page: CodePage::Western, ..Options::default() }, Flow::default());
         let (ended, taken) = drive(session, &Slices::new(vec![10_000]).unwrap(), Wait::Return);
         assert_eq!(ended.outcome.end, End::Exited { code: GUI_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(ended.host.stdout()), String::from_utf8_lossy(GUI_GOLDEN));
         // 出力は接続が持ち、ホストへは渡さない。
         assert!(ended.host.outputs().is_empty());
-        let (_, expected) = reference(GUI, FakeHost::new(Behavior::default()), Options::default());
+        let (_, expected) = reference(GUI, FakeHost::new(Behavior::default()), Options { code_page: CodePage::Western, ..Options::default() });
         same_outputs(&taken, &expected);
     }
 
@@ -158,7 +158,7 @@ mod session {
     #[test]
     fn a_full_backlog_holds_the_guest_until_drained() {
         let flow = Flow { outputs: NonZeroUsize::MIN, ..Flow::default() };
-        let mut session = start(GUI, FakeHost::new(Behavior::default()), Options::default(), flow);
+        let mut session = start(GUI, FakeHost::new(Behavior::default()), Options { code_page: CodePage::Western, ..Options::default() }, flow);
         let mut backlogs = 0u32;
         let mut taken = Vec::new();
         let ended = loop {
@@ -181,7 +181,7 @@ mod session {
         };
         assert_eq!(ended.outcome.end, End::Exited { code: GUI_EXIT, exception: None });
         taken.extend(ended.outputs);
-        let (outcome, expected) = reference(GUI, FakeHost::new(Behavior::default()), Options::default());
+        let (outcome, expected) = reference(GUI, FakeHost::new(Behavior::default()), Options { code_page: CodePage::Western, ..Options::default() });
         assert_eq!(ended.outcome, outcome);
         same_outputs(&taken, &expected);
         assert!(backlogs >= 2, "{backlogs}");
@@ -222,8 +222,8 @@ mod session {
 
     /// `zeros` 回の 0 命令の区切りの後に、終わるまで進める。
     fn zero_then_finish<X: Executor>(executor: X, zeros: usize) -> Result<(), TestCaseError> {
-        let (outcome, expected) = reference(GUI, FakeHost::new(Behavior::default()), Options::default());
-        let mut session = start_with(executor, GUI, FakeHost::new(Behavior::default()), Options::default(), Flow::default());
+        let (outcome, expected) = reference(GUI, FakeHost::new(Behavior::default()), Options { code_page: CodePage::Western, ..Options::default() });
+        let mut session = start_with(executor, GUI, FakeHost::new(Behavior::default()), Options { code_page: CodePage::Western, ..Options::default() }, Flow::default());
         let before = session.status();
         for _ in 0..zeros {
             session = match session.advance(Slice { steps: 0, wait: Wait::Return }) {
@@ -330,7 +330,7 @@ mod session {
 
     #[test]
     fn the_input_scenario_through_a_session_matches_windows() {
-        let (ended, _) = drive(start(INPUT, FakeHost::new(Behavior::default()), Options::default(), Flow::default()), &Slices::new(vec![5_000]).unwrap(), Wait::Return);
+        let (ended, _) = drive(start(INPUT, FakeHost::new(Behavior::default()), Options { code_page: CodePage::Western, ..Options::default() }, Flow::default()), &Slices::new(vec![5_000]).unwrap(), Wait::Return);
         assert_eq!(ended.outcome.end, End::Exited { code: INPUT_EXIT, exception: None });
         assert_eq!(String::from_utf8_lossy(ended.host.stdout()), String::from_utf8_lossy(INPUT_GOLDEN));
     }
