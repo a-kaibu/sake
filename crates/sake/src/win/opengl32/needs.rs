@@ -6,7 +6,7 @@ use core::ops::Range;
 use sake_gl::format::Format;
 use sake_gl::frame::cells::Cells;
 use sake_gl::frame::indexed;
-use sake_gl::query::Text;
+use sake_gl::query::GlString;
 
 use crate::end::End;
 use crate::guest::{PageLen, Va};
@@ -119,13 +119,13 @@ const fn screen_size(win: &Windows) -> (u32, u32) {
 /// - 後: 0 で終わる文字列の番地。同じ文字列は同じ番地 @test(sake::guests glstate::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確保か書く途中で止まる
-pub(super) fn text_address(ctx: &mut Ctx<'_, '_, Opengl32>, text: Text) -> Result<Va, End> {
+pub(super) fn text_address(ctx: &mut Ctx<'_, '_, Opengl32>, text: GlString) -> Result<Va, End> {
     if ctx.dll().texts.is_empty() {
         let (win, env) = ctx.whole();
         let base = win.allocate(env, PageLen::GRANULE, Origin::GlTexts)?.map_err(End::Limit)?;
         let process = win.core.process;
         let mut at = base;
-        for text in Text::ALL {
+        for text in GlString::ALL {
             let bytes = [text.text().as_bytes(), &[0]].concat();
             write_bytes(process, env, at, &bytes).or_none()?.ok_or(state("確保したばかりの領域に書けない"))?;
             win.opengl32.texts.push((*text, at));

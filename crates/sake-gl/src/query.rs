@@ -487,15 +487,15 @@ impl Context {
     /// - 後: 名前の文字列。glBegin と glEnd の間でも答える @test(reading_fails_as_measured)
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(u32) -> Result<Text, GlError>)]
-    pub fn text(name: u32) -> Result<Text, GlError> {
-        Text::new(name).ok_or(GlError::InvalidEnum)
+    #[flux_rs::spec(fn(u32) -> Result<GlString, GlError>)]
+    pub fn text(name: u32) -> Result<GlString, GlError> {
+        GlString::new(name).ok_or(GlError::InvalidEnum)
     }
 }
 
 gl_enum! {
     /// 実装の文字列の名前 (glGetString)。
-    Text {
+    GlString {
         /// 作り手。
         Vendor = 0x1f00,
         /// 実装の名前。
@@ -507,7 +507,7 @@ gl_enum! {
     }
 }
 
-impl Text {
+impl GlString {
     /// 文字列 (終わりの 0 は含まない)。
     ///
     /// # 契約
@@ -515,10 +515,10 @@ impl Text {
     #[must_use]
     pub const fn text(self) -> &'static str {
         match self {
-            Text::Vendor => "Microsoft Corporation",
-            Text::Renderer => "GDI Generic",
-            Text::Version => "1.1.0",
-            Text::Extensions => "GL_WIN_swap_hint GL_EXT_bgra GL_EXT_paletted_texture",
+            GlString::Vendor => "Microsoft Corporation",
+            GlString::Renderer => "GDI Generic",
+            GlString::Version => "1.1.0",
+            GlString::Extensions => "GL_WIN_swap_hint GL_EXT_bgra GL_EXT_paletted_texture",
         }
     }
 }
@@ -528,7 +528,7 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::{Look, Text};
+    use super::{GlString, Look};
     use crate::command::{Command, Given};
     use crate::context::Context;
     use crate::error::GlError;
@@ -628,7 +628,7 @@ mod tests {
         now.apply(&Command::Begin(0)).unwrap();
         assert_eq!([now.get(0xb00, LOOK), now.light(0x4000, 0x1200), now.material(0x404, 0x1200)], [const { Err(GlError::InvalidOperation) }; 3]);
         assert_eq!(now.enabled(0xbd0), Err(GlError::InvalidOperation));
-        assert_eq!((now.plane(0x3000), Context::text(0x1f00), now.ask_error()), (Err(GlError::InvalidOperation), Ok(Text::Vendor), Some(GlError::InvalidOperation)));
+        assert_eq!((now.plane(0x3000), Context::text(0x1f00), now.ask_error()), (Err(GlError::InvalidOperation), Ok(GlString::Vendor), Some(GlError::InvalidOperation)));
         now.end().unwrap();
         assert_eq!((now.plane(0x3006), Context::text(0x1f04), now.ask_error(), now.ask_error()), (Err(GlError::InvalidEnum), Err(GlError::InvalidEnum), Some(GlError::InvalidOperation), None));
     }

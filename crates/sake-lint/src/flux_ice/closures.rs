@@ -146,26 +146,22 @@ mod tests {
     use super::{TIMES, WORDS, check};
     use crate::Report;
 
-    fn count(text: &str) -> usize {
-        let mut report = Report::new("flux-ice");
-        check("sample.rs", text, &mut report);
-        report.findings.len()
-    }
-
     #[test]
-    fn nested_variants_are_found_only_inside_closures() {
-        assert_eq!(count(TIMES), 1);
-        assert_eq!(count(&TIMES.replace("which @ (Of::Source | Of::Held)", "Of::Source")), 1);
-        assert_eq!(count(&TIMES.replace("which @ (Of::Source | Of::Held)", "which")), 0);
-        assert_eq!(count(&TIMES.replace("which @ (Of::Source | Of::Held)", "Of::Lane { .. } | Of::Step(_)")), 0);
-        assert_eq!(count(&TIMES.replace("let term = |factor: Factor| match", "let term = match")), 0);
-    }
-
-    #[test]
-    fn open_answers_are_found_only_for_borrowing_iterators() {
-        assert_eq!(count(WORDS), 1);
-        assert_eq!(count(&WORDS.replace(" + '_", "")), 0);
-        assert_eq!(count(&WORDS.replace("-> _)", "-> Vec<u8>)")), 0);
-        assert_eq!(count(&WORDS.replace("impl Iterator<Item = u8> + '_", "Bytes<'_>")), 0);
+    fn only_the_stuck_closures_and_answers_are_found() {
+        for (text, from, to, found) in [
+            (TIMES, "", "", 1),
+            (TIMES, "which @ (Of::Source | Of::Held)", "Of::Source", 1),
+            (TIMES, "which @ (Of::Source | Of::Held)", "which", 0),
+            (TIMES, "which @ (Of::Source | Of::Held)", "Of::Lane { .. } | Of::Step(_)", 0),
+            (TIMES, "let term = |factor: Factor| match", "let term = match", 0),
+            (WORDS, "", "", 1),
+            (WORDS, " + '_", "", 0),
+            (WORDS, "-> _)", "-> Vec<u8>)", 0),
+            (WORDS, "impl Iterator<Item = u8> + '_", "Bytes<'_>", 0),
+        ] {
+            let (text, mut report) = (if from.is_empty() { text.to_owned() } else { text.replace(from, to) }, Report::new("flux-ice"));
+            check("sample.rs", &text, &mut report);
+            assert_eq!(report.findings.len(), found, "{from} {to}");
+        }
     }
 }

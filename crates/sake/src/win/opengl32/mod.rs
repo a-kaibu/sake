@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 use kome::ThreadId;
 use sake_gl::format::Number;
 use sake_gl::frame::Frame;
-use sake_gl::query::Text;
+use sake_gl::query::GlString;
 
 use crate::guest::Va;
 use crate::win::error::WinError;
@@ -53,7 +53,7 @@ pub(in crate::win) struct Opengl32 {
     /// gdi32 の SetPixelFormat を呼んだか。opengl32 を放しても残る。
     pub(in crate::win) asked: bool,
     /// glGetString の文字列の番地。まだ置いていなければ空。opengl32 を放しても残る。
-    texts: Vec<(Text, Va)>,
+    texts: Vec<(GlString, Va)>,
 }
 
 impl Opengl32 {

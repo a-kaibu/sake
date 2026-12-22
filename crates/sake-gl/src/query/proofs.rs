@@ -1,6 +1,6 @@
 //! 読む呼び出しの Kani の証明: 知っている語だけに答え、書いた値が決めた個数で返る。
 
-use super::{Look, Text};
+use super::{GlString, Look};
 use crate::command::{Command, Given, Shape};
 use crate::context::Context;
 use crate::context::proofs::fresh;
@@ -28,7 +28,7 @@ fn gl_query_lengths() {
     assert!(answer.as_ref().ok().map(Vec::len) == expected && (answer.is_ok() || answer == Err(GlError::InvalidEnum)));
     let answer = context.plane(which);
     assert!(answer.as_ref().ok().map(Vec::len) == if 0x3000 <= which && which <= 0x3005 { Some(4) } else { None });
-    assert!(Context::text(name).map(Text::word) == if 0x1f00 <= name && name <= 0x1f03 { Ok(name) } else { Err(GlError::InvalidEnum) });
+    assert!(Context::text(name).map(GlString::word) == if 0x1f00 <= name && name <= 0x1f03 { Ok(name) } else { Err(GlError::InvalidEnum) });
 }
 
 /// 書いた値が、そのままのビットで読める。

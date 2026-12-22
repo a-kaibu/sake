@@ -769,8 +769,7 @@ sake-lint flux_ice::calls::tests::only_free_functions_passed_twice_are_found
 sake-lint flux_ice::carried::tests::only_a_lent_local_moved_under_a_condition_is_found
 sake-lint flux_ice::chains::tests::each_shape_is_found_once
 sake-lint flux_ice::chains::tests::shapes_flux_accepts_are_left_alone
-sake-lint flux_ice::closures::tests::nested_variants_are_found_only_inside_closures
-sake-lint flux_ice::closures::tests::open_answers_are_found_only_for_borrowing_iterators
+sake-lint flux_ice::closures::tests::only_the_stuck_closures_and_answers_are_found
 sake-lint flux_ice::copies::tests::only_the_shapes_flux_stops_on_are_reported
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
 sake-lint flux_ice::joins::tests::joins_that_stop_flux_are_found
