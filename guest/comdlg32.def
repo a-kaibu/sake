@@ -1,3 +1,5 @@
 LIBRARY comdlg32.dll
 EXPORTS
 CommDlgExtendedError@0
+GetFileTitleA@12
+GetFileTitleW@12
