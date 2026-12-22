@@ -3,7 +3,10 @@
 use std::collections::BTreeMap;
 
 use crate::name::{Name, Part, Step, parts};
-use crate::{Answer, Case, DirectoryLinks, Failure, Identity, NewGroup, Refusal, Rules};
+use crate::shown::{Kind, Stat};
+use crate::store::PAGE;
+use crate::times::{Time, Times, Touch};
+use crate::{Answer, Case, DirectoryLinks, Failure, Identity, Manner, NewGroup, Reading, Refusal, Rules};
 
 /// 読む権限。
 pub(crate) const READ: u16 = 4;
@@ -13,6 +16,17 @@ pub(crate) const WRITE: u16 = 2;
 pub(crate) const SEARCH: u16 = 1;
 /// 始めの三つの権限の全て。
 pub(crate) const RIGHTS: u16 = 0o777;
+/// 実行すると持ち主になる印 (set-user-ID)。
+pub(crate) const SET_USER: u16 = 0o4000;
+/// 実行するとグループに入る印 (set-group-ID)。
+pub(crate) const SET_GROUP: u16 = 0o2000;
+/// ディレクトリの中の、自分のものだけを消せる印。
+pub(crate) const STICKY: u16 = 0o1000;
+/// グループの実行する権限。
+pub(crate) const GROUP_RUN: u16 = 0o010;
+
+/// 長いシンボリックリンクの名前を置く所の大きさ。
+const LINK_PAGE: u64 = PAGE;
 
 /// 木の中の一つのもの (inode) の番号。二度と使い回さない。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -29,48 +43,6 @@ impl NodeId {
     pub(crate) const fn get(self) -> u64 {
         self.0
     }
-}
-
-/// ものの種類。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// 普通のファイル。
-    File,
-    /// ディレクトリ。
-    Directory,
-    /// シンボリックリンク。
-    Link,
-}
-
-/// `stat` の示すもの。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Stat {
-    /// 番号 (inode)。
-    pub number: u64,
-    /// 種類。
-    pub kind: Kind,
-    /// 権限。
-    pub mode: u16,
-    /// リンク数。
-    pub links: u64,
-    /// 持ち主。
-    pub owner: Identity,
-    /// 大きさ。
-    pub size: u64,
-}
-
-/// 開いたものの示し方。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Shown {
-    /// 木の中のもの。
-    Node(Stat),
-    /// パイプ。
-    Pipe {
-        /// 入っているバイト数。
-        waiting: usize,
-    },
-    /// 外の口。番号は OS の層が付けたもの。
-    Outside(u32),
 }
 
 /// ものの中身。ファイルの内容は置き場所が持つ。
@@ -90,9 +62,28 @@ pub(crate) struct Directory {
     entries: BTreeMap<Name, NodeId>,
     /// `..` の指すディレクトリ。消された後も指し続ける。
     parent: NodeId,
+    /// 中のディレクトリの数。
+    directories: u64,
 }
 
 impl Directory {
+    /// 名前の指すもの。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ `None`
+    /// - 後: その名前のものの番号。無ければ `None`
+    fn entry(&self, name: &Name) -> Option<NodeId> {
+        self.entries.get(name).copied()
+    }
+
+    /// `parent` の中の、空のディレクトリ。
+    ///
+    /// # 契約
+    /// - 後: 名前は無く、`..` は `parent`
+    const fn new(parent: NodeId) -> Directory {
+        Directory { entries: BTreeMap::new(), parent, directories: 0 }
+    }
+
     /// 名前が一つも無いか。
     ///
     /// # 契約
@@ -110,6 +101,7 @@ pub(crate) struct Node {
     pub(crate) owner: Identity,
     /// 指す名前の数。ディレクトリは 1 で、消すと 0。
     names: u64,
+    times: Times,
     /// 使っているものの数: 開いたもの、今のディレクトリ、中のディレクトリの `..`。
     holds: u64,
 }
@@ -125,6 +117,23 @@ pub(crate) enum Last {
     Up,
     /// 根のディレクトリそのもの (`/`)。
     Root,
+    /// 長すぎる名前と、それを探したときの理由 ([`End::Parent`] だけ)。
+    Long(Refusal),
+}
+
+/// 名前の最後の区切りの扱い。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum End {
+    /// シンボリックリンクならたどる。
+    Follow,
+    /// シンボリックリンクは、後ろに `/` があるときだけたどる。
+    Keep,
+    /// たどらず、後ろの `/` は呼ぶ側が見る。
+    Parent,
+    /// ファイルを作るためにたどる。後ろに `/` があれば断る。
+    Create,
+    /// 在れば断るファイルを作る。たどらず、後ろに `/` があれば断る。
+    New,
 }
 
 /// 名前の導いた所。
@@ -145,6 +154,8 @@ pub(crate) struct Found {
 pub(crate) struct Tree {
     nodes: BTreeMap<NodeId, Node>,
     next: u64,
+    /// 今の時刻。
+    now: Time,
 }
 
 impl Tree {
@@ -157,11 +168,11 @@ impl Tree {
     /// - 後: 根は空で、`..` は根そのもの
     ///
     /// 篩型で絞らない: 権限はどの値でも
-    #[flux_rs::spec(fn(Identity, u16) -> Self)]
-    pub(crate) fn new(owner: Identity, mode: u16) -> Tree {
-        let body = Body::Directory(Directory { entries: BTreeMap::new(), parent: Tree::ROOT });
-        let root = Node { body, mode, owner, names: 1, holds: 0 };
-        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1 }
+    #[flux_rs::spec(fn(Identity, u16, Time) -> Self)]
+    pub(crate) fn new(owner: Identity, mode: u16, now: Time) -> Tree {
+        let body = Body::Directory(Directory::new(Tree::ROOT));
+        let root = Node { body, mode, owner, names: 1, times: Times::new(now), holds: 0 };
+        Tree { nodes: BTreeMap::from([(Tree::ROOT, root)]), next: 1, now }
     }
 
     /// 番号のもの。
@@ -182,6 +193,78 @@ impl Tree {
     /// - 失敗: 何も変えない
     fn node_mut(&mut self, id: NodeId) -> Answer<&mut Node> {
         self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))
+    }
+
+    /// この後の操作の時刻を決める。
+    ///
+    /// # 契約
+    /// - 後: 今の時刻は `now`
+    /// - 変える: self.now
+    pub(crate) const fn set_now(&mut self, now: Time) {
+        self.now = now;
+    }
+
+    /// 今の時刻。
+    ///
+    /// # 契約
+    /// - 後: 最後に決めた時刻
+    pub(crate) const fn now(&self) -> Time {
+        self.now
+    }
+
+    /// 読んだことを残す。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ内部の食い違い
+    /// - 後: 読んだ時刻は [`Times::read`] の通り
+    /// - 変える: self.nodes
+    /// - 失敗: 何も変えない
+    pub(crate) fn accessed(&mut self, id: NodeId, reading: Reading) -> Answer<()> {
+        let now = self.now;
+        let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
+        node.times.note_read(now, reading);
+        Ok(())
+    }
+
+    /// 内容を変えたことを残す。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ内部の食い違い
+    /// - 後: 変えた時刻の二つが今の時刻
+    /// - 変える: self.nodes
+    /// - 失敗: 何も変えない
+    pub(crate) fn written(&mut self, id: NodeId) -> Answer<()> {
+        let now = self.now;
+        let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
+        node.times.note_write(now);
+        Ok(())
+    }
+
+    /// 状態を変えたことを残す。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ内部の食い違い
+    /// - 後: 状態を変えた時刻が今の時刻
+    /// - 変える: self.nodes
+    /// - 失敗: 何も変えない
+    fn altered(&mut self, id: NodeId) -> Answer<()> {
+        let now = self.now;
+        self.node_mut(id)?.times.changed = now;
+        Ok(())
+    }
+
+    /// 時刻を頼まれた値にする。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ内部の食い違い
+    /// - 後: 時刻は [`Times::touch`] の通り
+    /// - 変える: self.nodes
+    /// - 失敗: 何も変えない
+    pub(crate) fn touch(&mut self, id: NodeId, touch: Touch) -> Answer<()> {
+        let now = self.now;
+        let node = self.nodes.get_mut(&id).ok_or(Failure::Broken("番号のものが木に無い"))?;
+        node.times.touch(touch, now);
+        Ok(())
     }
 
     /// 番号のディレクトリの中身。
@@ -235,13 +318,15 @@ impl Tree {
         if granted(node.mode, node.owner, who) & want == want { Ok(()) } else { Err(Refusal::Denied.into()) }
     }
 
-    /// `start` から名前をたどる。最後の区切りのシンボリックリンクは、`follow` か後ろに `/` があればたどる。
+    /// `start` から名前をたどる。最後の区切りは `end` の通りに扱う。
     ///
     /// # 契約
-    /// - 拒む: 途中が無いかディレクトリでない、たどる権限が無い、リンクが多すぎれば `Refusal`、確かめていない名前なら `Failure::Unmeasured`
-    /// - 後: 最後の区切りと、それを探したディレクトリと、指すもの (無ければ `None`)
-    #[flux_rs::spec(fn(&Self, &Rules, Identity, NodeId, &[u8], bool) -> Result<Found, Failure>)]
-    pub(crate) fn find(&self, rules: &Rules, who: Identity, start: NodeId, path: &[u8], follow: bool) -> Answer<Found> {
+    /// - 拒む: 途中が無いかディレクトリでない、たどる権限が無い、リンクが多すぎるか、作る名前が `/` で終われば `Refusal`、確かめていない名前なら `Failure::Unmeasured`
+    /// - 後: 最後の区切りと、それを探したディレクトリと、指すもの (無ければ `None`)。Linux なら、たどったリンクは読んだことになる
+    /// - 変える: self
+    /// - 失敗: 変えうる self — Linux で、たどったリンクの読んだ時刻だけ
+    #[flux_rs::spec(fn(&mut Self, &Rules, Identity, NodeId, &[u8], End) -> Result<Found, Failure>)]
+    pub(crate) fn find(&mut self, rules: &Rules, who: Identity, start: NodeId, path: &[u8], end: End) -> Answer<Found> {
         let mut rest = parts(rules, path)?;
         let mut at = if path.starts_with(b"/") { Tree::ROOT } else { start };
         let mut links = 0_u32;
@@ -253,15 +338,30 @@ impl Tree {
                 Part::Here => (Last::Here, Some(at)),
                 Part::Up => (Last::Up, Some(directory.parent)),
                 Part::Named(name) => {
-                    let node = directory.entries.get(&name).copied();
+                    let node = directory.entry(&name);
                     (Last::Named(name), node)
                 }
+                Part::Long => {
+                    let refusal = if self.node(at)?.names == 0 { Refusal::NoEntry } else { Refusal::TooLong };
+                    match end {
+                        End::Parent if is_last => (Last::Long(refusal), None),
+                        End::Create | End::New if is_last && slash && refusal == Refusal::TooLong => return Err(Refusal::IsDirectory.into()),
+                        End::Parent | End::Create | End::New | End::Follow | End::Keep => return Err(refusal.into()),
+                    }
+                }
             };
+            if is_last && slash && matches!(end, End::Create | End::New) && matches!(last, Last::Named(_)) {
+                return Err(Refusal::IsDirectory.into());
+            }
             let Some(id) = node else {
                 return if is_last { Ok(Found { parent: at, last, node: None, slash }) } else { Err(Refusal::NoEntry.into()) };
             };
             if let Body::Link(to) = &self.node(id)?.body
-                && (!is_last || slash || follow)
+                && (!is_last || match end {
+                    End::Follow | End::Create => true,
+                    End::Keep => slash,
+                    End::Parent | End::New => false,
+                })
             {
                 links = links.saturating_add(1);
                 if links > rules.links_max {
@@ -275,10 +375,14 @@ impl Tree {
                 if to.starts_with(b"/") {
                     at = Tree::ROOT;
                 }
+                // (Linux は、たどれなくても、通ったリンクを読んだことにする)
+                if rules.manner == Manner::Linux {
+                    self.accessed(id, rules.reading)?;
+                }
                 continue;
             }
             if is_last {
-                if slash && !self.is_directory(id)? {
+                if slash && end != End::Parent && !self.is_directory(id)? {
                     return Err(Refusal::NotDirectory.into());
                 }
                 return Ok(Found { parent: at, last, node: Some(id), slash });
@@ -306,23 +410,66 @@ impl Tree {
         if parent.names == 0 {
             return Err(Refusal::NoEntry.into());
         }
-        let group = match rules.new_group {
-            NewGroup::OfDirectory => parent.owner.group,
+        let (group, mode) = match rules.new_group {
+            NewGroup::OfDirectory => (parent.owner.group, mode),
+            NewGroup::OfCreator if parent.mode & SET_GROUP == 0 => (who.group, mode),
+            NewGroup::OfCreator => (parent.owner.group, match body {
+                NewBody::Directory => mode | SET_GROUP,
+                NewBody::File if mode & (SET_GROUP | GROUP_RUN) == SET_GROUP | GROUP_RUN && parent.owner.group != who.group => mode & !SET_GROUP,
+                NewBody::File | NewBody::Link(_) => mode,
+            }),
         };
         self.permit(at.parent, who, WRITE)?;
         let id = NodeId(self.next);
         self.next = self.next.checked_add(1).ok_or(Failure::Broken("番号を使い切った"))?;
+        let inner = u64::from(matches!(body, NewBody::Directory));
         let body = match body {
             NewBody::File => Body::File,
             NewBody::Link(to) => Body::Link(to),
             NewBody::Directory => {
                 self.hold(at.parent);
-                Body::Directory(Directory { entries: BTreeMap::new(), parent: at.parent })
+                Body::Directory(Directory::new(at.parent))
             }
         };
-        self.nodes.insert(id, Node { body, mode, owner: Identity { user: who.user, group }, names: 1, holds: 0 });
-        self.directory_mut(at.parent)?.entries.insert(name, id);
+        self.nodes.insert(id, Node { body, mode, owner: Identity { user: who.user, group }, names: 1, times: Times::new(self.now), holds: 0 });
+        self.written(at.parent)?;
+        let parent = self.directory_mut(at.parent)?;
+        parent.entries.insert(name, id);
+        parent.directories = parent.directories.saturating_add(inner);
         Ok(id)
+    }
+
+    /// もう一つの名前を付けられるか。
+    ///
+    /// # 契約
+    /// - 拒む: ディレクトリなら `Refusal::NotPermitted`
+    /// - 後: ディレクトリでない
+    pub(crate) fn linkable(&self, id: NodeId) -> Answer<()> {
+        if self.is_directory(id)? { Err(Refusal::NotPermitted.into()) } else { Ok(()) }
+    }
+
+    /// `parent` に新しい名前を入れてよいか (Linux の順)。
+    ///
+    /// # 契約
+    /// - 拒む: 消されたディレクトリなら `Refusal::NoEntry`、書く権限が無ければ `Refusal::Denied`
+    /// - 後: 入れてよい
+    pub(crate) fn enterable(&self, parent: NodeId, who: Identity) -> Answer<()> {
+        if self.node(parent)?.names == 0 {
+            return Err(Refusal::NoEntry.into());
+        }
+        self.permit(parent, who, WRITE)
+    }
+
+    /// `parent` の中の `id` の名前を外してよいか (Linux の順)。
+    ///
+    /// # 契約
+    /// - 拒む: 書く権限が無ければ `Refusal::Denied`、sticky のディレクトリの、どちらの持ち主でもないものなら `Refusal::NotPermitted`
+    /// - 後: 外してよい
+    pub(crate) fn removable(&self, parent: NodeId, id: NodeId, who: Identity) -> Answer<()> {
+        self.permit(parent, who, WRITE)?;
+        let parent = self.node(parent)?;
+        let own = who.user == parent.owner.user || who.user == self.node(id)?.owner.user;
+        if parent.mode & STICKY != 0 && !own { Err(Refusal::NotPermitted.into()) } else { Ok(()) }
     }
 
     /// 使っている数を増やす。
@@ -390,11 +537,30 @@ impl Tree {
         let id = self.directory_mut(parent)?.entries.remove(name).ok_or(Failure::Broken("外す名前が無い"))?;
         let node = self.node_mut(id)?;
         node.names = node.names.checked_sub(1).ok_or(Failure::Broken("名前の数が足りない"))?;
+        self.altered(id)?;
+        self.written(parent)?;
+        if self.is_directory(id)? {
+            self.count_out(parent)?;
+        }
         match self.collect(id)? {
             Collected::Directory { parent } => self.release(parent),
             Collected::File => Ok(Some(id)),
             Collected::Nothing => Ok(None),
         }
+    }
+
+    /// 中のディレクトリの数を一つ減らす。
+    ///
+    /// # 契約
+    /// - 前: `parent` から、中のディレクトリの名前を外した @caller
+    /// - 拒む: 中のディレクトリが無ければ内部の食い違い
+    /// - 後: 中のディレクトリの数が一つ少ない
+    /// - 変える: self.nodes
+    /// - 失敗: 何も変えない
+    fn count_out(&mut self, parent: NodeId) -> Answer<()> {
+        let parent = self.directory_mut(parent)?;
+        parent.directories = parent.directories.checked_sub(1).ok_or(Failure::Broken("中のディレクトリの数が足りない"))?;
+        Ok(())
     }
 
     /// 在るものに、もう一つの名前を付ける。
@@ -409,7 +575,8 @@ impl Tree {
         let node = self.node_mut(id)?;
         node.names = node.names.saturating_add(1);
         self.directory_mut(parent)?.entries.insert(name, id);
-        Ok(())
+        self.altered(id)?;
+        self.written(parent)
     }
 
     /// 名前を付け替える。ディレクトリなら `..` も変える。
@@ -423,7 +590,13 @@ impl Tree {
     pub(crate) fn rename(&mut self, from: (NodeId, &Name), to: (NodeId, Name)) -> Answer<()> {
         let id = self.directory_mut(from.0)?.entries.remove(from.1).ok_or(Failure::Broken("付け替える名前が無い"))?;
         self.directory_mut(to.0)?.entries.insert(to.1, id);
+        self.altered(id)?;
+        self.written(from.0)?;
+        self.written(to.0)?;
         if self.is_directory(id)? {
+            self.count_out(from.0)?;
+            let into = self.directory_mut(to.0)?;
+            into.directories = into.directories.saturating_add(1);
             self.directory_mut(id)?.parent = to.0;
             self.hold(to.0);
             self.release(from.0)?;
@@ -438,6 +611,33 @@ impl Tree {
     /// - 後: `..` の指すもの
     pub(crate) fn parent(&self, id: NodeId) -> Answer<NodeId> {
         Ok(self.directory(id)?.parent)
+    }
+
+    /// 根からディレクトリ `id` までの名前。
+    ///
+    /// # 契約
+    /// - 拒む: 消されたディレクトリなら `Refusal::NoEntry`、ディレクトリでなければ `Refusal::NotDirectory`
+    /// - 後: `/` で始まり、根そのものなら `/` だけ
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (無ければ食い違い)
+    #[flux_rs::spec(fn(&Self, NodeId) -> Result<Vec<u8>, Failure>)]
+    pub(crate) fn path(&self, id: NodeId) -> Answer<Vec<u8>> {
+        let (mut at, mut names) = (id, Vec::new());
+        while at != Tree::ROOT {
+            let parent = self.parent(at)?;
+            let name = self.directory(parent)?.entries.iter().find(|(_, inner)| **inner == at).map(|(name, _)| name);
+            names.push(name.ok_or(Failure::Refused(Refusal::NoEntry))?);
+            at = parent;
+        }
+        let mut path = Vec::new();
+        for name in names.iter().rev() {
+            path.push(b'/');
+            path.extend_from_slice(name.bytes());
+        }
+        if path.is_empty() {
+            path.push(b'/');
+        }
+        Ok(path)
     }
 
     /// ディレクトリ `id` が、`top` かその下にあるか。
@@ -469,31 +669,55 @@ impl Tree {
     #[flux_rs::spec(fn(&mut Self, NodeId, u16) -> Result<(), Failure>)]
     pub(crate) fn set_mode(&mut self, id: NodeId, mode: u16) -> Answer<()> {
         self.node_mut(id)?.mode = mode;
+        self.altered(id)
+    }
+
+    /// 内容を変える操作が、実行すると持ち主やグループになる印を外す。
+    ///
+    /// # 契約
+    /// - 拒む: 無ければ内部の食い違い
+    /// - 後: 権限は `mode`。時刻は、内容を変える操作が自分で残すので、変わらない @test(resizing_to_the_same_length_matches_linux)
+    /// - 変える: self.nodes
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 権限はどの値でも (覚えるだけ)
+    #[flux_rs::spec(fn(&mut Self, NodeId, u16) -> Result<(), Failure>)]
+    pub(crate) fn strip(&mut self, id: NodeId, mode: u16) -> Answer<()> {
+        self.node_mut(id)?.mode = mode;
         Ok(())
     }
 
-    /// `stat` の示すもの。`content` は、ファイルならその内容の長さ。
+    /// `stat` の示すもの。`content` は、ファイルならその内容の長さ、`held` はそれを置いている所の大きさ。
     ///
     /// # 契約
     /// - 拒む: 無ければ内部の食い違い
     /// - 後: 種類・権限・リンク数・持ち主・大きさ
     ///
     /// 篩型で絞らない: 長さはどの値でも
-    #[flux_rs::spec(fn(&Self, &Rules, NodeId, u64) -> Result<Stat, Failure>)]
-    pub(crate) fn stat(&self, rules: &Rules, id: NodeId, content: u64) -> Answer<Stat> {
+    #[flux_rs::spec(fn(&Self, &Rules, NodeId, u64, u64) -> Result<Stat, Failure>)]
+    pub(crate) fn stat(&self, rules: &Rules, id: NodeId, content: u64, held: u64) -> Answer<Stat> {
         let node = self.node(id)?;
+        let mut held = held;
         let (kind, links, size) = match &node.body {
             Body::File => (Kind::File, node.names, content),
-            Body::Link(to) => (Kind::Link, node.names, length(to.len())?),
+            Body::Link(to) => {
+                if to.len() > rules.link_inline {
+                    held = LINK_PAGE;
+                }
+                (Kind::Link, node.names, length(to.len())?)
+            }
             Body::Directory(directory) => {
                 let entries = length(directory.entries.len())?;
                 let links = match rules.directory_links {
                     DirectoryLinks::Entries => entries.saturating_add(2),
+                    // (消されたディレクトリは、`.` の数も失う)
+                    DirectoryLinks::Directories if node.names == 0 => 0,
+                    DirectoryLinks::Directories => directory.directories.saturating_add(2),
                 };
                 (Kind::Directory, links, rules.directory_size.each.saturating_mul(entries).saturating_add(rules.directory_size.empty))
             }
         };
-        Ok(Stat { number: id.0, kind, mode: node.mode, links, owner: node.owner, size })
+        Ok(Stat { number: id.0, kind, mode: node.mode, links, owner: node.owner, size, held, times: node.times })
     }
 
     /// 木が、名前・使っているもの・`..` について合っているかを確かめる。`users` は木の外で使っているものの全て。
@@ -512,11 +736,16 @@ impl Tree {
         }
         for (at, node) in &self.nodes {
             let Body::Directory(directory) = &node.body else { continue };
+            let mut inner = 0_u64;
             for id in directory.entries.values() {
                 count(&mut names, *id);
+                inner = inner.saturating_add(u64::from(self.is_directory(*id)?));
                 if self.is_directory(*id)? && self.parent(*id)? != *at {
                     return Err(Failure::Broken("ディレクトリの親が、名前を持つ所と違う"));
                 }
+            }
+            if inner != directory.directories {
+                return Err(Failure::Broken("中のディレクトリの数"));
             }
             if *at != Tree::ROOT {
                 count(&mut holds, directory.parent);
@@ -599,6 +828,7 @@ pub(crate) fn named(last: Last, dots: Refusal) -> Answer<Name> {
         Last::Named(name) => Ok(name),
         Last::Here | Last::Up => Err(dots.into()),
         Last::Root => Err(Failure::Unmeasured(Case::Root)),
+        Last::Long(refusal) => Err(refusal.into()),
     }
 }
 

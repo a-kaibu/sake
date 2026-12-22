@@ -35,7 +35,7 @@ fn thread_objects() {
     for other in [Object::Desktop, Object::Station] {
         assert_eq!(thread_object(Some(other)), Err(Kernel32Case::RegistryKeyHandle));
     }
-    for own in [None, Some(Object::ConsoleInput), Some(Object::ConsoleOutput(Stream::Out)), Some(Object::Process(id))] {
+    for own in [None, Some(Object::Null), Some(Object::ConsoleOutput(Stream::Out)), Some(Object::Process(id))] {
         assert_eq!(thread_object(own), Ok(None));
     }
 }

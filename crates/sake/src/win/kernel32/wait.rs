@@ -143,6 +143,8 @@ pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId,
         Pending::Park { address, mark } => super::park::woken(ctx, thread, address, mark, outcome),
         Pending::Port { port, want } => super::ports::woken_by(ctx, thread, port, want, outcome),
         Pending::Overlapped { io } => super::overlapped::woken(ctx, io),
+        Pending::Pipe { outs, notice } => super::pipe::woken(ctx, outs, notice, outcome),
+        Pending::FileLock { notice } => super::lockex::woken(ctx, notice, outcome),
         Pending::Wait | Pending::Sleep | Pending::Loader { .. } | Pending::Wave | Pending::Played | Pending::Timer | Pending::Reply | Pending::StepReply | Pending::Text(_) | Pending::MsgWait | Pending::Completion { .. } | Pending::Message { .. } | Pending::Transfer { .. } | Pending::Whole { .. } => Err(state("続きを持つ kernel32 の待ちでない")),
     }
 }
@@ -157,7 +159,7 @@ pub(in crate::win) fn resumed(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId,
 #[flux_rs::spec(fn(&Object) -> Option<Kernel32Case>)]
 pub(super) const fn refused(object: &Object) -> Option<Kernel32Case> {
     match object {
-        Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) => Some(Kernel32Case::WaitFileOrConsole),
+        Object::File(_) | Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) => Some(Kernel32Case::WaitFileOrConsole),
         Object::Key(..) | Object::Desktop | Object::Station => Some(Kernel32Case::RegistryKeyHandle),
         Object::Process(_) => Some(Kernel32Case::WaitProcess),
         Object::Token(_) => Some(Kernel32Case::WaitToken),
@@ -189,7 +191,7 @@ pub(in crate::win) fn waitable(core: &Core, handle: u32) -> Result<Waitable, End
             Some(file) => Waitable::Object(file.signal),
             None => Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?),
         },
-        Some(object @ (Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Process(_) | Object::Token(_) | Object::Socket(_))) => {
+        Some(object @ (Object::Null | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Key(..) | Object::Desktop | Object::Station | Object::Process(_) | Object::Token(_) | Object::Socket(_))) => {
             Waitable::Refused(refused(&object).ok_or(state("待ちを扱わないハンドルの使い方が無い"))?)
         }
         Some(Object::Section(..) | Object::Snapshot(_)) => Waitable::Failed(Unwaitable::Section),

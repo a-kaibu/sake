@@ -41,6 +41,7 @@ mod ordinal;
 mod othermem;
 mod dosname;
 mod lock;
+pub(in crate::win) mod notice;
 pub(super) mod lstr;
 mod machine;
 pub(in crate::win) mod mapping;
@@ -82,7 +83,9 @@ pub(super) mod thread;
 pub(in crate::win) mod toolhelp;
 pub(super) mod threading;
 mod times;
+pub(in crate::win) mod lockex;
 pub(in crate::win) mod park;
+pub mod pipe;
 pub(super) mod verify;
 pub(super) mod version;
 pub mod vm;
@@ -121,6 +124,12 @@ pub struct Kernel32 {
     pub(in crate::win) section_records: sync::Records,
     /// 錠・条件変数・一度だけの初期化で待つスレッドの列。
     pub(in crate::win) parking: park::Parking,
+    /// 名前の無いパイプ。
+    pub(in crate::win) pipes: pipe::Pipes,
+    /// NUL の装置を指す標準入力の位置 (SetFilePointer が動かすだけで、読み書きは見ない)。
+    pub(in crate::win) null_position: u64,
+    /// ファイルの範囲の錠が外れるのを待つスレッドの列。
+    pub(in crate::win) lock_waits: lockex::LockWaits,
     /// イベントと mutex の名前空間とハンドルの数。
     pub(in crate::win) objects: objects::Objects,
     /// mutex。
@@ -201,6 +210,9 @@ impl Kernel32 {
             sections: BTreeMap::new(),
             section_records: sync::Records::default(),
             parking: park::Parking::default(),
+            pipes: pipe::Pipes::default(),
+            null_position: 0,
+            lock_waits: lockex::LockWaits::default(),
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
             many_waits: BTreeMap::new(),
@@ -245,7 +257,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 92] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 94] = [
     &dateform::APIS,
     &longname::APIS,
     &lookup::APIS,
@@ -295,6 +307,8 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 92] = [
     &othermem::APIS,
     &dosname::APIS,
     &lock::APIS,
+    &lockex::APIS,
+    &pipe::APIS,
     &lstr::APIS,
     &mapping::APIS,
     &memory::APIS,

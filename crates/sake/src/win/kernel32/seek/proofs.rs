@@ -20,7 +20,7 @@ fn file_size_halves() {
 #[kani::unwind(5)]
 fn file_types() {
     let value: u32 = kani::any();
-    assert_eq!(file_type(Some(Object::ConsoleInput)), Ok(Some(FILE_TYPE_CHAR)));
+    assert_eq!(file_type(Some(Object::Null)), Ok(Some(FILE_TYPE_CHAR)));
     for stream in [Stream::Out, Stream::Err] {
         assert_eq!(file_type(Some(Object::ConsoleOutput(stream))), Ok(Some(FILE_TYPE_PIPE)));
     }

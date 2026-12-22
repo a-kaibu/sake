@@ -54,6 +54,7 @@ mod imm32;
 mod d3d;
 mod d3d8;
 mod d3d9;
+mod d3d12;
 mod msacm32;
 mod usp10;
 mod wtsapi32;
@@ -237,6 +238,8 @@ pub struct Windows {
     d2d1: d2d1::D2d1,
     /// D3DX 9 の状態。
     d3dx9: d3dx9::D3dx9,
+    /// Direct3D 12 の装置と根の署名の読み手。
+    d3d12: d3d12::D3d12,
     /// DirectInput のオブジェクト。
     dinput8: dinput8::Dinput8,
     /// DirectShow のフィルタグラフ。
@@ -421,6 +424,7 @@ impl Windows {
             d3dcompiler: d3dcompiler::D3dcompiler::default(),
             d2d1: d2d1::D2d1::default(),
             d3dx9: d3dx9::D3dx9::default(),
+            d3d12: d3d12::D3d12::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
             dsound: dsound::Dsound::default(),
@@ -463,7 +467,8 @@ impl Windows {
         win.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
-        win.load(env, image, format!("C:\\{}", program.name.get()), &command)?;
+        let input = win.standard_input(program.stdin);
+        win.load(env, image, format!("C:\\{}", program.name.get()), &command, input)?;
         Ok(win)
     }
 

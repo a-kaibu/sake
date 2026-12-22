@@ -18,6 +18,7 @@ use super::{ENTRY_SLOT, Task, System, kernel};
 use crate::end::{End, Unsupported};
 use crate::guest::{PageLen, Va};
 use crate::win::env::abi::{self, Guest};
+use crate::win::handles::Object;
 use crate::win::kernel32::vm::{Origin, PageProtect};
 use crate::win::api::unsupported;
 use crate::win::{Env, GATE_FIRST, GateTarget, TlsReason, Windows, state};
@@ -121,8 +122,8 @@ impl Windows {
     /// - 失敗: 変えうる self, env — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, Program, String, &[u16]) -> Result<(), End>)]
-    pub(in crate::win) fn load_task(&mut self, env: &mut Env<'_>, program: Program, exe_path: String, command: &[u16]) -> Result<(), End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Program, String, &[u16], Object) -> Result<(), End>)]
+    pub(in crate::win) fn load_task(&mut self, env: &mut Env<'_>, program: Program, exe_path: String, command: &[u16], input: Object) -> Result<(), End> {
         let Program { mut image, resources } = program;
         let process = self.core.process;
         let start = image.start.ok_or(End::Unsupported(Unsupported::NoEntry))?;
@@ -184,7 +185,7 @@ impl Windows {
         abi::write_bytes(process, env, base, &bytes).or_fault()?.map_err(|_| state("取ったばかりの領域へ書けない"))?;
         self.core.image_resources = crate::win::user32::resource::ModuleResources::hold_resources(Some(table));
         self.core.image_base = base.get();
-        let environment = self.place_environment(env, HOST_VERSION, base, exe_path, command)?;
+        let environment = self.place_environment(env, HOST_VERSION, base, exe_path, command, input)?;
         let stack = crate::win::stack::reservation(self.core.stack, crate::win::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
         // DLL の知らせを 32 ビットの形で受けてから、16 ビットへ戻る入口を通ってプログラムの頭へ移る。
         let entry = self.gate_address(GateTarget::Segmented).ok_or(state("16 ビットへ戻る入口"))?;

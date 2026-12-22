@@ -8,7 +8,7 @@
 use crate::end::End;
 use crate::host::{Change, FoldedPath, HostPath, Relocate, Relocation, StorageError};
 use crate::svc::attributes::{self, Attributes, Marks};
-use crate::svc::files::{Share, Span};
+use crate::svc::files::{Share, Span, Usage};
 use crate::svc::stamps::Entry;
 use crate::win::Reply;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
@@ -344,7 +344,7 @@ fn copy_pair(ctx: &mut Ctx<'_, '_, Kernel32>, pair: &Pair, fail: bool) -> Result
         Ok(len) => {
             let whole = Span::within(0, len);
             let files = &ctx.core().files;
-            if files.locked(folded_from, whole) || files.locked(folded_to, whole) {
+            if files.locked(folded_from, whole, Usage::Read) || files.locked(folded_to, whole, Usage::Write) {
                 return copy_locked(ctx, pair, over);
             }
             let now = file_time(ctx);

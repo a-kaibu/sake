@@ -5,7 +5,6 @@ use crate::win::kernel32::mapping::{SectionKey, SectionRights};
 use crate::win::kernel32::objects::Shared;
 use crate::win::handles::{Object, ThreadRef};
 
-
 /// 写像のハンドルは名前空間の項目で数え、自分のプロセス・トークン・スレッド・コンソールのハンドルは数えない。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -14,7 +13,7 @@ fn procs_exit_count() {
     assert!(matches!(exit_count(&Object::Process(word)), None));
     assert!(matches!(exit_count(&Object::Token(word)), None));
     assert!(matches!(exit_count(&Object::Thread(ThreadRef { id: word, access: word })), None));
-    assert!(matches!(exit_count(&Object::ConsoleInput), None));
+    assert!(matches!(exit_count(&Object::Null), None));
     let key = SectionKey::proof(word);
     assert!(exit_count(&Object::Section(key, SectionRights::All)) == Some(Shared::Section(key)));
 }

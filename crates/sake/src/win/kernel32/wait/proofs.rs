@@ -22,7 +22,7 @@ fn wait_refused_handles() {
     let access: u32 = kani::any();
     assert!(matches!(refused(&Object::Token(access)), Some(Kernel32Case::WaitToken)));
     assert!(matches!(refused(&Object::Process(access)), Some(Kernel32Case::WaitProcess)));
-    assert!(matches!(refused(&Object::ConsoleInput), Some(Kernel32Case::WaitFileOrConsole)));
+    assert!(matches!(refused(&Object::Null), Some(Kernel32Case::WaitFileOrConsole)));
     let id: u32 = kani::any();
     assert!(refused(&Object::Thread(ThreadRef { id, access: kani::any() })).is_none());
 }

@@ -15,7 +15,7 @@ fn queried_processes() {
     for other in [Object::Desktop, Object::Station] {
         assert_eq!(queried(Some(other)), Err(Kernel32Case::RegistryKeyHandle));
     }
-    for own in [None, Some(Object::ConsoleInput), Some(Object::ConsoleOutput(Stream::Out)), Some(Object::Thread(ThreadRef { id: value, access: value }))] {
+    for own in [None, Some(Object::Null), Some(Object::ConsoleOutput(Stream::Out)), Some(Object::Thread(ThreadRef { id: value, access: value }))] {
         assert_eq!(queried(own), Ok(false));
     }
 }

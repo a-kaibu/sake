@@ -2028,6 +2028,114 @@ kani = "d3d11_viewports"
 domain = "範囲の六つの単精度の値の全て"
 
 [[check]]
+apis = ["d3d12!D3D12CreateDevice"]
+clauses = []
+kani = "d3d12_levels_are_the_six"
+domain = "全ての水準の成否と失敗の値。装置の数と最後のエラーは guest/d3d12dev.c の縦断試験"
+
+[[check]]
+apis = ["d3d12!D3D12CreateRootSignatureDeserializer", "d3d12!D3D12CreateVersionedRootSignatureDeserializer"]
+clauses = []
+kani = "d3d12_descriptors_round_trip"
+domain = "全ての記述子の種類の番号"
+
+[[check]]
+apis = ["d3d12!D3D12CreateRootSignatureDeserializer", "d3d12!D3D12CreateVersionedRootSignatureDeserializer"]
+clauses = []
+kani = "d3d12_sampler_words_round_trip"
+domain = "サンプラーの全ての語と欄の写し"
+
+[[check]]
+apis = ["d3d12!D3D12EnableExperimentalFeatures"]
+clauses = []
+kani = "d3d12_one_feature_is_enableable"
+domain = "任意の IID"
+
+[[check]]
+apis = ["d3d12!D3D12GetDebugInterface"]
+clauses = []
+kani = "d3d12_debug_kinds_answer"
+domain = "任意の IID"
+
+[[check]]
+apis = ["d3d12!D3D12GetInterface"]
+clauses = []
+kani = "d3d12_classes_make_their_kinds"
+domain = "任意の二つのクラス"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeRootSignature", "d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "d3d12_filters_are_the_thirty_six"
+domain = "全てのフィルターの検査の結果"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeRootSignature", "d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "d3d12_overlap_is_symmetric"
+domain = "二つの登録の範囲の重なり"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeRootSignature", "d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "d3d12_ranges_stay_in_the_registers"
+domain = "表の中の範囲一つの登録と次の位置"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeRootSignature", "d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "d3d12_root_flags_follow_the_masks"
+domain = "全ての根の旗の検査の結果"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeRootSignature", "d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "dxbc_parts_stand_where_the_header_says"
+domain = "二つの部分の入れ物の前書きと並び。計算値は guest/d3d12root.c の縦断試験"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeVersionedRootSignature", "d3d12!ID3D12VersionedRootSignatureDeserializer::GetRootSignatureDescAtVersion"]
+clauses = []
+kani = "d3d12_versions_round_trip"
+domain = "全ての版の番号"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "d3d12_descriptor_flags_take_one_data_flag"
+domain = "全ての記述子の旗の検査の結果"
+
+[[check]]
+apis = ["d3d12!D3D12SerializeVersionedRootSignature"]
+clauses = []
+kani = "d3d12_range_flags_follow_the_kind"
+domain = "全ての種類と範囲の旗の検査の結果"
+
+[[check]]
+apis = ["d3d12!ID3D12Device::GetDescriptorHandleIncrementSize"]
+clauses = []
+kani = "d3d12_increments_are_the_four"
+domain = "全ての種類の間隔"
+
+[[check]]
+apis = ["d3d12!ID3D12Device::GetNodeCount", "d3d12!ID3D12Device::GetDeviceRemovedReason", "d3d12!ID3D12Device::GetDescriptorHandleIncrementSize"]
+clauses = []
+kani = "d3d12_only_the_device_has_device_methods"
+domain = "8 種類"
+
+[[check]]
+apis = ["d3d12!ID3D12Object::QueryInterface", "d3d12!D3D12GetInterface", "d3d12!D3D12CreateDevice"]
+clauses = []
+kani = "d3d12_interfaces_answer_with_a_face"
+domain = "8 種類と任意の IID"
+
+[[check]]
+apis = ["d3d12!ID3D12RootSignatureDeserializer::GetRootSignatureDesc", "d3d12!ID3D12VersionedRootSignatureDeserializer::GetRootSignatureDescAtVersion", "d3d12!ID3D12VersionedRootSignatureDeserializer::GetUnconvertedRootSignatureDesc"]
+clauses = []
+kani = "d3d12_places_follow_the_version"
+domain = "任意の三つの番地・塊の版・頼む版"
+
+[[check]]
 apis = ["d3d9!Direct3DCreate9"]
 clauses = []
 kani = "d3d9_versions"
@@ -2568,7 +2676,7 @@ kani = "dinput_version"
 domain = "二つの世代と任意の 32 ビットの版"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dcompiler!ID3DBlob::AddRef", "d3dcompiler!ID3DBlob::QueryInterface", "d3dcompiler!ID3D11ShaderReflection::AddRef"]
+apis = ["dinput8!IDirectInput8::AddRef", "dinput8!IDirectInputDevice8::AddRef", "dinput!IDirectInput::AddRef", "dinput!IDirectInputDevice::AddRef", "d3dcompiler!ID3DBlob::AddRef", "d3dcompiler!ID3DBlob::QueryInterface", "d3dcompiler!ID3D11ShaderReflection::AddRef", "d3d12!ID3D12Object::AddRef"]
 clauses = []
 kani = "ole_reference_added"
 domain = "参照の数の全ての u32"
@@ -2586,7 +2694,7 @@ kani = "dinput_wanted_faces"
 domain = "GUID の全ての 16 バイトと四つの種類"
 
 [[check]]
-apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dcompiler!ID3DBlob::Release", "d3dcompiler!ID3D11ShaderReflection::Release"]
+apis = ["dinput8!IDirectInput8::Release", "dinput8!IDirectInputDevice8::Release", "dinput!IDirectInput::Release", "dinput!IDirectInputDevice::Release", "d3dcompiler!ID3DBlob::Release", "d3d12!ID3D12Object::Release", "d3dcompiler!ID3D11ShaderReflection::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
@@ -3925,7 +4033,7 @@ kani = "directory_security_fields"
 domain = "CreateDirectory と CreateThread のセキュリティ属性の記述子の欄"
 
 [[check]]
-apis = ["kernel32!CreateEventA", "kernel32!CreateEventW", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!CreateSemaphoreA", "kernel32!OpenSemaphoreA", "kernel32!OpenEventA"]
+apis = ["kernel32!CreateEventA", "kernel32!CreateEventW", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!CreateSemaphoreA", "kernel32!OpenSemaphoreA", "kernel32!OpenEventA", "kernel32!OpenEventW"]
 clauses = []
 kani = "object_name_namespaces"
 domain = "イベント・mutex・セマフォの名前の名前空間の扱い (長さ 0..9 の全 UTF-16 単位の列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c・guest/mutexw.c・guest/eventw.c・guest/semname.c の縦断試験。"
@@ -3989,6 +4097,12 @@ domain = "CreateFileMappingA の保護の指定の全ての 32 ビットの値�
 apis = ["kernel32!CreateIoCompletionPort", "kernel32!GetQueuedCompletionStatus", "kernel32!GetQueuedCompletionStatusEx", "kernel32!PostQueuedCompletionStatus"]
 clauses = []
 kani = "port_releases"
+
+[[check]]
+apis = ["kernel32!CreatePipe", "kernel32!PeekNamedPipe"]
+clauses = []
+kani = "pipe_numbers"
+domain = "大きさと見たバイト数の全ての u32"
 
 [[check]]
 apis = ["kernel32!CreateProcessA"]
@@ -4325,6 +4439,12 @@ kani = "stat_fields"
 domain = "全ての属性・時刻・番号・長さの、書く欄の並び。"
 
 [[check]]
+apis = ["kernel32!GetFileInformationByHandle"]
+clauses = []
+kani = "pipe_file_numbers"
+domain = "パイプの識別の全ての u32 の組の、ファイルの番号。"
+
+[[check]]
 apis = ["kernel32!GetFileSize", "kernel32!GetFileSizeEx", "kernel32!SetFilePointer"]
 clauses = []
 kani = "file_size_halves"
@@ -4525,6 +4645,12 @@ apis = ["kernel32!GetStartupInfoW"]
 clauses = []
 kani = "wide_append_layout"
 domain = "GetStartupInfoW の UTF-16 の名前を作る append_wide の短い列。名前の中身は guest/modules.c の縦断試験。"
+
+[[check]]
+apis = ["kernel32!GetStdHandle", "kernel32!SetStdHandle"]
+clauses = []
+kani = "standard_handles_are_kept_apart"
+domain = "二つの番号の全ての u32"
 
 [[check]]
 apis = ["kernel32!GetStringTypeA", "kernel32!LCMapStringA"]
@@ -4842,19 +4968,31 @@ kani = "locale_name_places"
 domain = "全ての所で、名前の部分の長さと種類が置けるか"
 
 [[check]]
-apis = ["kernel32!LockFile", "kernel32!UnlockFile", "kernel32!ReadFile", "kernel32!WriteFile", "kernel32!CopyFileA"]
+apis = ["kernel32!LockFile", "kernel32!LockFileEx", "kernel32!ReadFile", "kernel32!WriteFile"]
+clauses = []
+kani = "file_holds_refuse"
+domain = "二つの掛け方と、同じハンドルかの全ての組"
+
+[[check]]
+apis = ["kernel32!LockFile", "kernel32!UnlockFile", "kernel32!LockFileEx", "kernel32!UnlockFileEx", "kernel32!ReadFile", "kernel32!WriteFile", "kernel32!CopyFileA"]
 clauses = []
 kani = "file_span_collisions"
 domain = "任意の二つの範囲"
 
 [[check]]
-apis = ["kernel32!LockFile", "kernel32!UnlockFile"]
+apis = ["kernel32!LockFile", "kernel32!UnlockFile", "kernel32!LockFileEx", "kernel32!UnlockFileEx"]
 clauses = []
 kani = "file_lock_words"
 domain = "位置と長さの四つの語の全ての u32"
 
 [[check]]
-apis = ["kernel32!MapViewOfFile", "kernel32!MapViewOfFileEx", "kernel32!OpenFileMappingA"]
+apis = ["kernel32!LockFileEx"]
+clauses = []
+kani = "lock_flags_choose_the_hold"
+domain = "全ての旗 (任意の 32 ビット)"
+
+[[check]]
+apis = ["kernel32!MapViewOfFile", "kernel32!MapViewOfFileEx", "kernel32!OpenFileMappingA", "kernel32!OpenFileMappingW"]
 clauses = []
 kani = "view_accesses_follow_the_measured_table"
 test = "sake win::kernel32::mapping::tests::view_accesses_match_the_golden"
@@ -4956,6 +5094,12 @@ kani = "overlapped_answers"
 apis = ["kernel32!ReadFile", "kernel32!WriteFile"]
 clauses = []
 kani = "overlapped_offsets"
+
+[[check]]
+apis = ["kernel32!ReadFile", "kernel32!WriteFile"]
+clauses = []
+kani = "overlapped_ranges_fit"
+domain = "位置と長さの全ての値"
 
 [[check]]
 apis = ["kernel32!ReadFile", "kernel32!WriteFile"]
