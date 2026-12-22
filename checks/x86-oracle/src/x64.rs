@@ -340,13 +340,16 @@ impl Peer {
     }
 
     /// 参照実行器が `want` で止まったとき、`got` も正しい止まり方か。
-    fn accepts(self, bytes: &[u8], got: Stop, want: Stop) -> bool {
+    fn accepts(self, op: Option<Op>, bytes: &[u8], got: Stop, want: Stop) -> bool {
         // AMD の CPU は、FS・GS の基底を足す前の番地も正準であることを求める。
         let segment = !self.intel() && prefixed(bytes, &[0x64, 0x65]) && got == Stop::Protection && matches!(want, Stop::Page(0xFFFF_8000_0000_0000..));
         // 一つの命令が二つの例外に当たるとき、どちらになるかを仕様書は定めていない。sake-x64 は実 CPU に合わせる:
         // 揃っていない番地の #GP は正準でない番地の #SS より先で、15 バイトを越える命令は LOCK の #UD ではなく #GP。
         let order = self.model() && matches!((want, got), (Stop::Protection, Stop::Stack | Stop::Invalid) | (Stop::Stack, Stop::Protection));
-        got == want || segment || order
+        // CMPS の両方のメモリが失敗するとき、Intel の CPU は RDI の側を、AMD の CPU は RSI の側を先に読む。
+        let fails = |stop| matches!(stop, Stop::Page(_) | Stop::Protection | Stop::Stack);
+        let source_first = !self.intel() && matches!(op, Some(Op::Str { op: StrOp::Cmps, .. })) && fails(want) && fails(got);
+        got == want || segment || order || source_first
     }
 
     /// 仕様書が定めていないので、この相手とは比べないフラグ。
@@ -378,7 +381,7 @@ fn differs_by_cpu(op: Op, bytes: &[u8], peer: Peer) -> bool {
         Op::Nop | Op::Xchg { .. } => rep && !intel,
         // 作り手で違うもの (FS・GS の番地は `Peer::accepts` を見る):
         // - 0x66 のついた MOVSXD が読むのは、Intel では 2 バイト、AMD では 4 バイト。
-        // - AMD は、途中で止まった REP の比べる命令のフラグを最後の一回のものにし、REPE CMPSB では RSI の側を先に読む。
+        // - AMD は、途中で止まった REP の比べる命令のフラグを最後の一回のものにする。
         // - 近い分岐の 0x66 と、正準でない分岐先の例外の場所。
         Op::MovExtend { signed: true, from: Width::W16, width: Width::W16, .. }
         | Op::Str { op: StrOp::Cmps | StrOp::Scas, rep: Rep::Rep | Rep::Repne, .. }
@@ -574,7 +577,7 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         }
         let same_flags = (flags ^ ours.flags.bits()) & compared_flags == 0;
         let same_memory = (0..MAPS.len()).all(|index| traced.page(index) == model.0[index]);
-        let same_stop = peer.accepts(&bytes, got, want);
+        let same_stop = peer.accepts(inst.ok().map(|inst| inst.op), &bytes, got, want);
         if !(same_stop && same_regs && same_simd && same_x87 && same_flags && same_memory) {
             let name = inst.map_or_else(|error| format!("{error:?}"), |inst| format!("{:?}", inst.op).chars().take_while(|c| c.is_alphanumeric()).collect());
             let kind = format!("{name} 理由 {same_stop} レジスタ {same_regs} SSE {same_simd} x87 {same_x87} フラグ {same_flags} メモリ {same_memory}");
