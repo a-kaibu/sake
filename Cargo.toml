@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/sake-isa", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-files", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux"]
+members = ["crates/sake-isa", "crates/sake-arm64", "crates/sake-cpu", "crates/sake-x64", "crates/sake-wasm", "crates/sake-wasmi", "crates/sake", "crates/sake-node", "crates/sake-testkit", "crates/sake-lint", "crates/sake-ssa", "crates/sake-harness", "crates/sake-guestbuild", "crates/sake-rawread-ci", "crates/sake-crt", "crates/sake-meter", "crates/sake-guestmem", "crates/sake-macho", "crates/sake-files", "crates/sake-mpeg1", "crates/sake-win16", "crates/sake-jit", "crates/sake-host-native", "crates/sake-host-fake", "crates/sake-cli", "crates/sake-prof", "crates/sake-bench", "crates/sake-census", "crates/sake-runner", "crates/sake-linux"]
 exclude = ["checks", "fuzz"]
 
 [workspace.package]
@@ -152,6 +152,8 @@ debug = false
 # 試験は命令を何百万回も解釈する。試験される側だけ最適化する (dev ではなく test の表に置く。
 # cargo flux が dev から作る表と重ならないように)。
 [profile.test.package.sake-cpu]
+opt-level = 2
+[profile.test.package.sake-arm64]
 opt-level = 2
 [profile.test.package.sake-ssa]
 opt-level = 2

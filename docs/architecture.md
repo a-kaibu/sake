@@ -13,6 +13,7 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 
 | crate | 役割 | 依存してよいもの (architecture.toml の dependencies) |
 | --- | --- | --- |
+| `sake-arm64` | Arm64 (AArch64、EL0) の命令の意味と参照実行器。OS・ホスト・kome を知らない | `flux-rs`、`sake-isa` |
 | `sake-isa` | CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲 | `flux-rs` |
 | `sake-cpu` | x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない | `flux-rs`、`sake-isa` |
 | `sake-x64` | x86-64 (64 ビットモード) の命令の意味と参照実行器。32 ビットまでの演算は sake-cpu の式を使う | `flux-rs`、`sake-cpu`、`sake-isa` |
@@ -90,6 +91,7 @@ lock_ordering のような順序の型は持たない。並べて動かす参照
 | 部分 | 所有するもの | 場所 | 所有しないもの |
 | --- | --- | --- | --- |
 | 命令 | x86-32 の命令の意味、フラグ、例外、解読 | `crates/sake-cpu` | メモリの対応づけ、API |
+| Arm64 の命令 | AArch64 (EL0) の整数・浮動小数点・SIMD の命令の意味、解読、排他の印 | `crates/sake-arm64` | メモリの対応づけ、OS の呼び出し |
 | 解析 | PE のバイト列から配置前のイメージ | `crates/sake/src/pe.rs` | アドレス空間 |
 | 配置 | 基底の選択、再配置、import の解決、ページの権限 | `crates/sake/src/load.rs` | import 先の意味 |
 | Personality | ハンドルの数値、スレッド環境 (TEB/PEB) の ABI、stdcall、最後のエラー、例外の扱い、各 API の契約 | `crates/sake/src/win` | 資源の寿命と待機 (kome)、ファイルの内容 (ホスト) |
@@ -140,6 +142,7 @@ lock_ordering のような順序の型は持たない。並べて動かす参照
 | 何を | どう | 場所 |
 | --- | --- | --- |
 | 命令の意味 | 同じ命令を実機 (x86-64 の 32 ビットの命令) で動かして比べる、20 万通り | `checks/x86-oracle` |
+| Arm64 の命令の意味 | 整数の計算は、公式の Arm のモデルから Isla が導いた式と全ての値で等しいことを Kani で示す。浮動小数点の比較・変換・単精度の和と積は、CBMC の IEEE 754 の演算と等しいことを Kani で示す。他は、公式のモデル (Sail) の記録と比べ、週次で乱数の命令 400 万件を比べる | `crates/sake-arm64/src/proofs.rs`、`crates/sake-arm64/src/fp/proofs.rs`、`crates/sake-arm64/tests/arm64`、`checks/arm64-oracle` |
 | 演算と解読が止まらない | Kani で全ての入力 | `crates/sake-cpu/src/proofs.rs`、`docs/proofs.tsv` |
 | 実行器の契約 | 失敗した命令は状態を変えない、境界・実行量 | `crates/sake-cpu/tests/exec.rs` |
 | Windows と同じ結果 | 同じ実行ファイルを Windows 実機・sake の実ホスト・偽ホストで動かし、`guest/headless.golden` と終了コードを比べる | CI `windows`、`crates/sake/tests` |
