@@ -157,7 +157,7 @@ static void numbers(void) {
 /* 反映の情報の頭。表の位置は後から書く。 */
 static DWORD *resources(DWORD version, DWORD buffers, DWORD bindings) {
     DWORD *head = box + used + 2, i;
-    static const DWORD LONG[] = {0x31314452, 60, 24, 32, 40, 36, 12, 0};
+    static const DWORD LONG[2][8] = {{0x31314452, 60, 24, 32, 40, 36, 12, 0}, {0x25441313, 60, 24, 40, 40, 36, 12, 0}};
     part(RDEF);
     word(buffers);
     word(0);
@@ -166,9 +166,9 @@ static DWORD *resources(DWORD version, DWORD buffers, DWORD bindings) {
     word(0xffff0000 | version);
     word(0);
     word(0);
-    /* 5.0 からは、記録の大きさの並びが付く。割り当ての記録は 5.1 から 2 語長い。 */
-    for (i = 0; version >= 0x500 && i < COUNT_OF(LONG); i++) {
-        word(i == 3 && version == 0x501 ? 40 : LONG[i]);
+    /* 5.0 からは、印と、記録の大きさの並びが付く。 */
+    for (i = 0; version >= 0x500 && i < 8; i++) {
+        word(LONG[version == 0x501][i]);
     }
     head[6] = letters("a <guest>");
     return head;
