@@ -2379,6 +2379,7 @@ sake::input input::recorded_input_replays_the_same
 sake::input input::synchronous_key_state_follows_the_presses
 sake::input input::the_input_scenario_matches_windows
 sake::insertmenu inserting_into_the_menu_bar_itself_succeeds
+sake::keptdc keptdc::a_window_drawn_through_a_kept_dc_reaches_the_host
 sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim
 sake::ledger ledger::an_unplaced_backing_waits_for_its_reclaim_after_fragmentation_and_a_full_region
 sake::ledger ledger::placing_zeroes_only_what_a_backing_touched_before

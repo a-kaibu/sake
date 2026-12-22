@@ -556,6 +556,13 @@ about = "ウィンドウの持つ DCのゲスト (`guest/owndc.c`)。"
 golden = true
 
 [[guest]]
+name = "keptdc"
+about = "返さずに持ち続けた DC への描画が画面に出るかを実機で測るゲスト (`guest/keptdc.c`)。"
+golden = true
+own = true
+measured_only = true
+
+[[guest]]
 name = "keyboard"
 about = "キーボードの配列のゲスト (`guest/keyboard.c`)。"
 golden = true

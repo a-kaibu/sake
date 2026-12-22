@@ -723,6 +723,7 @@ user_progress_clamp_in_range	1	任意の i32 の位置と下端・上端。収�
 user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換する順序と逆変換を 128 ビットの値と照合。呼出し側の構造体の配置やゲストメモリを除く
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
+user_refresh_pass	1	任意の次の書き換えの時刻と任意の時刻
 user_relaid_rows	38	relaid: 前の面の全ての 16 バイト、四つの大きさの組。画面への見せ方を除く
 user_removed_char	1	任意の 32 ビットのメッセージの番号と、取り除くか
 user_removed_menu_index	1	removed_index: 全ての 32 ビットの旗と位置、任意の項目の数
