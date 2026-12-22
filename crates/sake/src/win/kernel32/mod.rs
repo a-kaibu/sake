@@ -14,6 +14,7 @@ pub(super) mod condition;
 pub(in crate::win) mod sortkey;
 pub(super) mod console;
 pub(crate) mod ctype;
+pub(super) mod debug;
 pub(super) mod dostime;
 pub(super) mod dynamic;
 pub(super) mod environ;
@@ -123,6 +124,8 @@ pub struct Kernel32 {
     pub(in crate::win) console: console::Console,
     /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
     pub(in crate::win) top_filter: u32,
+    /// ベクタ化された例外のハンドラと続ける時のハンドラ。
+    pub(in crate::win) vectored: seh::vectored::Vectored,
     /// プロセスのヒープと `HeapCreate` で作ったヒープ。
     pub(in crate::win) heaps: heap::Heaps,
     /// Global と Local のメモリの動かせるブロック。
@@ -131,6 +134,8 @@ pub struct Kernel32 {
     pub(in crate::win) atoms: atoms::Atoms,
     /// 読み込み中の初期化ファイルの問い合わせ (kome の要求から)。
     pub(in crate::win) profile_reads: BTreeMap<kome::IoId, inifile::Query>,
+    /// 中身を読んでいるファイルの写像 (kome の要求から)。
+    pub(in crate::win) section_reads: mapping::SectionReads,
     /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
     pub(in crate::win) launches: BTreeMap<kome::IoId, child::Launch>,
 }
@@ -168,10 +173,12 @@ impl Kernel32 {
             environment: environ::Environment::default(),
             console: console::Console::default(),
             top_filter: 0,
+            vectored: seh::vectored::Vectored::new(),
             heaps: heap::Heaps::default(),
             globals: global::Globals::default(),
             atoms: atoms::Atoms::default(),
             profile_reads: BTreeMap::new(),
+            section_reads: mapping::SectionReads::new(),
             launches: BTreeMap::new(),
         }
     }
@@ -188,7 +195,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 62] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 63] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -202,6 +209,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 62] = [
     &condition::APIS,
     &console::APIS,
     &ctype::APIS,
+    &debug::APIS,
     &dostime::APIS,
     &dynamic::APIS,
     &environ::APIS,

@@ -11,6 +11,7 @@ mod scale;
 mod unmasked;
 
 pub(super) use self::env::image;
+pub(crate) use self::unmasked::memory;
 
 use crate::f80::{Class, Exceptions, F80, Function, Integer, Precision, Rounded, Rounding, Trig};
 use crate::fpu::{C0, C1, C2, C3, EXCEPTIONS, Fpu, STACK_FAULT};
@@ -43,6 +44,19 @@ impl Raised {
     /// - 変える: self.flags
     const fn add(&mut self, raised: Exceptions) {
         self.flags |= raised.bits();
+    }
+
+    /// メモリへ書く値が、丸めずに表せる非正規化数か (`denormal`) を見る。下位桁あふれは、隠していなければ不正確でなくても起きる
+    /// (Intel SDM 8.5.5)。
+    ///
+    /// # 契約
+    /// - 前: `exceptions` と `denormal` は、同じ変換の例外と、結果が 0 でない非正規化数か @caller
+    /// - 後: 下位桁あふれを隠しておらず、不正確でない非正規化数なら、下位桁あふれを足す @test(x87_unmasked_exceptions_match_the_real_cpu)
+    /// - 変える: self.flags
+    const fn exact_tiny(&mut self, exceptions: Exceptions, denormal: bool) {
+        if denormal && !exceptions.contains(Exceptions::PRECISION) && self.control & Exceptions::UNDERFLOW.bits() == 0 {
+            self.add(Exceptions::UNDERFLOW);
+        }
     }
 
     /// ST(i) を読む。空きなら下位桁あふれで `None`。
@@ -156,6 +170,17 @@ fn arith(op: Arith, a: F80, b: F80, precision: Precision, rounding: Rounding) ->
         Arith::Div => a.div(b, precision, rounding),
         Arith::DivR => b.div(a, precision, rounding),
     }
+}
+
+/// ST(0) の値 `a` と、読んだ相手 `b` (メモリの値なら変換で起きた例外が `exceptions`) の演算 `op` を、例外を隠したときの
+/// 振る舞いで計算する。メモリの SNaN は静かにせずに演算へ渡す (二つの NaN の規則は、SNaN と静かな NaN を区別する)。
+///
+/// # 契約
+/// - 後: 丸めた結果と、変換で起きた例外のうち演算に入るもの @test(x87_instructions_match_the_real_cpu)
+#[must_use]
+pub fn arith_loaded(op: Arith, a: F80, b: F80, exceptions: Exceptions, precision: Precision, rounding: Rounding) -> (Rounded, Exceptions) {
+    let b = if exceptions.contains(Exceptions::INVALID) { F80 { significand: b.significand & !QUIET, ..b } } else { b };
+    (arith(op, a, b, precision, rounding), operand_exceptions(exceptions, Some(op), a, b))
 }
 
 /// メモリの相手の変換で起きた例外のうち、演算 `op` (比べるなら `None`) に入るもの。どちらかが NaN か
@@ -451,12 +476,11 @@ impl<B: Bus> Ctx<'_, B> {
     fn arith(&mut self, op: Arith, src: Operand, precision: Precision, rounding: Rounding, raised: &mut Raised) -> Result<Done, Exit> {
         let a = raised.st(&self.old.fpu, 0);
         let (b, exceptions) = self.load_operand(src, raised)?;
-        // メモリの SNaN は静かにせずに演算へ渡す (二つの NaN の規則は、SNaN と静かな NaN を区別する)。
-        let b = b.map(|b| if exceptions.contains(Exceptions::INVALID) { F80 { significand: b.significand & !QUIET, ..b } } else { b });
         let value = match (a, b) {
             (Some(a), Some(b)) => {
-                raised.add(operand_exceptions(exceptions, Some(op), a, b));
-                raised.rounded(arith(op, a, b, precision, rounding))
+                let (result, loaded) = arith_loaded(op, a, b, exceptions, precision, rounding);
+                raised.add(loaded);
+                raised.rounded(result)
             }
             (None, _) | (_, None) => F80::INDEFINITE,
         };
@@ -605,12 +629,14 @@ impl<B: Bus> Ctx<'_, B> {
             Operand::Real(mem, Real::F32) => {
                 let (bits, exceptions, up) = value.to_f32_bits(rounding);
                 raised.add(without_denormal(exceptions));
+                raised.exact_tiny(exceptions, bits & 0x7FFF_FFFF != 0 && bits & 0x7F80_0000 == 0);
                 raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
                 Some(Store::bytes(at(mem), &bits.to_le_bytes()))
             }
             Operand::Real(mem, Real::F64) => {
                 let (bits, exceptions, up) = value.to_f64_bits(rounding);
                 raised.add(without_denormal(exceptions));
+                raised.exact_tiny(exceptions, bits << 1 != 0 && bits & 0x7FF0_0000_0000_0000 == 0);
                 raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
                 Some(Store::bytes(at(mem), &bits.to_le_bytes()))
             }

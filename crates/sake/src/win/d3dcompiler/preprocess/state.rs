@@ -187,6 +187,7 @@ impl State {
     ///
     /// # 契約
     /// - 後: [`State::file`] のもの
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> &mut Lexer)]
@@ -214,8 +215,8 @@ impl State {
     /// # 契約
     /// - 拒む: マクロが多すぎれば [`Stop::Refused`]
     /// - 後: 定めてあっても、[`State::endless`] なら無いとみなす @test(sake::guests d3dpreself::the_default_host_matches_windows)
-    /// - 変える: self.budget
-    /// - 失敗: 変えうる self.budget — たどった分だけ減る
+    /// - 変える: self
+    /// - 失敗: 変えうる self — たどった分だけ残りの回数が減る
     ///
     /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(&mut Self, Text) -> Result<bool, Stop>)]
@@ -228,8 +229,8 @@ impl State {
     /// # 契約
     /// - 拒む: マクロが多すぎれば [`Stop::Refused`]
     /// - 後: 引数の名前も、`(` が続くかも区別せずにたどる @test(sake::guests d3dpreself::the_default_host_matches_windows)
-    /// - 変える: self.budget
-    /// - 失敗: 変えうる self.budget — たどった分だけ減る
+    /// - 変える: self
+    /// - 失敗: 変えうる self — たどった分だけ残りの回数が減る
     ///
     /// 篩型で絞らない: 名前はどの値でも
     #[flux_rs::spec(fn(&mut Self, Text) -> Result<bool, Stop>)]
@@ -291,7 +292,7 @@ impl State {
     ///
     /// # 契約
     /// - 後: 種類ごとの X1500 の文。長い字句は途中で切る @test(sake::guests d3dpretok::the_default_host_matches_windows)
-    /// - 変える: self.errors
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 字句はどの値でも
     #[flux_rs::spec(fn(&mut Self, &Token))]

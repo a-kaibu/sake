@@ -328,7 +328,7 @@ impl Expander {
         let mut outer = name;
         while let Some(call) = self.calls.pop() {
             state.calling.pop();
-            self.miscounted(state, &call.name);
+            Self::miscounted(state, &call.name);
             outer = call.name;
         }
         Token { bare: true, ..outer }
@@ -341,8 +341,8 @@ impl Expander {
     /// - 変える: state.errors
     ///
     /// 篩型で絞らない: 字句はどの値でも
-    #[flux_rs::spec(fn(&Self, &mut State, &Token))]
-    fn miscounted(&self, state: &mut State, name: &Token) {
+    #[flux_rs::spec(fn(&mut State, &Token))]
+    fn miscounted(state: &mut State, name: &Token) {
         let text = state.sources.bytes(name.text).to_vec();
         state.report(name.place, "error X1516", &[b"not enough actual parameters for macro '", &text, b"'"]);
     }
@@ -363,15 +363,13 @@ impl Expander {
         call.follow(&token);
         match mark {
             b"(" | b"[" | b"{" => call.depth = call.depth.saturating_add(1),
-            b")" | b"]" | b"}" => match call.depth.checked_sub(1) {
-                Some(depth) => call.depth = depth,
-                None => {
-                    if mark != b")" {
-                        self.feed(Rc::from([token]), false);
-                    }
-                    return self.finish(state, token.place);
+            b")" | b"]" | b"}" if call.depth == 0 => {
+                if mark != b")" {
+                    self.feed(Rc::from([token]), false);
                 }
-            },
+                return self.finish(state, token.place);
+            }
+            b")" | b"]" | b"}" => call.depth = call.depth.saturating_sub(1),
             b"," if call.depth == 0 => {
                 call.arguments.push(Vec::new());
                 return Ok(None);
@@ -398,7 +396,7 @@ impl Expander {
         let Some(call) = self.calls.pop() else { return Ok(None) };
         state.calling.pop();
         if call.target.parameters != Some(call.arguments.len()) || call.arguments.iter().any(Vec::is_empty) {
-            self.miscounted(state, &call.name);
+            Self::miscounted(state, &call.name);
             return Ok(Some(self.abort(state, call.name)));
         }
         if state.endless(call.name.text)? {
@@ -428,7 +426,7 @@ impl Expander {
         if self.calls.is_empty() {
             self.begun.push(name);
         }
-        let mut tokens = self.substitute(state, target, arguments)?;
+        let mut tokens = Self::substitute(state, target, arguments)?;
         for token in &mut tokens {
             token.place = place;
         }
@@ -446,8 +444,8 @@ impl Expander {
     /// - 失敗: 変えうる state — 途中で止まった展開は続けない
     ///
     /// 篩型で絞らない: 引数の数は確かめてある
-    #[flux_rs::spec(fn(&Self, &mut State, &Macro, &[Vec<Token>]) -> Result<Vec<Token>, Stop>)]
-    fn substitute(&self, state: &mut State, target: &Macro, arguments: &[Vec<Token>]) -> Result<Vec<Token>, Stop> {
+    #[flux_rs::spec(fn(&mut State, &Macro, &[Vec<Token>]) -> Result<Vec<Token>, Stop>)]
+    fn substitute(state: &mut State, target: &Macro, arguments: &[Vec<Token>]) -> Result<Vec<Token>, Stop> {
         let own = |token: Token| Token { join: Join::Expanded, ..token };
         if target.parameters.is_none() {
             return Ok(target.body.iter().map(|part| own(part.token)).collect());
@@ -477,7 +475,7 @@ impl Expander {
             } else {
                 vec![own(part.token)]
             };
-            let made = if paste.take().is_some() { self.join(state, &mut out, made) } else { made };
+            let made = if paste.take().is_some() { Self::join(state, &mut out, made) } else { made };
             empty = made.is_empty();
             for _ in &made {
                 state.spend()?;
@@ -495,8 +493,8 @@ impl Expander {
     /// - 変える: state, out
     ///
     /// 篩型で絞らない: 字句はどの値でも
-    #[flux_rs::spec(fn(&Self, &mut State, &mut Vec<Token>, Vec<Token>) -> Vec<Token>)]
-    fn join(&self, state: &mut State, out: &mut Vec<Token>, made: Vec<Token>) -> Vec<Token> {
+    #[flux_rs::spec(fn(&mut State, &mut Vec<Token>, Vec<Token>) -> Vec<Token>)]
+    fn join(state: &mut State, out: &mut Vec<Token>, made: Vec<Token>) -> Vec<Token> {
         let (Some(left), Some(right)) = (out.pop(), made.first()) else { return made };
         let text = [state.sources.bytes(left.text), state.sources.bytes(right.text)].concat();
         let (line, name) = (state.file().lexer.line, state.file().lexer.name);

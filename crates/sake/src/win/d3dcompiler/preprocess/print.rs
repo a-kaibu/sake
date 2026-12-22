@@ -161,15 +161,15 @@ impl Printer {
             self.start = true;
             return Ok(());
         }
-        if let Some(major) = pragmas.major.take() {
-            if self.major.replace(major) != Some(major) {
-                let name: &[u8] = match major {
-                    Major::Row => b"row_major",
-                    Major::Column => b"column_major",
-                };
-                self.indent();
-                self.line(&[b"#pragma pack_matrix(", name, b")"]);
-            }
+        if let Some(major) = pragmas.major.take()
+            && self.major.replace(major) != Some(major)
+        {
+            let name: &[u8] = match major {
+                Major::Row => b"row_major",
+                Major::Column => b"column_major",
+            };
+            self.indent();
+            self.line(&[b"#pragma pack_matrix(", name, b")"]);
         }
         if let Some(rule) = pragmas.rule.take() {
             let line = [b"#pragma ruledisable \"", rule.as_slice(), b"\""].concat();

@@ -26,6 +26,7 @@ TESTS = "docs/tests.txt"
 TEST_MAP = "target/maps/tests.json.gz"
 KANI_MAP = "target/maps/proofs.json.gz"
 GUESTS = "guest/guests.toml"
+CI = ".github/workflows/ci.yml"
 
 FN = re.compile(r'^(\s*)(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?(?:extern\s+"[^"]*"\s+)?fn\s+(\w+)')
 # 一行で閉じる match の腕。足しただけなら、他の腕を通る試験の道は変わらない。
@@ -574,10 +575,33 @@ BUILD = r"^(?:Cargo\.(?:toml|lock)|rust-toolchain\.toml)$"
 
 
 def flux_files(change):
-    """Flux で検査する変えたソース。None は全て。"""
+    """Flux で中身を検査する変えたソース。None は全て。残りのソースの扱いは flux_flags。"""
     if matches(change, BUILD) or matches(change, r"^scripts/ci/flux\.sh$"):
         return None
     return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/src/.*\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
+
+
+def flux_flags(change, files):
+    """`files` の中身だけを Flux で検査する旗。
+
+    -Finclude から外れた項目は、その crate の中では篩型を信じるが、他の crate から使うと「検査に含めなかった項目」の誤りになる。
+    変えていないソースは全て -Finclude-trusted に置き、中身を検査せずに篩型だけを使えるようにする。両方に当たる項目は検査され
+    ないので、二つの集まりは重ねない。target は build.rs の作ったソース。
+    """
+    chosen = {change.root / path for path in files}
+    above = {folder for path in chosen for folder in path.parents}
+
+    def rest(folder):
+        for entry in sorted(folder.iterdir()):
+            name = entry.relative_to(change.root).as_posix()
+            if entry in above:
+                yield from rest(entry)
+            elif entry.is_dir():
+                yield f"{name}/**"
+            elif entry.suffix == ".rs" and entry not in chosen:
+                yield name
+    trusted = [*rest(change.root / "crates"), "target/**"]
+    return [f"-Finclude=glob:{path}" for path in files] + [f"-Finclude-trusted=glob:{path}" for path in trusted]
 
 
 def select_proofs(change, table, proofs):
@@ -585,6 +609,18 @@ def select_proofs(change, table, proofs):
     if table is None or matches(change, BUILD) or matches(change, r"^scripts/ci/(?:kani|affected)\.py$"):
         return None
     return (set().union(*reaching(table, change)) | (set(proofs) - set(table))) & set(proofs)
+
+
+def job_bodies(text):
+    """ci.yml のジョブの名前 -> 本文。"""
+    parts = re.split(r"^  ([\w-]+):\n", text.partition("\njobs:\n")[2], flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2]))
+
+
+def edited_jobs(change):
+    """本文か、本文が直に呼ぶ台本を変えたジョブ。中身の選び方によらず一度走らせ、変えた段が動くことをその PR で確かめる。"""
+    old, new = job_bodies(change.old(CI)), job_bodies(change.new(CI))
+    return {name for name, body in new.items() if body != old.get(name) or any(path in change.files for path in re.findall(r"scripts/ci/[\w.-]+", body))}
 
 
 def jobs(change, tests, proofs):
@@ -595,7 +631,7 @@ def jobs(change, tests, proofs):
     benched = "".join(path.read_text(encoding="utf-8") for path in sorted((change.root / "crates/sake-bench/src").rglob("*.rs"))).lower()
     product = matches(change, r"^(?:crates/(?!sake-lint/)[^/]+/(?:src|build)(?:/|\.rs)|Cargo\.(?:toml|lock)$)")
     flux = flux_files(change)
-    return {
+    wanted = {
         "test": tests is None or bool(tests),
         "windows": native_guests(change)[0] != set(),
         "trials": product or matches(change, r"^(?:docs/(?:trial|kikizake|api-evidence)|scripts/ci/(?:trial|kikizake|sokoban|api_evidence|test_(?:trial|kikizake|sokoban)))"),
@@ -605,6 +641,8 @@ def jobs(change, tests, proofs):
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),
     }
+    edited = edited_jobs(change)
+    return {name: on or name in edited for name, on in wanted.items()}
 
 
 def documented(change):
@@ -662,8 +700,9 @@ def main(argv):
             guests, host = native_guests(Change(base))
             Path(out).write_text(f"host {'yes' if host else 'no'}\nguests {'ALL' if guests is None else ' '.join(sorted(guests))}\n", encoding="utf-8", newline="\n")
         case ["flux", base]:
-            files = flux_files(Change(base))
-            print("ALL" if files is None else " ".join(files))
+            change = Change(base)
+            files = flux_files(change)
+            print("ALL" if files is None else " ".join(flux_flags(change, files)))
         case ["jobs", base]:
             import kani
             change = Change(base) if base else None

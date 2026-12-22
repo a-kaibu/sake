@@ -80,7 +80,7 @@ static void say_status(DWORD status) {
     SetLastError(MARK);
 }
 
-static void say_words(const DWORD *words, DWORD count) {
+static inline void say_words(const DWORD *words, DWORD count) {
     DWORD i;
     for (i = 0; i < count; i++) {
         say(" ");
@@ -92,15 +92,23 @@ static void end_line(void) {
     say("\r\n");
 }
 
+/* `<名前>=<状態>`。 */
+static inline void refused(const char *name, DWORD status) {
+    say(name);
+    say("=");
+    say_status(status);
+    end_line();
+}
+
 /* 種から決まる疑似乱数 (線形合同法の上位)。 */
 static DWORD gp_seed = 1;
-static DWORD next_random(void) {
+static inline DWORD next_random(void) {
     gp_seed = gp_seed * 1103515245u + 12345u;
     return gp_seed >> 16;
 }
 
 /* 指数を [low, high] に収めた、符号と仮数が疑似乱数の REAL。 */
-static REAL random_real(DWORD low, DWORD high) {
+static inline REAL random_real(DWORD low, DWORD high) {
     DWORD mantissa = ((next_random() & 0x7fu) << 16) | (next_random() & 0xffffu);
     DWORD exponent = low + next_random() % (high - low + 1u);
     return ((next_random() & 1u) << 31) | (exponent << 23) | mantissa;

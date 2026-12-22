@@ -31,7 +31,7 @@ tests = [
 functions = [
     "crates/sake/src/win/kernel32/folders.rs set_current_directory_a",
     "crates/sake/src/win/kernel32/path.rs resolve",
-    "crates/sake/src/win/kernel32/path.rs full_name",
+    "crates/sake/src/win/kernel32/fullpath.rs full_name",
 ]
 
 [[guard]]

@@ -1,5 +1,8 @@
 //! 誤りの文と `#pragma def` に書く数。
 
+use crate::guest::host_len;
+use crate::win::calls::return_words_64;
+
 use super::scan::{Integer, Radix};
 
 /// 整数 `value` の、誤りの文に出る形。
@@ -42,20 +45,8 @@ pub(super) fn real(value: &Integer) -> f64 {
 /// 篩型で絞らない: 値はどれでも
 #[flux_rs::spec(fn(u64) -> f64)]
 fn wide(value: u64) -> f64 {
-    let (low, high) = split(value);
+    let (low, high) = return_words_64(value);
     f64::from(high) * 4_294_967_296.0 + f64::from(low)
-}
-
-/// 64 ビットの数の下と上の 32 ビット。
-///
-/// # 契約
-/// - 後: 下と上の語
-///
-/// 篩型で絞らない: 値はどれでも
-#[flux_rs::spec(fn(u64) -> (u32, u32))]
-const fn split(value: u64) -> (u32, u32) {
-    let [a, b, c, d, e, f, g, h] = value.to_le_bytes();
-    (u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]))
 }
 
 /// 小数の字句 `bytes` の値と、型の 1 字。
@@ -125,8 +116,8 @@ pub(super) fn general(value: f64) -> String {
     let digits = format!("{kept:06}");
     let trimmed = |text: &str| if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_owned() } else { text.to_owned() };
     if (-4..6).contains(&exponent) {
-        let point = usize::try_from(exponent.wrapping_add(1)).unwrap_or(0);
-        let zeros = usize::try_from(exponent.wrapping_add(1).wrapping_neg()).unwrap_or(0);
+        let point = host_len(exponent.wrapping_add(1).max(0).unsigned_abs());
+        let zeros = host_len(exponent.wrapping_add(1).min(0).unsigned_abs());
         let (whole, part) = digits.split_at(point.min(digits.len()));
         let whole = if whole.is_empty() { "0" } else { whole };
         return format!("{sign}{}", trimmed(&format!("{whole}.{}{part}", "0".repeat(zeros))));

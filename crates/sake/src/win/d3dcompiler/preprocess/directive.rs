@@ -192,10 +192,10 @@ impl State {
                 if let Some(next) = answer.next {
                     self.settle(next);
                 }
-                self.enter(answer.value);
+                self.group(answer.value);
             }
-            b"ifdef" => self.enter_known(true)?,
-            b"ifndef" => self.enter_known(false)?,
+            b"ifdef" => self.known(true)?,
+            b"ifndef" => self.known(false)?,
             b"elif" => self.elif()?,
             b"else" => self.otherwise(word.place),
             b"endif" => {
@@ -216,6 +216,24 @@ impl State {
         Ok(())
     }
 
+    /// 指令の後ろの、マクロの名前。
+    ///
+    /// # 契約
+    /// - 拒む: 名前でないか `defined` なら、誤りにして `None`
+    /// - 後: 読んだ名前 @test(sake::guests d3dpremac::the_default_host_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 引数が無い
+    #[flux_rs::spec(fn(&mut Self) -> Option<Token>)]
+    fn named(&mut self) -> Option<Token> {
+        let name = self.plain();
+        if name.kind == Kind::Word && self.sources.bytes(name.text) != b"defined" {
+            return Some(name);
+        }
+        self.refuse(name);
+        None
+    }
+
     /// 条件の値 `value` の組を始める。
     ///
     /// # 契約
@@ -224,7 +242,7 @@ impl State {
     ///
     /// 篩型で絞らない: 値はどれでも
     #[flux_rs::spec(fn(&mut Self, Option<bool>))]
-    fn enter(&mut self, value: Option<bool>) {
+    fn group(&mut self, value: Option<bool>) {
         if let Some(taken) = value {
             self.groups.push(Group { taken, last: false });
             if !taken {
@@ -256,16 +274,12 @@ impl State {
     ///
     /// 篩型で絞らない: 真偽のどちらでも
     #[flux_rs::spec(fn(&mut Self, bool) -> Result<(), Stop>)]
-    fn enter_known(&mut self, wanted: bool) -> Result<(), Stop> {
-        let name = self.plain();
-        if name.kind != Kind::Word || self.sources.bytes(name.text) == b"defined" {
-            self.refuse(name);
-            return Ok(());
-        }
+    fn known(&mut self, wanted: bool) -> Result<(), Stop> {
+        let Some(name) = self.named() else { return Ok(()) };
         let known = self.defined(name.text)?;
         let end = self.plain();
         self.settle(end);
-        self.enter(Some(known == wanted));
+        self.group(Some(known == wanted));
         Ok(())
     }
 
@@ -480,11 +494,7 @@ impl State {
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn define(&mut self) -> Result<(), Stop> {
-        let name = self.plain();
-        if name.kind != Kind::Word || self.sources.bytes(name.text) == b"defined" {
-            self.refuse(name);
-            return Ok(());
-        }
+        let Some(name) = self.named() else { return Ok(()) };
         let touches = self.lexer_touches();
         let parameters = if touches {
             match self.parameters() {
@@ -641,11 +651,7 @@ impl State {
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Result<(), Stop>)]
     fn undef(&mut self) -> Result<(), Stop> {
-        let name = self.plain();
-        if name.kind != Kind::Word || self.sources.bytes(name.text) == b"defined" {
-            self.refuse(name);
-            return Ok(());
-        }
+        let Some(name) = self.named() else { return Ok(()) };
         let key = self.sources.bytes(name.text).to_vec();
         self.idle(&key)?;
         self.macros.forget(&key);

@@ -72,7 +72,7 @@ fn opening(name: Name, access: u32, disposition: u32) -> (Target, Vec<Arg>) {
         Name::Wide(at) => ("CreateFileW", Arg::Value(at)),
     };
     let rest = [access, SHARE_READ, 0, disposition, ATTRIBUTE_NORMAL, 0].map(Arg::Value);
-    (Target::Kernel(function), [name].into_iter().chain(rest).collect())
+    (Target::Kernel(function), core::iter::once(name).chain(rest).collect())
 }
 
 /// ファイルの読み込みの途中。

@@ -177,7 +177,8 @@ impl Preprocessing {
             }
             Handler::Standard | Handler::Absent => {
                 // 標準の取り込みは、名前の書き方に関わらず、まず最初のソースのディレクトリから探す。
-                let folder = self.input.name.iter().rposition(|&byte| byte == b'\\').and_then(|at| self.input.name.get(..=at)).unwrap_or_default();
+                let size = self.input.name.iter().rposition(|&byte| byte == b'\\').map_or(0, |at| at.saturating_add(1));
+                let folder = self.input.name.get(..size).unwrap_or_default();
                 let near = [folder, &name].concat();
                 self.loaded(ctx, Reading::start(Name::Narrow(near)), Some(name))
             }
@@ -196,7 +197,7 @@ impl Preprocessing {
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, u32, u32, Vec<Arg>) -> Result<Reply, End>)]
     fn ask(self, ctx: &mut Ctx<'_, '_, D3dcompiler>, object: u32, slot: u32, args: Vec<Arg>) -> Result<Reply, End> {
         match method(ctx, object, slot)? {
-            Ok(target) => call(ctx, Target::At(target), args, Task::Preprocess(self)),
+            Ok(target) => call(ctx, Target::At(target), args, Task::Preprocess(Box::new(self))),
             Err(reply) => Ok(reply),
         }
     }
@@ -219,7 +220,7 @@ impl Preprocessing {
         match step {
             Step::Call(target, args, reading) => {
                 self.stage = Stage::Loading { reading, other };
-                call(ctx, target, args, Task::Preprocess(self))
+                call(ctx, target, args, Task::Preprocess(Box::new(self)))
             }
             Step::Done(read) => {
                 self.places.push(0);
@@ -351,5 +352,5 @@ fn d3d_preprocess(ctx: &mut Ctx<'_, '_, D3dcompiler>, (source, size, name, defin
     let input = Input { source, name: Vec::new(), defines, handler: handler != Handler::Absent };
     let task = Preprocessing { input, handler, code, errors, given: Vec::new(), places: Vec::new(), closed: 0, stage: Stage::Naming };
     let args = vec![Arg::Block([name.as_slice(), b"\0"].concat()), Arg::Value(NAME_ROOM), Arg::Block(vec![0; host_len(NAME_ROOM)]), Arg::Value(0)];
-    call(ctx, Target::Kernel("GetFullPathNameA"), args, Task::Preprocess(task))
+    call(ctx, Target::Kernel("GetFullPathNameA"), args, Task::Preprocess(Box::new(task)))
 }

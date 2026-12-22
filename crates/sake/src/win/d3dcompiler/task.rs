@@ -18,7 +18,7 @@ pub enum Task {
     /// D3DWriteBlobToFile。
     Save(Saving),
     /// D3DPreprocess。
-    Preprocess(Preprocessing),
+    Preprocess(Box<Preprocessing>),
 }
 
 /// 途中の仕事を持ってゲストの関数を呼ぶところ。
@@ -45,7 +45,7 @@ pub(super) fn call(ctx: &mut Ctx<'_, '_, D3dcompiler>, target: Target, args: Vec
         Target::Kernel(name) => needs::kernel(ctx, name)?,
         Target::At(at) => at,
     };
-    Ok(Reply::Call(Callback { target, args, then: Then::Shader(Box::new(task)) }))
+    Ok(Reply::Call(Callback { target, args, then: Then::Shader(task) }))
 }
 
 /// ゲストのオブジェクト `object` の、表の `slot` 番目の方法の番地。

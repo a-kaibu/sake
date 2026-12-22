@@ -188,7 +188,7 @@ fn message(state: &mut State) -> Result<End, Stop> {
         state.errors.extend(line);
         state.errors.push(b'\n');
     }
-    let before = core::mem::replace(&mut state.aside, Some(state.calling.len()));
+    let before = state.aside.replace(state.calling.len());
     let last = expander.next(state);
     state.aside = before;
     Ok(end(last?.token))

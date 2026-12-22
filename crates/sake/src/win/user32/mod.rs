@@ -20,6 +20,7 @@ mod needs;
 pub mod frame;
 pub mod input;
 mod layout;
+mod longs;
 pub mod msg;
 pub(crate) mod peek;
 pub mod rects;
@@ -68,6 +69,7 @@ pub(crate) mod control;
 pub(crate) mod family;
 mod create;
 mod destroy;
+pub(in crate::win) mod clipboard;
 pub(in crate::win) mod screen;
 pub mod child;
 mod form;
@@ -82,12 +84,15 @@ mod richedit;
 mod timers;
 pub use self::timers::Timer;
 mod uncover;
-pub use self::class::{ClassEncoding, class_key};
+pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
+pub use crate::win::encoding::Encoding;
 
 use std::collections::BTreeMap;
 
 use kome::{Instant, ThreadId};
+
+use crate::text::Wide;
 
 /// WM_QUIT。
 pub const WM_QUIT: u32 = 0x0012;
@@ -115,7 +120,7 @@ pub type Point = crate::win::geom::Point<i32>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Class {
     /// 手続きへ渡す文字種。
-    pub encoding: ClassEncoding,
+    pub encoding: Encoding,
     /// 名前 (大文字にした ASCII で比べる)。
     pub key: Vec<u8>,
     /// 登録した綴りの名前 (GetClassNameA が返す)。
@@ -188,8 +193,8 @@ pub struct Window {
     pub window: Rect,
     /// 画面の座標のクライアントの長方形。
     pub client: Rect,
-    /// 題名 (ANSI のバイト列)。
-    pub text: Vec<u8>,
+    /// 題名。Windows と同じに UTF-16 で持ち、A 版の関数と手続きは既定の ANSI コードページで変える。
+    pub text: Wide,
     /// GWL_USERDATA。
     pub user_data: u32,
     /// クラスが決めた追加のバイト。
@@ -283,8 +288,10 @@ pub struct Local {
 pub struct User {
     /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は休んでいるプロセスの状態にしまう)。
     pub local: Local,
-    /// RegisterWindowMessageA の名前 ([`class_key`] の形) から番号へ。
-    pub messages: BTreeMap<Vec<u8>, u16>,
+    /// RegisterWindowMessageA・RegisterClipboardFormatA の名前 ([`class_key`] の形) から番号と名前へ。
+    pub messages: BTreeMap<Vec<u8>, atoms::Registered>,
+    /// クリップボード。
+    pub(in crate::win) clipboard: clipboard::board::Board,
     /// ウィンドウ。
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
@@ -428,6 +435,16 @@ impl User {
         self.windows.get(&Hwnd(hwnd))
     }
 
+    /// ウィンドウ `hwnd` の手続きの文字種 (クラスを登録した関数の文字種)。
+    ///
+    /// # 契約
+    /// - 拒む: 無いウィンドウなら `None`
+    /// - 後: ウィンドウのクラスの文字種 @test(sake::guests widewin::the_default_host_matches_windows)
+    #[must_use]
+    pub fn encoding(&self, hwnd: Hwnd) -> Option<Encoding> {
+        self.windows.get(&hwnd).and_then(|window| self.local.classes.get(&window.atom)).map(|class| class.encoding)
+    }
+
     /// `thread` の列から、投函したメッセージか WM_QUIT を一つ選ぶ (`remove` なら取り出す)。
     ///
     /// # 契約
@@ -470,7 +487,7 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
-    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
+    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.local, self.carets, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
@@ -542,7 +559,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 43] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 45] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -554,6 +571,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 43] = [
     &caret::APIS,
     &bytemap::APIS,
     &charprev::APIS,
+    &clipboard::APIS,
     &dialog::APIS,
     &dialog::items::APIS,
     &dialog::message::APIS,
@@ -577,6 +595,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 43] = [
     &menu::set::APIS,
     &menu::state::APIS,
     &menu::system::APIS,
+    &longs::APIS,
     &monitors::APIS,
     &place::APIS,
     &printf::APIS,

@@ -98,7 +98,7 @@ fn reassigned_in_nested_loop(lines: &[&str]) -> Vec<usize> {
 /// 欄の `Some` を分けた後、同じ関数の中で同じ欄へ入れる行の番号。
 ///
 /// # 契約
-/// - 後: 「let 名前 = if let Some(..) = 欄 {」か、`self` から三つより深い欄を分ける「if let Some(..) = self.欄 {」の行のうち、
+/// - 後: 「let 名前 = if let Some(..) = 欄 {」か、`self` の欄か、`self` から三つより深い欄を分ける「if let Some(..) = self.欄 {」の行のうち、
 ///   関数の終わりまでに「欄 = 」で始まる行があるものの番号 (0 始まり)
 fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
     let mut found = Vec::new();
@@ -108,7 +108,7 @@ fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
         let Some((_, rest)) = body.split_once("if let Some(") else { continue };
         let Some(field) = rest.split_once(") = ").and_then(|(_, rest)| rest.strip_suffix(" {")) else { continue };
         let steps = field.split('.').count();
-        if steps < 2 || !field.split('.').all(variable) || !(bound || (field.starts_with("self.") && steps > 4)) {
+        if steps < 2 || !field.split('.').all(variable) || !(bound || (field.starts_with("self.") && (steps == 2 || steps > 4))) {
             continue;
         }
         let write = format!("{field} = ");
@@ -257,6 +257,18 @@ impl Broken {
 }
 ";
 
+const FATAL: &str = "
+impl Reader {
+    fn broken(&mut self, at: Place) -> Option<Place> {
+        if let Some(place) = self.fatal {
+            return Some(place);
+        }
+        self.fatal = Some(at);
+        None
+    }
+}
+";
+
 const REMEMBERED: &str = "
 fn broken(slot: &mut Option<(u32, u32)>, raw: u32) -> u32 {
     match *slot {
@@ -279,6 +291,11 @@ pub(super) fn filtered_flat_map(repo: &mut Repo) {
     repo.edit("crates/sake-wasm/src/tier.rs", |text| {
         format!("{text}\nfn broken(block: &Block) -> usize {{\n    let forcing = block.effects.iter(){}effect| !effect.touches_xmm());\n    forcing{}effect| effect.operands()).count()\n}}\n", ".filter(|", ".flat_map(|")
     });
+}
+
+/// 自己試験: 式を続けられない位置を、分けた後に欄へ入れる (PR #242 の flux の失敗)。
+pub(super) fn fatal(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d3dcompiler/preprocess/condition.rs", FATAL);
 }
 
 /// 自己試験: 残す区画を、filter の写しで選ぶ (PR #242 の flux の失敗)。
@@ -323,7 +340,7 @@ pub(super) fn remembered(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, FLATTENED, JOINED, LOOKED_UP, NUMBERED, PICKED, REMEMBERED, SELECTED, check};
+    use super::{COLOURED, DEEP, FATAL, FLATTENED, JOINED, LOOKED_UP, NUMBERED, PICKED, REMEMBERED, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -334,7 +351,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, PICKED, LOOKED_UP, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
+        for text in [SELECTED, FATAL, PICKED, LOOKED_UP, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }

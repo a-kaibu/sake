@@ -17,12 +17,12 @@ mod token;
 use std::rc::Rc;
 
 use super::cases::D3dcompilerCase;
-use lexer::Blame;
-use state::{Macro, Part, State, Stop};
-use token::{Join, Kind, Place, Text, Token};
+use self::lexer::Blame;
+use self::state::{Macro, Part, State, Stop};
+use self::token::{Join, Kind, Place, Text, Token};
 
-pub(super) use state::Request;
-pub(super) use token::sealed;
+pub(super) use self::state::Request;
+pub(super) use self::token::sealed;
 
 /// 何も指さない字句。
 const NOTHING: Token = Token {

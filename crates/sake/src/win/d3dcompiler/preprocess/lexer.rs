@@ -35,7 +35,7 @@ pub(super) enum Blame {
 }
 
 /// 1 つの置き場の字句を先頭から切り出すもの。
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub(super) struct Lexer {
     /// 置き場。
     source: u32,
@@ -123,7 +123,7 @@ impl Lexer {
     ///
     /// # 契約
     /// - 後: 位置が進む
-    /// - 変える: self.at
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 長さは残りの中
     #[flux_rs::spec(fn(&mut Self, usize))]
@@ -395,7 +395,7 @@ impl Lexer {
     ///
     /// # 契約
     /// - 後: 間があれば [`Join::Spaced`]
-    /// - 変える: self.gap
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self) -> Join)]

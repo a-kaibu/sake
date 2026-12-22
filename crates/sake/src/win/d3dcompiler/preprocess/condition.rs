@@ -229,7 +229,8 @@ impl Reader {
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self, &mut State) -> Result<Item, Stop>)]
     fn next(&mut self, state: &mut State) -> Result<Item, Stop> {
-        if let Some(place) = self.fatal {
+        let fatal = self.fatal;
+        if let Some(place) = fatal {
             return Ok(Item { token: Token { place, ..super::NOTHING }.newline(), extra: None });
         }
         let mut read = match (self.expander.next(state), self.expander.lost) {
@@ -297,7 +298,9 @@ impl Parser {
     /// 篩型で絞らない: 強さはどの値でも
     #[flux_rs::spec(fn(&mut Self, &mut State, u8, Place))]
     fn reduce(&mut self, state: &mut State, strength: u8, last: Place) {
-        while let [.., Symbol::Value(left), Symbol::Pair(pair), Symbol::Value(right)] = *self.stack.as_slice() {
+        while let Some(top) = self.stack.last_chunk() {
+            let [left, pair, right] = *top;
+            let (Symbol::Value(left), Symbol::Pair(pair), Symbol::Value(right)) = (left, pair, right) else { return };
             if pair.strength() < strength {
                 return;
             }
@@ -334,7 +337,10 @@ impl Parser {
     #[flux_rs::spec(fn(&mut Self, &mut State, Place))]
     fn settle(&mut self, state: &mut State, last: Place) {
         self.reduce(state, 0, last);
-        while let [.., Symbol::Value(which), Symbol::Question, Symbol::Value(yes), Symbol::Colon, Symbol::Value(no)] = *self.stack.as_slice() {
+        while let Some(top) = self.stack.last_chunk() {
+            let [which, question, yes, colon, no] = *top;
+            let (Symbol::Value(which), Symbol::Question, Symbol::Value(yes)) = (which, question, yes) else { return };
+            let (Symbol::Colon, Symbol::Value(no)) = (colon, no) else { return };
             self.replace(5, if which == 0 { no } else { yes });
         }
     }
@@ -344,7 +350,7 @@ impl Parser {
     /// # 契約
     /// - 拒む: 値でなければ、読むのを終える理由
     /// - 後: 値を積んで真か、前に付く記号を積んで偽 @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self, state, reader
+    /// - 変える: self, state, reader, last
     /// - 失敗: 変えうる self, state, reader — 合わない字句までを読む
     ///
     /// 篩型で絞らない: 字句はどの値でも
@@ -354,7 +360,7 @@ impl Parser {
         let bytes = state.sources.bytes(token.text);
         let value = match token.kind {
             Kind::Integer => u32::try_from(scan::value(bytes).value).ok(),
-            Kind::Word if bytes == b"defined" => match self.defined(state, reader, last)? {
+            Kind::Word if bytes == b"defined" => match Self::defined(state, reader, last)? {
                 Ok(value) => Some(value),
                 Err(end) => return Ok(Err(end)),
             },
@@ -390,7 +396,9 @@ impl Parser {
     /// 篩型で絞らない: 引数が無い
     #[flux_rs::spec(fn(&mut Self))]
     fn prefixes(&mut self) {
-        while let [.., Symbol::Single(single), Symbol::Value(value)] = *self.stack.as_slice() {
+        while let Some(top) = self.stack.last_chunk() {
+            let [single, value] = *top;
+            let (Symbol::Single(single), Symbol::Value(value)) = (single, value) else { return };
             self.replace(2, single.apply(value));
         }
     }
@@ -400,12 +408,12 @@ impl Parser {
     /// # 契約
     /// - 拒む: 名前でなければ、その字句。展開が続けられなければ [`Stop`]
     /// - 後: 展開せずに読み、[`State::defined`] なら 1 @test(sake::guests d3dpreif::the_default_host_matches_windows)
-    /// - 変える: self, state, reader, last
-    /// - 失敗: 変えうる self, state, reader, last — 合わない字句までを読む
+    /// - 変える: state, reader, last
+    /// - 失敗: 変えうる state, reader, last — 合わない字句までを読む
     ///
     /// 篩型で絞らない: 引数が無い
-    #[flux_rs::spec(fn(&mut Self, &mut State, &mut Reader, &mut Place) -> Result<Result<u32, End>, Stop>)]
-    fn defined(&self, state: &mut State, reader: &mut Reader, last: &mut Place) -> Result<Result<u32, End>, Stop> {
+    #[flux_rs::spec(fn(&mut State, &mut Reader, &mut Place) -> Result<Result<u32, End>, Stop>)]
+    fn defined(state: &mut State, reader: &mut Reader, last: &mut Place) -> Result<Result<u32, End>, Stop> {
         let mut name = reader.expander.raw(state)?;
         let open = state.sources.is(&name, b"(");
         if open {
@@ -445,7 +453,7 @@ impl Parser {
         }
         if mark == b"?" {
             self.reduce(state, 0, last);
-            if let [.., Symbol::Question, Symbol::Value(_)] = self.stack.as_slice() {
+            if self.asked() {
                 return Err(End::Unexpected(token));
             }
             self.push(Symbol::Question, token)?;
@@ -453,21 +461,35 @@ impl Parser {
         }
         if mark == b":" {
             self.reduce(state, 0, last);
-            if let [.., Symbol::Question, Symbol::Value(_)] = self.stack.as_slice() {
+            if self.asked() {
                 self.push(Symbol::Colon, token)?;
                 return Ok(false);
             }
         }
         self.settle(state, last);
-        match *self.stack.as_slice() {
-            [Symbol::Value(value)] => Err(End::Done(value, token)),
-            [.., Symbol::Open, Symbol::Value(value)] if mark == b")" => {
-                self.replace(2, value);
+        let Some(Symbol::Value(value)) = self.stack.pop() else { return Err(End::Unexpected(token)) };
+        match self.stack.last() {
+            None => Err(End::Done(value, token)),
+            Some(Symbol::Open) if mark == b")" => {
+                self.replace(1, value);
                 self.prefixes();
                 Ok(true)
             }
-            _ => Err(End::Unexpected(token)),
+            Some(_) => Err(End::Unexpected(token)),
         }
+    }
+
+    /// 一番上が、`?` の後ろの値か。
+    ///
+    /// # 契約
+    /// - 後: 上の 2 つが `?` と値なら真 @test(sake::guests d3dpreif::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 引数が無い
+    #[flux_rs::spec(fn(&Self) -> bool)]
+    fn asked(&self) -> bool {
+        let Some(top) = self.stack.last_chunk() else { return false };
+        let [question, value] = *top;
+        matches!((question, value), (Symbol::Question, Symbol::Value(_)))
     }
 }
 
@@ -499,7 +521,7 @@ fn trailing(state: &mut State, hash: Place) {
 /// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn(&mut State) -> Result<Answer, Stop>)]
 pub(super) fn evaluate(state: &mut State) -> Result<Answer, Stop> {
-    let before = core::mem::replace(&mut state.aside, Some(state.calling.len()));
+    let before = state.aside.replace(state.calling.len());
     let answer = parse(state);
     state.aside = before;
     answer
@@ -541,7 +563,7 @@ fn parse(state: &mut State) -> Result<Answer, Stop> {
                 }
                 return Err(Stop::Failed);
             }
-            return Ok(Answer { value: Some(value != 0).filter(|_| !parser.divided), next: Some(token) });
+            return Ok(Answer { value: (!parser.divided).then_some(value != 0), next: Some(token) });
         }
         End::Unexpected(token) => {
             state.unexpected(&token);

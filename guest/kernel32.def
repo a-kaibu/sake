@@ -1,5 +1,7 @@
 LIBRARY kernel32.dll
 EXPORTS
+AddVectoredContinueHandler@8
+AddVectoredExceptionHandler@8
 AreFileApisANSI@0
 CancelWaitableTimer@4
 CloseHandle@4
@@ -11,6 +13,7 @@ CreateDirectoryW@8
 CreateEventA@16
 CreateFileA@28
 CreateFileMappingA@24
+CreateFileMappingW@24
 CreateFileW@28
 CreateMutexA@12
 CreateMutexW@12
@@ -197,6 +200,7 @@ OpenMutexA@12
 OpenMutexW@12
 OpenProcess@12
 OpenSemaphoreA@12
+OutputDebugStringW@4
 Process32First@8
 Process32Next@8
 QueryPerformanceCounter@4
@@ -207,6 +211,8 @@ ReleaseMutex@4
 ReleaseSemaphore@12
 RemoveDirectoryA@4
 RemoveDirectoryW@4
+RemoveVectoredContinueHandler@4
+RemoveVectoredExceptionHandler@4
 ResetEvent@4
 ResumeThread@4
 RtlUnwind@16
@@ -253,8 +259,11 @@ WideCharToMultiByte@32
 WriteFile@20
 lstrcatA@8
 lstrcmpA@8
+lstrcmpW@8
 lstrcmpiA@8
+lstrcmpiW@8
 lstrcpyA@8
 lstrcpyW@8
 lstrcpynA@12
 lstrlenA@4
+lstrlenW@4

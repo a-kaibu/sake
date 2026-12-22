@@ -63,6 +63,8 @@ pub enum Then {
         /// 戻ってきたメッセージ。
         step: CreateStep,
     },
+    /// クリップボードの関数の続き ([`crate::win::user32::clipboard`])。
+    Clipboard(Box<crate::win::user32::clipboard::ClipStep>),
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
     Enumerate,
     /// acmDriverEnum の続き。
@@ -135,7 +137,7 @@ pub enum Then {
     /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。
     Mmio(Box<crate::win::winmm::mmio::run::Job>),
     /// d3dcompiler_47 の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::d3dcompiler::task::returned`])。
-    Shader(Box<crate::win::d3dcompiler::task::Task>),
+    Shader(crate::win::d3dcompiler::task::Task),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。
@@ -186,6 +188,11 @@ pub enum Then {
         done: u32,
     },
 }
+
+/// 続き一つの大きさの上限 (バイト)。手続きを呼ぶたびに続きを一つ積むので、一つの腕の欄が増えると全ての呼び出しの確保が増える
+/// (画面のモードの並べ方の 56 バイトが最も大きい)。これより大きい続きは箱に入れる。
+const THEN_BYTES: usize = 56;
+const _: () = assert!(core::mem::size_of::<Then>() <= THEN_BYTES, "手続きが戻った後の続きが大きすぎる (大きい腕を箱に入れる)");
 
 /// FLS の後始末の関数の呼び出し一つ。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -243,6 +250,14 @@ pub enum CreateStep {
 /// DestroyWindow が送るメッセージ (送る順)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DestroyStep {
+    /// 持ち主を壊すときの WM_RENDERALLFORMATS (クリップボード)。
+    Render,
+    /// クリップボードの持ち主でなくなった。
+    Disowned,
+    /// 子孫 (親が先の順の `0` 番目) の WM_RENDERALLFORMATS。
+    ChildRender(u32),
+    /// 子孫 (親が先の順の `0` 番目) がクリップボードの持ち主でなくなった。
+    ChildDisowned(u32),
     /// 0x0090 (WM_UAHDESTROYWINDOW。Windows 実機は WM_DESTROY の前に送る)。
     UahDestroy,
     /// WM_DESTROY。

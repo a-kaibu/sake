@@ -255,11 +255,11 @@ fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError
         _ => text,
     };
     let mut parts: Vec<Wtf8> = if rest.first().copied().is_some_and(separator) { Vec::new() } else { current.parts().to_vec() };
-    let mut pieces = rest.split(|unit| separator(*unit)).peekable();
-    while let Some(part) = pieces.next() {
-        // 終わりの部分の点と空白は、名前に入らない (guest/fullname.golden・guest/d3dfiles.golden)。
-        let kept = part.iter().rposition(|unit| !matches!(*unit, DOT | SPACE)).and_then(|at| part.get(..=at));
-        let part = if pieces.peek().is_none() { kept.unwrap_or(part) } else { part };
+    // 終わりの部分の点と空白は、名前に入らない (guest/fullname.golden・guest/d3dfiles.golden)。
+    let last = rest.iter().rposition(|unit| separator(*unit)).map_or(0, |at| at.saturating_add(1));
+    let kept = rest.iter().rposition(|unit| !matches!(*unit, DOT | SPACE)).map_or(0, |at| at.saturating_add(1));
+    let rest = if kept > last { rest.get(..kept).unwrap_or(rest) } else { rest };
+    for part in rest.split(|unit| separator(*unit)) {
         match part {
             [] | [DOT] => {}
             [DOT, DOT] => {
@@ -335,7 +335,7 @@ pub fn encode_name(name: &Wtf8, code_page: CodePage) -> Result<Vec<u8>, PathErro
 /// 単位 `units` と終わりの 0 の、ゲストへ書くバイト。
 ///
 /// # 契約
-/// - 後: 各単位の下位・上位のバイトの後に 0 が二つ @test(sake::guests fullpathw::the_default_host_matches_windows) @test(sake::guests wideenv::the_default_host_matches_windows)
+/// - 後: 各単位の下位・上位のバイトの後に 0 が二つ @test(sake::guests fullpathw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 #[flux_rs::spec(fn(&[u16]) -> Vec<u8>)]

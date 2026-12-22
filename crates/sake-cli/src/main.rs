@@ -19,6 +19,8 @@
 //! - `sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]`: 縮めた記録を `<出力>` へ書く。
 //!   縮めた記録は、既定では同じ終わり方を、`--keep-output` なら出力にその文字列を含むことを保つ
 //!   (元の記録がそれを満たさなければ 1 で終わる)。
+//! - `sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]`: 静的リンクの i386 の Linux の実行ファイルを、
+//!   このコマンドの標準入出力で動かす ([`linux`])。ゲストの終了コードで、シグナルなら 128 と番号の和で終わる。
 //! - `sake prof …`: プロファイラー ([`sake_prof::command`]、docs/profiler.md)。
 //! - `sake bench …`: 性能を数で守るゲート ([`sake_bench::command`]、docs/perf.md)。
 //!
@@ -29,6 +31,8 @@
 // crate が混じると、Option などの篩型の形が crate ごとに食い違い、Flux が内部の誤りで止まる)。sake-lint の flux-scope。
 #[cfg(flux)]
 extern crate flux_core;
+
+mod linux;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -55,6 +59,7 @@ const HELP: &str = "使い方:
   sake replay <実行ファイル> <記録>
   sake minimize <実行ファイル> <記録> <出力> [--keep-output <文字列>]
   (run・record・replay・minimize は [--fonts <ディレクトリ>] で機械のフォントを添える)
+  sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]
   sake prof <run|replay|top|folded|flame|report|triage|summary|diff|fetch> …   (docs/profiler.md)
   sake bench [--update] [--table <表>] [--only <シナリオ>] [--no-instructions] [--contracts <出力>]   (docs/perf.md)";
 
@@ -323,7 +328,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
 }
 
 /// # 契約
-/// - 後: 最初の引数が `prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード
+/// - 後: 最初の引数が `prof`・`bench`・`linux` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード
 /// - 変える: 外のファイル
 fn main() -> ExitCode {
     // `std::env::args` は UTF-8 でない引数 (CP932 の名前の実行ファイルなど) で panic する
@@ -339,6 +344,7 @@ fn main() -> ExitCode {
     match args.peek().map(String::as_str) {
         Some(sake_prof::command::COMMAND) => return sake_prof::command::main(args.skip(1)),
         Some(sake_bench::command::COMMAND) => return sake_bench::command::main(args.skip(1)),
+        Some(linux::COMMAND) => return linux::main(args.skip(1)),
         _ => {}
     }
     let command = match parse(args) {

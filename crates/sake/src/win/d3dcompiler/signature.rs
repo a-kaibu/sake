@@ -1,5 +1,7 @@
 //! 署名の区画 (ISGN・OSGN・PCSG とその新しい版) から、入力・出力・パッチの定数の並びを読む。
 
+use crate::guest::len64;
+
 use super::body::Body;
 use super::part::Tag;
 use super::resources::{Name, name};
@@ -87,8 +89,8 @@ const fn stride(tag: Tag) -> u32 {
 ///
 /// 篩型で絞らない: 数も大きさもどの値でも (64 ビットで比べるので溢れない)
 #[flux_rs::spec(fn(u32, [u8; _], usize) -> bool)]
-pub(super) const fn holds(count: u32, tag: Tag, room: usize) -> bool {
-    (count as u64).saturating_mul(stride(tag) as u64).saturating_add(8) <= room as u64
+pub(super) fn holds(count: u32, tag: Tag, room: usize) -> bool {
+    u64::from(count).saturating_mul(u64::from(stride(tag))).saturating_add(8) <= len64(room)
 }
 
 /// 印 `tag` の署名を、区画の先頭から入れ物の終わりまでの `body` から読む。

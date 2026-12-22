@@ -155,7 +155,8 @@ fn last_len(part: &[u16]) -> usize {
 /// 名前 `name` が DOS のデバイスなら、そのデバイスの名前。
 ///
 /// # 契約
-/// - 後: 終わりの点・空白・コロンを除いた名前の全体がデバイスの名前か、ドライブか現在のディレクトリからの名前の最後の部分が `NUL` なら、その部分。拡張子の付いたものと UNC と `\\.\`・`\\?\` の名前は `None` @test(sake::guests fullname::the_default_host_matches_windows)
+/// - 拒む: 拡張子の付いたものと UNC と `\\.\`・`\\?\` の名前は `None`
+/// - 後: 終わりの点・空白・コロンを除いた名前の全体がデバイスの名前か、ドライブか現在のディレクトリからの名前の最後の部分が `NUL` なら、その部分 @test(sake::guests fullname::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、どの長さでも
 #[flux_rs::spec(fn(&[u16]) -> Option<&[u16]>)]
@@ -169,10 +170,7 @@ fn device(name: &[u16]) -> Option<&[u16]> {
         return Some(name);
     }
     let last = name.rsplit(|&unit| separator(unit)).next().unwrap_or(name);
-    let last = match last {
-        [_, COLON, tail @ ..] if is_whole(name) => tail,
-        _ => last,
-    };
+    let last = if is_whole(name) && last.get(1) == Some(&COLON) { last.get(2..).unwrap_or_default() } else { last };
     ascii_eq(last, b"NUL").then_some(last)
 }
 

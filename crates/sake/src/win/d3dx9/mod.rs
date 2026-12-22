@@ -6,6 +6,7 @@
 mod api;
 mod asm;
 pub mod cases;
+mod math;
 mod needs;
 
 use crate::win::ctx::DllState;
@@ -29,8 +30,9 @@ impl DllState for D3dx9 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::D3dx9`] の [`crate::win::api::Dll::tables`])。win/d3dx9/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 1] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 2] = [
     &api::APIS,
+    &math::api::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for D3dx9 {}

@@ -78,11 +78,14 @@ fn word(bytes: &[u8]) -> Option<usize> {
     };
     loop {
         end = run(bytes, end, inner);
-        match bytes.get(end..) {
-            Some([b':', b':']) => return Some(bytes.len()),
-            Some([b':', b':', next, ..]) if inner(*next) => end = end.saturating_add(2),
-            _ => return Some(end),
+        let rest = bytes.get(end..).unwrap_or_default();
+        if rest == b"::" {
+            return Some(bytes.len());
         }
+        if !rest.starts_with(b"::") || !rest.get(2).copied().is_some_and(inner) {
+            return Some(end);
+        }
+        end = end.saturating_add(2);
     }
 }
 
@@ -151,9 +154,10 @@ fn integer(bytes: &[u8]) -> Option<(Radix, (usize, usize), usize)> {
         [b'1'..=b'9', ..] => (Radix::Decimal, (0, run(bytes, 0, |byte| byte.is_ascii_digit()))),
         _ => return None,
     };
-    let suffix = match bytes.get(digits.1..) {
-        Some([b'u' | b'U', b'l' | b'L', ..] | [b'l' | b'L', b'u' | b'U', ..]) => 2,
-        Some([b'u' | b'U' | b'l' | b'L', ..]) => 1,
+    let small = |at: usize| bytes.get(at).map(u8::to_ascii_lowercase);
+    let suffix = match (small(digits.1), small(digits.1.saturating_add(1))) {
+        (Some(b'u'), Some(b'l')) | (Some(b'l'), Some(b'u')) => 2,
+        (Some(b'u' | b'l'), _) => 1,
         _ => 0,
     };
     Some((radix, digits, digits.1.saturating_add(suffix)))
@@ -213,17 +217,9 @@ pub(super) fn quoted(bytes: &[u8]) -> bool {
 pub(super) fn unescape(bytes: &[u8]) -> Vec<u8> {
     let (mut out, mut rest) = (Vec::with_capacity(bytes.len()), bytes);
     while let Some((&first, tail)) = rest.split_first() {
-        let escaped = if first == b'\\' { escape(tail) } else { None };
-        match escaped {
-            Some((byte, size)) => {
-                out.push(byte);
-                rest = tail.get(size..).unwrap_or_default();
-            }
-            None => {
-                out.push(first);
-                rest = tail;
-            }
-        }
+        let (byte, size) = if first == b'\\' { escape(tail).unwrap_or((first, 0)) } else { (first, 0) };
+        out.push(byte);
+        rest = tail.get(size..).unwrap_or_default();
     }
     out
 }
@@ -237,11 +233,11 @@ pub(super) fn unescape(bytes: &[u8]) -> Vec<u8> {
 /// 篩型で絞らない: 中身はどの値でも
 #[flux_rs::spec(fn(&[u8]) -> Option<(Kind, usize)>)]
 fn quote(bytes: &[u8]) -> Option<(Kind, usize)> {
+    if let Some(rest) = bytes.strip_prefix(b"'\\") {
+        let (_, size) = escape(rest)?;
+        return (rest.get(size) == Some(&b'\'')).then_some((Kind::Quote, size.saturating_add(3)));
+    }
     match bytes {
-        [b'\'', b'\\', rest @ ..] => {
-            let (_, size) = escape(rest)?;
-            (rest.get(size) == Some(&b'\'')).then_some((Kind::Quote, size.saturating_add(3)))
-        }
         [b'\'', first, b'\'', ..] if *first != b'\'' => Some((Kind::Integer, 3)),
         _ => None,
     }
@@ -254,7 +250,7 @@ fn quote(bytes: &[u8]) -> Option<(Kind, usize)> {
 ///
 /// 篩型で絞らない: 中身はどの値でも
 #[flux_rs::spec(fn(&[u8]) -> usize)]
-fn mark(bytes: &[u8]) -> usize {
+const fn mark(bytes: &[u8]) -> usize {
     match bytes {
         [b'<', b'<', b'=', ..] | [b'>', b'>', b'=', ..] | [b'.', b'.', b'.', ..] => 3,
         [b'&', b'&', ..]
