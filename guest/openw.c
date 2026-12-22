@@ -1,5 +1,5 @@
 /*
- * 名前で開くイベントと写像 (OpenEventW・OpenFileMappingW): 無い名前・別の種類の名前・大文字と小文字・Local\・NULL と空の名前。
+ * 名前で開くイベントとセマフォと写像 (OpenEventW・OpenSemaphoreA・OpenFileMappingW): 無い名前・別の種類の名前・大文字と小文字・Local\・NULL と空の名前。
  */
 #include "out.h"
 
@@ -7,6 +7,9 @@ typedef unsigned short WCHAR;
 
 IMPORT HANDLE WINAPI CreateEventW(void *security, BOOL manual, BOOL initial, const WCHAR *name);
 IMPORT HANDLE WINAPI OpenEventW(DWORD access, BOOL inherit, const WCHAR *name);
+IMPORT HANDLE WINAPI CreateSemaphoreA(void *security, LONG count, LONG most, LPCSTR name);
+IMPORT HANDLE WINAPI OpenSemaphoreA(DWORD access, BOOL inherit, LPCSTR name);
+IMPORT HANDLE WINAPI CreateMutexA(void *security, BOOL owned, LPCSTR name);
 IMPORT HANDLE WINAPI CreateFileMappingW(HANDLE file, void *security, DWORD protect, DWORD high, DWORD low, const WCHAR *name);
 IMPORT HANDLE WINAPI OpenFileMappingW(DWORD access, BOOL inherit, const WCHAR *name);
 IMPORT void *WINAPI MapViewOfFile(HANDLE mapping, DWORD access, DWORD high, DWORD low, SIZE_T size);
@@ -33,6 +36,8 @@ static void names(void) {
     HANDLE event;
     HANDLE section;
     HANDLE again;
+    HANDLE semaphore;
+    HANDLE mutex;
     static char *view;
     static char *read;
     SetLastError(SENTINEL);
@@ -66,6 +71,20 @@ static void names(void) {
     UnmapViewOfFile(read);
     UnmapViewOfFile(view);
     CloseHandle(again);
+    semaphore = CreateSemaphoreA(NULL, 1, 1, "sake-semaphore");
+    mutex = CreateMutexA(NULL, FALSE, "sake-mutex");
+    SetLastError(SENTINEL);
+    opened("semaphore.null", OpenSemaphoreA(EVENT_ALL, FALSE, NULL));
+    opened("semaphore.empty", OpenSemaphoreA(EVENT_ALL, FALSE, ""));
+    opened("semaphore.event", OpenSemaphoreA(EVENT_ALL, FALSE, "sake-event"));
+    opened("semaphore.mutex", OpenSemaphoreA(EVENT_ALL, FALSE, "sake-mutex"));
+    opened("semaphore.section", OpenSemaphoreA(EVENT_ALL, FALSE, "sake-section"));
+    opened("event.semaphore", OpenEventW(EVENT_ALL, FALSE, L"sake-semaphore"));
+    opened("event.mutex", OpenEventW(EVENT_ALL, FALSE, L"sake-mutex"));
+    opened("section.semaphore", OpenFileMappingW(MAP_READ, FALSE, L"sake-semaphore"));
+    opened("section.mutex", OpenFileMappingW(MAP_READ, FALSE, L"sake-mutex"));
+    CloseHandle(mutex);
+    CloseHandle(semaphore);
     CloseHandle(section);
     CloseHandle(event);
 }

@@ -9,6 +9,7 @@ typedef struct {
     BOOL inherit;
 } SecurityAttributes;
 
+IMPORT BOOL WINAPI DeleteFileA(LPCSTR name);
 IMPORT BOOL WINAPI CreatePipe(HANDLE *read, HANDLE *write, SecurityAttributes *attributes, DWORD size);
 IMPORT BOOL WINAPI PeekNamedPipe(HANDLE pipe, void *buffer, DWORD size, DWORD *read, DWORD *available, DWORD *left);
 IMPORT BOOL WINAPI SetStdHandle(DWORD id, HANDLE handle);
@@ -280,9 +281,10 @@ static void basics(void) {
         CloseHandle(event);
     }
     {
-        HANDLE file = CreateFileA("pipe.tmp", GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0x04000080u, NULL);
+        HANDLE file = CreateFileA("pipe.tmp", GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0x80u, NULL);
         do_peek("peek.file", file, 4);
         CloseHandle(file);
+        DeleteFileA("pipe.tmp");
     }
 }
 
