@@ -128,6 +128,9 @@ sake win::kernel32::message::tests::the_japanese_texts_match_japanese_windows
 sake win::kernel32::nls::tests::japanese_screen_names_come_first
 sake win::kernel32::nls::tests::the_table_matches_the_golden
 sake win::kernel32::open::tests::every_disposition_has_one_meaning
+sake win::kernel32::park::tests::a_thread_that_gives_up_leaves_the_line
+sake win::kernel32::park::tests::an_ended_thread_leaves_every_line
+sake win::kernel32::park::tests::waking_takes_threads_in_line
 sake win::kernel32::seh::tests::a_context_round_trips_the_thread_state
 sake win::kernel32::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
 sake win::kernel32::seh::tests::each_disposition_leads_where_windows_goes
@@ -1805,6 +1808,8 @@ sake::guests spincount::any_working_host_matches_windows
 sake::guests spincount::the_default_host_matches_windows
 sake::guests spiwork::any_working_host_matches_windows
 sake::guests spiwork::the_default_host_matches_windows
+sake::guests srwlock::any_working_host_matches_windows
+sake::guests srwlock::the_default_host_matches_windows
 sake::guests sse::any_working_host_matches_windows
 sake::guests sse::the_default_host_matches_windows
 sake::guests stdio::any_working_host_matches_windows

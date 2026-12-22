@@ -32,8 +32,7 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 
 /// コードページの関数。
-pub static APIS: [Api; 7] = [
-    api!(Kernel32, "AreFileApisANSI", are_file_apis_ansi),
+pub static APIS: [Api; 6] = [
     api!(Kernel32, "GetACP", get_acp),
     api!(Kernel32, "IsDBCSLeadByte", is_dbcs_lead_byte),
     api!(Kernel32, "MultiByteToWideChar", multi_byte_to_wide_char),
@@ -816,19 +815,6 @@ pub(crate) fn japanese_ansi_holds(unit: u16) {
     if let Ok(ascii) = u8::try_from(unit) && ascii.is_ascii() {
         assert_eq!(bytes, Some(vec![ascii]));
     }
-}
-
-/// `AreFileApisANSI()`: ファイルの関数の A 版が ANSI コードページで名前を読むか。sake は SetFileApisToOEM を持たないので
-/// いつも ANSI。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: TRUE。最後のエラーは変えない (guest/sysmisc.golden の fileapis.ansi) @test(sake::guests sysmisc::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, ()) -> Result<Reply, End>)]
-const fn are_file_apis_ansi(_ctx: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Reply, End> {
-    Ok(Reply::Return(TRUE))
 }
 
 #[cfg(test)]

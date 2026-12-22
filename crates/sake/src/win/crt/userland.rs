@@ -3,6 +3,8 @@
 //! kernel32・user32 の側にある。
 
 use crate::win::api::{Api, api};
+use crate::win::kernel32::park::{park_enter, park_wait, park_wake};
+use crate::win::kernel32::seh::unwind::raise_status;
 use crate::win::kernel32::slots::tls_expand;
 use crate::win::kernel32::sync::{section_wait, section_wake};
 use crate::win::user32::control::control_proc;
@@ -10,9 +12,13 @@ use crate::win::user32::msg::peek_message;
 
 /// kernelbase.dll だけが呼ぶ関数と、システムのコントロール (Static・Button など) のウィンドウの手続きの入口 (ControlProc と、一行の
 /// Edit の手続きを GetWindowLongA で読んだときの EditProcA)。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 10] = [
     api!(Sake, "SectionWait", section_wait),
     api!(Sake, "SectionWake", section_wake),
+    api!(Sake, "ParkEnter", park_enter),
+    api!(Sake, "ParkWait", park_wait),
+    api!(Sake, "ParkWake", park_wake),
+    api!(Sake, "RaiseStatus", raise_status),
     api!(Sake, "TlsExpand", tls_expand),
     api!(Sake, "PeekMessageHost", peek_message, crate::win::api::FirstUse::CALLED),
     api!(Sake, "ControlProc", control_proc, crate::win::api::FirstUse::BOTH),

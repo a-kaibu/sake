@@ -6,3 +6,7 @@ SectionWake@4
 TlsExpand@8
 PeekMessageHost@20
 ControlProc@16
+ParkEnter@16
+ParkWait@12
+ParkWake@12
+RaiseStatus@4

@@ -7126,13 +7126,6 @@ verified = ["heap.golden: regrow.shrunk.size, regrow.size, regrow.far.size, wand
 
 [[api]]
 module = "kernel32"
-name = "InitializeConditionVariable"
-contract = "変数の 4 バイトを 0 (CONDITION_VARIABLE_INIT) にする (前後は変えない)。4 の倍数でない番地も同じ。最後のエラーは変えない。書けなければアクセス違反の例外。"
-unsupported = []
-verified = ["sysmisc.golden: condvar.aligned, condvar.off1"]
-
-[[api]]
-module = "kernel32"
 name = "InitializeCriticalSection"
 contract = "構造を Windows 8 以降の形で初期化する: DebugInfo は記録なしの印 (-1)、LockCount は -1 (持ち主なし・待つスレッドなし)、RecursionCount・OwningThread・LockSemaphore は 0、SpinCount は既定の印と回数。初期化済みのセクションも (持ったままでも、合図を使った後でも) 同じ形に書き直し、スレッドが待ったときに置いた記録は置き場へ返さない (Windows と同じく DebugInfo を記録なしの印に戻すだけ)。値を返さない。構造へ書けなければアクセス違反。"
 unsupported = ["Kernel32Case::ReinitializeWaitedCriticalSection"]
@@ -7869,20 +7862,6 @@ verified = ["waittimer.golden: ex_alertable_10, ex_alertable_half, auto_ex_plain
 
 [[api]]
 module = "kernel32"
-name = "WakeAllConditionVariable"
-contract = "待つものの無い (0 の) 変数は何も変えずに戻る。最後のエラーは変えない。読めなければアクセス違反の例外。"
-unsupported = ["Kernel32Case::WaitingConditionVariable"]
-verified = ["sysmisc.golden: condvar.wake_all"]
-
-[[api]]
-module = "kernel32"
-name = "WakeConditionVariable"
-contract = "待つものの無い (0 の) 変数は何も変えずに戻る。最後のエラーは変えない。読めなければアクセス違反の例外。"
-unsupported = ["Kernel32Case::WaitingConditionVariable"]
-verified = ["sysmisc.golden: condvar.wake"]
-
-[[api]]
-module = "kernel32"
 name = "WideCharToMultiByte"
 contract = "コードページ 932 と 65001 (UTF-8) を変換する。65001 (guest/utf8conv.golden): 組になった代用は 4 バイト、組にならない代用の単位は一つずつ EF BF BD。受ける旗は 0x10・0x20・0x40・0x80・0x200・0x400 の組で、WC_ERR_INVALID_CHARS (0x80) の他は何も変えない。他の旗は 0 と ERROR_INVALID_FLAGS。lpDefaultChar は読まず、lpUsedDefaultChar には列に組にならない代用があったかを書く。WC_ERR_INVALID_CHARS で組にならない代用があれば 0 と ERROR_NO_UNICODE_TRANSLATION。足りない入れ物は入る文字まで書いて 0 と ERROR_INSUFFICIENT_BUFFER。932: UTF-16 を一単位ずつ (サロゲートの組も一つずつ) 実機の表で変換し、表に無い文字は既定の文字 (lpDefaultChar の最初のバイト、NULL なら '?') にする。フラグ無しと WC_DEFAULTCHAR は似た文字に置き換え (例 U+00E9 → 'e')、WC_NO_BEST_FIT_CHARS は置き換えない。lpUsedDefaultChar には、書いた (大きさを問うなら数えた) 文字に既定の文字があったかを書く (足りずに書かなかった文字は数えない)。長さ -1 は終わりの 0 まで。出力の長さ 0 は要るバイト数を返す。足りない入れ物は入る文字まで書いて (2 バイトの文字を分けない) 0 と ERROR_INSUFFICIENT_BUFFER。実機に無いと測ったコードページ・NULL の列・長さ 0・負の出力の長さ・NULL の出力先は 0 と ERROR_INVALID_PARAMETER で、フラグより先に調べる。WC_COMPOSITECHECK (0x200・0x220 の WC_SEPCHARS 付き・0x600 の WC_NO_BEST_FIT_CHARS 付き) は、前に文字のある結合する記号 (CT_CTYPE3 が C3_NONSPACING で C3_ALPHA でない単位) の無い列ではフラグ無しと同じ (合成済みの文字 U+00E9 なども同じ)。実機で測った誤ったフラグ (0x8・0x10・0x20・0x40・0x80・0x100・0x480・0x800・0x2A0・0x80000000) は 0 と ERROR_INVALID_FLAGS。"
 unsupported = [
@@ -8446,10 +8425,38 @@ verified = ["editchild.golden: getproc, setproc"]
 
 [[api]]
 module = "sake"
+name = "ParkEnter"
+contract = "sake の kernelbase.dll (guest/crt/kernelbase.c) の SRW ロック・条件変数・一度だけの初期化だけが呼ぶ。address の 4 バイトが expected のままなら desired にし、呼んだスレッドを address の列の終わりに (錠を排他で取ろうとしているかと共に) 加えて TRUE。違えば何も変えずに FALSE。触れられなければアクセス違反。"
+unsupported = []
+verified = ["srwlock.golden: srw.held.exclusive.blocked, srw.queued.shared.blocked, srw.line, cv.asleep, once.threads:"]
+
+[[api]]
+module = "sake"
+name = "ParkWait"
+contract = "ParkEnter で列に加わったスレッドが、起こされるまで待って TRUE。milliseconds (INFINITE なら無し) で時間切れなら列から外れ、列が空になれば address の mark のビットを 0 にして FALSE。列に加わってから待つまでの間に起こされていれば、待たずに TRUE。"
+unsupported = []
+verified = ["srwlock.golden: cv.cs.timeout0, cv.cs.timeout30, cv.srw.timeout30, srw.held.exclusive, cv.a, cv.wake.first"]
+
+[[api]]
+module = "sake"
+name = "ParkWake"
+contract = "address の列の先頭から how の数 (0 は一つ、1 は全て、2 は先頭が排他なら一つで共有なら続く共有の全て) のスレッドを並んだ順に起こす。列が空になれば address の mark のビットを 0 にする。値を返さない。"
+unsupported = []
+verified = ["srwlock.golden: srw.queued, srw.line, srw.line.after, cv.wake.first, cv.rest, cv.after"]
+
+[[api]]
+module = "sake"
 name = "PeekMessageHost"
 contract = "sake の kernelbase.dll の PeekMessageA (guest/crt/kernelbase.c) だけが、スレッド環境の「列が空」の印が無いか、印と共に覚えた hwnd と違うか、PM_REMOVE・PM_NOYIELD の他の旗のときに、同じ引数で呼ぶ。user32 の PeekMessageA として: 先に他から送られた活性化の変化を手続きへ渡し、それから投函したメッセージ (古い順)、WM_QUIT (選び方に関わらず、列に投函が一つも残っていないときだけ)、入力のメッセージ (届いた順)、描き直しの WM_PAINT、期限を過ぎたタイマの WM_TIMER (期限の後の時計の割り込みが早いものから、同じなら後に作ったものから) の順に、hwnd (NULL は全て、-1 はスレッドへのものだけ) と番号の範囲に合うものを一つ MSG (時刻とカーソルの位置を含む) へ書いて TRUE。番号の上限 0 は下限以上を選び、他は両端を含む区間の内側 (逆順なら外側) を選ぶ。マウスとホイールの入力は見るたびに WM_NCHITTEST を送り、取り除くマウスの入力は続けて WM_SETCURSOR (HIWORD は元のメッセージ) を送る。取り除くときに二度押しを判定し (CS_DBLCLKS、500 ミリ秒、4×4)、同期のキーの状態を変える。PM_REMOVE なら取り出す (タイマは次の期限へ進む。WM_PAINT は描き直すまで残る)。無ければ FALSE。無いウィンドウは FALSE と ERROR_INVALID_WINDOW_HANDLE。番号の範囲の無い呼び出しが何も取り出せなければ、スレッド環境にその hwnd (TEB+0xB0) と「列が空」の印 (TEB+0xAC) を立てる (互換層へ入る口とタイマーの期限が消す)。"
 unsupported = ["User32Case::QueueStatusFilter", "User32Case::HitTransparent"]
 verified = ["window.golden: peek.keep, peek, peek.empty, timer.none", "peekquiet.golden: self.got, filter.range.got, filter.window.got, thread.got, timer.got, window.other.got, window.other.again.got, window.thread.got, window.timer.got", "input.golden: peek.keep, peek.keep.msg", "quitqueue.golden: u1.0x00000000, u5.0x00000000, u6.0x00000000, u9c.0x00000000, u11b.0x00000000, p.rev.inside.0x00000000", "timerorder.golden: t1.0x00000000, t3.0x00000000, t4.0x00000000, t5.0x00000000"]
+
+[[api]]
+module = "sake"
+name = "RaiseStatus"
+contract = "sake の kernelbase.dll だけが呼ぶ。番号 status の、続けられない・引数なしの例外を、呼んだ所を例外の番地にして上げる (Windows の RtlRaiseStatus)。"
+unsupported = []
+verified = ["srwlock.golden: srw.free.release_exclusive, srw.free.release_shared"]
 
 [[api]]
 module = "sake"

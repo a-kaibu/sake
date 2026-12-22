@@ -102,6 +102,21 @@ fn raise_exception(ctx: &mut Ctx<'_, '_, Kernel32>, (code, flags, count, argumen
     Ok(Reply::Seh(Request::Raise(RaisedRecord(record))))
 }
 
+/// `RaiseStatus(status)`: kernelbase.dll の関数の中で、続けられない例外を引数なしで上げる (Windows の RtlRaiseStatus)。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 番号 `status`、続けられない印、引数なしの記録を、呼んだ所を例外の番地にして配る @test(sake::guests srwlock::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 例外の番号はどの値でも (記録に写すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
+pub(in crate::win) const fn raise_status(ctx: &mut Ctx<'_, '_, Kernel32>, (status,): (u32,)) -> Result<Reply, End> {
+    let record = ExceptionRecord::plain(status, EXCEPTION_NONCONTINUABLE, 0, ctx.at().eip);
+    Ok(Reply::Seh(Request::Raise(RaisedRecord(record))))
+}
+
 /// 行き先の登録 `target` まで巻き戻し、`value` を返す。
 ///
 /// # 契約

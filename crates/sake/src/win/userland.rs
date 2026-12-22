@@ -1,4 +1,4 @@
-//! ユーザーモードだけで済む関数 (kernel32 のクリティカルセクションの出入り・最後のエラー・スレッドとプロセスの
+//! ユーザーモードだけで済む関数 (kernel32 のクリティカルセクションの出入り・SRW ロック・条件変数・一度だけの初期化・最後のエラー・スレッドとプロセスの
 //! 番号・TLS の値・GetTickCount と、winmm の timeGetTime、user32 の PeekMessageA の「列が空」の答え)。Windows では ntdll・kernelbase・user32 が
 //! システムコールなしで済ませる関数で、sake ではゲストの中で動く C の DLL (sake-crt の kernelbase.dll、
 //! guest/crt/kernelbase.c) が持つ。互換層の境界を出ないので、呼び出しに翻訳したコードの出入りも互換層の処理も
@@ -34,7 +34,7 @@ const TEB_TICK_COUNT: u32 = 0xB4;
 const TEB_TIME_MILLIS: u32 = 0xB8;
 
 /// kernelbase.dll の同じ名前の export に結びつける関数 (DLL と名前)。
-pub(super) const IN_GUEST: [(Dll, &str); 13] = [
+pub(super) const IN_GUEST: [(Dll, &str); 29] = [
     (Dll::Kernel32, "EnterCriticalSection"),
     (Dll::Kernel32, "TryEnterCriticalSection"),
     (Dll::Kernel32, "LeaveCriticalSection"),
@@ -46,6 +46,22 @@ pub(super) const IN_GUEST: [(Dll, &str); 13] = [
     (Dll::Kernel32, "TlsGetValue"),
     (Dll::Kernel32, "TlsSetValue"),
     (Dll::Kernel32, "GetTickCount"),
+    (Dll::Kernel32, "InitializeSRWLock"),
+    (Dll::Kernel32, "AcquireSRWLockExclusive"),
+    (Dll::Kernel32, "AcquireSRWLockShared"),
+    (Dll::Kernel32, "ReleaseSRWLockExclusive"),
+    (Dll::Kernel32, "ReleaseSRWLockShared"),
+    (Dll::Kernel32, "TryAcquireSRWLockExclusive"),
+    (Dll::Kernel32, "TryAcquireSRWLockShared"),
+    (Dll::Kernel32, "InitializeConditionVariable"),
+    (Dll::Kernel32, "WakeConditionVariable"),
+    (Dll::Kernel32, "WakeAllConditionVariable"),
+    (Dll::Kernel32, "SleepConditionVariableCS"),
+    (Dll::Kernel32, "SleepConditionVariableSRW"),
+    (Dll::Kernel32, "InitOnceInitialize"),
+    (Dll::Kernel32, "InitOnceExecuteOnce"),
+    (Dll::Kernel32, "InitOnceBeginInitialize"),
+    (Dll::Kernel32, "InitOnceComplete"),
     (Dll::Winmm, "timeGetTime"),
     (Dll::User32, "PeekMessageA"),
 ];
