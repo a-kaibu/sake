@@ -3,7 +3,6 @@
  * の測定。直列化した塊を版ごとに読み、版を変えて取り、壊した入れ物と壊した RTS0 の答えを書く。
  */
 #include "d3d12.h"
-#include "sehseen.h"
 
 static const GUID IUNKNOWN = {0, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
 static const GUID NOBODY = {0x12345678, 1, 2, {3, 4, 5, 6, 7, 8, 9, 10}};
@@ -191,18 +190,6 @@ static void plain(void) {
     build(PLAIN, PLAIN_WORDS);
 }
 
-static int __cdecl caught(ExceptionRecord *record, Registration *frame, Context *context, void *dispatcher) {
-    (void)context;
-    (void)dispatcher;
-    if (record->flags & 6) {
-        return CONTINUE_SEARCH;
-    }
-    field(" raised=", record->code);
-    put("\r\n");
-    unwind_to(frame, record, 0);
-    resume_at(frame);
-}
-
 static void both_ways(void) {
     void *made = NULL;
     HRESULT hr = D3D12CreateRootSignatureDeserializer(whole, whole_size, &DESERIALIZER, &made);
@@ -228,14 +215,13 @@ static int parameters_outside(void) {
 }
 
 static void row(const char *name, DWORD index) {
-    Registration frame;
     if (parameters_outside()) {
         return;
     }
     put(name);
     put(".");
     put_hex(index);
-    attempt(&frame, caught, both_ways);
+    both_ways();
 }
 
 static void containers(void) {
@@ -353,6 +339,11 @@ static void parts(void) {
         row("part.nowhere", i);
         part[2] = part[4] = 0x1000;
         row("part.far", i);
+        part[4] = 24;
+        row("part.far.parameters", i);
+        part[2] = 24;
+        part[4] = 0x1000;
+        row("part.far.samplers", i);
     }
 }
 
