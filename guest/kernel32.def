@@ -6,6 +6,7 @@ AddVectoredContinueHandler@8
 AddVectoredExceptionHandler@8
 AreFileApisANSI@0
 CancelIo@4
+CancelIoEx@8
 CancelWaitableTimer@4
 ChangeTimerQueueTimer@16
 CloseHandle@4
@@ -25,6 +26,7 @@ CreateFileA@28
 CreateFileMappingA@24
 CreateFileMappingW@24
 CreateFileW@28
+CreateIoCompletionPort@16
 CreateMutexA@12
 CreateMutexW@12
 CreateProcessA@40
@@ -132,11 +134,15 @@ GetModuleHandleExW@12
 GetModuleHandleW@4
 GetNativeSystemInfo@4
 GetOEMCP@0
+GetOverlappedResult@16
+GetOverlappedResultEx@20
 GetPrivateProfileIntA@16
 GetPrivateProfileStringA@24
 GetProcAddress@8
 GetProcessAffinityMask@12
 GetProcessHeap@0
+GetQueuedCompletionStatus@20
+GetQueuedCompletionStatusEx@24
 GetStartupInfoA@4
 GetStartupInfoW@4
 GetStdHandle@4
@@ -248,6 +254,7 @@ OpenMutexW@12
 OpenProcess@12
 OpenSemaphoreA@12
 OutputDebugStringW@4
+PostQueuedCompletionStatus@16
 Process32First@8
 Process32Next@8
 QueryDepthSList@4
@@ -277,6 +284,7 @@ SetErrorMode@4
 SetEvent@4
 SetFileAttributesA@8
 SetFileAttributesW@8
+SetFileCompletionNotificationModes@8
 SetFilePointer@16
 SetFilePointerEx@20
 SetHandleCount@4
