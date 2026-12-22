@@ -64,7 +64,7 @@ static BOOL matched(int size, int weight, DWORD picture) {
     return found;
 }
 
-/* 高さ -size・太さ weight の MS Shell Dlg 2 の寸法と、英字の幅、MENU の幅と高さ、同じ画素の MS UI Gothic。 */
+/* 高さ -size・太さ weight の MS Shell Dlg 2 の寸法と、英字の幅、MENU の幅と高さ、太さ 400 なら同じ画素の MS UI Gothic。 */
 static void row(int size, int weight) {
     static const char LETTERS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     HGDIOBJ font = CreateFontA(-size, 0, 0, 0, weight, 0, 0, 0, 0x80, 0, 0, 0, 0, "MS Shell Dlg 2");
@@ -77,7 +77,7 @@ static void row(int size, int weight) {
     GetTextMetricsA(paper.dc, &metrics);
     GetTextExtentPoint32A(paper.dc, LETTERS, sizeof LETTERS - 1, letters);
     GetTextExtentPoint32A(paper.dc, MENU, sizeof MENU - 1, menu);
-    picture = drawn(10);
+    picture = weight == 400 ? drawn(10) : 0;
     SelectObject(paper.dc, old);
     DeleteObject(font);
     put("row");
@@ -95,7 +95,7 @@ static void row(int size, int weight) {
     field("letters", (DWORD)letters[0]);
     field("cx", (DWORD)menu[0]);
     field("cy", (DWORD)menu[1]);
-    for (other = size; other <= size + 4 && !matched(other, weight, picture); other++) {
+    for (other = size; weight == 400 && other <= size + 4 && !matched(other, weight, picture); other++) {
     }
     put("\r\n");
 }
