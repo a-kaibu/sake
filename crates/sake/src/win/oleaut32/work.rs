@@ -6,7 +6,7 @@
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::callback::Then;
+use crate::win::callback::{Arg, Then};
 use crate::win::ctx::Ctx;
 use crate::win::oleaut32::Oleaut32;
 
@@ -64,6 +64,24 @@ pub(super) enum Op {
         /// VARIANT の参照の先か (もう一度は辿らない)。
         nested: bool,
     },
+    /// 出来上がった VARIANT の四語を、空にした行き先へ書く。
+    Store {
+        /// 行き先の VARIANT の番地。
+        to: u32,
+        /// 書く四語。
+        words: [u32; 4],
+    },
+    /// 書かなかった VARIANT の四語の持つものを放す。
+    Drop([u32; 4]),
+    /// オブジェクトに別のインターフェースを頼み、番地 `to` の VARIANT へ書く。
+    Ask {
+        /// 頼むオブジェクト。
+        object: u32,
+        /// 頼むインターフェースの種類。
+        kind: u16,
+        /// 行き先の VARIANT の番地。
+        to: u32,
+    },
     /// 配列の要素を順に進める。
     Elements(elements::Elements),
     /// 要素を放し終えた配列のデータを放し、`whole` なら記述も放す。
@@ -108,6 +126,7 @@ impl Op {
         match self {
             Op::Made { array, out } | Op::Discard { array, out } => Some(Op::Discard { array, out }),
             Op::Unlock(array) => Some(Op::Unlock(array)),
+            Op::Store { words, .. } | Op::Drop(words) => Some(Op::Drop(words)),
             Op::Keep(_)
             | Op::Release(_)
             | Op::FreeText(_)
@@ -116,6 +135,7 @@ impl Op {
             | Op::Clear { .. }
             | Op::Place { .. }
             | Op::Follow { .. }
+            | Op::Ask { .. }
             | Op::Elements(_)
             | Op::Finish { .. }
             | Op::Resize(_) => None,
@@ -132,6 +152,8 @@ pub struct Work {
     ops: Vec<Op>,
     /// 全て進めたときの答え。
     answer: u32,
+    /// QueryInterface の答えを待つ (種類, 行き先)。
+    asked: Option<(u16, u32)>,
 }
 
 impl Work {
@@ -143,7 +165,7 @@ impl Work {
     /// 篩型で絞らない: 整数を受け取らない
     #[flux_rs::spec(fn(&str) -> Work)]
     pub(super) const fn new(api: &'static str) -> Work {
-        Work { api, ops: Vec::new(), answer: S_OK }
+        Work { api, ops: Vec::new(), answer: S_OK, asked: None }
     }
 
     /// 呼ばれた API の名前。
@@ -198,18 +220,25 @@ impl Work {
 /// - 失敗: 変えうる ctx, work — 手順の途中で止まる
 ///
 /// 篩型で絞らない: 整数を受け取らない
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, Op) -> Result<Option<(u32, Method)>, Stop>)]
-fn step(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, op: Op) -> Result<Option<(u32, Method)>, Stop> {
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, Op) -> Result<Option<(u32, Method, Vec<Arg>)>, Stop>)]
+fn step(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, op: Op) -> Result<Option<(u32, Method, Vec<Arg>)>, Stop> {
     match op {
         Op::Keep(0) | Op::Release(0) => {}
-        Op::Keep(object) => return Ok(Some((object, Method::Keep))),
-        Op::Release(object) => return Ok(Some((object, Method::Release))),
+        Op::Keep(object) => return Ok(Some((object, Method::Keep, Vec::new()))),
+        Op::Release(object) => return Ok(Some((object, Method::Release, Vec::new()))),
         Op::FreeText(string) => bstr::release(ctx, work.api(), string)?,
         Op::Word { at, word } => put(ctx, Va::new(at), &word.to_le_bytes())?,
         Op::Kind { at, kind } => put(ctx, Va::new(at), &kind.to_le_bytes())?,
         Op::Clear { at, quiet } => variant::clear(ctx, work, at, quiet)?,
         Op::Place { to, from } => variant::place(ctx, work, to, from)?,
         Op::Follow { to, from, nested } => variant::follow(ctx, work, to, from, nested)?,
+        Op::Store { to, words } => put(ctx, Va::new(to), &words.map(u32::to_le_bytes).concat())?,
+        Op::Drop(words) => variant::release(ctx, work, words)?,
+        Op::Ask { object, kind, to } => {
+            work.asked = Some((kind, to));
+            let rest = vec![Arg::Block(variant::change::interface(kind).to_vec()), Arg::Block(vec![0; 4])];
+            return Ok(Some((object, Method::Query, rest)));
+        }
         Op::Elements(elements) => elements::step(ctx, work, elements)?,
         Op::Finish { array, bytes, whole } => release::finish(ctx, work.api(), array, bytes, whole)?,
         Op::Resize(change) => redim::resize(ctx, work.api(), change)?,
@@ -270,11 +299,11 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Work, first: Resu
 ///
 /// 篩型で絞らない: 整数を受け取らない
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Work) -> Result<Reply, End>)]
-pub(in crate::win) fn run(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Work) -> Result<Reply, End> {
+fn run(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Work) -> Result<Reply, End> {
     while let Some(op) = work.ops.pop() {
         match step(ctx, &mut work, op) {
             Ok(None) => {}
-            Ok(Some((object, method))) => return call(ctx, object, method, Vec::new(), Then::Automation(Box::new(work))),
+            Ok(Some((object, method, rest))) => return call(ctx, object, method, rest, Then::Automation(Box::new(work))),
             Err(stop) => {
                 if let Some(reply) = stopped(&mut work, stop)? {
                     return Ok(reply);
@@ -283,4 +312,26 @@ pub(in crate::win) fn run(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Work) -> Re
         }
     }
     Ok(Reply::Return(work.answer))
+}
+
+/// 処理 `work` を、呼んだゲストの関数が `result` で戻った所から進める。`contents` は渡した中身を読み戻したもの。
+///
+/// # 契約
+/// - 拒む: [`run`] の拒むもの
+/// - 後: QueryInterface が断れば残りを後始末だけにしてその答え、受け取ったものは行き先へ書く。AddRef と Release の答えは見ない @test(sake::guests varflag::the_default_host_matches_windows)
+/// - 変える: ctx, work.asked
+/// - 失敗: 変えうる ctx, work.asked — 手順の途中で止まる
+///
+/// 篩型で絞らない: 答えはゲストの値で、u32 の全ての値をとる
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Work, u32, &[Vec<u8>]) -> Result<Reply, End>)]
+pub(in crate::win) fn returned(ctx: &mut Ctx<'_, '_, Oleaut32>, mut work: Work, result: u32, contents: &[Vec<u8>]) -> Result<Reply, End> {
+    if let Some((kind, to)) = work.asked.take() {
+        if result.cast_signed() < 0 {
+            work.fail(result);
+        } else {
+            let object = contents.last().and_then(|bytes| bytes.first_chunk::<4>()).map_or(0, |bytes| u32::from_le_bytes(*bytes));
+            variant::change::given(&mut work, to, kind, object);
+        }
+    }
+    run(ctx, work)
 }

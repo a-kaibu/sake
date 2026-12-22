@@ -20,6 +20,7 @@ use super::bstr;
 use super::safearray::{copy, release};
 use super::work::{Op, Work, start};
 
+pub(super) mod change;
 mod kind;
 
 use self::kind::{BYREF, Held, Target, class_id, held, target};
@@ -124,6 +125,27 @@ pub(super) fn clear(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, at: u32, q
             }
             work.next(&[emptied]);
         }
+    }
+    Ok(())
+}
+
+/// どこにも書かなかった VARIANT の四語の持つものを放す手順を積む。
+///
+/// # 契約
+/// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
+/// - 後: 文字列とオブジェクトとバイトの配列を放す @test(sake::guests varflag::the_default_host_matches_windows)
+/// - 変える: ctx, work
+/// - 失敗: 変えうる ctx, work — 手順を積む途中で止まる
+///
+/// 篩型で絞らない: 語はどの値でも (種類で分けるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, [u32; 4]) -> Result<(), Stop>)]
+pub(super) fn release(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, [kind, _, low, _]: [u32; 4]) -> Result<(), Stop> {
+    let [a, b, ..] = kind.to_le_bytes();
+    match held(u16::from_le_bytes([a, b])) {
+        Some(Held::Text) => work.next(&[Op::FreeText(low)]),
+        Some(Held::Object) => work.next(&[Op::Release(low)]),
+        Some(Held::Array) => release::destroy(ctx, work, low, true)?,
+        Some(Held::Plain | Held::Record) | None => {}
     }
     Ok(())
 }

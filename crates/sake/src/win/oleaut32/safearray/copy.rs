@@ -38,14 +38,62 @@ pub(in crate::win::oleaut32) fn duplicate(ctx: &mut Ctx<'_, '_, Oleaut32>, work:
     if array == 0 {
         return Ok(());
     }
+    let twin = twin(ctx, work.api(), array)?;
+    work.next(&[Op::Made { array: twin.to.at, out }]);
+    fill(ctx, work, twin)
+}
+
+/// 持つもののない要素の配列 `array` の写し。
+///
+/// # 契約
+/// - 拒む: 取れなければ E_OUTOFMEMORY の答え。NULL (Windows が落ちる) と、文字列やオブジェクトを持つ配列は `Unsupported`、kome の失敗なら `End`
+/// - 後: 範囲と全ての要素が同じ、新しい配列の番地 @test(sake::guests varflag::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しい記述を書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<u32, Stop>)]
+pub(in crate::win::oleaut32) fn plain(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32) -> Result<u32, Stop> {
+    if array == 0 || Array::read(ctx, array, E_INVALIDARG)?.owned(api)?.is_some() {
+        return Err(unsupported(api, Oleaut32Case::ByteArrayShape).into());
+    }
+    let twin = twin(ctx, api, array)?;
+    whole(ctx, twin)?;
+    Ok(twin.to.at)
+}
+
+/// 要素をまだ写していない、配列とその写し。
+#[derive(Debug, Clone, Copy)]
+struct Twin {
+    /// 元の配列。
+    from: Array,
+    /// 写し。
+    to: Array,
+    /// 要素の持つ、放すもの。
+    owned: Option<Owned>,
+    /// データのバイト数。
+    bytes: u32,
+}
+
+/// 番地 `array` の配列と同じ形で、データが 0 の配列。
+///
+/// # 契約
+/// - 拒む: 取れなければ E_OUTOFMEMORY の答え。レコードの配列は `Unsupported`、kome の失敗なら `End`
+/// - 後: 規則はこのファイルの先頭 @test(sake::guests saown::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 新しい記述を書く途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Twin, Stop>)]
+fn twin(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, array: u32) -> Result<Twin, Stop> {
     let from = Array::read(ctx, array, E_INVALIDARG)?;
-    let owned = from.owned(work.api())?;
+    let owned = from.owned(api)?;
     let bounds = bounds_at(ctx, from.bounds(), from.dims)?;
     let bytes = size(from.element, &bounds).ok_or(failed(E_OUTOFMEMORY))?;
     let room = u32::from(from.dims).saturating_mul(BOUND).saturating_add(HEAD).saturating_add(HIDDEN);
     let start = block(ctx, room)?.ok_or(failed(E_OUTOFMEMORY))?;
     let Some(data) = block(ctx, bytes)? else {
-        free(ctx, work.api(), start)?;
+        free(ctx, api, start)?;
         return Err(failed(E_OUTOFMEMORY));
     };
     let whole = bytes_at(ctx, Va::new(from.at.wrapping_sub(HIDDEN)), room)?;
@@ -54,11 +102,28 @@ pub(in crate::win::oleaut32) fn duplicate(ctx: &mut Ctx<'_, '_, Oleaut32>, work:
     to.set_features(ctx, to.features)?;
     to.set_locks(ctx, to.locks)?;
     to.set_data(ctx, to.data)?;
-    work.next(&[Op::Made { array: to.at, out }]);
-    fill(ctx, work, from, to, owned, bytes)
+    Ok(Twin { from, to, owned, bytes })
 }
 
-/// 配列 `from` の `bytes` バイトのデータを、配列 `to` へ写す手順を積む。`owned` は要素の持つ、放すもの。
+/// 全てのデータを一度に写す。
+///
+/// # 契約
+/// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
+/// - 後: 写しのデータは元と同じ @test(sake::guests saown::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, Twin) -> Result<(), Stop>)]
+fn whole(ctx: &mut Ctx<'_, '_, Oleaut32>, twin: Twin) -> Result<(), Stop> {
+    if twin.bytes == 0 {
+        return Ok(());
+    }
+    let contents = bytes_at(ctx, Va::new(twin.from.data), twin.bytes)?;
+    put(ctx, Va::new(twin.to.data), &contents)
+}
+
+/// 配列の全てのデータを、写しへ写す手順を積む。
 ///
 /// # 契約
 /// - 拒む: 触れられなければ access violation の答え、kome の失敗なら `End`
@@ -66,18 +131,12 @@ pub(in crate::win::oleaut32) fn duplicate(ctx: &mut Ctx<'_, '_, Oleaut32>, work:
 /// - 変える: ctx, work
 /// - 失敗: 変えうる ctx, work — 書く途中で止まる
 ///
-/// 篩型で絞らない: 大きさはどの値でも (ゲストのメモリを読むだけ)
-#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, Array, Array, Option<Owned>, u32) -> Result<(), Stop>)]
-fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, from: Array, to: Array, owned: Option<Owned>, bytes: u32) -> Result<(), Stop> {
-    if bytes == 0 {
-        return Ok(());
-    }
-    if let Some(owned) = owned {
-        work.next(&[Op::Elements(Elements::new(owned, to, 0, bytes, Job::Replace { from: from.data }))]);
-        return Ok(());
-    }
-    let contents = bytes_at(ctx, Va::new(from.data), bytes)?;
-    put(ctx, Va::new(to.data), &contents)
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &mut Work, Twin) -> Result<(), Stop>)]
+fn fill(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, twin: Twin) -> Result<(), Stop> {
+    let Some(owned) = twin.owned.filter(|_| twin.bytes != 0) else { return whole(ctx, twin) };
+    work.next(&[Op::Elements(Elements::new(owned, twin.to, 0, twin.bytes, Job::Replace { from: twin.from.data }))]);
+    Ok(())
 }
 
 /// 写しの途中で失敗した配列 `array` を放し、`out` へ NULL を書く手順を積む。
@@ -117,7 +176,7 @@ fn copy_data(ctx: &mut Ctx<'_, '_, Oleaut32>, work: &mut Work, from: u32, to: u3
         return Err(unsupported(work.api(), Oleaut32Case::ElementsMismatch).into());
     }
     let bytes = size(from.element, &new).ok_or(failed(E_INVALIDARG))?;
-    fill(ctx, work, from, to, owned, bytes)
+    fill(ctx, work, Twin { from, to, owned, bytes })
 }
 
 /// `SafeArrayCopy(配列, 出力)`。

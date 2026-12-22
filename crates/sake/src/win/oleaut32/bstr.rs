@@ -226,9 +226,38 @@ fn length(ctx: &mut Ctx<'_, '_, Oleaut32>, string: u32) -> Result<u32, Stop> {
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<u32, Stop>)]
 pub(super) fn duplicate(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32) -> Result<u32, Stop> {
+    let contents = contents(ctx, api, string)?;
+    made(ctx, api, contents)
+}
+
+/// BSTR `string` の中身のバイト。NULL は空。
+///
+/// # 契約
+/// - 拒む: 長さを読めなければ access violation の答え。読めない中身と kome の失敗なら `End`
+/// - 後: 前の語の数だけのバイト @test(sake::guests varhold::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りるだけで何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u32) -> Result<Vec<u8>, Stop>)]
+pub(super) fn contents(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, string: u32) -> Result<Vec<u8>, Stop> {
     let bytes = length(ctx, string)?;
-    let contents = source(ctx, api, string, bytes)?;
-    make(ctx, api, bytes, contents)?.ok_or(failed(E_OUTOFMEMORY))
+    Ok(source(ctx, api, string, bytes)?.unwrap_or_default())
+}
+
+/// 中身が `contents` の新しい BSTR。
+///
+/// # 契約
+/// - 拒む: 取れなければ E_OUTOFMEMORY の答え、kome の失敗なら `End`
+/// - 後: 中身を写した BSTR で、最後のエラーは 0 @test(sake::guests varhold::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ブロックを取った後で書く途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, Vec<u8>) -> Result<u32, Stop>)]
+pub(super) fn made(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, contents: Vec<u8>) -> Result<u32, Stop> {
+    let bytes = u32::try_from(contents.len()).map_err(|_| failed(E_OUTOFMEMORY))?;
+    make(ctx, api, bytes, Some(contents))?.ok_or(failed(E_OUTOFMEMORY))
 }
 
 /// BSTR `string` を放す。

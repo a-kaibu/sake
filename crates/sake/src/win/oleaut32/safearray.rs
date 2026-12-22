@@ -8,6 +8,7 @@
 //! - 錠のかかった配列は、放すのも作り直すのも DISP_E_ARRAYISLOCKED。
 
 pub(in crate::win) mod access;
+pub(super) mod bytes;
 pub(in crate::win) mod copy;
 pub(super) mod elements;
 mod layout;

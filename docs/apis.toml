@@ -13929,6 +13929,20 @@ verified = ["bstrmore.golden: len.null, len.zero, len.odd"]
 
 [[api]]
 module = "oleaut32"
+name = "VariantChangeType"
+contract = "元の値 (参照ならその先) を、指した種類にして行き先へ書く。答えを作り終えてから行き先を空にするので、元と行き先は同じでもよく、失敗すれば行き先は変わらない。整数へは真ん中なら偶数へ丸め、範囲の外は DISP_E_OVERFLOW。変えられない組と読めない文字列と NULL の参照は DISP_E_TYPEMISMATCH、種類でなければ DISP_E_BADVARTYPE。IUnknown と IDispatch の間は QueryInterface。ロケールは既定のもの。"
+unsupported = ["Oleaut32Case::ByteArrayShape", "Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::ChangeFlags", "Oleaut32Case::DateMarkBeforeName", "Oleaut32Case::DateNotNumber", "Oleaut32Case::DefaultProperty", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId", "Oleaut32Case::VariantInVariant"]
+verified = ["varflag.golden: object.number, object.dispatch, object.give, bad.over.fails, null.string.bool, array.bytes.8, lent.null.3, lent.array.3.same"]
+
+[[api]]
+module = "oleaut32"
+name = "VariantChangeTypeEx"
+contract = "元の値 (参照ならその先) を、指した種類にして行き先へ書く。答えを作り終えてから行き先を空にするので、元と行き先は同じでもよく、失敗すれば行き先は変わらない。整数へは真ん中なら偶数へ丸め、範囲の外は DISP_E_OVERFLOW。変えられない組と読めない文字列と NULL の参照は DISP_E_TYPEMISMATCH、種類でなければ DISP_E_BADVARTYPE。IUnknown と IDispatch の間は QueryInterface。日時の並びと通貨の印と真偽の綴りはロケールに従う。"
+unsupported = ["Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::BstrNotAllocated", "Oleaut32Case::BstrUnreadable", "Oleaut32Case::ByteArrayShape", "Oleaut32Case::ChangeFlags", "Oleaut32Case::ChangeLocale", "Oleaut32Case::DateMarkBeforeName", "Oleaut32Case::DateNotNumber", "Oleaut32Case::DefaultProperty", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId", "Oleaut32Case::VariantInVariant"]
+verified = ["varnumber.golden: kinds.3, kinds.f, kinds.4003", "vartext.golden: 1,234.56", "vardec.golden: 4294967293.5", "vardate.golden: 1/2/2024", "varday.golden: 13/5/13", "varjapan.golden: n.True"]
+
+[[api]]
+module = "oleaut32"
 name = "VariantClear"
 contract = "持っている BSTR・オブジェクト・SAFEARRAY を放し、種類の語だけを 0 にする。種類でなければ DISP_E_BADVARTYPE、錠のかかった配列は DISP_E_ARRAYISLOCKED で何も変えない。"
 unsupported = ["Oleaut32Case::BstrNotAllocated", "Oleaut32Case::ArrayNotAllocated", "Oleaut32Case::RecordArray", "Oleaut32Case::RecordVariant", "Oleaut32Case::VariantClassId"]

@@ -4601,6 +4601,48 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "varnumber"
+about = "oleaut32 の VariantChangeTypeEx の、数の全ての種類の組のゲスト (`guest/varnumber.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vartext"
+about = "oleaut32 の VariantChangeTypeEx の、文字列から数と日時へのゲスト (`guest/vartext.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vardec"
+about = "oleaut32 の VariantChangeTypeEx の、数の文字列の桁と丸めの境のゲスト (`guest/vardec.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "vardate"
+about = "oleaut32 の VariantChangeTypeEx の、日時の数と文字列のゲスト (`guest/vardate.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varday"
+about = "oleaut32 の VariantChangeTypeEx の、日時の文字列の書き方の境のゲスト (`guest/varday.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varjapan"
+about = "oleaut32 の VariantChangeTypeEx の、日本語のロケールの数と日時の文字列のゲスト (`guest/varjapan.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "varflag"
+about = "oleaut32 の VariantChangeType と VariantChangeTypeEx の、旗・ロケール・参照・配列・オブジェクトと行き先の扱いのゲスト (`guest/varflag.c`、書き方は guest/varchange.h)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "saown"
 about = "oleaut32 の、BSTR・オブジェクト・VARIANT を持つ SAFEARRAY のゲスト (`guest/saown.c`、書き方は guest/variant.h)。"
 golden = true

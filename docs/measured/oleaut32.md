@@ -55,6 +55,19 @@
 - VariantCopyInd は、参照なら行き先を空にしてから先の種類を確かめる。書くのは種類と値の幅だけ (DECIMAL は 16 バイト)。配列の旗が在れば
   他のビットを見ずに写す。VARIANT の参照は一度だけ辿り、その先も VARIANT の参照なら E_INVALIDARG
 
+## VariantChangeType (varnumber・vartext・vardec・vardate・varday・varjapan・varflag の golden、windows-2025)
+
+- 行き先の種類は 0-8・B・E・10-17・D・9・A と 2011。C・24・他の配列・参照は DISP_E_TYPEMISMATCH、それ以外は DISP_E_BADVARTYPE で、
+  元の種類が正しくないときも同じ。NULL の参照は DISP_E_TYPEMISMATCH。VT_ARRAY と VT_BYREF の両方の付いた同じ種類へは、参照のまま写す
+- 答えを作ってから行き先を VariantClear する。失敗は行き先に触れない。オブジェクトは AddRef か QueryInterface の後で行き先の古いものを Release
+- 整数へは一番近い整数 (真ん中なら偶数)。同じ幅の符号違いはビットをそのまま写す。R4・R8・DATE から 8 バイトの整数へは -2^62 以上 2^62 未満。
+  CY から I8 へは、上の 32 ビットが 0 でないと 0 から離れる側へ一つ進む。DECIMAL から UI8 へは、小数の桁が無ければ符号を見ない
+- 数の文字列から R8 へは始めの 19 桁、R4 へは 12 桁だけを使う。UI4 と UI8 へは 2^31 以上 2^32 未満で、UI8 へは 2^63 以上でも、端数を繰り上げない。
+  八進と十六進の 16 桁以上は CY に入らない
+- 日時の文字列は、英語なら月・日・年、日本語なら年・月・日の順で読み、暦に無ければ他の順を試す。二桁の年は 50 から 1900 年代。
+  日本語は全角と半角を同じに読み、年月日・時分秒の字と元号も読む
+- 最後のエラーは、文字列を読むか作るときだけ 0 になる。`&` で始まる数と、真偽の値にする True・False では変わらない
+
 ## スレッドのエラーの情報 (errinfo.golden・errgive.golden・errtouch.golden・errorder.golden、windows-2025)
 
 - 情報はスレッドごとに一つ。SetErrorInfo は前の情報を Release してから新しい情報を AddRef する (同じ情報でも)。GetErrorInfo は IErrorInfo を QueryInterface で頼み、断られればその答えと NULL で情報は残り、受け取れば情報を Release して手放す。

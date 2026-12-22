@@ -4281,6 +4281,60 @@ kani = "oleaut_bstr_room"
 domain = "全ての長さ"
 
 [[check]]
+apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
+clauses = []
+kani = "oleaut_date_century"
+domain = "全ての年"
+
+[[check]]
+apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
+clauses = []
+kani = "oleaut_date_days"
+domain = "任意の年・月・日の、暦に在るかの判定"
+
+[[check]]
+apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
+clauses = []
+kani = "oleaut_date_seconds"
+domain = "全ての時・分・秒と印"
+
+[[check]]
+apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
+clauses = []
+kani = "oleaut_decimal_words"
+domain = "任意の DECIMAL と任意の四語"
+
+[[check]]
+apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
+clauses = []
+kani = "oleaut_digits_split"
+domain = "任意の三桁の数字と冪"
+
+[[check]]
+apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
+clauses = []
+kani = "oleaut_nearest"
+domain = "任意の 16 ビットの値を 10 の冪で割る丸め"
+
+[[check]]
+apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
+clauses = []
+kani = "oleaut_real_rounds"
+domain = "任意の 16 ビットの整数の半分"
+
+[[check]]
+apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
+clauses = []
+kani = "oleaut_whole_bits"
+domain = "全ての整数の種類と、任意のビットと値"
+
+[[check]]
+apis = ["oleaut32!VariantChangeType", "oleaut32!VariantChangeTypeEx"]
+clauses = []
+kani = "variant_kinds"
+domain = "全ての 16 ビットの種類の断り方"
+
+[[check]]
 apis = ["oleaut32!VariantClear", "oleaut32!VariantCopy", "oleaut32!VariantCopyInd", "oleaut32!SafeArrayCopy", "oleaut32!SafeArrayCopyData", "oleaut32!SafeArrayDestroy", "oleaut32!SafeArrayDestroyData", "oleaut32!SafeArrayRedim", "oleaut32!SafeArrayGetElement", "oleaut32!SafeArrayPutElement"]
 clauses = []
 kani = "oleaut_work_failure"

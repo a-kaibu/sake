@@ -119,19 +119,36 @@ fn describe(ctx: &mut Ctx<'_, '_, Oleaut32>, vartype: Option<u16>, dims: u32, ou
 /// 篩型で絞らない: 数と番地はどの値でも (範囲を確かめる)
 #[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u16, u32, u32, u32) -> Result<u32, Stop>)]
 fn create(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, vartype: u16, dims: u32, bounds: u32, iid: u32) -> Result<u32, Stop> {
-    let (element, features) = layout::element(vartype).ok_or(failed(0))?;
+    layout::element(vartype).ok_or(failed(0))?;
     let dims = u16::try_from(dims).ok().filter(|dims| *dims != 0 && bounds != 0).ok_or(failed(0))?;
     let mut bounds = bounds_at(ctx, Va::new(bounds), dims)?;
     bounds.reverse();
-    let made = descriptor(ctx, Plan { dims, vartype: Some(vartype), element, features, room: 0 })?.ok_or(failed(0))?;
-    if iid != 0 && layout::hidden(vartype) == layout::HAVE_IID {
+    let made = apart(ctx, api, vartype, &bounds)?;
+    if made != 0 && iid != 0 && layout::hidden(vartype) == layout::HAVE_IID {
         let iid = super::bytes_at(ctx, Va::new(iid), HIDDEN)?;
         put(ctx, Va::new(made.wrapping_sub(HIDDEN)), &iid)?;
     }
+    Ok(made)
+}
+
+/// 型 `vartype` で範囲 `bounds` (右の次元から) の、データを記述と別に取る配列。
+///
+/// # 契約
+/// - 拒む: 要素にならない型か、記述を取れなければ NULL の答え。kome の失敗なら `End`
+/// - 後: 全ての要素が 0 の配列の番地。データを取れなければ記述を放して 0 @test(sake::guests samake::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 記述を書く途中で止まる
+///
+/// 篩型で絞らない: 整数を受け取らない
+#[flux_rs::spec(fn(&mut Ctx<Oleaut32>, &str, u16, &[Bound]) -> Result<u32, Stop>)]
+pub(super) fn apart(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, vartype: u16, bounds: &[Bound]) -> Result<u32, Stop> {
+    let (element, features) = layout::element(vartype).ok_or(failed(0))?;
+    let dims = u16::try_from(bounds.len()).map_err(|_| failed(0))?;
+    let made = descriptor(ctx, Plan { dims, vartype: Some(vartype), element, features, room: 0 })?.ok_or(failed(0))?;
     let bytes: Vec<u8> = bounds.iter().flat_map(|bound| bound.to_bytes()).collect();
     let array = Array::read(ctx, made, 0)?;
     put(ctx, array.bounds(), &bytes)?;
-    if fill(ctx, array, &bounds)? {
+    if fill(ctx, array, bounds)? {
         return Ok(made);
     }
     free(ctx, api, made.wrapping_sub(HIDDEN))?;
