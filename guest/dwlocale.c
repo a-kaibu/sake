@@ -14,8 +14,8 @@ static void *factory;
 static WCHAR name[200];
 static DWORD length_of;
 
-/* 印の並び。0 から 4 は CreateNumberSubstitution の方法、5 は CreateTextFormat。 */
-#define KINDS 6
+/* 印の並び: 方法 0 の置き換えを作れたか、最後のエラーを変えたか、方法 1 の同じ二つ、CreateTextFormat で作れたか。 */
+#define KINDS 5
 static DWORD bits[KINDS];
 static DWORD filled;
 static DWORD row;
@@ -53,15 +53,19 @@ static void push(WCHAR unit) {
 static void check(void) {
     void *got;
     DWORD i;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < 2; i++) {
+        SetLastError(MARK);
         if (SLOT(factory, 22, SUBSTITUTE)(factory, i, name, 0, &got) == 0) {
-            bits[i] |= 1u << filled;
+            bits[2 * i] |= 1u << filled;
             release(got);
+        }
+        if (GetLastError() != MARK) {
+            bits[2 * i + 1] |= 1u << filled;
         }
     }
     if (SLOT(factory, 15, CREATEFORMAT)(factory, ARIAL, NULL, 400, 0, 5, 0x41800000u, name, &got) == 0) {
         WCHAR copy[200];
-        bits[5] |= 1u << filled;
+        bits[4] |= 1u << filled;
         if (SLOT(got, 26, GETFN)(got) != length_of) {
             unlike++;
         }
@@ -78,13 +82,6 @@ static void check(void) {
     filled++;
     if (filled == 32) {
         flush();
-    }
-}
-
-static void run(WCHAR unit, DWORD count) {
-    DWORD i;
-    for (i = 0; i < count; i++) {
-        push(unit);
     }
 }
 
@@ -110,25 +107,65 @@ static void short_names(void) {
     }
 }
 
-/* 区切り `-` か `_` で結んだ三つの部分の長さの組。 */
-static void parts(const char *title, WCHAR first, WCHAR second, WCHAR third, WCHAR joint) {
+static const char *const FIRST[] = {"a", "x", "aa", "aaa", "aaaa", "en"};
+static const char *const PART[] = {"b", "bb", "bbb", "bbbb", "bbbbb", "bbbbbbbb", "bbbbbbbbb", "1", "11", "111", "1111", "11111", "1bbb", "b1", "bb1", "b111", "x"};
+static const char *const SMALL[] = {"b", "bb", "bbb", "bbbb", "bbbbb", "111", "1bbb", "x"};
+static const WCHAR JOINTS[2] = {'-', '_'};
+
+static void text(const char *more) {
+    while (*more != 0) {
+        push((unsigned char)*more);
+        more++;
+    }
+}
+
+/* 名前を length 文字に戻して、区切りと部分を足す。 */
+static DWORD extend(DWORD length, DWORD joint, const char *more) {
+    length_of = length;
+    push(JOINTS[joint]);
+    text(more);
+    return length_of;
+}
+
+/* 区切り `-` か `_` で結んだ二つから四つの部分の組。 */
+static void parts(void) {
     DWORD a;
-    DWORD b;
-    DWORD c;
-    begin(title);
-    for (a = 1; a <= 9; a++) {
-        for (b = 0; b <= 9; b++) {
-            for (c = 0; c <= 9; c++) {
-                length_of = 0;
-                run(first, a);
-                if (b != 0) {
-                    push(joint);
-                    run(second, b);
-                }
-                if (c != 0) {
-                    push(joint);
-                    run(third, c);
-                }
+    DWORD i;
+    DWORD k;
+    DWORD m;
+    DWORD first;
+    begin("two");
+    for (a = 0; a < COUNT(FIRST); a++) {
+        length_of = 0;
+        text(FIRST[a]);
+        first = length_of;
+        for (i = 0; i < 2 * COUNT(PART); i++) {
+            extend(first, i % 2, PART[i / 2]);
+            check();
+        }
+    }
+    begin("three");
+    for (a = 0; a < COUNT(FIRST); a++) {
+        length_of = 0;
+        text(FIRST[a]);
+        first = length_of;
+        for (i = 0; i < 2 * COUNT(PART); i++) {
+            DWORD two = extend(first, i % 2, PART[i / 2]);
+            for (k = 0; k < 2 * COUNT(PART); k++) {
+                extend(two, k % 2, PART[k / 2]);
+                check();
+            }
+        }
+    }
+    begin("four");
+    length_of = 0;
+    text("aa");
+    for (i = 0; i < 2 * COUNT(SMALL); i++) {
+        DWORD two = extend(2, i % 2, SMALL[i / 2]);
+        for (k = 0; k < 2 * COUNT(SMALL); k++) {
+            DWORD three = extend(two, k % 2, SMALL[k / 2]);
+            for (m = 0; m < 2 * COUNT(SMALL); m++) {
+                extend(three, m % 2, SMALL[m / 2]);
                 check();
             }
         }
@@ -151,9 +188,7 @@ static void units(void) {
     begin("units region");
     for (unit = 1; unit < 0x300; unit++) {
         length_of = 0;
-        run('a', 2);
-        push('-');
-        push('a');
+        text("aa-a");
         push((WCHAR)unit);
         check();
     }
@@ -166,38 +201,31 @@ static void units(void) {
     }
 }
 
-/* 長い名前: 長さ n を八文字までの部分に分けたもの。 */
-static void long_names(void) {
-    DWORD size;
+/* 長い名前: 長さ n を、部分の大きさ size ごとに joint で区切ったもの。 */
+static void long_names(DWORD size, WCHAR joint) {
     DWORD n;
-    for (size = 2; size <= 8; size += 3) {
-        begin("long");
-        for (n = 1; n <= 100; n++) {
-            length_of = 0;
-            while (length_of < n) {
-                push(length_of % (size + 1) == size ? '-' : 'a');
-            }
-            check();
+    begin("long");
+    for (n = 1; n <= 180; n++) {
+        length_of = 0;
+        while (length_of < n) {
+            push(length_of % (size + 1) == size ? joint : 'a');
         }
+        check();
     }
 }
 
-static void error_of(const char *text, DWORD method) {
+static void error_of(const char *given, DWORD method) {
     void *got = (void *)MARK;
     HRESULT hr;
     length_of = 0;
-    name[0] = 0;
-    while (*text != 0) {
-        push((unsigned char)*text);
-        text++;
-    }
+    text(given);
     SetLastError(MARK);
     hr = SLOT(factory, 22, SUBSTITUTE)(factory, method, name, 0, &got);
     made(" error", hr, got);
 }
 
 void entry(void) {
-    static const char *const BAD[] = {"x", "not a locale", "x", "a b", "aaaaaaaaa", "aa-aaaaaaaaa", "aa-", "-aa", "1", "11", "aa.aa", "not a locale"};
+    static const char *const BAD[] = {"x", "not a locale", "x", "a b", "aaaaaaaaa", "aa-aaaaaaaaa", "aa-", "-aa", "1", "11", "aa.aa", "aa-b", "aa_b", "aa_b_c", "aa-bbbb", "aa-bbb_b", "not a locale"};
     DWORD i;
     DWORD method;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -211,16 +239,13 @@ void entry(void) {
         }
     }
     short_names();
-    parts("letters", 'a', 'b', 'c', '-');
-    parts("upper", 'A', 'B', 'C', '-');
-    parts("low", 'a', 'b', 'c', '_');
-    parts("digits second", 'a', '1', 'c', '-');
-    parts("digits third", 'a', 'b', '1', '-');
-    parts("digits both", 'a', '1', '1', '-');
-    parts("private", 'x', 'b', 'c', '-');
-    parts("extension", 'd', 'x', 'c', '-');
+    parts();
     units();
-    long_names();
+    long_names(1, '_');
+    long_names(2, '-');
+    long_names(5, '-');
+    long_names(8, '-');
+    long_names(9, '-');
     flush();
     line("unlike", unlike);
     put("dwlocale: done\r\n");
