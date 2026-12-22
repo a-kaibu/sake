@@ -491,7 +491,7 @@ pub(in crate::win) fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, 
 
 /// # 契約
 /// - 拒む: NULL の入れ物、`full_name` の拒む名前、名前の誤りなら `Unsupported`
-/// - 後: 入れ物に収まれば完全な名前と終わりの 0 を書き、名前の部分の位置を `file_part` に書いて (区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (日本語版 Windows 実機、guest/sjispath.ja-golden の full.*) @test(the_japanese_host_matches_japanese_windows)
+/// - 後: 入れ物に収まれば完全な名前と終わりの 0 を書き、名前の部分の位置を `file_part` に書いて (区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (日本語版 Windows 実機、guest/sjispath.ja-golden の full.*)。空の名前は 0 で ERROR_INVALID_NAME @test(sake::guests mmiowide::the_default_host_matches_windows) @test(the_japanese_host_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -507,6 +507,9 @@ fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, fi
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
+    if text.is_empty() {
+        return ctx.fail(WinError::INVALID_NAME, 0);
+    }
     let full = match full_name(&text, ctx.core().code_page, &ctx.dll().current_dir) {
         Ok(full) => full,
         Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::InvalidName)),

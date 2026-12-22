@@ -3199,3 +3199,11 @@ golden = true
 name = "mmiowide"
 about = "mmio の UTF-16 の入口 (winmm の mmioOpenW・mmioInstallIOProcW) と、手続きに届く名前の形を確かめるゲスト (`guest/mmiowide.c`)。"
 golden = true
+
+[[guest]]
+name = "bestfit"
+about = "1252 の表に無い UTF-16 の単位のうち、WideCharToMultiByte の既定の変換が似た文字のバイトにするもの全て (`guest/bestfit.c`)。mmio の UTF-16 の名前を ANSI にする表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252

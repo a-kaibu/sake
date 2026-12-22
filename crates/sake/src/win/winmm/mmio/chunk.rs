@@ -36,17 +36,6 @@ impl Chunk {
     pub(super) const fn from_words([id, size, form, offset, flags]: [u32; 5]) -> Chunk {
         Chunk { id, size, form, offset, flags }
     }
-
-    /// 5 語の形。
-    ///
-    /// # 契約
-    /// - 後: MMCKINFO の欄の順の語 @kani(winmm_chunk_words)
-    ///
-    /// 篩型で絞らない: 語はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(Self) -> [u32; 5])]
-    pub(super) const fn words(self) -> [u32; 5] {
-        [self.id, self.size, self.form, self.offset, self.flags]
-    }
 }
 
 /// mmioDescend の探し方。
