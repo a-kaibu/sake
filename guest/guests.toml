@@ -3472,6 +3472,11 @@ about = "D3DPreprocess の引数と、標準の取り込みの答えのゲスト
 golden = true
 
 [[guest]]
+name = "d3dpreself"
+about = "D3DPreprocess の、自分自身に戻るマクロのゲスト (`guest/d3dpreself.c`)。"
+golden = true
+
+[[guest]]
 name = "d3dfiles"
 about = "D3DReadFileToBlob と D3DWriteBlobToFileの答えのゲスト (`guest/d3dfiles.c`)。"
 golden = true
