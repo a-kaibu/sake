@@ -275,7 +275,7 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32) -> Result<Re
 /// WM_WINDOWPOSCHANGED の既定の処理。
 ///
 /// クライアントの大きさが変われば WM_SIZE を送る (Windows 実機 guest/sdlwindow.golden)。位置と大きさが共に
-/// 変われば WM_MOVE (クライアントの左上の画面の座標) と WM_SIZE を送る (guest/setmenu.golden のメニューを
+/// 変われば WM_MOVE (クライアントの左上の、子なら親のクライアントからの座標。guest/childmove.golden) と WM_SIZE を送る (guest/setmenu.golden のメニューを
 /// 付け外しした SetMenu)。
 ///
 /// # 契約
@@ -294,7 +294,9 @@ fn window_pos_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, lparam: u32, cl
     };
     let (width, height) = client_rect.size();
     let size = Send::values(handle, WM_SIZE, SIZE_RESTORED, (height & 0xFFFF) << 16 | (width & 0xFFFF));
-    let origin = Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: client_rect.left, y: client_rect.top }));
+    let family = ctx.dll().window(handle.0).ok_or(state("ウィンドウが無い"))?.family;
+    let corner = super::moving::told(ctx.dll(), family, client_rect)?;
+    let origin = Send::values(handle, WM_MOVE, 0, point_lparam(Point { x: corner.left, y: corner.top }));
     let steps = match (flags & SWP_NOCLIENTMOVE != 0, flags & SWP_NOCLIENTSIZE != 0) {
         (true, true) => return Ok(Reply::Return(0)),
         (true, false) => vec![Step::Send(size)],

@@ -2542,12 +2542,12 @@ golden = true
 [[guest]]
 name = "stringsort"
 about = "記号を文字と同じに並べる SORT_STRINGSORT の CompareStringA・LCMapStringA を問うゲスト (`guest/stringsort.c`、体験版 2061)。"
-golden = true
+codepage = 1252
 
 [[guest]]
 name = "stringtail"
 about = "片方が先に終わり、残りが記号だけの組の SORT_STRINGSORT の CompareStringA を問うゲスト (`guest/stringtail.c`、体験版 2061)。"
-golden = true
+codepage = 1252
 
 [[guest]]
 name = "dlgnull"

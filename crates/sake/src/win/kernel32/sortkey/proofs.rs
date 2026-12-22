@@ -25,7 +25,7 @@ fn sort_rules_of_flags() {
 }
 
 /// SORT_STRINGSORT では、どの一バイトの文字も特別の重みを持たず、持っていた (w, 12) は主の重み (06, w) になる。他の文字の重みは
-/// 変わらない (guest/stringsort.golden の char)。
+/// 変わらない (guest/stringsort.ja-golden の char)。
 #[kani::proof]
 #[kani::unwind(3)]
 fn string_sort_weights() {

@@ -23,10 +23,10 @@
 //! - 932 の日本語 (日本) の地域の ASCII でない文字は全ての文字の主の重みも測った (sortkey/primary.rs)。キーの表に無い文字を含む
 //!   列は、キーは作らず、主の重みで順の決まる比べ方だけを答える。
 //!
-//! - SORT_STRINGSORT (guest/stringsort.golden) では、特別の重み (w, 12) の文字 (ASCII のハイフン・アポストロフィ・制御文字) が
+//! - SORT_STRINGSORT (guest/stringsort.ja-golden) では、特別の重み (w, 12) の文字 (ASCII のハイフン・アポストロフィ・制御文字) が
 //!   主の重み (06, w) を持ち、特別の重みの欄は空になる。他の文字の重みは変わらない。比べるときは、片方の主の重みが先に
 //!   終わり、もう片方の残りがこの (06, w) だけなら、残りより先に後の欄 (区別・大文字と小文字・余り) の違いで決まる
-//!   (guest/stringtail.golden。"A" は "a-" より後、"a" は "A-" より前)。
+//!   (guest/stringtail.ja-golden。"A" は "a-" より後、"a" は "A-" より前)。
 //!
 //! 0x00、英語 (米国) の地域の 0x80 以上のバイトは測っていない (扱わない使い方として止める)。
 
@@ -137,7 +137,7 @@ impl Rules {
     /// 1 バイトの文字の重みを、この決まりで並べる重みにする。
     ///
     /// # 契約
-    /// - 後: SORT_STRINGSORT なら特別の重み (w, 12) は主の重み (06, w)、他の重みはそのまま。12 でない特別の重みは測っていない @kani(string_sort_weights) @test(sake::guests stringsort::the_default_host_matches_windows)
+    /// - 後: SORT_STRINGSORT なら特別の重み (w, 12) は主の重み (06, w)、他の重みはそのまま。12 でない特別の重みは測っていない @kani(string_sort_weights) @test(sake::guests stringsort_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 重みはどの値でも (移すだけ)
     #[flux_rs::sig(fn(Self, Weight) -> Weight)]
@@ -490,7 +490,7 @@ fn only_symbols(rest: &[u8]) -> bool {
 ///
 /// # 契約
 /// - 前: `first` と `second` は SORT_STRINGSORT の決まりの [`sort_key`] のキー @caller
-/// - 後: 片方の主の重みがもう片方の先頭と同じで、残りが [`only_symbols`] なら、主の重みより後の欄の順、それも同じなら主の重みの短い方が先。他はキーのバイトの列の辞書順 @kani(string_sort_tails) @test(sake::guests stringtail::the_default_host_matches_windows) @test(sake::guests stringsort::the_default_host_matches_windows)
+/// - 後: 片方の主の重みがもう片方の先頭と同じで、残りが [`only_symbols`] なら、主の重みより後の欄の順、それも同じなら主の重みの短い方が先。他はキーのバイトの列の辞書順 @kani(string_sort_tails) @test(sake::guests stringtail_matches_japanese_windows) @test(sake::guests stringsort_matches_japanese_windows)
 ///
 /// 篩型で絞らない: キーはバイトの列で、どの長さでも
 #[flux_rs::sig(fn(&[u8], &[u8]) -> Ordering)]

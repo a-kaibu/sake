@@ -1,7 +1,7 @@
 //! kernel32 の CompareStringA・lstrcmpA・lstrcmpiA・LCMapStringA (LCMAP_SORTKEY)。
 //!
 //! Windows 実機 (guest/krkrboot.golden・guest/trialmisc.golden・guest/sortkey.golden) で測った規則: LOCALE_USER_DEFAULT で、
-//! 比べ方が NORM_IGNORECASE と SORT_STRINGSORT (guest/stringsort.golden) の組なら、二つの列を並べ方のキー (sortkey.rs) の順に比べる (同じバイトの列は CSTR_EQUAL)。
+//! 比べ方が NORM_IGNORECASE と SORT_STRINGSORT (guest/stringsort.ja-golden) の組なら、二つの列を並べ方のキー (sortkey.rs) の順に比べる (同じバイトの列は CSTR_EQUAL)。
 //! プロセスで最初の比べる呼び出し (CompareStringA・lstrcmpA・lstrcmpiA) は最後のエラーを 0 (ERROR_SUCCESS) にし、それより後の
 //! 呼び出しは変えない。lstrcmpiA は NORM_IGNORECASE の順で -1・0・1 を返し、NULL の列は空の列より前 (両方 NULL は 0) で
 //! 最後のエラーを ERROR_INVALID_PARAMETER にする。
@@ -137,7 +137,7 @@ fn text_for(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, at: u32, len: u3
 
 /// # 契約
 /// - 拒む: LOCALE_USER_DEFAULT の他の地域、NORM_IGNORECASE・SORT_STRINGSORT の他の比べ方、-1 より小さい長さ、読めない文字列、測っていない文字 (sortkey.rs) を含む違う列は `Unsupported`
-/// - 後: キーの順の CSTR_LESS_THAN・CSTR_EQUAL・CSTR_GREATER_THAN。プロセスで最初の呼び出しなら最後のエラーを 0 にする (guest/krkrboot.golden の compare.*) @test(sake::guests stringsort::the_default_host_matches_windows) @test(the_krkrboot_scenario_translated_matches_windows)
+/// - 後: キーの順の CSTR_LESS_THAN・CSTR_EQUAL・CSTR_GREATER_THAN。プロセスで最初の呼び出しなら最後のエラーを 0 にする (guest/krkrboot.golden の compare.*) @test(sake::guests stringsort_matches_japanese_windows) @test(the_krkrboot_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -214,7 +214,7 @@ fn lstrcmp_with(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (first, seco
 /// # 契約
 /// - 拒む: LOCALE_USER_DEFAULT の他の地域、LCMAP_SORTKEY と NORM_IGNORECASE・SORT_STRINGSORT の組の他の旗、0 以下の先の大きさ、キーが先に収まらない、
 ///   読めない文字列、測っていない文字 (sortkey.rs) は `Unsupported`。先へ書けなければアクセス違反の例外
-/// - 後: キーを先へ書き、キーのバイトの数 (終わりの 00 を含む) を返す。最後のエラーは変えない @test(sake::guests stringsort::the_default_host_matches_windows) @test(sake::guests sortkey::the_default_host_matches_windows)
+/// - 後: キーを先へ書き、キーのバイトの数 (終わりの 00 を含む) を返す。最後のエラーは変えない @test(sake::guests stringsort_matches_japanese_windows) @test(sake::guests sortkey::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 先へ書く途中で止まる
 ///

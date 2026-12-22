@@ -645,7 +645,9 @@ fn end_dialog(ctx: &mut Ctx<'_, '_, User>, (hwnd, result): (u32, u32)) -> Result
         steps.push(Step::Effect(Effect::Hide(handle)));
         steps.push(Step::Send(Send { hwnd: handle, message: super::input::WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: placed, check: Check::Nothing }));
         steps.push(Step::Succeed);
-    } else if ctx.dll().desktop.active == Some(handle) {
+    }
+    // 活性のダイアログは、活性もフォーカスも何も送らずに失う。壊すときの非活性の列は送らない。
+    if ctx.dll().desktop.active == Some(handle) {
         steps.push(Step::Effect(Effect::Deactivate(handle)));
     }
     super::seq::run(ctx, at.thread, steps, Done::Value(TRUE))
