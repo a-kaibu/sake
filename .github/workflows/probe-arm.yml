@@ -1,0 +1,62 @@
+name: probe-arm
+on:
+  push:
+    branches: ["claude/project-thread-hq297z"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - run: |
+          uname -a; getconf PAGESIZE; cat /proc/sys/vm/mmap_min_addr /proc/sys/vm/max_map_count; ulimit -s; ulimit -a; nproc; head -12 /proc/cpuinfo; id; clang --version | head -1; ls /usr/lib/llvm-*/bin/ld.lld || true
+          cat > p.c <<'C'
+          #define _GNU_SOURCE
+          #include <stdio.h>
+          #include <sys/mman.h>
+          #include <sys/syscall.h>
+          #include <sys/uio.h>
+          #include <sys/utsname.h>
+          #include <unistd.h>
+          #include <errno.h>
+          #include <signal.h>
+          #include <string.h>
+          static void t(const char *n, long r) { printf("%s %lx\n", n, r); }
+          int main(int c, char **v, char **e) {
+            unsigned long *s = (unsigned long *)v - 1;
+            t("sp", (long)s); 
+            char **q = e; while (*q) q++; q++;
+            unsigned long *a = (unsigned long *)q;
+            for (;; a += 2) { printf("aux %lu %lx\n", a[0], a[1]); if (!a[0]) break; }
+            t("brk", syscall(SYS_brk, 0));
+            #define M(...) syscall(SYS_mmap, __VA_ARGS__)
+            long m = M(0L, 0x4000L, 3L, 0x22L, -1L, 0L); t("mmap", m);
+            t("mmap-low", M(0x1000L, 0x1000L, 3L, 0x32L, -1L, 0L)); 
+            t("mmap-8000", M(0x8000L, 0x1000L, 3L, 0x32L, -1L, 0L));
+            t("mmap-hint-low", M(0x1000L, 0x1000L, 3L, 0x22L, -1L, 0L));
+            t("mmap-hint-high", M(0xffffffffff000L, 0x1000L, 3L, 0x22L, -1L, 0L));
+            t("mmap-hint-tag", M(0x5a00500000000000L, 0x1000L, 3L, 0x22L, -1L, 0L));
+            t("mmap-fixed-tag", M(0x5a00500000000000L, 0x1000L, 3L, 0x32L, -1L, 0L));
+            t("mmap-big", M(0L, 0x7fffffffffffL, 0L, 0x4022L, -1L, 0L));
+            t("mmap-huge", M(0L, -1L, 0L, 0x4022L, -1L, 0L));
+            t("mmap-off", M(0L, 4096L, 3L, 0x22L, -1L, 1L));
+            t("mprotect-tag", syscall(SYS_mprotect, m | 0x5aL << 56, 4096L, 1L));
+            t("mprotect-bti", syscall(SYS_mprotect, m, 4096L, 0x11L));
+            t("mprotect-mte", syscall(SYS_mprotect, m, 4096L, 0x21L));
+            t("mprotect-wrap", syscall(SYS_mprotect, m, -1L, 0x1L));
+            t("munmap-tag", syscall(SYS_munmap, (m + 0x3000) | 0x5aL << 56, 4096L));
+            t("write-tag", syscall(SYS_write, 1, (long)"tagged\n" | 0x5aL << 56, 7L)); t("errno", errno);
+            t("write-top", syscall(SYS_write, 1, 0xfffffffff000L, 0x2000L)); t("errno", errno);
+            t("write-end", syscall(SYS_write, 1, 0xfffffffffff0L, 0x10L)); t("errno", errno);
+            struct iovec iv[2] = {{"ab", 2}, {(void*)0xfffffffffff0L, 0x20}};
+            t("writev-top", syscall(SYS_writev, 1, iv, 2)); t("errno", errno);
+            t("tag-load", *(volatile char *)((long)"Q" | 0x5aL << 56));
+            t("nosys", syscall(1000)); t("errno", errno);
+            struct utsname u; uname(&u); puts(u.machine); puts(u.release);
+            fflush(stdout); execlp("cat", "cat", "/proc/self/maps", (char *)0);
+          }
+          C
+          gcc -O1 -static -no-pie -o p p.c 
+          prlimit --stack=8388608: setarch -R ./p one two
+          lscpu | grep -i flags
