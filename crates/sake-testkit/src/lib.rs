@@ -153,6 +153,10 @@ pub struct Guest {
     pub codepage: u16,
     /// CI の Windows のジョブで sake (実ホスト) も動かして golden と比べるか (false は実機で測った表だけのゲスト)。
     pub sake: bool,
+    /// コマンド行の引数 (実行ファイルの名前の後)。
+    pub arguments: &'static [&'static str],
+    /// 標準入力のパイプの中身 (`None` は NUL)。
+    pub stdin: Option<&'static str>,
 }
 
 include!(concat!(env!("OUT_DIR"), "/guests.rs"));

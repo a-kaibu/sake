@@ -55,11 +55,13 @@ fn generate(list: &[Guest], guest: &Path) -> Result<String, std::fmt::Error> {
         writeln!(out)?;
         writeln!(
             table,
-            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {}, sake: {} }},",
+            "    Guest {{ name: {}, file: {}, exe: {upper}, golden: {golden}, stderr: {stderr}, exit: {exit}, codepage: {}, sake: {}, arguments: &{:?}, stdin: {:?} }},",
             literal(name),
             literal(&file),
             entry.codepage,
             !entry.measured_only,
+            entry.arguments,
+            entry.stdin,
         )?;
     }
     let golden: Vec<String> = list.iter().enumerate().filter(|(_, entry)| entry.golden && !entry.own).map(|(index, entry)| format!("{} {index} {}", entry.name, entry.behaviors)).collect();

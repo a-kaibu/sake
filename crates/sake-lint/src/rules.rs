@@ -272,7 +272,7 @@ pub const RULES: &[Rule] = &[
     crate::testfloat::RULE,
     crate::win32_types::RULE,
     weekly::RULE,
-    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE, crate::ci_scripts::RULE,
+    crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE, crate::one_parse::RULE, crate::ci_scripts::RULE,
     Rule {
         id: "required-lints", kind: crate::Kind::Structure,
         about: "コンパイラと clippy の禁止事項を緩めない。各クレートはその表を使う",

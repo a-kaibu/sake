@@ -74,6 +74,7 @@
 - 用意した頭は、元の大きさを減らしても変換できる。増やすか番地を変えるか出力先を 0 にすると MMSYSERR_INVALPARAM
 - 大きさを変えたまま acmStreamUnprepareHeader を呼ぶと MMSYSERR_INVALPARAM だが、PREPARED の印は下りる
 - acmFormatSuggest が勧める ADPCM のブロックは、一つのチャンネルにつき 11025 Hz まで 256、22050 Hz まで 512、その上は 1024 バイト
+- どの駆動部も扱わない種類の元 (Ogg Vorbis の 0x6771 など) には、開いた駆動部は ACMERR_NOTPOSSIBLE、駆動部を決めなければ MMSYSERR_NODRIVER を答え、写す先は変えない。種類を 0 に決めた求めは、元が何でも MMSYSERR_INVALPARAM で最後のエラーを変えない (guest/acmforeign.golden、808 の PC)
 - ADPCM から周波数だけが違う PCM を求めると ACMERR_NOTPOSSIBLE で、nChannels だけが元の数になる
 
 ## 駆動部 (guest/dxsound.golden、CI の Windows、体験版 4907)
