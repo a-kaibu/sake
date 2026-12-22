@@ -169,7 +169,7 @@ pub const RULES: &[Rule] = &[
             |repo| repo.edit(crate::user::WINDOW_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Window {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Window {")),
             |repo| repo.append("crates/sake/src/win/user32/api.rs", &["fn f(win: &Windows) { let _ = win.user32.window(1)", ".cloned(); }"].concat()),
             |repo| repo.edit(crate::user::DRAW_RS, |text| text.replace(&["layout", ".span("].concat(), "layout.band_span(")),
-            |repo| repo.edit(crate::user::PE_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Image {", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Image {")),
+            |repo| repo.edit(crate::user::PE_RS, |text| text.replace("#[derive(Debug, PartialEq, Eq)]\npub struct Image<", "#[derive(Clone, Debug, PartialEq, Eq)]\npub struct Image<")),
             |repo| repo.edit(crate::user::LOAD_RS, |text| text.replace("    image: Image,\n", "    image: &Image,\n")),
         ],
     },
@@ -399,6 +399,7 @@ pub const RULES: &[Rule] = &[
     crate::link_sets::RULE,
     crate::then_snapshots::RULE,
     crate::shared_libraries::RULE,
+    crate::drawing_deferred::RULE,
     crate::arch_doc::RULE,
     crate::lint_classes::RULE,
     crate::fallbacks::RULE,
@@ -436,26 +437,3 @@ pub const RULES: &[Rule] = &[
     evidence::PROOFS_RULE,
     evidence::GOLDEN_RULE,
 ];
-
-/// マニフェストの `[section]` の中の項目の名前と、`[section.NAME]` の表の名前。
-pub(crate) fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {
-    let header = format!("[{section}]");
-    let table = format!("[{section}.");
-    let mut inside = false;
-    let mut out = Vec::new();
-    for (at, line) in manifest.lines().enumerate() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            inside = line == header;
-            if let Some(name) = line.strip_prefix(table.as_str()).and_then(|rest| rest.strip_suffix(']')) {
-                out.push((at.saturating_add(1), name.trim().trim_matches('"').to_owned()));
-            }
-            continue;
-        }
-        if inside && !line.is_empty() && !line.starts_with('#') {
-            let name = line.split(['=', '.']).next().unwrap_or("").trim().to_owned();
-            out.push((at.saturating_add(1), name));
-        }
-    }
-    out
-}

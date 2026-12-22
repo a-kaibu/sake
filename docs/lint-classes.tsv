@@ -40,6 +40,7 @@ disk-changes-noted	意味
 dll-layout	意味	
 dll-measured	意味	
 doc-paths	体裁	文書の道の古さ (誤りではなく文書の手入れ)
+drawing-deferred	番人	win::drawing::Drawing (欄はモジュールの中だけで、画素は命令を塗ってからしか読めない)。規則は描く・消す・見せる道が塗る口を呼ぶことを止める
 dup	方針	DRY (こた 2026-11-21)
 escape-comments	方針	プロジェクトの指示 (コメントで実装を逃れない)
 exceptions-ledger	方針	例外の台帳

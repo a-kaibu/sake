@@ -1,4 +1,4 @@
-//! ゲストの C を i686 の Windows の実行ファイルと DLL、i386 の Linux の実行ファイルにする道具。build.rs から使う。
+//! ゲストの C を i686 と x86-64 の Windows の実行ファイルと DLL、i386 の Linux の実行ファイルにする道具。build.rs から使う。
 //!
 //! 使う道具は clang、lld-link、ld.lld、llvm-dlltool、llvm-rc で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
 //! ものを使う。道具が無ければ失敗を返す (呼び出し側はビルドを失敗させ、試験を黙って省かない)。
@@ -106,6 +106,41 @@ pub fn each<T: Sync>(items: &[T], work: impl Fn(&T) -> Result<(), String> + Sync
     failures.into_iter().min().map_or(Ok(()), |(_, why)| Err(why))
 }
 
+/// Windows のゲストの機械。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Machine {
+    /// i686 (PE32)。
+    X86,
+    /// x86-64 (PE32+)。
+    X64,
+}
+
+impl Machine {
+    /// clang の機械の引数。i686 では SSE の無い CPU の命令だけを使い、x86-64 では巻き戻しの表 (.pdata) を付ける。
+    const fn clang(self) -> &'static [&'static str] {
+        match self {
+            Self::X86 => &["--target=i686-pc-windows-msvc", "-march=i686", "-mno-sse"],
+            Self::X64 => &["--target=x86_64-pc-windows-msvc", "-fasynchronous-unwind-tables"],
+        }
+    }
+
+    /// llvm-dlltool の -m の値。
+    const fn dlltool(self) -> &'static str {
+        match self {
+            Self::X86 => "i386",
+            Self::X64 => "i386:x86-64",
+        }
+    }
+
+    /// lld-link の機械の引数。
+    const fn link(self) -> &'static str {
+        match self {
+            Self::X86 => "/machine:x86",
+            Self::X64 => "/machine:x64",
+        }
+    }
+}
+
 /// ゲストの源の言語。
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Language {
@@ -130,24 +165,23 @@ impl Language {
     }
 }
 
-/// `dir/<名前>.c` を `language` として i686 のオブジェクト `out/<名前>.obj` にする。C のランタイムを使わない
-/// (自前の入口、組み込み関数を呼ばない、スタックの検査を入れない)。関数の型を合わない型へ変えると、clang の版によらず断る。
-/// オブジェクトに作った時刻を書かないので、同じ材料からは同じバイト列ができる。
+/// `dir/<名前>.c` を `language` として `machine` のオブジェクト `out/<名前>.obj` にする。C のランタイムを使わない
+/// (自前の入口、組み込み関数を呼ばない、スタックの検査を入れない)。`defines` はマクロの定義 (`-D..`)。関数の型を合わない型へ
+/// 変えると、clang の版によらず断る。オブジェクトに作った時刻を書かないので、同じ材料からは同じバイト列ができる。
 ///
 /// # Errors
 ///
 /// clang が失敗した。
-pub fn compile(dir: &Path, out: &Path, name: &str, language: Language) -> Result<PathBuf, String> {
+pub fn compile(machine: Machine, dir: &Path, out: &Path, name: &str, language: Language, defines: &[&str]) -> Result<PathBuf, String> {
     let obj = out.join(format!("{name}.obj"));
     let source = dir.join(format!("{name}.c"));
     // 取り込んだファイルは、前に作ったときに clang が書いた一覧で読む (無ければ作り直す)。
     let list = out.join(format!("{name}.d"));
     let from = fs::read_to_string(&list).map_or_else(|_| Vec::new(), |text| taken(&text));
     make(&obj, &from, Command::new(tool("clang"))
+        .args(machine.clang())
+        .args(defines)
         .args([
-            "--target=i686-pc-windows-msvc",
-            "-march=i686",
-            "-mno-sse",
             "-Os",
             "-ffreestanding",
             "-fno-builtin",
@@ -230,13 +264,13 @@ pub fn resources(dir: &Path, out: &Path, name: &str) -> Result<Option<PathBuf>, 
     Ok(Some(res))
 }
 
-/// `def` (.def) から import ライブラリ `lib` を作る。
+/// `def` (.def) から `machine` の import ライブラリ `lib` を作る。
 ///
 /// # Errors
 ///
 /// llvm-dlltool が失敗した。
-pub fn import_library(def: &Path, lib: &Path) -> Result<(), String> {
-    make(lib, &[def.to_path_buf()], Command::new(tool("llvm-dlltool")).args(["-m", "i386", "-k", "-d"]).arg(def).arg("-l").arg(lib))
+pub fn import_library(machine: Machine, def: &Path, lib: &Path) -> Result<(), String> {
+    make(lib, &[def.to_path_buf()], Command::new(tool("llvm-dlltool")).args(["-m", machine.dlltool(), "-k", "-d"]).arg(def).arg("-l").arg(lib))
 }
 
 /// DLL の初期化の関数。
@@ -248,20 +282,35 @@ pub enum DllEntry {
     Absent,
 }
 
-/// 初期化の関数 `entry`、export を `def` で決める DLL `dll` と、その import ライブラリ `implib` を作る。
-/// `extra` はコマンド行にそのまま足す (基底、転送の export など)。
+/// DLL の材料と出来上がり。
+#[derive(Clone, Copy, Debug)]
+pub struct Library<'a> {
+    /// 機械。
+    pub machine: Machine,
+    /// export を決める .def。
+    pub def: &'a Path,
+    /// 作る DLL。
+    pub dll: &'a Path,
+    /// 作る import ライブラリ。
+    pub implib: &'a Path,
+    /// 初期化の関数。
+    pub entry: DllEntry,
+}
+
+/// `library` の DLL と、その import ライブラリを作る。`extra` はコマンド行にそのまま足す (基底、転送の export など)。
 ///
 /// # Errors
 ///
 /// lld-link が失敗した。
-pub fn link_dll(objects: &[PathBuf], libs: &[PathBuf], def: &Path, dll: &Path, implib: &Path, entry: DllEntry, extra: &[&str]) -> Result<(), String> {
+pub fn link_dll(library: Library<'_>, objects: &[PathBuf], libs: &[PathBuf], extra: &[&str]) -> Result<(), String> {
+    let Library { machine, def, dll, implib, entry } = library;
     let entry = match entry {
         DllEntry::DllMain => "/entry:DllMain",
         DllEntry::Absent => "/noentry",
     };
     let from = [objects, libs, &[def.to_path_buf()]].concat();
     make(dll, &from, Command::new(tool("lld-link"))
-        .args(["/nologo", "/machine:x86", "/dll", entry, "/nodefaultlib", "/dynamicbase", "/Brepro"])
+        .args(["/nologo", machine.link(), "/dll", entry, "/nodefaultlib", "/dynamicbase", "/Brepro"])
         .arg(format!("/def:{}", def.display()))
         .arg(format!("/out:{}", dll.display()))
         .arg(format!("/implib:{}", implib.display()))
@@ -270,15 +319,15 @@ pub fn link_dll(objects: &[PathBuf], libs: &[PathBuf], def: &Path, dll: &Path, i
         .args(libs))
 }
 
-/// 入口 `entry` のコンソールの実行ファイル `exe` を、追加の引数 `extra` で作る。
+/// 入口 `entry` の `machine` のコンソールの実行ファイル `exe` を、追加の引数 `extra` で作る。
 ///
 /// # Errors
 ///
 /// lld-link が失敗した。
-pub fn link_exe(objects: &[PathBuf], libs: &[PathBuf], exe: &Path, extra: &[&str]) -> Result<(), String> {
+pub fn link_exe(machine: Machine, objects: &[PathBuf], libs: &[PathBuf], exe: &Path, extra: &[&str]) -> Result<(), String> {
     let from = [objects, libs].concat();
     make(exe, &from, Command::new(tool("lld-link"))
-        .args(["/nologo", "/machine:x86", "/subsystem:console", "/entry:entry", "/nodefaultlib", "/fixed:no", "/dynamicbase", "/Brepro"])
+        .args(["/nologo", machine.link(), "/subsystem:console", "/entry:entry", "/nodefaultlib", "/fixed:no", "/dynamicbase", "/Brepro"])
         .arg(format!("/out:{}", exe.display()))
         .args(extra)
         .args(objects)
