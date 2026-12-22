@@ -9,12 +9,17 @@ static const char *const FILES[][2] = {
     {"dir\\\\a.h", "two\n"}, {"dir/a.h", "three\n"}, {"self.h", "#include \"self.h\"\n"}, {"err.h", "x\n#bogus\n"},
     {"nl.h", "\n"}, {"blank.h", "\n\n"}, {"def.h", "#define Q 5\n"}, {"deferr.h", "#define\n"}, {"openstr.h", "\"abc\n"}, {"opencom.h", "/* x"}, {"backslash.h", "a\\"},
     {"endif.h", "#endif\n"}, {"macopen.h", "#define M(x) x\nM("}, {"nestnone.h", "q\n#include \"none.h\"\nr\n"}, {"inif.h", "#if 1\nq\n#else\n"},
-    {"msg.h", "#pragma message(\"m\")\n"}, {"warn.h", "#pragma warning(disable:5)\n"}, {"crlf.h", "a\r\nb\r\n"}, {"err2.h", "#error e\n"}, {"nul.h", "a"},
+    {"msg.h", "#pragma message(\"m\")\n"}, {"warn.h", "#pragma warning(disable:5)\n"}, {"crlf.h", "a\r\nb\r\n"}, {"err2.h", "#error e\n"}, {"nul.h", "a"}, {"empty2.h", "/**/"}, {"else.h", "#else\n"}, {"defn.h", "#define Q1 5\n#define Q2 6"}, {"nestnest.h", "#include \"nest.h\"\n#include \"tail.h\""}, {"dir\\\\file.h", "__FILE__\n"}, {"dir\\file.h", "__FILE__\n"},
 };
 static DWORD opens, closes;
 static DWORD WINAPI open(void *self, DWORD type, const char *name, const void *parent, const void **data, DWORD *bytes) {
     DWORD i, k;
-    (void)self;
+    (void)self; (void)data;
+#ifdef SHOWN
+    if (name[0] == 'f' && name[4] == '2') { *data = NULL; *bytes = 0; return 0x80070005; }
+    if (name[0] == 's' && name[1] == 'f') { *data = "sf\n"; *bytes = 3; return 1; }
+    if (name[0] == 'n' && name[4] == '0') { *data = NULL; *bytes = 0; return 0; }
+#endif
     if (opens++ < 6) { say(" <"); hex(type); say(name); hex(parent != NULL); say(">"); }
     for (i = 0; i < sizeof FILES / sizeof FILES[0]; i++) {
         for (k = 0; name[k] != 0 && name[k] == FILES[i][0][k]; k++) {}
@@ -22,7 +27,11 @@ static DWORD WINAPI open(void *self, DWORD type, const char *name, const void *p
     }
     return 0x80004005;
 }
-static DWORD WINAPI shut(void *self, const void *data) { (void)self; (void)data; closes++; return 0; }
+static DWORD WINAPI shut(void *self, const void *data) { (void)self; (void)data;
+#ifdef SHOWN
+    if (closes < 6) { DWORD i; for (i = 0; i < sizeof FILES / sizeof FILES[0]; i++) if (FILES[i][1] == data) { say(" </"); say(FILES[i][0]); say(">"); } }
+#endif
+    closes++; return 0; }
 static void *const TABLE[] = {(void *)open, (void *)shut};
 static void *const *handler = TABLE;
 
