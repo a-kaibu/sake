@@ -1,0 +1,144 @@
+LIBRARY gdi32.dll
+EXPORTS
+CreateCompatibleDC@4
+DeleteDC@4
+CreateDIBSection@24
+SelectObject@8
+DeleteObject@4
+GetObjectA@12
+CreateSolidBrush@4
+GetStockObject@4
+PatBlt@24
+BitBlt@36
+SetPixel@16
+GetPixel@12
+SetViewportOrgEx@16
+SetWindowOrgEx@16
+IntersectClipRect@20
+SelectClipRgn@8
+GdiFlush@0
+SetDIBColorTable@16
+GetDIBColorTable@16
+CreateCompatibleBitmap@12
+GetDIBits@28
+GetDeviceGammaRamp@8
+GetDeviceCaps@8
+CreatePalette@4
+GetPaletteEntries@16
+SelectPalette@12
+RealizePalette@4
+GetObjectType@4
+CreatePen@12
+CreatePenIndirect@4
+ExtCreatePen@20
+CreateFontA@56
+CreateFontIndirectA@4
+CreateBrushIndirect@4
+UnrealizeObject@4
+SetBkColor@8
+SetBkMode@8
+SetTextColor@8
+SetBrushOrgEx@16
+GetBrushOrgEx@8
+MoveToEx@16
+GetCurrentPositionEx@8
+EnumFontFamiliesA@16
+EnumFontsA@16
+EnumFontFamiliesExA@20
+CreateHatchBrush@8
+SetBkColor@8
+SetBkMode@8
+SetBrushOrgEx@16
+CreateDIBPatternBrushPt@8
+GdiAlphaBlend@44
+GdiTransparentBlt@44
+    MaskBlt@48
+    CreateBitmap@20
+    SetBitmapBits@12
+    GetBitmapBits@12
+    PlgBlt@40
+    GdiGradientFill@24
+    StretchBlt@44
+    SetStretchBltMode@8
+    LineTo@12
+    Rectangle@20
+    Ellipse@20
+    PolyBezier@12
+    PolyBezierTo@12
+    Polygon@12
+    SetPolyFillMode@8
+    SetROP2@8
+    RoundRect@28
+    Polyline@12
+    SetDIBits@28
+    StretchDIBits@52
+    SetDIBitsToDevice@48
+    GetBkColor@4
+    GetTextColor@4
+    GetBkMode@4
+    GetROP2@4
+    GetStretchBltMode@4
+    GetPolyFillMode@4
+    GetClipBox@8
+    Arc@36
+    ArcTo@36
+    Chord@36
+    Pie@36
+    CreateRectRgn@16
+    CombineRgn@16
+    FillRgn@12
+    PtInRegion@12
+    RectInRegion@8
+    OffsetRgn@12
+    EqualRgn@8
+    GetRegionData@12
+    GetRgnBox@8
+    GetClipRgn@8
+    ExtSelectClipRgn@12
+    CreateEllipticRgn@16
+    ExcludeClipRect@20
+    OffsetClipRgn@12
+    RectVisible@8
+    PtVisible@12
+    ExtCreateRegion@12
+    CreatePolygonRgn@12
+    PaintRgn@8
+    InvertRgn@8
+    FrameRgn@20
+    SetTextAlign@8
+    SaveDC@4
+    AddFontMemResourceEx@16
+    RemoveFontMemResourceEx@4
+    GetGlyphOutlineA@28
+    RestoreDC@8
+    GetTextAlign@4
+    GetTextMetricsA@8
+    GetTextExtentPoint32A@16
+    SetPaletteEntries@16
+    GetCurrentObject@8
+    GetCharWidth32A@16
+    GetCharABCWidthsA@16
+    GetTextExtentExPointA@28
+    GetTextCharacterExtra@4
+    SetTextCharacterExtra@8
+    GetTextFaceA@12
+    GetArcDirection@4
+    SetArcDirection@8
+    PolyPolygon@16
+    PolylineTo@12
+    TextOutA@20
+    ExtTextOutA@32
+CreateDCA@16
+AddFontResourceExA@12
+RemoveFontResourceExA@12
+SetMapMode@8
+GetMapMode@4
+CreateHalftonePalette@4
+CreateFontIndirectW@4
+AddFontResourceExW@12
+RemoveFontResourceExW@12
+GetTextMetricsW@8
+GetGlyphOutlineW@28
+GetOutlineTextMetricsA@12
+GetTextExtentPoint32W@16
+    GetWindowOrgEx@8
