@@ -393,5 +393,5 @@ __declspec(noreturn) void entry(void) {
     raising("null.long", null_long);
     raising("null.event", null_event);
     raising("null.apart", null_apart);
-    ExitProcess(0);
+    ExitProcess(42);
 }

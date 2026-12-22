@@ -438,5 +438,5 @@ __declspec(noreturn) void entry(void) {
     raising("null.pool", null_pool);
     raising("null.most", null_most);
     raising("null.least", null_least);
-    ExitProcess(0);
+    ExitProcess(42);
 }

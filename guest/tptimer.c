@@ -439,5 +439,5 @@ __declspec(noreturn) void entry(void) {
     line("wait.mutex.self", raised_info[2] == (DWORD)wait);
     line("wait.mutex.function", raised_info[4] == (DWORD)woke);
     line("wait.mutex.context", raised_info[3]);
-    ExitProcess(0);
+    ExitProcess(42);
 }
