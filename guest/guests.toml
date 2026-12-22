@@ -948,6 +948,13 @@ golden = true
 own = true
 
 [[guest]]
+name = "postsys"
+about = "WM_USER より下の全ての番号のメッセージを PostMessageA で投函した答えと、取り出した中身を確かめるゲスト (`guest/postsys.c`)。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
 name = "fileshare"
 about = "CreateFileA の共有の衝突の全ての組 (アクセス 3 通り × 共有 8 通りの二つのハンドル) を確かめるゲスト (`guest/fileshare.c`)。"
 golden = true

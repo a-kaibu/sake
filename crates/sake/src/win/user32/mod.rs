@@ -62,6 +62,7 @@ pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
 mod destroy;
+mod postable;
 mod richedit;
 pub use self::class::class_key;
 
