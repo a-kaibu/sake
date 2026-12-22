@@ -1,6 +1,5 @@
 /* D3DPreprocess の測定: 字句・空白・行の印・マクロ・条件・取り込み・誤りの文。 */
 #include "d3dreflect.h"
-#include "d3dpp.h"
 IMPORT DWORD WINAPI D3DPreprocess(const void *, DWORD, const char *, const void *, void *, void **, void **);
 IMPORT const char *WINAPI GetCommandLineA(void);
 
@@ -8,6 +7,9 @@ static const char *const FILES[][2] = {
     {"a.h", "in a\n"}, {"nest.h", "n1\n#include \"a.h\"\nn2 __FILE__ __LINE__\n"}, {"empty.h", ""}, {"once.h", "#pragma once\no\n"},
     {"mac.h", "#define M(x) <x>\n"}, {"cond.h", "#if 1\nq\n"}, {"tail.h", "t"}, {"line.h", "#line 50 \"other\"\nl\n"}, {"dir\\a.h", "one\n"},
     {"dir\\\\a.h", "two\n"}, {"dir/a.h", "three\n"}, {"self.h", "#include \"self.h\"\n"}, {"err.h", "x\n#bogus\n"},
+    {"nl.h", "\n"}, {"blank.h", "\n\n"}, {"def.h", "#define Q 5\n"}, {"deferr.h", "#define\n"}, {"openstr.h", "\"abc\n"}, {"opencom.h", "/* x"}, {"backslash.h", "a\\"},
+    {"endif.h", "#endif\n"}, {"macopen.h", "#define M(x) x\nM("}, {"nestnone.h", "q\n#include \"none.h\"\nr\n"}, {"inif.h", "#if 1\nq\n#else\n"},
+    {"msg.h", "#pragma message(\"m\")\n"}, {"warn.h", "#pragma warning(disable:5)\n"}, {"crlf.h", "a\r\nb\r\n"}, {"err2.h", "#error e\n"}, {"nul.h", "a"},
 };
 static DWORD opens, closes;
 static DWORD WINAPI open(void *self, DWORD type, const char *name, const void *parent, const void **data, DWORD *bytes) {
@@ -38,19 +40,3 @@ static void show_text(const char *what, void *blob) {
     CALL0(blob, 2);
 }
 
-void entry(void) {
-    static const char *const DEFINES[] = {"EXT", "3", "EXT2", "", "EXT3", NULL, "EXT4", "a  b", NULL, NULL};
-    const char *line = GetCommandLineA();
-    DWORD i, k, from = 0;
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
-    for (i = 0; line[i] != 0; i++) { if (line[i] >= '0' && line[i] <= '9') from = from * 10 + line[i] - '0'; else from = 0; }
-    for (i = from; i < sizeof SOURCES / sizeof SOURCES[0]; i++) {
-        void *code = (void *)0, *errors = (void *)0; DWORD result;
-        for (k = 0; SOURCES[i][k] != 0; k++) {}
-        hex(i); flush(); opens = closes = 0;
-        result = D3DPreprocess(SOURCES[i], k, i % 2 ? "n.hlsl" : NULL, DEFINES, &handler, &code, &errors);
-        say(" ->"); hex(result); if (opens) { say(" files"); hex(opens); hex(closes); }
-        show_text("\r\n  code", code); show_text("\r\n  errors", errors); say("\r\n"); flush();
-    }
-    ExitProcess(42);
-}
