@@ -228,6 +228,15 @@ impl Cursors {
         previous
     }
 
+    /// スレッド `thread` のカーソルを矢印にする (ダイアログのクラスのカーソル)。
+    ///
+    /// # 契約
+    /// - 後: 今のカーソルは矢印 @test(sake::guests dxclick::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(super) fn show_arrow(&mut self, thread: ThreadId) {
+        self.select(thread, Some(ARROW));
+    }
+
     /// カーソルを新しいハンドルで置く。
     ///
     /// # 契約

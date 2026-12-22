@@ -15,7 +15,7 @@ use super::super::control::{WM_GETDLGCODE, WM_GETFONT};
 use super::super::defproc::WM_ERASEBKGND;
 use super::super::child::WM_PARENTNOTIFY;
 use super::super::seq::{self, Check, Done, Param, Send, Step};
-use super::super::syscolor::system_color;
+use super::super::syscolor::{Color, system_color};
 use super::super::Hwnd;
 use super::{DWLP_DLGPROC, DWLP_MSGRESULT, extra_word, put_word};
 
@@ -25,12 +25,6 @@ const WM_ACTIVATE: u32 = 0x0006;
 pub(in crate::win::user32) const WM_CTLCOLORDLG: u32 = 0x0136;
 /// DLGWINDOWEXTRA。
 const DLGWINDOWEXTRA: usize = 30;
-/// COLOR_WINDOW。
-const COLOR_WINDOW: u8 = 5;
-/// COLOR_WINDOWTEXT。
-const COLOR_WINDOWTEXT: u8 = 8;
-/// COLOR_3DFACE。
-const COLOR_3DFACE: u8 = 15;
 
 /// WM_CTLCOLOR* の既定の、DC の背景の色とブラシの色の番号 (文字の色はどれも COLOR_WINDOWTEXT)。
 ///
@@ -40,11 +34,11 @@ const COLOR_3DFACE: u8 = 15;
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32) -> Option<u8>)]
-pub(super) const fn color_index(message: u32) -> Option<u8> {
+#[flux_rs::spec(fn(u32) -> Option<Color>)]
+pub(in crate::win::user32) const fn color_of(message: u32) -> Option<Color> {
     match message {
-        0x0133 | 0x0134 => Some(COLOR_WINDOW),
-        0x0132 | 0x0135 | 0x0136 | 0x0138 => Some(COLOR_3DFACE),
+        0x0133 | 0x0134 => Some(Color::Window),
+        0x0132 | 0x0135 | 0x0136 | 0x0138 => Some(Color::Face3d),
         _ => None,
     }
 }
@@ -59,9 +53,9 @@ pub(super) const fn color_index(message: u32) -> Option<u8> {
 /// 篩型で絞らない: 番号とハンドルはどの値でも (表を引いて置くだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Option<u32>)]
 pub(in crate::win::user32) fn color_brush(ctx: &mut Ctx<'_, '_, User>, message: u32, dc: u32) -> Option<u32> {
-    let index = color_index(message)?;
-    super::super::needs::set_dc_colors(ctx, Hgdi(dc), system_color(COLOR_WINDOWTEXT), system_color(index));
-    Some(super::super::needs::system_brush(ctx, index))
+    let back = color_of(message)?.index();
+    super::super::needs::set_dc_colors(ctx, Hgdi(dc), system_color(Color::WindowText.index()), system_color(back));
+    Some(super::super::needs::system_brush(ctx, back))
 }
 
 /// DefWindowProcA と同じと測ったメッセージか (guest/bootdlg.golden・guest/ctlpaint.golden の手続きが受けたもの)。
@@ -79,6 +73,22 @@ const fn same_as_window(message: u32) -> bool {
     )
 }
 
+/// ダイアログ `hwnd` の WM_ERASEBKGND: 自分へ WM_CTLCOLORDLG を送り、答えのブラシで DC `dc` のクライアントを塗る。
+///
+/// # 契約
+/// - 拒む: 列を進められなければ `End`
+/// - 後: 塗って TRUE @test(sake::guests bootdlg::the_default_host_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 列を始めた後で止まる
+///
+/// 篩型で絞らない: DC のハンドルはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
+pub(super) fn erase(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: u32) -> Result<Reply, End> {
+    let thread = ctx.at().thread;
+    let ask = Send { hwnd, message: WM_CTLCOLORDLG, wparam: Param::Value(dc), lparam: Param::Value(hwnd.0), check: Check::Fill { hwnd, dc } };
+    seq::run(ctx, thread, vec![Step::Send(ask)], Done::Value(TRUE))
+}
+
 /// ゲストのクラスのウィンドウ `hwnd` の DefDlgProcA。
 ///
 /// # 契約
@@ -91,7 +101,6 @@ const fn same_as_window(message: u32) -> bool {
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
     const API: &str = "DefDlgProcA";
-    let thread = ctx.at().thread;
     let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(unsupported(API, User32Case::DefDlgNonDialog))?;
     if !window.role.guest_class() || window.extra.len() < DLGWINDOWEXTRA {
         return Err(unsupported(API, User32Case::DefDlgNonDialog));
@@ -105,10 +114,7 @@ pub(super) fn default(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, message: u32, wpa
     }
     match message {
         WM_GETFONT | WM_GETDLGCODE | WM_PARENTNOTIFY | WM_ACTIVATE => Ok(Reply::Return(0)),
-        WM_ERASEBKGND => {
-            let send = Send { hwnd, message: WM_CTLCOLORDLG, wparam: Param::Value(wparam), lparam: Param::Value(hwnd.0), check: Check::Fill { hwnd, dc: wparam } };
-            seq::run(ctx, thread, vec![Step::Send(send)], Done::Value(TRUE))
-        }
+        WM_ERASEBKGND => erase(ctx, hwnd, wparam),
         _ if same_as_window(message) => super::super::defproc::def_window_proc_a(ctx, (hwnd.0, message, wparam, lparam)),
         _ => Err(unsupported(API, User32Case::OwnClassDialogMessage)),
     }

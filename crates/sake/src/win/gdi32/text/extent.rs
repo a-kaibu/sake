@@ -24,7 +24,7 @@ use crate::win::kernel32::codepage::cp932::{self, Encoded, Invalid};
 use super::encoding::{Unit, is_trail, units};
 use super::font::Font;
 use super::system::SystemFace;
-use super::{control, default_font, linked, memfont_error, memfont_of, metrics, raster, raster_of, strike_draw, sysfont_of, system, system_advance, system_error, truetype, wire};
+use super::{control, default_font, linked, memfont_error, memfont_of, metrics, raster, raster_of, sysfont_of, system, system_advance, system_codes, system_error, truetype, wire};
 
 /// 字の並びの大きさの関数。
 pub static APIS: [Api; 2] = [
@@ -58,8 +58,8 @@ impl Measured {
 /// 字の幅を測る書体: 機械のフォントの面かビットマップの書体。
 #[derive(Clone, Copy)]
 enum Ruler<'a> {
-    /// 機械のフォントの面と論理フォントと既定のコードページ。
-    System(SystemFace, &'a Font, CodePage),
+    /// 機械のフォントの面と論理フォント。
+    System(SystemFace, &'a Font),
     /// ビットマップの書体。
     Raster,
 }
@@ -114,10 +114,10 @@ impl Ruler<'_> {
     /// - 後: 機械のフォントかビットマップの書体の測り方。他のフォントは `None` @test(sake::guests wiztext_matches_japanese_windows)
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Gdi, &str, u32, CodePage) -> Result<Option<Ruler>, End>)]
-    fn of<'a>(gdi: &'a Gdi, api: &'static str, dc: u32, code_page: CodePage) -> Result<Option<Ruler<'a>>, End> {
+    #[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<Option<Ruler>, End>)]
+    fn of<'a>(gdi: &'a Gdi, api: &'static str, dc: u32) -> Result<Option<Ruler<'a>>, End> {
         let ruler = if let Some((face, logical)) = sysfont_of(gdi, dc) {
-            Ruler::System(face, logical, code_page)
+            Ruler::System(face, logical)
         } else if let Some(logical) = raster_of(gdi, dc) {
             if !raster::is_measured(logical) {
                 return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
@@ -142,8 +142,8 @@ impl Ruler<'_> {
     #[flux_rs::spec(fn(&Self, &Gdi, &str) -> Result<(i32, i32), End>)]
     fn cell(&self, gdi: &Gdi, api: &'static str) -> Result<(i32, i32), End> {
         match *self {
-            Ruler::System(face, logical, code_page) => {
-                let found = system::metrics(&gdi.system, face, logical, code_page).map_err(|error| system_error(api, error))?;
+            Ruler::System(face, logical) => {
+                let found = system::metrics(&gdi.system, face, logical).map_err(|error| system_error(api, error))?;
                 Ok((found.height, found.average))
             }
             Ruler::Raster => Ok((raster::HEIGHT, raster::AVERAGE)),
@@ -160,7 +160,7 @@ impl Ruler<'_> {
     #[flux_rs::spec(fn(&Self, &Gdi, &str) -> Result<(u32, bool), End>)]
     fn scale(&self, gdi: &Gdi, api: &'static str) -> Result<(u32, bool), End> {
         match *self {
-            Ruler::System(face, logical, code_page) => system::japanese_scale(&gdi.system, face, logical, code_page).map_err(|error| system_error(api, error)),
+            Ruler::System(face, logical) => system::japanese_scale(&gdi.system, face, logical).map_err(|error| system_error(api, error)),
             Ruler::Raster => Ok((0, false)),
         }
     }
@@ -175,7 +175,7 @@ impl Ruler<'_> {
     #[flux_rs::spec(fn(&Self, &Gdi, &str) -> Result<i32, End>)]
     fn height(&self, gdi: &Gdi, api: &'static str) -> Result<i32, End> {
         match *self {
-            Ruler::System(face, logical, _) => system::height(&gdi.system, face, logical).map_err(|error| system_error(api, error)),
+            Ruler::System(face, logical) => system::height(&gdi.system, face, logical).map_err(|error| system_error(api, error)),
             Ruler::Raster => Ok(raster::HEIGHT),
         }
     }
@@ -184,7 +184,7 @@ impl Ruler<'_> {
     ///
     /// # 契約
     /// - 拒む: 制御文字は ControlCharacter、測っていない文字は NonAsciiCharacter、機械のフォントの拒むもの、溢れは TooWide
-    /// - 後: 文字の幅の和 (機械のフォントは CP932 の文字か [`strike_draw::units_of`] の文字、ビットマップの書体はバイト) @test(sake::guests wiztext_matches_japanese_windows) @test(sake::guests sysfont::the_default_host_matches_windows)
+    /// - 後: 文字の幅の和 (機械のフォントは CP932 の文字か [`system_codes`] の文字、ビットマップの書体はバイト) @test(sake::guests wiztext_matches_japanese_windows) @test(sake::guests sysfont::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
     #[flux_rs::spec(fn(&Self, &Gdi, &str, &[u8]) -> Result<i32, End>)]
@@ -192,21 +192,19 @@ impl Ruler<'_> {
         let too_wide = || unsupported(api, Gdi32Case::TooWide);
         let mut width = 0i32;
         match *self {
-            Ruler::System(face, logical, CodePage::Japanese) => {
+            Ruler::System(face, logical) if face.code_page == CodePage::Japanese => {
                 let mut rest = units(bytes);
                 while let Some(unit) = rest.read() {
                     let advance = if unit.first().is_ascii() {
-                        system_advance(gdi, api, face, logical, u32::from(unit.first()), CodePage::Japanese)?
+                        system_advance(gdi, api, face, logical, u32::from(unit.first()))?
                     } else {
                         let code = japanese_code(unit).ok_or_else(|| unsupported(api, Gdi32Case::NonAsciiCharacter))?;
-                        system::japanese_advance(&gdi.system, face, logical, code, CodePage::Japanese).map_err(|error| system_error(api, error))?
+                        system::advance(&gdi.system, face, logical, code).map_err(|error| system_error(api, error))?
                     };
                     width = width.checked_add(advance).ok_or_else(too_wide)?;
                 }
             }
-            Ruler::System(face, logical, CodePage::Western) => {
-                return western_width(gdi, api, face, logical, bytes);
-            }
+            Ruler::System(face, logical) => return western_width(gdi, api, face, logical, bytes),
             Ruler::Raster => {
                 for &byte in bytes {
                     width = width.checked_add(raster_width(api, byte)?).ok_or_else(too_wide)?;
@@ -220,15 +218,15 @@ impl Ruler<'_> {
 /// 1252 で動くプロセスの、機械のフォント `logical` での `bytes` の幅。
 ///
 /// # 契約
-/// - 拒む: [`strike_draw::units_of`] と [`system::advance`] の拒むもの、溢れは TooWide
+/// - 拒む: [`system_codes`] と [`system::advance`] の拒むもの、溢れは TooWide
 /// - 後: 文字の送り幅の和 @test(sake::guests strikes::the_default_host_matches_windows) @test(sake::guests sysfont::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
 #[flux_rs::spec(fn(&Gdi, &str, SystemFace, &Font, &[u8]) -> Result<i32, End>)]
 fn western_width(gdi: &Gdi, api: &'static str, face: SystemFace, logical: &Font, bytes: &[u8]) -> Result<i32, End> {
     let mut width = 0i32;
-    for unit in strike_draw::units_of(api, logical, bytes)? {
-        let advance = system::advance(&gdi.system, face, logical, u32::from(unit), CodePage::Western).map_err(|error| system_error(api, error))?;
+    for code in system_codes(api, face, logical, bytes)? {
+        let advance = system::advance(&gdi.system, face, logical, code).map_err(|error| system_error(api, error))?;
         width = width.checked_add(advance).ok_or(unsupported(api, Gdi32Case::TooWide))?;
     }
     Ok(width)
@@ -254,10 +252,10 @@ fn raster_width(api: &'static str, byte: u8) -> Result<i32, End> {
 /// - 後: tmHeight と tmAveCharWidth @test(sake::guests drawcalc_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Gdi, &str, u32, CodePage) -> Result<(i32, i32), End>)]
-pub(in crate::win) fn cell(gdi: &Gdi, api: &'static str, dc: u32, code_page: CodePage) -> Result<(i32, i32), End> {
+#[flux_rs::spec(fn(&Gdi, &str, u32) -> Result<(i32, i32), End>)]
+pub(in crate::win) fn cell(gdi: &Gdi, api: &'static str, dc: u32) -> Result<(i32, i32), End> {
     dc_ref_of(gdi, api, dc)?;
-    Ruler::of(gdi, api, dc, code_page)?.ok_or_else(|| unsupported(api, Gdi32Case::NonDefaultFont))?.cell(gdi, api)
+    Ruler::of(gdi, api, dc)?.ok_or_else(|| unsupported(api, Gdi32Case::NonDefaultFont))?.cell(gdi, api)
 }
 
 /// 幅を測った日本語の文字 `unit` か (CP932 の半角カナか [`is_measured_pair`] の二バイトになる)。
@@ -279,12 +277,12 @@ pub(super) fn is_measured_letter(unit: u16) -> bool {
 ///
 /// # 契約
 /// - 拒む: [`cell`] の拒むもの、日本語版 Windows で測っていない制御文字は ControlCharacter、測っていない文字は NonAsciiCharacter
-/// - 後: 印字できる ASCII は ANSI の同じ文字の幅、制御文字は [`control::advance`]、日本語の文字は機械のフォントなら [`system::japanese_advance`]、ビットマップの書体なら結んだ書体の [`linked::advance`] @test(sake::guests wiztext_matches_japanese_windows) @test(sake::guests linkdraw_matches_japanese_windows)
+/// - 後: 印字できる ASCII は ANSI の同じ文字の幅、制御文字は [`control::advance`]、日本語の文字は機械のフォントなら [`system::advance`]、ビットマップの書体なら結んだ書体の [`linked::advance`] @test(sake::guests wiztext_matches_japanese_windows) @test(sake::guests linkdraw_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (範囲の外は断る)
 #[flux_rs::spec(fn(&Gdi, &str, u32, CodePage, u16) -> Result<i32, End>)]
 pub(in crate::win) fn letter(gdi: &Gdi, api: &'static str, dc: u32, code_page: CodePage, unit: u16) -> Result<i32, End> {
-    let ruler = Ruler::of(gdi, api, dc, code_page)?.ok_or_else(|| unsupported(api, Gdi32Case::NonDefaultFont))?;
+    let ruler = Ruler::of(gdi, api, dc)?.ok_or_else(|| unsupported(api, Gdi32Case::NonDefaultFont))?;
     let japanese = code_page == CodePage::Japanese;
     if let Ok(byte) = u8::try_from(unit)
         && byte.is_ascii()
@@ -299,7 +297,7 @@ pub(in crate::win) fn letter(gdi: &Gdi, api: &'static str, dc: u32, code_page: C
         return Err(unsupported(api, Gdi32Case::NonAsciiCharacter));
     }
     match ruler {
-        Ruler::System(face, logical, code_page) => system::japanese_advance(&gdi.system, face, logical, u32::from(unit), code_page),
+        Ruler::System(face, logical) => system::advance(&gdi.system, face, logical, u32::from(unit)),
         Ruler::Raster => linked::advance(&gdi.system, unit),
     }
     .map_err(|error| system_error(api, error))
@@ -341,7 +339,7 @@ fn text_extent(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, (dc, text, len, ou
         abi::write_bytes(core.process, env, Va::new(out), &size).or_unsupported(api, Gdi32Case::UnwritableOut)?;
         return Ok(Reply::Return(1));
     }
-    if let Some(ruler) = Ruler::of(gdi, api, dc, core.code_page)? {
+    if let Some(ruler) = Ruler::of(gdi, api, dc)? {
         if len == 0 {
             abi::write_bytes(core.process, env, Va::new(out), &wire::size_bytes(0, 0)).or_unsupported(api, Gdi32Case::UnwritableOut)?;
             return Ok(Reply::Return(1));

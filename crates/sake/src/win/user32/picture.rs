@@ -42,20 +42,24 @@ pub enum Picture {
     Mono(Mono),
     /// シェルのフォルダーの絵。
     Folder,
+    /// モジュールの資源のアイコンの組 (モジュールの番地と名前)。
+    Resource(u32, crate::pe::Key),
 }
 
 impl Picture {
     /// 幅と高さ。
     ///
     /// # 契約
+    /// - 拒む: 資源のアイコンの組 (絵を描くのを Windows で測っていない) は `None`
     /// - 後: 白黒の面はその大きさ、フォルダーは 32 と 32 @test(sake::guests seldir::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らず、返す大きさは絵のもの (載せるだけ)
-    #[flux_rs::spec(fn(&Self) -> (u32, u32))]
-    const fn size(&self) -> (u32, u32) {
+    #[flux_rs::spec(fn(&Self) -> Option<(u32, u32)>)]
+    const fn size(&self) -> Option<(u32, u32)> {
         match self {
-            Picture::Mono(mono) => mono.size,
-            Picture::Folder => (FOLDER_SIDE, FOLDER_SIDE),
+            Picture::Mono(mono) => Some(mono.size),
+            Picture::Folder => Some((FOLDER_SIDE, FOLDER_SIDE)),
+            Picture::Resource(..) => None,
         }
     }
 }
@@ -130,7 +134,7 @@ const fn folder_pixel(x: u32, y: u32) -> Option<Rgb> {
 /// 絵 `picture` の (`x`, `y`) を元の色 `old` の上に描いた色。
 ///
 /// # 契約
-/// - 拒む: 面の外の位置なら `None`
+/// - 拒む: 面の外の位置と、資源のアイコンの組なら `None`
 /// - 後: 白黒の面は [`mono_pixel`]、フォルダーは [`folder_pixel`] (絵の無い所は元の色) @test(sake::guests seldir::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも (外は `None`)
@@ -143,6 +147,7 @@ fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<
             Some(mono_pixel(part, bit(and)?, bit(xor)?, old))
         }
         Picture::Folder => Some(folder_pixel(x, y).unwrap_or(old)),
+        Picture::Resource(..) => None,
     }
 }
 
@@ -155,6 +160,20 @@ fn drawn(picture: &Picture, part: Part, (x, y): (u32, u32), old: Rgb) -> Option<
 /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
 pub(in crate::win) fn extract_folder(user: &mut User) -> Option<Hcursor> {
     user.cursors.create_icon(Picture::Folder)
+}
+
+/// モジュール `module` の資源のアイコンの組 `name` から、共有でない新しいアイコンを作る (shell32 の ExtractIconA)。
+///
+/// # 契約
+/// - 拒む: ハンドルが尽きれば `None`
+/// - 後: 次の奇数のハンドル @test(sake::guests dxutwin::the_default_host_matches_windows)
+/// - 変える: user
+/// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 番地はどの値でも (表に入れるだけ)
+#[flux_rs::spec(fn(&mut User, u32, crate::pe::Key) -> Option<Hcursor>)]
+pub(in crate::win) fn extract_resource(user: &mut User, module: u32, name: crate::pe::Key) -> Option<Hcursor> {
+    user.cursors.create_icon(Picture::Resource(module, name))
 }
 
 /// `DrawIconEx(DC, x, y, アイコン, 幅, 高さ, 段, ブラシ, 旗)`。
@@ -179,7 +198,7 @@ fn draw_icon_ex(ctx: &mut Ctx<'_, '_, User>, (dc, x, y, icon, width, height, ste
     };
     let form = || unsupported(API, User32Case::UnmeasuredDrawIcon);
     let part = part_of(flags).ok_or_else(form)?;
-    let size = picture.size();
+    let size = picture.size().ok_or_else(|| unsupported(API, User32Case::UnmeasuredIconPicture))?;
     let sized = |asked: u32, own: u32| asked == 0 || asked == own;
     if step != 0 || brush != 0 || !sized(width, size.0) || !sized(height, size.1) || (picture == Picture::Folder && part != Part::Normal) {
         return Err(form());

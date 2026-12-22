@@ -118,6 +118,10 @@
 - 旗の上の 3 ビット (0xE0000000) のどれか、または NO_DEBUG_INFO と FORCE_DEBUG_INFO (0x10000000) の両方は FALSE と
   ERROR_INVALID_PARAMETER。下の 24 ビットの旗は無視する。FORCE_DEBUG_INFO は DebugInfo に ntdll の中を指す番地を置く (sake は Unsupported)。
 
+## InterlockedCompareExchange (guest/krkrboot.golden、CI の Windows)
+
+- 前の値が比べる値と同じなら新しい値を書き、いつも前の値を返す。4 の倍数でない番地も同じ。最後のエラーは変えない
+
 ## IsBadWritePtr (guest/shdir.golden、808、2026-12-22、体験版 c02c)
 
 - 大きさ 0 は NULL でもコードのページでも FALSE。NULL、番地の終わりを越える範囲、コードのページ、確定していないページを含む範囲は TRUE。中身も最後のエラーも変えない。

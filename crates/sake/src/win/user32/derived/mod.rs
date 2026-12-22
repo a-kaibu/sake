@@ -23,7 +23,7 @@ mod label;
 pub use self::class::Queries;
 pub use self::rich::{Edition, RichText};
 pub(super) use self::button::NFR_ANSI;
-pub(super) use self::uistate::{WM_CHANGEUISTATE, WM_QUERYUISTATE, WM_UPDATEUISTATE, change as change_ui_state, query as query_ui_state, update as update_ui_state};
+pub(super) use self::uistate::{UIS_INITIALIZE, WM_CHANGEUISTATE, WM_QUERYUISTATE, WM_UPDATEUISTATE, change as change_ui_state, query as query_ui_state, update as update_ui_state};
 
 use crate::end::End;
 use crate::guest::Va;
@@ -243,7 +243,7 @@ fn remember_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Hwnd, u32, Option<WinError>) -> Result<Reply, End>)]
 fn set_text(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: Hwnd, text: u32, error: Option<WinError>) -> Result<Reply, End> {
-    let text = match super::control::control_text(ctx, api, text)? {
+    let text = match super::control::messages::control_text(ctx, api, text)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };

@@ -8,8 +8,9 @@ use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, r
 use super::richedit::get_class_info_ex_a;
 use super::create::create_window_ex_a;
 use super::defproc::def_window_proc_a;
+use super::input::api::{get_async_key_state, get_active_window, get_focus, get_key_state, send_input, show_window, translate_message};
 use super::input::foreground::{get_foreground_window, set_foreground_window};
-use super::input::api::{get_async_key_state, get_cursor_pos, get_active_window, get_focus, get_key_state, send_input, set_cursor_pos, show_window, translate_message};
+use super::input::cursor::{clip_cursor, get_cursor_pos, set_cursor_pos};
 use super::input::focus::set_focus;
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
 use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer, set_window_text_a};
@@ -25,7 +26,7 @@ use kome::{ProcessId, ThreadId};
 use crate::win::user32::desktop;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 44] = [
+pub static APIS: [Api; 45] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -56,6 +57,7 @@ pub static APIS: [Api; 44] = [
     api!(User32, "GetFocus", get_focus),
     api!(User32, "GetActiveWindow", get_active_window),
     api!(User32, "SetCursorPos", set_cursor_pos, crate::win::api::FirstUse::CALLED),
+    api!(User32, "ClipCursor", clip_cursor),
     api!(User32, "GetCursorPos", get_cursor_pos),
     api!(User32, "SendInput", send_input, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetKeyState", get_key_state),
@@ -308,7 +310,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Result => Ok(Reply::Return(result)),
         Then::Unhandled => Ok(Reply::Return(crate::win::kernel32::exception::unhandled(result))),
         Then::Value(value) => Ok(Reply::Return(value)),
-        Then::Painted { hwnd, answer } => super::paint::painted(&mut Ctx::new(win, env, at), hwnd, answer, result),
+        Then::Painted { hwnd, sender } => super::paint::painted(&mut Ctx::new(win, env, at), hwnd, sender, result),
         Then::Wave => crate::win::winmm::api::service(win, env, thread),
         Then::Timer => crate::win::winmm::timer::service(win, env, thread),
         Then::Create { hwnd, step } => super::create::create_step(&mut Ctx::new(win, env, at), thread, hwnd, step, result, contents),
@@ -317,6 +319,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(&mut Ctx::new(win, env, at), hwnd, message, wparam, lparam, result),
         Then::Sequence => super::seq::returned(&mut Ctx::new(win, env, at), thread, result, contents),
         Then::Enumerate => super::enumerate::returned(&mut Ctx::new(win, env, at), thread, result),
+        Then::AcmEnum { target, instance, next } => crate::win::msacm32::driver::returned(&mut Ctx::new(win, env, at), target, instance, next, result),
         Then::DsoundEnum { target, context, next } => crate::win::dsound::api::enumerate_returned(target, context, next, result),
         Then::D3dEnum { target, context, next } => crate::win::ddraw::d3d::returned(thread, target, context, next, result),
         Then::D3dEnumFormats { target, context, next } => crate::win::ddraw::d3d::returned_formats(thread, target, context, next, result),

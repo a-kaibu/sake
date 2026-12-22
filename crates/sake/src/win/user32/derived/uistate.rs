@@ -20,7 +20,7 @@ pub(in crate::win::user32) const WM_UPDATEUISTATE: u32 = 0x0128;
 /// WM_QUERYUISTATE。
 pub(in crate::win::user32) const WM_QUERYUISTATE: u32 = 0x0129;
 /// UIS_INITIALIZE (WM_CHANGEUISTATE の wParam の下の語)。
-pub(super) const UIS_INITIALIZE: u32 = 3;
+pub(in crate::win::user32) const UIS_INITIALIZE: u32 = 3;
 /// UISF_HIDEFOCUS | UISF_HIDEACCEL を UIS_SET で立てる wParam。
 const HIDE_ALL: u32 = 0x0003_0001;
 /// UISF_HIDEFOCUS | UISF_HIDEACCEL。
@@ -71,7 +71,7 @@ pub(in crate::win::user32) fn query(user: &User, hwnd: Hwnd) -> Result<Reply, En
 ///
 /// # 契約
 /// - 拒む: [`changes`] の拒む wParam、0 でない lParam、キーボードの入力の後の UIS_INITIALIZE (Windows で測っていない) なら `End`
-/// - 後: 変わらなければ何も送らず 0。変わるなら、子は親へ WM_CHANGEUISTATE、トップレベルは自分へ WM_UPDATEUISTATE を、両方を立てる UIS_SET の wParam で送って 0 @test(sake::guests stdctl::the_default_host_matches_windows)
+/// - 後: 変わらないか、トップレベルへの UIS_INITIALIZE なら何も送らず 0。変わるなら、子は親へ WM_CHANGEUISTATE、トップレベルは自分へ WM_UPDATEUISTATE を、両方を立てる UIS_SET の wParam で送って 0 @test(sake::guests stdctl::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -81,7 +81,8 @@ pub(in crate::win::user32) fn change(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, [w
     let window = ctx.dll().window(hwnd.0).ok_or(state("UI の状態を替えるウィンドウが無い"))?;
     let family = window.family;
     let changed = changes(wparam, window.cues_hidden).filter(|_| lparam == 0).ok_or(unsupported(API, User32Case::UnmeasuredUiState))?;
-    if !changed {
+    // トップレベルへの UIS_INITIALIZE は何も送らない (Windows 実機 guest/dialog.golden・dxmenu.golden)。
+    if !changed || (wparam == UIS_INITIALIZE && !matches!(family, Family::Child { .. })) {
         return Ok(Reply::Return(0));
     }
     let send = match family {

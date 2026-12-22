@@ -30,9 +30,8 @@ pub(super) fn advance(files: &[FontFile], unit: u16) -> Result<i32, SystemError>
     let (name, ppem) = LINKED;
     for file in files {
         if let Some(face) = file.faces.iter().find(|face| face.english.iter().copied().eq(name.encode_utf16())) {
-            let found = Sized { file, face, size: Ppem { wide: ppem, tall: ppem }, bold: false };
-            let code = u32::from(unit);
-            return found.advance(found.glyph(code)?, code, CodePage::Japanese);
+            let found = Sized { file, face, code_page: CodePage::Japanese, size: Ppem { wide: ppem, tall: ppem }, bold: false };
+            return found.placed(u32::from(unit)).map(|(_, width)| width);
         }
     }
     Err(SystemError::NoFace)

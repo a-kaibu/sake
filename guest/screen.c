@@ -5,6 +5,7 @@
  * - DIB_SussScreenDepth: GetDC(NULL) の画面の DC に 1x1 の CreateCompatibleBitmap を作り、色の無い
  *   GetDIBits を二度呼んで BITMAPINFOHEADER と続く色の欄を書き、DeleteObject、ReleaseDC(NULL)。
  * - DIB_CheckGamma: ウィンドウの DC の GetDeviceGammaRamp。
+ * - 画面の名を渡す EnumDisplaySettingsA とレジストリの設定 (体験版 4907)。
  * - 今の画面の EnumDisplaySettingsA (ENUM_CURRENT_SETTINGS) と、番号の順の全ての画面の設定。
  *
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
@@ -22,6 +23,7 @@ IMPORT BOOL WINAPI EnumDisplaySettingsA(const char *device, DWORD mode, void *de
 #define WS_SDL 0x00CA0000u
 #define CS_OWNDC 0x0020u
 #define ENUM_CURRENT_SETTINGS 0xFFFFFFFFu
+#define ENUM_REGISTRY_SETTINGS 0xFFFFFFFEu
 #define MARK 1234u
 /* DEVMODEA の大きさと、読む欄の位置。 */
 #define DEVMODE_SIZE 156u
@@ -156,6 +158,33 @@ static void check_gamma(HWND window) {
     line("gamma.release", (DWORD)ReleaseDC(window, dc));
 }
 
+/* 装置の名 device の、番号 index の画面の設定。 */
+static void named(const char *name, const char *device, DWORD index) {
+    clear_devmode();
+    SetLastError(MARK);
+    put(name);
+    put_value("", (DWORD)EnumDisplaySettingsA(device, index, devmode));
+    put_value(" error", GetLastError());
+    put_mode();
+    put("\r\n");
+}
+
+/* 画面の名を渡す形と、レジストリの設定 (体験版 4907 は GetAdapterIdentifier の DeviceName の設定をレジストリから読む)。 */
+static void devices(void) {
+    static const char DISPLAY[] = "\\\\.\\DISPLAY1";
+    named("registry", NULL, ENUM_REGISTRY_SETTINGS);
+    named("named.registry", DISPLAY, ENUM_REGISTRY_SETTINGS);
+    named("named.current", DISPLAY, ENUM_CURRENT_SETTINGS);
+    named("named.first", DISPLAY, 0);
+    named("named.last", DISPLAY, 38);
+    named("named.end", DISPLAY, 39);
+    named("lower.current", "\\\\.\\display1", ENUM_CURRENT_SETTINGS);
+    named("missing.current", "\\\\.\\DISPLAY9", ENUM_CURRENT_SETTINGS);
+    named("missing.registry", "\\\\.\\DISPLAY9", ENUM_REGISTRY_SETTINGS);
+    named("empty.current", "", ENUM_CURRENT_SETTINGS);
+    named("monitor.current", "DISPLAY1", ENUM_CURRENT_SETTINGS);
+}
+
 static void modes(void) {
     DWORD i;
     clear_devmode();
@@ -202,6 +231,7 @@ void entry(void) {
     line("window", window != NULL);
     suss_depth();
     check_gamma(window);
+    devices();
     modes();
     line("destroy", (DWORD)DestroyWindow(window));
     put("screen: exit\r\n");

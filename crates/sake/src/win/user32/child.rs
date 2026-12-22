@@ -191,6 +191,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         size_pending: false,
         unframed: false,
         icons: super::caption::Icons::default(),
+        ime_status_open: false,
         deactivations: 0,
         shutdown_reason: false,
         cues_hidden: hidden_cues,

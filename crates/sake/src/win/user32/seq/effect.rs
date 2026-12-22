@@ -73,8 +73,6 @@ pub enum Effect {
         /// 非活性の色で描くか。
         inactive: bool,
     },
-    /// 移す先の長方形へ、大きさを変えずにウィンドウとクライアントを動かす (WM_NCCALCSIZE を送らない。Windows 実機 guest/swpmenu.golden)。
-    Shift(Hwnd),
     /// 移す先の長方形 ([`crate::win::user32::User::placing`]) を忘れる (長方形の変わらない MoveWindow の WM_WINDOWPOSCHANGING の後)。
     Unplace(Hwnd),
     /// 拡張様式を替える (WM_STYLECHANGING と WM_STYLECHANGED の間。DragAcceptFiles)。
@@ -98,4 +96,17 @@ pub enum Effect {
         /// 止めるか。
         disabled: bool,
     },
+    /// Z 順の先頭へ置く。
+    Raise(Hwnd),
+    /// 描いたウィンドウの面をホストへ見せる ([`crate::win::user32::paint::present`])。
+    Present(Hwnd),
+    /// 押しボタンを既定にするか、既定をやめる。
+    Default {
+        /// 押しボタン。
+        hwnd: Hwnd,
+        /// 既定か。
+        default: bool,
+    },
+    /// 移す先の長方形 ([`crate::win::user32::User::placing`]) へ、子孫も一緒に移す。
+    Move(Hwnd),
 }

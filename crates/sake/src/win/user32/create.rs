@@ -234,6 +234,7 @@ fn create_top(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12], family: super::Famil
         size_pending: placement.overlapped,
         unframed: false,
         icons: super::caption::Icons::default(),
+        ime_status_open: false,
         deactivations: 0,
         shutdown_reason: false,
         cues_hidden: false,

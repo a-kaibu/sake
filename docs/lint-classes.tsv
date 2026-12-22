@@ -51,6 +51,7 @@ golden-on-windows	意味
 guards-tested	方針	Pin を試験へ移した約束
 guest-seh	意味	
 guest-shared-answers	意味	
+guest-stack-depth	意味	
 guest-stdout	体裁	ゲストの書き方の決まり
 guest-text	番人	ゲストの UTF-16 は sake::text の Wide・Wtf8 (String を作らない型) で持ち、HostPath と Listed::name は Wtf8。規則は型に String への道を足すこと、String に戻すこと、単位を一つずつ char にすることを止める
 guest-width-error	意味	

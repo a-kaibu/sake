@@ -135,6 +135,18 @@ pub fn shared_cursor(cursor: super::cursor::Shared) -> Option<Hcursor> {
     handle_of(Kind::Cursor, cursor.number())
 }
 
+/// アプリケーションの絵 (LoadIconA(NULL, IDI_APPLICATION)) の共有のハンドル。
+///
+/// # 契約
+/// - 後: 0 でない共有のハンドル @test(sake::guests dxsound::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルは表の値 (引くだけ)
+#[must_use]
+#[flux_rs::spec(fn() -> u32)]
+pub fn application_icon() -> u32 {
+    handle_of(Kind::Icon, 32512).map_or(0, |handle| handle.0)
+}
+
 /// LoadIconA・LoadCursorA。
 ///
 /// # 契約
@@ -261,7 +273,7 @@ pub(super) enum Copied {
 ///
 /// # 契約
 /// - 拒む: クラスが使ううちに DestroyIcon したアイコン (Windows で測っていない) ならその場合
-/// - 後: 標準のアイコンは ERROR_INVALID_HANDLE、資源のアイコンは 0、CreateIcon のアイコンは変えない。アイコンでない (壊したアイコンも) なら [`Copied::Nothing`] @test(sake::guests iconown::the_default_host_matches_windows)
+/// - 後: 標準のアイコンと ExtractIconA の資源のアイコン (guest/dxutwin.golden) は ERROR_INVALID_HANDLE、LoadIconA の資源のアイコンは 0、CreateIcon のアイコンは変えない。アイコンでない (壊したアイコンも) なら [`Copied::Nothing`] @test(sake::guests iconown::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hcursor) -> Result<Copied, User32Case>)]
@@ -269,6 +281,7 @@ pub(super) fn copied(user: &User, source: Hcursor) -> Result<Copied, User32Case>
     Ok(match standing(user, source) {
         Standing::Stock => Copied::Made(Some(WinError::INVALID_HANDLE)),
         Standing::Loaded => Copied::Made(Some(WinError::SUCCESS)),
+        Standing::Created if matches!(user.cursors.created.get(&source), Some(super::picture::Picture::Resource(..))) => Copied::Made(Some(WinError::INVALID_HANDLE)),
         Standing::Created => Copied::Made(None),
         Standing::Made | Standing::Cursor | Standing::Nothing => Copied::Nothing,
         Standing::Held => return Err(User32Case::DestroyedClassIcon),

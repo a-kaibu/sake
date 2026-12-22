@@ -208,7 +208,7 @@ fn styles(hwnd: Hwnd, index: u32, value: u32) -> [Step; 2] {
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Edition, Creation) -> Result<Reply, End>)]
 pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, edition: Edition, creation: Creation) -> Result<Reply, End> {
     let api = Base::RichEdit(edition).proc_name();
-    let text = match super::super::control::control_text(ctx, api, creation.title)? {
+    let text = match super::super::control::messages::control_text(ctx, api, creation.title)? {
         Ok(text) => text,
         Err(reply) => return Ok(reply),
     };
@@ -369,7 +369,7 @@ pub(super) fn message(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rich: RichText, [
         WM_DESTROY | WM_NCDESTROY => ctx.fail(WinError::SUCCESS, 0),
         WM_SETFONT => ctx.fail(WinError::INVALID_HANDLE, 1),
         WM_SETTEXT => {
-            let text = match super::super::control::control_text(ctx, api, lparam)? {
+            let text = match super::super::control::messages::control_text(ctx, api, lparam)? {
                 Ok(text) => text,
                 Err(reply) => return Ok(reply),
             };
