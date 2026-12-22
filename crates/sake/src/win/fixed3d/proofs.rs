@@ -6,7 +6,7 @@ use super::clip::fan;
 use super::color::{bounded, byte, bytes, color, quantized, share};
 use super::draw::Shape;
 use super::pixel::Grain;
-use super::texgen::volume;
+use super::texgen::{Coordinates, Stray, volume};
 use super::texture::Address;
 use super::triangle::turned;
 use super::vertex::{Layout, Values};
@@ -232,4 +232,24 @@ fn fixed3d_pieces() {
     assert_eq!(Shape::Fan.faces(&order), [[1, 2, 0], [2, 3, 0], [3, 4, 0]]);
     assert!(Shape::Fan.faces(&[]).is_empty());
     assert!(Shape::Fan.points(&order).is_empty() && Shape::Fan.edges(&order).is_empty() && Shape::LineStrip.faces(&order).is_empty());
+}
+
+/// 二つの段の作り方の全ての組で、無い組は、座標を作るか行列を通す初めの段で決まる値を読む。
+#[kani::proof]
+#[kani::unwind(4)]
+fn fixed3d_strays() {
+    let count = kani::any::<u32>() % 9;
+    let words = || (kani::any::<u32>() % 4, kani::any::<u32>() % 8, kani::any::<bool>());
+    let of = |(origin, set, moved): (u32, u32, bool)| Coordinates::of(origin << 16 | set, if moved { 2 } else { 0 }, [0.0; 16]);
+    let (a, b) = (words(), words());
+    let made = of(a).zip(of(b));
+    assert!(made.is_some());
+    let Some((ahead, last)) = made else { return };
+    assert_eq!(ahead.strays(count), a.0 == 0 && !a.2 && a.1 >= count);
+    let works = |(origin, set, moved): (u32, u32, bool)| origin != 0 || moved && set < count;
+    match Stray::of([ahead, last].into_iter(), count) {
+        Stray::Zero => assert!(!works(a) && !works(b)),
+        Stray::First => assert!(works(a) || works(b) && b.0 == 0),
+        Stray::Made(_) => assert!(!works(a) && b.0 != 0),
+    }
 }

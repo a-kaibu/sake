@@ -241,11 +241,12 @@ fixed3d_blocks	5	任意の端の色とアルファと全ての番号
 fixed3d_bounds	1	任意の 32 ビットのビット列
 fixed3d_bytes_return	5	任意の 8 ビットの段と 1 から 8 の桁数と、任意の色の語
 fixed3d_depths	1	任意の 32 ビットのビット列
+fixed3d_fans	40	扇の、二つから五つの頂点の多角形。長い多角形は guest/d3d8scene.c の縦断試験
 fixed3d_layouts	10	任意の 32 ビットの頂点の形
 fixed3d_pieces	74	五つの番号の並びと、全ての形
 fixed3d_products	1	任意の 8 ビットの値と割合
 fixed3d_shapes	4	任意の番号と 16 ビットまでの数
-fixed3d_fans	40	扇の、二つから五つの頂点の多角形。長い多角形は guest/d3d8scene.c の縦断試験
+fixed3d_strays	4	二つの段の座標の作り方の全て。組の番号は 0 から 7、頂点の組は 0 から 8 個
 fixed3d_turns	26	16 ビットの整数の三つの値の全て
 fixed3d_values	35	16 ビットの整数の値と任意の段の番号
 fixed3d_volumes	5	対角の行列の、8 ビットの整数の二つの成分の全て。一般の行列は guest/d3d8rules.c の縦断試験

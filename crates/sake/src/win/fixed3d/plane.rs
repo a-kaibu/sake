@@ -127,6 +127,20 @@ impl Slopes {
 }
 
 impl Near {
+    /// 頂点の値 `values` の、補間する一揃い。
+    ///
+    /// # 契約
+    /// - 後: 遠近の値に同次の座標の逆数を掛けた一揃い。割らないならそのまま @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(Self, Values) -> Values)]
+    pub(super) fn weighed(self, values: Values) -> Values {
+        match self {
+            Near::Even => values,
+            Near::Divided | Near::Scaled => values.weighed(values.rhw()),
+        }
+    }
+
     /// 同次の座標の逆数の平面 `rhw` の、位置 `at` での重み。
     ///
     /// # 契約

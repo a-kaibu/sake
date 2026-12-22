@@ -267,6 +267,7 @@ impl Brush<'_> {
         let [x, y] = vertex.place;
         let [across, down] = self.window.clone();
         let (columns, rows) = (point(x, vertex.size, across), point(y, vertex.size, down));
+        let vertex = vertex.cropped(&self.pipeline.view);
         for row in rows {
             for column in columns.clone() {
                 let along = |pixel: u16, at: f32| (f32::from(pixel) - at) / vertex.size.drawn + 0.5;

@@ -1,10 +1,9 @@
 //! 三角形を描く先の中へ切る。線は [`super::segment`] が切る。
 //!
-//! 節: D3D8.CLIP.NDC (変換した頂点は、描く先の端を ±1 とする位置へ直して、外へ出た辺だけを左・右・上・下の順に切る)、D3D9.DRAW.XYZ.CLIP (変換する
+//! 節: D3D8.CLIP.NDC (変換した頂点は、描く先の端を ±1 とする位置へ直して、外へ出た辺だけを左・右・上・下の順に切る。位置には同次の座標を掛ける)、D3D9.DRAW.XYZ.CLIP (変換する
 //! 頂点は切り取りの空間で切る)、D3D8.CLIP.MADE (作った頂点は端の外へ出ない)、D3D8.CLIP.DEPTH (手前と奥は、左右と上下より先に切る)。
 //! 切った多角形は扇に分ける。
 
-use super::cover::{places, snap};
 use super::vertex::{Values, View};
 
 /// 切る多角形の頂点。
@@ -36,8 +35,8 @@ pub(super) enum Side {
     Far,
 }
 
-/// 横と縦の、切る順の辺。
-pub(super) const SIDES: [Side; 4] = [Side::Left, Side::Right, Side::Top, Side::Bottom];
+/// 横と縦の、変換する頂点を切る順の辺。
+pub(super) const SIDES: [Side; 4] = [Side::Left, Side::Right, Side::Bottom, Side::Top];
 /// 奥行の、切る順の面。
 pub(super) const DEPTHS: [Side; 2] = [Side::Near, Side::Far];
 
@@ -53,8 +52,8 @@ impl Side {
         match self {
             Side::Left => w + x,
             Side::Right => w - x,
-            Side::Top => w + y,
-            Side::Bottom => w - y,
+            Side::Top => w - y,
+            Side::Bottom => w + y,
             Side::Near => z,
             Side::Far => w - z,
         }
@@ -178,14 +177,15 @@ pub(super) fn fits(places: &[[f32; 2]; 3], [width, height]: [f32; 2]) -> bool {
     places.iter().all(|[x, y]| (-0.5..=width).contains(x) && (-0.5..=height).contains(y))
 }
 
-/// 画面の三角形 `corners` を大きさ `size` の描く先で切った、1/256 画素へ置き直した三角形の並び。
+/// 描く先 `view` の、画面の三角形 `corners` を切った、切り取りの空間の多角形。
 ///
 /// # 契約
-/// - 後: 外 (負か、大きさを超える) に頂点のある辺だけを、画素の端で切った多角形の、扇の三角形 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: 外 (負か、大きさを超える) に頂点のある辺だけを、左、右、上、下の順に、画素の端で切った多角形 (D3D8.CLIP.NDC) @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(&[Corner<[f32; _]>; _], [f32; _]) -> Vec<[Corner<[f32; _]>; _]>)]
-pub(super) fn on_screen(corners: &[Corner<[f32; 2]>; 3], [width, height]: [f32; 2]) -> Vec<[Corner<[f32; 2]>; 3]> {
+#[flux_rs::spec(fn(&[Corner<[f32; _]>; _], &View) -> Vec<Corner<[f32; _]>>)]
+pub(super) fn on_screen(corners: &[Corner<[f32; 2]>; 3], view: &View) -> Vec<Corner<[f32; 4]>> {
+    let [width, height] = [view.width, view.height].map(f32::from);
     let leaves = |side: Side, [x, y]: [f32; 2]| match side {
         Side::Left => x < 0.0,
         Side::Right => x > width,
@@ -193,16 +193,14 @@ pub(super) fn on_screen(corners: &[Corner<[f32; 2]>; 3], [width, height]: [f32; 
         Side::Bottom => y > height,
         Side::Near | Side::Far => false,
     };
-    let sides: Vec<Side> = SIDES.into_iter().filter(|side| corners.iter().any(|corner| leaves(*side, corner.place))).collect();
-    // 描く先の端を ±1 とする位置へ直し、切ってから戻す (D3D8.CLIP.NDC)。
+    let sides: Vec<Side> = [Side::Left, Side::Right, Side::Top, Side::Bottom].into_iter().filter(|side| corners.iter().any(|corner| leaves(*side, corner.place))).collect();
     let (across, down) = (width / 2.0, height / 2.0);
-    let (middle, center) = (across - 0.5, down - 0.5);
-    let shares = corners.map(|Corner { place: [x, y], values }| Corner { place: [(x - middle) * (1.0 / across), (y - center) * (1.0 / down), 0.0, 1.0], values });
-    let polygon: Vec<Corner<[f32; 2]>> = within(shares, &sides)
-        .into_iter()
-        .map(|Corner { place: [x, y, _, _], values }| Corner { place: places(snap([x * across + middle, y * down + center])), values })
-        .collect();
-    fan(&polygon)
+    let spread = corners.map(|Corner { place: [x, y], values }| {
+        let w = 1.0 / values.rhw();
+        let (right, below) = ((x - (across - 0.5)) * (1.0 / across), (y - (down - 0.5)) * (1.0 / down));
+        Corner { place: [right * w, -(below * w), values.depth() * w, w], values }
+    });
+    within(spread, &sides)
 }
 
 /// 凸の多角形 `polygon` を扇に分けた三角形。

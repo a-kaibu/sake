@@ -103,7 +103,7 @@ static DWORD draw(void) {
 }
 
 static void scenes(void) {
-    static const DWORD unsettled[] = {0xFFFFFFFF};
+    static const DWORD unsettled[] = {0x28, 0xA6, 0xE4};
     void *depth = NULL;
     DWORD i, k;
     line("depth", SLOT(CALL5, dev, DEVICE8_CREATE_DEPTH_STENCIL_SURFACE)(dev, SIDE, SIDE, 75, 0, (DWORD)&depth));

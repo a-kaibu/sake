@@ -215,6 +215,15 @@ impl Argument {
         };
         Some(Argument { source, replicate: word & 0x20 != 0, complement: word & 0x10 != 0 })
     }
+
+    /// 色 `source` を、印を付けずに読む引数。
+    ///
+    /// # 契約
+    /// - 後: 二つの印のどちらも無い引数 @test(sake::guests d3d8rules::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Source) -> Self)]
+    const fn plain(source: Source) -> Self {
+        Argument { source, replicate: false, complement: false }
+    }
 }
 
 /// 色かアルファの一つの演算と、読む引数。
@@ -315,7 +324,7 @@ impl<'a> Stage<'a> {
     /// # 契約
     /// - 後: 色の演算が DISABLE でなければ真。テクスチャの無い段は、色の演算がテクスチャの引数を読むなら使わない (凹凸の演算は読まない) @test(sake::guests d3d8scene::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self) -> bool)]
-    fn is_on(&self) -> bool {
+    pub(super) fn is_on(&self) -> bool {
         let operation = self.color.operation;
         let reads = self.color.uses(Source::Texture) && !matches!(operation, Operation::Bump { .. });
         operation != Operation::Disable && (self.texture.is_some() || !reads)
@@ -599,13 +608,14 @@ impl Step<'_> {
             return [((part(ar, br) + part(ag, bg) + part(ab, bb)) * 4.0).clamp(0.0, 1.0); 4];
         }
         let first = self.index == 0;
+        let [_, left, right] = color.arguments;
+        // 無い反射の色のアルファは 1 だが、二つ目の引数が D3DRS_TEXTUREFACTOR の色なら 0 (D3D8.STAGE.BARE)。
+        let is_bare = !registers.shines && left == Some(Argument::plain(Source::Specular)) && right == Some(Argument::plain(Source::Factor));
         let ([zr, zg, zb, _], [or, og, ob, oa], [tr, tg, tb, _]) = (zero, one, two);
         let [cr, cg, cb, ca] = registers.current;
         let of = |arguments: [f32; 3], current: f32| {
             let special = || if let Operation::Pair(pair) = color.operation {
-                let [_, one, _] = color.arguments;
-                let [_, _, _, own] = registers.read(one, Part::Alpha);
-                pair.value(arguments, if pair == Pair::AlphaAddColor { own } else { oa })
+                pair.value(arguments, if is_bare { 0.0 } else { oa })
             } else if first {
                 0.0
             } else {

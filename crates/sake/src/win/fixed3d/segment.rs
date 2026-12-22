@@ -111,9 +111,9 @@ impl Segment {
         let (ends, moved) = in_space(ends, view)?;
         let shift = if moved { -0.5 } else { 0.0 };
         let [(from, one), (to, two)] = ends.map(|Corner { place, values }| {
-            let [_, _, _, w] = place;
+            let [_, _, z, w] = place;
             let rhw = 1.0 / w;
-            (snap(view.screen(place, rhw, shift)), values.with_rhw(rhw).weighed(rhw))
+            (snap(view.screen(place, rhw, shift)), values.set_at(view.depth(z, rhw), rhw).weighed(rhw))
         });
         Some(Segment { ends: [from, to], values: [one, two], near: Near::Scaled })
     }
@@ -133,8 +133,8 @@ impl Segment {
             return None;
         }
         let ([ax, ay], [bx, by]) = (start, end);
-        let near = [a, b].iter().any(|vertex| vertex.values.rhw() != 1.0);
-        let [one, two] = [a, b].map(|vertex| if near { vertex.values.weighed(vertex.values.rhw()) } else { vertex.values });
+        let near = if [a, b].iter().any(|vertex| vertex.values.rhw() != 1.0) { Near::Divided } else { Near::Even };
+        let [one, two] = [a, b].map(|vertex| near.weighed(vertex.values));
         let is_cut = a.leaves(view) || b.leaves(view);
         let at = |t: f32, own: bool| {
             let (place, values) = if t == 0.0 {
@@ -149,7 +149,7 @@ impl Segment {
         };
         let [first, last] = inside(start, end, size)?;
         let ((from, one), (to, two)) = (at(first, is_cut || a.cut), at(last, is_cut || b.cut));
-        Some(Segment { ends: [from, to], values: [one, two], near: if near { Near::Divided } else { Near::Even } })
+        Some(Segment { ends: [from, to], values: [one, two], near })
     }
 }
 

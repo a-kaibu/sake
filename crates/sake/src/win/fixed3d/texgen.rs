@@ -1,6 +1,7 @@
 //! 段のテクスチャの座標の作り方: 頂点の組か、カメラの空間の位置と法線から作り、テクスチャの行列に通す。
 //!
-//! 節: D3D9.STAGE.TCI (段ごとに D3DTSS_TEXCOORDINDEX の組。頂点に無い組は 0)、D3D9.STAGE.TCIGEN、D3D9.STAGE.TEXXFORM (変換した頂点には掛けない)。
+//! 節: D3D9.STAGE.TCI (段ごとに D3DTSS_TEXCOORDINDEX の組)、D3D8.STAGE.STRAY (頂点に無い組の読む値)、D3D9.STAGE.TCIGEN、D3D9.STAGE.TEXXFORM
+//! (変換した頂点には掛けない)。
 
 use crate::win::single::narrow;
 
@@ -74,6 +75,56 @@ pub(in crate::win) struct Coordinates {
     transform: Option<Transform>,
 }
 
+/// 変換する頂点に無い組を、行列を通さずに読む段の座標 (D3D8.STAGE.STRAY)。
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Stray {
+    /// 0。
+    Zero,
+    /// 頂点の初めの組。組の無い頂点なら、変換する前の位置の横と縦。
+    First,
+    /// 作り方の作る座標。
+    Made(Coordinates),
+}
+
+impl Stray {
+    /// 段の作り方 `stages` (初めの無効な段より前) で描く、組が `count` 個の頂点の読み方。
+    ///
+    /// # 契約
+    /// - 後: 作るか行列を通す初めの段が 0 番か頂点の組の段なら `First`、後の段で位置か法線から作るなら `Made`、無ければ `Zero` @test(sake::guests d3d8rules::the_default_host_matches_windows) @kani(fixed3d_strays)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (番号と比べるだけ)
+    #[flux_rs::spec(fn(I, u32) -> Self)]
+    pub(super) fn of<I: Iterator<Item = Coordinates>>(stages: I, count: u32) -> Self {
+        for (index, coordinates) in stages.enumerate() {
+            match (coordinates.origin, coordinates.transform) {
+                (Origin::Set, None) => {}
+                (Origin::Set, Some(_)) if coordinates.set >= count => {}
+                (Origin::Set, Some(_)) => return Stray::First,
+                (Origin::Normal | Origin::Position | Origin::Reflection, _) if index == 0 => return Stray::First,
+                (Origin::Normal | Origin::Position | Origin::Reflection, _) => return Stray::Made(coordinates),
+            }
+        }
+        Stray::Zero
+    }
+
+    /// 位置の語 `place`、組 `sets`、カメラの空間の値 `seen` の頂点で読む座標。
+    ///
+    /// # 契約
+    /// - 後: 読み方の座標 @test(sake::guests d3d8rules::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 組はどれでも (無ければ位置)
+    #[flux_rs::spec(fn(&Self, &[u32], &[&[u32]], &Seen) -> [f32; _])]
+    pub(super) fn read(&self, place: &[u32], sets: &[&[u32]], seen: &Seen) -> [f32; 3] {
+        let first = Coordinates { set: 0, origin: Origin::Set, transform: None };
+        match self {
+            Stray::Zero => [0.0, 0.0, 1.0],
+            Stray::First if sets.is_empty() => first.passed(&[place]),
+            Stray::First => first.passed(sets),
+            Stray::Made(coordinates) => coordinates.made(sets, seen),
+        }
+    }
+}
+
 /// 頂点の座標の元になる値。
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Seen {
@@ -121,6 +172,17 @@ impl Coordinates {
     pub(super) fn passed(&self, sets: &[&[u32]]) -> [f32; 3] {
         let [u, v, _, _] = row(sets, self.set);
         [u, v, 1.0]
+    }
+
+    /// 組が `count` 個の頂点に無い組を、行列を通さずに読むか。
+    ///
+    /// # 契約
+    /// - 後: 行列の無い組の作り方で、番号が `count` 以上なら真 @kani(fixed3d_strays)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (番号と比べるだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> bool)]
+    pub(super) const fn strays(&self, count: u32) -> bool {
+        matches!((self.origin, self.transform), (Origin::Set, None)) && self.set >= count
     }
 
     /// 変換する頂点の座標 (横、縦、割る値)。`sets` は頂点の組、`seen` はカメラの空間の値。

@@ -1,6 +1,6 @@
 /*
- * Direct3D 8 の画素の規則のシナリオ (d3d8)。標本・二つのテクスチャを見る演算・段の重ね・混ぜ・霧・段の答えの切り詰め・頂点を分け合う番号の
- * 規則を一つずつ効かせた描画を乱数で作り、描く先の画素の FNV-1a を書く。
+ * Direct3D 8 の画素の規則のシナリオ (d3d8)。標本・二つのテクスチャを見る演算・段の重ね・混ぜ・霧・段の答えの切り詰め・頂点を分け合う番号・
+ * 頂点に無い座標と反射の色の規則を一つずつ効かせた描画を乱数で作り、描く先の画素の FNV-1a を書く。
  */
 #include "d3d8scene.h"
 
@@ -279,12 +279,59 @@ static DWORD spilled(DWORD i) {
     return even(&placed[2]);
 }
 
+/* 無い組を読む段。前の段の座標の作り方と、前の段がテクスチャを持つかを変える。 */
+static DWORD strayed(DWORD i) {
+    static const DWORD made[] = {0, 1, 0x20000, 0x20001, 0, 0x20000};
+    static const VERTEX *forms[] = {&open[1], &open[2], &open[0]};
+    const VERTEX *form = forms[i % 4 == 3 ? 2 : i & 1];
+    DWORD last = 1 + below(2);
+    DWORD k;
+    plain();
+    matrices();
+    for (k = 0; k <= last; k++) {
+        still(k, 3);
+        stage(k, 11, k == last ? 1 : made[below(COUNT(made))]);
+        stage(k, 24, k == last ? 0 : rare(2) ? 2 : 0);
+        call2(DEVICE8_SET_TEXTURE, k, k == last || rare(2) ? (DWORD)textures[below(TEXTURES)] : 0);
+        stage(k, 1, 2);
+        stage(k, 2, k == last ? 2 : 0);
+        stage(k, 4, 2);
+        stage(k, 5, k == last ? 2 : 0);
+    }
+    end_stage(last + 1);
+    return shape(form, 0, rare(2));
+}
+
+/* 反射の色の無い頂点の反射の色を、アルファも使う演算の一つ目の引数で読む。 */
+static DWORD bared(DWORD i) {
+    static const VERTEX forms[] = {{0x144, 7}, {0x104, 6}, {0x44, 5}, {0x244, 9}};
+    static const DWORD reads[] = {4, 4, 4, 0x24, 0x14, 0x34};
+    const VERTEX *form = &forms[below(4)];
+    DWORD at = below(3);
+    DWORD k;
+    plain();
+    for (k = 0; k <= at; k++) {
+        combine(k, 1, 26);
+        combine(k, 4, 27);
+        still(k, 1);
+        call2(DEVICE8_SET_TEXTURE, k, rare(2) || form->fvf < 0x100 ? 0 : (DWORD)textures[below(TEXTURES)]);
+    }
+    stage(at, 1, 18 + i % 4);
+    stage(at, 2, reads[below(6)]);
+    if (rare(3)) {
+        stage(at, 3, 3);
+    }
+    end_stage(at + 1);
+    render(29, rare(3));
+    return even(form);
+}
+
 typedef DWORD (*FAMILY)(DWORD);
 
 void entry(void) {
-    static const FAMILY families[] = {fetch, share, combined, mixed, foggy, clamped, reversed, shared, spilled};
-    static const DWORD counts[] = {144, 40, 120, 64, 24, 64, 12, 80, 120};
-    static const DWORD unsettled[] = {0xFFFFFFFF};
+    static const FAMILY families[] = {fetch, share, combined, mixed, foggy, clamped, reversed, shared, spilled, strayed, bared};
+    static const DWORD counts[] = {144, 40, 120, 64, 24, 64, 12, 80, 120, 120, 80};
+    static const DWORD unsettled[] = {0x10016, 0x10020};
     static const DWORD whole[6] = {0, 0, SIDE, SIDE, 0, ONE};
     DWORD f, i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);

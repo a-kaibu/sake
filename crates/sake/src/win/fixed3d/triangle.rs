@@ -75,30 +75,26 @@ impl Brush<'_> {
         let view = &self.pipeline.view;
         let from = turned(corners, |vertex| vertex.left(view)).map(|vertex| Corner { place: vertex.clip.unwrap_or_default(), values: vertex.values });
         let Some(polygon) = clip::in_space(&from, view) else {
-            self.perspective(target, corners, flat);
+            self.perspective(target, corners, Near::Scaled, flat);
             return;
         };
         let polygon: Vec<Vertex> = polygon.into_iter().map(|corner| Vertex::cornered(corner, view, -0.5)).collect();
         for piece in clip::fan(&polygon) {
             if self.pipeline.cull.keeps(area(&piece)) {
-                self.perspective(target, piece, flat);
+                self.perspective(target, piece, Near::Scaled, flat);
             }
         }
     }
 
-    /// 画面の中の、変換する頂点の三角形を描く。
+    /// 画面の中の、切り取りの空間に位置のある三角形を描く。`near` は遠近の値の戻し方。
     ///
     /// # 契約
-    /// - 後: 切り取りの空間で一番左の頂点から始めた平面の値で描いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 切り取りの空間で一番左の頂点から始めた、1/256 画素へ置いた頂点の平面の値で描いた @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
-    #[flux_rs::spec(fn(&Self, &mut Target, [Vertex; _], Option<[f32; _]>))]
-    fn perspective(&self, target: &mut Target<'_>, corners: [Vertex; 3], flat: Option<Rgba>) {
+    #[flux_rs::spec(fn(&Self, &mut Target, [Vertex; _], Near, Option<[f32; _]>))]
+    fn perspective(&self, target: &mut Target<'_>, corners: [Vertex; 3], near: Near, flat: Option<Rgba>) {
         let corners = turned(corners, |vertex| vertex.clip.map_or(0.0, |[x, _, _, _]| x));
-        let snapped = corners.map(|vertex| snap(vertex.place));
-        let places = Places::new(snapped.map(places));
-        let weighed = corners.map(|vertex| vertex.values.weighed(vertex.values.rhw()));
-        let planes = Values::gathered(weighed.each_ref(), |values| places.plane(values));
-        self.fill(target, snapped, &Slopes { planes, near: Near::Scaled, flat });
+        self.surface(target, &corners.map(|vertex| Vertex { place: places(snap(vertex.place)), ..vertex }), near, flat);
     }
 
     /// 変換した頂点の三角形を描く。
@@ -108,25 +104,32 @@ impl Brush<'_> {
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Option<[f32; _]>))]
     fn placed(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<Rgba>) {
-        let is_near = corners.iter().any(|vertex| vertex.values.rhw() != 1.0);
-        let near = if is_near { Near::Divided } else { Near::Even };
-        let View { width, height, .. } = self.pipeline.view;
-        let size = [width, height].map(f32::from);
-        let corners = turned(*corners, |vertex| vertex.left(&self.pipeline.view))
-            .map(|vertex| Corner { place: vertex.place, values: if is_near { vertex.values.weighed(vertex.values.rhw()) } else { vertex.values } });
-        let mut paint = |piece: [Corner<[f32; 2]>; 3]| {
-            let places = Places::new(piece.map(|corner| corner.place));
-            let values = piece.each_ref().map(|corner| &corner.values);
-            let surface = Slopes { planes: Values::gathered(values, |values| places.plane(values)), near, flat };
-            self.fill(target, piece.map(|corner| snap(corner.place)), &surface);
-        };
-        if clip::fits(&corners.map(|corner| corner.place), size) {
-            paint(corners);
-        } else {
-            for piece in clip::on_screen(&corners, size) {
-                paint(piece);
-            }
+        // 変換した頂点の位置は、ビューポートの左上から測ってあり、奥行はそのまま画面の値。
+        let view = View { x: 0, y: 0, near: 0.0, far: 1.0, ..self.pipeline.view };
+        let near = if corners.iter().any(|vertex| vertex.values.rhw() != 1.0) { Near::Divided } else { Near::Even };
+        let corners = turned(*corners, |vertex| vertex.left(&view));
+        let whole = corners.map(|vertex| Corner { place: vertex.place, values: vertex.values });
+        if clip::fits(&corners.map(|vertex| vertex.place), [view.width, view.height].map(f32::from)) {
+            self.surface(target, &corners, near, flat);
+            return;
         }
+        let polygon: Vec<Vertex> = clip::on_screen(&whole, &view).into_iter().map(|corner| Vertex::cornered(corner, &view, -0.5)).collect();
+        for piece in clip::fan(&polygon) {
+            self.perspective(target, piece, near, flat);
+        }
+    }
+
+    /// 頂点 `corners` の三角形を、頂点の値の平面で描く。
+    ///
+    /// # 契約
+    /// - 後: 覆う画素が平面の値の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 変える: target
+    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Near, Option<[f32; _]>))]
+    fn surface(&self, target: &mut Target<'_>, corners: &[Vertex; 3], near: Near, flat: Option<Rgba>) {
+        let places = Places::new(corners.map(|vertex| vertex.place));
+        let values = corners.map(|vertex| near.weighed(vertex.values));
+        let planes = Values::gathered(values.each_ref(), |values| places.plane(values));
+        self.fill(target, corners.map(|vertex| snap(vertex.place)), &Slopes { planes, near, flat });
     }
 
     /// 頂点 `corners` の三角形の、ビューポートの中の画素を描く。

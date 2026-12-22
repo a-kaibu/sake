@@ -6,7 +6,7 @@
 use super::clip::{Corner, DEPTHS, SIDES, Side};
 use super::color::{Rgba, byte, color, share};
 use super::stage::{STAGES, Stage};
-use super::texgen::{Matrix, Seen, product, through, turned};
+use super::texgen::{Matrix, Seen, Stray, product, through, turned};
 
 /// 補間する値の数: 奥行、同次の座標の逆数、色、反射の色、段ごとの座標の横・縦・割る値。
 const COUNT: usize = 34;
@@ -76,15 +76,16 @@ impl Values {
         self
     }
 
-    /// 同次の座標の逆数を `rhw` に替えた一揃い。
+    /// 奥行を `depth`、同次の座標の逆数を `rhw` に替えた一揃い。
     ///
     /// # 契約
     /// - 後: 他の値は変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(Self, f32) -> Self)]
-    pub(super) const fn with_rhw(mut self, rhw: f32) -> Self {
-        let [_, place, ..] = &mut self.0;
+    #[flux_rs::spec(fn(Self, f32, f32) -> Self)]
+    pub(super) const fn set_at(mut self, depth: f32, rhw: f32) -> Self {
+        let [z, place, ..] = &mut self.0;
+        *z = depth;
         *place = rhw;
         self
     }
@@ -226,14 +227,14 @@ impl Vertex {
     /// 切り取りの空間の頂点 `corner` を、画面 `view` に置いた頂点。`shift` は左上の端に足す値。
     ///
     /// # 契約
-    /// - 後: 同次の座標の逆数も作り直した頂点 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 奥行と同次の座標の逆数も、位置から作り直した頂点 (D3D8.CLIP.DEPTH) @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 位置はどの値でも
     #[flux_rs::spec(fn(Corner<[f32; _]>, &View, f32) -> Self)]
     pub(super) fn cornered(Corner { place, values }: Corner<[f32; 4]>, view: &View, shift: f32) -> Self {
-        let [_, _, _, w] = place;
+        let [_, _, z, w] = place;
         let rhw = 1.0 / w;
-        Vertex { place: view.screen(place, rhw, shift), values: values.with_rhw(rhw), clip: Some(place), size: PointSize { raw: 1.0, drawn: 1.0 }, cut: false }
+        Vertex { place: view.screen(place, rhw, shift), values: values.set_at(view.depth(z, rhw), rhw), clip: Some(place), size: PointSize { raw: 1.0, drawn: 1.0 }, cut: false }
     }
 
     /// ビューポート `view` の外か。
@@ -247,6 +248,22 @@ impl Vertex {
             Some(place) => SIDES.iter().chain(&DEPTHS).any(|side| side.beyond(place) < 0.0),
             None => x < 0.0 || y < 0.0 || x > f32::from(view.width) || y > f32::from(view.height),
         }
+    }
+
+    /// 点の頂点が、ビューポート `view` の端で切られるなら、切り取りの空間を通した頂点。
+    ///
+    /// # 契約
+    /// - 後: 変換した頂点の点の四角がビューポートの外へ出れば、同次の座標の逆数を作り直して掛けて戻した値 (D3D8.CLIP.POINT) @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self, &View) -> Self)]
+    pub(super) fn cropped(&self, view: &View) -> Self {
+        let half = self.size.drawn / 2.0;
+        let is_in = |at: f32, size: u16| at - half >= 0.0 && at + half <= f32::from(size);
+        let [x, y] = self.place;
+        if self.clip.is_some() || (is_in(x, view.width) && is_in(y, view.height)) {
+            return *self;
+        }
+        let rhw = 1.0 / (1.0 / self.values.rhw());
+        Vertex { values: self.values.weighed(rhw).weighed(1.0 / rhw).set_at(self.values.depth(), rhw), ..*self }
     }
 
     /// ビューポート `view` の、画素の中心から半画素の外の辺 `side` の外か。
@@ -446,16 +463,19 @@ pub(super) struct Placer<'a> {
     points: PointRule,
     /// 段。
     stages: &'a [Stage<'a>; STAGES],
+    /// 頂点に無い組の読み方。
+    stray: Stray,
 }
 
 impl<'a> Placer<'a> {
     /// 形 `layout` の頂点を置くもの。
     ///
     /// # 契約
-    /// - 後: 三つの行列の積を先に作ったもの @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 三つの行列の積と、無い組の読み方を先に決めたもの @test(sake::guests d3d8scene::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Layout, &Space, View, PointRule, &[Stage; _]) -> Self)]
     pub(super) fn new(layout: Layout, space: &'a Space, view: View, points: PointRule, stages: &'a [Stage<'a>; STAGES]) -> Self {
-        Placer { layout, space, whole: product(&product(&space.world, &space.view), &space.projection), view, points, stages }
+        let stray = Stray::of(stages.iter().take_while(|stage| stage.is_on()).map(|stage| stage.coordinates), layout.sets);
+        Placer { layout, space, whole: product(&product(&space.world, &space.view), &space.projection), view, points, stages, stray }
     }
 
     /// バイト `raw` の頂点。
@@ -493,7 +513,9 @@ impl<'a> Placer<'a> {
         let camera = through(through([x, y, z, 1.0], &self.space.world), &self.space.view);
         let turn = |normal: &[u32; 3]| turned(normal.map(f32::from_bits), (&self.space.world, &self.space.view), self.space.unit);
         let seen = Seen { place: camera, normal: normal.first_chunk::<3>().map_or([0.0; 3], turn), local: self.space.local };
-        let sets = self.stages.each_ref().map(|stage| stage.coordinates.made(&sets, &seen));
+        let sets = self.stages.each_ref().map(|Stage { coordinates, .. }| {
+            if coordinates.strays(self.layout.sets) { self.stray.read(place, &sets, &seen) } else { coordinates.made(&sets, &seen) }
+        });
         let clip = through([x, y, z, 1.0], &self.whole);
         let [_, _, depth, w] = clip;
         let rhw = 1.0 / w;
@@ -501,7 +523,7 @@ impl<'a> Placer<'a> {
         let far = (ex * ex + ey * ey + ez * ez).sqrt();
         Some(Vertex {
             place: self.view.screen(clip, rhw, 0.0),
-            values: Values::new(self.view.near + (depth * rhw) * (self.view.far - self.view.near), rhw, diffuse, specular, sets),
+            values: Values::new(self.view.depth(depth, rhw), rhw, diffuse, specular, sets),
             clip: Some(clip),
             size: self.points.size(size, Some((far, f32::from(self.view.height)))),
             cut: false,
@@ -510,6 +532,17 @@ impl<'a> Placer<'a> {
 }
 
 impl View {
+    /// 切り取りの空間の奥行 `z` (`rhw` は w の逆数) の、画面の奥行。
+    ///
+    /// # 契約
+    /// - 後: 割った値を、手前から奥への割合にした値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(&Self, f32, f32) -> f32)]
+    pub(super) fn depth(&self, z: f32, rhw: f32) -> f32 {
+        self.near + (z * rhw) * (self.far - self.near)
+    }
+
     /// 切り取りの空間の位置 `clip` (`rhw` は w の逆数) の、画面の位置。`shift` は左上の端に足す値。
     ///
     /// # 契約
