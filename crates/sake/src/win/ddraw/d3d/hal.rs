@@ -77,8 +77,8 @@ pub(in crate::win::ddraw) fn quad(corners: &[[u32; WORDS]; 4], width: u16, heigh
         right: i32::from(texel_edge(from_right, width)?),
         bottom: i32::from(texel_edge(from_bottom, height)?),
     };
-    let same = from.width().filter(|wide| *wide > 0) == to.width() && from.height().filter(|high| *high > 0) == to.height();
-    if same { Some(Transfer { from, to, key: None }) } else { None }
+    let (wide, high) = (from.width().filter(|wide| *wide > 0)?, from.height().filter(|high| *high > 0)?);
+    if to.width() == Some(wide) && to.height() == Some(high) { Some(Transfer { from, to, key: None }) } else { None }
 }
 
 /// 写しの結果を測った装置の状態か: レンダーステートはカリング (22) と照明 (137) の他が既定、テクスチャのステージは段 0 の
