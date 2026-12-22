@@ -292,6 +292,18 @@ kani = "d3d9_layered_values"
 domain = "任意の 8 ビットの元の色と先の色の、アルファ 0 と 255 の A8R8G8B8 の面の混ぜ。間のアルファは raster.rs の試験、元の色の求め方は guest/d3d9shade.c の縦断試験"
 
 [[check]]
+apis = ["d3d9!IDirect3DDevice9::DrawPrimitive", "d3d9!IDirect3DDevice9::DrawPrimitiveUP"]
+clauses = []
+kani = "d3d9_primitive_corners"
+domain = "任意の種類の、2 の 30 乗より小さい番号の三角形の頂点の番号。画素は guest/d3d9draw.c・d3d9pal.c の縦断試験"
+
+[[check]]
+apis = ["d3d9!IDirect3DDevice9::SetDialogBoxMode"]
+clauses = []
+kani = "d3d9_dialog_answers"
+domain = "任意の 32 ビットの設定の旗。装置を引く所は guest/d3d9pal.c の縦断試験"
+
+[[check]]
 apis = ["d3d9!IDirect3DDevice9::GetAvailableTextureMem"]
 clauses = []
 kani = "d3d9_texture_memory"

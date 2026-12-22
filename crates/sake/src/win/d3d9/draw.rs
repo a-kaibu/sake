@@ -336,28 +336,46 @@ fn shade<'a>(corners: &[Corner; 3], texture: Option<Texture<'a>>, pipeline: Pipe
     }
 }
 
-/// 頂点 `corners` を `kind` の並びで三角形に分ける。
+/// `kind` の並びの `index` 番の三角形の、頂点の番号。
 ///
 /// # 契約
 /// - 拒む: 三角形の並び (4)・帯 (5)・扇 (6) でなければ `None`
-/// - 後: 描く順の三角形。帯の奇数番は向きが揃うよう初めの二頂点を入れ替え、扇はどれも最初の頂点から始める @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows)
+/// - 後: 並びは続く三つずつ。帯は一つずつずらした三つで、奇数番は向きが揃うよう初めの二頂点を入れ替える。扇はどれも最初の頂点から始める @kani(d3d9_primitive_corners) @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 種類はどの値でも (測っていない種類は拒む)
+#[flux_rs::spec(fn(u32, usize) -> Option<[usize; 3]>)]
+pub(super) const fn numbers(kind: u32, index: usize) -> Option<[usize; 3]> {
+    let (next, last) = (index.saturating_add(1), index.saturating_add(2));
+    match kind {
+        4 => {
+            let first = index.saturating_mul(3);
+            Some([first, first.saturating_add(1), first.saturating_add(2)])
+        }
+        5 if index.is_multiple_of(2) => Some([index, next, last]),
+        5 => Some([next, index, last]),
+        6 => Some([0, next, last]),
+        _ => None,
+    }
+}
+
+/// 頂点 `corners` を `kind` の並びで三角形に分ける。
+///
+/// # 契約
+/// - 拒む: [`numbers`] の拒む種類なら `None`
+/// - 後: 頂点の足りる限りの、描く順の三角形 @test(sake::guests d3d9pal::the_default_host_matches_windows) @test(sake::guests d3d9draw::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 種類はどの値でも (測っていない種類は拒む)
 #[flux_rs::spec(fn(u32, &[Corner]) -> Option<Vec<[Corner; _]>>)]
 fn triangles(kind: u32, corners: &[Corner]) -> Option<Vec<[Corner; 3]>> {
-    match kind {
-        4 => Some(corners.as_chunks::<3>().0.to_vec()),
-        5 => {
-            let turns = [false, true].into_iter().cycle();
-            let strip = corners.windows(3).filter_map(|three| <[Corner; 3]>::try_from(three).ok());
-            Some(strip.zip(turns).map(|([a, b, c], turned)| if turned { [b, a, c] } else { [a, b, c] }).collect())
-        }
-        6 => {
-            let (hub, rim) = corners.split_first()?;
-            Some(rim.windows(2).filter_map(|two| <[Corner; 2]>::try_from(two).ok()).map(|[a, b]| [*hub, a, b]).collect())
-        }
-        _ => None,
+    let mut made = Vec::new();
+    for index in 0..corners.len() {
+        let [a, b, c] = numbers(kind, index)?;
+        let (Some(a), Some(b), Some(c)) = (corners.get(a), corners.get(b), corners.get(c)) else {
+            break;
+        };
+        made.push([*a, *b, *c]);
     }
+    Some(made)
 }
 
 /// 装置 `this` が今描けるか。

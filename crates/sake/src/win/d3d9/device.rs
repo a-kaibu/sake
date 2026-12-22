@@ -43,8 +43,8 @@ pub(super) struct Device {
     creation: [u32; 4],
     /// 表へ出す先の窓。
     window: u32,
-    /// 裏の面を Lock できる旗 (D3DPRESENTFLAG_LOCKABLE_BACKBUFFER) で作ったか。
-    lockable: bool,
+    /// 設定の旗 (D3DPRESENTFLAG_*)。
+    flags: u32,
     /// 裏の面のオブジェクト。
     backs: Vec<u32>,
     /// 自動の深度の面のオブジェクト。
@@ -247,7 +247,7 @@ pub(super) fn create_device(ctx: &mut Ctx<'_, '_, D3d9>, (this, adapter, kind, f
         AutoDepth::Absent { .. } => None,
     };
     let target = *backs.first().ok_or(state("裏の面の無い装置"))?;
-    let device = Device { factory: this, creation: [adapter, kind, focus, behavior], window, lockable: settled.flags & LOCKABLE_BACKBUFFER != 0, backs, depth, target, viewport: Viewport::whole(shape), transforms: BTreeMap::new(), state: State::new(depth.is_some()) };
+    let device = Device { factory: this, creation: [adapter, kind, focus, behavior], window, flags: settled.flags, backs, depth, target, viewport: Viewport::whole(shape), transforms: BTreeMap::new(), state: State::new(depth.is_some()) };
     ctx.dll_mut().adopt(made, 1, Kind::Device(Box::new(device)));
     retain(ctx.dll_mut(), API, this)?;
     if behavior & FPU_PRESERVE == 0 {
@@ -286,8 +286,18 @@ pub(super) fn test_cooperative_level(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn set_dialog_box_mode(ctx: &mut Ctx<'_, '_, D3d9>, (this, _): (u32, u32)) -> Result<Reply, End> {
-    let lockable = ctx.dll().device("IDirect3DDevice9::SetDialogBoxMode", this)?.lockable;
-    Ok(Reply::Return(if lockable { D3D_OK } else { INVALIDCALL }))
+    Ok(Reply::Return(dialog_answer(ctx.dll().device("IDirect3DDevice9::SetDialogBoxMode", this)?.flags)))
+}
+
+/// 設定の旗 `flags` で作った装置の SetDialogBoxMode の答え。
+///
+/// # 契約
+/// - 後: 裏の面を Lock できる旗があれば D3D_OK、無ければ INVALIDCALL @kani(d3d9_dialog_answers) @test(sake::guests d3d9pal::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 旗はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
+pub(super) const fn dialog_answer(flags: u32) -> u32 {
+    if flags & LOCKABLE_BACKBUFFER == 0 { INVALIDCALL } else { D3D_OK }
 }
 
 /// IDirect3DDevice9::GetDirect3D。
