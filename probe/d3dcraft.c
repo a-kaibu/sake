@@ -33,7 +33,29 @@ static void add(const char *tag, const void *data, DWORD size) {
     filled += 8 + size;
 }
 
+/* `tag` の区画があるか。 */
+static int have(const char *tag) {
+    DWORD i;
+    for (i = 0; i < chunks; i++) {
+        const char *at = (const char *)bodies + chunk_at[i];
+        if (at[0] == tag[0] && at[1] == tag[1] && at[2] == tag[2] && at[3] == tag[3]) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int bare;
+
 static DWORD finish(void) {
+    static const DWORD NONE[2] = {0, 8};
+    if (!bare && !have("ISGN") && !have("ISG1")) {
+        add("ISGN", NONE, 8);
+    }
+    if (!bare && !have("OSGN") && !have("OSG1") && !have("OSG5")) {
+        add("OSGN", NONE, 8);
+    }
+    {
     DWORD i, head = 32 + 4 * chunks;
     unsigned char *to = (unsigned char *)box;
     box[0] = 0x43425844;
@@ -47,6 +69,7 @@ static DWORD finish(void) {
         to[head + i] = ((unsigned char *)bodies)[i];
     }
     seal(box);
+    }
     return box[6];
 }
 
@@ -210,6 +233,31 @@ void entry(void) {
         for (k = 0; k < 2; k++) { DWORD w = i ? 1 - k : k; size = signature(w ? TWO : ONE, w ? 2 : 1, w ? 32 : 24, 0); add(PATCH[w], words, size); }
         done(i ? "both, new first" : "both, old first");
     }
+    bare = 1;
+    for (i = 0; i < 64; i++) {
+        static const char *const PARTS[] = {"ISGN", "OSGN", "SHEX", "STAT", "PCSG", "SHDR"};
+        static const DWORD NONE[2] = {0, 8};
+        begin();
+        for (k = 0; k < 6; k++) {
+            if (((i >> k) & 1) != 0) add(PARTS[k], k == 2 || k == 5 ? (const void *)program : k == 3 ? (const void *)stat : NONE, k == 2 || k == 5 ? 16 : k == 3 ? 148 : 8);
+        }
+        brief("parts", i, 0);
+    }
+    bare = 0;
+    for (i = 0; i < 2; i++) {
+        begin(); add("SHEX", program, 16);
+        size = signature(i ? ONE : TWO, i ? 1 : 2, i ? 32 : 28, 0); add(i ? "OSG1" : "OSG5", words, size);
+        size = signature(i ? TWO : ONE, i ? 2 : 1, i ? 28 : 32, 0); add(i ? "OSG5" : "OSG1", words, size);
+        done("five and one");
+    }
+    program[0] = 0x30050;
+    for (i = 0; i < 6; i++) {
+        program[0] = i * 0x10000 + 0x50;
+        begin(); add("SHEX", program, 16); size = signature(TWO, 2, 24, 0); add("PCSG", words, size); done("patch of stage");
+    }
+    program[0] = 0x50;
+    for (i = 0; i < 48; i++) stat[i] = 0x200 + i;
+    begin(); add("SHEX", program, 16); add("STAT", stat, 116); add("STAT", stat + 4, 116); done("stat twice");
     size = signature(ONE, 1, 24, 0);
     begin(); add("SHEX", program, 16); add("ISGN", words, size); size = signature(TWO, 2, 24, 0); add("ISGN", words, size); done("same twice");
     ExitProcess(42);
