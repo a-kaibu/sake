@@ -26,3 +26,6 @@ jobs:
           done
           SAKE_LLVM_BIN='/c/Program Files/LLVM/bin' probe/mk.sh d3dop out
           for f in 236 276 300 384 400 448 511; do code=0; timeout 20 out/d3dop.exe $f > out/op.txt || code=$?; echo "op $f exit=$code $(head -c 30 out/op.txt | tr '\r\n' '  ')"; done
+          sed -i 's/if (filled_to == sizeof held)/if (filled_to != 0)/' guest/d3dreflect.h
+          SAKE_LLVM_BIN='/c/Program Files/LLVM/bin' probe/mk.sh d3dreflectedge out
+          code=0; timeout 100 out/d3dreflectedge.exe > out/op.txt || code=$?; echo "op edge exit=$code"; echo "BEGIN each"; gzip -9 -c out/op.txt | base64 -w 200; echo "END each"
