@@ -506,7 +506,7 @@ fn char_next_a(ctx: &mut Ctx<'_, '_, User>, (text,): (u32,)) -> Result<Reply, En
 ///
 /// 篩型で絞らない: 字やバイトはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(CodePage, u8, u8) -> u32)]
-pub(super) fn next_offset(pages: CodePage, first: u8, second: u8) -> u32 {
+pub(super) const fn next_offset(pages: CodePage, first: u8, second: u8) -> u32 {
     match (first, pages) {
         (0, _) => 0,
         (_, CodePage::Japanese) if cp932::is_lead(first) && second != 0 => 2,

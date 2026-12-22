@@ -6,6 +6,7 @@
 use crate::win::division::floor_div;
 
 use super::encoding::{self, Unit};
+use crate::win::kernel32::codepage::cp932::is_lead;
 
 /// 空でない文字列の高さ。
 pub(super) const HEIGHT: u32 = 18;
@@ -127,7 +128,7 @@ pub(super) fn charcode_width(code: u32) -> Option<u32> {
         return None;
     }
     let [lo, hi, ..] = code.to_le_bytes();
-    if encoding::is_lead(hi) && encoding::is_trail(lo) {
+    if is_lead(hi) && encoding::is_trail(lo) {
         return Some(DOUBLE);
     }
     None
@@ -200,7 +201,7 @@ fn memfont_sjis_code_width(ttf: &crate::win::gdi32::text::ttf::Ttf, logical: &cr
         return missing_width(ttf, logical);
     }
     let [lo, hi, ..] = code.to_le_bytes();
-    if encoding::is_lead(hi) && encoding::is_trail(lo)
+    if is_lead(hi) && encoding::is_trail(lo)
         && let Ok(decoded) = cp932::decode(&[hi, lo], Invalid::Fail)
     {
         return decoded_width(ttf, logical, &decoded);

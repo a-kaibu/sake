@@ -2212,6 +2212,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "wizshow"
+about = "前面でない活性の見えるポップアップの下の、隠れた持ち主を持つフォームを見せて前へ出すゲスト (`guest/wizshow.c`、体験版 c02c のウィザード)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "clsinit"
 about = "InitCommonControls と無いクラスの後の、システムのクラスの GetClassInfoA の最後のエラーを測るゲスト (`guest/clsinit.c`、資源は `guest/clsinit.rc`、体験版 c02c)。"
 golden = true
@@ -3111,6 +3117,18 @@ golden = true
 name = "oncemenutext"
 about = "メニューを作って変える関数がプロセスで最初の GetSystemMetrics の準備を済ませないことを確かめるゲスト (`guest/oncemenutext.c`、体験版 a3fd)。"
 golden = true
+
+[[guest]]
+name = "comgraph"
+about = "CoCreateInstance で作る DirectShow のフィルタグラフ (IID・文脈・参照の数・ポインタの同じか・最後のエラー) のゲスト (`guest/comgraph.c`、体験版 0b71)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dinput5"
+about = "DINPUT.dll の DirectInputCreateA (版の行列・照会・キーボードとマウスの装置・前面でのマウスの動きとボタン) のゲスト (`guest/dinput5.c`、体験版 0b71)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "ownedwin"

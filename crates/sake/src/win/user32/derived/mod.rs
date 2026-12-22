@@ -221,7 +221,8 @@ fn adopt(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, derived: Derived) -> Result<()
 /// 篩型で絞らない: ハンドルはどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<(), End>)]
 fn remember_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), End> {
-    let Some(Role::Derived(derived)) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) else {
+    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("元の手続きのウィンドウが無い"))?;
+    let Role::Derived(derived) = &mut window.role else {
         return Err(state("元の手続きの状態が無い"));
     };
     match derived.as_mut() {

@@ -4,6 +4,8 @@
 //! 範囲になくても 2 バイト目として消費する (実機プローブ)。ここでは幅やフォントの規則を持たず、
 //! バイト列を文字の単位に分けるだけにする。
 
+use crate::win::kernel32::codepage::cp932::is_lead;
+
 /// cp932 の文字の単位。1 バイトか、lead byte と続く 1 バイト。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Unit {
@@ -95,20 +97,6 @@ impl Units<'_> {
         let trail = if is_lead(first) { self.bytes.next().copied() } else { None };
         Some(Unit { first, trail })
     }
-}
-
-/// lead byte か (cp932 の 0x81-0x9F と 0xE0-0xFC)。
-///
-/// # 契約
-/// - 後: lead byte なら true @test(sake::guests gditext::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない @test(sake::guests gditext::the_default_host_matches_windows)
-#[must_use]
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u8) -> bool)]
-pub const fn is_lead(byte: u8) -> bool {
-    matches!(byte, 0x81..=0x9F | 0xE0..=0xFC)
 }
 
 /// trail byte の範囲か (0x40-0x7E・0x80-0xFC)。文字列の区切りではなく、GetCharWidth32A の

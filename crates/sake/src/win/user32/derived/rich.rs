@@ -233,7 +233,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, edition: Edition, 
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 上の段。三つの後の最後のエラーは ERROR_NO_SCROLLBARS @test(sake::guests richview::the_default_host_matches_windows) @test(sake::guests rich20::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 枠の大きさを決める途中で止まる
 ///
 /// 篩型で絞らない: エラーの番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Option<WinError>) -> Result<Vec<Step>, End>)]
@@ -258,7 +258,8 @@ fn unbar(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, measured: Option<WinError>) ->
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut User, Hwnd, RichText) -> Result<(), End>)]
 fn keep(user: &mut User, hwnd: Hwnd, rich: RichText) -> Result<(), End> {
-    let Some(Role::Derived(derived)) = user.windows.get_mut(&hwnd).map(|window| &mut window.role) else {
+    let window = user.windows.get_mut(&hwnd).ok_or(state("RICHEDIT のウィンドウが無い"))?;
+    let Role::Derived(derived) = &mut window.role else {
         return Err(state("RICHEDIT の状態が無い"));
     };
     **derived = Derived::RichEdit(rich);

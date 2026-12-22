@@ -244,6 +244,18 @@ fn enumfonts_matches_japanese_windows() {
     assert_eq!(matches_japanese_windows("enumfonts"), Ok(()));
 }
 
+/// `guest/richja.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn richja_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("richja"), Ok(()));
+}
+
+/// `guest/rich20ja.c` は日本語版 Windows 実機 (932) と同じ。
+#[test]
+fn rich20ja_matches_japanese_windows() {
+    assert_eq!(matches_japanese_windows("rich20ja"), Ok(()));
+}
+
 /// 振る舞いの性質試験がかつて落とした (縮めた) ホストの振る舞いと、そのときのゲスト (名前が `guest` で始まるゲスト)。
 #[cfg(test)]
 struct Regression {
