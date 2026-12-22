@@ -338,9 +338,13 @@ gdiplus_admission	1	GdiplusStartup の起動の構造の版・呼び戻し・裏
 gdiplus_arrow_parts	5	矢じりの四つの値と替える値の全てのビット列 (Arrow::with)。替えたときの底の引っ込みを除く
 gdiplus_brush_answers	1	一色と網かけの筆の、全ての色と形の種類・答え・写し (Brush::kind・color・hatch・copied)。
 gdiplus_cap_defaults	1	道から作った端の底の端の番号と引っ込みの全てのビット列 (Cap::plain と copied)。道から作れるか (fits) を除く
+gdiplus_covered_samples	1	標本の範囲の全 i32 と、長さ 2^31 までの全ての画素 (Samples・sample_from)。
+gdiplus_deep_products	5	0 から 8192 の全ての値と割合 (scaled)。
+gdiplus_drawn_pairs	1	5 画素の全ての色と位置、番地の全ての余り (drawn)。
 gdiplus_format_numbers	1	番号とその最大の全 u32 の組 (numbered)。
 gdiplus_format_stops	4	始めの幅と二つの位置の全てのビット列と、空の並び (Format::set_stops)。
 gdiplus_hatch_styles	1	GpHatchStyle と二つの色の全 u32 (Hatch::of)。
+gdiplus_laid_colors	5	一つの成分と不透明度の全ての値 (laid_over・laid_carrying)。
 gdiplus_laid_pixels	5	画素と背景の全ての成分 (over)。
 gdiplus_line_caps	1	底の端と線の端の番号の全 u32 (LineCap::of と number)。
 gdiplus_line_focus	1	頂の場所と高さの全てのビット列 (Focus::of)。
@@ -350,6 +354,8 @@ gdiplus_line_wraps	1	塗り方の番号の全 u32 (wraps と Line::rewrap。他�
 gdiplus_matrix_elements	7	行列の六つの要素の全てのビット列 (Matrix::of と elements が NaN でもビットのまま往復する)。
 gdiplus_matrix_handles_differ	1	行列・道・筆・線の端のポインタの、渡した数の全ての組 (next_handle)。番号が尽きるときを除く
 gdiplus_matrix_order	1	GpMatrixOrder の全 u32 (Order::of)。
+gdiplus_mesh_shades	1	線と地の全ての値 (between・dense_alpha)。
+gdiplus_mixing_depths	1	描ける全ての色の並び (deep)。
 gdiplus_nan_operands	1	単精度の四則の NaN の答え (settle) の、オペランドと答えの全てのビット列。NaN でない答えの値は除く (IEEE で決まる)
 gdiplus_nearest_color	5	三色のパレットと色の全てのビット列 (Palette::nearest)。
 gdiplus_page_units	1	長さの単位の番号の全 u32 (Unit::of・Unit::number)。
@@ -363,8 +369,14 @@ gdiplus_pixel_formats	17	16 個の並びと、番号の全 u32 (PixelFormat)。
 gdiplus_pixel_places	1	16 個の並び・行の幅の全 u32・2^25 より小さい位置 (Plane::place・span・packed_size)。
 gdiplus_pixels_stay_apart	9	16 個の並び・16 バイトの行・位置と値の全てのビット列 (pixel・set_pixel)。
 gdiplus_premultiplied	1	8 ビットの色と不透明度の全ての組 (premultiplied・unmultiplied)。
+gdiplus_ramp_lanes	1	四つの成分の全ての 32 ビットの値 (packed)。
+gdiplus_ramp_steps	1	8 ビットの全ての二つの色と全ての重み (stepped)。
 gdiplus_same_format_keeps_pixels	1	16 個の並びと画素の全ての値を、読む向きと書く向きに (turned)。
+gdiplus_scattered_runs	1	全ての長さと位置と始めの列 (run_column)。
+gdiplus_shared_color	5	一つの成分の全ての値と、32 か 64 までの全ての標本の数 (shared_color)。
+gdiplus_spread_steps	1	成分の全ての値と八つの段 (spread・laid_coarse)。
 gdiplus_texture_parts	1	絵の幅・高さと長方形の四つの値の全 u32 (inside)。
+gdiplus_tiled_places	1	-128 から 127 の位置と、7 画素までの絵 (laid_at)。
 gdiplus_tokens_differ	1	GdiplusStartup が渡す印の番号の、渡した数の全ての組 (next_token)。番号が尽きるときを除く
 gdiplus_wide_channels	9	8 ビットと 16 ビットの全ての値 (widened・narrowed)。
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。

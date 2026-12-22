@@ -1,15 +1,15 @@
 //! GDI+ の絵 (GpImage・GpBitmap) を作る関数と、その値を読む関数。確保に失敗したときの他は、どの関数も最後のエラーを変えない
 //! (guest/gdipbmp.golden)。
 
-mod convert;
-mod format;
+pub(super) mod convert;
+pub(super) mod format;
 pub(super) mod lock;
-mod palette;
+pub(super) mod palette;
 pub(super) mod part;
 pub(super) mod pixel;
 pub(super) mod sheet;
 pub(super) mod section;
-mod turn;
+pub(super) mod turn;
 
 use crate::end::End;
 use crate::guest::{Va, host_len};
@@ -49,7 +49,7 @@ const MOST_COLORS: u32 = 256;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Image {
     /// 画素の番号 ([`sheet`])。
-    sheet: u32,
+    pub(in crate::win::gdiplus) sheet: u32,
 }
 
 /// `image` と同じ画素を分け合う絵を一つ増やす。
