@@ -96,7 +96,7 @@ impl Matrix {
     ///
     /// 篩型で絞らない: 要素は Real のどの値でも (並べるだけ)
     #[flux_rs::spec(fn([Real; 6]) -> Matrix)]
-    pub(super) const fn of([m11, m12, m21, m22, dx, dy]: [Real; 6]) -> Matrix {
+    pub(in crate::win::gdiplus) const fn of([m11, m12, m21, m22, dx, dy]: [Real; 6]) -> Matrix {
         Matrix { m11, m12, m21, m22, dx, dy }
     }
 

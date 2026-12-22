@@ -23,7 +23,7 @@ mod pe_object {
     use object::read::pe::{ExportTarget, ImageNtHeaders, ImageOptionalHeader, ImageThunkData, PeFile32, ResourceDirectory, ResourceDirectoryEntryData, ResourceNameOrId};
     use proptest::prelude::*;
     use sake::guest::PAGE;
-    use sake::pe::{Export, Exports, Image, Key, Resources, Symbol, parse, parse_dll};
+    use sake::pe::{Export, Image, Key, Resources, Symbol, parse, parse_dll};
 
     /// 試験のゲストの実行ファイルと DLL。
     const EXES: [(&str, &[u8]); 13] = [
@@ -97,8 +97,16 @@ mod pe_object {
     }
 
     /// object が読んだ export: 序数の基底、アドレスの表 (転送は `"MODULE.Name"`・`"MODULE.#序数"`)、名前。
-    fn exports(pe: &PeFile32<'_>) -> Result<Exports, object::Error> {
-        let Some(table) = pe.export_table()? else { return Ok(Exports::default()) };
+    #[derive(Default)]
+    struct Theirs {
+        base: u32,
+        entries: Vec<Option<Export>>,
+        names: Vec<(String, u32)>,
+    }
+
+    /// object で export を読む。
+    fn exports(pe: &PeFile32<'_>) -> Result<Theirs, object::Error> {
+        let Some(table) = pe.export_table()? else { return Ok(Theirs::default()) };
         let mut entries = Vec::new();
         for at in 0..table.addresses().len() {
             let address = table.address_by_index(u32::try_from(at).unwrap())?;
@@ -114,9 +122,9 @@ mod pe_object {
         }
         let mut names = Vec::new();
         for (pointer, at) in table.name_iter() {
-            names.push((text(table.name_from_pointer(pointer)?).into(), u32::from(at)));
+            names.push((text(table.name_from_pointer(pointer)?), u32::from(at)));
         }
-        Ok(Exports { base: table.ordinal_base(), entries, names })
+        Ok(Theirs { base: table.ordinal_base(), entries, names })
     }
 
     /// sake が読んだ `image` が、object の読み方と食い違う所。
@@ -168,7 +176,7 @@ mod pe_object {
         let present = |entry: usize| pe.data_directories().get(entry).is_some_and(|directory| directory.size.get(LE) != 0);
         if present(IMAGE_DIRECTORY_ENTRY_IMPORT) { match imports(&pe) {
             Ok(theirs) => {
-                let ours: Vec<(String, Symbol, u32)> = image.imports.iter().map(|import| (import.module.clone(), import.symbol.clone(), import.slot)).collect();
+                let ours: Vec<(String, Symbol, u32)> = image.imports.iter().map(|import| (import.module.as_ref().to_owned(), import.symbol.clone(), import.slot)).collect();
                 same("import", format!("{ours:?}"), format!("{theirs:?}"));
             }
             Err(_) => unread.push("import"),
@@ -187,7 +195,7 @@ mod pe_object {
                     same("export の序数の基底", image.exports.base.to_string(), theirs.base.to_string());
                 }
                 same("export のアドレス", format!("{:?}", image.exports.entries), format!("{:?}", theirs.entries));
-                same("export の名前", format!("{:?}", image.exports.names), format!("{:?}", theirs.names));
+                same("export の名前", format!("{:?}", (0..).map_while(|at| image.exports.names.get(at)).collect::<Vec<_>>()), format!("{:?}", theirs.names));
             }
             Err(_) => unread.push("export"),
         } } else {
