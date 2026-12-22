@@ -3641,6 +3641,12 @@ clauses = []
 kani = "crt_terminate_never_returns"
 
 [[check]]
+apis = ["msvcrt!_CIpow"]
+clauses = []
+kani = "f80_log_and_exp_never_panic"
+domain = "C の実装が使う x87 の FYL2X・F2XM1 の sake-cpu の実装が全ての値で止まらないこと (級数と log2 は本物の範囲の任意の値)。特別な値の規則と値は guest/floatlib.c の縦断試験。"
+
+[[check]]
 apis = ["msvcrt!_CxxThrowException"]
 clauses = []
 kani = "crt_cxx_throw_raises"
@@ -3653,7 +3659,7 @@ kani = "crt_xcpt_filter_signals"
 [[check]]
 apis = ["msvcrt!__CxxFrameHandler"]
 clauses = []
-kani = "crt_cxx_unwinds_states"
+kani = "crt_cxx_destroys_thrown"
 
 [[check]]
 apis = ["msvcrt!__CxxFrameHandler"]
@@ -3663,7 +3669,7 @@ kani = "crt_cxx_selects_the_first_catch"
 [[check]]
 apis = ["msvcrt!__CxxFrameHandler"]
 clauses = []
-kani = "crt_cxx_destroys_thrown"
+kani = "crt_cxx_unwinds_states"
 
 [[check]]
 apis = ["msvcrt!__dllonexit"]
@@ -3676,9 +3682,10 @@ clauses = []
 kani = "crt_initenv_place"
 
 [[check]]
-apis = ["msvcrt!_controlfp"]
+apis = ["msvcrt!_adjust_fdiv"]
 clauses = []
-kani = "control_x87_names"
+kani = "f80_div_never_panics"
+domain = "値 0 の印 (DATA) が前提とする、FDIV の誤りの無い x87 の割り算の sake-cpu の実装が全ての値の組で止まらないこと。印の値は guest/floatlib.c の縦断試験。"
 
 [[check]]
 apis = ["msvcrt!_controlfp"]
@@ -3686,14 +3693,19 @@ clauses = []
 kani = "control_sse_names"
 
 [[check]]
-apis = ["msvcrt!_except_handler3"]
+apis = ["msvcrt!_controlfp"]
 clauses = []
-kani = "crt_except_handler_scopes"
+kani = "control_x87_names"
 
 [[check]]
 apis = ["msvcrt!_except_handler3"]
 clauses = []
 kani = "crt_cxx_destroys_thrown"
+
+[[check]]
+apis = ["msvcrt!_except_handler3"]
+clauses = []
+kani = "crt_except_handler_scopes"
 
 [[check]]
 apis = ["msvcrt!_get_osfhandle"]
@@ -3709,18 +3721,6 @@ kani = "crt_isatty_reads_the_mark"
 apis = ["msvcrt!_purecall"]
 clauses = []
 kani = "crt_purecall_raises"
-
-[[check]]
-apis = ["msvcrt!_CIpow"]
-clauses = []
-kani = "f80_log_and_exp_never_panic"
-domain = "C の実装が使う x87 の FYL2X・F2XM1 の sake-cpu の実装が全ての値で止まらないこと (級数と log2 は本物の範囲の任意の値)。特別な値の規則と値は guest/floatlib.c の縦断試験。"
-
-[[check]]
-apis = ["msvcrt!_adjust_fdiv"]
-clauses = []
-kani = "f80_div_never_panics"
-domain = "値 0 の印 (DATA) が前提とする、FDIV の誤りの無い x87 の割り算の sake-cpu の実装が全ての値の組で止まらないこと。印の値は guest/floatlib.c の縦断試験。"
 
 [[check]]
 apis = ["msvcrt!_read", "kernel32!ReadFile"]
