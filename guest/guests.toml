@@ -2844,6 +2844,16 @@ about = "起動のときの設定の窓 (ダイアログの欄を持つゲスト
 golden = true
 
 [[guest]]
+name = "ctlinput"
+about = "起動のときの設定の窓のチェックボックスと押しボタンを SendInput のマウスとキーで動かすときの、活性化・メッセージの順・IsDialogMessageA の答えを確かめるゲスト (`guest/ctlinput.c`)。"
+golden = true
+
+[[guest]]
+name = "dlgspy"
+about = "IsDialogMessageA がコントロールへ問うメッセージと、フォーカスで既定に替わる押しボタンの様式と画素を、コントロールの手続きを差し替えて確かめるゲスト (`guest/dlgspy.c`)。"
+golden = true
+
+[[guest]]
 name = "ctlpaint"
 about = "ダイアログの上の Static・チェックボックス・押しボタンの画素を、大きさと位置の偶奇と二つのフォントで確かめ、フォーカスとチェックと押す操作で変わる所も確かめるゲスト (`guest/ctlpaint.c`)。"
 golden = true

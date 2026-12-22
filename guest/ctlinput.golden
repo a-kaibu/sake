@@ -1,0 +1,198 @@
+ctlinput: start
+class=0x00000001
+shown:
+  peek=0x0000031f to=win wparam=0x00000001 lparam=0x00000000
+    msg=0x0000031f error=0x000004d2 wparam=0x00000001 lparam=0x00000000
+    ret=0x0000031f result=0x00000000 error=0x000004d2
+  isdialog=0x00000001 error=0x000004d2
+  now check=0x00000000 check_state=0x00000000 ok_state=0x00000008 focus=ok active=win foreground=other capture=null
+over.text:
+  msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x005b0094
+  ret=0x00000084 result=0x00000001 error=0x000004d2
+  msg=0x00000020 error=0x000004d2 wparam=win lparam=0x02000001
+  ret=0x00000020 result=0x00000000 error=0x000004d2
+  peek=0x00000200 to=win wparam=0x00000000 lparam=0x00140064
+    msg=0x00000200 error=0x000004d2 wparam=0x00000000 lparam=0x00140064
+    ret=0x00000200 result=0x00000000 error=0x000004d2
+  now check=0x00000000 check_state=0x00000000 ok_state=0x00000008 focus=ok active=win foreground=other capture=null
+over.check:
+  msg=0x00000020 error=0x000004d2 wparam=check lparam=0x02000001
+  ret=0x00000020 result=0x00000000 error=0x000004d2
+  peek=0x00000200 to=check wparam=0x00000000 lparam=0x000a0005
+  now check=0x00000000 check_state=0x00000000 ok_state=0x00000008 focus=ok active=win foreground=other capture=null
+check.down:
+  msg=0x00000086 error=0x00000000 wparam=0x00000001 lparam=null
+  ret=0x00000086 result=0x00000001 error=0x00000000
+  msg=0x00000046 error=0x00000000 flags=0x00000003 after=0x00000002
+  ret=0x00000046 result=0x00000000 error=0x00000000
+  msg=0x00000210 error=0x00000000 wparam=0x00000201 lparam=0x00320023
+  ret=0x00000210 result=0x00000000 error=0x00000000
+  msg=0x00000021 error=0x00000000 wparam=win lparam=0x02010001
+  ret=0x00000021 result=0x00000001 error=0x00000000
+  msg=0x00000020 error=0x00000000 wparam=check lparam=0x02010001
+  ret=0x00000020 result=0x00000000 error=0x00000000
+  peek=0x00000201 to=check wparam=0x00000001 lparam=0x000a0005
+    msg=0x00000400 error=0x000004d2 wparam=0x00000000 lparam=0x00000000
+    ret=0x00000400 result=0x00000000 error=0x000004d2
+    msg=0x00000135 error=0x00000000 lparam=ok
+    msg=0x00000138 error=0x00000000 lparam=check
+    msg=0x00000138 error=0x00000000 lparam=check
+  isdialog=0x00000001 error=0x00000000
+  peek=0x0000000f to=ok wparam=0x00000000 lparam=0x00000000
+    msg=0x00000135 error=0x000004d2 lparam=ok
+  isdialog=0x00000001 error=0x00000000
+  now check=0x00000000 check_state=0x0000006c ok_state=0x00000000 focus=check active=win foreground=win capture=check
+check.up:
+  peek=0x00000202 to=check wparam=0x00000000 lparam=0x000a0005
+    msg=0x00000138 error=0x000004d2 lparam=check
+    msg=0x00000138 error=0x000004d2 lparam=check
+    msg=0x00000111 error=0x000004d2 wparam=0x00002710 lparam=check
+    ret=0x00000111 result=0x00000000 error=0x000004d2
+  isdialog=0x00000001 error=0x000004d2
+  msg=0x00000020 error=0x000004d2 wparam=check lparam=0x02000001
+  ret=0x00000020 result=0x00000000 error=0x000004d2
+  peek=0x00000200 to=check wparam=0x00000000 lparam=0x000a0005
+  now check=0x00000001 check_state=0x00000009 ok_state=0x00000000 focus=check active=win foreground=win capture=null
+over.window:
+  msg=0x00000084 error=0x000004d2 wparam=0x00000000 lparam=0x00ab0035
+  ret=0x00000084 result=0x00000001 error=0x000004d2
+  msg=0x00000020 error=0x000004d2 wparam=win lparam=0x02000001
+  ret=0x00000020 result=0x00000000 error=0x000004d2
+  peek=0x00000200 to=win wparam=0x00000000 lparam=0x00640005
+    msg=0x00000200 error=0x000004d2 wparam=0x00000000 lparam=0x00640005
+    ret=0x00000200 result=0x00000000 error=0x000004d2
+  now check=0x00000001 check_state=0x00000009 ok_state=0x00000000 focus=check active=win foreground=win capture=null
+over.ok:
+  msg=0x00000020 error=0x000004d2 wparam=ok lparam=0x02000001
+  ret=0x00000020 result=0x00000000 error=0x000004d2
+  peek=0x00000200 to=ok wparam=0x00000000 lparam=0x000a000a
+  now check=0x00000001 check_state=0x00000009 ok_state=0x00000000 focus=check active=win foreground=win capture=null
+ok.down:
+  msg=0x00000210 error=0x00000000 wparam=0x00000201 lparam=0x005a006e
+  ret=0x00000210 result=0x00000000 error=0x00000000
+  msg=0x00000021 error=0x00000000 wparam=win lparam=0x02010001
+  ret=0x00000021 result=0x00000001 error=0x00000000
+  msg=0x00000020 error=0x00000000 wparam=ok lparam=0x02010001
+  ret=0x00000020 result=0x00000000 error=0x00000000
+  peek=0x00000201 to=ok wparam=0x00000001 lparam=0x000a000a
+    msg=0x00000138 error=0x00000000 lparam=check
+    msg=0x00000135 error=0x00000000 lparam=ok
+    msg=0x00000135 error=0x00000000 lparam=ok
+  isdialog=0x00000001 error=0x00000000
+  peek=0x0000000f to=check wparam=0x00000000 lparam=0x00000000
+    msg=0x00000138 error=0x000004d2 lparam=check
+  isdialog=0x00000001 error=0x00000000
+  peek=0x0000000f to=ok wparam=0x00000000 lparam=0x00000000
+    msg=0x00000135 error=0x000004d2 lparam=ok
+  isdialog=0x00000001 error=0x00000000
+  now check=0x00000001 check_state=0x00000001 ok_state=0x0000006c focus=ok active=win foreground=win capture=ok
+ok.leave:
+  peek=0x00000200 to=ok wparam=0x00000001 lparam=0x000affa1
+    msg=0x00000135 error=0x000004d2 lparam=ok
+  now check=0x00000001 check_state=0x00000001 ok_state=0x00000068 focus=ok active=win foreground=win capture=ok
+ok.back:
+  peek=0x00000200 to=ok wparam=0x00000001 lparam=0x000a000a
+    msg=0x00000135 error=0x000004d2 lparam=ok
+  now check=0x00000001 check_state=0x00000001 ok_state=0x0000006c focus=ok active=win foreground=win capture=ok
+ok.up:
+  peek=0x00000202 to=ok wparam=0x00000000 lparam=0x000a000a
+    msg=0x00000135 error=0x000004d2 lparam=ok
+    msg=0x00000111 error=0x00000000 wparam=0x00002711 lparam=ok
+    ret=0x00000111 result=0x00000000 error=0x00000000
+  isdialog=0x00000001 error=0x00000000
+  msg=0x00000020 error=0x000004d2 wparam=ok lparam=0x02000001
+  ret=0x00000020 result=0x00000000 error=0x000004d2
+  peek=0x00000200 to=ok wparam=0x00000000 lparam=0x000a000a
+  now check=0x00000001 check_state=0x00000001 ok_state=0x00000008 focus=ok active=win foreground=win capture=null
+key.tab:
+  peek=0x00000100 to=ok wparam=0x00000009 lparam=0x000f0001
+    msg=0x00000135 error=0x00000000 lparam=ok
+    msg=0x00000138 error=0x00000000 lparam=check
+    msg=0x00000400 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+    ret=0x00000400 result=0x00000000 error=0x00000000
+  isdialog=0x00000001 error=0x00000000
+  peek=0x00000101 to=check wparam=0x00000009 lparam=0xc00f0001
+  isdialog=0x00000001 error=0x000004d2
+  peek=0x0000000f to=ok wparam=0x00000000 lparam=0x00000000
+    msg=0x00000135 error=0x000004d2 lparam=ok
+  isdialog=0x00000001 error=0x00000000
+  now check=0x00000001 check_state=0x00000009 ok_state=0x00000000 focus=check active=win foreground=win capture=null
+key.space:
+  peek=0x00000100 to=check wparam=0x00000020 lparam=0x00390001
+    msg=0x00000138 error=0x000004d2 lparam=check
+  isdialog=0x00000001 error=0x000004d2
+  peek=0x00000102 to=check wparam=0x00000020 lparam=0x00390001
+  isdialog=0x00000001 error=0x000004d2
+  peek=0x00000101 to=check wparam=0x00000020 lparam=0xc0390001
+    msg=0x00000138 error=0x000004d2 lparam=check
+    msg=0x00000138 error=0x000004d2 lparam=check
+    msg=0x00000111 error=0x000004d2 wparam=0x00002710 lparam=check
+    ret=0x00000111 result=0x00000000 error=0x000004d2
+  isdialog=0x00000001 error=0x000004d2
+  msg=0x00000020 error=0x000004d2 wparam=ok lparam=0x02000001
+  ret=0x00000020 result=0x00000000 error=0x000004d2
+  peek=0x00000200 to=ok wparam=0x00000000 lparam=0x000a000a
+  now check=0x00000000 check_state=0x00000008 ok_state=0x00000000 focus=check active=win foreground=win capture=null
+key.tab.again:
+  peek=0x00000100 to=check wparam=0x00000009 lparam=0x000f0001
+    msg=0x00000138 error=0x00000000 lparam=check
+    msg=0x00000135 error=0x00000000 lparam=ok
+  isdialog=0x00000001 error=0x00000000
+  peek=0x00000101 to=ok wparam=0x00000009 lparam=0xc00f0001
+  isdialog=0x00000001 error=0x000004d2
+  peek=0x0000000f to=check wparam=0x00000000 lparam=0x00000000
+    msg=0x00000138 error=0x000004d2 lparam=check
+  isdialog=0x00000001 error=0x00000000
+  peek=0x0000000f to=ok wparam=0x00000000 lparam=0x00000000
+    msg=0x00000135 error=0x000004d2 lparam=ok
+  isdialog=0x00000001 error=0x00000000
+  now check=0x00000000 check_state=0x00000000 ok_state=0x00000008 focus=ok active=win foreground=win capture=null
+key.space.ok:
+  peek=0x00000100 to=ok wparam=0x00000020 lparam=0x00390001
+    msg=0x00000135 error=0x000004d2 lparam=ok
+  isdialog=0x00000001 error=0x00000000
+  peek=0x00000102 to=ok wparam=0x00000020 lparam=0x00390001
+  isdialog=0x00000001 error=0x000004d2
+  peek=0x00000101 to=ok wparam=0x00000020 lparam=0xc0390001
+    msg=0x00000135 error=0x000004d2 lparam=ok
+    msg=0x00000111 error=0x00000000 wparam=0x00002711 lparam=ok
+    ret=0x00000111 result=0x00000000 error=0x00000000
+  isdialog=0x00000001 error=0x00000000
+  msg=0x00000020 error=0x000004d2 wparam=ok lparam=0x02000001
+  ret=0x00000020 result=0x00000000 error=0x000004d2
+  peek=0x00000200 to=ok wparam=0x00000000 lparam=0x000a000a
+  now check=0x00000000 check_state=0x00000000 ok_state=0x00000008 focus=ok active=win foreground=win capture=null
+key.return:
+  peek=0x00000100 to=ok wparam=0x0000000d lparam=0x001c0001
+    msg=0x00000111 error=0x000004d2 wparam=0x00002711 lparam=ok
+    ret=0x00000111 result=0x00000000 error=0x000004d2
+  isdialog=0x00000001 error=0x000004d2
+  peek=0x00000101 to=ok wparam=0x0000000d lparam=0xc01c0001
+  isdialog=0x00000001 error=0x000004d2
+  now check=0x00000000 check_state=0x00000000 ok_state=0x00000008 focus=ok active=win foreground=win capture=null
+key.escape:
+  peek=0x00000100 to=ok wparam=0x0000001b lparam=0x00010001
+    msg=0x00000111 error=0x000004d2 wparam=0x00000002 lparam=null
+    ret=0x00000111 result=0x00000000 error=0x000004d2
+  isdialog=0x00000001 error=0x000004d2
+  peek=0x00000101 to=ok wparam=0x0000001b lparam=0xc0010001
+  isdialog=0x00000001 error=0x000004d2
+  now check=0x00000000 check_state=0x00000000 ok_state=0x00000008 focus=ok active=win foreground=win capture=null
+msg=0x00000090 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+ret=0x00000090 result=0x00000000 error=0x00000000
+msg=0x00000046 error=0x00000000 flags=0x00000097 after=0x00000000
+ret=0x00000046 result=0x00000000 error=0x00000000
+msg=0x00000047 error=0x00000000 flags=0x20001897 after=0x00000000
+ret=0x00000047 result=0x00000000 error=0x00000000
+msg=0x00000086 error=0x00000000 wparam=0x00000000 lparam=null
+ret=0x00000086 result=0x00000001 error=0x00000000
+msg=0x00000006 error=0x00000000 wparam=0x00000000 lparam=null
+ret=0x00000006 result=0x00000000 error=0x00000000
+msg=0x0000001c error=0x00000000 wparam_low=0x00000000
+ret=0x0000001c result=0x00000000 error=0x00000000
+msg=0x00000002 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+ret=0x00000002 result=0x00000000 error=0x00000000
+msg=0x00000082 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+ret=0x00000082 result=0x00000000 error=0x00000000
+destroy=0x00000001
+ctlinput: exit

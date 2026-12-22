@@ -830,6 +830,8 @@ sake::guests crtstart::any_working_host_matches_windows
 sake::guests crtstart::the_default_host_matches_windows
 sake::guests csreinit::any_working_host_matches_windows
 sake::guests csreinit::the_default_host_matches_windows
+sake::guests ctlinput::any_working_host_matches_windows
+sake::guests ctlinput::the_default_host_matches_windows
 sake::guests ctlpaint::any_working_host_matches_windows
 sake::guests ctlpaint::the_default_host_matches_windows
 sake::guests ctype::any_working_host_matches_windows
@@ -990,6 +992,8 @@ sake::guests dlgowner::any_working_host_matches_windows
 sake::guests dlgowner::the_default_host_matches_windows
 sake::guests dlgrich::any_working_host_matches_windows
 sake::guests dlgrich::the_default_host_matches_windows
+sake::guests dlgspy::any_working_host_matches_windows
+sake::guests dlgspy::the_default_host_matches_windows
 sake::guests dostime::any_working_host_matches_windows
 sake::guests dostime::the_default_host_matches_windows
 sake::guests dragaccept::any_working_host_matches_windows
