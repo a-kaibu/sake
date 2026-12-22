@@ -1,0 +1,16 @@
+--- guest/ownedtool.golden
++++ windows-2025/ownedtool
+@@ -98 +98 @@
+-  proc=form msg=0x00000086 error=0x00000000 wparam=0x00000001 lparam=0x00000000
++  proc=form msg=0x00000086 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+@@ -131,10 +130,0 @@
+-  proc=form msg=0x00000086 error=0x00000000 wparam=0x00000000 lparam=0x00000000
+-  ret=form msg=0x00000086 result=0x00000001
+-  proc=form msg=0x00000006 error=0x00000000 wparam=0x00000000 window=0
+-  ret=form msg=0x00000006 result=0x00000000
+-  proc=form msg=0x0000001c error=0x00000000 wparam=0x00000000
+-  ret=form msg=0x0000001c result=0x00000000
+-  proc=owner msg=0x0000001c error=0x00000000 wparam=0x00000000
+-  ret=owner msg=0x0000001c result=0x00000000
+-  proc=form msg=0x00000008 error=0x00000000 window=0 lparam=0x00000000
+-  ret=form msg=0x00000008 result=0x00000000

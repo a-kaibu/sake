@@ -1,0 +1,3 @@
+LIBRARY plugfail.dll
+EXPORTS
+plug_fail

@@ -23,18 +23,18 @@ pub static APIS: [Api; 1] = [
 ];
 
 /// 開いていない別名 (MCIERR_INVALID_DEVICE_NAME)。
-const MCIERR_INVALID_DEVICE_NAME: u32 = 263;
+pub(super) const MCIERR_INVALID_DEVICE_NAME: u32 = 263;
 /// 測った命令と、その後に続けてよい語の並び。
 const COMMANDS: [(&str, &[&[&str]]); 3] = [("stop", &[&[], &["wait"]]), ("close", &[&[], &["wait"]]), ("status", &[&["mode"], &["mode", "wait"]])];
 /// 開かずに使える装置の種類と、全ての装置 (all)。
-const DEVICE_TYPES: [&str; 14] =
+pub(super) const DEVICE_TYPES: [&str; 14] =
     ["all", "cdaudio", "waveaudio", "sequencer", "avivideo", "mpegvideo", "videodisc", "vcr", "overlay", "scanner", "digitalvideo", "dat", "other", "mmmovie"];
 
 /// プロセスの MCI の状態。
 #[derive(Debug, Default)]
 pub struct Mci {
     /// MCI を一度でも呼んだ (初めての呼び出しだけが最後のエラーを 0 にする)。
-    used: bool,
+    pub(super) used: bool,
 }
 
 /// # 契約

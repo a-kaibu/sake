@@ -24,7 +24,7 @@ use crate::win::kernel32::codepage::cp932::{self, Encoded, Invalid};
 use super::encoding::{Unit, is_trail, units};
 use super::font::Font;
 use super::system::SystemFace;
-use super::{control, default_font, linked, memfont_error, memfont_of, metrics, raster, raster_of, sysfont_of, system, system_advance, system_error, truetype, wire};
+use super::{control, default_font, linked, memfont_error, memfont_of, metrics, raster, raster_of, strike_draw, sysfont_of, system, system_advance, system_error, truetype, wire};
 
 /// 字の並びの大きさの関数。
 pub static APIS: [Api; 2] = [
@@ -184,7 +184,7 @@ impl Ruler<'_> {
     ///
     /// # 契約
     /// - 拒む: 制御文字は ControlCharacter、測っていない文字は NonAsciiCharacter、機械のフォントの拒むもの、溢れは TooWide
-    /// - 後: 文字の幅の和 (機械のフォントは CP932 の文字、ビットマップの書体はバイト) @test(sake::guests wiztext_matches_japanese_windows) @test(sake::guests sysfont::the_default_host_matches_windows)
+    /// - 後: 文字の幅の和 (機械のフォントは CP932 の文字か [`strike_draw::units_of`] の文字、ビットマップの書体はバイト) @test(sake::guests wiztext_matches_japanese_windows) @test(sake::guests sysfont::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 並びはどの長さでも (溢れは断る)
     #[flux_rs::spec(fn(&Self, &Gdi, &str, &[u8]) -> Result<i32, End>)]
@@ -205,8 +205,8 @@ impl Ruler<'_> {
                 }
             }
             Ruler::System(face, logical, CodePage::Western) => {
-                for &byte in bytes {
-                    width = width.checked_add(system_advance(gdi, api, face, logical, u32::from(byte))?).ok_or_else(too_wide)?;
+                for unit in strike_draw::units_of(api, logical, bytes)? {
+                    width = width.checked_add(system::advance(&gdi.system, face, logical, u32::from(unit)).map_err(|error| system_error(api, error))?).ok_or_else(too_wide)?;
                 }
             }
             Ruler::Raster => {

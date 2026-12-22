@@ -8,7 +8,18 @@ use crate::win::gdi32::surface::Region;
 
 use super::{Hwnd, User};
 
-/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system`。
+/// ウィンドウ `hwnd` の DC の描ける範囲: 子は `system` のうち見えている所 ([`User::child_area`])、他は `system` のまま。
+///
+/// # 契約
+/// - 後: 子なら `system` と見えている所の重なり、他は `system` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+fn drawable(user: &User, hwnd: Hwnd, system: Region) -> Region {
+    match user.child_area(hwnd) {
+        Some(area) => system.intersect(area),
+        None => system,
+    }
+}
+
+/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system` ([`drawable`] で子の見える所に狭める)。
 ///
 /// # 契約
 /// - 拒む: DC を作れなければ `Limit(Objects)`
@@ -16,6 +27,7 @@ use super::{Hwnd, User};
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Hgdi, End> {
+    let system = drawable(ctx.dll(), hwnd, system);
     let (win, _) = ctx.whole();
     win.gdi32.window_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
 }
@@ -92,14 +104,15 @@ pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
     win.gdi32.remove(dc);
 }
 
-/// ウィンドウの DC の描ける範囲を `system` にする。
+/// ウィンドウ `hwnd` の DC の描ける範囲を `system` にする ([`drawable`] で子の見える所に狭める)。
 ///
 /// # 契約
 /// - 拒む: そういう DC が無ければ内部の不変条件の違反
 /// - 後: DC の描ける範囲が `system` @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
-pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, system: Region) -> Result<(), End> {
+pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, system: Region) -> Result<(), End> {
+    let system = drawable(ctx.dll(), hwnd, system);
     let (win, _) = ctx.whole();
     win.gdi32.dc_state_mut(dc).ok_or(crate::win::state("ウィンドウの DC が無い"))?.system = Some(system);
     Ok(())
@@ -306,4 +319,102 @@ pub(super) fn text_cell(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32) -> 
 #[flux_rs::spec(fn(&Ctx<User>, &str, u32, u16) -> Result<i32, End>)]
 pub(super) fn text_letter(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: u32, unit: u16) -> Result<i32, End> {
     crate::win::gdi32::text::extent::letter(&ctx.view().gdi32, api, dc, ctx.core().code_page, unit)
+}
+
+/// システムの色の番号 `index` のブラシのハンドル。
+///
+/// # 契約
+/// - 後: 番号ごとに同じ、DeleteObject で消えないブラシ @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 番号はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u8) -> u32)]
+pub(super) fn system_brush(ctx: &mut Ctx<'_, '_, User>, index: u8) -> u32 {
+    let color = crate::win::gdi32::surface::Rgb::from_colorref(super::syscolor::system_color(index)).unwrap_or(crate::win::gdi32::surface::Rgb { red: 0, green: 0, blue: 0 });
+    let (win, _) = ctx.whole();
+    win.gdi32.system_brush(index, color).0
+}
+
+/// DC `dc` に WM_SETFONT のフォント `font` を選ぶ (0 は選ばない)。
+///
+/// # 契約
+/// - 後: `font` が 0 でなければ DC のフォントが `font` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ハンドルはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, u32))]
+pub(super) fn select_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) {
+    let (win, _) = ctx.whole();
+    win.gdi32.control_font(dc, font);
+}
+
+/// DC `dc` の文字の色と背景の色 (COLORREF)。
+///
+/// # 契約
+/// - 拒む: DC でなければ `None`
+/// - 後: 文字の色と背景の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<(u32, u32)>)]
+pub(super) fn dc_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(u32, u32)> {
+    ctx.view().gdi32.control_colors(dc)
+}
+
+/// DC `dc` の文字の色と背景の色を替える (COLORREF)。DC でなければ何もしない。
+///
+/// # 契約
+/// - 後: DC の文字の色が `text`、背景の色が `background` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: 色はどの値でも (覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, u32, u32))]
+pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: u32, background: u32) {
+    let (win, _) = ctx.whole();
+    win.gdi32.set_control_colors(dc, text, background);
+}
+
+/// DC `dc` の選んでいるフォントで組んだ一行 `units`。
+///
+/// # 契約
+/// - 拒む: DC が無ければ内部の不変条件の違反。描けないフォントか字なら `End`
+/// - 後: 幅と高さと字の像のある行 @test(sake::guests ctlpaint::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (渡すだけ)
+#[flux_rs::spec(fn(&Ctx<User>, &str, Hgdi, &[u16]) -> Result<crate::win::gdi32::text::system::StrikeLine, End>)]
+pub(super) fn text_line(ctx: &Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, units: &[u16]) -> Result<crate::win::gdi32::text::system::StrikeLine, End> {
+    let gdi = &ctx.view().gdi32;
+    let font = gdi.dc_ref(dc).ok_or(crate::win::state("コントロールの DC が無い"))?.font;
+    crate::win::gdi32::text::strike_draw::font_line(gdi, api, font, units)
+}
+
+/// DC `dc` の (0, 0) から、行ごとの色 `rows` の絵を置く。
+///
+/// # 契約
+/// - 拒む: 描けない面なら `End`
+/// - 後: DC の描ける範囲の (x, y) の画素が `rows` の y 行目の x 番目の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを塗った後で止まる
+///
+/// 篩型で絞らない: 大きさはどの値でも (面の外は切る)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hgdi, &[Vec<crate::win::gdi32::surface::Rgb>]) -> Result<(), End>)]
+pub(super) fn plot(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, rows: &[Vec<crate::win::gdi32::surface::Rgb>]) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::control::plot(&mut Ctx::new(win, env, at), api, dc, rows)
+}
+
+/// DC `dc` の `place` を左上に、行 `line` を色 `ink` で描く (背景は塗らない)。
+///
+/// # 契約
+/// - 拒む: 描けない面なら `End`
+/// - 後: 字の点が `ink` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを描いた後で止まる
+///
+/// 篩型で絞らない: 位置はどの値でも (面の外は切る)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hgdi, (i32, i32), &crate::win::gdi32::text::system::StrikeLine, crate::win::gdi32::surface::Rgb) -> Result<(), End>)]
+pub(super) fn put_line(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, place: (i32, i32), line: &crate::win::gdi32::text::system::StrikeLine, ink: crate::win::gdi32::surface::Rgb) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::text::strike_draw::put(&mut Ctx::new(win, env, at), api, dc.0, place, line, ink, None)
 }

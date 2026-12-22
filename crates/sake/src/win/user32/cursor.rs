@@ -7,6 +7,7 @@
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
+use crate::win::user32::hit::HTCLIENT;
 use crate::win::abi::{self, Guest};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,6 +19,9 @@ use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
 
+#[cfg(kani)]
+mod proofs;
+
 /// カーソルの関数。
 pub static APIS: [Api; 6] = [
     api!(User32, "CreateCursor", create_cursor),
@@ -27,6 +31,39 @@ pub static APIS: [Api; 6] = [
     api!(User32, "SetCursor", set_cursor, crate::win::api::FirstUse::CALLED),
     api!(User32, "PtInRect", pt_in_rect),
 ];
+
+/// WM_SETCURSOR の既定の処理が選ぶ、LoadCursorA(NULL, 番号) の共有のカーソル。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shared {
+    /// IDC_ARROW。
+    Arrow,
+    /// IDC_SIZENWSE。
+    SizeNwse,
+    /// IDC_SIZENESW。
+    SizeNesw,
+    /// IDC_SIZEWE。
+    SizeWe,
+    /// IDC_SIZENS。
+    SizeNs,
+}
+
+impl Shared {
+    /// LoadCursorA(NULL, 番号) に渡す番号。
+    ///
+    /// # 契約
+    /// - 後: winuser.h の IDC_* の番号 @test(sake::guests classcursor::the_default_host_matches_windows)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32{v: 32512 <= v && v <= 32645})]
+    pub const fn number(self) -> u32 {
+        match self {
+            Shared::Arrow => 32512,
+            Shared::SizeNwse => 32642,
+            Shared::SizeNesw => 32643,
+            Shared::SizeWe => 32644,
+            Shared::SizeNs => 32645,
+        }
+    }
+}
 
 /// カーソルのハンドル。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -112,7 +149,71 @@ pub const fn shown_after(count: i32, show: bool) -> i32 {
     if show { count.wrapping_add(1) } else { count.wrapping_sub(1) }
 }
 
+/// WM_SETCURSOR の既定の処理が選ぶもの。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pointed {
+    /// クラスのカーソルにして 0 を返す。
+    Class(Hcursor),
+    /// IDC_ARROW の共有のカーソルにして 0 を返す。
+    Arrow,
+    /// 大きさを変える枠の共有のカーソルにして TRUE を返す。
+    Sizing(Shared),
+    /// 今のカーソルのまま 0 を返す。
+    Keep,
+}
+
+/// クラスのカーソル `class` (無ければ 0) のウィンドウの、当たった場所 `hit` の WM_SETCURSOR の既定の処理が選ぶもの。
+///
+/// Windows 実機 (guest/classcursor.golden) では、クラスのカーソルを使うのはクライアントだけで、カーソルの無いクラスは今のまま。
+/// 大きさを変える枠 (HTLEFT から HTBOTTOMRIGHT) は、枠の無いウィンドウでも、向きのカーソルにして TRUE を返す。
+///
+/// # 契約
+/// - 拒む: HTSIZE・HTHSCROLL・HTOBJECT か、HTCLOSE より大きく HTERROR より小さい場所 (Windows で測っていない) か、下の 16 ビットに収まらない場所なら `None`
+/// - 後: クライアントはクラスのカーソル (無ければ今のまま)、大きさを変える枠は向きのカーソル、他の場所は IDC_ARROW @test(sake::guests classcursor::the_default_host_matches_windows) @kani(user_pointed_cursor)
+///
+/// 篩型で絞らない: ハンドルと場所はどの値でも (比べるだけ)
+#[must_use]
+#[flux_rs::spec(fn(u32, u32) -> Option<Pointed>)]
+pub const fn pointed(class: u32, hit: u32) -> Option<Pointed> {
+    match (class, hit) {
+        (0, HTCLIENT) => Some(Pointed::Keep),
+        (_, HTCLIENT) => Some(Pointed::Class(Hcursor(class))),
+        // HTLEFT・HTRIGHT。
+        (_, 10 | 11) => Some(Pointed::Sizing(Shared::SizeWe)),
+        // HTTOP・HTBOTTOM。
+        (_, 12 | 15) => Some(Pointed::Sizing(Shared::SizeNs)),
+        // HTTOPLEFT・HTBOTTOMRIGHT。
+        (_, 13 | 17) => Some(Pointed::Sizing(Shared::SizeNwse)),
+        // HTTOPRIGHT・HTBOTTOMLEFT。
+        (_, 14 | 16) => Some(Pointed::Sizing(Shared::SizeNesw)),
+        // HTNOWHERE・HTCAPTION・HTSYSMENU・HTMENU・HTVSCROLL・HTMINBUTTON・HTMAXBUTTON・HTBORDER・HTCLOSE・HTERROR・HTTRANSPARENT。
+        (_, 0 | 2 | 3 | 5 | 7 | 8 | 9 | 18 | 20 | 0xFFFE | 0xFFFF) => Some(Pointed::Arrow),
+        _ => None,
+    }
+}
+
 impl Cursors {
+    /// スレッド `thread` の今のカーソルを `next` に替え、前のカーソルを返す。
+    ///
+    /// # 契約
+    /// - 拒む: 前のカーソルが無いか、消したなら `None`
+    /// - 後: 今のカーソルは `next`、答えは前のカーソル (無ければ `None`)。前のカーソルに消える印がついていて、どのスレッドも選ばなくなれば消して `None` @test(the_cursor_scenario_translated_matches_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: ハンドルはどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, ThreadId, Option<Hcursor>) -> Option<Hcursor>)]
+    pub fn select(&mut self, thread: ThreadId, next: Option<Hcursor>) -> Option<Hcursor> {
+        let previous = self.of(thread);
+        self.current.insert(thread, next);
+        let gone = previous.filter(|cursor| self.doomed.contains(cursor) && !self.is_current(*cursor));
+        if let Some(gone) = gone {
+            self.doomed.remove(&gone);
+            self.cursors.remove(&gone);
+            return None;
+        }
+        previous
+    }
+
     /// カーソルを新しいハンドルで置く。
     ///
     /// # 契約
@@ -406,17 +507,8 @@ fn set_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Reply, E
     {
         return Err(unsupported("SetCursor", User32Case::UncreatedOrDyingCursor));
     }
-    let cursors = &mut ctx.dll_mut().cursors;
-    let previous = cursors.of(at.thread);
-    cursors.current.insert(at.thread, next);
-    match previous {
-        Some(previous) if cursors.doomed.contains(&previous) && !cursors.is_current(previous) => {
-            cursors.doomed.remove(&previous);
-            cursors.cursors.remove(&previous);
-            Ok(Reply::Return(0))
-        }
-        _ => Ok(Reply::Return(previous.map_or(0, |cursor| cursor.0))),
-    }
+    let previous = ctx.dll_mut().cursors.select(at.thread, next);
+    Ok(Reply::Return(previous.map_or(0, |cursor| cursor.0)))
 }
 
 /// # 契約

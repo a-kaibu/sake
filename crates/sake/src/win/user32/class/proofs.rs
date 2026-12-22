@@ -1,7 +1,5 @@
 //! 実行ファイルの W クラスの記述子と、A の操作へ渡す前の境界。
 
-use super::{ClassEncoding, require_ansi, wide_input};
-
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_ordinary_wide_class_layout() {
@@ -37,7 +35,7 @@ fn user_wide_class_descriptor_words() {
     let [style, proc_addr, window_extra, instance, icon, cursor, background, name]: [u32; 8] = kani::any();
     let class = super::Class {
         encoding: ClassEncoding::Wide, key: Vec::new(), name: Vec::new(), atom: 0xc000, instance, proc_addr, style, window_extra,
-        icons: super::icon::ClassIcons::registered(icon, 0), background, cursor, menu_name: None, windows: 0,
+        icons: super::icon::ClassIcons::registered(icon, 0), background, cursor, menu_name: None, windows: Usage::default(),
     };
     let [size, s, p, class_extra, extra, owner, i, c, brush, menu, asked, small] = super::wide_info(&class, name);
     assert_eq!((size, class_extra, menu, small), (48, 0, 0, 0));
@@ -72,3 +70,6 @@ fn user_class_icons_registered() {
     assert!(icons.big == big && !icons.replaced);
     assert_eq!(icons.small, if small == 0 { Small::Missing } else { Small::Given(small) });
 }
+
+use super::{ClassEncoding, require_ansi, wide_input};
+use crate::win::user32::usage::Usage;

@@ -131,19 +131,14 @@ pub enum Then {
         /// 呼び終えた後。
         after: After,
     },
+    /// 実行中に読み込むか放すゲストの DLL の DllMain の戻り ([`crate::win::kernel32::dynamic`])。
+    Library,
     /// FLS の後始末の関数を順に呼ぶ ([`crate::win::kernel32::fls`])。
     Fls {
         /// 残りの関数と値。
         pending: Vec<FlsCleanup>,
         /// 呼び終えた後。
         done: FlsDone,
-    },
-    /// 後から読み込んだ DLL の初期化の関数の続き ([`Windows::library_returned`])。
-    Library {
-        /// DLL の基底。
-        base: u32,
-        /// 戻ってきた知らせ。
-        step: crate::win::modules::later::LibraryStep,
     },
     /// DialogBoxParamA の続き ([`crate::win::user32::dialog::step`])。
     Dialog {
@@ -240,6 +235,8 @@ pub enum DestroyStep {
     ChildDestroy(u32),
     /// 子を持たない最初の子孫の WM_NCDESTROY。
     ChildNcDestroy,
+    /// 子のコントロールを壊す前の、親への WM_PARENTNOTIFY (WM_DESTROY)。
+    ParentNotify,
 }
 
 /// ゲストの関数の呼び出し。
@@ -263,16 +260,6 @@ pub(super) struct Saved {
     esp: u32,
     /// [`Arg::Block`] を置いたアドレスと長さ (引数の順)。
     blocks: Vec<(Va, usize)>,
-}
-
-impl Saved {
-    /// DLL の初期化の関数と TLS の関数を並びの位置で順に呼んでいる途中か ([`Then::Notify`])。
-    ///
-    /// # 契約
-    /// - 後: 続きが [`Then::Notify`] なら真 @test(sake::guests loadpath::the_default_host_matches_windows)
-    pub(super) const fn notifying(&self) -> bool {
-        matches!(self.then, Then::Notify { .. })
-    }
 }
 
 /// 4 バイトの境へ切り上げた長さ。

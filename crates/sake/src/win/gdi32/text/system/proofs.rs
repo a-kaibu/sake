@@ -94,6 +94,16 @@ fn gdi_system_wide_chars() {
     }
 }
 
+/// 任意の文字・面・大きさで、ASCII は偽、等幅の面は全角で大きさが奇数のとき、可変の幅の面は半角のカナのときだけ真になること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_hinted() {
+    let (code, fixed, full, ppem) = (kani::any(), kani::any(), kani::any(), kani::any());
+    let odd = ppem % 2 != 0;
+    let kana = (0xFF61..=0xFF9F).contains(&code);
+    assert_eq!(super::hinted(code, fixed, full, ppem), code >= 0x80 && if fixed { full && odd } else { kana });
+}
+
 /// 任意の太さで、550 までは面のまま、600 からは太字を合成し、間は断ること。
 #[kani::proof]
 #[kani::unwind(1)]

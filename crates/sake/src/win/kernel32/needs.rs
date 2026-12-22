@@ -219,18 +219,54 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, base: Va) -> Result<(), E
     win.release(env, base)
 }
 
-/// 読み込んだゲストの DLL `base` を一つ放す ([`crate::win::Windows::free_guest_library`])。
+/// 呼んだスレッドがローダの錠に入る ([`crate::win::Windows::loader_enter`])。待つなら、空いてから同じ関数を初めからやり直す。
 ///
 /// # 契約
-/// - 拒む: [`crate::win::Windows::free_guest_library`] と同じ
-/// - 後: [`crate::win::Windows::free_guest_library`] と同じ
+/// - 拒む: [`crate::win::Windows::loader_enter`] の拒むもの
+/// - 後: 入れば `None`、待つならスレッドを止める答え
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — [`crate::win::Windows::free_guest_library`] の失敗
+/// - 失敗: 変えうる ctx — 合図を作った後で止まる
+pub(super) fn loader_enter(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<Option<Reply>, End> {
+    let thread = ctx.thread();
+    let (win, env) = ctx.whole();
+    win.loader_enter(env, thread, crate::win::LoaderResume::Entry)
+}
+
+/// 呼んだスレッドがローダの錠から出る ([`crate::win::Windows::loader_leave`])。
 ///
-/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, u32) -> Result<Reply, End>)]
-pub(super) fn free_guest_library(ctx: &mut Ctx<'_, '_, Kernel32>, base: u32) -> Result<Reply, End> {
-    ctx.whole().0.free_guest_library(base)
+/// # 契約
+/// - 拒む: [`crate::win::Windows::loader_leave`] の拒むもの
+/// - 後: 深さを一つ減らし、空けば待つスレッドの一つを起こす
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 空けた後で止まる
+pub(super) fn loader_leave(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(), End> {
+    let thread = ctx.thread();
+    let (win, env) = ctx.whole();
+    win.loader_leave(env, thread)
+}
+
+/// 読んだゲストの DLL を置く ([`crate::win::Windows::place_plugs`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::place_plugs`] の拒むもの
+/// - 後: 新しく置いた DLL の名前 (初期化の順)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置く途中で止まる
+pub(super) fn place_plugs(ctx: &mut Ctx<'_, '_, Kernel32>, root: &str, found: std::collections::BTreeMap<String, crate::win::modules::Plug>, altered: bool) -> Result<Vec<String>, End> {
+    let (win, env) = ctx.whole();
+    win.place_plugs(env, root, found, altered)
+}
+
+/// 置いたゲストの DLL を外す ([`crate::win::Windows::remove_plug`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::Windows::remove_plug`] の拒むもの
+/// - 後: `name` の DLL は読み込んでいない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 外す途中で止まる
+pub(super) fn remove_plug(ctx: &mut Ctx<'_, '_, Kernel32>, name: &str) -> Result<(), End> {
+    let (win, env) = ctx.whole();
+    win.remove_plug(env, name)
 }
 
 /// 名前のモジュールの基底。

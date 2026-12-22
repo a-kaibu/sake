@@ -101,6 +101,8 @@ pub struct Kernel32 {
     pub(in crate::win) snapshots: toolhelp::Snapshots,
     /// 互換層が関数の表で作る DLL の、読み込みの状態。
     pub(in crate::win) table_modules: dynamic::TableModules,
+    /// 途中の、実行中のゲストの DLL の読み込みと解放。
+    pub(in crate::win) loader: dynamic::Loader,
     /// `TlsAlloc` の番号。
     pub(in crate::win) slots: slots::Slots,
     /// `FlsAlloc` の番号とスレッドごとの値。
@@ -127,8 +129,6 @@ pub struct Kernel32 {
     pub(in crate::win) profile_reads: BTreeMap<kome::IoId, inifile::Query>,
     /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
     pub(in crate::win) launches: BTreeMap<kome::IoId, child::Launch>,
-    /// 読み込み中の、完全な名前の DLL (要求の番号ごと、[`crate::win::Whole::Library`])。
-    pub(in crate::win) library_reads: BTreeMap<kome::IoId, crate::win::modules::later::LibraryRead>,
 }
 
 impl Kernel32 {
@@ -155,6 +155,7 @@ impl Kernel32 {
             mappings: mapping::Mappings::default(),
             snapshots: toolhelp::Snapshots::default(),
             table_modules: dynamic::resident_modules(),
+            loader: dynamic::Loader::default(),
             slots: slots::Slots::default(),
             fls: fls::Fls::default(),
             missing_languages: message::MissingLanguages::default(),
@@ -168,7 +169,6 @@ impl Kernel32 {
             atoms: atoms::Atoms::default(),
             profile_reads: BTreeMap::new(),
             launches: BTreeMap::new(),
-            library_reads: BTreeMap::new(),
         }
     }
 }

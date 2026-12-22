@@ -42,9 +42,9 @@ impl Windows {
     /// 名前のモジュールの基底。
     ///
     /// # 契約
-    /// - 拒む: パスを含む名前は [`super::dynamic::pathload::handle_at`] の拒むもの、読み込んだ表の DLL が測った組 ([`Kernel32::unloaded_is_absent`]) でないときの読み込んでいない互換層が作る DLL・KnownDLLs の名前、
+    /// - 拒む: [`settled_path`] でないパスを含む名前と、読み込んだ表の DLL が測った組 ([`Kernel32::unloaded_is_absent`]) でないときの読み込んでいない互換層が作る DLL・KnownDLLs の名前、
     ///   クラスだけの DLL を読み込んだ後の、読み込まれないと測っていないシステムの DLL の名前は `Unsupported`
-    /// - 後: パスを含む名前は [`super::dynamic::pathload::handle_at`]。実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ (読み込んでいない表の DLL も) `None` @test(sake::guests modules::the_default_host_matches_windows)
+    /// - 後: 完全な名前なら [`Windows::module_at`]。名前だけなら、実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ (読み込んでいない表の DLL も) `None` @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: self, env
     /// - 失敗: 変えうる env — 表の DLL のページを置く途中で止まる
     ///
@@ -52,7 +52,7 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, &str, &str) -> Result<Option<u32>, End>)]
     pub(in crate::win) fn module_named(&mut self, env: &mut Env<'_>, api: &'static str, name: &str) -> Result<Option<u32>, End> {
         if name.contains(['\\', '/']) {
-            return super::dynamic::pathload::handle_at(&self.core, self.exe_file_name(), api, name);
+            return if settled_path(name) { Ok(self.module_at(&with_extension(name))) } else { Err(unsupported(api, Kernel32Case::NameWithPath)) };
         }
         let wanted = compared(name);
         if let Some(loaded) = self.core.modules.iter().find(|loaded| loaded.name == wanted) {
@@ -88,6 +88,21 @@ impl Windows {
         Ok(None)
     }
 
+    /// 完全な名前 `path` の、読み込んだモジュールの基底。
+    ///
+    /// # 契約
+    /// - 拒む: 読み込んでいなければ `None`
+    /// - 後: 大文字と小文字を区別せずにパスが等しい実行ファイルか読み込んだゲストの DLL の基底 @test(sake::guests loadplug::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 基底はどの番地でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&Self, &str) -> Option<u32>)]
+    fn module_at(&self, path: &str) -> Option<u32> {
+        if self.exe_path().eq_ignore_ascii_case(path) {
+            return Some(self.core.image_base);
+        }
+        self.core.modules.iter().find(|loaded| loaded.path.eq_ignore_ascii_case(path)).map(|loaded| loaded.base)
+    }
+
     /// 見つけた基底を返すか、NULL と ERROR_MOD_NOT_FOUND で失敗する。
     ///
     /// # 契約
@@ -104,6 +119,42 @@ impl Windows {
             None => self.fail(env, at.thread, WinError::MOD_NOT_FOUND, 0),
         }
     }
+}
+
+/// 名前の最後の部分に `.` が無ければ `.DLL` を足し、`.` で終わればそれを外した名前。
+///
+/// # 契約
+/// - 後: 上のとおり (最後の部分は最後の `\` か `/` の後) @test(settled_paths_name_one_file) @test(sake::guests loadplug::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 名前はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&str) -> String)]
+pub(in crate::win::kernel32) fn with_extension(text: &str) -> String {
+    if let Some(bare) = text.strip_suffix('.') {
+        return bare.to_owned();
+    }
+    let last = text.rsplit(['\\', '/']).next().unwrap_or(text);
+    if last.contains('.') { text.to_owned() } else { format!("{text}.DLL") }
+}
+
+/// 名前が、これ以上たどらずに一つのファイルを指す完全な名前か: `C:\` で始まり、区切りは `\` だけで、空・`.`・`..` の部分も
+/// `.` か空白で終わるディレクトリも無く、システムのディレクトリ (`C:\Windows`) の外にある。
+///
+/// # 契約
+/// - 後: 上のとおりなら真 @test(settled_paths_name_one_file)
+///
+/// 篩型で絞らない: 名前はどの長さでも (形を見るだけ)
+#[flux_rs::spec(fn(&str) -> bool)]
+fn settled_path(name: &str) -> bool {
+    let mut parts = name.split('\\');
+    let drive = parts.next().unwrap_or_default();
+    let rest: Vec<&str> = parts.collect();
+    let Some((file, dirs)) = rest.split_last() else { return false };
+    drive.eq_ignore_ascii_case("C:")
+        && !name.contains('/')
+        && !file.is_empty()
+        && !file.trim_end_matches('.').is_empty()
+        && dirs.iter().all(|dir| !dir.is_empty() && !dir.ends_with(['.', ' ']))
+        && !rest.first().is_some_and(|first| first.eq_ignore_ascii_case("Windows"))
 }
 
 /// 読み込んでいない互換層の DLL・KnownDLLs の名前の答え。
@@ -145,7 +196,7 @@ pub(in crate::win) fn module_stem(name: &str) -> &str {
 /// NULL は実行ファイルの基底、名前はそのモジュールの基底。
 ///
 /// # 契約
-/// - 拒む: 名前が読めなければ例外。260 バイトを超える名前、パスを含む名前、互換層が作る DLL の名前は `Unsupported`
+/// - 拒む: 名前が読めなければ例外。260 バイトを超える名前、[`settled_path`] でないパスを含む名前、互換層が作る DLL の名前は `Unsupported`
 /// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::window window::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
@@ -194,7 +245,7 @@ pub(super) fn read_wide_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str,
 /// `GetModuleHandleA` と同じく、名前を UTF-16 で受ける。
 ///
 /// # 契約
-/// - 拒む: 名前が読めなければ例外。260 文字を超える名前、ASCII でない名前、パスを含む名前、互換層が作る DLL の名前は `Unsupported`
+/// - 拒む: 名前が読めなければ例外。260 文字を超える名前、ASCII でない名前、[`settled_path`] でないパスを含む名前、互換層が作る DLL の名前は `Unsupported`
 /// - 後: 見つかれば基底、無ければ NULL と ERROR_MOD_NOT_FOUND @test(sake::guests modules::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 表の DLL のページを置くか最後のエラーを書く途中で止まる
@@ -260,8 +311,21 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::address_module_reply;
+    use super::{address_module_reply, settled_path, with_extension};
     use crate::win::error::WinError;
+
+    #[test]
+    fn settled_paths_name_one_file() {
+        for name in ["C:\\a.dll", "c:\\dir\\a", "C:\\dir.x\\a.", "C:\\Windowsx\\a.dll"] {
+            assert!(settled_path(name), "{name}");
+        }
+        for name in ["a.dll", "dir\\a.dll", "C:", "C:\\", "C:\\dir\\", "D:\\a.dll", "C:\\dir/a.dll", "C:\\.\\a.dll", "C:\\..\\a.dll", "C:\\\\a.dll", "C:\\dir.\\a.dll", "C:\\dir \\a.dll", "C:\\..", "C:\\WINDOWS\\a.dll", "\\\\?\\C:\\a.dll"] {
+            assert!(!settled_path(name), "{name}");
+        }
+        assert_eq!(with_extension("C:\\dir.x\\a"), "C:\\dir.x\\a.DLL");
+        assert_eq!(with_extension("C:\\dir\\a."), "C:\\dir\\a");
+        assert_eq!(with_extension("a.bin"), "a.bin");
+    }
 
     #[test]
     fn address_reply_only_claims_the_observed_contract() {

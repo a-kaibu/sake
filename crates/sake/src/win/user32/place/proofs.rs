@@ -20,14 +20,6 @@ fn user_hide_case() {
     }
 }
 
-/// IsIconic: 任意の様式で、WS_MINIMIZE (0x20000000) のあるときだけ TRUE。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_iconic_answer() {
-    let style: u32 = kani::any();
-    assert_eq!(super::iconic_answer(style), (style >> 29) & 1);
-}
-
 /// 隠れたウィンドウを動かす旗: 任意の長方形で、同じなら無し、大きさだけが変われば 0x1002、両方なら 0、位置だけは拒む。
 #[kani::proof]
 #[kani::unwind(1)]
