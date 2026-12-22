@@ -25,7 +25,7 @@ use super::{Cursor, DecodeError, Prefixes, Rm, modrm};
 pub(super) fn x87(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8) -> Result<Op, DecodeError> {
     let (reg, rm) = modrm(cur, prefixes)?;
     Ok(Op::X87(match rm {
-        Rm::Mem(mem) => memory(opcode, reg, mem, prefixes)?,
+        Rm::Mem(mem) => memory(opcode, reg, mem, if prefixes.narrow { Layout::Bits16 } else { Layout::Bits32 })?,
         Rm::Reg(i) => register(opcode, reg, i)?,
     }))
 }
@@ -44,13 +44,12 @@ const fn arith_or_compare(reg: RegBits, src: Operand) -> X87 {
 /// # 契約
 /// - 前: `opcode` は D8 から DF、`reg` は 0 から 7 @flux
 /// - 拒む: 予約の番号は `Invalid`
-/// - 後: 番号 `opcode` と reg の欄 `reg` のメモリ `mem` を相手とする x87 の命令
-#[flux_rs::spec(fn(opcode: u8{v: 216 <= v && v <= 223}, reg: RegBits, mem: crate::inst::MemRef, prefixes: &Prefixes) -> Result<X87, DecodeError>)]
-fn memory(opcode: u8, reg: RegBits, mem: crate::inst::MemRef, prefixes: &Prefixes) -> Result<X87, DecodeError> {
+/// - 後: 番号 `opcode` と reg の欄 `reg` のメモリ `mem` を相手とする x87 の命令 (環境と状態の出し入れの形は `layout`) @test(sake-cpu::iced any_bytes_agree_with_iced)
+#[flux_rs::spec(fn(opcode: u8{v: 216 <= v && v <= 223}, reg: RegBits, mem: crate::inst::MemRef, layout: Layout) -> Result<X87, DecodeError>)]
+pub fn memory(opcode: u8, reg: RegBits, mem: crate::inst::MemRef, layout: Layout) -> Result<X87, DecodeError> {
     let real = |real| Operand::Real(mem, real);
     let int = |integer| Operand::Int(mem, integer);
     let store = |dst, pop, truncate| X87::Store { dst, pop, truncate };
-    let layout = if prefixes.narrow { Layout::Bits16 } else { Layout::Bits32 };
     Ok(match (opcode, reg) {
         (0xD8, _) => arith_or_compare(reg, real(Real::F32)),
         (0xDA, _) => arith_or_compare(reg, int(Integer::I32)),
@@ -92,9 +91,9 @@ fn memory(opcode: u8, reg: RegBits, mem: crate::inst::MemRef, prefixes: &Prefixe
 /// # 契約
 /// - 前: `opcode` は D8 から DF、`reg` と `i` は 0 から 7 @flux
 /// - 拒む: 扱わない形と予約の番号は `Invalid`
-/// - 後: 番号 `opcode`、reg の欄 `reg`、ST(`i`) を相手とする x87 の命令
+/// - 後: 番号 `opcode`、reg の欄 `reg`、ST(`i`) を相手とする x87 の命令 @test(sake-cpu::iced any_bytes_agree_with_iced)
 #[flux_rs::spec(fn(opcode: u8{v: 216 <= v && v <= 223}, reg: RegBits, i: RegBits) -> Result<X87, DecodeError>)]
-fn register(opcode: u8, reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
+pub fn register(opcode: u8, reg: RegBits, i: RegBits) -> Result<X87, DecodeError> {
     let st = Operand::St(i);
     let compare = |pops, unordered| X87::Compare { src: st, pops, unordered };
     let store = |pop| X87::Store { dst: st, pop, truncate: false };
