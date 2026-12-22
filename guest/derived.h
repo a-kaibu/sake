@@ -18,6 +18,7 @@ IMPORT void *WINAPI GetStockObject(int object);
 #define WM_SETFONT 0x0030u
 #define WM_NOTIFY 0x004Eu
 #define WM_COMMAND 0x0111u
+#define WM_NOTIFYFORMAT 0x0055u
 
 static HINSTANCE module;
 /* 名前をつけたウィンドウの、元の手続き (無ければ DefWindowProcA)。 */
@@ -25,7 +26,8 @@ static WNDPROC inherited[WATCHED];
 
 /* lparam が番地か番号の変わるハンドルのメッセージ (EM_STREAMIN は 0x449)。 */
 static inline int hides_arguments(UINT msg) {
-    return msg == WM_SETTEXT || msg == WM_GETTEXT || msg == WM_SETFONT || msg == 0x0449u || msg == WM_COMMAND || msg == WM_NOTIFY;
+    return msg == WM_SETTEXT || msg == WM_GETTEXT || msg == WM_SETFONT || msg == 0x0449u || msg == WM_COMMAND || msg == WM_NOTIFY ||
+           msg == WM_NOTIFYFORMAT;
 }
 
 static inline LRESULT pass(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
@@ -58,6 +60,10 @@ static inline LRESULT CALLBACK derived_proc(HWND hwnd, UINT msg, WPARAM wparam, 
         }
         if (msg == WM_NOTIFY) {
             put_value(" code", ((const DWORD *)lparam)[2]);
+        }
+        if (msg == WM_NOTIFYFORMAT) {
+            put_window(" window", (HWND)wparam);
+            put_value(" lparam", (DWORD)lparam);
         }
         put("\r\n");
         depth++;
