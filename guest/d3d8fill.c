@@ -2,6 +2,7 @@
  * Direct3D 8 の点と線で塗る三角形のシナリオ (d3d8)。D3DRS_FILLMODE が POINT か WIREFRAME の描画を、形・裏表の消し方・遠近・切り取り・
  * 塗り方・重なりの足し算を乱数で選んで作り、描く先の画素の FNV-1a を書く。
  */
+#define SCENE_DUMP
 #include "d3d8scene.h"
 
 #define PICTURES 240u
