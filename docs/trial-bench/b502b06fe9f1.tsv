@@ -11,7 +11,7 @@ growth.backings	8
 growth.compiled	176437
 growth.guest_bytes	1339392
 growth.handles	4
-growth.interpreted	35992
+growth.interpreted	35993
 growth.invalidated	17
 growth.ios	0
 growth.objects	5
@@ -31,7 +31,7 @@ peak.backings	15
 peak.compiled	176437
 peak.guest_bytes	3936256
 peak.handles	7
-peak.interpreted	35992
+peak.interpreted	35993
 peak.invalidated	17
 peak.ios	0
 peak.objects	8
@@ -52,12 +52,12 @@ stat.jit.calls	2829
 stat.jit.compiled	176437
 stat.jit.deduped	0
 stat.jit.flushes	0
-stat.jit.interpreted	35992
+stat.jit.interpreted	35993
 stat.jit.invalidated	17
 stat.jit.links	1092
 stat.jit.optimized	752
 stat.jit.optimized_steps	170930
 stat.jit.translated	776
 stat.run.peak_guest_bytes	3936256
-stat.run.steps	212429
-steps.total	212429
+stat.run.steps	212430
+steps.total	212430

@@ -4,7 +4,7 @@ use sake::host::{Clock, Console, Control, WallClock};
 use sake_guestmem::region::Region;
 
 use crate::calls::Service;
-use crate::end::{Case, state};
+use crate::end::Case;
 use crate::errno::Errno;
 use crate::input::Input;
 use crate::mman::Failure;
@@ -48,28 +48,27 @@ const fn since_1970(wall: WallClock) -> Moment {
     Moment { seconds: ticks / 10_000_000, nanos: (ticks % 10_000_000).wrapping_mul(100) }
 }
 
-/// 値の下の 32 ビット (32 ビットの欄への代入と同じ)。
+/// 32 ビットの欄に入れた値 (下の 32 ビットだけが残る)。
 ///
 /// # 契約
-/// - 後: 2 の 32 乗で割った余り
+/// - 後: 2 の 32 乗で割った余りの、小さい端からの並び
 ///
 /// 篩型で絞らない: 値はどれでも (下の半分を取るだけ)
-#[flux_rs::spec(fn(u64) -> u32)]
-const fn low(value: u64) -> u32 {
+#[flux_rs::spec(fn(u64) -> [u8; 4])]
+const fn field(value: u64) -> [u8; 4] {
     let [a, b, c, d, ..] = value.to_le_bytes();
-    u32::from_le_bytes([a, b, c, d])
+    [a, b, c, d]
 }
 
 /// 32 ビットの欄を二つ並べる。
 ///
 /// # 契約
-/// - 後: `first`、`second` の順の小さい端からの並び
+/// - 後: `first`、`second` の順の、それぞれ [`field`] の並び
 ///
 /// 篩型で絞らない: 値はどれでも (並べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> [u8; 8])]
-const fn pair(first: u32, second: u32) -> [u8; 8] {
-    let [a, b, c, d] = first.to_le_bytes();
-    let [e, f, g, h] = second.to_le_bytes();
+#[flux_rs::spec(fn(u64, u64) -> [u8; 8])]
+const fn pair(first: u64, second: u64) -> [u8; 8] {
+    let ([a, b, c, d], [e, f, g, h]) = (field(first), field(second));
     [a, b, c, d, e, f, g, h]
 }
 
@@ -96,7 +95,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
             _ => return Err(Errno::Invalid.into()),
         };
         let done = match shape {
-            Shape::Narrow => self.memory.copy_out(at, &pair(low(now.seconds), low(now.nanos)))? == 8,
+            Shape::Narrow => self.memory.copy_out(at, &pair(now.seconds, now.nanos))? == 8,
             Shape::Wide => self.memory.copy_out(at, &[now.seconds.to_le_bytes(), now.nanos.to_le_bytes()].concat())? == 16,
         };
         if done { Ok(0) } else { Err(Errno::BadAddress.into()) }
@@ -113,9 +112,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     /// 篩型で絞らない: 番地はどの値でも (ゲストが決める)
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Failure>)]
     pub(super) fn seconds(&mut self, at: u32) -> Result<u32, Failure> {
-        let seconds = low(since_1970(self.host.wall()).seconds);
-        self.give(at, &seconds.to_le_bytes())?;
-        Ok(seconds)
+        let seconds = field(since_1970(self.host.wall()).seconds);
+        self.give(at, &seconds)?;
+        Ok(u32::from_le_bytes(seconds))
     }
 
     /// gettimeofday(2)。カーネルの持つ地域のずれは、誰も入れていないので 0。
@@ -130,8 +129,7 @@ impl<R: Region, H: Clock + Console + Control, I: Input> Service<'_, R, H, I> {
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<u32, Failure>)]
     pub(super) fn time_of_day(&mut self, at: u32, zone: u32) -> Result<u32, Failure> {
         let now = since_1970(self.host.wall());
-        let micros = u32::try_from(now.nanos / 1000).map_err(|_| state("1 秒を超えるマイクロ秒"))?;
-        self.give(at, &pair(low(now.seconds), micros))?;
+        self.give(at, &pair(now.seconds, now.nanos / 1000))?;
         self.give(zone, &[0; 8])
     }
 }

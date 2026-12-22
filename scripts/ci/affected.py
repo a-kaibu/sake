@@ -38,9 +38,10 @@ ARM = re.compile(r"^\s*[^=]+ => .*,$")
 # 変えても動きの変わらない行。
 IDLE = re.compile(r"^\s*(?://.*|#!?\[.*\]|(?:pub(?:\([^)]*\))?\s+)?mod \w+;|[\s{}()\[\],;]*)$")
 
-# 変えたら全ての試験を走らせるもの (ビルドの設定、ゲストの道具、試験を走らせる仕掛け)。
+# 変えたら全ての試験を走らせるもの (ビルドの設定、ゲストの道具、試験を走らせる仕掛け)。選び方だけを変えても製品と試験の結果は
+# 変わらないので、このファイルは入れない (選び方は test_affected.py が確かめる)。
 EVERYTHING = re.compile(
-    r"^(?:Cargo\.(?:toml|lock)|rust-toolchain\.toml|\.config/nextest\.toml|scripts/ci/(?:test\.sh|affected\.py))$")
+    r"^(?:Cargo\.(?:toml|lock)|rust-toolchain\.toml|\.config/nextest\.toml|scripts/ci/test\.sh)$")
 # 変えたら、全てのゲストの試験に関わるもの。
 GUEST_TOOLS = re.compile(r"^crates/sake-(?:guestbuild/|testkit/build\.rs$)")
 # 変えたら、Linux のゲストを動かす試験の全て (LINUX_TESTS の binary) に関わるもの。
@@ -646,7 +647,7 @@ def flux_files(change):
     """Flux で中身を検査する変えたソース。None は全て。残りのソースの扱いは flux_flags。"""
     if matches(change, BUILD) or matches(change, r"^scripts/ci/flux\.sh$"):
         return None
-    return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/src/.*\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
+    return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/(?:(?:src|build)/.*|build)\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
 
 
 def flux_flags(change, files):
@@ -674,7 +675,7 @@ def flux_flags(change, files):
 
 def select_proofs(change, table, proofs):
     """解く証明の名前。None は全て。`proofs` は今のソースの全ての証明 (`crate 証明の完全な名前`)。"""
-    if table is None or matches(change, BUILD) or matches(change, r"^scripts/ci/(?:kani|affected)\.py$"):
+    if table is None or matches(change, BUILD) or matches(change, r"^scripts/ci/kani\.py$"):
         return None
     proofs = set(proofs)
     beside, rest = unmeasured(change, table, proofs)
@@ -698,20 +699,21 @@ def edited_jobs(change):
 
 
 def jobs(change, tests, proofs):
-    """ジョブの名前 -> この変更で要るか。`change` が None なら全て。"""
+    """ジョブの名前 -> この変更で要るか。`change` が None なら全て。
+
+    性能のゲート (bench) と体験版 (trials) は、その基準・台本・測る仕掛けを変えたときだけ走らせ、製品の変更の影響は毎朝の run が確かめる
+    (こた 2026-12-22「もっと！ドラスティックに」。二つが PR の run の長さと枠の大半を占めていた)。
+    """
     if change is None:
         return dict.fromkeys(("test", "windows", "trials", "cross", "oracle", "bench", "kani", "flux"), True)
-    engine = matches(change, r"^(?:crates/sake-(?:cpu|ssa|wasm|wasmi|jit|guestmem|runner)/|crates/sake/src/(?:run|mem|trace)(?:/|\.rs)|Cargo\.(?:toml|lock)$)")
-    benched = "".join(path.read_text(encoding="utf-8") for path in sorted((change.root / "crates/sake-bench/src").rglob("*.rs"))).lower()
-    product = matches(change, r"^(?:crates/(?!sake-lint/)[^/]+/(?:src|build)(?:/|\.rs)|Cargo\.(?:toml|lock)$)")
     flux = flux_files(change)
     wanted = {
         "test": tests is None or bool(tests),
         "windows": native_guests(change) != (set(), set()),
-        "trials": product or matches(change, r"^(?:docs/(?:trial|kikizake|api-evidence)|scripts/ci/(?:trial|kikizake|sokoban|api_evidence|test_(?:trial|kikizake|sokoban)))"),
-        "cross": engine or matches(change, r"^(?:docs/trials\.tsv|scripts/ci/trials\.sh)$"),
+        "trials": matches(change, r"^(?:docs/(?:trial|kikizake|api-evidence)|scripts/ci/(?:trial|kikizake|sokoban|api_evidence|test_(?:trial|kikizake|sokoban)))"),
+        "cross": matches(change, r"^(?:docs/trials\.tsv|scripts/ci/trials\.sh)$"),
         "oracle": matches(change, r"^(?:crates/sake-(?:cpu|harness)/|checks/|scripts/ci/oracle\.sh|docs/oracle-tests\.toml|rust-toolchain\.toml)"),
-        "bench": engine or any(re.search(rf"\b{re.escape(name)}\b", benched) for name in changed_guests(change)[0]) or matches(change, r"^(?:node/|crates/sake-(?:node|bench|census|meter)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
+        "bench": matches(change, r"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),
     }
