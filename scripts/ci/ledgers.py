@@ -171,13 +171,18 @@ def merged(path, base, ours, theirs):
     kind = kind_of(path)
     (base_head, base), (our_head, ours), (their_head, theirs) = (entries(kind, text, path) for text in (base, ours, theirs))
     head, clean = three_way(base_head, our_head, their_head)
-    # 手元の並びに、相手だけにある項目を、相手での直前の項目の後へ入れる。
-    keys = list(ours)
-    before = None
-    for key in theirs:
-        if key not in ours:
-            keys.insert(keys.index(before) + 1 if before in keys else len(keys), key)
-        before = key
+    # 相手 (main) の並びをそのまま使い、手元だけにある項目を、手元での直前の項目と、その後に相手が足した項目の後へ入れる。手元の並びを
+    # 使うと、取り込みを重ねるうちに他の枝の項目が動く。
+    keys = list(theirs)
+    at = 0
+    for key in ours:
+        if key in theirs:
+            at = keys.index(key) + 1
+            continue
+        while at < len(keys) and keys[at] not in ours:
+            at += 1
+        keys.insert(at, key)
+        at += 1
     out = {}
     for key in keys:
         text, fine = three_way(base.get(key), ours.get(key), theirs.get(key))

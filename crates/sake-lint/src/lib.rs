@@ -89,6 +89,7 @@ mod apc_free;
 mod last_input;
 mod printf_letters;
 mod masked_oracles;
+mod late_loads;
 mod lent_objects;
 mod miss_links;
 mod simd_tier;

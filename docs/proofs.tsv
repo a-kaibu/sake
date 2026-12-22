@@ -351,6 +351,8 @@ file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に�
 file_size_halves	1	split と join の全ての u64。
 file_span_collisions	1	任意の二つの範囲 (位置と長さの全ての u64)
 file_time_order_is_unsigned_and_antisymmetric	1	任意の二つの u64 の FILETIME
+file_title_hidden	21	comdlg32::title の hidden: 4 単位の任意の列
+file_title_parts	8	comdlg32::title の title_parts: 6 単位の任意の道筋
 file_types	5	file_type の、任意の番号のスレッド・プロセスと、コンソール・デスクトップ・ウィンドウステーション・無いハンドル。
 find_alone_pairs	4	find::rules の begins_alone: 長さ 1 と 2 の任意の字の列と探す側。初めの字が違えば比べない、同じ字は並べ方を使わない、終わりは無視される字とだけ同じ
 find_child_start	1	enumerate::search_start: NULL と任意の位置、usize の終わり
@@ -615,6 +617,11 @@ mci_positions	1	全ての 32 ビットの値と一秒のバイト数、1・2・4
 mci_streams	1	2^28 より小さい全ての番号
 mci_units	1	全ての 32 ビットの番号と全ての単位
 mci_wave_position	1	22050 Hz・2 チャンネル・16 ビットの形式の、全ての位置と時刻
+mem_stream_copies	1	shlwapi::memstream の copyable: 任意の位置・長さと 64 ビットの数
+mem_stream_faces	1	shlwapi::memstream の face: 任意の IID
+mem_stream_plain	1	shlwapi::memstream の Plain: 四つの関数
+mem_stream_seek	1	shlwapi::memstream の sought: 任意の位置・長さ・移動・起点
+mem_stream_spans	1	shlwapi::memstream の readable と written: 任意の位置・長さ・数
 memory_status_clamps	1	GlobalMemoryStatus の量の切り詰め (clamped)。全 u64 の量と全 u32 の上限、sake の機械の量の関係
 menu_handles_never_repeat	1	minted: 全ての 32 ビットの控え。メニューの表への出し入れを除く
 menu_info_changes	1	change_of・marks_of: 全ての 32 ビットの欄・種類・状態
@@ -681,7 +688,7 @@ path_combine_joins	6	path::rules::join の joined と below: 2 単位ずつの�
 path_find_extension_never_panics	5	path::rules の PathFindExtension: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_find_file_name_never_panics	5	path::rules の PathFindFileName: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_find_next_component_never_panics	5	path::rules の PathFindNextComponent: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
-path_first_call	5	path::walks と FirstCall::begin: 初めの呼び出しの全ての状態、A の全ての働き、長さ 0 から 3 の任意の文字列
+path_first_call	5	path::walks: A の全ての働き、長さ 0 から 3 の任意の文字列
 path_get_args_never_panics	5	path::rules の PathGetArgs: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_get_drive_number_never_panics	5	path::rules の PathGetDriveNumber: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
 path_is_file_spec_never_panics	5	path::rules の PathIsFileSpec: 長さ 0 から 3 の任意の単位の文字列 (拡張子を読む働きは長さ 0 から 2 の任意の拡張子も)、全ての形 (W・A の 1252 と 932)。止まらない、位置と書く範囲の上限
@@ -774,6 +781,8 @@ semaphore_counts	1	counts の全ての u32 の始めの数と最大の数。
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 shared_locks	1	blocks の、共有ブロックの番地とハンドルの行き来
 shared_owners	1	blocks の owner_of: 任意のプロセスの番号
+sheet_page_calls	1	comctl32::sheet の Duties: 任意の欄
+sheet_page_shape	7	comctl32::sheet の acceptable と text_fields: 任意の大きさと旗
 shell32_folder_errors	5	全てのフォルダー・尋ね方・尋ねた組の印
 shell32_folder_numbers	1	全てのフォルダーと全 u32 の CSIDL
 shell_execute_answer	2	全てのハンドル

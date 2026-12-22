@@ -73,6 +73,7 @@ jit-store	番人	Stored::of でだけ作る。規則は書き換えの検出を�
 jit-tier	意味	
 kome-pinned	意味	
 last-input	意味	
+late-loads	意味	
 lent-objects	意味	
 libraries-shared	番人	run::Library の中身 Rc<[u8]> と互換層の Contents::Beside (実行ファイルの横の DLL を写さずに分け持つ)
 link-sets	意味	

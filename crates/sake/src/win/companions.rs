@@ -208,26 +208,32 @@ pub(in crate::win) enum Deed {
     GraphClass,
     /// DirectSoundCreate か DirectSoundCreate8 を呼んだ。
     SoundDevice,
+    /// shlwapi の A の関数で文字列の字を歩いた (guest/delaymods.golden)。
+    CharacterWalk,
+    /// SHCreateMemStream を呼んだ (guest/delaymods.golden)。
+    MemoryStream,
+    /// GetFileTitle を空でない道筋で呼んだ (guest/delaymods.golden)。
+    FileTitle,
     /// 何を読み込むかを測っていない、DLL を読み込む関数を呼んだ。
     Unmeasured,
 }
 
 impl Deed {
     /// 全ての動作。
-    const ALL: [Deed; 31] = [
+    const ALL: [Deed; 34] = [
         Deed::Window, Deed::Show, Deed::SingleApartment, Deed::MultiApartment, Deed::Factory, Deed::Device, Deed::Socket,
         Deed::Metrics, Deed::Notice, Deed::FolderPath, Deed::FolderList, Deed::ShellMalloc, Deed::CommandLine,
         Deed::UserName, Deed::Guid, Deed::Proxy, Deed::WaveDevices, Deed::Joystick, Deed::ClassSearch, Deed::WmiLocator, Deed::WmiConnection, Deed::Antimalware,
         Deed::SoundEnumerator, Deed::SoundClient, Deed::SoundMix, Deed::SoundPrepare, Deed::CryptProvider, Deed::SoundClass, Deed::GraphClass,
-        Deed::SoundDevice, Deed::Unmeasured,
+        Deed::SoundDevice, Deed::CharacterWalk, Deed::MemoryStream, Deed::FileTitle, Deed::Unmeasured,
     ];
 
     /// 動作の印のビット。
     ///
     /// # 契約
     /// - 後: 動作ごとに違う一つのビット @kani(companion_deeds)
-    #[flux_rs::sig(fn(Deed) -> u32{v: v >= 1 && v <= 0x40000000})]
-    const fn bit(self) -> u32 {
+    #[flux_rs::sig(fn(Deed) -> u64{v: v >= 1 && v <= 0x200000000})]
+    const fn bit(self) -> u64 {
         match self {
             Deed::Window => 1,
             Deed::Show => 2,
@@ -260,13 +266,16 @@ impl Deed {
             Deed::SoundClass => 0x1000_0000,
             Deed::GraphClass => 0x2000_0000,
             Deed::SoundDevice => 0x4000_0000,
+            Deed::CharacterWalk => 0x8000_0000,
+            Deed::MemoryStream => 0x1_0000_0000,
+            Deed::FileTitle => 0x2_0000_0000,
         }
     }
 
     /// 動作の後に読み込まれている DLL。
     ///
     /// # 契約
-    /// - 後: 808 で測った集まり @test(sake::guests procmods::the_default_host_matches_windows) @test(sake::guests deedmods::the_default_host_matches_windows) @test(sake::guests spimods::the_default_host_matches_windows)
+    /// - 後: 808 で測った集まり @test(sake::guests procmods::the_default_host_matches_windows) @test(sake::guests deedmods::the_default_host_matches_windows) @test(sake::guests spimods::the_default_host_matches_windows) @test(sake::guests delaymods::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Self) -> &[&str])]
     const fn loads(self) -> &'static [&'static str] {
         match self {
@@ -323,6 +332,9 @@ impl Deed {
                 "imm32", "kernel.appcore", "mmdevapi", "msdmo", "msvcp_win", "msvcrt", "oleaut32", "powrprof", "resampledmo",
                 "resourcepolicyclient", "rpcrt4", "sechost", "shcore", "ucrtbase", "umpdc", "user32", "win32u", "winmmbase",
             ],
+            Deed::CharacterWalk => &["gdi32", "gdi32full", "imm32", "msvcp_win", "ucrtbase", "user32", "win32u"],
+            Deed::MemoryStream => &["combase", "rpcrt4", "shcore", "ucrtbase"],
+            Deed::FileTitle => &["ole32", "oleaut32", "propsys", "windows.storage"],
             Deed::Unmeasured => &[],
         }
     }
@@ -330,7 +342,7 @@ impl Deed {
 
 /// プロセスのした動作。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Deeds(u32);
+pub struct Deeds(u64);
 
 impl Deeds {
     /// 何もしていない。
