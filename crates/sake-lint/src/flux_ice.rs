@@ -93,6 +93,11 @@
 //! - 引数で受けた閉包を参照で `Option` の `and_then` に渡す (`fn f(change: impl Fn(P) -> Option<P>)` の `x.and_then(&change)`):
 //!   flux-middle の queries.rs が「cannot generate default assoc refinement for extern trait」で止まった (写像の裏の
 //!   道筋の付け替え、kernel32/mapping.rs)。名前のある関数で書く。
+//! - 列挙の中の列挙と配列を一緒に分ける腕に条件を付けて並べる (`Packed::Bin(VectorBin::And | .., [a, b]) if a == b => ..` と
+//!   `Packed::Pick(_, [a, b]) if a == b => ..`): flux-refineck の type_env.rs が「unexpected types」で止まった (128 ビットの値の簡約、
+//!   sake-ssa の ir/vector.rs)。演算ごとの関数に分け、腕の中の if で分ける。
+//! - 繰り返しを `Result` に入れて返す (`fn checked(text: &str) -> Result<impl Iterator<Item = &str>, String>`): flux-infer の projections.rs が
+//!   「impossible case reached」で止まった (実機の出力の行、build/fold.rs)。集めた `Vec` を返す。
 //! - Option を並べた繰り返しを flatten して写す (`self.slots.iter().flatten().copied()`): flux-infer の projections.rs が
 //!   止まった (開いているハンドル、win/handles.rs)。for 文で Vec に積む。
 //! - self のメソッドに self の欄の欄を渡して `?` で抜ける (`self.switch_to(self.procs.root)?;`): flux-refineck の
@@ -183,7 +188,8 @@ fn advancing_closure(line: &str) -> bool {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 9] = [
+const PATTERNS: [(&str, &str); 10] = [
+    (", [a, b]) if a == b =>", "列挙の中の列挙と配列を一緒に分ける腕に条件を付けると Flux が ICE で止まる (unexpected types。腕の中の if で分ける)"),
     (")).filter(|(_", "組を作る map の後に組の形の閉包の filter を続けると Flux が ICE で止まる (impossible case reached、gdi32 の字の画素の並べ方。for 文と if で書く)"),
     ("8).filter(move |", "整数の範囲を move の閉包の filter で絞った繰り返しを返すと Flux が ICE で止まる (impossible case reached。呼ぶ側で for 文と if で書く)"),
     (".and_then(&", "引数の閉包を参照で and_then に渡すと Flux が ICE で止まる (cannot generate default assoc refinement for extern trait。名前のある関数か if で書く)"),
@@ -321,6 +327,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         // cargo flux が見るのは印のある crate の、試験でない所だけ。
         if fluxed(repo, path) && !path.ends_with("/tests.rs") {
             copies::check(path, text, report);
+            for (at, _) in text.lines().enumerate().filter(|(_, line)| line.contains(") -> Result<impl ")) {
+                report.add(path, at.saturating_add(1), "繰り返しを Result に入れて返すと Flux が ICE で止まる (impossible case reached。集めた Vec を返す)");
+            }
         }
         lending::check(path, text, report);
         let lines: Vec<&str> = text.lines().collect();
@@ -449,7 +458,7 @@ fn inclusive_range_get(line: &str) -> bool {
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、欄の値を比べる型紙と条件付きの腕を並べる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、表の値に外を持ち込む閉包の filter を付けて返す、引数の閉包を参照で and_then に渡す、整数を並べる trait object の繰り返しを回す、組を直に持つ型へ Clone だけを導く、skip_while の後に take_while か skip を続ける、組の中で借りた切れ端を配列の型紙で分ける、注釈の配列の長さを数字で書く、self を可変で借りる方法の引数で self の欄を読んだ後で self の欄へ書く) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包、Some の中身を型紙で選んだ真偽値を直に欄へ書く) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、欄の値を比べる型紙と条件付きの腕を並べる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、表の値に外を持ち込む閉包の filter を付けて返す、引数の閉包を参照で and_then に渡す、整数を並べる trait object の繰り返しを回す、組を直に持つ型へ Clone だけを導く、skip_while の後に take_while か skip を続ける、組の中で借りた切れ端を配列の型紙で分ける、注釈の配列の長さを数字で書く、self を可変で借りる方法の引数で self の欄を読んだ後で self の欄へ書く、スライスを chunk_by で分けて for で回す、欄の Some を次の行の条件と分けた後に同じ欄へ入れる) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包、Some の中身を型紙で選んだ真偽値を直に欄へ書く) を書かない",
     check: flux_ice,
     breaks: self::breaks::BREAKS,
 };

@@ -4,7 +4,7 @@
 mod proofs;
 
 use crate::win::division::ceil_div;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 /// 受け取る倍率の下の境 (1e-9 に最も近い単精度の数)。この値も拒む。
 const LEAST_SCALE: Real = Real::from_bits(0x3089_705f);
@@ -134,7 +134,7 @@ impl Page {
 ///
 /// 篩型で絞らない: 位置はどの値でも
 #[flux_rs::spec(fn(Real) -> i32)]
-fn first_pixel(at: Real) -> i32 {
+pub(in crate::win::gdiplus) fn first_pixel(at: Real) -> i32 {
     raised((at * FINE).to_int().cast_signed())
 }
 

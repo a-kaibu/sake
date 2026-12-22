@@ -85,7 +85,7 @@ pub(in crate::win::user32) fn shown_proc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd
     let window = ctx.dll().window(hwnd.0).ok_or(state("手続きを問うウィンドウが無い"))?;
     let proc = window.proc_addr;
     let edit = matches!(window.role, Role::Control(Control { kind: Kind::Edit { multiline: false, in_combo: false }, .. }));
-    if edit && super::own_control(ctx, hwnd)?.is_some() {
+    if edit && super::own_control(ctx.dll(), hwnd).is_some() {
         return super::super::needs::api_gate(ctx, Dll::Sake, "EditProcA");
     }
     Ok(proc)

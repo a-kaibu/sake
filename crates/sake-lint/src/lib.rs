@@ -13,6 +13,7 @@
 
 mod apis;
 mod changed_only;
+mod ci_scripts;
 mod ci_queue;
 mod flux_sigs;
 mod arch;
@@ -108,9 +109,9 @@ mod test_build;
 mod sst;
 mod testfloat;
 mod license;
-mod linux_abi;
 mod lints;
 mod os_free_files;
+mod personality_layers;
 mod syntax;
 mod node;
 mod replay;
