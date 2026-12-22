@@ -40,6 +40,9 @@ const NUMBER_SUBSTITUTION: [[u8; 16]; 1] = [
 ///
 /// # 契約
 /// - 後: `ids` に `wanted` があれば真 @kani(dwrite_factory_ids)
+///
+/// 篩型で絞らない: ID はどの並びでも (比べるだけ)
+#[flux_rs::spec(fn(&[[u8; 16]], [u8; 16]) -> bool)]
 fn listed(ids: &[[u8; 16]], wanted: [u8; 16]) -> bool {
     for id in ids {
         if *id == wanted {
@@ -54,6 +57,9 @@ fn listed(ids: &[[u8; 16]], wanted: [u8; 16]) -> bool {
 /// # 契約
 /// - 拒む: IUnknown と工場の IID の他なら `None`
 /// - 後: IUnknown は自分だけの面、どの版の工場も同じ面 @kani(dwrite_factory_ids) @test(sake::guests dwfactory::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ID はどの並びでも (比べるだけ)
+#[flux_rs::spec(fn([u8; 16]) -> Option<Face>)]
 pub(super) fn factory_face(wanted: [u8; 16]) -> Option<Face> {
     if wanted == IID_IUNKNOWN {
         Some(Face::Unknown)
@@ -69,6 +75,9 @@ pub(super) fn factory_face(wanted: [u8; 16]) -> Option<Face> {
 /// # 契約
 /// - 拒む: IUnknown と自分のインターフェイスの IID の他なら `None`
 /// - 後: 工場と形式の IUnknown は自分だけの面、描画の設定と数字の置き換えの IUnknown は主な面。自分のインターフェイスはどの版も主な面 @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ID はどの並びでも (比べるだけ)
+#[flux_rs::spec(fn(&Kind, [u8; 16]) -> Option<Face>)]
 pub(super) fn face_of(kind: &Kind, wanted: [u8; 16]) -> Option<Face> {
     let (ids, unknown): (&[[u8; 16]], Face) = match kind {
         Kind::Factory => return factory_face(wanted),

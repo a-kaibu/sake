@@ -172,7 +172,7 @@ fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, face: Face
 ///
 /// # 契約
 /// - 拒む: DirectWrite のオブジェクトでないポインタなら `End`。IID を読めないか出力先に書けなければ access violation
-/// - 後: 自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
+/// - 後: まず出力先を NULL にする (書けなければ参照は増えない)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面の区画を作った後で書く途中で止まる
 ///
@@ -180,17 +180,15 @@ fn asked(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32, face: Face
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn query_interface(ctx: &mut Ctx<'_, '_, Dwrite>, (this, iid, out): (u32, Va, Va)) -> Result<Reply, End> {
     const API: &str = "IDWriteFactory::QueryInterface";
+    if let Err(reply) = ctx.write_or_raise(out, &[0; 4])? {
+        return Ok(reply);
+    }
     let wanted = match ctx.read_or_raise::<[u8; 16]>(iid)? {
         Ok(wanted) => wanted,
         Err(reply) => return Ok(reply),
     };
     let found = face_of(ctx.dll().objects.kind_ref(this).ok_or(unsupported(API, DwriteCase::NotObject))?, wanted);
-    let Some(face) = found else {
-        return Ok(match ctx.write_or_raise(out, &[0; 4])? {
-            Ok(()) => Reply::Return(E_NOINTERFACE),
-            Err(reply) => reply,
-        });
-    };
+    let Some(face) = found else { return Ok(Reply::Return(E_NOINTERFACE)) };
     let addr = asked(ctx, API, this, face)?;
     answered(ctx, out, addr)
 }

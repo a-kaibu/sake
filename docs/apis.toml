@@ -6761,6 +6761,8 @@ module = "dwrite"
 name = "IDWriteFactory::CreateTextFormat"
 contract = "まず出力先を NULL にする。NULL のファミリーか地域、受けない太さ・傾き・幅・大きさ (Design::accepted)、受けない地域の名前 (tagged) は E_INVALIDARG。成功なら地域の名前の英字を小文字にした新しい形式。値が範囲にある呼び出しは、プロセスで初めてなら最後のエラーを 0 にする @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows)"
 unsupported = [
+    "DwriteCase::GuestCollection",
+    "DwriteCase::LongString",
     "DwriteCase::NotObject",
 ]
 verified = ["dwformat.golden: weight, style, stretch, size, family, locale, null", "dwlocale.golden: (地域の名前の行列の CreateTextFormat の列)", "dwfirstloc.golden: locale, format"]
@@ -6768,7 +6770,7 @@ verified = ["dwformat.golden: weight, style, stretch, size, family, locale, null
 [[api]]
 module = "dwrite"
 name = "IDWriteFactory::QueryInterface"
-contract = "自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
 unsupported = [
 ]
 verified = ["dwfactory.golden: query, unknown, other"]
@@ -6794,7 +6796,7 @@ verified = ["dwparams.golden: params, substitution"]
 [[api]]
 module = "dwrite"
 name = "IDWriteNumberSubstitution::QueryInterface"
-contract = "自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
 unsupported = [
 ]
 verified = ["dwparams.golden: substitution"]
@@ -6892,7 +6894,7 @@ verified = ["dwparams.golden: default, custom"]
 [[api]]
 module = "dwrite"
 name = "IDWriteRenderingParams::QueryInterface"
-contract = "自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
 unsupported = [
 ]
 verified = ["dwparams.golden: unknown, params, other"]
@@ -7144,7 +7146,7 @@ verified = ["dwformat.golden: word"]
 [[api]]
 module = "dwrite"
 name = "IDWriteTextFormat::QueryInterface"
-contract = "自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は NULL を書いて E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。自分のインターフェイスのどの版も同じポインタ、工場と形式の IUnknown は別の一つのポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE。最後のエラーは変えない @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwparams::the_default_host_matches_windows)"
 unsupported = [
 ]
 verified = ["dwformat.golden: unknown, format, other"]
@@ -7254,6 +7256,7 @@ module = "dwrite"
 name = "IDWriteTextFormat::SetTrimming"
 contract = "受ける切り方なら据えて S_OK。NULL の切り方と受けない切り方は E_INVALIDARG @test(sake::guests dwformat::the_default_host_matches_windows)"
 unsupported = [
+    "DwriteCase::GuestTrimmingSign",
     "DwriteCase::NotObject",
 ]
 verified = ["dwformat.golden: trimming"]

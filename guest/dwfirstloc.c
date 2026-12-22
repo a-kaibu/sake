@@ -2,6 +2,7 @@
 #include "dwfirst.h"
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     start("dwfirstloc");
     format("locale", factory, ARIAL, 400, F_ONE, SPACED);
     create("type", 2, &IID_FACTORY);

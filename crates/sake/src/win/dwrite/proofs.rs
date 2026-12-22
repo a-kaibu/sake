@@ -176,16 +176,16 @@ fn dwrite_factory_ids() {
 #[kani::unwind(1)]
 fn dwrite_locale_units() {
     let unit: u16 = kani::any();
-    let byte = u8::try_from(unit).unwrap_or(0x80);
-    let expected = if byte.is_ascii() { u16::from(byte.to_ascii_lowercase()) } else { unit };
+    let ascii = u8::try_from(unit).ok().filter(u8::is_ascii);
+    let expected = ascii.map_or(unit, |byte| u16::from(byte.to_ascii_lowercase()));
     assert_eq!(lower(unit), expected);
     assert_eq!(folded(unit), if unit == 0x5F { 0x2D } else { expected });
     let part = Part { letters: kani::any(), digits: kani::any(), other: kani::any() };
     kani::assume(part.letters < 100 && part.digits < 100);
     let next = part.with(unit);
-    assert_eq!(next.letters, part.letters + usize::from(byte.is_ascii_alphabetic()));
-    assert_eq!(next.digits, part.digits + usize::from(byte.is_ascii_digit()));
-    assert_eq!(next.other, part.other || !byte.is_ascii_alphanumeric());
+    assert_eq!(next.letters, part.letters + usize::from(ascii.is_some_and(|byte| byte.is_ascii_alphabetic())));
+    assert_eq!(next.digits, part.digits + usize::from(ascii.is_some_and(|byte| byte.is_ascii_digit())));
+    assert_eq!(next.other, part.other || !ascii.is_some_and(|byte| byte.is_ascii_alphanumeric()));
     let count: usize = kani::any();
     assert_eq!(part.only_letters(count), !part.other && part.digits == 0 && part.letters == count);
     assert_eq!(part.plain(), !part.other && (1..=8).contains(&(part.letters + part.digits)));

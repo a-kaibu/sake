@@ -85,6 +85,9 @@ impl Part {
     ///
     /// # 契約
     /// - 後: 英字が `count` で、他に何も無ければ真 @kani(dwrite_locale_units)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(Self, usize) -> bool)]
     pub(super) const fn only_letters(self, count: usize) -> bool {
         self.letters == count && self.digits == 0 && !self.other
     }
@@ -246,6 +249,7 @@ impl Names {
     /// - 変える: self
     ///
     /// 篩型で絞らない: 名前はどの並びでも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, &[u16], _) -> Found)]
     pub(super) fn find(&mut self, name: &[u16], installed: impl Fn(&[u16]) -> bool) -> Found {
         if self.accepts(name, &installed) {
             return Found::Exact;
@@ -266,6 +270,9 @@ impl Names {
     /// # 契約
     /// - 後: 表にあるか、前に受けたか、形の合う名前なら真で、その名前を覚える @test(an_accepted_name_is_remembered_with_either_joint)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 名前はどの並びでも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, &[u16], _) -> bool)]
     fn accepts(&mut self, name: &[u16], installed: impl Fn(&[u16]) -> bool) -> bool {
         if name.len() > LONGEST {
             return false;

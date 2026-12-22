@@ -3,6 +3,7 @@
 IMPORT void *WINAPI MonitorFromWindow(void *window, DWORD flags);
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     start("dwfirst");
     format("weight", factory, ARIAL, 0, F_ONE, JAPANESE);
     format("size", factory, ARIAL, 400, 0, JAPANESE);

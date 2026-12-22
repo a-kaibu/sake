@@ -208,6 +208,8 @@ impl Format {
     /// # 契約
     /// - 前: `design` は [`Design::accepted`] @caller
     /// - 後: タブの幅は大きさの 4 倍、他の性質は既定の値 @test(sake::guests dwformat::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 性質はどの値でも (持つだけ)
     #[flux_rs::spec(fn(Vec<u16>, Vec<u16>, Design) -> Self)]
     pub(super) const fn new(family: Vec<u16>, locale: Vec<u16>, design: Design) -> Format {
         Format {

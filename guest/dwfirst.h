@@ -23,7 +23,6 @@ static void *factory;
 static void *second;
 
 static inline void start(const char *name) {
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     put(name);
     put(": start\r\n");
     SetLastError(MARK);

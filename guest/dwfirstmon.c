@@ -3,6 +3,7 @@
 IMPORT void *WINAPI MonitorFromWindow(void *window, DWORD flags);
 
 void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     start("dwfirstmon");
     monitor("monitor", MonitorFromWindow(NULL, 1));
     machine("default");
