@@ -16,7 +16,7 @@ BEGIN
     CONTROL "edit", 109, "Edit", 0x50810080, 210, 60, 60, 12
     CONTROL "", 110, "msctls_progress32", 0x50000000, 210, 80, 60, 10
     CONTROL "notify", 111, "Static", 0x50020100, 210, 100, 60, 10
-    CONTROL "", 112, "Static", 0x50000007, 10, 120, 100, 40
+    CONTROL "", 112, "Static", 0x50000012, 10, 120, 100, 40
     CONTROL "outer", 113, "Button", 0x50000007, 120, 120, 100, 60
     CONTROL "nested", 114, "Button", 0x50000007, 130, 130, 60, 40
 END

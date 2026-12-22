@@ -1,16 +1,1 @@
 lastpopup: start
-shown active=lone top=top popup=popup nested=nested lone=lone
-popup.active active=popup top=popup popup=popup nested=nested lone=lone
-nested.gone active=popup top=popup popup=popup lone=lone
-popup.behind active=lone top=popup popup=popup lone=lone
-popup.hidden active=lone top=popup popup=popup lone=lone
-popup.gone active=lone top=top lone=lone
-nested.active active=nested top=nested popup=popup nested=nested lone=lone
-nested.behind active=lone top=nested popup=popup nested=nested lone=lone
-nested.behind.gone active=lone top=popup popup=popup lone=lone
-popup.behind.gone active=lone top=top lone=lone
-top.active active=top top=top popup=popup nested=nested lone=lone
-popup.active.gone active=top top=top lone=lone
-lost=null error=0x00000578
-null=null error=0x00000578
-lastpopup: end

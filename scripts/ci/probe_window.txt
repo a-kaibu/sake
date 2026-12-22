@@ -1,3 +1,6 @@
 threadinfo
 deskinfo
 wininfo
+lastpopup
+dlgpoint
+guiinfo

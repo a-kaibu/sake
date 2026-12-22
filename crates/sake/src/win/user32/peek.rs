@@ -84,6 +84,7 @@ impl Windows {
         }
         let threads = std::mem::take(&mut self.user32.quiet.0);
         for thread in threads.into_keys() {
+            self.skimmed(env, thread);
             self.clear_quiet(env, thread)?;
         }
         Ok(())
@@ -106,9 +107,21 @@ impl Windows {
         }
         for thread in due {
             self.user32.quiet.0.remove(&thread);
+            self.skimmed(env, thread);
             self.clear_quiet(env, thread)?;
         }
         Ok(())
+    }
+
+    /// 印の立っていたスレッド `thread` の PeekMessageA が、今まで境界を出ずに列を読んでいたかもしれないと覚える。
+    ///
+    /// # 契約
+    /// - 後: `thread` の列があれば、最後に読んだ時が今までのどれか分からない印 ([`super::hung::Read::skimmed_until`]) @test(sake::guests hungwin::the_default_host_matches_windows)
+    /// - 変える: self
+    fn skimmed(&mut self, env: &Env<'_>, thread: ThreadId) {
+        if let Some(queue) = self.user32.queues.get_mut(&thread) {
+            queue.read.skimmed_until(env.kernel.now());
+        }
     }
 
     /// スレッド `thread` のスレッド環境の印を 0 にする (スレッドが無くなっていれば何もしない)。

@@ -174,6 +174,8 @@ fn wait_message(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 pub(crate) fn woken(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, outcome: WaitOutcome) -> Result<Reply, End> {
     let wait = ctx.dll_mut().msgwaits.remove(&thread).ok_or(state("列の待ちの続きが無い"))?;
     let count = u32::try_from(wait.objects.len()).map_err(|_| state("対象の数"))?;
+    let now = ctx.now();
+    super::msg::queue(ctx.dll_mut(), thread)?.read = super::hung::Read::at(now);
     match outcome {
         WaitOutcome::Signaled { index } if index < count => Ok(Reply::Return(WAIT_OBJECT_0.saturating_add(index))),
         WaitOutcome::Signaled { .. } | WaitOutcome::TimedOut => evaluate(ctx, thread, wait),
@@ -198,6 +200,7 @@ fn evaluate(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Res
     for _ in 0..RETRIES {
         let now = ctx.now();
         super::msg::ensure_queue_in(ctx, thread)?;
+        super::msg::queue(ctx.dll_mut(), thread)?.read = super::hung::Read::at(now);
         let fresh = fresh_input(ctx.dll(), thread, (wait.caller, wait.mask), now)?;
         if wait.all {
             if fresh && !wait.objects.is_empty() {
@@ -244,6 +247,7 @@ fn evaluate(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, wait: MsgWait) -> Res
             Ok(WaitStart::Done(WaitOutcome::AllSignaled | WaitOutcome::Interrupted)) => return Err(state("「どれか」の待ちが他の答えで解けた")),
             Ok(WaitStart::Blocked) => {
                 ctx.dll_mut().msgwaits.insert(thread, wait);
+                super::msg::queue(ctx.dll_mut(), thread)?.read.wait();
                 return Ok(Reply::Block(Pending::MsgWait));
             }
             Err(resource) => return Err(End::Limit(resource)),

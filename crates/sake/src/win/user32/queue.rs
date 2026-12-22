@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 
-use kome::{ObjectId, ThreadId};
+use kome::{Instant, ObjectId, ThreadId};
 
 use super::changes::{Changes, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE};
 use super::input::{Kind, Queued, WM_KEYDOWN, WM_MOUSEMOVE};
@@ -17,6 +17,8 @@ pub struct Queue {
     quit: Option<u32>,
     /// 最後に確かめた後で入った入力の種類 (MsgWaitForMultipleObjects が見る)。
     pub changes: Changes,
+    /// 列を最後に読んだ時 (IsHungAppWindow が見る)。
+    pub read: super::hung::Read,
     /// 列に何か入ったことを、待っている GetMessageA へ知らせる資源。
     pub wake: ObjectId,
     /// 入力のメッセージ (届いた順)。
@@ -36,19 +38,20 @@ pub struct Queue {
 }
 
 impl Queue {
-    /// 空の列。
+    /// 時刻 `now` に作る空の列。
     ///
     /// # 契約
     /// - 後: 投函も入力も段もフォーカスも無い、`wake` で起こす列 @test(taking_follows_the_windows_order)
     #[must_use]
     ///
     /// 篩型で絞らない: 整数を受け取らず返さない
-    #[flux_rs::spec(fn(ObjectId) -> Queue)]
-    pub fn new(wake: ObjectId) -> Queue {
+    #[flux_rs::spec(fn(ObjectId, Instant) -> Queue)]
+    pub fn new(wake: ObjectId, now: Instant) -> Queue {
         Queue {
             posted: VecDeque::new(),
             quit: None,
             changes: Changes::new(),
+            read: super::hung::Read::at(now),
             wake,
             input: VecDeque::new(),
             incoming: VecDeque::new(),

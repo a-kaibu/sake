@@ -5,7 +5,7 @@
 //! - GetGUIThreadInfo は cbSize が 48 でないか、番号のスレッドが無ければ、何も書かずに ERROR_INVALID_PARAMETER で FALSE。
 //! - 挿入点の長方形は最後に置いた位置からの大きさで、0 の幅と高さは 1。挿入点が無ければ全て 0。
 //! - 最後に活性だったウィンドウは、持ち主を辿った一番上のウィンドウだけが覚える。持たれるウィンドウは、さらに持つウィンドウが
-//!   活性でも自分を返す。
+//!   活性でも自分を返す。覚えたウィンドウが壊れればその持ち主に替わり、隠れただけでは変わらない。
 
 use std::collections::BTreeMap;
 
@@ -63,16 +63,21 @@ impl Popups {
         self.0.get(&root).copied().unwrap_or(root)
     }
 
-    /// ウィンドウ `hwnd` が無くなった。
+    /// 持ち主 `owner` に持たれる (持ち主が無ければ `None`) ウィンドウ `hwnd` が無くなった。
     ///
     /// # 契約
-    /// - 後: `hwnd` を持ち主としても答えとしても忘れる @test(sake::guests lastpopup::the_default_host_matches_windows)
+    /// - 後: 一番上の持ち主としての `hwnd` を忘れ、最後に活性だったのが `hwnd` なら `owner` とする (隠れただけでは変わらない) @test(sake::guests lastpopup::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
-    #[flux_rs::spec(fn(&mut Popups, Hwnd))]
-    pub fn forget(&mut self, hwnd: Hwnd) {
-        self.0.retain(|root, last| *root != hwnd && *last != hwnd);
+    #[flux_rs::spec(fn(&mut Popups, Hwnd, Option<Hwnd>))]
+    pub fn forget(&mut self, hwnd: Hwnd, owner: Option<Hwnd>) {
+        self.0.retain(|root, last| {
+            if *last == hwnd {
+                *last = owner.unwrap_or(*root);
+            }
+            *root != hwnd && *last != *root
+        });
     }
 }
 

@@ -6,7 +6,7 @@
 //! - ChildWindowFromPointEx の旗は、CWP_SKIPINVISIBLE が WS_VISIBLE の無い子、CWP_SKIPDISABLED が WS_DISABLED の子、
 //!   CWP_SKIPTRANSPARENT が WS_EX_TRANSPARENT の子を飛ばす。他のビットは見ない。ChildWindowFromPoint は旗が 0 と同じ。
 //! - RealChildWindowFromPoint は WS_VISIBLE の無い子を飛ばし、枠のボタン (BS_GROUPBOX) を、点を含む他の子が無いときだけ答えにする
-//!   (guest/dlgpoint.golden)。
+//!   (guest/dlgpoint.golden)。枠のボタンが重なれば Z 順の下のもの。
 //! - どの関数も子の手続きへ何も送らない (WM_NCHITTEST に HTTRANSPARENT を返す子も答えになる)。
 
 #[cfg(kani)]
@@ -68,11 +68,11 @@ fn under(user: &User, parent: Hwnd, at: Point, (flags, boxes): (u32, Boxes)) -> 
     let mut hits = window.children.iter().copied().filter(|child| {
         user.windows.get(child).is_some_and(|child| child.window.contains(x, y) && !skipped(flags, child.visible, child.style, child.ex_style))
     });
-    let first = hits.next();
-    let hit = match boxes {
-        Boxes::Counted => first,
-        Boxes::Last => first.into_iter().chain(hits).find(|child| !group_box(user, *child)).or(first),
-    };
+    let mut hit = hits.next();
+    while boxes == Boxes::Last && hit.is_some_and(|child| group_box(user, child)) {
+        let Some(next) = hits.next() else { break };
+        hit = Some(next);
+    }
     Some(hit.unwrap_or(parent))
 }
 
@@ -81,7 +81,7 @@ fn under(user: &User, parent: Hwnd, at: Point, (flags, boxes): (u32, Boxes)) -> 
 enum Boxes {
     /// 他の子と同じ。
     Counted,
-    /// 点を含む他の子が無いときだけ答えにする (RealChildWindowFromPoint)。
+    /// 点を含む他の子が無いときだけ、一番下のものを答えにする (RealChildWindowFromPoint)。
     Last,
 }
 

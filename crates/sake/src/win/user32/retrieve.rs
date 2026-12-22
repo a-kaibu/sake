@@ -184,6 +184,7 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         super::msg::ensure_queue_in(ctx, thread)?;
         let queue = super::msg::queue(ctx.dll_mut(), thread)?;
         queue.changes.checked(retrieve.how, fresh.filter, now);
+        queue.read = super::hung::Read::at(now);
         if let Some(step) = queue.incoming.pop_front() {
             return seq::run(ctx, thread, vec![step], Done::Retrieve(fresh));
         }
@@ -211,7 +212,10 @@ pub(crate) fn retrieve_with(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retri
         let wake = super::msg::queue(ctx.dll_mut(), thread)?.wake;
         let deadline = ctx.dll().next_due(thread, fresh.filter).map_or(Deadline::Never, Deadline::At);
         match or_limit(ctx.env().kernel.wait(thread, &[wake], WaitMode::Any, deadline, Interruptible::No))? {
-            Ok(WaitStart::Blocked) => return Ok(Reply::Block(Pending::Message { out: fresh.out, filter: fresh.filter })),
+            Ok(WaitStart::Blocked) => {
+                super::msg::queue(ctx.dll_mut(), thread)?.read.wait();
+                return Ok(Reply::Block(Pending::Message { out: fresh.out, filter: fresh.filter }));
+            }
             Ok(WaitStart::Done(_)) => {}
             Err(resource) => return Err(End::Limit(resource)),
         }

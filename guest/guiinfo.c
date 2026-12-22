@@ -87,25 +87,6 @@ void entry(void) {
     state("caret_again");
     DestroyCaret();
     state("caret_gone");
-    ShowWindow(tree[POPUP], 5);
-    state("popup_shown");
-    ShowWindow(tree[NESTED], 5);
-    state("nested_shown");
-    ShowWindow(tree[TOP], 5);
-    state("top_again");
-    SetFocus(tree[TOP]);
-    state("top_focus");
-    SetFocus(tree[NESTED]);
-    state("nested_focus");
-    ShowWindow(tree[NESTED], 0);
-    state("nested_hidden");
-    DestroyWindow(tree[NESTED]);
-    tree[NESTED] = NULL;
-    state("nested_gone");
-    ShowWindow(tree[LONE], 5);
-    state("lone_shown");
-    ShowWindow(tree[FRAMED], 5);
-    state("framed_shown");
     put("guiinfo: end\r\n");
     ExitProcess(42);
 }

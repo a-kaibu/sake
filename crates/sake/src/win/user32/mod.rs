@@ -43,6 +43,7 @@ pub(crate) mod atoms;
 pub(crate) mod enumerate;
 mod ancestry;
 mod childpoint;
+mod hung;
 mod threadinfo;
 mod wininfo;
 mod words;
@@ -490,6 +491,10 @@ impl User {
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
         self.queues.forget_window(hwnd);
         self.desktop.forget(hwnd);
+        self.desktop.popups.forget(hwnd, match window.family {
+            Family::Owned { owner } => Some(owner),
+            Family::Top | Family::Child { .. } => None,
+        });
         self.dcs.forget(hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
@@ -550,10 +555,11 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 53] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 54] = [
     &accel::APIS,
     &ancestry::APIS,
     &childpoint::APIS,
+    &hung::APIS,
     &threadinfo::APIS,
     &wininfo::APIS,
     &words::APIS,

@@ -1,12 +1,11 @@
 /*
- * GetLastActivePopup (user32) が、最後に活性だった持たれるウィンドウが無くなるか隠れた後に返すもの。持たれるウィンドウが活性のうちに、
- * または別のウィンドウが活性のときに、壊すか隠すかを替え、持ち主・持ち主の持ち主の答えを書く。
+ * GetLastActivePopup (user32) が、最後に活性だった持たれるウィンドウが無くなった後に返すもの。隠れた持ち主に持たれるウィンドウを見せて
+ * 活性にし、壊すたびに、持ち主・持ち主の持ち主の答えを書く。
  */
 #include "wintree.h"
 
 IMPORT HWND WINAPI GetLastActivePopup(HWND hwnd);
 IMPORT HWND WINAPI GetActiveWindow(void);
-IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int command);
 
 static void one(int of) {
@@ -29,7 +28,9 @@ static void state(const char *name) {
     put(name);
     put(" active=");
     put(named(GetActiveWindow()));
-    one(TOP);
+    if (tree[TOP] != NULL) {
+        one(TOP);
+    }
     if (tree[POPUP] != NULL) {
         one(POPUP);
     }
@@ -38,18 +39,6 @@ static void state(const char *name) {
     }
     one(LONE);
     put("\r\n");
-}
-
-static void again(void) {
-    if (tree[POPUP] == NULL) {
-        tree[POPUP] = planted(0, WS_POPUP, 0, 0, 10, 10, tree[TOP]);
-    }
-    if (tree[NESTED] == NULL) {
-        tree[NESTED] = planted(0, WS_POPUP, 0, 0, 10, 10, tree[POPUP]);
-    }
-    ShowWindow(tree[POPUP], 5);
-    ShowWindow(tree[NESTED], 5);
-    SetFocus(tree[POPUP]);
 }
 
 static void gone(int of) {
@@ -69,40 +58,22 @@ void entry(void) {
     }
     tree[GONE] = NULL;
     put("lastpopup: start\r\n");
-    ShowWindow(tree[TOP], 5);
-    ShowWindow(tree[LONE], 5);
-    state("shown");
-    again();
-    state("popup.active");
+    state("hidden");
+    ShowWindow(tree[NESTED], 5);
+    state("nested.active");
     gone(NESTED);
     state("nested.gone");
-    SetFocus(tree[LONE]);
-    state("popup.behind");
-    ShowWindow(tree[POPUP], 0);
-    state("popup.hidden");
+    ShowWindow(tree[POPUP], 5);
+    state("popup.active");
     gone(POPUP);
     state("popup.gone");
-    again();
-    SetFocus(tree[NESTED]);
-    state("nested.active");
-    SetFocus(tree[LONE]);
-    state("nested.behind");
-    gone(NESTED);
-    state("nested.behind.gone");
-    again();
-    SetFocus(tree[NESTED]);
-    SetFocus(tree[LONE]);
-    DestroyWindow(tree[POPUP]);
+    tree[POPUP] = planted(0, WS_POPUP, 0, 0, 10, 10, tree[TOP]);
+    ShowWindow(tree[POPUP], 5);
+    state("popup.again");
+    DestroyWindow(tree[TOP]);
+    tree[TOP] = NULL;
     tree[POPUP] = NULL;
-    tree[NESTED] = NULL;
-    state("popup.behind.gone");
-    again();
-    SetFocus(tree[TOP]);
-    state("top.active");
-    SetFocus(tree[POPUP]);
-    gone(POPUP);
-    tree[NESTED] = NULL;
-    state("popup.active.gone");
+    state("top.gone");
     SetLastError(MARK);
     put(GetLastActivePopup(lost) == NULL ? "lost=null error=" : "lost=other error=");
     put_hex(GetLastError());

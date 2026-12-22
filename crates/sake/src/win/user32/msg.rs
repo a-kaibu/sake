@@ -40,7 +40,7 @@ pub(crate) fn ensure_queue(user: &mut User, env: &mut Env<'_>, thread: ThreadId)
         let process = env.kernel.process_of(thread).map_err(End::from)?;
         let spec = SignalSpec::new(SignalMode::Consume, 1);
         let wake = or_limit(env.kernel.create_object(process, spec))?.map_err(End::Limit)?;
-        user.queues.insert(thread, Queue::new(wake));
+        user.queues.insert(thread, Queue::new(wake, env.kernel.now()));
     }
     Ok(())
 }
