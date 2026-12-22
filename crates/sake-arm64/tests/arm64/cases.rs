@@ -50,10 +50,10 @@ impl Numbers {
     /// 触れる番地。多くは読み書きできる頁の中で、残りは頁の境と、書けない頁と、無い頁。
     fn pointer(&mut self) -> u64 {
         let at = match self.below(16) {
-            0 => READ_ONLY - 24 + self.below(48),
-            1 => DATA_END - 24 + self.below(48),
-            2 => READ_ONLY + self.below(0x1000),
-            _ => DATA + 0x100 + self.below(0x1E00),
+            0 => self.below(48).wrapping_add(READ_ONLY - 24),
+            1 => self.below(48).wrapping_add(DATA_END - 24),
+            2 => self.below(0x1000).wrapping_add(READ_ONLY),
+            _ => self.below(0x1E00).wrapping_add(DATA + 0x100),
         };
         match self.below(6) {
             0 => at,
@@ -77,7 +77,7 @@ pub fn reg_or_sp(number: u32) -> Gpr {
 }
 
 const fn field(word: u32, low: u32, count: u32) -> u32 {
-    word >> low & ((1 << count) - 1)
+    (word >> low) & (1u32 << count).wrapping_sub(1)
 }
 
 /// メモリの命令の群か。
@@ -89,7 +89,7 @@ impl Machine {
     /// 語 `word` と種 `seed` の始めの状態。命令が読む番地は、多くが触れられるように選ぶ。
     pub fn start(word: u32, seed: u64) -> Machine {
         let mut numbers = Numbers::new(seed ^ u64::from(word).rotate_left(32));
-        let mut cpu = Cpu::new(CODE + 4 * numbers.below(0x3F0));
+        let mut cpu = Cpu::new(numbers.below(0x3F0).wrapping_mul(4).wrapping_add(CODE));
         for number in 0..31 {
             let value = numbers.value();
             cpu.set(reg_or_sp(number), Size::X, value);
@@ -153,11 +153,11 @@ impl Machine {
                 (_, 1) => self.cpu.set(reg_or_sp(rs), Size::X, part(whole)),
                 (Span::B16, _) => {
                     self.cpu.set(reg_or_sp(rs), Size::X, part(whole));
-                    self.cpu.set(reg_or_sp((rs + 1) % 32), Size::X, part(whole >> 64));
+                    self.cpu.set(reg_or_sp(rs.wrapping_add(1) % 32), Size::X, part(whole >> 64));
                 }
                 _ => {
                     self.cpu.set(reg_or_sp(rs), Size::X, part(whole) & 0xFFFF_FFFF);
-                    self.cpu.set(reg_or_sp((rs + 1) % 32), Size::X, part(whole) >> 32);
+                    self.cpu.set(reg_or_sp(rs.wrapping_add(1) % 32), Size::X, part(whole) >> 32);
                 }
             }
             self.cpu.set(reg_or_sp(field(word, 5, 5)), Size::X, base);
@@ -201,7 +201,7 @@ impl Bus<Addr64> for Machine {
     fn load(&mut self, addr: Addr64, out: &mut [u8]) -> Result<(), MemFault<Addr64>> {
         check(addr, out.len(), Access::Read)?;
         for (offset, byte) in (0u64..).zip(out) {
-            let at = addr.get() + offset;
+            let at = addr.get().wrapping_add(offset);
             // 命令の頁の、命令の語の他は 0。
             *byte = self.byte(at).unwrap_or_else(|| {
                 let offset = at.wrapping_sub(self.cpu.pc);
@@ -219,8 +219,8 @@ impl Bus<Addr64> for Machine {
 
     fn store(&mut self, addr: Addr64, data: &[u8]) -> Result<(), MemFault<Addr64>> {
         check(addr, data.len(), Access::Write)?;
-        let first = usize::try_from(addr.get() - DATA).unwrap();
-        self.data[first..first + data.len()].copy_from_slice(data);
+        let first = usize::try_from(addr.get().wrapping_sub(DATA)).unwrap();
+        self.data[first..][..data.len()].copy_from_slice(data);
         Ok(())
     }
 }

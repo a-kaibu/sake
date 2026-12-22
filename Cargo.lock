@@ -494,6 +494,7 @@ dependencies = [
  "iced-x86",
  "libm",
  "proptest",
+ "sake-harness",
  "sake-isa",
 ]
 
@@ -696,6 +697,18 @@ dependencies = [
  "sake-guestmem",
  "sake-wasm",
  "wasmi",
+]
+
+[[package]]
+name = "sake-x64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "iced-x86",
+ "proptest",
+ "sake-cpu",
+ "sake-harness",
+ "sake-isa",
 ]
 
 [[package]]

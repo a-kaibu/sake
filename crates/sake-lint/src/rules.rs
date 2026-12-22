@@ -228,7 +228,7 @@ pub const RULES: &[Rule] = &[
         id: "dup", kind: crate::Kind::Structure,
         about: "同じ処理を二か所に書かない (関数・局所の名前だけ違う関数・表・局所の名前と値だけ違う文の並び)。意図した写しは docs/dup-known.tsv に理由を書く",
         check: dup::dup,
-        breaks: &[dup::copied_function, dup::renamed_function, dup::copied_table, dup::shaped_copy],
+        breaks: &[dup::copied_function, dup::renamed_function, dup::copied_table, dup::shaped_copy, dup::generated_by_hand],
     },
     Rule {
         id: "jit-tier", kind: crate::Kind::Structure,
@@ -255,6 +255,7 @@ pub const RULES: &[Rule] = &[
     crate::no_pie::RULE,
     crate::trials::RULE,
     crate::trials_store::RULE,
+    crate::trial_installs::RULE,
     crate::nodeguests::RULE,
     crate::test_build::RULE,
     crate::lazy_flags::RULE,

@@ -27,8 +27,8 @@ pub enum Refusal {
 /// 語 `word` の命令。
 ///
 /// # 契約
-/// - 拒む: この CPU に無い命令なら `Undefined`、浮動小数点と SIMD の命令なら `Vector` @test(encodings::every_encoding_of_the_architecture_is_accepted_or_refused_as_listed)
-/// - 後: 語が表す命令 @test(oracle::every_recorded_case_matches_the_model_of_arm)
+/// - 拒む: この CPU に無い命令なら `Undefined`、浮動小数点と SIMD の命令なら `Vector` @test(sake-arm64::arm64 encodings::every_encoding_of_the_architecture_is_accepted_or_refused_as_listed)
+/// - 後: 語が表す命令 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
 ///
 /// 篩型で絞らない: 語はビットの並びで、どの 32 ビットも受け取る
 #[flux_rs::spec(fn(u32) -> Result<Inst, Refusal>)]

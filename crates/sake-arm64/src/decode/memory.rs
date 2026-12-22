@@ -19,7 +19,7 @@ pub(super) const fn decode(word: u32) -> Result<Inst, Refusal> {
     let memory = match (field(word, 27, 3), field(word, 23, 2)) {
         (0b001, 0 | 1) if !vector => exclusive(word),
         (0b001, _) if vector && structure(word) => return Err(Refusal::Vector),
-        (0b011, 0 | 1) if !vector => return literal(word),
+        (0b011, 0 | 1) if !vector => return Ok(literal(word)),
         (0b011, 0 | 1) | (0b101, _) if vector && field(word, 30, 2) != 3 => return Err(Refusal::Vector),
         (0b101, _) if !vector => pair(word),
         (0b111, _) if vector && vector_single(word) => return Err(Refusal::Vector),
@@ -83,16 +83,16 @@ const fn vector_single(word: u32) -> bool {
 /// - 後: 語が表す命令
 ///
 /// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Result<Inst, Refusal>)]
-const fn literal(word: u32) -> Result<Inst, Refusal> {
+#[flux_rs::spec(fn(u32) -> Inst)]
+const fn literal(word: u32) -> Inst {
     let (size, widen) = match field(word, 30, 2) {
         0 => (MemSize::B4, Widen::Zero),
         1 => (MemSize::B8, Widen::Zero),
         2 => (MemSize::B4, Widen::Sign(Size::X)),
-        _ => return Ok(Inst::System(System::Hint(Hint::Prefetch))),
+        _ => return Inst::System(System::Hint(Hint::Prefetch)),
     };
     let at = Address::Literal(signed_field(word, 5, 19).wrapping_shl(2));
-    Ok(Inst::Memory(Memory::Load { size, widen, rt: reg(word, 0), at }))
+    Inst::Memory(Memory::Load { size, widen, rt: reg(word, 0), at })
 }
 
 /// 二つのレジスタが同じ番号で、その番号が 31 でないか。

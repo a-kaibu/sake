@@ -1,0 +1,373 @@
+//! 64 ビットの参照実行器 (sake-x64) と実 CPU の差分試験。
+//!
+//! 無作為なバイト列と無作為な状態で一命令ずつ両方に実行させ、止まった理由、全てのレジスタ、RIP、フラグ (仕様が定めていない
+//! ビットを除く)、メモリを比べる。命令の種類を手で並べないので、解読できる命令は全て同じ試験に入る。
+
+use std::collections::BTreeMap;
+
+use sake_cpu::Flags;
+use sake_cpu::alu::low32;
+use sake_harness::decoder::LEGACY_PREFIXES;
+use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
+use sake_x64::decode::{DecodeError, decode};
+use sake_x64::exec::{Exit, step};
+use sake_x64::inst::{AddrSize, Base, Inst, MemRef, Op, Place, Rep, Seg, StrOp, Target, Trap, Value};
+use sake_x64::{Cpu, Reg, Width};
+use x86_oracle::PAGE;
+use x86_oracle::traced::{CODE, DATA, FROZEN, MAPS, State, Stop, Traced};
+
+/// 一つの試験で比べる命令の数。
+const CASES: u64 = 400_000;
+/// 比べるフラグ: 状態、DF、NT、AC、ID。TF は一命令ずつ進めるために OS が使い、IF と RF は利用者のものでない。
+const COMPARED: u32 = Flags::STATUS | Flags::DF | 1 << 14 | 1 << 18 | 1 << 21;
+
+/// 利用者のコードは変えられるが、ptrace では変えられないフラグ (NT・ID)。
+const KEPT: u32 = 1 << 14 | 1 << 21;
+
+/// 決定的な乱数列に、値の選び方を足す。
+struct Rng(sake_harness::Rng);
+
+impl Rng {
+    fn below(&mut self, n: u64) -> u64 {
+        self.0.below(n)
+    }
+
+    fn pick<T: Copy>(&mut self, items: &[T]) -> T {
+        items[usize::try_from(self.below(items.len() as u64)).unwrap()]
+    }
+
+    /// 境界の値に寄せた 64 ビットの値。
+    fn value(&mut self) -> u64 {
+        const EDGES: [u64; 18] = [
+            0, 1, 2, 0x7F, 0x80, 0xFF, 0x7FFF, 0x8000, 0xFFFF, 0x7FFF_FFFF, 0x8000_0000, 0xFFFF_FFFF, 0x1_0000_0000, 0x7FFF_FFFF_FFFF, 0x8000_0000_0000,
+            1 << 63, u64::MAX - 1, u64::MAX,
+        ];
+        match self.below(8) {
+            0 | 1 => self.pick(&EDGES),
+            2 => self.0.next() & 0xFF,
+            3 => self.0.next() & 0xFFFF_FFFF,
+            4 => Width::W32.sign_extend(self.0.next()),
+            _ => self.0.next(),
+        }
+    }
+
+    /// メモリのオペランドが指す番地: ほとんどは読み書きする頁で、頁の境、読むだけの頁、無い頁、正準の範囲の端も選ぶ。
+    fn address(&mut self) -> u64 {
+        let near = |rng: &mut Rng, at: u64| at.wrapping_add(rng.below(48)).wrapping_sub(24);
+        match self.below(16) {
+            0 => near(self, DATA.at),
+            1 => near(self, FROZEN.at),
+            2 => near(self, FROZEN.at + FROZEN.len as u64),
+            3 => near(self, 1 << 47),
+            4 => near(self, 0xFFFF_8000_0000_0000),
+            5 => self.value(),
+            6 | 7 => (DATA.at + 0x100 + self.below(0x3E00)) & !15,
+            _ => DATA.at + 0x100 + self.below(0x3E00),
+        }
+    }
+}
+
+/// 無作為な命令の列: 接頭辞を 0 から 3 つ、番号、続き。
+fn bytes(rng: &mut Rng) -> [u8; 15] {
+    let mut head = Vec::new();
+    for _ in 0..rng.pick(&[0, 0, 0, 1, 1, 2, 3]) {
+        head.push(rng.pick(&LEGACY_PREFIXES));
+    }
+    if rng.0.chance() {
+        head.push(0x40 | rng.below(16) as u8);
+        // REX の後に他の接頭辞があれば、REX は働かない。
+        if rng.below(16) == 0 {
+            head.push(rng.pick(&LEGACY_PREFIXES));
+        }
+    }
+    if rng.0.chance() {
+        head.push(0x0F);
+    }
+    let mut bytes: [u8; 15] = std::array::from_fn(|_| rng.0.byte());
+    bytes[..head.len()].copy_from_slice(&head);
+    // 続きは変位と即値になる。小さい数だと RIP 相対が命令の頁に当たり、0 と -1 は境界の値。
+    let fill = rng.pick(&[None, None, Some(0u8), Some(0xFF)]);
+    if let Some(fill) = fill {
+        for byte in bytes.iter_mut().skip(head.len() + 3) {
+            *byte = fill;
+        }
+    }
+    bytes
+}
+
+/// 命令の明示のメモリのオペランド。
+fn memory(op: Op) -> Option<MemRef> {
+    let place = match op {
+        Op::Alu { dst, src, .. } | Op::Mov { dst, src, .. } => match (dst, src) {
+            (Place::Mem(_), _) | (_, Value::Imm(_)) => dst,
+            (_, Value::Place(src)) => src,
+        },
+        Op::Test { a, .. } | Op::Xchg { a, .. } | Op::Imul { a, .. } => a,
+        Op::Unary { dst, .. }
+        | Op::Shift { dst, .. }
+        | Op::DoubleShift { dst, .. }
+        | Op::Xadd { dst, .. }
+        | Op::Cmpxchg { dst, .. }
+        | Op::Setcc { dst, .. }
+        | Op::Pop { dst, .. }
+        | Op::Bit { base: dst, .. } => dst,
+        Op::MovExtend { src, .. } | Op::MulDiv { src, .. } | Op::BitScan { src, .. } | Op::Popcnt { src, .. } | Op::Cmov { src, .. } => src,
+        Op::Push { src: Value::Place(place), .. } | Op::Call { target: Target::Indirect(place) } | Op::Jmp { target: Target::Indirect(place) } => place,
+        Op::CmpxchgPair { mem, .. } => Place::Mem(mem),
+        _ => return None,
+    };
+    if let Place::Mem(mem) = place { Some(mem) } else { None }
+}
+
+/// 無作為な状態。命令 `inst` のメモリのオペランドが [`Rng::address`] を指すように、基準のレジスタを合わせる。
+fn state(rng: &mut Rng, inst: Option<Inst>) -> Cpu {
+    let mut cpu = Cpu::new(CODE.at);
+    for reg in Reg::ALL {
+        let value = if rng.0.chance() { rng.value() } else { rng.address() };
+        cpu.set_reg(reg, value);
+    }
+    let bits = u32::try_from(rng.0.next() & 0xFFFF_FFFF).unwrap();
+    cpu.flags = Flags::INITIAL.with(Flags::STATUS | Flags::DF, bits);
+    // OS は、利用者の番地の範囲 (最後の頁の手前) の外の FS・GS の基底を受け付けない。
+    let mut base = || Some(rng.value()).filter(|base| *base < (1 << 47) - PAGE as u64).unwrap_or(0x1000);
+    (cpu.fs_base, cpu.gs_base) = (base(), base());
+    if rng.below(8) != 0 {
+        cpu.set_reg(Reg::Rsp, rng.address());
+    }
+    let Some(inst) = inst else { return cpu };
+    match inst.op {
+        Op::Str { .. } | Op::Xlat { .. } => {
+            for reg in [Reg::Rsi, Reg::Rdi, Reg::Rbx] {
+                cpu.set_reg(reg, rng.address());
+            }
+            cpu.set_reg(Reg::Rcx, rng.pick(&[0, 1, 2, 0x1_0000_0000, 0x1_0000_0001, u64::MAX]));
+        }
+        Op::CmpxchgPair { .. } if rng.0.chance() => {
+            // 半分は比べる値をメモリ (下で同じ模様に埋める) と同じにする。
+            cpu.set_reg(Reg::Rax, PATTERN);
+            cpu.set_reg(Reg::Rdx, PATTERN);
+        }
+        _ => {}
+    }
+    if let Some(MemRef { seg, base: Base::Reg(base), index, disp, addr }) = memory(inst.op)
+        && rng.below(8) != 0
+    {
+        let segment = match seg {
+            Seg::Flat => 0,
+            Seg::Fs => cpu.fs_base,
+            Seg::Gs => cpu.gs_base,
+        };
+        let index = index.filter(|(index, _)| *index != base).map_or(0, |(index, scale)| cpu.reg(index) << scale);
+        let at = rng.address().wrapping_sub(segment).wrapping_sub(index).wrapping_sub(disp);
+        cpu.set_reg(base, if addr == AddrSize::A32 { at & 0xFFFF_FFFF } else { at });
+    }
+    cpu
+}
+
+/// データの頁の始めの半分を埋める模様 (後ろの半分は番地ごとに違う値)。
+const PATTERN: u64 = 0x8182_8384_8586_8788;
+
+/// 参照実行器から見たメモリ。
+#[derive(Clone)]
+struct Model([Vec<u8>; MAPS.len()]);
+
+impl Model {
+    fn fill(rng: &mut Rng, code: &[u8]) -> Model {
+        let mut model = Model(MAPS.map(|map| (0..map.len).map(|_| rng.0.byte()).collect()));
+        for (at, byte) in model.0[1].iter_mut().enumerate().take(DATA.len / 2) {
+            *byte = PATTERN.to_le_bytes()[at % 8];
+        }
+        model.set_code(code);
+        model
+    }
+
+    fn set_code(&mut self, code: &[u8]) {
+        self.0[0][..code.len()].copy_from_slice(code);
+    }
+
+    /// 一バイトの場所。`access` が許されなければ、CPU が報せる失敗。
+    fn byte(&mut self, addr: u64, access: Access) -> Result<&mut u8, MemFault<Addr64>> {
+        let fault = |cause| MemFault { addr: Addr64::new(addr), access, cause };
+        for (map, page) in MAPS.iter().zip(&mut self.0) {
+            if let Some(at) = map.offset(addr) {
+                let allowed = match access {
+                    Access::Read => true,
+                    Access::Write => map.write,
+                    Access::Execute => map.execute,
+                };
+                return if allowed { Ok(&mut page[at]) } else { Err(fault(Cause::Protection)) };
+            }
+        }
+        Err(fault(Cause::NotPresent))
+    }
+
+    fn read(&mut self, addr: Addr64, out: &mut [u8], access: Access) -> Result<(), MemFault<Addr64>> {
+        for (at, byte) in (0u64..).zip(out) {
+            *byte = *self.byte(addr.wrapping_add(at).get(), access)?;
+        }
+        Ok(())
+    }
+}
+
+impl Bus<Addr64> for Model {
+    fn load(&mut self, addr: Addr64, out: &mut [u8]) -> Result<(), MemFault<Addr64>> {
+        self.read(addr, out, Access::Read)
+    }
+
+    fn fetch(&mut self, addr: Addr64, out: &mut [u8]) -> Result<(), MemFault<Addr64>> {
+        self.read(addr, out, Access::Execute)
+    }
+
+    fn store(&mut self, addr: Addr64, data: &[u8]) -> Result<(), MemFault<Addr64>> {
+        for at in 0..data.len() as u64 {
+            self.byte(addr.wrapping_add(at).get(), Access::Write)?;
+        }
+        for (at, byte) in (0u64..).zip(data) {
+            *self.byte(addr.wrapping_add(at).get(), Access::Write)? = *byte;
+        }
+        Ok(())
+    }
+}
+
+/// 参照実行器の止まった理由を、実 CPU の理由に直す。比べられない (OS か実行の統括が決める) ものは `None`。
+fn stop(exit: Option<Exit>) -> Option<Stop> {
+    Some(match exit {
+        None => Stop::Done,
+        Some(Exit::Fault(fault)) => Stop::Page(fault.addr.get()),
+        Some(Exit::Trap(trap)) => match trap {
+            Trap::Protection | Trap::Privileged | Trap::TooLong => Stop::Protection,
+            Trap::Stack => Stop::Stack,
+            Trap::DivideError(_) => Stop::Divide,
+            Trap::InvalidOpcode => Stop::Invalid,
+            Trap::Breakpoint => Stop::Breakpoint,
+            Trap::Interrupt(_) | Trap::SingleStep => return None,
+        },
+        Some(Exit::Budget | Exit::Gate(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp) => return None,
+    })
+}
+
+/// 試験を動かす CPU が Intel のものか。
+fn intel() -> bool {
+    let leaf = std::arch::x86_64::__cpuid(0);
+    [leaf.ebx, leaf.edx, leaf.ecx].map(u32::to_le_bytes).concat() == b"GenuineIntel"
+}
+
+/// CPU の作り手や機能で意味の変わる命令か。sake-x64 は Intel の意味に従い、機能は CPUID で名乗るものだけを持つ。
+fn differs_by_cpu(op: Op, bytes: &[u8], intel: bool) -> bool {
+    let rep = decode_rep(bytes);
+    match op {
+        // F3 つきは、BMI1・LZCNT のある CPU では TZCNT・LZCNT になる (sake-x64 は名乗らない)。
+        Op::BitScan { .. } => rep,
+        // F3 と REX.B のついた 90 は、Intel では PAUSE、AMD では R8 との交換。
+        Op::Nop | Op::Xchg { .. } => rep && !intel,
+        // 作り手で違うもの:
+        // - 0x66 のついた MOVSXD が読むのは、Intel では 2 バイト、AMD では 4 バイト。
+        // - AMD は、途中で止まった REP の比べる命令のフラグを最後の一回のものにし、REPE CMPSB では RSI の側を先に読む。
+        // - 近い分岐の 0x66 と、正準でない分岐先の例外の場所。
+        Op::MovExtend { signed: true, from: Width::W16, width: Width::W16, .. }
+        | Op::Str { op: StrOp::Cmps | StrOp::Scas, rep: Rep::Rep | Rep::Repne, .. }
+        | Op::Call { .. }
+        | Op::Jmp { .. }
+        | Op::Jcc { .. }
+        | Op::Loop { .. }
+        | Op::Ret { .. } => !intel,
+        Op::Cpuid | Op::Rdtsc | Op::Syscall | Op::Trap(Trap::Interrupt(_)) => true,
+        _ => false,
+    }
+}
+
+/// レジスタのうち比べるビット。
+///
+/// 32 ビットの番地の REP の命令が一回も進まずに終わる (ECX が 0 か、最初の一回が失敗する) とき、Intel の CPU は RCX・RSI・RDI の上の
+/// 32 ビットを 0 にすることがあり、AMD の CPU はしない。仕様書はどちらとも定めていないので、下の 32 ビットだけを比べる。
+fn known(inst: Option<Inst>, before: &Cpu, got: Stop) -> impl Fn(Reg) -> u64 {
+    let narrow = matches!(inst, Some(Inst { op: Op::Str { rep, addr: AddrSize::A32, .. }, .. }) if rep != Rep::None);
+    let still = narrow && (got != Stop::Done || low32(before.reg(Reg::Rcx)) == 0);
+    move |reg| if still && matches!(reg, Reg::Rcx | Reg::Rsi | Reg::Rdi) { 0xFFFF_FFFF } else { u64::MAX }
+}
+
+/// 番号の前に F3 が働いているか。
+fn decode_rep(bytes: &[u8]) -> bool {
+    bytes.iter().take_while(|byte| matches!(byte, 0x26 | 0x2E | 0x36 | 0x3E | 0x40..=0x4F | 0x64..=0x67 | 0xF0 | 0xF2 | 0xF3)).any(|byte| *byte == 0xF3)
+}
+
+/// 一つの種の命令の列を比べ、食い違いを種類ごとに一つずつ返す。
+fn compare(seed: u64, cases: u64) -> (u64, BTreeMap<String, String>) {
+    let mut rng = Rng(sake_harness::Rng::new(seed));
+    let intel = intel();
+    let mut traced = Traced::new();
+    let (mut found, mut compared) = (BTreeMap::new(), 0u64);
+    // OS は ptrace で NT と ID を変えさせないので、前の命令 (POPF) が残した値から始める。
+    let mut kept = 0u32;
+    let mut model = Model::fill(&mut rng, &[]);
+    for (index, page) in model.0.iter().enumerate() {
+        traced.page(index).copy_from_slice(page);
+    }
+    while compared < cases {
+        let bytes = bytes(&mut rng);
+        let inst = decode(&bytes, CODE.at);
+        match inst {
+            Err(DecodeError::Unsupported | DecodeError::Short) => continue,
+            Ok(inst) if differs_by_cpu(inst.op, &bytes, intel) => continue,
+            Ok(_) | Err(DecodeError::Invalid | DecodeError::TooLong) => {}
+        }
+        let mut before = state(&mut rng, inst.ok());
+        before.flags = before.flags.with(KEPT, kept);
+        model.set_code(&bytes);
+        traced.page(0)[..bytes.len()].copy_from_slice(&bytes);
+
+        let mut ours = before;
+        let answer = step(&mut ours, &mut model);
+        let Some(want) = stop(answer.err()) else { continue };
+        compared += 1;
+        let mut native = State {
+            regs: Reg::ALL.map(|reg| before.reg(reg)),
+            rip: before.rip,
+            flags: u64::from(before.flags.bits()),
+            fs_base: before.fs_base,
+            gs_base: before.gs_base,
+        };
+        let got = traced.step(&mut native);
+
+        // 一命令ずつ進めるために OS が立てた TF を、PUSHF はメモリへ積む。
+        if let Ok(Inst { op: Op::Pushf { .. }, .. }) = inst
+            && let Some(at) = DATA.offset(ours.reg(Reg::Rsp).wrapping_add(1))
+            && got == Stop::Done
+        {
+            traced.page(1)[at] &= !1;
+        }
+        let compared_flags = COMPARED & !answer.map_or(0, |stepped| stepped.undefined);
+        let known = known(inst.ok(), &before, got);
+        let same_regs = Reg::ALL.iter().zip(native.regs).all(|(reg, value)| (value ^ ours.reg(*reg)) & known(*reg) == 0) && native.rip == ours.rip;
+        let flags = u32::try_from(native.flags).unwrap();
+        kept = flags & KEPT;
+        let same_flags = (flags ^ ours.flags.bits()) & compared_flags == 0;
+        let same_memory = (0..MAPS.len()).all(|index| traced.page(index) == model.0[index]);
+        if !(got == want && same_regs && same_flags && same_memory) {
+            let name = format!("{inst:?}").split([' ', '(', '{']).take(8).collect::<Vec<_>>().join(" ");
+            let kind = format!("{name} 理由 {} レジスタ {same_regs} フラグ {same_flags} メモリ {same_memory}", got == want);
+            found.entry(kind).or_insert_with(|| {
+                format!("{bytes:02x?}\n  {inst:x?}\n  前 {before:x?}\n  sake {want:x?} {ours:x?}\n  CPU  {got:x?} {native:x?}\n  フラグの差 {:#x}", (flags ^ ours.flags.bits()) & compared_flags)
+            });
+            // 食い違いを次の命令へ持ち越さない。
+            for (index, page) in model.0.iter().enumerate() {
+                traced.page(index).copy_from_slice(page);
+            }
+        }
+    }
+    (compared, found)
+}
+
+/// 無作為な命令を、試験を動かしている CPU と比べる (スレッドごとに別の種と別の子のプロセス)。
+#[test]
+fn random_instructions_match_the_cpu() {
+    let workers: Vec<_> = (0..4).map(|seed| std::thread::spawn(move || compare(0x6436_0000 + seed, CASES))).collect();
+    let mut found = BTreeMap::new();
+    for worker in workers {
+        let (compared, more) = worker.join().unwrap();
+        assert_eq!(compared, CASES);
+        found.extend(more);
+    }
+    let shown: Vec<String> = found.iter().take(30).map(|(kind, message)| format!("{kind}\n  {message}")).collect();
+    assert!(found.is_empty(), "{} 通りの食い違い (Intel の CPU: {}):\n{}", found.len(), intel(), shown.join("\n"));
+}

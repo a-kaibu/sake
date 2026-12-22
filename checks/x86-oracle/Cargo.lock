@@ -202,6 +202,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sake-x64"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "sake-cpu",
+ "sake-isa",
+]
+
+[[package]]
 name = "syn"
 version = "3.0.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -232,4 +241,6 @@ dependencies = [
  "proptest",
  "sake-cpu",
  "sake-harness",
+ "sake-isa",
+ "sake-x64",
 ]

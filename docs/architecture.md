@@ -13,8 +13,10 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 
 | crate | 役割 | 依存してよいもの (architecture.toml の dependencies) |
 | --- | --- | --- |
+| `sake-arm64` | Arm64 (AArch64、EL0) の命令の意味と参照実行器。OS・ホスト・kome を知らない | `flux-rs`、`sake-isa` |
 | `sake-isa` | CPU の種類に依らない語彙: 番地の幅を型に持つメモリアクセス、その失敗、境界の範囲 | `flux-rs` |
 | `sake-cpu` | x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない | `flux-rs`、`sake-isa` |
+| `sake-x64` | x86-64 (64 ビットモード) の命令の意味と参照実行器。32 ビットまでの演算は sake-cpu の式を使う | `flux-rs`、`sake-cpu`、`sake-isa` |
 | `sake-guestmem` | ゲストのメモリの約束: 頁の大きさ、内容を置く領域、頁の世代、速い経路の表の配置。実行時と翻訳器が共に使う | `flux-rs`、`sake-cpu` |
 | `sake-mpeg1` | MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算 | `flux-rs` |
 | `sake-ssa` | Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い | `flux-rs`、`sake-cpu` |

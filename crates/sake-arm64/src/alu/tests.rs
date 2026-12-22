@@ -1,5 +1,4 @@
 use super::*;
-use alloc::vec::Vec;
 use proptest::prelude::*;
 
 const SIZES: [Size; 2] = [Size::W, Size::X];
@@ -111,27 +110,27 @@ fn permuted(size: Size, value: u64, to: impl Fn(u32) -> u32) -> u64 {
 
 /// `group` ビットの組の中でバイトを逆の順に並べる時の、ビット `at` の行き先。
 const fn swapped(at: u32, group: u32) -> u32 {
-    let (first, inside) = (at / group * group, at % group);
-    first + (group / 8 - 1 - inside / 8) * 8 + inside % 8
+    // 組の大きさは 2 の冪なので、組の中のバイトの番号を裏返すのは、位置の 8 以上の桁を裏返すこと。
+    at ^ (group.wrapping_sub(1) & !7)
 }
 
 /// 一番上から下へ、ビットが `same` である間の数。
 fn run_from(value: u64, top: u32, same: u64) -> u64 {
-    let mut count = 0;
+    let mut count: u32 = 0;
     for down in 0..=top {
-        if bit(value, top - down) != same {
+        if bit(value, top.wrapping_sub(down)) != same {
             break;
         }
-        count += 1;
+        count = down.wrapping_add(1);
     }
-    count
+    u64::from(count)
 }
 
 proptest! {
     #[test]
     fn high_products_match_wide_multiplication(a: u64, b: u64) {
-        prop_assert_eq!(u128::from(multiply_high(false, a, b)), (u128::from(a) * u128::from(b)) >> 64);
-        let signed = i128::from(a.cast_signed()) * i128::from(b.cast_signed());
+        prop_assert_eq!(u128::from(multiply_high(false, a, b)), u128::from(a).wrapping_mul(u128::from(b)) >> 64);
+        let signed = i128::from(a.cast_signed()).wrapping_mul(i128::from(b.cast_signed()));
         prop_assert_eq!(i128::from(multiply_high(true, a, b).cast_signed()), signed >> 64);
     }
 
@@ -140,14 +139,14 @@ proptest! {
         let size = Size::from_sf(wide);
         // 上に 0 か 1 が続く値も作る。
         let value = if invert { !(value >> short) } else { value >> short };
-        prop_assert_eq!(unary(Unary::ReverseBits, size, value), permuted(size, value, |at| size.bits() - 1 - at));
+        let top = size.bits().wrapping_sub(1);
+        prop_assert_eq!(unary(Unary::ReverseBits, size, value), permuted(size, value, |at| top.wrapping_sub(at)));
         prop_assert_eq!(unary(Unary::ReverseBytesIn16, size, value), permuted(size, value, |at| swapped(at, 16)));
         prop_assert_eq!(unary(Unary::ReverseBytes, size, value), permuted(size, value, |at| swapped(at, size.bits())));
         if wide {
             prop_assert_eq!(unary(Unary::ReverseBytesIn32, size, value), permuted(size, value, |at| swapped(at, 32)));
         }
-        let top = size.bits() - 1;
         prop_assert_eq!(unary(Unary::LeadingZeros, size, value), run_from(value, top, 0));
-        prop_assert_eq!(unary(Unary::LeadingSigns, size, value), run_from(value, top, bit(value, top)) - 1);
+        prop_assert_eq!(unary(Unary::LeadingSigns, size, value), run_from(value, top, bit(value, top)).wrapping_sub(1));
     }
 }

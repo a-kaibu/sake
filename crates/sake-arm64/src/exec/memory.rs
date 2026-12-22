@@ -332,6 +332,8 @@ const fn combine(op: AtomicOp, size: MemSize, old: u64, operand: u64) -> u64 {
 /// - 後: 元の値。`expected` の下位の `span` と等しければ、メモリは `new`
 /// - 変える: bus
 /// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
+///
+/// 篩型で絞らない: 値と番地はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(&mut B, Addr64, Span, u128, u128) -> Result<u128, Exit>)]
 fn compare_swap<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span, expected: u128, new: u128) -> Result<u128, Exit> {
     let old = load(bus, at, span)?;
@@ -346,6 +348,8 @@ fn compare_swap<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span, expected: u
 /// - 後: 読んだ値。印は、読んだ番地と大きさ
 /// - 変える: cpu, bus
 /// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
+///
+/// 篩型で絞らない: 値と番地はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(&mut Cpu, &mut B, Gpr, Span) -> Result<u128, Exit>)]
 fn load_exclusive<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, rn: Gpr, span: Span) -> Result<u128, Exit> {
     let at = aligned(cpu, rn, span)?;
@@ -361,6 +365,8 @@ fn load_exclusive<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, rn: Gpr, span: Spa
 /// - 後: 書いたら `rs` が 0、印が無くて書かなければ 1。印は消える
 /// - 変える: cpu, bus
 /// - 失敗: 変えうる bus — Bus の実装は失敗の理由を控えてよい (ゲストのメモリと CPU の状態は変えない)
+///
+/// 篩型で絞らない: 値と番地はビットの並びで、どの値もありうる
 #[flux_rs::spec(fn(&mut Cpu, &mut B, Gpr, Gpr, Span, u128) -> Result<(), Exit>)]
 fn store_exclusive<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, rs: Gpr, rn: Gpr, span: Span, value: u128) -> Result<(), Exit> {
     let at = aligned(cpu, rn, span)?;

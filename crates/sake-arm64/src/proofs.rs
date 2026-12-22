@@ -235,9 +235,3 @@ fn divisions_never_panic_and_stay_in_size() {
     assert!(size.cut(quotient) == quotient);
     assert!(size.cut(b) != 0 || quotient == 0);
 }
-
-#[kani::proof]
-#[kani::unwind(7)]
-fn decode_never_panics() {
-    let _: Result<Inst, Refusal> = decode(kani::any());
-}

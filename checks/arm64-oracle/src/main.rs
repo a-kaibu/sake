@@ -76,10 +76,10 @@ fn word_of(form: &Form, numbers: &mut Numbers) -> u32 {
 
 /// モデルが、後の機能の有無を調べずに実行する形か (Arm の命令の表では、機能が無ければ無い命令である)。
 ///
-/// 番地をずらす順序つきの読み書き (FEAT_LRCPC2 の LDAPUR・STLUR など) と、下の名前のシステムの命令。
+/// 番地をずらす順序つきの読み書き (FEAT_LRCPC2 の LDAPUR・STLUR など) と、FEAT_LRCPC の LDAPR と、下の名前のシステムの命令。
 const fn unchecked(word: u32) -> bool {
     if word >> 24 != 0xD5 {
-        return word & 0x3B20_0000 == 0x1900_0000;
+        return word & 0x3B20_0000 == 0x1900_0000 || word & 0x3FFF_FC00 == 0x38BF_C000;
     }
     // op0・op1・CRn・CRm・op2。
     let name = (field(word, 19, 2), field(word, 16, 3), field(word, 12, 4), field(word, 8, 4), field(word, 5, 3));
@@ -97,6 +97,8 @@ const fn unchecked(word: u32) -> bool {
         | (3, 3, 13, 0, 7)
         // FEAT_PMUv3 の PMUSERENR_EL0。
         | (3, 3, 9, 14, 0)
+        // FEAT_AMUv1 の AMUSERENR_EL0。
+        | (3, 3, 13, 2, 3)
         // FEAT_ECV の CNTVCTSS_EL0。
         | (3, 3, 14, 0, 6)
     )
@@ -230,6 +232,10 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        _ => panic!("使い方: arm64-oracle record | compare 件数 種"),
+        ["one", word, seed] => {
+            let start = Machine::start(u32::from_str_radix(word, 16).unwrap(), u64::from_str_radix(seed, 16).unwrap());
+            println!("モデル:{}\nsake  :{}", answer(&mut Model::spawn(&path), &path, &start), ours(&start));
+        }
+        _ => panic!("使い方: arm64-oracle record | compare 件数 種 | one 語 種"),
     }
 }

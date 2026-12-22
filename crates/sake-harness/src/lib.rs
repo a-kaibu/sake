@@ -7,8 +7,10 @@
 //!   世代を数え、`alias` の頁を別の頁と同じ実体の別名にできる。
 //! - 命令だけを読ませるメモリ (読み書きは無い領域として失敗する): [`Code`]。
 //! - 無作為な入口の状態と命令のバイト列: [`entry`]、[`instruction_bytes`]。
+//! - 解読器を突き合わせるバイト列の並び: [`decoder`]。
 //! - 並べて走る試験が互いを壊さない一時ディレクトリ: [`Scratch`]。
 
+pub mod decoder;
 pub mod scratch;
 pub use self::scratch::Scratch;
 mod sse;

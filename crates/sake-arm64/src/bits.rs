@@ -76,7 +76,7 @@ pub const fn signed128(value: u64) -> u128 {
 #[flux_rs::spec(fn(value: u64, bits: u32{1 <= bits && bits <= 64}) -> u64)]
 #[must_use]
 pub const fn sign_extend(value: u64, bits: u32) -> u64 {
-    let unused = 64 - bits;
+    let unused = 64u32.wrapping_sub(bits);
     value.wrapping_shl(unused).cast_signed().wrapping_shr(unused).cast_unsigned()
 }
 

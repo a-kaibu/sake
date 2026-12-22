@@ -45,24 +45,43 @@ flux_rs::defs! {
     fn wrap32(v: int) -> int { if v > 4294967295 { v - 4294967296 } else { v } }
 }
 
-/// 命令のバイト列を先頭から読む。
+/// 命令のバイト列を先頭から読む (15 バイトの上限は 64 ビットの命令も同じで、sake-x64 の解読器も使う)。
 #[flux_rs::refined_by(len: int, at: int)]
 #[flux_rs::invariant(at <= len && at <= 15)]
-struct Cursor<'a> {
+#[derive(Clone, Copy)]
+pub struct Cursor<'a> {
     #[flux_rs::field(&[u8][len])]
     bytes: &'a [u8],
     #[flux_rs::field(u8[at])]
     at: u8,
 }
 
+impl<'a> Cursor<'a> {
+    /// # 契約
+    /// - 後: `bytes` の先頭を指す @test(sake-cpu::iced any_bytes_agree_with_iced)
+    #[must_use]
+    #[flux_rs::spec(fn(bytes: &[u8][@len]) -> Cursor[len, 0])]
+    pub const fn new(bytes: &'a [u8]) -> Cursor<'a> {
+        Cursor { bytes, at: 0 }
+    }
+}
+
 impl Cursor<'_> {
+    /// # 契約
+    /// - 後: 読んだバイトの数 @flux @test(sake-cpu::iced any_bytes_agree_with_iced)
+    #[must_use]
+    #[flux_rs::spec(fn(self: &Cursor[@len, @at]) -> u8[at])]
+    pub const fn at(&self) -> u8 {
+        self.at
+    }
+
     /// 次のバイトを、読み進めずに見る。
     ///
     /// # 契約
     /// - 拒む: 15 バイトを読み終えていれば `TooLong`、バイト列が尽きていれば `Short`
-    /// - 後: 次のバイト (読み進めない)
+    /// - 後: 次のバイト (読み進めない) @test(sake-cpu::iced any_bytes_agree_with_iced)
     #[flux_rs::spec(fn(self: &Cursor[@len, @at]) -> Result<u8, DecodeError>[can_read(at, len, 1)])]
-    fn peek(&self) -> Result<u8, DecodeError> {
+    pub fn peek(&self) -> Result<u8, DecodeError> {
         if self.at >= MAX_LEN {
             return Err(DecodeError::TooLong);
         }
@@ -74,12 +93,12 @@ impl Cursor<'_> {
 
     /// # 契約
     /// - 拒む: 15 バイトを読み終えていれば `TooLong`、バイト列が尽きていれば `Short`
-    /// - 後: 次のバイトを返し、一つ読み進める
+    /// - 後: 次のバイトを返し、一つ読み進める @test(sake-cpu::iced any_bytes_agree_with_iced)
     /// - 変える: self.at
-    /// - 失敗: 何も変えない
+    /// - 失敗: 何も変えない @test(sake-cpu::iced any_bytes_agree_with_iced)
     #[flux_rs::spec(fn(self: &mut Cursor[@len, @at]) -> Result<u8, DecodeError>[can_read(at, len, 1)]
         ensures self: Cursor[len, read_pos(at, len, 1)])]
-    fn u8(&mut self) -> Result<u8, DecodeError> {
+    pub fn u8(&mut self) -> Result<u8, DecodeError> {
         if self.at >= MAX_LEN {
             return Err(DecodeError::TooLong);
         }
@@ -93,23 +112,23 @@ impl Cursor<'_> {
 
     /// # 契約
     /// - 拒む: 2 バイトを読めなければ `u8` と同じ誤り
-    /// - 後: 次の 2 バイトの小さい順の値を返し、2 つ読み進める
+    /// - 後: 次の 2 バイトの小さい順の値を返し、2 つ読み進める @test(sake-cpu::iced any_bytes_agree_with_iced)
     /// - 変える: self.at
-    /// - 失敗: 変えうる self.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+    /// - 失敗: 変えうる self.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる @test(sake-cpu::iced any_bytes_agree_with_iced)
     #[flux_rs::spec(fn(self: &mut Cursor[@len, @at]) -> Result<u16, DecodeError>[can_read(at, len, 2)]
         ensures self: Cursor[len, read_pos(at, len, 2)])]
-    fn u16(&mut self) -> Result<u16, DecodeError> {
+    pub fn u16(&mut self) -> Result<u16, DecodeError> {
         Ok(u16::from_le_bytes([self.u8()?, self.u8()?]))
     }
 
     /// # 契約
     /// - 拒む: 4 バイトを読めなければ `u8` と同じ誤り
-    /// - 後: 次の 4 バイトの小さい順の値を返し、4 つ読み進める
+    /// - 後: 次の 4 バイトの小さい順の値を返し、4 つ読み進める @test(sake-cpu::iced any_bytes_agree_with_iced)
     /// - 変える: self.at
-    /// - 失敗: 変えうる self.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+    /// - 失敗: 変えうる self.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる @test(sake-cpu::iced any_bytes_agree_with_iced)
     #[flux_rs::spec(fn(self: &mut Cursor[@len, @at]) -> Result<u32, DecodeError>[can_read(at, len, 4)]
         ensures self: Cursor[len, read_pos(at, len, 4)])]
-    fn u32(&mut self) -> Result<u32, DecodeError> {
+    pub fn u32(&mut self) -> Result<u32, DecodeError> {
         Ok(u32::from_le_bytes([self.u8()?, self.u8()?, self.u8()?, self.u8()?]))
     }
 
@@ -323,10 +342,10 @@ impl Prefixes {
 ///
 /// # 契約
 /// - 拒む: バイト列が命令の途中で終われば `Short`、扱わない命令は `Unsupported`、定義されていない命令 (LOCK を付けられない命令を含む) は `Invalid`、15 バイトを超えれば `TooLong`
-/// - 後: `eip` に置かれた先頭の命令の長さ・意味・不可分か。分岐先は命令の終わりからの相対を足した番地 @test(any_bytes_agree_with_iced) @test(every_two_byte_opcode_and_modrm_agrees_with_iced) @test(any_bytes_decode_without_panicking)
+/// - 後: `eip` に置かれた先頭の命令の長さ・意味・不可分か。分岐先は命令の終わりからの相対を足した番地 @test(sake-cpu::iced any_bytes_agree_with_iced) @test(sake-cpu::iced every_two_byte_opcode_and_modrm_agrees_with_iced) @test(any_bytes_decode_without_panicking)
 #[flux_rs::spec(fn(bytes: &[u8][@len], eip: u32) -> Result<Inst, DecodeError>{ok: len != 0 || !ok})]
 pub fn decode(bytes: &[u8], eip: u32) -> Result<Inst, DecodeError> {
-    let mut cur = Cursor { bytes, at: 0 };
+    let mut cur = Cursor::new(bytes);
     let (prefixes, opcode) = read_prefixes(&mut cur)?;
     finish(cur, &prefixes, opcode, eip)
 }
@@ -385,7 +404,7 @@ pub(crate) mod parts {
 
     /// 接頭辞を読んだ後の位置と、最初の接頭辞でないバイト。
     pub(crate) fn prefixes(bytes: &[u8]) -> Result<(u8, u8), DecodeError> {
-        let mut cur = Cursor { bytes, at: 0 };
+        let mut cur = Cursor::new(bytes);
         let (_, opcode) = read_prefixes(&mut cur)?;
         Ok((cur.at, opcode))
     }

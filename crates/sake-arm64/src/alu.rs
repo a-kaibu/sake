@@ -115,7 +115,7 @@ pub const fn logical_immediate(size: Size, n: bool, immr: u32, imms: u32) -> Opt
     if length > size.bits() {
         return None;
     }
-    let levels = length - 1;
+    let levels = length.wrapping_sub(1);
     let (s, r) = (imms & levels, immr & levels);
     if s == levels {
         return None;
@@ -183,7 +183,7 @@ pub const fn field_move(size: Size, immr: u32, imms: u32) -> FieldMove {
 #[must_use]
 pub const fn extract(size: Size, high: u64, low: u64, lsb: u32) -> u64 {
     let joined = wide128(size.cut(high)).wrapping_shl(size.bits()) | wide128(size.cut(low));
-    size.cut(low64(joined.wrapping_shr(lsb % size.bits())))
+    size.cut(low64(joined.wrapping_shr(lsb & size.bits().wrapping_sub(1))))
 }
 
 /// 割り算 (0 の方向へ丸める)。0 で割ると 0 で、符号つきの最小値を -1 で割ると最小値のまま (例外は無い)。
@@ -196,14 +196,21 @@ pub const fn extract(size: Size, high: u64, low: u64, lsb: u32) -> u64 {
 #[must_use]
 pub const fn divide(size: Size, signed: bool, a: u64, b: u64) -> u64 {
     let (a, b) = (size.cut(a), size.cut(b));
+    if !signed {
+        return match a.checked_div(b) {
+            Some(quotient) => quotient,
+            None => 0,
+        };
+    }
     if b == 0 {
         return 0;
     }
-    if !signed {
-        return a.wrapping_div(b);
-    }
     let (a, b) = (sign_extend(a, size.bits()).cast_signed(), sign_extend(b, size.bits()).cast_signed());
-    size.cut(a.wrapping_div(b).cast_unsigned())
+    size.cut(match a.checked_div(b) {
+        Some(quotient) => quotient.cast_unsigned(),
+        // 64 ビットの最小値を -1 で割った時だけ。
+        None => a.cast_unsigned(),
+    })
 }
 
 /// 64 ビットの積の上位 64 ビット。

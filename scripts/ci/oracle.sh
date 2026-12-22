@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べる。
+# 参照実行器 (32 ビットの sake-cpu と 64 ビットの sake-x64) の命令の意味を、この CPU と比べる。
 # 走る試験の一覧は docs/oracle-tests.toml と同じでなければならない (試験を黙って消さない)。
 set -euo pipefail
 cd "$(dirname "$0")/../.."

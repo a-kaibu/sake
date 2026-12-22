@@ -25,7 +25,7 @@ const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
 const ENV: &str = "crates/sake/src/win/env/mod.rs";
 
 /// 持ち主の表。
-const OWNERS: [Owner; 7] = [
+const OWNERS: &[Owner] = &[
     // 書き込みの内容は要求の時点の写しで、短い転送の続きとホストへの写しはバッファを共有する (レビュー ada52fb7 §2)。
     // 写した量そのものは試験 sake::copies が確保のバイト数で確かめる。
     Owner {
@@ -47,6 +47,13 @@ const OWNERS: [Owner; 7] = [
         homes: &[],
         names: &["session::"],
         why: "実行統括が session を使っている: 区切りの型は run の側 (run/slice.rs) に置き、session が run を使う一方向にする",
+    },
+    // 参照実行器の区切りが最適化の段のブロックと違うと、ブロックの途中の命令が冷たい入口になり、一つの周を途中の命令ごとに訳し直す。
+    Owner {
+        scopes: &[STAGES],
+        homes: &[],
+        names: &["ends_block"],
+        why: "参照実行器を baseline の区切りで止めている (持ち上げと同じ sake_ssa::lift::Extent で決める)",
     },
     // 区切りを調べた解読を捨てて読み直すと、翻訳する価値の低いコードほど二度解読する (レビュー 4db864a F04)。
     Owner {
@@ -95,7 +102,7 @@ fn names(code: &str, name: &str) -> bool {
 
 /// 表の名前は持ち主のファイルだけが書く。
 fn owners(repo: &Repo, report: &mut Report) {
-    for owner in &OWNERS {
+    for owner in OWNERS {
         for scope in owner.scopes {
             for (path, line, code) in repo.code_lines(scope, owner.homes) {
                 if owner.names.iter().any(|name| names(code, name)) {
@@ -128,7 +135,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(ENV, |text| text.replacen("let page = addr.get() & !u64::from(sake_guestmem::PAGE - 1);\n        let range", "let page = addr.get() & !u64::from(sake_guestmem::PAGE - 1);\n        let _ = self.kernel.prepare_privatize(process);\n        let range", 1)),
         |repo| repo.append("crates/sake/src/run/io.rs", "use crate::session::Flow;"),
         |repo| repo.append("crates/sake/src/run.rs", "fn flow() -> super::session::Flow { super::session::Flow::default() }"),
-        |repo| repo.edit(STAGES, |text| text.replacen("let ends = decoded.inst().is_ok_and(", "let ends = sake_cpu::exec::fetch_decode(bus, cpu.eip).is_ok_and(", 1)),
+        |repo| repo.edit(STAGES, |text| text.replacen("let reach = decoded.inst().map_or(", "let reach = sake_cpu::exec::fetch_decode(bus, cpu.eip).map_or(", 1)),
+        |repo| repo.edit(STAGES, |text| text.replacen("extent.take(inst.op)", "if crate::translate::ends_block(inst.op) { Reach::Last } else { Reach::Inside }", 1)),
         |repo| repo.edit(STAGES, |text| text.replacen("match step_decoded(cpu, bus, decoded) {", "match sake_cpu::exec::step(cpu, bus) {", 1)),
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
         |repo| repo.append("crates/sake/src/run.rs", "impl<'a> crate::host::Storage for Disk<'a> {\n}"),

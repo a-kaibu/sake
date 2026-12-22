@@ -67,6 +67,20 @@ impl Size {
     }
 }
 
+/// u8 を usize に広げる。
+///
+/// const fn では From が呼べないので、バイト列から組む。その値を Flux は追えないので、本体は信じて使う側へ値を渡す。
+///
+/// # 契約
+/// - 後: `value` と同じ値 @test(registers_read_back_what_was_written)
+#[flux_rs::trusted]
+#[flux_rs::sig(fn(value: u8) -> usize[value])]
+const fn usize_of(value: u8) -> usize {
+    let mut bytes = [0; size_of::<usize>()];
+    bytes[0] = value;
+    usize::from_le_bytes(bytes)
+}
+
 /// X0 から X30 の番号 (0 から 30。範囲は篩型の不変条件が守る)。
 #[flux_rs::refined_by(n: int)]
 #[flux_rs::invariant(0 <= n && n <= 30)]
@@ -95,10 +109,7 @@ impl Index {
     #[flux_rs::sig(fn(Index[@n]) -> usize[n])]
     #[must_use]
     pub const fn get(self) -> usize {
-        // u8 から usize への広げ方。const fn では From が呼べないので、バイト列から組む。
-        let mut bytes = [0; size_of::<usize>()];
-        bytes[0] = self.0;
-        usize::from_le_bytes(bytes)
+        usize_of(self.0)
     }
 }
 
