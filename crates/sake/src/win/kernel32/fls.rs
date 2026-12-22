@@ -140,19 +140,21 @@ impl Fls {
         }
     }
 
-    /// スレッド `thread` の欄。無ければ作る。
+    /// スレッド `thread` の欄 (無ければ作る) の番号 `index` に値を置く。
     ///
     /// # 契約
-    /// - 後: スレッドの欄があり、その値。新しい欄は前のどの欄より後の順を持つ @test(sake::guests fiber::the_default_host_matches_windows)
+    /// - 後: 番号を読めば `value`。新しく作った欄は前のどの欄より後の順を持つ @test(sake::guests fiber::the_default_host_matches_windows)
     /// - 変える: self
-    fn slots_of(&mut self, thread: ThreadId) -> &mut BTreeMap<Index, u32> {
-        let next = &mut self.next;
+    ///
+    /// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
+    #[flux_rs::spec(fn(&mut Fls, ThreadId, Index, u32))]
+    fn set(&mut self, thread: ThreadId, index: Index, value: u32) {
         let slots = self.values.entry(thread).or_insert_with(|| {
-            let born = *next;
-            *next = born.saturating_add(1);
+            let born = self.next;
+            self.next = born.saturating_add(1);
             Slots { born, values: BTreeMap::new() }
         });
-        &mut slots.values
+        store(&mut slots.values, index, value);
     }
 
     /// 全ての欄から番号 `index` の値を外す。
@@ -160,6 +162,9 @@ impl Fls {
     /// # 契約
     /// - 後: どの欄にも番号の値は無く、外した 0 でない値を欄を作った順に返す @test(sake::guests fiber::the_default_host_matches_windows)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
+    #[flux_rs::spec(fn(&mut Fls, Index) -> Vec<u32>)]
     fn take_all(&mut self, index: Index) -> Vec<u32> {
         let mut taken: Vec<(u64, u32)> = self.values.values_mut().chain(self.asleep.values_mut()).filter_map(|slots| slots.values.remove(&index).map(|value| (slots.born, value))).collect();
         taken.sort_unstable();
@@ -170,6 +175,9 @@ impl Fls {
     ///
     /// # 契約
     /// - 後: 使っている番号のうち後始末の関数があり 0 でない値の、関数と値を番号の順に @test(sake::guests flsexit::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はゲストの値で、u32 の全ての値をとる
+    #[flux_rs::spec(fn(&Fls, BTreeMap<Index, u32>) -> Vec<FlsCleanup>)]
     fn cleanups_of(&self, values: BTreeMap<Index, u32>) -> Vec<FlsCleanup> {
         values.into_iter().filter_map(|(index, value)| self.used.get(&index).filter(|function| **function != 0).map(|function| FlsCleanup { function: *function, value })).collect()
     }
@@ -271,7 +279,7 @@ fn fls_set_value(ctx: &mut Ctx<'_, '_, Kernel32>, (Raw(raw), value): (Raw, Va)) 
     let value = value.get();
     let Some(index) = Index::of("FlsSetValue", raw)? else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let thread = ctx.thread();
-    store(ctx.dll_mut().fls.slots_of(thread), index, value);
+    ctx.dll_mut().fls.set(thread, index, value);
     Ok(Reply::Return(TRUE))
 }
 
