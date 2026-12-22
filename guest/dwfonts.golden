@@ -1,0 +1,1783 @@
+dwfonts: start
+factory=0x00000000
+collection=0x00000000
+families=0x00000059
+family.0 en-us="Arial"
+font.0.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,073e,01b2,0043,05bb,0426,ff27,0096,0212,0066
+face.0.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal" vi-vn="th\u01b0\u01a1\u0300ng"
+file.0.0 type=1 index=0 sim=0 glyphs=4551 path=C:\u005cWINDOWS\u005cFONTS\u005cARIAL.TTF
+font.0.1 w=400 st=5 sy=2 sim=0 sym=0 m=0800,073e,01b2,0043,05ba,0426,ff27,0096,0212,0066
+face.0.1 ca-es="Cursiva" cs-cz="kurz\u00edva" da-dk="kursiv" de-de="Kursiv" el-gr="\u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Italic" es-es="Cursiva" es-es_tradnl="Cursiva" es-mx="Cursiva" eu-es="Etzana" fi-fi="Kursivoitu" fr-ca="Italique" fr-fr="Italique" hu-hu="D\u0151lt" it-it="Corsivo" nb-no="Kursiv" nl-nl="Cursief" pl-pl="Kursywa" pt-br="It\u00e1lico" pt-pt="It\u00e1lico" ru-ru="\u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Kurz\u00edva" sl-si="Po\u0161evno" sv-se="Kursiv" tr-tr="\u0130talik" vi-vn="nghi\u00eang"
+file.0.1 type=1 index=0 sim=0 glyphs=3326 path=C:\u005cWINDOWS\u005cFONTS\u005cARIALI.TTF
+font.0.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,073e,01b2,0043,05ba,0426,ff27,00d7,0212,0066
+face.0.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n" vi-vn="\u0111\u00e2\u0323m"
+file.0.2 type=1 index=0 sim=0 glyphs=4551 path=C:\u005cWINDOWS\u005cFONTS\u005cARIALBD.TTF
+font.0.3 w=700 st=5 sy=2 sim=0 sym=0 m=0800,073e,01b2,0043,05b9,0426,ff27,00d7,0212,0066
+face.0.3 ca-es="Negreta cursiva" cs-cz="tu\u010dn\u00e9 kurz\u00edva" da-dk="fed kursiv" de-de="Fett Kursiv" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1 \u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Bold Italic" es-es="Negrita Cursiva" es-es_tradnl="Negrita Cursiva" es-mx="Negrita Cursiva" eu-es="Lodi etzana" fi-fi="Lihavoitu Kursivoi" fr-ca="Gras Italique" fr-fr="Gras Italique" hu-hu="F\u00e9lk\u00f6v\u00e9r d\u0151lt" it-it="Grassetto Corsivo" nb-no="Halvfet Kursiv" nl-nl="Vet Cursief" pl-pl="Pogrubiona kursywa" pt-br="Negrito It\u00e1lico" pt-pt="Negrito It\u00e1lico" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439 \u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Tu\u010dn\u00e1 kurz\u00edva" sl-si="Krepko po\u0161evno" sv-se="Fet Kursiv" tr-tr="Kal\u0131n \u0130talik" vi-vn="nghi\u00eang \u0111\u00e2\u0323m"
+file.0.3 type=1 index=0 sim=0 glyphs=3326 path=C:\u005cWINDOWS\u005cFONTS\u005cARIALBI.TTF
+font.0.4 w=900 st=5 sy=0 sim=0 sym=0 m=0800,08ce,027a,0000,05ba,0426,ff00,007b,0212,0066
+face.0.4 en-us="Black"
+file.0.4 type=1 index=0 sim=0 glyphs=1030 path=C:\u005cWINDOWS\u005cFONTS\u005cARIBLK.TTF
+font.0.5 w=400 st=5 sy=1 sim=2 sym=0 m=0800,073e,01b2,0043,05bb,0426,ff27,0096,0212,0066
+face.0.5 en-us="Oblique"
+file.0.5 type=1 index=0 sim=2 glyphs=4551 path=C:\u005cWINDOWS\u005cFONTS\u005cARIAL.TTF
+font.0.6 w=700 st=5 sy=1 sim=2 sym=0 m=0800,073e,01b2,0043,05ba,0426,ff27,00d7,0212,0066
+face.0.6 en-us="Bold Oblique"
+file.0.6 type=1 index=0 sim=2 glyphs=4551 path=C:\u005cWINDOWS\u005cFONTS\u005cARIALBD.TTF
+font.0.7 w=900 st=5 sy=1 sim=2 sym=0 m=0800,08ce,027a,0000,05ba,0426,ff00,007b,0212,0066
+face.0.7 en-us="Black Oblique"
+file.0.7 type=1 index=0 sim=2 glyphs=1030 path=C:\u005cWINDOWS\u005cFONTS\u005cARIBLK.TTF
+family.1 en-us="Bahnschrift"
+font.1.0 w=300 st=5 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0052
+face.1.0 en-us="Light"
+file.1.0 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.1 w=300 st=3 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0052
+face.1.1 en-us="Light Condensed"
+file.1.1 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.2 w=300 st=4 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0052
+face.1.2 en-us="Light SemiCondensed"
+file.1.2 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.3 w=350 st=5 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,005c
+face.1.3 en-us="SemiLight"
+file.1.3 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.4 w=350 st=3 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,005c
+face.1.4 en-us="SemiLight Condensed"
+file.1.4 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.5 w=350 st=4 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,005c
+face.1.5 en-us="SemiLight SemiCondensed"
+file.1.5 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.6 w=400 st=5 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0066
+face.1.6 en-us="Regular"
+file.1.6 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.7 w=400 st=3 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0066
+face.1.7 en-us="Condensed"
+file.1.7 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.8 w=400 st=4 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0066
+face.1.8 en-us="SemiCondensed"
+file.1.8 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.9 w=600 st=5 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0070
+face.1.9 en-us="SemiBold"
+file.1.9 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.10 w=600 st=3 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0070
+face.1.10 en-us="SemiBold Condensed"
+file.1.10 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.11 w=600 st=4 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0070
+face.1.11 en-us="SemiBold SemiCondensed"
+file.1.11 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.12 w=700 st=5 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,007a
+face.1.12 en-us="Bold"
+file.1.12 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.13 w=700 st=3 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,007a
+face.1.13 en-us="Bold Condensed"
+file.1.13 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.14 w=700 st=4 sy=0 sim=0 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,007a
+face.1.14 en-us="Bold SemiCondensed"
+file.1.14 type=1 index=0 sim=0 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.15 w=300 st=5 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0052
+face.1.15 en-us="Light Oblique"
+file.1.15 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.16 w=300 st=3 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0052
+face.1.16 en-us="Light Condensed Oblique"
+file.1.16 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.17 w=300 st=4 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0052
+face.1.17 en-us="Light SemiCondensed Oblique"
+file.1.17 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.18 w=350 st=5 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,005c
+face.1.18 en-us="SemiLight Oblique"
+file.1.18 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.19 w=350 st=3 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,005c
+face.1.19 en-us="SemiLight Condensed Oblique"
+file.1.19 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.20 w=350 st=4 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,005c
+face.1.20 en-us="SemiLight SemiCondensed Oblique"
+file.1.20 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.21 w=400 st=5 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0066
+face.1.21 en-us="Oblique"
+file.1.21 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.22 w=400 st=3 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0066
+face.1.22 en-us="Condensed Oblique"
+file.1.22 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.23 w=400 st=4 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0066
+face.1.23 en-us="SemiCondensed Oblique"
+file.1.23 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.24 w=600 st=5 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0070
+face.1.24 en-us="SemiBold Oblique"
+file.1.24 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.25 w=600 st=3 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0070
+face.1.25 en-us="SemiBold Condensed Oblique"
+file.1.25 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.26 w=600 st=4 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,0070
+face.1.26 en-us="SemiBold SemiCondensed Oblique"
+file.1.26 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.27 w=700 st=5 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,007a
+face.1.27 en-us="Bold Oblique"
+file.1.27 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.28 w=700 st=3 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,007a
+face.1.28 en-us="Bold Condensed Oblique"
+file.1.28 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+font.1.29 w=700 st=4 sy=1 sim=2 sym=0 m=0800,065a,01a6,019a,05ae,040e,ff9c,0032,026e,007a
+face.1.29 en-us="Bold SemiCondensed Oblique"
+file.1.29 type=1 index=0 sim=2 glyphs=961 path=C:\u005cWINDOWS\u005cFONTS\u005cBAHNSCHRIFT.TTF
+family.2 en-us="Calibri"
+font.2.0 w=300 st=5 sy=0 sim=0 sym=0 m=0800,079e,0226,0000,050e,03b2,fefb,0068,0200,0086
+face.2.0 en-us="Light"
+file.2.0 type=1 index=0 sim=0 glyphs=7152 path=C:\u005cWINDOWS\u005cFONTS\u005cCALIBRIL.TTF
+font.2.1 w=300 st=5 sy=2 sim=0 sym=0 m=0800,079e,0226,0000,050e,03b7,fefb,0068,0200,0086
+face.2.1 en-us="Light Italic"
+file.2.1 type=1 index=0 sim=0 glyphs=4965 path=C:\u005cWINDOWS\u005cFONTS\u005cCALIBRILI.TTF
+font.2.2 w=400 st=5 sy=0 sim=0 sym=0 m=0800,079e,0226,0000,050e,03b7,ff18,0086,0200,0086
+face.2.2 en-us="Regular"
+file.2.2 type=1 index=0 sim=0 glyphs=7048 path=C:\u005cWINDOWS\u005cFONTS\u005cCALIBRI.TTF
+font.2.3 w=400 st=5 sy=2 sim=0 sym=0 m=0800,079e,0226,0000,0511,03bd,ff18,0086,0200,0086
+face.2.3 en-us="Italic"
+file.2.3 type=1 index=0 sim=0 glyphs=4881 path=C:\u005cWINDOWS\u005cFONTS\u005cCALIBRII.TTF
+font.2.4 w=700 st=5 sy=0 sim=0 sym=0 m=0800,079e,0226,0000,050e,03c0,ff18,0086,0200,00ba
+face.2.4 en-us="Bold"
+file.2.4 type=1 index=0 sim=0 glyphs=7048 path=C:\u005cWINDOWS\u005cFONTS\u005cCALIBRIB.TTF
+font.2.5 w=700 st=5 sy=2 sim=0 sym=0 m=0800,079e,0226,0000,050e,03c0,ff18,0086,0200,00ba
+face.2.5 en-us="Bold Italic"
+file.2.5 type=1 index=0 sim=0 glyphs=4881 path=C:\u005cWINDOWS\u005cFONTS\u005cCALIBRIZ.TTF
+font.2.6 w=300 st=5 sy=1 sim=2 sym=0 m=0800,079e,0226,0000,050e,03b2,fefb,0068,0200,0086
+face.2.6 en-us="Light Oblique"
+file.2.6 type=1 index=0 sim=2 glyphs=7152 path=C:\u005cWINDOWS\u005cFONTS\u005cCALIBRIL.TTF
+font.2.7 w=400 st=5 sy=1 sim=2 sym=0 m=0800,079e,0226,0000,050e,03b7,ff18,0086,0200,0086
+face.2.7 en-us="Oblique"
+file.2.7 type=1 index=0 sim=2 glyphs=7048 path=C:\u005cWINDOWS\u005cFONTS\u005cCALIBRI.TTF
+font.2.8 w=700 st=5 sy=1 sim=2 sym=0 m=0800,079e,0226,0000,050e,03c0,ff18,0086,0200,00ba
+face.2.8 en-us="Bold Oblique"
+file.2.8 type=1 index=0 sim=2 glyphs=7048 path=C:\u005cWINDOWS\u005cFONTS\u005cCALIBRIB.TTF
+family.3 en-us="Cambria"
+font.3.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,079a,01c7,0000,0555,03bc,ff83,0074,01fe,0066
+face.3.0 en-us="Regular"
+file.3.0 type=2 index=0 sim=0 glyphs=7614 path=C:\u005cWINDOWS\u005cFONTS\u005cCAMBRIA.TTC
+font.3.1 w=400 st=5 sy=2 sim=0 sym=0 m=0800,079a,01c7,0000,0555,03bc,ff83,0074,01fe,0066
+face.3.1 en-us="Italic"
+file.3.1 type=1 index=0 sim=0 glyphs=3592 path=C:\u005cWINDOWS\u005cFONTS\u005cCAMBRIAI.TTF
+font.3.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,079a,01c7,0000,0555,03e0,ff97,009c,01fe,0066
+face.3.2 en-us="Bold"
+file.3.2 type=1 index=0 sim=0 glyphs=3584 path=C:\u005cWINDOWS\u005cFONTS\u005cCAMBRIAB.TTF
+font.3.3 w=700 st=5 sy=2 sim=0 sym=0 m=0800,079a,01c7,0000,0555,03e0,ff97,009c,01fe,0066
+face.3.3 en-us="Bold Italic"
+file.3.3 type=1 index=0 sim=0 glyphs=3592 path=C:\u005cWINDOWS\u005cFONTS\u005cCAMBRIAZ.TTF
+font.3.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,079a,01c7,0000,0555,03bc,ff83,0074,01fe,0066
+face.3.4 en-us="Oblique"
+file.3.4 type=2 index=0 sim=2 glyphs=7614 path=C:\u005cWINDOWS\u005cFONTS\u005cCAMBRIA.TTC
+font.3.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,079a,01c7,0000,0555,03e0,ff97,009c,01fe,0066
+face.3.5 en-us="Bold Oblique"
+file.3.5 type=1 index=0 sim=2 glyphs=3584 path=C:\u005cWINDOWS\u005cFONTS\u005cCAMBRIAB.TTF
+family.4 en-us="Cambria Math"
+font.4.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0639,01c7,0161,0555,03bc,ff83,0074,01fe,0066
+face.4.0 en-us="Regular"
+file.4.0 type=2 index=1 sim=0 glyphs=7614 path=C:\u005cWINDOWS\u005cFONTS\u005cCAMBRIA.TTC
+font.4.1 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0639,01c7,0161,0555,03bc,ff83,0074,01fe,0066
+face.4.1 en-us="Oblique"
+file.4.1 type=2 index=1 sim=2 glyphs=7614 path=C:\u005cWINDOWS\u005cFONTS\u005cCAMBRIA.TTC
+font.4.2 w=700 st=5 sy=0 sim=1 sym=0 m=0800,0639,01c7,0161,0555,03bc,ff83,0074,01fe,0066
+face.4.2 en-us="Bold"
+file.4.2 type=2 index=1 sim=1 glyphs=7614 path=C:\u005cWINDOWS\u005cFONTS\u005cCAMBRIA.TTC
+font.4.3 w=700 st=5 sy=1 sim=3 sym=0 m=0800,0639,01c7,0161,0555,03bc,ff83,0074,01fe,0066
+face.4.3 en-us="Bold Oblique"
+file.4.3 type=2 index=1 sim=3 glyphs=7614 path=C:\u005cWINDOWS\u005cFONTS\u005cCAMBRIA.TTC
+family.5 en-us="Comic Sans MS"
+font.5.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08d1,0255,0000,0612,0451,fef0,00af,0276,00af
+face.5.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.5.0 type=1 index=0 sim=0 glyphs=1204 path=C:\u005cWINDOWS\u005cFONTS\u005cCOMIC.TTF
+font.5.1 w=400 st=5 sy=2 sim=0 sym=0 m=0800,08d1,0255,0000,0612,0451,fef0,00af,0276,00af
+face.5.1 ca-es="Cursiva" cs-cz="kurz\u00edva" da-dk="kursiv" de-de="Kursiv" el-gr="\u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Italic" es-es="Cursiva" es-es_tradnl="Cursiva" es-mx="Cursiva" eu-es="Etzana" fi-fi="Kursivoitu" fr-ca="Italique" fr-fr="Italique" hu-hu="D\u0151lt" it-it="Corsivo" nb-no="Kursiv" nl-nl="Cursief" pl-pl="Kursywa" pt-br="It\u00e1lico" pt-pt="It\u00e1lico" ru-ru="\u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Kurz\u00edva" sl-si="Po\u0161evno" sv-se="Kursiv" tr-tr="\u0130talik"
+file.5.1 type=1 index=0 sim=0 glyphs=1239 path=C:\u005cWINDOWS\u005cFONTS\u005cCOMICI.TTF
+font.5.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,08d1,0255,0000,0612,0451,fef0,00af,0276,00af
+face.5.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n"
+file.5.2 type=1 index=0 sim=0 glyphs=1204 path=C:\u005cWINDOWS\u005cFONTS\u005cCOMICBD.TTF
+font.5.3 w=700 st=5 sy=2 sim=0 sym=0 m=0800,08d1,0255,0000,0612,0451,fef0,00af,0276,00af
+face.5.3 ca-es="Negreta cursiva" cs-cz="tu\u010dn\u00e9 kurz\u00edva" da-dk="fed kursiv" de-de="Fett Kursiv" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1 \u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Bold Italic" es-es="Negrita Cursiva" es-es_tradnl="Negrita Cursiva" es-mx="Negrita Cursiva" eu-es="Lodi etzana" fi-fi="Lihavoitu Kursivoi" fr-ca="Gras Italique" fr-fr="Gras Italique" hu-hu="F\u00e9lk\u00f6v\u00e9r d\u0151lt" it-it="Grassetto Corsivo" nb-no="Halvfet Kursiv" nl-nl="Vet Cursief" pl-pl="Pogrubiona kursywa" pt-br="Negrito It\u00e1lico" pt-pt="Negrito It\u00e1lico" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439 \u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Tu\u010dn\u00e1 kurz\u00edva" sl-si="Krepko po\u0161evno" sv-se="Fet Kursiv" tr-tr="Kal\u0131n \u0130talik"
+file.5.3 type=1 index=0 sim=0 glyphs=1239 path=C:\u005cWINDOWS\u005cFONTS\u005cCOMICZ.TTF
+font.5.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08d1,0255,0000,0612,0451,fef0,00af,0276,00af
+face.5.4 en-us="Oblique"
+file.5.4 type=1 index=0 sim=2 glyphs=1204 path=C:\u005cWINDOWS\u005cFONTS\u005cCOMIC.TTF
+font.5.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,08d1,0255,0000,0612,0451,fef0,00af,0276,00af
+face.5.5 en-us="Bold Oblique"
+file.5.5 type=1 index=0 sim=2 glyphs=1204 path=C:\u005cWINDOWS\u005cFONTS\u005cCOMICBD.TTF
+family.6 en-us="Courier New"
+font.6.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,06a9,0267,0000,0492,0362,fe23,0054,0212,0066
+face.6.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal" vi-vn="th\u01b0\u01a1\u0300ng"
+file.6.0 type=1 index=0 sim=0 glyphs=3764 path=C:\u005cWINDOWS\u005cFONTS\u005cCOUR.TTF
+font.6.1 w=400 st=5 sy=2 sim=0 sym=0 m=0800,06a9,0267,0000,0492,0362,fe23,0054,0212,0066
+face.6.1 ca-es="Cursiva" cs-cz="kurz\u00edva" da-dk="kursiv" de-de="Kursiv" el-gr="\u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Italic" es-es="Cursiva" es-es_tradnl="Cursiva" es-mx="Cursiva" eu-es="Etzana" fi-fi="Kursivoitu" fr-ca="Italique" fr-fr="Italique" hu-hu="D\u0151lt" it-it="Corsivo" nb-no="Kursiv" nl-nl="Cursief" pl-pl="Kursywa" pt-br="It\u00e1lico" pt-pt="It\u00e1lico" ru-ru="\u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Kurz\u00edva" sl-si="Po\u0161evno" sv-se="Kursiv" tr-tr="\u0130talik" vi-vn="nghi\u00eang"
+file.6.1 type=1 index=0 sim=0 glyphs=2548 path=C:\u005cWINDOWS\u005cFONTS\u005cCOURI.TTF
+font.6.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,06a9,0267,0000,04bc,038c,fe23,00cd,0212,0066
+face.6.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n" vi-vn="\u0111\u00e2\u0323m"
+file.6.2 type=1 index=0 sim=0 glyphs=3764 path=C:\u005cWINDOWS\u005cFONTS\u005cCOURBD.TTF
+font.6.3 w=700 st=5 sy=2 sim=0 sym=0 m=0800,06a9,0267,0000,04bc,038c,fe23,00cd,0212,0066
+face.6.3 ca-es="Negreta cursiva" cs-cz="tu\u010dn\u00e9 kurz\u00edva" da-dk="fed kursiv" de-de="Fett Kursiv" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1 \u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Bold Italic" es-es="Negrita Cursiva" es-es_tradnl="Negrita Cursiva" es-mx="Negrita Cursiva" eu-es="Lodi etzana" fi-fi="Lihavoitu Kursivoi" fr-ca="Gras Italique" fr-fr="Gras Italique" hu-hu="F\u00e9lk\u00f6v\u00e9r d\u0151lt" it-it="Grassetto Corsivo" nb-no="Halvfet Kursiv" nl-nl="Vet Cursief" pl-pl="Pogrubiona kursywa" pt-br="Negrito It\u00e1lico" pt-pt="Negrito It\u00e1lico" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439 \u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Tu\u010dn\u00e1 kurz\u00edva" sl-si="Krepko po\u0161evno" sv-se="Fet Kursiv" tr-tr="Kal\u0131n \u0130talik" vi-vn="\u0111\u00e2\u0323m nghi\u00eang"
+file.6.3 type=1 index=0 sim=0 glyphs=2545 path=C:\u005cWINDOWS\u005cFONTS\u005cCOURBI.TTF
+font.6.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,06a9,0267,0000,0492,0362,fe23,0054,0212,0066
+face.6.4 en-us="Oblique"
+file.6.4 type=1 index=0 sim=2 glyphs=3764 path=C:\u005cWINDOWS\u005cFONTS\u005cCOUR.TTF
+font.6.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,06a9,0267,0000,04bc,038c,fe23,00cd,0212,0066
+face.6.5 en-us="Bold Oblique"
+file.6.5 type=1 index=0 sim=2 glyphs=3764 path=C:\u005cWINDOWS\u005cFONTS\u005cCOURBD.TTF
+family.7 en-us="Ebrima"
+font.7.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0039,059a,0400,ff4e,0077,0212,0066
+face.7.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.7.0 type=1 index=0 sim=0 glyphs=2337 path=C:\u005cWINDOWS\u005cFONTS\u005cEBRIMA.TTF
+font.7.1 w=700 st=5 sy=0 sim=0 sym=0 m=0800,0808,01f2,003b,059a,0400,ff4e,0077,0200,0066
+face.7.1 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n"
+file.7.1 type=1 index=0 sim=0 glyphs=2337 path=C:\u005cWINDOWS\u005cFONTS\u005cEBRIMABD.TTF
+font.7.2 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0039,059a,0400,ff4e,0077,0212,0066
+face.7.2 en-us="Oblique"
+file.7.2 type=1 index=0 sim=2 glyphs=2337 path=C:\u005cWINDOWS\u005cFONTS\u005cEBRIMA.TTF
+font.7.3 w=700 st=5 sy=1 sim=2 sym=0 m=0800,0808,01f2,003b,059a,0400,ff4e,0077,0200,0066
+face.7.3 en-us="Bold Oblique"
+file.7.3 type=1 index=0 sim=2 glyphs=2337 path=C:\u005cWINDOWS\u005cFONTS\u005cEBRIMABD.TTF
+family.8 en-us="Gadugi"
+font.8.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.8.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.8.0 type=1 index=0 sim=0 glyphs=1263 path=C:\u005cWINDOWS\u005cFONTS\u005cGADUGI.TTF
+font.8.1 w=700 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.8.1 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n"
+file.8.1 type=1 index=0 sim=0 glyphs=1263 path=C:\u005cWINDOWS\u005cFONTS\u005cGADUGIB.TTF
+font.8.2 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.8.2 en-us="Oblique"
+file.8.2 type=1 index=0 sim=2 glyphs=1263 path=C:\u005cWINDOWS\u005cFONTS\u005cGADUGI.TTF
+font.8.3 w=700 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.8.3 en-us="Bold Oblique"
+file.8.3 type=1 index=0 sim=2 glyphs=1263 path=C:\u005cWINDOWS\u005cFONTS\u005cGADUGIB.TTF
+family.9 en-us="Georgia"
+font.9.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0756,01c1,0000,058b,03da,ff4b,0065,0252,0065
+face.9.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.9.0 type=1 index=0 sim=0 glyphs=864 path=C:\u005cWINDOWS\u005cFONTS\u005cGEORGIA.TTF
+font.9.1 w=400 st=5 sy=2 sim=0 sym=0 m=0800,0756,01c1,0000,058b,03e9,ff49,0060,024d,0060
+face.9.1 ca-es="Cursiva" cs-cz="kurz\u00edva" da-dk="kursiv" de-de="Kursiv" el-gr="\u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Italic" es-es="Cursiva" es-es_tradnl="Cursiva" es-mx="Cursiva" eu-es="Etzana" fi-fi="Kursivoitu" fr-ca="Italique" fr-fr="Italique" hu-hu="D\u0151lt" it-it="Corsivo" nb-no="Kursiv" nl-nl="Cursief" pl-pl="Kursywa" pt-br="It\u00e1lico" pt-pt="It\u00e1lico" ru-ru="\u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Kurz\u00edva" sl-si="Po\u0161evno" sv-se="Kursiv" tr-tr="\u0130talik"
+file.9.1 type=1 index=0 sim=0 glyphs=864 path=C:\u005cWINDOWS\u005cFONTS\u005cGEORGIAI.TTF
+font.9.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,0756,01c1,0000,058b,03e0,ff4c,007a,026a,007a
+face.9.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n"
+file.9.2 type=1 index=0 sim=0 glyphs=864 path=C:\u005cWINDOWS\u005cFONTS\u005cGEORGIAB.TTF
+font.9.3 w=700 st=5 sy=2 sim=0 sym=0 m=0800,0756,01c1,0000,058b,03f7,ff4b,0078,026a,0078
+face.9.3 ca-es="Negreta cursiva" cs-cz="tu\u010dn\u00e9 kurz\u00edva" da-dk="fed kursiv" de-de="Fett Kursiv" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1 \u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Bold Italic" es-es="Negrita Cursiva" es-es_tradnl="Negrita Cursiva" es-mx="Negrita Cursiva" eu-es="Lodi etzana" fi-fi="Lihavoitu Kursivoi" fr-ca="Gras Italique" fr-fr="Gras Italique" hu-hu="F\u00e9lk\u00f6v\u00e9r d\u0151lt" it-it="Grassetto Corsivo" nb-no="Halvfet Kursiv" nl-nl="Vet Cursief" pl-pl="Pogrubiona kursywa" pt-br="Negrito It\u00e1lico" pt-pt="Negrito It\u00e1lico" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439 \u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Tu\u010dn\u00e1 kurz\u00edva" sl-si="Krepko po\u0161evno" sv-se="Fet Kursiv" tr-tr="Kal\u0131n \u0130talik"
+file.9.3 type=1 index=0 sim=0 glyphs=864 path=C:\u005cWINDOWS\u005cFONTS\u005cGEORGIAZ.TTF
+font.9.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0756,01c1,0000,058b,03da,ff4b,0065,0252,0065
+face.9.4 en-us="Oblique"
+file.9.4 type=1 index=0 sim=2 glyphs=864 path=C:\u005cWINDOWS\u005cFONTS\u005cGEORGIA.TTF
+font.9.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,0756,01c1,0000,058b,03e0,ff4c,007a,026a,007a
+face.9.5 en-us="Bold Oblique"
+file.9.5 type=1 index=0 sim=2 glyphs=864 path=C:\u005cWINDOWS\u005cFONTS\u005cGEORGIAB.TTF
+family.10 en-us="Ink Free"
+font.10.0 w=400 st=5 sy=0 sim=0 sym=0 m=03e8,038e,0148,0000,0331,020f,ffb5,0032,0145,0032
+face.10.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.10.0 type=1 index=0 sim=0 glyphs=1051 path=C:\u005cWINDOWS\u005cFONTS\u005cINKFREE.TTF
+font.10.1 w=400 st=5 sy=1 sim=2 sym=0 m=03e8,038e,0148,0000,0331,020f,ffb5,0032,0145,0032
+face.10.1 en-us="Oblique"
+file.10.1 type=1 index=0 sim=2 glyphs=1051 path=C:\u005cWINDOWS\u005cFONTS\u005cINKFREE.TTF
+font.10.2 w=700 st=5 sy=0 sim=1 sym=0 m=03e8,038e,0148,0000,0331,020f,ffb5,0032,0145,0032
+face.10.2 en-us="Bold"
+file.10.2 type=1 index=0 sim=1 glyphs=1051 path=C:\u005cWINDOWS\u005cFONTS\u005cINKFREE.TTF
+font.10.3 w=700 st=5 sy=1 sim=3 sym=0 m=03e8,038e,0148,0000,0331,020f,ffb5,0032,0145,0032
+face.10.3 en-us="Bold Oblique"
+file.10.3 type=1 index=0 sim=3 glyphs=1051 path=C:\u005cWINDOWS\u005cFONTS\u005cINKFREE.TTF
+family.11 en-us="Javanese Text"
+font.11.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0a00,082a,0000,05ad,0354,ff66,0066,0200,0050
+face.11.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.11.0 type=1 index=0 sim=0 glyphs=687 path=C:\u005cWINDOWS\u005cFONTS\u005cJAVATEXT.TTF
+font.11.1 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0a00,082a,0000,05ad,0354,ff66,0066,0200,0050
+face.11.1 en-us="Oblique"
+file.11.1 type=1 index=0 sim=2 glyphs=687 path=C:\u005cWINDOWS\u005cFONTS\u005cJAVATEXT.TTF
+font.11.2 w=700 st=5 sy=0 sim=1 sym=0 m=0800,0a00,082a,0000,05ad,0354,ff66,0066,0200,0050
+face.11.2 en-us="Bold"
+file.11.2 type=1 index=0 sim=1 glyphs=687 path=C:\u005cWINDOWS\u005cFONTS\u005cJAVATEXT.TTF
+font.11.3 w=700 st=5 sy=1 sim=3 sym=0 m=0800,0a00,082a,0000,05ad,0354,ff66,0066,0200,0050
+face.11.3 en-us="Bold Oblique"
+file.11.3 type=1 index=0 sim=3 glyphs=687 path=C:\u005cWINDOWS\u005cFONTS\u005cJAVATEXT.TTF
+family.12 en-us="Leelawadee UI"
+font.12.0 w=350 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,01c4,0077
+face.12.0 en-us="Semilight"
+file.12.0 type=1 index=0 sim=0 glyphs=1023 path=C:\u005cWINDOWS\u005cFONTS\u005cLEELUISL.TTF
+font.12.1 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,01c4,0077
+face.12.1 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.12.1 type=1 index=0 sim=0 glyphs=1023 path=C:\u005cWINDOWS\u005cFONTS\u005cLEELAWUI.TTF
+font.12.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,01c4,0077
+face.12.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n"
+file.12.2 type=1 index=0 sim=0 glyphs=1023 path=C:\u005cWINDOWS\u005cFONTS\u005cLEELAUIB.TTF
+font.12.3 w=350 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,01c4,0077
+face.12.3 en-us="Semilight Oblique"
+file.12.3 type=1 index=0 sim=2 glyphs=1023 path=C:\u005cWINDOWS\u005cFONTS\u005cLEELUISL.TTF
+font.12.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,01c4,0077
+face.12.4 en-us="Oblique"
+file.12.4 type=1 index=0 sim=2 glyphs=1023 path=C:\u005cWINDOWS\u005cFONTS\u005cLEELAWUI.TTF
+font.12.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,01c4,0077
+face.12.5 en-us="Bold Oblique"
+file.12.5 type=1 index=0 sim=2 glyphs=1023 path=C:\u005cWINDOWS\u005cFONTS\u005cLEELAUIB.TTF
+family.13 en-us="Lucida Console"
+font.13.0 w=400 st=4 sy=0 sim=0 sym=0 m=0800,0650,01b0,0000,0503,043e,ff33,0066,0243,0066
+face.13.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Navadno" sv-se="Normal" tr-tr="Normal"
+file.13.0 type=1 index=0 sim=0 glyphs=667 path=C:\u005cWINDOWS\u005cFONTS\u005cLUCON.TTF
+font.13.1 w=400 st=4 sy=1 sim=2 sym=0 m=0800,0650,01b0,0000,0503,043e,ff33,0066,0243,0066
+face.13.1 en-us="Oblique"
+file.13.1 type=1 index=0 sim=2 glyphs=667 path=C:\u005cWINDOWS\u005cFONTS\u005cLUCON.TTF
+font.13.2 w=700 st=4 sy=0 sim=1 sym=0 m=0800,0650,01b0,0000,0503,043e,ff33,0066,0243,0066
+face.13.2 en-us="Bold"
+file.13.2 type=1 index=0 sim=1 glyphs=667 path=C:\u005cWINDOWS\u005cFONTS\u005cLUCON.TTF
+font.13.3 w=700 st=4 sy=1 sim=3 sym=0 m=0800,0650,01b0,0000,0503,043e,ff33,0066,0243,0066
+face.13.3 en-us="Bold Oblique"
+file.13.3 type=1 index=0 sim=3 glyphs=667 path=C:\u005cWINDOWS\u005cFONTS\u005cLUCON.TTF
+family.14 en-us="Malgun Gothic" ko-kr="\ub9d1\uc740 \uace0\ub515"
+font.14.0 w=300 st=5 sy=0 sim=0 sym=0 m=0800,08b5,01ef,0000,05bf,041b,fe70,0077,01d2,0077
+face.14.0 en-us="Semilight" ko-kr="Semilight"
+file.14.0 type=1 index=0 sim=0 glyphs=12765 path=C:\u005cWINDOWS\u005cFONTS\u005cMALGUNSL.TTF
+font.14.1 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08b5,01ef,0000,05bf,041a,fe70,0077,0273,0066
+face.14.1 en-us="Regular" ko-kr="Regular"
+file.14.1 type=1 index=0 sim=0 glyphs=28215 path=C:\u005cWINDOWS\u005cFONTS\u005cMALGUN.TTF
+font.14.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,08b5,01ef,0000,05be,041a,fe70,0077,0273,0066
+face.14.2 en-us="Bold" ko-kr="Bold"
+file.14.2 type=1 index=0 sim=0 glyphs=28215 path=C:\u005cWINDOWS\u005cFONTS\u005cMALGUNBD.TTF
+font.14.3 w=300 st=5 sy=1 sim=2 sym=0 m=0800,08b5,01ef,0000,05bf,041b,fe70,0077,01d2,0077
+face.14.3 en-us="Semilight Oblique"
+file.14.3 type=1 index=0 sim=2 glyphs=12765 path=C:\u005cWINDOWS\u005cFONTS\u005cMALGUNSL.TTF
+font.14.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08b5,01ef,0000,05bf,041a,fe70,0077,0273,0066
+face.14.4 en-us="Oblique"
+file.14.4 type=1 index=0 sim=2 glyphs=28215 path=C:\u005cWINDOWS\u005cFONTS\u005cMALGUN.TTF
+font.14.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,08b5,01ef,0000,05be,041a,fe70,0077,0273,0066
+face.14.5 en-us="Bold Oblique"
+file.14.5 type=1 index=0 sim=2 glyphs=28215 path=C:\u005cWINDOWS\u005cFONTS\u005cMALGUNBD.TTF
+family.15 en-us="Microsoft Himalaya"
+font.15.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,04bc,0344,0000,038d,0266,ffcd,0066,014a,006e
+face.15.0 en-us="Regular"
+file.15.0 type=1 index=0 sim=0 glyphs=1522 path=C:\u005cWINDOWS\u005cFONTS\u005cHIMALAYA.TTF
+font.15.1 w=400 st=5 sy=1 sim=2 sym=0 m=0800,04bc,0344,0000,038d,0266,ffcd,0066,014a,006e
+face.15.1 en-us="Oblique"
+file.15.1 type=1 index=0 sim=2 glyphs=1522 path=C:\u005cWINDOWS\u005cFONTS\u005cHIMALAYA.TTF
+font.15.2 w=700 st=5 sy=0 sim=1 sym=0 m=0800,04bc,0344,0000,038d,0266,ffcd,0066,014a,006e
+face.15.2 en-us="Bold"
+file.15.2 type=1 index=0 sim=1 glyphs=1522 path=C:\u005cWINDOWS\u005cFONTS\u005cHIMALAYA.TTF
+font.15.3 w=700 st=5 sy=1 sim=3 sym=0 m=0800,04bc,0344,0000,038d,0266,ffcd,0066,014a,006e
+face.15.3 en-us="Bold Oblique"
+file.15.3 type=1 index=0 sim=3 glyphs=1522 path=C:\u005cWINDOWS\u005cFONTS\u005cHIMALAYA.TTF
+family.16 en-us="Microsoft JhengHei" zh-hk="\u5fae\u8edf\u6b63\u9ed1\u9ad4" zh-tw="\u5fae\u8edf\u6b63\u9ed1\u9ad4"
+font.16.0 w=290 st=5 sy=0 sim=0 sym=0 m=0800,089b,0209,0000,060d,0452,ff4e,0077,0200,0066
+face.16.0 en-us="Light" zh-hk="Light" zh-tw="Light"
+file.16.0 type=2 index=0 sim=0 glyphs=29735 path=C:\u005cWINDOWS\u005cFONTS\u005cMSJHL.TTC
+font.16.1 w=400 st=5 sy=0 sim=0 sym=0 m=0800,089b,0209,0000,060d,0452,ff4e,0077,0200,0066
+face.16.1 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal" zh-hk="Regular" zh-tw="Regular"
+file.16.1 type=2 index=0 sim=0 glyphs=29651 path=C:\u005cWINDOWS\u005cFONTS\u005cMSJH.TTC
+font.16.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,089b,0209,0000,060d,0452,ff4e,0077,0200,0066
+face.16.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n" zh-hk="Bold" zh-tw="Bold"
+file.16.2 type=2 index=0 sim=0 glyphs=29392 path=C:\u005cWINDOWS\u005cFONTS\u005cMSJHBD.TTC
+font.16.3 w=290 st=5 sy=1 sim=2 sym=0 m=0800,089b,0209,0000,060d,0452,ff4e,0077,0200,0066
+face.16.3 en-us="Light Oblique"
+file.16.3 type=2 index=0 sim=2 glyphs=29735 path=C:\u005cWINDOWS\u005cFONTS\u005cMSJHL.TTC
+font.16.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,089b,0209,0000,060d,0452,ff4e,0077,0200,0066
+face.16.4 en-us="Oblique"
+file.16.4 type=2 index=0 sim=2 glyphs=29651 path=C:\u005cWINDOWS\u005cFONTS\u005cMSJH.TTC
+font.16.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,089b,0209,0000,060d,0452,ff4e,0077,0200,0066
+face.16.5 en-us="Bold Oblique"
+file.16.5 type=2 index=0 sim=2 glyphs=29392 path=C:\u005cWINDOWS\u005cFONTS\u005cMSJHBD.TTC
+family.17 en-us="Microsoft JhengHei UI" zh-hk="Microsoft JhengHei UI" zh-tw="Microsoft JhengHei UI"
+font.17.0 w=290 st=5 sy=0 sim=0 sym=0 m=0800,0820,0209,0000,060d,0452,ff4e,0077,0200,0066
+face.17.0 en-us="Light" zh-hk="Light" zh-tw="Light"
+file.17.0 type=2 index=1 sim=0 glyphs=29735 path=C:\u005cWINDOWS\u005cFONTS\u005cMSJHL.TTC
+font.17.1 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0820,0209,0000,060d,0452,ff4e,0077,0200,0066
+face.17.1 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal" zh-hk="Regular" zh-tw="Regular"
+file.17.1 type=2 index=1 sim=0 glyphs=29651 path=C:\u005cWINDOWS\u005cFONTS\u005cMSJH.TTC
+font.17.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,0820,0209,0000,060d,0452,ff4e,0077,0200,0066
+face.17.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n" zh-hk="Bold" zh-tw="Bold"
+file.17.2 type=2 index=1 sim=0 glyphs=29392 path=C:\u005cWINDOWS\u005cFONTS\u005cMSJHBD.TTC
+font.17.3 w=290 st=5 sy=1 sim=2 sym=0 m=0800,0820,0209,0000,060d,0452,ff4e,0077,0200,0066
+face.17.3 en-us="Light Oblique"
+file.17.3 type=2 index=1 sim=2 glyphs=29735 path=C:\u005cWINDOWS\u005cFONTS\u005cMSJHL.TTC
+font.17.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0820,0209,0000,060d,0452,ff4e,0077,0200,0066
+face.17.4 en-us="Oblique"
+file.17.4 type=2 index=1 sim=2 glyphs=29651 path=C:\u005cWINDOWS\u005cFONTS\u005cMSJH.TTC
+font.17.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,0820,0209,0000,060d,0452,ff4e,0077,0200,0066
+face.17.5 en-us="Bold Oblique"
+file.17.5 type=2 index=1 sim=2 glyphs=29392 path=C:\u005cWINDOWS\u005cFONTS\u005cMSJHBD.TTC
+family.18 en-us="Microsoft New Tai Lue"
+font.18.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,076b,030c,0000,059a,0400,ff4d,0077,01c4,0077
+face.18.0 en-us="Regular"
+file.18.0 type=1 index=0 sim=0 glyphs=349 path=C:\u005cWINDOWS\u005cFONTS\u005cNTAILU.TTF
+font.18.1 w=700 st=5 sy=0 sim=0 sym=0 m=0800,076b,030c,0000,059a,0400,ff4e,0077,01c4,0077
+face.18.1 en-us="Bold"
+file.18.1 type=1 index=0 sim=0 glyphs=349 path=C:\u005cWINDOWS\u005cFONTS\u005cNTAILUB.TTF
+font.18.2 w=400 st=5 sy=1 sim=2 sym=0 m=0800,076b,030c,0000,059a,0400,ff4d,0077,01c4,0077
+face.18.2 en-us="Oblique"
+file.18.2 type=1 index=0 sim=2 glyphs=349 path=C:\u005cWINDOWS\u005cFONTS\u005cNTAILU.TTF
+font.18.3 w=700 st=5 sy=1 sim=2 sym=0 m=0800,076b,030c,0000,059a,0400,ff4e,0077,01c4,0077
+face.18.3 en-us="Bold Oblique"
+file.18.3 type=1 index=0 sim=2 glyphs=349 path=C:\u005cWINDOWS\u005cFONTS\u005cNTAILUB.TTF
+family.19 en-us="Microsoft PhagsPa"
+font.19.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,085a,01e2,0000,059a,0400,ff9c,00c8,0212,0066
+face.19.0 en-us="Regular"
+file.19.0 type=1 index=0 sim=0 glyphs=1344 path=C:\u005cWINDOWS\u005cFONTS\u005cPHAGSPA.TTF
+font.19.1 w=700 st=5 sy=0 sim=0 sym=0 m=0800,085a,01e2,0000,059a,0400,ff9c,00c8,0212,0066
+face.19.1 en-us="Bold"
+file.19.1 type=1 index=0 sim=0 glyphs=1344 path=C:\u005cWINDOWS\u005cFONTS\u005cPHAGSPAB.TTF
+font.19.2 w=400 st=5 sy=1 sim=2 sym=0 m=0800,085a,01e2,0000,059a,0400,ff9c,00c8,0212,0066
+face.19.2 en-us="Oblique"
+file.19.2 type=1 index=0 sim=2 glyphs=1344 path=C:\u005cWINDOWS\u005cFONTS\u005cPHAGSPA.TTF
+font.19.3 w=700 st=5 sy=1 sim=2 sym=0 m=0800,085a,01e2,0000,059a,0400,ff9c,00c8,0212,0066
+face.19.3 en-us="Bold Oblique"
+file.19.3 type=1 index=0 sim=2 glyphs=1344 path=C:\u005cWINDOWS\u005cFONTS\u005cPHAGSPAB.TTF
+family.20 en-us="Microsoft Tai Le"
+font.20.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,076b,02c1,0000,059a,0400,ff4e,0077,01c4,0077
+face.20.0 en-us="Regular"
+file.20.0 type=1 index=0 sim=0 glyphs=324 path=C:\u005cWINDOWS\u005cFONTS\u005cTAILE.TTF
+font.20.1 w=700 st=5 sy=0 sim=0 sym=0 m=0800,076b,02c1,0000,059a,0400,ff4e,0077,01c4,0077
+face.20.1 en-us="Bold"
+file.20.1 type=1 index=0 sim=0 glyphs=324 path=C:\u005cWINDOWS\u005cFONTS\u005cTAILEB.TTF
+font.20.2 w=400 st=5 sy=1 sim=2 sym=0 m=0800,076b,02c1,0000,059a,0400,ff4e,0077,01c4,0077
+face.20.2 en-us="Oblique"
+file.20.2 type=1 index=0 sim=2 glyphs=324 path=C:\u005cWINDOWS\u005cFONTS\u005cTAILE.TTF
+font.20.3 w=700 st=5 sy=1 sim=2 sym=0 m=0800,076b,02c1,0000,059a,0400,ff4e,0077,01c4,0077
+face.20.3 en-us="Bold Oblique"
+file.20.3 type=1 index=0 sim=2 glyphs=324 path=C:\u005cWINDOWS\u005cFONTS\u005cTAILEB.TTF
+family.21 en-us="Microsoft YaHei" zh-cn="\u5fae\u8f6f\u96c5\u9ed1"
+font.21.0 w=290 st=5 sy=0 sim=0 sym=0 m=0800,0820,0218,006c,060d,0452,ff4e,0081,0212,0066
+face.21.0 en-us="Light" zh-cn="Light"
+file.21.0 type=2 index=0 sim=0 glyphs=29859 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYHL.TTC
+font.21.1 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0877,0218,0000,060d,0452,ff4e,0081,028f,0066
+face.21.1 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="Normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal" zh-cn="Regular"
+file.21.1 type=2 index=0 sim=0 glyphs=30209 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYH.TTC
+font.21.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,0877,0218,0000,060d,0452,fe69,0081,028f,0066
+face.21.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n" zh-cn="Bold"
+file.21.2 type=2 index=0 sim=0 glyphs=29956 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYHBD.TTC
+font.21.3 w=290 st=5 sy=1 sim=2 sym=0 m=0800,0820,0218,006c,060d,0452,ff4e,0081,0212,0066
+face.21.3 en-us="Light Oblique"
+file.21.3 type=2 index=0 sim=2 glyphs=29859 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYHL.TTC
+font.21.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0877,0218,0000,060d,0452,ff4e,0081,028f,0066
+face.21.4 en-us="Oblique"
+file.21.4 type=2 index=0 sim=2 glyphs=30209 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYH.TTC
+font.21.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,0877,0218,0000,060d,0452,fe69,0081,028f,0066
+face.21.5 en-us="Bold Oblique"
+file.21.5 type=2 index=0 sim=2 glyphs=29956 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYHBD.TTC
+family.22 en-us="Microsoft YaHei UI" zh-cn="Microsoft YaHei UI"
+font.22.0 w=290 st=5 sy=0 sim=0 sym=0 m=0800,0877,0209,0000,060d,0452,ff4e,0081,0212,0066
+face.22.0 en-us="Light" zh-cn="Light"
+file.22.0 type=2 index=1 sim=0 glyphs=29859 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYHL.TTC
+font.22.1 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0820,0209,0000,060d,0452,ff4e,0081,028f,0066
+face.22.1 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="Normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal" zh-cn="Regular"
+file.22.1 type=2 index=1 sim=0 glyphs=30209 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYH.TTC
+font.22.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,0820,0209,0000,060d,0452,fe69,0081,028f,0066
+face.22.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n" zh-cn="Bold"
+file.22.2 type=2 index=1 sim=0 glyphs=29956 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYHBD.TTC
+font.22.3 w=290 st=5 sy=1 sim=2 sym=0 m=0800,0877,0209,0000,060d,0452,ff4e,0081,0212,0066
+face.22.3 en-us="Light Oblique"
+file.22.3 type=2 index=1 sim=2 glyphs=29859 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYHL.TTC
+font.22.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0820,0209,0000,060d,0452,ff4e,0081,028f,0066
+face.22.4 en-us="Oblique"
+file.22.4 type=2 index=1 sim=2 glyphs=30209 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYH.TTC
+font.22.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,0820,0209,0000,060d,0452,fe69,0081,028f,0066
+face.22.5 en-us="Bold Oblique"
+file.22.5 type=2 index=1 sim=2 glyphs=29956 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYHBD.TTC
+family.23 en-us="Microsoft Yi Baiti"
+font.23.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,06e0,0122,0035,0450,030b,0006,0066,0200,0066
+face.23.0 en-us="Regular"
+file.23.0 type=1 index=0 sim=0 glyphs=1565 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYI.TTF
+font.23.1 w=400 st=5 sy=1 sim=2 sym=0 m=0800,06e0,0122,0035,0450,030b,0006,0066,0200,0066
+face.23.1 en-us="Oblique"
+file.23.1 type=1 index=0 sim=2 glyphs=1565 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYI.TTF
+font.23.2 w=700 st=5 sy=0 sim=1 sym=0 m=0800,06e0,0122,0035,0450,030b,0006,0066,0200,0066
+face.23.2 en-us="Bold"
+file.23.2 type=1 index=0 sim=1 glyphs=1565 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYI.TTF
+font.23.3 w=700 st=5 sy=1 sim=3 sym=0 m=0800,06e0,0122,0035,0450,030b,0006,0066,0200,0066
+face.23.3 en-us="Bold Oblique"
+file.23.3 type=1 index=0 sim=3 glyphs=1565 path=C:\u005cWINDOWS\u005cFONTS\u005cMSYI.TTF
+family.24 en-us="Mongolian Baiti"
+font.24.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,06c1,01c1,00b8,05c8,036b,fed0,0060,0200,0058
+face.24.0 en-us="Regular"
+file.24.0 type=1 index=0 sim=0 glyphs=1857 path=C:\u005cWINDOWS\u005cFONTS\u005cMONBAITI.TTF
+font.24.1 w=400 st=5 sy=1 sim=2 sym=0 m=0800,06c1,01c1,00b8,05c8,036b,fed0,0060,0200,0058
+face.24.1 en-us="Oblique"
+file.24.1 type=1 index=0 sim=2 glyphs=1857 path=C:\u005cWINDOWS\u005cFONTS\u005cMONBAITI.TTF
+font.24.2 w=700 st=5 sy=0 sim=1 sym=0 m=0800,06c1,01c1,00b8,05c8,036b,fed0,0060,0200,0058
+face.24.2 en-us="Bold"
+file.24.2 type=1 index=0 sim=1 glyphs=1857 path=C:\u005cWINDOWS\u005cFONTS\u005cMONBAITI.TTF
+font.24.3 w=700 st=5 sy=1 sim=3 sym=0 m=0800,06c1,01c1,00b8,05c8,036b,fed0,0060,0200,0058
+face.24.3 en-us="Bold Oblique"
+file.24.3 type=1 index=0 sim=3 glyphs=1857 path=C:\u005cWINDOWS\u005cFONTS\u005cMONBAITI.TTF
+family.25 en-us="MV Boli"
+font.25.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,091d,03c7,0000,05b8,0339,feac,0064,01ae,0066
+face.25.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.25.0 type=1 index=0 sim=0 glyphs=300 path=C:\u005cWINDOWS\u005cFONTS\u005cMVBOLI.TTF
+font.25.1 w=400 st=5 sy=1 sim=2 sym=0 m=0800,091d,03c7,0000,05b8,0339,feac,0064,01ae,0066
+face.25.1 en-us="Oblique"
+file.25.1 type=1 index=0 sim=2 glyphs=300 path=C:\u005cWINDOWS\u005cFONTS\u005cMVBOLI.TTF
+font.25.2 w=700 st=5 sy=0 sim=1 sym=0 m=0800,091d,03c7,0000,05b8,0339,feac,0064,01ae,0066
+face.25.2 en-us="Bold"
+file.25.2 type=1 index=0 sim=1 glyphs=300 path=C:\u005cWINDOWS\u005cFONTS\u005cMVBOLI.TTF
+font.25.3 w=700 st=5 sy=1 sim=3 sym=0 m=0800,091d,03c7,0000,05b8,0339,feac,0064,01ae,0066
+face.25.3 en-us="Bold Oblique"
+file.25.3 type=1 index=0 sim=3 glyphs=300 path=C:\u005cWINDOWS\u005cFONTS\u005cMVBOLI.TTF
+family.26 en-us="Myanmar Text"
+font.26.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,084a,0699,0000,059a,0402,ff4e,0077,0212,0066
+face.26.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.26.0 type=1 index=0 sim=0 glyphs=1008 path=C:\u005cWINDOWS\u005cFONTS\u005cMMRTEXT.TTF
+font.26.1 w=700 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0699,0000,059a,0400,ff4e,0077,0212,0066
+face.26.1 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n"
+file.26.1 type=1 index=0 sim=0 glyphs=1008 path=C:\u005cWINDOWS\u005cFONTS\u005cMMRTEXTB.TTF
+font.26.2 w=400 st=5 sy=1 sim=2 sym=0 m=0800,084a,0699,0000,059a,0402,ff4e,0077,0212,0066
+face.26.2 en-us="Oblique"
+file.26.2 type=1 index=0 sim=2 glyphs=1008 path=C:\u005cWINDOWS\u005cFONTS\u005cMMRTEXT.TTF
+font.26.3 w=700 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0699,0000,059a,0400,ff4e,0077,0212,0066
+face.26.3 en-us="Bold Oblique"
+file.26.3 type=1 index=0 sim=2 glyphs=1008 path=C:\u005cWINDOWS\u005cFONTS\u005cMMRTEXTB.TTF
+family.27 en-us="Nirmala UI"
+font.27.0 w=350 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059d,0400,ff4e,0048,0212,0066
+face.27.0 en-us="Semilight"
+file.27.0 type=2 index=2 sim=0 glyphs=5025 path=C:\u005cWINDOWS\u005cFONTS\u005cNIRMALA.TTC
+font.27.1 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0048,0212,0066
+face.27.1 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.27.1 type=2 index=0 sim=0 glyphs=5025 path=C:\u005cWINDOWS\u005cFONTS\u005cNIRMALA.TTC
+font.27.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0048,0212,0066
+face.27.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n"
+file.27.2 type=2 index=1 sim=0 glyphs=5025 path=C:\u005cWINDOWS\u005cFONTS\u005cNIRMALA.TTC
+font.27.3 w=350 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059d,0400,ff4e,0048,0212,0066
+face.27.3 en-us="Semilight Oblique"
+file.27.3 type=2 index=2 sim=2 glyphs=5025 path=C:\u005cWINDOWS\u005cFONTS\u005cNIRMALA.TTC
+font.27.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0048,0212,0066
+face.27.4 en-us="Oblique"
+file.27.4 type=2 index=0 sim=2 glyphs=5025 path=C:\u005cWINDOWS\u005cFONTS\u005cNIRMALA.TTC
+font.27.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0048,0212,0066
+face.27.5 en-us="Bold Oblique"
+file.27.5 type=2 index=1 sim=2 glyphs=5025 path=C:\u005cWINDOWS\u005cFONTS\u005cNIRMALA.TTC
+family.28 en-us="Nirmala Text"
+font.28.0 w=350 st=5 sy=0 sim=0 sym=0 m=0800,0635,01cb,06e6,059d,0400,ff4e,0048,0212,0066
+face.28.0 en-us="Semilight"
+file.28.0 type=2 index=5 sim=0 glyphs=5025 path=C:\u005cWINDOWS\u005cFONTS\u005cNIRMALA.TTC
+font.28.1 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0635,01cb,06e6,059a,0400,ff4e,0048,0212,0066
+face.28.1 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.28.1 type=2 index=3 sim=0 glyphs=5025 path=C:\u005cWINDOWS\u005cFONTS\u005cNIRMALA.TTC
+font.28.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,0635,01cb,06e6,059a,0400,ff4e,0048,0212,0066
+face.28.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n"
+file.28.2 type=2 index=4 sim=0 glyphs=5025 path=C:\u005cWINDOWS\u005cFONTS\u005cNIRMALA.TTC
+font.28.3 w=350 st=5 sy=1 sim=2 sym=0 m=0800,0635,01cb,06e6,059d,0400,ff4e,0048,0212,0066
+face.28.3 en-us="Semilight Oblique"
+file.28.3 type=2 index=5 sim=2 glyphs=5025 path=C:\u005cWINDOWS\u005cFONTS\u005cNIRMALA.TTC
+font.28.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0635,01cb,06e6,059a,0400,ff4e,0048,0212,0066
+face.28.4 en-us="Oblique"
+file.28.4 type=2 index=3 sim=2 glyphs=5025 path=C:\u005cWINDOWS\u005cFONTS\u005cNIRMALA.TTC
+font.28.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,0635,01cb,06e6,059a,0400,ff4e,0048,0212,0066
+face.28.5 en-us="Bold Oblique"
+file.28.5 type=2 index=4 sim=2 glyphs=5025 path=C:\u005cWINDOWS\u005cFONTS\u005cNIRMALA.TTC
+family.29 en-us="Sans Serif Collection"
+font.29.0 w=400 st=5 sy=0 sim=0 sym=0 m=03e8,0655,0406,0000,03c4,02ab,ff9c,0032,0142,0032
+face.29.0 en-us="Regular"
+file.29.0 type=1 index=0 sim=0 glyphs=20483 path=C:\u005cWINDOWS\u005cFONTS\u005cSANSSERIFCOLLECTION.TTF
+font.29.1 w=400 st=5 sy=1 sim=2 sym=0 m=03e8,0655,0406,0000,03c4,02ab,ff9c,0032,0142,0032
+face.29.1 en-us="Oblique"
+file.29.1 type=1 index=0 sim=2 glyphs=20483 path=C:\u005cWINDOWS\u005cFONTS\u005cSANSSERIFCOLLECTION.TTF
+font.29.2 w=700 st=5 sy=0 sim=1 sym=0 m=03e8,0655,0406,0000,03c4,02ab,ff9c,0032,0142,0032
+face.29.2 en-us="Bold"
+file.29.2 type=1 index=0 sim=1 glyphs=20483 path=C:\u005cWINDOWS\u005cFONTS\u005cSANSSERIFCOLLECTION.TTF
+font.29.3 w=700 st=5 sy=1 sim=3 sym=0 m=03e8,0655,0406,0000,03c4,02ab,ff9c,0032,0142,0032
+face.29.3 en-us="Bold Oblique"
+file.29.3 type=1 index=0 sim=3 glyphs=20483 path=C:\u005cWINDOWS\u005cFONTS\u005cSANSSERIFCOLLECTION.TTF
+family.30 en-us="Segoe Fluent Icons"
+font.30.0 w=400 st=5 sy=0 sim=0 sym=1 m=0800,0800,0000,0000,0800,0400,ffb5,0032,0212,0066
+face.30.0 en-us="Regular"
+file.30.0 type=1 index=0 sim=0 glyphs=1601 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEICONS.TTF
+font.30.1 w=400 st=5 sy=1 sim=2 sym=1 m=0800,0800,0000,0000,0800,0400,ffb5,0032,0212,0066
+face.30.1 en-us="Oblique"
+file.30.1 type=1 index=0 sim=2 glyphs=1601 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEICONS.TTF
+font.30.2 w=700 st=5 sy=0 sim=1 sym=1 m=0800,0800,0000,0000,0800,0400,ffb5,0032,0212,0066
+face.30.2 en-us="Bold"
+file.30.2 type=1 index=0 sim=1 glyphs=1601 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEICONS.TTF
+font.30.3 w=700 st=5 sy=1 sim=3 sym=1 m=0800,0800,0000,0000,0800,0400,ffb5,0032,0212,0066
+face.30.3 en-us="Bold Oblique"
+file.30.3 type=1 index=0 sim=3 glyphs=1601 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEICONS.TTF
+family.31 en-us="Segoe MDL2 Assets"
+font.31.0 w=400 st=5 sy=0 sim=0 sym=1 m=0800,0800,0000,0000,0800,0400,ff4e,0077,0212,0066
+face.31.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal" vi-vn="th\u01b0\u01a1\u0300ng"
+file.31.0 type=1 index=0 sim=0 glyphs=1543 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGMDL2.TTF
+font.31.1 w=400 st=5 sy=1 sim=2 sym=1 m=0800,0800,0000,0000,0800,0400,ff4e,0077,0212,0066
+face.31.1 en-us="Oblique"
+file.31.1 type=1 index=0 sim=2 glyphs=1543 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGMDL2.TTF
+font.31.2 w=700 st=5 sy=0 sim=1 sym=1 m=0800,0800,0000,0000,0800,0400,ff4e,0077,0212,0066
+face.31.2 en-us="Bold"
+file.31.2 type=1 index=0 sim=1 glyphs=1543 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGMDL2.TTF
+font.31.3 w=700 st=5 sy=1 sim=3 sym=1 m=0800,0800,0000,0000,0800,0400,ff4e,0077,0212,0066
+face.31.3 en-us="Bold Oblique"
+file.31.3 type=1 index=0 sim=3 glyphs=1543 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGMDL2.TTF
+family.32 en-us="Segoe Print"
+font.32.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,09fb,03f6,002e,0570,03fc,ff7b,008f,0264,0066
+face.32.0 en-us="Regular"
+file.32.0 type=1 index=0 sim=0 glyphs=690 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEPR.TTF
+font.32.1 w=700 st=5 sy=0 sim=0 sym=0 m=0800,09fb,03f6,002e,0572,040d,ff66,0066,026c,0066
+face.32.1 en-us="Bold"
+file.32.1 type=1 index=0 sim=0 glyphs=688 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEPRB.TTF
+font.32.2 w=400 st=5 sy=1 sim=2 sym=0 m=0800,09fb,03f6,002e,0570,03fc,ff7b,008f,0264,0066
+face.32.2 en-us="Oblique"
+file.32.2 type=1 index=0 sim=2 glyphs=690 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEPR.TTF
+font.32.3 w=700 st=5 sy=1 sim=2 sym=0 m=0800,09fb,03f6,002e,0572,040d,ff66,0066,026c,0066
+face.32.3 en-us="Bold Oblique"
+file.32.3 type=1 index=0 sim=2 glyphs=688 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEPRB.TTF
+family.33 en-us="Segoe UI"
+font.33.0 w=300 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.0 en-us="Light"
+file.33.0 type=1 index=0 sim=0 glyphs=5332 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEUIL.TTF
+font.33.1 w=300 st=5 sy=2 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.1 en-us="Light Italic"
+file.33.1 type=1 index=0 sim=0 glyphs=3486 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUILI.TTF
+font.33.2 w=350 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.2 en-us="Semilight"
+file.33.2 type=1 index=0 sim=0 glyphs=5269 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEUISL.TTF
+font.33.3 w=350 st=5 sy=2 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.3 en-us="Semilight Italic"
+file.33.3 type=1 index=0 sim=0 glyphs=3486 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUISLI.TTF
+font.33.4 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.4 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.33.4 type=1 index=0 sim=0 glyphs=5394 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEUI.TTF
+font.33.5 w=400 st=5 sy=2 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.5 ca-es="Cursiva" cs-cz="Kurz\u00edva" da-dk="Kursiv" de-de="Kursiv" el-gr="\u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Italic" es-es="Cursiva" es-es_tradnl="Cursiva" es-mx="Cursiva" eu-es="Etzana" fi-fi="Kursivoitu" fr-ca="Italique" fr-fr="Italique" hu-hu="D\u0151lt" it-it="Corsivo" nb-no="Kursiv" nl-nl="Cursief" pl-pl="Kursywa" pt-br="It\u00e1lico" pt-pt="It\u00e1lico" ru-ru="\u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Kurz\u00edva" sl-si="Po\u0161evno" sv-se="Kursiv" tr-tr="\u0130talik" vi-vn="Nghi\u00eang"
+file.33.5 type=1 index=0 sim=0 glyphs=3474 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEUII.TTF
+font.33.6 w=600 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.6 en-us="Semibold"
+file.33.6 type=1 index=0 sim=0 glyphs=5321 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUISB.TTF
+font.33.7 w=600 st=5 sy=2 sim=0 sym=0 m=0800,08a2,0202,0009,059a,0400,ff4e,0077,0212,0066
+face.33.7 en-us="Semibold Italic"
+file.33.7 type=1 index=0 sim=0 glyphs=3486 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUISBI.TTF
+font.33.8 w=700 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.8 ca-es="Negreta" cs-cz="Tu\u010dn\u00e9" da-dk="Fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n" vi-vn="\u0110\u00e2\u0323m"
+file.33.8 type=1 index=0 sim=0 glyphs=5320 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEUIB.TTF
+font.33.9 w=700 st=5 sy=2 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.9 ca-es="Negreta Cursiva" cs-cz="Tu\u010dn\u00e9 Kurz\u00edva" da-dk="Fed Kursiv" de-de="Fett Kursiv" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1 \u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Bold Italic" es-es="Negrita Cursiva" es-es_tradnl="Negrita Cursiva" es-mx="Negrita Cursiva" eu-es="Lodi Etzana" fi-fi="Lihavoitu Kursivoi" fr-ca="Gras Italique" fr-fr="Gras Italique" hu-hu="F\u00e9lk\u00f6v\u00e9r D\u0151lt" it-it="Grassetto Corsivo" nb-no="Halvfet Kursiv" nl-nl="Vet Cursief" pl-pl="Pogrubiona Kursywa" pt-br="Negrito It\u00e1lico" pt-pt="Negrito It\u00e1lico" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439 \u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Tu\u010dn\u00e1 Kurz\u00edva" sl-si="Krepko Po\u0161evno" sv-se="Fet Kursiv" tr-tr="Kal\u0131n \u0130talik" vi-vn="Nghi\u00eang \u0110\u00e2\u0323m"
+file.33.9 type=1 index=0 sim=0 glyphs=3474 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEUIZ.TTF
+font.33.10 w=900 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.10 en-us="Black"
+file.33.10 type=1 index=0 sim=0 glyphs=2445 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIBL.TTF
+font.33.11 w=900 st=5 sy=2 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0200,0066
+face.33.11 en-us="Black Italic"
+file.33.11 type=1 index=0 sim=0 glyphs=2546 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIBLI.TTF
+font.33.12 w=300 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.12 en-us="Light Oblique"
+file.33.12 type=1 index=0 sim=2 glyphs=5332 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEUIL.TTF
+font.33.13 w=350 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.13 en-us="Semilight Oblique"
+file.33.13 type=1 index=0 sim=2 glyphs=5269 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEUISL.TTF
+font.33.14 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.14 en-us="Oblique"
+file.33.14 type=1 index=0 sim=2 glyphs=5394 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEUI.TTF
+font.33.15 w=600 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.15 en-us="Semibold Oblique"
+file.33.15 type=1 index=0 sim=2 glyphs=5321 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUISB.TTF
+font.33.16 w=700 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.16 en-us="Bold Oblique"
+file.33.16 type=1 index=0 sim=2 glyphs=5320 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOEUIB.TTF
+font.33.17 w=900 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.33.17 en-us="Black Oblique"
+file.33.17 type=1 index=0 sim=2 glyphs=2445 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIBL.TTF
+family.34 en-us="Segoe UI Emoji"
+font.34.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.34.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="Normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.34.0 type=1 index=0 sim=0 glyphs=62354 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIEMJ.TTF
+font.34.1 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.34.1 en-us="Oblique"
+file.34.1 type=1 index=0 sim=2 glyphs=62354 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIEMJ.TTF
+font.34.2 w=700 st=5 sy=0 sim=1 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.34.2 en-us="Bold"
+file.34.2 type=1 index=0 sim=1 glyphs=62354 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIEMJ.TTF
+font.34.3 w=700 st=5 sy=1 sim=3 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.34.3 en-us="Bold Oblique"
+file.34.3 type=1 index=0 sim=3 glyphs=62354 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIEMJ.TTF
+family.35 en-us="Segoe UI Historic"
+font.35.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.35.0 en-us="Regular"
+file.35.0 type=1 index=0 sim=0 glyphs=5411 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIHIS.TTF
+font.35.1 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.35.1 en-us="Oblique"
+file.35.1 type=1 index=0 sim=2 glyphs=5411 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIHIS.TTF
+font.35.2 w=700 st=5 sy=0 sim=1 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.35.2 en-us="Bold"
+file.35.2 type=1 index=0 sim=1 glyphs=5411 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIHIS.TTF
+font.35.3 w=700 st=5 sy=1 sim=3 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.35.3 en-us="Bold Oblique"
+file.35.3 type=1 index=0 sim=3 glyphs=5411 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIHIS.TTF
+family.36 en-us="Segoe UI Symbol"
+font.36.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.36.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.36.0 type=1 index=0 sim=0 glyphs=9410 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUISYM.TTF
+font.36.1 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.36.1 en-us="Oblique"
+file.36.1 type=1 index=0 sim=2 glyphs=9410 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUISYM.TTF
+font.36.2 w=700 st=5 sy=0 sim=1 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.36.2 en-us="Bold"
+file.36.2 type=1 index=0 sim=1 glyphs=9410 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUISYM.TTF
+font.36.3 w=700 st=5 sy=1 sim=3 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.36.3 en-us="Bold Oblique"
+file.36.3 type=1 index=0 sim=3 glyphs=9410 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUISYM.TTF
+family.37 en-us="Segoe UI Variable Small"
+font.37.0 w=300 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0419,ff4e,0077,0212,0066
+face.37.0 en-us="Light"
+file.37.0 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.37.1 w=350 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0419,ff4e,0077,0212,0066
+face.37.1 en-us="Semilight"
+file.37.1 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.37.2 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0419,ff4e,0077,0212,0066
+face.37.2 en-us="Regular"
+file.37.2 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.37.3 w=600 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0419,ff4e,0077,0212,0066
+face.37.3 en-us="Semibold"
+file.37.3 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.37.4 w=700 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0419,ff4e,0077,0212,0066
+face.37.4 en-us="Bold"
+file.37.4 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.37.5 w=300 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0419,ff4e,0077,0212,0066
+face.37.5 en-us="Light Oblique"
+file.37.5 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.37.6 w=350 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0419,ff4e,0077,0212,0066
+face.37.6 en-us="Semilight Oblique"
+file.37.6 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.37.7 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0419,ff4e,0077,0212,0066
+face.37.7 en-us="Oblique"
+file.37.7 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.37.8 w=600 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0419,ff4e,0077,0212,0066
+face.37.8 en-us="Semibold Oblique"
+file.37.8 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.37.9 w=700 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0419,ff4e,0077,0212,0066
+face.37.9 en-us="Bold Oblique"
+file.37.9 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+family.38 en-us="Segoe UI Variable Text"
+font.38.0 w=300 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.38.0 en-us="Light"
+file.38.0 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.38.1 w=350 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.38.1 en-us="Semilight"
+file.38.1 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.38.2 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.38.2 en-us="Regular"
+file.38.2 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.38.3 w=600 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.38.3 en-us="Semibold"
+file.38.3 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.38.4 w=700 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.38.4 en-us="Bold"
+file.38.4 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.38.5 w=300 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.38.5 en-us="Light Oblique"
+file.38.5 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.38.6 w=350 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.38.6 en-us="Semilight Oblique"
+file.38.6 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.38.7 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.38.7 en-us="Oblique"
+file.38.7 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.38.8 w=600 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.38.8 en-us="Semibold Oblique"
+file.38.8 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.38.9 w=700 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.38.9 en-us="Bold Oblique"
+file.38.9 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+family.39 en-us="Segoe UI Variable Display"
+font.39.0 w=300 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.39.0 en-us="Light"
+file.39.0 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.39.1 w=350 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.39.1 en-us="Semilight"
+file.39.1 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.39.2 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.39.2 en-us="Regular"
+file.39.2 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.39.3 w=600 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.39.3 en-us="Semibold"
+file.39.3 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.39.4 w=700 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.39.4 en-us="Bold"
+file.39.4 type=1 index=0 sim=0 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.39.5 w=300 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.39.5 en-us="Light Oblique"
+file.39.5 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.39.6 w=350 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.39.6 en-us="Semilight Oblique"
+file.39.6 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.39.7 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.39.7 en-us="Oblique"
+file.39.7 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.39.8 w=600 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.39.8 en-us="Semibold Oblique"
+file.39.8 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+font.39.9 w=700 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff4e,0077,0212,0066
+face.39.9 en-us="Bold Oblique"
+file.39.9 type=1 index=0 sim=2 glyphs=2530 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGUIVAR.TTF
+family.40 en-us="SimSun" zh-cn="\u5b8b\u4f53" zh-sg="\u5b8b\u4f53"
+font.40.0 w=400 st=5 sy=0 sim=0 sym=0 m=0100,00dc,0024,0024,00af,0074,ffea,000c,0041,000c
+face.40.0 en-us="Regular" zh-cn="\u5e38\u89c4" zh-sg="\u5e38\u89c4"
+file.40.0 type=2 index=0 sim=0 glyphs=28905 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUN.TTC
+font.40.1 w=400 st=5 sy=1 sim=2 sym=0 m=0100,00dc,0024,0024,00af,0074,ffea,000c,0041,000c
+face.40.1 en-us="Oblique"
+file.40.1 type=2 index=0 sim=2 glyphs=28905 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUN.TTC
+font.40.2 w=700 st=5 sy=0 sim=1 sym=0 m=0100,00dc,0024,0024,00af,0074,ffea,000c,0041,000c
+face.40.2 en-us="Bold"
+file.40.2 type=2 index=0 sim=1 glyphs=28905 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUN.TTC
+font.40.3 w=700 st=5 sy=1 sim=3 sym=0 m=0100,00dc,0024,0024,00af,0074,ffea,000c,0041,000c
+face.40.3 en-us="Bold Oblique"
+file.40.3 type=2 index=0 sim=3 glyphs=28905 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUN.TTC
+family.41 en-us="NSimSun" zh-cn="\u65b0\u5b8b\u4f53" zh-sg="\u65b0\u5b8b\u4f53"
+font.41.0 w=400 st=5 sy=0 sim=0 sym=0 m=0100,00dc,0024,0024,00af,0074,ffea,000c,0041,000c
+face.41.0 en-us="Regular" zh-cn="\u5e38\u89c4" zh-sg="\u5e38\u89c4"
+file.41.0 type=2 index=1 sim=0 glyphs=28905 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUN.TTC
+font.41.1 w=400 st=5 sy=1 sim=2 sym=0 m=0100,00dc,0024,0024,00af,0074,ffea,000c,0041,000c
+face.41.1 en-us="Oblique"
+file.41.1 type=2 index=1 sim=2 glyphs=28905 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUN.TTC
+font.41.2 w=700 st=5 sy=0 sim=1 sym=0 m=0100,00dc,0024,0024,00af,0074,ffea,000c,0041,000c
+face.41.2 en-us="Bold"
+file.41.2 type=2 index=1 sim=1 glyphs=28905 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUN.TTC
+font.41.3 w=700 st=5 sy=1 sim=3 sym=0 m=0100,00dc,0024,0024,00af,0074,ffea,000c,0041,000c
+face.41.3 en-us="Bold Oblique"
+file.41.3 type=2 index=1 sim=3 glyphs=28905 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUN.TTC
+family.42 en-us="Times New Roman"
+font.42.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0721,01bb,0057,054c,0394,ff21,0064,0212,0066
+face.42.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal" vi-vn="th\u01b0\u01a1\u0300ng"
+file.42.0 type=1 index=0 sim=0 glyphs=4731 path=C:\u005cWINDOWS\u005cFONTS\u005cTIMES.TTF
+font.42.1 w=400 st=5 sy=2 sim=0 sym=0 m=0800,0721,01bb,0057,054c,0371,ff21,0064,0212,0066
+face.42.1 ca-es="cursiva" cs-cz="kurz\u00edva" da-dk="kursiv" de-de="Kursiv" el-gr="\u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Italic" es-es="Cursiva" es-es_tradnl="Cursiva" es-mx="Cursiva" eu-es="Etzana" fi-fi="Kursivoitu" fr-ca="Italique" fr-fr="Italique" hu-hu="D\u0151lt" it-it="Corsivo" nb-no="Kursiv" nl-nl="Cursief" pl-pl="kursywa" pt-br="It\u00e1lico" pt-pt="It\u00e1lico" ru-ru="\u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Kurz\u00edva" sl-si="Po\u0161evno" sv-se="Kursiv" tr-tr="\u0130talik" vi-vn="nghi\u00eang"
+file.42.1 type=1 index=0 sim=0 glyphs=3623 path=C:\u005cWINDOWS\u005cFONTS\u005cTIMESI.TTF
+font.42.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,0721,01bb,0057,054c,03a7,ff21,00c3,0212,0066
+face.42.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiona" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n" vi-vn="\u0111\u00e2\u0323m"
+file.42.2 type=1 index=0 sim=0 glyphs=4731 path=C:\u005cWINDOWS\u005cFONTS\u005cTIMESBD.TTF
+font.42.3 w=700 st=5 sy=2 sim=0 sym=0 m=0800,0721,01bb,0057,054c,0383,ff21,00c3,0212,0066
+face.42.3 ca-es="Negreta cursiva" cs-cz="tu\u010dn\u00e9 kurz\u00edva" da-dk="fed kursiv" de-de="Fett Kursiv" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1 \u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Bold Italic" es-es="Negrita Cursiva" es-es_tradnl="Negrita Cursiva" es-mx="Negrita Cursiva" eu-es="Lodi etzana" fi-fi="Lihavoitu Kursivoi" fr-ca="Gras Italique" fr-fr="Gras Italique" hu-hu="F\u00e9lk\u00f6v\u00e9r d\u0151lt" it-it="Grassetto Corsivo" nb-no="Halvfet Kursiv" nl-nl="Vet Cursief" pl-pl="Pogrubiona kursywa" pt-br="Negrito It\u00e1lico" pt-pt="Negrito It\u00e1lico" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439 \u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Tu\u010dn\u00e1 kurz\u00edva" sl-si="Krepko po\u0161evno" sv-se="Fet Kursiv" tr-tr="Kal\u0131n \u0130talik" vi-vn="nghi\u00eang \u0111\u00e2\u0323m"
+file.42.3 type=1 index=0 sim=0 glyphs=3623 path=C:\u005cWINDOWS\u005cFONTS\u005cTIMESBI.TTF
+font.42.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0721,01bb,0057,054c,0394,ff21,0064,0212,0066
+face.42.4 en-us="Oblique"
+file.42.4 type=1 index=0 sim=2 glyphs=4731 path=C:\u005cWINDOWS\u005cFONTS\u005cTIMES.TTF
+font.42.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,0721,01bb,0057,054c,03a7,ff21,00c3,0212,0066
+face.42.5 en-us="Bold Oblique"
+file.42.5 type=1 index=0 sim=2 glyphs=4731 path=C:\u005cWINDOWS\u005cFONTS\u005cTIMESBD.TTF
+family.43 en-us="Trebuchet MS"
+font.43.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0783,01c7,0000,05b9,042f,fefb,007f,0212,007f
+face.43.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.43.0 type=1 index=0 sim=0 glyphs=1179 path=C:\u005cWINDOWS\u005cFONTS\u005cTREBUC.TTF
+font.43.1 w=400 st=5 sy=2 sim=0 sym=0 m=0800,0783,01c7,0000,05b9,042f,fefb,007f,0212,007f
+face.43.1 ca-es="Cursiva" cs-cz="kurz\u00edva" da-dk="kursiv" de-de="Kursiv" el-gr="\u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Italic" es-es="Cursiva" es-es_tradnl="Cursiva" es-mx="Cursiva" eu-es="Etzana" fi-fi="Kursivoitu" fr-ca="Italique" fr-fr="Italique" hu-hu="D\u0151lt" it-it="Corsivo" nb-no="Kursiv" nl-nl="Cursief" pl-pl="Kursywa" pt-br="It\u00e1lico" pt-pt="It\u00e1lico" ru-ru="\u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Kurz\u00edva" sl-si="Po\u0161evno" sv-se="Kursiv" tr-tr="\u0130talik"
+file.43.1 type=1 index=0 sim=0 glyphs=1168 path=C:\u005cWINDOWS\u005cFONTS\u005cTREBUCIT.TTF
+font.43.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,0783,01c7,0000,05b9,042f,fefb,00c8,0212,00c8
+face.43.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n"
+file.43.2 type=1 index=0 sim=0 glyphs=1179 path=C:\u005cWINDOWS\u005cFONTS\u005cTREBUCBD.TTF
+font.43.3 w=700 st=5 sy=2 sim=0 sym=0 m=0800,0783,01c7,0000,05b9,042f,fefb,00c8,01b3,00c8
+face.43.3 ca-es="Negreta cursiva" cs-cz="tu\u010dn\u00e9 kurz\u00edva" da-dk="fed kursiv" de-de="Fett Kursiv" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1 \u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Bold Italic" es-es="Negrita Cursiva" es-es_tradnl="Negrita Cursiva" es-mx="Negrita Cursiva" eu-es="Lodi etzana" fi-fi="Lihavoitu Kursivoi" fr-ca="Gras Italique" fr-fr="Gras Italique" hu-hu="F\u00e9lk\u00f6v\u00e9r d\u0151lt" it-it="Grassetto Corsivo" nb-no="Halvfet Kursiv" nl-nl="Vet Cursief" pl-pl="Pogrubiona kursywa" pt-br="Negrito It\u00e1lico" pt-pt="Negrito It\u00e1lico" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439 \u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Tu\u010dn\u00e1 kurz\u00edva" sl-si="Krepko po\u0161evno" sv-se="Fet Kursiv" tr-tr="Kal\u0131n \u0130talik"
+file.43.3 type=1 index=0 sim=0 glyphs=1168 path=C:\u005cWINDOWS\u005cFONTS\u005cTREBUCBI.TTF
+font.43.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0783,01c7,0000,05b9,042f,fefb,007f,0212,007f
+face.43.4 en-us="Oblique"
+file.43.4 type=1 index=0 sim=2 glyphs=1179 path=C:\u005cWINDOWS\u005cFONTS\u005cTREBUC.TTF
+font.43.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,0783,01c7,0000,05b9,042f,fefb,00c8,0212,00c8
+face.43.5 en-us="Bold Oblique"
+file.43.5 type=1 index=0 sim=2 glyphs=1179 path=C:\u005cWINDOWS\u005cFONTS\u005cTREBUCBD.TTF
+family.44 en-us="Verdana"
+font.44.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,080b,01ae,0000,05d1,045d,ff4c,0078,02a7,0078
+face.44.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.44.0 type=1 index=0 sim=0 glyphs=1397 path=C:\u005cWINDOWS\u005cFONTS\u005cVERDANA.TTF
+font.44.1 w=400 st=5 sy=2 sim=0 sym=0 m=0800,080b,01ae,0000,05d1,045d,ff4c,0078,02a7,0078
+face.44.1 ca-es="Cursiva" cs-cz="kurz\u00edva" da-dk="kursiv" de-de="Kursiv" el-gr="\u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Italic" es-es="Cursiva" es-es_tradnl="Cursiva" es-mx="Cursiva" eu-es="Etzana" fi-fi="Kursivoitu" fr-ca="Italique" fr-fr="Italique" hu-hu="D\u0151lt" it-it="Corsivo" nb-no="Kursiv" nl-nl="Cursief" pl-pl="Kursywa" pt-br="It\u00e1lico" pt-pt="It\u00e1lico" ru-ru="\u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Kurz\u00edva" sl-si="Po\u0161evno" sv-se="Kursiv" tr-tr="\u0130talik"
+file.44.1 type=1 index=0 sim=0 glyphs=1397 path=C:\u005cWINDOWS\u005cFONTS\u005cVERDANAI.TTF
+font.44.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,080b,01ae,0000,05d1,0463,ff75,00d3,0305,00d3
+face.44.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n"
+file.44.2 type=1 index=0 sim=0 glyphs=1397 path=C:\u005cWINDOWS\u005cFONTS\u005cVERDANAB.TTF
+font.44.3 w=700 st=5 sy=2 sim=0 sym=0 m=0800,080b,01ae,0000,05d1,0463,ff75,00d3,0305,00d3
+face.44.3 ca-es="Negreta cursiva" cs-cz="tu\u010dn\u00e9 kurz\u00edva" da-dk="fed kursiv" de-de="Fett Kursiv" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1 \u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Bold Italic" es-es="Negrita Cursiva" es-es_tradnl="Negrita Cursiva" es-mx="Negrita Cursiva" eu-es="Lodi etzana" fi-fi="Lihavoitu Kursivoi" fr-ca="Gras Italique" fr-fr="Gras Italique" hu-hu="F\u00e9lk\u00f6v\u00e9r d\u0151lt" it-it="Grassetto Corsivo" nb-no="Halvfet Kursiv" nl-nl="Vet Cursief" pl-pl="Pogrubiona kursywa" pt-br="Negrito It\u00e1lico" pt-pt="Negrito It\u00e1lico" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439 \u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Tu\u010dn\u00e1 kurz\u00edva" sl-si="Krepko po\u0161evno" sv-se="Fet Kursiv" tr-tr="Kal\u0131n \u0130talik"
+file.44.3 type=1 index=0 sim=0 glyphs=1397 path=C:\u005cWINDOWS\u005cFONTS\u005cVERDANAZ.TTF
+font.44.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,080b,01ae,0000,05d1,045d,ff4c,0078,02a7,0078
+face.44.4 en-us="Oblique"
+file.44.4 type=1 index=0 sim=2 glyphs=1397 path=C:\u005cWINDOWS\u005cFONTS\u005cVERDANA.TTF
+font.44.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,080b,01ae,0000,05d1,0463,ff75,00d3,0305,00d3
+face.44.5 en-us="Bold Oblique"
+file.44.5 type=1 index=0 sim=2 glyphs=1397 path=C:\u005cWINDOWS\u005cFONTS\u005cVERDANAB.TTF
+family.45 en-us="Webdings"
+font.45.0 w=400 st=5 sy=0 sim=0 sym=1 m=0800,0666,019a,0000,0599,0400,feef,0064,0212,0064
+face.45.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.45.0 type=1 index=0 sim=0 glyphs=227 path=C:\u005cWINDOWS\u005cFONTS\u005cWEBDINGS.TTF
+font.45.1 w=400 st=5 sy=1 sim=2 sym=1 m=0800,0666,019a,0000,0599,0400,feef,0064,0212,0064
+face.45.1 en-us="Oblique"
+file.45.1 type=1 index=0 sim=2 glyphs=227 path=C:\u005cWINDOWS\u005cFONTS\u005cWEBDINGS.TTF
+font.45.2 w=700 st=5 sy=0 sim=1 sym=1 m=0800,0666,019a,0000,0599,0400,feef,0064,0212,0064
+face.45.2 en-us="Bold"
+file.45.2 type=1 index=0 sim=1 glyphs=227 path=C:\u005cWINDOWS\u005cFONTS\u005cWEBDINGS.TTF
+font.45.3 w=700 st=5 sy=1 sim=3 sym=1 m=0800,0666,019a,0000,0599,0400,feef,0064,0212,0064
+face.45.3 en-us="Bold Oblique"
+file.45.3 type=1 index=0 sim=3 glyphs=227 path=C:\u005cWINDOWS\u005cFONTS\u005cWEBDINGS.TTF
+family.46 en-us="Wingdings"
+font.46.0 w=400 st=5 sy=0 sim=0 sym=1 m=0800,0731,01b0,0000,0599,0400,ff38,0064,0320,0064
+face.46.0 da-dk="normal" de-de="Standard" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" fi-fi="Normaali" fr-fr="Normal" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pt-pt="Normal" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal"
+file.46.0 type=1 index=0 sim=0 glyphs=226 path=C:\u005cWINDOWS\u005cFONTS\u005cWINGDING.TTF
+font.46.1 w=400 st=5 sy=1 sim=2 sym=1 m=0800,0731,01b0,0000,0599,0400,ff38,0064,0320,0064
+face.46.1 en-us="Oblique"
+file.46.1 type=1 index=0 sim=2 glyphs=226 path=C:\u005cWINDOWS\u005cFONTS\u005cWINGDING.TTF
+font.46.2 w=700 st=5 sy=0 sim=1 sym=1 m=0800,0731,01b0,0000,0599,0400,ff38,0064,0320,0064
+face.46.2 en-us="Bold"
+file.46.2 type=1 index=0 sim=1 glyphs=226 path=C:\u005cWINDOWS\u005cFONTS\u005cWINGDING.TTF
+font.46.3 w=700 st=5 sy=1 sim=3 sym=1 m=0800,0731,01b0,0000,0599,0400,ff38,0064,0320,0064
+face.46.3 en-us="Bold Oblique"
+file.46.3 type=1 index=0 sim=3 glyphs=226 path=C:\u005cWINDOWS\u005cFONTS\u005cWINGDING.TTF
+family.47 en-us="Yu Gothic" ja-jp="\u6e38\u30b4\u30b7\u30c3\u30af"
+font.47.0 w=300 st=5 sy=0 sim=0 sym=0 m=0800,07ea,0262,0285,0608,0427,ff33,0068,035a,005e
+face.47.0 en-us="Light" ja-jp="Light"
+file.47.0 type=2 index=0 sim=0 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHL.TTC
+font.47.1 w=400 st=5 sy=0 sim=0 sym=0 m=0800,07e1,026b,0285,0602,042d,ff33,0068,035a,005e
+face.47.1 en-us="Regular" ja-jp="Regular"
+file.47.1 type=2 index=0 sim=0 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHR.TTC
+font.47.2 w=500 st=5 sy=0 sim=0 sym=0 m=0800,07ec,0260,0285,062d,045d,ff33,0068,035a,005e
+face.47.2 en-us="Medium" ja-jp="Medium"
+file.47.2 type=2 index=0 sim=0 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHM.TTC
+font.47.3 w=700 st=5 sy=0 sim=0 sym=0 m=0800,07e8,0264,0285,0631,0460,ff33,0068,035a,005e
+face.47.3 en-us="Bold" ja-jp="Bold"
+file.47.3 type=2 index=0 sim=0 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHB.TTC
+font.47.4 w=300 st=5 sy=1 sim=2 sym=0 m=0800,07ea,0262,0285,0608,0427,ff33,0068,035a,005e
+face.47.4 en-us="Light Oblique"
+file.47.4 type=2 index=0 sim=2 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHL.TTC
+font.47.5 w=400 st=5 sy=1 sim=2 sym=0 m=0800,07e1,026b,0285,0602,042d,ff33,0068,035a,005e
+face.47.5 en-us="Oblique"
+file.47.5 type=2 index=0 sim=2 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHR.TTC
+font.47.6 w=500 st=5 sy=1 sim=2 sym=0 m=0800,07ec,0260,0285,062d,045d,ff33,0068,035a,005e
+face.47.6 en-us="Medium Oblique"
+file.47.6 type=2 index=0 sim=2 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHM.TTC
+font.47.7 w=700 st=5 sy=1 sim=2 sym=0 m=0800,07e8,0264,0285,0631,0460,ff33,0068,035a,005e
+face.47.7 en-us="Bold Oblique"
+file.47.7 type=2 index=0 sim=2 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHB.TTC
+family.48 en-us="Yu Gothic UI"
+font.48.0 w=300 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,059a,0400,ff33,0068,035a,005e
+face.48.0 en-us="Light"
+file.48.0 type=2 index=1 sim=0 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHL.TTC
+font.48.1 w=350 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,0602,042d,ff33,0068,035a,005e
+face.48.1 en-us="Semilight"
+file.48.1 type=2 index=1 sim=0 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHR.TTC
+font.48.2 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,062d,045d,ff33,0068,035a,005e
+face.48.2 en-us="Regular"
+file.48.2 type=2 index=1 sim=0 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHM.TTC
+font.48.3 w=600 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,0631,0460,ff33,0068,035a,005e
+face.48.3 en-us="Semibold"
+file.48.3 type=2 index=2 sim=0 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHB.TTC
+font.48.4 w=700 st=5 sy=0 sim=0 sym=0 m=0800,08a2,0202,0000,0631,0460,ff33,0068,035a,005e
+face.48.4 en-us="Bold"
+file.48.4 type=2 index=1 sim=0 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHB.TTC
+font.48.5 w=300 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,059a,0400,ff33,0068,035a,005e
+face.48.5 en-us="Light Oblique"
+file.48.5 type=2 index=1 sim=2 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHL.TTC
+font.48.6 w=350 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,0602,042d,ff33,0068,035a,005e
+face.48.6 en-us="Semilight Oblique"
+file.48.6 type=2 index=1 sim=2 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHR.TTC
+font.48.7 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,062d,045d,ff33,0068,035a,005e
+face.48.7 en-us="Oblique"
+file.48.7 type=2 index=1 sim=2 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHM.TTC
+font.48.8 w=600 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,0631,0460,ff33,0068,035a,005e
+face.48.8 en-us="Semibold Oblique"
+file.48.8 type=2 index=2 sim=2 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHB.TTC
+font.48.9 w=700 st=5 sy=1 sim=2 sym=0 m=0800,08a2,0202,0000,0631,0460,ff33,0068,035a,005e
+face.48.9 en-us="Bold Oblique"
+file.48.9 type=2 index=1 sim=2 glyphs=24411 path=C:\u005cWINDOWS\u005cFONTS\u005cYUGOTHB.TTC
+family.49 en-us="Consolas"
+font.49.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,075c,0202,0000,051b,03ec,fef6,0090,0200,0066
+face.49.0 en-us="Regular"
+file.49.0 type=1 index=0 sim=0 glyphs=3031 path=C:\u005cWINDOWS\u005cFONTS\u005cCONSOLA.TTF
+font.49.1 w=400 st=5 sy=2 sim=0 sym=0 m=0800,075c,0202,0000,051b,03ec,fef6,0090,0200,0066
+face.49.1 en-us="Italic"
+file.49.1 type=1 index=0 sim=0 glyphs=3040 path=C:\u005cWINDOWS\u005cFONTS\u005cCONSOLAI.TTF
+font.49.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,075c,0202,0000,051b,03f8,ff27,00c2,0200,00c2
+face.49.2 en-us="Bold"
+file.49.2 type=1 index=0 sim=0 glyphs=2943 path=C:\u005cWINDOWS\u005cFONTS\u005cCONSOLAB.TTF
+font.49.3 w=700 st=5 sy=2 sim=0 sym=0 m=0800,075c,0202,0000,051b,03f8,ff27,00c2,0200,00c2
+face.49.3 en-us="Bold Italic"
+file.49.3 type=1 index=0 sim=0 glyphs=2952 path=C:\u005cWINDOWS\u005cFONTS\u005cCONSOLAZ.TTF
+font.49.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,075c,0202,0000,051b,03ec,fef6,0090,0200,0066
+face.49.4 en-us="Oblique"
+file.49.4 type=1 index=0 sim=2 glyphs=3031 path=C:\u005cWINDOWS\u005cFONTS\u005cCONSOLA.TTF
+font.49.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,075c,0202,0000,051b,03f8,ff27,00c2,0200,00c2
+face.49.5 en-us="Bold Oblique"
+file.49.5 type=1 index=0 sim=2 glyphs=2943 path=C:\u005cWINDOWS\u005cFONTS\u005cCONSOLAB.TTF
+family.50 en-us="Candara"
+font.50.0 w=300 st=5 sy=0 sim=0 sym=0 m=0800,079e,0226,0000,0517,03b6,ffb5,0032,01c2,0032
+face.50.0 en-us="Light"
+file.50.0 type=1 index=0 sim=0 glyphs=1264 path=C:\u005cWINDOWS\u005cFONTS\u005cCANDARAL.TTF
+font.50.1 w=300 st=5 sy=2 sim=0 sym=0 m=0800,079e,0226,0000,0517,03c1,ffb5,0032,01c7,0032
+face.50.1 en-us="Light Italic"
+file.50.1 type=1 index=0 sim=0 glyphs=1268 path=C:\u005cWINDOWS\u005cFONTS\u005cCANDARALI.TTF
+font.50.2 w=400 st=5 sy=0 sim=0 sym=0 m=0800,079e,0226,0000,051c,03b6,ff7b,0014,0212,0066
+face.50.2 en-us="Regular"
+file.50.2 type=1 index=0 sim=0 glyphs=1264 path=C:\u005cWINDOWS\u005cFONTS\u005cCANDARA.TTF
+font.50.3 w=400 st=5 sy=2 sim=0 sym=0 m=0800,079e,0226,0000,051c,03c1,ff7b,0014,0212,0066
+face.50.3 en-us="Italic"
+file.50.3 type=1 index=0 sim=0 glyphs=1268 path=C:\u005cWINDOWS\u005cFONTS\u005cCANDARAI.TTF
+font.50.4 w=700 st=5 sy=0 sim=0 sym=0 m=0800,079e,0226,0000,051c,03b6,ff7b,0014,0212,0066
+face.50.4 en-us="Bold"
+file.50.4 type=1 index=0 sim=0 glyphs=1264 path=C:\u005cWINDOWS\u005cFONTS\u005cCANDARAB.TTF
+font.50.5 w=700 st=5 sy=2 sim=0 sym=0 m=0800,079e,0226,0000,051c,03c1,ff7b,0014,0212,0066
+face.50.5 en-us="Bold Italic"
+file.50.5 type=1 index=0 sim=0 glyphs=1268 path=C:\u005cWINDOWS\u005cFONTS\u005cCANDARAZ.TTF
+font.50.6 w=300 st=5 sy=1 sim=2 sym=0 m=0800,079e,0226,0000,0517,03b6,ffb5,0032,01c2,0032
+face.50.6 en-us="Light Oblique"
+file.50.6 type=1 index=0 sim=2 glyphs=1264 path=C:\u005cWINDOWS\u005cFONTS\u005cCANDARAL.TTF
+font.50.7 w=400 st=5 sy=1 sim=2 sym=0 m=0800,079e,0226,0000,051c,03b6,ff7b,0014,0212,0066
+face.50.7 en-us="Oblique"
+file.50.7 type=1 index=0 sim=2 glyphs=1264 path=C:\u005cWINDOWS\u005cFONTS\u005cCANDARA.TTF
+font.50.8 w=700 st=5 sy=1 sim=2 sym=0 m=0800,079e,0226,0000,051c,03b6,ff7b,0014,0212,0066
+face.50.8 en-us="Bold Oblique"
+file.50.8 type=1 index=0 sim=2 glyphs=1264 path=C:\u005cWINDOWS\u005cFONTS\u005cCANDARAB.TTF
+family.51 en-us="Constantia"
+font.51.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,079e,0226,0000,057e,03a0,ff66,0066,01c2,0064
+face.51.0 en-us="Regular"
+file.51.0 type=1 index=0 sim=0 glyphs=1204 path=C:\u005cWINDOWS\u005cFONTS\u005cCONSTAN.TTF
+font.51.1 w=400 st=5 sy=2 sim=0 sym=0 m=0800,079e,0226,0000,057e,03aa,ff66,0066,01c2,0064
+face.51.1 en-us="Italic"
+file.51.1 type=1 index=0 sim=0 glyphs=1208 path=C:\u005cWINDOWS\u005cFONTS\u005cCONSTANI.TTF
+font.51.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,079e,0226,0000,057e,03a6,ff66,0066,01c2,0064
+face.51.2 en-us="Bold"
+file.51.2 type=1 index=0 sim=0 glyphs=1204 path=C:\u005cWINDOWS\u005cFONTS\u005cCONSTANB.TTF
+font.51.3 w=700 st=5 sy=2 sim=0 sym=0 m=0800,079e,0226,0000,057e,03b7,ff66,0066,01c2,0064
+face.51.3 en-us="Bold Italic"
+file.51.3 type=1 index=0 sim=0 glyphs=1208 path=C:\u005cWINDOWS\u005cFONTS\u005cCONSTANZ.TTF
+font.51.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,079e,0226,0000,057e,03a0,ff66,0066,01c2,0064
+face.51.4 en-us="Oblique"
+file.51.4 type=1 index=0 sim=2 glyphs=1204 path=C:\u005cWINDOWS\u005cFONTS\u005cCONSTAN.TTF
+font.51.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,079e,0226,0000,057e,03a6,ff66,0066,01c2,0064
+face.51.5 en-us="Bold Oblique"
+file.51.5 type=1 index=0 sim=2 glyphs=1204 path=C:\u005cWINDOWS\u005cFONTS\u005cCONSTANB.TTF
+family.52 en-us="Corbel"
+font.52.0 w=300 st=5 sy=0 sim=0 sym=0 m=0800,079e,0226,0000,053a,03a6,ffb5,0032,0200,0066
+face.52.0 en-us="Light"
+file.52.0 type=1 index=0 sim=0 glyphs=921 path=C:\u005cWINDOWS\u005cFONTS\u005cCORBELL.TTF
+font.52.1 w=300 st=5 sy=2 sim=0 sym=0 m=0800,079e,0226,0000,053a,03a6,ffb5,0032,0200,0066
+face.52.1 en-us="Light Italic"
+file.52.1 type=1 index=0 sim=0 glyphs=921 path=C:\u005cWINDOWS\u005cFONTS\u005cCORBELLI.TTF
+font.52.2 w=400 st=5 sy=0 sim=0 sym=0 m=0800,079e,0226,0000,053a,03b6,ff42,0078,0200,0066
+face.52.2 en-us="Regular"
+file.52.2 type=1 index=0 sim=0 glyphs=1286 path=C:\u005cWINDOWS\u005cFONTS\u005cCORBEL.TTF
+font.52.3 w=400 st=5 sy=2 sim=0 sym=0 m=0800,079e,0226,0000,053a,03b6,ff42,0078,0200,0066
+face.52.3 en-us="Italic"
+file.52.3 type=1 index=0 sim=0 glyphs=1286 path=C:\u005cWINDOWS\u005cFONTS\u005cCORBELI.TTF
+font.52.4 w=700 st=5 sy=0 sim=0 sym=0 m=0800,079e,0226,0000,053a,03c9,ff42,0078,0200,0066
+face.52.4 en-us="Bold"
+file.52.4 type=1 index=0 sim=0 glyphs=1286 path=C:\u005cWINDOWS\u005cFONTS\u005cCORBELB.TTF
+font.52.5 w=700 st=5 sy=2 sim=0 sym=0 m=0800,079e,0226,0000,053a,03c9,ff42,0078,0200,0066
+face.52.5 en-us="Bold Italic"
+file.52.5 type=1 index=0 sim=0 glyphs=1286 path=C:\u005cWINDOWS\u005cFONTS\u005cCORBELZ.TTF
+font.52.6 w=300 st=5 sy=1 sim=2 sym=0 m=0800,079e,0226,0000,053a,03a6,ffb5,0032,0200,0066
+face.52.6 en-us="Light Oblique"
+file.52.6 type=1 index=0 sim=2 glyphs=921 path=C:\u005cWINDOWS\u005cFONTS\u005cCORBELL.TTF
+font.52.7 w=400 st=5 sy=1 sim=2 sym=0 m=0800,079e,0226,0000,053a,03b6,ff42,0078,0200,0066
+face.52.7 en-us="Oblique"
+file.52.7 type=1 index=0 sim=2 glyphs=1286 path=C:\u005cWINDOWS\u005cFONTS\u005cCORBEL.TTF
+font.52.8 w=700 st=5 sy=1 sim=2 sym=0 m=0800,079e,0226,0000,053a,03c9,ff42,0078,0200,0066
+face.52.8 en-us="Bold Oblique"
+file.52.8 type=1 index=0 sim=2 glyphs=1286 path=C:\u005cWINDOWS\u005cFONTS\u005cCORBELB.TTF
+family.53 en-us="Franklin Gothic"
+font.53.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0755,01bd,0000,0555,03f2,ff66,0066,0212,0066
+face.53.0 en-us="Medium"
+file.53.0 type=1 index=0 sim=0 glyphs=665 path=C:\u005cWINDOWS\u005cFONTS\u005cFRAMD.TTF
+font.53.1 w=400 st=5 sy=2 sim=0 sym=0 m=0800,0755,01bd,0000,0555,03f9,ff66,0066,0212,0066
+face.53.1 en-us="Medium Italic"
+file.53.1 type=1 index=0 sim=0 glyphs=660 path=C:\u005cWINDOWS\u005cFONTS\u005cFRAMDIT.TTF
+font.53.2 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0755,01bd,0000,0555,03f2,ff66,0066,0212,0066
+face.53.2 en-us="Medium Oblique"
+file.53.2 type=1 index=0 sim=2 glyphs=665 path=C:\u005cWINDOWS\u005cFONTS\u005cFRAMD.TTF
+font.53.3 w=700 st=5 sy=0 sim=1 sym=0 m=0800,0755,01bd,0000,0555,03f2,ff66,0066,0212,0066
+face.53.3 en-us="Bold"
+file.53.3 type=1 index=0 sim=1 glyphs=665 path=C:\u005cWINDOWS\u005cFONTS\u005cFRAMD.TTF
+font.53.4 w=700 st=5 sy=1 sim=3 sym=0 m=0800,0755,01bd,0000,0555,03f2,ff66,0066,0212,0066
+face.53.4 en-us="Bold Oblique"
+file.53.4 type=1 index=0 sim=3 glyphs=665 path=C:\u005cWINDOWS\u005cFONTS\u005cFRAMD.TTF
+font.53.5 w=700 st=5 sy=2 sim=1 sym=0 m=0800,0755,01bd,0000,0555,03f9,ff66,0066,0212,0066
+face.53.5 en-us="Italic Bold"
+file.53.5 type=1 index=0 sim=1 glyphs=660 path=C:\u005cWINDOWS\u005cFONTS\u005cFRAMDIT.TTF
+family.54 en-us="Gabriola"
+font.54.0 w=400 st=5 sy=0 sim=0 sym=0 m=1000,0af0,0510,0b33,08ee,057d,fee8,008c,02ee,008c
+face.54.0 en-us="Regular"
+file.54.0 type=1 index=0 sim=0 glyphs=4517 path=C:\u005cWINDOWS\u005cFONTS\u005cGABRIOLA.TTF
+font.54.1 w=400 st=5 sy=1 sim=2 sym=0 m=1000,0af0,0510,0b33,08ee,057d,fee8,008c,02ee,008c
+face.54.1 en-us="Oblique"
+file.54.1 type=1 index=0 sim=2 glyphs=4517 path=C:\u005cWINDOWS\u005cFONTS\u005cGABRIOLA.TTF
+font.54.2 w=700 st=5 sy=0 sim=1 sym=0 m=1000,0af0,0510,0b33,08ee,057d,fee8,008c,02ee,008c
+face.54.2 en-us="Bold"
+file.54.2 type=1 index=0 sim=1 glyphs=4517 path=C:\u005cWINDOWS\u005cFONTS\u005cGABRIOLA.TTF
+font.54.3 w=700 st=5 sy=1 sim=3 sym=0 m=1000,0af0,0510,0b33,08ee,057d,fee8,008c,02ee,008c
+face.54.3 en-us="Bold Oblique"
+file.54.3 type=1 index=0 sim=3 glyphs=4517 path=C:\u005cWINDOWS\u005cFONTS\u005cGABRIOLA.TTF
+family.55 en-us="Gulim" ko-kr="\uad74\ub9bc"
+font.55.0 w=400 st=5 sy=0 sim=0 sym=0 m=0400,036f,0091,0098,02f0,0229,ff9f,0043,0109,0033
+face.55.0 en-us="Regular" ko-kr="Regular"
+file.55.0 type=2 index=0 sim=0 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+font.55.1 w=400 st=5 sy=1 sim=2 sym=0 m=0400,036f,0091,0098,02f0,0229,ff9f,0043,0109,0033
+face.55.1 en-us="Oblique"
+file.55.1 type=2 index=0 sim=2 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+font.55.2 w=700 st=5 sy=0 sim=1 sym=0 m=0400,036f,0091,0098,02f0,0229,ff9f,0043,0109,0033
+face.55.2 en-us="Bold"
+file.55.2 type=2 index=0 sim=1 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+font.55.3 w=700 st=5 sy=1 sim=3 sym=0 m=0400,036f,0091,0098,02f0,0229,ff9f,0043,0109,0033
+face.55.3 en-us="Bold Oblique"
+file.55.3 type=2 index=0 sim=3 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+family.56 en-us="GulimChe" ko-kr="\uad74\ub9bc\uccb4"
+font.56.0 w=400 st=5 sy=0 sim=0 sym=0 m=0400,036f,0091,0098,02f0,0229,ff9f,0043,0109,0033
+face.56.0 en-us="Regular" ko-kr="Regular"
+file.56.0 type=2 index=1 sim=0 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+font.56.1 w=400 st=5 sy=1 sim=2 sym=0 m=0400,036f,0091,0098,02f0,0229,ff9f,0043,0109,0033
+face.56.1 en-us="Oblique"
+file.56.1 type=2 index=1 sim=2 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+font.56.2 w=700 st=5 sy=0 sim=1 sym=0 m=0400,036f,0091,0098,02f0,0229,ff9f,0043,0109,0033
+face.56.2 en-us="Bold"
+file.56.2 type=2 index=1 sim=1 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+font.56.3 w=700 st=5 sy=1 sim=3 sym=0 m=0400,036f,0091,0098,02f0,0229,ff9f,0043,0109,0033
+face.56.3 en-us="Bold Oblique"
+file.56.3 type=2 index=1 sim=3 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+family.57 en-us="Dotum" ko-kr="\ub3cb\uc6c0"
+font.57.0 w=400 st=5 sy=0 sim=0 sym=0 m=0400,036f,0091,0098,02e0,0213,ff9f,0043,0109,0033
+face.57.0 en-us="Regular" ko-kr="Regular"
+file.57.0 type=2 index=2 sim=0 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+font.57.1 w=400 st=5 sy=1 sim=2 sym=0 m=0400,036f,0091,0098,02e0,0213,ff9f,0043,0109,0033
+face.57.1 en-us="Oblique"
+file.57.1 type=2 index=2 sim=2 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+font.57.2 w=700 st=5 sy=0 sim=1 sym=0 m=0400,036f,0091,0098,02e0,0213,ff9f,0043,0109,0033
+face.57.2 en-us="Bold"
+file.57.2 type=2 index=2 sim=1 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+font.57.3 w=700 st=5 sy=1 sim=3 sym=0 m=0400,036f,0091,0098,02e0,0213,ff9f,0043,0109,0033
+face.57.3 en-us="Bold Oblique"
+file.57.3 type=2 index=2 sim=3 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+family.58 en-us="DotumChe" ko-kr="\ub3cb\uc6c0\uccb4"
+font.58.0 w=400 st=5 sy=0 sim=0 sym=0 m=0400,036f,0091,0098,02e0,0213,ff9f,0043,0109,0033
+face.58.0 en-us="Regular" ko-kr="Regular"
+file.58.0 type=2 index=3 sim=0 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+font.58.1 w=400 st=5 sy=1 sim=2 sym=0 m=0400,036f,0091,0098,02e0,0213,ff9f,0043,0109,0033
+face.58.1 en-us="Oblique"
+file.58.1 type=2 index=3 sim=2 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+font.58.2 w=700 st=5 sy=0 sim=1 sym=0 m=0400,036f,0091,0098,02e0,0213,ff9f,0043,0109,0033
+face.58.2 en-us="Bold"
+file.58.2 type=2 index=3 sim=1 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+font.58.3 w=700 st=5 sy=1 sim=3 sym=0 m=0400,036f,0091,0098,02e0,0213,ff9f,0043,0109,0033
+face.58.3 en-us="Bold Oblique"
+file.58.3 type=2 index=3 sim=3 glyphs=40194 path=C:\u005cWINDOWS\u005cFONTS\u005cGULIM.TTC
+family.59 en-us="Impact"
+font.59.0 w=400 st=3 sy=0 sim=0 sym=0 m=0800,0812,01b0,0000,0653,052f,ff33,0066,02b2,0066
+face.59.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.59.0 type=1 index=0 sim=0 glyphs=1019 path=C:\u005cWINDOWS\u005cFONTS\u005cIMPACT.TTF
+font.59.1 w=400 st=3 sy=1 sim=2 sym=0 m=0800,0812,01b0,0000,0653,052f,ff33,0066,02b2,0066
+face.59.1 en-us="Oblique"
+file.59.1 type=1 index=0 sim=2 glyphs=1019 path=C:\u005cWINDOWS\u005cFONTS\u005cIMPACT.TTF
+font.59.2 w=700 st=3 sy=0 sim=1 sym=0 m=0800,0812,01b0,0000,0653,052f,ff33,0066,02b2,0066
+face.59.2 en-us="Bold"
+file.59.2 type=1 index=0 sim=1 glyphs=1019 path=C:\u005cWINDOWS\u005cFONTS\u005cIMPACT.TTF
+font.59.3 w=700 st=3 sy=1 sim=3 sym=0 m=0800,0812,01b0,0000,0653,052f,ff33,0066,02b2,0066
+face.59.3 en-us="Bold Oblique"
+file.59.3 type=1 index=0 sim=3 glyphs=1019 path=C:\u005cWINDOWS\u005cFONTS\u005cIMPACT.TTF
+family.60 en-us="Lucida Sans Unicode"
+font.60.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08c6,0385,0000,05c8,043e,ff33,0066,0243,0066
+face.60.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.60.0 type=1 index=0 sim=0 glyphs=1779 path=C:\u005cWINDOWS\u005cFONTS\u005cL_10646.TTF
+font.60.1 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08c6,0385,0000,05c8,043e,ff33,0066,0243,0066
+face.60.1 en-us="Oblique"
+file.60.1 type=1 index=0 sim=2 glyphs=1779 path=C:\u005cWINDOWS\u005cFONTS\u005cL_10646.TTF
+font.60.2 w=700 st=5 sy=0 sim=1 sym=0 m=0800,08c6,0385,0000,05c8,043e,ff33,0066,0243,0066
+face.60.2 en-us="Bold"
+file.60.2 type=1 index=0 sim=1 glyphs=1779 path=C:\u005cWINDOWS\u005cFONTS\u005cL_10646.TTF
+font.60.3 w=700 st=5 sy=1 sim=3 sym=0 m=0800,08c6,0385,0000,05c8,043e,ff33,0066,0243,0066
+face.60.3 en-us="Bold Oblique"
+file.60.3 type=1 index=0 sim=3 glyphs=1779 path=C:\u005cWINDOWS\u005cFONTS\u005cL_10646.TTF
+family.61 en-us="Microsoft Sans Serif"
+font.61.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0760,01ae,0000,05ba,0425,ff24,0066,0212,0066
+face.61.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal" vi-vn="th\u01b0\u01a1\u0300ng"
+file.61.0 type=1 index=0 sim=0 glyphs=4237 path=C:\u005cWINDOWS\u005cFONTS\u005cMICROSS.TTF
+font.61.1 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0760,01ae,0000,05ba,0425,ff24,0066,0212,0066
+face.61.1 en-us="Oblique"
+file.61.1 type=1 index=0 sim=2 glyphs=4237 path=C:\u005cWINDOWS\u005cFONTS\u005cMICROSS.TTF
+font.61.2 w=700 st=5 sy=0 sim=1 sym=0 m=0800,0760,01ae,0000,05ba,0425,ff24,0066,0212,0066
+face.61.2 en-us="Bold"
+file.61.2 type=1 index=0 sim=1 glyphs=4237 path=C:\u005cWINDOWS\u005cFONTS\u005cMICROSS.TTF
+font.61.3 w=700 st=5 sy=1 sim=3 sym=0 m=0800,0760,01ae,0000,05ba,0425,ff24,0066,0212,0066
+face.61.3 en-us="Bold Oblique"
+file.61.3 type=1 index=0 sim=3 glyphs=4237 path=C:\u005cWINDOWS\u005cFONTS\u005cMICROSS.TTF
+family.62 en-us="MingLiU" zh-hk="\u7d30\u660e\u9ad4" zh-tw="\u7d30\u660e\u9ad4"
+font.62.0 w=400 st=5 sy=0 sim=0 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.62.0 en-us="Regular" zh-hk="Regular" zh-tw="Regular"
+file.62.0 type=2 index=0 sim=0 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+font.62.1 w=400 st=5 sy=1 sim=2 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.62.1 en-us="Oblique"
+file.62.1 type=2 index=0 sim=2 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+font.62.2 w=700 st=5 sy=0 sim=1 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.62.2 en-us="Bold"
+file.62.2 type=2 index=0 sim=1 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+font.62.3 w=700 st=5 sy=1 sim=3 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.62.3 en-us="Bold Oblique"
+file.62.3 type=2 index=0 sim=3 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+family.63 en-us="PMingLiU" zh-hk="\u65b0\u7d30\u660e\u9ad4" zh-tw="\u65b0\u7d30\u660e\u9ad4"
+font.63.0 w=400 st=5 sy=0 sim=0 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.63.0 en-us="Regular" zh-hk="Regular" zh-tw="Regular"
+file.63.0 type=2 index=1 sim=0 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+font.63.1 w=400 st=5 sy=1 sim=2 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.63.1 en-us="Oblique"
+file.63.1 type=2 index=1 sim=2 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+font.63.2 w=700 st=5 sy=0 sim=1 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.63.2 en-us="Bold"
+file.63.2 type=2 index=1 sim=1 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+font.63.3 w=700 st=5 sy=1 sim=3 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.63.3 en-us="Bold Oblique"
+file.63.3 type=2 index=1 sim=3 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+family.64 en-us="MingLiU_HKSCS" zh-hk="\u7d30\u660e\u9ad4_HKSCS" zh-tw="\u7d30\u660e\u9ad4_HKSCS"
+font.64.0 w=400 st=5 sy=0 sim=0 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.64.0 en-us="Regular" zh-hk="Regular" zh-tw="Regular"
+file.64.0 type=2 index=2 sim=0 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+font.64.1 w=400 st=5 sy=1 sim=2 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.64.1 en-us="Oblique"
+file.64.1 type=2 index=2 sim=2 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+font.64.2 w=700 st=5 sy=0 sim=1 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.64.2 en-us="Bold"
+file.64.2 type=2 index=2 sim=1 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+font.64.3 w=700 st=5 sy=1 sim=3 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.64.3 en-us="Bold Oblique"
+file.64.3 type=2 index=2 sim=3 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+family.65 en-us="MingLiU_MSCS" zh-hk="\u7d30\u660e\u9ad4_MSCS" zh-tw="\u7d30\u660e\u9ad4_MSCS"
+font.65.0 w=400 st=5 sy=0 sim=0 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.65.0 en-us="Regular" zh-hk="Regular" zh-tw="Regular"
+file.65.0 type=2 index=3 sim=0 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+font.65.1 w=400 st=5 sy=1 sim=2 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.65.1 en-us="Oblique"
+file.65.1 type=2 index=3 sim=2 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+font.65.2 w=700 st=5 sy=0 sim=1 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.65.2 en-us="Bold"
+file.65.2 type=2 index=3 sim=1 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+font.65.3 w=700 st=5 sy=1 sim=3 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0020,0104,0033
+face.65.3 en-us="Bold Oblique"
+file.65.3 type=2 index=3 sim=3 glyphs=34159 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIU.TTC
+family.66 en-us="MingLiU-ExtB" zh-hk="\u7d30\u660e\u9ad4-ExtB" zh-tw="\u7d30\u660e\u9ad4-ExtB"
+font.66.0 w=400 st=5 sy=0 sim=0 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.66.0 en-us="Regular" zh-hk="Regular" zh-tw="Regular"
+file.66.0 type=2 index=0 sim=0 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+font.66.1 w=400 st=5 sy=1 sim=2 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.66.1 en-us="Oblique"
+file.66.1 type=2 index=0 sim=2 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+font.66.2 w=700 st=5 sy=0 sim=1 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.66.2 en-us="Bold"
+file.66.2 type=2 index=0 sim=1 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+font.66.3 w=700 st=5 sy=1 sim=3 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.66.3 en-us="Bold Oblique"
+file.66.3 type=2 index=0 sim=3 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+family.67 en-us="PMingLiU-ExtB" zh-hk="\u65b0\u7d30\u660e\u9ad4-ExtB" zh-tw="\u65b0\u7d30\u660e\u9ad4-ExtB"
+font.67.0 w=400 st=5 sy=0 sim=0 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.67.0 en-us="Regular" zh-hk="Regular" zh-tw="Regular"
+file.67.0 type=2 index=1 sim=0 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+font.67.1 w=400 st=5 sy=1 sim=2 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.67.1 en-us="Oblique"
+file.67.1 type=2 index=1 sim=2 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+font.67.2 w=700 st=5 sy=0 sim=1 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.67.2 en-us="Bold"
+file.67.2 type=2 index=1 sim=1 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+font.67.3 w=700 st=5 sy=1 sim=3 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.67.3 en-us="Bold Oblique"
+file.67.3 type=2 index=1 sim=3 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+family.68 en-us="MingLiU_HKSCS-ExtB" zh-hk="\u7d30\u660e\u9ad4_HKSCS-ExtB" zh-tw="\u7d30\u660e\u9ad4_HKSCS-ExtB"
+font.68.0 w=400 st=5 sy=0 sim=0 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.68.0 en-us="Regular" zh-hk="Regular" zh-tw="Regular"
+file.68.0 type=2 index=2 sim=0 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+font.68.1 w=400 st=5 sy=1 sim=2 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.68.1 en-us="Oblique"
+file.68.1 type=2 index=2 sim=2 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+font.68.2 w=700 st=5 sy=0 sim=1 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.68.2 en-us="Bold"
+file.68.2 type=2 index=2 sim=1 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+font.68.3 w=700 st=5 sy=1 sim=3 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.68.3 en-us="Bold Oblique"
+file.68.3 type=2 index=2 sim=3 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+family.69 en-us="MingLiU_MSCS-ExtB" zh-hk="\u7d30\u660e\u9ad4_MSCS-ExtB" zh-tw="\u7d30\u660e\u9ad4_MSCS-ExtB"
+font.69.0 w=400 st=5 sy=0 sim=0 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.69.0 en-us="Regular" zh-hk="Regular" zh-tw="Regular"
+file.69.0 type=2 index=3 sim=0 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+font.69.1 w=400 st=5 sy=1 sim=2 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.69.1 en-us="Oblique"
+file.69.1 type=2 index=3 sim=2 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+font.69.2 w=700 st=5 sy=0 sim=1 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.69.2 en-us="Bold"
+file.69.2 type=2 index=3 sim=1 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+font.69.3 w=700 st=5 sy=1 sim=3 sym=0 m=0400,0334,00cc,00cc,02a3,01b8,ff92,0032,0104,0033
+face.69.3 en-us="Bold Oblique"
+file.69.3 type=2 index=3 sim=3 glyphs=49370 path=C:\u005cWINDOWS\u005cFONTS\u005cMINGLIUB.TTC
+family.70 en-us="MS Gothic" ja-jp="\uff2d\uff33 \u30b4\u30b7\u30c3\u30af"
+font.70.0 w=400 st=5 sy=0 sim=0 sym=0 m=0100,00dc,0024,0000,00ae,0073,ffef,0013,0042,000d
+face.70.0 en-us="Regular" ja-jp="\u6a19\u6e96"
+file.70.0 type=2 index=0 sim=0 glyphs=22291 path=C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC
+font.70.1 w=400 st=5 sy=1 sim=2 sym=0 m=0100,00dc,0024,0000,00ae,0073,ffef,0013,0042,000d
+face.70.1 en-us="Oblique"
+file.70.1 type=2 index=0 sim=2 glyphs=22291 path=C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC
+font.70.2 w=700 st=5 sy=0 sim=1 sym=0 m=0100,00dc,0024,0000,00ae,0073,ffef,0013,0042,000d
+face.70.2 en-us="Bold"
+file.70.2 type=2 index=0 sim=1 glyphs=22291 path=C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC
+font.70.3 w=700 st=5 sy=1 sim=3 sym=0 m=0100,00dc,0024,0000,00ae,0073,ffef,0013,0042,000d
+face.70.3 en-us="Bold Oblique"
+file.70.3 type=2 index=0 sim=3 glyphs=22291 path=C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC
+family.71 en-us="MS UI Gothic" ja-jp="MS UI Gothic"
+font.71.0 w=400 st=5 sy=0 sim=0 sym=0 m=0100,00dc,0024,0000,00ae,0073,ffef,0013,0042,000d
+face.71.0 en-us="Regular" ja-jp="\u6a19\u6e96"
+file.71.0 type=2 index=1 sim=0 glyphs=22291 path=C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC
+font.71.1 w=400 st=5 sy=1 sim=2 sym=0 m=0100,00dc,0024,0000,00ae,0073,ffef,0013,0042,000d
+face.71.1 en-us="Oblique"
+file.71.1 type=2 index=1 sim=2 glyphs=22291 path=C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC
+font.71.2 w=700 st=5 sy=0 sim=1 sym=0 m=0100,00dc,0024,0000,00ae,0073,ffef,0013,0042,000d
+face.71.2 en-us="Bold"
+file.71.2 type=2 index=1 sim=1 glyphs=22291 path=C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC
+font.71.3 w=700 st=5 sy=1 sim=3 sym=0 m=0100,00dc,0024,0000,00ae,0073,ffef,0013,0042,000d
+face.71.3 en-us="Bold Oblique"
+file.71.3 type=2 index=1 sim=3 glyphs=22291 path=C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC
+family.72 en-us="MS PGothic" ja-jp="\uff2d\uff33 \uff30\u30b4\u30b7\u30c3\u30af"
+font.72.0 w=400 st=5 sy=0 sim=0 sym=0 m=0100,00dc,0024,0000,00ae,0073,ffef,0013,0042,000d
+face.72.0 en-us="Regular" ja-jp="\u6a19\u6e96"
+file.72.0 type=2 index=2 sim=0 glyphs=22291 path=C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC
+font.72.1 w=400 st=5 sy=1 sim=2 sym=0 m=0100,00dc,0024,0000,00ae,0073,ffef,0013,0042,000d
+face.72.1 en-us="Oblique"
+file.72.1 type=2 index=2 sim=2 glyphs=22291 path=C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC
+font.72.2 w=700 st=5 sy=0 sim=1 sym=0 m=0100,00dc,0024,0000,00ae,0073,ffef,0013,0042,000d
+face.72.2 en-us="Bold"
+file.72.2 type=2 index=2 sim=1 glyphs=22291 path=C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC
+font.72.3 w=700 st=5 sy=1 sim=3 sym=0 m=0100,00dc,0024,0000,00ae,0073,ffef,0013,0042,000d
+face.72.3 en-us="Bold Oblique"
+file.72.3 type=2 index=2 sim=3 glyphs=22291 path=C:\u005cWINDOWS\u005cFONTS\u005cMSGOTHIC.TTC
+family.73 en-us="Palatino Linotype"
+font.73.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0866,0265,0000,05ba,0426,ff30,0078,0212,0078
+face.73.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal" vi-vn="th\u01b0\u01a1\u0300ng"
+file.73.0 type=1 index=0 sim=0 glyphs=1328 path=C:\u005cWINDOWS\u005cFONTS\u005cPALA.TTF
+font.73.1 w=400 st=5 sy=2 sim=0 sym=0 m=0800,0866,0265,0000,05ba,0426,ff30,0078,0212,0078
+face.73.1 ca-es="Cursiva" cs-cz="kurz\u00edva" da-dk="kursiv" de-de="Kursiv" el-gr="\u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Italic" es-es="Cursiva" es-es_tradnl="Cursiva" es-mx="Cursiva" eu-es="Etzana" fi-fi="Kursivoitu" fr-ca="Italique" fr-fr="Italique" hu-hu="D\u0151lt" it-it="Corsivo" nb-no="Kursiv" nl-nl="Cursief" pl-pl="Kursywa" pt-br="It\u00e1lico" pt-pt="It\u00e1lico" ru-ru="\u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Kurz\u00edva" sl-si="Po\u0161evno" sv-se="Kursiv" tr-tr="\u0130talik" vi-vn="nghi\u00eang"
+file.73.1 type=1 index=0 sim=0 glyphs=1328 path=C:\u005cWINDOWS\u005cFONTS\u005cPALAI.TTF
+font.73.2 w=700 st=5 sy=0 sim=0 sym=0 m=0800,0866,0265,0000,05ba,0426,ff30,0078,0212,007a
+face.73.2 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n" vi-vn="\u0111\u00e2\u0323m"
+file.73.2 type=1 index=0 sim=0 glyphs=1328 path=C:\u005cWINDOWS\u005cFONTS\u005cPALAB.TTF
+font.73.3 w=700 st=5 sy=2 sim=0 sym=0 m=0800,0866,0265,0000,05ba,0426,ff00,0067,0212,0078
+face.73.3 ca-es="Negreta cursiva" cs-cz="tu\u010dn\u00e9 kurz\u00edva" da-dk="fed kursiv" de-de="Fett Kursiv" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1 \u03a0\u03bb\u03ac\u03b3\u03b9\u03b1" en-us="Bold Italic" es-es="Negrita Cursiva" es-es_tradnl="Negrita Cursiva" es-mx="Negrita Cursiva" eu-es="Lodi etzana" fi-fi="Lihavoitu Kursivoi" fr-ca="Gras Italique" fr-fr="Gras Italique" hu-hu="F\u00e9lk\u00f6v\u00e9r d\u0151lt" it-it="Grassetto Corsivo" nb-no="Halvfet Kursiv" nl-nl="Vet Cursief" pl-pl="Pogrubiona kursywa" pt-br="Negrito It\u00e1lico" pt-pt="Negrito It\u00e1lico" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439 \u041a\u0443\u0440\u0441\u0438\u0432" sk-sk="Tu\u010dn\u00e1 kurz\u00edva" sl-si="Krepko po\u0161evno" sv-se="Fet Kursiv" tr-tr="Kal\u0131n \u0130talik" vi-vn="nghi\u00eang \u0111\u00e2\u0323m"
+file.73.3 type=1 index=0 sim=0 glyphs=1328 path=C:\u005cWINDOWS\u005cFONTS\u005cPALABI.TTF
+font.73.4 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0866,0265,0000,05ba,0426,ff30,0078,0212,0078
+face.73.4 en-us="Oblique"
+file.73.4 type=1 index=0 sim=2 glyphs=1328 path=C:\u005cWINDOWS\u005cFONTS\u005cPALA.TTF
+font.73.5 w=700 st=5 sy=1 sim=2 sym=0 m=0800,0866,0265,0000,05ba,0426,ff30,0078,0212,007a
+face.73.5 en-us="Bold Oblique"
+file.73.5 type=1 index=0 sim=2 glyphs=1328 path=C:\u005cWINDOWS\u005cFONTS\u005cPALAB.TTF
+family.74 en-us="Segoe Script"
+font.74.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,08b6,03f6,0000,0563,041a,ff7b,008f,0273,0066
+face.74.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.74.0 type=1 index=0 sim=0 glyphs=1940 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOESC.TTF
+font.74.1 w=700 st=5 sy=0 sim=0 sym=0 m=0800,08b6,03f6,002d,0572,0429,ff7b,008f,027a,0066
+face.74.1 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n"
+file.74.1 type=1 index=0 sim=0 glyphs=1940 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOESCB.TTF
+font.74.2 w=400 st=5 sy=1 sim=2 sym=0 m=0800,08b6,03f6,0000,0563,041a,ff7b,008f,0273,0066
+face.74.2 en-us="Oblique"
+file.74.2 type=1 index=0 sim=2 glyphs=1940 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOESC.TTF
+font.74.3 w=700 st=5 sy=1 sim=2 sym=0 m=0800,08b6,03f6,002d,0572,0429,ff7b,008f,027a,0066
+face.74.3 en-us="Bold Oblique"
+file.74.3 type=1 index=0 sim=2 glyphs=1940 path=C:\u005cWINDOWS\u005cFONTS\u005cSEGOESCB.TTF
+family.75 en-us="SimSun-ExtB"
+font.75.0 w=400 st=5 sy=0 sim=0 sym=0 m=0100,00dc,0024,0000,00b0,0075,ffee,000c,0041,000c
+face.75.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.75.0 type=1 index=0 sim=0 glyphs=60455 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUNB.TTF
+font.75.1 w=400 st=5 sy=1 sim=2 sym=0 m=0100,00dc,0024,0000,00b0,0075,ffee,000c,0041,000c
+face.75.1 en-us="Oblique"
+file.75.1 type=1 index=0 sim=2 glyphs=60455 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUNB.TTF
+font.75.2 w=700 st=5 sy=0 sim=1 sym=0 m=0100,00dc,0024,0000,00b0,0075,ffee,000c,0041,000c
+face.75.2 en-us="Bold"
+file.75.2 type=1 index=0 sim=1 glyphs=60455 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUNB.TTF
+font.75.3 w=700 st=5 sy=1 sim=3 sym=0 m=0100,00dc,0024,0000,00b0,0075,ffee,000c,0041,000c
+face.75.3 en-us="Bold Oblique"
+file.75.3 type=1 index=0 sim=3 glyphs=60455 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUNB.TTF
+family.76 en-us="Sitka Small"
+font.76.0 w=400 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,05cc,046d,ff62,0068,0232,0070
+face.76.0 en-us="Regular"
+file.76.0 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.76.1 w=400 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,05cc,046e,ff5e,006a,0232,0070
+face.76.1 en-us="Italic"
+file.76.1 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.76.2 w=600 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,05cc,046d,ff92,0049,0232,0070
+face.76.2 en-us="Semibold"
+file.76.2 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.76.3 w=600 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,05cc,046e,ff5e,006a,0232,0070
+face.76.3 en-us="Semibold Italic"
+file.76.3 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.76.4 w=700 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,05cc,046d,ffb2,0034,0232,0070
+face.76.4 en-us="Bold"
+file.76.4 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.76.5 w=700 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,05cc,046e,ff5e,006a,0232,0070
+face.76.5 en-us="Bold Italic"
+file.76.5 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.76.6 w=400 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,05cc,046d,ff62,0068,0232,0070
+face.76.6 en-us="Oblique"
+file.76.6 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.76.7 w=600 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,05cc,046d,ff92,0049,0232,0070
+face.76.7 en-us="Semibold Oblique"
+file.76.7 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.76.8 w=700 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,05cc,046d,ffb2,0034,0232,0070
+face.76.8 en-us="Bold Oblique"
+file.76.8 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+family.77 en-us="Sitka Text"
+font.77.0 w=400 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,059a,0434,ff66,0066,0232,0070
+face.77.0 en-us="Regular"
+file.77.0 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.77.1 w=400 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,05cc,046e,ff5e,006a,0232,0070
+face.77.1 en-us="Italic"
+file.77.1 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.77.2 w=600 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,059a,0433,ff96,0047,0232,0070
+face.77.2 en-us="Semibold"
+file.77.2 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.77.3 w=600 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,05ae,044b,ff63,0068,0232,0070
+face.77.3 en-us="Semibold Italic"
+file.77.3 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.77.4 w=700 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,059a,0433,ffb5,0032,0232,0070
+face.77.4 en-us="Bold"
+file.77.4 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.77.5 w=700 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,059a,0434,ff66,0066,0232,0070
+face.77.5 en-us="Bold Italic"
+file.77.5 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.77.6 w=400 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,059a,0434,ff66,0066,0232,0070
+face.77.6 en-us="Oblique"
+file.77.6 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.77.7 w=600 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,059a,0433,ff96,0047,0232,0070
+face.77.7 en-us="Semibold Oblique"
+file.77.7 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.77.8 w=700 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,059a,0433,ffb5,0032,0232,0070
+face.77.8 en-us="Bold Oblique"
+file.77.8 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+family.78 en-us="Sitka Subheading"
+font.78.0 w=400 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,0587,040f,ff66,0066,0232,0070
+face.78.0 en-us="Regular"
+file.78.0 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.78.1 w=400 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,05a7,0436,ff61,0069,0232,0070
+face.78.1 en-us="Italic"
+file.78.1 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.78.2 w=600 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,0587,040e,ff96,0047,0232,0070
+face.78.2 en-us="Semibold"
+file.78.2 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.78.3 w=600 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,0593,041e,ff64,0067,0232,0070
+face.78.3 en-us="Semibold Italic"
+file.78.3 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.78.4 w=700 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,0587,040e,ffb5,0032,0232,0070
+face.78.4 en-us="Bold"
+file.78.4 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.78.5 w=700 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,0587,040e,ff66,0066,0232,0070
+face.78.5 en-us="Bold Italic"
+file.78.5 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.78.6 w=400 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,0587,040f,ff66,0066,0232,0070
+face.78.6 en-us="Oblique"
+file.78.6 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.78.7 w=600 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,0587,040e,ff96,0047,0232,0070
+face.78.7 en-us="Semibold Oblique"
+file.78.7 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.78.8 w=700 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,0587,040e,ffb5,0032,0232,0070
+face.78.8 en-us="Bold Oblique"
+file.78.8 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+family.79 en-us="Sitka Heading"
+font.79.0 w=400 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,0578,03f3,ff66,0066,0232,0070
+face.79.0 en-us="Regular"
+file.79.0 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.79.1 w=400 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,058b,040b,ff63,0068,0232,0070
+face.79.1 en-us="Italic"
+file.79.1 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.79.2 w=600 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,0578,03f3,ff96,0047,0232,0070
+face.79.2 en-us="Semibold"
+file.79.2 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.79.3 w=600 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,0580,03fc,ff65,0067,0232,0070
+face.79.3 en-us="Semibold Italic"
+file.79.3 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.79.4 w=700 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,0578,03f2,ffb5,0032,0232,0070
+face.79.4 en-us="Bold"
+file.79.4 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.79.5 w=700 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,0578,03f2,ff66,0066,0232,0070
+face.79.5 en-us="Bold Italic"
+file.79.5 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.79.6 w=400 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,0578,03f3,ff66,0066,0232,0070
+face.79.6 en-us="Oblique"
+file.79.6 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.79.7 w=600 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,0578,03f3,ff96,0047,0232,0070
+face.79.7 en-us="Semibold Oblique"
+file.79.7 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.79.8 w=700 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,0578,03f2,ffb5,0032,0232,0070
+face.79.8 en-us="Bold Oblique"
+file.79.8 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+family.80 en-us="Sitka Display"
+font.80.0 w=400 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,056c,03dc,ff66,0066,0232,0070
+face.80.0 en-us="Regular"
+file.80.0 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.80.1 w=400 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,0574,03e8,ff65,0067,0232,0070
+face.80.1 en-us="Italic"
+file.80.1 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.80.2 w=600 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,056c,03dc,ff96,0047,0232,0070
+face.80.2 en-us="Semibold"
+file.80.2 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.80.3 w=600 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,056f,03e0,ff65,0066,0232,0070
+face.80.3 en-us="Semibold Italic"
+file.80.3 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.80.4 w=700 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,056c,03db,ffb5,0032,0232,0070
+face.80.4 en-us="Bold"
+file.80.4 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.80.5 w=700 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,056c,03db,ff66,0066,0232,0070
+face.80.5 en-us="Bold Italic"
+file.80.5 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.80.6 w=400 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,056c,03dc,ff66,0066,0232,0070
+face.80.6 en-us="Oblique"
+file.80.6 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.80.7 w=600 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,056c,03dc,ff96,0047,0232,0070
+face.80.7 en-us="Semibold Oblique"
+file.80.7 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.80.8 w=700 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,056c,03db,ffb5,0032,0232,0070
+face.80.8 en-us="Bold Oblique"
+file.80.8 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+family.81 en-us="Sitka Banner"
+font.81.0 w=400 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,0562,03c9,ff66,0066,0232,0070
+face.81.0 en-us="Regular"
+file.81.0 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.81.1 w=400 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,0562,03cc,ff66,0066,0232,0070
+face.81.1 en-us="Italic"
+file.81.1 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.81.2 w=600 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,0562,03c9,ff96,0047,0232,0070
+face.81.2 en-us="Semibold"
+file.81.2 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.81.3 w=600 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,0562,03ca,ff66,0066,0232,0070
+face.81.3 en-us="Semibold Italic"
+file.81.3 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.81.4 w=700 st=5 sy=0 sim=0 sym=0 m=08ca,06a7,0223,0233,0562,03c9,ffb5,0032,0232,0070
+face.81.4 en-us="Bold"
+file.81.4 type=1 index=0 sim=0 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.81.5 w=700 st=5 sy=2 sim=0 sym=0 m=08ca,06a7,0223,0233,0562,03c8,ff66,0066,0232,0070
+face.81.5 en-us="Bold Italic"
+file.81.5 type=1 index=0 sim=0 glyphs=1189 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF-ITALIC.TTF
+font.81.6 w=400 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,0562,03c9,ff66,0066,0232,0070
+face.81.6 en-us="Oblique"
+file.81.6 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.81.7 w=600 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,0562,03c9,ff96,0047,0232,0070
+face.81.7 en-us="Semibold Oblique"
+file.81.7 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+font.81.8 w=700 st=5 sy=1 sim=2 sym=0 m=08ca,06a7,0223,0233,0562,03c9,ffb5,0032,0232,0070
+face.81.8 en-us="Bold Oblique"
+file.81.8 type=1 index=0 sim=2 glyphs=1185 path=C:\u005cWINDOWS\u005cFONTS\u005cSITKAVF.TTF
+family.82 en-us="Sylfaen"
+font.82.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,080e,027b,0000,0562,0379,ff48,005f,0212,0066
+face.82.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.82.0 type=1 index=0 sim=0 glyphs=824 path=C:\u005cWINDOWS\u005cFONTS\u005cSYLFAEN.TTF
+font.82.1 w=400 st=5 sy=1 sim=2 sym=0 m=0800,080e,027b,0000,0562,0379,ff48,005f,0212,0066
+face.82.1 en-us="Oblique"
+file.82.1 type=1 index=0 sim=2 glyphs=824 path=C:\u005cWINDOWS\u005cFONTS\u005cSYLFAEN.TTF
+font.82.2 w=700 st=5 sy=0 sim=1 sym=0 m=0800,080e,027b,0000,0562,0379,ff48,005f,0212,0066
+face.82.2 en-us="Bold"
+file.82.2 type=1 index=0 sim=1 glyphs=824 path=C:\u005cWINDOWS\u005cFONTS\u005cSYLFAEN.TTF
+font.82.3 w=700 st=5 sy=1 sim=3 sym=0 m=0800,080e,027b,0000,0562,0379,ff48,005f,0212,0066
+face.82.3 en-us="Bold Oblique"
+file.82.3 type=1 index=0 sim=3 glyphs=824 path=C:\u005cWINDOWS\u005cFONTS\u005cSYLFAEN.TTF
+family.83 en-us="Symbol"
+font.83.0 w=400 st=5 sy=0 sim=0 sym=1 m=0800,080b,01c2,0000,0599,0400,ff21,0064,0212,0066
+face.83.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal"
+file.83.0 type=1 index=0 sim=0 glyphs=192 path=C:\u005cWINDOWS\u005cFONTS\u005cSYMBOL.TTF
+font.83.1 w=400 st=5 sy=1 sim=2 sym=1 m=0800,080b,01c2,0000,0599,0400,ff21,0064,0212,0066
+face.83.1 en-us="Oblique"
+file.83.1 type=1 index=0 sim=2 glyphs=192 path=C:\u005cWINDOWS\u005cFONTS\u005cSYMBOL.TTF
+font.83.2 w=700 st=5 sy=0 sim=1 sym=1 m=0800,080b,01c2,0000,0599,0400,ff21,0064,0212,0066
+face.83.2 en-us="Bold"
+file.83.2 type=1 index=0 sim=1 glyphs=192 path=C:\u005cWINDOWS\u005cFONTS\u005cSYMBOL.TTF
+font.83.3 w=700 st=5 sy=1 sim=3 sym=1 m=0800,080b,01c2,0000,0599,0400,ff21,0064,0212,0066
+face.83.3 en-us="Bold Oblique"
+file.83.3 type=1 index=0 sim=3 glyphs=192 path=C:\u005cWINDOWS\u005cFONTS\u005cSYMBOL.TTF
+family.84 en-us="Tahoma"
+font.84.0 w=400 st=5 sy=0 sim=0 sym=0 m=0800,0801,01a7,0000,05d1,045d,ff56,0082,02b1,0082
+face.84.0 ca-es="Normal" cs-cz="oby\u010dejn\u00e9" da-dk="normal" de-de="Standard" el-gr="\u039a\u03b1\u03bd\u03bf\u03bd\u03b9\u03ba\u03ac" en-us="Regular" es-es="Normal" es-es_tradnl="Normal" es-mx="Normal" eu-es="Arrunta" fi-fi="Normaali" fr-ca="Normal" fr-fr="Normal" hu-hu="Norm\u00e1l" it-it="Normale" nb-no="Normal" nl-nl="Standaard" pl-pl="Normalny" pt-br="Normal" pt-pt="Normal" ru-ru="\u041e\u0431\u044b\u0447\u043d\u044b\u0439" sk-sk="Norm\u00e1lne" sl-si="Navadno" sv-se="Normal" tr-tr="Normal" vi-vn="th\u01b0\u01a1\u0300ng"
+file.84.0 type=1 index=0 sim=0 glyphs=4496 path=C:\u005cWINDOWS\u005cFONTS\u005cTAHOMA.TTF
+font.84.1 w=700 st=5 sy=0 sim=0 sym=0 m=0800,0801,01a7,0000,05d1,0463,ff70,00c9,02b1,00c9
+face.84.1 ca-es="Negreta" cs-cz="tu\u010dn\u00e9" da-dk="fed" de-de="Fett" el-gr="\u0388\u03bd\u03c4\u03bf\u03bd\u03b1" en-us="Bold" es-es="Negrita" es-es_tradnl="Negrita" es-mx="Negrita" eu-es="Lodia" fi-fi="Lihavoitu" fr-ca="Gras" fr-fr="Gras" hu-hu="F\u00e9lk\u00f6v\u00e9r" it-it="Grassetto" nb-no="Halvfet" nl-nl="Vet" pl-pl="Pogrubiony" pt-br="Negrito" pt-pt="Negrito" ru-ru="\u041f\u043e\u043b\u0443\u0436\u0438\u0440\u043d\u044b\u0439" sk-sk="Tu\u010dn\u00e9" sl-si="Krepko" sv-se="Fet" tr-tr="Kal\u0131n" vi-vn="\u0111\u00e2\u0323m"
+file.84.1 type=1 index=0 sim=0 glyphs=4496 path=C:\u005cWINDOWS\u005cFONTS\u005cTAHOMABD.TTF
+font.84.2 w=400 st=5 sy=1 sim=2 sym=0 m=0800,0801,01a7,0000,05d1,045d,ff56,0082,02b1,0082
+face.84.2 en-us="Oblique"
+file.84.2 type=1 index=0 sim=2 glyphs=4496 path=C:\u005cWINDOWS\u005cFONTS\u005cTAHOMA.TTF
+font.84.3 w=700 st=5 sy=1 sim=2 sym=0 m=0800,0801,01a7,0000,05d1,0463,ff70,00c9,02b1,00c9
+face.84.3 en-us="Bold Oblique"
+file.84.3 type=1 index=0 sim=2 glyphs=4496 path=C:\u005cWINDOWS\u005cFONTS\u005cTAHOMABD.TTF
+family.85 en-us="SimSun-ExtG"
+font.85.0 w=400 st=5 sy=0 sim=0 sym=0 m=0100,00dc,0024,0000,00b0,0075,ffe7,000f,0041,000c
+face.85.0 en-us="Regular"
+file.85.0 type=1 index=0 sim=0 glyphs=9852 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUNEXTG.TTF
+font.85.1 w=400 st=5 sy=1 sim=2 sym=0 m=0100,00dc,0024,0000,00b0,0075,ffe7,000f,0041,000c
+face.85.1 en-us="Oblique"
+file.85.1 type=1 index=0 sim=2 glyphs=9852 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUNEXTG.TTF
+font.85.2 w=700 st=5 sy=0 sim=1 sym=0 m=0100,00dc,0024,0000,00b0,0075,ffe7,000f,0041,000c
+face.85.2 en-us="Bold"
+file.85.2 type=1 index=0 sim=1 glyphs=9852 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUNEXTG.TTF
+font.85.3 w=700 st=5 sy=1 sim=3 sym=0 m=0100,00dc,0024,0000,00b0,0075,ffe7,000f,0041,000c
+face.85.3 en-us="Bold Oblique"
+file.85.3 type=1 index=0 sim=3 glyphs=9852 path=C:\u005cWINDOWS\u005cFONTS\u005cSIMSUNEXTG.TTF
+family.86 en-us="Cascadia Code"
+font.86.0 w=200 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.0 en-us="ExtraLight"
+file.86.0 type=1 index=0 sim=0 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIACODE.TTF
+font.86.1 w=200 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.1 en-us="ExtraLight"
+file.86.1 type=1 index=0 sim=0 glyphs=4319 path=CASCADIACODE.TTF
+font.86.2 w=200 st=5 sy=2 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.2 en-us="ExtraLight Italic"
+file.86.2 type=1 index=0 sim=0 glyphs=3076 path=CASCADIACODEITALIC.TTF
+font.86.3 w=300 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.3 en-us="Light"
+file.86.3 type=1 index=0 sim=0 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIACODE.TTF
+font.86.4 w=300 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.4 en-us="Light"
+file.86.4 type=1 index=0 sim=0 glyphs=4319 path=CASCADIACODE.TTF
+font.86.5 w=300 st=5 sy=2 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.5 en-us="Light Italic"
+file.86.5 type=1 index=0 sim=0 glyphs=3076 path=CASCADIACODEITALIC.TTF
+font.86.6 w=350 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.6 en-us="SemiLight"
+file.86.6 type=1 index=0 sim=0 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIACODE.TTF
+font.86.7 w=350 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.7 en-us="SemiLight"
+file.86.7 type=1 index=0 sim=0 glyphs=4319 path=CASCADIACODE.TTF
+font.86.8 w=350 st=5 sy=2 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.8 en-us="SemiLight Italic"
+file.86.8 type=1 index=0 sim=0 glyphs=3076 path=CASCADIACODEITALIC.TTF
+font.86.9 w=400 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.9 en-us="Regular"
+file.86.9 type=1 index=0 sim=0 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIACODE.TTF
+font.86.10 w=400 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.10 en-us="Regular"
+file.86.10 type=1 index=0 sim=0 glyphs=4319 path=CASCADIACODE.TTF
+font.86.11 w=400 st=5 sy=2 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.11 en-us="Italic"
+file.86.11 type=1 index=0 sim=0 glyphs=3076 path=CASCADIACODEITALIC.TTF
+font.86.12 w=600 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.12 en-us="SemiBold"
+file.86.12 type=1 index=0 sim=0 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIACODE.TTF
+font.86.13 w=600 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.13 en-us="SemiBold"
+file.86.13 type=1 index=0 sim=0 glyphs=4319 path=CASCADIACODE.TTF
+font.86.14 w=600 st=5 sy=2 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.14 en-us="SemiBold Italic"
+file.86.14 type=1 index=0 sim=0 glyphs=3076 path=CASCADIACODEITALIC.TTF
+font.86.15 w=700 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.15 en-us="Bold"
+file.86.15 type=1 index=0 sim=0 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIACODE.TTF
+font.86.16 w=700 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.16 en-us="Bold"
+file.86.16 type=1 index=0 sim=0 glyphs=4319 path=CASCADIACODE.TTF
+font.86.17 w=700 st=5 sy=2 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.17 en-us="Bold Italic"
+file.86.17 type=1 index=0 sim=0 glyphs=3076 path=CASCADIACODEITALIC.TTF
+font.86.18 w=200 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.18 en-us="ExtraLight Oblique"
+file.86.18 type=1 index=0 sim=2 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIACODE.TTF
+font.86.19 w=200 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.19 en-us="ExtraLight Oblique"
+file.86.19 type=1 index=0 sim=2 glyphs=4319 path=CASCADIACODE.TTF
+font.86.20 w=300 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.20 en-us="Light Oblique"
+file.86.20 type=1 index=0 sim=2 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIACODE.TTF
+font.86.21 w=300 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.21 en-us="Light Oblique"
+file.86.21 type=1 index=0 sim=2 glyphs=4319 path=CASCADIACODE.TTF
+font.86.22 w=350 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.22 en-us="SemiLight Oblique"
+file.86.22 type=1 index=0 sim=2 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIACODE.TTF
+font.86.23 w=350 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.23 en-us="SemiLight Oblique"
+file.86.23 type=1 index=0 sim=2 glyphs=4319 path=CASCADIACODE.TTF
+font.86.24 w=400 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.24 en-us="Oblique"
+file.86.24 type=1 index=0 sim=2 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIACODE.TTF
+font.86.25 w=400 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.25 en-us="Oblique"
+file.86.25 type=1 index=0 sim=2 glyphs=4319 path=CASCADIACODE.TTF
+font.86.26 w=600 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.26 en-us="SemiBold Oblique"
+file.86.26 type=1 index=0 sim=2 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIACODE.TTF
+font.86.27 w=600 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.27 en-us="SemiBold Oblique"
+file.86.27 type=1 index=0 sim=2 glyphs=4319 path=CASCADIACODE.TTF
+font.86.28 w=700 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.28 en-us="Bold Oblique"
+file.86.28 type=1 index=0 sim=2 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIACODE.TTF
+font.86.29 w=700 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.86.29 en-us="Bold Oblique"
+file.86.29 type=1 index=0 sim=2 glyphs=4319 path=CASCADIACODE.TTF
+family.87 en-us="Cascadia Mono"
+font.87.0 w=200 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.0 en-us="ExtraLight"
+file.87.0 type=1 index=0 sim=0 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIAMONO.TTF
+font.87.1 w=200 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.1 en-us="ExtraLight"
+file.87.1 type=1 index=0 sim=0 glyphs=4319 path=CASCADIAMONO.TTF
+font.87.2 w=200 st=5 sy=2 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.2 en-us="ExtraLight Italic"
+file.87.2 type=1 index=0 sim=0 glyphs=3076 path=CASCADIAMONOITALIC.TTF
+font.87.3 w=300 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.3 en-us="Light"
+file.87.3 type=1 index=0 sim=0 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIAMONO.TTF
+font.87.4 w=300 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.4 en-us="Light"
+file.87.4 type=1 index=0 sim=0 glyphs=4319 path=CASCADIAMONO.TTF
+font.87.5 w=300 st=5 sy=2 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.5 en-us="Light Italic"
+file.87.5 type=1 index=0 sim=0 glyphs=3076 path=CASCADIAMONOITALIC.TTF
+font.87.6 w=350 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.6 en-us="SemiLight"
+file.87.6 type=1 index=0 sim=0 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIAMONO.TTF
+font.87.7 w=350 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.7 en-us="SemiLight"
+file.87.7 type=1 index=0 sim=0 glyphs=4319 path=CASCADIAMONO.TTF
+font.87.8 w=350 st=5 sy=2 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.8 en-us="SemiLight Italic"
+file.87.8 type=1 index=0 sim=0 glyphs=3076 path=CASCADIAMONOITALIC.TTF
+font.87.9 w=400 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.9 en-us="Regular"
+file.87.9 type=1 index=0 sim=0 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIAMONO.TTF
+font.87.10 w=400 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.10 en-us="Regular"
+file.87.10 type=1 index=0 sim=0 glyphs=4319 path=CASCADIAMONO.TTF
+font.87.11 w=400 st=5 sy=2 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.11 en-us="Italic"
+file.87.11 type=1 index=0 sim=0 glyphs=3076 path=CASCADIAMONOITALIC.TTF
+font.87.12 w=600 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.12 en-us="SemiBold"
+file.87.12 type=1 index=0 sim=0 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIAMONO.TTF
+font.87.13 w=600 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.13 en-us="SemiBold"
+file.87.13 type=1 index=0 sim=0 glyphs=4319 path=CASCADIAMONO.TTF
+font.87.14 w=600 st=5 sy=2 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.14 en-us="SemiBold Italic"
+file.87.14 type=1 index=0 sim=0 glyphs=3076 path=CASCADIAMONOITALIC.TTF
+font.87.15 w=700 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.15 en-us="Bold"
+file.87.15 type=1 index=0 sim=0 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIAMONO.TTF
+font.87.16 w=700 st=5 sy=0 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.16 en-us="Bold"
+file.87.16 type=1 index=0 sim=0 glyphs=4319 path=CASCADIAMONO.TTF
+font.87.17 w=700 st=5 sy=2 sim=0 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.17 en-us="Bold Italic"
+file.87.17 type=1 index=0 sim=0 glyphs=3076 path=CASCADIAMONOITALIC.TTF
+font.87.18 w=200 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.18 en-us="ExtraLight Oblique"
+file.87.18 type=1 index=0 sim=2 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIAMONO.TTF
+font.87.19 w=200 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.19 en-us="ExtraLight Oblique"
+file.87.19 type=1 index=0 sim=2 glyphs=4319 path=CASCADIAMONO.TTF
+font.87.20 w=300 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.20 en-us="Light Oblique"
+file.87.20 type=1 index=0 sim=2 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIAMONO.TTF
+font.87.21 w=300 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.21 en-us="Light Oblique"
+file.87.21 type=1 index=0 sim=2 glyphs=4319 path=CASCADIAMONO.TTF
+font.87.22 w=350 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.22 en-us="SemiLight Oblique"
+file.87.22 type=1 index=0 sim=2 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIAMONO.TTF
+font.87.23 w=350 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.23 en-us="SemiLight Oblique"
+file.87.23 type=1 index=0 sim=2 glyphs=4319 path=CASCADIAMONO.TTF
+font.87.24 w=400 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.24 en-us="Oblique"
+file.87.24 type=1 index=0 sim=2 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIAMONO.TTF
+font.87.25 w=400 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.25 en-us="Oblique"
+file.87.25 type=1 index=0 sim=2 glyphs=4319 path=CASCADIAMONO.TTF
+font.87.26 w=600 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.26 en-us="SemiBold Oblique"
+file.87.26 type=1 index=0 sim=2 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIAMONO.TTF
+font.87.27 w=600 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.27 en-us="SemiBold Oblique"
+file.87.27 type=1 index=0 sim=2 glyphs=4319 path=CASCADIAMONO.TTF
+font.87.28 w=700 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.28 en-us="Bold Oblique"
+file.87.28 type=1 index=0 sim=2 glyphs=1780 path=C:\u005cWINDOWS\u005cFONTS\u005cCASCADIAMONO.TTF
+font.87.29 w=700 st=5 sy=1 sim=2 sym=0 m=0800,076c,01e0,0000,058c,0424,ff9c,0064,027c,0064
+face.87.29 en-us="Bold Oblique"
+file.87.29 type=1 index=0 sim=2 glyphs=4319 path=CASCADIAMONO.TTF
+family.88 en-us="Marlett"
+font.88.0 w=500 st=5 sy=0 sim=0 sym=1 m=0800,0800,0000,0000,0599,0400,0000,0092,0000,0092
+face.88.0 en-us="Regular"
+file.88.0 type=1 index=0 sim=0 glyphs=41 path=C:\u005cWINDOWS\u005cFONTS\u005cMARLETT.TTF
+font.88.1 w=500 st=5 sy=1 sim=2 sym=1 m=0800,0800,0000,0000,0599,0400,0000,0092,0000,0092
+face.88.1 en-us="Oblique"
+file.88.1 type=1 index=0 sim=2 glyphs=41 path=C:\u005cWINDOWS\u005cFONTS\u005cMARLETT.TTF
+font.88.2 w=700 st=5 sy=0 sim=1 sym=1 m=0800,0800,0000,0000,0599,0400,0000,0092,0000,0092
+face.88.2 en-us="Bold"
+file.88.2 type=1 index=0 sim=1 glyphs=41 path=C:\u005cWINDOWS\u005cFONTS\u005cMARLETT.TTF
+font.88.3 w=700 st=5 sy=1 sim=3 sym=1 m=0800,0800,0000,0000,0599,0400,0000,0092,0000,0092
+face.88.3 en-us="Bold Oblique"
+file.88.3 type=1 index=0 sim=3 glyphs=41 path=C:\u005cWINDOWS\u005cFONTS\u005cMARLETT.TTF
+dwfonts: done

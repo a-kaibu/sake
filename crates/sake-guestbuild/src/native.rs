@@ -1,0 +1,125 @@
+//! CI の Windows のジョブが、選んだゲストを確かめるために実機で動かすゲストの選び方。
+
+/// 選ぶ前のゲスト (一覧の golden のあるもの)。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Candidate<'a> {
+    /// guest/<名前>.c の名前。
+    pub name: &'a str,
+    /// 窓か入力を扱えるゲストか ([`uses_the_desktop`])。
+    pub desktop: bool,
+}
+
+/// user32 の名前 (ゲストが link しても LoadLibrary で読んでも、実行ファイルにこの名前が入る)。
+const USER32: &[u8] = b"user32";
+
+/// 実行ファイル `exe` が窓か入力を扱えるか。前のゲストの窓と入力は、後のゲストが前面を取れるかを決める。
+#[must_use]
+pub fn uses_the_desktop(exe: &[u8]) -> bool {
+    exe.windows(USER32.len()).any(|bytes| bytes.eq_ignore_ascii_case(USER32))
+}
+
+/// 一覧で初めて入力を送るゲスト。Windows は、最後の入力を受けたプロセスでなければ前面を取らせない。
+pub const FIRST_INPUT: &str = "input";
+
+/// 選んだ窓か入力を扱うゲストの前に、何を動かすか。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Before {
+    /// 何も動かさない (sake の実ホストは、前の実行の窓と入力を知らない)。
+    Nothing,
+    /// 初めて入力を送るゲスト ([`FIRST_INPUT`]) だけ。ほとんどのゲストはこれで記録と同じ状態になる。
+    Input,
+    /// 一覧で前にある窓か入力を扱うゲストの全て。記録を測ったときと同じ状態になる。
+    All,
+}
+
+/// `chosen` を確かめるのに要るかもしれないゲスト (一覧の順の `names` のうち、[`native_run`] へ渡す前に作っておくもの)。
+#[must_use]
+pub fn needed<'a>(names: &[&'a str], chosen: &[&str], before: Before) -> Vec<&'a str> {
+    let last = names.iter().rposition(|name| chosen.contains(name));
+    let earlier = |at: usize, name: &str| match before {
+        Before::Nothing => false,
+        Before::Input => name == FIRST_INPUT,
+        Before::All => last.is_some_and(|last| at < last),
+    };
+    let mut found = Vec::new();
+    for (at, name) in names.iter().enumerate() {
+        if chosen.contains(name) || earlier(at, name) {
+            found.push(*name);
+        }
+    }
+    found
+}
+
+/// `chosen` を確かめるために Windows 実機で動かすゲスト (`guests` の順)。窓か入力を扱うゲストを選べば、一覧でその前にある窓か入力を
+/// 扱うゲストのうち `before` のものも選ぶ。
+#[must_use]
+pub fn native_run<'a>(guests: &[Candidate<'a>], chosen: &[&str], before: Before) -> Vec<&'a str> {
+    let last = guests.iter().rposition(|guest| guest.desktop && chosen.contains(&guest.name)).unwrap_or(0);
+    let prepares = |guest: &Candidate<'_>| match before {
+        Before::Nothing => false,
+        Before::Input => guest.name == FIRST_INPUT,
+        Before::All => true,
+    };
+    let mut run = Vec::new();
+    for (at, guest) in guests.iter().enumerate() {
+        if chosen.contains(&guest.name) || (guest.desktop && at < last && prepares(guest)) {
+            run.push(guest.name);
+        }
+    }
+    run
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Before, Candidate, native_run, needed, uses_the_desktop};
+
+    const LIST: [Candidate<'_>; 5] = [
+        Candidate { name: "input", desktop: true },
+        Candidate { name: "files", desktop: false },
+        Candidate { name: "loaded", desktop: true },
+        Candidate { name: "shown", desktop: true },
+        Candidate { name: "after", desktop: true },
+    ];
+
+    /// 要るものだけを作って選んだ結果。全てを作って選んだ結果と同じでなければならない。
+    fn names(chosen: &[&str], before: Before) -> Vec<&'static str> {
+        let built = needed(&LIST.map(|guest| guest.name), chosen, before);
+        let run = native_run(&LIST.into_iter().filter(|guest| built.contains(&guest.name)).collect::<Vec<_>>(), chosen, before);
+        assert_eq!(run, native_run(&LIST, chosen, before));
+        run
+    }
+
+    #[test]
+    fn a_window_guest_runs_after_every_earlier_window_guest() {
+        assert_eq!(names(&["shown"], Before::All), ["input", "loaded", "shown"]);
+        assert_eq!(names(&["shown", "files"], Before::All), ["input", "files", "loaded", "shown"]);
+        assert_eq!(names(&["input"], Before::All), ["input"]);
+    }
+
+    #[test]
+    fn a_window_guest_first_runs_after_the_first_input_alone() {
+        assert_eq!(names(&["shown"], Before::Input), ["input", "shown"]);
+        assert_eq!(names(&["loaded", "after"], Before::Input), ["input", "loaded", "after"]);
+        assert_eq!(names(&["input"], Before::Input), ["input"]);
+    }
+
+    #[test]
+    fn on_sake_only_the_chosen_guests_run() {
+        assert_eq!(names(&["shown", "files"], Before::Nothing), ["files", "shown"]);
+    }
+
+    #[test]
+    fn a_guest_without_windows_runs_alone() {
+        for before in [Before::Nothing, Before::Input, Before::All] {
+            assert_eq!(names(&["files"], before), ["files"]);
+            assert_eq!(names(&[], before), [""; 0]);
+        }
+    }
+
+    #[test]
+    fn the_desktop_is_found_by_the_name_of_its_dll() {
+        assert!(uses_the_desktop(b"..USER32.dll.."));
+        assert!(uses_the_desktop(b"..user32.dll.."));
+        assert!(!uses_the_desktop(b"..KERNEL32.dll.."));
+    }
+}
