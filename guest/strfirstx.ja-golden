@@ -1,0 +1,7 @@
+StrStrIA.nothing found=0x00000000 error=0x000004d2
+StrRStrIA.empty found=0x00000000 error=0x000004d2
+StrStrA.empty found=0x00000000 error=0x000036b7
+StrStrA.missing found=0x00000000 error=0x000004d2
+StrStrA.short found=0x00000000 error=0x00000000
+StrStrA.second found=0x00000000 error=0x000004d2
+StrStrIA found=0x00000000 error=0x000004d2

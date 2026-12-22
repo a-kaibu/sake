@@ -408,6 +408,7 @@ pub const RULES: &[Rule] = &[
     crate::apc_free::RULE,
     crate::lent_objects::RULE,
     crate::last_input::RULE,
+    crate::masked_oracles::RULE,
     crate::top_family::RULE,
     crate::miss_links::RULE,
     crate::kept_links::RULE,

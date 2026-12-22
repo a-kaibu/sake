@@ -179,6 +179,7 @@ directory_name_answer	1	directory_answer の全 u32 の名前の長さと大き�
 directory_security_fields	1	descriptor_field・plain_descriptor: 全ての u32 の番地と 4 バイト
 division_brackets_the_quotient	1	床と天井への除算 (win/division.rs)。0 でない全ての i8 の除数と全ての i8 の値 (最小値 ÷ -1 を除く)。i32・i64・i128 は同じマクロの本体 (試験 floor_and_ceil_bracket_the_quotient が確かめる)
 divisions_never_panic_and_stay_in_size	1	両方の幅、符号の有無、全ての 64 ビットの値の組
+dll_version_words	1	dllversion の words: 任意の cbSize と版。20 と 32 の大きさだけを受け、書く語の数は大きさの中
 drive_names	5	3 バイトまでの全ての名前
 drive_root_forms	5	drive_root の長さ 0..4 の全バイト列。空・根・他のドライブ・C: の下・未測定の分け方。
 drive_strings_answers	1	任意の 32 ビットの大きさ
@@ -198,6 +199,7 @@ dsound_playback_cursor	1	再生中のバイト位置。非ループは任意の 
 dsound_primary_access	1	primary_access: 全ての 32 ビットの協調レベル
 dsound_primary_flags	33	旗 u32 全域・記述の形 2 通り
 dsound_stage	1	装置の段 2 通り
+duplicate_sizes	1	blocks の duplicate_size: 任意の長さ。終わりの 0 まで入る大きさで、32 ビットに収まらなければ拒む
 event_mark_counts	1	2 つの変え方
 expand_fit_rule	1	expand::fit: 任意の UTF-16 の単位の数・バイトの数・書き先の大きさ。三つの答えと 32 ビットの終わり
 f80_add_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
@@ -207,6 +209,10 @@ f80_log_and_exp_never_panic	1	全ての 80 ビットの値と方向での FYL2X�
 f80_mul_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
 f80_scale_never_panics	1	全ての 80 ビットの値の組と丸めの方向での FSCALE。±0 でずらした正規化数はそのまま。値は実機の比較
 f80_sqrt_never_panics	1	全ての 80 ビットの値、全ての精度と丸めの方向。整数の平方根は任意の値に置き換える (値は TestFloat の比較と isqrt_is_the_floor_root)
+fdsa_deletes	1	fdsa の Array::holds: 任意の構造体と番号
+fdsa_inserts	1	fdsa の Array::insert: 任意の構造体と番号。位置の掛け算の比べは数が 12 ビットの範囲
+fdsa_round_trip	17	fdsa の構造体の任意の 16 バイト
+fdsa_starts	1	fdsa の started: 大きさ・伸ばす数・数が 8 ビットの範囲の全ての組と任意の番地
 fields_do_not_carry	7	6 バイトの全ての内容、全ての位置・番地・書き方、足し込むかどうか
 fields_never_pass_the_end	8	6 バイトまでの全てのバイト列と全ての位置
 file_attribute_bits_of_files	1	一時ファイルかの両方
@@ -215,9 +221,17 @@ file_lock_words	1	位置と長さの四つの語の全ての u32
 file_read_completion_selects_only_reported_prefix	1	ReadFile の終端処理に渡った 0..32 バイト、任意の転送量と成否。失敗時は書かず、成功時は転送量の長さの同じ先頭を選ぶ。ゲストメモリの書込み、カーネルの要求量、C のバッファ変換を除く。
 file_span_collisions	1	任意の二つの範囲 (位置と長さの全ての u64)
 file_time_order_is_unsigned_and_antisymmetric	1	任意の二つの u64 の FILETIME
+find_alone_pairs	4	find::rules の begins_alone: 長さ 1 と 2 の任意の字の列と探す側。初めの字が違えば比べない、同じ字は並べ方を使わない、終わりは無視される字とだけ同じ
 find_child_start	1	enumerate::search_start: NULL と任意の位置、usize の終わり
 find_dot_entries	1	二つの真偽
+find_equal_one	4	find::rules の begins: 長さ 1 の任意の字 (仲間・働き・印の組・前の種類が任意) の列と、長さ 1 と 2 の任意の探す側、二つの選び方。止まらない、平らな字だけなら仲間で決まる、自分と空の列とは同じ
+find_equal_two	4	find::rules の begins: 長さ 2 の任意の字の列と、長さ 1 と 2 の任意の探す側、二つの選び方。止まらない、平らな字だけなら仲間で決まる、自分と空の列とは同じ
+find_first_errors	1	二つの準備と StrStrA かの全ての組の、初めての準備の後の最後のエラー
 find_handles_given	1	任意の 32 ビットのハンドルと、渡した数
+find_last_offsets	2	StrRStrI の終わりの引数の位置: 任意の文字列の初めと終わりの番地と長さ、A と W。文字列の中の単位の境だけを受ける
+find_mark_groups	2	find::rules の mark_group と before: 任意の単位と二つの版。長音と繰り返しの印の組と、かな・漢字・英字の種類
+find_same_weight	2	find::rules の same・after・same_alone: 任意の二つの字と前の様子。左右を入れ替えても同じ、同じ単位は同じ、平らな字は仲間で決まる
+find_window_lengths	3	find の Piece::width と units_of: 任意の一字の、16 ビットに収まる任意の位置
 findwin_title_fold	28	enumerate::folded_title: 1252 の任意の 2 バイトの題の二つ
 float_comparisons_agree_with_ieee	4	全ての倍精度の値の組 (NaN も)
 float_narrowing_agrees_with_ieee	4	全ての倍精度の値から単精度へ、最も近い偶数への丸め
@@ -432,6 +446,7 @@ ole_reference_added	1	参照の数の全ての u32
 ole_release_count	1	IStream::Release・IPicture::Release の参照の数の減らし方。任意の u32 の参照の数。表の検索、区画の解放、ビットマップと HGLOBAL の後始末を除く。
 ole_release_rule	1	coinit::ole_release: OLE と COM の回数の全ての u32 の組
 only_minus_one_continues	1	任意の 32 ビットの答え
+os_kinds	1	identity の os_answer: 任意の種類と、一度だけの準備をしたかの全ての組
 packed_header_rules	1	52 バイトの全ての見出し
 packed_rle_rules	5	6 バイトの全ての符号と二つの符号の幅 (3×2 の画像)
 page_boundaries_are_the_nearest	1	全ての 64 ビットの番地
@@ -492,6 +507,7 @@ resource_spans_stay_in_the_file	1	全てのファイルの長さ・区画の番�
 resource_wide_ascii_units	1	全ての UTF-16 の語
 reversals_agree_with_the_model_of_arm	5	RBIT・REV・REV16・REV32 の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 rich_class_info_words	7	richedit::class_info_words: 任意の手続き・追加のバイト・名前。11 の欄
+search_places	1	search の番号を引く規則
 section_init_and_delete	33	InitializeCriticalSection・DeleteCriticalSection の初期化した構造の 24 バイトと、前の合図を手放してよいか、記録の置き場のアドレス (sync.rs の section_image・unwaited・record_at)。2^30 未満の全ての待つ数と下 2 ビット、全ての待ったまま終わった数、全ての置き場と番号。kome の合図の作成・手放しとゲストのメモリへの書き込みを除く
 section_specs_follow_the_measured_table	6	CreateFileMappingA の保護の指定の全ての 32 ビットの値
 section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つときの SpinCount と記録を付けるかと記録の 32 バイト (sync.rs の waiters・woken が使う handed・contended・record_image)。2^30 未満の全ての待つ数と下 2 ビット、全ての待機の結果、全ての SpinCount、全てのセクションとつなぎ。kome の合図の操作と待つスレッドの登録を除く
@@ -503,6 +519,8 @@ seh_block_round_trip	29	配送の状態の全ての欄と、置く番地の全�
 seh_print_records	17	text_record: 任意の番号・番地・単位の数
 selectors_name_their_place	1	全ての位置と、セグメントレジスタの全ての値
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
+shared_locks	1	blocks の、共有ブロックの番地とハンドルの行き来
+shared_owners	1	blocks の owner_of: 任意のプロセスの番号
 shell_execute_answer	2	全てのハンドル
 shell_execute_command	8	2 バイトの名前と引数の全て
 shell_execute_file	9	8 バイトまでの全ての名前
@@ -551,6 +569,14 @@ unhandled_filter_answer	1	未処理の例外の関数の答えの全ての 32 �
 unmap_answers_follow_the_measured_table	1	UnmapViewOfFile が見つける確保の全ての種類
 unsigned_division_is_exact_in_8_bits	1	8 ビットの全ての被除数と除数 (16・32 ビットは性質試験と実 CPU との比較)
 unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
+url_answers	1	url の part_of と fitted: 任意の部分の番号、長さ、大きさ
+url_applied_flags	8	url::rules の applied: 任意の 4 単位の列と任意の旗
+url_drives	1	url::rules の is_drive と is_file: 任意の 3 単位の列
+url_fragments	7	url::rules の fragment と ends_with_dots: 任意の 5 単位の列
+url_part_spans	6	url::rules の authority: // の後の任意の 3 単位、全ての種類と部分
+url_scheme_ends	6	url::rules の scheme_end: 任意の 5 単位の列
+url_units	1	url::rules の字の種類と書き方: 任意の単位
+url_words	5	url::rules の starts_with: 任意の 3 単位の列と二つの語
 user32_shown	2	user32 visible create shown
 user32_shutdown_reason	2	終了を止める理由の有無と操作の全組
 user_absolute_pixel	1	全ての 32 ビットの座標と画面の長さ
