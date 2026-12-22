@@ -33,10 +33,10 @@
 
 ## gdi32 (解消方針: port の測定意味論を優先)
 
-- 破線ペンと位相の引き継ぎ (dash_is_solid・dash_lit・draw_styled_line の start 返し) — lines キャンペーン。
-  上流は破線を unsupported。篩型は未整備 — flux-signed が要るので要追随
-- ExtCreateRegion の xform の角変換 (半は上へ丸め・軸平行のみ) — port 専用プローブ測定
-- regions の +8 先読み (extrgn.wild/edge)・読めない点の graceful-0 (SEH 測定)
+- ~~破線ペンと位相の引き継ぎ~~ **解消** (PR #221・devin/port-dash): gdidash プローブの実機測定で「位相は常に 0」「弧は実線」は覆た — 位相は DC が持ち LineTo・PolylineTo は書き戻し、MoveToEx は 0 に戻し、Polyline・多角形は 0 から書き戻し、矩形は右上から反時計回りで書き戻さず、弧も破線。guest/gdidash.golden で三者一致
+  (元の記述: 上流は破線を unsupported だった)
+- ExtCreateRegion の xform の角変換 — **深井戸と確定** (PR #205 の調査): 参照実装の round-half-up は実機と合わない (同じ 3.5 が正の移動で 4・負の移動で 3)。28 症例の生データと反証済み規則は upstream docs/measured/gdi32.md — win32k の逆アセンブリか系統的掃引が要る
+- ~~regions の +8 先読み・読めない点の graceful-0~~ **解消** (PR #213・devin/port-membad): extrgn の +8 先読みと点の列の graceful は gdibadptr.golden で三者一致。残るのは xform の角変換だけ (参照実装も実機と合わない深井戸 — upstream docs/measured/gdi32.md に 28 症例の生データ)
 - arc_direction の円弧の向き
 - 上流の `dc` 引数つき draw_styled_line など、呼び出し側の型の齟齬はコンパイルで洗う
 
@@ -56,17 +56,17 @@
 
 upstream main は kikizake lines 673/673・pixel 48/48・region スコープ内 421/421 を自力で通す。
 統合を単純にするため draw/* は上流に揃えた。再適用すべき port の差分:
-- **破線ペンの位相の引き継ぎ** (draw_styled_line が start を返し PolylineTo で連続) — 上流が lines を
-  通すなら不要かもしれないが、位相の連続性を直接測るケースで検証すること
-- **pen_frame の dash_is_solid** (弧・弦・扇では破線を実線として描く)
-- **regions.rs**: ExtCreateRegion の xform 角変換・+8 先読み・読めない点の graceful-0、
+- ~~破線ペンの位相の引き継ぎ~~ **解消** (PR #221 — 上記)
+
+- ~~pen_frame の dash_is_solid~~ **解消** (PR #221 — 実機では弧・弦は破線になる。実線化は参照実装の誤りだった)
+- ~~**regions.rs** の建設家族~~ **解消** (PR #205・devin/port-region): ceil 走査の統一・CreateRoundRectRgn・楕円の縮退で 606/658 (残りは参照と同じ深井戸)。残件: xform の角変換は深井戸のまま。元の記述:: ExtCreateRegion の xform 角変換・+8 先読み・読めない点の graceful-0、
   CreatePolyPolygonRgn 系 — kikizake region-full 測定で上流は poly/round/ellipse/rround 建設家族が
   落ちる (200/658、途中で停止) — region 建設は上流に無い大きな領域
 
 ## 上流で統一した追加ファイル (再適用パスで port の測定を戻す)
 
-- **regions.rs**: ExtCreateRegion xform・+8 読み・PolyPolygon 建設家族 (前述)
-- **device.rs**: mono_brush の Bayer 8x8 順序ディザ全規則 (輝度=(77R+151G+28B)/256、
-  敷居 4xBAYER[y][x]+3 — smg/smr/smn/smb 全掃引で確定) — 上流は 2 色市松だけ
+- ~~**regions.rs**~~ **解消** (PR #205/#213 — 前述。xform の角変換だけ深井戸として残る)
+- ~~device.rs: mono_brush の Bayer 8x8 順序ディザ~~ **解消** (PR #214・devin/port-bayer): 輝度の規則と網かけの snap は devbitmap.golden で三者一致。ビットマップのブラシは halftone のパイプラインの別機構と判明し unsupported のまま (docs/measured/gdi32.md)
+
 - **text/ttf.rs**: face_offsets (TTC)・family_names の言語ごとの収集 — 上流は sysface に統合済み
 - **text/draw.rs**: encoding/cp932 の単位走査 — 上流の units 機構に再適合が要る
