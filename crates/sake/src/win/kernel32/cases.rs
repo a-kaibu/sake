@@ -95,6 +95,8 @@ cases! {
         LoadCountOverflow = "2^32 回重ねて読み込む",
         LoadExUnmeasuredModule = "LoadLibraryExW で測っていない、互換層が作る DLL か KnownDLLs の名前",
         MaskForNonThread = "スレッドでないハンドルに割り当てられないマスク",
+        MessageTextUnmeasured = "FormatMessage へ渡した、測っていない書式か長すぎる文",
+        MessageTextUnreadable = "FormatMessage へ渡した、読めない文か引数",
         MessageBufferUnwritable = "FormatMessage の書けない入れ物",
         MessageCutInsideChar = "FormatMessageA で入れ物の終わりが二バイトの文字の途中に来る",
         MessageFlagsUnmeasured = "FormatMessage の測っていない旗 (FROM_SYSTEM と IGNORE_INSERTS の無い旗、幅 0・0xFF の他)",

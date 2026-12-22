@@ -289,6 +289,8 @@ impl WinError {
     pub const RESOURCE_ENUM_USER_STOP: WinError = WinError(15106);
     /// WSANOTINITIALISED (WSAStartup の前か、全て WSACleanup した後の WSACleanup。guest/wsastart.golden)
     pub const WSA_NOT_INITIALISED: WinError = WinError(10093);
+    /// WSAHOST_NOT_FOUND (誰も答えない名前の getaddrinfo、guest/netname.golden)
+    pub const WSA_HOST_NOT_FOUND: WinError = WinError(11001);
 }
 
 /// STATUS_ACCESS_VIOLATION

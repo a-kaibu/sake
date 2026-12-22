@@ -4469,6 +4469,16 @@ about = "Unity のプレイヤーが前面のウィンドウの鎖を毎枚合�
 golden = true
 
 [[guest]]
+name = "netname"
+about = "答える者のいない名前の getaddrinfo のゲスト (`guest/netname.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
+name = "fmtinsert"
+about = "渡した文へ差し込む FormatMessageW のゲスト (`guest/fmtinsert.c`、体験版 35b2 の Unity)。"
+golden = true
+
+[[guest]]
 name = "dxgimodes"
 about = "IDXGIOutput の画面の設定の一覧のゲスト (`guest/dxgimodes.c`、体験版 35b2 の Unity)。"
 golden = true

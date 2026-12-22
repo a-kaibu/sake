@@ -32,15 +32,15 @@ const NARROW: [(u32, &str); 3] = [
     (1400, "8345834283938368834520836e83938368838b82aa96b38cf882c582b781420d0a"),
 ];
 
-fn japanese(id: u32) -> String {
+fn japanese(id: u32) -> Vec<u16> {
     match find(id, Language::Japanese) {
         Found::Text(text) => ended(text, Ending::Line),
-        Found::Absent | Found::Unmeasured => String::new(),
+        Found::Absent | Found::Unmeasured => Vec::new(),
     }
 }
 
 fn hex(bytes: &[u8]) -> String {
-    bytes.iter().fold(String::new(), |mut text, byte| {
+    bytes.iter().fold(Vec::new(), |mut text, byte| {
         text.push_str(&format!("{byte:02x}"));
         text
     })
