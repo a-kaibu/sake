@@ -24,7 +24,7 @@ const REQUIRED: [&str; 16] = [
 ];
 
 /// ワークスペースの外で clippy にかける Rust (CI の lint の job が同じ一覧を回す)。
-pub(crate) const OUTSIDE_MANIFESTS: [&str; 4] = ["checks/x86-oracle/Cargo.toml", "checks/testfloat/Cargo.toml", "fuzz/Cargo.toml", "checks/arm64-oracle/Cargo.toml"];
+pub(crate) const OUTSIDE_MANIFESTS: [&str; 5] = ["checks/arm64-oracle/Cargo.toml", "checks/x86-oracle/Cargo.toml", "checks/testfloat/Cargo.toml", "checks/sst/Cargo.toml", "fuzz/Cargo.toml"];
 
 /// ワークスペースの外でも誤りにする clippy の組。
 const OUTSIDE_REQUIRED: [&str; 3] = [

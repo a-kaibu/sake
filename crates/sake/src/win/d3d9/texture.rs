@@ -7,7 +7,6 @@ use super::bits::{A8R8G8B8, X8R8G8B8, full_chain, level_size};
 use super::device::USAGE_RENDERTARGET;
 use super::image::{Image, POOL_DEFAULT, POOL_MANAGED, POOL_SYSTEMMEM, Pixels, Shape, Spot, lock_image, put_words, unlock_image};
 use super::object::{Kind, Surface, give_child, new_object, retain};
-use super::update::Dirty;
 use super::{D3D_OK, D3d9, INVALIDCALL};
 use crate::end::End;
 use crate::guest::Va;
@@ -15,6 +14,8 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d9Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::Dirty;
+use crate::win::geom::Rect;
 use crate::win::state;
 
 /// D3DUSAGE_DYNAMIC。
@@ -45,7 +46,7 @@ pub(super) struct Texture {
     /// 段 (0 が最も大きい)。
     levels: Vec<Level>,
     /// 一番大きい段の、最後の UpdateTexture から書き換えた所。
-    pub(super) dirty: Dirty,
+    pub(super) dirty: Dirty<Rect<u32>>,
 }
 
 impl Texture {
@@ -177,7 +178,7 @@ fn build_levels(ctx: &mut Ctx<'_, '_, D3d9>, shapes: &[Shape]) -> Result<(Option
         starts.push(total);
         total = total.checked_add(shape.bytes()?).ok_or(state("テクスチャの全ての段のバイト数"))?;
     }
-    let base = super::needs::allocate_resource(ctx, total)?;
+    let base = ctx.surface_memory(total)?;
     let mut levels = Vec::with_capacity(shapes.len());
     for (shape, start) in shapes.iter().zip(starts) {
         let at = base.get().checked_add(start).ok_or(state("テクスチャの段の番地"))?;

@@ -3,6 +3,246 @@
 
 [[check]]
 apis = [
+    "d3d8!Direct3DCreate8",
+]
+clauses = []
+kani = "d3d8_versions"
+domain = "受ける版の番号。オブジェクトを作ることは guest/d3d8caps.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::AddRef", "d3d8!IDirect3D8::Release", "d3d8!IDirect3DCubeTexture8::AddRef",
+    "d3d8!IDirect3DCubeTexture8::Release", "d3d8!IDirect3DDevice8::AddRef", "d3d8!IDirect3DDevice8::Release",
+    "d3d8!IDirect3DIndexBuffer8::AddRef", "d3d8!IDirect3DIndexBuffer8::Release", "d3d8!IDirect3DSurface8::AddRef",
+    "d3d8!IDirect3DSurface8::Release", "d3d8!IDirect3DSwapChain8::AddRef", "d3d8!IDirect3DSwapChain8::Release",
+    "d3d8!IDirect3DTexture8::AddRef", "d3d8!IDirect3DTexture8::Release", "d3d8!IDirect3DVertexBuffer8::AddRef",
+    "d3d8!IDirect3DVertexBuffer8::Release", "d3d8!IDirect3DVolume8::AddRef", "d3d8!IDirect3DVolume8::Release",
+    "d3d8!IDirect3DVolumeTexture8::AddRef", "d3d8!IDirect3DVolumeTexture8::Release",
+]
+clauses = []
+kani = "d3d8_reference_counts"
+domain = "参照の数を一つ増やす・減らすことと、持ち主の参照の動きと、消えるとき。消すときの連なりは guest/d3d8init.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::CheckDepthStencilMatch", "d3d8!IDirect3D8::CheckDeviceMultiSampleType",
+    "d3d8!IDirect3D8::CheckDeviceType", "d3d8!IDirect3D8::GetDeviceCaps", "d3d8!IDirect3DDevice8::GetDeviceCaps",
+]
+clauses = []
+kani = "d3d8_adapter_answers"
+domain = "表に無い問いを答えないこと。答えの値は guest/d3d8caps.c・d3d8init.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::CheckDeviceFormat",
+    "d3d8!Direct3DCreate8", "d3d8!IDirect3D8::GetAdapterCount", "d3d8!IDirect3D8::GetAdapterIdentifier",
+    "d3d8!IDirect3D8::GetAdapterMonitor", "d3d8!IDirect3D8::QueryInterface", "d3d8!IDirect3D8::RegisterSoftwareDevice",
+    "d3d8!IDirect3DCubeTexture8::AddDirtyRect", "d3d8!IDirect3DCubeTexture8::FreePrivateData", "d3d8!IDirect3DCubeTexture8::GetCubeMapSurface",
+    "d3d8!IDirect3DCubeTexture8::GetDevice", "d3d8!IDirect3DCubeTexture8::GetLOD", "d3d8!IDirect3DCubeTexture8::GetLevelCount",
+    "d3d8!IDirect3DCubeTexture8::GetPriority", "d3d8!IDirect3DCubeTexture8::GetPrivateData", "d3d8!IDirect3DCubeTexture8::GetType",
+    "d3d8!IDirect3DCubeTexture8::PreLoad", "d3d8!IDirect3DCubeTexture8::QueryInterface", "d3d8!IDirect3DCubeTexture8::SetLOD",
+    "d3d8!IDirect3DCubeTexture8::SetPriority", "d3d8!IDirect3DCubeTexture8::SetPrivateData", "d3d8!IDirect3DCubeTexture8::UnlockRect",
+    "d3d8!IDirect3DDevice8::BeginScene", "d3d8!IDirect3DDevice8::DeletePatch", "d3d8!IDirect3DDevice8::DeletePixelShader",
+    "d3d8!IDirect3DDevice8::DeleteVertexShader", "d3d8!IDirect3DDevice8::EndScene", "d3d8!IDirect3DDevice8::GetAvailableTextureMem",
+    "d3d8!IDirect3DDevice8::GetBackBuffer", "d3d8!IDirect3DDevice8::GetClipStatus", "d3d8!IDirect3DDevice8::GetCreationParameters",
+    "d3d8!IDirect3DDevice8::GetDepthStencilSurface", "d3d8!IDirect3DDevice8::GetDirect3D", "d3d8!IDirect3DDevice8::GetGammaRamp",
+    "d3d8!IDirect3DDevice8::GetInfo", "d3d8!IDirect3DDevice8::GetPaletteEntries", "d3d8!IDirect3DDevice8::GetPixelShaderFunction",
+    "d3d8!IDirect3DDevice8::GetRenderTarget", "d3d8!IDirect3DDevice8::GetVertexShaderDeclaration", "d3d8!IDirect3DDevice8::GetVertexShaderFunction",
+    "d3d8!IDirect3DDevice8::Present", "d3d8!IDirect3DDevice8::QueryInterface", "d3d8!IDirect3DDevice8::ResourceManagerDiscardBytes",
+    "d3d8!IDirect3DDevice8::SetClipStatus", "d3d8!IDirect3DDevice8::SetCursorProperties", "d3d8!IDirect3DDevice8::SetGammaRamp",
+    "d3d8!IDirect3DDevice8::SetPaletteEntries", "d3d8!IDirect3DDevice8::SetRenderTarget", "d3d8!IDirect3DDevice8::ShowCursor",
+    "d3d8!IDirect3DDevice8::TestCooperativeLevel", "d3d8!IDirect3DDevice8::ValidateDevice", "d3d8!IDirect3DIndexBuffer8::FreePrivateData",
+    "d3d8!IDirect3DIndexBuffer8::GetDevice", "d3d8!IDirect3DIndexBuffer8::GetPriority", "d3d8!IDirect3DIndexBuffer8::GetPrivateData",
+    "d3d8!IDirect3DIndexBuffer8::GetType", "d3d8!IDirect3DIndexBuffer8::Lock", "d3d8!IDirect3DIndexBuffer8::PreLoad",
+    "d3d8!IDirect3DIndexBuffer8::QueryInterface", "d3d8!IDirect3DIndexBuffer8::SetPriority", "d3d8!IDirect3DIndexBuffer8::SetPrivateData",
+    "d3d8!IDirect3DIndexBuffer8::Unlock", "d3d8!IDirect3DSurface8::FreePrivateData", "d3d8!IDirect3DSurface8::GetDevice",
+    "d3d8!IDirect3DSurface8::GetPrivateData", "d3d8!IDirect3DSurface8::QueryInterface", "d3d8!IDirect3DSurface8::SetPrivateData",
+    "d3d8!IDirect3DSurface8::UnlockRect", "d3d8!IDirect3DSwapChain8::GetBackBuffer", "d3d8!IDirect3DSwapChain8::Present",
+    "d3d8!IDirect3DSwapChain8::QueryInterface", "d3d8!IDirect3DTexture8::AddDirtyRect", "d3d8!IDirect3DTexture8::FreePrivateData",
+    "d3d8!IDirect3DTexture8::GetDevice", "d3d8!IDirect3DTexture8::GetLOD", "d3d8!IDirect3DTexture8::GetLevelCount",
+    "d3d8!IDirect3DTexture8::GetPriority", "d3d8!IDirect3DTexture8::GetPrivateData", "d3d8!IDirect3DTexture8::GetSurfaceLevel",
+    "d3d8!IDirect3DTexture8::GetType", "d3d8!IDirect3DTexture8::PreLoad", "d3d8!IDirect3DTexture8::QueryInterface",
+    "d3d8!IDirect3DTexture8::SetLOD", "d3d8!IDirect3DTexture8::SetPriority", "d3d8!IDirect3DTexture8::SetPrivateData",
+    "d3d8!IDirect3DTexture8::UnlockRect", "d3d8!IDirect3DVertexBuffer8::FreePrivateData", "d3d8!IDirect3DVertexBuffer8::GetDevice",
+    "d3d8!IDirect3DVertexBuffer8::GetPriority", "d3d8!IDirect3DVertexBuffer8::GetPrivateData", "d3d8!IDirect3DVertexBuffer8::GetType",
+    "d3d8!IDirect3DVertexBuffer8::Lock", "d3d8!IDirect3DVertexBuffer8::PreLoad", "d3d8!IDirect3DVertexBuffer8::QueryInterface",
+    "d3d8!IDirect3DVertexBuffer8::SetPriority", "d3d8!IDirect3DVertexBuffer8::SetPrivateData", "d3d8!IDirect3DVertexBuffer8::Unlock",
+    "d3d8!IDirect3DVolume8::FreePrivateData", "d3d8!IDirect3DVolume8::GetDevice", "d3d8!IDirect3DVolume8::GetPrivateData",
+    "d3d8!IDirect3DVolume8::QueryInterface", "d3d8!IDirect3DVolume8::SetPrivateData", "d3d8!IDirect3DVolume8::UnlockBox",
+    "d3d8!IDirect3DVolumeTexture8::AddDirtyBox", "d3d8!IDirect3DVolumeTexture8::FreePrivateData", "d3d8!IDirect3DVolumeTexture8::GetDevice",
+    "d3d8!IDirect3DVolumeTexture8::GetLOD", "d3d8!IDirect3DVolumeTexture8::GetLevelCount", "d3d8!IDirect3DVolumeTexture8::GetPriority",
+    "d3d8!IDirect3DVolumeTexture8::GetPrivateData", "d3d8!IDirect3DVolumeTexture8::GetType", "d3d8!IDirect3DVolumeTexture8::GetVolumeLevel",
+    "d3d8!IDirect3DVolumeTexture8::PreLoad", "d3d8!IDirect3DVolumeTexture8::QueryInterface", "d3d8!IDirect3DVolumeTexture8::SetLOD",
+    "d3d8!IDirect3DVolumeTexture8::SetPriority", "d3d8!IDirect3DVolumeTexture8::SetPrivateData", "d3d8!IDirect3DVolumeTexture8::UnlockBox",
+]
+clauses = []
+kani = "d3d8_kind_interfaces"
+domain = "オブジェクトの種類が呼べる方法の表を決めること。方法ごとの答えは guest/d3d8caps.c・d3d8init.c・d3d8state.c・d3d8lock.c・d3d8reset.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::CreateDevice",
+]
+clauses = []
+kani = "d3d8_behaviors"
+domain = "振る舞いの旗の受け方。頼みの語と作った後の状態は guest/d3d8init.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::CreateDevice", "d3d8!IDirect3DDevice8::CreateAdditionalSwapChain", "d3d8!IDirect3DDevice8::Reset",
+]
+clauses = []
+kani = "d3d8_back_counts"
+domain = "裏の面の数の直し方"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::EnumAdapterModes", "d3d8!IDirect3D8::GetAdapterDisplayMode", "d3d8!IDirect3D8::GetAdapterModeCount",
+    "d3d8!IDirect3DDevice8::GetDisplayMode",
+]
+clauses = []
+kani = "d3d8_display_modes"
+domain = "表示モードの番号と数"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::QueryInterface", "d3d8!IDirect3DCubeTexture8::QueryInterface", "d3d8!IDirect3DDevice8::QueryInterface",
+    "d3d8!IDirect3DIndexBuffer8::QueryInterface", "d3d8!IDirect3DSurface8::GetContainer", "d3d8!IDirect3DSurface8::QueryInterface",
+    "d3d8!IDirect3DSwapChain8::QueryInterface", "d3d8!IDirect3DTexture8::QueryInterface", "d3d8!IDirect3DVertexBuffer8::QueryInterface",
+    "d3d8!IDirect3DVolume8::GetContainer", "d3d8!IDirect3DVolume8::QueryInterface", "d3d8!IDirect3DVolumeTexture8::QueryInterface",
+]
+clauses = []
+kani = "d3d8_kind_identities"
+domain = "種類の見分けの GUID。渡すオブジェクトは guest/d3d8init.c・d3d8lock.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DCubeTexture8::GetLevelDesc", "d3d8!IDirect3DDevice8::CreateDepthStencilSurface", "d3d8!IDirect3DDevice8::CreateImageSurface",
+    "d3d8!IDirect3DDevice8::CreateRenderTarget", "d3d8!IDirect3DSurface8::GetDesc", "d3d8!IDirect3DTexture8::GetLevelDesc",
+    "d3d8!IDirect3DVolume8::GetDesc", "d3d8!IDirect3DVolumeTexture8::GetLevelDesc",
+]
+clauses = []
+kani = "d3d8_descriptions"
+domain = "記述の語の並び。作れる形は guest/d3d8init.c・d3d8lock.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::ApplyStateBlock", "d3d8!IDirect3DDevice8::BeginStateBlock", "d3d8!IDirect3DDevice8::CaptureStateBlock",
+    "d3d8!IDirect3DDevice8::CreateStateBlock", "d3d8!IDirect3DDevice8::DeleteStateBlock", "d3d8!IDirect3DDevice8::EndStateBlock",
+]
+clauses = []
+kani = "d3d8_block_kinds"
+domain = "塊の種類が覚える状態。表を引く描画と段の状態は guest/d3d8state.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::Clear",
+]
+clauses = []
+kani = "d3d8_clear_channels"
+domain = "色の段の丸め方。塗る範囲は guest/d3d8lock.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::CreateTexture", "d3d8!IDirect3DDevice8::CreateCubeTexture", "d3d8!IDirect3DDevice8::CreateVolumeTexture",
+]
+clauses = []
+kani = "d3d8_level_counts"
+domain = "段の数の直し方"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::CreateVertexBuffer", "d3d8!IDirect3DDevice8::CreateIndexBuffer",
+]
+clauses = []
+kani = "d3d8_buffer_usages"
+domain = "使い道と置き場所の受け方"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::CreateVertexShader", "d3d8!IDirect3DDevice8::CreatePixelShader",
+]
+clauses = []
+kani = "d3d8_token_lengths"
+domain = "シェーダーの語の並びの長さ"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::GetClipPlane", "d3d8!IDirect3DDevice8::GetCurrentTexturePalette", "d3d8!IDirect3DDevice8::GetIndices",
+    "d3d8!IDirect3DDevice8::GetLight", "d3d8!IDirect3DDevice8::GetLightEnable", "d3d8!IDirect3DDevice8::GetMaterial",
+    "d3d8!IDirect3DDevice8::GetPixelShader", "d3d8!IDirect3DDevice8::GetPixelShaderConstant", "d3d8!IDirect3DDevice8::GetRenderState",
+    "d3d8!IDirect3DDevice8::GetStreamSource", "d3d8!IDirect3DDevice8::GetTexture", "d3d8!IDirect3DDevice8::GetTextureStageState",
+    "d3d8!IDirect3DDevice8::GetVertexShader", "d3d8!IDirect3DDevice8::GetVertexShaderConstant", "d3d8!IDirect3DDevice8::LightEnable",
+    "d3d8!IDirect3DDevice8::SetClipPlane", "d3d8!IDirect3DDevice8::SetCurrentTexturePalette", "d3d8!IDirect3DDevice8::SetIndices",
+    "d3d8!IDirect3DDevice8::SetLight", "d3d8!IDirect3DDevice8::SetMaterial", "d3d8!IDirect3DDevice8::SetPixelShader",
+    "d3d8!IDirect3DDevice8::SetPixelShaderConstant", "d3d8!IDirect3DDevice8::SetRenderState", "d3d8!IDirect3DDevice8::SetVertexShader",
+    "d3d8!IDirect3DDevice8::SetVertexShaderConstant",
+]
+clauses = []
+kani = "d3d8_initial_values"
+domain = "状態ごとの初めの値の有る無しと語の数。値は guest/d3d8state.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::GetStreamSource", "d3d8!IDirect3DDevice8::GetTexture", "d3d8!IDirect3DDevice8::GetTextureStageState",
+    "d3d8!IDirect3DDevice8::SetStreamSource", "d3d8!IDirect3DDevice8::SetTexture", "d3d8!IDirect3DDevice8::SetTextureStageState",
+]
+clauses = []
+kani = "d3d8_state_numbers"
+domain = "受ける段・流れ・状態の番号"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::GetViewport", "d3d8!IDirect3DDevice8::SetViewport",
+]
+clauses = []
+kani = "d3d8_views"
+domain = "受けるビューポートと据える奥行"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::SetTransform", "d3d8!IDirect3DDevice8::GetTransform", "d3d8!IDirect3DDevice8::MultiplyTransform",
+]
+clauses = []
+kani = "d3d8_transforms"
+domain = "在る変換の番号"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::UpdateTexture",
+]
+clauses = []
+kani = "d3d8_dirty_levels"
+domain = "書き換えた矩形の段ごとの行き先"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DIndexBuffer8::GetDesc", "d3d8!IDirect3DVertexBuffer8::GetDesc",
+]
+clauses = []
+kani = "d3d8_buffer_usages"
+domain = "使い道と置き場所の受け方"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DSurface8::LockRect", "d3d8!IDirect3DVolumeTexture8::LockBox", "d3d8!IDirect3DVolume8::LockBox",
+    "d3d8!IDirect3DDevice8::CopyRects",
+]
+clauses = []
+kani = "d3d8_spans"
+domain = "範囲が面に収まるかの検査"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DTexture8::LockRect", "d3d8!IDirect3DCubeTexture8::LockRect", "d3d8!IDirect3DVolumeTexture8::LockBox",
+    "d3d8!IDirect3DSurface8::LockRect", "d3d8!IDirect3DVolume8::LockBox",
+]
+clauses = []
+kani = "d3d8_lock_flags"
+domain = "Lock の旗の受け方。書く番地と行の幅は guest/d3d8lock.c の縦断試験"
+
+[[check]]
+apis = [
     "d3d9!D3DPERF_BeginEvent", "d3d9!D3DPERF_EndEvent", "d3d9!D3DPERF_GetStatus", "d3d9!D3DPERF_QueryRepeatFrame",
     "d3d9!D3DPERF_SetMarker", "d3d9!D3DPERF_SetOptions", "d3d9!D3DPERF_SetRegion", "d3d9!DebugSetMute",
 ]
@@ -340,6 +580,24 @@ kani = "ddraw_clipper_refusals"
 domain = "受けない引数の答えと出力先を書くかどうか"
 
 [[check]]
+apis = ["ddraw!IDirect3DDevice7::BeginScene", "ddraw!IDirect3DDevice7::EndScene"]
+clauses = []
+kani = "ddraw_scenes_open_and_close"
+domain = "シーンの中かからの答えと次の状態"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::DrawPrimitive"]
+clauses = []
+kani = "ddraw_hal_edges_are_half_a_pixel_early"
+domain = "HAL の写しの頂点の座標からの画素の境"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::DrawPrimitive"]
+clauses = []
+kani = "ddraw_hal_texels_come_back"
+domain = "HAL の写しのテクスチャの座標からのテクセルの境"
+
+[[check]]
 apis = ["ddraw!IDirect3DDevice7::GetCaps"]
 clauses = []
 kani = "ddraw_hardware_transform"
@@ -350,6 +608,30 @@ apis = ["ddraw!IDirect3DDevice7::GetDirect3D", "ddraw!IDirectDrawSurface7::GetCl
 clauses = []
 kani = "ddraw_lending_adds_one_reference"
 domain = "渡したオブジェクトの参照の数"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::GetRenderState", "ddraw!IDirect3DDevice7::SetRenderState"]
+clauses = []
+kani = "ddraw_state_defaults"
+domain = "ステートの番号と描く仕組みからの、有効かどうかと既定の値"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::GetTextureStageState"]
+clauses = []
+kani = "ddraw_stage_defaults"
+domain = "段とステートの番号からの既定の値"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::SetTextureStageState"]
+clauses = []
+kani = "ddraw_stage_writes"
+domain = "ステートの番号からの書くステート"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::CreateClipper", "ddraw!IDirectDraw7::CreatePalette"]
+clauses = []
+kani = "ddraw_lending_adds_the_references"
+domain = "作ったものが持つ、作ったインターフェイスの参照の数"
 
 [[check]]
 apis = ["ddraw!IDirectDraw7::CreateSurface"]
@@ -364,6 +646,12 @@ kani = "ddraw_surface_kind"
 domain = "種類の旗の全ての 32 ビットの値からの種類の決め方"
 
 [[check]]
+apis = ["ddraw!IDirectDraw7::DuplicateSurface", "ddraw!IDirectDraw::DuplicateSurface"]
+clauses = []
+kani = "ddraw_copies_hold_nothing"
+domain = "写しが本体の参照を持たないこと"
+
+[[check]]
 apis = ["ddraw!IDirectDraw7::EnumDisplayModes", "ddraw!IDirectDraw4::EnumDisplayModes", "ddraw!IDirectDraw2::EnumDisplayModes", "ddraw!IDirectDraw::EnumDisplayModes"]
 clauses = []
 kani = "ddraw_mode_flags"
@@ -374,6 +662,18 @@ apis = ["ddraw!IDirectDraw7::GetDisplayMode", "ddraw!IDirectDraw4::GetDisplayMod
 clauses = []
 kani = "ddraw_mode_words"
 domain = "32 ビットの任意の縦横と周波数の記述の語の位置と、記述の二つの形"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::QueryInterface", "ddraw!IDirectDraw2::QueryInterface", "ddraw!IDirectDraw4::QueryInterface", "ddraw!IDirectDraw::QueryInterface"]
+clauses = []
+kani = "ddraw_older_faces_are_apart"
+domain = "版ごとに一つのインターフェイスの番地の置き場"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::Release"]
+clauses = []
+kani = "ddraw_device_holds"
+domain = "装置の描く仕組みからの、持っている本体の参照の数"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface7::Blt"]
@@ -1021,11 +1321,137 @@ test = "sake::guests widefont_matches_japanese_windows"
 domain = "全ての揃えの値と、32 ビットの位置・幅・高さ・上がり"
 
 [[check]]
+apis = ["gdiplus!GdipAddPathPolygon", "gdiplus!GdipAddPathPolygonI", "gdiplus!GdipAddPathRectangle", "gdiplus!GdipAddPathRectangleI", "gdiplus!GdipAddPathEllipse", "gdiplus!GdipAddPathEllipseI", "gdiplus!GdipGetPointCount", "gdiplus!GdipGetPathPoints", "gdiplus!GdipGetPathTypes", "gdiplus!GdipGetPathFillMode", "gdiplus!GdipSetPathFillMode", "gdiplus!GdipResetPath"]
+clauses = []
+kani = "gdiplus_path_figures"
+test = "sake::guests gdippath::the_default_host_matches_windows"
+domain = "四点の全てのビット列の多角形を足した道の、点の数・種類・閉じる印"
+
+[[check]]
+apis = ["gdiplus!GdipAddPathRectangle", "gdiplus!GdipAddPathRectangleI", "gdiplus!GdipAddPathEllipse", "gdiplus!GdipAddPathEllipseI"]
+clauses = []
+kani = "gdiplus_nan_operands"
+test = "sake::guests gdippath::the_default_host_matches_windows"
+domain = "単精度の四則の答えとオペランドの全てのビット列について、NaN の内容"
+
+[[check]]
+apis = ["gdiplus!GdipAlloc", "gdiplus!GdipFree"]
+clauses = []
+kani = "heap_block_rules"
+test = "sake::guests gdippen::the_default_host_matches_windows"
+domain = "要求の大きさの全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipCloneBrush", "gdiplus!GdipSetSolidFillColor", "gdiplus!GdipGetBrushType", "gdiplus!GdipGetSolidFillColor", "gdiplus!GdipGetHatchStyle", "gdiplus!GdipGetHatchForegroundColor", "gdiplus!GdipGetHatchBackgroundColor"]
+clauses = []
+kani = "gdiplus_brush_answers"
+test = "sake::guests gdipbrush::the_default_host_matches_windows"
+domain = "一色と網かけの筆の、全ての色と形の答えと写し"
+
+[[check]]
+apis = ["gdiplus!GdipCreateAdjustableArrowCap", "gdiplus!GdipCloneCustomLineCap", "gdiplus!GdipDeleteCustomLineCap"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipcap::the_default_host_matches_windows"
+domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した物のポインタは二度と渡らない)"
+
+[[check]]
+apis = ["gdiplus!GdipCreateCustomLineCap", "gdiplus!GdipGetCustomLineCapBaseCap", "gdiplus!GdipSetCustomLineCapBaseCap", "gdiplus!GdipGetCustomLineCapStrokeCaps", "gdiplus!GdipSetCustomLineCapStrokeCaps"]
+clauses = []
+kani = "gdiplus_line_caps"
+test = "sake::guests gdipcap::the_default_host_matches_windows"
+domain = "端の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipCreateCustomLineCap", "gdiplus!GdipGetCustomLineCapType", "gdiplus!GdipGetCustomLineCapBaseInset", "gdiplus!GdipSetCustomLineCapBaseInset", "gdiplus!GdipGetCustomLineCapWidthScale", "gdiplus!GdipSetCustomLineCapWidthScale", "gdiplus!GdipGetCustomLineCapStrokeJoin", "gdiplus!GdipSetCustomLineCapStrokeJoin"]
+clauses = []
+kani = "gdiplus_cap_defaults"
+test = "sake::guests gdipcap::the_default_host_matches_windows"
+domain = "底の端の番号と引っ込みの全てのビット列から作った端の、始めの値"
+
+[[check]]
+apis = ["gdiplus!GdipCreateHatchBrush"]
+clauses = []
+kani = "gdiplus_hatch_styles"
+test = "sake::guests gdipbrush::the_default_host_matches_windows"
+domain = "形の番号と二つの色の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipCreateLineBrush", "gdiplus!GdipCreateLineBrushI", "gdiplus!GdipCreateLineBrushFromRect", "gdiplus!GdipCreateLineBrushFromRectI", "gdiplus!GdipCreateLineBrushFromRectWithAngle", "gdiplus!GdipCreateLineBrushFromRectWithAngleI", "gdiplus!GdipGetLineRect", "gdiplus!GdipGetLineRectI", "gdiplus!GdipGetLineTransform"]
+clauses = []
+kani = "gdiplus_nan_operands"
+test = "sake::guests gdipline::the_default_host_matches_windows"
+domain = "単精度の四則の答えとオペランドの全てのビット列について、NaN の内容"
+
+[[check]]
+apis = ["gdiplus!GdipCreateLineBrush", "gdiplus!GdipCreateLineBrushI", "gdiplus!GdipCreateLineBrushFromRect", "gdiplus!GdipCreateLineBrushFromRectI", "gdiplus!GdipCreateLineBrushFromRectWithAngle", "gdiplus!GdipCreateLineBrushFromRectWithAngleI", "gdiplus!GdipSetLineWrapMode", "gdiplus!GdipGetLineWrapMode"]
+clauses = []
+kani = "gdiplus_line_wraps"
+test = "sake::guests gdipline::the_default_host_matches_windows"
+domain = "塗り方の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipCreateLineBrushFromRect", "gdiplus!GdipCreateLineBrushFromRectI"]
+clauses = []
+kani = "gdiplus_line_modes"
+test = "sake::guests gdipline::the_default_host_matches_windows"
+domain = "形の番号の全 u32"
+
+[[check]]
 apis = ["gdiplus!GdipCreateMatrix", "gdiplus!GdipCreateMatrix2", "gdiplus!GdipCreateMatrix3", "gdiplus!GdipCreateMatrix3I", "gdiplus!GdipCloneMatrix", "gdiplus!GdipDeleteMatrix"]
 clauses = []
 kani = "gdiplus_matrix_handles_differ"
 test = "sake::guests gdipmat::the_default_host_matches_windows"
-domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した行列のポインタは二度と渡らない)"
+domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した物のポインタは二度と渡らない)"
+
+[[check]]
+apis = ["gdiplus!GdipCreatePath", "gdiplus!GdipClonePath", "gdiplus!GdipDeletePath"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdippath::the_default_host_matches_windows"
+domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した物のポインタは二度と渡らない)"
+
+[[check]]
+apis = ["gdiplus!GdipCreatePath2", "gdiplus!GdipCreatePath2I"]
+clauses = []
+kani = "gdiplus_path_types"
+test = "sake::guests gdippath::the_default_host_matches_windows"
+domain = "4 点までの点の種類の全ての並び"
+
+[[check]]
+apis = ["gdiplus!GdipCreatePathGradient", "gdiplus!GdipCreatePathGradientI", "gdiplus!GdipCreatePathGradientFromPath", "gdiplus!GdipGetPathGradientRect", "gdiplus!GdipGetPathGradientRectI"]
+clauses = []
+kani = "gdiplus_nan_operands"
+test = "sake::guests gdippgrad::the_default_host_matches_windows"
+domain = "単精度の四則の答えとオペランドの全てのビット列について、NaN の内容"
+
+[[check]]
+apis = ["gdiplus!GdipCreatePen1", "gdiplus!GdipDeletePen", "gdiplus!GdipCreateRegion", "gdiplus!GdipCreateRegionRect", "gdiplus!GdipCreateRegionRectI", "gdiplus!GdipDeleteRegion"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdippen::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
+
+[[check]]
+apis = ["gdiplus!GdipCreatePen1"]
+clauses = []
+kani = "gdiplus_pen_units"
+test = "sake::guests gdippen::the_default_host_matches_windows"
+domain = "色・太さ・単位の全てのビット列"
+
+[[check]]
+apis = ["gdiplus!GdipCreateSolidFill", "gdiplus!GdipCloneBrush", "gdiplus!GdipDeleteBrush"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipbrush::the_default_host_matches_windows"
+domain = "渡した数の全ての組について、ポインタが 0 でない 8 の倍数で違うこと (消した物のポインタは二度と渡らない)"
+
+[[check]]
+apis = ["gdiplus!GdipCreateStringFormat", "gdiplus!GdipCloneStringFormat", "gdiplus!GdipDeleteStringFormat", "gdiplus!GdipStringFormatGetGenericDefault", "gdiplus!GdipStringFormatGetGenericTypographic"]
+clauses = []
+kani = "gdiplus_matrix_handles_differ"
+test = "sake::guests gdipfmt::the_default_host_matches_windows"
+domain = "渡した数の全 u32 の組"
 
 [[check]]
 apis = ["gdiplus!GdipMultiplyMatrix", "gdiplus!GdipTranslateMatrix", "gdiplus!GdipScaleMatrix", "gdiplus!GdipShearMatrix", "gdiplus!GdipRotateMatrix", "gdiplus!GdipInvertMatrix", "gdiplus!GdipTransformMatrixPoints", "gdiplus!GdipTransformMatrixPointsI", "gdiplus!GdipVectorTransformMatrixPoints", "gdiplus!GdipVectorTransformMatrixPointsI", "gdiplus!GdipIsMatrixInvertible", "gdiplus!GdipIsMatrixIdentity", "gdiplus!GdipIsMatrixEqual"]
@@ -1042,11 +1468,116 @@ test = "sake::guests gdipmat::the_default_host_matches_windows"
 domain = "順の番号の全 u32"
 
 [[check]]
+apis = ["gdiplus!GdipSetAdjustableArrowCapHeight", "gdiplus!GdipSetAdjustableArrowCapWidth", "gdiplus!GdipSetAdjustableArrowCapMiddleInset", "gdiplus!GdipSetAdjustableArrowCapFillState", "gdiplus!GdipGetAdjustableArrowCapHeight", "gdiplus!GdipGetAdjustableArrowCapWidth", "gdiplus!GdipGetAdjustableArrowCapMiddleInset", "gdiplus!GdipGetAdjustableArrowCapFillState"]
+clauses = []
+kani = "gdiplus_arrow_parts"
+test = "sake::guests gdipcap::the_default_host_matches_windows"
+domain = "矢じりの四つの値と替える値の全てのビット列"
+
+[[check]]
+apis = ["gdiplus!GdipSetLineBlend", "gdiplus!GdipSetLinePresetBlend", "gdiplus!GdipGetLineBlend", "gdiplus!GdipGetLineBlendCount", "gdiplus!GdipGetLinePresetBlend", "gdiplus!GdipGetLinePresetBlendCount"]
+clauses = []
+kani = "gdiplus_line_short_blends"
+test = "sake::guests gdipblend::the_default_host_matches_windows"
+domain = "空と一つの並びの、値と位置の全てのビット列"
+
+[[check]]
+apis = ["gdiplus!GdipSetLineColors", "gdiplus!GdipGetLineColors", "gdiplus!GdipSetLineGammaCorrection", "gdiplus!GdipGetLineGammaCorrection"]
+clauses = []
+kani = "gdiplus_line_wraps"
+test = "sake::guests gdipline::the_default_host_matches_windows"
+domain = "塗り方を替えても他の欄が変わらないこと"
+
+[[check]]
+apis = ["gdiplus!GdipSetLineLinearBlend", "gdiplus!GdipSetLineSigmaBlend"]
+clauses = []
+kani = "gdiplus_line_focus"
+test = "sake::guests gdipblend::the_default_host_matches_windows"
+domain = "頂の場所と高さの全てのビット列"
+
+[[check]]
+apis = ["gdiplus!GdipSetLineTransform", "gdiplus!GdipMultiplyLineTransform", "gdiplus!GdipResetLineTransform", "gdiplus!GdipGetLineTransform"]
+clauses = []
+kani = "gdiplus_matrix_elements"
+test = "sake::guests gdipline::the_default_host_matches_windows"
+domain = "行列の六つの要素の全てのビット列の並べ方"
+
+[[check]]
 apis = ["gdiplus!GdipSetMatrixElements", "gdiplus!GdipGetMatrixElements"]
 clauses = []
 kani = "gdiplus_matrix_elements"
 test = "sake::guests gdipmat::the_default_host_matches_windows"
 domain = "六つの要素の全てのビット列"
+
+[[check]]
+apis = ["gdiplus!GdipSetPathGradientBlend", "gdiplus!GdipSetPathGradientPresetBlend", "gdiplus!GdipGetPathGradientBlend", "gdiplus!GdipGetPathGradientBlendCount", "gdiplus!GdipGetPathGradientPresetBlend", "gdiplus!GdipGetPathGradientPresetBlendCount"]
+clauses = []
+kani = "gdiplus_line_short_blends"
+test = "sake::guests gdippgblend::the_default_host_matches_windows"
+domain = "空と一つの並びの、値と位置の全てのビット列"
+
+[[check]]
+apis = ["gdiplus!GdipSetPathGradientCenterColor", "gdiplus!GdipGetPathGradientCenterColor", "gdiplus!GdipSetPathGradientCenterPoint", "gdiplus!GdipGetPathGradientCenterPoint", "gdiplus!GdipSetPathGradientCenterPointI", "gdiplus!GdipGetPathGradientCenterPointI", "gdiplus!GdipSetPathGradientGammaCorrection", "gdiplus!GdipGetPathGradientGammaCorrection", "gdiplus!GdipSetPathGradientFocusScales", "gdiplus!GdipGetPathGradientFocusScales", "gdiplus!GdipGetPathGradientPath"]
+clauses = []
+kani = "gdiplus_path_gradient_wraps"
+test = "sake::guests gdippgrad::the_default_host_matches_windows"
+domain = "塗り方を替えても他の欄が変わらないこと"
+
+[[check]]
+apis = ["gdiplus!GdipSetPathGradientLinearBlend", "gdiplus!GdipSetPathGradientSigmaBlend"]
+clauses = []
+kani = "gdiplus_line_focus"
+test = "sake::guests gdippgblend::the_default_host_matches_windows"
+domain = "頂の場所と高さの全てのビット列"
+
+[[check]]
+apis = ["gdiplus!GdipSetPathGradientSurroundColorsWithCount", "gdiplus!GdipGetPathGradientSurroundColorsWithCount", "gdiplus!GdipGetPathGradientSurroundColorCount", "gdiplus!GdipGetPathGradientPointCount"]
+clauses = []
+kani = "gdiplus_path_gradient_colors"
+test = "sake::guests gdippgrad::the_default_host_matches_windows"
+domain = "四つの点の筆に渡す、一つから四つの全ての色"
+
+[[check]]
+apis = ["gdiplus!GdipSetPathGradientTransform", "gdiplus!GdipMultiplyPathGradientTransform", "gdiplus!GdipResetPathGradientTransform", "gdiplus!GdipGetPathGradientTransform"]
+clauses = []
+kani = "gdiplus_matrix_elements"
+test = "sake::guests gdippgrad::the_default_host_matches_windows"
+domain = "行列の六つの要素の全てのビット列の並べ方"
+
+[[check]]
+apis = ["gdiplus!GdipSetPathGradientWrapMode", "gdiplus!GdipGetPathGradientWrapMode"]
+clauses = []
+kani = "gdiplus_path_gradient_wraps"
+test = "sake::guests gdippgrad::the_default_host_matches_windows"
+domain = "塗り方の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipSetStringFormatFlags", "gdiplus!GdipGetStringFormatFlags", "gdiplus!GdipSetStringFormatAlign", "gdiplus!GdipGetStringFormatAlign", "gdiplus!GdipSetStringFormatLineAlign", "gdiplus!GdipGetStringFormatLineAlign", "gdiplus!GdipSetStringFormatHotkeyPrefix", "gdiplus!GdipGetStringFormatHotkeyPrefix", "gdiplus!GdipSetStringFormatTrimming", "gdiplus!GdipGetStringFormatTrimming", "gdiplus!GdipSetStringFormatDigitSubstitution", "gdiplus!GdipGetStringFormatDigitSubstitution"]
+clauses = []
+kani = "gdiplus_format_numbers"
+test = "sake::guests gdipfmt::the_default_host_matches_windows"
+domain = "番号とその最大の全 u32 の組"
+
+[[check]]
+apis = ["gdiplus!GdipSetStringFormatTabStops", "gdiplus!GdipGetStringFormatTabStops", "gdiplus!GdipGetStringFormatTabStopCount", "gdiplus!GdipSetStringFormatMeasurableCharacterRanges", "gdiplus!GdipGetStringFormatMeasurableCharacterRangeCount"]
+clauses = []
+kani = "gdiplus_format_stops"
+test = "sake::guests gdipfmt::the_default_host_matches_windows"
+domain = "始めの幅と二つの位置の全てのビット列"
+
+[[check]]
+apis = ["gdiplus!GdipTranslateLineTransform", "gdiplus!GdipScaleLineTransform", "gdiplus!GdipRotateLineTransform"]
+clauses = []
+kani = "gdiplus_matrix_order"
+test = "sake::guests gdipline::the_default_host_matches_windows"
+domain = "順の番号の全 u32"
+
+[[check]]
+apis = ["gdiplus!GdipTranslatePathGradientTransform", "gdiplus!GdipScalePathGradientTransform", "gdiplus!GdipRotatePathGradientTransform"]
+clauses = []
+kani = "gdiplus_matrix_order"
+test = "sake::guests gdippgrad::the_default_host_matches_windows"
+domain = "順の番号の全 u32"
 
 [[check]]
 apis = ["gdiplus!GdiplusStartup", "gdiplus!GdiplusShutdown"]
@@ -1073,6 +1604,12 @@ apis = ["imm32!ImmSetOpenStatus", "imm32!ImmSetConversionStatus", "imm32!ImmGetO
 clauses = []
 kani = "imm_status_notices"
 domain = "開閉・変換の状態・文の状態の前と後の全ての組"
+
+[[check]]
+apis = ["kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
+clauses = []
+kani = "only_minus_one_continues"
+domain = "任意の 32 ビットの答え"
 
 [[check]]
 apis = ["kernel32!CancelWaitableTimer"]
@@ -1163,6 +1700,12 @@ apis = ["kernel32!CreateFileA"]
 clauses = []
 kani = "create_file_refuses_marked_files"
 domain = "任意の 32 ビットの属性・開き方・旗と書くかどうか"
+
+[[check]]
+apis = ["kernel32!CreateFileMappingA", "kernel32!CreateFileMappingW"]
+clauses = []
+kani = "backed_extents_stay_inside_the_file"
+domain = "任意の 64 ビットのファイルの大きさと指定した大きさ"
 
 [[check]]
 apis = ["kernel32!CreateFileMappingA"]
@@ -1821,6 +2364,12 @@ kani = "seh_block_round_trip"
 domain = "配送の状態の全ての欄と、置く番地の全ての 32 ビットの値"
 
 [[check]]
+apis = ["kernel32!RemoveVectoredExceptionHandler", "kernel32!RemoveVectoredContinueHandler", "kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
+clauses = []
+kani = "vectored_numbers_are_fresh"
+domain = "任意の使った範囲 (0 を含まない) と先頭・末尾"
+
+[[check]]
 apis = ["kernel32!ResetEvent", "kernel32!SetEvent"]
 clauses = []
 kani = "event_mark_counts"
@@ -1837,6 +2386,12 @@ apis = ["kernel32!SetEndOfFile"]
 clauses = []
 kani = "host_resize_has_no_continuation"
 domain = "SetEndOfFile の長さを変える要求"
+
+[[check]]
+apis = ["kernel32!SetEndOfFile"]
+clauses = []
+kani = "mapped_files_are_not_cut"
+domain = "任意の写像の大きさ (無しも) と 64 ビットのファイルの前後の大きさ"
 
 [[check]]
 apis = ["kernel32!SetFileAttributesA", "kernel32!GetFileAttributesA"]
@@ -1982,6 +2537,12 @@ kani = "codepage_utf8_encode_is_measured"
 domain = "UTF-8 の書き方"
 
 [[check]]
+apis = ["kernel32!WriteFile", "kernel32!CreateFileMappingA", "kernel32!CreateFileMappingW"]
+clauses = []
+kani = "mapped_writes_stay_inside_the_backing"
+domain = "任意の 64 ビットの実体の大きさと位置、8 バイトまでの任意の中身"
+
+[[check]]
 apis = ["kernel32!lstrcatA"]
 clauses = []
 kani = "lstrcat_backward_writes"
@@ -2056,10 +2617,82 @@ clauses = []
 kani = "kernelbase_critsec_try_enter"
 
 [[check]]
+apis = ["msacm32!acmFormatSuggest", "msacm32!acmStreamOpen"]
+clauses = []
+kani = "acm_adpcm_blocks"
+domain = "ADPCM のブロックの大きさと勧めるブロック"
+
+[[check]]
+apis = ["msacm32!acmFormatSuggest", "msacm32!acmStreamOpen"]
+clauses = []
+kani = "acm_pcm_shapes"
+domain = "PCM の形式の数の受け取り方"
+
+[[check]]
 apis = ["msacm32!acmGetVersion"]
 clauses = []
 kani = "acm_version_word"
 domain = "版の語の部品"
+
+[[check]]
+apis = ["msacm32!acmMetrics"]
+clauses = []
+kani = "acm_metric_answers"
+domain = "NULL を渡した問いの答え"
+
+[[check]]
+apis = ["msacm32!acmStreamClose", "msacm32!acmStreamPrepareHeader", "msacm32!acmStreamReset", "msacm32!acmStreamUnprepareHeader"]
+clauses = []
+kani = "acm_stream_flags"
+domain = "NULL の流れと旗の答え"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert", "msacm32!acmStreamUnprepareHeader"]
+clauses = []
+kani = "acm_prepared_buffers"
+domain = "用意した頭の番地と大きさの照合"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_adpcm_narrow"
+domain = "ADPCM の標本の収め方"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_ima_steps"
+domain = "IMA ADPCM の一つの差分"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_ms_steps"
+domain = "Microsoft ADPCM の一つの差分"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_pcm_levels"
+domain = "8 ビットと 16 ビットの標本の行き来"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_pcm_pace"
+domain = "周波数を直す進み方の一フレーム"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_pcm_room"
+domain = "PCM どうしの変換の、出力先に収まる元のフレーム"
+
+[[check]]
+apis = ["msacm32!acmStreamPrepareHeader", "msacm32!acmStreamSize"]
+clauses = []
+kani = "acm_pcm_sizes"
+domain = "PCM どうしの変換の大きさ"
 
 [[check]]
 apis = ["msvcrt!_CIpow"]
@@ -2438,6 +3071,12 @@ kani = "autocomplete_refusals"
 domain = "SHAutoComplete の旗・Edit・COM の確かめと答え"
 
 [[check]]
+apis = ["user32!AddClipboardFormatListener", "user32!RemoveClipboardFormatListener"]
+clauses = []
+kani = "clipboard_listeners_are_a_set"
+domain = "任意の二つの窓"
+
+[[check]]
 apis = ["user32!AdjustWindowRect", "user32!AdjustWindowRectEx"]
 clauses = []
 kani = "user_window_edges"
@@ -2498,6 +3137,12 @@ apis = ["user32!ClipCursor"]
 clauses = []
 kani = "user_clip_release"
 domain = "囲いを解く呼び出しの答え"
+
+[[check]]
+apis = ["user32!CloseClipboard"]
+clauses = []
+kani = "clipboard_adds_the_missing_text_formats"
+domain = "文字の形式の有無の全ての組"
 
 [[check]]
 apis = ["user32!CreateCaret", "user32!SetCaretPos", "user32!GetCaretPos", "user32!DestroyCaret"]
@@ -2679,6 +3324,12 @@ kani = "user_frame_outside"
 domain = "見えるウィンドウの枠が画面の外にあるかの判定。±4096 の全ての長方形の組。メッセージの列を除く"
 
 [[check]]
+apis = ["user32!EmptyClipboard", "user32!GetClipboardOwner", "user32!GetClipboardSequenceNumber"]
+clauses = []
+kani = "clipboard_empties"
+domain = "任意の形式と手"
+
+[[check]]
 apis = ["user32!EndDialog", "user32!GetDialogBaseUnits"]
 clauses = []
 kani = "user_dialog_end_value"
@@ -2768,6 +3419,24 @@ kani = "user_class_name_clipped"
 apis = ["user32!GetClassNameA"]
 clauses = []
 kani = "user_system_class_atoms_differ"
+
+[[check]]
+apis = ["user32!GetClipboardData", "user32!SetClipboardData"]
+clauses = []
+kani = "clipboard_text_formats_round_trip"
+domain = "任意の番号"
+
+[[check]]
+apis = ["user32!GetClipboardData"]
+clauses = []
+kani = "clipboard_sources_are_placed"
+domain = "文字の形式の有無の全ての組と作る形式"
+
+[[check]]
+apis = ["user32!GetClipboardFormatNameA"]
+clauses = []
+kani = "clipboard_names_fit_the_buffer"
+domain = "4 バイトまでの任意の名前と任意の大きさ"
 
 [[check]]
 apis = ["user32!GetDC", "user32!ReleaseDC"]
@@ -3021,6 +3690,12 @@ test = "sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay"
 domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字、CharNextA の進み。文字列の写しとゲストの読み書きを除く"
 
 [[check]]
+apis = ["user32!OpenClipboard", "user32!CloseClipboard", "user32!GetOpenClipboardWindow"]
+clauses = []
+kani = "clipboard_opens_for_one_window"
+domain = "任意の二つの窓 (NULL を含む) とスレッドの同じかどうか"
+
+[[check]]
 apis = ["user32!PostMessageA"]
 clauses = []
 kani = "user_posting"
@@ -3051,6 +3726,12 @@ domain = "i386 の通常の W 登録、同一所有者の大小違いの W 重�
 # 登録の五行だけの SHA-256 (CRLF): f1446008e07c0d0b4c60fe2886728a342f62bd5b667fbb89732f905c44804331
 # 元の w/s/a は別プロセス。classexw は 2 種の W 照会の成功も含めた別の PE で、三手順と引数なしの通しを比較。
 # A の照会の所有者、短い宣言の後の W 照会の失敗も観測したが、いずれも実装の照会範囲・golden には含めない。
+
+[[check]]
+apis = ["user32!RegisterClipboardFormatW"]
+clauses = []
+kani = "clipboard_wide_names_are_ascii"
+domain = "任意の 2 語の名前"
 
 [[check]]
 apis = ["user32!RemoveMenu"]
@@ -3087,6 +3768,30 @@ apis = ["user32!SendMessageA"]
 clauses = []
 kani = "user_control_dialog_codes"
 domain = "コントロールへ送った WM_GETDLGCODE の答え。他のメッセージの答えは guest/dxclick.c・dxmenu.c の縦断試験"
+
+[[check]]
+apis = ["user32!SetClipboardData", "user32!CountClipboardFormats", "user32!EnumClipboardFormats", "user32!IsClipboardFormatAvailable", "user32!GetPriorityClipboardFormat", "user32!GetClipboardSequenceNumber"]
+clauses = []
+kani = "clipboard_places_in_order"
+domain = "任意の違う二つの形式と任意の問い"
+
+[[check]]
+apis = ["user32!SetClipboardData", "user32!CountClipboardFormats"]
+clauses = []
+kani = "clipboard_replaces_the_same_format"
+domain = "任意の形式と二つの手"
+
+[[check]]
+apis = ["user32!SetClipboardData", "user32!GetClipboardData"]
+clauses = []
+kani = "clipboard_text_is_terminated"
+domain = "5 バイトまでの任意の中身と形式"
+
+[[check]]
+apis = ["user32!SetClipboardViewer", "user32!GetClipboardViewer", "user32!ChangeClipboardChain"]
+clauses = []
+kani = "clipboard_viewer_is_the_last_set"
+domain = "任意の窓 (NULL を含む)"
 
 [[check]]
 apis = ["user32!SetForegroundWindow"]
@@ -3223,6 +3928,12 @@ kani = "user_animation_shape"
 domain = "SystemParametersInfoA の SPI_GETANIMATION"
 
 [[check]]
+apis = ["user32!TranslateAcceleratorA"]
+clauses = []
+kani = "user_accelerator_first_match"
+domain = "任意の二行の表と任意の値の仮想キーか文字。合う行と、止まる組。メッセージの送る順は guest/translateaccel.c の縦断試験"
+
+[[check]]
 apis = ["user32!TranslateMessage", "user32!ToAsciiEx", "user32!ToUnicode"]
 clauses = []
 kani = "user_us_letters_and_space"
@@ -3326,6 +4037,11 @@ clauses = []
 kani = "winmm_chunk_end"
 
 [[check]]
+apis = ["winmm!mmioCreateChunk", "winmm!mmioAscend"]
+clauses = []
+kani = "winmm_mmio_spans"
+
+[[check]]
 apis = ["winmm!mmioDescend"]
 clauses = []
 kani = "winmm_beyond_parent"
@@ -3341,14 +4057,44 @@ clauses = []
 kani = "winmm_find_accepts"
 
 [[check]]
-apis = ["winmm!mmioOpenA", "winmm!mmioClose"]
+apis = ["winmm!mmioFlush", "winmm!mmioClose", "winmm!mmioSetBuffer", "winmm!mmioAdvance"]
+clauses = []
+kani = "winmm_mmio_write_back"
+
+[[check]]
+apis = ["winmm!mmioGetInfo", "winmm!mmioOpenA", "winmm!mmioOpenW"]
+clauses = []
+kani = "winmm_mmio_info_words"
+
+[[check]]
+apis = ["winmm!mmioInstallIOProcA", "winmm!mmioInstallIOProcW"]
+clauses = []
+kani = "winmm_mmio_requests"
+
+[[check]]
+apis = ["winmm!mmioOpenA", "winmm!mmioOpenW", "winmm!mmioClose"]
 clauses = []
 kani = "winmm_mmio_handles"
 
 [[check]]
-apis = ["winmm!mmioOpenA"]
+apis = ["winmm!mmioOpenA", "winmm!mmioOpenW"]
 clauses = []
 kani = "winmm_mmio_memory_info"
+
+[[check]]
+apis = ["winmm!mmioOpenA", "winmm!mmioOpenW"]
+clauses = []
+kani = "winmm_mmio_opening"
+
+[[check]]
+apis = ["winmm!mmioRead"]
+clauses = []
+kani = "winmm_mmio_read_copies"
+
+[[check]]
+apis = ["winmm!mmioRead"]
+clauses = []
+kani = "winmm_mmio_read_filled"
 
 [[check]]
 apis = ["winmm!mmioRead"]
@@ -3356,9 +4102,39 @@ clauses = []
 kani = "winmm_mmio_readable"
 
 [[check]]
-apis = ["winmm!mmioStringToFOURCCA"]
+apis = ["winmm!mmioSeek", "winmm!mmioSetBuffer", "winmm!mmioFlush"]
+clauses = []
+kani = "winmm_mmio_seek_inside"
+
+[[check]]
+apis = ["winmm!mmioSendMessage", "winmm!mmioDescend", "winmm!mmioAdvance"]
+clauses = []
+kani = "winmm_mmio_replay"
+
+[[check]]
+apis = ["winmm!mmioSendMessage", "winmm!mmioRead", "winmm!mmioWrite"]
+clauses = []
+kani = "winmm_mmio_disk_moves"
+
+[[check]]
+apis = ["winmm!mmioSetInfo", "winmm!mmioAdvance"]
+clauses = []
+kani = "winmm_mmio_given_fields"
+
+[[check]]
+apis = ["winmm!mmioStringToFOURCCA", "winmm!mmioStringToFOURCCW"]
 clauses = []
 kani = "winmm_fourcc_padding"
+
+[[check]]
+apis = ["winmm!mmioWrite"]
+clauses = []
+kani = "winmm_mmio_memory_write"
+
+[[check]]
+apis = ["winmm!mmioWrite"]
+clauses = []
+kani = "winmm_mmio_write_copies"
 
 [[check]]
 apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]
@@ -3371,3 +4147,13 @@ apis = ["wtsapi32!WTSRegisterSessionNotification", "wtsapi32!WTSUnRegisterSessio
 clauses = []
 kani = "wts_registrations"
 domain = "任意の 32 ビットの種類と、登録の任意の 32 ビットの数と全ての範囲の組"
+
+[[check]]
+apis = ["xinput1_3!XInputGetKeystroke", "xinput1_4!XInputGetKeystroke"]
+clauses = []
+kani = "xinput_absent_strokes"
+
+[[check]]
+apis = ["xinput1_3!XInputGetState", "xinput1_3!XInputSetState", "xinput1_3!XInputGetCapabilities", "xinput1_3!XInputEnable", "xinput1_3!XInputGetBatteryInformation", "xinput1_3!XInputGetStateEx", "xinput1_3!XInputGetDSoundAudioDeviceGuids", "xinput1_4!XInputGetState", "xinput1_4!XInputSetState", "xinput1_4!XInputGetCapabilities", "xinput1_4!XInputEnable", "xinput1_4!XInputGetBatteryInformation", "xinput1_4!XInputGetStateEx", "xinput1_4!XInputGetAudioDeviceIds", "xinput9_1_0!XInputGetState", "xinput9_1_0!XInputSetState", "xinput9_1_0!XInputGetCapabilities", "xinput9_1_0!XInputGetDSoundAudioDeviceGuids"]
+clauses = []
+kani = "xinput_absent_answers"

@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use crate::{Repo, Report, Rule};
 
 /// 別の lock を持つ所。
-const NESTED: [&str; 4] = ["checks/arm64-oracle/Cargo.lock", "checks/x86-oracle/Cargo.lock", "checks/testfloat/Cargo.lock", "fuzz/Cargo.lock"];
+const NESTED: [&str; 5] = ["checks/arm64-oracle/Cargo.lock", "checks/x86-oracle/Cargo.lock", "checks/testfloat/Cargo.lock", "checks/sst/Cargo.lock", "fuzz/Cargo.lock"];
 
 /// lock の中の、source の無い (パスで引いた) package の名前。
 fn path_packages(text: &str) -> BTreeSet<String> {

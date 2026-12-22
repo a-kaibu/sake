@@ -1,0 +1,159 @@
+mmiowrite: start
+w.plain=0x65764177 error=0x00000000
+w.upper=0x45564157 error=0x000036b7
+w.two=0x20203146 error=0x000004d2
+w.none=0x20202020 error=0x000004d2
+w.wide=0x64e9623f error=0x000004d2
+r.open=0x00000001 error=0x000004d2 ret=0x00000000
+r.info=0x00000000 error=0x000004d2 flags=0x00000000 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000000 endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+r.write=0x00000004 error=0x000004d2 at=0x00000004
+r.read=0x00000004 error=0x000004d2 bytes=0xa7a6a5a4 at=0x00000008
+r.create=0x00000000 error=0x000004d2 id=0x20746d66 size=0x00000004 type=0x00000000 offset=0x00000010 flags=0x10000000 at=0x00000010
+r.close=0x00000000 error=0x000004d2
+r.bytes=61626364a4a5a6a7666d742004000000b0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3
+w.open=0x00000001 error=0x000004d2 ret=0x00000000
+w.info=0x00000000 error=0x000004d2 flags=0x00000001 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000000 endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+w.read=0x00000004 error=0x000004d2 bytes=0xa3a2a1a0 at=0x00000004
+w.write=0x00000004 error=0x000004d2 at=0x00000008
+w.after=0x00000000 error=0x000004d2 flags=0x10000001 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000008 endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+w.close=0x00000000 error=0x000004d2
+w.bytes=a0a1a2a361626364a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3
+rw.open=0x00000001 error=0x000004d2 ret=0x00000000
+rw.info=0x00000000 error=0x000004d2 flags=0x00000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000000 endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+rw.write=0x00000004 error=0x000004d2 at=0x00000004
+rw.after=0x00000000 error=0x000004d2 flags=0x10000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000004 endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+rw.read=0x00000004 error=0x000004d2 bytes=0xa7a6a5a4 at=0x00000008
+rw.zero=0x00000000 error=0x000004d2 at=0x00000008
+rw.minus=0xffffffff error=0x000004d2 at=0x00000008
+seek.set=0x00000005 error=0x000004d2 at=0x00000005
+seek.cur=0x00000008 error=0x000004d2 at=0x00000008
+seek.cur.back=0x00000004 error=0x000004d2 at=0x00000004
+seek.end=0x00000030 error=0x000004d2 at=0x00000030
+seek.end.back=0xffffffff error=0x000004d2 at=0x00000030
+seek.end.up=0x0000002c error=0x000004d2 at=0x0000002c
+seek.set.end=0x00000030 error=0x000004d2 at=0x00000030
+seek.set.past=0xffffffff error=0x000004d2 at=0x00000030
+seek.set.minus=0xffffffff error=0x000004d2 at=0x00000030
+seek.cur.minus=0xffffffff error=0x000004d2 at=0x00000030
+seek.origin3=0x00000000 error=0x000004d2 at=0x00000000
+seek.origin.minus=0x00000000 error=0x000004d2 at=0x00000000
+over.seek=0x0000002e error=0x000004d2 at=0x0000002e
+over.write=0xffffffff error=0x000004d2 at=0x0000002e
+over.info=0x00000000 error=0x000004d2 flags=0x10000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x0000002e endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+over.again=0xffffffff error=0x000004d2 at=0x0000002e
+fit.seek=0x0000002c error=0x000004d2 at=0x0000002c
+fit.write=0x00000004 error=0x000004d2 at=0x00000030
+fit.next=0xffffffff error=0x000004d2 at=0x00000030
+rw.close=0x00000000 error=0x000004d2
+rw.bytes=61626364a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacb5758595ad0d1d2d3
+make.open=0x00000001 error=0x000004d2 ret=0x00000000
+make.riff=0x00000000 error=0x000004d2 id=0x46464952 size=0x00000000 type=0x45564157 offset=0x00000008 flags=0x10000000 at=0x0000000c
+make.fmt=0x00000000 error=0x000004d2 id=0x20746d66 size=0x00000004 type=0x66666666 offset=0x00000014 flags=0x10000000 at=0x00000014
+make.fmt.write=0x00000004 error=0x000004d2 at=0x00000018
+make.fmt.ascend=0x00000000 error=0x000004d2 id=0x20746d66 size=0x00000004 type=0x66666666 offset=0x00000014 flags=0x10000000 at=0x00000018
+make.odd=0x00000000 error=0x000004d2 id=0x2064646f size=0x00000000 type=0x00000000 offset=0x00000020 flags=0x10000000 at=0x00000020
+make.odd.write=0x00000003 error=0x000004d2 at=0x00000023
+make.odd.ascend=0x00000000 error=0x000004d2 id=0x2064646f size=0x00000003 type=0x00000000 offset=0x00000020 flags=0x10000000 at=0x00000024
+make.odd.twice=0x00000000 error=0x000004d2 id=0x2064646f size=0x00000004 type=0x00000000 offset=0x00000020 flags=0x10000000 at=0x00000024
+make.riff.ascend=0x00000000 error=0x000004d2 id=0x46464952 size=0x0000001c type=0x45564157 offset=0x00000008 flags=0x10000000 at=0x00000024
+make.info=0x00000000 error=0x000004d2 flags=0x10000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000024 endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+make.close=0x00000000 error=0x000004d2
+make.bytes=524946461c00000057415645666d742004000000313233346f6464200400000078797a00c4c5c6c7c8c9cacbcccdcecfd0d1d2d3
+list.open=0x00000001 error=0x000004d2 ret=0x00000000
+list.list=0x00000000 error=0x000004d2 id=0x5453494c size=0x00000009 type=0x4f464e49 offset=0x00000008 flags=0x10000000 at=0x0000000c
+list.write=0x00000008 error=0x000004d2 at=0x00000014
+list.back=0x0000000e error=0x000004d2 at=0x0000000e
+list.ascend=0x00000000 error=0x000004d2 id=0x5453494c size=0x00000006 type=0x4f464e49 offset=0x00000008 flags=0x10000000 at=0x0000000e
+list.both=0x00000000 error=0x000004d2 id=0x46464952 size=0x00000000 type=0x48544f42 offset=0x00000016 flags=0x10000000 at=0x0000001a
+list.flag=0x0000000a error=0x000004d2 id=0x11111111 size=0x00000000 type=0x47414c46 offset=0x44444444 flags=0x55555555 at=0x0000001a
+list.close=0x00000000 error=0x000004d2
+list.bytes=4c49535406000000494e464f61625249464600000000424f5448babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3
+tight.open=0x00000001 error=0x000004d2 ret=0x00000000
+tight.seek=0x0000002a error=0x000004d2 at=0x0000002a
+tight.create=0x00000106 error=0x000004d2 id=0x6c696174 size=0x00000000 type=0x00000000 offset=0x00000032 flags=0x55555555 at=0x0000002a
+tight.seek.pad=0x00000027 error=0x000004d2 at=0x00000027
+tight.create.pad=0x00000000 error=0x000004d2 id=0x6c696174 size=0x00000000 type=0x00000000 offset=0x0000002f flags=0x10000000 at=0x0000002f
+tight.write=0x00000001 error=0x000004d2 at=0x00000030
+tight.ascend=0x00000106 error=0x000004d2 id=0x6c696174 size=0x00000000 type=0x00000000 offset=0x0000002f flags=0x10000000 at=0x00000030
+tight.before=0x00000018 error=0x000004d2 at=0x00000018
+tight.before.ascend=0x00000106 error=0x000004d2 id=0x6c696174 size=0x00000000 type=0x00000000 offset=0x00000020 flags=0x10000000 at=0x00000018
+tight.close=0x00000000 error=0x000004d2
+tight.bytes=a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c67461696c000000007ad0d1d2d3
+same.open=0x00000001 error=0x000004d2 ret=0x00000000
+same.create=0x00000000 error=0x000004d2 id=0x656d6173 size=0x00000004 type=0x00000000 offset=0x00000008 flags=0x10000000 at=0x00000008
+same.write=0x00000004 error=0x000004d2 at=0x0000000c
+same.ascend=0x00000000 error=0x000004d2 id=0x656d6173 size=0x00000004 type=0x00000000 offset=0x00000008 flags=0x10000000 at=0x0000000c
+same.other=0x00000000 error=0x000004d2 id=0x656d6173 size=0x00000004 type=0x00000000 offset=0x00000008 flags=0x10000000 at=0x0000000c
+same.close=0x00000000 error=0x000004d2
+same.bytes=73616d650400000031323334acadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3
+direct.open=0x00000001 error=0x000004d2 ret=0x00000000
+direct.next=0x00000000 error=0x000004d2
+direct.next=0x00000000 error=0x000004d2 flags=0x00000000 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x0000000a endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+direct.read=0x00000002 error=0x000004d2 bytes=0xccccabaa at=0x0000000c
+direct.short=0x00000000 error=0x000004d2
+direct.short=0x00000000 error=0x000004d2 flags=0x00000000 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000004 endread=0x00000008 endwrite=0x00000008 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+direct.short.read=0x00000004 error=0x000004d2 bytes=0xa7a6a5a4 at=0x00000008
+direct.short.end=0x00000000 error=0x000004d2 bytes=0xcccccccc at=0x00000008
+direct.short.seek=0xffffffff error=0x000004d2 at=0x00000008
+direct.short.from=0x00000008 error=0x000004d2 at=0x00000008
+direct.short.write=0xffffffff error=0x000004d2 at=0x00000008
+direct.short.info=0x00000000 error=0x000004d2 flags=0x00000000 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000008 endread=0x00000008 endwrite=0x00000008 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+direct.dirty=0x00000000 error=0x000004d2
+direct.dirty=0x00000000 error=0x000004d2 flags=0x10000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000004 endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+direct.advance=0x00000105 error=0x000004d2 flags=0x10000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x0000000c endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+direct.advanced=0x00000000 error=0x000004d2 flags=0x10000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x0000000c endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+direct.advance.end=0x00000105 error=0x000004d2 flags=0x10000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000030 endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+direct.advance.null=0x00000105 error=0x000004d2
+direct.advance.write=0x00000108 error=0x000004d2 flags=0x10000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000006 endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+direct.advance.both=0x00000105 error=0x000004d2 flags=0x10000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000006 endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+direct.flush=0x00000000 error=0x000004d2
+direct.flush.empty=0x00000000 error=0x000004d2
+direct.flushed=0x00000000 error=0x000004d2 flags=0x10000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000006 endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+direct.buffer.null=0x00000000 error=0x000004d2
+direct.buffer.none=0x00000000 error=0x000004d2 flags=0x10000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000000 buffer=none next=none endread=none endwrite=none bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+direct.close=0x00000000 error=0x000004d2
+swap.open=0x00000001 error=0x000004d2 ret=0x00000000
+swap.seek=0x00000006 error=0x000004d2 at=0x00000006
+swap.other=0x00000000 error=0x000004d2
+swap.info=0x00000000 error=0x000004d2 flags=0x00000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000020 buffer=0x00000000 next=0x00000000 endread=0x00000000 endwrite=0x00000020 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+swap.write=0x00000004 error=0x000004d2 at=0x00000004
+swap.minus=0x00000000 error=0x000004d2
+swap.flags=0x00000000 error=0x000004d2
+swap.close=0x00000000 error=0x000004d2
+swap.bytes=a0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3
+grow.open=0x00000001 error=0x000004d2 ret=0x00000000
+grow.info=0x00000000 error=0x000004d2 flags=0x00000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000000 buffer=none next=none endread=none endwrite=none bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000010 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+grow.write=0xffffffff error=0x00000008 at=0x00000000
+grow.first=0x00000000 error=0x000004d2 flags=0x00000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000000 buffer=none next=none endread=none endwrite=none bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000010 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+grow.more=0xffffffff error=0x00000008 at=0x00000000
+grow.second=0x00000000 error=0x000004d2 flags=0x00000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000000 buffer=none next=none endread=none endwrite=none bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000010 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+grow.seek=0xffffffff error=0x000004d2 at=0x00000000
+grow.read=0x00000000 error=0x000004d2 bytes=0xcccccccc at=0x00000000
+grow.end=0x00000000 error=0x000004d2 at=0x00000000
+grow.close=0x00000000 error=0x000004d2
+null.open=0x00000001 error=0x000004d2 ret=0x00000000
+null.info=0x00000000 error=0x000004d2 flags=0x00000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000000 buffer=none next=none endread=none endwrite=none bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+null.write=0xffffffff error=0x000004d2 at=0x00000000
+null.seek=0x00000000 error=0x000004d2 at=0x00000000
+null.close=0x00000000 error=0x000004d2
+nullsize.open=0x00000001 error=0x000004d2 ret=0x00000000
+nullsize.info=0x00000000 error=0x000004d2 flags=0x00010002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000018 buffer=0x00000000 next=0x00000000 endread=0x00000018 endwrite=0x00000018 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+nullsize.write=0x00000004 error=0x000004d2 at=0x00000004
+nullsize.seek=0x00000018 error=0x000004d2 at=0x00000018
+nullsize.close=0x00000000 error=0x00000000
+minus.open=0x00000001 error=0x000004d2 ret=0x00000000
+minus.info=0x00000000 error=0x000004d2 flags=0x00000002 code=0x204d454d proc=some ret=0x00000000 task=none cch=0xffffffff buffer=0x00000000 next=0x00000000 endread=out endwrite=out bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+minus.close=0x00000000 error=0x000004d2
+wide.open=0x00000001 error=0x000004d2
+wide.info=0x00000000 error=0x000004d2 flags=0x00000000 code=0x204d454d proc=some ret=0x00000000 task=none cch=0x00000030 buffer=0x00000000 next=0x00000000 endread=0x00000030 endwrite=0x00000030 bufoffset=0x00000000 diskoffset=0x00000000 info0=0x00000000 info1=0x00000000 info2=0x00000000 reserved1=0x00000000 reserved2=0x00000000 mmio=same
+wide.close=0x00000000 error=0x000004d2
+zero.seek=0xffffffff error=0x000004d2
+zero.write=0xffffffff error=0x000004d2
+zero.info=0x00000005 error=0x000004d2
+zero.setinfo=0x00000005 error=0x000004d2
+zero.flush=0x00000005 error=0x000004d2
+zero.buffer=0x00000005 error=0x000004d2
+zero.advance=0x00000005 error=0x000004d2
+zero.create=0x00000107 error=0x000004d2 id=0x00000001 size=0x00000002 type=0x00000003 offset=0x00000000 flags=0x00000000
+zero.ascend=0x00000107 error=0x000004d2
+mmiowrite: end

@@ -103,7 +103,7 @@ jobs:
         run: python3 -B scripts/ci/test_ledgers.py && python3 -B scripts/ci/ledgers.py check
       - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
-        run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
       # 今朝の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。
       - name: ビルドの途中結果
         if: env.CHECK_BASE != ''
@@ -160,7 +160,7 @@ jobs:
         run: scripts/ci/check-base.sh
       - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
-        run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
       # 今朝の main の run の途中結果から、変えた所だけを作り直す (scripts/ci/build_cache.py)。
       - name: ビルドの途中結果
         if: env.CHECK_BASE != ''
@@ -218,7 +218,7 @@ jobs:
           fetch-depth: 0
       - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
-        run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: bench
@@ -227,16 +227,7 @@ jobs:
       - name: Node と wasm32
         run: node --version && rustup target add wasm32-unknown-unknown
       - name: Cachegrind (数のゲートのホストの CPU の命令の数)
-        run: |
-          if ! command -v valgrind; then
-            # Valgrind is an Ubuntu package; unrelated preinstalled sources are not needed.
-            apt_sources=(
-              -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
-              -o Dir::Etc::sourceparts=-
-            )
-            sudo apt-get "${apt_sources[@]}" update
-            sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends valgrind
-          fi
+        run: scripts/ci/apt.sh valgrind valgrind
       - name: 変更前のコミット
         id: base
         run: echo "sha=$(scripts/ci/bench-base.sh)" >> "$GITHUB_OUTPUT"
@@ -274,7 +265,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: rustup show active-toolchain || rustup toolchain install
       - name: LLVM の道具
-        run: test -x "$SAKE_LLVM_BIN/lld-link" || sudo apt-get install -y --no-install-recommends lld-18
+        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
       # 鍵が部分一致のとき、rust-cache は target/ の知らない中身を消す。target/ の下へ置く前に戻す。
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -308,9 +299,8 @@ jobs:
           path: target/kikizake/*.tsv
           if-no-files-found: error
       - name: x86 の Windows ゲスト用ツール
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang lld mingw-w64-i686-dev
+        # 先頭のヘッダーは実行ファイルでないので、いつも三つとも揃っていることを apt が確かめる。
+        run: scripts/ci/apt.sh /usr/i686-w64-mingw32/include/windows.h clang lld mingw-w64-i686-dev
       - run: cargo build --release --locked -p sake-cli
       - name: Windows の記録と sake の照合
         run: python3 scripts/ci/kikizake.py target/kikizake-src
@@ -335,7 +325,7 @@ jobs:
 
   oracle:
     # 参照実行器の命令の意味を、この CPU (x86-64 の 32 ビット互換の命令) と比べ、80 ビットの浮動小数点 (sake-cpu の
-    # f80) を Berkeley TestFloat 3e の extF80 の試験と比べる。
+    # f80) を Berkeley TestFloat 3e の extF80 の試験と、16 ビットのコード (sake-cpu の segmented) を 80386 の記録と比べる。
     name: oracle
     needs: scope
     if: github.event.action != 'closed' && !github.event.pull_request.draft && needs.scope.outputs.oracle == 'true'
@@ -350,6 +340,7 @@ jobs:
           workspaces: |
             checks/x86-oracle
             checks/testfloat
+            checks/sst
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: oracle
@@ -358,6 +349,13 @@ jobs:
         run: sh checks/testfloat/build.sh
       - name: testfloat
         run: cargo test --release --locked --manifest-path checks/testfloat/Cargo.toml
+      - name: 80386 の記録 (SingleStepTests) の標本。無ければ build.sh が全て (580 MB) を取って間引く
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: target/sst/sample
+          key: sst-sample-${{ hashFiles('checks/sst/build.sh', 'checks/sst/src/moo.rs', 'checks/sst/src/records.rs') }}
+      - name: 80386 の実モードの記録とセグメントのある実行の比較 (標本。全ての記録は夜間)
+        run: sh checks/sst/build.sh && cargo test --release --locked --manifest-path checks/sst/Cargo.toml
 
   kani:
     # 全ての証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。
@@ -502,10 +500,14 @@ jobs:
         shell: pwsh
         timeout-minutes: 5
         run: scripts/ci/system-fonts.ps1
-      - name: D3DX 9 の 35 版 (d3dx9_35.dll、guest/asmps10.golden のため)
+      - name: D3DX 9 の 35 版 (d3dx9_35.dll、日本語版 Windows 808 と同じもの。guest/asmps10.golden のため)
         shell: pwsh
         timeout-minutes: 5
-        run: scripts/ci/d3dx9.ps1
+        run: scripts/ci/redist.ps1 -Name d3dx9_35.dll -Want 2198022938156B790E9CFB0F7997494B66A11A1AD49B395BE58251D635B66B26 -Cab Aug2007_d3dx9_35_x86.cab -CabSum 4914D2B5C3251B00C0CC236F51AFE469728D92B50C953C66D213F079AC928EAC
+      - name: XInput の 1.3 版 (xinput1_3.dll、guest/xinput.golden のため)
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/redist.ps1 -Name xinput1_3.dll -Want 8D540D484EA41E374FD0107D55D253F87DED4CE780D515D8FD59BBE8C98970A7 -Cab APR2007_xinput_x86.cab -CabSum B6C1166C57D91AFEEEAA745238D0D6465FF2084F0606FD29FAF1BFA9E008A6C5
       - name: 実機比較の環境を記録
         shell: pwsh
         run: |
