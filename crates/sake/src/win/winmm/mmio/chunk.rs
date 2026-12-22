@@ -5,7 +5,7 @@ const MMIO_FINDCHUNK: u32 = 0x10;
 const MMIO_FINDRIFF: u32 = 0x20;
 const MMIO_FINDLIST: u32 = 0x40;
 /// 塊の名前 'RIFF'・'LIST'。
-pub(super) const RIFF: u32 = u32::from_le_bytes(*b"RIFF");
+pub(in crate::win::winmm) const RIFF: u32 = u32::from_le_bytes(*b"RIFF");
 pub(super) const LIST: u32 = u32::from_le_bytes(*b"LIST");
 /// 塊の頭 (名前と大きさ) の長さ。
 const HEADER_LEN: u32 = 8;

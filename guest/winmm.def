@@ -3,9 +3,14 @@ EXPORTS
 joyGetDevCapsA@12
 joyGetNumDevs@0
 joyGetPosEx@8
+mciGetDeviceIDA@4
+mciGetDeviceIDW@4
 mciGetErrorStringA@12
+mciGetErrorStringW@12
 mciSendCommandA@16
+mciSendCommandW@16
 mciSendStringA@16
+mciSendStringW@16
 mixerClose@4
 mixerGetControlDetailsA@12
 mixerGetDevCapsA@12

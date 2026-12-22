@@ -305,7 +305,14 @@ lstrcat_backward_writes	5	backward_write の任意の書き先の終わり、長
 lstrcpy_unit_ends	3	全ての 2 バイト
 mapped_files_are_not_cut	1	任意の写像の大きさ (無しも) と 64 ビットのファイルの前後の大きさ
 mapped_writes_stay_inside_the_backing	1	任意の 64 ビットの実体の大きさと位置、8 バイトまでの任意の中身
+mci_capabilities	1	全ての 32 ビットの項目
 mci_error_codes_stay_in_the_table	1	mci_code: 全ての 32 ビットの番号。文の表とゲストへの書き込みを除く
+mci_failure_codes	1	全ての失敗
+mci_millis	1	8 ビットの一秒のバイト数と 16 ビットの位置。ミリ秒の単位
+mci_positions	1	全ての 32 ビットの値と一秒のバイト数、1・2・4 バイトのフレーム。フレームとバイトの単位
+mci_streams	1	2^28 より小さい全ての番号
+mci_units	1	全ての 32 ビットの番号と全ての単位
+mci_wave_position	1	22050 Hz・2 チャンネル・16 ビットの形式の、全ての位置と時刻
 menu_handles_never_repeat	1	minted: 全ての 32 ビットの控え。メニューの表への出し入れを除く
 menu_info_changes	1	change_of・marks_of: 全ての 32 ビットの欄・種類・状態
 menu_info_items	1	named・marked: 全ての種類・番号・印の組

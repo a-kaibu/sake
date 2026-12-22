@@ -1,11 +1,12 @@
-//! waveOut と MCI のエラーの文: waveOutGetErrorTextA/W・mciGetErrorStringA。
+//! waveOut と MCI のエラーの文: waveOutGetErrorTextA/W・mciGetErrorStringA/W。
 //!
 //! 文は Windows 実機 (英語の版) の winmm が返すもの (guest/wavetext.golden)。SDL 1.2 は waveOutOpen などが
 //! 失敗すると、この文を SDL_SetError に渡す。
 
 use crate::end::End;
 use crate::guest::{Va, host_len};
-use crate::win::api::{Api, FALSE, TRUE, api};
+use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::cases::WinmmCase;
 use crate::win::ctx::Ctx;
 use crate::win::Reply;
 use crate::win::error::WinError;
@@ -15,8 +16,9 @@ use super::Winmm;
 use super::mcitext::MCI_TEXTS;
 
 /// エラーの文の関数。
-pub static APIS: [Api; 3] = [
+pub static APIS: [Api; 4] = [
     api!(Winmm, "mciGetErrorStringA", mci_get_error_string_a),
+    api!(Winmm, "mciGetErrorStringW", mci_get_error_string_w),
     api!(Winmm, "waveOutGetErrorTextA", wave_out_get_error_text_a),
     api!(Winmm, "waveOutGetErrorTextW", wave_out_get_error_text_w),
 ];
@@ -221,5 +223,21 @@ fn mci_get_error_string_a(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u3
             Some(missing) => ctx.fail(missing, FALSE),
             None => Ok(Reply::Return(FALSE)),
         },
+    }
+}
+
+/// # 契約
+/// - 拒む: NULL の入れ物、2 より小さい大きさ、文の無い番号 (測っていない) は `Unsupported`、kome の失敗なら `End`
+/// - 後: 文を大きさ - 1 文字まで切り詰めて 0 で終えて UTF-16 で書き、TRUE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests mciwave::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
+#[flux_rs::spec(fn(&mut Ctx<Winmm>, (u32, Va, u32)) -> Result<Reply, End>)]
+fn mci_get_error_string_w(ctx: &mut Ctx<'_, '_, Winmm>, (error, text, size): (u32, Va, u32)) -> Result<Reply, End> {
+    let message = mci_text_of(error).filter(|_| text.get() != 0 && size >= 2).ok_or(unsupported("mciGetErrorStringW", WinmmCase::UnmeasuredMciText))?;
+    match ctx.write_or_raise(text, &clipped(message, size, Chars::Wide))? {
+        Ok(()) => Ok(Reply::Return(TRUE)),
+        Err(reply) => Ok(reply),
     }
 }

@@ -3094,6 +3094,12 @@ own = true
 measured_only = true
 
 [[guest]]
+name = "mciwave"
+about = "MCI で WAVE のファイルを開いて鳴らす文字列と構造体の命令、位置と単位、知らせのゲスト (`guest/mciwave.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "mcistop"
 about = "MCI の mpegvideo を途中で止める・続ける・やり直す・閉じるときの答えと最後のエラー、状態の値、知らせの種類と順のゲスト (`guest/mcistop.c`)。"
 golden = true

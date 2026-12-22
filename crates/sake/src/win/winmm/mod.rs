@@ -13,7 +13,12 @@ pub mod errortext;
 mod mcitext;
 pub mod joystick;
 pub mod mci;
+mod mcicode;
+mod mcicommand;
 pub mod mcimovie;
+mod mcistring;
+pub(in crate::win) mod mciwave;
+mod mciwords;
 pub mod mixer;
 mod movie;
 pub mod mmio;
@@ -86,6 +91,8 @@ pub struct Winmm {
     pub mci: mci::Mci,
     /// 動画の装置 ([`mcimovie`])。
     pub movies: mcimovie::Movies,
+    /// WAVE の装置 ([`mciwave`])。
+    pub(in crate::win) decks: mciwave::WaveDecks,
     /// ミキサー ([`mixer`])。
     pub mixers: mixer::Mixers,
     /// メモリの上の RIFF のファイル ([`mmio`])。
@@ -106,7 +113,7 @@ impl Winmm {
     /// - 後: 開いた装置もサービスも無く、次の HWAVEOUT が初めの値の状態 @test(the_audio_scenario_matches_windows)
     #[must_use]
     pub fn new(speakers: crate::run::Speakers) -> Winmm {
-        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), movies: mcimovie::Movies::default(), mixers: mixer::Mixers::default(), mmio: mmio::Mmio::default(), loudness: volume::Loudness::default(), next: 0 }
+        Winmm { speakers, waves: BTreeMap::new(), services: BTreeMap::new(), timers: timer::Timers::default(), mci: mci::Mci::default(), movies: mcimovie::Movies::default(), decks: mciwave::WaveDecks::default(), mixers: mixer::Mixers::default(), mmio: mmio::Mmio::default(), loudness: volume::Loudness::default(), next: 0 }
     }
 
     /// 開いている HWAVEOUT があるか。
@@ -145,12 +152,13 @@ impl DllState for Winmm {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Winmm`] の [`crate::win::api::Dll::tables`])。win/winmm/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 9] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 10] = [
     &api::APIS,
     &errortext::APIS,
     &joystick::APIS,
     &mci::APIS,
-    &mcimovie::APIS,
+    &mcicommand::APIS,
+    &mcistring::APIS,
     &mixer::APIS,
     &mmio::APIS,
     &timer::APIS,

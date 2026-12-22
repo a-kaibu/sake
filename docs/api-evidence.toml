@@ -3532,10 +3532,34 @@ kani = "version_full_size"
 domain = "GetFileVersionInfoSizeA の大きさ"
 
 [[check]]
+apis = ["winmm!mciGetDeviceIDA", "winmm!mciGetDeviceIDW"]
+clauses = []
+kani = "mci_streams"
+domain = "装置の番号と音の流れの対応"
+
+[[check]]
 apis = ["winmm!mciGetErrorStringA"]
 clauses = []
 kani = "mci_error_codes_stay_in_the_table"
 domain = "文を引く番号"
+
+[[check]]
+apis = ["winmm!mciGetErrorStringW"]
+clauses = []
+kani = "wave_text_keeps"
+domain = "入れ物に残す文の長さ"
+
+[[check]]
+apis = ["winmm!mciSendCommandA", "winmm!mciSendCommandW", "winmm!mciSendStringA", "winmm!mciSendStringW"]
+clauses = []
+kani = "mci_positions"
+domain = "位置と長さの単位の変換"
+
+[[check]]
+apis = ["winmm!mciSendCommandA", "winmm!mciSendCommandW", "winmm!mciSendStringA", "winmm!mciSendStringW"]
+clauses = []
+kani = "mci_wave_position"
+domain = "鳴っている間の位置"
 
 [[check]]
 apis = ["winmm!mciSendCommandA"]

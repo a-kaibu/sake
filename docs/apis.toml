@@ -10733,6 +10733,20 @@ verified = ["joystick.golden: joy00, joy15, outside, small.pos"]
 
 [[api]]
 module = "winmm"
+name = "mciGetDeviceIDA"
+contract = "開いている装置の別名 (大文字と小文字を区別しない) の番号。all は 0xFFFFFFFF、無ければ 0。最後のエラーは変えない。"
+unsupported = ["WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::LoneSurrogateCommand", "WinmmCase::MciOfOtherThread", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["mciwave.golden: id.first, id.upper, id.none, id.all"]
+
+[[api]]
+module = "winmm"
+name = "mciGetDeviceIDW"
+contract = "mciGetDeviceIDA と同じ。名前が UTF-16。"
+unsupported = ["WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::LoneSurrogateCommand", "WinmmCase::MciOfOtherThread", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["mciwave.golden: id.second"]
+
+[[api]]
+module = "winmm"
 name = "mciGetErrorStringA"
 contract = "MMSYSERR_*・WAVERR_*・MIDIERR_*・MCIERR_* と MCI の名前の番号の文 (英語の版の Windows と同じ) を、大きさ - 1 バイトまで切り詰めて 0 で終えて書き TRUE (大きさ 1 は 0 だけを書いて FALSE、大きさ 0 は終わりの 0 の無い文の全体を書いて TRUE)。上の 16 ビットに装置の番号があれば、開いた MCI の装置が無いので 0x116 の文。文の無い番号は 0 だけを書いて FALSE で、16 個ずつの束に文が一つも無ければ ERROR_RESOURCE_NAME_NOT_FOUND。NULL の入れ物は FALSE。他は最後のエラーを変えない。書けなければアクセス違反の例外。"
 unsupported = []
@@ -10740,17 +10754,38 @@ verified = ["mcierror.golden: code, missing, missing.error, none, device, game, 
 
 [[api]]
 module = "winmm"
+name = "mciGetErrorStringW"
+contract = "mciGetErrorStringA と同じ文を、大きさ - 1 単位まで切り詰めて 0 で終えて UTF-16 で書き TRUE。最後のエラーは変えない。書けなければアクセス違反の例外。"
+unsupported = ["WinmmCase::UnmeasuredMciText"]
+verified = ["mciwave.golden: wide.error, wide.error.none, wide.error.short"]
+
+[[api]]
+module = "winmm"
 name = "mciSendCommandA"
-contract = "動画の装置 (mpegvideo) を一つ扱う。MCI_OPEN (種類と名前) はファイルを読んで番号 1 を書く。無いファイルは MCIERR_FILE_NOT_FOUND (番号は書く)、知らない種類は MCIERR_INVALID_DEVICE_NAME、同じファイルを開いたままなら MCIERR_DEVICE_OPEN。MCI_WINDOW は渡したウィンドウの子に別のスレッドの VideoRenderer を作り、渡したウィンドウを隠す。MCI_PUT はその全体。MCI_PLAY (MCI_NOTIFY・MCI_FROM 0) は渡したウィンドウを見せて今の所か頭から再生し、終わりに MM_MCINOTIFY を届ける。MCI_STOP・MCI_PLAY・MCI_CLOSE は待っている知らせを MCI_NOTIFY_ABORTED で届ける。MCI_STATUS_MODE は再生中か停止。最後のエラーは、プロセスで最初に開いたとき ERROR_MOD_NOT_FOUND、再生を止めたとき ERROR_SXS_KEY_NOT_FOUND、他の成功は 0。閉じた番号への MCI_STOP は 0x112、MCI_CLOSE と番号 0 は MCIERR_INVALID_DEVICE_ID で、最後のエラーを変えない。"
-unsupported = ["WinmmCase::BrokenMovie", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::MovieWithoutWindow", "WinmmCase::ScaledMovie", "WinmmCase::SecondMovie", "WinmmCase::SecondMovieWindow", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::UnopenableMovie", "WinmmCase::UnreadableMciStruct", "WinmmCase::UnwritableMciStruct", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "User32Case::MovieInTopWindow", "User32Case::MovieInHiddenParent", "User32Case::MovieClosedElsewhere"]
-verified = ["mcistop.golden: open, mode.open, window, stop.idle, play, mode.play, stop.mid, mode.stop, stop.again, resume, restart, silent, rewind, stop.notify, last, close.mid, closed.stop, closed.close, zero.stop, first, second, first.close, third, second.close, full, full.play, mode.end, full.again, full.back, full.stop, full.close"]
+contract = "WAVE の装置と、動画の装置 (mpegvideo) 一つを扱う。番号は両方で分け合う最も小さい空いた数。WAVE は、MCI_OPEN (種類の名前か番号か拡張子、別名)・MCI_CLOSE・MCI_PLAY (FROM・TO・WAIT・NOTIFY)・MCI_SEEK・MCI_STOP・MCI_PAUSE・MCI_RESUME・MCI_GETDEVCAPS・MCI_SET (時の単位)・MCI_STATUS を扱い、要る旗が無ければ 0x111、装置に無い項目は 0x112、範囲の外は 0x11A、無い単位は 0x125、知らない命令は 0x105 で、最後のエラーは 0。開いていない番号は MCIERR_INVALID_DEVICE_ID で、最後のエラーを変えない。動画は、MCI_OPEN (種類と名前) はファイルを読んで番号を書く。無いファイルは MCIERR_FILE_NOT_FOUND (番号は書く)、知らない種類は MCIERR_INVALID_DEVICE_NAME、同じファイルを開いたままなら MCIERR_DEVICE_OPEN。MCI_WINDOW は渡したウィンドウの子に別のスレッドの VideoRenderer を作り、渡したウィンドウを隠す。MCI_PUT はその全体。MCI_PLAY (MCI_NOTIFY・MCI_FROM 0) は渡したウィンドウを見せて今の所か頭から再生し、終わりに MM_MCINOTIFY を届ける。MCI_STOP・MCI_PLAY・MCI_CLOSE は待っている知らせを MCI_NOTIFY_ABORTED で届ける。MCI_STATUS_MODE は再生中か停止。最後のエラーは、プロセスで最初に開いたとき ERROR_MOD_NOT_FOUND、再生を止めたとき ERROR_SXS_KEY_NOT_FOUND、他の成功は 0。閉じた番号への MCI_STOP は 0x112、MCI_CLOSE と番号 0 は MCIERR_INVALID_DEVICE_ID で、最後のエラーを変えない。"
+unsupported = ["WinmmCase::BrokenMovie", "WinmmCase::BrokenWaveFile", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::EmptyWaveDevice", "WinmmCase::LoneSurrogateCommand", "WinmmCase::MciOfOtherThread", "WinmmCase::MovieWithoutWindow", "WinmmCase::ScaledMovie", "WinmmCase::SecondMovie", "WinmmCase::SecondMovieWindow", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::UnmeasuredMciNotify", "WinmmCase::UnopenableMovie", "WinmmCase::UnreadableMciStruct", "WinmmCase::UnwritableMciStruct", "WinmmCase::WideMovieCommand", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "User32Case::MovieInTopWindow", "User32Case::MovieInHiddenParent", "User32Case::MovieClosedElsewhere"]
+verified = ["mcistop.golden: open, mode.open, window, stop.idle, play, mode.play, stop.mid, mode.stop, stop.again, resume, restart, silent, rewind, stop.notify, last, close.mid, closed.stop, closed.close, zero.stop, first, second, first.close, third, second.close, full, full.play, mode.end, full.again, full.back, full.stop, full.close", "mciwave.golden: play.end.quick, status, status.track, status.start, status.noflag, ability, pause.stopped, play.start, pause, status.paused, resume, status.playing, stop, seek.start, play.null, stop.null, play.range, status.position, seek, seek.end, seek.none, set.samples, status.length, set.bad, set.none, bogus, no.device, play.notify, play.closed, close.closed, open.typeid, close, open.typename, open.byname, open.missing, open.nodevice"]
+
+[[api]]
+module = "winmm"
+name = "mciSendCommandW"
+contract = "mciSendCommandA と同じ。構造体の名前が UTF-16。動画の装置の命令は測っていない。"
+unsupported = ["WinmmCase::BrokenWaveFile", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::EmptyWaveDevice", "WinmmCase::LoneSurrogateCommand", "WinmmCase::MciOfOtherThread", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::UnmeasuredMciNotify", "WinmmCase::UnreadableMciStruct", "WinmmCase::UnwritableMciStruct", "WinmmCase::WideMovieCommand", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["mciwave.golden: close.wide"]
 
 [[api]]
 module = "winmm"
 name = "mciSendStringA"
-contract = "sake は MCI の装置を開かない。開いていない別名への stop・close (wait あり・なし) と status ... mode (wait あり・なし) は MCIERR_INVALID_DEVICE_NAME。答えの入れ物があれば初めのバイトだけを 0 にする。プロセスで初めての呼び出しだけが最後のエラーを 0 にする。"
-unsupported = ["WinmmCase::NotifyWindow", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "WinmmCase::NonAsciiCommand", "WinmmCase::CommandWithoutDevice", "WinmmCase::UnmeasuredMciCommand", "WinmmCase::UnmeasuredMciWord", "WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::ZeroAnswerBuffer", "WinmmCase::UnwritableAnswerBuffer"]
-verified = ["mcistring.golden: stop, close, stop.wait, close.wait, stop.answer, status, wave.stop, wave.close"]
+contract = "WAVE の装置 (waveaudio) への命令を文字で読む。open はファイル (種類の名前か拡張子 .wav) を読んで番号を答え、play (from・to・wait・notify)・stop・pause・resume・seek・set time format・status・capability・info・close を扱う。読む段の誤り (空 0x10B、知らない動詞 0x105、名前無し 0x124、使っている別名 0x121、知らない旗 0x103 か 0x122) は最後のエラーを変えない。装置へ届いた命令は最後のエラーを 0 にし、範囲の外は 0x11A、無いファイルは 0x113、音の装置が無ければ 0x146。開いていない別名は MCIERR_INVALID_DEVICE_NAME で、プロセスで初めてのものだけが最後のエラーを 0 にする。開いていない WAVE のファイルの名前への play・status・capability・info は、開いて命令をして閉じる。答えは終わりの 0 まで収まらなければ空にして 0x10C。知らせは MM_MCINOTIFY (終わり 1、中断 4、lParam は番号)。"
+unsupported = ["WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::UnmeasuredMciWord", "WinmmCase::UnmeasuredMciNotify", "WinmmCase::UnmeasuredAutoOpen", "WinmmCase::MciOfOtherThread", "WinmmCase::BrokenWaveFile", "WinmmCase::EmptyWaveDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::LoneSurrogateCommand", "WinmmCase::UnmeasuredAnsiName", "WinmmCase::UnwritableAnswerBuffer", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["mcistring.golden: stop, close, stop.wait, close.wait, stop.answer, status, wave.stop, wave.close", "mciwave.golden: info.file, open.accent, play.accent, close.accent"]
+
+[[api]]
+module = "winmm"
+name = "mciSendStringW"
+contract = "mciSendStringA と同じ。命令と答えが UTF-16 で、入れ物の大きさは単位の数。"
+unsupported = ["WinmmCase::DeviceTypeOrEmptyName", "WinmmCase::UnmeasuredMciWord", "WinmmCase::UnmeasuredMciNotify", "WinmmCase::UnmeasuredAutoOpen", "WinmmCase::MciOfOtherThread", "WinmmCase::BrokenWaveFile", "WinmmCase::EmptyWaveDevice", "WinmmCase::UnmeasuredMciFlags", "WinmmCase::LoneSurrogateCommand", "WinmmCase::UnmeasuredAnsiName", "WinmmCase::UnwritableAnswerBuffer", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath"]
+verified = ["mciwave.golden: W[status, W[open"]
 
 [[api]]
 module = "winmm"
