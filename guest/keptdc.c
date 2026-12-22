@@ -1,6 +1,7 @@
 /*
  * 返さずに持ち続けた DC への描画の縦断シナリオ (体験版 0e23・f5b8 の ANIM のエンジンと同じ使い方):
  *
+ * - 他の窓に隠れないように、意味の無い Shift で最後の入力を受けたプロセスになってから、窓を前面にする (guest/gui.c と同じ)。
  * - 見えるポップアップの DC を一度だけ GetDC で得て、返さないまま、三度に分けて描いては Sleep で待つ
  *   (全体の塗り、メモリの DC からの BitBlt、右下の塗り)。
  * - その後、画面の DC (GetDC(NULL)) から、ウィンドウのある場所の色を読む。
@@ -80,9 +81,12 @@ void entry(void) {
     wc.menu_name = NULL;
     wc.class_name = "SakeKeptDc";
     line("class", RegisterClassA(&wc) != 0);
+    line("input", take_last_input());
     window = CreateWindowExA(0, "SakeKeptDc", "keptdc", WS_POPUP, LEFT, TOP, SIZE, SIZE, NULL, NULL, wc.instance, NULL);
     line("window", window != NULL);
     line("show", (DWORD)ShowWindow(window, SW_SHOW));
+    line("foreground", (DWORD)SetForegroundWindow(window));
+    line("foreground.self", GetForegroundWindow() == window);
     kept = GetDC(window);
     line("dc", kept != NULL);
     fill(kept, 0, 0, SIZE, RGB(0x20, 0x60, 0xA0));
