@@ -6,7 +6,7 @@
 use super::buffer::{buffer_desc, buffer_type, create_vertex_buffer, lock_buffer, unlock_buffer};
 use super::clear::clear;
 use super::declaration::{create_state_block, create_vertex_declaration};
-use super::device::{create_device, get_back_buffer, get_creation_parameters, get_depth_stencil_surface, get_device_caps, get_direct3d, get_display_mode, get_number_of_swap_chains, get_render_target, get_transform, set_transform, test_cooperative_level};
+use super::device::{create_device, get_back_buffer, get_creation_parameters, get_depth_stencil_surface, get_device_caps, get_direct3d, get_display_mode, get_number_of_swap_chains, get_render_target, get_transform, set_dialog_box_mode, set_transform, test_cooperative_level};
 use super::draw::{draw_primitive, draw_primitive_up};
 use super::factory::{check_depth_stencil_match, check_device_format, check_device_format_conversion, check_device_multi_sample_type, check_device_type, enum_adapter_modes, get_adapter_caps, get_adapter_count, get_adapter_display_mode, get_adapter_identifier, get_adapter_mode_count, get_adapter_monitor};
 use super::object::{add_ref, release};
@@ -72,7 +72,7 @@ pub static IDIRECT3DDEVICE9: Interface = Interface {
         Slot::Api(api!(D3d9, "IDirect3DDevice9::Present", present)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetBackBuffer", get_back_buffer)),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::GetRasterStatus", get_raster_status)),
-        Slot::Missing("IDirect3DDevice9::SetDialogBoxMode"),
+        Slot::Api(api!(D3d9, "IDirect3DDevice9::SetDialogBoxMode", set_dialog_box_mode)),
         Slot::Missing("IDirect3DDevice9::SetGammaRamp"),
         Slot::Missing("IDirect3DDevice9::GetGammaRamp"),
         Slot::Api(api!(D3d9, "IDirect3DDevice9::CreateTexture", create_texture)),

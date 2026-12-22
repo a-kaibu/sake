@@ -122,6 +122,7 @@ d3d9_address_stays_inside_uneven	4	任意の 16 ビットの番号と、2 の冪
 d3d9_clear_flags	1	任意の旗と、深度の面の四つの場合
 d3d9_clear_rects	1	任意の 32 ビットの座標と大きさと点
 d3d9_depth_formats	1	任意の 32 ビットの形式
+d3d9_dialog_answers	1	dialog_answer: 場面の中と外
 d3d9_kind_interfaces	1	段の面と、中身の要らない四つの種類。方法の中身を除く
 d3d9_layered_values	1	layer: 任意の 8 ビットの二つの値と、アルファ 0・255、二つの混ぜ方
 d3d9_level_sizes	1	任意の幅と高さ、段は 0 から 31
@@ -130,6 +131,7 @@ d3d9_marker_answers	1	全ての計測の関数の種類と、道具を探した�
 d3d9_operand_counts	1	任意の 32 ビットの命令の語と四つの版
 d3d9_plain_elements	1	任意の要素の二語
 d3d9_present_round_trip	58	任意の 14 語
+d3d9_primitive_corners	1	numbers: 任意の種類と、2 の 30 乗より小さい番号
 d3d9_raster_wraps	1	毎秒 64 枚の、一枚の中の任意の二つの時刻
 d3d9_reference_counts	1	段の面と中身の要らない四つの種類の、任意の参照の数。装置の持つ面と、壊すときの連なりを除く
 d3d9_register_words	1	任意の 32 ビットの語
@@ -453,8 +455,10 @@ imagelist_chunk	1	任意の残りと 4096 までの行の幅。4096 バイトも
 imagelist_handles	1	任意の 32 ビットの最も大きいハンドルと、並びの無い場合。表の探索とビットマップの寿命を除く
 imagelist_opening	6	ImageList_Read の 28 バイトの見出しの全ての値。目印と版の違いは断り、測った三つの印と 0 でない大きさだけが欄の値。流れの読み込みを除く
 imagelist_order	12	三つの印と色表の有無の全て。部分の順が見出しから終わりまで一度ずつ進むこと。流れの読み込みを除く
+imm_answers_default_window	1	ハンドル u32 全域と、在るか・自分のスレッドのものかの全ての組
 imm_association_changes	1	ImmAssociateContext の付け替えと既定の入力文脈の番号
-imm_status_notices	1	開閉・変換の状態・文の状態の前と後の全ての組
+imm_held_status	1	入力文脈の番号・既定の入力文脈・書いた状態の u32 全域と、二つのコードページ
+imm_status_notices	1	任意の二つの状態 (開け閉め・変換と文の方式の u32 全域)
 init_step_rule	1	coinit::init_step: COM の初期化の回数の全ての u32
 installed_region_values	6	hex4: 全ての u32 の番号
 interlocked_compared	1	任意の三つの 32 ビットの語。ゲストのメモリの読み書きを除く
@@ -710,7 +714,7 @@ user_ansi_class_gate	1	関数とクラスの文字種の 4 通り。照会・作
 user_application_message	1	全ての番号のメッセージ
 user_border_stages	1	Border: 三つの段階の全てからの用意と描いた印の二度ずつ
 user_button_point	1	任意の 32 ビットの引数と大きさ
-user_button_state_bits	1	三つの状態の全ての組
+user_button_state	1	印・押した形・フォーカスの有無と、捕まえ方の全ての組
 user_captioned_style	1	全ての 32 ビットの様式
 user_caret_keeps_its_place	1	Caret: 任意の持ち主と位置からの作り直し・移動・壊す・忘れるの一度ずつ
 user_changes_follow_the_peeks	1	任意の印・取り出し・選び方・時刻
@@ -736,6 +740,7 @@ user_control_dialog_codes	1	全てのコントロールの種類と押しボタ�
 user_control_etched_size	1	全ての Static の種類と任意の i32 の幅と高さ。刻んだ線の細い向きが 2、長い向きが 2 減ること。様式の解釈を除く
 user_control_extra_bytes	1	u32 の全ての番号とコントロールか否か。名前のある 7 つの番号は断らず、コントロールの他の番号だけを断ること。追加のバイトの読み書きを除く
 user_control_face	1	任意の 32 ビットの大きさ
+user_control_mouse	1	任意の様式と、押しボタン・チェックボックス・文字と枠の Static
 user_control_plan_keeps_the_child_bits	2	任意の u32 の様式と拡張様式、全てのクラス、3D の有無。WS_CHILD・WS_VISIBLE・WS_DISABLED を残し WS_BORDER を落とすこと。ウィンドウの作成を除く
 user_control_prepares	1	任意の様式と、棒・Edit・押しボタン・文字と枠の Static
 user_cross_process_message	1	任意の番号
@@ -750,9 +755,11 @@ user_dialog_direct_results	1	u32 の全てのメッセージ番号。手続き�
 user_dialog_end_value	1	任意のダイアログの状態と二つの EndDialog の値。最後の値を覚え他の欄を変えないこと、系の基準の単位の横 8・縦 16。メッセージの送り方を除く
 user_dialog_font_case	1	基準の単位を決められない全ての理由 (機械のフォントの理由も全て)。結びつかない・機械のフォントの寸法・他の扱わない使い方。ダイアログを作る流れを除く
 user_dialog_item_lookup	4	三つの子の任意の家族の位置 (親の無い、任意の親と番号の子) と任意の親と番号。並びの順で最初の当たる子。ウィンドウの表から並びを作る所を除く
+user_dialog_keys	1	任意の仮想キーと任意の DLGC の符号
 user_dialog_message_input	1	任意のメッセージの番号
 user_dialog_template_names	6	任意の 8 バイトと 0 から 8 の読み始め。名前 (無い・番号・文字) の読みが止まらずに答え、読んだ分だけ進むこと。見出し・項目の並びの読みと資源の探索を除く
 user_dialog_units_to_pixels	5	任意の i16 の四つのダイアログ単位と任意の基準単位。各座標を別々に MulDiv すること。テンプレートの読み出しを除く
+user_dialog_walks	6	四つまでの子の、見えて使えるか・WS_TABSTOP・WS_GROUP の全ての組と、全ての位置と向き
 user_display_asked	15	DEVMODEA の六つの欄と今の縦横の u32 全域 (設定の表は 13 の大きさ)
 user_display_device	1	全ての尋ねる装置と u32 の全ての番号と旗
 user_display_filled	8	u32 の全ての cb
@@ -782,8 +789,8 @@ user_hide_case	2	任意の (子の無いトップレベルか・見えるか・�
 user_icon_answers	1	任意の 32 ビットの二つのアイコンと種類
 user_icon_replaced	1	任意の 32 ビットの二つのアイコン・種類・新しいアイコンと、見えるか
 user_iconic_style	1	全ての 32 ビットの様式
-user_ime_switch	1	ハンドル・フォーカス u32 全域・真偽 2 つ
-user_ime_window	1	ウィンドウの有無の全ての組と、既定の IME のウィンドウへ送る全ての番号と引数
+user_ime_switch	1	引数の形 (NULL・無い・自分・他のスレッド) とフォーカスの全ての組、ハンドル u32 全域、ウィンドウの有無
+user_ime_window	1	既定の IME のウィンドウへ送る全ての番号と引数
 user_in_send_ex	1	一番内側の送り手の三つの形
 user_insert_menu_item_shape	1	u32 の全ての欄・種類・データ
 user_japanese_byte_maps	16	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
@@ -808,7 +815,7 @@ user_monitor_overlap	1	任意の i32 の点・矩形と仮想の単一画面 102
 user_mouse_aim	1	任意の二つのハンドルの有無と値、ボタン
 user_move_flags	1	全ての真偽
 user_move_window_case	1	u32 の全ての様式
-user_msgwait_masks	5	任意の待つ種類
+user_msgwait_masks	6	任意の待つ種類
 user_nc_destroy_target	1	任意の番号
 user_next_atom	1	0 と 0xC000 以上の任意の 16 ビットの覚えた値
 user_offscreen_shape	1	任意の 32 ビットの後ろの窓と旗
