@@ -4,12 +4,12 @@
  *
  * 高さ 18 の MS Gothic・MS PGothic・MS UI Gothic を、文字集合 SHIFTJIS_CHARSET・ANSI_CHARSET・DEFAULT_CHARSET で選ぶ。値ごとに、
  * 必要な大きさ・GLYPHMETRICS・書かれた全てのバイトの FNV-1a を 1 行で書く (同じ字なら同じ行になる)。最後のエラーは変わったときだけ書く。
- * 0 から 0xFF の 1 バイトの字は全て (等幅の面の 0xA5 は、つないだ別のフォントの点を描くので除く) 尋ね、同じものを一つにまとめたハッシュを 8 個ずつ 1 行に書く。
+ * 0 から 0xFF の 1 バイトの字は全て (つないだ別のフォントから描く 0x02・0x0C・0x7F と、等幅の面の 0xA5 は 0 とだけ書いて除く) 尋ね、同じものを一つにまとめたハッシュを 8 個ずつ 1 行に書く。
  * MS Gothic の SHIFTJIS_CHARSET と ANSI_CHARSET の他は、値ごとの答えも同じハッシュで書く。
  * 外字 (0xF040 から 0xF9FC) は、機械に登録した外字のフォントから描かれるので尋ねない。
  */
 #include "out.h"
-#include "glyphs.h"
+#include "glyphfold.h"
 
 IMPORT DWORD WINAPI GetGlyphOutlineA(HDC dc, UINT ch, UINT format, GLYPHMETRICS *metrics, DWORD size, void *room,
                                      const DWORD *matrix);
@@ -25,7 +25,7 @@ static const DWORD CHARS[] = {
     /* 正しい対 */
     0x8140, 0x8145, 0x82A0, 0x88A4, 0xED40, 0xFA40, 0xFC4B,
     /* 後のバイトにならない値と、CP932 に無い並び */
-    0x8100, 0x8120, 0x8130, 0x813F, 0x817F, 0x81FD, 0x81FF, 0x8240, 0x8540, 0x9FFF, 0xEAA5, 0xFC4C, 0xFCFC,
+    0x8100, 0x8120, 0x8130, 0x813F, 0x81FD, 0x81FF, 0x8240, 0x8540, 0x9FFF, 0xEAA5, 0xFC4C, 0xFCFC,
 };
 
 static void field(const char *name, DWORD value) {
@@ -90,7 +90,8 @@ static void entry_of(DWORD at, DWORD hash) {
 static void singles(HDC dc, int fixed) {
     DWORD ch;
     for (ch = 0; ch <= 0xFF; ch++) {
-        entry_of(ch, fixed && ch == 0xA5 ? 0 : single(dc, ch));
+        int linked = ch == 0x02 || ch == 0x0C || ch == 0x7F || (fixed && ch == 0xA5);
+        entry_of(ch, linked ? 0 : single(dc, ch));
     }
 }
 
