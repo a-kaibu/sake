@@ -14,6 +14,7 @@ use crate::win::Reply;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d8Case;
 use crate::win::ctx::Ctx;
+use crate::win::d3d::Dirty;
 use crate::win::geom::Rect;
 use crate::win::state;
 
@@ -103,7 +104,7 @@ fn skipped(from: &Texture, into: &Texture) -> Option<u32> {
 /// - 拒む: IDirect3DDevice8 かテクスチャでない、書き換えた所の残る測っていない形の組、測っていない形式の組、Lock している段なら `End`
 /// - 後: 書き換えた所を写して D3D_OK。元が SYSTEMMEM でないか、先が DEFAULT でなければ INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8reset::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 途中の段まで写して止まる
+/// - 失敗: 変えうる ctx — 記録を取り出した後か、途中の段まで写して止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]
@@ -119,10 +120,11 @@ pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target)
     if first.format != second.format && (first.format, second.format) != (A8R8G8B8, X8R8G8B8) {
         return Err(unmeasured);
     }
-    let faces: Vec<Vec<Area>> = from.dirty.iter().map(|dirty| dirty.clone().into_parts()).collect();
+    let faces: Vec<Vec<Area>> = ctx.dll_mut().texture_mut(API, source)?.dirty.iter_mut().map(Dirty::take).collect();
     if faces.iter().all(Vec::is_empty) {
         return Ok(Reply::Return(D3D_OK));
     }
+    let (from, into) = (ctx.dll().texture(API, source)?, ctx.dll().texture(API, target)?);
     let skip = skipped(from, into).ok_or(unmeasured)?;
     if from.images.iter().chain(&into.images).any(|image| image.locked) {
         return Err(unsupported(API, D3d8Case::CopyHeld));
@@ -133,9 +135,6 @@ pub(super) fn update_texture(ctx: &mut Ctx<'_, '_, D3d8>, (this, source, target)
             let spots = (level_of(source, levels.0, face, level), level_of(target, levels.1, face, level.saturating_sub(skip)));
             update_level(ctx, API, spots, level, parts)?;
         }
-    }
-    for dirty in &mut ctx.dll_mut().texture_mut(API, source)?.dirty {
-        dirty.clear();
     }
     Ok(Reply::Return(D3D_OK))
 }

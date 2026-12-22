@@ -11,15 +11,24 @@ pub mod cases;
 mod clear;
 mod declaration;
 mod device;
+mod draw;
 mod factory;
 mod image;
 mod needs;
 mod object;
 mod perf;
+mod present;
 #[cfg(kani)]
 mod proofs;
+mod raster;
+mod rendertarget;
+mod sample;
+mod shader;
+mod state;
+mod stretch;
 mod surface;
 mod texture;
+mod update;
 mod validator;
 pub mod vtables;
 

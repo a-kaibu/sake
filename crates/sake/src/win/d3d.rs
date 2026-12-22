@@ -146,27 +146,16 @@ impl<P> Dirty<P> {
         }
     }
 
-    /// 記録を空にする。
+    /// 書き換えた所を取り出して、記録を空にする。
     ///
     /// # 契約
-    /// - 後: 書き換えた所は無い @test(added_rectangles_cover_their_union_until_there_are_too_many)
+    /// - 後: 足した順の矩形。記録に書き換えた所は無い @test(added_rectangles_cover_their_union_until_there_are_too_many)
     /// - 変える: self
     ///
-    /// 篩型で絞らない: 整数を受け取らない (捨てるだけ)
-    #[flux_rs::spec(fn(&mut Self))]
-    pub(in crate::win) fn clear(&mut self) {
-        self.parts.clear();
-    }
-
-    /// 書き換えた所の矩形。
-    ///
-    /// # 契約
-    /// - 後: 足した順の矩形 @test(added_rectangles_cover_their_union_until_there_are_too_many)
-    ///
     /// 篩型で絞らない: 座標はどの値でも (返すだけ)
-    #[flux_rs::spec(fn(Self) -> Vec<P>)]
-    pub(in crate::win) fn into_parts(self) -> Vec<P> {
-        self.parts
+    #[flux_rs::spec(fn(&mut Self) -> Vec<P>)]
+    pub(in crate::win) fn take(&mut self) -> Vec<P> {
+        std::mem::take(&mut self.parts)
     }
 }
 
@@ -184,7 +173,7 @@ mod tests {
         let mut dirty = Dirty::all(given[0]);
         for index in 0..given.len() - 1 {
             dirty.add(bounds, given[index + 1]);
-            let parts = dirty.clone().into_parts();
+            let parts = dirty.clone().take();
             for y in 0..SIDE {
                 for x in 0..SIDE {
                     let union = given.iter().take(index + 2).any(|part| part.contains(x, y));
@@ -192,7 +181,6 @@ mod tests {
                 }
             }
         }
-        dirty.clear();
-        assert!(dirty.into_parts().is_empty());
+        assert!(!dirty.take().is_empty() && dirty.take().is_empty());
     }
 }

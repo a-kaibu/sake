@@ -223,9 +223,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dxfont = dxfont_tables(&guest, &out)?;
     let d3d8state = guest.join("d3d8state.golden");
     emit(&out, &d3d8state, "d3d8_state.rs", d3d8::generate_state)?;
+    let d3d9state = guest.join("d3d9state.golden");
+    emit(&out, &d3d9state, "d3d9_state.rs", d3d9::states)?;
     let dxutwin = guest.join("dxutwin.golden");
     emit(&out, &dxutwin, "access_keys_table.rs", spi::access_keys)?;
-    let mut files = vec![d3d8state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
+    let mut files = vec![d3d8state, d3d9state, dxutwin, dxsound, root.join("Cargo.toml"), root.join("Cargo.lock"), golden, metrics, first, devcaps, dibcaps, palette, stock, icons, ctype, casemap, oemchar, sortkey_golden, sortkey_932, localesex, localedef, mixer_golden, dcstate, fontenum, fontenum_932, fontfam, widefont, parameters, guest.join("kernel32.def"), guest.join("sake.def"), sortkey_japanese];
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dxfont);

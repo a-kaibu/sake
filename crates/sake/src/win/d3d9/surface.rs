@@ -1,8 +1,8 @@
 //! IDirect3DSurface9 と、面を作る・写す装置の方法。
 
-use super::bits::X8R8G8B8;
-use super::image::{Image, POOL_SYSTEMMEM, Pixels, Shape, Spot, copy_to_memory, lock_image, put_words, unlock_image};
-use super::object::{Kind, Surface, new_child};
+use super::bits::{A8R8G8B8, X8R8G8B8};
+use super::image::{Image, POOL_SYSTEMMEM, Pixels, Shape, Spot, copy_to_memory, lend_dc, lock_image, put_words, return_dc, unlock_image};
+use super::object::{Kind, Surface, give_child};
 use super::{D3D_OK, D3d9};
 use crate::end::End;
 use crate::win::Reply;
@@ -73,11 +73,39 @@ pub(super) fn unlock_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u32,)) -> Re
     Ok(Reply::Return(unlock_image(ctx.dll_mut(), "IDirect3DSurface9::UnlockRect", Spot::Surface(this))?))
 }
 
+/// IDirect3DSurface9::GetDC。規則は [`lend_dc`]。
+///
+/// # 契約
+/// - 拒む: [`lend_dc`] が拒めば `End`
+/// - 後: [`lend_dc`] @test(sake::guests d3d9tex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — DC を作った後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, (this, out): (u32, u32)) -> Result<Reply, End> {
+    Ok(Reply::Return(lend_dc(ctx, "IDirect3DSurface9::GetDC", this, out)?))
+}
+
+/// IDirect3DSurface9::ReleaseDC。規則は [`return_dc`]。
+///
+/// # 契約
+/// - 拒む: 面でなければ `End`
+/// - 後: [`return_dc`] @test(sake::guests d3d9tex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn release_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, (this, hdc): (u32, u32)) -> Result<Reply, End> {
+    Ok(Reply::Return(return_dc(ctx, "IDirect3DSurface9::ReleaseDC", this, hdc)?))
+}
+
 /// IDirect3DDevice9::CreateOffscreenPlainSurface。
 ///
 /// # 契約
-/// - 拒む: 装置でない、共有のハンドル、空の大きさか SYSTEMMEM の X8R8G8B8 でない面、書けない出力先、尽きた資源なら `End`
-/// - 後: 参照 1 の、画素の全て 0 の新しい面 @test(sake::guests d3d9init::the_default_host_matches_windows)
+/// - 拒む: 装置でない、共有のハンドル、空の大きさか SYSTEMMEM の X8R8G8B8 か A8R8G8B8 でない面、書けない出力先、尽きた資源なら `End`
+/// - 後: 参照 1 の、画素の全て 0 の新しい面 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d9shade::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 領域かオブジェクトを作った後で止まる
 ///
@@ -89,15 +117,13 @@ pub(super) fn create_offscreen_plain_surface(ctx: &mut Ctx<'_, '_, D3d9>, (this,
     if shared != 0 {
         return Err(unsupported(API, D3d9Case::SharedHandle));
     }
-    if (format, pool) != (X8R8G8B8, POOL_SYSTEMMEM) || width == 0 || height == 0 {
+    if !matches!(format, X8R8G8B8 | A8R8G8B8) || pool != POOL_SYSTEMMEM || width == 0 || height == 0 {
         return Err(unsupported(API, D3d9Case::PlainSurface));
     }
     let shape = Shape { format, usage: 0, pool, width, height };
     let base = ctx.surface_memory(shape.bytes()?)?;
     let image = Image::new(shape, Pixels::Guest(base));
-    let made = new_child(ctx, API, this, Kind::Surface(Surface::Own { device: this, image }))?;
-    put_words(ctx, API, out, &[made])?;
-    Ok(Reply::Return(D3D_OK))
+    give_child(ctx, API, this, Kind::Surface(Surface::Own { device: this, image }), out)
 }
 
 /// IDirect3DDevice9::GetRenderTargetData。

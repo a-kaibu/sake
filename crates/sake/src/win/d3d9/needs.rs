@@ -1,11 +1,37 @@
 //! d3d9 が他の DLL とプロセス全体に頼むこと。d3d9 の処理の関数が自分の状態 ([`super::D3d9`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
+use kome::Resource;
+
 use crate::end::End;
 use crate::win::ctx::Ctx;
+use crate::win::gdi32::{Dib, Lent};
 use crate::win::state;
+use crate::win::user32::Hwnd;
 
 use super::D3d9;
+
+/// 面の画素 `dib` を描く先にするメモリ DC を借りる ([`crate::win::gdi32::Gdi::lend`])。
+///
+/// # 契約
+/// - 拒む: オブジェクトが尽きれば `Limit`
+/// - 後: 面の画素のビットマップを選んだ DC @test(sake::guests d3d9tex::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`crate::win::gdi32::Gdi::lend`] が途中で止まる
+pub(super) fn surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, dib: Dib) -> Result<Lent, End> {
+    let (win, _) = ctx.whole();
+    win.gdi32.lend(dib).ok_or(End::Limit(Resource::Objects))
+}
+
+/// [`surface_dc`] で借りた DC を返す。
+///
+/// # 契約
+/// - 後: DC と面のビットマップが無い @test(sake::guests d3d9tex::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn drop_surface_dc(ctx: &mut Ctx<'_, '_, D3d9>, lent: &Lent) {
+    let (win, _) = ctx.whole();
+    win.gdi32.take_back(lent);
+}
 
 /// ウィンドウ `hwnd` のクライアント領域の大きさ (user32 のウィンドウの表)。無ければ `None`。
 ///
@@ -18,6 +44,28 @@ use super::D3d9;
 #[flux_rs::spec(fn(&Ctx<D3d9>, u32) -> Option<(u32, u32)>)]
 pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u32)> {
     Some(ctx.view().user32.window(hwnd)?.client.size())
+}
+
+/// ウィンドウ `hwnd` が見えていれば、クライアント領域の画素を `pixels` にしてホストへ見せる。
+///
+/// # 契約
+/// - 前: `pixels` はクライアント領域の大きさの、青・緑・赤・0 の並び @caller
+/// - 拒む: ウィンドウが無ければ `End`
+/// - 後: 見えていれば面は `pixels`。見えていなければ何も変わらない @test(sake::guests d3d9state::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 面を書き換えた後でホストへ見せる途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Vec<u8>) -> Result<(), End>)]
+pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
+    if !ctx.view().user32.window(hwnd).ok_or(state("装置の窓が無い"))?.visible {
+        return Ok(());
+    }
+    let (win, env) = ctx.whole();
+    crate::win::user32::paint::draw_over(&mut win.user32, env, Hwnd(hwnd), |surface| {
+        *surface = pixels;
+        Ok(())
+    })
 }
 
 /// 呼び出したスレッドの x87 の計算を単精度 (24 ビットの仮数) にする。丸め方と例外の隠し方は変えない。

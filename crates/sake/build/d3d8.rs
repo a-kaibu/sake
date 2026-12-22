@@ -13,7 +13,7 @@
 //! - `stage S V..`: 段 S (0・1・7) の三十の状態の初めの値。段の番号そのものの 11 番 (D3DTSS_TEXCOORDINDEX) の他は、1 と 7 は同じ。
 //! - 二つ目からの `block.apply` の後の `block.kept I..` と `block.stage.kept I..`: 塊の種類 1 から 3 が戻さない番号。
 
-use crate::d3d9::{UNTOUCHED, after, caps, checks, commas, devices, identifiers, put_subjects, put_tables, types};
+use crate::d3d9::{UNTOUCHED, after, caps, checks, commas, devices, identifiers, numbered, put_subjects, put_tables, types};
 use crate::emit::{Lines, table};
 use crate::indexed::hex;
 
@@ -94,11 +94,7 @@ pub fn generate_state(golden: &str) -> Result<String, String> {
     let (_, plain) = golden.split_once("behavior=0x00000080").ok_or("旗 0x80 の装置の行が無い")?;
     let mut render = Vec::new();
     for line in after(plain, "render ").map(str::trim_end) {
-        let (first, values) = line.split_once(' ').ok_or_else(|| format!("語の足りない render の行: {line}"))?;
-        if usize::try_from(hex(first)?).ok() != Some(render.len()) {
-            return Err(format!("番号の続かない render の行: {line}"));
-        }
-        for value in values.split(' ') {
+        for value in numbered(line, ' ', render.len())?.split(' ') {
             render.push(readable(value)?.map_or("None".to_owned(), |value| format!("Some([{value:#x}])")));
         }
     }
