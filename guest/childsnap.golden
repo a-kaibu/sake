@@ -1,0 +1,9 @@
+childsnap: start
+create=0x00000001
+ready=0x00000000
+running count=0x00000001 mine=0x00000001 threads=0x00000001 named=0x00000001
+wait=0x00000000
+child=0x0000003f
+ended count=0x00000000 mine=0x00000000 threads=0x00000000 named=0x00000000
+closed count=0x00000000 mine=0x00000000 threads=0x00000000 named=0x00000000
+childsnap: end

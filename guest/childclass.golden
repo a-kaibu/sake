@@ -1,0 +1,7 @@
+childclass: start
+parent.info.nonzero=0x00000001 error=0x000004d2
+parent.info.same_proc=0x00000001
+create=0x00000001
+wait=0x00000000
+child.code=0x0000003e
+childclass: end

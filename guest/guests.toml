@@ -13,6 +13,8 @@
 # - codepage: sake (実ホスト) を動かす ANSI コードページ (CI の Windows は 1252。既定は sake の既定 932)。
 # - file: 実機と sake で動かすときの実行ファイルの名前 (既定 <name>.exe)。
 # - safeseh: false なら /SAFESEH:NO で link する (SEH のハンドラを積むゲスト。sake-lint の guest-seh)。
+# - gui: true なら GUI のサブシステムで link する (コンソールの窓を作らない。起こし直した子のコンソールの窓が前面を取ると、
+#   前面の列が実行ごとに変わる)。
 # - exports: link に渡す /export (実行ファイル自身の export の転送を確かめる)。
 # - own: golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。他の golden のゲストは
 #   crates/sake/tests/guests.rs がこの一覧から試験を作る。
@@ -526,6 +528,18 @@ codepage = 1252
 [[guest]]
 name = "version"
 about = "OS の版のゲスト (`guest/version.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "versionex"
+about = "GetVersionExA の OSVERSIONINFOEXA (156 バイト) の欄を書くゲスト (`guest/versionex.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "versionmask"
+about = "VerSetConditionMask の条件の印と VerifyVersionInfoW の版の比べのゲスト (`guest/versionmask.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
 codepage = 1252
 
@@ -2152,6 +2166,16 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "oncecharlower"
+about = "プロセスで最初の GetSystemMetrics の準備を CharLowerA が済ませないか (CharLowerA・AdjustWindowRectEx)を確かめるゲスト (`guest/oncecharlower.c`)。"
+golden = true
+
+[[guest]]
+name = "onceoemtochar"
+about = "プロセスで最初の GetSystemMetrics の準備を OemToCharA が済ませないか (OemToCharA・AdjustWindowRectEx)を確かめるゲスト (`guest/onceoemtochar.c`)。"
+golden = true
+
+[[guest]]
 name = "oncecharprev"
 about = "プロセスで最初の GetSystemMetrics の準備を CharPrevA が済ませないか (CharPrevA・AdjustWindowRectEx)を確かめるゲスト (`guest/oncecharprev.c`)。"
 golden = true
@@ -2181,6 +2205,79 @@ about = "書体の家族の列挙 EnumFontFamiliesA を日本語版 Windows (932
 exit = 42
 
 [[guest]]
+name = "createvis"
+about = "見えるポップアップを作る CreateWindowExA (WS_VISIBLE) と、隠れて作ってから ShowWindow(SW_SHOW) を比べるゲスト (`guest/createvis.c`、体験版 c02c)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showrestore"
+about = "WS_VISIBLE で作った見える大きさ 0 のポップアップへの ShowWindow(SW_RESTORE) を確かめるゲスト (`guest/showrestore.c`、体験版 c02c の Delphi の TApplication)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "showagain"
+about = "SW_RESTORE の後の、WS_VISIBLE で作った見える大きさ 0 のポップアップへの ShowWindow(SW_SHOW) を確かめるゲスト (`guest/showagain.c`、体験版 c02c の Delphi の TApplication)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "swphide"
+about = "見える大きさ 0 のポップアップを SetWindowPos の SWP_HIDEWINDOW で隠すゲスト (`guest/swphide.c`、体験版 c02c の Delphi の TApplication)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sysmenuvis"
+about = "WS_VISIBLE で作った見える大きさ 0 のポップアップのシステムメニュー (GetSystemMenu・DeleteMenu) を確かめるゲスト (`guest/sysmenuvis.c`、体験版 c02c の Delphi の TApplication)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uxtheme"
+about = "uxtheme.dll の IsAppThemed・IsThemeActive・GetThemeAppProperties を 2 回ずつ問うゲスト (`guest/uxtheme.c`、体験版 c02c の Delphi の Themes)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "uxthemev6"
+about = "guest/uxtheme.c と同じ問いを Common-Controls 6 の manifest のある実行ファイルで問うゲスト (`guest/uxthemev6.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exportsux"
+about = "uxtheme.dll が export する名前を全て書くゲスト (`guest/exportsux.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "nativeinfo"
+about = "GetNativeSystemInfo の欄を GetSystemInfo と比べるゲスト (`guest/nativeinfo.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wow64"
+about = "IsWow64Process の疑似ハンドル・開いたハンドル・NULL のハンドルの答えと最後のエラーを書くゲスト (`guest/wow64.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "spianim"
+about = "SystemParametersInfoA(SPI_GETANIMATION) の uiParam と cbSize の組を確かめるゲスト (`guest/spianim.c`、体験版 c02c の Delphi の VCL)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fontsa"
+about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日本語版 Windows (932) で比べるゲスト (`guest/fontsa.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
 name = "sortkey932"
 about = "932 の ASCII でない文字の並べ方の主の重みを書くゲスト (`guest/sortkey932.c`)。 日本語の Windows 実機 (808) の出力 guest/sortkey932.txt が sake の表になる (CI の Windows は 1252 の英語なので golden を持たない)。"
 
@@ -2188,6 +2285,62 @@ about = "932 の ASCII でない文字の並べ方の主の重みを書くゲス
 name = "timerzero"
 about = "ウィンドウのタイマの番号 0 の SetTimer・KillTimer (1 を返し、WM_TIMER の wParam は 0、置き直し・消すのも番号 0) を確かめるゲスト (`guest/timerzero.c`、体験版 f5b8)。"
 golden = true
+
+[[guest]]
+name = "childproc"
+about = "子プロセスのゲスト (`guest/childproc.c`、体験版 c02c): CreateProcessA で自分を子として起こし、GetExitCodeProcess・プロセスとスレッドのハンドルの待機・終了コード、子から親のウィンドウへの SendMessageA (InSendMessage) と PostMessageA、無い実行ファイルを確かめる。"
+golden = true
+
+[[guest]]
+name = "runas"
+about = "管理者に上げて起こし直すゲスト (`guest/runas.c`、体験版 c02c の Inno Setup の trial.tmp): ShellExecuteExA の動詞 runas (UAC は「はい」) と動詞 NULL で自分を起こし、hInstApp・hProcess・最後のエラー、子のコマンド行・今のディレクトリ・トークンの昇格、無いファイルを確かめる。"
+golden = true
+
+[[guest]]
+name = "fgchain"
+about = "他のプロセスの見えるウィンドウが前面のときに見えるポップアップを作るゲスト (`guest/fgchain.c`、体験版 c02c の Inno Setup の鎖): 見えるポップアップを出したまま runas で自分を起こし直して待ち、その子が起こした孫が WS_VISIBLE のポップアップを作る間のメッセージ・前面・活性・焦点と、待つ親のウィンドウが受けるメッセージを確かめる。"
+golden = true
+gui = true
+
+[[guest]]
+name = "childclass"
+about = "クラスはプロセスごとのゲスト (`guest/childclass.c`、体験版 c02c の起こし直した起動役): 親が登録したクラスを子の GetClassInfoA が見つけないこと、子が作る親の無い STATIC の手続きの差し替えと WM_SETTEXT・WM_GETTEXTLENGTH を確かめる。"
+golden = true
+
+[[guest]]
+name = "msgwait"
+about = "MsgWaitForMultipleObjects のゲスト (`guest/msgwait.c`、体験版 c02c の起動役の待ち): 投函・覗き・取り出しの後の新しい入力、待つ種類、イベントとの順、fWaitAll、別のスレッドから送られたメッセージ、タイマ、NULL のハンドルを確かめる。"
+golden = true
+
+[[guest]]
+name = "msgfilter"
+about = "ChangeWindowMessageFilter の足す・除く・範囲の外の答えと最後のエラーを書くゲスト (`guest/msgfilter.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "noghost"
+about = "DisableProcessWindowsGhosting の後の最後のエラーを書くゲスト (`guest/noghost.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "sidcheck"
+about = "組み込みの Administrators・Users・Power Users の SID を作り、今のトークンの所属を問い、返すゲスト (`guest/sidcheck.c`、体験版 c02c の Inno Setup の子の管理者の確かめ)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "token"
+about = "OpenProcessToken と GetTokenInformation の昇格の種類のゲスト (`guest/token.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "notify"
+about = "同じスレッドと別のスレッドからの SendNotifyMessageA と、受け手の手続きの中の InSendMessage・InSendMessageEx を書くゲスト (`guest/notify.c`、体験版 c02c の Inno Setup の子が親の窓へ送る知らせ)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "pathgrid"
@@ -2206,6 +2359,24 @@ behaviors = false
 name = "movecopy"
 about = "ファイルの移動と写し (MoveFileA・MoveFileExA・CopyFileA) の、先の有無・同じ名前・ディレクトリ・開いているファイル・旗ごとの答えのゲスト (`guest/movecopy.c`)。"
 golden = true
+
+[[guest]]
+name = "shutblock"
+about = "ShutdownBlockReasonCreate・ShutdownBlockReasonDestroy の戻り値と最後のエラーを書くゲスト (`guest/shutblock.c`、体験版 c02c の Inno Setup の子の終わり際)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wow64dir"
+about = "32 ビットのシステムのディレクトリ (GetSystemWow64DirectoryA) を確かめるゲスト (`guest/wow64dir.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "wincurver"
+about = "HKEY_LOCAL_MACHINE の Windows\\CurrentVersion の Program Files などの値を読むゲスト (`guest/wincurver.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "toolhelp"
@@ -2309,3 +2480,19 @@ name = "dlgrich"
 about = "riched32.dll を読み込んで最初のダイアログの中で RichEdit を作ると最後のエラーの一度だけの準備が済むかを問うゲスト (`guest/dlgrich.c`、体験版 206195984562)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "verother"
+about = "実行ファイル自身でないファイルの版の情報のゲスト (`guest/verother.c`、体験版 c02c の Inno Setup の子): 自分の写し・DLL の印の写し・資源の無い写し・文字のファイル・MZ だけのファイル・空のファイルの GetFileVersionInfoSizeA と GetFileVersionInfoA の答えを確かめる。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "loadpath"
+about = "完全な名前で指した DLL を後から読み込むゲスト (`guest/loadpath.c`、体験版 c02c の Inno Setup の子): DLL にした自分の写しを新しいディレクトリへ書いて LoadLibraryA で読み込み、DllMain の知らせ・数・放した後・断る DllMain・DLL でないファイルを確かめる。"
+
+[[guest]]
+name = "childsnap"
+about = "子のプロセスのいるときのプロセスの一覧の写しを確かめるゲスト (`guest/childsnap.c`): 子の待つ間・終わった後・ハンドルを閉じた後の子の項目と、子から見た自分と親の項目。"
+golden = true
+exit = 42

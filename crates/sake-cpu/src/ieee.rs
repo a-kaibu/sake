@@ -15,7 +15,7 @@ use crate::f80::{Exceptions, Rounding, jam, shift_round};
 
 mod approx;
 
-pub use approx::{reciprocal, reciprocal_root};
+pub use self::approx::{reciprocal, reciprocal_root};
 
 /// IEEE の形式。値は全て定数 (形から計算する引き算を実行時に持たない)。
 pub(crate) struct Format {
