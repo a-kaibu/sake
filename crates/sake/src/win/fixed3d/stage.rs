@@ -497,7 +497,6 @@ impl<'a> Chain<'a> {
     pub(super) fn color<V: Varied>(&self, input: &V) -> Rgba {
         let diffuse = input.diffuse();
         let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, texel: None, factor: self.factor };
-        let mut settled: Option<&Stage<'_>> = None;
         for step in &self.steps {
             let before = registers.texel;
             if step.sampled {
@@ -505,8 +504,8 @@ impl<'a> Chain<'a> {
             }
             match step.work {
                 Work::Combine { opacity, ahead } => {
-                    registers.current = settled.map_or(registers.current, |stage| stage.settled(registers.current));
-                    settled = Some(step.stage);
+                    // 前の段の答えは、読まれる前に 0 から 1 で止まる (D3D8.STAGE.CLAMP)。
+                    registers.current = registers.current.map(|value| value.clamp(0.0, 1.0));
                     registers.current = step.combined(&registers, opacity);
                     if let Some((index, texture)) = ahead {
                         let next = texture.sample(input.coordinates(index), || input.footprint(index), self.sums);
@@ -539,19 +538,6 @@ impl Stage<'_> {
         } else {
             Opacity::Full
         }
-    }
-
-    /// この段の答え `made` を、次の段が読む値。
-    ///
-    /// # 契約
-    /// - 後: 0 から 1 で止めた値。アルファの演算が ADDSMOOTH なら色を、色の演算が引数を選ぶだけならアルファを、止めない (D3D8.STAGE.CLAMP) @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, [f32; _]) -> [f32; _])]
-    fn settled(&self, made: Rgba) -> Rgba {
-        let ([red, green, blue, alpha], [r, g, b, a]) = (made.map(|value| value.clamp(0.0, 1.0)), made);
-        let [red, green, blue] = if self.alpha.operation == Operation::SmoothSum { [r, g, b] } else { [red, green, blue] };
-        [red, green, blue, if matches!(self.color.operation, Operation::First { ahead: false } | Operation::Second) { a } else { alpha }]
     }
 
     /// 答え `made` に、次の段の標本 `next` を掛けた色。
