@@ -184,7 +184,7 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
     let window = ctx.dll().window(hwnd.0).ok_or(state("壊すウィンドウが無い"))?;
     let visible = window.visible;
     let mut steps = if visible { hiding_steps(hwnd, window.window).to_vec() } else { Vec::new() };
-    if ctx.dll().desktop.active == Some(hwnd) {
+    if ctx.dll().desktop.activation.active() == Some(hwnd) {
         // 他のプロセスの見えるウィンドウは活性を受け継がず、無いときと同じ非活性化をする (Windows 実機 guest/fgchain.c)。
         let process = ctx.core().process;
         let mut visible_tops = Vec::new();
@@ -200,9 +200,8 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
         if others {
             return Err(unsupported(API, User32Case::DestroyActiveWithOthers));
         }
-        let behind = ctx.dll().desktop.behind;
-        ctx.dll_mut().desktop.active = None;
-        ctx.dll_mut().desktop.behind = false;
+        let behind = ctx.dll().desktop.activation.behind();
+        ctx.dll_mut().desktop.activation.deactivate();
         // 前面でない活性のウィンドウは、非活性化のメッセージを送らずにフォーカスだけを外す (Windows 実機 guest/showframed.golden)。
         if behind {
             steps.push(Step::DropFocus);

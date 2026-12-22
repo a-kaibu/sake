@@ -18,6 +18,7 @@ cases! {
         NotifyTargetNotBuffer = "バッファでない通知対象",
         NullCertificationOut = "VerifyCertification の出力先 NULL",
         OtherDeviceGuid = "規定でない装置の GUID",
+        OtherLockFlags = "測っていない Lock の旗 (再生中のバッファの旗、二つ以上の旗)",
         OtherPlayFlags = "DSBPLAY_LOOPING 以外のフラグ",
         PrimaryBuffer8Query = "IDirectSound8 の一次バッファへの IDirectSoundBuffer8 の照会",
         PrimaryBufferFlags = "DSBCAPS_CTRLVOLUME・DSBCAPS_STICKYFOCUS・DSBCAPS_GLOBALFOCUS のどれか一つの他を足した一次バッファの旗",

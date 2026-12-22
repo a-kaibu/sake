@@ -44,7 +44,7 @@ pub static APIS: [Api; 2] = [
 /// WM_NCCALCSIZE。
 const WM_NCCALCSIZE: u32 = 0x0083;
 /// 枠を変える SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)。
-const SWP_FRAME: u32 = 0x0037;
+pub(in crate::win::user32) const SWP_FRAME: u32 = 0x0037;
 /// 隠れたウィンドウの WM_WINDOWPOSCHANGED に足す旗 (SWP_NOREDRAW)。
 const SWP_NOREDRAW: u32 = 0x0008;
 /// WM_NCCALCSIZE の WINDOWPOS の旗 (クライアントが変わっても SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE が付く。Windows 実機
@@ -89,9 +89,21 @@ pub(in crate::win::user32) struct Reframe {
     pub cleared: bool,
 }
 
-/// SetMenu・DrawMenuBar の枠を変える形 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED。
-/// guest/setmenu.golden)。
-const MENU_REFRAME: Reframe = Reframe { requested: SWP_FRAME, after: 0, calc: SWP_CALC, placed: SWP_FRAME | SWP_NOREDRAW, cleared: false };
+impl Reframe {
+    /// Z 順を変えずに枠だけを変える形 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)。
+    ///
+    /// # 契約
+    /// - 後: WINDOWPOS の後ろの窓は `after` のまま、WM_WINDOWPOSCHANGED の旗は SWP_NOREDRAW を、WM_NCCALCSIZE の旗はさらに SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足し、最後のエラーは変えない @test(sake::guests setmenu::the_default_host_matches_windows) @test(sake::guests swpnoz::the_default_host_matches_windows) @kani(user_frame_request)
+    ///
+    /// 篩型で絞らない: 後ろの窓はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(u32) -> Reframe)]
+    pub const fn unordered(after: u32) -> Reframe {
+        Reframe { requested: SWP_FRAME, after, calc: SWP_CALC, placed: SWP_FRAME | SWP_NOREDRAW, cleared: false }
+    }
+}
+
+/// SetMenu・DrawMenuBar の枠を変える形 (guest/setmenu.golden)。
+const MENU_REFRAME: Reframe = Reframe::unordered(0);
 
 /// 枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU、
 /// ウィンドウで最初なら WM_GETICON) を始める。
@@ -120,7 +132,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
     }
     steps.extend([
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after, rect: [0; 4], flags: requested }), Check::Nothing),
-        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after, flags: calc }, Check::Framed(hwnd)),
+        send(WM_NCCALCSIZE, Param::Value(1), Param::CalcSize { hwnd, after, flags: calc }, Check::CalcSize(hwnd)),
         send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd, client, after, flags: placed }, Check::Nothing),
     ]);
     if process_first {
