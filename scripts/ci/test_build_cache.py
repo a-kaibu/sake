@@ -58,6 +58,8 @@ class Times(unittest.TestCase):
         root = Path(build_cache.__file__).parents[2]
         wrapper = build_cache.settings(root, posix=True)["RUSTC_WRAPPER"]
         self.assertNotIn("RUSTC_WRAPPER", build_cache.settings(root, posix=False))
+        # 配る設定で作るジョブには、作るものを変える設定を渡さない。
+        self.assertEqual(build_cache.settings(root, shipped=True, posix=True), {"RUSTC_WRAPPER": wrapper})
         unit = ("--cfg", 'feature="unit"')
         for crate, given, wanted in (("sake", (), "-Zthreads=4 sake"), ("sake", unit, "--cfg feature=\"unit\" -Zthreads=4 --cfg test --cap-lints allow sake"),
                                      ("sake_cpu", (), " "), ("serde", unit, "--cfg feature=\"unit\" ")):
