@@ -4,9 +4,12 @@ mod condition;
 mod directive;
 mod expand;
 mod lexer;
+mod macros;
 mod number;
 mod pragma;
 mod print;
+#[cfg(kani)]
+mod proofs;
 mod scan;
 mod state;
 mod token;
@@ -123,7 +126,7 @@ fn process(state: &mut State, defines: &[(Vec<u8>, Vec<u8>)]) -> Result<Verdict,
         if token.kind == Kind::End {
             // Windows は終わりを確かめるために、もう一度読む。
             state.next()?;
-            return Ok(Verdict::Done(printer.finish(&state.pragmas)));
+            return Ok(Verdict::Done(printer.finish(&state.pragmas)?));
         }
         printer.token(&state.sources, &mut state.pragmas, &token)?;
     }

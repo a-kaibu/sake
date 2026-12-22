@@ -12,6 +12,7 @@ cases! {
         DeepMacro = "4096 より深く重なったマクロの引数の前処理 (Windows はスタックを使い切って落ちる)",
         DeepDirective = "32 より深く重なった、引数の中の #if の前処理 (Windows はスタックを使い切って落ちる)",
         RedefinedCall = "引数を集めている途中のマクロを、その引数の中で変える前処理 (Windows は放したメモリを読む)",
+        TornString = "終わりの引用符の無いままソースの終わりに着く文字列の前処理 (Windows はソースの後ろのバイトを読む)",
         UnreadableInclude = "ID3DInclude の Open が答えた、読めない中身の取り込み",
     }
 }

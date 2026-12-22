@@ -1,5 +1,5 @@
 //! ディレクトリを作る・消す関数とファイルを消す関数 (kernel32 の `CreateDirectoryA`・`RemoveDirectoryA`・
-//! `DeleteFileA`) と、名前を調べる関数 (`GetFileAttributesA`・`GetFullPathNameA`)、現在のディレクトリ
+//! `DeleteFileA`) と、名前を調べる関数 (`GetFileAttributesA`・`GetFileAttributesW`)、現在のディレクトリ
 //! (`GetCurrentDirectoryA`・`SetCurrentDirectoryA`)。
 //!
 //! 名前は `CreateFileA` と同じく [`crate::win::kernel32::path::resolve`] で記憶域の道筋にし、変更は記憶域
@@ -12,7 +12,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::kernel32::path::{Ending, MAX_PATH_CHARS, PathError, current_name, ending_of, full_name, resolve, resolve_ending, resolve_wide};
+use crate::win::kernel32::path::{Ending, MAX_PATH_CHARS, PathError, current_name, ending_of, resolve, resolve_ending, resolve_wide};
 use crate::win::{Env, Reply, access_violation, state};
 use crate::end::End;
 use kome::ProcessId;
@@ -21,11 +21,12 @@ use crate::host::{Change, Create, HostPath, OpenHow, StorageError};
 use crate::text::{Wide, Wtf8};
 use crate::win::ctx::{Capacity, Ctx};
 use crate::svc::watches::Kinds;
+use crate::win::kernel32::fullpath::{full_name, name_error};
 use crate::win::kernel32::{Kernel32, notify};
 use crate::svc::attributes::{self, Attributes, Marks};
 
 /// ディレクトリとファイルを作る・消す関数と、名前を調べる関数。
-pub static APIS: [Api; 17] = [
+pub static APIS: [Api; 16] = [
     api!(Kernel32, "CreateDirectoryA", create_directory_a),
     api!(Kernel32, "CreateDirectoryW", create_directory_w),
     api!(Kernel32, "RemoveDirectoryA", remove_directory_a),
@@ -34,7 +35,6 @@ pub static APIS: [Api; 17] = [
     api!(Kernel32, "DeleteFileW", delete_file_w),
     api!(Kernel32, "GetFileAttributesA", get_file_attributes_a),
     api!(Kernel32, "GetFileAttributesW", get_file_attributes_w),
-    api!(Kernel32, "GetFullPathNameA", get_full_path_name_a),
     api!(Kernel32, "GetCurrentDirectoryA", get_current_directory_a),
     api!(Kernel32, "SetCurrentDirectoryA", set_current_directory_a),
     api!(Kernel32, "SetCurrentDirectoryW", set_current_directory_w),
@@ -492,51 +492,6 @@ pub(in crate::win) fn kind_of(ctx: &mut Ctx<'_, '_, Kernel32>, path: &HostPath, 
     }
 }
 
-/// # 契約
-/// - 拒む: NULL の入れ物、`full_name` の拒む名前、名前の誤りなら `Unsupported`
-/// - 後: 入れ物に収まれば完全な名前と終わりの 0 を書き、名前の部分の位置を `file_part` に書いて (区切りで終われば NULL)、名前の長さを返す。収まらなければ何も書かずに終わりの 0 を含めた長さを返す。どちらも最後のエラーは変えない (日本語版 Windows 実機、guest/sjispath.ja-golden の full.*)。空の名前は 0 で ERROR_INVALID_NAME @test(sake::guests mmiowide::the_default_host_matches_windows) @test(the_japanese_host_matches_japanese_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — 書く途中で止まる
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn get_full_path_name_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, size, buffer, file_part): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let at = ctx.at();
-    const API: &str = "GetFullPathNameA";
-    if buffer == 0 {
-        return Err(unsupported(API, Kernel32Case::NullBuffer));
-    }
-    let text = match read_name(ctx.process(), ctx.env(), at, API, name)? {
-        Ok(text) => text,
-        Err(reply) => return Ok(reply),
-    };
-    if text.is_empty() {
-        return ctx.fail(WinError::INVALID_NAME, 0);
-    }
-    let full = match full_name(&text, ctx.core().code_page, &ctx.dll().current_dir) {
-        Ok(full) => full,
-        Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::InvalidName)),
-        Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
-    };
-    let length = u32::try_from(full.bytes.len()).map_err(|_| state("完全な名前の長さ"))?;
-    if length >= size {
-        return Ok(Reply::Return(length.saturating_add(1)));
-    }
-    if let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), Va::new(buffer), &full.bytes).or_raise(at)? {
-        return Ok(reply);
-    }
-    if file_part != 0 {
-        let part = match full.part {
-            Some(offset) => buffer.checked_add(u32::try_from(offset).map_err(|_| state("名前の部分の位置"))?).ok_or_else(|| state("名前の部分の番地"))?,
-            None => 0,
-        };
-        if let Err(reply) = ctx.write_or_raise(Va::new(file_part), &part.to_le_bytes())? {
-            return Ok(reply);
-        }
-    }
-    Ok(Reply::Return(length))
-}
-
 /// 名前を書く入れ物 (関数ごとに引数の順が違う: GetCurrentDirectoryA は大きさが先、GetWindowsDirectoryA は
 /// 入れ物が先。名前のある欄で取り違えを防ぐ)。
 struct Out {
@@ -619,7 +574,7 @@ const TEMP_VARIABLES: [&[u8]; 3] = [b"TMP", b"TEMP", b"USERPROFILE"];
 /// 一時のディレクトリの名前。
 ///
 /// # 契約
-/// - 拒む: 空の値、完全な名前にできない値 (根そのものを含む) なら `Unsupported`。`write_directory` の拒むもの
+/// - 拒む: 空の値、完全な名前にできない値なら `Unsupported`。`write_directory` の拒むもの
 /// - 後: TMP・TEMP・USERPROFILE の順に最初にある変数の値の完全な名前 (区切りを `\\` にし、名前の書いたドライブの文字を保つ)、どれも無ければ Windows のディレクトリの名前に、区切りで終わらなければ `\\` を足して `write_directory` で書く。存在しないディレクトリでもそのまま。最後のエラーは変えない (guest/temppath.golden) @test(sake::guests temppath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
@@ -632,11 +587,10 @@ fn get_temp_path_a(ctx: &mut Ctx<'_, '_, Kernel32>, (size, buffer): (u32, u32)) 
     let found = TEMP_VARIABLES.into_iter().find_map(|name| ctx.dll().environment.value(name)).map(<[u8]>::to_vec);
     let mut name = match found {
         Some(value) if value.is_empty() => return Err(unsupported(API, Kernel32Case::TempPathEmptyValue)),
-        Some(value) => match full_name(&value, code_page, &ctx.dll().current_dir) {
-            Ok(full) => full.bytes,
-            Err(PathError::Unsupported(case)) => return Err(unsupported(API, case)),
-            Err(PathError::Guest(_)) => return Err(unsupported(API, Kernel32Case::TempPathInvalidName)),
-        },
+        Some(value) => {
+            let full = full_name(&value, code_page, &ctx.dll().current_dir).map_err(|error| name_error(API, error))?;
+            full.ok_or(unsupported(API, Kernel32Case::TempPathInvalidName))?.bytes
+        }
         None => current_name(&HostPath::new(vec![Wtf8::from(WINDOWS)]), code_page).map_err(|error| match error {
             PathError::Unsupported(case) => unsupported(API, case),
             PathError::Guest(_) => state("Windows のディレクトリの名前の誤り"),

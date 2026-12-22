@@ -14,6 +14,7 @@ use crate::win::{Reply, state};
 
 use super::api::E_FAIL;
 use super::files::{Name, Reading, Step, failure};
+use super::needs::bytes;
 use super::preprocess::{Input, Outcome, Request, Verdict, run, sealed};
 use super::task::{Target, Task, call, method};
 use super::{D3dcompiler, blob};
@@ -117,7 +118,7 @@ impl Preprocessing {
                 let text = if result.cast_signed() < 0 {
                     None
                 } else {
-                    Some(abi::read_vec(ctx.process(), ctx.env(), Va::new(place), host_len(size)).or_unsupported(PREPROCESS, super::cases::D3dcompilerCase::UnreadableInclude)?)
+                    Some(bytes(ctx, place, size).or_unsupported(PREPROCESS, super::cases::D3dcompilerCase::UnreadableInclude)?)
                 };
                 self.places.push(place);
                 self.given.push(text.as_deref().map(sealed));
@@ -149,16 +150,19 @@ impl Preprocessing {
     ///
     /// # 契約
     /// - 拒む: [`Preprocessing::finish`] の拒むもの。ID3DInclude の表が読めなければ access violation
-    /// - 後: 閉じる呼び出しは、次に開く前か答えを渡す前に、閉じる順に行う @test(sake::guests d3dpreinc::the_default_host_matches_windows)
+    /// - 後: 閉じる呼び出しは、次に開く前か答えを渡す前に、閉じる順に行う。中身が NULL のソースは閉じない @test(sake::guests d3dpreinc::the_default_host_matches_windows)
     /// - 変える: ctx
     /// - 失敗: 変えうる ctx — 途中で止まる
     ///
     /// 篩型で絞らない: 答えはどの値でも
     #[flux_rs::spec(fn(Self, &mut Ctx<D3dcompiler>, Outcome) -> Result<Reply, End>)]
     fn advance(mut self, ctx: &mut Ctx<'_, '_, D3dcompiler>, outcome: Outcome) -> Result<Reply, End> {
-        if let (Handler::Guest(object), Some(&index)) = (self.handler, outcome.closed.get(self.closed)) {
+        while let (Handler::Guest(object), Some(&index)) = (self.handler, outcome.closed.get(self.closed)) {
             self.closed = self.closed.saturating_add(1);
             let place = self.places.get(index).copied().ok_or(state("閉じるソース"))?;
+            if place == 0 {
+                continue;
+            }
             self.stage = Stage::Closing(outcome);
             return self.ask(ctx, object, CLOSE, vec![Arg::Value(object), Arg::Value(place)]);
         }
@@ -317,17 +321,17 @@ fn macros(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32) -> Result<Result<Vec<(Vec
 ///
 /// # 契約
 /// - 拒む: Windows の答えの決まらないソースは `Unsupported`。読めない引数は access violation
-/// - 後: NULL のソースか出力先か、-1 の大きさは E_INVALIDARG で何も変えない。他は前処理の答え ([`Preprocessing::finish`]) @test(sake::guests d3dpremix::the_default_host_matches_windows)
+/// - 後: NULL のソースか出力先は E_INVALIDARG で何も変えない。他は前処理の答え ([`Preprocessing::finish`]) @test(sake::guests d3dpremix::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, (Va, u32, u32, u32, u32, Va, Va)) -> Result<Reply, End>)]
 fn d3d_preprocess(ctx: &mut Ctx<'_, '_, D3dcompiler>, (source, size, name, defines, include, code, errors): (Va, u32, u32, u32, u32, Va, Va)) -> Result<Reply, End> {
-    if source.get() == 0 || code.get() == 0 || size == u32::MAX {
+    if source.get() == 0 || code.get() == 0 {
         return Ok(Reply::Return(E_INVALIDARG));
     }
-    let source = match abi::read_vec(ctx.process(), ctx.env(), source, host_len(size)).or_raise(ctx.at())? {
+    let source = match bytes(ctx, source.get(), size).or_raise(ctx.at())? {
         Ok(source) => sealed(&source),
         Err(reply) => return Ok(reply),
     };

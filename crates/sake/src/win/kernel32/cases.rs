@@ -241,7 +241,6 @@ cases! {
         ResizeFixedToZeroWithoutMoveable = "動かせる印の無い 0 バイトへの伸縮",
         ResizeKernelObject = "ファイルでないカーネルのオブジェクトの SetEndOfFile (Windows で測っていない)",
         RightsBeyondAllAccess = "PROCESS_ALL_ACCESS の外の権利",
-        RootFullName = "根の完全な名前",
         SearchPathInFile = "ファイルの中を探す道筋",
         SecurityAttributesGiven = "セキュリティ属性の指定",
         SecurityDescriptorGiven = "セキュリティ記述子のある属性",

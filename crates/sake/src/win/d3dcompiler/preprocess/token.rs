@@ -3,6 +3,9 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use super::super::cases::D3dcompilerCase;
+use super::state::Stop;
+
 /// 文字の置き場の中の範囲。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Text {
@@ -220,6 +223,18 @@ impl Sources {
     pub(super) fn bytes(&self, text: Text) -> &[u8] {
         let range = crate::guest::host_len(text.start)..crate::guest::host_len(text.end);
         self.texts.get(crate::guest::host_len(text.source)).and_then(|bytes| bytes.get(range)).unwrap_or_default()
+    }
+
+    /// 答えに写す範囲 `text` の文字。
+    ///
+    /// # 契約
+    /// - 拒む: 範囲がソースの終わりを越えれば (閉じない文字列)、Windows の答えが決まらないので `Refused`
+    /// - 後: 範囲のバイト列 @test(sake::guests d3dpretok::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 範囲はどの値でも (外を拒むのが仕事)
+    #[flux_rs::spec(fn(&Self, Text) -> Result<&[u8], Stop>)]
+    pub(super) fn whole(&self, text: Text) -> Result<&[u8], Stop> {
+        if text.end > self.size(text.source) { Err(Stop::Refused(D3dcompilerCase::TornString)) } else { Ok(self.bytes(text)) }
     }
 
     /// 字句 `token` が記号 `mark` か。

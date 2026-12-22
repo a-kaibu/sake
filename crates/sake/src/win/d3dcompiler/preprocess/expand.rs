@@ -229,7 +229,7 @@ impl Expander {
         if self.asking && state.sources.bytes(token.text) == b"defined" {
             return Ok(Some(token));
         }
-        let Some(target) = state.macros.get(state.sources.bytes(token.text)).cloned() else {
+        let Some(target) = state.macros.body(state.sources.bytes(token.text)).cloned() else {
             return Ok(Some(state.builtin(&token).unwrap_or(token)));
         };
         let made = self.made;

@@ -183,7 +183,7 @@ impl Printer {
             self.depth = self.depth.saturating_sub(1);
         }
         self.indent();
-        self.text.extend_from_slice(sources.bytes(token.text));
+        self.text.extend_from_slice(sources.whole(token.text)?);
         self.text.push(b' ');
         if sources.is(token, b"{") {
             self.depth = self.depth.saturating_add(1);
@@ -194,24 +194,26 @@ impl Printer {
     /// 書き終えた文。
     ///
     /// # 契約
+    /// - 拒む: 定数の行が長すぎれば [`Stop::Long`] @test(sake::guests d3dprelong::the_default_host_matches_windows)
     /// - 後: 定数と警告の `#pragma` を前に、始めた行の字下げと NUL を後ろに付ける @test(sake::guests d3dpreprag::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 溜まったものはどの値でも
-    #[flux_rs::spec(fn(Self, &Pragmas) -> Vec<u8>)]
-    pub(super) fn finish(mut self, pragmas: &Pragmas) -> Vec<u8> {
+    #[flux_rs::spec(fn(Self, &Pragmas) -> Result<Vec<u8>, Stop>)]
+    pub(super) fn finish(mut self, pragmas: &Pragmas) -> Result<Vec<u8>, Stop> {
         let mut out = Vec::new();
         let mut constants: Vec<_> = pragmas.constants.iter().rev().collect();
         constants.sort_by_key(|constant| constant.register.to_ascii_lowercase());
         for constant in constants {
-            out.extend_from_slice(b"#pragma def (");
-            out.extend_from_slice(&constant.target);
-            out.extend_from_slice(b", ");
-            out.extend_from_slice(&constant.register);
+            let mut line = [b"#pragma def (", constant.target.as_slice(), b", ", &constant.register].concat();
             for &value in &constant.values {
-                out.extend_from_slice(b", ");
-                out.extend_from_slice(number::general(value).as_bytes());
+                line.extend_from_slice(b", ");
+                line.extend_from_slice(number::general(value).as_bytes());
             }
-            out.extend_from_slice(b")\n");
+            line.extend_from_slice(b")\n");
+            if line.len() >= LINE_ROOM {
+                return Err(Stop::Long);
+            }
+            out.extend(line);
         }
         for (number, warning) in &pragmas.warnings {
             let level = warning.level.map(|level| match level {
@@ -225,6 +227,6 @@ impl Printer {
         self.indent();
         out.extend(self.text);
         out.push(0);
-        out
+        Ok(out)
     }
 }

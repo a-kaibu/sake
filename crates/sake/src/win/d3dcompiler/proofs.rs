@@ -8,6 +8,7 @@ use super::api::blob_refused;
 use super::blob::{Blob, answers};
 use super::container::{chunk_end, head, head_fits};
 use super::body::{Body, Place};
+use super::files::failure;
 use super::part::{Part, part, settable, stripped};
 use super::program::{Level, declared, declares, level, read_program};
 use super::reflect::{answers as reflects, made_by, named};
@@ -314,4 +315,13 @@ fn d3dcompiler_signature_sizes() {
             assert!(holds(count - 1, tag, bytes) && u64::from(count) * 24 + 8 <= u64::from(size));
         }
     }
+}
+
+/// 全ての番号: Win32 のエラーの HRESULT は失敗で、下の 16 ビットが番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dcompiler_error_results() {
+    let error: u32 = kani::any();
+    let result = failure(error);
+    assert!(result.cast_signed() < 0 && result & 0xFFFF == error & 0xFFFF && result >> 16 == 0x8007);
 }

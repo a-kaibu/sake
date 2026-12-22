@@ -1,10 +1,11 @@
 //! 前処理の状態: 開いているソース・条件の組・マクロの表・誤りの文。
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeSet, VecDeque};
 use std::rc::Rc;
 
 use super::super::cases::D3dcompilerCase;
 use super::lexer::{Blame, Flaw, Flaws, Lexer};
+use super::macros::Macros;
 use super::pragma::Pragmas;
 use super::scan;
 use super::token::{Join, Kind, Name, Place, Sources, Text, Token};
@@ -112,7 +113,7 @@ pub(super) struct State {
     /// 先に渡す字句。
     pub(super) queue: VecDeque<Token>,
     /// マクロの表。
-    pub(super) macros: BTreeMap<Vec<u8>, Rc<Macro>>,
+    pub(super) macros: Macros,
     /// 引数を集めているマクロの名前。
     pub(super) calling: Vec<Text>,
     /// 誤りと警告と `#pragma message` の文。
@@ -156,7 +157,7 @@ impl State {
             skip: None,
             fresh: true,
             queue: VecDeque::new(),
-            macros: BTreeMap::new(),
+            macros: Macros::default(),
             calling: Vec::new(),
             errors: Vec::new(),
             pragmas: Pragmas::default(),
@@ -208,11 +209,25 @@ impl State {
         Ok(())
     }
 
+    /// `#ifdef` と `defined` で、名前 `name` のマクロがあるとみなすか。
+    ///
+    /// # 契約
+    /// - 拒む: マクロが多すぎれば [`Stop::Refused`]
+    /// - 後: 定めてあっても、[`State::endless`] なら無いとみなす @test(sake::guests d3dpreself::the_default_host_matches_windows)
+    /// - 変える: self.budget
+    /// - 失敗: 変えうる self.budget — たどった分だけ減る
+    ///
+    /// 篩型で絞らない: 名前はどの値でも
+    #[flux_rs::spec(fn(&mut Self, Text) -> Result<bool, Stop>)]
+    pub(super) fn defined(&mut self, name: Text) -> Result<bool, Stop> {
+        Ok(self.macros.body(self.sources.bytes(name)).is_some() && !self.endless(name)?)
+    }
+
     /// 名前 `name` のマクロの展開が、中身の名前をたどって同じ名前に戻るか。
     ///
     /// # 契約
     /// - 拒む: マクロが多すぎれば [`Stop::Refused`]
-    /// - 後: 引数でない名前を、`(` が続くかを見ずにたどる @test(sake::guests d3dpremac::the_default_host_matches_windows)
+    /// - 後: 引数の名前も、`(` が続くかも区別せずにたどる @test(sake::guests d3dpreself::the_default_host_matches_windows)
     /// - 変える: self.budget
     /// - 失敗: 変えうる self.budget — たどった分だけ減る
     ///
@@ -228,14 +243,14 @@ impl State {
                 if path.iter().any(|(own, ..)| own == key) {
                     return Ok(true);
                 }
-                if let Some(target) = self.macros.get(key).filter(|_| !done.contains(key)) {
+                if let Some(target) = self.macros.body(key).filter(|_| !done.contains(key)) {
                     path.push((key.to_vec(), Rc::clone(target), 0));
                 }
             }
             let Some((key, target, at)) = path.last_mut() else { return Ok(false) };
             if let Some(part) = target.body.get(*at) {
                 *at = at.saturating_add(1);
-                next = (part.parameter.is_none() && part.token.kind == Kind::Word).then_some(part.token.text);
+                next = (part.token.kind == Kind::Word).then_some(part.token.text);
             } else {
                 done.insert(core::mem::take(key));
                 path.pop();

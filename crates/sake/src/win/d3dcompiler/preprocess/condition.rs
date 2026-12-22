@@ -19,7 +19,7 @@ pub(super) struct Answer {
 
 /// 2 つの値の演算子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Pair {
+pub(super) enum Pair {
     /// `||`
     Or,
     /// `&&`
@@ -89,7 +89,7 @@ impl Pair {
     ///
     /// 篩型で絞らない: 中身はどの値でも
     #[flux_rs::spec(fn(&[u8]) -> Option<Self>)]
-    const fn new(mark: &[u8]) -> Option<Self> {
+    pub(super) const fn new(mark: &[u8]) -> Option<Self> {
         match mark {
             b"||" => Some(Self::Or),
             b"&&" => Some(Self::And),
@@ -246,7 +246,7 @@ impl Reader {
         };
         state.report(name.place, BROKEN.0, &[BROKEN.1]);
         self.fatal = Some(name.place);
-        let functional = state.macros.get(state.sources.bytes(name.text)).is_some_and(|own| own.parameters.is_some());
+        let functional = state.macros.body(state.sources.bytes(name.text)).is_some_and(|own| own.parameters.is_some());
         let extra = if read.vanished.is_empty() { None } else { Some(if functional { FUNCTIONAL } else { BROKEN }) };
         Ok(Item { token: Token { bare: false, ..name }, extra })
     }
@@ -399,7 +399,7 @@ impl Parser {
     ///
     /// # 契約
     /// - 拒む: 名前でなければ、その字句。展開が続けられなければ [`Stop`]
-    /// - 後: 展開せずに読み、マクロがあれば 1 @test(sake::guests d3dpreif::the_default_host_matches_windows)
+    /// - 後: 展開せずに読み、[`State::defined`] なら 1 @test(sake::guests d3dpreif::the_default_host_matches_windows)
     /// - 変える: self, state, reader, last
     /// - 失敗: 変えうる self, state, reader, last — 合わない字句までを読む
     ///
@@ -415,7 +415,7 @@ impl Parser {
             return Ok(Err(End::Unexpected(name)));
         }
         *last = name.place;
-        let known = state.macros.contains_key(state.sources.bytes(name.text));
+        let known = state.defined(name.text)?;
         if open {
             let close = reader.expander.raw(state)?;
             if !state.sources.is(&close, b")") {

@@ -234,7 +234,7 @@ pub fn resolve_wide(text: &Wide, current: &HostPath) -> Result<HostPath, PathErr
 /// 文字は ASCII なので、単位の並びのまま分ける (サロゲートの対を分けない)。
 ///
 /// # 契約
-/// - 拒む: `resolve` と同じ (使えない文字は INVALID_NAME、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない)
+/// - 拒む: `resolve` と同じ (使えない文字と、途中の部分のコロンは INVALID_NAME @test(sake::guests d3dfiles::the_default_host_matches_windows)、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない)
 /// - 後: `resolve` と同じ部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない
 ///
@@ -255,7 +255,11 @@ fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError
         _ => text,
     };
     let mut parts: Vec<Wtf8> = if rest.first().copied().is_some_and(separator) { Vec::new() } else { current.parts().to_vec() };
-    for part in rest.split(|unit| separator(*unit)) {
+    let mut pieces = rest.split(|unit| separator(*unit)).peekable();
+    while let Some(part) = pieces.next() {
+        // 終わりの部分の点と空白は、名前に入らない (guest/fullname.golden・guest/d3dfiles.golden)。
+        let kept = part.iter().rposition(|unit| !matches!(*unit, DOT | SPACE)).and_then(|at| part.get(..=at));
+        let part = if pieces.peek().is_none() { kept.unwrap_or(part) } else { part };
         match part {
             [] | [DOT] => {}
             [DOT, DOT] => {
@@ -265,9 +269,6 @@ fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError
                 if part.iter().any(|unit| forbidden(*unit)) {
                     return Err(PathError::Guest(WinError::INVALID_NAME));
                 }
-                if part.contains(&COLON) {
-                    return Err(PathError::Unsupported(Kernel32Case::ColonInName));
-                }
                 if matches!(part.last(), Some(&(DOT | SPACE))) {
                     return Err(PathError::Unsupported(Kernel32Case::NameEndsWithDotOrSpace));
                 }
@@ -276,6 +277,16 @@ fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError
                 }
                 parts.push(Wtf8::from_units(part));
             }
+        }
+    }
+    // コロンは最後の部分でだけストリームの区切りで、途中の部分では使えない文字 (guest/d3dfiles.golden)。
+    if let Some((last, folders)) = parts.split_last() {
+        let coloned = |part: &Wtf8| part.to_units().contains(&COLON);
+        if folders.iter().any(coloned) || coloned(last) && text.last().copied().is_some_and(separator) {
+            return Err(PathError::Guest(WinError::INVALID_NAME));
+        }
+        if coloned(last) {
+            return Err(PathError::Unsupported(Kernel32Case::ColonInName));
         }
     }
     Ok(HostPath::new(parts))

@@ -1,7 +1,11 @@
 //! d3dcompiler_47 が他の DLL とプロセス全体に頼むこと。d3dcompiler_47 の処理の関数が自分の状態 ([`super::D3dcompiler`]) と
 //! プロセスの核の外へ手を伸ばすのは、ここの関数を通すときだけ (規則 ctx-needs)。
 
+use sake_cpu::exec::Access;
+
 use crate::end::{End, Unsupported};
+use crate::guest::{Va, host_len};
+use crate::win::abi::{self, GuestError};
 use crate::win::api;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::heap;
@@ -71,4 +75,20 @@ pub(super) fn last_error(ctx: &mut Ctx<'_, '_, D3dcompiler>) -> Result<u32, End>
     let thread = ctx.thread();
     let (win, env) = ctx.whole();
     win.last_error(env, thread)
+}
+
+/// ゲストの番地 `at` から `size` バイト。読めることを確かめてから入れ物を取るので、大きさがどれだけ大きくてもよい。
+///
+/// # 契約
+/// - 拒む: 範囲のどこかを読めなければ `Fault`
+/// - 後: 番地からのバイト @test(sake::guests d3dpremix::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地と大きさはどの値でも (読めなければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<D3dcompiler>, u32, u32) -> Result<Vec<u8>, GuestError>)]
+pub(super) fn bytes(ctx: &mut Ctx<'_, '_, D3dcompiler>, at: u32, size: u32) -> Result<Vec<u8>, GuestError> {
+    let (at, size) = (Va::new(at), host_len(size));
+    abi::probe(ctx.process(), ctx.env(), at, size, Access::Read)?;
+    abi::read_vec(ctx.process(), ctx.env(), at, size)
 }

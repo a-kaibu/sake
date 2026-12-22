@@ -1,7 +1,5 @@
 //! 前処理の指令 (`#` で始まる行) と、偽の枝の読み飛ばしと、ソースの終わり。
 
-use std::rc::Rc;
-
 use super::super::cases::D3dcompilerCase;
 use super::condition;
 use super::lexer::{Blame, Lexer};
@@ -196,8 +194,8 @@ impl State {
                 }
                 self.enter(answer.value);
             }
-            b"ifdef" => self.enter_known(true),
-            b"ifndef" => self.enter_known(false),
+            b"ifdef" => self.enter_known(true)?,
+            b"ifndef" => self.enter_known(false)?,
             b"elif" => self.elif()?,
             b"else" => self.otherwise(word.place),
             b"endif" => {
@@ -251,20 +249,24 @@ impl State {
     /// `#ifdef` と `#ifndef`。マクロがあるときに真かを `wanted` で渡す。
     ///
     /// # 契約
+    /// - 拒む: マクロが多すぎれば [`Stop::Refused`]
     /// - 後: 名前でなければ組を作らない。後ろの余計な字句は誤りにするが、値は使う @test(sake::guests d3dpreif::the_default_host_matches_windows)
     /// - 変える: self
+    /// - 失敗: 変えうる self — 名前までを読む
     ///
     /// 篩型で絞らない: 真偽のどちらでも
-    #[flux_rs::spec(fn(&mut Self, bool))]
-    fn enter_known(&mut self, wanted: bool) {
+    #[flux_rs::spec(fn(&mut Self, bool) -> Result<(), Stop>)]
+    fn enter_known(&mut self, wanted: bool) -> Result<(), Stop> {
         let name = self.plain();
         if name.kind != Kind::Word || self.sources.bytes(name.text) == b"defined" {
-            return self.refuse(name);
+            self.refuse(name);
+            return Ok(());
         }
-        let known = self.macros.contains_key(self.sources.bytes(name.text));
+        let known = self.defined(name.text)?;
         let end = self.plain();
         self.settle(end);
         self.enter(Some(known == wanted));
+        Ok(())
     }
 
     /// 真の枝を読んでいるときの `#elif`。
@@ -590,10 +592,10 @@ impl State {
     #[flux_rs::spec(fn(&mut Self, Vec<u8>, Macro, Place) -> Result<(), Stop>)]
     pub(super) fn insert(&mut self, name: Vec<u8>, new: Macro, end: Place) -> Result<(), Stop> {
         self.idle(&name)?;
-        if self.macros.get(&name).is_some_and(|old| !self.same(old, &new)) {
+        if self.macros.body(&name).is_some_and(|old| !self.same(old, &new)) {
             self.report(end, "warning X1519", &[b"'", &name, b"' : macro redefinition"]);
         }
-        self.macros.insert(name, Rc::new(new));
+        self.macros.define(name, new);
         Ok(())
     }
 
@@ -646,7 +648,7 @@ impl State {
         }
         let key = self.sources.bytes(name.text).to_vec();
         self.idle(&key)?;
-        self.macros.remove(&key);
+        self.macros.forget(&key);
         let end = self.plain();
         self.settle(end);
         Ok(())
