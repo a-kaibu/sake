@@ -1,0 +1,12 @@
+LIBRARY uxtheme.dll
+EXPORTS
+BeginBufferedPaint@20
+BufferedPaintClear@8
+BufferedPaintInit@0
+BufferedPaintSetAlpha@12
+BufferedPaintUnInit@0
+EndBufferedPaint@8
+GetBufferedPaintBits@12
+GetBufferedPaintDC@4
+GetBufferedPaintTargetDC@4
+GetBufferedPaintTargetRect@8
