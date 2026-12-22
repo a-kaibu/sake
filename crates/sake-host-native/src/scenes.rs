@@ -9,7 +9,6 @@
 //! do <操作>                                         操作は click <x> <y> か key <仮想キー> <走査コード>
 //! arrive <名前> <幅>x<高さ> <動かない間> <期限> <升の色の 16 進>
 //! until <名前> <幅>x<高さ> <動かない間> <期限> <升の色の 16 進> <間隔> <操作>
-//! exit <期限>
 //! ```
 //!
 //! 画面は 32x24 の升の平均の色で比べる。記録と同じ画面が見え、違う画面が「動かない間」見えなければ着いたとする。
@@ -60,7 +59,6 @@ enum Step {
     Wait(Duration),
     Act(Act),
     Arrive(Goal),
-    Exit(Duration),
 }
 
 /// 同じ画面とみなす境。
@@ -99,8 +97,6 @@ pub enum Stand {
     Waiting(String),
     /// 期限までに一手が終わらなかった (その一手の説明)。
     Late(String),
-    /// ゲームが自分で終わるのを待っている。
-    Leaving,
     /// 全ての手が終わった。
     Done,
 }
@@ -264,7 +260,6 @@ impl Scenes {
                 let every: std::num::NonZeroU64 = word(words)?;
                 self.steps.push_back(Step::Arrive(Goal { every: Some((millis(every.get()), act(words)?)), ..goal }));
             }
-            "exit" => self.steps.push_back(Step::Exit(millis(word(words)?))),
             other => return Err(format!("知らない手: {other}")),
         }
         words.next().map_or(Ok(()), |extra| Err(format!("余分な語: {extra}")))
@@ -339,7 +334,7 @@ impl Scenes {
                 let shown = self.latest.and_then(|window| self.shown.get(&window));
                 begun.held = shown.filter(|frame| Scenes::matches(self.same, goal, frame)).map(|frame| (frame.window, now));
             }
-            Some(Step::Wait(_) | Step::Exit(_)) | None => {}
+            Some(Step::Wait(_)) | None => {}
         }
         begun
     }
@@ -351,7 +346,7 @@ impl Scenes {
     fn due(step: &Step, begun: Begun) -> Instant {
         let after = |from: Instant, length| from.checked_add(length).unwrap_or(Instant::from_nanos(u64::MAX));
         match step {
-            Step::Wait(length) | Step::Exit(length) => after(begun.at, *length),
+            Step::Wait(length) => after(begun.at, *length),
             Step::Act(_) => after(begun.at, HOLD),
             Step::Arrive(goal) => {
                 let next = begun.held.map(|(_, since)| after(since, goal.still)).or(begun.press);
@@ -381,10 +376,6 @@ impl Scenes {
             }
             match step {
                 Step::Wait(_) | Step::Act(_) => {}
-                Step::Exit(_) => {
-                    self.late = true;
-                    return;
-                }
                 Step::Arrive(goal) => {
                     let arrived = begun.held.filter(|(_, since)| since.checked_add(goal.still).is_some_and(|at| at <= now)).and_then(|(window, _)| self.shown.get(&window));
                     if let Some(frame) = arrived {
@@ -465,8 +456,6 @@ impl Scenes {
     pub fn stand(&self) -> Stand {
         let about = match self.steps.front() {
             None => return Stand::Done,
-            Some(Step::Exit(_)) if !self.late => return Stand::Leaving,
-            Some(Step::Exit(_)) => "exit ゲームが終わらない".to_owned(),
             Some(Step::Wait(_)) => "wait".to_owned(),
             Some(Step::Act(_)) => "do".to_owned(),
             Some(Step::Arrive(goal)) => {

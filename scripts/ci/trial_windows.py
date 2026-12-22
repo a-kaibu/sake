@@ -312,16 +312,10 @@ class Player:
             elif step["kind"] in ("click", "key"):
                 before = self.look()
                 self.act(step["do"])
-            elif step["kind"] == "exit":
-                begun = time.time()
-                while self.game.pids() and time.time() - begun < step["within"] / 1000:
-                    self.look()
-                    time.sleep(POLL)
-                why = "ゲームが終わらない" if self.game.pids() else None
             else:
                 why = self.arrive(step, self.look() if step["kind"] == "until" else before)
                 before = self.last[4] if self.last else None
-            self.say(f"{step['line']} 行 {step['stage']} {step['kind']} {step.get('name', '')} {why or '済み'}")
+            self.say(f"{step['line']} 行 {step['kind']} {step.get('name', '')} {why or '済み'}")
             if why:
                 return False
         return True
@@ -355,7 +349,7 @@ def record(repository, out, only):
         game = Game(work, os.path.join(work, *trials[sha]["exe"].split("/")))
         player = Player(game, place)
         try:
-            done = player.play(trial_scenes.parse(plan, partial=True))
+            done = player.play(trial_scenes.parse(plan))
         finally:
             game.kill()
         if done:

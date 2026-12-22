@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""体験版の場面: 決めた操作を入れ、Windows 実機と同じ画面に着くかで、体験版がどこまで遊べるかを決める。
+"""体験版の場面: 決めた操作を入れ、Windows 実機と同じ題名の画面に着くかを決める。題名の画面から先は進めない。
 
 体験版ごとに docs/trial-scenes/<sha>/plan.txt (操作の台本) と windows.txt (同じ台本を Windows 実機で動かしたときの画面) を置く。
 Windows の側は scripts/ci/trial_windows.py が動かして記録し、sake の側は `sake prof run --scenes` が同じ台本を動かす。
 
-台本は一行に一つ。`#` から後は読まない。
+台本は一行に一つ。`#` から後は読まない。最後の行は題名の画面 title に着く arrive か until。
 
-  stage title|story|reading|end  ここから後の行の段。この順に並べ、段はどれも arrive で終わる
-      title: 題名の画面が出る / story: 本編の最初の文章が出る / reading: 本編の文章が進む / end: 体験版の終わりに着く
   wait MS                        MS ミリ秒待つ
   click X Y                      着いた画面のウィンドウの中 (X, Y) を左のボタンで押して離す
   key VK SCAN                    仮想キー VK (走査コード SCAN) を押して離す
@@ -18,7 +16,6 @@ Windows の側は scripts/ci/trial_windows.py が動かして記録し、sake �
   until NAME MS click X Y [still=MS] [within=MS]
   until NAME MS key VK SCAN [still=MS] [within=MS]
                                  NAME に着くまで、MS ミリ秒ごとに操作を繰り返す
-  exit [within=MS]               ゲームが自分で終わる (end の段だけ。着いた画面の代わりになる)
 
 判定しない体験版には、台本の代わりに理由を書いた excluded.txt だけを置く。
 
@@ -34,8 +31,7 @@ import os
 import re
 import sys
 
-STAGES = ("title", "story", "reading", "end")
-LABELS = {"none": "題名の画面の前", "title": "題名の画面", "story": "本編の最初の文章", "reading": "本編の文章が進む", "end": "体験版の終わり"}
+TITLE = "title"
 CELLS_X, CELLS_Y = 32, 24
 # 升は、どれかの色が CELL_TOL より違えば違う升。違う升が BAD_MAX 以下で、全ての差の和が MEAN_TOL × 色の数 以下なら同じ画面。
 CELL_TOL = 24
@@ -77,42 +73,29 @@ def action(words, line):
     raise PlanError(f"{line} 行: 操作でない: {' '.join(words)}")
 
 
-def parse(text, partial=False):
-    """台本を、段・種類・中身を持つ手順の列にする。partial なら、台本を書くために画面を撮る途中の台本 (段が揃わず、着いた画面の前に
-    押す) も受ける。"""
-    steps, stage, names, line = [], None, set(), 0
+def parse(text):
+    """台本を、種類と中身を持つ手順の列にする。"""
+    steps, names, line = [], set(), 0
     for line, raw in enumerate(text.splitlines(), 1):
         words = raw.split("#", 1)[0].split()
         if not words:
             continue
         kind = words[0]
-        if kind == "stage":
-            at = 0 if stage is None else STAGES.index(stage) + 1
-            if len(words) != 2 or at >= len(STAGES) or words[1] != STAGES[at]:
-                raise PlanError(f"{line} 行: 段は {'・'.join(STAGES)} の順に一度ずつ")
-            if stage is not None and (not steps or steps[-1]["stage"] != stage or steps[-1]["kind"] not in ("arrive", "until", "exit")):
-                raise PlanError(f"{line} 行: 段 {stage} が着く画面で終わっていない")
-            stage = words[1]
-            continue
-        if stage is None:
-            raise PlanError(f"{line} 行: stage の前")
-        step = {"stage": stage, "kind": kind, "line": line}
+        step = {"kind": kind, "line": line}
         if kind == "wait" and len(words) == 2:
             step["ms"] = whole(words[1], line)
         elif kind in ("click", "key"):
-            if kind == "click" and not names and not partial:
+            if kind == "click" and not names:
                 raise PlanError(f"{line} 行: click の前に着いた画面が無い")
             step["do"] = action(words, line)
         elif kind == "arrive" and len(words) >= 2:
             step.update(limits(words[2:], line), name=words[1])
         elif kind == "until" and len(words) >= 6:
-            if words[3] == "click" and not names and not partial:
+            if words[3] == "click" and not names:
                 raise PlanError(f"{line} 行: click の前に着いた画面が無い")
             step.update(limits(words[6:], line), name=words[1], every=whole(words[2], line), do=action(words[3:6], line))
             if step["every"] == 0:
                 raise PlanError(f"{line} 行: 間隔が 0")
-        elif kind == "exit" and stage == "end":
-            step.update(limits(words[1:], line))
         else:
             raise PlanError(f"{line} 行: 読めない手順: {' '.join(words)}")
         if "name" in step:
@@ -120,8 +103,8 @@ def parse(text, partial=False):
                 raise PlanError(f"{line} 行: 使えないか二度目の画面の名前: {step['name']}")
             names.add(step["name"])
         steps.append(step)
-    if not partial and (stage != STAGES[-1] or not steps or steps[-1]["stage"] != stage or steps[-1]["kind"] not in ("arrive", "until", "exit")):
-        raise PlanError(f"{line} 行: 四つの段が揃っていないか、最後が着く画面でない")
+    if not steps or steps[-1].get("name") != TITLE:
+        raise PlanError(f"{line} 行: 最後が題名の画面 {TITLE} に着く手順でない")
     return steps
 
 
@@ -197,18 +180,16 @@ def read_record(text):
     return lines[0].split()[1], screens
 
 
-def program(plan_text, record_text, partial=False):
+def program(plan_text, record_text):
     """sake の動かす台本 (形は crates/sake-host-native/src/scenes.rs)。"""
     screens = read_record(record_text)[1]
     out = [f"same {CELL_TOL} {BAD_MAX} {MEAN_TOL * CELLS_X * CELLS_Y * 3}"]
-    for step in parse(plan_text, partial):
+    for step in parse(plan_text):
         do = " ".join(str(word) for word in step.get("do", ()))
         if step["kind"] == "wait":
             out.append(f"wait {step['ms']}")
         elif step["kind"] in ("click", "key"):
             out.append(f"do {do}")
-        elif step["kind"] == "exit":
-            out.append(f"exit {step['within']}")
         else:
             width, height, grid = screens[step["name"]]
             line = f"{step['kind']} {step['name']} {width}x{height} {step['still']} {step['within']} {grid.hex()}"

@@ -57,14 +57,14 @@ mod scenes {
 
     #[test]
     fn clicks_count_from_the_window_that_arrived() {
-        let program = format!("same 0 0 0\narrive {}\ndo click 7 8\nexit 50\n", arrive("title", 9, 5, 500));
+        let program = format!("same 0 0 0\narrive {}\ndo click 7 8\nwait 50\n", arrive("title", 9, 5, 500));
         let mut scenes = Scenes::read(&program).unwrap();
         assert_eq!(scenes.input(at(0)), None);
         scenes.frame(plain(5, (100, -50), 9, 1));
         assert_eq!(take3(&mut scenes, 6), click(107, -42));
-        assert_eq!((scenes.input(at(86)), scenes.stand(), scenes.ended()), (UP, Stand::Leaving, false));
+        assert_eq!((scenes.input(at(86)), scenes.stand(), scenes.ended()), (UP, Stand::Waiting("wait".to_owned()), false));
         assert_eq!((scenes.input(at(136)), scenes.ended()), (None, true));
-        assert!(matches!(scenes.stand(), Stand::Late(about) if about.starts_with("exit")));
+        assert_eq!(scenes.stand(), Stand::Done);
     }
 
     #[test]
@@ -184,7 +184,7 @@ mod scenes {
         /// 次に動く時刻へ進め続ければ、どんな画面が見えても必ず終わり、押したものは全て離す。
         #[test]
         fn any_run_ends_with_every_press_released(shown in proptest::collection::vec((0u64..300, 0u8..3), 0..12), every in 1u64..60) {
-            let mut scenes = Scenes::read(&format!("same 0 0 0\nuntil {} {every} click 1 1\ndo click 2 2\nexit 90\n", arrive("title", 1, 20, 200))).unwrap();
+            let mut scenes = Scenes::read(&format!("same 0 0 0\nuntil {} {every} click 1 1\ndo click 2 2\nwait 90\n", arrive("title", 1, 20, 200))).unwrap();
             let mut shown = shown;
             shown.sort_unstable();
             let mut frames = shown.into_iter().peekable();

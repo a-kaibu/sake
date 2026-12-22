@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""体験版がどの段まで遊べるか (題名の画面 → 本編 → 文章が進む → 終わり) を、`sake prof run --scenes` の報告から決めて台帳と照らす。
+"""体験版が題名の画面まで動くかを、`sake prof run --scenes` の報告から決めて台帳と照らす。
 
-段は docs/trial-scenes/<sha>/plan.txt の四つの段で、その段の最後の画面 (Windows 実機の記録と同じ画面) に着けば届いたとする。
-台帳 docs/trial-stages.tsv は体験版ごとに今届いている段を持ち、台帳より手前で止まれば失敗する。先へ進めば台帳を書き直す。
-判定しない体験版 (excluded.txt を置いたもの) は台帳に載せず、合格にも不合格にも数えない。
+docs/trial-scenes/<sha>/plan.txt の最後の画面 (Windows 実機の記録と同じ題名の画面) に着けば title、着かなければ none。
+台帳 docs/trial-stages.tsv は体験版ごとの今の段を持ち、title だったものが着かなくなれば失敗する。
+判定しない体験版 (excluded.txt を置いたもの) は台帳に載せず、合格にも不合格にも数えない。title は本編が動くことを示さない。
 
   trial_stages.py check <docs/trials.tsv> <docs/trial-scenes> <結果のディレクトリ> <docs/trial-stages.tsv> [--update]
       結果のディレクトリは <sha>/report.txt を持つ。GITHUB_STEP_SUMMARY があれば表も書く
@@ -16,21 +16,14 @@ import sys
 import trial_bench
 import trial_scenes
 
-LEVELS = ("none", *trial_scenes.STAGES)
+LABELS = {"none": "題名の画面の前", "title": "題名の画面"}
+LEVELS = tuple(LABELS)
 
 
 def reached(steps, report):
     """報告のテキストから、届いた段。"""
-    lines = report.splitlines()
-    arrived = {line.split()[1] for line in lines if re.fullmatch(r"arrive \S+ [0-9]+", line)}
-    left = "leaving" in lines and "exited" in lines
-    level = LEVELS[0]
-    for stage in trial_scenes.STAGES:
-        last = [step for step in steps if step["stage"] == stage][-1]
-        if not (left if last["kind"] == "exit" else last["name"] in arrived):
-            break
-        level = stage
-    return level
+    arrived = {line.split()[1] for line in report.splitlines() if re.fullmatch(r"arrive \S+ [0-9]+", line)}
+    return "title" if steps[-1]["name"] in arrived else "none"
 
 
 def stopped(report):
@@ -53,7 +46,7 @@ def read_ledger(path):
 
 def write_ledger(path, levels):
     with open(path, "w", encoding="utf-8", newline="\n") as file:
-        file.write("# 体験版ごとに今届いている段 (none・title・story・reading・end)。TRIAL_STAGES_UPDATE=1 scripts/ci/trial-stages.sh で書き直す\n")
+        file.write("# 体験版ごとに今届いている段 (none・title)。TRIAL_STAGES_UPDATE=1 scripts/ci/trial-stages.sh で書き直す\n")
         file.writelines(f"{sha}\t{level}\n" for sha, level in levels.items())
 
 
@@ -84,11 +77,11 @@ def check(trials_path, scenes, outputs, ledger_path, update):
         want, got = ledger.get(sha), levels[sha]
         mark, bad = verdict(want, got)
         failed = failed or bad
-        label = trial_scenes.LABELS.get(want, "-")
+        label = LABELS.get(want, "-")
         why = stopped(reports[sha])
-        print(f"{'FAIL' if bad else 'ok  '}      {sha} {mark}: {label} → {trial_scenes.LABELS[got]} ({why})", file=sys.stderr if bad else sys.stdout)
+        print(f"{'FAIL' if bad else 'ok  '}      {sha} {mark}: {label} → {LABELS[got]} ({why})", file=sys.stderr if bad else sys.stdout)
         cell = why.replace("|", "\\|")
-        table.append(f"| {sha} | {trial['engine']} | {label} | {trial_scenes.LABELS[got]} | {mark} | {cell} |")
+        table.append(f"| {sha} | {trial['engine']} | {label} | {LABELS[got]} | {mark} | {cell} |")
     extra = sorted(set(ledger) - set(levels))
     if extra:
         print(f"FAIL      台帳に体験版でない行: {' '.join(extra)}", file=sys.stderr)

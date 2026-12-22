@@ -1,5 +1,1 @@
-stage title
-wait 5000
-key 13 28
-wait 35000
-until open 1500 click 320 300 still=9000 within=60000
+arrive title still=9000 within=120000

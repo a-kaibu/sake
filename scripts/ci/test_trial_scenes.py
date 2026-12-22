@@ -16,17 +16,12 @@ import trial_windows as windows  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SHARED = os.path.join(ROOT, "crates", "sake-host-native", "tests", "scenes", "program.txt")
 SIZE = scenes.CELLS_X * scenes.CELLS_Y * 3
-PLAN = """stage title
-wait 5   # 起動の画面
+PLAN = """wait 5   # 起動の画面
 key 13 28
-arrive title
-stage story
+arrive logo
 click 10 20
-arrive story still=500 within=9000
-stage reading
-until reading 700 click 1 2
-stage end
-exit within=8000
+arrive menu still=500 within=9000
+until title 700 click 1 2
 """
 
 
@@ -40,31 +35,29 @@ def pattern():
     return 70, 50, bytes(value % 256 for y in range(50) for x in range(70) for value in (x * 3 + y, x * y, y * 5 + 7, 0))
 
 
-SCREENS = [("title", 640, 480, half(0, 90)), ("story", 640, 480, half(90, 0)), ("reading", 640, 480, half(0, 200))]
+SCREENS = [("logo", 640, 480, half(0, 90)), ("menu", 640, 480, half(90, 0)), ("title", 640, 480, half(0, 200))]
 
 
 class PlanTest(unittest.TestCase):
     def test_a_plan_is_read_into_steps(self):
         steps = scenes.parse(PLAN)
-        self.assertEqual([(step["stage"], step["kind"]) for step in steps], [("title", "wait"), ("title", "key"), ("title", "arrive"), ("story", "click"), ("story", "arrive"), ("reading", "until"), ("end", "exit")])
+        self.assertEqual([step["kind"] for step in steps], ["wait", "key", "arrive", "click", "arrive", "until"])
         self.assertEqual((steps[2]["still"], steps[2]["within"], steps[4]["still"], steps[4]["within"]), (2000, 60000, 500, 9000))
         self.assertEqual((steps[5]["every"], steps[5]["do"]), (700, ("click", 1, 2)))
 
     def test_a_broken_plan_is_refused(self):
         for before, after in [
-            ("stage title\n", ""),
-            ("stage story", "stage reading"),
-            ("arrive title\n", ""),
+            ("arrive logo\n", ""),
             ("key 13 28", "click 1 2"),
-            ("arrive story", "arrive title"),
+            ("arrive menu", "arrive logo"),
             ("still=500", "still=x"),
             ("still=500", "hold=5"),
             ("within=9000", "within=400"),
-            ("until reading 700", "until reading 0"),
+            ("until title 700", "until title 0"),
             ("wait 5", "sleep 5"),
-            ("exit within=8000", "wait 3"),
-            ("until reading 700 click 1 2", "exit"),
-            ("stage end\nexit within=8000\n", ""),
+            ("until title 700 click 1 2\n", ""),
+            ("until title", "until story"),
+            ("until title 700 click 1 2\n", "arrive title\nclick 1 2\n"),
         ]:
             self.assertIn(before, PLAN)
             with self.assertRaises(scenes.PlanError, msg=after):
@@ -132,7 +125,7 @@ class RecordTest(unittest.TestCase):
     def test_a_record_is_read_back(self):
         text = scenes.write_record(PLAN, SCREENS)
         self.assertEqual(scenes.read_record(text), (scenes.digest(PLAN), {screen[0]: screen[1:] for screen in SCREENS}))
-        for broken in (text.replace("plan ", "plan x"), text.replace("screen story", "screen title"), text[:-10], ""):
+        for broken in (text.replace("plan ", "plan x"), text.replace("screen menu", "screen logo"), text[:-10], ""):
             with self.assertRaises(scenes.PlanError):
                 scenes.read_record(broken)
 
@@ -141,9 +134,9 @@ class RecordTest(unittest.TestCase):
         self.assertIsNone(self.problem(PLAN, good))
         for plan, record, why in [
             (PLAN.replace("wait 5", "wait 6"), good, "撮り直す"),
-            (PLAN, scenes.write_record(PLAN, SCREENS[:2]), "reading"),
-            (PLAN, scenes.write_record(PLAN, [*SCREENS[:2], ("reading", 640, 480, half(90, 1))]), "進んだかを見分けられない"),
-            (PLAN, scenes.write_record(PLAN, [*SCREENS[:2], ("reading", 640, 480, half(7, 7))]), "一色"),
+            (PLAN, scenes.write_record(PLAN, SCREENS[:2]), "title"),
+            (PLAN, scenes.write_record(PLAN, [*SCREENS[:2], ("title", 640, 480, half(90, 1))]), "進んだかを見分けられない"),
+            (PLAN, scenes.write_record(PLAN, [*SCREENS[:2], ("title", 640, 480, half(7, 7))]), "一色"),
         ]:
             self.assertIn(why, self.problem(plan, record))
 
@@ -164,15 +157,15 @@ class RecordTest(unittest.TestCase):
     def test_the_program_is_what_sake_reads(self):
         lines = scenes.program(PLAN, scenes.write_record(PLAN, SCREENS)).splitlines()
         self.assertEqual(lines[:3], ["same 24 30 13824", "wait 5", "do key 13 28"])
-        self.assertEqual(lines[3], f"arrive title 640x480 2000 60000 {half(0, 90).hex()}")
-        self.assertEqual(lines[6], f"until reading 640x480 2000 60000 {half(0, 200).hex()} 700 click 1 2")
-        self.assertEqual(lines[7:], ["exit 8000"])
+        self.assertEqual(lines[3], f"arrive logo 640x480 2000 60000 {half(0, 90).hex()}")
+        self.assertEqual(lines[6], f"until title 640x480 2000 60000 {half(0, 200).hex()} 700 click 1 2")
+        self.assertEqual(len(lines), 7)
 
     def test_the_shared_program_is_current(self):
         """sake の試験 (cells_agree_with_the_recorder) が読む台本は、ここの升の色と形で書いたもの。"""
         width, height, pixels = pattern()
-        plan = "stage title\narrive title\n"
-        want = scenes.program(plan, scenes.write_record(plan, [("title", width, height, scenes.cells(width, height, pixels))]), partial=True)
+        plan = "arrive title\n"
+        want = scenes.program(plan, scenes.write_record(plan, [("title", width, height, scenes.cells(width, height, pixels))]))
         if os.environ.get("TRIAL_SCENES_BLESS"):
             with open(SHARED, "w", encoding="utf-8", newline="\n") as file:
                 file.write(want)
@@ -181,19 +174,15 @@ class RecordTest(unittest.TestCase):
 
 class StageTest(unittest.TestCase):
     REPORTS = {
-        "none": "late arrive title 違う升 700 差の和 9\nstopped Halted (3 命令)\n",
-        "title": "arrive title 7\nlate arrive story 画面が出ていない\nstopped Halted (3 命令)\n",
-        "story": "arrive title 7\narrive story 8\nwaiting arrive reading 違う升 1 差の和 2\nstopped Hung (3 命令)\n",
-        "reading": "arrive title 7\narrive story 8\narrive reading 9\nleaving\nstopped StepLimit (3 命令)\n",
-        "end": "arrive title 7\narrive story 8\narrive reading 9\nleaving\nexited\n",
+        "none": "arrive logo 7\nlate arrive menu 違う升 700 差の和 9\nstopped Halted (3 命令)\n",
+        "title": "arrive logo 7\narrive menu 8\narrive title 9\ndone\nstopped Halted (3 命令)\n",
     }
 
-    def test_the_last_screen_of_each_stage_decides(self):
+    def test_the_title_screen_decides(self):
         steps = scenes.parse(PLAN)
         for level, report in self.REPORTS.items():
             self.assertEqual(stages.reached(steps, report), level)
-        self.assertEqual(stages.reached(steps, "arrive story 3\narrive reading 4\n"), "none")
-        self.assertEqual(stages.stopped(self.REPORTS["title"]), "late arrive story 画面が出ていない; stopped Halted (3 命令)")
+        self.assertEqual(stages.stopped(self.REPORTS["none"]), "late arrive menu 違う升 700 差の和 9; stopped Halted (3 命令)")
 
     def run_check(self, ledger, level, *update):
         with tempfile.TemporaryDirectory() as root:
@@ -213,9 +202,9 @@ class StageTest(unittest.TestCase):
             return code, stages.read_ledger(paths[3])
 
     def test_only_a_step_back_fails(self):
-        for ledger, level, code in [("abc\tstory\n", "story", 0), ("abc\tstory\n", "reading", 0), ("abc\tstory\n", "title", 1), ("", "end", 1), ("abc\tnone\nold\tnone\n", "none", 1)]:
+        for ledger, level, code in [("abc\ttitle\n", "title", 0), ("abc\tnone\n", "title", 0), ("abc\tnone\n", "none", 0), ("abc\ttitle\n", "none", 1), ("", "title", 1), ("abc\tnone\nold\tnone\n", "none", 1)]:
             self.assertEqual(self.run_check(ledger, level)[0], code, (ledger, level))
-        self.assertEqual(self.run_check("", "reading", "--update"), (0, {"abc": "reading"}))
+        self.assertEqual(self.run_check("", "title", "--update"), (0, {"abc": "title"}))
 
 
 if __name__ == "__main__":

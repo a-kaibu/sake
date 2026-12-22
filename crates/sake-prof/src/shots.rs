@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! arrive <名前> <着いたミリ秒>
-//! done | leaving | late <待っていた手> | waiting <待っていた手>
+//! done | late <待っていた手> | waiting <待っていた手>
 //! exited | stopped <終わり方>
 //! ```
 
@@ -49,7 +49,6 @@ pub(crate) fn report(scenes: &Scenes, end: &End, steps: u64) -> String {
     }
     let _ = match scenes.stand() {
         Stand::Done => writeln!(out, "done"),
-        Stand::Leaving => writeln!(out, "leaving"),
         Stand::Late(about) => writeln!(out, "late {about}"),
         Stand::Waiting(about) => writeln!(out, "waiting {about}"),
     };
@@ -75,15 +74,22 @@ pub(crate) fn files(scenes: &Scenes, end: &End, steps: u64) -> Vec<(String, Vec<
 
 #[cfg(test)]
 mod tests {
-    use kome::Instant;
     use sake::end::End;
-    use sake::host::Frame;
+    use sake::host::{Clock, Frame};
     use sake_host_native::scenes::Scenes;
+    use sake_host_native::{NativeHost, millis};
 
     use super::{bitmap, files, report};
 
+    /// 仮想の時計の `$ms` ミリ秒。
+    macro_rules! at {
+        ($ms:expr) => {
+            NativeHost::new(std::path::PathBuf::new()).with_virtual_clock().now().checked_add(millis($ms)).unwrap()
+        };
+    }
+
     fn frame(width: u32, height: u32, color: u8) -> Frame {
-        Frame { window: 1, left: 0, top: 0, width, height, at: Instant::from_nanos(5_000_000), pixels: vec![color; usize::try_from(width * height * 4).unwrap()] }
+        Frame { window: 1, left: 0, top: 0, width, height, at: at!(5), pixels: vec![color; usize::try_from(width * height * 4).unwrap()] }
     }
 
     #[test]
@@ -99,17 +105,16 @@ mod tests {
 
     #[test]
     fn the_report_tells_arrivals_the_stand_and_the_end() {
-        let program = format!("same 0 0 0\narrive a 32x24 3 100 {}\nexit 50\n", "07".repeat(2304));
+        let program = format!("same 0 0 0\narrive a 32x24 3 100 {}\nwait 50\n", "07".repeat(2304));
         let mut scenes = Scenes::read(&program).unwrap();
-        let at = |ms: u64| Instant::from_nanos(ms * 1_000_000);
-        assert_eq!(scenes.input(at(0)), None);
+        assert_eq!(scenes.input(at!(0)), None);
         assert_eq!(report(&scenes, &End::Hung, 9), "waiting arrive a 画面が出ていない\nstopped Hung (9 命令)\n");
         scenes.frame(frame(32, 24, 7));
-        assert_eq!(scenes.input(at(8)), None);
+        assert_eq!(scenes.input(at!(8)), None);
         let left = files(&scenes, &End::Hung, 9);
-        assert_eq!(left.first().map(|(_, text)| String::from_utf8_lossy(text).into_owned()).as_deref(), Some("arrive a 8\nleaving\nstopped Hung (9 命令)\n"));
+        assert_eq!(left.first().map(|(_, text)| String::from_utf8_lossy(text).into_owned()).as_deref(), Some("arrive a 8\nwaiting wait\nstopped Hung (9 命令)\n"));
         assert_eq!(left.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(), ["report.txt", "1-a.bmp", "last.bmp"]);
-        assert_eq!(scenes.input(at(58)), None);
-        assert!(report(&scenes, &End::Hung, 9).contains("late exit"));
+        assert_eq!(scenes.input(at!(58)), None);
+        assert!(report(&scenes, &End::Hung, 9).contains("done"));
     }
 }
