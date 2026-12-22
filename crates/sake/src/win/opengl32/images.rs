@@ -143,7 +143,9 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
 /// # 契約
 /// - 拒む: 今の文脈が無いか、ラスタの位置が使えなければ `None`
 /// - 後: 今の状態の値 @test(sake::guests gldib::the_default_host_matches_windows)
-/// - 変える: ctx
+///
+/// 篩型で絞らない: 拡大はゲストの渡したどの値でも
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>) -> Option<(Raster, [f32; 2], Bounds)>)]
 fn brushed(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Raster, [f32; 2], Bounds)> {
     let thread = ctx.thread();
     let (context, frame) = ctx.dll_mut().stage(thread)?;

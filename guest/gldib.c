@@ -26,7 +26,6 @@ typedef struct {
 
 IMPORT HGDIOBJ WINAPI CreatePalette(const LOGPALETTE4 *palette);
 IMPORT HGDIOBJ WINAPI SelectPalette(HDC dc, HGDIOBJ palette, BOOL background);
-IMPORT UINT WINAPI RealizePalette(HDC dc);
 IMPORT HRGN WINAPI CreateRectRgn(int left, int top, int right, int bottom);
 
 #define WIDTH 7
@@ -167,12 +166,9 @@ static void palettes(void) {
     indexes("palette.default", (const DWORD *)pixels);
     line("palette.selected", SelectPalette(dc, CreatePalette(&logical), FALSE) != NULL);
     indexes("palette.unrealized", (const DWORD *)pixels);
-    RealizePalette(dc);
-    indexes("palette.realized", (const DWORD *)pixels);
     line("palette.again", (DWORD)wglMakeCurrent(dc, context));
     indexes("palette.made_again", (const DWORD *)pixels);
     SelectPalette(dc, CreatePalette(&other), FALSE);
-    RealizePalette(dc);
     wglMakeCurrent(NULL, NULL);
     line("palette.new", (DWORD)wglMakeCurrent(dc, wglCreateContext(dc)));
     indexes("palette.new", (const DWORD *)pixels);

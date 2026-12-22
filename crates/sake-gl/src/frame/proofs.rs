@@ -1,10 +1,12 @@
 //! 面の関数の引数と画素の範囲の Kani の証明。
 
 use super::accum::{Channel, Operation};
+use super::cells::Cells;
 use super::clear::Buffers;
 use super::copy::Copy;
 use super::read::Overlap;
 use crate::error::GlError;
+use crate::format::{Color, Number};
 
 /// glClear は、四つの面のビットだけを受け付け、立っているビットの面だけを消す。
 #[kani::proof]
@@ -61,4 +63,23 @@ fn gl_overlaps() {
     if at < size && 0 <= inside && inside < i64::from(limit) {
         assert!(image <= at && u64::from(at) < u64::from(image) + u64::from(count));
     }
+}
+
+/// 色の画素の値は、成分に分けて置き直すと、色に使うビットが元に戻る。4 ビットの面では、黒か明るい色になる。
+#[kani::proof]
+#[kani::unwind(4)]
+fn gl_cell_colors() {
+    let (raw, number, six): (u32, u32, bool) = kani::any();
+    let Some(number) = Number::new(number) else { return };
+    let format = number.format();
+    let channels = Cells::new(format, six, &[]).channels();
+    let again = channels.pack(channels.unpack(raw));
+    assert!(again == match (format.color, six) {
+        (Color::Bits32 | Color::Bits24, _) => raw & 0x00ff_ffff,
+        (Color::Bits16, false) => raw & 0x7fff,
+        (Color::Bits16, true) => raw & 0xffff,
+        (Color::Bits8, _) => raw & 0xff,
+        (Color::Bits4, _) if raw & 8 != 0 && raw & 7 != 0 => raw & 15,
+        (Color::Bits4, _) => 0,
+    });
 }

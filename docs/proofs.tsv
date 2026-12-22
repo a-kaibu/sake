@@ -439,6 +439,7 @@ gdiplus_wide_channels	9	8 ビットと 16 ビットの全ての値 (widened・na
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 gl_accum_values	6	全ての 32 ビットの語と整数、0 から 16 の全てのビット数、-1 から 1 の全ての単精度。累積の成分の回し方と消す値
 gl_attributes	66	全ての 32 ビットのマスクと、正の全ての太さと大きさ。状態を積んで六つの値を変えて下ろすと、マスクの組だけが戻る
+gl_cell_colors	4	36 個の形式と 5-6-5 の面と、画素の全ての 32 ビットの値。成分に分けて置き直すと色のビットが戻る
 gl_clear_buffers	6	全ての 32 ビットのマスク。glClear の受け付け方と消す面
 gl_command_between	33	全ての 32 ビットの語と単精度の全てのビット列。glBegin と glEnd の間で断る呼び出しと読む呼び出し
 gl_command_buffers	33	全ての 32 ビットのマスクと値、単精度・倍精度の全てのビット列。面を消す値とマスクの残り方

@@ -11,9 +11,9 @@
 use proc_macro2::Span;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
-use syn::{Arm, Attribute, ExprClosure, ImplItemFn, ItemFn, Lifetime, Pat, ReturnType, Signature, Type};
+use syn::{Arm, Attribute, ExprClosure, ImplItemFn, ItemFn, Lifetime, PatTupleStruct, ReturnType, Signature, Type};
 
-use crate::Report;
+use crate::{Repo, Report};
 
 const NESTED: &str = "閉包の中の match の腕で、列挙の中の列挙まで分けると Flux が ICE で止まる (place_ty.rs の index out of bounds。外を分けてから中を分ける)";
 const LEFT_OPEN: &str = "引数を借りる繰り返しを返す関数の篩型の答えを _ にすると Flux が ICE で止まる (struct_compat.rs の index out of bounds。集めた並びを返す)";
@@ -36,25 +36,25 @@ struct Shapes {
     lines: Vec<(Span, &'static str)>,
 }
 
-/// 列挙の値の名前 (`Of::Alpha`) を見る型紙か。
-fn names_variant(pat: &Pat) -> bool {
-    match pat {
-        Pat::Path(path) => path.path.segments.len() >= 2,
-        Pat::Ident(ident) => ident.subpat.as_ref().is_some_and(|(_, inner)| names_variant(inner)),
-        Pat::Or(or) => or.cases.iter().any(names_variant),
-        Pat::Paren(paren) => names_variant(&paren.pat),
-        Pat::TupleStruct(tuple) => tuple.path.segments.len() >= 2,
-        _ => false,
+/// 列挙の値の名前 (`Of::Alpha`) があるか。
+#[derive(Default)]
+struct Variants(bool);
+
+impl<'ast> Visit<'ast> for Variants {
+    fn visit_path(&mut self, node: &'ast syn::Path) {
+        self.0 |= node.segments.len() >= 2;
     }
 }
 
-/// 値を持つ列挙の、中の列挙まで分ける型紙か。
-fn nested(pat: &Pat) -> bool {
-    match pat {
-        Pat::TupleStruct(tuple) => tuple.path.segments.len() >= 2 && tuple.elems.iter().any(names_variant),
-        Pat::Or(or) => or.cases.iter().any(nested),
-        Pat::Paren(paren) => nested(&paren.pat),
-        _ => false,
+/// 値を持つ列挙の、中の列挙まで分ける型紙があるか。
+#[derive(Default)]
+struct Nested(bool);
+
+impl<'ast> Visit<'ast> for Nested {
+    fn visit_pat_tuple_struct(&mut self, node: &'ast PatTupleStruct) {
+        let mut inner = Variants::default();
+        node.elems.iter().for_each(|pat| inner.visit_pat(pat));
+        self.0 |= node.path.segments.len() >= 2 && inner.0;
     }
 }
 
@@ -93,7 +93,9 @@ impl<'ast> Visit<'ast> for Shapes {
     }
 
     fn visit_arm(&mut self, node: &'ast Arm) {
-        if self.closures > 0 && nested(&node.pat) {
+        let mut nested = Nested::default();
+        nested.visit_pat(&node.pat);
+        if self.closures > 0 && nested.0 {
             self.lines.push((node.pat.span(), NESTED));
         }
         syn::visit::visit_arm(self, node);
@@ -110,12 +112,7 @@ impl<'ast> Visit<'ast> for Shapes {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::check;
-    use crate::Report;
-
-    const TIMES: &str = "
+const TIMES: &str = "
 #[flux_rs::spec(fn(Factor) -> f32)]
 fn broken(factor: Factor) -> f32 {
     let term = |factor: Factor| match factor {
@@ -126,12 +123,28 @@ fn broken(factor: Factor) -> f32 {
     term(factor)
 }
 ";
-    const WORDS: &str = "
+
+const WORDS: &str = "
 #[flux_rs::spec(fn(&[u8]) -> _)]
 fn broken(bytes: &[u8]) -> impl Iterator<Item = u8> + '_ {
     bytes.iter().copied()
 }
 ";
+
+/// 自己試験: 混ぜる係数を、閉包の中で列挙の中の列挙まで分ける (PR #234 の flux の失敗)。
+pub(super) fn nested_variants(repo: &mut Repo) {
+    repo.append("crates/sake-gl/src/frame/blend.rs", TIMES);
+}
+
+/// 自己試験: 画像の一行の要素を、借りた繰り返しで返す (PR #234 の flux の失敗)。
+pub(super) fn open_answer(repo: &mut Repo) {
+    repo.append("crates/sake-gl/src/image.rs", WORDS);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{TIMES, WORDS, check};
+    use crate::Report;
 
     fn count(text: &str) -> usize {
         let mut report = Report::new("flux-ice");

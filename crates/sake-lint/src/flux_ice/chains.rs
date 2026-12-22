@@ -254,7 +254,11 @@ impl Broken {
 }
 ";
 
-const MASKED: &str = "    new.iter_mut().zip(old).zip(written).filter(|(_, written)| !written).for_each(|((new, old), _)| *new = old);";
+const MASKED: &str = "
+fn broken(new: &mut [u8], old: [u8; 4], written: [bool; 4]) {
+    new.iter_mut().zip(old).zip(written).filter(|(_, written)| !written).for_each(|((new, old), _)| *new = old);
+}
+";
 
 const JOINED: &str = "
 fn broken(lock: &mut Lock, made: ObjectId) -> ObjectId {
@@ -348,6 +352,11 @@ pub(super) fn coloured(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdi32/control.rs", COLOURED);
 }
 
+/// 自己試験: 書いてよい成分だけを、filter と for_each の続きで書く (PR #234 の flux の失敗)。
+pub(super) fn masked(repo: &mut Repo) {
+    repo.append("crates/sake-gl/src/frame/pen.rs", MASKED);
+}
+
 /// 自己試験: 二重の繰り返しの中で番号を入れ直す。
 pub(super) fn numbered(repo: &mut Repo) {
     repo.append("crates/sake/src/win/modules.rs", NUMBERED);
@@ -380,7 +389,7 @@ pub(super) fn guarded(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{MASKED, COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, check};
+    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, MASKED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {

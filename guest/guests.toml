@@ -937,6 +937,11 @@ about = "DIB の面のバイトを、GL の消去・描き込み・読み取り�
 golden = true
 
 [[guest]]
+name = "gldither"
+about = "GL の色の番号の形式の面に、端数のある番号がどう入るかを確かめるゲスト (`guest/gldither.c`)。"
+golden = true
+
+[[guest]]
 name = "glshare"
 about = "GL の面の持ち主と、二枚の面の入れ替えを確かめるゲスト (`guest/glshare.c`)。"
 golden = true

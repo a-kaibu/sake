@@ -6,6 +6,20 @@
 
 - opengl32 は 368 個 (OpenGL 1.1 の 336 個と、wgl・Glmf・glDebugEntry)、glu32 は 52 個。gluErrorStringWIN は無い (glu.h だけにある)
 
+## 描く先の面 (guest/gldib.golden・guest/glshare.golden・guest/glfault.golden)
+
+- DIB への行の順はメモリの順。上から並ぶ DIB (高さが負) では、GL の一番下の行がメモリの先頭の行に入り、絵は画面で上下が逆になる
+- 16 ビットの DIB は、5-6-5 なら緑が 6 ビット。4 ビットの DIB は色の表を見ずに 16 色の番号を書き、黒でない色は明るい 8 色 (8 を足した
+  番号) になる。読むときは暗い 8 色も灰色 (7 と 8) も黒
+- 色の番号の形式でも、32・24・16 ビットの面には DC の論理パレットの色が入る (成分は面のビット数へ切り捨て)。パレットに無い番号は黒。
+  読むときは同じ色の番号で、パレットに無い色は 0。8 ビットと 4 ビットの面には番号がそのまま入る
+- 32 ビットの形式のアルファは DIB の上の 8 ビットではなく別の面にあり、初めの値は決まっていない。DIB の上の 8 ビットには 0 を書く
+- DC の切り取る領域は、GL の描く所を狭めない
+- 奥行き・ステンシル・累積・アルファの面は DC ごとにあり、同じ DC の文脈どうしで同じ。DC のビットマップの大きさが変わると左上を揃えて
+  値が残り、増えた所の値は決まっていない
+- SwapBuffers は裏の面をウィンドウへ写し、裏の面はそのまま。重ねの面の番号では何も写さない。見えていないウィンドウの前の面は 0 と読める
+- glPushAttrib は画素の表を積まない。glPixelMapuiv の最も大きい値は 1 より 4 ulp 大きく残り、glGetPixelMapuiv は 0xffffff00 と読む
+
 ## 状態の変え方と読み方 (guest/glstate.golden・guest/glset.golden・guest/glcalc.golden)
 
 - 数の変え方: 浮動小数点数から整数は四捨五入 (半分は 0 から遠い方)。範囲の外と NaN は 0x80000000。glPixelStoref の真偽の値だけは 0 へ寄せる
@@ -28,3 +42,10 @@
 - opengl32 が載っていないとき、gdi32 は呼び出しの間だけ opengl32 を読み込む。成功しても最後のエラーは ERROR_INVALID_PARAMETER で、
   選んだ形式は残らない
 - wglMakeCurrent の失敗は、消した DC のときを除いて今の文脈を外す。wglShareLists に同じ文脈を二つ渡すと Windows が落ちる
+
+## 触れられない番地 (guest/glfault.golden)
+
+- glReadPixels・glDrawPixels・glGetPixelMap は、触れられない番地に当たるまでの値を書き、描く。glBitmap は画像を全て読んでから描くので
+  何も描かない。画像が NULL でも、描く所があれば読んで落ちる
+- glPixelMap は後ろの値から読む (NULL へ 4 個の単精度なら、落ちる番地は 0xc)
+- opengl32 の中で落ちた例外をアプリが捕まえても、次の GL の関数がプロセスを 0x80000003 で終わらせる

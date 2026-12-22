@@ -13590,7 +13590,7 @@ verified = ["glset.golden: begin"]
 [[api]]
 module = "opengl32"
 name = "glBitmap"
-contract = "立っているビットの画素をラスタの色で描き、ラスタの位置を動かす。負の大きさは GL_INVALID_VALUE。位置が使えなければ何もしない。画像が NULL なら動かすだけ。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+contract = "立っているビットの画素をラスタの色で描き、ラスタの位置を動かす。負の大きさは GL_INVALID_VALUE。位置が使えなければ何もしない。描く所の無い画像は読まずに動かすだけ。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
 verified = ["gldib.golden: bitmap", "glfault.golden: bitmap.null, bitmap.edge, bitmap.low"]
 

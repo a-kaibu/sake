@@ -216,6 +216,77 @@ static void raster(BOOL moved, BOOL again) {
     wglMakeCurrent(NULL, NULL);
 }
 
+/* 今のラスタの位置。 */
+static void position(const char *name) {
+    float moved[4];
+    glGetFloatv(0xB07, moved);
+    dump(name, (const BYTE *)moved, 16, 1);
+}
+
+static void nudge(float right, float up) {
+    glBitmap(0, 0, 0.0f, 0.0f, right, up, NULL);
+}
+
+/* 文脈を付け直したときと、状態を退けている間に面の高さが変わったときの、ラスタの位置。 */
+static void rebinding(void) {
+    HBITMAP bitmap;
+    BYTE *pixels;
+    HDC low = gl_surface(32, FALSE, 3, 4, &bitmap, &pixels);
+    HDC high = gl_surface(32, FALSE, 3, 7, &bitmap, &pixels);
+    HGLRC context;
+    HGLRC copy;
+    pick(low, PFD_DRAW_TO_BITMAP, 32, PFD_TYPE_RGBA, 0);
+    pick(high, PFD_DRAW_TO_BITMAP, 32, PFD_TYPE_RGBA, 0);
+    context = wglCreateContext(low);
+    copy = wglCreateContext(low);
+    line("rebind.made", (DWORD)wglMakeCurrent(low, context));
+    nudge(1.25f, 1.5f);
+    position("rebind.moved");
+    wglMakeCurrent(low, context);
+    position("rebind.same");
+    nudge(1.0f, 1.5f);
+    wglMakeCurrent(NULL, NULL);
+    line("rebind.copied", (DWORD)wglCopyContext(context, copy, 1));
+    wglMakeCurrent(low, context);
+    position("rebind.released");
+    nudge(1.0f, 1.5f);
+    wglMakeCurrent(high, context);
+    position("rebind.high");
+    nudge(1.0f, 1.5f);
+    wglMakeCurrent(high, copy);
+    position("rebind.copy");
+    wglMakeCurrent(high, context);
+    position("rebind.back");
+    nudge(1.0f, 1.5f);
+    glPushAttrib(1);
+    grown(high, 3, 5);
+    position("rebind.shrunk");
+    nudge(1.0f, 0.25f);
+    glPopAttrib();
+    position("rebind.popped");
+    glPushAttrib(1);
+    nudge(0.0f, 0.5f);
+    wglMakeCurrent(high, context);
+    position("rebind.pushed");
+    glPopAttrib();
+    position("rebind.popped_again");
+    grown(high, 3, 8);
+    grown(high, 3, 6);
+    wglMakeCurrent(high, context);
+    position("rebind.twice");
+    nudge(0.0f, 1.5f);
+    grown(high, 3, 9);
+    line("rebind.copied", (DWORD)wglCopyContext(context, copy, 1));
+    position("rebind.taller");
+    nudge(0.0f, -20.0f);
+    position("rebind.below");
+    wglMakeCurrent(NULL, NULL);
+    wglMakeCurrent(high, copy);
+    position("rebind.copy");
+    line("rebind.error", glGetError());
+    wglMakeCurrent(NULL, NULL);
+}
+
 static void maps(void) {
     static const DWORD masks[] = {0x20u, 0xFFFFFu};
     static const float before[] = {0.25f, 0.5f};
@@ -317,6 +388,7 @@ void entry(void) {
     raster(FALSE, TRUE);
     raster(TRUE, FALSE);
     raster(TRUE, TRUE);
+    rebinding();
     maps();
     window("window", TRUE);
     window("hidden", FALSE);
