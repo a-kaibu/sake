@@ -340,6 +340,24 @@ kani = "ddraw_clipper_refusals"
 domain = "受けない引数の答えと出力先を書くかどうか"
 
 [[check]]
+apis = ["ddraw!IDirect3DDevice7::BeginScene", "ddraw!IDirect3DDevice7::EndScene"]
+clauses = []
+kani = "ddraw_scenes_open_and_close"
+domain = "シーンの中かからの答えと次の状態"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::DrawPrimitive"]
+clauses = []
+kani = "ddraw_hal_edges_are_half_a_pixel_early"
+domain = "HAL の写しの頂点の座標からの画素の境"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::DrawPrimitive"]
+clauses = []
+kani = "ddraw_hal_texels_come_back"
+domain = "HAL の写しのテクスチャの座標からのテクセルの境"
+
+[[check]]
 apis = ["ddraw!IDirect3DDevice7::GetCaps"]
 clauses = []
 kani = "ddraw_hardware_transform"
@@ -350,6 +368,30 @@ apis = ["ddraw!IDirect3DDevice7::GetDirect3D", "ddraw!IDirectDrawSurface7::GetCl
 clauses = []
 kani = "ddraw_lending_adds_one_reference"
 domain = "渡したオブジェクトの参照の数"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::GetRenderState", "ddraw!IDirect3DDevice7::SetRenderState"]
+clauses = []
+kani = "ddraw_state_defaults"
+domain = "ステートの番号と描く仕組みからの、有効かどうかと既定の値"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::GetTextureStageState"]
+clauses = []
+kani = "ddraw_stage_defaults"
+domain = "段とステートの番号からの既定の値"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::SetTextureStageState"]
+clauses = []
+kani = "ddraw_stage_writes"
+domain = "ステートの番号からの書くステート"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::CreateClipper", "ddraw!IDirectDraw7::CreatePalette"]
+clauses = []
+kani = "ddraw_lending_adds_the_references"
+domain = "作ったものが持つ、作ったインターフェイスの参照の数"
 
 [[check]]
 apis = ["ddraw!IDirectDraw7::CreateSurface"]
@@ -364,6 +406,12 @@ kani = "ddraw_surface_kind"
 domain = "種類の旗の全ての 32 ビットの値からの種類の決め方"
 
 [[check]]
+apis = ["ddraw!IDirectDraw7::DuplicateSurface", "ddraw!IDirectDraw::DuplicateSurface"]
+clauses = []
+kani = "ddraw_copies_hold_nothing"
+domain = "写しが本体の参照を持たないこと"
+
+[[check]]
 apis = ["ddraw!IDirectDraw7::EnumDisplayModes", "ddraw!IDirectDraw4::EnumDisplayModes", "ddraw!IDirectDraw2::EnumDisplayModes", "ddraw!IDirectDraw::EnumDisplayModes"]
 clauses = []
 kani = "ddraw_mode_flags"
@@ -374,6 +422,18 @@ apis = ["ddraw!IDirectDraw7::GetDisplayMode", "ddraw!IDirectDraw4::GetDisplayMod
 clauses = []
 kani = "ddraw_mode_words"
 domain = "32 ビットの任意の縦横と周波数の記述の語の位置と、記述の二つの形"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::QueryInterface", "ddraw!IDirectDraw2::QueryInterface", "ddraw!IDirectDraw4::QueryInterface", "ddraw!IDirectDraw::QueryInterface"]
+clauses = []
+kani = "ddraw_older_faces_are_apart"
+domain = "版ごとに一つのインターフェイスの番地の置き場"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::Release"]
+clauses = []
+kani = "ddraw_device_holds"
+domain = "装置の描く仕組みからの、持っている本体の参照の数"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface7::Blt"]
@@ -1088,6 +1148,12 @@ kani = "imm_status_notices"
 domain = "開閉・変換の状態・文の状態の前と後の全ての組"
 
 [[check]]
+apis = ["kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
+clauses = []
+kani = "only_minus_one_continues"
+domain = "任意の 32 ビットの答え"
+
+[[check]]
 apis = ["kernel32!CancelWaitableTimer"]
 clauses = []
 kani = "waitable_cancel_reply"
@@ -1176,6 +1242,12 @@ apis = ["kernel32!CreateFileA"]
 clauses = []
 kani = "create_file_refuses_marked_files"
 domain = "任意の 32 ビットの属性・開き方・旗と書くかどうか"
+
+[[check]]
+apis = ["kernel32!CreateFileMappingA", "kernel32!CreateFileMappingW"]
+clauses = []
+kani = "backed_extents_stay_inside_the_file"
+domain = "任意の 64 ビットのファイルの大きさと指定した大きさ"
 
 [[check]]
 apis = ["kernel32!CreateFileMappingA"]
@@ -1834,6 +1906,12 @@ kani = "seh_block_round_trip"
 domain = "配送の状態の全ての欄と、置く番地の全ての 32 ビットの値"
 
 [[check]]
+apis = ["kernel32!RemoveVectoredExceptionHandler", "kernel32!RemoveVectoredContinueHandler", "kernel32!AddVectoredExceptionHandler", "kernel32!AddVectoredContinueHandler"]
+clauses = []
+kani = "vectored_numbers_are_fresh"
+domain = "任意の使った範囲 (0 を含まない) と先頭・末尾"
+
+[[check]]
 apis = ["kernel32!ResetEvent", "kernel32!SetEvent"]
 clauses = []
 kani = "event_mark_counts"
@@ -1850,6 +1928,12 @@ apis = ["kernel32!SetEndOfFile"]
 clauses = []
 kani = "host_resize_has_no_continuation"
 domain = "SetEndOfFile の長さを変える要求"
+
+[[check]]
+apis = ["kernel32!SetEndOfFile"]
+clauses = []
+kani = "mapped_files_are_not_cut"
+domain = "任意の写像の大きさ (無しも) と 64 ビットのファイルの前後の大きさ"
 
 [[check]]
 apis = ["kernel32!SetFileAttributesA", "kernel32!GetFileAttributesA"]
@@ -1995,6 +2079,12 @@ kani = "codepage_utf8_encode_is_measured"
 domain = "UTF-8 の書き方"
 
 [[check]]
+apis = ["kernel32!WriteFile", "kernel32!CreateFileMappingA", "kernel32!CreateFileMappingW"]
+clauses = []
+kani = "mapped_writes_stay_inside_the_backing"
+domain = "任意の 64 ビットの実体の大きさと位置、8 バイトまでの任意の中身"
+
+[[check]]
 apis = ["kernel32!lstrcatA"]
 clauses = []
 kani = "lstrcat_backward_writes"
@@ -2069,10 +2159,82 @@ clauses = []
 kani = "kernelbase_critsec_try_enter"
 
 [[check]]
+apis = ["msacm32!acmFormatSuggest", "msacm32!acmStreamOpen"]
+clauses = []
+kani = "acm_adpcm_blocks"
+domain = "ADPCM のブロックの大きさと勧めるブロック"
+
+[[check]]
+apis = ["msacm32!acmFormatSuggest", "msacm32!acmStreamOpen"]
+clauses = []
+kani = "acm_pcm_shapes"
+domain = "PCM の形式の数の受け取り方"
+
+[[check]]
 apis = ["msacm32!acmGetVersion"]
 clauses = []
 kani = "acm_version_word"
 domain = "版の語の部品"
+
+[[check]]
+apis = ["msacm32!acmMetrics"]
+clauses = []
+kani = "acm_metric_answers"
+domain = "NULL を渡した問いの答え"
+
+[[check]]
+apis = ["msacm32!acmStreamClose", "msacm32!acmStreamPrepareHeader", "msacm32!acmStreamReset", "msacm32!acmStreamUnprepareHeader"]
+clauses = []
+kani = "acm_stream_flags"
+domain = "NULL の流れと旗の答え"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert", "msacm32!acmStreamUnprepareHeader"]
+clauses = []
+kani = "acm_prepared_buffers"
+domain = "用意した頭の番地と大きさの照合"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_adpcm_narrow"
+domain = "ADPCM の標本の収め方"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_ima_steps"
+domain = "IMA ADPCM の一つの差分"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_ms_steps"
+domain = "Microsoft ADPCM の一つの差分"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_pcm_levels"
+domain = "8 ビットと 16 ビットの標本の行き来"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_pcm_pace"
+domain = "周波数を直す進み方の一フレーム"
+
+[[check]]
+apis = ["msacm32!acmStreamConvert"]
+clauses = []
+kani = "acm_pcm_room"
+domain = "PCM どうしの変換の、出力先に収まる元のフレーム"
+
+[[check]]
+apis = ["msacm32!acmStreamPrepareHeader", "msacm32!acmStreamSize"]
+clauses = []
+kani = "acm_pcm_sizes"
+domain = "PCM どうしの変換の大きさ"
 
 [[check]]
 apis = ["msvcrt!_CIpow"]
@@ -2451,6 +2613,12 @@ kani = "autocomplete_refusals"
 domain = "SHAutoComplete の旗・Edit・COM の確かめと答え"
 
 [[check]]
+apis = ["user32!AddClipboardFormatListener", "user32!RemoveClipboardFormatListener"]
+clauses = []
+kani = "clipboard_listeners_are_a_set"
+domain = "任意の二つの窓"
+
+[[check]]
 apis = ["user32!AdjustWindowRect", "user32!AdjustWindowRectEx"]
 clauses = []
 kani = "user_window_edges"
@@ -2511,6 +2679,12 @@ apis = ["user32!ClipCursor"]
 clauses = []
 kani = "user_clip_release"
 domain = "囲いを解く呼び出しの答え"
+
+[[check]]
+apis = ["user32!CloseClipboard"]
+clauses = []
+kani = "clipboard_adds_the_missing_text_formats"
+domain = "文字の形式の有無の全ての組"
 
 [[check]]
 apis = ["user32!CreateCaret", "user32!SetCaretPos", "user32!GetCaretPos", "user32!DestroyCaret"]
@@ -2692,6 +2866,12 @@ kani = "user_frame_outside"
 domain = "見えるウィンドウの枠が画面の外にあるかの判定。±4096 の全ての長方形の組。メッセージの列を除く"
 
 [[check]]
+apis = ["user32!EmptyClipboard", "user32!GetClipboardOwner", "user32!GetClipboardSequenceNumber"]
+clauses = []
+kani = "clipboard_empties"
+domain = "任意の形式と手"
+
+[[check]]
 apis = ["user32!EndDialog", "user32!GetDialogBaseUnits"]
 clauses = []
 kani = "user_dialog_end_value"
@@ -2781,6 +2961,24 @@ kani = "user_class_name_clipped"
 apis = ["user32!GetClassNameA"]
 clauses = []
 kani = "user_system_class_atoms_differ"
+
+[[check]]
+apis = ["user32!GetClipboardData", "user32!SetClipboardData"]
+clauses = []
+kani = "clipboard_text_formats_round_trip"
+domain = "任意の番号"
+
+[[check]]
+apis = ["user32!GetClipboardData"]
+clauses = []
+kani = "clipboard_sources_are_placed"
+domain = "文字の形式の有無の全ての組と作る形式"
+
+[[check]]
+apis = ["user32!GetClipboardFormatNameA"]
+clauses = []
+kani = "clipboard_names_fit_the_buffer"
+domain = "4 バイトまでの任意の名前と任意の大きさ"
 
 [[check]]
 apis = ["user32!GetDC", "user32!ReleaseDC"]
@@ -3034,6 +3232,12 @@ test = "sake win::user32::bytemap::tests::japanese_oem_and_ansi_bytes_stay"
 domain = "日本語の設定の全ての先頭のバイトと、次のバイト 0・0x40・同じバイト。OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字、CharNextA の進み。文字列の写しとゲストの読み書きを除く"
 
 [[check]]
+apis = ["user32!OpenClipboard", "user32!CloseClipboard", "user32!GetOpenClipboardWindow"]
+clauses = []
+kani = "clipboard_opens_for_one_window"
+domain = "任意の二つの窓 (NULL を含む) とスレッドの同じかどうか"
+
+[[check]]
 apis = ["user32!PostMessageA"]
 clauses = []
 kani = "user_posting"
@@ -3064,6 +3268,12 @@ domain = "i386 の通常の W 登録、同一所有者の大小違いの W 重�
 # 登録の五行だけの SHA-256 (CRLF): f1446008e07c0d0b4c60fe2886728a342f62bd5b667fbb89732f905c44804331
 # 元の w/s/a は別プロセス。classexw は 2 種の W 照会の成功も含めた別の PE で、三手順と引数なしの通しを比較。
 # A の照会の所有者、短い宣言の後の W 照会の失敗も観測したが、いずれも実装の照会範囲・golden には含めない。
+
+[[check]]
+apis = ["user32!RegisterClipboardFormatW"]
+clauses = []
+kani = "clipboard_wide_names_are_ascii"
+domain = "任意の 2 語の名前"
 
 [[check]]
 apis = ["user32!RemoveMenu"]
@@ -3100,6 +3310,30 @@ apis = ["user32!SendMessageA"]
 clauses = []
 kani = "user_control_dialog_codes"
 domain = "コントロールへ送った WM_GETDLGCODE の答え。他のメッセージの答えは guest/dxclick.c・dxmenu.c の縦断試験"
+
+[[check]]
+apis = ["user32!SetClipboardData", "user32!CountClipboardFormats", "user32!EnumClipboardFormats", "user32!IsClipboardFormatAvailable", "user32!GetPriorityClipboardFormat", "user32!GetClipboardSequenceNumber"]
+clauses = []
+kani = "clipboard_places_in_order"
+domain = "任意の違う二つの形式と任意の問い"
+
+[[check]]
+apis = ["user32!SetClipboardData", "user32!CountClipboardFormats"]
+clauses = []
+kani = "clipboard_replaces_the_same_format"
+domain = "任意の形式と二つの手"
+
+[[check]]
+apis = ["user32!SetClipboardData", "user32!GetClipboardData"]
+clauses = []
+kani = "clipboard_text_is_terminated"
+domain = "5 バイトまでの任意の中身と形式"
+
+[[check]]
+apis = ["user32!SetClipboardViewer", "user32!GetClipboardViewer", "user32!ChangeClipboardChain"]
+clauses = []
+kani = "clipboard_viewer_is_the_last_set"
+domain = "任意の窓 (NULL を含む)"
 
 [[check]]
 apis = ["user32!SetForegroundWindow"]
@@ -3236,6 +3470,12 @@ kani = "user_animation_shape"
 domain = "SystemParametersInfoA の SPI_GETANIMATION"
 
 [[check]]
+apis = ["user32!TranslateAcceleratorA"]
+clauses = []
+kani = "user_accelerator_first_match"
+domain = "任意の二行の表と任意の値の仮想キーか文字。合う行と、止まる組。メッセージの送る順は guest/translateaccel.c の縦断試験"
+
+[[check]]
 apis = ["user32!TranslateMessage", "user32!ToAsciiEx", "user32!ToUnicode"]
 clauses = []
 kani = "user_us_letters_and_space"
@@ -3339,6 +3579,11 @@ clauses = []
 kani = "winmm_chunk_end"
 
 [[check]]
+apis = ["winmm!mmioCreateChunk", "winmm!mmioAscend"]
+clauses = []
+kani = "winmm_mmio_spans"
+
+[[check]]
 apis = ["winmm!mmioDescend"]
 clauses = []
 kani = "winmm_beyond_parent"
@@ -3354,14 +3599,44 @@ clauses = []
 kani = "winmm_find_accepts"
 
 [[check]]
-apis = ["winmm!mmioOpenA", "winmm!mmioClose"]
+apis = ["winmm!mmioFlush", "winmm!mmioClose", "winmm!mmioSetBuffer", "winmm!mmioAdvance"]
+clauses = []
+kani = "winmm_mmio_write_back"
+
+[[check]]
+apis = ["winmm!mmioGetInfo", "winmm!mmioOpenA", "winmm!mmioOpenW"]
+clauses = []
+kani = "winmm_mmio_info_words"
+
+[[check]]
+apis = ["winmm!mmioInstallIOProcA", "winmm!mmioInstallIOProcW"]
+clauses = []
+kani = "winmm_mmio_requests"
+
+[[check]]
+apis = ["winmm!mmioOpenA", "winmm!mmioOpenW", "winmm!mmioClose"]
 clauses = []
 kani = "winmm_mmio_handles"
 
 [[check]]
-apis = ["winmm!mmioOpenA"]
+apis = ["winmm!mmioOpenA", "winmm!mmioOpenW"]
 clauses = []
 kani = "winmm_mmio_memory_info"
+
+[[check]]
+apis = ["winmm!mmioOpenA", "winmm!mmioOpenW"]
+clauses = []
+kani = "winmm_mmio_opening"
+
+[[check]]
+apis = ["winmm!mmioRead"]
+clauses = []
+kani = "winmm_mmio_read_copies"
+
+[[check]]
+apis = ["winmm!mmioRead"]
+clauses = []
+kani = "winmm_mmio_read_filled"
 
 [[check]]
 apis = ["winmm!mmioRead"]
@@ -3369,9 +3644,39 @@ clauses = []
 kani = "winmm_mmio_readable"
 
 [[check]]
-apis = ["winmm!mmioStringToFOURCCA"]
+apis = ["winmm!mmioSeek", "winmm!mmioSetBuffer", "winmm!mmioFlush"]
+clauses = []
+kani = "winmm_mmio_seek_inside"
+
+[[check]]
+apis = ["winmm!mmioSendMessage", "winmm!mmioDescend", "winmm!mmioAdvance"]
+clauses = []
+kani = "winmm_mmio_replay"
+
+[[check]]
+apis = ["winmm!mmioSendMessage", "winmm!mmioRead", "winmm!mmioWrite"]
+clauses = []
+kani = "winmm_mmio_disk_moves"
+
+[[check]]
+apis = ["winmm!mmioSetInfo", "winmm!mmioAdvance"]
+clauses = []
+kani = "winmm_mmio_given_fields"
+
+[[check]]
+apis = ["winmm!mmioStringToFOURCCA", "winmm!mmioStringToFOURCCW"]
 clauses = []
 kani = "winmm_fourcc_padding"
+
+[[check]]
+apis = ["winmm!mmioWrite"]
+clauses = []
+kani = "winmm_mmio_memory_write"
+
+[[check]]
+apis = ["winmm!mmioWrite"]
+clauses = []
+kani = "winmm_mmio_write_copies"
 
 [[check]]
 apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]
@@ -3384,3 +3689,13 @@ apis = ["wtsapi32!WTSRegisterSessionNotification", "wtsapi32!WTSUnRegisterSessio
 clauses = []
 kani = "wts_registrations"
 domain = "任意の 32 ビットの種類と、登録の任意の 32 ビットの数と全ての範囲の組"
+
+[[check]]
+apis = ["xinput1_3!XInputGetKeystroke", "xinput1_4!XInputGetKeystroke"]
+clauses = []
+kani = "xinput_absent_strokes"
+
+[[check]]
+apis = ["xinput1_3!XInputGetState", "xinput1_3!XInputSetState", "xinput1_3!XInputGetCapabilities", "xinput1_3!XInputEnable", "xinput1_3!XInputGetBatteryInformation", "xinput1_3!XInputGetStateEx", "xinput1_3!XInputGetDSoundAudioDeviceGuids", "xinput1_4!XInputGetState", "xinput1_4!XInputSetState", "xinput1_4!XInputGetCapabilities", "xinput1_4!XInputEnable", "xinput1_4!XInputGetBatteryInformation", "xinput1_4!XInputGetStateEx", "xinput1_4!XInputGetAudioDeviceIds", "xinput9_1_0!XInputGetState", "xinput9_1_0!XInputSetState", "xinput9_1_0!XInputGetCapabilities", "xinput9_1_0!XInputGetDSoundAudioDeviceGuids"]
+clauses = []
+kani = "xinput_absent_answers"

@@ -26,6 +26,7 @@ TESTS = "docs/tests.txt"
 TEST_MAP = "target/maps/tests.json.gz"
 KANI_MAP = "target/maps/proofs.json.gz"
 GUESTS = "guest/guests.toml"
+CI = ".github/workflows/ci.yml"
 
 FN = re.compile(r'^(\s*)(?:pub(?:\([^)]*\))?\s+)?(?:const\s+)?(?:async\s+)?(?:unsafe\s+)?(?:extern\s+"[^"]*"\s+)?fn\s+(\w+)')
 # 一行で閉じる match の腕。足しただけなら、他の腕を通る試験の道は変わらない。
@@ -573,11 +574,27 @@ RUST = r"^(?:crates/(?!sake-lint/).*\.(?:rs|toml|txt)|Cargo\.(?:toml|lock)|rust-
 BUILD = r"^(?:Cargo\.(?:toml|lock)|rust-toolchain\.toml)$"
 
 
+def flux_dependencies(root, crates):
+    """`crates` が依存するリポジトリの crate の名前 (間接の依存まで。試験とビルドだけの依存は除く)。"""
+    found, left = set(), set(crates)
+    while left:
+        manifest = tomllib.loads((root / "crates" / left.pop() / "Cargo.toml").read_text(encoding="utf-8"))
+        names = {name for name in manifest.get("dependencies", {}) if (root / "crates" / name / "Cargo.toml").is_file()} - found
+        found |= names
+        left |= names
+    return found
+
+
 def flux_files(change):
-    """Flux で検査する変えたソース。None は全て。"""
+    """Flux で検査するソース。None は全て。変えたソースと、変えた crate が依存する crate の全てのソース。
+
+    Flux は、検査に含めないソースで定めた型を他の crate から使うと拒む (E0999)。
+    """
     if matches(change, BUILD) or matches(change, r"^scripts/ci/flux\.sh$"):
         return None
-    return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/src/.*\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
+    changed = {path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/src/.*\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file()}
+    used = flux_dependencies(change.root, {path.split("/")[1] for path in changed})
+    return sorted(changed | {file.relative_to(change.root).as_posix() for name in used for file in (change.root / "crates" / name / "src").rglob("*.rs") if file.name != "proofs.rs"})
 
 
 def select_proofs(change, table, proofs):
@@ -585,6 +602,18 @@ def select_proofs(change, table, proofs):
     if table is None or matches(change, BUILD) or matches(change, r"^scripts/ci/(?:kani|affected)\.py$"):
         return None
     return (set().union(*reaching(table, change)) | (set(proofs) - set(table))) & set(proofs)
+
+
+def job_bodies(text):
+    """ci.yml のジョブの名前 -> 本文。"""
+    parts = re.split(r"^  ([\w-]+):\n", text.partition("\njobs:\n")[2], flags=re.M)
+    return dict(zip(parts[1::2], parts[2::2]))
+
+
+def edited_jobs(change):
+    """本文か、本文が直に呼ぶ台本を変えたジョブ。中身の選び方によらず一度走らせ、変えた段が動くことをその PR で確かめる。"""
+    old, new = job_bodies(change.old(CI)), job_bodies(change.new(CI))
+    return {name for name, body in new.items() if body != old.get(name) or any(path in change.files for path in re.findall(r"scripts/ci/[\w.-]+", body))}
 
 
 def jobs(change, tests, proofs):
@@ -595,7 +624,7 @@ def jobs(change, tests, proofs):
     benched = "".join(path.read_text(encoding="utf-8") for path in sorted((change.root / "crates/sake-bench/src").rglob("*.rs"))).lower()
     product = matches(change, r"^(?:crates/(?!sake-lint/)[^/]+/(?:src|build)(?:/|\.rs)|Cargo\.(?:toml|lock)$)")
     flux = flux_files(change)
-    return {
+    wanted = {
         "test": tests is None or bool(tests),
         "windows": native_guests(change)[0] != set(),
         "trials": product or matches(change, r"^(?:docs/(?:trial|kikizake|api-evidence)|scripts/ci/(?:trial|kikizake|sokoban|api_evidence|test_(?:trial|kikizake|sokoban)))"),
@@ -605,6 +634,8 @@ def jobs(change, tests, proofs):
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),
     }
+    edited = edited_jobs(change)
+    return {name: on or name in edited for name, on in wanted.items()}
 
 
 def documented(change):
