@@ -2,6 +2,8 @@
 
 use super::{Face, IID_BITMAP, IID_CLIPPER, IID_COMPONENTS, IID_CONVERTER, IID_FACTORY, IID_FACTORY2, IID_LOCK, IID_PALETTE, IID_SCALER, IID_SOURCE, IID_TURNER, Object, same, wanted};
 use crate::win::ole32::com::IID_IUNKNOWN;
+use crate::win::windowscodecs::scaler::State;
+use crate::win::windowscodecs::transform::Turning;
 
 /// 作ったときの面と、その IID。
 const MAIN: [(Face, [u8; 16]); 8] = [
@@ -31,6 +33,6 @@ fn wic_faces_answer_themselves() {
     assert_eq!(wanted(face, IID_FACTORY2).ok(), Some(factory.then_some(Face::Factory2)));
     let picture = matches!(face, Face::Bitmap | Face::Converter | Face::Clipper | Face::Turner | Face::Scaler);
     assert_eq!(wanted(face, IID_SOURCE).ok(), Some(picture.then_some(face)));
-    assert!(Object::Factory.face() == Face::Factory && Object::Scaler.face() == Face::Scaler);
-    assert!(Object::Clipper(None).face() == Face::Clipper && Object::Turner(None).face() == Face::Turner);
+    assert!(Object::Factory.face() == Face::Factory && Object::Scaler(State::New).face() == Face::Scaler);
+    assert!(Object::Clipper(None).face() == Face::Clipper && Object::Turner(Turning::New).face() == Face::Turner);
 }

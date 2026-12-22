@@ -100,6 +100,15 @@ fn pictures_match_the_measured_rules() {
     }
 }
 
+/// 記録の bigread-whole ケース (3x3 から 2049x2049) の、補間ごとの全ての画素の FNV-1a。
+#[test]
+fn large_pictures_match_the_records() {
+    let records = [0xc978_506b_52da_8cc8, 0xb6a0_ba66_8198_3c0f, 0x8239_46c6_b061_7cd4, 0x8106_2457_71b3_d4c8, 0xcd0b_d19a_67a1_a927];
+    for (mode, record) in MODES.into_iter().zip(records) {
+        assert_eq!(hashed(0xcbf2_9ce4_8422_2325, mode, Format::Gray8, 62, size(3, 3), size(2049, 2049)), record, "{mode:?}");
+    }
+}
+
 /// 出力の一部は、源の要る所だけを読んで作っても、全体のその部分と同じ。
 #[test]
 fn parts_are_parts_of_the_whole() {
