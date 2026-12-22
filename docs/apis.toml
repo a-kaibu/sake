@@ -4057,13 +4057,13 @@ verified = ["ddver.golden: cs0x0000006c", "ddcreate.golden: (全ての行)", "dd
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::DuplicateSurface"
-contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、キー・一意さの数・データの同じ写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
+contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、一意さの数の同じ、キー・データ・色表・クリッパ・付いた面の無い写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
 unsupported = [
     "DdrawCase::DuplicateWithAttachments",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd2-dup, dd2-dup-out", "ddcopies.golden: (全ての行)"]
+verified = ["ddver.golden: dd2-dup, dd2-dup-out", "ddcopies.golden: (全ての行)", "ddkept.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -4315,13 +4315,13 @@ verified = ["ddver.golden: cs0x0000007c", "ddcreate.golden: (全ての行)", "dd
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::DuplicateSurface"
-contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、キー・一意さの数・データの同じ写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
+contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、一意さの数の同じ、キー・データ・色表・クリッパ・付いた面の無い写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
 unsupported = [
     "DdrawCase::DuplicateWithAttachments",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd4-dup, dd4-dup-out", "ddcopies.golden: (全ての行)"]
+verified = ["ddver.golden: dd4-dup, dd4-dup-out", "ddcopies.golden: (全ての行)", "ddkept.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -4618,13 +4618,13 @@ verified = ["ddraw.golden: primary.before_level, primary, primary.second, image,
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::DuplicateSurface"
-contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、キー・一意さの数・データの同じ写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
+contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、一意さの数の同じ、キー・データ・色表・クリッパ・付いた面の無い写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
 unsupported = [
     "DdrawCase::DuplicateWithAttachments",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddhold.golden: duplicate, duplicate.release", "ddcopies.golden: (全ての行)"]
+verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddhold.golden: duplicate, duplicate.release", "ddcopies.golden: (全ての行)", "ddkept.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -4950,13 +4950,13 @@ verified = ["ddlegacy.golden: surf-v1, surf-v1-out, surf-bigsize", "ddcreate.gol
 [[api]]
 module = "ddraw"
 name = "IDirectDraw::DuplicateSurface"
-contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、キー・一意さの数・データの同じ写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
+contract = "面か出力先が NULL なら E_INVALIDARG、主面なら DDERR_CANTDUPLICATE。同じ画素の番地を見る、一意さの数の同じ、キー・データ・色表・クリッパ・付いた面の無い写しを作って DD_OK。写しは本体の参照を持たず、画素を最後まで持つ面が画素を返す。"
 unsupported = [
     "DdrawCase::DuplicateWithAttachments",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddcopies.golden: (全ての行)"]
+verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddcopies.golden: (全ての行)", "ddkept.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -5395,7 +5395,7 @@ verified = ["ddslots.golden: s2.AddRef", "ddrefs.golden: (全ての行)"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface2::Blt"
-contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
+contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ、画素の真ん中で拡大と縮小をしながら書いてホストへ見せる (ウィンドウが見えていなければ書かない)。鏡映は X8R8G8B8 のシステムメモリの面からだけ効き、ほかのシステムメモリの面からは E_NOTIMPL、ビデオメモリの面からは鏡映せずに写す。キー付きは E_OUTOFMEMORY、色表の番号の面からは何も書かずに DD_OK。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
@@ -5817,7 +5817,7 @@ verified = ["ddslots.golden: s3.AddRef", "ddrefs.golden: (全ての行)"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface3::Blt"
-contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
+contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ、画素の真ん中で拡大と縮小をしながら書いてホストへ見せる (ウィンドウが見えていなければ書かない)。鏡映は X8R8G8B8 のシステムメモリの面からだけ効き、ほかのシステムメモリの面からは E_NOTIMPL、ビデオメモリの面からは鏡映せずに写す。キー付きは E_OUTOFMEMORY、色表の番号の面からは何も書かずに DD_OK。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
@@ -6251,7 +6251,7 @@ verified = ["ddslots.golden: s4.AddRef", "ddrefs.golden: (全ての行)"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface4::Blt"
-contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
+contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ、画素の真ん中で拡大と縮小をしながら書いてホストへ見せる (ウィンドウが見えていなければ書かない)。鏡映は X8R8G8B8 のシステムメモリの面からだけ効き、ほかのシステムメモリの面からは E_NOTIMPL、ビデオメモリの面からは鏡映せずに写す。キー付きは E_OUTOFMEMORY、色表の番号の面からは何も書かずに DD_OK。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
@@ -6741,7 +6741,7 @@ verified = ["ddraw.golden: add_ref"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface7::Blt"
-contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
+contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ、画素の真ん中で拡大と縮小をしながら書いてホストへ見せる (ウィンドウが見えていなければ書かない)。鏡映は X8R8G8B8 のシステムメモリの面からだけ効き、ほかのシステムメモリの面からは E_NOTIMPL、ビデオメモリの面からは鏡映せずに写す。キー付きは E_OUTOFMEMORY、色表の番号の面からは何も書かずに DD_OK。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::OtherDirectDrawKind",
@@ -6754,7 +6754,7 @@ unsupported = [
     "DdrawCase::DeviceGrowOverItself",
     "DdrawCase::DeviceTransfer",
 ]
-verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge", "ddover.golden: blt.right, blt.left, blt.down, blt.up, blt.diag", "ddstretch.golden: x, y, xy", "ddflags.golden: (全ての行)", "ddmix.golden: (全ての行)", "ddpaint.golden: (全ての行)", "ddcross.golden: (全ての行)", "ddupload.golden: (全ての行)", "ddreadback.golden: (全ての行)", "ddscale.golden: (全ての行)", "ddkeyed.golden: (全ての行)", "ddkeyed16.golden: (全ての行)", "ddoverlap.golden: (全ての行)", "ddconvert.golden: (全ての行)", "ddacross.golden: (全ての行)"]
+verified = ["ddraw.golden: fill, fill.outside, fill.empty, image.fill, copy.fill, blt, blt.stretch, copy.blt, indexed.fill, indexed.fill.part, indexed.pixels, indexed.blt, indexed.copy.pixels, blt.cross_format, primary.blt, shown.blt, shown.fill, shown.pattern", "dddc.golden: busy.blt, busy.bltsrc", "ddkey.golden: keysrc.nokey, blt.keydest, blt.keysrc, blt.plain", "ddclip.golden: blt.clipped, blt.empty, blt.detached, inside, outside, edge", "ddover.golden: blt.right, blt.left, blt.down, blt.up, blt.diag", "ddstretch.golden: x, y, xy", "ddflags.golden: (全ての行)", "ddmix.golden: (全ての行)", "ddpaint.golden: (全ての行)", "ddcross.golden: (全ての行)", "ddupload.golden: (全ての行)", "ddreadback.golden: (全ての行)", "ddscale.golden: (全ての行)", "ddkeyed.golden: (全ての行)", "ddkeyed16.golden: (全ての行)", "ddoverlap.golden: (全ての行)", "ddwithin.golden: (全ての行)", "ddprimary.golden: (全ての行)", "ddconvert.golden: (全ての行)", "ddacross.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
@@ -7271,7 +7271,7 @@ verified = ["ddraw.golden: add_ref"]
 [[api]]
 module = "ddraw"
 name = "IDirectDrawSurface::Blt"
-contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ書いてホストへ見せる (ウィンドウが見えていなければ書かない)。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
+contract = "塗り (DDBLT_COLORFILL・DDBLT_DEPTHFILL と、転送元を見ないラスター演算) は矩形 (NULL は全体) を画素に収まるビットで塗る。転送の写し方は、二つの面の置き場所と形式で決まる。システムメモリどうしは同じ形式だけを CPU の規則で写す (拡大と縮小の転送元の番号は (e + i×元) ÷ 先 で、誤差 e は横と縦、拡大と縮小で違い、24 ビットの面・鏡映・重なる矩形では 0。同じ 8 ビットの面の中を右へずらす重なる等倍の転送は、幅を 4 で割った余りに応じて左の画素も書く)。ビデオメモリどうしは表示装置の規則で形式を変えながら写し、鏡映しない。置き場所をまたぐ、形式の違う転送は E_NOTIMPL か E_FAIL (16 ビットの RGB のシステムメモリの面から X8R8G8B8 のビデオメモリの面へは写せる)。誤りは、旗と DDBLTFX の組、Lock か DC の残る面 (DDERR_SURFACEBUSY)、リストの無いクリッパ (DDERR_NOCLIPLIST)、空の矩形と面の外へ出る矩形 (DDERR_INVALIDRECT) の順。クリッパを付けていればその矩形の中だけに写す。主面への転送はクリッパのウィンドウのクライアントの面へ、画素の真ん中で拡大と縮小をしながら書いてホストへ見せる (ウィンドウが見えていなければ書かない)。鏡映は X8R8G8B8 のシステムメモリの面からだけ効き、ほかのシステムメモリの面からは E_NOTIMPL、ビデオメモリの面からは鏡映せずに写す。キー付きは E_OUTOFMEMORY、色表の番号の面からは何も書かずに DD_OK。DDBLT_KEYSRC は面のキー、DDBLT_KEYSRCOVERRIDE は DDBLTFX のキーと同じ画素を写さない。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::BlockFormatTransfer",
@@ -7284,7 +7284,7 @@ unsupported = [
     "DdrawCase::ClipperWithoutWindowToPrimary",
     "DdrawCase::ClipperDestroyedWindowToPrimary",
 ]
-verified = ["ddlegacy.golden: surf-blt-null", "ddflags.golden: (全ての行)", "ddmix.golden: (全ての行)", "ddpaint.golden: (全ての行)", "ddcross.golden: (全ての行)", "ddupload.golden: (全ての行)", "ddreadback.golden: (全ての行)", "ddscale.golden: (全ての行)", "ddkeyed.golden: (全ての行)", "ddkeyed16.golden: (全ての行)", "ddoverlap.golden: (全ての行)", "ddconvert.golden: (全ての行)", "ddacross.golden: (全ての行)"]
+verified = ["ddlegacy.golden: surf-blt-null", "ddflags.golden: (全ての行)", "ddmix.golden: (全ての行)", "ddpaint.golden: (全ての行)", "ddcross.golden: (全ての行)", "ddupload.golden: (全ての行)", "ddreadback.golden: (全ての行)", "ddscale.golden: (全ての行)", "ddkeyed.golden: (全ての行)", "ddkeyed16.golden: (全ての行)", "ddoverlap.golden: (全ての行)", "ddwithin.golden: (全ての行)", "ddprimary.golden: (全ての行)", "ddconvert.golden: (全ての行)", "ddacross.golden: (全ての行)"]
 
 [[api]]
 module = "ddraw"
