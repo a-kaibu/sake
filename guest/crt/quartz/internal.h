@@ -52,6 +52,8 @@ IMPORT void *WINAPI MusicGraph(void);
 IMPORT HANDLE WINAPI GetProcessHeap(void);
 IMPORT void *WINAPI HeapAlloc(HANDLE heap, DWORD flags, DWORD size);
 IMPORT BOOL WINAPI HeapFree(HANDLE heap, DWORD flags, void *block);
+IMPORT void *WINAPI VirtualAlloc(void *at, DWORD size, DWORD kind, DWORD protect);
+IMPORT BOOL WINAPI VirtualFree(void *at, DWORD size, DWORD kind);
 IMPORT void WINAPI SetLastError(DWORD error);
 IMPORT void WINAPI InitializeCriticalSection(CRITICAL_SECTION *section);
 IMPORT void WINAPI DeleteCriticalSection(CRITICAL_SECTION *section);

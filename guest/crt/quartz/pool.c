@@ -16,6 +16,9 @@
 #define VFW_E_MEDIA_TIME_NOT_SET HR(0x80040251u)
 #define VFW_S_NO_STOP_TIME 0x40270
 #define AM_GBF_NOWAIT 4u
+#define MEM_COMMIT_RESERVE 0x3000u
+#define MEM_RELEASE 0x8000u
+#define PAGE_READWRITE 4u
 
 /* AM_SAMPLE2_PROPERTIES の dwSampleFlags。 */
 #define SAMPLE_SPLICE 1u
@@ -82,7 +85,6 @@ static DWORD WINAPI sample_release(void *self) {
         sample->props.flags = 0;
         sample->props.special = 0;
         sample->props.stream = 0;
-        sample->props.actual = sample->props.room;
         sample->media_time = FALSE;
         take_back(sample->pool, sample);
     }
@@ -168,8 +170,13 @@ static HRESULT WINAPI sample_props(void *self, DWORD size, void *out) {
     copy_bytes(out, &props, props.size);
     return S_OK;
 }
+/* 他の塊を指すか、塊より長い中身は、何も変えずに断る。 */
 static HRESULT WINAPI sample_set_props(void *self, DWORD size, const void *given) {
-    (void)self; (void)size; (void)given;
+    const SAMPLE_PROPS *want = given, *props = &((SAMPLE *)self)->props;
+    if (size == sizeof *want && want->size == size) {
+        if (want->data != NULL && want->data != props->data) { return E_INVALIDARG; }
+        if (want->actual > props->room) { return E_INVALIDARG; }
+    }
     CrtUnsupported("IMediaSample", "IMediaSample2::SetProperties");
     return E_NOTIMPL;
 }
@@ -191,7 +198,7 @@ static HRESULT WINAPI pool_query(void *self, const GUID *iid, void **out) {
 static DWORD WINAPI pool_add(void *self) { return (DWORD)InterlockedIncrement(&((POOL *)self)->refs); }
 /* 標本と塊を捨てる。貸している標本の無い間に、錠の中で呼ぶ。 */
 static void drop_samples(POOL *pool) {
-    if (pool->samples != NULL) { give(pool->samples); give(pool->memory); }
+    if (pool->samples != NULL) { give(pool->samples); VirtualFree(pool->memory, 0, MEM_RELEASE); }
     pool->samples = NULL;
     pool->memory = NULL;
     pool->free = NULL;
@@ -208,8 +215,8 @@ static DWORD WINAPI pool_release(void *self) {
     }
     return (DWORD)left;
 }
-/* `size` を `align` (2 の冪) の倍数へ切り上げる。 */
-static DWORD round_up(DWORD size, DWORD align) { return (size + align - 1) & ~(align - 1); }
+/* `size` を `align` の倍数へ切り上げる。 */
+static DWORD round_up(DWORD size, DWORD align) { return (size + align - 1) / align * align; }
 
 static HRESULT WINAPI pool_set(void *self, const PROPS *want, PROPS *got) {
     POOL *pool = self;
@@ -217,7 +224,7 @@ static HRESULT WINAPI pool_set(void *self, const PROPS *want, PROPS *got) {
     PROPS none = {0, 0, 0, 0};
     if (want == NULL || got == NULL) { return E_POINTER; }
     EnterCriticalSection(&pool->lock);
-    if (want->align <= 0 || (want->align & (want->align - 1)) != 0) { hr = VFW_E_BADALIGN; }
+    if (want->align <= 0) { hr = VFW_E_BADALIGN; }
     else if (pool->committed) { hr = VFW_E_ALREADY_COMMITTED; }
     else if (pool->lent != 0) { hr = VFW_E_BUFFERS_OUTSTANDING; }
     else {
@@ -235,15 +242,16 @@ static HRESULT WINAPI pool_get(void *self, PROPS *got) {
     LeaveCriticalSection(&pool->lock);
     return S_OK;
 }
-/* 決めた数の標本を作り、空きに並べる。 */
+/* 決めた数の標本を作り、空きに並べる。最後に作ったものから貸す。 */
 static BOOL make_samples(POOL *pool) {
     DWORD step = (DWORD)(pool->props.bytes + pool->props.prefix), align = (DWORD)pool->props.align, i;
     BYTE *at;
     pool->samples = take((DWORD)pool->props.buffers * sizeof(SAMPLE));
-    pool->memory = take((DWORD)pool->props.buffers * step + align);
-    if (pool->samples == NULL || pool->memory == NULL) { return FALSE; }
+    if (pool->samples == NULL) { return FALSE; }
+    pool->memory = VirtualAlloc(NULL, (DWORD)pool->props.buffers * step + align, MEM_COMMIT_RESERVE, PAGE_READWRITE);
+    if (pool->memory == NULL) { give(pool->samples); pool->samples = NULL; return FALSE; }
     at = pool->memory + (round_up((DWORD)pool->memory, align) - (DWORD)pool->memory) + pool->props.prefix;
-    for (i = (DWORD)pool->props.buffers; i-- != 0;) {
+    for (i = 0; i < (DWORD)pool->props.buffers; i++) {
         SAMPLE *sample = &pool->samples[i];
         sample->table = SAMPLE_TABLE;
         sample->pool = pool;

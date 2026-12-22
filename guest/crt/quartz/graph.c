@@ -167,10 +167,18 @@ static HRESULT WINAPI builder_render(void *self, void *out) {
     LeaveCriticalSection(&graph->lock);
     return hr;
 }
+#define RENDER_FILE(builder, name, list) (((HRESULT(WINAPI *)(void *, const WCHAR *, const WCHAR *))SLOT(builder, 13))(builder, name, list))
 static HRESULT WINAPI builder_render_file(void *self, const WCHAR *name, const WCHAR *list) {
     GRAPH *graph = GRAPH_OF(self);
-    if (graph->filters != NULL) { CrtUnsupported("IGraphBuilder::RenderFile", "フィルタを足したグラフの RenderFile"); }
-    return ((HRESULT(WINAPI *)(void *, const WCHAR *, const WCHAR *))SLOT(song_face(graph, SONG_BUILDER), 13))(song_face(graph, SONG_BUILDER), name, list);
+    void *trial;
+    HRESULT hr;
+    if (graph->filters == NULL) { return RENDER_FILE(song_face(graph, SONG_BUILDER), name, list); }
+    /* フィルタを足したグラフでは、開けないファイルの答えだけを測ってある (BGI.exe が無いファイルの名前を渡す)。 */
+    trial = MusicGraph();
+    hr = RENDER_FILE(trial, name, list);
+    if (hr >= 0) { CrtUnsupported("IGraphBuilder::RenderFile", "フィルタを足したグラフの RenderFile"); }
+    RELEASE(trial);
+    return hr;
 }
 static HRESULT WINAPI builder_default_clock(void *self) {
     GRAPH *graph = GRAPH_OF(self);

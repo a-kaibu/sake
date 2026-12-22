@@ -158,7 +158,8 @@ static void media(CHANNEL to, const MEDIA *m) {
     t(to, " type="); g(to, &m->major); t(to, "/"); g(to, &m->sub);
     f(to, "fixed", (DWORD)m->fixed); f(to, "temporal", (DWORD)m->temporal); f(to, "size", m->size);
     t(to, " format="); g(to, &m->format); f(to, "length", m->length); t(to, " data=");
-    for (i = 0; i + 4 <= m->length && i < 140; i += 4) { x(to, *(DWORD *)(m->data + i)); t(to, ","); }
+    /* 140 バイトまでと、色の表を持つ形は全て。 */
+    for (i = 0; i + 4 <= m->length && (i < 140 || m->length > 0x400); i += 4) { x(to, *(DWORD *)(m->data + i)); t(to, ","); }
 }
 static MEDIA *copy(const MEDIA *m) {
     MEDIA *n = CoTaskMemAlloc(sizeof *n);

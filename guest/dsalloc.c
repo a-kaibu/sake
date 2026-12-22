@@ -46,6 +46,15 @@ static void facts(void *sample) {
     for (i = 0; i < 12; i++) { t(MAIN, ","); x(MAIN, i == 9 || i == 10 ? props[i] != 0 : props[i]); }
     end(MAIN);
 }
+/* 塊の大きさを `size`、中に書く大きさを `inside` にして SetProperties を呼ぶ。他の欄は決まった値。 */
+static void change(void *sample, const char *name, DWORD size, DWORD inside, DWORD flags, LONG actual, BYTE *data, LONG room) {
+    DWORD props[13];
+    memset(props, 0, sizeof props);
+    props[0] = inside; props[1] = 5; props[2] = flags; props[3] = (DWORD)actual;
+    *(TIME *)&props[4] = 7; *(TIME *)&props[6] = 9; props[8] = 3; props[10] = (DWORD)data; props[11] = (DWORD)room;
+    t(MAIN, "SetProperties "); res(name, CALL3(sample, 20, size, props));
+    facts(sample);
+}
 static HANDLE begun;
 static DWORD WINAPI waiter(void *unused) {
     void *sample = NULL;
@@ -111,11 +120,24 @@ static void samples(void) {
     res("SetMediaType", CALL2(a, 14, &type)); facts(a);
     res("SetMediaType same", CALL2(a, 14, &type));
     res("SetMediaType none", CALL2(a, 14, NULL)); facts(a);
-    memset(props, 0, sizeof props);
-    props[0] = 48; props[1] = 5; props[2] = 0x111; props[3] = 60; *(TIME *)&props[4] = 7; *(TIME *)&props[6] = 9; CALL2(a, 3, &props[9]); props[10] = 100;
-    res("SetProperties", CALL3(a, 20, 48, props)); facts(a);
-    props[10] = 0; props[9] = 0; props[3] = 300;
-    res("SetProperties long", CALL3(a, 20, 48, props));
+    change(a, "other buffer", 48, 48, 0, 60, again, 100);
+    change(a, "other room", 48, 48, 0, 60, data, 99);
+    change(a, "long", 48, 48, 0, 101, NULL, 0);
+    change(a, "all", 48, 48, 0x117, 60, data, 100);
+    change(a, "no buffer", 48, 48, 0, 70, NULL, 0);
+    change(a, "stop only", 48, 48, 0x100, 60, data, 100);
+    change(a, "media time", 48, 48, 0x20, 60, data, 100);
+    change(a, "unknown flag", 48, 48, 0x4000, 60, data, 100);
+    change(a, "flags alone", 12, 48, 0x4, 1, NULL, 0);
+    change(a, "small inside", 48, 12, 0x2, 1, NULL, 0);
+    change(a, "start alone", 24, 48, 0x10, 80, NULL, 0);
+    change(a, "start and stop flags", 24, 48, 0x110, 80, NULL, 0);
+    change(a, "nothing", 4, 4, 0x1, 1, NULL, 0);
+    change(a, "too big", 52, 52, 0x1, 1, NULL, 0);
+    change(a, "too big inside", 48, 52, 0x1, 1, NULL, 0);
+    res("SetProperties NULL", CALL3(a, 20, 48, NULL));
+    change(a, "back", 48, 48, 0, 50, data, 100);
+    memset(props, 0x55, sizeof props);
     res("GetProperties 8", CALL3(a, 19, 8, props));
     facts(b);
     res("AddRef", (HRESULT)ADDREF(a)); res("Release", (HRESULT)RELEASE(a));
