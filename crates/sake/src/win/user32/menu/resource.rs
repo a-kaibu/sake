@@ -12,7 +12,7 @@
 use super::item::{Fields, KINDS, Kind, MFS_CHECKED, MFS_DISABLED, MFS_GRAYED, MFT_BITMAP, MFT_OWNERDRAW, MFT_RIGHTJUSTIFY, MFT_RIGHTORDER, State};
 use super::{Item, Menu, Menus};
 use crate::end::End;
-use crate::guest::Va;
+use crate::guest::{PAGE, Va};
 use crate::pe::Key;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
@@ -43,8 +43,6 @@ const HAS_SUBMENU: u32 = 0x0001;
 const DEPTH_LIMIT: usize = 8;
 /// メモリの雛形を読む最も大きいバイト数。
 const TEMPLATE_LIMIT: usize = 0x1_0000;
-/// メモリの雛形を一度に読むバイト数 (ページ)。
-const PAGE: u32 = 0x1000;
 
 /// 雛形の形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -218,12 +216,14 @@ impl Reader<'_> {
     /// 読む位置のゲストの番地。
     ///
     /// # 契約
+    /// - 拒む: 32 ビットに入らない位置なら `End`
     /// - 後: 雛形の番地に、読む位置を足したもの @test(sake::guests menuload::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 整数を受け取らない
-    #[flux_rs::spec(fn(&Self) -> u32)]
-    fn here(&self) -> u32 {
-        self.base.wrapping_add(u32::try_from(self.at).unwrap_or(u32::MAX))
+    #[flux_rs::spec(fn(&Self) -> Result<u32, End>)]
+    fn here(&self) -> Result<u32, End> {
+        let at = u32::try_from(self.at).map_err(|_| unsupported(self.api, User32Case::BrokenMenuResource))?;
+        Ok(self.base.wrapping_add(at))
     }
 
     /// 次の 4 バイトの境へ進む。
@@ -254,7 +254,7 @@ impl Reader<'_> {
             Form::Old => {
                 let header = old_header(u32::from(self.word()?)).ok_or(refused)?;
                 let id = if header.popup { None } else { Some(u32::from(self.word()?)) };
-                let at = self.here();
+                let at = self.here()?;
                 let text = self.text()?.filter(|_| !header.kind.has(MFT_OWNERDRAW));
                 Ok((header, header.fields(id, text, at)))
             }
@@ -262,7 +262,7 @@ impl Reader<'_> {
                 self.align();
                 let (kind, state, id) = (self.long()?, self.long()?, self.long()?);
                 let header = extended_header(kind, state, u32::from(self.word()?)).ok_or(refused)?;
-                let at = self.here();
+                let at = self.here()?;
                 let text = self.text()?;
                 if header.popup {
                     self.align();

@@ -29,6 +29,8 @@ static DWORD info[WORDS];
 /* 読ませた文字列か雛形と、その大きさ。中を指す値は、走るたびに変わる番地ではなく初めからの距離で書く。 */
 static const void *given;
 static DWORD given_size;
+/* 今の項目のサブメニュー。雛形の作ったハンドルは走るたびに変わるので made と書く。 */
+static DWORD made;
 
 static void word(DWORD value) {
     put(" ");
@@ -40,6 +42,8 @@ static void word(DWORD value) {
         put("bmp1");
     } else if (value != 0 && value == (DWORD)bitmaps[1]) {
         put("bmp2");
+    } else if (value != 0 && value == made) {
+        put("made");
     } else if (value - (DWORD)given < given_size) {
         put("given+");
         put_hex(value - (DWORD)given);
@@ -65,6 +69,7 @@ static void item_line(UINT item) {
         put("  none\r\n");
         return;
     }
+    made = got[5];
     put(" ");
     for (i = 2; i < 9; i++) {
         word(got[i]);
@@ -110,7 +115,6 @@ static void clear(void) {
 
 /* 試すメニュー・サブメニュー・ビットマップを作る。 */
 static void prepare(void) {
-    out = GetStdHandle(STD_OUTPUT_HANDLE);
     menu = CreatePopupMenu();
     subs[0] = CreatePopupMenu();
     subs[1] = CreatePopupMenu();

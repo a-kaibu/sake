@@ -118,6 +118,7 @@ void entry(void) {
     };
     static const char text[] = "x";
     HMENU gone;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     prepare();
     refill();
     positions("position.minus", menu, 0xFFFFFFFFu, BY_POSITION);

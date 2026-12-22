@@ -271,6 +271,25 @@
 - 間の下線の印は組を分けない (`T&ext` は `Text` と同じ)。`&&` の描く `&` は組を分け、タブも分ける。
 - 932 の ff・fi・fl は一つの字形になる: `ff` は 1、`fff` は 1、`ffff` は 2、`ffi` は 1、`fffi` は 2 狭く、`ff.` は `f.` の字詰めを受けずに 1 だけ狭い。
 
+## メニューの項目の全ての形 (guest/menufields・menuchange・menuquery・menuwide・menuodd・menuflag・menuload・menuradio.golden、CI の Windows Server 2025、2026-12-22)
+
+- 項目は種類 (fType)・状態 (fState)・番号・サブメニュー・印の絵 2 枚・データ・名前・ビットマップの組。名前もビットマップも無く、持ち主が描くのでもない項目は
+  区切りになり、区切りはいつも灰色で選べない。
+- MENUITEMINFO の検査 (cbSize は 44 か 48、知らない旗・種類・状態、MIIM_TYPE と新しい三つの欄の組) は、メニューのハンドルの検査より先に
+  ERROR_INVALID_PARAMETER。
+- 種類の組では、ビットマップがあれば値はビットマップ、持ち主が描くならデータは名前の欄の値。
+- ModifyMenu の MF_POPUP にメニューでない値を渡すと、サブメニューが外れて番号だけが付き、TRUE なのに最後のエラーは 0x579。
+- 旗の上位 16 ビット: GetMenuState は -1 と 87、CheckMenuItem・EnableMenuItem は状態が変わるときだけ -1 と 1004 (ERROR_INVALID_FLAGS)、
+  RemoveMenu・DeleteMenu はメニューを見る前に FALSE と 1004。CheckMenuRadioItem・SetMenuItemBitmaps・GetMenuString は 0x400 の他を見ない。
+- RemoveMenu は番号でも入れ子の項目を外し、サブメニューを残す。
+- CheckMenuRadioItem の番号の範囲は、在る番号のうち最も小さい項目 (区切りを除く) のあるメニューの中だけに働く。
+- GetMenuItemInfo の MIIM_TYPE は、名前を写さなかったとき dwTypeData を 0 にする。メニューでないハンドルは GetMenuString と同じく 87。
+- GetMenuStringW の大きさ -1 は名前を写さず、初めの単位と名前の長さの所の単位だけを 0 にする。GetMenuStringA の -1 は全てを写す。
+- 雛形: 版は 0 と 1 だけ。種類の 0x4 は 0x4000 (右寄せ) になる。持ち主が描く項目のデータは名前の番地で、古い形では名前が付かない。
+  拡張の形の境は雛形の初めから数え、雛形の番地が 4 の倍数でなくても読める。
+- GetMenuCheckMarkDimensions は 96 dpi で 0x000F000F。
+- どの関数も、プロセスで最初の GetSystemMetrics の準備をしない (guest/oncemenuitems・oncemark.golden)。
+
 ## メニューを作って変える (guest/menuedit.golden、808、2026-12-21、体験版 2199)
 
 - CreateMenu・CreatePopupMenu は項目の無いメニューを作り、最後のエラーを変えない。

@@ -69,7 +69,10 @@ impl Kind {
     ///
     /// # 契約
     /// - 後: [`Self::of`] へ渡したビット @kani(menu_item_words)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bits(self) -> u32 {
         self.0
     }
@@ -130,7 +133,10 @@ impl State {
     ///
     /// # 契約
     /// - 後: [`Self::of`] へ渡したビット @kani(menu_item_words)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
+    #[flux_rs::spec(fn(Self) -> u32)]
     pub const fn bits(self) -> u32 {
         self.0
     }
@@ -262,7 +268,10 @@ impl Item {
     ///
     /// # 契約
     /// - 後: 名前の単位 @test(sake::guests menuwide::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
     #[must_use]
+    #[flux_rs::spec(fn(&Self) -> &[u16])]
     pub fn name(&self) -> &[u16] {
         self.text.as_deref().unwrap_or_default()
     }

@@ -130,6 +130,7 @@ static void refused(const char *name) {
 
 void entry(void) {
     int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     prepare();
     for (i = 0; i < 5; i++) {
         modified(i, 0, 33, "new");

@@ -69,9 +69,9 @@ pub fn measured_indices(repo: &Repo, report: &mut Report) {
 
 /// 一度だけの準備を測ったゲスト (guest/*.c)。前置きとして測ったと表の行 (`FirstUse` の BOTH・CALLED・SIZED) に書く
 /// user32 の関数は、どれもこのどれかが準備の前に呼ぶ (測らずに足さない)。
-const PREFIX_GUESTS: [&str; 34] = [
+const PREFIX_GUESTS: [&str; 36] = [
     "oncerect", "onceclassex", "metricfirst", "spi", "spikrkr", "createerr", "oncemenu", "onceinfo", "oncemisc", "oncesetitem", "onceinput", "oncedraw", "oncepeek",
-    "iconerr", "iconfirst", "onceadjust", "onceadjustex", "oncemetrics", "oncepopup", "frame", "desktopwin", "oncedesk", "oncereg", "oncesetcursor", "oncecharupper", "swapbutton", "oncecharprev", "oncecharlower", "onceoemtochar", "childdlgerr", "oncemenutext", "dlgfirst", "oncekeys", "onceaccel",
+    "iconerr", "iconfirst", "onceadjust", "onceadjustex", "oncemetrics", "oncepopup", "frame", "desktopwin", "oncedesk", "oncereg", "oncesetcursor", "oncecharupper", "swapbutton", "oncecharprev", "oncecharlower", "onceoemtochar", "childdlgerr", "oncemenutext", "dlgfirst", "oncekeys", "onceaccel", "oncemenuitems", "oncemark",
 ];
 /// ゲストが名前で呼ばず、別の関数が必ず呼ぶ手続き (手続き、それを呼ぶ関数)。
 const CALLED_THROUGH: [(&str, &str); 1] = [("DefDlgProcA", "DialogBoxParamA")];

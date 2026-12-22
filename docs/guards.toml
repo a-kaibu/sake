@@ -71,7 +71,7 @@ tests = [
 ]
 functions = [
     "crates/sake/src/win/user32/menu/mod.rs Menus::unmeasured",
-    "crates/sake/src/win/user32/menu/state.rs set_menu_item_info_a",
+    "crates/sake/src/win/user32/menu/info.rs set_menu_item_info_a",
     "crates/sake/src/win/user32/menu/set.rs set_menu",
     "crates/sake/src/win/user32/menu/set.rs draw_menu_bar",
 ]
@@ -303,7 +303,7 @@ tests = [
     "sake::guests insertmenu::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/menu/insert.rs get_menu_string_a",
+    "crates/sake/src/win/user32/menu/names.rs get_menu_string_a",
 ]
 
 [[guard]]
@@ -1005,8 +1005,8 @@ tests = [
     "sake::insertmenu inserting_into_the_menu_bar_itself_succeeds",
 ]
 functions = [
-    "crates/sake/src/win/user32/menu/insert.rs insert_menu_item_a",
-    "crates/sake/src/win/user32/menu/insert.rs is_bar",
+    "crates/sake/src/win/user32/menu/info.rs insert_menu_item_a",
+    "crates/sake/src/win/user32/menu/mod.rs is_bar",
 ]
 
 [[guard]]

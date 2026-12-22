@@ -126,6 +126,7 @@ void entry(void) {
     static const UINT states[] = {1, 2, 4, 8, 0x80, 0x1000, 0x108B, 0x40, 0x100};
     static const UINT flags[] = {2, 3, 0x20, 0x40, 0x4000, 0x200, 0x800, 0x820, 0x801, 0x80, 0x1000, 0x4};
     int i;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     prepare();
     for (i = 0; i < 16; i++) {
         inserted(masks[i], 0, 0, 0, 1);

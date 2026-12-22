@@ -290,12 +290,10 @@ fn insert_menu_item_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn insert(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, by_position, info): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let Some((info, words)) = read(ctx, api, info)?.and_then(|info| words(info).map(|words| (info, words))) else {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    let (info, words) = match asked(ctx, api, menu, info)? {
+        Ok(asked) => asked,
+        Err(error) => return ctx.fail(error, FALSE),
     };
-    if ctx.dll().menus.get(menu).is_none() {
-        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
-    }
     let Some(fields) = fields(ctx, api, text, info, words)? else {
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     };
@@ -329,6 +327,24 @@ fn set_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32))
     set(ctx, "SetMenuItemInfoW", Text::Wide, args)
 }
 
+/// 項目を足すか替える MENUITEMINFO と、その種類と状態。
+///
+/// # 契約
+/// - 拒む: [`read`] の拒むものなら `End`
+/// - 後: 使えない MENUITEMINFO (知らない種類と状態も) は、メニューを見る前に ERROR_INVALID_PARAMETER、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE @test(sake::guests menufields::the_default_host_matches_windows) @test(sake::guests menuchange::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`read`] の失敗
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32, u32) -> Result<Result<(Info, (Kind, State)), WinError>, End>)]
+fn asked(ctx: &mut Ctx<'_, '_, User>, api: &'static str, menu: u32, at: u32) -> Result<Result<(Info, (Kind, State)), WinError>, End> {
+    let info = read(ctx, api, at)?;
+    let Some((info, words)) = info.and_then(|info| words(info).map(|words| (info, words))) else {
+        return Ok(Err(WinError::INVALID_PARAMETER));
+    };
+    Ok(if ctx.dll().menus.get(menu).is_some() { Ok((info, words)) } else { Err(WinError::INVALID_MENU_HANDLE) })
+}
+
 /// 項目を書き換える。
 ///
 /// # 契約
@@ -340,12 +356,10 @@ fn set_menu_item_info_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32))
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Text, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn set(ctx: &mut Ctx<'_, '_, User>, api: &'static str, text: Text, (menu, item, by_position, info): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    let Some((info, words)) = read(ctx, api, info)?.and_then(|info| words(info).map(|words| (info, words))) else {
-        return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
+    let (info, words) = match asked(ctx, api, menu, info)? {
+        Ok(asked) => asked,
+        Err(error) => return ctx.fail(error, FALSE),
     };
-    if ctx.dll().menus.get(menu).is_none() {
-        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
-    }
     let Some((owner, index)) = find(&ctx.dll().menus, menu, item, by_position != FALSE) else {
         return ctx.fail(WinError::MENU_ITEM_NOT_FOUND, FALSE);
     };

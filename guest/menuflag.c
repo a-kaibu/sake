@@ -98,6 +98,7 @@ void entry(void) {
     static const WCHAR extended[] = {1, 4, 0, 0, 4, 0, 0, 0, 42, 0, 0x80, 'b', 0, 0};
     HMENU gone;
     UINT bit;
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     prepare();
     gone = CreatePopupMenu();
     DestroyMenu(gone);
