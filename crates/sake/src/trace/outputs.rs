@@ -36,7 +36,8 @@ impl FrameKey {
     /// - 後: 画面の位置・大きさ・時刻と、画素のバイト数と SHA-256 @test(a_changed_frame_or_sound_is_found)
     #[must_use]
     pub fn of(frame: &Frame) -> FrameKey {
-        FrameKey { window: frame.window, left: frame.left, top: frame.top, width: frame.width, height: frame.height, at: frame.at, len: len(&frame.pixels), pixels: digest(&frame.pixels) }
+        let pixels = frame.shown.pixels();
+        FrameKey { window: frame.window, left: frame.left, top: frame.top, width: frame.width, height: frame.height, at: frame.at, len: len(&pixels), pixels: digest(&pixels) }
     }
 }
 

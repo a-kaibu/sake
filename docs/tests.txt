@@ -13,9 +13,6 @@ sake win::api::tests::every_api_is_found_where_the_tables_put_it
 sake win::api::tests::every_dll_is_named_back
 sake win::api::tests::every_ordinal_names_an_api
 sake win::api::tests::names_are_unique_within_a_module
-sake win::d3d9::raster::tests::layered_values_stay_next_to_the_exact_ones
-sake win::d3d9::raster::tests::neighbours_share_every_pixel_exactly_once
-sake win::d3d9::raster::tests::whole_texels_match_the_single_precision_colors
 sake win::d3d9::shader::tests::only_sound_shaders_are_taken
 sake win::d3d9::validator::rules::tests::every_broken_rule_is_not_valid
 sake win::d3d9::validator::rules::tests::the_address_word_names_one_component
@@ -35,6 +32,11 @@ sake win::ddraw::desc::tests::every_field_of_the_surface_desc_is_at_its_document
 sake win::ddraw::desc::tests::every_named_field_of_the_blt_fx_is_at_its_documented_offset
 sake win::dinput8::object::tests::only_a_mouse_remembers_its_travel
 sake win::division::tests::floor_and_ceil_bracket_the_quotient
+sake win::drawing::raster::tests::layered_values_stay_next_to_the_exact_ones
+sake win::drawing::raster::tests::neighbours_share_every_pixel_exactly_once
+sake win::drawing::raster::tests::whole_texels_match_the_single_precision_colors
+sake win::drawing::tests::a_long_list_is_painted
+sake win::drawing::tests::deferred_strokes_paint_the_same_pixels
 sake win::dsound::cursor_tests::exhaustive_notification_ranges
 sake win::dsound::cursor_tests::exhaustive_playback_cursors
 sake win::dsound::gain::tests::attenuation_matches_decibels
@@ -214,6 +216,7 @@ sake win::user32::richedit::tests::only_the_measured_creation_is_taken
 sake win::user32::richedit::tests::rich_classes_are_named_like_windows
 sake win::user32::shared::tests::a_child_draws_on_the_surface_the_host_sees
 sake win::user32::shared::tests::a_child_row_maps_pixel_by_pixel
+sake win::user32::shared::tests::a_hung_drawing_is_painted_when_read
 sake win::user32::shared::tests::a_point_over_a_shown_child_finds_its_window
 sake win::user32::shared::tests::placing_a_window_carries_its_children
 sake win::user32::shared::tests::rows_outside_either_surface_are_refused

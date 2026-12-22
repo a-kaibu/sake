@@ -29,6 +29,7 @@ mod division;
 mod exports;
 mod fault;
 mod gates;
+pub mod drawing;
 pub mod pixels;
 mod gdiplus;
 mod mpr;

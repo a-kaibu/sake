@@ -1,6 +1,8 @@
 //! 子が親の面に描く場所と、子を連れて動くウィンドウと、Z 順の前後。
 
 use super::{Shared, run};
+use crate::host::Shown;
+use crate::win::drawing::Drawing;
 use crate::win::user32::control::{Control, Kind};
 use crate::win::user32::frame::WS_EX_TOPMOST;
 use crate::win::user32::input::mouse_target;
@@ -128,20 +130,52 @@ fn rows_outside_either_surface_are_refused() {
     assert_eq!(run((4, 4), (-4, 0), (4, 4), 0), None);
 }
 
+/// 幅 3・高さ 2 の親と、その二列目からの幅 `width`・高さ 1 の子。
+fn parent_and_child(width: i32) -> User {
+    let mut user = User::new(crate::run::Screen::Xga);
+    user.windows.insert(Hwnd(2), window(rect(10, 20, 3, 2), 0, Family::Top, vec![Hwnd(4)]));
+    user.windows.insert(Hwnd(4), window(rect(12, 20, width, 1), 0, Family::Child { parent: Hwnd(2), id: 1 }, Vec::new()));
+    user
+}
+
 /// 子に描いた画素は、いちばん上の親の面の子の所に入り、親をホストへ見せるときに一度だけ渡る。親の外と拒んだ描き方は残らない。
 #[test]
 fn a_child_draws_on_the_surface_the_host_sees() {
-    let mut user = User::new(crate::run::Screen::Xga);
-    user.windows.insert(Hwnd(2), window(rect(10, 20, 3, 2), 0, Family::Top, vec![Hwnd(4)]));
-    user.windows.insert(Hwnd(4), window(rect(12, 20, 2, 1), 0, Family::Child { parent: Hwnd(2), id: 1 }, Vec::new()));
+    let mut user = parent_and_child(2);
     assert_eq!(user.take_drawn(Hwnd(2)), None);
     assert_eq!(user.draw(Hwnd(4), |pixels| { pixels.fill(9); Err::<(), u8>(7) }), Some(Err(7)));
     assert_eq!(user.take_drawn(Hwnd(2)), None);
     assert_eq!(user.draw(Hwnd(4), |pixels| { *pixels = vec![5; 8]; Ok::<(), u8>(()) }), Some(Ok(())));
-    assert_eq!(user.pixels(Hwnd(4)).as_deref(), Some(&[5, 5, 5, 5, 0, 0, 0, 0][..]));
+    assert_eq!(user.read(Hwnd(4), <[u8]>::to_vec), Some(vec![5, 5, 5, 5, 0, 0, 0, 0]));
     let mut expected = vec![0; 24];
     expected[8..12].fill(5);
-    assert_eq!(user.take_drawn(Hwnd(2)), Some(expected));
+    assert_eq!(user.take_drawn(Hwnd(2)), Some(Shown::Pixels(expected)));
     assert_eq!(user.take_drawn(Hwnd(2)), None);
     assert_eq!(user.draw(Hwnd(6), |_| Ok::<(), u8>(())), None);
+}
+
+/// 見せた面は命令の列のままホストへ渡り、読むか書くときに初めて塗る。子に見せた面は親の面の子の所に入る。大きさの違う画面は長さを合わせる。
+#[test]
+fn a_hung_drawing_is_painted_when_read() {
+    let mut user = parent_and_child(1);
+    let filled = |width, height, color| {
+        let mut drawing = Drawing::new(width, height, false);
+        drawing.fill(crate::win::geom::Rect { left: 0, top: 0, right: u32::from(width), bottom: u32::from(height) }, color);
+        drawing.shown()
+    };
+    assert_eq!(user.hang(Hwnd(6), filled(3, 2, 1)), None);
+    assert_eq!(user.hang(Hwnd(2), filled(3, 2, 0xFF03_0201)), Some(()));
+    let shown = user.take_drawn(Hwnd(2)).unwrap();
+    assert!(matches!(shown, Shown::Drawing(_)));
+    assert_eq!((shown.bytes(), &*shown.pixels()), (24, [1, 2, 3, 0].repeat(6).as_slice()));
+    assert_eq!(shown.clone().sized(24), shown);
+    assert_eq!(shown.sized(28), Shown::Pixels([[1, 2, 3, 0].repeat(6), vec![0; 4]].concat()));
+    assert_eq!(Shown::Pixels(vec![1; 8]).sized(4), Shown::Pixels(vec![1; 4]));
+    assert_eq!(user.read(Hwnd(2), <[u8]>::to_vec), Some([1, 2, 3, 0].repeat(6)));
+    assert_eq!(user.take_drawn(Hwnd(2)), None);
+    assert_eq!(user.hang(Hwnd(2), filled(3, 2, 0)), Some(()));
+    assert_eq!(user.hang(Hwnd(4), filled(1, 1, 5)), Some(()));
+    let mut expected = vec![0; 24];
+    expected[8] = 5;
+    assert_eq!(user.take_drawn(Hwnd(2)), Some(Shown::Pixels(expected)));
 }

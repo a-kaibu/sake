@@ -8,6 +8,8 @@
 //!   1/128 より小さい端数を捨てる。その後の計算は 1 を全てとする単精度。
 //! - 点の標本は、座標を 1/64 テクセルへ丸めてから切り捨てる (大きさが 2 の冪のテクスチャ)。
 
+use std::rc::Rc;
+
 use super::raster::{Channels, shares};
 use crate::guest::host_len;
 use crate::win::division::floor_div;
@@ -18,7 +20,7 @@ const STEPS: i32 = 32;
 
 /// テクスチャの外の座標の扱い (D3DTEXTUREADDRESS)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Address {
+pub(in crate::win) enum Address {
     /// 繰り返す。
     Wrap,
     /// 端のテクセルで止める。
@@ -48,11 +50,38 @@ impl Address {
 
 /// 標本の取り方 (D3DTEXTUREFILTERTYPE)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Filter {
+pub(in crate::win) enum Filter {
     /// 一番近いテクセル。
     Point,
     /// 隣り合う四つのテクセルの混ぜ。
     Linear,
+}
+
+/// 描く命令が持つテクスチャ: その時の画素と、標本の取り方。
+#[derive(Clone, Debug)]
+pub(in crate::win) struct Sheet {
+    /// 幅。
+    pub(in crate::win) width: u16,
+    /// 高さ。
+    pub(in crate::win) height: u16,
+    /// 行の詰まった青・緑・赤・アルファの画素。
+    pub(in crate::win) texels: Rc<Vec<u8>>,
+    /// アルファを持つ形式か。持たなければ 255 として読む。
+    pub(in crate::win) alpha: bool,
+    /// 横と縦の外の扱い。
+    pub(in crate::win) address: [Address; 2],
+    /// 標本の取り方。
+    pub(in crate::win) filter: Filter,
+}
+
+impl Sheet {
+    /// 標本の計算が読む形。
+    ///
+    /// # 契約
+    /// - 後: 同じ大きさ・画素・取り方のテクスチャ @test(sake::guests d3d9draw::the_default_host_matches_windows)
+    pub(super) fn texture(&self) -> Texture<'_> {
+        Texture { width: self.width, height: self.height, texels: self.texels.as_chunks::<4>().0, alpha: self.alpha, address: self.address, filter: self.filter }
+    }
 }
 
 /// 標本するテクスチャの段。

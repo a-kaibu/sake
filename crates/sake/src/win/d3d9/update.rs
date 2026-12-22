@@ -104,10 +104,12 @@ fn copy_part(ctx: &mut Ctx<'_, '_, D3d9>, api: &'static str, shape: Shape, base:
         let offset = corner_offset(Rect { top: row, ..part }, pitch).ok_or(state("写す行の位置"))?;
         let from = Va::new(base.get().checked_add(offset).ok_or(state("写す行の番地"))?);
         match &mut image.pixels {
-            Pixels::Host(pixels) => {
+            Pixels::Host(drawing) => {
                 let start = host_len(offset);
-                let line = pixels.get_mut(start..start.saturating_add(host_len(line))).ok_or(state("写す先の行"))?;
-                abi::read_into(process, env, from, line).or_unsupported(api, D3d9Case::UnreadableArgs)?;
+                drawing.write(|pixels| {
+                    let line = pixels.get_mut(start..start.saturating_add(host_len(line))).ok_or(state("写す先の行"))?;
+                    abi::read_into(process, env, from, line).or_unsupported(api, D3d9Case::UnreadableArgs)
+                })?;
             }
             Pixels::Guest(into) => {
                 let bytes = abi::read_vec(process, env, from, host_len(line)).or_unsupported(api, D3d9Case::UnreadableArgs)?;

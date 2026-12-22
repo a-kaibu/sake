@@ -3,20 +3,51 @@
 //! 子のウィンドウは自分の面を持たず、いちばん上の親の面に描く ([`super::shared`])。面の欄はこのファイルの外から見えないので、GDI も
 //! DirectDraw も動画も [`User::draw`] を通り、子の面だけに書いて画面に出ないことは起こらない。
 
-use std::borrow::Cow;
-
 use super::shared::Shared;
 use super::{Hwnd, User};
+use crate::host::Shown;
+use crate::win::drawing::Drawing;
 
 /// ウィンドウのクライアントの画素 (32 ビット、上から下への行)。最初に描くまでは空。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Canvas(Vec<u8>);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Canvas {
+    /// 塗った画素。
+    Painted(Vec<u8>),
+    /// Direct3D の見せた面。画素は、誰かが読むか書くときに塗る。
+    Hung(Box<Drawing>),
+}
+
+impl Default for Canvas {
+    /// # 契約
+    /// - 後: まだ描いていない面 @test(a_child_draws_on_the_surface_the_host_sees)
+    fn default() -> Self {
+        Canvas::Painted(Vec::new())
+    }
+}
 
 /// 前にホストへ見せてから面へ描いたか (画素と分けて、ウィンドウの状態の隙間に収める)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Drawn(bool);
 
 impl Canvas {
+    /// 塗った画素を `act` に貸す。
+    ///
+    /// # 契約
+    /// - 後: `act` の答え。面は `act` の残した画素 @test(a_hung_drawing_is_painted_when_read) @test(a_child_draws_on_the_surface_the_host_sees)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 画素はどの値でも (そのまま渡すだけ)
+    #[flux_rs::spec(fn<R, F>(&mut Self, F) -> R)]
+    fn lend<R, F: FnOnce(&mut Vec<u8>) -> R>(&mut self, act: F) -> R {
+        let mut pixels = match std::mem::take(self) {
+            Canvas::Painted(pixels) => pixels,
+            Canvas::Hung(drawing) => drawing.into_pixels(),
+        };
+        let answer = act(&mut pixels);
+        *self = Canvas::Painted(pixels);
+        answer
+    }
+
     /// クライアントが前の大きさ `before` から今の大きさ `now` へ広がったことを画素の並びへ写す。
     ///
     /// # 契約
@@ -26,29 +57,55 @@ impl Canvas {
     /// 篩型で絞らない: 大きさはどの値でも (足りない所を 0 にする)
     #[flux_rs::spec(fn(&mut Self, (u32, u32), (u32, u32)))]
     pub(super) fn widen(&mut self, before: (u32, u32), now: (u32, u32)) {
-        if !self.0.is_empty() {
-            self.0 = super::grow::relaid(&self.0, crate::guest::host_len(before.0), crate::guest::host_len(now.0), crate::guest::host_len(now.1));
-        }
+        self.lend(|pixels| {
+            if !pixels.is_empty() {
+                *pixels = super::grow::relaid(pixels, crate::guest::host_len(before.0), crate::guest::host_len(now.0), crate::guest::host_len(now.1));
+            }
+        });
     }
 }
 
 impl User {
-    /// ウィンドウ `hwnd` のクライアントの画素。まだ描いていなければ短いか空。
+    /// ウィンドウ `hwnd` のクライアントの画素を `read` に見せる。まだ描いていなければ短いか空。
     ///
     /// # 契約
     /// - 拒む: ウィンドウか先祖が無ければ `None`
-    /// - 後: 面の画素。子はいちばん上の親の面の中の写し @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(a_child_draws_on_the_surface_the_host_sees)
+    /// - 後: 面の画素を見た `read` の答え。子はいちばん上の親の面の中の写し @test(sake::guests ctlpaint::the_default_host_matches_windows) @test(a_child_draws_on_the_surface_the_host_sees) @test(a_hung_drawing_is_painted_when_read)
+    /// - 変える: self.windows
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[must_use]
-    #[flux_rs::spec(fn(&Self, Hwnd) -> Option<Cow<[u8]>>)]
-    pub(in crate::win) fn pixels(&self, hwnd: Hwnd) -> Option<Cow<'_, [u8]>> {
+    #[flux_rs::spec(fn<R, F>(&mut Self, Hwnd, F) -> Option<R>)]
+    pub(in crate::win) fn read<R, F: FnOnce(&[u8]) -> R>(&mut self, hwnd: Hwnd, read: F) -> Option<R> {
+        let shared = self.shared(hwnd);
         let root = self.root(hwnd)?;
-        let canvas = &self.windows.get(&root)?.canvas;
-        Some(match self.shared(hwnd) {
-            Some(shared) => Cow::Owned(shared.lift(&canvas.0)),
-            None => Cow::Borrowed(&canvas.0),
-        })
+        let canvas = &mut self.windows.get_mut(&root)?.canvas;
+        Some(canvas.lend(|pixels| match shared {
+            Some(shared) => read(&shared.lift(pixels)),
+            None => read(pixels),
+        }))
+    }
+
+    /// ウィンドウ `hwnd` の面を `drawing` にして、描いた印を付ける。子のウィンドウでなければ、画素は読むときまで塗らない。
+    ///
+    /// # 契約
+    /// - 前: `drawing` はクライアントの大きさで、四つ目のバイトは 0 @caller
+    /// - 拒む: ウィンドウか先祖が無ければ `None`
+    /// - 後: 面の画素は `drawing` の画素。子はいちばん上の親の面の中の自分の所だけ @test(a_hung_drawing_is_painted_when_read) @test(sake::guests d3d9state::the_default_host_matches_windows)
+    /// - 変える: self.windows
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, Hwnd, Drawing) -> Option<()>)]
+    pub(in crate::win) fn hang(&mut self, hwnd: Hwnd, drawing: Drawing) -> Option<()> {
+        let shared = self.shared(hwnd);
+        let root = self.root(hwnd)?;
+        let window = self.windows.get_mut(&root)?;
+        window.drawn = Drawn(true);
+        match shared {
+            Some(shared) => window.canvas.lend(|canvas| shared.lower(canvas, &drawing.into_pixels())),
+            None => window.canvas = Canvas::Hung(Box::new(drawing)),
+        }
+        Some(())
     }
 
     /// ウィンドウ `hwnd` の面をクライアントの大きさにして `draw` で書き、書けたら描いた印を付ける。
@@ -67,19 +124,16 @@ impl User {
         let root = self.root(hwnd)?;
         let window = self.windows.get_mut(&root)?;
         let size = window.client.size();
-        let canvas = &mut window.canvas.0;
-        canvas.resize(Shared::len(size), 0);
-        let drawn = match shared {
-            Some(shared) => {
-                let mut pixels = shared.lift(canvas);
-                let drawn = draw(&mut pixels);
-                if drawn.is_ok() {
-                    shared.lower(canvas, &pixels);
-                }
-                drawn
+        let drawn = window.canvas.lend(|canvas| {
+            canvas.resize(Shared::len(size), 0);
+            let Some(shared) = shared else { return draw(canvas) };
+            let mut pixels = shared.lift(canvas);
+            let drawn = draw(&mut pixels);
+            if drawn.is_ok() {
+                shared.lower(canvas, &pixels);
             }
-            None => draw(canvas),
-        };
+            drawn
+        });
         if drawn.is_ok() {
             window.drawn = Drawn(true);
         }
@@ -90,14 +144,17 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: ウィンドウが無いか、前に見せてから描いていなければ `None`
-    /// - 後: 面の画素の写し。描いた印は無い @test(a_child_draws_on_the_surface_the_host_sees)
+    /// - 後: 面の画素か見せた面の写し。描いた印は無い @test(a_child_draws_on_the_surface_the_host_sees)
     /// - 変える: self.windows
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, Hwnd) -> Option<Vec<u8>>)]
-    pub(super) fn take_drawn(&mut self, root: Hwnd) -> Option<Vec<u8>> {
+    #[flux_rs::spec(fn(&mut Self, Hwnd) -> Option<Shown>)]
+    pub(super) fn take_drawn(&mut self, root: Hwnd) -> Option<Shown> {
         let window = self.windows.get_mut(&root)?;
         let Drawn(drawn) = core::mem::take(&mut window.drawn);
-        drawn.then(|| window.canvas.0.clone())
+        drawn.then(|| match &window.canvas {
+            Canvas::Painted(pixels) => Shown::Pixels(pixels.clone()),
+            Canvas::Hung(drawing) => Shown::Drawing(drawing.clone()),
+        })
     }
 }

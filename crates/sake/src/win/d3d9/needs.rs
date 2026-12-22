@@ -6,6 +6,7 @@ use kome::Resource;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::{Dib, Lent};
+use crate::win::drawing::Drawing;
 use crate::win::state;
 use crate::win::user32::Hwnd;
 
@@ -46,26 +47,25 @@ pub(super) fn client_size(ctx: &Ctx<'_, '_, D3d9>, hwnd: u32) -> Option<(u32, u3
     Some(ctx.view().user32.window(hwnd)?.client.size())
 }
 
-/// ウィンドウ `hwnd` が見えていれば、クライアント領域の画素を `pixels` にしてホストへ見せる。
+/// ウィンドウ `hwnd` が見えていれば、クライアント領域を `drawing` にしてホストへ見せる。
 ///
 /// # 契約
-/// - 前: `pixels` はクライアント領域の大きさの、青・緑・赤・0 の並び @caller
+/// - 前: `drawing` はクライアント領域の大きさで、四つ目のバイトは 0 @caller
 /// - 拒む: ウィンドウが無ければ `End`
-/// - 後: 見えていれば面は `pixels`。見えていなければ何も変わらない @test(sake::guests d3d9state::the_default_host_matches_windows)
+/// - 後: 見えていれば面は `drawing`。見えていなければ何も変わらない @test(sake::guests d3d9state::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を書き換えた後でホストへ見せる途中で止まる
 ///
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Vec<u8>) -> Result<(), End>)]
-pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d9>, u32, Drawing) -> Result<(), End>)]
+pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D3d9>, hwnd: u32, drawing: Drawing) -> Result<(), End> {
     if !ctx.view().user32.window(hwnd).ok_or(state("装置の窓が無い"))?.visible {
         return Ok(());
     }
     let (win, env) = ctx.whole();
-    crate::win::user32::paint::draw_over(&mut win.user32, env, Hwnd(hwnd), |surface| {
-        *surface = pixels;
-        Ok(())
-    })
+    win.user32.hang(Hwnd(hwnd), drawing).ok_or(state("面を写すウィンドウが無い"))?;
+    crate::win::user32::paint::present(&mut win.user32, env, Hwnd(hwnd));
+    Ok(())
 }
 
 /// 呼び出したスレッドの x87 の計算を単精度 (24 ビットの仮数) にする。丸め方と例外の隠し方は変えない。

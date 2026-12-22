@@ -41,11 +41,10 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region
     if client != (shape.width, shape.height) {
         return Err(unsupported(API, D3d9Case::PresentStretch));
     }
-    let Pixels::Host(pixels) = &ctx.dll().image(API, back)?.pixels else {
+    let Pixels::Host(drawing) = &ctx.dll().image(API, back)?.pixels else {
         return Err(state("裏の面の画素がホストに無い"));
     };
-    // ウィンドウの面は青・緑・赤・0 の並び。
-    let shown = pixels.as_chunks::<4>().0.iter().flat_map(|[blue, green, red, _]| [*blue, *green, *red, 0]).collect();
+    let shown = drawing.shown();
     super::needs::show_on_window(ctx, window, shown)?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(D3D_OK))
