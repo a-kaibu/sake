@@ -2,7 +2,7 @@
 //!
 //! - `*_agree_with_the_model_of_arm`: 整数の計算の命令の実行が、公式の Sail のモデルから Isla が導いた式 (`spec`) と、
 //!   全てのレジスタの値・全てのフラグで同じ答えになる。式は `checks/arm64-oracle/isla.sh` が書き出す。
-//! - 残りは、Isla が式にしない命令 (割り算、数え上げ) と、演算の定義そのものを、全ての入力で確かめる。
+//! - 残りは、Isla の式で示さない命令 (割り算、数え上げ) と、演算の定義そのものを、全ての入力で確かめる。
 //!
 //! 各証明の展開の上限と範囲は `docs/proofs.tsv` に書き、`scripts/ci/kani.py` が照合する。
 
@@ -144,8 +144,23 @@ fn reversals_agree_with_the_model_of_arm() {
 
 #[kani::proof]
 #[kani::unwind(5)]
-fn products_agree_with_the_model_of_arm() {
-    spec::products(&any_cpu());
+#[kani::solver(kissat)]
+fn narrow_products_agree_with_the_model_of_arm() {
+    spec::narrow_products(&any_cpu());
+}
+
+#[kani::proof]
+#[kani::unwind(5)]
+#[kani::solver(kissat)]
+fn wide_products_agree_with_the_model_of_arm() {
+    spec::wide_products(&any_cpu());
+}
+
+#[kani::proof]
+#[kani::unwind(5)]
+#[kani::solver(kissat)]
+fn widening_products_agree_with_the_model_of_arm() {
+    spec::widening_products(&any_cpu());
 }
 
 fn any_size() -> Size {

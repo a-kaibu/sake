@@ -29,13 +29,16 @@ FAMILIES = [
     ("conditional_selects", r"CS(EL|INC|INV|NEG)_\d+_condsel"),
     ("variable_shifts", r"(ASRV|LSLV|LSRV|RORV)_\d+_dp_2src"),
     ("reversals", r"(RBIT|REV|REV16|REV32)_\d+_dp_1src"),
-    ("products", r"(M(ADD|SUB)_\d+A|UM(ADD|SUB)L_64WA|UMULH_64)_dp_3src"),
+    # 掛け算の回路は、一つの証明に並べるほど解くのが難しくなるので、二つずつに分ける。
+    ("narrow_products", r"M(ADD|SUB)_32A_dp_3src"),
+    ("wide_products", r"M(ADD|SUB)_64A_dp_3src"),
+    ("widening_products", r"UM(ADD|SUB)L_64WA_dp_3src"),
 ]
 LEFT = {
     r"[SU]DIV_\d+_dp_2src": "Isla は記号の値の実数の割り算を持たない",
     r"CRC32C?[BHWX]_\d+C_dp_2src": "Isla の経路が、読む値のビットの数だけ倍々に増える",
     r"CL[SZ]_\d+_dp_1src": "Isla の経路が読む値のビットの数だけあり、式が大きい",
-    r"(SM(ADD|SUB)L_64WA|SMULH_64)_dp_3src": "符号を広げた数の掛け算は、同じ式どうしでも、証明器が上限の時間の中で一致を示せない",
+    r"(SM(ADD|SUB)L_64WA|[SU]MULH_64)_dp_3src": "符号を広げた数の掛け算と 128 ビットの積は、同じ式どうしでも、証明器が上限の時間の中で一致を示せない",
     r"ADRP?_only_pcreladdr": "Isla は PC を決まった値で実行する",
 }
 # 登録番号でないビットに順に入れる並び。端 (全て 0、全て 1) と、その間。

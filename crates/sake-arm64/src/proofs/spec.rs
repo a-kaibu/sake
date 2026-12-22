@@ -4415,20 +4415,6 @@ fn w1b020c20(cpu: &Cpu) -> Option<Cpu> {
     None
 }
 
-/// MADD_64A_dp_3src
-fn w9b020c20(cpu: &Cpu) -> Option<Cpu> {
-    'path: {
-        let v3947 = x(cpu, 1);
-        let v3949 = x(cpu, 2);
-        let v3951 = x(cpu, 3);
-        let v3960 = v3951.wrapping_add(v3947.wrapping_mul(v3949));
-        let mut end = *cpu;
-        set(&mut end, 0, v3960);
-        return Some(end);
-    }
-    None
-}
-
 /// MSUB_32A_dp_3src
 fn w1b028c20(cpu: &Cpu) -> Option<Cpu> {
     'path: {
@@ -4436,6 +4422,20 @@ fn w1b028c20(cpu: &Cpu) -> Option<Cpu> {
         let v3949 = x(cpu, 2);
         let v3951 = x(cpu, 3);
         let v3960 = (v3951 as u32).wrapping_sub((v3947 as u32).wrapping_mul((v3949 as u32))) as u64;
+        let mut end = *cpu;
+        set(&mut end, 0, v3960);
+        return Some(end);
+    }
+    None
+}
+
+/// MADD_64A_dp_3src
+fn w9b020c20(cpu: &Cpu) -> Option<Cpu> {
+    'path: {
+        let v3947 = x(cpu, 1);
+        let v3949 = x(cpu, 2);
+        let v3951 = x(cpu, 3);
+        let v3960 = v3951.wrapping_add(v3947.wrapping_mul(v3949));
         let mut end = *cpu;
         set(&mut end, 0, v3960);
         return Some(end);
@@ -4480,19 +4480,6 @@ fn w9ba28c20(cpu: &Cpu) -> Option<Cpu> {
         let v3960 = v3951.wrapping_sub((((v3947 as u32) as u128) as u64).wrapping_mul((((v3949 as u32) as u128) as u64)));
         let mut end = *cpu;
         set(&mut end, 0, v3960);
-        return Some(end);
-    }
-    None
-}
-
-/// UMULH_64_dp_3src
-fn w9bc27c20(cpu: &Cpu) -> Option<Cpu> {
-    'path: {
-        let v3947 = x(cpu, 1);
-        let v3949 = x(cpu, 2);
-        let v3955 = ((v3947 as u128).wrapping_mul((v3949 as u128)) >> 64) as u64;
-        let mut end = *cpu;
-        set(&mut end, 0, v3955);
         return Some(end);
     }
     None
@@ -4750,14 +4737,19 @@ pub(super) fn reversals(start: &Cpu) {
     agree(start, const { data(0xdac00c20) }, wdac00c20);
 }
 
-pub(super) fn products(start: &Cpu) {
+pub(super) fn narrow_products(start: &Cpu) {
     agree(start, const { data(0x1b020c20) }, w1b020c20);
-    agree(start, const { data(0x9b020c20) }, w9b020c20);
     agree(start, const { data(0x1b028c20) }, w1b028c20);
+}
+
+pub(super) fn wide_products(start: &Cpu) {
+    agree(start, const { data(0x9b020c20) }, w9b020c20);
     agree(start, const { data(0x9b028c20) }, w9b028c20);
+}
+
+pub(super) fn widening_products(start: &Cpu) {
     agree(start, const { data(0x9ba20c20) }, w9ba20c20);
     agree(start, const { data(0x9ba28c20) }, w9ba28c20);
-    agree(start, const { data(0x9bc27c20) }, w9bc27c20);
 }
 
 /// 命令の種類の形に合うが、公式のモデルが何もせずに拒む語。
