@@ -49,3 +49,9 @@ PathStripToRootW@4
 PathUnquoteSpacesA@4
 PathUnquoteSpacesW@4
 SHAutoComplete@8
+StrRStrIA@12
+StrRStrIW@12
+StrStrA@8
+StrStrIA@8
+StrStrIW@8
+StrStrW@8
