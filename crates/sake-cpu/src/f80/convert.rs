@@ -118,6 +118,32 @@ impl F80 {
         to_ieee(self, &DOUBLE, rounding)
     }
 
+    /// FST m32: 制御語 `control` の丸めで単精度にしたビット、起きる例外、切り上げたか。
+    ///
+    /// # 契約
+    /// - 後: [`F80::to_f32_bits`] の値と、[`Exceptions::storing`] の例外 @test(x87_unmasked_exceptions_match_the_real_cpu)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
+    #[flux_rs::spec(fn(Self, u16) -> (u32, Exceptions, bool))]
+    pub fn store_f32(self, control: u16) -> (u32, Exceptions, bool) {
+        let (bits, raised, up) = self.to_f32_bits(Rounding::from_control(control));
+        (bits, raised.storing(bits & 0x7FFF_FFFF != 0 && bits & 0x7F80_0000 == 0, control), up)
+    }
+
+    /// FST m64: 制御語 `control` の丸めで倍精度にしたビット、起きる例外、切り上げたか。
+    ///
+    /// # 契約
+    /// - 後: [`F80::to_f64_bits`] の値と、[`Exceptions::storing`] の例外 @test(x87_unmasked_exceptions_match_the_real_cpu)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: ビットの並びへの変換はビット演算で、値は篩型に載らない
+    #[flux_rs::spec(fn(Self, u16) -> (u64, Exceptions, bool))]
+    pub fn store_f64(self, control: u16) -> (u64, Exceptions, bool) {
+        let (bits, raised, up) = self.to_f64_bits(Rounding::from_control(control));
+        (bits, raised.storing(bits << 1 != 0 && bits & 0x7FF0_0000_0000_0000 == 0, control), up)
+    }
+
     /// 符号つき整数から (FILD)。常に正確。
     ///
     /// # 契約

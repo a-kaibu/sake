@@ -83,6 +83,21 @@ impl Exceptions {
         Exceptions(self.0 & !Exceptions::DENORMAL.0)
     }
 
+    /// 値を浮動小数点の形でメモリへ書く変換 (FST m32・m64) が、制御語 `control` のもとで起こす例外。`denormal` は、結果が 0 でない
+    /// 非正規化数か。下位桁あふれは、隠していなければ不正確でなくても起きる (Intel SDM 8.5.5)。
+    ///
+    /// # 契約
+    /// - 前: 変換の例外と `denormal` は、同じ変換のもの @caller
+    /// - 後: DE を除き、下位桁あふれを隠していなければ、非正規化数の結果に下位桁あふれを足した並び @test(x87_unmasked_exceptions_match_the_real_cpu) @test(sake-wasm::differential float::an_exact_tiny_store_is_refused_only_while_underflow_is_unmasked)
+    ///
+    /// 篩型で絞らない: 制御語はどの値でも (ビットを読むだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, bool, u16) -> Exceptions)]
+    pub const fn storing(self, denormal: bool, control: u16) -> Exceptions {
+        let raised = self.without_denormal();
+        if denormal && control & Exceptions::UNDERFLOW.0 == 0 { raised.with(Exceptions::UNDERFLOW) } else { raised }
+    }
+
     /// 両方の例外。
     ///
     /// # 契約

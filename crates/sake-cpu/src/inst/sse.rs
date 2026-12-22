@@ -31,6 +31,30 @@ pub enum Lanes {
 }
 
 impl Lanes {
+    /// 大きさ `size` のスカラーの並び。
+    ///
+    /// # 契約
+    /// - 後: 単精度なら SS、倍精度なら SD @test(sake-ssa::ssa lift::sse_blocks_match_the_reference)
+    #[must_use]
+    pub const fn scalar(size: Size) -> Lanes {
+        match size {
+            Size::Single => Lanes::Ss,
+            Size::Double => Lanes::Sd,
+        }
+    }
+
+    /// 大きさ `size` のパックの並び。
+    ///
+    /// # 契約
+    /// - 後: 単精度なら PS、倍精度なら PD @test(sake-ssa::ssa lift::sse_blocks_match_the_reference)
+    #[must_use]
+    pub const fn packed(size: Size) -> Lanes {
+        match size {
+            Size::Single => Lanes::Ps,
+            Size::Double => Lanes::Pd,
+        }
+    }
+
     /// 欄の大きさ。
     ///
     /// # 契約
@@ -318,17 +342,6 @@ pub enum Mix {
     SumAbsDiff,
 }
 
-/// 128 ビットのレジスタを二つ読んで一つ目へ書く演算 (参照実行器と SSA の評価が共に [`crate::sse::Sse::vector`] で計算する)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Vector {
-    /// 欄ごとの整数の演算。
-    Int(Int, Lane),
-    /// 欄を並べ替える・混ぜる・詰める演算。
-    Mix(Mix),
-    /// 欄の並びの変換 (一つ目のオペランドは読まない)。
-    Convert(Convert),
-}
-
 /// シフトの向き。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shift {
@@ -338,6 +351,67 @@ pub enum Shift {
     Right,
     /// 算術の右 (PSRA)。
     Arithmetic,
+}
+
+/// 二つの 128 ビットの値から一つを作り、一つ目のオペランドのレジスタへ書く命令 (計算は [`crate::sse::Mxcsr::binary`])。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Binary {
+    /// 浮動小数点の演算。
+    Float(Float, Lanes),
+    /// CVTSS2SD・CVTSD2SS: 最下位の欄を、この大きさからもう一方の大きさへ変換する (上の欄はそのまま)。
+    Resize(Size),
+    /// 欄の並びの変換 (CVTDQ2PS など)。
+    Convert(Convert),
+    /// ビットの演算。
+    Bits(Bits),
+    /// 欄ごとの整数の演算。
+    Int(Int, Lane),
+    /// 欄を並べ替える・混ぜる・詰める演算。
+    Mix(Mix),
+    /// 二つ目のオペランドの下位 64 ビットの数だけの、欄ごとのシフト。
+    Shift(Shift, Lane),
+    /// 即値で欄を選ぶ並べ替え。
+    Shuffle(Shuffle, u8),
+}
+
+impl Binary {
+    /// 二つ目のオペランドがメモリのとき読むバイト数。16 なら番地は 16 の倍数でなければならない。
+    ///
+    /// # 契約
+    /// - 後: スカラーの演算は欄の大きさ、CVTSS2SD は 4、CVTSD2SS・CVTPS2PD・CVTDQ2PD は 8、他は 16 @test(sse_instructions_match_the_cpu) @test(random_instructions_match_the_cpu)
+    #[must_use]
+    #[flux_rs::spec(fn(Self) -> u8{v: v <= 16})]
+    pub const fn bytes(self) -> u8 {
+        match self {
+            Binary::Float(_, lanes) => lanes.bytes(),
+            Binary::Resize(Size::Single) => 4,
+            Binary::Resize(Size::Double) | Binary::Convert(Convert::Packed(Size::Single) | Convert::IntsToDoubles) => 8,
+            Binary::Convert(Convert::Packed(Size::Double) | Convert::DoublesToInts(_) | Convert::IntsToSingles | Convert::SinglesToInts(_))
+            | Binary::Bits(_)
+            | Binary::Int(..)
+            | Binary::Mix(_)
+            | Binary::Shift(..)
+            | Binary::Shuffle(..) => 16,
+        }
+    }
+
+    /// オペランドが `dst` と `src` の命令。
+    ///
+    /// # 契約
+    /// - 後: 同じ演算の [`Sse`] の命令 @test(sake-cpu::iced any_bytes_agree_with_iced)
+    #[must_use]
+    pub const fn at(self, dst: RegBits, src: Xmm) -> Sse {
+        match self {
+            Binary::Float(op, lanes) => Sse::Float { op, lanes, dst, src },
+            Binary::Resize(from) => Sse::Resize { from, dst, src },
+            Binary::Convert(kind) => Sse::Convert { kind, dst, src },
+            Binary::Bits(op) => Sse::Bits { op, dst, src },
+            Binary::Int(op, lane) => Sse::Int { op, lane, dst, src },
+            Binary::Mix(op) => Sse::Mix { op, dst, src },
+            Binary::Shift(op, lane) => Sse::Shift { op, lane, dst, count: Count::Xmm(src) },
+            Binary::Shuffle(kind, order) => Sse::Shuffle { kind, order, dst, src },
+        }
+    }
 }
 
 /// シフトの量。

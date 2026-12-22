@@ -3,7 +3,7 @@
 use sake_cpu::ieee::Size;
 
 use sake_cpu::RegBits;
-use sake_cpu::inst::sse::{Lane, Predicate, Shift, Vector};
+use sake_cpu::inst::sse::{Binary, Convert, Int, Lane, Mix, Predicate, Shift};
 
 use super::Value;
 
@@ -277,6 +277,32 @@ impl Arith {
             Arith::Min => Op::Min,
             Arith::Max => Op::Max,
             Arith::Compare(predicate) => Op::Compare(predicate),
+        }
+    }
+}
+
+/// 128 ビットのレジスタを二つ読んで一つ目へ書く演算 ([`Binary`] のうち、欄の値だけで決まる整数の演算と、欄の並びの変換)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Vector {
+    /// 欄ごとの整数の演算。
+    Int(Int, Lane),
+    /// 欄を並べ替える・混ぜる・詰める演算。
+    Mix(Mix),
+    /// 欄の並びの変換 (一つ目のオペランドは読まない)。
+    Convert(Convert),
+}
+
+impl Vector {
+    /// 計算する演算 (参照実行器と同じ [`sake_cpu::sse::Mxcsr::binary`] が計算する)。
+    ///
+    /// # 契約
+    /// - 後: 同じ演算の [`Binary`] @test(sse_blocks_match_the_reference)
+    #[must_use]
+    pub const fn binary(self) -> Binary {
+        match self {
+            Vector::Int(op, lane) => Binary::Int(op, lane),
+            Vector::Mix(op) => Binary::Mix(op),
+            Vector::Convert(kind) => Binary::Convert(kind),
         }
     }
 }

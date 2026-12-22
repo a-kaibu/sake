@@ -179,6 +179,29 @@ fn an_exact_tiny_result_is_refused_only_while_underflow_is_unmasked() {
     }
 }
 
+/// 単精度・倍精度の非正規化数にちょうど等しい値の FST は、下位桁あふれを隠していれば答え、隠していなければ断る。書くブロックも、
+/// 倍精度の形 (PC が 53 ビット) でも 80 ビットの形でも参照実行器と等しい。
+#[test]
+fn an_exact_tiny_store_is_refused_only_while_underflow_is_unmasked() {
+    let power = |exponent: u16| F80 { significand: 1 << 63, sign_exponent: 0x3FFF - exponent };
+    // (計算、書く値、fst [esp-16])
+    let stores: [(Op, F80, &[u8]); 2] = [(Op::ToSingle, power(140), &[0xD9, 0x54, 0x24, 0xF0]), (Op::ToDouble, power(1070), &[0xDD, 0x54, 0x24, 0xF0])];
+    for (op, value, code) in stores {
+        for (masked, refused) in [(0x7F_u16, false), (0x6F, true)] {
+            for precision in [0x000, 0x200, 0x300] {
+                let control = masked | precision;
+                let got = compute(op, control, value, F80::ZERO);
+                assert_eq!((got.meta & REFUSED != 0, got), (refused, reference(op, control, value, F80::ZERO)), "{op:?} {control:#06x}");
+                let (ram, mut cpu) = entry(code, &[], &[1.0], control, 0);
+                let mut parts = cpu.fpu.parts();
+                parts.regs[usize::from(parts.top)] = value;
+                cpu.fpu.set_parts(parts);
+                same_for(&mut direct(), &ram, cpu, None, 1);
+            }
+        }
+    }
+}
+
 /// `make` の統括で、入口の制御語の精度を `precision` (PC のビット) にした x87 の列を二度ずつ参照実行器と比べ、統括の数を足す。
 fn cases(seeds: u64, precision: u16, make: fn() -> Jit) -> sake_meter::jit::Stats {
     let mut total = sake_meter::jit::Stats::default();

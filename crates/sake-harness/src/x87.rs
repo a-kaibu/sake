@@ -253,6 +253,12 @@ pub fn x87_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
             rng.pick(&small).unwrap_or(0)
         }
     });
+    cpu.fpu = x87_state(rng);
+    cpu
+}
+
+/// x87 の状態: 4 回に 3 回は、普通の計算の途中の状態 (スタックが続いて積まれ、例外を隠したもの)、残りは無作為。
+pub fn x87_state(rng: &mut Rng) -> Fpu {
     let fast = rng.below(4) != 0;
     let top = rng.byte() & 7;
     let mut regs = [F80::ZERO; 8];
@@ -278,8 +284,7 @@ pub fn x87_entry(rng: &mut Rng, ram: &mut Ram, code: &[u8]) -> Cpu {
     };
     let mut fpu = Fpu::INIT;
     fpu.set_parts(Parts { regs, empty, top, status, control, last_ip: rng.word() });
-    cpu.fpu = fpu;
-    cpu
+    fpu
 }
 
 /// MMX の試験の入口の状態: [`x87_entry`] の状態を、4 回に 3 回は MM レジスタが飽和・符号・シフトの量の境の値を持つ MMX の状態

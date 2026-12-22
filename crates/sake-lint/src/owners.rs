@@ -25,7 +25,7 @@ const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
 const ENV: &str = "crates/sake/src/win/env/mod.rs";
 
 /// 持ち主の表。
-const OWNERS: [Owner; 9] = [
+const OWNERS: &[Owner] = &[
     // 書き込みの内容は要求の時点の写しで、短い転送の続きとホストへの写しはバッファを共有する (レビュー ada52fb7 §2)。
     // 写した量そのものは試験 sake::copies が確保のバイト数で確かめる。
     Owner {
@@ -102,6 +102,13 @@ const OWNERS: [Owner; 9] = [
         names: &["0x81..=0x9F | 0xE0..=0xFC"],
         why: "932 の先頭のバイトの範囲を書き直している (実機の表と照らした kernel32::codepage::cp932::is_lead を使う)",
     },
+    // CPU ごとの crate が自分のメモリの境界を定めると、メモリを貸す側が CPU の数だけ実装を持つ。番地の幅は型の引数で選ぶ。
+    Owner {
+        scopes: &["crates/"],
+        homes: &["crates/sake-isa/src/lib.rs", "crates/sake-lint/src/owners.rs"],
+        names: &["enum Cause ", "struct MemFault", "trait Bus", "struct Gate"],
+        why: "CPU に依らない語彙 (Cause・MemFault・Bus・Gate) を定め直している (sake-isa の型を番地の型の引数つきで使う)",
+    },
 ];
 
 /// 行 `code` に `name` が、識別子の続きでない所から現れるか。
@@ -111,7 +118,7 @@ fn names(code: &str, name: &str) -> bool {
 
 /// 表の名前は持ち主のファイルだけが書く。
 fn owners(repo: &Repo, report: &mut Report) {
-    for owner in &OWNERS {
+    for owner in OWNERS {
         for scope in owner.scopes {
             for (path, line, code) in repo.code_lines(scope, owner.homes) {
                 if owner.names.iter().any(|name| names(code, name)) {
@@ -131,7 +138,7 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
         // 続きを作るときに残りを新しいバッファへ写す。
@@ -154,6 +161,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append("crates/sake/src/run.rs", "impl<'a> crate::host::Storage for Disk<'a> {\n}"),
         |repo| repo.append("crates/sake/src/session.rs", "    impl super::host::Input for Keys {}"),
         |repo| repo.append("crates/sake/src/win/gdi32/text/encoding.rs", "const fn lead(byte: u8) -> bool { matches!(byte, 0x81..=0x9F | 0xE0..=0xFC) }"),
+        |repo| repo.append("crates/sake-cpu/src/exec.rs", "pub trait Bus64 { fn load(&mut self, addr: u64, out: &mut [u8]) -> bool; }"),
         // 持ち主のファイルを移して表を直さない。
         |repo| repo.remove("crates/sake/src/mem/privatize.rs"),
     ],

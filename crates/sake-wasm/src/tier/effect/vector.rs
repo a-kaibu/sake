@@ -4,8 +4,8 @@
 //! 命令の前の状態で参照実行器へ抜ける ([`super::guard`])。
 
 use sake_cpu::ieee::Size;
-use sake_cpu::inst::sse::{Convert, Int, Lane, Mix, Shift, Vector};
-use sake_ssa::ir::{Node, Step, Value};
+use sake_cpu::inst::sse::{Convert, Int, Lane, Mix, Shift};
+use sake_ssa::ir::{Node, Step, Value, Vector};
 use wasm_encoder::Instruction;
 
 use super::super::Tier;

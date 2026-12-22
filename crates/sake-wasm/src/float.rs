@@ -304,12 +304,12 @@ pub fn compute(op: Op, control: u16, a: F80, b: F80) -> Answer {
         Op::FromWord => whole(i64::from(low32(a.significand).cast_signed())),
         Op::FromInteger => whole(a.significand.cast_signed()),
         Op::ToSingle => {
-            let (bits, raised, up) = a.to_f32_bits(rounding);
-            Answer::new(u64::from(bits), 0, raised.without_denormal(), up)
+            let (bits, raised, up) = a.store_f32(control);
+            Answer::new(u64::from(bits), 0, raised, up)
         }
         Op::ToDouble => {
-            let (bits, raised, up) = a.to_f64_bits(rounding);
-            Answer::new(bits, 0, raised.without_denormal(), up)
+            let (bits, raised, up) = a.store_f64(control);
+            Answer::new(bits, 0, raised, up)
         }
         Op::ToInteger(width) => integer(width, rounding),
         Op::Truncate(width) => integer(width, Rounding::Zero),

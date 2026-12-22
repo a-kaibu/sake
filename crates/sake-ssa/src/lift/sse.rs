@@ -6,12 +6,12 @@
 //! (XMM の欄の書き込み・メモリへの書き込み) が後 ([`crate::ir::Block::well_formed`])。
 
 use sake_cpu::ieee::Size;
-use sake_cpu::inst::sse::{Bits, Convert, Count, Float as FloatOp, Half, Lane, Lanes, Mix, Shift, Sse, Vector, Way, Xmm};
+use sake_cpu::inst::sse::{Bits, Convert, Count, Float as FloatOp, Half, Lane, Lanes, Mix, Shift, Sse, Way, Xmm};
 use sake_cpu::inst::{MemRef, Place, Trap};
 use sake_cpu::{Flags, RegBits, Width};
 
 use super::Exec;
-use crate::ir::{Arith, Bin, Chunk, Effect, Float, Span, Value};
+use crate::ir::{Arith, Bin, Chunk, Effect, Float, Span, Value, Vector};
 
 mod lanes;
 

@@ -11,7 +11,7 @@ use sake_cpu::{Reg, RegBits, Width};
 mod mmx;
 mod sse;
 mod x87;
-pub use self::sse::{Arith, Chunk, Float, Span};
+pub use self::sse::{Arith, Chunk, Float, Span, Vector};
 pub use self::mmx::LiftedMmx;
 pub use self::x87::{Lifted, Moves, Unit, X87Step};
 

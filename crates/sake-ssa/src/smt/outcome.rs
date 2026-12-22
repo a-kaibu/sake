@@ -26,9 +26,9 @@ use sake_cpu::{Reg, Width};
 use super::{CHECK, Shape, expr, input_name};
 use sake_cpu::alu::DivideError;
 use sake_cpu::inst::Trap;
-use sake_cpu::inst::sse::{Convert, Int, Lane, Mix, Shift, Vector};
+use sake_cpu::inst::sse::{Convert, Int, Lane, Mix, Shift};
 
-use crate::ir::{Arith, Block, Effect, Float, Input, Node, Value};
+use crate::ir::{Arith, Block, Effect, Float, Input, Node, Value, Vector};
 
 /// 浮動小数点の作用の種類の番号 (違う種類は違う番号、16 ビット)。
 ///

@@ -574,12 +574,12 @@ impl<B: Bus> Ctx<'_, B> {
                 None
             }
             Operand::Real(mem, Real::F32) => {
-                let (bits, exceptions, up) = value.to_f32_bits(rounding);
+                let (bits, exceptions, up) = value.store_f32(raised.control);
                 raised.stored(exceptions, up);
                 Some(Store::bytes(at(mem), &bits.to_le_bytes()))
             }
             Operand::Real(mem, Real::F64) => {
-                let (bits, exceptions, up) = value.to_f64_bits(rounding);
+                let (bits, exceptions, up) = value.store_f64(raised.control);
                 raised.stored(exceptions, up);
                 Some(Store::bytes(at(mem), &bits.to_le_bytes()))
             }
