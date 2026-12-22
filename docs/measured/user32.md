@@ -514,6 +514,12 @@
 - 見えるウィンドウの MoveWindow で広げると WM_WINDOWPOSCHANGING (0x14)・WM_NCCALCSIZE・WM_NCPAINT (領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED (0x14)・WM_UAHINITMENU。前のクライアントの画素は残る。同じ長方形なら WM_WINDOWPOSCHANGING だけ。
 - 枠が画面の外にあるウィンドウの DrawMenuBar は WM_NCPAINT も WM_ERASEBKGND も送らず、WM_WINDOWPOSCHANGED の旗は 0x1837。
 
+## 画面のカーソルの様子 GetCursorInfo (guest/cursorinfo.ja-golden、マウスの無い 808、2026-12-22、体験版 47d8)
+
+- cbSize が 20 でなければ (0・19・21・24) FALSE と ERROR_INVALID_PARAMETER で、構造体に触れない。NULL は FALSE と ERROR_NOACCESS で、例外にならない。
+- 成功は TRUE で、最後のエラーを変えない。cbSize は 0 に書き換わる。位置は GetCursorPos と同じ。
+- カーソルの下が自分の見えるウィンドウで、スレッドの表示の数 (ShowCursor) が 0 以上のときだけ flags が 1 で hCursor が今のカーソル。数が負か、下に自分のウィンドウが無ければ (数が 0 以上でも) flags は 0 で hCursor は NULL。CURSOR_SUPPRESSED (2) は出なかった。
+
 ## 画面の外で準備してから見せるポップアップ (guest/bgiwin.golden、808、2026-12-21、体験版 47d8)
 
 - 様式 0x80CA0000・拡張の様式 WS_EX_APPWINDOW のポップアップの枠は WS_EX_APPWINDOW の無いものと同じ。覚える拡張の様式は 0x40100。
