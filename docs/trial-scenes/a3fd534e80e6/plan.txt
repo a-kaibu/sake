@@ -1,3 +1,0 @@
-stage title
-wait 40000
-until open 1500 click 320 300 still=9000 within=60000
