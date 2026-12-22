@@ -26,6 +26,7 @@ pub mod geom;
 mod division;
 mod exports;
 pub mod pixels;
+mod gdiplus;
 mod mpr;
 mod msvfw32;
 mod ws2_32;
@@ -42,10 +43,12 @@ pub mod comctl32;
 pub mod oleaut32;
 pub mod ole32;
 pub mod advapi32;
+mod appcore;
 pub mod kernel32;
 pub mod handles;
 mod modules;
 mod launch;
+mod peb;
 mod procs;
 mod records;
 mod security;
@@ -136,8 +139,6 @@ impl TlsReason {
         }
     }
 }
-/// プロセス環境の中の位置。
-const PEB_IMAGE_BASE: u32 = 0x08;
 /// ゲストに見せるプロセス ID。
 const PROCESS_ID: u32 = 0x1000;
 /// 最初のプロセスを起こしたプロセスのプロセス ID ([`PROCESS_ID`] より前に作られた)。
@@ -392,6 +393,10 @@ pub struct Windows {
     oleaut32: oleaut32::Oleaut32,
     /// advapi32 の状態。
     advapi32: advapi32::Advapi32,
+    /// kernel.appcore の状態 (無い)。
+    appcore: appcore::Appcore,
+    /// gdiplus の状態 (起動の印)。
+    gdiplus: gdiplus::Gdiplus,
     /// mpr の状態 (無い)。
     mpr: mpr::Mpr,
     /// msvfw32 の状態 (開いている HDRAWDIB)。
@@ -608,17 +613,17 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — プロセスを作った後で止まる (後片付けは実行統括がプロセスごと行う) @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-    pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers, code_page: crate::run::CodePage) -> Result<Windows, End> {
+    pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, options: crate::run::Options) -> Result<Windows, End> {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack_reserve, code_page, libraries, Rights::default()),
-            user32: user32::User::default(),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack_reserve, options.code_page, libraries, Rights::default()),
+            user32: user32::User::new(options.screen),
             gdi32: gdi32::Gdi::default(),
-            winmm: winmm::Winmm::new(speakers),
+            winmm: winmm::Winmm::new(options.speakers),
             ddraw: ddraw::Ddraw::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
@@ -628,7 +633,9 @@ impl Windows {
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
             advapi32: advapi32::Advapi32::default(),
+            gdiplus: gdiplus::Gdiplus::default(),
             mpr: mpr::Mpr,
+            appcore: appcore::Appcore,
             msvfw32: msvfw32::Msvfw32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
@@ -642,7 +649,7 @@ impl Windows {
             version: version::Version::default(),
             comctl32: comctl32::Comctl32::default(),
             crt: crt::Crt,
-            procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), speakers),
+            procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
         kernel32::folders::system_directories(env)?;

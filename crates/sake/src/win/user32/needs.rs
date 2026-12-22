@@ -39,6 +39,41 @@ pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region)
     win.gdi32.window_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
 }
 
+/// 領域 `region` のオブジェクトを gdi32 に作る (WM_NCPAINT の wParam の更新の領域)。
+///
+/// # 契約
+/// - 拒む: ハンドルの番号が尽きれば `Limit(Objects)`
+/// - 後: 新しい領域のハンドル @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — gdi32 の状態を借りた後で止まる
+pub(super) fn region_object(ctx: &mut Ctx<'_, '_, User>, region: Region) -> Result<Hgdi, End> {
+    let (win, _) = ctx.whole();
+    win.gdi32.insert(crate::win::gdi32::Object::Region(region)).ok_or(End::Limit(kome::Resource::Objects))
+}
+
+/// 領域のオブジェクト `region` を消す (手続きが既に消していれば何もしない)。
+///
+/// # 契約
+/// - 後: `region` が領域なら消える。他のオブジェクトは変えない @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn discard_region(ctx: &mut Ctx<'_, '_, User>, region: Hgdi) {
+    let (win, _) = ctx.whole();
+    if matches!(win.gdi32.get(region), Some(crate::win::gdi32::Object::Region(_))) {
+        win.gdi32.remove(region);
+    }
+}
+
+/// `handle` が gdi32 の領域のオブジェクトか。
+///
+/// # 契約
+/// - 後: 領域なら真 @test(sake::guests fullwin::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, u32) -> bool)]
+pub(super) fn is_region(ctx: &Ctx<'_, '_, User>, handle: u32) -> bool {
+    ctx.view().gdi32.region(Hgdi(handle)).is_some()
+}
+
 /// 画面の DC を gdi32 に作る。
 ///
 /// # 契約

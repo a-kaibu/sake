@@ -130,6 +130,20 @@ unsupported = ["Advapi32Case::Reserved", "Advapi32Case::NonAsciiString", "Advapi
 verified = ["registry.golden: set.sz, set.sz_open, set.dword, set.binary"]
 
 [[api]]
+module = "appcore"
+name = "AppPolicyGetProcessTerminationMethod"
+contract = "デスクトップのアプリの方針 AppPolicyProcessTerminationMethod_ExitProcess (0)。今のプロセスのトークン (-4) と実効のトークン (-6) は方針を書いて 0。今のスレッドのトークン (-5) は方針に 0 を書いて 0xD000007C (STATUS_NO_TOKEN)。NULL は何も書かずに ERROR_INVALID_PARAMETER (87)。答えは戻り値だけで、最後のエラーは変えない。書けない出力先はゲストのメモリ例外。"
+unsupported = ["AppcoreCase::OpenedToken"]
+verified = ["crtthread.golden: policy.AppPolicyGetProcessTerminationMethod.found, policy.AppPolicyGetProcessTerminationMethod.effective, policy.AppPolicyGetProcessTerminationMethod.process, policy.AppPolicyGetProcessTerminationMethod.thread, policy.AppPolicyGetProcessTerminationMethod.null"]
+
+[[api]]
+module = "appcore"
+name = "AppPolicyGetThreadInitializationType"
+contract = "デスクトップのアプリの方針 AppPolicyThreadInitializationType_None (0)。今のプロセスのトークン (-4) と実効のトークン (-6) は方針を書いて 0。今のスレッドのトークン (-5) は方針に 0 を書いて 0xD000007C (STATUS_NO_TOKEN)。NULL は何も書かずに ERROR_INVALID_PARAMETER (87)。答えは戻り値だけで、最後のエラーは変えない。書けない出力先はゲストのメモリ例外。"
+unsupported = ["AppcoreCase::OpenedToken"]
+verified = ["crtthread.golden: policy.AppPolicyGetThreadInitializationType.found, policy.AppPolicyGetThreadInitializationType.effective, policy.AppPolicyGetThreadInitializationType.process, policy.AppPolicyGetThreadInitializationType.thread, policy.AppPolicyGetThreadInitializationType.null"]
+
+[[api]]
 module = "comctl32"
 name = "ImageList_Destroy"
 contract = "NULL は FALSE。並びは二つの帯のビットマップごと消して TRUE。最後のエラーは変えない。"
@@ -3652,6 +3666,16 @@ verified = ["dinput5.golden: keyboard, mouse, device.bad_guid"]
 
 [[api]]
 module = "dinput"
+name = "IDirectInput::EnumDevices"
+contract = "つながったジョイスティック (DIDEVTYPE_JOYSTICK と DIEDFL_ATTACHEDONLY) は無いので、呼び返しを呼ばずに DI_OK で最後のエラーは 0。呼び返しが NULL か知らない旗は DIERR_INVALIDPARAM で最後のエラーは変えない。 @test(sake::guests dinputwheel::the_default_host_matches_windows)"
+unsupported = [
+    "Dinput8Case::NotInput",
+    "Dinput8Case::OtherEnumeration",
+]
+verified = ["dinputwheel.golden: enum.joystick, enum.joystick.no_callback, enum.joystick.bad_flags"]
+
+[[api]]
+module = "dinput"
 name = "IDirectInput::QueryInterface"
 contract = "自分の三つの版の IID (A・W) と IUnknown の照会は面ごとに決まったポインタを書いて参照を増やし S_OK。三つの版は同じポインタで、A と W と IUnknown は互いに別。参照の数は一つ。他の IID は NULL を書いて E_NOINTERFACE。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
 unsupported = [
@@ -3690,11 +3714,12 @@ verified = ["dinput5.golden: mouse.query.a"]
 [[api]]
 module = "dinput"
 name = "IDirectInputDevice::GetDeviceState"
-contract = "キーボードは、取得してから届いたキーの出来事だけで押しているキーの番号のバイトを 0x80 にした 256 バイト。マウスは、前に読んでから (読んでいなければ取得してから) の動きと回転の 4 バイトずつと、取得してから押したままの左・右・中のボタンの 0x80 の 16 バイト。書いて DI_OK。SetCursorPos は動きに入らない。取得していなければ DIERR_NOTACQUIRED、前面を失った後は DIERR_INPUTLOST、違う大きさは DIERR_INVALIDPARAM で、どれも何も書かない。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+contract = "キーボードは、取得してから届いたキーの出来事だけで押しているキーの番号のバイトを 0x80 にした 256 バイト。マウスは、前に読んでから (読んでいなければ取得してから) の動きと回転の 4 バイトずつと、取得してから押したままの左・右・中のボタンの 0x80 の 16 バイト。軸を一つだけ持つ形式は、その軸の動きだけを置いた 4 か 8 バイト。書いて DI_OK。SetCursorPos は動きに入らない。取得していなければ DIERR_NOTACQUIRED、前面を失った後は DIERR_INPUTLOST、違う大きさは DIERR_INVALIDPARAM で、どれも何も書かない。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
+    "Dinput8Case::OtherDataFormat",
 ]
-verified = ["dinput5.golden: mouse.fresh.state, hidden.mouse.state, hidden.keyboard.state, front.mouse.state.before, front.mouse.state, front.mouse.state.15, front.mouse.state.20, move, move.again, move.twice, wheel, wheel.again, left.down, left.held, left.up, right.down, right.up, cursor_pos, front.mouse.state.after, front.mouse.reacquired, held.state, held.up, front.keyboard.state"]
+verified = ["dinput5.golden: mouse.fresh.state, hidden.mouse.state, hidden.keyboard.state, front.mouse.state.before, front.mouse.state, front.mouse.state.15, front.mouse.state.20, move, move.again, move.twice, wheel, wheel.again, left.down, left.held, left.up, right.down, right.up, cursor_pos, front.mouse.state.after, front.mouse.reacquired, held.state, held.up, front.keyboard.state", "dinputwheel.golden: state.first, wheel.up, wheel.up.again, wheel.down.twice, state.0, state.3, state.8, state.after_bad, moved, pressed, other.x, other.y, other.late"]
 
 [[api]]
 module = "dinput"
@@ -3718,24 +3743,23 @@ verified = ["dinput5.golden: keyboard.release, mouse.release"]
 [[api]]
 module = "dinput"
 name = "IDirectInputDevice::SetCooperativeLevel"
-contract = "DISCL_NONEXCLUSIVE と、DISCL_FOREGROUND か DISCL_BACKGROUND の組を据えて DI_OK。それぞれの二つの旗のちょうど一つでなければ DIERR_INVALIDPARAM、DISCL_EXCLUSIVE | DISCL_BACKGROUND は E_NOTIMPL、DISCL_FOREGROUND の NULL のウィンドウは E_HANDLE、取得している間は DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+contract = "DISCL_NONEXCLUSIVE と、DISCL_FOREGROUND か DISCL_BACKGROUND の組を据えて DI_OK。それぞれの二つの旗のちょうど一つでなければ DIERR_INVALIDPARAM、DISCL_EXCLUSIVE | DISCL_BACKGROUND は E_NOTIMPL、DISCL_FOREGROUND の NULL のウィンドウと、どちらの組でも子ウィンドウは E_HANDLE、取得している間は DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
     "Dinput8Case::OtherCooperativeFlags",
     "Dinput8Case::MissingWindow",
-    "Dinput8Case::WindowNotTop",
 ]
-verified = ["dinput5.golden: mouse.coop, keyboard.coop, front.mouse.coop"]
+verified = ["dinput5.golden: mouse.coop, keyboard.coop, front.mouse.coop", "dinputwheel.golden: coop.owned, coop.child, coop.child.background, other.coop"]
 
 [[api]]
 module = "dinput"
 name = "IDirectInputDevice::SetDataFormat"
-contract = "キーボードは c_dfDIKeyboard、マウスは c_dfDIMouse を据えて DI_OK。構造体の大きさが 24 でないかデータの大きさが 4 の倍数でなければ DIERR_INVALIDPARAM、NULL は E_POINTER、取得している間は DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows)"
+contract = "キーボードは c_dfDIKeyboard、マウスは c_dfDIMouse か、X・Y・Z の軸を一つだけ 4 バイトの全体か 8 バイトの後ろの半分に置く形式を据えて DI_OK。データの外の置き場と、マウスに無い必須のオブジェクトは DIERR_INVALIDPARAM。構造体の大きさが 24 でないかデータの大きさが 4 の倍数でなければ DIERR_INVALIDPARAM、NULL は E_POINTER、取得している間は DIERR_ACQUIRED。最後のエラーは変えない。 @test(sake::guests dinput5::the_default_host_matches_windows) @test(sake::guests dinputwheel::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
     "Dinput8Case::OtherDataFormat",
 ]
-verified = ["dinput5.golden: mouse.format, mouse.format.bad_size, mouse.format.null, keyboard.format, front.mouse.format"]
+verified = ["dinput5.golden: mouse.format, mouse.format.bad_size, mouse.format.null, keyboard.format, front.mouse.format", "dinputwheel.golden: format.wheel, format.wheel.required, format.wheel.optional, format.wheel.short, format.wheel.zero, format.wheel.outside, format.wheel.button, format.key.required, format.key.optional, other.format.x, other.format.y, other.format.late, acquired.format"]
 
 [[api]]
 module = "dinput"
@@ -3829,6 +3853,7 @@ name = "IDirectInputDevice8::GetDeviceState"
 contract = "取得してから届いたキーの出来事だけで、押しているキーの番号 (DIK_*) のバイトを 0x80 にした 256 バイトを書いて DI_OK。取得の前から押しているキーは出ない。取得していなければ DIERR_NOTACQUIRED、DISCL_FOREGROUND のウィンドウに WM_ACTIVATE (WA_INACTIVE) が届いて前面を失った後は次の取得か解放まで DIERR_INPUTLOST、256 でない大きさは DIERR_INVALIDPARAM で、どれも何も書かない。最後のエラーは変えない。 @test(sake::guests dinput8::the_default_host_matches_windows)"
 unsupported = [
     "Dinput8Case::NotDevice",
+    "Dinput8Case::OtherDataFormat",
 ]
 verified = ["dinput8.golden: fresh.state, nocoop.state, trial.state, trial.state.again, trial.state.255, background.state.before, background.state, background.state.255, background.state.257, background.state.0, background.state.after", "dinputfg.golden: before.state, idle.state, escape, one, a, return, left_control, left_shift, right_shift, right_control, space, f5, f24, numpad_8, numpad_enter, up, left, right, down, delete, num_lock, pause, caps_lock, vk_without_scan, released.state, two.state, held.state.unacquired, held.state, held.state.later, lost.state.unpumped, lost.state.ncactivate, lost.state.activate, lost.state, lost.state.again, lost.state.later, return.state, return.state.acquired, fourth.state", "dinputscan.golden: same.plain, same.extended"]
 
@@ -3859,7 +3884,6 @@ unsupported = [
     "Dinput8Case::NotDevice",
     "Dinput8Case::OtherCooperativeFlags",
     "Dinput8Case::MissingWindow",
-    "Dinput8Case::WindowNotTop",
 ]
 verified = ["dinput8.golden: coop.0, coop.nonexclusive, coop.foreground, coop.both_exclusive, coop.both_ground, coop.exclusive_background, coop.no_window, coop.no_window_background, coop.trial, coop.background, background.coop, background.coop.bad, background.coop.no_window"]
 
@@ -4484,6 +4508,13 @@ verified = ["fontw.ja-golden: trial, arial, ascii31, ascii32, wide16, null"]
 
 [[api]]
 module = "gdi32"
+name = "CreateFontW"
+contract = "引数の LOGFONTW から作るのと同じ新しいフォントのハンドル: 高さ・幅・傾き 2 つ・太さはそのまま、斜体・下線・取り消し線・文字集合・精度 2 つ・品質・形は引数の下位のバイト。名前は最初の NUL までを既定の ANSI コードページのバイトにして覚える。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::UnreadableName", "Gdi32Case::NameWithoutNul", "Gdi32Case::WideNameNotInAnsi", "Gdi32Case::WideNameOver32AnsiBytes"]
+verified = ["widefont.ja-golden: font.made, font.error"]
+
+[[api]]
+module = "gdi32"
 name = "CreateHalftonePalette"
 contract = "画面の DC と NULL で、測った 256 項目の論理パレット (0 から 9 と 246 から 255 は旗 0 の既定の色、他は旗 PC_NOCOLLAPSE) を作ってハンドルを返す。最後のエラーは変えない。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::HalftoneOtherDc"]
@@ -4603,6 +4634,13 @@ unsupported = [
     "Gdi32Case::UnmeasuredCharsetAndName",
 ]
 verified = ["fontenum.golden: default, shiftjis, ansi, arial, arial.ansi, system, upper, missing, stop.first, stop.third, flags, screen.default, screen.arial, fields, pitch, shiftjis.pitch, answer.five"]
+
+[[api]]
+module = "gdi32"
+name = "EnumFontFamiliesExW"
+contract = "LOGFONTW の文字集合と名前の組の書体を呼び戻し (ENUMLOGFONTEXW、NEWTEXTMETRICEXW、FontType、lParam) へ渡す。「ＭＳ ゴシック」は文字集合 0・0x80・0x86・0x88 で一つ、DEFAULT_CHARSET で 0x80・0・0xA1・0xA2・0xBA・0xEE・0xCC の七つ。呼び戻しが 0 を返すと止めて 0、全て渡せば最後の呼び戻しの答え、書体が無ければ呼ばずに 1。最後のエラーは変えない。932 の設定だけを日本語の Windows 11 の 808 の PC で測った (guest/widefont.ja-golden)。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnreadableLogFont", "Gdi32Case::NameWithoutNul", "Gdi32Case::UnmeasuredCharsetAndName"]
+verified = ["widefont.ja-golden: enum.0x00000080, enum.0x00000088, enum.0x00000086, enum.0x00000000, enum.0x00000001"]
 
 [[api]]
 module = "gdi32"
@@ -4761,6 +4799,13 @@ verified = ["gditext.golden: abc.AB, abc.null"]
 
 [[api]]
 module = "gdi32"
+name = "GetCharABCWidthsFloatW"
+contract = "一つの文字の前の隙間・字の幅・後ろの隙間を ABCFLOAT に書いて TRUE。平滑化しない 8 ビットの DIB では、命令で升目へ合わせた輪郭の両端に一番近い画素の境 (半分は輪郭の外の側) から測る。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::UnmeasuredWideFont"]
+verified = ["widefont.ja-golden: latin.abc, kanji.abc, kana.abc"]
+
+[[api]]
+module = "gdi32"
 name = "GetCharWidth32A"
 contract = "first から last までの文字の幅を DWORD の列に書く (1 バイトはそのバイトの幅、cp932 の対は 16)。メモリフォントでは 1 バイトの番号を測り、SHIFTJIS_CHARSET では 0x82a0 のような 16 bit の cp932 の番号も測る。cp932 として正しくない番号は glyph 0 の幅、0xffff を越える番号は FALSE。NULL の DC は ERROR_INVALID_HANDLE で 0。 機械のフォントは 0x20-0x7E の各々の hmtx の送り幅を (値 × 大きさ + em / 2) / em にした値。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ReversedRange", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::ScreenDc", "Gdi32Case::HandlesExhausted", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::ControlCharacter"]
@@ -4816,7 +4861,7 @@ verified = ["compatbits.golden: white, white.screen, white.top_down, white.24, f
 [[api]]
 module = "gdi32"
 name = "GetDeviceCaps"
-contract = "画面・ウィンドウ・メモリ DC (選んだビットマップによらない。8・16・24・32 ビットの DIB、上から下の DIB、互換のビットマップを guest/dibcaps.golden で比べた) は同じ値 (Windows 実機の CI の画面): 番号 0x00-0x7F は測った表 (DRIVERVERSION 0x4000、TECHNOLOGY 1、HORZSIZE 271、VERTSIZE 203、HORZRES 1024、VERTRES 768、BITSPIXEL 32、PLANES 1、NUMBRUSHES・NUMPENS・NUMCOLORS -1、RASTERCAPS 0x7E99、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など。奇数の番号は 0)、-0x100 から 0x200 の他の番号は 0。最後のエラーは変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE。表は guest/devcaps.golden から build.rs が作る。"
+contract = "画面・ウィンドウ・メモリ DC (選んだビットマップによらない。8・16・24・32 ビットの DIB、上から下の DIB、互換のビットマップを guest/dibcaps.golden で比べた) は同じ値 (Windows 実機の CI の画面): 番号 0x00-0x7F は測った表 (DRIVERVERSION 0x4000、TECHNOLOGY 1、HORZSIZE 271、VERTSIZE 203、HORZRES 1024、VERTRES 768、BITSPIXEL 32、PLANES 1、NUMBRUSHES・NUMPENS・NUMCOLORS -1、RASTERCAPS 0x7E99、LOGPIXELSX・LOGPIXELSY 96、VREFRESH 64 など。奇数の番号は 0)、-0x100 から 0x200 の他の番号は 0。最後のエラーは変えない。GDI のハンドルでも DC でもない値 (NULL を含む) は 0 と ERROR_INVALID_HANDLE。画面が 1280x720 なら HORZRES・DESKTOPHORZRES・VERTRES・DESKTOPVERTRES はその大きさ、HORZSIZE・VERTSIZE は 96 DPI での mm (四捨五入)。表は guest/devcaps.golden から build.rs が作る。"
 unsupported = ["Gdi32Case::NonDcGdiObject", "Gdi32Case::IndexOutsideMeasured"]
 verified = ["devcaps.golden: screen.0x00000008, screen.0x0000000c, screen.0x00000058, memory.0x00000008, nodc.0x0000000c, null.0x0000000c", "dibcaps.golden: dib24:, compatible:, restored:"]
 
@@ -4889,6 +4934,13 @@ name = "GetOutlineTextMetricsA"
 contract = "機械のフォント (msgothic.ttc の三つの面) の OUTLINETEXTMETRICA: 212 バイトの構造体の後ろに族・面・様式・全体の名前の ANSI の文字列が続く。出力先 NULL は全体の大きさ。全体が入ればその全てを書いて大きさ、212 バイトまでなら文字列の位置を 0 にした初めの部分を書いてその大きさ、3 バイト以下なら OUTLINETEXTMETRICW の大きさの下のバイト。間なら otmSize 0 の構造体を書いて 0 と ERROR_CAN_NOT_COMPLETE。寸法は表の値を最も近い画素 (半分は上) にする。NULL の DC は 0 と ERROR_INVALID_HANDLE。日本語版 Windows (932) で測った。 @test(sake::guests outlinetm_matches_japanese_windows)"
 unsupported = ["Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::UnwritableOut"]
 verified = ["outlinetm.ja-golden: p24, p24b, p12, p17, u24, g24, p24.english, null.dc, null.dc.buffer"]
+
+[[api]]
+module = "gdi32"
+name = "GetOutlineTextMetricsW"
+contract = "OUTLINETEXTMETRICW (216 バイト) と日本語の名前 (ファミリ・全体の名前・形・識別の名前) を書いて全体の大きさを返す。出力先が NULL なら大きさだけを返す。212 バイトでは同じ内容の前の 212 バイトを書いて 212。最後のエラーは変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredWideFont"]
+verified = ["widefont.ja-golden: outline.need, outline.got, outline.bytes, outline.after, outline.fixed, outline.fixed.names, outline.fixed.size"]
 
 [[api]]
 module = "gdi32"
@@ -4992,9 +5044,9 @@ verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello,
 [[api]]
 module = "gdi32"
 name = "GetTextExtentPoint32W"
-contract = "機械のフォント (msgothic.ttc の三つの面) で、文字ごとの hmtx の送り幅を画素にした値の和 (太さ 700 は 1 文字ごとに 1 を足さない) と em の画素の数を SIZE に書いて TRUE (長さ 0 は 0, 0)。NULL の DC は 0 と ERROR_INVALID_PARAMETER で何も書かない。成功は最後のエラーを変えない。"
+contract = "機械のフォント (msgothic.ttc の三つの面) で、文字ごとの hmtx の送り幅を画素にした値の和 (太さ 700 は 1 文字ごとに 1 を足さない) と em の画素の数を SIZE に書いて TRUE (長さ 0 は 0, 0)。NULL の DC は 0 と ERROR_INVALID_PARAMETER で何も書かない。空でない文字列の成功は最後のエラーを 0 にし、空なら変えない。"
 unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::TooWide"]
-verified = ["fonttrial.golden: script, mixed, empty, ascii, null.dc"]
+verified = ["fonttrial.golden: script, mixed, empty, ascii, null.dc", "widefont.ja-golden: latin.abc, kanji.abc, kana.abc"]
 
 [[api]]
 module = "gdi32"
@@ -5460,10 +5512,31 @@ verified = ["textsys.golden: letters.0x00000028.0x00000000, letters.0x00000028.0
 
 [[api]]
 module = "gdi32"
+name = "TextOutW"
+contract = "UTF-16 の文字列を描いて TRUE。8 ビットの DIB では、機械のフォントの輪郭を命令で升目へ合わせ、平滑化せずに文字の色で描く。不透明なら文字の範囲を先に背景の色で塗る。最後のエラーは 0。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::TextToScaledDevice", "Gdi32Case::GlyphNotScanConvertible", "Gdi32Case::PaletteBackgroundColor", "Gdi32Case::PaletteTextColor", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::UnmeasuredWideFont"]
+verified = ["widefont.ja-golden: latin.drawn, latin_on_gray.drawn, moved.drawn, two.drawn, signs.drawn, digits.drawn, katakana.drawn, marks.drawn, dense.drawn, dots.drawn, mixed.drawn, latin.error, latin_on_gray.error, moved.error, two.error, signs.error, digits.error, katakana.error, marks.error, dense.error, dots.error, mixed.error, latin.other, latin_on_gray.other, moved.other, two.other, signs.other, digits.other, katakana.other, marks.other, dense.other, dots.other, mixed.other"]
+
+[[api]]
+module = "gdi32"
 name = "UnrealizeObject"
 contract = "ブラシ (標準のものも) は TRUE、NULL とペンは FALSE。どれも最後のエラーは変えない。"
 unsupported = ["Gdi32Case::NotBrushOrPen"]
 verified = ["dcstate.golden: unrealize.brush, unrealize.stock, unrealize.null, unrealize.pen"]
+
+[[api]]
+module = "gdiplus"
+name = "GdiplusShutdown"
+contract = "起動の数を一つ減らす (0 の印でも)。最後のエラーは変えない。"
+unsupported = ["GdiplusCase::NotRunning", "GdiplusCase::UnknownToken"]
+verified = ["gdipstart.golden: zero.running, third.stopped, second.stopped, first.stopped, restart.stopped, zero.stopped, no_codecs_first.stopped"]
+
+[[api]]
+module = "gdiplus"
+name = "GdiplusStartup"
+contract = "起動の構造が NULL なら InvalidParameter (2)、版 1・2・3 でなければ UnsupportedGdiplusVersion (17)、版 1 で裏のスレッドを抑えて出力の構造が無ければ InvalidParameter で、どれも印と最後のエラーを変えない。他は 0 でない印を起動ごとに違う値で書き、起動の数を増やして Ok (0) を返す。数が 0 のときの起動だけが最後のエラーを 0 にする。裏のスレッドを抑えない起動は出力の構造を書かない。読み書きできない番地はゲストのメモリ例外。"
+unsupported = ["GdiplusCase::DebugCallback", "GdiplusCase::NullToken", "GdiplusCase::OwnThread", "GdiplusCase::TokensRunOut", "GdiplusCase::UnmeasuredVersion", "GdiplusCase::WatchedThreads"]
+verified = ["gdipstart.golden: null_input, null_input.error, null_input.token, version0 status, version2 status, version3 status, version4 status, version_most status, suppress_no_output status, first status, second status, differs, no_codecs status, restart status, restart.hook, restart.unhook, no_codecs_first status"]
 
 [[api]]
 module = "imm32"
@@ -5936,6 +6009,13 @@ verified = ["dynamic.golden: ddraw.free.first, ddraw.free.second, ddraw.free.aga
 
 [[api]]
 module = "kernel32"
+name = "FreeLibraryAndExitThread"
+contract = "FreeLibrary と同じにモジュールの読み込んだ数を一つ減らし (読み込んでいないハンドルと NULL は無視する)、ExitThread と同じに呼んだスレッドを code で終える。呼び出し元へは戻らない。"
+unsupported = ["Kernel32Case::ClassDllRelease", "Kernel32Case::GuestDllUnloadedByExit", "Kernel32Case::ImportCycle"]
+verified = ["crtthread.golden: leave.exe, leave.null, leave.ddraw, leave.ddraw.kept, leave.ddraw_last, leave.ddraw_last.kept"]
+
+[[api]]
+module = "kernel32"
 name = "FreeResource"
 contract = "FALSE を返し、最後のエラーは変えない。"
 unsupported = []
@@ -6186,9 +6266,9 @@ verified = ["window.golden: instance.ok", "modules.golden: module.exe, module.ex
 [[api]]
 module = "kernel32"
 name = "GetModuleHandleExW"
-contract = "FROM_ADDRESS | UNCHANGED_REFCOUNT (0x6) で、アドレスを含む配置済みのゲスト PE (実行ファイルまたは DLL) を引く。在れば 4 バイトの出力先に基底を書き、1 を返して最後のエラーを変えない。像の外の通常のアドレスなら同じ出力先に NULL を書き、0 と ERROR_MOD_NOT_FOUND (126)。参照数は変えない。互換層の入口や疑似 DLL はゲスト PE に含めない。sake では出力先全部を確かめてから書き、書けない出力先はゲストのメモリ例外。"
-unsupported = ["Kernel32Case::FlagsNot6OrZeroAddress"]
-verified = ["moduleowner.golden: exe, dll, private"]
+contract = "旗 FROM_ADDRESS (4) が無ければ GetModuleHandleW と同じに名前で (NULL は実行ファイル)、有ればアドレスを含む配置済みのゲスト PE (実行ファイルまたは DLL) を引く。在れば 4 バイトの出力先に基底を書き、1 を返して最後のエラーを変えない。無ければ NULL を書き、0 と ERROR_MOD_NOT_FOUND (126)。旗 8、PIN (1) と UNCHANGED_REFCOUNT (2) の組、FROM_ADDRESS で NULL のアドレスは NULL を書き、0 と ERROR_INVALID_PARAMETER (87)。見つけた表の DLL の読み込んだ数は、旗 1・2 が無ければ一つ増え (FreeLibrary で返す)、UNCHANGED_REFCOUNT なら変わらない。sake では出力先全部を確かめてから書き、書けない出力先はゲストのメモリ例外。"
+unsupported = ["Kernel32Case::LoadCountOverflow", "Kernel32Case::UnmeasuredModuleFlags", "Kernel32Case::AddressInBuiltinDll", "Kernel32Case::PinnedLoadedDll", "Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::UnloadedBuiltinDll", "Kernel32Case::BuiltinDllName", "Kernel32Case::ClassDllCompanionLookup", "Kernel32Case::LoadCountOverflow"]
+verified = ["moduleowner.golden: exe, dll, private", "modex.golden: (flags.* と count.* の全ての行)"]
 
 [[api]]
 module = "kernel32"
@@ -7319,9 +7399,9 @@ verified = ["versionmask.golden: v5.1, v6.0, v6.1, v6.2, v6.2sp1, v6.3, v10.0, q
 [[api]]
 module = "kernel32"
 name = "VirtualAlloc"
-contract = "MEM_RESERVE・MEM_COMMIT・その両方。予約は 64 KiB に揃えた先頭から、ページに揃えた終わりまで。アドレスが NULL の MEM_COMMIT は予約して確定する。確定したページは 0 で埋まり、既に確定したページは内容を保って権限だけ変わる。予約の無い範囲・領域をまたぐ確定・使用中の範囲の予約は ERROR_INVALID_ADDRESS、大きさ 0・不正な種類・不正な保護は ERROR_INVALID_PARAMETER、資源の不足は ERROR_NOT_ENOUGH_MEMORY。PAGE_GUARD は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE と組めて (予約にも付く)、PAGE_NOACCESS・PAGE_GUARD だけ・PAGE_NOCACHE との組は ERROR_INVALID_PARAMETER。見張りのページは下の権限が許す触れ方で一度だけ STATUS_GUARD_PAGE_VIOLATION (引数は触れ方とアドレス) を起こし、そのページの見張りが外れる。下の権限が許さない触れ方は見張りを残して STATUS_ACCESS_VIOLATION。SEC_RESERVE の写像の見え方の中の MEM_COMMIT は写像のページを確定し、その見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY、PAGE_READWRITE は ERROR_INVALID_PARAMETER)、同じ写像の他の見え方はそれぞれの見え方の権限で見せる。既に確定したページは求めた権限になる。見え方の外にかかる範囲と見え方の中の MEM_RESERVE は ERROR_INVALID_ADDRESS。"
+contract = "MEM_RESERVE・MEM_COMMIT・その両方と、それに MEM_TOP_DOWN を足したもの (アドレスが NULL なら最も高い空き、そうでなければ足さないときと同じ)。予約は 64 KiB に揃えた先頭から、ページに揃えた終わりまで。アドレスが NULL の MEM_COMMIT は予約して確定する。確定したページは 0 で埋まり、既に確定したページは内容を保って権限だけ変わる。予約の無い範囲・領域をまたぐ確定・使用中の範囲の予約は ERROR_INVALID_ADDRESS、大きさ 0・不正な種類・不正な保護は ERROR_INVALID_PARAMETER、資源の不足は ERROR_NOT_ENOUGH_MEMORY。PAGE_GUARD は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE と組めて (予約にも付く)、PAGE_NOACCESS・PAGE_GUARD だけ・PAGE_NOCACHE との組は ERROR_INVALID_PARAMETER。見張りのページは下の権限が許す触れ方で一度だけ STATUS_GUARD_PAGE_VIOLATION (引数は触れ方とアドレス) を起こし、そのページの見張りが外れる。下の権限が許さない触れ方は見張りを残して STATUS_ACCESS_VIOLATION。SEC_RESERVE の写像の見え方の中の MEM_COMMIT は写像のページを確定し、その見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY、PAGE_READWRITE は ERROR_INVALID_PARAMETER)、同じ写像の他の見え方はそれぞれの見え方の権限で見せる。既に確定したページは求めた権限になる。見え方の外にかかる範囲と見え方の中の MEM_RESERVE は ERROR_INVALID_ADDRESS。"
 unsupported = ["Kernel32Case::OtherAllocationType", "Kernel32Case::PageCache", "Kernel32Case::PageWriteCopy", "Kernel32Case::PageExecute", "Kernel32Case::AddressOutsideUserRange", "Kernel32Case::AddressInForeignAllocation", "Kernel32Case::UnmeasuredViewCommit", "Kernel32Case::ViewsInOtherProcesses"]
-verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern", "guard.golden: alloc.rw_guard:, alloc.ro_guard:, alloc.rx_guard:, alloc.rwx_guard:, alloc.noaccess_guard:, alloc.guard_only:, alloc.guard_nocache:, alloc.reserve_guard:", "filemap.golden: reserve.commit:", "filemap2.golden: reserve.commit_readonly:, reserve.reserve_only:, reserve.commit_copy_view:, reserve.commit_writecopy:, reserve.commit_all:, reserve.commit_past:"]
+verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern", "guard.golden: alloc.rw_guard:, alloc.ro_guard:, alloc.rx_guard:, alloc.rwx_guard:, alloc.noaccess_guard:, alloc.guard_only:, alloc.guard_nocache:, alloc.reserve_guard:", "filemap.golden: reserve.commit:", "filemap2.golden: reserve.commit_readonly:, reserve.reserve_only:, reserve.commit_copy_view:, reserve.commit_writecopy:, reserve.commit_all:, reserve.commit_past:", "valloctop.golden: bottom, top, second, top.above_bottom, second.below_top, second.above_bottom, commit_only, reserve, reserve.commit, again, top.again_same, at, top_down_only"]
 
 [[api]]
 module = "kernel32"
@@ -7892,9 +7972,9 @@ verified = ["window.golden: peek.keep, peek, peek.empty, timer.none", "peekquiet
 [[api]]
 module = "sake"
 name = "SectionWait"
-contract = "sake の kernelbase.dll (guest/crt/kernelbase.c) の EnterCriticalSection だけが、LockCount の待つスレッドの数に自分を数えた後で呼ぶ。初めて待つセクションには記録の置き場 (初めて要るときにシステムの範囲に取る) から記録 (RTL_CRITICAL_SECTION_DEBUG: Type 0、CriticalSection、EntryCount 0、ContentionCount 1、Flags 0) を取って記録をつなぐ列に加え、DebugInfo を向ける。記録があれば ContentionCount を一つ足す。SpinCount の回る回数を一つ減らす。それからセクションの起こす合図が来ていれば受け取って戻り、来ていなければ来るまで待つ。値を返さない (ゲストが待つ数から抜けて入り直す)。初期化していないセクション、互換層が置いた形でない DebugInfo・SpinCount、回る回数が 0 の SpinCount、記録 1024 個を使い切ったときは止める。"
-unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::ForeignSectionFields", "Kernel32Case::DynamicSpinCountAtZero", "Kernel32Case::ContendedSectionRecordsFull"]
-verified = ["critsec.golden: wait.blocked, contended.lock_count, contended.lock_semaphore, worker.entered, worker.recursion, worker.owner_ok, after.worker.lock_count, total", "csreinit.golden: (contended・contended2 の debug と spin_count の全ての行)"]
+contract = "sake の kernelbase.dll (guest/crt/kernelbase.c) の EnterCriticalSection だけが、LockCount の待つスレッドの数に自分を数えた後で呼ぶ。初めて待つセクションには記録の置き場 (初めて要るときにシステムの範囲に取る) から記録 (RTL_CRITICAL_SECTION_DEBUG: Type 0、CriticalSection、EntryCount 0、ContentionCount 1、Flags 0) を取って記録をつなぐ列に加え、DebugInfo を向ける。記録があれば ContentionCount を一つ足す。NO_DEBUG_INFO の印のセクションには記録を付けない (DebugInfo は -1 のまま)。DYNAMIC_SPIN の印があれば SpinCount の回る回数を一つ減らし、固定した回る回数は変えない。それからセクションの起こす合図が来ていれば受け取って戻り、来ていなければ来るまで待つ。値を返さない (ゲストが待つ数から抜けて入り直す)。初期化していないセクション、互換層が置いた形でない DebugInfo・SpinCount、RESOURCE_TYPE の印、回る回数が 0 の SpinCount、記録 1024 個を使い切ったときは止める。"
+unsupported = ["Kernel32Case::UninitializedCriticalSection", "Kernel32Case::ForeignSectionFields", "Kernel32Case::DynamicSpinCountAtZero", "Kernel32Case::ContendedResourceSection", "Kernel32Case::ContendedSectionRecordsFull"]
+verified = ["critsec.golden: wait.blocked, contended.lock_count, contended.lock_semaphore, worker.entered, worker.recursion, worker.owner_ok, after.worker.lock_count, total", "csreinit.golden: (contended・contended2 の debug と spin_count の全ての行)", "secmany.golden: (contend.* の全ての行)"]
 
 [[api]]
 module = "sake"
@@ -8354,9 +8434,18 @@ verified = ["clipboard.golden: viewer.change", "clipboard2.golden: chain.remove_
 [[api]]
 module = "user32"
 name = "ChangeDisplaySettingsA"
-contract = "CDS_TEST (と CDS_FULLSCREEN) の試しだけを受け、画面は変えない。DEVMODEA が NULL なら 0。求めた設定が EnumDisplaySettingsA の番号の順の設定にあれば DISP_CHANGE_SUCCESSFUL (0)、無ければ DISP_CHANGE_BADMODE (-2)。dmFields に無い縦横は今の設定、無い深さと周波数はどれでもよく、24 ビットは 32 ビットの設定を、周波数の 1 は今の周波数を指す。dmSize が 0x26 までなら欄を読まないので 0、0x27 から 0x7B までの縦横の試しは -2。dmDriverExtra は答えを変えない。8・16 ビットを求めた試しは最後のエラーを ERROR_NO_MORE_FILES (18) にし、他は変えない。DEVMODEA を読めなければ access violation。"
-unsupported = ["User32Case::DisplayChangeFlags", "User32Case::DevModeOverMeasured", "User32Case::DevModeCutShort", "User32Case::OtherDevModeFields"]
-verified = ["cdstest.golden: size.0x00000000, size.0x00000027, size.0x0000007c, extra.0x00000000, wh.0x00000320x0x00000258, wh.0x00000321x0x00000258, bits.0x00000008, bits.0x00000018, gone.0x00000010, hz.0x00000001, hz.0x00000040, hz.0x0000003c, fields.0x00080000, flags.0x00000006, null"]
+contract = "CDS_TEST (と CDS_FULLSCREEN) の試しは画面を変えない。DEVMODEA が NULL なら 0。求めた設定が EnumDisplaySettingsA の番号の順の設定にあれば DISP_CHANGE_SUCCESSFUL (0)、無ければ DISP_CHANGE_BADMODE (-2)。dmFields に無い縦横は今の設定、無い深さと周波数はどれでもよく、24 ビットは 32 ビットの設定を、周波数の 1 は今の周波数を指す。dmSize が 0x26 までなら欄を読まないので 0、0x27 から 0x7B までの縦横の試しは -2。dmDriverExtra は答えを変えない。8・16 ビットを求めた試しは最後のエラーを ERROR_NO_MORE_FILES (18) にし、他は変えない。DEVMODEA を読めなければ access violation。 CDS_TEST の無い呼び出しは画面を替える: DEVMODEA (dmSize 0x9C、dmFields DM_PELSWIDTH | DM_PELSHEIGHT) と CDS_FULLSCREEN は、今と同じ大きさなら、ウィンドウがあれば最後のエラーを 0 にして WM_DISPLAYCHANGE (wParam 32、lParam は幅と高さ) を送り、DISP_CHANGE_SUCCESSFUL (0)。ウィンドウが無く、測った別の大きさ (1024x768 か 1280x720) なら画面をその大きさに替えて 0。一覧に無い大きさは何も変えずに DISP_CHANGE_BADMODE (-2)。NULL と 0 は始めの大きさへ戻して 0 で、もうその大きさなら何も送らない。"
+unsupported = [
+    "User32Case::DisplayChangeFlags",
+    "User32Case::DevModeOverMeasured",
+    "User32Case::DevModeCutShort",
+    "User32Case::OtherDevModeFields",
+    "User32Case::OtherDisplayMode",
+    "User32Case::UnmeasuredDisplaySize",
+    "User32Case::DisplaySizeWithWindows",
+    "User32Case::DisplayChangeOtherWindows",
+]
+verified = ["cdstest.golden: size.0x00000000, size.0x00000027, size.0x0000007c, extra.0x00000000, wh.0x00000320x0x00000258, wh.0x00000321x0x00000258, bits.0x00000008, bits.0x00000018, gone.0x00000010, hz.0x00000001, hz.0x00000040, hz.0x0000003c, fields.0x00080000, flags.0x00000006, null", "screenhd.golden: same, missing, wide, again, restore", "fullwin.golden: display, restore"]
 
 [[api]]
 module = "user32"
@@ -8565,7 +8654,7 @@ verified = ["dialog.golden: defid, font.present, font.object, font.height, font.
 [[api]]
 module = "user32"
 name = "DefWindowProcA"
-contract = "WM_WINDOWPOSCHANGING は SWP_NOSIZE が無ければ重なるウィンドウに WM_GETMINMAXINFO を送り、答えの範囲に移す先の大きさを収めて 0。WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウ (wParam 0) は、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和と続く組の字詰め + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_STYLECHANGING・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシ (システムの色の番号 + 1 ならその色) で塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの位置が変われば (SWP_NOCLIENTMOVE が無ければ) WM_MOVE、大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0。WM_CANCELMODE (マウスを捕まえていないとき)・WM_ENABLE・WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。メニューの行の無い題名の欄のあるウィンドウの WM_NCACTIVATE は、見えるかどうかによらずウィンドウで最初の一度だけ WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (プロセスで最初の一度は最後のエラーを 0 に)、二度目からは何も送らずに TRUE。WM_STYLECHANGED は様式が変わらなければ 0。拡張様式が変わった題名の欄のあるメニューの無いウィンドウで、まだ WM_GETICON を送っていなければ (枠の変化・WM_NCACTIVATE・WM_STYLECHANGED で共通の一度)、ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って 0 (プロセスで最初の一度は最後のエラーを 0 に)。ImmAssociateContext で入力文脈を外したウィンドウの WM_IME_SETCONTEXT は WM_IME_NOTIFY を送らずに 0。 WM_CTLCOLOR* は DC の文字と背景の色をシステムの色にしてシステムの色のブラシを返す。WM_MOUSEACTIVATE は親に送った答えか、親が無ければクライアントで MA_ACTIVATE。WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0。 WM_SYNCPAINT (4) は WM_NCPAINT (1) と WM_ERASEBKGND を送って 0。"
+contract = "WM_WINDOWPOSCHANGING は SWP_NOSIZE が無ければ重なるウィンドウに WM_GETMINMAXINFO を送り、答えの範囲に移す先の大きさを収めて 0。WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON (ICON_BIG) は大きいアイコンを替えて前のアイコンを返し、前が無ければ 0 で最後のエラーを ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に 0。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウは、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和と続く組の字詰め + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_DISPLAYCHANGE・WM_STYLECHANGING・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシ (システムの色の番号 + 1 ならその色) で塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。WM_GETICON の ICON_SMALL2 は大きいアイコンが無ければ 0。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの位置が変われば (SWP_NOCLIENTMOVE が無ければ) WM_MOVE、大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0。WM_CANCELMODE (マウスを捕まえていないとき)・WM_ENABLE・WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。メニューの行の無い題名の欄のあるウィンドウの WM_NCACTIVATE は、見えるかどうかによらずウィンドウで最初の一度だけ WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (プロセスで最初の一度は最後のエラーを 0 に)、二度目からは何も送らずに TRUE。WM_STYLECHANGED は様式が変わらなければ 0。拡張様式が変わった題名の欄のあるメニューの無いウィンドウで、まだ WM_GETICON を送っていなければ (枠の変化・WM_NCACTIVATE・WM_STYLECHANGED で共通の一度)、ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って 0 (プロセスで最初の一度は最後のエラーを 0 に)。ImmAssociateContext で入力文脈を外したウィンドウの WM_IME_SETCONTEXT は WM_IME_NOTIFY を送らずに 0。 WM_CTLCOLOR* は DC の文字と背景の色をシステムの色にしてシステムの色のブラシを返す。WM_MOUSEACTIVATE は親に送った答えか、親が無ければクライアントで MA_ACTIVATE。WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0。 WM_SYNCPAINT (4) は WM_NCPAINT (1) と WM_ERASEBKGND を送って 0。"
 unsupported = [
     "User32Case::TruncateDoubleByteTitle",
     "User32Case::CancelModeWithCapture",
@@ -8593,9 +8682,9 @@ unsupported = [
     "User32Case::ClassCursorSetCursor",
     "User32Case::NcHitTestOnFrame",
     "User32Case::NcCalcSizeOtherWparam",
+    "User32Case::NcCalcSizeMenuWindow",
     "User32Case::UnmeasuredStyleFrame",
     "User32Case::UnmeasuredExtendedStyleFrame",
-    "User32Case::NcCalcSizeMenuWindow",
     "User32Case::UnmeasuredCharWidth",
     "User32Case::DestroyedMenu",
     "User32Case::MenuWithoutItems",
@@ -8611,7 +8700,7 @@ unsupported = [
     "User32Case::UnmeasuredUiState",
     "User32Case::OtherSyncPaint",
 ]
-verified = ["dxclick.golden: msg", "movewin.golden: move, move.again, move.other", "dragaccept.golden: on, framed.drawmenubar, activated.ncactivate, styled.on, styled.ncactivate", "translateaccel.golden: defproc.command, defproc.initmenu, defproc.initmenupopup, defproc.uninitmenupopup", "menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "menu.ja-golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "menuchars.ja-golden: (text・single・row の全ての行)", "menupairs.golden: (ascii・pair・text の全ての行)", "menupairs.ja-golden: (ascii・pair・long・wide・text の全ての行)", "swpmenu.golden: (手続きが DefWindowProcA へ渡す全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext", "delphiapp.golden: geticon.big.before, seticon.big, seticon.big.again, geticon.big, geticon.small", "ncactcap.golden: hidden_empty.off, hidden_empty.on, hidden_sized.off, hidden_sized.on, shown_empty.on, shown_empty.off", "otherwin.golden: show"]
+verified = ["fullwin.golden: style, exstyle, display, widen, widebar", "dxclick.golden: msg", "movewin.golden: move, move.again, move.other", "dragaccept.golden: on, framed.drawmenubar, activated.ncactivate, styled.on, styled.ncactivate", "translateaccel.golden: defproc.command, defproc.initmenu, defproc.initmenupopup, defproc.uninitmenupopup", "menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "menu.ja-golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "menuchars.ja-golden: (text・single・row の全ての行)", "menupairs.golden: (ascii・pair・text の全ての行)", "menupairs.ja-golden: (ascii・pair・long・wide・text の全ての行)", "swpmenu.golden: (手続きが DefWindowProcA へ渡す全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext", "delphiapp.golden: geticon.big.before, seticon.big, seticon.big.again, geticon.big, geticon.small", "ncactcap.golden: hidden_empty.off, hidden_empty.on, hidden_sized.off, hidden_sized.on, shown_empty.on, shown_empty.off", "otherwin.golden: show"]
 
 [[api]]
 module = "user32"
@@ -8699,9 +8788,9 @@ verified = ["window.golden: dispatch, timerproc.hwnd, timerproc.msg, timerproc.i
 [[api]]
 module = "user32"
 name = "DrawMenuBar"
-contract = "SetMenu と同じ枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU) を送って TRUE。計っていない最上段の項目があるか、プロセスで最初の枠の変化なら最後のエラーを 0 にし、他は変えない。メニューの無いウィンドウにも同じ列を送る。ウィンドウで最初の枠の変化 (SetMenu と共通) の最後には WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG、lParam 0) を送る。"
+contract = "SetMenu と同じ枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU) を送って TRUE。計っていない最上段の項目があるか、プロセスで最初の枠の変化なら最後のエラーを 0 にし、他は変えない。メニューの無いウィンドウにも同じ列を送る。ウィンドウで最初の枠の変化 (SetMenu と共通) の最後には WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG、lParam 0) を送る。枠が画面の外にある見えるウィンドウも同じ列で、WM_WINDOWPOSCHANGED の旗は 0x1837 (SWP_NOREDRAW が付かない)。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::VisibleWindow"]
-verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.golden: w1.draw, w1.top.draw", "killmenu.golden: draw, rect.item, draw.again, draw.nested, draw.top, draw.missing", "menuicon.golden: w1.first, w1.again, w2.first, w3.first, w3.again, w1.measure, w1.deleted, w5.fresh, w5.null, w5.back", "sysmenuthick.golden: drawmenubar, drawmenubar.again, second.drawmenubar"]
+verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.golden: w1.draw, w1.top.draw", "killmenu.golden: draw, rect.item, draw.again, draw.nested, draw.top, draw.missing", "menuicon.golden: w1.first, w1.again, w2.first, w3.first, w3.again, w1.measure, w1.deleted, w5.fresh, w5.null, w5.back", "sysmenuthick.golden: drawmenubar, drawmenubar.again, second.drawmenubar", "fullwin.golden: widebar"]
 
 [[api]]
 module = "user32"
@@ -8755,7 +8844,7 @@ verified = ["monitors.golden: enum.plain, enum.stop, enum.clip.inside, enum.clip
 [[api]]
 module = "user32"
 name = "EnumDisplaySettingsA"
-contract = "今の設定は 1024x768・32 ビット・64 Hz、番号の順の設定は 13 の大きさ (640x480 から 1920x1080) を 32・16・8 ビットの順に並べた 39 個。今の設定は DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields (0x207C00A0) と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。番号の順の設定は dmFields 0x7C0080 で同じ欄を書いて TRUE。レジストリの設定 (ENUM_REGISTRY_SETTINGS) は今の設定と同じ。装置名は NULL か \\\\.\\DISPLAY1 (大文字と小文字は同じ)。番号 39 からと、他の装置名は dmSize と dmDriverExtra だけを書いて FALSE (最後のエラーは変えない)。書けなければ access violation。"
+contract = "今の設定は画面の大きさ (始めは設定の 1024x768 か 1280x720、ChangeDisplaySettingsA で替わる)・32 ビット・64 Hz、番号の順の設定は 13 の大きさ (640x480 から 1920x1080) を 32・16・8 ビットの順に並べた 39 個。今の設定は DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields (0x207C00A0) と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。番号の順の設定は dmFields 0x7C0080 で同じ欄を書いて TRUE。レジストリの設定 (ENUM_REGISTRY_SETTINGS) は始めの画面 (切り替えなければ今の設定と同じ)。装置名は NULL か \\\\.\\DISPLAY1 (大文字と小文字は同じ)。番号 39 からと、他の装置名は dmSize と dmDriverExtra だけを書いて FALSE (最後のエラーは変えない)。書けなければ access violation。"
 unsupported = ["User32Case::DeviceName"]
 verified = ["screen.golden: current, mode, mode.end, registry, named.registry, named.current, named.first, named.last, named.end, lower.current, missing.current, missing.registry, empty.current, monitor.current"]
 
@@ -9314,9 +9403,9 @@ verified = ["loadbitmap.golden: mono, four, eight, eightused, rgb555, rgb565, rg
 [[api]]
 module = "user32"
 name = "LoadCursorA"
-contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは RT_GROUP_CURSOR を名前 (大文字と小文字を区別しない) か番号で引き、在れば (一つだけの項目は書いた大きさに関わらずその像を使う)最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (DestroyCursor しても消えない) を返し、無ければ NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
+contract = "モジュールが NULL なら番号 32512-32516・32631・32642-32646・32648-32652・32671・32672 は番号ごとに別の共有のハンドル (何度呼んでも同じ、アイコンとも始めの今のカーソルとも違う) を返し、最後のエラーは変えない。番号 32640・32641 は NULL で最後のエラーを変えない。番号 0・1・32511・32517・32647・0xFFFF は NULL と ERROR_RESOURCE_NAME_NOT_FOUND。資源のディレクトリの無いモジュールは NULL と ERROR_RESOURCE_DATA_NOT_FOUND。あるモジュールは RT_GROUP_CURSOR を名前 (大文字と小文字を区別しない) か番号で引き、在れば (一つだけの項目は書いた大きさに関わらずその像を使う。像は 32x32 の白黒か 256 色) 最後のエラーを 0 にして (モジュール, 名前) ごとの共有のハンドル (DestroyCursor しても消えない) を返し、無ければ NULL と ERROR_RESOURCE_TYPE_NOT_FOUND。表は guest/icons.golden から build.rs が作る。"
 unsupported = ["User32Case::NameNotNumber", "User32Case::UnmeasuredIndex", "User32Case::NotImageHandle", "User32Case::NonAsciiResourceName", "User32Case::ResourceNameWithHash", "User32Case::MultilingualResource", "User32Case::CursorResourceTooLarge", "User32Case::UnreadableCursorResource", "User32Case::BrokenCursorSet", "User32Case::CursorSetMultiImage", "User32Case::CursorNot32x32Mono", "User32Case::ShortCursorImage", "User32Case::CursorSetWithoutImage", "User32Case::CursorHandlesExhausted", "User32Case::ModuleWithoutResources", "User32Case::NameOver256Bytes"]
-verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor", "rescursor.golden: name, name.again, name.lower, id, id.differs, id.again, missing.name, missing.id, image.id, system.id, arrow.differs, name.after_destroy, krkr.form, wide.form"]
+verified = ["icons.golden: cursor.0x00000000, cursor.0x00007f00, cursor.0x00007f05, cursor.0x00007f80, cursor.0x00007fa0, arrow_is_start, own.cursor", "rescursor.golden: name, name.again, name.lower, id, id.differs, id.again, missing.name, missing.id, image.id, system.id, arrow.differs, name.after_destroy, krkr.form, wide.form", "cursor8.golden: loaded, loaded.error, again.same, again.error, arrow.differs, destroy, after_destroy.same"]
 
 [[api]]
 module = "user32"
@@ -9446,17 +9535,19 @@ verified = ["monitors.golden: window.inside.0, window.outside.0, window.outside.
 [[api]]
 module = "user32"
 name = "MoveWindow"
-contract = "隠れた、題名の欄があり親の無い重なるウィンドウを描き直しを求めて動かす。WM_WINDOWPOSCHANGING (渡した位置と大きさ、SWP_NOZORDER|SWP_NOACTIVATE、後ろの窓 NULL。既定の処理が WM_GETMINMAXINFO を送る) を送り、長方形が今と同じならそれで TRUE。違えば WM_NCCALCSIZE (wParam 1、WINDOWPOS の旗 0x181C)、WM_WINDOWPOSCHANGED (旗 0x1C。既定の処理が WM_MOVE と WM_SIZE を送る) を送り、まだならウィンドウの題名の欄のアイコンを尋ねて (プロセスで最初なら最後のエラーを 0 にして WM_GETICON を三つ) TRUE。他の段は最後のエラーを変えない。"
+contract = "隠れた、題名の欄があり親の無い重なるウィンドウを描き直しを求めて動かす。WM_WINDOWPOSCHANGING (渡した位置と大きさ、SWP_NOZORDER|SWP_NOACTIVATE、後ろの窓 NULL。既定の処理が WM_GETMINMAXINFO を送る) を送り、長方形が今と同じならそれで TRUE。違えば WM_NCCALCSIZE (wParam 1、WINDOWPOS の旗 0x181C)、WM_WINDOWPOSCHANGED (旗 0x1C。既定の処理が WM_MOVE と WM_SIZE を送る) を送り、まだならウィンドウの題名の欄のアイコンを尋ねて (プロセスで最初なら最後のエラーを 0 にして WM_GETICON を三つ) TRUE。他の段は最後のエラーを変えない。見えて活性の、題名の欄とメニューのあるポップアップは、今と同じ長方形か、クライアントの左上が動いて広がる長方形へ動かす: WM_WINDOWPOSCHANGING (旗 0x14)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (wParam は枠とクライアントの広がった所の、画面に見える領域)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x14)、WM_UAHINITMENU の順に送って TRUE、最後のエラーは 0。前のクライアントの画素は新しいクライアントの左上に残る。同じ長方形なら WM_WINDOWPOSCHANGING だけで最後のエラーは変えない。"
 unsupported = [
     "User32Case::MissingWindow",
     "User32Case::OtherThreadsWindow",
-    "User32Case::MoveVisibleWindow",
+    "User32Case::MoveVisibleOtherWindow",
+    "User32Case::MoveVisibleInactive",
+    "User32Case::MoveVisibleShrinks",
     "User32Case::MoveOtherStyle",
     "User32Case::MoveWithoutRepaint",
     "User32Case::MoveTracked",
     "User32Case::WindowPosRewritten",
 ]
-verified = ["movewin.golden: move, move.again, move.other, rects"]
+verified = ["movewin.golden: move, move.again, move.other, rects", "fullwin.golden: widen, again, wide"]
 
 [[api]]
 module = "user32"
@@ -9776,14 +9867,15 @@ verified = ["window.golden: timer.set, timer.thread", "timerzero.golden: zero.se
 [[api]]
 module = "user32"
 name = "SetWindowLongA"
-contract = "GWL_WNDPROC (以後のメッセージはこの手続きへ)・GWL_USERDATA・追加のバイトを書き、前の値を返す (成功でも最後のエラーは変えない)。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。GWL_STYLE は今と同じ様式だけ: WM_STYLECHANGING と WM_STYLECHANGED (wParam GWL_STYLE、STYLESTRUCT は前と後の様式) を送り、前の様式を返す。 GWL_EXSTYLE は今と同じ値なら WM_STYLECHANGING と WM_STYLECHANGED を送って前の値を返す。GWL_ID はゲストのクラスの子の番号を替えて前の番号を返す。"
+contract = "GWL_WNDPROC (以後のメッセージはこの手続きへ)・GWL_USERDATA・追加のバイトを書き、前の値を返す (成功でも最後のエラーは変えない)。他の番号は ERROR_INVALID_INDEX、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。GWL_STYLE は今と同じ様式か、見える、題名の欄とメニューのあるウィンドウの WS_POPUP だけの変化: WM_STYLECHANGING と WM_STYLECHANGED (wParam GWL_STYLE、STYLESTRUCT は前と後の様式) を送り、前の様式を返す。GWL_EXSTYLE は今と同じ値か、今の拡張様式に WS_EX_TOPMOST を足す値だけ: WM_STYLECHANGING の後の値は足した値、WM_STYLECHANGED の後の値は今の値で、拡張様式は変わらず、前の値を返す。GWL_ID はゲストのクラスの子の番号を替えて前の番号を返す。"
 unsupported = [
     "User32Case::RewriteStyleModuleParentId",
     "User32Case::ChangeStyle",
+    "User32Case::RewriteExtendedStyle",
     "User32Case::StyleStructRewritten",
     "User32Case::ControlExtraBytes",
 ]
-verified = ["window.golden: userdata.old", "sdlwindow.golden: (setstyle: begin から setstyle=0x04ca0000 まで)", "sdlwindow.golden: setstyle, style.after", "ownedform.golden: exstyle result"]
+verified = ["fullwin.golden: style, exstyle, styled, plain, restored", "window.golden: userdata.old", "sdlwindow.golden: (setstyle: begin から setstyle=0x04ca0000 まで)", "sdlwindow.golden: setstyle, style.after", "ownedform.golden: exstyle result"]
 
 [[api]]
 module = "user32"
@@ -9866,14 +9958,14 @@ verified = ["input.golden: show, show.again", "sdlwindow.golden: hide", "showfra
 module = "user32"
 name = "ShutdownBlockReasonCreate"
 contract = "ウィンドウに終了を止める理由を持たせて TRUE (持っていても TRUE)。最後のエラーを変えない。ウィンドウが無ければ FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::OtherThreadWindow", "User32Case::UnmeasuredShutdownReason"]
+unsupported = ["User32Case::OtherThreadsWindow", "User32Case::UnmeasuredShutdownReason"]
 verified = ["shutblock.golden: create returned, create.again returned, create.null returned, create.destroyed returned"]
 
 [[api]]
 module = "user32"
 name = "ShutdownBlockReasonDestroy"
 contract = "ウィンドウの終了を止める理由を除いて TRUE (最後のエラーを変えない)。理由が無ければ FALSE と ERROR_INVALID_PARAMETER、ウィンドウが無ければ FALSE と ERROR_INVALID_WINDOW_HANDLE。"
-unsupported = ["User32Case::OtherThreadWindow"]
+unsupported = ["User32Case::OtherThreadsWindow"]
 verified = ["shutblock.golden: destroy.before returned, destroy returned, destroy.again returned, destroy.null returned, destroy.destroyed returned"]
 
 [[api]]
@@ -9922,7 +10014,7 @@ verified = ["track.golden: query.idle, track.outside, query.outside, track.insid
 module = "user32"
 name = "TranslateAcceleratorA"
 contract = "MSG が WM_KEYDOWN・WM_SYSKEYDOWN・WM_CHAR でなければ 0 (表もウィンドウも見ない)。表でない値 (NULL も) は 0 と ERROR_INVALID_ACCEL_HANDLE。ウィンドウが NULL なら 0。修飾のキーを押していなければ、修飾 (FSHIFT・FCONTROL・FALT) の無い行のうち FVIRTKEY の行は WM_KEYDOWN・WM_SYSKEYDOWN の仮想キーに、他の行は WM_CHAR の文字に合う最初の行の番号を、渡したウィンドウ (MSG のウィンドウでなく) へ送る: メニューに無ければ WM_COMMAND (MAKEWPARAM(番号, 1), 0) だけ、最上段の項目なら WM_INITMENU (メニュー) の後に WM_COMMAND、ポップアップの中 (入れ子も) なら WM_INITMENU、最上段のポップアップの WM_INITMENUPOPUP (サブメニュー, 最上段の位置)、灰色でなければ WM_COMMAND、WM_UNINITMENUPOPUP (サブメニュー, 0) を送って 1。合わなければ 0。どれも他に最後のエラーは変えない。"
-unsupported = ["User32Case::UnreadableMsg", "User32Case::SysChar", "User32Case::NonTableValueNullWindow", "User32Case::NotWindowValue", "User32Case::OtherThreadWindow", "User32Case::ModifierHeldByThread", "User32Case::KeyMatchingSwappedRow", "User32Case::SystemMenuIndex", "User32Case::DisabledOrMinimized", "User32Case::WhileCaptured", "User32Case::DestroyedWindowMenu", "User32Case::GrayTopItem", "User32Case::GrayItemInPopup", "User32Case::TooManyItems", "User32Case::MenuChangedByNotification"]
+unsupported = ["User32Case::UnreadableMsg", "User32Case::SysChar", "User32Case::NonTableValueNullWindow", "User32Case::NotWindowValue", "User32Case::OtherThreadsWindow", "User32Case::ModifierHeldByThread", "User32Case::KeyMatchingSwappedRow", "User32Case::SystemMenuIndex", "User32Case::DisabledOrMinimized", "User32Case::WhileCaptured", "User32Case::DestroyedWindowMenu", "User32Case::GrayTopItem", "User32Case::GrayItemInPopup", "User32Case::TooManyItems", "User32Case::MenuChangedByNotification"]
 verified = ["translateaccel.golden: plain.timer, plain.f5, plain.f6, plain.keya, plain.chara, plain.sysenter, plain.f5up, plain.f7, plain.f8, plain.f9, plain.f10, plain.f11, plain.f12, plain.sysf5, menu.timer, menu.f5, menu.f6, menu.keya, menu.chara, menu.sysenter, menu.f5up, menu.f7, menu.f8, menu.f9, menu.f10, menu.f11, menu.f12, menu.sysf5, nulltable.timer, nulltable.f5, badtable.timer, badtable.f5, nullwindow.timer, nullwindow.f5, other.f5"]
 
 [[api]]

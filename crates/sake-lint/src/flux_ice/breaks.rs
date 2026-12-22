@@ -29,6 +29,11 @@ fn take_while_tuple(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/vm.rs", |text| format!("{text}\nfn broken(runs: &[(u32, bool)]) -> usize {{ runs.iter(){}_, kept)| *kept).count() }}\n", ".take_while(|("));
 }
 
+/// 自己試験: 字の画素の組を map で作り、filter で行の範囲に絞る。
+fn map_then_filter_tuple(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/gdi32/text/draw.rs", |text| format!("{text}\nfn broken(lit: &[(i64, i64)]) -> usize {{ lit.iter().map(|(x, y)| (*x, *y)){}, y)| *y > 0).count() }}\n", ").filter(|(_"));
+}
+
 /// 自己試験: パスの前の字の頭を take_while と last で探す。
 fn take_while_last(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/shlwapi/path/rules.rs", |text| format!("{text}\nfn broken(heads: Vec<usize>, t: usize) -> Option<usize> {{ heads.into_iter(){}t).last() }}\n", ".take_while(|&i| i < "));
@@ -209,6 +214,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guards::guarded_none_fields,
     guards::guarded_none_tuple,
     guards::guarded_wild_arm,
+    guards::guarded_wild_tuple,
     guards::literal_fields,
     guards::variants,
     impl_in_spec,
@@ -216,6 +222,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     inclusive_get_between,
     lending::lent,
     lifetime_in_sig,
+    map_then_filter_tuple,
     named_length,
     nested_tuples,
     optional_array,

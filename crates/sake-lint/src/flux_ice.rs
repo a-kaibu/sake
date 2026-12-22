@@ -3,6 +3,8 @@
 //! - 組の形の引数を取る閉包を `take_while` に渡す (`.take_while(|(_, x)| ..)`): flux-infer の
 //!   projections.rs が「impossible case reached」で止まった (VirtualQuery の並びの長さ、vm.rs)。
 //!   for 文と break で書く。
+//! - 組を作る map の後に組の形の閉包の filter を続ける (`.map(|(x, y)| (..)).filter(|(_, y)| ..`): flux-infer の
+//!   projections.rs が「impossible case reached」で止まった (字の画素を行の範囲に絞る gdi32 の draw.rs)。for 文と if で書く。
 //! - 位置を比べる閉包の take_while の後に last を続ける (`heads(..).into_iter().take_while(|&i| i < t).last()`):
 //!   flux-infer の projections.rs が「impossible case reached」で止まった (前の字の頭、shlwapi の path/rules.rs)。
 //!   for 文と break で書く。
@@ -79,7 +81,8 @@
 //!   メニューの字詰めの行、build/menu.rs)。
 //!   `None` の腕の `| None` を分けても止まった。条件を match の前に判定する。
 //! - 何にも合う条件付きの腕と条件付きの Some の腕を一つの match に並べる (`match length { _ if !existed => .., Some(n) if how == X => .., .. }`):
-//!   flux-refineck の type_env.rs が内部の誤りで止まった (CreateFileA、kernel32/open.rs)。条件を match の前の if で判定する。
+//!   flux-refineck の type_env.rs が内部の誤りで止まった (CreateFileA、kernel32/open.rs)。組の中の Some の腕
+//!   (`(Some(axis), place) if ..`、dinput8/mouse.rs) でも止まった。条件を match の前の if で判定する。
 //! - self の欄を写す if let に && で条件を続け、中で self のメソッドを呼ぶ (`if let Some(c) = self.coming && c.0 == h.0 { self.replace(..); }`):
 //!   合流で E0999 で止まった (user32/input/activation.rs)。欄を先に写し、真偽値を作ってから分ける。
 //! - 逆にした繰り返しを写して集める (`w.children.iter().rev().copied().collect()` と `pending.extend(w.children.iter().rev().copied())`):
@@ -177,7 +180,8 @@ fn advancing_closure(line: &str) -> bool {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 8] = [
+const PATTERNS: [(&str, &str); 9] = [
+    (")).filter(|(_", "組を作る map の後に組の形の閉包の filter を続けると Flux が ICE で止まる (impossible case reached、gdi32 の字の画素の並べ方。for 文と if で書く)"),
     ("8).filter(move |", "整数の範囲を move の閉包の filter で絞った繰り返しを返すと Flux が ICE で止まる (impossible case reached。呼ぶ側で for 文と if で書く)"),
     (".and_then(&", "引数の閉包を参照で and_then に渡すと Flux が ICE で止まる (cannot generate default assoc refinement for extern trait。名前のある関数か if で書く)"),
     (".values().filter(move |", "表の値の繰り返しに外を持ち込む閉包の filter を付けて impl Iterator で返すと Flux が ICE で止まる (impossible case reached。呼ぶ側の for 文と if で選ぶ)"),

@@ -172,6 +172,7 @@ cases! {
         UnmeasuredLineStyle = "測っていない線の種類",
         UnmeasuredSystemFont = "測っていない形の機械のフォント (斜体の合成、太さ 551 から 599、大きさに合わない幅、傾き、文字の間隔、ClearType でない品質、ビットマップか命令を使う小さい字か上限を超える字の描画、下線・打ち消し線・文字集合・PANOSE・文字の範囲、英語でない名前で選んだ面)",
         UnmeasuredLanguageInfo = "GetFontLanguageInfo を測っていないフォント",
+        UnmeasuredWideFont = "W の文字の関数の測っていない形 (高さと幅の合う 64 画素の太字でない品質 PROOF の MS ゴシックの他の書体・大きさ・文字集合、8 ビットの DIB の他の面、空の文字列、文字の範囲、出力先の大きさ、1252 の画面)",
         UnmeasuredWideMetrics = "TEXTMETRICW を測っていないフォント (既定のフォント、OS/2 の無いフォント、測っていない文字の範囲・文字集合・PANOSE)",
         UnopenableFontFile = "開けない・共有できない・4 GiB を超える・読み込みを出せないフォントのファイル (測っていない)",
         UnreadableBitmapInfo = "読めない BITMAPINFO",

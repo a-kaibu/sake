@@ -2317,6 +2317,11 @@ about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日�
 exit = 42
 
 [[guest]]
+name = "widefont"
+about = "W の書体の関数 (EnumFontFamiliesExW・CreateFontW・GetOutlineTextMetricsW・TextOutW・GetCharABCWidthsFloatW・GetTextExtentPoint32W) を日本語版 Windows (932) と比べるゲスト (`guest/widefont.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
 name = "swpmenu"
 about = "メニューの行のある隠れたポップアップを SetWindowPos (HWND_NOTOPMOST、旗 0) で動かして活性にし、SW_SHOW・SetFocus で見せるゲスト (`guest/swpmenu.c`、体験版 4025)。"
 golden = true
@@ -2747,6 +2752,42 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "secmany"
+about = "1 万 2 千個のクリティカルセクションと、回る回数を固定したセクション・記録を付けないセクションの待ち (`guest/secmany.c`)。体験版 47d8 の手順。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "modex"
+about = "GetModuleHandleExW の旗ごとの答えと読み込んだ数 (`guest/modex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "crtthread"
+about = "静的に組み込んだ UCRT のスレッドの始まりと終わりが見る物 (PEB の ProcessParameters・AppPolicy・FreeLibraryAndExitThread) を確かめるゲスト (`guest/crtthread.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "valloctop"
+about = "上から取る確保 (VirtualAlloc の MEM_TOP_DOWN) を確かめるゲスト (`guest/valloctop.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cursor8"
+about = "32x32・256 色のカーソルの資源の読み込みと破棄を確かめるゲスト (`guest/cursor8.c`、資源は `guest/cursor8.rc`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipstart"
+about = "GDI+ の起動と終わり (GdiplusStartup・GdiplusShutdown) を確かめるゲスト (`guest/gdipstart.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "ctypea"
 about = "A の文字の種類 (GetStringTypeA) と大文字・小文字の写し (LCMapStringA の LCMAP_LOWERCASE・LCMAP_UPPERCASE) を 0x00-0xFF の全てのバイトと NULL・長さの違いで確かめるゲスト (`guest/ctypea.c`、体験版 9ecf)。"
 golden = true
@@ -3116,8 +3157,26 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "dinputwheel"
+about = "DINPUT.dll のマウスに軸を一つだけ読む自作の形式を据え、持ち主のあるウィンドウの前面で回転・動きを読むゲスト (`guest/dinputwheel.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "dinput5"
 about = "DINPUT.dll の DirectInputCreateA (版の行列・照会・キーボードとマウスの装置・前面でのマウスの動きとボタン) のゲスト (`guest/dinput5.c`、体験版 0b71)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "fullwin"
+about = "メニューつきの見えるウィンドウを、様式を変えて画面いっぱいに広げるゲスト (`guest/fullwin.c`、体験版 2199)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "screenhd"
+about = "画面の大きさを 1280x720 に替え、画面の大きさに付いて動く値を読むゲスト (`guest/screenhd.c`、体験版 2199)。"
 golden = true
 codepage = 1252
 

@@ -74,3 +74,23 @@ fn user_metrics_first_dialog() {
     assert_eq!(after, MetricsOnce { dialog: true, ..initial });
     assert!(!after.first_dialog(kani::any()));
 }
+
+/// 画面の大きさは 640x480 以上で、画面に付いて動く番号は大きさの差だけ動き、他の番号は測った値のまま。任意の番号。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_screen_metrics_follow_the_screen() {
+    use crate::run::Screen;
+    let index: i32 = kani::any();
+    let value: i32 = kani::any();
+    kani::assume((-4096..=4096).contains(&value));
+    let screen = if kani::any() { Screen::Xga } else { Screen::Hd };
+    let (width, height) = screen.size();
+    assert!(width >= 640 && height >= 480);
+    let moved = super::on_screen(screen, index, value).wrapping_sub(value);
+    let expected = match index {
+        0 | 16 | 59 | 61 | 78 => width - 1024,
+        1 | 17 | 60 | 62 | 79 => height - 768,
+        _ => 0,
+    };
+    assert_eq!(moved, expected);
+}

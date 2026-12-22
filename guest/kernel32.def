@@ -60,6 +60,7 @@ FormatMessageW@28
 FreeEnvironmentStringsA@4
 FreeEnvironmentStringsW@4
 FreeLibrary@4
+FreeLibraryAndExitThread@8
 FreeResource@4
 GetACP@0
 GetCPInfo@8
