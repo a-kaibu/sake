@@ -3,7 +3,7 @@
  * InsertMenuItemA・RemoveMenu・SetWindowPos・WindowFromPoint・EnableWindow と gdi32 の GetWindowOrgEx)。
  *
  * 見えるが大きさの無い持ち主の、メニューとクライアントいっぱいの子を持つ見えるフォームのメニューの行を替え、WM_NCPAINT の領域と
- * 描き直しの範囲を見る。
+ * 描き直しの範囲を見る。点の下のウィンドウを他のプロセスのウィンドウに左右されずに測るため、フォームは最前面 (WS_EX_TOPMOST) に置く。
  */
 #include "formstay.h"
 
@@ -100,7 +100,7 @@ void entry(void) {
     SetCursorPos(5, 5);
     owner = CreateWindowExA(0, "SakeFormStay", "Application", WS_APPLICATION, 0x200, 0x180, 0, 0, NULL, NULL, module, NULL);
     watch(0, owner, "owner");
-    form = CreateWindowExA(0x10000u, "SakeFormStay", "Form", WS_FORM, 26, 26, 0x284, 0x1E4, owner, NULL, module, NULL);
+    form = CreateWindowExA(WS_EX_FORM, "SakeFormStay", "Form", WS_FORM, 26, 26, 0x284, 0x1E4, owner, NULL, module, NULL);
     watch(1, form, "form");
     menu = bar_menu(3);
     SetMenu(form, menu);
