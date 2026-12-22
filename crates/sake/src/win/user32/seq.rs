@@ -349,7 +349,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         }
         Check::Track(hwnd) => {
             let rect = ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
-            let tracked = first.and_then(|info| super::frame::track(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
+            let tracked = first.and_then(|info| super::frame::tracked(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
             ctx.dll_mut().placing.insert(hwnd, tracked);
         }
         Check::CalcSize(hwnd) => {
@@ -498,6 +498,11 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::Unfocus => unfocus(ctx, thread),
             Step::DropFocus => drop_focus(ctx, thread),
             Step::CarryShown(hwnd) => super::reshape::carry_shown(ctx, hwnd)?,
+            Step::Relocate(hwnd) => super::place::moving::relocated(ctx.dll_mut(), hwnd)?,
+            Step::SameClient { hwnd, client } => {
+                super::place::reframe::same_client(ctx.dll(), hwnd, client)?;
+                Vec::new()
+            }
             Step::AskIcons(hwnd) => super::caption::ask_icons(ctx.dll_mut(), hwnd),
             Step::LoadIcons => super::caption::load_icons(ctx.dll_mut()),
             Step::Effect(effect) => {

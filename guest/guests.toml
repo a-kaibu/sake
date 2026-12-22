@@ -4454,6 +4454,28 @@ measured_only = true
 codepage = 1252
 
 [[guest]]
+name = "movequiet"
+about = "大きさを変えられる枠つきのウィンドウの MoveWindow (描き直しを求めない・追える大きさを超える・WM_SIZE の中で呼ぶ) のゲスト (`guest/movequiet.c`、体験版 113f)。"
+golden = true
+
+[[guest]]
+name = "reframeshown"
+about = "見えるウィンドウの枠を変える SetWindowPos の描き直しと重なりの先頭のゲスト (`guest/reframeshown.c`、体験版 113f)。"
+golden = true
+
+[[guest]]
+name = "enumdev"
+about = "画面の装置の列挙 (EnumDisplayDevicesA・W) のゲスト (`guest/enumdev.c`、体験版 113f)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "waitaddr"
+about = "番地の値を待つ関数 (WaitOnAddress・WakeByAddressSingle・WakeByAddressAll) の縦断シナリオのゲスト (`guest/waitaddr.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "d3d9pal"
 about = "Lock できる A8R8G8B8 の裏の面の装置・SetDialogBoxMode・三角形の扇とアルファの試験の DrawPrimitiveUP の Direct3D 9 のゲスト (`guest/d3d9pal.c`、体験版 2037)。読み返した面の全ての画素の要約を取るので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
 golden = true
