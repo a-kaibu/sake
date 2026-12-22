@@ -101,6 +101,9 @@ pub(super) fn settle(ctx: &mut Ctx<'_, '_, D3dx9>, raised: Raised) -> Result<(),
 /// - 後: ST(0) が `bits` の値 @test(sake::guests dxmath::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ビットはどの値でも (登録の値に全て収まる)
+#[flux_rs::spec(fn(&mut Ctx<D3dx9>, u32) -> Result<(), End>)]
 pub(super) fn push_single(ctx: &mut Ctx<'_, '_, D3dx9>, bits: u32) -> Result<(), End> {
     let fpu = &mut cpu(ctx)?.fpu;
     if !fpu.room() {

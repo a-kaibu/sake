@@ -7,7 +7,9 @@
  */
 #include "dxmath.h"
 
+#ifndef ROUNDS
 #define ROUNDS 20
+#endif
 
 static const FUNCTION functions[] = {
     {"D3DXMatrixMultiply", "OMM", 16},

@@ -275,6 +275,25 @@ impl Viewport {
         Viewport { origin: [left, top], size: [width, height], depth: Depth { near: floats.single(near), far: floats.single(far) } }
     }
 
+    /// 全ての欄と点を x87 の登録に読む (FILD と FLD)。
+    ///
+    /// # 契約
+    /// - 後: 同じ値の登録の値 @test(sake::guests dxnear::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 画素の数はどの値でも (登録の値に全て収まる)
+    #[flux_rs::spec(fn(Viewport, Floats, [Single; 3]) -> Loaded)]
+    fn loaded(self, floats: Floats, point: [Single; 3]) -> Loaded {
+        let whole = |value: u32| floats.integer(value);
+        Loaded {
+            origin: self.origin.map(whole),
+            size: self.size.map(whole),
+            near: self.depth.near.wide(),
+            far: self.depth.far.wide(),
+            one: floats.one().wide(),
+            point: point.map(Single::wide),
+        }
+    }
+
     /// 射影した座標を画面の座標にする。
     ///
     /// # 契約
@@ -283,14 +302,11 @@ impl Viewport {
     /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
     #[flux_rs::spec(fn(Viewport, Floats, [Single; 3]) -> [Single; 3])]
     fn screen(self, floats: Floats, point: [Single; 3]) -> [Single; 3] {
-        let Viewport { origin: [left, top], size: [width, height], depth } = self;
-        let [x, y, z] = point.map(Single::wide);
-        let whole = |value: u32| floats.integer(value);
-        let (one, half) = (floats.one().wide(), floats.single(HALF).wide());
-        let (near, far) = (depth.near.wide(), depth.far.wide());
+        let Loaded { origin: [left, top], size: [width, height], near, far, one, point: [x, y, z] } = self.loaded(floats, point);
+        let half = floats.single(HALF).wide();
         [
-            (((one + x) * whole(width)) * half + whole(left)).single(),
-            (((one - y) * whole(height)) * half + whole(top)).single(),
+            (((one + x) * width) * half + left).single(),
+            (((one - y) * height) * half + top).single(),
             (z * (far - near) + near).single(),
         ]
     }
@@ -303,17 +319,30 @@ impl Viewport {
     /// 篩型で絞らない: 数はどの値でも (NaN と無限大も規則どおりに計算する)
     #[flux_rs::spec(fn(Viewport, Floats, [Single; 3]) -> [Single; 3])]
     fn flattened(self, floats: Floats, point: [Single; 3]) -> [Single; 3] {
-        let Viewport { origin: [left, top], size: [width, height], depth } = self;
-        let [x, y, z] = point.map(Single::wide);
-        let whole = |value: u32| floats.integer(value);
-        let (one, two) = (floats.one().wide(), floats.single(TWO).wide());
-        let (near, far) = (depth.near.wide(), depth.far.wide());
+        let two = floats.single(TWO).wide();
+        let Loaded { origin: [left, top], size: [width, height], near, far, one, point: [x, y, z] } = self.loaded(floats, point);
         [
-            (((x - whole(left)) * two) / whole(width) - one).single(),
-            (-(((y - whole(top)) * two) / whole(height)) + one).single(),
+            (((x - left) * two) / width - one).single(),
+            (-(((y - top) * two) / height) + one).single(),
             ((z - near) / (far - near)).single(),
         ]
     }
+}
+
+/// x87 の登録に読んだビューポートと点。
+struct Loaded {
+    /// 左上。
+    origin: [Wide; 2],
+    /// 幅と高さ。
+    size: [Wide; 2],
+    /// 近い奥行き。
+    near: Wide,
+    /// 遠い奥行き。
+    far: Wide,
+    /// 1。
+    one: Wide,
+    /// 点。
+    point: [Wide; 3],
 }
 
 /// 行列と、それで一つの点を変換する計算の順。

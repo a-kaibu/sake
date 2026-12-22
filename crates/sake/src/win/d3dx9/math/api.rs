@@ -16,7 +16,7 @@ use super::vector::{self, Route};
 use super::plane;
 
 /// 実装している計算の関数。
-pub(in crate::win::d3dx9) static APIS: [Api; 59] = [
+pub static APIS: [Api; 59] = [
     api!(D3dx9, "D3DXColorAdjustContrast", color_contrast),
     api!(D3dx9, "D3DXColorAdjustSaturation", color_saturation),
     api!(D3dx9, "D3DXMatrixAffineTransformation2D", matrix_affine2d),
@@ -133,7 +133,8 @@ fn answer<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, out: Va, values: [Single
 /// - 失敗: 変えうる ctx — 旗を残した後で、答えを書く途中で止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (触れられなければ access violation)
-fn compute<const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, out: Va, rule: impl FnOnce(Floats) -> [Single; N]) -> Result<Reply, End> {
+#[flux_rs::spec(fn<F>(&mut Ctx<D3dx9>, &str, Va, F) -> Result<Reply, End>)]
+fn compute<F: FnOnce(Floats) -> [Single; N], const N: usize>(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str, out: Va, rule: F) -> Result<Reply, End> {
     let floats = needs::floats(ctx, api)?;
     answer(ctx, out, rule(floats))
 }

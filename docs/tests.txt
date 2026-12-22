@@ -732,6 +732,7 @@ sake::dll dll::library_names_ignore_case
 sake::dll dll::the_default_host_matches_windows
 sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::exports every_table_function_is_exported_by_windows
+sake::exportsd3dx only_d3dx9_35_is_listed_with_its_declared_names
 sake::exportsux only_uxtheme_is_listed_with_its_declared_names
 sake::exportsvfw only_msvfw32_is_listed_with_its_declared_names
 sake::fake_host fake_host::the_fake_host_follows_the_model
@@ -1117,10 +1118,14 @@ sake::guests dxclick::the_default_host_matches_windows
 sake::guests dxfont::any_working_host_matches_windows
 sake::guests dxfont::the_default_host_matches_windows
 sake::guests dxfont_matches_japanese_windows
+sake::guests dxmath::any_working_host_matches_windows
+sake::guests dxmath::the_default_host_matches_windows
 sake::guests dxmenu::any_working_host_matches_windows
 sake::guests dxmenu::the_default_host_matches_windows
 sake::guests dxmenuja::any_working_host_matches_windows
 sake::guests dxmenuja::the_default_host_matches_windows
+sake::guests dxnear::any_working_host_matches_windows
+sake::guests dxnear::the_default_host_matches_windows
 sake::guests dxsound::any_working_host_matches_windows
 sake::guests dxsound::the_default_host_matches_windows
 sake::guests dxutwin::any_working_host_matches_windows

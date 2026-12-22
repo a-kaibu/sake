@@ -7,7 +7,9 @@
  */
 #include "dxmath.h"
 
+#ifndef ROUNDS
 #define ROUNDS 20
+#endif
 #define ONE 0x3F800000u
 #define TWO 0x40000000u
 #define THREE 0x40400000u

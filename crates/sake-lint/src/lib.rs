@@ -21,6 +21,7 @@ mod com;
 mod compat;
 mod contract;
 mod cost;
+mod cpu_approximation;
 mod doc;
 mod dup;
 mod evidence;

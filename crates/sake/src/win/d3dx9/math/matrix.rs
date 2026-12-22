@@ -221,7 +221,7 @@ fn minus([a, b, c, d]: Four, [e, f, g, h]: Four) -> Four {
 ///
 /// 篩型で絞らない: 並びはどの値でも (並べ替えるだけ)
 #[flux_rs::spec(fn(Four) -> Four)]
-const fn halves([a, b, c, d]: Four) -> Four {
+pub(super) const fn halves([a, b, c, d]: Four) -> Four {
     [c, d, a, b]
 }
 
@@ -232,7 +232,7 @@ const fn halves([a, b, c, d]: Four) -> Four {
 ///
 /// 篩型で絞らない: 並びはどの値でも (並べ替えるだけ)
 #[flux_rs::spec(fn(Four) -> Four)]
-const fn neighbours([a, b, c, d]: Four) -> Four {
+pub(super) const fn neighbours([a, b, c, d]: Four) -> Four {
     [b, a, d, c]
 }
 

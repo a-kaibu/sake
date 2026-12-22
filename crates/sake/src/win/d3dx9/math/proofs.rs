@@ -1,0 +1,76 @@
+//! 計算の土台の規則の証明: 旗の合わせ方・符号・並べ替え・まとめて計算する個数。答えのビットは範囲外 (guest/dxmath.golden と
+//! guest/dxnear.golden)。
+
+use sake_cpu::f80::Exceptions;
+use sake_cpu::ieee::Mode;
+
+use super::float::{Floats, Raised};
+use super::matrix::{self, Matrix};
+use super::vector::{Route, bulk};
+use crate::guest::Va;
+
+/// 任意の旗。
+fn any_raised() -> Raised {
+    let sse = Raised::sse(Exceptions::from_bits(kani::any()));
+    sse.with(Raised::x87(Exceptions::from_bits(kani::any())))
+}
+
+/// 合わせた旗はどちらかに在る旗だけで、順によらない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dx_raised_joins() {
+    let (a, b) = (any_raised(), any_raised());
+    let ((sse_a, x87_a), (sse_b, x87_b), (sse, x87)) = (a.registers(), b.registers(), a.with(b).registers());
+    assert_eq!(sse.bits(), sse_a.bits() | sse_b.bits());
+    assert_eq!(x87, x87_a | x87_b);
+    assert_eq!(a.with(b), b.with(a));
+    assert!(!a.with(b).popped());
+}
+
+/// 符号の操作は符号のビットだけに触れ、値の写しは旗だけを足す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dx_signs() {
+    let floats = Floats::new(Mode::NEAREST, 0x027F);
+    let (bits, negative): (u32, bool) = (kani::any(), kani::any());
+    let value = floats.single(bits);
+    assert_eq!(value.bits(), bits);
+    assert_eq!(floats.zero().like(bits).bits(), bits);
+    assert_eq!(value.abs().bits(), bits & 0x7FFF_FFFF);
+    assert_eq!(value.negative(), bits >> 31 == 1);
+    let turned = value.negated_if(negative);
+    assert_eq!(turned.bits() ^ bits, if negative { 0x8000_0000 } else { 0 });
+    assert_eq!(turned.negated_if(negative).bits(), bits);
+    assert_eq!(value.after(any_raised()).bits(), bits);
+}
+
+/// 転置は行と列を入れ替え、並べ替えは二度行うと元に戻る。
+#[kani::proof]
+#[kani::unwind(17)]
+fn d3dx_lanes() {
+    let floats = Floats::new(Mode::NEAREST, 0x027F);
+    let words: [u32; 16] = kani::any();
+    let given = matrix::read(floats, words);
+    let bits = |matrix: Matrix| matrix::flat(matrix).map(|value| value.bits());
+    let turned = bits(matrix::transpose(given));
+    let (row, column): (usize, usize) = (kani::any(), kani::any());
+    kani::assume(row < 4 && column < 4);
+    assert_eq!(turned[row * 4 + column], words[column * 4 + row]);
+    assert_eq!(bits(matrix::transpose(matrix::transpose(given))), words);
+    let twice = |shuffle: fn([super::float::Single; 4]) -> [super::float::Single; 4]| bits(given.map(shuffle).map(shuffle));
+    assert_eq!(twice(matrix::halves), words);
+    assert_eq!(twice(matrix::neighbours), words);
+}
+
+/// まとめて計算する個数は四の倍数で、残りは四つより少ないか、並びが短い。番地は 16 の余りだけで順を決める。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3dx_bulk_elements() {
+    let count: u32 = kani::any();
+    let together = bulk(count);
+    assert!(together <= count && together % 4 == 0);
+    assert_eq!(together == 0, count < 11);
+    assert!(together == 0 || count - together < 4);
+    let address: u32 = kani::any();
+    assert_eq!(Route::of(Va::new(address)) == Route::Aligned, address & 15 == 0);
+}

@@ -84,10 +84,23 @@ static DWORD next(void) {
     return seed;
 }
 
+#ifdef NAN_PAIRS
+static DWORD ordinal;
+static DWORD nans[2];
+#endif
+
 /* 回の番号 round の種類の float の語。 */
 static DWORD number(DWORD round) {
     DWORD bits = next();
     DWORD pick = next();
+#ifdef NAN_PAIRS
+    if (ordinal == nans[0] || ordinal == nans[1]) {
+        ordinal++;
+        return bits | 0x7F800001u;
+    }
+    ordinal++;
+    round = 1;
+#endif
     switch (round % 10u) {
     case 8:
         if (pick % 3u == 0) {
@@ -140,14 +153,26 @@ static DWORD raised(void) {
     return (state & 0x387Fu) << 8 | (mxcsr & 0x3Fu);
 }
 
-/* 関数 about の回 round の引数と入力を作る。四回に一回は、答えの場所を初めの入力と同じにする。 */
+/* 関数 about の回 round の引数と入力を作る。四回に一回は、答えの場所をどれかの入力と同じにする。 */
 static void prepare(const FUNCTION *about, DWORD round) {
     DWORD at = 0;
     DWORD array = 0;
-    DWORD first = 0;
+    DWORD inputs[6];
+    DWORD given = 0;
     DWORD i;
     const char *takes;
     count = 0;
+#ifdef NAN_PAIRS
+    at = 0;
+    for (takes = about->takes + 1; *takes != 0; takes++) {
+        at += *takes == 'M' ? 16u : *takes >= '2' && *takes <= '4' ? (DWORD)(*takes - '0') : *takes == 'f' ? 1u : 0u;
+    }
+    at = about->takes[0] == 'M' ? 16u : at == 0 ? 1u : at;
+    ordinal = 0;
+    nans[0] = next() % at;
+    nans[1] = next() % at;
+    at = 0;
+#endif
     for (takes = about->takes; *takes != 0; takes++) {
         DWORD words = 0;
         DWORD width = 0;
@@ -197,7 +222,7 @@ static void prepare(const FUNCTION *about, DWORD round) {
         if (words != 0) {
             /* 行列の番地が 16 の倍数かで、二つの NaN のどちらが残るかが変わる。 */
             at += round >= 10 ? next() & 3u : 0;
-            first = first == 0 ? (DWORD)&pool[at] : first;
+            inputs[given++] = (DWORD)&pool[at];
             a[count++] = (DWORD)&pool[at];
             for (i = 0; i < words; i++) {
                 pool[at++] = number(round);
@@ -210,14 +235,16 @@ static void prepare(const FUNCTION *about, DWORD round) {
         }
     }
     guarded = 1;
-    if (round % 4u == 3 && first != 0 && about->takes[0] == 'O') {
-        a[0] = first;
+#ifndef NAN_PAIRS
+    if (round % 4u == 3 && given != 0 && about->takes[0] == 'O') {
+        a[0] = inputs[round / 4u % given];
         guarded = 0;
         if (array) {
             a[1] = a[1] > a[3] ? a[1] : a[3];
             a[3] = a[1];
         }
     }
+#endif
     wanted = array ? round % (ELEMENTS + 1) * (a[1] / 4) : about->words;
     filled = at;
     for (i = 0; i < filled; i++) {

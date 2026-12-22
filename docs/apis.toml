@@ -740,6 +740,538 @@ verified = ["asmps10.golden: gray, tint, invert, mask.xyz, underscore, upper, co
 
 [[api]]
 module = "d3dx9"
+name = "D3DXColorAdjustContrast"
+contract = "色の対比を変えた色を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXColorAdjustContrast"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXColorAdjustSaturation"
+contract = "色の彩度を変えた色を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXColorAdjustSaturation"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixAffineTransformation2D"
+contract = "倍率 (x と y に同じ)・回転の中心・角・平行移動を順に合わせた行列を書き、その番地。NULL の部分は無いものとする。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixAffineTransformation2D"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixDeterminant"
+contract = "行列式を x87 の ST(0) に積む。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixDeterminant"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixInverse"
+contract = "逆行列を答えの場所へ、行列式を (出力先が NULL でなければ) 書き、答えの番地。行列式が 0 か NaN なら何も書かず 0。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXMatrixInverse"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixLookAtLH"
+contract = "左手系の視点の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXMatrixLookAtLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixLookAtRH"
+contract = "右手系の視点の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXMatrixLookAtRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixMultiply"
+contract = "二つの行列の積を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixMultiply"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixMultiplyTranspose"
+contract = "二つの行列の積を転置した行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixMultiplyTranspose"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixOrthoLH"
+contract = "幅と高さで決める左手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixOrthoLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixOrthoOffCenterLH"
+contract = "四辺で決める左手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixOrthoOffCenterLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixOrthoOffCenterRH"
+contract = "四辺で決める右手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixOrthoOffCenterRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixOrthoRH"
+contract = "幅と高さで決める右手系の平行な射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixOrthoRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveFovLH"
+contract = "縦の視野の角と比で決める左手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveFovLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveFovRH"
+contract = "縦の視野の角と比で決める右手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveFovRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveLH"
+contract = "幅と高さで決める左手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveOffCenterLH"
+contract = "四辺で決める左手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveOffCenterLH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveOffCenterRH"
+contract = "四辺で決める右手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveOffCenterRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixPerspectiveRH"
+contract = "幅と高さで決める右手系の透視の射影の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixPerspectiveRH"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationAxis"
+contract = "軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXMatrixRotationAxis"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationQuaternion"
+contract = "四元数の回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationQuaternion"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationX"
+contract = "x 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationX"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationY"
+contract = "y 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationY"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationYawPitchRoll"
+contract = "偏揺れ・縦揺れ・横揺れの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationYawPitchRoll"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixRotationZ"
+contract = "z 軸の回りの回転の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixRotationZ"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixScaling"
+contract = "拡大の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixScaling"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixTransformation2D"
+contract = "拡大の中心・向き・倍率、回転の中心・角、平行移動を順に合わせた行列を書き、その番地。NULL の部分は無いものとする。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixTransformation2D"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixTranslation"
+contract = "平行移動の行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixTranslation"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXMatrixTranspose"
+contract = "転置した行列を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXMatrixTranspose"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneFromPointNormal"
+contract = "点を通り法線の向きの平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXPlaneFromPointNormal"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneFromPoints"
+contract = "三点を通る平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXPlaneFromPoints"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneIntersectLine"
+contract = "平面と直線の交点を答えの場所へ書き、その番地。平行か NaN なら何も書かず 0。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXPlaneIntersectLine"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneNormalize"
+contract = "法線の長さを 1 にした平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXPlaneNormalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneTransform"
+contract = "行列で変換した平面を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXPlaneTransform"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXPlaneTransformArray"
+contract = "入力の幅ごとの平面を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXPlaneTransformArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionInverse"
+contract = "四元数の逆を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXQuaternionInverse"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionMultiply"
+contract = "二つの四元数の積を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXQuaternionMultiply"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionNormalize"
+contract = "長さを 1 にした四元数を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXQuaternionNormalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionRotationAxis"
+contract = "軸の回りの回転の四元数を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXQuaternionRotationAxis"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXQuaternionRotationYawPitchRoll"
+contract = "偏揺れ・縦揺れ・横揺れの回転の四元数を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXQuaternionRotationYawPitchRoll"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2Normalize"
+contract = "長さを 1 にしたベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec2Normalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2Transform"
+contract = "行列で変換した点の四成分を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec2Transform"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformArray"
+contract = "入力の幅ごとの点を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec2TransformArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformCoord"
+contract = "行列で変換して w で割った点を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec2TransformCoord"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformCoordArray"
+contract = "入力の幅ごとの点 (w で割る)を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec2TransformCoordArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformNormal"
+contract = "行列で変換した向きを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec2TransformNormal"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec2TransformNormalArray"
+contract = "入力の幅ごとの向きを一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec2TransformNormalArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3Normalize"
+contract = "長さを 1 にしたベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3Normalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3Project"
+contract = "点を世界・視点・射影の行列で変換し、ビューポートの画面の座標にして書き、答えの番地。NULL の行列とビューポートは無いものとする。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3Project"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3Transform"
+contract = "行列で変換した点の四成分を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec3Transform"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformArray"
+contract = "入力の幅ごとの点を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec3TransformArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformCoord"
+contract = "行列で変換して w で割った点を答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3TransformCoord"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformCoordArray"
+contract = "入力の幅ごとの点 (w で割る)を一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3TransformCoordArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformNormal"
+contract = "行列で変換した向きを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec3TransformNormal"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3TransformNormalArray"
+contract = "入力の幅ごとの向きを一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec3TransformNormalArray"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec3Unproject"
+contract = "画面の座標をビューポートと世界・視点・射影の行列で元の座標に戻して書き、答えの番地。NULL の行列とビューポートは無いものとする。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::SingularUnproject",
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec3Unproject"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec4Normalize"
+contract = "長さを 1 にしたベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxnear::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxnear.golden: D3DXVec4Normalize"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec4Transform"
+contract = "行列で変換したベクトルを答えの場所へ書き、その番地。最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec4Transform"]
+
+[[api]]
+module = "d3dx9"
+name = "D3DXVec4TransformArray"
+contract = "入力の幅ごとのベクトルを一つずつ変換して答えの幅ごとに書き、答えの番地。要素の間のバイトと最後のエラーは変えない @test(sake::guests dxmath::the_default_host_matches_windows)"
+unsupported = [
+    "D3dx9Case::UnmaskedFloats",
+]
+verified = ["dxmath.golden: D3DXVec4TransformArray"]
+
+[[api]]
+module = "d3dx9"
 name = "ID3DXBuffer::AddRef"
 contract = "参照を一つ増やし、増やした後の数を返す。 @test(sake::guests asmps10::the_default_host_matches_windows)"
 unsupported = [
