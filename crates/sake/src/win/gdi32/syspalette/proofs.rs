@@ -42,7 +42,7 @@ fn gdi_nearest_entry() {
 #[kani::unwind(1)]
 fn gdi_colorref_drawn() {
     let entries: [u32; 2] = kani::any();
-    let table = [Quad([1, 2, 3, 0]), Quad([4, 5, 6, 0])];
+    let table = [Quad { blue: 1, green: 2, red: 3, reserved: 0 }, Quad { blue: 4, green: 5, red: 6, reserved: 0 }];
     let color: u32 = kani::any();
     let empty: bool = kani::any();
     let got = ColorRef(color).color(&entries, if empty { &[] } else { &table });
@@ -68,13 +68,13 @@ fn gdi_palette_animated() {
     animated(&mut after, start, &words);
     let at: usize = kani::any();
     kani::assume(at < 4);
-    let reached = at >= start && at - start < 2 && before[at] & 1 != 0;
+    let reached = at >= start && at - start < 2 && before[at] & super::PC_RESERVED != 0;
     assert_eq!(after[at], if reached { u32::from_le_bytes(words[at - start]) } else { before[at] });
 }
 
 /// ResizePalette の数: 2 項目から、0 と上限を超える任意の数では変わらず、1・2・4 では前の項目を残して増えた項目が 0 になる。
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(9)]
 fn gdi_palette_resized() {
     let before: [u32; 2] = kani::any();
     let refused: u32 = kani::any();

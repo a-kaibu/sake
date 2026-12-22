@@ -298,7 +298,7 @@ folders_wide_errors	1	全てのエラーの値と記憶域の失敗
 fpu_words_round_trip	9	全ての制御語・状態語・タグ語、積む値は全ての 80 ビットの値 (積む前の中身は FNINIT の 0)
 full_name_fresh_errors	10	full_name_fresh: version・usp10・user32 と 7 バイトまでの任意の名前
 gdi_batch_step	1	GdiSetBatchLimit: 1 から 20 の任意の今の数と、任意の 32 ビットの引数
-gdi_bitmap_dimension	3	任意の大きさと、覚えていないとき
+gdi_bitmap_dimension	9	任意の大きさと、覚えていないとき
 gdi_bitmap_format	1	CreateBitmap の形式: 任意の 32 ビットの planes とビット数
 gdi_bitmap_size	1	ビットマップの大きさの読み方: 任意の 32 ビットの幅と高さ
 gdi_bitmap_stride	1	BITMAP の行の幅: 任意の行の幅と幅、32 以下のビット数
@@ -324,7 +324,7 @@ gdi_colorref_drawn	1	DC のブラシとペンの色: 任意の 32 ビットの C
 gdi_colorref_kinds	1	全ての 32 ビットの COLORREF と全ての赤・緑・青
 gdi_coverage_level	1	全ての 32 ビットの重みつきの数
 gdi_deleted_font_object	1	DC に選んだままか否かの両方。消したフォントの GetObjectA の答え (0 か拒む)。オブジェクトの表の探索を除く
-gdi_deletion	1	オブジェクトの種類と、選ばれているかの全ての組
+gdi_deletion	5	オブジェクトの種類と、選ばれているかの全ての組
 gdi_device_pixels_spare	10	draw::device_pixels: 幅と高さ 1..=4、上の 8 ビットの有無、形式、ハンドル (全 u32)
 gdi_dialog_charset	1	両方のコードページ
 gdi_dialog_pitch	1	三つの訳と両方のコードページと幅の全ての組
@@ -374,7 +374,7 @@ gdi_outline_fits	1	任意の全体の大きさと出力先の大きさ。書く�
 gdi_outline_language	1	二つの既定のコードページ。932 は 0x411、1252 は 0x409
 gdi_outline_scaled	1	任意の符号付き 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。最も近い画素 (半分は 0 から遠い方) で、0 の em は断ること。面の表の探索を除く
 gdi_palette_animated	5	任意の 4 項目と 2 つの色、0 から 5 の始まり
-gdi_palette_resized	5	任意の 2 項目、断る任意の数、数 1・2・4
+gdi_palette_resized	9	任意の 2 項目、断る任意の数、数 1・2・4
 gdi_pixels_as_float	5	全ての 32 ビットの画素の数
 gdi_point_counts	4	任意の 3 つの数
 gdi_rect_membership	6	GDI.RGN.RECT: 任意の i32 の対角二点と判定点。正規化後の半開区間と空判定。ハンドル操作を除く

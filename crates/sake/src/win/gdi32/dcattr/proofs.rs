@@ -97,7 +97,7 @@ fn gdi_kept_attributes() {
 
 /// ビットマップの覚え書きの大きさは、覚えていれば任意のその値、覚えていなければ (0, 0)。
 #[kani::proof]
-#[kani::unwind(3)]
+#[kani::unwind(9)]
 fn gdi_bitmap_dimension() {
     let size: [i32; 2] = kani::any();
     assert_eq!(told_dimension(Some(&size)), size);

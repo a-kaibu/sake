@@ -10,7 +10,7 @@ use crate::win::gdi32::text::font::{FACE_LEN, Font};
 
 /// 消すときの答え: ペン・フォント・色空間・ブラシ・パレット・1×1 のビットマップと無いハンドルの、標準か・選んであるか・消したかの全ての組。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(5)]
 fn gdi_deletion() {
     let (stock, in_use, dead, held): (bool, bool, bool, bool) = kani::any();
     let life = if dead { Life::Deleted } else { Life::Live };
