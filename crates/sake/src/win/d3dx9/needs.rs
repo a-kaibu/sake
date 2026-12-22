@@ -81,7 +81,7 @@ pub(super) fn floats(ctx: &mut Ctx<'_, '_, D3dx9>, api: &'static str) -> Result<
 /// # 契約
 /// - 拒む: スレッドの状態が無ければ `End`
 /// - 後: 欄の順に、xmm5 の二つと xmm6 の二つ @test(sake::guests dxnear::the_default_host_matches_windows)
-/// - 変える: ctx
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 欄はどの値でも (読むだけ)
