@@ -7,7 +7,7 @@
  * 所は `%*`、他の印字できない単位は `{16 進}`。
  *
  * `file <パス>=<結果>`: `c:` の後の長さ 0 から 4 の列と `\\` の後の長さ 0 から 3 の列の全て (字は `a#?%.\/ `) と、手で選んだパスの
- * UrlApplyScheme(URL_APPLY_GUESSFILE)。`long <長さ>`: 長い URL。どの呼び出しも前に最後のエラーを 1234 にし、変わっていれば `!<値>`。
+ * UrlApplyScheme(URL_APPLY_GUESSFILE)。`name`・`host`: スキームの名前と宛先の形ごとの UrlGetPart の部分 1 から 6。`long <長さ>`: 長い URL。どの呼び出しも前に最後のエラーを 1234 にし、変わっていれば `!<値>`。
  */
 #ifndef SAKE_GUEST_URLCHARS_H
 #define SAKE_GUEST_URLCHARS_H
@@ -70,6 +70,17 @@ static const Shape SHAPES[] = {
     {"file", "c:\\a@b", APPLY + 4u},
     {"file-unc", "\\\\a@b", APPLY + 4u},
     {"file-end", "c:\\a@", APPLY + 4u},
+    {"unc-end", "\\\\a\\@", APPLY + 4u},
+    {"unc-drive", "\\\\@:b", APPLY + 4u},
+    {"unc-second", "\\\\@a", APPLY + 4u},
+    {"fragment", "c:\\a.htm#b@c", APPLY + 4u},
+    {"fragment-end", "c:\\a?#b@", APPLY + 4u},
+    {"extension-dot", "c:\\a@htm#b", APPLY + 4u},
+    {"extension-first", "c:\\a.@tm#b", APPLY + 4u},
+    {"extension-last", "c:\\a.ht@#b", APPLY + 4u},
+    {"bracket", "http://[a@b]:1/", 2},
+    {"bracket-after", "http://[a]@b", 2},
+    {"bracket-port", "http://[a]@b", 5},
 };
 static const char ALPHABET[] = {'a', '#', '?', '%', '.', '\\', '/', ' '};
 static const char *const PATHS[] = {
@@ -78,6 +89,16 @@ static const char *const PATHS[] = {
     "c:\\a.ht#b", "c:\\.htm#b", "c:.htm#b", "\\\\s\\a.htm#b", "\\\\s\\a#b", "c:/a.htm#b", "file://c:\\a.htm#b", "file:\\\\\\c:\\a", "file:///c:\\a#b",
     "file:c:\\a", "file:/c:\\a", "file://s\\a", "file:////s/a", "FILE://\\\\s\\a", "c:\\a\\..\\b", "c:\\..\\b", "c:\\a\\.\\b", "c:\\a\\b\\..", "\\\\s\\..\\b",
     "c:\\%41", "c:\\%zz", "c:\\a b\\c", "c:\\a?b?c", "c:|\\a", "c|\\a", "c:\\ a", "c:\\a ", "c:\\\\a", "\\\\?\\c:\\a", "\\\\.\\a", "\\\\s", "\\\\s\\", "\\\\\\a",
+};
+static const char *const NAMES[] = {
+    "ftp", "http", "gopher", "mailto", "news", "nntp", "telnet", "wais", "file", "mk", "https", "shell", "snews", "local", "javascript", "vbscript",
+    "about", "res", "MAILTO", "Http", "hcp", "ms-its", "ms-help", "ms-shell-rooted", "ms-shell-idlist", "search", "search-ms", "knownfolder", "urn",
+    "data", "ws", "wss", "sip", "tel", "ldap", "mms", "rtsp", "irc", "imap", "pop", "smb", "ssh", "httpx", "aa",
+};
+static const char *const HOSTS[] = {
+    "http://[::1", "http://[::1]", "http://[::1]x:80/", "http://a[b]:80", "http://a[b:c]:80", "http://u:p@[::1]:80", "http://[]:1", "http://[a:b/c]:d",
+    "http://[a@b]:1", "http://[:@h:1", "file://[::1]/a", "http://a:b:c@d:e:f/", "http://@h", "http://:@h", "http://h:", "http://@", "http://a@:1", "http://",
+    "http://:1", "ftp://u@h@i:1", "news://h/a?b", "news:a?b", "http:\\/h", "http:/\\h", "HTTP://H:1/A?B#C", "http://h#a?b", "http://h/#a?b#c", "x?y", "?", "#?a",
 };
 static const DWORD LENGTHS[] = {30, 31, 32, 33, 62, 63, 64, 65, 126, 127, 128, 129, 254, 255, 256, 257, 258, 259, 260, 261, 262, 2047, 2048, 2075, 2076, 2077,
                                 2078, 2079, 2080, 2081, 2082, 2083, 2084, 2085, 2100, 4095, 4096, 4097, 5000};
@@ -240,6 +261,35 @@ static void file(const char *path) {
     put("\r\n");
 }
 
+/* URL の部分 1 から 6 */
+static void parts(const char *name, const char *text, const char *tail) {
+    DWORD at = 0;
+    DWORD part;
+    while (*text != 0) {
+        url[at] = (TCH)(unsigned char)*text;
+        at++;
+        text++;
+    }
+    while (*tail != 0) {
+        url[at] = (TCH)(unsigned char)*tail;
+        at++;
+        tail++;
+    }
+    url[at] = 0;
+    text_len = 0;
+    for (part = 0; part < at; part++) {
+        add(0, (char)url[part]);
+    }
+    put(name);
+    put(texts[0]);
+    for (part = 1; part <= 6; part++) {
+        ask(0, part, 0, 0);
+        put(" ");
+        put(texts[0]);
+    }
+    put("\r\n");
+}
+
 static void files(const char *prefix, DWORD longest) {
     char path[8];
     DWORD len;
@@ -307,6 +357,13 @@ void entry(void) {
     }
     for (i = 0; i < COUNT(PATHS); i++) {
         file(PATHS[i]);
+    }
+    for (i = 0; i < COUNT(NAMES); i++) {
+        parts("name ", NAMES[i], "://u:p@h:9/x?y#z");
+        parts("name ", NAMES[i], ":x?y#z");
+    }
+    for (i = 0; i < COUNT(HOSTS); i++) {
+        parts("host ", HOSTS[i], "");
     }
     files("c:", 4);
     files("\\\\", 3);
