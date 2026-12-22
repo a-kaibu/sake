@@ -179,6 +179,15 @@
 - 長さを今の位置にする: 縮める (10 バイトを位置 4 で 4 に)、同じ長さ、伸ばす (位置 0x20 で 0x20 に、増えたバイトは 0) のどれも TRUE で、位置は動かさず、最後のエラーは変えない。
 - GENERIC_READ だけのハンドルは FALSE と ERROR_ACCESS_DENIED (長さも位置も変えない)。閉じたハンドルと無いハンドル (0x1234) は FALSE と ERROR_INVALID_HANDLE。
 
+## SetThreadIdealProcessor (guest/idealproc.golden・idealmove.golden、808、2026-12-21、体験版 113f)
+
+- 前の望みの CPU を返し、最後のエラーを変えない。始めの値は Windows が割り当て、実行ごとに変わる。
+- 割り当てのマスクの中の番号だけを覚える。マスクの外・CPU の数以上 64 以下の番号は問うだけ。65 以上は 0xFFFFFFFF と
+  ERROR_INVALID_PARAMETER。
+- ハンドルを番号より先に調べる: NULL・現在のプロセスの疑似ハンドルは 0xFFFFFFFF と ERROR_INVALID_HANDLE。終わったスレッドも生きているスレッドと同じに答える。
+- SetThreadAffinityMask が望みの CPU を外すと、マスクの中の CPU へ移る。初めの 4 つの CPU では、0 からは 2・1・3、1 からは 3・0・2、
+  2 からは 1・3・0、3 からは 0・2・1 の順で初めにマスクに入るもの。マスクを広げても戻らない。
+
 ## UnhandledExceptionFilter (guest/uef.golden、808、2026-12-21、体験版 0b71)
 
 - 置いた関数を渡した EXCEPTION_POINTERS で一度呼び、答えが -1 なら -1、他 (0・1・2・-2) は 1 を返す。例外の番号には依らない。関数が無ければ 1。最後のエラーは変えない。

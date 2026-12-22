@@ -285,6 +285,7 @@ pub fn find(module: Dll, name: &str) -> Option<&'static Api> {
 pub static ORDINALS: &[(Dll, u16, &str)] = &[
     (Dll::Comctl32, 17, "InitCommonControls"),
     (Dll::Dsound, 1, "DirectSoundCreate"),
+    (Dll::Dsound, 2, "DirectSoundEnumerateA"),
     (Dll::Dsound, 11, "DirectSoundCreate8"),
     (Dll::Oleaut32, 418, "OleLoadPicture"),
     (Dll::Ws2_32, 111, "WSAGetLastError"),
