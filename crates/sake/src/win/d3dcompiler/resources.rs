@@ -8,6 +8,10 @@ use super::body::{Body, Place};
 /// 型の数の上限。壊れた区画の、自分に戻る型をたどり続けないために置く。
 const TYPES: usize = 1 << 16;
 
+/// 記録の大きさの並び (頭・定数バッファ・割り当て・変数・型・構造体の要素) の、版 5.0 の印 `RD11`。
+const RD11: u32 = 0x3131_4452;
+/// 版 5.1 の、記録の大きさの並びの印。
+const RANGED: u32 = 0x2544_1313;
 /// D3D_CT_INTERFACE_POINTERS (インターフェイスの変数の入る定数バッファ)。
 const INTERFACE_POINTERS: u32 = 2;
 
@@ -247,7 +251,7 @@ pub(super) fn read_binding(body: &Body<'_>, spaced: bool, at: u32) -> Option<Bin
 /// 反映の情報の区画 `body` を読む。
 ///
 /// # 契約
-/// - 拒む: 区画の外を指すか、型が多すぎれば `None`
+/// - 拒む: 区画の外を指すか、型が多すぎるか、記録の大きさの並びが版のとおりでなければ (Windows は書かれた大きさで表を読む)、`None`
 /// - 後: 区画のとおりの、記録の順の定数バッファ・変数・型・割り当て @test(sake::guests d3dreflect::the_default_host_matches_windows) @test(sake::guests d3dreflectkin::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 中身はどの値でも (壊れた区画を拒むのが仕事)
@@ -257,6 +261,12 @@ pub(super) fn read_resources(body: &Body<'_>) -> Option<Resources> {
     let model = version & 0xFFFF;
     let long = model >= 0x500;
     let spaced = model >= 0x501;
+    let tags = if spaced { [RD11, RANGED] } else { [RD11, RD11] };
+    let layout = |tag: u32| body.words(28) == Some([tag, 60, 24, if spaced { 40 } else { 32 }, 40, 36, 12]);
+    let standard = if long { tags.map(layout).contains(&true) } else { !matches!(body.word(28), Some(RD11 | RANGED)) };
+    if !standard {
+        return None;
+    }
     let mut read = Resources { creator: Some(body.place(creator)?), flags, slots: if long { body.word(56)? } else { 0 }, ..Resources::default() };
     let mut pending = Pending::default();
     for index in 0..buffers {

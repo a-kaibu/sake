@@ -76,12 +76,11 @@ fn small(value: u32) -> Option<String> {
 pub(super) fn number(numbers: Numbers, hex: bool, value: u32) -> String {
     let edge = matches!(value >> 23 & 0xFF, 0 | 0xFF) && value << 1 != 0;
     let found = match numbers {
-        _ if hex => None,
+        Numbers::Float => Some(single(value)),
         Numbers::Int => small(value),
-        Numbers::Guess if edge || value == 0 => small(value),
-        Numbers::Float | Numbers::Guess => Some(single(value)),
+        Numbers::Guess => if edge || value == 0 { small(value) } else { Some(single(value)) },
     };
-    found.unwrap_or_else(|| format!("0x{value:08x}"))
+    found.filter(|_| !hex).unwrap_or_else(|| format!("0x{value:08x}"))
 }
 
 /// 1 語をそのままの整数で書いた字 (`%d`)。

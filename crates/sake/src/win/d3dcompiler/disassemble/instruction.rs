@@ -57,6 +57,17 @@ pub(super) const fn nibble(bits: u32) -> i32 {
     (bits << 28).cast_signed() >> 28
 }
 
+/// 同じ種類の修飾の、数と最後の値 `kept` に、次の値 `value` を重ねたもの。
+///
+/// # 契約
+/// - 後: 数は 1 増え、値は `value` @test(sake::guests d3dasm::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどれでも
+#[flux_rs::spec(fn((usize, u32), u32) -> (usize, u32))]
+const fn again(kept: (usize, u32), value: u32) -> (usize, u32) {
+    (kept.0.saturating_add(1), value)
+}
+
 impl Extras {
     /// 頭の語 `token` に続く修飾の語を [`EXTRAS`] 個まで読む。
     ///
@@ -76,13 +87,13 @@ impl Extras {
                 break;
             }
             more = words.next()?;
-            let kept = match more & 0x3F {
-                1 => &mut extras.offsets,
-                2 => &mut extras.dimensions,
-                3 => &mut extras.components,
-                _ => continue,
-            };
-            *kept = (kept.0.saturating_add(1), more >> 6);
+            let value = more >> 6;
+            match more & 0x3F {
+                1 => extras.offsets = again(extras.offsets, value),
+                2 => extras.dimensions = again(extras.dimensions, value),
+                3 => extras.components = again(extras.components, value),
+                _ => {}
+            }
         }
         Ok(extras)
     }
@@ -168,12 +179,15 @@ pub(super) fn write(words: &mut Code<'_>, text: &mut Text, look: Look, (number, 
     }
     text.mark(OPCODE, &name);
     if token >> 19 & 0xF != 0 {
-        let exact: String = ["x", "y", "z", "w"].into_iter().zip(19..).filter(|&(_, bit)| token >> bit & 1 != 0).map(|(component, _)| component).collect();
+        let exact = names::raised(token >> 19, &[(0, "x"), (1, "y"), (2, "z"), (3, "w")]).concat();
         text.push(" [");
         text.mark(OPCODE, "precise");
-        text.push("(");
-        text.mark(LITERAL, &exact);
-        text.push(")]");
+        if token >> 19 & 0xF != 0xF {
+            text.push("(");
+            text.mark(LITERAL, &exact);
+            text.push(")");
+        }
+        text.push("]");
         text.mark(OPCODE, "");
     }
     text.push(&extras.lists());

@@ -3,7 +3,7 @@
 //! - スライスの繰り返しに、組の形の閉包の filter と組の形の閉包の map を一つの行で続ける
 //!   (`edges.iter().enumerate().filter(|(_, (root, _))| *root).map(|(index, _)| index)`): flux-infer の projections.rs が
 //!   「impossible case reached」で止まった (根の DLL を選ぶ、kernel32/dynamic/leave.rs)。`Option` の filter と map、
-//!   キーだけの繰り返し (`keys()`) は止まらない。for 文と if で集める。
+//!   キーだけの繰り返し (`keys()`) は止まらない。for 文と if で集める。zip で組にした並びも同じ (d3dcompiler/disassemble/instruction.rs)。
 //! - スライスの繰り返しに、閉包の filter と、閉包の filter_map か写し (copied・cloned) を一つの行で続ける
 //!   (`chunks.iter().filter(|chunk| chunk.tag != tag).filter_map(|chunk| ..)`、`.filter(|chunk| ..).copied().collect()`): 同じく
 //!   projections.rs が止まった (シェーダーの入れ物に残す区画を選ぶ、d3dcompiler/api.rs)。for 文と if で集める。
@@ -38,7 +38,7 @@ use crate::{Repo, Report};
 /// # 契約
 /// - 後: 止まる形の行なら、その理由
 fn chained(line: &str) -> Option<&'static str> {
-    let filtered = [".iter().filter(|(", ".enumerate().filter(|("].iter().find_map(|mark| line.split_once(mark));
+    let filtered = [".iter().filter(|(", ".enumerate().filter(|(", ").filter(|&("].iter().find_map(|mark| line.split_once(mark));
     if filtered.is_some_and(|(_, rest)| rest.contains(".map(|(")) {
         return Some("組の形の閉包の filter の後に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
     }
@@ -229,6 +229,12 @@ fn broken(container: &Container, tag: u32) -> Vec<Chunk> {
 }
 ";
 
+const ZIPPED: &str = "
+fn broken(token: u32) -> String {
+    [1, 2].into_iter().zip(19..).filter(|&(_, bit)| token >> bit & 1 != 0).map(|(name, _)| name).collect()
+}
+";
+
 const FLATTENED: &str = "
 fn broken(open: &mut Vec<usize>, edges: &[Vec<usize>], at: usize) {
     open.extend(edges.get(at).into_iter().flatten().copied());
@@ -366,6 +372,11 @@ pub(super) fn looked_up(repo: &mut Repo) {
     repo.append("crates/sake/src/win/d3dcompiler/api.rs", LOOKED_UP);
 }
 
+/// 自己試験: 立っているビットの要素を、ビットの番号と組にして選ぶ。
+pub(super) fn zipped(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/d3dcompiler/disassemble/instruction.rs", ZIPPED);
+}
+
 /// 自己試験: 辿る DLL を、平らにして写して積む。
 pub(super) fn flattened(repo: &mut Repo) {
     repo.append("crates/sake/src/win/modules.rs", FLATTENED);
@@ -418,7 +429,7 @@ pub(super) fn guarded(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, DIVIDED, FATAL, FLATTENED, GUARDED, JOINED, LOOKED_UP, NUMBERED, PICKED, PREFIXED, REMEMBERED, RUNS, SELECTED, check};
+    use super::{COLOURED, DEEP, DIVIDED, FATAL, FLATTENED, GUARDED, JOINED, LOOKED_UP, NUMBERED, PICKED, PREFIXED, REMEMBERED, RUNS, SELECTED, ZIPPED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -429,7 +440,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FATAL, PICKED, LOOKED_UP, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, DIVIDED, PREFIXED, RUNS, GUARDED] {
+        for text in [SELECTED, FATAL, PICKED, LOOKED_UP, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, DIVIDED, PREFIXED, RUNS, GUARDED, ZIPPED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }

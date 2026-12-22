@@ -9,7 +9,8 @@ use super::super::resources::{Binding, Buffer, Resources, Type, Variable};
 use super::super::signature::Parameter;
 use super::bindings;
 use super::labels::{self, Side};
-use super::{Look, Stop};
+use super::text::{LITERAL, Text};
+use super::{Look, Stop, Style};
 
 /// 反映の情報の無いシェーダーの作り手。
 const CREATOR: &[u8] = b"Microsoft (R) D3D Shader Disassembler";
@@ -108,7 +109,7 @@ impl Members<'_> {
         self.notes.push(format!("// Offset: {place}\n").as_bytes());
     }
 
-    /// 番号 `kind` の型の、`depth` 段の変数 `label` を書く。`base` は持ち主の位置、`size` は変数の大きさと使わない印。
+    /// 番号 `kind` の型の、`depth` 段の変数 `label` を書く。`start` は位置、`note` は変数の位置の注釈 (構造体の中なら `None` で、位置だけを書く)。
     ///
     /// # 契約
     /// - 変える: self
@@ -117,13 +118,13 @@ impl Members<'_> {
     /// - 失敗: 変えうる self — 途中まで書く
     ///
     /// 篩型で絞らない: 型はどの値でも。構造体の深さは読むときの型の数の上限で限る
-    #[flux_rs::spec(fn(&mut Self, usize, &[u8], (usize, bool, u32, &str)) -> Result<(), Stop>)]
-    fn member(&mut self, kind: usize, label: &[u8], (depth, first, start, size): (usize, bool, u32, &str)) -> Result<(), Stop> {
+    #[flux_rs::spec(fn(&mut Self, usize, &[u8], (usize, bool, u32, Option<&str>)) -> Result<(), Stop>)]
+    fn member(&mut self, kind: usize, label: &[u8], (depth, first, start, note): (usize, bool, u32, Option<&str>)) -> Result<(), Stop> {
         let types = self.types;
         let found = types.get(kind).ok_or(Stop::Strange)?;
         let [class, base, rows, columns, elements, _] = found.shape;
         let indent = indent(depth);
-        let place = format!("{start:>4}{size}");
+        let place = note.map_or_else(|| format!("{start:>4}"), str::to_owned);
         if mem::take(&mut self.opened) || class == labels::STRUCT && !first {
             self.notes.line(&indent);
         }
@@ -147,7 +148,7 @@ impl Members<'_> {
         self.opened = true;
         for (number, (label, kind)) in found.members.iter().enumerate() {
             let offset = types.get(*kind).ok_or(Stop::Strange)?.offset;
-            self.member(*kind, &label.text, (deeper, number == 0, start.wrapping_add(offset), ""))?;
+            self.member(*kind, &label.text, (deeper, number == 0, start.wrapping_add(offset), None))?;
         }
         self.notes.line("");
         self.finish(&[indent.as_bytes(), b"} "].concat(), label, elements, &place);
@@ -160,20 +161,26 @@ impl Members<'_> {
 /// # 契約
 /// - 変える: notes
 /// - 拒む: 大きさが 4 の倍数でない (Windows は書いていないメモリも書く) か、入れ物の外を指せば [`Stop::Strange`]
-/// - 後: 4 語ずつの 16 進の行。初期値が無いか空なら何も書かない @test(sake::guests d3dasmhead::the_default_host_matches_windows)
+/// - 後: 4 語ずつの (色の文なら色の付いた) 16 進の行。初期値が無いか空なら何も書かない @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 /// - 失敗: 変えうる notes — 途中まで書く
 ///
 /// 篩型で絞らない: 位置も大きさもどの値でも
-#[flux_rs::spec(fn(&mut Notes, &[u8], &Variable) -> Result<(), Stop>)]
-fn write_initial(notes: &mut Notes, bytes: &[u8], variable: &Variable) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Notes, &[u8], &Variable, Look) -> Result<(), Stop>)]
+fn write_initial(notes: &mut Notes, bytes: &[u8], variable: &Variable, look: Look) -> Result<(), Stop> {
     let Some(Place(at)) = variable.initial else { return Ok(()) };
     let [start, size] = [at, variable.size].map(usize::try_from);
     let (Ok(start), Ok(size)) = (start, size) else { return Err(Stop::Strange) };
     let bytes = bytes.get(start..).and_then(|rest| rest.get(..size)).ok_or(Stop::Strange)?;
-    let (words, []) = bytes.as_chunks::<4>() else { return Err(Stop::Strange) };
+    let (words, rest) = bytes.as_chunks::<4>();
+    if !rest.is_empty() {
+        return Err(Stop::Strange);
+    }
     for (number, row) in words.chunks(4).enumerate() {
-        let row = row.iter().map(|&word| format!("0x{:08x} ", u32::from_le_bytes(word))).collect::<Vec<_>>().concat();
-        notes.line(&[if number == 0 { "      = " } else { "        " }, &row].concat());
+        let mut shown = Text::new(look.has(Style::Colored));
+        shown.mark(LITERAL, &row.iter().map(|&word| format!("0x{:08x} ", u32::from_le_bytes(word))).collect::<Vec<_>>().concat());
+        notes.push(if number == 0 { b"//      = " } else { b"//        " });
+        notes.push(&shown.finish());
+        notes.push(b"\n");
     }
     Ok(())
 }
@@ -183,12 +190,12 @@ fn write_initial(notes: &mut Notes, bytes: &[u8], variable: &Variable) -> Result
 /// # 契約
 /// - 変える: notes
 /// - 拒む: 読めない型か初期値なら [`Stop::Strange`]
-/// - 後: 種類と名前、変数ごとの宣言・位置・大きさ・使わない印・初期値。変数の無いバッファは書かない @test(sake::guests d3dasmhead::the_default_host_matches_windows)
+/// - 後: 種類と名前、変数ごとの宣言・位置・大きさ・使わない印・初期値。変数の無いバッファは書かない。インターフェイスのバッファの使わない変数は、位置と大きさが N/A で、初期値を書かない @test(sake::guests d3dasmhead::the_default_host_matches_windows)
 /// - 失敗: 変えうる notes — 途中まで書く
 ///
 /// 篩型で絞らない: バッファはどの値でも
-#[flux_rs::spec(fn(&mut Notes, &[u8], &Resources, &Buffer) -> Result<(), Stop>)]
-fn write_buffer(notes: &mut Notes, bytes: &[u8], resources: &Resources, buffer: &Buffer) -> Result<(), Stop> {
+#[flux_rs::spec(fn(&mut Notes, &[u8], &Resources, &Buffer, Look) -> Result<(), Stop>)]
+fn write_buffer(notes: &mut Notes, bytes: &[u8], resources: &Resources, buffer: &Buffer, look: Look) -> Result<(), Stop> {
     let variables = resources.variables.get(buffer.variables.clone()).ok_or(Stop::Strange)?;
     if variables.is_empty() {
         return Ok(());
@@ -198,9 +205,13 @@ fn write_buffer(notes: &mut Notes, bytes: &[u8], resources: &Resources, buffer: 
     notes.line("");
     let mut members = Members { notes: &mut *notes, types: &resources.types, opened: false };
     for (number, variable) in variables.iter().enumerate() {
-        let size = format!(" Size: {:>5}{}", variable.size, if variable.flags & 2 == 0 { " [unused]" } else { "" });
-        members.member(variable.kind, &variable.name.text, (0, number == 0, variable.start, &size))?;
-        write_initial(members.notes, bytes, variable)?;
+        let unused = if variable.flags & 2 == 0 { " [unused]" } else { "" };
+        let absent = buffer.kind == labels::INTERFACES && !unused.is_empty();
+        let note = if absent { format!(" N/A Size:   N/A{unused}") } else { format!("{:>4} Size: {:>5}{unused}", variable.start, variable.size) };
+        members.member(variable.kind, &variable.name.text, (0, number == 0, variable.start, Some(&note)))?;
+        if !absent {
+            write_initial(members.notes, bytes, variable, look)?;
+        }
     }
     notes.line("");
     notes.line(" }");
@@ -294,7 +305,7 @@ pub(in super::super) fn heading(shader: &Reflection, container: &Container, comm
             notes.line("");
         }
         for buffer in &found.buffers {
-            write_buffer(&mut notes, &container.bytes, found, buffer)?;
+            write_buffer(&mut notes, &container.bytes, found, buffer, look)?;
         }
         if !found.bindings.is_empty() {
             write_bindings(&mut notes, &found.bindings, look.ranged);

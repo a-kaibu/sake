@@ -118,6 +118,7 @@ mod chains;
 mod copies;
 mod guards;
 mod lending;
+mod picks;
 mod slices;
 mod lines;
 
@@ -320,7 +321,6 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         if !checked || path.starts_with("crates/sake-lint/") {
             continue;
         }
-        guards::check(path, text, report);
         // cargo flux が見るのは印のある crate の、試験でない所だけ。
         if fluxed(repo, path) && !path.ends_with("/tests.rs") {
             copies::check(path, text, report);
@@ -328,8 +328,9 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
                 report.add(path, at.saturating_add(1), "繰り返しを Result に入れて返すと Flux が ICE で止まる (impossible case reached。集めた Vec を返す)");
             }
         }
-        lending::check(path, text, report);
-        slices::check(path, text, report);
+        for check in [guards::check, lending::check, picks::check, slices::check] {
+            check(path, text, report);
+        }
         let lines: Vec<&str> = text.lines().collect();
         chains::check(path, &lines, report);
         for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {

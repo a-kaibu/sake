@@ -2510,7 +2510,7 @@ unsupported = [
     "D3dcompilerCase::OldProgram",
     "D3dcompilerCase::StrangeProgram",
 ]
-verified = ["d3dasmargs.golden: faults, size", "d3dasm.golden: ==", "d3dasmdcl.golden: ==", "d3dasmflags.golden: flags, version, comments", "d3dasmhead.golden: signature, statistics, features, bindings, buffers"]
+verified = ["d3dasmargs.golden: faults, size", "d3dasm.golden: ==", "d3dasmdcl.golden: ==", "d3dasmflags.golden: ==", "d3dasmhead.golden: =="]
 
 [[api]]
 module = "d3dcompiler"

@@ -7,6 +7,8 @@ use super::names;
 pub(super) const STRUCT: u32 = 5;
 /// インターフェイスの種類の番号 (D3D_SVC_INTERFACE_POINTER)。
 pub(super) const POINTER: u32 = 7;
+/// インターフェイスのバッファの種類の番号 (D3D_CT_INTERFACE_POINTERS)。
+pub(super) const INTERFACES: u32 = 2;
 /// レジスタに載らない要素の、レジスタの番号。
 const NOWHERE: u32 = u32::MAX;
 
@@ -61,7 +63,7 @@ pub(super) const fn buffer(kind: u32) -> &'static str {
     match kind {
         0 => "cbuffer ",
         1 => "tbuffer ",
-        2 => "interfaces ",
+        INTERFACES => "interfaces ",
         3 => "Resource bind info for ",
         _ => "<unknown buffer type> ",
     }

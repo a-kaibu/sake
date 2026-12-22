@@ -10,7 +10,7 @@ use super::code::Code;
 use super::{Look, Stop};
 
 /// 宣言の後ろに付く、読み書きの仕方の印: 頭の語のビットの位置と字。
-const ACCESS: [(u32, &str); 3] = [(16, "_glc"), (17, "_rov"), (23, "_opc")];
+const ACCESS: [(u32, &str); 3] = [(16, "_glc"), (23, "_opc"), (17, "_rov")];
 /// 全体の旗: 頭の語のビットの位置と名前 (書く順)。
 const GLOBAL_FLAGS: [(u32, &str); 9] = [
     (11, "refactoringAllowed"),
