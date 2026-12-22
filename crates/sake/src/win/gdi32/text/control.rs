@@ -1,7 +1,8 @@
 //! DrawTextW が制御文字に付ける幅。
 //!
-//! 808 の日本語版 Windows (guest/wiztext.ja-golden) で、書体と大きさごとに 1 から 0x1F と 0x7F を一文字ずつ測った。タブと CR と LF は文字ではなく
-//! 位置と行を変えるので、ここでは断る。幅の表 (`OUT_DIR/control_table.rs`) は build.rs が作る。
+//! 808 の日本語版 Windows (guest/wiztext.ja-golden) で、書体と大きさごとに 1 から 0x1F と 0x7F を一文字ずつ測った。幅の表
+//! (`OUT_DIR/control_table.rs`) は build.rs が作る。DrawTextW ではタブと CR と LF は文字ではなく位置と行を変える。GetTextExtentPoint32W では
+//! 幅が無い (guest/wraptext.ja-golden の lines と tabs、普通の太さの 12 と太字の 16)。
 
 include!(concat!(env!("OUT_DIR"), "/control_table.rs"));
 
@@ -22,6 +23,17 @@ const fn slot(unit: u16) -> Option<u8> {
         }
         _ => None,
     }
+}
+
+/// 大きさ `ppem` と合成の太字 `bold` の書体で、GetTextExtentPoint32W の文字 `unit` が幅の無いタブ・CR・LF か。
+///
+/// # 契約
+/// - 後: 測った普通の太さの 12 と太字の 16 の、タブ・CR・LF なら真 @kani(gdi_control_flat) @test(sake::guests wraptext_matches_japanese_windows)
+///
+/// 篩型で絞らない: 大きさと文字はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, bool, u16) -> bool)]
+pub(super) const fn is_flat(ppem: u32, bold: bool, unit: u16) -> bool {
+    matches!((ppem, bold), (12, false) | (16, true)) && matches!(unit, 0x09 | 0x0A | 0x0D)
 }
 
 /// 大きさ `ppem` (0 はビットマップの書体) と合成の太字 `bold` の書体での、制御文字 `unit` の幅。

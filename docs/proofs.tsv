@@ -110,6 +110,7 @@ gdi_bytecode_ops	1	任意の命令のバイト。積む命令の数と語の別�
 gdi_bytecode_scaled	3	任意の 16 ビットの値と 255 画素までの大きさと、割る数 256・65536。半分を上へ丸めた最も近い整数で、0 の割る数と溢れは断ること
 gdi_bytecode_values	1	任意の 32 ビットの二つの値。比べる・足す・引く・反対・切り捨て・切り上げが仕様の通り
 gdi_color_entries	1	任意の始まりと数と色表の長さ。DC の検査とゲストの読み書きを除く
+gdi_control_flat	1	全ての大きさ・太字・文字
 gdi_control_slot	1	全ての文字の組
 gdi_coverage_level	1	全ての 32 ビットの重みつきの数
 gdi_deleted_font_object	1	DC に選んだままか否かの両方。消したフォントの GetObjectA の答え (0 か拒む)。オブジェクトの表の探索を除く
@@ -166,7 +167,7 @@ gdi_system_charset	1	任意の lfCharSet と既定のコードページ。0 と 
 gdi_system_doubles	1	任意の 32 ビットの符号位置と、CP932 で 2 バイトの字か。二つのコードページの各々。CP932 の表を引くことを除く
 gdi_system_hinted	1	全ての符号位置・面の種類
 gdi_system_hinted_advance	14	全ての大きさと符号位置
-gdi_system_japanese_sizes	5	全ての大きさと太字の有無
+gdi_system_japanese_sizes	6	全ての大きさと太字の有無
 gdi_system_pitch_and_family	1	任意の PANOSE の二つのバイトと等幅の印と既定のコードページ。(2, 11) だけが測った答え (等幅 0x36・可変は 932 で 0x37、1252 で 0x27) を持ち、他は断ること
 gdi_system_ppem	1	任意の高さと行の形。負の高さはその大きさ、正の高さは行 = em の面でだけその大きさ、0 は断ること。面の表の探索を除く
 gdi_system_scaled	1	任意の 16 ビットの値・8 ビットの大きさと em の単位 0・256・1000・1024・2048。(値 × 大きさ + em / 2) / em の切り捨てで、0 の em は断ること。面の表の探索を除く
@@ -312,6 +313,7 @@ shell_file_info_request	1	全ての属性と旗と、名前が空か
 shell_folder_answers	1	全ての番号と旗
 shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
 shell_special_folder	1	全ての番号
+shell_system_icon	1	全ての 32 ビットの番号
 shifts_never_panic_and_stay_in_width	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 shifts_write_carry_and_overflow_when_the_count_is_not_zero	1	全ての種類、全ての幅、全ての値、全ての回数、全てのフラグ
 signed_division_never_panics	1	全ての幅、全ての被除数と除数
@@ -393,6 +395,7 @@ user_family_long_words	1	任意の親の番号と子の番号の子、持ち主�
 user_family_points_moved	3	任意の i32 の点と原点の差。x と y が差だけ折り返して動くこと。ゲストのメモリの読み書きを除く
 user_family_shown_step	1	無いウィンドウ、隠れた・見える親の無いウィンドウ (持ち主のある・無い) と任意の親の子。一段の答え (見えない・見える・親を見る)。親を辿る繰り返しを除く
 user_family_sibling_step	4	三つの子の並びの全ての位置。次と前が隣で、端の先が無いこと。ウィンドウの作成と破棄を除く
+user_folder_pixel	1	全ての 32 ビットの位置の組
 user_foreground_bring	1	bring_case: 見え方・フォーカス・前面でない印・活性のウィンドウの全ての組と任意のハンドル
 user_frame_request	1	u32 の全ての後ろの窓と旗
 user_frame_without_bars	1	全ての様式と長方形
@@ -402,6 +405,8 @@ user_get_menu_field	1	任意の子の番号と付けたメニュー。子のウ�
 user_hide_case	2	任意の (子の無いトップレベルか・見えるか・前面でない活性か)
 user_icon_destroyed	1	全ての使われ方と印
 user_icon_kind	1	全ての u32 の語
+user_icon_part	1	全ての 32 ビットの旗
+user_icon_pixel	1	二つの面の全ての組と全ての色
 user_icon_sized	1	全ての i32 の幅と高さ
 user_iconic_style	1	全ての 32 ビットの様式
 user_icons_set	4	任意のアイコンの三つの WM_SETICON の列
@@ -462,6 +467,8 @@ user_wide_class_descriptor_words	1	i386 の WNDCLASSEXW の 12 語と、クラ�
 user_window_disabled_style	1	任意の u32 の様式と止めるか否か。WS_DISABLED だけが替わり、IsWindowEnabled の答えがその逆であること。メッセージの送り方を除く
 user_window_edges	1	任意の i32 の RECT と上下左右の枠幅 (左右と下は共通)。四辺の変位を 32 ビットで検査。様式の選択とゲストの読み書きを除く
 user_window_proc_target	1	任意の番地と文字種
+user_wrap_class	1	全ての 16 ビットの文字
+user_wrap_unit	1	種類の全ての三つ組
 uxtheme_app_themed_answer	1	テーマの有無の問いの答え
 valid_code_page_table	40	u32 の全てのコードページの番号
 valid_locale_table	16	u32 の全ての地域の番号と旗

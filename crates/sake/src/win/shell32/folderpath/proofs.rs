@@ -18,9 +18,9 @@ fn shell_folder_answers() {
             assert!(known && (flags == 0 || folder == 0x24 && flags <= 2));
             assert_eq!(matches!(answer, Folder::Virtual), folder == 0x11);
             assert_eq!(matches!(answer, Folder::Unknown), folder == 0x3F);
-            assert_eq!(matches!(answer, Folder::Created(_)), folder == 0x801A);
             if let Folder::Path(_, error) = answer {
-                assert!(error == WinError::SUCCESS || error == WinError::NO_TOKEN);
+                assert!(error == WinError::SUCCESS || error == WinError::NO_TOKEN || error == WinError::ALREADY_EXISTS);
+                assert_eq!(error == WinError::ALREADY_EXISTS, folder == 0x801A);
                 assert!(folder != 0x24 || (error == WinError::NO_TOKEN) == (flags == 2));
             }
         }

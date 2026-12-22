@@ -2303,6 +2303,11 @@ about = "字の並びの大きさ (GetTextExtentPointA・GetTextExtentPoint32A�
 exit = 42
 
 [[guest]]
+name = "wraptext"
+about = "長方形の幅で折り返す字の並びの大きさ (DrawTextW の DT_WORDBREAK) を日本語版 Windows (932) と比べるゲスト (`guest/wraptext.c`、体験版 c02c)。"
+exit = 42
+
+[[guest]]
 name = "fontsa"
 about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日本語版 Windows (932) で比べるゲスト (`guest/fontsa.c`、体験版 c02c)。"
 exit = 42
@@ -3020,6 +3025,12 @@ exit = 42
 [[guest]]
 name = "shdir"
 about = "フォルダーのアイコンの場所と特別なフォルダーの道筋と、番地に書けるか (`guest/shdir.c`、体験版 c02c の Inno Setup の子)。"
+golden = true
+exit = 42
+
+[[guest]]
+name = "seldir"
+about = "フォルダーを選ぶ画面の絵 (ExtractIconA・DrawIconEx・DestroyIcon) と在るディレクトリのアイコンの場所 (`guest/seldir.c`、体験版 c02c の Inno Setup の子)。"
 golden = true
 exit = 42
 

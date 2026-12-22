@@ -4344,9 +4344,9 @@ verified = ["gditext.golden: ext.A, ext.i, ext.W, ext.space, ext.AAA, ext.hello,
 [[api]]
 module = "gdi32"
 name = "GetTextExtentPoint32W"
-contract = "機械のフォント (msgothic.ttc の三つの面) で、文字ごとの hmtx の送り幅を画素にした値の和 (太さ 700 は 1 文字ごとに 1 を足さない) と em の画素の数を SIZE に書いて TRUE (長さ 0 は 0, 0)。NULL の DC は 0 と ERROR_INVALID_PARAMETER で何も書かない。成功は最後のエラーを変えない。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::TooWide"]
-verified = ["fonttrial.golden: script, mixed, empty, ascii, null.dc"]
+contract = "機械のフォント (msgothic.ttc の三つの面) で、文字ごとの hmtx の送り幅を画素にした値の和 (太さ 700 は 1 文字ごとに 1 を足さない) と em の画素の数を SIZE に書いて TRUE (長さ 0 は 0, 0)。NULL の DC は 0 と ERROR_INVALID_PARAMETER で何も書かない。空でない並びの成功は最後のエラーを 0 にする。日本語版 Windows (932) の MS PGothic の普通の太さの 12 と太字の 16 で、CP932 の文字の幅を測った。そこではタブ・CR・LF は幅 0。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::NegativeLength", "Gdi32Case::UnreadableString", "Gdi32Case::ControlCharacter", "Gdi32Case::UnwritableOut", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::UnmeasuredCharacter", "Gdi32Case::TooWide"]
+verified = ["fonttrial.golden: script, mixed, empty, ascii, null.dc", "wraptext.ja-golden: license, components, title, words, lines, tabs, kana, half, wide"]
 
 [[api]]
 module = "gdi32"
@@ -7182,15 +7182,22 @@ verified = ["dragaccept.golden: on, on.again, off, off.again, framed.on, activat
 
 [[api]]
 module = "shell32"
+name = "ExtractIconA"
+contract = "C:\\Windows\\system32\\imageres.dll (大文字と小文字を区別しない) の番号 -3 は、共有でない新しいフォルダーのアイコン (絵は Windows の版ごとに違うので sake の絵) を返し、最後のエラーは ERROR_RESOURCE_ENUM_USER_STOP。無い番号 -31999 は 0 と最後のエラー 0。無いファイルと途中の無い道筋は 0 と ERROR_FILE_NOT_FOUND、空の名前は 0 と ERROR_INVALID_PARAMETER。"
+unsupported = ["Shell32Case::ExtractIconFile", "Shell32Case::ExtractIconHandles", "Shell32Case::ExtractIconIndex", "Shell32Case::UnreadableIconFile"]
+verified = ["seldir.golden: folder.handle, folder.again.handle, folder.same, missing.index.handle, missing.file.handle, missing.path.handle, empty.handle"]
+
+[[api]]
+module = "shell32"
 name = "SHGetFileInfoA"
-contract = "ディレクトリの属性の SHGFI_ICONLOCATION | SHGFI_USEFILEATTRIBUTES (と SHGFI_SMALLICON か SHGFI_OPENICON) は、SHFILEINFOA にハンドル 0・番号 (-3、空の名前は -1033)・属性 0・C:\\Windows\\system32\\imageres.dll・空の種類の名前を書いて 1、最後のエラーは 0。大きさは見ず、名前の後ろのバイトには触れない。SHGFI_USEFILEATTRIBUTES の無い、無い名前は何も書かずに 0 と ERROR_FILE_NOT_FOUND。"
+contract = "ディレクトリの属性の SHGFI_ICONLOCATION | SHGFI_USEFILEATTRIBUTES (と SHGFI_SMALLICON か SHGFI_OPENICON) は、SHFILEINFOA にハンドル 0・番号 (-3、空の名前は -1033)・属性 0・C:\\Windows\\system32\\imageres.dll・空の種類の名前を書いて 1、最後のエラーは 0。大きさは見ず、名前の後ろのバイトには触れない。SHGFI_USEFILEATTRIBUTES の無い SHGFI_ICONLOCATION は、測った在るディレクトリなら同じ形で番号 -3 (ドライブの根は -1033)、最後のエラーは根と Windows のディレクトリが 0、プログラムのディレクトリとスタートメニューが ERROR_NO_TOKEN。無い名前は何も書かずに 0 と ERROR_FILE_NOT_FOUND。"
 unsupported = ["Shell32Case::UnmeasuredFileInfo", "Shell32Case::UnreadableFileInfoName", "Shell32Case::UnwritableFileInfo"]
-verified = ["shdir.golden: icon.trial, icon.again, icon.other, icon.empty, icon.open, icon.small, icon.size_zero, icon.missing"]
+verified = ["shdir.golden: icon.trial, icon.again, icon.other, icon.empty, icon.open, icon.small, icon.size_zero, icon.missing", "seldir.golden: where.windows, where.system32, where.root, where.program_files, where.programs, where.programs_directory, where.start_menu"]
 
 [[api]]
 module = "shell32"
 name = "SHGetFolderPathW"
-contract = "フォルダーの道筋を UTF-16 で書いて S_OK (利用者の名前は機械ごとなので sake)。最後のエラーは、Windows とプログラムのフォルダーと CSIDL_COMMON_APPDATA が 0、他が ERROR_NO_TOKEN、CSIDL_FLAG_CREATE の付いた CSIDL_APPDATA が ERROR_ALREADY_EXISTS (無ければ作る)。CSIDL_WINDOWS は旗 1 が 0、2 が ERROR_NO_TOKEN。CSIDL_DRIVES は E_FAIL (最後のエラー 0)、知らない番号 0x3F は E_INVALIDARG (最後のエラーは変えない) で、入れ物に触れない。"
+contract = "フォルダーの道筋を UTF-16 で書いて S_OK (利用者の名前は機械ごとなので sake)。最後のエラーは、Windows とプログラムのフォルダーと CSIDL_COMMON_APPDATA が 0、他が ERROR_NO_TOKEN、CSIDL_FLAG_CREATE の付いた CSIDL_APPDATA が ERROR_ALREADY_EXISTS。どのフォルダーも実機には常にあるので、記憶域に無ければ作る。CSIDL_WINDOWS は旗 1 が 0、2 が ERROR_NO_TOKEN。CSIDL_DRIVES は E_FAIL (最後のエラー 0)、知らない番号 0x3F は E_INVALIDARG (最後のエラーは変えない) で、入れ物に触れない。"
 unsupported = ["Shell32Case::UnmeasuredFolder", "Shell32Case::UnmeasuredFolderFlags", "Shell32Case::FolderToken", "Shell32Case::UnwritableBuffer"]
 verified = ["shdir.golden: folder.windows, folder.system, folder.system_x86, folder.program_files, folder.program_files_x86, folder.common_files, folder.common_files_x86, folder.fonts, folder.common_appdata, folder.common_documents, folder.common_programs, folder.common_start_menu, folder.common_startup, folder.common_desktop, folder.common_templates, folder.personal, folder.appdata, folder.local_appdata, folder.desktop, folder.programs, folder.start_menu, folder.profile, folder.create_appdata, folder.windows_default, folder.windows_flags, folder.virtual, folder.unknown"]
 
@@ -7900,6 +7907,13 @@ verified = ["window.golden: dispatch, timerproc.hwnd, timerproc.msg, timerproc.i
 
 [[api]]
 module = "user32"
+name = "DrawIconEx"
+contract = "CreateIcon の白黒のアイコンと ExtractIconA のフォルダーのアイコンを、もとの大きさ (0 も同じ) のまま DC に描いて TRUE、最後のエラーは変えない。DI_NORMAL は (元の色 AND 一つ目の面) XOR 二つ目の面、DI_MASK は一つ目の面、DI_IMAGE は二つ目の面を 1 が白・0 が黒で写す。面の外は切る。NULL の DC は 0 と ERROR_INVALID_HANDLE、NULL と壊したアイコンは 0 と ERROR_INVALID_CURSOR_HANDLE (DC を先に見る)。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::DrawDefaultMonoBitmap", "Gdi32Case::DrawToScreenDc", "Gdi32Case::KeptSpareBytes", "Gdi32Case::IconOnIndexedSurface", "User32Case::UnmeasuredDrawIcon", "User32Case::UnmeasuredIconPicture"]
+verified = ["seldir.golden: folder.draw, folder.draw_destroyed, null.draw, null.dc, made.normal.draw, made.moved.draw, made.past.draw, made.zero.draw, made.mask.draw, made.image.draw"]
+
+[[api]]
+module = "user32"
 name = "DrawMenuBar"
 contract = "SetMenu と同じ枠を変える列 (WM_WINDOWPOSCHANGING・WM_NCCALCSIZE・WM_WINDOWPOSCHANGED と、メニューがあれば WM_UAHINITMENU) を送って TRUE。計っていない最上段の項目があるか、プロセスで最初の枠の変化なら最後のエラーを 0 にし、他は変えない。メニューの無いウィンドウにも同じ列を送る。ウィンドウで最初の枠の変化 (SetMenu と共通) の最後には WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG、lParam 0) を送る。"
 unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::VisibleWindow"]
@@ -7908,9 +7922,9 @@ verified = ["setmenu.golden: draw.menu result, draw.none result", "setmenuerr.go
 [[api]]
 module = "user32"
 name = "DrawTextW"
-contract = "旗 0x540 (DT_CALCRECT | DT_NOCLIP | DT_EXPANDTABS) と 0xD40 (それに DT_NOPREFIX) で大きさだけを測る。行は CR・LF・CR LF・LF CR で終わり (終わりの行の後ろの空の行も数える)、行の数 × tmHeight を返して、長方形の右と下を左と上に一番長い行の幅と高さを足した所にする。タブは tmAveCharWidth の 8 倍の次の位置まで進み、DT_NOPREFIX の無い旗では & は幅の無い印で && は一つの &。長さ 0 は 1 を返して長方形を変えず、長さ -1 の空の文字列は 1 を返して大きさを 0 にする。行の終わりの他の文字があれば最後のエラーは 0。書体は日本語版 Windows (932) の MS PGothic の 11・12・16 画素と \"MS Sans Serif\" の高さ -11・-12 で、CP932 の文字と制御文字の幅を測った。\"MS Sans Serif\" に無い日本語の文字は結んだ書体の幅。"
-unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ControlCharacter", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "User32Case::DrawTextTooLong", "User32Case::UnmeasuredDrawTextFlags", "User32Case::UnreadableDrawText", "User32Case::UnreadableRect", "User32Case::UnwritableRect"]
-verified = ["drawcalc.ja-golden: word, word.one, lines, empty", "wiztext.ja-golden: draw, draw.prefix, draw.tabs, draw.lines, draw.zero, draw.empty, draw.none", "wizfont.ja-golden: draw.kana, draw.room", "linkdraw.ja-golden: title, back, mixed, lines, kana, lead", "extfirst.ja-golden: draw"]
+contract = "旗 0x540 (DT_CALCRECT | DT_NOCLIP | DT_EXPANDTABS) と 0xD40 (それに DT_NOPREFIX) で大きさだけを測る。行は CR・LF・CR LF・LF CR で終わり (終わりの行の後ろの空の行も数える)、行の数 × tmHeight を返して、長方形の右と下を左と上に一番長い行の幅と高さを足した所にする。タブは tmAveCharWidth の 8 倍の次の位置まで進み、DT_NOPREFIX の無い旗では & は幅の無い印で && は一つの &。長さ 0 は 1 を返して長方形を変えず、長さ -1 の空の文字列は 1 を返して大きさを 0 にする。行の終わりの他の文字があれば最後のエラーは 0。書体は日本語版 Windows (932) の MS PGothic の 11・12・16 画素と \"MS Sans Serif\" の高さ -11・-12 で、CP932 の文字と制御文字の幅を測った。\"MS Sans Serif\" に無い日本語の文字は結んだ書体の幅。DT_WORDBREAK を足した 0x550 と 0xD50 は長方形の幅で折り返す: 空白とタブは一文字、全角の文字は一文字と続く行の頭に来られない文字一つ、他の文字は続けて一つの塊で、塊の境で折る。使う幅は空白を除いた一番広い塊より狭くならず、折り返した所の空白は一つだけ消える。長方形の幅が正でなければ 1 を返して何も変えない。"
+unsupported = ["Gdi32Case::NotDc", "Gdi32Case::NonDefaultFont", "Gdi32Case::ControlCharacter", "Gdi32Case::NonAsciiCharacter", "Gdi32Case::UnmeasuredSystemFont", "Gdi32Case::FontSizeUndetermined", "Gdi32Case::TooWide", "User32Case::DrawTextTooLong", "User32Case::UnmeasuredDrawTextFlags", "User32Case::UnmeasuredWrapBlank", "User32Case::UnmeasuredWrapLetter", "User32Case::UnreadableDrawText", "User32Case::UnreadableRect", "User32Case::UnwritableRect"]
+verified = ["drawcalc.ja-golden: word, word.one, lines, empty", "wiztext.ja-golden: draw, draw.prefix, draw.tabs, draw.lines, draw.zero, draw.empty, draw.none", "wizfont.ja-golden: draw.kana, draw.room", "linkdraw.ja-golden: title, back, mixed, lines, kana, lead", "extfirst.ja-golden: draw", "wraptext.ja-golden: license, components, title, folder, space, words, trailing, leading, long, lines, tabs, prefix, mixed, kana, kinsoku1, kinsoku2, kinsoku3, half, halfopen, runs, wide, negative, none, none.zero"]
 
 [[api]]
 module = "user32"

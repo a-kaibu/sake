@@ -625,7 +625,7 @@ impl Windows {
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
-        kernel32::folders::system_directories(env)?;
+        kernel32::standing::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
         win.load_process(env, image, format!("C:\\{}", program.name.get()), &command)?;
         Ok(win)

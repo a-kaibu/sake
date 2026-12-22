@@ -134,8 +134,8 @@ pub struct Cursors {
     /// LoadIconA が資源のアイコンの組に振った共有のハンドル: (モジュール, 名前) から。カーソルと同じハンドルの並び。
     /// 像を選ぶのは像を使うとき (組の中の選び方は、像を読む関数とともに測る)。ハンドルは [`Cursors::insert_icon`] だけが振る。
     icons: BTreeMap<(u32, crate::pe::Key), Hcursor>,
-    /// CreateIcon のアイコン。カーソルと同じハンドルの並び。ハンドルは [`Cursors::create_icon`] だけが振る。
-    pub created: BTreeMap<Hcursor, Mono>,
+    /// CreateIcon と ExtractIconA のアイコン。カーソルと同じハンドルの並び。ハンドルは [`Cursors::create_icon`] だけが振る。
+    pub created: BTreeMap<Hcursor, super::picture::Picture>,
     /// WM_SETICON が大きいアイコンから作った小さいアイコン。ハンドルは [`Cursors::make_icon`] だけが振る。
     made: BTreeSet<Hcursor>,
     /// 小さいアイコンを作ったクラスが使ううちに DestroyIcon したアイコンと、その後にそのクラスのウィンドウを作ったか。
@@ -276,14 +276,14 @@ impl Cursors {
         Some(handle)
     }
 
-    /// CreateIcon のアイコンを新しいハンドルで置く。
+    /// CreateIcon か ExtractIconA のアイコンを新しいハンドルで置く。
     ///
     /// # 契約
     /// - 拒む: ハンドルが尽きれば `None`
     /// - 後: 次の奇数のハンドルで置いて返す @test(sake::guests iconown::the_default_host_matches_windows)
     /// - 変える: self.created, self.next
     /// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
-    pub fn create_icon(&mut self, icon: Mono) -> Option<Hcursor> {
+    pub fn create_icon(&mut self, icon: super::picture::Picture) -> Option<Hcursor> {
         let handle = self.take()?;
         self.created.insert(handle, icon);
         Some(handle)
@@ -401,6 +401,19 @@ impl Cursors {
 #[flux_rs::spec(fn(u32, u32) -> u32)]
 const fn plane_len(width: u32, height: u32) -> u32 {
     (width.saturating_add(15) / 16).saturating_mul(2).saturating_mul(height)
+}
+
+/// 白黒の面 `plane` (幅 `width`、行は 2 バイトの境へ揃える) の (`x`, `y`) のビット。
+///
+/// # 契約
+/// - 拒む: 幅の右か、面の外の位置なら `None`
+/// - 後: 行の左の画素がバイトの上のビット @test(sake::guests seldir::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (外は `None`)
+#[flux_rs::spec(fn(&[u8], u32, u32, u32) -> Option<bool>)]
+pub(super) fn plane_bit(plane: &[u8], width: u32, x: u32, y: u32) -> Option<bool> {
+    let at = plane_len(width, 1).checked_mul(y)?.checked_add(x / 8).filter(|_| x < width)?;
+    plane.get(usize::try_from(at).ok()?).map(|byte| byte << (x % 8) & 0x80 != 0)
 }
 
 /// 白黒の AND の面と XOR の面を `at` の番地から読む。

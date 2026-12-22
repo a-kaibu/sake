@@ -15,7 +15,7 @@ fn shell_file_info_request() {
             assert!(attributes == 0x10 && located);
             assert_eq!(index.cast_unsigned(), if empty { 0xFFFF_FBF7 } else { 0xFFFF_FFFD });
         }
-        Ok(Request::Existing) => assert!(attributes == 0x10 && flags == 0x1000 && !empty),
-        Err(_) => assert!(attributes != 0x10 || !located && (flags != 0x1000 || empty)),
+        Ok(Request::Existing) => assert!((attributes == 0 || attributes == 0x10) && flags == 0x1000 && !empty),
+        Err(_) => assert!((attributes != 0x10 || !located) && (attributes != 0 && attributes != 0x10 || flags != 0x1000 || empty)),
     }
 }

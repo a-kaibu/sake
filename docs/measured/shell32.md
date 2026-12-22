@@ -6,6 +6,13 @@
 - 様式が変わらなくても WM_STYLECHANGING と WM_STYLECHANGED を送る。wParam は GWL_EXSTYLE (0xffffffec)、STYLESTRUCT は前と後の拡張様式。
 - 最後のエラーは変えない。ただし WM_STYLECHANGED の既定の処理が題名の欄のアイコンを尋ねるとき (docs/measured/user32.md)、プロセスで最初の一度は 0 になる。
 
+## ExtractIconA と在るディレクトリの SHGetFileInfoA (guest/seldir.golden、808、2026-12-22、体験版 c02c)
+
+- ExtractIconA (C:\Windows\system32\imageres.dll、-3): 呼ぶたびに違うハンドル、最後のエラー 0x3B02 (ERROR_RESOURCE_ENUM_USER_STOP)。DestroyIcon は TRUE (最後のエラーは変えない)、二度目は 0 と 0x57A。
+- 無い番号 -31999 は 0 と最後のエラー 0。無いファイルも途中の無い道筋も 0 と 2。空の名前は 0 と 0x57。
+- フォルダーの絵は Windows の版ごとに違うので、golden には「描くと画素が変わる」ことだけがある。sake は自分の絵を描く。
+- SHGetFileInfoA (SHGFI_ICONLOCATION だけ、属性 0 でも 0x10 でも同じ): 在るディレクトリは 1 で imageres.dll の -3、C:\ は -1033。最後のエラーは C:\・C:\Windows・C:\Windows\System32 が 0、C:\Program Files (x86) と利用者のスタートメニュー・プログラムのフォルダーが 0x3F0 (ERROR_NO_TOKEN)。
+
 ## SHGetFileInfoA・SHGetFolderPathW (guest/shdir.golden、808、2026-12-22、体験版 c02c)
 
 - SHGetFileInfoA (ディレクトリの属性、SHGFI_ICONLOCATION | SHGFI_USEFILEATTRIBUTES): 1、最後のエラー 0。アイコンのハンドル 0、番号 -3、属性 0、szDisplayName は C:\Windows\system32\imageres.dll と終わりの 0 だけ、szTypeName は先頭の 0 だけを書く。名前が空なら番号は -1033。大きさ 0 も SHGFI_SMALLICON・SHGFI_OPENICON も答えを変えない。

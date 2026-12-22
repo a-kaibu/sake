@@ -149,14 +149,14 @@ fn gdi_system_across() {
     }
 }
 
-/// CP932 の文字を測ったのは、普通の太さの 11・12・16 と太字の 12 だけ。
+/// CP932 の文字を測ったのは、普通の太さの 11・12・16 と太字の 12・16 だけ。
 #[kani::proof]
-#[kani::unwind(5)]
+#[kani::unwind(6)]
 fn gdi_system_japanese_sizes() {
     let (ppem, bold): (u32, bool) = kani::any();
-    let measured = [(11, false), (12, false), (12, true), (16, false)];
+    let measured = [(11, false), (12, false), (12, true), (16, false), (16, true)];
     assert_eq!(super::is_japanese_size(ppem, bold), measured.contains(&(ppem, bold)));
-    kani::cover!(bold && ppem == 12);
+    kani::cover!(bold && ppem == 16);
 }
 
 /// 任意の頼んだ文字集合とコードページで、0 と 0x80 はそのまま、932 の 1 は 0x80、他は断ること。

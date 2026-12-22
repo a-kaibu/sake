@@ -88,3 +88,29 @@ pub(super) fn path_error(ctx: &mut Ctx<'_, '_, Shell32>, api: &'static str, name
     let (win, env) = ctx.whole();
     crate::win::kernel32::folders::path_error(&mut Ctx::new(win, env, at), api, name)
 }
+
+/// kernel32 に、Windows 実機に常にあるディレクトリ `path` (C: の根からの道筋) を、無ければ記憶域に作らせる (SHGetFolderPathW の答える道筋)。
+///
+/// # 契約
+/// - 拒む: 既にある以外の記憶域の失敗なら `End`
+/// - 後: 記憶域にそのディレクトリがある @test(sake::guests seldir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 上のディレクトリを作った後で止まる
+#[flux_rs::spec(fn(&mut Ctx<Shell32>, &str) -> Result<(), End>)]
+pub(super) fn standing_directory(ctx: &mut Ctx<'_, '_, Shell32>, path: &str) -> Result<(), End> {
+    crate::win::kernel32::standing::standing_directory(ctx.env(), path.split('\\').map(crate::text::Wtf8::from).collect())
+}
+
+/// user32 に、シェルのフォルダーの共有でない新しいアイコンを作らせる (ExtractIconA)。
+///
+/// # 契約
+/// - 拒む: ハンドルが尽きれば `None`
+/// - 後: 新しいアイコンのハンドル @test(sake::guests seldir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない @test(the_cursor_scenario_translated_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らず、返すハンドルはどの値でも (載せるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Shell32>) -> Option<u32>)]
+pub(super) fn folder_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Option<u32> {
+    crate::win::user32::picture::extract_folder(&mut ctx.whole().0.user32).map(|icon| icon.0)
+}

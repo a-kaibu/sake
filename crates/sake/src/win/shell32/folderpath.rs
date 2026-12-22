@@ -14,15 +14,13 @@ mod proofs;
 
 use crate::end::End;
 use crate::guest::Va;
-use crate::host::{Change, HostPath, StorageError};
-use crate::text::Wtf8;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
 use crate::win::cases::Shell32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
-use crate::win::shell32::Shell32;
+use crate::win::shell32::{Shell32, needs};
 
 /// 特別なフォルダーの道筋の関数。
 pub static APIS: [Api; 1] = [
@@ -45,8 +43,6 @@ const CREATE_APPDATA: u32 = 0x801A;
 pub(in crate::win) enum Folder {
     /// 道筋 (ドライブ C: の根からの部分) と、書く最後のエラー。
     Path(&'static str, WinError),
-    /// CSIDL_FLAG_CREATE の付いた道筋。
-    Created(&'static str),
     /// 道筋の無いフォルダー。
     Virtual,
     /// 知らない番号。
@@ -89,7 +85,7 @@ pub(in crate::win) const fn folder_of(folder: u32, flags: u32) -> Result<Folder,
         0x2D => Folder::Path("ProgramData\\Microsoft\\Windows\\Templates", WinError::NO_TOKEN),
         0x2E => Folder::Path("Users\\Public\\Documents", WinError::NO_TOKEN),
         0x3F => Folder::Unknown,
-        CREATE_APPDATA => Folder::Created("Users\\sake\\AppData\\Roaming"),
+        CREATE_APPDATA => Folder::Path("Users\\sake\\AppData\\Roaming", WinError::ALREADY_EXISTS),
         _ => return Err(Shell32Case::UnmeasuredFolder),
     };
     if flags != 0 {
@@ -101,8 +97,8 @@ pub(in crate::win) const fn folder_of(folder: u32, flags: u32) -> Result<Folder,
 /// `SHGetFolderPathW(持ち主, フォルダー, トークン, 旗, 入れ物)`。
 ///
 /// # 契約
-/// - 拒む: NULL でないトークン、[`folder_of`] の拒む番号と旗、書けない入れ物は `Unsupported`。CSIDL_FLAG_CREATE のフォルダーを作れない記憶域の失敗は `End`
-/// - 後: 道筋があれば `C:\` からの道筋と終わりの 0 を書いて S_OK、最後のエラーはフォルダーごとのもの。CSIDL_FLAG_CREATE なら記憶域に無いフォルダーを作り、ERROR_ALREADY_EXISTS (実機の利用者には常にある)。道筋が無ければ何も書かずに E_FAIL (最後のエラー 0)、知らない番号は E_INVALIDARG (最後のエラーは変えない) @test(sake::guests shdir::the_default_host_matches_windows)
+/// - 拒む: NULL でないトークン、[`folder_of`] の拒む番号と旗、書けない入れ物は `Unsupported`。記憶域に無いフォルダーを作れない記憶域の失敗は `End`
+/// - 後: 道筋があれば `C:\` からの道筋と終わりの 0 を書いて S_OK、最後のエラーはフォルダーごとのもの。道筋のフォルダーは実機の利用者には常にあるので、記憶域に無ければ作る。CSIDL_FLAG_CREATE なら ERROR_ALREADY_EXISTS。道筋が無ければ何も書かずに E_FAIL (最後のエラー 0)、知らない番号は E_INVALIDARG (最後のエラーは変えない) @test(sake::guests shdir::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 道筋を書いた後で最後のエラーを書く途中で止まる
 ///
@@ -115,17 +111,10 @@ fn sh_get_folder_path_w(ctx: &mut Ctx<'_, '_, Shell32>, (_owner, folder, token, 
     }
     let (path, error) = match folder_of(folder, flags).map_err(|case| unsupported(API, case))? {
         Folder::Path(path, error) => (path, error),
-        Folder::Created(path) => {
-            let host = HostPath::new(path.split('\\').map(Wtf8::from).collect());
-            match ctx.env().host.change(&host, Change::CreateTree) {
-                Ok(()) | Err(StorageError::AlreadyExists) => {}
-                Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
-            }
-            (path, WinError::ALREADY_EXISTS)
-        }
         Folder::Virtual => return ctx.fail(WinError::SUCCESS, E_FAIL),
         Folder::Unknown => return Ok(Reply::Return(E_INVALIDARG)),
     };
+    needs::standing_directory(ctx, path)?;
     let bytes: Vec<u8> = "C:\\".encode_utf16().chain(path.encode_utf16()).chain([0]).flat_map(u16::to_le_bytes).collect();
     abi::write_bytes(ctx.process(), ctx.env(), Va::new(buffer), &bytes).or_unsupported(API, Shell32Case::UnwritableBuffer)?;
     ctx.set_last_error(error)?;

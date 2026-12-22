@@ -52,6 +52,7 @@ cases! {
         HalftoneOtherDc = "画面の DC と NULL 以外の DC の中間調のパレット (測っていない)",
         HandlesExhausted = "ハンドルの番号が尽きた",
         HatchBrushToMono = "白黒のビットマップへの網かけのブラシ",
+        IconOnIndexedSurface = "色の番号か 16 ビットの面へ描くアイコン (近い色への丸めを測っていない)",
         IndexOutsideMeasured = "測った範囲の外の番号",
         LinkedFontGlyph = "Windows が面のファイルでなく、つないだ別のフォントから描く文字",
         UnmeasuredSpareBytes = "WHITENESS で塗った装置のビットマップへ描いた後の画素の上の 8 ビット (値を測っていない)",

@@ -201,7 +201,7 @@ fn load_cursor_a(ctx: &mut Ctx<'_, '_, User>, (module, name): (u32, u32)) -> Res
 
 /// ハンドルの今の種類。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Standing {
+pub(super) enum Standing {
     /// LoadIconA(NULL, ..) の標準の共有のアイコン。
     Stock,
     /// LoadIconA が資源から作った共有のアイコン。
@@ -226,7 +226,7 @@ enum Standing {
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&User, Hcursor) -> Standing)]
-fn standing(user: &User, handle: Hcursor) -> Standing {
+pub(super) fn standing(user: &User, handle: Hcursor) -> Standing {
     let cursors = &user.cursors;
     match shared_kind(handle) {
         Some(Kind::Icon) => return Standing::Stock,
@@ -338,7 +338,7 @@ fn create_icon(ctx: &mut Ctx<'_, '_, User>, (_instance, width, height, planes, b
         Ok(planes) => planes,
         Err(reply) => return Ok(reply),
     };
-    let handle = ctx.dll_mut().cursors.create_icon(Mono { size: (width, height), planes }).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
+    let handle = ctx.dll_mut().cursors.create_icon(super::picture::Picture::Mono(Mono { size: (width, height), planes })).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
     Ok(Reply::Return(handle.0))
 }
 

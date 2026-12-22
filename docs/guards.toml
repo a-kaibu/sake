@@ -132,13 +132,13 @@ functions = [
 
 [[guard]]
 replaces = "system-dirs"
-keeps = "起動は Windows 実機に常にある C:\\Windows と C:\\Windows\\Temp を記憶域に作る (folders::system_directories)"
+keeps = "起動は Windows 実機に常にある C:\\Windows と C:\\Windows\\Temp を記憶域に作る (standing::system_directories)"
 tests = [
     "sake::guests windir::any_working_host_matches_windows",
     "sake::guests windir::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/kernel32/folders.rs system_directories",
+    "crates/sake/src/win/kernel32/standing.rs system_directories",
 ]
 
 [[guard]]

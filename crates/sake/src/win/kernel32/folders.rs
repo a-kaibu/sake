@@ -46,37 +46,12 @@ pub static APIS: [Api; 17] = [
 ];
 
 /// Windows のディレクトリの名前 (`C:\\Windows`、CI の Windows 実機と同じ、guest/windir.golden)。
-const WINDOWS: &str = "Windows";
-/// Windows のディレクトリの下の一時のディレクトリの名前。
-const TEMP: &str = "Temp";
+pub(super) const WINDOWS: &str = "Windows";
 /// Windows のディレクトリの下のシステムのディレクトリの名前 (32 ビットのプロセスの `GetSystemDirectoryA` も
 /// `C:\Windows\system32` を返す。guest/windir.golden の sys.*)。
-const SYSTEM: &str = "system32";
+pub(super) const SYSTEM: &str = "system32";
 /// Windows のディレクトリの下の 32 ビットのシステムのディレクトリの名前 (guest/wow64dir.golden)。
-const SYSTEM_WOW64: &str = "SysWOW64";
-
-/// 起動のときに C: にあるディレクトリ (記憶域の根からの部分。上のディレクトリも一緒に作る): Windows のディレクトリと、その下の一時の
-/// ディレクトリとシステムのディレクトリ (Windows 実機には常にある。guest/windir.golden の attr.*)。NScripter は Windows の
-/// ディレクトリに "\\temp\\" を足した所に一時のディレクトリを作り、作れるまで待ち続ける。
-const SYSTEM_DIRS: [&[&str]; 3] = [&[WINDOWS, TEMP], &[WINDOWS, SYSTEM], &[WINDOWS, SYSTEM_WOW64]];
-
-/// Windows のディレクトリと一時のディレクトリを、無ければ記憶域に作る。
-///
-/// # 契約
-/// - 拒む: 既にある以外の記憶域の失敗なら `End`
-/// - 後: 記憶域に `C:\\Windows` と `C:\\Windows\\Temp` と `C:\\Windows\\system32` と `C:\\Windows\\SysWOW64` がある (同じ名前のファイルがあればそのまま) @test(sake::guests windir::the_default_host_matches_windows)
-/// - 変える: env
-/// - 失敗: 変えうる env — 途中まで作って止まる
-pub(in crate::win) fn system_directories(env: &mut Env<'_>) -> Result<(), End> {
-    for parts in SYSTEM_DIRS {
-        let path = HostPath::new(parts.iter().map(|part| Wtf8::from(*part)).collect());
-        match env.host.change(&path, Change::CreateTree) {
-            Ok(()) | Err(StorageError::AlreadyExists) => {}
-            Err(error @ (StorageError::NotFound | StorageError::PathNotFound | StorageError::AccessDenied | StorageError::IsDirectory | StorageError::NotEmpty | StorageError::NotDirectory | StorageError::Failed)) => return Err(End::Host(error)),
-        }
-    }
-    Ok(())
-}
+pub(super) const SYSTEM_WOW64: &str = "SysWOW64";
 
 /// ディレクトリの属性。
 pub(in crate::win) const FILE_ATTRIBUTE_DIRECTORY: u32 = attributes::DIRECTORY;

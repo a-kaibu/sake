@@ -267,7 +267,7 @@ pub(in crate::win) fn cell(gdi: &Gdi, api: &'static str, dc: u32, code_page: Cod
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u16) -> bool)]
-fn is_measured_letter(unit: u16) -> bool {
+pub(super) fn is_measured_letter(unit: u16) -> bool {
     match cp932::encode(unit, false) {
         Encoded::One(byte) => matches!(byte, 0xA1..=0xDF),
         Encoded::Two(first, trail) => is_measured_pair(first, trail),

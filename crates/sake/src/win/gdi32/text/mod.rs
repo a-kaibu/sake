@@ -333,10 +333,10 @@ fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
 /// 元のままにもする)。
 ///
 /// # 契約
-/// - 拒む: DC でないハンドル、機械のフォントでないフォント、文字の間隔、負の長さ、読めない文字列、制御文字と
+/// - 拒む: DC でないハンドル、機械のフォントでないフォント、文字の間隔、負の長さ、読めない文字列、[`control::is_flat`] でない制御文字と
 ///   サロゲートと面に無い文字、書けない出力先なら `End`
 /// - 後: NULL の DC は何も書かずに FALSE。他は文字ごとの幅 ([`system::advance`]) の和と行の高さ
-///   (空なら 0) を SIZE に書いて TRUE @test(sake::guests fonttrial::the_default_host_matches_windows)
+///   (空なら 0) を SIZE に書いて TRUE @test(sake::guests fonttrial::the_default_host_matches_windows) @test(sake::guests wraptext_matches_japanese_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — SIZE を書いた後で最後のエラーを書く途中で止まる
 ///
@@ -357,13 +357,26 @@ fn get_text_extent_point32_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
     let text = if bytes == 0 { Vec::new() } else { abi::read_vec(ctx.core().process, ctx.env(), Va::new(text), bytes).or_unsupported(API, Gdi32Case::UnreadableString)? };
     let (face, logical) = sysfont_of(ctx.dll(), dc).ok_or(unsupported(API, Gdi32Case::UnmeasuredSystemFont))?;
     let mut width = 0i32;
+    let code_page = ctx.core().code_page;
+    let scale = system::japanese_scale(&ctx.dll().system, face, logical, code_page).ok();
     for unit in text.as_chunks::<2>().0.iter().map(|unit| u16::from_le_bytes(*unit)) {
         match unit {
-            0..=0x1F | 0x7F => return Err(unsupported(API, Gdi32Case::ControlCharacter)),
+            0..=0x1F | 0x7F => {
+                if scale.is_some_and(|(ppem, bold)| control::is_flat(ppem, bold, unit)) {
+                    continue;
+                }
+                return Err(unsupported(API, Gdi32Case::ControlCharacter));
+            }
             0xD800..=0xDFFF => return Err(unsupported(API, Gdi32Case::UnmeasuredCharacter)),
             _ => {}
         }
-        let one = system::advance(&ctx.dll().system, face, logical, u32::from(unit), ctx.core().code_page).map_err(|error| system_error(API, error))?;
+        let files = &ctx.dll().system;
+        let one = if scale.is_some() && extent::is_measured_letter(unit) {
+            system::japanese_advance(files, face, logical, u32::from(unit), code_page)
+        } else {
+            system::advance(files, face, logical, u32::from(unit), code_page)
+        }
+        .map_err(|error| system_error(API, error))?;
         width = width.checked_add(one).ok_or(unsupported(API, Gdi32Case::TooWide))?;
     }
     let height = system::height(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;

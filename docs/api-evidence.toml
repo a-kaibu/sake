@@ -570,6 +570,12 @@ kani = "gdi_device_pixels_spare"
 domain = "装置のビットマップへ描く前の判定: 上の 8 ビットを残したビットマップ (LoadBitmapA の 32 ビット BI_RGB) は KeptSpareBytes で断る"
 
 [[check]]
+apis = ["gdi32!GetTextExtentPoint32W"]
+clauses = []
+kani = "gdi_control_flat"
+domain = "GetTextExtentPoint32W の幅の無い文字"
+
+[[check]]
 apis = ["gdi32!GetTextExtentPointA", "gdi32!GetTextExtentPoint32A", "user32!DrawTextW"]
 clauses = []
 kani = "gdi_extent_first"
@@ -1796,6 +1802,18 @@ kani = "user_accept_files_style"
 domain = "DragAcceptFiles の拡張様式"
 
 [[check]]
+apis = ["shell32!ExtractIconA", "user32!DrawIconEx"]
+clauses = []
+kani = "user_folder_pixel"
+domain = "フォルダーの絵の範囲"
+
+[[check]]
+apis = ["shell32!ExtractIconA"]
+clauses = []
+kani = "shell_system_icon"
+domain = "ExtractIconA の番号"
+
+[[check]]
 apis = ["shell32!SHGetFileInfoA"]
 clauses = []
 kani = "shell_file_info_request"
@@ -2235,6 +2253,18 @@ clauses = []
 kani = "user_dialog_template_names"
 
 [[check]]
+apis = ["user32!DrawIconEx"]
+clauses = []
+kani = "user_icon_part"
+domain = "DrawIconEx の旗"
+
+[[check]]
+apis = ["user32!DrawIconEx"]
+clauses = []
+kani = "user_icon_pixel"
+domain = "DrawIconEx の画素の規則"
+
+[[check]]
 apis = ["user32!DrawTextW"]
 clauses = []
 kani = "gdi_control_slot"
@@ -2251,6 +2281,18 @@ apis = ["user32!DrawTextW"]
 clauses = []
 kani = "user_draw_text_tab"
 domain = "全ての位置"
+
+[[check]]
+apis = ["user32!DrawTextW"]
+clauses = []
+kani = "user_wrap_class"
+domain = "折り返しから見た文字の種類"
+
+[[check]]
+apis = ["user32!DrawTextW"]
+clauses = []
+kani = "user_wrap_unit"
+domain = "折り返しの塊の規則"
 
 [[check]]
 apis = ["user32!EndDialog", "user32!GetDialogBaseUnits"]

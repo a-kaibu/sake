@@ -475,3 +475,19 @@ pub(super) fn put_line(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi,
     let (win, env) = ctx.whole();
     crate::win::gdi32::text::strike_draw::put(&mut Ctx::new(win, env, at), api, dc.0, place, line, ink, None)
 }
+
+/// DC `dc` の長方形 (論理の左上と幅と高さ) の画素を、今の色から `pixel` の決める色に替える ([`crate::win::gdi32::control::merge`])。
+///
+/// # 契約
+/// - 拒む: [`crate::win::gdi32::control::merge`] の拒むもの
+/// - 後: [`crate::win::gdi32::control::merge`] と同じ @test(sake::guests seldir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`crate::win::gdi32::control::merge`] に従う
+///
+/// 篩型で絞らない: 位置と大きさはどの値でも (面の外は切る)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, Hgdi, ((i32, i32), (u32, u32)), F) -> Result<(), End>)]
+pub(super) fn merge<F: FnMut((u32, u32), crate::win::gdi32::surface::Rgb) -> Option<crate::win::gdi32::surface::Rgb>>(ctx: &mut Ctx<'_, '_, User>, api: &'static str, dc: Hgdi, place: ((i32, i32), (u32, u32)), pixel: F) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    crate::win::gdi32::control::merge(&mut Ctx::new(win, env, at), api, dc, place, pixel)
+}

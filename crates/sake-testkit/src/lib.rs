@@ -27,7 +27,7 @@ pub const FORMATMSG_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!(".
 pub const LOCALES_JA_GOLDEN: JapaneseGolden = JapaneseGolden(include_bytes!("../../../guest/locales.ja-golden"));
 /// 日本語版 Windows 実機で測った、golden のあるゲスト (guest/guests.toml の名前) の標準出力。CI の golden と同じ実行ファイルを
 /// 932 で動かして比べる。
-pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 26] = [
+pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 27] = [
     ("charlower", JapaneseGolden(include_bytes!("../../../guest/charlower.ja-golden"))),
     ("charprev", JapaneseGolden(include_bytes!("../../../guest/charprev.ja-golden"))),
     ("charupper", JapaneseGolden(include_bytes!("../../../guest/charupper.ja-golden"))),
@@ -54,6 +54,7 @@ pub const JAPANESE_GOLDENS: [(&str, JapaneseGolden); 26] = [
     ("uilang", JapaneseGolden(include_bytes!("../../../guest/uilang.ja-golden"))),
     ("wizfont", JapaneseGolden(include_bytes!("../../../guest/wizfont.ja-golden"))),
     ("wiztext", JapaneseGolden(include_bytes!("../../../guest/wiztext.ja-golden"))),
+    ("wraptext", JapaneseGolden(include_bytes!("../../../guest/wraptext.ja-golden"))),
 ];
 
 /// DLL の縦断シナリオの下の DLL (`guest/dllbase.c`、dllbase.dll)。

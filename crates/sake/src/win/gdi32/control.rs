@@ -2,10 +2,11 @@
 
 use crate::end::End;
 use crate::win::api::unsupported;
+use crate::win::state;
 use crate::win::cases::Gdi32Case;
 use crate::win::ctx::Ctx;
 use super::draw::{draw_target, paint};
-use super::surface::{Area, Rgb, to_raw};
+use super::surface::{Area, Depth, Rgb, from_raw, to_raw};
 use super::{Brush, Gdi, Hgdi, Object, SYSTEM_BRUSH_BASE};
 
 impl Gdi {
@@ -87,6 +88,34 @@ pub(crate) fn plot(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, rows
         paint(ctx, &target.pixels, *part, |px, py, old| {
             let Some(color) = color_at(rows, i64::from(px).wrapping_sub(left), i64::from(py).wrapping_sub(top)) else { return Ok(old) };
             to_raw(color, depth, &palette).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))
+        })?;
+    }
+    Ok(())
+}
+
+/// DC `dc` の論理の左上から幅と高さの長方形の画素を、その中の位置と今の色から `pixel` の決める色に替える (DrawIconEx)。
+///
+/// # 契約
+/// - 拒む: 描けない面、色の番号の面 (近い色への丸めを Windows で測っていない)、`pixel` が `None` を返す位置なら `End`
+/// - 後: 面と切り抜きの中の長方形の画素が `pixel` の色、外は前のまま @test(sake::guests seldir::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 切り抜きの長方形の幾つかを塗った後で止まる
+///
+/// 篩型で絞らない: 位置と大きさはどの値でも (面の外は切る)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, Hgdi, ((i32, i32), (u32, u32)), F) -> Result<(), End>)]
+pub(crate) fn merge<F: FnMut((u32, u32), Rgb) -> Option<Rgb>>(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc: Hgdi, ((x, y), (width, height)): ((i32, i32), (u32, u32)), mut pixel: F) -> Result<(), End> {
+    let target = draw_target(ctx, api, dc.0)?;
+    let (left, top) = target.dc.device(x, y);
+    let depth = target.pixels.layout().depth();
+    if !matches!(depth, Depth::Rgb24 | Depth::Rgb32) {
+        return Err(unsupported(api, Gdi32Case::IconOnIndexedSurface));
+    }
+    for part in target.clip.intersect(Area::at(left, top, i64::from(width), i64::from(height))).areas() {
+        paint(ctx, &target.pixels, *part, |px, py, old| {
+            let inside = |at: u32, from: i64| u32::try_from(i64::from(at).wrapping_sub(from)).ok();
+            let place = inside(px, left).zip(inside(py, top));
+            let color = place.zip(from_raw(old, depth, &[])).and_then(|(place, old)| pixel(place, old));
+            color.and_then(|color| to_raw(color, depth, &[])).ok_or(state("長方形の中の画素に色が無い"))
         })?;
     }
     Ok(())

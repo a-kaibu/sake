@@ -476,14 +476,14 @@ const fn hinted_advance(ppem: u32, code: u32) -> Option<i32> {
 /// ＭＳ Ｐゴシック の CP932 の文字の送り幅を測った大きさと太さか。
 ///
 /// # 契約
-/// - 後: 大きさ 11・16 の普通の太さと、大きさ 12 の普通の太さか合成の太字なら真 @kani(gdi_system_japanese_sizes) @test(sake::guests wiztext_matches_japanese_windows)
+/// - 後: 大きさ 11 の普通の太さと、大きさ 12・16 の普通の太さか合成の太字なら真 @kani(gdi_system_japanese_sizes) @test(sake::guests wiztext_matches_japanese_windows) @test(sake::guests wraptext_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, bool) -> bool)]
 const fn is_japanese_size(ppem: u32, bold: bool) -> bool {
     match ppem {
-        11 | 16 => !bold,
-        12 => true,
+        11 => !bold,
+        12 | 16 => true,
         _ => false,
     }
 }

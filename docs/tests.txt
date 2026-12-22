@@ -1568,6 +1568,8 @@ sake::guests sehunhandled::any_working_host_matches_windows
 sake::guests sehunhandled::the_default_host_matches_windows
 sake::guests sehunwindro::any_working_host_matches_windows
 sake::guests sehunwindro::the_default_host_matches_windows
+sake::guests seldir::any_working_host_matches_windows
+sake::guests seldir::the_default_host_matches_windows
 sake::guests semaphore::any_working_host_matches_windows
 sake::guests semaphore::the_default_host_matches_windows
 sake::guests semname::any_working_host_matches_windows
@@ -1750,6 +1752,7 @@ sake::guests wow64::any_working_host_matches_windows
 sake::guests wow64::the_default_host_matches_windows
 sake::guests wow64dir::any_working_host_matches_windows
 sake::guests wow64dir::the_default_host_matches_windows
+sake::guests wraptext_matches_japanese_windows
 sake::guests wsastart::any_working_host_matches_windows
 sake::guests wsastart::the_default_host_matches_windows
 sake::guests wtsnotif::any_working_host_matches_windows
