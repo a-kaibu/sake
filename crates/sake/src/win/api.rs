@@ -139,11 +139,17 @@ pub enum Dll {
     Xinput1_4,
     /// XInput 9.1.0。
     Xinput9_1_0,
+    /// X3DAudio 1.7。
+    X3daudio1_7,
+    /// XAudio2 2.8。
+    Xaudio2_8,
+    /// XAudio2 2.9。
+    Xaudio2_9,
 }
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 49] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::Crypt32, Dll::D2d1, Dll::D3d11, Dll::D3d8, Dll::D3d9, Dll::D3dcompiler, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dnsapi, Dll::Dsound, Dll::Dwrite, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imagehlp, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msdmo, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Rpcrt4, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
+    pub const ALL: [Dll; 52] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::Crypt32, Dll::D2d1, Dll::D3d11, Dll::D3d8, Dll::D3d9, Dll::D3dcompiler, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dnsapi, Dll::Dsound, Dll::Dwrite, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imagehlp, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msdmo, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Rpcrt4, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::X3daudio1_7, Dll::Xaudio2_8, Dll::Xaudio2_9, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -197,6 +203,9 @@ impl Dll {
             Dll::Msacm32 => "msacm32",
             Dll::Wtsapi32 => "wtsapi32",
             Dll::Uxtheme => "uxtheme",
+            Dll::X3daudio1_7 => "x3daudio1_7",
+            Dll::Xaudio2_8 => "xaudio2_8",
+            Dll::Xaudio2_9 => "xaudio2_9",
             Dll::D2d1 => "d2d1",
             Dll::Xinput1_3 => "xinput1_3",
             Dll::Xinput1_4 => "xinput1_4",
@@ -260,6 +269,9 @@ impl Dll {
             Dll::Uxtheme => &super::uxtheme::TABLES,
             Dll::D2d1 => &super::d2d1::TABLES,
             Dll::Wtsapi32 => &super::wtsapi32::TABLES,
+            Dll::X3daudio1_7 => &super::x3daudio1_7::TABLES,
+            Dll::Xaudio2_8 => &super::xaudio2_8::TABLES,
+            Dll::Xaudio2_9 => &super::xaudio2_9::TABLES,
             Dll::Xinput1_3 => &super::xinput1_3::TABLES,
             Dll::Xinput1_4 => &super::xinput1_4::TABLES,
             Dll::Xinput9_1_0 => &super::xinput9_1_0::TABLES,

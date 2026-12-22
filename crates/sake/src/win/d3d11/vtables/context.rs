@@ -1,6 +1,6 @@
 //! 直ちの文脈の仮想関数の表。
 
-use crate::win::d3d11::bind::{clear_state, cs_get_shader_resources, cs_set_shader_resources, ds_get_shader_resources, ds_set_shader_resources, flush, gs_get_shader_resources, gs_set_shader_resources, hs_get_shader_resources, hs_set_shader_resources, om_get_render_targets, om_set_render_targets, ps_get_shader_resources, ps_set_shader_resources, vs_get_shader_resources, vs_set_shader_resources};
+use crate::win::d3d11::bind::{clear_state, cs_get_shader_resources, cs_get_unordered_access_views, cs_set_shader_resources, cs_set_unordered_access_views, ds_get_shader_resources, ds_set_shader_resources, flush, gs_get_shader_resources, gs_set_shader_resources, hs_get_shader_resources, hs_set_shader_resources, om_get_both, om_get_render_targets, om_set_both, om_set_render_targets, ps_get_shader_resources, ps_set_shader_resources, vs_get_shader_resources, vs_set_shader_resources};
 use crate::win::d3d11::clear::{clear_depth_stencil_view, clear_render_target_view};
 use crate::win::d3d11::context::{get_context_flags, get_device, get_type};
 use crate::win::d3d11::constants::{cs_get_constant_buffers, cs_get_constant_buffers1, cs_get_samplers, cs_set_constant_buffers, cs_set_constant_buffers1, cs_set_samplers, ds_get_constant_buffers, ds_get_constant_buffers1, ds_get_samplers, ds_set_constant_buffers, ds_set_constant_buffers1, ds_set_samplers, gs_get_constant_buffers, gs_get_constant_buffers1, gs_get_samplers, gs_set_constant_buffers, gs_set_constant_buffers1, gs_set_samplers, hs_get_constant_buffers, hs_get_constant_buffers1, hs_get_samplers, hs_set_constant_buffers, hs_set_constant_buffers1, hs_set_samplers, ps_get_constant_buffers, ps_get_constant_buffers1, ps_get_samplers, ps_set_constant_buffers, ps_set_constant_buffers1, ps_set_samplers, vs_get_constant_buffers, vs_get_constant_buffers1, vs_get_samplers, vs_set_constant_buffers, vs_set_constant_buffers1, vs_set_samplers};
@@ -54,7 +54,7 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GSSetShaderResources", gs_set_shader_resources)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GSSetSamplers", gs_set_samplers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::OMSetRenderTargets", om_set_render_targets)),
-        Slot::Missing("ID3D11DeviceContext2::OMSetRenderTargetsAndUnorderedAccessViews"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::OMSetRenderTargetsAndUnorderedAccessViews", om_set_both)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::OMSetBlendState", om_set_blend_state)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::OMSetDepthStencilState", om_set_depth_stencil_state)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SOSetTargets", so_set_targets)),
@@ -88,7 +88,7 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DSSetSamplers", ds_set_samplers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DSSetConstantBuffers", ds_set_constant_buffers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSSetShaderResources", cs_set_shader_resources)),
-        Slot::Missing("ID3D11DeviceContext2::CSSetUnorderedAccessViews"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSSetUnorderedAccessViews", cs_set_unordered_access_views)),
         Slot::Missing("ID3D11DeviceContext2::CSSetShader"),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSSetSamplers", cs_set_samplers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSSetConstantBuffers", cs_set_constant_buffers)),
@@ -110,7 +110,7 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GSGetShaderResources", gs_get_shader_resources)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::GSGetSamplers", gs_get_samplers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::OMGetRenderTargets", om_get_render_targets)),
-        Slot::Missing("ID3D11DeviceContext2::OMGetRenderTargetsAndUnorderedAccessViews"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::OMGetRenderTargetsAndUnorderedAccessViews", om_get_both)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::OMGetBlendState", om_get_blend_state)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::OMGetDepthStencilState", om_get_depth_stencil_state)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::SOGetTargets", so_get_targets)),
@@ -126,7 +126,7 @@ pub static ID3D11DEVICECONTEXT2: Interface = Interface {
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DSGetSamplers", ds_get_samplers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::DSGetConstantBuffers", ds_get_constant_buffers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSGetShaderResources", cs_get_shader_resources)),
-        Slot::Missing("ID3D11DeviceContext2::CSGetUnorderedAccessViews"),
+        Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSGetUnorderedAccessViews", cs_get_unordered_access_views)),
         Slot::Missing("ID3D11DeviceContext2::CSGetShader"),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSGetSamplers", cs_get_samplers)),
         Slot::Api(api!(D3d11, "ID3D11DeviceContext2::CSGetConstantBuffers", cs_get_constant_buffers)),

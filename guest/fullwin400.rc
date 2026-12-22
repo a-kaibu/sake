@@ -1,0 +1,2 @@
+// guest/fullwin400.c の資源 (guest/fullwin.c と同じ)。
+#include "fullwin.rc"

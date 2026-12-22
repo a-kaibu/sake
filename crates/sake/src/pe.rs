@@ -163,6 +163,16 @@ pub struct StackSizes<A = u32> {
     pub commit: A,
 }
 
+/// 実行ファイルの求める Windows の版 (MajorSubsystemVersion・MinorSubsystemVersion)。Windows はこの版で、古い
+/// アプリケーションに見せる値を替える。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct SubsystemVersion {
+    /// 上の番号。
+    pub major: u16,
+    /// 下の番号。
+    pub minor: u16,
+}
+
 /// 配置前のイメージ。内容 (イメージの大きさ) を持つので複製しない (Clone を実装しない。
 /// load::place が受け取り、その場で書き換える)。
 #[derive(Debug, PartialEq, Eq)]
@@ -175,6 +185,8 @@ pub struct Image<A: Width = u32> {
     pub stack: StackSizes<A>,
     /// サブシステム (2 が GUI、3 がコンソール)。
     pub subsystem: u16,
+    /// 求める Windows の版。
+    pub subsystem_version: SubsystemVersion,
     /// 望む基底以外へ配置できるか (再配置の情報が取り除かれていない)。
     pub relocatable: bool,
     /// IMAGE_DLLCHARACTERISTICS_DYNAMIC_BASE の印があるか (Windows は印のあるイメージの再配置を、写しのもとの側で済ませる)。
@@ -294,6 +306,7 @@ struct Optional<A> {
     size: u32,
     headers: u32,
     subsystem: u16,
+    subsystem_version: SubsystemVersion,
     dll_characteristics: u16,
     stack: StackSizes<A>,
     directories: Vec<(u32, u32)>,
@@ -341,7 +354,7 @@ const DIR_COM: usize = 14;
 
 /// # 契約
 /// - 拒む: 短ければ `Truncated(OptionalHeader)`、形が `A` でなければ `Unsupported`、欄が足りないかディレクトリが 16 を超えれば `Malformed(OptionalHeaderSize)`
-/// - 後: 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステム、DllCharacteristics、スタックの予約と確定、データディレクトリ
+/// - 後: 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステムとその版、DllCharacteristics、スタックの予約と確定、データディレクトリ
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
@@ -376,6 +389,7 @@ fn optional<A: Width>(bytes: &[u8], at: usize, len: usize) -> Result<Optional<A>
         size: field(56)?,
         headers: field(60)?,
         subsystem: u16_at(header, 68).ok_or(small)?,
+        subsystem_version: SubsystemVersion { major: u16_at(header, 48).ok_or(small)?, minor: u16_at(header, 50).ok_or(small)? },
         dll_characteristics: u16_at(header, 70).ok_or(small)?,
         stack: StackSizes { reserve: address(sized(0)?)?, commit: address(sized(1)?)? },
         directories,
@@ -544,6 +558,7 @@ fn parse_image<A: Width>(file: &[u8], dll: bool) -> Result<Image<A>, PeError> {
         entry,
         stack: opt.stack,
         subsystem: opt.subsystem,
+        subsystem_version: opt.subsystem_version,
         relocatable: characteristics & 1 == 0 && directory(DIR_RELOC).is_some(),
         dynamic_base: opt.dll_characteristics & DYNAMIC_BASE != 0,
         handlers,

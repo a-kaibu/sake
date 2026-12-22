@@ -1,0 +1,2 @@
+// guest/dialog400.c の資源 (guest/dialog.c と同じ)。
+#include "dialog.rc"

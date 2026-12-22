@@ -1,7 +1,6 @@
 //! 表の DLL の、Windows が覚えているパス (GetModuleFileNameA が書くもの) の規則 (guest/loadexw.golden)。
 
 use crate::win::api::Dll;
-use crate::win::companions::left_by_unload;
 use crate::win::error::WinError;
 use crate::win::kernel32::Kernel32;
 
@@ -53,15 +52,6 @@ pub(in crate::win) fn named_dll(stem: &str) -> Option<&'static NamedDll> {
     NAMED_DLLS.iter().find(|dll| dll.name == stem)
 }
 
-/// 表の DLL `stem` の最後の読み込みを放したときの最後のエラー (変わらなければ `None`)。
-///
-/// # 契約
-/// - 拒む: 変えない DLL なら `None`
-/// - 後: 名前だけの DLL は [`NamedDll::released`]、表の DLL は [`crate::win::companions::left_by_unload`] @test(sake::guests loaddmo::the_default_host_matches_windows) @test(sake::guests cryptload::the_default_host_matches_windows)
-pub(super) fn after_unload(stem: &str) -> Option<WinError> {
-    named_dll(stem).map_or_else(|| Dll::named(stem).and_then(left_by_unload), |dll| dll.released)
-}
-
 /// 関数を作らず、読み込みとウィンドウのクラスだけを作る DLL と、それを読み込んだ後に Windows 実機で読み込まれていた DLL。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) struct ClassDll {
@@ -90,12 +80,12 @@ pub(in crate::win) struct MeasuredSet {
     pub(in crate::win) absent: &'static [&'static str],
 }
 
-/// DLL `stem` を読み込むと user32 と gdi32 も読み込まれるか: gdi32 を import する d3dx9 の版 (guest/loaddx43.golden・loaddx35.golden の user32・gdi32)。
+/// DLL `stem` を読み込むと user32 と gdi32 も読み込まれるか: gdi32 を import する d3dx9 の版 (guest/loaddx43.golden・loaddx35.golden の user32・gdi32) と x3daudio1_7 (guest/loadaudio.golden の modules)。
 ///
 /// # 契約
-/// - 後: d3dx9_35 と d3dx9_43 なら真 @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests loaddx35::the_default_host_matches_windows)
+/// - 後: d3dx9_35 と d3dx9_43 と x3daudio1_7 なら真 @test(sake::guests loadaudio::the_default_host_matches_windows) @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests loaddx35::the_default_host_matches_windows)
 pub(super) fn brings_user32(stem: &str) -> bool {
-    stem == Dll::D3dx9.name() || stem == "d3dx9_43"
+    stem == Dll::D3dx9.name() || stem == Dll::X3daudio1_7.name() || stem == "d3dx9_43"
 }
 
 /// user32 と、それと一緒に読み込まれる gdi32 を、読み込んだまま放さないものにする ([`KEPT`]。他の DLL と一緒に読み込まれたときのパスは
@@ -206,7 +196,7 @@ impl Kernel32 {
     /// 読み込んだ表の DLL の名前。
     ///
     /// # 契約
-    /// - 後: import に書かれたか読み込んだ数が 0 でない、sake の DLL でない表の DLL の名前 (名前の順) @test(sake::guests procmods::the_default_host_matches_windows)
+    /// - 後: import に書かれたか読み込んだ数が 0 でない、sake の DLL でない表の DLL と、名前を引き当てた回送の DLL ([`super::forwarding::Forwarding`]) の回送先の名前 (名前の順) @test(sake::guests loadfwd::the_default_host_matches_windows) @test(sake::guests procmods::the_default_host_matches_windows)
     pub(in crate::win) fn loaded_stems(&self) -> Vec<&str> {
         // sake の DLL (sake の C のランタイムが呼ぶ口) は Windows に無いので数えない。
         let sake = crate::win::api::Dll::Sake.name();
@@ -214,8 +204,13 @@ impl Kernel32 {
         for (loaded, module) in &self.table_modules {
             if (module.imported || module.loads != 0) && loaded.as_str() != sake {
                 out.push(loaded.as_str());
+                if module.resolved && let Some(known) = super::forwarding::found(loaded) {
+                    out.push(known.brings);
+                }
             }
         }
+        out.sort_unstable();
+        out.dedup();
         out
     }
 

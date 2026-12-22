@@ -82,7 +82,7 @@ impl User {
     /// 篩型で絞らない: ハンドルはどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(&mut User, Hwnd))]
     pub(in crate::win::user32) fn activate_hidden(&mut self, hwnd: Hwnd) {
-        self.desktop.activation.activate_behind(hwnd);
+        self.activate(hwnd, true);
         self.fronted(hwnd, false);
     }
 }
