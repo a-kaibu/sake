@@ -609,12 +609,12 @@ sake-lint flux_ice::chains::tests::each_shape_is_found_once
 sake-lint flux_ice::chains::tests::shapes_flux_accepts_are_left_alone
 sake-lint flux_ice::copies::tests::only_the_shapes_flux_stops_on_are_reported
 sake-lint flux_ice::guards::tests::guards_are_local_to_one_match_and_receiver
-sake-lint flux_ice::guards::tests::variants_parted_twice_inside_some_are_found
 sake-lint flux_ice::joins::tests::joins_that_stop_flux_are_found
 sake-lint flux_ice::lending::tests::only_a_read_in_a_lending_call_before_a_write_is_found
 sake-lint flux_ice::loops::tests::an_all_inside_the_filter_is_not_found
 sake-lint flux_ice::loops::tests::only_a_refill_inside_a_fallible_range_is_found
 sake-lint flux_ice::opaque::tests::only_an_inferred_opaque_output_of_a_borrow_is_found
+sake-lint flux_ice::twice::tests::variants_parted_twice_inside_some_are_found
 sake-lint flux_sigs::tests::functions_are_named_by_their_place_and_tests_are_left_out
 sake-lint flux_views::tests::each_stopping_shape_is_found_and_its_rewrite_is_not
 sake-lint guest_reselect::tests::only_a_second_selection_of_the_same_bitmap_is_found
