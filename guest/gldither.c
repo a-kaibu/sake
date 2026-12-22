@@ -80,6 +80,7 @@ static void masked(const char *name, int bits, BOOL is_565, int index) {
     glDisable(GL_DITHER);
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     glClear(GL_COLOR_BUFFER_BIT);
+    glFinish();
     glEnable(GL_DITHER);
     for (i = 0; i < (indexed ? 5 : 2); i++) {
         for (j = 0; j < 6; j++) {

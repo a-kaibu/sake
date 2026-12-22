@@ -120,9 +120,7 @@ impl Frame {
         }
         let [_, _, _, mask] = state.mask;
         if mask != 0 && !planes(format, state.draw).is_empty() && let Some(pixels) = self.alpha.get_mut(row.clone()) {
-            for (held, x) in pixels.iter_mut().zip(span.left..) {
-                *held = clearing.alpha(x, down);
-            }
+            pixels.fill(clearing.alpha());
         }
     }
 }
@@ -214,16 +212,16 @@ impl Clearing {
         index_word(f64::from(index + column.filter(|_| self.dithered).map_or(0.5, |x| dither(x, down))))
     }
 
-    /// 左から `x`、面の上から `down` 番目の画素のアルファ。
+    /// アルファ。
     ///
     /// # 契約
-    /// - 後: 255 倍して、ディザの値があれば足し、切り捨てた値 @test(clears_respect_the_masks)
+    /// - 後: 255 倍して切り捨てた値。どの形式でもディザを受けない @test(clears_respect_the_masks) @test(dithered_clears_vary_by_pixel)
     ///
-    /// 篩型で絞らない: どの画素でも
-    #[flux_rs::spec(fn(&Self, u32, u32) -> u8)]
-    fn alpha(&self, x: u32, down: u32) -> u8 {
+    /// 篩型で絞らない: 8 ビットのどの値でも
+    #[flux_rs::spec(fn(&Self) -> u8)]
+    fn alpha(&self) -> u8 {
         let [_, _, _, alpha] = self.color;
-        byte(alpha * 255.0 + if self.dithered { dither(x, down) } else { 0.0 })
+        byte(alpha * 255.0)
     }
 }
 
@@ -320,5 +318,9 @@ mod tests {
         groups.enables.switch(Cap::Dither, false);
         frame.clear(&groups, Buffers::new(COLOR).unwrap());
         assert_eq!(frame.line(Plane::Front, 0), [0x4210; 4]);
+        let (mut frame, mut groups) = start(21);
+        groups.color.clear = [0.3; 4];
+        frame.clear(&groups, Buffers::new(COLOR).unwrap());
+        assert_eq!(frame.alpha, [0x4c; 8]);
     }
 }
