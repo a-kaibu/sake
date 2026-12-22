@@ -17,9 +17,9 @@ mod regressions;
 mod scenario;
 
 #[cfg(test)]
-use listed::{matches_japanese_windows, matches_windows, restarting_matches_japanese_windows, steps_matching_windows};
+use self::listed::{matches_japanese_windows, matches_windows, restarting_matches_japanese_windows, steps_matching_windows, with_machine_fonts};
 #[cfg(test)]
-use regressions::REGRESSIONS;
+use self::regressions::REGRESSIONS;
 
 /// 日本語版 Windows 実機の出力のあるゲストは、どれも下の試験のどれかで比べる (このファイルに呼び出しがあるかを見る。名前の並びを別に持たない)。
 #[test]
