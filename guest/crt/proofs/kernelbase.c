@@ -362,6 +362,19 @@ BOOL WINAPI ParkEnter(volatile DWORD *address, DWORD expected, DWORD desired, BO
     return TRUE;
 }
 
+static BOOL matching_result;
+
+BOOL WINAPI ParkMatching(const volatile void *address, const volatile void *compare, DWORD size) {
+    __CPROVER_assert(size == 1 || size == 2 || size == 4 || size == 8, "扱う大きさだけを互換層へ渡す");
+    (void)compare;
+    if (!matching_result) {
+        return FALSE;
+    }
+    enter_calls++;
+    enter_address = (volatile DWORD *)address;
+    return TRUE;
+}
+
 BOOL WINAPI ParkWait(volatile DWORD *address, DWORD milliseconds, DWORD mark) {
     __CPROVER_assert(enter_calls == park_waits + 1 && address == enter_address, "列に加わった番地で、一度だけ待つ");
     park_waits++;
@@ -548,6 +561,51 @@ void kernelbase_condition_wake(void) {
     }
     __CPROVER_assert(park_wakes == (before != 0 ? 1 : 0) && variable == before, "待つスレッドの無い (0 の) 変数では互換層を呼ばない");
     __CPROVER_assert(before == 0 || (woken_address == &variable && woken_how == (all ? PARK_ALL : PARK_ONE) && woken_mark == CONDITION_WAITED), "一つか全てを起こす");
+}
+
+/* cbmc::proof */
+void kernelbase_address_wait(void) {
+    volatile DWORD seen[2] = {nondet_dword(), nondet_dword()};
+    DWORD compare[2] = {nondet_dword(), nondet_dword()};
+    DWORD before[2] = {seen[0], seen[1]};
+    DWORD size = nondet_dword();
+    DWORD milliseconds = nondet_dword();
+    DWORD error = nondet_dword();
+    /* 8 バイトは互換層だけが比べる。 */
+    DWORD bits = size == 1 ? 0xFFu : size == 2 ? 0xFFFFu : size == 4 ? 0xFFFFFFFFu : 0u;
+    BOOL different = (seen[0] ^ compare[0]) & bits ? TRUE : FALSE;
+    BOOL got;
+    set_teb(TEB_LAST_ERROR, error);
+    park_result = nondet_int() ? TRUE : FALSE;
+    matching_result = nondet_int() ? TRUE : FALSE;
+    got = WaitOnAddress(seen, compare, size, milliseconds);
+    __CPROVER_assert(seen[0] == before[0] && seen[1] == before[1], "待つ値は変えない");
+    if (size != 1 && size != 2 && size != 4 && size != 8) {
+        __CPROVER_assert(!got && teb(TEB_LAST_ERROR) == ERROR_INVALID_PARAMETER && enter_calls == 0, "他の大きさは断る");
+        return;
+    }
+    if (different || !matching_result) {
+        __CPROVER_assert(got && park_waits == 0 && teb(TEB_LAST_ERROR) == error, "値が違えば待たずに TRUE");
+        return;
+    }
+    __CPROVER_assert(park_waits == 1 && enter_address == seen && park_milliseconds == milliseconds && park_mark == 0, "同じなら渡した時間だけ一度待ち、値に触れない");
+    __CPROVER_assert(got == (milliseconds == INFINITE || park_result ? TRUE : FALSE), "起こされれば TRUE");
+    __CPROVER_assert(teb(TEB_LAST_ERROR) == (got ? error : ERROR_TIMEOUT), "時間切れだけが最後のエラーを変える");
+}
+
+/* cbmc::proof */
+void kernelbase_address_wake(void) {
+    DWORD address = nondet_dword();
+    DWORD error = nondet_dword();
+    BOOL all = nondet_int() ? TRUE : FALSE;
+    set_teb(TEB_LAST_ERROR, error);
+    if (all) {
+        WakeByAddressAll((void *)address);
+    } else {
+        WakeByAddressSingle((void *)address);
+    }
+    __CPROVER_assert(park_wakes == 1 && woken_address == (volatile DWORD *)address && woken_how == (all ? PARK_ALL : PARK_ONE) && woken_mark == 0, "番地に触れずに一つか全てを起こす");
+    __CPROVER_assert(teb(TEB_LAST_ERROR) == error, "最後のエラーは変えない");
 }
 
 /* 一貫した INIT_ONCE の語: 始めていないなら 0、初期化の途中なら待つスレッドの印だけ、非同期なら 3、終えたなら任意の文脈。 */

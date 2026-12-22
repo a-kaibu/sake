@@ -48,6 +48,7 @@ jobs:
       windows: ${{ steps.jobs.outputs.windows }}
       trials: ${{ steps.jobs.outputs.trials }}
       cross: ${{ steps.jobs.outputs.cross }}
+      stages: ${{ steps.jobs.outputs.stages }}
       oracle: ${{ steps.jobs.outputs.oracle }}
       bench: ${{ steps.jobs.outputs.bench }}
       kani: ${{ steps.jobs.outputs.kani }}
@@ -349,6 +350,13 @@ jobs:
           TRIALS_CROSS: ${{ needs.scope.outputs.cross }}
           # PR と main の push は頭の 4 分の 1、毎朝と手で起動した run は全て。
           TRIALS_CROSS_SHARE: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 4 || 1 }}
+        run: scripts/ci/trials.sh
+      - name: 題名の画面
+        # 体験版ごとに Windows の記録と同じ題名の画面が出るかを、台帳 docs/trial-stages.tsv と照らす (毎朝と、台本か台帳を変えたとき)。
+        if: "!cancelled() && needs.scope.outputs.stages == 'true'"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRIALS_STAGES: "true"
         run: scripts/ci/trials.sh
       - name: 体験版のプロファイルと数
         if: always()
