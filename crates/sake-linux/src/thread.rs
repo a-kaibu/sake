@@ -7,15 +7,17 @@ use crate::stack::Identity;
 
 /// スレッドの名前の長さ (終わりの 0 を含む。TASK_COMM_LEN)。
 pub(crate) const NAME: usize = 16;
-/// 届ける並びの元の長さで、番地の境 (ORIG_RSEQ_SIZE)。
+/// 届ける並びの元の長さ (ORIG_RSEQ_SIZE)。
 const RECORD: u32 = 32;
+/// 届ける並びの番地の境。
+const ALIGNMENT: u64 = 32;
 /// 識別に使えない値 (-1)。
 const NOBODY: u32 = u32::MAX;
 
 /// やり直せる区間の届け。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Restartable {
-    at: u32,
+    at: u64,
     len: u32,
     signature: u32,
 }
@@ -103,8 +105,8 @@ impl Thread {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Errno>)]
-    pub(crate) fn set_user(&mut self, user: u32) -> Result<u32, Errno> {
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Errno>)]
+    pub(crate) fn set_user(&mut self, user: u32) -> Result<u64, Errno> {
         self.identity.user = changed(self.identity.user, user, self.identity.user == 0)?;
         Ok(0)
     }
@@ -118,8 +120,8 @@ impl Thread {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番号はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u32, Errno>)]
-    pub(crate) fn set_group(&mut self, group: u32) -> Result<u32, Errno> {
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u64, Errno>)]
+    pub(crate) fn set_group(&mut self, group: u32) -> Result<u64, Errno> {
         self.identity.group = changed(self.identity.group, group, self.identity.user == 0)?;
         Ok(0)
     }
@@ -133,8 +135,8 @@ impl Thread {
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&mut Self, u32, u32, u32, u32) -> Result<(), Errno>)]
-    pub(crate) fn register(&mut self, at: u32, len: u32, flags: u32, signature: u32) -> Result<(), Errno> {
+    #[flux_rs::spec(fn(&mut Self, u64, u32, u32, u32) -> Result<(), Errno>)]
+    pub(crate) fn register(&mut self, at: u64, len: u32, flags: u32, signature: u32) -> Result<(), Errno> {
         if flags != 0 {
             return Err(Errno::Invalid);
         }
@@ -142,7 +144,7 @@ impl Thread {
             self.registered(at, len, signature)?;
             return Err(Errno::Busy);
         }
-        if len < RECORD || !at.is_multiple_of(RECORD) {
+        if len < RECORD || !at.is_multiple_of(ALIGNMENT) {
             return Err(Errno::Invalid);
         }
         self.restartable = Some(Restartable { at, len, signature });
@@ -156,8 +158,8 @@ impl Thread {
     /// - 後: 届けてあるのは `at` の `len` バイトで、印は `signature` @test(runtime_calls_match_linux)
     ///
     /// 篩型で絞らない: 引数はどの値でも (ゲストが決める)
-    #[flux_rs::spec(fn(&Self, u32, u32, u32) -> Result<(), Errno>)]
-    pub(crate) const fn registered(&self, at: u32, len: u32, signature: u32) -> Result<(), Errno> {
+    #[flux_rs::spec(fn(&Self, u64, u32, u32) -> Result<(), Errno>)]
+    pub(crate) const fn registered(&self, at: u64, len: u32, signature: u32) -> Result<(), Errno> {
         match self.restartable {
             Some(now) if at != 0 && now.at == at && now.len == len => if now.signature == signature { Ok(()) } else { Err(Errno::NotPermitted) },
             Some(_) | None => Err(Errno::Invalid),

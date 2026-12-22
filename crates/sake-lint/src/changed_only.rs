@@ -37,7 +37,7 @@ const NIGHTLY: &str = ".github/workflows/nightly.yml";
 const AFFECTED: &str = "scripts/ci/affected.py";
 const CHECK_BASE: &str = "scripts/ci/check-base.sh";
 /// scope の答えで走るジョブ。
-const CHOSEN: [&str; 6] = ["windows", "trials", "oracle", "bench", "kani", "flux"];
+const CHOSEN: [&str; 7] = ["windows", "trials", "oracle", "bench", "kani", "flux", "arm64"];
 /// ジョブの中で変えた所だけを選ぶ検査: (ジョブ, 走らせる段, 選ぶ台本, 選ぶ呼び出し)。
 const SELECTING: [(&str, &str, &str, &str); 5] = [
     ("lint", "run: scripts/ci/test.sh lint", "scripts/ci/test.sh", "affected.py lint \"$CHECK_BASE\""),
