@@ -10,7 +10,6 @@ pub(super) mod text_calls;
 pub(super) mod clock;
 pub(super) mod close;
 pub(super) mod compare;
-pub(super) mod condition;
 pub(in crate::win) mod sortkey;
 pub(super) mod console;
 pub(crate) mod ctype;
@@ -61,6 +60,7 @@ pub mod sync;
 pub(super) mod thread;
 pub(in crate::win) mod toolhelp;
 pub(super) mod threading;
+pub(in crate::win) mod park;
 pub(super) mod verify;
 pub(super) mod version;
 pub mod vm;
@@ -93,6 +93,8 @@ pub struct Kernel32 {
     pub(in crate::win) sections: BTreeMap<u32, sync::Section>,
     /// 待たせたセクションの記録の置き場の使い方。
     pub(in crate::win) section_records: sync::Records,
+    /// 錠・条件変数・一度だけの初期化で待つスレッドの列。
+    pub(in crate::win) parking: park::Parking,
     /// イベントと mutex の名前空間とハンドルの数。
     pub(in crate::win) objects: objects::Objects,
     /// mutex。
@@ -157,6 +159,7 @@ impl Kernel32 {
             finds: find::Finds::default(),
             sections: BTreeMap::new(),
             section_records: sync::Records::default(),
+            parking: park::Parking::default(),
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
             many_waits: BTreeMap::new(),
@@ -194,7 +197,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 62] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 61] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -205,7 +208,6 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 62] = [
     &codepage::APIS,
     &codepage::valid::APIS,
     &compare::APIS,
-    &condition::APIS,
     &console::APIS,
     &ctype::APIS,
     &debug::APIS,

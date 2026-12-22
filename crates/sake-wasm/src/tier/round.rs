@@ -4,7 +4,7 @@ use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
 use sake_ssa::ir::Step;
 use wasm_encoder::Instruction;
 
-use super::{DONE, ENTRY, Tier, local};
+use super::{ENTRY, Tier, local};
 
 impl Tier<'_> {
     /// 次の周へ: 最後の statepoint の EIP がブロックの先頭で、実行量が残っていれば、周の入口を最後の
@@ -13,22 +13,16 @@ impl Tier<'_> {
     /// # 契約
     /// - 前: `state` の値は本筋で計算してある @caller
     /// - 後: 最後の statepoint の EIP がブロックの先頭で実行量が残っていれば、周の入口を最後の statepoint にして先頭へ戻る命令を足す
-    /// - 変える: self.code
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
     #[flux_rs::spec(fn(&mut Self, Step, u32) -> ())]
     pub(super) fn again(&mut self, step: Step, count: u32) {
-        let state = step.after;
+        let state = step.after();
         self.op(Instruction::LocalGet(local(self.block, state.eip)));
-        self.konst(self.block.start);
+        self.konst(self.block.start());
         self.op(Instruction::I32Eq);
-        self.op(Instruction::LocalGet(0));
-        self.op(Instruction::LocalGet(DONE));
-        self.op(Instruction::I64Const(i64::from(count)));
-        self.op(Instruction::I64Add);
-        self.op(Instruction::I64GtU);
-        self.op(Instruction::I32And);
-        self.op(Instruction::If(wasm_encoder::BlockType::Empty));
+        crate::plan::if_repeating(self, count);
         // 値は別の欄の入口の局所変数のこともある (XCHG など) ので、全て積んでから逆の順に写す。記憶の EFLAGS
         // は書かない (周の入口で抜けるときに store_loop_flags が局所変数から書く)。
         let mut moved = Vec::new();
@@ -70,13 +64,7 @@ impl Tier<'_> {
             self.op(Instruction::LocalSet(*target));
         }
         self.x87_again();
-        self.op(Instruction::LocalGet(DONE));
-        self.op(Instruction::I64Const(i64::from(count)));
-        self.op(Instruction::I64Add);
-        self.op(Instruction::LocalSet(DONE));
-        // If の中から外の loop へ。
-        self.op(Instruction::Br(1));
-        self.op(Instruction::End);
+        crate::plan::next_round(self, count);
     }
 
 }
