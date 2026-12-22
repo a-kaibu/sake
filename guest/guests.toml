@@ -2714,6 +2714,11 @@ about = "Direct3D 8 の描く関数の答え・流れと番号のバッファ・
 golden = true
 
 [[guest]]
+name = "d3d8dump"
+about = "Direct3D 8 の場面の画素を全て書くゲスト (`guest/d3d8dump.c`)。"
+golden = false
+
+[[guest]]
 name = "d3d8init"
 about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
 golden = true
