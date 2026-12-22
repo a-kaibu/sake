@@ -48,11 +48,11 @@ pub enum SystemMenu {
 }
 
 /// 様式 `style` のウィンドウのシステムメニュー (Windows 実機 guest/sysmenustyle.golden、WS_VISIBLE で作った見えるポップアップは
-/// guest/sysmenuvis.golden)。
+/// guest/sysmenuvis.golden。WS_OVERLAPPEDWINDOW は guest/sysmenuthick.golden、Delphi のフォームは guest/formsys.golden)。
 ///
 /// # 契約
 /// - 拒む: 題名の欄のある隠れた重なるウィンドウかポップアップでも、WS_VISIBLE を除いて [`is_captioned_popup`] でもなければ `None` (Windows で測っていない)
-/// - 後: WS_SYSMENU があれば `Standard`、無ければ `Absent` @test(sake::guests sysmenustyle::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
+/// - 後: WS_SYSMENU があれば `Standard`、無ければ `Absent` @test(sake::guests sysmenustyle::the_default_host_matches_windows) @test(sake::guests sysmenuvis::the_default_host_matches_windows) @test(sake::guests sysmenuthick::the_default_host_matches_windows) @test(sake::guests formsys::the_default_host_matches_windows) @kani(user_measured_system_menu_style)
 ///
 /// 篩型で絞らない: 様式はどの値でも (ビットを比べるだけ)
 #[flux_rs::spec(fn(u32) -> Option<SystemMenu>)]

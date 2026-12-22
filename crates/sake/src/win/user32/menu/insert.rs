@@ -33,8 +33,8 @@ use crate::win::Reply;
 /// 項目を差し込む・名前を読む関数。
 pub static APIS: [Api; 3] = [
     api!(User32, "InsertMenuItemA", insert_menu_item_a),
-    api!(User32, "AppendMenuA", append_menu_a),
-    api!(User32, "GetMenuStringA", get_menu_string_a),
+    api!(User32, "AppendMenuA", append_menu_a, crate::win::api::FirstUse::CALLED),
+    api!(User32, "GetMenuStringA", get_menu_string_a, crate::win::api::FirstUse::CALLED),
 ];
 
 /// 番号で項目を探す旗 (MF_BYCOMMAND)。
@@ -46,13 +46,13 @@ const MIIM_ID_TYPE: u32 = 0x0002 | 0x0010;
 /// MENUITEMINFOA の fMask の MIIM_ID | MIIM_TYPE | MIIM_DATA (113f の体験版の形)。
 const MIIM_ID_TYPE_DATA: u32 = MIIM_ID_TYPE | 0x0020;
 /// MENUITEMINFOA の fMask の MIIM_TYPE だけ (113f の体験版の区切り)。
-const MIIM_TYPE: u32 = 0x0010;
+pub(super) const MIIM_TYPE: u32 = 0x0010;
 /// MENUITEMINFOA の fType の MFT_STRING。
-const MFT_STRING: u32 = 0;
+pub(super) const MFT_STRING: u32 = 0;
 /// MENUITEMINFOA の fType の MFT_SEPARATOR。
 const MFT_SEPARATOR: u32 = 0x0800;
 /// MENUITEMINFOA の読む語 (cbSize から cch まで)。
-const INFO_WORDS: usize = 11;
+pub(super) const INFO_WORDS: usize = 11;
 /// 名前を読む最大のバイトの数。
 const NAME_LIMIT: usize = 4096;
 /// 1252 の画面で `?` になると測った文字の範囲 (ひらがな・かたかなと CJK の統合漢字。guest/insertmenu.golden の資源の名前)。
@@ -216,7 +216,7 @@ fn get_menu_string_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, out, size, flags)
 ///
 /// 篩型で絞らない: 番地はどの値でも (ゲストのメモリを読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Vec<u16>, End>)]
-fn item_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Vec<u16>, End> {
+pub(super) fn item_name(ctx: &mut Ctx<'_, '_, User>, api: &'static str, name: u32) -> Result<Vec<u16>, End> {
     if name == 0 {
         return Err(unsupported(api, User32Case::NullName));
     }

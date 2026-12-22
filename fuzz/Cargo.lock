@@ -255,6 +255,7 @@ dependencies = [
  "sake-crt",
  "sake-guestmem",
  "sake-meter",
+ "sake-mpeg1",
  "sha2",
  "skrifa",
 ]
@@ -307,6 +308,13 @@ dependencies = [
 
 [[package]]
 name = "sake-meter"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+]
+
+[[package]]
+name = "sake-mpeg1"
 version = "0.1.0"
 dependencies = [
  "flux-rs",

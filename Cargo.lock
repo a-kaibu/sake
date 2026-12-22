@@ -491,6 +491,7 @@ dependencies = [
  "sake-host-fake",
  "sake-jit",
  "sake-meter",
+ "sake-mpeg1",
  "sake-testkit",
  "sake-wasm",
  "sake-wasmi",
@@ -634,6 +635,15 @@ name = "sake-meter"
 version = "0.1.0"
 dependencies = [
  "flux-rs",
+ "proptest",
+]
+
+[[package]]
+name = "sake-mpeg1"
+version = "0.1.0"
+dependencies = [
+ "flux-rs",
+ "libm",
  "proptest",
 ]
 

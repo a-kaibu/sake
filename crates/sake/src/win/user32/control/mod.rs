@@ -19,6 +19,7 @@
 //!   ComboBox は DLGC_WANTCHARS | DLGC_WANTARROWS、msctls_progress32 は 0。
 //! - CB_ADDSTRING は足した位置 (0 から)、CB_GETCOUNT は数。PBM_SETPOS は前の位置、PBM_GETPOS は今の位置。
 
+use super::usage::Usage;
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
@@ -29,6 +30,7 @@ use crate::win::user32::User;
 use crate::win::callback::{Arg, Then};
 use crate::win::{Reply, state};
 use super::dialog::template::ItemClass;
+use super::seq::{Done, Step};
 use super::{Class, Encoding, Hwnd, Role};
 
 /// コントロールの手続きの名前 (sake.dll の表の行、win/crt/userland.rs)。
@@ -79,6 +81,10 @@ pub(super) const ETCHED_THICKNESS: i32 = 2;
 const BS_TYPEMASK: u32 = 0x0F;
 /// BS_DEFPUSHBUTTON。
 const BS_DEFPUSHBUTTON: u32 = 0x01;
+/// BS_CHECKBOX。
+const BS_CHECKBOX: u32 = 0x02;
+/// BS_AUTOCHECKBOX。
+const BS_AUTOCHECKBOX: u32 = 0x03;
 /// ES_MULTILINE。
 const ES_MULTILINE: u32 = 0x0004;
 /// ES_AUTOVSCROLL・ES_AUTOHSCROLL・ES_NOHIDESEL・ES_READONLY・ES_MULTILINE・ES_LEFT。
@@ -123,6 +129,8 @@ pub enum SystemClass {
     RichEdit,
     /// RichEdit20A (riched32 が一緒に読み込む riched20、[`super::richedit`])。
     RichEdit20A,
+    /// VideoRenderer (動画を映す quartz のウィンドウ、[`super::screen`])。
+    Screen,
 }
 
 impl SystemClass {
@@ -144,6 +152,7 @@ impl SystemClass {
             Self::Progress => b"msctls_progress32",
             Self::RichEdit => b"RICHEDIT",
             Self::RichEdit20A => b"RichEdit20A",
+            Self::Screen => b"VideoRenderer",
         }
     }
 
@@ -165,7 +174,7 @@ impl SystemClass {
             Self::Static => Some(0x8082),
             Self::ComboBox => Some(0x8085),
             Self::Progress => Some(0x80A0),
-            Self::RichEdit | Self::RichEdit20A => None,
+            Self::RichEdit | Self::RichEdit20A | Self::Screen => None,
         }
     }
 
@@ -181,7 +190,7 @@ impl SystemClass {
         match self {
             Self::Dialog => 30,
             Self::RichEdit | Self::RichEdit20A => 4,
-            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress => 0,
+            Self::Button | Self::Edit | Self::Static | Self::ComboBox | Self::Progress | Self::Screen => 0,
         }
     }
 }
@@ -208,7 +217,7 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     }
     let proc_addr = match class {
         SystemClass::Dialog => super::needs::api_gate(ctx, Dll::User32, "DefDlgProcA")?,
-        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::RichEdit | SystemClass::RichEdit20A => {
+        SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::RichEdit | SystemClass::RichEdit20A | SystemClass::Screen => {
             super::needs::api_gate(ctx, Dll::Sake, CONTROL_PROC)?
         }
     };
@@ -218,11 +227,11 @@ pub(super) fn ensure_class(ctx: &mut Ctx<'_, '_, User>, class: SystemClass) -> R
     };
     let (style, background) = match class {
         SystemClass::RichEdit | SystemClass::RichEdit20A => (super::richedit::CLASS_STYLE, super::richedit::CLASS_BACKGROUND),
-        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress => (0, 0),
+        SystemClass::Dialog | SystemClass::Button | SystemClass::Edit | SystemClass::Static | SystemClass::ComboBox | SystemClass::Progress | SystemClass::Screen => (0, 0),
     };
     let entry = Class {
         encoding: Encoding::Ansi, key, name: class.name().to_vec(), atom, instance: 0, proc_addr,
-        style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: 0,
+        style, window_extra: class.window_extra(), icon: 0, icon_small: 0, icon_replaced: false, background, cursor: 0, menu_name: None, windows: Usage::default(),
     };
     ctx.dll_mut().local.classes.insert(atom, entry);
     Ok((atom, proc_addr))
@@ -329,6 +338,13 @@ pub enum Kind {
         /// 既定の押しボタン (BS_DEFPUSHBUTTON) か。
         default: bool,
     },
+    /// チェックボックス (BS_CHECKBOX・BS_AUTOCHECKBOX)。
+    CheckBox {
+        /// 押すと印を自分で替える (BS_AUTOCHECKBOX) か。
+        automatic: bool,
+        /// 印があるか。
+        checked: bool,
+    },
     /// Edit。
     Edit {
         /// 複数行 (ES_MULTILINE) か。
@@ -366,6 +382,22 @@ pub struct Control {
     pub kind: Kind,
     /// WM_SETFONT で覚えたフォント (0 は無い)。
     pub font: u32,
+    /// 押しているか (ボタン)。
+    pub pressed: bool,
+}
+
+impl Control {
+    /// 作ったばかりのコントロール (押していない)。
+    ///
+    /// # 契約
+    /// - 後: 種類 `kind`・フォント `font` の、押していないコントロール @test(sake::guests dialog::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: フォントはどの値でも (覚えるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Kind, u32) -> Self)]
+    pub const fn new(kind: Kind, font: u32) -> Self {
+        Control { kind, font, pressed: false }
+    }
 }
 
 impl Kind {
@@ -377,36 +409,6 @@ impl Kind {
     #[must_use]
     pub const fn takes_font(&self) -> bool {
         !matches!(self, Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::RichEdit { .. })
-    }
-
-    /// ダイアログの子として作ったときに残る最後のエラー (Windows 実機 guest/oncedialog.golden の子の種類ごとのダイアログ:
-    /// 進み具合の棒 (comctl32) だけが ERROR_INVALID_HANDLE を残し、他は変えない。guest/richedit.golden の create: RICHEDIT は
-    /// ERROR_ACCESS_DENIED を残す)。
-    ///
-    /// # 契約
-    /// - 拒む: 進み具合の棒と RICHEDIT の他は `None` (最後のエラーを変えない) @test(sake::guests oncedialog::the_default_host_matches_windows)
-    /// - 後: 進み具合の棒は ERROR_INVALID_HANDLE、RICHEDIT は ERROR_ACCESS_DENIED @test(sake::guests oncedialog::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn created_error(&self) -> Option<crate::win::error::WinError> {
-        match self {
-            Self::Progress { .. } => Some(crate::win::error::WinError::INVALID_HANDLE),
-            Self::RichEdit { .. } => Some(crate::win::error::WinError::ACCESS_DENIED),
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } | Self::ComboBox { .. } => None,
-        }
-    }
-
-    /// ダイアログの子として作ると済む、プロセスで一度だけの準備 (Windows 実機 guest/dlgfirst.golden・dlgcombo.golden・
-    /// dlgrich.golden・oncedialog.golden)。
-    ///
-    /// # 契約
-    /// - 後: 進み具合の棒は最初の SM_CXSIZE と最初のダイアログの準備、コンボボックスと RICHEDIT は最初の SM_CXSIZE の準備、他は無し @test(sake::guests dlgrich::the_default_host_matches_windows) @test(sake::guests dlgfirst::the_default_host_matches_windows) @test(sake::guests dlgcombo::the_default_host_matches_windows) @test(sake::guests oncedialog::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn prepares(&self) -> super::frame::dialog::Prepares {
-        match self {
-            Self::Progress { .. } => super::frame::dialog::Prepares::SizeAndDialog,
-            Self::ComboBox { .. } | Self::RichEdit { .. } => super::frame::dialog::Prepares::Size,
-            Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic | Self::PushButton { .. } | Self::Edit { .. } => super::frame::dialog::Prepares::Nothing,
-        }
     }
 
     /// WM_GETDLGCODE の答え (lParam が NULL のとき)。
@@ -431,6 +433,7 @@ impl Kind {
             Self::TextStatic | Self::ImageStatic { .. } | Self::EtchedStatic { .. } | Self::FrameStatic => DLGC_STATIC,
             Self::PushButton { default: true } => DLGC_BUTTON | DLGC_DEFPUSHBUTTON,
             Self::PushButton { default: false } => DLGC_BUTTON | DLGC_UNDEFPUSHBUTTON,
+            Self::CheckBox { .. } => DLGC_BUTTON,
             Self::Edit { multiline: true, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS | DLGC_WANTALLKEYS,
             Self::Edit { multiline: false, .. } => DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS,
             Self::ComboBox { .. } => DLGC_WANTCHARS | DLGC_WANTARROWS,
@@ -498,10 +501,14 @@ pub fn plan(class: &ItemClass, style: u32, ex_style: u32, blank: bool, comctl32:
             Ok(Plan { class: SystemClass::Static, style, ex_style: ex_style | edge, kind })
         }
         ItemClass::Button => {
-            if upper & !COMMON != 0 || body & !BS_TYPEMASK != 0 || body > BS_DEFPUSHBUTTON {
+            if upper & !COMMON != 0 || body & !BS_TYPEMASK != 0 || body > BS_AUTOCHECKBOX {
                 return Err(User32Case::UnmeasuredControlStyle);
             }
-            Ok(Plan { class: SystemClass::Button, style, ex_style, kind: Kind::PushButton { default: body == BS_DEFPUSHBUTTON } })
+            let kind = match body {
+                BS_CHECKBOX | BS_AUTOCHECKBOX => Kind::CheckBox { automatic: body == BS_AUTOCHECKBOX, checked: false },
+                _ => Kind::PushButton { default: body == BS_DEFPUSHBUTTON },
+            };
+            Ok(Plan { class: SystemClass::Button, style, ex_style, kind })
         }
         ItemClass::Edit => {
             if upper & !COMMON != 0 || body & !EDIT_STYLES != 0 {
@@ -542,7 +549,7 @@ pub const fn created_size(kind: &Kind, cx: i32, cy: i32) -> (i32, i32) {
     match kind {
         Kind::EtchedStatic { vertical: false } => (cx.saturating_sub(ETCHED_THICKNESS), ETCHED_THICKNESS),
         Kind::EtchedStatic { vertical: true } => (ETCHED_THICKNESS, cy.saturating_sub(ETCHED_THICKNESS)),
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => (cx, cy),
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => (cx, cy),
     }
 }
 
@@ -607,7 +614,7 @@ pub(super) const WM_GETFONT: u32 = 0x0031;
 /// WM_NCDESTROY。
 const WM_NCDESTROY: u32 = 0x0082;
 /// WM_GETDLGCODE。
-const WM_GETDLGCODE: u32 = 0x0087;
+pub(super) const WM_GETDLGCODE: u32 = 0x0087;
 /// CB_ADDSTRING。
 const CB_ADDSTRING: u32 = 0x0143;
 /// CB_GETCOUNT。
@@ -698,7 +705,7 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
                 handle
             }
         }
-        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => handle,
+        Kind::TextStatic | Kind::ImageStatic { .. } | Kind::EtchedStatic { .. } | Kind::FrameStatic | Kind::PushButton { .. } | Kind::CheckBox { .. } | Kind::Edit { .. } | Kind::Progress { .. } | Kind::RichEdit { .. } => handle,
     };
     match message {
         WM_SETTEXT => {
@@ -744,6 +751,18 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
             Ok(Reply::Return(0))
         }
         WM_DESTROY | WM_NCDESTROY => Ok(Reply::Return(0)),
+        // 更新の領域を描き、終わりに最後のエラーを 0 にする (Windows 実機 guest/bootdlg.golden の update)。
+        super::retrieve::WM_PAINT => {
+            let thread = ctx.at().thread;
+            let color = paint::color_message(ctx.dll(), handle, true)?;
+            super::seq::run(ctx, thread, vec![Step::Send(color), Step::Succeed], Done::Value(0))
+        }
+        super::seq::WM_IME_SETCONTEXT | button::WM_CAPTURECHANGED if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) => Ok(Reply::Return(0)),
+        super::seq::WM_SETFOCUS | super::seq::WM_KILLFOCUS | button::BM_GETCHECK | button::BM_SETCHECK | button::BM_CLICK | button::WM_LBUTTONDOWN | button::WM_LBUTTONUP
+            if matches!(kind, Kind::PushButton { .. } | Kind::CheckBox { .. }) =>
+        {
+            button::message(ctx, handle, message, (wparam, lparam))
+        }
         // 親の無い Static だけが受ける (Windows 実機 guest/ovlstatic.golden: どちらも 0 を返し、最後のエラーを変えない)。
         super::api::WM_UAHDESTROYWINDOW | super::defproc::WM_DWMNCRENDERINGCHANGED if matches!(kind, Kind::TextStatic) => Ok(Reply::Return(0)),
         // RICHEDIT だけのメッセージは Edit では何もせず 0 (Windows 実機 guest/dlgowner.golden の edit.exlimit・edit.background)。
@@ -755,54 +774,18 @@ pub(in crate::win) fn control_proc(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, 
     }
 }
 
-/// コントロールのフォントを覚える。
-///
-/// # 契約
-/// - 拒む: コントロールでなければ内部の不変条件の違反
-/// - 後: コントロールのフォントが `font`
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: フォントのハンドルはどの値でも (覚えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32) -> Result<(), End>)]
-fn set_font(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, font: u32) -> Result<(), End> {
-    if !ctx.dll().window(hwnd.0).is_some_and(|window| matches!(window.role, Role::Control(_))) {
-        return Err(state("フォントを覚えるコントロールが無い"));
-    }
-    if let Some(Role::Control(control)) = ctx.dll_mut().windows.get_mut(&hwnd).map(|window| &mut window.role) {
-        control.font = font;
-    }
-    Ok(())
-}
-
-/// ウィンドウの役 `role` が文字を自分で持つ Edit の仲間 (Edit・ComboBox・RICHEDIT) か。
-///
-/// # 契約
-/// - 拒む: 他の役なら偽
-/// - 後: Edit・ComboBox・RICHEDIT のコントロールなら真 @test(sake::guests comboedit::the_default_host_matches_windows)
-#[must_use]
-pub(super) const fn edits_text(role: &Role) -> bool {
-    matches!(role, Role::Control(Control { kind: Kind::Edit { .. } | Kind::ComboBox { .. } | Kind::RichEdit { .. }, .. }))
-}
-
-impl User {
-    /// ウィンドウ `hwnd` がスレッド `thread` の作った生きた Edit のコントロール (ComboBox の中の Edit を含む) か。
-    ///
-    /// # 契約
-    /// - 拒む: 無いウィンドウ、他のスレッドのウィンドウ、作成か破棄の途中のウィンドウ、Edit でないウィンドウは偽
-    /// - 後: `thread` が作った生きた Edit のコントロールなら真 @test(sake::guests comboedit::the_default_host_matches_windows)
-    #[must_use]
-    pub(in crate::win) fn edit_control(&self, hwnd: Hwnd, thread: kome::ThreadId) -> bool {
-        self.windows.get(&hwnd).is_some_and(|window| {
-            window.thread == thread && window.life == super::Life::Alive && matches!(window.role, Role::Control(Control { kind: Kind::Edit { .. }, .. }))
-        })
-    }
-}
-
+mod created;
+mod button;
+pub(super) mod child;
+mod face;
 pub(super) mod hide;
 mod messages;
+pub(super) mod paint;
 pub(super) mod order;
 pub(super) mod remove;
+mod owned;
+pub(super) use self::owned::edits_text;
+use self::owned::set_font;
 
 mod top;
 pub(super) use self::top::create_top_static;

@@ -12,6 +12,8 @@ pub(crate) mod outlinetm;
 pub(crate) mod draw;
 pub(crate) mod truetype;
 pub mod ttf;
+pub mod strike;
+pub(crate) mod strike_draw;
 pub mod sysface;
 pub mod system;
 mod cleartype;
@@ -97,7 +99,7 @@ pub(super) fn memfont_of(gdi: &Gdi, dc: u32) -> Option<(&super::text::ttf::Ttf, 
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&Gdi, u32) -> Option<(system::SystemFace, &font::Font)>)]
-fn sysfont_of(gdi: &Gdi, dc: u32) -> Option<(system::SystemFace, &font::Font)> {
+pub(super) fn sysfont_of(gdi: &Gdi, dc: u32) -> Option<(system::SystemFace, &font::Font)> {
     if dc == 0 {
         return None;
     }
@@ -118,7 +120,7 @@ fn sysfont_of(gdi: &Gdi, dc: u32) -> Option<(system::SystemFace, &font::Font)> {
 ///   描けない輪郭なら GlyphNotScanConvertible、他は UnmeasuredSystemFont @test(sake::guests sysfont::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
-fn system_error(api: &'static str, error: system::SystemError) -> End {
+pub(super) fn system_error(api: &'static str, error: system::SystemError) -> End {
     match error {
         system::SystemError::NoFace => crate::win::state("機械のフォントの面が無い"),
         system::SystemError::Unsized => unsupported(api, Gdi32Case::FontSizeUndetermined),
@@ -336,8 +338,9 @@ fn get_text_extent_point32_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, text, len, out): (
         let len = usize::try_from(len).map_err(|_| unsupported(API, Gdi32Case::TooWide))?;
         let bytes = if len == 0 { Vec::new() } else { abi::read_vec(core.process, env, Va::new(text), len).or_unsupported(API, Gdi32Case::UnreadableString)? };
         let mut width = 0i32;
-        for &byte in &bytes {
-            width = width.checked_add(system_advance(gdi, API, face, logical, u32::from(byte))?).ok_or(unsupported(API, Gdi32Case::TooWide))?;
+        for unit in strike_draw::units_of(API, logical, &bytes)? {
+            let advance = system::advance(&gdi.system, face, logical, u32::from(unit)).map_err(|error| system_error(API, error))?;
+            width = width.checked_add(advance).ok_or(unsupported(API, Gdi32Case::TooWide))?;
         }
         let height = if len == 0 { 0 } else { system::height(&gdi.system, face, logical).map_err(|error| system_error(API, error))? };
         abi::write_bytes(core.process, env, Va::new(out), &wire::size_bytes(width, height)).or_unsupported(API, Gdi32Case::UnwritableOut)?;

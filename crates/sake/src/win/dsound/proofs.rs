@@ -1,6 +1,7 @@
 //! 通知の対象は再生中の位置。開始時の同位置の通知と明示的な Stop は別扱い。
 
 use super::{cursor, lock, notify};
+use crate::win::cases::DsoundCase;
 
 /// 復元した総バイト数を渡し、周回数に依らず同じバイトを指すことを検査する。
 #[kani::proof]
@@ -154,5 +155,35 @@ fn dsound_lock_split() {
             assert!(second <= offset);
             assert!(second == 0 || offset + first == size);
         }
+    }
+}
+
+/// 一次バッファの SetFormat は協調レベル 2 と 3 だけが受け、Lock は 0 から 3 のどれも断る。4 からは答えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_primary_access() {
+    let level: u32 = kani::any();
+    match super::buffer::primary_access(level) {
+        Some(access) => {
+            assert!(level <= 3);
+            assert_eq!(access.set_format, if level >= 2 { 0 } else { 0x8878_0046 });
+            assert_eq!(access.lock, 0x8878_0046);
+        }
+        None => assert!(level > 3),
+    }
+}
+
+/// Play の全ての引数: 予約の語が 0 で旗が 0 か 1 のときだけ受け、一次バッファのループしない再生だけを断る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_play_looping() {
+    let (primary, reserved, flags): (bool, u32, u32) = kani::any();
+    let answer = super::buffer::play_looping(primary, reserved, flags);
+    if reserved != 0 {
+        assert_eq!(answer, Err(DsoundCase::NonzeroPlayReserved));
+    } else if flags & !1 != 0 {
+        assert_eq!(answer, Err(DsoundCase::OtherPlayFlags));
+    } else {
+        assert_eq!(answer, Ok((!primary || flags == 1).then_some(flags == 1)));
     }
 }

@@ -1,6 +1,8 @@
 //! WNDCLASSEX の欄の並べ替えと、文字種の違うクラスの境界。
 
 use super::{Encoding, require_encoding};
+use crate::win::user32::usage::Usage;
+
 
 /// 関数と同じ文字種のクラスだけを通す。
 #[kani::proof]
@@ -17,7 +19,7 @@ fn user_wide_class_descriptor_words() {
     let [style, proc_addr, window_extra, instance, icon, cursor, background, name]: [u32; 8] = kani::any();
     let class = super::Class {
         encoding: Encoding::Wide, key: Vec::new(), name: Vec::new(), atom: 0xc000, instance, proc_addr, style, window_extra,
-        icon, icon_small: 0, icon_replaced: false, background, cursor, menu_name: None, windows: 0,
+        icon, icon_small: 0, icon_replaced: false, background, cursor, menu_name: None, windows: Usage::default(),
     };
     let [size, s, p, class_extra, extra, owner, i, c, brush, menu, asked, small] = super::wide_info(&class, name);
     assert_eq!((size, class_extra, menu, small), (48, 0, 0, 0));
