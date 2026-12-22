@@ -130,7 +130,7 @@ pub(super) fn d3d7_device(ctx: &Ctx<'_, '_, Ddraw>, api: &'static str, this: u32
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32) -> u32)]
-pub(super) fn fvf_stride(fvf: u32) -> u32 {
+pub(in crate::win) fn fvf_stride(fvf: u32) -> u32 {
     let position: u32 = match fvf & 0x0e {
         0x02 => 12,
         0x04 => 16,

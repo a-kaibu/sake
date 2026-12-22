@@ -20,7 +20,7 @@ fn picture(bold: bool) -> Vec<String> {
     let file = FontFile::parse(&bytes).unwrap();
     let face = &file.faces[0];
     let (_, glyph) = face.cmap.iter().find(|(code, _)| *code == u32::from('あ')).unwrap();
-    let image = image(&file.contours(face, *glyph).unwrap(), face, 24, bold).unwrap();
+    let image = image(&file.contours(face, *glyph).unwrap(), face.upm, |size| face.dropout(size), 24, bold).unwrap();
     let mut rows = vec![[[0u8; 3]; 28]; 24];
     for ((column, row), levels) in image.lit() {
         rows[usize::try_from(row.saturating_add(21)).unwrap()][usize::try_from(column).unwrap()] = levels;

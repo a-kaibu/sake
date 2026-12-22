@@ -255,16 +255,21 @@ fn measured_stem(stem: &str) -> bool {
     false
 }
 
+/// 名前で読み込んだとき、Windows が覚えるパスのディレクトリの綴りが SYSTEM32 の DLL (KnownDLLs に無い DLL、guest/loadusp.golden)。
+const SEARCHED: [&str; 1] = ["usp10"];
+
 /// 名前で読み込んだ DLL の、Windows が覚えているパス。
 ///
 /// # 契約
-/// - 後: System32 の下の、渡した綴りのままの名前。拡張子 (.) が無ければ ".DLL" を足す (guest/loadexw.golden の user32.DLL・advapi32.DLL) @test(the_loaded_paths_keep_the_measured_spelling)
+/// - 後: [`SEARCHED`] の DLL は SYSTEM32、他は System32 の下の、渡した綴りのままの名前。拡張子 (.) が無ければ ".DLL" を足す (guest/loadexw.golden の user32.DLL・advapi32.DLL) @test(the_loaded_paths_keep_the_measured_spelling)
 ///
 /// 篩型で絞らない: 名前はどの長さでも (つなぐだけ)
 #[flux_rs::sig(fn(&str) -> String)]
 pub(super) fn named_path(text: &str) -> String {
     let tail = if text.contains('.') { "" } else { ".DLL" };
-    [r"C:\Windows\System32\", text, tail].concat()
+    let stem = text.split('.').next().unwrap_or(text);
+    let dir = if SEARCHED.iter().any(|name| name.eq_ignore_ascii_case(stem)) { r"C:\Windows\SYSTEM32\" } else { r"C:\Windows\System32\" };
+    [dir, text, tail].concat()
 }
 
 /// ハンドルの、読み込んだ表の DLL としてのパス。

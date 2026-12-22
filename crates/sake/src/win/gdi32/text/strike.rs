@@ -129,18 +129,6 @@ impl Strikes {
         }
     }
 
-    /// 大きさ `ppem` の像を持つか。
-    ///
-    /// # 契約
-    /// - 後: 縦横が `ppem` の白黒の見出しがあれば真 @test(the_strike_dots_are_read_like_the_font_tables)
-    ///
-    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-    #[must_use]
-    #[flux_rs::spec(fn(&Self, u32) -> bool)]
-    pub fn has(&self, ppem: u32) -> bool {
-        self.size(ppem).is_some()
-    }
-
     /// 大きさ `ppem` の見出しの位置。
     ///
     /// # 契約
