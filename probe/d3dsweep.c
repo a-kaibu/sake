@@ -183,25 +183,27 @@ static void set_nine(DWORD token) {
     add("Aon9", nine, 64);
 }
 void entry(void) {
-    static const DWORD KINDS[] = {0xFFFF0000, 0xFFFE0000};
+    
     static const DWORD BODIES[][9] = {
         {0x50, 5, 0x0100003A, 0x0100106A, 0x0100003E}, {0x50, 6, 0x0200005F, 7, 0x0100106A, 0x0100003E}, {0x50, 6, 0x05000036, 0, 0, 0, 0},
         {0x50, 9, 0x05000036, 0x00102012, 0, 0x4001, 0, 0x0100106A, 0x0100003E}, {0x50, 6, 0x0100006A, 0x0100003A, 0x0100206A, 0x0100003E}, {0x50, 5, 0x02000058, 0, 0x0100106A},
-        {0x50050, 9, 0x0100003A, 0x0400009B, 2, 3, 5, 0x0100003E, 0x0100003E}, {0x50050, 9, 0x0400009B, 2, 3, 5, 0x0400009B, 7, 7}, {0x50, 4, 0x0000006A, 0x0100106A}, {0x50, 3, 0x0200006A, 0x0100106A}};
+        {0x50050, 9, 0x0100003A, 0x0400009B, 2, 3, 5, 0x0100003E, 0x0100003E}, {0x50, 3, 0x0200006A, 0x0100106A}};
     DWORD i, k, level[2], result, size;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     for (i = 0; i < 2; i++) {
-        for (k = 0; k < 0x10000; k++) { program[0] = 0x40; begin(); add("SHDR", program, 16); set_nine(KINDS[i] | k); result = level_of(level); note(i ? "vs token" : "ps token", k, result, level[0], k == 0, 0); }
-        note(i ? "vs token" : "ps token", 0, 0, 0, 0, 1);
+        for (k = 0; k < 0x600; k++) { program[0] = 0x40; begin(); add("SHDR", program, 16); set_nine((i ? 0x4C560000 : 0x4C500000) | k); result = level_of(level); note(i ? "vs library token" : "ps library token", k, result, level[0], k == 0, 0); }
+        note("token", 0, 0, 0, 0, 1);
     }
-    for (k = 0; k < 0x10000; k++) { begin(); add("SHDR", program, 16); set_nine((k << 16) | 0x201); result = level_of(level); note("kind of 0201", k, result, level[0], k == 0, 0); }
-    note("kind of 0201", 0, 0, 0, 0, 1);
-    for (i = 0; i < 8; i++) {
-        for (k = 0; k < 0x100; k++) { program[0] = (i << 16) | k; begin(); add("SHEX", program, 16); result = level_of(level); note(i == 0 ? "program 0" : i == 1 ? "program 1" : i == 2 ? "program 2" : i == 3 ? "program 3" : i == 4 ? "program 4" : i == 5 ? "program 5" : "program 6-7", k, result, level[0], k == 0, 0); }
-        note("program", 0, 0, 0, 0, 1);
+    for (k = 0; k < 0x100; k++) { program[0] = 0xFFF00000 | k; begin(); add("SHEX", program, 16); result = level_of(level); note("program library", k, result, level[0], k == 0, 0); }
+    note("program library", 0, 0, 0, 0, 1);
+    program[0] = 0x50; begin(); add("SHEX", program, 16); set_nine(0); result = level_of(level); put("token 0 of 50"); hex(result); hex(level[0]); put("\r\n");
+    program[0] = 0x60; begin(); add("SHEX", program, 16); set_nine(0); result = level_of(level); put("token 0 of 60"); hex(result); hex(level[0]); put("\r\n");
+    program[0] = 0x50060; begin(); add("SHEX", program, 16); set_nine(0xFFFF0201); result = level_of(level); put("token of 60"); hex(result); hex(level[0]); put("\r\n");
+    for (k = 0; k <= 0x800; k++) {
+        DWORD code[4]; void *made; code[0] = 0x50; code[1] = 4; code[2] = 0x01000000 | k; code[3] = 0x0100106A; result = 2;
+        if (k < 0x800) { begin(); add("SHEX", code, 16); size = finish(); if (D3DReflect(box, size, REFLECTION, &made) == 0) { result = CALL0(made, 21); CALL0(made, 2); } }
+        note("opcode", k, result, 0, k == 0, k == 0x800);
     }
-    for (k = 0; k < 0x10000; k++) { program[0] = (k << 16) | 0x50; begin(); add("SHEX", program, 16); result = level_of(level); note("kind of 50", k, result, level[0], k == 0, 0); }
-    note("kind of 50", 0, 0, 0, 0, 1);
     program[0] = 0x40;
     for (i = 0; i < 3; i++) {
         words[0] = 8; words[1] = 0;

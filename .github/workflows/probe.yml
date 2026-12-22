@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: |
           mkdir -p out; touch out/d3dshaders.h
-          for name in d3dgen d3dsweep d3dhold; do
+          for name in d3dgen d3dhold d3dsweep; do
             SAKE_LLVM_BIN='/c/Program Files/LLVM/bin' probe/mk.sh "$name" out
             for n in 1 2; do code=0; timeout 40 out/$name.exe > out/$name.$n.txt || code=$?; echo "$name $n exit=$code"; done
             diff out/$name.1.txt out/$name.2.txt || true
