@@ -16,7 +16,7 @@ use crate::inst::{MemRef, Place, Trap};
 use crate::sse::Sse;
 use crate::state::{RegBits, Width};
 
-use super::{Bus, Ctx, Done, Exit, Saved, Store};
+use super::{Bus, Ctx, Done, Exit, Saved, Store, address_of};
 use self::lanes::{Span, bits, lane, lanewise, mix, move_mask, shift_bytes, shuffle, with_lane};
 
 /// 隠していない SSE の例外 `raised` の #XM。
@@ -45,7 +45,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// 篩型で絞らない: 番地は符号址の部品から求まる全ての 32 ビットの値で、使い手は切れ端に触れない
     #[flux_rs::spec(fn(&Self, MemRef, bool) -> Result<u32, Exit>)]
     fn simd_address(&self, mem: MemRef, aligned: bool) -> Result<u32, Exit> {
-        let addr = self.address(mem)?;
+        let addr = address_of(self.old, mem);
         if aligned && addr & 15 != 0 {
             return Err(Exit::Trap(Trap::Protection));
         }
@@ -167,7 +167,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::MoveFromXmm { dst, xmm } => {
                 let value = u32::try_from(lane(self.old.sse.reg(xmm), Lane::D, 0)).unwrap_or(0);
-                Ok(Done::store(self.write(Width::W32, dst, value)?))
+                Ok(Done::store(self.write(Width::W32, dst, value)))
             }
             Op::MoveQuad { way, xmm, other } => {
                 let (dst, src) = way.ends(xmm, other);
@@ -176,7 +176,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::StoreInt { dst, src } => {
                 let value = self.old.part(src);
-                Ok(Done::store(self.write(Width::W32, Place::Mem(dst), value)?))
+                Ok(Done::store(self.write(Width::W32, Place::Mem(dst), value)))
             }
             Op::Float { op, lanes, dst, src } => self.float_lanes(op, lanes, dst, src),
             Op::Bits { op, dst, src } => {
@@ -219,7 +219,7 @@ impl<B: Bus> Ctx<'_, B> {
                 let result = with_lane(self.old.sse.reg(dst), Lane::W, u32::from(index & 7), u64::from(value & 0xFFFF));
                 Ok(self.write_xmm(dst, result))
             }
-            Op::MaskedStore { src, mask, at } => self.masked_store(src, mask, at),
+            Op::MaskedStore { src, mask, at } => Ok(self.masked_store(src, mask, at)),
             Op::LoadControl(mem) => {
                 let value = self.read(Width::W32, Place::Mem(mem))?;
                 self.simd().set_mxcsr(value).map_err(|_| Exit::Trap(Trap::Protection))?;
@@ -227,7 +227,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             Op::StoreControl(mem) => {
                 let value = self.old.sse.mxcsr();
-                Ok(Done::store(self.write(Width::W32, Place::Mem(mem), value)?))
+                Ok(Done::store(self.write(Width::W32, Place::Mem(mem), value)))
             }
             Op::SaveAll(mem) => {
                 let addr = self.simd_address(mem, true)?;

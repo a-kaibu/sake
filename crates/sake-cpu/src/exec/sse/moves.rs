@@ -6,7 +6,7 @@ use crate::inst::{MemRef, Trap};
 use crate::state::RegBits;
 
 use super::lanes::{lane, width, with_lane};
-use crate::exec::{Bus, Ctx, Done, Exit, Store};
+use crate::exec::{Bus, Ctx, Done, Exit, Store, address_of};
 
 /// MASKMOVDQU・MASKMOVQ の書き込み: `selector` の各バイトの最上位のビットが立つ位置の `data` のバイトだけを `addr` から書く。
 ///
@@ -88,10 +88,9 @@ impl<B: Bus> Ctx<'_, B> {
     /// MASKMOVDQU: `mask` の各バイトの最上位のビットが立つバイトだけを `at` (DS:EDI) へ書く。
     ///
     /// # 契約
-    /// - 拒む: セレクタが空のセグメントなら #GP
     /// - 後: 選んだバイトだけを書く書き込み。どのバイトも選ばなければ何も書かない @test(sse_instructions_match_the_cpu)
-    pub(super) fn masked_store(&self, src: RegBits, mask: RegBits, at: MemRef) -> Result<Done, Exit> {
-        Ok(masked(&self.old.sse.reg(src).to_le_bytes(), &self.old.sse.reg(mask).to_le_bytes(), self.address(at)?))
+    pub(super) fn masked_store(&self, src: RegBits, mask: RegBits, at: MemRef) -> Done {
+        masked(&self.old.sse.reg(src).to_le_bytes(), &self.old.sse.reg(mask).to_le_bytes(), address_of(self.old, at))
     }
 
     /// FXRSTOR: 512 バイトの像から x87・MXCSR・XMM を読み込む。

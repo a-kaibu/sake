@@ -141,8 +141,8 @@ pub struct SegmentLoad {
     pub(crate) dst: SegReg,
     /// 読んだセレクタ。
     pub(crate) selector: u16,
-    /// 命令のバイト数。
-    pub(crate) len: u8,
+    /// 次の命令の番地。
+    pub(crate) next: u32,
 }
 
 impl SegmentLoad {
@@ -182,7 +182,7 @@ impl Cpu {
     #[flux_rs::spec(fn(&mut Self, SegmentLoad, u32) -> Option<Trap>)]
     pub fn load_segment(&mut self, load: SegmentLoad, base: u32) -> Option<Trap> {
         self.set_segment(load.dst, load.selector, base);
-        self.regs.eip = self.regs.eip.wrapping_add(u32::from(load.len));
+        self.regs.eip = load.next;
         (self.regs.flags.any(Flags::TF) && load.dst != SegReg::Ss).then_some(Trap::SingleStep)
     }
 

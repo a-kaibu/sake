@@ -12,7 +12,7 @@ use crate::fpu::{EXCEPTIONS, Fpu};
 use crate::inst::MemRef;
 use crate::inst::x87::Layout;
 
-use super::super::{Bus, Ctx, Done, Exit, Saved, Store};
+use super::super::{Bus, Ctx, Done, Exit, Saved, Store, address_of};
 
 /// 32 ビットの形の環境のバイト数。
 const ENV_BYTES: usize = 28;
@@ -161,16 +161,14 @@ pub(crate) fn load_image(fpu: &mut Fpu, bytes: &[u8; IMAGE_BYTES], layout: Layou
 
 impl<B: Bus> Ctx<'_, B> {
     /// # 契約
-    /// - 拒む: セレクタが空のセグメントなら #GP
     /// - 後: FNSTENV: 命令の前の環境を形 `layout` で `mem` へ書く書き込みを返し、全ての例外を隠す @test(x87_instructions_match_the_real_cpu)
     /// - 変える: self.fpu
-    /// - 失敗: 変えうる self.fpu — step は誤りのとき写しを捨てる
-    pub(super) fn store_env(&mut self, mem: MemRef, layout: Layout) -> Result<Done, Exit> {
+    pub(super) fn store_env(&mut self, mem: MemRef, layout: Layout) -> Done {
         let env = environment(&self.old.fpu, layout);
         let control = self.old.fpu.control();
         self.fpu().set_control(control | EXCEPTIONS);
         let bytes = env.get(..env_bytes(layout)).unwrap_or(&env);
-        Ok(Done::store(Some(Store::bytes(self.address(mem)?, bytes))))
+        Done::store(Some(Store::bytes(address_of(self.old, mem), bytes)))
     }
 
     /// # 契約
@@ -179,7 +177,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 変える: self.bus, self.fpu
     /// - 失敗: 変えうる self.bus — Bus の失敗の理由 (読む前に抜ける)
     pub(super) fn load_env(&mut self, mem: MemRef, layout: Layout) -> Result<Done, Exit> {
-        let addr = self.address(mem)?;
+        let addr = address_of(self.old, mem);
         let bytes: [u8; ENV_BYTES] = match layout {
             Layout::Bits32 | Layout::Real32 => self.load_array(addr)?,
             Layout::Bits16 | Layout::Real16 => {
@@ -196,14 +194,11 @@ impl<B: Bus> Ctx<'_, B> {
     }
 
     /// # 契約
-    /// - 拒む: セレクタが空のセグメントなら #GP
     /// - 後: FNSAVE: 命令の前の状態の像を形 `layout` で `mem` へ書く書き込み (書くときに作る) を返し、FNINIT する @test(x87_instructions_match_the_real_cpu)
     /// - 変える: self.fpu
-    /// - 失敗: 何も変えない
-    pub(super) fn save(&mut self, mem: MemRef, layout: Layout) -> Result<Done, Exit> {
-        let addr = self.address(mem)?;
+    pub(super) fn save(&mut self, mem: MemRef, layout: Layout) -> Done {
         self.fpu().init();
-        Ok(Done::saved(Saved::X87 { addr, layout }))
+        Done::saved(Saved::X87 { addr: address_of(self.old, mem), layout })
     }
 
     /// # 契約
@@ -212,7 +207,7 @@ impl<B: Bus> Ctx<'_, B> {
     /// - 変える: self.bus, self.fpu
     /// - 失敗: 変えうる self.bus — Bus の失敗の理由 (読む前に抜ける)
     pub(super) fn restore(&mut self, mem: MemRef, layout: Layout) -> Result<Done, Exit> {
-        let addr = self.address(mem)?;
+        let addr = address_of(self.old, mem);
         let bytes: [u8; IMAGE_BYTES] = match layout {
             Layout::Bits32 | Layout::Real32 => self.load_array(addr)?,
             Layout::Bits16 | Layout::Real16 => {

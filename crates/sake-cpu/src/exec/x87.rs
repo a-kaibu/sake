@@ -15,10 +15,11 @@ pub(crate) use self::unmasked::memory;
 
 use crate::f80::{Class, Exceptions, F80, Function, Integer, Precision, Rounded, Rounding, Trig};
 use crate::fpu::{C0, C1, C2, C3, EXCEPTIONS, Fpu, STACK_FAULT};
+use crate::inst::MemRef;
 use crate::inst::x87::{Arith, Constant, MoveIf, Operand, PopCount, Real, StatusTo, Unary, X87};
 use crate::state::{Flags, Reg, RegBits, RegRef, Width};
 
-use super::{Bus, Ctx, Done, Exit, Store};
+use super::{Bus, Ctx, Done, Exit, Store, address_of};
 use crate::inst::Trap;
 
 /// スタックの誤り (空きのレジスタを読んだ、空きでないところへ積んだ): 無効な演算と SF。
@@ -262,11 +263,11 @@ impl<B: Bus> Ctx<'_, B> {
         let converted = |loaded: Rounded| (Some(loaded.value), loaded.raised);
         Ok(match src {
             Operand::St(i) => (raised.st(&self.old.fpu, i), Exceptions::NONE),
-            Operand::Real(mem, Real::F32) => converted(F80::from_f32_bits(u32::from_le_bytes(self.load_from(mem)?))),
-            Operand::Real(mem, Real::F64) => converted(F80::from_f64_bits(u64::from_le_bytes(self.load_from(mem)?))),
-            Operand::Real(mem, Real::F80) => (Some(F80::from_bytes(self.load_from(mem)?)), Exceptions::NONE),
+            Operand::Real(mem, Real::F32) => converted(F80::from_f32_bits(u32::from_le_bytes(self.load_array(address_of(self.old, mem))?))),
+            Operand::Real(mem, Real::F64) => converted(F80::from_f64_bits(u64::from_le_bytes(self.load_array(address_of(self.old, mem))?))),
+            Operand::Real(mem, Real::F80) => (Some(F80::from_bytes(self.load_array(address_of(self.old, mem))?)), Exceptions::NONE),
             Operand::Int(mem, integer) => {
-                let addr = self.address(mem)?;
+                let addr = address_of(self.old, mem);
                 let value = match integer {
                     Integer::I16 => i64::from(i16::from_le_bytes(self.load_array(addr)?)),
                     Integer::I32 => i64::from(i32::from_le_bytes(self.load_array(addr)?)),
@@ -274,7 +275,7 @@ impl<B: Bus> Ctx<'_, B> {
                 };
                 (Some(F80::from_i64(value)), Exceptions::NONE)
             }
-            Operand::Bcd(mem) => (Some(F80::from_bcd(self.load_from(mem)?)), Exceptions::NONE),
+            Operand::Bcd(mem) => (Some(F80::from_bcd(self.load_array(address_of(self.old, mem))?)), Exceptions::NONE),
         })
     }
 
@@ -316,7 +317,7 @@ impl<B: Bus> Ctx<'_, B> {
             }
             X87::Store { dst, pop, truncate } => {
                 let value = raised.st(&self.old.fpu, 0).unwrap_or(F80::INDEFINITE);
-                let store = self.store_value(dst, value, if truncate { Rounding::Zero } else { rounding }, raised)?;
+                let store = self.store_value(dst, value, if truncate { Rounding::Zero } else { rounding }, raised);
                 if pop {
                     self.fpu().pop();
                 }
@@ -391,16 +392,16 @@ impl<B: Bus> Ctx<'_, B> {
                 self.next.set_part(RegRef::low(Width::W16, Reg::Eax), u32::from(self.old.fpu.status()));
                 Done::NOTHING
             }
-            X87::StoreStatus(StatusTo::Mem(mem)) => Done::store(Some(Store::value(self.address(mem)?, Width::W16, u32::from(self.old.fpu.status())))),
-            X87::StoreControl(mem) => Done::store(Some(Store::value(self.address(mem)?, Width::W16, u32::from(control)))),
+            X87::StoreStatus(StatusTo::Mem(mem)) => Done::store(Some(Store::value(address_of(self.old, mem), Width::W16, u32::from(self.old.fpu.status())))),
+            X87::StoreControl(mem) => Done::store(Some(Store::value(address_of(self.old, mem), Width::W16, u32::from(control)))),
             X87::LoadControl(mem) => {
-                let value = u16::from_le_bytes(self.load_from(mem)?);
+                let value = u16::from_le_bytes(self.load_array(address_of(self.old, mem))?);
                 self.fpu().set_control(value);
                 Done::NOTHING
             }
-            X87::StoreEnv(mem, layout) => self.store_env(mem, layout)?,
+            X87::StoreEnv(mem, layout) => self.store_env(mem, layout),
             X87::LoadEnv(mem, layout) => self.load_env(mem, layout)?,
-            X87::Save(mem, layout) => self.save(mem, layout)?,
+            X87::Save(mem, layout) => self.save(mem, layout),
             X87::Restore(mem, layout) => self.restore(mem, layout)?,
             X87::Init => {
                 self.fpu().init();
@@ -591,50 +592,46 @@ impl<B: Bus> Ctx<'_, B> {
     /// ST(0) の値 `value` を `dst` へ書く (レジスタなら `next` を変え、メモリなら書き込みを返す)。
     ///
     /// # 契約
-    /// - 拒む: セレクタが空のセグメントなら #GP
-    /// - 後: `value` を `dst` の形へ方向 `rounding` で変換したメモリへの書き込み (相手がレジスタなら写しの ST(i) を書いて `None`)。変換の例外 (DE を除く) と C1 を足す @test(x87_instructions_match_the_real_cpu)
+    /// - 拒む: 相手がレジスタなら `None` (写しの ST(i) を書く)
+    /// - 後: `value` を `dst` の形へ方向 `rounding` で変換したメモリへの書き込み。変換の例外 (DE を除く) と C1 を足す @test(x87_instructions_match_the_real_cpu)
     /// - 変える: raised.c1, raised.flags, self.fpu
-    /// - 失敗: 何も変えない
-    fn store_value(&mut self, dst: Operand, value: F80, rounding: Rounding, raised: &mut Raised) -> Result<Option<Store>, Exit> {
-        let at = match dst {
-            Operand::St(_) => 0,
-            Operand::Real(mem, _) | Operand::Bcd(mem) | Operand::Int(mem, _) => self.address(mem)?,
-        };
-        Ok(match dst {
+    fn store_value(&mut self, dst: Operand, value: F80, rounding: Rounding, raised: &mut Raised) -> Option<Store> {
+        let at = |mem: MemRef| address_of(self.old, mem);
+        match dst {
             Operand::St(i) => {
                 raised.c1.get_or_insert(false);
                 self.fpu().set_st(i, value);
                 None
             }
-            Operand::Real(_, Real::F32) => {
+            Operand::Real(mem, Real::F32) => {
                 let (bits, exceptions, up) = value.to_f32_bits(rounding);
                 raised.add(without_denormal(exceptions));
                 raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
-                Some(Store::bytes(at, &bits.to_le_bytes()))
+                Some(Store::bytes(at(mem), &bits.to_le_bytes()))
             }
-            Operand::Real(_, Real::F64) => {
+            Operand::Real(mem, Real::F64) => {
                 let (bits, exceptions, up) = value.to_f64_bits(rounding);
                 raised.add(without_denormal(exceptions));
                 raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
-                Some(Store::bytes(at, &bits.to_le_bytes()))
+                Some(Store::bytes(at(mem), &bits.to_le_bytes()))
             }
-            Operand::Real(_, Real::F80) => {
+            Operand::Real(mem, Real::F80) => {
                 raised.c1.get_or_insert(false);
-                Some(Store::bytes(at, &value.to_bytes()))
+                Some(Store::bytes(at(mem), &value.to_bytes()))
             }
-            Operand::Bcd(_) => {
+            Operand::Bcd(mem) => {
                 let (bytes, exceptions, up) = value.to_bcd(rounding);
                 raised.add(without_denormal(exceptions));
                 raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
-                Some(Store::bytes(at, &bytes))
+                Some(Store::bytes(at(mem), &bytes))
             }
-            Operand::Int(_, integer) => {
+            Operand::Int(mem, integer) => {
                 let (int, exceptions, up) = value.to_int(integer, rounding);
                 raised.add(without_denormal(exceptions));
                 raised.c1 = Some(up && raised.flags & STACK_FAULT == 0);
                 let bytes = int.to_le_bytes();
-                Some(Store::bytes(at, bytes.get(..int_bytes(integer)).unwrap_or(&bytes)))
+                Some(Store::bytes(at(mem), bytes.get(..int_bytes(integer)).unwrap_or(&bytes)))
             }
-        })
+        }
     }
 }
