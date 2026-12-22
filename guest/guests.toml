@@ -4056,6 +4056,12 @@ golden = true
 safeseh = false
 
 [[guest]]
+name = "sharemap"
+about = "名前の付いた写像を二つのプロセスで使うゲスト (`guest/sharemap.c`): 読み書き・書くまで共有・SEC_RESERVE の確定が互いに見えることと、持ったまま終わったプロセスの後の写像。"
+golden = true
+safeseh = false
+
+[[guest]]
 name = "ddrate"
 about = "DirectDraw 7 の表示モードの列挙の旗のゲスト (`guest/ddrate.c`)。"
 golden = true

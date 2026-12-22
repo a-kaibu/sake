@@ -2191,6 +2191,8 @@ sake::guests setmenu::any_working_host_matches_windows
 sake::guests setmenu::the_default_host_matches_windows
 sake::guests setmenuerr::any_working_host_matches_windows
 sake::guests setmenuerr::the_default_host_matches_windows
+sake::guests sharemap::any_working_host_matches_windows
+sake::guests sharemap::the_default_host_matches_windows
 sake::guests shfolder::any_working_host_matches_windows
 sake::guests shfolder::the_default_host_matches_windows
 sake::guests shlmisc::any_working_host_matches_windows

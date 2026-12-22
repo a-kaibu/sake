@@ -10355,8 +10355,8 @@ verified = ["localesex.golden: loc.aa, loc.ja-JP, loc.zu-ZA, all, stop, stop.cal
 module = "kernel32"
 name = "ExitProcess"
 contract = "全てのスレッドを終わらせ、未完了の I/O の取消を求め、終端してから回収する。プロセスの終了コードになる。他のスレッドを終わらせた後、呼んだスレッドで、読み込んだ DLL の初期化の関数を初期化の逆の順に、続けて実行ファイルの TLS の関数を、DLL_PROCESS_DETACH (0) で呼んでから終わる (DLL の三つ目の引数は NULL でない)。最初のスレッドが入口から戻ったときも同じ。"
-unsupported = ["Kernel32Case::ExitWithMapping"]
-verified = ["headless.golden: (終了コード 42)", "tls.golden: process.detach.reason, process.detach.counter, process.detach.base", "dll.golden: detach.tls, detach.dllmod, detach.dllmod.reserved, detach.dllbase, detach.dllbase.reserved"]
+unsupported = []
+verified = ["headless.golden: (終了コード 42)", "sharemap.golden: exit.code, kept.after, view.after, orphan.open:", "tls.golden: process.detach.reason, process.detach.counter, process.detach.base", "dll.golden: detach.tls, detach.dllmod, detach.dllmod.reserved, detach.dllbase, detach.dllbase.reserved"]
 
 [[api]]
 module = "kernel32"
@@ -11567,9 +11567,9 @@ verified = ["childproc.golden: proc.0x00000001"]
 [[api]]
 module = "kernel32"
 name = "OpenFileMappingA"
-contract = "名前の写像の新しいハンドルを返し、最後のエラーは変えない。FILE_MAP_ALL_ACCESS のハンドルはどの見え方も、FILE_MAP_READ と FILE_MAP_COPY のハンドルは読む見え方と書くまで共有の見え方だけを許す。名前が NULL なら ERROR_INVALID_PARAMETER、無い名前 (最後のハンドルが閉じた名前も) は ERROR_FILE_NOT_FOUND、イベント・mutex・セマフォの名前は ERROR_INVALID_HANDLE で NULL。"
+contract = "名前の写像の新しいハンドルを返し、最後のエラーは変えない。FILE_MAP_ALL_ACCESS のハンドルはどの見え方も、FILE_MAP_READ と FILE_MAP_COPY のハンドルは読む見え方と書くまで共有の見え方だけ、FILE_MAP_WRITE のハンドルは読み書きの見え方だけ、FILE_MAP_READ | FILE_MAP_WRITE のハンドルはその三つを許す。他のプロセスの作った写像も開け、写像はどのプロセスのハンドルも見え方も無くなるまで生きる。名前が NULL なら ERROR_INVALID_PARAMETER、無い名前 (最後のハンドルが閉じた名前も) は ERROR_FILE_NOT_FOUND、イベント・mutex・セマフォの名前は ERROR_INVALID_HANDLE で NULL。"
 unsupported = ["Kernel32Case::UnmeasuredRights", "Kernel32Case::InheritedMapping", "Kernel32Case::EmptyMappingName"]
-verified = ["filemap.golden: named.open.ok, named.gone.ok, named.open_event.ok, named.open_null.ok", "filemap2.golden: open.read.ok, open.copy.ok, views_only.open.ok, unmapped.open.ok"]
+verified = ["sharemap.golden: open.write:, open.read_write:, kept.open:, kept.gone:, view.child_alive:, view.open:, parent.held_by_child:, parent.open:", "filemap.golden: named.open.ok, named.gone.ok, named.open_event.ok, named.open_null.ok", "filemap2.golden: open.read.ok, open.copy.ok, views_only.open.ok, unmapped.open.ok"]
 
 [[api]]
 module = "kernel32"
@@ -11946,9 +11946,9 @@ verified = ["versionmask.golden: v5.1, v6.0, v6.1, v6.2, v6.2sp1, v6.3, v10.0, q
 [[api]]
 module = "kernel32"
 name = "VirtualAlloc"
-contract = "MEM_RESERVE・MEM_COMMIT・その両方と、それに MEM_TOP_DOWN を足したもの (アドレスが NULL なら最も高い空き、そうでなければ足さないときと同じ)。予約は 64 KiB に揃えた先頭から、ページに揃えた終わりまで。アドレスが NULL の MEM_COMMIT は予約して確定する。確定したページは 0 で埋まり、既に確定したページは内容を保って権限だけ変わる。予約の無い範囲・領域をまたぐ確定・使用中の範囲の予約は ERROR_INVALID_ADDRESS、大きさ 0・不正な種類・不正な保護は ERROR_INVALID_PARAMETER、資源の不足は ERROR_NOT_ENOUGH_MEMORY。PAGE_GUARD は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE と組めて (予約にも付く)、PAGE_NOACCESS・PAGE_GUARD だけ・PAGE_NOCACHE との組は ERROR_INVALID_PARAMETER。見張りのページは下の権限が許す触れ方で一度だけ STATUS_GUARD_PAGE_VIOLATION (引数は触れ方とアドレス) を起こし、そのページの見張りが外れる。下の権限が許さない触れ方は見張りを残して STATUS_ACCESS_VIOLATION。SEC_RESERVE の写像の見え方の中の MEM_COMMIT は写像のページを確定し、その見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY、PAGE_READWRITE は ERROR_INVALID_PARAMETER)、同じ写像の他の見え方はそれぞれの見え方の権限で見せる。既に確定したページは求めた権限になる。見え方の外にかかる範囲と見え方の中の MEM_RESERVE は ERROR_INVALID_ADDRESS。"
-unsupported = ["Kernel32Case::OtherAllocationType", "Kernel32Case::PageCache", "Kernel32Case::PageWriteCopy", "Kernel32Case::PageExecute", "Kernel32Case::AddressOutsideUserRange", "Kernel32Case::AddressInForeignAllocation", "Kernel32Case::UnmeasuredViewCommit", "Kernel32Case::ViewsInOtherProcesses"]
-verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern", "guard.golden: alloc.rw_guard:, alloc.ro_guard:, alloc.rx_guard:, alloc.rwx_guard:, alloc.noaccess_guard:, alloc.guard_only:, alloc.guard_nocache:, alloc.reserve_guard:", "filemap.golden: reserve.commit:", "filemap2.golden: reserve.commit_readonly:, reserve.reserve_only:, reserve.commit_copy_view:, reserve.commit_writecopy:, reserve.commit_all:, reserve.commit_past:", "valloctop.golden: bottom, top, second, top.above_bottom, second.below_top, second.above_bottom, commit_only, reserve, reserve.commit, again, top.again_same, at, top_down_only"]
+contract = "MEM_RESERVE・MEM_COMMIT・その両方と、それに MEM_TOP_DOWN を足したもの (アドレスが NULL なら最も高い空き、そうでなければ足さないときと同じ)。予約は 64 KiB に揃えた先頭から、ページに揃えた終わりまで。アドレスが NULL の MEM_COMMIT は予約して確定する。確定したページは 0 で埋まり、既に確定したページは内容を保って権限だけ変わる。予約の無い範囲・領域をまたぐ確定・使用中の範囲の予約は ERROR_INVALID_ADDRESS、大きさ 0・不正な種類・不正な保護は ERROR_INVALID_PARAMETER、資源の不足は ERROR_NOT_ENOUGH_MEMORY。PAGE_GUARD は PAGE_READONLY・PAGE_READWRITE・PAGE_EXECUTE_READ・PAGE_EXECUTE_READWRITE と組めて (予約にも付く)、PAGE_NOACCESS・PAGE_GUARD だけ・PAGE_NOCACHE との組は ERROR_INVALID_PARAMETER。見張りのページは下の権限が許す触れ方で一度だけ STATUS_GUARD_PAGE_VIOLATION (引数は触れ方とアドレス) を起こし、そのページの見張りが外れる。下の権限が許さない触れ方は見張りを残して STATUS_ACCESS_VIOLATION。SEC_RESERVE の写像の見え方の中の MEM_COMMIT は写像のページを確定し、その見え方は求めた権限 (読み書きの見え方は PAGE_READONLY・PAGE_READWRITE、書くまで共有の見え方は PAGE_WRITECOPY、PAGE_READWRITE は ERROR_INVALID_PARAMETER)、同じ写像の他の見え方 (他のプロセスのものも) はそれぞれの見え方の権限で見せる。既に確定したページは求めた権限になる。見え方の外にかかる範囲と見え方の中の MEM_RESERVE は ERROR_INVALID_ADDRESS。"
+unsupported = ["Kernel32Case::OtherAllocationType", "Kernel32Case::PageCache", "Kernel32Case::PageWriteCopy", "Kernel32Case::PageExecute", "Kernel32Case::AddressOutsideUserRange", "Kernel32Case::AddressInForeignAllocation", "Kernel32Case::UnmeasuredViewCommit"]
+verified = ["headless.golden: alloc.ok, alloc.aligned, alloc.zero, alloc.pattern", "guard.golden: alloc.rw_guard:, alloc.ro_guard:, alloc.rx_guard:, alloc.rwx_guard:, alloc.noaccess_guard:, alloc.guard_only:, alloc.guard_nocache:, alloc.reserve_guard:", "filemap.golden: reserve.commit:", "sharemap.golden: commit, reserve.by_child:, child.reserve.by_parent:", "filemap2.golden: reserve.commit_readonly:, reserve.reserve_only:, reserve.commit_copy_view:, reserve.commit_writecopy:, reserve.commit_all:, reserve.commit_past:", "valloctop.golden: bottom, top, second, top.above_bottom, second.below_top, second.above_bottom, commit_only, reserve, reserve.commit, again, top.again_same, at, top_down_only"]
 
 [[api]]
 module = "kernel32"
