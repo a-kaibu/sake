@@ -140,6 +140,7 @@ fn gdiplus_shutdown(ctx: &mut Ctx<'_, '_, Gdiplus>, (token,): (u32,)) -> Result<
     state.running = fewer;
     if fewer == 0 {
         state.objects.clear();
+        state.sheets.clear();
     }
     Ok(Status::Ok.reply())
 }
