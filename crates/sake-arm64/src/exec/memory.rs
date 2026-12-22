@@ -88,8 +88,10 @@ pub(super) fn execute<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: Memory) 
 
 /// 求めた番地と、命令が成功した後に基底へ書く値。
 #[derive(Clone, Copy)]
-struct Resolved {
-    access: Addr64,
+pub(super) struct Resolved {
+    /// 触れる番地。
+    pub(super) access: Addr64,
+    /// 書き戻す基底と値。
     base: Option<(Gpr, u64)>,
 }
 
@@ -99,7 +101,7 @@ impl Resolved {
     /// # 契約
     /// - 後: 書き戻す形なら基底がずらした番地
     /// - 変える: cpu
-    fn write_back(self, cpu: &mut Cpu) {
+    pub(super) fn write_back(self, cpu: &mut Cpu) {
         if let Some((rn, value)) = self.base {
             cpu.set(rn, Size::X, value);
         }
@@ -112,12 +114,16 @@ impl Resolved {
 /// - 拒む: 基底が SP で 16 の倍数でなければ `StackAlignment`
 /// - 後: 触れる番地 (2^64 で回る) と、書き戻す値
 #[flux_rs::spec(fn(&Cpu, Address) -> Result<Resolved, Exit>)]
-fn resolve(cpu: &Cpu, at: Address) -> Result<Resolved, Exit> {
+pub(super) fn resolve(cpu: &Cpu, at: Address) -> Result<Resolved, Exit> {
     match at {
         Address::Literal(offset) => Ok(Resolved { access: Addr64::new(cpu.pc.wrapping_add(offset)), base: None }),
         Address::Index { rn, rm, extend: kind, amount } => {
             let access = base(cpu, rn)?.wrapping_add(extend(kind, cpu.get(rm), amount));
             Ok(Resolved { access, base: None })
+        }
+        Address::AfterIndex { rn, rm } => {
+            let access = base(cpu, rn)?;
+            Ok(Resolved { access, base: Some((rn, access.wrapping_add(cpu.get(rm)).get())) })
         }
         Address::Offset { rn, offset, writeback } => {
             let start = base(cpu, rn)?;
@@ -185,7 +191,7 @@ fn load_array<B: Bus<Addr64>, const N: usize>(bus: &mut B, at: Addr64) -> Result
 ///
 /// 篩型で絞らない: 値はビットの並びで、番地は全ての値
 #[flux_rs::spec(fn(&mut B, Addr64, Span) -> Result<u128, Exit>)]
-fn load<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span) -> Result<u128, Exit> {
+pub(super) fn load<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span) -> Result<u128, Exit> {
     Ok(match span {
         Span::B1 => u128::from(u8::from_le_bytes(load_array(bus, at)?)),
         Span::B2 => u128::from(u16::from_le_bytes(load_array(bus, at)?)),
@@ -205,7 +211,7 @@ fn load<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span) -> Result<u128, Exi
 ///
 /// 篩型で絞らない: 値はビットの並びで、番地は全ての値
 #[flux_rs::spec(fn(&mut B, Addr64, Span, u128) -> Result<(), Exit>)]
-fn store<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span, value: u128) -> Result<(), Exit> {
+pub(super) fn store<B: Bus<Addr64>>(bus: &mut B, at: Addr64, span: Span, value: u128) -> Result<(), Exit> {
     let [b0, b1, b2, b3, ..] = value.to_le_bytes();
     match span {
         Span::B1 => bus.store(at, &[b0]),

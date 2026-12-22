@@ -5,7 +5,8 @@
 use core::fmt::Write;
 
 use sake_arm64::exec::{Exit, Trap, step};
-use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span};
+use sake_arm64::fp::{Control, Status};
+use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span, Vreg};
 use sake_harness::Rng;
 use sake_isa::{Access, Addr64, Bus, Cause, MemFault};
 
@@ -45,6 +46,46 @@ impl Numbers {
             1 => EDGES[usize::try_from(self.below(12)).unwrap()] | (self.next() << 32),
             _ => self.next(),
         }
+    }
+
+    /// SIMD のレジスタの値。要素の幅を一つ選び、浮動小数点と整数の端の値と、1 の近くの値を多く含める。
+    fn vector(&mut self) -> u128 {
+        const HALVES: [u64; 8] = [0, 1, 0x3FF, 0x400, 0x7BFF, 0x7C00, 0x7C01, 0x7E00];
+        const SINGLES: [u64; 12] = [
+            0, 1, 0x7F_FFFF, 0x80_0000, 0x3F80_0000, 0x4000_0000, 0x4F00_0000, 0x7F7F_FFFF, 0x7F80_0000, 0x7F80_0001, 0x7FC0_0000, 0x7FFF_FFFF,
+        ];
+        const DOUBLES: [u64; 12] = [
+            0,
+            1,
+            0xF_FFFF_FFFF_FFFF,
+            0x10_0000_0000_0000,
+            0x3FF0_0000_0000_0000,
+            0x4000_0000_0000_0000,
+            0x43E0_0000_0000_0000,
+            0x7FEF_FFFF_FFFF_FFFF,
+            0x7FF0_0000_0000_0000,
+            0x7FF0_0000_0000_0001,
+            0x7FF8_0000_0000_0000,
+            0x7FFF_FFFF_FFFF_FFFF,
+        ];
+        let (bits, edges, one, spread): (usize, _, u64, u64) = match self.below(5) {
+            0 => (16, &HALVES[..], 0x3C00, 0x1000),
+            1 | 2 => (32, &SINGLES[..], 0x3F80_0000, 0x0200_0000),
+            3 => (64, &DOUBLES[..], 0x3FF0_0000_0000_0000, 0x0040_0000_0000_0000),
+            _ => return u128::from(self.value()) << 64 | u128::from(self.value()),
+        };
+        let unused = 64usize.wrapping_sub(bits);
+        let mut whole = 0;
+        for at in (0..128).step_by(bits) {
+            let sign = self.below(2).rotate_right(1) >> unused;
+            let element = match self.below(4) {
+                0 => edges[usize::try_from(self.below(u64::try_from(edges.len()).unwrap())).unwrap()] | sign,
+                1 | 2 => one.wrapping_sub(spread >> 1).wrapping_add(self.below(spread)) | sign,
+                _ => self.next() >> unused,
+            };
+            whole |= u128::from(element) << at;
+        }
+        whole
     }
 
     /// 触れる番地。多くは読み書きできる頁の中で、残りは頁の境と、書けない頁と、無い頁。
@@ -96,12 +137,19 @@ impl Machine {
         }
         cpu.sp = numbers.pointer();
         cpu.nzcv = Nzcv::from_bits(u32::try_from(numbers.below(16)).unwrap());
+        for number in 0..32 {
+            cpu.set_vector(Vreg::new(number), numbers.vector());
+        }
+        // 半分は、丸め方も積み重ねも始めの値にする。
+        if numbers.below(2) == 0 {
+            cpu.control = Control::from_register(numbers.next());
+            cpu.status = Status::from_register(numbers.next());
+        }
         cpu.tpidr = numbers.next();
         cpu.tpidrro = numbers.next();
-        let mut data = Vec::with_capacity(DATA_BYTES);
-        while data.len() < DATA_BYTES {
-            data.extend_from_slice(&numbers.value().to_le_bytes());
-        }
+        // 一つの命令が触れるのは 64 バイトまでなので、512 バイトの乱数を繰り返す。
+        let block: Vec<u8> = (0..64).flat_map(|_| numbers.value().to_le_bytes()).collect();
+        let data = block.repeat(DATA_BYTES >> 9);
         let mut machine = Machine { cpu, word, data };
         if touches_memory(word) {
             machine.aim(&mut numbers);
@@ -119,7 +167,9 @@ impl Machine {
         let single = field(word, 27, 3) == 0b111;
         let mut base = at;
         if single && field(word, 24, 1) == 1 {
-            base = at.wrapping_sub(u64::from(field(word, 10, 12)) << field(word, 30, 2));
+            // SIMD の 16 バイトの形は、大きさの番号が 0 で、ビット 23 が 1 である。
+            let whole = field(word, 26, 1) == 1 && field(word, 23, 1) == 1;
+            base = at.wrapping_sub(u64::from(field(word, 10, 12)) << if whole { 4 } else { field(word, 30, 2) });
         } else if single && field(word, 21, 1) == 1 && field(word, 10, 2) == 2 {
             // 足すレジスタは小さい正か負の数にする。上のビットは、広げ方が 32 ビットなら読まれない。
             let small = numbers.below(0x80).wrapping_sub(0x40);
@@ -248,7 +298,7 @@ pub fn stop(exit: Result<(), Exit>) -> String {
             };
             format!(" {access}-{cause}={:x}", fault.addr.get())
         }
-        Err(other @ (Exit::Budget | Exit::Gate(_) | Exit::Counter(_) | Exit::Vector(_))) => format!(" {other:?}"),
+        Err(other @ (Exit::Budget | Exit::Gate(_) | Exit::Counter(_))) => format!(" {other:?}"),
     }
 }
 
@@ -266,6 +316,18 @@ pub fn changes(start: &Machine, end: &Machine) -> String {
     }
     if end.cpu.nzcv != start.cpu.nzcv {
         write!(text, " nzcv={:x}", end.cpu.nzcv.register() >> 28).unwrap();
+    }
+    for number in 0..32 {
+        let (old, new) = (start.cpu.vector(Vreg::new(number)), end.cpu.vector(Vreg::new(number)));
+        if old != new {
+            write!(text, " v{number}={new:x}").unwrap();
+        }
+    }
+    if end.cpu.control != start.cpu.control {
+        write!(text, " fpcr={:x}", end.cpu.control.register()).unwrap();
+    }
+    if end.cpu.status != start.cpu.status {
+        write!(text, " fpsr={:x}", end.cpu.status.register()).unwrap();
     }
     if end.cpu.tpidr != start.cpu.tpidr {
         write!(text, " tpidr={:x}", end.cpu.tpidr).unwrap();

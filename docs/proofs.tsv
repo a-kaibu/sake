@@ -132,6 +132,14 @@ find_child_start	1	enumerate::search_start: NULL と任意の位置、usize の�
 find_dot_entries	1	二つの真偽
 find_handles_given	1	任意の 32 ビットのハンドルと、渡した数
 findwin_title_fold	28	enumerate::folded_title: 1252 の任意の 2 バイトの題の二つ
+float_comparisons_agree_with_ieee	4	全ての倍精度の値の組 (NaN も)
+float_narrowing_agrees_with_ieee	4	全ての倍精度の値から単精度へ、最も近い偶数への丸め
+float_products_agree_with_ieee	4	全ての単精度の値の組。NaN と、0 と無限大の組を除く。最も近い偶数への丸め
+float_rounding_to_integers_agrees_with_ieee	4	全ての倍精度の値の、0 の向きの整数への丸め
+float_sums_of_one_sign_agree_with_ieee	4	符号が同じで、一つ目の大きさが二つ目以上の、全ての単精度の値の組。NaN を除く。最も近い偶数への丸め
+float_sums_that_cancel_agree_with_ieee	4	符号が違い、一つ目の大きさが二つ目以上の、全ての単精度の値の組。NaN と、無限大どうしを除く。最も近い偶数への丸め
+float_widening_agrees_with_ieee	4	全ての単精度の値から倍精度へ
+floats_from_integers_agree_with_ieee	4	全ての 64 ビットの整数から、符号つきは倍精度へ、符号なしは単精度へ
 fls_index_rules	1	Index::of の全 u32 と next_index の 0..4079 の全ての最大番号。範囲・0 の拒否・次の番号と尽き方。
 flush_instruction_cache_true	1	memory::flush_answer: 任意のプロセスのハンドル・番地・長さ
 folders_delete_file_errors	1	記憶域の失敗

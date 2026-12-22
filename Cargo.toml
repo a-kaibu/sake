@@ -150,6 +150,8 @@ debug = false
 # cargo flux が dev から作る表と重ならないように)。
 [profile.test.package.sake-cpu]
 opt-level = 2
+[profile.test.package.sake-arm64]
+opt-level = 2
 [profile.test.package.sake-ssa]
 opt-level = 2
 [profile.test.package.kome]

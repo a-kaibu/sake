@@ -5,6 +5,14 @@
 
 use crate::state::{Gpr, Nzcv, Size, Span};
 
+mod float;
+mod vector;
+
+pub use self::float::{Float, FloatOp, FloatUnary};
+pub use self::vector::{
+    Arrange, Lane, LaneOp, LaneUnary, Layout, LongOp, Permute, Saturate, Second, Shape, ShiftOp, Vector, VectorLogic, VectorMemory, ZeroTest,
+};
+
 /// シフトの種類 (命令の中の 2 ビットの番号の順)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shift {
@@ -553,6 +561,13 @@ pub enum Address {
         /// 左へずらす量 (0 か、要素の大きさの対数)。
         amount: u32,
     },
+    /// 基底の番地に触れ、その後に基底へレジスタを足す (SIMD の構造体の読み書き)。
+    AfterIndex {
+        /// 基底 (X か SP)。
+        rn: Gpr,
+        /// 足すレジスタ。
+        rm: Gpr,
+    },
     /// PC からの距離 (2 の補数、4 の倍数)。
     Literal(u64),
 }
@@ -768,6 +783,10 @@ pub enum Memory {
 pub enum SystemRegister {
     /// 条件フラグ。
     Nzcv,
+    /// 浮動小数点の動きの決め方 (FPCR)。
+    FloatControl,
+    /// 浮動小数点の例外の積み重ね (FPSR)。
+    FloatStatus,
     /// 利用者のコードが読み書きするスレッドの基底。
     Tpidr,
     /// OS だけが書くスレッドの基底。
@@ -787,6 +806,10 @@ pub enum SystemRegister {
 pub enum WritableRegister {
     /// 条件フラグ。
     Nzcv,
+    /// 浮動小数点の動きの決め方 (FPCR)。
+    FloatControl,
+    /// 浮動小数点の例外の積み重ね (FPSR)。
+    FloatStatus,
     /// スレッドの基底。
     Tpidr,
 }
@@ -875,8 +898,16 @@ pub enum Inst {
     Data(Data),
     /// 飛ぶ。
     Branch(Branch),
-    /// メモリに触れる。
+    /// 汎用レジスタとメモリの間の命令。
     Memory(Memory),
+    /// 要素ごとの整数の命令。
+    Vector(Vector),
+    /// 要素を動かす命令。
+    Arrange(Arrange),
+    /// 浮動小数点の命令。
+    Float(Float),
+    /// SIMD のレジスタとメモリの間の命令。
+    VectorMemory(VectorMemory),
     /// システムの命令。
     System(System),
     /// OS を呼ぶ (SVC)。番号の意味は OS が決める。

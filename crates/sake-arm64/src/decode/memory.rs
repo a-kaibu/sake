@@ -1,7 +1,7 @@
 //! メモリに触れる命令の解読。
 
 use super::register::extend_kind;
-use super::{Refusal, mem_size, reg, reg_or_sp};
+use super::{mem_size, reg, reg_or_sp, vector_memory};
 use crate::bits::{field, flag, signed_field, wide};
 use crate::inst::{Address, AtomicOp, Hint, Inst, MemSize, Memory, Order, Pair, System, Widen, Writeback};
 use crate::state::{Gpr, Size};
@@ -9,71 +9,25 @@ use crate::state::{Gpr, Size};
 /// メモリに触れる命令。
 ///
 /// # 契約
-/// - 拒む: この CPU に無いか、結果が一つに決まらない組なら `Undefined`、SIMD のレジスタの命令なら `Vector`
+/// - 拒む: この CPU に無いか、結果が一つに決まらない組なら `None`
 /// - 後: 語が表す命令
 ///
 /// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Result<Inst, Refusal>)]
-pub(super) const fn decode(word: u32) -> Result<Inst, Refusal> {
-    let vector = flag(word, 26);
+#[flux_rs::spec(fn(u32) -> Option<Inst>)]
+pub(super) const fn decode(word: u32) -> Option<Inst> {
+    if flag(word, 26) {
+        return vector_memory::decode(word);
+    }
     let memory = match (field(word, 27, 3), field(word, 23, 2)) {
-        (0b001, 0 | 1) if !vector => exclusive(word),
-        (0b001, _) if vector && structure(word) => return Err(Refusal::Vector),
-        (0b011, 0 | 1) if !vector => return Ok(literal(word)),
-        (0b011, 0 | 1) | (0b101, _) if vector && field(word, 30, 2) != 3 => return Err(Refusal::Vector),
-        (0b101, _) if !vector => pair(word),
-        (0b111, _) if vector && vector_single(word) => return Err(Refusal::Vector),
-        (0b111, _) if !vector => return single(word),
+        (0b001, 0 | 1) => exclusive(word),
+        (0b011, 0 | 1) => return Some(literal(word)),
+        (0b101, _) => pair(word),
+        (0b111, _) => return single(word),
         _ => None,
     };
     match memory {
-        Some(memory) => Ok(Inst::Memory(memory)),
-        None => Err(Refusal::Undefined),
-    }
-}
-
-/// SIMD の構造体の読み書き (LD1 から LD4、ST1 から ST4、LD1R など) として正しい組か。
-///
-/// # 契約
-/// - 後: Armv8.0-A の命令なら `true`
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> bool)]
-const fn structure(word: u32) -> bool {
-    let (post, load) = (flag(word, 23), flag(word, 22));
-    if flag(word, 31) || (!post && field(word, 16, 5) != 0) {
-        return false;
-    }
-    if !flag(word, 24) {
-        // 続く要素の組: 番号は組の数と要素の並び方。
-        return !flag(word, 21) && matches!(field(word, 12, 4), 0b0000 | 0b0010 | 0b0100 | 0b0110 | 0b0111 | 0b1000 | 0b1010);
-    }
-    // 一つの欄か、一つの要素の全ての欄への複製。
-    let (part, size) = (flag(word, 12), field(word, 10, 2));
-    match field(word, 14, 2) {
-        0 => true,
-        1 => size % 2 == 0,
-        2 => size == 0 || (size == 1 && !part),
-        _ => load && !part,
-    }
-}
-
-/// SIMD のレジスタ一つの読み書きとして正しい組か。
-///
-/// # 契約
-/// - 後: Armv8.0-A の命令なら `true`
-///
-/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> bool)]
-const fn vector_single(word: u32) -> bool {
-    // 128 ビットは、大きさの番号が 0 で opc の上位が 1 の組だけが表す。
-    if flag(word, 23) && field(word, 30, 2) != 0 {
-        return false;
-    }
-    match (flag(word, 24), flag(word, 21), field(word, 10, 2)) {
-        (true, _, _) | (false, false, 0 | 1 | 3) => true,
-        (false, true, 2) => flag(word, 14),
-        _ => false,
+        Some(memory) => Some(Inst::Memory(memory)),
+        None => None,
     }
 }
 
@@ -123,13 +77,8 @@ const fn pair(word: u32) -> Option<Memory> {
         2 => (Size::X, Widen::Zero),
         _ => return None,
     };
-    let writeback = match mode {
-        1 => Writeback::After,
-        3 => Writeback::Before,
-        _ => Writeback::None,
-    };
     let (rt, rt2, rn) = (reg(word, 0), reg(word, 10), reg_or_sp(word, 5));
-    let moved = !matches!(writeback, Writeback::None);
+    let moved = mode % 2 == 1;
     if (moved && (same(rt, rn) || same(rt2, rn))) || (load && field(word, 0, 5) == field(word, 10, 5)) {
         return None;
     }
@@ -137,59 +86,84 @@ const fn pair(word: u32) -> Option<Memory> {
         Size::W => 2,
         Size::X => 3,
     };
-    let at = Address::Offset { rn, offset: signed_field(word, 15, 7).wrapping_shl(scale), writeback };
+    let at = moved_pair(word, scale);
     Some(if load { Memory::LoadPair { size, widen, rt, rt2, at } } else { Memory::StorePair { size, rt, rt2, at } })
 }
 
-/// 一つのレジスタの読み書きと先読み、一つの単位としての演算。
+/// 続く二つの読み書きの番地。即値は 2^`scale` 倍する。
 ///
 /// # 契約
-/// - 拒む: 無い組か、書き戻しと重なって結果が決まらなければ `Undefined`
-/// - 後: 語が表す命令
+/// - 後: 語が表す番地と書き戻し
 ///
 /// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Result<Inst, Refusal>)]
-const fn single(word: u32) -> Result<Inst, Refusal> {
-    let (rn, scale) = (reg_or_sp(word, 5), field(word, 30, 2));
+#[flux_rs::spec(fn(u32, u32) -> Address)]
+pub(super) const fn moved_pair(word: u32, scale: u32) -> Address {
+    let writeback = match field(word, 23, 2) {
+        1 => Writeback::After,
+        3 => Writeback::Before,
+        _ => Writeback::None,
+    };
+    Address::Offset { rn: reg_or_sp(word, 5), offset: signed_field(word, 15, 7).wrapping_shl(scale), writeback }
+}
+
+/// 一つのレジスタの読み書きの番地。ずらす量は `scale`。
+///
+/// # 契約
+/// - 拒む: 番地の形でなければ `None`
+/// - 後: 語が表す番地
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32, u32) -> Option<Address>)]
+pub(super) const fn indexed(word: u32, scale: u32) -> Option<Address> {
+    let rn = reg_or_sp(word, 5);
     let unscaled = signed_field(word, 12, 9);
-    // 先読みは、この二つ (EL0 の権限で読む形と書き戻す形) には無い。
-    let mut prefetches = true;
-    let at = match (flag(word, 24), flag(word, 21), field(word, 10, 2)) {
+    Some(match (flag(word, 24), flag(word, 21), field(word, 10, 2)) {
         (true, _, _) => Address::Offset { rn, offset: wide(field(word, 10, 12)).wrapping_shl(scale), writeback: Writeback::None },
-        (false, false, 0) => Address::Offset { rn, offset: unscaled, writeback: Writeback::None },
-        (false, false, 2) => {
-            prefetches = false;
-            Address::Offset { rn, offset: unscaled, writeback: Writeback::None }
-        }
-        (false, false, mode) => {
-            prefetches = false;
-            if same(reg(word, 0), rn) {
-                return Err(Refusal::Undefined);
-            }
-            Address::Offset { rn, offset: unscaled, writeback: if mode == 1 { Writeback::After } else { Writeback::Before } }
-        }
+        (false, false, 0 | 2) => Address::Offset { rn, offset: unscaled, writeback: Writeback::None },
+        (false, false, 1) => Address::Offset { rn, offset: unscaled, writeback: Writeback::After },
+        (false, false, _) => Address::Offset { rn, offset: unscaled, writeback: Writeback::Before },
         (false, true, 2) if flag(word, 14) => Address::Index {
             rn,
             rm: reg(word, 16),
             extend: extend_kind(field(word, 13, 3)),
             amount: if flag(word, 12) { scale } else { 0 },
         },
-        (false, true, 0) => {
-            return match atomic(word) {
-                Some(memory) => Ok(Inst::Memory(memory)),
-                None => Err(Refusal::Undefined),
-            };
-        }
-        (false, true, _) => return Err(Refusal::Undefined),
-    };
+        (false, true, _) => return None,
+    })
+}
+
+/// 一つのレジスタの読み書きと先読み、一つの単位としての演算。
+///
+/// # 契約
+/// - 拒む: 無い組か、書き戻しと重なって結果が決まらなければ `None`
+/// - 後: 語が表す命令
+///
+/// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
+#[flux_rs::spec(fn(u32) -> Option<Inst>)]
+const fn single(word: u32) -> Option<Inst> {
+    let scale = field(word, 30, 2);
+    let plain = !flag(word, 24) && !flag(word, 21);
+    if !flag(word, 24) && flag(word, 21) && field(word, 10, 2) == 0 {
+        return match atomic(word) {
+            Some(memory) => Some(Inst::Memory(memory)),
+            None => None,
+        };
+    }
+    // 書き戻す基底と、読み書きするレジスタが重なる組。
+    if plain && flag(word, 10) && same(reg(word, 0), reg_or_sp(word, 5)) {
+        return None;
+    }
+    let Some(at) = indexed(word, scale) else { return None };
+    // 先読みは、EL0 の権限で読む形と書き戻す形には無い。
+    let prefetches = !plain || field(word, 10, 2) == 0;
     let (size, rt) = (mem_size(scale), reg(word, 0));
     match (field(word, 22, 2), size) {
-        (0, _) => Ok(Inst::Memory(Memory::Store { size, rt, at })),
-        (1, _) => Ok(Inst::Memory(Memory::Load { size, widen: Widen::Zero, rt, at })),
-        (2, MemSize::B8) if prefetches => Ok(Inst::System(System::Hint(Hint::Prefetch))),
-        (2, MemSize::B1 | MemSize::B2 | MemSize::B4) => Ok(Inst::Memory(Memory::Load { size, widen: Widen::Sign(Size::X), rt, at })),
-        (3, MemSize::B1 | MemSize::B2) => Ok(Inst::Memory(Memory::Load { size, widen: Widen::Sign(Size::W), rt, at })),
-        _ => Err(Refusal::Undefined),
+        (0, _) => Some(Inst::Memory(Memory::Store { size, rt, at })),
+        (1, _) => Some(Inst::Memory(Memory::Load { size, widen: Widen::Zero, rt, at })),
+        (2, MemSize::B8) if prefetches => Some(Inst::System(System::Hint(Hint::Prefetch))),
+        (2, MemSize::B1 | MemSize::B2 | MemSize::B4) => Some(Inst::Memory(Memory::Load { size, widen: Widen::Sign(Size::X), rt, at })),
+        (3, MemSize::B1 | MemSize::B2) => Some(Inst::Memory(Memory::Load { size, widen: Widen::Sign(Size::W), rt, at })),
+        _ => None,
     }
 }
 

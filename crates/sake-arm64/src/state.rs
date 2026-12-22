@@ -1,6 +1,7 @@
 //! CPU の状態: 汎用レジスタ、SP、PC、条件フラグ、スレッドの基底、排他の印。
 
 use crate::bits::{low32, wide};
+use crate::fp::{Control, Status};
 
 /// 汎用レジスタの演算の幅。
 #[flux_rs::reflect]
@@ -113,6 +114,48 @@ pub enum Gpr {
     Sp,
     /// 読むと 0、書いても捨てるレジスタ (XZR・WZR)。
     Zero,
+}
+
+/// SIMD のレジスタ V0 から V31 の番号 (0 から 31。範囲は篩型の不変条件が守る)。
+#[flux_rs::refined_by(n: int)]
+#[flux_rs::invariant(0 <= n && n <= 31)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Vreg(#[flux_rs::field(u8[n])] u8);
+
+impl Vreg {
+    /// 番号 `n` (32 を法とする) のレジスタ。
+    ///
+    /// # 契約
+    /// - 後: 番号 `n % 32` @flux @test(registers_read_back_what_was_written)
+    #[flux_rs::sig(fn(n: u8) -> Vreg[n % 32])]
+    #[must_use]
+    pub const fn new(n: u8) -> Vreg {
+        Vreg(n % 32)
+    }
+
+    /// 番号。
+    ///
+    /// # 契約
+    /// - 後: 番号 (0 から 31) @test(registers_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: 使う側は配列を `get` で引き、範囲に頼らない
+    #[flux_rs::spec(fn(Vreg) -> usize)]
+    #[must_use]
+    pub fn get(self) -> usize {
+        usize::from(self.0)
+    }
+
+    /// `distance` だけ後のレジスタ (V31 の次は V0)。
+    ///
+    /// # 契約
+    /// - 後: 番号の和を 32 で割った余りのレジスタ @test(registers_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: 番号は 32 を法として回る
+    #[flux_rs::spec(fn(Vreg, u32) -> Vreg)]
+    #[must_use]
+    pub const fn after(self, distance: u32) -> Vreg {
+        Vreg::new(self.0.wrapping_add(distance.to_le_bytes()[0]))
+    }
 }
 
 /// 条件フラグ。
@@ -236,12 +279,17 @@ pub struct Reservation {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cpu {
     x: [u64; 31],
+    v: [u128; 32],
     /// スタックポインタ。
     pub sp: u64,
     /// 次に実行する命令の番地。
     pub pc: u64,
     /// 条件フラグ。
     pub nzcv: Nzcv,
+    /// `FPCR`: 浮動小数点の動きの決め方。
+    pub control: Control,
+    /// `FPSR`: 浮動小数点の例外の積み重ね。
+    pub status: Status,
     /// `TPIDR_EL0`: 利用者のコードが読み書きするスレッドの基底。
     pub tpidr: u64,
     /// `TPIDRRO_EL0`: OS だけが書くスレッドの基底。
@@ -257,13 +305,24 @@ impl Cpu {
     /// 全てのレジスタが 0 で、`pc` から始まる状態。
     ///
     /// # 契約
-    /// - 後: レジスタ・SP・フラグ・スレッドの基底が 0 で、排他の印が無く、PC が `pc` @test(registers_read_back_what_was_written)
+    /// - 後: レジスタ・SP・フラグ・FPCR・FPSR・スレッドの基底が 0 で、排他の印が無く、PC が `pc` @test(registers_read_back_what_was_written)
     ///
     /// 篩型で絞らない: どの 64 ビットの番地からでも始めうる
     #[flux_rs::spec(fn(u64) -> Cpu)]
     #[must_use]
     pub const fn new(pc: u64) -> Cpu {
-        Cpu { x: [0; 31], sp: 0, pc, nzcv: Nzcv::CLEAR, tpidr: 0, tpidrro: 0, reservation: None }
+        Cpu {
+            x: [0; 31],
+            v: [0; 32],
+            sp: 0,
+            pc,
+            nzcv: Nzcv::CLEAR,
+            control: Control::START,
+            status: Status::CLEAR,
+            tpidr: 0,
+            tpidrro: 0,
+            reservation: None,
+        }
     }
 
     /// レジスタ `reg` の 64 ビットの値。
@@ -300,6 +359,32 @@ impl Cpu {
             }
             Gpr::Sp => self.sp = value,
             Gpr::Zero => {}
+        }
+    }
+
+    /// SIMD のレジスタ `reg` の 128 ビットの値。
+    ///
+    /// # 契約
+    /// - 後: レジスタの値 @test(registers_read_back_what_was_written)
+    ///
+    /// 篩型で絞らない: レジスタにはどの値も入りうる
+    #[flux_rs::spec(fn(&Self, Vreg) -> u128)]
+    #[must_use]
+    pub fn vector(&self, reg: Vreg) -> u128 {
+        self.v.get(reg.get()).copied().unwrap_or(0)
+    }
+
+    /// SIMD のレジスタ `reg` へ書く。
+    ///
+    /// # 契約
+    /// - 後: `reg` の値が `value` @test(registers_read_back_what_was_written)
+    /// - 変える: self.v
+    ///
+    /// 篩型で絞らない: レジスタにはどの値も入りうる
+    #[flux_rs::spec(fn(&mut Self, Vreg, u128))]
+    pub fn set_vector(&mut self, reg: Vreg, value: u128) {
+        if let Some(slot) = self.v.get_mut(reg.get()) {
+            *slot = value;
         }
     }
 }
@@ -343,6 +428,14 @@ mod tests {
             assert_eq!(cpu.get(Gpr::X(Index::new(n).unwrap())), u64::MAX - u64::from(n));
         }
         assert_eq!((cpu.get(Gpr::Zero), cpu.get(Gpr::Sp)), (0, 0x7000));
+        for n in 0..32u8 {
+            assert_eq!(Vreg::new(n).get(), usize::from(n));
+            cpu.set_vector(Vreg::new(n), u128::MAX - u128::from(n));
+        }
+        for n in 0..32u8 {
+            assert_eq!(cpu.vector(Vreg::new(n)), u128::MAX - u128::from(n));
+        }
+        assert_eq!((Vreg::new(30).after(3), Vreg::new(32)), (Vreg::new(1), Vreg::new(0)));
         // W の書き込みは上の 32 ビットを 0 にする。
         cpu.set(Gpr::X(Index::LR), Size::W, 0xFFFF_FFFF_0000_0001);
         assert_eq!(cpu.get(Gpr::X(Index::LR)), 1);

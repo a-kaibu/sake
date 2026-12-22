@@ -5,7 +5,8 @@ use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use sake_arm64::exec::{Exit, Trap};
-use sake_arm64::{Nzcv, Size};
+use sake_arm64::fp::{Control, Status};
+use sake_arm64::{Nzcv, Size, Vreg};
 use sake_isa::{Access, Addr64, Cause, MemFault};
 
 use crate::cases::{DATA_BYTES, Machine, reg_or_sp};
@@ -57,9 +58,12 @@ impl Model {
         for value in [start.cpu.pc, start.cpu.tpidr, start.cpu.tpidrro] {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
-        bytes.resize(bytes.len() + VECTORS, 0);
-        bytes.extend_from_slice(&(start.cpu.nzcv.register() >> 28).to_le_bytes());
-        bytes.extend_from_slice(&[0; 8]);
+        for number in 0..32 {
+            bytes.extend_from_slice(&start.cpu.vector(Vreg::new(number)).to_le_bytes());
+        }
+        for value in [start.cpu.nzcv.register() >> 28, start.cpu.control.register(), start.cpu.status.register(), 0] {
+            bytes.extend_from_slice(&u32::try_from(value).unwrap().to_le_bytes());
+        }
         bytes.extend_from_slice(&start.data);
         let mut answer = vec![0; OUTPUT];
         if self.input.write_all(&bytes).and_then(|()| self.input.flush()).and_then(|()| self.output.read_exact(&mut answer)).is_err() {
@@ -87,8 +91,10 @@ fn read(start: &Machine, answer: &[u8]) -> Result<(Machine, Result<(), Exit>), S
         end.cpu.set(reg_or_sp(number), Size::X, word(3 + usize::try_from(number).unwrap()));
     }
     (end.cpu.pc, end.cpu.tpidr, end.cpu.tpidrro) = (word(35), word(36), word(37));
-    let flags = u32::from_le_bytes(answer[(3 + WORDS) * 8 + VECTORS..][..4].try_into().unwrap());
-    end.cpu.nzcv = Nzcv::from_bits(flags);
+    let flags = |at: usize| u32::from_le_bytes(answer[(3 + WORDS) * 8 + VECTORS + at * 4..][..4].try_into().unwrap());
+    end.cpu.nzcv = Nzcv::from_bits(flags(0));
+    end.cpu.control = Control::from_register(u64::from(flags(1)));
+    end.cpu.status = Status::from_register(u64::from(flags(2)));
     let exit = match kind {
         0 => Ok(()),
         1 => Err(exception(start.word, esr, far)),
@@ -101,8 +107,12 @@ fn read(start: &Machine, answer: &[u8]) -> Result<(Machine, Result<(), Exit>), S
         end.cpu = start.cpu;
         end.cpu.pc = pc;
     }
-    // 途中で失敗した書き込みがどこまで進んだかを、仕様は決めない。sake は何も書かない。
+    // 途中で失敗した読み書きがどこまで進んだかを、仕様は決めない。sake は何も変えない。
     if !matches!(exit, Err(Exit::Fault(_))) {
+        let vectors = &answer[(3 + WORDS) * 8..][..VECTORS];
+        for (number, value) in (0..).zip(vectors.as_chunks::<16>().0) {
+            end.cpu.set_vector(Vreg::new(number), u128::from_le_bytes(*value));
+        }
         end.data.copy_from_slice(&answer[OUTPUT - DATA_BYTES..]);
     }
     Ok((end, exit))

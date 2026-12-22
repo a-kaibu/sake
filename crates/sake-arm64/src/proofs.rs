@@ -9,7 +9,7 @@
 mod spec;
 
 use crate::alu::{add_with_carry, divide, holds, logical_immediate, shift, unary};
-use crate::decode::{Refusal, decode};
+use crate::decode::decode;
 use crate::exec::data::execute;
 use crate::inst::{Cond, Data, Inst, Shift, Unary};
 use crate::state::{Cpu, Gpr, Index, Nzcv, Size};
@@ -46,7 +46,7 @@ fn any_cpu() -> Cpu {
 /// 語 `word` の整数の計算の命令。解読はコンパイルの時に済ませる。
 const fn data(word: u32) -> Data {
     match decode(word) {
-        Ok(Inst::Data(inst)) => inst,
+        Some(Inst::Data(inst)) => inst,
         _ => panic!("整数の計算の命令でない"),
     }
 }
@@ -71,7 +71,7 @@ fn agree(start: &Cpu, inst: Data, spec: impl Fn(&Cpu) -> Option<Cpu>) {
 const _: () = {
     let mut at = 0;
     while at < spec::UNASSIGNED.len() {
-        assert!(matches!(decode(spec::UNASSIGNED[at]), Err(Refusal::Undefined)));
+        assert!(matches!(decode(spec::UNASSIGNED[at]), None));
         at += 1;
     }
 };

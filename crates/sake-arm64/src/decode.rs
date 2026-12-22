@@ -10,36 +10,32 @@ use crate::inst::{Cond, Inst, MemSize, Shift};
 use crate::state::{Gpr, Index, Size};
 
 mod branch;
+mod float;
 mod immediate;
 mod memory;
 mod register;
 mod system;
-
-/// 解読を拒む理由。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Refusal {
-    /// この CPU に無い命令。実機と同じく未定義の例外になる。
-    Undefined,
-    /// CPU にはある、浮動小数点と SIMD のレジスタを使う命令。[`Inst`] はこれを表さない。
-    Vector,
-}
+mod vector;
+mod vector_memory;
 
 /// 語 `word` の命令。
 ///
 /// # 契約
-/// - 拒む: この CPU に無い命令なら `Undefined`、浮動小数点と SIMD の命令なら `Vector` @test(sake-arm64::arm64 encodings::every_encoding_of_the_architecture_is_accepted_or_refused_as_listed)
+/// - 拒む: この CPU に無い命令なら `None` @test(sake-arm64::arm64 encodings::every_encoding_of_the_architecture_is_accepted_or_refused_as_listed)
 /// - 後: 語が表す命令 @test(sake-arm64::arm64 oracle::every_recorded_case_matches_the_model_of_arm)
 ///
 /// 篩型で絞らない: 語はビットの並びで、どの 32 ビットも受け取る
-#[flux_rs::spec(fn(u32) -> Result<Inst, Refusal>)]
-pub const fn decode(word: u32) -> Result<Inst, Refusal> {
+#[flux_rs::spec(fn(u32) -> Option<Inst>)]
+#[must_use]
+pub const fn decode(word: u32) -> Option<Inst> {
     match field(word, 25, 4) {
         0b1000 | 0b1001 => immediate::decode(word),
         0b1010 | 0b1011 => branch::decode(word),
         0b0100 | 0b0110 | 0b1100 | 0b1110 => memory::decode(word),
         0b0101 | 0b1101 => register::decode(word),
-        0b0111 | 0b1111 => Err(Refusal::Vector),
-        _ => Err(Refusal::Undefined),
+        0b0111 | 0b1111 if field(word, 28, 3) == 0b001 => float::decode(word),
+        0b0111 | 0b1111 => vector::decode(word),
+        _ => None,
     }
 }
 

@@ -1,7 +1,7 @@
 //! レジスタどうしのデータ処理の解読。
 
 use super::immediate::{logic_kind, set_flags};
-use super::{Refusal, cond, mem_size, reg, reg_or_sp, shift_kind, size};
+use super::{cond, mem_size, reg, reg_or_sp, shift_kind, size};
 use crate::bits::{field, flag, wide};
 use crate::inst::{AddSub, CompareWith, CrcPoly, Data, Extend, Inst, Operand, Otherwise, SetFlags, Unary};
 use crate::state::{Nzcv, Size};
@@ -9,12 +9,12 @@ use crate::state::{Nzcv, Size};
 /// レジスタどうしのデータ処理の命令。
 ///
 /// # 契約
-/// - 拒む: この CPU に無い組なら `Undefined`
+/// - 拒む: この CPU に無い組なら `None`
 /// - 後: 語が表す命令
 ///
 /// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Result<Inst, Refusal>)]
-pub(super) const fn decode(word: u32) -> Result<Inst, Refusal> {
+#[flux_rs::spec(fn(u32) -> Option<Inst>)]
+pub(super) const fn decode(word: u32) -> Option<Inst> {
     let data = match (flag(word, 28), field(word, 21, 4)) {
         (false, 0b0000..=0b0111) => logic(word),
         (false, 0b1000 | 0b1010 | 0b1100 | 0b1110) => add_sub_shifted(word),
@@ -28,8 +28,8 @@ pub(super) const fn decode(word: u32) -> Result<Inst, Refusal> {
         _ => None,
     };
     match data {
-        Some(data) => Ok(Inst::Data(data)),
-        None => Err(Refusal::Undefined),
+        Some(data) => Some(Inst::Data(data)),
+        None => None,
     }
 }
 

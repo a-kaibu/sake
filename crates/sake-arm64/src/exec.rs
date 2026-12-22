@@ -8,13 +8,18 @@
 //!   成功した後に変える。
 //! - 実行量の単位は命令一つ。翻訳の区切りや最適化で変わらない。
 
-use crate::decode::{Refusal, decode};
+use crate::decode::decode;
+use crate::fp::{Control, Status};
 use crate::inst::{Inst, System, SystemRegister, WritableRegister};
 use crate::state::{Cpu, Gpr, Nzcv, Size};
 use sake_isa::{Addr64, Bus, Gate, MemFault};
 
 pub(crate) mod data;
+mod arrange;
+mod float;
 mod memory;
+mod vector;
+mod vector_memory;
 
 /// 時計の一秒あたりの刻み (`CNTFRQ_EL0`)。[`Exit::Counter`] に答える値はこの刻みで数える。
 pub const COUNTER_HZ: u64 = 1_000_000_000;
@@ -63,8 +68,6 @@ pub enum Exit {
     /// 利用者のコードが、この番地から [`LINE`] バイトのコードを書き換えたと知らせた (IC IVAU)。命令は完了している。
     /// 翻訳したコードを持つ側は、その範囲を捨ててから続ける。
     InvalidateCode(Addr64),
-    /// 浮動小数点と SIMD の命令。値はその語。状態は命令の前のままである。
-    Vector(u32),
 }
 
 /// [`run`] の結果。
@@ -93,28 +96,31 @@ pub fn step<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B) -> Result<(), Exit> {
     let word = u32::from_le_bytes(word);
     let next = cpu.pc.wrapping_add(4);
     match decode(word) {
-        Ok(Inst::Data(inst)) => data::execute(cpu, inst),
-        Ok(Inst::Branch(inst)) => {
+        Some(Inst::Data(inst)) => data::execute(cpu, inst),
+        Some(Inst::Branch(inst)) => {
             data::branch(cpu, inst);
             return Ok(());
         }
-        Ok(Inst::Memory(inst)) => memory::execute(cpu, bus, inst)?,
-        Ok(Inst::System(inst)) => {
+        Some(Inst::Vector(inst)) => vector::execute(cpu, inst),
+        Some(Inst::Arrange(inst)) => arrange::execute(cpu, inst),
+        Some(Inst::Float(inst)) => float::execute(cpu, inst),
+        Some(Inst::Memory(inst)) => memory::execute(cpu, bus, inst)?,
+        Some(Inst::VectorMemory(inst)) => vector_memory::execute(cpu, bus, inst)?,
+        Some(Inst::System(inst)) => {
             let code = system(cpu, bus, inst)?;
             if let Some(at) = code {
                 cpu.pc = next;
                 return Err(Exit::InvalidateCode(at));
             }
         }
-        Ok(Inst::SupervisorCall(number)) => {
+        Some(Inst::SupervisorCall(number)) => {
             // OS から戻る命令 (ERET) が排他の印を消す。
             cpu.reservation = None;
             cpu.pc = next;
             return Err(Exit::SupervisorCall(number));
         }
-        Ok(Inst::Breakpoint(number)) => return Err(Exit::Trap(Trap::Breakpoint(number))),
-        Err(Refusal::Undefined) => return Err(Exit::Trap(Trap::Undefined(word))),
-        Err(Refusal::Vector) => return Err(Exit::Vector(word)),
+        Some(Inst::Breakpoint(number)) => return Err(Exit::Trap(Trap::Breakpoint(number))),
+        None => return Err(Exit::Trap(Trap::Undefined(word))),
     }
     cpu.pc = next;
     Ok(())
@@ -136,6 +142,8 @@ fn system<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: System) -> Result<Op
         System::Read { rt, reg } => {
             let value = match reg {
                 SystemRegister::Nzcv => cpu.nzcv.register(),
+                SystemRegister::FloatControl => cpu.control.register(),
+                SystemRegister::FloatStatus => cpu.status.register(),
                 SystemRegister::Tpidr => cpu.tpidr,
                 SystemRegister::TpidrRo => cpu.tpidrro,
                 SystemRegister::CacheType => CACHE_TYPE,
@@ -149,12 +157,16 @@ fn system<B: Bus<Addr64>>(cpu: &mut Cpu, bus: &mut B, inst: System) -> Result<Op
             let value = cpu.get(rt);
             match reg {
                 WritableRegister::Nzcv => cpu.nzcv = Nzcv::from_register(value),
+                WritableRegister::FloatControl => cpu.control = Control::from_register(value),
+                WritableRegister::FloatStatus => cpu.status = Status::from_register(value),
                 WritableRegister::Tpidr => cpu.tpidr = value,
             }
         }
         System::ZeroBlock(rt) => {
-            let at = Addr64::new(line(cpu.get(rt)));
-            bus.store(at, &[0; 64]).map_err(Exit::Fault)?;
+            // 塊は頁をまたがない。失敗した番地は、塊の先頭ではなく命令が渡した番地である (FAR_EL1)。
+            let at = cpu.get(rt);
+            bus.store(Addr64::new(line(at)), &[0; 64])
+                .map_err(|fault| Exit::Fault(MemFault { addr: Addr64::new(at), ..fault }))?;
         }
         System::DataCache { op: _, rt } => touch(bus, cpu.get(rt))?,
         System::InvalidateCode(rt) => {

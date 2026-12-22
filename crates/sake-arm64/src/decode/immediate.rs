@@ -1,6 +1,6 @@
 //! 即値を使うデータ処理の解読。
 
-use super::{Refusal, reg, reg_or_sp, size};
+use super::{reg, reg_or_sp, size};
 use crate::alu::logical_immediate;
 use crate::bits::{field, flag, sign_extend, wide};
 use crate::inst::{Data, FieldFill, Inst, Logic, MoveWide, Operand, SetFlags};
@@ -9,12 +9,12 @@ use crate::state::Size;
 /// 即値を使うデータ処理の命令。
 ///
 /// # 契約
-/// - 拒む: この CPU に無い組なら `Undefined`
+/// - 拒む: この CPU に無い組なら `None`
 /// - 後: 語が表す命令
 ///
 /// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Result<Inst, Refusal>)]
-pub(super) const fn decode(word: u32) -> Result<Inst, Refusal> {
+#[flux_rs::spec(fn(u32) -> Option<Inst>)]
+pub(super) const fn decode(word: u32) -> Option<Inst> {
     let data = match field(word, 23, 3) {
         0b000 | 0b001 => Some(address(word)),
         0b010 => Some(add_sub(word)),
@@ -25,8 +25,8 @@ pub(super) const fn decode(word: u32) -> Result<Inst, Refusal> {
         _ => None,
     };
     match data {
-        Some(data) => Ok(Inst::Data(data)),
-        None => Err(Refusal::Undefined),
+        Some(data) => Some(Inst::Data(data)),
+        None => None,
     }
 }
 

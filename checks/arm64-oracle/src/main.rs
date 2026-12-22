@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use cases::{CODE, DATA, Machine, Numbers, changes, stop, touches_memory};
 use model::{Model, Silent};
-use sake_arm64::decode::{Refusal, decode};
+use sake_arm64::decode::decode;
 
 /// 記録で、一つの形ごとに作る語の数。
 const PER_FORM: u64 = 24;
@@ -27,6 +27,10 @@ const fn field(word: u32, low: u32, count: u32) -> u32 {
 const fn unpredictable(word: u32) -> bool {
     let (rt, rn, rt2, rs) = (field(word, 0, 5), field(word, 5, 5), field(word, 10, 5), field(word, 16, 5));
     let load = field(word, 22, 1) == 1;
+    if field(word, 26, 1) == 1 {
+        // SIMD のレジスタは番地のレジスタと重ならない。
+        return field(word, 27, 3) == 0b101 && load && rt == rt2;
+    }
     match (field(word, 27, 3), field(word, 23, 2)) {
         // 続く二つの読み書き。
         (0b101, mode) => (load && rt == rt2) || (mode % 2 == 1 && rn != 31 && (rt == rn || rt2 == rn)),
@@ -45,12 +49,12 @@ struct Form {
     bits: u32,
 }
 
-/// この CPU にある、汎用レジスタの命令の形。
+/// この CPU にある命令の形。
 fn forms(root: &Path) -> Vec<Form> {
     let table = std::fs::read_to_string(root.join("crates/sake-arm64/tests/arm64/encodings.tsv")).unwrap();
     table
         .lines()
-        .filter(|line| line.ends_with("\tinteger"))
+        .filter(|line| line.ends_with("\tpresent"))
         .map(|line| {
             let form = line.split('\t').nth(1).unwrap();
             let bits = |one: &str| u32::from_str_radix(&form.replace('x', one), 2).unwrap();
@@ -76,10 +80,10 @@ fn word_of(form: &Form, numbers: &mut Numbers) -> u32 {
 
 /// モデルが、後の機能の有無を調べずに実行する形か (Arm の命令の表では、機能が無ければ無い命令である)。
 ///
-/// 番地をずらす順序つきの読み書き (FEAT_LRCPC2 の LDAPUR・STLUR など) と、FEAT_LRCPC の LDAPR と、下の名前のシステムの命令。
+/// 番地をずらす順序つきの読み書き (FEAT_LRCPC2 の LDAPUR・STLUR など) と、FEAT_LRCPC の LDAPR と、FEAT_LOR の STLLR・LDLAR と、下の名前のシステムの命令。
 const fn unchecked(word: u32) -> bool {
     if word >> 24 != 0xD5 {
-        return word & 0x3B20_0000 == 0x1900_0000 || word & 0x3FFF_FC00 == 0x38BF_C000;
+        return word & 0x3B20_0000 == 0x1900_0000 || word & 0x3FA0_8000 == 0x0880_0000 || word & 0x3FFF_FC00 == 0x38BF_C000;
     }
     // op0・op1・CRn・CRm・op2。
     let name = (field(word, 19, 2), field(word, 16, 3), field(word, 12, 4), field(word, 8, 4), field(word, 5, 3));
@@ -104,10 +108,28 @@ const fn unchecked(word: u32) -> bool {
     )
 }
 
+/// FEAT_FP16 の、半精度と固定小数点とのベクトルの変換と、半精度のベクトルの FMOV (即値)。命令の表は、幅や形を表す欄を
+/// 他の命令と分けない。
+const fn half(word: u32) -> bool {
+    word & 0x9FF8_FC00 == 0x0F00_FC00
+        || word & 0x8FF0_0400 == 0x0F10_0400 && matches!(field(word, 11, 5), 0b11100 | 0b11111)
+}
+
+/// モデルが答えずに止まる命令か。8 ビットの要素の ADDV で、集める関数 (Reduce) の、足し算には関わらない表明が破れる。
+/// sake-arm64 の試験 byte_sums_are_the_low_bits_of_the_widening_sums が、UADDLV との関係で確かめる。
+const fn silent(word: u32) -> bool {
+    word & 0xBFFF_FC00 == 0x0E31_B800
+}
+
 /// 比べられる語か。
-fn comparable(word: u32) -> bool {
+///
+/// 浮動小数点と SIMD では、モデルは多くの命令で FEAT_FP16 の有無を調べない。表に無い語を sake が受け取らないことは、
+/// sake-arm64 の試験 encodings が確かめる。
+fn comparable(forms: &[Form], word: u32) -> bool {
     // CNTVCT_EL0 の値は外の時計が決める。
-    !unpredictable(word) && !unchecked(word) && decode(word) != Err(Refusal::Vector) && word & !0x1F != 0xD53B_E040
+    let timer = word & !0x1F == 0xD53B_E040;
+    let listed = field(word, 25, 3) != 0b111 || forms.iter().any(|form| word & form.mask == form.bits);
+    listed && !timer && !unpredictable(word) && !unchecked(word) && !half(word) && !silent(word)
 }
 
 /// 利用者のコードから見えるシステムレジスタと操作の名前を、一つずつ全て。
@@ -138,21 +160,22 @@ fn record(root: &Path, path: &Path) {
     let mut model = Model::spawn(path);
     let mut numbers = Numbers::new(0xA64);
     let mut words = Vec::new();
-    for form in forms(root) {
+    let forms = forms(root);
+    for form in &forms {
         for _ in 0..PER_FORM {
-            words.push(word_of(&form, &mut numbers));
+            words.push(word_of(form, &mut numbers));
         }
     }
     words.extend((0..ANY).map(|_| random(&mut numbers)));
     // EL0 で使える名前と、その隣。残りは compare が確かめる。
     words.extend(system_words().filter(|&word| {
-        matches!(decode(word), Ok(_) | Err(Refusal::Vector)) || (field(word, 16, 3) == 3 && numbers.below(16) == 0)
+        decode(word).is_some() || (field(word, 16, 3) == 3 && numbers.below(16) == 0)
     }));
     let mut text = String::from(
         "# Arm の公式の擬似コードから作られた Sail のモデルの答え。checks/arm64-oracle の record が書く。手で直さない。\n# 語 種 [止まった理由] [変わったもの]。始めの状態は語と種から cases.rs が作る。\n",
     );
     let mut different = 0;
-    for word in words.into_iter().filter(|&word| comparable(word)) {
+    for word in words.into_iter().filter(|&word| comparable(&forms, word)) {
         let seed = numbers.below(0x1_0000);
         let start = Machine::start(word, seed);
         let expected = answer(&mut model, path, &start);
@@ -192,7 +215,7 @@ fn compare_some(root: &Path, path: &Path, count: u64, seed: u64, (at, workers): 
         } else {
             return wrong;
         };
-        if !comparable(word) {
+        if !comparable(&forms, word) {
             continue;
         }
         let seed = numbers.below(0x1_0000_0000);

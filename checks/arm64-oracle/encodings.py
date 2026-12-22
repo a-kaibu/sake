@@ -3,9 +3,8 @@
 
 使い方: encodings.py Instructions.json > crates/sake-arm64/tests/arm64/encodings.tsv
 
-一行は、名前・32 ビットの形 (0・1・x)・種類。種類は次の三つ。
-- integer: この CPU (Armv8.0-A と CRC32 と LSE) にある、汎用レジスタの命令
-- vector: この CPU にある、浮動小数点と SIMD の命令
+一行は、名前・32 ビットの形 (0・1・x)・種類。種類は次の二つ。
+- present: この CPU (Armv8.0-A と CRC32 と LSE) にある命令
 - absent: 後の機能の命令 (この CPU では未定義か、知らせの番号なら何もしない)
 SVE と SME (上の op0 が丸ごと空く) は、形が多く、全て absent なので載せない。
 """
@@ -13,7 +12,6 @@ import json
 import sys
 
 PRESENT = {"FEAT_AdvSIMD", "FEAT_FP", "FEAT_CRC32", "FEAT_LSE"}
-VECTOR = {"FEAT_AdvSIMD", "FEAT_FP"}
 LEFT_OUT = {"sve", "sme", "mortlach"}
 
 
@@ -56,8 +54,7 @@ def rows(node, bits, conditions):
     if node.get("condition"):
         conditions = [*conditions, node["condition"]]
     if node["_type"] == "Instruction.Instruction":
-        needs = set().union(*map(features, conditions))
-        kind = "absent" if not all(map(possible, conditions)) else "vector" if needs & VECTOR else "integer"
+        kind = "present" if all(map(possible, conditions)) else "absent"
         yield node["name"], "".join(bits), kind
         return
     for child in node.get("children") or []:

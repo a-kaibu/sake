@@ -1,18 +1,18 @@
 //! 分岐・例外の解読 (システムの命令は [`super::system`])。
 
-use super::{Refusal, cond, reg, size, system};
+use super::{cond, reg, size, system};
 use crate::bits::{field, flag, signed_field};
 use crate::inst::{Branch, Inst, JumpKind};
 
 /// 分岐・例外・システムの命令。
 ///
 /// # 契約
-/// - 拒む: この CPU に無いか、EL0 で使えない命令なら `Undefined`
+/// - 拒む: この CPU に無いか、EL0 で使えない命令なら `None`
 /// - 後: 語が表す命令
 ///
 /// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Result<Inst, Refusal>)]
-pub(super) const fn decode(word: u32) -> Result<Inst, Refusal> {
+#[flux_rs::spec(fn(u32) -> Option<Inst>)]
+pub(super) const fn decode(word: u32) -> Option<Inst> {
     let branch = match field(word, 24, 8) {
         0x14..=0x17 | 0x94..=0x97 => Branch::Always { link: flag(word, 31), offset: words(word, 0, 26) },
         0x34 | 0x35 | 0xB4 | 0xB5 => Branch::Compare {
@@ -32,11 +32,11 @@ pub(super) const fn decode(word: u32) -> Result<Inst, Refusal> {
         0xD5 => return system::decode(word),
         0xD6 => match register(word) {
             Some(branch) => branch,
-            None => return Err(Refusal::Undefined),
+            None => return None,
         },
-        _ => return Err(Refusal::Undefined),
+        _ => return None,
     };
-    Ok(Inst::Branch(branch))
+    Some(Inst::Branch(branch))
 }
 
 /// ビット `low` から `count` ビットの、命令の数で書いた距離をバイトで返す。
@@ -54,18 +54,18 @@ const fn words(word: u32, low: u32, count: u32) -> u64 {
 /// SVC と BRK。HLT・HVC・SMC・DCPS は EL0 では未定義である。
 ///
 /// # 契約
-/// - 拒む: SVC でも BRK でもなければ `Undefined`
+/// - 拒む: SVC でも BRK でもなければ `None`
 /// - 後: 番号つきの命令
 ///
 /// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Result<Inst, Refusal>)]
-const fn exception(word: u32) -> Result<Inst, Refusal> {
+#[flux_rs::spec(fn(u32) -> Option<Inst>)]
+const fn exception(word: u32) -> Option<Inst> {
     let [low, high, _, _] = field(word, 5, 16).to_le_bytes();
     let number = u16::from_le_bytes([low, high]);
     match (field(word, 21, 3), field(word, 0, 5)) {
-        (0, 1) => Ok(Inst::SupervisorCall(number)),
-        (1, 0) => Ok(Inst::Breakpoint(number)),
-        _ => Err(Refusal::Undefined),
+        (0, 1) => Some(Inst::SupervisorCall(number)),
+        (1, 0) => Some(Inst::Breakpoint(number)),
+        _ => None,
     }
 }
 

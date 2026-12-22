@@ -4,7 +4,7 @@
 //! 許さない (Linux と Windows の既定)。EL1 の識別のレジスタを読む命令も未定義の例外になり、OS が例外の処理で
 //! 値を渡すかを決める。
 
-use super::{Refusal, reg};
+use super::reg;
 use crate::bits::{field, flag};
 use crate::inst::{Barrier, DataCache, Hint, Inst, System, SystemRegister, WritableRegister};
 use crate::state::Gpr;
@@ -12,12 +12,12 @@ use crate::state::Gpr;
 /// システムの命令 (上の 8 ビットが 0xD5)。
 ///
 /// # 契約
-/// - 拒む: この CPU に無いか、EL0 で使えない命令なら `Undefined`
+/// - 拒む: この CPU に無いか、EL0 で使えない命令なら `None`
 /// - 後: 語が表す命令
 ///
 /// 篩型で絞らない: 語はビットの並びで、どの値も受け取る
-#[flux_rs::spec(fn(u32) -> Result<Inst, Refusal>)]
-pub(super) const fn decode(word: u32) -> Result<Inst, Refusal> {
+#[flux_rs::spec(fn(u32) -> Option<Inst>)]
+pub(super) const fn decode(word: u32) -> Option<Inst> {
     let rt = reg(word, 0);
     let read = flag(word, 21);
     // op1・CRn・CRm・op2。op0 と読み書きの向きは腕で分ける。
@@ -34,16 +34,16 @@ pub(super) const fn decode(word: u32) -> Result<Inst, Refusal> {
         },
         (0, false, 3) => match name {
             (3, 4, 2, 0) => Some(System::Write { rt, reg: WritableRegister::Nzcv }),
+            (3, 4, 4, 0) => Some(System::Write { rt, reg: WritableRegister::FloatControl }),
+            (3, 4, 4, 1) => Some(System::Write { rt, reg: WritableRegister::FloatStatus }),
             (3, 13, 0, 2) => Some(System::Write { rt, reg: WritableRegister::Tpidr }),
             _ => None,
         },
         _ => None,
     };
-    match (system, field(word, 19, 2), name) {
-        (Some(system), _, _) => Ok(Inst::System(system)),
-        // FPCR と FPSR。
-        (None, 3, (3, 4, 4, 0 | 1)) if !flag(word, 22) && !flag(word, 23) => Err(Refusal::Vector),
-        (None, _, _) => Err(Refusal::Undefined),
+    match system {
+        Some(system) => Some(Inst::System(system)),
+        None => None,
     }
 }
 
@@ -103,6 +103,8 @@ const fn readable(name: (u32, u32, u32, u32)) -> Option<SystemRegister> {
         (3, 0, 0, 1) => Some(SystemRegister::CacheType),
         (3, 0, 0, 7) => Some(SystemRegister::ZeroBlock),
         (3, 4, 2, 0) => Some(SystemRegister::Nzcv),
+        (3, 4, 4, 0) => Some(SystemRegister::FloatControl),
+        (3, 4, 4, 1) => Some(SystemRegister::FloatStatus),
         (3, 13, 0, 2) => Some(SystemRegister::Tpidr),
         (3, 13, 0, 3) => Some(SystemRegister::TpidrRo),
         (3, 14, 0, 0) => Some(SystemRegister::CounterFrequency),
