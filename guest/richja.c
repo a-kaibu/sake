@@ -1,6 +1,6 @@
 /*
  * 見えるダイアログの中の RichEdit 1.0 が、日本語の書体 (MS PGothic 9 ポイント、文字の組 128) で一行の記録を描く所・行の高さ・キャレットの
- * 画素。体験版 206195984562 (WinRAR の自己解凍書庫) は日本語の書体のダイアログの RichEdit に、解凍の記録を日本語で足す。
+ * 画素。プロセスの ANSI コードページは、guest/richja.rc の宣言で日本語 (932) にする。体験版 206195984562 (WinRAR の自己解凍書庫) は日本語の書体のダイアログの RichEdit に、解凍の記録を日本語で足す。
  *
  * guest/sfxpress.c と同じく、隠した RichEdit にフォーカスを当ててから見せ、空にし、末尾に一行と改行を足す。その直後と、メッセージを全て
  * 取り出した後の画素を書く。文字の並びも EM_POSFROMCHAR で書く。描き終えた RichEdit にもう一行足した画素と、
@@ -10,6 +10,7 @@
 #include "richlog.h"
 
 IMPORT HINSTANCE WINAPI LoadLibraryA(LPCSTR name);
+IMPORT UINT WINAPI GetACP(void);
 IMPORT BOOL WINAPI ShowWindow(HWND hwnd, int show);
 IMPORT HGDIOBJ WINAPI CreateFontA(int height, int width, int escapement, int orientation, int weight, DWORD italic, DWORD underline, DWORD strike_out, DWORD charset, DWORD out_precision, DWORD clip_precision, DWORD quality, DWORD pitch, LPCSTR face);
 
@@ -147,6 +148,7 @@ void entry(void) {
     DWORD fonts = 0;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("richja: start\r\n");
+    line("acp", GetACP());
     GetSystemMetrics(0);
     InitCommonControls();
     line("riched32", (DWORD)(LoadLibraryA("riched32.dll") != NULL));
