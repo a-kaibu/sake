@@ -94,4 +94,6 @@ disallowed-methods = [
     { path = "std::string::String::from_utf16_lossy", reason = "対になっていないサロゲートを U+FFFD にして別の文字列にする。sake::text::Wtf8 を使う" },
     { path = "char::decode_utf16", reason = "対になっていないサロゲートを誤りか U+FFFD にする。sake::text::Wtf8::code_points を使う" },
     { path = "core::char::decode_utf16", reason = "対になっていないサロゲートを誤りか U+FFFD にする。sake::text::Wtf8::code_points を使う" },
+    # 伸ばすたびに全体を写す (ゲストのメモリの領域が、確保のたびに数十 MB を写していた)。
+    { path = "std::vec::Vec::try_reserve_exact", reason = "少しずつ伸ばすと毎回全体を写す。try_reserve を使う" },
 ]
