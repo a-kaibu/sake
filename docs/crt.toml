@@ -827,13 +827,13 @@ verified = ["srwlock.golden: srw.exclusive.try_shared, srw.shared.try_shared, sr
 [[function]]
 module = "kernelbase"
 name = "ReleaseSRWLockExclusive"
-contract = "排他で取った錠を手放し、待つスレッドがあれば先頭を起こす。誰も持っていない錠は STATUS_RESOURCE_NOT_OWNED (0xC0000264) の続けられない例外。最後のエラーは変えない。"
+contract = "持ち方を確かめずに語から 1 を引き (空きの錠は 0xFFFFFFFF、共有の錠は共有の数だけが残る)、待つスレッドがあれば先頭を起こす。例外は上げず、最後のエラーは変えない。"
 verified = ["srwlock.golden: srw.exclusive.released, srw.held.after, srw.line.after, srw.free.release_exclusive, srw.shared.release_exclusive, srw.shared.twice.release_exclusive"]
 
 [[function]]
 module = "kernelbase"
 name = "ReleaseSRWLockShared"
-contract = "共有で取った錠の数を一つ減らし、最後の一つなら空きにして待つスレッドの先頭を起こす。誰も持っていない錠は STATUS_RESOURCE_NOT_OWNED (0xC0000264) の続けられない例外。最後のエラーは変えない。"
+contract = "共有で取った錠の数を一つ減らし、最後の一つなら空きにして待つスレッドの先頭を起こす。排他で持たれ待つスレッドの無い錠の語からも 16 を引く (0xFFFFFFF1)。誰も持っていない錠は STATUS_RESOURCE_NOT_OWNED (0xC0000264) の続けられない例外。最後のエラーは変えない。"
 verified = ["srwlock.golden: srw.shared.released1, srw.shared.released2, srw.shared.released3, srw.queued.after, srw.free.release_shared, srw.exclusive.release_shared"]
 
 [[function]]
