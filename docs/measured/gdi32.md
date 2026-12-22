@@ -186,6 +186,7 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 ## 機械のフォントの埋め込みビットマップの字 (guest/strikes.golden、CI の Windows、2026-12-21、体験版 2037)
 
 - msgothic.ttc の三つの面 (MS Gothic・MS UI Gothic・MS PGothic) は、縦横 7 から 22 画素の同じ埋め込みビットマップ (EBLC・EBDT) を分け合う。その大きさの SHIFTJIS_CHARSET のフォントの TextOutA は、像の点を文字の色でそのまま置く (濃淡は付かない)。
+- 品質 (guest/textstrike.golden の quality、808、2026-12-22、MS UI Gothic・MS Gothic の 10 から 22 画素、体験版 2037 の設定の窓): 0 から 3・5・6 は全て同じビットマップの点。ANTIALIASED (4) は 20 画素まで同じで、21 と 22 画素では違う画素になる (面の gasp が灰色 GASP_DOGRAY を許すのは 21 画素から)。
 - 送り幅 (guest/kanawidth.ja-golden、808、2026-12-22、三つの面の 8 から 32 画素の記号・かな・ギリシャ文字・キリル文字・漢字):
   - 等幅の面 (MS Gothic) の奇数の大きさでは、全角の送り幅が半角の幅の画素の数の 2 倍 (11 画素で 12。ビットマップの無い 23 画素からも、太字も同じ。guest/textstrike.golden の text と doubles)。他は hmtx を大きさに合わせて丸めた値。
   - 可変の幅の面は、LTSH の yPels から上の大きさでは hmtx を大きさに合わせて丸めた値 (MS UI Gothic は全ての字の yPels が 1 なので、全ての大きさ)。

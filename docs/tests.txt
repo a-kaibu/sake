@@ -68,6 +68,7 @@ sake win::gdi32::text::glyphform::tests::the_letters_are_the_measured_ones
 sake win::gdi32::text::hinted::tests::the_hinted_outline_is_that_of_freetype
 sake win::gdi32::text::strike::tests::every_menu_letter_matches_the_other_reader
 sake win::gdi32::text::strike::tests::the_strike_dots_are_read_like_the_font_tables
+sake win::gdi32::text::sysface::tests::the_antialiased_quality_follows_the_gasp_table
 sake win::gdi32::text::sysface::tests::the_collection_faces_are_named_in_every_language
 sake win::gdi32::text::sysface::tests::the_faces_share_one_copy_of_the_strikes
 sake win::gdi32::text::sysface::tests::the_linear_sizes_are_read

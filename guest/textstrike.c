@@ -1,7 +1,9 @@
 /*
  * 埋め込みのビットマップを使う大きさ (em が 7 から 22 画素) の、システムのフォント (MS ゴシック・MS UI Gothic) の文字の幅と画素。
  * 体験版 4907 の起動メニューは MS UI Gothic の 11 画素で描く。品質 0 (既定) と 3 (なめらかにしない) の両方で測り、画素は 32 ビット
- * の語ごとの FNV-1a の値で出し、小さな見本だけ全ての画素を出す。
+ * の語ごとの FNV-1a の値で出し、小さな見本だけ全ての画素を出す。品質の他の値 (体験版 2037 の設定の窓は 4、なめらかにする) は、
+ * 大きさごとに文字列の幅と画素を合わせた値だけを、0 と 3 と並べて出す。4 の 21 画素から (面の gasp が灰色を許す大きさ) はビットマップを
+ * 使わないので出さない。
  */
 #include "out.h"
 #include "gdi.h"
@@ -87,6 +89,17 @@ static void strings(const CANVAS *c, const char *text, int length, int face, int
     unfont(c, made);
 }
 
+/* 模様の上に背景を塗って描いた文字列の、幅と画素の値を合わせた値。 */
+static DWORD drawn(const CANVAS *c, const char *text, int length, int face, int ppem, DWORD quality) {
+    HGDIOBJ made = font(c, face, ppem, quality);
+    DWORD width = (DWORD)wide(c, text, length);
+    SetBkMode(c->dc, OPAQUE);
+    wash(c, 1);
+    TextOutA(c->dc, 5, 3, text, length);
+    unfont(c, made);
+    return digest(c) ^ width;
+}
+
 /* 大きさ (ビットマップの無い 23 画素からも) ごとの、全角の文字の幅。 */
 static void doubles(const CANVAS *c, int face, int weight) {
     int ppem;
@@ -159,6 +172,22 @@ void entry(void) {
     for (q = 0; q < 2; q++) {
         picture(&small, "\x8b\x4e\"", 3, 0, 11, QUALITIES[q]);
         picture(&small, "\x82\xf0", 2, 1, 8, QUALITIES[q]);
+    }
+    for (face = 0; face < 2; face++) {
+        for (q = 0; q < 7; q++) {
+            put("quality.");
+            put_hex((DWORD)face);
+            put(".");
+            put_hex((DWORD)q);
+            put("=");
+            for (ppem = 10; ppem < (q == 4 ? 21 : 23); ppem++) {
+                put_hex(drawn(&deep, MENU, sizeof MENU - 1, face, ppem, (DWORD)q));
+                put(" ");
+                put_hex(drawn(&deep, LATIN, sizeof LATIN - 1, face, ppem, (DWORD)q));
+                put(" ");
+            }
+            put("\r\n");
+        }
     }
     ExitProcess(42);
 }

@@ -111,6 +111,8 @@ fn the_small_sizes_use_bitmaps_and_instructions() {
         assert_eq!(face.strikes, (7..=22).collect::<Vec<u8>>());
         assert!((1..23).all(|ppem| !face.draws_plain_outlines(ppem)));
         assert!((23..300).all(|ppem| face.draws_plain_outlines(ppem)));
+        assert!((1..21).all(|ppem| face.grays(ppem) == Some(false)));
+        assert!((21..300).all(|ppem| face.grays(ppem) == Some(true)));
     }
 }
 

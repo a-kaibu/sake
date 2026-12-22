@@ -569,11 +569,25 @@ fn glyph_of(face: &Face, code: u32) -> Option<u16> {
 
 /// 描く大きさの上限 (em の画素の数): 太字の合成と、そうでない面のまま。
 const LARGEST_BOLD: u32 = 100;
-/// 埋め込みのビットマップで描くと測った品質 (DEFAULT・NONANTIALIASED。guest/textstrike.golden で同じ画素)。
-const STRIKE_QUALITIES: [u8; 2] = [0, 3];
 const LARGEST: u32 = 200;
 /// ClearType で描く品質 (DEFAULT・DRAFT・PROOF・CLEARTYPE・CLEARTYPE_NATURAL)。
 pub(super) const CLEARTYPE_QUALITIES: [u8; 5] = [0, 1, 2, 5, 6];
+
+/// 品質 `quality` のフォントを、埋め込みのビットマップのある大きさでビットマップの点で描くか。`gray` はその大きさで面の gasp が灰色の
+/// なめらかさを許すか ([`Face::grays`])。
+///
+/// # 契約
+/// - 後: ANTIALIASED (4) は gasp が灰色を許さない大きさだけ、他の 0 から 6 は必ず描く。7 からは測っていないので偽 @test(sake::guests textstrike::the_default_host_matches_windows) @test(the_antialiased_quality_follows_the_gasp_table)
+///
+/// 篩型で絞らない: 品質はどの値でも (場合を分けるだけ)
+#[flux_rs::spec(fn(u8, Option<bool>) -> bool)]
+pub(super) const fn draws_strike(quality: u8, gray: Option<bool>) -> bool {
+    match quality {
+        0..=3 | 5 | 6 => true,
+        4 => matches!(gray, Some(false)),
+        7..=u8::MAX => false,
+    }
+}
 
 /// 文字の列 `codes` (Unicode の符号位置) を描く並び: tmAscent・行の高さと、文字ごとの送り幅と画素。
 ///
@@ -581,7 +595,7 @@ pub(super) const CLEARTYPE_QUALITIES: [u8; 5] = [0, 1, 2, 5, 6];
 /// ビットマップの寸法でなく hmtx の [`scaled`]。
 ///
 /// # 契約
-/// - 拒む: [`sized`]・[`metrics`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、埋め込みのビットマップの大きさで太字か [`STRIKE_QUALITIES`] でない品質なら `Unmeasured`、ビットマップを引けない文字は `Strike`、他の大きさで ClearType でない品質か、命令を使う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
+/// - 拒む: [`sized`]・[`metrics`] の拒むもの、文字が面の対応に無ければ `MissingGlyph`、埋め込みのビットマップの大きさで太字か [`draws_strike`] の描かない品質なら `Unmeasured`、ビットマップを引けない文字は `Strike`、他の大きさで ClearType でない品質か、命令を使う大きさか、測った上限を超える大きさなら `Unmeasured`、輪郭を描けなければ `Undrawable`
 /// - 後: 文字の順の送り幅と、埋め込みのビットマップか [`cleartype::image`] の像。基線から上 tmAscent・下 tmDescent の行だけを描く @test(sake::guests textsys::the_default_host_matches_windows) @test(sake::guests textstrike::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
@@ -590,7 +604,7 @@ pub(super) fn line(files: &[FontFile], face: SystemFace, logical: &Font, codes: 
     let metrics = metrics(files, face, logical)?;
     let found = sized(files, face, logical)?;
     if found.face.has_strike(found.ppem) {
-        if found.bold || !STRIKE_QUALITIES.contains(&logical.quality()) {
+        if found.bold || !draws_strike(logical.quality(), found.face.grays(found.ppem)) {
             return Err(SystemError::Unmeasured);
         }
         let strikes = found.face.bitmaps.and_then(|index| found.file.strikes.get(index)).ok_or(SystemError::Strike(StrikeError::NoStrike))?;

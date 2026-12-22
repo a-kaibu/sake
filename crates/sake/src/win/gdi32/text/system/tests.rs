@@ -1,6 +1,6 @@
 //! システムのフォント (msgothic.ttc) の面の選び方と寸法。
 
-use super::{Choice, FontFile, SystemFace, find, load};
+use super::{Choice, FontFile, SystemFace, draws_strike, find, load};
 use crate::run::{CodePage, MachineFont};
 use crate::win::gdi32::Gdi;
 
@@ -55,5 +55,15 @@ fn the_binary_search_finds_what_a_scan_finds() {
             let scanned = face.cmap.iter().find(|(have, _)| *have == code).map(|(_, glyph)| *glyph);
             assert_eq!(super::glyph_of(face, code), scanned, "{code:#x}");
         }
+    }
+}
+
+/// なめらかにする品質 (4) だけが gasp に従い、測っていない品質 (7 から) は描かない (guest/textstrike.golden の quality)。
+#[test]
+fn the_antialiased_quality_follows_the_gasp_table() {
+    for gray in [None, Some(false), Some(true)] {
+        let drawn: Vec<u8> = (0..=u8::MAX).filter(|&quality| draws_strike(quality, gray)).collect();
+        let expected: &[u8] = if gray == Some(false) { &[0, 1, 2, 3, 4, 5, 6] } else { &[0, 1, 2, 3, 5, 6] };
+        assert_eq!(drawn, expected, "{gray:?}");
     }
 }

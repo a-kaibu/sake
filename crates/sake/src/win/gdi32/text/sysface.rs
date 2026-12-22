@@ -225,8 +225,31 @@ impl Face {
     /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     pub(super) fn draws_plain_outlines(&self, ppem: u32) -> bool {
-        let behavior = self.behaviors.iter().find(|(most, _)| u32::from(*most) >= ppem);
-        behavior.is_some_and(|(_, behavior)| *behavior == SMOOTH_OUTLINE) && !self.has_strike(ppem)
+        self.behavior(ppem) == Some(SMOOTH_OUTLINE) && !self.has_strike(ppem)
+    }
+
+    /// gasp がその大きさに決める描き方。
+    ///
+    /// # 契約
+    /// - 拒む: 範囲が届かなければ `None`
+    /// - 後: 最初に届く範囲の rangeGaspBehavior @test(the_small_sizes_use_bitmaps_and_instructions)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<u16>)]
+    fn behavior(&self, ppem: u32) -> Option<u16> {
+        self.behaviors.iter().find(|(most, _)| u32::from(*most) >= ppem).map(|(_, behavior)| *behavior)
+    }
+
+    /// em が `ppem` 画素の大きさで、gasp が灰色のなめらかさ (GASP_DOGRAY) を許すか。
+    ///
+    /// # 契約
+    /// - 拒む: gasp の範囲が届かなければ `None`
+    /// - 後: 届いた範囲の GASP_DOGRAY @test(the_small_sizes_use_bitmaps_and_instructions)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<bool>)]
+    pub(super) fn grays(&self, ppem: u32) -> Option<bool> {
+        self.behavior(ppem).map(|behavior| behavior & GASP_DOGRAY != 0)
     }
 
     /// em が `ppem` 画素の大きさの埋め込みのビットマップがあるか。
@@ -243,6 +266,9 @@ impl Face {
 
 /// gasp の GASP_GRIDFIT・GASP_DOGRAY・GASP_SYMMETRIC_SMOOTHING で GASP_SYMMETRIC_GRIDFIT の無い値: ClearType は格子に合わせず縦も平滑化する。
 const SMOOTH_OUTLINE: u16 = 0x000B;
+
+/// gasp の GASP_DOGRAY。
+const GASP_DOGRAY: u16 = 2;
 
 /// gasp の範囲の並び。
 ///
