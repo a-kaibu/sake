@@ -31,6 +31,9 @@ typedef struct {
 static const char *const NONE[] = {NULL, NULL};
 static const char *const VALUE[] = {"V", "0.5", "W", NULL, NULL, NULL};
 static const char *const WRONG[] = {"9", "0.5", NULL, NULL};
+static const char *const NAMED_FILE[] = {"V", "\"def.h\"", NULL, NULL};
+static const char *const ODD[] = {"a b", "1", "c", "(", "+", "", "d(x)", "x", NULL, NULL};
+static const char *const BLANK[] = {"", "1", NULL, NULL};
 static const char *const TWICE[] = {"V", "1", "V", "2", NULL, NULL};
 
 static const Row ROWS[] = {
@@ -79,6 +82,23 @@ static const Row ROWS[] = {
     {"include, missing before", PIXEL "#include \"none.h\"\n", NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
     {"include, empty", "#include \"null0.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
     {"include, bad target", "#include \"def.h\"\n" PIXEL, NULL, NULL, &handler, "main", "zz", 0, 0, 3},
+    {"include, after error", "#error x\n#include \"def.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, after bad line", "#bogus\n#include \"def.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, missing after wrong", "x y z;\n#include \"none.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, two missing", "#include \"none.h\"\n#include \"none2.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, message", "#include \"msg.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, by macro", "#include V\n" PIXEL, NULL, NAMED_FILE, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, no start", "#include \"def.h\"\n" PIXEL, NULL, NULL, &handler, NULL, "ps_4_0", 0, 0, 3},
+    {"include, self", "#include \"once.h\"\n#include \"once.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, open comment", "#include \"opencom.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, same twice", "#include \"def.h\"\n#include \"def.h\"\nfloat4 main() : SV_Target { return Q; }", NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, refused flag", "#include \"def.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0x40, 0, 3},
+    {"include, warned", "#include \"def.h\"\n#define Q 6\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"include, warned, harsh", "#include \"def.h\"\n#define Q 6\n#include \"empty.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0x40000, 0, 3},
+    {"include, pack", "#pragma pack_matrix(row_major)\n#include \"def.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"file name", "#include \"dir\\\\file.h\"\n" PIXEL, NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
+    {"bad define names", PIXEL, NULL, ODD, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"empty define name", PIXEL, NULL, BLANK, NULL, "main", "ps_4_0", 0, 0, 3},
     {"include, end", PIXEL "#include \"def.h\"", NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
     {"include, no entry", "#include \"def.h\"\n", NULL, NULL, &handler, "main", "ps_4_0", 0, 0, 3},
     {"standard", "#include \"def.h\"\nfloat4 main() : SV_Target { return Q; }", NULL, NULL, STANDARD, "main", "ps_4_0", 0, 0, 3},
@@ -168,6 +188,14 @@ static void try_place(void) {
     DWORD result;
     if (placed < 2) {
         result = D3DCompile((const void *)(placed * 4), 8, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, &code, &errors);
+    } else if (placed == 5) {
+        result = D3DCompileFromFile(L"good.hlsl", NULL, NULL, "main", NULL, 0, 0, &code, &errors);
+    } else if (placed == 6) {
+        result = D3DCompileFromFile(L"none.hlsl", NULL, NULL, "main", NULL, 0, 0, &code, &errors);
+    } else if (placed == 7) {
+        result = D3DCompileFromFile((const WCHAR *)4, NULL, NULL, "main", "ps_4_0", 0, 0, &code, &errors);
+    } else if (placed == 8) {
+        result = D3DCompile2(PIXEL, sizeof PIXEL - 1, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 1, (const void *)4, 4, &code, &errors);
     } else if (placed == 2) {
         result = D3DCompile(PIXEL, sizeof PIXEL - 1, NULL, NULL, NULL, "main", "ps_4_0", 0, 0, (void **)4, &errors);
     } else {
@@ -213,7 +241,7 @@ static void faults(void) {
         {"bad value place", PIXEL, NULL, VALUED, NULL, "main", "ps_4_0", 0, 0, 3},
         {"bad handler place, unused", PIXEL, NULL, NULL, (const void *)4, "main", "ps_4_0", 0, 0, 3},
     };
-    static const char *const PARTS[] = {"no source, sized", "bad source place", "bad code place", "bad errors place", "bad errors place, wrong"};
+    static const char *const PARTS[] = {"no source, sized", "bad source place", "bad code place", "bad errors place", "bad errors place, wrong", "file, no target", "file, missing, no target", "file, bad name place", "bad second place"};
     DWORD i;
     Registration frame;
     for (i = 0; i < SOME(BAD); i++) {
@@ -236,19 +264,23 @@ static void faults(void) {
 /* D3DCompile2 の、足した引数。 */
 static void second(DWORD more, const void *data, DWORD bytes, const char *source, const char *target) {
     void *code = KEPT, *errors = KEPT;
+    DWORD result;
     say("second");
     hex(more);
     hex(data != NULL);
     hex(bytes);
     hex(source != NULL);
-    told(D3DCompile2(source, source == NULL ? 0 : length(source), NULL, NULL, NULL, "main", target, 0, 0, more, data, bytes, &code, &errors), code, errors);
+    result = D3DCompile2(source, source == NULL ? 0 : length(source), "n", NULL, NULL, "main", target, 0, 0, more, data, bytes, &code, &errors);
+    told(result, code, errors);
 }
 
 /* D3DCompileFromFile。 */
 static void filed(const char *what, const WCHAR *name, const void *include, const char *start, const char *target, DWORD flags, DWORD outs) {
     void *code = KEPT, *errors = KEPT;
+    DWORD result;
     say(what);
-    told(D3DCompileFromFile(name, NULL, include, start, target, flags, 0, outs & 1 ? &code : NULL, outs & 2 ? &errors : NULL), code, errors);
+    result = D3DCompileFromFile(name, NULL, include, start, target, flags, 0, outs & 1 ? &code : NULL, outs & 2 ? &errors : NULL);
+    told(result, code, errors);
 }
 
 static void place(const char *name, const char *data) {
@@ -273,7 +305,6 @@ static void files(void) {
     filed("file, include, standard", L"sub\\with.hlsl", STANDARD, "main", "ps_4_0", 0, 3);
     filed("file, include, handler", L"sub\\with.hlsl", &handler, "main", "ps_4_0", 0, 3);
     filed("file, no start", L"good.hlsl", NULL, NULL, "ps_4_0", 0, 3);
-    filed("file, no target", L"good.hlsl", NULL, "main", NULL, 0, 3);
     filed("file, no code", L"good.hlsl", NULL, "main", "ps_4_0", 0, 2);
     filed("file, no errors", L"good.hlsl", NULL, "main", "ps_4_0", 0, 1);
     filed("file, bad flags", L"good.hlsl", NULL, "main", "ps_4_0", 0x40, 3);
