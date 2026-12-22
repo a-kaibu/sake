@@ -1,10 +1,12 @@
 LIBRARY user32.dll
 EXPORTS
+AddClipboardFormatListener@4
 AdjustWindowRect@12
 AdjustWindowRectEx@16
 AppendMenuA@16
 BeginPaint@8
 CallWindowProcA@20
+ChangeClipboardChain@8
 ChangeDisplaySettingsA@8
 ChangeWindowMessageFilter@8
 CharLowerA@4
@@ -20,8 +22,10 @@ CharUpperW@4
 CheckMenuItem@12
 ClientToScreen@8
 ClipCursor@4
+CloseClipboard@0
 CopyAcceleratorTableA@12
 CopyRect@8
+CountClipboardFormats@0
 CreateCaret@16
 CreateCursor@28
 CreateMenu@0
@@ -41,10 +45,12 @@ DialogBoxParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
 DrawMenuBar@4
+EmptyClipboard@0
 EnableMenuItem@12
 EnableWindow@8
 EndDialog@8
 EndPaint@8
+EnumClipboardFormats@4
 EnumDisplayMonitors@16
 EnumDisplaySettingsA@12
 EnumWindows@8
@@ -64,6 +70,11 @@ GetClassLongA@8
 GetClassNameA@12
 GetClassNameW@12
 GetClientRect@8
+GetClipboardData@4
+GetClipboardFormatNameA@12
+GetClipboardOwner@0
+GetClipboardSequenceNumber@0
+GetClipboardViewer@0
 GetCursor@0
 GetCursorPos@4
 GetDC@4
@@ -88,7 +99,9 @@ GetMenuStringA@20
 GetMessageA@16
 GetMonitorInfoA@8
 GetMonitorInfoW@8
+GetOpenClipboardWindow@0
 GetParent@4
+GetPriorityClipboardFormat@8
 GetPropA@8
 GetSubMenu@8
 GetSysColor@4
@@ -110,6 +123,7 @@ InsertMenuItemA@16
 IntersectRect@12
 InvalidateRect@12
 InvertRect@8
+IsClipboardFormatAvailable@4
 IsDialogMessageA@8
 IsIconic@4
 IsRectEmpty@4
@@ -143,6 +157,7 @@ MsgWaitForMultipleObjects@20
 OemToCharA@8
 OemToCharBuffA@12
 OffsetRect@12
+OpenClipboard@4
 PeekMessageA@20
 PostMessageA@16
 PostQuitMessage@4
@@ -151,9 +166,11 @@ RegisterClassA@4
 RegisterClassExA@4
 RegisterClassExW@4
 RegisterClipboardFormatA@4
+RegisterClipboardFormatW@4
 RegisterWindowMessageA@4
 ReleaseCapture@0
 ReleaseDC@8
+RemoveClipboardFormatListener@4
 RemoveMenu@12
 RemovePropA@8
 ScreenToClient@8
@@ -164,6 +181,8 @@ SendNotifyMessageA@16
 SetCapture@4
 SetCaretPos@8
 SetClassLongA@12
+SetClipboardData@8
+SetClipboardViewer@4
 SetCursor@4
 SetCursorPos@8
 SetDlgItemTextA@12

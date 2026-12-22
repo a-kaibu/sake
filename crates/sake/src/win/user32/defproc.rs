@@ -11,6 +11,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::guest::Va;
 use crate::win::abi::{self, Guest};
+use super::clipboard::{WM_CHANGECBCHAIN, WM_CLIPBOARDUPDATE, WM_DESTROYCLIPBOARD, WM_DRAWCLIPBOARD, WM_RENDERALLFORMATS, WM_RENDERFORMAT};
 use super::api::{WM_CLOSE, WM_CREATE, WM_DESTROY, WM_GETMINMAXINFO, WM_MOVE, WM_NCCALCSIZE, WM_NCCREATE, WM_NCDESTROY, WM_NULL, WM_SIZE, WM_UAHDESTROYWINDOW, WM_USER};
 use super::destroy::begin_destroy;
 use super::cursor::{Pointed, Shared};
@@ -420,7 +421,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         WM_NULL | WM_CREATE | WM_DESTROY | WM_MOVE | WM_SIZE | WM_NCDESTROY | WM_GETMINMAXINFO | WM_UAHDESTROYWINDOW | WM_TIMER | WM_SHOWWINDOW
         | WM_ACTIVATEAPP | WM_ACTIVATE | WM_SETFOCUS | WM_KILLFOCUS | WM_IME_NOTIFY | WM_NCPAINT | WM_CONTEXTMENU
         | super::child::WM_PARENTNOTIFY | WM_MOUSEWHEEL | WM_STYLECHANGING | super::display::switch::WM_DISPLAYCHANGE | WM_DWMNCRENDERINGCHANGED | WM_NCUAHDRAWCAPTION | WM_MOUSELEAVE | WM_CAPTURECHANGED | WM_COMMAND | WM_INITMENU | WM_INITMENUPOPUP | WM_UNINITMENUPOPUP
-        | super::family::WM_CANCELMODE | super::family::WM_ENABLE | super::menu::WM_UAHDRAWMENU => Ok(Reply::Return(0)),
+        | super::family::WM_CANCELMODE | super::family::WM_ENABLE | super::menu::WM_UAHDRAWMENU | WM_RENDERFORMAT | WM_RENDERALLFORMATS | WM_DESTROYCLIPBOARD | WM_DRAWCLIPBOARD | WM_CHANGECBCHAIN | WM_CLIPBOARDUPDATE => Ok(Reply::Return(0)),
         super::menu::WM_UAHDRAWMENUITEM => menu_item_drawn(ctx),
         message if KEYS.contains(&message) || MOUSE.contains(&message) || MM_WOM.contains(&message) || message == MM_MCINOTIFY => Ok(Reply::Return(0)),
         message if message >= WM_USER => Ok(Reply::Return(0)),

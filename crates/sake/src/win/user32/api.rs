@@ -158,6 +158,25 @@ pub(super) fn window_or_fail<'w>(ctx: &'w mut Ctx<'_, '_, User>, hwnd: u32, valu
     ctx.dll().window(hwnd).map(Ok).ok_or(state("確かめたウィンドウが無い"))
 }
 
+/// 呼んだスレッドのウィンドウ `hwnd` か確かめる。無ければ ERROR_INVALID_WINDOW_HANDLE で 0 を返す答え。
+///
+/// # 契約
+/// - 拒む: 別のスレッドのウィンドウなら `Unsupported`、最後のエラーを書けなければ `End`
+/// - 後: 呼んだスレッドのウィンドウなら `Ok(())`。無ければ最後のエラーを ERROR_INVALID_WINDOW_HANDLE にして 0 を返す答え
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<Result<(), Reply>, End>)]
+pub(super) fn own_window_or_fail(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<Result<(), Reply>, End> {
+    let thread = ctx.thread();
+    match window_or_fail(ctx, hwnd, 0)? {
+        Ok(window) if window.thread != thread => Err(unsupported(api, User32Case::OtherThreadsWindow)),
+        Ok(_) => Ok(Ok(())),
+        Err(reply) => Ok(Err(reply)),
+    }
+}
+
 /// ウィンドウの手続きを呼ぶ。手続きは呼ぶ時点のもの (作成の途中で取り替えられていてもよい)。
 ///
 /// # 契約
@@ -277,6 +296,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Wave => crate::win::winmm::api::service(win, env, thread),
         Then::Timer => crate::win::winmm::timer::service(win, env, thread),
         Then::Create { hwnd, step } => super::create::create_step(&mut Ctx::new(win, env, at), thread, hwnd, step, result, contents),
+        Then::Clipboard(step) => super::clipboard::returned(&mut Ctx::new(win, env, at), step),
         Then::Destroy { hwnd, step, done } => super::destroy::destroy_step(&mut Ctx::new(win, env, at), thread, hwnd, step, done),
         Then::Dialog { hwnd, step } => super::dialog::step(&mut Ctx::new(win, env, at), thread, hwnd, step, result),
         Then::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(&mut Ctx::new(win, env, at), hwnd, message, wparam, lparam, result),

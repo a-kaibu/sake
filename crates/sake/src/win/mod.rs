@@ -300,6 +300,8 @@ pub enum Pending {
 pub enum Whole {
     /// 初期化ファイル (GetPrivateProfileStringA・GetPrivateProfileIntA、kernel32 の profile_reads)。
     Profile,
+    /// ファイルを裏にする写像の中身 (CreateFileMappingA・CreateFileMappingW、kernel32 の section_reads)。ファイルはゲストのもの。
+    Section,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
     /// ファイルのカーソル (LoadCursorFromFileA)。

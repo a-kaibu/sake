@@ -69,6 +69,7 @@ pub(crate) mod control;
 pub(crate) mod family;
 mod create;
 mod destroy;
+pub(in crate::win) mod clipboard;
 pub(in crate::win) mod screen;
 pub mod child;
 mod form;
@@ -287,8 +288,10 @@ pub struct Local {
 pub struct User {
     /// プロセスごとの状態 (動いているプロセスの分。他のプロセスの分は休んでいるプロセスの状態にしまう)。
     pub local: Local,
-    /// RegisterWindowMessageA の名前 ([`class_key`] の形) から番号へ。
-    pub messages: BTreeMap<Vec<u8>, u16>,
+    /// RegisterWindowMessageA・RegisterClipboardFormatA の名前 ([`class_key`] の形) から番号と名前へ。
+    pub messages: BTreeMap<Vec<u8>, atoms::Registered>,
+    /// クリップボード。
+    pub(in crate::win) clipboard: clipboard::board::Board,
     /// ウィンドウ。
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
@@ -556,7 +559,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 44] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 45] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -568,6 +571,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 44] = [
     &caret::APIS,
     &bytemap::APIS,
     &charprev::APIS,
+    &clipboard::APIS,
     &dialog::APIS,
     &dialog::items::APIS,
     &dialog::message::APIS,

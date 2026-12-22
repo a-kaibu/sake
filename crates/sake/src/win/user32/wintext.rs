@@ -10,7 +10,7 @@ use crate::win::user32::User;
 use crate::guest::Va;
 use crate::text::Wide;
 use super::{Encoding, Hwnd};
-use super::api::{WM_CREATE, WM_NCCREATE, name, send, window_or_fail};
+use super::api::{WM_CREATE, WM_NCCREATE, name, own_window_or_fail, send, window_or_fail};
 use super::defproc::WM_SETTEXT;
 use crate::end::End;
 use crate::win::abi::{self, Guest};
@@ -85,11 +85,8 @@ pub(super) fn same_encoding(ctx: &Ctx<'_, '_, User>, api: &'static str, encoding
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, Encoding, u32) -> Result<Result<(), Reply>, End>)]
 fn text_window_or_fail(ctx: &mut Ctx<'_, '_, User>, api: &'static str, encoding: Encoding, hwnd: u32) -> Result<Result<(), Reply>, End> {
-    let thread = ctx.thread();
-    match window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) if window.thread != thread => return Err(unsupported(api, User32Case::OtherThreadsWindow)),
-        Ok(_) => {}
-        Err(reply) => return Ok(Err(reply)),
+    if let Err(reply) = own_window_or_fail(ctx, api, hwnd)? {
+        return Ok(Err(reply));
     }
     same_encoding(ctx, api, encoding, Hwnd(hwnd), WM_SETTEXT)?;
     Ok(Ok(()))
