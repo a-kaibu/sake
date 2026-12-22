@@ -48,8 +48,6 @@ pub static APIS: [Api; 1] = [
 pub struct Switches {
     /// WINNLSEnableIME で IME を切ったスレッド。
     off: BTreeSet<ThreadId>,
-    /// ウィンドウがフォーカスか WINNLSEnableIME で WM_IME_SETCONTEXT を受けたことのあるスレッド。
-    started: BTreeSet<ThreadId>,
     /// 既定の IME のウィンドウ (初めて尋ねたときに番号を決め、スレッドのウィンドウが無くなれば消える)。
     windows: BTreeMap<ThreadId, Hwnd>,
     /// IMC_CLOSESTATUSWINDOW で状態の窓を閉じたスレッド。
@@ -57,18 +55,6 @@ pub struct Switches {
 }
 
 impl Switches {
-    /// スレッド `thread` のウィンドウがフォーカスを得た。
-    ///
-    /// # 契約
-    /// - 後: WM_IME_SETCONTEXT を受けたことのあるスレッドにする @test(sake::guests winnls_matches_japanese_windows)
-    /// - 変える: self.started
-    ///
-    /// 篩型で絞らない: スレッドはどれでも (足すだけ)
-    #[flux_rs::spec(fn(&mut Self, ThreadId))]
-    pub(in crate::win::user32) fn focused(&mut self, thread: ThreadId) {
-        self.started.insert(thread);
-    }
-
     /// `hwnd` が既定の IME のウィンドウなら、そのスレッド。
     ///
     /// # 契約
@@ -111,14 +97,13 @@ impl Switches {
     ///
     /// # 契約
     /// - 後: そのスレッドの IME の状態を全て忘れる @test(sake::guests winnls::the_default_host_matches_windows)
-    /// - 変える: self.windows, self.closed, self.off, self.started
+    /// - 変える: self.windows, self.closed, self.off
     ///
     /// 篩型で絞らない: スレッドはどれでも (表から除くだけ)
     #[flux_rs::spec(fn(&mut Self, ThreadId))]
     pub(in crate::win::user32) fn exited(&mut self, thread: ThreadId) {
         self.windowless(thread);
         self.off.remove(&thread);
-        self.started.remove(&thread);
     }
 }
 
@@ -212,12 +197,12 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) ->
         (_, Some(true)) => Named::Own(Hwnd(hwnd)),
         (_, Some(false)) => Named::Foreign,
     };
-    let focus = user.queues.get(&thread).and_then(|queue| queue.focus);
+    let (focus, started) = user.queues.get(&thread).map_or((None, false), |queue| (queue.focus, queue.ime_started));
     let windows = user.windows.values().any(|window| window.thread == thread);
     let form = switch(named, focus, windows).map_err(|case| unsupported(API, case))?;
     let last = match form {
-        Switch::Announce(_) if user.ime.started.is_empty() => Step::Error(WinError::INVALID_HANDLE),
-        Switch::Announce(_) if !user.ime.started.contains(&thread) => return Err(unsupported(API, User32Case::ImeFirstOnThread)),
+        Switch::Announce(_) if !user.queues.ime_started() => Step::Error(WinError::INVALID_HANDLE),
+        Switch::Announce(_) if !started => return Err(unsupported(API, User32Case::ImeFirstOnThread)),
         Switch::Announce(_) | Switch::Silent | Switch::Untouched => Step::Succeed,
     };
     let ime = &mut ctx.dll_mut().ime;
@@ -228,7 +213,8 @@ fn winnls_enable_ime(ctx: &mut Ctx<'_, '_, User>, (hwnd, enable): (u32, u32)) ->
     }
     match form {
         Switch::Announce(target) => {
-            ime.started.insert(thread);
+            super::msg::ensure_queue_in(ctx, thread)?;
+            super::msg::queue(ctx.dll_mut(), thread)?.ime_started = true;
             let context = |active| Step::tell(target, WM_IME_SETCONTEXT, active, ISC_SHOWUIALL);
             seq::run(ctx, thread, vec![Step::Succeed, context(0), context(1), last], Done::Value(u32::from(was)))
         }

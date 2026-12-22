@@ -25,8 +25,9 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         Some(current) if ctx.dll().root(current) == ctx.dll().root(hwnd) => switch_focus(ctx, thread, current, hwnd),
         Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
         None => {
-            crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.focus = Some(hwnd);
-            ctx.dll_mut().ime.focused(thread);
+            let queue = crate::win::user32::msg::queue(ctx.dll_mut(), thread)?;
+            queue.focus = Some(hwnd);
+            queue.ime_started = true;
             if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
                 window.ime_status_open = window.visible;
             }

@@ -3,6 +3,7 @@
 use super::activation::Activation;
 use super::scans::{Scans, dik};
 use crate::host::Scan;
+use crate::win::cases::User32Case;
 use crate::win::user32::{Hwnd, Point};
 
 /// 前面と活性の変え方のどの三つの並びでも、前面は活性のウィンドウか無く、前面でない印は活性のウィンドウがあるときだけ立つ。
@@ -89,16 +90,20 @@ fn user_scan_events() {
     assert_eq!(scans.since(since).get(usize::from(index)), Some(&expected));
 }
 
-/// 任意の捕まえたウィンドウと点の下のウィンドウで、宛先が Windows 実機の規則 (guest/capture.golden) の通りであること。
+/// 任意の捕まえたウィンドウと点の下のウィンドウで、宛先が Windows 実機の規則 (guest/capture.golden) の通りで、受け方を測っていない子の上は拒むこと。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_mouse_aim() {
-    let (captured, inside, held): (bool, bool, bool) = kani::any();
+    let (captured, inside, held, child): (bool, bool, bool, bool) = kani::any();
     let (owner, front) = (Hwnd(kani::any()), Hwnd(kani::any()));
-    let target = super::under::aim(captured.then_some(owner), inside.then_some(front), held);
     let owned = captured && (inside || held);
-    assert_eq!(target.is_some(), owned || !captured && inside);
-    assert!(target.is_none_or(|(hwnd, mark)| mark == owned && hwnd == if owned { owner } else { front }));
+    match super::target::aim(captured.then_some(owner), inside.then_some(front), held, child) {
+        Err(case) => assert!(case == User32Case::MouseOverChild && !captured && inside && child),
+        Ok(target) => {
+            assert_eq!(target.is_some(), owned || !captured && inside);
+            assert!(target.is_none_or(|(hwnd, mark)| mark == owned && if owned { hwnd == owner } else { hwnd == front && !child }));
+        }
+    }
 }
 
 /// 任意の二つの動き: ホストの位置の差 (dinput.dll の読む動き) と相対の動きは同じ合計に足され、読んだ合計からの差は、読んだ後の動きだけになる。

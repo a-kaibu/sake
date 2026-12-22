@@ -34,7 +34,12 @@ pub enum Step {
     /// WM_PAINT の手続きが戻ったウィンドウに消去が残っていれば、WM_ERASEBKGND を送る ([`crate::win::user32::paint::erase_step`])。
     Painted(Hwnd),
     /// IsDialogMessageA の続き: 前に送ったメッセージの答えを見て、次の段を決める ([`crate::win::user32::dialog::navigate`])。
-    Dialog(crate::win::user32::dialog::navigate::Act),
+    Dialog {
+        /// 決めること。
+        act: crate::win::user32::dialog::navigate::Act,
+        /// 前の [`super::Check::Answer`] の答え (宛先が無ければ 0)。
+        answer: u32,
+    },
     /// 状態を変える。
     Effect(Effect),
     /// そのスレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で列の途中で 0 になるところ)。

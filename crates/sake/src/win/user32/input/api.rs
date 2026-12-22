@@ -177,8 +177,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     let pos = |rect, flags| Param::Pos(WindowPos { hwnd: handle, after: 0, rect, flags });
     let send = |message, wparam, lparam| Step::Send(Send { hwnd: handle, message, wparam, lparam, check: Check::Nothing });
     let steps = vec![
-        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0)),
-        Step::Succeed,
+        Step::Send(Send { hwnd: handle, message: WM_SHOWWINDOW, wparam: Param::Value(1), lparam: Param::Value(0), check: Check::Succeed }),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos([0; 4], SWP_SHOW)),
         Step::Effect(Effect::Show(handle)),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), pos([0; 4], input::SWP_ZORDER)),

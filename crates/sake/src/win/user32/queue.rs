@@ -29,6 +29,8 @@ pub struct Queue {
     pub keys: input::keys::Keys,
     /// キーボードのフォーカス。
     pub focus: Option<Hwnd>,
+    /// このスレッドのウィンドウが、フォーカスか WINNLSEnableIME で WM_IME_SETCONTEXT を受けたことがあるか ([`super::ime`])。
+    pub ime_started: bool,
     /// 最後に取り出した VK_PACKET の文字 (TranslateMessageA が WM_CHAR にする)。
     pub packet: u16,
     /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
@@ -55,6 +57,7 @@ impl Queue {
             replying: Replies::new(),
             keys: input::keys::Keys::default(),
             focus: None,
+            ime_started: false,
             packet: 0,
             click: None,
         }
@@ -301,6 +304,18 @@ impl Queues {
     pub fn get_mut(&mut self, thread: &ThreadId) -> Option<&mut Queue> {
         let at = self.find(*thread).ok()?;
         self.slots.get_mut(at).map(|(_, queue)| queue)
+    }
+
+    /// 入力文脈のメッセージを受けたことのあるスレッドが一つでもあるか ([`Queue::ime_started`])。
+    ///
+    /// # 契約
+    /// - 後: 印のある列があれば真 @test(sake::guests winnls_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&Queues) -> bool)]
+    #[must_use]
+    pub fn ime_started(&self) -> bool {
+        self.slots.iter().any(|(_, queue)| queue.ime_started)
     }
 
     /// `thread` の列があるか。

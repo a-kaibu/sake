@@ -297,6 +297,14 @@ const fn ask(hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Step {
     Step::Send(Send { hwnd, message, wparam: Param::Value(wparam), lparam: Param::Value(lparam), check: Check::Answer })
 }
 
+/// [`ask`] の答えで進む段。
+///
+/// # 契約
+/// - 後: 答えを受けるまで 0 の、`act` へ進む段 @test(sake::guests dlgspy::the_default_host_matches_windows)
+const fn follow(act: Act) -> Step {
+    Step::Dialog { act, answer: 0 }
+}
+
 /// メッセージをその宛先へ配る段。
 ///
 /// # 契約
@@ -313,7 +321,7 @@ const fn dispatch(message: Message) -> Step {
 /// 篩型で絞らない: 番号はどの値でも (写すだけ)
 #[flux_rs::spec(fn(Shift) -> [Step; 2])]
 const fn shift_steps(shift: Shift) -> [Step; 2] {
-    [ask(shift.to, WM_GETDLGCODE, 0, 0), Step::Dialog(Act::To(shift))]
+    [ask(shift.to, WM_GETDLGCODE, 0, 0), follow(Act::To(shift))]
 }
 
 /// ダイアログの直の子を `from` から一周して、既定の押しボタンを既定でなくする段。
@@ -326,7 +334,7 @@ fn strip_steps(user: &User, dialog: Hwnd, from: Hwnd) -> Vec<Step> {
     let mut steps = Vec::new();
     for child in children.iter().skip(first).chain(children.iter().take(first)) {
         steps.push(ask(*child, WM_GETDLGCODE, 0, 0));
-        steps.push(Step::Dialog(Act::Strip(*child)));
+        steps.push(follow(Act::Strip(*child)));
     }
     steps
 }
@@ -374,7 +382,7 @@ pub(super) fn pressed(ctx: &mut Ctx<'_, '_, User>, dialog: Hwnd, message: Messag
     if ctx.dll().parent_of(focus) != Some(dialog) {
         return Err(unsupported(API, User32Case::DialogKeyOutsideControl));
     }
-    let steps = vec![ask(focus, WM_GETDLGCODE, message.wparam, msg), Step::Dialog(Act::Pressed(Input { dialog, message, msg }))];
+    let steps = vec![ask(focus, WM_GETDLGCODE, message.wparam, msg), follow(Act::Pressed(Input { dialog, message, msg }))];
     seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
 
@@ -393,7 +401,7 @@ pub(super) fn typed(ctx: &mut Ctx<'_, '_, User>, message: Message, msg: u32) -> 
         return Err(unsupported(API, User32Case::DialogInputMessage));
     }
     let thread = ctx.at().thread;
-    seq::run(ctx, thread, vec![ask(Hwnd(message.hwnd), WM_GETDLGCODE, message.wparam, msg), Step::Dialog(Act::Typed)], Done::Value(TRUE))
+    seq::run(ctx, thread, vec![ask(Hwnd(message.hwnd), WM_GETDLGCODE, message.wparam, msg), follow(Act::Typed)], Done::Value(TRUE))
 }
 
 /// ダイアログ `dialog` の直の子と、その中の `focus` の位置。
@@ -448,7 +456,7 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
                 let Some(Family::Child { id, .. }) = ctx.dll().window(focus.0).map(|window| window.family) else { return Ok(Vec::new()) };
                 return Ok(vec![Step::tell(input.dialog, WM_COMMAND, id & 0xFFFF, focus.0)]);
             }
-            Ok(vec![ask(input.dialog, DM_GETDEFID, 0, 0), Step::Dialog(Act::Chosen(input.dialog))])
+            Ok(vec![ask(input.dialog, DM_GETDEFID, 0, 0), follow(Act::Chosen(input.dialog))])
         }
         Act::Chosen(dialog) => {
             if answer != 0 {
@@ -470,7 +478,7 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
             }
             let quiet = answer & PUSH != 0;
             let mut steps = if quiet { vec![Step::tell(shift.to, BM_SETDONTCLICK, 1, 0)] } else { Vec::new() };
-            steps.extend([ask(shift.to, WM_GETDLGCODE, 0, 0), Step::Dialog(Act::Entering { shift, quiet })]);
+            steps.extend([ask(shift.to, WM_GETDLGCODE, 0, 0), follow(Act::Entering { shift, quiet })]);
             Ok(steps)
         }
         Act::Entering { shift, quiet } => {
@@ -488,9 +496,9 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
                 if answer & DLGC_UNDEFPUSHBUTTON == 0 {
                     return Ok(Vec::new());
                 }
-                return Ok(vec![ask(shift.dialog, DM_GETDEFID, 0, 0), Step::Dialog(Act::Settled), Step::tell(shift.to, BM_SETSTYLE, DEFAULT, 1)]);
+                return Ok(vec![ask(shift.dialog, DM_GETDEFID, 0, 0), follow(Act::Settled), Step::tell(shift.to, BM_SETSTYLE, DEFAULT, 1)]);
             }
-            Ok(vec![ask(shift.from, WM_GETDLGCODE, 0, 0), Step::Dialog(Act::From { shift, code: answer })])
+            Ok(vec![ask(shift.from, WM_GETDLGCODE, 0, 0), follow(Act::From { shift, code: answer })])
         }
         Act::From { shift, code } => {
             let mut steps = if (answer | code) & PUSH != 0 { strip_steps(ctx.dll(), shift.dialog, shift.to) } else { Vec::new() };
@@ -498,7 +506,7 @@ pub(in crate::win::user32) fn act(ctx: &mut Ctx<'_, '_, User>, act: Act, answer:
                 steps.push(Step::tell(shift.to, BM_SETSTYLE, DEFAULT, 1));
             } else {
                 steps.push(ask(shift.dialog, DM_GETDEFID, 0, 0));
-                steps.push(Step::Dialog(Act::Settled));
+                steps.push(follow(Act::Settled));
             }
             Ok(steps)
         }
@@ -551,14 +559,14 @@ fn pressed_with(ctx: &mut Ctx<'_, '_, User>, input: Input, code: u32) -> Result<
     }
     match kind {
         Key::Other => Ok(Vec::new()),
-        Key::Enter => Ok(vec![ask(focus, WM_GETDLGCODE, 0, 0), Step::Dialog(Act::Entered(input))]),
+        Key::Enter => Ok(vec![ask(focus, WM_GETDLGCODE, 0, 0), follow(Act::Entered(input))]),
         Key::Escape => command(ctx.dll(), dialog, IDCANCEL),
         Key::Tab => {
             let thread = ctx.at().thread;
             let back = ctx.dll().queues.get(&thread).is_some_and(|queue| queue.keys.down(VK_SHIFT));
             let (children, stops, at) = stops(ctx.dll(), dialog, focus)?;
             let to = children.get(next_tab(&stops, at, if back { Way::Previous } else { Way::Next })).copied().unwrap_or(focus);
-            Ok(vec![ask(to, WM_GETDLGCODE, 0, 0), Step::Dialog(Act::Tabbed(Shift { dialog, from: focus, to }))])
+            Ok(vec![ask(to, WM_GETDLGCODE, 0, 0), follow(Act::Tabbed(Shift { dialog, from: focus, to }))])
         }
         Key::Arrow(way) => {
             let (children, stops, at) = stops(ctx.dll(), dialog, focus)?;
@@ -566,7 +574,7 @@ fn pressed_with(ctx: &mut Ctx<'_, '_, User>, input: Input, code: u32) -> Result<
             if to == focus {
                 return Ok(Vec::new());
             }
-            Ok(vec![ask(to, WM_GETDLGCODE, message.wparam, msg), Step::Dialog(Act::Arrowed(Shift { dialog, from: focus, to }))])
+            Ok(vec![ask(to, WM_GETDLGCODE, message.wparam, msg), follow(Act::Arrowed(Shift { dialog, from: focus, to }))])
         }
     }
 }

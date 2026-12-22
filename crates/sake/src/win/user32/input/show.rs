@@ -51,8 +51,7 @@ pub(super) fn show_active(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd) -> Result<R
     };
     let shown = SWP_SHOWN_ACTIVE | if ctx.dll().desktop.activation.behind() { 0 } else { SWP_SHOWN_FOREGROUND };
     let mut steps = vec![
-        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Nothing),
-        Step::Succeed,
+        send(WM_SHOWWINDOW, Param::Value(1), Param::Value(0), Check::Succeed),
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: handle, after: OTHER_APP_WINDOW, rect: [0; 4], flags: SWP_SHOW }), Check::Nothing),
         Step::Effect(Effect::Show(handle)),
         send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing),

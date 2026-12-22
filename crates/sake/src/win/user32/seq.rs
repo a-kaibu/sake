@@ -154,6 +154,8 @@ pub enum Param {
 pub enum Check {
     /// 結果を使わない。
     Nothing,
+    /// 結果を使わず、スレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で手続きの後で 0 になるもの)。
+    Succeed,
     /// WM_ERASEBKGND の結果: 消去の求めを済ませ、0 なら「背景を消していない」を立てる
     /// (次の BeginPaint の fErase。Windows 実機 guest/gui.golden)。
     Erase(Hwnd),
@@ -281,8 +283,6 @@ pub struct Sequence {
     steps: VecDeque<Step>,
     done: Done,
     sent: Option<Sent>,
-    /// [`Check::Answer`] の答え (宛先が無ければ 0)。
-    answer: u32,
 }
 
 const API: &str = "メッセージの列";
@@ -296,7 +296,7 @@ const API: &str = "メッセージの列";
 /// - 失敗: 変えうる ctx — 列を積んで段を処理する途中で止まる @test(an_unmappable_host_failure_stops_the_run)
 /// - 順序: 段を積んだ順に処理し、尽きたら続きへ進む @test(the_window_scenario_translated_matches_windows)
 pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step>, done: Done) -> Result<Reply, End> {
-    ctx.dll_mut().sequences.entry(thread).or_default().push(Sequence { steps: steps.into(), done, sent: None, answer: 0 });
+    ctx.dll_mut().sequences.entry(thread).or_default().push(Sequence { steps: steps.into(), done, sent: None });
     next(ctx, thread)
 }
 
@@ -316,8 +316,11 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     let first = contents.first().map(Vec::as_slice);
     match sent.check {
         Check::Nothing => {}
+        Check::Succeed => ctx.set_last_error(crate::win::error::WinError::SUCCESS)?,
         Check::Answer => {
-            ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?.answer = result;
+            if let Some(Step::Dialog { answer, .. }) = sequence.steps.front_mut() {
+                *answer = result;
+            }
         }
         Check::FramePainted(hwnd) => settle(ctx, hwnd)?,
         Check::Fill { hwnd, dc } => {
@@ -419,6 +422,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                     Check::Reply(sender) => Some(Sender::Waiting(sender)),
                     Check::Notify => Some(Sender::Notify),
                     Check::Nothing
+                    | Check::Succeed
                     | Check::Answer
                     | Check::Erase(_)
                     | Check::FramePainted(_)
@@ -448,10 +452,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 }
                 Vec::new()
             }
-            Step::Dialog(act) => {
-                let answer = core::mem::take(&mut sequence.answer);
-                super::dialog::navigate::act(ctx, act, answer)?
-            }
+            Step::Dialog { act, answer } => super::dialog::navigate::act(ctx, act, answer)?,
             Step::Focus(hwnd) => {
                 let steps = focus(ctx, thread, hwnd)?;
                 settled(ctx, hwnd, steps)
@@ -499,7 +500,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
-        Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::Answer => {}
+        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::Answer => {}
         Check::Track(_) | Check::CalcSize(_) | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify | Check::Control { .. } | Check::Fill { .. } => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
