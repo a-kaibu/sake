@@ -1510,6 +1510,8 @@ sake::guests dsguid::any_working_host_matches_windows
 sake::guests dsguid::the_default_host_matches_windows
 sake::guests dslock::any_working_host_matches_windows
 sake::guests dslock::the_default_host_matches_windows
+sake::guests dsodd::any_working_host_matches_windows
+sake::guests dsodd::the_default_host_matches_windows
 sake::guests dsound8::any_working_host_matches_windows
 sake::guests dsound8::the_default_host_matches_windows
 sake::guests dsound::any_working_host_matches_windows
@@ -2073,6 +2075,8 @@ sake::guests oncesetitem::any_working_host_matches_windows
 sake::guests oncesetitem::the_default_host_matches_windows
 sake::guests othershow::any_working_host_matches_windows
 sake::guests othershow::the_default_host_matches_windows
+sake::guests othertext::any_working_host_matches_windows
+sake::guests othertext::the_default_host_matches_windows
 sake::guests otherwin::any_working_host_matches_windows
 sake::guests otherwin::the_default_host_matches_windows
 sake::guests outlinetm_matches_japanese_windows

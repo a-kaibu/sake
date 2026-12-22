@@ -6366,9 +6366,9 @@ verified = ["dsound.golden: compact", "comdsound.golden: seven.compact, eight.co
 [[api]]
 module = "dsound"
 name = "IDirectSound::CreateSoundBuffer"
-contract = "Initialize の前の装置は DSERR_UNINITIALIZED。実機の行列どおり一次・二次バッファを作る。一次は bytes 0・形式 NULL で、CTRLFREQUENCY・STATIC・CTRLPOSITIONNOTIFY・CTRLFX・GLOBALFOCUS を付けない (付けると出力に触れずに E_INVALIDARG)。DSBUFFERDESC は 0x14 と 0x24 バイト (IDirectSound の装置の 0x20 と 0x28 は出力に触れずに E_INVALIDARG)。0x24 の guid3DAlgorithm は、DirectSoundCreate の装置では知られていない GUID を読み捨て、DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D が無ければ E_INVALIDARG。DirectSoundCreate8 の装置では DSBCAPS_CTRL3D の無い 0 でない GUID は E_INVALIDARG。二次は形式と大きさが要る。不正な組合せは NULL と E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "Initialize の前の装置は DSERR_UNINITIALIZED。実機の行列どおり一次・二次バッファを作る。一次は bytes 0・形式 NULL で、CTRLFREQUENCY・STATIC・CTRLPOSITIONNOTIFY・CTRLFX・GLOBALFOCUS を付けない (付けると出力に触れずに E_INVALIDARG)。DSBUFFERDESC は 0x14 と 0x24 バイト (IDirectSound の装置の 0x20 と 0x28 は出力に触れずに E_INVALIDARG)。0x24 の guid3DAlgorithm は、DirectSoundCreate の装置では知られていない GUID を読み捨て、DS3DALG_NO_VIRTUALIZATION は DSBCAPS_CTRL3D が無ければ E_INVALIDARG。DirectSoundCreate8 の装置では DSBCAPS_CTRL3D の無い 0 でない GUID は E_INVALIDARG。二次は形式と大きさが要り、長さはフレームの倍数に伸ばす。不正な組合せは NULL と E_INVALIDARG。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = ["DsoundCase::NotDirectSoundObject", "DsoundCase::UnreadableArgs", "DsoundCase::UnwritableOut", "DsoundCase::BufferDescSize", "DsoundCase::PrimaryBufferFlags", "DsoundCase::NonPcmFormat", "DsoundCase::SoundBufferTooLarge", "DsoundCase::NotDevice", "DsoundCase::UnmeasuredAlgorithm"]
-verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg", "dsdesc.golden: uncoop.primary, uncoop.second, primary, eight.primary, kept", "dsdesc7.golden: primary.24, primary.24.globalfocus, primary.14.globalfocus, primary.24.volume, primary.24.sticky, second.24, second.14, second.20, second.28", "comdsound.golden: seven.create_buffer, seven.create_buffer.null, seven.create_buffer.kept, seven.create_buffer24, eight.create_buffer, eight.create_buffer.null, eight.create_buffer.kept, eight.create_buffer24", "dsoundseven.golden: primary, primary.novirt, primary.junk, second.short, second.zero, second.novirt, second.junk, voice.junk, ctrl3d.zero, ctrl3d.novirt, ctrl3d.junk"]
+verified = ["dsound.golden: csb-primary, csb-sec, csb-sec-nowfx, csb-sec-zero, csb-sec-freq, csb-sec-allctl, csb-primary-wfx, csb-primary-bytes, csb-both, csb-nocoop", "dsound8.golden: primary-24, primary-14, primary-alg, second-24, second-14, second-alg", "dsdesc.golden: uncoop.primary, uncoop.second, primary, eight.primary, kept", "dsdesc7.golden: primary.24, primary.24.globalfocus, primary.14.globalfocus, primary.24.volume, primary.24.sticky, second.24, second.14, second.20, second.28", "comdsound.golden: seven.create_buffer, seven.create_buffer.null, seven.create_buffer.kept, seven.create_buffer24, eight.create_buffer, eight.create_buffer.null, eight.create_buffer.kept, eight.create_buffer24", "dsoundseven.golden: primary, primary.novirt, primary.junk, second.short, second.zero, second.novirt, second.junk, voice.junk, ctrl3d.zero, ctrl3d.novirt, ctrl3d.junk", "dsodd.golden: channels, caps, lock.whole, lock.one_more, lock.last.wrap, lock.end"]
 
 [[api]]
 module = "dsound"
@@ -6570,15 +6570,15 @@ verified = ["dsound.golden: lock-hr, lock-b1, lock-b2, lock-p2null, lockw-hr, lo
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::Play"
-contract = "再生の錨を現在時刻に据えて DS_OK。一次バッファのループしない再生は E_INVALIDARG。LOOPING なら状態に 4 が立つ。二次バッファはモノラル・ステレオの 8/16 ビット PCM を仮想時計で消費した分だけホストへ渡す。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "再生の錨を現在時刻に据えて DS_OK。一次バッファのループしない再生は E_INVALIDARG。LOOPING なら状態に 4 が立つ。二次バッファはモノラル・ステレオの 8/16 ビット PCM を仮想時計で消費した分だけホストへ渡す。終わりまで鳴ったバッファの位置は 0。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
     "DsoundCase::NonzeroPlayReserved",
     "DsoundCase::OtherPlayFlags",
-    "DsoundCase::UnplayablePcmOrUnaligned",
+    "DsoundCase::UnplayablePcm",
 ]
-verified = ["dsound.golden: play-hr, status-playing, play-loop, status-looping", "dsprimary.golden: level0x00000000.play.once, level0x00000000.play.loop, level0x00000000.status"]
+verified = ["dsound.golden: play-hr, status-playing, play-loop, status-looping", "dsprimary.golden: level0x00000000.play.once, level0x00000000.play.loop, level0x00000000.status", "dsodd.golden: once, once.odd, once.last, loop"]
 
 [[api]]
 module = "dsound"
@@ -6614,12 +6614,12 @@ verified = ["dsound.golden: buf-restore, prim-restore"]
 [[api]]
 module = "dsound"
 name = "IDirectSoundBuffer::SetCurrentPosition"
-contract = "範囲の内なら再生位置を据えて DS_OK、外は E_INVALIDARG。再生中に前へ飛ばしたときは飛び越えた通知位置も合図する。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
+contract = "バッファの長さより小さければ、それを含むフレームの頭に再生位置を据えて DS_OK、長さ以上は E_INVALIDARG。再生中に前へ飛ばしたときは飛び越えた通知位置も合図する。 @test(sake::dsound dsound::the_dsound_scenario_matches_windows)"
 unsupported = [
     "DsoundCase::NotDirectSoundObject",
     "DsoundCase::NotSoundBuffer",
 ]
-verified = ["dsound.golden: setpos0-hr, setpos-outside, jump-setpos, jump-wait, back-setpos, back-wait2"]
+verified = ["dsound.golden: setpos0-hr, setpos-outside, jump-setpos, jump-wait, back-setpos, back-wait2", "dsodd.golden: seek.1, seek.2, seek.3, seek.5, seek.before_last, seek.last, seek.end, seek.one_more, seek.two_more, seek.three_more"]
 
 [[api]]
 module = "dsound"
@@ -13675,16 +13675,16 @@ verified = ["frame.golden: sdl, placed, rect.gone", "oncedesk.golden: window_rec
 [[api]]
 module = "user32"
 name = "GetWindowTextA"
-contract = "大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする。無いウィンドウ (NULL も) は ERROR_INVALID_WINDOW_HANDLE で 0。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す (最後のエラーは変えない)。既定の処理は題名を大きさ - 1 バイトまで写して 0 を書き、写したバイトの数を返す (負の大きさは何も書かずに 0)。 W で登録したクラスのウィンドウの題名は扱わない。"
-unsupported = ["User32Case::OtherEncodingText", "User32Case::OtherThreadsWindow", "User32Case::NullBuffer"]
-verified = ["wintext.golden: own, own.short, own.one, own.zero, own.negative, empty, custom, silent, silent.negative, silent.zero, gone, null, changed, changed.cut"]
+contract = "大きさが 0 でなければ、ウィンドウを確かめる前に入れ物の先頭を 0 にする。無いウィンドウ (NULL も) は ERROR_INVALID_WINDOW_HANDLE で 0。大きさが 0 なら送らずに 0。他は (負でも) WM_GETTEXT (大きさ、入れ物) を送り、手続きの答えを返す (最後のエラーは変えない)。既定の処理は題名を大きさ - 1 バイトまで写して 0 を書き、写したバイトの数を返す (負の大きさは何も書かずに 0)。 別のスレッドのウィンドウには別の入れ物を渡し、答えが 0 でなければ終わりの 0 までを写して、答えと大きさ + 2 の小さい方を返す。負の大きさは送らずに最後のエラーを 0 にして 0、全体に書けない入れ物は送らずに 0。 W で登録したクラスのウィンドウの題名は扱わない。"
+unsupported = ["User32Case::OtherEncodingText", "User32Case::SystemMessageToOtherProcess", "User32Case::SendToSendingThread", "User32Case::UnterminatedOtherText", "User32Case::NullBuffer"]
+verified = ["wintext.golden: own, own.short, own.one, own.zero, own.negative, empty, custom, silent, silent.negative, silent.zero, gone, null, changed, changed.cut", "othertext.golden: own, own.short, own.one, own.zero, own.negative, empty, custom, silent, silent.negative, silent.zero, gone, own.size.0x10000000, own.size.0x80000000, roomy.0x20000, roomy.over, size.16, size.9, size.12, size.24, changed, changed.cut, ended"]
 
 [[api]]
 module = "user32"
 name = "GetWindowTextLengthA"
-contract = "WM_GETTEXTLENGTH を送り、手続きの答えを返す (最後のエラーは変えない、既定の処理は題名のバイトの数)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
-unsupported = ["User32Case::OtherEncodingText", "User32Case::OtherThreadsWindow"]
-verified = ["wintext.golden: length.own, length.empty, length.custom, length.gone, length.changed"]
+contract = "WM_GETTEXTLENGTH を送り (別のスレッドのウィンドウなら答えまで待ち)、手続きの答えを返す (最後のエラーは変えない、既定の処理は題名のバイトの数)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で 0。"
+unsupported = ["User32Case::OtherEncodingText", "User32Case::SystemMessageToOtherProcess", "User32Case::SendToSendingThread"]
+verified = ["wintext.golden: length.own, length.empty, length.custom, length.gone, length.changed", "othertext.golden: length.own, length.empty, length.custom, length.gone, length.changed, length.ended"]
 
 [[api]]
 module = "user32"

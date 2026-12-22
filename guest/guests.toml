@@ -2550,6 +2550,12 @@ about = "別のスレッドのウィンドウへの SetWindowPos・SetForeground
 golden = true
 
 [[guest]]
+name = "othertext"
+about = "別のスレッドのウィンドウの題名を GetWindowTextA・GetWindowTextLengthA で読むゲスト (`guest/othertext.c`、体験版 a3fd)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "notify"
 about = "同じスレッドと別のスレッドからの SendNotifyMessageA と、受け手の手続きの中の InSendMessage・InSendMessageEx を書くゲスト (`guest/notify.c`、体験版 c02c の Inno Setup の子が親の窓へ送る知らせ)。"
 golden = true
@@ -3797,6 +3803,11 @@ golden = true
 [[guest]]
 name = "dsprimary"
 about = "DirectSoundCreate の一次バッファの、協調レベルごとの SetFormat・Lock・Restore・Play を確かめるゲスト (`guest/dsprimary.c`、体験版 a3fd)。"
+golden = true
+
+[[guest]]
+name = "dsodd"
+about = "長さがフレームの倍数でない二次バッファの GetCaps・Lock・位置・再生を確かめるゲスト (`guest/dsodd.c`、体験版 a3fd)。"
 golden = true
 
 [[guest]]

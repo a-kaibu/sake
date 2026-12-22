@@ -72,6 +72,8 @@ pub enum Pending {
     /// 別のスレッドのウィンドウへ列の段が送ったメッセージの答えの待機 ([`user32::sent::send_step`])。解けると、答えを確かめて列の
     /// 次の段へ進む。
     StepReply,
+    /// 別のスレッドのウィンドウの題名を読む GetWindowTextA の答えの待機 ([`user32::wintext::other`])。解けると題名を呼ぶ側の入れ物へ写す。
+    Text(user32::wintext::other::Text),
     /// MsgWaitForMultipleObjects と WaitMessage の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
     MsgWait,
     /// 音楽の終わりの待機 (IMediaEvent::WaitForCompletion)。終わりの時刻か期限で解ける。

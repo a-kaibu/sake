@@ -958,6 +958,12 @@ kani = "dsound_algorithm_verdicts"
 domain = "DSBUFFERDESC の 3D の算法の扱い"
 
 [[check]]
+apis = ["dsound!IDirectSound::CreateSoundBuffer"]
+clauses = []
+kani = "dsound_frame_len"
+domain = "バッファの長さの全域と再生できる形式のフレームの大きさ"
+
+[[check]]
 apis = ["dsound!IDirectSound::Initialize", "dsound!IDirectSound::Compact", "dsound!IDirectSound::GetCaps", "dsound!IDirectSound::GetSpeakerConfig", "dsound!IDirectSound::SetSpeakerConfig", "dsound!IDirectSound::SetCooperativeLevel", "dsound!IDirectSound::CreateSoundBuffer", "dsound!IDirectSound::DuplicateSoundBuffer"]
 clauses = []
 kani = "dsound_stage"
@@ -1011,6 +1017,12 @@ apis = ["dsound!IDirectSoundBuffer::QueryInterface", "dsound!IDirectSound8::Veri
 clauses = []
 kani = "dsound_buffer8"
 domain = "IDirectSoundBuffer8 の表と照会"
+
+[[check]]
+apis = ["dsound!IDirectSoundBuffer::SetCurrentPosition", "dsound!IDirectSoundBuffer::GetCurrentPosition"]
+clauses = []
+kani = "dsound_frame_start"
+domain = "位置の全域と再生できる形式のフレームの大きさ"
 
 [[check]]
 apis = ["dsound!IDirectSoundBuffer::SetCurrentPosition", "dsound!IDirectSoundNotify::SetNotificationPositions"]
@@ -4276,6 +4288,12 @@ apis = ["user32!GetWindowTextA", "user32!GetWindowTextW"]
 clauses = []
 kani = "user_title_count"
 domain = "全ての題名の長さと入れ物の大きさ"
+
+[[check]]
+apis = ["user32!GetWindowTextA"]
+clauses = []
+kani = "user_other_text_length"
+domain = "別のスレッドの題名の大きさと手続きの答えの全域"
 
 [[check]]
 apis = ["user32!GetWindowTextLengthA"]
