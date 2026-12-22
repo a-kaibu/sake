@@ -43,6 +43,12 @@
 
 - TRUE を返して最後のエラーを変えない。呼んでいる間も、後の UpdateWindow でも、200 ミリ秒の間メッセージを取り出しても、呼んだプロセスの見えるウィンドウに WM_PAINT・WM_ERASEBKGND は来ない (文書の「全てのウィンドウを無効にする」とは違う)。
 
+## LoadCursorFromFileA (curfile.golden、2026-12-21、日本語版 Windows 808)
+
+- 32x32 の 16 色と白黒の .cur は新しいハンドルになり (同じファイルを二度読めば別のハンドル)、最後のエラーは 0。.ico も読める。読んだ直後にファイルを消せる。
+- 無いファイルも、途中のディレクトリの無い道筋も ERROR_FILE_NOT_FOUND。共有を許さずに開いてあるファイルは ERROR_SHARING_VIOLATION。空のファイルは ERROR_FILE_INVALID。
+- 4 バイト、像の無い見出し、像に 1 バイト足りないもの、カーソルでない中身は NULL で、最後のエラーは 0。
+
 ## MsgWaitForMultipleObjects (guest/msgwait.golden、808、2026-12-21、3 回同じ、体験版 c02c)
 
 - 「新しい入力」は、最後に選び方の無い (hwnd が NULL で番号の範囲が無い) PeekMessageA をした後に入ったもの。取り除かない PeekMessageA でも消える (post.peeked)。MsgWaitForMultipleObjects 自身は消さない (post.again)。QS_KEY だけを待つと投函は数えない (post.keyonly)。
@@ -75,6 +81,13 @@
 ## SetKeyboardState (guest/kbstate.golden、808、2026-12-21、体験版 113f)
 
 - 各バイトの 0x80 と 0x01 だけが残り、GetKeyboardState と GetKeyState の両方が答える。スレッドごと。最後のエラーは変えない。
+
+## SetMenuItemInfoA の名前・印・サブメニュー (guest/menuinfo.golden、2026-12-22、日本語版 Windows 808、体験版 a3fd)
+
+- MIIM_TYPE は名前だけを変え、印はそのまま。MIIM_TYPE | MIIM_STATE は両方。fState の 1・2・8 は一つずつ独りに変わる。どれも最後のエラーを変えず、メッセージを送らない。
+- MIIM_SUBMENU は番号の項目にサブメニューをつなぐ。GetMenuItemID は 0xffffffff になるが番号は残り、番号でも GetMenuState・SetMenuItemInfoA が見つける。hSubMenu が NULL なら外れて番号と印は元のまま、前のサブメニューは壊れる。別のものにつなぎ直しても前のものは壊れ、同じものなら壊れない。メニューでないものは ERROR_INVALID_PARAMETER で変えない。
+- 番号で探すとき、つないだ項目そのものは、同じメニューの後の項目に見つからないときだけ見つかり、並べば最後のもの。入れ子の中で見つかったつないだ項目は、上のメニューの後の項目より先。
+- 区切りは、印を 0 にしても灰色で選べない (MF_CHECKED は付く)。名前を付けると同じ番号の普通の項目になり、印は残る。サブメニューをつなぐと区切りでなくなり、外せば区切りに戻る。
 
 ## SetWindowPos の SWP_HIDEWINDOW で見えるポップアップを隠す (guest/swphide.golden、808、2026-12-21、3 回同じ、体験版 c02c)
 
@@ -215,6 +228,14 @@
 - C を壊すときは、非活性化のメッセージは WM_IME_SETCONTEXT (0) だけ。
 - A のウィンドウは何も受けず、見えるまま、フォーカスも持ったまま。
 - WM_IME_NOTIFY は利用者の IME の設定で来るかどうかが違うので、ゲストは書かない。
+
+## 別のスレッドのウィンドウの SetWindowPos・SetForegroundWindow・SetWindowTextA・GetDC (guest/otherwin.golden・othershow.golden、808、2026-12-21・22、体験版 a3fd)
+
+- 隠れた重なるウィンドウへの SetWindowPos(HWND_NOTOPMOST, 0x43): 呼んだスレッドが WM_WINDOWPOSCHANGING (0x43)・WM_SYNCPAINT (wParam 4)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主へ一つずつ送り、全ての答えの後に TRUE。後ろの窓はほかのアプリのウィンドウ。活性にも前面にもしない。見えて前面のウィンドウへは WM_WINDOWPOSCHANGING だけ。
+- WM_SYNCPAINT の既定の処理は WM_NCPAINT (1) と WM_ERASEBKGND を送る。クラスのブラシ COLOR_WINDOW + 1 はクライアントを 0x00FFFFFF で塗る。
+- SetForegroundWindow は待たずに TRUE。持ち主が後で WM_WINDOWPOSCHANGING (3)・WM_ACTIVATEAPP・WM_NCACTIVATE (1)・WM_ACTIVATE (1)・WM_SETFOCUS を受ける (InSendMessage は FALSE。もう先頭にあるので WM_WINDOWPOSCHANGED は無い)。
+- SetWindowTextA は WM_SETTEXT の答えまで待つ (見えていれば中で WM_NCUAHDRAWCAPTION)。GetDC・ReleaseDC は持ち主に何も送らない。どれも最後のエラーを変えない。
+- 前面にする列は、前面を取れた 5 回 (同じ出力) のもの。前面を取れない実行では SetForegroundWindow が FALSE を返し、持ち主は前面にならない活性化 (WM_NCACTIVATE (0)) を受ける。otherwin.c がマウスのメッセージを書かないようにしたのは測った後で、測った出力にマウスのメッセージは無い。
 
 ## 別のプロセスのウィンドウへの SendMessageA・PostMessageA と InSendMessage (guest/childproc.golden、808、2026-12-21、3 回同じ)
 

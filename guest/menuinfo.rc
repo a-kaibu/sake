@@ -1,0 +1,15 @@
+// guest/menuinfo.c の資源: ポップアップの中に、サブメニューをつなぐ番号の項目があるメニュー。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+SAKEINFO MENU
+BEGIN
+    POPUP "File"
+    BEGIN
+        MENUITEM "Open", 40101
+        MENUITEM "Save", 40110
+        MENUITEM "Load", 40111, CHECKED
+        MENUITEM "Quit", 40112
+    END
+    MENUITEM "Help", 40120
+END
