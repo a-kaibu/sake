@@ -1,7 +1,7 @@
 //! IDirect3DDevice7 の生成と、レンダーステート・ビューポート・変換・描画先の管理。
 
 use crate::win::cases::DdrawCase;
-use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, adopt, drop_ref, new_object, read_in, read_rect, read_words, retain, surface, write_out, write_words};
+use super::super::api::{DD_OK, DDERR_INVALIDPARAMS, adopt, drop_ref, lend, new_object, read_in, read_rect, read_words, retain, surface, write_out, write_words};
 use super::super::blit::Transfer;
 use super::super::surface::copy as copy_surface;
 use super::super::tables::{GUID_HAL, GUID_RGB, GUID_TNL, STATE_DEFAULTS};
@@ -177,8 +177,7 @@ pub(in crate::win::ddraw) fn end_scene(ctx: &mut Ctx<'_, '_, Ddraw>, (this,): (u
 pub(in crate::win::ddraw) fn get_render_target(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetRenderTarget";
     let target = device7(ctx.dll(), API, this)?.surface;
-    retain(ctx, API, target)?;
-    write_out(ctx, API, out, &target.to_le_bytes())?;
+    lend(ctx, API, out, target)?;
     Ok(Reply::Return(DD_OK))
 }
 
@@ -417,9 +416,8 @@ pub(in crate::win::ddraw) fn validate_device(ctx: &mut Ctx<'_, '_, Ddraw>, (this
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn get_direct3d(ctx: &mut Ctx<'_, '_, Ddraw>, (this, out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice7::GetDirect3D";
-    let dev = device7(ctx.dll(), API, this)?;
-    let d3d = dev.d3d;
-    write_out(ctx, API, out, &d3d.to_le_bytes())?;
+    let d3d = device7(ctx.dll(), API, this)?.d3d;
+    lend(ctx, API, out, d3d)?;
     Ok(Reply::Return(DD_OK))
 }
 

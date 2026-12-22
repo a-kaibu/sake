@@ -37,6 +37,8 @@ const CSIDL_PERSONAL: u32 = 5;
 const CSIDL_APPDATA: u32 = 0x1A;
 /// 機械に置くアプリケーションのデータ (CSIDL_LOCAL_APPDATA)。
 const CSIDL_LOCAL_APPDATA: u32 = 0x1C;
+/// 32 ビットの実行ファイルのプログラムのフォルダー (CSIDL_PROGRAM_FILES)。
+const CSIDL_PROGRAM_FILES: u32 = 0x26;
 /// 測った知らない番号。
 const UNKNOWN_FOLDER: u32 = 0x7F;
 /// E_INVALIDARG。
@@ -108,7 +110,9 @@ const fn folder_items(folder: u32) -> Option<&'static [(Kind, &'static [u8])]> {
     const ROAMING: [(Kind, &[u8]); 6] = [(Kind::Computer, b""), (Kind::Drive, b"C:"), (Kind::Name, b"Users"), (Kind::Name, b"sake"), (Kind::Name, b"AppData"), (Kind::Name, b"Roaming")];
     const LOCAL: [(Kind, &[u8]); 6] = [(Kind::Computer, b""), (Kind::Drive, b"C:"), (Kind::Name, b"Users"), (Kind::Name, b"sake"), (Kind::Name, b"AppData"), (Kind::Name, b"Local")];
     const PERSONAL: [(Kind, &[u8]); 1] = [(Kind::Whole, b"C:\\Users\\sake\\Documents")];
+    const PROGRAM_FILES: [(Kind, &[u8]); 3] = [(Kind::Computer, b""), (Kind::Drive, b"C:"), (Kind::Name, b"Program Files (x86)")];
     match folder {
+        CSIDL_PROGRAM_FILES => Some(&PROGRAM_FILES),
         CSIDL_PERSONAL => Some(&PERSONAL),
         CSIDL_APPDATA => Some(&ROAMING),
         CSIDL_LOCAL_APPDATA => Some(&LOCAL),

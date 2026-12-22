@@ -1,0 +1,336 @@
+menuedit: start
+create=0x00000001 error=0x000004d2
+create.count=0x00000000 error=0x000004d2
+popup=0x00000001 error=0x000004d2
+popup.count=0x00000000 error=0x000004d2
+insert.empty=0x00000001 error=0x000004d2
+  id=0x00000064 state=0x00000000 len=0x00000003 text=one
+insert.first=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000064 state=0x00000000 len=0x00000003 text=one
+insert.middle=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000066 state=0x00000001 len=0x00000004 text=gray
+  id=0x00000064 state=0x00000000 len=0x00000003 text=one
+insert.count=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000066 state=0x00000001 len=0x00000004 text=gray
+  id=0x00000064 state=0x00000000 len=0x00000003 text=one
+  id=0x00000067 state=0x00000008 len=0x00000007 text=checked
+insert.over=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000066 state=0x00000001 len=0x00000004 text=gray
+  id=0x00000064 state=0x00000000 len=0x00000003 text=one
+  id=0x00000067 state=0x00000008 len=0x00000007 text=checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+insert.last=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000066 state=0x00000001 len=0x00000004 text=gray
+  id=0x00000064 state=0x00000000 len=0x00000003 text=one
+  id=0x00000067 state=0x00000008 len=0x00000007 text=checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+insert.separator=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000000 state=0x00000803 len=0x00000000 text=
+  id=0x00000066 state=0x00000001 len=0x00000004 text=gray
+  id=0x00000064 state=0x00000000 len=0x00000003 text=one
+  id=0x00000067 state=0x00000008 len=0x00000007 text=checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+insert.sub=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000000 state=0x00000803 len=0x00000000 text=
+  id=0x00000066 state=0x00000001 len=0x00000004 text=gray
+  id=0x00000064 state=0x00000000 len=0x00000003 text=one
+  id=0x00000067 state=0x00000008 len=0x00000007 text=checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+insert.popup=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000000 state=0x00000803 len=0x00000000 text=
+  id=0xffffffff state=0x00000110 len=0x00000005 text=sub&1
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000001 len=0x00000004 text=gray
+  id=0x00000064 state=0x00000000 len=0x00000003 text=one
+  id=0x00000067 state=0x00000008 len=0x00000007 text=checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+insert.command=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000000 state=0x00000803 len=0x00000000 text=
+  id=0xffffffff state=0x00000110 len=0x00000005 text=sub&1
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000001 len=0x00000004 text=gray
+  id=0x00000064 state=0x00000000 len=0x00000003 text=one
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000008 len=0x00000007 text=checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+insert.command.sub=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000000 state=0x00000803 len=0x00000000 text=
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000c9 state=0x00000000 len=0x0000000d text=before in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000001 len=0x00000004 text=gray
+  id=0x00000064 state=0x00000000 len=0x00000003 text=one
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000008 len=0x00000007 text=checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+insert.command.none=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000000 state=0x00000803 len=0x00000000 text=
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000c9 state=0x00000000 len=0x0000000d text=before in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000001 len=0x00000004 text=gray
+  id=0x00000064 state=0x00000000 len=0x00000003 text=one
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000008 len=0x00000007 text=checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+modify.text=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000000 state=0x00000803 len=0x00000000 text=
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000c9 state=0x00000000 len=0x0000000d text=before in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000001 len=0x00000004 text=gray
+  id=0x0000006e state=0x00000000 len=0x00000009 text=one again
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000008 len=0x00000007 text=checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+modify.gray=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000000 state=0x00000803 len=0x00000000 text=
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000c9 state=0x00000000 len=0x0000000d text=before in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000001 len=0x00000004 text=gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000008 len=0x00000007 text=checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+modify.ungray=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000000 state=0x00000803 len=0x00000000 text=
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000c9 state=0x00000000 len=0x0000000d text=before in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000008 len=0x00000007 text=checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+modify.uncheck=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000000 state=0x00000803 len=0x00000000 text=
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000c9 state=0x00000000 len=0x0000000d text=before in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+modify.command.sub=0x00000001 error=0x000004d2
+  id=0x00000065 state=0x00000000 len=0x00000004 text=zero
+  id=0x00000000 state=0x00000803 len=0x00000000 text=
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+modify.popup=0x00000001 error=0x000004d2
+  id=0xffffffff state=0x00000110 len=0x00000005 text=other
+    id=0x0000012c state=0x00000000 len=0x00000008 text=in other
+  id=0x00000000 state=0x00000803 len=0x00000000 text=
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+modify.position=0x00000001 error=0x000004d2
+  id=0xffffffff state=0x00000110 len=0x00000005 text=other
+    id=0x0000012c state=0x00000000 len=0x00000008 text=in other
+  id=0x0000006f state=0x00000008 len=0x0000000d text=was separator
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+modify.none=0x00000000 error=0x000005b0
+  id=0xffffffff state=0x00000110 len=0x00000005 text=other
+    id=0x0000012c state=0x00000000 len=0x00000008 text=in other
+  id=0x0000006f state=0x00000008 len=0x0000000d text=was separator
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+modify.over=0x00000000 error=0x000005b0
+  id=0xffffffff state=0x00000110 len=0x00000005 text=other
+    id=0x0000012c state=0x00000000 len=0x00000008 text=in other
+  id=0x0000006f state=0x00000008 len=0x0000000d text=was separator
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+modify.same=0x00000001 error=0x000004d2
+  id=0xffffffff state=0x00000110 len=0x00000004 text=same
+    id=0x0000012c state=0x00000000 len=0x00000008 text=in other
+  id=0x0000006f state=0x00000008 len=0x0000000d text=was separator
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+same.is=0x00000001 error=0x000004d2
+modify.replaced=0x00000001 error=0x000004d2
+  id=0xffffffff state=0x00000110 len=0x00000003 text=new
+    id=0x00000190 state=0x00000000 len=0x00000006 text=in new
+  id=0x0000006f state=0x00000008 len=0x0000000d text=was separator
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+replaced.is=0xffffffff error=0x00000579
+modify.plain=0x00000001 error=0x000004d2
+  id=0xffffffff state=0x00000110 len=0x00000005 text=plain
+    id=0x00000190 state=0x00000000 len=0x00000006 text=in new
+  id=0x0000006f state=0x00000008 len=0x0000000d text=was separator
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+plain.is=0x00000001 error=0x000004d2
+insert.gone=0x00000000 error=0x00000579
+  id=0xffffffff state=0x00000110 len=0x00000005 text=plain
+    id=0x00000190 state=0x00000000 len=0x00000006 text=in new
+  id=0x0000006f state=0x00000008 len=0x0000000d text=was separator
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+modify.gone=0x00000000 error=0x00000579
+  id=0xffffffff state=0x00000110 len=0x00000005 text=plain
+    id=0x00000190 state=0x00000000 len=0x00000006 text=in new
+  id=0x0000006f state=0x00000008 len=0x0000000d text=was separator
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+insert.empty.name=0x00000001 error=0x000004d2
+  id=0x00000076 state=0x00000000 len=0x00000000 text=
+  id=0xffffffff state=0x00000110 len=0x00000005 text=plain
+    id=0x00000190 state=0x00000000 len=0x00000006 text=in new
+  id=0x0000006f state=0x00000008 len=0x0000000d text=was separator
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+insert.null.name=0x00000001 error=0x000004d2
+  id=0x00000077 state=0x00000803 len=0x00000000 text=
+  id=0x00000076 state=0x00000000 len=0x00000000 text=
+  id=0xffffffff state=0x00000110 len=0x00000005 text=plain
+    id=0x00000190 state=0x00000000 len=0x00000006 text=in new
+  id=0x0000006f state=0x00000008 len=0x0000000d text=was separator
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+modify.empty.name=0x00000000 error=0x000005b0
+  id=0x00000077 state=0x00000803 len=0x00000000 text=
+  id=0x00000076 state=0x00000000 len=0x00000000 text=
+  id=0xffffffff state=0x00000110 len=0x00000005 text=plain
+    id=0x00000190 state=0x00000000 len=0x00000006 text=in new
+  id=0x0000006f state=0x00000008 len=0x0000000d text=was separator
+  id=0xffffffff state=0x00000210 len=0x00000005 text=sub&1
+    id=0x000000ca state=0x00000000 len=0x0000000e text=changed in sub
+    id=0x000000c8 state=0x00000000 len=0x00000006 text=in sub
+  id=0x00000066 state=0x00000000 len=0x00000008 text=not gray
+  id=0x00000064 state=0x00000001 len=0x00000008 text=one gray
+  id=0x0000006a state=0x00000000 len=0x0000000e text=before checked
+  id=0x00000067 state=0x00000000 len=0x0000000b text=not checked
+  id=0x00000068 state=0x00000000 len=0x00000004 text=over
+  id=0x00000069 state=0x00000000 len=0x00000004 text=last
+  id=0x0000006b state=0x00000000 len=0x00000004 text=none
+menuedit: end
