@@ -46,7 +46,7 @@ def read_ledger(path):
 
 def write_ledger(path, levels):
     with open(path, "w", encoding="utf-8", newline="\n") as file:
-        file.write("# 体験版ごとに今届いている段 (none・title)。TRIAL_STAGES_UPDATE=1 scripts/ci/trial-stages.sh で書き直す\n")
+        file.write("# 体験版ごとに今届いている段 (none・title)。TRIALS_STAGES=true TRIAL_STAGES_UPDATE=1 scripts/ci/trials.sh で書き直す\n")
         file.writelines(f"{sha}\t{level}\n" for sha, level in levels.items())
 
 
