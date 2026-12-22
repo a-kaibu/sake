@@ -188,6 +188,13 @@
   大きさ欄の合わない構造は全て E_INVALIDARG。装置側と HEL 側で能力の値が違う (参照機の表を query.rs に写した)
 - GetDisplayMode は参照機の表示 2560×1440・32bpp。dwFlags=0x4100e。形式は DDPIXELFORMAT が構造の **0x48** 始まり
   (size@0x48・flags 0x40@0x4c・bpp 32@0x54) — 0x4c 始まりと勘違いすると pf flags がずれる
+- EnumDisplayModes と GetDisplayMode の記述 (2026-12-21 808 測定、ddrate.golden): 版 1・2 は DDSURFACEDESC (0x6c)、版 4・7 は
+  DDSURFACEDESC2 (0x7c) で、並びは同じ。行のバイト数 (幅×4)・リフレッシュレート・色のマスク (0xff0000・0xff00・0xff) も入る。
+  EnumDisplayModes の旗 1 はモードごとに 60・100・75 Hz の順に三度渡し、旗 2 は答えを変えず、旗 0・2 のレートの欄は 0。
+  **新しい場所に置いた実行ファイルの最初の一度だけ** Windows は 8・16 ビットのモードも足して三倍 (75 個) を渡す — golden は二度目からの答え
+- EnumDisplayModes の呼び返しに入ったときのスタックポインタは、EnumDisplayModes に入ったときより版 1・2 で 0x288、版 4・7 で
+  0x1c8 だけ低い (2026-12-22 808 で 3 回とも同じ、ddresidue.golden)。旗とモードによらない。その下の語は、同じ exe でも最初の一度と
+  二度目からで違う (書かれないまま残る語がある) ので golden に入れていない
 - EnumSurfaces は探索の旗 (ALL/MATCH/NOMATCH) だけでは E_INVALIDARG — CANBECREATED か DOESEXIST の組み合わせが要る。
   呼び返し NULL も E_INVALIDARG。面は**作ったのと逆の順**で列挙する
 - EnumSurfaces (2026-12-21 808 測定、ddenumref.golden) は呼び返しの前に面を **AddRef して渡す** (呼び返しの中で

@@ -3,17 +3,24 @@ use kome::Duration;
 use proptest::prelude::{ProptestConfig, prop};
 use proptest::test_runner::{TestCaseError, TestRunner};
 use proptest::{prop_assert, prop_assert_eq};
-use sake_mpeg1::{Audio, Broken, Streams, Video};
+use sake_mpeg1::{Audio, Broken, Frame, Streams, Video};
 
 const CLIP: &[u8] = include_bytes!("../../../../../../guest/mpegdec/clip.mpg");
 
+/// 絵の 32 ビットの画素。
+fn pixels(frame: &Frame) -> Vec<u8> {
+    let mut out = Vec::new();
+    frame.bgrx(&mut out);
+    out
+}
+
 /// 復号器だけで得た全ての絵の画素と、全ての音のバイト。
-fn decoded() -> Result<(Vec<Vec<[u8; 4]>>, Vec<u8>), Broken> {
+fn decoded() -> Result<(Vec<Vec<u8>>, Vec<u8>), Broken> {
     let streams = Streams::of(CLIP)?;
     let (mut video, mut audio) = (Video::open(streams.video.ok_or(Broken::Header)?.data)?, Audio::open(streams.audio.ok_or(Broken::Header)?.data)?);
     let (mut pictures, mut sound) = (Vec::new(), Vec::new());
     while let Some(frame) = video.next_frame()? {
-        pictures.push(frame.bgrx());
+        pictures.push(pixels(&frame));
     }
     while let Some(samples) = audio.next_frame()? {
         sound.extend(samples.into_iter().flat_map(i16::to_le_bytes));
@@ -38,7 +45,7 @@ fn a_movie_shows_every_picture_and_plays_every_sample() -> Result<(), Broken> {
     while let Some(now) = at {
         let step = movie.step(now)?;
         if let Some(picture) = step.picture {
-            pictures.push(picture.bgrx());
+            pictures.push(pixels(&picture));
             times.push(now.nanos());
         }
         sound.extend(step.sound);
@@ -69,8 +76,8 @@ fn late_steps_show_only_the_last_picture() -> Result<(), String> {
             let result = movie.step(Duration::from_nanos(now)).map_err(fail)?;
             sound.extend(result.sound);
             if let Some(picture) = result.picture {
-                let pixels = picture.bgrx();
-                let at = pictures.iter().position(|other| *other == pixels);
+                let shown = pixels(&picture);
+                let at = pictures.iter().position(|other| *other == shown);
                 prop_assert!(at.is_some() && at > last);
                 last = at;
             }

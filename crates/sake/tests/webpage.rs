@@ -2,7 +2,7 @@
 
 use sake::end::End;
 use sake::host::page::{Page, PagePlace, PageView};
-use sake::run::{Options, Program, Reference, run_program};
+use sake::run::{Options, Program};
 use sake_host_fake::{Behavior, FakeHost};
 use sake_testkit::{WEBHOST, WEBLEFT};
 
@@ -13,7 +13,7 @@ content=\"text/html; charset=utf-8\"></head>選択したフォルダに「いた
 /// `exe` を終わりまで動かして、受けた部品の変化を返す。
 fn pages(exe: &'static [u8]) -> Vec<Page> {
     let mut host = FakeHost::new(Behavior::default());
-    let outcome = run_program(&mut host, &mut Reference, Program::exe(exe), Options::default());
+    let outcome = host.run(Program::exe(exe), Options::default());
     assert_eq!(outcome.end, End::Exited { code: 42, exception: None });
     host.pages()
 }

@@ -766,6 +766,18 @@ verified = ["trialmisc.golden: debugger"]
 
 [[function]]
 module = "kernelbase"
+name = "GetTickCount"
+contract = "時計の割り込み (15.625 ミリ秒) の数 × 15.625 の切り捨て (32 ビットで回る)。15 か 16 ずつ進み、timeBeginPeriod(1) の後も同じ。格子は timeGetTime の時計より 1 ミリ秒進め、timeGetTime より 16 以上小さくならない (Windows 実機の二つの時計の位相は起動ごとに違う)。値は互換層がスレッドを実行する前にスレッド環境 (TEB+0xB4) へ置く。最後のエラーを変えない。"
+verified = ["affinity.golden: tick.error, tick.moves", "tickcount.golden: error, plain, plain.rel, period1, period1.rel", "clockspin.golden: tick.error, fresh.backward, backward"]
+
+[[function]]
+module = "kernelbase"
+name = "timeGetTime"
+contract = "winmm の timeGetTime。実行を始めてからのミリ秒 (32 ビットで回る)。戻らない。値は互換層がスレッドを実行する前にスレッド環境 (TEB+0xB8) へ置く。最後のエラーを変えない。"
+verified = ["mmtimer.golden: clock.forward, oneshot.elapsed", "clockspin.golden: time.error, fresh.backward, backward"]
+
+[[function]]
+module = "kernelbase"
 name = "TlsGetValue"
 contract = "呼んだスレッドの番号の値を返し、最後のエラーを 0 にする (番号 64 からの値は、そのスレッドがまだ書いていなければ 0)。1088 以上の番号は 0 と ERROR_INVALID_PARAMETER。"
 verified = ["slots.golden: get.fresh, get.fresh.error, get.set, get.set.error, thread.fresh, thread.error, thread.mine, get.out_of_range, get.out_of_range.error, high.fresh, high.fresh.error, high.thread.fresh, high.thread.error"]

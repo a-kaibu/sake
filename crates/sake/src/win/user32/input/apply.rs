@@ -1,9 +1,7 @@
 //! 状態を変える段 ([`Effect`]) の処理。
 
-use super::mouse_move;
+use super::{mouse_move, show};
 use crate::end::End;
-use crate::win::api::unsupported;
-use crate::win::cases::User32Case;
 use crate::win::gdi32::surface::Region;
 use crate::win::user32::api::WS_VISIBLE;
 use crate::win::user32::seq::Effect;
@@ -13,8 +11,8 @@ use crate::win::{Env, state};
 /// 状態を変える段を処理する。
 ///
 /// # 契約
-/// - 拒む: 見えるゲストのクラスの子を持つダイアログでないウィンドウを見せれば `Unsupported`。見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
-/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、隠す (更新を空にし Z 順から外す)、活性にする (Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える、子の WS_VISIBLE を変える、下のウィンドウの描き直しを求める、枠を描いたことにする、フォーカスのやりとりの相手を替える、ホストへ見せる、押しボタンの既定を替える、子孫と一緒に移す (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
+/// - 拒む: 見えるゲストのクラスの子を持つダイアログでないウィンドウを見せれば `End`。見せるか隠すウィンドウが無ければ内部の不変条件の違反。並べ直しの WM_MOUSEMOVE の失敗
+/// - 後: 見せる (全体を更新の領域にして消去を求め、Z 順の先頭へ)、描き直しを求める (全体を更新の領域にして消去を求める)、隠す (更新を空にし Z 順から外す)、活性にする (見えていれば Z 順の先頭へ。前面でないままにもできる)、前面にする、非活性にする、並べ直す (カーソルの下へ WM_MOUSEMOVE)、更新を空にする、メニューの行を描いた色を覚える、拡張様式を替える、子の WS_VISIBLE を変える、下のウィンドウの描き直しを求める、枠を描いたことにする、フォーカスのやりとりの相手を替える、ホストへ見せる、押しボタンの既定を替える、子孫と一緒に移す (壊れたウィンドウは何もしない) @test(the_gui_scenario_matches_windows) @test(sake::guests dragaccept::the_default_host_matches_windows)
 /// - 変える: env, user
 /// - 失敗: 変えうる env, user — 並べ直しの WM_MOUSEMOVE を積む途中で止まる @test(the_gui_scenario_matches_windows)
 pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
@@ -47,13 +45,8 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             user.cursors.select(thread, Some(cursor));
         }
         Effect::Reorder { hwnd, end } => child::place(user, hwnd, end)?,
-        Effect::Show(hwnd) => {
-            if family::has_shown_guest_child(user, hwnd) {
-                return Err(unsupported("ShowWindow", User32Case::ShowWithShownChild));
-            }
-            show(user, hwnd)?;
-        }
-        Effect::ShowDialog(hwnd) => show(user, hwnd)?,
+        Effect::Show(hwnd) => show::reveal(user, hwnd)?,
+        Effect::ShowDialog(hwnd) => show::reveal_family(user, hwnd)?,
         Effect::Hide(hwnd) => {
             conceal(user.windows.get_mut(&hwnd).ok_or(state("隠すウィンドウが無い"))?);
             user.desktop.zorder.retain(|entry| *entry != hwnd);
@@ -84,11 +77,11 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 return Ok(());
             }
             user.desktop.activation.activate(hwnd);
-            user.raise(hwnd);
+            user.raise_shown(hwnd);
         }
         Effect::ActivateBehind(hwnd) => {
             user.desktop.activation.activate_behind(hwnd);
-            user.raise(hwnd);
+            user.raise_shown(hwnd);
         }
         Effect::Raise(hwnd) => user.raise(hwnd),
         Effect::Foreground => user.desktop.activation.bring_front(),
@@ -160,21 +153,5 @@ fn retire(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
         msg::queue(user, thread)?.focus.take();
     }
     user.desktop.activation.deactivate();
-    Ok(())
-}
-
-/// 一番上のウィンドウ `hwnd` を見せる。
-///
-/// # 契約
-/// - 拒む: 無ければ内部の不変条件の違反
-/// - 後: 見える印と WS_VISIBLE を立て、家族の全体を更新の領域にして消去を求め、Z 順の先頭へ置く @test(the_gui_scenario_matches_windows)
-/// - 変える: user
-/// - 失敗: 変えうる user — 見える印を立てた後で家族が無いと分かって止まる
-fn show(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
-    let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
-    window.visible = true;
-    window.style |= WS_VISIBLE;
-    user.invalidate_family(hwnd).ok_or(state("見せるウィンドウが無い"))?;
-    user.raise(hwnd);
     Ok(())
 }

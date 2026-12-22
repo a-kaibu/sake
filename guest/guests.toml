@@ -112,6 +112,16 @@ about = "DirectDraw 7 の列挙と残量の照会のゲスト (`guest/ddenum.c`)
 golden = true
 
 [[guest]]
+name = "ddrate"
+about = "DirectDraw 7 の表示モードの列挙の旗のゲスト (`guest/ddrate.c`)。"
+golden = true
+
+[[guest]]
+name = "ddresidue"
+about = "DirectDraw の列挙の呼び返しのスタックの深さのゲスト (`guest/ddresidue.c`)。"
+golden = true
+
+[[guest]]
 name = "ddquery"
 about = "DirectDraw 7 の残りの照会のゲスト (`guest/ddquery.c`)。"
 golden = true
@@ -565,6 +575,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "cdstest"
+about = "ChangeDisplaySettingsA の試しのゲスト (`guest/cdstest.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "cursor"
 about = "カーソルのゲスト (`guest/cursor.c`)。"
 golden = true
@@ -947,6 +963,12 @@ golden = true
 [[guest]]
 name = "peekquiet"
 about = "空の列を見た PeekMessageA の後で、同じスレッドの投函・他のスレッドの投函・タイマーの期限のどれでも次の PeekMessageA が取り出すことを確かめるゲスト (`guest/peekquiet.c`)。タイマーを待つ間は API を呼ばずに回すので、命令ごとに時刻の進むホストで動かす (`crates/sake/tests/peekquiet.rs`)。"
+golden = true
+own = true
+
+[[guest]]
+name = "clockspin"
+about = "API を呼ばずに timeGetTime と GetTickCount だけを読んで回すスレッドの時刻が進み、番を渡し合うスレッドの間で戻らないことを確かめるゲスト (`guest/clockspin.c`)。命令ごとに時刻の進むホストで動かす (`crates/sake/tests/clockspin.rs`)。"
 golden = true
 own = true
 
@@ -2296,6 +2318,35 @@ codepage = 1252
 name = "fontsa"
 about = "書体の列挙 EnumFontsA を同じ引数の EnumFontFamiliesA と日本語版 Windows (932) で比べるゲスト (`guest/fontsa.c`、体験版 c02c)。"
 exit = 42
+
+[[guest]]
+name = "swpmenu"
+about = "メニューの行のある隠れたポップアップを SetWindowPos (HWND_NOTOPMOST、旗 0) で動かして活性にし、SW_SHOW・SetFocus で見せるゲスト (`guest/swpmenu.c`、体験版 4025)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "menuchars"
+about = "メニューの行の文字の幅を 932 の全ての文字と下線の印 & で問うゲスト (`guest/menuchars.c`、体験版 4025・2199)。日本語版 Windows 実機 (808) の出力 guest/menuchars.ja-golden が sake の表になる。"
+exit = 42
+
+[[guest]]
+name = "menupairs"
+about = "メニューの行の文字の組の幅が一文字ずつの和と違うところ (字詰め) を、機械の ANSI コードページの文字で探すゲスト (`guest/menupairs.c`、体験版 4025・2199)。golden と日本語版 Windows 実機 (808) の guest/menupairs.ja-golden が sake の表になる。"
+golden = true
+exit = 42
+codepage = 1252
+
+[[guest]]
+name = "menukanji"
+about = "932 の漢字と他の文字の組の幅にメニューの行の字詰めが無いことを確かめるゲスト (`guest/menukanji.c`、体験版 4025・2199)。日本語版 Windows 実機 (808) の出力 guest/menukanji.txt を sake の表を作る crates/sake/build/menu.rs が読む (CI の Windows は 1252 なので golden を持たない)。"
+exit = 42
+
+[[guest]]
+name = "winnls"
+about = "WINNLSEnableIME の答えとメッセージを問うゲスト (`guest/winnls.c`、体験版 4025)。"
+golden = true
+codepage = 1252
 
 [[guest]]
 name = "sortkey932"

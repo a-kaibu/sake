@@ -212,7 +212,7 @@ fn build() -> Result<(), String> {
         libs.push(lib);
     }
     let list = read_list(&guest)?;
-    for entry in &list {
+    sake_guestbuild::each(&list, |entry| {
         let name = entry.name.as_str();
         let mut objects = vec![compile(&guest, &out, name)?];
         objects.extend(sake_guestbuild::resources(&guest, &out, name)?);
@@ -222,8 +222,8 @@ fn build() -> Result<(), String> {
             extra.push("/subsystem:windows");
         }
         extra.extend(entry.exports.iter().map(String::as_str));
-        link_exe(&objects, &libs, &exe, &extra)?;
-    }
+        link_exe(&objects, &libs, &exe, &extra)
+    })?;
     let code = generate(&list, &guest).map_err(|error| format!("guests.rs: {error}"))?;
     let path = out.join("guests.rs");
     std::fs::write(&path, literal::readable(&code)).map_err(|error| format!("{}: {error}", path.display()))?;

@@ -95,6 +95,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | `if x == Enum::V { a } else { b }` を呼び出しの引数の中に直接書く (UnsolvedEvar) | 比べた結果を先に `let down = x == Enum::V;` に入れる |
 | 外の変数を進めながら借りを返す閉包 (`let mut f = |..| -> Option<&..>`。止まらないが解く条件が膨らむ) | 読む位置を持つ型のメソッド (lint flux-ice) |
 | 二重の繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す (`last = self.number_after(needed, last)?;`) | 次の対象を探す関数と、一重の繰り返しに分ける (`number_needs`・`number_next`、lint flux-ice) |
+| 借りた先を分ける `match` の腕の中で、同じ借りた先へ入れる (`match *slot { Some((seen, value)) if seen == *raw => value, Some(_) \| None => { .. *slot = Some(..); value } }`; `error jumping to join point`) | 写した値を `if` で分け、入れるのは分けた後にする (gdi32/draw/pixel.rs、lint flux-ice) |
 | 欄の `Some` を分けた後、無いときに同じ欄へ入れる (`let wake = if let Some(wake) = lock.wake { .. } else { .. lock.wake = .. }`) | 欄を変数へ写してから分け、作って覚える関数にする (`loader_wake`、lint flux-ice) |
 | `Option` の並びを平らにして写す (`edges.get(at).into_iter().flatten().copied()`) | `if let` と `for` で積む (lint flux-ice) |
 | 座標から構造体を返す総称の閉包 (`plot<F: Fn(i32, i32) -> Rgb>`) | 色の並び (`&[Vec<Rgb>]`) を渡す (lint flux-ice) |
@@ -103,6 +104,8 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 閉包の中で `?` を続ける (`env.mem(.., \|mem\| { ..?; ..? })`) | 名前のある関数 (`push_frame`) を閉包から呼ぶ |
 | 借りたオブジェクトの型紙の枝の中から `return` で抜ける | 枝で止める理由 (`Option<End>`) を決め、`match` の後で抜ける |
 | 借りたオブジェクトの `match` の条件付きの腕 (`Some(..) if ..`) から `win.fail` で抜ける (uncaught panic) | `match` の前の `if` で確かめて抜ける (lint flux-ice) |
+| flat_map の中で別の表を参照の型紙の閉包で写す (`a.iter().flat_map(\|&x\| b.iter().map(move \|&y\| (x, y))).nth(n)` — ambiguous substitution) | 番号を割った商と余りで二つの表を引く (lint flux-ice) |
+| `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))` で中身を分ける腕と、条件付きの `None if ..` の腕を一つの `match` に並べる (place_ty.rs の index out of bounds) | `None` の条件を `match` の前の `if` で判定する (lint flux-ice) |
 | 関数の引数に閉包の trait object (`v: &dyn Fn(Value) -> String`) を取って呼ぶ (assertion `left == right`) | 閉包は呼ばれる関数の中で作る (lint flux-ice) |
 | build script の閉包の中で組の形の閉包の `.iter().filter(\|(..)\| ..)` (impossible case reached) | 名前のある関数の `for` 文で集める (lint flux-ice) |
 | 注釈の中に `impl Trait` (`#[flux_rs::spec(fn(.., impl Fn(..) -> ..) -> ..)]` — flux-desugar の desugar.rs が unwrap で止まる) | 総称の引数にする (`fn f<F: Fn(..) -> ..>(..)`、注釈には `F` と書く) (lint flux-ice) |

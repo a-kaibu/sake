@@ -56,7 +56,7 @@ pub(in crate::win::gdi32) fn copy_bitmap(ctx: &mut Ctx<'_, '_, Gdi>, api: &'stat
 /// 転送元の矩形 `from` の画素を、行の順に転送先の形式の生の値にする。
 ///
 /// # 契約
-/// - 拒む: 帯を読めないか、`convert` が拒めば `End`
+/// - 拒む: 帯を読めないか、`Conversion::row` が拒めば `End`
 /// - 後: 矩形の画素を行の順に、転送先の形式の生の値にした列
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
@@ -67,14 +67,98 @@ pub(super) fn source_pixels(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, sourc
     let band = band_of(source, from)?;
     let bytes = read_target_band(ctx, source, band)?;
     let coord = |value: i64| u32::try_from(value).map_err(|_| state("面の外の画素"));
+    let (left, right) = (coord(from.left)?, coord(from.right)?);
+    let mut conversion = Conversion::new(api, source, dest);
     let mut pixels = Vec::new();
-    for row in coord(from.top)?..coord(from.bottom)? {
-        for column in coord(from.left)?..coord(from.right)? {
-            let raw = band.get(&bytes, column, row).ok_or(state("帯の外の画素"))?;
-            pixels.push(convert(api, raw, source, dest)?);
-        }
+    let mut row = Vec::new();
+    for y in coord(from.top)?..coord(from.bottom)? {
+        band.read_row(&bytes, y, left..right, &mut row).ok_or(state("帯の外の画素"))?;
+        conversion.row(&row, &mut pixels)?;
     }
     Ok(pixels)
+}
+
+/// 転送元の画素の生の値を転送先の形式の生の値にする変換。同じ形式 (8 ビットは同じ色表) なら生の値のまま、違えば
+/// 色を通して変える (8 ビットの転送先は最も近い色の番号)。
+///
+/// 形式と色表の比べは作るときの一度だけで、色を通す変換は最後に見た値の答えを覚える (絵は同じ値が続くことが多く、
+/// 色表の全ての色との距離を画素ごとに計算し直さない)。
+pub(super) struct Conversion<'a> {
+    api: &'static str,
+    /// 転送元の形式と色表。
+    from: (Depth, &'a [Quad]),
+    /// 転送先の形式と色表。
+    to: (Depth, &'a [Quad]),
+    /// 転送元の色表の外の番号の画素の色 (`None` は扱わない)。
+    outside: Option<Rgb>,
+    /// 生の値と変えた値の組。生の値から決まる場所に置き、同じ場所の古い組は捨てる。同じ形式の変換では空。
+    seen: Vec<Option<(u32, u32)>>,
+}
+
+/// [`Conversion`] が覚える組の数 (8 ビットの番号は全て別の場所に入る)。
+const SEEN: usize = 256;
+
+/// 形式と色表 `from` の生の値 `raw` を、色を通して形式と色表 `to` の値へ変える。
+///
+/// # 契約
+/// - 拒む: 色表の外の番号の画素 (`outside` の色があれば拒まずその色) か、色表が空の転送先なら `End`
+/// - 後: `raw` と、`to` の形式の値 (8 ビットは最も近い色の番号) の組
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(&str, u32, (Depth, &[Quad]), (Depth, &[Quad]), Option<Rgb>) -> Result<(u32, u32), End>)]
+fn convert(api: &'static str, raw: u32, from: (Depth, &[Quad]), to: (Depth, &[Quad]), outside: Option<Rgb>) -> Result<(u32, u32), End> {
+    let color = from_raw(raw, from.0, from.1).or(outside).ok_or(unsupported(api, Gdi32Case::PixelOutsideColorTable))?;
+    let value = to_raw(color, to.0, to.1).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
+    Ok((raw, value))
+}
+
+impl<'a> Conversion<'a> {
+    /// 画素 `from` から `to` への変換。
+    ///
+    /// # 契約
+    /// - 後: 同じ形式 (色表の番号の形式は同じ色表) なら生の値のままの、違えば色を通す変換
+    fn new(api: &'static str, from: &'a Pixels, to: &'a Pixels) -> Conversion<'a> {
+        let (from, to) = ((from.layout().depth(), from.palette()), (to.layout().depth(), to.palette()));
+        let same = from.0 == to.0 && (from.0.masks().is_some() || from.1 == to.1);
+        Conversion { api, from, to, outside: None, seen: if same { Vec::new() } else { vec![None; SEEN] } }
+    }
+
+    /// メモリの DIB の画素 `from` から `to` への変換 (SetDIBitsToDevice)。
+    ///
+    /// # 契約
+    /// - 後: 同じ直接色の形式なら生の値のまま、色表の番号の形式は色表が同じでも色を通し、色表の外の番号を黒 (guest/dibdevice.golden の index8.used10) にする変換 @test(sake::guests dibdevice::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&str, (Depth, &[Quad]), (Depth, &[Quad])) -> Conversion)]
+    pub(super) fn of_memory(api: &'static str, from: (Depth, &'a [Quad]), to: (Depth, &'a [Quad])) -> Conversion<'a> {
+        let same = from.0 == to.0 && from.0.masks().is_some();
+        Conversion { api, from, to, outside: Some(device::BLACK), seen: if same { Vec::new() } else { vec![None; SEEN] } }
+    }
+
+    /// 生の値の並び `raws` を変えて `out` の後ろに足す。
+    ///
+    /// # 契約
+    /// - 拒む: 色表の外の番号の画素 (`outside` の色があれば拒まずその色) か、色表が空の転送先なら `End`
+    /// - 後: 値ごとに、同じ形式なら生の値のまま、違えば色を通して転送先の形式の値 (8 ビットは最も近い色の番号) を順に足す
+    /// - 変える: self.seen, out
+    /// - 失敗: 変えうる self.seen, out — 変えられた画素まで足す
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &[u32], &mut Vec<u32>) -> Result<(), End>)]
+    pub(super) fn row(&mut self, raws: &[u32], out: &mut Vec<u32>) -> Result<(), End> {
+        if self.seen.is_empty() {
+            out.extend_from_slice(raws);
+            return Ok(());
+        }
+        for raw in raws {
+            let [a, b, c, d] = raw.to_le_bytes();
+            let slot = self.seen.get_mut(usize::from(a ^ b ^ c ^ d)).ok_or(state("覚えた画素の場所"))?;
+            let kept = slot.unwrap_or((!*raw, 0));
+            let (_, value) = if kept.0 == *raw { kept } else { convert(self.api, *raw, self.from, self.to, self.outside)? };
+            *slot = Some((*raw, value));
+            out.push(value);
+        }
+        Ok(())
+    }
 }
 
 /// 転送元の DC と DIB。

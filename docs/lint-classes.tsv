@@ -45,6 +45,7 @@ flux-ice	意味
 flux-scope	方針	Flux を全ての crate で
 flux-signed	方針	全ての関数に篩型 (こた 2026-12-19)
 function-size	体裁	関数の長さ
+gdi-rows	番人	面の帯 Band の read_row・write_row。規則は描画が画素ごとの get・put で行の位置を計算し直すことを止める (get・put は性質試験が参照に使う)
 geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の型を作ることを止める
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
@@ -109,6 +110,7 @@ ssa-validated	意味
 surface-caps	番人	ddraw の Surface::caps と memory.rs の Memory・Shape。規則は面の性質を数で書くことを止める
 teb-offsets	意味	
 test-budget	方針	試験の上限
+test-build-once	方針	CI を短くする (こた 2026-12-21)。試験のビルドで同じ仕事を繰り返さない
 testfloat-covers	意味	
 then-snapshots	番人	ddraw::query::Listed (呼び返しの前に並べた面へは live で照らし直してからだけ届く)
 top-family	意味	

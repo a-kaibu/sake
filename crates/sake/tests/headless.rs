@@ -13,7 +13,7 @@ use proptest::prelude::*;
 use sake::end::{Detail, End, Exception};
 use sake::host::StorageError;
 use sake_host_fake::{Behavior, CancelPolicy, FakeHost};
-use sake::run::{Options, Outcome, run};
+use sake::run::{Options, Outcome};
 use sake::win::error::STATUS_ACCESS_VIOLATION;
 use sake_testkit::{EXIT_DURING_READ, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
 
@@ -25,7 +25,7 @@ fn host(behavior: Behavior) -> FakeHost {
 
 fn headless(behavior: Behavior, options: Options) -> (Outcome, FakeHost) {
     let mut host = host(behavior);
-    let outcome = run(&mut host, HEADLESS, options);
+    let outcome = host.run(HEADLESS, options);
     (outcome, host)
 }
 
@@ -140,7 +140,7 @@ fn a_step_limit_stops_the_run() {
 
 fn exit_during_read(cancel: CancelPolicy) -> (Outcome, FakeHost) {
     let mut host = host(Behavior { latency: Duration::from_nanos(1_000_000_000), cancel, ..Behavior::default() });
-    let outcome = run(&mut host, EXIT_DURING_READ, Options::default());
+    let outcome = host.run(EXIT_DURING_READ, Options::default());
     (outcome, host)
 }
 

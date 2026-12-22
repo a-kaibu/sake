@@ -114,6 +114,16 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-runner]
+about = "試験の実行の入口: 偽のホストの上で、参照実行器か wasmi で動かす翻訳した実行器がゲストを終わるまで動かす。型の引数を持たず、sake の全体を一度だけ作る"
+dependencies = ["sake", "sake-host-fake", "sake-jit", "sake-wasmi"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-harness]
 about = "試験の共通の道具 (乱数、試験のメモリ、無作為な入口の状態、並べて走っても重ならない一時ディレクトリ)。製品のコードは依存しない"
 dependencies = ["sake-cpu", "sake-guestmem"]

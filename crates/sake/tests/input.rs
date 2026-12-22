@@ -15,7 +15,7 @@ mod input {
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
     use sake::host::{Button, InputEvent, Scan, Vk};
-    use sake::run::{Options, Reference, run};
+    use sake::run::{Options, Reference};
     use sake::trace::{self, text};
     use sake::win::user32::input::keys::{Keys, VK_CONTROL, VK_SHIFT, key_lparam, repeat, sides, us_char};
     use sake_testkit::{INPUT, INPUT_EXIT, INPUT_GOLDEN};
@@ -23,7 +23,7 @@ mod input {
     #[test]
     fn the_input_scenario_matches_windows() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, INPUT, Options::default());
+        let outcome = host.run(INPUT, Options::default());
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         assert_eq!(outcome.end, End::Exited { code: INPUT_EXIT, exception: None }, "{stdout}");
         assert_eq!(stdout, String::from_utf8_lossy(INPUT_GOLDEN));
@@ -34,7 +34,7 @@ mod input {
     #[test]
     fn a_host_without_input_gives_the_golden_run() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, INPUT, Options::default());
+        let outcome = host.run(INPUT, Options::default());
         assert_eq!(host.pending_inputs(), 0);
         assert_eq!(outcome.end, End::Exited { code: INPUT_EXIT, exception: None });
     }

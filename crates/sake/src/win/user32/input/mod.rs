@@ -21,6 +21,7 @@ pub mod scans;
 pub(crate) mod buttons;
 pub(crate) mod capture;
 pub(in crate::win::user32) mod foreground;
+mod show;
 mod steps;
 pub(crate) mod track;
 mod under;
