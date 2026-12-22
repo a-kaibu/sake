@@ -5,11 +5,11 @@
 //!   (既定の処理が WM_MOVE を送る) と、まだなら題名の欄のアイコンを尋ねる段だけを送る。活性にせず、描き直しも求めない。
 //! - hide: 同じ旗で隠すと WM_WINDOWPOSCHANGED だけを送る。
 //! - 様式に WS_VISIBLE を書き足す SetWindowLongA は、WM_STYLECHANGING と WM_STYLECHANGED だけで見えるようにする ([`revealable`])。
-//! - size: 画面の外のまま SWP_NOMOVE・SWP_NOREDRAW・SWP_NOCOPYBITS で今と同じ大きさに置くと、WM_WINDOWPOSCHANGING の後で前面の
-//!   活性のウィンドウになる。もう一度呼ぶと WM_WINDOWPOSCHANGING だけを送る (size2)。
-//! - grow・shrink (guest/bgigrow.golden): 前面のまま同じ旗で違う大きさに置くと、左上を動かさずに WM_WINDOWPOSCHANGING・WM_NCCALCSIZE
+//! - size: 画面の外のまま SWP_NOMOVE・SWP_NOREDRAW・SWP_NOCOPYBITS で今と同じ大きさに置くと、WM_WINDOWPOSCHANGING の後で活性の
+//!   ウィンドウになる (前面は他のアプリのまま)。もう一度呼ぶと WM_WINDOWPOSCHANGING だけを送る (size2)。
+//! - grow・shrink (guest/bgigrow.golden): 活性のまま同じ旗で違う大きさに置くと、左上を動かさずに WM_WINDOWPOSCHANGING・WM_NCCALCSIZE
 //!   (wParam 1)・WM_WINDOWPOSCHANGED (既定の処理が WM_SIZE を送る) を送る。描き直しは求めず、WM_GETMINMAXINFO も送らない。
-//! - frame: 前面のまま SWP_NOSIZE・SWP_NOZORDER・SWP_FRAMECHANGED で動かすと、WM_WINDOWPOSCHANGING・WM_NCCALCSIZE (wParam 1)・
+//! - frame: 活性のまま SWP_NOSIZE・SWP_NOZORDER・SWP_FRAMECHANGED で動かすと、WM_WINDOWPOSCHANGING・WM_NCCALCSIZE (wParam 1)・
 //!   WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED (既定の処理が WM_MOVE を送る) を送り、クライアントの全体が更新の領域に残る。
 //!
 //! どれも初めに最後のエラーを 0 にする。
@@ -22,7 +22,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::desktop::desktop_rect;
 use crate::win::user32::input::api::OTHER_APP_WINDOW;
-use crate::win::user32::input::{self, WM_ACTIVATE, WM_ACTIVATEAPP, WM_NCACTIVATE, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
+use crate::win::user32::input::{self, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
 use crate::win::user32::seq::{self, Check, Done, Effect, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, Rect, User, Window, frame, monitors};
 
@@ -54,9 +54,9 @@ pub(in crate::win::user32) enum Shape {
     ShowAway,
     /// hide: 隠す。
     HideAway,
-    /// size: 画面の外のまま前面の活性のウィンドウにする。
+    /// size: 画面の外のまま活性のウィンドウにする。
     Front,
-    /// frame: 前面のまま動かして枠を計り直す。
+    /// frame: 活性のまま動かして枠を計り直す。
     Settle,
 }
 
@@ -83,9 +83,9 @@ pub(in crate::win::user32) const fn shape(after: u32, flags: u32) -> Option<Shap
 pub(in crate::win::user32) enum Activity {
     /// 活性のウィンドウが無く、他のアプリが前面。
     Nobody,
-    /// このウィンドウが前面で活性。
-    Foreground,
-    /// 他 (別のウィンドウが活性、前面でない活性、ホストのウィンドウがフォーカスを失った)。
+    /// このウィンドウが活性 (前面でも、他のアプリが前面でも同じ列)。
+    Active,
+    /// 他 (別のウィンドウが活性、ホストのウィンドウがフォーカスを失った)。
     Other,
 }
 
@@ -136,7 +136,7 @@ pub(in crate::win::user32) struct Stage {
 /// 形 `shape` を、その時のウィンドウ `stage` で測ったか。
 ///
 /// # 契約
-/// - 拒む: 題名の欄がありメニューの無い大きさのあるポップアップでなければ `OffscreenOtherWindow`、画面と重なる、前面でないかクライアントが残らないのに大きさを変える、見えるかと活性が測った組でなければ `OffscreenOtherStage` @kani(user_offscreen_stage)
+/// - 拒む: 題名の欄がありメニューの無い大きさのあるポップアップでなければ `OffscreenOtherWindow`、画面と重なる、活性でないかクライアントが残らないのに大きさを変える、見えるかと活性が測った組でなければ `OffscreenOtherStage` @kani(user_offscreen_stage)
 /// - 後: 測った組なら `Ok(())` @kani(user_offscreen_stage)
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない
@@ -149,8 +149,8 @@ pub(in crate::win::user32) const fn measured(shape: Shape, stage: Stage) -> Resu
         (shape, stage.visible, stage.activity, stage.sizing),
         (Shape::ShowAway, false, Activity::Nobody, Sizing::Same)
             | (Shape::HideAway | Shape::Front, true, Activity::Nobody, Sizing::Same)
-            | (Shape::Front, true, Activity::Foreground, Sizing::Same | Sizing::Resized)
-            | (Shape::Settle, true, Activity::Foreground, Sizing::Same)
+            | (Shape::Front, true, Activity::Active, Sizing::Same | Sizing::Resized)
+            | (Shape::Settle, true, Activity::Active, Sizing::Same)
     );
     if known && stage.away { Ok(()) } else { Err(User32Case::OffscreenOtherStage) }
 }
@@ -195,9 +195,9 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
     const API: &str = "SetWindowPos";
     let at = ctx.at();
     let activation = &ctx.dll().desktop.activation;
-    let activity = match (activation.focused(), activation.active(), activation.behind()) {
-        (true, None, _) => Activity::Nobody,
-        (true, Some(active), false) if active == handle => Activity::Foreground,
+    let activity = match (activation.focused(), activation.active()) {
+        (true, None) => Activity::Nobody,
+        (true, Some(active)) if active == handle => Activity::Active,
         _ => Activity::Other,
     };
     let window = ctx.dll().window(handle.0).ok_or(crate::win::state("置くウィンドウが無い"))?;
@@ -233,14 +233,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, shape: Shape, rec
         Shape::Front => {
             steps.push(changing(OTHER_APP_WINDOW, rect, FRONT));
             if activity == Activity::Nobody {
-                steps.extend([
-                    changing(OTHER_APP_WINDOW, [0; 4], input::SWP_ZORDER),
-                    Step::Effect(Effect::Activate(handle)),
-                    send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(input::OTHER_APP_THREAD), Check::Nothing),
-                    send(WM_NCACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-                    send(WM_ACTIVATE, Param::Value(1), Param::Value(0), Check::Nothing),
-                    Step::FocusIfNone(handle),
-                ]);
+                steps.extend(input::activated_steps(handle, input::Place::Behind, input::Focused::Settled));
             }
             if stage.sizing == Sizing::Resized {
                 ctx.dll_mut().placing.insert(handle, Rect { right: now.left.wrapping_add(cx), bottom: now.top.wrapping_add(cy), ..now });

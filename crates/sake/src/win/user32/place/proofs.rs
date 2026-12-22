@@ -63,27 +63,27 @@ fn user_offscreen_shape() {
     assert!(shape(after, flags) == expected);
 }
 
-/// 測った組だけを通す: 見せるのは隠れたもの、他は見えるもの、動かすのは前面の活性のもの、隠すのは活性でないもの。
+/// 測った組だけを通す: 見せるのは隠れたもの、他は見えるもの、動かすのは活性のもの、隠すのは活性でないもの。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_offscreen_stage() {
     use super::offscreen::{Activity, Shape, Sizing, Stage, measured};
     use crate::win::cases::User32Case;
     let shape = match kani::any::<u8>() % 4 { 0 => Shape::ShowAway, 1 => Shape::HideAway, 2 => Shape::Front, _ => Shape::Settle };
-    let activity = match kani::any::<u8>() % 3 { 0 => Activity::Nobody, 1 => Activity::Foreground, _ => Activity::Other };
+    let activity = match kani::any::<u8>() % 3 { 0 => Activity::Nobody, 1 => Activity::Active, _ => Activity::Other };
     let sizing = match kani::any::<u8>() % 3 { 0 => Sizing::Same, 1 => Sizing::Resized, _ => Sizing::Emptied };
     let (popup, visible, away): (bool, bool, bool) = kani::any();
     let got = measured(shape, Stage { popup, visible, away, sizing, activity });
     assert!((got == Err(User32Case::OffscreenOtherWindow)) == !popup);
     if got.is_ok() {
         assert!(away && sizing != Sizing::Emptied && activity != Activity::Other);
-        assert!(sizing == Sizing::Same || (shape == Shape::Front && activity == Activity::Foreground));
+        assert!(sizing == Sizing::Same || (shape == Shape::Front && activity == Activity::Active));
         assert!(visible == (shape != Shape::ShowAway));
         assert!(activity == Activity::Nobody || shape == Shape::Front || shape == Shape::Settle);
-        assert!(activity == Activity::Foreground || shape != Shape::Settle);
+        assert!(activity == Activity::Active || shape != Shape::Settle);
     } else if popup && away && sizing == Sizing::Same && activity == Activity::Nobody {
         assert!(shape == Shape::Settle || visible == (shape == Shape::ShowAway));
-    } else if popup && away && visible && activity == Activity::Foreground && shape == Shape::Front {
+    } else if popup && away && visible && activity == Activity::Active && shape == Shape::Front {
         assert!(sizing == Sizing::Emptied);
     }
 }

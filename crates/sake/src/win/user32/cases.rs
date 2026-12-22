@@ -279,7 +279,7 @@ cases! {
         NullModuleSystemClass = "NULL のモジュール (システムのクラスを問う)",
         NullName = "NULL の名前",
         NullWindowProc = "NULL の手続きの CallWindowProcA",
-        OffscreenOtherStage = "画面の外で準備する順の SetWindowPos で、画面と重なるか、前面でないかクライアントが残らないのに大きさを変えるか、見えるかと活性が測った組でない",
+        OffscreenOtherStage = "画面の外で準備する順の SetWindowPos で、画面と重なるか、活性でないかクライアントが残らないのに大きさを変えるか、見えるかと活性が測った組でない",
         OffscreenOtherWindow = "画面の外で準備する順の SetWindowPos で、題名の欄がありメニューの無い大きさのあるポップアップでない",
         OtherAppWindowForeground = "他のアプリのウィンドウが前面のとき",
         OtherClassForm = "登録済みの通常の W クラスでない照会",

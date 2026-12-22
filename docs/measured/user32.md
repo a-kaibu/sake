@@ -450,11 +450,11 @@
 - WM_SETICON (ICON_SMALL) は前のアイコン (無ければ 0) を返し、最後のエラーを変えない。その後の題名の欄のアイコンの問いは ICON_SMALL2 の一つだけ。
 - 隠れたウィンドウの SetWindowPos(HWND_NOTOPMOST, 0x2000, 0x1800, 0, 0, 0x559): WM_WINDOWPOSCHANGED (0x10000D59。既定の処理が WM_MOVE だけを送る)、WM_GETICON (2)。活性にならず、WM_PAINT も来ない。0x59B で隠すと WM_WINDOWPOSCHANGED (0x1D9B) だけ。
 - SetWindowLongA(GWL_STYLE) で WS_VISIBLE を足すと、WM_STYLECHANGING (書いた値)・WM_STYLECHANGED (WS_CLIPSIBLINGS を足した値) だけで見えるようになる。最後のエラーは変えず、アイコンも尋ねない。
-- 今と同じ大きさの SetWindowPos(HWND_NOTOPMOST, 0, 0, 0x330, 0x27F, 0x10A): WM_WINDOWPOSCHANGING (0x10A)、Z 順の WM_WINDOWPOSCHANGING (3)、WM_ACTIVATEAPP、WM_NCACTIVATE (1)、WM_ACTIVATE (フォーカス) で前面になる。WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED は来ない。もう一度呼ぶと WM_WINDOWPOSCHANGING だけ。
-- 前面のまま違う大きさの SetWindowPos(HWND_NOTOPMOST, 0, 0, 0x410 か 0x330, 0x267, 0x10A) (guest/bgigrow.golden、2026-12-22): 左上は動かず、WM_WINDOWPOSCHANGING (0x10A)、WM_NCCALCSIZE (wParam 1、旗 0x190E)、WM_WINDOWPOSCHANGED (0x110A。既定の処理が WM_SIZE だけを送る)。幅が画面より広くても WM_GETMINMAXINFO は来ず、大きさも収めない。描き直しは求めない。広げるときも狭めるときも同じ。
-- 前面を取れなかった同じゲストの出力 (808) は、foreground の欄、WM_NCACTIVATE の wParam (0)、壊すときに活性を失うメッセージの無いことだけが違う。
-- 前面のままの SetWindowPos(NULL, 100, 65, 0, 0, 0x25): WM_WINDOWPOSCHANGING、WM_NCCALCSIZE (wParam 1、旗 0x1825)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (WM_MOVE)。クライアントの全体が更新の領域に残る。
-- 上の SetWindowPos はどれも初めに最後のエラーを 0 にする。見える前面のウィンドウの ShowWindow(SW_SHOWNORMAL) は 0x18 を返し、何も送らず、最後のエラーを変えない。
+- 今と同じ大きさの SetWindowPos(HWND_NOTOPMOST, 0, 0, 0x330, 0x27F, 0x10A): WM_WINDOWPOSCHANGING (0x10A)、Z 順の WM_WINDOWPOSCHANGING (3)、WM_ACTIVATEAPP、WM_NCACTIVATE (0)、WM_ACTIVATE (フォーカス) で活性になり、前面は他のアプリのまま。WM_NCPAINT・WM_ERASEBKGND・WM_WINDOWPOSCHANGED は来ない。もう一度呼ぶと WM_WINDOWPOSCHANGING だけ。
+- 活性のまま違う大きさの SetWindowPos(HWND_NOTOPMOST, 0, 0, 0x410 か 0x330, 0x267, 0x10A) (guest/bgigrow.golden、2026-12-22): 左上は動かず、WM_WINDOWPOSCHANGING (0x10A)、WM_NCCALCSIZE (wParam 1、旗 0x190E)、WM_WINDOWPOSCHANGED (0x110A。既定の処理が WM_SIZE だけを送る)。幅が画面より広くても WM_GETMINMAXINFO は来ず、大きさも収めない。描き直しは求めない。広げるときも狭めるときも同じ。
+- 前面を取れるかは利用者の最後の入力で決まる。golden は 808 (2026-12-22) と CI の Windows で同じ、取れない場合。2026-12-21 の 808 は取れて、そのときは foreground が 1、WM_NCACTIVATE の wParam が 1 で、壊すときに WM_NCACTIVATE (0)・WM_ACTIVATE (0)・WM_ACTIVATEAPP (0)・WM_KILLFOCUS が加わるだけで、他の行は同じ。
+- 活性のままの SetWindowPos(NULL, 100, 65, 0, 0, 0x25): WM_WINDOWPOSCHANGING、WM_NCCALCSIZE (wParam 1、旗 0x1825)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (WM_MOVE)。クライアントの全体が更新の領域に残る。
+- 上の SetWindowPos はどれも初めに最後のエラーを 0 にする。見える活性のウィンドウの ShowWindow(SW_SHOWNORMAL) は、他のアプリが前面でも前面にせず 0x18 を返し、何も送らず、最後のエラーを変えない。
 - シェルは見せた WS_EX_APPWINDOW のウィンドウへ登録したメッセージ (TaskbarButtonCreated) を後から投函する。シェルの有無で決まるので golden から外した。
 
 ## 画面の大きさを 1280x720 に替える (guest/screenhd.golden、CI の Windows、2026-12-21)

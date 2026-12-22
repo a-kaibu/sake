@@ -44,6 +44,13 @@ const OWNERS: &[Owner] = &[
         names: &["privatize_observed(", "prepare_privatize(", "kernel.privatize(", "kome::privatize("],
         why: "書き込み時の複製を写す kome の操作を直に呼んでいる (Backings::privatize を通し、速い経路の表と命令の見張りへ知らせる)",
     },
+    // SetWindowPos の活性化は、前面を他のアプリに残す (guest/sdlwindow・widewin・bgiwin・bgigrow の golden)。
+    Owner {
+        scopes: &["crates/sake/src/win/user32/place.rs", "crates/sake/src/win/user32/place/"],
+        homes: &[],
+        names: &["Effect::Activate(", "Place::Front"],
+        why: "SetWindowPos で前面を取っている (Windows の SetWindowPos は活性にするだけで、前面は他のアプリのまま。input::activated_steps に Place::Behind を渡す)",
+    },
     // 区切りの型は実行統括の側 (run/slice.rs) にあり、session が run を使う一方向 (構造レビュー 86fb192 の段階 3)。
     Owner {
         scopes: &["crates/sake/src/run.rs", "crates/sake/src/run/"],
@@ -133,7 +140,7 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・SetWindowPos の前面・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
         // 続きを作るときに残りを新しいバッファへ写す。
@@ -151,6 +158,9 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(STAGES, |text| text.replacen("match step_decoded(cpu, bus, decoded) {", "match sake_cpu::exec::step(cpu, bus) {", 1)),
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
         |repo| repo.edit("crates/sake/src/win/user32/msg.rs", |text| text.replacen("return super::imewnd::missing(ctx, hwnd, FALSE)", "return ctx.fail(crate::win::error::WinError::INVALID_WINDOW_HANDLE, FALSE)", 1)),
+        // SetWindowPos の列で前面を取る。
+        |repo| repo.edit("crates/sake/src/win/user32/place/offscreen.rs", |text| text.replacen("input::Place::Behind", "input::Place::Front", 1)),
+        |repo| repo.append("crates/sake/src/win/user32/place.rs", "const fn front(handle: Hwnd) -> Step { Step::Effect(Effect::Activate(handle)) }"),
         |repo| repo.append("crates/sake/src/run.rs", "impl<'a> crate::host::Storage for Disk<'a> {\n}"),
         |repo| repo.append("crates/sake/src/session.rs", "    impl super::host::Input for Keys {}"),
         |repo| repo.append("crates/sake/src/win/gdi32/text/encoding.rs", "const fn lead(byte: u8) -> bool { matches!(byte, 0x81..=0x9F | 0xE0..=0xFC) }"),
