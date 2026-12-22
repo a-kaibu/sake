@@ -1,4 +1,6 @@
-//! DirectShow: quartz.dll のフィルタグラフ ([`graph`]) と、それが鳴らす MIDI の音楽 ([`music`])。作るのは ole32 の `CoCreateInstance` だけで、quartz.dll が直に出す関数は
+//! DirectShow: quartz.dll のフィルタグラフ ([`graph`]) と、それが鳴らす MIDI の音楽 ([`music`])。
+//!
+//! 作るのは ole32 の `CoCreateInstance` だけで、quartz.dll が直に出す関数は
 //! sake のゲストに現れていない。返す値は Windows 実機の出力 (guest/comgraph.golden・graphmidi.golden) で確かめる。
 
 pub mod cases;

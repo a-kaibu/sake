@@ -5,6 +5,7 @@ use kome::{Duration, Instant};
 
 /// どの状態からのどの操作でも、音楽の時刻は 0 から終わりの間に留まり、終わりの知らせは着いた後の一度だけ。
 #[kani::proof]
+#[kani::unwind(1)]
 fn midi_playback_steps() {
     let (length, from, anchor, now): (u64, u64, u64, u64) = (kani::any(), kani::any(), kani::any(), kani::any());
     kani::assume(from <= length && anchor <= now);

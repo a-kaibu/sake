@@ -3014,6 +3014,12 @@ kani = "ole_guid_text_capacity"
 domain = "入れ物の大きさの全ての 32 ビットの値。"
 
 [[check]]
+apis = ["quartz!IBasicAudio::put_Volume", "quartz!IBasicAudio::get_Volume", "quartz!IBasicAudio::put_Balance", "quartz!IBasicAudio::get_Balance"]
+clauses = []
+kani = "quartz_audio_answers"
+domain = "音楽の有無と、覚えた音量・頼む音量の全ての 32 ビットの値。"
+
+[[check]]
 apis = ["quartz!IFilterGraph::AddRef"]
 clauses = []
 kani = "ole_reference_added"
@@ -3024,6 +3030,30 @@ apis = ["quartz!IFilterGraph::Release"]
 clauses = []
 kani = "ole_release_count"
 domain = "参照の数の全ての u32"
+
+[[check]]
+apis = ["quartz!IGraphBuilder::RenderFile"]
+clauses = []
+kani = "midi_data_lengths"
+domain = "状態のバイトに続くデータの長さの全ての値。"
+
+[[check]]
+apis = ["quartz!IGraphBuilder::RenderFile"]
+clauses = []
+kani = "midi_division_reads_every_word"
+domain = "一つの刻みの長さの全ての 16 ビットの値。"
+
+[[check]]
+apis = ["quartz!IGraphBuilder::RenderFile"]
+clauses = []
+kani = "midi_variable_numbers"
+domain = "MIDI の可変長の数の全ての五バイト。ファイルの読み込みと答えは graphmidi の縦断試験。"
+
+[[check]]
+apis = ["quartz!IMediaControl::Run", "quartz!IMediaControl::Pause", "quartz!IMediaControl::Stop", "quartz!IMediaControl::GetState", "quartz!IMediaEvent::WaitForCompletion"]
+clauses = []
+kani = "midi_playback_steps"
+domain = "長さ・今の所・時刻の全ての u64 と三つの状態からの一歩。最後のエラーと書く番地は graphmidi の縦断試験。"
 
 [[check]]
 apis = ["sake!ControlProc", "sake!EditProcA"]

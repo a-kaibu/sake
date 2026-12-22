@@ -183,7 +183,7 @@ fn add_ref(ctx: &mut Ctx<'_, '_, Quartz>, (this,): (u32,)) -> Result<Reply, End>
 ///
 /// # 契約
 /// - 拒む: フィルタグラフでないポインタなら `End`
-/// - 後: 参照を一つ減らし、減らした後の数。0 なら鳴っている音楽を止め、全ての面のポインタを空け、最後のエラーを 0 にする @test(sake::guests comgraph::the_default_host_matches_windows) @test(sake::quartz a_song_goes_to_the_host)
+/// - 後: 参照を一つ減らし、減らした後の数。0 なら鳴っている音楽を止め、全ての面のポインタを空け、最後のエラーを 0 にする @test(sake::guests comgraph::the_default_host_matches_windows) @test(sake::quartz quartz::a_song_goes_to_the_host)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — フィルタグラフを忘れた後で区画を空ける途中で止まる
 ///

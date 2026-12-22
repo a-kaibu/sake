@@ -118,7 +118,7 @@ impl Playback {
     /// # 契約
     /// - 後: 再生中なら何も変えない。他は次に鳴る所から鳴り、終わりの知らせを受け取っていない。前の状態と、鳴り始める所を返す (再生中だったなら `None`) @kani(midi_playback_steps) @test(a_playback_follows_the_measured_steps)
     /// - 変える: self.motion
-    pub(super) fn run(&mut self, now: Instant) -> (FilterState, Option<Duration>) {
+    pub(super) const fn run(&mut self, now: Instant) -> (FilterState, Option<Duration>) {
         let before = self.state();
         let from = match self.motion {
             Motion::Running { .. } => return (before, None),

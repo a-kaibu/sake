@@ -72,11 +72,12 @@ static void *query(const char *name, void *object, const GUID *iid) {
 
 static DWORD release(void *object) { return (DWORD)((F1)method(object, 2))(object); }
 
+/* 状態の切り替えが済むまで待った状態 (待たないと、実機は切り替えの途中を答えることがある)。 */
 static void state(const char *name) {
     DWORD word = FILL;
     HRESULT hr;
     SetLastError(MARK);
-    hr = ((FW)method(control, 10))(control, 0, &word);
+    hr = ((FW)method(control, 10))(control, 5000, &word);
     answer(name, hr);
     line(" state", word);
 }

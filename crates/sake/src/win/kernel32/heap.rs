@@ -709,8 +709,8 @@ fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (u32,)) -> Result<Repl
 /// - 後: 空いた範囲と `rest` の最大 (どちらも無ければ 0) @kani(heap_largest_free) @test(sake::guests heapcompact::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 長さはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(impl Iterator<Item = u32>, u32) -> u32)]
-fn largest(free: impl Iterator<Item = u32>, rest: u32) -> u32 {
+#[flux_rs::spec(fn(F, u32) -> u32)]
+fn largest<F: Iterator<Item = u32>>(free: F, rest: u32) -> u32 {
     free.fold(rest, u32::max)
 }
 

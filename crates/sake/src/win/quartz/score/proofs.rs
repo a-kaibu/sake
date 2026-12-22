@@ -4,6 +4,7 @@ use super::{Cursor, Division, Unread, data_len};
 
 /// division のどの 16 ビットの値でも、一つの刻みの長さは 0 で割らずに決まるか、測っていない形として止まる。
 #[kani::proof]
+#[kani::unwind(1)]
 fn midi_division_reads_every_word() {
     let raw: u16 = kani::any();
     let [high, low] = raw.to_be_bytes();
@@ -44,6 +45,7 @@ fn midi_variable_numbers() {
 
 /// データの長さは、プログラムの切り替え (0xC) とチャンネルの圧力 (0xD) だけが 1。
 #[kani::proof]
+#[kani::unwind(1)]
 fn midi_data_lengths() {
     let status: u8 = kani::any();
     assert_eq!(data_len(status), if status >> 4 == 0xC || status >> 4 == 0xD { 1 } else { 2 });

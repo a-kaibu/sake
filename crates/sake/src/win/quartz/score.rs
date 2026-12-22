@@ -128,6 +128,9 @@ impl<'a> Cursor<'a> {
     /// - 後: 中身を返し、その後ろへ進む @test(broken_files_are_refused)
     /// - 変える: self
     /// - 失敗: 変えうる self — 見出しの後ろまで進む
+    ///
+    /// 篩型で絞らない: 名前はどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&mut Self, [u8; 4]) -> Result<Cursor, Unread>)]
     fn chunk(&mut self, name: [u8; 4]) -> Result<Cursor<'a>, Unread> {
         if self.array()? != name {
             return Err(Unread::Broken);
@@ -161,8 +164,8 @@ impl Tracks {
     /// # 契約
     /// - 拒む: 終わりの印が無い、状態の無いデータ、SMF に無い状態のバイト、3 バイトでないテンポなら `Broken` @test(broken_files_are_refused)
     /// - 後: `last` は前の値とこのトラックの最後の出来事の遅い方。テンポの替わる所を足す @test(lengths_follow_the_measured_rules)
-    /// - 変える: self, track
-    /// - 失敗: 変えうる self, track — 読めた所まで進む
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 読めた所まで進む
     fn read(&mut self, mut track: Cursor<'_>) -> Result<(), Unread> {
         let mut tick = 0_u64;
         let mut running = None;
@@ -230,13 +233,18 @@ impl Tracks {
 /// # 契約
 /// - 拒む: 空なら `Empty`、壊れた SMF なら `Broken`、SMF でも RMID の RIFF でもない中身と測っていない形は `Unmeasured`
 /// - 後: 見出しの数だけトラックを同じ頭から並べて鳴らしたときの、最後の出来事の時刻 (形式の番号によらない。数を超えるトラックは読まない) @test(lengths_follow_the_measured_rules) @test(tempo_changes_add_up)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (長さは中で確かめる)
+#[flux_rs::spec(fn(&[u8]) -> Result<Duration, Unread>)]
 pub(super) fn length(file: &[u8]) -> Result<Duration, Unread> {
-    let rest = match file {
-        [] => return Err(Unread::Empty),
-        [b'M', b'T', b'h', b'd', ..] => file,
-        [b'R', b'I', b'F', b'F', _, _, _, _, b'R', b'M', b'I', b'D', b'd', b'a', b't', b'a', _, _, _, _, song @ ..] if song.starts_with(b"MThd") => song,
-        _ => return Err(Unread::Unmeasured(QuartzCase::NotMidi)),
-    };
+    if file.is_empty() {
+        return Err(Unread::Empty);
+    }
+    let wrapped = file.starts_with(b"RIFF") && file.get(8..16) == Some(b"RMIDdata".as_slice());
+    let rest = if wrapped { file.get(20..).unwrap_or(&[]) } else { file };
+    if !rest.starts_with(b"MThd") {
+        return Err(Unread::Unmeasured(QuartzCase::NotMidi));
+    }
     let mut song = Cursor { rest };
     let mut head = song.chunk(*b"MThd")?;
     let _format: [u8; 2] = head.array()?;
@@ -271,7 +279,7 @@ mod tests {
         let mut file = [b"MThd".as_slice(), &6_u32.to_be_bytes(), &format.to_be_bytes(), &count.to_be_bytes(), &division.to_be_bytes()].concat();
         for track in tracks {
             file.extend_from_slice(b"MTrk");
-            file.extend_from_slice(&u32::try_from(track.len()).unwrap_or(u32::MAX).to_be_bytes());
+            file.extend_from_slice(&u32::try_from(track.len()).expect("短いトラック").to_be_bytes());
             file.extend_from_slice(track);
         }
         file
