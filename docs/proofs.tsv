@@ -129,11 +129,13 @@ d3d9_layered_values	1	layer: 任意の 8 ビットの二つの値と、アルフ
 d3d9_level_sizes	1	任意の幅と高さ、段は 0 から 31
 d3d9_lock_rects	1	任意の 32 ビットの座標と大きさ
 d3d9_marker_answers	1	全ての計測の関数の種類と、道具を探したかの両方。最後のエラーの書き込みを除く
+d3d9_operand_counts	1	任意の 32 ビットの命令の語と四つの版
 d3d9_plain_elements	1	任意の要素の二語
 d3d9_present_round_trip	58	任意の 14 語
 d3d9_primitive_corners	1	numbers: 任意の種類と、2 の 30 乗より小さい番号
 d3d9_raster_wraps	1	毎秒 64 枚の、一枚の中の任意の二つの時刻
 d3d9_reference_counts	1	段の面と中身の要らない四つの種類の、任意の参照の数。装置の持つ面と、壊すときの連なりを除く
+d3d9_register_words	1	任意の 32 ビットの語
 d3d9_shader_registers	1	reads: 任意の元の語と、書いた成分・標本の全ての組、読む成分 3 通り
 d3d9_shader_versions	1	任意の 32 ビットの語
 d3d9_single_control	1	任意の 16 ビットの制御語
@@ -260,6 +262,11 @@ fdsa_deletes	1	fdsa の Array::holds: 任意の構造体と番号
 fdsa_inserts	1	fdsa の Array::insert: 任意の構造体と番号。位置の掛け算の比べは数が 12 ビットの範囲
 fdsa_round_trip	17	fdsa の構造体の任意の 16 バイト
 fdsa_starts	1	fdsa の started: 大きさ・伸ばす数・数が 8 ビットの範囲の全ての組と任意の番地
+fiber_acts	1	切り替えと消去のすること。ファイバーの様子の全ての場合。様子の求め方とスタックの入れ替えを除く
+fiber_conversion	1	ファイバーにする・戻す・確かめる答え。今のファイバーの有無と番地、フラグの全ての値。記録を取ることとスレッド環境に書くことを除く
+fiber_flags	1	ファイバーを作るフラグの全ての u32。作ること・切り替えを除く
+fiber_floats	1	離れるファイバーの持つ制御の値。持つかと x87・SSE の全ての値。続けるときの読み込みを除く
+fiber_stack_sizes	1	ファイバーのスタックの確定と予約の大きさ、実行ファイルのヘッダの値の全ての u32。予約の丸めと取ることを除く
 fields_do_not_carry	7	6 バイトの全ての内容、全ての位置・番地・書き方、足し込むかどうか
 fields_never_pass_the_end	8	6 バイトまでの全てのバイト列と全ての位置
 file_attribute_bits_of_files	1	一時ファイルかの両方
@@ -373,6 +380,7 @@ gdi_gradient_channel	1	グラデーションの一つの色: 任意の 16 ビッ
 gdi_halftone_ends	1	網かけの端: 任意の 32 ビットの位置と任意の色、16 ビットの二つの形式と 32 ビット
 gdi_halftone_flags	1	256 の全ての番号
 gdi_halftone_level	4	網かけの明るさ: 三つの表の全ての隣り合う値と、任意の色
+gdi_handle_families	1	任意の 16 ビットの登録の番号の二つと、全ての種類の組。種類の読み取りは任意の 32 ビットの語
 gdi_hatch_in_two_colors	4	2 色の面の網かけ: 任意の二色の色表と、任意の線と背景の色
 gdi_hinted_units	1	任意の 32 ビットの 1/64 画素の座標と四つの形。標本の座標へ端数なく移ること。命令の実行を除く
 gdi_icm_step	1	SetICMMode: 三つの状態、DC の様子の全て、任意の 32 ビットの形
