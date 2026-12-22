@@ -321,6 +321,12 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 体験版 2061 (WinRAR の自己解凍) は riched32.dll を読めれば使用許諾の欄を RichEdit に替え、読めなければ Edit のまま進む。
   4907 は usp10.dll を読み込む。
 
+## 実行ファイルの入口から戻る (guest/entryret.golden、2026-12-22)
+
+- 他のスレッドが動いている間に入口から戻ると、最初のスレッドだけが終わる。TLS の関数は DLL_THREAD_DETACH で呼ばれ、持っていた mutex は WAIT_ABANDONED で解ける。プロセスは続く。
+- 最後のスレッドが開始関数から戻ると、そのスレッドで TLS の関数を DLL_PROCESS_DETACH で呼び、その戻り値でプロセスが終わる。
+- CI の Windows で d3d7dev・d3d7draw が入口から戻ると、約 2,000 回に 1 回、スレッドプールのスレッドが残ってプロセスが終わらなかった (cdb で見ると最初のスレッドは無く、残りは NtWaitForWorkViaWorkerFactory で待つ)。ゲストは ExitProcess で終わる。
+
 ## 待機可能タイマ (guest/waittimer.c、808 で測定)
 
 - CreateWaitableTimerA (名前無し、手動も自動も) は止まって合図の無いタイマを作り、最後のエラーを 0 にする。

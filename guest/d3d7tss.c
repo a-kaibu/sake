@@ -231,7 +231,7 @@ static void uv_case(DEV *dev, SURFACE *rt, const char *tag, DWORD tu, DWORD tv) 
     put("\r\n");
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -408,5 +408,5 @@ int WINAPI entry(void) {
     dev->vtbl->set_texture_stage_state(dev, 0, D3DTSS_MAGFILTER, D3DTFG_POINT);
     uv_case(dev, rt, "filter-point-half", F05, F0375);
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }
