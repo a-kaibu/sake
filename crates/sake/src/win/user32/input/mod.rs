@@ -204,7 +204,7 @@ impl Desktop {
             cursor: centre(screen),
             keys: Keys::default(),
             scans: scans::Scans::default(),
-            pointer: pointer::Pointer::default(),
+            pointer: pointer::Pointer::new(centre(screen)),
             activation: Activation::default(),
             last_active: None,
             zorder: Vec::new(),

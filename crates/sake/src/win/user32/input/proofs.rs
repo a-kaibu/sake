@@ -120,11 +120,13 @@ fn user_mouse_aim() {
 #[kani::unwind(1)]
 fn user_pointer_travel() {
     use super::pointer::{Pointer, Travel, unaccelerated};
-    let mut pointer = Pointer::default();
+    let start = Point { x: kani::any(), y: kani::any() };
+    let mut pointer = Pointer::new(start);
     let to = Point { x: kani::any(), y: kani::any() };
     let more = Travel { x: kani::any(), y: kani::any(), wheel: kani::any() };
     pointer.host_moved(to);
     let read = pointer.travel();
+    assert_eq!(read, Travel { x: unaccelerated(to.x.wrapping_sub(start.x)), y: unaccelerated(to.y.wrapping_sub(start.y)), wheel: 0 });
     pointer.moved(more);
     assert_eq!(pointer.travel().since(read), more);
     let next = Point { x: kani::any(), y: kani::any() };
@@ -159,7 +161,7 @@ fn user_pointer_buttons() {
         1 => Button::Right,
         _ => Button::Middle,
     };
-    let mut pointer = Pointer::default();
+    let mut pointer = Pointer::new(Point { x: 0, y: 0 });
     let mut expected = [0u8; 3];
     for _ in 0..2 {
         let button = any();
