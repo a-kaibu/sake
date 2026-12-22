@@ -4,7 +4,7 @@
 //! IDirect3DResource8 も) に同じ番地を渡す。面と立体の段は IDirect3DResource8 を持たない。
 
 use super::image::{POOL_MANAGED, get_words, put_words};
-use super::object::{Guid, Kind, retain};
+use super::object::{Face, Guid, Kind, retain};
 use super::texture::Layout;
 use super::{D3D_OK, D3d8, NOTFOUND};
 use crate::end::End;
@@ -34,22 +34,22 @@ const IID_RESOURCE: Guid = [0x1B36_BB7B, 0x410A_09B7, 0x147D_45B4, 0x3FB3_D730];
 /// IDirect3DBaseTexture8 の番号。
 const IID_BASE_TEXTURE: Guid = [0xB421_1CFA, 0x4A9F_51B9, 0x99DB_78AB, 0x8E67_BBB2];
 
-impl Kind {
+impl Face {
     /// この種類が QueryInterface で渡すインターフェイスの、IUnknown の他の番号。
     ///
     /// # 契約
     /// - 後: 自分のインターフェイスと、親のインターフェイス @test(sake::guests d3d8caps::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_kind_identities)
-    #[flux_rs::spec(fn(&Self) -> &[Guid])]
-    pub(super) const fn identities(&self) -> &'static [Guid] {
+    #[flux_rs::spec(fn(Self) -> &[Guid])]
+    pub(super) const fn identities(self) -> &'static [Guid] {
         match self {
-            Kind::Factory => &[[0x1DD9_E8DA, 0x4D40_1C77, 0xFE98_CFB0, 0x1295_FFFD]],
-            Kind::Device(_) => &[[0x7385_E5DF, 0x41D5_8FE8, 0xB4D7_B686, 0xCFB6_4785]],
-            Kind::Chain(_) => &[[0x928C_088B, 0x4C6B_76B9, 0x90A5_36A5, 0xCD76_3885]],
-            Kind::Surface(_) | Kind::Level(_) => &[[0xB96E_EBCA, 0x4EA5_B326, 0xF52F_2F88, 0xDD21_E0BA]],
-            Kind::Volume(_) => &[[0xBD73_49F5, 0x42E4_14F1, 0x2397_799C, 0xC040_DB80]],
-            Kind::Vertices(_) => &[[0x8AEE_EAC7, 0x44D4_05F9, 0x0B00_91B5, 0x95CB_F10D], IID_RESOURCE],
-            Kind::Indices(_) => &[[0x0E68_9C9A, 0x44A0_053D, 0x0EDB_929D, 0x860F_753D], IID_RESOURCE],
-            Kind::Texture(texture) => match texture.layout {
+            Face::Factory => &[[0x1DD9_E8DA, 0x4D40_1C77, 0xFE98_CFB0, 0x1295_FFFD]],
+            Face::Device => &[[0x7385_E5DF, 0x41D5_8FE8, 0xB4D7_B686, 0xCFB6_4785]],
+            Face::Chain => &[[0x928C_088B, 0x4C6B_76B9, 0x90A5_36A5, 0xCD76_3885]],
+            Face::Surface => &[[0xB96E_EBCA, 0x4EA5_B326, 0xF52F_2F88, 0xDD21_E0BA]],
+            Face::Volume => &[[0xBD73_49F5, 0x42E4_14F1, 0x2397_799C, 0xC040_DB80]],
+            Face::Vertices => &[[0x8AEE_EAC7, 0x44D4_05F9, 0x0B00_91B5, 0x95CB_F10D], IID_RESOURCE],
+            Face::Indices => &[[0x0E68_9C9A, 0x44A0_053D, 0x0EDB_929D, 0x860F_753D], IID_RESOURCE],
+            Face::Texture(layout) => match layout {
                 Layout::Flat => &[[0xE4CD_D575, 0x4F01_2866, 0xEC7E_2EB1, 0x5893_ECE1], IID_BASE_TEXTURE, IID_RESOURCE],
                 Layout::Cube => &[[0x3EE5_B968, 0x4C34_2ACA, 0x0C7E_B58B, 0x50B7_193D], IID_BASE_TEXTURE, IID_RESOURCE],
                 Layout::Volume => &[[0x4B8A_AAFA, 0x42BA_140F, 0x7E59_3191, 0xAD2E_AAAF], IID_BASE_TEXTURE, IID_RESOURCE],
@@ -86,7 +86,7 @@ pub(super) fn give(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, object: u32, 
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, u32, u32) -> Result<Reply, End>)]
 fn identify(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, iid: u32, out: u32) -> Result<Reply, End> {
     let wanted: Guid = get_words(ctx, api, iid)?;
-    if wanted == IID_UNKNOWN || ctx.dll().object(api, this)?.kind.identities().contains(&wanted) {
+    if wanted == IID_UNKNOWN || ctx.dll().object(api, this)?.kind.face().identities().contains(&wanted) {
         return give(ctx, api, this, out);
     }
     put_words(ctx, api, out, &[0])?;

@@ -124,7 +124,7 @@ impl Shape {
     /// D3DSURFACE_DESC の八語。`size` は見せるバイト数。
     ///
     /// # 契約
-    /// - 後: 形式、D3DRTYPE_SURFACE (1)、使い道、置き場所、`size`、標本の数、幅、高さ @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
+    /// - 後: 形式、D3DRTYPE_SURFACE (1)、使い道、置き場所、`size`、標本の数、幅、高さ @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_descriptions)
     ///
     /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
     #[flux_rs::spec(fn(Self, u32) -> [u32; 8])]
@@ -136,7 +136,7 @@ impl Shape {
     ///
     /// # 契約
     /// - 拒む: [`Self::bytes`] の拒むもの
-    /// - 後: 形式、D3DRTYPE_VOLUME (2)、使い道、置き場所、バイト数、幅、高さ、奥行 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
+    /// - 後: 形式、D3DRTYPE_VOLUME (2)、使い道、置き場所、バイト数、幅、高さ、奥行 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_descriptions)
     /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 語はどの値でも (覚えるだけ)

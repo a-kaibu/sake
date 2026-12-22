@@ -30,7 +30,7 @@ const MODE_FORMATS: [u32; 2] = [22, 23];
 /// EnumAdapterModes の番号の全ての数。
 ///
 /// # 契約
-/// - 後: X8R8G8B8 と R5G6B5 の表示モードの数の和 @test(sake::guests d3d8caps::the_default_host_matches_windows)
+/// - 後: X8R8G8B8 と R5G6B5 の表示モードの数の和 @test(sake::guests d3d8caps::the_default_host_matches_windows) @kani(d3d8_display_modes)
 ///
 /// 篩型で絞らない: 整数を受け取らない (表の行を数えるだけ)
 #[flux_rs::spec(fn() -> u32)]
@@ -42,7 +42,7 @@ pub(super) fn mode_count() -> u32 {
 ///
 /// # 契約
 /// - 拒む: 無い番号なら `None`
-/// - 後: 幅・高さ・更新の速さ・形式 (X8R8G8B8 の全ての後に、同じ大きさの R5G6B5) @test(sake::guests d3d8caps::the_default_host_matches_windows)
+/// - 後: 幅・高さ・更新の速さ・形式 (X8R8G8B8 の全ての後に、同じ大きさの R5G6B5) @test(sake::guests d3d8caps::the_default_host_matches_windows) @kani(d3d8_display_modes)
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32) -> Option<[u32; 4]>)]
@@ -61,7 +61,7 @@ pub(super) fn mode(index: u32) -> Option<[u32; 4]> {
 ///
 /// # 契約
 /// - 拒む: 測っていない種類なら `None`
-/// - 後: 実機の答えと D3DCAPS8 @test(sake::guests d3d8caps::the_default_host_matches_windows)
+/// - 後: 実機の答えと D3DCAPS8 @test(sake::guests d3d8caps::the_default_host_matches_windows) @kani(d3d8_adapter_answers)
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32) -> Option<&Caps>)]
@@ -90,7 +90,7 @@ pub(super) fn device_caps(kind: u32, behavior: u32) -> Option<[u32; CAPS]> {
 ///
 /// # 契約
 /// - 拒む: 測っていない組なら `None`
-/// - 後: 実機の答え @test(sake::guests d3d8caps::the_default_host_matches_windows)
+/// - 後: 実機の答え @test(sake::guests d3d8caps::the_default_host_matches_windows) @kani(d3d8_adapter_answers)
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32, u32, u32, bool) -> Option<Answer>)]
@@ -131,7 +131,7 @@ pub(super) fn creatable(used: (u32, u32), format: u32) -> Option<bool> {
 ///
 /// # 契約
 /// - 拒む: 測っていない組なら `None`
-/// - 後: 実機の答え @test(sake::guests d3d8caps::the_default_host_matches_windows)
+/// - 後: 実機の答え @test(sake::guests d3d8caps::the_default_host_matches_windows) @kani(d3d8_adapter_answers)
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32, u32, u32, u32) -> Option<Answer>)]
@@ -145,7 +145,7 @@ pub(super) fn depth_match(kind: u32, display: u32, target: u32, depth: u32) -> O
 ///
 /// # 契約
 /// - 拒む: 測っていない組なら `None`
-/// - 後: 実機の答え @test(sake::guests d3d8caps::the_default_host_matches_windows)
+/// - 後: 実機の答え @test(sake::guests d3d8caps::the_default_host_matches_windows) @kani(d3d8_adapter_answers)
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(u32, u32, bool, u32) -> Option<Answer>)]

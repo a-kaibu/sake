@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::{chains, copies, guards, lending};
+use super::{arms, chains, copies, guards, lending};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -177,6 +177,8 @@ fn collected_default(repo: &mut Repo) {
 
 pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     advancing,
+    arms::lending,
+    arms::looped,
     borrowed_loop,
     chains::coloured,
     chains::deep,

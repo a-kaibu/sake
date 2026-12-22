@@ -67,7 +67,7 @@ pub(super) struct Texture {
     /// 全ての段を置いたゲストのメモリの先頭。
     pub(super) memory: Option<Va>,
     /// 使う最も細かい段。
-    lod: u32,
+    pub(super) lod: u32,
     /// SYSTEMMEM の平らなテクスチャの、書き換えた所。
     pub(super) dirty: Vec<Dirty<Area>>,
     /// 渡した段の面と立体の段。

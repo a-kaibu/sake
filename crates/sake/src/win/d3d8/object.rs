@@ -25,6 +25,9 @@ use crate::win::ctx::Ctx;
 use crate::win::ole32::com::Interface;
 use crate::win::state;
 
+#[cfg(kani)]
+mod proofs;
+
 /// 私有のデータの番号 (GUID の四語)。
 pub(super) type Guid = [u32; 4];
 
@@ -77,31 +80,110 @@ pub(super) enum Kind {
     Indices(Buffer),
 }
 
+/// COM のインターフェイス。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Face {
+    /// IDirect3D8。
+    Factory,
+    /// IDirect3DDevice8。
+    Device,
+    /// IDirect3DSwapChain8。
+    Chain,
+    /// IDirect3DSurface8。
+    Surface,
+    /// IDirect3DVolume8。
+    Volume,
+    /// IDirect3DTexture8・IDirect3DCubeTexture8・IDirect3DVolumeTexture8。
+    Texture(Layout),
+    /// IDirect3DVertexBuffer8。
+    Vertices,
+    /// IDirect3DIndexBuffer8。
+    Indices,
+}
+
 impl Kind {
-    /// この種類のオブジェクトの関数の表。作る所は表を選ばず、種類がただ一つに決める。
+    /// この種類のオブジェクトのインターフェイス。
     ///
     /// # 契約
-    /// - 後: 種類のインターフェイスの表 @test(sake::guests d3d8init::the_default_host_matches_windows) @kani(d3d8_kind_interfaces)
-    #[flux_rs::spec(fn(&Self) -> &Interface)]
-    pub(super) const fn interface(&self) -> &'static Interface {
+    /// - 後: 種類がただ一つに決めるインターフェイス @test(sake::guests d3d8init::the_default_host_matches_windows) @kani(d3d8_kind_interfaces)
+    #[flux_rs::spec(fn(&Self) -> Face)]
+    pub(super) const fn face(&self) -> Face {
         match self {
-            Kind::Factory => &vtables::IDIRECT3D8,
-            Kind::Device(_) => &vtables::IDIRECT3DDEVICE8,
-            Kind::Chain(_) => &vtables::IDIRECT3DSWAPCHAIN8,
-            Kind::Surface(_) | Kind::Level(_) => &vtables::IDIRECT3DSURFACE8,
-            Kind::Volume(_) => &vtables::IDIRECT3DVOLUME8,
-            Kind::Texture(texture) => match texture.layout {
-                Layout::Flat => &vtables::IDIRECT3DTEXTURE8,
-                Layout::Cube => &vtables::IDIRECT3DCUBETEXTURE8,
-                Layout::Volume => &vtables::IDIRECT3DVOLUMETEXTURE8,
-            },
-            Kind::Vertices(_) => &vtables::IDIRECT3DVERTEXBUFFER8,
-            Kind::Indices(_) => &vtables::IDIRECT3DINDEXBUFFER8,
+            Kind::Factory => Face::Factory,
+            Kind::Device(_) => Face::Device,
+            Kind::Chain(_) => Face::Chain,
+            Kind::Surface(_) | Kind::Level(_) => Face::Surface,
+            Kind::Volume(_) => Face::Volume,
+            Kind::Texture(texture) => Face::Texture(texture.layout),
+            Kind::Vertices(_) => Face::Vertices,
+            Kind::Indices(_) => Face::Indices,
         }
     }
 }
 
+impl Face {
+    /// 関数の表。作る所は表を選ばない。
+    ///
+    /// # 契約
+    /// - 後: インターフェイスの表 @test(sake::guests d3d8init::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(Self) -> &Interface)]
+    const fn interface(self) -> &'static Interface {
+        match self {
+            Face::Factory => &vtables::IDIRECT3D8,
+            Face::Device => &vtables::IDIRECT3DDEVICE8,
+            Face::Chain => &vtables::IDIRECT3DSWAPCHAIN8,
+            Face::Surface => &vtables::IDIRECT3DSURFACE8,
+            Face::Volume => &vtables::IDIRECT3DVOLUME8,
+            Face::Texture(Layout::Flat) => &vtables::IDIRECT3DTEXTURE8,
+            Face::Texture(Layout::Cube) => &vtables::IDIRECT3DCUBETEXTURE8,
+            Face::Texture(Layout::Volume) => &vtables::IDIRECT3DVOLUMETEXTURE8,
+            Face::Vertices => &vtables::IDIRECT3DVERTEXBUFFER8,
+            Face::Indices => &vtables::IDIRECT3DINDEXBUFFER8,
+        }
+    }
+}
+
+/// 参照を一つ減らした後。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Lowered {
+    /// 残りの参照の数。
+    refs: u32,
+    /// 参照も留めも無くなり、消すか。
+    gone: bool,
+    /// 参照を返す持ち主。
+    owner: Option<u32>,
+}
+
 impl Object {
+    /// 参照を一つ増やす。
+    ///
+    /// # 契約
+    /// - 拒む: 数があふれれば `None`
+    /// - 後: 増やした後の数と、0 から 1 になったなら参照を一つ取る持ち主 @test(sake::guests d3d8init::the_default_host_matches_windows) @kani(d3d8_reference_counts)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (返すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Option<(u32, Option<u32>)>)]
+    fn raise(&mut self) -> Option<(u32, Option<u32>)> {
+        self.refs = self.refs.checked_add(1)?;
+        Some((self.refs, if self.refs == 1 { self.owner } else { None }))
+    }
+
+    /// 参照を一つ減らす。
+    ///
+    /// # 契約
+    /// - 拒む: 参照が無ければ `None`
+    /// - 後: 減らした後の数、消すか、1 から 0 になったなら参照を返す持ち主 @test(sake::guests d3d8init::the_default_host_matches_windows) @kani(d3d8_reference_counts)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    #[flux_rs::spec(fn(&mut Self) -> Option<Lowered>)]
+    fn lower(&mut self) -> Option<Lowered> {
+        self.refs = self.refs.checked_sub(1)?;
+        let last = self.refs == 0;
+        Some(Lowered { refs: self.refs, gone: last && self.pins == 0, owner: if last { self.owner } else { None } })
+    }
+
     /// アプリが参照を持っているか。
     ///
     /// # 契約
@@ -355,7 +437,7 @@ impl D3d8 {
 /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, u32, Option<u32>, Kind) -> Result<u32, End>)]
 pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d8>, refs: u32, owner: Option<u32>, kind: Kind) -> Result<u32, End> {
-    let addr = ctx.com_object(kind.interface())?;
+    let addr = ctx.com_object(kind.face().interface())?;
     ctx.dll_mut().objects.insert(addr, Object { refs, pins: 0, owner, private: BTreeMap::new(), priority: 0, kind });
     if let (Some(owner), 1..) = (owner, refs) {
         retain(ctx.dll_mut(), "Direct3DCreate8", owner)?;
@@ -375,10 +457,8 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, D3d8>, refs: u32, owner: Option<u
 #[flux_rs::spec(fn(&mut D3d8, &str, u32) -> Result<u32, End>)]
 pub(super) fn retain(d3d: &mut D3d8, api: &'static str, this: u32) -> Result<u32, End> {
     let this = d3d.counted(this);
-    let object = d3d.object_mut(api, this)?;
-    object.refs = object.refs.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-    let refs = object.refs;
-    if let (1, Some(owner)) = (refs, object.owner) {
+    let (refs, owner) = d3d.object_mut(api, this)?.raise().ok_or(End::Limit(Resource::Objects))?;
+    if let Some(owner) = owner {
         retain(d3d, api, owner)?;
     }
     Ok(refs)
@@ -396,19 +476,14 @@ pub(super) fn retain(d3d: &mut D3d8, api: &'static str, this: u32) -> Result<u32
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32) -> Result<u32, End>)]
 pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<u32, End> {
     let this = ctx.dll().counted(this);
-    let object = ctx.dll_mut().object_mut(api, this)?;
-    object.refs = object.refs.checked_sub(1).ok_or(unsupported(api, D3d8Case::NotDirect3dObject))?;
-    let (refs, pins, owner) = (object.refs, object.pins, object.owner);
-    if refs > 0 {
-        return Ok(refs);
-    }
-    if pins == 0 {
+    let lowered = ctx.dll_mut().object_mut(api, this)?.lower().ok_or(unsupported(api, D3d8Case::NotDirect3dObject))?;
+    if lowered.gone {
         destroy(ctx, api, this)?;
     }
-    if let Some(owner) = owner {
+    if let Some(owner) = lowered.owner {
         drop_reference(ctx, api, owner)?;
     }
-    Ok(0)
+    Ok(lowered.refs)
 }
 
 /// オブジェクト `this` を参照の数に現れずに留める。

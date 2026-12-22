@@ -48,12 +48,12 @@ fn give_bound(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, key: Ke
 ///
 /// # 契約
 /// - 拒む: 小さくなければ `api` の `End`
-/// - 後: `index` は `count` 未満 @test(sake::guests d3d8state::the_default_host_matches_windows)
+/// - 後: `index` は `count` 未満 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_state_numbers)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&str, u32, u32) -> Result<(), End>)]
-fn within(api: &'static str, index: u32, count: u32) -> Result<(), End> {
+pub(super) fn within(api: &'static str, index: u32, count: u32) -> Result<(), End> {
     if index < count { Ok(()) } else { Err(unsupported(api, D3d8Case::StateNumber)) }
 }
 

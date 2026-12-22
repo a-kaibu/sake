@@ -49,6 +49,38 @@ pub(super) fn lowest_free<T>(used: &BTreeMap<u32, T>, first: u32, step: u32) -> 
     Some(candidate)
 }
 
+/// 記録した塊 `values` の番号の、状態 `state` での今の値。
+///
+/// # 契約
+/// - 後: `values` の番号ごとの今の値。値の無い番号は抜ける @test(sake::guests d3d8state::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&Values, &State) -> Values)]
+fn recorded(values: &Values, state: &State) -> Values {
+    let mut now = Values::new();
+    for key in values.keys() {
+        if let Some(words) = state.value(*key) {
+            now.insert(*key, words.to_vec());
+        }
+    }
+    now
+}
+
+/// 種類 `kind` の塊が覚える、状態 `state` の今の値。
+///
+/// # 契約
+/// - 後: 据えた番号のうち、種類の覆う番号の今の値 @test(sake::guests d3d8state::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 種類はどの値でも (無い種類は何も覆わない)
+#[flux_rs::spec(fn(u32, &State) -> Values)]
+fn covered(kind: u32, state: &State) -> Values {
+    let mut now = Values::new();
+    for (key, words) in &state.values {
+        if key.covered(kind) {
+            now.insert(*key, words.clone());
+        }
+    }
+    now
+}
+
 impl Block {
     /// 状態 `state` の今の値で覚え直した値。
     ///
@@ -56,24 +88,10 @@ impl Block {
     /// - 後: 記録した塊なら覚えている番号の、種類の塊なら種類の覆う据えた番号の、今の値 @test(sake::guests d3d8state::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self, &State) -> Values)]
     fn captured(&self, state: &State) -> Values {
-        let mut values = Values::new();
         match self.scope {
-            Scope::Recorded => {
-                for key in self.values.keys() {
-                    if let Some(words) = state.value(*key) {
-                        values.insert(*key, words.to_vec());
-                    }
-                }
-            }
-            Scope::Kind(kind) => {
-                for (key, words) in &state.values {
-                    if key.covered(kind) {
-                        values.insert(*key, words.clone());
-                    }
-                }
-            }
+            Scope::Recorded => recorded(&self.values, state),
+            Scope::Kind(kind) => covered(kind, state),
         }
-        values
     }
 
     /// 塊を当てると据える値。`now` は装置の今の値。

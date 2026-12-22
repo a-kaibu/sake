@@ -26,13 +26,13 @@ const USAGES: u32 = 0x3F8;
 #[derive(Debug)]
 pub(super) struct Buffer {
     /// 使い道 (D3DUSAGE_*)。
-    usage: u32,
+    pub(super) usage: u32,
     /// 置き場所 (D3DPOOL)。
     pub(super) pool: u32,
     /// バイト数。
-    length: u32,
+    pub(super) length: u32,
     /// 頂点の形 (D3DFVF_*) か、番号の形式 (D3DFORMAT)。
-    form: u32,
+    pub(super) form: u32,
     /// 中身の先頭。
     pub(super) base: Va,
 }

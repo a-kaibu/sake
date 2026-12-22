@@ -313,7 +313,7 @@ pub(super) fn get_clip_status(ctx: &mut Ctx<'_, '_, D3d8>, (this, out): (u32, u3
 ///
 /// # 契約
 /// - 拒む: 描く先の外へ出る矩形なら `None`
-/// - 後: 遠い方の奥行が近い方以下なら、近い方に 0.001 を足した奥行にした語 @test(sake::guests d3d8state::the_default_host_matches_windows)
+/// - 後: 遠い方の奥行が近い方以下なら、近い方に 0.001 を足した奥行にした語 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_views)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
 #[flux_rs::spec(fn([u32; 6], (u32, u32)) -> Option<[u32; 6]>)]

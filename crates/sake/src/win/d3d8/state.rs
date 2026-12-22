@@ -85,7 +85,7 @@ impl Key {
     ///
     /// # 契約
     /// - 拒む: 初めの無い状態 (ビューポート・光) と、読めない描画の状態なら `None`
-    /// - 後: 実機の初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    /// - 後: 実機の初めの値 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_initial_values)
     ///
     /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(Self) -> Option<&[u32]>)]
@@ -106,7 +106,7 @@ impl Key {
     /// 塊の種類 `kind` (D3DSTATEBLOCKTYPE) が覚えて戻す状態か。
     ///
     /// # 契約
-    /// - 後: 全て (1) は全ての状態、画素 (2) は画素の描画の状態と段の状態と画素シェーダー、頂点 (3) は頂点の描画の状態と段の状態と光と頂点シェーダー。実機の記されていない番号と戻さない番号は偽 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    /// - 後: 全て (1) は全ての状態、画素 (2) は画素の描画の状態と段の状態と画素シェーダー、頂点 (3) は頂点の描画の状態と段の状態と光と頂点シェーダー。実機の記されていない番号と戻さない番号は偽 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_block_kinds)
     ///
     /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(Self, u32) -> bool)]
@@ -185,17 +185,18 @@ impl State {
         self.value(key).and_then(|words| words.get(at)).copied().unwrap_or(0)
     }
 
-    /// 値 `words` を置く表。
+    /// 値 `words` を状態 `key` に置く。塊を記録していればその塊へ、いなければ装置の値へ。
     ///
     /// # 契約
-    /// - 後: 塊を記録していればその塊、いなければ装置の値 @test(sake::guests d3d8state::the_default_host_matches_windows)
+    /// - 拒む: 前に置いてあった値が無ければ `None`
+    /// - 後: 値が置かれ、前に置いてあった値 @test(sake::guests d3d8state::the_default_host_matches_windows)
     /// - 変える: self
-    #[flux_rs::spec(fn(&mut Self) -> &mut Values)]
-    const fn open(&mut self) -> &mut Values {
-        match self.recording {
-            Some(ref mut values) => values,
-            None => &mut self.values,
-        }
+    /// - 失敗: 変えうる self — 値はいつも置く
+    ///
+    /// 篩型で絞らない: 番号と語はどの値でも (表に置くだけ)
+    #[flux_rs::spec(fn(&mut Self, Key, Vec<u32>) -> Option<Vec<u32>>)]
+    fn put(&mut self, key: Key, words: Vec<u32>) -> Option<Vec<u32>> {
+        self.recording.as_mut().unwrap_or(&mut self.values).insert(key, words)
     }
 }
 
@@ -213,7 +214,7 @@ pub(super) fn set_value(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: 
     if let Some(object) = key.held(&words) {
         pin(ctx.dll_mut(), api, object)?;
     }
-    let old = ctx.dll_mut().device_mut(api, device)?.state.open().insert(key, words);
+    let old = ctx.dll_mut().device_mut(api, device)?.state.put(key, words);
     release_values(ctx, api, old.map(|words| (key, words)))
 }
 

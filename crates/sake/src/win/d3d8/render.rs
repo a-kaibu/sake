@@ -61,12 +61,12 @@ pub(super) fn get_render_state(ctx: &mut Ctx<'_, '_, D3d8>, (this, state, out): 
 ///
 /// # 契約
 /// - 拒む: 段が 8、状態が 30 からなら `api` の `End`
-/// - 後: 状態の番号 @test(sake::guests d3d8state::the_default_host_matches_windows)
+/// - 後: 状態の番号 @test(sake::guests d3d8state::the_default_host_matches_windows) @kani(d3d8_state_numbers)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
 #[flux_rs::spec(fn(&str, u32, u32) -> Result<Key, End>)]
-fn stage_key(api: &'static str, stage: u32, state: u32) -> Result<Key, End> {
+pub(super) fn stage_key(api: &'static str, stage: u32, state: u32) -> Result<Key, End> {
     if stage < STAGE_COUNT && state < STAGE_STATES { Ok(Key::Stage(stage, state)) } else { Err(unsupported(api, D3d8Case::StateNumber)) }
 }
 
