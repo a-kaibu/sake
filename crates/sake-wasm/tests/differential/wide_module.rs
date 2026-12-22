@@ -58,7 +58,7 @@ fn read(mut cx: Caller<'_, Host>, addr: i64, size: i32) -> i32 {
     host.calls = host.calls.strict_add(1);
     let len = host.ram.bytes.len();
     host.ram.bytes.copy_from_slice(&memory[region()..][..len]);
-    let mut bytes = [0u8; 16];
+    let mut bytes = [0u8; 32];
     let size = usize::try_from(size).unwrap();
     if host.ram.load(Addr64::new(addr.cast_unsigned()), &mut bytes[..size]).is_err() {
         return 1;
@@ -70,7 +70,7 @@ fn read(mut cx: Caller<'_, Host>, addr: i64, size: i32) -> i32 {
 /// 書き込みの import。
 fn write(mut cx: Caller<'_, Host>, addr: i64, size: i32) -> i32 {
     let (state, guest) = (cx.data().state.unwrap(), cx.data().guest.unwrap());
-    let mut bytes = [0u8; 16];
+    let mut bytes = [0u8; 32];
     let size = usize::try_from(size).unwrap();
     state.read(&cx, usize::try_from(abi::SCRATCH).unwrap(), &mut bytes[..size]).unwrap();
     let (memory, host) = guest.data_and_store_mut(&mut cx);
