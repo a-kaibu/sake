@@ -3,7 +3,9 @@
  * ID3D11ShaderReflection と、そこから取れる定数バッファ・変数・型の方法の答えを全て書く。
  */
 #include "out.h"
+#ifndef NO_SHADERS
 #include "d3dshaders.h"
+#endif
 
 IMPORT DWORD WINAPI D3DReflect(const void *data, DWORD size, const void *iid, void **reflector);
 
