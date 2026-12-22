@@ -15,7 +15,7 @@ cases! {
         DrawnDepthFormat = "16 ビット以外の深度の面への描画",
         DrawnTextureFormat = "アルファだけ・明るさ・傾き・YUV・DXT などのテクスチャの描画",
         DrawVertexBufferOtherFvf = "D3DFVF_TLVERTEX でも XYZ 系でもない頂点バッファの描画",
-        EnumFlagsOrFilter = "旗か絞り込みの記述のある列挙",
+        EnumFlagsOrFilter = "旗か、幅と高さの他の欄で絞り込む記述か、測っていない版の絞り込みのある列挙",
         ExclusiveEvaluate = "排他での評価",
         DuplicateWithAttachments = "深度の面の付いた面と、Flip の連鎖の裏の面と、ミップマップの下の段の DuplicateSurface",
         ExclusiveNullWindow = "排他レベルの NULL の hWnd",

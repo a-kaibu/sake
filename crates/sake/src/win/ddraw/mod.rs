@@ -15,6 +15,7 @@ mod make;
 pub(crate) mod faces;
 mod gamma;
 mod lineup;
+pub(crate) mod modes;
 mod needs;
 pub mod d3d;
 pub mod blit;

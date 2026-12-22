@@ -132,7 +132,7 @@ impl Windows {
                 self.kernel32.heaps.release_block(at);
                 Ok(())
             }
-            Kind::Exception | Kind::Unwind | Kind::Final | Kind::Called => Ok(()),
+            Kind::Exception | Kind::Unwind | Kind::Final | Kind::Called | Kind::Fatal => Ok(()),
         }
     }
 }

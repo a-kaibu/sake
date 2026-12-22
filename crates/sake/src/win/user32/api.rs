@@ -12,7 +12,7 @@ use super::input::api::{get_async_key_state, get_active_window, get_focus, get_k
 use super::input::foreground::{get_foreground_window, set_foreground_window};
 use super::input::cursor::{clip_cursor, get_cursor_pos, set_cursor_pos};
 use super::input::focus::set_focus;
-use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window, window_from_dc};
+use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, redraw_window, release_dc, update_window, window_from_dc};
 use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer};
 use super::{Encoding, Hwnd, Window, class_key};
 use crate::end::End;
@@ -25,7 +25,7 @@ use crate::win::{Env, Reply, Windows, state};
 use kome::{ProcessId, ThreadId};
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 44] = [
+pub static APIS: [Api; 45] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -66,6 +66,7 @@ pub static APIS: [Api; 44] = [
     api!(User32, "BeginPaint", begin_paint),
     api!(User32, "EndPaint", end_paint),
     api!(User32, "InvalidateRect", invalidate_rect),
+    api!(User32, "RedrawWindow", redraw_window),
     api!(User32, "UpdateWindow", update_window),
     api!(User32, "RegisterClassExW", register_class_ex_w, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetClassInfoExA", get_class_info_ex_a),
@@ -235,8 +236,8 @@ pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8
 }
 
 /// # 契約
-/// - 拒む: W で登録したクラス、NULL のモジュール (システムのクラスを問う)、ゲストのクラスに無い今在る RichEdit のクラスの名前、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
-/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
+/// - 拒む: W で登録したクラス、NULL のモジュールで問うたアトム、[`super::sysclass::fields`] の拒むシステムのクラス、ゲストのクラスに無い今在る RichEdit のクラスの名前、SetClassLongA で替えたアイコンのクラス、メニューの名前のあるクラス、256 バイトを超える名前、WNDCLASSA を書けなければ `End`。名前を読めなければ access violation
+/// - 後: モジュールと名前 (大文字と小文字を区別しない) かアトムでゲストのクラスを、無ければ名前でシステムのクラスを引き、在れば WNDCLASSA (名前のポインタは問うたもの、メニューの名前の無いクラスなので NULL、クラスの追加のバイトは 0) を書いてアトムを返す。最後のエラーは変えない。無ければ WNDCLASSA を書かずに ERROR_CLASS_DOES_NOT_EXIST で 0 (guest/delphiapp.golden) @test(the_delphiapp_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 名前を読むか最後のエラーを書く途中で止まる。クラスは変えない
 ///
@@ -244,14 +245,16 @@ pub(super) fn module_class(ctx: &Ctx<'_, '_, User>, api: &'static str, key: &[u8
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32)) -> Result<Reply, End>)]
 fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetClassInfoA";
-    if instance == 0 {
-        return Err(unsupported(API, User32Case::NullModuleSystemClass));
-    }
     let found = match name(ctx, API, class_name)? {
         Ok(Ok(text)) => {
             let key = class_key(text);
-            module_class(ctx, API, &key, instance)?
+            let own = module_class(ctx, API, &key, instance)?;
+            if own.is_none() && let Some((atom, fields)) = super::sysclass::fields(ctx, API, &key, instance, class_name)? {
+                return write_class_info(ctx, wc, atom, fields);
+            }
+            own
         }
+        Ok(Err(_)) if instance == 0 => return Err(unsupported(API, User32Case::NullModuleSystemClass)),
         Ok(Err(atom)) => ctx.dll().local.classes.get(&atom).filter(|class| class.instance == instance).map(|class| class.atom),
         Err(reply) => return Ok(reply),
     };
@@ -267,9 +270,23 @@ fn get_class_info_a(ctx: &mut Ctx<'_, '_, User>, (instance, class_name, wc): (u3
     }
     let fields = [class.style, class.proc_addr, 0, class.window_extra, class.instance, class.icon, class.cursor, class.background, 0, class_name];
     let atom = class.atom;
+    write_class_info(ctx, wc, atom, fields)
+}
+
+/// GetClassInfoA の見つけた答え: WNDCLASSA の 10 語 `fields` を `wc` に書いてアトムを返す。
+///
+/// # 契約
+/// - 拒む: 書けない番地なら `End`
+/// - 後: 10 語を書いてアトム。最後のエラーは変えない @test(sake::guests sysclass::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書くためにゲストのメモリを借りた後で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (ゲストのメモリへ書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u32, u16, [u32; 10]) -> Result<Reply, End>)]
+fn write_class_info(ctx: &mut Ctx<'_, '_, User>, wc: u32, atom: u16, fields: [u32; 10]) -> Result<Reply, End> {
     let bytes: Vec<u8> = crate::guest::le_bytes(&fields);
     if abi::write_bytes(ctx.core().process, ctx.env(), Va::new(wc), &bytes).or_fault()?.is_err() {
-        return Err(unsupported(API, User32Case::UnwritableWndClassA));
+        return Err(unsupported("GetClassInfoA", User32Case::UnwritableWndClassA));
     }
     Ok(Reply::Return(u32::from(atom)))
 }
@@ -296,6 +313,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::Create { hwnd, step } => super::create::create_step(&mut Ctx::new(win, env, at), thread, hwnd, step, result, contents),
         Then::Clipboard(step) => super::clipboard::returned(&mut Ctx::new(win, env, at), *step),
         Then::Destroy { hwnd, step, done } => super::destroy::destroy_step(&mut Ctx::new(win, env, at), thread, hwnd, step, done),
+        Then::FromPoint { hwnd, pt } => super::frompoint::answered(&Ctx::new(win, env, at), hwnd, pt, result),
         Then::Dialog { hwnd, step } => super::dialog::step(&mut Ctx::new(win, env, at), thread, hwnd, step, result),
         Then::DefDlg { hwnd, message, wparam, lparam } => super::dialog::def_dlg_returned(&mut Ctx::new(win, env, at), hwnd, message, wparam, lparam, result),
         Then::Sequence => super::seq::returned(&mut Ctx::new(win, env, at), thread, result, contents),
@@ -305,7 +323,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::D3dEnum { target, context, next } => crate::win::ddraw::d3d::returned(thread, target, context, next, result),
         Then::D3dEnumFormats { target, context, next } => crate::win::ddraw::d3d::returned_formats(thread, target, context, next, result),
         Then::DDrawEnumSurfaces(walk) => crate::win::ddraw::search::enum_surfaces_returned(&mut Ctx::new(win, env, at), walk, result),
-        Then::DDrawEnumModes { target, context, next, listing } => crate::win::ddraw::query::enum_modes_returned(target, context, next, listing, result),
+        Then::DDrawEnumModes { target, context, next, listing } => crate::win::ddraw::modes::enum_modes_returned(target, context, next, listing, result),
         Then::Texts { target, rest } => Ok(crate::win::kernel32::text_calls::returned(target, rest, result)),
         Then::Fonts => crate::win::gdi32::text::fontlist::returned(&mut win.gdi32, win.core.code_page, thread, result),
         Then::ImageListRead(reading) => crate::win::comctl32::imagelist::read_returned(&mut Ctx::new(win, env, at), *reading, result, contents),

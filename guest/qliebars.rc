@@ -1,0 +1,2 @@
+// guest/qliebars.c の資源 (guest/qlieform.rc と同じ manifest)。
+#include "qlieform.rc"

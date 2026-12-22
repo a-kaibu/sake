@@ -14,6 +14,8 @@ use crate::win::ddraw::Ddraw;
 use crate::win::dsound::api::CLASS_E_NOAGGREGATION;
 use crate::guest::{Va, host_len};
 use crate::win::api::{Api, api, unsupported};
+use crate::run::CodePage;
+use crate::win::callback::{Arg, Callback, Then};
 use crate::win::user32::Hwnd;
 use crate::win::{Reply, state};
 
@@ -21,12 +23,52 @@ use super::vtables::{IDIRECTDRAWCLIPPER, IDIRECTDRAWPALETTE};
 use super::query::surface_from_dc;
 
 /// 実装している ddraw の関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
+    api!(Ddraw, "DirectDrawEnumerateA", direct_draw_enumerate_a),
     api!(Ddraw, "DirectDrawCreate", direct_draw_create),
     api!(Ddraw, "DirectDrawCreateClipper", direct_draw_create_clipper),
     api!(Ddraw, "DirectDrawCreateEx", direct_draw_create_ex),
     api!(Ddraw, "GetSurfaceFromDC", surface_from_dc),
 ];
+
+/// 最初の表示の装置の説明 (Windows 実機 guest/ddenuma.golden・ddenuma.ja-golden。日本語は CP932 の「プライマリ ディスプレイ ドライバー」)。
+const PRIMARY_ENGLISH: &[u8] = b"Primary Display Driver\0";
+const PRIMARY_JAPANESE: &[u8] = b"\x83\x76\x83\x89\x83\x43\x83\x7d\x83\x8a \x83\x66\x83\x42\x83\x58\x83\x76\x83\x8c\x83\x43 \x83\x68\x83\x89\x83\x43\x83\x6f\x81\x5b\0";
+/// 最初の表示の装置の名前。
+const PRIMARY_NAME: &[u8] = b"display\0";
+
+/// コードページ `page` の Windows の、最初の表示の装置の説明 (終わりの 0 を含む)。
+///
+/// # 契約
+/// - 後: 1252 は英語、932 は日本語 @test(sake::guests ddenuma::the_default_host_matches_windows) @kani(ddraw_primary_description)
+///
+/// 篩型で絞らない: コードページのどちらでも (選ぶだけ)
+#[flux_rs::spec(fn(CodePage) -> &[u8])]
+pub(super) const fn primary_description(page: CodePage) -> &'static [u8] {
+    match page {
+        CodePage::Western => PRIMARY_ENGLISH,
+        CodePage::Japanese => PRIMARY_JAPANESE,
+    }
+}
+
+/// DirectDrawEnumerateA — 最初の表示の装置だけを呼び返しに渡す。
+///
+/// # 契約
+/// - 拒む: なし
+/// - 後: 呼び返しが NULL なら DDERR_INVALIDPARAMS。他は GUID に NULL、プロセスのコードページの言語の説明、名前 display、`context` で一度だけ呼び、その答えに関わらず DD_OK。最後のエラーは変えない @test(sake::guests ddenuma::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32)) -> Result<Reply, End>)]
+fn direct_draw_enumerate_a(ctx: &mut Ctx<'_, '_, Ddraw>, (callback, context): (u32, u32)) -> Result<Reply, End> {
+    if callback == 0 {
+        return Ok(Reply::Return(DDERR_INVALIDPARAMS));
+    }
+    let description = primary_description(ctx.core().code_page);
+    let args = vec![Arg::Value(0), Arg::Block(description.to_vec()), Arg::Block(PRIMARY_NAME.to_vec()), Arg::Value(context)];
+    Ok(Reply::Call(Callback { target: callback, args, then: Then::Value(DD_OK) }))
+}
 
 pub(super) const DD_OK: u32 = 0;
 pub(super) const E_NOTIMPL: u32 = 0x8000_4001;

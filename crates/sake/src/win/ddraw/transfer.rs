@@ -371,7 +371,7 @@ fn read_fx(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, flags: u32, fx: u32)
 /// - 拒む: 面でないハンドル、読めない引数、`to_primary` の拒む主面への転送なら `End`。
 ///   ほかは次の順に最初に当たるエラー: `read_fx` の誤り、Lock か DC の残る面は DDERR_SURFACEBUSY、[`plan`] の誤り、リストの無いクリッパは DDERR_NOCLIPLIST、
 ///   転送先の空か面の外の矩形は DDERR_INVALIDRECT、転送元の無い鏡映は DDERR_EXCEPTION、転送元の空か面の外の矩形は DDERR_INVALIDRECT、
-///   ほかは [`send`] の答え
+///   ほかは [`hand_over`] の答え
 /// - 後: 主面ならクリッパのウィンドウへ、オフスクリーンなら面へ、転送元の矩形を [`blit::stretch`] の規則で写すか、値で塗って DD_OK @test(sake::guests ddmix::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数を読むために借りるか、書く途中で止まる
@@ -414,7 +414,7 @@ pub(super) fn blt(ctx: &mut Ctx<'_, '_, Ddraw>, (this, dest, source, from, flags
         return Ok(Reply::Return(DDERR_INVALIDRECT));
     }
     match work {
-        Work::Copy { mirror, key } => send(ctx, API, (this, source), Sent { from, to, mirror, key }, &clip),
+        Work::Copy { mirror, key } => hand_over(ctx, API, (this, source), Sent { from, to, mirror, key }, &clip),
         // 転送元を見ないラスター演算。転送元の矩形は確かめる。
         Work::Paint(value) => fill(ctx, this, to, value, &clip),
         Work::MirrorOfNothing => Err(state("転送元のある、転送元の無い鏡映")),
@@ -480,7 +480,7 @@ fn refused(api: &'static str, refusal: Refusal) -> Result<Reply, End> {
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, (u32, u32), Sent, &Clip) -> Result<Reply, End>)]
-fn send(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, u32), sent: Sent, clip: &Clip) -> Result<Reply, End> {
+fn hand_over(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, (this, source): (u32, u32), sent: Sent, clip: &Clip) -> Result<Reply, End> {
     let Sent { from, to, mirror, key } = sent;
     let (target, origin) = (surface(ctx.dll(), api, this)?, surface(ctx.dll(), api, source)?);
     let (onto, side) = (Side::of(target), Side::of(origin));
@@ -745,7 +745,7 @@ pub(super) fn fast_key(flags: u32, source: Option<u32>) -> Result<Option<u32>, u
 /// # 契約
 /// - 拒む: 主面、読めない引数なら `End`。ほかは次の順に最初に当たるエラー: WAIT・DONOTWAIT・SRCCOLORKEY・DESTCOLORKEY のほかの旗は DDERR_INVALIDPARAMS、
 ///   矩形が空か面の外なら DDERR_INVALIDRECT、`fast_key` のエラー、宛先にクリッパがあれば DDERR_BLTFASTCANTCLIP、
-///   Lock か DC の残る面は DDERR_SURFACEBUSY、ほかは [`send`] の答え
+///   Lock か DC の残る面は DDERR_SURFACEBUSY、ほかは [`hand_over`] の答え
 /// - 後: 転送元の矩形を (x, y) へ等倍で、キーを指せば色のキーを除いて写し、DD_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 引数か帯を読むために借りるか、書く途中で止まる
@@ -777,5 +777,5 @@ pub(super) fn blt_fast(ctx: &mut Ctx<'_, '_, Ddraw>, (this, x, y, source, from, 
     if busy(target) || busy(origin) {
         return Ok(Reply::Return(DDERR_SURFACEBUSY));
     }
-    send(ctx, API, (this, source), Sent { from, to, mirror: Mirror::default(), key }, &Clip::Free)
+    hand_over(ctx, API, (this, source), Sent { from, to, mirror: Mirror::default(), key }, &Clip::Free)
 }

@@ -15,6 +15,7 @@ CreateCompatibleDC@4
 CreateDCA@16
 CreateDIBPatternBrushPt@8
 CreateDIBSection@24
+CreateDIBitmap@24
 CreateEllipticRgn@16
 CreateFontA@56
 CreateFontIndirectA@4
@@ -22,6 +23,7 @@ CreateFontIndirectW@4
 CreateFontW@56
 CreateHalftonePalette@4
 CreateHatchBrush@8
+CreateICA@16
 CreatePalette@4
 CreatePen@12
 CreatePenIndirect@4

@@ -78,7 +78,7 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 切れ端の型紙 (`[first, tail @ ..]`、`Some([unit])`) | `split_first`、`first`・`get` で位置を読む |
 | ビットごとの演算の範囲の性質 (`x & mask <= mask`、小さい値を `|`・`<<` で組み立てた番号の収まり) | 収まることは文書と試験の約束にし、注釈は値を素通しにする (篩型で絞らない理由に書く) |
 | `windows(n)` の幅を `!v.is_empty()` で確かめる | 幅を変数にして `width > 0` で比べる |
-| 組の欄 (`(i32, i32)`) を持つ型の導いた `Clone` | 写せる欄は写して作る `Clone` の実装 |
+| 組の欄 (`(i32, i32)`) を持つ型の導いた `Clone` (写せる型でも、総称なら欄ごとに写すので同じ) | 写せる欄は写して作る `Clone` の実装か、組の代わりに名前のある構造体 |
 | 可変の借りを含む組の型紙 (`if let (Stream::Out, Some(b)) = (stream, &mut self.bench)`) | 条件を分けて `matches!(..) && let Some(b) = self.bench.as_mut()` |
 | 借りた欄を `match` で読みながら、同じ欄へ書く | 先に `let owner = section.owner;` で写す |
 | 同じ値の別の欄を `Some` の条件で読み、腕の本体でその値のメソッドを呼ぶ (`match b.playing { Some(p) if b.active => b.advance(p), .. }`) | 条件を先に判定し、`let Some(p) = b.playing else { .. };` で取り出す。通知走査は読み取りだけの関数に分けた (lint flux-ice) |
@@ -122,3 +122,5 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | 組を返す条件の枝の合流 (`if let Some((next, end)) = ..` の中で更に `if let` を重ね、組の `Option` を枝ごとに変える — `error jumping to join point`。連鎖を条件だけに直しても、入れ子の `if` に分けても同じ) | 判定を一つの小さい関数に閉じる (`fn fits_in(..) -> Option<(..)>` — 検査は関数ごとなので、合流を関数の中に隔離する) |
 | 注釈の受け手に `mut self` (構文の誤り) | `Self` と書く (`&self` は `&Self`、`&mut self` は `&mut Self`) |
 | `match` の腕が一方は `get(..).unwrap_or(x)` の連鎖、一方は裸の値 (`error jumping to join point` — 腕ごとに違う篩型の合流を組めない) | 腕を無くして一本の連鎖にする: 分岐の中身を `map_or` で先に計算し、`get(..).unwrap_or(..)` は一回だけ書く |
+| CPU の種類を決めた所 (`Block<X86>`) で、種類ごとの型の欄を直に読むか書く (`step.after.flags`・`builder.effects.push(..)` — `implicit downcast of non-struct: Alias`・`incompatible base types: .. as Isa>::State`) | 種類を総称の引数にした関数を通す (`step.after().flags`・`builder.effect(..)`)。関数の戻り値の型は Flux が実際の型に直す |
+| 特性の関数の戻り値に `impl Iterator` (`unexpected opaque type found in desugaring`) | 関連型にして、実装が名前のある型を書く (`type Operands: Iterator<Item = Value>`) |
