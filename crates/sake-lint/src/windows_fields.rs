@@ -15,11 +15,14 @@ const WIN_MOD_RS: &str = "crates/sake/src/win/mod.rs";
 /// DLL のディレクトリを探す場所。
 const WIN: &str = "crates/sake/src/win/";
 
-/// プロセスの核の欄 (DLL に属さない状態)。
-const CORE: [&str; 22] = [
-    "process", "gates", "handles", "files", "patched_pages", "threads", "records", "transfers", "peb", "default_stack", "exit",
+/// プロセスの核の欄 (DLL に属さない状態)。`message_filter` は user32 の状態だが、user32 の `User` (窓とメッセージの列) が
+/// プロセスをまたいで一つなのに対し、ChangeWindowMessageFilter の表は Windows でプロセスごとなので、プロセスとともに
+/// 切り替わる核に置く。`start` (管理者に上げたか) は advapi32 のトークンが使う値だが、プロセスを起こすとき (kernel32 の CreateProcessA・shell32 の
+/// ShellExecuteExA) に決まってプロセスとともに切り替わるので核に置く。
+const CORE: [&str; 26] = [
+    "process", "pid", "parent_pid", "gates", "handles", "files", "patched_pages", "threads", "records", "transfers", "peb", "default_stack", "exit",
     "exception", "image_base", "image_size", "image_exports", "image_resources", "image_handlers", "code_page", "tls", "libraries",
-    "modules", "periods",
+    "modules", "periods", "message_filter", "start",
 ];
 
 /// 欄の型の道筋の最初の部分 (`kernel32::Kernel32` なら `kernel32`)。

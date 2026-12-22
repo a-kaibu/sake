@@ -1,0 +1,16 @@
+notify: start
+class=0x00000001
+window=0x00000001
+same.call
+proc msg=0x00000496 wparam=0x00000001 lparam=0x00000002 in_send=0x00000000 in_send_ex=0x00000000 error=0x000004d2
+same returned=0x00000001 error=0x000004d2
+wait=0x00000000
+other returned=0x00000001 error=0x000004d2 posted=0x00000001
+thread.wait=0x00000000
+peek.call
+proc msg=0x00000496 wparam=0x00002711 lparam=0x00000000 in_send=0x00000001 in_send_ex=0x00000002 error=0x00000000
+peek msg=0x00000401
+proc msg=0x00000401 wparam=0x00000003 lparam=0x00000004 in_send=0x00000000 in_send_ex=0x00000000 error=0x00000000
+peek.call
+peek=0
+notify: end

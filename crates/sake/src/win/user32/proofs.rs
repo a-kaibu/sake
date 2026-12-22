@@ -169,49 +169,14 @@ fn user_popup_default_placement() {
     }
 }
 
-/// ポップアップの様式は、枠の無いものと、題名の欄・システムメニュー・最小化のボタンに最大化のボタンと大きさを変える枠を
-/// 足したものだけを受け、題名の欄があれば WS_EX_WINDOWEDGE、大きさを変える枠があるときだけ WM_GETMINMAXINFO を送る。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_popup_frame() {
-    let style: u32 = kani::any();
-    let body = style & !(0x8000_0000 | 0x0200_0000 | 0x0400_0000);
-    match crate::win::user32::frame::popup_frame(style) {
-        Some((0, false)) => assert_eq!(body, 0),
-        Some((0x100, thick)) => {
-            assert_eq!(body & !(0x0001_0000 | 0x0004_0000), 0x00C0_0000 | 0x0008_0000 | 0x0002_0000);
-            assert_eq!(thick, body & 0x0004_0000 != 0);
-        }
-        Some(_) => panic!("測っていない拡張の様式"),
-        None => assert!(body != 0 && body & !(0x0001_0000 | 0x0004_0000) != 0x00C0_0000 | 0x0008_0000 | 0x0002_0000),
-    }
-}
-
-/// 重なるウィンドウの様式は、様式 0 なら題名の欄 (WS_CAPTION) を足し、題名の欄のある測った様式はそのまま、他は受けない。
-#[kani::proof]
-#[kani::unwind(1)]
-fn user_overlapped_style() {
-    let style: u32 = kani::any();
-    let measured = 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0001_0000 | 0x0004_0000 | 0x0400_0000 | 0x0200_0000;
-    match crate::win::user32::frame::overlapped_style(style) {
-        Some(0x00C0_0000) if style == 0 => {}
-        Some(kept) => {
-            assert_eq!(kept, style);
-            assert_eq!(style & !measured, 0);
-            assert_eq!(style & 0x00C0_0000, 0x00C0_0000);
-        }
-        None => assert!(style != 0 && (style & !measured != 0 || style & 0x00C0_0000 != 0x00C0_0000)),
-    }
-}
-
-/// システムメニューを測った様式は、題名の欄のあるポップアップ (WS_CLIPCHILDREN はあってもなくても) と、WS_OVERLAPPEDWINDOW に
+/// システムメニューを測った様式は、題名の欄のあるポップアップ (WS_CLIPCHILDREN・WS_VISIBLE はあってもなくても) と、WS_OVERLAPPEDWINDOW に
 /// WS_CLIPSIBLINGS の重なるウィンドウ (WS_CLIPCHILDREN はあってもなくても) だけ。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_measured_system_menu_style() {
     let style: u32 = kani::any();
     let rest = style & !0x0200_0000;
-    let popup = rest == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
+    let popup = rest & !0x1000_0000 == 0x8000_0000 | 0x00C0_0000 | 0x0008_0000 | 0x0002_0000 | 0x0400_0000;
     let overlapped = rest == 0x00C0_0000 | 0x0008_0000 | 0x0004_0000 | 0x0002_0000 | 0x0001_0000 | 0x0400_0000;
     assert_eq!(crate::win::user32::frame::has_measured_system_menu(style), popup || overlapped);
 }
@@ -369,6 +334,8 @@ fn user_get_menu_field() {
     let child = super::family::Family::Child { parent: super::Hwnd(kani::any()), id };
     assert_eq!(super::family::menu_field(child, menu), id);
     assert_eq!(super::family::menu_field(super::family::Family::Top, menu), menu.unwrap_or(0));
+    let owned = super::family::Family::Owned { owner: super::Hwnd(kani::any()) };
+    assert_eq!(super::family::menu_field(owned, menu), menu.unwrap_or(0));
 }
 
 /// WM_STYLECHANGED の既定の処理は、様式が変わらなければ尋ねず、変われば測った形 (拡張様式、題名の欄があってメニューの

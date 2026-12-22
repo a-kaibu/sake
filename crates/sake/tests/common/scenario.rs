@@ -33,8 +33,17 @@ pub fn matches_windows<'p>(program: impl Into<Program<'p>>, golden: impl Measure
 
 /// `program` の終わり方が終了コード `exit` (例外で終わるなら、その番号が `exit`)、標準出力が `golden`、標準エラーが `stderr` で、資源が残らない。
 pub fn matches_windows_with_stderr<'p>(program: impl Into<Program<'p>>, golden: impl Measured, stderr: &[u8], exit: u32, behavior: Behavior) -> Result<(), String> {
+    matches_windows_with_files(program, golden, stderr, exit, behavior, &[])
+}
+
+/// [`matches_windows_with_stderr`] を、記憶域に初めからファイル `files` (道筋と中身) を置いて確かめる (Windows 実機の実行ファイルの
+/// ディレクトリには実行ファイルがある)。
+pub fn matches_windows_with_files<'p>(program: impl Into<Program<'p>>, golden: impl Measured, stderr: &[u8], exit: u32, behavior: Behavior, files: &[(&str, &[u8])]) -> Result<(), String> {
     let (golden, code_page) = golden.measured();
     let mut host = FakeHost::new(behavior);
+    for (path, contents) in files {
+        host.add_file(path, contents);
+    }
     let outcome = run_program(&mut host, &mut Reference, program.into(), Options { code_page, ..Options::default() });
     // 処理されなかった例外で終わるゲストは、終了コードがその例外の番号 (アクセス違反だけが触れた所を持つ)。
     let ended = if let End::Exited { code, exception } = outcome.end {

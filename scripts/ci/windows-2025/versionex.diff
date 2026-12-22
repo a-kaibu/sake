@@ -1,0 +1,12 @@
+--- guest/versionex.golden
++++ windows-2025/versionex
+@@ -12,2 +12,2 @@
+-suite=0x00000300
+-product=0x00000001
++suite=0x00000190
++product=0x00000003
+@@ -26,2 +26,2 @@
+-suite=0x00000300
+-product=0x00000001
++suite=0x00000190
++product=0x00000003

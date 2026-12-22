@@ -1,0 +1,14 @@
+msgfilter: start
+registered.nonzero=0x00000001
+copydata.add returned=0x00000001 error=0x000004d2
+copydata.add.again returned=0x00000001 error=0x000004d2
+copydata.remove returned=0x00000001 error=0x000004d2
+copydata.remove.again returned=0x00000000 error=0x00000057
+registered.add returned=0x00000001 error=0x000004d2
+registered.remove returned=0x00000001 error=0x000004d2
+user.add returned=0x00000001 error=0x000004d2
+zero.add returned=0x00000001 error=0x000004d2
+big.add returned=0x00000000 error=0x00000057
+copydata.flag0 returned=0x00000000 error=0x00000057
+copydata.flag3 returned=0x00000000 error=0x00000057
+msgfilter: end

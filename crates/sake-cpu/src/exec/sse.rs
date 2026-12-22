@@ -17,7 +17,7 @@ use crate::sse::Sse;
 use crate::state::{RegBits, Width};
 
 use super::{Bus, Ctx, Done, Exit, Saved, Store, address_of};
-use lanes::{Span, bits, lane, lanewise, mix, move_mask, shift_bytes, shuffle, with_lane};
+use self::lanes::{Span, bits, lane, lanewise, mix, move_mask, shift_bytes, shuffle, with_lane};
 
 /// 隠していない SSE の例外 `raised` の #XM。
 ///

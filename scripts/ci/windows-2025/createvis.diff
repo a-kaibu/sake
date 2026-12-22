@@ -1,0 +1,14 @@
+--- guest/createvis.golden
++++ windows-2025/createvis
+@@ -33,2 +32,0 @@
+-      proc msg=0x00000282 error=0x00000000 wparam=0x00000002 lparam=0x00000000
+-      ret msg=0x00000282 result=0x00000000
+@@ -57,2 +54,0 @@
+-    proc msg=0x00000282 error=0x00000000 wparam=0x00000001 lparam=0x00000000
+-    ret msg=0x00000282 result=0x00000000
+@@ -97,2 +92,0 @@
+-      proc msg=0x00000282 error=0x00000000 wparam=0x00000002 lparam=0x00000000
+-      ret msg=0x00000282 result=0x00000000
+@@ -121,2 +114,0 @@
+-    proc msg=0x00000282 error=0x00000000 wparam=0x00000001 lparam=0x00000000
+-    ret msg=0x00000282 result=0x00000000

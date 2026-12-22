@@ -115,12 +115,14 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: スレッド環境へ書けなければ `End`
-    /// - 後: スレッドがあればその印を 0 にする
+    /// - 後: スレッドがあれば (動いているプロセスのものでも、休んでいるプロセスのものでも) その印を 0 にする
+    ///   (別のプロセスが投函したときも消す、guest/childproc.golden の proc.0x00000001) @test(sake::guests childproc::the_default_host_matches_windows)
     /// - 変える: env
     /// - 失敗: 変えうる env — 書く途中で止まる
     fn clear_quiet(&self, env: &mut Env<'_>, thread: ThreadId) -> Result<(), End> {
-        let Some(entry) = self.core.threads.get(&thread) else { return Ok(()) };
-        abi::write_u32(self.core.process, env, entry.teb.wrapping_add(TEB_PEEK_EMPTY), 0).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))
+        let Ok(process) = env.kernel.process_of(thread) else { return Ok(()) };
+        let Some(entry) = self.core_of(process).and_then(|core| core.threads.get(&thread)) else { return Ok(()) };
+        abi::write_u32(process, env, entry.teb.wrapping_add(TEB_PEEK_EMPTY), 0).or_fault()?.map_err(|_| state("スレッド環境へ書けない"))
     }
 }
 
