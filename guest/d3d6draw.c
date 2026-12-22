@@ -5,10 +5,6 @@
 
 int _fltused = 0;
 
-typedef HRESULT(WINAPI *SET)(void *self, DWORD state, DWORD value);
-typedef HRESULT(WINAPI *HANDLE_OF)(void *self, DWORD handle);
-typedef HRESULT(WINAPI *BEGIN)(void *self, DWORD kind, DWORD form, DWORD flags);
-
 #define SIDE 16
 #define EMPTY 0x00123456u
 
@@ -67,10 +63,10 @@ static void drawn(const char *name, DWORD version, DWORD kind, DWORD form, const
     static const DWORD FORMS[2][3] = {{1, 2, 3}, {0x112, 0x1e2, 0x1c4}};
     HRESULT hr;
     wipe();
-    say(name, ((CALL1)SLOT(device, at->begin))(device));
-    hr = ((DRAW)SLOT(device, at->draw))(device, kind, FORMS[version][form], vertices, count, flags);
+    say(name, DEVICE(begin_scene)(device));
+    hr = DEVICE(draw_primitive)(device, kind, FORMS[version][form], vertices, count, flags);
     word("draw", (DWORD)hr);
-    word("end", (DWORD)((CALL1)SLOT(device, at->end))(device));
+    word("end", (DWORD)DEVICE(end_scene)(device));
     dump();
 }
 
@@ -106,7 +102,7 @@ static void box(DWORD form, DWORD x, DWORD y, DWORD wide, DWORD high, float a, f
     given[8] = bits_of(d);
     given[9] = bits_of(e);
     given[10] = bits_of(f);
-    say(form == 0 ? "viewport1" : "viewport2", ((ONE)SLOT(view, form == 0 ? 5 : 17))(view, given));
+    say(form == 0 ? "viewport1" : "viewport2", (form == 0 ? VIEW(view, set_viewport) : VIEW(view, set_viewport2))(view, given));
     put("\r\n");
 }
 
@@ -144,7 +140,7 @@ static void light_kind(DWORD version, DWORD kind, DWORD size, DWORD flags) {
     given[17] = bits_of(0.5f);
     given[18] = bits_of(1.0f);
     given[19] = flags;
-    say("light", ((ONE)SLOT(light, 4))(light, given));
+    say("light", ON(LIGHT, light, set_light)(light, given));
     word("kind", kind);
     word("size", size);
     word("flags", flags);
@@ -158,22 +154,22 @@ static void clears(DWORD version) {
     DWORD i;
     for (i = 0; i < 3; i++) {
         wipe();
-        say("clear", ((CLEAR)SLOT(view, 12))(view, 2, RECTS[0], FLAGS[i]));
+        say("clear", VIEW(view, clear)(view, 2, RECTS[0], FLAGS[i]));
         word("flags", FLAGS[i]);
         dump();
     }
     wipe();
-    say("clear/none", ((CLEAR)SLOT(view, 12))(view, 0, NULL, 1));
+    say("clear/none", VIEW(view, clear)(view, 0, NULL, 1));
     dump();
     if (version == 1) {
         for (i = 0; i < 3; i++) {
             wipe();
-            say("clear2", ((CLEAR2)SLOT(view, 20))(view, 2, RECTS[0], FLAGS[i], 0x80a0b0c0u, 0.5f, 0));
+            say("clear2", VIEW(view, clear2)(view, 2, RECTS[0], FLAGS[i], 0x80a0b0c0u, 0.5f, 0));
             word("flags", FLAGS[i]);
             dump();
         }
         wipe();
-        say("clear2/none", ((CLEAR2)SLOT(view, 20))(view, 0, NULL, 1, 0x80a0b0c0u, 0.5f, 0));
+        say("clear2/none", VIEW(view, clear2)(view, 0, NULL, 1, 0x80a0b0c0u, 0.5f, 0));
         dump();
     }
 }
@@ -181,16 +177,15 @@ static void clears(DWORD version) {
 /* 頂点を一つずつ渡す描画 (Begin・Vertex・End)。 */
 static void one_by_one(DWORD version) {
     static const DWORD FORMS[2] = {1, 0x112};
-    DWORD begin = version == 0 ? 17 : 16;
     DWORD i;
     wipe();
-    say("scene", ((CALL1)SLOT(device, at->begin))(device));
-    word("begin", (DWORD)((BEGIN)SLOT(device, begin))(device, 4, FORMS[version], 0));
+    say("scene", DEVICE(begin_scene)(device));
+    word("begin", (DWORD)DEVICE(begin)(device, 4, FORMS[version], 0));
     for (i = 0; i < 3; i++) {
-        word("vertex", (DWORD)((ONE)SLOT(device, begin + 2))(device, (void *)LIT[i]));
+        word("vertex", (DWORD)DEVICE(vertex)(device, LIT[i]));
     }
-    word("done", (DWORD)((HANDLE_OF)SLOT(device, begin + 4))(device, 0));
-    word("end", (DWORD)((CALL1)SLOT(device, at->end))(device));
+    word("done", (DWORD)DEVICE(end)(device, 0));
+    word("end", (DWORD)DEVICE(end_scene)(device));
     dump();
 }
 
@@ -201,18 +196,17 @@ static void version_of(DWORD version) {
     open_version(version, SIDE);
     put(at->name);
     put("\r\n");
-    ((SET)SLOT(device, at->set_state))(device, 22, 1);
-    ((CALL4)SLOT(root3d, 6))(root3d, &view, NULL, NULL);
-    ((CALL4)SLOT(root3d, 5))(root3d, &material, NULL, NULL);
-    ((CALL4)SLOT(root3d, 4))(root3d, &light, NULL, NULL);
-    drawn("no viewport", version, 4, 0, LIT, 3, 0);
-    ((ONE)SLOT(device, at->add))(device, view);
+    DEVICE(set_render_state)(device, 22, 1);
+    ROOT(create_viewport)(root3d, &view, NULL);
+    ROOT(create_material)(root3d, &material, NULL);
+    ROOT(create_light)(root3d, &light, NULL);
+    DEVICE(add_viewport)(device, view);
     drawn("not current", version, 4, 0, LIT, 3, 0);
-    say("unset", ((ONE)SLOT(device, at->set_current))(device, view));
+    say("unset", DEVICE(set_current_viewport)(device, view));
     put("\r\n");
     drawn("no box", version, 4, 0, LIT, 3, 0);
     box(1, 0, 0, SIDE, SIDE, -1.0f, 1.0f, 2.0f, 2.0f, 0.0f, 1.0f);
-    say("current", ((ONE)SLOT(device, at->set_current))(device, view));
+    say("current", DEVICE(set_current_viewport)(device, view));
     put("\r\n");
     clears(version);
     drawn("no material", version, 4, 0, LIT, 3, 0);
@@ -235,16 +229,16 @@ static void version_of(DWORD version) {
     given[15] = bits_of(0.0f);
     given[17] = bits_of(8.0f);
     given[19] = 1;
-    ((ONE)SLOT(material, 3))(material, given);
-    ((CALL3)SLOT(material, 5))(material, device, &handle);
-    say("background", ((HANDLE_OF)SLOT(view, 8))(view, handle));
+    MATERIAL(material, set_material)(material, given);
+    MATERIAL(material, get_handle)(material, device, &handle);
+    say("background", VIEW(view, set_background)(view, handle));
     put("\r\n");
     clears(version);
-    say("material", ((SET)SLOT(device, at->set_light))(device, 1, handle));
-    say("ambient", ((SET)SLOT(device, at->set_light))(device, 2, 0xff404040u));
+    say("material", DEVICE(set_light_state)(device, 1, handle));
+    say("ambient", DEVICE(set_light_state)(device, 2, 0xff404040u));
     put("\r\n");
     shapes(version);
-    ((ONE)SLOT(view, 13))(view, light);
+    VIEW(view, add_light)(view, light);
     drawn("light unset", version, 4, 0, LIT, 3, 0);
     light_kind(version, 1, 76, 0);
     light_kind(version, 1, 80, 3);
@@ -253,9 +247,9 @@ static void version_of(DWORD version) {
     light_kind(version, 2, 80, 1);
     light_kind(version, 3, 80, 1);
     light_kind(version, 3, 80, 3);
-    ((SET)SLOT(device, at->set_state))(device, 29, 0);
+    DEVICE(set_render_state)(device, 29, 0);
     drawn("no specular", version, 4, 0, LIT, 3, 0);
-    ((SET)SLOT(device, at->set_state))(device, 29, 1);
+    DEVICE(set_render_state)(device, 29, 1);
     drawn("specular", version, 4, 0, LIT, 3, 0);
     drawn("unlit flag", version, 4, 0, LIT, 3, 8);
     one_by_one(version);
@@ -270,12 +264,23 @@ static void version_of(DWORD version) {
     close_version();
 }
 
+/* 視野を一つも据えない装置で描く。 */
+static void without_viewport(DWORD version) {
+    open_version(version, SIDE);
+    put(at->name);
+    put("\r\n");
+    drawn("no viewport", version, 4, 0, LIT, 3, 0);
+    close_version();
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("d3d6draw: start\r\n");
     open_all(OLD);
     version_of(0);
     version_of(1);
+    without_viewport(1);
+    without_viewport(0);
     end_all();
     put("d3d6draw: exit\r\n");
     ExitProcess(42);

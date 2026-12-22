@@ -215,7 +215,7 @@ typedef struct {
     METHOD(create_material, void *self, void *, void *);
     METHOD(create_viewport, void *self, void *, void *);
     METHOD(find_device, void *self, void *, void *);
-    METHOD(create_device, void *self, void *, void *, void *);
+    METHOD(create_device, void *self, const void *, void *, void *);
 } DIRECT3D2VTBL; /* IDirect3D2 */
 
 typedef struct {
@@ -225,7 +225,7 @@ typedef struct {
     METHOD(create_material, void *self, void *, void *);
     METHOD(create_viewport, void *self, void *, void *);
     METHOD(find_device, void *self, void *, void *);
-    METHOD(create_device, void *self, void *, void *, void *, void *);
+    METHOD(create_device, void *self, const void *, void *, void *, void *);
     METHOD(create_vertex_buffer, void *self, void *, void *, DWORD, void *);
     METHOD(enum_zbuffer_formats, void *self, void *, void *, void *);
     METHOD(evict_managed_textures, void *self);

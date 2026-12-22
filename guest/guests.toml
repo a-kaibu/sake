@@ -24,23 +24,23 @@
 # - behaviors: false なら guests.rs は偽のホストの様々な振る舞いの性質試験を作らない (一度の実行が重いゲスト)。
 
 [[guest]]
-name = "d3d7long"
-about = "長い帯の奥行きつきテクスチャのゲスト (`guest/d3d7long.c`)。"
+name = "ddattach"
+about = "面の五つの版の AddAttachedSurface と DeleteAttachedSurface のゲスト (`guest/ddattach.c`)。"
 golden = true
 
 [[guest]]
-name = "d3d6state"
-about = "IDirect3DDevice2・3 の状態のゲスト (`guest/d3d6state.c`)。"
+name = "ddunique"
+about = "面の GetUniquenessValue が増える操作のゲスト (`guest/ddunique.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d6make"
+about = "Direct3D 2・5・6 の装置を作る答えのゲスト (`guest/d3d6make.c`)。"
 golden = true
 
 [[guest]]
 name = "d3d6view"
 about = "IDirect3DViewport の版のゲスト (`guest/d3d6view.c`)。"
-golden = true
-
-[[guest]]
-name = "d3d6lists"
-about = "IDirect3D の版の列挙のゲスト (`guest/d3d6lists.c`)。"
 golden = true
 
 [[guest]]

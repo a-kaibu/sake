@@ -1287,10 +1287,8 @@ sake::guests d2dnull::any_working_host_matches_windows
 sake::guests d2dnull::the_default_host_matches_windows
 sake::guests d3d6draw::any_working_host_matches_windows
 sake::guests d3d6draw::the_default_host_matches_windows
-sake::guests d3d6lists::any_working_host_matches_windows
-sake::guests d3d6lists::the_default_host_matches_windows
-sake::guests d3d6state::any_working_host_matches_windows
-sake::guests d3d6state::the_default_host_matches_windows
+sake::guests d3d6make::any_working_host_matches_windows
+sake::guests d3d6make::the_default_host_matches_windows
 sake::guests d3d6view::any_working_host_matches_windows
 sake::guests d3d6view::the_default_host_matches_windows
 sake::guests d3d7atest::any_working_host_matches_windows
@@ -1327,8 +1325,6 @@ sake::guests d3d7line::any_working_host_matches_windows
 sake::guests d3d7line::the_default_host_matches_windows
 sake::guests d3d7load::any_working_host_matches_windows
 sake::guests d3d7load::the_default_host_matches_windows
-sake::guests d3d7long::any_working_host_matches_windows
-sake::guests d3d7long::the_default_host_matches_windows
 sake::guests d3d7misc::any_working_host_matches_windows
 sake::guests d3d7misc::the_default_host_matches_windows
 sake::guests d3d7pv::any_working_host_matches_windows
@@ -1398,6 +1394,8 @@ sake::guests dcstate::any_working_host_matches_windows
 sake::guests dcstate::the_default_host_matches_windows
 sake::guests ddacross::any_working_host_matches_windows
 sake::guests ddacross::the_default_host_matches_windows
+sake::guests ddattach::any_working_host_matches_windows
+sake::guests ddattach::the_default_host_matches_windows
 sake::guests ddbbits::any_working_host_matches_windows
 sake::guests ddbbits::the_default_host_matches_windows
 sake::guests ddblocks::any_working_host_matches_windows
@@ -1527,6 +1525,8 @@ sake::guests ddsurfq::any_working_host_matches_windows
 sake::guests ddsurfq::the_default_host_matches_windows
 sake::guests ddtexmem::any_working_host_matches_windows
 sake::guests ddtexmem::the_default_host_matches_windows
+sake::guests ddunique::any_working_host_matches_windows
+sake::guests ddunique::the_default_host_matches_windows
 sake::guests ddupload::any_working_host_matches_windows
 sake::guests ddupload::the_default_host_matches_windows
 sake::guests ddver::any_working_host_matches_windows
