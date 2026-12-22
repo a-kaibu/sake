@@ -1,10 +1,11 @@
 //! Direct2D の行列・色の規則の証明。曲線と三角関数の値は範囲外 (guest/d2dmath.golden の全てのビットの照合)。
 
+use super::brush::{Linear, Look, Stops};
 use super::color::{Level, Route, clamped};
 use super::factory::{DPI, PLAIN_STATE, error_after_creation, known_factory, known_fill, raw, reals};
-use super::ids::{Class, Face, MEASURED, MULTITHREAD, Wanted, answered, wanted};
+use super::ids::{CONTEXT, Class, Face, INTEROP, MEASURED, MULTITHREAD, Wanted, answered, wanted};
 use super::matrix::{invertible, leaning, sine_cosine};
-use super::object::{Body, Group, Object};
+use super::object::{Body, Group, Object, Thing};
 use super::path::{Counts, Fault, Path, Step};
 use super::sink::drawable;
 use super::stroke::{acceptable, pattern};
@@ -96,12 +97,17 @@ fn d2d_interfaces() {
     let at: usize = kani::any();
     kani::assume(at < MEASURED.len());
     let iid = MEASURED[at];
-    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block] {
+    for class in [Class::Factory, Class::Rectangle, Class::Rounded, Class::Ellipse, Class::Group, Class::Transformed, Class::Path, Class::Sink, Class::Stroke, Class::Block, Class::Device, Class::WindowTarget, Class::BitmapTarget, Class::Bitmap, Class::Solid, Class::Linear, Class::Stops] {
+        let target = matches!(class, Class::WindowTarget | Class::BitmapTarget);
         let own = iid == IID_IUNKNOWN || answered(class).contains(&iid);
         let expected = if own {
             Wanted::Face(Face::Main)
         } else if iid == MULTITHREAD && class == Class::Factory {
             Wanted::Face(Face::Multithread)
+        } else if target && iid == CONTEXT {
+            Wanted::Face(Face::Context)
+        } else if target && iid == INTEROP {
+            Wanted::Face(Face::Interop)
         } else {
             Wanted::Refused
         };
@@ -215,6 +221,11 @@ fn d2d_group_sources() {
     assert!(group.source(at) == expected);
 }
 
+/// 物の持つ参照。描画先のキューまで解く後始末の分岐が証明を大きくするので、物は放さない。
+fn held(object: Object) -> Vec<u32> {
+    core::mem::ManuallyDrop::new(object).holds()
+}
+
 /// 全ての番地: 工場の作った物は工場を、変換した図形と集まりは続けて元の図形を (同じ図形でも並びの数だけ)、口は道を持つ。
 #[kani::proof]
 #[kani::unwind(13)]
@@ -224,11 +235,24 @@ fn d2d_objects_hold_their_parts() {
     let group = Body::Group(Group { mode: 0, sources: vec![source, source] });
     assert!(group.is_geometry() && Body::Transformed(source, matrix).is_geometry());
     assert!(!Body::Block(PLAIN_STATE).is_geometry());
-    assert!(Object::Factory.holds().is_empty());
-    assert!(Object::Sink(path).holds() == [path]);
-    assert!(Object::Made(factory, Body::Path(Path::New)).holds() == [factory]);
-    assert!(Object::Made(factory, Body::Transformed(source, matrix)).holds() == [factory, source]);
-    assert!(Object::Made(factory, group).holds() == [factory, source, source]);
+    assert!(held(Object::Factory).is_empty());
+    assert!(held(Object::Sink(path)) == [path]);
+    assert!(held(Object::Made(factory, Body::Path(Path::New))) == [factory]);
+    assert!(held(Object::Made(factory, Body::Transformed(source, matrix))) == [factory, source]);
+    assert!(held(Object::Made(factory, group)) == [factory, source, source]);
+    assert!(held(Object::Device(factory)) == [factory]);
+    let look = Look { opacity: Real::ONE, matrix };
+    let point = [Real::ZERO; 2];
+    assert!(held(Object::Owned(source, Thing::Linear(Linear { look, start: point, end: point, stops: path }))) == [source, path]);
+    assert!(held(Object::Owned(source, Thing::Stops(Stops { stops: Vec::new(), gamma: 0, extend: 0 }))) == [source]);
+}
+
+/// 全ての番号: 色の並びは、色が一つはあり、混ぜ方と外の塗り方が知る値のときだけ作れる。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d2d_stop_collections() {
+    let (count, gamma, extend): (u32, u32, u32) = (kani::any(), kani::any(), kani::any());
+    assert!(Stops::acceptable(count, gamma, extend) == (count > 0 && matches!(gamma, 0 | 1) && matches!(extend, 0..=2)));
 }
 
 /// 全ての弧の記述: 受けるかは半径の符号と列挙だけで決まり、点と傾きでは変わらない。負の NaN と -0 は受ける。

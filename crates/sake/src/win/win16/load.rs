@@ -24,6 +24,11 @@ use crate::win::{Env, GATE_FIRST, GateTarget, Windows, state};
 
 /// 一つのセグメントの大きさの上限。
 const SEGMENT: usize = 0x1_0000;
+/// 16 ビットのプログラムを動かすプロセスの実行ファイル (ntvdm.exe) の求める Windows の版。
+///
+/// 枠と寸法はプロセスの実行ファイルの版で決まり (guest/framever400.golden)、16 ビットのプログラムのプロセスの実行ファイルは ntvdm.exe なので、
+/// NE の頭の版ではなくこの版を使う。32 ビットの Windows 10 の ntvdm.exe の版は OS と同じ 10.0 とする (実機未確認)。
+const HOST_VERSION: crate::pe::SubsystemVersion = crate::pe::SubsystemVersion { major: 10, minor: 0 };
 
 /// import の解決: 名前の表と、入口の並び。
 ///
@@ -111,7 +116,7 @@ impl Windows {
     ///
     /// # 契約
     /// - 拒む: 入口か自動データの無いイメージ、扱わない再配置、資源が尽きるか kome の失敗なら `End`
-    /// - 後: セグメント・PSP・環境・資源を置き、最初のスレッドを実行待ちにする。DLL の知らせの後で 16 ビットの入口から走る @test(sake::win16 a_task_starts_with_its_registers)
+    /// - 後: セグメント・PSP・環境・資源を置き、最初のスレッドを実行待ちにする。DLL の知らせの後で 16 ビットの入口から走る、ウィンドウの枠と寸法は [`HOST_VERSION`] で決まる @test(sake::win16 a_task_starts_with_its_registers) @test(sake::win16gui a_window_procedure_sees_narrow_messages)
     /// - 変える: self, env
     /// - 失敗: 変えうる self, env — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
     ///
@@ -179,7 +184,7 @@ impl Windows {
         abi::write_bytes(process, env, base, &bytes).or_fault()?.map_err(|_| state("取ったばかりの領域へ書けない"))?;
         self.core.image_resources = crate::win::user32::resource::ModuleResources::hold_resources(Some(table));
         self.core.image_base = base.get();
-        let environment = self.place_environment(env, base, exe_path, command)?;
+        let environment = self.place_environment(env, HOST_VERSION, base, exe_path, command)?;
         // DLL の知らせを 32 ビットの形で受けてから、16 ビットへ戻る入口を通ってプログラムの頭へ移る。
         let First { thread, esp, .. } = self.first_flat(env, GateTarget::Segmented, environment)?;
 

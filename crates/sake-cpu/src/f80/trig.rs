@@ -6,6 +6,8 @@
 //! 結果は簡約した引数について正しく丸めた値で、実機の x87 との差は最後のビットの一つ分まで
 //! (checks/x86-oracle が確かめる)。実機の値はそれ自体が 1 ulp ずれることがあり、C1 はその実機の値の
 //! 切り上げなので、値がずれたときは C1 も合わないことがある。精度の制御は効かない (実機も効かない)。
+//!
+//! C のランタイムの数学関数は同じ級数を、答えの全ての桁に届く π で簡約して使う ([`Pi::Full`])。
 
 use super::wide::Wide;
 use super::{BIAS, Class, Exceptions, F80, Precision, Rounded, Rounding, Wrapped};
@@ -17,6 +19,18 @@ const _: () = assert!(PI_66 >> 2 == 0xC90F_DAA2_2168_C234 && PI_66 % 4 == 3);
 /// 実機がこの指数より小さい引数で級数を使わない境目 (checks/x86-oracle で測った)。
 const TINY: i32 = -68;
 
+/// π から [`PI_66`] ÷ 2^64 を引いた残りの半分 × 2^193 (π の続きの 125 ビット)。
+const HALF_PI_REST: i128 = 0x1319_8A2E_0370_7344_A409_3822_299F_31D0;
+
+/// 引数の簡約に使う π。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pi {
+    /// x87 の命令の 66 ビットの近似。
+    Chip,
+    /// C のランタイムの数学関数の、答えの全ての桁に届く π (ここでは 191 ビット)。
+    Full,
+}
+
 /// 三角関数の結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trig {
@@ -26,15 +40,15 @@ pub enum Trig {
     Values(Rounded, Rounded),
 }
 
-/// 簡約した引数: x = q × π/2 + r (π は 66 ビットの近似)、|r| ≤ π/4。
+/// 簡約した引数: x = q × π/2 + r。`pi` が [`Pi::Chip`] なら |r| ≤ π/4。[`Pi::Full`] は同じ q で残りを直すので、|r| は π/4 を |x| × 2^-67 まで超える。
 ///
 /// # 契約
 /// - 前: `x` は 0 でない有限の値で |x| < 2^63 @caller
-/// - 後: (q を 4 で割った余り、r)。r は厳密 (π の近似について) @test(reduced_arguments_drift_like_the_66_bit_pi)
+/// - 後: (q を 4 で割った余り、r)。r は `pi` の値について、近似なら厳密、全ての桁なら 2^-130 まで正しい @test(reduced_arguments_drift_like_the_66_bit_pi) @test(the_full_pi_reaches_the_last_bit_of_a_double)
 ///
 /// 篩型で絞らない: 引数の還元はビットの並びの算術で、象限の番号は篩型に載らない
-#[flux_rs::spec(fn(F80) -> (u8, Wide))]
-fn reduce(x: F80) -> (u8, Wide) {
+#[flux_rs::spec(fn(F80, Pi) -> (u8, Wide))]
+fn reduce(x: F80, pi: Pi) -> (u8, Wide) {
     let (exponent, significand) = x.unpack();
     let unbiased = exponent - BIAS;
     if unbiased <= -2 {
@@ -49,14 +63,21 @@ fn reduce(x: F80) -> (u8, Wide) {
     // 2r と最も近い倍数の積はどちらも 2^69 より小さいので、符号つきへの変換は値を変えず、引き算も回り込まない。
     let nearest = (4 * r + PI_66) / (2 * PI_66);
     let t = (2 * r).cast_signed().wrapping_sub((nearest * PI_66).cast_signed());
-    let [quadrant, ..] = (k.wrapping_mul(2).wrapping_add(nearest) % 4).to_le_bytes();
-    (quadrant, Wide::from_fixed(t, 65))
+    // |x| < 2^63 なので、π/2 の倍数 turns は 2^63 より小さい。
+    let turns = k.wrapping_mul(2).wrapping_add(nearest);
+    let [quadrant, ..] = (turns % 4).to_le_bytes();
+    let r = Wide::from_fixed(t, 65);
+    match pi {
+        Pi::Chip => (quadrant, r),
+        // 近似の π で引き足りなかった turns × (π/2 の残り) を引く。
+        Pi::Full => (quadrant, r.add(Wide::from_fixed(turns.cast_signed(), 0).mul(Wide::from_fixed(HALF_PI_REST, 193)).neg())),
+    }
 }
 
-/// |r| ≤ π/4 の (sin r、cos r)。
+/// |r| < 1 の (sin r、cos r)。
 ///
 /// # 契約
-/// - 前: |r| ≤ π/4 @caller
+/// - 前: |r| < 1 @caller
 /// - 後: テイラー級数を項が 2^-140 より小さくなるまで足した (sin r、cos r) @test(trig_matches_the_host_libm_within_an_ulp)
 fn sin_cos(r: Wide) -> (Wide, Wide) {
     if r.is_zero() {
@@ -93,12 +114,21 @@ pub enum Function {
 }
 
 impl F80 {
-    /// 三角関数。NaN・受け付けない形・無限大は全ての結果を同じ値 (静かな NaN か不定値) にする。
+    /// 命令 (FSIN・FCOS・FSINCOS・FPTAN) の三角関数。
+    ///
+    /// # 契約
+    /// - 後: 66 ビットの π で簡約した [`F80::trig_by`] の答え @test(trig_matches_the_host_libm_within_an_ulp) @test(small_zero_and_huge_arguments_follow_the_measured_rules)
+    #[must_use]
+    pub fn trig(self, function: Function, rounding: Rounding) -> Trig {
+        self.trig_by(Pi::Chip, function, rounding)
+    }
+
+    /// `pi` で簡約する三角関数。NaN・受け付けない形・無限大は全ての結果を同じ値 (静かな NaN か不定値) にする。
     ///
     /// # 契約
     /// - 後: |x| ≥ 2^63 の有限の値は範囲の外。無限大と受け付けない形は無効な演算と不定値、SNaN は無効な演算と静かにした NaN、静かな NaN はそのまま。0 は sin・tan が同じ符号の 0、cos が 1 (どれも厳密)。|x| < 2^-68 は丸めの方向によらず sin・tan が x、cos が 1 で不正確 (非正規化数の x は DE と UE、擬似非正規化数は正規化した形で DE、cos は DE)。他は簡約した引数について正しく丸めた値 (精度の制御は効かず常に 64 ビットの仮数。実機と同じ。不正確、非正規化数のオペランドは DE)。二つ目の値は FSINCOS の cos と FPTAN の 1 (一つの値の関数では一つ目と同じ) @test(trig_matches_the_host_libm_within_an_ulp) @test(small_zero_and_huge_arguments_follow_the_measured_rules)
     #[must_use]
-    pub fn trig(self, function: Function, rounding: Rounding) -> Trig {
+    pub fn trig_by(self, pi: Pi, function: Function, rounding: Rounding) -> Trig {
         let one = Rounded::exact(F80::ONE);
         let both = |value: Rounded| Trig::Values(value, value);
         match self.class() {
@@ -139,7 +169,7 @@ impl F80 {
                 Function::Tan => Trig::Values(value, one),
             };
         }
-        let (quadrant, r) = reduce(self);
+        let (quadrant, r) = reduce(self, pi);
         let (s, c) = sin_cos(r);
         // x = q × π/2 + r: sin x = sin r、cos r、-sin r、-cos r (q の 4 で割った余りの順)。
         let (sin, cos) = match quadrant {
@@ -204,12 +234,36 @@ mod tests {
         assert_eq!(cos.value.significand, u64::MAX);
     }
 
+    /// 倍精度の π の sin は、x87 の命令では π の近似の分だけずれ、全ての桁の π では正しく丸めた値になる。
+    #[test]
+    fn the_full_pi_reaches_the_last_bit_of_a_double() {
+        let sine = |pi: Pi| {
+            let Trig::Values(sin, _) = of(core::f64::consts::PI).trig_by(pi, Function::Sin, Rounding::Nearest) else { panic!("範囲の外") };
+            sin.value.to_f64_bits(Rounding::Nearest).0
+        };
+        // 1.2246063538223773e-16 と 1.2246467991473532e-16。
+        assert_eq!(sine(Pi::Chip), 0x3CA1_A600_0000_0000);
+        assert_eq!(sine(Pi::Full), 0x3CA1_A626_3314_5C07);
+    }
+
     proptest! {
+        /// 全ての桁の π で簡約すると、どの大きさの引数でもホストの libm と f64 の最後のビットの一つ分まで同じ。
+        #[test]
+        fn the_full_pi_matches_the_host_libm(significand in 0u64..1 << 52, exponent in 0x3FDu64..0x43E, negative: bool) {
+            let x = f64::from_bits(u64::from(negative) << 63 | exponent << 52 | significand);
+            let f64_of = |value: Rounded| f64::from_bits(value.value.to_f64_bits(Rounding::Nearest).0);
+            let Trig::Values(sin, cos) = of(x).trig_by(Pi::Full, Function::SinCos, Rounding::Nearest) else { panic!("範囲の外") };
+            let Trig::Values(tan, _) = of(x).trig_by(Pi::Full, Function::Tan, Rounding::Nearest) else { panic!("範囲の外") };
+            prop_assert!(apart(f64_of(sin), libm::sin(x)) <= 1, "sin {} {} {}", x, f64_of(sin), libm::sin(x));
+            prop_assert!(apart(f64_of(cos), libm::cos(x)) <= 1, "cos {} {} {}", x, f64_of(cos), libm::cos(x));
+            prop_assert!(apart(f64_of(tan), libm::tan(x)) <= 1, "tan {} {} {}", x, f64_of(tan), libm::tan(x));
+        }
+
         /// 簡約した引数は [-π/4, π/4] に収まり、象限と合わせて元の引数の sin・cos を与える (66 ビットの π の
         /// ずれは 10^6 までなら 10^-13 より小さい)。
         #[test]
         fn reduced_arguments_stay_within_a_quarter_of_pi(x in 0.5f64..1.0e6) {
-            let (quadrant, r) = reduce(of(x));
+            let (quadrant, r) = reduce(of(x), Pi::Chip);
             let r = wide_f64(r);
             prop_assert!(r.abs() <= core::f64::consts::FRAC_PI_4 * (1.0 + 1.0e-15), "{} {}", x, r);
             let (s, c) = (libm::sin(r), libm::cos(r));

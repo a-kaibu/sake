@@ -75,7 +75,7 @@ fn built_tuple(block: &Block) -> bool {
     tuple.elems.iter().any(|part| {
         let Expr::Call(call) = part else { return false };
         let Expr::Path(path) = &*call.func else { return false };
-        let variant = path.path.segments.last().is_some_and(|last| last.ident != "Some" && last.ident.to_string().starts_with(char::is_uppercase));
+        let variant = path.path.segments.last().is_some_and(|last| last.ident != "Some" && last.ident.to_string().starts_with(|c: char| c.is_ascii_uppercase()));
         variant && call.args.iter().any(|arg| matches!(arg, Expr::Try(_)))
     })
 }

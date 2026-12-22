@@ -1,0 +1,385 @@
+asyncio: start
+async
+read returned=0x00000000 error=0x000003e5
+  count=0x00000000 internal=0x00000000 high=0x00000010 offset=0x00000100 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000001 error=0x00000000
+  count=0x00000010
+  first=0x00000024
+read.across returned=0x00000000 error=0x000003e5
+  count=0x00000000 internal=0x00000000 high=0x0000000a offset=0x00002706 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000001 error=0x00000000
+  count=0x0000000a
+read.end returned=0x00000000 error=0x000003e5
+  count=0x00000000 internal=0xc0000011 high=0x00000000 offset=0x00002710 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000000 error=0x00000026
+  count=0x00000000
+read.beyond returned=0x00000000 error=0x000003e5
+  count=0x00000000 internal=0xc0000011 high=0x00000000 offset=0x000036b0 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000000 error=0x00000026
+  count=0x00000000
+read.far returned=0x00000000 error=0x000003e5
+  count=0x00000000 internal=0xc0000011 high=0x00000000 offset=0x00000000 offset_high=0x00000001 event=0x00000000 at=0x0000004d
+  result returned=0x00000000 error=0x00000026
+  count=0x00000000
+read.empty returned=0x00000000 error=0x000003e5
+  count=0x00000000 internal=0x00000000 high=0x00000000 offset=0x00000005 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000001 error=0x00000000
+  count=0x00000000
+read.empty.end returned=0x00000000 error=0x000003e5
+  count=0x00000000 internal=0x00000000 high=0x00000000 offset=0x00002710 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000001 error=0x00000000
+  count=0x00000000
+read.bad_buffer returned=0x00000000 error=0x000003e6
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+read.refused returned=0x00000000 error=0x00000005
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0x00000000
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+read.null_handle returned=0x00000000 error=0x00000006
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0xffffffff
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+read.event_handle returned=0x00000000 error=0x00000006
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0xffffffff
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+write returned=0x00000001 error=0x00001234
+  count=0x00000020 internal=0x00000000 high=0x00000020 offset=0x00000200 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000001 error=0x00000000
+  count=0x00000020
+write.empty returned=0x00000001 error=0x00001234
+  count=0x00000000 internal=0x00000000 high=0x00000000 offset=0x00000200 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000001 error=0x00000000
+  count=0x00000000
+write.bad_buffer returned=0x00000000 error=0x000006f8
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000200 offset_high=0x00000000 event=0x00000102 at=0x0000004d
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+write.refused returned=0x00000000 error=0x00000005
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0x00000000
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+write.null_handle returned=0x00000000 error=0x00000006
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0xffffffff
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+write.append returned=0x00000001 error=0x00001234
+  count=0x00000008 internal=0x00000000 high=0x00000008 offset=0xffffffff offset_high=0xffffffff event=0x00000000 at=0x0000004d
+  result returned=0x00000001 error=0x00000000
+  count=0x00000008
+  size=0x00002718
+write.beyond returned=0x00000001 error=0x00001234
+  count=0x00000008 internal=0x00000000 high=0x00000008 offset=0x00002774 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000001 error=0x00000000
+  count=0x00000008
+  size=0x0000277c
+read.gap returned=0x00000000 error=0x000003e5
+  count=0x00000000 internal=0x00000000 high=0x00000008 offset=0x00002742 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000001 error=0x00000000
+  count=0x00000008
+  first=0x00000000
+read.negative returned=0x00000000 error=0x00000057
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0xffffffff offset_high=0xffffffff event=0x00000102 at=0x0000004d
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+read.current returned=0x00000000 error=0x00000057
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0xfffffffe offset_high=0xffffffff event=0x00000102 at=0x0000004d
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+read.high returned=0x00000000 error=0x00000057
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x80000000 event=0x00000102 at=0x0000004d
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+write.current returned=0x00000000 error=0x00000057
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0xfffffffe offset_high=0xffffffff event=0x00000102 at=0x0000004d
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+write.high returned=0x00000000 error=0x00000057
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x80000000 event=0x00000102 at=0x0000004d
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+lock returned=0x00000001 error=0x00001234
+read.locked returned=0x00000000 error=0x000003e5
+  count=0x00000000 internal=0xc0000054 high=0x00000000 offset=0x00000060 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000000 error=0x00000021
+  count=0x00000000
+write.locked returned=0x00000000 error=0x00000021
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000060 offset_high=0x00000000 event=0x00000102 at=0x0000004d
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+read.locked.empty returned=0x00000000 error=0x000003e5
+  count=0x00000000 internal=0x00000000 high=0x00000000 offset=0x00000068 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000001 error=0x00000000
+  count=0x00000000
+no_overlapped returned=0x00000000 error=0x00000057
+  count=0x00000000
+no_overlapped.write returned=0x00000000 error=0x00000057
+  count=0x00000000
+no_count returned=0x00000000 error=0x000003e5
+  internal=0x00000000 high=0x00000010
+  file_wait=0x00000000
+  file_wait.again=0x00000000
+  result returned=0x00000001 error=0x00000000
+  count=0x00000010
+with_event.event=0x00000000
+with_event.file_wait=0x00000102
+with_event.write.file_wait=0x00000102
+no_event.write.file_wait=0x00000000
+leaves.end returned=0x00000000 error=0x000003e5
+  file_wait=0x00000000
+leaves.bad_read returned=0x00000000 error=0x000003e6
+  file_wait=0x00000000
+leaves.bad_write returned=0x00000000 error=0x000006f8
+  file_wait=0x00000102
+leaves.negative returned=0x00000000 error=0x00000057
+  file_wait=0x00000000
+leaves.bad_event returned=0x00000000 error=0x00000006
+  file_wait=0x00000000
+leaves.refused returned=0x00000000 error=0x00000005
+  file_wait=0x00000000
+leaves.locked_write returned=0x00000000 error=0x00000021
+  file_wait=0x00000102
+leaves.locked_read returned=0x00000000 error=0x000003e5
+  file_wait=0x00000000
+leaves.no_overlapped=0x00000000
+nothing.read returned=0x00000000 error=0x00000057
+  at=0x00000008
+nothing.write returned=0x00000000 error=0x00000057
+  at=0x00000008
+nothing.bad_buffer returned=0x00000000 error=0x000003e6
+nothing.end returned=0x00000000 error=0x00000057
+  at=0x000036b0
+end.reset_event returned=0x00000000 error=0x000003e5
+  event=0x00000000
+odd_event returned=0x00000000 error=0x000003e5
+  event=0x00000000
+bad_event returned=0x00000000 error=0x00000006
+  count=0x00000000 internal=0x00000103 high=0x22222222
+cancel.none returned=0x00000000 error=0x00000490
+cancel.done returned=0x00000000 error=0x00000490
+modes.zero returned=0x00000001 error=0x00001234
+modes.bad returned=0x00000000 error=0x00000057
+modes.event_only returned=0x00000001 error=0x00001234
+  file_wait=0x00000102
+modes.back returned=0x00000001 error=0x00001234
+  file_wait=0x00000102
+modes.port_only returned=0x00000001 error=0x00001234
+  file_wait=0x00000000
+modes.both returned=0x00000001 error=0x00001234
+modes.read returned=0x00000000 error=0x000003e5
+  count=0x00000000 internal=0x00000000 high=0x00000010 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0x0000004d
+  result returned=0x00000001 error=0x00000000
+  count=0x00000010
+modes.no_event returned=0x00000000 error=0x000003e5
+  file_wait=0x00000102
+fresh.file_wait=0x00000000
+sync
+read returned=0x00000001 error=0x00001234
+  count=0x00000010 internal=0x00000000 high=0x00000010 offset=0x00000100 offset_high=0x00000000 event=0x00000000 at=0x00000110
+  result returned=0x00000001 error=0x00000000
+  count=0x00000010
+  first=0x00000024
+read.across returned=0x00000001 error=0x00001234
+  count=0x0000000a internal=0x00000000 high=0x0000000a offset=0x00002706 offset_high=0x00000000 event=0x00000000 at=0x00002710
+  result returned=0x00000001 error=0x00000000
+  count=0x0000000a
+read.end returned=0x00000000 error=0x00000026
+  count=0x00000000 internal=0xc0000011 high=0x00000000 offset=0x00002710 offset_high=0x00000000 event=0x00000000 at=0x00002710
+  result returned=0x00000000 error=0x00000026
+  count=0x00000000
+read.beyond returned=0x00000000 error=0x00000026
+  count=0x00000000 internal=0xc0000011 high=0x00000000 offset=0x000036b0 offset_high=0x00000000 event=0x00000000 at=0x00002710
+  result returned=0x00000000 error=0x00000026
+  count=0x00000000
+read.far returned=0x00000000 error=0x00000026
+  count=0x00000000 internal=0xc0000011 high=0x00000000 offset=0x00000000 offset_high=0x00000001 event=0x00000000 at=0x00002710
+  result returned=0x00000000 error=0x00000026
+  count=0x00000000
+read.empty returned=0x00000001 error=0x00001234
+  count=0x00000000 internal=0x00000000 high=0x00000000 offset=0x00000005 offset_high=0x00000000 event=0x00000000 at=0x00002710
+  result returned=0x00000001 error=0x00000000
+  count=0x00000000
+read.empty.end returned=0x00000001 error=0x00001234
+  count=0x00000000 internal=0x00000000 high=0x00000000 offset=0x00002710 offset_high=0x00000000 event=0x00000000 at=0x00002710
+  result returned=0x00000001 error=0x00000000
+  count=0x00000000
+read.bad_buffer returned=0x00000000 error=0x000003e6
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0x00002710
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+read.refused returned=0x00000000 error=0x00000005
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0x00000000
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+read.null_handle returned=0x00000000 error=0x00000006
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0xffffffff
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+read.event_handle returned=0x00000000 error=0x00000006
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0xffffffff
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+write returned=0x00000001 error=0x00001234
+  count=0x00000020 internal=0x00000000 high=0x00000020 offset=0x00000200 offset_high=0x00000000 event=0x00000000 at=0x00000220
+  result returned=0x00000001 error=0x00000000
+  count=0x00000020
+write.empty returned=0x00000001 error=0x00001234
+  count=0x00000000 internal=0x00000000 high=0x00000000 offset=0x00000200 offset_high=0x00000000 event=0x00000000 at=0x00000220
+  result returned=0x00000001 error=0x00000000
+  count=0x00000000
+write.bad_buffer returned=0x00000000 error=0x000006f8
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000200 offset_high=0x00000000 event=0x00000102 at=0x00000220
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+write.refused returned=0x00000000 error=0x00000005
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0x00000000
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+write.null_handle returned=0x00000000 error=0x00000006
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0xffffffff
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+write.append returned=0x00000001 error=0x00001234
+  count=0x00000008 internal=0x00000000 high=0x00000008 offset=0xffffffff offset_high=0xffffffff event=0x00000000 at=0x00002718
+  result returned=0x00000001 error=0x00000000
+  count=0x00000008
+  size=0x00002718
+write.beyond returned=0x00000001 error=0x00001234
+  count=0x00000008 internal=0x00000000 high=0x00000008 offset=0x00002774 offset_high=0x00000000 event=0x00000000 at=0x0000277c
+  result returned=0x00000001 error=0x00000000
+  count=0x00000008
+  size=0x0000277c
+read.gap returned=0x00000001 error=0x00001234
+  count=0x00000008 internal=0x00000000 high=0x00000008 offset=0x00002742 offset_high=0x00000000 event=0x00000000 at=0x0000274a
+  result returned=0x00000001 error=0x00000000
+  count=0x00000008
+  first=0x00000000
+read.negative returned=0x00000000 error=0x00000057
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0xffffffff offset_high=0xffffffff event=0x00000102 at=0x0000274a
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+read.current returned=0x00000001 error=0x00001234
+  count=0x00000008 internal=0x00000000 high=0x00000008 offset=0xfffffffe offset_high=0xffffffff event=0x00000000 at=0x00002752
+  result returned=0x00000001 error=0x00000000
+  count=0x00000008
+read.high returned=0x00000000 error=0x00000057
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x80000000 event=0x00000102 at=0x00002752
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+write.current returned=0x00000001 error=0x00001234
+  count=0x00000008 internal=0x00000000 high=0x00000008 offset=0xfffffffe offset_high=0xffffffff event=0x00000000 at=0x0000275a
+  result returned=0x00000001 error=0x00000000
+  count=0x00000008
+write.high returned=0x00000000 error=0x00000057
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000000 offset_high=0x80000000 event=0x00000102 at=0x0000275a
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+lock returned=0x00000001 error=0x00001234
+read.locked returned=0x00000000 error=0x00000021
+  count=0x00000000 internal=0xc0000054 high=0x00000000 offset=0x00000060 offset_high=0x00000000 event=0x00000000 at=0x00000060
+  result returned=0x00000000 error=0x00000021
+  count=0x00000000
+write.locked returned=0x00000000 error=0x00000021
+  count=0x00000000 internal=0x00000103 high=0x22222222 offset=0x00000060 offset_high=0x00000000 event=0x00000102 at=0x00000060
+  result returned=0x00000000 error=0x000003e4
+  count=0x00005555
+read.locked.empty returned=0x00000001 error=0x00001234
+  count=0x00000000 internal=0x00000000 high=0x00000000 offset=0x00000068 offset_high=0x00000000 event=0x00000000 at=0x00000060
+  result returned=0x00000001 error=0x00000000
+  count=0x00000000
+no_overlapped returned=0x00000001 error=0x00001234
+  count=0x00000010
+no_overlapped.write returned=0x00000001 error=0x00001234
+  count=0x00000000
+no_count returned=0x00000001 error=0x00001234
+  internal=0x00000000 high=0x00000010
+  result returned=0x00000001 error=0x00000000
+  count=0x00000010
+with_event.event=0x00000000
+leaves.end returned=0x00000000 error=0x00000026
+leaves.bad_read returned=0x00000000 error=0x000003e6
+leaves.bad_write returned=0x00000000 error=0x000006f8
+leaves.negative returned=0x00000000 error=0x00000057
+leaves.bad_event returned=0x00000000 error=0x00000006
+leaves.refused returned=0x00000000 error=0x00000005
+leaves.locked_write returned=0x00000000 error=0x00000021
+leaves.locked_read returned=0x00000000 error=0x00000021
+nothing.read returned=0x00000001 error=0x00001234
+  at=0x00000018
+nothing.write returned=0x00000001 error=0x00001234
+  at=0x00000028
+nothing.bad_buffer returned=0x00000000 error=0x000003e6
+nothing.end returned=0x00000001 error=0x00001234
+  at=0x000036b0
+end.reset_event returned=0x00000000 error=0x00000026
+  event=0x00000000
+odd_event returned=0x00000001 error=0x00001234
+  event=0x00000000
+bad_event returned=0x00000000 error=0x00000006
+  count=0x00000000 internal=0x00000103 high=0x22222222
+cancel.none returned=0x00000000 error=0x00000490
+cancel.done returned=0x00000000 error=0x00000490
+modes.zero returned=0x00000001 error=0x00001234
+modes.bad returned=0x00000000 error=0x00000057
+modes.event_only returned=0x00000000 error=0x00000057
+modes.back returned=0x00000001 error=0x00001234
+modes.port_only returned=0x00000000 error=0x00000057
+modes.both returned=0x00000000 error=0x00000057
+modes.read returned=0x00000001 error=0x00001234
+  count=0x00000010 internal=0x00000000 high=0x00000010 offset=0x00000000 offset_high=0x00000000 event=0x00000000 at=0x00000010
+  result returned=0x00000001 error=0x00000000
+  count=0x00000010
+modes.no_event returned=0x00000001 error=0x00001234
+made.success returned=0x00000001 error=0x00000000
+  count=0x00000044
+made.success.bad_handle returned=0x00000001 error=0x00000000
+  count=0x00000044
+made.end returned=0x00000000 error=0x00000026
+  count=0x00000044
+made.cancelled returned=0x00000000 error=0x000003e3
+  count=0x00000044
+made.overflow returned=0x00000000 error=0x000000ea
+  count=0x00000044
+made.denied returned=0x00000000 error=0x00000005
+  count=0x00000044
+made.broken_pipe returned=0x00000000 error=0x0000006d
+  count=0x00000044
+made.information returned=0x00000001 error=0x000002ba
+  count=0x00000044
+made.pending returned=0x00000000 error=0x000003e4
+  count=0x00005555
+made.pending.bad_handle returned=0x00000000 error=0x000003e4
+  count=0x00005555
+made.pending.wait_bad_handle returned=0x00000000 error=0x00000006
+  count=0x00005555
+made.pending.wait_bad_event returned=0x00000000 error=0x00000006
+  count=0x00005555
+made.pending.signalled returned=0x00000001 error=0x000003e5
+  count=0x00000044
+  event=0x00000000
+ex.pending.signalled returned=0x00000001 error=0x000003e5
+  count=0x00000044
+ex.success returned=0x00000001 error=0x00000000
+  count=0x00000044
+ex.pending.zero returned=0x00000000 error=0x000003e4
+  count=0x00005555
+ex.pending.time returned=0x00000000 error=0x00000102
+  count=0x00005555
+ex.end returned=0x00000000 error=0x00000026
+  count=0x00000044
+ex.pending.bad_handle returned=0x00000000 error=0x00000006
+  count=0x00005555
+made.waited returned=0x00000001 error=0x00000000
+  count=0x00000099
+ex.waited returned=0x00000001 error=0x00000000
+  count=0x00000099
+cancel.bad returned=0x00000000 error=0x00000006
+cancel.event returned=0x00000000 error=0x00000006
+modes.bad_handle returned=0x00000000 error=0x00000006
+modes.event returned=0x00000000 error=0x00000006
+open.missing returned=0x00000001 error=0x00000002
+output
+nothing.output returned=0x00000001 error=0x00001234
+asyncio: end

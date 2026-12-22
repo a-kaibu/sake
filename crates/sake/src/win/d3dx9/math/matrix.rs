@@ -2,7 +2,7 @@
 
 use core::cmp::Ordering;
 
-use super::float::{Floats, Raised, Single};
+use crate::win::float::{Floats, Raised, Single};
 
 /// 四つの値の組 (行列の行か列)。
 type Four = [Single; 4];

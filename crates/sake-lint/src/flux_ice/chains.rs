@@ -20,6 +20,10 @@
 //!   止まらない (seh/unwind.rs)。次の対象を探す関数と、つける一重の繰り返しに分ける。
 //! - 座標の組から構造体を返す総称の閉包を取る (`fn plot<F: Fn(i32, i32) -> Rgb>(..)`): 制約を解く段が「Cannot unify」で
 //!   止まった (点の並びを描く、gdi32/control.rs)。色の並びを渡す。整数や組を返す閉包は止まらない。
+//! - 配列の `Option` を返す総称の閉包を取る (`fn combine<F: Fn([u8; 4], [u8; 4]) -> Option<[u8; 4]>>(..)`): 同じく「Cannot unify」で
+//!   止まった (AlphaBlend と TransparentBlt の画素の合わせ方、gdi32/draw/blend.rs)。合わせ方を列挙にして、方法で合わせる。
+//! - 列挙の中の空のスライスを型紙で分ける (`if let Depths::Table([]) = depths {`): flux-refineck の type_env.rs が
+//!   「unexpected type with free vars」で止まった (GetNearestColor の色表、gdi32/syspalette.rs)。match で出して is_empty で確かめる。
 //! - 欄の `Some` を分けた後、無いときに同じ欄へ入れる: `let wake = if let Some(wake) = lock.wake { wake } else { .. lock.wake = .. }` は
 //!   「error jumping to join point」、`if let Some(wake) = self.kernel32.loader.lock.wake { return .. }` の後の
 //!   `self.kernel32.loader.lock.wake = ..` は「assignment might be unsafe」で止まった (ローダの錠の合図、
@@ -42,6 +46,8 @@
 //!   infer.rs が「impossible case reached」で止まった (cmap の表を探す、gdi32/text/design.rs、PR #316)。見つけた所で返す関数に分ける。
 //! - 繰り返しを filter で二度続けて絞る (`w.children.iter().filter(visible).filter(|child| ..)`): projections.rs が
 //!   「impossible case reached」で止まった (フォームと一緒に見える子、user32/form.rs)。for 文と if で書く。
+//! - 閉包の take_while の後に last を続ける (`stops.iter().skip(next).take_while(|stop| near(stop.at, one)).last()`): 同じ所で
+//!   止まった (同じ位置に続く最後の色、d2d1/ramp.rs、PR #315)。`count` なら止まらない。次の一つを見る while let で進める。
 
 use crate::{Repo, Report};
 
@@ -50,6 +56,9 @@ use crate::{Repo, Report};
 /// # 契約
 /// - 後: 止まる形の行なら、その理由
 fn chained(line: &str) -> Option<&'static str> {
+    if line.split_once(".take_while(|").is_some_and(|(_, rest)| rest.contains(").last()")) {
+        return Some("閉包の take_while の後に last を続けると Flux が ICE で止まる (projections.rs の impossible case reached。次の一つを見る while let で進める)");
+    }
     let filtered = [".iter().filter(|(", ".enumerate().filter(|(", ").filter(|&("].iter().find_map(|mark| line.split_once(mark));
     if filtered.is_some_and(|(_, rest)| rest.contains(".map(|(")) {
         return Some("組の形の閉包の filter の後に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
@@ -83,6 +92,32 @@ fn chained(line: &str) -> Option<&'static str> {
     let returned = line.split_once(": Fn(i32, i32) -> ").and_then(|(_, rest)| rest.bytes().next());
     if returned.is_some_and(|byte| byte.is_ascii_uppercase()) {
         return Some("座標から構造体を返す総称の閉包を取ると Flux が制約を解く段で止まる (Cannot unify。値の並びを渡す)");
+    }
+    if line.split_once(": Fn(").and_then(|(_, rest)| after_arguments(rest)).is_some_and(|answer| answer.starts_with(" -> Option<[")) {
+        return Some("配列の Option を返す総称の閉包を取ると Flux が制約を解く段で止まる (Cannot unify。合わせ方を列挙にして方法で合わせる)");
+    }
+    if line.split_once("if let ").is_some_and(|(_, rest)| rest.contains("([]) = ")) {
+        return Some("列挙の中の空のスライスを型紙で分けると Flux が ICE で止まる (unexpected type with free vars。match で出して is_empty で確かめる)");
+    }
+    None
+}
+
+/// 引数の並びの始まりの `(` の後ろ `rest` の、対になる `)` より後ろ。
+///
+/// # 契約
+/// - 拒む: 対になる `)` が無ければ `None`
+/// - 後: 中の括弧の組を飛ばした後ろ
+fn after_arguments(rest: &str) -> Option<&str> {
+    let mut depth = 1_usize;
+    for (at, byte) in rest.bytes().enumerate() {
+        match byte {
+            b'(' => depth = depth.saturating_add(1),
+            b')' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        if depth == 0 {
+            return rest.get(at.saturating_add(1)..);
+        }
     }
     None
 }
@@ -355,6 +390,21 @@ fn broken<F: Fn(i32, i32) -> Rgb>(pixel: F) -> Rgb {
 }
 ";
 
+const COMBINED: &str = "
+fn broken<F: Fn([u8; 4], [u8; 4]) -> Option<[u8; 4]>>(mix: F) -> Option<[u8; 4]> {
+    mix([0; 4], [1; 4])
+}
+";
+
+const EMPTIED: &str = "
+fn broken(depths: Depths<'_>) -> bool {
+    if let Depths::Table([]) = depths {
+        return true;
+    }
+    false
+}
+";
+
 const NUMBERED: &str = "
 impl Broken {
     fn number(&mut self, rows: &[Vec<usize>]) -> Result<u32, End> {
@@ -514,6 +564,16 @@ pub(super) fn coloured(repo: &mut Repo) {
     repo.append("crates/sake/src/win/gdi32/control.rs", COLOURED);
 }
 
+/// 自己試験: 画素の合わせ方を総称の閉包で受け取る。
+pub(super) fn combined(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdi32/draw/blend.rs", COMBINED);
+}
+
+/// 自己試験: 空の色表を型紙で分ける。
+pub(super) fn emptied(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdi32/syspalette.rs", EMPTIED);
+}
+
 /// 自己試験: 二重の繰り返しの中で番号を入れ直す。
 pub(super) fn numbered(repo: &mut Repo) {
     repo.append("crates/sake/src/win/modules.rs", NUMBERED);
@@ -546,7 +606,7 @@ pub(super) fn guarded(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BOUND, CHOSEN, COLOURED, DEEP, DIVIDED, FATAL, FLATTENED, GUARDED, JOINED, LOOKED_UP, NUMBERED, PICKED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, ZIPPED, check, chosen_then_mapped};
+    use super::{BOUND, CHOSEN, COLOURED, COMBINED, DEEP, DIVIDED, EMPTIED, FATAL, FLATTENED, GUARDED, JOINED, LOOKED_UP, NUMBERED, PICKED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, ZIPPED, check, chosen_then_mapped};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -559,7 +619,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, CHOSEN, BOUND, FATAL, PICKED, LOOKED_UP, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, DIVIDED, PREFIXED, RUNS, GUARDED, TWICE, ZIPPED] {
+        for text in [SELECTED, CHOSEN, BOUND, FATAL, PICKED, LOOKED_UP, FLATTENED, DIVIDED, PREFIXED, COLOURED, COMBINED, EMPTIED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED, TWICE, ZIPPED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -575,6 +635,11 @@ mod tests {
         assert_eq!(count(&BOUND.replace("rows.iter()", "front")), 0);
         assert_eq!(count(&BOUND.replace("    sizes.map", "}\nfn after(sizes: Option<(u32, u32)>) {\n    sizes.map")), 0);
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
+        // 整数の Option を返す閉包、中身を束ねる型紙。
+        assert_eq!(count(&COMBINED.replace("-> Option<[u8; 4]>", "-> Option<u32>")), 0);
+        // 配列の Option を答えるのは関数で、閉包は配列を答える形 (fixed3d/segment.rs)。
+        assert_eq!(count(&COMBINED.replacen("-> Option<[u8; 4]>", "-> [u8; 4]", 1)), 0);
+        assert_eq!(count(&EMPTIED.replace("([])", "(_)")), 0);
         assert_eq!(count(&PICKED.replace(").copied().collect", ").count")), 0);
         assert_eq!(count("rows.iter().filter_map(|row| row.get(0).copied()).collect()"), 0);
         // cargo flux が見ない、同じファイルの試験。

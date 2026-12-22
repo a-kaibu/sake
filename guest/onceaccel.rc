@@ -1,0 +1,8 @@
+// guest/onceaccel.c の資源: 番号 7 の表。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+7 ACCELERATORS
+BEGIN
+    0x71, 401, VIRTKEY
+END

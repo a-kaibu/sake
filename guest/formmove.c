@@ -129,7 +129,8 @@ void entry(void) {
     RegisterClassA(&wc);
     app = CreateWindowExA(0, "SakeApp", "app", 0x84CA0000u, 0x200, 0x180, 0, 0, NULL, NULL, wc.instance, NULL);
     watch(0, app, "app");
-    form = CreateWindowExA(0x10000u, "SakeForm", "form", 0x06CA0000u, 0x60, 0x60, 0x140, 0xF0, app, NULL, wc.instance, NULL);
+    /* 点の下のウィンドウを他のプロセスのウィンドウに左右されずに測るため、フォームは最前面 (WS_EX_TOPMOST) に置く。 */
+    form = CreateWindowExA(0x10008u, "SakeForm", "form", 0x06CA0000u, 0x60, 0x60, 0x140, 0xF0, app, NULL, wc.instance, NULL);
     watch(1, form, "form");
     SetWindowPos(app, NULL, 0, 0, 0, 0, 0x57);
     SetWindowPos(form, NULL, 0x90, 0x80, 0x140, 0xF0, 0x14);

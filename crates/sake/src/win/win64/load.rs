@@ -73,8 +73,9 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, Image<u64>, String, &[u16]) -> Result<(), End>)]
     pub(in crate::win) fn load_wide(&mut self, env: &mut Env<'_>, image: Image<u64>, exe_path: String, command: &[u16]) -> Result<(), End> {
         let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
+        let version = image.subsystem_version;
         let (base, tls) = self.place_executable(env, image, &[], Self::bind64)?;
-        let narrow = self.place_environment(env, base, exe_path, command)?;
+        let narrow = self.place_environment(env, version, base, exe_path, command)?;
         let environment = self.system_page(env)?.map_err(End::Limit)?;
         peb::fill(self.core.process, env, peb::WIDE, environment, base, self.kernel32.std_handles)?;
 

@@ -94,6 +94,8 @@ pub struct Guest {
     /// コンソールの無い実行ファイル。
     #[serde(default)]
     pub gui: bool,
+    /// 求める Windows の版 (サブシステムの版。無ければ 6.0)。枠の太さなどはこの版で変わる。
+    pub windows: Option<String>,
     /// 実行ファイルの export (lld-link の引数)。
     #[serde(default)]
     pub exports: Vec<String>,
@@ -197,7 +199,7 @@ const DLL_BASE: &str = "/base:0x10000000";
 /// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
 const RUNTIMES: [&str; 1] = ["msvcrt"];
 /// import ライブラリを作る DLL。
-const DLLS: [&str; 33] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "dsound", "dinput8", "d3dx9_35", "ws2_32", "imm32", "shlwapi", "dxgi", "d3d11", "hid", "winhttp", "msvfw32", "psapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "d2d1", "dwrite", "d3dcompiler_47"];
+const DLLS: [&str; 34] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "dsound", "dinput8", "d3dx9_35", "ws2_32", "imm32", "shlwapi", "dxgi", "d3d11", "hid", "winhttp", "msvfw32", "psapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "d2d1", "dwrite", "msimg32", "d3dcompiler_47"];
 
 /// 実行ファイルに結合するライブラリ。
 pub struct Libraries {
@@ -283,9 +285,8 @@ pub fn executable(guest: &Path, out: &Path, libs: &Libraries, entry: &Guest) -> 
     objects.extend(resources(guest, out, name)?);
     let exe = out.join(format!("{name}.exe"));
     let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
-    if entry.gui {
-        extra.push("/subsystem:windows");
-    }
+    let subsystem = [if entry.gui { "/subsystem:windows" } else { "/subsystem:console" }, entry.windows.as_deref().unwrap_or("6.0")].join(",");
+    extra.push(&subsystem);
     extra.extend(entry.exports.iter().map(String::as_str));
     link_exe(machine, &objects, libs, &exe, &extra)?;
     Ok(exe)

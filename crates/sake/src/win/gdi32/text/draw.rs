@@ -17,6 +17,7 @@ use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::gdi32::api::dc_ref_of;
 use crate::win::gdi32::draw::{Pixels, fill, paint, draw_target};
+use crate::win::gdi32::entry::solid_raw;
 use crate::win::gdi32::surface::{Area, Depth, Region, Rgb, from_raw, to_raw};
 use super::cleartype::{self, Levels};
 use super::font::Font;
@@ -402,7 +403,7 @@ fn blended(api: &'static str, pixels: &Pixels, ink: Rgb, old: u32, levels: Level
 /// 篩型で絞らない: 座標はどの値でも (clip で切る)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Pixels, &Region, &Marks, (i64, i64), Rgb) -> Result<(), End>)]
 fn ink(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, pixels: &Pixels, clip: &Region, marks: &Marks, (ox, oy): (i64, i64), color: Rgb) -> Result<(), End> {
-    let raw = to_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
+    let raw = solid_raw(color, pixels.layout().depth(), pixels.palette()).ok_or(unsupported(api, Gdi32Case::DibEmptyColorTable))?;
     // クリップの矩形ごとに、灯す画素だけ書く。
     let on = |bounds: &Area, (px, py): (i64, i64)| {
         let (px, py) = (px.wrapping_add(ox), py.wrapping_add(oy));
@@ -471,7 +472,7 @@ fn draw_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, dc_handle: u32, at: 
         Some(area) => target.clip.intersect_region(&Region::rect(moved(area))),
         None => target.clip.clone(),
     };
-    let color = target.color(api, attributes.text)?;
+    let color = target.color(ctx.dll(), api, attributes.text)?;
 
     // 不透明: 背景の色で塗る。ExtTextOutA なら渡した矩形、TextOutA なら文字の範囲。
     let fill_area = match opts.opaque {
