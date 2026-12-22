@@ -379,6 +379,7 @@ pub const RULES: &[Rule] = &[
     codepage::RULE,
     crate::win16::RULE,
     crate::cpu_approximation::RULE,
+    crate::guest_guarantee::RULE,
     crate::guest_reselect::RULE,
     crate::guest_text::RULE,
     crate::option_size::RULE,

@@ -372,7 +372,7 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
         }
         let mut data = vec![0u8; host_len(len)];
         if let Err(fault) = abi::read_into(ctx.process(), ctx.env(), buffer, &mut data).or_fault()? {
-            return ctx.fail(WinError::of_buffer(fault, if file_state.is_some() { Side::In } else { Side::Caught }), report.failed());
+            return ctx.fail(WinError::of_buffer(fault, Side::In), report.failed());
         }
         Request::Write { data }
     };

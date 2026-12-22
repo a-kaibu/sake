@@ -545,6 +545,13 @@ static void ended(void) {
     newline();
 }
 
+/* stacks でスタックの保証を上限まで増やしたスレッドは、ExitProcess の中の深い呼び出しであふれる (STATUS_STACK_OVERFLOW) ので、
+ * 別のスレッドから終える。 */
+static DWORD WINAPI leave(LPVOID argument) {
+    (void)argument;
+    ExitProcess(42);
+}
+
 void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("procthr: start\r\n");
@@ -560,5 +567,6 @@ void entry(void) {
     suspend_rights();
     ended();
     put("procthr: end\r\n");
-    ExitProcess(42);
+    WaitForSingleObject(CreateThread(NULL, 0, leave, NULL, 0, NULL), 0xFFFFFFFFu);
+    ExitProcess(41);
 }
