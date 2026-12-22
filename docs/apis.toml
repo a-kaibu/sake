@@ -1528,7 +1528,7 @@ verified = ["ddver.golden: dd2-dup, dd2-dup-out"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::EnumDisplayModes"
-contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC (0x6c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しは入ったときのスタックより 0x288 バイト低い所で呼ぶ。呼び返しが NULL なら E_INVALIDARG。"
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC (0x6c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しは入ったときのスタックより 0x280 バイト低い所で呼ぶ。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::EnumFlagsOrFilter",
     "DdrawCase::OtherDirectDrawKind",
@@ -1767,7 +1767,7 @@ verified = ["ddver.golden: dd4-dup, dd4-dup-out"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::EnumDisplayModes"
-contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC2 (0x7c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しは入ったときのスタックより 0x1c8 バイト低い所で呼ぶ。呼び返しが NULL なら E_INVALIDARG。"
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC2 (0x7c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しは入ったときのスタックより 0x1c0 バイト低い所で呼ぶ。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::EnumFlagsOrFilter",
     "DdrawCase::OtherDirectDrawKind",
@@ -2018,7 +2018,7 @@ verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::EnumDisplayModes"
-contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC2 (0x7c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しは入ったときのスタックより 0x1c8 バイト低い所で呼ぶ。呼び返しが NULL なら E_INVALIDARG。"
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC2 (0x7c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しは入ったときのスタックより 0x1c0 バイト低い所で呼ぶ。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::EnumFlagsOrFilter",
     "DdrawCase::OtherDirectDrawKind",
@@ -2345,7 +2345,7 @@ verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw::EnumDisplayModes"
-contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC (0x6c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しは入ったときのスタックより 0x288 バイト低い所で呼ぶ。呼び返しが NULL なら E_INVALIDARG。"
+contract = "参照機のモード (25 個、全部 32 ビット) を小さい順に全部呼び返して DD_OK。旗 DDEDM_REFRESHRATES (1) があればモードごとに 60・100・75 Hz の順に三度渡し、無ければレートの欄は 0。旗 DDEDM_STANDARDVGAMODES (2) は答えを変えない。記述はDDSURFACEDESC (0x6c)で、行のバイト数と色のマスクも入る。実機は呼び返しが 0 を返しても止めない。呼び返しは入ったときのスタックより 0x280 バイト低い所で呼ぶ。呼び返しが NULL なら E_INVALIDARG。"
 unsupported = [
     "DdrawCase::EnumFlagsOrFilter",
     "DdrawCase::OtherDirectDrawKind",

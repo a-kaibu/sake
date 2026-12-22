@@ -142,7 +142,7 @@ fn ddraw_mode_flags() {
 #[kani::unwind(1)]
 fn ddraw_callback_depth() {
     use super::query::DescForm;
-    let (form, depth) = if kani::any() { (DescForm::First, 0x288) } else { (DescForm::Second, 0x1c8) };
+    let (form, depth) = if kani::any() { (DescForm::First, 0x280) } else { (DescForm::Second, 0x1c0) };
     assert_eq!(form.frame() + form.size() + 12, depth);
     assert_eq!(form.frame() % 4, 0);
 }

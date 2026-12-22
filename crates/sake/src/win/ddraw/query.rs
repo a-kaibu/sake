@@ -170,7 +170,7 @@ impl DescForm {
 
     /// EnumDisplayModes の枠のうち、呼び返しへ渡す記述と引数と戻り先の他の分のバイト数。
     ///
-    /// 呼び返しに入ったときのスタックポインタは、EnumDisplayModes に入ったときより版 1・2 で 0x288、版 4・7 で 0x1c8 だけ低い
+    /// 呼び返しに入ったときのスタックポインタは、EnumDisplayModes に入ったときより版 1・2 で 0x280、版 4・7 で 0x1c0 だけ低い
     /// (Windows 実機 guest/ddresidue.golden)。呼び返しが書かずに読む語 (体験版 4025 の dmSize) は、この深さで決まる。
     ///
     /// # 契約
@@ -181,8 +181,8 @@ impl DescForm {
     #[flux_rs::spec(fn(DescForm) -> u32)]
     pub(super) const fn frame(self) -> u32 {
         match self {
-            Self::Second => 0x140,
-            Self::First => 0x210,
+            Self::Second => 0x138,
+            Self::First => 0x208,
         }
     }
 }

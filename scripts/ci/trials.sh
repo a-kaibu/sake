@@ -45,7 +45,8 @@ while IFS=$'\t' read -r sha codepage steps engine year exe layer cross about; do
     [ -d "$dir" ] || { echo "FAIL      $sha の層がまだ無い (trials-store のダイジェストを docs/trials.tsv に書く)" >&2; exit 1; }
     continue
   fi
-  if [ "$(cat "$dir.layer" 2>/dev/null)" != "$layer" ]; then
+  # 取った後に書かれたもの (体験版を直に動かしたゲームのセーブ) があれば、実行が変わるので取り直す。
+  if [ "$(cat "$dir.layer" 2>/dev/null)" != "$layer" ] || [ -n "$(find "$dir" -newer "$dir.layer" -print -quit)" ]; then
     rm -rf "$dir"
     python3 -B scripts/ci/trial_store.py pull "$repo" "$layer" "$dir"
     printf '%s' "$layer" > "$dir.layer"
