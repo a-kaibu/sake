@@ -56,19 +56,20 @@ build_timed guest-build cargo run -q --locked -p sake-testkit --bin sake-guest -
 # CI の Windows の ANSI コードページは 1252 なので、sake の既定 (932) と違う値を読むゲストは sake も 1252 で
 # 動かす (cargo test の翻訳した実行も同じ設定。sake-lint の golden-on-windows)。順は意味を持つ (前のゲストの
 # 入力が後のゲストの前面の判定に効く)。
-declare -A files=() exits=() options=() on_sake=()
+declare -A files=() exits=() options=() on_sake=() given=()
 # 選んだゲスト $1 の、動かす順の一覧を listed に入れ、その設定を覚える。窓のゲストの前には、$2 が --list なら一覧でその前にある
 # 窓のゲストの全てを、--near なら初めて入力を送るゲストだけを入れる。
 list_guests() {
-    local names name file exit codepage _stderr sake
+    local names name file exit codepage _stderr sake arguments
     listed=()
     read -ra names <<< "$1"
-    while IFS=$'\t' read -r name file exit codepage _stderr sake; do
+    while IFS=$'\t' read -r name file exit codepage _stderr sake arguments; do
         listed+=("$name")
         on_sake[$name]="$sake"
         files[$name]="$file"
         exits[$name]="$exit"
         options[$name]="--codepage $codepage"
+        given[$name]="$arguments"
     done < <(cargo run -q --locked -p sake-testkit --bin sake-guest -- "$2" "${names[@]}")
     if [ -n "$1" ] && [ "${#listed[@]}" -eq 0 ]; then
         echo "guest/guests.toml に実機と比べるゲスト ($1) が無い" >&2
@@ -102,7 +103,7 @@ sample_native_sleepgrid() {
     for sample in 1 2; do
         stdout="target/windows-sleepgrid-sample-$sample.txt"
         stderr="target/windows-sleepgrid-sample-$sample.err"
-        if code=$(timeout 10 target/debug/exit-code "$(exe_of sleepgrid "$out")" "$stdout" "$stderr"); then
+        if code=$(timeout 10 target/debug/exit-code sleepgrid "$(exe_of sleepgrid "$out")" "$stdout" "$stderr"); then
             echo "Windows sleepgrid sample $sample (exit=$code):" >&2
             if diff -u guest/sleepgrid.golden "$stdout" >&2; then
                 echo "  stdout matches the reference" >&2
@@ -162,7 +163,7 @@ exe_of() {
 run_native() {
     local name="$1"
     set +e
-    code=$(timeout 120 target/debug/exit-code "$(exe_of "$name" "$out")" "target/windows-$name.txt" "target/windows-$name.err")
+    code=$(timeout 120 target/debug/exit-code "$name" "$(exe_of "$name" "$out")" "target/windows-$name.txt" "target/windows-$name.err")
     set -e
     code="${code:-時間切れか動かせない}"
 }
@@ -251,11 +252,18 @@ run_on_sake() {
         name="${sake_guests[$at]}"
         # rawread は上で比べた。実機で測った表だけのゲスト (guest/guests.toml の measured_only) は sake が同じ出力を作らない。
         if [ "$name" = rawread ] || [ "${on_sake[$name]}" != sake ]; then continue; fi
+        local program=()
+        if [ -f "$root/$name.stdin" ]; then program+=(--stdin "$root/$name.stdin"); fi
+        if [ "${given[$name]}" != - ]; then
+            local arguments
+            IFS=$'\x1f' read -ra arguments <<< "${given[$name]}"
+            program+=(-- "${arguments[@]}")
+        fi
         set +e
         # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。書体の一覧は、
         # 比べる記録と同じく実機で測った全て。
         # shellcheck disable=SC2086
-        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts --measured-font-list ${options[$name]} > "target/sake-$name.txt" 2> "target/sake-$name.err"
+        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts --measured-font-list ${options[$name]} "${program[@]}" > "target/sake-$name.txt" 2> "target/sake-$name.err"
         code=$?
         set -e
         check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err" || failed=1

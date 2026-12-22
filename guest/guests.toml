@@ -23,6 +23,8 @@
 # - measured_only: golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows は実機だけで動かす)。
 #   own のゲストだけが持てる。
 # - tests: own の golden を比べる試験のファイルの名前 (既定 <name>)。いくつかのゲストの出力を合わせて一つの表にするとき。
+# - arguments: コマンド行の引数の並び (実行ファイルの名前の後)。
+# - stdin: 標準入力のパイプの中身 (書き終えて閉じてある)。無ければ標準入力は NUL。
 # - behaviors: false なら guests.rs は偽のホストの様々な振る舞いの性質試験を作らない (一度の実行が重いゲスト)。
 
 [[guest]]

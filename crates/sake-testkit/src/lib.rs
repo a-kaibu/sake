@@ -116,6 +116,10 @@ pub struct Guest {
     pub codepage: u16,
     /// CI の Windows のジョブで sake (実ホスト) も動かして golden と比べるか (false は実機で測った表だけのゲスト)。
     pub sake: bool,
+    /// コマンド行の引数 (実行ファイルの名前の後)。
+    pub arguments: &'static [&'static str],
+    /// 標準入力のパイプの中身 (`None` は NUL)。
+    pub stdin: Option<&'static str>,
 }
 
 /// user32 の名前 (ゲストが link しても LoadLibrary で読んでも、実行ファイルにこの名前が入る)。
@@ -165,7 +169,7 @@ mod tests {
     use super::{Before, FIRST_INPUT, GUESTS, Guest, native_run};
 
     const fn guest(name: &'static str, exe: &'static [u8], golden: Option<&'static [u8]>) -> Guest {
-        Guest { name, file: name, exe, golden, stderr: None, exit: 42, codepage: 1252, sake: true }
+        Guest { name, file: name, exe, golden, stderr: None, exit: 42, codepage: 1252, sake: true, arguments: &[], stdin: None }
     }
 
     const LIST: [Guest; 6] = [

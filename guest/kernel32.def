@@ -1,5 +1,8 @@
 LIBRARY kernel32.dll
 EXPORTS
+SetStdHandle@8
+PeekNamedPipe@24
+CreatePipe@16
 AcquireSRWLockExclusive@4
 AcquireSRWLockShared@4
 AddVectoredContinueHandler@8
