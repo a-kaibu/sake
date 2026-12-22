@@ -333,6 +333,63 @@ static void coordinates(void) {
     }
 }
 
+/* 一つの頂点だけを、どの大きさの組も受ける行き先へ変換する。書いた語が次の頂点の所まで続けて見える。 */
+static void streams(void) {
+    static const DWORD sizes[] = {0, 0, 1, 2, 3};
+    static const DWORD counts[4] = {2, 3, 4, 1};
+    static const DWORD first[3] = {0, 0, 1};
+    DWORD i, k;
+    for (i = 0; i < 900; i++) {
+        DWORD many = 1 + below(4);
+        DWORD sets = below(4);
+        DWORD from = 0x52 | sets << 8;
+        DWORD into = 0xFFFF0044u | 4 << 8;
+        DWORD kinds[12];
+        DWORD hr;
+        void *source;
+        void *wanted;
+        DWORD *bits_of;
+        for (k = 0; k < sets; k++) {
+            from |= sizes[below(COUNT(sizes))] << (16 + 2 * k);
+        }
+        for (k = 0; k < 4; k++) {
+            DWORD set = below(3) == 0 ? below(4) : (i % 3 != 0 ? k : 0);
+            DWORD size = set < sets && below(3) != 0 ? counts[from >> (16 + 2 * set) & 3] : 1 + below(4);
+            kinds[3 * k] = k < many ? 4 : 1;
+            kinds[3 * k + 1] = set | (i % 2 == 0 && below(3) == 0 ? (1 + below(3)) << 16 : 0);
+            kinds[3 * k + 2] = below(2) == 0 ? 0 : size | (below(3) == 0 ? 0x100 : 0);
+            stage(k, 1, kinds[3 * k]);
+            stage(k, 11, kinds[3 * k + 1]);
+            stage(k, 24, kinds[3 * k + 2]);
+        }
+        source = buffer(from, ROWS * 4 * width(from));
+        wanted = buffer(into, ROWS * 4 * width(into));
+        bits_of = open_buffer(source);
+        fill(bits_of, from);
+        SLOT(CALL0, source, VERTEXBUFFER8_UNLOCK)(source);
+        bits_of = open_buffer(wanted);
+        for (k = 0; k < ROWS * width(into); k++) {
+            bits_of[k] = UNTOUCHED;
+        }
+        SLOT(CALL0, wanted, VERTEXBUFFER8_UNLOCK)(wanted);
+        call1(DEVICE8_SET_VERTEX_SHADER, from);
+        call3(DEVICE8_SET_STREAM_SOURCE, 0, (DWORD)source, 4 * width(from));
+        hr = SLOT(CALL5, dev, DEVICE8_PROCESS_VERTICES)(dev, first[0], first[1], first[2], (DWORD)wanted, 0);
+        d3d_words("stream", from, kinds, 12);
+        bits_of = open_buffer(wanted);
+        d3d_words("words", hr, bits_of, 28);
+        SLOT(CALL0, wanted, VERTEXBUFFER8_UNLOCK)(wanted);
+        call3(DEVICE8_SET_STREAM_SOURCE, 0, 0, 0);
+        SLOT(CALL0, source, VERTEXBUFFER8_RELEASE)(source);
+        SLOT(CALL0, wanted, VERTEXBUFFER8_RELEASE)(wanted);
+    }
+    for (k = 0; k < 4; k++) {
+        stage(k, 1, k == 0 ? 4 : 1);
+        stage(k, 11, k);
+        stage(k, 24, 0);
+    }
+}
+
 /* 割合が 0 でも 1 でもない霧を、反射の色を持つ形と持たない形へ書く。 */
 static void hazes(void) {
     static const DWORD forms[] = {0x42, 0xC2, 0x142, 0x44, 0xC4, 0x1C4, 0x52};
@@ -447,6 +504,7 @@ void entry(void) {
     coordinates();
     hazes();
     planes();
+    streams();
     put("d3d8process: end\r\n");
     ExitProcess(42);
 }

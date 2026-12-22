@@ -298,6 +298,15 @@ static void front(void) {
     line("front.target", SLOT(CALL6, dev, DEVICE8_CREATE_RENDER_TARGET)(dev, mode[0] + 8, mode[1] + 4, 21, 0, 1, (DWORD)&made));
     line("front.target.got", call1(DEVICE8_GET_FRONT_BUFFER, (DWORD)made));
     d3d_release("front.target.release", made);
+    for (i = 0; i < 3; i++) {
+        static const DWORD pools[3] = {1, 2, 3};
+        void *texture = NULL;
+        d3d_words("front.texture", SLOT(CALL7, dev, DEVICE8_CREATE_TEXTURE)(dev, 1024, 1024, 1, 0, 21, pools[i], (DWORD)&texture), &pools[i], 1);
+        SLOT(CALL2, texture, TEXTURE8_GET_SURFACE_LEVEL)(texture, 0, (DWORD)&made);
+        line("front.texture.got", call1(DEVICE8_GET_FRONT_BUFFER, (DWORD)made));
+        d3d_release("front.texture.release", made);
+        d3d_release("front.texture.release", texture);
+    }
 }
 
 void entry(void) {
@@ -311,8 +320,8 @@ void entry(void) {
     wc.instance = instance;
     wc.cursor = first;
     RegisterClassA(&wc);
-    shown = CreateWindowExA(0, "d3d8cursor", "d3d8cursor", 0x00CF0000u, 26, 26, 336, 279, NULL, NULL, instance, NULL);
-    ShowWindow(shown, 1);
+    shown = CreateWindowExA(0, "d3d8cursor", "d3d8cursor", 0x00CA0000u, 26, 26, 336, 279, NULL, NULL, instance, NULL);
+    ShowWindow(shown, 5);
     take_last_input();
     line("front", (DWORD)SetForegroundWindow(shown));
     ClientToScreen(shown, &at);
