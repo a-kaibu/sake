@@ -180,15 +180,19 @@ impl Pixel20 {
             (File::Sampler, 0x9800_0000 | 0xA000_0000) if mask == 15 => ("s", 7),
             _ => return Step::Unmeasured,
         };
-        match self.declared(register.file).get(at).copied() {
-            None if register.file == File::Address => Step::fault(Fault::new(0xDA, format!("Invalid register number: {at}. Max allowed for t# register is 7."))),
-            Some(0) => {
-                self.declared(register.file).iter_mut().skip(at).take(1).for_each(|slot| *slot = components);
-                Step::fits(true)
-            }
-            Some(before) if before == components => Step::fault(Fault::new(0xDB, format!("Register {name}{at} has already been declared."))),
-            None | Some(_) => Step::Unmeasured,
+        let Some(slot) = self.declared(register.file).get_mut(at) else {
+            let text = format!("Invalid register number: {at}. Max allowed for t# register is 7.");
+            return if register.file == File::Address { Step::fault(Fault::new(0xDA, text)) } else { Step::Unmeasured };
+        };
+        let before = *slot;
+        if before == 0 {
+            *slot = components;
+            return Step::fits(true);
         }
+        if before != components {
+            return Step::Unmeasured;
+        }
+        Step::fault(Fault::new(0xDB, format!("Register {name}{at} has already been declared.")))
     }
 
     /// 定数の定義 (def) を覚える。

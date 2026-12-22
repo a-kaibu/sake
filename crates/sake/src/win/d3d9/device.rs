@@ -57,9 +57,12 @@ impl Backs {
     /// - 後: 番号の順の番地。裏の面が一つなら空 @test(sake::guests d3d9flip::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> _)]
-    pub(super) fn later(&self) -> impl Iterator<Item = u32> {
-        self.flip.iter().flat_map(|flip| flip.later.iter().copied())
+    #[flux_rs::spec(fn(&Self) -> &[u32])]
+    pub(super) const fn later(&self) -> &[u32] {
+        match &self.flip {
+            Some(flip) => flip.later.as_slice(),
+            None => &[],
+        }
     }
 }
 
@@ -95,7 +98,7 @@ impl Device {
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn surfaces(&self) -> Vec<u32> {
-        std::iter::once(self.backs.first).chain(self.backs.later()).chain(self.depth).collect()
+        std::iter::once(self.backs.first).chain(self.backs.later().iter().copied()).chain(self.depth).collect()
     }
 }
 
@@ -401,7 +404,7 @@ pub(super) fn get_number_of_swap_chains(ctx: &mut Ctx<'_, '_, D3d9>, (this,): (u
 pub(super) fn get_back_buffer(ctx: &mut Ctx<'_, '_, D3d9>, (this, chain, index, kind, out): (u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice9::GetBackBuffer";
     let backs = &ctx.dll().device(API, this)?.backs;
-    let (0, 0, Some(back)) = (chain, kind, std::iter::once(backs.first).chain(backs.later()).nth(host_len(index))) else {
+    let (0, 0, Some(back)) = (chain, kind, std::iter::once(backs.first).chain(backs.later().iter().copied()).nth(host_len(index))) else {
         return Err(unsupported(API, D3d9Case::BackBufferIndex));
     };
     give(ctx, API, back, out)

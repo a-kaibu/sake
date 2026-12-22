@@ -73,16 +73,13 @@ pub(super) fn present(ctx: &mut Ctx<'_, '_, D3d9>, (this, from, to, over, region
 fn rotate(d3d: &mut D3d9, api: &'static str, this: u32) -> Result<(), End> {
     let backs = &mut d3d.device_mut(api, this)?.backs;
     let first = backs.first;
-    let Some(flip) = &mut backs.flip else { return Ok(()) };
+    let Some(mut flip) = backs.flip.take() else { return Ok(()) };
     let chain: Vec<u32> = std::iter::once(first).chain(flip.later.iter().copied()).collect();
-    // 後ろから、一つ後の面の画素を受け取って自分の画素を前へ渡す。
-    let mut carried = std::mem::replace(&mut flip.front, Pixels::Host(Vec::new()));
+    // 後ろから、一つ後の面の画素を受け取って自分の画素を前へ渡す。先頭の画素が表に残る。
     for back in chain.into_iter().rev() {
-        std::mem::swap(&mut d3d.image_mut(api, back)?.pixels, &mut carried);
+        std::mem::swap(&mut d3d.image_mut(api, back)?.pixels, &mut flip.front);
     }
-    if let Some(flip) = &mut d3d.device_mut(api, this)?.backs.flip {
-        flip.front = carried;
-    }
+    d3d.device_mut(api, this)?.backs.flip = Some(flip);
     Ok(())
 }
 
