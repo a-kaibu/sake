@@ -1,5 +1,10 @@
 LIBRARY shlwapi.dll
 EXPORTS
+FDSA_DeleteItem@8 @211 NONAME
+FDSA_Destroy@4 @209 NONAME
+FDSA_Initialize@20 @208 NONAME
+FDSA_InsertItem@12 @210 NONAME
+IsOS@4 @437 NONAME
 PathAddBackslashA@4
 PathAddBackslashW@4
 PathAddExtensionA@8
@@ -48,10 +53,21 @@ PathStripToRootA@4
 PathStripToRootW@4
 PathUnquoteSpacesA@4
 PathUnquoteSpacesW@4
+SHAllocShared@12 @7 NONAME
 SHAutoComplete@8
+SHFreeShared@8 @10 NONAME
+SHLockShared@8 @8 NONAME
+SHSearchMapInt@16 @198 NONAME
+SHStrDupA@8
+SHStrDupW@8
+SHUnlockShared@4 @9 NONAME
 StrRStrIA@12
 StrRStrIW@12
 StrStrA@8
 StrStrIA@8
 StrStrIW@8
 StrStrW@8
+UrlApplySchemeA@16
+UrlApplySchemeW@16
+UrlGetPartA@20
+UrlGetPartW@20

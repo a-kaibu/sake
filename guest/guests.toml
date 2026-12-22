@@ -2441,6 +2441,24 @@ own = true
 measured_only = true
 
 [[guest]]
+name = "shlmisc"
+about = "shlwapi の小さい関数 (SHSearchMapInt・FDSA_*・IsOS・SHStrDup・共有メモリ・DllGetVersion) を問うゲスト (`guest/shlmisc.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "urlgrid"
+about = "shlwapi の URL の関数 (UrlGetPart・UrlApplyScheme の A) を、スキーム・区切り・宛先・続きの組の全てに通す格子のゲスト (`guest/urlgrid.c`、中身は `guest/urlgrid.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "urlgridw"
+about = "shlwapi の URL の関数 (UrlGetPart・UrlApplyScheme の W) を、スキーム・区切り・宛先・続きの組の全てに通す格子のゲスト (`guest/urlgridw.c`、中身は `guest/urlgrid.h`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "strgrid"
 about = "shlwapi の部分文字列を探す関数 (A) 3 種を、4 字の列の長さ 0 から 4 の全てに通す格子のゲスト (`guest/strgrid.c`、中身は `guest/strgrid.h`)。"
 golden = true
