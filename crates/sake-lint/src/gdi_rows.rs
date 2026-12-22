@@ -190,3 +190,65 @@ pub(crate) const D3D9_RULE: Rule = Rule {
     check: d3d9_rows,
     breaks: &[blends_by_pixel, tests_by_pixel, chains_channels, presents_by_byte],
 };
+
+/// 行ごとの写しのファイル。
+const ROWS: &str = "crates/sake/src/win/gdi32/draw/rows.rs";
+/// 転送のファイル。
+const BLIT: &str = "crates/sake/src/win/gdi32/draw/blit.rs";
+/// メモリの DIB からの転送のファイル。
+const DIB_BLIT: &str = "crates/sake/src/win/gdi32/draw/dib_blit.rs";
+/// 転送先の画素を使わない転送を行ごとの写しへ回す所 (ファイルと、その形)。
+const COPIES: [(&str, &str); 4] = [
+    (BLIT, "if code == SRCCOPY {"),
+    (BLIT, "if code == SRCCOPY && let Some(rows) = Rows::scaled(job, part) {"),
+    (DIB_BLIT, "replace(ctx, &target.pixels, *part, &Rows::packed("),
+    (ROWS, "needs::cover_window(ctx, *hwnd, "),
+];
+
+/// SRCCOPY の転送は、行ごとに写す。
+fn copy_rows(repo: &Repo, report: &mut Report) {
+    for (path, call) in COPIES {
+        if !repo.text(path).contains(call) {
+            report.add(path, 1, format!("転送先の画素を使わない転送を行ごとに写す形 ({call}) が無い: 画素ごとに写像と ROP を計算すると、画面の大きさの絵の一枚に数ミリ秒かかる"));
+        }
+    }
+    for (line, content) in (1usize..).zip(repo.text(DIB_BLIT).lines()) {
+        if content.contains(" paint(ctx") {
+            report.add(DIB_BLIT, line, "メモリの DIB の画素を画素ごとの paint で写している: rows::replace で行ごとに写す");
+        }
+    }
+    for (line, content) in (1usize..).zip(repo.text(ROWS).lines()) {
+        if content.contains("draw_window(") {
+            report.add(ROWS, line, "窓への写しで子の面の写しを作って戻している: needs::cover_window で面の行に直に書く");
+        }
+    }
+}
+
+/// 自己試験: 等倍の転送を画素ごとの ROP へ戻す。
+fn copies_by_rop(repo: &mut Repo) {
+    repo.edit(BLIT, |text| text.replace(COPIES[0].1, "if false {"));
+}
+
+/// 自己試験: 伸縮の転送を画素ごとの写像へ戻す。
+fn scales_by_pixel(repo: &mut Repo) {
+    repo.edit(BLIT, |text| text.replace(COPIES[1].1, "if false && let Some(rows) = Rows::scaled(job, part) {"));
+}
+
+/// 自己試験: DIB の行を画素ごとに写す。
+fn paints_a_dib_row(repo: &mut Repo) {
+    repo.edit(DIB_BLIT, |text| text.replace("            replace(ctx, &target.pixels, *part, &Rows::packed(&values, values.len()))?;", "            paint(ctx, &target.pixels, *part, |_, _, _| next.next().copied().ok_or(state(\"画素\")))?;"));
+}
+
+/// 自己試験: 窓へ、面の写しを作って描く。
+fn copies_the_window(repo: &mut Repo) {
+    repo.edit(ROWS, |text| text.replace(COPIES[3].1, "needs::draw_window(ctx, *hwnd, "));
+}
+
+/// 転送先の画素を使わない転送の規則。
+pub(crate) const COPY_RULE: Rule = Rule {
+    id: "copy-rows",
+    kind: crate::Kind::Structure,
+    about: "転送先の画素を使わない転送 (SRCCOPY) は rows::replace で行ごとに写し、画素ごとの ROP・伸縮の写像や、窓の面の写しを通さない",
+    check: copy_rows,
+    breaks: &[copies_by_rop, scales_by_pixel, paints_a_dib_row, copies_the_window],
+};

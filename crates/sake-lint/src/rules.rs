@@ -210,6 +210,7 @@ pub const RULES: &[Rule] = &[
     crate::link::RULE,
     crate::deadlines::RULE,
     crate::quiet::RULE,
+    crate::gdi_rows::COPY_RULE,
     crate::gdi_rows::MOVIE_RULE,
     crate::gdi_rows::D3D9_RULE,
     crate::gdi_rows::RULE,
@@ -265,6 +266,7 @@ pub const RULES: &[Rule] = &[
     crate::hot::RULE,
     crate::sst::RULE,
     crate::testfloat::RULE,
+    crate::win32_types::RULE,
     weekly::RULE,
     crate::pins::GUARDS_RULE, crate::mutants::RULE, crate::ci_queue::RULE, crate::changed_only::RULE, crate::cache_generations::RULE, crate::ci_scripts::RULE,
     Rule {
@@ -391,6 +393,7 @@ pub const RULES: &[Rule] = &[
     crate::last_input::RULE,
     crate::printf_letters::RULE,
     crate::masked_oracles::RULE,
+    crate::private_oracles::RULE,
     crate::top_family::RULE,
     crate::miss_links::RULE,
     crate::kept_links::RULE,

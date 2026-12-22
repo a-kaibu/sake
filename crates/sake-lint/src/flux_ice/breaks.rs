@@ -34,6 +34,11 @@ fn map_then_filter_tuple(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/gdi32/text/draw.rs", |text| format!("{text}\nfn broken(lit: &[(i64, i64)]) -> usize {{ lit.iter().map(|(x, y)| (*x, *y)){}, y)| *y > 0).count() }}\n", ").filter(|(_"));
 }
 
+/// 自己試験: 同じ位置に続く最後の色を take_while と last で探す。
+fn take_while_then_last(repo: &mut Repo) {
+    repo.edit("crates/sake/src/win/d2d1/ramp.rs", |text| format!("{text}\nfn broken(places: &[Real]) -> Option<&Real> {{ places.iter(){}place| place.is_zero()).last() }}\n", ".take_while(|"));
+}
+
 /// 自己試験: パスの前の字の頭を take_while と last で探す。
 fn take_while_last(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/shlwapi/path/rules.rs", |text| format!("{text}\nfn broken(heads: Vec<usize>, t: usize) -> Option<usize> {{ heads.into_iter(){}t).last() }}\n", ".take_while(|&i| i < "));
@@ -274,6 +279,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     table_pairs,
     take_while_double_ref,
     take_while_last,
+    take_while_then_last,
     take_while_tuple,
     variant_write,
     borrowed_opaque,

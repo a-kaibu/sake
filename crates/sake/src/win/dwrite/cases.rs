@@ -9,7 +9,6 @@ cases! {
         GuestCollection = "ゲストの IDWriteFontCollection を渡す CreateTextFormat",
         GuestFallback = "ゲストの IDWriteFontFallback を据える SetFontFallback",
         GuestTrimmingSign = "ゲストの IDWriteInlineObject を据える SetTrimming",
-        JapaneseFonts = "日本語版 Windows の書体の集まり (並びを表に入れていない)",
         LongString = "0x100000 単位までに終わらない文字列",
         LooseContour = "初めと終わりの点が共に制御点の輪郭",
         NotObject = "その方法を持つ DirectWrite のオブジェクトでないポインタ",
