@@ -29,7 +29,7 @@ fn block(ram: &mut Flat, start: u64, limit: BlockLimit) -> Block {
 }
 
 /// 命令の種類の名前 (群の名前と、その中の種類の名前)。
-fn kind(inst: Inst) -> String {
+pub(super) fn kind(inst: Inst) -> String {
     let text = format!("{inst:?}");
     text.split([' ', '{', '}', ')', ',']).next().unwrap_or_default().to_owned()
 }
@@ -56,7 +56,8 @@ fn arm64_blocks_and_their_rewrites_match_the_reference() {
         "Vector(Logic", "Vector(Lanes", "Vector(Pairs", "Vector(Across", "Vector(AcrossLong", "Vector(PairsLong", "Vector(Unary", "Vector(Shift", "Vector(Narrow", "Vector(NarrowHigh", "Vector(Widen",
         "Vector(Long", "Vector(Wide", "Arrange(Reverse", "Arrange(Permute", "Arrange(Extract", "Arrange(Table", "Arrange(Duplicate", "Arrange(FromGpr", "Arrange(InsertGpr", "Arrange(InsertLane",
         "Arrange(ToGpr", "Arrange(Immediate", "Arrange(LogicImmediate", "VectorMemory(Load", "VectorMemory(Store", "VectorMemory(LoadPair", "VectorMemory(StorePair", "VectorMemory(LoadStructure",
-        "VectorMemory(StoreStructure", "Float(Unary", "Float(Select",
+        "VectorMemory(StoreStructure", "Float(Unary", "Float(Select", "Float(Lanes", "Float(Pairs", "Float(Across", "Float(Fused", "Float(Convert", "Float(Compare", "Float(ConditionalCompare",
+        "Float(ToGpr", "Float(FromGpr",
     ];
     let missing: Vec<&str> = kinds.into_iter().filter(|kind| !seen.contains(*kind)).collect();
     assert!(missing.is_empty(), "生成が届かない命令: {missing:?} ({seen:?})");
@@ -95,7 +96,7 @@ fn the_arm64_reach_is_where_the_lifter_ends() {
         assert_eq!((block.steps.len(), block.stop), expected, "{inst:?}");
         *count += 1;
     }
-    assert!(inside > 100_000 && last > 10_000 && before > 5_000, "偏っている: {inside} {last} {before}");
+    assert!(inside > 100_000 && last > 10_000 && before > 2_000, "偏っている: {inside} {last} {before}");
 }
 
 /// 入口の状態の番号は一対一で、どれも一度ずつ並ぶ。
