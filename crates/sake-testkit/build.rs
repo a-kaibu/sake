@@ -12,7 +12,7 @@ mod literal;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, Library, LinuxCpu, Machine, StackMark};
+use sake_guestbuild::{compile, import_library, link_dll, link_exe, linux_exe, DllEntry, Language, Library, LinuxCpu, Machine, StackMark};
 
 /// ゲストの一覧の置き場 (guest/ からの名前)。
 const LIST: &str = "guests.toml";
@@ -22,6 +22,28 @@ const LIST: &str = "guests.toml";
 #[serde(deny_unknown_fields)]
 struct List {
     guest: Vec<Guest>,
+}
+
+/// 源の言語の欄。
+#[derive(Clone, Copy, Default, serde::Deserialize)]
+enum Source {
+    #[default]
+    #[serde(rename = "c")]
+    C,
+    #[serde(rename = "c++")]
+    Cxx,
+    #[serde(rename = "c++-asynchronous")]
+    CxxAsynchronous,
+}
+
+impl From<Source> for Language {
+    fn from(source: Source) -> Self {
+        match source {
+            Source::C => Self::C,
+            Source::Cxx => Self::Cxx,
+            Source::CxxAsynchronous => Self::CxxAsynchronous,
+        }
+    }
 }
 
 /// 一つのゲスト。欄の意味は guest/guests.toml の頭に書く。
@@ -40,6 +62,8 @@ struct Guest {
     file: Option<String>,
     #[serde(default = "safeseh_default")]
     safeseh: bool,
+    #[serde(default)]
+    language: Source,
     #[serde(default)]
     gui: bool,
     #[serde(default)]
@@ -223,7 +247,7 @@ fn x64(guest: &Path, out: &Path) -> Result<(), String> {
     let def = out.join("kernel32.def");
     std::fs::write(&def, plain.join("\n")).map_err(|error| format!("{}: {error}", def.display()))?;
     import_library(Machine::X64, &def, &kernel32)?;
-    let parts = compile(Machine::X64, &source, &out, "parts", &[])?;
+    let parts = compile(Machine::X64, &source, &out, "parts", Language::C, &[])?;
     let (dll, implib) = (out.join("parts64.dll"), out.join("parts64.lib"));
     let library = Library { machine: Machine::X64, def: &source.join("parts.def"), dll: &dll, implib: &implib, entry: DllEntry::DllMain };
     link_dll(library, &[parts], std::slice::from_ref(&kernel32), &["/export:parts_thread_id=KERNEL32.GetCurrentThreadId"])?;
@@ -231,7 +255,7 @@ fn x64(guest: &Path, out: &Path) -> Result<(), String> {
     for (name, defines, extra) in X64_SHAPES {
         let made = out.join(name);
         std::fs::create_dir_all(&made).map_err(|error| format!("{}: {error}", made.display()))?;
-        let mut objects = vec![compile(Machine::X64, &source, &made, "shape", defines)?];
+        let mut objects = vec![compile(Machine::X64, &source, &made, "shape", Language::C, defines)?];
         objects.extend(sake_guestbuild::resources(&source, &made, "shape")?);
         link_exe(Machine::X64, &objects, &libs, &made.join("shape.exe"), extra)?;
     }
@@ -259,7 +283,7 @@ fn build() -> Result<(), String> {
         libs.push(lib);
     }
     for name in GUEST_DLLS {
-        let obj = compile(Machine::X86, &guest, &out, name, &[])?;
+        let obj = compile(Machine::X86, &guest, &out, name, Language::C, &[])?;
         let dll = out.join(format!("{name}.dll"));
         let lib = out.join(format!("{name}.lib"));
         let mut extra = vec![DLL_BASE];
@@ -270,7 +294,7 @@ fn build() -> Result<(), String> {
     let list = read_list(&guest)?;
     sake_guestbuild::each(&list, |entry| {
         let name = entry.name.as_str();
-        let mut objects = vec![compile(Machine::X86, &guest, &out, name, &[])?];
+        let mut objects = vec![compile(Machine::X86, &guest, &out, name, entry.language.into(), &[])?];
         objects.extend(sake_guestbuild::resources(&guest, &out, name)?);
         let exe = out.join(format!("{name}.exe"));
         let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };

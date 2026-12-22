@@ -141,13 +141,37 @@ impl Machine {
     }
 }
 
-/// `dir/<名前>.c` を `machine` のオブジェクト `out/<名前>.obj` にする。C のランタイムを使わない
+/// ゲストの源の言語。
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub enum Language {
+    /// C。
+    #[default]
+    C,
+    /// C++ で、例外は `throw` だけが起こすと見る (cl.exe の /EHsc)。
+    Cxx,
+    /// C++ で、CPU の例外なども `catch (...)` で受ける (cl.exe の /EHa)。
+    CxxAsynchronous,
+}
+
+impl Language {
+    /// この言語で翻訳するために clang へ足す引数。静的な変数の初期化の排他 (C のランタイムの関数が要る) は使わない。
+    #[must_use]
+    pub const fn flags(self) -> &'static [&'static str] {
+        match self {
+            Self::C => &[],
+            Self::Cxx => &["-x", "c++", "-fexceptions", "-fcxx-exceptions", "-fno-threadsafe-statics"],
+            Self::CxxAsynchronous => &["-x", "c++", "-fexceptions", "-fcxx-exceptions", "-fno-threadsafe-statics", "-fasync-exceptions"],
+        }
+    }
+}
+
+/// `dir/<名前>.c` を `language` として `machine` のオブジェクト `out/<名前>.obj` にする。C のランタイムを使わない
 /// (自前の入口、組み込み関数を呼ばない、スタックの検査を入れない)。`defines` はマクロの定義 (`-D..`)。
 ///
 /// # Errors
 ///
 /// clang が失敗した。
-pub fn compile(machine: Machine, dir: &Path, out: &Path, name: &str, defines: &[&str]) -> Result<PathBuf, String> {
+pub fn compile(machine: Machine, dir: &Path, out: &Path, name: &str, language: Language, defines: &[&str]) -> Result<PathBuf, String> {
     let obj = out.join(format!("{name}.obj"));
     let source = dir.join(format!("{name}.c"));
     // 取り込んだファイルは、前に作ったときに clang が書いた一覧で読む (無ければ作り直す)。
@@ -171,6 +195,7 @@ pub fn compile(machine: Machine, dir: &Path, out: &Path, name: &str, defines: &[
         ])
         .args(["-MD", "-MF"])
         .arg(&list)
+        .args(language.flags())
         .arg(&source)
         .arg("-o")
         .arg(&obj))?;
