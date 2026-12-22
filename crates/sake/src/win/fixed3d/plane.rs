@@ -241,6 +241,11 @@ impl Varied for Spot<'_> {
         self.surface.planes.specular().map(|plane| self.value(&plane))
     }
 
+    #[flux_rs::spec(fn(&Self) -> f32)]
+    fn fog(&self) -> f32 {
+        self.value(&self.surface.planes.fog())
+    }
+
     #[flux_rs::spec(fn(&Self, usize) -> [f64; _])]
     fn coordinates(&self, stage: usize) -> [f64; 2] {
         divided(self.surface.planes.coordinates_of(stage).map(|plane| self.value(&plane)))
@@ -286,6 +291,11 @@ impl Varied for Even {
         self.0.specular()
     }
 
+    #[flux_rs::spec(fn(&Self) -> f32)]
+    fn fog(&self) -> f32 {
+        self.0.fog()
+    }
+
     #[flux_rs::spec(fn(&Self, usize) -> [f64; _])]
     fn coordinates(&self, stage: usize) -> [f64; 2] {
         divided(self.0.coordinates_of(stage))
@@ -328,6 +338,11 @@ impl Varied for Run {
     #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn specular(&self) -> Rgba {
         self.values.specular()
+    }
+
+    #[flux_rs::spec(fn(&Self) -> f32)]
+    fn fog(&self) -> f32 {
+        self.values.fog()
     }
 
     #[flux_rs::spec(fn(&Self, usize) -> [f64; _])]

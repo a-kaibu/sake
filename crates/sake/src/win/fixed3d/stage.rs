@@ -414,6 +414,13 @@ pub(super) trait Varied {
     #[flux_rs::spec(fn(&Self) -> [f32; _])]
     fn specular(&self) -> Rgba;
 
+    /// 霧の掛からない割合。
+    ///
+    /// # 契約
+    /// - 後: 画素の中心の値 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(&Self) -> f32)]
+    fn fog(&self) -> f32;
+
     /// 段 `stage` のテクスチャの座標。
     ///
     /// # 契約

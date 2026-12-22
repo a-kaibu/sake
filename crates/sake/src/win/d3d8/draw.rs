@@ -177,7 +177,7 @@ fn paint(d3d: &D3d8, api: &'static str, this: u32, target: &mut Target<'_>, dept
     // 頂点の間が頂点より狭ければ、隣の頂点と重なるバイトを読む。
     let starts = (0..mesh.vertices.len()).step_by(host_len(mesh.stride.max(1)));
     let vertices: Vec<&[u8]> = starts.map_while(|start| mesh.vertices.get(start..)?.get(..host_len(layout.bytes()))).collect();
-    made.draw(target, layout, kind, (&vertices, mesh.order)).map(|()| D3D_OK).ok_or_else(|| unsupported(api, D3d8Case::DrawVertex))
+    made.draw(target, layout, kind, (&vertices, mesh.order)).map(|drawn| if drawn { D3D_OK } else { INVALIDCALL }).ok_or_else(|| unsupported(api, D3d8Case::DrawVertex))
 }
 
 /// 装置 `this` の描く先に `mesh` を描く。

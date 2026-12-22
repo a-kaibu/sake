@@ -9,7 +9,7 @@ use crate::end::End;
 use crate::guest::host_len;
 use crate::win::api::unsupported;
 use crate::win::cases::D3d8Case;
-use crate::win::fixed3d::{Address, AlphaTest, Blend, Compare, Coordinates, Cull, Depth, Filter, Fog, FogMode, Format, Layout, Matrix, Output, Pipeline, PointRule, Space, Stage, Stencil, StencilOp, Texture, View};
+use crate::win::fixed3d::{Address, AlphaTest, Blend, Compare, Coordinates, Cull, Depth, Fill, Filter, Fog, FogMode, Format, Haze, Layout, Light, Lighting, Matrix, Output, Pipeline, PointRule, Source, Space, Stage, Stencil, StencilOp, Texture, View};
 
 /// 段の色の演算 D3DTOP_DISABLE。
 const DISABLE: u32 = 1;
@@ -25,26 +25,9 @@ const WORLD: u32 = 256;
 const TEXTURE0: u32 = 16;
 
 /// どの頂点でも、画素を測った値に決まっている描画の状態 (D3DRENDERSTATETYPE と値)。
-const FIXED: [(u32, u32); 12] = [
-    (8, 3),   // FILLMODE = SOLID
+const FIXED: [(u32, u32); 1] = [
     (10, 0),  // LINEPATTERN
-    (47, 0),  // ZBIAS
-    (128, 0), // WRAP0
-    (129, 0), // WRAP1
-    (130, 0), // WRAP2
-    (131, 0), // WRAP3
-    (132, 0), // WRAP4
-    (133, 0), // WRAP5
-    (134, 0), // WRAP6
-    (135, 0), // WRAP7
-    (152, 0), // CLIPPLANEENABLE
 ];
-/// 変換する頂点の、画素を測った値に決まっている描画の状態。
-const FIXED_SPATIAL: [(u32, u32); 2] = [
-    (LIGHTING, 0),
-    (151, 0), // VERTEXBLEND
-];
-
 /// パレットの色 (赤・緑・青・アルファ)。
 pub(super) type Colors = Vec<[u8; 4]>;
 
@@ -147,6 +130,18 @@ fn stage<'a>(state: &State, stage: u32, texture: Option<Texture<'a>>) -> Option<
     Stage::new((word(1), [word(26), word(2), word(3)]), (word(4), [word(27), word(5), word(6)]), texture, coordinates, (bump, luminance))
 }
 
+/// 段 `stage` の座標の巻く向きの印。
+///
+/// # 契約
+/// - 後: 段の読む頂点の組の番号の D3DRS_WRAP0 からの状態 @test(sake::guests d3d8light::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 段の番号はどの値でも (無ければ 0)
+#[flux_rs::spec(fn(&State, usize) -> u32)]
+fn stage_wrap(state: &State, stage: usize) -> u32 {
+    let set = u32::try_from(stage).map_or(0, |stage| state.word(Key::Stage(stage, 11), 0) & 7);
+    state.word(Key::Render(128_u32.saturating_add(set)), 0)
+}
+
 /// 使わない段。
 ///
 /// # 契約
@@ -156,6 +151,73 @@ fn stage<'a>(state: &State, stage: u32, texture: Option<Texture<'a>>) -> Option<
 fn off() -> Option<Stage<'static>> {
     let words = (DISABLE, [1; 3]);
     Stage::new(words, words, None, Coordinates::of(0, 0, [0.0; 16])?, ([0.0; 4], [0.0; 2]))
+}
+
+/// 番号 `code` (D3DFOGMODE) の霧の割合の決め方。
+///
+/// # 契約
+/// - 拒む: 0 から 3 でなければ `None`
+/// - 後: 番号と、霧の濃さ・始まり・終わりの決め方 @test(sake::guests d3d8light::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&State, u32) -> Option<FogMode>)]
+fn fog_mode(state: &State, code: u32) -> Option<FogMode> {
+    let value = |index: u32| real(state, Key::Render(index), 0);
+    Some(match code {
+        0 => FogMode::Vertex,
+        1 => FogMode::Exponential { density: value(38), squared: false },
+        2 => FogMode::Exponential { density: value(38), squared: true },
+        3 => FogMode::Linear { start: value(36), end: value(37) },
+        _ => return None,
+    })
+}
+
+/// 頂点の光。
+///
+/// # 契約
+/// - 拒む: 測っていない番号があれば `None`
+/// - 後: 点けた光を番号の順に持つ計算 @test(sake::guests d3d8light::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&State, Layout) -> Option<Lighting>)]
+fn lighting(state: &State, layout: Layout) -> Option<Lighting> {
+    let word = |index: u32| state.word(Key::Render(index), 0);
+    let color = |at: usize| std::array::from_fn(|lane| real(state, Key::Material, at.saturating_add(lane)));
+    let source = |index: u32| if word(141) == 0 { Some(Source::Material) } else { Source::of(word(index)) };
+    let view = matrix(state, 2);
+    let lights = state.lit().into_iter().map(|index| Light::of(&std::array::from_fn(|at| state.word(Key::Light(index), at)), &view));
+    Some(Lighting {
+        lights: lights.collect::<Option<_>>()?,
+        colors: [(color(0), layout.held(source(145)?)), (color(8), layout.held(source(146)?)), (color(4), layout.held(source(147)?)), (color(12), layout.held(source(148)?))],
+        power: real(state, Key::Material, 16),
+        ambient: word(139),
+        shines: word(29) != 0,
+    })
+}
+
+/// 変換する頂点の空間。
+///
+/// # 契約
+/// - 拒む: 測っていない番号があれば `None`
+/// - 後: 今の行列と、光と霧 @test(sake::guests d3d8light::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&State, Layout) -> Option<Space>)]
+fn space(state: &State, layout: Layout) -> Option<Space> {
+    let word = |index: u32| state.word(Key::Render(index), 0);
+    let last = match word(151) {
+        0 | 255 | 256 => 0,
+        count @ 1..=3 => count,
+        _ => return None,
+    };
+    // 混ぜる重みが頂点に足りなければ、何も描かない。
+    let vertex = word(140);
+    Some(Space {
+        worlds: (0..=last).map(|index| matrix(state, WORLD.saturating_add(index))).collect(),
+        view: matrix(state, 2),
+        projection: matrix(state, PROJECTION),
+        local: word(142) != 0,
+        unit: word(143) != 0,
+        light: if word(LIGHTING) != 0 { Some(lighting(state, layout)?) } else { None },
+        haze: if word(28) != 0 && vertex != 0 { Some(Haze { mode: fog_mode(state, vertex)?, range: word(48) != 0 }) } else { None },
+        planes: (0..6).filter(|plane| word(152) >> plane & 1 != 0).map(|plane| std::array::from_fn(|at| real(state, Key::Plane(plane), at))).collect(),
+    })
 }
 
 /// 画素の試験と書き込みの状態。`depth` は深度の面があるか、`stencil` はステンシルの桁もあるか。
@@ -168,26 +230,16 @@ fn off() -> Option<Stage<'static>> {
 #[flux_rs::spec(fn(&State, bool, bool) -> Option<Output>)]
 fn output(state: &State, depth: bool, stencil: bool) -> Option<Output> {
     let word = |index: u32| state.word(Key::Render(index), 0);
-    let value = |index: u32| real(state, Key::Render(index), 0);
     let low = |index: u32| {
         let [low, ..] = word(index).to_le_bytes();
         low
     };
     let on = |index: u32| word(index) != 0;
-    let mode = || {
-        Some(match word(35) {
-            0 => FogMode::Vertex,
-            1 => FogMode::Exponential { density: value(38), squared: false },
-            2 => FogMode::Exponential { density: value(38), squared: true },
-            3 => FogMode::Linear { start: value(36), end: value(37) },
-            _ => return None,
-        })
-    };
     let [_, _, _, x, _, _, _, y, _, _, _, z, _, _, _, w] = matrix(state, PROJECTION);
     Some(Output {
         range: [real(state, Key::Viewport, 4), real(state, Key::Viewport, 5)],
         specular: on(29),
-        fog: if on(28) { Some(Fog { mode: mode()?, far: [x, y, z, w] != FLAT, color: word(34) }) } else { None },
+        fog: if on(28) { Some(Fog { mode: fog_mode(state, word(35))?, far: [x, y, z, w] != FLAT, color: word(34) }) } else { None },
         alpha: if on(15) { Some(AlphaTest { compare: Compare::of(word(25))?, reference: low(24) }) } else { None },
         depth: if depth && on(7) { Some(Depth { compare: Compare::of(word(23))?, write: on(14) }) } else { None },
         stencil: if stencil && on(52) {
@@ -212,16 +264,13 @@ fn view(state: &State) -> Option<View> {
     Some(View { x: word(0)?, y: word(1)?, width: word(2)?, height: word(3)?, near: real(state, Key::Viewport, 4), far: real(state, Key::Viewport, 5) })
 }
 
-/// 状態 `state` が、頂点の形 `layout` の描画の測った組か。
+/// 状態 `state` が、描画の測った組か。
 ///
 /// # 契約
-/// - 後: 決まった状態が全て測った値で、変換する頂点なら光と頂点の霧と骨の混ぜも無ければ真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&State, Layout) -> bool)]
-fn is_measured(state: &State, layout: Layout) -> bool {
-    let word = |index: u32| state.word(Key::Render(index), 0);
-    let holds = |table: &[(u32, u32)]| table.iter().all(|(index, value)| word(*index) == *value);
-    // 変換する頂点の霧は、頂点 (FOGVERTEXMODE) でも奥行の表でも測っていない。
-    holds(&FIXED) && (layout.is_placed() || (holds(&FIXED_SPATIAL) && word(28) == 0))
+/// - 後: 決まった状態が全て測った値なら真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&State) -> bool)]
+fn is_measured(state: &State) -> bool {
+    FIXED.iter().all(|(index, value)| state.word(Key::Render(*index), 0) == *value)
 }
 
 /// 装置 `device` の状態の描画の手順。`colors` は今のパレット、`depth` は深度の面の形。
@@ -239,7 +288,7 @@ pub(super) fn pipeline<'a>(d3d: &'a D3d8, api: &'static str, device: &Device, la
     if state.word(Key::PixelShader, 0) != 0 {
         return Err(unsupported(api, D3d8Case::DrawShader));
     }
-    if !is_measured(state, layout) {
+    if !is_measured(state) {
         return Err(unmeasured());
     }
     let mut stages = [off().ok_or_else(unmeasured)?; 8];
@@ -257,8 +306,10 @@ pub(super) fn pipeline<'a>(d3d: &'a D3d8, api: &'static str, device: &Device, la
         factor: word(60),
         flat: word(9) == 1,
         cull: Cull::of(word(22)),
+        wraps: std::array::from_fn(|stage| stage_wrap(state, stage)),
+        fill: Fill::of(word(8)).ok_or_else(unmeasured)?,
         view: view(state).ok_or_else(unmeasured)?,
-        space: Space { world: matrix(state, WORLD), view: matrix(state, 2), projection: matrix(state, PROJECTION), local: word(142) != 0, unit: word(143) != 0 },
+        space: space(state, layout).ok_or_else(unmeasured)?,
         points: PointRule { sprite: word(156) != 0, size: value(154), range: [value(155), value(166)], scale: (word(157) != 0).then(|| [value(158), value(159), value(160)]) },
         output: output(state, depth.is_some(), depth.is_some_and(|shape| shape.format == super::clear::D24S8)).ok_or_else(unmeasured)?,
     })

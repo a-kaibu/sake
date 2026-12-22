@@ -176,7 +176,7 @@ pub(in crate::win) struct AlphaTest {
 /// 霧の濃さの決め方。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::win) enum FogMode {
-    /// 頂点の反射の色のアルファ。
+    /// 頂点の割合。変換した頂点なら反射の色のアルファ。
     Vertex,
     /// 奥行と濃さの積の指数。
     Exponential {
@@ -205,17 +205,17 @@ pub(in crate::win) struct Fog {
     pub(in crate::win) color: u32,
 }
 
-impl Fog {
-    /// 色 `under` に霧を掛けた色。`z` は奥行、`own` は反射の色のアルファ。
+impl FogMode {
+    /// 奥行 `z` の画素か頂点の、霧の掛からない割合。`own` は頂点の割合。
     ///
     /// # 契約
-    /// - 後: 倍精度で求めて 0 から 1 で止めた割合の、単精度の混ぜ。アルファは変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 倍精度で求めて 0 から 1 で止めた割合 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 値はどの値でも
-    #[flux_rs::spec(fn(&Self, [f32; _], f32, f32) -> [f32; _])]
-    fn over(&self, [red, green, blue, alpha]: Rgba, z: f32, own: f32) -> Rgba {
+    #[flux_rs::spec(fn(Self, f32, f32) -> f32)]
+    pub(super) fn clear(self, z: f32, own: f32) -> f32 {
         let z = f64::from(z);
-        let clear = match self.mode {
+        let clear = match self {
             FogMode::Vertex => f64::from(own),
             FogMode::Exponential { density, squared } => {
                 let thick = z * f64::from(density);
@@ -224,7 +224,20 @@ impl Fog {
             FogMode::Linear { start, end } if start > end => 0.0,
             FogMode::Linear { start, end } => (f64::from(end) - z) / (f64::from(end) - f64::from(start)),
         };
-        let clear = narrow(clear.clamp(0.0, 1.0));
+        narrow(clear.clamp(0.0, 1.0))
+    }
+}
+
+impl Fog {
+    /// 色 `under` に霧を掛けた色。`z` は奥行、`own` は頂点の割合。
+    ///
+    /// # 契約
+    /// - 後: 倍精度で求めて 0 から 1 で止めた割合の、単精度の混ぜ。アルファは変わらない @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 値はどの値でも
+    #[flux_rs::spec(fn(&Self, [f32; _], f32, f32) -> [f32; _])]
+    fn over(&self, [red, green, blue, alpha]: Rgba, z: f32, own: f32) -> Rgba {
+        let clear = self.mode.clear(z, own);
         let [fr, fg, fb, _] = color(self.color);
         let mix = |value: f32, fog: f32| clear * value + (1.0 - clear) * fog;
         [mix(red, fr), mix(green, fg), mix(blue, fb), alpha]
@@ -346,7 +359,7 @@ impl Output {
         if !self.specular && self.fog.is_none() {
             return made;
         }
-        let ([red, green, blue, alpha], [r, g, b, own]) = (made, input.specular());
+        let ([red, green, blue, alpha], [r, g, b, _], own) = (made, input.specular(), input.fog());
         let made = if self.specular { [(red + r).min(1.0), (green + g).min(1.0), (blue + b).min(1.0), alpha] } else { made };
         self.fog.map_or(made, |fog| fog.over(made.map(|value| value.clamp(0.0, 1.0)), if fog.far { input.distance() } else { input.depth() }, own))
     }

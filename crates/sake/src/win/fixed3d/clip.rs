@@ -13,13 +13,15 @@ pub(super) struct Corner<P> {
     pub(super) place: P,
     /// 補間する値。
     pub(super) values: Values,
+    /// 次の頂点への辺が、切る前の三角形の辺か。
+    pub(super) edge: bool,
 }
 
 /// 多角形の頂点と、切って作ったものかの印。
 type Marked = (Corner<[f32; 4]>, bool);
 
 /// 切る辺。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Side {
     /// 左。
     Left,
@@ -33,6 +35,8 @@ pub(super) enum Side {
     Near,
     /// 奥。
     Far,
+    /// ソフトの据えた面 (D3DRS_CLIPPLANEENABLE) の、切り取りの空間の係数。
+    Plane([f32; 4]),
 }
 
 /// 横と縦の、変換する頂点を切る順の辺。
@@ -56,6 +60,7 @@ impl Side {
             Side::Bottom => w + y,
             Side::Near => z,
             Side::Far => w - z,
+            Side::Plane([a, b, c, d]) => a * x + b * y + c * z + d * w,
         }
     }
 }
@@ -74,13 +79,13 @@ pub(super) fn along(a: f32, b: f32, t: f32) -> f32 {
 /// 切り取りの空間の頂点 `a` から `b` への割合 `t` の頂点。
 ///
 /// # 契約
-/// - 後: 位置と値の [`along`] @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 後: 位置と値の [`along`]。次への辺は `a` のもの @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも
 #[flux_rs::spec(fn(&Corner<[f32; _]>, &Corner<[f32; _]>, f32) -> Corner<[f32; _]>)]
 pub(super) fn between(a: &Corner<[f32; 4]>, b: &Corner<[f32; 4]>, t: f32) -> Corner<[f32; 4]> {
     let ([ax, ay, az, aw], [bx, by, bz, bw]) = (a.place, b.place);
-    Corner { place: [along(ax, bx, t), along(ay, by, t), along(az, bz, t), along(aw, bw, t)], values: a.values.joined(&b.values, |a, b| along(a, b, t)) }
+    Corner { place: [along(ax, bx, t), along(ay, by, t), along(az, bz, t), along(aw, bw, t)], values: a.values.joined(&b.values, |a, b| along(a, b, t)), edge: a.edge }
 }
 
 /// 大きさ `view` の画面の、画素の中心から半画素の外の端が、切り取りの空間の端に重なるように動かした頂点。
@@ -90,16 +95,16 @@ pub(super) fn between(a: &Corner<[f32; 4]>, b: &Corner<[f32; 4]>, t: f32) -> Cor
 ///
 /// 篩型で絞らない: 値はどの値でも
 #[flux_rs::spec(fn(Corner<[f32; _]>, &View) -> Corner<[f32; _]>)]
-pub(super) fn shifted(Corner { place: [x, y, z, w], values }: Corner<[f32; 4]>, view: &View) -> Corner<[f32; 4]> {
-    Corner { place: [x + w / f32::from(view.width), y - w / f32::from(view.height), z, w], values }
+pub(super) fn shifted(Corner { place: [x, y, z, w], values, edge }: Corner<[f32; 4]>, view: &View) -> Corner<[f32; 4]> {
+    Corner { place: [x + w / f32::from(view.width), y - w / f32::from(view.height), z, w], values, edge }
 }
 
-/// 頂点と辺からの隔たりの並び `polygon` の多角形を、隔たりが負の側で切る。`between` は、頂点から次の頂点への割合の頂点。
+/// 頂点と辺からの隔たりの並び `polygon` の多角形を、隔たりが負の側で切る。`between` は、頂点から次の頂点への割合の頂点で、最後の引数はそこから外へ出るか。
 ///
 /// # 契約
 /// - 後: 隔たりが 0 以上の頂点と、辺をまたぐ所に作った頂点の並び @test(sake::guests d3d8scene::the_default_host_matches_windows)
 #[flux_rs::spec(fn(&[(C, f32)], B) -> Vec<C>)]
-fn cut<C: Copy, B: Fn(&C, &C, f32) -> C>(polygon: &[(C, f32)], between: B) -> Vec<C> {
+fn cut<C: Copy, B: Fn(&C, &C, f32, bool) -> C>(polygon: &[(C, f32)], between: B) -> Vec<C> {
     let mut made = Vec::with_capacity(polygon.len().saturating_add(1));
     for (at, after) in polygon.iter().zip(polygon.iter().cycle().skip(1)) {
         let ((corner, here), (next, there)) = (*at, *after);
@@ -107,7 +112,7 @@ fn cut<C: Copy, B: Fn(&C, &C, f32) -> C>(polygon: &[(C, f32)], between: B) -> Ve
             made.push(corner);
         }
         if (here >= 0.0) != (there >= 0.0) {
-            made.push(between(&corner, &next, here / (here - there)));
+            made.push(between(&corner, &next, here / (here - there), here >= 0.0));
         }
     }
     made
@@ -124,29 +129,32 @@ fn within(corners: [Corner<[f32; 4]>; 3], sides: &[Side]) -> Vec<Corner<[f32; 4]
     let mut polygon: Vec<Marked> = corners.map(|corner| (corner, false)).to_vec();
     for side in sides {
         let measured: Vec<(Marked, f32)> = polygon.iter().map(|marked| (*marked, side.beyond(marked.0.place))).collect();
-        polygon = cut(&measured, |(a, _), (b, _), t| (between(a, b, t), true));
+        polygon = cut(&measured, |(a, _), (b, _), t, leaves| {
+            let made = between(a, b, t);
+            (Corner { edge: made.edge && !leaves, ..made }, true)
+        });
     }
-    let held = |(Corner { place: [x, y, z, w], values }, made): Marked| Corner { place: if made { [x.max(-w).min(w), y.max(-w).min(w), z, w] } else { [x, y, z, w] }, values };
+    let held = |(Corner { place: [x, y, z, w], values, edge }, made): Marked| Corner { place: if made { [x.max(-w).min(w), y.max(-w).min(w), z, w] } else { [x, y, z, w] }, values, edge };
     polygon.into_iter().map(held).collect()
 }
 
-/// 切り取りの空間の三角形 `corners` の、手前と奥の面の間の多角形。
+/// 切り取りの空間の三角形 `corners` の、面 `bounds` の内の多角形。
 ///
 /// # 契約
 /// - 後: 切る面ごとに、最後の頂点から始めて切った多角形。作った頂点の色と反射の色は 8 ビットへ丸める @test(sake::guests d3d8scene::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 位置はどの値でも
-#[flux_rs::spec(fn(&[Corner<[f32; _]>; _]) -> Vec<Corner<[f32; _]>>)]
-pub(super) fn in_depth(corners: &[Corner<[f32; 4]>; 3]) -> Vec<Corner<[f32; 4]>> {
+#[flux_rs::spec(fn(&[Corner<[f32; _]>; _], &[Side]) -> Vec<Corner<[f32; _]>>)]
+pub(super) fn in_bounds(corners: &[Corner<[f32; 4]>; 3], bounds: &[Side]) -> Vec<Corner<[f32; 4]>> {
     let mut polygon = corners.to_vec();
-    for side in DEPTHS {
+    for side in bounds {
         if polygon.iter().any(|corner| side.beyond(corner.place) < 0.0) {
             let last = polygon.pop();
             polygon.splice(0..0, last);
             let measured: Vec<(Corner<[f32; 4]>, f32)> = polygon.iter().map(|corner| (*corner, side.beyond(corner.place))).collect();
-            polygon = cut(&measured, |a, b, t| {
-                let Corner { place, values } = between(a, b, t);
-                Corner { place, values: values.rounded() }
+            polygon = cut(&measured, |a, b, t, leaves| {
+                let made = between(a, b, t);
+                Corner { values: made.values.rounded(), edge: made.edge && !leaves, ..made }
             });
         }
     }
@@ -191,14 +199,14 @@ pub(super) fn on_screen(corners: &[Corner<[f32; 2]>; 3], view: &View) -> Vec<Cor
         Side::Right => x > width,
         Side::Top => y < 0.0,
         Side::Bottom => y > height,
-        Side::Near | Side::Far => false,
+        Side::Near | Side::Far | Side::Plane(_) => false,
     };
     let sides: Vec<Side> = [Side::Left, Side::Right, Side::Top, Side::Bottom].into_iter().filter(|side| corners.iter().any(|corner| leaves(*side, corner.place))).collect();
     let (across, down) = (width / 2.0, height / 2.0);
-    let spread = corners.map(|Corner { place: [x, y], values }| {
+    let spread = corners.map(|Corner { place: [x, y], values, edge }| {
         let w = 1.0 / values.rhw();
         let (right, below) = ((x - (across - 0.5)) * (1.0 / across), (y - (down - 0.5)) * (1.0 / down));
-        Corner { place: [right * w, -(below * w), values.depth() * w, w], values }
+        Corner { place: [right * w, -(below * w), values.depth() * w, w], values, edge }
     });
     within(spread, &sides)
 }

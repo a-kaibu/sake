@@ -271,16 +271,26 @@ pub(super) const fn volume([[a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3]
 /// 篩型で絞らない: 値はどの値でも
 #[flux_rs::spec(fn([f32; _], (&[f32; _], &[f32; _]), bool) -> [f32; _])]
 pub(super) fn turned([nx, ny, nz]: [f32; 3], (world, view): (&Matrix, &Matrix), unit: bool) -> [f32; 3] {
-    let [a0, b0, c0, d0, a1, b1, c1, d1, a2, b2, c2, d2, a3, b3, c3, d3] = product(world, view).map(f64::from);
-    let (a, b, c, d) = ([a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3], [d0, d1, d2, d3]);
-    // 積を掛けると (法線、0) になる列を、クラメルの式で解く。
-    let normal = [f64::from(nx), f64::from(ny), f64::from(nz), 0.0];
-    let whole = volume([a, b, c, d]);
-    let made = [[normal, b, c, d], [a, normal, c, d], [a, b, normal, d]].map(|columns| narrow(volume(columns) / whole));
+    let made = solved(&product(world, view), [nx, ny, nz, 0.0]);
+    let [x, y, z, _] = made;
     if !unit {
-        return made;
+        return [x, y, z];
     }
-    let [x, y, z] = made;
     let length = (x * x + y * y + z * z).sqrt();
-    made.map(|value| value / length)
+    [x, y, z].map(|value| value / length)
+}
+
+/// 行列 `matrix` を掛けると `row` になる列。
+///
+/// # 契約
+/// - 後: 倍精度のクラメルの式の解を単精度へ丸めた値 @test(sake::guests d3d8rules::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 値はどの値でも
+#[flux_rs::spec(fn(&[f32; _], [f32; _]) -> [f32; _])]
+pub(super) fn solved(matrix: &Matrix, row: [f32; 4]) -> [f32; 4] {
+    let [a0, b0, c0, d0, a1, b1, c1, d1, a2, b2, c2, d2, a3, b3, c3, d3] = matrix.map(f64::from);
+    let (a, b, c, d) = ([a0, a1, a2, a3], [b0, b1, b2, b3], [c0, c1, c2, c3], [d0, d1, d2, d3]);
+    let row = row.map(f64::from);
+    let whole = volume([a, b, c, d]);
+    [[row, b, c, d], [a, row, c, d], [a, b, row, d], [a, b, c, row]].map(|columns| narrow(volume(columns) / whole))
 }

@@ -5,9 +5,10 @@
 use super::clip::{self, Corner};
 use super::color::Rgba;
 use super::cover::{Cover, places, snap};
-use super::draw::Brush;
+use super::draw::{Brush, Fill};
 use super::pixel::Target;
 use super::plane::{Near, Places, Slopes};
+use super::segment::Segment;
 use super::vertex::{Values, Vertex, View};
 use crate::win::geom::Point;
 
@@ -37,6 +38,21 @@ fn area(corners: &[Vertex; 3]) -> f64 {
     (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
 }
 
+/// 切った多角形 `polygon` の三角形。
+///
+/// # 契約
+/// - 後: 扇の三角形。多角形の中の辺は、切る前の辺ではない @test(sake::guests d3d8fill::the_default_host_matches_windows)
+#[flux_rs::spec(fn(&[Vertex]) -> Vec<[Vertex; _]>)]
+fn pieces(polygon: &[Vertex]) -> Vec<[Vertex; 3]> {
+    let mut pieces = clip::fan(polygon);
+    let last = pieces.len().saturating_sub(1);
+    for (at, [hub, _, end]) in pieces.iter_mut().enumerate() {
+        hub.edge &= at == 0;
+        end.edge &= at == last;
+    }
+    pieces
+}
+
 impl Brush<'_> {
     /// 三角形を描く。
     ///
@@ -50,17 +66,23 @@ impl Brush<'_> {
         }
         let [first, _, _] = corners;
         let flat = self.pipeline.flat.then(|| first.values.diffuse());
-        let [a, b, c] = corners.map(|vertex| vertex.clip.map(|place| Corner { place, values: vertex.values }));
+        if self.pipeline.fill == Fill::Dots {
+            for vertex in corners {
+                self.point(target, &Vertex { values: flat.map_or(vertex.values, |hue| vertex.values.colored(hue)), ..*vertex });
+            }
+            return;
+        }
+        let [a, b, c] = corners.map(|vertex| vertex.clip.map(|place| Corner { place, values: vertex.values, edge: true }));
         let Some(((a, b), c)) = a.zip(b).zip(c) else {
             self.placed(target, corners, flat);
             return;
         };
-        if ![a, b, c].iter().any(|corner| clip::DEPTHS.iter().any(|side| side.beyond(corner.place) < 0.0)) {
+        if ![a, b, c].iter().any(|corner| self.bounds.iter().any(|side| side.beyond(corner.place) < 0.0)) {
             self.spatial(target, *corners, flat);
             return;
         }
-        let polygon: Vec<Vertex> = clip::in_depth(&[a, b, c]).into_iter().map(|corner| Vertex::cornered(corner, &self.pipeline.view, 0.0)).collect();
-        for piece in clip::fan(&polygon) {
+        let polygon: Vec<Vertex> = clip::in_bounds(&[a, b, c], &self.bounds).into_iter().map(|corner| Vertex::cornered(corner, &self.pipeline.view, 0.0)).collect();
+        for piece in pieces(&polygon) {
             self.spatial(target, piece, flat);
         }
     }
@@ -73,13 +95,13 @@ impl Brush<'_> {
     #[flux_rs::spec(fn(&Self, &mut Target, [Vertex; _], Option<[f32; _]>))]
     fn spatial(&self, target: &mut Target<'_>, corners: [Vertex; 3], flat: Option<Rgba>) {
         let view = &self.pipeline.view;
-        let from = turned(corners, |vertex| vertex.left(view)).map(|vertex| Corner { place: vertex.clip.unwrap_or_default(), values: vertex.values });
+        let from = turned(corners, |vertex| vertex.left(view)).map(|vertex| Corner { place: vertex.clip.unwrap_or_default(), values: vertex.values, edge: vertex.edge });
         let Some(polygon) = clip::in_space(&from, view) else {
             self.perspective(target, corners, Near::Scaled, flat);
             return;
         };
         let polygon: Vec<Vertex> = polygon.into_iter().map(|corner| Vertex::cornered(corner, view, -0.5)).collect();
-        for piece in clip::fan(&polygon) {
+        for piece in pieces(&polygon) {
             if self.pipeline.cull.keeps(area(&piece)) {
                 self.perspective(target, piece, Near::Scaled, flat);
             }
@@ -108,13 +130,13 @@ impl Brush<'_> {
         let view = View { x: 0, y: 0, near: 0.0, far: 1.0, ..self.pipeline.view };
         let near = if corners.iter().any(|vertex| vertex.values.rhw() != 1.0) { Near::Divided } else { Near::Even };
         let corners = turned(*corners, |vertex| vertex.left(&view));
-        let whole = corners.map(|vertex| Corner { place: vertex.place, values: vertex.values });
+        let whole = corners.map(|vertex| Corner { place: vertex.place, values: vertex.values, edge: vertex.edge });
         if clip::fits(&corners.map(|vertex| vertex.place), [view.width, view.height].map(f32::from)) {
-            self.surface(target, &corners, near, flat);
+            self.surface(target, &corners.map(|vertex| Vertex { place: places(snap(vertex.place)), ..vertex }), near, flat);
             return;
         }
         let polygon: Vec<Vertex> = clip::on_screen(&whole, &view).into_iter().map(|corner| Vertex::cornered(corner, &view, -0.5)).collect();
-        for piece in clip::fan(&polygon) {
+        for piece in pieces(&polygon) {
             self.perspective(target, piece, near, flat);
         }
     }
@@ -122,10 +144,18 @@ impl Brush<'_> {
     /// 頂点 `corners` の三角形を、頂点の値の平面で描く。
     ///
     /// # 契約
-    /// - 後: 覆う画素が平面の値の色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 覆う画素が平面の値の色。辺だけの塗りなら、切る前の辺の線 @test(sake::guests d3d8fill::the_default_host_matches_windows)
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Near, Option<[f32; _]>))]
     fn surface(&self, target: &mut Target<'_>, corners: &[Vertex; 3], near: Near, flat: Option<Rgba>) {
+        if self.pipeline.fill == Fill::Wires {
+            let [a, b, c] = corners;
+            for (from, to) in [(a, b), (b, c), (c, a)].into_iter().filter(|(from, _)| from.edge) {
+                let ends = [from, to];
+                self.stroke(target, Segment { ends: ends.map(|vertex| snap(vertex.place)), values: ends.map(|vertex| near.weighed(vertex.values)), near }, flat);
+            }
+            return;
+        }
         let places = Places::new(corners.map(|vertex| vertex.place));
         let values = corners.map(|vertex| near.weighed(vertex.values));
         let planes = Values::gathered(values.each_ref(), |values| places.plane(values));
