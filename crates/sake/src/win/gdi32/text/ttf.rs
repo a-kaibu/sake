@@ -121,14 +121,14 @@ pub(super) struct Tables<'a> {
     entries: Vec<([u8; 4], usize, &'a [u8])>,
 }
 
-impl Tables<'_> {
+impl<'a> Tables<'a> {
     /// # 契約
     /// - 拒む: 指定したタグの表がなければ `None`
     /// - 後: 一覧で最初にタグの合う表を読む Reader @test(sake::guests gdifont::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
     #[flux_rs::spec(fn(&Self, [u8; 4]) -> Option<Reader>)]
-    pub(super) fn get(&self, tag: [u8; 4]) -> Option<Reader<'_>> {
+    pub(super) fn get(&self, tag: [u8; 4]) -> Option<Reader<'a>> {
         for &(key, _, bytes) in &self.entries {
             if key == tag {
                 return Some(Reader { bytes });
@@ -239,6 +239,21 @@ pub(super) struct OutlinePoint {
     pub(super) y: i16,
     /// 曲線の上の点か (偽なら制御点)。
     pub(super) on: bool,
+}
+
+/// 単純なグリフ `bytes` の命令。
+///
+/// # 契約
+/// - 拒む: 複合のグリフか、命令の長さの分だけ読めなければ `None`
+/// - 後: endPtsOfContours の後ろの instructions の列 @test(sake::guests widefont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
+#[flux_rs::spec(fn(&[u8]) -> Option<&[u8]>)]
+pub(super) fn instructions(bytes: &[u8]) -> Option<&[u8]> {
+    let r = Reader { bytes };
+    let at = usize::try_from(r.i16(0)?).ok()?.checked_mul(2)?.checked_add(10)?;
+    let start = at.checked_add(2)?;
+    bytes.get(start..start.checked_add(usize::from(r.u16(at)?))?)
 }
 
 /// 単純なグリフの外枠 (xMin, yMin, xMax, yMax) と輪郭。

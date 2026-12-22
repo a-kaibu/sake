@@ -4,8 +4,9 @@
 //! 面ごとに名前 1 (ファミリ) の全ての言語の綴り・文字の対応 (cmap)・寸法の欄 (head・OS/2・post)・送り幅 (hhea と hmtx)
 //! を読む。OpenType の仕様 (Microsoft Learn の TTC の見出し・head・OS/2・post・hhea・hmtx) に従う。
 
-use super::cleartype::Dropout;
-use super::ttf::{OutlinePoint, Reader, character_map, glyph_offset, outline, tables_at};
+use super::cleartype::{Dropout, Point};
+use super::hint::{self, Programs};
+use super::ttf::{OutlinePoint, Reader, Tables, character_map, glyph_offset, instructions, outline, tables_at};
 use std::rc::Rc;
 
 /// OS/2 の PANOSE の初めの二つ。
@@ -277,6 +278,28 @@ pub(super) fn family_names(name: Reader<'_>) -> Option<(Vec<Vec<u16>>, Vec<u16>)
     Some((names, english))
 }
 
+/// 名前表の (3, 1) の、言語 `language` の名前 `id`。
+///
+/// # 契約
+/// - 拒む: その名前が無いか、レコードか綴りを読めなければ `None`
+/// - 後: 名前表の順で初めの綴り @test(sake::guests widefont_matches_japanese_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&Reader, u16, u16) -> Option<Vec<u16>>)]
+pub(super) fn spelling(name: &Reader<'_>, id: u16, language: u16) -> Option<Vec<u16>> {
+    let storage = usize::from(name.u16(4)?);
+    for index in 0..usize::from(name.u16(2)?) {
+        let at = index.checked_mul(12)?.checked_add(6)?;
+        let field = |slot: usize| name.u16(at.checked_add(slot)?);
+        if (field(0)?, field(2)?, field(4)?, field(6)?) == (3, 1, language, id) {
+            let start = storage.checked_add(usize::from(field(10)?))?;
+            let bytes = name.bytes.get(start..start.checked_add(usize::from(field(8)?))?)?;
+            return Some(bytes.as_chunks::<2>().0.iter().map(|unit| u16::from_be_bytes(*unit)).collect());
+        }
+    }
+    None
+}
+
 /// hmtx の送り幅の並び (hhea の numberOfHMetrics の数)。
 ///
 /// # 契約
@@ -326,6 +349,52 @@ impl FontFile {
         Some(FontFile { faces, bytes: bytes.into() })
     }
 
+    /// 面 `face` の表。
+    ///
+    /// # 契約
+    /// - 拒む: 目録を読めなければ `None`
+    /// - 後: 面の目録の表 @test(the_outlines_keep_their_control_points)
+    #[flux_rs::spec(fn(&Self, &Face) -> Option<Tables>)]
+    pub(super) fn tables(&self, face: &Face) -> Option<Tables<'_>> {
+        tables_at(&self.bytes, face.directory)
+    }
+
+    /// 面 `face` のグリフ `glyph` の glyf のバイト (輪郭の無いグリフは空)。
+    ///
+    /// # 契約
+    /// - 拒む: loca か glyf を読めなければ `None`
+    /// - 後: loca の指す glyf の範囲 @test(the_outlines_keep_their_control_points)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<&[u8]>)]
+    fn glyph(&self, face: &Face, glyph: u16) -> Option<&[u8]> {
+        let tables = self.tables(face)?;
+        let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
+        let index = usize::from(glyph);
+        let start = glyph_offset(&loca, index, face.long_offsets)?;
+        let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
+        glyf.bytes.get(start..end)
+    }
+
+    /// 面 `face` のグリフ `glyph` の、em が `ppem` 画素の大きさの輪郭を、フォントの命令で画素の升目へ合わせたもの (1/64 画素)。
+    ///
+    /// # 契約
+    /// - 拒む: グリフか命令の表 (fpgm・prep・cvt) を読めないか、[`hint::fitted`] の拒むものなら `None`
+    /// - 後: 輪郭ごとの点。長さ 0 のグリフは輪郭なし @test(sake::guests widefont_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, &Face, u16, u32) -> Option<Vec<Vec<Point>>>)]
+    pub(super) fn fitted(&self, face: &Face, glyph: u16, ppem: u32) -> Option<Vec<Vec<Point>>> {
+        let bytes = self.glyph(face, glyph)?;
+        if bytes.is_empty() {
+            return Some(Vec::new());
+        }
+        let tables = self.tables(face)?;
+        let programs = Programs { font: tables.get(*b"fpgm")?.bytes, prep: tables.get(*b"prep")?.bytes, control: tables.get(*b"cvt ")?.bytes };
+        let (_, contours) = outline(bytes)?;
+        hint::fitted(&programs, instructions(bytes)?, &contours, ppem, face.upm)
+    }
+
     /// 面 `face` のグリフ `glyph` の輪郭 (制御点も)。
     ///
     /// # 契約
@@ -335,12 +404,7 @@ impl FontFile {
     /// 篩型で絞らない: グリフの番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, &Face, u16) -> Option<Vec<Vec<OutlinePoint>>>)]
     pub(super) fn contours(&self, face: &Face, glyph: u16) -> Option<Vec<Vec<OutlinePoint>>> {
-        let tables = tables_at(&self.bytes, face.directory)?;
-        let (loca, glyf) = (tables.get(*b"loca")?, tables.get(*b"glyf")?);
-        let index = usize::from(glyph);
-        let start = glyph_offset(&loca, index, face.long_offsets)?;
-        let end = glyph_offset(&loca, index.checked_add(1)?, face.long_offsets)?;
-        let bytes = glyf.bytes.get(start..end)?;
+        let bytes = self.glyph(face, glyph)?;
         if bytes.is_empty() { Some(Vec::new()) } else { outline(bytes).map(|(_, contours)| contours) }
     }
 }
