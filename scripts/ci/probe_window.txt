@@ -1,5 +1,4 @@
-formmove
-formmove400
-infostyle
-infostyle400
-wininfo
+formedge
+formedge400
+zedge
+zedge400
