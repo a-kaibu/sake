@@ -118,4 +118,9 @@ filter.params=3 alive=4
 filter.magic=429065504 alive=4
 drop=20 alive=3
 filter.after=0 alive=3
+typeinfo.vftable=1 alive=3
+typeinfo.name=1 alive=3
+typeinfo.returned=1 alive=3
+typeinfo.restored=1 alive=3
+typeinfo.deleted=1 alive=3
 end=0 alive=3

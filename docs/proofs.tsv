@@ -72,6 +72,8 @@ condition_variable_init	4	kernelbase.c の InitializeConditionVariable・Initial
 conditional_compares_agree_with_the_model_of_arm	5	CCMN・CCMP の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 conditional_selects_agree_with_the_model_of_arm	5	CSEL・CSINC・CSINV・CSNEG の W と X の代表の語 (欄が全て 0、全て 1、0011 の繰り返し) の、全てのレジスタの値と全てのフラグ
 control_removal_rule	1	remove::quiet_removal: 二つの真偽と任意の拡張の様式
+control_sse_names	14	msvcrt の control.c の対応の表 (CBMC)。MXCSR の制御の欄と、その番号の全ての値
+control_x87_names	14	msvcrt の control.c の対応の表 (CBMC)。x87 の制御語の欄と、その番号の全ての値
 copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 copy_errors	1	写すときの全ての記憶域の失敗
 create_file_hint_flags	1	u32 の全ての旗

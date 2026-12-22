@@ -9,7 +9,7 @@ use sake_harness::Scratch;
 
 /// `one.c` のオブジェクトの、作った時刻と中身。
 fn made(source: &Path, out: &Path) -> Result<(SystemTime, Vec<u8>), String> {
-    let object = compile(source, out, "one")?;
+    let object = compile(source, out, "one", sake_guestbuild::Language::C)?;
     let time = object.metadata().and_then(|about| about.modified()).map_err(|error| error.to_string())?;
     Ok((time, fs::read(object).map_err(|error| error.to_string())?))
 }
