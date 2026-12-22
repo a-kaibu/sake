@@ -58,7 +58,7 @@
 - 同じ始点と終点では、箱に内接する楕円全体を箱の中で対称に走査する。偶数幅・偶数高さでは中心が半画素なので、外周は上下左右に対称。
 - 奇数の高さの下端では、Zingl 型の走査が連続する楕円の外側へ 1 画素はみ出すことがあり、実機は径と楕円の交点を丸めた画素を端に使う。
 
-## GetGlyphOutlineW と GetTextExtentPoint32W (guest/fonttrial.golden・guest/glyphhash.golden、CI の Windows (windows-2025)、2026-12-21、体験版 9ecf)
+## GetGlyphOutlineW と GetTextExtentPoint32W (guest/fonttrial.golden・guest/fontbold.golden・guest/glyphhash.golden、CI の Windows (windows-2025)、2026-12-21、体験版 9ecf)
 
 - MS PGothic (msgothic.ttc) の形は、TrueType の命令を白黒の描画の向きで実行した輪郭 (FreeType の FT_LOAD_TARGET_MONO・skrifa の Target::Mono と同じ点) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、BITMAP は 1) の標本の升目で走査変換し、画素ごとに灯った標本を数えたもの。濃さは 0 から k²。
 - 細い所は SCANTYPE 1 (先端を除く) で標本を補う。列の隙間は上から順に見て、足した標本も灯りに数える (縦に隣り合う二つの隙間は上だけが埋まる。U+8956 など 13 字の 24 画素の BITMAP で分かった)。補う標本が輪郭の範囲の外になれば端の標本を灯す。
@@ -111,6 +111,11 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - 罠: sake-testkit のビルドのハッシュのディレクトリはソースが変わると変わる。決め打ちのパスで exe を写すと古いバイナリで測定してしまう。mtime で最新を選ぶこと。
 - memfont の文字は ASCII (0x20-0x7E) と SHIFTJIS_CHARSET の cp932 に対応。cp932 は cmap の advance を使い、不正な単位は置き換え文字の幅、GetCharWidth32A の 16 bit 番号は lead byte が上位バイト。ExtentEx の累積幅はバイト番号で 2 バイト文字の両方に同じ幅が入る。cp932 のカバレッジを持つフォントの AddFontMemResourceEx の数は 2。
 - 不正な cp932 単位は Windows の cp932 変換で U+30FB になり、TextExtent 幅は glyph 0 ではなく font linking 側の hinted な幅。正負の高さ 1..256 と太さ 400/700 を実機で測り、crates/sake/src/win/gdi32/text/metrics.rs の表にした。太字は常に +1、高さ 0 は -18 と同じ。257 以上は未測定で 256 の幅の比による近似。生の実測は target/memfont-link-sweep-256.txt / target/memfont-link-sweep-neg256.txt。
+
+## 中空のブラシで塗る (guest/hollowfill.golden、808、2026-12-21、体験版 9ecf)
+
+- FillRect は 1、PatBlt と BitBlt は、パターンを使う ROP なら何も描かずに TRUE。最後のエラーは変えない。パターンを使わない ROP は普段どおり描く。
+- 三項の ROP の 256 の番号の全てを BitBlt で、転送元を使わない番号を PatBlt で確かめた。
 
 ## 互換ビットマップの GetDIBits と GetDIBColorTable (guest/compatbits.golden、CI の Windows と 808、2026-12-21、体験版 9ecf)
 

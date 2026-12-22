@@ -266,7 +266,7 @@ fn set_bk_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Re
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32, u32)) -> Result<Reply, End>)]
-fn set_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
+pub(in crate::win) fn set_stretch_blt_mode(ctx: &mut Ctx<'_, '_, Gdi>, (dc, value): (u32, u32)) -> Result<Reply, End> {
     set_value(ctx, "SetStretchBltMode", [dc, value], Value::Stretch, 0)
 }
 

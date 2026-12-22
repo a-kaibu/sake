@@ -123,10 +123,28 @@ kani = "ddraw_clipper_refusals"
 domain = "受けない引数の答えと出力先を書くかどうか"
 
 [[check]]
+apis = ["ddraw!IDirect3DDevice7::GetCaps"]
+clauses = []
+kani = "ddraw_hardware_transform"
+domain = "236 バイトの全ての値"
+
+[[check]]
 apis = ["ddraw!IDirect3DDevice7::GetDirect3D", "ddraw!IDirectDrawSurface7::GetClipper", "ddraw!IDirectDrawSurface7::GetDDInterface", "ddraw!IDirectDrawSurface::GetClipper"]
 clauses = []
 kani = "ddraw_lending_adds_one_reference"
 domain = "渡したオブジェクトの参照の数"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::CreateSurface"]
+clauses = []
+kani = "ddraw_named_memory"
+domain = "面の性質の全ての 32 ビットの値からの場所の決め方"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::CreateSurface"]
+clauses = []
+kani = "ddraw_surface_kind"
+domain = "種類の旗の全ての 32 ビットの値からの種類の決め方"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface7::Blt"]
@@ -145,6 +163,12 @@ apis = ["ddraw!IDirectDrawSurface7::BltFast"]
 clauses = []
 test = "sake::translated translated::the_ddclip_scenario_translated_matches_windows"
 domain = "32 ビットのシステムメモリ面。無効な矩形、未設定のキー、両方のキーの旗と、無し・空・有効リスト付きクリッパの選択した組合せ。HRESULT・内外の代表画素、参照実行器と二つの Wasm 翻訳段を照合"
+
+[[check]]
+apis = ["ddraw!IDirectDrawSurface7::GetCaps", "ddraw!IDirectDrawSurface::GetCaps", "ddraw!IDirectDrawSurface7::QueryInterface", "ddraw!IDirectDraw2::CreateSurface", "ddraw!IDirectDraw::CreateSurface"]
+clauses = []
+kani = "ddraw_faces_join"
+domain = "渡した面の版の全ての組と GetCaps の書く語の数"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface::BltFast", "ddraw!IDirectDrawSurface7::BltFast"]
@@ -357,6 +381,12 @@ clauses = []
 kani = "gdi_text_aligned"
 
 [[check]]
+apis = ["gdi32!FrameRgn"]
+clauses = []
+kani = "gdi_rect_membership"
+domain = "縁を決める、矩形の領域の内外の判定。任意の対角二点と判定点。塗りを除く"
+
+[[check]]
 apis = ["gdi32!GetBitmapBits"]
 clauses = []
 kani = "gdi_screen_bits_spare"
@@ -518,11 +548,17 @@ kani = "gdi_system_wide_chars"
 domain = "gdi32 の GetTextMetricsW"
 
 [[check]]
-apis = ["gdi32!LineTo", "gdi32!Polyline", "gdi32!Polygon", "gdi32!Rectangle", "gdi32!Ellipse"]
+apis = ["gdi32!LineTo", "gdi32!Polyline", "gdi32!Polygon", "gdi32!PolyPolygon", "gdi32!Rectangle", "gdi32!Ellipse"]
 clauses = ["GDI.ROP2.TRUTH", "GDI.ROP2.ZERO"]
 kani = "gdi_rop2_bit"
 test = "sake win::gdi32::state_tests::exhaustive_rop2_truth_table"
 domain = "ROP2 0..16 × P,D 各 1 bit の全 4 入力。描画の混色関数に限り、形状・座標を除く"
+
+[[check]]
+apis = ["gdi32!MaskBlt", "gdi32!StretchBlt", "gdi32!StretchDIBits"]
+clauses = []
+kani = "gdi_rop3_bit"
+domain = "画素ごとの混ぜ方 rop3 の全 256 番号と任意の P・S・D。伸縮とマスクを除く"
 
 [[check]]
 apis = ["gdi32!RestoreDC"]
@@ -1240,6 +1276,12 @@ clauses = []
 kani = "performance_frequency_is_one_second_of_ticks"
 
 [[check]]
+apis = ["kernel32!RaiseException", "kernel32!RtlUnwind"]
+clauses = []
+kani = "seh_block_round_trip"
+domain = "配送の状態の全ての欄と、置く番地の全ての 32 ビットの値"
+
+[[check]]
 apis = ["kernel32!ResetEvent", "kernel32!SetEvent"]
 clauses = []
 kani = "event_mark_counts"
@@ -1495,6 +1537,36 @@ apis = ["msvcrt!ldexp", "msvcrt!_CIpow"]
 clauses = []
 kani = "f80_scale_never_panics"
 domain = "C の実装が使う x87 の FSCALE の sake-cpu の実装が全ての値の組で止まらず、±0 でずらせばそのままなこと。double への丸め、非正規化数の切り捨て、errno は guest/floatlib.c の縦断試験。"
+
+[[check]]
+apis = ["msvfw32!DrawDibClose"]
+clauses = []
+kani = "msvfw32_closing"
+domain = "全ての 32 ビットのハンドルと開いているかどうか"
+
+[[check]]
+apis = ["msvfw32!DrawDibDraw"]
+clauses = []
+kani = "msvfw32_clipped"
+domain = "始め・長さ・大きさの全ての 32 ビットの値"
+
+[[check]]
+apis = ["msvfw32!DrawDibDraw"]
+clauses = []
+kani = "msvfw32_draw_flags"
+domain = "旗の全ての 32 ビットの値"
+
+[[check]]
+apis = ["msvfw32!DrawDibDraw"]
+clauses = []
+kani = "msvfw32_own_size"
+domain = "大きさの全ての 32 ビットの組"
+
+[[check]]
+apis = ["msvfw32!DrawDibOpen"]
+clauses = []
+kani = "msvfw32_next_handle"
+domain = "前の番号の全ての 32 ビットの値"
 
 [[check]]
 apis = ["ole32!CLSIDFromString"]
