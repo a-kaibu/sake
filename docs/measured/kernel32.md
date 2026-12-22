@@ -355,6 +355,11 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 - FreeLibrary は、数が 0 になる回だけ Msdmo が最後のエラーを 0、Ksproxy.ax が 6 にする。Ksuser と olepro32 は変えない。CI の Windows (windows-2025) では Ksproxy.ax も 0 で、違いは scripts/ci/windows-2025/loaddmo.diff に置く。
 - 在る export の GetProcAddress は最後のエラーを変えず、無い名前は NULL と ERROR_PROC_NOT_FOUND。
 
+## x64 のプログラムの入口 (guest/x64call.golden、2026-12-22)
+
+- x64 の最初のスレッドは、RCX が PEB、RDX が入口の番地、RSP が 16 の倍数より 8 小さく、フラグ 0x246、x87 の制御語 0x27F、MXCSR 0x1F80 で入口に着く (guest/x64call.golden の entry.*)。
+- TLS のディレクトリの SizeOfZeroFill の分は 0 にならない (Windows Server 2025 の x64。初めの内容の直後の 0x20 バイトが 0 でなかった)。中身は実行ごとに変わるヒープの残りなので、golden には書かない。
+
 ## アドレスの全体を辿る VirtualQuery (guest/vwalk.golden、808、2026-12-21、3 回同じ、体験版 35b2 の mono.dll)
 
 - 0 から答えの長さだけ進むと、隙間なく 0x7FFF0000 に着き、そこで ERROR_INVALID_PARAMETER。空きの確保の先頭・確保の時の権限・種類は 0、権限は PAGE_NOACCESS。

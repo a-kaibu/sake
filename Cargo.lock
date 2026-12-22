@@ -467,6 +467,7 @@ dependencies = [
  "sake-wasmi",
  "sake-win16",
  "sake-win64",
+ "sake-x64",
  "sha1",
  "sha2",
 ]
