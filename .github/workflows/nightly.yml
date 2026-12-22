@@ -138,12 +138,15 @@ jobs:
     # 差分の行の変異だけを当て、台帳 docs/mutants-missed.txt に無い生き残りと、台帳にあるのに捕まった変異を拒む
     # (scripts/ci/mutants.py diff)。shard の数は plan が変異の数から決める。
     name: mutants diff ${{ matrix.shard }}/${{ needs.plan.outputs.count }}
-    needs: plan
-    if: needs.plan.outputs.count != '0'
+    # 表と全件の検査の後に、枠の半分より少ない数ずつ走らせる: 同時に全てを出すと、20 個の枠を何十分も塞ぎ、PR の検査と
+    # 表を待たせる。
+    needs: [plan, checks, maps]
+    if: "!cancelled() && needs.plan.result == 'success' && needs.plan.outputs.count != '0'"
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
