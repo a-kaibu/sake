@@ -40,6 +40,7 @@ pub mod geom;
 mod division;
 mod exports;
 mod fault;
+pub(in crate::win) mod float;
 mod gates;
 pub mod drawing;
 pub mod pixels;
@@ -56,6 +57,9 @@ mod d3d12;
 mod msacm32;
 mod usp10;
 mod wtsapi32;
+mod x3daudio1_7;
+mod xaudio2_8;
+mod xaudio2_9;
 mod avrt;
 mod xinput1_3;
 mod xinput1_4;
@@ -103,7 +107,7 @@ use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
-use crate::host::{StorageError, Stream, Transfer};
+use crate::host::{Stream, Transfer};
 use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
 use self::error::{STATUS_ACCESS_VIOLATION, WinError};
@@ -287,6 +291,8 @@ pub struct Windows {
     wtsapi32: wtsapi32::Wtsapi32,
     /// XInput の三つの版の状態 (知らせを止めているか)。
     xinput1_4: xinput1_4::Xinput,
+    /// X3DAudio の状態 (何も覚えない)。
+    x3daudio1_7: x3daudio1_7::X3daudio,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
     uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
@@ -316,6 +322,8 @@ pub struct Core {
     pub(in crate::win) gates: Vec<GateTarget>,
     pub(in crate::win) handles: Handles,
     pub(in crate::win) files: Files,
+    /// FILE_FLAG_OVERLAPPED で開いたファイル。
+    pub(in crate::win) asyncs: BTreeMap<crate::svc::files::FileKey, kernel32::overlapped::AsyncFile>,
     /// ディレクトリの変化の通知。
     pub(in crate::win) watches: crate::svc::watches::Watches,
     /// 動いている周期の待機可能タイマ (全てのプロセスの)。
@@ -438,6 +446,7 @@ impl Windows {
             wtsapi32: wtsapi32::Wtsapi32::default(),
             avrt: avrt::Avrt::default(),
             xinput1_4: xinput1_4::Xinput::default(),
+            x3daudio1_7: x3daudio1_7::X3daudio,
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32::default(),
