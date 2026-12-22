@@ -5,6 +5,8 @@
 //!   `FakeHost::run` か `sake_runner::Runner` を使う (どちらも型の引数を持たず、一度だけ作られる)。
 //! - crates/sake/tests/guests.rs の性質試験の仕掛け (proptest) は、ゲストごとの試験を作るマクロの外に一つだけ置く。
 //! - ゲストは並べてビルドする (`sake_guestbuild::each`)。
+//! - リンターの自己試験は、壊し方を試験に分けない。nextest は試験ごとにプロセスを作り、24 に分けた試験の全てがリポジトリを読み直して
+//!   構文木を作った (CI で 118 秒)。
 
 use crate::{Repo, Report, Rule};
 
@@ -23,6 +25,11 @@ const GUESTS: &str = "crates/sake/tests/guests.rs";
 const SCENARIOS: &str = "macro_rules! scenarios {";
 /// ゲストのビルド。
 const BUILD: &str = "crates/sake-testkit/build.rs";
+
+/// リンターの自己試験。
+const LINT_TESTS: &str = "crates/sake-lint/src/tests.rs";
+/// リポジトリ全体を読む試験の数: 今のリポジトリ、全ての壊し方、壊し方の選び方。
+const REPO_READERS: usize = 3;
 
 /// `line` が `sake::run` から名前で取り込むか、道筋で呼ぶ実行の関数。
 fn direct(line: &str) -> Option<&'static str> {
@@ -54,13 +61,18 @@ pub fn build_once(repo: &Repo, report: &mut Report) {
     if !repo.text(BUILD).contains("sake_guestbuild::each(&list, ") {
         report.add(BUILD, 1, "ゲストを一つずつビルドしている (sake_guestbuild::each で並べる)");
     }
+    let tests = repo.text(LINT_TESTS);
+    let readers = crate::code_lines(tests).filter(|(_, code)| code.contains("repo()") && !code.contains("fn repo()")).count();
+    if readers > REPO_READERS || tests.contains("macro_rules!") {
+        report.add(LINT_TESTS, 1, format!("リポジトリ全体を読む試験が {REPO_READERS} 個より多い (試験ごとのプロセスが全てのファイルを読み直す。crate::shared_out でスレッドに分ける)"));
+    }
 }
 
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "test-build-once",
     kind: crate::Kind::Structure,
-    about: "偽のホストの試験は一度だけ作られる入口 (FakeHost::run・sake_runner) で動かし、性質試験の仕掛けをゲストごとに作らず、ゲストを並べてビルドする",
+    about: "偽のホストの試験は一度だけ作られる入口 (FakeHost::run・sake_runner) で動かし、性質試験の仕掛けをゲストごとに作らず、ゲストを並べてビルドし、リンターの自己試験はリポジトリを一度だけ読む",
     check: build_once,
     breaks: &[
         |repo| repo.append("crates/sake/tests/window.rs", "use sake::run::{Program, Reference, run_program};"),
@@ -68,6 +80,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append("crates/sake/tests/common/scenario.rs", "fn again(host: &mut FakeHost) { sake::run::run_with(host, &mut Reference, &[], Options::default()); }"),
         |repo| repo.edit("crates/sake/tests/vmfail.rs", |text| text.replace("impl Executor for CappedReference", "impl Other for CappedReference")),
         |repo| repo.edit(GUESTS, |text| text.replacen("super::any_working_host_matches_windows($index);", "proptest!(|(behavior in super::behaviors::behaviors())| {});", 1)),
-        |repo| repo.edit(BUILD, |text| text.replace("sake_guestbuild::each(&list, |entry| {", "list.iter().try_for_each(|entry| {")),
+        |repo| repo.edit(BUILD, |text| text.replace("sake_guestbuild::each(&list, |entry| ", "list.iter().try_for_each(|entry| ")),
+        |repo| repo.append(LINT_TESTS, "#[test]\nfn one_more_group() {\n    rule_breakages_are_detected(&repo(), 1);\n}"),
     ],
 };

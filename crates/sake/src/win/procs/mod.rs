@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, comctl32, user32, d3d8, d3d9, d3dcompiler, d3dx9, ddraw, dinput8, dsound, gdiplus, kernel32, msacm32, msvfw32, ole32, oleaut32, quartz, state, usp10, uxtheme, winmm, ws2_32, xinput1_4};
+use super::{Core, Windows, appcore, avrt, combase, crt, hid, mpr, psapi, shcore, shlwapi, winhttp, comctl32, user32, ddraw, dsound, dwrite, dxgi, kernel32, ole32, oleaut32, shell32, state, uxtheme, win16, winmm, ws2_32, d3d9, d3dcompiler, d3dx9, dinput8, gdiplus, msacm32, msvfw32, quartz, usp10, xinput1_4, d3d8, d2d1};
 use crate::end::End;
 use super::handles::Object;
 use super::kernel32::mapping;
@@ -54,13 +54,18 @@ pub(super) struct Parked {
     pub(super) core: Core,
     pub(super) kernel32: kernel32::Kernel32,
     pub(super) winmm: winmm::Winmm,
+    pub(super) avrt: avrt::Avrt,
     pub(super) ddraw: ddraw::Ddraw,
     pub(super) dsound: dsound::Dsound,
+    pub(super) dxgi: dxgi::Dxgi,
+    pub(super) dwrite: dwrite::Dwrite,
     pub(super) ole32: ole32::Ole32,
     pub(super) oleaut32: oleaut32::Oleaut32,
+    pub(super) shell32: shell32::Shell32,
     pub(super) gdiplus: gdiplus::Gdiplus,
     pub(super) msacm32: msacm32::Msacm32,
     pub(super) msvfw32: msvfw32::Msvfw32,
+    pub(super) d2d1: d2d1::D2d1,
     pub(super) d3d8: d3d8::D3d8,
     pub(super) d3d9: d3d9::D3d9,
     pub(super) d3dcompiler: d3dcompiler::D3dcompiler,
@@ -72,6 +77,8 @@ pub(super) struct Parked {
     pub(super) usp10: usp10::Usp10,
     pub(super) uxtheme: uxtheme::Uxtheme,
     pub(super) xinput1_4: xinput1_4::Xinput,
+    pub(super) shlwapi: shlwapi::Shlwapi,
+    pub(super) win16: win16::Win16,
     /// user32 のうちプロセスごとのもの (user32 のウィンドウとメッセージの列はプロセスをまたいで一つ)。
     pub(super) user32: user32::Local,
 }
@@ -86,13 +93,18 @@ impl Parked {
             core,
             kernel32: kernel32::Kernel32::new(),
             winmm: winmm::Winmm::new(speakers),
+            avrt: avrt::Avrt::default(),
             ddraw: ddraw::Ddraw::default(),
             dsound: dsound::Dsound::default(),
+            dxgi: dxgi::Dxgi::default(),
+            dwrite: dwrite::Dwrite::default(),
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
+            shell32: shell32::Shell32::default(),
             gdiplus: gdiplus::Gdiplus::default(),
             msacm32: msacm32::Msacm32::default(),
             msvfw32: msvfw32::Msvfw32::default(),
+            d2d1: d2d1::D2d1::default(),
             d3d8: d3d8::D3d8::default(),
             d3d9: d3d9::D3d9::default(),
             d3dcompiler: d3dcompiler::D3dcompiler::default(),
@@ -104,41 +116,51 @@ impl Parked {
             usp10: usp10::Usp10::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             xinput1_4: xinput1_4::Xinput::default(),
+            shlwapi: shlwapi::Shlwapi::default(),
+            win16: win16::Win16::default(),
             user32: user32::Local::default(),
         }
     }
 }
 
 impl Windows {
-    /// 動いているプロセスの状態 (user32 はプロセスごとの [`user32::Local`] だけ) と `parked` を入れ替える。名前空間と mutex と写像とディレクトリの変化の通知の表は、
+    /// 動いているプロセスの状態 (user32 はプロセスごとの [`user32::Local`] だけ) と `parked` を入れ替える。名前空間と mutex と写像とディレクトリの変化の通知の表と周期のタイマの表は、
     /// 全てのプロセスで一つなので動いている側に残す。
     ///
     /// # 契約
-    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像と、変化の通知の表は元のまま @test(sake::guests chgchild::the_default_host_matches_windows)
+    /// - 後: プロセスごとの欄と `parked` の中身が入れ替わる。kernel32 の名前空間と mutex と写像と、変化の通知と周期のタイマの表は元のまま @test(sake::guests chgchild::the_default_host_matches_windows)
     /// - 変える: self, parked
     pub(super) const fn exchange(&mut self, parked: &mut Parked) {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, gdiplus: _, msacm32: _, msvfw32: _, d3d8: _, d3d9: _, d3dcompiler: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, xinput1_4: _, user32: _,
-            // システム全体のものと、状態の無いもの。
-            gdi32: _, advapi32: _, appcore: _, mpr: _, imm32: _, wtsapi32: _, shlwapi: _, shell32: _, version: _, crt: _, procs: _,
+            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, dwrite: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, avrt: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d8: _, d3d9: _, d3dcompiler: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, win16: _, xinput1_4: _, shlwapi: _, user32: _,
+            // システム全体のもの。
+            gdi32: _, advapi32: _, imm32: _, wtsapi32: _, version: _, procs: _,
+            // 状態の無いもの。空の型の値で並べるので、状態 (欄) を足すとコンパイルが通らず、上のどちらかへ移すことになる。
+            appcore: appcore::Appcore, mpr: mpr::Mpr, crt: crt::Crt, combase: combase::Combase, shcore: shcore::Shcore, hid: hid::Hid, psapi: psapi::Psapi, winhttp: winhttp::Winhttp,
         } = &*self;
         core::mem::swap(&mut self.core, &mut parked.core);
         core::mem::swap(&mut self.core.watches, &mut parked.core.watches);
+        core::mem::swap(&mut self.core.cycles, &mut parked.core.cycles);
         core::mem::swap(&mut self.kernel32, &mut parked.kernel32);
         core::mem::swap(&mut self.kernel32.objects, &mut parked.kernel32.objects);
         core::mem::swap(&mut self.kernel32.mutexes, &mut parked.kernel32.mutexes);
         core::mem::swap(&mut self.kernel32.mappings, &mut parked.kernel32.mappings);
         core::mem::swap(&mut self.kernel32.section_reads, &mut parked.kernel32.section_reads);
         core::mem::swap(&mut self.winmm, &mut parked.winmm);
+        core::mem::swap(&mut self.avrt, &mut parked.avrt);
         core::mem::swap(&mut self.ddraw, &mut parked.ddraw);
         core::mem::swap(&mut self.dsound, &mut parked.dsound);
+        core::mem::swap(&mut self.dxgi, &mut parked.dxgi);
+        core::mem::swap(&mut self.dwrite, &mut parked.dwrite);
         core::mem::swap(&mut self.ole32, &mut parked.ole32);
         core::mem::swap(&mut self.oleaut32, &mut parked.oleaut32);
+        core::mem::swap(&mut self.shell32, &mut parked.shell32);
         core::mem::swap(&mut self.gdiplus, &mut parked.gdiplus);
         core::mem::swap(&mut self.msacm32, &mut parked.msacm32);
         core::mem::swap(&mut self.msvfw32, &mut parked.msvfw32);
+        core::mem::swap(&mut self.d2d1, &mut parked.d2d1);
         core::mem::swap(&mut self.d3d8, &mut parked.d3d8);
         core::mem::swap(&mut self.d3d9, &mut parked.d3d9);
         core::mem::swap(&mut self.d3dcompiler, &mut parked.d3dcompiler);
@@ -150,6 +172,8 @@ impl Windows {
         core::mem::swap(&mut self.usp10, &mut parked.usp10);
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
         core::mem::swap(&mut self.xinput1_4, &mut parked.xinput1_4);
+        core::mem::swap(&mut self.shlwapi, &mut parked.shlwapi);
+        core::mem::swap(&mut self.win16, &mut parked.win16);
         core::mem::swap(&mut self.user32.local, &mut parked.user32);
     }
 
@@ -257,6 +281,7 @@ impl Windows {
         if self.core.process == process {
             self.switch_to(root)?;
         }
+        self.user32.raw_inputs.remove(&process);
         if let Some(parked) = self.procs.parked.remove(&process) {
             self.procs.ended.insert(process, parked.core.exit.unwrap_or(0));
         }
@@ -266,16 +291,17 @@ impl Windows {
 
 impl Windows {
     /// 終わるプロセスのハンドルのうち、システム全体の名前空間に数えたもの (イベント・セマフォ・mutex・写像) を閉じたと数え、写像の見え方を外したと数え、
-    /// 見張っていたディレクトリの変化の通知を表から消す。保持は kome がプロセスの終わりに放す。
+    /// 見張っていたディレクトリの変化の通知と、動いている周期のタイマを表から消す。保持は kome がプロセスの終わりに放す。
     ///
     /// # 契約
     /// - 拒む: 名前空間に登録の無いハンドルなら内部の不変条件の違反
-    /// - 後: 各ハンドルの数を一つずつ減らし、最後のハンドルなら名前を消す (mutex は状態も消す)。写像は、ハンドルも見え方もどのプロセスにも無くなれば表から外して実体の参照を放す (guest/sharemap.golden の kept.*・view.*・orphan.*)。他のプロセスが開いたものは残る。このプロセスの変化の通知は表に無い @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests chgchild::the_default_host_matches_windows)
+    /// - 後: 各ハンドルの数を一つずつ減らし、最後のハンドルなら名前を消す (mutex は状態も消す)。写像は、ハンドルも見え方もどのプロセスにも無くなれば表から外して実体の参照を放す (guest/sharemap.golden の kept.*・view.*・orphan.*)。他のプロセスが開いたものは残る。このプロセスの変化の通知と周期のタイマは表に無い @test(sake::guests childproc::the_default_host_matches_windows) @test(sake::guests chgchild::the_default_host_matches_windows)
     /// - 変える: env, self.core, self.kernel32
     /// - 失敗: 変えうる env, self.core, self.kernel32 — 途中まで数えて止まる
     pub(super) fn close_shared_at_exit(&mut self, env: &mut Env<'_>) -> Result<(), End> {
         use super::kernel32::objects::Closed;
         self.core.watches.forget(self.core.process);
+        self.core.cycles.forget(self.core.process);
         for index in 0..self.core.handles.slot_count() {
             let Some(object) = self.core.handles.slot(index) else { continue };
             match exit_count(&object) {
@@ -354,13 +380,16 @@ pub(super) const fn exit_count(object: &Object) -> Option<Shared> {
         | Object::ConsoleOutput(_)
         | Object::File(_)
         | Object::Thread(_)
-        | Object::Key(_)
+        | Object::Key(..)
+        | Object::Desktop
+        | Object::Station
         | Object::Process(_)
         | Object::Timer(_)
         | Object::Change(_)
         | Object::ChildProcess(_)
         | Object::ChildThread(_)
         | Object::Token(_)
+        | Object::Socket(_)
         | Object::Snapshot(_) => None,
     }
 }

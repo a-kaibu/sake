@@ -5,6 +5,7 @@ use crate::win::cases::DsoundCase;
 use crate::win::abi::{self, Guest};
 use kome::{Instant, Resource};
 
+use super::frame::FrameLen;
 use super::stage::{Stage, ready_device};
 use super::{Buffer, Device, Kind, Object, Version};
 use super::version::{Algorithm, Desc, DescShape, PRIMARYBUFFER, PrimaryFlags, Verdict, algorithm_of, buffer8, desc_shape, device_answers, primary_flags, verdict};
@@ -21,9 +22,9 @@ use crate::win::{Reply, state};
 
 /// 実装している dsound の関数。
 pub static APIS: [Api; 3] = [
-    api!(Dsound, "DirectSoundCreate", direct_sound_create),
-    api!(Dsound, "DirectSoundCreate8", direct_sound_create8),
-    api!(Dsound, "DirectSoundEnumerateA", direct_sound_enumerate_a),
+    api!(Dsound, "DirectSoundCreate", direct_sound_create, loads SoundDevice),
+    api!(Dsound, "DirectSoundCreate8", direct_sound_create8, loads SoundDevice),
+    api!(Dsound, "DirectSoundEnumerateA", direct_sound_enumerate_a, loads Unmeasured),
 ];
 
 pub(super) const DS_OK: u32 = 0;
@@ -557,8 +558,8 @@ pub(super) fn release(ctx: &mut Ctx<'_, '_, Dsound>, (this,): (u32,)) -> Result<
 /// - 後: 新規作成・複製ともに、再生と通知を持たない先頭位置のバッファ
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Version, u32, u32, (u32, u16, u16, u16), Option<u32>, Option<(u32, u32)>) -> Buffer)]
-const fn new_buffer(version: Version, flags: u32, bytes: u32, format: (u32, u16, u16, u16), primary: Option<u32>, memory: Option<(u32, u32)>) -> Buffer {
+#[flux_rs::spec(fn(Version, u32, FrameLen, (u32, u16, u16, u16), Option<u32>, Option<(u32, u32)>) -> Buffer)]
+const fn new_buffer(version: Version, flags: u32, bytes: FrameLen, format: (u32, u16, u16, u16), primary: Option<u32>, memory: Option<(u32, u32)>) -> Buffer {
     let (rate, channels, bits, align) = format;
     Buffer {
         version,
@@ -595,7 +596,7 @@ const fn new_buffer(version: Version, flags: u32, bytes: u32, format: (u32, u16,
 ///
 /// # 契約
 /// - 拒む: DirectSound のオブジェクトでない、読めない記述か形式、測っていない記述の大きさか一次バッファの旗、PCM でない形式、大きすぎるバッファ、書けない出力先なら `End`
-/// - 後: 実機の行列どおり一次・二次バッファを作る。不正な組合せは出力に NULL を書いて E_INVALIDARG、受けない記述の大きさと一次バッファの旗は出力に触れずに E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdesc::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows)
+/// - 後: 実機の行列どおり一次・二次バッファを作る。二次の長さはフレームの倍数に伸ばす @test(sake::guests dsodd::the_default_host_matches_windows)。不正な組合せは出力に NULL を書いて E_INVALIDARG、受けない記述の大きさと一次バッファの旗は出力に触れずに E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows) @test(sake::guests dsdesc::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — メモリやオブジェクトを作るか書く途中で止まる
 ///
@@ -671,14 +672,14 @@ pub(super) fn create_sound_buffer(ctx: &mut Ctx<'_, '_, Dsound>, (this, desc, ou
         (rate, channels, bits, align)
     };
     // データの確保 — 一次バッファは持たない
+    let capacity = FrameLen::covering(if primary { PRIMARY_BYTES } else { bytes }, align).ok_or(unsupported(API, DsoundCase::SoundBufferTooLarge))?;
     let memory = if primary {
         None
     } else {
-        let reserved = PageLen::covering(bytes).ok_or(unsupported(API, DsoundCase::SoundBufferTooLarge))?;
+        let reserved = PageLen::covering(capacity.get()).ok_or(unsupported(API, DsoundCase::SoundBufferTooLarge))?;
         let base = super::needs::allocate_sound(ctx, reserved)?;
-        Some((base.get(), bytes))
+        Some((base.get(), capacity.get()))
     };
-    let capacity = if primary { PRIMARY_BYTES } else { bytes };
     let buffer = new_buffer(version, flags, capacity, (rate, channels, bits, align), primary.then_some(device), memory);
     new_sound(ctx, API, out, buffer)?;
     Ok(Reply::Return(DS_OK))

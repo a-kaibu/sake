@@ -15,12 +15,13 @@ use sake_cpu::alu::Update;
 use sake_cpu::exec::{Bus, MemFault, fetch_decode};
 use sake_cpu::inst::Trap;
 use sake_cpu::fpu::Fpu;
-use sake_cpu::inst::sse::{Binary, Lanes};
+use sake_cpu::inst::sse::{Binary, Lanes as FloatLanes};
 use sake_cpu::sse::Sse;
 use sake_cpu::{Cpu, Flags, Reg, Width};
 
-use crate::ir::{Block, Effect, Float, Input, Node, State, Unit, Value};
-use crate::isa::{Isa, X86};
+use crate::ir::vector::Datum;
+use crate::ir::{Block, Effect, Float, Input, Lanes, Node, State, Unit, Value, V128};
+use crate::isa::{Isa, Word, X86};
 
 pub mod wide;
 mod x87;
@@ -70,8 +71,8 @@ pub(crate) const BROKEN: Refused = Refused::Broken;
 /// 値を計算する機械: 決まる時の順に並べた値を、作用を行いながら計算する。
 pub(crate) struct Machine<'a, M: Isa> {
     block: &'a Block<M>,
-    values: Vec<M::Word>,
-    loaded: Vec<M::Word>,
+    values: Vec<Datum<M::Word>>,
+    loaded: Vec<Datum<M::Word>>,
     order: Vec<usize>,
     times: Vec<u32>,
     cursor: usize,
@@ -86,7 +87,7 @@ impl<M: Isa> Machine<'_, M> {
             return Err(Refused::Malformed);
         }
         let (order, times) = block.schedule().ok_or(Refused::Malformed)?;
-        let zero = M::Word::from(0);
+        let zero = Datum::Word(M::Word::from(0));
         Ok(Machine { block, values: alloc::vec![zero; block.nodes.len()], loaded: alloc::vec![zero; block.effects.len()], order, times, cursor: 0 })
     }
 
@@ -100,7 +101,7 @@ impl<M: Isa> Machine<'_, M> {
     ///
     /// 篩型で絞らない: 番号と値はどの値でも (外なら拒む)
     #[flux_rs::spec(fn(&mut Self, u32, _) -> Result<(), Refused>)]
-    pub(crate) fn loaded(&mut self, at: u32, value: M::Word) -> Result<(), Refused> {
+    pub(crate) fn loaded(&mut self, at: u32, value: Datum<M::Word>) -> Result<(), Refused> {
         *self.loaded.get_mut(crate::ir::position(at)).ok_or(BROKEN)? = value;
         Ok(())
     }
@@ -109,7 +110,25 @@ impl<M: Isa> Machine<'_, M> {
     /// - 拒む: 値の番号がブロックの外なら `Broken` (new が先に確かめた約束の後なので、内部の不変条件の違反)
     /// - 後: 値 `value` の計算した値 (まだ計算していなければ 0)
     pub(crate) fn value(&self, value: Value) -> Result<M::Word, Refused> {
-        self.values.get(value.index()).copied().ok_or(BROKEN)
+        match self.values.get(value.index()) {
+            Some(Datum::Word(word)) => Ok(*word),
+            Some(Datum::Vector(_)) | None => Err(BROKEN),
+        }
+    }
+
+    /// 計算してある 128 ビットの値。
+    ///
+    /// # 契約
+    /// - 拒む: 番号が表の外か、一語の値なら `Broken`
+    /// - 後: 計算してある値 @test(x64_blocks_and_their_rewrites_match_the_reference)
+    ///
+    /// 篩型で絞らない: ビットの並びはどの値でも
+    #[flux_rs::spec(fn(&Self, V128) -> Result<u128, Refused>)]
+    pub(crate) fn vector(&self, value: V128) -> Result<u128, Refused> {
+        match self.values.get(value.0.index()) {
+            Some(Datum::Vector(vector)) => Ok(*vector),
+            Some(Datum::Word(_)) | None => Err(BROKEN),
+        }
     }
 
     /// 時 `time` までに決まる値を計算する。入口の状態の値は `input` が答える。
@@ -122,20 +141,32 @@ impl<M: Isa> Machine<'_, M> {
     ///
     /// 篩型で絞らない: 時はどの値でも (その時までに決まる値を計算するだけ)
     #[flux_rs::spec(fn<F>(&mut Self, u32, F) -> Result<(), Refused>)]
-    pub(crate) fn compute<F: Fn(M::Input) -> M::Word>(&mut self, time: u32, input: F) -> Result<(), Refused> {
+    pub(crate) fn compute<F: Fn(M::Input) -> Datum<M::Word>>(&mut self, time: u32, input: F) -> Result<(), Refused> {
         while let Some(&at) = self.order.get(self.cursor) {
             if self.times.get(at).is_none_or(|t| *t > time) {
                 break;
             }
             let node = self.block.nodes.get(at).copied().ok_or(BROKEN)?;
             let value = match node {
-                Node::Const(value) => value,
+                Node::Const(value) => Datum::Word(value),
                 Node::Input(name) => input(name),
                 Node::Load(effect) => self.loaded.get(effect.index()).copied().ok_or(BROKEN)?,
-                Node::Bin(op, a, b) => op.apply(self.value(a)?, self.value(b)?),
-                Node::Un(op, a) => op.apply(self.value(a)?),
-                Node::Select(c, a, b) => self.value(if self.value(c)? == M::Word::from(0) { b } else { a })?,
-                Node::Wide(op, hi, lo, divisor) => op.apply(self.value(hi)?, self.value(lo)?, self.value(divisor)?),
+                Node::Bin(op, a, b) => Datum::Word(op.apply(self.value(a)?, self.value(b)?)),
+                Node::Un(op, a) => Datum::Word(op.apply(self.value(a)?)),
+                Node::Select(c, a, b) => Datum::Word(self.value(if self.value(c)? == M::Word::from(0) { b } else { a })?),
+                Node::Wide(op, hi, lo, divisor) => Datum::Word(op.apply(self.value(hi)?, self.value(lo)?, self.value(divisor)?)),
+                Node::Packed(op) => {
+                    let long = |value: Value| {
+                        self.values.get(value.index()).map(|datum| match *datum {
+                            Datum::Word(word) => Datum::Word(word.long()),
+                            Datum::Vector(vector) => Datum::Vector(vector),
+                        })
+                    };
+                    match op.apply(long).ok_or(BROKEN)? {
+                        Datum::Word(word) => Datum::Word(M::Word::truncate(u128::from(word))),
+                        Datum::Vector(vector) => Datum::Vector(vector),
+                    }
+                }
             };
             *self.values.get_mut(at).ok_or(BROKEN)? = value;
             self.cursor = self.cursor.saturating_add(1);
@@ -290,7 +321,7 @@ fn perform<B: Bus>(machine: &Machine<'_, X86>, entry: &Cpu, bus: &mut B, sse: &m
             sse.set_xmm(xmm, cleared | (u128::from(machine.value(value)?) << shift));
             Ok(0)
         }
-        Effect::Float(Float::Scalar { op, size, dst, low, high }) => sse.binary(Binary::Float(op.op(), Lanes::scalar(size)), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Scalar { op, size, dst, low, high }) => sse.binary(Binary::Float(op.op(), FloatLanes::scalar(size)), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
         Effect::Mxcsr => Ok(sse.mxcsr()),
         Effect::Float(Float::FromInts { dst, values: [low, high] }) => {
             sse.from_ints(dst, [machine.value(low)?, machine.value(high)?]);
@@ -301,7 +332,7 @@ fn perform<B: Bus>(machine: &Machine<'_, X86>, entry: &Cpu, bus: &mut B, sse: &m
         Effect::Float(Float::CompareFlags { size, signaling, a, low, high }) => sse.compare_flags(size, signaling, a, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(Update::value).map_err(simd),
         Effect::Float(Float::Resize { from, dst, low, high }) => sse.binary(Binary::Resize(from), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
         Effect::Float(Float::Shift { op, lane, dst, count: [low, high] }) => sse.binary(Binary::Shift(op, lane), dst, u128::from(quad(machine.value(low)?, machine.value(high)?))).map(|()| 0).map_err(simd),
-        Effect::Float(Float::Packed { op, size, dst, src }) => sse.binary(Binary::Float(op.op(), Lanes::packed(size)), dst, machine.whole(src)?).map(|()| 0).map_err(simd),
+        Effect::Float(Float::Packed { op, size, dst, src }) => sse.binary(Binary::Float(op.op(), FloatLanes::packed(size)), dst, machine.whole(src)?).map(|()| 0).map_err(simd),
         Effect::Float(Float::Vector { op, dst, src }) => sse.binary(op.binary(), dst, machine.whole(src)?).map(|()| 0).map_err(simd),
         Effect::X87Wait => {
             if x87.now.pending() {
@@ -379,11 +410,11 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
     for (done, step) in block.steps.iter().enumerate() {
         let mut changed = false;
         for k in step.range() {
-            machine.compute(k, |input| entry(cpu, input))?;
+            machine.compute(k, |input| Datum::Word(entry(cpu, input)))?;
             let at = usize::try_from(k).map_err(|_| BROKEN)?;
             let effect = block.effect(at).ok_or(BROKEN)?;
             match perform(&machine, cpu, bus, &mut sse, &mut x87, &mut wide, effect)? {
-                Ok(value) => machine.loaded(k, value)?,
+                Ok(value) => machine.loaded(k, Datum::Word(value))?,
                 Err(Fault::Memory(fault)) => {
                     let fault = fetch_decode(bus, now.eip).map_or(fault, |inst| inst.op.reported(fault));
                     return Ok(Ran { steps: done, cpu: Cpu { fpu: x87.now, ..now }, fault: Some(Fault::Memory(fault)), rewritten: false });
@@ -404,7 +435,7 @@ pub fn eval_watched<B: Bus>(block: &Block, cpu: &Cpu, bus: &mut B, rewritten: im
                 changed = changed || overlaps(block, addr, len) || rewritten(bus);
             }
         }
-        machine.compute(step.range().end, |input| entry(cpu, input))?;
+        machine.compute(step.range().end, |input| Datum::Word(entry(cpu, input)))?;
         // 命令の x87 の作用が作った状態は、命令の最後の作用の後で決まる。
         if let Some(fpu) = x87.pending.take() {
             x87.now = fpu;

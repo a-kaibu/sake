@@ -75,7 +75,7 @@
 //!   user32/dialog/template.rs)。`<[u8; 2]>::try_from(..)` で配列にしてから読む。
 //! - 参照の参照の型紙の閉包を take_while に渡す (`.take_while(|&&unit| unit != 0).map(..).collect()`): flux-infer の
 //!   projections.rs が「impossible case reached」で止まった (書体の名前の ASCII、gdi32/text/mod.rs)。for 文と break で書く。
-//! - `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))` で中身を分ける腕と条件付きの `None if ..` の腕を一つの match に並べる
+//! - `Some(列挙::列挙子(..))`・`Some(型 { .. })`・`Some((..))`・`Some(0)` で中身を分ける腕と条件付きの `None if ..` の腕を一つの match に並べる
 //!   (`match handles.get(h) { Some(Object::Section(key, rights)) => .., None if h == 0 => .., .. }`): flux-refineck の
 //!   place_ty.rs が「index out of bounds: the len is 0」で止まった (MapViewOfFile、kernel32/mapping.rs。ReleaseDC と EndPaint、user32/paint.rs。
 //!   メニューの字詰めの行、build/menu.rs)。
@@ -93,6 +93,9 @@
 //! - 引数で受けた閉包を参照で `Option` の `and_then` に渡す (`fn f(change: impl Fn(P) -> Option<P>)` の `x.and_then(&change)`):
 //!   flux-middle の queries.rs が「cannot generate default assoc refinement for extern trait」で止まった (写像の裏の
 //!   道筋の付け替え、kernel32/mapping.rs)。名前のある関数で書く。
+//! - 列挙の中の列挙と配列を一緒に分ける腕に条件を付けて並べる (`Packed::Bin(VectorBin::And | .., [a, b]) if a == b => ..` と
+//!   `Packed::Pick(_, [a, b]) if a == b => ..`): flux-refineck の type_env.rs が「unexpected types」で止まった (128 ビットの値の簡約、
+//!   sake-ssa の ir/vector.rs)。演算ごとの関数に分け、腕の中の if で分ける。
 //! - 繰り返しを `Result` に入れて返す (`fn checked(text: &str) -> Result<impl Iterator<Item = &str>, String>`): flux-infer の projections.rs が
 //!   「impossible case reached」で止まった (実機の出力の行、build/fold.rs)。集めた `Vec` を返す。
 //! - Option を並べた繰り返しを flatten して写す (`self.slots.iter().flatten().copied()`): flux-infer の projections.rs が
@@ -105,22 +108,39 @@
 //! - 外の変数を進めながら借りを `Option` で返す閉包 (`let mut section = |id: u8| -> Option<&'a [u8]> { .. rest = ..; }`):
 //!   止まらないが、解く条件が膨らむ (module を section に分ける、sake-wasm の batch.rs。この関数一つで crate の検査の
 //!   半分)。読む位置を持つ型 (`Reader`) のメソッドにする。
+//! - `Option` を可変で借りて返す関数ポインターを引数に取る (`kept: fn(&mut Handed) -> &mut Option<Handle>`): 借りた先を match で
+//!   分けると「error jumping to join point」、先に返してから書くと「assignment might be unsafe」で止まった (覚えたハンドル、
+//!   user32/station.rs)。どの欄かを列挙で渡し、読むのと書くのをメソッドに分ける。
+//! - 同じ関数の名前を一つの呼び出しの二つの引数に渡す (`exchange(ctx, target, increased, increased)`): flux-middle の rty/mod.rs
+//!   が「assertion `left == right` failed」で止まった (不可分の増減、kernel32/interlocked.rs)。違う関数や閉包なら通る。
+//!   書き換え方を列挙で渡す。
 //! - 自分を可変で借りる方法の引数で自分の欄を読み、その後で自分の欄へ直に書く
 //!   (`self.moved(Travel { x: to.x.wrapping_sub(self.at.x), .. }); self.at = to;`): flux-refineck の place_ty.rs が
 //!   「cannot unfold in `NoUnfold` mode」か「invalid field projection」で止まった (ホストのポインタの動き、
 //!   user32/input/pointer.rs)。欄を先に変数へ読む。
+//! - if の合流で止まる形は `joins` に書いた。
 //! - 借りた値の欄へ、`Some` の中身を型紙で選んだ真偽値を直に書く (`cur.stack_based = matches!(base, Some(Reg::Esp | Reg::Ebp));`):
 //!   止まらないが、前の分かれ道の全ての組を場合分けして解き、メモリを 10 GB 使う (ModRM の読み取り、sake-cpu の decode.rs。
 //!   CI の runner が途中で落ちた。PR #254)。名前のある関数の戻り値を書く。
+//! - 参照を受け取って `impl Trait` を返す関数の注釈で、戻り値を `_` と書く (`#[flux_rs::spec(fn(&Self) -> _)]
+//!   fn later(&self) -> impl Iterator<Item = u32>`): flux-fhir-analysis の struct_compat.rs が「index out of bounds」で止まった
+//!   (装置の二つ目からの裏の面、win/d3d9/device.rs)。スライスか集めた `Vec` を返す。
+//! - for の中で `&mut` で貸した変数を、後の `if let` の中で欄へ移す (`for .. { swap(.., &mut carried); } if let Some(flip) = .. { flip.front = carried; }`):
+//!   「error jumping to join point」で止まった (裏の面の画素を回す、win/d3d9/present.rs)。`Option::take` で取り出し、条件なしに戻す。
 
 mod breaks;
+mod calls;
+mod carried;
 mod chains;
 mod copies;
 mod guards;
+mod joins;
+mod loops;
 mod lending;
 mod picks;
 mod slices;
 mod lines;
+mod opaque;
 
 use self::lines::{matched_into_field, rest_binding_elsewhere, self_field_argument};
 use crate::{Repo, Report, Rule};
@@ -187,7 +207,10 @@ fn advancing_closure(line: &str) -> bool {
 }
 
 /// 止まる書き方の印と、その理由。
-const PATTERNS: [(&str, &str); 9] = [
+const PATTERNS: [(&str, &str); 12] = [
+    (".flatten().copied()", "Option を並べた繰り返しを flatten して copied で写すと Flux が ICE で止まる (projections.rs。for 文で Vec に積む)"),
+    (".rev().copied()", "逆にした繰り返しを copied で写すと Flux が ICE で止まる (projections.rs。添字を減らす while 文で積む)"),
+    (", [a, b]) if a == b =>", "列挙の中の列挙と配列を一緒に分ける腕に条件を付けると Flux が ICE で止まる (unexpected types。腕の中の if で分ける)"),
     (")).filter(|(_", "組を作る map の後に組の形の閉包の filter を続けると Flux が ICE で止まる (impossible case reached、gdi32 の字の画素の並べ方。for 文と if で書く)"),
     ("8).filter(move |", "整数の範囲を move の閉包の filter で絞った繰り返しを返すと Flux が ICE で止まる (impossible case reached。呼ぶ側で for 文と if で書く)"),
     (".and_then(&", "引数の閉包を参照で and_then に渡すと Flux が ICE で止まる (cannot generate default assoc refinement for extern trait。名前のある関数か if で書く)"),
@@ -318,119 +341,135 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
     for (path, text) in repo.under("crates/", ".rs") {
         // sake の build script (build.rs と build/ 以下) も Flux が確かめる。
         let checked = path.contains("/src/") || path.starts_with("crates/sake/build");
-        if !checked || path.starts_with("crates/sake-lint/") {
-            continue;
+        if checked && !path.starts_with("crates/sake-lint/") {
+            report.of_file(path, text, fluxed(repo, path), one_file);
         }
-        // cargo flux が見るのは印のある crate の、試験でない所だけ。
-        if fluxed(repo, path) && !path.ends_with("/tests.rs") {
-            copies::check(path, text, report);
-            for (at, _) in text.lines().enumerate().filter(|(_, line)| line.contains(") -> Result<impl ")) {
-                report.add(path, at.saturating_add(1), "繰り返しを Result に入れて返すと Flux が ICE で止まる (impossible case reached。集めた Vec を返す)");
+    }
+}
+
+/// 一つのファイルを部分の規則へ渡す。`fluxed` は、crate を cargo flux が検査するか。
+fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
+    guards::check(path, text, report);
+    // cargo flux が見るのは印のある crate の、試験でない所だけ。
+    if fluxed && !path.ends_with("/tests.rs") {
+        copies::check(path, text, report);
+        chains::chosen_then_mapped(path, &text.lines().collect::<Vec<_>>(), report);
+        for (at, _) in text.lines().enumerate().filter(|(_, line)| line.contains(") -> Result<impl ")) {
+            report.add(path, at.saturating_add(1), "繰り返しを Result に入れて返すと Flux が ICE で止まる (impossible case reached。集めた Vec を返す)");
+        }
+    }
+    lending::check(path, text, report);
+    joins::check(path, text, report);
+    opaque::check(path, text, report);
+    carried::check(path, text, report);
+    picks::check(path, text, report);
+    slices::check(path, text, report);
+}
+
+/// 一つのファイルの、Flux が止まる書き方。`fluxed` は、crate を cargo flux が検査するか。
+fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
+    parsed(path, text, fluxed, report);
+    let lines: Vec<&str> = text.lines().collect();
+    calls::check(path, text, report);
+    chains::check(path, &lines, report);
+    loops::check(path, &lines, report);
+    for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
+        report.add(path, at.saturating_add(1), "flat_map の中で別の表を参照の型紙の閉包で写すと Flux が ICE で止まる (ambiguous substitution。番号の商と余りで二つの表を引く)");
+    }
+    for at in written_through_variant(&lines) {
+        report.add(path, at.saturating_add(1), "列挙の腕を可変で借りて中身へ書くと Flux が ICE で止まる (cannot unfold in NoUnfold mode。値で取り出して腕ごと入れ直す)");
+    }
+    for at in borrowed_in_loop(&lines) {
+        report.add(path, at.saturating_add(1), "loop の中で欄を可変で借りて分けると Flux が ICE で止まる (error jumping to join point。take() で取り出して入れ直す)");
+    }
+    for at in line_then_line(&lines, ".filter(|(", ".map(|(") {
+        report.add(path, at.saturating_add(1), "組の形の閉包の filter の次の行に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文で集める)");
+    }
+    for at in line_then_line(&lines, ".filter(|", ".filter_map(|") {
+        report.add(path, at.saturating_add(1), "閉包の filter の次の行に閉包の filter_map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
+    }
+    for (at, line) in lines.iter().enumerate() {
+        if dyn_integer_iterator(line) {
+            report.add(path, at.saturating_add(1), "整数を並べる trait object の繰り返し (dyn Iterator<Item = u16> など) を回すと Flux が ICE で止まる (篩の違う Item の比較。集めたスライスを渡す)");
+        }
+        if nested_tuple_loop(&lines, at) {
+            report.add(path, at.saturating_add(1), "match の腕で、組を並べた配列を回す for 文に for 文を入れ子にすると Flux が ICE で止まる (内側を関数に分けて二度呼ぶ)");
+        }
+        for (mark, why) in PATTERNS {
+            if line.contains(mark) {
+                report.add(path, at.saturating_add(1), why);
             }
         }
-        for check in [guards::check, lending::check, picks::check, slices::check] {
-            check(path, text, report);
+        if dyn_fn_parameter(line) {
+            report.add(path, at.saturating_add(1), "関数の引数に閉包の trait object (&dyn Fn) を取って呼ぶと Flux が ICE で止まる (閉包は呼ばれる関数の中で作る)");
         }
-        let lines: Vec<&str> = text.lines().collect();
-        chains::check(path, &lines, report);
-        for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
-            report.add(path, at.saturating_add(1), "flat_map の中で別の表を参照の型紙の閉包で写すと Flux が ICE で止まる (ambiguous substitution。番号の商と余りで二つの表を引く)");
+        if matched_into_field(line) {
+            report.add(path, at.saturating_add(1), "Some の中身を型紙で選んだ真偽値を直に欄へ書くと Flux の解く条件が膨らみ、メモリを使い切る (名前のある関数の戻り値を書く)");
         }
-        for at in written_through_variant(&lines) {
-            report.add(path, at.saturating_add(1), "列挙の腕を可変で借りて中身へ書くと Flux が ICE で止まる (cannot unfold in NoUnfold mode。値で取り出して腕ごと入れ直す)");
+        if advancing_closure(line) {
+            report.add(path, at.saturating_add(1), "外の変数を進めながら借りを返す閉包は Flux の解く条件が膨らむ (読む位置を持つ型のメソッドにする)");
         }
-        for at in borrowed_in_loop(&lines) {
-            report.add(path, at.saturating_add(1), "loop の中で欄を可変で借りて分けると Flux が ICE で止まる (error jumping to join point。take() で取り出して入れ直す)");
+        if guarded_copy(line) {
+            report.add(path, at.saturating_add(1), "借りた中身を条件付きの腕で写すと Flux が ICE で止まる (`let Some(x) = ..copied() else` で写してから比べる)");
         }
-        for at in line_then_line(&lines, ".filter(|(", ".map(|(") {
-            report.add(path, at.saturating_add(1), "組の形の閉包の filter の次の行に組の形の閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文で集める)");
+        if line.contains(".split(|") && line.contains(".peekable()") {
+            report.add(path, at.saturating_add(1), "閉包で分けたスライスの繰り返しを peekable にすると Flux が ICE で止まる (projections.rs の impossible case reached。collect した Vec を添字つきで回す)");
         }
-        for at in line_then_line(&lines, ".filter(|", ".filter_map(|") {
-            report.add(path, at.saturating_add(1), "閉包の filter の次の行に閉包の filter_map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
+        if self_field_argument(line) {
+            report.add(path, at.saturating_add(1), "self のメソッドに self の欄の欄をそのまま渡して ? で抜けると Flux が ICE で止まる (place_ty.rs。先に let で写してから渡す)");
         }
-        for (at, line) in lines.iter().enumerate() {
-            if dyn_integer_iterator(line) {
-                report.add(path, at.saturating_add(1), "整数を並べる trait object の繰り返し (dyn Iterator<Item = u16> など) を回すと Flux が ICE で止まる (篩の違う Item の比較。集めたスライスを渡す)");
-            }
-            if nested_tuple_loop(&lines, at) {
-                report.add(path, at.saturating_add(1), "match の腕で、組を並べた配列を回す for 文に for 文を入れ子にすると Flux が ICE で止まる (内側を関数に分けて二度呼ぶ)");
-            }
-            for (mark, why) in PATTERNS {
-                if line.contains(mark) {
-                    report.add(path, at.saturating_add(1), why);
-                }
-            }
-            if dyn_fn_parameter(line) {
-                report.add(path, at.saturating_add(1), "関数の引数に閉包の trait object (&dyn Fn) を取って呼ぶと Flux が ICE で止まる (閉包は呼ばれる関数の中で作る)");
-            }
-            if matched_into_field(line) {
-                report.add(path, at.saturating_add(1), "Some の中身を型紙で選んだ真偽値を直に欄へ書くと Flux の解く条件が膨らみ、メモリを使い切る (名前のある関数の戻り値を書く)");
-            }
-            if advancing_closure(line) {
-                report.add(path, at.saturating_add(1), "外の変数を進めながら借りを返す閉包は Flux の解く条件が膨らむ (読む位置を持つ型のメソッドにする)");
-            }
-            if guarded_copy(line) {
-                report.add(path, at.saturating_add(1), "借りた中身を条件付きの腕で写すと Flux が ICE で止まる (`let Some(x) = ..copied() else` で写してから比べる)");
-            }
-            if line.contains(".split(|") && line.contains(".peekable()") {
-                report.add(path, at.saturating_add(1), "閉包で分けたスライスの繰り返しを peekable にすると Flux が ICE で止まる (projections.rs の impossible case reached。collect した Vec を添字つきで回す)");
-            }
-            if line.contains(".flatten().copied()") {
-                report.add(path, at.saturating_add(1), "Option を並べた繰り返しを flatten して copied で写すと Flux が ICE で止まる (projections.rs。for 文で Vec に積む)");
-            }
-            if self_field_argument(line) {
-                report.add(path, at.saturating_add(1), "self のメソッドに self の欄の欄をそのまま渡して ? で抜けると Flux が ICE で止まる (place_ty.rs。先に let で写してから渡す)");
-            }
-            if line.contains(".rev().copied()") {
-                report.add(path, at.saturating_add(1), "逆にした繰り返しを copied で写すと Flux が ICE で止まる (projections.rs。添字を減らす while 文で積む)");
-            }
-            if sliced_array(line) {
-                report.add(path, at.saturating_add(1), "借りたスライスを配列の形で分けると Flux が ICE で止まる (get(i) で読む)");
-            }
-            if line.trim_start().starts_with('[') && line.contains(" @ ..]") && line.contains("=>") {
-                report.add(path, at.saturating_add(1), "match の腕の型紙で残りを名前に束ねる (`[a, b, rest @ ..] =>`) と Flux が止まる (unsupported statement。get(..n)・get(n..) で読む)");
-            }
-            if line.trim_start().starts_with("let [") && line.contains(" @ ..] = ") {
-                report.add(path, at.saturating_add(1), "スライスの形で残りを名前に束ねる (`rest @ ..`) と Flux が止まる (unsupported statement。first・get(i)・get(i..) で読む)");
-            } else if rest_binding_elsewhere(line) {
-                report.add(path, at.saturating_add(1), "スライスの型紙の途中か while let・if let・let-else で残りを名前に束ねる (`[head @ .., last]`・`while let [first, tail @ ..]`) と Flux が止まる (unsupported statement。first・last・get(i..j) で読む)");
-            }
-            if inclusive_range_get(line) {
-                report.add(path, at.saturating_add(1), "スライスの get に ..= の範囲を渡すと Flux が止まる (associated refinement `in_bounds` が無い。..n.saturating_add(1) か ..n.checked_add(1)? で渡す)");
-            }
-            if line.contains(".split(") && line.contains(").filter(|") {
-                report.add(path, at.saturating_add(1), "文字列を split で分けた繰り返しに閉包の filter を続けると Flux が ICE で止まる (for 文で集める。道筋は sake-host-fake の slashed)");
-            }
-            if line.trim_start().starts_with("Some(") && line.contains(") if ") && line.contains("=> return win.fail(") {
-                report.add(path, at.saturating_add(1), "借りたオブジェクトの match の条件付きの腕から win.fail で抜けると Flux が止まる (uncaught panic。match の前の if で確かめる)");
-            }
-            if line.contains("= |") && line.contains(".iter().filter(|(") {
-                report.add(path, at.saturating_add(1), "閉包の中で、組の形の閉包の filter で繰り返しを選ぶと Flux が ICE で止まる (impossible case reached。名前のある関数の for 文で集める)");
-            }
-            if line.split_once(".values().filter(|").is_some_and(|(_, rest)| rest.contains(").map(|")) {
-                report.add(path, at.saturating_add(1), "BTreeMap の values に閉包の filter と閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
-            }
-            if line.contains(".filter(|(") && (line.contains(".all(|&(") || line.contains(".all(|(")) {
-                report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組 (か組の参照) の形の閉包の all を続けると Flux が ICE で止まる (for 文と名前のある関数で書く)");
-            }
-            if (line.contains(".filter(|(") && line.contains(".map(|&(")) || (line.contains(".iter().filter(|(") && line.contains(".map(|(")) {
-                report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組 (か組の参照) の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
-            }
-            if !path.starts_with("crates/sake-cpu/") && line.contains("fx_restore(") && [")?", ".ok()", ".is_err()", ".is_ok()", ".is_none()", ".is_some()"].iter().any(|read| line.contains(read)) {
-                report.add(path, at.saturating_add(1), "他の crate から FXSAVE の像を読み込む結果を ? や .ok()・.is_err() で読むと Flux が ICE で止まる (match で分ける)");
-            }
-            if (line.contains("flux_rs::spec") || line.contains("flux_rs::sig")) && named_array_length(line) {
-                report.add(path, at.saturating_add(1), "注釈の配列の長さに定数の名前 (`[u8; LEN]`) を書くと Flux が止まる (`constant` not supported in this position。`[u8; _]` と書く)");
-            }
-            if (line.contains("flux_rs::spec") || line.contains("flux_rs::sig")) && line.contains("impl ") {
-                report.add(path, at.saturating_add(1), "注釈の中に impl Trait を書くと Flux の desugar が ICE で止まる (総称の引数 `<F: Fn(..) -> ..>` にして注釈には F と書く)");
-            }
-            if line.trim_start().starts_with("#[flux_rs::sig(") && line.contains("&'") {
-                report.add(path, at.saturating_add(1), "篩型の注釈の参照に寿命 (&'static など) を書くと Flux の構文の誤り (E0999) で止まる (寿命を書かずに &T と書く)");
-            }
-            if reassigned_match(line) {
-                report.add(path, at.saturating_add(1), "`?` で抜ける呼び出しへの match を変数へ入れ直すと Flux が ICE で止まる (たどる繰り返しと作る繰り返しに分けるか、別の変数で受ける)");
-            }
+        if sliced_array(line) {
+            report.add(path, at.saturating_add(1), "借りたスライスを配列の形で分けると Flux が ICE で止まる (get(i) で読む)");
+        }
+        if line.trim_start().starts_with('[') && line.contains(" @ ..]") && line.contains("=>") {
+            report.add(path, at.saturating_add(1), "match の腕の型紙で残りを名前に束ねる (`[a, b, rest @ ..] =>`) と Flux が止まる (unsupported statement。get(..n)・get(n..) で読む)");
+        }
+        if line.trim_start().starts_with("let [") && line.contains(" @ ..] = ") {
+            report.add(path, at.saturating_add(1), "スライスの形で残りを名前に束ねる (`rest @ ..`) と Flux が止まる (unsupported statement。first・get(i)・get(i..) で読む)");
+        } else if rest_binding_elsewhere(line) {
+            report.add(path, at.saturating_add(1), "スライスの型紙の途中か while let・if let・let-else で残りを名前に束ねる (`[head @ .., last]`・`while let [first, tail @ ..]`) と Flux が止まる (unsupported statement。first・last・get(i..j) で読む)");
+        }
+        if inclusive_range_get(line) {
+            report.add(path, at.saturating_add(1), "スライスの get に ..= の範囲を渡すと Flux が止まる (associated refinement `in_bounds` が無い。..n.saturating_add(1) か ..n.checked_add(1)? で渡す)");
+        }
+        if line.contains(".split(") && line.contains(").filter(|") {
+            report.add(path, at.saturating_add(1), "文字列を split で分けた繰り返しに閉包の filter を続けると Flux が ICE で止まる (for 文で集める。道筋は sake-host-fake の slashed)");
+        }
+        if line.trim_start().starts_with("Some(") && line.contains(") if ") && line.contains("=> return win.fail(") {
+            report.add(path, at.saturating_add(1), "借りたオブジェクトの match の条件付きの腕から win.fail で抜けると Flux が止まる (uncaught panic。match の前の if で確かめる)");
+        }
+        if line.contains("= |") && line.contains(".iter().filter(|(") {
+            report.add(path, at.saturating_add(1), "閉包の中で、組の形の閉包の filter で繰り返しを選ぶと Flux が ICE で止まる (impossible case reached。名前のある関数の for 文で集める)");
+        }
+        if line.split_once(".values().filter(|").is_some_and(|(_, rest)| rest.contains(").map(|")) {
+            report.add(path, at.saturating_add(1), "BTreeMap の values に閉包の filter と閉包の map を続けると Flux が ICE で止まる (impossible case reached。for 文と if で集める)");
+        }
+        if line.contains(".filter(|(") && (line.contains(".all(|&(") || line.contains(".all(|(")) {
+            report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組 (か組の参照) の形の閉包の all を続けると Flux が ICE で止まる (for 文と名前のある関数で書く)");
+        }
+        if (line.contains(".filter(|(") && line.contains(".map(|&(")) || (line.contains(".iter().filter(|(") && line.contains(".map(|(")) {
+            report.add(path, at.saturating_add(1), "組の形の閉包の filter の後に組 (か組の参照) の形の閉包の map を続けると Flux が ICE で止まる (for 文で書く)");
+        }
+        if !path.starts_with("crates/sake-cpu/") && line.contains("fx_restore(") && [")?", ".ok()", ".is_err()", ".is_ok()", ".is_none()", ".is_some()"].iter().any(|read| line.contains(read)) {
+            report.add(path, at.saturating_add(1), "他の crate から FXSAVE の像を読み込む結果を ? や .ok()・.is_err() で読むと Flux が ICE で止まる (match で分ける)");
+        }
+        if (line.contains("flux_rs::spec") || line.contains("flux_rs::sig")) && named_array_length(line) {
+            report.add(path, at.saturating_add(1), "注釈の配列の長さに定数の名前 (`[u8; LEN]`) を書くと Flux が止まる (`constant` not supported in this position。`[u8; _]` と書く)");
+        }
+        if (line.contains("flux_rs::spec") || line.contains("flux_rs::sig")) && line.contains("impl ") {
+            report.add(path, at.saturating_add(1), "注釈の中に impl Trait を書くと Flux の desugar が ICE で止まる (総称の引数 `<F: Fn(..) -> ..>` にして注釈には F と書く)");
+        }
+        if line.trim_start().starts_with("#[flux_rs::sig(") && line.contains("&'") {
+            report.add(path, at.saturating_add(1), "篩型の注釈の参照に寿命 (&'static など) を書くと Flux の構文の誤り (E0999) で止まる (寿命を書かずに &T と書く)");
+        }
+        if line.contains("flux_rs::spec(fn(&") && line.trim_end().ends_with("-> _)]") {
+            report.add(path, at.saturating_add(1), "借りた引数を取り、戻り値の型を `_` に任せる注釈で Flux が ICE で止まる (隠した型が借りた寿命を持つ。写せる値は値で渡す)");
+        }
+        if line.split_once(".extend(").is_some_and(|(_, rest)| rest.contains(".filter(|")) && !path.ends_with("/tests.rs") {
+            report.add(path, at.saturating_add(1), "Vec::extend に閉包の filter の繰り返しを渡すと Flux が ICE で止まる (for 文で push する)");
+        }
+        if reassigned_match(line) {
+            report.add(path, at.saturating_add(1), "`?` で抜ける呼び出しへの match を変数へ入れ直すと Flux が ICE で止まる (たどる繰り返しと作る繰り返しに分けるか、別の変数で受ける)");
         }
     }
 }
@@ -457,7 +496,7 @@ fn inclusive_range_get(line: &str) -> bool {
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、欄の値を比べる型紙と条件付きの腕を並べる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、表の値に外を持ち込む閉包の filter を付けて返す、引数の閉包を参照で and_then に渡す、整数を並べる trait object の繰り返しを回す、組を直に持つ型へ Clone だけを導く、skip_while の後に take_while か skip を続ける、組の中で借りた切れ端を配列の型紙で分ける、注釈の配列の長さを数字で書く、self を可変で借りる方法の引数で self の欄を読んだ後で self の欄へ書く、スライスを chunk_by で分けて for で回す、欄の Some を次の行の条件と分けた後に同じ欄へ入れる) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包、Some の中身を型紙で選んだ真偽値を直に欄へ書く) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、欄の値を比べる型紙と条件付きの腕を並べる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、表の値に外を持ち込む閉包の filter を付けて返す、引数の閉包を参照で and_then に渡す、整数を並べる trait object の繰り返しを回す、同じ関数の名前を一つの呼び出しの二つの引数に渡す、組を直に持つ型へ Clone だけを導く、skip_while の後に take_while か skip を続ける、組の中で借りた切れ端を配列の型紙で分ける、注釈の配列の長さを数字で書く、self を可変で借りる方法の引数で self の欄を読んだ後で self の欄へ書く、スライスを chunk_by で分けて for で回す、欄の Some を次の行の条件と分けた後に同じ欄へ入れる、借りた値の欄を if let で分けて中で貸し手を使う、if と else の値の組の列挙子の引数で ? を使う) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包、Some の中身を型紙で選んだ真偽値を直に欄へ書く) を書かない",
     check: flux_ice,
     breaks: self::breaks::BREAKS,
 };

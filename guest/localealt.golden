@@ -1,0 +1,18 @@
+localealt: start
+0x00000004 de-DE_phoneb flags=0x00000004
+0x00000004 es-ES_tradnl flags=0x00000004
+0x00000004 hu-HU_technl flags=0x00000004
+0x00000004 ja-JP_radstr flags=0x00000004
+0x00000004 ka-GE_modern flags=0x00000004
+0x00000004 x-IV_mathan flags=0x00000004
+0x00000004 zh-CN_phoneb flags=0x00000004
+0x00000004 zh-CN_stroke flags=0x00000004
+0x00000004 zh-HK_radstr flags=0x00000004
+0x00000004 zh-MO_radstr flags=0x00000004
+0x00000004 zh-MO_stroke flags=0x00000004
+0x00000004 zh-SG_phoneb flags=0x00000004
+0x00000004 zh-SG_stroke flags=0x00000004
+0x00000004 zh-TW_pronun flags=0x00000004
+0x00000004 zh-TW_radstr flags=0x00000004
+0x00000004 result=0x00000001 error=0x000004d2 calls=0x0000000f
+localealt: done

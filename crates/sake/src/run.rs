@@ -23,7 +23,7 @@ use crate::win::error::{
     STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK, STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
-use crate::win::{Env, GATE_FIRST, GATE_LAST, Outgoing, Windows};
+use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Outgoing, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
 mod drain;
@@ -34,11 +34,12 @@ mod metered;
 mod observe;
 mod options;
 mod sample;
+mod segmented;
 mod slice;
 
-pub use self::executor::{Executor, Metered, Reference};
+pub use self::executor::{Executor, Metered, Reference, WideExecutor};
 pub use self::slice::{Pause, Requests, Slice, Wait};
-pub use self::options::{Arguments, DEFAULT_NAME, ExeName, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage, Screen};
+pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage, Screen};
 use self::flight::InFlight;
 
 /// 次の出来事を待った結果。
@@ -231,7 +232,7 @@ const fn simd_status(unmasked: Exceptions) -> u32 {
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(u32, Trap, u32) -> Result<Exception, End>)]
-fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, End> {
+pub(crate) fn exception(eip: u32, trap: Trap, mxcsr: u32) -> Result<Exception, End> {
     let plain = |code| Ok(Exception { code, eip, detail: Detail::Plain });
     match trap {
         Trap::DivideError(sake_cpu::alu::DivideError::ByZero) => plain(STATUS_INTEGER_DIVIDE_BY_ZERO),
@@ -257,7 +258,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 失敗: 何も変えない
     pub(crate) fn launch(host: H, executor: X, program: Program<'_>, options: Options, delivery: Delivery) -> Result<(Runtime<H, X>, Windows), Stopped<H>> {
         let image = match pe::parse(program.exe) {
-            Ok(image) => image,
+            Ok(image) => Executable::Flat(Box::new(image)),
+            Err(_) if let Some(image) = crate::win::win16::Program::read(program.exe) => Executable::Segmented(Box::new(image)),
             Err(pe::PeError::Unsupported(feature)) => return Err(early(host, End::Unsupported(Unsupported::Image(feature)))),
             Err(error @ (pe::PeError::Truncated(_) | pe::PeError::Malformed(_))) => return Err(early(host, End::BadImage(error))),
         };
@@ -484,7 +486,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 時刻を進めてから互換層を作る
     /// - 変える: self
     /// - 失敗: 変えうる self — 時刻を進めた後か、互換層を作る途中で止まる
-    fn start(&mut self, image: pe::Image, program: Program<'_>) -> Result<Windows, End> {
+    fn start(&mut self, image: Executable, program: Program<'_>) -> Result<Windows, End> {
         self.advance()?;
         let options = self.options;
         Windows::start(&mut self.env(), image, program, options)
@@ -498,10 +500,10 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     ///
     /// # 契約
     /// - 拒む: 互換層か kome の失敗なら `End`
-    /// - 後: 出力を渡し、Effect と終端と入力を処理し、止める条件 (終わり、ホストの停止、命令の上限、出力の溜まり、命令の予算、待ち) まで実行権を貸して回す。実行権の途中では切らない
+    /// - 後: 出力を渡し、Effect と終端と入力を処理し、止める条件 (終わり、ホストの停止、命令の上限、出力の溜まり、命令の予算、待ち) まで実行権を貸して回す。画面の書き換えの時刻ごとに、DC を返していないウィンドウの描いた面もホストへ渡す @test(sake::keptdc keptdc::a_window_drawn_through_a_kept_dc_reaches_the_host)。実行権の途中では切らない
     /// - 変える: self, win
     /// - 失敗: 変えうる self, win — 回す途中で止まる
-    /// - 順序: 毎周、出力を渡し、Effect、終端、入力の順に処理してから止める条件を見て、その後で実行権を貸す
+    /// - 順序: 毎周、出力を渡し、Effect、終端、入力の順に処理してから止める条件を見て、画面の書き換えの時刻が来ていれば描いた面を渡し、その後で実行権を貸す
     pub(crate) fn pump(&mut self, win: &mut Windows, slice: Slice) -> Result<Next, End> {
         let mut left = slice.steps;
         if core::mem::take(&mut self.returned_idle) {
@@ -520,6 +522,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             let collected = self.collect(win);
             self.leave(open);
             collected?;
+            win.renew_timers(&mut self.kernel)?;
             let open = self.enter(Frame::Phase(Phase::Inputs));
             let delivered = self.inputs(win);
             self.leave(open);
@@ -533,6 +536,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             if self.steps >= self.options.step_limit {
                 return Ok(Next::Ended(End::StepLimit));
             }
+            let refreshed = win.refresh(&mut self.env());
             self.output();
             if let Delivery::Hold(limit) = self.delivery
                 && self.held.len() >= limit.get()
@@ -547,7 +551,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             self.leave(open);
             match granted? {
                 Some(permit) => left = left.saturating_sub(self.slice(win, permit)?),
-                None => match self.idled(slice.wait)? {
+                None => match self.idled(slice.wait, win.next_refresh(refreshed))? {
                     Idle::Advanced => {}
                     Idle::Until { at, host } => {
                         self.returned_idle = true;
@@ -597,6 +601,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     fn slice(&mut self, win: &mut Windows, permit: RunPermit) -> Result<u64, End> {
         let thread = permit.thread();
         win.enter_thread(&self.kernel, thread)?;
+        if let Some((cpu, gate)) = win.segmented(thread) {
+            return self.slice16(win, permit, cpu, gate);
+        }
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
         // ゲストの PeekMessageA が読む「列が空」の印は、タイマーの期限を過ぎていれば実行の前に消す。
@@ -616,7 +623,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Budget if ran.steps >= permit.budget().get() => Stop::BudgetExhausted,
             Exit::Budget => Stop::Yielded,
             Exit::Fault(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
-            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => Stop::Trap,
+            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Stop::Trap,
         };
         // 実行インスタンスは一つだけなので、拒否はランタイムの障害である。実行を止めるので、
         // 拒否された実行権は取り戻さない。
@@ -635,12 +642,12 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let frame = match ran.exit {
             Exit::Gate(addr) if X::METERED => win.gate_frame(addr),
             Exit::Gate(_) => Frame::Gate(sake_meter::Gate::Unknown),
-            Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => Frame::Phase(Phase::Exception),
+            Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Frame::Phase(Phase::Exception),
         };
         let open = self.enter(frame);
         let captured = match ran.exit {
             Exit::Gate(addr) if X::METERED => self.call_begin(win, &cpu, addr),
-            Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => None,
+            Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => None,
         };
         let mut env = self.env();
         let serviced = match ran.exit {
@@ -648,6 +655,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Gate(addr) => win.gate(&mut env, thread, addr),
             Exit::Fault(memory_fault) => win.raise_fault(&mut env, thread, cpu.eip, memory_fault, fault),
             Exit::TimeStamp => win.time_stamp(&mut env, thread),
+            Exit::LoadSegment(load) => Err(End::Unsupported(Unsupported::Segment { eip: cpu.eip, selector: load.selector() })),
             Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
             Exit::Unsupported(unsupported) => {
                 let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
@@ -666,7 +674,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     }
 
     /// 実行できるスレッドが無い。次の出来事の時刻まで時計を進める。終端の時刻の分からない要求があれば、
-    /// 眠るならその終端か次の出来事の時刻まで待ち、返すならそれを伝えて返す。`wait` が [`Wait::Return`]
+    /// 眠るならその終端か次の出来事の時刻まで待ち、返すならそれを伝えて返す。見せていない面があれば、次の画面の書き換えの
+    /// 時刻 `refresh` も出来事の時刻に数える。`wait` が [`Wait::Return`]
     /// でその時刻がまだ来ていなければ、待たずに返す。
     ///
     /// # 契約
@@ -674,14 +683,14 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 次の出来事の時刻も終端の時刻の分からない要求も無ければ、(眠るなら) 止まったと、(返すなら) 時刻無しで返す。返す指定で、時刻がまだ来ていないか時刻の分からない要求があれば、その時刻と要求の有無を返す @test(unannounced_completions_give_the_same_run_without_idle_waits)。眠る指定で時刻の分からない要求があれば、その終端か次の出来事の時刻まで待って時刻を進める @test(unannounced_completions_give_the_same_run_without_idle_waits)。他はその時刻まで眠って時刻を進める
     /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
     /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — 眠った後で進める途中で止まる (計測器は進めた枠を閉じる)
-    fn idle(&mut self, wait: Wait) -> Result<Idle, End> {
+    fn idle(&mut self, wait: Wait, refresh: Option<Instant>) -> Result<Idle, End> {
         let queued = self.inputs.front().map(|(at, _)| *at);
         let (ready, pending) = match self.host.next_ready() {
             Ready::Idle => (None, false),
             Ready::Pending => (None, true),
             Ready::At(at) => (Some(at), false),
         };
-        let candidates = [self.kernel.next_deadline(), ready, self.host.next_input(), queued];
+        let candidates = [self.kernel.next_deadline(), ready, self.host.next_input(), queued, refresh];
         let next = candidates.into_iter().flatten().min();
         match (wait, next, pending) {
             (Wait::Sleep, None, false) => Ok(Idle::Nothing),

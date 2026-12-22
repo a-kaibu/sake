@@ -9,7 +9,7 @@ use syn::visit::Visit;
 use crate::{Repo, Report, Rule};
 
 /// ゲストが動き出す前の Windows に在るものを作るだけで、変化として見えない関数 (ファイル, 関数)。
-const UNSEEN: [(&str, &str); 1] = [("crates/sake/src/win/kernel32/folders.rs", "system_directories")];
+const UNSEEN: [(&str, &str); 1] = [("crates/sake/src/win/kernel32/folders.rs", "present")];
 
 /// 一つの関数の本体の、記憶域を変える呼び出しの行と、通知の関数を呼ぶか。
 #[derive(Default)]
@@ -103,7 +103,7 @@ pub fn disk_changes_noted(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 名前を移した変化を伝えない。
 pub(crate) fn silent_move(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/kernel32/relocate.rs", |text| text.replacen("            notify::renamed(core, env, (folded_from, folded_to), kind, replaced, archived)?;\n", "", 1));
+    repo.edit("crates/sake/src/win/kernel32/relocate.rs", |text| text.replacen("            notify::renamed(core, env, (folded_from, folded_to), kind, over, archived)?;\n", "", 1));
 }
 
 /// 自己試験: 一時のファイルを作った変化を伝えない。

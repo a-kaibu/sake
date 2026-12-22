@@ -1,0 +1,85 @@
+name: trial-windows
+
+# 体験版の場面の台本 (docs/trial-scenes/<sha>/plan.txt) を Windows 実機で動かし、着いた画面の記録 (windows.txt) を撮る
+# (scripts/ci/trial_windows.py)。台本を変えて push すると、記録が今の台本のものでない体験版だけを撮り直す。撮れた記録は成果物
+# trial-windows-* にあり、windows.txt だけをコミットする。リポジトリと成果物は公開なので、画面の絵は書かず、升の色だけを出す。
+on:
+  push:
+    paths:
+      - docs/trial-scenes/**
+      - scripts/ci/trial_windows.py
+      - .github/workflows/trial-windows.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: parts
+        # 撮り直す体験版を、多くても 5 つの Windows に分ける (同時実行の枠 20 を PR の検査に残す)。
+        run: |
+          stale=$(python3 -B scripts/ci/trial_scenes.py stale docs/trial-scenes)
+          echo "撮り直す: $stale"
+          python3 -c 'import json, sys; ids = sys.argv[1:]; print("parts=" + json.dumps([" ".join(ids[at::5]) for at in range(min(5, len(ids)))]))' $stale >> "$GITHUB_OUTPUT"
+
+  record:
+    name: record ${{ strategy.job-index }}
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: 仮想の音声装置
+        shell: pwsh
+        timeout-minutes: 8
+        run: scripts/ci/audio-device.ps1
+      - name: 機械のフォント
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/system-fonts.ps1
+      - name: D3DX 9 の 35 版
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/redist.ps1 -Name d3dx9_35.dll -Want 2198022938156B790E9CFB0F7997494B66A11A1AD49B395BE58251D635B66B26 -Cab Aug2007_d3dx9_35_x86.cab -CabSum 4914D2B5C3251B00C0CC236F51AFE469728D92B50C953C66D213F079AC928EAC
+      - name: D3DX 9 の 43 版
+        shell: pwsh
+        timeout-minutes: 5
+        run: scripts/ci/redist.ps1 -Name d3dx9_43.dll -Want 0B28546BE22C71834501F7D7185EDE5D79742457331C7EE09EFC14490DD64F5F -Cab Jun2010_d3dx9_43_x86.cab -CabSum 457C5CE48EAA0FE551B46DFFC1E4DCA985D261686D8D4E6BCED533EE1F682FCE
+      - name: 実機の用意
+        shell: bash
+        run: python -B scripts/ci/trial_windows.py setup
+      - name: 台本を動かす
+        shell: bash
+        env:
+          PART: ${{ matrix.part }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          read -r -a ids <<< "$PART"
+          python -B scripts/ci/trial_windows.py record a-kaibu/sake-trials out "${ids[@]}"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trial-windows-${{ strategy.job-index }}
+          path: out
+          retention-days: 1
+          if-no-files-found: warn

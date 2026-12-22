@@ -1,9 +1,9 @@
 //! スレッド (kernel32 の CreateThread・GetExitCodeThread・GetCurrentThreadId)。
 
-use crate::win::cases::Kernel32Case;
 use kome::Resource;
 
 use crate::win::error::WinError;
+use crate::win::kernel32::priority::thread_id;
 use crate::win::handles::{Handle, Object};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::{Reply, state};
@@ -12,6 +12,7 @@ use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
+use crate::win::stack::{Asked, reservation};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -20,8 +21,8 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// # 契約
-/// - 拒む: セキュリティ属性か CREATE_SUSPENDED の他の作成のフラグなら `End`。ハンドルが尽きれば `Limit`。作ったスレッドの記録が無ければ内部の不変条件の違反
-/// - 後: スレッドを (CREATE_SUSPENDED なら止めて) 作ってハンドルを返し、求めれば ID を書く (書けなければスレッドは動いたまま access violation)。作れなければ ERROR_NOT_ENOUGH_MEMORY で 0
+/// - 拒む: 測っていないセキュリティ属性なら `End`。ハンドルが尽きれば `Limit`。作ったスレッドの記録が無ければ内部の不変条件の違反
+/// - 後: スレッドを (CREATE_SUSPENDED なら止めて) 作ってハンドルを返し、求めれば ID を書く (書けなければスレッドは動いたまま access violation)。決まりの無いフラグは見ない (guest/threadflags.golden)。スタックが利用者の範囲に入らない大きさなら [`reservation`] のエラー、作れなければ ERROR_NOT_ENOUGH_MEMORY で 0 @test(sake::guests threadflags::the_default_host_matches_windows) @test(sake::guests threadstack::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — スレッドを作った後でハンドルが尽きるか ID を書けずに止まる
 /// - 順序: スレッドを作ってからハンドルを作り、その後で ID を書く
@@ -34,12 +35,11 @@ fn create_thread(
 ) -> Result<Reply, End> {
     const API: &str = "CreateThread";
     super::folders::security::plain_security(ctx, API, security)?;
-    let begin = match flags {
-        0 => kome::Start::Ready,
-        CREATE_SUSPENDED => kome::Start::Suspended,
-        _ => return Err(unsupported(API, Kernel32Case::OtherCreationFlags)),
+    let begin = if flags & CREATE_SUSPENDED == 0 { kome::Start::Ready } else { kome::Start::Suspended };
+    let stack = match reservation(ctx.core().stack, Asked::of(stack, flags)) {
+        Ok(stack) => stack,
+        Err(error) => return ctx.fail(error, 0),
     };
-    let stack = if stack == 0 { ctx.core().default_stack } else { stack };
     let Ok(id) = needs::spawn(ctx, Va::new(start), parameter, stack, crate::win::TlsReason::ThreadAttach, begin)? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
     let handle = ctx.parts().1.handles.insert(Object::Thread(id)).ok_or(End::Limit(Resource::HostMemory))?;
     ctx.parts().1.records.open_handle(id).ok_or(state("作ったスレッドの記録が無い"))?;
@@ -66,16 +66,13 @@ pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetExitCodeThread";
     pseudo(API, handle)?;
-    let id = match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Thread(id)) => id,
-        Some(Object::ChildThread(child)) => {
-            let code = super::child::reported_exit_code(ctx.main_thread_exit_code(child.process)?);
-            return write_exit_code(ctx, code_out, code);
-        }
-        Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
-            return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-        }
+    let object = ctx.core().handles.get(Handle(handle));
+    if let Some(Object::ChildThread(child)) = object {
+        let code = super::child::reported_exit_code(ctx.main_thread_exit_code(child.process)?);
+        return write_exit_code(ctx, code_out, code);
+    }
+    let Some(id) = thread_id(object).map_err(|case| unsupported(API, case))? else {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };
     let code = super::child::reported_exit_code(ctx.core().records.code(id).or(Err(state("スレッドのハンドルに記録が無い")))?);
     write_exit_code(ctx, code_out, code)

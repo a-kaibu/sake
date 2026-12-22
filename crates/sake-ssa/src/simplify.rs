@@ -7,7 +7,8 @@
 use alloc::vec::Vec;
 use core::hash::{Hash, Hasher};
 
-use crate::ir::{Bin, Block, Node, NodeOf, Step, Un, Value, Wide};
+use crate::ir::vector::Folded;
+use crate::ir::{Bin, Block, Lanes, Node, NodeOf, Step, Un, Value, Wide};
 use crate::isa::{Action, Isa, Entry, Statepoint, Word, amount};
 
 mod divide;
@@ -31,8 +32,8 @@ pub fn simplify<M: Isa>(block: &Block<M>) -> Block<M> {
 
 /// 新しい値の表を作る途中。
 #[derive(Default)]
-struct Table<W, I> {
-    nodes: Vec<Node<W, I>>,
+struct Table<W, I, V> {
+    nodes: Vec<Node<W, I, V>>,
     seen: Seen,
     /// 値の番号が 32 ビットに収まらなくなった (畳み込みをやめ、ブロックを変えない)。
     full: bool,
@@ -136,8 +137,8 @@ impl Seen {
     /// - 後: `node` のハッシュの上位 32 ビットを `mask` で切った欄の番号 (`mask` 以下)
     ///
     /// 篩型で絞らない: `x & mask <= mask` はビットごとの演算の性質で、Flux はビット演算の範囲を追えない (docs/flux.md)
-    #[flux_rs::spec(fn(Node<W, I>, usize) -> usize)]
-    fn start<W: Hash, I: Hash>(node: Node<W, I>, mask: usize) -> usize {
+    #[flux_rs::spec(fn(Node<W, I, V>, usize) -> usize)]
+    fn start<W: Hash, I: Hash, V: Hash>(node: Node<W, I, V>, mask: usize) -> usize {
         let mut mix = Mix::default();
         node.hash(&mut mix);
         // 上のビットほどよく混ざる。
@@ -153,8 +154,8 @@ impl Seen {
     /// - 後: `node` と同じ値があれば `Slot::Occupied` でその番号、無ければ `Slot::Vacant` で探索が止まった空き欄
     ///
     /// 篩型で絞らない: 欄の約束 (2 の冪・空きあり) は呼ぶ側の文書。値の番号は表の成長で変わる関係で、一つの値の篩型には書けない
-    #[flux_rs::spec(fn(&Self, &[Node<W, I>], Node<W, I>) -> Option<Slot>)]
-    fn entry<W: Word, I: Entry>(&self, nodes: &[Node<W, I>], node: Node<W, I>) -> Option<Slot> {
+    #[flux_rs::spec(fn(&Self, &[Node<W, I, V>], Node<W, I, V>) -> Option<Slot>)]
+    fn entry<W: Word, I: Entry, V: Lanes>(&self, nodes: &[Node<W, I, V>], node: Node<W, I, V>) -> Option<Slot> {
         let mask = self.slots.len().checked_sub(1)?;
         let mut at = Seen::start(node, mask);
         loop {
@@ -177,8 +178,8 @@ impl Seen {
     /// - 変える: self.len, self.slots
     ///
     /// 篩型で絞らない: 空き欄の位置は entry が返したものという約束は呼ぶ側の文書
-    #[flux_rs::spec(fn(&mut Self, &[Node<W, I>], Node<W, I>, Value, Option<usize>))]
-    fn insert<W: Word, I: Entry>(&mut self, nodes: &[Node<W, I>], node: Node<W, I>, value: Value, vacant: Option<usize>) {
+    #[flux_rs::spec(fn(&mut Self, &[Node<W, I, V>], Node<W, I, V>, Value, Option<usize>))]
+    fn insert<W: Word, I: Entry, V: Lanes>(&mut self, nodes: &[Node<W, I, V>], node: Node<W, I, V>, value: Value, vacant: Option<usize>) {
         let vacant = if self.len.saturating_mul(2) >= self.slots.len() {
             self.grow(nodes);
             None
@@ -197,7 +198,7 @@ impl Seen {
     /// - 前: 空きの欄がある @caller
     /// - 後: `node` の始まりの欄から順に見た最初の空きの欄に `value` の番号 + 1 を入れる。欄が無ければ何もしない
     /// - 変える: self.slots
-    fn place<W: Hash, I: Hash>(&mut self, node: Node<W, I>, value: Value) {
+    fn place<W: Hash, I: Hash, V: Hash>(&mut self, node: Node<W, I, V>, value: Value) {
         let Some(mask) = self.slots.len().checked_sub(1) else { return };
         let mut at = Seen::start(node, mask);
         while let Some(slot) = self.slots.get_mut(at) {
@@ -216,8 +217,8 @@ impl Seen {
     /// - 変える: self.slots
     ///
     /// 篩型で絞らない: 欄の並びはどの長さでも (値の番号の範囲は insert が確かめる)
-    #[flux_rs::spec(fn(&mut Self, &[Node<W, I>]))]
-    fn grow<W: Word, I: Entry>(&mut self, nodes: &[Node<W, I>]) {
+    #[flux_rs::spec(fn(&mut Self, &[Node<W, I, V>]))]
+    fn grow<W: Word, I: Entry, V: Lanes>(&mut self, nodes: &[Node<W, I, V>]) {
         let size = self.slots.len().saturating_mul(2).max(64);
         let old = core::mem::replace(&mut self.slots, alloc::vec![0; size]);
         for slot in old {
@@ -230,11 +231,11 @@ impl Seen {
     }
 }
 
-impl<W: Word, I: Entry> Table<W, I> {
+impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// # 契約
     /// - 拒む: 値の番号が表の外なら `None`
     /// - 後: 新しい表の値 `value` の定義
-    fn node(&self, value: Value) -> Option<Node<W, I>> {
+    fn node(&self, value: Value) -> Option<Node<W, I, V>> {
         self.nodes.get(value.index()).copied()
     }
 
@@ -245,10 +246,7 @@ impl<W: Word, I: Entry> Table<W, I> {
     /// 篩型で絞らない: 定数はどの値でも
     #[flux_rs::spec(fn(&Self, Value) -> Option<W>)]
     fn constant(&self, value: Value) -> Option<W> {
-        match self.node(value)? {
-            Node::Const(k) => Some(k),
-            Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => None,
-        }
+        self.node(value)?.constant()
     }
 
     /// # 契約
@@ -266,7 +264,7 @@ impl<W: Word, I: Entry> Table<W, I> {
     /// # 契約
     /// - 後: `node` の値の番号。読み出しでない同じ値が既にあればそれを使い、無ければ末尾に足して覚える。新しい番号が 32 ビットに収まらなければ `full` を立て、最後の番号を返す (畳み込みをやめる)
     /// - 変える: self.full, self.nodes, self.seen
-    fn add(&mut self, node: Node<W, I>) -> Value {
+    fn add(&mut self, node: Node<W, I, V>) -> Value {
         let Some(value) = Value::at(self.nodes.len()) else {
             self.full = true;
             return Value(u32::MAX);
@@ -396,7 +394,7 @@ impl<W: Word, I: Entry> Table<W, I> {
                 let kv = self.add(Node::Const(k));
                 Some(self.bin(Bin::And, shifted, kv))
             }
-            Some(Node::Const(_) | Node::Un(..) | Node::Input(_) | Node::Load(_) | Node::Select(..) | Node::Bin(..) | Node::Wide(..)) | None => None,
+            Some(Node::Const(_) | Node::Un(..) | Node::Input(_) | Node::Load(_) | Node::Select(..) | Node::Bin(..) | Node::Wide(..) | Node::Packed(_)) | None => None,
         }
     }
 
@@ -471,7 +469,7 @@ impl<W: Word, I: Entry> Table<W, I> {
             // シフトの量は一語のビットの数で割った余り (Wasm と同じ)。
             Node::Bin(Bin::Shl, x, by) => Some(self.reach(x).unwrap_or(W::MAX).wrapping_shl(self.constant(by)?.low())),
             Node::Bin(Bin::Shr, x, by) => Some(self.reach(x).unwrap_or(W::MAX).wrapping_shr(self.constant(by)?.low())),
-            Node::Input(_) | Node::Load(_) | Node::Bin(Bin::Add | Bin::Sub | Bin::Sar | Bin::Mul | Bin::MulHigh | Bin::MulHighU, _, _) | Node::Wide(Wide::DivU | Wide::RemU | Wide::DivS | Wide::RemS, ..) => None,
+            Node::Input(_) | Node::Load(_) | Node::Bin(Bin::Add | Bin::Sub | Bin::Sar | Bin::Mul | Bin::MulHigh | Bin::MulHighU, _, _) | Node::Wide(Wide::DivU | Wide::RemU | Wide::DivS | Wide::RemS, ..) | Node::Packed(_) => None,
         }
     }
 
@@ -495,6 +493,21 @@ impl<W: Word, I: Entry> Table<W, I> {
                 Some(value) => value,
                 None => self.add(Node::Wide(op, hi, lo, divisor)),
             },
+        }
+    }
+
+    /// # 契約
+    /// - 後: 128 ビットの値の演算 `op` と同じ値の番号
+    /// - 変える: self.full, self.nodes, self.seen
+    fn packed(&mut self, op: V) -> Value {
+        let defined = |value: Value| match self.node(value) {
+            Some(Node::Packed(op)) => Some(op),
+            Some(_) | None => None,
+        };
+        match op.fold(defined, |value| self.constant(value).map(W::long)) {
+            Folded::Same(value) => value,
+            Folded::Word(value) => self.add(Node::Const(W::truncate(u128::from(value)))),
+            Folded::New(op) => self.add(Node::Packed(op)),
         }
     }
 
@@ -547,6 +560,7 @@ fn fold<M: Isa>(block: &Block<M>) -> Option<Block<M>> {
             Node::Un(op, a) => table.un(op, mapped(&map, a)),
             Node::Select(c, a, b) => table.select(mapped(&map, c), mapped(&map, a), mapped(&map, b)),
             Node::Wide(op, hi, lo, divisor) => table.wide(op, mapped(&map, hi), mapped(&map, lo), mapped(&map, divisor)),
+            Node::Packed(op) => table.packed(op.map(|value| mapped(&map, value))),
         };
         map.push(value);
     }
@@ -587,6 +601,7 @@ fn sweep<M: Isa>(mut block: Block<M>) -> Block<M> {
             Some(Node::Bin(_, a, b)) => [Some(a), Some(b), None],
             Some(Node::Un(_, a)) => [Some(a), None, None],
             Some(Node::Select(c, a, b) | Node::Wide(_, c, a, b)) => [Some(c), Some(a), Some(b)],
+            Some(Node::Packed(op)) => op.operands(),
             Some(Node::Const(_) | Node::Input(_) | Node::Load(_)) | None => [None, None, None],
         };
         for operand in operands.into_iter().flatten() {
@@ -610,6 +625,7 @@ fn sweep<M: Isa>(mut block: Block<M>) -> Block<M> {
                 Node::Un(op, a) => Node::Un(op, mapped(&map, a)),
                 Node::Select(c, a, b) => Node::Select(mapped(&map, c), mapped(&map, a), mapped(&map, b)),
                 Node::Wide(op, hi, lo, divisor) => Node::Wide(op, mapped(&map, hi), mapped(&map, lo), mapped(&map, divisor)),
+                Node::Packed(op) => Node::Packed(op.map(|value| mapped(&map, value))),
             };
             next = next.saturating_add(1);
         }

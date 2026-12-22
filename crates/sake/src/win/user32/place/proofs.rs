@@ -13,7 +13,7 @@ fn user_relocation() {
     let (moved, sized, visible): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
     let keep = |kept: bool, bits: u32| if kept { bits } else { 0 };
     let base = if visible { 0x14 } else { 0x1C };
-    let expected = base | keep(!sized, 0x0801) | keep(!moved, 0x1002);
+    let expected = base | keep(!sized, 0x0801) | keep(!moved, 2);
     match relocation(base, moved, sized) {
         Relocation::Same => assert!(!moved && !sized),
         Relocation::Moved { placed } => assert!(moved && !sized && placed == expected),
@@ -228,14 +228,23 @@ fn user_client_grows() {
     assert_eq!(crate::win::user32::place::visible::client_grows(old, new), expected);
 }
 
-/// SetWindowLongA の GWL_STYLE は、同じ様式か、見えるメニューつきの重なるウィンドウの WS_POPUP だけの変化を受ける。任意の様式。
+/// SetWindowLongA の GWL_STYLE は、同じ様式か、見えるメニューつきの題名のあるウィンドウの WS_POPUP だけの変化をビットの変化とし、
+/// メニューも子も無い見える題名のあるウィンドウの WS_VISIBLE だけの変化を隠すとする。他は拒む。任意の様式。
 #[kani::proof]
 #[kani::unwind(5)]
 fn user_style_rewrite() {
     let [old, new]: [u32; 2] = kani::any();
-    let [visible, menu]: [bool; 2] = kani::any();
-    let popup = old ^ new == 0x8000_0000 && visible && menu && old & 0x00C0_0000 == 0x00C0_0000 && old & 0x4000_0000 == 0;
-    assert_eq!(crate::win::user32::place::style::style_rewrite_case(old, new, visible, menu).is_ok(), old == new || popup);
+    let [visible, menu, children]: [bool; 3] = kani::any();
+    use crate::win::user32::place::style::{StyleRewrite, style_rewrite_case};
+    let titled = visible && old & 0x00C0_0000 == 0x00C0_0000 && old & 0x4000_0000 == 0;
+    let expected = if old == new || (old ^ new == 0x8000_0000 && titled && menu) {
+        Ok(StyleRewrite::Bits)
+    } else if old ^ new == 0x1000_0000 && titled && !menu && !children {
+        Ok(StyleRewrite::Hide)
+    } else {
+        Err(User32Case::ChangeStyle)
+    };
+    assert_eq!(style_rewrite_case(old, new, visible, menu, children), expected);
 }
 
 /// SetWindowLongA の GWL_EXSTYLE は今と同じ値か WS_EX_TOPMOST だけを足す値を受け、拡張様式を変えない。任意の様式。
@@ -249,22 +258,69 @@ fn user_ex_style_rewrite() {
     }
 }
 
-/// クライアントの大きさが 0 の形だけを通す。任意の様式。
+/// 変えるのは伸びない大きさだけで、同じ大きさは変えない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_fit_size() {
+    use super::fit::{Fit, fit};
+    let (old, new): ((u32, u32), (u32, u32)) = kani::any();
+    match fit(old, new) {
+        None => assert!(new.0 > old.0 || new.1 > old.1),
+        Some(Fit::Same) => assert_eq!(old, new),
+        Some(Fit::Shrunk) => assert!(old != new && new.0 <= old.0 && new.1 <= old.1),
+    }
+}
+
+/// 手続きの書き換え: 足せる旗は SWP_NOMOVE と SWP_NOSIZE だけで、渡した旗は消せない。任意の旗の組。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_kept_by_procedure() {
+    let (sent, asked): (u32, u32) = kani::any();
+    let added = sent ^ asked;
+    match super::asked::kept_by_procedure(sent, asked) {
+        Some(kept) => {
+            assert!(added & !3 == 0 && asked & sent == sent);
+            assert_eq!((kept.origin, kept.size), (asked & 2 != 0, asked & 1 != 0));
+        }
+        None => assert!(added & !3 != 0 || sent & !asked != 0),
+    }
+}
+
+/// クライアントの大きさが 0 か、もう活性の形だけを通す。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_hidden_place_case() {
+    use super::framed::Before;
     let style: u32 = kani::any();
     let (visible, menu, empty): (bool, bool, bool) = kani::any();
-    let got = super::framed::hidden_place_case(visible, style, menu, empty);
+    let active: bool = kani::any();
+    let before = match (empty, active) {
+        (true, _) => Before::Unplaced,
+        (false, true) => Before::Active,
+        (false, false) => Before::Inactive,
+    };
+    let got = super::framed::hidden_place_case(visible, style, menu, before);
     let overlapped = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0;
     let expected = if visible {
         Err(User32Case::PosFrameVisible)
     } else if !overlapped || menu {
         Err(User32Case::PosFrameOtherStyle)
-    } else if !empty {
+    } else if !empty && !active {
         Err(User32Case::PosFrameSizedClient)
     } else {
         Ok(())
     };
     assert_eq!(got, expected);
+}
+
+/// 隠れたウィンドウを置く旗: 替わらない位置と大きさの旗だけを足し、WM_NCCALCSIZE はクライアントの旗の両方を足す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_framed_flags() {
+    let (moved, sized): (bool, bool) = (kani::any(), kani::any());
+    let super::framed::FramedFlags { calc, placed } = super::framed::framed_flags(moved, sized);
+    assert_eq!(placed & 2, if moved { 0 } else { 2 });
+    assert_eq!(placed & 1, if sized { 0 } else { 1 });
+    assert_eq!(placed & !3, 0x002C);
+    assert_eq!(calc, placed | 0x1800);
 }

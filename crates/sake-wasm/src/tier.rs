@@ -17,10 +17,9 @@
 //! - 最後の命令がブロックの先頭へ戻る (自分への直接分岐) とき、実行量が残っていれば、返らずに
 //!   module の中で次の周を続ける (持ち上げる命令は TF を変えないので、TF は確かめ直さない)。
 
-use sake_cpu::Reg;
 use sake_cpu::exec::{BlockLimit, Bus, Gate};
 use sake_meter::{Frame, Meter, Phase};
-use sake_ssa::demand::{FlagsWrite, demand, flags_write, state_uses};
+use sake_ssa::demand::{FlagsWrite, state_uses};
 use sake_ssa::ir::{Block, Effect, Input, Node, Step, Un, Unit, Value, X87Step};
 use sake_ssa::isa::{Isa, X86};
 use wasm_encoder::Instruction;
@@ -30,8 +29,9 @@ use crate::body::Body;
 use crate::compiler::Passes;
 use crate::head::Head;
 use crate::emit::at;
-use crate::plan::{DONE, alloc_flags, inlined, order, reach, repeats};
-use self::layout::Layout;
+use crate::plan::{DONE, reach};
+use self::layout::Room;
+use self::sketch::{Drawn, Sketch, Style};
 
 pub(crate) use crate::ops::{bin, operands, widen};
 
@@ -39,7 +39,9 @@ mod effect;
 mod entry;
 mod lazy;
 mod layout;
+mod region;
 mod round;
+mod sketch;
 mod store;
 mod mmx;
 mod x87;
@@ -127,6 +129,8 @@ struct Tier<'a> {
     x87: x87::State,
     /// MMX の翻訳の途中の状態 ([`mmx`])。
     mmx: mmx::State,
+    /// 領域の中のブロックなら、領域の全てのブロックが共に使う局所変数 ([`region`])。
+    region: Option<region::Shared>,
 }
 
 /// 値の局所変数。周の入口のレジスタ・EFLAGS の値は、周の入口の局所変数そのもの (写さない)。
@@ -140,6 +144,7 @@ fn local(block: &Block, value: Value) -> u32 {
     match block.nodes.get(value.index()) {
         Some(Node::Input(Input::Reg(reg))) => ENTRY.saturating_add(reg.number()),
         Some(Node::Input(Input::Flags)) => ENTRY_FLAGS,
+        Some(Node::Packed(op)) => match op.0 {},
         Some(Node::Const(_) | Node::Input(Input::FsBase | Input::GsBase) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) | None => {
             FIRST_VALUE.saturating_add(value.0)
         }
@@ -183,17 +188,6 @@ impl Tier<'_> {
     #[flux_rs::spec(fn(&Self, u32) -> bool)]
     fn kept(&self, index: u32) -> bool {
         usize::try_from(index).ok().and_then(|at| self.kept.get(at)).copied().unwrap_or(false)
-    }
-
-    /// 値 `value` がレジスタの欄 `index` の入口の値そのものか。
-    ///
-    /// # 契約
-    /// - 後: 値 `value` がレジスタの欄 `index` の入口の値そのものか
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (調べるだけ)
-    #[flux_rs::spec(fn(&Self, u32, Value) -> bool)]
-    fn entry_value(&self, index: u32, value: Value) -> bool {
-        Reg::ALL.into_iter().find(|reg| reg.number() == index).is_some_and(|reg| self.block.nodes.get(value.index()) == Some(&Node::Input(Input::Reg(reg))))
     }
 
     /// # 契約
@@ -335,14 +329,12 @@ impl Tier<'_> {
         self.flush_halves();
         self.x87_flush(step);
         self.mmx_flush(step);
+        if let Some(region) = self.region {
+            self.region_leave(region, step, steps, code);
+            return;
+        }
         if step.is_none() {
-            for (index, offset) in REG_SLOTS {
-                if !self.kept(index) {
-                    self.konst(0);
-                    self.op(Instruction::LocalGet(ENTRY.saturating_add(index)));
-                    self.op(Instruction::I32Store(at_state(offset)));
-                }
-            }
+            self.store_entry_registers();
             self.konst(0);
             self.konst(self.block.start());
             self.op(Instruction::I32Store(at_state(abi::EIP)));
@@ -510,6 +502,21 @@ pub fn module(head: &Head, block: &Block) -> Option<Vec<u8>> {
     module_with_exits(head, block, true, sake_cpu::ieee::Size::Double)
 }
 
+/// 先頭のアドレスの順に並んだブロック `blocks` を一つにした module (一つだけなら [`module_with_exits`])。
+///
+/// # 契約
+/// - 拒む: ブロックが無いか、module にできないブロックがあれば `None`
+/// - 後: 一つなら [`module_with_exits`]、二つ以上なら [`region::module`] @test(joined_programs_match_the_reference)
+///
+/// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
+#[flux_rs::spec(fn(&Head, &[Block], bool, sake_cpu::ieee::Size) -> Option<Vec<u8>>)]
+pub(crate) fn module_of(head: &Head, blocks: &[Block], compact_exits: bool, native: sake_cpu::ieee::Size) -> Option<Vec<u8>> {
+    match blocks {
+        [block] => module_with_exits(head, block, compact_exits, native),
+        _ => region::module(head, blocks, compact_exits, native),
+    }
+}
+
 /// 作用が局所変数の番号で受け取る値。XMM の欄の書き込みの値は使う所で積むので無い。
 ///
 /// # 契約
@@ -526,79 +533,21 @@ fn placed(effect: &sake_ssa::ir::Effect) -> impl Iterator<Item = Value> {
 /// 篩型で絞らない: 整数を受け取らず返さない (module のバイト列を作るだけ)
 #[flux_rs::spec(fn(&Head, &Block, bool, sake_cpu::ieee::Size) -> Option<Vec<u8>>)]
 pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool, native: sake_cpu::ieee::Size) -> Option<Vec<u8>> {
-    let times = block.checked_times()?;
-    let last = *block.steps.last()?;
-    let count = u32::try_from(block.steps.len()).ok()?;
-    let effects = || block.effects.iter().flat_map(|effect| effect.operands()).map(|value| (value, sake_ssa::demand::ALL));
-    // 入口の EFLAGS の要るビット: 作用と、どの statepoint を書くのにも要るもの (途中の出口も含む)。
-    let exits = || block.steps.iter().flat_map(|step| state_uses(block, step).into_iter().flatten());
-    let entry_flags = block.nodes.iter().position(|node| *node == Node::Input(Input::Flags));
-    let at_entry = |need: Vec<u32>| entry_flags.and_then(|at| need.get(at).copied()).unwrap_or(0);
-    let mut need = at_entry(demand(block, effects().chain(exits())));
-    // 周を繰り返すとき、遅延した形の決めるビットを本筋が入口から読むなら、次の周の入口に値そのものを置く。
-    let loop_full = match flags_write(block, &last) {
-        FlagsWrite::Lazy(lazy) => need & lazy.op.defines() != 0,
-        FlagsWrite::Unchanged | FlagsWrite::Value(_) => false,
-    };
-    let mut last_roots: Vec<Value> = Vec::with_capacity(sake_ssa::demand::STATE_USES + 1);
-    last_roots.extend(state_uses(block, &last).into_iter().flatten().map(|(value, _)| value).chain(loop_full.then_some(last.after().flags)));
-    if loop_full {
-        need = at_entry(demand(block, effects().chain(exits()).chain([(last.after().flags, sake_ssa::demand::ALL)])));
-    }
-    let mut main = alloc_flags(block.nodes.len());
-    reach(block, block.effects.iter().flat_map(|effect| effect.operands()).chain(last_roots.iter().copied()), &mut main);
-    let values = u32::try_from(block.nodes.len()).ok()?;
-    let status = FIRST_VALUE.saturating_add(values);
-    let entry = status.saturating_add(1);
-    let (loop_a, loop_b) = (entry.saturating_add(1), entry.saturating_add(2));
-    let loops = repeats(block, last.after().eip);
-    // x87 は、周の終わりのスタックの形が入口と同じときだけ周を繰り返す。
-    let mmx_plan = mmx::Plan::new(block);
-    let x87_plan = x87::plan(block, loops, mmx_plan.any, x87::Form::of(head, native));
-    let loops = x87_plan.loopable;
+    let sketch = Sketch::alone(block, x87::Form::of(head, native))?;
+    let Sketch { last, count, need, loops, .. } = sketch;
+    let room = Room::of(&sketch)?;
     // 読み書きが二つ以上か、読み書きのある周を繰り返しうるなら、表の先頭と領域の先頭を入口で一度だけ読む
     // (繰り返さない一つの読み書きなら読む回数は同じ)。
-    let bases = if block.effects.len() >= 2 || (loops && !block.effects.is_empty()) {
-        crate::fast::Bases::Locals { tlb: entry.saturating_add(3), region: entry.saturating_add(4) }
-    } else {
-        crate::fast::Bases::State
-    };
-    // XMM の欄の書き込みの値は使う所で積む (局所変数を受け取らない)。
-    let placed = block.effects.iter().flat_map(placed);
-    let inline = inlined(block, &main, last_roots.iter().copied().chain(placed));
-    let order = order(&main, &times);
+    let shared = block.effects.len() >= 2 || (loops && !block.effects.is_empty());
     let code = Body::with_capacity(block.nodes.len().saturating_mul(16));
-    let Layout { has_floats, i32_locals, floats, fast_mxcsr, xmm: plan, x87: x87_locals, mmx: mmx_plan, vectors, x87_wides, x87_reals } = Layout::new(block, values, &x87_plan, mmx_plan);
-    let mut tier =
-        Tier { block, compact_exits, code, done: alloc_flags(block.nodes.len()), order, next: 0, need: Vec::new(), inline, status, chain: head.chain(), entry, kept: [false; 8], flags: head.flags(), loop_full, loops, loop_flags: flags_write(block, &last), loop_a, loop_b, bases, floats, fast_mxcsr, xmm: plan, xmm_dirty: 0, xmm_known: [None; xmm::HALVES], xmm_i32_origin: 0, mxcsr_checked: false, vec_valid: 0, vec_known: [None; 8], vec_stale: 0, x87: x87::State::new(x87_plan, x87_locals), mmx: mmx::State::new(mmx_plan) };
+    let Drawn { mut tier, times, size } = sketch.draw(head, room, code, Style { compact_exits, shared_bases: shared, region: None });
     // 周を繰り返さないブロックでは、記憶のレジスタはどの抜け道でも入口の値なので、入口の値のままの欄は書かない。
-    for ((index, _), value) in REG_SLOTS.into_iter().zip(last.after().regs) {
-        let kept = !loops || tier.entry_value(index, value);
-        if let Some(slot) = usize::try_from(index).ok().and_then(|at| tier.kept.get_mut(at)) {
-            *slot = kept;
-        }
-    }
-    let loaded = tier.entry_reads();
-    crate::emit::enter(&mut tier.code, block.start);
-    for ((index, offset), read) in REG_SLOTS.into_iter().zip(loaded) {
-        if read {
-            tier.konst(0);
-            tier.op(Instruction::I32Load(at_state(offset)));
-            tier.op(Instruction::LocalSet(ENTRY.saturating_add(index)));
-        }
-    }
-    tier.konst(0);
-    tier.op(Instruction::I32Load(at_state(input_offset(Input::Flags))));
-    tier.op(Instruction::LocalSet(ENTRY_FLAGS));
-    // 入口: TF が立っていれば何もせずに返る。実行量は 1 以上で呼ばれる。
-    tier.op(Instruction::LocalGet(ENTRY_FLAGS));
-    tier.konst(sake_cpu::Flags::TF);
-    tier.op(Instruction::I32And);
-    tier.trap_flag_exit();
+    tier.kept = if loops { entry::kept(block) } else { [true; 8] };
+    tier.prologue(entry::entry_reads(block, tier.kept));
     tier.load_halves();
     tier.materialize_entry(need);
-    crate::fast::load_bases(&mut tier.code, bases);
-    if has_floats {
+    crate::fast::load_bases(&mut tier.code, tier.bases);
+    if size.floats {
         tier.load_fast_mxcsr();
     }
     tier.x87_entry();
@@ -613,18 +562,7 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool,
     // 周の全ての命令を実行するだけの実行量が無ければ、何もせずに周の入口で返る。
     crate::plan::short_of(&mut tier, count);
     tier.short_if();
-    let mut before: Option<Step> = None;
-    for (index, step) in (0u32..).zip(&block.steps) {
-        for k in step.range() {
-            tier.advance(&times, k);
-            let effect = block.effects.get(usize::try_from(k).ok()?).copied()?;
-            tier.effect(k, effect, before, index, *step);
-        }
-        before = Some(*step);
-    }
-    // 周の終わり: 写しの方が新しい半分を局所変数へ戻す (次の周と後の抜け道は半分の局所変数を読む)。
-    tier.settle_mask(u16::MAX);
-    tier.advance(&times, u32::MAX);
+    tier.steps(&times)?;
     if loops {
         tier.again(last, count);
     }
@@ -633,5 +571,5 @@ pub(crate) fn module_with_exits(head: &Head, block: &Block, compact_exits: bool,
     tier.op(Instruction::End);
     tier.exit(None, 0, Code::Short);
     tier.op(Instruction::End);
-    Some(crate::emit::wrap_with(head.bytes(), &tier.code, i32_locals, has_floats, (tier.xmm.count, vectors), (x87_wides, x87_reals)))
+    Some(size.wrap(head, &tier.code))
 }

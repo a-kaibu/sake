@@ -114,8 +114,8 @@ fn target(ctx: &Ctx<'_, '_, User>, hwnd: u32) -> Option<Target> {
 }
 
 /// # 契約
-/// - 拒む: HWND_BROADCAST なら `End`。別のスレッドのウィンドウは [`super::sent::send_to_other_thread`] の拒むもの
-/// - 後: 無効なウィンドウは INVALID_WINDOW_HANDLE で 0。別のスレッドのウィンドウはそのスレッドが手続きを呼んだ答えまで待つ
+/// - 拒む: HWND_BROADCAST なら `End`。別のスレッドのウィンドウは [`super::sent::send_to_other_thread`] の、既定の IME のウィンドウは [`super::ime::control`] の拒むもの
+/// - 後: 既定の IME のウィンドウは [`super::ime::control`]。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。別のスレッドのウィンドウはそのスレッドが手続きを呼んだ答えまで待つ
 ///   (guest/childproc.golden の proc.0x00000000)。そうでなければ手続きを呼び、その値を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -141,7 +141,7 @@ pub(super) fn send_message(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwn
     if hwnd == HWND_BROADCAST {
         return Err(unsupported(api, User32Case::Broadcast));
     }
-    if encoding == Encoding::Wide && super::imewnd::is_own(ctx, hwnd)? {
+    if super::imewnd::is_own(ctx, hwnd)? {
         return super::imewnd::sent(ctx, (message, wparam, lparam));
     }
     let thread = ctx.thread();

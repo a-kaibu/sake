@@ -9,7 +9,7 @@ use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::graphics::Graphics;
 use crate::win::gdiplus::graphics::page::Page;
 use crate::win::gdiplus::objects::{self, whole};
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 /// 領域の関数。
@@ -46,11 +46,8 @@ pub(in crate::win) enum Region {
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, Va), fn(u32) -> Real) -> Result<Reply, End>)]
 fn give_rect(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rect, out): (Va, Va), real: fn(u32) -> Real) -> Result<Reply, End> {
-    if let Some(status) = objects::refused_output(ctx, out) {
+    if let Some(status) = objects::refused_pointers(ctx, &[out, rect]) {
         return Ok(status.reply());
-    }
-    if rect.get() == 0 {
-        return Ok(Status::InvalidParameter.reply());
     }
     match ctx.read_or_raise::<[u32; 4]>(rect)? {
         Ok(words) => objects::give_object(ctx, api, Region::Rect(words.map(real)), out),

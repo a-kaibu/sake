@@ -120,15 +120,15 @@ impl Verdict {
         let shown: Vec<&Check> = if holds { self.checks.iter().collect() } else { self.broken().collect() };
         let mut out = String::new();
         out.push_str(&format!("{{\"rule\":{},\"case\":{},\"result\":\"{}\",\"about\":{}", quote(self.contract.rule), quote(self.contract.case), if holds { "ok" } else { "contract_violation" }, quote(self.contract.about)));
-        let fields = |out: &mut String, key: &str, value: &dyn Fn(&Check) -> String| {
+        let fields = |out: &mut String, key: &str, value: fn(&Check) -> String| {
             out.push_str(&format!(",\"{key}\":{{"));
             for (index, check) in shown.iter().enumerate() {
                 out.push_str(&format!("{}{}:{}", if index == 0 { "" } else { "," }, quote(&check.name), value(check)));
             }
             out.push('}');
         };
-        fields(&mut out, "observed", &|check| check.observed.to_string());
-        fields(&mut out, "expected", &|check| quote(&check.expect.text()));
+        fields(&mut out, "observed", |check| check.observed.to_string());
+        fields(&mut out, "expected", |check| quote(&check.expect.text()));
         let scenarios: Vec<String> = self.contract.scenarios.iter().map(|name| quote(name)).collect();
         let reproduce: Vec<String> = self.contract.scenarios.iter().map(|name| format!("target/release/sake bench --no-instructions --only {name}")).collect();
         out.push_str(&format!(",\"evidence\":{{\"scenarios\":[{}],\"reproduce\":{}}}}}", scenarios.join(","), quote(&reproduce.join(" && "))));

@@ -14,7 +14,7 @@ const CHAIN: &str = "crates/sake-wasm/src/chain.rs";
 /// wasmi の実行器が表をつなぎの module にだけ渡す行。
 const WASMI_TABLE: &str = "chaining.define(\"env\", \"links\", links)?;";
 /// JavaScript がつなぎの module にだけ表を渡す行の断片。
-const MJS_TABLE: &str = "{ env: { state, guest: this.memory, links: this.links, blocks: this.blockTable } }";
+const MJS_TABLE: &str = "{ env: { state, guest, links, blocks: this.blockTable } }";
 
 /// つなぎの表を import するのはつなぎの module だけ。ブロックの module (sake-wasm の他の場所) は表を
 /// import せず、実行器はブロックの import に表を渡さない。ブロックが表を import すると、V8 では
@@ -48,7 +48,8 @@ pub fn link_table_owner(repo: &Repo, report: &mut Report) {
         report.add(crate::node::SAKE_MJS, 1, format!("`{MJS_TABLE}` が無い: JavaScript が表をつなぎの module に渡さない"));
     }
     for (at, line) in mjs.lines().enumerate() {
-        if (line.contains("links: this.links") || line.contains("blocks: this.blockTable")) && !line.contains(MJS_TABLE) {
+        let block_imports = line.contains("chain: chain.exports.chain") && line.contains("links");
+        if (block_imports || line.contains("blocks: this.blockTable")) && !line.contains(MJS_TABLE) {
             report.add(crate::node::SAKE_MJS, at.saturating_add(1), "JavaScript が表をつなぎの module 以外 (ブロックの import) に渡している");
         }
     }
@@ -72,7 +73,7 @@ pub(crate) fn wasmi_blocks_get_table(repo: &mut Repo) {
 
 /// 自己試験: JavaScript がブロックの import に表を渡す。
 pub(crate) fn node_blocks_get_table(repo: &mut Repo) {
-    repo.edit(crate::node::SAKE_MJS, |text| text.replacen("guest: this.memory, chain: chain.exports.chain,", "guest: this.memory, links: this.links, chain: chain.exports.chain,", 1));
+    repo.edit(crate::node::SAKE_MJS, |text| text.replacen("guest, chain: chain.exports.chain,", "guest, links, chain: chain.exports.chain,", 1));
 }
 
 /// 規則。

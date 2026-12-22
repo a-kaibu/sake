@@ -9,8 +9,8 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
-use crate::win::modules::file_name;
-use crate::win::{Env, Reply, USER_LAST, Windows, access_violation};
+use crate::win::modules::{file_name, runtime};
+use crate::win::{Env, Reply, Windows, access_violation, USER_LAST};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
@@ -43,7 +43,7 @@ impl Windows {
     /// 名前のモジュールの基底。
     ///
     /// # 契約
-    /// - 拒む: [`settled_path`] でないパスを含む名前と、読み込んだ表の DLL が測った組 ([`Kernel32::unloaded_is_absent`]) でないときの読み込んでいない互換層が作る DLL・KnownDLLs の名前、
+    /// - 拒む: [`settled_path`] でないパスを含む名前と、読み込んだ表の DLL が測った組 ([`Kernel32::unloaded_is_absent`]) でなく、読み込まれている DLL の集まり ([`Windows::present_modules`]) も分からないときの読み込んでいない互換層が作る DLL・KnownDLLs の名前、
     ///   クラスだけの DLL を読み込んだ後の、読み込まれないと測っていないシステムの DLL の名前は `Unsupported`
     /// - 後: 完全な名前なら [`Windows::module_at`]。名前だけなら、実行ファイルのファイルの名前なら実行ファイルの基底、読み込んだ DLL ならその基底、読み込んだ表の DLL ならそのハンドル、どれでもなければ (読み込んでいない表の DLL も) `None` @test(sake::guests modules::the_default_host_matches_windows)
     /// - 変える: self, env
@@ -66,19 +66,26 @@ impl Windows {
             return Ok(Some(self.core.image_base));
         }
         let stem = module_stem(&wanted).to_owned();
+        // 他の DLL や動作と一緒に読み込まれた DLL (guest/procmods.golden の user32 の後の gdi32 など)。
+        // C のランタイム (msvcrt.dll など) は、Windows では実行ファイルと同じ所でなく OS のディレクトリのものが一緒に読み込まれる。
+        let system = runtime(&wanted).is_some() || !self.beside_exe(&wanted);
+        if system && !self.table_loaded(&stem) && self.companion(&stem) {
+            return self.present_handle(env, &stem).map(Some);
+        }
         if !self.beside_exe(&wanted) && (served(&stem) || self.kernel32.table_modules.contains_key(&stem)) {
             // 読み込んだ後に全て放した表の DLL は、読み込んでいない。
             if self.kernel32.table_modules.contains_key(&stem) {
                 return self.table_handle(env, &stem);
             }
-            // 読み込んでいない DLL は、読み込んだ表の DLL が測った組だけなら無い (guest/loadexw.golden の start.user32.dll など)。
-            return match unloaded(self.kernel32.unloaded_is_absent(&stem)) {
+            // 読み込んでいない DLL は、読み込んだ表の DLL が測った組だけか、読み込まれている DLL の集まりが分かれば無い
+            // (guest/loadexw.golden の start.user32.dll、guest/procmods.golden の start など)。
+            return match unloaded(self.kernel32.unloaded_is_absent(&stem) || self.present_modules(api).is_ok()) {
                 Unloaded::Absent => Ok(None),
                 Unloaded::Refused => Err(unsupported(api, Kernel32Case::UnloadedBuiltinDll)),
             };
         }
         if !self.beside_exe(&wanted) && Self::known_dll(&wanted) {
-            return match unloaded(self.kernel32.unloaded_is_absent(&stem)) {
+            return match unloaded(self.kernel32.unloaded_is_absent(&stem) || self.present_modules(api).is_ok()) {
                 Unloaded::Absent => Ok(None),
                 Unloaded::Refused => Err(unsupported(api, Kernel32Case::BuiltinDllName)),
             };
@@ -176,13 +183,13 @@ pub(in crate::win) const fn unloaded(only_measured: bool) -> Unloaded {
     if only_measured { Unloaded::Absent } else { Unloaded::Refused }
 }
 
-/// 互換層が名前 `module` の DLL を作るか (関数の表に関数があるか、読み込みとウィンドウのクラスだけを作る
+/// 互換層が名前 `module` の DLL を作るか ([`crate::win::api::Dll`] にあるか、読み込みとウィンドウのクラスだけを作る
 /// [`super::dynamic::CLASS_DLLS`] の DLL か、読み込みと名前だけを作る [`super::dynamic::NAMED_DLLS`] の DLL か)。
 ///
 /// # 契約
-/// - 後: どれかの表に `module` の関数があるか、クラスだけの DLL か、名前だけの DLL なら true @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows)
+/// - 後: `module` が関数かインターフェイスを作る DLL か、クラスだけの DLL か、名前だけの DLL なら true @test(sake::guests loaddx43::the_default_host_matches_windows) @test(sake::guests modules::the_default_host_matches_windows) @test(sake::guests loadpairs::the_default_host_matches_windows) @test(sake::guests richedit::the_default_host_matches_windows) @test(sake::guests loaddmo::the_default_host_matches_windows)
 pub(in crate::win) fn served(module: &str) -> bool {
-    crate::win::api::Dll::named(module).is_some_and(|dll| dll.tables().iter().any(|apis| !apis.is_empty()))
+    crate::win::api::Dll::named(module).is_some()
         || super::dynamic::CLASS_DLLS.iter().any(|class| class.name == module)
         || super::dynamic::named_dll(module).is_some()
 }

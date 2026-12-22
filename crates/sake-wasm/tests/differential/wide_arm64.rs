@@ -75,25 +75,44 @@ fn an_arm64_loop_runs_many_rounds_in_one_call() {
     }
 }
 
-/// 組の書き込みは 16 バイトを一度に書く: 表に載った頁の中なら import を呼ばず、頁をまたぐものは一度だけ呼び、半分だけ書けることは無い。
+/// X0 が `addr` を指す命令 `word` 一つの module を動かし、参照実行器と比べる。返った理由と、import を呼んだ数。
+fn once(word: u32, addr: u64, table: Table) -> (Code, usize) {
+    let mut case = program(&[word], 0);
+    case.cpu.set(x(0), Size::X, addr);
+    let block = simplify(&lifted::<Arm64>(&case));
+    let mut loaded = Loaded::new(&Engine::default(), &Head::new(), &block, &case, table);
+    let (code, _) = compare("一つの命令", &mut loaded, &block, &case, 1);
+    (code, loaded.store.data().calls)
+}
+
+/// 組の書き込みは 16 バイトか 32 バイトを一度に書く: 表に載った頁の中なら import を呼ばず、頁をまたぐものは一度だけ呼び、半分だけ書けることは無い。
 #[test]
 fn arm64_pair_stores_are_one_access() {
-    let (engine, head) = (Engine::default(), Head::new());
-    // stp x2,x3,[x0]
-    for (addr, table, calls, code) in [
-        (DATA, Table::Full, 0, Code::Next),
-        (DATA + 0xFF0, Table::Full, 0, Code::Next),
-        (DATA + 0xFF1, Table::Full, 1, Code::Next),
-        (DATA, Table::Empty, 1, Code::Next),
-        (READ_ONLY - 8, Table::Full, 1, Code::Interpret),
-        (CODE + 0x100, Table::Full, 1, Code::Next),
-    ] {
-        let mut case = program(&[0xA900_0C02], 0);
-        case.cpu.set(x(0), Size::X, addr);
-        let block = simplify(&lifted::<Arm64>(&case));
-        let mut loaded = Loaded::new(&engine, &head, &block, &case, table);
-        assert_eq!(compare("組の書き込み", &mut loaded, &block, &case, 1).0, code, "{addr:#x} {table:?}");
-        assert_eq!(loaded.store.data().calls, calls, "{addr:#x} {table:?}");
+    // stp x2,x3,[x0]; stp q2,q3,[x0]
+    for (word, bytes) in [(0xA900_0C02, 16), (0xAD00_0C02, 32)] {
+        for (addr, table, calls, code) in [
+            (DATA, Table::Full, 0, Code::Next),
+            (DATA + 0x1000 - bytes, Table::Full, 0, Code::Next),
+            (DATA + 0x1001 - bytes, Table::Full, 1, Code::Next),
+            (DATA, Table::Empty, 1, Code::Next),
+            (READ_ONLY - bytes / 2, Table::Full, 1, Code::Interpret),
+            (CODE + 0x100, Table::Full, 1, Code::Next),
+        ] {
+            assert_eq!(once(word, addr, table), (code, calls), "{word:#x} {addr:#x} {table:?}");
+        }
+    }
+}
+
+/// 札 (番地の上の 8 ビット) のある番地の読み書きも、参照実行器へ戻らずに、札を除いた番地で終わる。OS の番地 (ビット 55 が 1) は完了しない。
+#[test]
+fn tagged_arm64_addresses_stay_in_the_block() {
+    // ldr x2,[x0]; stp x2,x3,[x0]; ldr q2,[x0]; stp q2,q3,[x0]
+    for word in [0xF940_0002, 0xA900_0C02, 0x3DC0_0002, 0xAD00_0C02] {
+        for (tag, code) in [(0x5A << 56, Code::Next), (0xFF << 56, Code::Next), (1 << 55, Code::Interpret), (0xFF80 << 48, Code::Interpret)] {
+            for table in [Table::Empty, Table::Full] {
+                assert_eq!(once(word, tag | DATA, table).0, code, "{word:#x} {tag:#x} {table:?}");
+            }
+        }
     }
 }
 

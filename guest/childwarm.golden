@@ -1,0 +1,7 @@
+childwarm: start
+parent.first=0x00000000
+parent.second=0x000004d2
+create=0x00000001
+child=0x000004d2
+parent.third=0x000004d2
+childwarm: end

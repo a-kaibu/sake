@@ -23,6 +23,7 @@
 /// let _ = sake::win::error::WinError(998);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(kani, derive(kani::Arbitrary))]
 pub struct WinError(u32);
 
 impl WinError {
@@ -102,6 +103,8 @@ impl WinError {
     pub const CAN_NOT_COMPLETE: WinError = WinError(1003);
     /// ERROR_GEN_FAILURE
     pub const GEN_FAILURE: WinError = WinError(31);
+    /// ERROR_SIGNAL_REFUSED
+    pub const SIGNAL_REFUSED: WinError = WinError(156);
     /// ERROR_INSUFFICIENT_BUFFER
     pub const INSUFFICIENT_BUFFER: WinError = WinError(122);
     /// ERROR_CALL_NOT_IMPLEMENTED
@@ -120,12 +123,22 @@ impl WinError {
     pub const DIR_NOT_EMPTY: WinError = WinError(145);
     /// ERROR_ALREADY_EXISTS
     pub const ALREADY_EXISTS: WinError = WinError(183);
+    /// ERROR_BUFFER_OVERFLOW (GetComputerNameW の足りない入れ物、guest/wideenv.golden の computer.short)
+    pub const BUFFER_OVERFLOW: WinError = WinError(111);
     /// ERROR_ENVVAR_NOT_FOUND
     pub const ENVVAR_NOT_FOUND: WinError = WinError(203);
-    /// ERROR_FILENAME_EXCED_RANGE (畳む前の長さが MAX_PATH に収まらない名前、guest/fullname.golden)
+    /// ERROR_FILENAME_EXCED_RANGE (畳む前の長さが MAX_PATH に収まらない名前、guest/fullname.golden。PathCanonicalize の収まらない道筋、guest/pathjoin.golden)
     pub const FILENAME_EXCED_RANGE: WinError = WinError(206);
     /// NTE_BAD_HASH_STATE (値を取り出したハッシュにデータを足す)
     pub const BAD_HASH_STATE: WinError = WinError(0x8009_000C);
+    /// NTE_BAD_FLAGS (提供者を取る・解放する知らない旗、guest/cryptw.golden)
+    pub const BAD_FLAGS: WinError = WinError(0x8009_0009);
+    /// NTE_BAD_PROV_TYPE (範囲の外の提供者の種類、guest/cryptw.golden)
+    pub const BAD_PROV_TYPE: WinError = WinError(0x8009_0014);
+    /// NTE_PROV_TYPE_NOT_DEF (既定の提供者の無い種類、guest/cryptw.golden)
+    pub const PROV_TYPE_NOT_DEF: WinError = WinError(0x8009_0017);
+    /// NTE_KEYSET_NOT_DEF (機械に無い提供者の名前、guest/cryptw.golden)
+    pub const KEYSET_NOT_DEF: WinError = WinError(0x8009_0019);
     /// ERROR_MORE_DATA
     pub const MORE_DATA: WinError = WinError(234);
     /// ERROR_CANNOT_COPY (GetUserDefaultLocaleName の足りない入れ物、guest/lcdump.golden の user_name.short)
@@ -188,6 +201,8 @@ impl WinError {
     }
     /// ERROR_NOT_A_REPARSE_POINT
     pub const NOT_A_REPARSE_POINT: WinError = WinError(4390);
+    /// ERROR_INVALID_DATA
+    pub const INVALID_DATA: WinError = WinError(13);
     /// ERROR_FILE_INVALID (空のファイルの LoadCursorFromFileA、guest/curfile.golden の empty)
     pub const FILE_INVALID: WinError = WinError(1006);
     /// ERROR_INVALID_FLAGS
@@ -218,6 +233,10 @@ impl WinError {
     pub const MENU_ITEM_NOT_FOUND: WinError = WinError(1456);
     /// ERROR_INVALID_CURSOR_HANDLE
     pub const INVALID_CURSOR_HANDLE: WinError = WinError(1402);
+    /// ERROR_ALREADY_FIBER
+    pub const ALREADY_FIBER: WinError = WinError(1280);
+    /// ERROR_ALREADY_THREAD
+    pub const ALREADY_THREAD: WinError = WinError(1281);
     /// ERROR_INVALID_ACCEL_HANDLE
     pub const INVALID_ACCEL_HANDLE: WinError = WinError(1403);
     /// ERROR_CANNOT_FIND_WND_CLASS
@@ -234,6 +253,12 @@ impl WinError {
     pub const CONTROL_ID_NOT_FOUND: WinError = WinError(1421);
     /// ERROR_INVALID_INDEX
     pub const INVALID_INDEX: WinError = WinError(1413);
+    /// ERROR_INVALID_TASK_NAME: 登録の無い仕事の名前。
+    pub const INVALID_TASK_NAME: WinError = WinError(1550);
+    /// ERROR_INVALID_TASK_INDEX: 渡していない仕事の組の番号。
+    pub const INVALID_TASK_INDEX: WinError = WinError(1551);
+    /// ERROR_THREAD_ALREADY_IN_TASK: スレッドが既に仕事に入っている。
+    pub const THREAD_ALREADY_IN_TASK: WinError = WinError(1552);
     /// ERROR_NO_SYSTEM_RESOURCES
     pub const NO_SYSTEM_RESOURCES: WinError = WinError(1450);
     /// ERROR_NO_TOKEN (SHGetSpecialFolderPathA が成功しても残す。guest/krkrpaths.golden)
@@ -246,10 +271,22 @@ impl WinError {
     pub const RESOURCE_TYPE_NOT_FOUND: WinError = WinError(1813);
     /// ERROR_RESOURCE_NAME_NOT_FOUND (その名前の資源が無い)。
     pub const RESOURCE_NAME_NOT_FOUND: WinError = WinError(1814);
+    /// WSAEFAULT (guest/sockend.golden の nodelay.set_null、NULL の文字列の inet_addr。guest/netaddr.golden の null)。
+    pub const WSA_FAULT: WinError = WinError(10014);
+    /// WSAEINVAL (guest/sockopen.golden の unspecified)
+    pub const WSA_INVALID: WinError = WinError(10022);
+    /// WSAENOTSOCK (guest/sockend.golden の closed)
+    pub const WSA_NOT_SOCKET: WinError = WinError(10038);
+    /// WSAEPROTONOSUPPORT (guest/sockopen.golden の bad.protocol)
+    pub const WSA_PROTOCOL_NOT_SUPPORTED: WinError = WinError(10043);
+    /// WSAESOCKTNOSUPPORT (guest/sockopen.golden の bad.kind)
+    pub const WSA_KIND_NOT_SUPPORTED: WinError = WinError(10044);
+    /// WSAEAFNOSUPPORT (guest/sockopen.golden の bad.family)
+    pub const WSA_FAMILY_NOT_SUPPORTED: WinError = WinError(10047);
+    /// WSAENOTCONN (guest/sockopen.golden の peer)
+    pub const WSA_NOT_CONNECTED: WinError = WinError(10057);
     /// ERROR_RESOURCE_ENUM_USER_STOP (資源の列挙を呼び戻しが止めた。ExtractIconA が番号のアイコンで列挙を止める)。
     pub const RESOURCE_ENUM_USER_STOP: WinError = WinError(15106);
-    /// WSAEFAULT (NULL の文字列の inet_addr。guest/netaddr.golden の null)
-    pub const WSA_FAULT: WinError = WinError(10014);
     /// WSANOTINITIALISED (WSAStartup の前か、全て WSACleanup した後の WSACleanup。guest/wsastart.golden)
     pub const WSA_NOT_INITIALISED: WinError = WinError(10093);
 }

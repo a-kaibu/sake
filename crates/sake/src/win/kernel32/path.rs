@@ -10,6 +10,9 @@
 //! 移る。始めは `C:\`) から読む (guest/curdir.golden)。それ以外の形は、エラーコードが
 //! 決まっているものはそれを、決めていないものは対応範囲の外であることを返す。
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::win::cases::Kernel32Case;
 use crate::host::{HostPath, fold_code_point};
 use crate::text::{CodePoint, Wide, Wtf8};
@@ -230,11 +233,41 @@ pub fn resolve_wide(text: &Wide, current: &HostPath) -> Result<HostPath, PathErr
     resolve_units(text.units(), current)
 }
 
+/// 名前の部分の長さの上限 (NTFS の 255 単位)。
+const MAX_PART_UNITS: usize = 255;
+
+/// 区切りで終わる検索の名前の、答えを測った最後の部分の長さの上限 (255 単位の部分の後の区切りは別のエラーになる)。
+const MEASURED_PART_UNITS: usize = 247;
+
+/// ドライブを除いた名前 `rest` に現在のディレクトリ `current` をつないだ、畳む前の長さが MAX_PATH に収まるか。
+///
+/// # 契約
+/// - 後: 区切りで始まれば `C:` の後、他は現在のディレクトリと区切りの後につないだ長さが 259 単位以下か (`.` と `..` も数える、guest/attrlong.golden) @test(sake::path path::names_over_max_path_are_counted_before_folding) @test(sake::guests attrlong::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (長さを足すだけ)
+#[flux_rs::spec(fn(&[u16], &HostPath) -> bool)]
+fn within_max_path(rest: &[u16], current: &HostPath) -> bool {
+    let place = current.parts().iter().fold(0usize, |length, part| length.saturating_add(1).saturating_add(part.to_units().len()));
+    joined_fits(rest.len(), rest.first().copied().is_some_and(separator), place)
+}
+
+/// ドライブを除いた長さ `rest` の名前 (`rooted` なら区切りで始まる) を、ドライブを除いた長さ `place` の現在のディレクトリにつないで MAX_PATH に収まるか。
+///
+/// # 契約
+/// - 後: `C:` と、区切りで始まらなければ現在のディレクトリと区切りを足した長さが 259 単位以下 @kani(path_joined_fits) @test(sake::path path::names_over_max_path_are_counted_before_folding)
+///
+/// 篩型で絞らない: 長さはどの値でも (足すだけで、溢れれば収まらない)
+#[flux_rs::spec(fn(usize, bool, usize) -> bool)]
+const fn joined_fits(rest: usize, rooted: bool, place: usize) -> bool {
+    let before = if rooted { 2 } else { place.saturating_add(3) };
+    rest.saturating_add(before) <= MAX_PATH_CHARS
+}
+
 /// 空でない名前 (UTF-16 の単位の並び) `text` を、現在のディレクトリ `current` から解釈する。区切りと意味を持つ
 /// 文字は ASCII なので、単位の並びのまま分ける (サロゲートの対を分けない)。
 ///
 /// # 契約
-/// - 拒む: `resolve` と同じ (使えない文字と、途中の部分のコロンは INVALID_NAME @test(sake::guests d3dfiles::the_default_host_matches_windows)、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない)
+/// - 拒む: `resolve` と同じ (使えない文字と 255 単位を超える部分は INVALID_NAME、[`within_max_path`] でない名前、UNC、C: 以外のドライブ、ストリーム、点か空白で終わる、DOS のデバイスの名前は扱わない)
 /// - 後: `resolve` と同じ部分の並び @test(names_fold_dots_like_the_model)
 /// - 失敗: 何も変えない
 ///
@@ -254,6 +287,9 @@ fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError
         }
         _ => text,
     };
+    if !within_max_path(rest, current) {
+        return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
+    }
     let mut parts: Vec<Wtf8> = if rest.first().copied().is_some_and(separator) { Vec::new() } else { current.parts().to_vec() };
     // 終わりの部分の点と空白は、名前に入らない (guest/fullname.golden・guest/d3dfiles.golden)。
     let last = rest.iter().rposition(|unit| separator(*unit)).map_or(0, |at| at.saturating_add(1));
@@ -266,7 +302,7 @@ fn resolve_units(text: &[u16], current: &HostPath) -> Result<HostPath, PathError
                 parts.pop();
             }
             _ => {
-                if part.iter().any(|unit| forbidden(*unit)) {
+                if part.len() > MAX_PART_UNITS || part.iter().any(|unit| forbidden(*unit)) {
                     return Err(PathError::Guest(WinError::INVALID_NAME));
                 }
                 if matches!(part.last(), Some(&(DOT | SPACE))) {
@@ -335,7 +371,7 @@ pub fn encode_name(name: &Wtf8, code_page: CodePage) -> Result<Vec<u8>, PathErro
 /// 単位 `units` と終わりの 0 の、ゲストへ書くバイト。
 ///
 /// # 契約
-/// - 後: 各単位の下位・上位のバイトの後に 0 が二つ @test(sake::guests fullpathw::the_default_host_matches_windows)
+/// - 後: 各単位の下位・上位のバイトの後に 0 が二つ @test(sake::guests fullpathw::the_default_host_matches_windows) @test(sake::guests wideenv::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (並べるだけ)
 #[flux_rs::spec(fn(&[u16]) -> Vec<u8>)]
@@ -401,7 +437,7 @@ pub fn search(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Se
 /// FindFirstFileW の名前 (UTF-16 の単位の並び) `text` を、探すディレクトリと型紙に分ける。
 ///
 /// # 契約
-/// - 拒む: 空の名前は PATH_NOT_FOUND、区切りで終わる名前は INVALID_PARAMETER (ゲストへ返す、guest/findfile.golden と guest/findfilew.golden の empty_pattern・trailing)。ディレクトリの部分は `resolve` と同じ。型紙の `*`・`?` 以外の使えない文字、コロン、点か空白で終わる型紙、`.`・`..` だけの型紙、区切りの無い `C:` の名前は扱わない
+/// - 拒む: 空の名前は PATH_NOT_FOUND、現在のディレクトリとつないで MAX_PATH を超える名前は PATH_NOT_FOUND、区切りで終わる名前と 255 単位を超える型紙は INVALID_PARAMETER (ゲストへ返す、guest/attrlong.golden と guest/findfile.golden と guest/findfilew.golden の empty_pattern・trailing)。ディレクトリの部分は `resolve` と同じ。247 単位を超える部分の後の区切り、型紙の `*`・`?` 以外の使えない文字、コロン、点か空白で終わる型紙、`.`・`..` だけの型紙、区切りの無い `C:` の名前は扱わない
 /// - 後: 最後の区切りまでを `resolve` で解釈したディレクトリ (区切りが無ければ現在のディレクトリ) と、その後ろの型紙 @test(search_names_split_like_windows) @test(sake::guests findfilew::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(search_names_split_like_windows)
 ///
@@ -409,6 +445,10 @@ pub fn search(name: &[u8], code_page: CodePage, current: &HostPath) -> Result<Se
 #[flux_rs::spec(fn(&[u16], &HostPath) -> Result<Search, PathError>)]
 pub fn search_units(text: &[u16], current: &HostPath) -> Result<Search, PathError> {
     if text.is_empty() {
+        return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
+    }
+    let rest = if text.get(1) == Some(&COLON) { text.get(2..).unwrap_or_default() } else { text };
+    if !within_max_path(rest, current) {
         return Err(PathError::Guest(WinError::PATH_NOT_FOUND));
     }
     // 最後の区切りの後ろが型紙、前がディレクトリ (区切りが無ければ全てが型紙)。
@@ -423,7 +463,10 @@ pub fn search_units(text: &[u16], current: &HostPath) -> Result<Search, PathErro
         None if text.get(1) == Some(&COLON) => return Err(PathError::Unsupported(Kernel32Case::DriveWithoutSeparator)),
         None => current.clone(),
     };
-    if pattern.is_empty() {
+    if pattern.is_empty() && dir.parts().last().is_some_and(|part| part.to_units().len() > MEASURED_PART_UNITS) {
+        return Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
+    }
+    if pattern.is_empty() || pattern.len() > MAX_PART_UNITS {
         return Err(PathError::Guest(WinError::INVALID_PARAMETER));
     }
     if pattern.iter().any(|unit| *unit != STAR && *unit != QUESTION && forbidden(*unit)) || pattern.contains(&COLON) {

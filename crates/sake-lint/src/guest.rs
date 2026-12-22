@@ -168,14 +168,35 @@ pub(crate) fn depth_without_entry(repo: &mut Repo) {
     repo.edit(DEPTH_GUEST, |text| text.replace("movl %esp, _here", "movl %ebp, _here"));
 }
 
-/// SEH のゲストの約束 ([`seh_images`] と [`unwind_saves`])。
+/// SEH のゲストの約束 ([`seh_images`]・[`unwind_saves`]・[`stack_registrations`])。
 pub fn seh(repo: &Repo, report: &mut Report) {
     seh_images(repo, report);
     unwind_saves(repo, report);
+    stack_registrations(repo, report);
 }
 
-/// SEH のハンドラを積む呼び出し (guest/seh.h)。
-const ATTEMPT: &str = "attempt(&";
+/// SEH の登録はスタックに置く: Windows はスタックの範囲の外の登録を壊れた連なりとして、ハンドラを呼ばずにプロセスを終わらせる
+/// (guest/dwrite.h の最初の版は静的な登録で、例外を捕まえられなかった)。
+fn stack_registrations(repo: &Repo, report: &mut Report) {
+    for suffix in [".c", ".h"] {
+        for (path, text) in repo.under(GUEST_DIR, suffix) {
+            for (at, line) in text.lines().enumerate() {
+                let global = line.starts_with("Registration ") && line.ends_with(';');
+                if global || line.trim_start().starts_with("static Registration ") {
+                    report.add(path, at.saturating_add(1), "SEH の登録をスタックの外に置く (Windows がハンドラを呼ばない): 関数の自動変数にする");
+                }
+            }
+        }
+    }
+}
+
+/// 自己試験: 例外を捕まえる登録を静的な変数にする。
+pub(crate) fn static_registration(repo: &mut Repo) {
+    repo.edit("guest/dwrite.h", |text| text.replacen("    Registration ", "    static Registration ", 1));
+}
+
+/// SEH のハンドラを積む書き方: guest/seh.h の呼び出し、clang の `__try`、C++ の例外 (guest/cxxlink.h)。
+const REGISTERS: [&str; 3] = ["attempt(&", "__try {", "#include \"cxxlink.h\""];
 /// 自分で SafeSEH の表を作る印と、NO_SEH の像を確かめる印。
 const OWN_TABLE: &str = ".safeseh ";
 const NO_SEH_IMAGE: &str = "IMAGE_DLLCHARACTERISTICS_NO_SEH";
@@ -188,7 +209,7 @@ fn seh_images(repo: &Repo, report: &mut Report) {
         report.add(GUESTS_TOML, 1, "safeseh = false のゲストが無い");
     }
     for (path, text) in repo.under(GUEST_DIR, ".c") {
-        if !text.contains(ATTEMPT) {
+        if !REGISTERS.into_iter().any(|how| text.contains(how)) {
             continue;
         }
         let name = path.trim_start_matches(GUEST_DIR).trim_end_matches(".c");
@@ -204,6 +225,16 @@ fn seh_images(repo: &Repo, report: &mut Report) {
 /// 自己試験: 続けられない例外のゲストを既定の /SAFESEH で作る。
 pub(crate) fn default_safeseh(repo: &mut Repo) {
     repo.edit(GUESTS_TOML, |text| text.replace("(`guest/sehrefuse.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/sehrefuse.c`)。\"\ngolden = true\n"));
+}
+
+/// 自己試験: C++ の例外のゲストを、既定の /SAFESEH で作る。
+pub(crate) fn default_cxx(repo: &mut Repo) {
+    repo.edit(GUESTS_TOML, |text| text.replace("(`guest/cxx.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/cxx.c`)。\"\ngolden = true\n"));
+}
+
+/// 自己試験: `__try` を使うゲストを、既定の /SAFESEH で作る。
+pub(crate) fn default_try(repo: &mut Repo) {
+    repo.edit(GUESTS_TOML, |text| text.replace("(`guest/purecall.c`)。\"\ngolden = true\nsafeseh = false\n", "(`guest/purecall.c`)。\"\ngolden = true\n"));
 }
 
 /// RtlUnwind の宣言 (guest/seh.h)。

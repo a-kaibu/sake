@@ -338,17 +338,31 @@ fn register_text(api: &'static str, ctx: &mut Ctx<'_, '_, User>, text: Vec<u8>) 
     if text.is_empty() {
         return Ok(Reply::Return(0));
     }
+    message_number(api, ctx, text).map(Reply::Return)
+}
+
+/// 名前 `text` の、user32 の表の番号。
+///
+/// # 契約
+/// - 拒む: 255 バイトを超えるか ASCII でない名前、クラスと同じ名前なら `End`。番号が尽きれば `Limit`
+/// - 後: 大文字と小文字を区別しない同じ名前には同じ番号、新しい名前には user32 の表の新しい番号 @test(the_atoms_scenario_translated_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 名前はどの長さでも (長さは中で確かめる)
+#[flux_rs::spec(fn(&str, &mut Ctx<User>, Vec<u8>) -> Result<u32, End>)]
+pub(super) fn message_number(api: &'static str, ctx: &mut Ctx<'_, '_, User>, text: Vec<u8>) -> Result<u32, End> {
     if text.len() > MESSAGE_NAME_MAX || !text.is_ascii() {
         return Err(unsupported(api, User32Case::NameOver255BytesOrNonAscii));
     }
     let key = class_key(text.clone());
     if let Some(registered) = ctx.dll().messages.get(&key) {
-        return Ok(Reply::Return(u32::from(registered.atom)));
+        return Ok(u32::from(registered.atom));
     }
     if ctx.dll().local.classes.values().any(|class| class.key == key) {
         return Err(unsupported(api, User32Case::ClassNameSameAsWindow));
     }
     let atom = ctx.dll_mut().take_atom().ok_or(End::Limit(kome::Resource::HostMemory))?;
     ctx.dll_mut().messages.insert(key, Registered { atom, name: text });
-    Ok(Reply::Return(u32::from(atom)))
+    Ok(u32::from(atom))
 }

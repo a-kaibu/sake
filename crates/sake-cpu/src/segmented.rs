@@ -214,7 +214,7 @@ impl Segments {
 /// セグメントのある CPU の状態。EIP は CS の中の位置 (線形番地ではない)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SegCpu {
-    /// 平らな実行器と共通の状態 (整数のレジスタ、x87、SSE)。FS・GS の基底の欄は使わない。
+    /// 平らな実行器と共通の状態 (整数のレジスタ、x87、SSE)。FS・GS の基底とセレクターの欄は使わない。
     pub cpu: Cpu,
     /// セグメントのレジスタ。
     pub segments: Segments,

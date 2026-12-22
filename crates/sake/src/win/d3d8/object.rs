@@ -554,7 +554,7 @@ fn destroy(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<
         }
         Kind::Surface(image) => match image.place {
             Place::Guest(base) => Some(base),
-            Place::Host(_) | Place::Depth => None,
+            Place::Host(_) | Place::Depth(_) => None,
         },
         Kind::Texture(texture) => {
             for level in texture.handed.into_values() {

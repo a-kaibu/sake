@@ -16,7 +16,8 @@
 //! 返り値は [`Code`] の番号。ブロックを選んで動かすのは [`dispatch`]。
 
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
-use sake_ssa::ir::{Bin, Block, Node, Step, Value, Wide};
+use sake_ssa::ir::vector::Packed;
+use sake_ssa::ir::{Bin, Block, Node, Step, V128, Value, Wide};
 use sake_ssa::isa::{Entry, Isa, LazyFlags, Statepoint, Word};
 use wasm_encoder::{BlockType, Instruction};
 
@@ -25,14 +26,18 @@ use crate::body::Body;
 use crate::plan::{alloc_flags, inlined, order, reach, repeats, short_of};
 
 pub mod abi;
+pub mod adapter;
 pub mod arm64;
 pub mod dispatch;
 mod fast;
 pub mod head;
+mod places;
+mod vector;
 mod writer;
 pub mod x64;
 
-use self::writer::{Closing, WORDS, Writer};
+use self::places::{Places, WORDS};
+use self::writer::{Closing, Writer};
 
 /// 作用の、Wasm にするときの形。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,6 +46,11 @@ pub enum Act {
     Load {
         /// 大きさ。
         size: Size,
+        /// 番地。
+        addr: Value,
+    },
+    /// 16 バイト読む。128 ビットの値を返す。
+    LoadVector {
         /// 番地。
         addr: Value,
     },
@@ -67,6 +77,10 @@ pub enum Data {
     One(Size, Value),
     /// 続く 8 バイト二つ (番地の小さい側から)。全てを書くか、何も書かない。
     Two([Value; 2]),
+    /// 128 ビットの値。
+    Vector(V128),
+    /// 続く 128 ビットの値二つ (番地の小さい側から)。全てを書くか、何も書かない。
+    Pair([V128; 2]),
 }
 
 /// 一つの値の読み書きの大きさ。
@@ -103,12 +117,16 @@ impl Size {
 pub trait Target: Isa {
     /// 命令の後の状態のうち、フラグと次の番地の他の (入口の状態, 値) の列。
     type Outs: Iterator<Item = (Self::Input, Value)>;
-    /// 入口の状態の欄の数 ([`Target::slot`] の値の上限)。
+    /// 一語の入口の状態の欄の数。一語の欄は初めに並ぶ。
+    const WORDS: u32;
+    /// 入口の状態の欄の数 ([`Target::slot`] の値の上限)。128 ビットの入口の状態は続く欄を二つ使う。
     const SLOTS: u32;
-    /// 入口の状態 `input` を置く、状態の記憶の欄の番号 ([`abi::slot`])。
+    /// 番地の上の 8 ビット (札) を、CPU が読み書きの番地に使わないか。使わないなら、頁の表に無い番地は札を除いて import へ渡す。
+    const TAGS: bool;
+    /// 入口の状態 `input` を置く、状態の記憶の欄の番号 ([`abi::slot`])。128 ビットなら二つのうちの初めのもの。
     ///
     /// # 契約
-    /// - 後: 入口の状態ごとに違う、[`Target::SLOTS`] 未満の番号 @test(x64_modules_run_the_same_as_the_reference)
+    /// - 後: 入口の状態ごとに違う、[`Target::SLOTS`] 未満 (一語なら [`Target::WORDS`] 未満) の番号 @test(x64_modules_run_the_same_as_the_reference)
     ///
     /// 篩型で絞らない: 上限は CPU の種類ごとの定数で、特性の篩型には書けない
     #[flux_rs::spec(fn(Self::Input) -> u32)]
@@ -123,6 +141,11 @@ pub trait Target: Isa {
     /// # 契約
     /// - 後: `effect` と同じ意味の [`Act`] @test(x64_modules_run_the_same_as_the_reference)
     fn act(effect: Self::Effect) -> Act;
+    /// 128 ビットの値の演算の形。
+    ///
+    /// # 契約
+    /// - 後: `op` と同じ演算 @test(every_vector_operation_runs_the_same_in_wasm)
+    fn packed(op: Self::Lanes) -> Packed;
 }
 
 /// Wasm の一つの命令では書けない演算。ブロックは `env.compute(番号, a, b, c)` で呼び、答え ([`answer`]) は sake-ssa の
@@ -216,10 +239,10 @@ pub fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>>
     let times = block.checked_times()?;
     let last = *block.steps.last()?;
     let count = u32::try_from(block.steps.len()).ok()?;
-    let values = u32::try_from(block.nodes.len()).ok()?;
     let loops = repeats(block, last.after().next());
     let kept = kept(block, &last, loops);
-    let reads_flags = reads_entry_flags(block, &kept);
+    let mut reached = exits_reach(block, &kept);
+    let reads_flags = reads(block, &reached, M::Input::FLAGS);
     let closing = if loops { closing(block, &last, reads_flags) } else { Closing::Kept };
     let mut roots = uses(block, &kept, &last);
     if let Closing::Value(value) = closing {
@@ -239,8 +262,16 @@ pub fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>>
             *slot = Some(at);
         }
     }
-    let mut writer = Writer { block, code: Body::with_capacity(block.nodes.len().saturating_mul(16)), done: alloc_flags(block.nodes.len()), order: order(&main, &times), next: 0, inline, loaded, kept, loops, closing };
-    writer.begin(reads_flags);
+    for (slot, main) in reached.iter_mut().zip(&main) {
+        *slot |= *main;
+    }
+    let needs = |input: M::Input| reads(block, &reached, input) || if input == M::Input::FLAGS { closing != Closing::Kept } else { !keeps::<M>(&kept, input) };
+    let used: Vec<bool> = reached.iter().zip(&inline).map(|(reached, inline)| *reached && !*inline).collect();
+    let places = Places::new(block, &used, needs)?;
+    let entries: Vec<M::Input> = M::Input::all().filter(|input| needs(*input)).collect();
+    let counts = places.counts;
+    let mut writer = Writer { block, places, code: Body::with_capacity(block.nodes.len().saturating_mul(16)), done: alloc_flags(block.nodes.len()), order: order(&main, &times), next: 0, inline, loaded, kept, loops, closing };
+    writer.begin(&entries, reads_flags);
     writer.op(Instruction::Block(BlockType::Empty));
     writer.op(Instruction::Loop(BlockType::Empty));
     short_of(&mut writer, count);
@@ -262,8 +293,7 @@ pub fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>>
     writer.op(Instruction::End);
     writer.exit(None, 0, Code::Short);
     writer.op(Instruction::End);
-    let locals = M::SLOTS.checked_add(2)?.checked_add(values)?;
-    Some(crate::emit::wrap_with(head.bytes(), &writer.code, WORDS, false, (locals, 0), (0, 0)))
+    Some(crate::emit::wrap_with(head.bytes(), &writer.code, WORDS, false, counts, (0, 0)))
 }
 
 /// 欄ごとに、最後の statepoint が入口の値のまま残すか。周を繰り返さなければ、どの抜け道でも記憶の欄は入口の値なので、全て真。
@@ -271,7 +301,7 @@ pub fn module<M: Target>(head: &head::Head, block: &Block<M>) -> Option<Vec<u8>>
 /// # 契約
 /// - 後: 欄の数の長さで、`loops` が偽か、`last` の後の値がその欄の入口の値なら真
 fn kept<M: Target>(block: &Block<M>, last: &Step<M>, loops: bool) -> Vec<bool> {
-    let mut kept = M::Input::all().map(|_| true).collect::<Vec<bool>>();
+    let mut kept: Vec<bool> = (0..M::SLOTS).map(|_| true).collect();
     if loops {
         for (input, value) in M::outs(last.after()) {
             if let Some(slot) = usize::try_from(M::slot(input)).ok().and_then(|at| kept.get_mut(at)) {
@@ -318,21 +348,43 @@ pub(crate) fn uses<M: Target>(block: &Block<M>, kept: &[bool], step: &Step<M>) -
 /// 篩型で絞らない: 印の長さはどの値でも (調べるだけ)
 #[flux_rs::spec(fn<M>(&Block<M>, &[bool], M::Input, Value) -> bool)]
 pub(crate) fn stays<M: Target>(block: &Block<M>, kept: &[bool], input: M::Input, value: Value) -> bool {
-    block.node(value) == Some(Node::Input(input)) && usize::try_from(M::slot(input)).ok().and_then(|at| kept.get(at)).copied().unwrap_or(false)
+    block.node(value) == Some(Node::Input(input)) && keeps::<M>(kept, input)
 }
 
-/// 作用か、どれかの命令の後の状態が、入口のフラグの値を使うか。
+/// 周が入口の状態 `input` の欄を変えないか。
 ///
 /// # 契約
-/// - 後: 作用と、全ての命令の後の状態を書くのに要る値から、入口のフラグに辿れれば真
+/// - 後: 周を繰り返しても入口の値のまま (`kept`) なら真
 ///
 /// 篩型で絞らない: 印の長さはどの値でも (調べるだけ)
-#[flux_rs::spec(fn<M>(&Block<M>, &[bool]) -> bool)]
-fn reads_entry_flags<M: Target>(block: &Block<M>, kept: &[bool]) -> bool {
+#[flux_rs::spec(fn<M>(&[bool], M::Input) -> bool)]
+pub(crate) fn keeps<M: Target>(kept: &[bool], input: M::Input) -> bool {
+    usize::try_from(M::slot(input)).ok().and_then(|at| kept.get(at)).copied().unwrap_or(false)
+}
+
+/// 作用か、どれかの命令の後の状態を書くのに要る値。
+///
+/// # 契約
+/// - 後: 値ごとに、作用と、全ての命令の後の状態を書くのに要る値から辿れれば真
+///
+/// 篩型で絞らない: 印の長さはどの値でも (調べるだけ)
+#[flux_rs::spec(fn<M>(&Block<M>, &[bool]) -> Vec<bool>)]
+fn exits_reach<M: Target>(block: &Block<M>, kept: &[bool]) -> Vec<bool> {
     let mut reached = alloc_flags(block.nodes.len());
     let operands = block.effects.iter().flat_map(|effect| sake_ssa::isa::Action::operands(*effect));
     reach(block, operands.chain(block.steps.iter().flat_map(|step| uses(block, kept, step))), &mut reached);
-    block.nodes.iter().zip(reached).any(|(node, reached)| reached && *node == Node::Input(M::Input::FLAGS))
+    reached
+}
+
+/// 印のある値の中に、入口の状態 `input` の値があるか。
+///
+/// # 契約
+/// - 後: 印 `reached` の真の値のどれかが `input` の入口の値なら真
+///
+/// 篩型で絞らない: 印の長さはどの値でも (調べるだけ)
+#[flux_rs::spec(fn<M>(&Block<M>, &[bool], M::Input) -> bool)]
+fn reads<M: Target>(block: &Block<M>, reached: &[bool], input: M::Input) -> bool {
+    block.nodes.iter().zip(reached).any(|(node, reached)| *reached && *node == Node::Input(input))
 }
 
 /// 周を繰り返すとき、次の周の入口のフラグをどう置くか。

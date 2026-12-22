@@ -219,3 +219,37 @@ fn dsound_caps_flags() {
     assert_eq!(caps & !0xC, flags & !0xC);
     assert_eq!(caps & 0x4, if flags & 1 != 0 { 0 } else { flags & 0x4 });
 }
+
+/// 長さは、元の長さ以上で 1 フレーム未満だけ長いフレームの倍数。フレームの大きさは再生できる形式の全て。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_frame_len() {
+    let bytes: u32 = kani::any();
+    for_blocks(|block| match super::frame::FrameLen::covering(bytes, block) {
+        Some(len) => {
+            let len = len.get();
+            assert!(len >= bytes && len - bytes < u32::from(block) && len % u32::from(block) == 0);
+        }
+        None => assert!(u64::from(bytes) + u64::from(block) > u64::from(u32::MAX)),
+    });
+}
+
+/// 位置は、元の位置以下で 1 フレーム未満だけ手前のフレームの倍数。
+#[kani::proof]
+#[kani::unwind(1)]
+fn dsound_frame_start() {
+    let position: u32 = kani::any();
+    for_blocks(|block| {
+        let start = super::frame::start(position, block);
+        assert!(start <= position && position - start < u32::from(block) && start % u32::from(block) == 0);
+    });
+}
+
+/// 再生できる形式 (モノラル・ステレオの 8・16 ビット) のフレームの大きさの一つで `check` を呼ぶ。
+fn for_blocks(check: impl Fn(u16)) {
+    match kani::any::<u8>() & 3 {
+        0 => check(1),
+        1 => check(2),
+        _ => check(4),
+    }
+}

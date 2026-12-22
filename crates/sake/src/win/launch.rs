@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::env::{Env, abi};
 use super::handles::{Handles, Object};
-use super::{Core, DEFAULT_STACK, GateTarget, TlsReason, Windows, modules, peb, records, state, user32, userland, winmm};
+use super::{Core, GateTarget, TlsReason, Windows, modules, peb, records, state, user32, userland, winmm};
 use crate::end::{End, Unsupported};
 use abi::Guest;
 use crate::guest::{PAGE, Va};
@@ -23,11 +23,11 @@ impl Core {
     ///
     /// # 契約
     /// - 後: kome のプロセス `process`、ゲストに見せるプロセス ID `pid` と親の `parent_pid` の、スレッドもハンドルも
-    ///   モジュールも無い核 (起こされ方の権利は `start`)。スタックの既定の大きさはイメージの予約 `stack_reserve` (0 なら 1 MiB) @test(sake::guests childproc::the_default_host_matches_windows)
+    ///   モジュールも無い核 (起こされ方の権利は `start`)。スレッドのスタックの大きさはイメージの `stack` で決まる @test(sake::guests childproc::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番号と大きさはどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(ProcessId, [u32; 2], u32, crate::run::CodePage, modules::Libraries, super::Rights) -> Core)]
-    pub(super) fn fresh(process: ProcessId, [pid, parent_pid]: [u32; 2], stack_reserve: u32, code_page: crate::run::CodePage, libraries: modules::Libraries, start: super::Rights) -> Core {
+    #[flux_rs::spec(fn(ProcessId, [u32; 2], crate::pe::StackSizes, crate::run::CodePage, modules::Libraries, super::Rights) -> Core)]
+    pub(super) fn fresh(process: ProcessId, [pid, parent_pid]: [u32; 2], stack: crate::pe::StackSizes, code_page: crate::run::CodePage, libraries: modules::Libraries, start: super::Rights) -> Core {
         Core {
             process,
             pid,
@@ -36,12 +36,13 @@ impl Core {
             handles: Handles::default(),
             files: Files::default(),
             watches: crate::svc::watches::Watches::default(),
+            cycles: crate::win::kernel32::cycles::Cycles::default(),
             patched_pages: BTreeSet::new(),
             threads: BTreeMap::new(),
             records: records::Records::new(super::main_thread_id(pid)),
             transfers: BTreeMap::new(),
             peb: Va::new(0),
-            default_stack: if stack_reserve == 0 { DEFAULT_STACK } else { stack_reserve },
+            stack,
             exit: None,
             exception: None,
             image_base: 0,
@@ -57,11 +58,77 @@ impl Core {
             clock_shown: None,
             message_filter: user32::filter::MessageFilter::default(),
             start,
+            deeds: super::companions::Deeds::default(),
+        }
+    }
+}
+
+/// 読んだ実行ファイル。
+#[derive(Debug)]
+pub enum Executable {
+    /// 32 ビットの PE。
+    Flat(Box<Image>),
+    /// 16 ビットの NE。
+    Segmented(Box<super::win16::Program>),
+}
+
+impl Executable {
+    /// 32 ビットのスタックの大きさ (予約の 0 は既定)。
+    ///
+    /// # 契約
+    /// - 後: PE なら頭の値、NE なら予約も確定も 0
+    ///
+    /// 篩型で絞らない: 値はファイルのまま
+    #[flux_rs::spec(fn(&Self) -> crate::pe::StackSizes)]
+    pub(super) const fn stack(&self) -> crate::pe::StackSizes {
+        match self {
+            Executable::Flat(image) => image.stack,
+            Executable::Segmented(_) => crate::pe::StackSizes { reserve: 0, commit: 0 },
         }
     }
 }
 
 impl Windows {
+    /// 動いているプロセス (核だけのもの) に、実行ファイル `image` を形に合わせて置く。
+    ///
+    /// # 契約
+    /// - 拒む: [`Windows::load_process`] と [`Windows::load_task`] の拒むものなら `End`
+    /// - 後: 最初のスレッドを実行待ちにする @test(sake::guests image::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 途中まで置いて止まる (後片付けは実行統括がプロセスごと行う)
+    ///
+    /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Executable, String, &[u16]) -> Result<(), End>)]
+    pub(super) fn load(&mut self, env: &mut Env<'_>, image: Executable, exe_path: String, command: &[u16]) -> Result<(), End> {
+        match image {
+            Executable::Flat(image) => self.load_process(env, *image, exe_path, command),
+            Executable::Segmented(program) => self.load_task(env, *program, exe_path, command),
+        }
+    }
+
+    /// 基底 `base` に置いた実行ファイルのプロセスに、PEB・実行ファイルのパス・コマンド行・標準のハンドルを置く。
+    ///
+    /// # 契約
+    /// - 拒む: 資源が尽きるか kome の失敗なら `End`
+    /// - 後: 埋めた PEB の番地 @test(sake::guests image::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 途中まで置いて止まる
+    ///
+    /// 篩型で絞らない: コマンド行はどの長さでも (ゲストへ写すだけ)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, String, &[u16]) -> Result<Va, End>)]
+    pub(super) fn place_environment(&mut self, env: &mut Env<'_>, base: Va, exe_path: String, command: &[u16]) -> Result<Va, End> {
+        let environment = self.system_page(env)?.map_err(End::Limit)?;
+        self.core.peb = environment;
+        self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
+
+        let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
+        for (slot, object) in self.kernel32.std_handles.iter_mut().zip(streams) {
+            *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
+        }
+        peb::fill(self.core.process, env, environment, base, self.kernel32.std_handles)?;
+        Ok(environment)
+    }
+
     /// 動いているプロセス (核だけのもの) に実行ファイルのイメージ `image` を置き、プロセスの環境を整えて、最初のスレッドを
     /// (TLS と DllMain の知らせを先に) 実行待ちにする。
     ///
@@ -82,6 +149,7 @@ impl Windows {
         self.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         self.core.image_handlers = core::mem::take(&mut image.handlers);
         self.core.image_size = image.size();
+        self.kernel32.console.begin(image.subsystem);
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
         let needed = self.beside_exe_imports(&image.imports);
@@ -104,19 +172,9 @@ impl Windows {
             self.core.tls = Some(tls);
         }
 
-        let environment = self.system_page(env)?.map_err(End::Limit)?;
-        self.core.peb = environment;
-        self.place_process_text(env, exe_path, command)?.map_err(End::Limit)?;
-
-        let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
-        for (slot, object) in self.kernel32.std_handles.iter_mut().zip(streams) {
-            *slot = self.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
-        }
-        peb::fill(process, env, environment, base, self.kernel32.std_handles)?;
-
+        let environment = self.place_environment(env, base, exe_path, command)?;
         let start = base.wrapping_add(entry);
-        // 受け手を借りたまま引数で同じ値の欄を読むと Flux が止まるので、先に写す。
-        let stack = self.core.default_stack;
+        let stack = super::stack::reservation(self.core.stack, super::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
         self.spawn(env, start, environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
         Ok(())
     }
@@ -154,7 +212,7 @@ impl Windows {
         super::kernel32::vm::block_unusable(env, process)?;
         let pid = self.procs.next_pid;
         self.procs.next_pid = pid.checked_add(super::PROCESS_ID_STRIDE).ok_or(End::Limit(kome::Resource::HostMemory))?;
-        let core = Core::fresh(process, [pid, self.core.pid], image.stack_reserve, self.core.code_page, modules::libraries(&[]), super::Rights { elevated: launch.elevated });
+        let core = Core::fresh(process, [pid, self.core.pid], image.stack, self.core.code_page, modules::libraries(&[]), super::Rights { elevated: launch.elevated });
         let (current_dir, environment) = (self.kernel32.current_dir.clone(), self.kernel32.environment.inherited());
 
         let mut parked = super::procs::Parked::fresh(core, self.procs.speakers);

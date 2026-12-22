@@ -9,19 +9,6 @@ use crate::inst::{Float, FloatOp, FloatUnary, Lane, Shape, ZeroTest};
 use crate::simd::{get, mask};
 use crate::state::{Cpu, Nzcv, Size};
 
-/// 形式の幅の要素。
-///
-/// # 契約
-/// - 後: 半精度なら H、単精度なら S、倍精度なら D
-#[flux_rs::spec(fn(Precision) -> Lane)]
-const fn lane_of(precision: Precision) -> Lane {
-    match precision {
-        Precision::Half => Lane::H,
-        Precision::Single => Lane::S,
-        Precision::Double => Lane::D,
-    }
-}
-
 /// 命令を実行する (PC は変えない)。
 ///
 /// # 契約
@@ -32,15 +19,15 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
     let mut env = Env { control: cpu.control, status: cpu.status };
     match inst {
         Float::Lanes { op, precision, count, rd, rn, rm } => {
-            let shape = Shape { lane: lane_of(precision), count };
+            let shape = Shape { lane: Lane::of(precision), count };
             lanewise(cpu, shape, (rd, rn, rm), |lanes| binary(op, precision, lanes, &mut env));
         }
         Float::Pairs { op, precision, count, rd, rn, rm } => {
-            let shape = Shape { lane: lane_of(precision), count };
+            let shape = Shape { lane: Lane::of(precision), count };
             pairwise(cpu, shape, (rd, rn, rm), |pair| binary(op, precision, pair, &mut env));
         }
         Float::Across { op, precision, count, rd, rn } => {
-            let lane = lane_of(precision);
+            let lane = Lane::of(precision);
             let mut value = cpu.vector(rn);
             let mut left = count;
             while left > 1 {
@@ -54,7 +41,7 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
             cpu.set_vector(rd, value);
         }
         Float::Fused { precision, negate_product, negate_addend, rd, rn, rm, ra } => {
-            let shape = Shape { lane: lane_of(precision), count: 1 };
+            let shape = Shape { lane: Lane::of(precision), count: 1 };
             let of = |reg| get(cpu.vector(reg), shape.lane, 0);
             let sign = |negate| if negate { precision.sign() } else { 0 };
             let (addend, a) = (of(ra) ^ sign(negate_addend), of(rn) ^ sign(negate_product));
@@ -62,7 +49,7 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
             cpu.set_vector(rd, u128::from(value));
         }
         Float::Unary { op, precision, count, rd, rn } => {
-            let shape = Shape { lane: lane_of(precision), count };
+            let shape = Shape { lane: Lane::of(precision), count };
             let n = cpu.vector(rn);
             let value = build(shape, |index| unary(op, precision, get(n, shape.lane, index), &mut env));
             cpu.set_vector(rd, value);
@@ -71,25 +58,25 @@ pub(super) fn execute(cpu: &mut Cpu, inst: Float) {
             let rounding = rounding.unwrap_or(env.control.rounding);
             let widens = to.bits() > from.bits();
             let n = half(high && widens, cpu.vector(rn));
-            let shape = Shape { lane: lane_of(to), count };
-            let value = build(shape, |index| fp::convert(from, to, get(n, lane_of(from), index), rounding, &mut env));
+            let shape = Shape { lane: Lane::of(to), count };
+            let value = build(shape, |index| fp::convert(from, to, get(n, Lane::of(from), index), rounding, &mut env));
             set_narrow(cpu, rd, high && !widens, value);
         }
         Float::Compare { precision, signal, rn, rm } => {
-            let of = |reg| get(cpu.vector(reg), lane_of(precision), 0);
+            let of = |reg| get(cpu.vector(reg), Lane::of(precision), 0);
             let order = fp::compare(precision, of(rn), rm.map_or(0, of), signal, &mut env);
             cpu.nzcv = flags(order);
         }
         Float::ConditionalCompare { precision, signal, cond, rn, rm, otherwise } => {
-            let of = |reg| get(cpu.vector(reg), lane_of(precision), 0);
+            let of = |reg| get(cpu.vector(reg), Lane::of(precision), 0);
             cpu.nzcv = if holds(cond, cpu.nzcv) { flags(fp::compare(precision, of(rn), of(rm), signal, &mut env)) } else { otherwise };
         }
         Float::Select { precision, cond, rd, rn, rm } => {
             let chosen = if holds(cond, cpu.nzcv) { rn } else { rm };
-            cpu.set_vector(rd, u128::from(get(cpu.vector(chosen), lane_of(precision), 0)));
+            cpu.set_vector(rd, u128::from(get(cpu.vector(chosen), Lane::of(precision), 0)));
         }
         Float::ToGpr { precision, to, rounding, rd, rn } => {
-            let value = fp::to_fixed(precision, get(cpu.vector(rn), lane_of(precision), 0), to, rounding, &mut env);
+            let value = fp::to_fixed(precision, get(cpu.vector(rn), Lane::of(precision), 0), to, rounding, &mut env);
             cpu.set(rd, Size::X, value);
         }
         Float::FromGpr { precision, from, rd, rn } => {

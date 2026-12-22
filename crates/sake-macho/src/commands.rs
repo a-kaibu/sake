@@ -1,6 +1,6 @@
 //! ロードコマンドの列: 区切り方と、メモリを作らないコマンドの決まり。
 
-use crate::Fault;
+use crate::{Fault, Registers};
 use crate::bytes::{long, word};
 
 /// `x86_THREAD_STATE64` の番号と、32 ビットで数えた大きさ。
@@ -33,8 +33,8 @@ pub(crate) enum Command<'a> {
 pub(crate) struct Start {
     /// 入口の番地 (0 もありうる)。
     pub entry: u64,
-    /// ファイルが決めるスタックの上端。0 なら決めていない。
-    pub stack: u64,
+    /// 入口とスタックの他も含めた、始めるときのレジスタ。
+    pub registers: Registers,
 }
 
 /// 一つのコマンドを読む。`body` は番号と大きさの後のバイト列。
@@ -110,7 +110,7 @@ pub(crate) fn split(bytes: &[u8], count: u32) -> Result<Vec<Command<'_>>, Fault>
 ///
 /// # 契約
 /// - 拒む: 状態が無い、途中で終わる、または `x86_THREAD_STATE64` でないものがあれば `Fault::Start`
-/// - 後: 最後の状態の入口とスタックの上端 @test(every_file_starts_as_on_macos)
+/// - 後: 最後の状態の入口とレジスタ @test(every_file_starts_as_on_macos)
 /// - 失敗: 何も変えない
 #[flux_rs::spec(fn(&[u8]) -> Result<Start, Fault>)]
 pub(crate) fn start(body: &[u8]) -> Result<Start, Fault> {
@@ -120,10 +120,21 @@ pub(crate) fn start(body: &[u8]) -> Result<Start, Fault> {
         if (word(rest, 0), word(rest, 4)) != (Some(STATE), Some(STATE_WORDS)) {
             return Err(Fault::Start);
         }
-        // (欄は rax rbx rcx rdx rdi rsi rbp rsp r8 … r15 rip rflags cs fs gs)
         let state = rest.get(..STATE_BYTES).ok_or(Fault::Start)?;
-        last = long(state, 8 + 16 * 8).zip(long(state, 8 + 7 * 8));
+        last = Some(state);
         rest = rest.get(STATE_BYTES..).ok_or(Fault::Start)?;
     }
-    last.map(|(entry, stack)| Start { entry, stack }).ok_or(Fault::Start)
+    last.and_then(registers).ok_or(Fault::Start)
+}
+
+/// `x86_THREAD_STATE64` 一つの入口とレジスタ。欄は rax rbx rcx rdx rdi rsi rbp rsp r8 … r15 rip rflags cs fs gs の順。
+///
+/// # 契約
+/// - 拒む: `state` が短ければ `None`
+/// - 後: 欄の値
+#[flux_rs::spec(fn(&[u8]) -> Option<Start>)]
+fn registers(state: &[u8]) -> Option<Start> {
+    let at = |index: usize| long(state, index.saturating_mul(8).saturating_add(8));
+    let general = [at(0)?, at(1)?, at(2)?, at(3)?, at(4)?, at(5)?, at(6)?, at(7)?, at(8)?, at(9)?, at(10)?, at(11)?, at(12)?, at(13)?, at(14)?, at(15)?];
+    Some(Start { entry: at(16)?, registers: Registers { general, flags: at(17)? } })
 }

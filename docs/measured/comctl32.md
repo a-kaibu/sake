@@ -9,6 +9,10 @@
 - ImageList_GetImageInfo は IMAGEINFO の Unused1・Unused2 に触れない。番号が数の外なら何も書かずに FALSE。
 - NULL の並び: ImageList_GetIconSize・ImageList_Destroy は FALSE、ImageList_GetImageCount・ImageList_GetBkColor は 0 で、最後のエラーは変えない。
 
+## _TrackMouseEvent (guest/trackcc.golden、808、2026-12-22)
+
+- user32 の TrackMouseEvent と同じ筋書き (guest/track.c) の出力が一字も違わない。返り値・最後のエラー・WM_MOUSELEAVE の届き方のどれも同じで、sake は user32 の同じ関数へ渡す。
+
 ## 作る間の平らなスクロールバー (guest/qliebars・qlieform.golden、808、2026-12-22、体験版 b502)
 
 - WM_NCCREATE の間に FlatSB_SetScrollInfo を呼ぶフォームでも、答えと GetScrollInfo の値は作った後と同じ。題名の欄のアイコンの尋ね (WM_GETICON) もその中で済み、後の列ではもう尋ねない。
@@ -34,3 +38,12 @@ comctl32 5.82 の SysTabControl32 を引き継いだ、隠れた親の中のウ�
 - 最初に足した見出しが選ばれる。TCM_SETCURSEL は前の選びを返し、範囲の外なら -1 で選びを変えない。
 - TCM_GETITEM は、文字を渡した長さに切って終わりの 0 を足し、状態の欄を 0 にする。
 - TCM_ADJUSTRECT は、左右と下を 4、上を tmHeight + 9 だけ縮める。
+
+## 版 5.82 の平らなスクロールバー (guest/flatform.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
+
+- 版 6 の manifest が無い実行ファイルの InitializeFlatSB は、ウィンドウの手続きを差し替えて TRUE を返す。無いウィンドウは
+  ERROR_INVALID_WINDOW_HANDLE で 0。
+- FlatSB_SetScrollProp は、様式と背景の色の四つの番号で、差し替えたウィンドウなら TRUE、他は 0。
+- 差し替えた手続きは、どのメッセージも元の手続きへ渡す。FlatSB_SetScrollProp か FlatSB_SetScrollInfo を呼んだ後の WM_NCCALCSIZE は、
+  続けて wParam 0 でもう一度渡し、戻った長方形をクライアントにする。
+- 子のスクロールバーは、両方の範囲が空になっても入れ物を無くさず、もう片方を 0 から 100 に戻す。

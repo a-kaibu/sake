@@ -58,6 +58,8 @@ mod mmx;
 #[cfg(test)]
 mod packed;
 #[cfg(test)]
+mod region;
+#[cfg(test)]
 mod rewrite;
 #[cfg(test)]
 mod tier;
@@ -79,3 +81,5 @@ mod wide_ram;
 mod wide_run;
 #[cfg(test)]
 mod wide_run_arm64;
+#[cfg(test)]
+mod wide_vector;

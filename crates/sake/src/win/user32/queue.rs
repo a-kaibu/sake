@@ -4,7 +4,8 @@ use std::collections::VecDeque;
 
 use kome::{ObjectId, ThreadId};
 
-use super::changes::{Changes, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE};
+use super::changes::{Changes, QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_RAWINPUT};
+use super::input::raw::Raw;
 use super::input::{Kind, Queued, WM_KEYDOWN, WM_MOUSEMOVE};
 use super::{Hwnd, Message, input, seq};
 
@@ -17,6 +18,8 @@ pub struct Queue {
     quit: Option<u32>,
     /// 最後に確かめた後で入った入力の種類 (MsgWaitForMultipleObjects が見る)。
     pub changes: Changes,
+    /// MsgWaitForMultipleObjects の「全て」の待ちが、対象の揃わないまま残した列の合図 ([`super::msgwait`])。
+    pub lit: bool,
     /// 列に何か入ったことを、待っている GetMessageA へ知らせる資源。
     pub wake: ObjectId,
     /// 入力のメッセージ (届いた順)。
@@ -29,10 +32,16 @@ pub struct Queue {
     pub keys: input::keys::Keys,
     /// キーボードのフォーカス。
     pub focus: Option<Hwnd>,
+    /// このスレッドのウィンドウが、フォーカスか WINNLSEnableIME で WM_IME_SETCONTEXT を受けたことがあるか ([`super::ime`])。
+    pub ime_started: bool,
     /// 最後に取り出した VK_PACKET の文字 (TranslateMessageA が WM_CHAR にする)。
     pub packet: u16,
     /// 二度押しの判定に使う、最後に取り出したボタンを押したメッセージ。
     pub click: Option<input::Click>,
+    /// 最後に取り出したメッセージの付け足しの値 (GetMessageExtraInfo)。
+    pub extra: u32,
+    /// 最後に取り除いたメッセージが WM_INPUT なら、そのハンドルと中身 (GetRawInputData)。
+    pub raw: Option<(u32, Raw)>,
 }
 
 impl Queue {
@@ -49,14 +58,18 @@ impl Queue {
             posted: VecDeque::new(),
             quit: None,
             changes: Changes::new(),
+            lit: false,
             wake,
             input: VecDeque::new(),
             incoming: VecDeque::new(),
             replying: Replies::new(),
             keys: input::keys::Keys::default(),
             focus: None,
+            ime_started: false,
             packet: 0,
             click: None,
+            extra: 0,
+            raw: None,
         }
     }
 
@@ -146,19 +159,24 @@ impl Queue {
         &self.input
     }
 
-    /// 入力 `entry` を積む。同じウィンドウへの続く WM_MOUSEMOVE は置き換え、同じキーの続く自動の繰り返しは前の入力の
+    /// 入力 `entry` を積む。同じウィンドウへの続く WM_MOUSEMOVE は (間に WM_INPUT があっても) 最後の一つにし、同じキーの続く自動の繰り返しは前の入力の
     /// 繰り返しの数を足す。
     ///
     /// # 契約
-    /// - 後: 入力を積むか前の入力へ重ね、入力の種類の印 (キーは QS_KEY、マウスの動きは QS_MOUSEMOVE、ボタンとホイールは QS_MOUSEBUTTON、TrackMouseEvent の WM_MOUSELEAVE は投函なので QS_POSTMESSAGE・QS_ALLPOSTMESSAGE) を立てる @test(the_input_scenario_matches_windows)
+    /// - 後: 入力を積むか前の入力へ重ね、入力の種類の印 ([`bits`]) を立てる @test(the_input_scenario_matches_windows)
     /// - 変える: self.input, self.changes
     ///
     /// 篩型で絞らない: 入力はどの値でも (積むだけ)
     #[flux_rs::spec(fn(&mut Queue, Queued))]
     pub fn push_input(&mut self, entry: Queued) {
         let message = entry.message;
+        if message.message == WM_MOUSEMOVE
+            && let Some(last) = self.input.iter().rposition(|queued| !matches!(queued.kind, Kind::Raw(_)))
+            && self.input.get(last).is_some_and(|queued| queued.message.message == WM_MOUSEMOVE && queued.message.hwnd == message.hwnd)
+        {
+            self.input.remove(last);
+        }
         match self.input.back_mut() {
-            Some(last) if message.message == WM_MOUSEMOVE && last.message.message == WM_MOUSEMOVE && last.message.hwnd == message.hwnd => *last = entry,
             Some(last)
                 if message.message == WM_KEYDOWN
                     && last.message.message == WM_KEYDOWN
@@ -171,12 +189,62 @@ impl Queue {
             }
             Some(_) | None => self.input.push_back(entry),
         }
-        self.changes.mark(match entry.kind {
-            Kind::Key { .. } => QS_KEY,
-            Kind::Mouse { button: None, .. } => QS_MOUSEMOVE,
-            Kind::Mouse { button: Some(_), .. } | Kind::Wheel { .. } => QS_MOUSEBUTTON,
-            Kind::Leave => QS_POSTMESSAGE | QS_ALLPOSTMESSAGE,
-        });
+        self.changes.mark(bits(entry.kind));
+    }
+
+    /// 列にある投函と入力の種類 (QS_*)。
+    ///
+    /// # 契約
+    /// - 後: 投函か WM_QUIT があれば QS_POSTMESSAGE・QS_ALLPOSTMESSAGE、入力は各々の種類の印の和 @test(sake::guests rawmsg::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 印はどの値でも (重ねるだけ)
+    #[flux_rs::spec(fn(&Queue) -> u32)]
+    #[must_use]
+    pub fn present(&self) -> u32 {
+        let mut all = if self.posted.is_empty() && self.quit.is_none() { 0 } else { QS_POSTMESSAGE | QS_ALLPOSTMESSAGE };
+        for queued in &self.input {
+            all |= bits(queued.kind);
+        }
+        all
+    }
+
+    /// 列にあるキーの宛先を、今のフォーカスにする (フォーカスが無ければ替えない)。
+    ///
+    /// Windows 実機 (guest/ctlinput.golden の key.tab): Tab の WM_KEYDOWN でフォーカスが移ると、もう届いていた WM_KEYUP は移った先が受ける。
+    ///
+    /// # 契約
+    /// - 後: フォーカスがあれば、全てのキーの入力の宛先がそのウィンドウ @test(sake::guests ctlinput::the_default_host_matches_windows)
+    /// - 変える: self.input
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&mut Queue))]
+    pub(super) fn aim_keys(&mut self) {
+        let Some(focus) = self.focus else { return };
+        for queued in &mut self.input {
+            if let Kind::Key { .. } = queued.kind {
+                queued.message.hwnd = focus.0;
+            }
+        }
+    }
+
+    /// まだ取り出していないボタンの入力の宛先を、マウスを捕まえたウィンドウ `capture` (クライアントの長方形 `client`) にする。
+    ///
+    /// Windows 実機 (guest/dlgspy.golden の check.first): 続けて押して放すと、押したのを受けて捕まえたボタンが、もう届いていた
+    /// 放したメッセージを、当たりを確かめずに受ける。
+    ///
+    /// # 契約
+    /// - 後: ボタンの入力の全てが、捕まえたウィンドウ宛ての、捕まえた印のあるもの @test(sake::guests dlgspy::the_default_host_matches_windows)
+    /// - 変える: self.input
+    pub(super) fn aim_buttons(&mut self, capture: Hwnd, client: super::Rect) {
+        for queued in &mut self.input {
+            if let Kind::Mouse { button: Some(_), captured } = &mut queued.kind
+                && !*captured
+            {
+                *captured = true;
+                queued.message.hwnd = capture.0;
+                queued.message.lparam = input::point_lparam(client.to_client(queued.message.pt));
+            }
+        }
     }
 
     /// 通し番号 `serial` の入力を外す。
@@ -202,6 +270,23 @@ impl Queue {
     pub fn forget_window(&mut self, hwnd: u32) {
         self.posted.retain(|message| message.hwnd != hwnd);
         self.input.retain(|queued| queued.message.hwnd != hwnd);
+    }
+}
+
+/// 入力の種類 `kind` の印 (QS_*)。
+///
+/// # 契約
+/// - 後: キーは QS_KEY、マウスの動きは QS_MOUSEMOVE、ボタンとホイールは QS_MOUSEBUTTON、生の入力は QS_RAWINPUT、TrackMouseEvent の WM_MOUSELEAVE は投函なので QS_POSTMESSAGE・QS_ALLPOSTMESSAGE @test(the_input_scenario_matches_windows) @test(sake::guests rawmsg::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 印は種類ごとに決まる値
+#[flux_rs::spec(fn(Kind) -> u32)]
+const fn bits(kind: Kind) -> u32 {
+    match kind {
+        Kind::Key { .. } => QS_KEY,
+        Kind::Mouse { button: None, .. } => QS_MOUSEMOVE,
+        Kind::Mouse { button: Some(_), .. } | Kind::Wheel { .. } => QS_MOUSEBUTTON,
+        Kind::Leave => QS_POSTMESSAGE | QS_ALLPOSTMESSAGE,
+        Kind::Raw(_) => QS_RAWINPUT,
     }
 }
 
@@ -262,6 +347,18 @@ impl Queues {
     pub fn get_mut(&mut self, thread: &ThreadId) -> Option<&mut Queue> {
         let at = self.find(*thread).ok()?;
         self.slots.get_mut(at).map(|(_, queue)| queue)
+    }
+
+    /// 入力文脈のメッセージを受けたことのあるスレッドが一つでもあるか ([`Queue::ime_started`])。
+    ///
+    /// # 契約
+    /// - 後: 印のある列があれば真 @test(sake::guests winnls_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らず返さない
+    #[flux_rs::spec(fn(&Queues) -> bool)]
+    #[must_use]
+    pub fn ime_started(&self) -> bool {
+        self.slots.iter().any(|(_, queue)| queue.ime_started)
     }
 
     /// `thread` の列があるか。

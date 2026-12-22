@@ -1,4 +1,4 @@
-//! Cargo のマニフェストの読み方。
+//! マニフェスト (Cargo.toml) の表の読み方。
 
 /// マニフェストの `[section]` の中の項目の名前と、`[section.NAME]` の表の名前。
 pub(crate) fn entries(manifest: &str, section: &str) -> Vec<(usize, String)> {

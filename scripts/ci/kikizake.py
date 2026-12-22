@@ -12,13 +12,14 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "target/kikizake"
 REV = (ROOT / "docs/kikizake.rev").read_text().strip()
-# スイート、gdi.c 以外のモジュール、採用するケース名の正規表現、固定件数
+# スイート、gdi.c 以外のモジュール (空白で区切る)、採用するケース名の正規表現、固定件数
 SUITES = {
     # 16/24/32 ビットと 8 ビットの間の変換は色表の環境差があり、別途照合する。
     "pixel": ("", r"pixel-\d+|dibits-(?!(?:8-(?:16|16565|24|32)|(?:16|16565|24|32)-8)$)\d+-\d+", 48),
     "lines": ("gdiline", r".+", 673),
     "region": ("gdirgn", r"(?:combine|draw|query|clip|selclip)-.+", 421),
     "stretch": ("", r"scale-[xy]", 2),
+    "d3d8draw": ("d3d9 d3d9draw d3d8draw", r".+", 2108),
 }
 
 
@@ -55,7 +56,7 @@ def compare(repo, suite, module, pattern, count):
         raise ValueError(f"{suite}: 入力と記録のケースが異なる")
     expected = header + expected + b"done\n"
     exit_code = int(source(repo, f"{golden}/exit"))
-    modules = ["gdi", module] if module else ["gdi"]
+    modules = ["gdi", *module.split()]
     sources = [m + ".c" for m in modules]
     for name in ("main.c", "core.h", "gdi.h", *sources):
         (work / name).write_bytes(source(repo, "runner/" + name))

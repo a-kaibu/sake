@@ -1,15 +1,18 @@
 //! 32 ビットの x86 のブロック。
 
 use core::array::IntoIter;
-use core::iter::Chain;
+use core::iter::{Chain, Map};
+
+use alloc::format;
+use alloc::string::String;
 
 use sake_cpu::{Reg, Width};
 
-use crate::ir::{Effect, EffectId, Float, Input, LazyOp, Span, State, Unit, Value};
+use crate::ir::{Effect, EffectId, Float, Input, LazyOp, NoVector, Span, State, Unit, Value};
 
 use crate::smt::float_code;
 
-use super::{Action, Isa, LazyFlags, Operands, Read, Register, Seen, Statepoint, Word};
+use super::{Action, Entry, Isa, LazyFlags, Operands, Read, Seen, Statepoint, Word};
 
 /// 32 ビットの x86。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,13 +24,25 @@ impl Isa for X86 {
     type State = State;
     type Effect = Effect;
     type LazyOp = LazyOp;
+    type Lanes = NoVector;
 }
 
-impl Register for Reg {
-    type All = IntoIter<Reg, 8>;
+impl Entry for Input {
+    const FLAGS: Input = Input::Flags;
+    type All = Chain<Map<IntoIter<Reg, 8>, fn(Reg) -> Input>, IntoIter<Input, 3>>;
 
     fn all() -> Self::All {
-        Reg::ALL.into_iter()
+        let named: fn(Reg) -> Input = Input::Reg;
+        Reg::ALL.into_iter().map(named).chain([Input::Flags, Input::FsBase, Input::GsBase])
+    }
+
+    fn name(self) -> String {
+        match self {
+            Input::Reg(reg) => format!("{reg:?}").to_ascii_lowercase(),
+            Input::Flags => String::from("flags"),
+            Input::FsBase => String::from("fs"),
+            Input::GsBase => String::from("gs"),
+        }
     }
 }
 

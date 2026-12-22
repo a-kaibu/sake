@@ -22,7 +22,7 @@ use crate::win::gdiplus::image::convert::premultiplied;
 use crate::win::gdiplus::image::sheet::{Plane, sheet_at};
 use crate::win::gdiplus::matrix::Matrix;
 use crate::win::gdiplus::paint::ramp::Ramp;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 /// 網かけの形の、線の濃さ。形ごとに 8 行で、行の左の画素から上の 2 ビットずつ、0 (地)、1 (64/256)、2 (234/256)、3 (線)。
 const MESHES: [[u16; 8]; 53] = [

@@ -1,7 +1,7 @@
 //! 平らなセグメントのあるコードと、平らな実行器の照合。
 
 use proptest::prelude::*;
-use sake_cpu::exec::{Bus, Exit, MemFault};
+use sake_cpu::exec::{Bus, Exit, MemFault, Stepped};
 use sake_cpu::inst::{AddrSize, Trap};
 use sake_cpu::segmented::exec::{Stop, step};
 use sake_cpu::segmented::{Exception, Mode, Rights, SegCpu, SegReg, Segment, Segments, World};
@@ -49,11 +49,23 @@ impl World for FlatWorld {
     }
 }
 
+/// 平らな実行器で `cpu` を一命令進めた結果。セグメントのレジスタへの MOV は、基底 0 の記述子で終える。平らな実行器だけが扱わない命令は `None`。
+fn flat_step(cpu: &mut Cpu, machine: &mut Machine) -> Option<Result<Stepped, Stop>> {
+    match sake_cpu::exec::step(cpu, machine) {
+        Ok(done) => Some(Ok(done)),
+        Err(Exit::LoadSegment(load)) => Some(match cpu.load_segment(load, 0) {
+            None => Ok(Stepped { undefined: 0 }),
+            Some(trap) => Err(stop_of(Exit::Trap(trap))?),
+        }),
+        Err(exit) => stop_of(exit).map(Err),
+    }
+}
+
 /// 平らな実行器の止まり方を、セグメントのある実行器の言葉で言う。平らな実行器だけが扱わない命令は `None`。
 fn stop_of(exit: Exit) -> Option<Stop> {
     let exception = |why| Some(Stop::Exception(why));
     match exit {
-        Exit::Budget | Exit::Gate(_) => panic!("一命令の実行は実行量と境界で止まらない: {exit:?}"),
+        Exit::Budget | Exit::Gate(_) | Exit::LoadSegment(_) => panic!("一命令の実行は実行量と境界で止まらず、セグメントの読み込みは終えてある: {exit:?}"),
         Exit::Fault(fault) => Some(Stop::Memory(fault)),
         Exit::Unsupported(_) => None,
         Exit::TimeStamp => Some(Stop::TimeStamp),
@@ -90,18 +102,18 @@ proptest! {
             flat.set_reg(reg, value);
         }
         flat.flags = flat.flags.with(Flags::CF | Flags::PF | Flags::AF | Flags::ZF | Flags::SF | Flags::DF | Flags::OF | Flags::TF, flags);
-        let mut segmented = SegCpu { cpu: flat, segments: Segments::all(flat_segment(0)), holds_interrupts: false };
+        let selected = |cpu: &Cpu| {
+            let [es, cs, ss, ds, fs, gs] = SegReg::ALL.map(|reg| flat_segment(cpu.selectors.get(reg)));
+            Segments { es, cs, ss, ds, fs, gs }
+        };
+        let mut segmented = SegCpu { cpu: flat, segments: selected(&flat), holds_interrupts: false };
         let mut flat_world = FlatWorld(Machine { bytes: machine.bytes.clone(), mode: Mode::User, ports: Vec::new() });
 
-        let expected = sake_cpu::exec::step(&mut flat, &mut machine);
         let actual = step(&mut segmented, &mut flat_world);
-        let expected = match expected {
-            Ok(done) => Ok(done),
-            Err(exit) => match stop_of(exit) {
-                Some(stop) => Err(stop),
-                None => return Ok(()),
-            },
-        };
+        let Some(expected) = flat_step(&mut flat, &mut machine) else { return Ok(()) };
+        prop_assert_eq!(segmented.segments, selected(&flat));
+        // セレクターは、セグメントのある CPU では `segments` だけが持つ。
+        segmented.cpu.selectors = flat.selectors;
         prop_assert_eq!(segmented.cpu, flat);
         // 続けて積む命令 (PUSHA・ENTER) は、途中で失敗すると積んだ分が残る (80386 の記録と同じ)。平らな実行器は
         // 先に全ての範囲を確かめるので、失敗の番地と残るメモリだけは比べない。

@@ -15,6 +15,7 @@ use sake_guestmem::region::RegionSource;
 use sake_isa::{Addr64, Bus, Gate};
 use sake_meter::jit::{Fallback, Stats};
 use sake_meter::{Frame, Meter, Off, Phase};
+use sake_ssa::Rounding;
 use sake_ssa::ir::Block;
 use sake_ssa::isa::Word;
 use sake_ssa::lift::Reach;
@@ -81,12 +82,22 @@ pub trait Arch: Target {
     /// 篩型で絞らない: 完了の数は 0 か 1 で、統括は足すだけ
     #[flux_rs::spec(fn(&mut Self::Cpu, &mut B, Self::Inst) -> (u64, Option<Self::Exit>))]
     fn step<B: Bus<Addr64>>(cpu: &mut Self::Cpu, bus: &mut B, inst: Self::Inst) -> (u64, Option<Self::Exit>);
+    /// 浮動小数点の不正確の印。印の無いうちは、誤差の無い計算だけをブロックの中で終わらせる持ち上げにする。
+    ///
+    /// # 契約
+    /// - 後: `cpu` の印が立っているなら [`Rounding::Rounded`] @test(a_loop_of_exact_floats_stays_translated_until_the_first_rounding) @test(arm64_floats_stay_translated_before_and_after_the_first_rounding)
+    fn rounding(cpu: &Self::Cpu) -> Rounding;
+    /// ブロックの形が、[`Arch::lift`] へ渡した `rounding` によるか。
+    ///
+    /// # 契約
+    /// - 後: 印の仮定で変わりうるブロックなら真 @test(a_loop_of_exact_floats_stays_translated_until_the_first_rounding)
+    fn rounds(block: &Block<Self>) -> bool;
     /// 番地 `start` から始まるブロック。
     ///
     /// # 契約
-    /// - 後: 境界 `gate` の手前まで、命令 `limit` 個までを持ち上げたブロック @test(x64_blocks_and_their_rewrites_match_the_reference)
+    /// - 後: 不正確の印が `rounding` だと仮定して、境界 `gate` の手前まで、命令 `limit` 個までを持ち上げたブロック @test(x64_blocks_and_their_rewrites_match_the_reference)
     /// - 変える: bus
-    fn lift<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Block<Self>;
+    fn lift<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit, rounding: Rounding) -> Block<Self>;
     /// 呼び出しの前の状態の記憶。
     ///
     /// # 契約
@@ -164,6 +175,8 @@ impl Profile {
 struct Content {
     span: Span<Addr64>,
     wasm: Vec<u8>,
+    /// 不正確の印が立っていないと仮定した形で、立っていれば別の形になる。
+    exact: bool,
 }
 
 impl Placed<Addr64> for Content {
@@ -192,10 +205,20 @@ struct Bounds {
     why: Fallback,
 }
 
+/// 持ち上げの区切りと仮定 ([`Arch::lift`] へ渡すもの)。
+#[derive(Clone, Copy)]
+struct Shape {
+    gate: Option<Gate<Addr64>>,
+    limit: BlockLimit,
+    rounding: Rounding,
+}
+
 /// 翻訳したブロックの置き場と、実行器。
 pub struct WideTranslator<I, E, M> {
     shelf: Shelf<E, M, Addr64, WidePage, Content>,
     profile: Profile,
+    /// 新しく翻訳するブロックが、不正確の印について仮定すること。一度立ったら、印の立った形だけを作る。
+    rounding: Rounding,
     /// ブロックの module の頭 (最初に翻訳するときに作る)。
     head: Option<Head>,
     isa: PhantomData<fn() -> I>,
@@ -207,9 +230,9 @@ pub struct WideTranslator<I, E, M> {
 /// - 拒む: 持ち上げる命令が無いか、module を作れなければ `None`
 /// - 後: `start` からのブロックを持ち上げて最適化した module。段ごとに計測器の枠に入り、重複ロードを除いたら `stats.deduped` を一つ足す @test(x64_runs_match_the_reference_at_every_budget)
 /// - 変える: bus, meter, stats
-fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit, head: &Head, stats: &mut Stats, meter: &mut R) -> Option<Content> {
+fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr64, shape: Shape, head: &Head, stats: &mut Stats, meter: &mut R) -> Option<Content> {
     let open = meter.enter(Frame::Phase(Phase::Lift));
-    let lifted = I::lift(bus, start, gate, limit);
+    let lifted = I::lift(bus, start, shape.gate, shape.limit, shape.rounding);
     meter.leave(open);
     if lifted.steps.is_empty() {
         return None;
@@ -220,7 +243,7 @@ fn compile<I: Arch, B: Bus<Addr64>, R: Meter + ?Sized>(bus: &mut B, start: Addr6
     let open = meter.enter(Frame::Phase(Phase::Emit));
     let wasm = super::module(head, &prepared.block);
     meter.leave(open);
-    Some(Content { span: Span { start, bytes }, wasm: wasm? })
+    Some(Content { span: Span { start, bytes }, wasm: wasm?, exact: shape.rounding == Rounding::Exact && I::rounds(&prepared.block) })
 }
 
 /// 参照実行器で `first` (今の番地の命令) から、ブロックと同じ区切り ([`Arch::reach`]、境界の手前、`bounds` の命令の数) まで
@@ -272,7 +295,7 @@ impl<I, E, M> WideTranslator<I, E, M> {
     /// # 契約
     /// - 後: 実行器 `engine` で、翻訳の形 `profile` と上限 `limits` の、何も置いていない統括 @test(x64_runs_match_the_reference_at_every_budget)
     pub const fn new(engine: E, profile: Profile, limits: Limits) -> WideTranslator<I, E, M> {
-        WideTranslator { shelf: Shelf::new(engine, limits), profile, head: None, isa: PhantomData }
+        WideTranslator { shelf: Shelf::new(engine, limits), profile, rounding: Rounding::Exact, head: None, isa: PhantomData }
     }
 
     /// 実行した命令の内訳。
@@ -296,6 +319,18 @@ impl<I, E, M> WideTranslator<I, E, M> {
         self.shelf.blocks.len()
     }
 
+    /// 置いているブロックの Wasm のバイト数の合計。
+    ///
+    /// # 契約
+    /// - 後: 置いているブロックの Wasm のバイト数の合計 @test(any_x64_cache_limits_run_the_same_as_the_reference)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 個数はどの値でも (数えを返すだけ)
+    #[flux_rs::spec(fn(&Self) -> usize)]
+    pub const fn bytes(&self) -> usize {
+        self.shelf.blocks.bytes()
+    }
+
     /// 実行器 (書き換えられる)。
     ///
     /// # 契約
@@ -307,6 +342,30 @@ impl<I, E, M> WideTranslator<I, E, M> {
 }
 
 impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
+    /// 置いているブロックを全て捨て、module を実行器へ返す。
+    ///
+    /// # 契約
+    /// - 後: つなぎを外し、置いているブロックを全て捨てて module を実行器へ返し、冷たい入口の数も忘れる @test(translated_programs_end_as_the_reference)
+    /// - 変える: self.rounding, self.shelf
+    pub fn forget(&mut self) {
+        self.shelf.forget();
+        self.rounding = Rounding::Exact;
+    }
+
+    /// 不正確の印が初めて立ったなら、立っていないと仮定したブロックを捨てて、これからは立っている形で翻訳する。
+    ///
+    /// # 契約
+    /// - 後: `cpu` の印が立っていれば、仮定は立っている方で、立っていない仮定のブロックは置いていない。他は何も変えない @test(a_loop_of_exact_floats_stays_translated_until_the_first_rounding)
+    /// - 変える: self.rounding, self.shelf
+    fn follow(&mut self, cpu: &I::Cpu) {
+        if self.rounding == Rounding::Exact && I::rounding(cpu) == Rounding::Rounded {
+            self.rounding = Rounding::Rounded;
+            for start in self.shelf.blocks.starts(|content| content.exact) {
+                self.shelf.discard(start);
+            }
+        }
+    }
+
     /// 番地 `start` から翻訳して置く。もうすぐ翻訳する冷たい入口も一緒に翻訳し、一つの module にまとめて読み込む。
     ///
     /// # 契約
@@ -319,9 +378,9 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
         if blocks == 0 {
             return Ok(false);
         }
-        let limit = self.profile.block_limit;
+        let shape = Shape { gate, limit: self.profile.block_limit, rounding: self.rounding };
         let head = self.head.get_or_insert_with(Head::new);
-        let Some(first) = compile::<I, B, R>(bus, start, gate, limit, head, &mut self.shelf.stats, meter) else { return Ok(false) };
+        let Some(first) = compile::<I, B, R>(bus, start, shape, head, &mut self.shelf.stats, meter) else { return Ok(false) };
         let mut bytes = first.wasm.len();
         if bytes > most {
             return Ok(false);
@@ -329,7 +388,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
         let mut batch = vec![first];
         while batch.len() < BATCH_MOST {
             let Some(next) = self.shelf.cold.pop_warm() else { break };
-            let Some(block) = compile::<I, B, R>(bus, next, gate, limit, head, &mut self.shelf.stats, meter) else { continue };
+            let Some(block) = compile::<I, B, R>(bus, next, shape, head, &mut self.shelf.stats, meter) else { continue };
             let Some(total) = bytes.checked_add(block.wasm.len()).filter(|total| *total <= most) else { continue };
             bytes = total;
             self.shelf.cold.forget(next);
@@ -347,8 +406,8 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     /// # 契約
     /// - 拒む: 実行器が失敗するか、生成したコードが約束に合わない (作らない理由、実行量を越えた実行) なら `Broken`
     /// - 後: 参照実行器の run と同じ止まり方・命令の数・CPU の状態・メモリで、最大 `budget` 個の命令を実行する @test(x64_runs_match_the_reference_at_every_budget) @test(any_x64_cache_limits_run_the_same_as_the_reference)
-    /// - 変える: bus, cpu, self.shelf, self.head
-    /// - 失敗: 変えうる bus, cpu, self.shelf, self.head — 失敗の前に実行した命令の分と置き場。呼び出し側は実行を止める @test(a_failing_wide_engine_stops_the_run_with_its_error)
+    /// - 変える: bus, cpu, self.shelf, self.head, self.rounding
+    /// - 失敗: 変えうる bus, cpu, self.shelf, self.head, self.rounding — 失敗の前に実行した命令の分と置き場。呼び出し側は実行を止める @test(a_failing_wide_engine_stops_the_run_with_its_error)
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<B>(&mut Self, &mut I::Cpu, &mut B, Option<Gate<Addr64>>, u64) -> Result<Ran<I::Exit>, Broken<E::Error>>)]
@@ -361,13 +420,14 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
     /// # 契約
     /// - 拒む: WideTranslator::run と同じ
     /// - 後: WideTranslator::run と同じ止まり方・命令の数・CPU の状態・メモリ。実行した命令は全て一度ずつ計測器に伝える @test(x64_runs_match_the_reference_at_every_budget)
-    /// - 変える: bus, cpu, meter, self.shelf, self.head
-    /// - 失敗: 変えうる bus, cpu, meter, self.shelf, self.head — WideTranslator::run と同じ @test(a_failing_wide_engine_stops_the_run_with_its_error)
+    /// - 変える: bus, cpu, meter, self.shelf, self.head, self.rounding
+    /// - 失敗: 変えうる bus, cpu, meter, self.shelf, self.head, self.rounding — WideTranslator::run と同じ @test(a_failing_wide_engine_stops_the_run_with_its_error)
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut I::Cpu, &mut B, Option<Gate<Addr64>>, u64, &mut R) -> Result<Ran<I::Exit>, Broken<E::Error>>)]
     pub fn run_metered<B: Backing<Addr64, WidePage>, R: Meter + ?Sized>(&mut self, cpu: &mut I::Cpu, bus: &mut B, gate: Option<Gate<Addr64>>, budget: u64, meter: &mut R) -> Result<Ran<I::Exit>, Broken<E::Error>> {
         self.shelf.resume(bus, gate);
+        self.follow(cpu);
         // 失敗した実行は封じない (`?` で返り、次の実行はつなぎを外してから始める)。
         let mut steps = 0u64;
         let heat = Heat { translate_after: self.profile.translate_after, batch_after: self.profile.batch_after, most: self.shelf.blocks.limits().blocks };
@@ -415,6 +475,7 @@ impl<I: Arch, E: Engine<I, Module = M>, M> WideTranslator<I, E, M> {
                 Ok(inst) => interpret::<I, B, R>(cpu, bus, inst, bounds, &mut steps, &mut self.shelf.stats, meter),
                 Err(exit) => Some(exit),
             };
+            self.follow(cpu);
             if let Some(exit) = stopped {
                 break exit;
             }

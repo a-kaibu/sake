@@ -525,7 +525,7 @@ pub(in crate::win) fn alloc_moveable(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'sta
     match alloc(ctx, Family::Global, MOVEABLE, bytes)? {
         Reply::Return(0) => Ok(None),
         Reply::Return(handle) => moveable_contents(ctx, api, handle).map(|(at, _)| Some((handle, at))),
-        Reply::Return64(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) => Err(crate::win::state("GlobalAlloc の答え")),
+        Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_) => Err(crate::win::state("GlobalAlloc の答え")),
     }
 }
 

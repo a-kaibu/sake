@@ -7,10 +7,16 @@ target/ を戻してもワークスペースの全てを作り直す。ビルド
 古いままなので、次に使う run が作り直す。
 
 `build_cache.py fresh`: 途中結果を戻した後、ビルドの前に呼ぶ。増分ビルドの設定も GITHUB_ENV に書く。
+`build_cache.py fresh shipped`: 配る設定のまま作るジョブで呼ぶ。増分ビルドは機械語の分け方と LTO を変えるので渡さず、変えた crate を丸ごと作り直す。
+`build_cache.py trim`: 途中結果を残す前に呼ぶ。試験の実行ファイルを消す (sake の試験の約 300 本で 4 GB)。無い実行ファイルは cargo が増分の
+途中結果からリンクし直すだけで、一つ 1 秒もかからない。依存や build.rs が変わる前に作った古い写し (sake だけで一つ 600 MB) も消す。置き場は全部で 10 GB で、超えると古い順に消され、他のジョブの途中結果が無くなる。
 """
 
+import json
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import sys
 import time
@@ -19,8 +25,17 @@ LIST = "source-times.txt"
 # 一覧の中で、ディレクトリの行のハッシュの欄。
 FOLDER = "-"
 # 途中結果を引き継ぐビルドの設定。行番号の情報は、一つ直すたびに全ての試験の実行ファイルにリンクし直すので入れない
-# (試験の失敗の場所は panic の文に出る)。
-SETTINGS = {"CARGO_INCREMENTAL": "1", "CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_PROFILE_TEST_DEBUG": "0"}
+# (試験の失敗の場所は panic の文に出る)。crate の中の LTO は、変えていない所の機械語まで作り直すので使わない (main の PR 五つ分の変更の
+# 作り直しが 39 秒から 18 秒になり、試験の実行は一割ほど遅くなる)。
+SETTINGS = {"CARGO_INCREMENTAL": "1", "CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_PROFILE_TEST_DEBUG": "0", "CARGO_PROFILE_TEST_LTO": "off"}
+
+# rustc を包む台本 (bash なので Linux の機械だけ)。
+PARALLEL = "scripts/ci/rustc-parallel.sh"
+
+
+def settings(root, shipped=False, posix=os.name == "posix"):
+    """ビルドに渡す環境変数。`shipped` は、作るものを変えないものだけ。"""
+    return ({} if shipped else SETTINGS) | ({"RUSTC_WRAPPER": str(root / PARALLEL)} if posix else {})
 
 
 def tracked(root):
@@ -56,16 +71,79 @@ def fresh(root, now=None):
     return sorted(changed) if known else None
 
 
+# cargo の指紋のうち、同じものの作り直しどうしで変わる欄。残りの欄 (feature・設定・ソースの場所など) が同じなら、新しい方だけを使う。
+REMADE = ("rustc", "deps", "local")
+# 指紋の名前 -> コンパイルした crate の名前。build.rs を走らせた結果 (run-build-script-…) はコンパイルではない。
+COMPILED = re.compile(r"(?:test-|doctest-)?(?:lib|bin|integration-test|example|bench|build-script)-(.+)")
+
+
+def changed_at(path):
+    return path.stat().st_mtime_ns
+
+
+def size(folder):
+    return sum(path.stat().st_size for path in folder.rglob("*") if path.is_file())
+
+
+def builds(root):
+    """cargo が crate ごとの途中結果を置く所。--target を付けると、その名前の下にも作る。"""
+    return [folder for pattern in ("*/build", "*/*/build") for folder in (root / "target").glob(pattern)]
+
+
+def superseded(root):
+    """同じ crate の同じ作り方の途中結果のうち、最も新しいもの以外を消し、消した大きさを返す。
+
+    依存か build.rs が変わると、cargo は別の hash の置き場に作り、前のものは二度と使わない。rustc の増分の途中結果の置き場の名前からは、どの
+    コンパイルのものか分からないが、rustc が置き場を閉じてから cargo が指紋を書くので、指紋の直前に閉じたものがそのコンパイルのもの。
+    """
+    old = []
+    for folder in builds(root):
+        sessions = {}
+        for session in sorted(folder.parent.glob("incremental/*"), key=changed_at):
+            sessions.setdefault(session.name.rpartition("-")[0], []).append(session)
+        kept, used = set(), set()
+        for record in sorted(folder.glob("*/*/fingerprint/*.json"), key=changed_at, reverse=True):
+            unit = record.parents[1]
+            about = json.loads(record.read_text(encoding="utf-8"))
+            key = (unit.parent.name, record.stem, json.dumps({name: value for name, value in about.items() if name not in REMADE}, sort_keys=True))
+            if key in kept:
+                old.append(unit)
+                continue
+            kept.add(key)
+            if made := COMPILED.fullmatch(record.stem):
+                closed = [session for session in sessions.get(made[1].replace("-", "_"), []) if changed_at(session) <= changed_at(record)]
+                used.update(closed[-1:])
+        old += [session for made in sessions.values() for session in made if session not in used]
+    freed = sum(map(size, old))
+    for folder in old:
+        shutil.rmtree(folder)
+    return freed
+
+
+def trim(root):
+    """cargo が試験として作った実行ファイル (build/<crate>/<hash>/out) と、古い写しを消し、消した大きさを返す。"""
+    freed = superseded(root)
+    for unit in (unit for folder in builds(root) for unit in folder.glob("*/*")):
+        if any((unit / "fingerprint").glob("test-*")):
+            for made in (unit / "out").iterdir():
+                if made.is_file() and made.suffix != ".d":
+                    freed += made.stat().st_size
+                    made.unlink()
+    return freed
+
+
 def main(argv):
     root = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip())
     match argv:
-        case ["fresh"]:
+        case ["fresh"] | ["fresh", "shipped"]:
             changed = fresh(root)
             print("引き継ぐ途中結果が無いので、全てを作る" if changed is None else f"途中結果から変わったファイル {len(changed)} 個")
             with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as out:
-                out.writelines(f"{name}={value}\n" for name, value in SETTINGS.items())
+                out.writelines(f"{name}={value}\n" for name, value in settings(root, shipped="shipped" in argv).items())
+        case ["trim"]:
+            print(f"残さない古い写しと試験の実行ファイル {trim(root) // 1_000_000} MB")
         case _:
-            sys.exit("使い方: build_cache.py fresh")
+            sys.exit("使い方: build_cache.py fresh [shipped] | trim")
 
 
 if __name__ == "__main__":

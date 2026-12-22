@@ -1,6 +1,10 @@
 LIBRARY oleaut32.dll
 EXPORTS
 OleLoadPicture@20 @418 NONAME
+SysAllocString@4 @2 NONAME
 SysAllocStringLen@8 @4 NONAME
-SysReAllocStringLen@12 @5 NONAME
 SysFreeString@4 @6 NONAME
+SysReAllocStringLen@12 @5 NONAME
+VariantChangeType@16 @12 NONAME
+VariantClear@4 @9 NONAME
+VariantInit@4 @8 NONAME

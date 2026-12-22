@@ -4,7 +4,7 @@
 //! 頁の照合を 64 ビットの番地の全体で行うこと。領域の中の位置は 32 ビットに収まるので、差は下位の 4 バイトだけを足す。
 //!
 //! ```text
-//! block $done (読み出しなら result i64)
+//! block $done (読み出しなら result i64 か v128)
 //!   block $slow
 //!     (2 バイト以上) 頁の中の位置 > 頁の大きさ − 大きさ なら br $slow
 //!     place = 表の先頭 + ((addr >> 12) & (TLB_SLOTS − 1)) × 24
@@ -20,19 +20,32 @@ use sake_guestmem::tlb::{TLB_SLOTS, WIDE_ENTRY_BYTES};
 use wasm_encoder::{BlockType, Instruction, MemArg, ValType};
 
 use super::Size;
-use super::writer::{PLACE, REGION, TLB};
+use super::places::{PLACE, REGION, TLB};
 use crate::body::Body;
 use crate::fast::{IN_PAGE, guest};
+
+/// 読み出しの形。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Read {
+    /// 0 で広げた i64。
+    Word(Size),
+    /// 16 バイトの v128。
+    Vector,
+}
 
 /// 速い経路で引くアクセス。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Access {
-    /// 読んで、0 で広げた i64 を積む。
-    Load(Size),
+    /// 読んで、値を積む。
+    Load(Read),
     /// i64 の局所変数の下位を書く。
     Store(Size, u32),
     /// i64 の局所変数二つを、続く 16 バイトに書く。
     StorePair([u32; 2]),
+    /// v128 の局所変数を書く。
+    StoreVector(u32),
+    /// v128 の局所変数二つを、続く 32 バイトに書く。
+    StoreVectors([u32; 2]),
 }
 
 impl Access {
@@ -40,11 +53,12 @@ impl Access {
     ///
     /// # 契約
     /// - 後: 触れるバイト数 @flux @test(x64_accesses_take_the_fast_path)
-    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 16})]
+    #[flux_rs::spec(fn(Self) -> u32{v: 1 <= v && v <= 32})]
     pub(super) const fn bytes(self) -> u32 {
         match self {
-            Access::Load(size) | Access::Store(size, _) => size.bytes(),
-            Access::StorePair(_) => 16,
+            Access::Load(Read::Word(size)) | Access::Store(size, _) => size.bytes(),
+            Access::Load(Read::Vector) | Access::StorePair(_) | Access::StoreVector(_) => 16,
+            Access::StoreVectors(_) => 32,
         }
     }
 }
@@ -54,16 +68,17 @@ const WRITE_TAG: u32 = 8;
 /// 項目の中の、位置の差の位置。
 const ADDEND: u32 = 16;
 
-/// `size` を読んで 0 で広げる命令。
+/// `read` の形で読む命令。
 ///
 /// # 契約
-/// - 後: 大きさに合う i64 の読み出しの命令
-pub(super) const fn load(size: Size, memarg: MemArg) -> Instruction<'static> {
-    match size {
-        Size::B1 => Instruction::I64Load8U(memarg),
-        Size::B2 => Instruction::I64Load16U(memarg),
-        Size::B4 => Instruction::I64Load32U(memarg),
-        Size::B8 => Instruction::I64Load(memarg),
+/// - 後: 形に合う読み出しの命令
+pub(super) const fn load(read: Read, memarg: MemArg) -> Instruction<'static> {
+    match read {
+        Read::Word(Size::B1) => Instruction::I64Load8U(memarg),
+        Read::Word(Size::B2) => Instruction::I64Load16U(memarg),
+        Read::Word(Size::B4) => Instruction::I64Load32U(memarg),
+        Read::Word(Size::B8) => Instruction::I64Load(memarg),
+        Read::Vector => Instruction::V128Load(memarg),
     }
 }
 
@@ -91,8 +106,9 @@ pub(super) const fn store(size: Size, memarg: MemArg) -> Instruction<'static> {
 #[flux_rs::spec(fn(&mut Body, Access, u32) -> ())]
 pub(super) fn open(code: &mut Body, access: Access, addr: u32) {
     let (tag, done) = match access {
-        Access::Load(_) => (0, BlockType::Result(ValType::I64)),
-        Access::Store(..) | Access::StorePair(_) => (WRITE_TAG, BlockType::Empty),
+        Access::Load(Read::Word(_)) => (0, BlockType::Result(ValType::I64)),
+        Access::Load(Read::Vector) => (0, BlockType::Result(ValType::V128)),
+        Access::Store(..) | Access::StorePair(_) | Access::StoreVector(_) | Access::StoreVectors(_) => (WRITE_TAG, BlockType::Empty),
     };
     code.push(Instruction::Block(done));
     code.push(Instruction::Block(BlockType::Empty));
@@ -130,7 +146,11 @@ pub(super) fn open(code: &mut Body, access: Access, addr: u32) {
     code.push(Instruction::I32Load(guest(ADDEND, 2)));
     code.push(Instruction::I32Add);
     match access {
-        Access::Load(size) => code.push(load(size, guest(0, 0))),
+        Access::Load(read) => code.push(load(read, guest(0, 0))),
+        Access::StoreVector(value) => {
+            code.push(Instruction::LocalGet(value));
+            code.push(Instruction::V128Store(guest(0, 0)));
+        }
         Access::Store(size, value) => {
             code.push(Instruction::LocalGet(value));
             code.push(store(size, guest(0, 0)));
@@ -142,6 +162,14 @@ pub(super) fn open(code: &mut Body, access: Access, addr: u32) {
             code.push(Instruction::LocalGet(PLACE));
             code.push(Instruction::LocalGet(high));
             code.push(Instruction::I64Store(guest(8, 0)));
+        }
+        Access::StoreVectors([low, high]) => {
+            code.push(Instruction::LocalTee(PLACE));
+            code.push(Instruction::LocalGet(low));
+            code.push(Instruction::V128Store(guest(0, 0)));
+            code.push(Instruction::LocalGet(PLACE));
+            code.push(Instruction::LocalGet(high));
+            code.push(Instruction::V128Store(guest(16, 0)));
         }
     }
     code.push(Instruction::Br(1));

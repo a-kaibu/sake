@@ -3,6 +3,15 @@
 use crate::win::user32::Hwnd;
 use kome::ThreadId;
 
+/// ボタンがマウスを捕まえているわけ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hold {
+    /// 左のボタンを押している。
+    Mouse,
+    /// スペースのキーを押している。
+    Key,
+}
+
 /// 状態を変える段。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effect {
@@ -10,8 +19,12 @@ pub enum Effect {
     Show(Hwnd),
     /// 見えるようにし、Z 順の先頭に置くが、描き直しを求めない (SWP_NOREDRAW と、様式の書き換え。Windows 実機 guest/bgiwin.golden)。
     Reveal(Hwnd),
+    /// [`Effect::Show`] と同じだが、WS_VISIBLE の子も一緒に見せる (子を描く列を続けて送る)。
+    ShowFamily(Hwnd),
     /// 隠し、Z 順から外す。
     Hide(Hwnd),
+    /// 様式の書き換えで隠す。前に得た DC の描ける範囲は残る ([`crate::win::user32::place::style::StyleHidden`])。
+    HideByStyle(Hwnd),
     /// 子に WS_VISIBLE を立てる。それで見えるようになれば、全体の描き直しを求める。
     ShowChild(Hwnd),
     /// 子から WS_VISIBLE を下ろし、更新の領域を空にする。
@@ -50,9 +63,14 @@ pub enum Effect {
     },
     /// チェックボックスの印を逆にする。
     Toggle(Hwnd),
-    /// マウスを捕まえる。
-    Capture(Hwnd),
-    /// そのウィンドウがマウスを捕まえていればやめる。
+    /// ボタンがマウスを捕まえる。
+    Capture {
+        /// ボタン。
+        hwnd: Hwnd,
+        /// 捕まえ方。
+        hold: Hold,
+    },
+    /// ボタンがマウスを捕まえていればやめる。
     Release(Hwnd),
     /// 活性のウィンドウにし、Z 順の先頭に置く。
     Activate(Hwnd),
@@ -68,6 +86,13 @@ pub enum Effect {
     Arranged,
     /// クライアントの全体を更新の領域にして消去を求める (大きさが 0 だったクライアントを広げた。Windows 実機 guest/swpmove.golden)。
     Invalidate(Hwnd),
+    /// コントロールの全体の描き直しを求める。
+    Redraw {
+        /// コントロール。
+        hwnd: Hwnd,
+        /// 消去も求めるか (偽なら、前の求めを変えない)。
+        erase: bool,
+    },
     /// 更新の領域を空にする (描き直しを済ませた)。
     Validate(Hwnd),
     /// メニューの行を、非活性の色で (`inactive`) か活性の色で描いたことにする (UAHMENU の旗)。

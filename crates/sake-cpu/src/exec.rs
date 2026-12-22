@@ -11,6 +11,7 @@
 use crate::alu::Update;
 use crate::decode::{DecodeError, MAX_LEN, decode};
 use crate::inst::{Count, MemRef, Place, Seg, Target, Trap, Value};
+use crate::segment::{SegmentLoad, Selectors};
 use crate::state::{Cpu, Flags, Reg, Regs, Width};
 
 mod execute;
@@ -18,6 +19,9 @@ mod ops;
 pub mod x87;
 mod sse;
 pub mod cpuid;
+mod returned;
+
+pub use self::returned::load_single;
 
 pub use sake_isa::{Access, Bus, Cause, Gate, MemFault};
 
@@ -48,6 +52,9 @@ pub enum Exit {
     /// RDTSC (2 バイト) に当たった。時計は実行器の外にあるので、状態は命令の前のままで、実行の統括が EDX:EAX を書いて
     /// EIP を 2 進める。
     TimeStamp,
+    /// セグメントレジスタへの MOV に当たった。セレクタは読めているが、記述子の表は実行器の外にあるので、状態は命令の
+    /// 前のままで、実行の統括が記述子を調べて [`Cpu::load_segment`] で命令を終える。
+    LoadSegment(SegmentLoad),
 }
 
 /// 一つのブロックに入れる命令の数の上限 (1 以上 [`BlockLimit::MAX`] 以下)。参照実行器でまとめて走らせる区切り、
@@ -660,6 +667,65 @@ pub fn step_decoded<B: Bus>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded) -> Res
     step_inst(cpu, bus, inst)
 }
 
+/// 触れた番地の最上位のビットだけを、触れた順に覚える空のメモリ (読むと 0)。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Probe {
+    halves: u64,
+}
+
+impl Probe {
+    /// # 契約
+    /// - 後: これまでの番地の列の後に `addr` を足した
+    /// - 変える: self.halves
+    ///
+    /// 篩型で絞らない: 番地は 32 ビットの全ての値をとる
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
+    fn touch(&mut self, addr: u32) {
+        self.halves = self.halves.rotate_left(1) ^ u64::from(addr >> 31);
+    }
+}
+
+impl Bus for Probe {
+    #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
+    fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+        self.touch(addr);
+        out.fill(0);
+        Ok(())
+    }
+
+    #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
+    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+        self.load(addr, out)
+    }
+
+    #[flux_rs::spec(fn(&mut Self, u32, &[u8]) -> Result<(), MemFault>)]
+    fn store(&mut self, addr: u32, _data: &[u8]) -> Result<(), MemFault> {
+        self.touch(addr);
+        Ok(())
+    }
+}
+
+/// 状態 `cpu` での命令 `inst` が、接頭辞の選ぶセグメントを通してメモリに触れるか。基底を 0 と 2^31 にした二つの写しで
+/// 実行し、触れる番地が変わるかを見る。空のセグメントを選んだ命令だけがここへ来るので、他の命令は番地を求める度に
+/// 空かどうかを調べない。
+///
+/// # 契約
+/// - 後: 命令がそのセグメントの番地に触れる (触れる前に止まるなら `false`) @test(an_access_through_an_empty_segment_is_a_protection_fault)
+#[cold]
+fn touches_segment(cpu: &Cpu, inst: crate::inst::Inst) -> bool {
+    let halves = |base| {
+        let mut copy = *cpu;
+        copy.selectors = Selectors::WINDOWS;
+        copy.regs.fs_base = base;
+        copy.regs.gs_base = base;
+        let mut probe = Probe::default();
+        // 止まり方は基底に依らない (空のメモリは失敗しない)。
+        let stopped = step_inst(&mut copy, &mut probe, inst).err();
+        (probe, stopped)
+    };
+    halves(0) != halves(1 << 31)
+}
+
 /// 解読した命令 `inst` を今の EIP の命令として一つ実行する ([`step`] と同じ意味。命令のバイトは読まない)。Guest SSA の
 /// ブロックの実行 (sake-ssa の eval) が、x87 の命令を参照実行器そのもので行うのに使う。
 ///
@@ -670,6 +736,9 @@ pub fn step_decoded<B: Bus>(cpu: &mut Cpu, bus: &mut B, decoded: Decoded) -> Res
 /// - 失敗: 変えうる cpu.regs, cpu.fpu, cpu.sse, bus — [`step`] と同じ @test(a_decoded_step_matches_the_plain_step)
 #[inline]
 pub fn step_inst<B: Bus>(cpu: &mut Cpu, bus: &mut B, inst: crate::inst::Inst) -> Result<Stepped, Exit> {
+    if inst.seg != Seg::Flat && cpu.selectors.empty().hit(inst.seg) && touches_segment(cpu, inst) {
+        return Err(Exit::Trap(Trap::Protection));
+    }
     let eip = cpu.eip;
     let single_step = cpu.flags.any(Flags::TF);
     let mut next = cpu.regs;
@@ -693,7 +762,7 @@ pub fn step_inst<B: Bus>(cpu: &mut Cpu, bus: &mut B, inst: crate::inst::Inst) ->
             return Err(Exit::Trap(Trap::SimdError(unmasked)));
         }
         Err(Exit::Fault(fault)) => return Err(Exit::Fault(inst.op.reported(fault))),
-        Err(exit @ (Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp)) => return Err(exit),
+        Err(exit @ (Exit::Budget | Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_))) => return Err(exit),
     };
     if let Some(store) = done.store
         && let Err(exit) = store.write(bus)
@@ -749,7 +818,8 @@ pub const fn completed(exit: Exit) -> u64 {
         | Exit::Gate(_)
         | Exit::Fault(_)
         | Exit::Unsupported(_)
-        | Exit::TimeStamp => 0,
+        | Exit::TimeStamp
+        | Exit::LoadSegment(_) => 0,
     }
 }
 

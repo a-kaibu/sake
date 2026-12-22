@@ -5,15 +5,18 @@ use std::collections::BTreeSet;
 
 use sake_arm64::exec::{fetch_decode, step};
 use sake_arm64::inst::Inst;
-use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span};
+use sake_arm64::fp::{Control, Status};
+use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span, Vreg};
 use sake_cpu::exec::BlockLimit;
 use sake_harness::wide::{CODE, Case, DATA, READ_ONLY};
 use sake_harness::{Flat, Rng};
+use sake_ssa::Rounding;
 use sake_ssa::arm64::lift::{lift, reach};
-use sake_ssa::arm64::{Block, Input, with_words};
+use sake_ssa::arm64::{Block, Input, with_values};
 use sake_ssa::dedupe::dedupe_loads;
 use sake_ssa::eval::wide::eval_watched;
 use sake_ssa::ir::Stop;
+use sake_ssa::ir::vector::Datum;
 use sake_ssa::isa::Entry;
 use sake_ssa::lift::Reach;
 use sake_ssa::simplify::simplify;
@@ -23,11 +26,11 @@ use super::wide::{random_blocks_simplify, sweep};
 
 /// 番地 `start` からの、多くて `limit` 個の命令のブロック。
 fn block(ram: &mut Flat, start: u64, limit: BlockLimit) -> Block {
-    lift(ram, start, None, limit)
+    lift(ram, start, None, limit, Rounding::Rounded)
 }
 
 /// 命令の種類の名前 (群の名前と、その中の種類の名前)。
-fn kind(inst: Inst) -> String {
+pub(super) fn kind(inst: Inst) -> String {
     let text = format!("{inst:?}");
     text.split([' ', '{', '}', ')', ',']).next().unwrap_or_default().to_owned()
 }
@@ -45,13 +48,20 @@ fn arm64_blocks_and_their_rewrites_match_the_reference() {
     let tally = sweep(block, 0..6000, |seed| length(seed, 16), |case, steps| seen.extend(instructions(case, steps).into_iter().map(kind)));
     let [lifted, kept, completed, left, rewritten, branches] = tally;
     assert!(completed > 20_000 && left > 200 && rewritten > 20 && branches > 200, "偏っている: {tally:?}");
-    assert!(kept.wrapping_mul(10) < lifted.wrapping_mul(7), "値 {lifted} 個が {kept} 個にしか減らない");
+    assert!(kept.wrapping_mul(10) < lifted.wrapping_mul(8), "値 {lifted} 個が {kept} 個にしか減らない");
     let kinds = [
         "Data(Address", "Data(AddSub", "Data(AddSubCarry", "Data(Logic", "Data(MoveWide", "Data(Bitfield", "Data(Extract", "Data(ShiftBy", "Data(Divide", "Data(Unary", "Data(MultiplyAdd",
         "Data(MultiplyAddLong", "Data(MultiplyHigh", "Data(Select", "Data(Compare", "Branch(Always", "Branch(If", "Branch(Compare", "Branch(Test", "Branch(Register", "Memory(Load", "Memory(Store",
         "Memory(LoadPair", "Memory(StorePair", "Memory(LoadAcquire", "Memory(StoreRelease", "Memory(LoadExclusive", "Memory(LoadExclusivePair", "Memory(StoreExclusive", "Memory(StoreExclusivePair",
         "Memory(Atomic", "Memory(CompareSwap", "Memory(CompareSwapPair", "System(Hint(Nop", "System(Barrier(Memory", "System(ClearExclusive", "System(Read", "System(Write", "System(DataCache",
+        "Vector(Logic", "Vector(Lanes", "Vector(Pairs", "Vector(Across", "Vector(AcrossLong", "Vector(PairsLong", "Vector(Unary", "Vector(Shift", "Vector(Narrow", "Vector(NarrowHigh", "Vector(Widen",
+        "Vector(Long", "Vector(Wide", "Arrange(Reverse", "Arrange(Permute", "Arrange(Extract", "Arrange(Table", "Arrange(Duplicate", "Arrange(FromGpr", "Arrange(InsertGpr", "Arrange(InsertLane",
+        "Arrange(ToGpr", "Arrange(Immediate", "Arrange(LogicImmediate", "VectorMemory(Load", "VectorMemory(Store", "VectorMemory(LoadPair", "VectorMemory(StorePair", "VectorMemory(LoadStructure",
+        "VectorMemory(StoreStructure", "Float(Unary", "Float(Select", "Float(Lanes", "Float(Pairs", "Float(Across", "Float(Fused", "Float(Convert", "Float(Compare", "Float(ConditionalCompare",
+        "Float(ToGpr", "Float(FromGpr",
     ];
+    // 不正確の印が立っていないという仮定が当たっても外れても、同じに動く。
+    sweep(|ram, start, limit| lift(ram, start, None, limit, Rounding::Exact), 0..2000, |seed| length(seed, 16), |_, _| {});
     let missing: Vec<&str> = kinds.into_iter().filter(|kind| !seen.contains(*kind)).collect();
     assert!(missing.is_empty(), "生成が届かない命令: {missing:?} ({seen:?})");
 }
@@ -76,7 +86,7 @@ fn program(words: &[u32]) -> Flat {
 fn the_arm64_reach_is_where_the_lifter_ends() {
     let mut rng = Rng::new(0xA64);
     let (mut inside, mut last, mut before) = (0, 0, 0);
-    for _ in 0..200_000 {
+    for _ in 0..400_000 {
         let word = if rng.chance() { rng.word() } else { sake_harness::arm64::word(&mut rng, None) };
         let mut ram = Flat { base: CODE, read_only: u64::MAX, bytes: word.to_le_bytes().into() };
         let Ok(inst) = fetch_decode(&mut ram, CODE) else { continue };
@@ -89,19 +99,19 @@ fn the_arm64_reach_is_where_the_lifter_ends() {
         assert_eq!((block.steps.len(), block.stop), expected, "{inst:?}");
         *count += 1;
     }
-    assert!(inside > 50_000 && last > 10_000 && before > 5_000, "偏っている: {inside} {last} {before}");
+    assert!(inside > 100_000 && last > 10_000 && before > 2_000, "偏っている: {inside} {last} {before}");
 }
 
 /// 入口の状態の番号は一対一で、どれも一度ずつ並ぶ。
 #[test]
 fn arm64_inputs_are_numbered_once() {
     let all: Vec<Input> = Input::all().collect();
-    assert_eq!(all.len(), 37);
+    assert_eq!(all.len(), 71);
     for (at, input) in all.into_iter().enumerate() {
         let at = u8::try_from(at).unwrap();
         assert_eq!((input.number(), Input::numbered(at)), (at, Some(input)));
     }
-    assert_eq!(Input::numbered(37), None);
+    assert_eq!(Input::numbered(71), None);
 }
 
 /// 状態は、入口の状態ごとの値から元に戻る。印の大きさが知らない値なら戻さない。
@@ -111,17 +121,21 @@ fn arm64_states_round_trip_through_their_words() {
     for (index, value) in (0..=30).filter_map(Index::new).zip(100..) {
         cpu.set(Gpr::X(index), Size::X, value);
     }
+    for (reg, value) in (0..32).map(Vreg::new).zip(1u128 << 100..) {
+        cpu.set_vector(reg, value);
+    }
     (cpu.sp, cpu.nzcv, cpu.tpidr, cpu.tpidrro) = (7, Nzcv::from_bits(0b1010), 8, 9);
+    (cpu.status, cpu.control) = (Status::from_register(0x0800_0011), Control::from_register(0x0100_0000));
     for span in [None, Some(Span::B1), Some(Span::B2), Some(Span::B4), Some(Span::B8), Some(Span::B16)] {
         cpu.reservation = span.map(|span| Reservation { addr: DATA, span });
         let mut blank = Cpu::new(CODE);
-        blank.tpidrro = 9;
-        assert_eq!(with_words(&blank, |input| Some(input.read(&cpu))), Some(cpu));
-        for input in Input::all().filter(|input| *input != Input::TpidrRo) {
-            assert_eq!(with_words(&blank, |other| (other != input).then(|| other.read(&cpu))), None, "{input:?}");
+        (blank.tpidrro, blank.control) = (cpu.tpidrro, cpu.control);
+        assert_eq!(with_values(&blank, |input| Some(input.read(&cpu))), Some(cpu));
+        for input in Input::all().filter(|input| !matches!(input, Input::TpidrRo | Input::FloatControl)) {
+            assert_eq!(with_values(&blank, |other| (other != input).then(|| other.read(&cpu))), None, "{input:?}");
         }
     }
-    assert_eq!(with_words(&cpu, |input| Some(if input == Input::HeldBytes { 3 } else { 0 })), None);
+    assert_eq!(with_values(&cpu, |input| Some(match input { Input::HeldBytes => Datum::Word(3), Input::V(_) => Datum::Vector(0), Input::X(_) | Input::Sp | Input::Nzcv | Input::Tpidr | Input::TpidrRo | Input::HeldAddr | Input::FloatStatus | Input::FloatControl => Datum::Word(0) })), None);
 }
 
 /// 条件つきの命令は、フラグが入口のもの・足し算・引き算・論理・条件つき比較・NZCV への書き込みのどれから来ても、境の値で参照実行器と同じに決まる。

@@ -10,6 +10,7 @@ use kome::{Access, GuestRange, MapGen, ProcessId};
 use super::{Memory, PAGE, PAGE_LAST, Transfer};
 use crate::guest::len64;
 use sake_cpu::exec::{self, MemFault};
+use sake_isa::Addr64;
 
 /// 最後に命令を読んだ頁。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,9 +61,9 @@ impl Memory<'_> {
     /// - 失敗: 変えうる self.backings, self.broken, self.fault — たどった回数と、理由か障害を覚える。`out` は書かない @test(accesses_are_whole_or_change_nothing)
     /// - 順序: 全てを確かめてから読む
     ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, u32, &mut [u8]) -> Result<(), MemFault>)]
-    pub(super) fn fetch_code(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
+    /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
+    #[flux_rs::spec(fn(&mut Self, Addr64, &mut [u8]) -> Result<(), MemFault<Addr64>>)]
+    pub(super) fn fetch_code(&mut self, addr: Addr64, out: &mut [u8]) -> Result<(), MemFault<Addr64>> {
         if self.fetch_remembered(addr, out) {
             return Ok(());
         }
@@ -82,10 +83,10 @@ impl Memory<'_> {
     /// - 変える: out
     ///
     /// 篩型で絞らない: 番地はどの値でも (覚えた頁と比べるだけ)
-    #[flux_rs::spec(fn(&Self, u32, &mut [u8]) -> bool)]
-    fn fetch_remembered(&self, addr: u32, out: &mut [u8]) -> bool {
+    #[flux_rs::spec(fn(&Self, Addr64, &mut [u8]) -> bool)]
+    fn fetch_remembered(&self, addr: Addr64, out: &mut [u8]) -> bool {
         let Some(fetched) = self.backings.fetched else { return false };
-        let start = u64::from(addr);
+        let start = addr.get();
         let Some(last) = start.checked_add(len64(out.len())).and_then(|end| end.checked_sub(1)) else { return false };
         if fetched.process != self.process || start >> super::PAGE_BITS != fetched.page || last >> super::PAGE_BITS != fetched.page {
             return false;
@@ -103,9 +104,9 @@ impl Memory<'_> {
     /// - 後: 頁の全体が実行できる一つの実体の区間で、その内容が領域に置いてあれば、プロセス・アドレス空間の世代・頁・位置を覚える。そうでなければ覚えた頁を忘れる
     /// - 変える: self.backings
     ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, u32))]
-    fn remember_fetch(&mut self, addr: u32) {
+    /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
+    #[flux_rs::spec(fn(&mut Self, Addr64))]
+    fn remember_fetch(&mut self, addr: Addr64) {
         self.backings.fetched = self.fetchable_page(addr);
     }
 
@@ -113,10 +114,10 @@ impl Memory<'_> {
     /// - 拒む: 頁の全体が実行できる一つの実体の区間でないか、内容が領域に置いてないか、kome がこのプロセスを知らなければ `None`
     /// - 後: その頁の覚え
     ///
-    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Fetched>)]
-    fn fetchable_page(&self, addr: u32) -> Option<Fetched> {
-        let first = u64::from(addr) & !PAGE_LAST;
+    /// 篩型で絞らない: 番地はどの値でも (無い番地は kome が答える)
+    #[flux_rs::spec(fn(&Self, Addr64) -> Option<Fetched>)]
+    fn fetchable_page(&self, addr: Addr64) -> Option<Fetched> {
+        let first = addr.get() & !PAGE_LAST;
         let range = GuestRange::new(kome::GuestAddr::new(first), PAGE.bytes())?;
         let span = self.kernel.translate(self.process, range, Access::Execute).ok()?.ok()?;
         // translate は範囲より長い区間を返さず、短いのはマッピングの境界をまたぐとき。頁の全体が一つの区間のときだけ覚える。

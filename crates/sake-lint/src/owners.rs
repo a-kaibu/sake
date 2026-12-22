@@ -44,6 +44,13 @@ const OWNERS: &[Owner] = &[
         names: &["privatize_observed(", "prepare_privatize(", "kernel.privatize(", "kome::privatize("],
         why: "書き込み時の複製を写す kome の操作を直に呼んでいる (Backings::privatize を通し、速い経路の表と命令の見張りへ知らせる)",
     },
+    // 見えるかと様式の WS_VISIBLE と、様式で隠した印は一緒に替わる (guest/restyle.golden)。
+    Owner {
+        scopes: &["crates/sake/src/win/user32/"],
+        homes: &["crates/sake/src/win/user32/input/show.rs", "crates/sake/src/win/user32/shared/tests.rs"],
+        names: &["window.visible = ", "child.visible = ", "entry.visible = ", "style |= WS_VISIBLE", "style &= !WS_VISIBLE"],
+        why: "ウィンドウが見えるかを直に書いている (WS_VISIBLE や様式で隠した印とずれる。input/show.rs の関数で見せるか隠す)",
+    },
     // SetWindowPos の活性化は、前面を他のアプリに残す (guest/sdlwindow・widewin・bgiwin・bgigrow の golden)。
     Owner {
         scopes: &["crates/sake/src/win/user32/place.rs", "crates/sake/src/win/user32/place/"],
@@ -134,6 +141,13 @@ const OWNERS: &[Owner] = &[
         names: &["bus.load(", "bus.store("],
         why: "番地の札を除かずにメモリに触れている (exec.rs の load_data・store_data を通す)",
     },
+    // 足跡の 2 × 2 画素は、番号を数え始める所ではなく描く先の偶数番目から始まる (docs/measured/d3d8.md の D3D8.TEX.QUAD)。
+    Owner {
+        scopes: &["crates/sake/src/win/fixed3d/"],
+        homes: &["crates/sake/src/win/fixed3d/plane.rs"],
+        names: &["& !1", "| 1)"],
+        why: "足跡の画素の組を番号の下の桁から作っている (描く先に揃う組の初めは fixed3d/plane.rs の paired だけが作る)",
+    },
 ];
 
 /// 行 `code` に `name` が、識別子の続きでない所から現れるか。
@@ -163,7 +177,7 @@ fn owners(repo: &Repo, report: &mut Report) {
 pub(crate) const RULE: Rule = Rule {
     id: "owners",
     kind: crate::Kind::Structure,
-    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・SetWindowPos の前面・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙・Arm64 の札を除かないアクセス) は、表で決めた持ち主のファイルだけが書く",
+    about: "可視性で囲えない名前 (書き込みの内容の写し・書き込み時の複製・実行統括から session・段の中の解読のし直し・無いウィンドウの答え・ウィンドウが見えるか・SetWindowPos の前面・最適化の段の持ち上げ・丸めた結果の例外・実行時の中のホストの実装・932 の先頭のバイトの範囲・CPU に依らない語彙・Arm64 の札を除かないアクセス・足跡の画素の組) は、表で決めた持ち主のファイルだけが書く",
     check: owners,
     breaks: &[
         // 続きを作るときに残りを新しいバッファへ写す。
@@ -180,10 +194,14 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(STAGES, |text| text.replacen("extent.take(inst.op)", "if crate::translate::ends_block(inst.op) { Reach::Last } else { Reach::Inside }", 1)),
         |repo| repo.edit(STAGES, |text| text.replacen("match step_decoded(cpu, bus, decoded) {", "match sake_cpu::exec::step(cpu, bus) {", 1)),
         |repo| repo.edit("crates/sake-wasm/src/dispatch/load.rs", |text| text.replacen("self.build(bus, next, gate, shape, meter)", "super::stages::lift(bus, next, gate, &crate::compiler::Compiler::default(), &mut self.stats, meter)", 1)),
-        |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("match self.build(bus, eip, gate, remembered, meter) {", "match lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), shape, &mut self.stats, meter) {", 1)),
+        |repo| repo.edit("crates/sake-wasm/src/dispatch.rs", |text| text.replacen("|| self.build(bus, eip, gate, remembered, meter)", "|| lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), shape, &mut self.stats, meter)", 1)),
         |repo| repo.edit("crates/sake-wasm/src/float.rs", |text| text.replacen("rounded.raised_under(control)", "rounded.raised", 1)),
         |repo| repo.edit("crates/sake/src/host/fake.rs", |_| "pub struct FakeHost;\nimpl Clock for FakeHost {\n}\n".to_owned()),
         |repo| repo.edit("crates/sake/src/win/user32/msg.rs", |text| text.replacen("return super::imewnd::missing(ctx, hwnd, FALSE)", "return ctx.fail(crate::win::error::WinError::INVALID_WINDOW_HANDLE, FALSE)", 1)),
+        // 見えるかだけを替える。
+        |repo| repo.append("crates/sake/src/win/user32/place/style.rs", "const fn hide(window: &mut Window) { window.visible = false; }"),
+        // WS_VISIBLE だけを下ろす。
+        |repo| repo.edit("crates/sake/src/win/user32/input/apply.rs", |text| text.replacen("show::set_visible(window, false);", "window.style &= !WS_VISIBLE;", 1)),
         // SetWindowPos の列で前面を取る。
         |repo| repo.edit("crates/sake/src/win/user32/place/offscreen.rs", |text| text.replacen("input::Place::Behind", "input::Place::Front", 1)),
         |repo| repo.append("crates/sake/src/win/user32/place.rs", "const fn front(handle: Hwnd) -> Step { Step::Effect(Effect::Activate(handle)) }"),
@@ -192,6 +210,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.append("crates/sake/src/win/gdi32/text/encoding.rs", "const fn lead(byte: u8) -> bool { matches!(byte, 0x81..=0x9F | 0xE0..=0xFC) }"),
         |repo| repo.append("crates/sake-cpu/src/exec.rs", "pub trait Bus64 { fn load(&mut self, addr: u64, out: &mut [u8]) -> bool; }"),
         |repo| repo.edit("crates/sake-arm64/src/exec/memory.rs", |text| text.replacen("load_data(bus, at, &mut out)", "bus.load(at, &mut out)", 1)),
+        // 足跡の画素の組を、ビューポートから数えた番号で揃える。
+        |repo| repo.edit("crates/sake/src/win/fixed3d/segment.rs", |text| text.replacen("let first = paired(at, base);", "let first = f32::from(at & !1) + 0.5;", 1)),
         // 持ち主のファイルを移して表を直さない。
         |repo| repo.remove("crates/sake/src/mem/privatize.rs"),
     ],

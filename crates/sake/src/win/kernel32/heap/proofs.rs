@@ -4,7 +4,7 @@
 
 use super::{
     AfterHeap, Capacity, HEAP_NO_SERIALIZE, HEAP_ZERO_MEMORY, HeapClass, Requested, Step, accepted_flags,
-    compatibility_answer, information_step,
+    compatibility_answer, information_step, largest,
 };
 use crate::win::api::TRUE;
 use crate::win::ctx::FromArg;
@@ -42,4 +42,14 @@ fn heap_set_information_steps() {
         _ => assert_eq!(step, Step::Heap(AfterHeap::Done)),
     }
     assert_eq!(compatibility_answer(value), if value == 2 { None } else { Some(WinError::GEN_FAILURE) });
+}
+
+/// 答えは空いた範囲と残りのどれよりも短くなく、そのどれかに等しい。
+#[kani::proof]
+#[kani::unwind(6)]
+fn heap_largest_free() {
+    let (free, rest): ([u32; 4], u32) = (kani::any(), kani::any());
+    let longest = largest(free.into_iter(), rest);
+    assert!(longest >= rest && free.iter().all(|len| longest >= *len));
+    assert!(longest == rest || free.contains(&longest));
 }

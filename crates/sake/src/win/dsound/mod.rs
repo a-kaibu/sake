@@ -7,6 +7,7 @@
 pub mod cases;
 pub mod api;
 pub mod buffer;
+mod frame;
 mod gain;
 mod device;
 mod endpoint;
@@ -125,7 +126,7 @@ pub(crate) struct Buffer {
     /// 作ったときの制御のフラグ (DSBCAPS_CTRLFREQUENCY など)。
     pub(crate) flags: u32,
     /// バイト数。
-    pub(crate) bytes: u32,
+    pub(crate) bytes: frame::FrameLen,
     /// 形式 — 一秒のバイト数・チャンネル数・ビット・ブロックの大きさ。
     pub(crate) rate: u32,
     /// チャンネル数。
@@ -239,10 +240,25 @@ impl Buffer {
         match self.playing {
             Some(play) => {
                 let pos = u64::from(play.base).saturating_add(self.advanced(play, now));
-                cursor(self.bytes, pos, play.looping)
+                cursor(self.bytes.get(), pos, play.looping)
             }
             None => self.pos,
         }
+    }
+
+    /// ゲストに見える、時刻 `now` の位置。
+    ///
+    /// # 契約
+    /// - 拒む: 失敗しない
+    /// - 後: 再生位置を含むフレームの頭。終わりまで鳴って止まったバッファは 0 @test(sake::guests dsodd::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+    #[flux_rs::spec(fn(&Self, Instant) -> u32)]
+    pub(crate) fn seen_position(&self, now: Instant) -> u32 {
+        if self.playing.is_some() && !self.is_playing(now) {
+            return 0;
+        }
+        frame::start(self.position(now), self.align)
     }
 
     /// 再生しているか — ループでなければ終わりに着くと止まる。
@@ -256,7 +272,7 @@ impl Buffer {
                 if play.looping {
                     true
                 } else {
-                    u64::from(play.base).saturating_add(self.advanced(play, now)) < u64::from(self.bytes)
+                    u64::from(play.base).saturating_add(self.advanced(play, now)) < u64::from(self.bytes.get())
                 }
             }
             None => false,

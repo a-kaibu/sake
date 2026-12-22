@@ -117,6 +117,17 @@ pub const fn shown_after(count: i32, show: bool) -> i32 {
 }
 
 impl Cursors {
+    /// スレッド `thread` の表示の数 (ShowCursor の数える数)。
+    ///
+    /// # 契約
+    /// - 後: 最後の ShowCursor の答え。呼んでいなければ [`FIRST_SHOWN`] @test(sake::guests cursorinfo_matches_japanese_windows)
+    ///
+    /// 篩型で絞らない: 数はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, ThreadId) -> i32)]
+    pub(super) fn count(&self, thread: ThreadId) -> i32 {
+        self.shown.get(&thread).copied().unwrap_or(FIRST_SHOWN)
+    }
+
     /// スレッド `thread` の今のカーソルを `next` に替え、前のカーソルを返す。
     ///
     /// # 契約
@@ -272,7 +283,7 @@ impl Cursors {
     /// # 契約
     /// - 拒む: なし
     /// - 後: 表にあればその値、無ければ [`ARROW`] @test(the_cursor_scenario_translated_matches_windows)
-    fn of(&self, thread: ThreadId) -> Option<Hcursor> {
+    pub(super) fn of(&self, thread: ThreadId) -> Option<Hcursor> {
         self.current.get(&thread).copied().unwrap_or(Some(ARROW))
     }
 

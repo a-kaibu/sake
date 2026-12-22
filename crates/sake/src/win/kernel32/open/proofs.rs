@@ -1,7 +1,7 @@
 //! CreateFile の扱う属性と旗 (`plain_attributes`) と、無いと測ったデバイスの名前 (`absent_device`) の性質。開いた答えと Windows 実機との照合は guest/sysmisc.c の
 //! hint.*・guest/devopen.c・guest/widefiles.c の縦断試験。
 
-use super::plain_attributes;
+use super::{plain_attributes, rights};
 use crate::svc::attributes::{Attributes, Marks};
 
 /// 扱うのは 0 と、測った属性・FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS・FILE_FLAG_WRITE_THROUGH だけを組み合わせた旗。
@@ -78,4 +78,18 @@ fn create_file_refuses_marked_files() {
     assert_eq!(super::refused(Some(Marks::File(marks)), write, how, flags), expected);
     assert!(!super::refused(None, write, how, flags));
     assert!(!super::refused(Some(Marks::Directory(marks)), write, how, flags));
+}
+
+/// 受け取る権利は 0x120089 (読むだけ) と、GENERIC_READ・GENERIC_WRITE の 0 でない組だけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn create_file_rights() {
+    let access: u32 = kani::any();
+    let expected = match access {
+        0x0012_0089 | 0x8000_0000 => Some((true, false)),
+        0x4000_0000 => Some((false, true)),
+        0xC000_0000 => Some((true, true)),
+        _ => None,
+    };
+    assert_eq!(rights(access), expected);
 }

@@ -257,7 +257,7 @@ pub enum Convert {
 
 /// 整数の欄の幅。
 #[flux_rs::reflect]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Lane {
     /// 8 ビット。
     B,
@@ -343,7 +343,7 @@ pub enum Mix {
 }
 
 /// シフトの向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Shift {
     /// 左 (PSLL)。
     Left,

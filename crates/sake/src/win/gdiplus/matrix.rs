@@ -18,7 +18,7 @@ use crate::win::ctx::Ctx;
 use crate::win::env::abi;
 use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::objects::{self, Point, held_for_output, held_object, whole};
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 pub(in crate::win) use self::rules::Matrix;
@@ -188,11 +188,8 @@ fn create_matrix2(ctx: &mut Ctx<'_, '_, Gdiplus>, (m11, m12, m21, m22, dx, dy, o
 /// 篩型で絞らない: ポインタはゲストの値でどの値でも
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, (Va, Va, Va), fn(u32) -> Real) -> Result<Reply, End>)]
 fn give_onto(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, (rect, places, out): (Va, Va, Va), real: fn(u32) -> Real) -> Result<Reply, End> {
-    if let Some(status) = objects::refused_output(ctx, out) {
+    if let Some(status) = objects::refused_pointers(ctx, &[out, rect, places]) {
         return Ok(status.reply());
-    }
-    if rect.get() == 0 || places.get() == 0 {
-        return Ok(Status::InvalidParameter.reply());
     }
     let rect = match ctx.read_or_raise::<[u32; 4]>(rect)? {
         Ok(rect) => rect.map(real),

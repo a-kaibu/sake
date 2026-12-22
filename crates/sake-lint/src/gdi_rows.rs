@@ -99,3 +99,94 @@ pub(crate) const RULE: Rule = Rule {
     check: gdi_rows,
     breaks: &[reads_by_pixel, writes_by_pixel],
 };
+
+/// 動画の絵を窓に出すファイル。
+const SCREEN: &str = "crates/sake/src/win/user32/screen.rs";
+/// 絵の行ごとに、面の画素へ直に書く呼び出し。
+const COVERS: &str = "user.cover(screen, |row, left, pixels| picture.bgrx_row(row, left, pixels))";
+
+/// 動画の一枚は、窓の面の行に直に書く。
+fn movie_rows(repo: &Repo, report: &mut Report) {
+    let text = repo.text(SCREEN);
+    if !text.contains(COVERS) {
+        report.add(SCREEN, 1, "動画の一枚を窓の面の行に直に書いていない: 子の写しを作って戻すと、絵ごとに画面を三度写す。User::cover と Frame::bgrx_row を使う");
+    }
+    for (line, content) in (1usize..).zip(text.lines()) {
+        if content.contains(".bgrx(") || content.contains("user.draw(") {
+            report.add(SCREEN, line, "動画の一枚を写しに描いている: User::cover と Frame::bgrx_row で面の行に直に書く");
+        }
+    }
+}
+
+/// 自己試験: 子の写しに描いて戻す形にする。
+fn draws_a_copy(repo: &mut Repo) {
+    repo.edit(SCREEN, |text| text.replace(COVERS, "user.draw(screen, |pixels| { picture.bgrx(pixels); Ok::<(), End>(()) })"));
+}
+
+/// 動画の一枚の規則。
+pub(crate) const MOVIE_RULE: Rule = Rule {
+    id: "movie-rows",
+    kind: crate::Kind::Structure,
+    about: "動画の一枚は User::cover と Frame::bgrx_row で窓の面の行に直に書き、子の写しを作って戻さない",
+    check: movie_rows,
+    breaks: &[draws_a_copy],
+};
+
+/// Direct3D 9 の三角形の画素を塗るファイル。
+const RASTER: &str = "crates/sake/src/win/drawing/raster.rs";
+/// 並びをまとめて混ぜるファイル。
+const WHOLE: &str = "crates/sake/src/win/drawing/raster/whole.rs";
+/// 命令を塗り、窓へ見せる画素の四つ目を消すファイル。
+const PAINT: &str = "crates/sake/src/win/drawing.rs";
+/// 端数の無いテクセルの並びをまとめて混ぜる呼び出し (アルファの試験の無いときと、するとき)。
+const WHOLE_ROWS: [&str; 2] = ["whole::row(self.dye, blend, alpha, texels, rest)", "whole::tested(self.dye, blend, alpha, drawn, texels, rest)"];
+/// 長さの決まった並びの上で混ぜる周。長さの分からない並びを一つずつつなぐと、コンパイラは SIMD の命令にしない。
+const LANES: [&str; 2] = ["unders.as_flattened_mut().iter_mut()", "made.as_flattened_mut().iter_mut()"];
+
+/// Direct3D 9 の画素は、長さの決まった並びでまとめて計算する。
+fn d3d9_rows(repo: &Repo, report: &mut Report) {
+    if WHOLE_ROWS.iter().any(|call| !repo.text(RASTER).contains(call)) {
+        report.add(RASTER, 1, "端数の無いテクセルの並びを whole::row と whole::tested でまとめて混ぜていない: 一画素ずつ混ぜると、面を塗る時間が 3 倍近くになる");
+    }
+    for lanes in LANES {
+        if !repo.text(WHOLE).contains(lanes) {
+            report.add(WHOLE, 1, format!("長さの決まった並びの周 ({lanes}) が無い: コンパイラが SIMD の命令にできない"));
+        }
+    }
+    for path in [WHOLE, PAINT] {
+        for (line, content) in (1usize..).zip(repo.text(path).lines()) {
+            if content.contains(".flatten()") || content.contains(".flat_map(") {
+                report.add(path, line, "画素の成分を一つずつつなぐ並びは SIMD の命令にならない: 画素の配列のまま計算する");
+            }
+        }
+    }
+}
+
+/// 自己試験: 端数の無いテクセルも一画素ずつ混ぜる。
+fn blends_by_pixel(repo: &mut Repo) {
+    repo.edit(RASTER, |text| text.replace(WHOLE_ROWS[0], "for (pixel, texel) in rest.iter_mut().zip(texels) { *pixel = blended(self.dye.on(shares(*texel)), blend, *pixel); }"));
+}
+
+/// 自己試験: アルファの試験をするテクセルだけを一画素ずつ混ぜる。
+fn tests_by_pixel(repo: &mut Repo) {
+    repo.edit(RASTER, |text| text.replace(WHOLE_ROWS[1], "for (pixel, texel) in rest.iter_mut().zip(texels) { *pixel = blended(self.dye.on(shares(*texel)), blend, *pixel); }"));
+}
+
+/// 自己試験: 混ぜる周を長さの分からない並びにする。
+fn chains_channels(repo: &mut Repo) {
+    repo.edit(WHOLE, |text| text.replace(LANES[0], "pixels.iter_mut().take(texels.len()).flatten()"));
+}
+
+/// 自己試験: 窓へ写す画素を一バイトずつつなぐ。
+fn presents_by_byte(repo: &mut Repo) {
+    repo.append(PAINT, "fn slow(pixels: &[[u8; 4]]) -> Vec<u8> { pixels.iter().flat_map(|[blue, green, red, _]| [*blue, *green, *red, 0]).collect() }\n");
+}
+
+/// Direct3D 9 の画素の規則。
+pub(crate) const D3D9_RULE: Rule = Rule {
+    id: "d3d9-rows",
+    kind: crate::Kind::Structure,
+    about: "Direct3D 9 の端数の無いテクセルは whole::row と whole::tested が長さの決まった並びでまとめて混ぜ、窓へは画素ごとに写し、成分を一つずつつながない",
+    check: d3d9_rows,
+    breaks: &[blends_by_pixel, tests_by_pixel, chains_channels, presents_by_byte],
+};

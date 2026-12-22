@@ -92,3 +92,41 @@ pub(crate) const GUARD_RULE: Rule = Rule {
     check: strict_guard,
     breaks: &[bound_included, bound_compared_in_place],
 };
+
+/// Wasm の作り方の設定。
+const CONFIG: &str = ".cargo/config.toml";
+/// Wasm にする crate の根。
+const NODE: &str = "crates/sake-node/src/lib.rs";
+/// 設定の中の、SIMD の命令で作る指定。
+const FEATURE: &str = "[target.wasm32-unknown-unknown]\nrustflags = [\"-C\", \"target-feature=+simd128\"]";
+/// SIMD の命令なしで作ることを止める条件。
+const REFUSES: &str = "#[cfg(all(target_family = \"wasm\", not(target_feature = \"simd128\")))]\ncompile_error!(";
+
+/// Wasm は SIMD の命令で作り、そうでない作り方はコンパイルの誤りになる。
+fn wasm_simd(repo: &Repo, report: &mut Report) {
+    if !repo.text(CONFIG).contains(FEATURE) {
+        report.add(CONFIG, 1, "Wasm を SIMD の命令で作る指定が無い: 写しと画素の周が一バイトずつになり、動画の再生が遅くなる".to_owned());
+    }
+    if !repo.text(NODE).contains(REFUSES) {
+        report.add(NODE, 1, "SIMD の命令なしの Wasm がコンパイルの誤りにならない: 環境変数の RUSTFLAGS は設定を黙って置き換える".to_owned());
+    }
+}
+
+/// 自己試験: 設定から SIMD の指定を消す。
+fn feature_dropped(repo: &mut Repo) {
+    repo.edit(CONFIG, |text| text.replace("target-feature=+simd128", "opt-level=3"));
+}
+
+/// 自己試験: SIMD の命令なしの Wasm を許す。
+fn refusal_dropped(repo: &mut Repo) {
+    repo.edit(NODE, |text| text.replace("not(target_feature = \"simd128\")", "target_feature = \"relaxed-simd\""));
+}
+
+/// Wasm の作り方の規則。
+pub(crate) const WASM_RULE: Rule = Rule {
+    id: "wasm-simd",
+    kind: crate::Kind::Structure,
+    about: "Wasm (sake-node) は .cargo/config.toml の指定で SIMD の命令を使って作り、SIMD の命令なしではコンパイルの誤りになる",
+    check: wasm_simd,
+    breaks: &[feature_dropped, refusal_dropped],
+};

@@ -116,8 +116,8 @@ tests = [
     "sake::guests oncepopup::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/frame.rs MetricsOnce::first",
-    "crates/sake/src/win/user32/frame.rs metric_preparation",
+    "crates/sake/src/win/user32/frame/once.rs MetricsOnce::first",
+    "crates/sake/src/win/user32/frame/once.rs metric_preparation",
 ]
 
 [[guard]]
@@ -195,7 +195,7 @@ tests = [
     "sake::guests mcistring::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/winmm/mci.rs mci_send_string_a",
+    "crates/sake/src/win/winmm/mcistring.rs unopened",
 ]
 
 [[guard]]
@@ -222,7 +222,7 @@ tests = [
 functions = [
     "crates/sake/src/win/user32/input/capture.rs set_capture",
     "crates/sake/src/win/user32/input/capture.rs release_capture",
-    "crates/sake/src/win/user32/input/mod.rs leave",
+    "crates/sake/src/win/user32/input/track.rs leave",
 ]
 
 [[guard]]
@@ -356,7 +356,7 @@ tests = [
     "sake::onceadjust onceadjust::only_measured_user32_calls_may_come_before_the_first_preparation",
 ]
 functions = [
-    "crates/sake/src/win/user32/frame.rs MetricsOnce::saw",
+    "crates/sake/src/win/user32/frame/once.rs MetricsOnce::saw",
 ]
 
 [[guard]]
@@ -558,7 +558,7 @@ tests = [
 ]
 functions = [
     "crates/sake/src/win/advapi32/registry.rs reg_open_key_ex_a",
-    "crates/sake/src/win/advapi32/registry.rs reg_query_value_ex_a",
+    "crates/sake/src/win/advapi32/registry/values.rs reg_query_value_ex_a",
 ]
 
 [[guard]]
@@ -781,7 +781,7 @@ tests = [
     "sake::classexw wide_query_checks_descriptor_bounds_and_class_scope",
 ]
 functions = [
-    "crates/sake/src/mem.rs Memory::protect_code",
+    "crates/sake/src/mem/backing.rs Memory::protect_code",
     "crates/sake/src/run/metered.rs Runtime::run_once",
 ]
 
@@ -1151,7 +1151,7 @@ tests = [
     "sake::guests widefiles::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/kernel32/folders.rs file_attributes",
+    "crates/sake/src/win/kernel32/look.rs file_attributes",
 ]
 
 [[guard]]
@@ -1299,7 +1299,7 @@ tests = [
     "sake::codeset codeset::a_table_left_behind_by_another_process_never_writes_to_code_after_a_full_discard",
 ]
 functions = [
-    "crates/sake/src/mem.rs Memory::release_code",
+    "crates/sake/src/mem/backing.rs Memory::release_code",
 ]
 
 [[guard]]

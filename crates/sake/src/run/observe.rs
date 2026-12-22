@@ -75,10 +75,10 @@ const fn input_kind(event: &InputEvent) -> InputKind {
     }
 }
 
-/// 出力の出来事と、その仮想の時刻。流れを閉じたことは出来事にしない。
+/// 出力の出来事と、その仮想の時刻。音楽を鳴らし始めたこと、流れを閉じたこと、大きさは出来事にしない。
 ///
 /// # 契約
-/// - 拒む: 音の流れを閉じた出力なら `None`
+/// - 拒む: 音楽を鳴らし始めたか、音の流れを閉じたか、大きさを変えた出力なら `None`
 /// - 後: 画面は見せた時刻の画面の出来事、音を開いたら形式 (一秒のバイト数は周波数 × チャンネル × バイト)、鳴らしたら鳴らし終えた時刻とバイト数 @test(a_profiled_run_matches_the_plain_run_and_names_its_frames)
 ///
 /// 篩型で絞らない: 時刻はどの値でも (写すだけ)
@@ -91,7 +91,7 @@ fn output_event(output: &Output, now_ns: u64) -> Option<(u64, Event)> {
             Some((now_ns, Event::SoundOpen { stream: stream.0, rate: format.rate, bytes_per_second }))
         }
         Output::Sound(Sound::Play { stream, at, bytes }) => Some((at.nanos(), Event::Sound { stream: stream.0, bytes: u32::try_from(bytes.len()).unwrap_or(u32::MAX) })),
-        Output::Sound(Sound::Close { .. }) => None,
+        Output::Sound(Sound::Music { .. } | Sound::Close { .. } | Sound::Volume { .. }) => None,
     }
 }
 

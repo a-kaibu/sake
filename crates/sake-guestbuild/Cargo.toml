@@ -5,8 +5,12 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
-description = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の Windows の実行ファイルと DLL にする (build.rs から使う)"
+description = "ゲストの C を clang・lld-link・llvm-dlltool で i686 の Windows の実行ファイルと DLL にする (build.rs と、CI の Windows のジョブの native-guest が使う)"
 publish = false
+
+[dependencies]
+serde.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
 sake-harness.workspace = true

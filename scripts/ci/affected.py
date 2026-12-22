@@ -19,6 +19,7 @@
 """
 
 import gzip
+import itertools
 import json
 from pathlib import Path
 import re
@@ -49,6 +50,9 @@ BUILD = r"^Cargo\.(?:toml|lock)$"
 RUNNER = r"^(?:\.config/nextest\.toml|scripts/ci/test\.sh)$"
 # 変えたら、全てのゲストの試験に関わるもの。
 GUEST_TOOLS = re.compile(r"^crates/sake-(?:guestbuild/|testkit/build\.rs$)")
+# 変えたら、Linux のゲストを動かす試験の全て (LINUX_TESTS の binary) に関わるもの。
+LINUX_GUESTS = re.compile(r"^guest/linux/")
+LINUX_TESTS = ("sake-linux::native", "sake-linux::arm64", "sake-linux::run", "sake-cli::linux")
 # 製品かゲストの、試験と証明の結果を変えうるもの。
 PRODUCT = re.compile(r"^(?:crates/(?!sake-lint/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)|guest/)")
 # 一つの変更を通る試験・証明のうち、走らせる数の上限。
@@ -463,12 +467,12 @@ def reaching(table, change):
     return groups
 
 
-def sample(groups, table, limit=SAMPLE):
-    """どの組も、全てか `limit` 件以上を含む集まり。通る試験の少ない組から選び、既に選んだものを数えに入れる。
+def sample(groups, table, limit=SAMPLE, chosen=frozenset()):
+    """`chosen` に足して、どの組も、全てか `limit` 件以上を含む集まり。通る試験の少ない組から選び、既に選んだものを数えに入れる。
 
     `limit` 件より多い組は、既に選んだ binary (証明なら crate) のものが足りればその中から選ぶ。
     """
-    chosen = set()
+    chosen = set(chosen)
     for group in sorted(groups, key=len):
         wanted = min(limit - len(group & chosen), len(group - chosen))
         built = {name.partition(" ")[0] for name in chosen}
@@ -595,19 +599,24 @@ def select_tests(change, table):
     groups.append(set().union(*guest_tests(change, through, listed).values()) & set(table))
     beside, rest = unmeasured(change, table, listed - tests_of(listed, NODE_TESTS, None))
     groups.append(rest)
-    chosen = sample(groups, table) | beside | (change.added(TESTS) & listed)
+    chosen = beside | (change.added(TESTS) & listed)
     chosen |= set().union(*guest_tests(change, own, listed).values())
+    # 試験の補助・表・データを変えたら、それを使う binary の試験を一つの組にする。
+    wide = []
     for path in change.files:
+        if LINUX_GUESTS.match(path):
+            chosen |= set().union(*(tests_of(listed, binary, None) for binary in LINUX_TESTS))
         if NODE.match(path):
             chosen |= tests_of(listed, NODE_TESTS, None)
         if re.match(r"crates/[^/]+/tests/", path) and not path.startswith("crates/sake-lint/"):
             for binary in binaries_using(change.root, path):
-                if not path.endswith(".rs"):
-                    chosen |= tests_of(listed, binary, None)
-                    continue
-                names, outside = change.rust(path)
-                for name in names | ({None} if outside else set()):
-                    chosen |= tests_of(listed, binary, name)
+                names, outside = change.rust(path) if path.endswith(".rs") else (set(), True)
+                inside = tests_of(listed, binary, None)
+                named = {name: tests_of(listed, binary, name) for name in names}
+                chosen |= set().union(*(rows for rows in named.values() if rows != inside))
+                if outside or inside in named.values():
+                    wide.append(inside)
+    chosen |= sample([*groups, *wide], table, chosen=chosen)
     documents = [re.escape(path) for path in change.files if path.startswith("docs/") and path != TESTS]
     if documents:
         chosen |= set().union(*mentions(change.root, re.compile("|".join(documents)), listed).values())
@@ -617,9 +626,10 @@ def select_tests(change, table):
 # ---- Windows の実機 ----
 
 # 変えたら、選んだゲストを実機と実ホストの両方で確かめるもの (実機を動かす台本)。
-NATIVE = r"^scripts/ci/windows\.sh$"
-# 製品の Windows でだけ作られる部分と、その土台 (sake-lint の windows-host が、他の crate の cfg(windows) を拒む)。
-HOST = r"^(?:crates/sake-(?:host-native|cli|rawread-ci)/|scripts/ci/(?:windows\.sh|rawread))"
+NATIVE = r"^scripts/ci/(?:windows|windows-guests|native-guest)\.sh$"
+# 製品の Windows でだけ作られる部分と、それを動かす台本 (sake-lint の changed-only が、他の crate の cfg(windows) を拒む。コマンドの
+# 振る舞いは Linux の試験が確かめる)。
+HOST = r"^(?:crates/sake-(?:host-native|rawread-ci)/|scripts/ci/(?:sake-windows\.sh|windows-guests\.sh|rawread))"
 # 実機の環境を作る台本。
 MACHINE = r"^scripts/ci/(?:audio-device|system-fonts|redist|timer_resolution|windows_profile|fonts)"
 
@@ -652,9 +662,56 @@ def matches(change, pattern):
 
 def flux_files(change):
     """Flux で中身を検査する変えたソース。None は全て。残りのソースの扱いは flux_flags。"""
-    if matches(change, TOOLCHAIN) or matches(change, r"^scripts/ci/flux\.sh$"):
+    if matches(change, TOOLCHAIN) or matches(change, r"^scripts/ci/flux(?:-tool)?\.sh$"):
         return None
     return sorted(path for path in change.files if re.match(r"crates/(?!sake-lint/)[^/]+/(?:(?:src|build)/.*|build)\.rs$", path) and not path.endswith("proofs.rs") and (change.root / path).is_file())
+
+# target の下の表を作るソース。
+GENERATOR = re.compile(r"^(crates/[^/]+/build)(?:\.rs$|/(\w+)(?:\.rs$|/))")
+# build.rs の中の、作る表の名前。
+TABLE_NAME = re.compile(r'"(\w+\.rs)"')
+
+
+def generated(change):
+    """変えたソースが作る表の名前。
+
+    build.rs の行ごとに、その行の作る表を引く: 行に名前があればその表、中の関数を呼ぶ行はその関数の作る表、どちらでもなければ同じ関数の
+    次の名前の表 (中身を作ってから書く)、それも無ければその関数を呼ぶ行の作る表。build/ の下のモジュールの作る表は、それと、それを使う
+    build/ の下のモジュールを、build.rs で呼ぶ行から引く。
+    """
+    found = set()
+    for script in sorted({f"{match[1]}.rs" for path in change.files if (match := GENERATOR.match(path))}):
+        lines = change.new(script).splitlines()
+        inside = functions(change.new(script))
+        named = [set() if "#[path" in line else set(TABLE_NAME.findall(line)) - {"build.rs"} for line in lines]
+        called = [set(re.findall(r"\b(\w+)\(", line)) for line in lines]
+        waiting = {line for _, _, start, count in change.hunks.get(script, []) for line in range(max(start, 1), start + max(count, 1)) if line <= len(lines)}
+
+        beside = {path.relative_to(change.root / script[:-3]).parts[0].removesuffix(".rs"): path for path in sorted((change.root / script[:-3]).glob("**/*.rs"))}
+        modules = {match[2] for path in change.files if (match := GENERATOR.match(path)) and f"{match[1]}.rs" == script and match[2]}
+        while more := {name for name, path in beside.items() if name not in modules and mentioned(path.read_text(encoding="utf-8"), modules)}:
+            modules |= more
+        waiting |= {at for at, line in enumerate(lines, 1) if mentioned(line, modules)}
+
+        seen = set()
+        while waiting:
+            at = waiting.pop()
+            if at in seen or not (around := [row for row in inside if row[1] <= at <= row[2]]):
+                continue
+            seen.add(at)
+            within = {row for row in inside if row[0] in called[at - 1] and row not in around}
+            here = named[at - 1].union(*(named[line - 1] for _, start, end in within for line in range(start, end + 1)))
+            name, _, end = around[-1]
+            here = here or next((tables for tables in named[at:end] if tables), set())
+            found |= here
+            if not here:
+                waiting |= {line for line, calls in enumerate(called, 1) if name in calls}
+    return found
+
+
+def mentioned(text, modules):
+    """`text` が `modules` のどれかの項目を使うか。"""
+    return any(re.search(rf"\b{name}::", text) for name in modules)
 
 
 def flux_flags(change, files):
@@ -662,7 +719,13 @@ def flux_flags(change, files):
 
     -Finclude から外れた項目は、その crate の中では篩型を信じるが、他の crate から使うと「検査に含めなかった項目」の誤りになる。
     変えていないソースは全て -Finclude-trusted に置き、中身を検査せずに篩型だけを使えるようにする。両方に当たる項目は検査され
-    ないので、二つの集まりは重ねない。target は build.rs の作ったソース。
+    ないので、二つの集まりは重ねない。
+
+    target は build.rs の作った表。-Finclude-trusted に置いた static を Flux は検査するので (sake の表だけで 75〜130 秒)、作る
+    ソースを変えた表だけを -Finclude に置き、他はどちらにも置かない (全ての表は毎朝の run が検査する)。表の項目を他の crate の
+    変えたソースが使えば、Flux は誤りにする (黙って通さない)。
+
+    -Finclude が一つも無いと Flux は全てを検査するので、検査するソースが無ければ、どのソースにも当たらない集まりを置く。
     """
     chosen = {change.root / path for path in files}
     above = {folder for path in chosen for folder in path.parents}
@@ -676,8 +739,9 @@ def flux_flags(change, files):
                 yield f"{name}/**"
             elif entry.suffix == ".rs" and entry not in chosen:
                 yield name
-    trusted = [*rest(change.root / "crates"), "target/**"]
-    return [f"-Finclude=glob:{path}" for path in files] + [f"-Finclude-trusted=glob:{path}" for path in trusted]
+    trusted = [*rest(change.root / "crates")]
+    tables = [f"target/**/{name}" for name in sorted(generated(change))]
+    return [f"-Finclude=glob:{path}" for path in [*files, *tables] or ["target/none"]] + [f"-Finclude-trusted=glob:{path}" for path in trusted]
 
 
 def select_proofs(change, table, proofs):
@@ -707,6 +771,11 @@ def edited_jobs(change):
     return {name for name, body in new.items() if body != old.get(name) or any(path in change.files for path in re.findall(r"scripts/ci/[\w.-]+", body))}
 
 
+# Chrome で動かす製品 (sake-node の wasm32) に入るソース。入らない crate の名前を除くので、新しい crate は確かめる側に入る。
+WASM = (r"^(?:crates/(?!sake-(?:bench|census|cli|harness|host-fake|host-native|lint|linux|prof|rawread-ci|runner|testkit|wasmi|win16)/)[^/]+/(?:src/|build/|build\.rs$|Cargo\.toml$)"
+        r"|Cargo\.(?:toml|lock)$|\.cargo/|rust-toolchain\.toml$)")
+
+
 def jobs(change, tests, proofs):
     """ジョブの名前 -> この変更で要るか。`change` が None なら全て。
 
@@ -714,17 +783,22 @@ def jobs(change, tests, proofs):
     (こた 2026-12-22「もっと！ドラスティックに」。二つが PR の run の長さと枠の大半を占めていた)。
     """
     if change is None:
-        return dict.fromkeys(("test", "windows", "trials", "cross", "oracle", "bench", "kani", "flux"), True)
+        return dict.fromkeys(("test", "windows", "sake-windows", "trials", "cross", "stages", "oracle", "bench", "kani", "flux", "wasm", "arm64"), True)
     flux = flux_files(change)
+    native, hosted = native_guests(change)
     wanted = {
         "test": tests is None or bool(tests),
-        "windows": native_guests(change) != (set(), set()),
-        "trials": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|kikizake\.rev)$|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))"),
+        "windows": native != set(),
+        "sake-windows": hosted != set(),
+        "trials": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|trial-stages\.tsv|kikizake\.rev)$|docs/trial-scenes/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))"),
         "cross": matches(change, r"^(?:docs/trials\.tsv|scripts/ci/trials\.sh)$"),
+        "stages": matches(change, r"^(?:docs/(?:trials\.tsv|trial-installs\.tsv|trial-stages\.tsv|trial-scenes/.*)$|scripts/ci/(?:trials\.sh|trial_(?:scenes|stages)\.py)$)"),
         "oracle": matches(change, r"^(?:crates/sake-(?:cpu|harness)/|checks/|scripts/ci/oracle\.sh|docs/oracle-tests\.toml|rust-toolchain\.toml)"),
         "bench": matches(change, r"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\.json|scripts/ci/bench)"),
         "kani": proofs is None or bool(proofs) or matches(change, r"^guest/crt/"),
         "flux": flux is None or bool(flux),
+        "wasm": matches(change, WASM),
+        "arm64": matches(change, r"^(?:docs/tests-arm64\.txt$|crates/sake-(?:linux|arm64|process)/|crates/sake-testkit/(?:build|src/linux)\.rs$|crates/sake-guestbuild/|guest/linux/)"),
     }
     edited = edited_jobs(change)
     return {name: on or name in edited for name, on in wanted.items()}
@@ -736,40 +810,78 @@ def documented(change):
     return sorted({name for path, name in sources if "```" in change.new(path)})
 
 
+# libm の既定の feature を足し合わせる、小さい crate。ワークスペースの全てを作ったときと feature がそろわないと、wasmi を別に作り直す。
+UNIFIER = "sake-mpeg1"
+
+
+# 単体試験 (`crate の名前` だけの binary) を、ライブラリと一度に作る crate と、それを走らせる crate・binary・feature。sake の試験の実行ファイルは
+# crate の全てをもう一度コンパイルする。
+LINKED = ("sake", "sake-unit::unit", "sake-unit/linked")
+
+
 def write_tests(change, tests, folder):
-    """scripts/ci/test.sh へ、走らせる試験の行 (tests.txt) と、cargo の引数 (targets・filters・documented、一行に一つ) を渡す。"""
+    """scripts/ci/test.sh へ、走らせる試験の行 (tests.txt) と、cargo の引数 (一行に一つ) を渡す。
+
+    cargo の引数は二組に分ける: 単体試験 (lib.packages・lib.filters) と、名前のある binary (test.packages・test.filters)。`--lib` は選んだ全ての
+    crate に効くので、一度に渡すと、sake の結合試験のために選んだ sake の単体試験まで作る。どちらの組も、同じ sake を使うように LINKED の
+    feature をそろえる。documented は doctest の crate。
+    """
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     everything = tests is None
     if everything:
         tests = {line for line in change.new(TESTS).splitlines() if line}
-    targets, filters = set(), []
-    for binary in sorted({row.partition(" ")[0] for row in tests}):
-        name = binary.partition("::")[2]
-        targets.add(f"--test={name}" if name else "--lib")
-        names = sorted(row.partition(" ")[2] for row in tests if row.partition(" ")[0] == binary)
-        filters.append(f"--filterset=binary_id(={binary}) and ({' or '.join(f'test(={name})' for name in names)})")
+    whole, runner, feature = LINKED
+    shared = {f"--package={UNIFIER}", f"--package={runner.partition('::')[0]}", f"--features={feature}"}
+    packages, filters = {"lib": set(), "test": set()}, {"lib": [], "test": []}
+    for listed in sorted({row.partition(" ")[0] for row in tests}):
+        binary = runner if listed == whole else listed
+        krate, _, name = binary.partition("::")
+        # (nextest は、コマンドの中の試験を `crate::bin/名前` と書く)
+        target = f"--bin={name.removeprefix('bin/')}" if name.startswith("bin/") else f"--test={name}" if name else "--lib"
+        group = "test" if name else "lib"
+        packages[group] |= {*shared, f"--package={krate}", target}
+        names = sorted(row.partition(" ")[2] for row in tests if row.partition(" ")[0] == listed)
+        filters[group].append(f"--filterset=binary_id(={binary}) and ({' or '.join(f'test(={name})' for name in names)})")
+    docs = [f"--package={name}" for name in documented(change)]
     if everything:
-        targets, filters, docs = set(), [], ["--workspace", "--exclude=sake-lint"]
-    else:
-        docs = [f"--package={name}" for name in documented(change)]
-    for name, lines in (("tests.txt", sorted(tests)), ("targets", sorted(targets)), ("filters", filters), ("documented", docs)):
+        packages, filters = {"lib": set(), "test": {"--workspace", "--exclude=sake-lint"}}, {"lib": [], "test": []}
+        docs = sorted(packages["test"])
+    elif f"--package={whole}" in docs:
+        docs.append(f"--features={whole}/unit")
+    files = {"tests.txt": sorted(tests), "documented": docs}
+    for group in packages:
+        files |= {f"{group}.packages": sorted(packages[group]), f"{group}.filters": filters[group]}
+    for name, lines in files.items():
         (folder / name).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
 
 
 # リンターの、規則の中身でない行 (規則の一覧への登録・取り込み)。
-LISTING = re.compile(r"^\s*(?:[\w:]+,|(?:pub(?:\([^)]*\))? )?use .*;)$")
+LISTING = re.compile(r"^\s*(?:[\w:]+,(?:\s*[\w:]+,)*|(?:pub(?:\([^)]*\))? )?use .*;)$")
+
+
+def rule_at(lines, at):
+    """`at` 行目 (0 から) を中に持つ規則 (`Rule { id: "名前", .. }`) の名前。規則の外なら None。"""
+    for line in reversed(lines[:at + 1]):
+        if found := re.search(r'\bid: "([^"]+)"', line):
+            return found[1]
+        if re.match(r"(?: {4})?[}\]][,;]?$", line):
+            return None
+    return None
 
 
 def lint_changed(change):
-    """リンターの自己試験が確かめ直す、変えたファイル。リンターのソースは、規則の中身か共通の道具を変えたものだけ。"""
-    def matters(path):
+    """リンターの自己試験が確かめ直す、変えたファイルと、変えた規則 (`rule:名前`)。リンターのソースは、規則の中身か共通の道具を変えたものだけ。"""
+    listed = []
+    for path in change.files:
         if not (path.startswith("crates/sake-lint/src/") and path.endswith(".rs")):
-            return True
+            listed.append(path)
+            continue
         texts = (change.old(path).splitlines(), change.new(path).splitlines())
-        rows = [line for a, b, c, d in change.hunks.get(path, []) for lines, at, count in ((texts[0], a, b), (texts[1], c, d)) if count for line in lines[at - 1:at - 1 + count]]
-        return any(not IDLE.match(line) and not LISTING.match(line) for line in rows)
-    return [path for path in change.files if matters(path)]
+        rows = [(lines, row) for a, b, c, d in change.hunks.get(path, []) for lines, at, count in ((texts[0], a, b), (texts[1], c, d)) for row in range(at - 1, at - 1 + count)]
+        rules = {rule_at(lines, row) for lines, row in rows if not IDLE.match(lines[row]) and not LISTING.match(lines[row])}
+        listed += [path if rule is None else f"rule:{rule}" for rule in sorted(rules, key=str)]
+    return listed
 
 
 def main(argv):

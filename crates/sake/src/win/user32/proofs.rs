@@ -5,6 +5,9 @@ use crate::host::Vk;
 use crate::run::Screen;
 use crate::win::cases::User32Case;
 
+/// 既定の画面の長方形。
+const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
+
 /// # 契約
 /// - 後: a と b の正確な差の下位 32 ビットを非負の値で返す
 fn displacement(a: i32, b: i32) -> i64 {
@@ -245,13 +248,15 @@ fn user_char_prev_offset() {
 
 /// 枠を変える SetWindowPos の形: HWND_NOTOPMOST と 0x233、HWND_TOP と 0x33、特別な四つの値と 0x37 だけが列になる。0x37 の
 /// 後ろの窓は渡した値、他は他のアプリのウィンドウ。WM_NCCALCSIZE の旗は WM_WINDOWPOSCHANGED の旗に 0x1800 を足したもので、
-/// HWND_TOP と 0x33 だけが最後のエラーを 0 にする。任意の後ろの窓と旗。
+/// 組のあるウィンドウの HWND_TOP と 0x33 だけが最後のエラーを 0 にする。SWP_NOZORDER は、動かさない HWND_NOTOPMOST と、動かしても先頭の
+/// ままのとき。見えるウィンドウの形は SWP_NOREDRAW だけが違う。任意の後ろの窓と旗と立場。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_frame_request() {
     let (after, flags): (u32, u32) = (kani::any(), kani::any());
     let special = after <= 1 || after >= (-2i32).cast_unsigned();
-    match crate::win::user32::place::frame_request(after, flags) {
+    let standing = crate::win::user32::stacking::Standing { grouped: kani::any(), front: kani::any() };
+    match crate::win::user32::place::frame_request(after, flags, standing) {
         Some(request) if flags == 0x37 => {
             assert!(special);
             assert_eq!((request.requested, request.after, request.calc, request.placed, request.cleared), (0x37, after, 0x183F, 0x3F, false));
@@ -260,13 +265,19 @@ fn user_frame_request() {
             assert_eq!(request.requested, flags);
             assert_eq!(request.after, crate::win::user32::input::api::OTHER_APP_WINDOW);
             assert_eq!(request.calc, request.placed | 0x1800);
-            if flags == 0x233 {
+            let kept = if flags == 0x233 {
                 assert!(after == (-2i32).cast_unsigned() || after == 0);
-                assert_eq!((request.placed, request.cleared), (0x23F, false));
+                assert!(!request.cleared);
+                after != 0 || standing.front
             } else {
                 assert_eq!((after, flags), (0, 0x33));
-                assert_eq!((request.placed, request.cleared), (0x3B, true));
-            }
+                assert_eq!(request.cleared, standing.grouped);
+                standing.front && !standing.grouped
+            };
+            assert_eq!(request.placed, flags | 8 | if kept { 4 } else { 0 });
+            let shown = request.shown();
+            assert_eq!((shown.requested, shown.after, shown.calc | 8, shown.placed | 8, shown.cleared), (request.requested, request.after, request.calc, request.placed, request.cleared));
+            assert_eq!((shown.calc | shown.placed) & 8, 0);
         }
         None => assert!(!(((after == (-2i32).cast_unsigned() || after == 0) && flags == 0x233) || (after == 0 && flags == 0x33) || (special && flags == 0x37))),
     }
@@ -446,15 +457,22 @@ fn user_changing_sizes() {
     assert_eq!(crate::win::user32::defproc::changing_sizes(flags, style), expected);
 }
 
-/// MoveWindow の測った形: 隠れた、題名の欄があり WS_POPUP も WS_CHILD も無い、描き直しを求める形だけを通す。任意の様式。
+/// MoveWindow の測った様式: 題名の欄があり WS_POPUP も WS_CHILD も無いものだけを通す。任意の様式。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_move_window_case() {
     let style: u32 = kani::any();
-    let repaint: bool = kani::any();
-    let result = crate::win::user32::place::move_window_case(style, repaint);
-    let measured = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0 && repaint;
+    let result = crate::win::user32::place::moving::move_window_case(style);
+    let measured = style & 0x00C0_0000 == 0x00C0_0000 && style & 0xC000_0000 == 0;
     assert_eq!(result.is_ok(), measured);
+}
+
+/// MoveWindow の WM_WINDOWPOSCHANGING の旗: 描き直しを求めないときだけ SWP_NOREDRAW が付く。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_move_flags() {
+    let repaint: bool = kani::any();
+    assert_eq!(crate::win::user32::place::moving::move_flags(repaint), if repaint { 0x14 } else { 0x1C });
 }
 
 /// RedrawWindow は隠れたウィンドウの全体への三つの旗だけを通す。任意の旗。
@@ -536,9 +554,6 @@ fn user_class_fields() {
     let style: u32 = kani::any();
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }
-
-/// 既定の画面の長方形。
-const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
 
 /// 最後のエラーを 0 にするのは、取り除いた WM_CHAR だけ。任意の番号。
 #[kani::proof]

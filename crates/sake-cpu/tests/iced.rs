@@ -26,6 +26,9 @@ use sake_cpu::segmented::SegReg;
 use sake_cpu::segmented::inst::{SegInst, SegOp};
 use sake_harness::decoder::{LEGACY_PREFIXES, assert_agrees, two_byte_opcodes, two_byte_starts};
 
+/// BMI1 と LZCNT の無い CPU の読み方 (F3 つきの BSF・BSR は、BSF・BSR のまま)。
+const CPU: u32 = DecoderOptions::NO_MPFX_0FBC | DecoderOptions::NO_MPFX_0FBD;
+
 /// 接頭辞の後の、命令の番号から始まる列。
 fn after_prefixes(bytes: &[u8]) -> &[u8] {
     let skipped = bytes.iter().take_while(|byte| LEGACY_PREFIXES.contains(byte)).count();
@@ -123,7 +126,7 @@ fn mismatch(bytes: &[u8], eip: u32) -> Option<String> {
 }
 
 fn mismatch_in(code: Code, bytes: &[u8], eip: u32) -> Option<String> {
-    let mut decoder = Decoder::with_ip(code.bits(), bytes, u64::from(eip), DecoderOptions::NONE);
+    let mut decoder = Decoder::with_ip(code.bits(), bytes, u64::from(eip), CPU);
     let theirs = decoder.decode();
     let error = decoder.last_error();
     let ours = code.ours(bytes, eip, &theirs);
@@ -156,7 +159,7 @@ fn rejects_completed_mmx_memory_shift(code: Code, bytes: &[u8], eip: u32) -> boo
     let mut completed = [0; 15];
     let Some(prefix) = completed.get_mut(..bytes.len()) else { return false };
     prefix.copy_from_slice(bytes);
-    let mut decoder = Decoder::with_ip(code.bits(), &completed, u64::from(eip), DecoderOptions::NONE);
+    let mut decoder = Decoder::with_ip(code.bits(), &completed, u64::from(eip), CPU);
     let decoded = decoder.decode();
     decoded.code() == iced_x86::Code::INVALID
         && decoder.last_error() == DecoderError::InvalidInstruction
@@ -223,7 +226,9 @@ const fn needs_segments(op: &Op) -> bool {
         | Op::Ret { .. }
         | Op::Leave
         | Op::Str { .. }
-        | Op::Into => true,
+        | Op::Into
+        | Op::StoreSegment { .. }
+        | Op::LoadSegment { .. } => true,
         // UD2 はどのコードでも同じ #UD。
         Op::Trap(trap) => !matches!(trap, Trap::InvalidOpcode),
         Op::Alu { .. }
@@ -242,6 +247,7 @@ const fn needs_segments(op: &Op) -> bool {
         | Op::Bswap { .. }
         | Op::Xadd { .. }
         | Op::Cmpxchg { .. }
+        | Op::Cmpxchg8b { .. }
         | Op::Setcc { .. }
         | Op::Cmov { .. }
         | Op::Lahf
@@ -293,7 +299,7 @@ fn segmented_code_leaves_only_the_listed_instructions_unsupported() {
     // 特権のシステムの命令 (0F00・0F01・0F2x・0F3x など)、記述子を調べる命令 (63・0F02・0F03)、後の時代の命令と空きの番号。
     let listed = "63 0F00 0F01 0F02 0F03 0F04 0F05 0F07 0F08 0F09 0F0A 0F0C 0F0D 0F0E 0F0F 0F19 0F1A 0F1B 0F1C 0F1D 0F1E \
                   0F20 0F21 0F22 0F23 0F24 0F25 0F26 0F27 0F30 0F32 0F33 0F34 0F35 0F36 0F37 0F38 0F39 0F3A 0F3B 0F3C \
-                  0F3D 0F3E 0F3F 0F78 0F79 0F7A 0F7B 0F7C 0F7D 0FA6 0FA7 0FAA 0FB8 0FB9 0FC7 0FD0 0FF0 0FFF";
+                  0F3D 0F3E 0F3F 0F78 0F79 0F7A 0F7B 0F7C 0F7D 0FA6 0FA7 0FAA 0FB8 0FB9 0FD0 0FF0 0FFF";
     assert_eq!(never.join(" "), listed);
 }
 
@@ -349,7 +355,7 @@ fn every_x87_encoding_is_decoded_or_invalid() {
     for opcode in 0xD8..=0xDF_u8 {
         for modrm in 0..=u8::MAX {
             let bytes = [opcode, modrm, 0, 0, 0, 0, 0, 0];
-            let mut decoder = Decoder::with_ip(32, &bytes, 0x40_1000, DecoderOptions::NONE);
+            let mut decoder = Decoder::with_ip(32, &bytes, 0x40_1000, CPU);
             let theirs = decoder.decode();
             let agrees = match (decode(&bytes, 0x40_1000), decoder.last_error()) {
                 (Ok(inst), DecoderError::None) => usize::from(inst.len) == theirs.len(),

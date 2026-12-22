@@ -59,11 +59,22 @@
   音量を変えると、値が同じでも線 1 から 6 の知らせが何周も届き、数と順は音の装置の側の都合で変わる (sake は知らせるミキサーの値の変更を止める)
 - mixerGetControlDetailsA は MIXER_OBJECTF_HMIXER を付けても付けなくても同じ値を返す
 
+## フレームの倍数でない長さの二次バッファ (guest/dsodd.golden、808 実機、2026-12-22、体験版 a3fd)
+
+- CreateSoundBuffer は長さをフレーム (nBlockAlign) の倍数に切り上げて作る。44100 Hz・16 ビット・2 チャンネルの 207999 バイトは 208000 バイトになり、GetCaps・Lock・複製はその長さで答える。
+- SetCurrentPosition はその長さより小さい位置を受け、GetCurrentPosition はその位置を含むフレームの頭を返す。長さ以上は E_INVALIDARG。
+- 一度だけ鳴らして終わったバッファの状態は 0、位置は 0。DirectSoundCreate と DirectSoundCreate8 の装置で同じ。
+
 ## 一次バッファと協調レベル (guest/dsprimary.golden、808、2026-12-21、体験版 a3fd)
 
 - SetFormat は、協調レベルを据えていないか 1 なら DSERR_PRIOLEVELNEEDED (0x88780046)、2 と 3 なら DS_OK。
 - Lock は 0 から 3 のどのレベルでも、大きさが範囲の外でも 0 でも DSERR_PRIOLEVELNEEDED で、四つの出力は 0。
 - Play はループしないと E_INVALIDARG、ループすれば DS_OK で GetStatus は 5。Restore と Stop は DS_OK。
+
+## 作った後に読み込まれている DLL (guest/soundmods.golden、808、2026-12-22、体験版 a3fd)
+
+- DirectSoundCreate と DirectSoundCreate8 は、dsound と一緒に読み込まれる DLL の他に audioses・clbcatq・devobj・mmdevapi・resourcepolicyclient
+  などを載せ、Release の後も残る。dxgi は載せない。
 
 ## 序数 (guest/dsoundord.golden、808、2026-12-21、体験版 113f)
 

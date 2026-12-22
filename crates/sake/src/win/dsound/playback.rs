@@ -3,6 +3,7 @@
 
 use crate::win::cases::DsoundCase;
 use super::{Buffer, Kind, api, gain};
+use super::frame::start;
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use super::Dsound;
@@ -10,15 +11,6 @@ use crate::host::{Output, Sound, SoundFormat, SoundStream};
 use crate::win::{Env, state};
 
 const API: &str = "IDirectSoundBuffer::Play";
-
-/// # 契約
-/// - 後: 指定位置を含むフレームの先頭
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(u64, u16) -> u64)]
-fn aligned(position: u64, block: u16) -> u64 {
-    position.saturating_sub(position.checked_rem(u64::from(block)).unwrap_or(0))
-}
 
 /// # 契約
 /// - 前: target はバッファの本体の番地
@@ -35,14 +27,12 @@ pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Resul
     }
     let rate = buffer.frequency();
     let avg = rate.saturating_mul(u32::from(buffer.align));
-    if rate > 200_000 || crate::win::winmm::device::Pcm::new(1, buffer.channels, rate, avg, buffer.align, buffer.bits).is_err()
-        || buffer.bytes.checked_rem(u32::from(buffer.align)) != Some(0)
-    {
-        return Err(crate::win::api::unsupported(API, DsoundCase::UnplayablePcmOrUnaligned));
+    if rate > 200_000 || crate::win::winmm::device::Pcm::new(1, buffer.channels, rate, avg, buffer.align, buffer.bits).is_err() {
+        return Err(crate::win::api::unsupported(API, DsoundCase::UnplayablePcm));
     }
     let format = SoundFormat { rate, channels: buffer.channels, bits: buffer.bits };
     env.outputs.push(Output::Sound(Sound::Open { stream: SoundStream(target), format }));
-    buffer.output = Some(aligned(u64::from(buffer.pos), buffer.align));
+    buffer.output = Some(u64::from(start(buffer.pos, buffer.align)));
     Ok(())
 }
 
@@ -78,7 +68,7 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), 
     let (bits, channels, volume, pan, align) = (buffer.bits, buffer.channels, buffer.volume, buffer.pan, buffer.align);
     let size = u64::from(len);
     let ended = !play.looping && total >= size;
-    let until = aligned(if ended { size } else { total }, align);
+    let until = if ended { size } else { total.saturating_sub(total.checked_rem(u64::from(align)).unwrap_or(0)) };
     while sent < until {
         let offset = sent.checked_rem(size).ok_or(state("空の音のバッファ"))?;
         let count = until.saturating_sub(sent).min(size.saturating_sub(offset));
@@ -104,6 +94,6 @@ pub(super) fn advance(ctx: &mut Ctx<'_, '_, Dsound>, target: u32) -> Result<(), 
 /// - 変える: buffer
 pub(super) fn seek(buffer: &mut Buffer) {
     if buffer.output.is_some() {
-        buffer.output = Some(aligned(u64::from(buffer.pos), buffer.align));
+        buffer.output = Some(u64::from(start(buffer.pos, buffer.align)));
     }
 }

@@ -39,6 +39,8 @@ pub enum LoaderResume {
 pub enum Pending {
     /// `WaitForSingleObject` の待機。
     Wait,
+    /// `Sleep`・`SleepEx` の待機。期限で解けて 0 を返す。
+    Sleep,
     /// mutex の待機。合図を取れば持ち主になる。
     Mutex {
         /// 待っている mutex。
@@ -65,6 +67,8 @@ pub enum Pending {
     },
     /// 音の出力装置の通知のスレッドの待機。装置の知らせか次のバッファの返る時刻で解ける。
     Wave,
+    /// MCI の WAVE の装置の再生の終わりの待機 (play の wait、続きは [`super::winmm::Winmm::decks`])。終わるか止まると解ける。
+    Played,
     /// マルチメディアの時計のスレッドの待機。時計が作られるか次の期限で解ける。
     Timer,
     /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
@@ -72,8 +76,19 @@ pub enum Pending {
     /// 別のスレッドのウィンドウへ列の段が送ったメッセージの答えの待機 ([`user32::sent::send_step`])。解けると、答えを確かめて列の
     /// 次の段へ進む。
     StepReply,
+    /// 別のスレッドのウィンドウの題名を読む GetWindowTextA の答えの待機 ([`user32::wintext::other`])。解けると題名を呼ぶ側の入れ物へ写す。
+    Text(user32::wintext::other::Text),
     /// MsgWaitForMultipleObjects と WaitMessage の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
     MsgWait,
+    /// 音楽の終わりの待機 (IMediaEvent::WaitForCompletion)。終わりの時刻か期限で解ける。
+    Completion {
+        /// 待っているフィルタグラフのポインタ。
+        graph: u32,
+        /// 出来事の番号を書く先。
+        code: Va,
+        /// この時刻より後に解ければ、列に残るものの後始末をする (時計の終わりを越えるなら無し)。
+        peeks: Option<kome::Instant>,
+    },
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
         /// 取り出したメッセージの渡し先。
@@ -120,12 +135,18 @@ pub enum Whole {
     Section,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
+    /// GDI+ の族の集まりに加えるファイルの書体 (GdipPrivateAddFontFile、gdiplus の font_reads)。
+    AddedFont,
     /// ファイルのカーソル (LoadCursorFromFileA)。
     CursorFile,
     /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
     Library,
+    /// 音楽のファイル (IGraphBuilder::RenderFile、quartz の songs)。
+    Song,
     /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
     Movie,
+    /// MCI の WAVE の装置のファイル (mciSendCommandA・mciSendStringA など、winmm の decks)。待ちが解けた後で続きを決める。
+    Wave,
     /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
     VersionInfo,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。

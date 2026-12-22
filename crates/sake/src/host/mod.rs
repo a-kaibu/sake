@@ -11,9 +11,12 @@ mod proofs;
 
 pub use self::input::{Button, Ime, Input, InputEvent, Pending, Scan, Vk};
 
-use kome::{HostError, Instant, InstanceId, IoId, IoOutcome};
+use std::borrow::Cow;
+
+use kome::{Duration, HostError, Instant, InstanceId, IoId, IoOutcome};
 
 use crate::text::{CodePoint, Wtf8};
+use crate::win::drawing::Drawing;
 
 /// ホストが開いたファイルの識別。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -708,10 +711,29 @@ pub enum Sound {
         /// PCM のバイト。
         bytes: Vec<u8>,
     },
+    /// MIDI の音楽を鳴らし始めた。音の合成とテンポどおりの進みはホストの仕事で、ホストは [`Sound::Close`] が来るか
+    /// 終わりに着くまで鳴らす。
+    Music {
+        /// 流れ。
+        stream: SoundStream,
+        /// 鳴らし始めた時刻 (仮想の時計)。
+        at: Instant,
+        /// 鳴らし始める所 (音楽の時刻)。
+        from: Duration,
+        /// 標準 MIDI ファイル (SMF、RMID の RIFF を含む) の全体。
+        file: Vec<u8>,
+    },
     /// 流れを閉じた。
     Close {
         /// 流れ。
         stream: SoundStream,
+    },
+    /// プロセスの音の大きさを変えた。ホストは、これから鳴らす全ての流れの左右の音に、0xFFFF を 1 とする割合を掛ける。
+    Volume {
+        /// 左の大きさ。
+        left: u16,
+        /// 右の大きさ。
+        right: u16,
     },
 }
 
@@ -741,8 +763,66 @@ pub struct Frame {
     pub height: u32,
     /// 見せた時刻 (仮想の時計)。
     pub at: Instant,
-    /// 画素 (一つ 4 バイトの青・緑・赤・0、上の行から)。
-    pub pixels: Vec<u8>,
+    /// 見せた画素。
+    pub shown: Shown,
+}
+
+/// 見せた画面の画素 (一つ 4 バイトの青・緑・赤・0、上の行から)。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Shown {
+    /// 塗った画素。
+    Pixels(Vec<u8>),
+    /// Direct3D の描く命令の列。GPU を持つホストは自分で描き、画素の要るホストは [`Shown::pixels`] で塗る。
+    Drawing(Box<Drawing>),
+}
+
+impl Shown {
+    /// 画素のバイト数 (塗らずに分かる)。
+    ///
+    /// # 契約
+    /// - 後: [`Shown::pixels`] の長さ @test(a_hung_drawing_is_painted_when_read)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (写すだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> usize)]
+    pub fn bytes(&self) -> usize {
+        match self {
+            Shown::Pixels(pixels) => pixels.len(),
+            Shown::Drawing(drawing) => drawing.bytes(),
+        }
+    }
+
+    /// 画素。描く命令の列なら塗る。
+    ///
+    /// # 契約
+    /// - 後: 上の行からの全ての画素 @test(a_hung_drawing_is_painted_when_read)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self) -> Cow<[u8]>)]
+    pub fn pixels(&self) -> Cow<'_, [u8]> {
+        match self {
+            Shown::Pixels(pixels) => Cow::Borrowed(pixels),
+            Shown::Drawing(drawing) => Cow::Owned(Drawing::clone(drawing).into_pixels()),
+        }
+    }
+
+    /// 長さを `bytes` に合わせた画素。
+    ///
+    /// # 契約
+    /// - 後: 長さの同じ物は変わらず、他は画素を切るか 0 を足したもの @test(a_hung_drawing_is_painted_when_read)
+    ///
+    /// 篩型で絞らない: 長さはどの値でも (合わせるだけ)
+    #[flux_rs::spec(fn(Self, usize) -> Self)]
+    pub(crate) fn sized(self, bytes: usize) -> Self {
+        if self.bytes() == bytes {
+            return self;
+        }
+        let mut pixels = match self {
+            Shown::Pixels(pixels) => pixels,
+            Shown::Drawing(drawing) => drawing.into_pixels(),
+        };
+        pixels.resize(bytes, 0);
+        Shown::Pixels(pixels)
+    }
 }
 
 /// 画面の出力先。

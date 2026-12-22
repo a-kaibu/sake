@@ -12,6 +12,7 @@
 //! 構文木の構造の規則、または試験そのもの (docs/guards.toml、規則 `guards-tested`) で守る。
 
 mod apis;
+mod cache_generations;
 mod changed_only;
 mod ci_scripts;
 mod ci_queue;
@@ -25,6 +26,7 @@ mod contract;
 mod cost;
 mod cpu_approximation;
 mod doc;
+mod drawing_deferred;
 mod dup;
 mod evidence;
 mod exceptions;
@@ -36,6 +38,7 @@ mod jit;
 mod ledger;
 mod lifetime;
 mod link;
+mod manifest;
 mod divisions;
 mod no_pie;
 mod packed_simd;
@@ -43,6 +46,7 @@ mod nodeguests;
 mod top_family;
 mod trials;
 mod trial_installs;
+mod trial_scenes;
 mod trials_store;
 mod rewrites;
 mod deadlines;
@@ -59,23 +63,26 @@ mod owners;
 mod mutants;
 mod pins;
 mod reclaim;
+mod regions;
 mod x87;
 mod proof_vtables;
 mod flux_arms;
+mod flux_views;
 mod flux_ice;
 mod api_shadow;
+mod machine_ids;
 mod measured_indices;
 mod query_scan;
 mod nls_table;
 mod meter;
 mod codepage;
 mod guest_text;
+mod option_size;
 mod names;
 mod gdi_rows;
 mod gdiplus;
 mod geom_types;
 mod oracle_tests;
-mod manifest;
 mod one_blob;
 mod path_grid;
 mod ported;
@@ -84,6 +91,7 @@ mod absent_dll;
 mod block_limit;
 mod apc_free;
 mod last_input;
+mod printf_letters;
 mod masked_oracles;
 mod lent_objects;
 mod miss_links;
@@ -107,13 +115,14 @@ mod ctx_needs;
 mod parked_swapped;
 mod windows_fields;
 mod crt;
+mod crt_handlers;
 mod test_build;
 mod sst;
 mod testfloat;
 mod license;
-mod linux_abi;
 mod lints;
 mod os_free_files;
+mod personality_layers;
 mod syntax;
 mod node;
 mod replay;
@@ -128,9 +137,11 @@ mod ssa_ops;
 #[cfg(test)]
 mod tests;
 mod typed;
+mod unsettled_drawn;
 mod user;
 mod verified;
 mod weekly;
+mod win16;
 mod words;
 mod workspace_features;
 mod x87_tier;
@@ -274,8 +285,27 @@ pub struct Report {
     trees: Trees,
 }
 
-/// 読んだファイル。内容そのもので引く (ハッシュの衝突で別のファイルの木を返さない)。
-pub(crate) type Trees = BTreeMap<String, Tree>;
+/// 自己試験の壊し方の間で使い回す、読んだ結果。
+#[derive(Default)]
+pub(crate) struct Trees {
+    /// 読んだファイル。内容そのもので引く (ハッシュの衝突で別のファイルの木を返さない)。
+    by_text: BTreeMap<String, Tree>,
+    /// 規則の名前とファイルのパスごとの、[`Report::of_file`] の答え。
+    by_file: BTreeMap<(&'static str, String), OfFile>,
+}
+
+impl Trees {
+    pub(crate) const fn new() -> Trees {
+        Trees { by_text: BTreeMap::new(), by_file: BTreeMap::new() }
+    }
+}
+
+/// 一つのファイルだけで決まる規則の答えと、それを決めた中身。
+struct OfFile {
+    text: String,
+    marked: bool,
+    findings: Vec<Finding>,
+}
 
 /// 一つのファイルの構文木と、そこから集めた事実。事実は木だけで決まるので、最初に要る時に一度だけ集める。
 pub(crate) struct Tree {
@@ -308,13 +338,28 @@ impl Report {
     }
 
     fn tree(&mut self, text: &str) -> syn::Result<&Tree> {
-        match self.trees.entry(text.to_owned()) {
+        match self.trees.by_text.entry(text.to_owned()) {
             std::collections::btree_map::Entry::Occupied(known) => Ok(known.into_mut()),
             std::collections::btree_map::Entry::Vacant(place) => {
                 let file = std::rc::Rc::new(syn::parse_file(text)?);
                 Ok(place.insert(Tree { file, facts: std::cell::OnceCell::new() }))
             }
         }
+    }
+
+    /// 一つのファイル (と、crate の印 `marked`) だけで決まる違反を `check` に書かせる。中身の同じファイルは調べ直さない。`check` は関数の
+    /// ポインタなので、他のファイルを読む規則は、ここに渡せない。
+    pub(crate) fn of_file(&mut self, path: &str, text: &str, marked: bool, check: fn(&str, &str, bool, &mut Report)) {
+        let key = (self.rule, path.to_owned());
+        if let Some(known) = self.trees.by_file.get(&key).filter(|known| known.marked == marked && known.text == text) {
+            self.findings.extend(known.findings.iter().cloned());
+            return;
+        }
+        let before = std::mem::take(&mut self.findings);
+        check(path, text, marked, self);
+        let findings = std::mem::replace(&mut self.findings, before);
+        self.findings.extend(findings.iter().cloned());
+        self.trees.by_file.insert(key, OfFile { text: text.to_owned(), marked, findings });
     }
 
     /// 違反を一つ記録する。
@@ -449,18 +494,23 @@ pub fn breakage(repo: &Repo, id: &str, index: usize) -> Option<Vec<(String, Opti
 /// すべての規則を適用する。
 #[must_use]
 pub fn run(repo: &Repo) -> Vec<Finding> {
-    // 構文木はスレッドを越えられないので、スレッドごとに読んだものを使い回し、空いたスレッドが次の規則を取る。
-    let threads = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get).min(RULES.len());
+    shared_out(RULES, |rule, trees| check_reusing(rule, repo, trees)).into_iter().flatten().collect()
+}
+
+/// `items` の一つずつを `work` に渡した結果を、`items` の順で返す。構文木はスレッドを越えられないので、スレッドごとに読んだものを
+/// 使い回し、空いたスレッドが次の一つを取る。
+fn shared_out<Item: Sync, Out: Send>(items: &[Item], work: impl Fn(&Item, &mut Trees) -> Out + Sync) -> Vec<Out> {
+    let threads = std::thread::available_parallelism().map_or(1, std::num::NonZeroUsize::get).min(items.len());
     let next = std::sync::atomic::AtomicUsize::new(0);
     let worker = || {
         let mut trees = Trees::new();
         let mut done = Vec::new();
-        while let Some((at, rule)) = Some(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)).and_then(|at| Some((at, RULES.get(at)?))) {
-            done.push((at, check_reusing(rule, repo, &mut trees)));
+        while let Some((at, item)) = Some(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)).and_then(|at| Some((at, items.get(at)?))) {
+            done.push((at, work(item, &mut trees)));
         }
         done
     };
-    let mut found: Vec<(usize, Vec<Finding>)> = std::thread::scope(|scope| {
+    let mut found: Vec<(usize, Out)> = std::thread::scope(|scope| {
         let workers: Vec<_> = (0..threads).map(|_| scope.spawn(worker)).collect();
         workers
             .into_iter()
@@ -471,5 +521,5 @@ pub fn run(repo: &Repo) -> Vec<Finding> {
             .collect()
     });
     found.sort_by_key(|(at, _)| *at);
-    found.into_iter().flat_map(|(_, findings)| findings).collect()
+    found.into_iter().map(|(_, out)| out).collect()
 }

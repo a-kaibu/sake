@@ -205,7 +205,7 @@ fn raised_port(name: &[u16]) -> bool {
 ///
 /// 篩型で絞らない: 名前はゲストの単位で、どの長さでも
 #[flux_rs::spec(fn(&[u16], &HostPath) -> Option<Full<u16>>)]
-pub(super) fn full_units(name: &[u16], current: &HostPath) -> Option<Full<u16>> {
+pub(in crate::win) fn full_units(name: &[u16], current: &HostPath) -> Option<Full<u16>> {
     if name.iter().all(|&unit| unit == SPACE) {
         return None;
     }

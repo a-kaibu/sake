@@ -27,6 +27,7 @@ fn kind(op: &Op) -> &'static str {
         Op::Bswap { .. } => "Bswap",
         Op::Xadd { .. } => "Xadd",
         Op::Cmpxchg { .. } => "Cmpxchg",
+        Op::Cmpxchg8b { .. } => "Cmpxchg8b",
         Op::Setcc { .. } => "Setcc",
         Op::Cmov { .. } => "Cmov",
         Op::Push { .. } => "Push",
@@ -60,10 +61,12 @@ fn kind(op: &Op) -> &'static str {
         Op::Mmx(_) => "Mmx",
         Op::Cpuid => "Cpuid",
         Op::Rdtsc => "Rdtsc",
+        Op::StoreSegment { .. } => "StoreSegment",
+        Op::LoadSegment { .. } => "LoadSegment",
     }
 }
 
-const KINDS: usize = 45;
+const KINDS: usize = 48;
 
 #[test]
 fn the_generator_reaches_every_kind_of_instruction() {
