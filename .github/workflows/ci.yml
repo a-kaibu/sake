@@ -6,7 +6,7 @@ on:
   pull_request:
     # closed: 閉じた (マージした) PR の run を、同じ concurrency の組で取り消すためだけに受ける。全てのジョブは
     # closed では動かない (sake-lint の ci-queue)。
-    # 下書きの PR では早い検査 (lint・clippy・test・windows) だけを走らせ、重いジョブは飛ばす。GitHub は下書きをマージできないので、
+    # 下書きの PR では、手元で確かめられない Windows の照合だけを走らせ、他は飛ばす。GitHub は下書きをマージできないので、
     # マージの前には必ず ready_for_review の run が全てのジョブを走らせる (下書きかは scope が今の PR に問う)。下書きのまま全てを走らせるには workflow_dispatch。
     types: [opened, synchronize, reopened, ready_for_review, closed]
   # 手で起動した run と、毎朝の run (nightly.yml) は、変更によらず全てを走らせる。
@@ -34,7 +34,7 @@ env:
 
 jobs:
   scope:
-    # この変更で要るジョブ (scripts/ci/affected.py)。lint と test はいつも始め、中で変えた所だけを選ぶ。
+    # この変更で要るジョブ (scripts/ci/affected.py)。lint と test は、下書きの PR のほかはいつも始め、中で変えた所だけを選ぶ。
     name: scope
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
@@ -45,6 +45,7 @@ jobs:
       pull-requests: read
     outputs:
       ready: ${{ steps.ready.outputs.ready }}
+      checked: ${{ steps.ready.outputs.checked }}
       windows: ${{ steps.jobs.outputs.windows }}
       trials: ${{ steps.jobs.outputs.trials }}
       cross: ${{ steps.jobs.outputs.cross }}
@@ -53,10 +54,12 @@ jobs:
       bench: ${{ steps.jobs.outputs.bench }}
       kani: ${{ steps.jobs.outputs.kani }}
       flux: ${{ steps.jobs.outputs.flux }}
+      wasm: ${{ steps.jobs.outputs.wasm }}
+      arm64: ${{ steps.jobs.outputs.arm64 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
@@ -81,7 +84,8 @@ jobs:
 
   lint:
     name: lint
-    if: github.event.action != 'closed'
+    needs: scope
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:
@@ -91,7 +95,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # 複数コミットの push でも変更前の API 台帳と比較する。
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
@@ -142,7 +146,8 @@ jobs:
   clippy:
     # リンターとは作るものが重ならない (検査だけの .rmeta) ので、並べて走らせる。
     name: clippy
-    if: github.event.action != 'closed'
+    needs: scope
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions:
@@ -151,7 +156,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
@@ -195,7 +200,8 @@ jobs:
     # リンター以外の全ての試験。一つのジョブで一度だけビルドする: 四つに分けていたときは、どの分割も同じ crate を作り直して
     # 時間の半分をビルドに使い、枠を四つ塞いでいた。
     name: test
-    if: github.event.action != 'closed'
+    needs: scope
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -204,7 +210,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
@@ -405,6 +411,26 @@ jobs:
       - name: 80386 の実モードの記録とセグメントのある実行の比較 (標本。全ての記録は夜間)
         run: sh checks/sst/build.sh && cargo test --release --locked --manifest-path checks/sst/Cargo.toml
 
+  arm64:
+    # Arm64 の Linux のプログラムを、本物の Arm の Linux と sake の両方で動かして比べる (crates/sake-linux/tests/arm64.rs)。
+    name: arm64
+    needs: scope
+    if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.arm64 == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: LLVM の道具
+        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: arm64-linux
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: 本物の Arm の Linux との照合
+        run: scripts/ci/arm64-linux.sh
+
   kani:
     # 全ての証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。
     name: kani
@@ -418,7 +444,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
@@ -488,7 +514,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}
@@ -517,6 +543,30 @@ jobs:
           FLUXFLAGS: -Fcatch-bugs=yes -Ftimings=yes
         run: scripts/ci/flux.sh
 
+  wasm:
+    # Chrome で動かす製品 (sake-node の wasm32) を、配る設定のまま作る。他のジョブはこの機械の sake だけを作るので、wasm32 の
+    # コンパイラだけが止まる計算 (PR 222 のアルファの試験の表) を見つけられない。最適化の設定が違うと止まる形が変わるので、
+    # 途中結果は引き継がず、外の crate だけを rust-cache から戻す。main の push でも走らせる: 別々に緑だった PR の合わさりを確かめ、
+    # rust-cache を残すのも main の run だけ。
+    name: wasm
+    needs: scope
+    if: github.event.action != 'closed' && needs.scope.outputs.checked == 'true' && needs.scope.outputs.wasm == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: LLVM の道具
+        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: wasm
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: rustup target add wasm32-unknown-unknown
+      - name: sake-node の wasm32 の release
+        run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked
+
   windows:
     # Windows 実機で guest/headless.golden を確かめ、sake の実ホストの結果と比べる。
     name: windows
@@ -537,7 +587,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: 変更の起点
         env:
           GH_TOKEN: ${{ github.token }}

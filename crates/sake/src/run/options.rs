@@ -108,6 +108,21 @@ impl CodePage {
         }
     }
 
+    /// 同じ地域の設定の OEM コードページの番号 (コンソールの始めのコードページ)。
+    ///
+    /// # 契約
+    /// - 後: 932 なら 932、1252 なら 437 @test(sake::guests concode::the_default_host_matches_windows)
+    #[must_use]
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (欄を返すだけ)
+    #[flux_rs::spec(fn(Self) -> u32)]
+    pub const fn oem(self) -> u32 {
+        match self {
+            CodePage::Japanese => 932,
+            CodePage::Western => 437,
+        }
+    }
+
     /// 記録の形の名前 (番号の十進)。
     ///
     /// # 契約

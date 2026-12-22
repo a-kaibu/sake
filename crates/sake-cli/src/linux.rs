@@ -1,4 +1,4 @@
-//! `sake linux`: 静的リンクの i386 の Linux の実行ファイルを、このプロセスの標準入出力で動かす ([`sake_linux::run`])。
+//! `sake linux`: 静的リンクの i386 と Arm64 の Linux の実行ファイルを、このプロセスの標準入出力で動かす ([`sake_linux::run`])。
 
 use std::ffi::CString;
 use std::io;
@@ -7,8 +7,12 @@ use std::process::ExitCode;
 
 use sake::run::Reference;
 use sake_host_native::NativeHost;
-use sake_linux::end::{End, Signal};
+use sake_linux::abi::Abi;
+use sake_linux::elf::machine;
+use sake_linux::end::End;
+use sake_linux::machine::{Arm64, I386};
 use sake_linux::run::{Options, Outcome, run};
+use sake_linux::signals::number;
 use sake_linux::stack::{Contents, Identity};
 
 mod input;
@@ -66,12 +70,7 @@ fn finish(outcome: &Outcome) -> ExitCode {
         End::Exited(code) => ExitCode::from(*code),
         End::Signaled(signal) => {
             eprintln!("sake: {signal:?}");
-            ExitCode::from(match signal {
-                Signal::IllegalInstruction => 132,
-                Signal::Trap => 133,
-                Signal::FloatingPoint => 136,
-                Signal::Segmentation => 139,
-            })
+            ExitCode::from(number(*signal).saturating_add(128))
         }
         end @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) => {
             eprintln!("sake: {end:?} ({} 命令)", outcome.steps);
@@ -108,5 +107,9 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     if let Some(steps) = invocation.steps {
         options.step_limit = steps;
     }
-    finish(&run(&mut host, &mut StandardInput::new(io::stdin()), &mut Reference, &exe, contents, options))
+    let mut input = StandardInput::new(io::stdin());
+    finish(&match machine(&exe) {
+        Some(Abi::Arm64) => run(&mut host, &mut input, Arm64::new(&mut Reference), &exe, contents, options),
+        Some(Abi::I386) | None => run(&mut host, &mut input, I386::new(&mut Reference), &exe, contents, options),
+    })
 }

@@ -275,6 +275,18 @@ fn gdi_color_entries() {
     }
 }
 
+/// 矩形から矩形を除いた残りの四つは、前の点のうち除いた矩形に無い点をちょうど一度ずつ含む。
+#[kani::proof]
+#[kani::unwind(5)]
+fn gdi_region_remove() {
+    let area = |[left, top, right, bottom]: [i32; 4]| super::surface::Area { left: left.into(), top: top.into(), right: right.into(), bottom: bottom.into() };
+    let (whole, cut) = (area(kani::any()), area(kani::any()));
+    let (x, y): (i32, i32) = (kani::any(), kani::any());
+    let (x, y) = (i64::from(x), i64::from(y));
+    let [above, below, left, right] = whole.pieces(cut).map(|piece| u32::from(piece.contains(x, y)));
+    assert_eq!(above + below + left + right, u32::from(whole.contains(x, y) && !cut.contains(x, y)));
+}
+
 /// ハンドルから読む種類は、登録のときに番号へ入れた種類で、違う登録の番号は種類によらず重ならない。
 #[kani::proof]
 #[kani::unwind(1)]

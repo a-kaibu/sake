@@ -106,13 +106,37 @@ pub fn each<T: Sync>(items: &[T], work: impl Fn(&T) -> Result<(), String> + Sync
     failures.into_iter().min().map_or(Ok(()), |(_, why)| Err(why))
 }
 
-/// `dir/<名前>.c` を i686 のオブジェクト `out/<名前>.obj` にする。C のランタイムを使わない
+/// ゲストの源の言語。
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub enum Language {
+    /// C。
+    #[default]
+    C,
+    /// C++ で、例外は `throw` だけが起こすと見る (cl.exe の /EHsc)。
+    Cxx,
+    /// C++ で、CPU の例外なども `catch (...)` で受ける (cl.exe の /EHa)。
+    CxxAsynchronous,
+}
+
+impl Language {
+    /// この言語で翻訳するために clang へ足す引数。静的な変数の初期化の排他 (C のランタイムの関数が要る) は使わない。
+    #[must_use]
+    pub const fn flags(self) -> &'static [&'static str] {
+        match self {
+            Self::C => &[],
+            Self::Cxx => &["-x", "c++", "-fexceptions", "-fcxx-exceptions", "-fno-threadsafe-statics"],
+            Self::CxxAsynchronous => &["-x", "c++", "-fexceptions", "-fcxx-exceptions", "-fno-threadsafe-statics", "-fasync-exceptions"],
+        }
+    }
+}
+
+/// `dir/<名前>.c` を `language` として i686 のオブジェクト `out/<名前>.obj` にする。C のランタイムを使わない
 /// (自前の入口、組み込み関数を呼ばない、スタックの検査を入れない)。
 ///
 /// # Errors
 ///
 /// clang が失敗した。
-pub fn compile(dir: &Path, out: &Path, name: &str) -> Result<PathBuf, String> {
+pub fn compile(dir: &Path, out: &Path, name: &str, language: Language) -> Result<PathBuf, String> {
     let obj = out.join(format!("{name}.obj"));
     let source = dir.join(format!("{name}.c"));
     // 取り込んだファイルは、前に作ったときに clang が書いた一覧で読む (無ければ作り直す)。
@@ -137,6 +161,7 @@ pub fn compile(dir: &Path, out: &Path, name: &str) -> Result<PathBuf, String> {
         ])
         .args(["-MD", "-MF"])
         .arg(&list)
+        .args(language.flags())
         .arg(&source)
         .arg("-o")
         .arg(&obj))?;
@@ -152,15 +177,29 @@ pub enum StackMark {
     Absent,
 }
 
-/// `dir/<名前>.c` を、静的に結合した i386 の Linux の実行ファイル `exe` にする。C のランタイムを使わない。
+/// Linux のゲストの CPU。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinuxCpu {
+    /// i386。
+    I386,
+    /// Arm64。
+    Arm64,
+}
+
+/// `dir/<名前>.c` を、静的に結合した Linux の実行ファイル `exe` にする。C のランタイムを使わない。
 ///
 /// # Errors
 ///
 /// clang か ld.lld が失敗した。
-pub fn linux_exe(dir: &Path, name: &str, mark: StackMark, exe: &Path) -> Result<(), String> {
+pub fn linux_exe(cpu: LinuxCpu, dir: &Path, name: &str, mark: StackMark, exe: &Path) -> Result<(), String> {
     let obj = exe.with_extension("o");
+    let (target, emulation): (&[&str], _) = match cpu {
+        LinuxCpu::I386 => (&["--target=i386-linux-gnu", "-march=i686", "-mno-sse"], "elf_i386"),
+        LinuxCpu::Arm64 => (&["--target=aarch64-linux-gnu"], "aarch64linux"),
+    };
     run(Command::new(tool("clang"))
-        .args(["--target=i386-linux-gnu", "-march=i686", "-mno-sse", "-Os", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fno-pic", "-fomit-frame-pointer", "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Werror", "-c"])
+        .args(target)
+        .args(["-Os", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fno-pic", "-fomit-frame-pointer", "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Werror", "-c"])
         .arg(dir.join(format!("{name}.c")))
         .arg("-o")
         .arg(&obj))?;
@@ -168,7 +207,7 @@ pub fn linux_exe(dir: &Path, name: &str, mark: StackMark, exe: &Path) -> Result<
         StackMark::Data => "noexecstack",
         StackMark::Absent => "nognustack",
     };
-    run(Command::new(tool("ld.lld")).args(["-m", "elf_i386", "-static", "--build-id=none", "-z", mark, "-o"]).arg(exe).arg(&obj))
+    run(Command::new(tool("ld.lld")).args(["-m", emulation, "-static", "--build-id=none", "-z", mark, "-o"]).arg(exe).arg(&obj))
 }
 
 /// `dir/<名前>.rc` があれば、資源のファイル `out/<名前>.res` にする (無ければ `None`)。.rc は UTF-8 で書き、

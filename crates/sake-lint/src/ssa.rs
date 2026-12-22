@@ -5,7 +5,15 @@
 //! - その試験の答えの照合は `unsat` (同値) を求める。
 //! - CI のジョブ test は試験の前に、週次の変異試験も、固定した版の z3 を入れる (scripts/ci/z3.sh)。
 
-use crate::{Repo, Report};
+use crate::{Kind, Repo, Report, Rule};
+
+/// 規則 ssa-validated。
+pub(crate) const RULE: Rule = Rule {
+    id: "ssa-validated", kind: Kind::Ledger,
+    about: "Guest SSA のブロックを変換する関数は、どれも翻訳の検証の試験 (tests/ssa/smt.rs) が z3 で前後の同値 (unsat) を確かめ、全ての試験を走らせる CI のジョブは z3 を入れる",
+    check: ssa_validated,
+    breaks: &VALIDATED_BREAKS,
+};
 
 /// Guest SSA の crate のコード。
 pub(crate) const SSA_SRC: &str = "crates/sake-ssa/src/";
@@ -70,7 +78,7 @@ fn job_body(workflow: &str, job: &str) -> String {
 pub(crate) const SMT_RS: &str = "crates/sake-ssa/src/smt.rs";
 
 /// 自己試験: 検証の無い変換を足す・検証の名前や答えの照合を変える・z3 を入れない。
-pub(crate) const VALIDATED_BREAKS: [fn(&mut Repo); 6] = [
+const VALIDATED_BREAKS: [fn(&mut Repo); 6] = [
     |repo| repo.append("crates/sake-ssa/src/simplify.rs", "/// 二度の簡約。\npub fn twice(block: &Block) -> Block { simplify(&simplify(block)) }"),
     |repo| repo.append("crates/sake-ssa/src/dedupe.rs", "/// 二度の削減。\npub fn twice<M: Isa>(block: &Block<M>) -> Block<M> { dedupe_loads(&dedupe_loads(block)) }"),
     |repo| repo.edit(SMT_TESTS, |text| text.replace("fn simplify_is_equivalent_", "fn simplify_runs_")),

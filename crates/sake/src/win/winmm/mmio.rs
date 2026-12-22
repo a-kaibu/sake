@@ -5,7 +5,7 @@
 //! guest/mmiofile.golden・guest/mmioproc.golden・guest/mmiostep.golden・guest/mmiofail.golden・guest/mmioname.golden・
 //! guest/mmiowide.golden。
 
-mod chunk;
+pub(super) mod chunk;
 mod file;
 mod machine;
 mod opening;
@@ -41,8 +41,8 @@ use super::needs::{self, Entry};
 
 /// 実装している mmio の関数。
 pub static APIS: [Api; 19] = [
-    api!(Winmm, "mmioOpenA", mmio_open_a),
-    api!(Winmm, "mmioOpenW", mmio_open_w),
+    api!(Winmm, "mmioOpenA", mmio_open_a, loads Unmeasured),
+    api!(Winmm, "mmioOpenW", mmio_open_w, loads Unmeasured),
     api!(Winmm, "mmioClose", mmio_close),
     api!(Winmm, "mmioRead", mmio_read),
     api!(Winmm, "mmioWrite", mmio_write),

@@ -1,10 +1,10 @@
-//! 関数を作る DLL のうち、一緒に読み込まれる DLL の全てを Windows 実機で測ったもの (guest/dwmods.golden)。
+//! 関数を作る DLL のうち、一緒に読み込まれる DLL のパスと、放した後に残る DLL を Windows 実機で測ったもの (guest/dwmods.golden)。
+//! 一緒に読み込まれる DLL の名前は [`crate::win::companions`] の表と同じ。
 //!
 //! 一緒に読み込まれる DLL は数えずに、元の DLL が読み込まれている間は読み込まれているものとして答える。元の DLL を全て放せば、
 //! 残るもの ([`Together::stays`]) の他は読み込まれていない。
 
 use super::{TableModule, TableModules};
-use crate::win::kernel32::Kernel32;
 
 /// 一緒に読み込まれる DLL の全てを測った DLL。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,7 +32,7 @@ pub(in crate::win) const TOGETHER: [Together; 1] = [Together {
 ///
 /// # 契約
 /// - 後: import に書かれたか読み込んだ数が 0 でなければ真 @test(companions_live_as_long_as_their_dll)
-const fn held(module: &TableModule) -> bool {
+pub(super) const fn held(module: &TableModule) -> bool {
     module.imported || module.loads != 0
 }
 
@@ -56,17 +56,6 @@ pub(super) fn brought(modules: &TableModules, stem: &str) -> Option<&'static str
         }
     }
     None
-}
-
-/// 表の DLL `stem` が読み込まれているか (一緒に読み込まれた DLL を含む)。
-///
-/// # 契約
-/// - 後: import に書かれたか、読み込んだ数が 0 でないか、読み込まれた DLL が一緒に読み込んだものなら真 @test(companions_live_as_long_as_their_dll)
-///
-/// 篩型で絞らない: 整数を受け取らず返さない
-#[flux_rs::spec(fn(&TableModules, &str) -> bool)]
-pub(super) fn present(modules: &TableModules, stem: &str) -> bool {
-    modules.get(stem).is_some_and(held) || brought(modules, stem).is_some()
 }
 
 /// `stem` を読み込むと残る DLL ([`Together::stays`]) を、放さないものにする。
@@ -100,23 +89,14 @@ pub(super) fn measured(modules: &TableModules, stem: &str) -> bool {
     TOGETHER.iter().any(|together| together.name == stem || together.stays.iter().any(|&(name, _)| name == stem)) || brought(modules, stem).is_some()
 }
 
-impl Kernel32 {
-    /// 表の DLL `stem` を import したか、読み込んだままか、読み込まれた DLL が一緒に読み込んだか。
-    ///
-    /// # 契約
-    /// - 後: [`present`] の答え @test(sake::guests dwmods::the_default_host_matches_windows)
-    pub(in crate::win) fn present(&self, stem: &str) -> bool {
-        present(&self.table_modules, stem)
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{TOGETHER, TableModules, brought, keep_stays, measured, present};
+    use super::{TOGETHER, TableModules, brought, keep_stays, measured};
 
     /// 一緒に読み込まれる DLL は元の DLL と同じ間だけ読み込まれ、残る DLL は放しても残る。
     #[test]
     fn companions_live_as_long_as_their_dll() {
+        let present = |modules: &TableModules, stem: &str| modules.get(stem).is_some_and(super::held) || brought(modules, stem).is_some();
         let mut modules = TableModules::default();
         assert!(!present(&modules, "rpcrt4") && !measured(&modules, "rpcrt4") && measured(&modules, "dwrite"));
         modules.entry("dwrite".to_owned()).or_default().loads = 1;
@@ -150,6 +130,9 @@ mod tests {
             freed.sort_unstable();
             assert_eq!((rows("loaded "), rows("factory "), rows("released ")), (loaded.clone(), loaded.clone(), loaded));
             assert_eq!(rows("freed "), freed);
+            let mut names: Vec<&str> = together.companions.iter().chain(together.stays).map(|&(name, _)| name).collect();
+            names.sort_unstable();
+            assert_eq!(crate::win::companions::closure(together.name), Some(names.as_slice()));
         }
     }
 }
