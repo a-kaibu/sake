@@ -322,6 +322,18 @@ impl<'a> Env<'a> {
         Ok(self.backings.fill(self.region, backing, contents))
     }
 
+    /// 写像の実体 `backing` の `offset` から `data` を書く。実体の外へ出るなら偽。
+    ///
+    /// # 契約
+    /// - 後: 実体の中なら `data` を書いて頁の書き込みを数え真、外へ出れば何もせず偽 @test(sake::guests filemapro::the_default_host_matches_windows)
+    /// - 変える: self.backings, self.region
+    ///
+    /// 篩型で絞らない: 位置と切れ端はどの値でも (実体の外は偽)
+    #[flux_rs::spec(fn(&mut Self, BackingId, u64, &[u8]) -> bool)]
+    pub(crate) fn write_shared(&mut self, backing: BackingId, offset: u64, data: &[u8]) -> bool {
+        self.backings.write(self.region, backing, offset, data)
+    }
+
     /// まだホストへ出していない要求 `io` の中身を覚える (実行統括が kome の発行の後にホストへ出す)。
     ///
     /// # 契約

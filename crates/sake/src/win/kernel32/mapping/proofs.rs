@@ -63,11 +63,13 @@ fn view_spans_follow_the_measured_table() {
     let offset: u32 = kani::any();
     let size: u32 = kani::any();
     kani::assume(len != 0);
-    match span(len, offset, size) {
+    let exact: bool = kani::any();
+    match span(len, offset, size, exact) {
         Span::Valid(at, view) => {
             assert_eq!(at, offset);
             assert_eq!(at % 0x1_0000, 0);
             assert!(view != 0 && view % PAGE == 0);
+            assert!(!exact || size == 0 || u64::from(offset) + u64::from(size) <= u64::from(len));
             assert!(u64::from(at) + u64::from(view) <= (u64::from(len) + u64::from(PAGE) - 1) / u64::from(PAGE) * u64::from(PAGE));
         }
         Span::Refused(error) => assert!(error == WinError::code::<1132>() || error == WinError::ACCESS_DENIED),

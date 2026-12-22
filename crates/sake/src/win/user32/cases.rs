@@ -306,7 +306,6 @@ cases! {
         OtherThanHiddenPopup = "隠れたポップアップ以外の様式",
         OtherThreadOwner = "別のスレッドの持ち主",
         OtherThreadParent = "別のスレッドの親",
-        OtherThreadWindow = "他のスレッドのウィンドウ",
         OtherThreadWindowTimer = "別のスレッドのウィンドウのタイマ",
         OtherThreadsWindow = "別のスレッドのウィンドウ",
         OtherTopStaticStyle = "様式か拡張の様式が 0 でない、親の無い Static",
