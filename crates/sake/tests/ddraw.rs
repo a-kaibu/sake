@@ -9,7 +9,7 @@ mod ddraw {
     use proptest::prelude::*;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::run::{Options, run};
+    use sake::run::Options;
     use sake::win::ddraw::blit::{Format, Plane, Rect, Transfer, clear_high_bits, copy, fill, has_high_bits, scale_index, stretch};
     use sake::win::geom::Point;
     use sake_testkit::{DDRAW, DDRAW_EXIT, DDRAW_GOLDEN};
@@ -17,7 +17,7 @@ mod ddraw {
     #[test]
     fn the_ddraw_scenario_matches_windows() {
         let mut host = FakeHost::new(Behavior::default());
-        let outcome = run(&mut host, DDRAW, Options::default());
+        let outcome = host.run(DDRAW, Options::default());
         let stdout = String::from_utf8_lossy(host.stdout()).into_owned();
         assert_eq!(outcome.end, End::Exited { code: DDRAW_EXIT, exception: None }, "{stdout}");
         assert_eq!(stdout, String::from_utf8_lossy(DDRAW_GOLDEN));

@@ -3,14 +3,15 @@ use kome::Instant;
 use sake::end::End;
 use sake::host::Clock;
 use sake_host_fake::{Behavior, FakeHost};
-use sake::run::{Options, run, run_with};
+use sake::run::{Options, Program};
+use sake_runner::Runner;
 use sake_testkit::{TICKCOUNT64, TICKCOUNT64_NATIVE, TICKCOUNT64_NATIVE_EXIT, TICKCOUNT64_NATIVE_GOLDEN};
 use sake_wasm::{TargetProfile, dispatch::{Limits, Translator}};
 use sake_wasmi::{Failure, Wasmi};
 
 fn check_both_stages(program: &[u8], host: impl Fn() -> FakeHost, code: u32, stdout: &[u8]) -> Result<(), Failure> {
     let mut reference = host();
-    let expected = run(&mut reference, program, Options::default());
+    let expected = reference.run(program, Options::default());
     assert_eq!(expected.end, End::Exited { code, exception: None });
     assert_eq!(reference.stdout(), stdout);
     assert!(reference.stderr().is_empty());
@@ -19,7 +20,7 @@ fn check_both_stages(program: &[u8], host: impl Fn() -> FakeHost, code: u32, std
     for profile in [TargetProfile::BASELINE, TargetProfile::OPTIMIZED_AT_ONCE] {
         let mut translated = host();
         let mut translator = sake_jit::Jit(Translator::new(Wasmi::new()?, profile, Limits::DEFAULT));
-        assert_eq!(run_with(&mut translated, &mut translator, program, Options::default()), expected, "{profile:?}");
+        assert_eq!(translator.run_on(&mut translated, Program::exe(program), Options::default()), expected, "{profile:?}");
         assert_eq!(translated.seen(), reference.seen(), "{profile:?}");
         let stats = translator.stats();
         assert!(stats.compiled > 0, "{stats:?}");
