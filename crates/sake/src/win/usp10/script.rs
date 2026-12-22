@@ -67,8 +67,14 @@ fn tables(ctx: &mut Ctx<'_, '_, Usp10>) -> Result<u32, End> {
     let base = needs::allocate_tables(ctx)?.get();
     let (records, _) = layout();
     let first = base.checked_add(records).ok_or(state("文字の種類の表の番地"))?;
-    let pointers = (first..).step_by(8).take(SCRIPTS.len());
-    let bytes: Vec<u8> = pointers.chain(SCRIPTS.iter().flatten().copied()).flat_map(u32::to_le_bytes).collect();
+    // 組ごとの番地の並びの後ろに、組の二語の並び。
+    let mut bytes = Vec::new();
+    for (at, _) in (first..).step_by(8).zip(SCRIPTS) {
+        bytes.extend(at.to_le_bytes());
+    }
+    for word in SCRIPTS.iter().flatten() {
+        bytes.extend(word.to_le_bytes());
+    }
     if abi::write_bytes(ctx.process(), ctx.env(), Va::new(base), &bytes).or_fault()?.is_err() {
         return Err(state("確保した文字の種類の表へ書けない"));
     }

@@ -57,6 +57,12 @@
 
 guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..40 の 1600 件の枠掃引 (`target/kz/rrv2-real.txt`) と、44x44 固定箱の掃引 (`rr4-real.txt`)、`rrc2-real.txt` が全件 byte 完全一致。規則は win32k の `NtGdiRoundRect` の移植: 角の直径を矩形の幅・高さに対する比へ換算して 1 に制限し、楕円の半軸を float32 で縮めて最も近い 28.4 固定小数点へ丸め、4 つの象限ベジェと直線でパスを作って HFD/GIQ/走査線で描く。null.dc=FALSE、角 0x0 は TRUE (直矩形になる)。
 
+## ダイアログの書体の名前 (guest/fontsubst.golden・textsys.golden・textstrike.golden、808、2026-12-21、体験版 4907)
+
+- MS Shell Dlg 2 は Tahoma に置き換わる (8 ポイントは高さ 13・上 11、ダイアログの基準の単位 6x13)。機械に無い書体は、文字集合 0 なら
+  Arial になる。Tahoma に無い文字の繋ぎの先の最初は MS UI Gothic
+- 無い書体を名指すダイアログは System の書体で作る (ダイアログの基準の単位は 8x18)
+
 ## テキスト計測 (gditext.golden で確定)
 
 - 既定フォント (SYSTEM_FONT) の計測: 高さ 18・上がり 16・下がり 2・内行間 0・外行間 2・平均幅 8・最大幅 16・太さ 400。TEXTMETRICA は実機では 53 バイトだけ書く (56 バイト構造体の末尾 padding は残る)。残りの LONG は overhang 0・digitized aspect 96/96、BYTE は first 0x20・last 0xff・default 0x80・break 0x20・italic/underline/strike 0・pitch 1・charset 0x80
@@ -159,9 +165,3 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - 5・6 ビットのチャンネルは上のビットを繰り返し、10 ビットの BI_BITFIELDS は上の 8 ビット
 - 32 ビットの BI_RGB の上の 8 ビットは装置のビットマップに残り GetBitmapBits で読める
 - RLE は biSizeImage バイトの符号を読み、書かれない画素は黒
-
-## ダイアログの書体の名前 (guest/fontsubst.golden・textsys.golden・textstrike.golden、808、2026-12-21、体験版 4907)
-
-- MS Shell Dlg 2 は Tahoma に置き換わる (8 ポイントは高さ 13・上 11、ダイアログの基準の単位 6x13)。機械に無い書体は、文字集合 0 なら
-  Arial になる。Tahoma に無い文字の繋ぎの先の最初は MS UI Gothic
-- 無い書体を名指すダイアログは System の書体で作る (ダイアログの基準の単位は 8x18)

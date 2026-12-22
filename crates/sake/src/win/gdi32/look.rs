@@ -12,7 +12,7 @@ use super::text::draw::{label, label_size};
 use super::{Brush, Gdi, Hgdi};
 
 /// 描くもの一つ (座標は DC の論理の座標)。
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(in crate::win) enum Op {
     /// 矩形を色で塗る。
     Fill(Area, Rgb),

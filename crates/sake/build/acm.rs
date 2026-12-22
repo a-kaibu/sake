@@ -50,8 +50,10 @@ pub fn generate(golden: &str) -> Result<String, String> {
             texts.push(format!("&{:?}", bytes(text)?));
         }
         let mut tags = Vec::new();
-        let listed = lines.by_ref().skip_while(|line| !line.starts_with("  tag ")).take_while(|line| line.starts_with("  tag 0x00000000 "));
-        for line in listed {
+        for line in lines.by_ref().skip_while(|line| !line.starts_with("  tag ")) {
+            if !line.starts_with("  tag 0x00000000 ") {
+                break;
+            }
             let mut fields = line.trim_start().splitn(5, ' ').skip(3);
             let (numbers, name) = fields.next().zip(fields.next()).ok_or_else(|| format!("短い tag の行: {line}"))?;
             let [index, a, b, c, d] = commas(numbers)?.try_into().map(|five: [u32; 5]| five).map_err(|_| format!("五語でない tag の行: {line}"))?;

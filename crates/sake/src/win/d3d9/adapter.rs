@@ -139,7 +139,7 @@ pub(super) fn adapter_caps(kind: u32) -> Option<&'static Caps> {
 /// - 後: HAL の D3DCAPS9 の、旗で変わる語を実機の値にしたもの @test(sake::guests d3d9init::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32) -> Option<[u32; 76]>)]
+#[flux_rs::spec(fn(u32) -> Option<[u32; _]>)]
 pub(super) fn device_caps(behavior: u32) -> Option<[u32; CAPS]> {
     let (_, changes) = DEVICE_CAPS.iter().find(|(known, _)| *known == behavior)?;
     let mut words = adapter_caps(1)?.words;

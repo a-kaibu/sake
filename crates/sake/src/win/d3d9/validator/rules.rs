@@ -161,7 +161,13 @@ fn components(word: u32, reads: Reads, mask: u32) -> u32 {
         Reads::Four => 15,
     };
     // 入れ替えは成分ごとに二ビットで、ビット 16 から並ぶ。
-    [(1, 16), (2, 18), (4, 20), (8, 22)].into_iter().filter(|(place, _)| positions & place != 0).fold(0, |found, (_, at)| found | 1 << (word >> at & 3))
+    let mut found = 0;
+    for (place, at) in [(1, 16), (2, 18), (4, 20), (8, 22)] {
+        if positions & place != 0 {
+            found |= 1 << (word >> at & 3);
+        }
+    }
+    found
 }
 
 /// 種類の番号: 一時レジスタ r。

@@ -33,7 +33,15 @@ fn words<const N: usize>(section: &[&str], name: &str, answer: u32) -> Result<[u
 
 /// 一つの節から `MeasuredFont` の字句。
 fn font(golden: &str, (name, header, face): (&str, [u32; 7], &str)) -> Result<String, String> {
-    let section: Vec<&str> = golden.lines().skip_while(|line| *line != name).skip(1).take_while(|line| line.starts_with(' ')).collect();
+    let mut section = Vec::new();
+    let mut lines = golden.lines().skip_while(|line| *line != name);
+    lines.next().ok_or_else(|| format!("{name} の節が無い"))?;
+    for line in lines {
+        if !line.starts_with(' ') {
+            break;
+        }
+        section.push(line);
+    }
     let language = section.iter().find_map(|line| line.strip_prefix(" language=")).ok_or_else(|| format!("{name} の language の行が無い"))?;
     let wide: [u32; 15] = words(&section, "metrics.w", 1)?;
     let narrow: [u32; 14] = words(&section, "metrics.a", 1)?;
@@ -45,9 +53,10 @@ fn font(golden: &str, (name, header, face): (&str, [u32; 7], &str)) -> Result<St
         return Err(format!("{name} の SCRIPT_FONTPROPERTIES の大きさが 16 でない"));
     }
     let bytes: Vec<u8> = narrow.iter().skip(11).flat_map(|word| word.to_le_bytes()).collect();
-    let Some((tail, [0xCC, 0xCC, 0xCC])) = bytes.split_first_chunk::<9>() else {
+    let Some((tail, past)) = bytes.split_first_chunk::<9>() else { return Err(format!("{name} の TEXTMETRICA が短い")) };
+    if past != [0xCC, 0xCC, 0xCC] {
         return Err(format!("{name} の TEXTMETRICA の終わりの三バイトを書いている"));
-    };
+    }
     Ok(format!("MeasuredFont {{ header: {header:?}, face: b{face:?}, language: {:#x}, wide: {wide:?}, tail: {tail:?}, properties: {:?} }}", hex(language)?, [a, b, c]))
 }
 

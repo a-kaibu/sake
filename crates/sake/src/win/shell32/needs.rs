@@ -76,8 +76,19 @@ pub(super) fn first_icon(ctx: &mut Ctx<'_, '_, Shell32>) -> Result<u32, Shell32C
     let Ok(Some(resources)) = win.core.resources_of(module) else {
         return Err(Shell32Case::ExtractIconNone);
     };
-    let groups = || resources.all().filter(|((kind, _), _)| *kind == RT_GROUP_ICON).map(|((_, name), _)| name);
-    let first = groups().find(|name| matches!(name, Key::Name(_))).or_else(|| groups().next()).ok_or(Shell32Case::ExtractIconNone)?.clone();
+    // 名前の組が番号の組より先 (資源の表の並び)。
+    let mut first = None;
+    for ((kind, name), _) in resources.all() {
+        if *kind != RT_GROUP_ICON {
+            continue;
+        }
+        if matches!(name, Key::Name(_)) {
+            first = Some(name);
+            break;
+        }
+        first = first.or(Some(name));
+    }
+    let first = first.ok_or(Shell32Case::ExtractIconNone)?.clone();
     win.user32.cursors.extract_icon(module, first).map(|handle| handle.0).ok_or(Shell32Case::IconHandlesExhausted)
 }
 

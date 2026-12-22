@@ -229,7 +229,11 @@ fn dotted_line(glyphs: &[(i32, Bitmap)], ascent: i64, height: i64) -> Option<Lai
         let top = ascent.saturating_sub(i64::from(bitmap.above));
         for (y, row) in (top..).zip(bitmap.dots.chunks(usize::from(bitmap.width).max(1))) {
             if (0..height).contains(&y) {
-                set.extend((from..).zip(row).filter(|(_, lit)| **lit).map(|(x, _)| (x, y)));
+                for (x, lit) in (from..).zip(row) {
+                    if *lit {
+                        set.insert((x, y));
+                    }
+                }
             }
         }
         left = left.min(from);
