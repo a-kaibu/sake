@@ -28,8 +28,10 @@ const BUILD: &str = "crates/sake-testkit/build.rs";
 fn direct(line: &str) -> Option<&'static str> {
     let (_, rest) = line.split_once("sake::run::")?;
     let names = rest.strip_prefix('{').map_or(rest, |list| list.split('}').next().unwrap_or(list));
-    let mut words = names.split(',').map(|name| name.trim().split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap_or(""));
-    RUNNERS.into_iter().find(|runner| words.any(|word| word == *runner) || rest.contains(&format!("::{runner}(")))
+    names.split(',').find_map(|name| {
+        let word = name.trim().split(|c: char| !c.is_alphanumeric() && c != '_').next();
+        RUNNERS.into_iter().find(|runner| word == Some(*runner))
+    })
 }
 
 /// 規則 `test-build-once` の検査。
