@@ -1,9 +1,23 @@
 LIBRARY shell32.dll
 EXPORTS
 DragAcceptFiles@8
+DragFinish@4
+DragQueryFileA@16
+DragQueryFileW@16
 ExtractIconA@12
+ILFree@4
+SHCreateDirectory@8
+SHCreateDirectoryExA@12
+SHCreateDirectoryExW@12
+SHFileOperationA@4
+SHFileOperationW@4
+SHGetFolderPathA@20
+SHGetKnownFolderPath@16
 SHGetMalloc@4
 SHGetPathFromIDListA@8
 SHGetSpecialFolderLocation@12
 SHGetSpecialFolderPathA@16
+SHGetSpecialFolderPathW@16
+ShellExecuteA@24
 ShellExecuteExA@4
+ShellExecuteW@24

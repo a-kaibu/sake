@@ -2802,6 +2802,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "localecache"
+about = "表に無い地域の名前の、尋ねる順による答えの違いの縦断シナリオのゲスト (`guest/localecache.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "localeids"
 about = "地域の番号と名前・番号の比べ方・8.3 の名前の縦断シナリオのゲスト (`guest/localeids.c`)。"
 golden = true
@@ -4112,4 +4118,40 @@ about = "d3dx9_35.dll が export する名前を全て書くゲスト (`guest/ex
 golden = true
 own = true
 measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "syncex"
+about = "合図の W 版と Ex 版で作る・開くことと、ハンドルの権利の縦断シナリオのゲスト (`guest/syncex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "waitex"
+about = "警告可能な待ちと APC の縦断シナリオのゲスト (`guest/waitex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "filemore"
+about = "ファイルを探す・開く・時刻の残りの縦断シナリオのゲスト (`guest/filemore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "filelink"
+about = "ファイルの写し・別名・錠・ハンドルの情報の縦断シナリオのゲスト (`guest/filelink.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "regmore"
+about = "レジストリの残りの列挙・読み出し・削除の縦断シナリオのゲスト (`guest/regmore.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "shellfile"
+about = "shell32 のファイルの操作と名前の縦断シナリオのゲスト (`guest/shellfile.c`)。"
+golden = true
 codepage = 1252

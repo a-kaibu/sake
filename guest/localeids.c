@@ -202,21 +202,6 @@ static void posixes(void) {
     }
 }
 
-/* 診断: 尋ねる順で答えが変わるか。 */
-static void ordered(void) {
-    static const char *const NAMES[] = {
-        "qq_AB_posix", "en_US_posix", "QQ_AB_posix", "ja_JP_posix", "zz_ZZ_posix", "qq_us_posix", "qq_AB_posix", "qq-AB-posix", "qq_AB_posix", "qq_AB_posix", "qq_AC_posix", "zz-ZZ-posix", "zz_ZZ_posix", "zz_YY_posix",
-        "qq_AB-abcdef", "qq_AB_posix", "qq_AB_abcdef", "qq_AB_posix", "en_AB_abcdef", "en_AB_posix", "qq_AB_posix", "qq_qq_posix", "qq_12_posix", "qq_123_posix", "qqx_AB_posix", "ab_AB_posix", "pp_AB_posix", "q_AB_posix", "qq_AB_posix",
-    };
-    DWORD i;
-    for (i = 0; i < 58; i++) {
-        const char *name = NAMES[i % 29];
-        put_name(name);
-        put(LocaleNameToLCID(widened(name), 0) == 0 ? "=. " : "=+ ");
-    }
-    put("\r\n");
-}
-
 static void compares(void) {
     static const WCHAR ONE[] = {'a', 'B', 0xE9, 0x0131, 0x00DF, 0x01C5, 0xFF41, 0xD801, 0xDC28, 0};
     static const WCHAR TWO[] = {'A', 'b', 0xC9, 'I', 0x1E9E, 0x01C4, 0xFF21, 0xD801, 0xDC00, 0};
@@ -390,11 +375,8 @@ void entry(void) {
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     put("localeids: start\r\n");
     ids();
-    ordered();
     forms();
-    ordered();
     posixes();
-    ordered();
     compares();
     legal();
     put("localeids: end\r\n");
