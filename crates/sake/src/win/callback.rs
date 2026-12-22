@@ -293,6 +293,7 @@ impl Windows {
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 戻す途中や呼ぶ途中で止まる
     pub(super) fn reply(&mut self, env: &mut Env<'_>, thread: ThreadId, frame: Frame, reply: Reply) -> Result<(), End> {
+        self.pages_settled(env);
         match reply {
             Reply::Return(value) => self.resume(env, thread, frame, value),
             Reply::Return64(value) => self.resume64(env, thread, frame, value),

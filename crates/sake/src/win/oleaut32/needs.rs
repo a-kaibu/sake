@@ -22,10 +22,10 @@ pub(super) fn hglobal(ctx: &Ctx<'_, '_, Oleaut32>, stream: u32) -> Option<u32> {
     crate::win::ole32::stream::hglobal(&ctx.view().ole32, stream)
 }
 
-/// 動かせるブロック `handle` の中身の場所と頼まれた大きさ (kernel32 のブロックの表)。
+/// GlobalAlloc のブロック `handle` の中身の場所と頼まれた大きさ (kernel32 のブロックの表)。
 ///
 /// # 契約
-/// - 拒む: 動かせるブロックでない手、捨てたブロックなら `End`
+/// - 拒む: ブロックでない手、捨てたブロックなら `End`
 /// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックの表は変えない
@@ -35,7 +35,7 @@ pub(super) fn hglobal(ctx: &Ctx<'_, '_, Oleaut32>, stream: u32) -> Option<u32> {
 pub(super) fn picture_contents(ctx: &mut Ctx<'_, '_, Oleaut32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    global::moveable_contents(&Ctx::new(win, env, at), api, handle)
+    global::block_contents(&Ctx::new(win, env, at), api, handle)
 }
 
 /// 絵の画素 `bgr` から gdi32 の DIB のビットマップを作る。

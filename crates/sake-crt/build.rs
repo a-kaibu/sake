@@ -4,23 +4,27 @@
 use sake_guestbuild::{compile, import_library, link_dll, DllEntry};
 
 /// ビルドする DLL と望む基底 (空いていなければ再配置される)。guest/crt/<名前>.def が export を決める。
+/// sakeweb は IE の WebBrowser の部品 (ole32 の CoCreateInstance が使う間だけ読み込む) で、kernel32 と user32 の関数で作る。
 /// kernelbase は互換層の口 (sake) だけを import する (kernel32 の関数を結びつける先なので、kernel32 を import できない)。
-/// kernelbase は初期化する状態を持たないので、初期化の関数を置かない (読み込みで何も呼ばない)。
-const RUNTIMES: [(&str, &str, bool, DllEntry); 2] = [("msvcrt", "/base:0x77000000", true, DllEntry::DllMain), ("kernelbase", "/base:0x76F00000", false, DllEntry::Absent)];
+/// kernelbase と sakeweb は初期化する状態を持たないので、初期化の関数を置かない (読み込みで何も呼ばない)。
+const RUNTIMES: [(&str, &str, &[&str], DllEntry); 3] = [
+    ("msvcrt", "/base:0x77000000", &["kernel32"], DllEntry::DllMain),
+    ("kernelbase", "/base:0x76F00000", &[], DllEntry::Absent),
+    ("sakeweb", "/base:0x76E00000", &["kernel32", "user32"], DllEntry::Absent),
+];
 
 fn build() -> Result<(), String> {
     let (out, guest) = sake_guestbuild::dirs()?;
     let crt = guest.join("crt");
-    let kernel32 = out.join("kernel32.lib");
-    import_library(&guest.join("kernel32.def"), &kernel32)?;
-    // sake だけが持つ関数 (扱わない使い方で止める CrtUnsupported)。
-    let sake = out.join("sake.lib");
-    import_library(&guest.join("sake.def"), &sake)?;
-    for (name, base, imports_kernel32, entry) in RUNTIMES {
+    // sake は互換層だけが持つ関数 (扱わない使い方で止める CrtUnsupported など)。
+    for module in ["kernel32", "user32", "sake"] {
+        import_library(&guest.join(format!("{module}.def")), &out.join(format!("{module}.lib")))?;
+    }
+    for (name, base, imports, entry) in RUNTIMES {
         let obj = compile(&crt, &out, name)?;
         let dll = out.join(format!("{name}.dll"));
         let implib = out.join(format!("{name}.lib"));
-        let libs = if imports_kernel32 { vec![kernel32.clone(), sake.clone()] } else { vec![sake.clone()] };
+        let libs: Vec<_> = imports.iter().chain(&["sake"]).map(|module| out.join(format!("{module}.lib"))).collect();
         link_dll(&[obj], &libs, &crt.join(format!("{name}.def")), &dll, &implib, entry, &[base])?;
     }
     Ok(())

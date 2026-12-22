@@ -6,3 +6,6 @@ SectionWake@4
 TlsExpand@8
 PeekMessageHost@20
 ControlProc@16
+PageOpen@4
+PageLoad@8
+PageClose@4

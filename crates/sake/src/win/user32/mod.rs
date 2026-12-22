@@ -60,6 +60,7 @@ mod form;
 mod usage;
 mod richedit;
 mod timer;
+pub(in crate::win) mod page;
 pub use class::class_key;
 pub use timer::Timer;
 
@@ -470,6 +471,8 @@ pub struct User {
     pub menus: menu::Menus,
     /// スレッドごとの、途中の EnumWindows (入れ子の順)。
     pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
+    /// 開いている WebBrowser の部品。
+    pages: page::Pages,
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
     quiet: peek::Quiet,
     next_atom: u16,

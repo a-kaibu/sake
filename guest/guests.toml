@@ -2352,3 +2352,22 @@ golden = true
 name = "edgesmall"
 about = "WS_EX_CLIENTEDGE の枠に足りない大きさの WM_NCCALCSIZE の既定の処理のゲスト (`guest/edgesmall.c`)。"
 golden = true
+
+[[guest]]
+name = "childnest"
+about = "隠れた親の子の中に子を重ねて作り、動かし、フォーカスを当て、隠して壊すゲスト (`guest/childnest.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "webhost"
+about = "WebBrowser の部品 (Shell.Explorer) を子ウィンドウへ埋め込み、部品とサイトの呼び出しの順を書くゲスト (`guest/webhost.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "webmake"
+about = "WebBrowser の部品を作る答えと、固定のブロックの上の流れの答えを問うゲスト (`guest/webmake.c`、体験版 2061)。"
+golden = true
+
+[[guest]]
+name = "hidfocus"
+about = "活性のウィンドウの無いスレッドで、隠れたポップアップの子へ直に SetFocus するゲスト (`guest/hidfocus.c`、体験版 2061)。"

@@ -1,7 +1,7 @@
 //! HGLOBAL の上の流れ (ole32 の `CreateStreamOnHGlobal` と IStream)。
 //!
 //! Windows 実機 (guest/olepicture.golden) で測った。
-//! - CreateStreamOnHGlobal(動かせるブロック, TRUE, &流れ): S_OK で最後のエラーを 0 にする。流れの参照は 1。HGLOBAL の
+//! - CreateStreamOnHGlobal(ブロック, TRUE, &流れ): S_OK で最後のエラーを 0 にする。流れの参照は 1。HGLOBAL の
 //!   鍵の数は変えない (GlobalFlags は流れを作った後も絵を読んだ後も 0)。
 //! - 流れの Release は参照が 0 になると HGLOBAL を解放し (後の GlobalSize は 0 と ERROR_INVALID_HANDLE)、最後の
 //!   エラーを 0 にする。
@@ -43,10 +43,10 @@ pub static ISTREAM: Interface = Interface {
     ],
 };
 
-/// 作った流れ (COM の区画の番地から、動かせるブロックの手へ)。Release で HGLOBAL を解放する。
+/// 作った流れ (COM の区画の番地から、ブロックの手へ)。Release で HGLOBAL を解放する。
 pub type Streams = Counted<u32>;
 
-/// 流れ `stream` の動かせるブロックの手。
+/// 流れ `stream` のブロックの手。
 ///
 /// # 契約
 /// - 拒む: なし
@@ -61,7 +61,7 @@ pub(in crate::win) fn hglobal(ole32: &Ole32, stream: u32) -> Option<u32> {
 }
 
 /// # 契約
-/// - 拒む: NULL の HGLOBAL (新しく確保する)、fDeleteOnRelease が FALSE、動かせるブロックでない手 (Windows で測っていない)、
+/// - 拒む: NULL の HGLOBAL (新しく確保する)、fDeleteOnRelease が FALSE、GlobalAlloc のブロックでない手 (Windows で測っていない)、
 ///   NULL か書けない出力先なら `End`。区画が尽きれば `Limit`
 /// - 後: 参照 1 の流れを作って出力先へ書き、最後のエラーを 0 にして S_OK @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
@@ -77,7 +77,7 @@ fn create_stream_on_hglobal(ctx: &mut Ctx<'_, '_, Ole32>, (memory, delete, out):
     if delete == 0 {
         return Err(unsupported(API, Ole32Case::KeepOnRelease));
     }
-    super::needs::moveable_contents(ctx, API, memory)?;
+    super::needs::block_contents(ctx, API, memory)?;
     let stream = ctx.com_object(&ISTREAM)?;
     ctx.dll_mut().streams.counted_insert(stream, memory);
     com_out(ctx.process(), ctx.env(), API, out, &stream.to_le_bytes())?;
@@ -101,7 +101,7 @@ fn stream_release(ctx: &mut Ctx<'_, '_, Ole32>, (this,): (u32,)) -> Result<Reply
     let (refs, removed) = ctx.dll_mut().streams.counted_release(this)?;
     if let Some(memory) = removed {
         ctx.free_com_object(this)?;
-        super::needs::free_moveable(ctx, API, memory)?;
+        super::needs::free_block(ctx, API, memory)?;
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     Ok(Reply::Return(refs))

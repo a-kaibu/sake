@@ -191,7 +191,7 @@ fn target(user: &User, hwnd: Hwnd, window: &Window, given: [u32; 4]) -> Result<R
 
 /// # 契約
 /// - 拒む: 呼んだスレッドのウィンドウでないか、[`target`] の拒む形なら `End`
-/// - 後: 移す先の長方形を覚えて、このモジュールの初めに書いた列を始めて TRUE。最後のエラーは、重なるウィンドウのアイコンを尋ねる段の他は変えない @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests topmove::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows)
+/// - 後: 移す先の長方形を覚えて、このモジュールの初めに書いた列を始めて TRUE。最後のエラーは、重なるウィンドウのアイコンを尋ねる段と、フォーカスのあるウィンドウを運び終えた所で 0 にする他は変えない (guest/childnest.golden の child.moved・inner.smaller・deep.moved) @test(sake::guests childnest::the_default_host_matches_windows) @test(sake::guests movewin::the_default_host_matches_windows) @test(sake::guests topmove::the_default_host_matches_windows) @test(sake::guests childmove::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -228,6 +228,9 @@ pub(super) fn move_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, x, y, cx, cy, repa
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags, since: Some(client) }, Check::Nothing));
     if asks {
         steps.extend(super::caption::ask_icons(ctx.dll_mut(), handle));
+    }
+    if super::family::holds_focus(ctx.dll(), handle) {
+        steps.push(Step::Succeed);
     }
     seq::run(ctx, thread, steps, Done::Value(TRUE))
 }

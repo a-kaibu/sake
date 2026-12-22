@@ -17,6 +17,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
+use crate::win::callback::{Arg, Callback, Then};
 use crate::win::cases::Ole32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
@@ -49,12 +50,16 @@ pub(in crate::win) enum Class {
     DirectSound,
     /// CLSID_DirectSound8 {3901CC3F-84B5-4FA4-BA35-AA8172B8A09B}。
     DirectSound8,
+    /// CLSID_WebBrowser (ProgID Shell.Explorer) {8856F961-340A-11D0-A96B-00C04FD705A2}。
+    WebBrowser,
 }
 
 /// CLSID_DirectSound の 16 バイト (Data1・Data2・Data3 は小さい桁から)。
 const CLSID_DIRECT_SOUND: [u8; 16] = [0x46, 0xD9, 0xD4, 0x47, 0xE8, 0x62, 0xCF, 0x11, 0x93, 0xBC, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00];
 /// CLSID_DirectSound8 の 16 バイト。
 const CLSID_DIRECT_SOUND8: [u8; 16] = [0x3F, 0xCC, 0x01, 0x39, 0xB5, 0x84, 0xA4, 0x4F, 0xBA, 0x35, 0xAA, 0x81, 0x72, 0xB8, 0xA0, 0x9B];
+/// CLSID_WebBrowser の 16 バイト。
+const CLSID_WEB_BROWSER: [u8; 16] = [0x61, 0xF9, 0x56, 0x88, 0x0A, 0x34, 0xD0, 0x11, 0xA9, 0x6B, 0x00, 0xC0, 0x4F, 0xD7, 0x05, 0xA2];
 
 impl Class {
     /// CLSID のクラス。
@@ -69,6 +74,7 @@ impl Class {
         match *clsid {
             CLSID_DIRECT_SOUND => Some(Class::DirectSound),
             CLSID_DIRECT_SOUND8 => Some(Class::DirectSound8),
+            CLSID_WEB_BROWSER => Some(Class::WebBrowser),
             _ => None,
         }
     }
@@ -77,7 +83,7 @@ impl Class {
 /// CLSCTX の、測った値。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Context {
-    /// CLSCTX_INPROC_SERVER を含む (1 と CLSCTX_ALL の 0x17)。
+    /// CLSCTX_INPROC_SERVER を含む (1、CLSCTX_LOCAL_SERVER と合わせた 5、CLSCTX_ALL の 0x17)。
     InProcess,
     /// CLSCTX_LOCAL_SERVER だけ (4)。
     LocalServer,
@@ -90,13 +96,13 @@ impl Context {
     ///
     /// # 契約
     /// - 拒む: 測っていない語は `None`
-    /// - 後: 1 と 0x17 は `InProcess`、4 は `LocalServer`、0 と 2 は `NoServer` @kani(ole32_activation)
+    /// - 後: 1・5・0x17 は `InProcess`、4 は `LocalServer`、0 と 2 は `NoServer` @kani(ole32_activation)
     ///
     /// 篩型で絞らない: 文脈はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(u32) -> Option<Context>)]
     const fn of(word: u32) -> Option<Context> {
         match word {
-            1 | 0x17 => Some(Context::InProcess),
+            1 | 5 | 0x17 => Some(Context::InProcess),
             4 => Some(Context::LocalServer),
             0 | 2 => Some(Context::NoServer),
             _ => None,
@@ -174,6 +180,26 @@ fn read_guid(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, addr: u32) -> Resu
     }
 }
 
+/// WebBrowser の部品を、ゲストの中で動く C (guest/crt/sakeweb.c) に作らせる。
+///
+/// Windows 実機 (guest/webmake.golden) で測った: 部品のサーバは CoUninitialize で降ろされず、その後の最後のエラーは
+/// クラスを載せていないときと同じ。
+///
+/// # 契約
+/// - 拒む: 書けない出力先か、部品の DLL を置けなければ `End`
+/// - 後: 出力先を NULL、最後のエラーを ERROR_SXS_KEY_NOT_FOUND にして、`iid` の口を `out` に置く関数を呼ぶ。その答えが CoCreateInstance の答え @test(sake::guests webmake::the_default_host_matches_windows) @test(sake::guests webhost::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 出力先を書いた後で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>, u32, u32) -> Result<Reply, End>)]
+fn web_browser(ctx: &mut Ctx<'_, '_, Ole32>, iid: u32, out: u32) -> Result<Reply, End> {
+    com_out(ctx.process(), ctx.env(), "CoCreateInstance", out, &[0; 4])?;
+    ctx.set_last_error(WinError::SXS_KEY_NOT_FOUND)?;
+    let target = super::needs::web_browser_maker(ctx)?;
+    Ok(Reply::Call(Callback { target, args: vec![Arg::Value(iid), Arg::Value(out)], then: Then::Result }))
+}
+
 /// # 契約
 /// - 拒む: 測っていない引数の組合せ、読めない GUID、sake が作り手を持たないクラス、書けない出力先なら `End`
 /// - 後: 作る前に決まる拒みはその答えで、出力先があれば NULL を書く。他はクラスの作り手がオブジェクトを作り、IID を答えなければ E_NOINTERFACE と NULL、答えれば S_OK とそのポインタ @test(sake::guests comdsound::the_default_host_matches_windows)
@@ -199,6 +225,7 @@ fn co_create_instance(ctx: &mut Ctx<'_, '_, Ole32>, (clsid, outer, context, iid,
             let made = match class {
                 Class::DirectSound => super::needs::make_sound_device(ctx, false, wanted)?,
                 Class::DirectSound8 => super::needs::make_sound_device(ctx, true, wanted)?,
+                Class::WebBrowser => return web_browser(ctx, iid, out),
             };
             ctx.dll_mut().co_init.loaded_server();
             (made.map_or(E_NOINTERFACE, |_| S_OK), made.unwrap_or(0), Some(WinError::SXS_KEY_NOT_FOUND))

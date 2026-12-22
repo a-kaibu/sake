@@ -269,6 +269,39 @@ pub(super) fn owned(user: &User, hwnd: Hwnd) -> Option<(Hwnd, bool)> {
     first.map(|found| (found, false))
 }
 
+/// `hwnd` から親を辿った並び (`hwnd` が先頭、親の無いウィンドウが末尾)。
+///
+/// # 契約
+/// - 後: 無いウィンドウは空。他は自分から、親の無い先祖まで @test(sake::guests childnest::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Vec<Hwnd>)]
+pub(super) fn lineage(user: &User, hwnd: Hwnd) -> Vec<Hwnd> {
+    let mut line = Vec::new();
+    let mut at = Some(hwnd);
+    while let Some((hwnd, window)) = at.and_then(|hwnd| user.window(hwnd.0).map(|window| (hwnd, window))) {
+        line.push(hwnd);
+        at = match window.family {
+            Family::Child { parent, .. } => Some(parent),
+            Family::Top | Family::Owned { .. } => None,
+        };
+    }
+    line
+}
+
+/// `hwnd` かその子孫に、そのスレッドのフォーカスがあるか。
+///
+/// # 契約
+/// - 後: ウィンドウのスレッドのフォーカスから親を辿って `hwnd` に着けば真 @test(sake::guests childnest::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[must_use]
+#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
+pub(super) fn holds_focus(user: &User, hwnd: Hwnd) -> bool {
+    let focus = user.window(hwnd.0).and_then(|window| user.queues.get(&window.thread)).and_then(|queue| queue.focus);
+    focus.is_some_and(|focus| lineage(user, focus).contains(&hwnd))
+}
+
 /// `hwnd` の子孫 (子、その子… を Z 順の上から深さ優先に、親を子より先に)。
 ///
 /// # 契約

@@ -53,7 +53,7 @@ pub fn replay_complete(repo: &Repo, report: &mut Report) {
     let trace = repo.text(TRACE_RS);
     for (path, text, needle, why) in [
         (TRACE_RS, trace, "pub const BUILD: &str = env!(\"SAKE_BUILD\");", "記録が名乗るビルドの識別 (BUILD) を build.rs の SAKE_BUILD から取っていない"),
-        (TRACE_RS, trace, "\"sake {} build {BUILD} crt {} kome {KOME_REVISION}\", env!(\"CARGO_PKG_VERSION\"), embedded(&sake_crt::RUNTIMES))", "ランタイムの revision がビルドの識別と、組み込んだ C のランタイムの DLL のバイト列の識別を含まない"),
+        (TRACE_RS, trace, "\"sake {} build {BUILD} crt {} kome {KOME_REVISION}\", env!(\"CARGO_PKG_VERSION\"), embedded(&sake_crt::EMBEDDED))", "ランタイムの revision がビルドの識別と、組み込んだ C のランタイムの DLL のバイト列の識別を含まない"),
         (BUILD_RS, repo.text(BUILD_RS), "walk(&dir.join(\"src\"), &mut files)?;", "ビルドの識別が crate のソースを含まない"),
         (BUILD_RS, repo.text(BUILD_RS), "walk(&dir.join(\"build\"), &mut files)?;", "ビルドの識別が crate の build script の部品 (build/) を含まない"),
         (BUILD_RS, repo.text(BUILD_RS), "files.push(dir.join(\"build.rs\"));", "ビルドの識別が crate の build script を含まない"),
@@ -113,7 +113,7 @@ pub fn kome_pinned(repo: &Repo, report: &mut Report) {
 
 /// 壊し方: ランタイムの識別が、組み込んだ C のランタイムの DLL のバイト列を名乗らない。
 pub(crate) fn no_crt_bytes(repo: &mut Repo) {
-    repo.edit(TRACE_RS, |text| text.replace(&[", embedded(&sake_crt::RUNT", "IMES))"].concat(), ", BUILD)"));
+    repo.edit(TRACE_RS, |text| text.replace(&[", embedded(&sake_crt::EMBE", "DDED))"].concat(), ", BUILD)"));
 }
 
 /// 壊し方: ビルドの識別が crate の build/ を含まない。

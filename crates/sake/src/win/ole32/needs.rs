@@ -8,36 +8,36 @@ use crate::win::kernel32::{global, heap};
 
 use super::Ole32;
 
-/// 動かせるブロック `handle` の中身の場所と頼まれた大きさ (kernel32 のブロックの表)。
+/// GlobalAlloc のブロック `handle` の中身の場所と頼まれた大きさ (kernel32 のブロックの表)。
 ///
 /// # 契約
-/// - 拒む: 動かせるブロックでない手、捨てたブロックなら `End`
+/// - 拒む: ブロックでない手、捨てたブロックなら `End`
 /// - 後: 中身のヒープのブロックの場所と頼まれた大きさ @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックの表は変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<(u32, u32), End>)]
-pub(super) fn moveable_contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
+pub(super) fn block_contents(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    global::moveable_contents(&Ctx::new(win, env, at), api, handle)
+    global::block_contents(&Ctx::new(win, env, at), api, handle)
 }
 
-/// 動かせるブロック `handle` を GlobalFree と同じく解放する (流れの Release の fDeleteOnRelease)。
+/// GlobalAlloc のブロック `handle` を GlobalFree と同じく解放する (流れの Release の fDeleteOnRelease)。
 ///
 /// # 契約
-/// - 拒む: 動かせるブロックでない手なら `End`
+/// - 拒む: ブロックでない手なら `End`
 /// - 後: ブロックを解放した。最後のエラーは変えない @test(sake::guests olepicture::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 確かめた後で解放の途中で止まる
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ole32>, &str, u32) -> Result<(), End>)]
-pub(super) fn free_moveable(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(), End> {
+pub(super) fn free_block(ctx: &mut Ctx<'_, '_, Ole32>, api: &'static str, handle: u32) -> Result<(), End> {
     let at = ctx.at();
     let (win, env) = ctx.whole();
-    global::free_moveable(&mut Ctx::new(win, env, at), api, handle)
+    global::free_block(&mut Ctx::new(win, env, at), api, handle)
 }
 
 /// プロセスのヒープから `size` バイトのブロックを取る (IMalloc::Alloc)。
@@ -119,4 +119,19 @@ pub(super) fn make_sound_device(ctx: &mut Ctx<'_, '_, Ole32>, eight: bool, iid: 
     let (win, env) = ctx.whole();
     let version = if eight { Version::Eight } else { Version::Seven };
     dsound::activate(&mut Ctx::new(win, env, at), version, iid)
+}
+
+/// WebBrowser の部品を作る関数 (guest/crt/sakeweb.c の `CreateWebBrowser(iid, out)`) の番地。プロセスで最初なら DLL を読み込む。
+///
+/// # 契約
+/// - 拒む: DLL を置けなければ `End`
+/// - 後: 読み込んだ DLL の関数の番地 @test(sake::guests webhost::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 置く途中で止まる
+///
+/// 篩型で絞らない: 返す番地はどの値でも (結ぶだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ole32>) -> Result<u32, End>)]
+pub(super) fn web_browser_maker(ctx: &mut Ctx<'_, '_, Ole32>) -> Result<u32, End> {
+    let (win, env) = ctx.whole();
+    win.web_browser_maker(env)
 }

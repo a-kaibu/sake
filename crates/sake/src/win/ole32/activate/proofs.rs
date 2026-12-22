@@ -11,11 +11,11 @@ fn ole32_activation() {
     let (initialized, null_out, word, aggregated): (bool, bool, u32, bool) = kani::any();
     let answer = refusal(initialized, null_out, word, aggregated);
     let Some(context) = Context::of(word) else {
-        assert!(!matches!(word, 0 | 1 | 2 | 4 | 0x17));
+        assert!(!matches!(word, 0 | 1 | 2 | 4 | 5 | 0x17));
         assert!(answer.is_err());
         return;
     };
-    assert_eq!(context == Context::InProcess, word == 1 || word == 0x17);
+    assert_eq!(context == Context::InProcess, word == 1 || word == 5 || word == 0x17);
     assert_eq!(context == Context::LocalServer, word == 4);
     if !initialized {
         assert_eq!(answer.is_err(), null_out);

@@ -297,6 +297,17 @@ pub enum Done {
         /// 破棄の結果。
         done: u32,
     },
+    /// 壊すウィンドウの、`index` 番目からの子孫の破棄を続ける (フォーカスを親へ移した後)。
+    Descendants {
+        /// 壊すウィンドウ。
+        hwnd: Hwnd,
+        /// 次に WM_DESTROY を送る子孫。
+        index: u32,
+        /// 破棄の結果。
+        done: u32,
+    },
+    /// 祖先を活性にした後、フォーカスを `Hwnd` へ移し、前のフォーカスを SetFocus の結果にする。
+    Refocus(Hwnd),
     /// BeginPaint を終える (PAINTSTRUCT を書いて DC を返す)。
     BeginPaint(super::paint::Painting),
     /// メニューの行を並べ、WM_NCCALCSIZE の長方形を書く。
@@ -590,8 +601,8 @@ pub const fn position(rect: super::Rect) -> [i32; 4] {
 /// フォーカスを `hwnd` へ移す段。
 ///
 /// # 契約
-/// - 拒む: 別のウィンドウからの移動、またはキューを作れなければ `End`
-/// - 後: 既にそのウィンドウなら何もしない。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows)
+/// - 拒む: 入力文脈を外したウィンドウへの別のウィンドウからの移動、またはキューを作れなければ `End`
+/// - 後: 既にそのウィンドウなら何もしない。別のウィンドウにあれば、最後のエラーを 0 にして前のウィンドウへ WM_KILLFOCUS と WM_IME_SETCONTEXT、次のウィンドウへ WM_IME_SETCONTEXT と WM_SETFOCUS を送る段 (Windows 実機 guest/childnest.golden の focus.inner)。無ければ焦点を移し、WM_IME_SETCONTEXT と WM_SETFOCUS を送る段。imm32 で入力文脈を外したウィンドウは、WM_IME_SETCONTEXT の後で最後のエラーを ERROR_INVALID_HANDLE にし、WM_SETFOCUS の後で 0 にする (Windows 実機 guest/showpopcap.golden: WM_SETFOCUS に入ったときの最後のエラーが 6、次の WM_WINDOWPOSCHANGED では 0) @test(sake::guests showpopcap::the_default_host_matches_windows) @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — キューを作った後で止まる
 fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Vec<Step>, End> {
@@ -601,7 +612,19 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
     let focused = queue.focus;
     match focused {
         Some(current) if current == hwnd => Ok(Vec::new()),
-        Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
+        Some(current) => {
+            if super::needs::ime_detached(ctx, hwnd) || super::needs::ime_detached(ctx, current) {
+                return Err(unsupported(API, User32Case::FocusDetached));
+            }
+            super::msg::queue(ctx.dll_mut(), thread)?.focus = Some(hwnd);
+            Ok(vec![
+                Step::Succeed,
+                Step::Send(Send::values(current, WM_KILLFOCUS, hwnd.0, 0)),
+                Step::Send(Send::values(current, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
+                Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
+                Step::Send(Send::values(hwnd, WM_SETFOCUS, current.0, 0)),
+            ])
+        }
         None => {
             queue.focus = Some(hwnd);
             let context = Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL));
@@ -612,6 +635,18 @@ fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Ve
             Ok(vec![context, set_focus])
         }
     }
+}
+
+/// 活性のウィンドウの中の `hwnd` へフォーカスを移し、前のフォーカスを答える (SetFocus)。
+///
+/// # 契約
+/// - 拒む: 移す段の拒むもの
+/// - 後: 前のフォーカス (無ければ 0) を返す、フォーカスを移す列を始める @test(sake::guests childnest::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — キューを作った後で止まる
+pub(super) fn refocus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -> Result<Reply, End> {
+    let before = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus);
+    run(ctx, thread, vec![Step::Focus(hwnd)], Done::Value(before.map_or(0, |before| before.0)))
 }
 
 /// フォーカスを外す段 (新しいフォーカスはこのスレッドに無い)。
@@ -638,7 +673,7 @@ fn drop_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Vec<Step> {
 ///
 /// # 契約
 /// - 拒む: 続きを処理できなければ `End`
-/// - 後: 列の続き (値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く、メニューの行を並べる、ダイアログを作る) の答え
+/// - 後: 列の続き (値を返す、メッセージを取る、壊す、PAINTSTRUCT を書く、メニューの行を並べる、ダイアログを作る、フォーカスを移す) の答え
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 続きの途中で止まる
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<Reply, End> {
@@ -646,6 +681,8 @@ fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<R
         Done::Value(value) => Ok(Reply::Return(value)),
         Done::Retrieve(retrieve) => super::retrieve::retrieve_with(ctx, thread, retrieve),
         Done::Destroy { hwnd, done } => super::destroy::destroy_hidden(ctx, hwnd, done),
+        Done::Descendants { hwnd, index, done } => super::destroy::destroy_child(ctx, hwnd, index, done),
+        Done::Refocus(hwnd) => refocus(ctx, thread, hwnd),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),
         Done::OpenDialog => super::dialog::owner::open(ctx, thread),

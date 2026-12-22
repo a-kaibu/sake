@@ -100,6 +100,9 @@ impl Contents {
 /// sake の C のランタイムを置いたことにする所 (Windows の 32 ビットのシステムの DLL と同じ)。
 const SYSTEM_DIR: &str = "C:\\Windows\\System32\\";
 
+/// WebBrowser の部品 (CLSID Shell.Explorer) を持つ Windows の DLL の名前。
+const WEB_BROWSER_DLL: &str = "ieframe.dll";
+
 /// Windows が覚えている kernelbase.dll のパス (大文字の綴り、guest/loadexw.golden の start.kernelbase.dll)。
 pub(in crate::win) const KERNELBASE_PATH: &str = r"C:\Windows\System32\KERNELBASE.dll";
 
@@ -237,6 +240,27 @@ impl Windows {
         let entry = entry.map(|rva| base.wrapping_add(rva).get());
         self.core.modules.push(Module { name, path, base: base.get(), size, entry, exports, resources, handlers, thread_calls: true });
         Ok(())
+    }
+
+    /// WebBrowser の部品 (guest/crt/sakeweb.c) を作る関数の番地。読み込んでいなければ、Windows の部品の DLL の名前とパスで読み込む。
+    ///
+    /// # 契約
+    /// - 拒む: DLL を置けなければ `End`
+    /// - 後: 部品の DLL を読み込んだ状態にして、その CreateWebBrowser の番地 @test(sake::guests webhost::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — 置く途中で止まる
+    pub(super) fn web_browser_maker(&mut self, env: &mut Env<'_>) -> Result<u32, End> {
+        if !self.core.modules.iter().any(|loaded| loaded.name == WEB_BROWSER_DLL) {
+            let library = Library { path: format!("{SYSTEM_DIR}{WEB_BROWSER_DLL}"), bytes: Contents::Runtime(sake_crt::WEB_BROWSER) };
+            let beside = self.core.libraries.insert(WEB_BROWSER_DLL.to_owned(), library);
+            let loaded = self.load_library(env, WEB_BROWSER_DLL, &mut Vec::new());
+            self.core.libraries.remove(WEB_BROWSER_DLL);
+            if let Some(beside) = beside {
+                self.core.libraries.insert(WEB_BROWSER_DLL.to_owned(), beside);
+            }
+            loaded?;
+        }
+        self.export(WEB_BROWSER_DLL, &Symbol::Name("CreateWebBrowser".to_owned()))
     }
 
     /// アドレス `at` を含むイメージ (実行ファイルか読み込んだ DLL) の印が、そこを例外のハンドラとして

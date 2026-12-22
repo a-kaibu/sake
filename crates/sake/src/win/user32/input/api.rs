@@ -91,7 +91,7 @@ fn own_window<'w>(ctx: &'w Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> R
 /// だったスレッドの番号 (無ければ他のアプリ)。
 ///
 /// # 契約
-/// - 拒む: 同じスレッドの別のウィンドウからの活性化なら `End`。スレッドかウィンドウの状態が無ければ内部の不変条件の違反
+/// - 拒む: 隠れたまま活性のウィンドウを見せるか、同じスレッドの別のウィンドウからの活性化なら `End`。スレッドかウィンドウの状態が無ければ内部の不変条件の違反
 /// - 後: 活性のウィンドウが無ければ他のアプリの番号。あれば活性を外し、そのウィンドウへ非活性化の列を積んで、前に活性だったスレッドの番号を返す
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 活性を外した後で列を積む途中で止まる
@@ -104,7 +104,10 @@ pub(in crate::win::user32) fn take_activation(ctx: &mut Ctx<'_, '_, User>, api: 
     let own = ctx.core().threads.get(&at.thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
     let Some(active) = ctx.dll().desktop.active else { return Ok(OTHER_APP_THREAD) };
     let thread = ctx.dll().window(active.0).ok_or(state("活性のウィンドウが無い"))?.thread;
-    if thread == at.thread && active != hwnd {
+    if thread == at.thread && active == hwnd {
+        return Err(unsupported(api, User32Case::ShowActiveHidden));
+    }
+    if thread == at.thread {
         return Err(unsupported(api, User32Case::ActivateFromSameThreadWindow));
     }
     let previous = ctx.core().threads.get(&thread).map(|entry| entry.id).ok_or(state("スレッドの状態が無い"))?;
@@ -142,7 +145,7 @@ pub(in crate::win::user32) fn show_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, co
     if let (crate::win::user32::Family::Child { parent, .. }, &crate::win::user32::Role::Guest) = (window.family, &window.role) {
         return match (window.visible, command) {
             (true, SW_SHOW) => Ok(Reply::Return(WAS_VISIBLE)),
-            (true, SW_HIDE) => crate::win::user32::child::hide(ctx, Hwnd(hwnd)),
+            (true, SW_HIDE) => crate::win::user32::child::hide(ctx, Hwnd(hwnd), parent),
             (false, SW_SHOW) => crate::win::user32::child::show(ctx, Hwnd(hwnd), parent),
             (_, _) => Err(unsupported(API, User32Case::OtherShowForChild)),
         };
@@ -457,8 +460,8 @@ pub(in crate::win::user32) fn get_foreground_window(ctx: &mut Ctx<'_, '_, User>,
 }
 
 /// # 契約
-/// - 拒む: NULL、呼んだスレッドのウィンドウでない、別のウィンドウからのフォーカスの移動、活性でないウィンドウなら `End`
-/// - 後: もうフォーカスがあればそのハンドル。フォーカスが無く活性なら、フォーカスを移す列を始める
+/// - 拒む: NULL、呼んだスレッドのウィンドウでない、WS_DISABLED のウィンドウかその子孫、[`activate_hidden`] の拒むものなら `End`
+/// - 後: もうフォーカスがあればそのハンドル。親を辿った先のウィンドウが活性ならフォーカスを移して前のフォーカスを返す列を、活性でなければ先に活性にする列を始める @test(sake::guests childnest::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 呼んだスレッドの待ち行列を作った後で拒む
 ///
@@ -476,10 +479,55 @@ pub(in crate::win::user32) fn set_focus(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u
     let current = crate::win::user32::msg::queue(ctx.dll_mut(), at.thread)?.focus;
     match current {
         Some(focus) if focus == handle => Ok(Reply::Return(hwnd)),
-        Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
-        None if ctx.dll().desktop.active == Some(handle) => seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0)),
-        None => Err(unsupported(API, User32Case::InactiveWindow)),
+        Some(_) | None => {
+            let line = crate::win::user32::family::lineage(ctx.dll(), handle);
+            if line.iter().any(|entry| ctx.dll().window(entry.0).is_some_and(|window| window.style & crate::win::user32::family::WS_DISABLED != 0)) {
+                return Err(unsupported(API, User32Case::FocusDisabled));
+            }
+            let top = line.last().copied().unwrap_or(handle);
+            if ctx.dll().desktop.active == Some(top) {
+                return seq::refocus(ctx, at.thread, handle);
+            }
+            activate_hidden(ctx, top, handle)
+        }
     }
+}
+
+/// 隠れた活性でないウィンドウ `top` を活性にしてから、その中の `focus` へフォーカスを移す (SetFocus)。
+///
+/// Windows 実機 (808) の順: 最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (SWP_NOSIZE | SWP_NOMOVE、後ろは前面のアプリのウィンドウ)・
+/// WM_ACTIVATEAPP・WM_NCACTIVATE・WM_ACTIVATE (既定の処理が `top` へフォーカスを当てる) の後で、`top` から `focus` へ移す。`top` は
+/// 作ったときから並びの先頭にいるので、WM_WINDOWPOSCHANGED は届かない。
+///
+/// # 契約
+/// - 拒む: `top` か他のウィンドウが見えるか、他のアプリが前面か、[`take_activation`] の拒むものなら `End`
+/// - 後: 上の列を始め、`focus` へ移す前のフォーカスを返す @test(sake::guests hidfocus::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の活性を外した後で列を始める途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Hwnd) -> Result<Reply, End>)]
+fn activate_hidden(ctx: &mut Ctx<'_, '_, User>, top: Hwnd, focus: Hwnd) -> Result<Reply, End> {
+    const API: &str = "SetFocus";
+    if ctx.dll().windows.values().any(|window| crate::win::user32::family::listed(window.family) && window.visible) {
+        return Err(unsupported(API, User32Case::InactiveAmongShown));
+    }
+    if !ctx.dll().desktop.focused {
+        return Err(unsupported(API, User32Case::ShowForegroundElsewhere));
+    }
+    let previous = take_activation(ctx, API, top)?;
+    let send = |message, wparam, lparam| Step::Send(Send { hwnd: top, message, wparam, lparam, check: Check::Nothing });
+    let steps = vec![
+        Step::Succeed,
+        send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd: top, after: OTHER_APP_WINDOW, rect: [0; 4], flags: input::SWP_ZORDER })),
+        Step::Effect(Effect::Activate(top)),
+        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous)),
+        send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
+        send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
+        Step::FocusIfNone(top),
+    ];
+    let thread = ctx.thread();
+    seq::run(ctx, thread, steps, Done::Refocus(focus))
 }
 
 /// # 契約
