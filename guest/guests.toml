@@ -3234,3 +3234,9 @@ name = "dibmono"
 about = "DIB を白黒のビットマップへ写す色の規則のゲスト (`guest/dibmono.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "ddbtops"
+about = "画面と互換のビットマップの画素の上の 8 ビットのゲスト (`guest/ddbtops.c`)。"
+golden = true
+codepage = 1252
