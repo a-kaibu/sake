@@ -162,6 +162,74 @@ static __declspec(noinline) DWORD patched(void) {
     return seed + 1;
 }
 
+/* 診断。 */
+IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
+IMPORT void *WINAPI GetProcAddress(HANDLE module, LPCSTR name);
+IMPORT DWORD WINAPI GetTimeZoneInformation(TIME_ZONE_INFORMATION *zone);
+IMPORT DWORD WINAPI GetDynamicTimeZoneInformation(DWORD *out);
+typedef BOOL(WINAPI *TOKEN)(HANDLE process, DWORD access, HANDLE *token);
+typedef BOOL(WINAPI *LOOKUP)(LPCSTR system, LPCSTR name, DWORD *luid);
+typedef BOOL(WINAPI *ADJUST)(HANDLE token, BOOL off, DWORD *now, DWORD size, DWORD *old, DWORD *length);
+typedef BOOL(WINAPI *SETZONE)(const void *zone);
+static void runs(DWORD size, DWORD distance) {
+    DWORD i;
+    DWORD again;
+    for (again = 0; again < 3; again++) {
+        DWORD last = 0xFFFFFFFFu;
+        unsigned short *words = (unsigned short *)(void *)room;
+        for (i = 0; i < PAGE; i++) {
+            words[i] = (unsigned short)(i * 2);
+        }
+        ReadProcessMemory(SELF, room, room + distance, size, NULL);
+        put_value("runs size", size);
+        put_value(" distance", distance);
+        for (i = distance / 2; i < (distance + size) / 2; i++) {
+            DWORD lag = (i * 2 - words[i]) & 0xFFFF;
+            if (lag != last) {
+                put_value(" ", i * 2);
+                put_value(":", words[i]);
+                last = lag;
+            }
+        }
+        put("\r\n");
+    }
+}
+static void zoned(void) {
+    static DWORD before[108];
+    static DWORD plain[43];
+    static DWORD after[108];
+    HANDLE advapi = LoadLibraryA("advapi32.dll");
+    HANDLE kernel = LoadLibraryA("kernel32.dll");
+    HANDLE token = NULL;
+    DWORD state[4];
+    DWORD i;
+    SETZONE set = (SETZONE)GetProcAddress(kernel, "SetTimeZoneInformation");
+    SETZONE set_dynamic = (SETZONE)GetProcAddress(kernel, "SetDynamicTimeZoneInformation");
+    if (!set || !set_dynamic) {
+        return;
+    }
+    answer("token", (DWORD)((TOKEN)GetProcAddress(advapi, "OpenProcessToken"))(SELF, 0x28, &token));
+    state[0] = 1;
+    answer(" lookup", (DWORD)((LOOKUP)GetProcAddress(advapi, "LookupPrivilegeValueA"))(NULL, "SeTimeZonePrivilege", state + 1));
+    state[3] = 2;
+    SetLastError(0);
+    answer(" adjust", (DWORD)((ADJUST)GetProcAddress(advapi, "AdjustTokenPrivileges"))(token, FALSE, state, 0, NULL, NULL));
+    GetDynamicTimeZoneInformation(before);
+    plain[0] = (DWORD)-15;
+    SetLastError(MARK);
+    answer(" set", (DWORD)set(plain));
+    SetLastError(MARK);
+    answer(" get", GetDynamicTimeZoneInformation(after));
+    for (i = 0; i < 108; i++) {
+        if (after[i] != 0) {
+            put_value(" ", i);
+            put_value("=", after[i]);
+        }
+    }
+    answer(" restore", (DWORD)set_dynamic(before));
+    put("\r\n");
+}
+
 void entry(void) {
     static const DWORD PROTECTIONS[] = {0x10, 0x110, 0x08, 0x80, 0x108, 0x180, 0x11, 0x30};
     static const DWORD ACCESS[] = {0x420, 0x1020, 0x28, 0x428, 0x38};
@@ -294,6 +362,15 @@ void entry(void) {
     lock("unlock stack", TRUE, (char *)&old, 4);
     lock("lock code", FALSE, (char *)patched, 4);
     lock("unlock code", TRUE, (char *)patched, 4);
+    VirtualProtect(room, 8 * PAGE, 4, &old);
+    runs(0x200, 0x40);
+    runs(0x400, 0x40);
+    runs(0x1000, 0x40);
+    runs(0x1000, 0x20);
+    runs(0x1000, 0x10);
+    runs(0x1000, 0x80);
+    runs(0x1000, 0xC0);
+    zoned();
     VirtualFree(room, 0, 0x8000u);
     put("pagemarks: end\r\n");
     ExitProcess(42);
