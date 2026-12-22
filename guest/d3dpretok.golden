@@ -1340,272 +1340,266 @@
    |\x 0;|
    |C:\\d\\m(1,2): error X1500: syntax error : unexpected end of file\n\x 0;|
  1bf 0 0
-   |#line 1 "C:\\\\n.hlsl"\n"a\\\x 18; \x 0;|
-   |C:\\n.hlsl(1,1): error X1006: string continues past end of file\nC:\\n.hlsl(1,1): error X1007: character continues past end of file\n\x 0;|
+   |#line 1 "C:\\\\n.hlsl"\na \nb \x 0;|
+   none
  1c0 0 0
-   |#line 1 "C:\\\\d\\\\m"\na \nb \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\na \\ \nb \x 0;|
    none
- 1c1 0 0
-   |#line 1 "C:\\\\n.hlsl"\na \\ \nb \x 0;|
-   none
+ 1c1 80004005 0
+   kept
+   |C:\\n.hlsl(1,2-6): error: ab\n\x 0;|
  1c2 80004005 0
    kept
    |C:\\d\\m(1,2-6): error: ab\n\x 0;|
  1c3 80004005 0
    kept
-   |C:\\n.hlsl(1,2-6): error: ab\n\x 0;|
- 1c4 80004005 0
-   kept
-   |C:\\d\\m(1,2-6): error: \n\x 0;|
+   |C:\\n.hlsl(1,2-6): error: \n\x 0;|
+ 1c4 0 0
+   |#line 1 "C:\\\\d\\\\m"\na \n\n#line 4\nb \x 0;|
+   none
  1c5 0 0
-   |#line 1 "C:\\\\n.hlsl"\na \n\n#line 4\nb \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\na \x 0;|
    none
  1c6 0 0
-   |#line 1 "C:\\\\d\\\\m"\na \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\na \x 7f; b \x 0;|
    none
  1c7 0 0
-   |#line 1 "C:\\\\n.hlsl"\na \x 7f; b \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\na \nb \n\x 0;|
    none
  1c8 0 0
-   |#line 1 "C:\\\\d\\\\m"\na \nb \n\x 0;|
+   |#line 1 "C:\\\\d\\\\m"\n\na \x 0;|
    none
  1c9 0 0
-   |#line 1 "C:\\\\n.hlsl"\n\na \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\n::ab \x 0;|
    none
  1ca 0 0
-   |#line 1 "C:\\\\d\\\\m"\n::ab \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\n::abc \x 0;|
    none
  1cb 0 0
-   |#line 1 "C:\\\\n.hlsl"\n::abc \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\n::a \x 0;|
    none
  1cc 0 0
-   |#line 1 "C:\\\\d\\\\m"\n::a \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\n::a \n\x 0;|
    none
  1cd 0 0
-   |#line 1 "C:\\\\n.hlsl"\n::a \n\x 0;|
+   |#line 1 "C:\\\\n.hlsl"\n:: 1 \x 0;|
    none
  1ce 0 0
-   |#line 1 "C:\\\\d\\\\m"\n:: 1 \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\n:: 1 a \x 0;|
    none
  1cf 0 0
-   |#line 1 "C:\\\\n.hlsl"\n:: 1 a \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\n:: _ \x 0;|
    none
  1d0 0 0
-   |#line 1 "C:\\\\d\\\\m"\n:: _ \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\n::a::b \x 0;|
    none
  1d1 0 0
    |#line 1 "C:\\\\n.hlsl"\n::a::b \x 0;|
    none
  1d2 0 0
-   |#line 1 "C:\\\\d\\\\m"\n::a::b \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\n:: ::a \x 0;|
    none
  1d3 0 0
-   |#line 1 "C:\\\\n.hlsl"\n:: ::a \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\na :: ( \x 0;|
    none
  1d4 0 0
-   |#line 1 "C:\\\\d\\\\m"\na :: ( \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\na :: + \x 0;|
    none
  1d5 0 0
-   |#line 1 "C:\\\\n.hlsl"\na :: + \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\na :: \n\x 0;|
    none
  1d6 0 0
-   |#line 1 "C:\\\\d\\\\m"\na :: \n\x 0;|
+   |#line 1 "C:\\\\d\\\\m"\na :: "s" \x 0;|
    none
  1d7 0 0
-   |#line 1 "C:\\\\n.hlsl"\na :: "s" \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\na :: \x 81; \x 0;|
    none
  1d8 0 0
-   |#line 1 "C:\\\\d\\\\m"\na :: \x 81; \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\na :: ; \x 0;|
    none
  1d9 0 0
-   |#line 1 "C:\\\\n.hlsl"\na :: ; \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\na :: $ \x 0;|
    none
  1da 0 0
-   |#line 1 "C:\\\\d\\\\m"\na :: $ \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\na :: \x 0;|
    none
  1db 0 0
    |#line 1 "C:\\\\n.hlsl"\na :: \x 0;|
    none
  1dc 0 0
-   |#line 1 "C:\\\\d\\\\m"\na :: \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\na::9 \x 0;|
    none
  1dd 0 0
-   |#line 1 "C:\\\\n.hlsl"\na::9 \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\na :: ::b \x 0;|
    none
  1de 0 0
-   |#line 1 "C:\\\\d\\\\m"\na :: ::b \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\na::b :: \x 0;|
    none
  1df 0 0
-   |#line 1 "C:\\\\n.hlsl"\na::b :: \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\na::b:: \x 0;|
    none
  1e0 0 0
-   |#line 1 "C:\\\\d\\\\m"\na::b:: \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\n: a::b \x 0;|
    none
  1e1 0 0
-   |#line 1 "C:\\\\n.hlsl"\n: a::b \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\n1 ::a \x 0;|
    none
  1e2 0 0
-   |#line 1 "C:\\\\d\\\\m"\n1 ::a \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\na::b::c::d \x 0;|
    none
  1e3 0 0
-   |#line 1 "C:\\\\n.hlsl"\na::b::c::d \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\n: : a \x 0;|
    none
  1e4 0 0
-   |#line 1 "C:\\\\d\\\\m"\n: : a \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\n1.#SNAN 1. # NAN 0. # INF 2. # INF 11. # INF 1.#INF INITY 1.#IND x 1.#INFh 1.#INFL \x 0;|
    none
  1e5 0 0
-   |#line 1 "C:\\\\n.hlsl"\n1.#SNAN 1. # NAN 0. # INF 2. # INF 11. # INF 1.#INF INITY 1.#IND x 1.#INFh 1.#INFL \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\n. # INF 1 # INF \x 0;|
    none
  1e6 0 0
-   |#line 1 "C:\\\\d\\\\m"\n. # INF 1 # INF \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\n1.5 e + 1.5 e - 1. e 1. e + .5e+1 1e+1f 1e1h 1e1l \x 0;|
    none
  1e7 0 0
-   |#line 1 "C:\\\\n.hlsl"\n1.5 e + 1.5 e - 1. e 1. e + .5e+1 1e+1f 1e1h 1e1l \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\n1.5F 1.5H 1.5l 1.5L 1.5f L \x 0;|
    none
  1e8 0 0
-   |#line 1 "C:\\\\d\\\\m"\n1.5F 1.5H 1.5l 1.5L 1.5f L \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\n0 x 0 xx 0xAbCdEf 0xAbCdEf g 0xffu \x 0;|
    none
  1e9 0 0
-   |#line 1 "C:\\\\n.hlsl"\n0 x 0 xx 0xAbCdEf 0xAbCdEf g 0xffu \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\n'\\9' '\\8' '\\7' ' \\ 1234 ' ' \\ 123 ' ' \\ xfff ' ' \\ xg ' ' \\ ' \x 0;|
    none
  1ea 0 0
-   |#line 1 "C:\\\\d\\\\m"\n'\\9' '\\8' '\\7' ' \\ 1234 ' ' \\ 123 ' ' \\ xfff ' ' \\ xg ' ' \\ ' \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\n'\n' x \x 0;|
    none
  1eb 0 0
-   |#line 1 "C:\\\\n.hlsl"\n'\n' x \x 0;|
+   |#line 1 "C:\\\\n.hlsl"\n'\\\n' x \x 0;|
    none
  1ec 0 0
-   |#line 1 "C:\\\\d\\\\m"\n'\\\n' x \x 0;|
+   |#line 1 "C:\\\\d\\\\m"\na 'b' c \x 0;|
    none
  1ed 0 0
-   |#line 1 "C:\\\\n.hlsl"\na 'b' c \x 0;|
-   none
+   |#line 1 "C:\\\\n.hlsl"\n"\\"\x f0; \x 0;|
+   |C:\\n.hlsl(1,1): error X1006: string continues past end of file\n\x 0;|
  1ee 0 0
-   |#line 1 "C:\\\\d\\\\m"\n"\\"\x 0; \x 0;|
-   |C:\\d\\m(1,1): error X1006: string continues past end of file\n\x 0;|
- 1ef 0 0
-   |#line 1 "C:\\\\n.hlsl"\n"\\\n\x 18; \x 0;|
-   |C:\\n.hlsl(2,1): error X1006: string continues past end of file\n\x 0;|
- 1f0 0 0
    |#line 1 "C:\\\\d\\\\m"\n"a\\\x d;\nb" \nc \nd \x 0;|
    none
- 1f1 0 0
+ 1ef 0 0
    |#line 1 "C:\\\\n.hlsl"\n"a\x d;\n b \x 0;|
    |C:\\n.hlsl(1,1): error X1005: string continues past end of line\n\x 0;|
- 1f2 0 0
+ 1f0 0 0
    |#line 1 "C:\\\\d\\\\m"\n\x 80; \x ff; a \x 0;|
    none
- 1f3 0 0
+ 1f1 0 0
    |#line 1 "C:\\\\n.hlsl"\na ? b \x 0;|
    none
- 1f4 0 0
+ 1f2 0 0
    |#line 1 "C:\\\\d\\\\m"\na \\ b \x 0;|
    none
- 1f5 0 0
+ 1f3 0 0
    |#line 1 "C:\\\\n.hlsl"\n/ / * / x \x 0;|
    none
- 1f6 0 0
+ 1f4 0 0
    |#line 1 "C:\\\\d\\\\m"\n{ \n    a \n    { \n        b \n    } \n    c \n} \nd \x 0;|
    none
- 1f7 0 0
+ 1f5 0 0
    |#line 1 "C:\\\\n.hlsl"\na { \n    b \n    \x 0;|
    none
- 1f8 0 0
+ 1f6 0 0
    |#line 1 "C:\\\\d\\\\m"\n{ { \n        a \n    } } \nb \x 0;|
    none
- 1f9 0 0
+ 1f7 0 0
    |#line 1 "C:\\\\n.hlsl"\n} \na \n{ \n    b \x 0;|
    none
- 1fa 0 0
+ 1f8 0 0
    |#line 1 "C:\\\\d\\\\m"\n( \na \x 0;|
    none
- 1fb 0 0
+ 1f9 0 0
    |#line 1 "C:\\\\n.hlsl"\n{ \n    \n#line 4\n    a \x 0;|
    none
- 1fc 0 0
+ 1fa 0 0
    |#line 1 "C:\\\\d\\\\m"\n{ \n    \n    \n#line 5\n    a \x 0;|
    none
- 1fd 0 0
+ 1fb 0 0
    |#line 1 "C:\\\\n.hlsl"\n{ \n    b } \nc \x 0;|
    none
- 1fe 0 0
+ 1fc 0 0
    |#line 1 "C:\\\\d\\\\m"\n{ \n} \na \x 0;|
    none
- 1ff 0 0
+ 1fd 0 0
    |#line 1 "C:\\\\n.hlsl"\n{ a \n    b \x 0;|
    none
- 200 0 0
+ 1fe 0 0
    |#line 1 "C:\\\\d\\\\m"\n{ \n    "s" \n} \x 0;|
    none
- 201 0 0
+ 1ff 0 0
    |#line 1 "C:\\\\n.hlsl"\n{ \n    { \n        { \n            a \n        } \n        b \n    } \n    c \n} \x 0;|
    none
- 202 0 0
+ 200 0 0
    |#line 1 "C:\\\\d\\\\m"\n[ \na \x 0;|
    none
- 203 0 0
+ 201 0 0
    |#line 1 "C:\\\\n.hlsl"\n{ \n    a b c \n    d \x 0;|
    none
- 204 0 0
+ 202 0 0
    |#line 1 "C:\\\\d\\\\m"\n{ } \na \x 0;|
    none
- 205 0 0
+ 203 0 0
    |#line 1 "C:\\\\n.hlsl"\n{ } \na \x 0;|
    none
- 206 0 0
+ 204 0 0
    |#line 1 "C:\\\\d\\\\m"\na { b \n    c } d \ne \x 0;|
    none
- 207 0 0
+ 205 0 0
    |#line 1 "C:\\\\n.hlsl"\n{ \n    \n#line 7\n    b \x 0;|
    none
- 208 0 0
+ 206 0 0
    |#line 1 "C:\\\\d\\\\m"\n{ \n    2 "C:\\\\d\\\\m" \n} \x 0;|
    none
- 209 0 0
+ 207 0 0
    |#line 1 "C:\\\\n.hlsl"\n{ \n    \n#line 2 "f"\n    \n    a \n    b \x 0;|
    none
- 20a 0 0
+ 208 0 0
    |#line 1 "C:\\\\d\\\\m"\n{ x \n} y \n{ z \n} } \n{ \n    w \x 0;|
    none
- 20b 0 0
+ 209 0 0
    |#line 1 "C:\\\\n.hlsl"\n{ \n} } } \n{ \n    a \x 0;|
    none
- 20c 0 0
+ 20a 0 0
    |#line 1 "C:\\\\d\\\\m"\n"a\\\nb\n \nc \x 0;|
    |C:\\d\\m(2,1): error X1005: string continues past end of line\n\x 0;|
- 20d 0 0
+ 20b 0 0
    |#line 1 "C:\\\\n.hlsl"\n"a\\\n b\x 0; \x 0;|
    |C:\\n.hlsl(2,3): error X1006: string continues past end of file\n\x 0;|
- 20e 0 0
+ 20c 0 0
    |#line 1 "C:\\\\d\\\\m"\n"a\\\nb\x 0; \x 0;|
    |C:\\d\\m(2,2): error X1006: string continues past end of file\n\x 0;|
- 20f 0 0
+ 20d 0 0
    |#line 1 "C:\\\\n.hlsl"\n"a\\\n\\\nb\n \n#line 3\nc \x 0;|
    |C:\\n.hlsl(3,1): error X1005: string continues past end of line\n\x 0;|
- 210 0 0
+ 20e 0 0
    |#line 0 "n.hlsl"\n\nq \x 0;|
    none
- 211 0 0
+ 20f 0 0
    |#line 6 "f"\n\n\n#line 7 "g"\n\n\n#line 8 "f"\n\nq \x 0;|
    none
- 212 0 0
+ 210 0 0
    |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
    |C:\\d\\m(1,9): error X1500: syntax error : unexpected integer '6l'\n\x 0;|
- 213 0 0
+ 211 0 0
    |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
    |C:\\n.hlsl(2,1): error X1500: syntax error : unexpected integer '6l'\n\x 0;|
- 214 0 0
+ 212 0 0
    |#line 4 "f"\n\n\nb \x 0;|
    none
- 215 0 0
+ 213 0 0
    |#line 1 "C:\\\\n.hlsl"\n\n\n#line 6\nb \x 0;|
    none
- 216 0 0
+ 214 0 0
    |#line 6 "{x 100} xxxx"\n\n"{x 100} xxxx" \x 0;|
    none
- 217 0 0
+ 215 0 0
    |#line 6 "{x 100} {x 20} xxxxxxxx xxxx"\n\n"{x 100} {x 20} xxxxxxxx xxxx" \x 0;|
    none
- 218 0 0
+ 216 0 0
    |#line 4 "\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q\\\\\\\\q"\n\n\x 0;|
    |\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\\\q\\(5,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|

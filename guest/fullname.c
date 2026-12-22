@@ -78,6 +78,13 @@ static void grid(const char *letters, DWORD most) {
     }
 }
 
+/* `typed` の `at` 文字目から `piece` を置く。 */
+static void name_piece(DWORD at, const char *piece) {
+    for (; *piece != 0; piece++) {
+        typed[at++] = *piece;
+    }
+}
+
 static void row(const char *what) {
     say(what);
     say(" ->");
@@ -94,9 +101,13 @@ void entry(void) {
         "clock$", "com\262", "com\271", "com\263", "nul\\", "nul\\a", "nul..", " nul", "nul::", "nul: ", "a*?", "a\"b<>|", "a\nb", "a\tb", "a ", " a", "a.b.", "a. .", "a .\\b", "a.\\b", "a..\\b", "a...\\b", "a \\b",
         "a. \\b", "...\\b", " \\b", ". \\b", ".. \\b", "...", "....", "a\\...", "a\\ ", "a\\. ", "a\\.. ", "a\\ .", "a/", "a//", "a\\\\b", "a\\/b", "..\\..\\..\\..\\a", "../a", "sub\\..", "a\\..\\", "<memory>",
         "\351.fx", "\203\\.fx", "http://x/a", "~", "C:\\Progra~1\\a", "a%b", "C:\\a\\b\\c\\..\\..\\d.txt",
+        "con.", "con ", "con:", "con. :", "con.txt", "C:con", "D:con", "C:\\con", "dir\\con", "./con", "\\con", "/con", "C:com1", "com1.", "com1 :", "com1::", "com1:x", "dir\\com1", "dir\\conin$", "C:conin$", "conin$ ", "conin$:", "conin$.",
+        "D:nul", "1:nul", "D:\\nul", "dir/nul", "dir\\nul:", "dir\\nul.", "dir\\nul ", "dir\\nul..", "dir\\nul:a", "dir\\nul.a:", "a:nul", "nul.:", "nul :", "nul:.", "nul . :", "nul: :", "nul.a", "nul. a", "nul .", "nul. .", ":nul", "nul/..", "x.nul",
+        "\\\\srv\\share\\nul", "\\\\srv\\nul", "\\\\nul", "\\\\.\\nul", "\\\\?\\nul", "\\\\?\\C:\\nul", "\\\\.\\con", "\\\\.\\nul.", "\\\\.x", "\\\\?x\\a", "\\\\. ", "\\\\.. ", "\\\\.\\..", "\\\\?\\ ", "\\\\a\\b.", "\\\\a.", "\\\\a\\b \\c", "\\\\a.\\b.\\c", "\\\\ ", "\\\\a\\ ",
+        "C: ", "C:.\\", "C:a.", "C: a", "D: ", "D:.", "D:..", "D:\\", "\\ ", "\\.", "\\..", "\\.\\", "/", "\\", "\\\\", "\\\\\\", "\\\\\\\\", "C:\\\\\\a", "C:\\.", "C:\\..", "C:\\ ", "c:..", "   ", " ", ". ", ".. ", " .", " ..", ".\\", "..\\",
     };
     static const DWORD SIZES[] = {0, 1, 5, 11, 12, 13, 14, 260};
-    static const DWORD LONG[] = {200, 247, 248, 249, 250, 251, 252, 259, 260, 261, 300, 1000, 32000, 32750, 32757, 32758, 32759, 32760, 32766, 32767, 32768, 60000};
+    static const DWORD LONG[] = {200, 247, 248, 249, 250, 251, 252, 259, 260, 261, 300, 1000, 32000, 32750, 32754, 32755, 32756, 32757, 32758, 32759, 32760, 32766, 32767, 32768, 60000};
     DWORD i, k;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     CreateDirectoryA("C:\\fp", NULL);
@@ -124,10 +135,31 @@ void entry(void) {
         say("long 260");
         ask(typed, 260);
     }
+    for (i = 0; i < SOME(LONG); i++) {
+        for (k = 0; k + 5 <= LONG[i]; k += 5) {
+            name_piece(k, "a\\..\\");
+        }
+        for (; k < LONG[i]; k++) {
+            typed[k] = 'z';
+        }
+        typed[LONG[i]] = 0;
+        say("folded");
+        hex(LONG[i]);
+        ask(typed, 260);
+        name_piece(0, "C:\\y\\");
+        say("folded absolute");
+        ask(typed, 260);
+        for (k = 3; k < LONG[i]; k++) {
+            typed[k] = 'y';
+        }
+        say("absolute");
+        ask(typed, sizeof buffer);
+    }
     say("no part");
     hex(GetFullPathNameA("a", 260, buffer, NULL));
     say("\r\nno buffer");
     hex(GetFullPathNameA("a", 0, NULL, NULL));
+    say("\r\n");
     SetCurrentDirectoryA("C:\\");
     row("a");
     row("..");
