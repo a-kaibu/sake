@@ -2,6 +2,10 @@
 
 3D の装置の無い Windows (windows-2025) の「GDI Generic」1.1.0。
 
+## 公開する名前 (guest/exportsgl.golden)
+
+- opengl32 は 368 個 (OpenGL 1.1 の 336 個と、wgl・Glmf・glDebugEntry)、glu32 は 52 個。gluErrorStringWIN は無い (glu.h だけにある)
+
 ## 状態の変え方と読み方 (guest/glstate.golden・guest/glset.golden・guest/glcalc.golden)
 
 - 数の変え方: 浮動小数点数から整数は四捨五入 (半分は 0 から遠い方)。範囲の外と NaN は 0x80000000。glPixelStoref の真偽の値だけは 0 へ寄せる
@@ -24,7 +28,3 @@
 - opengl32 が載っていないとき、gdi32 は呼び出しの間だけ opengl32 を読み込む。成功しても最後のエラーは ERROR_INVALID_PARAMETER で、
   選んだ形式は残らない
 - wglMakeCurrent の失敗は、消した DC のときを除いて今の文脈を外す。wglShareLists に同じ文脈を二つ渡すと Windows が落ちる
-
-## 公開する名前 (guest/exportsgl.golden)
-
-- opengl32 は 368 個 (OpenGL 1.1 の 336 個と、wgl・Glmf・glDebugEntry)、glu32 は 52 個。gluErrorStringWIN は無い (glu.h だけにある)
