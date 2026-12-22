@@ -166,6 +166,7 @@ LeaveCriticalSection@4
 LoadLibraryA@4
 LoadLibraryExA@12
 LoadLibraryExW@12
+LoadLibraryW@4
 LoadResource@8
 LocalAlloc@8
 LocalFileTimeToFileTime@8

@@ -94,6 +94,10 @@ trait のメソッドの篩型を絞ったら、全ての実装にも同じか�
 | `a >> BITS` (固定した版は右シフトを知らない) | `a / PAGE` (2 の冪の定数で割る) |
 | `if x == Enum::V { a } else { b }` を呼び出しの引数の中に直接書く (UnsolvedEvar) | 比べた結果を先に `let down = x == Enum::V;` に入れる |
 | 外の変数を進めながら借りを返す閉包 (`let mut f = |..| -> Option<&..>`。止まらないが解く条件が膨らむ) | 読む位置を持つ型のメソッド (lint flux-ice) |
+| 二重の繰り返しの中で、`?` で抜けるメソッドの答えを変数へ入れ直す (`last = self.number_after(needed, last)?;`) | 次の対象を探す関数と、一重の繰り返しに分ける (`number_needs`・`number_next`、lint flux-ice) |
+| 欄の `Some` を分けた後、無いときに同じ欄へ入れる (`let wake = if let Some(wake) = lock.wake { .. } else { .. lock.wake = .. }`) | 欄を変数へ写してから分け、作って覚える関数にする (`loader_wake`、lint flux-ice) |
+| `Option` の並びを平らにして写す (`edges.get(at).into_iter().flatten().copied()`) | `if let` と `for` で積む (lint flux-ice) |
+| 座標から構造体を返す総称の閉包 (`plot<F: Fn(i32, i32) -> Rgb>`) | 色の並び (`&[Vec<Rgb>]`) を渡す (lint flux-ice) |
 | 切れ端の `get(a..=b)` (`in_bounds` の篩型が無い) | `get(a..b.checked_add(1)?)` (lint flux-ice) |
 | `(1 << BITS) - 1` を式の中で | 名前のある定数 (`PAGE_LAST`) |
 | 閉包の中で `?` を続ける (`env.mem(.., \|mem\| { ..?; ..? })`) | 名前のある関数 (`push_frame`) を閉包から呼ぶ |

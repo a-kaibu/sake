@@ -8,7 +8,8 @@ use super::class::{get_class_info_ex_w, register_class_a, register_class_ex_a, r
 use super::richedit::get_class_info_ex_a;
 use super::create::create_window_ex_a;
 use super::defproc::def_window_proc_a;
-use super::input::api::{get_async_key_state, get_cursor_pos, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_focus, set_foreground_window, show_window, translate_message};
+use super::input::api::{get_async_key_state, get_cursor_pos, get_active_window, get_focus, get_foreground_window, get_key_state, send_input, set_cursor_pos, set_foreground_window, show_window, translate_message};
+use super::input::focus::set_focus;
 use super::paint::{begin_paint, end_paint, get_dc, invalidate_rect, release_dc, update_window};
 use super::msg::{call_window_proc_a, dispatch_message_a, get_message_a, kill_timer, post_message_a, post_quit_message, send_message_a, send_notify_message_a, set_timer, set_window_text_a};
 use super::{Hwnd, Window, class_key};
@@ -23,7 +24,7 @@ use kome::{ProcessId, ThreadId};
 use crate::win::user32::desktop;
 
 /// 実装している user32 の関数。
-pub static APIS: [Api; 43] = [
+pub static APIS: [Api; 44] = [
     api!(User32, "RegisterClassA", register_class_a, crate::win::api::FirstUse::BOTH),
     api!(User32, "RegisterClassExA", register_class_ex_a, crate::win::api::FirstUse::CALLED),
     api!(User32, "UnregisterClassA", unregister_class_a),
@@ -52,6 +53,7 @@ pub static APIS: [Api; 43] = [
     api!(User32, "GetForegroundWindow", get_foreground_window),
     api!(User32, "SetFocus", set_focus),
     api!(User32, "GetFocus", get_focus),
+    api!(User32, "GetActiveWindow", get_active_window),
     api!(User32, "SetCursorPos", set_cursor_pos, crate::win::api::FirstUse::CALLED),
     api!(User32, "GetCursorPos", get_cursor_pos),
     api!(User32, "SendInput", send_input, crate::win::api::FirstUse::CALLED),
@@ -311,6 +313,7 @@ pub(crate) fn then(win: &mut Windows, env: &mut Env<'_>, thread: ThreadId, then:
         Then::ImageListRead(reading) => crate::win::comctl32::imagelist::read_returned(&mut Ctx::new(win, env, at), *reading, result, contents),
         Then::Retrieve(retrieve) => super::retrieve::returned(&mut Ctx::new(win, env, at), thread, retrieve, result),
         Then::Notify { reason, next, after } => win.notified(env, thread, reason, next, after, result),
+        Then::Library => crate::win::kernel32::dynamic::returned(&mut Ctx::new(win, env, at), result),
         Then::Fls { pending, done } => crate::win::kernel32::fls::returned(win, env, thread, pending, done),
     }
 }

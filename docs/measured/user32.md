@@ -334,6 +334,26 @@
 - DestroyWindow は WM_DESTROY の手続きが最後のエラーを 1234 にしても、WM_NCDESTROY の前に 0 にする (壊すウィンドウ。子孫の WM_NCDESTROY は測っていない)。
 - CharPrevA は最後のエラーを変えず、プロセスで最初の GetSystemMetrics の準備を済ませない (後の AdjustWindowRectEx が最後のエラーを 0 にする)。
 
+## 自分のクラスのダイアログの上のコントロール (guest/bootdlg.golden・ctlpaint.golden、CI の Windows、2026-12-21、体験版 2037)
+
+- 作成: STATIC と BUTTON の子は渡した様式のまま (拡張の様式 0)。プロセスでそのクラスの最初のウィンドウなら最後のエラーが 0 になり、他は変わらない。できた後で親へ WM_PARENTNOTIFY (下位 WM_CREATE、上位は番号)。壊すときも忘れる前に WM_PARENTNOTIFY (WM_DESTROY)。
+- プロセスで最初に、WM_CREATE の中で子を作ったウィンドウの CreateWindowExA は、戻るときに最後のエラーを 0 にする。二つ目からと、子の無いウィンドウは変えない (guest/createend.golden・createkids.golden)。
+- DefDlgProcA はダイアログでなくても DLGWINDOWEXTRA (30) の欄のあるクラスで使える。WM_GETFONT・WM_GETDLGCODE・WM_PARENTNOTIFY・WM_ACTIVATE は 0。WM_ERASEBKGND は自分へ WM_CTLCOLORDLG を送って答えのブラシで塗る。
+- WM_CTLCOLOR* の既定は最後のエラーを変えず、文字 COLOR_WINDOWTEXT、背景は Edit と ListBox (0x133・0x134) が COLOR_WINDOW、他が COLOR_3DFACE で、その色のシステムのブラシ (DeleteObject は TRUE だが消えない)。WM_CTLCOLORSCROLLBAR (0x137) だけは文字 COLOR_3DFACE・背景 COLOR_BTNHIGHLIGHT で点の模様のブラシ (画素は測っていない)。
+- 描く前の DC: STATIC は WM_SETFONT のフォントを選び済み、BUTTON はシステムのフォントのまま、どちらも文字 0・背景 0xFFFFFF・OPAQUE。
+- 絵の寸法は crates/sake/src/win/user32/control/face.rs の説明の通り。チェックボックスの文字の左端は字の幅 6 のフォントで 18、8 のフォントで 19。
+- 最後のエラー: 押しボタンの描き直しの後は 0、チェックボックスは変えない。フォーカスを失うボタンは描き直した上で更新の領域に入る。
+- SetFocus を WM_CREATE の中で隠れた窓の子に置くと、窓は前面にならないまま活性になる (WM_WINDOWPOSCHANGING (旗 3)・WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE)。戻った後の最後のエラーは 6。
+- IsDialogMessageA は宛先が NULL のメッセージ (WM_QUIT) には、窓を壊した後でも 0 で最後のエラーを変えない。
+
+### マウスとキー (CI の Windows で SendInput から動かして測った。2026-12-21)
+
+- STATIC は透けている: WM_NCHITTEST と WM_SETCURSOR と WM_MOUSEMOVE は親へ行く。ボタンの上では WM_SETCURSOR (wParam は子、0x02000001) だけが親へ行き、WM_MOUSEMOVE は子へ行く。
+- 前面の後ろの活性の窓のボタンを押すと、WM_NCACTIVATE (1)、WM_WINDOWPOSCHANGING (旗 3)、WM_PARENTNOTIFY (WM_LBUTTONDOWN、親の座標)、WM_MOUSEACTIVATE (0x02010001)、WM_SETCURSOR (0x02010001) の順に親へ届き、窓が前面になる。
+- WM_LBUTTONDOWN を IsDialogMessageA に渡すと、前のフォーカスが押しボタンで新しい方がそうでなければ DM_GETDEFID を送り、最後のエラーを 0 にして、フォーカスを移して押す。
+- BM_GETSTATE は印 (1)・押している (4)・フォーカス (8)・捕まえている間の 0x60 の和。捕まえている間に外へ出ると放した形、戻ると押した形に描き直す。放すと WM_COMMAND を送り、カーソルの位置の WM_SETCURSOR と WM_MOUSEMOVE が続く。
+- Tab はフォーカスを移し (最後のエラー 0)、押しボタンから他へ移るときは後で DM_GETDEFID を送る。Space は押すと押した形、放すと WM_COMMAND。押しボタンの上の Enter は WM_COMMAND (番号、ボタン)、Escape は WM_COMMAND (2、NULL)。どれも IsDialogMessageA は TRUE。
+
 ## 見えるポップアップの SetWindowPos (SWP_NOZORDER) (guest/swpmove.golden、808、2026-12-21、体験版 f5b8)
 
 - ShowWindow(SW_SHOWDEFAULT) で見せた大きさ 0 の題名の欄のあるポップアップ (0x82CA0000) に SetWindowPos(NULL, 0x6d, 0x3a, 0x326, 0x275, SWP_NOZORDER): WM_WINDOWPOSCHANGING (渡した値、旗 4、後ろの窓 NULL。既定の処理はポップアップなので WM_GETMINMAXINFO を送らない)、WM_NCCALCSIZE (wParam 1、最初の長方形は新しい長方形)、WM_NCPAINT (wParam 1、lParam 0)、WM_ERASEBKGND (黒いブラシで 1)、WM_WINDOWPOSCHANGED (同じ値・旗 4。既定の処理が WM_MOVE (クライアントの左上) と WM_SIZE を送る) の順。

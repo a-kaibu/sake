@@ -24,6 +24,16 @@ use crate::win::api::{FALSE, TRUE, unsupported};
 use crate::win::error::WinError;
 use crate::win::{Reply, access_violation, state};
 
+/// WM_CTLCOLORMSGBOX。
+const WM_CTLCOLORMSGBOX: u32 = 0x0132;
+/// WM_CTLCOLOREDIT。
+const WM_CTLCOLOREDIT: u32 = 0x0133;
+/// WM_CTLCOLORLISTBOX。
+const WM_CTLCOLORLISTBOX: u32 = 0x0134;
+/// WM_CTLCOLORBTN。
+pub(super) const WM_CTLCOLORBTN: u32 = 0x0135;
+/// WM_CTLCOLORSTATIC。
+pub(super) const WM_CTLCOLORSTATIC: u32 = 0x0138;
 /// WM_ERASEBKGND。
 pub(super) const WM_ERASEBKGND: u32 = 0x0014;
 /// WM_GETICON・WM_SETICON と ICON_SMALL・ICON_BIG・ICON_SMALL2。
@@ -295,16 +305,10 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0))
         }
         WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam),
-        // クラスのブラシがあればクライアントの全体を塗って 1、無ければ何もせず 0 (Windows 実機 guest/showframed.golden・gui.golden)。
-        WM_ERASEBKGND => {
-            let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
-            if background == 0 {
-                return Ok(Reply::Return(0));
-            }
-            let (width, height) = client_rect.size();
-            super::needs::erase_background(ctx, wparam, background, width.cast_signed(), height.cast_signed())?;
-            Ok(Reply::Return(TRUE))
+        WM_CTLCOLORMSGBOX | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN | super::dialog::own_class::WM_CTLCOLORDLG | WM_CTLCOLORSTATIC => {
+            super::dialog::own_class::color_brush(ctx, message, wparam).map(Reply::Return).ok_or(unsupported(API, User32Case::OtherLowMessage))
         }
+        WM_ERASEBKGND => fill_client(ctx, atom, wparam, client_rect.size()),
         // BeginPaint と EndPaint と同じ: 枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
             let mut steps = Vec::new();
@@ -352,6 +356,26 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
     }
 }
 
+/// WM_ERASEBKGND の既定の処理: クラス `atom` のブラシがあれば DC `dc` の `size` のクライアントの全体を塗って 1、無ければ何もせず 0
+/// (Windows 実機 guest/showframed.golden・gui.golden)。
+///
+/// # 契約
+/// - 拒む: 塗れないブラシか面なら `End`
+/// - 後: 塗って 1 か、何もせず 0 @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests gui::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 塗る途中で止まる
+///
+/// 篩型で絞らない: 番号と大きさはどの値でも (塗るだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u16, u32, (u32, u32)) -> Result<Reply, End>)]
+fn fill_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, (width, height): (u32, u32)) -> Result<Reply, End> {
+    let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
+    if background == 0 {
+        return Ok(Reply::Return(0));
+    }
+    super::needs::erase_background(ctx, dc, background, width.cast_signed(), height.cast_signed())?;
+    Ok(Reply::Return(TRUE))
+}
+
 /// WM_IME_SETCONTEXT の既定の処理: WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0
 /// (Windows 実機 guest/input.golden)。ImmAssociateContext で入力文脈を外したウィンドウには送らずに 0
 /// (guest/showpopcap.golden)。
@@ -377,7 +401,7 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 /// メニューの行を描いて ([`super::menu::draw_steps`]) TRUE (Windows 実機 guest/showframed.golden)。メニューの行の無い
 /// 題名の欄のあるウィンドウは、見えるかどうかによらず、ウィンドウで最初の WM_NCACTIVATE だけが WM_GETICON を
 /// ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (wParam に依らない)、二度目からは何も送らずに TRUE
-/// (guest/ncactcap.golden・showpopcap.golden・showpoparea.golden。起こされた子のプロセスでも同じ: guest/fgchain.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。道具のウィンドウ ([`super::frame::tool_window`]) は尋ねない (guest/ownedtool.golden)。他は何もせず TRUE。
+/// (guest/ncactcap.golden・showpopcap.golden・showpoparea.golden。起こされた子のプロセスでも同じ: guest/fgchain.golden)。プロセスで最初に尋ねるときは最後のエラーを 0 にする。システムメニュー (WS_SYSMENU) の無い題名の欄はアイコンを描かないので尋ねない (guest/bootdlg.golden)。道具のウィンドウ ([`super::frame::tool_window`]) は尋ねない (guest/ownedtool.golden)。他は何もせず TRUE。
 ///
 /// # 契約
 /// - 拒む: [`super::menu::draw_steps`] の拒むものなら `End`
@@ -390,6 +414,7 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
 fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let captioned = |style: u32| style & super::frame::WS_CAPTION == super::frame::WS_CAPTION;
+    let icons = ctx.dll().window(handle.0).is_some_and(|window| window.style & super::frame::WS_SYSMENU != 0);
     if ctx.dll().window(handle.0).is_some_and(|window| window.menu.is_none() && super::frame::tool_window(window.style, window.ex_style)) {
         return Ok(Reply::Return(TRUE));
     }
@@ -404,6 +429,9 @@ fn nc_activate(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Result
             seq::run(ctx, at.thread, steps, Done::Value(TRUE))
         }
         Some((false, true, _, false)) => {
+            if !icons {
+                return Ok(Reply::Return(TRUE));
+            }
             let steps = super::caption::ask_icons(ctx.dll_mut(), handle);
             seq::run(ctx, at.thread, steps, Done::Value(TRUE))
         }

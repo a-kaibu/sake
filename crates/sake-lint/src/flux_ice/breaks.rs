@@ -1,6 +1,6 @@
 //! 規則 flux-ice の自己試験: Flux を止めた書き方を一つずつ足す。
 
-use super::guards;
+use super::{chains, guards};
 use crate::Repo;
 
 /// 自己試験: module を section に分ける閉包で、残りを進める。
@@ -64,13 +64,6 @@ fn filter_then_map(repo: &mut Repo) {
 fn filter_then_map_lines(repo: &mut Repo) {
     repo.edit("crates/sake/src/win/kernel32/ctype.rs", |text| {
         format!("{text}\nfn broken(rows: &[(u32, bool)]) -> Vec<u32> {{\n    rows.iter()\n        {}_, kept)| *kept)\n        {}row, _)| *row)\n        .collect()\n}}\n", ".filter(|(", ".map(|(")
-    });
-}
-
-/// 自己試験: 局所変数に置く値を、filter で束ねた繰り返しの flat_map で集める。
-fn filtered_flat_map(repo: &mut Repo) {
-    repo.edit("crates/sake-wasm/src/tier.rs", |text| {
-        format!("{text}\nfn broken(block: &Block) -> usize {{\n    let forcing = block.effects.iter(){}effect| !effect.touches_xmm());\n    forcing{}effect| effect.operands()).count()\n}}\n", ".filter(|", ".flat_map(|")
     });
 }
 
@@ -180,6 +173,13 @@ fn collected_default(repo: &mut Repo) {
 pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     advancing,
     borrowed_loop,
+    chains::coloured,
+    chains::deep,
+    chains::filtered_flat_map,
+    chains::flattened,
+    chains::joined,
+    chains::numbered,
+    chains::selected,
     closure_tuple_filter,
     collected_default,
     dyn_fn_argument,
@@ -192,7 +192,6 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     filter_then_map_lines,
     filter_then_map_tuple,
     filter_values,
-    filtered_flat_map,
     flattened_copy,
     guarded,
     guarded_fail,

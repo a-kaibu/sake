@@ -107,6 +107,9 @@ impl Windows {
             GateTarget::Attach => {
                 // スレッドの初め: 知らせる関数を順に呼び、呼び終えたら開始関数へ移る (ESP は開始関数の
                 // 戻り先と引数を指したまま)。
+                if let Some(reply) = self.loader_enter(env, thread, LoaderResume::Entry)? {
+                    return self.reply(env, thread, Frame { ret: addr, esp: cpu.reg(Reg::Esp) }, reply);
+                }
                 let (start, reason) = self.core.threads.get_mut(&thread).and_then(|entry| entry.attach.take()).ok_or(state("知らせの入口から始まらないスレッド"))?;
                 let frame = Frame { ret: start, esp: cpu.reg(Reg::Esp) };
                 let reply = self.notify(env, thread, reason, 0, After::Start)?;
@@ -228,6 +231,17 @@ impl Windows {
                 let reply = super::kernel32::sync::woken(outcome)?;
                 self.reply(env, thread, frame, reply)
             }
+            Pending::Loader { resume } => {
+                self.loader_waited()?;
+                match resume {
+                    // レジスタは待つ前のままなので、呼ばれた入口からやり直す。
+                    LoaderResume::Entry => Ok(env.kernel.continue_thread(thread)?),
+                    LoaderResume::EndThread(code) => {
+                        let reply = self.end_cleaned(env, thread, code)?;
+                        self.reply(env, thread, frame, reply)
+                    }
+                }
+            }
             Pending::Wave => {
                 let reply = self.wave_service(env, thread)?;
                 self.reply(env, thread, frame, reply)
@@ -270,13 +284,17 @@ impl Windows {
                     None => self.resume(env, thread, frame, 1),
                 }
             }
-            Pending::Whole { io, file: _, reader: _, answer } => {
+            Pending::Whole { io, file: _, reader, answer } => {
                 let Some(answer) = answer else { return Err(state("答えの決まっていないファイル全体の読み込みの待機が解けた")) };
                 if !matches!(outcome, WaitOutcome::Signaled { .. }) {
                     return Err(state("ファイル全体の読み込みの待機が合図の他で解けた"));
                 }
                 env.kernel.release_io(io)?;
                 self.core.transfers.remove(&io);
+                if reader == Whole::Library {
+                    let reply = super::kernel32::dynamic::resumed(&mut ctx::Ctx::new(self, env, api::At { thread, eip: frame.ret }))?;
+                    return self.reply(env, thread, frame, reply);
+                }
                 self.set_last_error(env, thread, answer.error)?;
                 self.resume(env, thread, frame, answer.value)
             }
@@ -306,6 +324,7 @@ impl Windows {
             let at = api::At { thread, eip };
             let answer = match reader {
                 Whole::Profile => super::kernel32::inifile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
+                Whole::Library => super::kernel32::dynamic::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::FontFile => super::gdi32::text::fontfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::Movie => winmm::mcimovie::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
                 Whole::VersionInfo => super::version::otherfile::settled(&mut ctx::Ctx::new(self, env, at), waited, file, outcome, data)?,
@@ -394,6 +413,7 @@ impl Windows {
             match reader {
                 Whole::Profile => drop(self.kernel32.profile_reads.remove(&io)),
                 Whole::FontFile => drop(self.gdi32.font_reads.remove(&io)),
+                Whole::Library => {}
                 Whole::Movie => self.winmm.movies.forget_read(io),
                 Whole::VersionInfo => drop(self.version.reads.remove(&io)),
                 Whole::Image => drop(self.kernel32.launches.remove(&io)),
@@ -413,6 +433,11 @@ impl Windows {
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
+        self.kernel32.loader.forget(thread);
+        if matches!(entry.pending, Some((Pending::Loader { .. }, _))) {
+            self.loader_waited()?;
+        }
+        self.loader_thread_exited(env, thread, alive)?;
         let (queue, props) = self.user32.thread_exited(thread);
         super::user32::sent::thread_exited(&mut self.user32, env, thread, queue.as_ref(), alive)?;
         super::user32::atoms::release_props(&mut self.kernel32.atoms, &props);

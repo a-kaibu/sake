@@ -89,6 +89,7 @@
 //!   半分)。読む位置を持つ型 (`Reader`) のメソッドにする。
 
 mod breaks;
+mod chains;
 mod guards;
 
 use crate::{Repo, Report, Rule};
@@ -236,30 +237,6 @@ fn nested_tuple_loop(lines: &[&str], at: usize) -> bool {
     false
 }
 
-/// 閉包の filter の後に閉包の flat_map を続ける行の位置: 同じ行に続けるか、`let 名前 = ..filter(|` で束ねた名前に
-/// `名前.flat_map(` を続ける。
-///
-/// # 契約
-/// - 後: 該当する行の位置 (0 から) の並び
-fn filtered_flat_maps(lines: &[&str]) -> Vec<usize> {
-    let mut names: Vec<&str> = Vec::new();
-    let mut found = Vec::new();
-    for (at, line) in lines.iter().enumerate() {
-        let body = line.trim_start();
-        if let Some((name, rest)) = body.strip_prefix("let ").and_then(|rest| rest.split_once(" = "))
-            && rest.contains(".filter(|")
-            && name.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
-        {
-            names.push(name);
-        }
-        let chained = line.split_once(".filter(|").is_some_and(|(_, rest)| rest.contains(".flat_map(|"));
-        if chained || names.iter().any(|name| line.contains(&format!("{name}.flat_map(|"))) {
-            found.push(at);
-        }
-    }
-    found
-}
-
 /// 二つの表の組を、参照の型紙の閉包の flat_map と map で作る行か。
 ///
 /// # 契約
@@ -321,9 +298,7 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
         }
         guards::check(path, text, report);
         let lines: Vec<&str> = text.lines().collect();
-        for at in filtered_flat_maps(&lines) {
-            report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
-        }
+        chains::check(path, &lines, report);
         for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
             report.add(path, at.saturating_add(1), "flat_map の中で別の表を参照の型紙の閉包で写すと Flux が ICE で止まる (ambiguous substitution。番号の商と余りで二つの表を引く)");
         }
