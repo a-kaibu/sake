@@ -10,6 +10,8 @@ use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
 use crate::win::gdi32::surface::Region;
+use crate::win::abi::{self, Guest};
+use crate::win::kernel32::global;
 
 use super::{Hwnd, User};
 
@@ -347,6 +349,76 @@ pub(super) fn delete_font(ctx: &mut Ctx<'_, '_, User>, font: Hgdi) {
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> bool)]
 pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.view().imm32.detached(hwnd)
+}
+
+/// Global のブロック `handle` の中身の場所とバイト (kernel32 のブロックの表)。
+///
+/// # 契約
+/// - 拒む: Global のブロックでない手、捨てたブロックは `Unsupported`。読めなければ内部の不変条件の違反 (ヒープのブロックは読める)
+/// - 後: 中身の場所と、頼まれた大きさの全てのバイト @test(sake::guests clipboard::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 手はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<(u32, Vec<u8>), End>)]
+pub(super) fn global_bytes(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: u32) -> Result<(u32, Vec<u8>), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    let mut kernel = Ctx::new(win, env, at);
+    let (start, size) = global::block_contents(&kernel, api, handle)?;
+    let len = usize::try_from(size).map_err(|_| crate::win::state("ブロックの大きさ"))?;
+    let mut bytes = vec![0; len];
+    abi::read_into(kernel.process(), kernel.env(), crate::guest::Va::new(start), &mut bytes).or_fault()?.map_err(|_| crate::win::state("Global のブロックを読めない"))?;
+    Ok((start, bytes))
+}
+
+/// Global のブロック `handle` が動かせるブロックか。
+///
+/// # 契約
+/// - 拒む: Global のブロックでない手は `Unsupported`
+/// - 後: GMEM_MOVEABLE で取ったブロックなら真 @test(sake::guests clipboard::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — kernel32 の文脈を借りるだけで、ブロックの表は変えない
+///
+/// 篩型で絞らない: 手はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<bool, End>)]
+pub(super) fn global_moveable(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: u32) -> Result<bool, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    global::is_moveable(&Ctx::new(win, env, at), api, handle)
+}
+
+/// `len` バイトの動かせる Global のブロックを取る。
+///
+/// # 契約
+/// - 拒む: ヒープを足す途中で止まれば `End`
+/// - 後: 手と中身の場所。取れなければ `None` @test(sake::guests clipboard2::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ヒープを足す途中で止まる
+///
+/// 篩型で絞らない: 大きさはどの値でも (取れなければ `None`)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, usize) -> Result<Option<(u32, u32)>, End>)]
+pub(super) fn alloc_global(ctx: &mut Ctx<'_, '_, User>, api: &'static str, len: usize) -> Result<Option<(u32, u32)>, End> {
+    let Ok(size) = u32::try_from(len) else { return Ok(None) };
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    global::alloc_moveable(&mut Ctx::new(win, env, at), api, size)
+}
+
+/// Global のブロック `handle` を GlobalFree と同じく解放する。
+///
+/// # 契約
+/// - 拒む: Global のブロックでない手 (ゲストがもう解放した) は `Unsupported`
+/// - 後: ブロックを解放した。最後のエラーは変えない @test(sake::guests clipboard::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 確かめた後で解放の途中で止まる
+///
+/// 篩型で絞らない: 手はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, &str, u32) -> Result<(), End>)]
+pub(super) fn free_global(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handle: u32) -> Result<(), End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    global::free_block(&mut Ctx::new(win, env, at), api, handle)
 }
 
 /// システムの色の番号 `index` のブラシのハンドル。

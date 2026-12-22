@@ -35,6 +35,9 @@ mod d3d9;
 mod msacm32;
 mod usp10;
 mod wtsapi32;
+mod xinput1_3;
+mod xinput1_4;
+mod xinput9_1_0;
 mod uxtheme;
 mod shlwapi;
 pub mod shell32;
@@ -49,6 +52,8 @@ pub mod handles;
 mod modules;
 mod launch;
 mod peb;
+mod pending;
+pub use self::pending::{Answered, Direction, LoaderResume, Pending, Whole};
 mod procs;
 mod records;
 mod security;
@@ -72,7 +77,7 @@ use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, 
 use crate::guest::{PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
 use crate::pe::{Image, Import, Symbol};
-use crate::svc::files::{FileKey, Files};
+use crate::svc::files::Files;
 use self::error::{
     STATUS_ACCESS_VIOLATION, STATUS_GUARD_PAGE_VIOLATION, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError,
 };
@@ -200,130 +205,6 @@ struct Frame {
     esp: u32,
 }
 
-/// 進行中の転送の向き。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Direction {
-    /// ゲストへ読み込む。
-    Read {
-        /// 読み込む先。
-        buffer: Va,
-    },
-    /// ゲストの内容を書き出す。
-    Write,
-    /// ファイルの長さを変える (SetEndOfFile)。転送量を書く先は無い。
-    Resize {
-        /// 新しい長さ。
-        len: u64,
-    },
-}
-
-/// ローダの錠が空いてから続ける所。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LoaderResume {
-    /// 呼ばれた入口から同じ処理をやり直す (錠に入る前に何も変えていない)。
-    Entry,
-    /// FLS の後始末を終えたスレッドを、この終了コードで終える続き。
-    EndThread(u32),
-}
-
-/// スレッドが止まっている理由。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Pending {
-    /// `WaitForSingleObject` の待機。
-    Wait,
-    /// mutex の待機。合図を取れば持ち主になる。
-    Mutex {
-        /// 待っている mutex。
-        key: kernel32::mutex::MutexKey,
-    },
-    /// `WaitForMultipleObjects` の待機 (続きは [`kernel32::Kernel32::many_waits`])。
-    Many,
-    /// クリティカルセクションの待機。起こされたら入り直す。
-    Section {
-        /// 待っているクリティカルセクション。
-        cs: u32,
-    },
-    /// ローダの錠の待機。
-    Loader {
-        /// 錠が空いてから続ける所。
-        resume: LoaderResume,
-    },
-    /// 音の出力装置の通知のスレッドの待機。装置の知らせか次のバッファの返る時刻で解ける。
-    Wave,
-    /// マルチメディアの時計のスレッドの待機。時計が作られるか次の期限で解ける。
-    Timer,
-    /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
-    Reply,
-    /// 別のスレッドのウィンドウへ列の段が送ったメッセージの答えの待機 ([`user32::sent::send_step`])。解けると、答えを確かめて列の
-    /// 次の段へ進む。
-    StepReply,
-    /// MsgWaitForMultipleObjects と WaitMessage の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
-    MsgWait,
-    /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
-    Message {
-        /// 取り出したメッセージの渡し先。
-        out: user32::retrieve::Out,
-        /// 取り出すメッセージの選び方。
-        filter: user32::Filter,
-    },
-    /// 同期の読み書き。
-    Transfer {
-        /// kome の要求。
-        io: IoId,
-        /// 向き。
-        direction: Direction,
-        /// 対象がファイルなら、そのファイル。
-        file: Option<FileKey>,
-        /// 転送したバイト数を書く場所。
-        count: Va,
-        /// 終端したときに決まった、ゲストへ返すエラー。
-        error: Option<WinError>,
-        /// 終端したときに決まった、ゲストの中で起こす例外。
-        fault: Option<Exception>,
-        /// 終端したか。
-        settled: bool,
-    },
-    /// ファイル全体の読み込み ([`Whole`] の関数)。終端したら中身で答える。
-    Whole {
-        /// kome の要求。
-        io: IoId,
-        /// 読んでいるファイル (答えたら閉じる)。
-        file: FileKey,
-        /// 読み終えたら答える関数の種類。
-        reader: Whole,
-        /// 終端したときに決まった答え。
-        answer: Option<Answered>,
-    },
-}
-
-/// ファイル全体を読み終えてから答える関数の種類 (問い合わせはそれぞれの DLL の表に要求の番号で覚える)。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Whole {
-    /// 初期化ファイル (GetPrivateProfileStringA・GetPrivateProfileIntA、kernel32 の profile_reads)。
-    Profile,
-    /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
-    FontFile,
-    /// ファイルのカーソル (LoadCursorFromFileA)。
-    CursorFile,
-    /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
-    Library,
-    /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
-    Movie,
-    /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
-    VersionInfo,
-    /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
-    Image,
-}
-
-/// 決まった答え: 戻り値と最後のエラー。
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Answered {
-    /// 戻り値。
-    pub value: u32,
-    /// 最後のエラー。
-    pub error: WinError,
-}
-
 /// 生きているスレッドの状態。
 #[derive(Debug)]
 struct ThreadState {
@@ -415,6 +296,8 @@ pub struct Windows {
     usp10: usp10::Usp10,
     /// wtsapi32 の状態 (セッションの通知の登録)。
     wtsapi32: wtsapi32::Wtsapi32,
+    /// XInput の三つの版の状態 (知らせを止めているか)。
+    xinput1_4: xinput1_4::Xinput,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
     uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
@@ -646,6 +529,7 @@ impl Windows {
             msacm32: msacm32::Msacm32::default(),
             usp10: usp10::Usp10::default(),
             wtsapi32: wtsapi32::Wtsapi32::default(),
+            xinput1_4: xinput1_4::Xinput::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32,

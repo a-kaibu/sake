@@ -3313,6 +3313,114 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "xinput"
+about = "つないだコントローラが無いときの XInput (xinput1_3・xinput1_4・xinput9_1_0) の答えと、名前と序数の export を確かめるゲスト (`guest/xinput.c`)。"
+golden = true
+
+[[guest]]
+name = "xinputoff"
+about = "XInputEnable(FALSE) の後の XInput の答えと、NULL の入れ物の答えを確かめるゲスト (`guest/xinputoff.c`)。"
+golden = true
+
+[[guest]]
+name = "exportsxinput"
+about = "XInput の三つの版の DLL が export する名前を全て書くゲスト (`guest/exportsxinput.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "ordinals"
+about = "Windows の DLL が export する序数とその名前を全て書くゲスト (`guest/ordinals.c`)。GetProcAddress と import の序数の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "mmiowrite"
+about = "メモリのファイルの書き込み・位置・塊を作ることと、UTF-16 の名前の FOURCC (winmm の mmioWrite・mmioSeek・mmioCreateChunk など) を確かめるゲスト (`guest/mmiowrite.c`)。"
+golden = true
+
+[[guest]]
+name = "mmiofile"
+about = "名前とハンドルのファイルの mmio (winmm の mmioOpenA・mmioOpenW・mmioAdvance・mmioSetBuffer など) を確かめるゲスト (`guest/mmiofile.c`)。"
+golden = true
+
+[[guest]]
+name = "mmioproc"
+about = "呼び手の手続きを通す mmio (winmm の mmioInstallIOProcA・mmioSendMessage など) を確かめるゲスト (`guest/mmioproc.c`)。"
+golden = true
+
+[[guest]]
+name = "mmiostep"
+about = "mmio の関数ごとに呼び手の手続きへ届く知らせの順と、その間の MMIOINFO の欄を確かめるゲスト (`guest/mmiostep.c`)。"
+golden = true
+
+[[guest]]
+name = "mmiofail"
+about = "呼び手の手続きが断ったときの mmio の関数の答えと MMIOINFO の欄を確かめるゲスト (`guest/mmiofail.c`)。"
+golden = true
+
+[[guest]]
+name = "mmioname"
+about = "mmio のファイルの名前の探し方・共有・据えた手続きの選び方と、メモリのファイルの伸び方を確かめるゲスト (`guest/mmioname.c`)。"
+golden = true
+
+[[guest]]
+name = "mmiowide"
+about = "mmio の UTF-16 の入口 (winmm の mmioOpenW・mmioInstallIOProcW) と、手続きに届く名前の形を確かめるゲスト (`guest/mmiowide.c`)。"
+golden = true
+
+[[guest]]
+name = "bestfit"
+about = "1252 の表に無い UTF-16 の単位のうち、WideCharToMultiByte の既定の変換が似た文字のバイトにするもの全て (`guest/bestfit.c`)。mmio の UTF-16 の名前を ANSI にする表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "acmpcm"
+about = "PCM どうしの変換 (msacm32 の acmStreamConvert) の標本・使う数・書く数と大きさの答えを、ビット数・チャンネル・周波数の組ごとに測るゲスト (`guest/acmpcm.c`)。"
+golden = true
+
+[[guest]]
+name = "acmadpcm"
+about = "IMA と Microsoft の ADPCM の復号と、開ける形式を測るゲスト (`guest/acmadpcm.c`)。"
+golden = true
+
+[[guest]]
+name = "acmstream"
+about = "音の圧縮の流れの引数ごとの答え、頭の印の移り変わり、形式の勧め (acmFormatSuggest) と管理の数 (acmMetrics) を測るゲスト (`guest/acmstream.c`)。"
+golden = true
+
+[[guest]]
+name = "vectored"
+about = "ベクタ化された例外のハンドラと続ける時のハンドラ (AddVectoredExceptionHandler・AddVectoredContinueHandler) の順・答え・取り外しのゲスト (`guest/vectored.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "filemapro"
+about = "ファイルを裏に持つ読むだけと書くまで共有の写像 (CreateFileMappingA・W) の中身・WriteFile との一貫性・残る間に変えるときの答えのゲスト (`guest/filemapro.c`)。"
+golden = true
+safeseh = false
+
+[[guest]]
+name = "clipboard"
+about = "クリップボードの縦断シナリオのゲスト (`guest/clipboard.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "clipboard2"
+about = "クリップボードの作られた文字の形式の中身・手・見る窓の鎖のゲスト (`guest/clipboard2.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "wicfactory"
 about = "WIC の工場の作り方 (CLSID・文脈・集約・最後のエラー)、作った物の IID と参照の数、初期化の前の答えのゲスト (`guest/wicfactory.c`)。"
 golden = true

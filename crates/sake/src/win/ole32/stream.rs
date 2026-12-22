@@ -107,7 +107,8 @@ const fn answers(iid: [u8; 16]) -> Result<bool, Ole32Case> {
 /// 要る番地 `pointer` が NULL のときの答え。
 ///
 /// # 契約
-/// - 後: NULL なら E_INVALIDARG、他は None @kani(ole_stream_answers) @test(sake::guests olestream::the_default_host_matches_windows)
+/// - 拒む: NULL でなければ `None` (断らない)
+/// - 後: NULL なら E_INVALIDARG @kani(ole_stream_answers) @test(sake::guests olestream::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
 #[flux_rs::spec(fn(u32) -> Option<u32>)]

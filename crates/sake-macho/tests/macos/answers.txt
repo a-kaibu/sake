@@ -1,0 +1,1465 @@
+case plain
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case magic-32-bit
+run signal 9
+end
+case magic-swapped
+run errno 86
+end
+case magic-swapped-32
+run errno 86
+end
+case magic-other
+run errno 8
+end
+case cpu-i386
+run errno 86
+end
+case cpu-arm64
+run errno 86
+end
+case cpu-arm64-32
+run errno 86
+end
+case cpu-ppc64
+run errno 86
+end
+case cpu-none
+run errno 86
+end
+case subtype-0
+run errno 86
+end
+case subtype-4
+run errno 86
+end
+case subtype-8
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case subtype-80000003
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case subtype-80000008
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case subtype-1000003
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case kind-0
+run errno 8
+end
+case kind-1
+run errno 8
+end
+case kind-3
+run errno 8
+end
+case kind-4
+run errno 8
+end
+case kind-5
+run errno 8
+end
+case kind-6
+run errno 8
+end
+case kind-7
+run errno 8
+end
+case kind-8
+run errno 8
+end
+case kind-9
+run errno 8
+end
+case kind-10
+run errno 8
+end
+case kind-11
+run errno 8
+end
+case kind-12
+run errno 8
+end
+case flags-0
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case flags-4
+run signal 9
+end
+case flags-5
+run signal 9
+end
+case flags-200001
+run exit 7
+end
+case flags-20001
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case flags-1000001
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case flags-ffdffffb
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case commands-none
+run signal 9
+end
+case commands-fewer
+run signal 9
+end
+case commands-fewest
+run signal 9
+end
+case commands-more
+run signal 9
+end
+case commands-most
+run signal 9
+end
+case commands-to-2fe0
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case commands-to-2fe1
+run signal 9
+end
+case commands-size-0
+run signal 9
+end
+case commands-size-7
+run signal 9
+end
+case commands-size-8
+run signal 9
+end
+case commands-size-18f
+run signal 9
+end
+case commands-size-191
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case commands-size-197
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case commands-size-198
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case commands-size-1000
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case commands-size-2fff
+run signal 9
+end
+case commands-size-3000
+run signal 9
+end
+case commands-size-3001
+run signal 9
+end
+case commands-size-100000
+run signal 9
+end
+case commands-size-7fffffff
+run signal 9
+end
+case commands-size-fffff000
+run signal 9
+end
+case commands-size-ffffffff
+run signal 9
+end
+case command-size-0
+run signal 9
+end
+case command-size-4
+run signal 9
+end
+case command-size-7
+run signal 9
+end
+case command-size-8
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case command-size-9
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case command-size-c
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case command-size-10
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case command-size-1000
+run signal 9
+end
+case command-size-ffffffff
+run signal 9
+end
+case command-unknown
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case command-unknown-required
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-no-page-zero
+run signal 9
+end
+case segments-reversed
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-page-zero-last
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-no-text
+run signal 9
+end
+case segments-text-alone
+run exit 3 cffaedfe
+end
+case segments-text-twice
+run signal 9
+end
+case segments-header-twice
+run signal 9
+end
+case segments-header-empty
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-no-header
+run signal 9
+end
+case segments-header-apart
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-page-zero-small
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-page-zero-uneven
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-page-zero-larger
+run signal 9
+end
+case segments-page-zero-huge
+run signal 9
+end
+case segments-page-zero-wraps
+run signal 9
+end
+case segments-page-zero-none
+run signal 9
+end
+case segments-page-zero-readable
+run signal 9
+end
+case segments-page-zero-maximum
+run signal 9
+end
+case segments-page-zero-small-readable
+run signal 9
+end
+case segments-page-zero-twice
+run signal 9
+end
+case segments-text-address-uneven
+run signal 9
+end
+case segments-text-address-uneven-below
+run signal 9
+end
+case segments-text-address-high
+run signal 9
+end
+case segments-text-address-top
+run signal 9
+end
+case segments-text-address-beyond
+run signal 9
+end
+case segments-text-address-kernel
+run signal 9
+end
+case segments-text-address-last
+run signal 9
+end
+case segments-text-size-uneven
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-text-size-page
+run signal 9
+end
+case segments-text-size-byte
+run signal 9
+end
+case segments-text-size-none
+run signal 9
+end
+case segments-text-size-huge
+run signal 9
+end
+case segments-text-size-large
+run signal 9
+end
+case segments-text-file-uneven
+run signal 9
+end
+case segments-text-file-end
+run signal 9
+end
+case segments-text-file-past-end
+run signal 9
+end
+case segments-text-file-beyond
+run signal 9
+end
+case segments-text-file-beyond-empty
+run signal 9
+end
+case segments-text-file-wraps
+run signal 9
+end
+case segments-text-file-wraps-below
+run signal 9
+end
+case segments-text-file-none
+run signal 9
+end
+case segments-text-sections-told
+run signal 9
+end
+case segments-text-sections-many
+run signal 9
+end
+case segments-text-read-only-flag
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-text-no-reloc-flag
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-text-name-other
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-data-address-uneven
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-data-address-uneven-below
+run signal 9
+end
+case segments-data-address-high
+run signal 9
+end
+case segments-data-address-top
+run signal 9
+end
+case segments-data-address-beyond
+run signal 9
+end
+case segments-data-address-kernel
+run signal 9
+end
+case segments-data-address-last
+run signal 9
+end
+case segments-data-size-uneven
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-data-size-page
+run exit 1 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+end
+case segments-data-size-byte
+run exit 1 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf
+end
+case segments-data-size-none
+run exit 3 cffaedfe
+end
+case segments-data-size-huge
+run exit 3 cffaedfe
+end
+case segments-data-size-large
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-data-file-uneven
+run signal 9
+end
+case segments-data-file-end
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-data-file-past-end
+run signal 9
+end
+case segments-data-file-beyond
+run signal 9
+end
+case segments-data-file-beyond-empty
+run signal 9
+end
+case segments-data-file-wraps
+run signal 9
+end
+case segments-data-file-wraps-below
+run signal 9
+end
+case segments-data-file-none
+run exit 0 cffaedfe00000000000000000000000000000000000000000000000000000000000000000000000000000000
+end
+case segments-data-sections-told
+run signal 9
+end
+case segments-data-sections-many
+run signal 9
+end
+case segments-data-read-only-flag
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-data-no-reloc-flag
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-data-name-other
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-page-zero-byte
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-data-at-limit
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-data-at-shared-region
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-read-only-flag-twice
+run signal 9
+end
+case segments-data-inside-text
+run signal 9
+end
+case segments-text-over-data
+run signal 9
+end
+case sections-one
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case sections-one-less
+run signal 9
+end
+case sections-two
+run signal 9
+end
+case sections-one-more
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-page-zero-to-the-end
+run signal 9
+end
+case segments-page-zero-same
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case segments-data-far
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case data-allows-0-0-0
+run exit 1
+end
+case data-allows-0-0-1
+run signal 10
+end
+case data-allows-0-0-2
+run signal 10
+end
+case data-allows-0-7-0
+run exit 1
+end
+case data-allows-0-7-1
+run signal 10
+end
+case data-allows-0-7-2
+run signal 10
+end
+case text-allows-0-0
+run signal 9
+end
+case text-allows-0-1
+run signal 9
+end
+case text-allows-0-2
+run signal 9
+end
+case data-allows-1-0-0
+run exit 1
+end
+case data-allows-1-0-1
+run signal 10
+end
+case data-allows-1-0-2
+run signal 10
+end
+case data-allows-1-1-0
+run exit 0 d0
+end
+case data-allows-1-1-1
+run signal 10
+end
+case data-allows-1-1-2
+run signal 10
+end
+case data-allows-1-7-0
+run exit 0 d0
+end
+case data-allows-1-7-1
+run signal 10
+end
+case data-allows-1-7-2
+run signal 10
+end
+case text-allows-1-0
+run signal 9
+end
+case text-allows-1-1
+run signal 9
+end
+case text-allows-1-2
+run signal 9
+end
+case data-allows-2-0-0
+run exit 1
+end
+case data-allows-2-0-1
+run signal 10
+end
+case data-allows-2-0-2
+run signal 10
+end
+case data-allows-2-2-0
+run exit 1
+end
+case data-allows-2-2-1
+run signal 10
+end
+case data-allows-2-2-2
+run signal 10
+end
+case data-allows-2-7-0
+run exit 1
+end
+case data-allows-2-7-1
+run signal 10
+end
+case data-allows-2-7-2
+run signal 10
+end
+case text-allows-2-0
+run signal 9
+end
+case text-allows-2-1
+run signal 9
+end
+case text-allows-2-2
+run signal 9
+end
+case data-allows-3-0-0
+run exit 1
+end
+case data-allows-3-0-1
+run signal 10
+end
+case data-allows-3-0-2
+run signal 10
+end
+case data-allows-3-3-0
+run exit 0 d0
+end
+case data-allows-3-3-1
+run exit 0
+end
+case data-allows-3-3-2
+run signal 10
+end
+case data-allows-3-7-0
+run exit 0 d0
+end
+case data-allows-3-7-1
+run exit 0
+end
+case data-allows-3-7-2
+run signal 10
+end
+case text-allows-3-0
+run signal 9
+end
+case text-allows-3-1
+run signal 9
+end
+case text-allows-3-2
+run signal 9
+end
+case data-allows-4-0-0
+run exit 1
+end
+case data-allows-4-0-1
+run signal 10
+end
+case data-allows-4-0-2
+run signal 10
+end
+case data-allows-4-4-0
+run exit 1
+end
+case data-allows-4-4-1
+run signal 10
+end
+case data-allows-4-4-2
+run signal 10
+end
+case data-allows-4-7-0
+run exit 1
+end
+case data-allows-4-7-1
+run signal 10
+end
+case data-allows-4-7-2
+run signal 10
+end
+case text-allows-4-0
+run signal 9
+end
+case text-allows-4-1
+run signal 9
+end
+case text-allows-4-2
+run signal 9
+end
+case data-allows-5-0-0
+run exit 1
+end
+case data-allows-5-0-1
+run signal 10
+end
+case data-allows-5-0-2
+run signal 10
+end
+case data-allows-5-5-0
+run exit 0 d0
+end
+case data-allows-5-5-1
+run signal 10
+end
+case data-allows-5-5-2
+run exit 0
+end
+case data-allows-5-7-0
+run exit 0 d0
+end
+case data-allows-5-7-1
+run signal 10
+end
+case data-allows-5-7-2
+run exit 0
+end
+case text-allows-5-0
+run exit 0 cffaedfe
+end
+case text-allows-5-1
+run signal 10
+end
+case text-allows-5-2
+run exit 0
+end
+case data-allows-6-0-0
+run exit 1
+end
+case data-allows-6-0-1
+run signal 10
+end
+case data-allows-6-0-2
+run signal 10
+end
+case data-allows-6-6-0
+run exit 1
+end
+case data-allows-6-6-1
+run signal 10
+end
+case data-allows-6-6-2
+run signal 10
+end
+case data-allows-6-7-0
+run exit 1
+end
+case data-allows-6-7-1
+run signal 10
+end
+case data-allows-6-7-2
+run signal 10
+end
+case text-allows-6-0
+run signal 9
+end
+case text-allows-6-1
+run signal 9
+end
+case text-allows-6-2
+run signal 9
+end
+case data-allows-7-0-0
+run exit 1
+end
+case data-allows-7-0-1
+run signal 10
+end
+case data-allows-7-0-2
+run signal 10
+end
+case data-allows-7-7-0
+run exit 0 d0
+end
+case data-allows-7-7-1
+run exit 0
+end
+case data-allows-7-7-2
+run exit 0
+end
+case text-allows-7-0
+run exit 0 cffaedfe
+end
+case text-allows-7-1
+run exit 0
+end
+case text-allows-7-2
+run exit 0
+end
+case text-at-most-0
+run signal 10
+end
+case text-at-most-1
+run signal 10
+end
+case text-at-most-4
+run signal 10
+end
+case text-at-most-5
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case text-at-most-fffffff7
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case data-allows-more-bits
+run signal 9
+end
+case zeros-allow-0-0-0
+run exit 1
+end
+case zeros-allow-0-0-1
+run signal 10
+end
+case zeros-allow-0-7-0
+run exit 1
+end
+case zeros-allow-0-7-1
+run signal 10
+end
+case zeros-allow-1-1-0
+run exit 0 00
+end
+case zeros-allow-1-1-1
+run signal 10
+end
+case zeros-allow-1-7-0
+run exit 0 00
+end
+case zeros-allow-1-7-1
+run signal 10
+end
+case zeros-allow-2-2-0
+run exit 1
+end
+case zeros-allow-2-2-1
+run signal 10
+end
+case zeros-allow-2-7-0
+run exit 1
+end
+case zeros-allow-2-7-1
+run signal 10
+end
+case zeros-allow-3-3-0
+run exit 0 00
+end
+case zeros-allow-3-3-1
+run exit 0
+end
+case zeros-allow-3-7-0
+run exit 0 00
+end
+case zeros-allow-3-7-1
+run exit 0
+end
+case zeros-allow-4-4-0
+run exit 1
+end
+case zeros-allow-4-4-1
+run signal 10
+end
+case zeros-allow-4-7-0
+run exit 1
+end
+case zeros-allow-4-7-1
+run signal 10
+end
+case zeros-allow-5-5-0
+run exit 0 00
+end
+case zeros-allow-5-5-1
+run signal 10
+end
+case zeros-allow-5-7-0
+run exit 0 00
+end
+case zeros-allow-5-7-1
+run signal 10
+end
+case zeros-allow-6-6-0
+run exit 1
+end
+case zeros-allow-6-6-1
+run signal 10
+end
+case zeros-allow-6-7-0
+run exit 1
+end
+case zeros-allow-6-7-1
+run signal 10
+end
+case zeros-allow-7-7-0
+run exit 0 00
+end
+case zeros-allow-7-7-1
+run exit 0
+end
+case data-allows-3-of-1-0
+run exit 0 d0
+end
+case data-allows-3-of-1-1
+run signal 10
+end
+case data-allows-3-of-1-2
+run signal 10
+end
+case data-allows-3-of-2-0
+run exit 1
+end
+case data-allows-3-of-2-1
+run signal 10
+end
+case data-allows-3-of-2-2
+run signal 10
+end
+case data-allows-5-of-1-0
+run exit 0 d0
+end
+case data-allows-5-of-1-1
+run signal 10
+end
+case data-allows-5-of-1-2
+run signal 10
+end
+case data-allows-5-of-4-0
+run exit 1
+end
+case data-allows-5-of-4-1
+run signal 10
+end
+case data-allows-5-of-4-2
+run signal 10
+end
+case data-allows-7-of-3-0
+run exit 0 d0
+end
+case data-allows-7-of-3-1
+run exit 0
+end
+case data-allows-7-of-3-2
+run signal 10
+end
+case data-allows-7-of-5-0
+run exit 0 d0
+end
+case data-allows-7-of-5-1
+run signal 10
+end
+case data-allows-7-of-5-2
+run exit 0
+end
+case data-bit-3-now
+run signal 9
+end
+case data-bit-3-now-whole
+run exit 0 d0
+end
+case data-bit-3-most
+run signal 9
+end
+case data-bit-3-most-whole
+run exit 0 d0
+end
+case data-bit-3-both
+run signal 9
+end
+case data-bit-3-both-whole
+run exit 0 d0
+end
+case data-bit-4-now
+run signal 9
+end
+case data-bit-4-now-whole
+run exit 0 d0
+end
+case data-bit-4-most
+run signal 9
+end
+case data-bit-4-most-whole
+run exit 0 d0
+end
+case data-bit-4-both
+run signal 9
+end
+case data-bit-4-both-whole
+run exit 0 d0
+end
+case data-bit-5-now
+run signal 9
+end
+case data-bit-5-now-whole
+run exit 0 d0
+end
+case data-bit-5-most
+run signal 9
+end
+case data-bit-5-most-whole
+run exit 0 d0
+end
+case data-bit-5-both
+run signal 9
+end
+case data-bit-5-both-whole
+run exit 0 d0
+end
+case data-bit-6-now
+run exit 0 d0
+end
+case data-bit-6-now-whole
+run exit 0 d0
+end
+case data-bit-6-most
+run exit 0 d0
+end
+case data-bit-6-most-whole
+run exit 0 d0
+end
+case data-bit-6-both
+run exit 0 d0
+end
+case data-bit-6-both-whole
+run exit 0 d0
+end
+case data-bit-7-now
+run signal 9
+end
+case data-bit-7-now-whole
+run exit 0 d0
+end
+case data-bit-7-most
+run signal 9
+end
+case data-bit-7-most-whole
+run exit 0 d0
+end
+case data-bit-7-both
+run signal 9
+end
+case data-bit-7-both-whole
+run exit 0 d0
+end
+case data-bit-8-now
+run signal 9
+end
+case data-bit-8-now-whole
+run exit 0 d0
+end
+case data-bit-8-most
+run signal 9
+end
+case data-bit-8-most-whole
+run exit 0 d0
+end
+case data-bit-8-both
+run signal 9
+end
+case data-bit-8-both-whole
+run exit 0 d0
+end
+case data-bit-16-now
+run signal 9
+end
+case data-bit-16-now-whole
+run exit 0 d0
+end
+case data-bit-16-most
+run signal 9
+end
+case data-bit-16-most-whole
+run exit 0 d0
+end
+case data-bit-16-both
+run signal 9
+end
+case data-bit-16-both-whole
+run exit 0 d0
+end
+case data-bit-31-now
+run signal 9
+end
+case data-bit-31-now-whole
+run exit 0 d0
+end
+case data-bit-31-most
+run signal 9
+end
+case data-bit-31-most-whole
+run exit 0 d0
+end
+case data-bit-31-both
+run signal 9
+end
+case data-bit-31-both-whole
+run exit 0 d0
+end
+case data-file-over-page
+run exit 1 d0d1d2d3e0e1e2e3e4e5e6e7e8e9eaebecedeeefe0e1e2e3e4e5e6e7e8e9eaebecedeeef0000000000000000
+end
+case data-file-over-byte
+run exit 1 d0d1d2d3e0e1e2e3e4e5e6e7e8e9eaebecedeeefe0e1e2e3e4e5e6e7e8e9eaebecedeeef0000000000000000
+end
+case data-file-over-one-less
+run exit 1 d0d1d2d3e0e1e2e3e4e5e6e7e8e9eaebecedeeefe0e1e2e3e4e5e6e7e8e9eaebecedeeef0000000000000000
+end
+case reach-below
+run exit 1
+end
+case reach-after
+run exit 1
+end
+case reach-zero
+run exit 1
+end
+case reach-across
+run exit 1
+end
+case reach-store-after
+run signal 11
+end
+case reach-store-zero
+run signal 11
+end
+case reach-store-last
+run exit 0
+end
+case reach-call-zero
+run signal 11
+end
+case reach-store-high
+run signal 11
+end
+case file-size-0
+run errno 8
+end
+case file-size-4
+run errno 8
+end
+case file-size-1b
+run signal 9
+end
+case file-size-1c
+run signal 9
+end
+case file-size-1f
+run signal 9
+end
+case file-size-20
+run signal 9
+end
+case file-size-190
+run signal 9
+end
+case file-size-1000
+run signal 9
+end
+case file-size-1050
+run signal 9
+end
+case file-size-1fff
+run signal 9
+end
+case file-size-2000
+run signal 9
+end
+case file-size-200f
+run signal 9
+end
+case file-size-2010
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedf000000000000000000000000000000000000000000000000
+end
+case file-size-2018
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d700000000000000000000000000000000
+end
+case data-file-bss-page
+run exit 0 000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+end
+case data-file-whole
+run exit 0 00000000000000000000000000000000e0e1e2e3e4e5e6e7e8e9eaebecedeeefe0e1e2e3e4e5e6e7e8e9eaebecedeeef000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+end
+case data-file-page-and-byte
+run exit 0 00000000000000000000000000000000e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+end
+case start-none
+run signal 9
+end
+case start-twice
+run signal 9
+end
+case start-at-zero
+run signal 9
+end
+case start-at-header
+run signal 11
+end
+case start-at-last
+run signal 10
+end
+case start-at-after-text
+run signal 9
+end
+case start-at-after-all
+run signal 9
+end
+case start-at-page-zero
+run signal 9
+end
+case start-at-high
+run signal 9
+end
+case start-state-1-16
+run signal 9
+end
+case start-state-4-40
+run signal 9
+end
+case start-state-4-44
+run signal 9
+end
+case start-state-4-0
+run signal 9
+end
+case start-state-5-34
+run signal 9
+end
+case start-state-6-42
+run signal 9
+end
+case start-state-7-44
+run signal 9
+end
+case start-state-44-46
+run signal 9
+end
+case start-state-99-42
+run signal 9
+end
+case start-two-states
+run signal 9
+end
+case start-state-cut
+run signal 9
+end
+case start-states-last-good
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case start-states-last-bad
+run signal 9
+end
+case start-states-last-zero
+run signal 9
+end
+case start-states-stack-first
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case start-states-stack-last
+run signal 9
+end
+case start-state-none
+run signal 9
+end
+case start-state-half
+run signal 9
+end
+case start-stack-data
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case start-stack-uneven
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case start-stack-nowhere
+run signal 9
+end
+case start-stack-beyond
+run signal 9
+end
+case start-main
+run signal 9
+end
+case start-main-and-thread
+run signal 9
+end
+case start-thread-and-main
+run signal 9
+end
+case start-first
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-uuid
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-uuid-short
+run signal 9
+end
+case with-uuid-long
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-minimum-version
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-minimum-version-short
+run signal 9
+end
+case with-build-version
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-build-version-short
+run signal 9
+end
+case with-build-version-future
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-build-version-ios
+run signal 9
+end
+case with-linker
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-linker-outside
+run signal 9
+end
+case with-signature-empty
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-signature-wrong
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-signature-outside
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-signature-short
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-encryption-none
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-encryption-32
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-encryption-short
+run signal 9
+end
+case with-encryption-kind
+run signal 9
+end
+case with-encryption-nothing
+run signal 9
+end
+case with-platform-0
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-platform-3
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-platform-4
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-platform-5
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-platform-6
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-platform-7
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-platform-8
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-platform-9
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-platform-10
+run signal 9
+end
+case with-platform-11
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-platform-12
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-platform-13
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-platform-99
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-platform-4294967295
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-minimum-version-25
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-minimum-version-2f
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-minimum-version-30
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-linker-none
+run signal 9
+end
+case with-linker-open
+run signal 9
+end
+case with-linker-short
+run signal 9
+end
+case with-segment-32
+run signal 9
+end
+case with-segment-short
+run signal 9
+end
+case with-both-versions
+run signal 9
+end
+case with-linker-twice
+run signal 9
+end
+case with-linker-flags-4
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case with-linker-flags-85
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case fat-one
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case fat-arm-first
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case fat-arm-only
+run errno 86
+end
+case fat-high-first
+run exit 0 cffaedfe07000001
+end
+case fat-high-last
+run exit 0 cffaedfe07000001
+end
+case fat-twice
+run errno 88
+end
+case fat-overlap
+run errno 88
+end
+case fat-over-table
+run errno 88
+end
+case fat-none
+run errno 86
+end
+case fat-many
+run errno 88
+end
+case fat-uneven
+run signal 9
+end
+case fat-half-page
+run signal 9
+end
+case fat-one-page
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case fat-too-long
+run errno 88
+end
+case fat-too-short
+run signal 9
+end
+case fat-exact
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case fat-wraps
+run errno 88
+end
+case fat-other-inside
+run errno 86
+end
+case fat-other-subtype
+run errno 86
+end
+case fat-wide
+run errno 8
+end
+case fat-swapped
+run errno 8
+end
+case fat-beyond
+run errno 88
+end
+case fat-rows-full
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case fat-rows-over
+run errno 88
+end
+case fat-rows-touches
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case fat-rows-reaches
+run errno 88
+end
+case fat-rows-in-first
+run errno 88
+end
+case fat-slices-touch
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case fat-slices-touch-back
+run exit 0 cffaedfed0d1d2d3d4d5d6d7c3d9dadbdcdddedfd0d1d2d3d4d5d6d7d8d9dadbdcdddedf0000000000000000
+end
+case fat-slices-overlap-end
+run errno 88
+end
+case fat-slices-overlap-back
+run errno 88
+end
+case fat-slices-same
+run errno 88
+end
+case fat-in-fat
+run errno 8
+end
+done

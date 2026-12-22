@@ -44,6 +44,7 @@ pub(super) mod nls;
 pub(super) mod nls_table;
 pub(super) mod objects;
 pub(super) mod open;
+pub(in crate::win) mod lookup;
 pub mod path;
 pub(super) mod pointer;
 pub(super) mod priority;
@@ -121,6 +122,8 @@ pub struct Kernel32 {
     pub(in crate::win) console: console::Console,
     /// `SetUnhandledExceptionFilter` で置いた関数 (0 は無し)。
     pub(in crate::win) top_filter: u32,
+    /// ベクタ化された例外のハンドラと続ける時のハンドラ。
+    pub(in crate::win) vectored: seh::vectored::Vectored,
     /// プロセスのヒープと `HeapCreate` で作ったヒープ。
     pub(in crate::win) heaps: heap::Heaps,
     /// Global と Local のメモリの動かせるブロック。
@@ -129,6 +132,8 @@ pub struct Kernel32 {
     pub(in crate::win) atoms: atoms::Atoms,
     /// 読み込み中の初期化ファイルの問い合わせ (kome の要求から)。
     pub(in crate::win) profile_reads: BTreeMap<kome::IoId, inifile::Query>,
+    /// 中身を読んでいるファイルの写像 (kome の要求から)。
+    pub(in crate::win) section_reads: mapping::SectionReads,
     /// 読み込み中の子の実行ファイル (要求の番号ごと、[`crate::win::Whole::Image`])。
     pub(in crate::win) launches: BTreeMap<kome::IoId, child::Launch>,
 }
@@ -166,10 +171,12 @@ impl Kernel32 {
             environment: environ::Environment::default(),
             console: console::Console::default(),
             top_filter: 0,
+            vectored: seh::vectored::Vectored::new(),
             heaps: heap::Heaps::default(),
             globals: global::Globals::default(),
             atoms: atoms::Atoms::default(),
             profile_reads: BTreeMap::new(),
+            section_reads: mapping::SectionReads::new(),
             launches: BTreeMap::new(),
         }
     }

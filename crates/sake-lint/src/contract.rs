@@ -16,7 +16,7 @@ pub(crate) const CONTRACTS_MD: &str = "docs/contracts.md";
 const LEDGER: &str = "docs/invariants.toml";
 
 /// 契約を求める範囲: 製品の crate。試験・検査・計測・lint の crate は外す。
-pub(crate) const SCOPE: [&str; 14] = [
+pub(crate) const SCOPE: [&str; 16] = [
     "crates/sake/src/",
     "crates/sake-cli/src/",
     "crates/sake-cpu/src/",
@@ -26,11 +26,13 @@ pub(crate) const SCOPE: [&str; 14] = [
     "crates/sake-host-native/src/",
     "crates/sake-jit/src/",
     "crates/sake-image/src/",
+    "crates/sake-macho/src/",
     "crates/sake-mpeg1/src/",
     "crates/sake-node/src/",
     "crates/sake-ssa/src/",
     "crates/sake-wasm/src/",
     "crates/sake-wasmi/src/",
+    "crates/sake-win16/src/",
 ];
 
 /// 範囲の中の、試験と証明でないファイル。

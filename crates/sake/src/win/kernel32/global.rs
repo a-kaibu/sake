@@ -480,6 +480,53 @@ fn free(ctx: &mut Ctx<'_, '_, Kernel32>, family: Family, handle: u32) -> Result<
     Ok(Reply::Return(0))
 }
 
+/// 手の指すブロックの中身の場所と大きさ (クリップボードが読み書きする)。
+///
+/// # 契約
+/// - 拒む: [`target`] の拒む手、捨てたブロックなら `End`
+/// - 後: 固定のブロックか動かせるブロックの、中身の場所と頼まれた大きさ @test(sake::guests clipboard::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<(u32, u32), End>)]
+pub(in crate::win) fn block_contents(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<(u32, u32), End> {
+    let block = contents(ctx, api, handle)?;
+    if block.at == 0 { Err(unsupported(api, Kernel32Case::DiscardedMoveableBlock)) } else { Ok((block.at, block.size)) }
+}
+
+/// 手が動かせるブロックか。
+///
+/// # 契約
+/// - 拒む: [`target`] の拒む手なら `End`
+/// - 後: 動かせるブロックなら真、固定のブロックなら偽 @test(sake::guests clipboard::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<bool, End>)]
+pub(in crate::win) fn is_moveable(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<bool, End> {
+    match target(ctx, api, handle)? {
+        Target::Fixed => Ok(false),
+        Target::Moveable(_) => Ok(true),
+    }
+}
+
+/// `bytes` バイトの動かせるブロックを `GlobalAlloc(GMEM_MOVEABLE)` と同じく取る。
+///
+/// # 契約
+/// - 拒む: ヒープを足す途中で止まれば `End`
+/// - 後: 手と中身の場所。取れなければ `None` (最後のエラーは ERROR_NOT_ENOUGH_MEMORY) @test(sake::guests clipboard2::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — [`alloc`] と同じ
+///
+/// 篩型で絞らない: 大きさはどの値でも (取れなければ `None`)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, &str, u32) -> Result<Option<(u32, u32)>, End>)]
+pub(in crate::win) fn alloc_moveable(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, bytes: u32) -> Result<Option<(u32, u32)>, End> {
+    match alloc(ctx, Family::Global, MOVEABLE, bytes)? {
+        Reply::Return(0) => Ok(None),
+        Reply::Return(handle) => block_contents(ctx, api, handle).map(|(at, _)| Some((handle, at))),
+        Reply::Return64(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) => Err(crate::win::state("GlobalAlloc の答え")),
+    }
+}
+
 /// 流れ (CreateStreamOnHGlobal) が読み書きするブロックの今の中身。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Contents {

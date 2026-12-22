@@ -281,6 +281,9 @@ fn unlisted_tests(report: &mut Report, listed: &[&str], path: &str, text: &str, 
     }
 }
 
+/// CI の一つの試験の上限 (手元の 30 秒の三倍)。
+const CI_LIMIT: &str = "slow-timeout = { period = \"10s\", terminate-after = 9 }";
+
 /// 試験の時間の予算: 一つの試験の上限、全体の予算、走る試験の一覧。
 pub fn test_budget(repo: &Repo, report: &mut Report) {
     let nextest = repo.text(NEXTEST);
@@ -288,6 +291,10 @@ pub fn test_budget(repo: &Repo, report: &mut Report) {
         let section = nextest.split(profile).nth(1).map_or("", |rest| rest.split("\n[").next().unwrap_or(""));
         if !section.contains("terminate-after") {
             report.add(NEXTEST, 1, format!("{profile} に一つの試験の上限 (slow-timeout の terminate-after) が無い"));
+        }
+        // CI の機械の速さの差 (二倍) で、手元の上限に収まる試験を落とさない。
+        if profile == "[profile.ci]" && !section.contains(CI_LIMIT) {
+            report.add(NEXTEST, 1, format!("{profile} の一つの試験の上限が `{CI_LIMIT}` でない (遅い機械に当たると、正しい試験が時間切れになる)"));
         }
         // CPU の数より多く並べると、CPU を使う試験が互いを遅くする (CI で 6 つ並べて 56 秒から 99 秒)。
         if section.contains("test-threads") {
@@ -367,6 +374,7 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
     check: test_budget,
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
+        |repo| repo.edit(".config/nextest.toml", |text| text.replace("terminate-after = 9", "terminate-after = 3")),
         |repo| repo.append("scripts/ci/test.sh", "if [ \"$elapsed\" -gt 60 ]; then\n    exit 1\nfi\n"),
         |repo| repo.append("scripts/ci/test.sh", "(( SECONDS > 90 )) && exit 1\n"),
         |repo| repo.edit(CI, |text| text.replace("run: scripts/ci/bench.sh", "run: echo bench")),
