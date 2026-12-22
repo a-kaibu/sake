@@ -5,12 +5,14 @@
  *
  * - map.<種類>: MapVirtualKeyExW の 0 でない答え (符号は 0 から 0x1FF と、0xE000・0xE100 から 256 ずつ)。
  *   map.<種類>.others: MapVirtualKeyA・MapVirtualKeyW・MapVirtualKeyExA の答えが MapVirtualKeyExW と違う数。
+ *   map.<種類>.failed: 最後のエラーを変えた符号の数と、最初と最後。
  * - scan.w・scan.a: 0xFFFF でない答えの「字:答え」。scan.*.others: Ex の答えが違う数。
  * - chars.<状態>: キーの状態ごとに、文字になる全ての仮想キーの「キー:文字」(状態は 1 Shift・2 Ctrl・4 Alt・8 Caps Lock
  *   の和)。chars.<状態>.others: ToAscii・ToAsciiEx・ToUnicodeEx が ToUnicode と違う数。
  * - name.<ビット>: 走査コードごとの名前 (ビットは 1 拡張キー・2 左右を区別しない印)。names.others: A と W が違う数。
+ * - packet.*: VK_PACKET と離した印の、ToUnicodeEx と ToAscii の答え。
  * - text.*: 長さと答えと最後のエラー。
- * - list.*・activate.*: 配列の一覧と、配列の切り替え。
+ * - list.*・activate.*: 配列の一覧と、配列の切り替え (activate.focus.*: 焦点のあるウィンドウへ届いたメッセージの数)。
  */
 #include "out.h"
 
@@ -36,6 +38,26 @@ IMPORT int WINAPI GetKeyNameTextW(LONG key, WCHAR *text, int size);
 IMPORT int WINAPI GetKeyboardLayoutList(int count, HANDLE *list);
 IMPORT HANDLE WINAPI ActivateKeyboardLayout(HANDLE layout, UINT flags);
 IMPORT HANDLE WINAPI GetKeyboardLayout(DWORD thread);
+
+typedef struct {
+    UINT style;
+    LONG(WINAPI *procedure)(HANDLE window, UINT message, DWORD wparam, LONG lparam);
+    int class_extra;
+    int window_extra;
+    HANDLE instance;
+    HANDLE icon;
+    HANDLE cursor;
+    HANDLE background;
+    const char *menu;
+    const char *name;
+} WNDCLASSA;
+IMPORT HANDLE WINAPI GetModuleHandleA(const char *name);
+IMPORT WORD WINAPI RegisterClassA(const WNDCLASSA *kind);
+IMPORT HANDLE WINAPI CreateWindowExA(DWORD extended, const char *kind, const char *title, DWORD style, int x, int y, int width,
+                                     int height, HANDLE parent, HANDLE menu, HANDLE instance, LPVOID data);
+IMPORT LONG WINAPI DefWindowProcA(HANDLE window, UINT message, DWORD wparam, LONG lparam);
+IMPORT HANDLE WINAPI SetFocus(HANDLE window);
+IMPORT BOOL WINAPI DestroyWindow(HANDLE window);
 
 #define MARK 1234u
 #define VK_SHIFT 0x10u
@@ -85,16 +107,25 @@ static void maps(void) {
     UINT type;
     for (type = 0; type < 7; type++) {
         DWORD others = 0;
+        DWORD failed = 0;
+        DWORD first = 0;
+        DWORD last = 0;
         DWORD base;
         put("map.");
         digit(type);
         put("=");
-        SetLastError(MARK);
         for (base = 0; base < 4; base++) {
             DWORD low;
             for (low = 0; low < 256; low++) {
                 UINT code = bases[base] + low;
-                UINT value = MapVirtualKeyExW(code, type, layout);
+                UINT value;
+                SetLastError(MARK);
+                value = MapVirtualKeyExW(code, type, layout);
+                if (GetLastError() != MARK) {
+                    first = failed == 0 ? code : first;
+                    last = code;
+                    failed++;
+                }
                 if (value != 0) {
                     pair(code, value);
                     if (value > 0xFFFFu) {
@@ -108,7 +139,10 @@ static void maps(void) {
             }
         }
         put("\r\n");
-        result("map.others", others);
+        line("map.others", others);
+        line("map.failed", failed);
+        line("map.failed.first", first);
+        line("map.failed.last", last);
     }
     SetLastError(MARK);
     result("map.big", MapVirtualKeyW(0x10041u, 0));
@@ -188,6 +222,36 @@ static void chars(void) {
     }
 }
 
+/* 文字を走査コードで運ぶ仮想キー (VK_PACKET) と、離した印のある走査コード。 */
+static void packet(const char *name, UINT vk, UINT scan, BYTE ctrl, int len) {
+    BYTE keys[256];
+    WCHAR wide[4] = {0xCCCC, 0xCCCC, 0xCCCC, 0xCCCC};
+    WORD ascii = 0xCCCC;
+    DWORD i;
+    for (i = 0; i < 256; i++) {
+        keys[i] = 0;
+    }
+    keys[VK_CONTROL] = ctrl;
+    put("packet.");
+    put(name);
+    SetLastError(MARK);
+    result(".wide", (DWORD)ToUnicodeEx(vk, scan, keys, wide, len, 0, layout));
+    put("packet.");
+    put(name);
+    put(".text=");
+    for (i = 0; i < 4; i++) {
+        put_unit(wide[i]);
+        put(" ");
+    }
+    put("\r\npacket.");
+    put(name);
+    SetLastError(MARK);
+    result(".narrow", (DWORD)ToAscii(vk, scan, keys, &ascii, 0));
+    put("packet.");
+    put(name);
+    line(".ascii", ascii);
+}
+
 static void names(void) {
     DWORD bits;
     DWORD others = 0;
@@ -254,6 +318,38 @@ static void sized(const char *name, LONG key, int size) {
     result("got", (DWORD)got);
 }
 
+/* 配列を切り替えるときに、焦点のある隠れたウィンドウへ届くメッセージ。 */
+static DWORD received;
+
+static LONG WINAPI procedure(HANDLE window, UINT message, DWORD wparam, LONG lparam) {
+    if (received != 0xFFFFFFFFu) {
+        received++;
+        line("activate.message", message);
+        line("activate.wparam", wparam);
+        line("activate.lparam", (DWORD)lparam);
+    }
+    return DefWindowProcA(window, message, wparam, lparam);
+}
+
+static void focused(void) {
+    static WNDCLASSA kind;
+    HANDLE window;
+    received = 0xFFFFFFFFu;
+    kind.procedure = procedure;
+    kind.instance = GetModuleHandleA(NULL);
+    kind.name = "keynames";
+    RegisterClassA(&kind);
+    window = CreateWindowExA(0, "keynames", "keynames", 0x80000000u, 0, 0, 10, 10, NULL, NULL, kind.instance, NULL);
+    SetFocus(window);
+    received = 0;
+    line("activate.focus.same", (DWORD)ActivateKeyboardLayout(layout, 0));
+    line("activate.focus.process", (DWORD)ActivateKeyboardLayout(layout, 0x100));
+    line("activate.focus.reset", (DWORD)ActivateKeyboardLayout(layout, 0x40000000u));
+    line("activate.focus.received", received);
+    received = 0xFFFFFFFFu;
+    DestroyWindow(window);
+}
+
 static void layouts(void) {
     HANDLE list[8];
     int count;
@@ -290,6 +386,8 @@ static void layouts(void) {
     result("activate.unknown", (DWORD)ActivateKeyboardLayout((HANDLE)0x12345678u, 0));
     SetLastError(MARK);
     result("activate.flags", (DWORD)ActivateKeyboardLayout(layout, 0x40000000u));
+    SetLastError(MARK);
+    result("activate.short", (DWORD)ActivateKeyboardLayout((HANDLE)0x0409u, 0));
     line("layout.after", (DWORD)GetKeyboardLayout(0));
 }
 
@@ -310,9 +408,24 @@ void entry(void) {
     sized("ctrl.one", 0x001D0000, 1);
     sized("ctrl.zero", 0x001D0000, 0);
     sized("ctrl.minus", 0x001D0000, -1);
-    sized("none", 0x007F0000, 8);
+    sized("ctrl.least", 0x001D0000, (int)0x80000000u);
+    sized("nothing", 0x00780000, 8);
+    sized("nothing.one", 0x00780000, 1);
+    sized("nothing.zero", 0x00780000, 0);
+    sized("nothing.minus", 0x00780000, -1);
     sized("low", 0x001E1234, 8);
     sized("high", (LONG)0xC01E0001u, 8);
+    packet("kana", 0xE7, 0x3042, 0, 4);
+    packet("a", 0xE7, 0x0061, 0, 4);
+    packet("accent", 0xE7, 0x00E9, 0, 4);
+    packet("up", 0xE7, 0x8061, 0, 4);
+    packet("wide", 0xE7, 0x10061, 0, 4);
+    packet("ctrl", 0xE7, 0x0061, 0x80, 4);
+    packet("one", 0xE7, 0x0061, 0, 1);
+    packet("a.up", 'A', 0x801E, 0, 4);
+    packet("a.one", 'A', 0x001E, 0, 1);
+    packet("dead.scan", 'A', 0x3042, 0, 4);
     layouts();
+    focused();
     ExitProcess(42);
 }

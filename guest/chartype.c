@@ -4,7 +4,7 @@
  *
  * - <関数>.a=...: 256 バイトの答えが 0 でないバイトのビット (下位のバイトから 32 ずつ 8 語)。<関数>.a.values: 0 でない答えの OR。
  *   <関数>.a.high: 引数の上位の 24 ビットに 0x123456 を足しても同じ答えだった数 (256 のうち)。
- * - alpha.w.*: IsCharAlphaW が、GetStringTypeW(CT_CTYPE1) の C1_ALPHA (0x100) と違う単位の数と、違った単位。
+ * - alpha.w.others: IsCharAlphaW の答えが、GetStringTypeW(CT_CTYPE1) の C1_ALPHA (0x100) と違う単位の範囲。
  * - next.<前>: CharNextW が文字列 <前><単位>b で進む数が 1 でない単位の範囲 (前が無ければ単位から始める)。start>end:進む数。
  * - prev.<前>: CharPrevW が文字列 <前><単位>b の b の位置から戻る数が 1 でない単位の範囲。
  * - next.marks・prev.marks: 結合文字の続く文字列の、全ての位置から進む・戻る数。
@@ -112,37 +112,6 @@ static void bytes(const char *name, BYTE_KIND kind) {
     line(".a.high", same);
 }
 
-static void wide_alpha(void) {
-    DWORD unit;
-    DWORD values = 0;
-    DWORD other = 0;
-    DWORD high = 0;
-    SetLastError(MARK);
-    for (unit = 0; unit < 0x10000u; unit++) {
-        WCHAR one = (WCHAR)unit;
-        unsigned short type = 0;
-        DWORD got = (DWORD)IsCharAlphaW(unit);
-        GetStringTypeW(CT_CTYPE1, &one, 1, &type);
-        values |= got;
-        if ((got != 0) != ((type & C1_ALPHA) != 0)) {
-            other++;
-            if (other <= 64) {
-                put("alpha.w.other=");
-                put_unit(unit);
-                put(":");
-                put_hex(type);
-                put("\r\n");
-            }
-        }
-        if ((DWORD)IsCharAlphaW(unit | 0x12340000u) == got) {
-            high++;
-        }
-    }
-    result("alpha.w.values", values);
-    line("alpha.w.others", other);
-    line("alpha.w.high", high);
-}
-
 /* 値が 1 でない単位の範囲を書く。 */
 static DWORD run_start;
 static DWORD run_value;
@@ -167,6 +136,29 @@ static void run_step(DWORD unit, DWORD value) {
         run_start = unit;
         run_value = value;
     }
+}
+
+static void wide_alpha(void) {
+    DWORD unit;
+    DWORD values = 0;
+    DWORD high = 0;
+    put("alpha.w.others=");
+    SetLastError(MARK);
+    for (unit = 0; unit < 0x10000u; unit++) {
+        WCHAR one = (WCHAR)unit;
+        unsigned short type = 0;
+        DWORD got = (DWORD)IsCharAlphaW(unit);
+        GetStringTypeW(CT_CTYPE1, &one, 1, &type);
+        values |= got;
+        run_step(unit, (got != 0) != ((type & C1_ALPHA) != 0) ? 0u : 1u);
+        if ((DWORD)IsCharAlphaW(unit | 0x12340000u) == got) {
+            high++;
+        }
+    }
+    run_flush(0x10000u);
+    put("\r\n");
+    result("alpha.w.values", values);
+    line("alpha.w.high", high);
 }
 
 static void moves(const char *name, DWORD before, DWORD count) {
@@ -354,9 +346,7 @@ void entry(void) {
     positions("empty", empty, 2);
     page("acp", 0, 0);
     page("oem", 1, 0);
-    page("mac", 2, 0);
     page("thread", 3, 0);
-    page("symbol", 42, 0);
     page("p437", 437, 0);
     page("p932", 932, 0);
     page("p932.flags", 932, 1);
@@ -366,11 +356,6 @@ void entry(void) {
     page("p1252", 1252, 0);
     page("p1361", 1361, 0);
     page("p20932", 20932, 0);
-    page("p50220", 50220, 0);
-    page("p51932", 51932, 0);
-    page("p54936", 54936, 0);
-    page("p65001", 65001, 0);
-    page("p9999", 9999, 0);
     buff("lowerbuff", CharLowerBuffW, LCMAP_LOWERCASE);
     buff("upperbuff", CharUpperBuffW, LCMAP_UPPERCASE);
     ExitProcess(42);

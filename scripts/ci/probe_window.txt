@@ -1,1 +1,1 @@
-chartype keynames
+chartype keynames charpages
