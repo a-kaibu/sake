@@ -203,6 +203,23 @@ fn in_order(body: &str, steps: &[&str]) -> bool {
     }))
 }
 
+/// 試験のジョブは、選んだ試験の crate だけを作り、sake を一度だけコンパイルする。
+fn built_once(repo: &Repo, report: &mut Report) {
+    if !in_order(repo.text("scripts/ci/test.sh"), &HOST_APART) {
+        report.add("scripts/ci/test.sh", 1, "試験の build.rs の依存を、試験の使う同じ crate と別に作らないか、cargo ごとに違う設定を渡す (選んだ試験と doctest の組み合わせで作り方が変わり、sake の全てをもう一度作って 77 秒かかる)");
+    }
+    for (path, line) in PICKED {
+        if !repo.text(path).contains(line) {
+            report.add(path, 1, "選んだ試験のある crate だけを作らない (`--workspace --lib` は、選んでいない全ての crate の単体試験まで作る)");
+        }
+    }
+    for (path, line) in ONCE {
+        if !repo.text(path).contains(line) {
+            report.add(path, 1, "sake の単体試験を、試験の実行ファイルとして作る (sake の全てを二度コンパイルし、PR の試験が 40 秒長くなる)");
+        }
+    }
+}
+
 /// 変えた所だけを走らせる CI と、毎朝の全件の約束。
 pub fn changed_only(repo: &Repo, report: &mut Report) {
     let ci = repo.text(CI);
@@ -249,19 +266,7 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
             report.add(path, 1, why);
         }
     }
-    if !in_order(repo.text("scripts/ci/test.sh"), &HOST_APART) {
-        report.add("scripts/ci/test.sh", 1, "試験の build.rs の依存を、試験の使う同じ crate と別に作らないか、cargo ごとに違う設定を渡す (選んだ試験と doctest の組み合わせで作り方が変わり、sake の全てをもう一度作って 77 秒かかる)");
-    }
-    for (path, line) in PICKED {
-        if !repo.text(path).contains(line) {
-            report.add(path, 1, "選んだ試験のある crate だけを作らない (`--workspace --lib` は、選んでいない全ての crate の単体試験まで作る)");
-        }
-    }
-    for (path, line) in ONCE {
-        if !repo.text(path).contains(line) {
-            report.add(path, 1, "sake の単体試験を、試験の実行ファイルとして作る (sake の全てを二度コンパイルし、PR の試験が 40 秒長くなる)");
-        }
-    }
+    built_once(repo, report);
     if ["windows", "sake-windows"].iter().any(|name| !job(ci, name).split_once("    steps:\n").is_some_and(|(settings, _)| settings.contains(UTF8))) {
         report.add(CI, 1, "Windows のジョブの全ての段の Python を UTF-8 にしない (PYTHONUTF8、既定の 1252 は日本語の行で落ちる)");
     }
