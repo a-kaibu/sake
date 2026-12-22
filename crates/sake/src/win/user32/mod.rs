@@ -806,7 +806,7 @@ impl User {
             }
         }
         self.desktop.forget(hwnd);
-        self.dcs.retain(|_, dc| dc.hwnd != hwnd);
+        self.dcs.forget(hwnd);
         if let Some(menu) = &window.menu {
             self.menus.destroy(menu.handle);
         }

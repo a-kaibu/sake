@@ -4,7 +4,7 @@ cases! {
     /// dsound の、扱わない使い方。
     DsoundCase, Dsound {
         AlgorithmOnVersion7 = "版 7 の装置への 3D の算法の GUID のある DSBUFFERDESC",
-        BufferDescNot0x14 = "0x14 でも 0x24 でもない DSBUFFERDESC の大きさ",
+        BufferDescSize = "0x14 でも 0x24 でもない DSBUFFERDESC の大きさ",
         CapsTooSmall = "DSCAPS より小さい大きさ",
         Ctrl3dAlgorithm = "DSBCAPS_CTRL3D と 3D の算法の GUID を併せた DSBUFFERDESC",
         DuplicateNonBuffer = "バッファでないオブジェクトの複写",

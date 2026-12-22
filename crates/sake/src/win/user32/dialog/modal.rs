@@ -8,20 +8,20 @@ use kome::ThreadId;
 
 use crate::end::End;
 use crate::win::api::unsupported;
-use crate::win::callback::Then;
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::input::WM_LBUTTONDOWN;
 use crate::win::user32::control::{Control, Kind};
 use crate::win::user32::defproc::WM_DWMNCRENDERINGCHANGED;
+use crate::win::user32::msg::Dispatcher;
 use crate::win::user32::retrieve::{How, Out, Retrieve, retrieve_with};
 use crate::win::user32::seq::{self, Done, Effect, Send, Step};
 use crate::win::user32::control::button::Change;
 use crate::win::user32::{Filter, Hwnd, Message, Role, Target, TickCount, WM_QUIT, family};
 use crate::win::Reply;
 
-use super::{DM_GETDEFID, DialogStep, child_by_id, modal};
+use super::{DM_GETDEFID, child_by_id, modal};
 
 /// WM_KEYFIRST から WM_KEYLAST まで。
 const KEYS: core::ops::RangeInclusive<u32> = 0x0100..=0x0109;
@@ -77,7 +77,7 @@ pub(in crate::win::user32) fn deliver(ctx: &mut Ctx<'_, '_, User>, thread: Threa
         let steps = press(ctx.dll(), hwnd, target, message).map_err(|case| unsupported(API, case))?;
         return seq::run(ctx, thread, steps, Done::Modal(hwnd));
     }
-    match crate::win::user32::msg::dispatch(ctx, message, Then::Dialog { hwnd, step: DialogStep::Dispatched })? {
+    match crate::win::user32::msg::dispatch(ctx, message, Dispatcher::Dialog(hwnd))? {
         Reply::Return(_) => next(ctx, thread, hwnd),
         reply @ (Reply::Return64(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_)) => Ok(reply),
     }

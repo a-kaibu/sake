@@ -6,6 +6,8 @@ use crate::win::user32::User;
 use crate::win::abi::{self, Guest};
 use kome::{ProcessId, SignalMode, SignalOp, SignalSpec, ThreadId};
 
+use super::dialog::DialogStep;
+use super::paint::PaintSender;
 use super::api::{WM_CLOSE, WM_NULL, WM_USER, own_window_or_fail, send, window_or_fail};
 use super::input::{WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_LBUTTONUP};
 use super::retrieve::{How, Out, Retrieve, retrieve_with};
@@ -286,7 +288,7 @@ pub(super) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<M
 
 /// # 契約
 /// - 拒む: 登録していない TIMERPROC の WM_TIMER、または別のスレッドのウィンドウなら `End`
-/// - 後: TIMERPROC のある WM_TIMER はそれを呼ぶ。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す。MSG を読めなければ access violation
+/// - 後: TIMERPROC のある WM_TIMER はそれを呼ぶ。hwnd が 0 なら 0。無効なウィンドウは INVALID_WINDOW_HANDLE で 0。そうでなければ手続きを呼び、その値を返す (WM_PAINT は [`super::paint::painted`] の後で)。MSG を読めなければ access violation
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -294,19 +296,41 @@ pub(super) fn read_msg(ctx: &mut Ctx<'_, '_, User>, msg: u32) -> Result<Result<M
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(super) fn dispatch_message_a(ctx: &mut Ctx<'_, '_, User>, (msg,): (u32,)) -> Result<Reply, End> {
     match read_msg(ctx, msg)? {
-        Ok(message) => dispatch(ctx, message, Then::Result),
+        Ok(message) => dispatch(ctx, message, Dispatcher::Guest),
         Err(reply) => Ok(reply),
     }
 }
 
-/// メッセージ `message` を宛先の手続きへ送り、戻れば `then` へ続ける。
+/// メッセージを配った者。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dispatcher {
+    /// ゲストの DispatchMessageA。
+    Guest,
+    /// モーダルのダイアログのメッセージの輪。
+    Dialog(Hwnd),
+}
+
+impl Dispatcher {
+    /// WM_PAINT でないメッセージの手続きが戻った後の続き。
+    ///
+    /// # 契約
+    /// - 後: DispatchMessageA は手続きの結果を返し、ダイアログの輪は次のメッセージへ進む @test(sake::guests dxmenu::the_default_host_matches_windows)
+    const fn then(self) -> Then {
+        match self {
+            Dispatcher::Guest => Then::Result,
+            Dispatcher::Dialog(hwnd) => Then::Dialog { hwnd, step: DialogStep::Dispatched },
+        }
+    }
+}
+
+/// メッセージ `message` を `caller` の代わりに宛先の手続きへ送る。
 ///
 /// # 契約
 /// - 拒む: 登録していない TIMERPROC の WM_TIMER、または別のスレッドのウィンドウなら `End`
 /// - 後: [`dispatch_message_a`] の、メッセージを読んだ後の処理 @test(sake::guests dxmenu::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
-pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wparam, lparam, time: _, pt: _ }: Message, then: Then) -> Result<Reply, End> {
+pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wparam, lparam, time: _, pt: _ }: Message, caller: Dispatcher) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "DispatchMessageA";
     if message == WM_TIMER && lparam != 0 {
@@ -317,7 +341,7 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wpa
         let now = TickCount::at(ctx.now()).get();
         let args = [hwnd, WM_TIMER, wparam, now].map(Arg::Value).to_vec();
         // 手続きの EAX をそのまま返す (TIMERPROC は値を返さない型だが、Windows 実機はそうする)。
-        return Ok(Reply::Call(Callback { target: lparam, args, then }));
+        return Ok(Reply::Call(Callback { target: lparam, args, then: caller.then() }));
     }
     if hwnd == 0 {
         return Ok(Reply::Return(0));
@@ -329,6 +353,7 @@ pub(super) fn dispatch(ctx: &mut Ctx<'_, '_, User>, Message { hwnd, message, wpa
     if window.thread != at.thread {
         return Err(unsupported(API, User32Case::MessageToOtherThreadWindow));
     }
+    let then = if message == super::retrieve::WM_PAINT { Then::Painted { hwnd: Hwnd(hwnd), sender: PaintSender::Dispatch(caller) } } else { caller.then() };
     send(ctx, Hwnd(hwnd), message, Arg::Value(wparam), Arg::Value(lparam), then)
 }
 

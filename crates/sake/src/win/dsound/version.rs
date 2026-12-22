@@ -44,7 +44,7 @@ pub(super) const fn buffer8(version: Version, primary: bool) -> bool {
     }
 }
 
-/// DSBUFFERDESC の形。
+/// CreateSoundBuffer の DSBUFFERDESC の大きさへの答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DescShape {
     /// DirectX 7 までの 0x14 バイト。
@@ -53,28 +53,42 @@ pub(super) enum DescShape {
     WithAlgorithm,
 }
 
-/// CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形。DirectSoundCreate の装置も DirectSoundCreate8 の装置も同じ。
+/// DSBUFFERDESC の大きさへの答え。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Desc {
+    /// 受ける形。
+    Taken(DescShape),
+    /// 出力先に触れずに E_INVALIDARG。
+    Refused,
+    /// Windows で測っていない。
+    Unmeasured,
+}
+
+/// CreateSoundBuffer が受ける DSBUFFERDESC の大きさ `size` の形 (装置の版で違うのは断る大きさ)。
 ///
 /// # 契約
-/// - 拒む: 0x14 でも 0x24 でもない大きさなら `None` @kani(dsound_desc_shape)
-/// - 後: 0x14 は `Short`、0x24 は `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24、guest/dsdesc.golden の uncoop.second、guest/comdsound.golden の seven.create_buffer24) @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests dsdesc::the_default_host_matches_windows) @kani(dsound_desc_shape)
+/// - 後: 0x14 と 0x24 は `Taken` の `Short` と `WithAlgorithm` (Windows 実機 guest/dsound8.golden の primary-14・primary-24・second-14・second-24、guest/dsdesc.golden の uncoop.second、 guest/dsdesc7.golden の second.14・second.24)、7 の装置の 0x20 と 0x28 は `Refused` (guest/dsdesc7.golden の second.20・second.28)、他は `Unmeasured` @test(sake::guests dsound8::the_default_host_matches_windows) @test(sake::guests dsdesc7::the_default_host_matches_windows) @kani(dsound_desc_shape)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Option<DescShape>)]
-pub(super) const fn desc_shape(size: u32) -> Option<DescShape> {
-    match size {
-        0x14 => Some(DescShape::Short),
-        0x24 => Some(DescShape::WithAlgorithm),
-        _ => None,
+#[flux_rs::spec(fn(Version, u32) -> Desc)]
+pub(super) const fn desc_shape(version: Version, size: u32) -> Desc {
+    match (version, size) {
+        (Version::Seven | Version::Eight, 0x14) => Desc::Taken(DescShape::Short),
+        (Version::Seven | Version::Eight, 0x24) => Desc::Taken(DescShape::WithAlgorithm),
+        (Version::Seven, 0x20 | 0x28) => Desc::Refused,
+        (Version::Seven | Version::Eight, _) => Desc::Unmeasured,
     }
 }
+
+/// DSBCAPS_PRIMARYBUFFER
+pub(super) const PRIMARYBUFFER: u32 = 0x1;
 
 /// 一次バッファの旗の組への答え。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PrimaryFlags {
     /// 作れる。
     Made,
-    /// E_INVALIDARG。
+    /// 出力先に触れずに E_INVALIDARG。
     Refused,
     /// Windows で測っていない旗。
     Unmeasured,
@@ -92,7 +106,7 @@ const PRIMARY_WITH_ALGORITHM: u32 = 0x4_0000;
 ///
 /// # 契約
 /// - 拒む: 測っていない旗があれば [`PrimaryFlags::Unmeasured`]
-/// - 後: 拒む旗が一つでもあるか、0x14 バイトの形で LOCDEFER なら `Refused`、他の測った旗だけなら `Made` (Windows 実機 guest/dsdesc.golden の primary の行) @test(sake::guests dsdesc::the_default_host_matches_windows) @kani(dsound_primary_flags)
+/// - 後: 拒む旗が一つでもあるか、0x14 バイトの形で LOCDEFER なら `Refused`、他の測った旗だけなら `Made` (Windows 実機 guest/dsdesc.golden の primary の行と guest/dsdesc7.golden の primary.*) @test(sake::guests dsdesc::the_default_host_matches_windows) @kani(dsound_primary_flags)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(DescShape, u32) -> PrimaryFlags)]
@@ -115,6 +129,6 @@ pub(super) const fn primary_flags(shape: DescShape, flags: u32) -> PrimaryFlags 
 /// 篩型で絞らない: 旗はどの値でも (ビットを変えるだけ)
 #[flux_rs::spec(fn(u32) -> u32)]
 pub(super) const fn caps_flags(flags: u32) -> u32 {
-    let location = if flags & 1 != 0 { 0x4 } else { 0 };
+    let location = if flags & PRIMARYBUFFER != 0 { 0x4 } else { 0 };
     flags & !location | 0x8
 }

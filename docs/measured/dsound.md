@@ -38,6 +38,12 @@
 - DirectSoundCreate の装置も 0x24 バイトの DSBUFFERDESC を受ける。協調レベルを据える前でも、一次 (旗 5) と二次 (旗 0) を作れる。
 - 一次バッファは STATIC (0x2)・CTRLFREQUENCY (0x20)・CTRLPOSITIONNOTIFY (0x100)・CTRLFX (0x200)・GLOBALFOCUS (0x8000) のどれかがあると E_INVALIDARG。LOCHARDWARE・LOCSOFTWARE・CTRL3D・CTRLPAN・CTRLVOLUME・STICKYFOCUS・GETCURRENTPOSITION2 は受け、GetCaps の旗は渡した旗と LOCSOFTWARE の論理和。LOCDEFER (0x40000) は 0x24 バイトなら受け、0x14 バイトでは E_INVALIDARG。
 
+## DirectSoundCreate の装置の 0x24 バイトの DSBUFFERDESC と一次バッファの旗 (guest/dsdesc7.golden、808 実機、2026-12-21、体験版 0b71)
+
+- DSOUND.dll の序数 1 は DirectSoundCreate。IDirectSound の装置も 0x14 と 0x24 バイトの DSBUFFERDESC を受ける。0x20 と 0x28 は E_INVALIDARG で、出力先に触れない。
+- 一次バッファの旗は DSBCAPS_PRIMARYBUFFER だけか、CTRLVOLUME か STICKYFOCUS を足して作れ、GetCaps は LOCSOFTWARE (8) を足した旗を返す。GLOBALFOCUS (0x8001) は E_INVALIDARG で、出力先に触れない (NULL も書かない)。
+- 二次バッファ (0x80E0) の GetCaps は 0x80E8。複製も同じ。IDirectSoundBuffer8 の照会は E_NOINTERFACE。
+
 ## CoCreateInstance で作った装置 (guest/comdsound.golden、808 実機、体験版 7766)
 
 - Initialize の前は、IUnknown の三つの方法だけが働き、CreateSoundBuffer・GetCaps・DuplicateSoundBuffer・SetCooperativeLevel・Compact・
