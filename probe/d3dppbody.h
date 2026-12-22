@@ -9,7 +9,7 @@ static const char *const FILES[][2] = {
     {"dir\\\\a.h", "two\n"}, {"dir/a.h", "three\n"}, {"self.h", "#include \"self.h\"\n"}, {"err.h", "x\n#bogus\n"},
     {"nl.h", "\n"}, {"blank.h", "\n\n"}, {"def.h", "#define Q 5\n"}, {"deferr.h", "#define\n"}, {"openstr.h", "\"abc\n"}, {"opencom.h", "/* x"}, {"backslash.h", "a\\"},
     {"endif.h", "#endif\n"}, {"macopen.h", "#define M(x) x\nM("}, {"nestnone.h", "q\n#include \"none.h\"\nr\n"}, {"inif.h", "#if 1\nq\n#else\n"},
-    {"msg.h", "#pragma message(\"m\")\n"}, {"warn.h", "#pragma warning(disable:5)\n"}, {"crlf.h", "a\r\nb\r\n"}, {"err2.h", "#error e\n"}, {"nul.h", "a"}, {"empty2.h", "/**/"}, {"else.h", "#else\n"}, {"defn.h", "#define Q1 5\n#define Q2 6"}, {"nestnest.h", "#include \"nest.h\"\n#include \"tail.h\""}, {"dir\\\\file.h", "__FILE__\n"}, {"dir\\file.h", "__FILE__\n"},
+    {"msg.h", "#pragma message(\"m\")\n"}, {"warn.h", "#pragma warning(disable:5)\n"}, {"crlf.h", "a\r\nb\r\n"}, {"err2.h", "#error e\n"}, {"nul.h", "a"}, {"empty2.h", "/**/"}, {"strerr.h", "#define S(x) #x\n\nS(a\\)\n"}, {"open2.h", "a \"bc\nd"}, {"num2.h", "a 99999999999999999999\n"}, {"onep.h", "1) w\n"}, {"else.h", "#else\n"}, {"defn.h", "#define Q1 5\n#define Q2 6"}, {"nestnest.h", "#include \"nest.h\"\n#include \"tail.h\""}, {"dir\\\\file.h", "__FILE__\n"}, {"dir\\file.h", "__FILE__\n"},
 };
 static DWORD opens, closes;
 static DWORD WINAPI open(void *self, DWORD type, const char *name, const void *parent, const void **data, DWORD *bytes) {
