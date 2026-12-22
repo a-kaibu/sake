@@ -14,6 +14,7 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::user32::changes::{QS_ALLPOSTMESSAGE, QS_KEY, QS_MOUSEBUTTON, QS_MOUSEMOVE, QS_POSTMESSAGE, QS_RAWINPUT};
+use crate::win::user32::input::late;
 use crate::win::user32::msg::{ensure_queue_in, queue};
 
 /// 列の状態の関数。
@@ -47,10 +48,10 @@ const fn accepted(flags: u32) -> Result<bool, User32Case> {
 }
 
 /// # 契約
-/// - 拒む: [`accepted`] の拒むもの、列を作れない失敗
-/// - 後: 知らない旗は ERROR_INVALID_FLAGS で 0。他は上の 16 ビットに今ある種類、下に新しい種類 (どちらも `flags` と重なるもの) を返し、尋ねた新しい印を消す @test(sake::guests rawmsg::the_default_host_matches_windows)
+/// - 拒む: [`accepted`] の拒むもの、マウスの動きを尋ねたときにまだ積んでいない動き ([`late`]。動いた直後の印は Windows で測っていない)、列を作れない失敗
+/// - 後: 知らない旗は ERROR_INVALID_FLAGS で 0。他は期限の来たマウスの動きを積んでから、上の 16 ビットに今ある種類、下に新しい種類 (どちらも `flags` と重なるもの) を返し、尋ねた新しい印を消す @test(sake::guests rawmsg::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 列を作る途中で止まる
+/// - 失敗: 変えうる ctx — 列を作るか動きを積む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
@@ -60,7 +61,12 @@ fn get_queue_status(ctx: &mut Ctx<'_, '_, User>, (flags,): (u32,)) -> Result<Rep
     }
     let thread = ctx.thread();
     ensure_queue_in(ctx, thread)?;
-    let queue = queue(ctx.dll_mut(), thread)?;
+    let (user, _, env) = ctx.parts();
+    late::overdue(user, env)?;
+    if flags & QS_MOUSEMOVE != 0 && late::awaited(user, thread) {
+        return Err(unsupported("GetQueueStatus", User32Case::UnmeasuredQueueStatus));
+    }
+    let queue = queue(user, thread)?;
     Ok(Reply::Return((queue.present() & flags) << 16 | queue.changes.take(flags)))
 }
 

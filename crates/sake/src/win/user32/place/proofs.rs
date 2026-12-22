@@ -13,7 +13,7 @@ fn user_relocation() {
     let (moved, sized, visible): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
     let keep = |kept: bool, bits: u32| if kept { bits } else { 0 };
     let base = if visible { 0x14 } else { 0x1C };
-    let expected = base | keep(!sized, 0x0801) | keep(!moved, 0x1002);
+    let expected = base | keep(!sized, 0x0801) | keep(!moved, 2);
     match relocation(base, moved, sized) {
         Relocation::Same => assert!(!moved && !sized),
         Relocation::Moved { placed } => assert!(moved && !sized && placed == expected),
@@ -259,6 +259,21 @@ fn user_fit_size() {
         None => assert!(new.0 > old.0 || new.1 > old.1),
         Some(Fit::Same) => assert_eq!(old, new),
         Some(Fit::Shrunk) => assert!(old != new && new.0 <= old.0 && new.1 <= old.1),
+    }
+}
+
+/// 手続きの書き換え: 足せる旗は SWP_NOMOVE と SWP_NOSIZE だけで、渡した旗は消せない。任意の旗の組。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_kept_by_procedure() {
+    let (sent, asked): (u32, u32) = kani::any();
+    let added = sent ^ asked;
+    match super::asked::kept_by_procedure(sent, asked) {
+        Some(kept) => {
+            assert!(added & !3 == 0 && asked & sent == sent);
+            assert_eq!((kept.origin, kept.size), (asked & 2 != 0, asked & 1 != 0));
+        }
+        None => assert!(added & !3 != 0 || sent & !asked != 0),
     }
 }
 
