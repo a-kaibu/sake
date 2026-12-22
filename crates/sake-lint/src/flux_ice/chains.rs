@@ -478,11 +478,7 @@ pub(super) fn guarded(repo: &mut Repo) {
 
 #[cfg(test)]
 mod tests {
-<<<<<<< HEAD
-    use super::{BOUND, CHOSEN, COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, check, chosen_then_mapped};
-=======
-    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, check};
->>>>>>> origin/main
+    use super::{BOUND, CHOSEN, COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SELECTED, TWICE, check, chosen_then_mapped};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -495,11 +491,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-<<<<<<< HEAD
-        for text in [SELECTED, CHOSEN, BOUND, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED] {
-=======
-        for text in [SELECTED, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED, TWICE] {
->>>>>>> origin/main
+        for text in [SELECTED, CHOSEN, BOUND, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED, TWICE] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
