@@ -250,11 +250,18 @@ static void files(void) {
     say("skip.read", ReadFile(file, bytes, 16, NULL, &o));
     line("skip.event", WaitForSingleObject(event, 0));
     take("skip.packet", port, &o, 50);
+    fill(&o, 0, NULL);
+    SetLastError(MARK);
+    say("skip.write", WriteFile(file, bytes, 8, NULL, &o));
+    take("skip.write.packet", port, &o, 50);
     SetLastError(MARK);
     say("skip.off", SetFileCompletionNotificationModes(file, 0));
     fill(&o, 0, NULL);
     ReadFile(file, bytes, 16, NULL, &o);
     take("skip.still", port, &o, 50);
+    fill(&o, 0, NULL);
+    WriteFile(file, bytes, 8, NULL, &o);
+    take("skip.still.write", port, &o, 50);
     CloseHandle(file);
     CloseHandle(event);
     CloseHandle(port);
@@ -265,17 +272,18 @@ typedef struct {
     HANDLE done;
     BOOL ok;
     DWORD error;
+    DWORD count;
     DWORD key;
     BOOL null;
 } WAITER;
 
 static DWORD WINAPI waits(LPVOID parameter) {
     WAITER *w = (WAITER *)parameter;
-    DWORD count = 0x5555u;
     OVERLAPPED *overlapped = poison;
+    w->count = 0x5555u;
     w->key = 0x6666u;
     SetLastError(MARK);
-    w->ok = GetQueuedCompletionStatus(w->port, &count, &w->key, &overlapped, INFINITE);
+    w->ok = GetQueuedCompletionStatus(w->port, &w->count, &w->key, &overlapped, INFINITE);
     w->error = GetLastError();
     w->null = overlapped == NULL;
     SetEvent(w->done);
@@ -307,8 +315,9 @@ static void waiting(void) {
     say("close.waited", CloseHandle(port));
     for (i = 0; i < 3; i++) {
         line("closed", WaitForSingleObject(w[i].done, 1000));
-        say("  answer", w[i].ok);
-        field("  error", w[i].error);
+        field("  returned", (DWORD)w[i].ok);
+        field(" error", w[i].error);
+        field(" count", w[i].count);
         field(" key", w[i].key);
         line(" null", (DWORD)w[i].null);
     }
@@ -316,6 +325,50 @@ static void waiting(void) {
         WaitForSingleObject(threads[i], 1000);
         CloseHandle(threads[i]);
         CloseHandle(w[i].done);
+    }
+}
+
+static DWORD WINAPI waits_many(LPVOID parameter) {
+    WAITER *w = (WAITER *)parameter;
+    ENTRY entries[4];
+    entries[0].key = entries[0].internal = entries[0].count = 0x6666u;
+    entries[0].overlapped = poison;
+    w->count = 0x5555u;
+    SetLastError(MARK);
+    w->ok = GetQueuedCompletionStatusEx(w->port, entries, 4, &w->count, INFINITE, FALSE);
+    w->error = GetLastError();
+    w->key = entries[0].key;
+    w->null = entries[0].overlapped == NULL;
+    SetEvent(w->done);
+    return 0;
+}
+
+/* まとめて受ける待ちが、一つの通知とポートの終わりで解けること。 */
+static void waiting_many(const char *name, BOOL closes) {
+    HANDLE port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 0);
+    WAITER w;
+    HANDLE thread;
+    w.port = port;
+    w.done = CreateEventA(NULL, TRUE, FALSE, NULL);
+    thread = CreateThread(NULL, 0, waits_many, &w, 0, NULL);
+    Sleep(50);
+    if (closes) {
+        CloseHandle(port);
+    } else {
+        PostQueuedCompletionStatus(port, 3, 0xCu, NULL);
+    }
+    put(name);
+    field(" waited", WaitForSingleObject(w.done, 1000));
+    field(" returned", (DWORD)w.ok);
+    field(" error", w.error);
+    field(" removed", w.count);
+    field(" key", w.key);
+    line(" null", (DWORD)w.null);
+    WaitForSingleObject(thread, 1000);
+    CloseHandle(thread);
+    CloseHandle(w.done);
+    if (!closes) {
+        CloseHandle(port);
     }
 }
 
@@ -379,6 +432,8 @@ void entry(void) {
     packets();
     files();
     waiting();
+    waiting_many("many.waited", FALSE);
+    waiting_many("many.closed", TRUE);
     limit("limit.none.spin", 2, FALSE);
     limit("limit.one.spin", 1, FALSE);
     limit("limit.one.sleep", 1, TRUE);

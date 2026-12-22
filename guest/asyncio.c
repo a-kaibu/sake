@@ -24,6 +24,8 @@ IMPORT BOOL WINAPI GetOverlappedResultEx(HANDLE file, OVERLAPPED *overlapped, DW
 IMPORT BOOL WINAPI CancelIoEx(HANDLE file, OVERLAPPED *overlapped);
 IMPORT BOOL WINAPI SetFileCompletionNotificationModes(HANDLE file, unsigned char flags);
 IMPORT BOOL WINAPI ResetEvent(HANDLE event);
+IMPORT BOOL WINAPI LockFile(HANDLE file, DWORD low, DWORD high, DWORD size, DWORD size_high);
+IMPORT BOOL WINAPI UnlockFile(HANDLE file, DWORD low, DWORD high, DWORD size, DWORD size_high);
 IMPORT void WINAPI Sleep(DWORD milliseconds);
 
 #define MARK 0x1234u
@@ -126,6 +128,17 @@ static void both(const char *name, DWORD flags) {
     line("  size", GetFileSize(file, NULL));
     transfer("read.gap", TRUE, file, SIZE + 50, 0, 8, bytes);
     line("  first", (DWORD)(unsigned char)bytes[0]);
+    transfer("read.negative", TRUE, file, 0xFFFFFFFFu, 0xFFFFFFFFu, 8, bytes);
+    transfer("read.current", TRUE, file, 0xFFFFFFFEu, 0xFFFFFFFFu, 8, bytes);
+    transfer("read.high", TRUE, file, 0, 0x80000000u, 8, bytes);
+    transfer("write.current", FALSE, file, 0xFFFFFFFEu, 0xFFFFFFFFu, 8, bytes);
+    transfer("write.high", FALSE, file, 0, 0x80000000u, 8, bytes);
+    SetLastError(MARK);
+    say("lock", LockFile(writer, 100, 0, 10, 0));
+    transfer("read.locked", TRUE, file, 96, 0, 8, bytes);
+    transfer("write.locked", FALSE, file, 96, 0, 8, bytes);
+    transfer("read.locked.empty", TRUE, file, 104, 0, 0, bytes);
+    UnlockFile(writer, 100, 0, 10, 0);
 
     SetLastError(MARK);
     say("no_overlapped", ReadFile(file, bytes, 16, &count, NULL));
@@ -146,6 +159,17 @@ static void both(const char *name, DWORD flags) {
     SetLastError(MARK);
     say("  result", GetOverlappedResult(file, &o, &count, TRUE));
     line("  count", count);
+
+    fill(&o, 0, event);
+    ReadFile(file, bytes, 16, NULL, &o);
+    line("with_event.event", WaitForSingleObject(event, INFINITE));
+    line("with_event.file_wait", WaitForSingleObject(file, 0));
+    fill(&o, 0, event);
+    WriteFile(file, bytes, 16, NULL, &o);
+    line("with_event.write.file_wait", WaitForSingleObject(file, 0));
+    fill(&o, 0, NULL);
+    WriteFile(file, bytes, 16, NULL, &o);
+    line("no_event.write.file_wait", WaitForSingleObject(file, 0));
 
     ResetEvent(event);
     fill(&o, SIZE + 4000, event);
@@ -173,6 +197,21 @@ static void both(const char *name, DWORD flags) {
     say("modes.zero", SetFileCompletionNotificationModes(file, 0));
     SetLastError(MARK);
     say("modes.bad", SetFileCompletionNotificationModes(file, 4));
+    SetLastError(MARK);
+    say("modes.event_only", SetFileCompletionNotificationModes(writer, 2));
+    fill(&o, 0, NULL);
+    WriteFile(writer, bytes, 16, NULL, &o);
+    line("  file_wait", WaitForSingleObject(writer, 0));
+    SetLastError(MARK);
+    say("modes.back", SetFileCompletionNotificationModes(writer, 0));
+    fill(&o, 0, NULL);
+    WriteFile(writer, bytes, 16, NULL, &o);
+    line("  file_wait", WaitForSingleObject(writer, 0));
+    SetLastError(MARK);
+    say("modes.port_only", SetFileCompletionNotificationModes(reader, 1));
+    fill(&o, 0, NULL);
+    ReadFile(reader, bytes, 16, NULL, &o);
+    line("  file_wait", WaitForSingleObject(reader, 0));
     SetLastError(MARK);
     say("modes.both", SetFileCompletionNotificationModes(file, 3));
     transfer("modes.read", TRUE, file, 0, 0, 16, bytes);
@@ -242,6 +281,8 @@ static void results(void) {
     SetEvent(event);
     made("made.pending.signalled", file, PENDING, event, TRUE);
     line("  event", WaitForSingleObject(event, 0));
+    made_ex("ex.pending.signalled", file, PENDING, event, 20);
+    ResetEvent(event);
     made_ex("ex.success", file, 0, event, 0);
     made_ex("ex.pending.zero", file, PENDING, event, 0);
     made_ex("ex.pending.time", file, PENDING, event, 20);
@@ -253,6 +294,15 @@ static void results(void) {
     thread = CreateThread(NULL, 0, finishes, event, 0, NULL);
     SetLastError(MARK);
     say("made.waited", GetOverlappedResult(file, &o, &count, TRUE));
+    line("  count", count);
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+    ResetEvent(event);
+    fill(&o, 0, event);
+    o.internal = PENDING;
+    thread = CreateThread(NULL, 0, finishes, event, 0, NULL);
+    SetLastError(MARK);
+    say("ex.waited", GetOverlappedResultEx(file, &o, &count, 5000, FALSE));
     line("  count", count);
     WaitForSingleObject(thread, INFINITE);
     CloseHandle(thread);
