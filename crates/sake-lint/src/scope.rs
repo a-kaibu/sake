@@ -372,6 +372,9 @@ pub(crate) const WORKSPACE_TOML: &str = "Cargo.toml";
 /// 試験が何千万回も呼ぶ、突き合わせの相手の crate と、壊し方ごとにリポジトリ全体を解き直すリンター
 /// (試験でも最適化する。リンターを外すと壊し方の試験が CI で 30 秒を超える)。
 const HOT_DEV_DEPS: [&str; 4] = ["iced-x86", "sake-lint", "syn", "proc-macro2"];
+/// 翻訳したブロックを動かす実行器の crate (命令ごとに互いを呼ぶ)。一つでも最適化と自己検査の設定から漏れると、翻訳した試験が
+/// 数倍遅くなり、遅い CI の機械で一つの試験の上限を超える。
+const INTERPRETER: [&str; 3] = ["wasmi", "wasmi_core", "wasmi_ir"];
 /// z3 への問いの終わり (ビット列用の解き方 qfbv)。
 const SMT_CHECK: &str = "const CHECK: &str = \"(check-sat-using qfbv)\\n\";";
 /// z3 を呼ぶ試験の道具。
@@ -386,6 +389,11 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
     for name in HOT_DEV_DEPS {
         if !workspace.contains(&format!("[profile.test.package.{name}]\nopt-level = 2")) {
             report.add(WORKSPACE_TOML, 1, format!("{name} を試験で最適化していない ([profile.test.package.{name}] の opt-level = 2)"));
+        }
+    }
+    for name in INTERPRETER {
+        if !workspace.contains(&format!("[profile.test.package.{name}]\nopt-level = 2\ndebug-assertions = false\n")) {
+            report.add(WORKSPACE_TOML, 1, format!("{name} を試験で配られる形と同じに作っていない ([profile.test.package.{name}] の opt-level = 2 と debug-assertions = false)"));
         }
     }
     let smt = repo.text(crate::ssa::SMT_RS);
@@ -408,7 +416,7 @@ fn fast_tests(repo: &Repo, report: &mut Report) {
 pub(crate) const TEST_BUDGET: Rule = Rule {
     id: "test-budget",
     kind: crate::Kind::Ledger,
-    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し (結合試験は書いた binary のファイルに)、どの crate の #[test] も docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターは試験でも最適化し、z3 の問いはビット列用の解き方 (qfbv) で CPU の数に分けて解かせる",
+    about: "試験は一つずつの上限の下で動き (正しさの試験を全体の時間で落とさず、速さは性能のゲートが測る)、docs/tests.txt の試験が全て実在し (結合試験は書いた binary のファイルに)、どの crate の #[test] も docs/tests.txt にある (走った試験の集まりとの照合は scripts/ci/test.sh)。突き合わせの相手の crate とリンターと、翻訳を動かす wasmi の crate は試験でも最適化し、z3 の問いはビット列用の解き方 (qfbv) で CPU の数に分けて解かせる",
     check: test_budget,
     breaks: &[
         |repo| repo.edit(".config/nextest.toml", |text| text.replacen("slow-timeout = { period = \"10s\", terminate-after = 3 }", "slow-timeout = \"10s\"", 1)),
@@ -437,6 +445,8 @@ pub(crate) const TEST_BUDGET: Rule = Rule {
         |repo| repo.edit("crates/sake/src/win/kernel32/nls/tests.rs", |text| text.replace("fn the_table_matches_the_golden(", "fn the_table_not_listed(")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.iced-x86]\nopt-level = 2", "[profile.test.package.iced-x86]\nopt-level = 0")),
         |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.sake-lint]\nopt-level = 2\n", "")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.wasmi_ir]\nopt-level = 2\n", "[profile.test.package.wasmi_ir]\n")),
+        |repo| repo.edit(WORKSPACE_TOML, |text| text.replace("[profile.test.package.wasmi_core]\nopt-level = 2\ndebug-assertions = false\n", "[profile.test.package.wasmi_core]\nopt-level = 2\n")),
         |repo| repo.edit(crate::ssa::SMT_RS, |text| text.replace("float::asked(&out, CHECK)", "float::asked(&out, \"(check-sat)\\n\")")),
         |repo| repo.edit(SMT_HARNESS, |text| text.replace("queries.chunks(size)", "queries.chunks(queries.len().max(1))")),
     ],

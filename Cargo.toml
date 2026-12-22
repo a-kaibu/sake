@@ -186,8 +186,17 @@ opt-level = 2
 opt-level = 2
 [profile.test.package.sake-wasmi]
 opt-level = 2
+# 翻訳したブロックを動かす実行器 (第三者の crate)。命令ごとに三つの crate をまたいで呼び合い、中の自己検査 (debug_assert!) も
+# 命令ごとに走る。配られる形と同じ作り (最適化し、自己検査を外す) にすると、翻訳した試験が 6 倍速い。sake の検査は外さない。
 [profile.test.package.wasmi]
 opt-level = 2
+debug-assertions = false
+[profile.test.package.wasmi_core]
+opt-level = 2
+debug-assertions = false
+[profile.test.package.wasmi_ir]
+opt-level = 2
+debug-assertions = false
 [profile.test.package.wasmparser]
 opt-level = 2
 [profile.test.package.wasm-encoder]
