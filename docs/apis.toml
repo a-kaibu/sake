@@ -445,6 +445,1518 @@ unsupported = ["Comctl32Case::RepeatedLaterClasses"]
 verified = ["commctl.golden: ex.ok, ex.all, ex.unknown_bits, ex.zero_kinds, ex.small, ex.big, ex.bit00, ex.bit07, ex.bit08, ex.bit13, ex.bit14, ex.bit30, ex.bit31, ex.win95, ex.standard"]
 
 [[api]]
+module = "d3d8"
+name = "Direct3DCreate8"
+contract = "受ける版なら参照 1 の新しい IDirect3D8、他は NULL。最後のエラーはプロセスの初めの呼び出しで 0 になり、後は変わらない。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8caps.golden: create.0x00000000, create.0x00000078, create.0x000000dc", "d3d8reset.golden: create.refused, create.error"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::AddRef"
+contract = "増やした後の参照の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: d3d.refs, d3d.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::CheckDepthStencilMatch"
+contract = "実機の答え。無いアダプターは INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnmeasuredCheck"]
+verified = ["d3d8caps.golden: depth.0x00000001, depth.0x00000002, depth.adapter1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::CheckDeviceFormat"
+contract = "実機の答え。無いアダプターは INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnmeasuredCheck"]
+verified = ["d3d8caps.golden: format.0x00000001, format.0x00000002, format.adapter1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::CheckDeviceMultiSampleType"
+contract = "実機の答え。無いアダプターは INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnmeasuredCheck"]
+verified = ["d3d8caps.golden: samples.0x00000001, samples.0x00000002, samples.adapter1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::CheckDeviceType"
+contract = "実機の答え。無いアダプターは INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnmeasuredCheck"]
+verified = ["d3d8caps.golden: type.0x00000001, type.0x00000002, type.adapter1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::CreateDevice"
+contract = "裏の面の数を書き戻し、参照 1 の装置を書いて D3D_OK。拒む頼みは NULL を書いて INVALIDCALL。最後のエラーは、頼みを見た後ならどちらも ERROR_ACCESS_DENIED。"
+unsupported = ["D3d8Case::DeviceBehavior", "D3d8Case::FullScreen", "D3d8Case::NotDirect3dObject", "D3d8Case::PresentFlip", "D3d8Case::SurfaceShape", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut", "D3d8Case::WindowMissing"]
+verified = ["d3d8init.golden: device.error, kind, adapter1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::EnumAdapterModes"
+contract = "在る番号なら D3DDISPLAYMODE を書いて D3D_OK、無いアダプターか番号なら INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8caps.golden: mode, mode.adapter1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::GetAdapterCount"
+contract = "1。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8caps.golden: adapters"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::GetAdapterDisplayMode"
+contract = "今の表示モードを書いて D3D_OK。無いアダプターは INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8caps.golden: display, display.adapter1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::GetAdapterIdentifier"
+contract = "旗 0 と D3DENUM_NO_WHQL_LEVEL (2) なら D3DADAPTER_IDENTIFIER8 を書いて D3D_OK、他の旗は全て 0 を書いて INVALIDCALL、無いアダプターは何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8caps.golden: identifier.0x00000000, identifier.0x00000001"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::GetAdapterModeCount"
+contract = "表示モードの数。無いアダプターは 0。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8caps.golden: modes, modes.adapter1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::GetAdapterMonitor"
+contract = "ただ一つの画面。無いアダプターは NULL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8caps.golden: monitor, monitor.adapter1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::GetDeviceCaps"
+contract = "装置の種類の D3DCAPS8 (拒む種類なら全て 0) と答え。無いアダプターは INVALIDCALL で何も書かない。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnmeasuredCheck", "D3d8Case::UnwritableOut"]
+verified = ["d3d8caps.golden: caps.adapter1"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::QueryInterface"
+contract = "identify の答え。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8caps.golden: query.d3d8, query.device, query.unknown"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::RegisterSoftwareDevice"
+contract = "INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8caps.golden: register.null"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3D8::Release"
+contract = "減らした後の参照の数。0 になれば持ち主の参照も返した。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: d3d.refs, d3d.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::AddDirtyRect"
+contract = "範囲を足して D3D_OK。無い面か外へ出る範囲は INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8lock.golden: dirty, dirty6"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::AddRef"
+contract = "増やした後の参照の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: cube.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::FreePrivateData"
+contract = "番号の値を消して D3D_OK。無い番号は D3DERR_NOTFOUND。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.free, private.free2", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::GetCubeMapSurface"
+contract = "面の段の面を書いて D3D_OK。無い面か段は NULL を書いて INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: cube.surface", "d3d8lock.golden: face6, level9"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::GetDevice"
+contract = "参照を増やした装置を書いて D3D_OK。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.device, tex.device.same"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::GetLOD"
+contract = "据えた番号。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.lod"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::GetLevelCount"
+contract = "段の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: cube.levels", "d3d8lock.golden: levels"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::GetLevelDesc"
+contract = "段の D3DSURFACE_DESC (立体は D3DVOLUME_DESC) を書いて D3D_OK。無い段は何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: cube.desc"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::GetPriority"
+contract = "据えた度合い。IDirect3DVertexBuffer8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8lock.golden: priority, priority.default"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::GetPrivateData"
+contract = "値と大きさを書いて D3D_OK。data が NULL なら大きさだけを書いて D3D_OK、足りない大きさなら要る大きさを書いて D3DERR_MOREDATA、無い番号は何も書かず D3DERR_NOTFOUND。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: private.get, private.size, private.small, private.small.data, private.data", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::GetType"
+contract = "資源の種類 (D3DRESOURCETYPE): 平らなテクスチャ 3、立体 4、立方体 5、頂点バッファ 6、番号のバッファ 7。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: cube.type"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::LockRect"
+contract = "範囲の先頭の番地と行の幅を書いて D3D_OK。Lock できない面、受けない旗、中へ収まらない範囲、二重の Lock は INVALIDCALL。無い面は何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: cube.lock", "d3d8lock.golden: lock"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::PreLoad"
+contract = "何も変えず 0。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.preload"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::QueryInterface"
+contract = "identify の答え。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.query.unknown, tex.query.resource"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::Release"
+contract = "減らした後の参照の数。0 になれば持ち主の参照も返した。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: cube.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::SetLOD"
+contract = "前の番号。MANAGED なら番号 (終わりの段まで) を据え、他はいつも 0。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.setlod"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::SetPriority"
+contract = "前の度合い。MANAGED なら据え、他はいつも 0。IDirect3DVertexBuffer8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8lock.golden: priority, priority.default"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::SetPrivateData"
+contract = "番号の値を写して D3D_OK。大きさ 0 は空の値にして E_OUTOFMEMORY。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::PrivateObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.set, private.none", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DCubeTexture8::UnlockRect"
+contract = "Lock を終えて D3D_OK。Lock できない面と、独りの面と立体の Lock していないときは INVALIDCALL。無い面は INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: cube.unlock", "d3d8lock.golden: unlock"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::AddRef"
+contract = "増やした後の参照の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: dev.refs, dev.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::ApplyStateBlock"
+contract = "塊の覆う状態を覚えた値に戻して D3D_OK。記録中なら INVALIDCALL。"
+unsupported = ["D3d8Case::BlockToken", "D3d8Case::BlockType", "D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::ShaderHandle"]
+verified = ["d3d8reset.golden: block.apply", "d3d8state.golden: block.apply, record.apply, record.applied, objects.apply"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::BeginScene"
+contract = "描き始めて D3D_OK。描いている間なら INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: scene.begin, scene.begin2"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::BeginStateBlock"
+contract = "記録を始めて D3D_OK。記録中なら INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8reset.golden: record.begin", "d3d8state.golden: record.begin, record.begin2"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CaptureStateBlock"
+contract = "塊の覆う状態の今の値を覚え直して D3D_OK。記録中なら INVALIDCALL。"
+unsupported = ["D3d8Case::BlockToken", "D3d8Case::BlockType", "D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: record.capture, record.captured"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::Clear"
+contract = "描く先の矩形を色で塗って D3D_OK。受けない旗は何も塗らず INVALIDCALL。"
+unsupported = ["D3d8Case::ClearFormat", "D3d8Case::CopyShape", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8lock.golden: clear.view, clear.view.rect"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CopyRects"
+contract = "矩形を写して D3D_OK。矩形が NULL なら元の全てを左上へ、矩形があって数が 0 なら何も写さない。同じ面、違う形式、面から出るか空の矩形は何も写さず INVALIDCALL。"
+unsupported = ["D3d8Case::CopyHeld", "D3d8Case::CopyShape", "D3d8Case::FullScreen", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::PresentFlip", "D3d8Case::SurfaceShape", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: copy.points, copy.nopoints, copy.past, copy.empty, copy.edge, copy.count0, copy.format, copy.smaller, copy.self, copy", "d3d8lock.golden: clear.copy"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CreateAdditionalSwapChain"
+contract = "裏の面の数を書き戻し、スワップチェーンを書いて D3D_OK。拒む頼みは NULL を書いて INVALIDCALL。"
+unsupported = ["D3d8Case::FullScreen", "D3d8Case::NotDirect3dObject", "D3d8Case::PresentFlip", "D3d8Case::SurfaceShape", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut", "D3d8Case::WindowMissing"]
+verified = ["d3d8init.golden: chain", "d3d8lock.golden: chain"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CreateCubeTexture"
+contract = "六つの面を持つテクスチャを書いて D3D_OK。作れない形は NULL を書いて INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::TextureShape", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: cube", "d3d8lock.golden: cube"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CreateDepthStencilSurface"
+contract = "深度の面を書いて D3D_OK。作れない形は NULL を書いて、形式 0 は何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::SurfaceShape", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: stencil, small"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CreateImageSurface"
+contract = "SYSTEMMEM の面を書いて D3D_OK。並びの分からない形式、0 の大きさ、塊の境に合わない大きさは NULL を書いて INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: memory", "d3d8lock.golden: render"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CreateIndexBuffer"
+contract = "番号のバッファを書いて D3D_OK。番号の形式でないか、一つに足りない長さと、作れない使い道と置き場所は NULL を書いて INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::TextureShape", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: ib.managed, ib.default, ib.zero, ib.format, ib.short"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CreatePixelShader"
+contract = "番号を書いて D3D_OK。実機が拒む版は何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::ShaderToken", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: pixel"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CreateRenderTarget"
+contract = "描く先の面を書いて D3D_OK。作れない形と、標本の数と Lock できることを一緒に頼むのは NULL を書いて、形式 0 は何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::SurfaceShape", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: render", "d3d8lock.golden: depth, clear.format"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CreateStateBlock"
+contract = "種類の覆う今の値を覚えた塊の番号を書いて D3D_OK。記録中なら INVALIDCALL。"
+unsupported = ["D3d8Case::BlockType", "D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: block.create", "d3d8state.golden: objects.create"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CreateTexture"
+contract = "平らなテクスチャを書いて D3D_OK。作れない形は NULL を書いて INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::TextureShape", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.refs, tex.lock, reset.held", "d3d8lock.golden: usage, flags.dynamic"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CreateVertexBuffer"
+contract = "頂点バッファを書いて D3D_OK。0 か頂点の形の一つに足りない長さと、作れない使い道と置き場所は NULL を書いて INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::TextureShape", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: vb.default, vb.managed, vb.system, vb.writeonly, vb.dynamic, vb.zero, vb.short, vb.scratch"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CreateVertexShader"
+contract = "番号を書いて D3D_OK。実機が拒む宣言かコードは何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::ShaderToken", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: vertex"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::CreateVolumeTexture"
+contract = "立体のテクスチャを書いて D3D_OK。作れない形は NULL を書いて INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::TextureShape", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: volume", "d3d8lock.golden: volume"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DeletePatch"
+contract = "INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: patch.delete"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DeletePixelShader"
+contract = "番号を空けて D3D_OK。据えていれば 0 に戻す。作っていない番号は INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8reset.golden: kept.pixel.delete", "d3d8state.golden: ps.delete.current, ps.delete.again, ps.delete.zero"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DeleteStateBlock"
+contract = "塊を消し、番号を空けて D3D_OK。"
+unsupported = ["D3d8Case::BlockToken", "D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject"]
+verified = ["d3d8reset.golden: block.delete", "d3d8state.golden: block.delete, block.delete.first, objects.delete"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::DeleteVertexShader"
+contract = "番号を空けて D3D_OK。据えていれば 0 に戻す。作っていない番号と頂点の形は INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8reset.golden: kept.vertex.delete", "d3d8state.golden: vs.delete.current, vs.delete.again, vs.delete.fvf, vs.delete.zero"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::EndScene"
+contract = "描き終えて D3D_OK。描いていなければ INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: scene.end, after.scene"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::EndStateBlock"
+contract = "記録した塊の番号を書いて D3D_OK。記録していなければ INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: block.end, record.end", "d3d8state.golden: record.end, objects.end"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetAvailableTextureMem"
+contract = "0 でない決まったバイト数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: textures.any"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetBackBuffer"
+contract = "参照を増やした裏の面を書いて D3D_OK (種類は見ない)。無い番号は NULL を書いて INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: back, back1, back2, back.left"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetClipPlane"
+contract = "切り取りの面を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::PlaneIndex", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: kept.plane"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetClipStatus"
+contract = "覚えた二つの語 (初めは 0 と全ての桁) を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: kept.status"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetCreationParameters"
+contract = "アダプター・種類・窓・振る舞いを書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: creation"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetCurrentTexturePalette"
+contract = "番号 (初めは 0xffff) を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: kept.palette"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetDepthStencilSurface"
+contract = "参照を増やした深度の面を書いて D3D_OK。無ければ NULL を書いて D3DERR_NOTFOUND。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: depth, render.depth"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetDeviceCaps"
+contract = "振る舞いの旗で変わる D3DCAPS8 を書いて D3D_OK。"
+unsupported = ["D3d8Case::DeviceBehavior", "D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: caps"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetDirect3D"
+contract = "参照を増やした IDirect3D8 を書いて D3D_OK。NULL の出力先は INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: getd3d, getd3d.null"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetDisplayMode"
+contract = "今の表示モードを書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: mode"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetGammaRamp"
+contract = "覚えた表か、番号そのものの表を書いて 0。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8state.golden: gamma, gamma.set"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetIndices"
+contract = "参照を増やした番号のバッファか NULL と、足す番号を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8state.golden: indices.get, indices.none"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetInfo"
+contract = "構造体に 0 を書いて、0 から 3 は E_FAIL、4 から 7 は S_FALSE。"
+unsupported = ["D3d8Case::InfoKind", "D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8state.golden: info"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetLight"
+contract = "光を書いて D3D_OK。据えても点けてもいない番号は何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8state.golden: light, light3"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetLightEnable"
+contract = "点いていれば 0x80、消えていれば 0 を書いて D3D_OK。据えても点けてもいない番号は何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: kept.light"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetMaterial"
+contract = "材質を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: kept.material"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetPaletteEntries"
+contract = "パレットを書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::PaletteUnset", "D3d8Case::UnwritableOut"]
+verified = ["d3d8state.golden: palette"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetPixelShader"
+contract = "据えた番号 (初めは 0) を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: kept.pixel"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetPixelShaderConstant"
+contract = "定数を書いて D3D_OK。"
+unsupported = ["D3d8Case::ConstantIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: kept.pixel.constant"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetPixelShaderFunction"
+contract = "コードの語とバイト数を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::ShaderHandle", "D3d8Case::ShaderSize", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8state.golden: ps.function"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetRenderState"
+contract = "値を書いて D3D_OK。読めない番号は何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: after.render", "d3d8reset.golden: record.state"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetRenderTarget"
+contract = "参照を増やした描く先を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: target, render.null.same"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetStreamSource"
+contract = "参照を増やした頂点バッファか NULL と、頂点の間のバイト数を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnwritableOut"]
+verified = ["d3d8state.golden: stream.get, stream.none"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetTexture"
+contract = "参照を増やしたテクスチャか NULL を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: after.texture", "d3d8state.golden: texture.none, texture.get"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetTextureStageState"
+contract = "値を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: kept.stage"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetTransform"
+contract = "行列を書いて D3D_OK。変換でない番号は何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: kept.view, kept.world"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetVertexShader"
+contract = "据えた番号か頂点の形 (初めは 0) を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: after.shader", "d3d8reset.golden: kept.vertex"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetVertexShaderConstant"
+contract = "定数を書いて D3D_OK。"
+unsupported = ["D3d8Case::ConstantIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: kept.vertex.constant"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetVertexShaderDeclaration"
+contract = "宣言の語とバイト数を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::ShaderHandle", "D3d8Case::ShaderSize", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8state.golden: vs.declaration, vs.fixed.declaration, vs.constants.declaration"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetVertexShaderFunction"
+contract = "コードの語とバイト数 (固定の計算なら 0) を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::ShaderHandle", "D3d8Case::ShaderSize", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8reset.golden: kept.function", "d3d8state.golden: vs.function, vs.fixed.function"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::GetViewport"
+contract = "ビューポートを書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: render.viewport, back.viewport, view.kept, view.whole, after.viewport"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::LightEnable"
+contract = "光を点けるか消して D3D_OK。据えていない光は既定の光になる。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: light.enable, light.disable"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::MultiplyTransform"
+contract = "渡した行列と今の行列の積を据えて D3D_OK。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8state.golden: transform.multiply"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::Present"
+contract = "裏の面を窓へ出して D3D_OK。DISCARD の矩形は INVALIDCALL、Reset に失敗した後は D3DERR_DEVICELOST。"
+unsupported = ["D3d8Case::CopyShape", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::PresentFlip", "D3d8Case::PresentStretch", "D3d8Case::UnreadableArgs", "D3d8Case::WindowMissing"]
+verified = ["d3d8init.golden: scene.present, present, present.rect, present.dest, present.window, reset.held.present"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::QueryInterface"
+contract = "identify の答え。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: dev.query.unknown, dev.query.device, dev.query.d3d"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::Release"
+contract = "減らした後の参照の数。0 になれば持ち主の参照も返した。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: dev.refs, dev.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::Reset"
+contract = "面を作り直し、Key::survives の他の状態を初めの値に戻し、状態の塊を捨てて D3D_OK。最後のエラーは変えない。拒む頼みは INVALIDCALL、DEFAULT の資源を持っていれば D3DERR_DEVICELOST で、装置は D3DERR_DEVICENOTRESET になる。"
+unsupported = ["D3d8Case::FullScreen", "D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::PresentFlip", "D3d8Case::SurfaceShape", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut", "D3d8Case::WindowMissing"]
+verified = ["d3d8init.golden: reset.first, reset.error, reset.held, reset.again, reset.swap0", "d3d8reset.golden: reset.error, again, kept.reset, block.reset, record.reset"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::ResourceManagerDiscardBytes"
+contract = "D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: discard"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetClipPlane"
+contract = "切り取りの面を据えて D3D_OK。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::PlaneIndex", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8state.golden: plane.set, plane.set6"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetClipStatus"
+contract = "二つの語を覚えて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8state.golden: clipstatus.set"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetCurrentTexturePalette"
+contract = "番号を据えて D3D_OK (パレットを据えていない番号も)。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: palette.current, palette.current.unset"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetCursorProperties"
+contract = "絵が NULL なら INVALIDCALL。"
+unsupported = ["D3d8Case::CursorImage", "D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: cursor.none"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetGammaRamp"
+contract = "表を覚えて 0。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8state.golden: gamma.set"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetIndices"
+contract = "番号のバッファと足す番号を据えて D3D_OK。NULL なら足す番号は前のまま。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: indices.set, indices.unset"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetLight"
+contract = "光を据えて D3D_OK。初めて据えた光は消えている。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8state.golden: light.set"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetMaterial"
+contract = "材質を据えて D3D_OK。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8state.golden: material.set"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetPaletteEntries"
+contract = "パレットを覚えて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8state.golden: palette.set, palette.set.alpha"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetPixelShader"
+contract = "番号か 0 を据えて D3D_OK。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::ShaderHandle"]
+verified = ["d3d8reset.golden: pixel.set, kept.pixel.set", "d3d8state.golden: ps.set, ps.set.none"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetPixelShaderConstant"
+contract = "定数を据えて D3D_OK。"
+unsupported = ["D3d8Case::ConstantIndex", "D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8state.golden: ps.constant.set"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetRenderState"
+contract = "状態を据えて D3D_OK。読めない番号は何も変えない。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber"]
+verified = ["d3d8state.golden: record.set"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetRenderTarget"
+contract = "描く先 (NULL なら前のまま) と深度の面 (NULL なら外す) を据え、ビューポートを描く先の全体にして D3D_OK。使い道の違う面と小さい深度の面は何も変えず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::SurfaceShape"]
+verified = ["d3d8init.golden: render.set, render.back, render.null, render.memory, view.depth, view.target, stencil.set, stencil.unset, small.set, small.unset", "d3d8lock.golden: set, clear.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetStreamSource"
+contract = "流れに頂点バッファと頂点の間のバイト数を据えて D3D_OK。NULL ならバイト数は前のまま。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber"]
+verified = ["d3d8state.golden: stream.set, stream.high, stream.wide, stream.widest, stream.unset"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetTexture"
+contract = "段にテクスチャか NULL を据えて D3D_OK。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber"]
+verified = ["d3d8state.golden: texture.set, texture.set7, texture.unset, texture.unset7"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetTextureStageState"
+contract = "状態を据えて D3D_OK。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber"]
+verified = ["d3d8state.golden: record.stage"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetTransform"
+contract = "行列を据えて D3D_OK。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8state.golden: transform.set, transform.view"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetVertexShader"
+contract = "番号か頂点の形を据え、宣言の定数を置いて D3D_OK。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::ShaderHandle"]
+verified = ["d3d8reset.golden: vertex.set, kept.vertex.set", "d3d8state.golden: vs.set, vs.set.constants, vs.set.first"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetVertexShaderConstant"
+contract = "定数を据えて D3D_OK。"
+unsupported = ["D3d8Case::ConstantIndex", "D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8state.golden: vs.constant.set, vs.constant.zero"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::SetViewport"
+contract = "ビューポートを据えて D3D_OK。描く先の外へ出れば何も変えず INVALIDCALL。"
+unsupported = ["D3d8Case::HeldBackBuffer", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: view.set", "d3d8state.golden: viewport.set"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::ShowCursor"
+contract = "前に見えていたか (いつも 0)。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: cursor.show"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::TestCooperativeLevel"
+contract = "D3D_OK。Reset に失敗した後は D3DERR_DEVICENOTRESET。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: reset.level, reset.held.level, reset.again.level, reset.swap0.level, cooperative", "d3d8reset.golden: level"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::UpdateTexture"
+contract = "書き換えた所を写して D3D_OK。元が SYSTEMMEM でないか、先が DEFAULT でなければ INVALIDCALL。"
+unsupported = ["D3d8Case::CopyHeld", "D3d8Case::CopyShape", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut", "D3d8Case::UpdateShape"]
+verified = ["d3d8init.golden: update.format, update.managed, update.from.managed, update.default", "d3d8lock.golden: update.longer, update.smaller.clean", "d3d8reset.golden: update, again, cube.update, cube.part, cube.flat, volume.update, volume.part"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DDevice8::ValidateDevice"
+contract = "描く回数 1 を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8state.golden: validate"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::AddRef"
+contract = "増やした後の参照の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: ib.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::FreePrivateData"
+contract = "番号の値を消して D3D_OK。無い番号は D3DERR_NOTFOUND。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.free, private.free2", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::GetDesc"
+contract = "D3DINDEXBUFFER_DESC (形式、種類 7、使い道、置き場所、バイト数) を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: desc"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::GetDevice"
+contract = "参照を増やした装置を書いて D3D_OK。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.device, tex.device.same"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::GetPriority"
+contract = "据えた度合い。IDirect3DVertexBuffer8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8lock.golden: priority, priority.default"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::GetPrivateData"
+contract = "値と大きさを書いて D3D_OK。data が NULL なら大きさだけを書いて D3D_OK、足りない大きさなら要る大きさを書いて D3DERR_MOREDATA、無い番号は何も書かず D3DERR_NOTFOUND。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: private.get, private.size, private.small, private.small.data, private.data", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::GetType"
+contract = "資源の種類 (D3DRESOURCETYPE): 平らなテクスチャ 3、立体 4、立方体 5、頂点バッファ 6、番号のバッファ 7。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: type"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::Lock"
+contract = "先頭から offset バイト先の番地を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: lock"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::PreLoad"
+contract = "何も変えず 0。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.preload"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::QueryInterface"
+contract = "identify の答え。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.query.unknown, tex.query.resource"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::Release"
+contract = "減らした後の参照の数。0 になれば持ち主の参照も返した。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: ib.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::SetPriority"
+contract = "前の度合い。MANAGED なら据え、他はいつも 0。IDirect3DVertexBuffer8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8lock.golden: priority, priority.default"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::SetPrivateData"
+contract = "番号の値を写して D3D_OK。大きさ 0 は空の値にして E_OUTOFMEMORY。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::PrivateObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.set, private.none", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DIndexBuffer8::Unlock"
+contract = "D3D_OK (Lock していなくても)。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: unlock"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSurface8::AddRef"
+contract = "増やした後の参照の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: back.refs, back.release, level.refs, level.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSurface8::FreePrivateData"
+contract = "番号の値を消して D3D_OK。無い番号は D3DERR_NOTFOUND。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.free, private.free2", "d3d8lock.golden: private.surface, private.level"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSurface8::GetContainer"
+contract = "段ならテクスチャ、他は装置への QueryInterface の答え。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: back.container.device, back.container.chain, memory.container, level.container"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSurface8::GetDesc"
+contract = "D3DSURFACE_DESC を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: level0.desc, back.desc, chain.back.desc", "d3d8lock.golden: image, render, depth"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSurface8::GetDevice"
+contract = "参照を増やした装置を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: back.device"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSurface8::GetPrivateData"
+contract = "値と大きさを書いて D3D_OK。data が NULL なら大きさだけを書いて D3D_OK、足りない大きさなら要る大きさを書いて D3DERR_MOREDATA、無い番号は何も書かず D3DERR_NOTFOUND。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: private.get, private.size, private.small, private.small.data, private.data", "d3d8lock.golden: private.surface, private.level"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSurface8::LockRect"
+contract = "範囲の先頭の番地と行の幅を書いて D3D_OK。Lock できない面、受けない旗、中へ収まらない範囲、二重の Lock は INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8lock.golden: level, surface, first, level.again, desc"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSurface8::QueryInterface"
+contract = "identify の答え。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: back.query.resource, back.query.surface, back.query.unknown"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSurface8::Release"
+contract = "減らした後の参照の数。0 になれば持ち主の参照も返した。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: back.refs, back.release, level.refs, level.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSurface8::SetPrivateData"
+contract = "番号の値を写して D3D_OK。大きさ 0 は空の値にして E_OUTOFMEMORY。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::PrivateObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.set, private.none", "d3d8lock.golden: private.surface, private.level"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSurface8::UnlockRect"
+contract = "Lock を終えて D3D_OK。Lock できない面と、独りの面と立体の Lock していないときは INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: memory.unlock, memory.unlock2, render.unlock", "d3d8lock.golden: level.unlock"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSwapChain8::AddRef"
+contract = "増やした後の参照の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: chain.refs, chain.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSwapChain8::GetBackBuffer"
+contract = "参照を増やした裏の面を書いて D3D_OK。無い番号は何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: chain.back", "d3d8lock.golden: back"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSwapChain8::Present"
+contract = "裏の面を窓へ出して D3D_OK。DISCARD の矩形は INVALIDCALL。"
+unsupported = ["D3d8Case::CopyShape", "D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::PresentFlip", "D3d8Case::PresentStretch", "D3d8Case::UnreadableArgs", "D3d8Case::WindowMissing"]
+verified = ["d3d8init.golden: chain.present"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSwapChain8::QueryInterface"
+contract = "identify の答え。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.query.unknown, tex.query.resource"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DSwapChain8::Release"
+contract = "減らした後の参照の数。0 になれば持ち主の参照も返した。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: chain.refs, chain.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::AddDirtyRect"
+contract = "範囲を書き換えた所に足して D3D_OK。外へ出る範囲は INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: tex.dirty, tex.dirty.null, tex.dirty.past"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::AddRef"
+contract = "増やした後の参照の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.refs, tex.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::FreePrivateData"
+contract = "番号の値を消して D3D_OK。無い番号は D3DERR_NOTFOUND。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.free, private.free2", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::GetDevice"
+contract = "参照を増やした装置を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.device"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::GetLOD"
+contract = "据えた番号。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.lod", "d3d8lock.golden: lod.default"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::GetLevelCount"
+contract = "段の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: cube.levels, volume.levels"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::GetLevelDesc"
+contract = "段の D3DSURFACE_DESC (立体は D3DVOLUME_DESC) を書いて D3D_OK。無い段は何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: level, desc"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::GetPriority"
+contract = "据えた度合い。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.priority"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::GetPrivateData"
+contract = "値と大きさを書いて D3D_OK。data が NULL なら大きさだけを書いて D3D_OK、足りない大きさなら要る大きさを書いて D3DERR_MOREDATA、無い番号は何も書かず D3DERR_NOTFOUND。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: private.get, private.size, private.small, private.small.data, private.data", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::GetSurfaceLevel"
+contract = "段の面を書いて D3D_OK。無い段は NULL を書いて INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: level0, level0.again, level7"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::GetType"
+contract = "資源の種類 (D3DRESOURCETYPE): 平らなテクスチャ 3、立体 4、立方体 5、頂点バッファ 6、番号のバッファ 7。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: type"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::LockRect"
+contract = "範囲の先頭の番地と行の幅を書いて D3D_OK。Lock できない面、受けない旗、中へ収まらない範囲、二重の Lock は INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: lock", "d3d8lock.golden: texture, texture.again"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::PreLoad"
+contract = "何も変えず 0。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.preload"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::QueryInterface"
+contract = "identify の答え。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.query.base, tex.query.cube, tex.query.resource, tex.query.texture, tex.query.unknown"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::Release"
+contract = "減らした後の参照の数。0 になれば持ち主の参照も返した。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.refs, tex.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::SetLOD"
+contract = "前の番号。MANAGED なら番号 (終わりの段まで) を据え、他はいつも 0。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.setlod", "d3d8lock.golden: lod.default"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::SetPriority"
+contract = "前の度合い。MANAGED なら据え、他はいつも 0。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.setpriority"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::SetPrivateData"
+contract = "番号の値を写して D3D_OK。大きさ 0 は空の値にして E_OUTOFMEMORY。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::PrivateObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.set, private.none", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DTexture8::UnlockRect"
+contract = "Lock を終えて D3D_OK。Lock できない面と、独りの面と立体の Lock していないときは INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject"]
+verified = ["d3d8lock.golden: flags.managed"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::AddRef"
+contract = "増やした後の参照の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: vb.refs, vb.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::FreePrivateData"
+contract = "番号の値を消して D3D_OK。無い番号は D3DERR_NOTFOUND。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.free, private.free2", "d3d8lock.golden: private.vertices"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::GetDesc"
+contract = "D3DVERTEXBUFFER_DESC (形式 D3DFMT_VERTEXDATA、種類 6、使い道、置き場所、バイト数、頂点の形) を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: desc"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::GetDevice"
+contract = "参照を増やした装置を書いて D3D_OK。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.device, tex.device.same"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::GetPriority"
+contract = "据えた度合い。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8lock.golden: priority, priority.default"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::GetPrivateData"
+contract = "値と大きさを書いて D3D_OK。data が NULL なら大きさだけを書いて D3D_OK、足りない大きさなら要る大きさを書いて D3DERR_MOREDATA、無い番号は何も書かず D3DERR_NOTFOUND。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: private.get, private.size, private.small, private.small.data, private.data", "d3d8lock.golden: private.vertices"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::GetType"
+contract = "資源の種類 (D3DRESOURCETYPE): 平らなテクスチャ 3、立体 4、立方体 5、頂点バッファ 6、番号のバッファ 7。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: type"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::Lock"
+contract = "先頭から offset バイト先の番地を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: lock, relock, lock.all, lock.past", "d3d8lock.golden: nested, tail, rest"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::PreLoad"
+contract = "何も変えず 0。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.preload"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::QueryInterface"
+contract = "identify の答え。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.query.unknown, tex.query.resource"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::Release"
+contract = "減らした後の参照の数。0 になれば持ち主の参照も返した。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8state.golden: vb.refs, vb.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::SetPriority"
+contract = "前の度合い。MANAGED なら据え、他はいつも 0。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8lock.golden: priority, priority.default"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::SetPrivateData"
+contract = "番号の値を写して D3D_OK。大きさ 0 は空の値にして E_OUTOFMEMORY。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::PrivateObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.set, private.none", "d3d8lock.golden: private.vertices"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVertexBuffer8::Unlock"
+contract = "D3D_OK (Lock していなくても)。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: unlock, unlock2", "d3d8lock.golden: nested.unlock"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolume8::AddRef"
+contract = "増やした後の参照の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: volume.level.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolume8::FreePrivateData"
+contract = "番号の値を消して D3D_OK。無い番号は D3DERR_NOTFOUND。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.free, private.free2", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolume8::GetContainer"
+contract = "段ならテクスチャ、他は装置への QueryInterface の答え。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8lock.golden: container"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolume8::GetDesc"
+contract = "D3DVOLUME_DESC を書いて D3D_OK。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: volume.level.desc"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolume8::GetDevice"
+contract = "参照を増やした装置を書いて D3D_OK。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.device, tex.device.same"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolume8::GetPrivateData"
+contract = "値と大きさを書いて D3D_OK。data が NULL なら大きさだけを書いて D3D_OK、足りない大きさなら要る大きさを書いて D3DERR_MOREDATA、無い番号は何も書かず D3DERR_NOTFOUND。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: private.get, private.size, private.small, private.small.data, private.data", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolume8::LockBox"
+contract = "範囲の先頭の番地と行の幅と一枚の幅を書いて D3D_OK。Lock できない面、受けない旗、中へ収まらない範囲、二重の Lock は INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8lock.golden: level.lock"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolume8::QueryInterface"
+contract = "identify の答え。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8lock.golden: query.resource, query.unknown, query.volume"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolume8::Release"
+contract = "減らした後の参照の数。0 になれば持ち主の参照も返した。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: volume.level.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolume8::SetPrivateData"
+contract = "番号の値を写して D3D_OK。大きさ 0 は空の値にして E_OUTOFMEMORY。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::PrivateObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.set, private.none", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolume8::UnlockBox"
+contract = "Lock を終えて D3D_OK。Lock できない面と、独りの面と立体の Lock していないときは INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject"]
+verified = ["d3d8lock.golden: level.unlock"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::AddDirtyBox"
+contract = "範囲を書き換えた所に足して D3D_OK。外へ出る範囲は INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8lock.golden: dirty, dirty.null", "d3d8reset.golden: volume.dirty"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::AddRef"
+contract = "増やした後の参照の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: volume.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::FreePrivateData"
+contract = "番号の値を消して D3D_OK。無い番号は D3DERR_NOTFOUND。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.free, private.free2", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::GetDevice"
+contract = "参照を増やした装置を書いて D3D_OK。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.device, tex.device.same"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::GetLOD"
+contract = "据えた番号。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.lod"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::GetLevelCount"
+contract = "段の数。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: volume.levels", "d3d8lock.golden: levels"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::GetLevelDesc"
+contract = "段の D3DSURFACE_DESC (立体は D3DVOLUME_DESC) を書いて D3D_OK。無い段は何も書かず INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: volume.desc", "d3d8lock.golden: desc"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::GetPriority"
+contract = "据えた度合い。IDirect3DVertexBuffer8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8lock.golden: priority, priority.default"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::GetPrivateData"
+contract = "値と大きさを書いて D3D_OK。data が NULL なら大きさだけを書いて D3D_OK、足りない大きさなら要る大きさを書いて D3DERR_MOREDATA、無い番号は何も書かず D3DERR_NOTFOUND。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: private.get, private.size, private.small, private.small.data, private.data", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::GetType"
+contract = "資源の種類 (D3DRESOURCETYPE): 平らなテクスチャ 3、立体 4、立方体 5、頂点バッファ 6、番号のバッファ 7。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: volume.type"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::GetVolumeLevel"
+contract = "段の面を書いて D3D_OK。無い段は NULL を書いて INVALIDCALL。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: volume.level", "d3d8lock.golden: level"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::LockBox"
+contract = "範囲の先頭の番地と行の幅と一枚の幅を書いて D3D_OK。Lock できない面、受けない旗、中へ収まらない範囲、二重の Lock は INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject", "D3d8Case::StateNumber", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: volume.lock", "d3d8lock.golden: lock.again, box"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::PreLoad"
+contract = "何も変えず 0。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.preload"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::QueryInterface"
+contract = "identify の答え。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::UnreadableArgs", "D3d8Case::UnwritableOut"]
+verified = ["d3d8init.golden: tex.query.unknown, tex.query.resource"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::Release"
+contract = "減らした後の参照の数。0 になれば持ち主の参照も返した。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: volume.release"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::SetLOD"
+contract = "前の番号。MANAGED なら番号 (終わりの段まで) を据え、他はいつも 0。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: tex.setlod"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::SetPriority"
+contract = "前の度合い。MANAGED なら据え、他はいつも 0。IDirect3DVertexBuffer8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject"]
+verified = ["d3d8lock.golden: priority, priority.default"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::SetPrivateData"
+contract = "番号の値を写して D3D_OK。大きさ 0 は空の値にして E_OUTOFMEMORY。IDirect3DTexture8 の同じ方法で測った。"
+unsupported = ["D3d8Case::NotDirect3dObject", "D3d8Case::PrivateObject", "D3d8Case::UnreadableArgs"]
+verified = ["d3d8init.golden: private.set, private.none", "d3d8lock.golden: private.texture"]
+
+[[api]]
+module = "d3d8"
+name = "IDirect3DVolumeTexture8::UnlockBox"
+contract = "Lock を終えて D3D_OK。Lock できない面と、独りの面と立体の Lock していないときは INVALIDCALL。"
+unsupported = ["D3d8Case::LevelIndex", "D3d8Case::NotDirect3dObject"]
+verified = ["d3d8init.golden: volume.unlock", "d3d8lock.golden: unlock"]
+
+[[api]]
 module = "d3d9"
 name = "D3DPERF_BeginEvent"
 contract = "-1。"
@@ -1367,11 +2879,12 @@ verified = ["d3d7sb.golden: sb-apply, sb-applied, sb-unrec, sb-delapp2"]
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::BeginScene"
-contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。"
+contract = "シーンの外ならシーンに入って DD_OK。シーンの中なら D3DERR_SCENE_IN_SCENE。HAL の装置でも同じ。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
 ]
-verified = ["d3d7draw.golden: beginscene, beginscene-twice"]
+verified = ["d3d7draw.golden: beginscene, beginscene-twice", "d3d7halcopy.golden: whole"]
 
 [[api]]
 module = "ddraw"
@@ -1469,8 +2982,9 @@ verified = ["d3d7vb.golden: drawivb, drawivb-px, drawivb-badtype, drawivb-zero, 
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::DrawPrimitive"
-contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。COLORKEYENABLE が立っていてテクスチャの面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない (high は見ない)。XYZ 系の頂点は world×view×projection の合成行列 (逐次単精度) を掛け、clip 空間で 0<=z<=w に切ってから w で割り、ビューポート (x・y・幅・高さは DWORD の整数) に写す。z の境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る — ライティング (137) は既定で有効で法線の無い頂点は黒、DIFFUSE の無い頂点は白。法線があれば灯す — 方向光は正規化した方向で max(0, n・-d) の拡散を足し (法線は正規化しない)。点光は頂点へのベクトルを正規化し、max(0, n・-d) を att0+att1・d+att2・d² で割る — 距離が range を超えるか分母が 0 なら灯かない (d3d7light.golden の pl- 系列)。鏡面はステート 29 で有効 — ハーフベクトルで max(0, n・h)^power を材料×光の specular に掛けて足し、放射は材料の emissive をそのまま足す (d3d7light.golden の spec-/emis- 系列)、環境光はステート 139 × 材料の ambient。拡散の源はステート 145 で既定は頂点の diffuse (COLOR1)。×256 の切り捨てで 255 に被る (d3d7light.golden)。XYZRHW は変換済みの頂点としてそのまま画面へ描く。フォグ (28) が効いていればテクスチャの後・ブレンドの前に混ぜる — 表フォグ linear/exp/exp2 の係数は頂点の画面深度 z から頂点ごとに計算して補間し、頂点フォグ (表の様式 0) では specular の alpha を補間する。色は切り捨てで形式へ収める (d3d7fog.golden) @test(sake::guests d3d7fog::the_default_host_matches_windows) @test(sake::guests d3d7ckey::the_default_host_matches_windows) @test(sake::guests d3d7vert::the_default_host_matches_windows)"
+contract = "三角形リストとストリップは頂点を読んで描画先へ三角形を塗る。画素の中心は整数で、中か境界の上なら灯る。ラインリストとストリップは長い軸に沿って整数の位置を歩き短い軸を半分は下で丸めて描く。それ以外の種類は何もせず DD_OK。FVF 0 は E_FAIL。COLORKEYENABLE が立っていてテクスチャの面にキーがあれば、生のテクセルが key.low とちょうど一致する画素を描かない (high は見ない)。XYZ 系の頂点は world×view×projection の合成行列 (逐次単精度) を掛け、clip 空間で 0<=z<=w に切ってから w で割り、ビューポート (x・y・幅・高さは DWORD の整数) に写す。z の境界は含み、三角形は切った多角形を扇に分け、線分も同じ面で切る — ライティング (137) は既定で有効で法線の無い頂点は黒、DIFFUSE の無い頂点は白。法線があれば灯す — 方向光は正規化した方向で max(0, n・-d) の拡散を足し (法線は正規化しない)。点光は頂点へのベクトルを正規化し、max(0, n・-d) を att0+att1・d+att2・d² で割る — 距離が range を超えるか分母が 0 なら灯かない (d3d7light.golden の pl- 系列)。鏡面はステート 29 で有効 — ハーフベクトルで max(0, n・h)^power を材料×光の specular に掛けて足し、放射は材料の emissive をそのまま足す (d3d7light.golden の spec-/emis- 系列)、環境光はステート 139 × 材料の ambient。拡散の源はステート 145 で既定は頂点の diffuse (COLOR1)。×256 の切り捨てで 255 に被る (d3d7light.golden)。XYZRHW は変換済みの頂点としてそのまま画面へ描く。フォグ (28) が効いていればテクスチャの後・ブレンドの前に混ぜる — 表フォグ linear/exp/exp2 の係数は頂点の画面深度 z から頂点ごとに計算して補間し、頂点フォグ (表の様式 0) では specular の alpha を補間する。色は切り捨てで形式へ収める (d3d7fog.golden) @test(sake::guests d3d7fog::the_default_host_matches_windows) @test(sake::guests d3d7ckey::the_default_host_matches_windows) @test(sake::guests d3d7vert::the_default_host_matches_windows)。画面座標の頂点では旗のどの値でも同じに描く。RGB Emulation は、縦か横が 2 のべきでないテクスチャなら何も描かず 0x887602d1。HAL の装置では、画面座標とテクスチャの座標一組 (FVF 0x104) の頂点四つのストリップで、頂点が画素の境の半画素手前にあり、テクスチャと一対一に当たる四角だけを受け、描画先の画素をテクセルの色 (上の 8 ビットは 0) にする。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
     "DdrawCase::OtherPositionFvf",
     "DdrawCase::OtherLightType",
@@ -1478,7 +2992,7 @@ unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::PrimaryDirectAccess",
 ]
-verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half", "d3d7tex32.golden: mod-white, atest-diff0, atest-ref100, atest-ref250, blend-texalpha, blend-alphaarg2, blend-alphamod", "d3d7ckey.golden: rs41-default, nokey-left, keyoff-left, keyon-left, keyblue-left, keyrange-left, keylow-left", "d3d7vert.golden: ndc-cover, ndc-half, ndc-rev, world-shift, proj-w, znear-all, zfar-all, zzero, zone, znear-part, zfar-part, zpersp-part, zline-near, zline-far, draw-xyzonly, draw-xyzds, draw-idxxyz", "d3d7fog.golden: vf-a00, vf-a40, vf-a80, vf-ac0, vf-aff, vf-nofog, vf-green, tl-z0, tl-z025, tl-z05, tl-z075, tl-z1, tl-z2, tls-0-1, te-z0, te-z05, te-z1, te2-z05, te2-z1, ted2-z05, tlproj-z025, tlw2-z05, tlrhw-z05, tlrhw2-z05, tes-0-1, tl-zneg, tl-nofog"]
+verified = ["d3d7tri.golden: intccw, intcw, half, gouraud, draw-zero, draw-four, draw-badtype, draw-badfvf, draw-outside, strip", "d3d7line.golden: lh, ldiag, lshallow, lhalf, lzero, lstrip, lone, tcullnone, tcullcw", "d3d7blend.golden: ctrl-noblend, half-red-gray, full-alpha, zero-alpha, round129, round63, add-saturate, destalpha, zerozero, srccolor, destcolor", "d3d7atest.golden: never128, less128-eq, less127, equal128, equal127, lesseq128, greater128-eq, greater129, notequal128, notequal127, greatereq128, always0, eq0ref0, disabled0, ref256, ref255ge", "d3d7tss.golden: uv-control, uv-u13, uv-un03, uv-v13, uvclamp-u13, uvclamp-un03, uvclamp-ctrl, uvmirror-u13, uvmirror-un03, uvwrap-u13, uvlegacy-u13, op-modulate, op-selectarg1, op-selectarg2, op-disable, op-modulate2x, op-add, op-redmod, filter-lin-half, filter-lin-center, filter-point-half", "d3d7tex32.golden: mod-white, atest-diff0, atest-ref100, atest-ref250, blend-texalpha, blend-alphaarg2, blend-alphamod", "d3d7ckey.golden: rs41-default, nokey-left, keyoff-left, keyon-left, keyblue-left, keyrange-left, keylow-left", "d3d7vert.golden: ndc-cover, ndc-half, ndc-rev, world-shift, proj-w, znear-all, zfar-all, zzero, zone, znear-part, zfar-part, zpersp-part, zline-near, zline-far, draw-xyzonly, draw-xyzds, draw-idxxyz", "d3d7fog.golden: vf-a00, vf-a40, vf-a80, vf-ac0, vf-aff, vf-nofog, vf-green, tl-z0, tl-z025, tl-z05, tl-z075, tl-z1, tl-z2, tls-0-1, te-z0, te-z05, te-z1, te2-z05, te2-z1, ted2-z05, tlproj-z025, tlw2-z05, tlrhw-z05, tlrhw2-z05, tes-0-1, tl-zneg, tl-nofog", "d3d7halcopy.golden: whole, nowait, flag2, flag4, flag8, flag10, flag80000000, part, off.left, off.right, point, cull.cw, cull.ccw, without.scene"]
 
 [[api]]
 module = "ddraw"
@@ -1507,11 +3021,12 @@ verified = ["d3d7vb.golden: drawvb, drawvb-px, drawvb3, drawvb3-px, drawvb-badty
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::EndScene"
-contract = "シーンの中ならシーンを出て DD_OK。シーンの外なら D3DERR_SCENE_NOT_IN_SCENE。"
+contract = "シーンの中ならシーンを出て DD_OK。シーンの外なら D3DERR_SCENE_NOT_IN_SCENE。HAL の装置でも同じ。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
 ]
-verified = ["d3d7draw.golden: endscene, endscene-outside"]
+verified = ["d3d7draw.golden: endscene, endscene-outside", "d3d7halcopy.golden: end"]
 
 [[api]]
 module = "ddraw"
@@ -1611,13 +3126,14 @@ verified = ["d3d7light.golden: getmat"]
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::GetRenderState"
-contract = "有効なステートなら値を書いて DD_OK。無効なステートと 256 以上は E_INVALIDARG。"
+contract = "有効なステートなら値を書いて DD_OK。無効なステートと 256 以上は E_INVALIDARG。HAL の装置の既定は 2 と 40 が 0xffffffff で、他は RGB Emulation と同じ。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::UnwritableOut",
 ]
-verified = ["d3d7dev.golden: get22, v22, v22back, get999", "d3d7dev.golden: (rgb のレンダーステートの既定値 256 行)", "d3d7fog.golden: rs28, rs34, rs35, rs36, rs37, rs38"]
+verified = ["d3d7dev.golden: get22, v22, v22back, get999", "d3d7dev.golden: (rgb のレンダーステートの既定値 256 行)", "d3d7fog.golden: rs28, rs34, rs35, rs36, rs37, rs38", "d3d7halcopy.golden: rs 0x00000002, rs 0x00000028"]
 
 [[api]]
 module = "ddraw"
@@ -1642,13 +3158,14 @@ verified = ["d3d7tex.golden: gettex-default, gettex-null, gettex, gettex-is-tex"
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::GetTextureStageState"
-contract = "段のステートの値を書く — 書いたもの、無ければ既定 (COLOROP は段 0 が MODULATE で他は DISABLE、ALPHAOP は段 0 が SELECTARG1、アドレッシングは WRAP、フィルタは POINT)。実機は検査しないので段 99 もステート 99 も 0 も DD_OK @test(sake::guests d3d7tss::the_default_host_matches_windows)"
+contract = "段のステートの値を書く — 書いたもの、無ければ既定 (COLOROP は段 0 が MODULATE で他は DISABLE、ALPHAOP は段 0 が SELECTARG1、アドレッシングは WRAP、フィルタは POINT、0 は 0xffffffff、MAXANISOTROPY (21) は 1)。HAL の装置でも同じ。実機は検査しないので段 99 もステート 99 も 0 も DD_OK @test(sake::guests d3d7tss::the_default_host_matches_windows)"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::NotDirect3dDevice7",
     "DdrawCase::NullOut",
 ]
-verified = ["d3d7tss.golden: def-colorop, def-alphaop, def-address, getss-stage99, getss-state99, getss-state0"]
+verified = ["d3d7tss.golden: def-colorop, def-alphaop, def-address, getss-stage99, getss-state99, getss-state0", "d3d7halcopy.golden: tss 0x00000000, tss 0x00000015, tss 0x00010000, tss 0x00010015"]
 
 [[api]]
 module = "ddraw"
@@ -1770,12 +3287,13 @@ verified = ["d3d7light.golden: setmat, setmat-red"]
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::SetRenderState"
-contract = "有効なステートなら書いて DD_OK。無効なステートは E_INVALIDARG、256 以上は何もせず DD_OK。"
+contract = "有効なステートなら書いて DD_OK。無効なステートは E_INVALIDARG、256 以上は何もせず DD_OK。HAL の装置でも同じ。"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirect3dDevice7",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: blend19-default, blend20-default, srcblend99, srcblend0, blend99draw, satsrc, satdst, bothsrc, bothinvsrc", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default", "d3d7fog.golden: vf-a00, tl-z05, te-z05, te2-z05"]
+verified = ["d3d7dev.golden: set22-1, set22-3, set1, set999", "d3d7blend.golden: blend19-default, blend20-default, srcblend99, srcblend0, blend99draw, satsrc, satdst, bothsrc, bothinvsrc", "d3d7atest.golden: atest15-default, alpharef-default, alphafunc-default", "d3d7fog.golden: vf-a00, tl-z05, te-z05, te2-z05", "d3d7halcopy.golden: state 0x00000089, state 0x0000001b, state 0x0000000f, state 0x00000016"]
 
 [[api]]
 module = "ddraw"
@@ -1801,12 +3319,13 @@ verified = ["d3d7tex.golden: settex-null, settex-nontexture, settex-stage99, set
 [[api]]
 module = "ddraw"
 name = "IDirect3DDevice7::SetTextureStageState"
-contract = "段のステートに値を覚える — 実機は検査しないので段 99 もステート 99 も DD_OK。ADDRESS (12) はレガシーで両軸 (13・14) に展開する @test(sake::guests d3d7tss::the_default_host_matches_windows)"
+contract = "段のステートに値を覚える — 実機は検査しないので段 99 もステート 99 も DD_OK。ADDRESS (12) はレガシーで両軸 (13・14) に展開する @test(sake::guests d3d7tss::the_default_host_matches_windows)。HAL の装置でも同じ"
 unsupported = [
+    "DdrawCase::HardwareDevice",
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::NotDirect3dDevice7",
 ]
-verified = ["d3d7tss.golden: setss-stage99, setss-state99, setss-ok, uv-control, op-modulate, filter-lin-half"]
+verified = ["d3d7tss.golden: setss-stage99, setss-state99, setss-ok, uv-control, op-modulate, filter-lin-half", "d3d7halcopy.golden: stage 0x00000010, stage 0x00000011, stage 0x00000012, stage 0x0000000c"]
 
 [[api]]
 module = "ddraw"
@@ -2110,13 +3629,13 @@ verified = ["ddver.golden: dd2-init"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw2::QueryInterface"
-contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) なら新しいインターフェイスを作って返して DD_OK。未知なら E_NOINTERFACE (実機: ddver.golden)。"
+contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) ならその版のインターフェイスを返して DD_OK。本体にはどの版のインターフェイスも一つだけあり、同じ版を何度問い合わせても同じポインタをその版の参照を増やして返す。未知なら E_NOINTERFACE (実機: ddver.golden)。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddver.golden: dd2-qi-dd7"]
+verified = ["ddver.golden: dd2-qi-dd7", "ddhold.golden: dd2.from.dd2.same, dd7.from.dd2.same"]
 
 [[api]]
 module = "ddraw"
@@ -2349,7 +3868,7 @@ verified = ["ddver.golden: dd4-init"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw4::QueryInterface"
-contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) なら新しいインターフェイスを作って返して DD_OK。未知なら E_NOINTERFACE (実機: ddver.golden)。"
+contract = "出力先が NULL なら E_INVALIDARG。自分の版なら参照を増やして自らを、IDirectDraw7 なら本体を、他の版 (v1・v2・v4) ならその版のインターフェイスを返して DD_OK。本体にはどの版のインターフェイスも一つだけあり、同じ版を何度問い合わせても同じポインタをその版の参照を増やして返す。未知なら E_NOINTERFACE (実機: ddver.golden)。"
 unsupported = [
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
@@ -2477,12 +3996,12 @@ verified = ["ddraw.golden: primary.before_level, primary, primary.second, image,
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::DuplicateSurface"
-contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。"
+contract = "面か出力先が NULL なら E_INVALIDARG。同じ画素の番地を見る写しを作って DD_OK。写しは backing を外さない。写しは本体の参照を持たない。"
 unsupported = [
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel"]
+verified = ["ddrest.golden: dup-valid, dup-out, dup-null, dup-nulls, copy-rel", "ddhold.golden: duplicate, duplicate.release"]
 
 [[api]]
 module = "ddraw"
@@ -2649,26 +4168,24 @@ verified = ["ddrest.golden: init-null, init-guid, init-bogus"]
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::QueryInterface"
-contract = "IID_IDirectDraw7 は同じオブジェクトの参照を増やして返す。IID_IDirectDraw は参照の数を別に数える古い IDirectDraw を作って返す。DD_OK。"
+contract = "IID_IDirectDraw7 は同じオブジェクトの参照を増やして返す。IID_IDirectDraw・IID_IDirectDraw2・IID_IDirectDraw4 は参照の数を別に数えるインターフェイスを返す。本体にはどの版のインターフェイスも一つだけあり、同じ版を何度問い合わせても同じポインタをその版の参照を増やして返す。IID_IDirect3D7 は本体に一つだけで、本体の参照を増やして返し、初めて作るときだけ最後のエラーを 0 にする。DD_OK。"
 unsupported = [
-    "DdrawCase::OldDirectDrawQueriedTwice",
-    "DdrawCase::D3d7QueriedTwice",
     "DdrawCase::UnreadableArgs",
     "DdrawCase::UnwritableOut",
     "DdrawCase::OtherDirectDrawKind",
     "DdrawCase::NotDirectDrawObject",
 ]
-verified = ["ddraw.golden: query.old, query.old.release"]
+verified = ["ddraw.golden: query.old, query.old.release", "d3d7twice.golden: first, second, third", "ddhold.golden: fresh, dd1.again.same, dd2.again.same, dd4.again.same, dd2.from.dd2.same, dd7.from.dd2.same"]
 
 [[api]]
 module = "ddraw"
 name = "IDirectDraw7::Release"
-contract = "参照の数を一つ減らし、残りの数を返す。0 になったら壊す。"
+contract = "参照の数を一つ減らし、残りの数を返す。0 を返しても、古い版のインターフェイスが残れば本体の状態は残り、全てのインターフェイスが尽きると壊す。IDirectDraw7 から作った面・色表・クリッパは本体の参照を一つずつ、IDirect3DDevice7 は RGB Emulation なら 6、HAL と T&L HAL なら 7、頂点バッファは 1 を持つ。"
 unsupported = [
     "DdrawCase::NotDirectDrawObject",
     "DdrawCase::ReleaseWithLiveChildren",
 ]
-verified = ["ddraw.golden: release, dd.release"]
+verified = ["ddraw.golden: release, dd.release", "ddhold.golden: dd7.release, d3d7.release, target.last.release, hal, hal.release, tnl, tnl.release, rgb.last, vertexbuffer"]
 
 [[api]]
 module = "ddraw"

@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, comctl32, user32, d3d9, d3dx9, ddraw, dinput8, dsound, gdiplus, kernel32, msacm32, msvfw32, ole32, oleaut32, quartz, state, usp10, uxtheme, winmm, ws2_32, xinput1_4};
+use super::{Core, Windows, comctl32, user32, d3d8, d3d9, d3dx9, ddraw, dinput8, dsound, gdiplus, kernel32, msacm32, msvfw32, ole32, oleaut32, quartz, state, usp10, uxtheme, winmm, ws2_32, xinput1_4};
 use crate::end::End;
 use super::cases::Kernel32Case;
 use super::handles::Object;
@@ -62,6 +62,7 @@ pub(super) struct Parked {
     pub(super) gdiplus: gdiplus::Gdiplus,
     pub(super) msacm32: msacm32::Msacm32,
     pub(super) msvfw32: msvfw32::Msvfw32,
+    pub(super) d3d8: d3d8::D3d8,
     pub(super) d3d9: d3d9::D3d9,
     pub(super) d3dx9: d3dx9::D3dx9,
     pub(super) dinput8: dinput8::Dinput8,
@@ -92,6 +93,7 @@ impl Parked {
             gdiplus: gdiplus::Gdiplus::default(),
             msacm32: msacm32::Msacm32::default(),
             msvfw32: msvfw32::Msvfw32::default(),
+            d3d8: d3d8::D3d8::default(),
             d3d9: d3d9::D3d9::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
@@ -117,7 +119,7 @@ impl Windows {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, gdiplus: _, msacm32: _, msvfw32: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, xinput1_4: _, user32: _,
+            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, gdiplus: _, msacm32: _, msvfw32: _, d3d8: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, xinput1_4: _, user32: _,
             // システム全体のものと、状態の無いもの。
             gdi32: _, advapi32: _, appcore: _, mpr: _, imm32: _, wtsapi32: _, shlwapi: _, shell32: _, version: _, crt: _, procs: _,
         } = &*self;
@@ -136,6 +138,7 @@ impl Windows {
         core::mem::swap(&mut self.gdiplus, &mut parked.gdiplus);
         core::mem::swap(&mut self.msacm32, &mut parked.msacm32);
         core::mem::swap(&mut self.msvfw32, &mut parked.msvfw32);
+        core::mem::swap(&mut self.d3d8, &mut parked.d3d8);
         core::mem::swap(&mut self.d3d9, &mut parked.d3d9);
         core::mem::swap(&mut self.d3dx9, &mut parked.d3dx9);
         core::mem::swap(&mut self.dinput8, &mut parked.dinput8);

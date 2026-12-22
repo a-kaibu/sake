@@ -50,7 +50,7 @@ pub(super) fn wrapped(rounded: Rounded, control: u16) -> Option<Shifted> {
 /// # 契約
 /// - 拒む: なし
 /// - 後: 命令 `op` のメモリの相手 (例外を起こしうる命令の読み書きするメモリ)。無ければ `None` @test(x87_unmasked_exceptions_match_the_real_cpu)
-const fn memory(op: X87) -> Option<MemRef> {
+pub(crate) const fn memory(op: X87) -> Option<MemRef> {
     let operand = match op {
         X87::Load(operand) | X87::Store { dst: operand, .. } | X87::Arith { src: operand, .. } | X87::Compare { src: operand, .. } => operand,
         X87::Constant(_)

@@ -1,0 +1,20 @@
+//! i386 の Linux のゲスト (guest/linux/*.c)。x86-64 の Linux では、同じ実行ファイルをそのまま動かして比べられる。
+
+/// 引数を空白で区切って書く。
+pub const ECHO: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-echo.elf"));
+/// 標準入力を標準出力へ写す。
+pub const CAT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-cat.elf"));
+/// 標準入力の行を並べ替える (brk と mmap2)。
+pub const SORT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-sort.elf"));
+/// 最初のスタックと、使う人の識別を書く。
+pub const STACK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-stack.elf"));
+/// 引数の名前の失敗を一つ起こす。
+pub const FAULT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-fault.elf"));
+/// [`FAULT`] と同じで、スタックの印が無い。
+pub const FAULT_UNMARKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-fault-unmarked.elf"));
+/// 引数の名前の読み書きの失敗を一つ試す。
+pub const TRANSFER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-transfer.elf"));
+/// 標準入力の操作の並びの通りに、メモリを対応づけて触れる。
+pub const MEMORY: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-memory.elf"));
+/// [`MEMORY`] と同じで、スタックの印が無い。
+pub const MEMORY_UNMARKED: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux-memory-unmarked.elf"));

@@ -22,7 +22,8 @@ use super::ole32::com::Interface;
 use super::user32::Hwnd;
 use super::{Core, Env, Reply, Windows};
 use crate::end::{Broken, End};
-use crate::guest::Va;
+use super::kernel32::vm::Origin;
+use crate::guest::{PageLen, Va};
 
 /// 処理の関数が自分の状態として借りられる DLL の状態。
 pub(crate) trait DllState: Sized {
@@ -289,6 +290,34 @@ impl<'w, 'e, D: DllState> Ctx<'w, 'e, D> {
     #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), End>)]
     pub(crate) fn free_com_object(&mut self, addr: u32) -> Result<(), End> {
         self.win.com_free(self.env, addr)
+    }
+
+    /// Direct3D の資源の中身を置く `len` バイトの領域 (中身は 0) をゲストのメモリに確保する (kernel32 の仮想メモリ)。
+    ///
+    /// # 契約
+    /// - 拒む: 確保できなければ `End` (尽きれば `Limit`)
+    /// - 後: 確保した領域の先頭 @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
+    /// - 変える: self.win, self.env
+    /// - 失敗: 変えうる self.win, self.env — 確保する途中で止まる
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (確保するだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<Va, End>)]
+    pub(in crate::win) fn surface_memory(&mut self, len: u32) -> Result<Va, End> {
+        let pages = PageLen::covering(len).ok_or(End::Limit(kome::Resource::BackingBytes))?;
+        self.win.allocate(self.env, pages, Origin::Surface)?.map_err(End::Limit)
+    }
+
+    /// [`Ctx::surface_memory`] で確保した領域を返す。
+    ///
+    /// # 契約
+    /// - 前: `base` は [`Ctx::surface_memory`] の領域の先頭 @caller
+    /// - 拒む: 返せなければ `End`
+    /// - 後: 領域が無い @test(sake::guests d3d9init::the_default_host_matches_windows) @test(sake::guests d3d8init::the_default_host_matches_windows)
+    /// - 変える: self.win, self.env
+    /// - 失敗: 変えうる self.win, self.env — 返す途中で止まる
+    #[flux_rs::spec(fn(&mut Self, Va) -> Result<(), End>)]
+    pub(in crate::win) fn free_surface_memory(&mut self, base: Va) -> Result<(), End> {
+        self.win.release(self.env, base)
     }
 
     /// プロセス全体とメモリの入口。DLL の間の口 (`win/<DLL>/needs.rs`) だけが使う (規則 ctx-needs)。

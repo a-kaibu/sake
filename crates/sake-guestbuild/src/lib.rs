@@ -1,6 +1,6 @@
-//! ゲストの C を i686 の Windows の実行ファイルと DLL にする道具。build.rs から使う。
+//! ゲストの C を i686 の Windows の実行ファイルと DLL、i386 の Linux の実行ファイルにする道具。build.rs から使う。
 //!
-//! 使う道具は clang、lld-link、llvm-dlltool、llvm-rc で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
+//! 使う道具は clang、lld-link、ld.lld、llvm-dlltool、llvm-rc で、`SAKE_LLVM_BIN` を指定すればそのディレクトリの
 //! ものを使う。道具が無ければ失敗を返す (呼び出し側はビルドを失敗させ、試験を黙って省かない)。
 
 use std::env;
@@ -139,6 +139,34 @@ pub fn compile(dir: &Path, out: &Path, name: &str) -> Result<PathBuf, String> {
         .arg("-o")
         .arg(&obj))?;
     Ok(obj)
+}
+
+/// Linux の実行ファイルの、スタックの実行の印 (PT_GNU_STACK)。
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StackMark {
+    /// スタックは実行できない。
+    Data,
+    /// 印が無い (古い道具で作った実行ファイルの形。読めるページは全て実行できる)。
+    Absent,
+}
+
+/// `dir/<名前>.c` を、静的に結合した i386 の Linux の実行ファイル `exe` にする。C のランタイムを使わない。
+///
+/// # Errors
+///
+/// clang か ld.lld が失敗した。
+pub fn linux_exe(dir: &Path, name: &str, mark: StackMark, exe: &Path) -> Result<(), String> {
+    let obj = exe.with_extension("o");
+    run(Command::new(tool("clang"))
+        .args(["--target=i386-linux-gnu", "-march=i686", "-mno-sse", "-Os", "-ffreestanding", "-fno-builtin", "-fno-stack-protector", "-fno-pic", "-fomit-frame-pointer", "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Werror", "-c"])
+        .arg(dir.join(format!("{name}.c")))
+        .arg("-o")
+        .arg(&obj))?;
+    let mark = match mark {
+        StackMark::Data => "noexecstack",
+        StackMark::Absent => "nognustack",
+    };
+    run(Command::new(tool("ld.lld")).args(["-m", "elf_i386", "-static", "--build-id=none", "-z", mark, "-o"]).arg(exe).arg(&obj))
 }
 
 /// `dir/<名前>.rc` があれば、資源のファイル `out/<名前>.res` にする (無ければ `None`)。.rc は UTF-8 で書き、

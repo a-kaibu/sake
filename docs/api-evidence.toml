@@ -3,6 +3,246 @@
 
 [[check]]
 apis = [
+    "d3d8!Direct3DCreate8",
+]
+clauses = []
+kani = "d3d8_versions"
+domain = "受ける版の番号。オブジェクトを作ることは guest/d3d8caps.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::AddRef", "d3d8!IDirect3D8::Release", "d3d8!IDirect3DCubeTexture8::AddRef",
+    "d3d8!IDirect3DCubeTexture8::Release", "d3d8!IDirect3DDevice8::AddRef", "d3d8!IDirect3DDevice8::Release",
+    "d3d8!IDirect3DIndexBuffer8::AddRef", "d3d8!IDirect3DIndexBuffer8::Release", "d3d8!IDirect3DSurface8::AddRef",
+    "d3d8!IDirect3DSurface8::Release", "d3d8!IDirect3DSwapChain8::AddRef", "d3d8!IDirect3DSwapChain8::Release",
+    "d3d8!IDirect3DTexture8::AddRef", "d3d8!IDirect3DTexture8::Release", "d3d8!IDirect3DVertexBuffer8::AddRef",
+    "d3d8!IDirect3DVertexBuffer8::Release", "d3d8!IDirect3DVolume8::AddRef", "d3d8!IDirect3DVolume8::Release",
+    "d3d8!IDirect3DVolumeTexture8::AddRef", "d3d8!IDirect3DVolumeTexture8::Release",
+]
+clauses = []
+kani = "d3d8_reference_counts"
+domain = "参照の数を一つ増やす・減らすことと、持ち主の参照の動きと、消えるとき。消すときの連なりは guest/d3d8init.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::CheckDepthStencilMatch", "d3d8!IDirect3D8::CheckDeviceMultiSampleType",
+    "d3d8!IDirect3D8::CheckDeviceType", "d3d8!IDirect3D8::GetDeviceCaps", "d3d8!IDirect3DDevice8::GetDeviceCaps",
+]
+clauses = []
+kani = "d3d8_adapter_answers"
+domain = "表に無い問いを答えないこと。答えの値は guest/d3d8caps.c・d3d8init.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::CheckDeviceFormat",
+    "d3d8!Direct3DCreate8", "d3d8!IDirect3D8::GetAdapterCount", "d3d8!IDirect3D8::GetAdapterIdentifier",
+    "d3d8!IDirect3D8::GetAdapterMonitor", "d3d8!IDirect3D8::QueryInterface", "d3d8!IDirect3D8::RegisterSoftwareDevice",
+    "d3d8!IDirect3DCubeTexture8::AddDirtyRect", "d3d8!IDirect3DCubeTexture8::FreePrivateData", "d3d8!IDirect3DCubeTexture8::GetCubeMapSurface",
+    "d3d8!IDirect3DCubeTexture8::GetDevice", "d3d8!IDirect3DCubeTexture8::GetLOD", "d3d8!IDirect3DCubeTexture8::GetLevelCount",
+    "d3d8!IDirect3DCubeTexture8::GetPriority", "d3d8!IDirect3DCubeTexture8::GetPrivateData", "d3d8!IDirect3DCubeTexture8::GetType",
+    "d3d8!IDirect3DCubeTexture8::PreLoad", "d3d8!IDirect3DCubeTexture8::QueryInterface", "d3d8!IDirect3DCubeTexture8::SetLOD",
+    "d3d8!IDirect3DCubeTexture8::SetPriority", "d3d8!IDirect3DCubeTexture8::SetPrivateData", "d3d8!IDirect3DCubeTexture8::UnlockRect",
+    "d3d8!IDirect3DDevice8::BeginScene", "d3d8!IDirect3DDevice8::DeletePatch", "d3d8!IDirect3DDevice8::DeletePixelShader",
+    "d3d8!IDirect3DDevice8::DeleteVertexShader", "d3d8!IDirect3DDevice8::EndScene", "d3d8!IDirect3DDevice8::GetAvailableTextureMem",
+    "d3d8!IDirect3DDevice8::GetBackBuffer", "d3d8!IDirect3DDevice8::GetClipStatus", "d3d8!IDirect3DDevice8::GetCreationParameters",
+    "d3d8!IDirect3DDevice8::GetDepthStencilSurface", "d3d8!IDirect3DDevice8::GetDirect3D", "d3d8!IDirect3DDevice8::GetGammaRamp",
+    "d3d8!IDirect3DDevice8::GetInfo", "d3d8!IDirect3DDevice8::GetPaletteEntries", "d3d8!IDirect3DDevice8::GetPixelShaderFunction",
+    "d3d8!IDirect3DDevice8::GetRenderTarget", "d3d8!IDirect3DDevice8::GetVertexShaderDeclaration", "d3d8!IDirect3DDevice8::GetVertexShaderFunction",
+    "d3d8!IDirect3DDevice8::Present", "d3d8!IDirect3DDevice8::QueryInterface", "d3d8!IDirect3DDevice8::ResourceManagerDiscardBytes",
+    "d3d8!IDirect3DDevice8::SetClipStatus", "d3d8!IDirect3DDevice8::SetCursorProperties", "d3d8!IDirect3DDevice8::SetGammaRamp",
+    "d3d8!IDirect3DDevice8::SetPaletteEntries", "d3d8!IDirect3DDevice8::SetRenderTarget", "d3d8!IDirect3DDevice8::ShowCursor",
+    "d3d8!IDirect3DDevice8::TestCooperativeLevel", "d3d8!IDirect3DDevice8::ValidateDevice", "d3d8!IDirect3DIndexBuffer8::FreePrivateData",
+    "d3d8!IDirect3DIndexBuffer8::GetDevice", "d3d8!IDirect3DIndexBuffer8::GetPriority", "d3d8!IDirect3DIndexBuffer8::GetPrivateData",
+    "d3d8!IDirect3DIndexBuffer8::GetType", "d3d8!IDirect3DIndexBuffer8::Lock", "d3d8!IDirect3DIndexBuffer8::PreLoad",
+    "d3d8!IDirect3DIndexBuffer8::QueryInterface", "d3d8!IDirect3DIndexBuffer8::SetPriority", "d3d8!IDirect3DIndexBuffer8::SetPrivateData",
+    "d3d8!IDirect3DIndexBuffer8::Unlock", "d3d8!IDirect3DSurface8::FreePrivateData", "d3d8!IDirect3DSurface8::GetDevice",
+    "d3d8!IDirect3DSurface8::GetPrivateData", "d3d8!IDirect3DSurface8::QueryInterface", "d3d8!IDirect3DSurface8::SetPrivateData",
+    "d3d8!IDirect3DSurface8::UnlockRect", "d3d8!IDirect3DSwapChain8::GetBackBuffer", "d3d8!IDirect3DSwapChain8::Present",
+    "d3d8!IDirect3DSwapChain8::QueryInterface", "d3d8!IDirect3DTexture8::AddDirtyRect", "d3d8!IDirect3DTexture8::FreePrivateData",
+    "d3d8!IDirect3DTexture8::GetDevice", "d3d8!IDirect3DTexture8::GetLOD", "d3d8!IDirect3DTexture8::GetLevelCount",
+    "d3d8!IDirect3DTexture8::GetPriority", "d3d8!IDirect3DTexture8::GetPrivateData", "d3d8!IDirect3DTexture8::GetSurfaceLevel",
+    "d3d8!IDirect3DTexture8::GetType", "d3d8!IDirect3DTexture8::PreLoad", "d3d8!IDirect3DTexture8::QueryInterface",
+    "d3d8!IDirect3DTexture8::SetLOD", "d3d8!IDirect3DTexture8::SetPriority", "d3d8!IDirect3DTexture8::SetPrivateData",
+    "d3d8!IDirect3DTexture8::UnlockRect", "d3d8!IDirect3DVertexBuffer8::FreePrivateData", "d3d8!IDirect3DVertexBuffer8::GetDevice",
+    "d3d8!IDirect3DVertexBuffer8::GetPriority", "d3d8!IDirect3DVertexBuffer8::GetPrivateData", "d3d8!IDirect3DVertexBuffer8::GetType",
+    "d3d8!IDirect3DVertexBuffer8::Lock", "d3d8!IDirect3DVertexBuffer8::PreLoad", "d3d8!IDirect3DVertexBuffer8::QueryInterface",
+    "d3d8!IDirect3DVertexBuffer8::SetPriority", "d3d8!IDirect3DVertexBuffer8::SetPrivateData", "d3d8!IDirect3DVertexBuffer8::Unlock",
+    "d3d8!IDirect3DVolume8::FreePrivateData", "d3d8!IDirect3DVolume8::GetDevice", "d3d8!IDirect3DVolume8::GetPrivateData",
+    "d3d8!IDirect3DVolume8::QueryInterface", "d3d8!IDirect3DVolume8::SetPrivateData", "d3d8!IDirect3DVolume8::UnlockBox",
+    "d3d8!IDirect3DVolumeTexture8::AddDirtyBox", "d3d8!IDirect3DVolumeTexture8::FreePrivateData", "d3d8!IDirect3DVolumeTexture8::GetDevice",
+    "d3d8!IDirect3DVolumeTexture8::GetLOD", "d3d8!IDirect3DVolumeTexture8::GetLevelCount", "d3d8!IDirect3DVolumeTexture8::GetPriority",
+    "d3d8!IDirect3DVolumeTexture8::GetPrivateData", "d3d8!IDirect3DVolumeTexture8::GetType", "d3d8!IDirect3DVolumeTexture8::GetVolumeLevel",
+    "d3d8!IDirect3DVolumeTexture8::PreLoad", "d3d8!IDirect3DVolumeTexture8::QueryInterface", "d3d8!IDirect3DVolumeTexture8::SetLOD",
+    "d3d8!IDirect3DVolumeTexture8::SetPriority", "d3d8!IDirect3DVolumeTexture8::SetPrivateData", "d3d8!IDirect3DVolumeTexture8::UnlockBox",
+]
+clauses = []
+kani = "d3d8_kind_interfaces"
+domain = "オブジェクトの種類が呼べる方法の表を決めること。方法ごとの答えは guest/d3d8caps.c・d3d8init.c・d3d8state.c・d3d8lock.c・d3d8reset.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::CreateDevice",
+]
+clauses = []
+kani = "d3d8_behaviors"
+domain = "振る舞いの旗の受け方。頼みの語と作った後の状態は guest/d3d8init.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::CreateDevice", "d3d8!IDirect3DDevice8::CreateAdditionalSwapChain", "d3d8!IDirect3DDevice8::Reset",
+]
+clauses = []
+kani = "d3d8_back_counts"
+domain = "裏の面の数の直し方"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::EnumAdapterModes", "d3d8!IDirect3D8::GetAdapterDisplayMode", "d3d8!IDirect3D8::GetAdapterModeCount",
+    "d3d8!IDirect3DDevice8::GetDisplayMode",
+]
+clauses = []
+kani = "d3d8_display_modes"
+domain = "表示モードの番号と数"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::QueryInterface", "d3d8!IDirect3DCubeTexture8::QueryInterface", "d3d8!IDirect3DDevice8::QueryInterface",
+    "d3d8!IDirect3DIndexBuffer8::QueryInterface", "d3d8!IDirect3DSurface8::GetContainer", "d3d8!IDirect3DSurface8::QueryInterface",
+    "d3d8!IDirect3DSwapChain8::QueryInterface", "d3d8!IDirect3DTexture8::QueryInterface", "d3d8!IDirect3DVertexBuffer8::QueryInterface",
+    "d3d8!IDirect3DVolume8::GetContainer", "d3d8!IDirect3DVolume8::QueryInterface", "d3d8!IDirect3DVolumeTexture8::QueryInterface",
+]
+clauses = []
+kani = "d3d8_kind_identities"
+domain = "種類の見分けの GUID。渡すオブジェクトは guest/d3d8init.c・d3d8lock.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DCubeTexture8::GetLevelDesc", "d3d8!IDirect3DDevice8::CreateDepthStencilSurface", "d3d8!IDirect3DDevice8::CreateImageSurface",
+    "d3d8!IDirect3DDevice8::CreateRenderTarget", "d3d8!IDirect3DSurface8::GetDesc", "d3d8!IDirect3DTexture8::GetLevelDesc",
+    "d3d8!IDirect3DVolume8::GetDesc", "d3d8!IDirect3DVolumeTexture8::GetLevelDesc",
+]
+clauses = []
+kani = "d3d8_descriptions"
+domain = "記述の語の並び。作れる形は guest/d3d8init.c・d3d8lock.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::ApplyStateBlock", "d3d8!IDirect3DDevice8::BeginStateBlock", "d3d8!IDirect3DDevice8::CaptureStateBlock",
+    "d3d8!IDirect3DDevice8::CreateStateBlock", "d3d8!IDirect3DDevice8::DeleteStateBlock", "d3d8!IDirect3DDevice8::EndStateBlock",
+]
+clauses = []
+kani = "d3d8_block_kinds"
+domain = "塊の種類が覚える状態。表を引く描画と段の状態は guest/d3d8state.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::Clear",
+]
+clauses = []
+kani = "d3d8_clear_channels"
+domain = "色の段の丸め方。塗る範囲は guest/d3d8lock.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::CreateTexture", "d3d8!IDirect3DDevice8::CreateCubeTexture", "d3d8!IDirect3DDevice8::CreateVolumeTexture",
+]
+clauses = []
+kani = "d3d8_level_counts"
+domain = "段の数の直し方"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::CreateVertexBuffer", "d3d8!IDirect3DDevice8::CreateIndexBuffer",
+]
+clauses = []
+kani = "d3d8_buffer_usages"
+domain = "使い道と置き場所の受け方"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::CreateVertexShader", "d3d8!IDirect3DDevice8::CreatePixelShader",
+]
+clauses = []
+kani = "d3d8_token_lengths"
+domain = "シェーダーの語の並びの長さ"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::GetClipPlane", "d3d8!IDirect3DDevice8::GetCurrentTexturePalette", "d3d8!IDirect3DDevice8::GetIndices",
+    "d3d8!IDirect3DDevice8::GetLight", "d3d8!IDirect3DDevice8::GetLightEnable", "d3d8!IDirect3DDevice8::GetMaterial",
+    "d3d8!IDirect3DDevice8::GetPixelShader", "d3d8!IDirect3DDevice8::GetPixelShaderConstant", "d3d8!IDirect3DDevice8::GetRenderState",
+    "d3d8!IDirect3DDevice8::GetStreamSource", "d3d8!IDirect3DDevice8::GetTexture", "d3d8!IDirect3DDevice8::GetTextureStageState",
+    "d3d8!IDirect3DDevice8::GetVertexShader", "d3d8!IDirect3DDevice8::GetVertexShaderConstant", "d3d8!IDirect3DDevice8::LightEnable",
+    "d3d8!IDirect3DDevice8::SetClipPlane", "d3d8!IDirect3DDevice8::SetCurrentTexturePalette", "d3d8!IDirect3DDevice8::SetIndices",
+    "d3d8!IDirect3DDevice8::SetLight", "d3d8!IDirect3DDevice8::SetMaterial", "d3d8!IDirect3DDevice8::SetPixelShader",
+    "d3d8!IDirect3DDevice8::SetPixelShaderConstant", "d3d8!IDirect3DDevice8::SetRenderState", "d3d8!IDirect3DDevice8::SetVertexShader",
+    "d3d8!IDirect3DDevice8::SetVertexShaderConstant",
+]
+clauses = []
+kani = "d3d8_initial_values"
+domain = "状態ごとの初めの値の有る無しと語の数。値は guest/d3d8state.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::GetStreamSource", "d3d8!IDirect3DDevice8::GetTexture", "d3d8!IDirect3DDevice8::GetTextureStageState",
+    "d3d8!IDirect3DDevice8::SetStreamSource", "d3d8!IDirect3DDevice8::SetTexture", "d3d8!IDirect3DDevice8::SetTextureStageState",
+]
+clauses = []
+kani = "d3d8_state_numbers"
+domain = "受ける段・流れ・状態の番号"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::GetViewport", "d3d8!IDirect3DDevice8::SetViewport",
+]
+clauses = []
+kani = "d3d8_views"
+domain = "受けるビューポートと据える奥行"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::SetTransform", "d3d8!IDirect3DDevice8::GetTransform", "d3d8!IDirect3DDevice8::MultiplyTransform",
+]
+clauses = []
+kani = "d3d8_transforms"
+domain = "在る変換の番号"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::UpdateTexture",
+]
+clauses = []
+kani = "d3d8_dirty_levels"
+domain = "書き換えた矩形の段ごとの行き先"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DIndexBuffer8::GetDesc", "d3d8!IDirect3DVertexBuffer8::GetDesc",
+]
+clauses = []
+kani = "d3d8_buffer_usages"
+domain = "使い道と置き場所の受け方"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DSurface8::LockRect", "d3d8!IDirect3DVolumeTexture8::LockBox", "d3d8!IDirect3DVolume8::LockBox",
+    "d3d8!IDirect3DDevice8::CopyRects",
+]
+clauses = []
+kani = "d3d8_spans"
+domain = "範囲が面に収まるかの検査"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DTexture8::LockRect", "d3d8!IDirect3DCubeTexture8::LockRect", "d3d8!IDirect3DVolumeTexture8::LockBox",
+    "d3d8!IDirect3DSurface8::LockRect", "d3d8!IDirect3DVolume8::LockBox",
+]
+clauses = []
+kani = "d3d8_lock_flags"
+domain = "Lock の旗の受け方。書く番地と行の幅は guest/d3d8lock.c の縦断試験"
+
+[[check]]
+apis = [
     "d3d9!D3DPERF_BeginEvent", "d3d9!D3DPERF_EndEvent", "d3d9!D3DPERF_GetStatus", "d3d9!D3DPERF_QueryRepeatFrame",
     "d3d9!D3DPERF_SetMarker", "d3d9!D3DPERF_SetOptions", "d3d9!D3DPERF_SetRegion", "d3d9!DebugSetMute",
 ]
@@ -412,6 +652,24 @@ kani = "ddraw_clipper_refusals"
 domain = "受けない引数の答えと出力先を書くかどうか"
 
 [[check]]
+apis = ["ddraw!IDirect3DDevice7::BeginScene", "ddraw!IDirect3DDevice7::EndScene"]
+clauses = []
+kani = "ddraw_scenes_open_and_close"
+domain = "シーンの中かからの答えと次の状態"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::DrawPrimitive"]
+clauses = []
+kani = "ddraw_hal_edges_are_half_a_pixel_early"
+domain = "HAL の写しの頂点の座標からの画素の境"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::DrawPrimitive"]
+clauses = []
+kani = "ddraw_hal_texels_come_back"
+domain = "HAL の写しのテクスチャの座標からのテクセルの境"
+
+[[check]]
 apis = ["ddraw!IDirect3DDevice7::GetCaps"]
 clauses = []
 kani = "ddraw_hardware_transform"
@@ -422,6 +680,30 @@ apis = ["ddraw!IDirect3DDevice7::GetDirect3D", "ddraw!IDirectDrawSurface7::GetCl
 clauses = []
 kani = "ddraw_lending_adds_one_reference"
 domain = "渡したオブジェクトの参照の数"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::GetRenderState", "ddraw!IDirect3DDevice7::SetRenderState"]
+clauses = []
+kani = "ddraw_state_defaults"
+domain = "ステートの番号と描く仕組みからの、有効かどうかと既定の値"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::GetTextureStageState"]
+clauses = []
+kani = "ddraw_stage_defaults"
+domain = "段とステートの番号からの既定の値"
+
+[[check]]
+apis = ["ddraw!IDirect3DDevice7::SetTextureStageState"]
+clauses = []
+kani = "ddraw_stage_writes"
+domain = "ステートの番号からの書くステート"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::CreateClipper", "ddraw!IDirectDraw7::CreatePalette"]
+clauses = []
+kani = "ddraw_lending_adds_the_references"
+domain = "作ったものが持つ、作ったインターフェイスの参照の数"
 
 [[check]]
 apis = ["ddraw!IDirectDraw7::CreateSurface"]
@@ -436,6 +718,12 @@ kani = "ddraw_surface_kind"
 domain = "種類の旗の全ての 32 ビットの値からの種類の決め方"
 
 [[check]]
+apis = ["ddraw!IDirectDraw7::DuplicateSurface", "ddraw!IDirectDraw::DuplicateSurface"]
+clauses = []
+kani = "ddraw_copies_hold_nothing"
+domain = "写しが本体の参照を持たないこと"
+
+[[check]]
 apis = ["ddraw!IDirectDraw7::EnumDisplayModes", "ddraw!IDirectDraw4::EnumDisplayModes", "ddraw!IDirectDraw2::EnumDisplayModes", "ddraw!IDirectDraw::EnumDisplayModes"]
 clauses = []
 kani = "ddraw_mode_flags"
@@ -446,6 +734,18 @@ apis = ["ddraw!IDirectDraw7::GetDisplayMode", "ddraw!IDirectDraw4::GetDisplayMod
 clauses = []
 kani = "ddraw_mode_words"
 domain = "32 ビットの任意の縦横と周波数の記述の語の位置と、記述の二つの形"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::QueryInterface", "ddraw!IDirectDraw2::QueryInterface", "ddraw!IDirectDraw4::QueryInterface", "ddraw!IDirectDraw::QueryInterface"]
+clauses = []
+kani = "ddraw_older_faces_are_apart"
+domain = "版ごとに一つのインターフェイスの番地の置き場"
+
+[[check]]
+apis = ["ddraw!IDirectDraw7::Release"]
+clauses = []
+kani = "ddraw_device_holds"
+domain = "装置の描く仕組みからの、持っている本体の参照の数"
 
 [[check]]
 apis = ["ddraw!IDirectDrawSurface7::Blt"]

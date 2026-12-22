@@ -2732,6 +2732,31 @@ about = "Direct3D 9 の枠組み (DXUT) が窓を作って様式を戻し、置�
 golden = true
 
 [[guest]]
+name = "d3d8caps"
+about = "Direct3DCreate8 とアダプタ・表示の形・能力・形式の検査のゲスト (`guest/d3d8caps.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8init"
+about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8lock"
+about = "Direct3D 8 の Lock の旗と矩形・面の形式・書き換えた所だけの UpdateTexture・スワップチェーンを使うゲスト (`guest/d3d8lock.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8reset"
+about = "Direct3D 8 の Reset の後の状態と、形の違うテクスチャの UpdateTexture を使うゲスト (`guest/d3d8reset.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8state"
+about = "Direct3D 8 の装置の状態・状態の塊・シェーダーの番号・頂点の流れを使うゲスト (`guest/d3d8state.c`)。"
+golden = true
+
+[[guest]]
 name = "d3d9caps"
 about = "Direct3DCreate9 とアダプタ・表示の形・能力・形式の検査のゲスト (`guest/d3d9caps.c`、体験版 4907)。"
 golden = true
@@ -3435,6 +3460,29 @@ name = "clipboard2"
 about = "クリップボードの作られた文字の形式の中身・手・見る窓の鎖のゲスト (`guest/clipboard2.c`)。"
 golden = true
 codepage = 1252
+
+[[guest]]
+name = "d3d7twice"
+about = "一つの DirectDraw の本体に IDirect3D7 を何度も問い合わせるゲスト (`guest/d3d7twice.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "d3d7halcopy"
+about = "Direct3D 7 の HAL と RGB の装置で、同じ大きさのテクスチャを四角で描画先へ写すゲスト (`guest/d3d7halcopy.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "exportsdi"
+about = "dinput.dll・dinput8.dll が export する名前を全て書くゲスト (`guest/exportsdi.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
+
+[[guest]]
+name = "ddhold"
+about = "DirectDraw の本体から作った面・クリッパ・色表・装置・頂点バッファが、本体のインターフェイスの参照をいくつ持つかのゲスト (`guest/ddhold.c`、体験版 9ecf)。"
+golden = true
 
 [[guest]]
 name = "sidtext"

@@ -230,6 +230,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     named_length,
     nested_tuples,
     optional_array,
+    matched_field,
     ranged_filter,
     reassigned,
     rest_arm,
@@ -272,7 +273,7 @@ fn filter_then_all(repo: &mut Repo) {
 
 /// 自己試験: 篩型の注釈の参照に寿命を書く (PR #95 の flux の失敗)。
 fn lifetime_in_sig(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replace(&["#[flux_rs::sig(fn(&Ddraw, ", "&str, u32)"].concat(), &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32)"].concat()));
+    repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replace(&["#[flux_rs::sig(fn(&Ddraw, ", "&str, u32"].concat(), &["#[flux_rs::sig(fn(&Ddraw, &", "'static str, u32"].concat()));
 }
 
 /// 自己試験: SSE の未解釈の関数の値の名前を、閉包の trait object の引数で受け取る。
@@ -319,6 +320,13 @@ fn variant_write(repo: &mut Repo) {
             &["if let Time::Virtual(now) = ", "&mut self.time {\n            *now = (*now).max(at);\n"].concat(),
             1,
         )
+    });
+}
+
+/// 自己試験: ModRM の基底がスタックのレジスタかを、直に欄へ書く (PR #254 の flux の失敗)。
+fn matched_field(repo: &mut Repo) {
+    repo.edit("crates/sake-cpu/src/decode.rs", |text| {
+        text.replacen("cur.stack_based = on_the_stack(base);", &["cur.stack_based = ", "matches!(base, Some(Reg::Esp | Reg::Ebp));"].concat(), 1)
     });
 }
 

@@ -79,6 +79,28 @@ crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二�
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
 cut_days_are_the_named_weekday	1	cut_day: 全ての曜日・週と月の長さ
+d3d8_adapter_answers	90	任意の 32 ビットの装置の種類・形式・標本の数
+d3d8_back_counts	1	任意の数と任意の表への出し方
+d3d8_behaviors	1	任意の 32 ビットの旗
+d3d8_block_kinds	1	表を引かない九つの状態と、任意の 32 ビットの番号と塊の種類
+d3d8_buffer_usages	1	任意の使い道と置き場所
+d3d8_clear_channels	1	任意の 8 ビットの段と 1 から 6 の桁数
+d3d8_descriptions	1	A8R8G8B8 の任意の大きさ・使い道・置き場所・標本の数
+d3d8_dirty_levels	1	16 ビットまでの任意の大きさと矩形の左右、段は 0 から 15。A8R8G8B8
+d3d8_display_modes	32	任意の 32 ビットの番号
+d3d8_initial_values	1	全ての状態の種類と任意の 32 ビットの番号
+d3d8_kind_identities	1	全てのインターフェイスの二つの組
+d3d8_kind_interfaces	1	装置の他の全ての種類。方法の中身を除く
+d3d8_level_counts	1	任意の幅・高さ・奥行と段の数、三つの形式
+d3d8_lock_flags	1	全ての作法、任意の置き場所と旗
+d3d8_packings	1	任意の 32 ビットの形式
+d3d8_reference_counts	1	任意の参照の数と留めの数と持ち主。壊すときの連なりを除く
+d3d8_spans	1	任意の 32 ビットの座標と大きさ、塊の一辺が 1 と 4 の三つの形式
+d3d8_state_numbers	1	任意の 32 ビットの番号と数
+d3d8_token_lengths	1	任意の 32 ビットの語
+d3d8_transforms	1	任意の 32 ビットの番号
+d3d8_versions	1	任意の 32 ビットの番号
+d3d8_views	1	任意の 6 語と描く先の大きさ
 d3d9_address_component	1	任意の 32 ビットの語
 d3d9_address_stays_inside	6	任意の 32 ビットの番号と、2 の冪の長さ 1・2・1024・2048・16384
 d3d9_address_stays_inside_uneven	4	任意の 16 ビットの番号と、2 の冪でない長さ 240・720・1280
@@ -109,17 +131,28 @@ d3dx_written_registers	4	任意の登録と印への三つの書き込み
 date_flag_rules	1	date_flags: 全ての旗・書式の有無・版
 ddraw_callback_depth	1	記述の二つの形
 ddraw_clipper_refusals	1	clipper_refusal: 全ての 32 ビットの旗・出力先・集約。クリッパの作成とゲストへの書き込みを除く
+ddraw_copies_hold_nothing	1	任意の本体の番地
+ddraw_device_holds	1	描く仕組みの三つ
 ddraw_distances_cover_every_coordinate	1	distance: 全ての 32 ビットの座標の組。画素の読み書きを除く
 ddraw_empty_rects_hold_no_pixel	1	Rect::is_empty: 全ての 32 ビットの矩形と点
 ddraw_faces_join	1	渡した面の版の全ての組
 ddraw_fast_key	1	BltFast の WAIT・転送元・宛先の指定 8 通りと任意の転送元のキー (未設定を含む)。キーの選択とエラーだけ。矩形・クリッパ・転送を除く
+ddraw_hal_edges_are_half_a_pixel_early	1	16 ビットの整数の境の全て、戻りは f32 の全てのビット
+ddraw_hal_texels_come_back	1	大きさ 800・600・40・32 の全ての境、戻りは f32 の全てのビット
 ddraw_hardware_transform	1	236 バイトの全ての値
 ddraw_lending_adds_one_reference	1	lent: 全ての 32 ビットの参照の数。オブジェクトの表とゲストへの書き込みを除く
+ddraw_lending_adds_the_references	1	lent: 全ての 32 ビットの参照の数と増やす数。オブジェクトの表とゲストへの書き込みを除く
 ddraw_mode_flags	1	旗 u32 全域
 ddraw_mode_words	13	縦横と周波数の u32 全域・記述の二つの形 (深さは 32)
 ddraw_named_memory	1	面の性質の全ての 32 ビットの値
+ddraw_older_faces_are_apart	1	版の全ての組と任意の番地
 ddraw_returnable_dc	1	貸した DC の有無と、任意の 32 ビットのハンドルの組。DC を消すことを除く
+ddraw_scenes_open_and_close	1	シーンの中と外、入ると出るの四つの組
+ddraw_stage_defaults	1	段とステートの u32 全域
+ddraw_stage_writes	1	ステートの番号の u32 全域
+ddraw_state_defaults	1	ステートの全ての番号とハードウェアの装置の二つ
 ddraw_surface_kind	1	種類の旗の全ての 32 ビットの値
+decimal_adjustments_stay_in_sixteen_bits	1	全ての 6 種の補正、全ての AX・底・フラグ。AAM の底 0 だけが拒まれること
 decode_prefixes_never_panic	17	長さ 0 から 15 の全てのバイト列の接頭辞の読み取り (続きは tests/decode.rs)
 default_locale_names	7	利用者の既定の地域の名前は 932 で ja-JP、1252 で en-US (どちらも 0 を足して 6 単位)
 default_locale_of_code_page	1	locale_of の両方のコードページの設定。
@@ -304,6 +337,8 @@ lcmapex_measured_names	23	LCMapStringEx の地域の名前は ASCII の大文字
 leap_seconds_are_times	5	Time::checked: 全ての時分秒とミリ秒の欄
 levels_are_odd	1	全ての係数・倍率・重み
 linked_menu_targets	1	linked: 全ての種類・番号・ハンドルの組
+linux_highest_gap	4	二つまでの、重ならない任意の範囲 (スタックか否か) と任意の 32 ビットの下限・上限・長さ・隙間。範囲が三つ以上は性質試験 gaps_match_an_exhaustive_search が比べる
+linux_page_protection	1	全ての旗のビットの組
 load_ex_routes	1	search_system32 の全 u32 の旗と Route::after の任意の最後のエラーの組。
 load_touch_marks_writable_pages	3	2 ページのイメージの全ての位置・権限・写しの印
 loader_lock_depth	1	全ての u32 の深さと、自分が持つか
@@ -421,6 +456,7 @@ section_wait_and_wake	33	SectionWait・SectionWake の数と結果、待つと�
 sectors_scale_without_wrapping	1	全ての区画の番号と幅
 seek_moves_within_signed_positions	1	moved: 全ての 64 ビットの位置と符号つきの 64 ビットの距離
 segment_numbers_are_inside_the_table	1	全ての番号とセグメントの数
+segment_ranges_stay_inside_the_limits	1	全ての権利・幅・基底・上限・位置・1 以上の長さと、範囲の中の任意のバイト
 seh_block_round_trip	29	配送の状態の全ての欄と、置く番地の全ての 32 ビットの値
 selectors_name_their_place	1	全ての位置と、セグメントレジスタの全ての値
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
