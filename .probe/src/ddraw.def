@@ -1,0 +1,6 @@
+LIBRARY ddraw.dll
+EXPORTS
+DirectDrawCreate@12
+DirectDrawCreateEx@16
+DirectDrawEnumerateA@8
+DirectDrawEnumerateExA@12
