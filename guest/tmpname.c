@@ -13,6 +13,7 @@
 IMPORT unsigned int WINAPI GetTempFileNameA(LPCSTR path, LPCSTR prefix, unsigned int unique, char *name);
 IMPORT DWORD WINAPI GetFileAttributesA(LPCSTR name);
 IMPORT DWORD WINAPI GetTickCount(void);
+IMPORT void WINAPI Sleep(DWORD millis);
 
 #define MARK 1234u
 #define DIR "sake_tmpname"
@@ -94,6 +95,29 @@ static void given(const char *label, LPCSTR path, LPCSTR prefix, unsigned int un
     }
 }
 
+/* 番号 0 の名前を続けて二つ作り、二つ目の番号が一つ目の次か。番号は GetTickCount から決まり、間に割り込みが入ると
+ * 新しい時刻の番号になるので、二つとも同じ時刻のうちに作れた組で見る。 */
+static int next_in_tick(void) {
+    char other[300];
+    int next = 0;
+    int same = 0;
+    int i;
+    for (i = 0; i < 64 && !same; i++) {
+        unsigned int first;
+        unsigned int second;
+        DWORD tick;
+        Sleep(1);
+        tick = GetTickCount();
+        first = GetTempFileNameA(DIR, "", 0, other);
+        second = GetTempFileNameA(DIR, "", 0, name);
+        same = GetTickCount() == tick;
+        next = first != 0 && second == ((first + 1u) & 0xFFFFu);
+        DeleteFileA(other);
+        DeleteFileA(name);
+    }
+    return same && next;
+}
+
 static unsigned int fresh(const char *label, LPCSTR path, LPCSTR prefix, int keep) {
     unsigned int ret;
     DWORD before;
@@ -121,8 +145,6 @@ static unsigned int fresh(const char *label, LPCSTR path, LPCSTR prefix, int kee
 }
 
 void entry(void) {
-    unsigned int first;
-    unsigned int second;
     char kept[300];
     int i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -132,14 +154,14 @@ void entry(void) {
     given("prefix3", DIR "\\", "abcd", 0x12345u);
     given("prefix_upper", DIR, "Ab", 0xBEEFu);
     given("missing_dir", "sake_tmpname_missing", "", 7u);
-    first = fresh("fresh", DIR, "", 1);
+    fresh("fresh", DIR, "", 1);
     for (i = 0; i < 300 && name[i] != 0; i++) {
         kept[i] = name[i];
     }
     kept[i] = 0;
-    second = fresh("fresh2", DIR, "", 0);
+    fresh("fresh2", DIR, "", 0);
     put("fresh2.next=");
-    put_hex(second == ((first + 1u) & 0xFFFFu));
+    put_hex((DWORD)next_in_tick());
     put("\r\n");
     for (i = 0; i < 300 && kept[i] != 0; i++) {
         name[i] = kept[i];

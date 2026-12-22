@@ -339,8 +339,8 @@ impl Op {
             | Op::Pop { .. }
             | Op::Pushad
             | Op::Popad
-            | Op::Pushfd
-            | Op::Popfd
+            | Op::Pushf { .. }
+            | Op::Popf { .. }
             | Op::Lahf
             | Op::Sahf
             | Op::Flag(_)
@@ -600,10 +600,16 @@ pub enum Op {
     Pushad,
     /// 8 つのレジスタを下ろす (ESP は捨てる)。
     Popad,
-    /// EFLAGS を積む。
-    Pushfd,
-    /// EFLAGS を下ろす。
-    Popfd,
+    /// EFLAGS (`narrow` なら下の 16 ビットの FLAGS) を積む。
+    Pushf {
+        /// 0x66 の接頭辞で 16 ビットになる (PUSHFW)。
+        narrow: bool,
+    },
+    /// EFLAGS (`narrow` なら下の 16 ビットの FLAGS) を下ろす。
+    Popf {
+        /// 0x66 の接頭辞で 16 ビットになる (POPFW)。
+        narrow: bool,
+    },
     /// AH へフラグの下位 8 ビットを入れる。
     Lahf,
     /// AH からフラグの下位 8 ビットを入れる。

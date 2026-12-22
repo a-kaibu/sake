@@ -117,19 +117,9 @@ fn set_file_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high_at, meth
             Err(fault) => return Ok(Reply::Raise(crate::win::access_violation(at.eip, fault))),
         }
     };
-    let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
-    let origin = match method {
-        FILE_BEGIN => 0,
-        FILE_CURRENT => open.position(),
-        FILE_END => ctx.core().files.length(key).ok_or(state("ファイルの長さが無い"))?,
-        _ => return ctx.fail(WinError::INVALID_PARAMETER, INVALID),
-    };
-    let target = i128::from(origin).saturating_add(i128::from(distance));
-    let Ok(position) = u64::try_from(target) else {
-        return ctx.fail(WinError::NEGATIVE_SEEK, INVALID);
-    };
-    let Ok(position) = i64::try_from(position).and_then(u64::try_from) else {
-        return ctx.fail(WinError::INVALID_PARAMETER, INVALID);
+    let position = match reach(ctx, key, distance, method)? {
+        Ok(position) => position,
+        Err(error) => return ctx.fail(error, INVALID),
     };
     let (new_low, new_high) = split(position);
     if high_at == 0 && new_high != 0 {
@@ -150,28 +140,47 @@ fn set_file_pointer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high_at, meth
     Ok(Reply::Return(new_low))
 }
 
-/// 起点 `origin` から `distance` 動かした位置。
+/// 位置 `origin` から `distance` 動いた位置。
 ///
 /// # 契約
-/// - 拒む: 負の位置と、符号つきの 64 ビットを超える位置 (実機は回って負になる) は `None`
-/// - 後: `origin + distance` @test(sake::guests fileinfo::the_default_host_matches_windows) @kani(seek_position)
+/// - 拒む: 0 より前か、符号つきの 64 ビットに収まらない位置なら `None` @kani(seek_moves_within_signed_positions)
+/// - 後: `origin` に `distance` を足した位置 @kani(seek_moves_within_signed_positions)
 ///
-/// 篩型で絞らない: 位置はどの値でも (足すだけ)
-#[flux_rs::sig(fn(u64, i64) -> Option<u64>)]
+/// 篩型で絞らない: 収まりは符号つきと符号なしの混ざった和の性質で、Kani で 64 ビットの全域を確かめる
+#[flux_rs::spec(fn(u64, i64) -> Option<u64>)]
 const fn moved(origin: u64, distance: i64) -> Option<u64> {
     match origin.checked_add_signed(distance) {
-        Some(position) if position <= i64::MAX.cast_unsigned() => Some(position),
-        _ => None,
+        Some(position) if position.cast_signed() >= 0 => Some(position),
+        Some(_) | None => None,
     }
 }
 
-/// 位置を 64 ビットで動かし、新しい位置を書く。距離は下と上の半分の二つの引数で渡る。
+/// 開いたファイル `key` の `method` の始まりから `distance` 動いた位置 (まだ動かさない)。
 ///
 /// # 契約
-/// - 拒む: [`target`] の拒むハンドル
-/// - 後: 新しい位置が 0 から 2^63 - 1 までなら動かし、`out` が NULL でなければ書いて TRUE (最後のエラーは変えない)。位置がその外なら ERROR_NEGATIVE_SEEK、動かし方の誤りは ERROR_INVALID_PARAMETER、ファイルでなければ ERROR_INVALID_HANDLE で、何も書かずに FALSE @test(sake::guests fileinfo::the_default_host_matches_windows)
+/// - 拒む: 無いファイルなら `End`
+/// - 後: FILE_BEGIN・FILE_CURRENT・FILE_END の始まりに `distance` を足した位置。他の始まりは ERROR_INVALID_PARAMETER、[`moved`] の拒む位置 (0 より前、符号つきの 64 ビットの外) は ERROR_NEGATIVE_SEEK @test(sake::guests seek::the_default_host_matches_windows) @test(sake::guests seekex::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&Ctx<Kernel32>, FileKey, i64, u32) -> Result<Result<u64, WinError>, End>)]
+fn reach(ctx: &Ctx<'_, '_, Kernel32>, key: FileKey, distance: i64, method: u32) -> Result<Result<u64, WinError>, End> {
+    let open = ctx.core().files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?;
+    let origin = match method {
+        FILE_BEGIN => 0,
+        FILE_CURRENT => open.position(),
+        FILE_END => ctx.core().files.length(key).ok_or(state("ファイルの長さが無い"))?,
+        _ => return Ok(Err(WinError::INVALID_PARAMETER)),
+    };
+    Ok(moved(origin, distance).ok_or(WinError::NEGATIVE_SEEK))
+}
+
+/// 位置を 64 ビットで動かし、`out` が NULL でなければ新しい位置を書く (`SetFilePointerEx`)。
+///
+/// # 契約
+/// - 拒む: [`target`] の拒むものと、ゲストのメモリを扱えないこと
+/// - 後: [`reach`] の位置に動かし、指し先があれば 64 ビットで書いて TRUE (最後のエラーは変えない)。[`reach`] の失敗はその最後のエラーで FALSE、位置は動かさず指し先も書かない @test(sake::guests seekex::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 位置を動かした後で、書けずに例外か止まる
+/// - 失敗: 変えうる ctx — 位置を動かした後で、指し先に書けずに例外か止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
@@ -180,15 +189,9 @@ fn set_file_pointer_ex(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, low, high, out,
         Target::File(key) => key,
         Target::Fail(error) => return ctx.fail(error, FALSE),
     };
-    let files = &ctx.core().files;
-    let origin = match method {
-        FILE_BEGIN => 0,
-        FILE_CURRENT => files.get(key).ok_or(state("ハンドルの指すファイルが無い"))?.position(),
-        FILE_END => files.length(key).ok_or(state("ファイルの長さが無い"))?,
-        _ => return ctx.fail(WinError::INVALID_PARAMETER, FALSE),
-    };
-    let Some(position) = moved(origin, join(low, high).cast_signed()) else {
-        return ctx.fail(WinError::NEGATIVE_SEEK, FALSE);
+    let position = match reach(ctx, key, i64::from_ne_bytes(join(low, high).to_ne_bytes()), method)? {
+        Ok(position) => position,
+        Err(error) => return ctx.fail(error, FALSE),
     };
     ctx.parts().1.files.seek(key, position);
     if out != 0

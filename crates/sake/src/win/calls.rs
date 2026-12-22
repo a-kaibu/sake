@@ -213,6 +213,11 @@ impl Windows {
                 let value = super::kernel32::mutex::woken(&mut ctx::Ctx::new(self, env, at), thread, key, outcome)?;
                 self.resume(env, thread, frame, value)
             }
+            Pending::Many => {
+                let at = api::At { thread, eip: frame.ret };
+                let value = super::kernel32::waitmany::woken(&mut ctx::Ctx::new(self, env, at), thread, outcome)?;
+                self.resume(env, thread, frame, value)
+            }
             Pending::Section { .. } => {
                 let reply = super::kernel32::sync::woken(outcome)?;
                 self.reply(env, thread, frame, reply)
@@ -397,6 +402,7 @@ impl Windows {
         if let Some((Pending::Mutex { key }, _)) = entry.pending {
             super::kernel32::mutex::left_waiting(&mut self.kernel32, key)?;
         }
+        super::kernel32::waitmany::forget(&mut self.kernel32, thread)?;
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);

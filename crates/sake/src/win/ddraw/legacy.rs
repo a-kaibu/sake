@@ -5,30 +5,31 @@
 //! 読むときは後ろに 0 を足し、書くときは先頭を切り出す。
 
 use crate::win::cases::DdrawCase;
-use super::api::{DD_OK, E_INVALIDARG, device, device_mut, new_object, read_in, read_word, retain, write_out};
+use super::api::{DD_OK, E_INVALIDARG, device, device_mut, lend, new_object, read_in, read_word, retain, write_out};
 use super::desc::{Layout, SurfaceDesc};
 use super::vtables::{IDIRECTDRAW, IDIRECTDRAW7, IDIRECTDRAWSURFACE1};
 use super::{Device, Kind};
 
 /// IDirectDraw4 の IID。
-const IID_V4: [u8; 16] = super::api::guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5]);
+const IID_V4: [u8; 16] = guid(0x9C59_509A, 0x39BD, 0x11D1, [0x8C, 0x4A, 0x00, 0xC0, 0x4F, 0xD9, 0x30, 0xC5]);
 /// IDirectDraw2 の IID。
-const IID_V2: [u8; 16] = super::api::guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
+const IID_V2: [u8; 16] = guid(0xB3A6_F3E0, 0x2B43, 0x11CF, [0xA2, 0xDE, 0x00, 0xAA, 0x00, 0xB9, 0x33, 0x56]);
 /// IDirectDrawSurface (v1) の IID。
-const IID_SURF1: [u8; 16] = super::api::guid(0x6C14_DB81, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_SURF1: [u8; 16] = guid(0x6C14_DB81, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 use crate::end::End;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::win::api::unsupported;
+use crate::win::ole32::com::guid;
 use crate::win::{Reply, state};
 
 /// v1 の DDSURFACEDESC の大きさ。
 const DESC1_LEN: u32 = 0x6c;
 
 /// IDirectDraw の IID。
-const IID_V1: [u8; 16] = super::api::guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
+const IID_V1: [u8; 16] = guid(0x6C14_DB80, 0xA733, 0x11CE, [0xA5, 0x21, 0x00, 0x20, 0xAF, 0x0B, 0xE5, 0x60]);
 /// IDirectDraw7 の IID。
-const IID_V7: [u8; 16] = super::api::guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
+const IID_V7: [u8; 16] = guid(0x15E6_5EC0, 0x3B9C, 0x11D2, [0xB9, 0x2F, 0x00, 0x60, 0x97, 0x97, 0xEA, 0x5B]);
 
 /// 古いインターフェイスのオブジェクトから本体の番地を引く。
 ///
@@ -112,14 +113,12 @@ pub(super) fn query_interface_legacy(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid, o
     }
     let wanted = read_in(ctx, API, iid, 16)?;
     if wanted == IID_V1 {
-        retain(ctx, API, this)?;
-        write_out(ctx, API, out, &this.to_le_bytes())?;
+        lend(ctx, API, out, this)?;
         return Ok(Reply::Return(DD_OK));
     }
     if wanted == IID_V7 {
         // 実機: v1 のオブジェクトに v7 を問い合わせると通る (ddlegacy.golden の qi-v7)。
-        retain(ctx, API, device)?;
-        write_out(ctx, API, out, &device.to_le_bytes())?;
+        lend(ctx, API, out, device)?;
         return Ok(Reply::Return(DD_OK));
     }
     Err(unsupported(API, DdrawCase::DirectDrawOtherInterface))
@@ -265,8 +264,7 @@ pub(super) fn query_interface_surface1(ctx: &mut Ctx<'_, '_, Ddraw>, (this, iid,
     // 実機: v1 の面に v7 の面の IID や知らない IID を問い合わせると E_NOINTERFACE でなく
     // E_INVALIDARG (ddlegacy.golden の surf-qi-v7)。v1 自身なら参照を増やして返す。
     if wanted == IID_SURF1 {
-        retain(ctx, API, this)?;
-        write_out(ctx, API, out, &this.to_le_bytes())?;
+        lend(ctx, API, out, this)?;
         return Ok(Reply::Return(DD_OK));
     }
     Ok(Reply::Return(E_INVALIDARG))
