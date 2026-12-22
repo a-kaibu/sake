@@ -221,6 +221,7 @@ impl Fog {
                 let thick = z * f64::from(density);
                 libm::exp(if squared { -thick * thick } else { -thick })
             }
+            FogMode::Linear { start, end } if start > end => 0.0,
             FogMode::Linear { start, end } => (f64::from(end) - z) / (f64::from(end) - f64::from(start)),
         };
         let clear = narrow(clear.clamp(0.0, 1.0));

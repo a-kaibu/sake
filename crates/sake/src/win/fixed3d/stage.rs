@@ -484,6 +484,7 @@ impl<'a> Chain<'a> {
                 break;
             }
         }
+        crate::PLAIN.store(steps.iter().all(|s| matches!(s.stage.color.operation, Operation::First { ahead: false } | Operation::Second) && matches!(s.stage.alpha.operation, Operation::First { ahead: false } | Operation::Second)), std::sync::atomic::Ordering::Relaxed);
         Chain { steps, shines, factor }
     }
 
@@ -641,6 +642,7 @@ impl Registers {
             Source::Texture => self.texel.unwrap_or_default(),
             Source::Factor => self.factor,
             Source::Specular => match (self.shines, part) {
+                (false, Part::Color) if complement && !replicate => [0.0; 4],
                 (false, Part::Color) => [0.0, 0.0, 0.0, 1.0],
                 (true, _) | (false, Part::Alpha) => self.specular,
             },

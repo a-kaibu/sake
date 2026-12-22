@@ -123,7 +123,7 @@ pub(super) fn spread(texture: &Texture<'_>, at: [f64; 2], footprint: Footprint, 
             Weighted::Real(sums) => reals.push(sums),
         }
     }
-    let whole = averaged(wholes, |a: u32, b: u32| a.midpoint(b)).map(|sums| sums.map(|sum| small(sum / 64) / 255.0));
+    let whole = averaged(wholes, |a: u32, b: u32| a.midpoint(b)).map(|sums| sums.map(|sum| if crate::k(161) && !crate::plain() { sum as f32 / 64.0 / 255.0 } else { small(sum / 64) / 255.0 }));
     whole.or_else(|| averaged(reals, f32::midpoint))
 }
 

@@ -278,6 +278,7 @@ impl Texture<'_> {
                     let [a, b] = footprint().squares(f32::from(self.width), f32::from(self.height));
                     if crate::k(1000) { eprintln!("L {a} {b} {:?} at {:.4} {:.4}", sums.map(|s| s as f32 / WHOLE as f32), u*width*256.0, v*height*256.0); }
                     let add = if crate::k(130) && a.max(b) > 1.0 { WHOLE / 2 } else if crate::k(131) && a.max(b) > 1.0 { WHOLE - 1 } else if crate::k(132) { WHOLE / 2 } else { 0 };
+                    if crate::k(160) && !crate::plain() { return sums.map(|sum| sum as f32 / WHOLE as f32 / 255.0) }
                     sums.map(|sum| small((sum + add).checked_div(WHOLE).unwrap_or(0)) / 255.0)
                 }
                 Weighted::Real(sums) => { if crate::k(1000) { eprintln!("R {:?} at {:.6} {:.6}", sums.map(|s| s * 255.0), u * width * 256.0, v * height * 256.0); } sums }

@@ -8,7 +8,7 @@ use super::cover::{Cover, places, point, snap};
 use super::line::Line;
 use super::pixel::{Output, Target};
 use crate::win::geom::Point;
-use super::plane::{Even, Near, Places, Slopes};
+use super::plane::{Along, Even, Near, Places, Slopes};
 use super::stage::{Chain, STAGES, Stage};
 use super::vertex::{Layout, Placer, PointRule, PointSize, Space, Values, Vertex, View};
 
@@ -175,7 +175,7 @@ impl Pipeline<'_> {
             used.push(*placed.get(*index).ok_or(Refusal::Short)?);
         }
         if matches!(shape, Shape::Lines | Shape::LineStrip) && used.iter().any(|vertex| vertex.clip.is_some() || vertex.values.rhw() != 1.0) {
-            return Err(Refusal::NearLine);
+            if !crate::k(180) { return Err(Refusal::NearLine); }
         }
         if used.iter().filter_map(|vertex| vertex.clip).any(|[_, _, z, w]| z < 0.0 || z > w) {
             if !crate::k(61) { return Err(Refusal::DepthClip); }
@@ -190,12 +190,16 @@ impl Pipeline<'_> {
                 }
             }
             Shape::Lines => {
+                crate::STRIP.store(false, std::sync::atomic::Ordering::Relaxed);
                 for ends in used.as_chunks::<2>().0 {
                     brush.line(target, ends);
                 }
             }
             Shape::LineStrip => {
+let mut before = false;
                 for ends in used.array_windows::<2>() {
+                    crate::STRIP.store(before, std::sync::atomic::Ordering::Relaxed);
+                    before = ends.iter().any(|v| { let [x, y] = v.place; x < 0.0 || y < 0.0 || x > f32::from(width) || y > f32::from(height) });
                     brush.line(target, ends);
                 }
             }
@@ -259,24 +263,53 @@ impl Brush<'_> {
     /// - 後: 光らせる画素が、長い向きに補間した値の色。平らな塗りなら始まりの色 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _]))]
-    fn line(&self, target: &mut Target<'_>, [a, b]: &[Vertex; 2]) {
-        let View { width, height, .. } = self.pipeline.view;
-        let Some([from, to]) = clip::line(a.place, b.place, [f32::from(width), f32::from(height)]) else { return };
+    fn line(&self, target: &mut Target<'_>, ends: &[Vertex; 2]) {
+        let hue = ends[0].values.diffuse();
+        let near = ends.iter().any(|v| v.values.rhw() != 1.0);
+        let [a, b] = ends;
+        let (from, to, one, two, mode) = if let Some((ca, cb)) = a.clip.zip(b.clip) {
+            let Some([p, q]) = clip::line_space([(a, ca), (b, cb)].map(|(v, place)| Corner { place, values: v.values }), &self.pipeline.view) else { return };
+            let of = |c: Corner<[f32; 4]>, moved: bool| { let rhw = 1.0 / c.place[3]; let v = self.pipeline.view.screen(c.place, rhw, if moved { -0.5 } else { 0.0 }); (v, c.values.with_rhw(rhw).weighed(rhw)) };
+            let ((p0, v0), (p1, v1)) = (of(p.0, p.1), of(q.0, q.1));
+            (snap(p0), snap(p1), v0, v1, if crate::k(181) { Near::Divided } else { Near::Scaled })
+        } else {
+            let View { width, height, .. } = self.pipeline.view;
+            let weigh = |v: &Vertex| if near { v.values.weighed(v.values.rhw()) } else { v.values };
+            let (va, vb) = (weigh(a), weigh(b));
+            let outside = |pick: fn([f32; 2]) -> f32, size: u16| {
+                let ends = [a.place, b.place].map(pick);
+                ends.iter().all(|end| *end < 0.0) || ends.iter().all(|end| *end > f32::from(size))
+            };
+            if outside(|[x, _]| x, width) || outside(|[_, y]| y, height) {
+                return;
+            }
+            crate::clear();
+            let Some([from, to]) = clip::line(a.place, b.place, [f32::from(width), f32::from(height)]) else { return };
+            let ts = crate::cuts();
+            let mix = |t: f32| if t == 0.0 { va } else if t == 1.0 { vb } else { va.joined(&vb, |one, two| one + (two - one) * t) };
+            (from, to, mix(ts[0]), mix(ts[1]), if near { if crate::k(182) { Near::Scaled } else { Near::Divided } } else { Near::Even })
+        };
         let Some(line) = Line::new(from, to) else { return };
         let tall = to.y.abs_diff(from.y) > to.x.abs_diff(from.x);
         let along = |[x, y]: [f32; 2]| if tall { y } else { x };
-        // 切る前の両端で補間する。
-        let [start, end] = [a.place, b.place].map(|place| along(places(snap(place))) + 0.5);
+        let [start, end] = [from, to].map(|p| along(places(p)) + 0.5);
         let scale = 1.0 / (end - start);
-        let [columns, rows] = line.reach(width, height);
-        for row in rows {
-            for column in columns.clone().filter(|column| line.lights(*column, row)) {
-                let at = f32::from(if tall { row } else { column }) + 0.5;
-                let made = a.values.joined(&b.values, |one, two| {
-                    let slope = (two - one) * scale;
-                    (one - slope * start) + slope * at
-                });
-                self.dot(target, [column, row], &Even(if self.pipeline.flat { made.colored(a.values.diffuse()) } else { made }));
+        let [across, down] = self.window.clone();
+        let [columns, rows] = line.reach(self.base[0].max(across.end), self.base[1].max(down.end));
+        for row in rows.filter(|r| down.contains(r)) {
+            for column in columns.clone().filter(|column| across.contains(column) && line.lights(*column, row)) {
+                let at = if tall { row } else { column };
+                let made = |at: u16| {
+                    let v = one.joined(&two, |one, two| {
+                        let slope = (two - one) * scale;
+                        (one - slope * start) + slope * (f32::from(at) + 0.5)
+                    });
+                    match mode { Near::Even => v, Near::Scaled => v.weighed(1.0 / v.rhw()), Near::Divided => v.shared(v.rhw()) }
+                };
+                let whole = made(at);
+                let left = at & !1;
+                let quad = [made(left), made(left + 1)];
+                self.dot(target, [column, row], &Along { values: if self.pipeline.flat { whole.colored(hue) } else { whole }, quad, tall });
             }
         }
     }

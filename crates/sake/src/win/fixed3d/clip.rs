@@ -244,46 +244,29 @@ pub(super) fn strip<C: Copy>(polygon: &[C]) -> Vec<[C; 3]> {
 /// 篩型で絞らない: 位置はどの値でも
 #[flux_rs::spec(fn([f32; _], [f32; _], [f32; _]) -> Option<[Point<i32>; _]>)]
 pub(super) fn line(a: [f32; 2], b: [f32; 2], [width, height]: [f32; 2]) -> Option<[Point<i32>; 2]> {
-    let (right, bottom) = (width - 0.5, height - 0.5);
-    let inside = |[x, y]: [f32; 2]| (-0.5..=right).contains(&x) && (-0.5..=bottom).contains(&y);
     let (from, to) = (snap(a), snap(b));
     if from == to {
         return None;
     }
-    if inside(a) && inside(b) {
-        return Some([from, to]);
-    }
-    let mut ends = [places(from), places(to)];
-    if !inside(a) && !inside(b) {
-        for end in &mut ends {
-            let [x, y] = *end;
-            let near = x >= -0.5 && y >= -0.5 && x <= right + 0.5 && y <= bottom + 0.5;
-            if near && (x > right || y > bottom) {
-                *end = [x.min(right), y.min(bottom)];
-            }
-        }
-    }
-    let [[ax, ay], [bx, by]] = ends;
-    // Direct3D 8 は、端が大きさそのものにある線を、半画素内でなく大きさの所で切る。
-    let edge = |size: f32, one: f32, two: f32| if one == size || two == size { size } else { size - 0.5 };
+    let ([ax, ay], [bx, by]) = (places(from), places(to));
     let (mut start, mut end) = (0.0f32, 1.0f32);
-    for (one, two, most) in [(ax, bx, edge(width, ax, bx)), (ay, by, edge(height, ay, by))] {
+    for (one, two, size) in [(ax, bx, width), (ay, by, height)] {
         let run = two - one;
-        if run == 0.0 {
-            if one < -0.5 || one > most {
-                return None;
-            }
-            continue;
-        }
-        let (low, high) = ((-0.5 - one) / run, (most - one) / run);
-        let (enter, leave) = if run > 0.0 { (low, high) } else { (high, low) };
-        start = start.max(enter);
-        end = end.min(leave);
+        let mut hold = |past: f32, inner: bool| {
+            // inner: 端 one が内
+            if inner { end = end.min(past) } else { start = start.max(past) }
+        };
+        if one < 0.0 && two < 0.0 || one > size && two > size { return None; }
+        if one < 0.0 { hold((-0.5 - one) / run, false) }
+        if two < 0.0 { hold((-0.5 - one) / run, true) }
+        if one > size { hold((size - 0.5 - one) / run, false) }
+        if two > size { hold((size - 0.5 - one) / run, true) }
     }
     if start > end {
         return None;
     }
     let at = |t: f32| {
+        crate::cut(t);
         if t == 0.0 {
             [ax, ay]
         } else if t == 1.0 {
@@ -292,7 +275,52 @@ pub(super) fn line(a: [f32; 2], b: [f32; 2], [width, height]: [f32; 2]) -> Optio
             [ax + t * (bx - ax), ay + t * (by - ay)]
         }
     };
-    let cut = [snap(at(start)), snap(at(end))];
+    let out = |[x, y]: [f32; 2]| x < 0.0 || y < 0.0 || x > width || y > height;
+    let any = if crate::k(173) { crate::strip() } else { false } || out(a) || out(b);
+    let held = |[x, y]: [f32; 2]| if !any || crate::k(174) { [x, y] } else if crate::strip() && !out(a) && !out(b) { let _ = (); if [x, y] == [ax, ay] { [x.min(width - 0.5), y.min(height - 0.5)] } else { [x, y] } } else { [x.min(width - 0.5), y.min(height - 0.5)] };
+    let cut = [snap(held(at(start))), snap(held(at(end)))];
     let [one, two] = cut;
     (one != two).then_some(cut)
+}
+
+pub(super) fn line_space(ends: [Corner<[f32; 4]>; 2], view: &View) -> Option<[(Corner<[f32; 4]>, bool); 2]> {
+    let mut ends = ends;
+    for side in [Side::Near, Side::Far] {
+        let [a, b] = ends;
+        let (here, there) = (side.in_space(a.place), side.in_space(b.place));
+        if here < 0.0 && there < 0.0 { return None }
+        if here < 0.0 || there < 0.0 {
+            let c = between(&a, &b, here / (here - there));
+            let c = Corner { values: c.values.quant(), ..c };
+            ends = if here < 0.0 { [c, b] } else { [a, c] };
+        }
+    }
+    let (width, height) = (f32::from(view.width), f32::from(view.height));
+    let used = SIDES.map(|side| ends.iter().any(|corner| side.in_space(corner.place) < 0.0));
+    if SIDES.iter().any(|side| ends.iter().all(|corner| side.in_space(corner.place) < 0.0)) { return None }
+    if used == [false; 4] { return Some(ends.map(|e| (e, false))) }
+    ends = ends.map(|Corner { place: [x, y, z, w], values }| Corner { place: [x + w / width, y - w / height, z, w], values });
+    if crate::k(183) {
+        let (mut start, mut end) = (0.0f32, 1.0f32);
+        let [a, b] = ends;
+        for (side, used) in SIDES.into_iter().zip(used) { if used {
+            let (here, there) = (side.in_space(a.place), side.in_space(b.place));
+            if here < 0.0 && there < 0.0 { return None }
+            let t = here / (here - there);
+            if here < 0.0 { start = start.max(t) } else if there < 0.0 { end = end.min(t) }
+        } }
+        if start > end { return None }
+        let at = |t: f32| if t == 0.0 { a } else if t == 1.0 { b } else { between(&a, &b, t) };
+        return Some([(at(start), true), (at(end), true)]);
+    }
+    for (side, used) in SIDES.into_iter().zip(used) { if used {
+        let [a, b] = ends;
+        let (here, there) = (side.in_space(a.place), side.in_space(b.place));
+        if here < 0.0 && there < 0.0 { return None }
+        if here < 0.0 || there < 0.0 {
+            let c = between(&a, &b, here / (here - there));
+            ends = if here < 0.0 { [c, b] } else { [a, c] };
+        }
+    } }
+    Some(ends.map(|e| (e, true)))
 }

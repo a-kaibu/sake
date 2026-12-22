@@ -55,6 +55,7 @@ impl Values {
         self
     }
 
+    pub(super) fn shared(mut self, rhw: f32) -> Self { for value in self.0.iter_mut().skip(NEAR) { *value /= rhw; } self }
     /// 同次の座標の逆数を `rhw` に替えた一揃い。
     ///
     /// # 契約

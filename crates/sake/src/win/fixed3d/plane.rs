@@ -277,3 +277,43 @@ impl Varied for Even {
         Footprint::default()
     }
 }
+
+/// 点と線の画素の値。
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Along { pub(super) values: Values, pub(super) quad: [Values; 2], pub(super) tall: bool }
+
+impl Varied for Along {
+    #[flux_rs::spec(fn(&Self) -> f32)]
+    fn depth(&self) -> f32 {
+        self.values.depth()
+    }
+
+    #[flux_rs::spec(fn(&Self) -> f32)]
+    fn distance(&self) -> f32 {
+        1.0 / self.values.rhw()
+    }
+
+    #[flux_rs::spec(fn(&Self) -> [f32; _])]
+    fn diffuse(&self) -> Rgba {
+        self.values.diffuse()
+    }
+
+    #[flux_rs::spec(fn(&Self) -> [f32; _])]
+    fn specular(&self) -> Rgba {
+        self.values.specular()
+    }
+
+    #[flux_rs::spec(fn(&Self, usize) -> [f64; _])]
+    fn coordinates(&self, stage: usize) -> [f64; 2] {
+        divided(self.values.coordinates_of(stage))
+    }
+
+    /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
+    #[flux_rs::spec(fn(&Self, usize) -> Footprint)]
+    fn footprint(&self, stage: usize) -> Footprint {
+        let [one, two] = self.quad.map(|v| divided(v.coordinates_of(stage)));
+        let ([u, v], [ru, rv]) = (one, two);
+        let along = [narrow(ru - u), narrow(rv - v)];
+        if self.tall { Footprint { across: [0.0; 2], down: along } } else { Footprint { across: along, down: [0.0; 2] } }
+    }
+}
