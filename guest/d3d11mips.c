@@ -265,6 +265,38 @@ static void solid(DWORD width, DWORD height, DWORD depth, DWORD format) {
     drop(made);
 }
 
+/* 形 `format` の、散らばった画素の 1D の面から作る段。 */
+static void ribbon(DWORD width, DWORD format) {
+    static DWORD texels[64];
+    DWORD desc[8] = {0, 0, 1, 0, 0, BIND_SRV | BIND_RTV, 0, MISC_MIPS}, levels = chain(width, 1), level, i, seed = 0x1234567;
+    void *made = NULL, *view = NULL, *staging = NULL;
+    desc[0] = width;
+    desc[3] = format;
+    for (i = 0; i < 64; i++) {
+        seed = seed * 1664525 + 1013904223;
+        texels[i] = format == 0x29 ? 0x3F000000 | seed >> 9 : seed ^ seed >> 15;
+    }
+    put_value("ribbon", format);
+    put_value("made", SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_1D)(device, desc, NULL, &made));
+    put_value("width", width);
+    done();
+    CTX(UPDATE, CONTEXT2_UPDATE_SUBRESOURCE)(context, made, 0, NULL, texels, width * 4, 0);
+    SLOT(MAKE_VIEW, device, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, NULL, &view);
+    CTX(PLAIN, CONTEXT2_GENERATE_MIPS)(context, view);
+    desc[4] = 3;
+    desc[5] = 0;
+    desc[6] = CPU_READ;
+    desc[7] = 0;
+    SLOT(MAKE_DATA, device, DEVICE3_CREATE_TEXTURE_1D)(device, desc, NULL, &staging);
+    CTX(COPY_ALL, CONTEXT2_COPY_RESOURCE)(context, staging, made);
+    for (level = 0; level < levels; level++) {
+        show(" level", staging, level, 1, shrunk(width, level));
+    }
+    drop(staging);
+    drop(view);
+    drop(made);
+}
+
 /* 2x2 の R32_FLOAT の面から作る 1 つの画素: 正規でない答え、無限大の引き算、数でない値だけ。 */
 static void odd(void) {
     static const DWORD FOURS[][4] = {
@@ -338,6 +370,10 @@ void entry(void) {
     solid(8, 4, 4, 0x1D);
     solid(8, 4, 4, 0x23);
     solid(8, 4, 4, 0x1F);
+    ribbon(64, 0x29);
+    ribbon(7, 0x29);
+    ribbon(32, 0x1C);
+    ribbon(32, 0x1D);
     odd();
     put_value("removed", SLOT(COUNT, device, DEVICE3_GET_DEVICE_REMOVED_REASON)(device));
     put("\r\nd3d11mips: end\r\n");
