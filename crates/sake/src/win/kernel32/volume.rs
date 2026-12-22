@@ -1,4 +1,4 @@
-//! ディスクの空き (kernel32 の `GetDiskFreeSpaceA`・`GetDiskFreeSpaceExA`)。
+//! ディスクの空きとドライブの並び (kernel32 の `GetDiskFreeSpaceA`・`GetDiskFreeSpaceExA`・`GetLogicalDriveStringsA`)。
 //!
 //! sake の機械のドライブは C: だけ ([`crate::win::kernel32::folders`] の GetDriveTypeA と同じ) で、その大きさは sake の
 //! 機械の決まり (`VOLUME`: 512 バイトのセクタ 8 つのクラスタが 16M 個の 64 GiB、空きはその半分) で、ホストの記憶域の
@@ -14,13 +14,16 @@ use crate::win::kernel32::path::{PathError, resolve_ending};
 use crate::win::Reply;
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::ctx::Ctx;
+use crate::win::ctx::{Capacity, Ctx};
 use crate::win::kernel32::Kernel32;
+use crate::win::abi::{self, Guest};
+use crate::win::state;
 
-/// ディスクの空きの関数。
-pub static APIS: [Api; 2] = [
+/// ディスクの空きとドライブの並びの関数。
+pub static APIS: [Api; 3] = [
     api!(Kernel32, "GetDiskFreeSpaceA", get_disk_free_space_a),
     api!(Kernel32, "GetDiskFreeSpaceExA", get_disk_free_space_ex_a),
+    api!(Kernel32, "GetLogicalDriveStringsA", get_logical_drive_strings_a),
 ];
 
 /// sake の機械の C: の形。
@@ -198,6 +201,45 @@ fn get_disk_free_space_ex_a(ctx: &mut Ctx<'_, '_, Kernel32>, (root, available, t
         }
     }
     Ok(Reply::Return(TRUE))
+}
+
+/// 機械のドライブの根 (それぞれ 0 で終わる)。ドライブは C: だけ。
+const DRIVE_ROOTS: [&[u8; 4]; 1] = [b"C:\\\0"];
+
+/// 一つのドライブの根の長さ (`C:\` と終わりの 0)。
+const ROOT_LEN: u32 = 4;
+
+/// `count` 個のドライブの根の並びを大きさ `size` の入れ物へ書く数と、返す値。
+///
+/// # 契約
+/// - 後: 書く数は、後ろの終わりの 0 まで入る数 (`count` まで)。返すのは、全て書けば終わりの 0 を除いた長さ、他は含めた長さ @test(sake::guests drivestr::the_default_host_matches_windows) @kani(drive_strings_answers)
+///
+/// 篩型で絞らない: 数と大きさはどの値でも (溢れれば u32 の上限で止まる)
+#[flux_rs::sig(fn(u32, u32) -> (u32, u32))]
+const fn drive_strings_answer(count: u32, size: u32) -> (u32, u32) {
+    let fit = size.saturating_sub(1) / ROOT_LEN;
+    let length = count.saturating_mul(ROOT_LEN);
+    if fit < count { (fit, length.saturating_add(1)) } else { (count, length) }
+}
+
+/// 機械のドライブの根を並べて書く。
+///
+/// # 契約
+/// - 拒む: なし。書く先に書けなければ access violation
+/// - 後: [`drive_strings_answer`] の数だけ、それぞれ 0 で終わるドライブの根 ([`DRIVE_ROOTS`]) を並べて終わりの 0 を書き (一つも書かなければ終わりの 0 も書かない)、長さを返す。最後のエラーは変えない @test(sake::guests drivestr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+fn get_logical_drive_strings_a(ctx: &mut Ctx<'_, '_, Kernel32>, (Capacity(size), buffer): (Capacity, Va)) -> Result<Reply, End> {
+    let count = u32::try_from(DRIVE_ROOTS.len()).map_err(|_| state("ドライブの数"))?;
+    let (written, returned) = drive_strings_answer(count, size);
+    let mut roots = Vec::new();
+    for root in DRIVE_ROOTS.iter().take(crate::guest::host_len(written)) {
+        roots.extend_from_slice(root.as_slice());
+    }
+    if !roots.is_empty() && let Err(reply) = abi::write_c_string(ctx.process(), ctx.env(), buffer, &roots).or_raise(ctx.at())? {
+        return Ok(reply);
+    }
+    Ok(Reply::Return(returned))
 }
 
 #[cfg(kani)]

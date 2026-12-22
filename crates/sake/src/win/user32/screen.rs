@@ -193,7 +193,7 @@ pub(in crate::win) fn close(ctx: &mut Ctx<'_, '_, User>, target: Hwnd, screen: H
     let Standing { parent, open, visible, spot } = standing(ctx, target)?;
     let (desktop, thread) = (&ctx.dll().desktop, ctx.thread());
     let focused = ctx.dll().queues.get(&thread).and_then(|queue| queue.focus) == Some(parent);
-    let active = desktop.focused && !desktop.behind && desktop.active == Some(parent) && focused;
+    let active = desktop.activation.foreground() == Some(parent) && focused;
     in_shown_parent(open)?;
     if !active {
         return Err(unsupported(API, User32Case::MovieClosedElsewhere));

@@ -200,6 +200,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         size_pending: false,
         unframed: false,
         caption_icons_asked: false,
+        deactivations: 0,
         shutdown_reason: false,
         props: Vec::new(),
         menu: None,
