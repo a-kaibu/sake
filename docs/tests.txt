@@ -348,6 +348,7 @@ sake-cpu::ieee tininess_is_decided_after_rounding_next_to_the_smallest_normal
 sake-cpu::segmented contract::a_far_call_into_the_gate_stops_before_running_it
 sake-cpu::segmented contract::descriptor_refusals_reach_the_guest_as_exceptions
 sake-cpu::segmented contract::flat_instructions_share_the_flat_state
+sake-cpu::segmented contract::flat_segments_behave_like_the_flat_interpreter
 sake-cpu::segmented contract::interrupts_push_the_next_instruction_and_iret_returns
 sake-cpu::segmented contract::loading_the_stack_segment_holds_interrupts_for_one_instruction
 sake-cpu::segmented contract::ports_receive_the_number_the_width_and_the_value

@@ -4,7 +4,7 @@ use crate::alu::Cond;
 use crate::inst::{BitIndex, BitOp, Count, Op, Rep, Trap};
 use crate::state::{Reg, RegRef, Width};
 
-use super::{Cursor, DecodeError, Prefixes, modrm, relative};
+use super::{Cursor, DecodeError, Prefixes, modrm, near_target};
 
 /// # 契約
 /// - 前: `cur` は接頭辞と 0x0F を読み終えた位置 @caller
@@ -38,9 +38,7 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
             Op::Cmov { cond: Cond::from_bits(opcode), width: wide, dst: RegRef::from_bits(wide, reg), src: rm.place(wide) }
         }
         0x80..=0x8F => {
-            prefixes.only_wide()?;
-            let offset = cur.u32()?;
-            Op::Jcc { cond: Cond::from_bits(opcode), target: relative(cur, eip, offset) }
+            Op::Jcc { cond: Cond::from_bits(opcode), target: near_target(cur, prefixes, eip)? }
         }
         0x90..=0x9F => {
             let (_, rm) = modrm(cur, prefixes)?;

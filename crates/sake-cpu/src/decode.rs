@@ -483,6 +483,49 @@ fn relative(cur: &Cursor<'_>, eip: u32, offset: u32) -> u32 {
     eip.wrapping_add(crate::u8_to_u32(cur.at)).wrapping_add(offset)
 }
 
+/// 位置 `offset` を幅 `width` で回したもの。
+///
+/// # 契約
+/// - 後: 幅が 16 ビットなら `offset` の下位 16 ビット、32 ビットなら `offset`
+///
+/// 篩型で絞らない: ビットの切り出しの値は篩型に載らない
+#[flux_rs::spec(fn(Width, u32) -> u32)]
+const fn wrapped(width: Width, offset: u32) -> u32 {
+    offset & width.mask()
+}
+
+/// 命令の終わりから 8 ビットの符号つきの相対で表した分岐先を読む。
+///
+/// # 契約
+/// - 拒む: 次のバイトを読めなければ `u8` と同じ誤り
+/// - 後: 命令の終わり + 相対 (オペランドの幅で回る) を返し、一つ読み進める
+/// - 変える: cur.at
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 分岐先は 2^16 か 2^32 で回る値で、添字には使わない
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, eip: u32) -> Result<u32, DecodeError>
+    ensures cur: Cursor[len, #out], at <= out)]
+fn short_target(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> Result<u32, DecodeError> {
+    let offset = cur.i8()?;
+    Ok(wrapped(prefixes.wide(), relative(cur, eip, offset)))
+}
+
+/// 命令の終わりからオペランドの幅の相対で表した分岐先を読む。
+///
+/// # 契約
+/// - 拒む: 相対を読めなければ `u8` と同じ誤り
+/// - 後: 命令の終わり + 相対 (オペランドの幅で回る) を返し、その分だけ読み進める
+/// - 変える: cur.at
+/// - 失敗: 変えうる cur.at — 読めた分だけ進む。誤りのとき解読は位置を使わずに捨てる
+///
+/// 篩型で絞らない: 分岐先は 2^16 か 2^32 で回る値で、添字には使わない
+#[flux_rs::spec(fn(cur: &mut Cursor[@len, @at], prefixes: &Prefixes, eip: u32) -> Result<u32, DecodeError>
+    ensures cur: Cursor[len, #out], at <= out)]
+fn near_target(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> Result<u32, DecodeError> {
+    let offset = cur.imm(prefixes.wide())?;
+    Ok(wrapped(prefixes.wide(), relative(cur, eip, offset)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

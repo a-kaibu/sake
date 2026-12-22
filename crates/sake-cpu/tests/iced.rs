@@ -21,7 +21,7 @@ use alloc::collections::BTreeMap;
 use iced_x86::{Decoder, DecoderError, DecoderOptions, Instruction, OpKind, Register};
 use proptest::prelude::*;
 use sake_cpu::decode::{DecodeError, decode, segmented};
-use sake_cpu::inst::{AddrSize, Target};
+use sake_cpu::inst::{AddrSize, Inst, Op, Target};
 use sake_cpu::segmented::SegReg;
 use sake_cpu::segmented::inst::{SegInst, SegOp};
 
@@ -49,7 +49,7 @@ impl Code {
     /// sake-cpu の答え: 命令の長さと、分かれば iced-x86 と食い違う所。
     fn ours(self, bytes: &[u8], eip: u32, theirs: &Instruction) -> Result<(u8, Option<String>), DecodeError> {
         match self {
-            Code::Flat => decode(bytes, eip).map(|inst| (inst.len, None)),
+            Code::Flat => decode(bytes, eip).map(|inst| (inst.len, flat_target(&inst).and_then(|target| wrong_target(target, theirs)))),
             Code::Segmented(size) => segmented::decode(bytes, eip, size).map(|inst| (inst.len, differs(&inst, theirs))),
         }
     }
@@ -89,6 +89,21 @@ fn differs(ours: &SegInst, theirs: &Instruction) -> Option<String> {
     else {
         return None;
     };
+    wrong_target(target, theirs)
+}
+
+/// 平らなコードの命令の、命令の中に書かれた分岐先。
+const fn flat_target(ours: &Inst) -> Option<u32> {
+    let (Op::Jcc { target, .. } | Op::Loop { target, .. } | Op::Jmp { target: Target::Direct(target) } | Op::Call { target: Target::Direct(target) }) =
+        ours.op
+    else {
+        return None;
+    };
+    Some(target)
+}
+
+/// 分岐先の食い違い。
+fn wrong_target(target: u32, theirs: &Instruction) -> Option<String> {
     (theirs.near_branch_target() != u64::from(target)).then(|| format!("分岐先 {target:x}、iced-x86 {:x}", theirs.near_branch_target()))
 }
 

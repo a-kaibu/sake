@@ -5,7 +5,7 @@ use crate::inst::x87::X87;
 use crate::inst::{AddrSize, Alu, Count, FlagOp, LoopKind, MemRef, MulDiv, Op, Place, StrOp, Target, Trap, Unary, Value};
 use crate::state::{Reg, RegRef, Width};
 
-use super::{Cursor, DecodeError, Prefixes, Rm, modrm, relative};
+use super::{Cursor, DecodeError, Prefixes, Rm, modrm, near_target, short_target};
 
 /// 文字列命令の番号 (A4 から A7・AA から AF) の種類。
 ///
@@ -109,8 +109,7 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
             Op::Imul { width: wide, dst: RegRef::from_bits(wide, reg), a: rm.place(wide), b: Some(b) }
         }
         0x70..=0x7F => {
-            let offset = cur.i8()?;
-            Op::Jcc { cond: Cond::from_bits(opcode), target: relative(cur, eip, offset) }
+            Op::Jcc { cond: Cond::from_bits(opcode), target: short_target(cur, prefixes, eip)? }
         }
         0x80..=0x83 => {
             let width = prefixes.width(opcode);
@@ -233,23 +232,17 @@ pub(super) fn one_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, opcode: u8, ei
         0xCE => Op::Into,
         0xD7 => Op::Xlat { seg, addr: prefixes.addr },
         0xE0..=0xE3 => {
-            prefixes.only_wide()?;
-            let offset = cur.i8()?;
-            Op::Loop { kind: loop_kind(opcode), target: relative(cur, eip, offset), addr: prefixes.addr }
+            Op::Loop { kind: loop_kind(opcode), target: short_target(cur, prefixes, eip)?, addr: prefixes.addr }
         }
         0xE8 => {
             prefixes.only_wide()?;
-            let offset = cur.u32()?;
-            Op::Call { target: Target::Direct(relative(cur, eip, offset)) }
+            Op::Call { target: Target::Direct(near_target(cur, prefixes, eip)?) }
         }
         0xE9 => {
-            prefixes.only_wide()?;
-            let offset = cur.u32()?;
-            Op::Jmp { target: Target::Direct(relative(cur, eip, offset)) }
+            Op::Jmp { target: Target::Direct(near_target(cur, prefixes, eip)?) }
         }
         0xEB => {
-            let offset = cur.i8()?;
-            Op::Jmp { target: Target::Direct(relative(cur, eip, offset)) }
+            Op::Jmp { target: Target::Direct(short_target(cur, prefixes, eip)?) }
         }
         // 入出力、HLT、CLI、STI は利用者のコードには許されない。即値の口の番号 (E4..E7) も命令の
         // 一部で、長さに数える (iced-x86 との突き合わせ tests/iced.rs)。
