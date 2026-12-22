@@ -53,6 +53,7 @@ mod peb;
 mod procs;
 mod records;
 mod security;
+mod single;
 mod threads;
 pub mod user32;
 mod userland;
