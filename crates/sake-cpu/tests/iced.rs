@@ -256,6 +256,7 @@ const fn needs_segments(op: &Op) -> bool {
         | Op::X87(_)
         | Op::Sse(_)
         | Op::Mmx(_)
+        | Op::CmpxchgPair { .. }
         | Op::Cpuid
         | Op::Rdtsc => false,
     }
@@ -295,7 +296,7 @@ fn segmented_code_leaves_only_the_listed_instructions_unsupported() {
     // 特権のシステムの命令 (0F00・0F01・0F2x・0F3x など)、記述子を調べる命令 (63・0F02・0F03)、後の時代の命令と空きの番号。
     let listed = "63 0F00 0F01 0F02 0F03 0F04 0F05 0F07 0F08 0F09 0F0A 0F0C 0F0D 0F0E 0F0F 0F19 0F1A 0F1B 0F1C 0F1D 0F1E \
                   0F20 0F21 0F22 0F23 0F24 0F25 0F26 0F27 0F30 0F32 0F33 0F34 0F35 0F36 0F37 0F38 0F39 0F3A 0F3B 0F3C \
-                  0F3D 0F3E 0F3F 0F78 0F79 0F7A 0F7B 0F7C 0F7D 0FA6 0FA7 0FAA 0FB8 0FB9 0FC7 0FD0 0FF0 0FFF";
+                  0F3D 0F3E 0F3F 0F78 0F79 0F7A 0F7B 0F7C 0F7D 0FA6 0FA7 0FAA 0FB8 0FB9 0FD0 0FF0 0FFF";
     assert_eq!(never.join(" "), listed);
 }
 

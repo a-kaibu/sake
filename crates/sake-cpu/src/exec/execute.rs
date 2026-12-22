@@ -143,6 +143,7 @@ impl<B: Bus> Ctx<'_, B> {
                     Done::store(self.write(width, dst, found))
                 }
             }
+            Op::CmpxchgPair { mem } => self.exchange_pair(mem)?,
             Op::Setcc { cond, dst } => {
                 let value = u32::from(cond.holds(self.old.flags));
                 Done::store(self.write(Width::W8, dst, value))

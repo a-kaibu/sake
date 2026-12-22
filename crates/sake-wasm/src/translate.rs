@@ -33,7 +33,7 @@ pub struct Block {
 /// - 後: ブロックの最後に置く命令か: 制御を移す、TF を変えうる (POPFD)、トラップ、参照実行器に任せる (x87)
 const fn ends_block(op: Op) -> bool {
     match op {
-        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popf { .. } | Op::Trap(_) | Op::Into | Op::X87(_) | Op::Sse(_) | Op::Mmx(_) | Op::Cpuid | Op::Rdtsc | Op::StoreSegment { .. } | Op::LoadSegment { .. } => true,
+        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } | Op::Popf { .. } | Op::Trap(_) | Op::Into | Op::X87(_) | Op::Sse(_) | Op::Mmx(_) | Op::CmpxchgPair { .. } | Op::Cpuid | Op::Rdtsc | Op::StoreSegment { .. } | Op::LoadSegment { .. } => true,
         Op::Alu { .. }
         | Op::Test { .. }
         | Op::Mov { .. }

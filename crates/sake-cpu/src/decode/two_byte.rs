@@ -101,6 +101,13 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
             let (reg, rm) = modrm(cur, prefixes)?;
             Op::Xadd { width, dst: rm.place(width), src: RegRef::from_bits(width, reg) }
         }
+        0xC7 => {
+            let (reg, rm) = modrm(cur, prefixes)?;
+            match reg {
+                1 => Op::CmpxchgPair { mem: rm.memory()? },
+                _ => return Err(DecodeError::Unsupported),
+            }
+        }
         0xC8..=0xCF => {
             prefixes.only_wide()?;
             Op::Bswap { reg: Reg::from_bits(opcode) }
@@ -118,7 +125,7 @@ pub(super) fn two_byte(cur: &mut Cursor<'_>, prefixes: &Prefixes, eip: u32) -> R
         | 0xB5
         | 0xB8
         | 0xB9
-        | 0xC2..=0xC7
+        | 0xC2..=0xC6
         | 0xD0..=0xFF => return Err(DecodeError::Unsupported),
     })
 }

@@ -342,7 +342,7 @@ impl Op {
     /// 失敗も書き込みの失敗として報せる (guest/addr16.golden の bts.far)。
     ///
     /// # 契約
-    /// - 後: 演算の宛先 (CMP を除く)・単項・シフト・二重シフト・BTS・BTR・BTC・XCHG・XADD・CMPXCHG がメモリなら `true` @test(sake::guests addr16::the_default_host_matches_windows)
+    /// - 後: 演算の宛先 (CMP を除く)・単項・シフト・二重シフト・BTS・BTR・BTC・XCHG・XADD・CMPXCHG がメモリなら (CMPXCHG8B はいつも) `true` @test(sake::guests addr16::the_default_host_matches_windows)
     #[must_use]
     pub const fn writes_back_memory(self) -> bool {
         let place = match self {
@@ -351,6 +351,7 @@ impl Op {
                 Alu::Add | Alu::Or | Alu::Adc | Alu::Sbb | Alu::And | Alu::Sub | Alu::Xor => dst,
             },
             Op::Unary { dst, .. } | Op::Shift { dst, .. } | Op::DoubleShift { dst, .. } | Op::Xadd { dst, .. } | Op::Cmpxchg { dst, .. } => dst,
+            Op::CmpxchgPair { .. } => return true,
             Op::Xchg { a, .. } => a,
             Op::Bit { op, base, .. } => match op {
                 BitOp::Test => return false,
@@ -594,6 +595,11 @@ pub enum Op {
         dst: Place,
         /// 等しいときに書く値。
         src: RegRef,
+    },
+    /// 8 バイトを比較して交換 (CMPXCHG8B)。EDX:EAX と等しければ ECX:EBX を書き、違えば EDX:EAX へ読む。
+    CmpxchgPair {
+        /// 比べる場所。
+        mem: MemRef,
     },
     /// 条件を 0 か 1 として書く。
     Setcc {

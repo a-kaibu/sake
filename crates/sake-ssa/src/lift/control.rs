@@ -123,7 +123,7 @@ impl Exec<'_> {
             | Op::X87(_)
             | Op::Sse(_)
             | Op::Mmx(_)
-            | Op::Cpuid
+            | Op::CmpxchgPair { .. } | Op::Cpuid
             | Op::Rdtsc | Op::StoreSegment { .. } | Op::LoadSegment { .. }
             | Op::Call { .. }
             | Op::Jmp { .. }
@@ -254,7 +254,7 @@ impl Exec<'_> {
             | Op::X87(_)
             | Op::Sse(_)
             | Op::Mmx(_)
-            | Op::Cpuid
+            | Op::CmpxchgPair { .. } | Op::Cpuid
             | Op::Rdtsc
             | Op::StoreSegment { .. }
             | Op::LoadSegment { .. } => return None,
