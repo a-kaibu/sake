@@ -260,12 +260,17 @@ fn differs_by_cpu(op: Op, bytes: &[u8], intel: bool) -> bool {
         Op::BitScan { .. } => rep,
         // F3 と REX.B のついた 90 は、Intel では PAUSE、AMD では R8 との交換。
         Op::Nop | Op::Xchg { .. } => rep && !intel,
-        // 0x66 のついた MOVSXD が読むのは、Intel では 2 バイト、AMD では 4 バイト。
-        Op::MovExtend { signed: true, from: Width::W16, width: Width::W16, .. } => !intel,
-        // AMD の CPU は、途中で止まった REP の比べる命令のフラグを最後の一回のものにし、REPE CMPSB では RSI の側を先に読む。
-        Op::Str { op: StrOp::Cmps | StrOp::Scas, rep: Rep::Rep | Rep::Repne, .. } => !intel,
-        // 近い分岐の 0x66 と、正準でない分岐先の例外の場所は、AMD の CPU では違う。
-        Op::Call { .. } | Op::Jmp { .. } | Op::Jcc { .. } | Op::Loop { .. } | Op::Ret { .. } => !intel,
+        // 作り手で違うもの:
+        // - 0x66 のついた MOVSXD が読むのは、Intel では 2 バイト、AMD では 4 バイト。
+        // - AMD は、途中で止まった REP の比べる命令のフラグを最後の一回のものにし、REPE CMPSB では RSI の側を先に読む。
+        // - 近い分岐の 0x66 と、正準でない分岐先の例外の場所。
+        Op::MovExtend { signed: true, from: Width::W16, width: Width::W16, .. }
+        | Op::Str { op: StrOp::Cmps | StrOp::Scas, rep: Rep::Rep | Rep::Repne, .. }
+        | Op::Call { .. }
+        | Op::Jmp { .. }
+        | Op::Jcc { .. }
+        | Op::Loop { .. }
+        | Op::Ret { .. } => !intel,
         Op::Cpuid | Op::Rdtsc | Op::Syscall | Op::Trap(Trap::Interrupt(_)) => true,
         _ => false,
     }

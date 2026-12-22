@@ -25,7 +25,7 @@ const STAGES: &str = "crates/sake-wasm/src/dispatch/stages.rs";
 const ENV: &str = "crates/sake/src/win/env/mod.rs";
 
 /// 持ち主の表。
-const OWNERS: [Owner; 7] = [
+const OWNERS: &[Owner] = &[
     // 書き込みの内容は要求の時点の写しで、短い転送の続きとホストへの写しはバッファを共有する (レビュー ada52fb7 §2)。
     // 写した量そのものは試験 sake::copies が確保のバイト数で確かめる。
     Owner {
@@ -102,7 +102,7 @@ fn names(code: &str, name: &str) -> bool {
 
 /// 表の名前は持ち主のファイルだけが書く。
 fn owners(repo: &Repo, report: &mut Report) {
-    for owner in &OWNERS {
+    for owner in OWNERS {
         for scope in owner.scopes {
             for (path, line, code) in repo.code_lines(scope, owner.homes) {
                 if owner.names.iter().any(|name| names(code, name)) {
