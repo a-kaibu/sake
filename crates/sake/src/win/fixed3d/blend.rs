@@ -259,6 +259,7 @@ impl Blend {
     /// 篩型で絞らない: 値はどの値でも
     #[flux_rs::spec(fn(Self, [f32; _], [f32; _], (bool, bool)) -> [f32; _])]
     pub(super) fn mixed(self, source: Rgba, target: Rgba, (whole, padded): (bool, bool)) -> Rgba {
+        if crate::k(150) && (padded || [self.source, self.target].iter().any(|f| f.term == Term::Saturated)) { return self.real(source, target); }
         if whole { self.whole(source.map(byte), target.map(byte), padded).map(share) } else { self.real(source, target) }
     }
 }

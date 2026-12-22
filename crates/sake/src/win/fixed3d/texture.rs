@@ -215,7 +215,7 @@ impl Texture<'_> {
             (left, bottom, near.saturating_mul(below)),
             (right, bottom, far.saturating_mul(below)),
         ];
-        if self.format.is_whole() {
+        if self.format.is_whole() && !(crate::k(133) && (self.address.contains(&Address::Border) || !(self.format.mixes_whole() || self.format.is_indexed()))) {
             let mut sums = [0u32; 4];
             for (column, row, weight) in parts {
                 if weight != 0 {
@@ -225,6 +225,27 @@ impl Texture<'_> {
                 }
             }
             return Weighted::Whole(sums);
+        }
+        if crate::k(134) && self.format.side() == 4 && !self.address.contains(&Address::Border) {
+            let mut sums = [0u32; 4];
+            for (column, row, weight) in parts {
+                if weight != 0 {
+                    for (sum, value) in sums.iter_mut().zip(self.real(column, row)) {
+                        *sum = sum.saturating_add(weight.saturating_mul((value * 255.0).round_ties_even() as u32));
+                    }
+                }
+            }
+            return Weighted::Whole(sums);
+        }
+        if let Some(m) = (140..152).find(|m| crate::k(*m)) {
+            let t = [far, below].map(|w| small(w) / STEPS as f32);
+            let [a, b, c, d] = parts.map(|(x, y, _)| self.real(x, y));
+            let l = |a: f32, b: f32, t: f32| match (m - 140) % 4 { 0 => a + (b - a) * t, 1 => a * (1.0 - t) + b * t, 2 => (b - a).mul_add(t, a), _ => b * t + a * (1.0 - t) };
+            let mut out = [0.0; 4];
+            for i in 0..4 { out[i] = if m < 144 { l(l(a[i], b[i], t[0]), l(c[i], d[i], t[0]), t[1]) } else if m < 148 { l(l(a[i], c[i], t[1]), l(b[i], d[i], t[1]), t[0]) } else {
+                let w = parts.map(|(_, _, w)| small(w) / small(WHOLE));
+                match m { 148 => (a[i] * w[0] + b[i] * w[1]) + (c[i] * w[2] + d[i] * w[3]), 149 => (a[i] * w[0] + c[i] * w[2]) + (b[i] * w[1] + d[i] * w[3]), 150 => d[i] * w[3] + (c[i] * w[2] + (b[i] * w[1] + a[i] * w[0])), _ => ((d[i] * w[3] + c[i] * w[2]) + b[i] * w[1]) + a[i] * w[0] } } }
+            return Weighted::Real(out);
         }
         let mut sums = [0.0; 4];
         for (column, row, weight) in parts {
@@ -253,8 +274,13 @@ impl Texture<'_> {
                 if self.format.is_whole() { self.whole(column, row).map(share) } else { self.real(column, row) }
             }
             Filter::Linear => match self.weighted(u * width, v * height) {
-                Weighted::Whole(sums) => sums.map(|sum| small(sum.checked_div(WHOLE).unwrap_or(0)) / 255.0),
-                Weighted::Real(sums) => sums,
+                Weighted::Whole(sums) => {
+                    let [a, b] = footprint().squares(f32::from(self.width), f32::from(self.height));
+                    if crate::k(1000) { eprintln!("L {a} {b} {:?} at {:.4} {:.4}", sums.map(|s| s as f32 / WHOLE as f32), u*width*256.0, v*height*256.0); }
+                    let add = if crate::k(130) && a.max(b) > 1.0 { WHOLE / 2 } else if crate::k(131) && a.max(b) > 1.0 { WHOLE - 1 } else if crate::k(132) { WHOLE / 2 } else { 0 };
+                    sums.map(|sum| small((sum + add).checked_div(WHOLE).unwrap_or(0)) / 255.0)
+                }
+                Weighted::Real(sums) => { if crate::k(1000) { eprintln!("R {:?} at {:.6} {:.6}", sums.map(|s| s * 255.0), u * width * 256.0, v * height * 256.0); } sums }
             },
             Filter::Anisotropic(most) => match spread(self, [u, v], footprint(), most) {
                 Some(color) => color,

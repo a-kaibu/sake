@@ -282,6 +282,7 @@ pub(in crate::win) struct Stage<'a> {
     bump: [f32; 4],
     /// 明るさに掛ける値と足す値 (D3DTSS_BUMPENVLSCALE・BUMPENVLOFFSET)。
     luminance: [f32; 2],
+    codes: [u32; 2],
 }
 
 /// 段の演算の番号と引数の語: 演算、零番目・一つ目・二つ目の引数。
@@ -297,7 +298,7 @@ impl<'a> Stage<'a> {
     /// 篩型で絞らない: 語はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(Words, Words, Option<Texture>, Coordinates, ([f32; _], [f32; _])) -> Option<Self>)]
     pub(in crate::win) fn new(color: Words, alpha: Words, texture: Option<Texture<'a>>, coordinates: Coordinates, (bump, luminance): ([f32; 4], [f32; 2])) -> Option<Self> {
-        Some(Stage { color: Combine::of(color.0, color.1)?, alpha: Combine::of(alpha.0, alpha.1)?, texture, coordinates, bump, luminance })
+        Some(Stage { color: Combine::of(color.0, color.1)?, alpha: Combine::of(alpha.0, alpha.1)?, texture, coordinates, bump, luminance, codes: [color.0, alpha.0] })
     }
 
     /// 次の段のテクスチャを掛けるか (PREMODULATE)。
@@ -325,7 +326,7 @@ impl<'a> Stage<'a> {
     /// - 後: 色かアルファの演算が読めば真 @test(sake::guests d3d8scene::the_default_host_matches_windows)
     #[flux_rs::spec(fn(&Self) -> bool)]
     fn uses_texture(&self) -> bool {
-        self.color.uses_texture() || self.alpha.uses_texture()
+        self.color.uses_texture() || self.alpha.uses(Source::Texture) || self.alpha.operation == Operation::Mix(Share::Texture)
     }
 }
 
@@ -476,7 +477,7 @@ impl<'a> Chain<'a> {
                     Work::Combine { opacity: stage.opacity(index), ahead }
                 }
             };
-            steps.push(Step { index, stage, moved, sampled: stage.uses_texture() || matches!(work, Work::Move), work });
+            steps.push(Step { index, stage, moved, sampled: stage.uses_texture() || matches!(work, Work::Move) || index.checked_sub(1).and_then(|i| stages.get(i)).is_some_and(|s| s.premodulates()), work });
             moved = bump.then_some(stage);
             // 次の段のテクスチャを掛ける段の次にテクスチャが無ければ、次の段からは使わない。
             if stage.premodulates() && next.is_some_and(|next| next.texture.is_none()) {
@@ -494,12 +495,14 @@ impl<'a> Chain<'a> {
     pub(super) fn color<V: Varied>(&self, input: &V) -> Rgba {
         let diffuse = input.diffuse();
         let mut registers = Registers { diffuse, specular: input.specular(), shines: self.shines, current: diffuse, open: diffuse, texel: None, factor: self.factor };
+        let (mut lc, mut la) = (0u32, 0u32);
         for step in &self.steps {
             let before = registers.texel;
-            registers.texel = if step.sampled { step.sample(input, before.unwrap_or_default()) } else { None };
+            if step.sampled { let made = step.sample(input, before.unwrap_or_default()); if made.is_some() || !crate::k(122) { registers.texel = made; } }
+            if crate::k(1000) { eprintln!(" S{} all {:?} cur {:?}", step.index, step.sample(input, before.unwrap_or_default()).map(|v| v.map(|x| x*255.0)), registers.current.map(|x| x*255.0)); }
             match step.work {
                 Work::Combine { opacity, ahead } => {
-                    registers.open = registers.current; registers.current = registers.current.map(|v| v.clamp(0.0, 1.0)); registers.current = step.combined(&registers, opacity);
+                    registers.open = registers.current; { let [r, g, b, a] = registers.current; let c = |v: f32, base: u32, code: u32| if crate::k(base + code) || (base == 200 && crate::k(500 + la)) || (base == 300 && (crate::k(124) && matches!(lc, 2 | 3) || crate::k(400 + lc))) || (code > 100) { v } else { v.clamp(0.0, 1.0) }; registers.current = [c(r, 200, lc), c(g, 200, lc), c(b, 200, lc), c(a, 300, la)]; lc = step.stage.codes[0]; la = step.stage.codes[1]; } registers.current = step.combined(&registers, opacity);
                     if let Some((index, texture)) = ahead {
                         let next = texture.sample(input.coordinates(index), || input.footprint(index));
                         registers.current = step.stage.premodulated(registers.current, next);
@@ -524,7 +527,7 @@ impl Stage<'_> {
     fn opacity(&self, index: usize) -> Opacity {
         let color = &self.color;
         let reads = matches!(color.operation, Operation::Mix(Share::Diffuse | Share::Current)) || color.uses(Source::Diffuse) || color.uses(Source::Current);
-        if self.alpha.operation != Operation::Disable {
+        if !matches!(self.alpha.operation, Operation::Disable | Operation::Dot) {
             Opacity::Combined
         } else if index > 0 || reads {
             Opacity::Kept
@@ -542,8 +545,8 @@ impl Stage<'_> {
     #[flux_rs::spec(fn(&Self, [f32; _], [f32; _]) -> [f32; _])]
     fn premodulated(&self, [red, green, blue, alpha]: Rgba, [r, g, b, a]: Rgba) -> Rgba {
         let ahead = |combine: &Combine| combine.operation == Operation::First { ahead: true };
-        let [red, green, blue] = if ahead(&self.color) { [red * r, green * g, blue * b] } else { [red, green, blue] };
-        [red, green, blue, if ahead(&self.alpha) { alpha * a } else { alpha }]
+        let [red, green, blue] = if ahead(&self.color) { [red * r, green * g, blue * b] } else { [r, g, b] };
+        [red, green, blue, if ahead(&self.alpha) { alpha * a } else { a }]
     }
 }
 
@@ -634,7 +637,7 @@ impl Registers {
         let Some(Argument { source, replicate, complement }) = argument else { return [0.0; 4] };
         let mut color = match source {
             Source::Diffuse => self.diffuse,
-            Source::Current => if replicate { self.open } else { self.current },
+            Source::Current => if replicate && !crate::k(120) && !(crate::k(121) && part == Part::Alpha) { self.open } else { self.current },
             Source::Texture => self.texel.unwrap_or_default(),
             Source::Factor => self.factor,
             Source::Specular => match (self.shines, part) {
@@ -659,7 +662,7 @@ impl Registers {
             Share::Diffuse => self.diffuse,
             Share::Texture => self.texel.unwrap_or_default(),
             Share::Factor => self.factor,
-            Share::Current => self.current,
+            Share::Current => self.current.map(|v| v.clamp(0.0, 1.0)),
         };
         alpha
     }

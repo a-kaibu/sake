@@ -39,6 +39,9 @@ const fn number(value: f32) -> f32 {
 }
 
 impl Footprint {
+    pub(super) fn squares(self, width: f32, height: f32) -> [f32; 2] {
+        [self.across, self.down].map(|[u, v]| (u * width).powi(2) + (v * height).powi(2))
+    }
     /// 大きさ `size` のテクスチャの上の、長い軸。`most` は D3DTSS_MAXANISOTROPY。
     ///
     /// # 契約

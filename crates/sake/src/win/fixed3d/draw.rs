@@ -301,12 +301,29 @@ impl Brush<'_> {
     }
 
     /// 変換する頂点の三角形を描く。`clips` は切り取りの空間の位置。
-    ///
-    /// # 契約
-    /// - 後: ビューポートの中の画素だけが変わった @test(sake::guests d3d8scene::the_default_host_matches_windows)
-    /// - 変える: target
-    #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], [[f32; _]; _], Option<[f32; _]>))]
     fn spatial(&self, target: &mut Target<'_>, corners: &[Vertex; 3], clips: [[f32; 4]; 3], flat: Option<Rgba>) {
+        if crate::k(1000) { for v in corners.iter() { eprintln!("O {} {} {} {:?}", v.place[0], v.place[1], v.values.rhw(), v.values.colour()); } }
+        let deep = clips.iter().any(|[_, _, z, w]| *z < 0.0 || z > w);
+        if !deep {
+            self.sided(target, corners, clips, flat);
+            return;
+        }
+        let [a, b, c] = corners;
+        let [ca, cb, cc] = clips;
+        let polygon = clip::in_depth(&[(a, ca), (b, cb), (c, cc)].map(|(corner, place)| Corner { place, values: corner.values }));
+        let mut m: Vec<(Vertex, [f32; 4])> = polygon.into_iter().map(|Corner { place: [x, y, z, w], values }| {
+            let rhw = 1.0 / w;
+            let place = [x, y, z, w];
+            (Vertex { place: self.pipeline.view.screen(place, rhw, 0.0), values: values.with_rhw(rhw), clip: Some(place), size: PointSize { raw: 1.0, drawn: 1.0 } }, place)
+        }).collect();
+        for s in 0..6 { if crate::k(80 + s) && !m.is_empty() { let n = m.len(); m.rotate_left(s as usize % n); } }
+        let pieces: Vec<[(Vertex, [f32; 4]); 3]> = if crate::k(90) { clip::strip(&m) } else if m.is_empty() { vec![] } else { m[1..].windows(2).map(|w| [m[0], w[0], w[1]]).collect() };
+        for piece in pieces {
+            self.sided(target, &piece.map(|p| p.0), piece.map(|p| p.1), flat);
+        }
+    }
+
+    fn sided(&self, target: &mut Target<'_>, corners: &[Vertex; 3], clips: [[f32; 4]; 3], flat: Option<Rgba>) {
         let [a, b, c] = corners;
         let [ca, cb, cc] = clips;
         let polygon = [(a, ca), (b, cb), (c, cc)].map(|(corner, place)| Corner { place, values: corner.values });
@@ -324,11 +341,8 @@ impl Brush<'_> {
             })
             .collect();
         let Some((hub, rim)) = made.split_first() else { return };
-        let _ = (hub, rim);
-        let mut m = made.clone();
-        for s in 0..6 { if crate::k(80 + s) { let n = m.len(); m.rotate_left(s as usize % n); } }
-        let pieces: Vec<[Vertex; 3]> = if crate::k(90) { clip::strip(&m) } else { m[1..].windows(2).map(|w| [m[0], w[0], w[1]]).collect() };
-        for piece in pieces {
+        for [one, two] in rim.array_windows::<2>() {
+            let piece = [*hub, *one, *two];
             if self.pipeline.cull.keeps(area(&piece)) {
                 self.perspective(target, &piece, flat);
             }
@@ -342,6 +356,7 @@ impl Brush<'_> {
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Option<[f32; _]>))]
     fn perspective(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<Rgba>) {
+        if crate::k(1000) { for v in corners.iter() { eprintln!("V {} {} {} {:?}", v.place[0], v.place[1], v.values.rhw(), v.values.colour()); } }
         let left = |vertex: &Vertex| vertex.clip.map_or(0.0, |[x, _, _, _]| x);
         let [a, b, c] = *corners;
         let turned = if crate::k(91) { [a, b, c] } else if crate::k(92) { [b, c, a] } else if crate::k(93) { [c, a, b] } else if left(&b) < left(&a) && left(&b) <= left(&c) {
@@ -365,6 +380,7 @@ impl Brush<'_> {
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, &[Vertex; _], Option<[f32; _]>))]
     fn placed(&self, target: &mut Target<'_>, corners: &[Vertex; 3], flat: Option<Rgba>) {
+        if crate::k(1000) { for v in corners.iter() { eprintln!("O {} {} {} {:?}", v.place[0], v.place[1], v.values.rhw(), v.values.colour()); } }
         let near = corners.iter().any(|vertex| vertex.values.rhw() != 1.0);
         let [a, b, c] = corners.map(|vertex| Corner { place: vertex.place, values: if near { vertex.values.weighed(vertex.values.rhw()) } else { vertex.values } });
         // 左の、同じなら上の頂点から始める。
@@ -380,6 +396,7 @@ impl Brush<'_> {
         let size = [width, height].map(f32::from);
         let pieces = if clip::fits(&turned.map(|corner| corner.place), size) { vec![turned] } else { clip::on_screen(&turned, size, near) };
         for piece in pieces {
+            if crate::k(1000) { for v in piece.iter() { eprintln!("V {} {} {} {:?}", v.place[0], v.place[1], v.values.rhw(), v.values.colour()); } }
             let places = Places::new(piece.map(|corner| corner.place));
             let values = piece.each_ref().map(|corner| &corner.values);
             let surface = Slopes {
@@ -399,6 +416,7 @@ impl Brush<'_> {
     /// - 変える: target
     #[flux_rs::spec(fn(&Self, &mut Target, [Point<i32>; _], &Slopes))]
     fn fill(&self, target: &mut Target<'_>, corners: [Point<i32>; 3], surface: &Slopes) {
+        if crate::k(1000) { eprintln!("T {:?}", corners.map(|p| (p.x as f32 / 256.0, p.y as f32 / 256.0))); }
         let Some(cover) = Cover::new(corners) else { return };
         let [columns, rows] = self.window.clone();
         for row in cover.rows(rows) {

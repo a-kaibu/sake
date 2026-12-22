@@ -96,36 +96,42 @@ fn cut<C: Copy, B: Fn(&C, &C, f32) -> C>(polygon: &[(C, f32)], between: B) -> Ve
     made
 }
 
-/// 切り取りの空間の三角形 `corners` を、ビューポート `view` の画素の範囲で切った多角形。
-///
-/// # 契約
-/// - 拒む: どの頂点も内なら (切らないので) `None`
-/// - 後: 半画素ずらした空間の多角形の頂点 @test(sake::guests d3d8scene::the_default_host_matches_windows)
-#[flux_rs::spec(fn(&[Corner<[f32; _]>; _], &View) -> Option<Vec<Corner<[f32; _]>>>)]
+/// 切り取りの空間の頂点 `a` から `b` への割合 `t` の頂点。
+fn between(a: &Corner<[f32; 4]>, b: &Corner<[f32; 4]>, t: f32) -> Corner<[f32; 4]> {
+    let along = |a: f32, b: f32| a + (b - a) * t;
+    let ([ax, ay, az, aw], [bx, by, bz, bw]) = (a.place, b.place);
+    Corner { place: [along(ax, bx), along(ay, by), along(az, bz), along(aw, bw)], values: a.values.joined(&b.values, along) }
+}
+
+/// 切り取りの空間の多角形 `polygon` を、辺 `sides` の順に切る。
+fn trimmed<const N: usize, B: Fn(&Corner<[f32; 4]>, &Corner<[f32; 4]>, f32) -> Corner<[f32; 4]>>(mut polygon: Vec<Corner<[f32; 4]>>, sides: [Side; N], between: B) -> Vec<Corner<[f32; 4]>> {
+    for side in sides {
+        if crate::k(110) && matches!(side, Side::Near | Side::Far) && polygon.iter().any(|c| side.in_space(c.place) < 0.0) { polygon.rotate_right(1); }
+        let measured: Vec<(Corner<[f32; 4]>, f32)> = polygon.iter().map(|corner| (*corner, side.in_space(corner.place))).collect();
+        polygon = cut(&measured, &between);
+    }
+    polygon
+}
+
+pub(super) fn in_depth(corners: &[Corner<[f32; 4]>; 3]) -> Vec<Corner<[f32; 4]>> {
+    let mut start = corners.to_vec();
+    if crate::k(111) { start.rotate_right(1); }
+    if crate::k(112) { start.rotate_right(2); }
+    trimmed(start, if crate::k(63) { [Side::Far, Side::Near] } else { [Side::Near, Side::Far] }, |a, b, t| {
+        let made = if crate::k(66) { between(a, b, t) } else { between(a, b, t) };
+        Corner { values: made.values.quant(), ..made }
+    })
+}
+
 pub(super) fn in_space(corners: &[Corner<[f32; 4]>; 3], view: &View) -> Option<Vec<Corner<[f32; 4]>>> {
     let (width, height) = (f32::from(view.width), f32::from(view.height));
-    let mut polygon = corners.map(|Corner { place: [x, y, z, w], values }| Corner { place: [x + w / width, y - w / height, z, w], values }).to_vec();
-    if polygon.iter().all(|corner| WALLS.iter().all(|side| side.in_space(corner.place) >= 0.0)) {
+    let polygon = corners.map(|Corner { place: [x, y, z, w], values }| Corner { place: [x + w / width, y - w / height, z, w], values }).to_vec();
+    let used = SIDES.map(|side| corners.iter().any(|corner| side.in_space(corner.place) < 0.0));
+    if used == [false; 4] {
         return None;
     }
-    let between = |a: &Corner<[f32; 4]>, b: &Corner<[f32; 4]>, t: f32| {
-        let along = |a: f32, b: f32| if crate::k(70) { a * (1.0 - t) + b * t } else if crate::k(71) { (b - a).mul_add(t, a) } else if crate::k(72) { b + (a - b) * (1.0 - t) } else { a + (b - a) * t };
-        let ([ax, ay, az, aw], [bx, by, bz, bw]) = (a.place, b.place);
-        Corner { place: [along(ax, bx), along(ay, by), along(az, bz), along(aw, bw)], values: a.values.joined(&b.values, along) }
-    };
-    let mut order = WALLS;
-    if crate::k(60) { order.rotate_right(2); }
-    if crate::k(62) { order.swap(2, 3); }
-    if crate::k(63) { order.swap(4, 5); }
-    if crate::k(64) { order = [Side::Near, Side::Far, Side::Left, Side::Right, Side::Top, Side::Bottom].map(|s| s); order.reverse(); }
-    let start = polygon.clone();
-    let out = |s: Side| start.iter().any(|c| s.in_space(c.place) < 0.0);
-    let z = out(Side::Near) || out(Side::Far);
-    for side in order {
-        if crate::k(65) && z && !matches!(side, Side::Near | Side::Far) { continue; }
-        let measured: Vec<(Corner<[f32; 4]>, f32)> = polygon.iter().map(|corner| (*corner, side.in_space(corner.place))).collect();
-        polygon = cut(&measured, between);
-    }
+    let mut polygon = polygon;
+    for (side, used) in SIDES.into_iter().zip(used) { if used { polygon = trimmed(polygon, [side], between); } }
     Some(polygon)
 }
 

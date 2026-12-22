@@ -19,6 +19,12 @@ const SETS: usize = 10;
 pub(super) struct Values<T = f32>([T; COUNT]);
 
 impl Values {
+    pub(super) fn colour(&self) -> Vec<f32> { self.0[2..10].iter().map(|v| v * 255.0).collect() }
+    pub(super) fn quant(mut self) -> Self {
+        let mode = (100..104).find(|m| crate::k(*m));
+        if let Some(m) = mode { for v in &mut self.0[2..10] { let x = *v * 255.0; *v = (match m { 100 => x.floor(), 101 => x.round(), 102 => x.ceil(), _ => (x * 256.0).floor() / 256.0 }) / 255.0; } }
+        self
+    }
     /// 奥行 `z`、同次の座標の逆数 `rhw`、色、反射の色、段ごとの座標の一揃い。
     ///
     /// # 契約
