@@ -28,6 +28,8 @@ pub mod dwrite;
 pub mod encoding;
 mod env;
 pub mod error;
+use self::gates::GateTarget;
+pub use self::launch::Executable;
 pub use self::env::Env;
 use self::env::abi;
 use self::fault::{access_violation, violation};
@@ -37,6 +39,7 @@ mod division;
 mod exports;
 mod fault;
 mod gates;
+pub mod drawing;
 pub mod pixels;
 mod fixed3d;
 mod gdiplus;
@@ -85,6 +88,7 @@ pub use self::tls::{MAX_TLS_CALLBACKS, TlsReason};
 pub mod user32;
 mod userland;
 pub mod winmm;
+pub(crate) mod win16;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -98,7 +102,7 @@ use sake_cpu::{Cpu, Reg};
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
 use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
-use crate::pe::{Image, Import, Symbol};
+use crate::pe::{Import, Symbol};
 use crate::svc::files::Files;
 use self::error::{
     STATUS_ACCESS_VIOLATION, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError,
@@ -153,35 +157,6 @@ pub enum Outgoing {
         /// 内容。
         data: Vec<u8>,
     },
-}
-
-/// 境界の一つの入口が表すもの。
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum GateTarget {
-    /// スレッドの開始関数からの復帰。
-    ThreadReturn,
-    /// 手続きの呼び出し ([`callback`]) からの復帰。
-    CallbackReturn,
-    /// 音の出力装置の通知のスレッドの入口 ([`winmm::api::service`])。
-    WaveService,
-    /// マルチメディアの時計のスレッドの入口 ([`winmm::timer::service`])。
-    TimerService,
-    /// DLL の初期化の関数と TLS の関数を呼んでから開始関数へ移る、スレッドの入口。
-    Attach,
-    /// 実装している関数 (その DLL の表 [`api::Dll::tables`] の行)。
-    Api(&'static api::Api),
-    /// 実装している COM の方法 ([`ole32::com::INTERFACES`] の番号と仮想関数の表の位置)。
-    Method(usize, usize),
-    /// 実装していない関数。
-    Missing { module: String, symbol: String },
-    /// 例外ハンドラか未処理の例外の関数からの復帰 ([`seh`])。
-    ExceptionReturn,
-    /// 例外のハンドラを呼ぶ間に積む入れ子の登録のハンドラ。
-    NestedException,
-    /// 巻き戻しのハンドラを呼ぶ間に積む入れ子の登録のハンドラ。
-    NestedUnwind,
-    /// スレッドの連なりの底の登録のハンドラ。
-    BottomHandler,
 }
 
 /// 関数から戻るときに使う、呼び出しの枠。
@@ -322,6 +297,8 @@ pub struct Windows {
     comctl32: comctl32::Comctl32,
     /// sake の C のランタイムの口の状態 (無い)。
     crt: crt::Crt,
+    /// 16 ビットのプログラムの状態。
+    win16: win16::Win16,
     /// 複数のプロセス: 最初のプロセス、休んでいるプロセスの状態、回収した子の終了コード ([`procs`])。
     procs: procs::Procs,
 }
@@ -432,14 +409,14 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — プロセスを作った後で止まる (後片付けは実行統括がプロセスごと行う) @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-    pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, options: crate::run::Options) -> Result<Windows, End> {
+    pub fn start(env: &mut Env<'_>, image: Executable, program: crate::run::Program<'_>, options: crate::run::Options) -> Result<Windows, End> {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack, options.code_page, libraries, Rights::default()),
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack(), options.code_page, libraries, Rights::default()),
             user32: user32::User::new(options.screen),
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(options.speakers),
@@ -480,13 +457,14 @@ impl Windows {
             version: version::Version::default(),
             comctl32: comctl32::Comctl32::default(),
             crt: crt::Crt,
+            win16: win16::Win16::default(),
             procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), options.speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
         win.gdi32.font_list = program.font_list;
         kernel32::folders::system_directories(env)?;
         let command: Vec<u16> = program.command_line().encode_utf16().collect();
-        win.load_process(env, image, format!("C:\\{}", program.name.get()), &command)?;
+        win.load(env, image, format!("C:\\{}", program.name.get()), &command)?;
         Ok(win)
     }
 

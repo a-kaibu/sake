@@ -117,6 +117,7 @@ def rule_key(row):
 # 道筋の形 -> 読み方。guests.toml の並びは意味を持つ (Windows の実機で動かす順) ので、並べ替えず、足した所に入れる。
 LEDGERS = {
     "docs/apis.toml": Blocks("[[api]]", api_key),
+    "docs/win16-apis.toml": Blocks("[[api]]", api_key),
     "docs/api-evidence.toml": Blocks("[[check]]", lambda block: block),
     "docs/measured/*.md": Blocks("## ", lambda block: block.split("\n", 1)[0]),
     "docs/proofs.tsv": Lines(lambda line: line.split("\t")[0]),

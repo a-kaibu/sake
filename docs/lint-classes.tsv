@@ -18,6 +18,7 @@ backing-removes	意味
 bench-gate	意味	
 block-limit	番人	BlockLimit の型を全段へ渡す (F01)。規則は既定の上限を他で数で書くことを止める
 cache-evicts-unused	意味	
+cache-generations	方針	途中結果の置き場 (10 GB) には、組ごとに main の最も新しい一つだけを残す (2026-12-22)
 changed-only	方針	PR と push は変えた所に関わる検査だけ、main の全ての検査は毎朝 (こた 2026-12-22)
 child-uses	体裁	同じファイルで宣言した子の module からの use は self:: から書く
 ci-queue	方針	CI の待ち行列 (取り消し・下書きの PR は早い検査だけ・変異試験は毎朝・増分ビルド・Kani は crate ごとに一度のコンパイル)
@@ -40,6 +41,7 @@ disk-changes-noted	意味
 dll-layout	意味	
 dll-measured	意味	
 doc-paths	体裁	文書の道の古さ (誤りではなく文書の手入れ)
+drawing-deferred	番人	win::drawing::Drawing (欄はモジュールの中だけで、画素は命令を塗ってからしか読めない)。規則は描く・消す・見せる道が塗る口を呼ぶことを止める
 dup	方針	DRY (こた 2026-11-21)
 escape-comments	方針	プロジェクトの指示 (コメントで実装を逃れない)
 exceptions-ledger	方針	例外の台帳
@@ -157,6 +159,7 @@ verified-lines	意味
 wasm-divisions-guarded	番人	割り算の命令は divide.rs の divide。規則はその外で積むことを止める
 wasm-simd	意味	
 weekly-checks	方針	週次の検査
+win16-ledger	意味	
 window-dc-live	意味	
 windows-fields	番人	Core の欄は pub(in crate::win) で 21 個。規則は Windows や Core に DLL の状態を足すことを止める
 workspace-features	意味	

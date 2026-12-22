@@ -12,6 +12,7 @@
 //! 構文木の構造の規則、または試験そのもの (docs/guards.toml、規則 `guards-tested`) で守る。
 
 mod apis;
+mod cache_generations;
 mod changed_only;
 mod ci_scripts;
 mod ci_queue;
@@ -25,6 +26,7 @@ mod contract;
 mod cost;
 mod cpu_approximation;
 mod doc;
+mod drawing_deferred;
 mod dup;
 mod evidence;
 mod exceptions;
@@ -36,6 +38,7 @@ mod jit;
 mod ledger;
 mod lifetime;
 mod link;
+mod manifest;
 mod divisions;
 mod no_pie;
 mod packed_simd;
@@ -138,6 +141,7 @@ mod unsettled_drawn;
 mod user;
 mod verified;
 mod weekly;
+mod win16;
 mod words;
 mod workspace_features;
 mod x87_tier;
