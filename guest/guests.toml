@@ -3066,6 +3066,14 @@ about = "Direct3D 8 の標本・段・混ぜ・霧・切り取りの規則を一
 golden = true
 
 [[guest]]
+name = "d3d8twice"
+about = "二度切った三角形の座標を調べるゲスト (`guest/d3d8twice.c`)。"
+
+[[guest]]
+name = "d3d8rdump"
+about = "規則の絵の画素を書き出すゲスト (`guest/d3d8rdump.c`)。"
+
+[[guest]]
 name = "d3d8scene"
 about = "Direct3D 8 の状態・テクスチャ・頂点を乱数で選んだ場面を描いて画素を読むゲスト (`guest/d3d8scene.c`)。"
 golden = true
