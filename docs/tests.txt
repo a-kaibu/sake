@@ -465,6 +465,7 @@ sake-lint tests::the_repository_is_clean
 sake-lint::weekly_report a_complete_clean_week_reports_nothing
 sake-lint::weekly_report missing_empty_or_failed_results_are_reported
 sake-linux areas::tests::gaps_match_an_exhaustive_search
+sake-linux areas::tests::only_the_nearest_area_above_keeps_its_gap
 sake-linux areas::tests::the_table_follows_a_page_map
 sake-linux calls::tests::errors_come_back_as_negative_numbers
 sake-linux calls::tests::wide_identities_overflow_in_the_old_calls
