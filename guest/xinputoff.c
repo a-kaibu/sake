@@ -47,6 +47,36 @@ static void every(HANDLE module, DWORD user, void *into) {
     }
 }
 
+/* 止めていない間の、無い番号と NULL の入れ物の組。 */
+static void nulls(HANDLE module) {
+    static const DWORD numbers[] = {0, 4, 0xFF};
+    CALL3 stroke = (CALL3)GetProcAddress(module, "XInputGetKeystroke");
+    CALL3 sound = (CALL3)GetProcAddress(module, "XInputGetDSoundAudioDeviceGuids");
+    CALL5 audio = (CALL5)GetProcAddress(module, "XInputGetAudioDeviceIds");
+    int i;
+    for (i = 0; i < 3; i++) {
+        DWORD count = 8;
+        if (stroke != NULL) {
+            fill();
+            result("null.stroke", numbers[i], stroke(numbers[i], 0, NULL));
+        }
+        if (sound != NULL) {
+            fill();
+            result("null.sound.first", numbers[i], sound(numbers[i], 0, room + 16));
+            fill();
+            result("null.sound.second", numbers[i], sound(numbers[i], (DWORD)room, NULL));
+            fill();
+            result("null.sound.both", numbers[i], sound(numbers[i], 0, NULL));
+        }
+        if (audio != NULL) {
+            fill();
+            result("null.audio.all", numbers[i], audio(numbers[i], NULL, NULL, NULL, NULL));
+            fill();
+            result("null.audio.count", numbers[i], audio(numbers[i], room, NULL, room + 32, &count));
+        }
+    }
+}
+
 static void library(const char *name) {
     HANDLE module;
     ENABLE enable;
@@ -59,6 +89,7 @@ static void library(const char *name) {
     if (module == NULL) {
         return;
     }
+    nulls(module);
     enable = (ENABLE)GetProcAddress(module, "XInputEnable");
     if (enable == NULL) {
         return;
