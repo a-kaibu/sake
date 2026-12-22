@@ -330,6 +330,6 @@ pub(super) const fn sender(check: &Check) -> Option<Sender> {
     match check {
         Check::Reply(sender) => Some(Sender::Waiting(*sender)),
         Check::Notify => Some(Sender::Notify),
-        Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Track(_) | Check::CalcSize(_) | Check::Equals(_) | Check::SamePlace { .. } | Check::Control { .. } | Check::Fill { .. } => None,
+        Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Track(_) | Check::CalcSize(_) | Check::Equals(_) | Check::MenuInit(_) | Check::SamePlace { .. } | Check::Control { .. } | Check::Fill { .. } => None,
     }
 }

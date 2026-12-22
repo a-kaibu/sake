@@ -125,7 +125,7 @@ pub(in crate::win::user32) fn move_visible(ctx: &mut Ctx<'_, '_, User>, hwnd: u3
             send(WM_NCPAINT, Param::Repaint(handle), Param::Value(0), Check::Nothing),
             send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(handle)),
             send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags: MOVE_FLAGS }, Check::Nothing),
-            crate::win::user32::menu::init_menu(handle),
+            crate::win::user32::menu::init::init_step(handle),
             Step::Succeed,
             Step::Effect(Effect::Arranged),
         ],

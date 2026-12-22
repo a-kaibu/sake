@@ -8402,7 +8402,7 @@ verified = ["frame.golden: adjust.sdl, adjust.sdl.menu, adjust.sdl.edge, adjust.
 module = "user32"
 name = "AppendMenuA"
 contract = "メニューの最後に項目を足して TRUE (最後のエラーは変えない)。MF_STRING (0) と MF_GRAYED・MF_CHECKED は名前と番号の項目 (印は旗のとおり)、MF_SEPARATOR は灰色で選べない区切り (番号を持つ。名前は見ない)、印の無い名前の項目の NULL の名前も区切り (menuedit.golden)、MF_POPUP は番号の欄のサブメニューの項目。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。"
-unsupported = ["User32Case::InsertIntoMenuBar", "User32Case::OtherMenuType", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::EmptyAppendedName", "User32Case::IndexOver16Bits", "User32Case::AppendedPopupNotMenu", "User32Case::DestroyedMenu"]
+unsupported = ["User32Case::SubmenuInsideItself", "User32Case::InsertIntoMenuBar", "User32Case::OtherMenuType", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::EmptyAppendedName", "User32Case::IndexOver16Bits", "User32Case::AppendedPopupNotMenu", "User32Case::DestroyedMenu"]
 verified = ["menusep.golden: append.text, append.sep, append.sep21, append.marks, append.popup, append.top, append.bad, appended.count, appended.at, appendtop.count"]
 
 [[api]]
@@ -8549,6 +8549,13 @@ verified = ["gdirect.golden: copyrect"]
 
 [[api]]
 module = "user32"
+name = "CreateCaret"
+contract = "呼んだスレッドの挿入点を作り直して TRUE。位置は前のまま残る (壊した後でも、別のウィンドウへ替えても)。大きさ (0 と負も) とビットマップ (1 の灰色も) によらない。最後のエラーは変えない。NULL のウィンドウは前の挿入点を残して FALSE と ERROR_INVALID_WINDOW_HANDLE。ウィンドウの手続きへメッセージを送らない。"
+unsupported = ["User32Case::MissingWindow", "User32Case::OtherThreadsWindow", "User32Case::ControlCaret"]
+verified = ["caret.golden: create.hidden, create, create.again, create.zero, create.negative, create.gray, create.null, create.other, create.last"]
+
+[[api]]
+module = "user32"
 name = "CreateCursor"
 contract = "AND と XOR の白黒の面 (行は 2 バイトの境) を読んでカーソルを作り、ハンドルを返す (最後のエラーは変えない)。読めなければ access violation。"
 unsupported = ["User32Case::NonPositiveSize", "User32Case::CursorHandlesExhausted"]
@@ -8586,7 +8593,7 @@ verified = ["dialog.golden: defid, font.present, font.object, font.height, font.
 module = "user32"
 name = "DefWindowProcA"
 contract = "WM_WINDOWPOSCHANGING は SWP_NOSIZE が無ければ重なるウィンドウに WM_GETMINMAXINFO を送り、答えの範囲に移す先の大きさを収めて 0。WM_COMMAND・WM_INITMENU・WM_INITMENUPOPUP・WM_UNINITMENUPOPUP は何もせず 0。WM_SETICON は大きい (ICON_BIG) か小さい (ICON_SMALL) アイコンを替えて前のアイコンを返す (無ければ 0)。小さいアイコンが無くて大きいアイコンがある間は、大きいアイコンから作った別のハンドルの小さいアイコンを持ち、元が変わったときに作り直して、元が資源のアイコンなら最後のエラーを 0、システムのアイコンなら ERROR_INVALID_HANDLE にする。WM_GETICON は ICON_BIG に大きいアイコン、ICON_SMALL に小さいアイコン、ICON_SMALL2 に小さいアイコンか作ったアイコン (どれも無ければ 0)。WM_NCCREATE は題名を覚えて TRUE。WM_SETTEXT は題名を覚え、見えて題名の枠 (WS_CAPTION) を持つウィンドウには WM_NCUAHDRAWCAPTION (1、0) を送って TRUE。WM_CLOSE は DestroyWindow と同じ順に送って 0。WM_NCACTIVATE は TRUE。WM_ACTIVATE は活性化ならフォーカスを移して (WM_IME_SETCONTEXT・WM_SETFOCUS) 0。WM_IME_SETCONTEXT は WM_IME_NOTIFY (得たら IMN_OPENSTATUSWINDOW、失ったら IMN_CLOSESTATUSWINDOW) を送って 0。WM_NCHITTEST はクライアントの中なら HTCLIENT、ウィンドウの外なら HTNOWHERE。WM_NCCALCSIZE は長方形 (wParam 1 なら NCCALCSIZE_PARAMS の最初の長方形) を様式の枠の幅 (AdjustWindowRectEx と同じ) だけ縮めて 0。座標は 32 ビットで回る。枠がなくても、右が左を下回れば左に、下が上を下回れば上に揃える。メニューつきのウィンドウは、手続きへ WM_UAHINITMENU (lParam は {メニュー, DC, 0x200}) と、最上段の項目ごとに位置の順の WM_UAHMEASUREMENUITEM (lParam は 23 語の UAHMEASUREMENUITEM。DC は同じ) を送り、項目を左から並べて (幅は文字の幅の和と続く組の字詰め + 14、右が行の右の端から 7 の内に収まらなければ次の行)、長方形をメニューの行 (行の数 × 19 + 1) も除いて縮める。WM_UAHINITMENU は 1。WM_UAHMEASUREMENUITEM は項目の幅と高さ 19 と文字の幅と高さ 15 を書いて 0。WM_DISPLAYCHANGE・WM_STYLECHANGING・WM_DWMNCRENDERINGCHANGED・WM_NCUAHDRAWCAPTION・WM_MOUSELEAVE・WM_CAPTURECHANGED は 0。WM_GETMINMAXINFO は渡された値を変えずに 0。WM_SETCURSOR はクラスのカーソルが無ければ FALSE。WM_RBUTTONUP は WM_CONTEXTMENU (画面の座標) を送って 0。WM_PAINT は BeginPaint と EndPaint と同じに、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にして 0。MM_WOM_OPEN・MM_WOM_CLOSE・MM_WOM_DONE は 0。WM_ERASEBKGND はクラスのブラシがあればクライアントの全体をそのブラシ (システムの色の番号 + 1 ならその色) で塗って TRUE、無ければ 0。メニューの行のある見えるウィンドウの WM_NCACTIVATE と、活性のウィンドウの WM_NCPAINT (1) はメニューの行を描く (WM_UAHINITMENU を前の旗と今の旗で二度、WM_UAHDRAWMENU、最上段の項目ごとに 29 語の UAHDRAWMENUITEM の WM_UAHDRAWMENUITEM。旗は 0x200 に、並べた後は 0x800、活性でない色なら 0x10 を足し、項目の状態は ODS_NOACCEL に活性でなければ ODS_INACTIVE を足す)。WM_UAHDRAWMENU と WM_UAHDRAWMENUITEM は 0。WM_UAHMEASUREMENUITEM は最後のエラーを 0 にする。題名の欄のあるウィンドウの wParam 0 の WM_NCCALCSIZE は始めに最後のエラーを 0 にする。WM_WINDOWPOSCHANGED はクライアントの位置が変われば (SWP_NOCLIENTMOVE が無ければ) WM_MOVE、大きさが変われば (SWP_NOCLIENTSIZE が無ければ) WM_SIZE (SIZE_RESTORED) を送って 0。WM_CANCELMODE (マウスを捕まえていないとき)・WM_ENABLE・WM_NULL・WM_CREATE・WM_DESTROY・WM_MOVE・WM_SIZE・WM_NCDESTROY・0x0090・WM_TIMER・WM_SHOWWINDOW・WM_WINDOWPOSCHANGING・WM_ACTIVATEAPP・WM_SETFOCUS・WM_KILLFOCUS・WM_IME_NOTIFY・WM_NCPAINT・WM_CONTEXTMENU・WM_MOUSEWHEEL・キーとマウスのメッセージと WM_USER 以上は 0。無いウィンドウは 0。メニューの行の無い、題名の欄とシステムメニューのあるウィンドウの WM_NCACTIVATE は、見えるかどうかによらずウィンドウで最初の一度だけ WM_GETICON を ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って TRUE (プロセスで最初の一度は最後のエラーを 0 に)、二度目からは何も送らずに TRUE。WM_STYLECHANGED は様式が変わらなければ 0。拡張様式が変わった題名の欄のあるメニューの無いウィンドウで、まだ WM_GETICON を送っていなければ (枠の変化・WM_NCACTIVATE・WM_STYLECHANGED で共通の一度)、ICON_SMALL2・ICON_SMALL・ICON_BIG の順に送って 0 (プロセスで最初の一度は最後のエラーを 0 に)。ImmAssociateContext で入力文脈を外したウィンドウの WM_IME_SETCONTEXT は WM_IME_NOTIFY を送らずに 0。WM_CTLCOLOR* は DC の文字と背景の色をシステムの色にしてシステムの色のブラシを返す。WM_MOUSEACTIVATE は親に送った答えか、親が無ければクライアントで MA_ACTIVATE。WM_CHANGEUISTATE (UIS_INITIALIZE、0) は 0。 WM_SYNCPAINT (4) は WM_NCPAINT (1) と WM_ERASEBKGND を送って 0。"
-unsupported = ["User32Case::TruncateDoubleByteTitle", "User32Case::CancelModeWithCapture", "User32Case::WindowPosSizeOtherStyle", "User32Case::StyleChangedOtherIndex", "User32Case::StyleChangedOtherWindow", "User32Case::OtherSetIcon", "User32Case::OtherGetIcon", "User32Case::OtherLowMessage", "User32Case::ResourceIdTitle", "User32Case::NameOver256Bytes", "User32Case::DestroyDyingWindow", "User32Case::ActivateInactiveWindow", "Gdi32Case::ClassBrushNotBrush", "User32Case::PartialNcPaintWithMenu", "User32Case::NcPaintInactiveWithMenu", "User32Case::DrawWithoutMenuBar", "User32Case::DrawDestroyedMenuBar", "User32Case::DrawUnlaidMenuBar", "User32Case::DrawTopItemWithMark", "User32Case::DrawGrayTopItem", "User32Case::LayOutGrayTopItem", "User32Case::DrawItemOutOfRange", "User32Case::ClassCursorSetCursor", "User32Case::NcHitTestOnFrame", "User32Case::NcCalcSizeOtherWparam", "User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "User32Case::NcCalcSizeMenuWindow", "User32Case::UnmeasuredCharWidth", "User32Case::DestroyedMenu", "User32Case::MenuWithoutItems", "User32Case::ItemOverflowsRow", "User32Case::TooManyItems", "User32Case::DestroyedWhileMeasuring", "User32Case::RemovedWhileMeasuring", "User32Case::UahMeasureNotMenu", "User32Case::UahMeasureOutOfRange", "User32Case::NonDefaultAnswer", "User32Case::UahMeasureChanged", "User32Case::MouseActivateOffClient", "User32Case::UnmeasuredUiState", "User32Case::IconHandlesExhausted", "User32Case::LinkedItemInMenuBar", "User32Case::OtherSyncPaint"]
+unsupported = ["User32Case::TruncateDoubleByteTitle", "User32Case::CancelModeWithCapture", "User32Case::WindowPosSizeOtherStyle", "User32Case::StyleChangedOtherIndex", "User32Case::StyleChangedOtherWindow", "User32Case::OtherSetIcon", "User32Case::OtherGetIcon", "User32Case::OtherLowMessage", "User32Case::ResourceIdTitle", "User32Case::NameOver256Bytes", "User32Case::DestroyDyingWindow", "User32Case::ActivateInactiveWindow", "Gdi32Case::ClassBrushNotBrush", "User32Case::PartialNcPaintWithMenu", "User32Case::NcPaintInactiveWithMenu", "User32Case::DrawWithoutMenuBar", "User32Case::DrawDestroyedMenuBar", "User32Case::DrawUnlaidMenuBar", "User32Case::DrawTopItemWithMark", "User32Case::DrawGrayTopItem", "User32Case::LayOutGrayTopItem", "User32Case::DrawItemOutOfRange", "User32Case::ClassCursorSetCursor", "User32Case::NcHitTestOnFrame", "User32Case::NcCalcSizeOtherWparam", "User32Case::UnmeasuredStyleFrame", "User32Case::UnmeasuredExtendedStyleFrame", "User32Case::NcCalcSizeMenuWindow", "User32Case::UnmeasuredCharWidth", "User32Case::DestroyedMenu", "User32Case::MenuWithoutItems", "User32Case::ItemOverflowsRow", "User32Case::TooManyItems", "User32Case::DestroyedWhileMeasuring", "User32Case::RemovedWhileMeasuring", "User32Case::UahMeasureNotMenu", "User32Case::UahMeasureOutOfRange", "User32Case::NonDefaultAnswer", "User32Case::UahMeasureChanged", "User32Case::MouseActivateOffClient", "User32Case::UnmeasuredUiState", "User32Case::IconHandlesExhausted", "User32Case::OtherSyncPaint", "User32Case::MenuInitAnswer"]
 verified = ["fullwin.golden: style, exstyle, display, widen, widebar", "dxclick.golden: msg", "movewin.golden: move, move.again, move.other", "dragaccept.golden: on, framed.drawmenubar, activated.ncactivate, styled.on, styled.ncactivate", "translateaccel.golden: defproc.command, defproc.initmenu, defproc.initmenupopup, defproc.uninitmenupopup", "menu.golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "menu.ja-golden: (proc msg=0x00000093・0x00000094 と proc.nccalcsize の全ての行)", "menuchars.ja-golden: (text・single・row の全ての行)", "menupairs.golden: (ascii・pair・text の全ての行)", "menupairs.ja-golden: (ascii・pair・long・wide・text の全ての行)", "swpmenu.golden: (手続きが DefWindowProcA へ渡す全ての行)", "window.golden: (手続きが DefWindowProcA へ渡す全ての行)", "input.golden: (proc.result の全ての行)", "frame.golden: (proc msg=0x00000083 の全ての行)", "sdlwindow.golden: settext", "delphiapp.golden: geticon.big.before, seticon.big, seticon.big.again, geticon.big, geticon.small", "ncactcap.golden: hidden_empty.off, hidden_empty.on, hidden_sized.off, hidden_sized.on, shown_empty.on, shown_empty.off", "otherwin.golden: show"]
 
 [[api]]
@@ -8595,6 +8602,13 @@ name = "DeleteMenu"
 contract = "MF_BYCOMMAND で ID の項目 (区切りも) を消して TRUE、無ければ FALSE。MF_BYPOSITION はその位置の項目を消し (サブメニューなら壊し) て TRUE、範囲の外か負の位置は FALSE。どちらも最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。消したメニューを付けたウィンドウはメニューの行を並べ直すまで項目の長方形を持たない。MF_BYPOSITION のメニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。"
 unsupported = ["User32Case::OtherMenuFlags", "User32Case::IdOver16Bits", "User32Case::UnmeasuredMissingMenu"]
 verified = ["delphiapp.golden: delete.maximize, delete.size, delete.move, delete.move.again, sysmenu.after", "sysmenuvis.golden: maximize, size, move, menu count", "killmenu.golden: pos.popup7, pos.popup7.menu.count, pos.popup7.sub.count, pos.popup7.nested.count, pos.popup2, pos.popup2.menu.count, pos.popup2.sub.count, pos.command, pos.command.menu.count, pos.out, pos.negative, pos.out.menu.count, command.nested, command.missing, bad", "menusep.golden: delete.sep, delete.id0, deleted.count"]
+
+[[api]]
+module = "user32"
+name = "DestroyCaret"
+contract = "呼んだスレッドの挿入点を消して TRUE (最後のエラーは変えない)。位置は残る。挿入点が無ければ (そのウィンドウが壊れた後も) FALSE と ERROR_ACCESS_DENIED。"
+unsupported = ["User32Case::ControlCaret"]
+verified = ["caret.golden: destroy.none, destroy.hidden, destroy.gone, destroy, destroy.twice"]
 
 [[api]]
 module = "user32"
@@ -8609,6 +8623,13 @@ name = "DestroyIcon"
 contract = "LoadIconA の共有のアイコン (システムのアイコンと資源のアイコン) は消えずに TRUE (後の LoadIconA も同じハンドル)。最後のエラーは変えない。NULL は FALSE と ERROR_INVALID_CURSOR_HANDLE。"
 unsupported = ["User32Case::NotSharedIcon"]
 verified = ["icons.golden: destroy.icon, after.icon.same, destroy.icon.null", "resicon.golden: destroy, destroy.error, after.destroy"]
+
+[[api]]
+module = "user32"
+name = "DestroyMenu"
+contract = "メニューとサブメニューを (入れ子まで) 壊して TRUE (最後のエラーは変えない)。ウィンドウのメニューも壊れ、GetMenu は壊れたハンドルを返し続け、行と項目の長方形は別のメニューに替えるまで残る (WM_UAHINITMENU の答えは 0 になる)。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。メッセージは送らない。"
+unsupported = ["User32Case::DestroySystemMenu", "User32Case::DestroySubmenu"]
+verified = ["vclform.golden: menu.destroy.attached, getmenu.destroyed, menu.destroy, menu.destroy.again, count.destroyed, popup.destroy, menu.destroy.last", "formbar.golden: destroy.partly, destroy.empty, destroy.again", "formmenu.golden: destroy.popup, destroy.menu, destroy.same"]
 
 [[api]]
 module = "user32"
@@ -8761,6 +8782,13 @@ name = "GetCapture"
 contract = "マウスを捕まえているウィンドウ (無ければ NULL)。"
 unsupported = []
 verified = ["capture.golden: initial, set.first, set.second, release"]
+
+[[api]]
+module = "user32"
+name = "GetCaretPos"
+contract = "呼んだスレッドが最後に置いた位置を書いて TRUE (挿入点が無くても。置いていなければ (0, 0))。最後のエラーは変えない。"
+unsupported = ["User32Case::ControlCaret"]
+verified = ["caret.golden: caret, move.none, destroy.hidden, move.gone"]
 
 [[api]]
 module = "user32"
@@ -9082,15 +9110,15 @@ verified = ["gdirect.golden: inflate, ir, null.inflate"]
 module = "user32"
 name = "InsertMenuA"
 contract = "AppendMenuA と同じ項目を、番号 (MF_BYCOMMAND、サブメニューの中も探す) の項目の前か、位置 (MF_BYPOSITION) の前に足して TRUE (最後のエラーは変えない)。無い番号・終わりより後の位置・位置 -1 は渡したメニューの最後に足す。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。"
-unsupported = ["User32Case::InsertIntoMenuBar", "User32Case::OtherMenuType", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::EmptyAppendedName", "User32Case::IndexOver16Bits", "User32Case::AppendedPopupNotMenu", "User32Case::NegativePosition", "User32Case::DestroyedMenu"]
+unsupported = ["User32Case::SubmenuInsideItself", "User32Case::InsertIntoMenuBar", "User32Case::OtherMenuType", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::EmptyAppendedName", "User32Case::IndexOver16Bits", "User32Case::AppendedPopupNotMenu", "User32Case::NegativePosition", "User32Case::DestroyedMenu"]
 verified = ["menuedit.golden: insert.empty, insert.first, insert.middle, insert.count, insert.over, insert.last, insert.separator, insert.sub, insert.popup, insert.command, insert.command.sub, insert.command.none, insert.gone, insert.empty.name, insert.null.name"]
 
 [[api]]
 module = "user32"
 name = "InsertMenuItemA"
-contract = "MIIM_ID | MIIM_TYPE (MFT_STRING。MIIM_DATA ならデータも覚える) の項目か、MIIM_TYPE (MFT_SEPARATOR) の灰色で選べない番号 0 の区切りを、番号なら位置の順にサブメニューの中を先に探したその項目の前に (無い番号なら渡したメニューの最後に)、位置ならその位置の前に (項目の数以上と -1 は最後に) 足して TRUE。名前は最初の NUL まで (cch は見ない)。最後のエラーは変えず、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。"
-unsupported = ["User32Case::UnreadableMenuItemInfo", "User32Case::WrongSizeAndNotMenu", "User32Case::OtherMenuItemMask", "User32Case::OtherMenuType", "User32Case::IndexOver16Bits", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::InsertIntoMenuBar", "User32Case::DestroyedMenu"]
-verified = ["insertmenu.golden: window.insert, nscripter.0, nscripter.1, nscripter.2, cch.short, cch.zero, pos.0, pos.count, pos.far, pos.minus, missing, bad, size.48, size.40, size.0", "sysmenuthick.golden: insert.separator, insert.string"]
+contract = "MIIM_ID | MIIM_TYPE (MFT_STRING。MIIM_DATA ならデータも覚える) の項目か、MIIM_TYPE (MFT_SEPARATOR) の灰色で選べない番号 0 の区切りか、全ての欄 (0x3F) の、fState の印・fType の MFT_RADIOCHECK (GetMenuState に 0x200)・サブメニューの項目 (サブメニューも番号を持つ) か番号の残る区切りを、番号なら位置の順にサブメニューの中を先に探したその項目の前に (無い番号なら渡したメニューの最後に)、位置ならその位置の前に (項目の数以上と -1 は最後に) 足して TRUE。名前は最初の NUL まで (cch は見ない)。最後のエラーは変えず、ウィンドウのメニューの行へも足せ (並べ直すのは DrawMenuBar)、ウィンドウの手続きへメッセージを送らない。cbSize が 44 と 48 でなければ ERROR_INVALID_PARAMETER、メニューでないハンドルは ERROR_INVALID_MENU_HANDLE で FALSE。"
+unsupported = ["User32Case::UnreadableMenuItemInfo", "User32Case::WrongSizeAndNotMenu", "User32Case::OtherMenuItemMask", "User32Case::OtherMenuType", "User32Case::IndexOver16Bits", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::OtherMenuState", "User32Case::MenuMarkBitmaps", "User32Case::AppendedPopupNotMenu", "User32Case::SubmenuInsideItself", "User32Case::DestroyedMenu"]
+verified = ["insertmenu.golden: window.insert, nscripter.0, nscripter.1, nscripter.2, cch.short, cch.zero, pos.0, pos.count, pos.far, pos.minus, missing, bad, size.48, size.40, size.0", "sysmenuthick.golden: insert.separator, insert.string", "formmenu.golden: &Text, -, &Radio, Checked, Grayed, Disabled, menu, popup", "formbar.golden: &System, Inserted, Again"]
 
 [[api]]
 module = "user32"
@@ -9291,7 +9319,7 @@ verified = ["dialog.golden: (init の child・inner と edges の edge の rect)
 module = "user32"
 name = "ModifyMenuA"
 contract = "番号か位置の項目を AppendMenuA と同じ項目に取り替えて TRUE (最後のエラーは変えない。前の印は残らない)。サブメニューの項目を名前の項目に替えると、サブメニューは残って名前と印だけが替わる。別のサブメニューに替えると前のサブメニューを壊し、同じサブメニューなら壊さない。項目が無ければ FALSE と ERROR_MENU_ITEM_NOT_FOUND、メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。"
-unsupported = ["User32Case::OtherMenuType", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::EmptyAppendedName", "User32Case::IndexOver16Bits", "User32Case::AppendedPopupNotMenu", "User32Case::NegativePosition", "User32Case::DestroyedMenu", "User32Case::ModifyMenuBarItem", "User32Case::ModifyDataOrPopupToSeparator", "User32Case::ModifyLinkedItem"]
+unsupported = ["User32Case::SubmenuInsideItself", "User32Case::OtherMenuType", "User32Case::NullName", "User32Case::UnreadableOrLongName", "User32Case::NameInvalidCp932In932", "User32Case::EmptyAppendedName", "User32Case::IndexOver16Bits", "User32Case::AppendedPopupNotMenu", "User32Case::NegativePosition", "User32Case::DestroyedMenu", "User32Case::ModifyMenuBarItem", "User32Case::ModifyDataOrPopupToSeparator", "User32Case::ModifyLinkedItem"]
 verified = ["menuedit.golden: modify.text, modify.gray, modify.ungray, modify.uncheck, modify.command.sub, modify.popup, modify.position, modify.none, modify.over, modify.same, same.is, modify.replaced, replaced.is, modify.plain, plain.is, modify.gone, modify.empty.name"]
 
 [[api]]
@@ -9428,6 +9456,13 @@ verified = ["deskdc.golden: release, release.again, release.null", "createdc.gol
 
 [[api]]
 module = "user32"
+name = "RemoveMenu"
+contract = "MF_BYPOSITION で位置の項目を外して TRUE (サブメニューは壊さない)。範囲の外と -1 は FALSE。最後のエラーは変えない。メニューでないハンドルは FALSE と ERROR_INVALID_MENU_HANDLE。ウィンドウのメニューの行からも外せ、行は並べ直すまで変わらない。"
+unsupported = ["User32Case::OtherMenuFlags"]
+verified = ["formmenu.golden: remove.over, remove.minus, remove.null, remove.popup, remove.first, remove.separator, remove.plain", "formbar.golden: take.first, take.middle, take.last, take.over, take.all, take.again, take.fresh"]
+
+[[api]]
+module = "user32"
 name = "RemovePropA"
 contract = "プロパティを外してデータを返す (無ければ 0。最後のエラーは変えない)。名前で外すと、在ったときだけグローバルのアトムの参照の数を一つ減らす。アトムで外しても参照の数は変えない。"
 unsupported = ["User32Case::MissingWindow", "User32Case::NameNotInTable", "User32Case::RemovePropOtherNameForm", "User32Case::PropertyAtomZero", "User32Case::IntAtomOrInvalidPropName", "Kernel32Case::AtomNameOver256Bytes", "Kernel32Case::NonAsciiAtomName", "Kernel32Case::NumericAtomNameWithoutHash", "Kernel32Case::UnmeasuredIntAtomName"]
@@ -9503,6 +9538,13 @@ name = "SetCapture"
 contract = "マウスをウィンドウに捕まえ (ポインタがどこにあってもそのウィンドウがマウスのメッセージを受け、当たりもカーソルも確かめない)、前に捕まえていたウィンドウ (無ければ NULL) を返す (最後のエラーは変えない)。前のウィンドウが別なら、それに WM_CAPTURECHANGED (0、新しいウィンドウ) を送る。"
 unsupported = ["User32Case::MissingOrForeignOrNullWindow"]
 verified = ["capture.golden: initial, set.first, after.move.right, after.move.away, set.first.again, set.second, after.move.second"]
+
+[[api]]
+module = "user32"
+name = "SetCaretPos"
+contract = "呼んだスレッドの挿入点を動かして TRUE (クライアントの外の座標もそのまま。最後のエラーは変えない)。挿入点が無ければ動かさずに FALSE と ERROR_ACCESS_DENIED。"
+unsupported = ["User32Case::ControlCaret"]
+verified = ["caret.golden: move.none, move.hidden, move, move.outside, move.again, move.after_null, move.other, move.gone"]
 
 [[api]]
 module = "user32"

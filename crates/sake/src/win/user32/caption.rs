@@ -72,7 +72,7 @@ pub(super) struct IconsAsked {
 /// ウィンドウ `handle` の題名の欄の用意が初めてかを答えて、印を付ける。
 ///
 /// # 契約
-/// - 後: 付ける前に印が無かったか。題名の欄の無いウィンドウと無いウィンドウは何も変えずにどちらも偽 (guest/ownedpop.golden の pos.top、guest/oncecapframe.golden の bare)。システムメニューの無いものはプロセスの印だけを付けて `first_in_window` は偽 (guest/oncecapframe.golden の first) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests oncecapframe::the_default_host_matches_windows)
+/// - 後: 付ける前に印が無かったか。題名の欄の無いウィンドウと無いウィンドウは何も変えずにどちらも偽 (guest/ownedpop.golden の pos.top、guest/oncecapframe.golden の bare)。システムメニューの無いものと、題名の欄にアイコンの無い道具のウィンドウ ([`super::frame::tool_window`]) はプロセスの印だけを付けて `first_in_window` は偽 (guest/oncecapframe.golden の first) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests oncecapframe::the_default_host_matches_windows) @test(sake::guests vclform::the_default_host_matches_windows)
 /// - 変える: user
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (印を付けるだけ)
@@ -81,7 +81,7 @@ pub(super) fn ask_icons_once(user: &mut User, handle: Hwnd) -> IconsAsked {
     let Some(window) = user.windows.get_mut(&handle).filter(|window| super::frame::captioned(window.style)) else {
         return IconsAsked::default();
     };
-    let first_in_window = shows_icon(window.style) && !core::mem::replace(&mut window.caption_icons_asked, true);
+    let first_in_window = shows_icon(window.style) && !super::frame::tool_window(window.style, window.ex_style) && !core::mem::replace(&mut window.caption_icons_asked, true);
     IconsAsked { first_in_process: !core::mem::replace(&mut user.local.caption_icons_loaded, true), first_in_window }
 }
 
@@ -158,7 +158,7 @@ pub(super) fn style_changed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u
     let steps = match style_change_answer(wparam, styles, captioned, menu, asked).map_err(|case| crate::win::api::unsupported("DefWindowProcA", case))? {
         StyleAnswer::Nothing => return Ok(Reply::Return(0)),
         StyleAnswer::AskIcons => ask_icons(ctx.dll_mut(), handle),
-        StyleAnswer::InitMenu => vec![super::menu::init_menu(handle)],
+        StyleAnswer::InitMenu => vec![super::menu::init::init_step(handle)],
     };
     seq::run(ctx, at.thread, steps, Done::Value(0))
 }

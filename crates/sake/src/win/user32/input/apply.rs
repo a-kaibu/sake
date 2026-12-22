@@ -37,7 +37,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
         Effect::Framed(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
-                window.unframed = false;
+                window.border.painted();
             }
         }
         Effect::Partner(partner) => user.desktop.partner = partner,
@@ -123,7 +123,7 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::Expose(hwnd) => {
             let window = user.windows.get_mut(&hwnd).ok_or(state("描き直すウィンドウが無い"))?;
             window.renew();
-            window.unframed = window.role == Role::Guest;
+            window.border.shown(window.role == Role::Guest);
         }
         Effect::Resized { hwnd, old } => exposure::resized(user, hwnd, old)?,
         Effect::Disabled { hwnd, disabled } => {
@@ -144,7 +144,7 @@ fn conceal(window: &mut Window) {
     window.visible = false;
     window.update = Region::default();
     window.erase = false;
-    window.unframed = false;
+    window.border.painted();
     window.style &= !WS_VISIBLE;
 }
 

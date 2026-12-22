@@ -360,7 +360,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_PAINT => {
             let mut steps = Vec::new();
             let window = ctx.dll_mut().windows.get_mut(&handle).ok_or(state("描くウィンドウが無い"))?;
-            if core::mem::take(&mut window.unframed) {
+            if window.border.painted() {
                 let update = window.update.clone();
                 let region = super::exposure::frame_region(ctx, handle, &update)?;
                 steps.push(super::child::frame_step(handle, region));
@@ -386,7 +386,7 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
         WM_CHANGEUISTATE => Err(unsupported(API, User32Case::UnmeasuredUiState)),
         WM_NCCALCSIZE => nc_calc_size(ctx, handle, wparam, lparam),
         WM_STYLECHANGED => super::caption::style_changed(ctx, handle, wparam, lparam),
-        super::menu::WM_UAHINITMENU => Ok(Reply::Return(super::menu::INIT_RESULT)),
+        super::menu::WM_UAHINITMENU => super::menu::init::init_menu(ctx, lparam),
         super::menu::WM_UAHMEASUREMENUITEM => super::menu::measure_item(ctx, lparam),
         super::wintext::WM_GETTEXT => super::wintext::default_get_text(ctx, handle, wparam, lparam),
         super::wintext::WM_GETTEXTLENGTH => Ok(Reply::Return(super::wintext::default_text_length(ctx, handle))),
@@ -541,7 +541,7 @@ fn nc_paint_menu(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Resu
 /// 並べてから、メニューの行も除いて縮める ([`super::menu::calc_size`])。
 ///
 /// # 契約
-/// - 拒む: wParam が 0 と 1 でないか、題名の欄のあるポップアップでないメニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていなければ `End`
+/// - 拒む: wParam が 0 と 1 でないか、題名の欄の無いメニューつきのウィンドウの wParam 1 で今のウィンドウの長方形と違う長方形か、ウィンドウの様式の枠を測っていなければ `End`
 /// - 後: 無いウィンドウには 0。題名の欄のあるウィンドウの wParam 0 は最後のエラーを 0 にする。メニューつきのウィンドウは計るメッセージの列を始める。他は長方形を枠の幅だけ縮め、枠がなくても逆転した辺を補正して書き、0。読み書きできなければ access violation @test(the_frame_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書いた後、書く途中か、計る DC を作った後で止まる
@@ -553,18 +553,21 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
         return Err(unsupported(API, User32Case::NcCalcSizeOtherWparam));
     }
     let Some(window) = ctx.dll().window(hwnd.0) else { return Ok(Reply::Return(0)) };
+    // 項目の無いメニューのウィンドウには、メニューの行が無い (Windows 実機 guest/vclform.golden の nccreate.setmenu.empty)。
     // ゲストのクラスの子のウィンドウの枠 (guest/childwin.golden・ownedtool.golden・childmove.golden)。
     let insets = if matches!(window.family, super::Family::Child { .. }) {
         super::child::insets(window.style, window.ex_style).map_err(|case| unsupported(API, case))?
     } else {
         super::frame::window_insets(API, window)?
     };
-    let menu = window.menu.as_ref().map(|menu| menu.handle);
+    let menu = window.menu.as_ref().filter(|_| super::menu::init::has_row(ctx.dll(), window)).map(|menu| menu.handle);
     let current = window.window;
-    let popup = window.style & (super::frame::WS_POPUP | super::frame::WS_CAPTION) == super::frame::WS_POPUP | super::frame::WS_CAPTION;
+    let captioned = super::frame::captioned(window.style);
     // 題名の欄のあるウィンドウの wParam 0 の既定の処理は、初めに最後のエラーを 0 にする (Windows 実機 guest/createerr.golden の
     // second・menuicon.golden の w2〜w5: スレッドに他のウィンドウがあるときの作成)。
-    if wparam == 0 && window.style & super::frame::WS_CAPTION == super::frame::WS_CAPTION {
+    // その前に WM_NCCREATE の中の SetMenu が枠を変えていれば変えない (guest/vclform.golden)。
+    let first = ctx.dll_mut().windows.get_mut(&hwnd).is_some_and(|window| window.border.prepare());
+    if first && wparam == 0 && captioned {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
     let rect = match ctx.read_or_raise::<super::Rect>(Va::new(lparam))? {
@@ -573,8 +576,8 @@ fn nc_calc_size(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, wparam: u32, lparam: u3
     };
     if let Some(menu) = menu {
         // wParam 1 は、枠の変わった (SetMenu・DrawMenuBar の SWP_FRAMECHANGED) 今の長方形 (guest/setmenu.golden) と、題名の欄の
-        // あるポップアップの新しい長方形 (guest/swpmenu.golden) だけを測った。
-        if wparam != 0 && rect != current && !popup {
+        // あるウィンドウの新しい長方形 (guest/swpmenu.golden・formmenu.golden) だけを測った。
+        if wparam != 0 && rect != current && !captioned {
             return Err(unsupported(API, User32Case::NcCalcSizeMenuWindow));
         }
         return super::menu::calc_size(ctx, hwnd, menu, lparam, rect);

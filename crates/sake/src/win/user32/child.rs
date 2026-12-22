@@ -205,7 +205,7 @@ pub(super) fn create(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Rep
         canvas: super::canvas::Canvas::default(),
         drawn: super::canvas::Drawn::default(),
         size_pending: false,
-        unframed: false,
+        border: super::Border::Raw,
         caption_icons_asked: false,
         ime_status_open: false,
         deactivations: 0,

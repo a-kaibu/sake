@@ -25,7 +25,7 @@ use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::Hwnd;
 use crate::win::user32::input::{WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING};
-use crate::win::user32::menu::{WindowMenu, init_menu};
+use crate::win::user32::menu::WindowMenu;
 use crate::win::user32::seq::{self, Check, Done, Param, Send, Step, WindowPos};
 use crate::end::End;
 use crate::win::api::{Api, At, FALSE, TRUE, api, unsupported};
@@ -137,13 +137,17 @@ fn framed_off_screen(ctx: &Ctx<'_, '_, User>, at: At, hwnd: u32) -> bool {
 fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, value: u32) -> Result<Reply, End> {
     let at = ctx.at();
     let window = ctx.dll().windows.get(&hwnd).ok_or(crate::win::state("枠を変えるウィンドウが無い"))?;
-    let (rect, client, menu) = (window.window, window.client, window.menu.is_some());
+    let (rect, client, menu) = (window.window, window.client, super::init::has_row(ctx.dll(), window));
+    // WM_NCCALCSIZE の前 (WM_NCCREATE の中) に枠を変えると、題名の欄の枠の用意が初めに最後のエラーを 0 にする
+    // (Windows 実機 guest/vclform.golden の nccreate.setmenu)。
+    let titled = super::super::frame::captioned(window.style);
     let asks = super::super::caption::ask_icons_once(ctx.dll_mut(), hwnd);
     ctx.dll_mut().placing.insert(hwnd, rect);
+    let prepares = ctx.dll_mut().windows.get_mut(&hwnd).is_some_and(|window| window.border.prepare()) && titled;
     let send = |message, wparam, lparam, check| Step::Send(Send { hwnd, message, wparam, lparam, check });
     let Reframe { requested, after, calc, placed, cleared } = reframe;
     let mut steps = Vec::new();
-    if cleared {
+    if cleared || prepares {
         steps.push(Step::Succeed);
     }
     steps.extend([
@@ -155,7 +159,7 @@ fn frame_changed(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, reframe: Reframe, valu
         steps.push(Step::Succeed);
     }
     if menu {
-        steps.push(init_menu(hwnd));
+        steps.push(super::init::init_step(hwnd));
     }
     if asks.first_in_window {
         steps.extend(super::super::caption::icon_steps(hwnd));
@@ -219,8 +223,10 @@ fn set_menu(ctx: &mut Ctx<'_, '_, User>, (hwnd, menu): (u32, u32)) -> Result<Rep
         return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
     }
     let handle = Hwnd(hwnd);
-    if let Some(window) = ctx.dll_mut().windows.get_mut(&handle) {
-        window.menu = (menu != 0).then(|| WindowMenu { handle: menu, items: Box::default() });
+    let placed = (menu != 0).then(|| WindowMenu { handle: menu, items: Box::default() });
+    let before = ctx.dll_mut().windows.get_mut(&handle).and_then(|window| core::mem::replace(&mut window.menu, placed));
+    if let Some(before) = before {
+        ctx.dll_mut().menus.release(before.handle);
     }
     frame_changed(ctx, handle, MENU_REFRAME, TRUE)
 }
