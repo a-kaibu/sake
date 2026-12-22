@@ -45,6 +45,75 @@ pub(crate) fn missing_stdout(repo: &mut Repo) {
     repo.edit("guest/gui.c", |text| text.replace(&format!("    {STDOUT}\n"), ""));
 }
 
+/// 文字列の幅を尋ねる呼び出し。成功した後の最後のエラーは、同じ Windows でも実行によって元のままか 0 になる。
+const WIDTH_CALL: &str = "= GetTextExtentPoint32";
+/// 最後のエラーをそのまま書く形。
+const RAW_ERROR: [&str; 2] = ["put_error()", "GetLastError()"];
+/// 幅を尋ねた後の最後のエラーを書いてよい関数 (0 を書かない)。
+const WIDTH_ERROR: &str = "put_width_error()";
+/// 自己試験に使う、幅を尋ねるゲスト。
+const WIDTH_GUEST: &str = "guest/fonttrial.c";
+
+/// 幅を尋ねた答えを受け取った関数の残りで、最後のエラーをそのまま書かない。
+pub fn width_error(repo: &Repo, report: &mut Report) {
+    if !repo.text(WIDTH_GUEST).contains(WIDTH_ERROR) {
+        report.add(WIDTH_GUEST, 1, format!("幅を尋ねた後の最後のエラーを書く関数 {WIDTH_ERROR} が無い"));
+    }
+    for (path, text) in repo.under(GUEST_DIR, ".c") {
+        let mut measured = false;
+        for (at, line) in text.lines().enumerate() {
+            if line.starts_with('}') || line.contains("SetLastError(") {
+                measured = false;
+            } else if line.contains(WIDTH_CALL) {
+                measured = true;
+            } else if measured && RAW_ERROR.iter().any(|raw| line.contains(raw)) {
+                report.add(path, at.saturating_add(1), format!("GetTextExtentPoint32 の後の最後のエラーは実行ごとに変わる (元のままか 0): {WIDTH_ERROR} で書く"));
+            }
+        }
+    }
+}
+
+/// 自己試験: 幅を尋ねた後の最後のエラーをそのまま書く。
+pub(crate) fn raw_width_error(repo: &mut Repo) {
+    repo.edit(WIDTH_GUEST, |text| text.replace(&format!("    {WIDTH_ERROR};\n"), "    put_error();\n"));
+}
+
+/// 他のプロセスが動かす値の性質を、限られた回数のうちに成り立つかで確かめる関数 (guest/again.h)。
+const AGAIN: &str = "again(";
+/// 同じゲストが両方を呼ぶと、割り込みの遅れで一度だけ外れて見える性質を比べる呼び出しの組。
+const SHARED_ANSWERS: [(&str, &str); 2] = [("GetTickCount()", "timeGetTime()"), ("GetTempFileNameA(", "+ 1u")];
+/// 自己試験に使う、他のプロセスが動かす値のゲスト。
+const SHARED_GUESTS: [&str; 2] = ["guest/tickcount.c", "guest/tmpname.c"];
+
+/// 他のプロセスが動かす値を比べるゲストは、一度の答えをそのまま書かない。
+pub fn shared_answers(repo: &Repo, report: &mut Report) {
+    for guest in SHARED_GUESTS {
+        if !SHARED_ANSWERS.iter().any(|&pair| compares(repo.text(guest), pair)) {
+            report.add(guest, 1, "他のプロセスが動かす値を比べるゲストが、規則の見る形でない");
+        }
+    }
+    for (path, text) in repo.under(GUEST_DIR, ".c") {
+        if !text.contains(AGAIN) && let Some((first, second)) = SHARED_ANSWERS.iter().find(|&&pair| compares(text, pair)) {
+            report.add(path, 1, format!("{first} と {second} の比べた答えは、他のプロセスや割り込みの遅れで一度だけ外れる: {AGAIN}…) (guest/again.h) で確かめる"));
+        }
+    }
+}
+
+/// ゲストの文 `text` が、組 `pair` の両方を使うか。
+fn compares(text: &str, (first, second): (&str, &str)) -> bool {
+    text.contains(first) && text.contains(second)
+}
+
+/// 自己試験: 続けて頼んだ二つの番号を一度だけ比べる。
+pub(crate) fn single_temp_numbers(repo: &mut Repo) {
+    repo.edit("guest/tmpname.c", |text| text.replace("again(adjacent)", "adjacent()"));
+}
+
+/// 自己試験: 二つの時計を一度だけ比べる。
+pub(crate) fn single_clocks(repo: &mut Repo) {
+    repo.edit("guest/tickcount.c", |text| text.replace("again(near)", "near()"));
+}
+
 /// 自己試験: 入口から戻るゲストの中身が標準出力のハンドルを取らない。
 pub(crate) fn missing_stdout_naked(repo: &mut Repo) {
     repo.edit("guest/entryret.c", |text| text.replace(&format!("    {STDOUT}\n"), ""));

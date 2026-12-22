@@ -2589,6 +2589,61 @@ golden = true
 exit = 42
 
 [[guest]]
+name = "ctypea"
+about = "A の文字の種類 (GetStringTypeA) と大文字・小文字の写し (LCMapStringA の LCMAP_LOWERCASE・LCMAP_UPPERCASE) を 0x00-0xFF の全てのバイトと NULL・長さの違いで確かめるゲスト (`guest/ctypea.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "lcmapsize"
+about = "LCMapStringA の長い列での最後のエラーと、数だけを問う形・足りない入れ物を確かめるゲスト (`guest/lcmapsize.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "cmpxchg"
+about = "InterlockedCompareExchange の置き換えと前の値を確かめるゲスト (`guest/cmpxchg.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "compatbits"
+about = "画面と互換のビットマップの画素の GetDIBits と、GetDIBColorTable を確かめるゲスト (`guest/compatbits.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "imagelist"
+about = "comctl32 の画像の並び (ImageList_Read・ImageList_GetIconSize・ImageList_GetImageCount・ImageList_GetBkColor・ImageList_GetImageInfo・ImageList_Destroy) を確かめるゲスト (`guest/imagelist.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "findfilew"
+about = "UTF-16 の名前のファイルの検索 (FindFirstFileW・FindNextFileW) を確かめるゲスト (`guest/findfilew.c`、体験版 9ecf)。"
+golden = true
+
+[[guest]]
+name = "outlinetm"
+about = "GetOutlineTextMetricsA と日本語の文字集合の GetTextMetricsA・GetTextMetricsW を日本語版 Windows (932) と比べるゲスト (`guest/outlinetm.c`、体験版 9ecf)。"
+exit = 42
+
+[[guest]]
+name = "enumfonts"
+about = "書体の列挙 EnumFontsA を日本語版 Windows (932) の EnumFontFamiliesA と突き合わせるゲスト (`guest/enumfonts.c`、体験版 9ecf)。"
+exit = 42
+
+[[guest]]
+name = "fonttrial"
+about = "機械のフォント (msgothic.ttc の MS PGothic) の GetTextExtentPoint32W と GetGlyphOutlineW の画素を確かめるゲスト (`guest/fonttrial.c`、体験版 9ecf)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "glyphhash"
+about = "GetGlyphOutlineW の形を CP932 の全ての文字で確かめるゲスト (guest/glyphhash.c)。約 4 万の字を走査変換するので、振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
 name = "comgraph"
 about = "CoCreateInstance で作る DirectShow のフィルタグラフ (IID・文脈・参照の数・ポインタの同じか・最後のエラー) のゲスト (`guest/comgraph.c`、体験版 0b71)。"
 golden = true

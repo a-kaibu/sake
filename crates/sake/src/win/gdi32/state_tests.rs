@@ -3,6 +3,14 @@
 use super::{Bitmap, Device, Format, Gdi, Hgdi, Object, Surface};
 use crate::win::gdi32::surface::Rgb;
 
+/// 黒い 1 画素の白黒のビットマップ。
+///
+/// # 契約
+/// - 後: 大きさ 1 × 1 の白黒の形式で、画素は黒
+fn dot() -> Device {
+    Device { width: 1, height: 1, format: Format::Mono, pixels: vec![Rgb { red: 0, green: 0, blue: 0 }], spare: super::Spare::Zero }
+}
+
 /// SaveDC の積み場は DC のオブジェクトの中にあり、RestoreDC は深さの規則と
 /// ビットマップの持ち主を一緒に戻す。
 #[test]
@@ -10,8 +18,7 @@ fn saved_states_restore_bitmap_owner() {
     let mut gdi = Gdi::default();
     let initial = gdi.new_dc(Surface::Bitmap(gdi.default_bitmap()), None);
     let dc = gdi.insert(Object::Dc(initial)).expect("DC を登録できる");
-    let device = Device { width: 1, height: 1, format: Format::Mono, pixels: vec![Rgb { red: 0, green: 0, blue: 0 }], spare: None };
-    let bitmap = gdi.insert(Object::Bitmap(Bitmap::Device(device), None)).expect("ビットマップを登録できる");
+    let bitmap = gdi.insert(Object::Bitmap(Bitmap::Device(dot()), None)).expect("ビットマップを登録できる");
 
     // ビットマップを選んだ状態を保存し、既定のビットマップへ替える。
     let stock = gdi.default_bitmap();
@@ -166,8 +173,7 @@ fn exhaustive_dc_bitmap_lifetimes() {
     let stock = gdi.default_bitmap();
     let dcs = [(); 2].map(|()| gdi.insert(Object::Dc(gdi.new_dc(Surface::Bitmap(stock), None))).expect("DC"));
     let [a, b] = [(); 2].map(|()| {
-        let device = Device { width: 1, height: 1, format: Format::Mono, pixels: vec![Rgb { red: 0, green: 0, blue: 0 }], spare: None };
-        gdi.insert(Object::Bitmap(Bitmap::Device(device), None)).expect("ビットマップ")
+        gdi.insert(Object::Bitmap(Bitmap::Device(dot()), None)).expect("ビットマップ")
     });
     let mut histories = [vec![stock], vec![stock]];
     visit(&mut gdi, dcs, [stock, a, b], &mut histories, &mut Vec::with_capacity(5));

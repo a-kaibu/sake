@@ -64,6 +64,7 @@ pub const RULES: &[Rule] = &[
         ],
     },
     crate::clippy_conf::RULE,
+    crate::outside_locks::RULE,
     Rule {
         id: "replay-complete", kind: crate::Kind::Structure,
         about: "記録が名乗る kome の revision とどの Cargo.lock の kome もワークスペースと同じで、ビルドの識別を含む。ホストの契約に既定の実装を書かない",
@@ -112,6 +113,18 @@ pub const RULES: &[Rule] = &[
         about: "縦断シナリオのゲストの入口は戻れない型で、書く前に標準出力のハンドルを取る",
         check: crate::guest::entries,
         breaks: &[crate::guest::missing_stdout, crate::guest::missing_stdout_naked, crate::guest::returning_entry],
+    },
+    Rule {
+        id: "guest-width-error", kind: crate::Kind::Structure,
+        about: "ゲストは GetTextExtentPoint32 の後の最後のエラーをそのまま書かない (同じ Windows でも実行によって元のままか 0 になり、記録と合ったり合わなかったりする)",
+        check: crate::guest::width_error,
+        breaks: &[crate::guest::raw_width_error],
+    },
+    Rule {
+        id: "guest-shared-answers", kind: crate::Kind::Structure,
+        about: "他のプロセスや割り込みの遅れで変わる値 (一時ファイルの番号、GetTickCount と timeGetTime の差) を比べるゲストは、一度の答えではなく again (guest/again.h) で限られた回数のうちに成り立つかを書く",
+        check: crate::guest::shared_answers,
+        breaks: &[crate::guest::single_temp_numbers, crate::guest::single_clocks],
     },
     Rule {
         id: "guest-seh", kind: crate::Kind::Structure,
