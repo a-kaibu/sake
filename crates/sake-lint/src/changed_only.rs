@@ -37,7 +37,7 @@ const NIGHTLY: &str = ".github/workflows/nightly.yml";
 const AFFECTED: &str = "scripts/ci/affected.py";
 const CHECK_BASE: &str = "scripts/ci/check-base.sh";
 /// scope の答えで走るジョブ。
-const CHOSEN: [&str; 7] = ["windows", "trials", "oracle", "bench", "kani", "flux", "wasm"];
+const CHOSEN: [&str; 8] = ["windows", "trials", "oracle", "bench", "kani", "flux", "wasm", "arm64"];
 /// Chrome で動かす製品は main の push でも作る。
 const WASM_ON_PUSH: &str = "(needs.scope.outputs.ready == 'true' || github.event_name == 'push')";
 /// Chrome で動かす製品を配る設定で作る段。

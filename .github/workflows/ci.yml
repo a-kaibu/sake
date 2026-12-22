@@ -54,6 +54,7 @@ jobs:
       kani: ${{ steps.jobs.outputs.kani }}
       flux: ${{ steps.jobs.outputs.flux }}
       wasm: ${{ steps.jobs.outputs.wasm }}
+      arm64: ${{ steps.jobs.outputs.arm64 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -405,6 +406,26 @@ jobs:
           key: sst-sample-${{ hashFiles('checks/sst/build.sh', 'checks/sst/src/moo.rs', 'checks/sst/src/records.rs') }}
       - name: 80386 の実モードの記録とセグメントのある実行の比較 (標本。全ての記録は夜間)
         run: sh checks/sst/build.sh && cargo test --release --locked --manifest-path checks/sst/Cargo.toml
+
+  arm64:
+    # Arm64 の Linux のプログラムを、本物の Arm の Linux と sake の両方で動かして比べる (crates/sake-linux/tests/arm64.rs)。
+    name: arm64
+    needs: scope
+    if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.arm64 == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: LLVM の道具
+        run: scripts/ci/apt.sh "$SAKE_LLVM_BIN/lld-link" lld-18
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: arm64-linux
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: 本物の Arm の Linux との照合
+        run: scripts/ci/arm64-linux.sh
 
   kani:
     # 全ての証明 (docs/proofs.tsv) を crate ごとに一度のコンパイルで、並べて解く (scripts/ci/kani.py)。

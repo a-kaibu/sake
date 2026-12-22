@@ -1,9 +1,42 @@
-// i386 の Linux のシステムコールを直に呼ぶ、C のランタイムの無いゲストの土台。
+// Linux のシステムコールを直に呼ぶ、C のランタイムの無いゲストの土台 (i386 と Arm64)。
 #ifndef SAKE_GUEST_LINUX_H
 #define SAKE_GUEST_LINUX_H
 
 typedef unsigned int u32;
 typedef unsigned char u8;
+typedef unsigned long long u64;
+// 番地・長さ・システムコールの引数と答えの幅。
+typedef unsigned long word;
+typedef long sword;
+
+#ifdef __aarch64__
+
+enum {
+    SYS_ioctl = 29, SYS_read = 63, SYS_write = 64, SYS_readv = 65, SYS_writev = 66, SYS_sendfile64 = 71, SYS_ppoll = 73,
+    SYS_exit = 93, SYS_exit_group = 94, SYS_set_tid_address = 96, SYS_set_robust_list = 99, SYS_clock_gettime = 113,
+    SYS_sigaltstack = 132, SYS_rt_sigaction = 134, SYS_rt_sigprocmask = 135, SYS_setgid32 = 144, SYS_setuid32 = 146,
+    SYS_uname = 160, SYS_ugetrlimit = 163, SYS_prctl = 167, SYS_gettimeofday = 169, SYS_getpid = 172, SYS_getppid = 173,
+    SYS_getuid32 = 174, SYS_geteuid32 = 175, SYS_getgid32 = 176, SYS_getegid32 = 177, SYS_gettid = 178, SYS_brk = 214,
+    SYS_munmap = 215, SYS_mmap = 222, SYS_mprotect = 226, SYS_prlimit64 = 261, SYS_getrandom = 278, SYS_rseq = 293,
+};
+
+static inline sword call6(word n, word a, word b, word c, word d, word e, word f) {
+    register word x8 __asm__("x8") = n;
+    register word x0 __asm__("x0") = a;
+    register word x1 __asm__("x1") = b;
+    register word x2 __asm__("x2") = c;
+    register word x3 __asm__("x3") = d;
+    register word x4 __asm__("x4") = e;
+    register word x5 __asm__("x5") = f;
+    __asm__ volatile("svc #0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2), "r"(x3), "r"(x4), "r"(x5) : "memory", "cc");
+    return (sword)x0;
+}
+
+static inline sword call3(word n, word a, word b, word c) { return call6(n, a, b, c, 0, 0, 0); }
+static inline sword call4(word n, word a, word b, word c, word d) { return call6(n, a, b, c, d, 0, 0); }
+static inline sword call5(word n, word a, word b, word c, word d, word e) { return call6(n, a, b, c, d, e, 0); }
+
+#else
 
 enum {
     SYS_exit = 1, SYS_read = 3, SYS_write = 4, SYS_getpid = 20, SYS_getuid = 24, SYS_brk = 45, SYS_getgid = 47,
@@ -18,30 +51,32 @@ enum {
     SYS_set_tid_address = 258, SYS_set_robust_list = 311,
 };
 
-static inline int call3(u32 n, u32 a, u32 b, u32 c) {
-    int result;
+static inline sword call3(word n, word a, word b, word c) {
+    sword result;
     __asm__ volatile("int $0x80" : "=a"(result) : "0"(n), "b"(a), "c"(b), "d"(c) : "memory");
     return result;
 }
 
-static inline int call4(u32 n, u32 a, u32 b, u32 c, u32 d) {
-    int result;
+static inline sword call4(word n, word a, word b, word c, word d) {
+    sword result;
     __asm__ volatile("int $0x80" : "=a"(result) : "0"(n), "b"(a), "c"(b), "d"(c), "S"(d) : "memory");
     return result;
 }
 
-static inline int call5(u32 n, u32 a, u32 b, u32 c, u32 d, u32 e) {
-    int result;
+static inline sword call5(word n, word a, word b, word c, word d, word e) {
+    sword result;
     __asm__ volatile("int $0x80" : "=a"(result) : "0"(n), "b"(a), "c"(b), "d"(c), "S"(d), "D"(e) : "memory");
     return result;
 }
 
+#endif
+
 __attribute__((noreturn)) static inline void leave(int code) {
-    for (;;) call3(SYS_exit_group, (u32)code, 0, 0);
+    for (;;) call3(SYS_exit_group, (word)code, 0, 0);
 }
 
-static inline u32 length(const char *text) {
-    u32 n = 0;
+static inline word length(const char *text) {
+    word n = 0;
     while (text[n]) n++;
     return n;
 }
@@ -52,42 +87,62 @@ static inline int same(const char *a, const char *b) {
 }
 
 // 全部書く。書けなければ終わる。
-static inline void put(const void *data, u32 len) {
+static inline void put(const void *data, word len) {
     const char *at = data;
     while (len) {
-        int wrote = call3(SYS_write, 1, (u32)at, len);
+        sword wrote = call3(SYS_write, 1, (word)at, len);
         if (wrote <= 0) leave(111);
         at += wrote;
-        len -= (u32)wrote;
+        len -= (word)wrote;
     }
 }
 
 static inline void text(const char *s) { put(s, length(s)); }
 
-static inline void hex(const char *name, u32 value) {
-    char digits[9];
-    for (int i = 7; i >= 0; i--, value >>= 4) digits[i] = "0123456789abcdef"[value & 15];
-    digits[8] = '\n';
+// 値を、番地の幅の桁の数で書く。
+static inline void hex(const char *name, word value) {
+    enum { DIGITS = sizeof(word) * 2 };
+    char digits[DIGITS + 1];
+    for (int i = DIGITS - 1; i >= 0; i--, value >>= 4) digits[i] = "0123456789abcdef"[value & 15];
+    digits[DIGITS] = '\n';
     text(name);
     text(" ");
-    put(digits, 9);
+    put(digits, sizeof digits);
 }
 
 // カーネルが置いた vDSO と、その下のデータのページを外す (AT_SYSINFO_EHDR があるときだけ。sake は vDSO を置かない)。
 // 後の割り当ての番地が、vDSO の有無によらず同じになる。
-static inline void drop_vdso(u32 *stack) {
-    u32 *at = stack + 1 + stack[0] + 1;
+static inline void drop_vdso(word *stack) {
+#ifdef __aarch64__
+    const word top = 0xfffff8000000;
+#else
+    const word top = 0xf7ffe000;
+#endif
+    word *at = stack + 1 + stack[0] + 1;
     while (*at) at++;
     for (at++; at[0]; at += 2) {
         if (at[0] != 33) continue;
-        u32 from = at[1] - 0x10000;
-        if (call3(SYS_munmap, from, 0xf7ffe000 - from, 0)) leave(112);
+        word from = at[1] - 0x10000;
+        if (call3(SYS_munmap, from, top - from, 0)) leave(112);
     }
 }
 
-// 最初の ESP を渡して main を呼ぶ。
-int start(u32 *stack);
+// 0 のページを置く (mmap2 か mmap。位置は 0)。
+static inline word map(word at, word len, word prot, word flags, word file) {
+#ifdef __aarch64__
+    return (word)call6(SYS_mmap, at, len, prot, flags, file, 0);
+#else
+    return (word)call5(SYS_mmap2, at, len, prot, flags, file);
+#endif
+}
+
+// 最初のスタックポインタを渡して start を呼ぶ。
+int start(word *stack);
+#ifdef __aarch64__
+__asm__(".globl _start\n_start:\n mov x29, xzr\n mov x30, xzr\n mov x0, sp\n b begin\n");
+#else
 __asm__(".globl _start\n_start:\n xor %ebp, %ebp\n mov %esp, %eax\n and $-16, %esp\n sub $12, %esp\n push %eax\n call begin\n hlt\n");
-__attribute__((used, noreturn)) void begin(u32 *stack) { leave(start(stack)); }
+#endif
+__attribute__((used, noreturn)) void begin(word *stack) { leave(start(stack)); }
 
 #endif
