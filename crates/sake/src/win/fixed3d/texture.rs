@@ -143,9 +143,9 @@ pub(super) enum Weighted {
 /// 整数の重みの和を割合にするときの、255 分の一に足りない端数の扱い (D3D8.TEX.SUMS)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Sums {
-    /// 切り捨てる。どの段も引数を選ぶだけのとき。
+    /// 切り捨てる。答えを作る演算が、どれも引数を選ぶだけのとき。
     Floored,
-    /// 残す。
+    /// 1/128 の刻みへ切り捨てる。
     Kept,
 }
 
@@ -153,7 +153,7 @@ impl Sums {
     /// 重みの和 `sum` の割合。`whole` は全ての重み。
     ///
     /// # 契約
-    /// - 後: 255 が全ての値で、端数は切り捨てるか残す @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    /// - 後: 255 が全ての値で、端数は切り捨てるか、1/128 の刻みへ切り捨てる @test(sake::guests d3d8rules::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 重みは 1024 以下、値は 255 以下で、和は単精度の仮数に収まる
     #[flux_rs::spec(fn(Self, u32, u32) -> f32)]
@@ -161,7 +161,7 @@ impl Sums {
         let over = |value: u32| crate::win::single::narrow(f64::from(value));
         match self {
             Sums::Floored => over(sum.checked_div(whole).unwrap_or(0)) / 255.0,
-            Sums::Kept => over(sum) / over(whole) / 255.0,
+            Sums::Kept => over(sum.saturating_mul(128).checked_div(whole).unwrap_or(0)) / 128.0 / 255.0,
         }
     }
 }

@@ -2971,10 +2971,6 @@ about = "Direct3D 8 の Lock の旗と矩形・面の形式・書き換えた所
 golden = true
 
 [[guest]]
-name = "d3d8miss"
-about = "Direct3D 8 の無い組・無い反射の色・無い法線を読む段を測るゲスト (`guest/d3d8miss.c`)。"
-
-[[guest]]
 name = "d3d8reset"
 about = "Direct3D 8 の Reset の後の状態と、形の違うテクスチャの UpdateTexture を使うゲスト (`guest/d3d8reset.c`)。"
 golden = true

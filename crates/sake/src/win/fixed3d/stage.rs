@@ -4,6 +4,8 @@
 //! D3D9.STAGE.DISABLE・MULTI (COLOROP が DISABLE の段で終わる)、D3D9.STAGE.ALPHADISABLE、D3D9.STAGE.PASTOP、D3D9.STAGE.BUMP (凹凸の段の次の段の座標を
 //! 動かす)、D3D9.STAGE.BUMPCHAIN (続く段のある凹凸の段は何も書かず、前にテクスチャの足りない段があればその段から先が消える)。
 
+mod live;
+
 use super::aniso::Footprint;
 use super::color::Rgba;
 use super::texgen::Coordinates;
@@ -497,8 +499,7 @@ impl<'a> Chain<'a> {
                 break;
             }
         }
-        let picks = |combine: &Combine| matches!(combine.operation, Operation::First { ahead: false } | Operation::Second);
-        let sums = if steps.iter().all(|step| picks(&step.stage.color) && picks(&step.stage.alpha)) { Sums::Floored } else { Sums::Kept };
+        let sums = live::sums(&steps);
         Chain { steps, sums, shines, bounded: !(shines && added), factor }
     }
 
