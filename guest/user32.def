@@ -26,6 +26,7 @@ CloseClipboard@0
 CopyAcceleratorTableA@12
 CopyRect@8
 CountClipboardFormats@0
+CreateCaret@16
 CreateCursor@28
 CreateMenu@0
 CreatePopupMenu@0
@@ -33,8 +34,10 @@ CreateWindowExA@48
 DefDlgProcA@16
 DefWindowProcA@16
 DeleteMenu@12
+DestroyCaret@0
 DestroyCursor@4
 DestroyIcon@4
+DestroyMenu@4
 DestroyWindow@4
 DialogBoxParamA@20
 DisableProcessWindowsGhosting@0
@@ -57,6 +60,7 @@ FrameRect@12
 GetActiveWindow@0
 GetAsyncKeyState@4
 GetCapture@0
+GetCaretPos@4
 GetClassInfoA@12
 GetClassInfoExA@12
 GetClassInfoExW@12
@@ -158,6 +162,7 @@ RegisterWindowMessageA@4
 ReleaseCapture@0
 ReleaseDC@8
 RemoveClipboardFormatListener@4
+RemoveMenu@12
 RemovePropA@8
 ScreenToClient@8
 SendDlgItemMessageA@20
@@ -165,6 +170,7 @@ SendInput@12
 SendMessageA@16
 SendNotifyMessageA@16
 SetCapture@4
+SetCaretPos@8
 SetClassLongA@12
 SetClipboardData@8
 SetClipboardViewer@4

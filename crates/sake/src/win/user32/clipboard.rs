@@ -19,7 +19,7 @@ use crate::guest::Va;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::callback::{Arg, DestroyStep, Then};
-use crate::win::cases::User32Case;
+use crate::win::cases::{ClipboardCase, User32Case};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
@@ -29,6 +29,7 @@ use super::api::{send, window_or_fail};
 use super::{Hwnd, TickCount};
 
 pub(in crate::win) mod board;
+pub(in crate::win) mod cases;
 mod text;
 #[cfg(kani)]
 mod proofs;
@@ -289,7 +290,7 @@ fn empty_clipboard(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> {
 /// 篩型で絞らない: 手はどの値でも (返すだけ)
 #[flux_rs::spec(fn(&Ctx<User>, &str, PlacedBlock) -> Result<u32, End>)]
 fn own_block(ctx: &Ctx<'_, '_, User>, api: &'static str, block: PlacedBlock) -> Result<u32, End> {
-    block.within(ctx.core().pid).ok_or(unsupported(api, User32Case::ClipboardOtherProcess))
+    block.within(ctx.core().pid).ok_or(unsupported(api, ClipboardCase::OtherProcess))
 }
 
 /// 空にする。
@@ -354,19 +355,19 @@ fn set_clipboard_data(ctx: &mut Ctx<'_, '_, User>, (format, handle): (u32, u32))
         return ctx.fail(NOT_OPEN, 0);
     }
     if drawn_format(format) {
-        return Err(unsupported(API, User32Case::ClipboardPicture));
+        return Err(unsupported(API, ClipboardCase::Picture));
     }
     let format = Format(format);
     let data = if handle == 0 {
         if ctx.dll().clipboard.owner().is_none() {
-            return Err(unsupported(API, User32Case::ClipboardDelayedWithoutOwner));
+            return Err(unsupported(API, ClipboardCase::DelayedWithoutOwner));
         }
         Data::Delayed
     } else {
         if let Some(text) = TextFormat::of(format) {
             let (at, mut bytes) = super::needs::global_bytes(ctx, API, handle)?;
             if bytes.len() < text.unit() {
-                return Err(unsupported(API, User32Case::ClipboardShortText));
+                return Err(unsupported(API, ClipboardCase::ShortText));
             }
             text::terminate(&mut bytes, text);
             write(ctx, at, &bytes)?;
@@ -436,8 +437,8 @@ fn get(ctx: &mut Ctx<'_, '_, User>, wanted: Format) -> Result<Reply, End> {
             let handle = own_block(ctx, API, block)?;
             let (_, bytes) = super::needs::global_bytes(ctx, API, handle)?;
             let locale = locale(ctx)?;
-            let page = text::locale_page(locale).ok_or(unsupported(API, User32Case::ClipboardLocale))?;
-            text::converted(&bytes, source, page, ctx.core().code_page).ok_or(unsupported(API, User32Case::ClipboardUnmeasuredChar))?
+            let page = text::locale_page(locale).ok_or(unsupported(API, ClipboardCase::Locale))?;
+            text::converted(&bytes, source, page, ctx.core().code_page).ok_or(unsupported(API, ClipboardCase::UnmeasuredChar))?
         }
     };
     let Some((handle, at)) = super::needs::alloc_global(ctx, API, contents.len())? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
@@ -476,10 +477,10 @@ fn locale(ctx: &mut Ctx<'_, '_, User>) -> Result<u32, End> {
         Some(Data::Placed(block)) => {
             let handle = own_block(ctx, API, block)?;
             let (_, bytes) = super::needs::global_bytes(ctx, API, handle)?;
-            let word = bytes.first_chunk::<4>().ok_or(unsupported(API, User32Case::ClipboardLocale))?;
+            let word = bytes.first_chunk::<4>().ok_or(unsupported(API, ClipboardCase::Locale))?;
             Ok(u32::from_le_bytes(*word))
         }
-        Some(Data::Delayed) => Err(unsupported(API, User32Case::ClipboardLocale)),
+        Some(Data::Delayed) => Err(unsupported(API, ClipboardCase::Locale)),
         Some(Data::Made) | None => Ok(super::input::keyboard::language()),
     }
 }

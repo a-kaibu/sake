@@ -470,7 +470,7 @@ impl Windows {
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
         if super::user32::clipboard::thread_quits(&mut self.user32, thread) && alive {
-            return Err(crate::win::api::unsupported("CloseClipboard", super::cases::User32Case::ClipboardThreadEnded));
+            return Err(crate::win::api::unsupported("CloseClipboard", super::cases::ClipboardCase::ThreadEnded));
         }
         self.kernel32.loader.forget(thread);
         if matches!(entry.pending, Some((Pending::Loader { .. }, _))) {

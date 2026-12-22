@@ -2417,6 +2417,12 @@ kani = "clipboard_adds_the_missing_text_formats"
 domain = "文字の形式の有無の全ての組"
 
 [[check]]
+apis = ["user32!CreateCaret", "user32!SetCaretPos", "user32!GetCaretPos", "user32!DestroyCaret"]
+clauses = []
+kani = "user_caret_keeps_its_place"
+domain = "スレッドの一つの挿入点の、任意の持ち主・位置からの一度の操作。スレッドの表とゲストのメモリは除く"
+
+[[check]]
 apis = ["user32!CreateMenu", "user32!CreatePopupMenu"]
 clauses = []
 kani = "menu_handles_never_repeat"
@@ -2529,6 +2535,12 @@ apis = ["user32!DefWindowProcA"]
 clauses = []
 kani = "user_style_change_asks"
 domain = "WM_STYLECHANGED の既定の処理がメニューの行の知らせを送るか、アイコンを尋ねるか"
+
+[[check]]
+apis = ["user32!DestroyMenu"]
+clauses = []
+kani = "user_destroyed_menu_ending"
+domain = "壊すメニューがシステムメニュー・サブメニュー・ウィンドウのメニューかの全ての組での拒む・残す・壊すの選び方。メニューの表は除く"
 
 [[check]]
 apis = ["user32!DestroyWindow"]
@@ -2815,6 +2827,12 @@ domain = "項目の旗と名前の番地が決める種類"
 [[check]]
 apis = ["user32!InsertMenuItemA"]
 clauses = []
+kani = "user_full_menu_item_shape"
+domain = "全ての欄の MENUITEMINFOA の fType・fState とサブメニューの有無の、全ての 32 ビットの組。名前とメニューの表は除く"
+
+[[check]]
+apis = ["user32!InsertMenuItemA"]
+clauses = []
 kani = "user_insert_menu_item_shape"
 domain = "InsertMenuItemA の MENUITEMINFOA の形"
 
@@ -2986,6 +3004,12 @@ apis = ["user32!RegisterClipboardFormatW"]
 clauses = []
 kani = "clipboard_wide_names_are_ascii"
 domain = "任意の 2 語の名前"
+
+[[check]]
+apis = ["user32!RemoveMenu"]
+clauses = []
+kani = "user_removed_menu_index"
+domain = "全ての旗・位置・項目の数での外す位置の選び方。メニューの表は除く"
 
 [[check]]
 apis = ["user32!SendInput"]

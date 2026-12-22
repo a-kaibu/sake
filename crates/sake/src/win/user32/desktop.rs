@@ -109,6 +109,7 @@ impl User {
             enumerations: BTreeMap::new(),
             ime: super::ime::Switches::default(),
             quiet: super::peek::Quiet::default(),
+            carets: super::caret::Carets::default(),
             next_atom: 0,
             next_hwnd: 0,
             next_thread_timer: 0,
