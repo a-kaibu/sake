@@ -9632,6 +9632,36 @@ verified = ["dwparams.golden: form, gamma, contrast, level, geometry, mode, gray
 
 [[api]]
 module = "dwrite"
+name = "IDWriteFactory3::GetSystemFontCollection"
+contract = "太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::JapaneseFonts",
+    "DwriteCase::NotObject",
+]
+verified = ["dwcollect.golden: (集まりの使い回し)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory6::GetSystemFontCollection"
+contract = "頼まれた分け方 (model_of) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::JapaneseFonts",
+    "DwriteCase::NotObject",
+]
+verified = ["dwcollect.golden: (集まりの使い回し)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory7::GetSystemFontCollection"
+contract = "頼まれた分け方 (model_of) の集まりを書いて S_OK @test(sake::guests dwcollect::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::JapaneseFonts",
+    "DwriteCase::NotObject",
+]
+verified = ["dwcollect.golden: (集まりの使い回し)"]
+
+[[api]]
+module = "dwrite"
 name = "IDWriteFactory::AddRef"
 contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwfactory::the_default_host_matches_windows)"
 unsupported = [
@@ -9678,13 +9708,23 @@ verified = ["dwparams.golden: default", "dwfirst.golden: gamma"]
 [[api]]
 module = "dwrite"
 name = "IDWriteFactory::CreateTextFormat"
-contract = "まず出力先を NULL にする。NULL のファミリーか地域、受けない太さ・傾き・幅・大きさ (Design::accepted)、受けない地域の名前 (tagged) は E_INVALIDARG。成功なら地域の名前の英字を小文字にした新しい形式で、工場の生きている形式は合わせて一つ工場の参照を持つ。値が範囲にある呼び出しは、プロセスで初めてなら最後のエラーを 0 にする @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows)"
+contract = "まず出力先を NULL にする。NULL のファミリーか地域、受けない太さ・傾き・幅・大きさ (Design::accepted)、受けない地域の名前 (tagged) は E_INVALIDARG。成功なら地域の名前の英字を小文字にした新しい形式で、書体の集まり (NULL なら工場のシステムの集まり) の参照を一つ持つ。値が範囲にある呼び出しは、プロセスで初めてなら最後のエラーを 0 にする @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwlocale::the_default_host_matches_windows) @test(sake::guests dwfirstloc::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::GuestCollection",
     "DwriteCase::LongString",
     "DwriteCase::NotObject",
 ]
 verified = ["dwformat.golden: weight, style, stretch, size, family, locale, null", "dwlocale.golden: (地域の名前の行列の CreateTextFormat の列)", "dwfirstloc.golden: locale, format"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFactory::GetSystemFontCollection"
+contract = "太さ・幅・傾きの分け方の集まりを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::JapaneseFonts",
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
 
 [[api]]
 module = "dwrite"
@@ -9697,11 +9737,736 @@ verified = ["dwfactory.golden: query, unknown, other"]
 [[api]]
 module = "dwrite"
 name = "IDWriteFactory::Release"
-contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。書体の集まりの参照も放し、それが集まりの最後の参照なら、集まりが持つ工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::NotObject",
 ]
 verified = ["dwfactory.golden: shared, isolated, release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.font unknown, owners.font factory, font release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::CreateFontFace"
+contract = "同じ工場で鍵の同じ実体が生きていれば参照を一つ増やしてそのポインタを、無ければ新しい実体を書いて S_OK。新しい実体は工場の参照を一つと、自分のファイルを持つ。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (オブジェクトの間の参照と照会)", "dwhold.golden: (参照の数)", "dwsim.golden: (模倣した書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::GetFaceNames"
+contract = "地域ごとの書体の名前の新しい文字列を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)", "dwsim.golden: (模倣した書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::GetFontFamily"
+contract = "持っている家族の参照を一つ増やして、そのポインタを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::GetInformationalStrings"
+contract = "まず文字列を NULL、在るかを 0 にする。書体のファイルに在れば新しい文字列と 1 を書く。答えは常に S_OK で、最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::NotObject",
+    "DwriteCase::StrangeLanguage",
+]
+verified = ["dwfont.golden: (MS Gothic と Arial の書体と文字列)", "dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::GetMetrics"
+contract = "設計の寸法の 10 語を書く。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::GetSimulations"
+contract = "表の模倣と足した模倣 @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)", "dwsim.golden: (模倣した書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::GetStretch"
+contract = "幅 @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)", "dwsim.golden: (模倣した書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::GetStyle"
+contract = "傾き (足した斜体の模倣は 1) @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)", "dwsim.golden: (模倣した書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::GetWeight"
+contract = "太さ (足した太字の模倣は 700) @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)", "dwsim.golden: (模倣した書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::HasCharacter"
+contract = "文字のグリフが 0 でなければ 1、他は 0 を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::NotObject",
+]
+verified = ["dwfont.golden: (MS Gothic と Arial の書体と文字列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::IsSymbolFont"
+contract = "記号の書体なら 1 @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)", "dwsim.golden: (模倣した書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。持つ面の IID ならその面のポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE (書体の実体は E_NOTIMPL)。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.font unknown, owners.font factory, font release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFont::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.font unknown, owners.font factory, font release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontCollection2::GetFontFamilyModel"
+contract = "活字の家族なら 0、太さ・幅・傾きなら 1 @test(sake::guests dwcollect::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwcollect.golden: (集まりの使い回し)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontCollection::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.collection unknown, owners.collection factory, collection release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontCollection::FindFamilyName"
+contract = "どれかの地域の名前が、大文字と小文字を区別せずに同じ家族の番号と 1、無ければ 0xFFFFFFFF と 0 を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::JapaneseFonts",
+    "DwriteCase::LongString",
+    "DwriteCase::NotObject",
+]
+verified = ["dwfont.golden: (MS Gothic と Arial の書体と文字列)", "dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontCollection::GetFontFamily"
+contract = "まず出力先を NULL にする。並びの中の番号なら新しい家族を書いて S_OK、外なら E_FAIL。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::JapaneseFonts",
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)", "dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontCollection::GetFontFamilyCount"
+contract = "家族の数 @test(sake::guests dwfonts::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::JapaneseFonts",
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontCollection::GetFontFromFontFace"
+contract = "実体と鍵の同じ書体を、新しい家族と共に作って書く。他の工場の実体も受ける。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::JapaneseFonts",
+    "DwriteCase::NotObject",
+    "DwriteCase::StrangeFace",
+]
+verified = ["dwobj.golden: (オブジェクトの間の参照と照会)", "dwsim.golden: (模倣した書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontCollection::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。持つ面の IID ならその面のポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE (書体の実体は E_NOTIMPL)。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.collection unknown, owners.collection factory, collection release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontCollection::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.collection unknown, owners.collection factory, collection release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.face unknown, owners.face factory, face release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::GetDesignGlyphMetrics"
+contract = "グリフごとの設計の寸法の 7 語を書いて S_OK。実体に無い番号はグリフ 0 の寸法。NULL の番号は寸法を全て 0 にして E_INVALIDARG。書体の実体の寸法の準備が初めてなら最後のエラーが 0 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfirstface::the_default_host_matches_windows) @test(sake::guests dwfirsttable::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)", "dwfirstface.golden: (初めての呼び出しの最後のエラー)", "dwfirsttable.golden: (初めての呼び出しの最後のエラー)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::GetFiles"
+contract = "数が NULL なら E_INVALIDARG。並びが NULL なら数を 1 にして S_OK。数が 1 なら自分のファイルの参照を一つ増やして書いて S_OK、他の数は何も変えずに E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwhold::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)", "dwobj.golden: (オブジェクトの間の参照と照会)", "dwhold.golden: (参照の数)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::GetGdiCompatibleMetrics"
+contract = "画素に合わせた寸法 (gdi_metrics) の 10 語を書いて S_OK。大きさか比が 0 より大きくないか、行列が NaN を含めば全て 0 を書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)", "dwedge.golden: (端の値)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::GetGlyphCount"
+contract = "字の数 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfonts::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)", "dwfonts.golden: (全ての家族と書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::GetGlyphIndices"
+contract = "文字ごとのグリフの番号 (無い文字は 0) を書いて S_OK。文字が NULL で数が 0 でなければ、番号に 0 を書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwfirstface::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)", "dwobj.golden: (オブジェクトの間の参照と照会)", "dwfirstface.golden: (初めての呼び出しの最後のエラー)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::GetGlyphRunOutline"
+contract = "字の並びの輪郭を、受け手の SetFillMode・BeginFigure・AddLines・AddBeziers・EndFigure を順に呼んで渡し、S_OK。字が無ければ何も呼ばない。NULL の番号か受け手、0 より大きくない大きさは E_INVALIDARG。書体の表の準備が初めてなら、呼ぶ前に最後のエラーが 0 @test(sake::guests dwoutline::the_default_host_matches_windows) @test(sake::guests dwfirstoutline::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::BrokenFontFile",
+    "DwriteCase::LooseContour",
+    "DwriteCase::NotObject",
+]
+verified = ["dwoutline.golden: (輪郭の呼び出し)", "dwfirstoutline.golden: (初めての呼び出しの最後のエラー)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::GetIndex"
+contract = "ファイルの中の実体の番号 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfonts::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)", "dwfonts.golden: (全ての家族と書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::GetMetrics"
+contract = "設計の寸法の 10 語を書く。最後のエラーは変えない @test(sake::guests dwface::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::GetRecommendedRenderingMode"
+contract = "勧める方法 (recommended) を書いて S_OK。知らない測り方と NULL の設定は 0 を書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwmode::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)", "dwmode.golden: (勧める方法の行列)", "dwedge.golden: (端の値)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::GetSimulations"
+contract = "表の模倣と足した模倣 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)", "dwsim.golden: (模倣した書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::GetType"
+contract = "実体の種類 (DWRITE_FONT_FACE_TYPE) @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfonts::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)", "dwfonts.golden: (全ての家族と書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::IsSymbolFont"
+contract = "記号の書体なら 1 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfonts::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)", "dwfonts.golden: (全ての家族と書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。持つ面の IID ならその面のポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE (書体の実体は E_NOTIMPL)。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.face unknown, owners.face factory, face release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.face unknown, owners.face factory, face release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::ReleaseFontTable"
+contract = "何もしない。表の区画は実体が在る間は残る @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)", "dwedge.golden: (端の値)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFace::TryGetFontTable"
+contract = "表が在れば、中身の区画と大きさと、NULL の印、1 を書く。同じ表は何度取っても同じ区画。無ければ NULL・0・NULL・0 を書く。答えはどちらも S_OK。書体の表の準備が初めてなら最後のエラーが 0 @test(sake::guests dwface::the_default_host_matches_windows) @test(sake::guests dwfirsttable::the_default_host_matches_windows) @test(sake::guests dwedge::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::AbsentFontFile",
+    "DwriteCase::NotObject",
+]
+verified = ["dwface.golden: (MS Gothic の実体の寸法・字・表)", "dwfirsttable.golden: (初めての呼び出しの最後のエラー)", "dwedge.golden: (端の値)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFaceReference::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (実体の QueryInterface の別のポインタ)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFaceReference::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。持つ面の IID ならその面のポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE (書体の実体は E_NOTIMPL)。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (実体の QueryInterface の別のポインタ)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFaceReference::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (実体の QueryInterface の別のポインタ)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFamily::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.family unknown, owners.family factory, family release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFamily::GetFamilyNames"
+contract = "地域ごとの名前の新しい文字列を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFamily::GetFirstMatchingFont"
+contract = "頼まれた形に最も合う書体 (ranked の先頭) を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::EmptyFamily",
+    "DwriteCase::NotObject",
+]
+verified = ["dwfont.golden: (MS Gothic と Arial の書体と文字列)", "dwmatch.golden: (選ぶ順)", "dwbold.golden: (太字の境)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFamily::GetFont"
+contract = "まず出力先を NULL にする。並びの中の番号なら新しい書体を書いて S_OK、外なら E_FAIL。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)", "dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFamily::GetFontCollection"
+contract = "持っている集まりの参照を一つ増やして、そのポインタを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFamily::GetFontCount"
+contract = "書体の数 @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)", "dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFamily::GetMatchingFonts"
+contract = "頼まれた形に合う順 (ranked) の書体の、新しい一覧を書いて S_OK。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwbold::the_default_host_matches_windows) @test(sake::guests dwsim::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfont.golden: (MS Gothic と Arial の書体と文字列)", "dwmatch.golden: (選ぶ順)", "dwbold.golden: (太字の境)", "dwsim.golden: (模倣した書体)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFamily::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。持つ面の IID ならその面のポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE (書体の実体は E_NOTIMPL)。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.family unknown, owners.family factory, family release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFamily::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.family unknown, owners.family factory, family release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFile::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.file unknown, owners.file factory, file release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFile::Analyze"
+contract = "受けるかに 1、ファイルと実体の種類に、書体の集まりなら 3 と 2、一つの書体なら 2 と 1、実体の数を書いて S_OK。初めての書体の実体の準備なら最後のエラーが 0 @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows) @test(sake::guests dwfirstfile::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (オブジェクトの間の参照と照会)", "dwkey.golden: (鍵の行列と全てのファイル)", "dwfirstfile.golden: (初めての呼び出しの最後のエラー)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFile::GetLoader"
+contract = "プロセスで一つの読み手の参照を一つ増やして書いて S_OK。DLL 自身も参照を一つ持つ。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFile::GetReferenceKey"
+contract = "鍵の番地 (同じファイルなら同じ) と大きさを書いて S_OK。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFile::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。持つ面の IID ならその面のポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE (書体の実体は E_NOTIMPL)。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.file unknown, owners.file factory, file release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontFile::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.file unknown, owners.file factory, file release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontList::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.list unknown, owners.list factory, list release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontList::GetFont"
+contract = "まず出力先を NULL にする。並びの中の番号なら新しい書体を書いて S_OK、外なら E_FAIL。最後のエラーは変えない @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)", "dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontList::GetFontCollection"
+contract = "持っている集まりの参照を一つ増やして、そのポインタを書いて S_OK @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontList::GetFontCount"
+contract = "書体の数 @test(sake::guests dwfonts::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfonts.golden: (全ての家族と書体)", "dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontList::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。持つ面の IID ならその面のポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE (書体の実体は E_NOTIMPL)。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.list unknown, owners.list factory, list release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteFontList::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.list unknown, owners.list factory, list release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalFontFileLoader::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.loader unknown, loader release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalFontFileLoader::GetFilePathFromKey"
+contract = "道筋を終わりの 0 まで写して S_OK。読めない鍵は 0 だけを書いて 0x88985007。足りなければ 0 だけを書いて (大きさ 0 なら何も書かずに) HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+    "DwriteCase::NullNameBuffer",
+]
+verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalFontFileLoader::GetFilePathLengthFromKey"
+contract = "道筋の長さを書いて S_OK。読めない鍵は 0xFFFFFFFF を書いて 0x88985007。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalFontFileLoader::GetLastWriteTimeFromKey"
+contract = "鍵の初めの 8 バイトの時刻を書いて S_OK。読めない鍵は何も書かずに 0x88985007。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: (オブジェクトの間の参照と照会)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalFontFileLoader::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。持つ面の IID ならその面のポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE (書体の実体は E_NOTIMPL)。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.loader unknown, loader release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalFontFileLoader::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.loader unknown, loader release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalizedStrings::AddRef"
+contract = "参照を一つ増やし、増やした後の数 @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.strings unknown, owners.strings factory, strings release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalizedStrings::FindLocaleName"
+contract = "大文字と小文字を区別せずに同じ地域の番号と 1、無ければ 0xFFFFFFFF と 0 を書いて S_OK。NULL の名前は 0xFFFFFFFF と 0 を書いて E_INVALIDARG。最後のエラーは変えない @test(sake::guests dwfont::the_default_host_matches_windows) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwfirstface::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::LongString",
+    "DwriteCase::NotObject",
+]
+verified = ["dwfont.golden: (MS Gothic と Arial の書体と文字列)", "dwobj.golden: (オブジェクトの間の参照と照会)", "dwfirstface.golden: (初めての呼び出しの最後のエラー)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalizedStrings::GetCount"
+contract = "文字列の数 @test(sake::guests dwfont::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfont.golden: (MS Gothic と Arial の書体と文字列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalizedStrings::GetLocaleName"
+contract = "地域の名前を入れ物へ写す。足りなければ入るだけ写して HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)、並びの外の番号は E_FAIL @test(sake::guests dwfont::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfont.golden: (MS Gothic と Arial の書体と文字列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalizedStrings::GetLocaleNameLength"
+contract = "地域の名前の長さを書いて S_OK。並びの外の番号は 0xFFFFFFFF を書いて E_FAIL @test(sake::guests dwfont::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfont.golden: (MS Gothic と Arial の書体と文字列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalizedStrings::GetString"
+contract = "文字列を入れ物へ写す。足りなければ入るだけ写して HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER)、並びの外の番号は E_FAIL @test(sake::guests dwfont::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfont.golden: (MS Gothic と Arial の書体と文字列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalizedStrings::GetStringLength"
+contract = "文字列の長さを書いて S_OK。並びの外の番号は 0xFFFFFFFF を書いて E_FAIL @test(sake::guests dwfont::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwfont.golden: (MS Gothic と Arial の書体と文字列)"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalizedStrings::QueryInterface"
+contract = "まず出力先を NULL にする (書けなければ参照は増えない)。持つ面の IID ならその面のポインタを書き、参照を一つ増やして S_OK。他は E_NOINTERFACE (書体の実体は E_NOTIMPL)。最後のエラーは変えない @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.strings unknown, owners.strings factory, strings release"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteLocalizedStrings::Release"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空け、持っていたものも放す @test(sake::guests dwobj::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwobj.golden: query.strings unknown, owners.strings factory, strings release"]
 
 [[api]]
 module = "dwrite"
@@ -9723,7 +10488,7 @@ verified = ["dwparams.golden: substitution"]
 [[api]]
 module = "dwrite"
 name = "IDWriteNumberSubstitution::Release"
-contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。書体の集まりの参照も放し、それが集まりの最後の参照なら、集まりが持つ工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::NotObject",
 ]
@@ -9821,7 +10586,7 @@ verified = ["dwparams.golden: unknown, params, other"]
 [[api]]
 module = "dwrite"
 name = "IDWriteRenderingParams::Release"
-contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。書体の集まりの参照も放し、それが集まりの最後の参照なら、集まりが持つ工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::NotObject",
 ]
@@ -9881,6 +10646,15 @@ unsupported = [
     "DwriteCase::NotObject",
 ]
 verified = ["dwformat.golden: axis"]
+
+[[api]]
+module = "dwrite"
+name = "IDWriteTextFormat::GetFontCollection"
+contract = "作ったときに持った集まりの参照を一つ増やしてから書いて S_OK (書けなくても参照は増えたまま) @test(sake::guests dwcollect::the_default_host_matches_windows)"
+unsupported = [
+    "DwriteCase::NotObject",
+]
+verified = ["dwcollect.golden: (集まりの使い回し)"]
 
 [[api]]
 module = "dwrite"
@@ -10073,7 +10847,7 @@ verified = ["dwformat.golden: unknown, format, other"]
 [[api]]
 module = "dwrite"
 name = "IDWriteTextFormat::Release"
-contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。工場の最後の形式なら、形式が持っていた工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
+contract = "参照を一つ減らし、減らした後の数。0 なら全てのポインタを空ける。書体の集まりの参照も放し、それが集まりの最後の参照なら、集まりが持つ工場の参照も放す @test(sake::guests dwfactory::the_default_host_matches_windows) @test(sake::guests dwformat::the_default_host_matches_windows) @test(sake::guests dwowner::the_default_host_matches_windows)"
 unsupported = [
     "DwriteCase::NotObject",
 ]

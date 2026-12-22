@@ -714,12 +714,26 @@ impl Windows {
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, PageLen, Origin) -> Result<Result<Va, Resource>, End>)]
     pub(in crate::win) fn allocate(&mut self, env: &mut Env<'_>, len: PageLen, origin: Origin) -> Result<Result<Va, Resource>, End> {
+        self.allocate_as(env, len, origin, PageProtect::ReadWrite)
+    }
+
+    /// [`Windows::allocate`] と同じ確保を、ページの権利 `protect` で取る。
+    ///
+    /// # 契約
+    /// - 拒む: kome の失敗なら `End`。場所か資源が無ければ `Ok(Err(資源))` (何も記録しない)
+    /// - 後: 利用者の範囲の最も低い空きに権利 `protect` の確保を置き、記録してその先頭を返す
+    /// - 変える: env, self.kernel32
+    /// - 失敗: 変えうる env — 確定の途中で止まる
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, PageLen, Origin, PageProtect) -> Result<Result<Va, Resource>, End>)]
+    pub(in crate::win) fn allocate_as(&mut self, env: &mut Env<'_>, len: PageLen, origin: Origin, protect: PageProtect) -> Result<Result<Va, Resource>, End> {
         let len = len.get();
         let Some(base) = self.find_user(env, len)? else { return Ok(Err(Resource::Mappings)) };
-        if let Err(resource) = env.commit(&RECORDING, self.core.process, base, len, Prot::READ_WRITE)? {
+        if let Err(resource) = env.commit(&RECORDING, self.core.process, base, len, protect.prot())? {
             return Ok(Err(resource));
         }
-        self.kernel32.allocations.insert(base.get(), Allocation { len, protect: PageProtect::ReadWrite.value(), origin });
+        self.kernel32.allocations.insert(base.get(), Allocation { len, protect: protect.value(), origin });
         Ok(Ok(base))
     }
 

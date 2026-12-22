@@ -1,0 +1,230 @@
+//! 16 ビットの Windows (3.x) のプログラム。
+//!
+//! 一つのタスクは kome のスレッド一つで、16 ビットの CPU の状態 ([`Task`]) と、32 ビットのスレッドとしての状態
+//! ([`super::ThreadState`]) の両方を持つ。プログラムは 16 ビットの形で走り、API の入口で止まると、互換層は引数を広げて
+//! 32 ビットの関数を呼ぶ。32 ビットの関数の待ち・呼び戻し・例外は、32 ビットのスレッドと同じ仕組みで動く。
+//!
+//! | モジュール | 中身 |
+//! | --- | --- |
+//! | [`load`] | NE のイメージをプロセスに置き、タスクを作る |
+//! | [`world`] | セレクターをセグメントのレジスタへ読み込む |
+//! | [`gate`] | 16 ビットの入口・割り込み・例外で止まった後の処理 |
+//! | [`kernel`] | KERNEL の関数 |
+
+use std::collections::BTreeMap;
+
+use kome::ThreadId;
+use sake_cpu::segmented::SegCpu;
+use sake_cpu::segmented::exec::FarGate;
+use sake_win16::names::{Handles, Names};
+use sake_win16::selector::{Descriptor, Selector, Selectors};
+
+pub mod cases;
+mod gate;
+mod gdi;
+mod heap;
+mod kernel;
+mod layout;
+mod load;
+mod message;
+mod resources;
+mod thunk;
+mod user;
+mod world;
+
+pub use self::load::Program;
+pub(crate) use self::world::World16;
+pub(in crate::win) use self::gate::Procedure;
+use self::gate::Entry;
+use self::cases::Win16Case;
+use super::Windows;
+use super::api::unsupported;
+use crate::end::End;
+use crate::guest::Va;
+
+/// API の入口の一つの幅。
+const ENTRY_SLOT: u16 = 4;
+
+/// 16 ビットのプログラムの状態 (32 ビットのプロセスなら空)。
+#[derive(Debug, Default)]
+pub(in crate::win) struct Win16 {
+    system: Option<System>,
+}
+
+/// 16 ビットのプログラムから見たシステム。
+#[derive(Debug)]
+struct System {
+    /// セレクターの表。
+    selectors: Selectors,
+    /// API の入口を並べたセグメント。
+    gate: Selector,
+    /// 入口の並び (位置は [`ENTRY_SLOT`] ごと)。
+    entries: Vec<Entry>,
+    /// タスク。
+    tasks: BTreeMap<ThreadId, Task>,
+    /// 32 ビットのハンドルの 16 ビットの番号。
+    handles: Handles,
+    /// プログラムが置いた割り込みの番地 (far)。
+    vectors: BTreeMap<u8, u32>,
+    /// 最初のタスクの自動データのセレクター (モジュールの実体の番号)。
+    instance: u16,
+    /// 大域ヒープ。
+    global: heap::Global,
+}
+
+impl Win16 {
+    /// 動いている 16 ビットのシステム。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットのプロセスなら `End`
+    /// - 後: 動いているシステム @test(sake::win16 a_task_starts_with_its_registers)
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Result<&System, End>)]
+    fn running(&self) -> Result<&System, End> {
+        self.system.as_ref().ok_or(super::state("16 ビットの状態が無い"))
+    }
+
+    /// 動いている 16 ビットのシステムを借りる。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットのプロセスなら `End`
+    /// - 後: 動いているシステム
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+    #[flux_rs::spec(fn(&mut Self) -> Result<&mut System, End>)]
+    fn running_mut(&mut self) -> Result<&mut System, End> {
+        self.system.as_mut().ok_or(super::state("16 ビットの状態が無い"))
+    }
+}
+
+/// 一つのタスク (一つのスレッド)。
+#[derive(Debug)]
+struct Task {
+    /// 16 ビットの CPU の状態。
+    cpu: SegCpu,
+    /// 16 ビットと 32 ビットの呼び合いの段 (後の段ほど内側)。
+    levels: Vec<gate::Level>,
+    /// 自動データのセレクター (実体の番号でもある)。
+    data: u16,
+    /// プログラムの前置き (PSP) のセレクター。
+    psp: u16,
+    /// 局所ヒープを作れる、自動データの中の範囲。
+    heap: sake_win16::heap::Local,
+    /// スタックの上と下 (自動データの中の位置)。
+    stack: (u16, u16),
+}
+
+impl Windows {
+    /// スレッドが 16 ビットの形で走るなら、その状態と、止まる入口。
+    ///
+    /// # 契約
+    /// - 拒む: 32 ビットのプロセスか、一番内側が 32 ビットの関数なら `None`
+    /// - 後: CPU の状態と、API の入口のセグメント @test(sake::win16 a_task_starts_with_its_registers)
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+    #[flux_rs::spec(fn(&Self, ThreadId) -> Option<(SegCpu, FarGate)>)]
+    pub(crate) fn segmented(&self, thread: ThreadId) -> Option<(SegCpu, FarGate)> {
+        let system = self.win16.system.as_ref()?;
+        let task = system.tasks.get(&thread)?;
+        // 一番内側が 32 ビットの関数なら、32 ビットの形で走る。
+        if matches!(task.levels.last(), Some(gate::Level::Flat { .. } | gate::Level::Leaving)) {
+            return None;
+        }
+        let gate = FarGate { selector: system.gate.get(), offsets: sake_cpu::exec::Gate { first: 0, last: 0xFFFF } };
+        Some((task.cpu, gate))
+    }
+
+    /// セレクターの表。
+    ///
+    /// # 契約
+    /// - 拒む: 配っていないセレクターなら `None`
+    /// - 後: その記述子 @test(sake::win16 the_global_heap_hands_out_selectors)
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+    #[flux_rs::spec(fn(&Self, u16) -> Option<Descriptor>)]
+    pub(crate) fn descriptor(&self, selector: u16) -> Option<Descriptor> {
+        self.win16.system.as_ref()?.selectors.find(selector)
+    }
+}
+
+/// ゲストの指す所が無いときの、止まる理由。
+///
+/// # 契約
+/// - 後: [`Win16Case::PointerOutside`] @test(sake::win16 what_is_not_listed_is_named)
+#[flux_rs::spec(fn() -> End)]
+fn outside() -> End {
+    unsupported("LPSTR", Win16Case::PointerOutside)
+}
+
+impl Windows {
+    /// far ポインターの番地 (0 は 0)。
+    ///
+    /// # 契約
+    /// - 拒む: 指す所が無ければ `End`
+    /// - 後: 番地。0 は 0 @test(sake::win16 what_is_not_listed_is_named)
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<u32, End>)]
+    fn far(&self, far: u32) -> Result<u32, End> {
+        if far == 0 { Ok(0) } else { self.linear(far).map(Va::get).ok_or_else(outside) }
+    }
+
+    /// 資源の名前の far ポインターか番号。
+    ///
+    /// # 契約
+    /// - 拒む: 指す所が無ければ `End`
+    /// - 後: 番号はそのまま、名前は番地 @test(sake::win16gui resources_are_found_by_name)
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Result<u32, End>)]
+    fn resource_name(&self, far: u32) -> Result<u32, End> {
+        if far >> 16 == 0 { Ok(far) } else { self.far(far) }
+    }
+
+    /// 32 ビットに広げて積まれた 16 ビットのハンドルの、32 ビットの値 (上位 16 ビットは使わない)。
+    ///
+    /// # 契約
+    /// - 後: 下位 16 ビットの番号のハンドル @test(sake::win16gui a_window_procedure_sees_narrow_messages)
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> u32)]
+    fn wide_handle(&self, value: u32) -> u32 {
+        let [low, high, _, _] = value.to_le_bytes();
+        self.wide(u16::from_le_bytes([low, high]))
+    }
+
+    /// 32 ビットのハンドルの 16 ビットの番号。
+    ///
+    /// # 契約
+    /// - 拒む: 番号が尽きれば `End`
+    /// - 後: [`Names::narrow`] の番号 @test(sake::win16gui a_window_procedure_sees_narrow_messages)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 32 ビットのプロセスでは起きず、番号が尽きたときは表のまま
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<u16, End>)]
+    fn narrow_handle(&mut self, value: u32) -> Result<u16, End> {
+        self.narrow(value).ok_or(End::Limit(kome::Resource::HostMemory))
+    }
+
+    /// 無くなったハンドルの番号を空ける。
+    ///
+    /// # 契約
+    /// - 拒む: 16 ビットに収まらなければ `End`
+    /// - 後: 番号は何も指さない @test(sake::win16gui drawing_objects_are_described)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    ///
+    /// 篩型で絞らない: 値はどれでも (合わなければ拒むか、写すだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Result<(), End>)]
+    fn forget_handle(&mut self, value: u32) -> Result<(), End> {
+        let value = u16::try_from(value).map_err(|_| super::state("16 ビットのハンドル"))?;
+        if let Some(system) = self.win16.system.as_mut() {
+            system.handles.forget(value);
+        }
+        Ok(())
+    }
+}

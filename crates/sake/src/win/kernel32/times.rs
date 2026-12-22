@@ -40,7 +40,7 @@ const fn whole_ticks(ticks: u64) -> u64 {
 /// CPU の時間 `nanos` ナノ秒を、過ぎた割り込みの数の 100 ナノ秒で数えたもの。
 ///
 /// # 契約
-/// - 後: `nanos` を超えない最大の [`TICK`] の倍数 @kani(charged_time)
+/// - 後: 100 ナノ秒の数の [`whole_ticks`] @test(sake::guests procthr::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時間はどの値でも
 #[flux_rs::spec(fn(u64) -> u64)]
@@ -48,15 +48,14 @@ const fn charged(nanos: u64) -> u64 {
     whole_ticks(nanos / 100)
 }
 
-/// 始まりから `uptime` (100 ナノ秒の数) の間に、全てのプロセスが `busy` ナノ秒を使ったシステムの、空き・核・利用者の時間。
+/// 始まりから `uptime` (100 ナノ秒の数) の間に、全てのプロセスが `user` ([`charged`] の数) を使ったシステムの、空き・核・利用者の時間。
 ///
 /// # 契約
-/// - 後: 空きは全ての CPU の時間から使った時間を引いた [`TICK`] の倍数、核は空きと同じ (空きを含むので)、利用者は [`charged`] @kani(charged_time)
+/// - 後: 空きは全ての CPU の時間から使った時間を引いた [`TICK`] の倍数、核は空きと同じ (空きを含むので)、利用者は `user` @kani(charged_time)
 ///
 /// 篩型で絞らない: 時間はどの値でも (引き算と掛け算は端で止まる)
 #[flux_rs::spec(fn(u64, u64) -> [u64; 3])]
-fn system(uptime: u64, busy: u64) -> [u64; 3] {
-    let user = charged(busy);
+fn system(uptime: u64, user: u64) -> [u64; 3] {
     let whole = whole_ticks(uptime).saturating_mul(u64::from(PROCESSORS.count_ones()));
     let idle = whole.saturating_sub(user);
     [idle, idle, user]
@@ -129,7 +128,7 @@ fn get_thread_times(ctx: &mut Ctx<'_, '_, Kernel32>, (thread, created, exited, k
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (Va, Va, Va)) -> Result<Reply, End>)]
 fn get_system_times(ctx: &mut Ctx<'_, '_, Kernel32>, (idle_out, kernel_out, user_out): (Va, Va, Va)) -> Result<Reply, End> {
-    let [idle, kernel, user] = system(performance_count(ctx.now()), needs::busy_nanos(ctx));
+    let [idle, kernel, user] = system(performance_count(ctx.now()), charged(needs::busy_nanos(ctx)));
     for (at, ticks) in [(idle_out, idle), (kernel_out, kernel), (user_out, user)] {
         if at.get() != 0
             && let Err(reply) = ctx.write_or_raise(at, &file_time(ticks))?

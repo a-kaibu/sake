@@ -1,7 +1,7 @@
 # ゲストの一覧: 試験のゲスト (guest/<名前>.c) を足すときに書く唯一の所。
 #
 # sake-testkit の build.rs がここからゲストをビルドし、実行ファイル・golden・終了コードの定数 (名前の大文字) と
-# 一覧 sake_testkit::GUESTS を作る。CI の Windows のジョブ (scripts/ci/windows.sh) は `sake-guest --list` で
+# 一覧 sake_testkit::GUESTS を作る。CI の Windows のジョブ (scripts/ci/windows.sh) は `native-guest --list` で
 # golden のあるゲストを、ここの順に実機で動かす (前のゲストの入力が後のゲストの前面の判定に効くので順は意味を持つ)。
 #
 # 欄:
@@ -3462,6 +3462,18 @@ golden = true
 behaviors = false
 
 [[guest]]
+name = "d3d9alpha"
+about = "Direct3D 9 のアルファの段の MODULATE・ADD と、INVSRCALPHA・SRCALPHA の混ぜのゲスト (`guest/d3d9alpha.c`)。読み返した面の全ての画素の要約を取るので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+
+[[guest]]
+name = "d3d9turn"
+about = "Direct3D 9 の傾いた三角形の並び・帯・扇の画素の値と、描く先の端での切り方のゲスト (`guest/d3d9turn.c`)。読み返した面の全ての画素の要約を取るので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+behaviors = false
+
+[[guest]]
 name = "d3d9view"
 about = "Direct3D 9 の視野・視野の中の Clear・段の数 0 の描く先のテクスチャ・参照の無くなった描く先・テクスチャの段との StretchRect のゲスト (`guest/d3d9view.c`、体験版 e155)。"
 golden = true
@@ -5307,4 +5319,212 @@ stderr = true
 name = "purecall"
 about = "純粋仮想関数の呼び出しの例外の縦断シナリオのゲスト (`guest/purecall.c`)。"
 golden = true
+safeseh = false
+
+[[guest]]
+name = "dwfonts"
+about = "DirectWrite のシステムの書体の集まりの全ての家族と書体の名前・形・寸法・ファイルのゲスト (`guest/dwfonts.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfont"
+about = "DirectWrite の家族の探し方・書体の選び方・情報の文字列・地域ごとの文字列のゲスト (`guest/dwfont.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwobj"
+about = "DirectWrite の書体のオブジェクトの照会・同一性・持ち主・ファイル・NULL の出力先のゲスト (`guest/dwobj.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwhold"
+about = "DirectWrite の書体の実体だけを残して、集まりと工場を先に放す縦断シナリオのゲスト (`guest/dwhold.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwmatch"
+about = "DirectWrite の 13 の家族から、太さ・幅・傾きの組に合う書体を選ぶ順のゲスト (`guest/dwmatch.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwbold"
+about = "DirectWrite の太字の模倣と本物の太字の順のゲスト (`guest/dwbold.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwsim"
+about = "DirectWrite の模倣した書体の名前・形・実体と、実体から書体への戻りのゲスト (`guest/dwsim.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwface"
+about = "DirectWrite の書体の実体の字の番号・設計の寸法・GDI に合わせた寸法・表のゲスト (`guest/dwface.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwoutline"
+about = "DirectWrite の字の並びの輪郭を受け手へ渡す呼び出しと点のゲスト (`guest/dwoutline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwmode"
+about = "DirectWrite の書体の実体の、勧める描画の方法のゲスト (`guest/dwmode.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstchecked"
+about = "DirectWrite の更新を確かめる集まりが、工場ごとに初めの一度だけ最後のエラーを 0 にするのゲスト (`guest/dwfirstchecked.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstformat"
+about = "DirectWrite の形式を先に作ってから集まりを作るときの最後のエラーのゲスト (`guest/dwfirstformat.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstlist"
+about = "DirectWrite の集まりを先に作ってから形式を作るときの最後のエラーのゲスト (`guest/dwfirstlist.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstthrow"
+about = "DirectWrite の投げる失敗の後に集まりを作るときの最後のエラーのゲスト (`guest/dwfirstthrow.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstface"
+about = "DirectWrite の書体の方法のうち、最後のエラーを 0 にする呼び出し (寸法・表・輪郭の順)のゲスト (`guest/dwfirstface.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstfile"
+about = "DirectWrite の書体の方法のうち、最後のエラーを 0 にする呼び出し (ファイルから始める順)のゲスト (`guest/dwfirstfile.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirstoutline"
+about = "DirectWrite の書体の方法のうち、最後のエラーを 0 にする呼び出し (輪郭から始める順)のゲスト (`guest/dwfirstoutline.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfirsttable"
+about = "DirectWrite の書体の方法のうち、最後のエラーを 0 にする呼び出し (表から始める順)のゲスト (`guest/dwfirsttable.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwfresh"
+about = "DirectWrite の更新を確かめた後の書体の集まりの全ての家族と書体のゲスト (`guest/dwfresh.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwtypo"
+about = "DirectWrite の活字の家族の方式の書体の集まりの全ての家族と書体のゲスト (`guest/dwtypo.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwtypofresh"
+about = "DirectWrite の更新を確かめた後の、活字の家族の方式の書体の集まりの全ての家族と書体のゲスト (`guest/dwtypofresh.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwtypomatch"
+about = "DirectWrite の活字の家族の全てから、太さ・幅・傾きの組に合う書体を選ぶ順のゲスト (`guest/dwtypomatch.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwpick"
+about = "DirectWrite の、同じ形の書体が幾つもある家族から書体を選ぶ順のゲスト (`guest/dwpick.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwcollect"
+about = "DirectWrite の書体の集まりの使い回しと、形式の持つ集まりと、参照の数のゲスト (`guest/dwcollect.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwkey"
+about = "DirectWrite の書体のファイルの鍵の読み方と、全てのファイルの Analyzeのゲスト (`guest/dwkey.c`)。"
+golden = true
+exit = 42
+codepage = 1252
+safeseh = false
+
+[[guest]]
+name = "dwedge"
+about = "DirectWrite の書体の実体と文字列の、端の値の答えのゲスト (`guest/dwedge.c`)。"
+golden = true
+exit = 42
+codepage = 1252
 safeseh = false
