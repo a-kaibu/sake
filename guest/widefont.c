@@ -11,7 +11,7 @@
  * - <文字>.other: 白と黒と描く前の値の他の値の画素の数。
  * 同じ実行ファイルを Windows 実機と sake で動かし、標準出力と終了コードを比べる。
  */
-#include "widefont.h"
+#include "fontdib.h"
 
 #define WIDTH 128
 #define HEIGHT 72
@@ -132,6 +132,14 @@ static void glyphs(HDC dc) {
     for (i = 0; i < sizeof(units) / sizeof(units[0]); i++) {
         glyph(dc, units[i]);
     }
+}
+
+/* `sizes` と、GetTextExtentPoint32W の最後のエラー。 */
+static void measure(HDC dc, const char *name, WCHAR unit) {
+    sizes(dc, name, unit);
+    put(" error=");
+    put_hex(GetLastError());
+    put("\r\n");
 }
 
 void entry(void) {
