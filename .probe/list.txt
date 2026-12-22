@@ -1,0 +1,1 @@
+ddvidmem kernel32 ddraw
