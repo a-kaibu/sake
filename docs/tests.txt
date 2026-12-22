@@ -1081,7 +1081,9 @@ sake::guests gditrans::any_working_host_matches_windows
 sake::guests gditrans::the_default_host_matches_windows
 sake::guests globalmem::any_working_host_matches_windows
 sake::guests globalmem::the_default_host_matches_windows
+sake::guests glyphbits::the_default_host_matches_windows
 sake::guests glyphhash::the_default_host_matches_windows
+sake::guests glyphsizes::the_default_host_matches_windows
 sake::guests guard::any_working_host_matches_windows
 sake::guests guard::the_default_host_matches_windows
 sake::guests gui::any_working_host_matches_windows

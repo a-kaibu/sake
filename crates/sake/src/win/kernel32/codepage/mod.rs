@@ -295,17 +295,21 @@ pub(crate) fn encode_into(units: &[u16], best_fit: bool, default: u8, capacity: 
     let mut filled = Filled { bytes: Vec::new(), short: false, used: false };
     for unit in units {
         let encoded = cp932::encode(*unit, best_fit);
-        let (bytes, len) = match encoded {
-            Encoded::One(byte) => ([byte, 0], 1),
-            Encoded::Two(lead, trail) => ([lead, trail], 2),
-            Encoded::Default => ([default, 0], 1),
+        let (first, second) = match encoded {
+            Encoded::One(byte) => (byte, None),
+            Encoded::Two(lead, trail) => (lead, Some(trail)),
+            Encoded::Default => (default, None),
         };
+        let len = if second.is_some() { 2 } else { 1 };
         if capacity.is_some_and(|room| filled.bytes.len().saturating_add(len) > room) {
             filled.short = true;
             return filled;
         }
         filled.used |= encoded == Encoded::Default;
-        filled.bytes.extend(bytes.iter().take(len));
+        filled.bytes.push(first);
+        if let Some(trail) = second {
+            filled.bytes.push(trail);
+        }
     }
     filled
 }
