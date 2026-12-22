@@ -1,4 +1,5 @@
 a_right_needs_both_masks_and_reading	1	頼む権限と上限の全ての 32 ビットの値
+a_sought_place_is_never_negative	1	今の位置・大きさ・動かす量の全ての 64 ビットの値、五つの数え始め (大きさと隙間は 0 以上)。答えが整数の足し算と同じで、断るのは負か桁あふれか探す所に無いときだけ
 absent_device_names	16	9 バイトまでの全てのバイト列の名前
 account_name_room	1	入れ物の大きさの全ての 32 ビットの値
 acm_adpcm_blocks	1	二つの圧縮、二つのチャンネルの数、全ての 16 ビットのブロックの大きさ、全ての 0 でない周波数
@@ -402,6 +403,7 @@ startup_record_layout	18	startup_record の任意の名前の番地とハンド�
 system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の 2 バイトの名前、区切りと大文字小文字、前の部分の一文字の書き換え
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
 temp_name_shape	8	u16 の全ての番号と区切りの有無
+the_first_class_that_fits_decides	1	全ての 16 ビットの権限と、全ての持ち主・グループの組
 thread_calls_decision	1	thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。
 thread_priorities_round_trip	1	Priority: 七つの優先度と全ての 32 ビットの語
 tick_clock_euclidean_order	1	任意の正の u64 の除数と余り。商が逆順なら入力も逆順になることを、共通の積を引いた余りの式で検査

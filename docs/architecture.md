@@ -15,6 +15,7 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | --- | --- | --- |
 | `sake-cpu` | x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない | `flux-rs` |
 | `sake-guestmem` | ゲストのメモリの約束: 頁の大きさ、内容を置く領域、頁の世代、速い経路の表の配置。実行時と翻訳器が共に使う | `flux-rs`、`sake-cpu` |
+| `sake-files` | Unix のファイルの意味: 名前の探し方、リンク、権限、開いたファイルと記述子の表。番号を持たず、OS ごとの違いは型の付いた規則で受け取る | `flux-rs` |
 | `sake-macho` | Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算 | `flux-rs`、`sake-guestmem` |
 | `sake-mpeg1` | MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算 | `flux-rs` |
 | `sake-win16` | 16 ビットの Windows の実行ファイル (NE) の読み取り: セグメント・再配置・入口・名前・資源。OS・ホスト・kome を知らない純粋な計算 | `flux-rs` |

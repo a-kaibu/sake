@@ -101,6 +101,7 @@ mod test_build;
 mod testfloat;
 mod license;
 mod lints;
+mod os_free_files;
 mod syntax;
 mod node;
 mod replay;

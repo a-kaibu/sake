@@ -343,6 +343,13 @@ sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz
 sake-cpu::ieee square_roots_of_squares_are_exact
 sake-cpu::ieee tininess_is_decided_after_rounding_next_to_the_smallest_normal
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
+sake-files::macos macos::a_directory_is_entered_through_its_descriptor
+sake-files::macos macos::a_failed_store_leaves_the_tables_whole
+sake-files::macos macos::a_refused_call_changes_nothing
+sake-files::macos macos::contents_are_kept_as_written
+sake-files::macos macos::every_case_answers_as_macos_did
+sake-files::macos macos::nothing_is_left_behind
+sake-files::macos macos::the_tables_agree_after_any_operations
 sake-guestbuild::kept an_object_is_made_again_only_when_a_file_it_takes_in_changes
 sake-harness::scratch a_missing_parent_is_an_error
 sake-harness::scratch concurrent_scratches_never_share_a_directory
