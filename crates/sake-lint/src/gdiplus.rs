@@ -66,9 +66,9 @@ fn uncalled(repo: &mut Repo) {
     repo.edit("guest/gdipmat.c", |text| text.lines().filter(|line| line.starts_with("IMPORT ") || !line.contains("GdipInvertMatrix")).fold(String::new(), |all, line| all + line + "\n"));
 }
 
-/// 自己試験: ゲストの呼ばない関数を表へ足す。
+/// 自己試験: ゲストの呼ばない関数を表へ足す (移植が進んでも測られない、GDI+ に無い名前)。
 fn unmeasured(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/gdiplus/matrix.rs", |text| text.replace("    api!(Gdiplus, \"GdipCloneMatrix\"", "    api!(Gdiplus, \"GdipCreateRegion\", create_matrix),\n    api!(Gdiplus, \"GdipCloneMatrix\""));
+    repo.edit("crates/sake/src/win/gdiplus/matrix.rs", |text| text.replace("    api!(Gdiplus, \"GdipCloneMatrix\"", "    api!(Gdiplus, \"GdipCloneNothing\", create_matrix),\n    api!(Gdiplus, \"GdipCloneMatrix\""));
 }
 
 /// 自己試験: 実機の出力を消す。
