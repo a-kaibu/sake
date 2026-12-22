@@ -214,6 +214,25 @@ process.stdout.write(`${seen.size}
         }
     }
 
+    /// 命令を書き換える試験のプログラムの入口と、その次の頁に置く、書き換えられるブロック。
+    const ENTRY: u32 = sake_testkit::synth::BASE + 0x1000;
+    const REWRITTEN: u32 = ENTRY + 0x1000;
+
+    /// 入口から `at` にある長さ `len` の分岐命令の、`to` への相対の飛び先。
+    fn jump(at: u32, len: u32, to: u32) -> [u8; 4] {
+        to.wrapping_sub(ENTRY.wrapping_add(at).wrapping_add(len)).to_le_bytes()
+    }
+
+    /// 自分を書き換えるプログラム `code` を V8 と参照実行器で動かし、どちらも終了コード `exit` で終わることを確かめて、V8 の実行を返す。
+    fn rewritten(name: &str, code: &[u8], exit: i32) -> Ran {
+        let dir = guests(name);
+        std::fs::write(dir.join("rewrite.exe"), sake_testkit::synth::self_modifying(code)).unwrap();
+        let translated = run(&dir, "rewrite.exe", false);
+        let reference = run(&dir, "rewrite.exe", true);
+        assert_eq!((translated.code, reference.code), (Some(exit), Some(exit)));
+        translated
+    }
+
     /// 周ごとに、ブロック B が別の頁のブロック C の即値を `cl` に書き換えて C へ移る。C は前の周でつないで
     /// あるので、書き込みでつなぎを外さないと C の古い翻訳へ移る (B の頁は変わらないので B は止まらない)。
     /// V8 のブロックでも参照実行器と同じ和 (1 + 2 + … + 20) で終わる。
@@ -230,22 +249,15 @@ process.stdout.write(`${seen.size}
     /// ```
     #[test]
     fn a_store_into_a_linked_block_on_another_page_runs_its_new_instruction() {
-        let dir = guests("rewrite");
-        let entry = sake_testkit::synth::BASE + 0x1000;
-        let c = entry + 0x1000;
-        let rel = |at: u32, len: u32, to: u32| to.wrapping_sub(entry + at + len).to_le_bytes();
         let mut code = vec![0xB9, 20, 0, 0, 0, 0x31, 0xD2, 0x88, 0x0D];
-        code.extend((c + 2).to_le_bytes());
+        code.extend((REWRITTEN + 2).to_le_bytes());
         code.push(0xE9);
-        code.extend(rel(13, 5, c));
+        code.extend(jump(13, 5, REWRITTEN));
         code.resize(0x1000, 0xCC);
         code.extend([0x83, 0xC2, 0x00, 0x49, 0x0F, 0x85]);
-        code.extend(rel(0x1004, 6, entry + 7));
+        code.extend(jump(0x1004, 6, ENTRY + 7));
         code.extend([0x89, 0xD0]);
-        std::fs::write(dir.join("rewrite.exe"), sake_testkit::synth::self_modifying(&code)).unwrap();
-        let translated = run(&dir, "rewrite.exe", false);
-        let reference = run(&dir, "rewrite.exe", true);
-        assert_eq!((translated.code, reference.code), (Some(210), Some(210)));
+        let translated = rewritten("rewrite", &code, 210);
         assert!(number(&translated.metrics, "translated") > 0, "輪が翻訳されていない");
     }
 
@@ -269,22 +281,15 @@ process.stdout.write(`${seen.size}
     /// ```
     #[test]
     fn a_linked_block_that_rewrites_itself_runs_its_new_instruction() {
-        let dir = guests("rewrite-self");
-        let entry = sake_testkit::synth::BASE + 0x1000;
-        let c = entry + 0x1000;
-        let rel = |at: u32, len: u32, to: u32| to.wrapping_sub(entry + at + len).to_le_bytes();
         let mut code = vec![0xB9, 200, 0, 0, 0, 0x31, 0xD2, 0x8D, 0x5C, 0x24, 0xC0, 0xBE];
-        code.extend((c + 4).to_le_bytes());
+        code.extend((REWRITTEN + 4).to_le_bytes());
         code.extend([0x83, 0xF9, 5, 0x0F, 0x44, 0xDE, 0xE9]);
-        code.extend(rel(22, 5, c));
+        code.extend(jump(22, 5, REWRITTEN));
         code.resize(0x1000, 0xCC);
         code.extend([0x88, 0x0B, 0x83, 0xC2, 1, 0x49, 0x0F, 0x85]);
-        code.extend(rel(0x1006, 6, entry + 7));
+        code.extend(jump(0x1006, 6, ENTRY + 7));
         code.extend([0x89, 0xD0]);
-        std::fs::write(dir.join("rewrite.exe"), sake_testkit::synth::self_modifying(&code)).unwrap();
-        let translated = run(&dir, "rewrite.exe", false);
-        let reference = run(&dir, "rewrite.exe", true);
-        assert_eq!((translated.code, reference.code), (Some(220), Some(220)));
+        let translated = rewritten("rewrite-self", &code, 220);
         assert!(number(&translated.metrics, "block_calls") < 100, "A と C がつながっていない: {}", translated.metrics);
     }
 
