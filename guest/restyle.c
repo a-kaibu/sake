@@ -6,7 +6,9 @@
  * - create・place・show・update: 9e38 の起動と同じ順に作って見せる。
  * - hide.style: 様式を書いて隠す。後の様式・見えるか・活性・フォーカス・長方形を書く。
  * - replace: 同じ長方形へ置く。reshow・reupdate: 見せ直して描く。
+ * - draw: 様式で隠した後、置き直す前に、使い続ける DC と GetDC をもう一度呼んだ DC で描いて読む。
  * - hide.again・moved: もう一度隠し、違う長方形へ置く。reshow.moved・reupdate.moved: 見せ直して描く。
+ * - hide.last・shifted・resized: もう一度隠し、位置だけ、大きさだけを替えて置く。reshow.last: 見せ直す。
  *
  * 届くメッセージの書き方は guest/proclog.h。
  */
@@ -24,6 +26,9 @@ IMPORT BOOL WINAPI UpdateWindow(HWND hwnd);
 IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 IMPORT HWND WINAPI GetActiveWindow(void);
 IMPORT HWND WINAPI GetFocus(void);
+IMPORT HWND WINAPI GetForegroundWindow(void);
+IMPORT DWORD WINAPI SetPixel(HANDLE dc, int x, int y, DWORD color);
+IMPORT DWORD WINAPI GetPixel(HANDLE dc, int x, int y);
 IMPORT void *WINAPI GetStockObject(int object);
 
 #define WS_TRIAL 0x02CA0000u
@@ -55,12 +60,28 @@ static void state(HWND window, HANDLE dc) {
     put_value(" visible", (DWORD)IsWindowVisible(window));
     put_value(" active", GetActiveWindow() == window);
     put_value(" focus", GetFocus() == window);
+    put_value(" foreground", GetForegroundWindow() == window);
     GetWindowRect(window, &got);
     put_rect(" window", &got);
     GetClientRect(window, &got);
     put_rect(" client", &got);
     put_value(" clip", (DWORD)GetClipBox(dc, &got));
     put_rect(" box", &got);
+    put("\r\n");
+}
+
+/* 使い続ける DC と、もう一度得た DC (同じクラスの DC) で点を描いて読む。 */
+static void draw(HWND window, HANDLE dc) {
+    RECT box;
+    HANDLE again;
+    put_value("draw set", SetPixel(dc, 5, 6, 0x00563412u));
+    put_value(" get", GetPixel(dc, 5, 6));
+    again = GetDC(window);
+    put_value(" again.same", again == dc);
+    put_value(" clip", (DWORD)GetClipBox(again, &box));
+    put_rect(" box", &box);
+    put_value(" set", SetPixel(again, 7, 8, 0x00214365u));
+    put_value(" get", GetPixel(again, 7, 8));
     put("\r\n");
 }
 
@@ -116,6 +137,7 @@ void entry(void) {
     show("show.call", "show", window, dc);
     update("update.call", "update", window);
     hide("hide.style.call", "hide.style", window, dc);
+    draw(window, dc);
     place("replace.call", "replace", window, dc, 104, 41, 646, 509);
     show("reshow.call", "reshow", window, dc);
     update("reupdate.call", "reupdate", window);
@@ -123,6 +145,11 @@ void entry(void) {
     place("moved.call", "moved", window, dc, 80, 60, 500, 400);
     show("reshow.moved.call", "reshow.moved", window, dc);
     update("reupdate.moved.call", "reupdate.moved", window);
+    hide("hide.last.call", "hide.last", window, dc);
+    place("shifted.call", "shifted", window, dc, 90, 70, 500, 400);
+    place("resized.call", "resized", window, dc, 90, 70, 480, 360);
+    show("reshow.last.call", "reshow.last", window, dc);
+    update("reupdate.last.call", "reupdate.last", window);
     put("restyle: end\r\n");
     ExitProcess(42);
 }
