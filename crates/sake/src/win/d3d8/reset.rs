@@ -100,19 +100,23 @@ fn held(d3d: &D3d8, api: &'static str, this: u32) -> Result<bool, End> {
     Ok(d3d.any_held(this, volatile))
 }
 
+/// 拒む Reset の、答えの HRESULT と、書き戻す裏の面の数。
+type Refusal = (u32, Option<u32>);
+
 /// 頼みの語 `words` の Reset の答え。
 ///
 /// # 契約
 /// - 拒む: 測っていない頼みか、[`held`] の拒むものなら `api` の `End`
-/// - 後: 受ければ頼み、拒めば HRESULT @test(sake::guests d3d8init::the_default_host_matches_windows)
+/// - 後: 受ければ頼み、拒めば HRESULT と書き戻す裏の面の数 @test(sake::guests d3d8init::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32, [u32; PRESENT]) -> Result<Result<Frame, u32>, End>)]
-fn decide(d3d: &D3d8, api: &'static str, this: u32, words: [u32; PRESENT]) -> Result<Result<Frame, u32>, End> {
+#[flux_rs::spec(fn(&D3d8, &str, u32, [u32; _]) -> Result<Result<Frame, Refusal>, End>)]
+fn decide(d3d: &D3d8, api: &'static str, this: u32, words: [u32; PRESENT]) -> Result<Result<Frame, Refusal>, End> {
     match settle(words, Purpose::Reset).map_err(|case| unsupported(api, case))? {
-        Verdict::Refused | Verdict::Corrected(_) => Ok(Err(INVALIDCALL)),
-        Verdict::Accepted(frame) => Ok(if held(d3d, api, this)? { Err(DEVICELOST) } else { Ok(frame) }),
+        Verdict::Refused => Ok(Err((INVALIDCALL, None))),
+        Verdict::Corrected(count) => Ok(Err((INVALIDCALL, Some(count)))),
+        Verdict::Accepted(frame) => Ok(if held(d3d, api, this)? { Err((DEVICELOST, None)) } else { Ok(frame) }),
     }
 }
 
@@ -120,7 +124,7 @@ fn decide(d3d: &D3d8, api: &'static str, this: u32, words: [u32; PRESENT]) -> Re
 ///
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、測っていない頼み、裏の面かスワップチェーンを持ったまま、窓が無い、尽きた資源、読めない引数なら `End`
-/// - 後: 面を作り直し、[`Key::survives`] の他の状態を初めの値に戻し、状態の塊を捨てて D3D_OK。最後のエラーは変えない。拒む頼みは INVALIDCALL、DEFAULT の資源を持っていれば D3DERR_DEVICELOST で、装置は D3DERR_DEVICENOTRESET になる @test(sake::guests d3d8init::the_default_host_matches_windows)
+/// - 後: 面を作り直し、[`Key::survives`] の他の状態を初めの値に戻し、状態の塊を捨てて D3D_OK。最後のエラーは変えない。拒む頼みは裏の面の数を直して INVALIDCALL、DEFAULT の資源を持っていれば D3DERR_DEVICELOST で、装置は D3DERR_DEVICENOTRESET になる @test(sake::guests d3d8init::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 前の面を消した後で止まる
 ///
@@ -132,8 +136,11 @@ pub(super) fn reset(ctx: &mut Ctx<'_, '_, D3d8>, (this, present): (u32, u32)) ->
     let words = get_words(ctx, API, present)?;
     let frame = match decide(ctx.dll(), API, this, words)? {
         Ok(frame) => frame,
-        Err(answer) => {
+        Err((answer, count)) => {
             ctx.dll_mut().device_mut(API, this)?.lost = true;
+            if let Some(count) = count {
+                put_count(ctx, API, present, count)?;
+            }
             return Ok(Reply::Return(answer));
         }
     };

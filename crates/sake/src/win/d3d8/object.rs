@@ -501,7 +501,7 @@ fn destroy(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32) -> Result<
 /// - 拒む: [`retain`] の拒むもの
 /// - 後: 増やした後の参照の数 @test(sake::guests d3d8init::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — オブジェクトを引けずに止まる
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32,)) -> Result<Reply, End>)]

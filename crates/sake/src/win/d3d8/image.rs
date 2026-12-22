@@ -212,7 +212,8 @@ impl Image {
     /// 篩型で絞らない: 引数はどの値でも (収まらなければ拒む)
     #[flux_rs::spec(fn(Shape) -> Result<Self, End>)]
     pub(super) fn hosted(shape: Shape) -> Result<Self, End> {
-        Ok(Image::new(shape, Place::Host(vec![0; host_len(shape.bytes()?)])))
+        let len = shape.bytes()?;
+        Ok(Image::new(shape, Place::Host(vec![0; host_len(len)])))
     }
 
     /// ゲストのメモリの先頭。
@@ -282,7 +283,8 @@ impl Span {
     /// 形 `shape` の中の部分。
     ///
     /// # 契約
-    /// - 後: 端を形の中へ寄せた範囲。画素が無ければ `None` @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8reset::the_default_host_matches_windows)
+    /// - 拒む: 形の中に画素が無ければ `None`
+    /// - 後: 端を形の中へ寄せた範囲 @test(sake::guests d3d8lock::the_default_host_matches_windows) @test(sake::guests d3d8reset::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 座標はどの値でも (中へ寄せるだけ)
     #[flux_rs::spec(fn(&Self, Shape) -> Option<Area>)]
@@ -513,6 +515,8 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot) -
 /// - 後: 画素は `pixels` @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: 画素はどの値でも (写すだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, Spot, Vec<u8>) -> Result<(), End>)]
 pub(super) fn store(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, spot: Spot, pixels: Vec<u8>) -> Result<(), End> {
     let base = match spot.look_mut(ctx.dll_mut(), api)?.place {
@@ -581,6 +585,8 @@ pub(super) fn get_words<const N: usize>(ctx: &mut Ctx<'_, '_, D3d8>, api: &'stat
 /// - 拒む: [`Shape::bytes`] の拒むもの
 /// - 後: テクスチャの段と、使い道の無い面は画素のバイト数、描く先と深度の面は 0 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 語はどの値でも (形を並べるだけ)
 #[flux_rs::spec(fn(&Kind, Shape) -> Result<u32, End>)]
 pub(super) fn shown_size(kind: &Kind, shape: Shape) -> Result<u32, End> {
     match (kind, shape.usage) {

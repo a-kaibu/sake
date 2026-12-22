@@ -231,6 +231,21 @@ pub fn devices(init: &str) -> Result<Vec<String>, String> {
     Ok(found)
 }
 
+/// 今の表示モードと、検査した対象 `subjects` (表示の形式、深度の形式、使い道と資源の種類) の表を `out` へ書く。
+///
+/// # 契約
+/// - 拒む: 表示モードの行が無いか、書き方が違えば `Err`
+/// - 後: `DISPLAY_MODE`・`DISPLAY_FORMATS`・`DEPTH_FORMATS`・`USES` の Rust のソースが `out` の後ろに続く
+/// - 変える: out
+/// - 失敗: 何も変えない
+pub fn put_subjects(out: &mut String, golden: &str, subjects: (&[u32], &[u32], &[(u32, u32)])) -> Result<(), String> {
+    out.put(format_args!("{}", debug_table("今の表示モード (D3DDISPLAYMODE の幅・高さ・更新の速さ・形式)。", "pub(super) const DISPLAY_MODE", "u32", &display(golden)?)));
+    out.put(format_args!("{}", debug_table("検査した表示の形式。", "const DISPLAY_FORMATS", "u32", subjects.0)));
+    out.put(format_args!("{}", debug_table("検査した深度の形式。", "const DEPTH_FORMATS", "u32", subjects.1)));
+    out.put(format_args!("{}", debug_table("検査した使い道と資源の種類。", "const USES", "(u32, u32)", subjects.2)));
+    Ok(())
+}
+
 /// 表 `tables` (説明、前置き、行の型、行) を `out` へ続けて書く。
 ///
 /// # 契約
@@ -255,10 +270,7 @@ pub fn put_tables<'a>(out: &mut String, tables: impl IntoIterator<Item = (&'a st
 /// - 後: `DISPLAY_MODE`・`IDENTIFIERS`・`CONVERSIONS`・`DISPLAY_FORMATS`・`DEPTH_FORMATS`・`USES`・`MODES`・`ADAPTER_CAPS`・`TYPES`・`FORMATS`・`DEPTHS`・`SAMPLES`・`DEVICE_CAPS` の Rust のソース
 pub fn generate(golden: &str, init: &str) -> Result<String, String> {
     let mut out = String::new();
-    out.put(format_args!("{}", debug_table("今の表示モード (D3DDISPLAYMODE の幅・高さ・更新の速さ・形式)。", "pub(super) const DISPLAY_MODE", "u32", &display(golden)?)));
-    out.put(format_args!("{}", debug_table("検査した表示の形式。", "const DISPLAY_FORMATS", "u32", &DISPLAY)));
-    out.put(format_args!("{}", debug_table("検査した深度の形式。", "const DEPTH_FORMATS", "u32", &DEPTHS)));
-    out.put(format_args!("{}", debug_table("検査した使い道と資源の種類。", "const USES", "(u32, u32)", &USES)));
+    put_subjects(&mut out, golden, (&DISPLAY, &DEPTHS, &USES))?;
     let (display, depth, uses) = (DISPLAY.len(), DEPTHS.len(), USES.len());
     let tables: [(&str, &str, String, Vec<String>); 9] = [
         ("CheckDeviceFormatConversion の、HAL の X8R8G8B8 へ写す元の形式と答え。", "static CONVERSIONS", "(u32, Answer)".to_owned(), conversions(golden)?),

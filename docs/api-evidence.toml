@@ -3,6 +3,96 @@
 
 [[check]]
 apis = [
+    "d3d8!Direct3DCreate8",
+]
+clauses = []
+kani = "d3d8_versions"
+domain = "受ける版の番号。オブジェクトを作ることは guest/d3d8caps.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::CreateDevice",
+]
+clauses = []
+kani = "d3d8_behaviors"
+domain = "振る舞いの旗の受け方。頼みの語と作った後の状態は guest/d3d8init.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3D8::CreateDevice", "d3d8!IDirect3DDevice8::CreateAdditionalSwapChain", "d3d8!IDirect3DDevice8::Reset",
+]
+clauses = []
+kani = "d3d8_back_counts"
+domain = "裏の面の数の直し方"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::Clear",
+]
+clauses = []
+kani = "d3d8_clear_channels"
+domain = "色の段の丸め方。塗る範囲は guest/d3d8lock.c の縦断試験"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::CreateTexture", "d3d8!IDirect3DDevice8::CreateCubeTexture", "d3d8!IDirect3DDevice8::CreateVolumeTexture",
+]
+clauses = []
+kani = "d3d8_level_counts"
+domain = "段の数の直し方"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::CreateVertexBuffer", "d3d8!IDirect3DDevice8::CreateIndexBuffer",
+]
+clauses = []
+kani = "d3d8_buffer_usages"
+domain = "使い道と置き場所の受け方"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::CreateVertexShader", "d3d8!IDirect3DDevice8::CreatePixelShader",
+]
+clauses = []
+kani = "d3d8_token_lengths"
+domain = "シェーダーの語の並びの長さ"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::SetTransform", "d3d8!IDirect3DDevice8::GetTransform", "d3d8!IDirect3DDevice8::MultiplyTransform",
+]
+clauses = []
+kani = "d3d8_transforms"
+domain = "在る変換の番号"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DDevice8::UpdateTexture",
+]
+clauses = []
+kani = "d3d8_dirty_levels"
+domain = "書き換えた矩形の段ごとの行き先"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DSurface8::LockRect", "d3d8!IDirect3DVolumeTexture8::LockBox", "d3d8!IDirect3DVolume8::LockBox",
+    "d3d8!IDirect3DDevice8::CopyRects",
+]
+clauses = []
+kani = "d3d8_spans"
+domain = "範囲が面に収まるかの検査"
+
+[[check]]
+apis = [
+    "d3d8!IDirect3DTexture8::LockRect", "d3d8!IDirect3DCubeTexture8::LockRect", "d3d8!IDirect3DVolumeTexture8::LockBox",
+    "d3d8!IDirect3DSurface8::LockRect", "d3d8!IDirect3DVolume8::LockBox",
+]
+clauses = []
+kani = "d3d8_lock_flags"
+domain = "Lock の旗の受け方。書く番地と行の幅は guest/d3d8lock.c の縦断試験"
+
+[[check]]
+apis = [
     "d3d9!D3DPERF_BeginEvent", "d3d9!D3DPERF_EndEvent", "d3d9!D3DPERF_GetStatus", "d3d9!D3DPERF_QueryRepeatFrame",
     "d3d9!D3DPERF_SetMarker", "d3d9!D3DPERF_SetOptions", "d3d9!D3DPERF_SetRegion", "d3d9!DebugSetMute",
 ]

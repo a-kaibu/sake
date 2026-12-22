@@ -13,8 +13,8 @@
 //! - `stage S V..`: 段 S (0・1・7) の三十の状態の初めの値。段の番号そのものの 11 番 (D3DTSS_TEXCOORDINDEX) の他は、1 と 7 は同じ。
 //! - 二つ目からの `block.apply` の後の `block.kept I..` と `block.stage.kept I..`: 塊の種類 1 から 3 が戻さない番号。
 
-use crate::d3d9::{UNTOUCHED, after, caps, checks, commas, devices, display, identifiers, put_tables, types};
-use crate::emit::{Lines, debug_table, table};
+use crate::d3d9::{UNTOUCHED, after, caps, checks, commas, devices, identifiers, put_subjects, put_tables, types};
+use crate::emit::{debug_table, table};
 use crate::indexed::hex;
 
 /// guest/d3d8caps.c の `display` の形式。
@@ -50,10 +50,7 @@ fn modes(golden: &str) -> Result<Vec<String>, String> {
 /// - 後: `DISPLAY_MODE`・`IDENTIFIERS`・`DISPLAY_FORMATS`・`DEPTH_FORMATS`・`USES`・`MODES`・`ADAPTER_CAPS`・`TYPES`・`FORMATS`・`DEPTHS`・`SAMPLES`・`DEVICE_CAPS` の Rust のソース
 pub fn generate(golden: &str, init: &str) -> Result<String, String> {
     let mut out = String::new();
-    out.put(format_args!("{}", debug_table("今の表示モード (D3DDISPLAYMODE の幅・高さ・更新の速さ・形式)。", "pub(super) const DISPLAY_MODE", "u32", &display(golden)?)));
-    out.put(format_args!("{}", debug_table("検査した表示の形式。", "const DISPLAY_FORMATS", "u32", &DISPLAY)));
-    out.put(format_args!("{}", debug_table("検査した深度の形式。", "const DEPTH_FORMATS", "u32", &DEPTHS)));
-    out.put(format_args!("{}", debug_table("検査した使い道と資源の種類。", "const USES", "(u32, u32)", &USES)));
+    put_subjects(&mut out, golden, (&DISPLAY, &DEPTHS, &USES))?;
     let (shown, depth, uses) = (DISPLAY.len(), DEPTHS.len(), USES.len());
     let tables: [(&str, &str, String, Vec<String>); 8] = [
         ("旗ごとの D3DADAPTER_IDENTIFIER8。", "pub(super) static IDENTIFIERS", "Identifier<2>".to_owned(), identifiers(golden, 2)?),

@@ -89,6 +89,8 @@ pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, _show): (u32, u32)
 ///
 /// # 契約
 /// - 後: 色ごとに、0 から 255 の番号そのもの @test(sake::guests d3d8state::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らない (番号を並べるだけ)
 #[flux_rs::spec(fn() -> Vec<u8>)]
 fn plain_ramp() -> Vec<u8> {
     let mut bytes = Vec::with_capacity(GAMMA);

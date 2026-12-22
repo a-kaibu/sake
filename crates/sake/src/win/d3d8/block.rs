@@ -101,6 +101,8 @@ impl Block {
 /// - 後: 塊は値の持つオブジェクトを留めて、空いている最も小さい番号を得た @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塊を足した後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Block, u32) -> Result<Reply, End>)]
 fn keep(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, block: Block, out: u32) -> Result<Reply, End> {
     for (key, words) in &block.values {
@@ -118,6 +120,8 @@ fn keep(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, block: Block,
 /// - 後: 塊は空いている最も小さい番号を得た @test(sake::guests d3d8state::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塊を足した後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, u32, Block, u32) -> Result<Reply, End>)]
 fn put_block(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, block: Block, out: u32) -> Result<Reply, End> {
     let blocks = &mut ctx.dll_mut().device_mut(api, this)?.blocks;
@@ -197,8 +201,8 @@ pub(super) fn create_state_block(ctx: &mut Ctx<'_, '_, D3d8>, (this, kind, out):
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&D3d8, &str, u32, u32, impl FnOnce(&Block, &State) -> T) -> Result<Option<T>, End>)]
-fn with_block<T>(d3d: &D3d8, api: &'static str, this: u32, token: u32, ask: impl FnOnce(&Block, &State) -> T) -> Result<Option<T>, End> {
+#[flux_rs::spec(fn(&D3d8, &str, u32, u32, F) -> Result<Option<T>, End>)]
+fn with_block<T, F: FnOnce(&Block, &State) -> T>(d3d: &D3d8, api: &'static str, this: u32, token: u32, ask: F) -> Result<Option<T>, End> {
     let device = d3d.device(api, this)?;
     if device.state.recording.is_some() {
         return Ok(None);

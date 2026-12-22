@@ -181,10 +181,9 @@ mod tests {
         const SIDE: u32 = 8;
         let bounds = Rect { left: 0, top: 0, right: SIDE, bottom: SIDE };
         let given = [(0, 0, 2, 2), (1, 1, 4, 3), (0, 0, 2, 2), (5, 0, 6, 8), (7, 7, 8, 8), (0, 6, 3, 7), (2, 2, 3, 3), (4, 4, 5, 5)].map(|(left, top, right, bottom)| Rect { left, top, right, bottom });
-        let [first, rest @ ..] = given;
-        let mut dirty = Dirty::all(first);
-        for (index, part) in rest.iter().enumerate() {
-            dirty.add(bounds, *part);
+        let mut dirty = Dirty::all(given[0]);
+        for index in 0..given.len() - 1 {
+            dirty.add(bounds, given[index + 1]);
             let parts = dirty.clone().into_parts();
             for y in 0..SIDE {
                 for x in 0..SIDE {

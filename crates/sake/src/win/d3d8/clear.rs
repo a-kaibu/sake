@@ -31,11 +31,10 @@ const D24S8: u32 = 75;
 /// - 後: `channel` × (2 の `bits` 乗 - 1) ÷ 255 を近い方へ丸めた値 @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_clear_channels)
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::trusted]
 #[flux_rs::spec(fn(u8, u32) -> u32)]
 pub(super) fn narrowed(channel: u8, bits: u32) -> u32 {
-    let most = (1u32 << bits) - 1;
-    (u32::from(channel) * most + 127) / 255
+    let most = (1u32 << bits).saturating_sub(1);
+    u32::from(channel).saturating_mul(most).saturating_add(127) / 255
 }
 
 /// 色 `color` (D3DCOLOR) の、形式 `format` の描く先の画素のバイト。

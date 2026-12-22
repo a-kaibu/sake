@@ -43,6 +43,8 @@ impl Layout {
     ///
     /// # 契約
     /// - 後: 平らは 3、立体は 4、立方体は 5 @test(sake::guests d3d8init::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない (種類の番号を引くだけ)
     #[flux_rs::spec(fn(Self) -> u32)]
     pub(super) const fn resource(self) -> u32 {
         match self {
@@ -512,7 +514,7 @@ fn add_dirty(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, this: u32, face: u3
 /// - 拒む: テクスチャでないか、読めない引数なら `End`
 /// - 後: 範囲を書き換えた所に足して D3D_OK。外へ出る範囲は INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
@@ -527,7 +529,7 @@ pub(super) fn add_dirty_rect(ctx: &mut Ctx<'_, '_, D3d8>, (this, part): (u32, u3
 /// - 拒む: テクスチャでないか、読めない引数なら `End`
 /// - 後: 範囲を足して D3D_OK。無い面か外へ出る範囲は INVALIDCALL @test(sake::guests d3d8lock::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 引数を読む途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32)) -> Result<Reply, End>)]

@@ -227,8 +227,8 @@ pub(super) fn set_value(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, device: 
 /// - 失敗: 変えうる ctx — 消す途中で止まる
 ///
 /// 篩型で絞らない: 語はどの値でも (覚えるだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, impl IntoIterator<Item = (Key, Vec<u32>)>) -> Result<(), End>)]
-pub(super) fn release_values(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, values: impl IntoIterator<Item = (Key, Vec<u32>)>) -> Result<(), End> {
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, &str, I) -> Result<(), End>)]
+pub(super) fn release_values<I: IntoIterator<Item = (Key, Vec<u32>)>>(ctx: &mut Ctx<'_, '_, D3d8>, api: &'static str, values: I) -> Result<(), End> {
     for (key, words) in values {
         if let Some(object) = key.held(&words) {
             unpin(ctx, api, object)?;

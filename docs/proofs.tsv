@@ -43,6 +43,20 @@ critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 cursor_image_parts	1	白黒と 16 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
+d3d8_back_counts	1	任意の数と任意の表への出し方
+d3d8_behaviors	1	任意の 32 ビットの旗
+d3d8_buffer_usages	1	任意の使い道と置き場所
+d3d8_clear_channels	1	任意の 8 ビットの段と 1 から 6 の桁数
+d3d8_dirty_levels	1	16 ビットまでの任意の大きさと矩形の左右、段は 0 から 15。A8R8G8B8
+d3d8_kind_identities	1	工場と、任意のテクスチャの段の面と立体。中身の要る種類を除く
+d3d8_kind_interfaces	1	工場と、任意のテクスチャの段の面と立体。中身の要る種類を除く
+d3d8_level_counts	1	任意の幅・高さ・奥行と段の数、三つの形式
+d3d8_lock_flags	1	全ての作法、任意の置き場所と旗
+d3d8_packings	1	任意の 32 ビットの形式
+d3d8_spans	1	任意の 32 ビットの座標と大きさ、塊の一辺が 1 と 4 の三つの形式
+d3d8_token_lengths	1	任意の 32 ビットの語
+d3d8_transforms	1	任意の 32 ビットの番号
+d3d8_versions	1	任意の 32 ビットの番号
 d3d9_address_component	1	任意の 32 ビットの語
 d3d9_clear_flags	1	任意の旗と、深度の面の四つの場合
 d3d9_clear_rects	1	任意の 32 ビットの座標と大きさと点

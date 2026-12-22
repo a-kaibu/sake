@@ -31,6 +31,8 @@ const MODE_FORMATS: [u32; 2] = [22, 23];
 ///
 /// # 契約
 /// - 後: X8R8G8B8 と R5G6B5 の表示モードの数の和 @test(sake::guests d3d8caps::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 整数を受け取らない (表の行を数えるだけ)
 #[flux_rs::spec(fn() -> u32)]
 pub(super) fn mode_count() -> u32 {
     MODES.iter().map(|_| 2).sum()
@@ -74,7 +76,7 @@ pub(super) fn adapter_caps(kind: u32) -> Option<&'static Caps> {
 /// - 後: 装置の種類の D3DCAPS8 の、旗で変わる語を実機の値にしたもの @test(sake::guests d3d8init::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<[u32; CAPS]>)]
+#[flux_rs::spec(fn(u32, u32) -> Option<[u32; _]>)]
 pub(super) fn device_caps(kind: u32, behavior: u32) -> Option<[u32; CAPS]> {
     let (_, changes) = DEVICE_CAPS.iter().find(|(known, _)| *known == behavior)?;
     let mut words = adapter_caps(kind)?.words;

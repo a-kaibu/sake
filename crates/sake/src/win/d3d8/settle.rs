@@ -77,7 +77,7 @@ pub(super) enum Verdict {
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn([u32; PRESENT], Purpose) -> Result<Verdict, D3d8Case>)]
+#[flux_rs::spec(fn([u32; _], Purpose) -> Result<Verdict, D3d8Case>)]
 pub(super) fn settle(words: [u32; PRESENT], purpose: Purpose) -> Result<Verdict, D3d8Case> {
     let [width, height, format, asked, count_of_samples, swap, window, windowed, depth, depth_format, flags, refresh, interval] = words;
     if windowed == 0 {
