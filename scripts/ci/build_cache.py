@@ -7,6 +7,7 @@ target/ を戻してもワークスペースの全てを作り直す。ビルド
 古いままなので、次に使う run が作り直す。
 
 `build_cache.py fresh`: 途中結果を戻した後、ビルドの前に呼ぶ。増分ビルドの設定も GITHUB_ENV に書く。
+`build_cache.py fresh shipped`: 配る設定のまま作るジョブで呼ぶ。増分ビルドは機械語の分け方と LTO を変えるので渡さず、変えた crate を丸ごと作り直す。
 `build_cache.py trim`: 途中結果を残す前に呼ぶ。試験の実行ファイルを消す (sake の試験の約 300 本で 4 GB)。無い実行ファイルは cargo が増分の
 途中結果からリンクし直すだけで、一つ 1 秒もかからない。依存や build.rs が変わる前に作った古い写し (sake だけで一つ 600 MB) も消す。置き場は全部で 10 GB で、超えると古い順に消され、他のジョブの途中結果が無くなる。
 """
@@ -32,9 +33,9 @@ SETTINGS = {"CARGO_INCREMENTAL": "1", "CARGO_PROFILE_DEV_DEBUG": "0", "CARGO_PRO
 PARALLEL = "scripts/ci/rustc-parallel.sh"
 
 
-def settings(root, posix=os.name == "posix"):
-    """ビルドに渡す環境変数。"""
-    return SETTINGS | ({"RUSTC_WRAPPER": str(root / PARALLEL)} if posix else {})
+def settings(root, shipped=False, posix=os.name == "posix"):
+    """ビルドに渡す環境変数。`shipped` は、作るものを変えないものだけ。"""
+    return ({} if shipped else SETTINGS) | ({"RUSTC_WRAPPER": str(root / PARALLEL)} if posix else {})
 
 
 def tracked(root):
@@ -84,6 +85,11 @@ def size(folder):
     return sum(path.stat().st_size for path in folder.rglob("*") if path.is_file())
 
 
+def builds(root):
+    """cargo が crate ごとの途中結果を置く所。--target を付けると、その名前の下にも作る。"""
+    return [folder for pattern in ("*/build", "*/*/build") for folder in (root / "target").glob(pattern)]
+
+
 def superseded(root):
     """同じ crate の同じ作り方の途中結果のうち、最も新しいもの以外を消し、消した大きさを返す。
 
@@ -91,7 +97,7 @@ def superseded(root):
     コンパイルのものか分からないが、rustc が置き場を閉じてから cargo が指紋を書くので、指紋の直前に閉じたものがそのコンパイルのもの。
     """
     old = []
-    for folder in (root / "target").glob("*/build"):
+    for folder in builds(root):
         sessions = {}
         for session in sorted(folder.parent.glob("incremental/*"), key=changed_at):
             sessions.setdefault(session.name.rpartition("-")[0], []).append(session)
@@ -117,7 +123,7 @@ def superseded(root):
 def trim(root):
     """cargo が試験として作った実行ファイル (build/<crate>/<hash>/out) と、古い写しを消し、消した大きさを返す。"""
     freed = superseded(root)
-    for unit in (root / "target").glob("*/build/*/*"):
+    for unit in (unit for folder in builds(root) for unit in folder.glob("*/*")):
         if any((unit / "fingerprint").glob("test-*")):
             for made in (unit / "out").iterdir():
                 if made.is_file() and made.suffix != ".d":
@@ -129,15 +135,15 @@ def trim(root):
 def main(argv):
     root = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True, encoding="utf-8").stdout.strip())
     match argv:
-        case ["fresh"]:
+        case ["fresh"] | ["fresh", "shipped"]:
             changed = fresh(root)
             print("引き継ぐ途中結果が無いので、全てを作る" if changed is None else f"途中結果から変わったファイル {len(changed)} 個")
             with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as out:
-                out.writelines(f"{name}={value}\n" for name, value in settings(root).items())
+                out.writelines(f"{name}={value}\n" for name, value in settings(root, shipped="shipped" in argv).items())
         case ["trim"]:
             print(f"残さない古い写しと試験の実行ファイル {trim(root) // 1_000_000} MB")
         case _:
-            sys.exit("使い方: build_cache.py fresh | trim")
+            sys.exit("使い方: build_cache.py fresh [shipped] | trim")
 
 
 if __name__ == "__main__":
