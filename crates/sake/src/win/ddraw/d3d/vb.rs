@@ -1,7 +1,8 @@
 //! IDirect3DVertexBuffer7 の生成・ロックと、頂点バッファからの描画。
 
 use crate::win::cases::DdrawCase;
-use super::super::api::{DD_OK, adopt, new_object, read_in, write_out};
+use super::super::api::{DD_OK, read_in, write_out};
+use super::super::life::{make, maker};
 use super::super::Kind;
 use super::render::{parse_vertices, remap_by_indices, render};
 use super::xyz::{XyzDrawArgs, draw_xyz_primitive, xyz_transform};
@@ -25,7 +26,8 @@ use crate::win::{Reply, state};
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, (this, desc, out, unused): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3D7::CreateVertexBuffer";
-    let device = d3d7_device(ctx, API, this)?;
+    d3d7_device(ctx, API, this)?;
+    let maker = maker(ctx.dll(), API, this)?;
     let bytes = read_in(ctx, API, desc, 16)?;
     let numverts = crate::win::api::le_i32_at(&bytes, 3).cast_unsigned();
     let fvf = crate::win::api::le_i32_at(&bytes, 2).cast_unsigned();
@@ -36,9 +38,8 @@ pub(in crate::win::ddraw) fn create_vertex_buffer(ctx: &mut Ctx<'_, '_, Ddraw>, 
     let size = stride.checked_mul(numverts).ok_or(unsupported(API, DdrawCase::VertexBufferTooLarge))?;
     let reserved = PageLen::covering(size).ok_or(unsupported(API, DdrawCase::VertexBufferTooLarge))?;
     let base = super::super::needs::allocate_pixels(ctx, reserved)?;
-    let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { device, fvf, numverts, memory: base.get() });
-    let addr = new_object(ctx, &super::super::vtables::IDIRECT3DVERTEXBUFFER7, kind)?;
-    adopt(ctx, API, device)?;
+    let kind = Kind::VertexBuffer7(super::super::VertexBuffer7 { fvf, numverts, memory: base.get() });
+    let addr = make(ctx, API, maker, &super::super::vtables::IDIRECT3DVERTEXBUFFER7, kind)?;
     write_out(ctx, API, out, &addr.to_le_bytes())?;
     let _ = unused;
     Ok(Reply::Return(DD_OK))
