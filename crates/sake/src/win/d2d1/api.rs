@@ -81,6 +81,7 @@ fn sin_cos(ctx: &mut Ctx<'_, '_, D2d1>, (angle, sine, cosine): (Single, Va, Va))
 /// # 契約
 /// - 拒む: なし
 /// - 後: 正接を ST(0) で返す @test(sake::guests d2dmath::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 値は生のビットの並びで、添字・長さには使わない
@@ -94,6 +95,7 @@ fn tan(_: &mut Ctx<'_, '_, D2d1>, (angle,): (Single,)) -> Result<Reply, End> {
 /// # 契約
 /// - 拒む: なし
 /// - 後: [`length`] を ST(0) で返す @test(sake::guests d2dmath::the_default_host_matches_windows)
+/// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 値は生のビットの並びで、添字・長さには使わない

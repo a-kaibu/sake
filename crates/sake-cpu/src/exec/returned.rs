@@ -51,7 +51,7 @@ impl Bus for Word {
 /// - 拒む: 隠していない x87 の例外が待っていれば、FLD と同じ [`Exit::Trap`]
 /// - 後: x87 の状態が、`bits` を置いたメモリからの FLD m32 の後と同じ (積む先が空きでなければ不定値と IE・SF・C1)。他のレジスタと EIP は変わらない @test(a_returned_float_is_loaded_like_fld)
 /// - 変える: cpu.fpu
-/// - 失敗: 何も変えない
+/// - 失敗: 何も変えない @test(a_returned_float_is_loaded_like_fld)
 ///
 /// 篩型で絞らない: 値は生のビットの並びで、添字・長さには使わない
 #[flux_rs::spec(fn(&mut Cpu, u32) -> Result<(), Exit>)]

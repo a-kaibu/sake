@@ -328,6 +328,7 @@ sake-cpu::ieee ieee_arithmetic_matches_the_reference_cases
 sake-cpu::ieee mxcsr_bits_decide_rounding_flush_and_daz
 sake-cpu::ieee square_roots_of_squares_are_exact
 sake-cpu::ieee tininess_is_decided_after_rounding_next_to_the_smallest_normal
+sake-cpu::returned contract::a_returned_float_is_loaded_like_fld
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
 sake-harness::scratch a_missing_parent_is_an_error
 sake-harness::scratch concurrent_scratches_never_share_a_directory
@@ -914,6 +915,9 @@ sake::guests cursor8::any_working_host_matches_windows
 sake::guests cursor8::the_default_host_matches_windows
 sake::guests cursor::any_working_host_matches_windows
 sake::guests cursor::the_default_host_matches_windows
+sake::guests d2dmath::the_default_host_matches_windows
+sake::guests d2dnull::any_working_host_matches_windows
+sake::guests d2dnull::the_default_host_matches_windows
 sake::guests d3d7atest::any_working_host_matches_windows
 sake::guests d3d7atest::the_default_host_matches_windows
 sake::guests d3d7blend::any_working_host_matches_windows

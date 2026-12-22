@@ -2,13 +2,12 @@
  * d2d1.dll の行列・三角関数・色空間の関数へ NULL の番地を渡したときの縦断シナリオ: 起きる例外の番号・読み書きの別・
  * 番地と、例外の前に書き終えていた結果。
  */
-#include "seh.h"
+#include "sehseen.h"
 #include "d2dmath.h"
 
 #define HALF 0x3F000000u
 #define UNTOUCHED 0x11111111u
 
-static ExceptionRecord seen;
 static DWORD first, second;
 static Color color;
 
@@ -16,7 +15,7 @@ static int __cdecl catch_all(ExceptionRecord *record, Registration *frame, Conte
     (void)context;
     (void)dispatcher;
     seen = *record;
-    RtlUnwind(frame, NULL, NULL, 0);
+    unwind_to(frame, record, 0);
     resume_at(frame);
 }
 
