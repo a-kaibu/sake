@@ -1,0 +1,275 @@
+dwfont: start
+factory=0x00000000
+collection=0x00000000
+factory add=0x00000003
+factory release=0x00000002
+collection add=0x00000002
+collection release=0x00000001
+again hr=00000000 out=1 error=0
+ same=0x00000000
+ release=0x00000000
+shared same=0x00000000
+ release=0x00000000
+ factory release=0x00000001
+family out of range hr=80004005 out=0 error=4660
+find.gothic hr=00000000 index=00000046 exists=1 error=4660
+find.gothic lower hr=00000000 index=00000046 exists=1 error=4660
+find.gothic japanese hr=00000000 index=00000046 exists=1 error=4660
+find.gothic japanese lower hr=00000000 index=00000046 exists=1 error=4660
+find.pgothic hr=00000000 index=00000048 exists=1 error=4660
+find.uigothic hr=00000000 index=00000047 exists=1 error=4660
+find.arial hr=00000000 index=00000000 exists=1 error=4660
+find.arial space hr=00000000 index=ffffffff exists=0 error=4660
+find.arial black hr=00000000 index=ffffffff exists=0 error=4660
+find.none hr=00000000 index=ffffffff exists=0 error=4660
+find.empty hr=00000000 index=ffffffff exists=0 error=4660
+gothic=0x00000004
+ family same=0x00000000
+ family collection hr=00000000 out=1 error=4660
+  same=0x00000001
+  release=0x00000002
+ font out of range hr=80004005 out=0 error=4660
+ font hr=00000000 out=1 error=4660
+  same=0x00000000
+  release second=0x00000000
+  family hr=00000000 out=1 error=4660
+   same=0x00000001
+   release=0x00000002
+  face hr=00000000 out=1 error=4660
+   same=0x00000001
+   release second=0x00000001
+  from face hr=00000000 out=1 error=4660
+   same=0x00000000
+   release=0x00000000
+   release=0x00000000
+has.gothic.00000000 hr=00000000 exists=1 error=4660
+has.gothic.00000020 hr=00000000 exists=1 error=4660
+has.gothic.00000041 hr=00000000 exists=1 error=4660
+has.gothic.0000007f hr=00000000 exists=0 error=4660
+has.gothic.000000a0 hr=00000000 exists=1 error=4660
+has.gothic.000000a5 hr=00000000 exists=1 error=4660
+has.gothic.00003042 hr=00000000 exists=1 error=4660
+has.gothic.00004e00 hr=00000000 exists=1 error=4660
+has.gothic.00009fa5 hr=00000000 exists=1 error=4660
+has.gothic.0000d800 hr=00000000 exists=0 error=4660
+has.gothic.0000ff71 hr=00000000 exists=1 error=4660
+has.gothic.0000ffff hr=00000000 exists=0 error=4660
+has.gothic.00010000 hr=00000000 exists=0 error=4660
+has.gothic.0001f600 hr=00000000 exists=0 error=4660
+has.gothic.0002000b hr=00000000 exists=1 error=4660
+has.gothic.0010ffff hr=00000000 exists=0 error=4660
+has.gothic.00110000 hr=00000000 exists=0 error=4660
+has.gothic.ffffffff hr=00000000 exists=0 error=4660
+info.gothic.0 hr=00000000 exists=0 out=0 error=4660
+info.gothic.1 hr=00000000 exists=1 out=1 error=4660 en-us length=52 "\u00a9 2017 data:RICOH Co.,Ltd. typeface:RYOBI IMAGIX CO." ja-jp length=41 "\u00a9 2017 data:\u682a\u5f0f\u4f1a\u793e\u30ea\u30b3\u30fc typeface:\u30ea\u30e7\u30fc\u30d3\u30a4\u30de\u30b8\u30af\u30b9(\u682a)"
+info.gothic.2 hr=00000000 exists=1 out=1 error=4660 en-us length=12 "Version 5.32" ja-jp length=12 "Version 5.32"
+info.gothic.3 hr=00000000 exists=1 out=1 error=4660 en-us length=61 "MS Gothic is a trademark of the Microsoft group of companies" ja-jp length=56 "\uff2d\uff33 \u30b4\u30b7\u30c3\u30af\u306f\u7c73\u56fd Microsoft Corporation \u306e\u7c73\u56fd\u53ca\u3073\u305d\u306e\u4ed6\u306e\u56fd\u306e\u767b\u9332\u5546\u6a19\u307e\u305f\u306f\u5546\u6a19\u3067\u3059\u3002"
+info.gothic.4 hr=00000000 exists=0 out=0 error=4660
+info.gothic.5 hr=00000000 exists=0 out=0 error=4660
+info.gothic.6 hr=00000000 exists=0 out=0 error=4660
+info.gothic.7 hr=00000000 exists=0 out=0 error=4660
+info.gothic.8 hr=00000000 exists=0 out=0 error=4660
+info.gothic.9 hr=00000000 exists=1 out=1 error=4660 en-us length=452 "Microsoft supplied font. You may use this font to create, di"
+info.gothic.10 hr=00000000 exists=0 out=0 error=4660
+info.gothic.11 hr=00000000 exists=1 out=1 error=4660 en-us length=9 "MS Gothic" ja-jp length=7 "\uff2d\uff33 \u30b4\u30b7\u30c3\u30af"
+info.gothic.12 hr=00000000 exists=1 out=1 error=4660 en-us length=7 "Regular" ja-jp length=2 "\u6a19\u6e96"
+info.gothic.13 hr=00000000 exists=0 out=0 error=4660
+info.gothic.14 hr=00000000 exists=0 out=0 error=4660
+info.gothic.15 hr=00000000 exists=0 out=0 error=4660
+info.gothic.16 hr=00000000 exists=1 out=1 error=4660 en-us length=9 "MS Gothic" ja-jp length=7 "\uff2d\uff33 \u30b4\u30b7\u30c3\u30af"
+info.gothic.17 hr=00000000 exists=1 out=1 error=4660 en-us length=9 "MS-Gothic" ja-jp length=9 "MS-Gothic"
+info.gothic.18 hr=00000000 exists=0 out=0 error=4660
+info.gothic.19 hr=00000000 exists=0 out=0 error=4660
+info.gothic.20 hr=00000000 exists=1 out=1 error=4660  length=4 "Hani"  length=4 "Hira"  length=4 "Hrkt"  length=4 "Jpan"  length=4 "Kana"
+info.gothic.21 hr=00000000 exists=1 out=1 error=4660  length=4 "Cyrl"  length=4 "Grek"  length=4 "Hani"  length=4 "Hira"  length=4 "Hrkt"  length=4 "Jpan"  length=4 "Kana"  length=4 "Latn"
+info.gothic.22 hr=00000000 exists=0 out=0 error=4660
+info.gothic.23 hr=00000000 exists=0 out=0 error=4660
+info.gothic.24 hr=00000000 exists=0 out=0 error=4660
+info.gothic.25 hr=00000000 exists=0 out=0 error=4660
+info.gothic.26 hr=00000000 exists=0 out=0 error=4660
+  release=0x00000000
+match.gothic 0,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 1,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 100,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 300,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 349,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 350,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 450,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 500,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 549,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 550,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 551,5,0 hr=00000000 w=700 st=5 sy=0 sim=1 list=00000000 | w=700 st=5 sy=0 sim=1
+match.gothic 600,5,0 hr=00000000 w=700 st=5 sy=0 sim=1 list=00000000 | w=700 st=5 sy=0 sim=1
+match.gothic 700,5,0 hr=00000000 w=700 st=5 sy=0 sim=1 list=00000000 | w=700 st=5 sy=0 sim=1
+match.gothic 800,5,0 hr=00000000 w=700 st=5 sy=0 sim=1 list=00000000 | w=700 st=5 sy=0 sim=1
+match.gothic 900,5,0 hr=00000000 w=700 st=5 sy=0 sim=1 list=00000000 | w=700 st=5 sy=0 sim=1
+match.gothic 950,5,0 hr=00000000 w=700 st=5 sy=0 sim=1 list=00000000 | w=700 st=5 sy=0 sim=1
+match.gothic 999,5,0 hr=00000000 w=700 st=5 sy=0 sim=1 list=00000000 | w=700 st=5 sy=0 sim=1
+match.gothic 1000,5,0 hr=00000000 w=700 st=5 sy=0 sim=1 list=00000000 | w=700 st=5 sy=0 sim=1
+match.gothic 4294967295,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,0,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,1,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,2,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,3,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,4,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,6,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,7,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,8,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,9,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,10,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0
+match.gothic 400,5,1 hr=00000000 w=400 st=5 sy=1 sim=2 list=00000000 | w=400 st=5 sy=1 sim=2
+match.gothic 700,5,1 hr=00000000 w=700 st=5 sy=1 sim=3 list=00000000 | w=700 st=5 sy=1 sim=3
+match.gothic 400,5,2 hr=00000000 w=400 st=5 sy=1 sim=2 list=00000000 | w=400 st=5 sy=1 sim=2
+match.gothic 700,5,2 hr=00000000 w=700 st=5 sy=1 sim=3 list=00000000 | w=700 st=5 sy=1 sim=3
+match.gothic 400,5,3 hr=00000000 w=400 st=5 sy=1 sim=2 list=00000000 | w=400 st=5 sy=1 sim=2
+match.gothic 700,5,3 hr=00000000 w=700 st=5 sy=1 sim=3 list=00000000 | w=700 st=5 sy=1 sim=3
+strings count=2
+locale en-us hr=00000000 index=00000000 exists=1
+locale EN-US hr=00000000 index=00000000 exists=1
+locale ja-jp hr=00000000 index=00000001 exists=1
+locale ja hr=00000000 index=ffffffff exists=0
+locale fr-fr hr=00000000 index=ffffffff exists=0
+locale  hr=00000000 index=ffffffff exists=0
+length.5.0 hr=00000000 length=00000005 error=4660
+text.6.0 size=0 hr=8007007a error=4660 text="zz"
+text.6.0 size=1 hr=8007007a error=4660 text=""
+text.6.0 size=5 hr=8007007a error=4660 text="en-u"
+text.6.0 size=6 hr=00000000 error=4660 text="en-us"
+text.6.0 size=9 hr=00000000 error=4660 text="en-us"
+text.6.0 size=10 hr=00000000 error=4660 text="en-us"
+text.6.0 size=11 hr=00000000 error=4660 text="en-us"
+text.6.0 size=100 hr=00000000 error=4660 text="en-us"
+length.7.0 hr=00000000 length=00000009 error=4660
+text.8.0 size=0 hr=8007007a error=4660 text="zz"
+text.8.0 size=1 hr=8007007a error=4660 text=""
+text.8.0 size=5 hr=8007007a error=4660 text="MS G"
+text.8.0 size=6 hr=8007007a error=4660 text="MS Go"
+text.8.0 size=9 hr=8007007a error=4660 text="MS Gothi"
+text.8.0 size=10 hr=00000000 error=4660 text="MS Gothic"
+text.8.0 size=11 hr=00000000 error=4660 text="MS Gothic"
+text.8.0 size=100 hr=00000000 error=4660 text="MS Gothic"
+length.5.1 hr=00000000 length=00000005 error=4660
+text.6.1 size=0 hr=8007007a error=4660 text="zz"
+text.6.1 size=1 hr=8007007a error=4660 text=""
+text.6.1 size=5 hr=8007007a error=4660 text="ja-j"
+text.6.1 size=6 hr=00000000 error=4660 text="ja-jp"
+text.6.1 size=9 hr=00000000 error=4660 text="ja-jp"
+text.6.1 size=10 hr=00000000 error=4660 text="ja-jp"
+text.6.1 size=11 hr=00000000 error=4660 text="ja-jp"
+text.6.1 size=100 hr=00000000 error=4660 text="ja-jp"
+length.7.1 hr=00000000 length=00000007 error=4660
+text.8.1 size=0 hr=8007007a error=4660 text="zz"
+text.8.1 size=1 hr=8007007a error=4660 text=""
+text.8.1 size=5 hr=8007007a error=4660 text="\uff2d\uff33 \u30b4"
+text.8.1 size=6 hr=8007007a error=4660 text="\uff2d\uff33 \u30b4\u30b7"
+text.8.1 size=9 hr=00000000 error=4660 text="\uff2d\uff33 \u30b4\u30b7\u30c3\u30af"
+text.8.1 size=10 hr=00000000 error=4660 text="\uff2d\uff33 \u30b4\u30b7\u30c3\u30af"
+text.8.1 size=11 hr=00000000 error=4660 text="\uff2d\uff33 \u30b4\u30b7\u30c3\u30af"
+text.8.1 size=100 hr=00000000 error=4660 text="\uff2d\uff33 \u30b4\u30b7\u30c3\u30af"
+length.5.2 hr=80004005 length=ffffffff error=4660
+text.6.2 size=0 hr=8007007a error=4660 text="zz"
+text.6.2 size=1 hr=80004005 error=4660 text=""
+text.6.2 size=5 hr=80004005 error=4660 text=""
+text.6.2 size=6 hr=80004005 error=4660 text=""
+text.6.2 size=9 hr=80004005 error=4660 text=""
+text.6.2 size=10 hr=80004005 error=4660 text=""
+text.6.2 size=11 hr=80004005 error=4660 text=""
+text.6.2 size=100 hr=80004005 error=4660 text=""
+length.7.2 hr=80004005 length=ffffffff error=4660
+text.8.2 size=0 hr=8007007a error=4660 text="zz"
+text.8.2 size=1 hr=80004005 error=4660 text=""
+text.8.2 size=5 hr=80004005 error=4660 text=""
+text.8.2 size=6 hr=80004005 error=4660 text=""
+text.8.2 size=9 hr=80004005 error=4660 text=""
+text.8.2 size=10 hr=80004005 error=4660 text=""
+text.8.2 size=11 hr=80004005 error=4660 text=""
+text.8.2 size=100 hr=80004005 error=4660 text=""
+ strings release=0x00000000
+ family release=0x00000000
+match.arial 0,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 1,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 100,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 300,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 349,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 350,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 450,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 500,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 549,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 550,5,0 hr=00000000 w=700 st=5 sy=0 sim=0 list=00000000 | w=700 st=5 sy=0 sim=0 | w=400 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=400 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 551,5,0 hr=00000000 w=700 st=5 sy=0 sim=0 list=00000000 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=1 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=1 | w=900 st=5 sy=0 sim=0
+match.arial 600,5,0 hr=00000000 w=700 st=5 sy=0 sim=0 list=00000000 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=1 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=1 | w=900 st=5 sy=0 sim=0
+match.arial 700,5,0 hr=00000000 w=700 st=5 sy=0 sim=0 list=00000000 | w=700 st=5 sy=0 sim=0 | w=900 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=1 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=1
+match.arial 800,5,0 hr=00000000 w=900 st=5 sy=0 sim=0 list=00000000 | w=900 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=1 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=1
+match.arial 900,5,0 hr=00000000 w=900 st=5 sy=0 sim=0 list=00000000 | w=900 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=1 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=1
+match.arial 950,5,0 hr=00000000 w=900 st=5 sy=0 sim=0 list=00000000 | w=900 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=1 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=1
+match.arial 999,5,0 hr=00000000 w=900 st=5 sy=0 sim=0 list=00000000 | w=900 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=1 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=1
+match.arial 1000,5,0 hr=00000000 w=900 st=5 sy=0 sim=0 list=00000000 | w=900 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=0 sim=1 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=1
+match.arial 4294967295,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,0,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,1,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,2,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,3,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,4,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,5,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,6,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,7,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,8,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,9,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,10,0 hr=00000000 w=400 st=5 sy=0 sim=0 list=00000000 | w=400 st=5 sy=0 sim=0 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=0 sim=0 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=0 sim=0
+match.arial 400,5,1 hr=00000000 w=400 st=5 sy=1 sim=2 list=00000000 | w=400 st=5 sy=1 sim=2 | w=400 st=5 sy=2 sim=0 | w=700 st=5 sy=1 sim=2 | w=700 st=5 sy=2 sim=0 | w=900 st=5 sy=1 sim=2
+match.arial 700,5,1 hr=00000000 w=700 st=5 sy=1 sim=2 list=00000000 | w=700 st=5 sy=1 sim=2 | w=700 st=5 sy=1 sim=3 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=1 | w=900 st=5 sy=1 sim=2
+match.arial 400,5,2 hr=00000000 w=400 st=5 sy=2 sim=0 list=00000000 | w=400 st=5 sy=2 sim=0 | w=400 st=5 sy=1 sim=2 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=1 sim=2 | w=900 st=5 sy=1 sim=2
+match.arial 700,5,2 hr=00000000 w=700 st=5 sy=2 sim=0 list=00000000 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=1 | w=700 st=5 sy=1 sim=2 | w=900 st=5 sy=1 sim=2 | w=700 st=5 sy=1 sim=3
+match.arial 400,5,3 hr=00000000 w=400 st=5 sy=2 sim=0 list=00000000 | w=400 st=5 sy=2 sim=0 | w=400 st=5 sy=1 sim=2 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=1 sim=2 | w=900 st=5 sy=1 sim=2
+match.arial 700,5,3 hr=00000000 w=700 st=5 sy=2 sim=0 list=00000000 | w=700 st=5 sy=2 sim=0 | w=700 st=5 sy=2 sim=1 | w=700 st=5 sy=1 sim=2 | w=900 st=5 sy=1 sim=2 | w=700 st=5 sy=1 sim=3
+strings count=1
+locale en-us hr=00000000 index=00000000 exists=1
+locale EN-US hr=00000000 index=00000000 exists=1
+locale ja-jp hr=00000000 index=ffffffff exists=0
+locale ja hr=00000000 index=ffffffff exists=0
+locale fr-fr hr=00000000 index=ffffffff exists=0
+locale  hr=00000000 index=ffffffff exists=0
+length.5.0 hr=00000000 length=00000005 error=4660
+text.6.0 size=0 hr=8007007a error=4660 text="zz"
+text.6.0 size=1 hr=8007007a error=4660 text=""
+text.6.0 size=5 hr=8007007a error=4660 text="en-u"
+text.6.0 size=6 hr=00000000 error=4660 text="en-us"
+text.6.0 size=9 hr=00000000 error=4660 text="en-us"
+text.6.0 size=10 hr=00000000 error=4660 text="en-us"
+text.6.0 size=11 hr=00000000 error=4660 text="en-us"
+text.6.0 size=100 hr=00000000 error=4660 text="en-us"
+length.7.0 hr=00000000 length=00000005 error=4660
+text.8.0 size=0 hr=8007007a error=4660 text="zz"
+text.8.0 size=1 hr=8007007a error=4660 text=""
+text.8.0 size=5 hr=8007007a error=4660 text="Aria"
+text.8.0 size=6 hr=00000000 error=4660 text="Arial"
+text.8.0 size=9 hr=00000000 error=4660 text="Arial"
+text.8.0 size=10 hr=00000000 error=4660 text="Arial"
+text.8.0 size=11 hr=00000000 error=4660 text="Arial"
+text.8.0 size=100 hr=00000000 error=4660 text="Arial"
+length.5.1 hr=80004005 length=ffffffff error=4660
+text.6.1 size=0 hr=8007007a error=4660 text="zz"
+text.6.1 size=1 hr=80004005 error=4660 text=""
+text.6.1 size=5 hr=80004005 error=4660 text=""
+text.6.1 size=6 hr=80004005 error=4660 text=""
+text.6.1 size=9 hr=80004005 error=4660 text=""
+text.6.1 size=10 hr=80004005 error=4660 text=""
+text.6.1 size=11 hr=80004005 error=4660 text=""
+text.6.1 size=100 hr=80004005 error=4660 text=""
+length.7.1 hr=80004005 length=ffffffff error=4660
+text.8.1 size=0 hr=8007007a error=4660 text="zz"
+text.8.1 size=1 hr=80004005 error=4660 text=""
+text.8.1 size=5 hr=80004005 error=4660 text=""
+text.8.1 size=6 hr=80004005 error=4660 text=""
+text.8.1 size=9 hr=80004005 error=4660 text=""
+text.8.1 size=10 hr=80004005 error=4660 text=""
+text.8.1 size=11 hr=80004005 error=4660 text=""
+text.8.1 size=100 hr=80004005 error=4660 text=""
+ strings release=0x00000000
+ family release=0x00000000
+collection release=0x00000000
+factory release=0x00000000
+dwfont: done

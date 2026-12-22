@@ -1,0 +1,2182 @@
+dwoutline: start
+factory=0x00000000
+collection=0x00000000
+face 0
+glyph 36
+size em=3f800000
+  SetFillMode 1 error=0
+  BeginFigure 0 3de00000,bc000000
+  AddLines 1 3c800000,bc000000
+  AddLines 1 3e580000,bf450000
+  AddLines 1 3e940000,bf450000
+  AddLines 1 3ef80000,bc000000
+  AddLines 1 3ec80000,bc000000
+  AddLines 1 3eac0000,be6c0000
+  AddLines 1 3e280000,be6c0000
+  EndFigure 1
+  BeginFigure 0 3e820000,bf100000
+  AddLines 1 3e7c0000,bf100000
+  AddLines 1 3e3c0000,be9c0000
+  AddLines 1 3ea20000,be9c0000
+  EndFigure 1
+ hr=00000000 error=0 calls=15
+size em=41400000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3fa80000,bdc00000
+  AddLines 1 3e400000,bdc00000
+  AddLines 1 40220000,c113c000
+  AddLines 1 405e0000,c113c000
+  AddLines 1 40ba0000,bdc00000
+  AddLines 1 40960000,bdc00000
+  AddLines 1 40810000,c0310000
+  AddLines 1 3ffc0000,c0310000
+  EndFigure 1
+  BeginFigure 0 40430000,c0d80000
+  AddLines 1 403d0000,c0d80000
+  AddLines 1 400d0000,c06a0000
+  AddLines 1 40730000,c06a0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=15
+size em=41480000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3faf0000,bdc80000
+  AddLines 1 3e480000,bdc80000
+  AddLines 1 4028c000,c119e800
+  AddLines 1 40674000,c119e800
+  AddLines 1 40c1c000,bdc80000
+  AddLines 1 409c4000,bdc80000
+  AddLines 1 40866000,c0386000
+  AddLines 1 40034000,c0386000
+  EndFigure 1
+  BeginFigure 0 404b2000,c0e10000
+  AddLines 1 4044e000,c0e10000
+  AddLines 1 4012e000,c073c000
+  AddLines 1 407d2000,c073c000
+  EndFigure 1
+ hr=00000000 error=4660 calls=15
+size em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3fe00000,be000000
+  AddLines 1 3e800000,be000000
+  AddLines 1 40580000,c1450000
+  AddLines 1 40940000,c1450000
+  AddLines 1 40f80000,be000000
+  AddLines 1 40c80000,be000000
+  AddLines 1 40ac0000,c06c0000
+  AddLines 1 40280000,c06c0000
+  EndFigure 1
+  BeginFigure 0 40820000,c1100000
+  AddLines 1 407c0000,c1100000
+  AddLines 1 403c0000,c09c0000
+  AddLines 1 40a20000,c09c0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=15
+size em=42c80000
+  SetFillMode 1 error=4660
+  BeginFigure 0 412f0000,bf480000
+  AddLines 1 3fc80000,bf480000
+  AddLines 1 41a8c000,c299e800
+  AddLines 1 41e74000,c299e800
+  AddLines 1 4241c000,bf480000
+  AddLines 1 421c4000,bf480000
+  AddLines 1 42066000,c1b86000
+  AddLines 1 41834000,c1b86000
+  EndFigure 1
+  BeginFigure 0 41cb2000,c2610000
+  AddLines 1 41c4e000,c2610000
+  AddLines 1 4192e000,c1f3c000
+  AddLines 1 41fd2000,c1f3c000
+  EndFigure 1
+ hr=00000000 error=4660 calls=15
+size em=43800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 41e00000,c0000000
+  AddLines 1 40800000,c0000000
+  AddLines 1 42580000,c3450000
+  AddLines 1 42940000,c3450000
+  AddLines 1 42f80000,c0000000
+  AddLines 1 42c80000,c0000000
+  AddLines 1 42ac0000,c26c0000
+  AddLines 1 42280000,c26c0000
+  EndFigure 1
+  BeginFigure 0 42820000,c3100000
+  AddLines 1 427c0000,c3100000
+  AddLines 1 423c0000,c29c0000
+  AddLines 1 42a20000,c29c0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=15
+glyph 68
+size em=3f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3eb00000,be9a0000
+  AddBeziers 1 3ea00000,be90aaaa 3e8d5555,be88aaaa 3e700000,be820000
+  AddBeziers 1 3e500000,be795555 3e36aaaa,be6aaaaa 3e240000,be580000
+  AddBeziers 1 3e16aaaa,be4aaaaa 3e100000,be380000 3e100000,be200000
+  AddBeziers 1 3e100000,be055555 3e16aaaa,bde2aaaa 3e240000,bdc80000
+  AddBeziers 1 3e315555,bdad5555 3e46aaaa,bda00000 3e640000,bda00000
+  AddBeziers 1 3e8a0000,bda00000 3e9eaaaa,bdd80000 3eb00000,be240000
+  EndFigure 1
+  BeginFigure 0 3eb00000,bd880000
+  AddBeziers 1 3e9c0000,bce00000 3e835555,bc000000 3e4c0000,bc000000
+  AddBeziers 1 3e1c0000,bc000000 3deaaaaa,bcb55556 3db00000,bd500000
+  AddBeziers 1 3d755555,bd9d5555 3d400000,bde00000 3d400000,be180000
+  AddBeziers 1 3d400000,be42aaaa 3d7aaaaa,be66aaaa 3db80000,be820000
+  AddBeziers 1 3ded5554,be8f5555 3e155555,be98aaaa 3e380000,be9e0000
+  AddBeziers 1 3e895555,beacaaaa 3ea20000,beb6aaaa 3ea60000,bebc0000
+  AddBeziers 1 3eacaaaa,bec40000 3eb00000,becc0000 3eb00000,bed40000
+  AddBeziers 1 3eb00000,bedc0000 3eac0000,bee35555 3ea40000,beea0000
+  AddBeziers 1 3e9d5555,beef5555 3e915555,bef20000 3e800000,bef20000
+  AddBeziers 1 3e655554,bef20000 3e4fffff,beee0000 3e400000,bee60000
+  AddBeziers 1 3e2aaaaa,bedb5555 3e1eaaaa,becd5555 3e1c0000,bebc0000
+  AddLines 1 3d880000,bebc0000
+  AddBeziers 1 3d8d5555,bed6aaaa 3db2aaaa,beecaaaa 3df80000,befe0000
+  AddBeziers 1 3e1c0000,bf070000 3e480000,bf0b0000 3e800000,bf0b0000
+  AddBeziers 1 3ea00000,bf0b0000 3eb6aaaa,bf07aaaa 3ec40000,bf010000
+  AddBeziers 1 3ed15554,bef4aaaa 3ed7ffff,bee40000 3ed80000,bed00000
+  AddLines 1 3ed80000,bdc80000
+  AddBeziers 1 3ed7ffff,bd880000 3edd5554,bd155555 3ee80000,bc000000
+  AddLines 1 3eb80000,bc000000
+  AddBeziers 1 3eb2aaaa,bc955555 3eb00000,bd1aaaab 3eb00000,bd880000
+  EndFigure 1
+ hr=00000000 error=4660 calls=31
+size em=41400000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40840000,c0670000
+  AddBeziers 1 406fffff,c058ffff 4053ffff,c04cffff 40340000,c0430000
+  AddBeziers 1 401c0000,c03b0000 40090000,c0300000 3ff60000,c0220000
+  AddBeziers 1 3fe1ffff,c0180000 3fd7ffff,c00a0000 3fd80000,bff00000
+  AddBeziers 1 3fd7ffff,bfc80000 3fe1ffff,bfaa0000 3ff60000,bf960000
+  AddBeziers 1 40050000,bf820000 40150000,bf6fffff 402b0000,bf700000
+  AddBeziers 1 404effff,bf6fffff 406dffff,bfa20000 40840000,bff60000
+  EndFigure 1
+  BeginFigure 0 40840000,bf4c0000
+  AddBeziers 1 4069ffff,bea80000 4044ffff,bdc00000 40190000,bdc00000
+  AddBeziers 1 3fe9ffff,bdc00000 3fafffff,be880000 3f840000,bf1c0000
+  AddBeziers 1 3f380000,bf6bffff 3f100000,bfa80000 3f100000,bfe40000
+  AddBeziers 1 3f100000,c0120000 3f3c0000,c02d0000 3f8a0000,c0430000
+  AddBeziers 1 3fb1ffff,c056ffff 3fdfffff,c064ffff 400a0000,c06d0000
+  AddBeziers 1 404dffff,c0818000 4072ffff,c0890000 40790000,c08d0000
+  AddBeziers 1 40818000,c0930000 40840000,c0990000 40840000,c09f0000
+  AddBeziers 1 40840000,c0a50000 40810000,c0aa8000 40760000,c0af8000
+  AddBeziers 1 406bffff,c0b38000 4059ffff,c0b58000 40400000,c0b58000
+  AddBeziers 1 402c0000,c0b58000 401c0000,c0b28000 40100000,c0ac8000
+  AddBeziers 1 3fffffff,c0a48000 3fedffff,c09a0000 3fea0000,c08d0000
+  AddLines 1 3f4c0000,c08d0000
+  AddBeziers 1 3f53ffff,c0a10000 3f860000,c0b18000 3fba0000,c0be8000
+  AddBeziers 1 3fe9ffff,c0ca7fff 40160000,c0d07fff 40400000,c0d08000
+  AddBeziers 1 406fffff,c0d07fff 40890000,c0cb7fff 40930000,c0c18000
+  AddBeziers 1 409d0000,c0b78000 40a20000,c0ab0000 40a20000,c09c0000
+  AddLines 1 40a20000,bf960000
+  AddBeziers 1 40a20000,bf4c0000 40a60000,bedfffff 40ae0000,bdc00000
+  AddLines 1 408a0000,bdc00000
+  AddBeziers 1 40860000,be5fffff 40840000,bee80000 40840000,bf4c0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=31
+size em=41480000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40898000,c070a000
+  AddBeziers 1 407a0000,c0620aaa 405cd555,c0558aaa 403b8000,c04b2000
+  AddBeziers 1 40228000,c042caaa 400eb555,c0375555 40002000,c028c000
+  AddBeziers 1 3feb6aaa,c01e5555 3fe0ffff,c00fc000 3fe10000,bffa0000
+  AddBeziers 1 3fe0ffff,bfd05555 3feb6aaa,bfb11555 40002000,bf9c4000
+  AddBeziers 1 400a8aaa,bf876aaa 401b3555,bf7a0000 40322000,bf7a0000
+  AddBeziers 1 40579fff,bf7a0000 4077eaaa,bfa8c000 40898000,c0002000
+  EndFigure 1
+  BeginFigure 0 40898000,bf548000
+  AddBeziers 1 4073c000,beaf0000 404d3555,bdc80000 401f6000,bdc80000
+  AddBeziers 1 3ff3bfff,bdc80000 3fb75554,be8daaab 3f898000,bf228000
+  AddBeziers 1 3f3faaaa,bf75d555 3f160000,bfaf0000 3f160000,bfed8000
+  AddBeziers 1 3f160000,c0181555 3f43d555,c0343555 3f8fc000,c04b2000
+  AddBeziers 1 3fb96aaa,c05ff554 3fe95554,c06e8aaa 400fc000,c076e000
+  AddBeziers 1 40569555,c086e555 407d2000,c08eb555 4081b000,c092e000
+  AddBeziers 1 4086e555,c0992000 40898000,c09f6000 40898000,c0a5a000
+  AddBeziers 1 40898000,c0abe000 40866000,c0b19aaa 40802000,c0b6d000
+  AddBeziers 1 4075d555,c0bafaaa 40631555,c0bd1000 40480000,c0bd1000
+  AddBeziers 1 40332aaa,c0bd1000 40228000,c0b9f000 40160000,c0b3b000
+  AddBeziers 1 40055555,c0ab5aaa 3ff7eaaa,c0a06aaa 3ff3c000,c092e000
+  AddLines 1 3f548000,c092e000
+  AddBeziers 1 3f5cd554,c0a7b555 3f8b9555,c0b8e555 3fc1c000,c0c67000
+  AddBeziers 1 3ff3c000,c0d2f000 401c4000,c0d93000 40480000,c0d93000
+  AddBeziers 1 407a0000,c0d93000 408eb555,c0d3faaa 40992000,c0c99000
+  AddBeziers 1 40a38aaa,c0bf2555 40a8c000,c0b22000 40a8c000,c0a28000
+  AddLines 1 40a8c000,bf9c4000
+  AddBeziers 1 40a8c000,bf548000 40aceaaa,bee95555 40b54000,bdc80000
+  AddLines 1 408fc000,bdc80000
+  AddBeziers 1 408b9555,be695554 40898000,bef1aaaa 40898000,bf548000
+  EndFigure 1
+ hr=00000000 error=4660 calls=31
+size em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40b00000,c09a0000
+  AddBeziers 1 40a00000,c090aaaa 408d5555,c088aaaa 40700000,c0820000
+  AddBeziers 1 40500000,c0795555 4036aaaa,c06aaaaa 40240000,c0580000
+  AddBeziers 1 4016aaaa,c04aaaaa 40100000,c0380000 40100000,c0200000
+  AddBeziers 1 40100000,c0055555 4016aaaa,bfe2aaaa 40240000,bfc80000
+  AddBeziers 1 40315555,bfad5555 4046aaaa,bfa00000 40640000,bfa00000
+  AddBeziers 1 408a0000,bfa00000 409eaaaa,bfd80000 40b00000,c0240000
+  EndFigure 1
+  BeginFigure 0 40b00000,bf880000
+  AddBeziers 1 409c0000,bee00000 40835555,be000000 404c0000,be000000
+  AddBeziers 1 401c0000,be000000 3feaaaaa,beb55556 3fb00000,bf500000
+  AddBeziers 1 3f755555,bf9d5555 3f400000,bfe00000 3f400000,c0180000
+  AddBeziers 1 3f400000,c042aaaa 3f7aaaaa,c066aaaa 3fb80000,c0820000
+  AddBeziers 1 3fed5554,c08f5555 40155555,c098aaaa 40380000,c09e0000
+  AddBeziers 1 40895555,c0acaaaa 40a20000,c0b6aaaa 40a60000,c0bc0000
+  AddBeziers 1 40acaaaa,c0c40000 40b00000,c0cc0000 40b00000,c0d40000
+  AddBeziers 1 40b00000,c0dc0000 40ac0000,c0e35555 40a40000,c0ea0000
+  AddBeziers 1 409d5555,c0ef5555 40915555,c0f20000 40800000,c0f20000
+  AddBeziers 1 40655554,c0f20000 404fffff,c0ee0000 40400000,c0e60000
+  AddBeziers 1 402aaaaa,c0db5555 401eaaaa,c0cd5555 401c0000,c0bc0000
+  AddLines 1 3f880000,c0bc0000
+  AddBeziers 1 3f8d5555,c0d6aaaa 3fb2aaaa,c0ecaaaa 3ff80000,c0fe0000
+  AddBeziers 1 401c0000,c1070000 40480000,c10b0000 40800000,c10b0000
+  AddBeziers 1 40a00000,c10b0000 40b6aaaa,c107aaaa 40c40000,c1010000
+  AddBeziers 1 40d15554,c0f4aaaa 40d7ffff,c0e40000 40d80000,c0d00000
+  AddLines 1 40d80000,bfc80000
+  AddBeziers 1 40d7ffff,bf880000 40dd5554,bf155555 40e80000,be000000
+  AddLines 1 40b80000,be000000
+  AddBeziers 1 40b2aaaa,be955555 40b00000,bf1aaaab 40b00000,bf880000
+  EndFigure 1
+ hr=00000000 error=4660 calls=31
+size em=42c80000
+  SetFillMode 1 error=4660
+  BeginFigure 0 42098000,c1f0a000
+  AddBeziers 1 41fa0000,c1e20aaa 41dcd555,c1d58aaa 41bb8000,c1cb2000
+  AddBeziers 1 41a28000,c1c2caaa 418eb555,c1b75555 41802000,c1a8c000
+  AddBeziers 1 416b6aaa,c19e5555 4160ffff,c18fc000 41610000,c17a0000
+  AddBeziers 1 4160ffff,c1505555 416b6aaa,c1311555 41802000,c11c4000
+  AddBeziers 1 418a8aaa,c1076aaa 419b3555,c0fa0000 41b22000,c0fa0000
+  AddBeziers 1 41d79fff,c0fa0000 41f7eaaa,c128c000 42098000,c1802000
+  EndFigure 1
+  BeginFigure 0 42098000,c0d48000
+  AddBeziers 1 41f3c000,c02f0000 41cd3555,bf480000 419f6000,bf480000
+  AddBeziers 1 4173bfff,bf480000 41375554,c00daaab 41098000,c0a28000
+  AddBeziers 1 40bfaaaa,c0f5d555 40960000,c12f0000 40960000,c16d8000
+  AddBeziers 1 40960000,c1981555 40c3d555,c1b43555 410fc000,c1cb2000
+  AddBeziers 1 41396aaa,c1dff554 41695554,c1ee8aaa 418fc000,c1f6e000
+  AddBeziers 1 41d69555,c206e555 41fd2000,c20eb555 4201b000,c212e000
+  AddBeziers 1 4206e555,c2192000 42098000,c21f6000 42098000,c225a000
+  AddBeziers 1 42098000,c22be000 42066000,c2319aaa 42002000,c236d000
+  AddBeziers 1 41f5d555,c23afaaa 41e31555,c23d1000 41c80000,c23d1000
+  AddBeziers 1 41b32aaa,c23d1000 41a28000,c239f000 41960000,c233b000
+  AddBeziers 1 41855555,c22b5aaa 4177eaaa,c2206aaa 4173c000,c212e000
+  AddLines 1 40d48000,c212e000
+  AddBeziers 1 40dcd554,c227b555 410b9555,c238e555 4141c000,c2467000
+  AddBeziers 1 4173c000,c252f000 419c4000,c2593000 41c80000,c2593000
+  AddBeziers 1 41fa0000,c2593000 420eb555,c253faaa 42192000,c2499000
+  AddBeziers 1 42238aaa,c23f2555 4228c000,c2322000 4228c000,c2228000
+  AddLines 1 4228c000,c11c4000
+  AddBeziers 1 4228c000,c0d48000 422ceaaa,c0695555 42354000,bf480000
+  AddLines 1 420fc000,bf480000
+  AddBeziers 1 420b9555,bfe95554 42098000,c071aaaa 42098000,c0d48000
+  EndFigure 1
+ hr=00000000 error=4660 calls=31
+size em=43800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 42b00000,c29a0000
+  AddBeziers 1 42a00000,c290aaaa 428d5555,c288aaaa 42700000,c2820000
+  AddBeziers 1 42500000,c2795555 4236aaaa,c26aaaaa 42240000,c2580000
+  AddBeziers 1 4216aaaa,c24aaaaa 42100000,c2380000 42100000,c2200000
+  AddBeziers 1 42100000,c2055555 4216aaaa,c1e2aaaa 42240000,c1c80000
+  AddBeziers 1 42315555,c1ad5555 4246aaaa,c1a00000 42640000,c1a00000
+  AddBeziers 1 428a0000,c1a00000 429eaaaa,c1d80000 42b00000,c2240000
+  EndFigure 1
+  BeginFigure 0 42b00000,c1880000
+  AddBeziers 1 429c0000,c0e00000 42835555,c0000000 424c0000,c0000000
+  AddBeziers 1 421c0000,c0000000 41eaaaaa,c0b55556 41b00000,c1500000
+  AddBeziers 1 41755555,c19d5555 41400000,c1e00000 41400000,c2180000
+  AddBeziers 1 41400000,c242aaaa 417aaaaa,c266aaaa 41b80000,c2820000
+  AddBeziers 1 41ed5554,c28f5555 42155555,c298aaaa 42380000,c29e0000
+  AddBeziers 1 42895555,c2acaaaa 42a20000,c2b6aaaa 42a60000,c2bc0000
+  AddBeziers 1 42acaaaa,c2c40000 42b00000,c2cc0000 42b00000,c2d40000
+  AddBeziers 1 42b00000,c2dc0000 42ac0000,c2e35555 42a40000,c2ea0000
+  AddBeziers 1 429d5555,c2ef5555 42915555,c2f20000 42800000,c2f20000
+  AddBeziers 1 42655554,c2f20000 424fffff,c2ee0000 42400000,c2e60000
+  AddBeziers 1 422aaaaa,c2db5555 421eaaaa,c2cd5555 421c0000,c2bc0000
+  AddLines 1 41880000,c2bc0000
+  AddBeziers 1 418d5555,c2d6aaaa 41b2aaaa,c2ecaaaa 41f80000,c2fe0000
+  AddBeziers 1 421c0000,c3070000 42480000,c30b0000 42800000,c30b0000
+  AddBeziers 1 42a00000,c30b0000 42b6aaaa,c307aaaa 42c40000,c3010000
+  AddBeziers 1 42d15554,c2f4aaaa 42d7ffff,c2e40000 42d80000,c2d00000
+  AddLines 1 42d80000,c1c80000
+  AddBeziers 1 42d7ffff,c1880000 42dd5554,c1155555 42e80000,c0000000
+  AddLines 1 42b80000,c0000000
+  AddBeziers 1 42b2aaaa,c0955555 42b00000,c11aaaab 42b00000,c1880000
+  EndFigure 1
+ hr=00000000 error=4660 calls=31
+glyph 76
+size em=3f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3e920000,bc000000
+  AddLines 1 3e540000,bc000000
+  AddLines 1 3e540000,bf0b0000
+  AddLines 1 3e920000,bf0b0000
+  EndFigure 1
+  BeginFigure 0 3e920000,bf450000
+  AddLines 1 3e920000,bf2b0000
+  AddLines 1 3e540000,bf2b0000
+  AddLines 1 3e540000,bf450000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=41400000
+  SetFillMode 1 error=4660
+  BeginFigure 0 405b0000,bdc00000
+  AddLines 1 401f0000,bdc00000
+  AddLines 1 401f0000,c0d08000
+  AddLines 1 405b0000,c0d08000
+  EndFigure 1
+  BeginFigure 0 405b0000,c113c000
+  AddLines 1 405b0000,c1004000
+  AddLines 1 401f0000,c1004000
+  AddLines 1 401f0000,c113c000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=41480000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40642000,bdc80000
+  AddLines 1 4025a000,bdc80000
+  AddLines 1 4025a000,c0d93000
+  AddLines 1 40642000,c0d93000
+  EndFigure 1
+  BeginFigure 0 40642000,c119e800
+  AddLines 1 40642000,c1059800
+  AddLines 1 4025a000,c1059800
+  AddLines 1 4025a000,c119e800
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40920000,be000000
+  AddLines 1 40540000,be000000
+  AddLines 1 40540000,c10b0000
+  AddLines 1 40920000,c10b0000
+  EndFigure 1
+  BeginFigure 0 40920000,c1450000
+  AddLines 1 40920000,c12b0000
+  AddLines 1 40540000,c12b0000
+  AddLines 1 40540000,c1450000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=42c80000
+  SetFillMode 1 error=4660
+  BeginFigure 0 41e42000,bf480000
+  AddLines 1 41a5a000,bf480000
+  AddLines 1 41a5a000,c2593000
+  AddLines 1 41e42000,c2593000
+  EndFigure 1
+  BeginFigure 0 41e42000,c299e800
+  AddLines 1 41e42000,c2859800
+  AddLines 1 41a5a000,c2859800
+  AddLines 1 41a5a000,c299e800
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=43800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 42920000,c0000000
+  AddLines 1 42540000,c0000000
+  AddLines 1 42540000,c30b0000
+  AddLines 1 42920000,c30b0000
+  EndFigure 1
+  BeginFigure 0 42920000,c3450000
+  AddLines 1 42920000,c32b0000
+  AddLines 1 42540000,c32b0000
+  AddLines 1 42540000,c3450000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+glyph 2102
+size em=3f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f130000,3b800000
+  AddBeziers 1 3f2e5555,bbd55554 3f40aaaa,bcf55556 3f4a0000,bd880000
+  AddBeziers 1 3f515554,bdc2aaaa 3f54ffff,be0aaaaa 3f550000,be400000
+  AddBeziers 1 3f54ffff,be7aaaaa 3f515554,be935555 3f4a0000,bea20000
+  AddBeziers 1 3f415555,beb35555 3f355555,bebd5555 3f260000,bec00000
+  AddBeziers 1 3f1b5555,be755555 3f0f5555,be140000 3f020000,bdb80000
+  AddLines 1 3f080000,bd200000
+  AddLines 1 3eea0000,3c800000
+  AddLines 1 3ee00000,bce00000
+  AddBeziers 1 3ebd5555,3cf55553 3ea00000,3d6fffff 3e880000,3d700000
+  AddBeziers 1 3e700000,3d6fffff 3e52aaaa,3d3aaaaa 3e380000,3ca00000
+  AddBeziers 1 3e1aaaaa,bc155554 3e0c0000,bd455556 3e0c0000,bdc80000
+  AddBeziers 1 3e0c0000,be3eaaaa 3e2aaaaa,be855555 3e680000,bea40000
+  AddBeziers 1 3e86aaaa,beb6aaaa 3e9a0000,bec55555 3eae0000,bed00000
+  AddLines 1 3eb20000,bf0e0000
+  AddLines 1 3e3c0000,bf0c0000
+  AddLines 1 3e2c0000,bf220000
+  AddLines 1 3eb40000,bf230000
+  AddBeziers 1 3eb55555,bf325555 3eb75555,bf410000 3eba0000,bf4f0000
+  AddLines 1 3ee00000,bf4f0000
+  AddBeziers 1 3eed5555,bf4daaaa 3eeeaaaa,bf4b0000 3ee40000,bf470000
+  AddBeziers 1 3ee15555,bf3b0000 3edf5555,bf2f5555 3ede0000,bf240000
+  AddBeziers 1 3f0f0000,bf260000 3f2a5555,bf290000 3f410000,bf2d0000
+  AddLines 1 3f450000,bf170000
+  AddBeziers 1 3f290000,bf13aaaa 3f0c0000,bf115555 3edc0000,bf100000
+  AddLines 1 3ed80000,bee00000
+  AddBeziers 1 3eeaaaaa,bee6aaaa 3f025555,beeaaaaa 3f130000,beec0000
+  AddLines 1 3f160000,bf060000
+  AddLines 1 3f290000,bf030000
+  AddBeziers 1 3f2f0000,bf01aaaa 3f2faaaa,befdffff 3f2b0000,bef60000
+  AddLines 1 3f2a0000,bee80000
+  AddBeziers 1 3f3eaaaa,bee40000 3f4eaaaa,bed6aaaa 3f5a0000,bec00000
+  AddBeziers 1 3f66aaaa,bea6aaaa 3f6cffff,be860000 3f6d0000,be3c0000
+  AddBeziers 1 3f6cffff,bde2aaaa 3f675554,bd555555 3f5c0000,bc000000
+  AddBeziers 1 3f500000,3d1fffff 3f3c0000,3d92aaaa 3f200000,3db80000
+  EndFigure 1
+  BeginFigure 0 3eb40000,bea60000
+  AddBeziers 1 3ea95555,bea0aaaa 3e9d5555,be975555 3e900000,be8a0000
+  AddBeziers 1 3e6fffff,be63ffff 3e57ffff,be255554 3e580000,bdb00000
+  AddBeziers 1 3e57ffff,bd855555 3e5fffff,bd400000 3e700000,bd000000
+  AddBeziers 1 3e755555,bcd55555 3e800000,bcc00000 3e880000,bcc00000
+  AddBeziers 1 3e9c0000,bcc00000 3eb2aaaa,bd455556 3ecc0000,bdc80000
+  AddBeziers 1 3ebeaaaa,be340000 3eb6aaaa,be80aaaa 3eb40000,bea60000
+  EndFigure 1
+  BeginFigure 0 3edc0000,beba0000
+  AddBeziers 1 3edd5554,be975555 3ee3ffff,be6c0000 3ef00000,be2c0000
+  AddBeziers 1 3f02aaaa,be66aaaa 3f0a5555,be980000 3f0f0000,bec40000
+  AddBeziers 1 3f030000,bec40000 3ef00000,bec0aaaa 3edc0000,beba0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=50
+size em=41400000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40dc8000,3d400000
+  AddBeziers 1 4102c000,bd9fffff 41108000,beb80000 41178000,bf4c0000
+  AddBeziers 1 411d0000,bf920000 411fc000,bfd00000 411fc000,c0100000
+  AddBeziers 1 411fc000,c03bffff 411d0000,c05cffff 41178000,c0730000
+  AddBeziers 1 41110000,c0868000 41080000,c08e0000 40f90000,c0900000
+  AddBeziers 1 40e8ffff,c0380000 40d6ffff,bfddffff 40c30000,bf8a0000
+  AddLines 1 40cc0000,bef00000
+  AddLines 1 40af8000,3e400000
+  AddLines 1 40a80000,bea80000
+  AddBeziers 1 408e0000,3eb7ffff 406fffff,3f340000 404c0000,3f340000
+  AddBeziers 1 40340000,3f340000 401e0000,3f0c0000 400a0000,3e700000
+  AddBeziers 1 3fe7ffff,bddffffe 3fd1ffff,bf140000 3fd20000,bf960000
+  AddBeziers 1 3fd1ffff,c00f0000 3fffffff,c0480000 402e0000,c0760000
+  AddBeziers 1 4049ffff,c0890000 4066ffff,c0940000 40828000,c09c0000
+  AddLines 1 40858000,c0d50000
+  AddLines 1 400d0000,c0d20000
+  AddLines 1 40010000,c0f30000
+  AddLines 1 40870000,c0f48000
+  AddBeziers 1 40880000,c105c000 40898000,c110c000 408b8000,c11b4000
+  AddLines 1 40a80000,c11b4000
+  AddBeziers 1 40b20000,c11a4000 40b30000,c1184000 40ab0000,c1154000
+  AddBeziers 1 40a90000,c10c4000 40a78000,c1038000 40a68000,c0f60000
+  AddBeziers 1 40d67fff,c0f8ffff 40ff7fff,c0fd7fff 4110c000,c101c000
+  AddLines 1 4113c000,c0e28000
+  AddBeziers 1 40fd7fff,c0dd7fff 40d1ffff,c0d9ffff 40a50000,c0d80000
+  AddLines 1 40a20000,c0a80000
+  AddBeziers 1 40b00000,c0ad0000 40c38000,c0b00000 40dc8000,c0b10000
+  AddLines 1 40e10000,c0c90000
+  AddLines 1 40fd8000,c0c48000
+  AddBeziers 1 41034000,c0c27fff 4103c000,c0be7fff 41004000,c0b88000
+  AddLines 1 40ff0000,c0ae0000
+  AddBeziers 1 410f0000,c0ab0000 411b0000,c0a10000 41238000,c0900000
+  AddBeziers 1 412d0000,c079ffff 4131c000,c048ffff 4131c000,c00d0000
+  AddBeziers 1 4131c000,bfaa0000 412d8000,bf1fffff 41250000,bdc00000
+  AddBeziers 1 411c0000,3eefffff 410d0000,3f5c0000 40f00000,3f8a0000
+  EndFigure 1
+  BeginFigure 0 40870000,c0790000
+  AddBeziers 1 407dffff,c070ffff 406bffff,c062ffff 40580000,c04f0000
+  AddBeziers 1 40340000,c02b0000 40220000,bff7ffff 40220000,bf840000
+  AddBeziers 1 40220000,bf480000 40280000,bf100000 40340000,bec00000
+  AddBeziers 1 40380000,bea00000 40400000,be900000 404c0000,be900000
+  AddBeziers 1 4069ffff,be900000 40860000,bf140000 40990000,bf960000
+  AddBeziers 1 408f0000,c0070000 40890000,c0410000 40870000,c0790000
+  EndFigure 1
+  BeginFigure 0 40a50000,c08b8000
+  AddBeziers 1 40a60000,c062ffff 40ab0000,c030ffff 40b40000,c0010000
+  AddBeziers 1 40c3ffff,c02cffff 40cf7fff,c063ffff 40d68000,c0930000
+  AddBeziers 1 40c48000,c0930000 40b40000,c0908000 40a50000,c08b8000
+  EndFigure 1
+ hr=00000000 error=4660 calls=50
+size em=41480000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40e5b000,3d480000
+  AddBeziers 1 410832aa,bda6aaaa 41168555,bebfaaab 411dd000,bf548000
+  AddBeziers 1 41238aaa,bf981555 41266800,bfd8aaaa 41266800,c0160000
+  AddBeziers 1 41266800,c043d555 41238aaa,c0663555 411dd000,c07d2000
+  AddBeziers 1 41170aaa,c08c1aaa 410daaaa,c093eaaa 4101b000,c0960000
+  AddBeziers 1 40f2b554,c03faaaa 40dff554,bfe74000 40cb2000,bf8fc000
+  AddLines 1 40d48000,befa0000
+  AddLines 1 40b6d000,3e480000
+  AddLines 1 40af0000,beaf0000
+  AddBeziers 1 4093eaaa,3ebfaaaa 407a0000,3f3b8000 40548000,3f3b8000
+  AddBeziers 1 403b8000,3f3b8000 40249555,3f11d555 400fc000,3e7a0000
+  AddBeziers 1 3ff1aaaa,bde95553 3fdac000,bf1a2aab 3fdac000,bf9c4000
+  AddBeziers 1 3fdac000,c014f555 40055555,c0505555 40354000,c0802000
+  AddBeziers 1 40526aaa,c08eb555 40709fff,c09a2aaa 4087f000,c0a28000
+  AddLines 1 408b1000,c0dde000
+  AddLines 1 4012e000,c0dac000
+  AddLines 1 40066000,c0fd2000
+  AddLines 1 408ca000,c0feb000
+  AddBeziers 1 408daaaa,c10b52aa 408f3aaa,c116c800 40915000,c121b800
+  AddLines 1 40af0000,c121b800
+  AddBeziers 1 40b96aaa,c120ad55 40ba7555,c11e9800 40b22000,c11b7800
+  AddBeziers 1 40b00aaa,c1121800 40ae7aaa,c108faaa 40ad7000,c1002000
+  AddBeziers 1 40df6fff,c101b000 410512aa,c1040800 4116c800,c1072800
+  AddLines 1 4119e800,c0ebf000
+  AddBeziers 1 41040800,c0e6baaa 40dac000,c0e31555 40abe000,c0e10000
+  AddLines 1 40a8c000,c0af0000
+  AddBeziers 1 40b75555,c0b43555 40cba555,c0b75555 40e5b000,c0b86000
+  AddLines 1 40ea6000,c0d16000
+  AddLines 1 41040800,c0ccb000
+  AddBeziers 1 4108b800,c0ca9aaa 41093d55,c0c66fff 41059800,c0c03000
+  AddLines 1 4104d000,c0b54000
+  AddBeziers 1 4114f555,c0b22000 41217555,c0a7b555 412a5000,c0960000
+  AddBeziers 1 41343555,c0823555 41392800,c0516000 41392800,c012e000
+  AddBeziers 1 41392800,bfb11556 4134baaa,bf26aaaa 412be000,bdc80000
+  AddBeziers 1 41228000,3ef9ffff 4112e000,3f652aaa 40fa0000,3f8fc000
+  EndFigure 1
+  BeginFigure 0 408ca000,c081b000
+  AddBeziers 1 40844aaa,c07b0aaa 4075d555,c06c7555 40610000,c057a000
+  AddBeziers 1 403b8000,c0322000 4028c000,c0012aaa 4028c000,bf898000
+  AddBeziers 1 4028c000,bf505555 402f0000,bf160000 403b8000,bec80000
+  AddBeziers 1 403faaaa,bea6aaaa 40480000,be960000 40548000,be960000
+  AddBeziers 1 4073c000,be960000 408b9555,bf1a2aab 409f6000,bf9c4000
+  AddBeziers 1 4094f555,c00ca000 408eb555,c0490aaa 408ca000,c081b000
+  EndFigure 1
+  BeginFigure 0 40abe000,c0915000
+  AddBeziers 1 40aceaaa,c06c7555 40b22000,c0386000 40bb8000,c0066000
+  AddBeziers 1 40cc2aaa,c0343555 40d82555,c06d8000 40df7000,c0992000
+  AddBeziers 1 40ccb000,c0992000 40bb8000,c0968555 40abe000,c0915000
+  EndFigure 1
+ hr=00000000 error=4660 calls=50
+size em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 41130000,3d800000
+  AddBeziers 1 412e5555,bdd55554 4140aaaa,bef55556 414a0000,bf880000
+  AddBeziers 1 41515554,bfc2aaaa 4154ffff,c00aaaaa 41550000,c0400000
+  AddBeziers 1 4154ffff,c07aaaaa 41515554,c0935555 414a0000,c0a20000
+  AddBeziers 1 41415555,c0b35555 41355555,c0bd5555 41260000,c0c00000
+  AddBeziers 1 411b5555,c0755555 410f5555,c0140000 41020000,bfb80000
+  AddLines 1 41080000,bf200000
+  AddLines 1 40ea0000,3e800000
+  AddLines 1 40e00000,bee00000
+  AddBeziers 1 40bd5555,3ef55553 40a00000,3f6fffff 40880000,3f700000
+  AddBeziers 1 40700000,3f6fffff 4052aaaa,3f3aaaaa 40380000,3ea00000
+  AddBeziers 1 401aaaaa,be155554 400c0000,bf455556 400c0000,bfc80000
+  AddBeziers 1 400c0000,c03eaaaa 402aaaaa,c0855555 40680000,c0a40000
+  AddBeziers 1 4086aaaa,c0b6aaaa 409a0000,c0c55555 40ae0000,c0d00000
+  AddLines 1 40b20000,c10e0000
+  AddLines 1 403c0000,c10c0000
+  AddLines 1 402c0000,c1220000
+  AddLines 1 40b40000,c1230000
+  AddBeziers 1 40b55555,c1325555 40b75555,c1410000 40ba0000,c14f0000
+  AddLines 1 40e00000,c14f0000
+  AddBeziers 1 40ed5555,c14daaaa 40eeaaaa,c14b0000 40e40000,c1470000
+  AddBeziers 1 40e15555,c13b0000 40df5555,c12f5555 40de0000,c1240000
+  AddBeziers 1 410f0000,c1260000 412a5555,c1290000 41410000,c12d0000
+  AddLines 1 41450000,c1170000
+  AddBeziers 1 41290000,c113aaaa 410c0000,c1115555 40dc0000,c1100000
+  AddLines 1 40d80000,c0e00000
+  AddBeziers 1 40eaaaaa,c0e6aaaa 41025555,c0eaaaaa 41130000,c0ec0000
+  AddLines 1 41160000,c1060000
+  AddLines 1 41290000,c1030000
+  AddBeziers 1 412f0000,c101aaaa 412faaaa,c0fdffff 412b0000,c0f60000
+  AddLines 1 412a0000,c0e80000
+  AddBeziers 1 413eaaaa,c0e40000 414eaaaa,c0d6aaaa 415a0000,c0c00000
+  AddBeziers 1 4166aaaa,c0a6aaaa 416cffff,c0860000 416d0000,c03c0000
+  AddBeziers 1 416cffff,bfe2aaaa 41675554,bf555555 415c0000,be000000
+  AddBeziers 1 41500000,3f1fffff 413c0000,3f92aaaa 41200000,3fb80000
+  EndFigure 1
+  BeginFigure 0 40b40000,c0a60000
+  AddBeziers 1 40a95555,c0a0aaaa 409d5555,c0975555 40900000,c08a0000
+  AddBeziers 1 406fffff,c063ffff 4057ffff,c0255554 40580000,bfb00000
+  AddBeziers 1 4057ffff,bf855555 405fffff,bf400000 40700000,bf000000
+  AddBeziers 1 40755555,bed55555 40800000,bec00000 40880000,bec00000
+  AddBeziers 1 409c0000,bec00000 40b2aaaa,bf455556 40cc0000,bfc80000
+  AddBeziers 1 40beaaaa,c0340000 40b6aaaa,c080aaaa 40b40000,c0a60000
+  EndFigure 1
+  BeginFigure 0 40dc0000,c0ba0000
+  AddBeziers 1 40dd5554,c0975555 40e3ffff,c06c0000 40f00000,c02c0000
+  AddBeziers 1 4102aaaa,c066aaaa 410a5555,c0980000 410f0000,c0c40000
+  AddBeziers 1 41030000,c0c40000 40f00000,c0c0aaaa 40dc0000,c0ba0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=50
+size em=42c80000
+  SetFillMode 1 error=4660
+  BeginFigure 0 4265b000,3ec80000
+  AddBeziers 1 428832aa,bf26aaaa 42968555,c03faaab 429dd000,c0d48000
+  AddBeziers 1 42a38aaa,c1181555 42a66800,c158aaaa 42a66800,c1960000
+  AddBeziers 1 42a66800,c1c3d555 42a38aaa,c1e63555 429dd000,c1fd2000
+  AddBeziers 1 42970aaa,c20c1aaa 428daaaa,c213eaaa 4281b000,c2160000
+  AddBeziers 1 4272b554,c1bfaaaa 425ff554,c1674000 424b2000,c10fc000
+  AddLines 1 42548000,c07a0000
+  AddLines 1 4236d000,3fc80000
+  AddLines 1 422f0000,c02f0000
+  AddBeziers 1 4213eaaa,403faaaa 41fa0000,40bb8000 41d48000,40bb8000
+  AddBeziers 1 41bb8000,40bb8000 41a49555,4091d555 418fc000,3ffa0000
+  AddBeziers 1 4171aaaa,bf695553 415ac000,c09a2aab 415ac000,c11c4000
+  AddBeziers 1 415ac000,c194f555 41855555,c1d05555 41b54000,c2002000
+  AddBeziers 1 41d26aaa,c20eb555 41f09fff,c21a2aaa 4207f000,c2228000
+  AddLines 1 420b1000,c25de000
+  AddLines 1 4192e000,c25ac000
+  AddLines 1 41866000,c27d2000
+  AddLines 1 420ca000,c27eb000
+  AddBeziers 1 420daaaa,c28b52aa 420f3aaa,c296c800 42115000,c2a1b800
+  AddLines 1 422f0000,c2a1b800
+  AddBeziers 1 42396aaa,c2a0ad55 423a7555,c29e9800 42322000,c29b7800
+  AddBeziers 1 42300aaa,c2921800 422e7aaa,c288faaa 422d7000,c2802000
+  AddBeziers 1 425f6fff,c281b000 428512aa,c2840800 4296c800,c2872800
+  AddLines 1 4299e800,c26bf000
+  AddBeziers 1 42840800,c266baaa 425ac000,c2631555 422be000,c2610000
+  AddLines 1 4228c000,c22f0000
+  AddBeziers 1 42375555,c2343555 424ba555,c2375555 4265b000,c2386000
+  AddLines 1 426a6000,c2516000
+  AddLines 1 42840800,c24cb000
+  AddBeziers 1 4288b800,c24a9aaa 42893d55,c2466fff 42859800,c2403000
+  AddLines 1 4284d000,c2354000
+  AddBeziers 1 4294f555,c2322000 42a17555,c227b555 42aa5000,c2160000
+  AddBeziers 1 42b43555,c2023555 42b92800,c1d16000 42b92800,c192e000
+  AddBeziers 1 42b92800,c1311556 42b4baaa,c0a6aaaa 42abe000,bf480000
+  AddBeziers 1 42a28000,4079ffff 4292e000,40e52aaa 427a0000,410fc000
+  EndFigure 1
+  BeginFigure 0 420ca000,c201b000
+  AddBeziers 1 42044aaa,c1fb0aaa 41f5d555,c1ec7555 41e10000,c1d7a000
+  AddBeziers 1 41bb8000,c1b22000 41a8c000,c1812aaa 41a8c000,c1098000
+  AddBeziers 1 41a8c000,c0d05555 41af0000,c0960000 41bb8000,c0480000
+  AddBeziers 1 41bfaaaa,c026aaaa 41c80000,c0160000 41d48000,c0160000
+  AddBeziers 1 41f3c000,c0160000 420b9555,c09a2aab 421f6000,c11c4000
+  AddBeziers 1 4214f555,c18ca000 420eb555,c1c90aaa 420ca000,c201b000
+  EndFigure 1
+  BeginFigure 0 422be000,c2115000
+  AddBeziers 1 422ceaaa,c1ec7555 42322000,c1b86000 423b8000,c1866000
+  AddBeziers 1 424c2aaa,c1b43555 42582555,c1ed8000 425f7000,c2192000
+  AddBeziers 1 424cb000,c2192000 423b8000,c2168555 422be000,c2115000
+  EndFigure 1
+ hr=00000000 error=4660 calls=50
+size em=43800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 43130000,3f800000
+  AddBeziers 1 432e5555,bfd55554 4340aaaa,c0f55556 434a0000,c1880000
+  AddBeziers 1 43515554,c1c2aaaa 4354ffff,c20aaaaa 43550000,c2400000
+  AddBeziers 1 4354ffff,c27aaaaa 43515554,c2935555 434a0000,c2a20000
+  AddBeziers 1 43415555,c2b35555 43355555,c2bd5555 43260000,c2c00000
+  AddBeziers 1 431b5555,c2755555 430f5555,c2140000 43020000,c1b80000
+  AddLines 1 43080000,c1200000
+  AddLines 1 42ea0000,40800000
+  AddLines 1 42e00000,c0e00000
+  AddBeziers 1 42bd5555,40f55553 42a00000,416fffff 42880000,41700000
+  AddBeziers 1 42700000,416fffff 4252aaaa,413aaaaa 42380000,40a00000
+  AddBeziers 1 421aaaaa,c0155554 420c0000,c1455556 420c0000,c1c80000
+  AddBeziers 1 420c0000,c23eaaaa 422aaaaa,c2855555 42680000,c2a40000
+  AddBeziers 1 4286aaaa,c2b6aaaa 429a0000,c2c55555 42ae0000,c2d00000
+  AddLines 1 42b20000,c30e0000
+  AddLines 1 423c0000,c30c0000
+  AddLines 1 422c0000,c3220000
+  AddLines 1 42b40000,c3230000
+  AddBeziers 1 42b55555,c3325555 42b75555,c3410000 42ba0000,c34f0000
+  AddLines 1 42e00000,c34f0000
+  AddBeziers 1 42ed5555,c34daaaa 42eeaaaa,c34b0000 42e40000,c3470000
+  AddBeziers 1 42e15555,c33b0000 42df5555,c32f5555 42de0000,c3240000
+  AddBeziers 1 430f0000,c3260000 432a5555,c3290000 43410000,c32d0000
+  AddLines 1 43450000,c3170000
+  AddBeziers 1 43290000,c313aaaa 430c0000,c3115555 42dc0000,c3100000
+  AddLines 1 42d80000,c2e00000
+  AddBeziers 1 42eaaaaa,c2e6aaaa 43025555,c2eaaaaa 43130000,c2ec0000
+  AddLines 1 43160000,c3060000
+  AddLines 1 43290000,c3030000
+  AddBeziers 1 432f0000,c301aaaa 432faaaa,c2fdffff 432b0000,c2f60000
+  AddLines 1 432a0000,c2e80000
+  AddBeziers 1 433eaaaa,c2e40000 434eaaaa,c2d6aaaa 435a0000,c2c00000
+  AddBeziers 1 4366aaaa,c2a6aaaa 436cffff,c2860000 436d0000,c23c0000
+  AddBeziers 1 436cffff,c1e2aaaa 43675554,c1555555 435c0000,c0000000
+  AddBeziers 1 43500000,411fffff 433c0000,4192aaaa 43200000,41b80000
+  EndFigure 1
+  BeginFigure 0 42b40000,c2a60000
+  AddBeziers 1 42a95555,c2a0aaaa 429d5555,c2975555 42900000,c28a0000
+  AddBeziers 1 426fffff,c263ffff 4257ffff,c2255554 42580000,c1b00000
+  AddBeziers 1 4257ffff,c1855555 425fffff,c1400000 42700000,c1000000
+  AddBeziers 1 42755555,c0d55555 42800000,c0c00000 42880000,c0c00000
+  AddBeziers 1 429c0000,c0c00000 42b2aaaa,c1455556 42cc0000,c1c80000
+  AddBeziers 1 42beaaaa,c2340000 42b6aaaa,c280aaaa 42b40000,c2a60000
+  EndFigure 1
+  BeginFigure 0 42dc0000,c2ba0000
+  AddBeziers 1 42dd5554,c2975555 42e3ffff,c26c0000 42f00000,c22c0000
+  AddBeziers 1 4302aaaa,c266aaaa 430a5555,c2980000 430f0000,c2c40000
+  AddBeziers 1 43030000,c2c40000 42f00000,c2c0aaaa 42dc0000,c2ba0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=50
+glyph 2893
+size em=3f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f670000,bedc0000
+  AddLines 1 3f670000,beb00000
+  AddLines 1 3da00000,beb00000
+  AddLines 1 3da00000,bedc0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=6
+size em=41400000
+  SetFillMode 1 error=4660
+  BeginFigure 0 412d4000,c0a50000
+  AddLines 1 412d4000,c0840000
+  AddLines 1 3f700000,c0840000
+  AddLines 1 3f700000,c0a50000
+  EndFigure 1
+ hr=00000000 error=4660 calls=6
+size em=41480000
+  SetFillMode 1 error=4660
+  BeginFigure 0 41347800,c0abe000
+  AddLines 1 41347800,c0898000
+  AddLines 1 3f7a0000,c0898000
+  AddLines 1 3f7a0000,c0abe000
+  EndFigure 1
+ hr=00000000 error=4660 calls=6
+size em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 41670000,c0dc0000
+  AddLines 1 41670000,c0b00000
+  AddLines 1 3fa00000,c0b00000
+  AddLines 1 3fa00000,c0dc0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=6
+size em=42c80000
+  SetFillMode 1 error=4660
+  BeginFigure 0 42b47800,c22be000
+  AddLines 1 42b47800,c2098000
+  AddLines 1 40fa0000,c2098000
+  AddLines 1 40fa0000,c22be000
+  EndFigure 1
+ hr=00000000 error=4660 calls=6
+size em=43800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 43670000,c2dc0000
+  AddLines 1 43670000,c2b00000
+  AddLines 1 41a00000,c2b00000
+  AddLines 1 41a00000,c2dc0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=6
+glyph 3
+size em=3f800000
+  SetFillMode 1 error=4660
+ hr=00000000 error=4660 calls=1
+size em=41400000
+  SetFillMode 1 error=4660
+ hr=00000000 error=4660 calls=1
+size em=41480000
+  SetFillMode 1 error=4660
+ hr=00000000 error=4660 calls=1
+size em=41800000
+  SetFillMode 1 error=4660
+ hr=00000000 error=4660 calls=1
+size em=42c80000
+  SetFillMode 1 error=4660
+ hr=00000000 error=4660 calls=1
+size em=43800000
+  SetFillMode 1 error=4660
+ hr=00000000 error=4660 calls=1
+glyph 0
+size em=3f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3e540000,bf280000
+  AddLines 1 3e540000,bd700000
+  AddLines 1 3f4c0000,bd700000
+  AddLines 1 3f4c0000,bf280000
+  EndFigure 1
+  BeginFigure 0 3e040000,bf3b0000
+  AddLines 1 3f600000,bf3b0000
+  AddLines 1 3f600000,3c800000
+  AddLines 1 3e040000,3c800000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=41400000
+  SetFillMode 1 error=4660
+  BeginFigure 0 401f0000,c0fc0000
+  AddLines 1 401f0000,bf340000
+  AddLines 1 41190000,bf340000
+  AddLines 1 41190000,c0fc0000
+  EndFigure 1
+  BeginFigure 0 3fc60000,c10c4000
+  AddLines 1 41280000,c10c4000
+  AddLines 1 41280000,3e400000
+  AddLines 1 3fc60000,3e400000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=41480000
+  SetFillMode 1 error=4660
+  BeginFigure 0 4025a000,c1034000
+  AddLines 1 4025a000,bf3b8000
+  AddLines 1 411f6000,bf3b8000
+  AddLines 1 411f6000,c1034000
+  EndFigure 1
+  BeginFigure 0 3fce4000,c1121800
+  AddLines 1 412f0000,c1121800
+  AddLines 1 412f0000,3e480000
+  AddLines 1 3fce4000,3e480000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40540000,c1280000
+  AddLines 1 40540000,bf700000
+  AddLines 1 414c0000,bf700000
+  AddLines 1 414c0000,c1280000
+  EndFigure 1
+  BeginFigure 0 40040000,c13b0000
+  AddLines 1 41600000,c13b0000
+  AddLines 1 41600000,3e800000
+  AddLines 1 40040000,3e800000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=42c80000
+  SetFillMode 1 error=4660
+  BeginFigure 0 41a5a000,c2834000
+  AddLines 1 41a5a000,c0bb8000
+  AddLines 1 429f6000,c0bb8000
+  AddLines 1 429f6000,c2834000
+  EndFigure 1
+  BeginFigure 0 414e4000,c2921800
+  AddLines 1 42af0000,c2921800
+  AddLines 1 42af0000,3fc80000
+  AddLines 1 414e4000,3fc80000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=43800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 42540000,c3280000
+  AddLines 1 42540000,c1700000
+  AddLines 1 434c0000,c1700000
+  AddLines 1 434c0000,c3280000
+  EndFigure 1
+  BeginFigure 0 42040000,c33b0000
+  AddLines 1 43600000,c33b0000
+  AddLines 1 43600000,40800000
+  AddLines 1 42040000,40800000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+run em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40920000,be000000
+  AddLines 1 40540000,be000000
+  AddLines 1 40540000,c10b0000
+  AddLines 1 40920000,c10b0000
+  EndFigure 1
+  BeginFigure 0 40920000,c1450000
+  AddLines 1 40920000,c12b0000
+  AddLines 1 40540000,c12b0000
+  AddLines 1 40540000,c1450000
+  EndFigure 1
+  BeginFigure 0 41b38000,c0dc0000
+  AddLines 1 41b38000,c0b00000
+  AddLines 1 41140000,c0b00000
+  AddLines 1 41140000,c0dc0000
+  EndFigure 1
+  BeginFigure 0 41fc0000,c0c80000
+  AddLines 1 41fc0000,c0a80000
+  AddLines 1 41c30000,c0a80000
+  AddLines 1 41c30000,c0c80000
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run advances em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40920000,be000000
+  AddLines 1 40540000,be000000
+  AddLines 1 40540000,c10b0000
+  AddLines 1 40920000,c10b0000
+  EndFigure 1
+  BeginFigure 0 40920000,c1450000
+  AddLines 1 40920000,c12b0000
+  AddLines 1 40540000,c12b0000
+  AddLines 1 40540000,c1450000
+  EndFigure 1
+  BeginFigure 0 41c38000,c0dc0000
+  AddLines 1 41c38000,c0b00000
+  AddLines 1 41340000,c0b00000
+  AddLines 1 41340000,c0dc0000
+  EndFigure 1
+  BeginFigure 0 41480000,c0c80000
+  AddLines 1 41480000,c0a80000
+  AddLines 1 40ac0000,c0a80000
+  AddLines 1 40ac0000,c0c80000
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run offsets em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40920000,be000000
+  AddLines 1 40540000,be000000
+  AddLines 1 40540000,c10b0000
+  AddLines 1 40920000,c10b0000
+  EndFigure 1
+  BeginFigure 0 40920000,c1450000
+  AddLines 1 40920000,c12b0000
+  AddLines 1 40540000,c12b0000
+  AddLines 1 40540000,c1450000
+  EndFigure 1
+  BeginFigure 0 41c38000,c11e0000
+  AddLines 1 41c38000,c1080000
+  AddLines 1 41340000,c1080000
+  AddLines 1 41340000,c11e0000
+  EndFigure 1
+  BeginFigure 0 41f80000,c0cb3333
+  AddLines 1 41f80000,c0ab3333
+  AddLines 1 41bf0000,c0ab3333
+  AddLines 1 41bf0000,c0cb3333
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run both em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40920000,be000000
+  AddLines 1 40540000,be000000
+  AddLines 1 40540000,c10b0000
+  AddLines 1 40920000,c10b0000
+  EndFigure 1
+  BeginFigure 0 40920000,c1450000
+  AddLines 1 40920000,c12b0000
+  AddLines 1 40540000,c12b0000
+  AddLines 1 40540000,c1450000
+  EndFigure 1
+  BeginFigure 0 41d38000,c11e0000
+  AddLines 1 41d38000,c1080000
+  AddLines 1 41540000,c1080000
+  AddLines 1 41540000,c11e0000
+  EndFigure 1
+  BeginFigure 0 41400000,c0cb3333
+  AddLines 1 41400000,c0ab3333
+  AddLines 1 409c0000,c0ab3333
+  AddLines 1 409c0000,c0cb3333
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run right em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 c05c0000,be000000
+  AddLines 1 c0960000,be000000
+  AddLines 1 c0960000,c10b0000
+  AddLines 1 c05c0000,c10b0000
+  EndFigure 1
+  BeginFigure 0 c05c0000,c1450000
+  AddLines 1 c05c0000,c12b0000
+  AddLines 1 c0960000,c12b0000
+  AddLines 1 c0960000,c1450000
+  EndFigure 1
+  BeginFigure 0 c1190000,c0dc0000
+  AddLines 1 c1190000,c0b00000
+  AddLines 1 c1b60000,c0b00000
+  AddLines 1 c1b60000,c0dc0000
+  EndFigure 1
+  BeginFigure 0 c1c40000,c0c80000
+  AddLines 1 c1c40000,c0a80000
+  AddLines 1 c1fd0000,c0a80000
+  AddLines 1 c1fd0000,c0c80000
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run right both em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 c05c0000,be000000
+  AddLines 1 c0960000,be000000
+  AddLines 1 c0960000,c10b0000
+  AddLines 1 c05c0000,c10b0000
+  EndFigure 1
+  BeginFigure 0 c05c0000,c1450000
+  AddLines 1 c05c0000,c12b0000
+  AddLines 1 c0960000,c12b0000
+  AddLines 1 c0960000,c1450000
+  EndFigure 1
+  BeginFigure 0 c1590000,c11e0000
+  AddLines 1 c1590000,c1080000
+  AddLines 1 c1d60000,c1080000
+  AddLines 1 c1d60000,c11e0000
+  EndFigure 1
+  BeginFigure 0 c0a00000,c0cb3333
+  AddLines 1 c0a00000,c0ab3333
+  AddLines 1 c1420000,c0ab3333
+  AddLines 1 c1420000,c0cb3333
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run side em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 415a0000,bf100000
+  AddLines 1 415a0000,3f300000
+  AddLines 1 40a20000,3f300000
+  AddLines 1 40a20000,bf100000
+  EndFigure 1
+  BeginFigure 0 3fb80000,bf100000
+  AddLines 1 40440000,bf100000
+  AddLines 1 40440000,3f300000
+  AddLines 1 3fb80000,3f300000
+  EndFigure 1
+  BeginFigure 0 41b70000,c0ce0000
+  AddLines 1 41c20000,c0ce0000
+  AddLines 1 41c20000,40d80000
+  AddLines 1 41b70000,40d80000
+  EndFigure 1
+  BeginFigure 0 421e0000,c0600000
+  AddLines 1 42220000,c0600000
+  AddLines 1 42220000,40680000
+  AddLines 1 421e0000,40680000
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run side both em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 415a0000,bf100000
+  AddLines 1 415a0000,3f300000
+  AddLines 1 40a20000,3f300000
+  AddLines 1 40a20000,bf100000
+  EndFigure 1
+  BeginFigure 0 3fb80000,bf100000
+  AddLines 1 40440000,bf100000
+  AddLines 1 40440000,3f300000
+  AddLines 1 3fb80000,3f300000
+  EndFigure 1
+  BeginFigure 0 41970000,c1170000
+  AddLines 1 41a20000,c1170000
+  AddLines 1 41a20000,40700000
+  AddLines 1 41970000,40700000
+  EndFigure 1
+  BeginFigure 0 41400000,c0666666
+  AddLines 1 41500000,c0666666
+  AddLines 1 41500000,4061999a
+  AddLines 1 41400000,4061999a
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run side right both em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 c0180000,bf100000
+  AddLines 1 c0180000,3f300000
+  AddLines 1 c12f0000,3f300000
+  AddLines 1 c12f0000,bf100000
+  EndFigure 1
+  BeginFigure 0 c1690000,bf100000
+  AddLines 1 c14f0000,bf100000
+  AddLines 1 c14f0000,3f300000
+  AddLines 1 c1690000,3f300000
+  EndFigure 1
+  BeginFigure 0 c1a90000,c1170000
+  AddLines 1 c19e0000,c1170000
+  AddLines 1 c19e0000,40700000
+  AddLines 1 c1a90000,40700000
+  EndFigure 1
+  BeginFigure 0 c1500000,c0666666
+  AddLines 1 c1400000,c0666666
+  AddLines 1 c1400000,4061999a
+  AddLines 1 c1500000,4061999a
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+none em=41800000
+ hr=00000000 error=4660 calls=0
+none null em=41800000
+ hr=00000000 error=4660 calls=0
+beyond em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40540000,c1280000
+  AddLines 1 40540000,bf700000
+  AddLines 1 414c0000,bf700000
+  AddLines 1 414c0000,c1280000
+  EndFigure 1
+  BeginFigure 0 40040000,c13b0000
+  AddLines 1 41600000,c13b0000
+  AddLines 1 41600000,3e800000
+  AddLines 1 40040000,3e800000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+wrong em=00000000
+ hr=80070057 error=4660 calls=0
+wrong em=bf800000
+ hr=80070057 error=4660 calls=0
+wrong em=7fc00000
+ hr=80070057 error=4660 calls=0
+wrong em=7f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 7f800000,ff800000
+  AddLines 1 7f800000,ff800000
+  AddLines 1 7f800000,ff800000
+  AddLines 1 7f800000,ff800000
+  EndFigure 1
+  BeginFigure 0 7f800000,ff800000
+  AddLines 1 7f800000,ff800000
+  AddLines 1 7f800000,ff800000
+  AddLines 1 7f800000,ff800000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+null sink em=41800000
+ hr=80070057 error=4660 calls=0
+null glyphs em=41800000
+ hr=80070057 error=4660 calls=0
+face 1
+glyph 16109
+size em=3f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3c400000,bc400000
+  AddLines 1 3e8e0000,bf300000
+  AddLines 1 3eb60000,bf300000
+  AddLines 1 3f1f0000,bc400000
+  AddLines 1 3f070000,bc400000
+  AddLines 1 3ee40000,be5c0000
+  AddLines 1 3e400000,be5c0000
+  AddLines 1 3dd80000,bc400000
+  EndFigure 1
+  BeginFigure 0 3ea20000,bf0f0000
+  AddLines 1 3e5c0000,be940000
+  AddLines 1 3ed60000,be940000
+  EndFigure 1
+ hr=00000000 error=4660 calls=14
+size em=41400000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3e100000,be100000
+  AddLines 1 40550000,c1040000
+  AddLines 1 40888000,c1040000
+  AddLines 1 40ee8000,be100000
+  AddLines 1 40ca8000,be100000
+  AddLines 1 40ab0000,c0250000
+  AddLines 1 40100000,c0250000
+  AddLines 1 3fa20000,be100000
+  EndFigure 1
+  BeginFigure 0 40730000,c0d68000
+  AddLines 1 40250000,c05e0000
+  AddLines 1 40a08000,c05e0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=14
+size em=41480000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3e160000,be160000
+  AddLines 1 405de000,c1098000
+  AddLines 1 408e3000,c1098000
+  AddLines 1 40f87000,be160000
+  AddLines 1 40d2f000,be160000
+  AddLines 1 40b22000,c02be000
+  AddLines 1 40160000,c02be000
+  AddLines 1 3fa8c000,be160000
+  EndFigure 1
+  BeginFigure 0 407d2000,c0df7000
+  AddLines 1 402be000,c0674000
+  AddLines 1 40a73000,c0674000
+  EndFigure 1
+ hr=00000000 error=4660 calls=14
+size em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3e400000,be400000
+  AddLines 1 408e0000,c1300000
+  AddLines 1 40b60000,c1300000
+  AddLines 1 411f0000,be400000
+  AddLines 1 41070000,be400000
+  AddLines 1 40e40000,c05c0000
+  AddLines 1 40400000,c05c0000
+  AddLines 1 3fd80000,be400000
+  EndFigure 1
+  BeginFigure 0 40a20000,c10f0000
+  AddLines 1 405c0000,c0940000
+  AddLines 1 40d60000,c0940000
+  EndFigure 1
+ hr=00000000 error=4660 calls=14
+size em=42c80000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f960000,bf960000
+  AddLines 1 41dde000,c2898000
+  AddLines 1 420e3000,c2898000
+  AddLines 1 42787000,bf960000
+  AddLines 1 4252f000,bf960000
+  AddLines 1 42322000,c1abe000
+  AddLines 1 41960000,c1abe000
+  AddLines 1 4128c000,bf960000
+  EndFigure 1
+  BeginFigure 0 41fd2000,c25f7000
+  AddLines 1 41abe000,c1e74000
+  AddLines 1 42273000,c1e74000
+  EndFigure 1
+ hr=00000000 error=4660 calls=14
+size em=43800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40400000,c0400000
+  AddLines 1 428e0000,c3300000
+  AddLines 1 42b60000,c3300000
+  AddLines 1 431f0000,c0400000
+  AddLines 1 43070000,c0400000
+  AddLines 1 42e40000,c25c0000
+  AddLines 1 42400000,c25c0000
+  AddLines 1 41d80000,c0400000
+  EndFigure 1
+  BeginFigure 0 42a20000,c30f0000
+  AddLines 1 425c0000,c2940000
+  AddLines 1 42d60000,c2940000
+  EndFigure 1
+ hr=00000000 error=4660 calls=14
+glyph 16141
+size em=3f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3d600000,bea40000
+  AddBeziers 1 3d800000,beb6aaaa 3da2aaaa,bec6aaaa 3dd80000,bed40000
+  AddBeziers 1 3e095555,bee2aaaa 3e340000,bee9ffff 3e6c0000,beea0000
+  AddBeziers 1 3e975555,bee9ffff 3eaf5555,bee2aaaa 3ebe0000,bed40000
+  AddBeziers 1 3ecb5554,bec6aaaa 3ed1ffff,beb75555 3ed20000,bea60000
+  AddLines 1 3ed20000,bda00000
+  AddBeziers 1 3ed1ffff,bd4aaaaa 3ed75554,bcdfffff 3ee20000,bc400000
+  AddLines 1 3eb20000,bc400000
+  AddBeziers 1 3eacaaaa,bcb55555 3eaa0000,bd200000 3eaa0000,bd800000
+  AddBeziers 1 3e960000,bcc00000 3e795555,bb800000 3e3c0000,bb800000
+  AddBeziers 1 3e095555,bb800000 3dc55555,bc8aaaab 3d900000,bd300000
+  AddBeziers 1 3d400000,bd87ffff 3d100000,bdc00000 3d100000,be000000
+  AddBeziers 1 3d100000,be255555 3d400000,be440000 3d900000,be5c0000
+  AddBeziers 1 3dc55555,be76aaaa 3e080000,be840000 3e380000,be880000
+  AddBeziers 1 3e580000,be8aaaaa 3e740000,be8e0000 3e860000,be920000
+  AddBeziers 1 3e975555,be960000 3ea35555,be9a0000 3eaa0000,be9e0000
+  AddBeziers 1 3eaa0000,bea8aaaa 3ea60000,beb20000 3e9e0000,beba0000
+  AddBeziers 1 3e960000,bec1ffff 3e8aaaaa,bec5ffff 3e780000,bec60000
+  AddBeziers 1 3e52aaaa,bec5ffff 3e380000,bec1ffff 3e280000,beba0000
+  AddBeziers 1 3e1d5555,beb4aaaa 3e155555,bead5555 3e100000,bea40000
+  EndFigure 1
+  BeginFigure 0 3eaa0000,be700000
+  AddBeziers 1 3ea20000,be6aaaaa 3e9aaaaa,be66aaaa 3e940000,be640000
+  AddBeziers 1 3e7aaaaa,be595555 3e57ffff,be515555 3e400000,be4c0000
+  AddBeziers 1 3e2aaaaa,be46aaaa 3e1aaaaa,be3eaaaa 3e100000,be340000
+  AddBeziers 1 3e02aaaa,be26aaaa 3df80000,be180000 3df80000,be080000
+  AddBeziers 1 3df80000,bdeaaaaa 3e02aaaa,bdcaaaaa 3e100000,bdb00000
+  AddBeziers 1 3e180000,bda00000 3e295555,bd980000 3e440000,bd980000
+  AddBeziers 1 3e715554,bd980000 3e8b5555,bdb55555 3e9a0000,bdf00000
+  AddBeziers 1 3ea35555,be0aaaaa 3ea8aaaa,be180000 3eaa0000,be200000
+  EndFigure 1
+ hr=00000000 error=4660 calls=32
+size em=41400000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f280000,c0760000
+  AddBeziers 1 3f3fffff,c0890000 3f73ffff,c0950000 3fa20000,c09f0000
+  AddBeziers 1 3fcdffff,c0aa0000 40070000,c0af8000 40310000,c0af8000
+  AddBeziers 1 4062ffff,c0af8000 40838000,c0aa0000 408e8000,c09f0000
+  AddBeziers 1 40988000,c0950000 409d8000,c0898000 409d8000,c0790000
+  AddLines 1 409d8000,bf700000
+  AddBeziers 1 409d8000,bf180000 40a18000,bea7ffff 40a98000,be100000
+  AddLines 1 40858000,be100000
+  AddBeziers 1 40818000,be880000 407effff,bef00000 407f0000,bf400000
+  AddBeziers 1 4060ffff,be900000 403affff,bd400000 400d0000,bd400000
+  AddBeziers 1 3fce0000,bd400000 3f940000,be500000 3f580000,bf040000
+  AddBeziers 1 3f100000,bf4bffff 3ed7ffff,bf900000 3ed80000,bfc00000
+  AddBeziers 1 3ed7ffff,bff7ffff 3f100000,c0130000 3f580000,c0250000
+  AddBeziers 1 3f940000,c038ffff 3fcc0000,c045ffff 400a0000,c04c0000
+  AddBeziers 1 40220000,c04fffff 40370000,c054ffff 40490000,c05b0000
+  AddBeziers 1 4062ffff,c060ffff 4074ffff,c066ffff 407f0000,c06d0000
+  AddBeziers 1 407effff,c07cffff 4078ffff,c0858000 406d0000,c08b8000
+  AddBeziers 1 4060ffff,c0918000 404fffff,c0948000 403a0000,c0948000
+  AddBeziers 1 401e0000,c0948000 400a0000,c0918000 3ffc0000,c08b8000
+  AddBeziers 1 3febffff,c0878000 3fdfffff,c0820000 3fd80000,c0760000
+  EndFigure 1
+  BeginFigure 0 407f0000,c0340000
+  AddBeziers 1 4072ffff,c0300000 4067ffff,c02d0000 405e0000,c02b0000
+  AddBeziers 1 403c0000,c0230000 40220000,c01d0000 40100000,c0190000
+  AddBeziers 1 3fffffff,c0150000 3fe7ffff,c00f0000 3fd80000,c0070000
+  AddBeziers 1 3fc40000,bff9ffff 3fba0000,bfe3ffff 3fba0000,bfcc0000
+  AddBeziers 1 3fba0000,bfb00000 3fc40000,bf980000 3fd80000,bf840000
+  AddBeziers 1 3fe3ffff,bf6fffff 3ffdffff,bf63ffff 40130000,bf640000
+  AddBeziers 1 4034ffff,bf63ffff 4050ffff,bf880000 40670000,bfb40000
+  AddBeziers 1 4074ffff,bfcfffff 407cffff,bfe3ffff 407f0000,bff00000
+  EndFigure 1
+ hr=00000000 error=4660 calls=32
+size em=41480000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f2f0000,c0802000
+  AddBeziers 1 3f480000,c08eb555 3f7e2aaa,c09b3555 3fa8c000,c0a5a000
+  AddBeziers 1 3fd69555,c0b11555 400ca000,c0b6d000 40386000,c0b6d000
+  AddBeziers 1 406c7554,c0b6d000 4088faaa,c0b11555 40947000,c0a5a000
+  AddBeziers 1 409edaaa,c09b3555 40a41000,c08f3aaa 40a41000,c081b000
+  AddLines 1 40a41000,bf7a0000
+  AddBeziers 1 40a41000,bf1e5555 40a83aaa,beaeffff 40b09000,be160000
+  AddLines 1 408b1000,be160000
+  AddBeziers 1 4086e555,be8daaaa 4084d000,befa0000 4084d000,bf480000
+  AddBeziers 1 406a6000,be960001 4042caaa,bd480000 4012e000,bd480000
+  AddBeziers 1 3fd69555,bd480000 3f9a2aaa,be58aaab 3f610000,bf098000
+  AddBeziers 1 3f160000,bf548000 3ee0ffff,bf960000 3ee10000,bfc80000
+  AddBeziers 1 3ee0ffff,c0012aaa 3f160000,c0192000 3f610000,c02be000
+  AddBeziers 1 3f9a2aaa,c040b555 3fd48000,c04e4000 400fc000,c0548000
+  AddBeziers 1 4028c000,c058aaaa 403ea000,c05de000 40516000,c0642000
+  AddBeziers 1 406c7555,c06a6000 407f3555,c070a000 4084d000,c076e000
+  AddBeziers 1 4084d000,c083c555 4081b000,c08b1000 4076e000,c0915000
+  AddBeziers 1 406a6000,c0979000 4058aaaa,c09ab000 4041c000,c09ab000
+  AddBeziers 1 40249555,c09ab000 400fc000,c0979000 40034000,c0915000
+  AddBeziers 1 3ff5d555,c08d2555 3fe95555,c0876aaa 3fe10000,c0802000
+  EndFigure 1
+  BeginFigure 0 4084d000,c03b8000
+  AddBeziers 1 407d2000,c0375555 4071aaaa,c0343555 40674000,c0322000
+  AddBeziers 1 4043d555,c029caaa 4028c000,c0238aaa 40160000,c01f6000
+  AddBeziers 1 40055555,c01b3555 3ff1aaaa,c014f555 3fe10000,c00ca000
+  AddBeziers 1 3fcc2aaa,c0023555 3fc1c000,bfed8000 3fc1c000,bfd48000
+  AddBeziers 1 3fc1c000,bfb75555 3fcc2aaa,bf9e5555 3fe10000,bf898000
+  AddBeziers 1 3fed7fff,bf7a0000 40044aaa,bf6d8000 40192000,bf6d8000
+  AddBeziers 1 403c8aaa,bf6d8000 4059b554,bf8daaaa 4070a000,bfbb8000
+  AddBeziers 1 407f3554,bfd8aaaa 4083c555,bfed8000 4084d000,bffa0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=32
+size em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f600000,c0a40000
+  AddBeziers 1 3f800000,c0b6aaaa 3fa2aaaa,c0c6aaaa 3fd80000,c0d40000
+  AddBeziers 1 40095555,c0e2aaaa 40340000,c0e9ffff 406c0000,c0ea0000
+  AddBeziers 1 40975555,c0e9ffff 40af5555,c0e2aaaa 40be0000,c0d40000
+  AddBeziers 1 40cb5554,c0c6aaaa 40d1ffff,c0b75555 40d20000,c0a60000
+  AddLines 1 40d20000,bfa00000
+  AddBeziers 1 40d1ffff,bf4aaaaa 40d75554,bedfffff 40e20000,be400000
+  AddLines 1 40b20000,be400000
+  AddBeziers 1 40acaaaa,beb55555 40aa0000,bf200000 40aa0000,bf800000
+  AddBeziers 1 40960000,bec00000 40795555,bd800000 403c0000,bd800000
+  AddBeziers 1 40095555,bd800000 3fc55555,be8aaaab 3f900000,bf300000
+  AddBeziers 1 3f400000,bf87ffff 3f100000,bfc00000 3f100000,c0000000
+  AddBeziers 1 3f100000,c0255555 3f400000,c0440000 3f900000,c05c0000
+  AddBeziers 1 3fc55555,c076aaaa 40080000,c0840000 40380000,c0880000
+  AddBeziers 1 40580000,c08aaaaa 40740000,c08e0000 40860000,c0920000
+  AddBeziers 1 40975555,c0960000 40a35555,c09a0000 40aa0000,c09e0000
+  AddBeziers 1 40aa0000,c0a8aaaa 40a60000,c0b20000 409e0000,c0ba0000
+  AddBeziers 1 40960000,c0c1ffff 408aaaaa,c0c5ffff 40780000,c0c60000
+  AddBeziers 1 4052aaaa,c0c5ffff 40380000,c0c1ffff 40280000,c0ba0000
+  AddBeziers 1 401d5555,c0b4aaaa 40155555,c0ad5555 40100000,c0a40000
+  EndFigure 1
+  BeginFigure 0 40aa0000,c0700000
+  AddBeziers 1 40a20000,c06aaaaa 409aaaaa,c066aaaa 40940000,c0640000
+  AddBeziers 1 407aaaaa,c0595555 4057ffff,c0515555 40400000,c04c0000
+  AddBeziers 1 402aaaaa,c046aaaa 401aaaaa,c03eaaaa 40100000,c0340000
+  AddBeziers 1 4002aaaa,c026aaaa 3ff80000,c0180000 3ff80000,c0080000
+  AddBeziers 1 3ff80000,bfeaaaaa 4002aaaa,bfcaaaaa 40100000,bfb00000
+  AddBeziers 1 40180000,bfa00000 40295555,bf980000 40440000,bf980000
+  AddBeziers 1 40715554,bf980000 408b5555,bfb55555 409a0000,bff00000
+  AddBeziers 1 40a35555,c00aaaaa 40a8aaaa,c0180000 40aa0000,c0200000
+  EndFigure 1
+ hr=00000000 error=4660 calls=32
+size em=42c80000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40af0000,c2002000
+  AddBeziers 1 40c80000,c20eb555 40fe2aaa,c21b3555 4128c000,c225a000
+  AddBeziers 1 41569555,c2311555 418ca000,c236d000 41b86000,c236d000
+  AddBeziers 1 41ec7554,c236d000 4208faaa,c2311555 42147000,c225a000
+  AddBeziers 1 421edaaa,c21b3555 42241000,c20f3aaa 42241000,c201b000
+  AddLines 1 42241000,c0fa0000
+  AddBeziers 1 42241000,c09e5555 42283aaa,c02effff 42309000,bf960000
+  AddLines 1 420b1000,bf960000
+  AddBeziers 1 4206e555,c00daaaa 4204d000,c07a0000 4204d000,c0c80000
+  AddBeziers 1 41ea6000,c0160001 41c2caaa,bec80000 4192e000,bec80000
+  AddBeziers 1 41569555,bec80000 411a2aaa,bfd8aaab 40e10000,c0898000
+  AddBeziers 1 40960000,c0d48000 4060ffff,c1160000 40610000,c1480000
+  AddBeziers 1 4060ffff,c1812aaa 40960000,c1992000 40e10000,c1abe000
+  AddBeziers 1 411a2aaa,c1c0b555 41548000,c1ce4000 418fc000,c1d48000
+  AddBeziers 1 41a8c000,c1d8aaaa 41bea000,c1dde000 41d16000,c1e42000
+  AddBeziers 1 41ec7555,c1ea6000 41ff3555,c1f0a000 4204d000,c1f6e000
+  AddBeziers 1 4204d000,c203c555 4201b000,c20b1000 41f6e000,c2115000
+  AddBeziers 1 41ea6000,c2179000 41d8aaaa,c21ab000 41c1c000,c21ab000
+  AddBeziers 1 41a49555,c21ab000 418fc000,c2179000 41834000,c2115000
+  AddBeziers 1 4175d555,c20d2555 41695555,c2076aaa 41610000,c2002000
+  EndFigure 1
+  BeginFigure 0 4204d000,c1bb8000
+  AddBeziers 1 41fd2000,c1b75555 41f1aaaa,c1b43555 41e74000,c1b22000
+  AddBeziers 1 41c3d555,c1a9caaa 41a8c000,c1a38aaa 41960000,c19f6000
+  AddBeziers 1 41855555,c19b3555 4171aaaa,c194f555 41610000,c18ca000
+  AddBeziers 1 414c2aaa,c1823555 4141c000,c16d8000 4141c000,c1548000
+  AddBeziers 1 4141c000,c1375555 414c2aaa,c11e5555 41610000,c1098000
+  AddBeziers 1 416d7fff,c0fa0000 41844aaa,c0ed8000 41992000,c0ed8000
+  AddBeziers 1 41bc8aaa,c0ed8000 41d9b554,c10daaaa 41f0a000,c13b8000
+  AddBeziers 1 41ff3554,c158aaaa 4203c555,c16d8000 4204d000,c17a0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=32
+size em=43800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 41600000,c2a40000
+  AddBeziers 1 41800000,c2b6aaaa 41a2aaaa,c2c6aaaa 41d80000,c2d40000
+  AddBeziers 1 42095555,c2e2aaaa 42340000,c2e9ffff 426c0000,c2ea0000
+  AddBeziers 1 42975555,c2e9ffff 42af5555,c2e2aaaa 42be0000,c2d40000
+  AddBeziers 1 42cb5554,c2c6aaaa 42d1ffff,c2b75555 42d20000,c2a60000
+  AddLines 1 42d20000,c1a00000
+  AddBeziers 1 42d1ffff,c14aaaaa 42d75554,c0dfffff 42e20000,c0400000
+  AddLines 1 42b20000,c0400000
+  AddBeziers 1 42acaaaa,c0b55555 42aa0000,c1200000 42aa0000,c1800000
+  AddBeziers 1 42960000,c0c00000 42795555,bf800000 423c0000,bf800000
+  AddBeziers 1 42095555,bf800000 41c55555,c08aaaab 41900000,c1300000
+  AddBeziers 1 41400000,c187ffff 41100000,c1c00000 41100000,c2000000
+  AddBeziers 1 41100000,c2255555 41400000,c2440000 41900000,c25c0000
+  AddBeziers 1 41c55555,c276aaaa 42080000,c2840000 42380000,c2880000
+  AddBeziers 1 42580000,c28aaaaa 42740000,c28e0000 42860000,c2920000
+  AddBeziers 1 42975555,c2960000 42a35555,c29a0000 42aa0000,c29e0000
+  AddBeziers 1 42aa0000,c2a8aaaa 42a60000,c2b20000 429e0000,c2ba0000
+  AddBeziers 1 42960000,c2c1ffff 428aaaaa,c2c5ffff 42780000,c2c60000
+  AddBeziers 1 4252aaaa,c2c5ffff 42380000,c2c1ffff 42280000,c2ba0000
+  AddBeziers 1 421d5555,c2b4aaaa 42155555,c2ad5555 42100000,c2a40000
+  EndFigure 1
+  BeginFigure 0 42aa0000,c2700000
+  AddBeziers 1 42a20000,c26aaaaa 429aaaaa,c266aaaa 42940000,c2640000
+  AddBeziers 1 427aaaaa,c2595555 4257ffff,c2515555 42400000,c24c0000
+  AddBeziers 1 422aaaaa,c246aaaa 421aaaaa,c23eaaaa 42100000,c2340000
+  AddBeziers 1 4202aaaa,c226aaaa 41f80000,c2180000 41f80000,c2080000
+  AddBeziers 1 41f80000,c1eaaaaa 4202aaaa,c1caaaaa 42100000,c1b00000
+  AddBeziers 1 42180000,c1a00000 42295555,c1980000 42440000,c1980000
+  AddBeziers 1 42715554,c1980000 428b5555,c1b55555 429a0000,c1f00000
+  AddBeziers 1 42a35555,c20aaaaa 42a8aaaa,c2180000 42aa0000,c2200000
+  EndFigure 1
+ hr=00000000 error=4660 calls=32
+glyph 16149
+size em=3f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3d880000,bf2d0000
+  AddLines 1 3e140000,bf2d0000
+  AddLines 1 3e140000,bf130000
+  AddLines 1 3d880000,bf130000
+  EndFigure 1
+  BeginFigure 0 3d880000,bee60000
+  AddLines 1 3e140000,bee60000
+  AddLines 1 3e140000,bc400000
+  AddLines 1 3d880000,bc400000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=41400000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f4c0000,c101c000
+  AddLines 1 3fde0000,c101c000
+  AddLines 1 3fde0000,c0dc8000
+  AddLines 1 3f4c0000,c0dc8000
+  EndFigure 1
+  BeginFigure 0 3f4c0000,c0ac8000
+  AddLines 1 3fde0000,c0ac8000
+  AddLines 1 3fde0000,be100000
+  AddLines 1 3f4c0000,be100000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=41480000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f548000,c1072800
+  AddLines 1 3fe74000,c1072800
+  AddLines 1 3fe74000,c0e5b000
+  AddLines 1 3f548000,c0e5b000
+  EndFigure 1
+  BeginFigure 0 3f548000,c0b3b000
+  AddLines 1 3fe74000,c0b3b000
+  AddLines 1 3fe74000,be160000
+  AddLines 1 3f548000,be160000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f880000,c12d0000
+  AddLines 1 40140000,c12d0000
+  AddLines 1 40140000,c1130000
+  AddLines 1 3f880000,c1130000
+  EndFigure 1
+  BeginFigure 0 3f880000,c0e60000
+  AddLines 1 40140000,c0e60000
+  AddLines 1 40140000,be400000
+  AddLines 1 3f880000,be400000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=42c80000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40d48000,c2872800
+  AddLines 1 41674000,c2872800
+  AddLines 1 41674000,c265b000
+  AddLines 1 40d48000,c265b000
+  EndFigure 1
+  BeginFigure 0 40d48000,c233b000
+  AddLines 1 41674000,c233b000
+  AddLines 1 41674000,bf960000
+  AddLines 1 40d48000,bf960000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=43800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 41880000,c32d0000
+  AddLines 1 42140000,c32d0000
+  AddLines 1 42140000,c3130000
+  AddLines 1 41880000,c3130000
+  EndFigure 1
+  BeginFigure 0 41880000,c2e60000
+  AddLines 1 42140000,c2e60000
+  AddLines 1 42140000,c0400000
+  AddLines 1 41880000,c0400000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+glyph 18130
+size em=3f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f040000,3b800000
+  AddBeziers 1 3f1f5555,bbd55554 3f31aaaa,bcf55556 3f3b0000,bd880000
+  AddBeziers 1 3f425554,bdc2aaaa 3f45ffff,be0aaaaa 3f460000,be400000
+  AddBeziers 1 3f45ffff,be7aaaaa 3f425554,be935555 3f3b0000,bea20000
+  AddBeziers 1 3f325555,beb35555 3f265555,bebd5555 3f170000,bec00000
+  AddBeziers 1 3f0c5555,be755555 3f005555,be140000 3ee60000,bdb80000
+  AddLines 1 3ef20000,bd200000
+  AddLines 1 3ecc0000,3c800000
+  AddLines 1 3ec20000,bce00000
+  AddBeziers 1 3e9f5556,3cf55553 3e820000,3d6fffff 3e540000,3d700000
+  AddBeziers 1 3e340000,3d6fffff 3e16aaaa,3d3aaaaa 3df80000,3ca00000
+  AddBeziers 1 3dbd5555,bc155554 3da00000,bd455556 3da00000,bdc80000
+  AddBeziers 1 3da00000,be3eaaaa 3ddd5555,be855555 3e2c0000,bea40000
+  AddBeziers 1 3e515554,beb6aaaa 3e77ffff,bec55555 3e900000,bed00000
+  AddLines 1 3e940000,bf0e0000
+  AddLines 1 3e000000,bf0c0000
+  AddLines 1 3de00000,bf220000
+  AddLines 1 3e960000,bf230000
+  AddBeziers 1 3e975555,bf325555 3e995555,bf410000 3e9c0000,bf4f0000
+  AddLines 1 3ec20000,bf4f0000
+  AddBeziers 1 3ecf5555,bf4daaaa 3ed0aaaa,bf4b0000 3ec60000,bf470000
+  AddBeziers 1 3ec35555,bf3b0000 3ec15555,bf2f5555 3ec00000,bf240000
+  AddBeziers 1 3effffff,bf260000 3f1b5555,bf290000 3f320000,bf2d0000
+  AddLines 1 3f360000,bf170000
+  AddBeziers 1 3f1a0000,bf13aaaa 3efa0000,bf115555 3ebe0000,bf100000
+  AddLines 1 3eba0000,bee00000
+  AddBeziers 1 3eccaaaa,bee6aaaa 3ee6aaaa,beeaaaaa 3f040000,beec0000
+  AddLines 1 3f070000,bf060000
+  AddLines 1 3f1a0000,bf030000
+  AddBeziers 1 3f200000,bf01aaaa 3f20aaaa,befdffff 3f1c0000,bef60000
+  AddLines 1 3f1b0000,bee80000
+  AddBeziers 1 3f2faaaa,bee40000 3f3faaaa,bed6aaaa 3f4b0000,bec00000
+  AddBeziers 1 3f57aaaa,bea6aaaa 3f5dffff,be860000 3f5e0000,be3c0000
+  AddBeziers 1 3f5dffff,bde2aaaa 3f585554,bd555555 3f4d0000,bc000000
+  AddBeziers 1 3f410000,3d1fffff 3f2d0000,3d92aaaa 3f110000,3db80000
+  EndFigure 1
+  BeginFigure 0 3e960000,bea60000
+  AddBeziers 1 3e8b5555,bea0aaaa 3e7eaaaa,be975555 3e640000,be8a0000
+  AddBeziers 1 3e340000,be63ffff 3e1c0000,be255554 3e1c0000,bdb00000
+  AddBeziers 1 3e1c0000,bd855555 3e240000,bd400000 3e340000,bd000000
+  AddBeziers 1 3e395555,bcd55555 3e440000,bcc00000 3e540000,bcc00000
+  AddBeziers 1 3e7c0000,bcc00000 3e94aaaa,bd455556 3eae0000,bdc80000
+  AddBeziers 1 3ea0aaaa,be340000 3e98aaaa,be80aaaa 3e960000,bea60000
+  EndFigure 1
+  BeginFigure 0 3ebe0000,beba0000
+  AddBeziers 1 3ebf5555,be975555 3ec60000,be6c0000 3ed20000,be2c0000
+  AddBeziers 1 3ee75555,be66aaaa 3ef6aaaa,be980000 3f000000,bec40000
+  AddBeziers 1 3ee80000,bec40000 3ed20000,bec0aaaa 3ebe0000,beba0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=50
+size em=41400000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40c60000,3d400000
+  AddBeziers 1 40eeffff,bd9fffff 41054000,beb80000 410c4000,bf4c0000
+  AddBeziers 1 4111c000,bf920000 41148000,bfd00000 41148000,c0100000
+  AddBeziers 1 41148000,c03bffff 4111c000,c05cffff 410c4000,c0730000
+  AddBeziers 1 4105c000,c0868000 40f97fff,c08e0000 40e28000,c0900000
+  AddBeziers 1 40d27fff,c0380000 40c07fff,bfddffff 40ac8000,bf8a0000
+  AddLines 1 40b58000,bef00000
+  AddLines 1 40990000,3e400000
+  AddLines 1 40918000,bea80000
+  AddBeziers 1 406effff,3eb7ffff 4042ffff,3f340000 401f0000,3f340000
+  AddBeziers 1 40070000,3f340000 3fe1ffff,3f0c0000 3fba0000,3e700000
+  AddBeziers 1 3f8e0000,bddffffe 3f6fffff,bf140000 3f700000,bf960000
+  AddBeziers 1 3f6fffff,c00f0000 3fa60000,c0480000 40010000,c0760000
+  AddBeziers 1 401d0000,c0890000 403a0000,c0940000 40580000,c09c0000
+  AddLines 1 405e0000,c0d50000
+  AddLines 1 3fc00000,c0d20000
+  AddLines 1 3fa80000,c0f30000
+  AddLines 1 40610000,c0f48000
+  AddBeziers 1 4062ffff,c105c000 4065ffff,c110c000 406a0000,c11b4000
+  AddLines 1 40918000,c11b4000
+  AddBeziers 1 409b8000,c11a4000 409c8000,c1184000 40948000,c1154000
+  AddBeziers 1 40928000,c10c4000 40910000,c1038000 40900000,c0f60000
+  AddBeziers 1 40bfffff,c0f8ffff 40e8ffff,c0fd7fff 41058000,c101c000
+  AddLines 1 41088000,c0e28000
+  AddBeziers 1 40e6ffff,c0dd7fff 40bb7fff,c0d9ffff 408e8000,c0d80000
+  AddLines 1 408b8000,c0a80000
+  AddBeziers 1 40998000,c0ad0000 40ad0000,c0b00000 40c60000,c0b10000
+  AddLines 1 40ca8000,c0c90000
+  AddLines 1 40e70000,c0c48000
+  AddBeziers 1 40efffff,c0c27fff 40f0ffff,c0be7fff 40ea0000,c0b88000
+  AddLines 1 40e88000,c0ae0000
+  AddBeziers 1 4103c000,c0ab0000 410fc000,c0a10000 41184000,c0900000
+  AddBeziers 1 4121c000,c079ffff 41268000,c048ffff 41268000,c00d0000
+  AddBeziers 1 41268000,bfaa0000 41224000,bf1fffff 4119c000,bdc00000
+  AddBeziers 1 4110c000,3eefffff 4101c000,3f5c0000 40d98000,3f8a0000
+  EndFigure 1
+  BeginFigure 0 40610000,c0790000
+  AddBeziers 1 4050ffff,c070ffff 403effff,c062ffff 402b0000,c04f0000
+  AddBeziers 1 40070000,c02b0000 3fe9ffff,bff7ffff 3fea0000,bf840000
+  AddBeziers 1 3fe9ffff,bf480000 3ff5ffff,bf100000 40070000,bec00000
+  AddBeziers 1 400b0000,bea00000 40130000,be900000 401f0000,be900000
+  AddBeziers 1 403cffff,be900000 405effff,bf140000 40828000,bf960000
+  AddBeziers 1 4070ffff,c0070000 4064ffff,c0410000 40610000,c0790000
+  EndFigure 1
+  BeginFigure 0 408e8000,c08b8000
+  AddBeziers 1 408f8000,c062ffff 40948000,c030ffff 409d8000,c0010000
+  AddBeziers 1 40ad8000,c02cffff 40b90000,c063ffff 40c00000,c0930000
+  AddBeziers 1 40ae0000,c0930000 409d8000,c0908000 408e8000,c08b8000
+  EndFigure 1
+ hr=00000000 error=4660 calls=50
+size em=41480000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40ce4000,3d480000
+  AddBeziers 1 40f8f555,bda6aaaa 410acd55,bebfaaab 41121800,bf548000
+  AddBeziers 1 4117d2aa,bf981555 411ab000,bfd8aaaa 411ab000,c0160000
+  AddBeziers 1 411ab000,c043d555 4117d2aa,c0663555 41121800,c07d2000
+  AddBeziers 1 410b52aa,c08c1aaa 4101f2aa,c093eaaa 40ebf000,c0960000
+  AddBeziers 1 40db4554,c03faaaa 40c88554,bfe74000 40b3b000,bf8fc000
+  AddLines 1 40bd1000,befa0000
+  AddLines 1 409f6000,3e480000
+  AddLines 1 40979000,beaf0000
+  AddBeziers 1 4078f555,3ebfaaaa 404b2000,3f3b8000 4025a000,3f3b8000
+  AddBeziers 1 400ca000,3f3b8000 3feb6aaa,3f11d555 3fc1c000,3e7a0000
+  AddBeziers 1 3f93eaaa,bde95553 3f7a0000,bf1a2aab 3f7a0000,bf9c4000
+  AddBeziers 1 3f7a0000,c014f555 3faceaaa,c0505555 40066000,c0802000
+  AddBeziers 1 40238aaa,c08eb555 4041c000,c09a2aaa 40610000,c0a28000
+  AddLines 1 40674000,c0dde000
+  AddLines 1 3fc80000,c0dac000
+  AddLines 1 3faf0000,c0fd2000
+  AddLines 1 406a6000,c0feb000
+  AddBeziers 1 406c7555,c10b52aa 406f9555,c116c800 4073c000,c121b800
+  AddLines 1 40979000,c121b800
+  AddBeziers 1 40a1faaa,c120ad55 40a30555,c11e9800 409ab000,c11b7800
+  AddBeziers 1 40989aaa,c1121800 40970aaa,c108faaa 40960000,c1002000
+  AddBeziers 1 40c7ffff,c101b000 40f2b554,c1040800 410b1000,c1072800
+  AddLines 1 410e3000,c0ebf000
+  AddBeziers 1 40f0a000,c0e6baaa 40c35000,c0e31555 40947000,c0e10000
+  AddLines 1 40915000,c0af0000
+  AddBeziers 1 409fe555,c0b43555 40b43555,c0b75555 40ce4000,c0b86000
+  AddLines 1 40d2f000,c0d16000
+  AddLines 1 40f0a000,c0ccb000
+  AddBeziers 1 40fa0000,c0ca9aaa 40fb0aaa,c0c66fff 40f3c000,c0c03000
+  AddLines 1 40f23000,c0b54000
+  AddBeziers 1 41093d55,c0b22000 4115bd55,c0a7b555 411e9800,c0960000
+  AddBeziers 1 41287d55,c0823555 412d7000,c0516000 412d7000,c012e000
+  AddBeziers 1 412d7000,bfb11556 412902aa,bf26aaaa 41202800,bdc80000
+  AddBeziers 1 4116c800,3ef9ffff 41072800,3f652aaa 40e29000,3f8fc000
+  EndFigure 1
+  BeginFigure 0 406a6000,c081b000
+  AddBeziers 1 4059b555,c07b0aaa 4046f555,c06c7555 40322000,c057a000
+  AddBeziers 1 400ca000,c0322000 3ff3bfff,c0012aaa 3ff3c000,bf898000
+  AddBeziers 1 3ff3bfff,bf505555 40002000,bf160000 400ca000,bec80000
+  AddBeziers 1 4010caaa,bea6aaaa 40192000,be960000 4025a000,be960000
+  AddBeziers 1 4044e000,be960000 40684aaa,bf1a2aab 4087f000,bf9c4000
+  AddBeziers 1 407b0aaa,c00ca000 406e8aaa,c0490aaa 406a6000,c081b000
+  EndFigure 1
+  BeginFigure 0 40947000,c0915000
+  AddBeziers 1 40957aaa,c06c7555 409ab000,c0386000 40a41000,c0066000
+  AddBeziers 1 40b4baaa,c0343555 40c0b555,c06d8000 40c80000,c0992000
+  AddBeziers 1 40b54000,c0992000 40a41000,c0968555 40947000,c0915000
+  EndFigure 1
+ hr=00000000 error=4660 calls=50
+size em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 41040000,3d800000
+  AddBeziers 1 411f5555,bdd55554 4131aaaa,bef55556 413b0000,bf880000
+  AddBeziers 1 41425554,bfc2aaaa 4145ffff,c00aaaaa 41460000,c0400000
+  AddBeziers 1 4145ffff,c07aaaaa 41425554,c0935555 413b0000,c0a20000
+  AddBeziers 1 41325555,c0b35555 41265555,c0bd5555 41170000,c0c00000
+  AddBeziers 1 410c5555,c0755555 41005555,c0140000 40e60000,bfb80000
+  AddLines 1 40f20000,bf200000
+  AddLines 1 40cc0000,3e800000
+  AddLines 1 40c20000,bee00000
+  AddBeziers 1 409f5556,3ef55553 40820000,3f6fffff 40540000,3f700000
+  AddBeziers 1 40340000,3f6fffff 4016aaaa,3f3aaaaa 3ff80000,3ea00000
+  AddBeziers 1 3fbd5555,be155554 3fa00000,bf455556 3fa00000,bfc80000
+  AddBeziers 1 3fa00000,c03eaaaa 3fdd5555,c0855555 402c0000,c0a40000
+  AddBeziers 1 40515554,c0b6aaaa 4077ffff,c0c55555 40900000,c0d00000
+  AddLines 1 40940000,c10e0000
+  AddLines 1 40000000,c10c0000
+  AddLines 1 3fe00000,c1220000
+  AddLines 1 40960000,c1230000
+  AddBeziers 1 40975555,c1325555 40995555,c1410000 409c0000,c14f0000
+  AddLines 1 40c20000,c14f0000
+  AddBeziers 1 40cf5555,c14daaaa 40d0aaaa,c14b0000 40c60000,c1470000
+  AddBeziers 1 40c35555,c13b0000 40c15555,c12f5555 40c00000,c1240000
+  AddBeziers 1 40ffffff,c1260000 411b5555,c1290000 41320000,c12d0000
+  AddLines 1 41360000,c1170000
+  AddBeziers 1 411a0000,c113aaaa 40fa0000,c1115555 40be0000,c1100000
+  AddLines 1 40ba0000,c0e00000
+  AddBeziers 1 40ccaaaa,c0e6aaaa 40e6aaaa,c0eaaaaa 41040000,c0ec0000
+  AddLines 1 41070000,c1060000
+  AddLines 1 411a0000,c1030000
+  AddBeziers 1 41200000,c101aaaa 4120aaaa,c0fdffff 411c0000,c0f60000
+  AddLines 1 411b0000,c0e80000
+  AddBeziers 1 412faaaa,c0e40000 413faaaa,c0d6aaaa 414b0000,c0c00000
+  AddBeziers 1 4157aaaa,c0a6aaaa 415dffff,c0860000 415e0000,c03c0000
+  AddBeziers 1 415dffff,bfe2aaaa 41585554,bf555555 414d0000,be000000
+  AddBeziers 1 41410000,3f1fffff 412d0000,3f92aaaa 41110000,3fb80000
+  EndFigure 1
+  BeginFigure 0 40960000,c0a60000
+  AddBeziers 1 408b5555,c0a0aaaa 407eaaaa,c0975555 40640000,c08a0000
+  AddBeziers 1 40340000,c063ffff 401c0000,c0255554 401c0000,bfb00000
+  AddBeziers 1 401c0000,bf855555 40240000,bf400000 40340000,bf000000
+  AddBeziers 1 40395555,bed55555 40440000,bec00000 40540000,bec00000
+  AddBeziers 1 407c0000,bec00000 4094aaaa,bf455556 40ae0000,bfc80000
+  AddBeziers 1 40a0aaaa,c0340000 4098aaaa,c080aaaa 40960000,c0a60000
+  EndFigure 1
+  BeginFigure 0 40be0000,c0ba0000
+  AddBeziers 1 40bf5555,c0975555 40c60000,c06c0000 40d20000,c02c0000
+  AddBeziers 1 40e75555,c066aaaa 40f6aaaa,c0980000 41000000,c0c40000
+  AddBeziers 1 40e80000,c0c40000 40d20000,c0c0aaaa 40be0000,c0ba0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=50
+size em=42c80000
+  SetFillMode 1 error=4660
+  BeginFigure 0 424e4000,3ec80000
+  AddBeziers 1 4278f555,bf26aaaa 428acd55,c03faaab 42921800,c0d48000
+  AddBeziers 1 4297d2aa,c1181555 429ab000,c158aaaa 429ab000,c1960000
+  AddBeziers 1 429ab000,c1c3d555 4297d2aa,c1e63555 42921800,c1fd2000
+  AddBeziers 1 428b52aa,c20c1aaa 4281f2aa,c213eaaa 426bf000,c2160000
+  AddBeziers 1 425b4554,c1bfaaaa 42488554,c1674000 4233b000,c10fc000
+  AddLines 1 423d1000,c07a0000
+  AddLines 1 421f6000,3fc80000
+  AddLines 1 42179000,c02f0000
+  AddBeziers 1 41f8f555,403faaaa 41cb2000,40bb8000 41a5a000,40bb8000
+  AddBeziers 1 418ca000,40bb8000 416b6aaa,4091d555 4141c000,3ffa0000
+  AddBeziers 1 4113eaaa,bf695553 40fa0000,c09a2aab 40fa0000,c11c4000
+  AddBeziers 1 40fa0000,c194f555 412ceaaa,c1d05555 41866000,c2002000
+  AddBeziers 1 41a38aaa,c20eb555 41c1c000,c21a2aaa 41e10000,c2228000
+  AddLines 1 41e74000,c25de000
+  AddLines 1 41480000,c25ac000
+  AddLines 1 412f0000,c27d2000
+  AddLines 1 41ea6000,c27eb000
+  AddBeziers 1 41ec7555,c28b52aa 41ef9555,c296c800 41f3c000,c2a1b800
+  AddLines 1 42179000,c2a1b800
+  AddBeziers 1 4221faaa,c2a0ad55 42230555,c29e9800 421ab000,c29b7800
+  AddBeziers 1 42189aaa,c2921800 42170aaa,c288faaa 42160000,c2802000
+  AddBeziers 1 4247ffff,c281b000 4272b554,c2840800 428b1000,c2872800
+  AddLines 1 428e3000,c26bf000
+  AddBeziers 1 4270a000,c266baaa 42435000,c2631555 42147000,c2610000
+  AddLines 1 42115000,c22f0000
+  AddBeziers 1 421fe555,c2343555 42343555,c2375555 424e4000,c2386000
+  AddLines 1 4252f000,c2516000
+  AddLines 1 4270a000,c24cb000
+  AddBeziers 1 427a0000,c24a9aaa 427b0aaa,c2466fff 4273c000,c2403000
+  AddLines 1 42723000,c2354000
+  AddBeziers 1 42893d55,c2322000 4295bd55,c227b555 429e9800,c2160000
+  AddBeziers 1 42a87d55,c2023555 42ad7000,c1d16000 42ad7000,c192e000
+  AddBeziers 1 42ad7000,c1311556 42a902aa,c0a6aaaa 42a02800,bf480000
+  AddBeziers 1 4296c800,4079ffff 42872800,40e52aaa 42629000,410fc000
+  EndFigure 1
+  BeginFigure 0 41ea6000,c201b000
+  AddBeziers 1 41d9b555,c1fb0aaa 41c6f555,c1ec7555 41b22000,c1d7a000
+  AddBeziers 1 418ca000,c1b22000 4173bfff,c1812aaa 4173c000,c1098000
+  AddBeziers 1 4173bfff,c0d05555 41802000,c0960000 418ca000,c0480000
+  AddBeziers 1 4190caaa,c026aaaa 41992000,c0160000 41a5a000,c0160000
+  AddBeziers 1 41c4e000,c0160000 41e84aaa,c09a2aab 4207f000,c11c4000
+  AddBeziers 1 41fb0aaa,c18ca000 41ee8aaa,c1c90aaa 41ea6000,c201b000
+  EndFigure 1
+  BeginFigure 0 42147000,c2115000
+  AddBeziers 1 42157aaa,c1ec7555 421ab000,c1b86000 42241000,c1866000
+  AddBeziers 1 4234baaa,c1b43555 4240b555,c1ed8000 42480000,c2192000
+  AddBeziers 1 42354000,c2192000 42241000,c2168555 42147000,c2115000
+  EndFigure 1
+ hr=00000000 error=4660 calls=50
+size em=43800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 43040000,3f800000
+  AddBeziers 1 431f5555,bfd55554 4331aaaa,c0f55556 433b0000,c1880000
+  AddBeziers 1 43425554,c1c2aaaa 4345ffff,c20aaaaa 43460000,c2400000
+  AddBeziers 1 4345ffff,c27aaaaa 43425554,c2935555 433b0000,c2a20000
+  AddBeziers 1 43325555,c2b35555 43265555,c2bd5555 43170000,c2c00000
+  AddBeziers 1 430c5555,c2755555 43005555,c2140000 42e60000,c1b80000
+  AddLines 1 42f20000,c1200000
+  AddLines 1 42cc0000,40800000
+  AddLines 1 42c20000,c0e00000
+  AddBeziers 1 429f5556,40f55553 42820000,416fffff 42540000,41700000
+  AddBeziers 1 42340000,416fffff 4216aaaa,413aaaaa 41f80000,40a00000
+  AddBeziers 1 41bd5555,c0155554 41a00000,c1455556 41a00000,c1c80000
+  AddBeziers 1 41a00000,c23eaaaa 41dd5555,c2855555 422c0000,c2a40000
+  AddBeziers 1 42515554,c2b6aaaa 4277ffff,c2c55555 42900000,c2d00000
+  AddLines 1 42940000,c30e0000
+  AddLines 1 42000000,c30c0000
+  AddLines 1 41e00000,c3220000
+  AddLines 1 42960000,c3230000
+  AddBeziers 1 42975555,c3325555 42995555,c3410000 429c0000,c34f0000
+  AddLines 1 42c20000,c34f0000
+  AddBeziers 1 42cf5555,c34daaaa 42d0aaaa,c34b0000 42c60000,c3470000
+  AddBeziers 1 42c35555,c33b0000 42c15555,c32f5555 42c00000,c3240000
+  AddBeziers 1 42ffffff,c3260000 431b5555,c3290000 43320000,c32d0000
+  AddLines 1 43360000,c3170000
+  AddBeziers 1 431a0000,c313aaaa 42fa0000,c3115555 42be0000,c3100000
+  AddLines 1 42ba0000,c2e00000
+  AddBeziers 1 42ccaaaa,c2e6aaaa 42e6aaaa,c2eaaaaa 43040000,c2ec0000
+  AddLines 1 43070000,c3060000
+  AddLines 1 431a0000,c3030000
+  AddBeziers 1 43200000,c301aaaa 4320aaaa,c2fdffff 431c0000,c2f60000
+  AddLines 1 431b0000,c2e80000
+  AddBeziers 1 432faaaa,c2e40000 433faaaa,c2d6aaaa 434b0000,c2c00000
+  AddBeziers 1 4357aaaa,c2a6aaaa 435dffff,c2860000 435e0000,c23c0000
+  AddBeziers 1 435dffff,c1e2aaaa 43585554,c1555555 434d0000,c0000000
+  AddBeziers 1 43410000,411fffff 432d0000,4192aaaa 43110000,41b80000
+  EndFigure 1
+  BeginFigure 0 42960000,c2a60000
+  AddBeziers 1 428b5555,c2a0aaaa 427eaaaa,c2975555 42640000,c28a0000
+  AddBeziers 1 42340000,c263ffff 421c0000,c2255554 421c0000,c1b00000
+  AddBeziers 1 421c0000,c1855555 42240000,c1400000 42340000,c1000000
+  AddBeziers 1 42395555,c0d55555 42440000,c0c00000 42540000,c0c00000
+  AddBeziers 1 427c0000,c0c00000 4294aaaa,c1455556 42ae0000,c1c80000
+  AddBeziers 1 42a0aaaa,c2340000 4298aaaa,c280aaaa 42960000,c2a60000
+  EndFigure 1
+  BeginFigure 0 42be0000,c2ba0000
+  AddBeziers 1 42bf5555,c2975555 42c60000,c26c0000 42d20000,c22c0000
+  AddBeziers 1 42e75555,c266aaaa 42f6aaaa,c2980000 43000000,c2c40000
+  AddBeziers 1 42e80000,c2c40000 42d20000,c2c0aaaa 42be0000,c2ba0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=50
+glyph 2893
+size em=3f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f670000,bedc0000
+  AddLines 1 3f670000,beb00000
+  AddLines 1 3da00000,beb00000
+  AddLines 1 3da00000,bedc0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=6
+size em=41400000
+  SetFillMode 1 error=4660
+  BeginFigure 0 412d4000,c0a50000
+  AddLines 1 412d4000,c0840000
+  AddLines 1 3f700000,c0840000
+  AddLines 1 3f700000,c0a50000
+  EndFigure 1
+ hr=00000000 error=4660 calls=6
+size em=41480000
+  SetFillMode 1 error=4660
+  BeginFigure 0 41347800,c0abe000
+  AddLines 1 41347800,c0898000
+  AddLines 1 3f7a0000,c0898000
+  AddLines 1 3f7a0000,c0abe000
+  EndFigure 1
+ hr=00000000 error=4660 calls=6
+size em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 41670000,c0dc0000
+  AddLines 1 41670000,c0b00000
+  AddLines 1 3fa00000,c0b00000
+  AddLines 1 3fa00000,c0dc0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=6
+size em=42c80000
+  SetFillMode 1 error=4660
+  BeginFigure 0 42b47800,c22be000
+  AddLines 1 42b47800,c2098000
+  AddLines 1 40fa0000,c2098000
+  AddLines 1 40fa0000,c22be000
+  EndFigure 1
+ hr=00000000 error=4660 calls=6
+size em=43800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 43670000,c2dc0000
+  AddLines 1 43670000,c2b00000
+  AddLines 1 41a00000,c2b00000
+  AddLines 1 41a00000,c2dc0000
+  EndFigure 1
+ hr=00000000 error=4660 calls=6
+glyph 16076
+size em=3f800000
+  SetFillMode 1 error=4660
+ hr=00000000 error=4660 calls=1
+size em=41400000
+  SetFillMode 1 error=4660
+ hr=00000000 error=4660 calls=1
+size em=41480000
+  SetFillMode 1 error=4660
+ hr=00000000 error=4660 calls=1
+size em=41800000
+  SetFillMode 1 error=4660
+ hr=00000000 error=4660 calls=1
+size em=42c80000
+  SetFillMode 1 error=4660
+ hr=00000000 error=4660 calls=1
+size em=43800000
+  SetFillMode 1 error=4660
+ hr=00000000 error=4660 calls=1
+glyph 0
+size em=3f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3e540000,bf280000
+  AddLines 1 3e540000,bd700000
+  AddLines 1 3f4c0000,bd700000
+  AddLines 1 3f4c0000,bf280000
+  EndFigure 1
+  BeginFigure 0 3e040000,bf3b0000
+  AddLines 1 3f600000,bf3b0000
+  AddLines 1 3f600000,3c800000
+  AddLines 1 3e040000,3c800000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=41400000
+  SetFillMode 1 error=4660
+  BeginFigure 0 401f0000,c0fc0000
+  AddLines 1 401f0000,bf340000
+  AddLines 1 41190000,bf340000
+  AddLines 1 41190000,c0fc0000
+  EndFigure 1
+  BeginFigure 0 3fc60000,c10c4000
+  AddLines 1 41280000,c10c4000
+  AddLines 1 41280000,3e400000
+  AddLines 1 3fc60000,3e400000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=41480000
+  SetFillMode 1 error=4660
+  BeginFigure 0 4025a000,c1034000
+  AddLines 1 4025a000,bf3b8000
+  AddLines 1 411f6000,bf3b8000
+  AddLines 1 411f6000,c1034000
+  EndFigure 1
+  BeginFigure 0 3fce4000,c1121800
+  AddLines 1 412f0000,c1121800
+  AddLines 1 412f0000,3e480000
+  AddLines 1 3fce4000,3e480000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40540000,c1280000
+  AddLines 1 40540000,bf700000
+  AddLines 1 414c0000,bf700000
+  AddLines 1 414c0000,c1280000
+  EndFigure 1
+  BeginFigure 0 40040000,c13b0000
+  AddLines 1 41600000,c13b0000
+  AddLines 1 41600000,3e800000
+  AddLines 1 40040000,3e800000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=42c80000
+  SetFillMode 1 error=4660
+  BeginFigure 0 41a5a000,c2834000
+  AddLines 1 41a5a000,c0bb8000
+  AddLines 1 429f6000,c0bb8000
+  AddLines 1 429f6000,c2834000
+  EndFigure 1
+  BeginFigure 0 414e4000,c2921800
+  AddLines 1 42af0000,c2921800
+  AddLines 1 42af0000,3fc80000
+  AddLines 1 414e4000,3fc80000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+size em=43800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 42540000,c3280000
+  AddLines 1 42540000,c1700000
+  AddLines 1 434c0000,c1700000
+  AddLines 1 434c0000,c3280000
+  EndFigure 1
+  BeginFigure 0 42040000,c33b0000
+  AddLines 1 43600000,c33b0000
+  AddLines 1 43600000,40800000
+  AddLines 1 42040000,40800000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+run em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f880000,c12d0000
+  AddLines 1 40140000,c12d0000
+  AddLines 1 40140000,c1130000
+  AddLines 1 3f880000,c1130000
+  EndFigure 1
+  BeginFigure 0 3f880000,c0e60000
+  AddLines 1 40140000,c0e60000
+  AddLines 1 40140000,be400000
+  AddLines 1 3f880000,be400000
+  EndFigure 1
+  BeginFigure 0 418e8000,c0dc0000
+  AddLines 1 418e8000,c0b00000
+  AddLines 1 40940000,c0b00000
+  AddLines 1 40940000,c0dc0000
+  EndFigure 1
+  BeginFigure 0 419e8000,c0c60000
+  AddLines 1 41d78000,c0c60000
+  AddLines 1 41d78000,c0a60000
+  AddLines 1 419e8000,c0a60000
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run advances em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f880000,c12d0000
+  AddLines 1 40140000,c12d0000
+  AddLines 1 40140000,c1130000
+  AddLines 1 3f880000,c1130000
+  EndFigure 1
+  BeginFigure 0 3f880000,c0e60000
+  AddLines 1 40140000,c0e60000
+  AddLines 1 40140000,be400000
+  AddLines 1 3f880000,be400000
+  EndFigure 1
+  BeginFigure 0 41c38000,c0dc0000
+  AddLines 1 41c38000,c0b00000
+  AddLines 1 41340000,c0b00000
+  AddLines 1 41340000,c0dc0000
+  EndFigure 1
+  BeginFigure 0 40ae0000,c0c60000
+  AddLines 1 41490000,c0c60000
+  AddLines 1 41490000,c0a60000
+  AddLines 1 40ae0000,c0a60000
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run offsets em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f880000,c12d0000
+  AddLines 1 40140000,c12d0000
+  AddLines 1 40140000,c1130000
+  AddLines 1 3f880000,c1130000
+  EndFigure 1
+  BeginFigure 0 3f880000,c0e60000
+  AddLines 1 40140000,c0e60000
+  AddLines 1 40140000,be400000
+  AddLines 1 3f880000,be400000
+  EndFigure 1
+  BeginFigure 0 419e8000,c11e0000
+  AddLines 1 419e8000,c1080000
+  AddLines 1 40d40000,c1080000
+  AddLines 1 40d40000,c11e0000
+  EndFigure 1
+  BeginFigure 0 419a8000,c0c93333
+  AddLines 1 41d38000,c0c93333
+  AddLines 1 41d38000,c0a93333
+  AddLines 1 419a8000,c0a93333
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run both em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 3f880000,c12d0000
+  AddLines 1 40140000,c12d0000
+  AddLines 1 40140000,c1130000
+  AddLines 1 3f880000,c1130000
+  EndFigure 1
+  BeginFigure 0 3f880000,c0e60000
+  AddLines 1 40140000,c0e60000
+  AddLines 1 40140000,be400000
+  AddLines 1 3f880000,be400000
+  EndFigure 1
+  BeginFigure 0 41d38000,c11e0000
+  AddLines 1 41d38000,c1080000
+  AddLines 1 41540000,c1080000
+  AddLines 1 41540000,c11e0000
+  EndFigure 1
+  BeginFigure 0 409e0000,c0c93333
+  AddLines 1 41410000,c0c93333
+  AddLines 1 41410000,c0a93333
+  AddLines 1 409e0000,c0a93333
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run right em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 c0140000,c12d0000
+  AddLines 1 bf880000,c12d0000
+  AddLines 1 bf880000,c1130000
+  AddLines 1 c0140000,c1130000
+  EndFigure 1
+  BeginFigure 0 c0140000,c0e60000
+  AddLines 1 bf880000,c0e60000
+  AddLines 1 bf880000,be400000
+  AddLines 1 c0140000,be400000
+  EndFigure 1
+  BeginFigure 0 c09e0000,c0dc0000
+  AddLines 1 c09e0000,c0b00000
+  AddLines 1 c1910000,c0b00000
+  AddLines 1 c1910000,c0dc0000
+  EndFigure 1
+  BeginFigure 0 c1d78000,c0c60000
+  AddLines 1 c19e8000,c0c60000
+  AddLines 1 c19e8000,c0a60000
+  AddLines 1 c1d78000,c0a60000
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run right both em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 c0140000,c12d0000
+  AddLines 1 bf880000,c12d0000
+  AddLines 1 bf880000,c1130000
+  AddLines 1 c0140000,c1130000
+  EndFigure 1
+  BeginFigure 0 c0140000,c0e60000
+  AddLines 1 bf880000,c0e60000
+  AddLines 1 bf880000,be400000
+  AddLines 1 c0140000,be400000
+  EndFigure 1
+  BeginFigure 0 c1590000,c11e0000
+  AddLines 1 c1590000,c1080000
+  AddLines 1 c1d60000,c1080000
+  AddLines 1 c1d60000,c11e0000
+  EndFigure 1
+  BeginFigure 0 c1410000,c0c93333
+  AddLines 1 c09e0000,c0c93333
+  AddLines 1 c09e0000,c0a93333
+  AddLines 1 c1410000,c0a93333
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run side em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 403c0000,3f200000
+  AddLines 1 403c0000,bf200000
+  AddLines 1 40920000,bf200000
+  AddLines 1 40920000,3f200000
+  EndFigure 1
+  BeginFigure 0 40d20000,3f200000
+  AddLines 1 40d20000,bf200000
+  AddLines 1 41590000,bf200000
+  AddLines 1 41590000,3f200000
+  EndFigure 1
+  BeginFigure 0 41b70000,c0ce0000
+  AddLines 1 41c20000,c0ce0000
+  AddLines 1 41c20000,40d80000
+  AddLines 1 41b70000,40d80000
+  EndFigure 1
+  BeginFigure 0 421e4000,40640000
+  AddLines 1 421e4000,c0640000
+  AddLines 1 42224000,c0640000
+  AddLines 1 42224000,40640000
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run side both em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 403c0000,3f200000
+  AddLines 1 403c0000,bf200000
+  AddLines 1 40920000,bf200000
+  AddLines 1 40920000,3f200000
+  EndFigure 1
+  BeginFigure 0 40d20000,3f200000
+  AddLines 1 40d20000,bf200000
+  AddLines 1 41590000,bf200000
+  AddLines 1 41590000,3f200000
+  EndFigure 1
+  BeginFigure 0 41970000,c1170000
+  AddLines 1 41a20000,c1170000
+  AddLines 1 41a20000,40700000
+  AddLines 1 41970000,40700000
+  EndFigure 1
+  BeginFigure 0 41410000,405d999a
+  AddLines 1 41410000,c06a6666
+  AddLines 1 41510000,c06a6666
+  AddLines 1 41510000,405d999a
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+run side right both em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 c1510000,3f200000
+  AddLines 1 c1510000,bf200000
+  AddLines 1 c1370000,bf200000
+  AddLines 1 c1370000,3f200000
+  EndFigure 1
+  BeginFigure 0 c1170000,3f200000
+  AddLines 1 c1170000,bf200000
+  AddLines 1 c01c0000,bf200000
+  AddLines 1 c01c0000,3f200000
+  EndFigure 1
+  BeginFigure 0 c1a90000,c1170000
+  AddLines 1 c19e0000,c1170000
+  AddLines 1 c19e0000,40700000
+  AddLines 1 c1a90000,40700000
+  EndFigure 1
+  BeginFigure 0 c14f0000,405d999a
+  AddLines 1 c14f0000,c06a6666
+  AddLines 1 c13f0000,c06a6666
+  AddLines 1 c13f0000,405d999a
+  EndFigure 1
+ hr=00000000 error=4660 calls=21
+none em=41800000
+ hr=00000000 error=4660 calls=0
+none null em=41800000
+ hr=00000000 error=4660 calls=0
+beyond em=41800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 40540000,c1280000
+  AddLines 1 40540000,bf700000
+  AddLines 1 414c0000,bf700000
+  AddLines 1 414c0000,c1280000
+  EndFigure 1
+  BeginFigure 0 40040000,c13b0000
+  AddLines 1 41600000,c13b0000
+  AddLines 1 41600000,3e800000
+  AddLines 1 40040000,3e800000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+wrong em=00000000
+ hr=80070057 error=4660 calls=0
+wrong em=bf800000
+ hr=80070057 error=4660 calls=0
+wrong em=7fc00000
+ hr=80070057 error=4660 calls=0
+wrong em=7f800000
+  SetFillMode 1 error=4660
+  BeginFigure 0 7f800000,ff800000
+  AddLines 1 7f800000,ff800000
+  AddLines 1 7f800000,ff800000
+  AddLines 1 7f800000,ff800000
+  EndFigure 1
+  BeginFigure 0 7f800000,ff800000
+  AddLines 1 7f800000,ff800000
+  AddLines 1 7f800000,ff800000
+  AddLines 1 7f800000,ff800000
+  EndFigure 1
+ hr=00000000 error=4660 calls=11
+null sink em=41800000
+ hr=80070057 error=4660 calls=0
+null glyphs em=41800000
+ hr=80070057 error=4660 calls=0
+dwoutline: done
