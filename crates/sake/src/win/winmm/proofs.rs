@@ -12,7 +12,8 @@
 
 use kome::Instant;
 
-use super::errortext::mci_code;
+use super::errortext::{kept, mci_code};
+use super::volume::Volume;
 use super::timer::{EIGHT_TICKS_MILLIS, TICK_NANOS, TICK_PHASE_NANOS, tick_count_millis};
 use crate::win::calls::return_words_64;
 
@@ -104,4 +105,33 @@ fn mci_error_codes_stay_in_the_table() {
     let code = mci_code(error);
     assert!(code <= 0xFFFF);
     assert_eq!(code, if error <= 0xFFFF { error } else { 0x116 });
+}
+
+/// 写す文は文より長くなく、終わりの 0 と合わせて入れ物に収まり、収まる文は切らない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn wave_text_keeps() {
+    let (len, room): (usize, u32) = (kani::any(), kani::any());
+    let keep = kept(len, room);
+    let space = usize::try_from(room).unwrap();
+    assert!(keep <= len);
+    assert!(room == 0 || keep < space);
+    assert!(room == 0 || len >= space || keep == len);
+    assert!(keep == len || room == 0 || keep == space - 1);
+}
+
+/// 音の大きさは語と行き来して変わらず、下の 16 ビットが左で、ミキサーの値は左右の大きい方。
+#[kani::proof]
+#[kani::unwind(1)]
+fn wave_volume_words() {
+    let word: u32 = kani::any();
+    let volume = Volume::of(word);
+    assert_eq!(volume.word(), word);
+    let (left, right) = (word & 0xFFFF, word >> 16);
+    let loudest = u32::from(volume.loudest());
+    assert!(loudest >= left && loudest >= right && (loudest == left || loudest == right));
+    let level: u16 = kani::any();
+    let even = Volume::even(level);
+    assert_eq!(even.loudest(), level);
+    assert_eq!(even.word(), u32::from(level) * 0x1_0001);
 }
