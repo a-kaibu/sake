@@ -4864,3 +4864,36 @@ golden = true
 own = true
 measured_only = true
 codepage = 1252
+
+[[guest]]
+name = "gdipfam"
+about = "GDI+ の書体の族と族の集まりの関数を、自分の持つ書体の寸法・名前・並び・借りの数・ファイルの格子に通すゲスト (`guest/gdipfam.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipfont"
+about = "GDI+ のフォントの関数を、MS ゴシックの大きさ・単位・描く先・LOGFONT の格子に通すゲスト (`guest/gdipfont.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiplist"
+about = "機械の書体の族の名前と寸法、別名、LOGFONT の選ぶ書体を列挙するゲスト (`guest/gdiplist.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "d2derriid"
+about = "D2D1CreateFactory の後の最後のエラーのゲスト (`guest/d2derriid.c`)。プロセスで最初の失敗がIIDの誤りのとき。"
+golden = true
+
+[[guest]]
+name = "d2derrlevel"
+about = "D2D1CreateFactory の後の最後のエラーのゲスト (`guest/d2derrlevel.c`)。プロセスで最初の失敗が調べる度合いの誤りのとき。"
+golden = true
+
+[[guest]]
+name = "d2dfact"
+about = "Direct2D の工場 (ID2D1Factory) と、図形・線の書式・描画の状態の作り方、照会、参照の数、値を読む方法、口の順の誤りのゲスト (`guest/d2dfact.c`)。"
+golden = true
