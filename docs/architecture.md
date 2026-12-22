@@ -16,6 +16,7 @@ sake は、32 ビットの Windows の実行ファイルを、kome (komodaru/kom
 | `sake-cpu` | x86-32 の命令の意味と参照実行器。OS・ホスト・kome を知らない | `flux-rs` |
 | `sake-guestmem` | ゲストのメモリの約束: 頁の大きさ、内容を置く領域、頁の世代、速い経路の表の配置。実行時と翻訳器が共に使う | `flux-rs`、`sake-cpu` |
 | `sake-mpeg1` | MPEG-1 の復号: 多重化、映像、音の層 II。Windows の復号器と同じ画素と標本を出す純粋な計算 | `flux-rs` |
+| `sake-win16` | 16 ビットの Windows の実行ファイル (NE) の読み取り: セグメント・再配置・入口・名前・資源。OS・ホスト・kome を知らない純粋な計算 | `flux-rs` |
 | `sake-ssa` | Guest SSA: 基本ブロックの値・メモリの作用・statepoint、持ち上げ、実行、簡約、翻訳の検証の問い | `flux-rs`、`sake-cpu` |
 | `sake` | Windows Personality、ローダ、実行統括、ホストの境界 | `flux-rs`、`kome`、`libm`、`sake-cpu`、`sake-crt`、`sake-guestmem`、`sake-meter`、`sake-mpeg1`、`sha2` |
 | `sake-linux` | Linux Personality: 静的リンクの i386 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ | `flux-rs`、`kome`、`sake`、`sake-cpu`、`sake-guestmem` |
