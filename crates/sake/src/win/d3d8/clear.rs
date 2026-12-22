@@ -3,6 +3,7 @@
 //! 実機 (guest/d3d8init.golden・d3d8lock.golden): 矩形はビューポートと描く先の中だけを塗る。数が 0 で矩形があれば何も塗らず、数があって矩形が
 //! NULL なら全てを塗る。16 ビットの色は 8 ビットの段を近い方へ丸める。
 
+use super::draw::{buried, grain};
 use super::image::{Shape, Spot, load, packing, store};
 use super::state::{Key, State};
 use super::{D3D_OK, D3d8, INVALIDCALL};
@@ -13,6 +14,7 @@ use crate::win::abi::{self, Guest};
 use crate::win::api::unsupported;
 use crate::win::cases::D3d8Case;
 use crate::win::ctx::Ctx;
+use crate::win::fixed3d::Format;
 use crate::win::geom::Rect;
 use crate::win::state;
 
@@ -23,44 +25,7 @@ const ZBUFFER: u32 = 2;
 /// D3DCLEAR_STENCIL。
 const STENCIL: u32 = 4;
 /// D3DFMT_D24S8。
-const D24S8: u32 = 75;
-
-/// 8 ビットの段 `channel` (0 から 255) を `bits` 桁にする。
-///
-/// # 契約
-/// - 後: `channel` × (2 の `bits` 乗 - 1) ÷ 255 を近い方へ丸めた値 @test(sake::guests d3d8lock::the_default_host_matches_windows) @kani(d3d8_clear_channels)
-///
-/// 篩型で絞らない: 引数はどの値でも (全ての語で定まる)
-#[flux_rs::spec(fn(u8, u32) -> u32)]
-pub(super) fn narrowed(channel: u8, bits: u32) -> u32 {
-    let most = (1u32 << bits).saturating_sub(1);
-    u32::from(channel).saturating_mul(most).saturating_add(127) / 255
-}
-
-/// 色 `color` (D3DCOLOR) の、形式 `format` の描く先の画素のバイト。
-///
-/// # 契約
-/// - 拒む: 測っていない形式なら `None`
-/// - 後: X8R8G8B8 と A8R8G8B8 は色の語、R5G6B5・X1R5G5B5・A1R5G5B5・A4R4G4B4 は段ごとに丸めて詰めた語 @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
-///
-/// 篩型で絞らない: 引数はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(u32, u32) -> Option<Vec<u8>>)]
-pub(super) fn pixel(format: u32, color: u32) -> Option<Vec<u8>> {
-    let [blue, green, red, alpha] = color.to_le_bytes();
-    let [a, r, g, b] = match format {
-        21 | 22 => return Some(color.to_le_bytes().to_vec()),
-        23 => [0, 5, 6, 5],
-        24 | 25 => [1, 5, 5, 5],
-        26 => [4, 4, 4, 4],
-        _ => return None,
-    };
-    let mut word = 0;
-    for (channel, bits) in [(alpha, a), (red, r), (green, g), (blue, b)] {
-        word = (word << bits) | narrowed(channel, bits);
-    }
-    let [low, high, ..] = word.to_le_bytes();
-    Some(vec![low, high])
-}
+pub(super) const D24S8: u32 = 75;
 
 /// 旗 `flags` を、形式 `depth` の深度の面 (無ければ `None`) で受けるか。
 ///
@@ -135,37 +100,61 @@ fn paint(pixels: &mut [u8], shape: Shape, part: Rect<u32>, pixel: &[u8]) -> Opti
     Some(())
 }
 
-/// IDirect3DDevice8::Clear — 深度とステンシルの値を読む方法は無い。
+/// 一行が `width` 画素の深度の面の画素 `pixels` の矩形 `parts` を塗る。`bits` は変える桁、`word` は塗る語。
+///
+/// # 契約
+/// - 後: 矩形の画素の `bits` の桁が `word` の桁 @test(sake::guests d3d8scene::the_default_host_matches_windows)
+/// - 変える: pixels
+///
+/// 篩型で絞らない: 引数はどの値でも (外の画素は無い)
+#[flux_rs::spec(fn(&mut [u32], u32, &[Rect<u32>], (u32, u32)))]
+fn bury(pixels: &mut [u32], width: u32, parts: &[Rect<u32>], (bits, word): (u32, u32)) {
+    for part in parts.iter().filter(|part| !part.is_empty()) {
+        for y in part.top..part.bottom {
+            let start = host_len(y).saturating_mul(host_len(width));
+            if let Some(row) = pixels.get_mut(start.saturating_add(host_len(part.left))..start.saturating_add(host_len(part.right))) {
+                for pixel in row {
+                    *pixel = (*pixel & !bits) | (word & bits);
+                }
+            }
+        }
+    }
+}
+
+/// IDirect3DDevice8::Clear。
 ///
 /// # 契約
 /// - 拒む: IDirect3DDevice8 でない、測っていない形式の色、Lock できる深度の面の深度、読めない矩形なら `End`
-/// - 後: 描く先の矩形を色で塗って D3D_OK。受けない旗は何も塗らず INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
+/// - 後: 描く先の矩形を色で、深度の面の矩形を深度とステンシルの値で塗って D3D_OK。受けない旗は何も塗らず INVALIDCALL @test(sake::guests d3d8init::the_default_host_matches_windows) @test(sake::guests d3d8lock::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塗った画素を書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d8>, (this, count, rects, flags, color, _z, _stencil): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
+pub(super) fn clear(ctx: &mut Ctx<'_, '_, D3d8>, (this, count, rects, flags, color, z, stencil): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::Clear";
     let device = ctx.dll().device(API, this)?;
-    let (target, depth) = (device.target, device.depth);
+    let (target, under) = (device.target, device.depth);
     let shape = ctx.dll().image(API, target)?.shape;
     let area = window(&ctx.dll().device(API, this)?.state, shape);
-    let depth = depth.map(|depth| ctx.dll().image(API, depth)).transpose()?;
-    if !takes(flags, depth.map(|depth| depth.shape.format)) {
+    let form = under.map(|depth| ctx.dll().image(API, depth)).transpose()?.map(|depth| depth.shape.format);
+    if !takes(flags, form) {
         return Ok(Reply::Return(INVALIDCALL));
-    }
-    if flags & ZBUFFER != 0 && depth.is_some_and(|depth| depth.base().is_some()) {
-        return Err(unsupported(API, D3d8Case::ClearFormat));
     }
     let parts = read_parts(ctx, API, rects, count, area)?;
     if flags & TARGET != 0 {
-        let pixel = pixel(shape.format, color).ok_or(unsupported(API, D3d8Case::ClearFormat))?;
+        let pixel = Format::of(shape.format).ok_or(unsupported(API, D3d8Case::ClearFormat))?.cleared(color);
         let mut pixels = load(ctx, API, Spot::Object(target))?;
-        for part in parts {
-            paint(&mut pixels, shape, part, &pixel).ok_or(state("塗る矩形"))?;
+        for part in &parts {
+            paint(&mut pixels, shape, *part, &pixel).ok_or(state("塗る矩形"))?;
         }
         store(ctx, API, Spot::Object(target), pixels)?;
+    }
+    if let (Some(depth), Some(form), true) = (under, form, flags & (ZBUFFER | STENCIL) != 0) {
+        let deep = grain(form).ok_or(unsupported(API, D3d8Case::ClearFormat))?.depth(f32::from_bits(z));
+        let bits = if flags & ZBUFFER == 0 { 0 } else { !0xFF } | if flags & STENCIL == 0 { 0 } else { 0xFF };
+        let width = ctx.dll().image(API, depth)?.shape.width;
+        bury(buried(ctx.dll_mut(), API, depth)?, width, &parts, (bits, (deep << 8) | (stencil & 0xFF)));
     }
     Ok(Reply::Return(D3D_OK))
 }

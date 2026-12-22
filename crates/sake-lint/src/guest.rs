@@ -168,10 +168,31 @@ pub(crate) fn depth_without_entry(repo: &mut Repo) {
     repo.edit(DEPTH_GUEST, |text| text.replace("movl %esp, _here", "movl %ebp, _here"));
 }
 
-/// SEH のゲストの約束 ([`seh_images`] と [`unwind_saves`])。
+/// SEH のゲストの約束 ([`seh_images`]・[`unwind_saves`]・[`stack_registrations`])。
 pub fn seh(repo: &Repo, report: &mut Report) {
     seh_images(repo, report);
     unwind_saves(repo, report);
+    stack_registrations(repo, report);
+}
+
+/// SEH の登録はスタックに置く: Windows はスタックの範囲の外の登録を壊れた連なりとして、ハンドラを呼ばずにプロセスを終わらせる
+/// (guest/dwrite.h の最初の版は静的な登録で、例外を捕まえられなかった)。
+fn stack_registrations(repo: &Repo, report: &mut Report) {
+    for suffix in [".c", ".h"] {
+        for (path, text) in repo.under(GUEST_DIR, suffix) {
+            for (at, line) in text.lines().enumerate() {
+                let global = line.starts_with("Registration ") && line.ends_with(';');
+                if global || line.trim_start().starts_with("static Registration ") {
+                    report.add(path, at.saturating_add(1), "SEH の登録をスタックの外に置く (Windows がハンドラを呼ばない): 関数の自動変数にする");
+                }
+            }
+        }
+    }
+}
+
+/// 自己試験: 例外を捕まえる登録を静的な変数にする。
+pub(crate) fn static_registration(repo: &mut Repo) {
+    repo.edit("guest/dwrite.h", |text| text.replacen("    Registration ", "    static Registration ", 1));
 }
 
 /// SEH のハンドラを積む呼び出し (guest/seh.h)。

@@ -248,7 +248,7 @@ fn set_text(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, handle: Hwnd, lpara
     match reply {
         Reply::Return(TRUE) if shown => seq::run(ctx, thread, vec![Step::Send(Send::values(handle, WM_NCUAHDRAWCAPTION, flags, 0))], Done::Value(TRUE)),
         Reply::Return(value) => Ok(Reply::Return(value)),
-        reply @ (Reply::Return64(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_)) => Ok(reply),
+        reply @ (Reply::Return64(_) | Reply::ReturnSingle(_) | Reply::Block(_) | Reply::Ended | Reply::Raise(_) | Reply::Call(_) | Reply::Seh(_) | Reply::Fiber(_)) => Ok(reply),
     }
 }
 
@@ -337,7 +337,7 @@ fn def_window_proc(ctx: &mut Ctx<'_, '_, User>, encoding: Encoding, (hwnd, messa
         // 長方形を収める (Windows 実機 guest/movewin.golden: WM_WINDOWPOSCHANGING の中で送る)。
         WM_WINDOWPOSCHANGING => window_pos_changing(ctx, api, handle, lparam),
         WM_NCACTIVATE => nc_activate(ctx, handle, wparam),
-        WM_NCPAINT if ctx.dll().window(hwnd).is_some_and(|window| window.menu.is_some() && window.visible) => nc_paint_menu(ctx, api, handle, wparam),
+        WM_NCPAINT if ctx.dll().window(hwnd).is_some_and(|window| window.visible && super::menu::init::has_row(ctx.dll(), window)) => nc_paint_menu(ctx, api, handle, wparam),
         WM_ACTIVATE if wparam & 0xFFFF != 0 => {
             if ctx.dll().desktop.activation.active() != Some(handle) {
                 return Err(unsupported(api, User32Case::ActivateInactiveWindow));
@@ -460,7 +460,7 @@ fn ime_set_context(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, wparam: u32) -> Re
         CodePage::Japanese => return Ok(Reply::Return(0)),
         CodePage::Western => {}
     }
-    if super::needs::ime_detached(ctx, handle) {
+    if super::needs::ime_detached(ctx, handle) || ctx.dll().ime_windows.status_closed(at.thread) {
         return Ok(Reply::Return(0));
     }
     let window = ctx.dll().window(handle.0).ok_or(crate::win::state("WM_IME_SETCONTEXT のウィンドウが無い"))?;

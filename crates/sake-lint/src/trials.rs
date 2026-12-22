@@ -22,8 +22,8 @@ const SCRIPT: &str = "scripts/ci/trials.sh";
 const LIST: &str = "docs/trials.tsv";
 /// 記録と再生。
 const TRACE: &str = "crates/sake/src/trace/mod.rs";
-/// CI の手順の行。
-const STEP: &str = "run: scripts/ci/trials.sh";
+/// CI の手順 (題名の画面を照らす段も同じ台本を動かすので、比べる長さを渡す段の行で見る)。
+const STEP: &str = "|| 1 }}\n        run: scripts/ci/trials.sh";
 /// 比べる頭の長さ。PR と main の push だけが短い頭で、他の run (毎朝) は cross 欄の全て。
 const SHARE: &str = "          TRIALS_CROSS_SHARE: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 4 || 1 }}\n";
 /// 比べる段。
@@ -121,7 +121,7 @@ pub(crate) fn stray_input(repo: &mut Repo) {
 
 /// 自己試験: CI から外す。
 pub(crate) fn not_run(repo: &mut Repo) {
-    repo.edit(CI, |text| text.replacen(STEP, "run: true", 1));
+    repo.edit(CI, |text| text.replacen(STEP, "|| 1 }}\n        run: true", 1));
 }
 
 /// 自己試験: 毎朝の run も短い頭だけを比べる。

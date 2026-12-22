@@ -20,6 +20,7 @@
 //!   持ち上げの実際と一致する。
 //! - smt: 簡約の前後のブロックの同値を z3 で確かめる (翻訳の検証)。問いが違いを
 //!   見逃さないことも z3 で確かめる。
+//! - vectors: 128 ビットの値の演算が欄の定義と同じで、問いの式と簡約がその値を保ち、一語の値との取り違えを拒む。
 //! - wide: 64 ビットの CPU のブロックの試験の共通の部分。
 //! - words: 一語の演算が整数の定義と同じで、問いの式の意味が実行と同じであり、割り算などの書き換えの前後が、32 ビットでも
 //!   64 ビットでも同値である。
@@ -30,6 +31,7 @@
 mod alias;
 #[cfg(test)]
 mod arm64;
+mod arm64_float;
 #[cfg(test)]
 mod atomic;
 #[cfg(test)]
@@ -53,6 +55,8 @@ mod smt;
 mod support;
 #[cfg(test)]
 mod x87;
+#[cfg(test)]
+mod vectors;
 #[cfg(test)]
 mod wide;
 #[cfg(test)]

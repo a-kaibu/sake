@@ -54,6 +54,8 @@ EnableWindow@8
 EndDialog@8
 EndPaint@8
 EnumClipboardFormats@4
+EnumDisplayDevicesA@16
+EnumDisplayDevicesW@16
 EnumDisplayMonitors@16
 EnumDisplaySettingsA@12
 EnumWindows@8
@@ -80,6 +82,7 @@ GetClipboardOwner@0
 GetClipboardSequenceNumber@0
 GetClipboardViewer@0
 GetCursor@0
+GetCursorInfo@4
 GetCursorPos@4
 GetDC@4
 GetDesktopWindow@0
@@ -113,6 +116,7 @@ GetSubMenu@8
 GetSysColor@4
 GetSystemMenu@8
 GetSystemMetrics@4
+GetUpdateRect@12
 GetWindow@8
 GetWindowLongA@8
 GetWindowLongW@8

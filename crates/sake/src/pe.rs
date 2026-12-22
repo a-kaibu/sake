@@ -147,6 +147,15 @@ pub struct Tls {
     pub zero_fill: u32,
 }
 
+/// ヘッダの決めるスレッドのスタックの大きさ (SizeOfStackReserve・SizeOfStackCommit)。予約の 0 は既定の大きさ。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StackSizes {
+    /// 予約する大きさ。
+    pub reserve: u32,
+    /// 初めに確定する大きさ。
+    pub commit: u32,
+}
+
 /// 配置前のイメージ。内容 (イメージの大きさ) を持つので複製しない (Clone を実装しない。
 /// load::place が受け取り、その場で書き換える)。
 #[derive(Debug, PartialEq, Eq)]
@@ -155,8 +164,8 @@ pub struct Image {
     pub preferred_base: u32,
     /// 入口 (イメージの先頭からの位置)。無いこともある。
     pub entry: Option<u32>,
-    /// 最初のスレッドのスタックとして予約する大きさ。
-    pub stack_reserve: u32,
+    /// スレッドのスタックの大きさ。
+    pub stack: StackSizes,
     /// サブシステム (2 が GUI、3 がコンソール)。
     pub subsystem: u16,
     /// 望む基底以外へ配置できるか (再配置の情報が取り除かれていない)。
@@ -271,7 +280,7 @@ struct Optional {
     headers: u32,
     subsystem: u16,
     dll_characteristics: u16,
-    stack_reserve: u32,
+    stack: StackSizes,
     directories: Vec<(u32, u32)>,
 }
 
@@ -286,7 +295,7 @@ const DIR_COM: usize = 14;
 
 /// # 契約
 /// - 拒む: 短ければ `Truncated(OptionalHeader)`、PE32 でなければ `Unsupported`、欄が足りないかディレクトリが 16 を超えれば `Malformed(OptionalHeaderSize)`
-/// - 後: 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステム、DllCharacteristics、スタックの予約、データディレクトリ
+/// - 後: 入口、基底、セクションの粒度、大きさ、ヘッダの大きさ、サブシステム、DllCharacteristics、スタックの予約と確定、データディレクトリ
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 位置はどの値でも (届かなければ Err・None で返す全関数 — パニックしない)
@@ -317,7 +326,7 @@ fn optional(bytes: &[u8], at: usize, len: usize) -> Result<Optional, PeError> {
         headers: field(60)?,
         subsystem: u16_at(header, 68).ok_or(small)?,
         dll_characteristics: u16_at(header, 70).ok_or(small)?,
-        stack_reserve: field(72)?,
+        stack: StackSizes { reserve: field(72)?, commit: field(76)? },
         directories,
     })
 }
@@ -493,7 +502,7 @@ fn parse_image(file: &[u8], dll: bool) -> Result<Image, PeError> {
     Ok(Image {
         preferred_base: opt.base,
         entry,
-        stack_reserve: opt.stack_reserve,
+        stack: opt.stack,
         subsystem: opt.subsystem,
         relocatable: characteristics & 1 == 0 && directory(DIR_RELOC).is_some(),
         handlers: seh::handlers(&contents, opt.base, opt.dll_characteristics, directory(DIR_LOAD_CONFIG))?,

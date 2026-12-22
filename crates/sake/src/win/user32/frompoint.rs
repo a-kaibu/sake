@@ -1,8 +1,10 @@
 //! 点の下のウィンドウ (user32 の `WindowFromPoint`)。Delphi の Forms はカーソルの下のコントロールをこれで探す (体験版 b502)。
 //!
-//! Windows 実機 (guest/formmove.golden。題名の欄がある大きさを変えられないウィンドウ) の決まり:
+//! Windows 実機 (guest/formmove.golden。題名の欄がある大きさを変えられないウィンドウ。guest/formstay.golden。大きさを変えられ、
+//! メニューと子のあるウィンドウ) の決まり:
 //! - 点の下の見えるウィンドウの手続きに WM_NCHITTEST (wParam 0、lParam は画面の点) を送り、HTTRANSPARENT でなければ (HTNOWHERE の他の
-//!   知らない答えでも) そのウィンドウ。HTTRANSPARENT なら下のウィンドウ。最後のエラーは変えない。
+//!   知らない答えでも) そのウィンドウ。HTTRANSPARENT なら下のウィンドウ (子なら親へ
+//!   送り直す)。子の上なら、止めていない最も奥の子から始める。最後のエラーは変えない。
 //! - 題名の欄の内側 (左右から 8、上から 8 より内) では手続きに尋ねずにそのウィンドウ。上の縁の残りは、アイコンとボタンと題名の
 //!   並びで変わる ([`asks`])。
 
@@ -34,33 +36,54 @@ const CAPTION: i32 = 31;
 const HTCAPTION: u32 = 2;
 const HTBORDER: u32 = 18;
 
-/// 測った枠の様式か: 題名の欄があり、大きさを変える枠の無い、ポップアップでも子でもないウィンドウ。
+/// 測った枠の種類。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Frame {
+    /// 大きさを変えられない枠 (guest/formmove.golden)。
+    Fixed,
+    /// 大きさを変える枠 (guest/formstay.golden)。
+    Sizing,
+}
+
+/// 測った枠の様式か: 題名の欄がある、ポップアップでも子でもないウィンドウ。
 ///
 /// # 契約
-/// - 後: 上の様式なら真 @kani(user_from_point_frame)
+/// - 拒む: 上の様式でなければ `None`
+/// - 後: WS_THICKFRAME があれば `Sizing`、無ければ `Fixed` @kani(user_from_point_frame)
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> bool)]
-const fn measured_frame(style: u32) -> bool {
-    frame::captioned(style) && style & (frame::WS_THICKFRAME | frame::WS_POPUP | super::family::WS_CHILD) == 0
+#[flux_rs::spec(fn(u32) -> Option<Frame>)]
+const fn measured_frame(style: u32) -> Option<Frame> {
+    if !frame::captioned(style) || style & (frame::WS_POPUP | super::family::WS_CHILD) != 0 {
+        return None;
+    }
+    Some(if style & frame::WS_THICKFRAME != 0 { Frame::Sizing } else { Frame::Fixed })
 }
 
 /// 幅が `width` の測った枠のウィンドウの左上から (`x`, `y`) の点で、WindowFromPoint が手続きに尋ねるか。
 ///
 /// # 契約
-/// - 拒む: 上の縁の、一番上の行と題名の欄の内側の間 (アイコンとボタンと題名の並びで変わる) なら `None`
-/// - 後: 題名の欄の内側では偽、一番上の行と題名の欄より下では真 @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_from_point_frame)
+/// - 拒む: 上の縁 (大きさを変えられない枠の一番上の行の他) と、大きさを変えられない枠の題名の欄の左右 (アイコンとボタンと題名の並びで変わる) なら `None`
+/// - 後: 題名の欄の内側 (大きさを変える枠では右へ 1 画素広い) では偽、題名の欄より下と、大きさを変えられない枠の一番上の行と、大きさを変える枠の題名の欄の左右では真 @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows) @kani(user_from_point_frame)
 ///
 /// 篩型で絞らない: 点と幅はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(i32, i32, i32) -> Option<bool>)]
-const fn asks(width: i32, x: i32, y: i32) -> Option<bool> {
-    if y == 0 || y >= CAPTION {
+#[flux_rs::spec(fn(Frame, i32, i32, i32) -> Option<bool>)]
+const fn asks(kind: Frame, width: i32, x: i32, y: i32) -> Option<bool> {
+    if y >= CAPTION {
         return Some(true);
     }
-    if y >= EDGE && x >= EDGE && x < width.saturating_sub(EDGE) {
+    let right = match kind {
+        Frame::Fixed => width.saturating_sub(EDGE),
+        Frame::Sizing => width.saturating_sub(EDGE).saturating_add(1),
+    };
+    if y >= EDGE && x >= EDGE && x < right {
         return Some(false);
     }
-    None
+    match kind {
+        Frame::Fixed if y == 0 => Some(true),
+        Frame::Sizing if y >= EDGE => Some(true),
+        Frame::Fixed | Frame::Sizing => None,
+    }
 }
 
 /// 大きさが `size` の測った枠のウィンドウの左上から (`x`, `y`) の、クライアントの外の点の WM_NCHITTEST の既定の答え。
@@ -94,13 +117,13 @@ const fn inside(window: &Window, pt: Point) -> ((i32, i32), i32, i32) {
 /// 枠 (クライアントの外) の点 `pt` の WM_NCHITTEST の既定の答え。
 ///
 /// # 契約
-/// - 拒む: [`measured_frame`] でないかメニューの行のあるウィンドウ、[`frame_hit`] の拒む点なら `None`
+/// - 拒む: [`measured_frame`] の `Fixed` でないかメニューの行のあるウィンドウ、[`frame_hit`] の拒む点なら `None`
 /// - 後: [`frame_hit`] @test(sake::guests formmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 点はどの値でも (引くだけ)
 #[flux_rs::spec(fn(&Window, Point) -> Option<u32>)]
 pub(super) const fn default_hit(window: &Window, pt: Point) -> Option<u32> {
-    if window.menu.is_some() || !measured_frame(window.style) {
+    if window.menu.is_some() || !matches!(measured_frame(window.style), Some(Frame::Fixed)) {
         return None;
     }
     let (size, x, y) = inside(window, pt);
@@ -108,8 +131,8 @@ pub(super) const fn default_hit(window: &Window, pt: Point) -> Option<u32> {
 }
 
 /// # 契約
-/// - 拒む: 点の下が別のスレッドの、無効の、子のあるウィンドウか、手続きに尋ねるかを測っていない枠の点なら `End`
-/// - 後: 点の下にこのプロセスの見えるウィンドウが無ければデスクトップ。題名の欄の内側ならそのウィンドウ。他は WM_NCHITTEST を送り、[`answered`] @test(sake::guests formmove::the_default_host_matches_windows)
+/// - 拒む: 点の下が別のスレッドか無効のウィンドウか、手続きに尋ねるかを測っていない枠の点なら `End`
+/// - 後: 点の下にこのプロセスの見えるウィンドウが無ければデスクトップ。点の下は、止めていない見える子を内へ辿った先。題名の欄の内側ならそのウィンドウ。他は WM_NCHITTEST を送り、[`answered`] @test(sake::guests formmove::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -126,16 +149,13 @@ fn window_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<
     if super::family::enabled_answer(window.style) == 0 {
         return Err(unsupported(API, User32Case::DisabledOrMinimized));
     }
-    if !window.children.is_empty() {
-        return Err(unsupported(API, User32Case::FromPointWithChildren));
-    }
-    let asks = if window.client.contains(pt.x, pt.y) {
+    // 子の枠の点も手続きに尋ねる (Windows 実機 guest/formstay.golden の point.panel.edge)。
+    let asks = if window.client.contains(pt.x, pt.y) || matches!(window.family, super::Family::Child { .. }) {
         true
-    } else if window.menu.is_none() && measured_frame(window.style) {
-        let ((width, _), x, y) = inside(window, pt);
-        asks(width, x, y).ok_or(unsupported(API, User32Case::NcHitTestOnFrame))?
     } else {
-        return Err(unsupported(API, User32Case::NcHitTestOnFrame));
+        let refused = unsupported(API, User32Case::NcHitTestOnFrame);
+        let ((width, _), x, y) = inside(window, pt);
+        measured_frame(window.style).and_then(|kind| asks(kind, width, x, y)).ok_or(refused)?
     };
     if !asks {
         return Ok(Reply::Return(hwnd.0));
@@ -143,11 +163,27 @@ fn window_from_point(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<
     super::api::send(ctx, hwnd, WM_NCHITTEST, Arg::Value(0), Arg::Value(point_lparam(pt)), Then::FromPoint { hwnd, pt })
 }
 
+/// 子 `hwnd` の点 `pt` に、子の他の見える兄弟が重なるか。親の無いウィンドウなら、このプロセスの他の見えるウィンドウが重なるか。
+///
+/// # 契約
+/// - 後: 上の答えと、子なら親 @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests formmove::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルと点はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd, Point) -> (bool, Option<Hwnd>))]
+fn beneath(user: &User, hwnd: Hwnd, pt: Point) -> (bool, Option<Hwnd>) {
+    let shown = |other: Hwnd, window: &Window| other != hwnd && window.visible && window.window.contains(pt.x, pt.y);
+    let Some(super::Family::Child { parent, .. }) = user.window(hwnd.0).map(|window| window.family) else {
+        return (user.windows.iter().any(|(other, window)| shown(*other, window) && super::family::listed(window.family)), None);
+    };
+    let siblings = user.window(parent.0).map_or(&[][..], |above| &above.children);
+    (siblings.iter().any(|child| user.window(child.0).is_some_and(|window| shown(*child, window))), Some(parent))
+}
+
 /// WindowFromPoint の WM_NCHITTEST が `result` を答えた後。
 ///
 /// # 契約
-/// - 拒む: HTTRANSPARENT で、下にこのプロセスの別の見えるウィンドウがあれば `End`
-/// - 後: HTTRANSPARENT ならデスクトップ、他は尋ねたウィンドウ @test(sake::guests formmove::the_default_host_matches_windows)
+/// - 拒む: HTTRANSPARENT で、下にこのプロセスの別の見えるウィンドウか、子なら別の見える兄弟があれば `End`
+/// - 後: HTTRANSPARENT なら、子は親へ WM_NCHITTEST を送り直し、親の無いウィンドウはデスクトップ。他は尋ねたウィンドウ @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -157,9 +193,9 @@ pub(super) fn answered(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, pt: Point, result: u
     if Hit::of(result) != Hit::Transparent {
         return Ok(Reply::Return(hwnd.0));
     }
-    let below = ctx.dll().windows.iter().any(|(other, window)| *other != hwnd && window.visible && super::family::listed(window.family) && window.window.contains(pt.x, pt.y));
-    if below {
-        return Err(unsupported("WindowFromPoint", User32Case::HitTransparent));
+    match beneath(ctx.dll(), hwnd, pt) {
+        (true, _) => Err(unsupported("WindowFromPoint", User32Case::HitTransparent)),
+        (false, None) => Ok(Reply::Return(super::desktop::DESKTOP)),
+        (false, Some(parent)) => super::api::send(ctx, parent, WM_NCHITTEST, Arg::Value(0), Arg::Value(point_lparam(pt)), Then::FromPoint { hwnd: parent, pt }),
     }
-    Ok(Reply::Return(super::desktop::DESKTOP))
 }

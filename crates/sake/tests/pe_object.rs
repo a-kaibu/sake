@@ -141,7 +141,8 @@ mod pe_object {
         let optional = nt.optional_header();
         same("望む基底", image.preferred_base.to_string(), optional.image_base().to_string());
         same("入口", format!("{:?}", image.entry), format!("{:?}", Some(optional.address_of_entry_point()).filter(|entry| *entry != 0)));
-        same("スタックの予約", image.stack_reserve.to_string(), optional.size_of_stack_reserve().to_string());
+        same("スタックの予約", image.stack.reserve.to_string(), optional.size_of_stack_reserve().to_string());
+        same("スタックの確定", image.stack.commit.to_string(), optional.size_of_stack_commit().to_string());
         same("サブシステム", image.subsystem.to_string(), optional.subsystem().to_string());
         same("DLL か", image.dll.to_string(), (nt.file_header().characteristics.get(LE) & IMAGE_FILE_DLL != 0).to_string());
         let size = optional.size_of_image().div_ceil(PAGE).checked_mul(PAGE).unwrap();

@@ -232,7 +232,7 @@ fn written_true(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, out: u32, bytes: 
 }
 
 /// # 契約
-/// - 拒む: NULL でも DC でもないハンドル、既定でもメモリのフォントでも機械のフォントでもないフォント、機械のフォントの [`system::metrics`] の拒むもの、書けない出力先なら `End`
+/// - 拒む: NULL でも DC でもないハンドル、既定でもメモリのフォントでも機械のフォントでもないフォント、機械のフォントの [`system::metrics`] と [`system::chars`] の拒むもの、書けない出力先なら `End`
 /// - 後: NULL の DC は ERROR_INVALID_HANDLE で FALSE。他は TEXTMETRICA の 53 バイトを書いて TRUE: 11 個の LONG と 9 個の BYTE (機械のフォントは [`system::metrics`] の寸法、行間・overhang・斜体・下線・打ち消し線は 0、縦横比は 96)。構造体の末尾の padding (3 バイト) は書かない。最後のエラーは変えない @test(sake::guests gditext::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -254,7 +254,7 @@ fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
     if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
         let m = system::metrics(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;
         let longs = system_longs(&m);
-        let [first, last, default, brk] = m.chars;
+        let [first, last, default, brk] = system::chars(m.char_range, face.code_page).ok_or_else(|| system_error(API, system::SystemError::Unmeasured))?;
         let bytes = wire::textmetrica_bytes(longs, [first, last, default, brk, 0, 0, 0, m.pitch_and_family, m.charset]);
         return written_true(ctx, API, out, &bytes);
     }
@@ -709,7 +709,14 @@ fn get_text_face_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32, u32, u32))
 fn get_glyph_outline_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, ch, format, gm, size, buf, matrix): (u32, u32, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetGlyphOutlineA";
     let Some((font, logical)) = memfont_of(ctx.dll(), dc) else {
-        let code = system::code_of(ch, ctx.core().code_page).ok_or(unsupported(API, Gdi32Case::UnmeasuredCharacter))?;
+        let code_page = ctx.core().code_page;
+        let charset = match sysfont_of(ctx.dll(), dc) {
+            Some((face, logical)) => system::charset(logical.charset(), face.code_page).ok_or(unsupported(API, Gdi32Case::UnmeasuredSystemFont))?,
+            None => system::dialog_charset(code_page),
+        };
+        let Some(code) = system::Spelled::of(ch, charset).code(charset) else {
+            return ctx.fail(WinError::INVALID_PARAMETER, 0);
+        };
         return glyphform::answered(ctx, API, code, glyphform::Asked { dc, format, metrics: gm, size, buffer: buf, matrix });
     };
     if format != 1 {

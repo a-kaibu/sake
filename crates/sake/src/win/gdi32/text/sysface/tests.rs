@@ -162,3 +162,15 @@ fn the_advance_starts_at_the_left_bearing() {
     assert_eq!([22289, 22290].map(|glyph| file.sides(&file.faces[0], glyph, 0).map(|[start, end]| end - start)), [Some(i64::from(last)); 2]);
     assert_eq!(file.sides(&file.faces[2], u16::MAX, 0), None);
 }
+
+/// usLastCharIndex の 0xFFFF は、対応にある 0xFFFF より小さい最後の文字に替わり、他の値は残る。
+#[test]
+fn the_last_character_comes_from_the_map_beyond_the_plane() {
+    let written = |last| CharRange { first: 32, last };
+    let map = [(0x20, 3), (0xFFEE, 9), (0xFFFF, 0), (0x2_0089, 12)];
+    assert_eq!(super::char_range(written(0xFFFF), &map), written(0xFFEE));
+    assert_eq!(super::char_range(written(0xFFFF), &map[..2]), written(0xFFEE));
+    assert_eq!(super::char_range(written(0xFFFF), &map[2..]), written(0xFFFF));
+    assert_eq!(super::char_range(written(0xFFFF), &[]), written(0xFFFF));
+    assert_eq!(super::char_range(written(0xFFEE), &map[..1]), written(0xFFEE));
+}

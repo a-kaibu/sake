@@ -8,8 +8,11 @@ use std::collections::{BTreeMap, BTreeSet};
 /// export の名前の golden (一行に一つ)。
 const GOLDENS: &[(&str, &[u8])] = &[
     ("guest/exports.golden", kit::EXPORTS_GOLDEN),
+    ("guest/exportsd3d8.golden", kit::EXPORTSD3D8_GOLDEN),
     ("guest/exportsd3dx.golden", kit::EXPORTSD3DX_GOLDEN),
+    ("guest/exportsd2d.golden", kit::EXPORTSD2D_GOLDEN),
     ("guest/exportsdi.golden", kit::EXPORTSDI_GOLDEN),
+    ("guest/exportsdw.golden", kit::EXPORTSDW_GOLDEN),
     ("guest/exportsdx43.golden", kit::EXPORTSDX43_GOLDEN),
     ("guest/exportsnet.golden", kit::EXPORTSNET_GOLDEN),
     ("guest/exportsux.golden", kit::EXPORTSUX_GOLDEN),
@@ -27,10 +30,23 @@ fn exported() -> Result<BTreeMap<String, BTreeSet<String>>, String> {
     Ok(by_dll)
 }
 
-/// golden の文 `text` の DLL ごとの名前を `by_dll` に足す。
+/// DLL の行 `line` の後ろに書かれた名前の数 (names= の 16 進数)。
+fn declared(line: &str) -> Result<usize, String> {
+    let digits = line.rsplit_once(" names=0x").ok_or_else(|| format!("DLL の行に names= が無い: {line}"))?.1;
+    usize::from_str_radix(digits, 16).map_err(|error| format!("DLL の行の names= が数でない: {line}: {error}"))
+}
+
+/// golden の文 `text` の DLL ごとの名前を `by_dll` に足す。DLL の行の数だけ名前の行が続かなければ、測った出力が欠けている。
 fn add_dlls(by_dll: &mut BTreeMap<String, BTreeSet<String>>, text: &str) -> Result<(), String> {
     let mut current: Option<String> = None;
-    for line in text.split("\r\n") {
+    let lines: Vec<&str> = text.split("\r\n").collect();
+    for (at, line) in lines.iter().enumerate().filter(|(_, line)| line.contains(".dll ") && !line.starts_with(' ')) {
+        let (written, listed) = (declared(line)?, lines.iter().skip(at).skip(1).take_while(|name| name.starts_with(' ')).count());
+        if written != listed {
+            return Err(format!("{line} の後の名前が {listed} 個で names= の {written} と合わない"));
+        }
+    }
+    for line in lines {
         if let Some(name) = line.strip_prefix(' ') {
             let dll = current.clone().ok_or_else(|| format!("golden の名前 {name} が DLL の行より前にある"))?;
             by_dll.entry(dll).or_default().insert(name.to_owned());
@@ -44,7 +60,7 @@ fn add_dlls(by_dll: &mut BTreeMap<String, BTreeSet<String>>, text: &str) -> Resu
 #[test]
 fn every_table_function_is_exported_by_windows() -> Result<(), String> {
     let by_dll = exported()?;
-    if let Some(missing) = ["kernel32.dll", "uxtheme.dll", "msvfw32.dll", "ws2_32.dll", "xinput1_4.dll", "d3dx9_35.dll"].into_iter().find(|dll| !by_dll.contains_key(*dll)) {
+    if let Some(missing) = ["kernel32.dll", "uxtheme.dll", "msvfw32.dll", "ws2_32.dll", "xinput1_4.dll", "d3dx9_35.dll", "d2d1.dll"].into_iter().find(|dll| !by_dll.contains_key(*dll)) {
         return Err(format!("golden に {missing} が無い"));
     }
     for dll in Dll::ALL {
@@ -60,4 +76,14 @@ fn every_table_function_is_exported_by_windows() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// 名前の行が一つ欠けた golden は受け付けない。
+#[test]
+fn a_shortened_export_list_is_refused() -> Result<(), String> {
+    add_dlls(&mut BTreeMap::new(), "a.dll functions=0x00000002 names=0x00000002\r\n One\r\n Two\r\n")?;
+    match add_dlls(&mut BTreeMap::new(), "a.dll functions=0x00000002 names=0x00000002\r\n One\r\n") {
+        Ok(()) => Err("欠けた名前の表を受け付けた".to_owned()),
+        Err(_) => Ok(()),
+    }
 }

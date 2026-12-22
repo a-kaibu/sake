@@ -140,6 +140,7 @@ fn local(block: &Block, value: Value) -> u32 {
     match block.nodes.get(value.index()) {
         Some(Node::Input(Input::Reg(reg))) => ENTRY.saturating_add(reg.number()),
         Some(Node::Input(Input::Flags)) => ENTRY_FLAGS,
+        Some(Node::Packed(op)) => match op.0 {},
         Some(Node::Const(_) | Node::Input(Input::FsBase | Input::GsBase) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) | None => {
             FIRST_VALUE.saturating_add(value.0)
         }

@@ -196,7 +196,7 @@ impl Kernel32 {
         }
     }
 
-    /// 読み込んだ表の DLL のうち、sake の DLL と、他にどの DLL が一緒に読み込まれるかを測った組 ([`RESIDENT`] と [`KEPT`]) を除いたもの。
+    /// 読み込んだ表の DLL のうち、sake の DLL と、他にどの DLL が一緒に読み込まれるかを測った組 ([`RESIDENT`]・[`KEPT`]・[`super::together::TOGETHER`]) を除いたもの。
     ///
     /// # 契約
     /// - 後: import に書かれたか読み込んだ数が 0 でない、測っていない表の DLL の名前 (名前の順) @test(sake::guests richctl::the_default_host_matches_windows)
@@ -205,7 +205,7 @@ impl Kernel32 {
         let sake = crate::win::api::Dll::Sake.name();
         let mut out = Vec::new();
         for (loaded, module) in &self.table_modules {
-            if (module.imported || module.loads != 0) && loaded.as_str() != sake && !measured_stem(loaded) {
+            if (module.imported || module.loads != 0) && loaded.as_str() != sake && !measured_stem(loaded) && !super::together::measured(&self.table_modules, loaded) {
                 out.push(loaded.as_str());
             }
         }
@@ -259,7 +259,7 @@ impl Kernel32 {
     /// # 契約
     /// - 後: import に書かれたか読み込んだ数が 0 でなければ真 @test(sake::guests richedit::the_default_host_matches_windows)
     pub(in crate::win) fn loaded(&self, stem: &str) -> bool {
-        self.table_modules.get(stem).is_some_and(|module| module.imported || module.loads != 0)
+        self.present(stem)
     }
 
 }

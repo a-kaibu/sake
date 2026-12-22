@@ -2,6 +2,7 @@
 #
 # 一つの [component.NAME] が crates/NAME に対応する。
 # - dependencies: [dependencies] と [build-dependencies] に書いてよいもの。
+# - optional: feature が選ぶ依存 (`optional = true` を付けたとき) としてだけ書いてよいもの。製品の形には入らない。省けば無し。
 # - unsafe: false なら unsafe を禁じた lint の表を使い、unsafe を書かない。
 # - host_io: ファイル・ネットワーク・プロセス・標準入出力・環境変数・ホストのスレッドに
 #   触れてよいファイル (crate の中の相対パス)。それ以外のファイルは触れない。
@@ -81,6 +82,26 @@ real_time = []
 thread_locals = []
 process_globals = []
 
+[component.sake-process]
+about = "Unix の Personality の共通の土台: 使われている範囲の表と、kome の上の一つのプロセス (アドレス空間と実行の一回分)。システムコールの番号と CPU の種類を知らない"
+dependencies = ["flux-rs", "kome", "sake", "sake-guestmem", "sake-isa"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-mac]
+about = "Mac Personality: 静的な x86-64 の Mach-O を kome の上で動かす。システムコールの番号・errno・シグナルの決め方はここだけが持つ"
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-files", "sake-guestmem", "sake-macho", "sake-process", "sake-x64"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
 [component.sake-macho]
 about = "Mac の実行ファイル (Mach-O、x86-64) の読み込み: バイト列から、始めるときのメモリ・入口・スタックを決める純粋な計算"
 dependencies = ["flux-rs", "sake-guestmem"]
@@ -125,9 +146,30 @@ process_globals = []
 # (構造レビュー 86fb192 P1-6)。sake が翻訳器を引くと Node の Wasm にも翻訳器の型が入る。
 [component.sake]
 about = "Windows Personality、ローダ、実行統括、ホストの境界"
-dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-meter", "sake-mpeg1", "sha2"]
+dependencies = ["flux-rs", "kome", "libm", "md-5", "sake-cpu", "sake-crt", "sake-guestmem", "sake-isa", "sake-meter", "sake-mpeg1", "sha2"]
+optional = ["linkme", "proptest", "sake-testkit", "sake-unit-macros"]
 unsafe = false
 host_io = ["build.rs"]
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-unit]
+about = "sake の単体試験を、一度だけ作った sake のライブラリから走らせる試験の実行ファイル (変えた所だけの試験)"
+dependencies = ["sake"]
+unsafe = false
+host_io = []
+io_paths = []
+real_time = []
+thread_locals = []
+process_globals = []
+
+[component.sake-unit-macros]
+about = "sake の単体試験を、試験の実行ファイルでなくライブラリの中に集める `#[test]`。sake の feature `unit` だけが使う"
+dependencies = []
+unsafe = false
+host_io = []
 io_paths = []
 real_time = []
 thread_locals = []
@@ -155,18 +197,18 @@ process_globals = []
 
 [component.sake-cli]
 about = "sake のコマンド: 実行ファイルを OS のホストで実行し、記録・再生・縮小する。計測 (prof) と数のゲート (bench) も同じ実行ファイルが持ち、大域のアロケータは確保を数える"
-dependencies = ["flux-rs", "sake", "sake-bench", "sake-host-native", "sake-linux", "sake-prof"]
+dependencies = ["flux-rs", "getrandom", "sake", "sake-bench", "sake-files", "sake-guestmem", "sake-host-native", "sake-linux", "sake-mac", "sake-prof"]
 unsafe = false
-host_io = ["build.rs", "src/linux.rs", "src/main.rs", "tests/prof.rs"]
+host_io = ["build.rs", "src/linux.rs", "src/linux/input.rs", "src/mac.rs", "src/main.rs", "tests/prof.rs"]
 io_paths = []
-real_time = []
+real_time = ["src/linux/input.rs"]
 thread_locals = []
 process_globals = ["src/main.rs"]
 executable = true
 
 [component.sake-linux]
 about = "Linux Personality: 静的リンクの i386 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-process"]
 unsafe = false
 host_io = ["tests/native.rs"]
 io_paths = []
@@ -176,7 +218,7 @@ process_globals = []
 
 [component.sake-jit]
 about = "翻訳の統括 (sake-wasm) を sake の実行器にする継ぎ目。sake は翻訳器を知らず、前段がこれを注入する"
-dependencies = ["flux-rs", "sake", "sake-cpu", "sake-guestmem", "sake-meter", "sake-wasm"]
+dependencies = ["flux-rs", "sake", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-wasm"]
 unsafe = false
 host_io = []
 io_paths = []
@@ -319,9 +361,9 @@ process_globals = []
 
 [component.sake-node]
 about = "Node (V8) のホストの Rust 側: JavaScript の import の上の Host と、翻訳したブロックを V8 で動かす実行器"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-jit", "sake-meter", "sake-wasm"]
+dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-isa", "sake-jit", "sake-mac", "sake-meter", "sake-ssa", "sake-wasm"]
 unsafe = true
-host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/node.rs"]
+host_io = ["src/engine.rs", "src/host.rs", "src/imports.rs", "tests/common/mod.rs", "tests/mac.rs", "tests/node.rs"]
 io_paths = ["crate::imports"]
 real_time = []
 thread_locals = ["src/engine.rs", "src/exports.rs"]

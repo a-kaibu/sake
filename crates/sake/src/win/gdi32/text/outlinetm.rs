@@ -170,7 +170,7 @@ fn dimensions(face: &Face, ppem: u32, bold: bool) -> Result<Vec<u8>, SystemError
 /// 機械のフォントの OUTLINETEXTMETRICA の全体 (文字列まで。詰め物は 0)。
 ///
 /// # 契約
-/// - 拒む: [`system::metrics`] の拒むもの、[`dimensions`] と [`strings`] の拒むもの
+/// - 拒む: [`system::metrics`] と [`system::chars`] の拒むもの、[`dimensions`] と [`strings`] の拒むもの
 /// - 後: otmSize は全体の大きさ、寸法は大きさの画素、文字列は 212 バイトの後ろ、広い形の大きさ @test(sake::guests outlinetm_matches_japanese_windows)
 ///
 /// 篩型で絞らない: 面はどの面でも (表を引いて並べるだけ)
@@ -180,7 +180,7 @@ fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Re
     let system::Sized { file: _, face: found, code_page: _, size, bold } = system::sized(&gdi.system, face, logical)?;
     let ppem = size.square().ok_or(SystemError::Unmeasured)?;
     let strings = strings(found, code_page)?;
-    let [first, last, default, brk] = metrics.chars;
+    let [first, last, default, brk] = system::chars(metrics.char_range, code_page).ok_or(SystemError::Unmeasured)?;
     let mut bytes = vec![0; 4];
     bytes.extend(wire::textmetrica_bytes(super::system_longs(&metrics), [first, last, default, brk, 0, 0, 0, metrics.pitch_and_family, metrics.charset]));
     // tmCharSet の後ろの詰め物の 3 バイトと otmFiller。

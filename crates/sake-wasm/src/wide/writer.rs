@@ -1,11 +1,12 @@
 //! 64 ビットのブロックの本体を書き出す道具 ([`super::module`] が順に呼ぶ)。
 
 use sake_ssa::demand::{FlagsWrite, flags_write, writes_prior};
-use sake_ssa::ir::{Bin, Block, Lazy, Node, NodeOf, Step, Un, Value, Wide};
+use sake_ssa::ir::{Bin, Block, Kind, Lazy, Node, NodeOf, Step, Un, V128, Value, Wide};
 use sake_ssa::isa::{Entry, LazyFlags, Statepoint, Word};
 use wasm_encoder::{BlockType, Instruction};
 
-use super::{Act, Data, FLAGS, Far, Target, abi, fast, stays, uses};
+use super::places::{Places, REGION, STATUS, TLB};
+use super::{Act, Data, FLAGS, Far, Target, abi, fast, keeps, stays, uses};
 use crate::abi::{Code, Stored};
 use crate::body::Body;
 use crate::divide::Stack;
@@ -18,15 +19,6 @@ pub(super) const STORE: u32 = 1;
 pub(super) const COMPUTE: u32 = 2;
 const CHAIN: u32 = 3;
 pub(super) const RUN: u32 = 4;
-
-/// 局所変数: 0 は引数 `budget`、1 は前の周までに実行した命令の数 (i64、[`DONE`])、2 から i32 の作業用が四つ、その後が i64 で、入口の状態
-/// の欄 ([`Target::SLOTS`] 個)、周の入口の遅延したフラグの引数が二つ、値 (値の番号の順)。
-pub(super) const STATUS: u32 = 2;
-pub(super) const PLACE: u32 = 3;
-pub(super) const TLB: u32 = 4;
-pub(super) const REGION: u32 = 5;
-pub(super) const WORDS: u32 = 4;
-pub(super) const ENTRY: u32 = 6;
 
 /// 周を繰り返した後の、周の入口のフラグの置き方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,6 +34,7 @@ pub(super) enum Closing<O> {
 /// ブロックの本体を書き出す途中の状態。
 pub(super) struct Writer<'a, M: Target> {
     pub(super) block: &'a Block<M>,
+    pub(super) places: Places,
     pub(super) code: Body,
     /// 本筋で計算した値。
     pub(super) done: Vec<bool>,
@@ -58,29 +51,6 @@ pub(super) struct Writer<'a, M: Target> {
     /// 周を繰り返す道を作るか。
     pub(super) loops: bool,
     pub(super) closing: Closing<M::LazyOp>,
-}
-
-/// 遅延したフラグの引数の、周の入口の局所変数。
-///
-/// # 契約
-/// - 後: 入口の状態の欄の後の二つ
-#[flux_rs::spec(fn() -> [u32; 2])]
-///
-/// 篩型で絞らない: 局所変数の番号は割り当てで決まる
-const fn closing_locals<M: Target>() -> [u32; 2] {
-    let first = ENTRY.saturating_add(M::SLOTS);
-    [first, first.saturating_add(1)]
-}
-
-/// 入口の状態 `input` の局所変数。
-///
-/// # 契約
-/// - 後: ENTRY + 欄の番号
-///
-/// 篩型で絞らない: 局所変数の番号は割り当てで決まる
-#[flux_rs::spec(fn(M::Input) -> u32)]
-fn entry_local<M: Target>(input: M::Input) -> u32 {
-    ENTRY.saturating_add(M::slot(input))
 }
 
 /// 演算 `op` の Wasm の命令。引数は二つとも i64 で、比較は i32 を、他は i64 を積む。
@@ -124,34 +94,62 @@ impl<M: Target> Writer<'_, M> {
         self.code.push(instruction);
     }
 
-    /// 値 `value` の局所変数 (入口の値は入口の局所変数)。
+    /// 値 `value` の局所変数 (入口の値は入口の局所変数)。割り当てに無い値の番号は、module の検査が拒む。
     ///
     /// # 契約
-    /// - 後: 入口の値なら [`entry_local`]、他は値の番号の順の局所変数
+    /// - 後: 割り当ての局所変数
     ///
     /// 篩型で絞らない: 局所変数の番号は割り当てで決まる
     #[flux_rs::spec(fn(&Self, Value) -> u32)]
     fn local(&self, value: Value) -> u32 {
-        match self.block.node(value) {
-            Some(Node::Input(input)) => entry_local::<M>(input),
-            Some(Node::Const(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) | None => ENTRY.saturating_add(M::SLOTS).saturating_add(2).saturating_add(value.0),
-        }
+        self.places.value(value).unwrap_or(u32::MAX)
     }
 
-    /// 周が入口の状態 `input` の欄を変えないか。
+    /// 入口の状態 `input` の局所変数。割り当てに無い番号は、module の検査が拒む。
     ///
     /// # 契約
-    /// - 後: 欄が無いか、周を繰り返しても入口の値のままなら真
-    fn keeps(&self, input: M::Input) -> bool {
-        usize::try_from(M::slot(input)).ok().and_then(|at| self.kept.get(at)).copied().unwrap_or(true)
+    /// - 後: 割り当ての局所変数
+    ///
+    /// 篩型で絞らない: 局所変数の番号は割り当てで決まる
+    #[flux_rs::spec(fn(&Self, M::Input) -> u32)]
+    fn entry_local(&self, input: M::Input) -> u32 {
+        self.places.entry(M::slot(input)).unwrap_or(u32::MAX)
+    }
+
+    /// 入口の状態 `input` の欄へ、スタックの上の (番地 0, 値) の値を書く。
+    ///
+    /// # 契約
+    /// - 後: 欄の種類の書き込みの命令を足す
+    /// - 変える: self
+    fn store_slot(&mut self, input: M::Input) {
+        let offset = abi::slot(M::slot(input));
+        self.op(match input.kind() {
+            Kind::Word => Instruction::I64Store(at(offset, 3)),
+            Kind::Vector => Instruction::V128Store(at(offset, 4)),
+        });
+    }
+
+    /// 入口の状態 `input` の局所変数を、その欄へ書く。
+    ///
+    /// # 契約
+    /// - 後: 欄が局所変数の値になる命令を足す
+    /// - 変える: self
+    fn store_entry_local(&mut self, input: M::Input) {
+        let local = self.entry_local(input);
+        self.op(Instruction::I32Const(0));
+        self.op(Instruction::LocalGet(local));
+        self.store_slot(input);
     }
 
     /// 入口: 使う入口の状態を局所変数へ読み、フラグを読むブロックなら遅延したフラグを作って記憶へ戻す。
     ///
     /// # 契約
-    /// - 後: 表と領域の先頭・入口の状態の局所変数を置く命令を足す。`reads_flags` なら、記憶のフラグは遅延していない形になる
+    /// - 後: 表と領域の先頭と、入口の状態 `entries` の局所変数を置く命令を足す。`reads_flags` なら、記憶のフラグは遅延していない形になる
     /// - 変える: self
-    pub(super) fn begin(&mut self, reads_flags: bool) {
+    ///
+    /// 篩型で絞らない: 入口の状態はどれでも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, &[M::Input], bool) -> ())]
+    pub(super) fn begin(&mut self, entries: &[M::Input], reads_flags: bool) {
         if !self.block.effects.is_empty() {
             for (local, offset) in [(TLB, abi::TLB_BASE), (REGION, abi::REGION_BASE)] {
                 self.op(Instruction::I32Const(0));
@@ -159,17 +157,18 @@ impl<M: Target> Writer<'_, M> {
                 self.op(Instruction::LocalSet(local));
             }
         }
-        for input in M::Input::all() {
-            let changed = if input == M::Input::FLAGS { self.closing != Closing::Kept } else { !self.keeps(input) };
-            if !changed && !self.block.nodes.contains(&Node::Input(input)) {
-                continue;
-            }
+        for input in entries {
+            let offset = abi::slot(M::slot(*input));
             self.op(Instruction::I32Const(0));
-            self.op(Instruction::I64Load(at(abi::slot(M::slot(input)), 3)));
-            self.op(Instruction::LocalSet(entry_local::<M>(input)));
+            self.op(match input.kind() {
+                Kind::Word => Instruction::I64Load(at(offset, 3)),
+                Kind::Vector => Instruction::V128Load(at(offset, 4)),
+            });
+            let local = self.entry_local(*input);
+            self.op(Instruction::LocalSet(local));
         }
         if reads_flags {
-            let flags = entry_local::<M>(M::Input::FLAGS);
+            let flags = self.entry_local(M::Input::FLAGS);
             self.op(Instruction::I32Const(0));
             self.op(Instruction::I32Load(at(abi::LAZY_OP, 2)));
             self.op(Instruction::LocalTee(STATUS));
@@ -195,9 +194,7 @@ impl<M: Target> Writer<'_, M> {
     /// - 後: 記憶のフラグの欄が入口のフラグの局所変数の値で、遅延していない形にする命令を足す
     /// - 変える: self
     fn store_flags_local(&mut self) {
-        self.op(Instruction::I32Const(0));
-        self.op(Instruction::LocalGet(entry_local::<M>(M::Input::FLAGS)));
-        self.op(Instruction::I64Store(at(abi::slot(M::slot(M::Input::FLAGS)), 3)));
+        self.store_entry_local(M::Input::FLAGS);
         self.store_lazy_op(0);
     }
 
@@ -230,13 +227,13 @@ impl<M: Target> Writer<'_, M> {
         self.op(Instruction::I64Store(at(offset, 3)));
     }
 
-    /// 値 `value` をスタックに積む: 局所変数に置く値はその局所変数を読み、式のまま書く値はその式を書く。
+    /// 値 `value` (一語なら i64、128 ビットなら v128) をスタックに積む: 局所変数に置く値はその局所変数を読み、式のまま書く値はその式を書く。
     ///
     /// # 契約
     /// - 前: 値 `value` が式のまま書く値でなければ計算してある @caller
-    /// - 後: 値 `value` の i64 を積む命令を足す
+    /// - 後: 値 `value` を積む命令を足す
     /// - 変える: self
-    fn value(&mut self, value: Value) {
+    pub(super) fn value(&mut self, value: Value) {
         if self.inline.get(value.index()).copied().unwrap_or(false)
             && let Some(node) = self.block.node(value)
         {
@@ -272,7 +269,7 @@ impl<M: Target> Writer<'_, M> {
     ///
     /// # 契約
     /// - 前: `node` が使う値は計算してある @caller
-    /// - 後: 値の i64 を積む命令を足す (読み出しの値は作用が書いた局所変数)
+    /// - 後: 値を積む命令を足す (読み出しの値は作用が書いた局所変数)
     /// - 変える: self
     fn expression(&mut self, node: NodeOf<M>, value: Value) {
         match node {
@@ -306,6 +303,7 @@ impl<M: Target> Writer<'_, M> {
                 self.op(Instruction::Select);
             }
             Node::Wide(op, hi, lo, divisor) => self.wide(op, hi, lo, divisor),
+            Node::Packed(op) => self.packed(M::packed(op)),
         }
     }
 
@@ -409,24 +407,8 @@ impl<M: Target> Writer<'_, M> {
     #[flux_rs::spec(fn(&mut Self, usize, Option<&Step<M>>, u32, &Step<M>) -> Option<()>)]
     pub(super) fn effect(&mut self, k: usize, before: Option<&Step<M>>, index: u32, step: &Step<M>) -> Option<()> {
         match M::act(self.block.effect(k)?) {
-            Act::Load { size, addr } => {
-                let addr = self.local(addr);
-                fast::open(&mut self.code, fast::Access::Load(size), addr);
-                self.op(Instruction::LocalGet(addr));
-                self.op(Instruction::I32Const(size.bytes().cast_signed()));
-                self.op(Instruction::Call(LOAD));
-                self.leave_if(before, index);
-                self.op(Instruction::I32Const(0));
-                self.op(fast::load(size, at(abi::SCRATCH, 0)));
-                self.op(Instruction::End);
-                match self.loaded.get(k).copied().flatten().and_then(Value::at) {
-                    Some(value) => {
-                        let local = self.local(value);
-                        self.op(Instruction::LocalSet(local));
-                    }
-                    None => self.op(Instruction::Drop),
-                }
-            }
+            Act::Load { size, addr } => self.read(k, fast::Read::Word(size), addr, before, index),
+            Act::LoadVector { addr } => self.read(k, fast::Read::Vector, addr, before, index),
             Act::Store { addr, data, when } => {
                 if let Some(when) = when {
                     self.truth(when);
@@ -445,6 +427,51 @@ impl<M: Target> Writer<'_, M> {
         Some(())
     }
 
+    /// import へ渡す番地。
+    ///
+    /// # 契約
+    /// - 前: `addr` は番地の i64 の局所変数 @caller
+    /// - 後: `addr` の値を積む命令。札を使わない CPU では、上の 8 ビットをビット 55 と同じにした値 (利用者の番地なら札を除いたもの。ビット 55 が 1 の番地は、どちらでも利用者の番地でない) @test(tagged_arm64_addresses_stay_in_the_block)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 局所変数の番号の確かさは呼ぶ側の責任
+    #[flux_rs::spec(fn(&mut Self, u32) -> ())]
+    fn bus_address(&mut self, addr: u32) {
+        self.op(Instruction::LocalGet(addr));
+        if M::TAGS {
+            for shift in [Instruction::I64Shl, Instruction::I64ShrS] {
+                self.op(Instruction::I64Const(8));
+                self.op(shift);
+            }
+        }
+    }
+
+    /// 作用 `k` の読み出し。命令の前の状態は `before` (無ければ周の入口)、その命令は `index` 番目。
+    ///
+    /// # 契約
+    /// - 前: `addr` の値は計算してある @caller
+    /// - 後: 速い経路で、外れたら import で読んで値の局所変数へ置く (使わない値は捨てる) 命令を足す。完了しなければ命令の前の状態で Interpret
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, usize, fast::Read, Value, Option<&Step<M>>, u32) -> ())]
+    fn read(&mut self, k: usize, read: fast::Read, addr: Value, before: Option<&Step<M>>, index: u32) {
+        let addr = self.local(addr);
+        let access = fast::Access::Load(read);
+        fast::open(&mut self.code, access, addr);
+        self.bus_address(addr);
+        self.op(Instruction::I32Const(access.bytes().cast_signed()));
+        self.op(Instruction::Call(LOAD));
+        self.leave_if(before, index);
+        self.op(Instruction::I32Const(0));
+        self.op(fast::load(read, at(abi::SCRATCH, 0)));
+        self.op(Instruction::End);
+        self.op(match self.loaded.get(k).copied().flatten().and_then(Value::at).and_then(|value| self.places.value(value)) {
+            Some(local) => Instruction::LocalSet(local),
+            None => Instruction::Drop,
+        });
+    }
+
     /// 命令 `step` の書き込み。命令の前の状態は `before` (無ければ周の入口)、その命令は `index` 番目。
     ///
     /// # 契約
@@ -459,6 +486,8 @@ impl<M: Target> Writer<'_, M> {
         let access = match data {
             Data::One(size, value) => fast::Access::Store(size, self.local(value)),
             Data::Two([low, high]) => fast::Access::StorePair([self.local(low), self.local(high)]),
+            Data::Vector(V128(value)) => fast::Access::StoreVector(self.local(value)),
+            Data::Pair([V128(low), V128(high)]) => fast::Access::StoreVectors([self.local(low), self.local(high)]),
         };
         fast::open(&mut self.code, access, addr);
         let mut stage = |value: u32, instruction: Instruction<'static>| {
@@ -472,9 +501,14 @@ impl<M: Target> Writer<'_, M> {
                 stage(low, Instruction::I64Store(at(abi::SCRATCH, 3)));
                 stage(high, Instruction::I64Store(at(abi::SCRATCH.saturating_add(8), 3)));
             }
+            fast::Access::StoreVector(value) => stage(value, Instruction::V128Store(at(abi::SCRATCH, 4))),
+            fast::Access::StoreVectors([low, high]) => {
+                stage(low, Instruction::V128Store(at(abi::SCRATCH, 4)));
+                stage(high, Instruction::V128Store(at(abi::SCRATCH.saturating_add(16), 4)));
+            }
             fast::Access::Load(_) => {}
         }
-        self.op(Instruction::LocalGet(addr));
+        self.bus_address(addr);
         self.op(Instruction::I32Const(access.bytes().cast_signed()));
         self.op(Instruction::Call(STORE));
         self.op(Instruction::LocalTee(STATUS));
@@ -572,10 +606,8 @@ impl<M: Target> Writer<'_, M> {
     /// - 変える: self
     fn store_entry(&mut self) {
         for input in M::Input::all() {
-            if !self.keeps(input) {
-                self.op(Instruction::I32Const(0));
-                self.op(Instruction::LocalGet(entry_local::<M>(input)));
-                self.op(Instruction::I64Store(at(abi::slot(M::slot(input)), 3)));
+            if !keeps::<M>(&self.kept, input) {
+                self.store_entry_local(input);
             }
         }
         self.op(Instruction::I32Const(0));
@@ -602,7 +634,7 @@ impl<M: Target> Writer<'_, M> {
             Closing::Value(_) => self.store_flags_local(),
             Closing::Lazy(lazy) => {
                 self.store_lazy_op(lazy.op.code());
-                for (local, offset) in closing_locals::<M>().into_iter().zip([abi::LAZY_A, abi::LAZY_B]) {
+                for (local, offset) in self.places.closing.into_iter().zip([abi::LAZY_A, abi::LAZY_B]) {
                     self.op(Instruction::I32Const(0));
                     self.op(Instruction::LocalGet(local));
                     self.op(Instruction::I64Store(at(offset, 3)));
@@ -627,7 +659,9 @@ impl<M: Target> Writer<'_, M> {
         }
         for (input, value) in M::outs(step.after()) {
             if !stays(self.block, &self.kept, input, value) {
-                self.store_word(abi::slot(M::slot(input)), value);
+                self.op(Instruction::I32Const(0));
+                self.value(value);
+                self.store_slot(input);
             }
         }
         self.store_word(abi::NEXT, step.after().next());
@@ -639,9 +673,7 @@ impl<M: Target> Writer<'_, M> {
                     self.store_word(flags, lazy.prior);
                 } else if matches!(self.closing, Closing::Value(_)) {
                     // 演算の決めないビットは周の入口と同じだが、記憶の欄は前の周の前の値かもしれない。
-                    self.op(Instruction::I32Const(0));
-                    self.op(Instruction::LocalGet(entry_local::<M>(M::Input::FLAGS)));
-                    self.op(Instruction::I64Store(at(flags, 3)));
+                    self.store_entry_local(M::Input::FLAGS);
                 }
                 self.store_lazy_op(lazy.op.code());
                 self.store_word(abi::LAZY_A, lazy.a);
@@ -672,13 +704,13 @@ impl<M: Target> Writer<'_, M> {
         let mut moves: Vec<(Value, u32)> = Vec::new();
         for (input, value) in M::outs(last.after()) {
             if !stays(self.block, &self.kept, input, value) {
-                moves.push((value, entry_local::<M>(input)));
+                moves.push((value, self.entry_local(input)));
             }
         }
         match self.closing {
             Closing::Kept => {}
-            Closing::Value(value) => moves.push((value, entry_local::<M>(M::Input::FLAGS))),
-            Closing::Lazy(lazy) => moves.extend([lazy.a, lazy.b].into_iter().zip(closing_locals::<M>())),
+            Closing::Value(value) => moves.push((value, self.entry_local(M::Input::FLAGS))),
+            Closing::Lazy(lazy) => moves.extend([lazy.a, lazy.b].into_iter().zip(self.places.closing)),
         }
         for (value, _) in &moves {
             self.value(*value);

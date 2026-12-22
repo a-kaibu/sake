@@ -1,21 +1,22 @@
 //! Guest SSA の演算の Wasm の命令と、値が使う値 (最適化の段と、ビルドのときに作る遅延したフラグの式
 //! ([`crate::flags`]) で同じもの。build.rs も `#[path]` でこのファイルを使う)。
 
-use sake_ssa::ir::{Bin, Node, Value};
+use sake_ssa::ir::{Bin, Lanes, Node, Value};
 use wasm_encoder::Instruction;
 
 /// 値が使う値。
 ///
 /// # 契約
-/// - 後: 値 `node` が使う値 (二項演算は二つ、単項演算は一つ、選ぶ値と割り算は三つ、他は無し)
+/// - 後: 値 `node` が使う値 (二項演算は二つ、単項演算は一つ、選ぶ値と割り算は三つ、128 ビットの演算はその使う値、他は無し)
 ///
 /// 篩型で絞らない: 値はどれでも (使う値を並べるだけ)
-#[flux_rs::spec(fn<W, I>(Node<W, I>) -> [Option<Value>; 3])]
-pub(crate) const fn operands<W: Copy, I: Copy>(node: Node<W, I>) -> [Option<Value>; 3] {
+#[flux_rs::spec(fn<W, I, V>(Node<W, I, V>) -> [Option<Value>; 3])]
+pub(crate) fn operands<W: Copy, I: Copy, V: Lanes>(node: Node<W, I, V>) -> [Option<Value>; 3] {
     match node {
         Node::Bin(_, a, b) => [Some(a), Some(b), None],
         Node::Un(_, a) => [Some(a), None, None],
         Node::Select(c, a, b) | Node::Wide(_, c, a, b) => [Some(c), Some(a), Some(b)],
+        Node::Packed(op) => op.operands(),
         Node::Const(_) | Node::Input(_) | Node::Load(_) => [None, None, None],
     }
 }

@@ -13,15 +13,20 @@
 mod gui_events;
 
 #[cfg(test)]
+#[path = "common/frame_color.rs"]
+mod frame_color;
+
+#[cfg(test)]
 mod gui {
     use std::collections::BTreeSet;
 
     use kome::Instant;
     use proptest::prelude::*;
+    use super::frame_color::color;
     use super::gui_events::event;
     use sake::end::End;
     use sake_host_fake::{Behavior, FakeHost};
-    use sake::host::{Frame, Sound, SoundFormat};
+    use sake::host::{Sound, SoundFormat};
     use sake::run::{CodePage, Options, Reference, Speakers};
     use sake::trace::{self, text};
     use sake::win::gdi32::surface::{Area, Region};
@@ -29,13 +34,6 @@ mod gui {
 
     fn without_speakers() -> Options {
         Options { speakers: Speakers::None, code_page: CodePage::Western, ..Options::default() }
-    }
-
-    /// 画面の (x, y) の COLORREF (0x00BBGGRR)。
-    fn color(frame: &Frame, x: u32, y: u32) -> Option<u32> {
-        let at = usize::try_from(y.checked_mul(frame.width)?.checked_add(x)?.checked_mul(4)?).ok()?;
-        let [blue, green, red, _] = <[u8; 4]>::try_from(frame.pixels.get(at..at.checked_add(4)?)?).ok()?;
-        Some(u32::from(blue) << 16 | u32::from(green) << 8 | u32::from(red))
     }
 
     #[test]

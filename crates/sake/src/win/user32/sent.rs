@@ -129,7 +129,7 @@ fn refuse_unmeasured(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: T
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Hwnd, u32, u32, u32) -> Result<Reply, End>)]
 pub(super) fn send_to_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, hwnd: Hwnd, message: u32, wparam: u32, lparam: u32) -> Result<Reply, End> {
-    transmit(ctx, api, receiver, Send::values(hwnd, message, wparam, lparam), Pending::Reply)
+    send_waiting(ctx, api, receiver, Send::values(hwnd, message, wparam, lparam), Pending::Reply)
 }
 
 /// 列の段の `send` を、宛先のウィンドウを持つ別のスレッド `receiver` へ送り、呼び出したスレッドを答えまで止める。
@@ -145,7 +145,7 @@ pub(super) fn send_to_other_thread(ctx: &mut Ctx<'_, '_, User>, api: &'static st
 /// - 失敗: 変えうる ctx — 資源を作った後で止まる
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Send) -> Result<Reply, End>)]
 pub(super) fn send_step(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, send: Send) -> Result<Reply, End> {
-    transmit(ctx, api, receiver, send, Pending::StepReply)
+    send_waiting(ctx, api, receiver, send, Pending::StepReply)
 }
 
 /// `send` を別のスレッド `receiver` へ積み、呼び出したスレッドを `pending` で答えまで止める。
@@ -159,7 +159,7 @@ pub(super) fn send_step(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver
 /// - 失敗: 変えうる ctx — 資源を作った後で止まる
 /// - 順序: 待つ資源を作ってから段を積む
 #[flux_rs::spec(fn(&mut Ctx<User>, &str, ThreadId, Send, Pending) -> Result<Reply, End>)]
-fn transmit(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, send: Send, pending: Pending) -> Result<Reply, End> {
+pub(super) fn send_waiting(ctx: &mut Ctx<'_, '_, User>, api: &'static str, receiver: ThreadId, send: Send, pending: Pending) -> Result<Reply, End> {
     let (sender, process) = (ctx.thread(), ctx.process());
     refuse_unmeasured(ctx, api, receiver, send.message)?;
     let spec = SignalSpec::new(SignalMode::Consume, 1);
@@ -240,7 +240,7 @@ pub(crate) fn thread_exited(user: &mut User, env: &mut Env<'_>, thread: ThreadId
     for step in &queue.incoming {
         match step {
             Step::Send(Send { check: Check::Reply(sender), .. }) => senders.push(*sender),
-            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::CarryShown(_) | Step::AskIcons(_) | Step::LoadIcons | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Effect(_) | Step::Succeed | Step::Error(_) => {}
+            Step::Send(_) | Step::Focus(_) | Step::FocusIfNone(_) | Step::FocusActivated(_) | Step::FocusBeforePaint(_) | Step::Unfocus | Step::DropFocus | Step::CarryShown(_) | Step::SameClient { .. } | Step::AskIcons(_) | Step::LoadIcons | Step::Repaint(_) | Step::Paint(_) | Step::Painted(_) | Step::Dialog { .. } | Step::Effect(_) | Step::Succeed | Step::Error(_) => {}
         }
     }
     for sender in senders {

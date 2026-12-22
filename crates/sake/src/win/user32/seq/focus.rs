@@ -25,7 +25,9 @@ pub(super) fn focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         Some(current) if ctx.dll().root(current) == ctx.dll().root(hwnd) => switch_focus(ctx, thread, current, hwnd),
         Some(_) => Err(unsupported(API, User32Case::FocusFromOtherWindow)),
         None => {
-            crate::win::user32::msg::queue(ctx.dll_mut(), thread)?.focus = Some(hwnd);
+            let queue = crate::win::user32::msg::queue(ctx.dll_mut(), thread)?;
+            queue.focus = Some(hwnd);
+            queue.ime_started = true;
             if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
                 window.ime_status_open = window.visible;
             }
@@ -82,7 +84,8 @@ pub(super) fn settled(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, mut steps: Vec<Step>)
 ///
 /// Windows 実機 (guest/dxmenu.golden): ダイアログとその子の間では、WM_KILLFOCUS (移る先)・WM_IME_SETCONTEXT (0) を元へ、
 /// WM_IME_SETCONTEXT (1)・WM_SETFOCUS (元) を先へ送る。先の WM_IME_SETCONTEXT の既定の処理は WM_IME_NOTIFY を送らない。
-/// 失う側の描き直しは最後のエラーを変えず、得る側の描き直しでは 0 (guest/ctlpaint.golden)。
+/// このアプリが前面なら、初めに最後のエラーが 0 になる (guest/dlgspy.golden)。他のアプリが前面なら、失う側の描き直しは最後のエラーを変えず、
+/// 得る側の描き直しでは 0 (guest/ctlpaint.golden)。
 ///
 /// # 契約
 /// - 拒む: 待ち行列が無ければ内部の不変条件の違反。imm32 で入力文脈を外したウィンドウなら `End` (測っていない)
@@ -97,13 +100,15 @@ fn switch_focus(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, current: Hwnd, hw
     if let Some(window) = ctx.dll_mut().windows.get_mut(&hwnd) {
         window.ime_status_open = false;
     }
-    Ok(vec![
+    let mut steps = if ctx.dll().desktop.activation.behind() { Vec::new() } else { vec![Step::Succeed] };
+    steps.extend([
         Step::Send(Send::values(current, WM_KILLFOCUS, hwnd.0, 0)),
         Step::Send(Send::values(current, WM_IME_SETCONTEXT, 0, ISC_SHOWUIALL)),
         Step::Succeed,
         Step::Send(Send::values(hwnd, WM_IME_SETCONTEXT, 1, ISC_SHOWUIALL)),
         Step::Send(Send::values(hwnd, WM_SETFOCUS, current.0, 0)),
-    ])
+    ]);
+    Ok(steps)
 }
 
 /// フォーカスを外す段 (新しいフォーカスはこのスレッドに無い)。

@@ -4,7 +4,7 @@ use super::rules::PathGradient;
 use crate::win::gdiplus::brush::blend::Blend;
 use crate::win::gdiplus::matrix::Matrix;
 use crate::win::gdiplus::objects::Point;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 /// 塗り方が `wrap` で、囲む色が `surround` の筆。
 fn with_colors(wrap: u32, surround: Vec<u32>) -> PathGradient {

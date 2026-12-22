@@ -163,7 +163,10 @@ covered_by = ["crates/sake-cpu/src/lib.rs#widening_helpers_cover_the_whole_input
 rule = "file-size"
 location = "crates/sake/src/win/user32/cases.rs"
 reason = "user32 の扱わない使い方の一つの列挙で、処理を持たない一行ずつの表。台帳 docs/apis.toml と照合する名前の並びなので、分けると一つの型にならない"
-covered_by = ["sake::translateaccel translateaccel::unmeasured_cases_stop"]
+covered_by = [
+    "sake::translateaccel translateaccel::unmeasured_cases_stop",
+    "sake::guests dlgspy::the_default_host_matches_windows",
+]
 
 [[exception]]
 rule = "function-size"

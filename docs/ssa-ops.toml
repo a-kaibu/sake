@@ -77,6 +77,13 @@ lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
 
 [[unlifted]]
+kind = "Segment"
+ops = "MOV r/m, SegReg (8C)、MOV SegReg, r/m16 (8E)"
+why = "セレクタは参照実行器の状態にだけあり、記述子の表は実行の統括が持つ。スレッドの記憶域を指す起動の時に一度だけ実行され、熱い所に来ない"
+lift_in = "持ち上げない"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
 kind = "Mmx"
 ops = "MASKMOVQ (0F F7) と、XMM を読み書きする MOVQ2DQ・MOVDQ2Q・CVTPI2PS・CVTPI2PD・CVT(T)PS2PI・CVT(T)PD2PI"
 why = "MM レジスタだけの命令は、最適化の段が MM レジスタを v128 の局所変数に置いて計算する (x87 の命令とは別のブロックにする)。残りは、バイトごとに書くかどうかの決まる書き込みと、MXCSR と XMM の半分の両方に触れる変換で、参照実行器 (sake_cpu::exec::sse::mmx) が計算する。熱い所に来た形から持ち上げる"
@@ -95,4 +102,11 @@ kind = "Rdtsc"
 ops = "RDTSC (0F 31)"
 why = "時計は実行の統括が持つ (参照実行器は命令の前の状態のまま止まり、実行の統括が kome の時刻を EDX:EAX に書く)。クロックを測る起動の時に数回だけ実行され、熱い所に来ない"
 lift_in = "持ち上げない"
+verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
+
+[[unlifted]]
+kind = "Cmpxchg8b"
+ops = "CMPXCHG8B (0F C7 /1)"
+why = "二つのレジスタをつないだ 64 ビットの比較と読み書きで、SSA に 64 ビットの値が無い"
+lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]

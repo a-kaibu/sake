@@ -1,14 +1,16 @@
 //! Arm64 の差分試験の、CPU ごとに違う所 ([`Guest`])。
 
 use sake_arm64::exec::{fetch_decode, step};
-use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span};
+use sake_arm64::fp::{Control, Status};
+use sake_arm64::inst::{Float, FloatUnary, Inst};
+use sake_arm64::{Cpu, Gpr, Index, Nzcv, Reservation, Size, Span, Vreg};
 use sake_isa::{Addr64, Bus};
 
-use crate::wide::{CODE, DATA, Guest, value};
+use crate::wide::{CODE, DATA, Guest, floats, value, vector};
 use crate::{Flat, Rng};
 
 /// 命令の群の (決まったビット, その値)。残りのビットは無作為に選ぶ。
-const GROUPS: [(u32, u32); 43] = [
+const GROUPS: [(u32, u32); 78] = [
     // PC からの番地、即値の足し算・論理・MOV・ビット欄・EXTR。
     (0x1F00_0000, 0x1000_0000),
     (0x1F80_0000, 0x1100_0000),
@@ -34,12 +36,13 @@ const GROUPS: [(u32, u32); 43] = [
     (0x7E00_0000, 0x3400_0000),
     (0x7E00_0000, 0x3600_0000),
     (0xFF9F_FC1F, 0xD61F_0000),
-    // システム: ヒント、壁、CLREX、NZCV と TPIDR_EL0 の読み書き、固定の値を読むレジスタ、DC CVAC。
+    // システム: ヒント、壁、CLREX、NZCV・TPIDR_EL0・FPCR・FPSR の読み書き、固定の値を読むレジスタ、DC CVAC。
     (0xFFFF_F0FF, 0xD503_201F),
     (0xFFFF_F09F, 0xD503_309F),
     (0xFFFF_F0FF, 0xD503_305F),
     (0xFFDF_FFE0, 0xD51B_4200),
     (0xFFDF_FFC0, 0xD51B_D040),
+    (0xFFDF_FFC0, 0xD51B_4400),
     (0xFFFF_FFC0, 0xD53B_0020),
     (0xFFFF_FFE0, 0xD50B_7A20),
     // メモリ: リテラル、即値、レジスタ、番号の無い変位、組。
@@ -58,7 +61,49 @@ const GROUPS: [(u32, u32); 43] = [
     (0x3FA0_7C00, 0x08A0_7C00),
     (0xBFA0_7C00, 0x0820_7C00),
     (0x3F20_0C00, 0x3820_0000),
+    // SIMD: 同じ形の三つ、長い三つ、二つ、横断、複製と挿入、ZIP など、EXT、TBL、即値、即値のシフト、要素を選ぶ形。
+    (0x9F20_0400, 0x0E20_0400),
+    (0x9F20_0C00, 0x0E20_0000),
+    (0x9F3E_0C00, 0x0E20_0800),
+    (0x9F3E_0C00, 0x0E30_0800),
+    (0x9FE0_8400, 0x0E00_0400),
+    (0xBF20_8C00, 0x0E00_0800),
+    (0xBFE0_8400, 0x2E00_0000),
+    (0xBFE0_8C00, 0x0E00_0000),
+    (0x9FF8_0C00, 0x0F00_0400),
+    (0x9F80_0400, 0x0F00_0400),
+    (0x9F00_0400, 0x0F00_0000),
+    // SIMD の一つの要素だけの形。
+    (0xDF20_0400, 0x5E20_0400),
+    (0xDF20_0C00, 0x5E20_0000),
+    (0xDF3E_0C00, 0x5E20_0800),
+    (0xDF3E_0C00, 0x5E30_0800),
+    (0xDFE0_8400, 0x5E00_0400),
+    (0xDF80_0400, 0x5F00_0400),
+    // 浮動小数点の一つの元と選択、V と X の間の移動。
+    (0xFF20_7C00, 0x1E20_4000),
+    (0xFF20_0C00, 0x1E20_0C00),
+    (0x7F36_FC00, 0x1E26_0000),
+    // 浮動小数点: 固定小数点と整数の変換、比較、条件つき比較、二つの元、積和。
+    (0x7F20_0000, 0x1E00_0000),
+    (0x7F20_FC00, 0x1E20_0000),
+    (0xFF20_FC07, 0x1E20_2000),
+    (0xFF20_0C00, 0x1E20_0400),
+    (0xFF20_0C00, 0x1E20_0800),
+    (0xFF00_0000, 0x1F00_0000),
+    (0xDF00_0400, 0x5F00_0000),
+    // V レジスタの読み書き: リテラル、即値、番号の無い変位、組、要素の並び (書き戻しの有り無し)、一つの要素。
+    (0x3F00_0000, 0x3D00_0000),
+    (0x3F20_0000, 0x3C00_0000),
+    (0x3F20_0C00, 0x3C20_0800),
+    (0x3E00_0000, 0x2C00_0000),
+    (0xBFBF_0000, 0x0C00_0000),
+    (0xBFA0_0000, 0x0C80_0000),
+    (0xBF00_0000, 0x0D00_0000),
 ];
+
+/// FPSR の不正確の印 (IXC)。
+pub const INEXACT: u64 = 0x10;
 
 /// `word` の、`low` からの 5 ビット。
 const fn field(word: u32, low: u32) -> u32 {
@@ -114,6 +159,13 @@ impl Guest for Cpu {
         cpu.nzcv = Nzcv::from_bits(rng.word());
         cpu.tpidr = rng.next();
         cpu.tpidrro = rng.next();
+        for reg in (0..32).map(Vreg::new) {
+            let value = if rng.chance() { vector(rng) } else { floats(rng) };
+            cpu.set_vector(reg, value);
+        }
+        // 計算は、不正確の印が立っていて FPCR が既定のときだけ翻訳されるので、その形に寄せる。
+        cpu.status = Status::from_register(if rng.below(8) == 0 { rng.next() } else { rng.next() | INEXACT });
+        cpu.control = Control::from_register(if rng.below(8) == 0 { rng.next() } else { 0 });
         if rng.chance() {
             let span = rng.pick(&[Span::B1, Span::B2, Span::B4, Span::B8, Span::B16]).unwrap_or(Span::B8);
             let addr = Index::new(rng.byte() & 15).map_or(0, |index| cpu.get(Gpr::X(index)));
@@ -135,12 +187,31 @@ impl Guest for Cpu {
         step(self, bus).is_ok()
     }
 
+    fn declines(&self, ram: &mut Flat) -> bool {
+        match fetch_decode(ram, self.pc) {
+            Ok(Inst::Float(float)) => !matches!(float, Float::Select { .. } | Float::Unary { op: FloatUnary::Move | FloatUnary::Abs | FloatUnary::Neg, .. }),
+            Ok(_) | Err(_) => false,
+        }
+    }
+
     fn pc(&self) -> u64 {
         self.pc
     }
 
     fn shown(&self) -> String {
         let regs: Vec<String> = (0..=30).filter_map(Index::new).map(|index| format!("x{}={:#x}", index.get(), self.get(Gpr::X(index)))).collect();
-        format!("{} sp={:#x} pc={:#x} nzcv={:#x} tpidr={:#x} {:x?}", regs.join(" "), self.sp, self.pc, self.nzcv.register(), self.tpidr, self.reservation)
+        let vectors: Vec<String> = (0..32).map(Vreg::new).map(|reg| format!("v{}={:#x}", reg.get(), self.vector(reg))).collect();
+        format!(
+            "{} sp={:#x} pc={:#x} nzcv={:#x} tpidr={:#x} {:x?} fpsr={:#x} fpcr={:#x} {}",
+            regs.join(" "),
+            self.sp,
+            self.pc,
+            self.nzcv.register(),
+            self.tpidr,
+            self.reservation,
+            self.status.register(),
+            self.control.register(),
+            vectors.join(" ")
+        )
     }
 }

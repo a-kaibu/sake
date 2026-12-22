@@ -59,6 +59,12 @@
   音量を変えると、値が同じでも線 1 から 6 の知らせが何周も届き、数と順は音の装置の側の都合で変わる (sake は知らせるミキサーの値の変更を止める)
 - mixerGetControlDetailsA は MIXER_OBJECTF_HMIXER を付けても付けなくても同じ値を返す
 
+## フレームの倍数でない長さの二次バッファ (guest/dsodd.golden、808 実機、2026-12-22、体験版 a3fd)
+
+- CreateSoundBuffer は長さをフレーム (nBlockAlign) の倍数に切り上げて作る。44100 Hz・16 ビット・2 チャンネルの 207999 バイトは 208000 バイトになり、GetCaps・Lock・複製はその長さで答える。
+- SetCurrentPosition はその長さより小さい位置を受け、GetCurrentPosition はその位置を含むフレームの頭を返す。長さ以上は E_INVALIDARG。
+- 一度だけ鳴らして終わったバッファの状態は 0、位置は 0。DirectSoundCreate と DirectSoundCreate8 の装置で同じ。
+
 ## 一次バッファと協調レベル (guest/dsprimary.golden、808、2026-12-21、体験版 a3fd)
 
 - SetFormat は、協調レベルを据えていないか 1 なら DSERR_PRIOLEVELNEEDED (0x88780046)、2 と 3 なら DS_OK。

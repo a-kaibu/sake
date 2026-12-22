@@ -18,7 +18,7 @@ mod focus;
 mod outgoing;
 mod step;
 
-pub use self::effect::Effect;
+pub use self::effect::{Effect, Hold};
 pub use self::step::{Done, Step};
 use self::focus::{drop_focus, focus, focus_if_none, settle, settled, unfocus};
 pub use self::outgoing::position;
@@ -164,6 +164,8 @@ pub enum Param {
 pub enum Check {
     /// 結果を使わない。
     Nothing,
+    /// 結果を使わず、スレッドの最後のエラーを ERROR_SUCCESS にする (Windows 実機で手続きの後で 0 になるもの)。
+    Succeed,
     /// WM_ERASEBKGND の結果: 消去の求めを済ませ、0 なら「背景を消していない」を立てる
     /// (次の BeginPaint の fErase。Windows 実機 guest/gui.golden)。
     Erase(Hwnd),
@@ -187,6 +189,8 @@ pub enum Check {
         /// 描く部分。
         part: super::control::paint::Part,
     },
+    /// 答えを、次の [`Step::Dialog`] へ渡す。
+    Answer,
     /// WM_CTLCOLORDLG の答えのブラシで、ウィンドウのクライアントの全体を DC `dc` に塗る (自分のクラスのダイアログの WM_ERASEBKGND)。
     Fill {
         /// ウィンドウ。
@@ -197,6 +201,9 @@ pub enum Check {
     /// WM_GETICON の答え: 0 でなければアイコンが見つかったので、すぐ後に続く WM_GETICON の段を送らずに捨てる (Windows 実機
     /// guest/bgiwin.golden・qlieform.golden: アイコンを替えたウィンドウには ICON_SMALL2 だけを尋ねる)。
     IconFound,
+    /// 隠れたウィンドウを動かす SetWindowPos・MoveWindow の WM_WINDOWPOSCHANGING の後: 手続きが WINDOWPOS の旗に足した
+    /// SWP_NOMOVE・SWP_NOSIZE に従って残りの段を決める ([`super::place::requested`])。
+    Requested(Hwnd),
     /// ウィンドウのメニューの行の WM_UAHINITMENU の答え: 既定の処理の答えでなければ扱わない ([`super::menu::init::check_init`])。
     MenuInit(Hwnd),
     /// この値でなければ扱わない (Windows 実機の既定の処理と違う答え)。
@@ -314,6 +321,23 @@ pub(crate) fn run(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, steps: Vec<Step
     next(ctx, thread)
 }
 
+/// WM_NCCALCSIZE の答え `first` から、ウィンドウ `hwnd` の移す先の長方形とクライアントの長方形。移す先は忘れる。
+///
+/// # 契約
+/// - 拒む: 移す先を覚えていない、答えの切れ端が短い、ウィンドウが無いなら内部の不変条件の違反
+/// - 後: 覚えた移す先と、画面の座標に直したクライアント @test(sake::guests movewin::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 移す先を忘れた後で止まる
+///
+/// 篩型で絞らない: 切れ端はどの長さでも (短ければ拒む)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Option<&[u8]>) -> Result<(super::Rect, super::Rect), End>)]
+fn calculated(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, first: Option<&[u8]>) -> Result<(super::Rect, super::Rect), End> {
+    let rect = ctx.dll_mut().placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
+    let answer = super::Rect::from_bytes(calc_client(first)?);
+    let family = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?.family;
+    Ok((rect, global(ctx.dll(), family, answer)?))
+}
+
 /// 送ったメッセージの手続きが戻った。
 ///
 /// # 契約
@@ -330,6 +354,12 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
     let first = contents.first().map(Vec::as_slice);
     match sent.check {
         Check::Nothing => {}
+        Check::Succeed => ctx.set_last_error(crate::win::error::WinError::SUCCESS)?,
+        Check::Answer => {
+            if let Some(Step::Dialog { answer, .. }) = sequence.steps.front_mut() {
+                *answer = result;
+            }
+        }
         Check::FramePainted(hwnd) => settle(ctx, hwnd)?,
         Check::Fill { hwnd, dc } => {
             if ctx.dll().window(hwnd.0).is_some() {
@@ -340,19 +370,16 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
         }
         Check::Track(hwnd) => {
             let rect = ctx.dll().placing.get(&hwnd).copied().ok_or(state("移す先の長方形が無い"))?;
-            let tracked = first.and_then(|info| super::frame::track(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
+            let tracked = first.and_then(|info| super::frame::tracked(rect, info)).ok_or(state("WM_GETMINMAXINFO の MINMAXINFO"))?;
             ctx.dll_mut().placing.insert(hwnd, tracked);
         }
         Check::CalcSize(hwnd) => {
-            let rect = ctx.dll_mut().placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
-            let answer = super::Rect::from_bytes(calc_client(first)?);
-            let family = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?.family;
-            let client = global(ctx.dll(), family, answer)?;
+            let (rect, client) = calculated(ctx, hwnd, first)?;
             ctx.dll_mut().place(hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
         }
         Check::Resize(hwnd) => {
-            let rect = ctx.dll_mut().placing.remove(&hwnd).ok_or(state("移す先の長方形が無い"))?;
-            super::reshape::resize(ctx, hwnd, rect, super::Rect::from_bytes(calc_client(first)?))?;
+            let (rect, client) = calculated(ctx, hwnd, first)?;
+            super::reshape::resize(ctx, hwnd, rect, client)?;
         }
         Check::ZeroUnsupported(case) => {
             if result == 0 {
@@ -366,6 +393,16 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, result: u3
             }
         }
         Check::SamePlace { hwnd, cmd, before } => super::accel::same_place(ctx, hwnd, cmd, before)?,
+        Check::Requested(hwnd) => {
+            let asked = first.ok_or(state("WM_WINDOWPOSCHANGING の WINDOWPOS"))?;
+            let (sent, _) = sent.fixed.ok_or(state("WM_WINDOWPOSCHANGING の WINDOWPOS"))?;
+            let steps = super::place::requested(ctx, hwnd, &sent, asked)?;
+            let sequence = ctx.dll_mut().sequences.get_mut(&thread).and_then(|stack| stack.last_mut()).ok_or(state("送っている列が無い"))?;
+            for step in steps.into_iter().rev() {
+                sequence.steps.push_front(step);
+            }
+            return next(ctx, thread);
+        }
         Check::MenuInit(hwnd) => super::menu::init::check_init(ctx.dll(), hwnd, result)?,
         Check::Equals(expected) => {
             if result != expected {
@@ -470,6 +507,7 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
                 }
                 Vec::new()
             }
+            Step::Dialog { act, answer } => super::dialog::navigate::act(ctx, act, answer)?,
             Step::Focus(hwnd) => {
                 let steps = focus(ctx, thread, hwnd)?;
                 settled(ctx, hwnd, steps)
@@ -488,6 +526,10 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
             Step::Unfocus => unfocus(ctx, thread),
             Step::DropFocus => drop_focus(ctx, thread),
             Step::CarryShown(hwnd) => super::reshape::carry_shown(ctx, hwnd)?,
+            Step::SameClient { hwnd, client } => {
+                super::place::reframe::same_client(ctx.dll(), hwnd, client)?;
+                Vec::new()
+            }
             Step::AskIcons(hwnd) => super::caption::ask_icons(ctx.dll_mut(), hwnd),
             Step::LoadIcons => super::caption::load_icons(ctx.dll_mut()),
             Step::Effect(effect) => {
@@ -520,8 +562,8 @@ fn next(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId) -> Result<Reply, End> {
 /// - 失敗: 変えうる ctx — 送った記録を残した後で止まる
 fn send_across(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, receiver: ThreadId, send: Send) -> Result<Reply, End> {
     match send.check {
-        Check::Nothing | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::MenuInit(_) => {}
-        Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify | Check::IconFound | Check::Control { .. } | Check::Fill { .. } => {
+        Check::Nothing | Check::Succeed | Check::Erase(_) | Check::FramePainted(_) | Check::ZeroUnsupported(_) | Check::Equals(_) | Check::Answer | Check::MenuInit(_) => {}
+        Check::Requested(_) | Check::Track(_) | Check::CalcSize(_) | Check::Resize(_) | Check::SamePlace { .. } | Check::Reply(_) | Check::Notify | Check::IconFound | Check::Control { .. } | Check::Fill { .. } => {
             return Err(state("自分のウィンドウだけに送る段の宛先が別のスレッドのウィンドウ"));
         }
     }
@@ -562,7 +604,7 @@ pub(super) fn needs_paint(user: &User, hwnd: Hwnd) -> bool {
 fn finish(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, done: Done) -> Result<Reply, End> {
     match done {
         Done::Value(value) => Ok(Reply::Return(value)),
-        Done::Retrieve(retrieve) => super::retrieve::retrieve_with(ctx, thread, retrieve),
+        Done::Retrieve(retrieve) => super::retrieve::resumed(ctx, thread, retrieve),
         Done::Destroy { hwnd, done } => super::destroy::destroy_hidden(ctx, hwnd, done),
         Done::BeginPaint(painting) => super::paint::begin_paint_done(ctx, painting),
         Done::MenuBar(placing) => super::menu::placed(ctx, placing),

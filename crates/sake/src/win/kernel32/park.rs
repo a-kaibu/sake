@@ -1,5 +1,5 @@
-//! 番地ごとの、待つスレッドの列: 細い読み書きの錠 (SRWLOCK)・条件変数・一度だけの初期化 (INIT_ONCE) が待つ・起こすときに、
-//! sake の kernelbase.dll (guest/crt/kernelbase.c) が呼ぶ口 (モジュール sake の `ParkEnter`・`ParkWait`・`ParkWake`)。
+//! 番地ごとの、待つスレッドの列: 細い読み書きの錠 (SRWLOCK)・条件変数・一度だけの初期化 (INIT_ONCE)・番地の値の待ち (WaitOnAddress) が待つ・起こすときに、
+//! sake の kernelbase.dll (guest/crt/kernelbase.c) が呼ぶ口 (モジュール sake の `ParkEnter`・`ParkMatching`・`ParkWait`・`ParkWake`)。
 //!
 //! 錠や変数の状態はゲストの 4 バイトの語だけが持ち、規則も全てゲストの C にある。互換層が持つのは、並んだ順のスレッドの
 //! 列と、スレッドごとの一つの起こす合図だけ。列に加わる (`ParkEnter`) のと眠る (`ParkWait`) のを分けるのは、条件変数が
@@ -8,12 +8,13 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use kome::{Interruptible, ObjectId, SignalMode, SignalOp, SignalSpec, ThreadId, WaitMode, WaitOutcome, WaitStart};
+use sake_cpu::exec::Access;
 
 use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::win::api::{FALSE, TRUE};
 use crate::win::ctx::Ctx;
-use crate::win::env::abi;
+use crate::win::env::abi::{self, Guest};
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::wait::deadline_after;
 use crate::win::{Pending, Reply, access_violation, state};
@@ -209,6 +210,47 @@ pub(in crate::win) fn park_enter(ctx: &mut Ctx<'_, '_, Kernel32>, (address, expe
         Err(reply) => return Ok(reply),
     }
     ctx.dll_mut().parking.queues.entry(address).or_default().push_back(Parked { thread, exclusive: exclusive != 0 });
+    Ok(Reply::Return(TRUE))
+}
+
+/// `ParkMatching(address, compare, size)`: `address` からの `size` バイトが `compare` と同じなら、呼んだスレッドを列に加える。
+///
+/// # 契約
+/// - 拒む: 起こす合図を作れなければ `End`。`size` が 8 を越えれば内部の不変条件の違反
+/// - 後: 同じなら呼んだスレッドを列の終わりに加えて TRUE、違えば FALSE。ゲストのメモリは変えず、触れられなければ (8 バイトは `address` に書けなくても) access violation @test(sake::guests waitaddr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 合図を作った後で値に触れられずに止まる
+///
+/// 篩型で絞らない: 番地はゲストが決め、大きさは中で確かめる
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32, u32)) -> Result<Reply, End>)]
+pub(in crate::win) fn park_matching(ctx: &mut Ctx<'_, '_, Kernel32>, (address, compare, size): (u32, u32, u32)) -> Result<Reply, End> {
+    let thread = ctx.thread();
+    signal_of(ctx, thread)?;
+    let at = ctx.at();
+    let process = ctx.process();
+    let mut seen = [0; 8];
+    let mut expected = [0; 8];
+    let size = crate::guest::host_len(size);
+    let (Some(seen), Some(expected)) = (seen.get_mut(..size), expected.get_mut(..size)) else {
+        return Err(state("番地の値の大きさ"));
+    };
+    // Windows は 8 バイトの値を LOCK CMPXCHG8B で読むので、書けない番地では書く例外になる (guest/waitaddr.golden の fixed.size8)。
+    if size == 8
+        && let Err(reply) = abi::probe(process, ctx.env(), Va::new(address), size, Access::Write).or_raise(at)?
+    {
+        return Ok(reply);
+    }
+    let read = abi::batch(process, ctx.env(), |memory| {
+        memory.read(Va::new(address), seen)?;
+        memory.read(Va::new(compare), expected)
+    })?;
+    if let Err(fault) = read {
+        return Ok(Reply::Raise(access_violation(at.eip, fault)));
+    }
+    if seen != expected {
+        return Ok(Reply::Return(FALSE));
+    }
+    ctx.dll_mut().parking.queues.entry(address).or_default().push_back(Parked { thread, exclusive: false });
     Ok(Reply::Return(TRUE))
 }
 

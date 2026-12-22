@@ -37,7 +37,7 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 後: 読み出しの作用を足し、0 で広げた値
     /// - 変える: self.b
-    fn load(&mut self, size: MemSize, addr: Value) -> Value {
+    pub(super) fn load(&mut self, size: MemSize, addr: Value) -> Value {
         self.b.yielding(Effect::Load { size, addr })
     }
 
@@ -84,7 +84,7 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 後: 条件の無い書き込みを命令の最後の作用にする
     /// - 変える: self.store
-    const fn store(&mut self, addr: Value, data: Data) {
+    pub(super) const fn store(&mut self, addr: Value, data: Data) {
         self.store = Some(Effect::Store { addr, data, when: None });
     }
 
@@ -133,7 +133,7 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 後: 参照実行器の resolve と同じ
     /// - 変える: self
-    fn resolve(&mut self, at: Address) -> (Value, Option<(Gpr, Value, bool)>) {
+    pub(super) fn resolve(&mut self, at: Address) -> (Value, Option<(Gpr, Value, bool)>) {
         match at {
             Address::Literal(offset) => (self.b.c(self.pc.wrapping_add(offset)), None),
             Address::Index { rn, rm, extend, amount } => {
@@ -166,7 +166,7 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 後: 新しい値があれば書く
     /// - 変える: self
-    fn write_back(&mut self, base: Option<(Gpr, Value, bool)>) {
+    pub(super) fn write_back(&mut self, base: Option<(Gpr, Value, bool)>) {
         if let Some((rn, value, aligned)) = base {
             self.set(rn, Size::X, value);
             if rn == Gpr::Sp {

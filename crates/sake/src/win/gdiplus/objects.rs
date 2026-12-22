@@ -1,4 +1,4 @@
-//! GDI+ がゲストにポインタで渡す物 (行列・道・筆・線の端・ペン・領域・文字の並べ方・絵・描く先) の表と、その受け渡し。
+//! GDI+ がゲストにポインタで渡す物 (行列・道・筆・線の端・ペン・領域・文字の並べ方・絵・描く先・書体の族とその集まり・フォント) の表と、その受け渡し。
 //!
 //! 渡した物は種類ごとの表に持ち、ポインタの番号は種類をまたいで一つの数えから作る。だから、種類の違うポインタを渡しても別の物とは
 //! 取り違えず、[`GdiplusCase::UnknownObject`] で止まる。消した物の番号は二度と渡さない。
@@ -18,13 +18,15 @@ use crate::win::env::abi;
 use crate::win::gdiplus::Gdiplus;
 use crate::win::gdiplus::brush::Brush;
 use crate::win::gdiplus::cap::Cap;
+use crate::win::gdiplus::font::Font;
+use crate::win::gdiplus::font::family::{Collection, Family};
 use crate::win::gdiplus::format::{Format, Generic};
 use crate::win::gdiplus::graphics::Graphics;
 use crate::win::gdiplus::image::Image;
 use crate::win::gdiplus::matrix::Matrix;
 use crate::win::gdiplus::path::Path;
 use crate::win::gdiplus::pen::Pen;
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::region::Region;
 use crate::win::gdiplus::status::Status;
 use crate::win::geom;
@@ -71,6 +73,16 @@ pub(super) struct Objects {
     images: BTreeMap<u32, Image>,
     /// 描く先。
     graphics: BTreeMap<u32, Graphics>,
+    /// 書体の族。
+    families: BTreeMap<u32, Family>,
+    /// 族の集まり。
+    collections: BTreeMap<u32, Collection>,
+    /// フォント。
+    fonts: BTreeMap<u32, Font>,
+    /// 渡した機械の族のポインタ (一覧の番号ごと)。
+    pub(super) lent: BTreeMap<usize, u32>,
+    /// 渡した機械の書体の集まりのポインタ。
+    pub(super) installed: Option<u32>,
     /// 渡した共有の並べ方のポインタ。
     generics: BTreeMap<Generic, u32>,
     /// これまでに渡した物の数。
@@ -85,6 +97,18 @@ impl Objects {
     /// - 変える: self
     pub(super) fn clear(&mut self) {
         *self = Objects { made: self.made, ..Objects::default() };
+    }
+
+    /// ポインタ `handle` の族。
+    ///
+    /// # 契約
+    /// - 拒む: 族として渡していないか、もう消したポインタなら `None`
+    /// - 後: その族
+    ///
+    /// 篩型で絞らない: ポインタはゲストの値でどの値でも
+    #[flux_rs::spec(fn(&Self, u32) -> Option<&Family>)]
+    pub(super) fn family(&self, handle: u32) -> Option<&Family> {
+        self.families.get(&handle)
     }
 }
 
@@ -134,6 +158,9 @@ objects! {
     Format => formats,
     Image => images,
     Graphics => graphics,
+    Family => families,
+    Collection => collections,
+    Font => fonts,
 }
 
 /// `made` 個の物を渡した後で、次に渡すポインタ。
@@ -229,6 +256,24 @@ fn upcoming(ctx: &Ctx<'_, '_, Gdiplus>, api: &'static str) -> Result<(u32, u32),
     }
 }
 
+/// 新しい物 `object` を表に加える。
+///
+/// # 契約
+/// - 拒む: [`upcoming`] の拒むもの
+/// - 後: 新しい物のポインタ @test(sake::guests gdipfmt::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号の作り方は [`next_handle`] が決める
+#[flux_rs::spec(fn<T>(&mut Ctx<Gdiplus>, &str, T) -> Result<u32, End>)]
+pub(super) fn adopt<T: Object>(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, object: T) -> Result<u32, End> {
+    let (handle, next) = upcoming(ctx, api)?;
+    let objects = &mut ctx.dll_mut().objects;
+    objects.made = next;
+    T::table_mut(objects).insert(handle, object);
+    Ok(handle)
+}
+
 /// 新しい物 `object` を表に加え、ポインタを `out` へ書く。
 ///
 /// # 契約
@@ -275,7 +320,7 @@ pub(super) fn is_generic(ctx: &Ctx<'_, '_, Gdiplus>, handle: u32) -> bool {
 /// 共有の並べ方を表に加える。
 ///
 /// # 契約
-/// - 拒む: [`upcoming`] の拒むもの
+/// - 拒む: [`adopt`] の拒むもの
 /// - 後: 作ったときの値の共有の並べ方のポインタ @test(sake::guests gdipfmt::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
@@ -283,11 +328,8 @@ pub(super) fn is_generic(ctx: &Ctx<'_, '_, Gdiplus>, handle: u32) -> bool {
 /// 篩型で絞らない: 番号の作り方は [`next_handle`] が決める
 #[flux_rs::spec(fn(&mut Ctx<Gdiplus>, &str, Generic) -> Result<u32, End>)]
 pub(super) fn adopt_generic(ctx: &mut Ctx<'_, '_, Gdiplus>, api: &'static str, which: Generic) -> Result<u32, End> {
-    let (handle, next) = upcoming(ctx, api)?;
-    let objects = &mut ctx.dll_mut().objects;
-    objects.made = next;
-    objects.formats.insert(handle, Format::shared(which));
-    objects.generics.insert(which, handle);
+    let handle = adopt(ctx, api, Format::shared(which))?;
+    ctx.dll_mut().objects.generics.insert(which, handle);
     Ok(handle)
 }
 

@@ -656,7 +656,7 @@ impl Speaker for FakeHost {
                     ring.push(bytes);
                 }
             }
-            Sound::Close { .. } => {}
+            Sound::Music { .. } | Sound::Close { .. } => {}
         }
         self.outputs.push(Output::Sound(sound));
     }

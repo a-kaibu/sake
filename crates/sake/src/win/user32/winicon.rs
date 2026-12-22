@@ -2,7 +2,8 @@
 //!
 //! Windows 実機で測った規則:
 //! - 大きいアイコン (guest/delphiapp.golden・menuicon.golden・iconvis.golden): WM_SETICON は前のアイコン (無ければ 0) を返し、替わるときだけ
-//!   最後のエラーを ERROR_INVALID_HANDLE にして、題名の欄が見えていれば WM_NCUAHDRAWCAPTION を送る。何も替えていなければ、クラスの
+//!   最後のエラーを ERROR_INVALID_HANDLE にして、題名の欄が見えていれば WM_NCUAHDRAWCAPTION を送る。替えた隠れたウィンドウを NULL に
+//!   戻すときは最後のエラーを変えない (guest/vclform.golden の main.seticon.null)。何も替えていなければ、クラスの
 //!   アイコンがあっても ICON_SMALL2 の WM_GETICON は 0。
 //! - 大きいアイコンだけを替えたウィンドウの ICON_SMALL2 (guest/qlieform.golden): 大きいアイコンから作った、ウィンドウごとの小さいアイコンの
 //!   ハンドル。大きいアイコンを替えた後は、次に枠を描くときに題名の欄のアイコンを尋ね直す。
@@ -68,14 +69,15 @@ impl WindowIcons {
     /// `kind` の WM_SETICON: `icon` に替えた後のアイコンと、前のアイコン。
     ///
     /// # 契約
-    /// - 拒む: NULL のアイコンか、ICON_BIG と ICON_SMALL の他の種類、もう一方の大きさを替えた後、見えるウィンドウ (`visible`) の小さいアイコン (Windows で測っていない) なら、その場合 @kani(user_icon_replaced)
+    /// - 拒む: 小さいアイコンか、替えていないか見えるウィンドウの大きいアイコンを NULL にするもの、ICON_BIG と ICON_SMALL の他の種類、もう一方の大きさを替えた後、見えるウィンドウ (`visible`) の小さいアイコン (Windows で測っていない) なら、その場合 @kani(user_icon_replaced)
     /// - 後: その大きさだけを `icon` に替えたものと、その大きさの前のアイコン (無ければ 0) @kani(user_icon_replaced) @test(sake::guests bgiwin::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 種類とハンドルはどの値でも (比べて写すだけ)
     #[flux_rs::spec(fn(Self, u32, u32, bool) -> Result<(WindowIcons, u32), User32Case>)]
     pub(super) const fn replaced(self, kind: u32, icon: u32, visible: bool) -> Result<(WindowIcons, u32), User32Case> {
         match kind {
-            ICON_BIG | ICON_SMALL if icon == 0 => Err(User32Case::OtherSetIcon),
+            ICON_BIG if icon == 0 && (self.big == 0 || visible) => Err(User32Case::OtherSetIcon),
+            ICON_SMALL if icon == 0 => Err(User32Case::OtherSetIcon),
             ICON_BIG if self.small != 0 => Err(User32Case::SetIconOtherState),
             ICON_BIG => Ok((WindowIcons { big: icon, small: self.small }, self.big)),
             ICON_SMALL if self.big != 0 || visible => Err(User32Case::SetIconOtherState),
@@ -180,7 +182,7 @@ const IDI_APPLICATION: u32 = 32512;
 /// # 契約
 /// - 前: `message` は WM_SETICON か WM_GETICON @caller
 /// - 拒む: [`WindowIcons::answer`]・[`WindowIcons::replaced`] の拒む形なら `End`。ハンドルが尽きれば `Limit(Objects)`。WM_SETICON のウィンドウが無ければ内部の不変条件の違反
-/// - 後: WM_GETICON は [`WindowIcons::answer`]。WM_SETICON は替えて前のアイコンを返す。小さいアイコンと、同じ大きいアイコンでは最後のエラーを変えない。大きいアイコンが替われば最後のエラーを ERROR_INVALID_HANDLE にし、題名の欄が見えていれば WM_NCUAHDRAWCAPTION を送り、次に枠を描くときに題名の欄のアイコンを尋ね直す @test(sake::guests iconvis::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
+/// - 後: WM_GETICON は [`WindowIcons::answer`]。WM_SETICON は替えて前のアイコンを返す。小さいアイコンと、同じ大きいアイコンでは最後のエラーを変えない。大きいアイコンが NULL になれば最後のエラーを変えず、他のアイコンに替われば ERROR_INVALID_HANDLE にし、題名の欄が見えていれば WM_NCUAHDRAWCAPTION を送り、次に枠を描くときに題名の欄のアイコンを尋ね直す @test(sake::guests iconvis::the_default_host_matches_windows) @test(the_delphiapp_scenario_translated_matches_windows) @test(sake::guests menuicon::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows) @test(sake::guests vclform::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — アイコンを替えた後、最後のエラーを書くか列を始める途中で止まる
 ///
@@ -204,6 +206,9 @@ pub(super) fn icon_message(ctx: &mut Ctx<'_, '_, User>, api: &'static str, handl
     window.caption_icons_asked = false;
     let captioned = super::caption::shown(window);
     ctx.dll_mut().cursors.forget_derived_icon(handle);
+    if icon == 0 {
+        return Ok(Reply::Return(old));
+    }
     if !captioned {
         return ctx.fail(WinError::INVALID_HANDLE, old);
     }

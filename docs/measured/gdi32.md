@@ -31,6 +31,7 @@
 
 ## EnumFontFamiliesA (guest/fontfam.ja-golden、808、2026-12-21、体験版 f5b8)
 
+- 一覧に出すのは、測った書体のうち機械に有るもの: sake は受け取ったフォントのファイルに面の有る書体だけを、測った順のまま渡す (`sake::run::FontList::Supplied`)。Windows も一覧に出した書体は必ず選べる。測った機械の出力と比べる試験だけが、その機械の一覧の全て (`FontList::Measured`) を使う。
 - 名前 NULL: EnumFontFamiliesExA(DEFAULT_CHARSET、空の名前) の書体ごとの最初の行を同じ順に渡す (808 で 418 書体)。加えて、Ex の列挙に無い置き換えの名前 (Arabic Transparent・Arial Baltic・Arial CE・Arial CYR・Arial Greek・Arial TUR、Courier New と Times New Roman の Baltic・CE・CYR・Greek・TUR) を元の書体の直後に、その文字集合の元の行の名前だけを替えて渡す (Arabic Transparent は文字集合 0)。全部で 434 回。
 - 名前 "Arial": 形 (Regular・Bold・Bold Italic・Italic) ごとに文字集合 0 の行、続けて 6 つの置き換えの名前の行 (28 回)。"ARIAL" も同じ数。空の名前と無い名前は呼ばずに 1。
 - 呼び戻しの 0 で止めて 0、他の答え (5) はそのまま返す。最後のエラーは変えない。メモリ DC と画面の DC で同じ。
@@ -69,6 +70,13 @@
 - 同じ始点と終点では、箱に内接する楕円全体を箱の中で対称に走査する。偶数幅・偶数高さでは中心が半画素なので、外周は上下左右に対称。
 - 奇数の高さの下端では、Zingl 型の走査が連続する楕円の外側へ 1 画素はみ出すことがあり、実機は径と楕円の交点を丸めた画素を端に使う。
 
+## GetGlyphOutlineA の文字の読み方 (guest/glyphchar.ja-golden、808 の日本語版 Windows、2026-12-22、体験版 7766)
+
+- 文字の引数の上の 16 ビットは見ない。フォントの文字集合が SHIFTJIS_CHARSET (932 の既定の DEFAULT_CHARSET も) なら、上のバイトが 932 の先のバイトのときだけ 2 バイトの字で、他は下のバイトだけを読む (char を符号付きのまま広げた 0xFFBA は 0xBA の「ｺ」)。ANSI_CHARSET ではいつも下のバイトだけを 1252 で読む。
+- 932 に無い組と先のバイトだけの字は U+30FB。後のバイトが 0 の組 (0x8100) は 0 と ERROR_INVALID_PARAMETER で、GLYPHMETRICS を書かない。
+- 0 と 0x0D は進み 0 の空白。0x02・0x0C・0x7F はつないだ別のフォントの空白 (sake は LinkedFontGlyph で断る)。他の制御文字と、932 の 0x80・0xA0・0xFD から 0xFF、1252 の 0x81・0x8D・0x8F・0x90・0x9D は、面のファイルの U+FF65 のグリフ (四角)。
+- 埋め込みビットマップの像の送り幅と輪郭の命令の送り幅が違う字 (18 画素の MS PGothic の「ｺ」は 10 と 9) では、gmCellIncX は輪郭の方。
+
 ## GetGlyphOutlineW と GetTextExtentPoint32W (guest/fonttrial.golden・guest/fontbold.golden・guest/glyphhash.golden・guest/glyphforms.golden・guest/glyphbits.golden、CI の Windows (windows-2025)、2026-12-21、体験版 9ecf)
 
 - MS PGothic (msgothic.ttc) の形は、TrueType の命令を白黒の描画の向きで実行した輪郭 (sake の text/bytecode.rs) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、BITMAP は 1) の標本の升目で走査変換し、画素ごとに灯った標本を数えたもの。濃さは 0 から k²。
@@ -84,6 +92,10 @@
 - OUTLINETEXTMETRICA は 212 バイトで、後ろに族・面・様式・全体の名前の NUL で終わる ANSI の文字列が並ぶ (既定のコードページの言語の名前)。寸法は表の値を最も近い画素 (半分は 0 から遠い方) にする。太さ 700 は合成で、fsSelection は BOLD。
 - 出力先が小さいとき: 3 バイト以下は OUTLINETEXTMETRICW の大きさの下のバイトを書いてその大きさ、212 バイトまでは文字列の位置を 0 にした初めの部分を書いてその大きさ (otmSize も)、文字列だけが入らなければ otmSize 0 の構造体を書いて 0 と ERROR_CAN_NOT_COMPLETE (1003)。出力先 NULL は全体の大きさ。NULL の DC は 0 と ERROR_INVALID_HANDLE。
 - EnumFontsA は EnumFontFamiliesA と同じ書体・順・答え。
+
+## GetWindowOrgEx (guest/formstay.golden、CI の Windows Server 2025、2026-12-22、体験版 9ecf)
+
+- 新しい DC の原点は 0, 0 で、SetWindowOrgEx の値をそのまま返す。NULL の DC か NULL の POINT は何も書かずに FALSE。どれも最後のエラーは変えない。
 
 ## RoundRect の測定済みデータ
 
@@ -171,6 +183,13 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - CreateDIBSection の DIB_PAL_COLORS は 16・24・32 ビット (色表は無い) なら DIB_RGB_COLORS と同じに作る。使い方 2 は *ppvBits へ NULL を書き、ERROR_INVALID_PARAMETER で NULL。
 - GetObjectA(DIB, 84): DIBSECTION を書いて 84。BITMAPINFOHEADER は大きさ 40・幅・正の高さ・planes 1・ビット数・圧縮・行の幅と高さの積・色の数 0。作るときの解像度 (0x111・0x222) と重要な色の数 (0x33) は写さず 0。16 ビットは BI_RGB で作っても BI_BITFIELDS (3) と 5-5-5 のマスク。dshSection は NULL、dsOffset は 0。
 
+## 大きい「ＭＳ ゴシック」と「メイリオ」 (guest/bigfont.ja-golden・meiryow.ja-golden、808、2026-12-22、体験版 47d8)
+
+- 「メイリオ」の EnumFontFamiliesExW は「ＭＳ ゴシック」と同じ文字集合の並びで呼び戻す (0x80・0x88・0x86・0 は一回ずつ、DEFAULT_CHARSET は七回)。
+- OS/2 の usLastCharIndex が 0xFFFF の「メイリオ」の tmLastChar は、文字の対応 (cmap) にある BMP の最後の文字 (0xFFEE)。0xFFFF のままにはならない。
+- 高さ 120 と 140 の「ＭＳ ゴシック」も、8 ビットの DIB では命令で升目へ合わせた輪郭を平滑化せずに描く。半角の文字列の GetTextExtentPoint32W の後の最後のエラーは走るたびに 0 か元の値のどちらかになるので、golden に入れない。
+- 808 の meiryo.ttc は 6.52 で、scripts/ci/fonts.sh の取り寄せる 6.51 と、寸法・輪郭・命令の表は同じ (違うのは head・name・cmap・DSIG)。
+
 ## 大きさと幅を変えた字の形 (guest/glyphsizes.golden・glyphlarge.golden・glyphwidths.golden・glyphwhole.golden・glyphdense.golden・guest/glyphbold.ja-golden、808、2026-12-21、体験版 e155)
 
 - em の単位の座標は、大きさを掛けて 1/64 画素にするとき、半端を上へ丸める (負の座標も。0 から遠い方へ丸める FreeType と違う)。
@@ -179,7 +198,7 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - 輪郭が裏返しに重なって、行の灯り終えが灯り始めより左に来る組も、二つの間の標本を灯す (高さ 29 の U+7589、8 の U+6B59、17 × 幅 7 の太字の U+8A6E)。
 - 黒い箱を切る下の行は、面の下の行の単位の数に大きさを掛けて半分を上へ丸めた数。tmDescent と同じ (高さ 32 では 4.5 が 5。U+0429・U+254B)。
 - 等幅の面の全角の字の送り幅は、半角の幅を丸めてから 2 倍したもの (17 画素で 18、太字は 19)。どの字を全角とみなすかは既定の ANSI コードページで違う: 932 (808) は CP932 の 2 バイトの字の全て、1252 (CI の Windows、guest/glyphadvance.golden) はそのうち U+0451 まで・U+2160 から U+2312・U+2500 から U+254B・U+3000 を除いたもので、除いた字は em の単位の幅をそのまま丸めた 17 画素。字の形と黒い箱は同じ。
-- MS Gothic の U+FF65 (半角の中点) だけは、面のファイルのグリフ (四角) でなく丸い点が返る。Windows が別のフォントの字を使うので、sake は形を答えずに止める。
+- U+FF65 (半角の中点) だけは、面のファイルのグリフ (四角) でなく丸い点が返る。808 (932) では MS Gothic・MS PGothic・MS UI Gothic のどれでも、CI の Windows (1252) では MS PGothic は自分の四角 (guest/glyphhash.golden)。Windows が別のフォントの字を使うので、sake は形を答えずに止める。
 - 太さ 700 と 900 は同じ形で、GetTextMetricsA の太さはどちらも 700。
 
 ## 斜体のドロップアウト
@@ -239,6 +258,12 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 - msgothic.ttc の LTSH の値がその大きさより大きいグリフは、埋め込みビットマップか、ヒントの付いた輪郭の送り幅。他は hmtx を線形に縮めた幅。
 - MS Gothic の全角は、奇数の大きさでは半角の幅の 2 倍 (0x815B から 0x88FC までが大きさより 1 広い)。
 - 線形の幅は 1/64 画素で半分を切り上げてから、画素で半分を切り上げる (端数が 126/256 と 127/256 の幅も切り上がる)。
+
+## 消したオブジェクトの GetObjectA (gdigone.golden)
+
+- 消したビットマップとパレットは最後のエラーを変えずに 0、ブラシは ERROR_INVALID_PARAMETER で 0。どれも何も書かず、出力先が NULL なら
+  生きているときと同じ大きさ (24・2・12) を返す
+- 消した領域と DC は、出力先によらず ERROR_INVALID_HANDLE で 0
 
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)
 

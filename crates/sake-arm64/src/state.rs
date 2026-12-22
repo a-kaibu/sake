@@ -129,7 +129,7 @@ pub enum Gpr {
 /// SIMD のレジスタ V0 から V31 の番号 (0 から 31。範囲は篩型の不変条件が守る)。
 #[flux_rs::refined_by(n: int)]
 #[flux_rs::invariant(0 <= n && n <= 31)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Vreg(#[flux_rs::field(u8[n])] u8);
 
 impl Vreg {
@@ -153,6 +153,16 @@ impl Vreg {
     #[must_use]
     pub fn get(self) -> usize {
         usize::from(self.0)
+    }
+
+    /// 番号 (一バイト)。
+    ///
+    /// # 契約
+    /// - 後: 番号 (0 から 31) @flux @test(registers_read_back_what_was_written)
+    #[flux_rs::spec(fn(Vreg[@n]) -> u8{v: v == n && v <= 31})]
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        self.0
     }
 
     /// `distance` だけ後のレジスタ (V31 の次は V0)。

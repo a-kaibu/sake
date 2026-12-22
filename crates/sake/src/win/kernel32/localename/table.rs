@@ -1,5 +1,6 @@
 //! EnumSystemLocalesEx(LOCALE_WINDOWS | LOCALE_SUPPLEMENTAL) が列挙する地域の名前と、その GetLocaleInfoEx の値
-//! (guest/localesex.golden の loc.* の行から build/localenames.rs が作る表。Windows 実機の順) と、既定の地域の全ての種類の答え
+//! (guest/localesex.golden の loc.* の行から build/localenames.rs が作る表。Windows 実機の順) と、LOCALE_ALTERNATE_SORTS が列挙する
+//! 並べ方だけが違う地域の名前 (guest/localealt.golden)、既定の地域の全ての種類の答え
 //! (guest/localedef.golden)。
 
 /// 地域の種類 (呼び戻しへ渡す旗)。
@@ -23,6 +24,7 @@ pub(super) struct Named {
 }
 
 include!(concat!(env!("OUT_DIR"), "/locale_names_table.rs"));
+include!(concat!(env!("OUT_DIR"), "/locale_alternates_table.rs"));
 
 /// 既定の地域 (ja-JP・en-US) の一つの種類の GetLocaleInfoEx の答え (guest/localedef.golden から build/localenames.rs が作る)。
 #[derive(Debug)]

@@ -154,7 +154,7 @@ impl<B: Bus<Addr64>> Ctx<'_, B> {
     /// - 変える: cpu, self.bus
     /// - 失敗: 変えうる cpu, self.bus — `cpu` には、命令が止まっても残る変化 (MXCSR のフラグ・MMX の状態への移り) だけがある。Bus の実装は失敗の理由を控えてよい (ゲストのメモリは変えない)
     pub(super) fn narrowed(&mut self, cpu: &mut sake_cpu::Cpu, op: sake_cpu::inst::Op, mem: Option<MemRef>) -> Result<(), Exit> {
-        let inst = sake_cpu::inst::Inst { len: 1, op, atomicity: sake_cpu::inst::Atomicity::Plain };
+        let inst = sake_cpu::inst::Inst { len: 1, op, atomicity: sake_cpu::inst::Atomicity::Plain, seg: sake_cpu::inst::Seg::Flat };
         let rip = self.old.rip;
         let mut window = Window::new(self.bus, self.old, self.next.rip, mem);
         let stopped = narrow::step_inst(cpu, &mut window, inst);

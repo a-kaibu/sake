@@ -1,7 +1,7 @@
 //! ウィンドウの面の画素と、それを書く唯一の道。
 //!
 //! 子のウィンドウは自分の面を持たず、いちばん上の親の面に描く ([`super::shared`])。面の欄はこのファイルの外から見えないので、GDI も
-//! DirectDraw も動画も [`User::draw`] を通り、子の面だけに書いて画面に出ないことは起こらない。
+//! DirectDraw も動画も [`User::draw`] か [`User::cover`] を通り、子の面だけに書いて画面に出ないことは起こらない。
 
 use std::borrow::Cow;
 
@@ -31,6 +31,19 @@ impl Canvas {
 /// 前にホストへ見せてから面へ描いたか (画素と分けて、ウィンドウの状態の隙間に収める)。
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Drawn(bool);
+
+impl Drawn {
+    /// 前にホストへ見せてから描いたか。
+    ///
+    /// # 契約
+    /// - 後: 描いて、まだ見せていなければ真 @test(a_child_draws_on_the_surface_the_host_sees)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[flux_rs::spec(fn(Self) -> bool)]
+    pub(super) const fn unshown(self) -> bool {
+        self.0
+    }
+}
 
 impl User {
     /// ウィンドウ `hwnd` のクライアントの画素。まだ描いていなければ短いか空。
@@ -84,6 +97,26 @@ impl User {
             window.drawn = Drawn(true);
         }
         Some(drawn)
+    }
+
+    /// ウィンドウ `hwnd` のクライアントの全ての画素を、面の行ごとに `draw` に直に書かせ、描いた印を付ける。前の画素を読まない絵
+    /// (動画の一枚) のためで、子の写しを作って戻す [`User::draw`] より速い。
+    ///
+    /// # 契約
+    /// - 拒む: ウィンドウか先祖が無ければ `None`
+    /// - 後: 面の中に見えるクライアントの行ごとに、上から順に、クライアントの中の行・初めの列と、その画素の並びで `draw` を呼び、描いた印を付けた @test(sake::guests mcivideo::the_default_host_matches_windows) @test(a_child_draws_on_the_surface_the_host_sees)
+    /// - 変える: self.windows
+    /// - 順序: 書いてから描いた印を付ける
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn<F>(&mut Self, Hwnd, F) -> Option<()>)]
+    pub(in crate::win) fn cover<F: FnMut(usize, usize, &mut [u8])>(&mut self, hwnd: Hwnd, draw: F) -> Option<()> {
+        let shared = self.shared(hwnd);
+        let root = self.root(hwnd)?;
+        let window = self.windows.get_mut(&root)?;
+        shared.unwrap_or_else(|| Shared::whole(root, window.client.size())).rows(&mut window.canvas.0, draw);
+        window.drawn = Drawn(true);
+        Some(())
     }
 
     /// ウィンドウ `hwnd` の面に描いた画素があれば、場所か大きさが変わったので同じ画素をもう一度見せる印を付ける。

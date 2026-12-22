@@ -1,7 +1,7 @@
 //! 端の番号 (`LineCap`) と矢じりの値の替え方 (`Arrow::with`)、作ったときの値 (`Cap::plain`) の、全ての値についての性質。
 
 use super::rules::{Arrow, Cap, LineCap, Part, Shape};
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 /// 受け取るのは 0 から 3 だけで、番号に戻すと同じ値になる。
 #[kani::proof]

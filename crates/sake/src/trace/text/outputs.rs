@@ -3,7 +3,9 @@
 //! | やり取り | 形 |
 //! | --- | --- |
 //! | frame | `frame <ウィンドウ> <左> <上> <幅> <高さ> <時刻> <画素のバイト数> <画素の SHA-256>` |
-//! | sound | `sound open <流れ> <周波数> <チャンネル数> <ビット数>`、`sound play <流れ> <時刻> <PCM のバイト数> <PCM の SHA-256>`、`sound close <流れ>` |
+//! | sound | `sound open <流れ> <周波数> <チャンネル数> <ビット数>`、`sound play <流れ> <時刻> <PCM のバイト数> <PCM の SHA-256>`、`sound music <流れ> <時刻> <始める所> <ファイルのバイト数> <ファイルの SHA-256>`、`sound close <流れ>` |
+
+use kome::Duration;
 
 use super::{Words, hex};
 use crate::host::{SoundFormat, SoundStream};
@@ -20,11 +22,12 @@ pub(super) fn frame(key: &FrameKey) -> String {
 /// 音の行 (`sound` の後ろ)。
 ///
 /// # 契約
-/// - 後: 音の種類 (open, play, close) と中身を空白で区切った語の列。`read_sound` で読むと同じ形に戻る @test(any_text_is_read_or_refused)
+/// - 後: 音の種類 (open, play, music, close) と中身を空白で区切った語の列。`read_sound` で読むと同じ形に戻る @test(any_text_is_read_or_refused)
 pub(super) fn sound(key: &SoundKey) -> String {
     match key {
         SoundKey::Open { stream, format } => format!("sound open {} {} {} {}", stream.0, format.rate, format.channels, format.bits),
         SoundKey::Play { stream, at, len, pcm } => format!("sound play {} {} {len} {}", stream.0, at.nanos(), hex(pcm)),
+        SoundKey::Music { stream, at, from, len, file } => format!("sound music {} {} {} {len} {}", stream.0, at.nanos(), from.nanos(), hex(file)),
         SoundKey::Close { stream } => format!("sound close {}", stream.0),
     }
 }
@@ -82,7 +85,8 @@ pub(super) fn read_sound(words: &mut Words<'_>) -> Result<SoundKey, ReplayError>
             Ok(SoundKey::Open { stream, format: SoundFormat { rate: words.u32()?, channels: words.u16()?, bits: words.u16()? } })
         }
         "play" => Ok(SoundKey::Play { stream: SoundStream(words.u32()?), at: words.instant()?, len: words.u64()?, pcm: words.digest()? }),
+        "music" => Ok(SoundKey::Music { stream: SoundStream(words.u32()?), at: words.instant()?, from: Duration::from_nanos(words.u64()?), len: words.u64()?, file: words.digest()? }),
         "close" => Ok(SoundKey::Close { stream: SoundStream(words.u32()?) }),
-        _ => Err(words.bad("open か play か close")),
+        _ => Err(words.bad("open か play か music か close")),
     }
 }

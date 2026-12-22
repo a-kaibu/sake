@@ -9,19 +9,27 @@
 //!   では空で、検査は空なら全てを走らせる。
 //! - 途中結果を引き継ぐジョブは、戻した後に `build_cache.py fresh` で時刻を直し、main の run が毎回残す。毎朝の run だけが残すと、
 //!   夕方の PR は一日分の変更を作り直した (2026-12-22、変わったファイル 700〜940 個で試験のビルドに 3 分)。全てを走らせる run は一から作る。
+//! - 残す前に試験の実行ファイルを消す (`build_cache.py trim`)。置き場は 10 GB で、main の run 一回分が 7 GB あったときは、リンターの分が
+//!   消されて PR が一から作り直した (2026-12-22、78 秒)。
+//! - 選んだ試験のある crate だけを、crate の中の LTO なしで作り、crate sake の型の検査は 4 本のスレッドで進める。sake の単体試験は
+//!   ライブラリの中に作り、sake を一度だけコンパイルする (crates/sake-unit)。
 //! - 選んだものだけを作る main の run の途中結果も残すので、build_cache.py はファイルごとに中身を初めて見た時刻を持ち運ぶ
 //!   (一律に昔の時刻へ戻すと、作らなかった古い試験を新しいと見誤る)。
 //! - Windows のジョブの Python は、どの段でも UTF-8 で書く (既定の 1252 では、選んだ数を日本語で出す行で落ちる)。
 //! - 毎朝の run (nightly.yml) は ci.yml を全件で走らせ、試験と証明の表を作り直し、どれが落ちても Issue にする。変異試験は
 //!   その後に、枠の半分より少ない数ずつ走らせる (同時に全てを出すと、PR の検査と表が何十分も待つ)。
 //! - Flux は、変えていないソースの篩型を信じて (`-Finclude-trusted`) 使う。外すだけでは、変えたソースが他の crate の項目を使うと
-//!   誤りになる。
+//!   誤りになる。build.rs が作る表の static は信じるとしても検査するので (75 秒)、表を作るソースを変えたときと毎朝だけ集まりに入れる。
+//! - Flux の道具は、main の run のジョブ flux-tool が、キャッシュに無いときだけ作って残す。main の push は flux を走らせないので、flux が
+//!   残す形では、消された後の全ての PR が毎朝の run までソースから作っていた (約 3 分半)。
 //! - 性能のゲートと体験版は、その基準・台本・測る仕掛けを変えた PR と毎朝だけ走らせる (こた 2026-12-22「もっと！ドラスティックに」。
 //!   どちらも 6〜9 分かかり、製品を変えた全ての PR で走らせていた)。
+//! - Windows の sake の実ホストは、main の run が動かさないときも作って途中結果に残す (手元の Linux で、一から 94 秒が変えた所だけの 8 秒になる)。
 //! - 選び方の自己試験 (test_affected.py・test_build_cache.py) を CI が走らせる。
 //! - Windows でだけ作られる製品のコードは sake-host-native にだけ置く: sake の実ホストを Windows で動かすのは、この crate
 //!   (affected.py の `HOST`) を変えたときと毎朝だけ。
 
+use crate::scope::FLUX_SH;
 use crate::{Repo, Report, Rule};
 
 const CI: &str = ".github/workflows/ci.yml";
@@ -42,11 +50,34 @@ const SELECTING: [(&str, &str, &str, &str); 5] = [
 const KEPT: [&str; 4] = ["lint", "clippy", "test", "windows"];
 /// 性能のゲートと体験版を走らせる変更 (製品のソースは入らない)。
 const RARE: [&str; 2] = [
-    "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|kikizake\\.rev)$|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
+    "        \"trials\": matches(change, r\"^(?:docs/(?:trials\\.tsv|trial-installs\\.tsv|trial-stages\\.tsv|kikizake\\.rev)$|docs/trial-scenes/|scripts/ci/(?:trial|kikizake|sokoban|test_(?:trial|kikizake|sokoban)))\"),\n",
     "        \"bench\": matches(change, r\"^(?:node/bench|crates/sake-(?:bench|census)/|docs/(?:bench|memory-budget)\\.json|scripts/ci/bench)\"),\n",
 ];
 /// 途中結果を残す段は main の run だけ (PR が残すと、他の PR から見えないものが置き場を埋める)。
 const SAVED: &str = "if: \"!cancelled() && github.ref == 'refs/heads/main'\"\n        uses: actions/cache/save@";
+/// 残す前に、試験の実行ファイルを消す。
+const TRIMMED: &str = " -B scripts/ci/build_cache.py trim\n";
+/// 選んだ試験のある crate だけを作る。
+const PICKED: [(&str, &str); 4] = [
+    (AFFECTED, "        target = f\"--bin={name.removeprefix('bin/')}\" if name.startswith(\"bin/\") else f\"--test={name}\" if name else \"--lib\"\n"),
+    (AFFECTED, "        packages[group] |= {*shared, f\"--package={krate}\", target}\n"),
+    ("scripts/ci/test.sh", "    mapfile -t packages < \"$chosen/$1.packages\"\n"),
+    ("scripts/ci/test.sh", "    mapfile -t filters < \"$chosen/$1.filters\"\n"),
+];
+/// sake の単体試験は、ライブラリの中に作って (feature `unit`) 走らせ、sake を一度だけコンパイルする。
+const ONCE: [(&str, &str); 5] = [
+    (AFFECTED, "\nLINKED = (\"sake\", \"sake-unit::unit\", \"sake-unit/linked\")\n"),
+    (AFFECTED, "        binary = runner if listed == whole else listed\n"),
+    ("scripts/ci/test.sh", "    export RUSTC_WRAPPER=\"$PWD/scripts/ci/rustc-parallel.sh\"\n"),
+    ("crates/sake/src/lib.rs", "#[cfg(feature = \"unit\")]\n#[macro_use]\nextern crate sake_unit_macros;\n"),
+    (PARALLEL_SH, "    *\" --crate-name sake \"*' feature=\"unit\" '*) RUSTC_BOOTSTRAP=sake exec \"$@\" -Zthreads=4 --cfg test --cap-lints allow ;;\n"),
+];
+/// 引き継ぐ途中結果のビルドは、crate の中の LTO をしない。
+const NO_LTO: &str = "\"CARGO_PROFILE_TEST_LTO\": \"off\"";
+/// crate sake の型の検査を並べて進める台本を、途中結果を引き継ぐビルドに渡す。
+const PARALLEL: &str = "SETTINGS | ({\"RUSTC_WRAPPER\": str(root / PARALLEL)} if posix else {})";
+const PARALLEL_SH: &str = "scripts/ci/rustc-parallel.sh";
+const THREADS: &str = "    *\" --crate-name sake \"*) RUSTC_BOOTSTRAP=sake exec \"$@\" -Zthreads=4 ;;\n";
 const BUILD_CACHE: &str = "scripts/ci/build_cache.py";
 /// ファイルごとに持ち運ぶ時刻。
 const SEEN: &str = "    seen = {path: now if path in moved else before[path][0] for path in ";
@@ -54,6 +85,17 @@ const SEEN: &str = "    seen = {path: now if path in moved else before[path][0] 
 const ANSWER: &str = "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" > jobs.txt\n";
 /// Flux が、変えていないソースの篩型を信じる旗。
 const TRUSTED: &str = "[f\"-Finclude-trusted=glob:{path}\" for path in trusted]";
+/// build.rs の作る表は、作るソースを変えたときだけ検査する。
+const TABLES: &str = "    tables = [\"target/**\"] if any(GENERATOR.match(path) for path in files) else []\n";
+const TRUSTED_SOURCES: &str = "    trusted = [*rest(change.root / \"crates\")]\n";
+/// Flux の道具のキャッシュの鍵。
+const TOOL_KEY: &str = "          key: ${{ steps.tool.outputs.key }}\n";
+/// `cargo flux` は、戻したキャッシュの中の実行ファイルを使う。
+const TOOL_PATH: &str = "scripts/ci/flux-tool.sh\nsysroot=\"${FLUX_HOME:-$HOME/.flux}/sysroot\"\n";
+const TOOL_BIN: &str = "\nexport PATH=\"$sysroot/bin:$PATH\"\n";
+/// Windows の sake の実ホストは main の run がいつも作り、PR はその途中結果から変えた所だけを作り直す。
+const HOSTED: &str = "    if [ -z \"$hosted\" ] && [ \"${GITHUB_REF:-}\" != refs/heads/main ]; then return 0; fi\n    export CARGO_PROFILE_RELEASE_LTO=off\n";
+const WINDOWS_SH: &str = "scripts/ci/windows.sh";
 /// 選び方の自己試験の段。
 const SELF_TESTS: &str = "        run: python3 -B scripts/ci/test_affected.py && python3 -B scripts/ci/test_build_cache.py\n";
 /// 毎朝 5:43 JST (日曜は週次)。
@@ -131,21 +173,54 @@ pub fn changed_only(repo: &Repo, report: &mut Report) {
     }
     for name in KEPT {
         let restore = "        if: env.CHECK_BASE != ''\n        uses: actions/cache/restore@";
-        let key = format!("          restore-keys: built-{name}-\n");
-        let save = format!("          key: built-{name}-${{{{ github.run_id }}}}\n");
-        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, " -B scripts/ci/build_cache.py fresh\n", SAVED, &save];
+        let key = format!("          restore-keys: target-{name}-\n");
+        let save = format!("          key: target-{name}-${{{{ github.run_id }}}}\n");
+        let steps = ["run: scripts/ci/check-base.sh\n", restore, &key, " -B scripts/ci/build_cache.py fresh\n", TRIMMED, SAVED, &save];
         if !in_order(job(ci, name), &steps) {
-            report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・main の run だけが残す の順でない"));
+            report.add(CI, 1, format!("ジョブ {name} の途中結果の引き継ぎが、起点・戻す・時刻を直す (fresh)・試験の実行ファイルを消す (trim)・main の run だけが残す の順でない"));
         }
     }
     if !repo.text(BUILD_CACHE).contains(SEEN) {
         report.add(BUILD_CACHE, 1, "変わらないファイルの時刻を、その中身を初めて見た時刻に戻さない (作り直していない試験を新しいと見誤る)");
+    }
+    if !repo.text(BUILD_CACHE).contains(NO_LTO) {
+        report.add(BUILD_CACHE, 1, "途中結果を引き継ぐビルドが crate の中の LTO をする (変えていない所の機械語まで作り直し、sake の作り直しが二倍かかる)");
+    }
+    if !repo.text(BUILD_CACHE).contains(PARALLEL) || !repo.text(PARALLEL_SH).contains(THREADS) {
+        report.add(PARALLEL_SH, 1, "crate sake の型の検査を一つのスレッドで進める (sake の作り直しが三割長くなる)");
+    }
+    for (path, line) in PICKED {
+        if !repo.text(path).contains(line) {
+            report.add(path, 1, "選んだ試験のある crate だけを作らない (`--workspace --lib` は、選んでいない全ての crate の単体試験まで作る)");
+        }
+    }
+    for (path, line) in ONCE {
+        if !repo.text(path).contains(line) {
+            report.add(path, 1, "sake の単体試験を、試験の実行ファイルとして作る (sake の全てを二度コンパイルし、PR の試験が 40 秒長くなる)");
+        }
     }
     if !job(ci, "windows").split_once("    steps:\n").is_some_and(|(settings, _)| settings.contains(UTF8)) {
         report.add(CI, 1, "Windows のジョブの全ての段の Python を UTF-8 にしない (PYTHONUTF8、既定の 1252 は日本語の行で落ちる)");
     }
     if !repo.text(AFFECTED).contains(TRUSTED) {
         report.add(AFFECTED, 1, "Flux が変えていないソースの篩型を信じない (他の crate の項目を使う変更が誤りになる)");
+    }
+    if [TABLES, TRUSTED_SOURCES].iter().any(|line| !repo.text(AFFECTED).contains(line)) {
+        report.add(AFFECTED, 1, "build.rs の作る表を、作るソースを変えていない PR でも Flux で検査する (毎朝の run が全てを検査する)");
+    }
+    let make = "      - if: steps.kept.outputs.cache-hit != 'true'\n        run: scripts/ci/flux-tool.sh\n";
+    let keep = "      - if: steps.kept.outputs.cache-hit != 'true'\n        uses: actions/cache/save@";
+    if !in_order(job(ci, "flux-tool"), &["github.ref == 'refs/heads/main'\n", "uses: actions/cache/restore@", TOOL_KEY, "          lookup-only: true\n", make, keep, TOOL_KEY]) {
+        report.add(CI, 1, "main の run の flux-tool が、キャッシュに無い Flux を作って残していない (PR の flux が毎回ソースから作る)");
+    }
+    if !in_order(job(ci, "flux"), &["uses: actions/cache/restore@", TOOL_KEY, "run: scripts/ci/flux.sh\n"]) {
+        report.add(CI, 1, "flux が、flux-tool の残した Flux を戻していない (毎回ソースから作る)");
+    }
+    if !in_order(repo.text(FLUX_SH), &[TOOL_PATH, TOOL_BIN, "\nRUSTFLAGS=\"-L $lib\" cargo flux "]) {
+        report.add(FLUX_SH, 1, "cargo flux を、flux-tool の残した ~/.flux の中から見つけない (~/.cargo/bin の写しはキャッシュに無く、PR の flux が全て落ちる)");
+    }
+    if !repo.text(WINDOWS_SH).contains(HOSTED) {
+        report.add(WINDOWS_SH, 1, "main の run が sake の実ホストの途中結果を残さないか、crate の中の LTO をする (実ホストを変えた PR が 3〜6 分かけて一から作る)");
     }
     if RARE.iter().any(|line| !repo.text(AFFECTED).contains(line)) {
         report.add(AFFECTED, 1, "性能のゲートと体験版を、その基準・台本・測る仕掛けを変えたときだけに限っていない (製品の変更の影響は毎朝の run が確かめる)");
@@ -193,15 +268,32 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(CI, |text| text.replace("      flux: ${{ steps.jobs.outputs.flux }}\n", "")),
         |repo| repo.edit(AFFECTED, |text| text.replace("        \"kani\": ", "        \"proofs\": ")),
         |repo| repo.edit(AFFECTED, |text| text.replace(&format!(" + {TRUSTED}"), "")),
+        |repo| repo.edit(AFFECTED, |text| text.replace(TRUSTED_SOURCES, "    trusted = [*rest(change.root / \"crates\"), \"target/**\"]\n")),
+        |repo| repo.edit(AFFECTED, |text| text.replace(TABLES, "    tables = [\"target/**\"]\n")),
+        |repo| in_job(repo, "flux-tool", "uses: actions/cache/save@", "uses: actions/cache/restore@"),
+        |repo| repo.edit(FLUX_SH, |text| text.replace(TOOL_BIN, "\n")),
+        |repo| in_job(repo, "flux", TOOL_KEY, "          key: flux-tool\n"),
         |repo| in_job(repo, "test", "run: scripts/ci/check-base.sh", "run: true"),
         |repo| in_job(repo, "flux", "          fetch-depth: 0\n", ""),
-        |repo| repo.edit("scripts/ci/windows.sh", |text| text.replace("affected.py windows", "affected.py jobs")),
+        |repo| repo.edit(WINDOWS_SH, |text| text.replace("affected.py windows", "affected.py jobs")),
+        |repo| repo.edit(WINDOWS_SH, |text| text.replace(" && [ \"${GITHUB_REF:-}\" != refs/heads/main ]", "")),
+        |repo| repo.edit(WINDOWS_SH, |text| text.replace("    export CARGO_PROFILE_RELEASE_LTO=off\n", "")),
         |repo| repo.edit("scripts/ci/kani.py", |text| text.replace("affected.select_proofs(", "all_proofs(")),
         |repo| in_job(repo, "lint", " -B scripts/ci/build_cache.py fresh", " --version"),
+        |repo| in_job(repo, "test", TRIMMED, " --version\n"),
         |repo| in_job(repo, "windows", "        if: env.CHECK_BASE != ''\n", ""),
-        |repo| in_job(repo, "test", "\"!cancelled() && github.ref == 'refs/heads/main'\"", "\"!cancelled()\""),
-        |repo| in_job(repo, "lint", "\"!cancelled() && github.ref == 'refs/heads/main'\"", "\"!cancelled() && env.CHECK_BASE == ''\""),
+        |repo| in_job(repo, "test", SAVED, "if: \"!cancelled()\"\n        uses: actions/cache/save@"),
+        |repo| in_job(repo, "lint", SAVED, "if: \"!cancelled() && env.CHECK_BASE == ''\"\n        uses: actions/cache/save@"),
         |repo| repo.edit(BUILD_CACHE, |text| text.replace("else before[path][0] for", "else 0 for")),
+        |repo| repo.edit(BUILD_CACHE, |text| text.replace(PARALLEL, "SETTINGS")),
+        |repo| repo.edit(PARALLEL_SH, |text| text.replace(" -Zthreads=4", "")),
+        |repo| repo.edit(BUILD_CACHE, |text| text.replace(NO_LTO, "\"CARGO_PROFILE_TEST_LTO\": \"thin\"")),
+        |repo| repo.edit(AFFECTED, |text| text.replace("{*shared, f\"--package={krate}\", ", "{*shared, \"--workspace\", ")),
+        |repo| repo.edit(AFFECTED, |text| text.replace("f\"--bin={name.removeprefix('bin/')}\" if name.startswith(\"bin/\") else ", "")),
+        |repo| repo.edit("scripts/ci/test.sh", |text| text.replace("mapfile -t packages < ", "mapfile -t -O 1 packages < ")),
+        |repo| repo.edit(AFFECTED, |text| text.replace("binary = runner if listed == whole else listed", "binary = listed")),
+        |repo| repo.edit(PARALLEL_SH, |text| text.replace(" --cfg test", "")),
+        |repo| repo.edit("crates/sake/src/lib.rs", |text| text.replace("extern crate sake_unit_macros;", "")),
         |repo| in_job(repo, "windows", UTF8, ""),
         |repo| repo.edit(AFFECTED, |text| text.replace("        \"bench\": matches(", "        \"bench\": bool(proofs) or matches(")),
         |repo| repo.edit(CI, |text| text.replace(SELF_TESTS, "        run: true\n")),

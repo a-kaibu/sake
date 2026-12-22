@@ -62,7 +62,7 @@ fn issued_elsewhere(repo: &mut Repo) {
 
 /// 自己試験: 全てのコードを捨てるときに集まりを発行し直す。
 fn reissued(repo: &mut Repo) {
-    repo.edit(MEM_RS, |text| text.replace("        self.backings.code.clear();\n", "        if let Ok(code) = self.kernel.code_pages(PAGE) {\n            self.backings.code = code;\n        }\n"));
+    repo.edit("crates/sake/src/mem/backing.rs", |text| text.replace("        self.backings.code.clear();\n", "        if let Ok(code) = self.kernel.code_pages(PAGE) {\n            self.backings.code = code;\n        }\n"));
 }
 
 /// 規則: sake の対応・保護の変更は、速い経路の表へ知らせる Backings の口を通す。

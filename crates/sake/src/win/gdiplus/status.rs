@@ -23,8 +23,14 @@ pub(super) enum Status {
     Win32Error,
     /// WrongState。
     WrongState,
+    /// FileNotFound。
+    FileNotFound,
     /// ValueOverflow。
     ValueOverflow,
+    /// FontFamilyNotFound。
+    FontFamilyNotFound,
+    /// NotTrueTypeFont。
+    NotTrueTypeFont,
     /// UnsupportedGdiplusVersion。
     UnsupportedVersion,
     /// GdiplusNotInitialized。
@@ -35,7 +41,7 @@ impl Status {
     /// ゲストに返す番号。
     ///
     /// # 契約
-    /// - 後: Ok は 0、GenericError は 1、InvalidParameter は 2、OutOfMemory は 3、ObjectBusy は 4、InsufficientBuffer は 5、NotImplemented は 6、Win32Error は 7、WrongState は 8、ValueOverflow は 11、UnsupportedGdiplusVersion は 17、GdiplusNotInitialized は 18 @test(sake::guests gdipmat::the_default_host_matches_windows) @test(sake::guests gdipstart::the_default_host_matches_windows)
+    /// - 後: Ok は 0、GenericError は 1、InvalidParameter は 2、OutOfMemory は 3、ObjectBusy は 4、InsufficientBuffer は 5、NotImplemented は 6、Win32Error は 7、WrongState は 8、FileNotFound は 10、ValueOverflow は 11、FontFamilyNotFound は 14、NotTrueTypeFont は 16、UnsupportedGdiplusVersion は 17、GdiplusNotInitialized は 18 @test(sake::guests gdipmat::the_default_host_matches_windows) @test(sake::guests gdipstart::the_default_host_matches_windows) @test(sake::guests gdipfam::the_default_host_matches_windows) @test(sake::guests gdipfont::the_default_host_matches_windows)
     #[flux_rs::spec(fn(Status) -> u32{v: v <= 18})]
     pub(super) const fn code(self) -> u32 {
         match self {
@@ -48,7 +54,10 @@ impl Status {
             Status::NotImplemented => 6,
             Status::Win32Error => 7,
             Status::WrongState => 8,
+            Status::FileNotFound => 10,
             Status::ValueOverflow => 11,
+            Status::FontFamilyNotFound => 14,
+            Status::NotTrueTypeFont => 16,
             Status::UnsupportedVersion => 17,
             Status::NotInitialized => 18,
         }

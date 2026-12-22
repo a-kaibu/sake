@@ -17,7 +17,7 @@ fn any_kind() -> Kind {
     match kani::any::<u8>() % 10 {
         0 => Kind::Factory,
         1 => Kind::Chain(Chain::default()),
-        2 => Kind::Surface(Image::new(Shape { format: kani::any(), usage: kani::any(), pool: kani::any(), samples: kani::any(), width: kani::any(), height: kani::any(), depth: 1 }, Place::Depth)),
+        2 => Kind::Surface(Image::new(Shape { format: kani::any(), usage: kani::any(), pool: kani::any(), samples: kani::any(), width: kani::any(), height: kani::any(), depth: 1 }, Place::Depth(Vec::new()))),
         3 => Kind::Level(level),
         4 => Kind::Volume(level),
         5 => texture(Layout::Flat),

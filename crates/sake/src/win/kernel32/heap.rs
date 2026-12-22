@@ -1,5 +1,5 @@
 //! ヒープ (kernel32 の `GetProcessHeap`・`HeapAlloc`・`HeapReAlloc`・`HeapSize`・`HeapFree`・`HeapCreate`・
-//! `HeapDestroy`・`HeapSetInformation`)。
+//! `HeapDestroy`・`HeapSetInformation`・`HeapCompact`)。
 //!
 //! ブロックの覚えはホストに置き、ゲストのメモリには中身だけを置く。領域は 1 MiB ずつ (それより
 //! 大きい要求はその大きさで) 取り、ブロックは 8 バイトの境に揃える (Windows 実機の 32 ビットの
@@ -33,7 +33,7 @@ use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
 
 /// ヒープの関数。
-pub static APIS: [Api; 8] = [
+pub static APIS: [Api; 9] = [
     api!(Kernel32, "HeapSetInformation", heap_set_information),
     api!(Kernel32, "GetProcessHeap", get_process_heap),
     api!(Kernel32, "HeapAlloc", heap_alloc),
@@ -42,6 +42,7 @@ pub static APIS: [Api; 8] = [
     api!(Kernel32, "HeapFree", heap_free),
     api!(Kernel32, "HeapCreate", heap_create),
     api!(Kernel32, "HeapDestroy", heap_destroy),
+    api!(Kernel32, "HeapCompact", heap_compact),
 ];
 
 /// プロセスのヒープのハンドル (Windows 実機と同じく、ゲストが値を比べる以外に使わない数)。
@@ -51,6 +52,8 @@ const HEAP_NO_SERIALIZE: u32 = 0x0000_0001;
 /// 確保の失敗を例外で知らせる。
 const HEAP_GENERATE_EXCEPTIONS: u32 = 0x0000_0004;
 const HEAP_ZERO_MEMORY: u32 = 0x0000_0008;
+/// `HeapCompact` の答えを変えないと測った旗 (guest/heapcompact.golden の flags.*)。
+const COMPACT_FLAGS: u32 = 0x8004_001F;
 /// ブロックの揃え。
 const ALIGN: u32 = 8;
 /// 一度に取る領域の大きさ。
@@ -698,6 +701,44 @@ fn heap_destroy(ctx: &mut Ctx<'_, '_, Kernel32>, (heap,): (u32,)) -> Result<Repl
         needs::release(ctx, Va::new(region))?;
     }
     Ok(Reply::Return(TRUE))
+}
+
+/// ヒープ `free` の一番長い空いた範囲と、予約の残り `rest` の長い方。
+///
+/// # 契約
+/// - 後: 空いた範囲と `rest` の最大 (どちらも無ければ 0) @kani(heap_largest_free) @test(sake::guests heapcompact::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 長さはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(F, u32) -> u32)]
+fn largest<F: Iterator<Item = u32>>(free: F, rest: u32) -> u32 {
+    free.fold(rest, u32::max)
+}
+
+/// 空いた範囲は解放のたびに隣とつないであるので、まとめる仕事は残っていない。答えはヒープの中身から決まり、
+/// Windows の答えとは見出しと区画の並びの分だけ違う (実機でも実行のたびに変わる)。
+///
+/// # 契約
+/// - 拒む: 作ったヒープでもプロセスのヒープでもないハンドル、測っていない旗、空きの全く無いヒープ (実機は見出しの分で 0 にならない) なら `End`
+/// - 後: 空いた範囲と、初めの区画の確定していない残りの、一番長いもののバイト数。どのブロックも動かさず、最後のエラーは変えない @test(sake::guests heapcompact::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, u32)) -> Result<Reply, End>)]
+fn heap_compact(ctx: &mut Ctx<'_, '_, Kernel32>, (heap, flags): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "HeapCompact";
+    if flags & !COMPACT_FLAGS != 0 {
+        return Err(unsupported(API, Kernel32Case::OtherHeapFlags));
+    }
+    let heaps = &ctx.dll().heaps;
+    let longest = match check(ctx, API, heap, 0)? {
+        Which::Process => largest(heaps.process.free.values().copied(), 0),
+        Which::Made(handle) => {
+            let made = heaps.made.get(&handle).ok_or(crate::win::state("作ったヒープでない"))?;
+            largest(made.heap.free.values().copied(), made.reserved.end.saturating_sub(made.reserved.committed))
+        }
+    };
+    if longest == 0 { Err(unsupported(API, Kernel32Case::HeapWithoutFreeSpace)) } else { Ok(Reply::Return(longest)) }
 }
 
 /// HeapSetInformation の情報の種類 (HEAP_INFORMATION_CLASS)。

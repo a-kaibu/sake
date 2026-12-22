@@ -8,7 +8,7 @@
 
 use alloc::string::String;
 
-use crate::ir::{Bin, Block, Node, NodeOf, Value, Wide};
+use crate::ir::{Bin, Block, Kind, Node, NodeOf, Value, Wide};
 use crate::isa::{Entry, Isa, Statepoint, Word, amount};
 
 use super::{Shape, comparable};
@@ -94,13 +94,13 @@ fn expr<M: Isa>(prefix: char, block: &Block<M>, ranges: &[Range], node: NodeOf<M
     let range = |value: Value| ranges.get(value.index()).copied().unwrap_or(word);
     let constant = |value: Value| match block.node(value)? {
         Node::Const(k) => Some(k),
-        Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => None,
+        Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_) => None,
     };
     let signed = |x: &str| alloc::format!("(ite (>= {x} {half}) (- {x} {modulus}) {x})");
     Some(match node {
         Node::Const(k) => (alloc::format!("{}", unsigned(k)), (unsigned(k), unsigned(k))),
         Node::Input(input) => (input.name(), word),
-        Node::Load(_) | Node::Un(..) => return None,
+        Node::Load(_) | Node::Un(..) | Node::Packed(_) => return None,
         Node::Select(c, a, b) => (alloc::format!("(ite (distinct {} 0) {} {})", name(c), name(a), name(b)), (range(a).0.min(range(b).0), range(a).1.max(range(b).1))),
         Node::Bin(op, a, b) => {
             let (ra, rb) = (range(a), range(b));
@@ -220,10 +220,14 @@ pub fn linear_equivalence<M: Isa>(a: &Block<M>, b: &Block<M>) -> Result<String, 
     if !a.effects.is_empty() || !b.effects.is_empty() {
         return Err(Linear::Effects);
     }
-    let modulus = modulus::<M::Word>();
     let mut out = String::from("(set-logic QF_LIA)\n");
     for input in M::Input::all() {
         let name = input.name();
+        // 128 ビットの入口は、どの式も使わない値 (Packed は線形でない)。等しいかだけを比べる。
+        let modulus = match input.kind() {
+            Kind::Word => alloc::format!("{}", modulus::<M::Word>()),
+            Kind::Vector => String::from("340282366920938463463374607431768211456"),
+        };
         out.push_str(&alloc::format!("(declare-const {name} Int)\n(assert (and (<= 0 {name}) (< {name} {modulus})))\n"));
     }
     for (prefix, block) in [('a', a), ('b', b)] {

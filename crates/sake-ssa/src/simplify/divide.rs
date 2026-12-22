@@ -5,7 +5,7 @@
 //! Hacker's Delight 10 章の方法)。余りは `被除数 - 商 × 除数`。どちらの形も #DE にならないので、溢れの判定は
 //! 0 になる。符号つきで -1 で割るときは 一語の最小の値 / -1 が #DE になるので置き換えない。
 
-use crate::ir::{Bin, Node, Value, Wide};
+use crate::ir::{Bin, Lanes, Node, Value, Wide};
 
 use crate::isa::{Entry, Word};
 
@@ -102,7 +102,7 @@ pub fn signed_magic<W: Word>(divisor: W) -> Option<(W, u32)> {
     Some((W::truncate(if negative { magic.wrapping_neg() } else { magic }), p.checked_sub(W::BITS)?))
 }
 
-impl<W: Word, I: Entry> Table<W, I> {
+impl<W: Word, I: Entry, V: Lanes> Table<W, I, V> {
     /// 被除数が一語に収まる割り算 (`signed` なら `hi` が `lo` の符号だけを残す算術シフト、そうでなければ `hi` が 0) か。
     ///
     /// # 契約
@@ -113,7 +113,7 @@ impl<W: Word, I: Entry> Table<W, I> {
         }
         match self.node(hi) {
             Some(Node::Bin(Bin::Sar, x, k)) => x == lo && self.constant(k).is_some_and(top),
-            Some(Node::Const(_) | Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..)) | None => false,
+            Some(Node::Const(_) | Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) | Node::Packed(_)) | None => false,
         }
     }
 

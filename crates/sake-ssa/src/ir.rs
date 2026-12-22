@@ -9,15 +9,17 @@ use core::ops::Range;
 use sake_cpu::inst::{Atomicity, Trap};
 use sake_cpu::{Reg, RegBits, Width};
 
-use crate::isa::{Action, Isa, Operands, Statepoint, X86};
+use crate::isa::{Action, Entry, Isa, Operands, Statepoint, X86};
 
 mod mmx;
 mod ops;
 mod sse;
+pub mod vector;
 mod x87;
 pub use self::sse::{Arith, Chunk, Float, Span, Vector};
 pub use self::mmx::LiftedMmx;
 pub use self::ops::{Bin, Un, Wide};
+pub use self::vector::{Kind, Lanes, NoVector, V128};
 pub use self::x87::{Lifted, Moves, Unit, X87Step};
 
 /// 値の番号。
@@ -94,12 +96,12 @@ pub(crate) fn position(number: u32) -> usize {
     usize::try_from(number).unwrap_or(usize::MAX)
 }
 
-/// ブロックの入口の状態。
+/// 32 ビットの x86 のブロックの入口の状態。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Input<R = Reg> {
+pub enum Input {
     /// レジスタ。
-    Reg(R),
-    /// EFLAGS (64 ビットの CPU では RFLAGS で、上の 32 ビットは 0)。
+    Reg(Reg),
+    /// EFLAGS。
     Flags,
     /// FS の基底。
     FsBase,
@@ -107,9 +109,9 @@ pub enum Input<R = Reg> {
     GsBase,
 }
 
-/// 一つの値。`W` は一語、`I` は入口の状態 (既定は 32 ビットの x86)。
+/// 一つの値。`W` は一語、`I` は入口の状態、`V` は 128 ビットの値の演算 (既定は 32 ビットの x86)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Node<W = u32, I = Input> {
+pub enum Node<W = u32, I = Input, V = NoVector> {
     /// 定数。
     Const(W),
     /// ブロックの入口の状態。
@@ -124,6 +126,8 @@ pub enum Node<W = u32, I = Input> {
     Select(Value, Value, Value),
     /// 二語を一語で割る (上位、下位、除数)。
     Wide(Wide, Value, Value, Value),
+    /// 128 ビットの値を作るか使う演算。
+    Packed(V),
 }
 
 /// 作用: メモリのアクセス (番地はセグメントの基底を足した後) と、命令の例外。
@@ -443,7 +447,7 @@ pub struct Block<M: Isa = X86> {
 }
 
 /// CPU の種類 `M` のブロックの値。
-pub type NodeOf<M> = Node<<M as Isa>::Word, <M as Isa>::Input>;
+pub type NodeOf<M> = Node<<M as Isa>::Word, <M as Isa>::Input, <M as Isa>::Lanes>;
 
 impl<M: Isa> Block<M> {
     /// 値の定義。
@@ -544,6 +548,13 @@ impl<M: Isa> Block<M> {
                 Node::Bin(_, a, b) => before(a)?.max(before(b)?),
                 Node::Un(_, a) => before(a)?,
                 Node::Select(c, a, b) | Node::Wide(_, c, a, b) => before(c)?.max(before(a)?).max(before(b)?),
+                Node::Packed(op) => {
+                    let mut time = 0;
+                    for value in op.operands().into_iter().flatten() {
+                        time = before(value)?.max(time);
+                    }
+                    time
+                }
             };
             times.push(time);
         }
@@ -593,6 +604,45 @@ impl<M: Isa> Block<M> {
         self.times().filter(|times| self.effects_and_states_ok(times))
     }
 
+    /// 値の種類 (値の番号の順)。
+    ///
+    /// # 契約
+    /// - 後: 値ごとに、一語か 128 ビットか @test(blocks_that_confuse_words_and_vectors_are_refused)
+    #[must_use]
+    pub fn kinds(&self) -> Vec<Kind> {
+        self.nodes
+            .iter()
+            .map(|node| match *node {
+                Node::Input(input) => input.kind(),
+                Node::Load(k) => self.effects.get(k.index()).map_or(Kind::Word, |effect| effect.kind()),
+                Node::Packed(op) => op.kind(),
+                Node::Const(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => Kind::Word,
+            })
+            .collect()
+    }
+
+    /// 値を使う所が、どこも値の種類 (一語か 128 ビットか) と合うか。
+    ///
+    /// # 契約
+    /// - 後: 値・作用・statepoint・遅延したフラグの使う値の種類が、どれも使う所の種類と等しければ真 @test(blocks_that_confuse_words_and_vectors_are_refused)
+    fn kinds_ok(&self) -> bool {
+        if !M::Lanes::ANY {
+            return true;
+        }
+        let kinds = self.kinds();
+        let is = |value: Value, kind: Kind| kinds.get(value.index()) == Some(&kind);
+        let nodes = self.nodes.iter().all(|node| match *node {
+            Node::Const(_) | Node::Input(_) | Node::Load(_) => true,
+            Node::Bin(_, a, b) => is(a, Kind::Word) && is(b, Kind::Word),
+            Node::Un(_, a) => is(a, Kind::Word),
+            Node::Select(c, a, b) | Node::Wide(_, c, a, b) => is(c, Kind::Word) && is(a, Kind::Word) && is(b, Kind::Word),
+            Node::Packed(op) => op.operands().into_iter().flatten().enumerate().all(|(at, value)| is(value, op.operand(at))),
+        });
+        let effects = self.effects.iter().all(|effect| effect.operands().enumerate().all(|(at, value)| is(value, effect.operand(at))));
+        let steps = self.steps.iter().all(|step| step.after.values().enumerate().all(|(at, value)| is(value, M::State::operand(at))) && step.lazy.into_iter().flat_map(Lazy::values).all(|value| is(value, Kind::Word)));
+        nodes && effects && steps
+    }
+
     /// 作用の範囲・順と statepoint の値を確かめる。
     ///
     /// # 契約
@@ -618,7 +668,7 @@ impl<M: Isa> Block<M> {
             }
             expected = step.end;
         }
-        effects_ok && usize::try_from(expected).ok() == Some(self.effects.len()) && M::Effect::ordered(&self.effects, self.steps.iter().filter_map(|step| self.effects_of(step)))
+        self.kinds_ok() && effects_ok && usize::try_from(expected).ok() == Some(self.effects.len()) && M::Effect::ordered(&self.effects, self.steps.iter().filter_map(|step| self.effects_of(step)))
     }
 }
 

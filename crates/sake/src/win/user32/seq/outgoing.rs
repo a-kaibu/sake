@@ -22,6 +22,22 @@ fn send_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Hgdi, End> {
     crate::win::user32::needs::window_dc(ctx, hwnd, None)
 }
 
+/// ウィンドウ `hwnd` の今の位置と大きさの WINDOWPOS。
+///
+/// # 契約
+/// - 拒む: ウィンドウか親が無ければ内部の不変条件の違反
+/// - 後: 子なら親のクライアントから、他は画面の左上から見た位置と、大きさ @test(sake::guests movewin::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 旗はどの値でも (写すだけ)
+#[flux_rs::spec(fn(&User, Hwnd, u32, u32) -> Result<WindowPos, End>)]
+fn here(user: &User, hwnd: Hwnd, after: u32, flags: u32) -> Result<WindowPos, End> {
+    let window = user.window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
+    let mut rect = window.window;
+    local(user, window.family, core::slice::from_mut(&mut rect))?;
+    Ok(WindowPos { hwnd, after, rect: position(rect), flags })
+}
+
 /// メッセージを送る。宛先が既に無ければ送らない (`None`)。
 ///
 /// # 契約
@@ -42,10 +58,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 Arg::Block(value.bytes())
             }
             Param::Placed { hwnd, after, flags } => {
-                let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                let mut rect = window.window;
-                local(ctx.dll(), window.family, core::slice::from_mut(&mut rect))?;
-                let value = WindowPos { hwnd, after, rect: position(rect), flags };
+                let value = here(ctx.dll(), hwnd, after, flags)?;
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }
@@ -107,7 +120,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 let flags = flags
                     | if window.client.size() == client.size() { SWP_NOCLIENTSIZE } else { 0 }
                     | if (window.client.left, window.client.top) == (client.left, client.top) { SWP_NOCLIENTMOVE } else { 0 };
-                let value = WindowPos { hwnd, after, rect: position(window.window), flags };
+                let value = here(ctx.dll(), hwnd, after, flags)?;
                 fixed = Some((value.bytes(), Fixed::Pos));
                 Arg::Block(value.bytes())
             }
@@ -126,9 +139,14 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             }
             Param::Exposed(hwnd) => {
                 let region = ctx.dll_mut().exposed.remove(&hwnd).ok_or(state("枠の描き直しの領域が無い"))?;
-                let handle = crate::win::user32::needs::region_object(ctx, region)?;
-                lent = Some(Lent::Region(handle));
-                Arg::Value(handle.0)
+                // ウィンドウの長方形の全体なら領域を作らず 1 を渡す (Windows 実機 guest/drawbar.golden の bar)。
+                if ctx.dll().window(hwnd.0).is_some_and(|window| region.areas() == [crate::win::user32::grow::area(window.window)]) {
+                    Arg::Value(1)
+                } else {
+                    let handle = crate::win::user32::needs::region_object(ctx, region)?;
+                    lent = Some(Lent::Region(handle));
+                    Arg::Value(handle.0)
+                }
             }
             Param::Dc => {
                 let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| window.update.clone());

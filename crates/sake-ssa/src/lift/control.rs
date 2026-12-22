@@ -103,6 +103,7 @@ impl Exec<'_> {
             | Op::Bit { .. }
             | Op::Xadd { .. }
             | Op::Cmpxchg { .. }
+            | Op::Cmpxchg8b { .. }
             | Op::Pushad { .. }
             | Op::Popad { .. }
             | Op::Pushf { .. }
@@ -114,7 +115,7 @@ impl Exec<'_> {
             | Op::Sse(_)
             | Op::Mmx(_)
             | Op::Cpuid
-            | Op::Rdtsc
+            | Op::Rdtsc | Op::StoreSegment { .. } | Op::LoadSegment { .. }
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }
@@ -222,6 +223,7 @@ impl Exec<'_> {
             | Op::Bswap { .. }
             | Op::Xadd { .. }
             | Op::Cmpxchg { .. }
+            | Op::Cmpxchg8b { .. }
             | Op::Setcc { .. }
             | Op::Cmov { .. }
             | Op::Push { .. }
@@ -245,7 +247,9 @@ impl Exec<'_> {
             | Op::Sse(_)
             | Op::Mmx(_)
             | Op::Cpuid
-            | Op::Rdtsc => return None,
+            | Op::Rdtsc
+            | Op::StoreSegment { .. }
+            | Op::LoadSegment { .. } => return None,
         })
     }
 

@@ -151,6 +151,17 @@ impl Flags {
         self.finish(b, size, r, zero, zero, Some((LazyKind::Logic, size, r, zero)));
     }
 
+    /// 順序のある浮動小数点の値を比べた答えを置く (FCMP)。
+    ///
+    /// # 契約
+    /// - 前: `less` と `equal` は 0 か 1 @caller
+    /// - 後: 小さければ N、等しければ Z と C、他は C だけが立つ
+    /// - 変える: self, b
+    pub(super) fn order(&mut self, b: &mut Builder<Arm64>, less: Value, equal: Value) {
+        let (c, v) = (b.bin_c(Bin::Xor, less, 1), b.c(0));
+        self.put(b, Bits { n: less, z: equal, c, v }, None);
+    }
+
     /// 条件 `holds` が 0 なら、フラグを `otherwise` に置き換える (CCMP)。
     ///
     /// # 契約

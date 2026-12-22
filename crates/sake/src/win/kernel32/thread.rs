@@ -12,6 +12,7 @@ use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
 use crate::win::kernel32::needs;
+use crate::win::stack::{Asked, reservation};
 
 /// 関数の表。
 pub static APIS: [Api; 2] = [
@@ -20,8 +21,8 @@ pub static APIS: [Api; 2] = [
 ];
 
 /// # 契約
-/// - 拒む: セキュリティ属性か CREATE_SUSPENDED の他の作成のフラグなら `End`。ハンドルが尽きれば `Limit`。作ったスレッドの記録が無ければ内部の不変条件の違反
-/// - 後: スレッドを (CREATE_SUSPENDED なら止めて) 作ってハンドルを返し、求めれば ID を書く (書けなければスレッドは動いたまま access violation)。作れなければ ERROR_NOT_ENOUGH_MEMORY で 0
+/// - 拒む: 測っていないセキュリティ属性なら `End`。ハンドルが尽きれば `Limit`。作ったスレッドの記録が無ければ内部の不変条件の違反
+/// - 後: スレッドを (CREATE_SUSPENDED なら止めて) 作ってハンドルを返し、求めれば ID を書く (書けなければスレッドは動いたまま access violation)。決まりの無いフラグは見ない (guest/threadflags.golden)。スタックが利用者の範囲に入らない大きさなら [`reservation`] のエラー、作れなければ ERROR_NOT_ENOUGH_MEMORY で 0 @test(sake::guests threadflags::the_default_host_matches_windows) @test(sake::guests threadstack::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — スレッドを作った後でハンドルが尽きるか ID を書けずに止まる
 /// - 順序: スレッドを作ってからハンドルを作り、その後で ID を書く
@@ -34,12 +35,11 @@ fn create_thread(
 ) -> Result<Reply, End> {
     const API: &str = "CreateThread";
     super::folders::security::plain_security(ctx, API, security)?;
-    let begin = match flags {
-        0 => kome::Start::Ready,
-        CREATE_SUSPENDED => kome::Start::Suspended,
-        _ => return Err(unsupported(API, Kernel32Case::OtherCreationFlags)),
+    let begin = if flags & CREATE_SUSPENDED == 0 { kome::Start::Ready } else { kome::Start::Suspended };
+    let stack = match reservation(ctx.core().stack, Asked::of(stack, flags)) {
+        Ok(stack) => stack,
+        Err(error) => return ctx.fail(error, 0),
     };
-    let stack = if stack == 0 { ctx.core().default_stack } else { stack };
     let Ok(id) = needs::spawn(ctx, Va::new(start), parameter, stack, crate::win::TlsReason::ThreadAttach, begin)? else { return ctx.fail(WinError::NOT_ENOUGH_MEMORY, 0) };
     let handle = ctx.parts().1.handles.insert(Object::Thread(id)).ok_or(End::Limit(Resource::HostMemory))?;
     ctx.parts().1.records.open_handle(id).ok_or(state("作ったスレッドの記録が無い"))?;

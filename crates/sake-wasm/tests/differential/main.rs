@@ -79,3 +79,5 @@ mod wide_ram;
 mod wide_run;
 #[cfg(test)]
 mod wide_run_arm64;
+#[cfg(test)]
+mod wide_vector;

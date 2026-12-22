@@ -5,7 +5,7 @@
 //! から、続けて実行したのと同じ結果になる。crates/sake/tests/profile.rs が、計測した実行と
 //! 計測しない実行の終わり方・命令の数・出力が同じことを確かめる。
 
-use kome::{Effect, RunPermit};
+use kome::{Effect, Instant, RunPermit};
 use sake_cpu::Cpu;
 use sake_cpu::exec::{Exit, Ran};
 use sake_meter::{Frame, KomeOp, Open, Phase};
@@ -82,9 +82,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: idle と同じ
     /// - 変える: self.clock_steps, self.executor, self.host, self.kernel
     /// - 失敗: 変えうる self.clock_steps, self.executor, self.host, self.kernel — idle と同じ
-    pub(super) fn idled(&mut self, wait: Wait) -> Result<Idle, End> {
+    pub(super) fn idled(&mut self, wait: Wait, refresh: Option<Instant>) -> Result<Idle, End> {
         let open = self.enter(Frame::Phase(Phase::Idle));
-        let idle = self.idle(wait);
+        let idle = self.idle(wait, refresh);
         self.leave(open);
         idle
     }

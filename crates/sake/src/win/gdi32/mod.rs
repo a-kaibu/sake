@@ -9,6 +9,7 @@ pub mod colorref;
 pub mod api;
 mod arc;
 mod dc;
+mod family;
 pub mod display;
 pub mod blend;
 pub(crate) mod attrs;
@@ -40,6 +41,7 @@ use kome::ThreadId;
 use crate::guest::Va;
 use crate::win::user32::Hwnd;
 use self::text::font::Font;
+use self::family::{Family, HANDLE_STEP};
 use self::pen::Pen;
 use self::surface::{Layout, Quad, Region, Rgb};
 
@@ -54,7 +56,7 @@ const STOCK_BASE: u32 = 0x0090_0000;
 /// システムの色のブラシのハンドルの基 (色の番号 i は基 + 4 i)。
 const SYSTEM_BRUSH_BASE: u32 = 0x0091_0000;
 /// 作ったオブジェクトの最初のハンドル。
-const FIRST_HANDLE: u32 = 0x0100_0004;
+const FIRST_HANDLE: u32 = 0x0100_0000;
 /// 標準のオブジェクトの最後の番号 (DEFAULT_BITMAP)。
 const LAST_STOCK: u32 = 21;
 /// WHITE_BRUSH の番号 (DC の作成時に選ばれているブラシ)。
@@ -401,7 +403,7 @@ pub struct Gdi {
     objects: BTreeMap<Hgdi, Object>,
     next: u32,
     /// スレッドごとの途中の書体の列挙 (EnumFontFamiliesExA、呼び戻しの中の列挙は後ろに積む)。
-    pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::Walk>>,
+    pub(crate) fonts_walking: BTreeMap<ThreadId, Vec<text::fontlist::FontWalk>>,
     /// DeleteDC で消したメモリ DC のハンドル (ハンドルは使い回さない。SelectObject は ERROR_INVALID_PARAMETER で断る)。
     dead_dcs: BTreeSet<Hgdi>,
     /// CreateDCA で作った表示の装置の DC の段階 (消した後も覚える)。
@@ -414,6 +416,8 @@ pub struct Gdi {
     pub(crate) font_reads: BTreeMap<kome::IoId, text::fontfile::FontRead>,
     /// 機械のフォントのファイル (プロセスの初めに [`text::system::load`] で読む。システムのフォントを名前で選ぶ)。
     pub(crate) system: Vec<text::sysface::FontFile>,
+    /// 書体の列挙が一覧に出す書体。
+    pub(crate) font_list: crate::run::FontList,
 }
 
 impl Default for Gdi {
@@ -423,7 +427,7 @@ impl Default for Gdi {
         for (index, object) in stock_objects() {
             objects.insert(stock(index), object);
         }
-        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new() }
+        Gdi { objects, next: FIRST_HANDLE, fonts_walking: BTreeMap::new(), dead_dcs: BTreeSet::new(), displays: BTreeMap::new(), memfonts: Vec::new(), next_memfont: 1, font_reads: BTreeMap::new(), system: Vec::new(), font_list: crate::run::FontList::default() }
     }
 }
 
@@ -487,15 +491,6 @@ impl Gdi {
             }
         }
         self.dead_dcs.insert(handle);
-    }
-
-    /// DeleteDC で消した DC のハンドルか。
-    ///
-    /// # 契約
-    /// - 後: `retire_dc` で消した DC のハンドルなら `true` @test(sake::guests fontselect::the_default_host_matches_windows)
-    #[must_use]
-    pub fn is_dead_dc(&self, handle: Hgdi) -> bool {
-        self.dead_dcs.contains(&handle)
     }
 
     /// DC が作られたときに選ばれているペン。
@@ -694,12 +689,12 @@ impl Gdi {
     ///
     /// # 契約
     /// - 拒む: DC のビットマップが選べないか番号が尽きたら `None` で何も変えない
-    /// - 後: 次の番号で登録し、そのハンドルを返す (番号は 4 ずつ増える) @test(the_gdi_scenario_matches_windows)
+    /// - 後: 次の番号に種類の番号を足したハンドルで登録し、そのハンドルを返す。前に返したハンドルは二度と返さない @test(the_gdi_scenario_matches_windows) @kani(gdi_handle_families)
     /// - 変える: self.next, self.objects
     /// - 失敗: 何も変えない @test(the_gdi_scenario_matches_windows)
     pub fn insert(&mut self, object: Object) -> Option<Hgdi> {
-        let handle = Hgdi(self.next);
-        let next = self.next.checked_add(4)?;
+        let handle = Hgdi(self.next.checked_add(Family::of(&object).bits())?);
+        let next = self.next.checked_add(HANDLE_STEP)?;
         if let Object::Dc(dc) = &object && let Some(bitmap) = dc.state.bitmap() {
             if !self.available_bitmap(bitmap, handle) {
                 return None;

@@ -9,6 +9,9 @@ use core::num::NonZeroU64;
 
 use sake::end::End;
 use sake::run::{CodePage, Executor, Metered, Options, Outcome, Reference, Speakers, run_with};
+use sake_mac::end::End as MacEnd;
+use sake_mac::{home, run as mac};
+use sake_mac::stack::Contents;
 use sake_meter::capture::Capture;
 use sake_meter::recorder::{NoAllocs, Recorder};
 use sake_wasm::TargetProfile;
@@ -17,8 +20,10 @@ use sake_meter::jit::Stats;
 use sake_wasm::abi::Import;
 use sake_wasm::adapter;
 use sake_wasm::float;
+use sake_wasm::wide::dispatch::{Profile, WideTranslator};
+use sake_ssa::x64::X64;
 
-use crate::engine::{JsEngine, SCRATCH, load_word, memory, store_word};
+use crate::engine::{JsEngine, SCRATCH, load_word, memory, store_word, wide_compute, wide_memory};
 use crate::host::{JsClock, JsHost};
 
 /// # 契約
@@ -37,6 +42,8 @@ thread_local! {
     static HELPER_CALLS: Cell<u64> = const { Cell::new(0) };
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// 次の sake_run_mac の引数 (sake_arguments が置く)。
+    static ARGUMENTS: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     /// 直前の演算の結果の二語目 (受け口の `jit_high` が読む。掛け算と割り算を演算し直さない)。
     static HIGH: Cell<i64> = const { Cell::new(-1) };
     /// 直前の sake_run_profiled の記録 (sake_profile が出力の領域へ移す)。
@@ -289,6 +296,32 @@ pub extern "C" fn sake_jit_memory(load: u32, addr: u32, len: u32, running: u32) 
     memory(load != 0, addr, len, running)
 }
 
+/// 64 ビットのブロックの受け口の `jit_wide_memory`。
+///
+/// # 契約
+/// - 後: メモリの呼び出しの数を一つ増やし、wide_memory (`load` が 0 でなければ読む) の答えを返す @test(every_mac_program_on_node_ends_as_on_macos)
+#[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 番地はどの値でも (64 ビットで回る)
+#[flux_rs::spec(fn(u32, u64, u32, u64) -> i32)]
+pub extern "C" fn sake_jit_wide_memory(load: u32, addr: u64, len: u32, running: u64) -> i32 {
+    MEMORY_CALLS.with(count);
+    wide_memory(load != 0, addr, len, running)
+}
+
+/// 64 ビットのブロックの受け口の `jit_wide_compute`。知らない演算の番号なら trap する。
+///
+/// # 契約
+/// - 後: 演算の呼び出しの数を一つ増やし、wide_compute の答えを返す @test(a_wide_product_on_node_is_computed_by_the_host)
+#[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 引数はどの値でも (知らない番号は trap する)
+#[flux_rs::spec(fn(u32, u64, u64, u64) -> u64)]
+pub extern "C" fn sake_jit_wide_compute(code: u32, a: u64, b: u64, c: u64) -> u64 {
+    HELPER_CALLS.with(count);
+    wide_compute(code, a, b, c).unwrap_or_else(|| core::arch::wasm32::unreachable())
+}
+
 /// # 契約
 /// - 後: 実行の結果 `outcome` と、翻訳したなら翻訳の数 `stats` を一行に一つずつ書いた報告
 ///
@@ -304,13 +337,21 @@ fn report(outcome: &Outcome, stats: Option<(Stats, usize, usize)>) -> String {
         MEMORY_CALLS.with(Cell::get),
         HELPER_CALLS.with(Cell::get)
     );
-    if let Some((stats, blocks, bytes)) = stats {
-        text.push_str(&format!(
-            "compiled {}\ninterpreted {}\ntranslated {}\ninvalidated {}\nflushes {}\nblock_calls {}\nblocks {blocks}\nwasm_bytes {bytes}\n",
-            stats.compiled, stats.interpreted, stats.translated, stats.invalidated, stats.flushes, stats.calls
-        ));
-    }
+    text.push_str(&stats_lines(stats));
     text
+}
+
+/// # 契約
+/// - 後: 翻訳したなら、翻訳の数 `stats` を一行に一つずつ書いたもの。翻訳していなければ空
+///
+/// 篩型で絞らない: 個数はどの値でも (文に写すだけ)
+#[flux_rs::spec(fn(Option<(Stats, usize, usize)>) -> String)]
+fn stats_lines(stats: Option<(Stats, usize, usize)>) -> String {
+    let Some((stats, blocks, bytes)) = stats else { return String::new() };
+    format!(
+        "compiled {}\ninterpreted {}\ntranslated {}\ninvalidated {}\nflushes {}\nblock_calls {}\nblocks {blocks}\nwasm_bytes {bytes}\n",
+        stats.compiled, stats.interpreted, stats.translated, stats.invalidated, stats.flushes, stats.calls
+    )
 }
 
 /// 入力の領域の実行ファイルを、`translate` が 0 でなければ翻訳したブロックを V8 で動かして、
@@ -428,7 +469,7 @@ fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page
     };
     let options = Options { step_limit, speakers, code_page, ..Options::default() };
     let (outcome, stats) = if let Some(profile) = profile {
-        let mut translator = sake_jit::Jit(Translator::new(JsEngine::default(), profile, Limits::DEFAULT));
+        let mut translator = sake_jit::Jit(Translator::new(JsEngine::new(), profile, Limits::DEFAULT));
         let outcome = measured(&mut host, &mut translator, &exe, options, record);
         (outcome, Some((translator.stats(), translator.blocks(), translator.bytes())))
     } else {
@@ -440,5 +481,83 @@ fn execute(translate: u32, step_limit: u64, speakers: u32, bench: u32, code_page
         // ベンチは台本の終わり (`BENCH-END`) でホストが止める。それは成功。
         End::Halted if bench != 0 => 0,
         End::Unsupported(_) | End::BadImage(_) | End::Hung | End::StepLimit | End::Halted | End::Cancelled | End::Broken(_) | End::Limit(_) | End::Host(_) => u32::MAX,
+    }
+}
+
+/// 次の [`sake_run_mac`] の引数の領域を `len` バイトにし、その先頭を返す (JavaScript が、実行ファイルの道と引数を 0 で区切って書く)。
+///
+/// # 契約
+/// - 後: 引数の領域を 0 の `len` バイトにし、その先頭を返す (次の sake_run_mac が使って空にする) @test(every_mac_program_on_node_ends_as_on_macos)
+#[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 番号はどの値でも (JavaScript との境界を渡るだけ)
+#[flux_rs::spec(fn(usize) -> *mut u8)]
+pub extern "C" fn sake_arguments(len: usize) -> *mut u8 {
+    ARGUMENTS.with(|arguments| {
+        let mut arguments = arguments.borrow_mut();
+        arguments.clear();
+        arguments.resize(len, 0);
+        arguments.as_mut_ptr()
+    })
+}
+
+/// 入力の領域の Mac の実行ファイル (静的リンクの x86-64) を、`translate` が 1 なら製品の形の V8 の翻訳で、2 なら初めて実行する
+/// ときから全てを訳す V8 の翻訳で、0 なら参照実行器で、最大 `step_limit` 個の命令まで動かす。
+///
+/// # 契約
+/// - 後: 直前の sake_arguments の道と引数で動かし、報告を出力の領域へ書いて終了コード (シグナルなら 128 + 番号、他は u32::MAX) を返す。入力と引数の領域は空になる。`translate` が 0・1・2 でなければ誤りの報告を書いて u32::MAX @test(every_mac_program_on_node_ends_as_on_macos) @test(a_mac_loop_on_node_stays_translated)
+#[unsafe(no_mangle)]
+///
+/// 篩型で絞らない: 整数はどの値でも (JavaScript との境界の符号を写すだけ)
+#[flux_rs::spec(fn(u32, u64) -> u32)]
+pub extern "C" fn sake_run_mac(translate: u32, step_limit: u64) -> u32 {
+    let exe = INPUT.with(|input| core::mem::take(&mut *input.borrow_mut()));
+    let words = ARGUMENTS.with(|arguments| core::mem::take(&mut *arguments.borrow_mut()));
+    MEMORY_CALLS.with(|calls| calls.set(0));
+    HELPER_CALLS.with(|calls| calls.set(0));
+    let mut arguments: Vec<&[u8]> = Vec::new();
+    for word in words.split(|byte| *byte == 0) {
+        arguments.push(word);
+    }
+    let contents = Contents { path: arguments.first().copied().unwrap_or_default(), arguments: &arguments, environment: &[] };
+    let options = mac::Options { step_limit, ..mac::Options::default() };
+    let mut host = JsHost::default();
+    let mut files = match home::files() {
+        Ok(files) => files,
+        Err(error) => {
+            set_output(&format!("error files {error:?}\n"));
+            return u32::MAX;
+        }
+    };
+    let profile = match translate {
+        0 => None,
+        1 => Some(Profile::OPTIMIZING),
+        2 => Some(Profile { translate_after: 0, ..Profile::OPTIMIZING }),
+        _ => {
+            set_output(&format!("error translate {translate}\n"));
+            return u32::MAX;
+        }
+    };
+    let (outcome, stats) = if let Some(profile) = profile {
+        let engine = match JsEngine::wide::<X64>() {
+            Ok(engine) => engine,
+            Err(error) => {
+                set_output(&format!("error {error}\n"));
+                return u32::MAX;
+            }
+        };
+        let mut translator = sake_jit::WideJit::<X64, _>(WideTranslator::new(engine, profile, Limits::DEFAULT));
+        let outcome = mac::run(&mut host, &mut translator, &mut files, &exe, contents, options);
+        (outcome, Some((translator.0.stats(), translator.0.blocks(), translator.0.bytes())))
+    } else {
+        (mac::run(&mut host, &mut mac::Reference, &mut files, &exe, contents, options), None)
+    };
+    let mut text = format!("end {:?}\nsteps {}\nmemory_calls {}\nhelper_calls {}\n", outcome.end, outcome.steps, MEMORY_CALLS.with(Cell::get), HELPER_CALLS.with(Cell::get));
+    text.push_str(&stats_lines(stats));
+    set_output(&text);
+    match outcome.end {
+        MacEnd::Exited(code) => u32::from(code),
+        MacEnd::Signaled(signal) => u32::from(signal.number()).saturating_add(128),
+        MacEnd::Refused(_) | MacEnd::ArgumentsTooLong | MacEnd::Unsupported(_) | MacEnd::Aborted(_) | MacEnd::Host(_) => u32::MAX,
     }
 }

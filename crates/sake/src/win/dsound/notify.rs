@@ -121,7 +121,7 @@ pub(super) fn set_notification_positions(ctx: &mut Ctx<'_, '_, Dsound>, (this, c
     let len = count.checked_mul(8).ok_or(unsupported(API, DsoundCase::TooManyNotifications))?;
     let bytes = dread(ctx, API, positions, len)?;
     let Kind::Buffer(buffer) = super::api::dobject(ctx, API, target)? else { return Err(unsupported(API, DsoundCase::NotifyTargetNotBuffer)) };
-    let size = buffer.bytes;
+    let size = buffer.bytes.get();
     let mut found = Vec::new();
     for index in 0..crate::guest::host_len(count) {
         let at = index.saturating_mul(8);
@@ -261,9 +261,9 @@ fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek:
         let advanced = since_scan(buffer, now);
         let (previous, mut total, forward) = travel(buffer.notify_cursor, buffer.notify_total, advanced, seek);
         if interval_playing && !interval_looping {
-            total = total.min(u64::from(buffer.bytes));
+            total = total.min(u64::from(buffer.bytes.get()));
         }
-        let current = super::cursor(buffer.bytes, total, interval_looping);
+        let current = super::cursor(buffer.bytes.get(), total, interval_looping);
         for note in &buffer.notifications {
             if note.offset == STOP {
                 if stop_fires && !playing {
@@ -271,7 +271,7 @@ fn scan_mode(ctx: &mut Ctx<'_, '_, Dsound>, target: u32, stop_fires: bool, seek:
                 }
                 continue;
             }
-            let crossed = distance(buffer.bytes, previous, note.offset, interval_looping).is_some_and(|at| u64::from(at) <= forward);
+            let crossed = distance(buffer.bytes.get(), previous, note.offset, interval_looping).is_some_and(|at| u64::from(at) <= forward);
             if interval_playing && (crossed || (starting && note.offset == current)) {
                 fire.push(note.event);
             }
@@ -361,7 +361,7 @@ fn nanos_for(bytes: u64, bytes_per_second: u64) -> u64 {
 /// - 拒む: 失敗しない
 /// - 後: 次の位置通知、停止通知、音の出力期限のうち最初の時刻。無ければ `None`
 fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant> {
-    if !buffer.is_playing(now) || buffer.bytes == 0 {
+    if !buffer.is_playing(now) || buffer.bytes.get() == 0 {
         return None;
     }
     let speed = buffer.bytes_per_second();
@@ -373,14 +373,14 @@ fn next_due(buffer: &super::Buffer, now: kome::Instant) -> Option<kome::Instant>
     // 通知を使わないゲームでも音を届ける。最後の断片はバッファの終端で渡す。
     let mut best = buffer.output.map(|_| {
         let tick = 10_000_000;
-        let left = buffer.bytes.saturating_sub(buffer.position(now));
+        let left = buffer.bytes.get().saturating_sub(buffer.position(now));
         if looping { tick } else { tick.min(nanos_for(u64::from(left), speed)) }
     });
     for note in &buffer.notifications {
         let delta = if note.offset == STOP {
             if looping { continue; }
-            buffer.bytes.saturating_sub(current)
-        } else if let Some(delta) = distance(buffer.bytes, current, note.offset, looping) {
+            buffer.bytes.get().saturating_sub(current)
+        } else if let Some(delta) = distance(buffer.bytes.get(), current, note.offset, looping) {
             delta
         } else {
             continue;

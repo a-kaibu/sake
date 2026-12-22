@@ -33,8 +33,6 @@ pub struct Contents<'a> {
     pub environment: &'a [&'a CStr],
     /// 使う人。
     pub identity: Identity,
-    /// AT_RANDOM の指す 16 バイト。
-    pub random: [u8; 16],
 }
 
 /// 作ったスタック。
@@ -164,7 +162,7 @@ impl Down {
     }
 }
 
-/// 終わりが `top` の、イメージ `image` の最初のスタック。`features` は CPU の機能の語 (CPUID の番号 1 の EDX)。
+/// 終わりが `top` の、イメージ `image` の最初のスタック。`features` は CPU の機能の語 (CPUID の番号 1 の EDX)、`random` は AT_RANDOM の指す 16 バイト。
 ///
 /// # 契約
 /// - 拒む: 文字列が一つの上限か合計の上限を超えれば `None` @test(sake-linux stack::tests::too_long_arguments_are_refused)
@@ -172,9 +170,9 @@ impl Down {
 ///
 /// 篩型で絞らない: 番地はどの値でも (スタックの終わりから引くだけ)
 #[must_use]
-#[flux_rs::spec(fn(u32, &Image, Contents, u32) -> Option<Stack>)]
-pub fn initial(top: u32, image: &Image, contents: Contents<'_>, features: u32) -> Option<Stack> {
-    let Contents { path, arguments, environment, identity, random } = contents;
+#[flux_rs::spec(fn(u32, &Image, Contents, u32, [u8; 16]) -> Option<Stack>)]
+pub fn initial(top: u32, image: &Image, contents: Contents<'_>, features: u32, random: [u8; 16]) -> Option<Stack> {
+    let Contents { path, arguments, environment, identity } = contents;
     let mut total = 0u64;
     for text in arguments.iter().chain(environment) {
         let len = text.to_bytes_with_nul().len();
@@ -246,7 +244,7 @@ mod tests {
     }
 
     fn contents<'a>(arguments: &'a [&'a CStr], environment: &'a [&'a CStr]) -> Contents<'a> {
-        Contents { path: c"/bin/x", arguments, environment, identity: Identity { user: 1, group: 2, process: 3, parent: 4 }, random: [7; 16] }
+        Contents { path: c"/bin/x", arguments, environment, identity: Identity { user: 1, group: 2, process: 3, parent: 4 } }
     }
 
     /// `at` の語と、`at` の文字列を読む道具。
@@ -266,7 +264,7 @@ mod tests {
             let (arguments, environment) = (own(&arguments), own(&environment));
             let arguments: Vec<&CStr> = arguments.iter().map(AsRef::as_ref).collect();
             let environment: Vec<&CStr> = environment.iter().map(AsRef::as_ref).collect();
-            let stack = initial(TOP, &image(), contents(&arguments, &environment), 0x1234).unwrap();
+            let stack = initial(TOP, &image(), contents(&arguments, &environment), 0x1234, [7; 16]).unwrap();
             prop_assert_eq!(stack.pointer.get() % 16, 0);
             prop_assert_eq!(usize::try_from(TOP.wrapping_sub(stack.pointer.get())).unwrap(), stack.bytes.len());
             let mut at = stack.pointer.get();
@@ -295,9 +293,9 @@ mod tests {
     fn too_long_arguments_are_refused() {
         let longest = std::ffi::CString::new(vec![b'a'; STRING_LIMIT - 1]).unwrap();
         let longer = std::ffi::CString::new(vec![b'a'; STRING_LIMIT]).unwrap();
-        assert!(initial(TOP, &image(), contents(&[&longest], &[]), 0).is_some());
-        assert!(initial(TOP, &image(), contents(&[&longer], &[]), 0).is_none());
-        assert!(initial(TOP, &image(), contents(&vec![longest.as_c_str(); 15], &[]), 0).is_some());
-        assert!(initial(TOP, &image(), contents(&vec![longest.as_c_str(); 16], &[]), 0).is_none());
+        assert!(initial(TOP, &image(), contents(&[&longest], &[]), 0, [7; 16]).is_some());
+        assert!(initial(TOP, &image(), contents(&[&longer], &[]), 0, [7; 16]).is_none());
+        assert!(initial(TOP, &image(), contents(&vec![longest.as_c_str(); 15], &[]), 0, [7; 16]).is_some());
+        assert!(initial(TOP, &image(), contents(&vec![longest.as_c_str(); 16], &[]), 0, [7; 16]).is_none());
     }
 }

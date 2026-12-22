@@ -253,6 +253,7 @@ impl<H: Speaker> Speaker for Tally<H> {
         bump(&mut self.crossings.sound);
         match &sound {
             Sound::Play { bytes, .. } => add(&mut self.crossings.sound_bytes, bytes.len()),
+            Sound::Music { file, .. } => add(&mut self.crossings.sound_bytes, file.len()),
             Sound::Open { .. } | Sound::Close { .. } => {}
         }
         self.inner.sound(sound);

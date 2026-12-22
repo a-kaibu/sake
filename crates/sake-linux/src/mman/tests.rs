@@ -3,9 +3,9 @@
 use super::{Failure, LOWEST, ProcessMemory};
 use crate::elf::{Image, StackMark};
 use crate::errno::Errno;
-use crate::space::Space;
-use kome::{InstanceId, Kernel, Limits};
+use kome::{AddrWidth, InstanceId, Kernel, Limits};
 use sake::guest::Va;
+use sake_process::space::Space;
 use sake_guestmem::region::VecRegion;
 
 const PAGE: u32 = sake::guest::PAGE;
@@ -13,7 +13,7 @@ const PAGE: u32 = sake::guest::PAGE;
 fn empty() -> ProcessMemory<VecRegion> {
     let (kernel, _) = Kernel::new(InstanceId::new(1), Limits::DEFAULT).unwrap();
     let image = Image { entry: Va::new(0), headers: Va::new(0), header_count: 0, segments: Vec::new(), end: Va::new(0x40_0000), stack: StackMark::Data };
-    ProcessMemory::new(Space::new(kernel, VecRegion::default()).unwrap(), image, u64::from(LOWEST)).unwrap()
+    ProcessMemory::new(Space::new(kernel, AddrWidth::Bits32, VecRegion::default()).unwrap(), image, u64::from(LOWEST)).unwrap()
 }
 
 /// 自分だけの 0 のページを、決まった番地に置く。

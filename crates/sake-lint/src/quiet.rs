@@ -23,7 +23,8 @@ use crate::{Repo, Report, Rule};
 /// 実行統括。
 const RUN_RS: &str = "crates/sake/src/run.rs";
 /// 印を消さなくてよい口と理由。
-const EXEMPT: [(&str, &str); 2] = [
+const EXEMPT: [(&str, &str); 3] = [
+    ("refresh", "描いてあるウィンドウの面をホストへの出力に足すだけで、ゲストのメッセージも時刻も変えない"),
     ("release_host", "実行の終わりにホストの資源を返すだけで、その後ゲストを実行しない"),
     ("show_clock", "スレッド環境に時計の値を置くだけで、メッセージを増やさない (期限の来たタイマーは先に clock_reached が見る)"),
 ];

@@ -48,7 +48,7 @@ proptest! {
                 let (cx, cy) = inner(new, x, y);
                 let drawn = client(new).contains(x, y) && client(old).contains(carried(x, client(new).left, client(old).left), carried(y, client(new).top, client(old).top)) && !update.contains(cx, cy);
                 prop_assert_eq!(exposed.update.contains(cx, cy), client(new).contains(x, y) && !drawn);
-                prop_assert_eq!(exposed.frame.contains(i64::from(x), i64::from(y)), (old.contains(x, y) || new.contains(x, y)) && !drawn);
+                prop_assert_eq!(exposed.frame.contains(i64::from(x), i64::from(y)), (old.contains(x, y) || new.contains(x, y) || update.contains(cx, cy)) && !drawn);
             }
         }
     }

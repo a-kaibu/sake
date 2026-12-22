@@ -15,10 +15,29 @@ static inline DWORD length(const char *text) {
     return n;
 }
 
+#ifdef OUT_HELD
+/* 時間で変わる振る舞いを測るゲストは、書く時間が測る間に入らないように、終わりの put_held まで溜める。 */
+static char held[OUT_HELD];
+static DWORD held_used;
+
+static inline void put(const char *text) {
+    while (*text != 0 && held_used < OUT_HELD) {
+        held[held_used++] = *text++;
+    }
+}
+
+/* 溜めた出力を書く。 */
+static inline void put_held(void) {
+    DWORD written = 0;
+    WriteFile(out, held, held_used, &written, NULL);
+    held_used = 0;
+}
+#else
 static inline void put(const char *text) {
     DWORD written = 0;
     WriteFile(out, text, length(text), &written, NULL);
 }
+#endif
 
 static inline void put_hex(DWORD value) {
     char digits[11];

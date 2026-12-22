@@ -4,7 +4,8 @@
 use super::bits::{DepthFormat, clear_flags, full_chain, level_size, lockable, single_control};
 use super::clear::clipped;
 use super::declaration::plain_element;
-use super::device::{Present, is_transform};
+use super::device::{Present, dialog_answer, is_transform};
+use super::draw::numbers;
 use super::factory::known_version;
 use crate::win::geom::Rect;
 
@@ -129,7 +130,7 @@ fn d3d9_present_round_trip() {
         assert_eq!(present.words(), words);
         assert_eq!(words[8], 1);
         let settled = present.settled((kani::any(), kani::any()), 22).words();
-        assert!(settled[3] >= 1 && settled[2] == 22);
+        assert!(settled[3] >= 1 && settled[2] == if words[2] == 0 { 22 } else { words[2] });
         for index in 4..14 {
             assert_eq!(settled[index], words[index]);
         }
@@ -152,4 +153,30 @@ fn d3d9_transform_states() {
 fn d3d9_versions() {
     let version: u32 = kani::any();
     assert_eq!(known_version(version), version == 31 || version == 32 || version == 0x8000_001F || version == 0x8000_0020 || version == 220);
+}
+
+/// 扇は最初の頂点から、並びは重ならず、帯は一つずつずれて奇数番だけ初めの二つが入れ替わる。並びの三角形の頂点は番号の順に隙間なく続く。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d9_primitive_corners() {
+    let kind: u32 = kani::any();
+    let index: usize = kani::any();
+    kani::assume(index < 1 << 30);
+    match numbers(kind, index) {
+        Some([a, b, c]) => match kind {
+            4 => assert!(a == index * 3 && b == a + 1 && c == a + 2),
+            5 => assert!(c == index + 2 && a + b == 2 * index + 1 && (a < b) == (index % 2 == 0) && a < c && b < c),
+            6 => assert!(a == 0 && b == index + 1 && c == index + 2),
+            _ => unreachable!(),
+        },
+        None => assert!(kind != 4 && kind != 5 && kind != 6),
+    }
+}
+
+/// 場面の中だけ断る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn d3d9_dialog_answers() {
+    let scene: bool = kani::any();
+    assert_eq!(dialog_answer(scene), if scene { 0x8876_086C } else { 0 });
 }

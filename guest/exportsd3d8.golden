@@ -1,0 +1,8 @@
+exportsd3d8: start
+d3d8.dll functions=0x00000005 names=0x00000005
+ DebugSetMute
+ Direct3D8EnableMaximizedWindowedModeShim
+ Direct3DCreate8
+ ValidatePixelShader
+ ValidateVertexShader
+exportsd3d8: end

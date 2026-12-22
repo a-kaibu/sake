@@ -21,6 +21,7 @@
 //!   (元の記録がそれを満たさなければ 1 で終わる)。
 //! - `sake linux [--env <名前>=<値>]… [--steps <上限>] <実行ファイル> [引数…]`: 静的リンクの i386 の Linux の実行ファイルを、
 //!   このコマンドの標準入出力で動かす ([`linux`])。ゲストの終了コードで、シグナルなら 128 と番号の和で終わる。
+//! - `sake mac [--steps <上限>] <実行ファイル> [引数…]`: Mac のコマンドを実行する ([`mac`])。
 //! - `sake prof …`: プロファイラー ([`sake_prof::command`]、docs/profiler.md)。
 //! - `sake bench …`: 性能を数で守るゲート ([`sake_bench::command`]、docs/perf.md)。
 //!
@@ -33,6 +34,7 @@
 extern crate flux_core;
 
 mod linux;
+mod mac;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -328,7 +330,7 @@ fn execute(command: Command) -> Result<ExitCode, ExitCode> {
 }
 
 /// # 契約
-/// - 後: 最初の引数が `prof`・`bench`・`linux` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード
+/// - 後: 最初の引数が `linux`・`mac`・`prof`・`bench` なら残りの引数でそのコマンドを実行した終了コード。他は、引数を読めなければ使い方を標準エラーへ書いて使い方の誤り。読めればコマンドを実行した終了コード
 /// - 変える: 外のファイル
 fn main() -> ExitCode {
     // `std::env::args` は UTF-8 でない引数 (CP932 の名前の実行ファイルなど) で panic する
@@ -340,6 +342,11 @@ fn main() -> ExitCode {
             return ExitCode::from(USAGE);
         }
     };
+    if let Some((command, rest)) = args.split_first() && command == "mac" {
+        return match mac::main(rest) {
+            Ok(code) | Err(code) => code,
+        };
+    }
     let mut args = args.into_iter().peekable();
     match args.peek().map(String::as_str) {
         Some(sake_prof::command::COMMAND) => return sake_prof::command::main(args.skip(1)),
@@ -350,7 +357,7 @@ fn main() -> ExitCode {
     let command = match parse(args) {
         Ok(command) => command,
         Err(message) => {
-            eprintln!("sake: {message}\n{HELP}");
+            eprintln!("sake: {message}\n{HELP}\n{}", mac::HELP);
             return ExitCode::from(USAGE);
         }
     };

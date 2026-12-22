@@ -62,6 +62,7 @@ fn forwarded(block: &Block, earlier: u32, later: u32) -> Block {
             Node::Load(EffectId(k)) if k == later => *node = Node::Bin(Bin::Or, first, first),
             Node::Load(EffectId(k)) if k > later => *node = Node::Load(EffectId(k.wrapping_sub(1))),
             Node::Const(_) | Node::Input(_) | Node::Load(_) | Node::Bin(..) | Node::Un(..) | Node::Select(..) | Node::Wide(..) => {}
+            Node::Packed(op) => match op.0 {},
         }
     }
     out.effects.remove(usize::try_from(later).unwrap());

@@ -59,6 +59,7 @@ pub use self::timers::{TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
 mod queue;
 mod changes;
 pub(crate) mod msgwait;
+pub(crate) mod waited;
 pub(crate) mod filter;
 pub(crate) mod ghosting;
 mod shown;
@@ -93,7 +94,9 @@ mod usage;
 mod message;
 mod postable;
 mod richedit;
+mod stacking;
 mod uncover;
+mod refresh;
 pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 pub use crate::win::encoding::Encoding;
@@ -333,6 +336,8 @@ pub struct User {
     /// SetWindowPos で移している途中のウィンドウの、移す先の長方形 (WM_GETMINMAXINFO で収め、
     /// WM_NCCALCSIZE の答えで移す)。
     pub placing: BTreeMap<Hwnd, Rect>,
+    /// 様式の書き換えで隠したウィンドウ。
+    pub(in crate::win) style_hidden: place::style::StyleHidden,
     /// 見えるまま動かしている途中のウィンドウの、次の WM_NCPAINT に渡す枠の描き直しの領域 (画面の座標。[`reshape`])。
     pub exposed: BTreeMap<Hwnd, crate::win::gdi32::surface::Region>,
     /// CreateCursor のカーソルと、スレッドごとの今のカーソル。
@@ -343,7 +348,7 @@ pub struct User {
     pub accels: accel::Accels,
     /// スレッドごとの文字の挿入点。
     pub carets: caret::Carets,
-    /// スレッドごとの IME の入り切り。
+    /// スレッドごとの IME の状態。
     pub ime: ime::Switches,
     /// メニュー。
     pub menus: menu::Menus,
@@ -351,6 +356,8 @@ pub struct User {
     pub enumerations: BTreeMap<ThreadId, Vec<enumerate::Enumeration>>,
     /// PeekMessageA の「列が空」の印を立てたスレッド ([`peek`])。
     quiet: peek::Quiet,
+    /// 済ませた画面の書き換え ([`refresh`])。
+    refresh: refresh::Refresh,
     next_atom: u16,
     next_hwnd: u32,
     next_thread_timer: u32,
@@ -376,7 +383,7 @@ impl User {
     /// # 契約
     /// - 拒む: 移す先かウィンドウが無ければ内部の不変条件の違反
     /// - 後: 移す先を忘れ、ウィンドウと子孫の二つの長方形を同じだけ動かした @test(sake::guests dxmenu::the_default_host_matches_windows)
-    /// - 変える: self.windows, self.placing
+    /// - 変える: self.windows, self.placing, self.style_hidden
     /// - 失敗: 変えうる self.placing — 移す先を忘れた後でウィンドウが無い
     pub(in crate::win) fn place_tree(&mut self, hwnd: Hwnd) -> Result<(), crate::end::End> {
         let target = self.placing.remove(&hwnd).ok_or(crate::win::state("移す先の長方形が無い"))?;
@@ -481,14 +488,18 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: 無いウィンドウなら `None` で何も変えない
-    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.cursors, self.dcs, self.desktop, self.menus, self.queues, self.timers, self.windows
+    /// - 後: ウィンドウを外して親の子の並びからも外し、そのタイマ、列に残ったそのウィンドウ宛ての投函と入力、フォーカスとクリックの印、(クラスの分け合うものの他の) DC、デスクトップの印、メニュー (とサブメニュー) とシステムメニューを消し、スレッドの最後のウィンドウなら既定の IME のウィンドウも消し ([`ime::Switches::windowless`])、クラスのウィンドウの数を減らして、外したウィンドウを返す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.carets, self.cursors, self.dcs, self.desktop, self.ime_windows, self.menus, self.queues, self.style_hidden, self.timers, self.windows
     pub fn forget(&mut self, hwnd: Hwnd) -> Option<Window> {
         let window = self.windows.remove(&hwnd)?;
+        self.style_hidden.forget(hwnd);
         if let Family::Child { parent, .. } = window.family
             && let Some(entry) = self.windows.get_mut(&parent)
         {
             entry.children.retain(|child| *child != hwnd);
+        }
+        if !self.windows.values().any(|other| other.thread == window.thread) {
+            self.ime_windows.windowless(window.thread);
         }
         self.timers.retain(|timer| timer.hwnd != hwnd.0);
         self.queues.forget_window(hwnd);
@@ -516,9 +527,9 @@ impl User {
     ///
     /// # 契約
     /// - 拒む: そのスレッドの列が無ければ `None` (ウィンドウとタイマは消す)
-    /// - 後: そのスレッドのウィンドウと既定の IME のウィンドウを (メッセージを送らずに) 忘れ、タイマを消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
-    /// - 変える: self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.timers, self.windows
-    /// - 失敗: 変えうる self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime_windows, self.menus, self.msgwaits, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
+    /// - 後: そのスレッドのウィンドウを (メッセージを送らずに) 忘れ、タイマと IME の状態を消し、列と忘れたウィンドウのプロパティを外して返す @test(the_gui_scenario_matches_windows)
+    /// - 変える: self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.queues, self.timers, self.windows, self.style_hidden
+    /// - 失敗: 変えうる self.local, self.carets, self.creating, self.cursors, self.dialogs, self.dcs, self.desktop, self.ime, self.ime_windows, self.menus, self.msgwaits, self.openings, self.timers, self.windows — 列が無くてもウィンドウとタイマは消す @test(the_gui_scenario_matches_windows)
     pub fn thread_exited(&mut self, thread: ThreadId) -> (Option<Queue>, Vec<atoms::Prop>) {
         // 閉包で選ぶ繰り返し (`filter`) は Flux が扱えないので、`for` で集める。
         let mut owned: Vec<Hwnd> = Vec::new();
@@ -527,7 +538,6 @@ impl User {
                 owned.push(*hwnd);
             }
         }
-        self.ime_windows.forget(thread);
         let mut props = Vec::new();
         for hwnd in owned {
             self.creating.remove(&hwnd);
@@ -537,6 +547,7 @@ impl User {
             }
         }
         self.openings.remove(&thread);
+        self.ime.exited(thread);
         self.timers.retain(|timer| timer.thread != thread);
         self.msgwaits.remove(&thread);
         self.carets.remove(&thread);

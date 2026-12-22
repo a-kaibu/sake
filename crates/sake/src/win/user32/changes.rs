@@ -26,6 +26,8 @@ pub(crate) const QS_POSTMESSAGE: u32 = 0x0008;
 pub(crate) const QS_TIMER: u32 = 0x0010;
 /// QS_PAINT: WM_PAINT。
 pub(crate) const QS_PAINT: u32 = 0x0020;
+/// QS_SENDMESSAGE: 別のスレッドから送られたメッセージ。
+pub(crate) const QS_SENDMESSAGE: u32 = 0x0040;
 /// QS_ALLPOSTMESSAGE: 投函したメッセージ (選び方に関わらない)。
 pub(crate) const QS_ALLPOSTMESSAGE: u32 = 0x0100;
 /// QS_ALLINPUT: 全ての入力。

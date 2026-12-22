@@ -1,17 +1,19 @@
 //! `sake linux`: 静的リンクの i386 の Linux の実行ファイルを、このプロセスの標準入出力で動かす ([`sake_linux::run`])。
 
 use std::ffi::CString;
-use std::io::{self, BufRead as _};
+use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use sake::host::{Clock as _, StorageError};
 use sake::run::Reference;
 use sake_host_native::NativeHost;
 use sake_linux::end::{End, Signal};
-use sake_linux::input::Input;
 use sake_linux::run::{Options, Outcome, run};
 use sake_linux::stack::{Contents, Identity};
+
+mod input;
+
+use self::input::StandardInput;
 
 /// コマンドの名前。
 pub(crate) const COMMAND: &str = "linux";
@@ -24,25 +26,6 @@ struct Invocation {
     arguments: Vec<CString>,
     environment: Vec<CString>,
     steps: Option<u64>,
-}
-
-/// プロセスの標準入力。
-struct StandardInput(io::StdinLock<'static>);
-
-impl Input for StandardInput {
-    ///
-    /// 篩型で絞らない: 切れ端はどの長さでも (届いた分を渡すだけ)
-    #[flux_rs::spec(fn(&mut Self) -> Result<&[u8], StorageError>)]
-    fn arrived(&mut self) -> Result<&[u8], StorageError> {
-        self.0.fill_buf().map_err(|_| StorageError::Failed)
-    }
-
-    ///
-    /// 篩型で絞らない: 長さの上限は届いた分で決まり、型の上では見えない
-    #[flux_rs::spec(fn(&mut Self, usize))]
-    fn consume(&mut self, count: usize) {
-        self.0.consume(count);
-    }
 }
 
 /// 選択肢は実行ファイルの前だけで読み、実行ファイルの後ろは全てゲストの引数。
@@ -90,7 +73,7 @@ fn finish(outcome: &Outcome) -> ExitCode {
                 Signal::Segmentation => 139,
             })
         }
-        end @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::StepLimit | End::Halted | End::Limit(_) | End::Host(_) | End::Broken(_)) => {
+        end @ (End::Unsupported(_) | End::BadImage(_) | End::ArgumentsTooLong | End::Aborted(_) | End::Host(_)) => {
             eprintln!("sake: {end:?} ({} 命令)", outcome.steps);
             ExitCode::from(crate::NOT_EXITED)
         }
@@ -116,18 +99,14 @@ pub(crate) fn main(args: impl Iterator<Item = String>) -> ExitCode {
     };
     let mut host = NativeHost::new(PathBuf::new());
     let process = std::process::id();
-    // AT_RANDOM は実行ごとに違う値であればよい (ゲストがスタックの検査の値などに使う)。
-    let [a, b, c, d, e, f, g, h] = host.wall().utc.to_le_bytes();
-    let [i, j, k, l] = process.to_le_bytes();
-    let random = [a, b, c, d, e, f, g, h, i, j, k, l, a, b, c, d];
     let Some(name) = invocation.arguments.first() else { return ExitCode::from(crate::USAGE) };
     let arguments: Vec<_> = invocation.arguments.iter().map(CString::as_c_str).collect();
     let environment: Vec<_> = invocation.environment.iter().map(CString::as_c_str).collect();
     let identity = Identity { user: 1000, group: 1000, process, parent: 1 };
-    let contents = Contents { path: name, arguments: &arguments, environment: &environment, identity, random };
+    let contents = Contents { path: name, arguments: &arguments, environment: &environment, identity };
     let mut options = Options::default();
     if let Some(steps) = invocation.steps {
         options.step_limit = steps;
     }
-    finish(&run(&mut host, &mut StandardInput(io::stdin().lock()), &mut Reference, &exe, contents, options))
+    finish(&run(&mut host, &mut StandardInput::new(io::stdin()), &mut Reference, &exe, contents, options))
 }

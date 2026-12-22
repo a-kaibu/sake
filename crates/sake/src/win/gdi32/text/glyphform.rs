@@ -331,11 +331,15 @@ fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code:
     if !is_measured(shade, found.size) {
         return Err(SystemError::Unmeasured);
     }
-    let (glyph, advance) = found.placed(code)?;
-    if !system::draws_own_glyph(found.face, code) {
+    let (glyph, spaced) = match found.placed(code) {
+        Err(SystemError::MissingGlyph) if system::is_undefined(code) => found.undefined()?,
+        placed => placed?,
+    };
+    if !system::draws_own_glyph(found.face, code, face.code_page) {
         return Err(SystemError::Linked);
     }
     let hinted = found.file.hinted(found.face, glyph, found.size).ok_or(SystemError::Undrawable)?;
+    let advance = found.outlined(glyph, hinted.advance, spaced)?;
     let lines = (i64::from(metrics.descent).saturating_neg(), i64::from(metrics.ascent));
     if hinted.contours.iter().all(Vec::is_empty) {
         return Ok((None, advance));

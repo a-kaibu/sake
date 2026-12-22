@@ -1,6 +1,6 @@
 //! 文字の並べ方の値と、受け取る番号の範囲。guest/gdipfmt.golden の全ての行と一致する。
 
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 use crate::win::gdiplus::status::Status;
 
 /// 共有の並べ方の種類。

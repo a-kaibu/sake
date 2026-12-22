@@ -1,5 +1,7 @@
 //! SetWindowLongA・SetWindowLongW の様式 (GWL_STYLE) と拡張様式 (GWL_EXSTYLE) の書き換え。
 
+use std::collections::BTreeMap;
+
 use super::{WS_EX_TOPMOST, offscreen};
 use crate::end::End;
 use crate::win::{Reply, state};
@@ -25,22 +27,97 @@ pub(in crate::win::user32) const fn kept_style(value: u32, child: bool) -> u32 {
     if child { value } else { value | WS_CLIPSIBLINGS }
 }
 
-/// SetWindowLongA の GWL_STYLE で書けると測った様式か: 今と同じ様式か、見える (`visible`)、題名の欄とメニュー (`menu`) の
-/// あるウィンドウの WS_POPUP だけを替えた様式 (guest/sdlwindow.golden の setstyle、guest/fullwin.golden の style・plain) か、
-/// 隠れた、題名の欄とメニューのあるポップアップから枠 ([`frame::CAPTIONED_POPUP_BODY`] と最大化のボタン) を全て除いた
-/// 様式 (体験版 4025。guest/fullpop.golden の style)。
+/// 様式の書き換えで隠した (WS_VISIBLE だけを外した) ウィンドウの、前に得た DC の描ける範囲。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DcRange {
+    /// 見えていたときのまま。
+    Kept,
+    /// 隠した後に置き直すか GetDC を呼び、空になった。
+    Empty,
+}
+
+/// 様式の書き換えで隠したウィンドウの表。ShowWindow や SetWindowPos で隠すのと違い、Windows は前に得た DC の描ける範囲を
+/// 隠した時には作り直さない (Windows 実機 guest/restyle.golden の draw)。
+#[derive(Debug, Default)]
+pub(in crate::win) struct StyleHidden(BTreeMap<Hwnd, DcRange>);
+
+impl StyleHidden {
+    /// 様式の書き換えで `hwnd` を隠した。
+    ///
+    /// # 契約
+    /// - 後: `hwnd` は隠れていて、前に得た DC でまだ描ける @test(sake::guests restyle::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(in crate::win::user32) fn hide(&mut self, hwnd: Hwnd) {
+        self.0.insert(hwnd, DcRange::Kept);
+    }
+
+    /// `hwnd` を見せたか、別の仕方で隠したか、壊した。
+    ///
+    /// # 契約
+    /// - 後: `hwnd` は表に無い @test(sake::guests restyle::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(in crate::win::user32) fn forget(&mut self, hwnd: Hwnd) {
+        self.0.remove(&hwnd);
+    }
+
+    /// `hwnd` の DC の描ける範囲を作り直した。
+    ///
+    /// # 契約
+    /// - 後: 隠れているかは変わらず、前に得た DC で描けない @test(sake::guests restyle::the_default_host_matches_windows)
+    /// - 変える: self
+    pub(in crate::win::user32) fn settle(&mut self, hwnd: Hwnd) {
+        if let Some(range) = self.0.get_mut(&hwnd) {
+            *range = DcRange::Empty;
+        }
+    }
+
+    /// 隠れていても、前に得た DC で描けるか。
+    ///
+    /// # 契約
+    /// - 後: 隠した後に描ける範囲を作り直していなければ真 @test(sake::guests restyle::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win) fn drawable(&self, hwnd: Hwnd) -> bool {
+        self.0.get(&hwnd) == Some(&DcRange::Kept)
+    }
+
+    /// 様式の書き換えで隠れているか。
+    ///
+    /// # 契約
+    /// - 後: 表にあれば真 @test(sake::guests restyle::the_default_host_matches_windows)
+    #[must_use]
+    pub(in crate::win::user32) fn hidden(&self, hwnd: Hwnd) -> bool {
+        self.0.contains_key(&hwnd)
+    }
+}
+
+/// GWL_STYLE の書き換えのうち、様式のビットの他に起きること。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::win::user32) enum StyleRewrite {
+    /// 様式のビットだけが替わる。
+    Bits,
+    /// WS_VISIBLE が外れて隠れる。活性化も Z 順の知らせも送らず、活性とフォーカスは残る (Windows 実機 guest/restyle.golden)。
+    Hide,
+}
+
+/// SetWindowLongA の GWL_STYLE で書けると測った様式と、起きること: 今と同じ様式か、見える (`visible`)、題名の欄とメニュー (`menu`) の
+/// あるウィンドウの WS_POPUP だけを替えた様式 (guest/sdlwindow.golden の setstyle、guest/fullwin.golden の style・plain) はビットだけ、
+/// 見える、題名の欄がありメニューも子も無い (`children` が偽)、親の無いウィンドウの WS_VISIBLE だけを外した様式 (guest/restyle.golden) は隠す。
+/// 隠れた、題名の欄とメニューのあるポップアップから枠 ([`frame::CAPTIONED_POPUP_BODY`] と最大化のボタン) を全て除いた様式 (体験版 4025。
+/// guest/fullpop.golden の style) もビットだけ。
 ///
 /// # 契約
 /// - 拒む: 他の変化は `ChangeStyle` @kani(user_style_rewrite)
-/// - 後: 測った形なら `Ok(())`
+/// - 後: 同じ様式と WS_POPUP の変化と枠を全て除く変化は `Bits`、WS_VISIBLE を外す変化は `Hide` @kani(user_style_rewrite)
 ///
 /// 篩型で絞らない: 様式はどのビットでも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32, bool, bool) -> Result<(), User32Case>)]
-pub(in crate::win::user32) const fn style_rewrite_case(old: u32, new: u32, visible: bool, menu: bool) -> Result<(), User32Case> {
+#[flux_rs::spec(fn(u32, u32, bool, bool, bool) -> Result<StyleRewrite, User32Case>)]
+pub(in crate::win::user32) const fn style_rewrite_case(old: u32, new: u32, visible: bool, menu: bool, children: bool) -> Result<StyleRewrite, User32Case> {
     let captioned = old & frame::WS_CAPTION == frame::WS_CAPTION && old & WS_CHILD == 0;
     let bared = !visible && old & frame::WS_POPUP != 0 && old & !new == POPUP_FRAME && new & !old == 0;
     if old == new || (captioned && menu && (bared || (visible && old ^ new == frame::WS_POPUP))) {
-        Ok(())
+        Ok(StyleRewrite::Bits)
+    } else if old ^ new == frame::WS_VISIBLE && visible && captioned && !menu && !children {
+        Ok(StyleRewrite::Hide)
     } else {
         Err(User32Case::ChangeStyle)
     }
@@ -55,7 +132,7 @@ const POPUP_FRAME: u32 = frame::CAPTIONED_POPUP_BODY | frame::WS_MAXIMIZEBOX;
 ///
 /// # 契約
 /// - 拒む: 後の様式 ([`kept_style`]) が [`style_rewrite_case`] の拒む様式で [`offscreen::revealable`] でもなければ `End`
-/// - 後: WM_STYLECHANGING (前と渡した様式) と WM_STYLECHANGED (前と後の様式) の間に様式を替える (画面の外で準備しているポップアップに WS_VISIBLE を足すなら見せる) 列を始め、前の様式を返す。最後のエラーは、題名の欄を除けば 0 で、他は変えない @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows)
+/// - 後: WM_STYLECHANGING (前と渡した様式) と WM_STYLECHANGED (前と後の様式) の間に様式を替える (画面の外で準備しているポップアップに WS_VISIBLE を足すなら見せ、見えるウィンドウから外すなら隠す) 列を始め、前の様式を返す。最後のエラーは、題名の欄を除けば 0 で、他は変えない @test(sake::guests fullpop::the_default_host_matches_windows) @test(sake::guests bgiwin::the_default_host_matches_windows) @test(the_sdlwindow_scenario_translated_matches_windows) @test(sake::guests dxutwin::the_default_host_matches_windows) @test(sake::guests fullwin::the_default_host_matches_windows) @test(sake::guests restyle::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
@@ -69,8 +146,10 @@ pub(in crate::win::user32) fn set_style(ctx: &mut Ctx<'_, '_, User>, api: &'stat
     let change = if offscreen::revealable(desktop_rect(ctx.dll().desktop.screen), window, kept) {
         Effect::Reveal(hwnd)
     } else {
-        style_rewrite_case(old, kept, window.visible, window.menu.is_some()).map_err(|case| unsupported(api, case))?;
-        Effect::Style { hwnd, value: kept }
+        match style_rewrite_case(old, kept, window.visible, window.menu.is_some(), !window.children.is_empty()).map_err(|case| unsupported(api, case))? {
+            StyleRewrite::Bits => Effect::Style { hwnd, value: kept },
+            StyleRewrite::Hide => Effect::HideByStyle(hwnd),
+        }
     };
     let send = |message, new| Step::Send(Send { hwnd, message, wparam: Param::Value(caption::GWL_STYLE), lparam: Param::Style([old, new]), check: Check::Nothing });
     let mut steps = vec![send(WM_STYLECHANGING, value), Step::Effect(change), send(WM_STYLECHANGED, kept)];
