@@ -44,6 +44,7 @@ timeGetDevCaps@8
 timeGetTime@0
 timeKillEvent@4
 timeSetEvent@20
+waveInGetNumDevs@0
 waveOutClose@4
 waveOutGetDevCapsA@12
 waveOutGetDevCapsW@12

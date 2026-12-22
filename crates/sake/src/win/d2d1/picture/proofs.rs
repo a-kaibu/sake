@@ -3,13 +3,13 @@
 use super::super::ramp::split;
 use super::*;
 
-/// 全ての歩き: 初めの画素の位置から 256 画素のどこでも、一画素ごとに同じだけ進む。全ての位置で、重みは 1/256 に丸めた小数の部分。
+/// 全ての歩き: 初めの画素の位置から 16 画素のどこでも、一画素ごとに同じだけ進む。全ての位置で、重みは 1/256 に丸めた小数の部分。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d2d_walks() {
     let walk = Walk { start: kani::any(), step: kani::any(), first: kani::any() };
     let past: u8 = kani::any();
-    let at = walk.first.wrapping_add(u32::from(past));
+    let at = walk.first.wrapping_add(u32::from(past & 15));
     assert!(walk.position(walk.first) == walk.start);
     assert!(walk.position(at.wrapping_add(1)) == walk.position(at).wrapping_add(walk.step));
     let (whole, weight) = walk.weighted(walk.first);

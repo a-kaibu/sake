@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod path {
     use proptest::prelude::*;
+    use sake::win::cases::Kernel32Case;
     use sake::win::error::WinError;
     use sake::run::CodePage;
     use sake::host::HostPath;
@@ -134,8 +135,12 @@ mod path {
     fn refused_forms_are_refused() {
         assert_eq!(resolve(b"", CodePage::Western, &root()).map(|path| strings(&path)), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
         assert_eq!(resolve(b"a<b", CodePage::Western, &root()).map(|path| strings(&path)), Err(PathError::Guest(WinError::INVALID_NAME)));
-        for name in [&b"\\\\server\\share"[..], b"D:\\a", b"a:b", b"a.", b"a ", b"CON", b"com1.txt"] {
+        for name in [&b"\\\\server\\share"[..], b"D:\\a", b"a:b", b"a.\\b", b"a \\b", b"...", b"CON", b"com1.txt"] {
             assert!(matches!(resolve(name, CodePage::Western, &root()), Err(PathError::Unsupported(_))), "{name:?}");
+        }
+        // 終わりの部分の点と空白は、名前に入らない (guest/fullname.golden)。
+        for name in [&b"a."[..], b"a ", b"a. ."] {
+            assert_eq!(resolve(name, CodePage::Western, &root()).map(|path| strings(&path)), Ok(vec!["a".to_owned()]));
         }
         // 1252 の ASCII でないバイトは表の文字の名前 (0x81 は文字の無いバイトで U+0081)。
         assert_eq!(resolve(b"\xE3\x81\x82", CodePage::Western, &root()).map(|path| strings(&path)), Ok(vec!["ã\u{81}‚".to_owned()]));
@@ -152,15 +157,23 @@ mod path {
         assert_eq!(wide(&[0xD83D, 0xDE00]).map(|path| path.parts()[0].as_str().map(str::to_owned)), Ok(Some("😀".to_owned())));
         assert_eq!(wide(&[]), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
         assert_eq!(wide(&[0xD800, 0x3C]), Err(PathError::Guest(WinError::INVALID_NAME)));
-        assert!(matches!(wide(&[0xD800, 0x2E]), Err(PathError::Unsupported(_))));
+        assert_eq!(wide(&[0xD800, 0x2E]).map(|path| path.parts()[0].to_units()), Ok(vec![0xD800]));
         assert!(matches!(wide(&[0x5C, 0x5C, 0xD800]), Err(PathError::Unsupported(_))));
     }
 
     proptest! {
-        /// どの単位の並びの名前も、受け付けた部分は元の単位を区切りで分けたもの (サロゲートを分けない・変えない)。
+        /// どの単位の並びの名前も、受け付けた部分は、終わりの点を除いた元の単位を区切りで分けたもの (サロゲートを分けない・変えない)。
         #[test]
         fn wide_parts_are_the_units_between_separators(units in prop::collection::vec(prop_oneof![Just(0x5Cu16), Just(0x61u16), Just(0x2Eu16), 0xD800u16..=0xDFFF, 0x80u16..0x3000], 1..16)) {
             if let Ok(path) = resolve_wide(&Wide::new(units.clone()), &root()) {
+                let mut units = units;
+                let full = units.clone();
+                while units.last() == Some(&0x2E) {
+                    units.pop();
+                }
+                if matches!(units.last(), None | Some(&0x5C)) {
+                    units = full;
+                }
                 let pieces: Vec<Vec<u16>> = units.split(|unit| *unit == 0x5C).filter(|piece| !piece.is_empty() && *piece != [0x2E]).map(<[u16]>::to_vec).collect();
                 prop_assume!(!pieces.iter().any(|piece| piece == &[0x2E, 0x2E]));
                 prop_assert_eq!(path.parts().iter().map(Wtf8::to_units).collect::<Vec<_>>(), pieces);
@@ -197,6 +210,24 @@ mod path {
         assert!(matches(&Wtf8::from("A*"), &lone));
         assert!(!matches(&Wtf8::from_units(&[0x61, 0xDC00, 0x62]), &lone));
         assert_eq!(ntfs_order(&lone), [0x41, 0xD800, 0x42]);
+    }
+
+    /// 長さは `.` と `..` を畳む前に、現在のディレクトリとつないで数える (guest/attrlong.golden)。
+    #[test]
+    fn names_over_max_path_are_counted_before_folding() {
+        let windows = HostPath::new(vec![Wtf8::from("Windows")]);
+        let long = |head: &str, count: usize| resolve(format!("{head}{}", "a".repeat(count)).as_bytes(), CodePage::Western, &windows).map(|path| strings(&path).len());
+        let over = Err(PathError::Unsupported(Kernel32Case::NameOverMaxPath));
+        let invalid = Err(PathError::Guest(WinError::INVALID_NAME));
+        let rows = [("", 248, Ok(2)), ("", 249, over), ("C:", 248, Ok(2)), ("C:", 249, over), ("..\\", 245, Ok(1)), ("..\\", 246, over), ("C:\\", 255, Ok(1)), ("C:\\", 256, invalid), ("\\", 257, over)];
+        for (head, count, want) in rows {
+            assert_eq!(long(head, count), want, "{head} {count}");
+        }
+        let found = |head: &str, count: usize, tail: &str| search(format!("{head}{}{tail}", "a".repeat(count)).as_bytes(), CodePage::Western, &windows).map(|_| ());
+        assert_eq!(found("", 249, ""), Err(PathError::Guest(WinError::PATH_NOT_FOUND)));
+        assert_eq!(found("C:\\", 256, ""), Err(PathError::Guest(WinError::INVALID_PARAMETER)));
+        assert_eq!(found("", 247, "\\"), Err(PathError::Guest(WinError::INVALID_PARAMETER)));
+        assert_eq!(found("\\", 255, "\\"), over.map(|_: usize| ()));
     }
 
     #[test]

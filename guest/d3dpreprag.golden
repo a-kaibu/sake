@@ -1,0 +1,1098 @@
+ 0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-12): warning X3568: 'once' : unknown pragma ignored\n\x 0;|
+ 2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n#pragma pack_matrix(row_major)\nb \x 0;|
+   none
+ 3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n#pragma pack_matrix(row_major)\nb \x 0;|
+   none
+ 4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,10-12): warning X3568: 'foo' : unknown pragma ignored\n\x 0;|
+ 6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n#line 2\n\nb \x 0;|
+   |C:\\d\\m(2,9-11): warning X3568: 'foo' : unknown pragma ignored\n\x 0;|
+ 7 0 0
+   |#pragma warning (disable:3206)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 8 0 0
+   |#pragma warning (error:3205)\n#pragma warning (once:3206)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 9 0 0
+   |#pragma def (ps_4_0, c0, 1, 2, 3, 4)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |hi\n\x 0;|
+ c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n#pragma ruledisable "(null)"\nb \x 0;|
+   none
+ d 0 0
+   |#line 1 "C:\\\\n.hlsl"\na \n\n\n#line 2\n\n\n#line 6\nb \x 0;|
+   |C:\\n.hlsl(2,9): warning X3568: 'x' : unknown pragma ignored\n\x 0;|
+ e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nz \x 0;|
+   |C:\\d\\m(1,9): warning X3568: 'x' : unknown pragma ignored\n\x 0;|
+ f 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 10 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 11 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,2-11): error X1504: invalid preprocessor command 'pragmaonce'\n\x 0;|
+ 12 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 13 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\n\x 0;|
+   none
+ 14 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 15 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |ab\n\x 0;|
+ 16 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |a\n\x 0;|
+ 17 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 18 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |a\n\x 0;|
+ 19 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 1a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |%s\n\x 0;|
+ 1b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |a\nb\n\x 0;|
+ 1c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |a\n\x 0;|
+ 1d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 1e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 1f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 20 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 21 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 22 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n#pragma pack_matrix(column_major)\nb \x 0;|
+   none
+ 23 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n#pragma pack_matrix(row_major)\nb \x 0;|
+   none
+ 24 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 25 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 26 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-19): warning X3568: 'Pack_Matrix' : unknown pragma ignored\n\x 0;|
+ 27 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-12): warning X3568: 'pack' : unknown pragma ignored\n\x 0;|
+ 28 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 29 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 2a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 2b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 2c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 2d 0 0
+   |#pragma warning (disable:1)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 2e 0 0
+   |#pragma warning (disable:1)\n#pragma warning (disable:2)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 2f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 30 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 31 0 0
+   |#pragma warning (disable:1)\n#pragma warning (disable:2)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 32 0 0
+   |#pragma warning (disable:1)\n#pragma warning (disable:2)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 33 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 34 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 35 0 0
+   |#pragma warning (error:1)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 36 0 0
+   |#pragma warning (once:1)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 37 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 38 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 39 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 3a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 3b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 3c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 3d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 3e 0 0
+   |#pragma warning (once:3205)\n#pragma warning (once:3207)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 3f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 40 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 41 0 0
+   |#pragma warning (disable:16)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 42 0 0
+   |#pragma warning (error:3206)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 43 0 0
+   |#pragma warning (disable:6)\n#pragma warning (error:7)\n#pragma warning (once:9)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 44 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 45 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 46 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 47 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 48 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 49 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 4a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 4b 0 0
+   |#pragma def (ps_4_0, c0, -1, 2.5, 300000, 0.5)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 4c 0 0
+   |#pragma def (vs_1_1, c5, 0, 0, 0, 0)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 4d 0 0
+   |#pragma def (foo, bar, 0, 0, 0, 0)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 4e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 4f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 50 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 51 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 52 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n#pragma ruledisable "a"\nb \x 0;|
+   none
+ 53 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 54 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-17): warning X3568: 'rulenable' : unknown pragma ignored\n\x 0;|
+ 55 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-18): warning X3568: 'ruleenable' : unknown pragma ignored\n\x 0;|
+ 56 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-16): warning X3568: 'argsused' : unknown pragma ignored\n\x 0;|
+ 57 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-15): warning X3568: 'hdrstop' : unknown pragma ignored\n\x 0;|
+ 58 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-16): warning X3568: 'optimize' : unknown pragma ignored\n\x 0;|
+ 59 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-20): warning X3568: 'inline_depth' : unknown pragma ignored\n\x 0;|
+ 5a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-15): warning X3568: 'comment' : unknown pragma ignored\n\x 0;|
+ 5b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-14): warning X3568: 'region' : unknown pragma ignored\n\x 0;|
+ 5c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-17): warning X3568: 'endregion' : unknown pragma ignored\n\x 0;|
+ 5d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-14): warning X3568: 'vs_2_0' : unknown pragma ignored\n\x 0;|
+ 5e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-14): warning X3568: 'ps_2_0' : unknown pragma ignored\n\x 0;|
+ 5f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-20): warning X3568: 'vertexshader' : unknown pragma ignored\n\x 0;|
+ 60 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-17): warning X3568: 'setlocale' : unknown pragma ignored\n\x 0;|
+ 61 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-11): warning X3568: 'fxc' : unknown pragma ignored\n\x 0;|
+ 62 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-23): warning X3568: 'compiler_strict' : unknown pragma ignored\n\x 0;|
+ 63 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-19): warning X3568: 'auto_inline' : unknown pragma ignored\n\x 0;|
+ 64 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-16): warning X3568: 'function' : unknown pragma ignored\n\x 0;|
+ 65 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-19): warning X3568: 'check_stack' : unknown pragma ignored\n\x 0;|
+ 66 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-13): warning X3568: 'STDGL' : unknown pragma ignored\n\x 0;|
+ 67 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 68 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 69 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 6a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 6b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 6c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-12): warning X3568: 'a::b' : unknown pragma ignored\n\x 0;|
+ 6d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-12): warning X3568: 'once' : unknown pragma ignored\n\x 0;|
+ 6e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,9-11): warning X3568: 'foo' : unknown pragma ignored\n\x 0;|
+ 6f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\n.hlsl(1,9-11): warning X3568: 'foo' : unknown pragma ignored\n\x 0;|
+ 70 0 0
+   |#pragma warning (disable:1)\n#pragma warning (disable:2)\n#line 1 "C:\\\\d\\\\m"\na \n\nb \n\nc \x 0;|
+   none
+ 71 0 0
+   |#pragma warning (error:1)\n#line 1 "C:\\\\n.hlsl"\n\n\nc \x 0;|
+   none
+ 72 0 0
+   |#pragma warning (disable:1)\n#line 1 "C:\\\\d\\\\m"\n\n\nc \x 0;|
+   none
+ 73 0 0
+   |#pragma def (a, b, 1, 2, 3, 5)\n#pragma def (a, b, 1, 2, 3, 4)\n#pragma warning (disable:1)\n#line 1 "C:\\\\n.hlsl"\na \n\n\n\nc \x 0;|
+   none
+ 74 0 0
+   |#line 1 "C:\\\\d\\\\m"\na \n\n\n#pragma pack_matrix(column_major)\nc \x 0;|
+   none
+ 75 0 0
+   |#line 1 "C:\\\\n.hlsl"\na \n\n#line 4\n\n\n#line 7\n#pragma pack_matrix(row_major)\nc \x 0;|
+   none
+ 76 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   none
+ 77 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(1,9): warning X3568: 'x' : unknown pragma ignored\n\x 0;|
+ 78 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   none
+ 79 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\n\x 0;|
+   |C:\\n.hlsl(1,9): warning X3568: 'x' : unknown pragma ignored\n\x 0;|
+ 7a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\n\n\n#line 2\n\nb \x 0;|
+   |C:\\d\\m(1,9): warning X3568: 'x' : unknown pragma ignored\nC:\\d\\m(2,9): warning X3568: 'y' : unknown pragma ignored\n\x 0;|
+ 7b 0 0
+   |#line 1 "C:\\\\n.hlsl"\na # pragma x \nb \x 0;|
+   none
+ 7c 0 0
+   |#pragma warning (disable:1)\n#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   none
+ 7d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nb \x 0;|
+   none
+ 7e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n#line 3\n\nb \x 0;|
+   none
+ 7f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n#line 2\n\nb \x 0;|
+   |C:\\n.hlsl(2,9): warning X3568: 'P' : unknown pragma ignored\n\x 0;|
+ 80 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 81 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n#line 2\n\nb \x 0;|
+   |C:\\n.hlsl(2,9): warning X3568: 'X' : unknown pragma ignored\n\x 0;|
+ 82 0 0
+   |#line 1 "C:\\\\d\\\\m"\na \n\n\n#line 2\n\nb \x 0;|
+   |C:\\d\\m(2,9): warning X3568: 'x' : unknown pragma ignored\n\x 0;|
+ 83 0 0
+   |#line 1 "C:\\\\n.hlsl"\na \n\n\n#line 2\n\n\nb \x 0;|
+   |C:\\n.hlsl(2,9): warning X3568: 'x' : unknown pragma ignored\n\x 0;|
+ 84 0 0
+   |#line 1 "C:\\\\d\\\\m"\na \n\n\n#line 2\n\n\n#line 5\nb \x 0;|
+   |C:\\d\\m(2,9): warning X3568: 'x' : unknown pragma ignored\n\x 0;|
+ 85 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nb \x 0;|
+   |C:\\n.hlsl(1,9): warning X3568: 'x' : unknown pragma ignored\n\x 0;|
+ 86 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \n#line 4\n\nz \x 0;|
+   |C:\\d\\m(3,9): warning X3568: 'x' : unknown pragma ignored\n\x 0;|
+ 87 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n#pragma pack_matrix(row_major)\n1 \n\nz \x 0;|
+   none
+ 88 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\n\n#line 2\n\nc \nd \x 0;|
+   none
+ 89 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\n\n#line 2\n\nc \nd \x 0;|
+   none
+ 8a 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\n\x 0;|
+   none
+ 8b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   none
+ 8c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \nc \x 0;|
+   none
+ 8d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 8e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |a\\b"c\x 9;AAq\n\x 0;|
+ 8f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |\n\x 0;|
+ 90 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\nb \x 0;|
+   |a\nb\nC:\\d\\m(3,2-6): error X1504: invalid preprocessor command 'bogus'\n\x 0;|
+ 91 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 92 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   |C:\\d\\m(1,17-1): error X1005: string continues past end of line\n\x 0;|
+ 93 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 94 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nb \x 0;|
+   |a\n\x 0;|
+ 95 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 96 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n#pragma ruledisable "(null)"\nb \x 0;|
+   none
+ 97 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 98 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\n#pragma ruledisable "(null)"\nb \x 0;|
+   none
+ 99 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\n#pragma ruledisable "(null)"\nb \x 0;|
+   none
+ 9a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\n#pragma ruledisable "a"\nb \x 0;|
+   none
+ 9b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\n#pragma ruledisable "a"\nb \x 0;|
+   none
+ 9c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n#pragma ruledisable "a"b"\nb \x 0;|
+   none
+ 9d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n#pragma ruledisable ""\nb \x 0;|
+   none
+ 9e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n#pragma ruledisable "(null)"\nb \x 0;|
+   none
+ 9f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ a0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ a1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#pragma ruledisable "a"\nb \x 0;|
+   none
+ a2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n#pragma ruledisable "a"\nq \n#line 2\n\n\n#pragma ruledisable "a"\nb \x 0;|
+   none
+ a3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n#pragma pack_matrix(row_major)\n#pragma ruledisable "b"\nb \x 0;|
+   none
+ a4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   |C:\\d\\m(1,21-1): error X1005: string continues past end of line\n\x 0;|
+ a5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n#pragma pack_matrix(row_major)\nb \n#line 2\n\n\nc \x 0;|
+   none
+ a6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n#pragma pack_matrix(row_major)\nb \n#line 2\n\n\n#pragma pack_matrix(column_major)\nc \n#line 4\n\n\n#pragma pack_matrix(row_major)\nd \x 0;|
+   none
+ a7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 5\n\n\n#pragma pack_matrix(column_major)\nb \x 0;|
+   none
+ a8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#pragma pack_matrix(row_major)\n#pragma ruledisable "a"\nb \x 0;|
+   none
+ a9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#pragma pack_matrix(row_major)\n#pragma ruledisable "a"\nb \x 0;|
+   none
+ aa 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#pragma pack_matrix(row_major)\nb \x 0;|
+   none
+ ab 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n#pragma pack_matrix(row_major)\nb \x 0;|
+   none
+ ac 0 0
+   |#line 1 "C:\\\\d\\\\m"\na \n\n\n\n#line 3\n\n#pragma pack_matrix(row_major)\nb \x 0;|
+   |C:\\d\\m(3,9): warning X3568: 'x' : unknown pragma ignored\n\x 0;|
+ ad 0 0
+   |#line 1 "C:\\\\n.hlsl"\na \n\n\x 0;|
+   none
+ ae 0 0
+   |#line 1 "C:\\\\d\\\\m"\na b \n\n#pragma pack_matrix(row_major)\n"c" \x 0;|
+   none
+ af 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \nc \x 0;|
+   none
+ b0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \nc \x 0;|
+   none
+ b1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ b2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ b3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ b4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ b5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ b6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ b7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ b8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ b9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ ba 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ bb 0 0
+   |#pragma warning (disable:3206)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ bc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ bd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ be 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ bf 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ c0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ c1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ c2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ c3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ c4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ c5 0 0
+   |#pragma warning (once:7)\n#pragma warning (error:7)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ c6 0 0
+   |#pragma warning (once:7)\n#pragma warning (error:7)\n#pragma warning (once:8)\n#pragma warning (error:8)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ c7 0 0
+   |#pragma warning (disable:0)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ c8 0 0
+   |#pragma warning (disable:-1)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ c9 0 0
+   |#pragma warning (disable:-2147483648)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ ca 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ cb 0 0
+   |#pragma warning (disable:1)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ cc 0 0
+   |#pragma warning (disable:8)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ cd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ ce 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ cf 0 0
+   |#pragma warning (disable:1)\n#pragma warning (error:2)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ d0 0 0
+   |#pragma warning (disable:1)\n#pragma warning (disable:2)\n#pragma warning (disable:3)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ d1 0 0
+   |#pragma warning (once:1)\n#pragma warning (once:2)\n#pragma warning (once:3)\n#pragma warning (error:8)\n#pragma warning (error:9)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ d2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |C:\\d\\m(1,25-1): error X1004: decimal value truncated to 64 bits\n\x 0;|
+ d3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ d4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ d5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n7 ) \nb \x 0;|
+   none
+ d6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   none
+ d7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ d8 0 0
+   |#pragma warning (error:7)\n#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \n\nc \x 0;|
+   none
+ d9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nb \x 0;|
+   none
+ da 0 0
+   |#pragma def (a, b, 1e+010, 0.1, 1.5, 1.23457e+008)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ db 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ dc 0 0
+   |#pragma def (a, b, 1.#INF, -1.5, 1.5, 8)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ dd 0 0
+   |#pragma def (a, b, 3.14159, 1.67772e+007, 1e+006, 100000)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ de 0 0
+   |#pragma def (a, b, -0, -0, 1, 1)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ df 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ e0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ e1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ e2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ e3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ e4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ e5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ e6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ e7 0 0
+   |#pragma def (a, b, 4.29497e+009, -2.14748e+009, 1, 1)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ e8 0 0
+   |#pragma def (a, b, 0.1, 1e-010, 1e+020, 100000)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ e9 0 0
+   |#pragma def (a::b, c, 1, 2, 3, 4)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ ea 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ eb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ ec 0 0
+   |#pragma def (a, b, 1, 2, 3, 4)\n#pragma def (a, b, 1, 2, 3, 4)\n#pragma def (a, c, 1, 2, 3, 4)\n#line 1 "C:\\\\d\\\\m"\n\n\n\nb \x 0;|
+   none
+ ed 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \nc \x 0;|
+   none
+ ee 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \nc \x 0;|
+   none
+ ef 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   none
+ f0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |a\n\x 0;|
+ f1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |a\n\x 0;|
+ f2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |a\n\x 0;|
+ f3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |a\n\x 0;|
+ f4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |a\n\x 0;|
+ f5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |a\n\x 0;|
+ f6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ f7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |abc\n\x 0;|
+ f8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |a\n\x 0;|
+ f9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |%s\n\x 0;|
+ fa 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |%d\n\x 0;|
+ fb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |%s %s\n\x 0;|
+ fc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |%\n\x 0;|
+ fd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ fe 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |a\n\x 0;|
+ ff 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |a\n\x 0;|
+ 100 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 101 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |a\\\n\x 0;|
+ 102 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 103 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\nb \x 0;|
+   |ss\n\x 0;|
+ 104 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\nb \x 0;|
+   |as\n\x 0;|
+ 105 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\nb \x 0;|
+   none
+ 106 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\nb \x 0;|
+   |q\n\x 0;|
+ 107 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n\n#line 6\n\nb \x 0;|
+   none
+ 108 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n\n#line 6\n\nb \x 0;|
+   none
+ 109 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n\n#line 6\n\nb \x 0;|
+   none
+ 10a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n\n#line 6\n\nb \x 0;|
+   none
+ 10b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n\n#line 6\n\nb \x 0;|
+   none
+ 10c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n\n#line 6\n\nb \x 0;|
+   none
+ 10d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n\n#line 6\n\nb \x 0;|
+   none
+ 10e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\n\n\n#line 6\n\nb \x 0;|
+   none
+ 10f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\n\n\n#line 6\n\nb \x 0;|
+   none
+ 110 0 0
+   |#pragma warning (once:7)\n#pragma warning (disable:7)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 111 0 0
+   |#pragma warning (once:7)\n#pragma warning (disable:7)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 112 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 113 0 0
+   |#pragma warning (once:7)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 114 0 0
+   |#pragma warning (once:7)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 115 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 116 0 0
+   |#pragma warning (once:7)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 117 0 0
+   |#pragma warning (disable:1)\n#pragma warning (disable:-1)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 118 0 0
+   |#pragma warning (disable:0)\n#pragma warning (disable:-2147483648)\n#pragma warning (disable:-1)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 119 0 0
+   |#pragma warning (disable:-1)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 11a 0 0
+   |#pragma warning (disable:0)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 11b 0 0
+   |#pragma warning (disable:97)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 11c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 11d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 11e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 11f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 120 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 121 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 122 0 0
+   |#pragma warning (error:7)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 123 0 0
+   |#pragma warning (once:7)\n#pragma warning (disable:7)\n#pragma warning (once:8)\n#pragma warning (disable:8)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 124 0 0
+   |#pragma def (a, c, 1, 2, 3, 4)\n#pragma def (b, c, 1, 2, 3, 4)\n#line 1 "C:\\\\d\\\\m"\n\n\nb \x 0;|
+   none
+ 125 0 0
+   |#pragma def (a, b, 1, 2, 3, 4)\n#pragma def (a, c, 1, 2, 3, 4)\n#line 1 "C:\\\\n.hlsl"\n\n\nb \x 0;|
+   none
+ 126 0 0
+   |#pragma def (a, c1, 1, 2, 3, 4)\n#pragma def (a, c10, 1, 2, 3, 4)\n#pragma def (a, c2, 1, 2, 3, 4)\n#line 1 "C:\\\\d\\\\m"\n\n\n\nb \x 0;|
+   none
+ 127 0 0
+   |#pragma def (a, b, 5, 2, 3, 4)\n#pragma def (a, b, 1, 2, 3, 4)\n#pragma def (a, c, 1, 2, 3, 4)\n#line 1 "C:\\\\n.hlsl"\n\n\n\nb \x 0;|
+   none
+ 128 0 0
+   |#pragma def (vs_4_0, c0, 1, 2, 3, 4)\n#pragma def (ps_4_0, c0, 1, 2, 3, 4)\n#pragma def (vs_4_0, c1, 1, 2, 3, 4)\n#pragma def (ps_4_0, c1, 1, 2, 3, 4)\n#line 1 "C:\\\\d\\\\m"\n\n\n\n\nb \x 0;|
+   none
+ 129 0 0
+   |#pragma def (A, b, 1, 2, 3, 4)\n#pragma def (a, b, 1, 2, 3, 4)\n#pragma def (a, C, 1, 2, 3, 4)\n#line 1 "C:\\\\n.hlsl"\n\n\n\nb \x 0;|
+   none
+ 12a 0 0
+   |#pragma def (a, b, 1e+039, 1.00001, 4.29497e+009, 4.29497e+009)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 12b 0 0
+   |#pragma def (a, b, -1, 1, 1e-050, -1e+039)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 12c 0 0
+   |#pragma def (a, b, 1.00002, 1.00002, 1.00004, 1.00005)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 12d 0 0
+   |#pragma def (a, b, 97, -1.#IND, 1.#QNAN, 1.#INF)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 12e 0 0
+   |#pragma def (a, b, 1.#QNAN, -1.#INF, -97, -1)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 12f 0 0
+   |#pragma def (a, b, 1.5, -1.5, 1, 2.5)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 130 0 0
+   |#pragma def (a, b, 0.0001, 1e-005, 100000, 1e+006)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 131 0 0
+   |#pragma def (a, b, 123456, 1.23457e+006, 0.000123456, 1.23456e-005)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 132 0 0
+   |#pragma def (a, b, 1e+100, 1e-100, 1e+308, 9.99989e-321)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 133 0 0
+   |#line 1 "C:\\\\n.hlsl"\n{ \n    \n    #pragma pack_matrix(row_major)\na \x 0;|
+   none
+ 134 0 0
+   |#line 1 "C:\\\\d\\\\m"\n{ \n    \n    #pragma ruledisable "a"\na \n#line 3\n    \n    b \x 0;|
+   none
+ 135 0 0
+   |#line 1 "C:\\\\n.hlsl"\n{ \n    \n    a \x 0;|
+   |m\n\x 0;|
+ 136 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 137 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   |a\n\x 0;|
+ 138 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   |a\n\x 0;|
+ 139 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 13a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n#pragma ruledisable "(null)"\nb \x 0;|
+   none
+ 13b 0 0
+   |#pragma def (a, b, 1.84467e+019, 9.22337e+018, -9.22337e+018, -1)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 13c 0 0
+   |#pragma def (a, b, 16, 1, -2.14748e+009, 2.14748e+009)\n#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 13d 0 0
+   |#pragma def (a, b, 1.#QNAN, 1.#QNAN, -1.#IND, -1.#INF)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 13e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 13f 0 0
+   |#pragma warning (disable:1)\n#pragma warning (disable:2)\n#pragma warning (error:3)\n#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 140 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 141 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 142 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 143 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\x 0;|
+   |C:\\n.hlsl(2,9): warning X3568: 'x' : unknown pragma ignored\nC:\\n.hlsl(2,10): error X1502: unexpected end of file\nC:\\n.hlsl(2,10): error X1502: unexpected end of file\n\x 0;|
+ 144 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\x 0;|
+   |C:\\d\\m(2,20): error X1502: unexpected end of file\nC:\\d\\m(2,20): error X1502: unexpected end of file\nC:\\d\\m(2,20): error X1502: unexpected end of file\n\x 0;|
+ 145 0 0
+   |#line 1 "C:\\\\n.hlsl"\n{ \n    \n    #pragma ruledisable "{x 80} {x 40} {x 20} xx"\nb \x 0;|
+   none
+ 146 0 0
+   |#line 1 "C:\\\\d\\\\m"\n{ { \n        \n        #pragma ruledisable "{x 80} {x 40} {x 20} xx"\nb \x 0;|
+   none
+ 147 0 0
+   |#line 1 "C:\\\\n.hlsl"\n{ \n    \n    #pragma ruledisable "{x 80} {x 40} {x 20} xx x"\nb \x 0;|
+   none
+ 148 0 0
+   |#line 1 "C:\\\\d\\\\m"\n{ { \n        \n        #pragma ruledisable "{x 80} {x 40} {x 20} xx x"\nb \x 0;|
+   none
+ 149 0 0
+   |#line 1 "C:\\\\n.hlsl"\n{ \n    \n    #pragma ruledisable "{x 80} {x 40} {x 20} xxxx"\nb \x 0;|
+   none
+ 14a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n{ { \n        \n        #pragma ruledisable "{x 80} {x 40} {x 20} xxxx"\nb \x 0;|
+   none
+ 14b 8007007a 0
+   kept
+   none
+ 14c 8007007a 0
+   kept
+   none
+ 14d 8007007a 0
+   kept
+   none
+ 14e 8007007a 0
+   kept
+   none
+ 14f 8007007a 0
+   kept
+   none
+ 150 8007007a 0
+   kept
+   none
+ 151 8007007a 0
+   kept
+   none
+ 152 8007007a 0
+   kept
+   none
+ 153 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#pragma ruledisable "a"\nb \x 0;|
+   none
+ 154 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   none
+ 155 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 1\n\nb \x 0;|
+   none
+ 156 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\x 0;|
+   |C:\\d\\m(4,8): error X1502: unexpected end of file\nC:\\d\\m(4,8): error X1502: unexpected end of file\n\x 0;|
+ 157 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,17): error X1502: unexpected end of file\nC:\\n.hlsl(4,17): error X1502: unexpected end of file\nC:\\n.hlsl(4,17): error X1502: unexpected end of file\n\x 0;|
+ 158 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\x 0;|
+   |a\nC:\\d\\m(4,21): error X1502: unexpected end of file\nC:\\d\\m(4,21): error X1502: unexpected end of file\n\x 0;|
+ 159 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,17): error X1502: unexpected end of file\nC:\\n.hlsl(4,17): error X1502: unexpected end of file\n\x 0;|
+ 15a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n#line 3\n\nb \x 0;|
+   |a\n\x 0;|
+ 15b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n#line 3\n\nb \x 0;|
+   |a\n\x 0;|
+ 15c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n#line 3\n\nb \x 0;|
+   |a\n\x 0;|
+ 15d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n#line 3\n\nb \x 0;|
+   |a\n\x 0;|
+ 15e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n#line 3\n\nb \x 0;|
+   |a\n\x 0;|
+ 15f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n#line 3\n\nb \x 0;|
+   none
+ 160 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n#line 3\n\nb \x 0;|
+   |a\n\x 0;|
+ 161 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n#line 3\n\nb \x 0;|
+   |a\n\x 0;|
+ 162 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n#line 3\n\nb \x 0;|
+   |a\n\x 0;|
+ 163 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n#line 3\n\nb \x 0;|
+   none
+ 164 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\nb \x 0;|
+   |ab\n\x 0;|
+ 165 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\nb \x 0;|
+   |b\n\x 0;|
+ 166 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\nb \x 0;|
+   |b\n\x 0;|
+ 167 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n#line 3\n\nb \x 0;|
+   none
+ 168 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\nb \x 0;|
+   none
+ 169 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\nb \x 0;|
+   none
+ 16a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n{ \n    \n    \n    #pragma pack_matrix(row_major)\n#pragma ruledisable "r"\na \n#line 5\n    b \n    c \n} \x 0;|
+   none
+ 16b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n{ \n    \n    #pragma pack_matrix(row_major)\n} \n#line 4\n\nb \x 0;|
+   none
+ 16c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n{ \n    \n    #pragma pack_matrix(row_major)\n{ \n#line 4\n        \n        b \n    } \n} \x 0;|
+   none
+ 16d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#pragma pack_matrix(row_major)\n{ \n#line 3\n    \n    a \x 0;|
+   none

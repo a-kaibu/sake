@@ -1,6 +1,6 @@
 //! 読み込んだ後の数え方: GetModuleHandleExW の数え足しと、FreeLibrary・FreeLibraryAndExitThread の手放し。
 
-use super::{class_dll_release_unmeasured, count_load, load_state, named_dll, plug, together};
+use super::{class_dll_release_unmeasured, count_load, load_state, named_dll, plug};
 use crate::end::End;
 use crate::win::api::unsupported;
 use crate::win::cases::Kernel32Case;
@@ -44,7 +44,7 @@ pub(super) fn release_table(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, 
     if class_dll_release_unmeasured(&ctx.dll().table_modules, &stem) {
         return Err(unsupported(api, Kernel32Case::ClassDllRelease));
     }
-    if together::brought(&ctx.dll().table_modules, &stem).is_some() && load_state(&ctx.dll().table_modules, &stem).0 {
+    if needs::companion(ctx, &stem) && load_state(&ctx.dll().table_modules, &stem).0 {
         return Err(unsupported(api, Kernel32Case::CompanionRelease));
     }
     let module = ctx.dll_mut().table_modules.get_mut(&stem).ok_or(state("表の DLL の状態が無い"))?;

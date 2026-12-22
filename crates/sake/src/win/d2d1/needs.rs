@@ -4,6 +4,7 @@
 use super::D2d1;
 use crate::end::End;
 use crate::win::ctx::Ctx;
+use crate::win::state;
 use crate::win::user32::Hwnd;
 
 /// ウィンドウ `hwnd` のクライアント領域の大きさ (user32 のウィンドウの表)。無ければ `None`。
@@ -42,6 +43,12 @@ pub(super) fn window_shown(ctx: &Ctx<'_, '_, D2d1>, hwnd: u32) -> bool {
 /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<D2d1>, u32, Vec<u8>) -> Result<(), End>)]
 pub(super) fn show_on_window(ctx: &mut Ctx<'_, '_, D2d1>, hwnd: u32, pixels: Vec<u8>) -> Result<(), End> {
+    if !ctx.view().user32.window(hwnd).ok_or(state("画素を見せるウィンドウが無い"))?.visible {
+        return Ok(());
+    }
     let (win, env) = ctx.whole();
-    crate::win::user32::paint::replace_client(&mut win.user32, env, Hwnd(hwnd), pixels)
+    crate::win::user32::paint::draw_over(&mut win.user32, env, Hwnd(hwnd), |surface| {
+        *surface = pixels;
+        Ok(())
+    })
 }

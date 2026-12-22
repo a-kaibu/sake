@@ -237,16 +237,40 @@ impl Rect<i64> {
     /// 篩型で絞らない: 座標や寸法はどの値でも (届かなければ None で返す全関数)
     #[flux_rs::spec(fn(Self, Rect<i64>) -> Vec<Rect<i64>>)]
     pub fn subtract(self, cut: Rect<i64>) -> Vec<Rect<i64>> {
+        self.pieces(cut).into_iter().filter(|piece| !piece.is_empty()).collect()
+    }
+
+    /// `cut` を除いた残りの、上・下・左・右の矩形 (重ならなければ一つ目が `self` そのもの)。空の矩形も入る。
+    ///
+    /// # 契約
+    /// - 後: `self` にあって `cut` に無い点はちょうど一つの矩形に、他の点はどの矩形にも入らない @kani(gdi_region_remove) @test(regions_hold_exactly_their_points)
+    ///
+    /// 篩型で絞らない: 座標や寸法はどの値でも (比べて並べるだけ)
+    #[must_use]
+    #[flux_rs::spec(fn(Self, Rect<i64>) -> [Rect<i64>; 4])]
+    pub fn pieces(self, cut: Rect<i64>) -> [Rect<i64>; 4] {
         let overlap = self.intersect(cut);
         if overlap.is_empty() {
-            return if self.is_empty() { Vec::new() } else { vec![self] };
+            let none = Rect { left: 0, top: 0, right: 0, bottom: 0 };
+            return [self, none, none, none];
         }
-        let pieces = [
+        [
             Rect { left: self.left, top: self.top, right: self.right, bottom: overlap.top },
             Rect { left: self.left, top: overlap.bottom, right: self.right, bottom: self.bottom },
             Rect { left: self.left, top: overlap.top, right: overlap.left, bottom: overlap.bottom },
             Rect { left: overlap.right, top: overlap.top, right: self.right, bottom: overlap.bottom },
-        ];
-        pieces.into_iter().filter(|piece| !piece.is_empty()).collect()
+        ]
     }
+}
+
+/// `a` から `b` への辺の、点 `at` での値 (右側が正)。面の上で時計回りの三角形なら、三つ目の頂点で正。
+///
+/// # 契約
+/// - 後: 辺と点の外積 (上限で止める) @test(sake::guests d3d9draw::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 位置はどの値でも (上限で止める)
+#[flux_rs::spec(fn([i64; _], [i64; _], [i64; _]) -> i64)]
+pub(in crate::win) const fn edge([ax, ay]: [i64; 2], [bx, by]: [i64; 2], [x, y]: [i64; 2]) -> i64 {
+    let across = bx.saturating_sub(ax).saturating_mul(y.saturating_sub(ay));
+    across.saturating_sub(by.saturating_sub(ay).saturating_mul(x.saturating_sub(ax)))
 }

@@ -39,7 +39,7 @@ pub(super) const PLAIN_STATE: [u32; 12] = {
 
 /// 工場を作る関数。
 pub static APIS: [Api; 1] = [
-    api!(D2d1, "D2D1CreateFactory", create_factory),
+    api!(D2d1, "D2D1CreateFactory", create_factory, loads Unmeasured),
 ];
 
 /// 語の並びを数と見る。

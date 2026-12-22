@@ -1,0 +1,11 @@
+copy.input result=0x00000001 error=0x000004d2 new=0x00000001 flags=0x00000001 same_type=0x00000001
+copy.output result=0x00000001 error=0x000004d2 new=0x00000001 flags=0x00000001 same_type=0x00000001
+copy.output.kept result=0x00000001 error=0x000004d2 new=0x00000001 flags=0x00000000 same_type=0x00000001
+copy.error result=0x00000001 error=0x000004d2 new=0x00000001 flags=0x00000001 same_type=0x00000001
+close.input result=0x00000001 error=0x000004d2
+close.error result=0x00000001 error=0x000004d2
+written to the plain copy
+close.plain result=0x00000001 error=0x000004d2
+close.original result=0x00000001 error=0x000004d2
+std_unchanged=0x00000001
+dupstd: end
