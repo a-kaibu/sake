@@ -10,16 +10,16 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 25
     steps:
-      - name: monopat
+      - name: cellmap
         if: always()
         shell: bash
         run: |
-          base64 -d <<'B64' | gunzip > monopat.exe
-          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
+          base64 -d <<'B64' | gunzip > cellmap.exe
+          H4sIAAAAAAAC/+1Wb2xTVRQ/b+uwmx1tpE3ATH0LzzhB6n2vLJkKUrvyL5lQfbAq/sGufdA3upa8vYYZ/dDmuWQvTRP5YOJXs09+INFIYDX+WQeuDoYICFuCiQODIyqIUQkC7nnue206mEH9xAc4ye0995zfPe/8u/f22S19wACADW4kP/w79eGY/9DH82Fv/ZHmIabjSPOmuNzL7lRS25VIDxuNJJMple2SWCWdZOUkG9wosj2pmOTlAEKrAToYG4zsWby8Ym8Kaph7mfmWM/PKQld5VLyifE1VXZkhVA2iFvz9JtBVNuCqmqpQBwuw4lbB4afewokgrgn+O+1F/GO30HtVqU/F+Upt2SHb3OSjide8SiyiRgCyjCWgMYN9jot+rwWDNmqDlHENc3DDXkVKpKJWTGZxKc4xBxeAu3RHkRjuDHX/YXiGWD8M2ogf+Mu5lV/iotOYGLQTa3bgXKpz4W8LbinVuZGjt0apbiFyGcMwSnVNyDHYqfp0Z2e4M+4yt3rG0VLIaKUGDM8kLnL38GP8cf1odhrPAOi/Zb/HCeqv6RPZaWSg/ju9TRuxa8O2bJH2qDbqz16lJyR92PB8gwYKcN0w3gM0KA/3bBh9pu4J7Hp9pPijXd/dttwPWtGWPjdI9YVGhJ9n0c8huocf0wcoIFtkGAbwA+lfCkARM/hZflgvamemimca844xfUQ721Q8a8+7j9cfovLaHWOb64/pjv42NOtfSUNPHy08SDcXzc00ps8MZE/8oF2tdbZf0pe/Q7EBrWhH9yl+qrCQ4ndD2Z1ShjqTyWRMV34tuKm2F6rOHsqeNVP0tuU0Pf0UOV1YTJHrze/mGmmg2hXnrkXyGM1GtmimwxTrhzApP9Vgtt2zHT9WqKMG6F3SvcTw7MXFZuwC7ecW/asPmNwyWiW9g3PoQW5hteif0736SrfZCTdX3Q78aVHMB7mWkGhWXrQqjybcWH3aRsZJXLjiLIyDKFoNEc+g3TBdmQDPQZb+0hrrTRw/vC7z5jwG8n4mfZk3wvmXOZsY6jRaaY/mWj+h2FP6Ci4sdtfEl9KVqTFO8Rf0BNdUPGevTXAsb5iQcHzZLIS1i4k/MnuXgR1g40JU/ugseU79FLaVbBzpK9BXIL+Jq9EvnTivTTn1A5kD4YFS5ijRrjQ495Wc+047A5MD92vF6wHtz+vpydEg1wClIMeBWSoMx1YOpxvyHVzLcyGMySHeGNFazfA7+3dibiv+3BhdDmNbnf2LZs7ZvwBhhsq5rARalTNOosRteL5G/jJWkBmin8+pnMPZv2TGMLSDLa9ufemVA+Nl2q5Ir0Ov3KdKUhKUSDKW6oFUUgI1rkgSRNNdEihSDJ7Ek91YeVYqb7brprtkgK3y3c3WW/juLNkulB1k//kemkL5RRwzZX0DYt04luB4GscGHFua/z8WYHWfrIaUVFTqpadrraSKamwdBpqQqDasyKq0RjYXAVkNJOjjDO2KFFGl9lTPzogqdyWkYHtVGlwfEKWoKqeSVBaUEpIqbezqRhFdr43JaxLp3rh5t6IuqlZ0OyQlKSV8gjeWSMD2mFzmbjNF7z6Bdza5rP+EdtJIPOQB8jBZSlrJKrKevEC2km0kQfaQ/eQImSDfkotkhnj5p/gt/A7+DV7nB/mP8Omb4Kf533lGuE9ghceFVmGV8LzwohATdgn9Qk7YLXwo7Be+EA4L08IF4ZrA+Bb4Fvk0n+4b9L3vG/WN+yZ9d4tw++hvpGQ/ZAAOAAA=
           B64
           set +e
-          timeout 1200 ./monopat.exe > monopat.txt
-          echo "exit-monopat=$?"
-          echo "BEGIN-monopat"
-          gzip -9c monopat.txt | base64 -w 4000
-          echo "END-monopat"
+          timeout 1200 ./cellmap.exe > cellmap.txt
+          echo "exit-cellmap=$?"
+          echo "BEGIN-cellmap"
+          gzip -9c cellmap.txt | base64 -w 4000
+          echo "END-cellmap"
