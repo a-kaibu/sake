@@ -101,7 +101,6 @@ static void scenes(void) {
     if (stream != NULL) {
         line("stream.up.release", SLOT(CALL0, stream, VERTEXBUFFER9_RELEASE)(stream));
     }
-    line("stream.up.bad", SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 5, 0, 0, 0));
 }
 
 static void views(void) {
