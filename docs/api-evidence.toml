@@ -3243,12 +3243,17 @@ kani = "winmm_mmio_handles"
 [[check]]
 apis = ["winmm!mmioOpenA", "winmm!mmioOpenW"]
 clauses = []
+kani = "winmm_mmio_memory_info"
+
+[[check]]
+apis = ["winmm!mmioOpenA", "winmm!mmioOpenW"]
+clauses = []
 kani = "winmm_mmio_opening"
 
 [[check]]
-apis = ["winmm!mmioRead", "winmm!mmioWrite"]
+apis = ["winmm!mmioRead"]
 clauses = []
-kani = "winmm_mmio_copies_stay_inside"
+kani = "winmm_mmio_read_copies"
 
 [[check]]
 apis = ["winmm!mmioRead"]
@@ -3284,6 +3289,11 @@ kani = "winmm_fourcc_padding"
 apis = ["winmm!mmioWrite"]
 clauses = []
 kani = "winmm_mmio_memory_write"
+
+[[check]]
+apis = ["winmm!mmioWrite"]
+clauses = []
+kani = "winmm_mmio_write_copies"
 
 [[check]]
 apis = ["ws2_32!WSAStartup", "ws2_32!WSACleanup", "ws2_32!WSAGetLastError"]

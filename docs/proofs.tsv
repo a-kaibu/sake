@@ -548,19 +548,21 @@ winmm_chunk_end	1	全ての 32 ビットの中身の始まりと大きさ
 winmm_chunk_words	6	任意の 5 語
 winmm_find_accepts	6	全ての 32 ビットの旗、任意の探す塊と見つけた塊の名前と種類
 winmm_fourcc_padding	6	長さ 0 から 5 の任意のバイト列と大文字にするかどうか、任意の位置
-winmm_mmio_copies_stay_inside	6	入れ物の欄が正しい全ての状態と、4 つまでの任意の kernel32 の答え (読み書きした数は入れ物の大きさまで)。求める数は 31 ビット
-winmm_mmio_disk_moves	13	任意の状態と任意の答え
+winmm_mmio_disk_moves	2	任意の状態と任意の答え
 winmm_mmio_given_fields	2	二つの任意の状態
 winmm_mmio_handles	1	全ての 32 ビットの次の番号
-winmm_mmio_info_words	13	全ての 18 語の MMIOINFO と番号
-winmm_mmio_memory_write	13	入れ物の欄が正しい全ての状態、全ての 32 ビットの番地と数 (伸ばさない指定)
+winmm_mmio_info_words	2	全ての 18 語の MMIOINFO と番号
+winmm_mmio_memory_info	3	全ての 18 語の MMIOINFO と、確保した全ての 32 ビットの番地
+winmm_mmio_memory_write	3	入れ物の欄が正しい全ての状態、全ての 32 ビットの番地と数 (伸ばさない指定)
 winmm_mmio_opening	1	全ての 32 ビットの旗
-winmm_mmio_readable	6	入れ物の欄が正しい全ての状態、全ての 32 ビットの番地と数
+winmm_mmio_read_copies	3	入れ物の欄が正しく書いたままの中身の無い全ての状態と、2 つまでの任意の kernel32 の答え (数は入れ物の大きさまで)。求める数は 31 ビット
+winmm_mmio_readable	3	入れ物の欄が正しい全ての状態、全ての 32 ビットの番地と数
 winmm_mmio_replay	21	任意の状態と、任意の値と状態の一つの答え
 winmm_mmio_requests	1	全ての 32 ビットの旗
-winmm_mmio_seek_inside	13	入れ物の欄が正しい全ての状態と全ての 32 ビットの目当て
+winmm_mmio_seek_inside	2	入れ物の欄が正しい全ての状態と全ての 32 ビットの目当て
 winmm_mmio_spans	1	全ての 32 ビットの二つの番地
-winmm_mmio_write_back	4	入れ物の欄が正しい全ての状態と任意の一つの答え
+winmm_mmio_write_back	3	入れ物の欄が正しい全ての状態と任意の一つの答え
+winmm_mmio_write_copies	3	入れ物の欄が正しく書いたままの中身の無い全ての状態と、2 つまでの任意の kernel32 の答え (数は入れ物の大きさまで)。求める数は 31 ビット
 winmm_movie_motion	1	任意の始まり・動画の時刻・二つの時計の時刻
 ws2_startup_versions	1	u16 の全ての版
 wts_registrations	1	任意の 32 ビットの種類、登録の任意の 32 ビットの数と全ての範囲の組

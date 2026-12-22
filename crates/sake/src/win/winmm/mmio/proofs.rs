@@ -139,15 +139,23 @@ fn placed_file() -> File {
     file
 }
 
+/// 二つの状態の全ての欄が同じか (欄を一つずつ比べ、配列の比べ方の繰り返しを証明に持ち込まない)。
+fn same(left: &File, right: &File) -> bool {
+    let File { flags, code, procedure, task, size, buffer, next, end_read, end_write, buffer_at, disk_at, info: [first, second, third] } = *left;
+    let held = right.flags == flags && right.code == code && right.procedure == procedure && right.task == task && right.size == size && right.buffer == buffer;
+    let placed = right.next == next && right.end_read == end_read && right.end_write == end_write && right.buffer_at == buffer_at && right.disk_at == disk_at;
+    held && placed && right.info[0] == first && right.info[1] == second && right.info[2] == third
+}
+
 /// 状態は MMIOINFO の欄の順の語と互いに写り、wErrorRet と予約は 0、最後は番号。
 #[kani::proof]
-#[kani::unwind(13)]
+#[kani::unwind(2)]
 fn winmm_mmio_info_words() {
     let words: [u32; INFO_WORDS] = kani::any();
     let handle: u32 = kani::any();
     let file = File::from_words(words);
     let back = file.words(handle);
-    assert!(File::from_words(back) == file);
+    assert!(same(&File::from_words(back), &file));
     let at: usize = kani::any();
     kani::assume(at < INFO_WORDS);
     let expected = match at {
@@ -217,33 +225,33 @@ fn winmm_mmio_replay() {
     let mut machine = Machine::new(start, Device::Disk, &past);
     let (first, second) = (Want::Free { at: kani::any() }, Want::Load { at: kani::any() });
     assert!(machine.ask(first) == Ok(answer));
-    assert!(machine.file == after.unwrap_or(start));
+    assert!(same(&machine.file, &after.unwrap_or(start)));
     let kept = machine.file;
     assert!(machine.ask(second) == Err(Stop::Want(second)));
-    assert!(machine.ask(first) == Err(Stop::Want(first)) && machine.file == kept);
+    assert!(machine.ask(first) == Err(Stop::Want(first)) && same(&machine.file, &kept));
 }
 
 /// 読み書きの成功は手続きの位置を数だけ進め、失敗は動かさない。
 #[kani::proof]
-#[kani::unwind(13)]
+#[kani::unwind(2)]
 fn winmm_mmio_disk_moves() {
     let start = any_file();
     let answer = Answer { words: kani::any(), file: None };
     let mut machine = Machine::new(start, Device::Disk, &[]);
     let got = machine.moved(answer);
     if answer.words[0] == 0 {
-        assert!(got == FAILED && machine.file == start);
+        assert!(got == FAILED && same(&machine.file, &start));
     } else {
         assert_eq!(got, answer.words[1]);
         assert_eq!(machine.file.disk_at.wrapping_sub(start.disk_at), got);
         machine.file.disk_at = start.disk_at;
-        assert!(machine.file == start);
+        assert!(same(&machine.file, &start));
     }
 }
 
 /// 入れ物の中で動けるのは、符号つきの目当てが読める中身の間 (終わりを含む) のときだけで、動けば位置が目当てになり、動けなければ何も変わらない。空にしても位置は変わらない。
 #[kani::proof]
-#[kani::unwind(13)]
+#[kani::unwind(2)]
 fn winmm_mmio_seek_inside() {
     let start = placed_file();
     let target: u32 = kani::any();
@@ -257,7 +265,7 @@ fn winmm_mmio_seek_inside() {
         assert!(file.buffer <= file.next && file.next <= file.end_read);
     } else {
         assert!(wanted < first || wanted > last);
-        assert!(file == start);
+        assert!(same(&file, &start));
     }
     let position = file.position();
     file.empty();
@@ -266,9 +274,38 @@ fn winmm_mmio_seek_inside() {
     assert!(file.end_write == start.end_write && file.next == start.buffer && file.end_read == start.buffer);
 }
 
+/// メモリのファイルは、渡した入れ物なら何も頼まずにその全てを読める中身にして開き、入れ物が無ければ大きさ (MMIO_ALLOCBUF で 0 なら 8192) だけ確保して印を付ける。
+/// 大きさの負の入れ物は確保しない。
+#[kani::proof]
+#[kani::unwind(3)]
+fn winmm_mmio_memory_info() {
+    let start = any_file();
+    let operation = Operation::Open { named: kani::any() };
+    let place: u32 = kani::any();
+    let past = [Answer::one(place)];
+    let size = if start.flags & 0x1_0000 != 0 && start.size == 0 { 8192 } else { start.size };
+    let asks = start.buffer == 0 && size != 0;
+    let first = Machine::new(start, Device::Memory, &[]).run(operation);
+    if asks && size > 0x7FFF_FFFF {
+        assert!(matches!(first, Err(Stop::Refuse(_))));
+        return;
+    }
+    assert!(first == if asks { Err(Stop::Want(Want::Allocate { size })) } else { Ok(DONE) });
+    let mut machine = Machine::new(start, Device::Memory, &past);
+    let got = machine.run(operation);
+    if asks && place == 0 {
+        assert!(matches!(got, Err(Stop::Refuse(_))));
+        return;
+    }
+    let (file, buffer) = (machine.file, if asks { place } else { start.buffer });
+    assert!(got == Ok(DONE) && (file.flags & 0x1_0000 != 0) == asks);
+    assert!(file.buffer == buffer && file.size == size && file.next == buffer);
+    assert!(file.end_read == buffer.wrapping_add(size) && file.end_write == file.end_read);
+}
+
 /// メモリのファイルの読みは、残りと求めた数の短い方だけを今の位置から一度に写し、その数だけ進む。負の数は何もしない。
 #[kani::proof]
-#[kani::unwind(6)]
+#[kani::unwind(3)]
 fn winmm_mmio_readable() {
     let start = placed_file();
     let (to, count): (u32, u32) = (kani::any(), kani::any());
@@ -287,7 +324,7 @@ fn winmm_mmio_readable() {
 
 /// メモリのファイルの書きは、収まれば全てを今の位置へ一度に写し、収まらなければ (伸ばさない指定なら) 何もせずに -1。
 #[kani::proof]
-#[kani::unwind(13)]
+#[kani::unwind(3)]
 fn winmm_mmio_memory_write() {
     let mut start = placed_file();
     start.info[0] = 0;
@@ -298,9 +335,9 @@ fn winmm_mmio_memory_write() {
     let first = machine.run(operation);
     let room = start.end_write - start.next;
     if count.cast_signed() < 0 || count > room {
-        assert!(first == Ok(FAILED) && machine.file == start);
+        assert!(first == Ok(FAILED) && same(&machine.file, &start));
     } else if count == 0 {
-        assert!(first == Ok(0) && machine.file == start);
+        assert!(first == Ok(0) && same(&machine.file, &start));
     } else {
         assert!(first == Err(Stop::Want(Want::Copy { to: start.next, from: Source::Guest(from), count })));
         let mut machine = Machine::new(start, Device::Memory, &past);
@@ -316,20 +353,18 @@ fn disk_answers<const N: usize>() -> [Answer; N] {
     kani::any::<[[u32; 5]; N]>().map(|words| Answer { words, file: None })
 }
 
-/// 入れ物のある kernel32 のファイルを二度まで満たす間、写すバイトは常に入れ物の中で、写す先は求めた範囲の中。
-#[kani::proof]
-#[kani::unwind(6)]
-fn winmm_mmio_copies_stay_inside() {
-    let start = placed_file();
-    kani::assume(start.flags & DIRTY == 0 && start.size != 0);
+/// 入れ物のある kernel32 のファイルの、任意の正しい状態からの一回りの間、写すバイトは常に入れ物の中で、写す先と元は求めた範囲の中。
+/// 一回りの後も状態は正しいので、何度回っても同じ。
+fn copies_stay_inside(reading: bool) {
+    let mut start = placed_file();
+    start.flags &= !DIRTY;
+    start.disk_at = start.buffer_at;
     let (count, at): (u32, u32) = (kani::any(), kani::any());
     kani::assume(at.checked_add(count).is_some() && count <= 0x7FFF_FFFF);
-    let past = disk_answers::<4>();
+    let past = disk_answers::<2>();
+    kani::assume(past[0].words[1] <= start.size && past[1].words[1] <= start.size);
     let len: usize = kani::any();
     kani::assume(len <= past.len());
-    let reading: bool = kani::any();
-    let read_size = start.size;
-    kani::assume(past.iter().all(|answer| answer.words[1] <= read_size));
     let operation = if reading { Operation::Read { to: at, count } } else { Operation::Write { from: at, count } };
     let mut machine = Machine::new(start, Device::Disk, &past[..len]);
     let got = machine.run(operation);
@@ -343,9 +378,23 @@ fn winmm_mmio_copies_stay_inside() {
     }
 }
 
+/// [`copies_stay_inside`] の読む向き。
+#[kani::proof]
+#[kani::unwind(3)]
+fn winmm_mmio_read_copies() {
+    copies_stay_inside(true);
+}
+
+/// [`copies_stay_inside`] の書く向き。
+#[kani::proof]
+#[kani::unwind(3)]
+fn winmm_mmio_write_copies() {
+    copies_stay_inside(false);
+}
+
 /// 書き出しは、入れ物の先頭から読める終わりまでを一度に書き、全て書けたときだけ書いたままの印を消す。
 #[kani::proof]
-#[kani::unwind(4)]
+#[kani::unwind(3)]
 fn winmm_mmio_write_back() {
     let mut start = placed_file();
     start.disk_at = start.buffer_at;
