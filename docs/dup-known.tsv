@@ -9,3 +9,6 @@ fragment	crates/sake/src/win/gdi32/regions/scanline.rs#polygon_rows crates/sake/
 fragment	crates/sake/src/win/gdi32/draw/polygon.rs#poly_polygon crates/sake/src/win/gdi32/draw/polygon.rs#polygon	入り口 (NULL の検査と DC とペンとブラシの用意) と scan_fill・draw_loop への委譲は描くものの個数が違うだけで並行する。走査と辺の描画は scan_fill と draw_loop に抽出済みで、残りは小さい骨格。意図した写し
 fragment	crates/sake/src/win/gdi32/draw/line.rs#polyline crates/sake/src/win/gdi32/draw/line.rs#polyline_to	入り口 (NULL の検査と DC とペンの色の用意と点の列の読み出し) は線の引き方が同じで並行するだけで、始点と位置の扱いが違う。小さい断片なので共通にすると読めない。意図した写し
 fragment	crates/sake/src/win/gdi32/draw/line.rs#line_to crates/sake/src/win/gdi32/draw/shape.rs#rectangle	入り口 (NULL の検査・DC・ペンの用意と座標の読み出し) は線と矩形に共通の骨格で、線を引くか矩形を塗るかの本体は別。意図した写し
+fragment	crates/sake/src/win/d3d8/factory.rs#get_adapter_display_mode crates/sake/src/win/d3d9/factory.rs#get_adapter_display_mode	入口の骨格 (工場を確かめ、無いアダプターを拒み、版ごとの表の値を書く) が並行するだけで、オブジェクトの表と DISPLAY_MODE は DLL ごとに別
+fragment	crates/sake/src/win/d3d8/targets.rs#get_depth_stencil_surface crates/sake/src/win/d3d9/device.rs#get_depth_stencil_surface	入口の骨格 (据えた面を渡すか、NULL を書いて NOTFOUND) が並行するだけで、装置の表と参照の数え方は DLL ごとに別
+shaped	crates/sake/build/d3d8.rs#generate crates/sake/build/d3d9.rs#generate	表の名前と行を並べて書き出す骨格だけが並行し、読む golden の書き方と表の中身は版ごとに違う。共通の書き出しは put_subjects と put_tables

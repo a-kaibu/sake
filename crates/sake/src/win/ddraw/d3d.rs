@@ -197,7 +197,7 @@ fn vertex_buffer<'a>(ddraw: &'a Ddraw, api: &'static str, this: u32) -> Result<&
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
 #[flux_rs::spec(fn(&[u32; 16], &[u32; 16]) -> [u32; 16])]
-pub(super) fn mat_mul(a: &[u32; 16], b: &[u32; 16]) -> [u32; 16] {
+pub(in crate::win) fn mat_mul(a: &[u32; 16], b: &[u32; 16]) -> [u32; 16] {
     let mut collected = Vec::with_capacity(16);
     for row in a.as_chunks::<4>().0 {
         for j in 0..4usize {

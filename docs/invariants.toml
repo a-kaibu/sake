@@ -63,7 +63,7 @@ not_shown = "続きの全ての 15 バイトの列についての証明は無い
 
 [[invariant]]
 id = "CPU-4"
-statement = "解読器が言い切った答えは、独立した解読器 (iced-x86) と一致する: 解読できた命令は iced-x86 も読み長さが同じ、Invalid と TooLong の列は iced-x86 も読まず、Short の列から iced-x86 も命令を読み切らない。機能 (CPUID) で決まる命令 (XOP・RTM など) は Unsupported で、#UD と決めつけない。"
+statement = "解読器が言い切った答えは、独立した解読器 (iced-x86) と一致する: 解読できた命令は iced-x86 も読み長さが同じ、Invalid と TooLong の列は iced-x86 も読まず、Short の列から iced-x86 も命令を読み切らない。機能 (CPUID) で決まる命令 (XOP・RTM など) は Unsupported で、#UD と決めつけない。セグメントのあるコードでは、機能の無い CPU で定義されていない形になるもの (RTM・VEX・XOP) は Invalid。"
 owner = "crates/sake-cpu/src/decode.rs"
 types = "DecodeError は Short・Unsupported・Invalid・TooLong を分け、扱わない命令を Invalid に混ぜない。"
 tests = [
@@ -72,8 +72,22 @@ tests = [
     "crates/sake-cpu/tests/iced.rs::any_bytes_agree_with_iced",
 ]
 proofs = []
-shown = "先頭 2 バイトの全ての組み合わせ (ModRM・SIB・続きの代表と、全ての長さの切り方)、0F の命令の 2 バイト目と ModRM の全ての組み合わせ (接頭辞 なし・66・F3・F2)、無作為な 15 バイトの列で、長さと受け付けるかどうかが一致する。"
+shown = "先頭 2 バイトの全ての組み合わせ (ModRM・SIB・続きの代表と、全ての長さの切り方)、0F の命令の 2 バイト目と ModRM の全ての組み合わせ (接頭辞 なし・66・F3・F2)、無作為な 15 バイトの列で、長さと受け付けるかどうかが一致する。平らなコードと、CS の既定の幅が 16 ビットと 32 ビットのセグメントのあるコードの三つの読み方で確かめ、セグメントのあるコードではオペランドのセグメントと直の分岐先も一致する。"
 not_shown = "オペランド (レジスタ・メモリの指し方・即値・分岐先) の一致は確かめていない (実 CPU との比較 checks/x86-oracle が実行の結果で確かめる)。Unsupported の列は比べない。"
+
+[[invariant]]
+id = "CPU-5"
+statement = "セグメントのあるコードの命令は、セグメントの上限と権利の外へ触れず、拒まれた命令は CPU の状態を変えない。実モードの命令の結果は 80386 の実機の記録と同じである。"
+owner = "crates/sake-cpu/src/segmented/exec.rs"
+types = "平らな命令は Window (Bus) を、幅の変わる命令は Run::linear を通してしか線形番地を作れない。命令は状態の写しに書き、step が最後に一度だけ写す。"
+tests = [
+    "crates/sake-cpu/tests/segmented/main.rs::refused_accesses_change_nothing",
+    "crates/sake-cpu/tests/segmented/main.rs::descriptor_refusals_reach_the_guest_as_exceptions",
+    "checks/sst/tests/sst.rs::real_mode_records_match_the_80386",
+]
+proofs = ["segment_ranges_stay_inside_the_limits", "decimal_adjustments_stay_in_sixteen_bits"]
+shown = "Kani: 全ての基底・上限・権利・位置・長さで、許した範囲の全てのバイトが上限の内側にある。記録: 80386EX の実モードの 1,758,700 件 (夜間。PR ではその 25 分の 1) の、レジスタ・フラグ・メモリ・例外が一致する。"
+not_shown = "checks/sst/known.tsv の 35 件 (80386 だけのふるまい) と、仕様が結果を定めていない件 (添字の無い SIB の倍率、幅を超える SHLD・SHRD、未定義のフラグ) は比べない。保護モードのセグメントと、実モードの x87 の環境の形には実機の記録が無く、Intel SDM から書いた試験で確かめる。"
 
 [[invariant]]
 id = "ABI-1"

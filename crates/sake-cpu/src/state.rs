@@ -284,6 +284,10 @@ impl Flags {
     pub const DF: u32 = 1 << 10;
     /// オーバーフロー。
     pub const OF: u32 = 1 << 11;
+    /// 入出力の特権の段 (IOPL、2 ビット)。
+    pub const IOPL: u32 = 3 << 12;
+    /// 入れ子のタスク (NT)。
+    pub const NT: u32 = 1 << 14;
     /// 演算の結果を表す 6 つのフラグ。
     pub const STATUS: u32 = Flags::CF | Flags::PF | Flags::AF | Flags::ZF | Flags::SF | Flags::OF;
     /// LAHF・SAHF が AH と移すフラグ。

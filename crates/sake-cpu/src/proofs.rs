@@ -4,8 +4,10 @@
 //!
 //! 各証明の展開の上限と範囲は `docs/proofs.tsv` に書き、`scripts/ci/kani.py` が照合する。
 
-use crate::alu::{self, DivideError, Shift};
+use crate::alu::{self, Bcd, DivideError, Shift};
 use crate::decode::parts;
+use crate::inst::AddrSize;
+use crate::segmented::{Rights, Segment, Touch};
 use crate::state::{Flags, Width};
 
 fn any_width() -> Width {
@@ -263,5 +265,61 @@ fn f80_scale_never_panics() {
     let scaled = value.scale(by, rounding);
     if by.class() == crate::f80::Class::Zero && value.class() == crate::f80::Class::Normal {
         assert_eq!(scaled.value, value);
+    }
+}
+
+/// 10 進の補正は、AAM の底が 0 のとき以外は必ず 16 ビットの値と状態フラグを返す。
+#[kani::proof]
+#[kani::unwind(1)]
+fn decimal_adjustments_stay_in_sixteen_bits() {
+    let base: u8 = kani::any();
+    let op = match kani::any::<u8>() % 6 {
+        0 => Bcd::Daa,
+        1 => Bcd::Das,
+        2 => Bcd::Aaa,
+        3 => Bcd::Aas,
+        4 => Bcd::Aam(base),
+        _ => Bcd::Aad(base),
+    };
+    match alu::bcd(op, u32::from(kani::any::<u16>()), Flags::from_bits(kani::any())) {
+        Ok((ax, update)) => {
+            assert!(ax <= 0xFFFF);
+            assert_eq!(update.value() & !update.mask(), 0);
+            assert_eq!(update.mask(), Flags::STATUS);
+        }
+        Err(why) => assert!(why == DivideError::ByZero && op == Bcd::Aam(0)),
+    }
+}
+
+/// セグメントが許した範囲は、全てのバイトが上限の内側 (下へ伸びるなら上限の外で幅の端まで) にあり、線形番地は基底からの差が
+/// 位置と同じで、権利の無いアクセスは拒む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn segment_ranges_stay_inside_the_limits() {
+    let (writable, down, readable): (bool, bool, bool) = (kani::any(), kani::any(), kani::any());
+    let rights = match kani::any::<u8>() % 3 {
+        0 => Rights::Data { writable, down },
+        1 => Rights::Code { readable },
+        _ => Rights::Unusable,
+    };
+    let touch = match kani::any::<u8>() % 3 {
+        0 => Touch::Read,
+        1 => Touch::Write,
+        _ => Touch::Execute,
+    };
+    let size = if kani::any() { AddrSize::A16 } else { AddrSize::A32 };
+    let segment = Segment { selector: kani::any(), base: kani::any(), limit: kani::any(), size, rights };
+    let (offset, len): (u32, u32) = (kani::any(), kani::any());
+    kani::assume(len >= 1);
+    let byte: u32 = kani::any();
+    kani::assume(byte < len);
+    if let Some(linear) = segment.linear(offset, len, touch) {
+        assert_eq!(linear.wrapping_sub(segment.base), offset);
+        let at = offset.checked_add(byte);
+        let expands = matches!(rights, Rights::Data { down: true, .. });
+        assert!(at.is_some_and(|at| if expands { at > segment.limit && at <= size.mask() } else { at <= segment.limit }));
+        assert!(rights != Rights::Unusable);
+        assert!(touch != Touch::Write || matches!(rights, Rights::Data { writable: true, .. }));
+        assert!(touch != Touch::Read || rights != Rights::Code { readable: false });
     }
 }
