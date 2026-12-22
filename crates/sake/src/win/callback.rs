@@ -134,6 +134,11 @@ pub enum Then {
     Fonts,
     /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。
     ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
+    /// IWICPalette_GetColorCount_Proxy が GetColorCount を呼んだ続き ([`crate::win::windowscodecs::proxies::counted`])。
+    PaletteCount {
+        /// 色の数の出力先。
+        out: u32,
+    },
     /// mmio の関数が、呼び手の手続きか kernel32 の関数を呼んだ続き ([`crate::win::winmm::mmio::run::returned`])。
     Mmio(Box<crate::win::winmm::mmio::run::Job>),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。

@@ -1,7 +1,7 @@
 //! メタデータの名前の並び (IWICMetadataQueryReader::GetEnumerator の IEnumString)。
 //!
 //! 全て Windows 実機 (guest/wicmeta.golden・guest/wicholds.golden・guest/wickinds.golden) で測った。
-//! - 並びは読み手と同じく、デコーダーの参照を一つ持つ。
+//! - 並びは読み手と同じく、デコーダーの参照を一つ持つ。Clone で作った並びは、放してもその参照を減らさない (guest/wicclear.golden)。
 //! - 塊の名前は `/名前`、同じ種類の二つ目からは `/[1]名前`。値の名前は `/言葉`・`/{str=…}`・`/{ushort=…}`・`/{}`。
 //! - 読めない塊に当たれば、数は書かずにその答えで止まり、そこから先へは進めない。
 
@@ -45,6 +45,8 @@ pub(in crate::win) struct Listing {
     pub(super) source: Source,
     /// 次の名前の番目。
     pub(super) at: usize,
+    /// Clone で作った写しか。写しは出どころの参照を一つ増やしたまま、放しても減らさない。
+    pub(super) copied: bool,
 }
 
 /// 並びの一つの名前 (一文字が一バイト)。
@@ -258,7 +260,7 @@ fn reset(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this,): (u32,)) -> Result<Reply,
 ///
 /// # 契約
 /// - 拒む: 並びでなければ `End`。書けなければ access violation
-/// - 後: 出力先の NULL は E_INVALIDARG。同じ番目に居る、参照 1 の新しい並びを書いて S_OK @test(sake::guests wicmeta::the_default_host_matches_windows)
+/// - 後: 出力先の NULL は E_INVALIDARG。同じ番目に居る、参照 1 の新しい並びを書いて S_OK。増やした出どころの参照は、写しを放しても減らない @test(sake::guests wicmeta::the_default_host_matches_windows) @test(sake::guests wicclear::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 物を作った後で書けずに止まる
 ///
@@ -269,6 +271,6 @@ fn clone(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) -> Result
     let listing = listing_at(ctx, API, this)?;
     settled(given(out).and_then(|()| {
         retain(ctx, API, listing.source.owner)?;
-        hand_out(ctx, Object::Names(listing), out)
+        hand_out(ctx, Object::Names(Listing { copied: true, ..listing }), out)
     }))
 }

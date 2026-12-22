@@ -14,7 +14,7 @@ use sake_image::{Container, Fault, File, Picture, Shrink, Unread};
 
 use super::cases::WindowscodecsCase;
 use super::flow::{self, Flow, Tap};
-use super::frame::Progress;
+use super::frame::{Progress, Scanned};
 use super::objects::{Face, Halt, Object, add_ref, given, made, object, query_interface, release, retain, set_palette_at, settled, write};
 use super::reader::{self, Asked};
 use super::rules::Refusal;
@@ -127,10 +127,8 @@ pub(in crate::win) struct Decoding {
     pub(super) asked: BTreeMap<Option<u32>, Asked>,
     /// メタデータの塊を探したことがあるか。
     pub(super) handled: bool,
-    /// GIF の、読み進めた絵の数。終わりまで読めば絵の数より一つ多い。
-    pub(super) scanned: usize,
-    /// 絵の数を数えたことがあるか。
-    pub(super) counted: bool,
+    /// GIF の、読み進めた所。
+    pub(super) scanned: Scanned,
 }
 
 impl Decoding {
@@ -253,7 +251,7 @@ fn opened(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, tap: Tap) -> 
         None => flow::cast_off(ctx, api, tap, reader)?,
     }
     let left = flow::spot(ctx, api, tap)?;
-    Ok(Decoding { tap, base, data: Rc::from(data), file: Rc::new(file), left, reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false, asked: BTreeMap::new(), handled: false, scanned: 1, counted: false })
+    Ok(Decoding { tap, base, data: Rc::from(data), file: Rc::new(file), left, reader, copied: BTreeMap::new(), roomy: false, shrunk: Vec::new(), profiled: false, asked: BTreeMap::new(), handled: false, scanned: Scanned::Upto(1) })
 }
 
 /// IWICImagingFactory::CreateDecoderFromStream の中身。

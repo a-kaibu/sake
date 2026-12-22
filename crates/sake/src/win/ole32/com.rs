@@ -55,7 +55,7 @@ pub struct Interface {
 }
 
 /// 実装しているインターフェイス。[`crate::win::GateTarget::Method`] はここの番号を持つ。
-pub static INTERFACES: [&Interface; 62] = [
+pub static INTERFACES: [&Interface; 64] = [
     &crate::win::dsound::vtables::IDIRECTSOUND,
     &crate::win::dsound::vtables::IDIRECTSOUND_UNKNOWN,
     &crate::win::dsound::vtables::IDIRECTSOUNDBUFFER,
@@ -118,6 +118,8 @@ pub static INTERFACES: [&Interface; 62] = [
     &crate::win::windowscodecs::frame::IWICBITMAPFRAMEDECODE,
     &crate::win::windowscodecs::reader::IWICMETADATAQUERYREADER,
     &crate::win::windowscodecs::names::IENUMSTRING,
+    &crate::win::windowscodecs::info::IWICCOMPONENTINFO,
+    &crate::win::windowscodecs::info::IWICPIXELFORMATINFO2,
 ];
 
 /// インターフェイスの番号。

@@ -261,4 +261,15 @@ null
   clone=0x00000000 references=0x00000005
   release=0x00000000 references=0x00000005
   release=0x00000000 references=0x00000004
-  release=0x00000000 references=0x00000003
+  names=0x00000000 references=0x00000006
+  clone of clone=0x00000000 references=0x00000007
+  names references=0x00000001
+  clone references=0x00000001
+  release names=0x00000000 references=0x00000006
+  release second=0x00000000 references=0x00000006
+  release first=0x00000000 references=0x00000006
+  two clones=0x00000000 references=0x00000009
+  release all=0x00000000 references=0x00000008
+  another reader=0x00000000 references=0x00000009
+  release another=0x00000000 references=0x00000008
+  release=0x00000000 references=0x00000007

@@ -314,19 +314,19 @@ pub(crate) struct At {
 /// 一度だけの準備との関わり ([`FirstUse`]) を四つ目に書ける (書かなければ測っていない関数)。sake の口の行も、user32 の関数の
 /// 互換層の側 (kernelbase.dll の PeekMessageA の遅い道など) なら書ける。他の DLL の行は関わらない。
 macro_rules! api {
-    (User32, $name:literal, $handler:ident) => {
+    (User32, $name:literal, $handler:expr) => {
         $crate::win::api::api!(@row User32, $name, $handler, $crate::win::api::FirstUse::UNMEASURED)
     };
-    (User32, $name:literal, $handler:ident, $first:expr) => {
+    (User32, $name:literal, $handler:expr, $first:expr) => {
         $crate::win::api::api!(@row User32, $name, $handler, $first)
     };
-    (Sake, $name:literal, $handler:ident, $first:expr) => {
+    (Sake, $name:literal, $handler:expr, $first:expr) => {
         $crate::win::api::api!(@row Sake, $name, $handler, $first)
     };
-    ($dll:ident, $name:literal, $handler:ident) => {
+    ($dll:ident, $name:literal, $handler:expr) => {
         $crate::win::api::api!(@row $dll, $name, $handler, $crate::win::api::FirstUse::Outside)
     };
-    (@row $dll:ident, $name:literal, $handler:ident, $first:expr) => {
+    (@row $dll:ident, $name:literal, $handler:expr, $first:expr) => {
         Api {
             module: $crate::win::api::Dll::$dll,
             name: $name,

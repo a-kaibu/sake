@@ -1,6 +1,6 @@
 /*
  * 透明な色 (tRNS) を持つ PNG の、流れの位置と、読んだ形式・パレット・画素の測定。ファイルは wicclear.h。終わりに、NULL を渡した
- * メタデータの読み手の方法が、デコーダーの参照の数を変えるかを書く。
+ * メタデータの読み手の方法が、デコーダーの参照の数を変えるかと、名前の並びの写しの持つ参照の数を書く。
  */
 #include "wicmeta.h"
 #include "wicclear.h"
@@ -38,6 +38,35 @@ static void counted(const char *what, HRESULT hr) {
     put("=");
     put_hex((DWORD)hr);
     line(" references", references(frame));
+}
+
+/* 並びの写しの写しと、元の並びを先に放したときの、参照の数。 */
+static void copies(void *reader) {
+    void *names = NULL, *first = NULL, *second = NULL;
+    CALL1(reader, READER_ENUM, &names);
+    counted("names", CALL1(names, ENUM_CLONE, &first));
+    counted("clone of clone", CALL1(first, ENUM_CLONE, &second));
+    line("  names references", references(names));
+    line("  clone references", references(first));
+    RELEASE(names);
+    counted("release names", 0);
+    RELEASE(second);
+    counted("release second", 0);
+    RELEASE(first);
+    counted("release first", 0);
+    CALL1(reader, READER_ENUM, &names);
+    CALL1(names, ENUM_CLONE, &first);
+    CALL1(names, ENUM_CLONE, &second);
+    counted("two clones", 0);
+    RELEASE(first);
+    RELEASE(second);
+    RELEASE(names);
+    counted("release all", 0);
+    first = frame;
+    CALL1(first, FRAME_METADATA, &names);
+    counted("another reader", 0);
+    RELEASE(names);
+    counted("release another", 0);
 }
 
 void entry(void) {
@@ -104,6 +133,7 @@ void entry(void) {
     counted("release", 0);
     RELEASE(names);
     counted("release", 0);
+    copies(reader);
     RELEASE(reader);
     counted("release", 0);
     RELEASE(wic);

@@ -16,7 +16,7 @@ mod scale;
 
 pub use self::convert::{Conversion, Refused};
 pub use self::file::{
-    Answer, Block, Container, Entry, Extras, Fault, File, Found, Groups, Item, Kind, Meta, Miss, Name, Picture, Place, Reading, Reads, Rows, Scan, Shrink, Unread, Value, shrunk,
+    Answer, Block, Close, Container, Ending, Entry, Extras, Fault, File, Found, Groups, Item, Kind, Meta, Miss, Name, Picture, Place, Reading, Reads, Rows, Scan, Shrink, Unread, Value, shrunk,
 };
 pub use self::format::{Depth, Format};
 pub use self::palette::{Palette, Predefined};

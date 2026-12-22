@@ -10,17 +10,21 @@ pub mod converter;
 pub mod decoder;
 pub mod factory;
 pub(in crate::win) mod file;
+pub mod flat;
 mod flow;
 mod format;
 pub mod frame;
+pub mod info;
 pub mod names;
 pub mod palette;
 mod needs;
 pub(in crate::win) mod objects;
+pub mod proxies;
 pub mod reader;
 mod rules;
 pub mod scaler;
 mod source;
+pub mod shorts;
 pub mod stream;
 pub mod transform;
 
@@ -54,6 +58,8 @@ pub struct Windowscodecs {
     next_reader: u32,
     /// PNG の画素を広げる置き場の数。
     rooms: decoder::Rooms,
+    /// 作った画素の形式の情報 (GUID から)。参照を一つずつ持ち続ける。
+    infos: BTreeMap<[u8; 16], u32>,
     /// 部品の表のどこまでを読んだか。初めて読む呼び出しは最後のエラーを 0 にする。
     listed: Listed,
 }
@@ -81,6 +87,6 @@ impl DllState for Windowscodecs {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Windowscodecs`] の [`crate::win::api::Dll::tables`])。win/windowscodecs/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 0] = [];
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 3] = [&flat::APIS, &proxies::APIS, &shorts::APIS];
 
 impl crate::win::ctx::SetsLastError for Windowscodecs {}

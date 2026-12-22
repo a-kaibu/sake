@@ -8,12 +8,14 @@ use crate::guest::Va;
 use crate::run::CodePage;
 use crate::svc::files::FileKey;
 use crate::win::Reply;
+use crate::win::error::WinError;
 use crate::win::abi::{self, Guest as _};
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::codepage::{ansi, western_fit};
 use crate::win::kernel32::file::{self, Started, Unstarted, Writers};
 use crate::win::kernel32::folders::{Chars, Named, read_path_in};
 use crate::win::kernel32::heap;
+use crate::win::kernel32::mapping;
 use crate::win::ole32::flow::{self, Spot};
 use crate::win::state;
 
@@ -50,6 +52,41 @@ pub(super) fn free_block(ctx: &mut Ctx<'_, '_, Windowscodecs>, start: u32) -> bo
     let at = ctx.at();
     let (win, env) = ctx.whole();
     heap::free_bytes(&mut Ctx::new(win, env, at), start)
+}
+
+/// ハンドル `mapping` の共有メモリの、64 KiB の倍数の位置 `low` から `size` バイト (0 は終わりまで) を読むだけの見え方。
+///
+/// # 契約
+/// - 前: `low` は 64 KiB の倍数 @caller
+/// - 拒む: [`mapping::read_only`] の拒むもの
+/// - 後: 見え方の先頭か、断る Windows のエラー。最後のエラーは変えない @test(sake::guests wicsection::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 見え方を置く途中で止まる
+///
+/// 篩型で絞らない: 位置と大きさはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, u32) -> Result<Result<u32, WinError>, End>)]
+pub(super) fn map(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, mapping: u32, low: u32, size: u32) -> Result<Result<u32, WinError>, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    mapping::read_only(&mut Ctx::new(win, env, at), api, mapping, low, size)
+}
+
+/// [`map`] で置いた見え方を外す。
+///
+/// # 契約
+/// - 拒む: 見え方を外す途中の失敗なら `End`
+/// - 後: 見え方は無い (アプリが先に外していてもよい) @test(sake::guests wicsection::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 外す途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (拒む)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32) -> Result<(), End>)]
+pub(super) fn unmap(ctx: &mut Ctx<'_, '_, Windowscodecs>, view: u32) -> Result<(), End> {
+    let (win, env) = ctx.whole();
+    match win.unmap_view(env, view)? {
+        // アプリが先に外していれば、そこにはもう何も無い。
+        Ok(()) | Err(_) => Ok(()),
+    }
 }
 
 /// 番地 `stream` は ole32 の流れか。

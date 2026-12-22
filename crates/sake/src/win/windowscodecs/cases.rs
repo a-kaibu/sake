@@ -19,6 +19,7 @@ cases! {
         ReadCount = "読み足したか分からない写しの後の、0 でなかった最後のエラー",
         UnwritableOut = "ファイルを読み終えた後で書けないと分かった出力先",
         Metadata = "Windows の答えを測っていないメタデータの塊と名前",
+        EmptyFrame = "GIF の途中の絵を飛ばして終わりより後の番目を求める GetFrame (Windows は中身の無い絵を返す)",
         SkippedPast = "メタデータの名前の並びの終わりを越える Skip (Windows は落ちる)",
         EmbeddedJpeg = "流れの途中から始まる JPEG の、上の行へ戻る写し",
         ColorProfile = "色のプロファイルを持つ絵の GetColorContexts",
@@ -27,6 +28,8 @@ cases! {
         FileAccess = "読むだけでないアクセスで開くファイル",
         UnopenableFile = "空のファイルと、無い・共有できないの他の理由で読めないファイル",
         StreamSetTwice = "ファイルを読んでいる間に、別のスレッドが初期化した IWICStream",
+        UnmeasuredComponent = "画素の形式でない、登録された部品の情報",
+        UnmeasuredName = "印字できる ASCII でない字のある短い名前 (Windows は言葉として比べる)",
         OptimalPalette = "絵の色から選ぶパレット (WICBitmapPaletteTypeMedianCut)",
     }
 }

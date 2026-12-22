@@ -67,6 +67,8 @@ mod oem;
 mod sortkey;
 #[path = "build/spi.rs"]
 mod spi;
+#[path = "build/wic.rs"]
+mod wic;
 
 use sha2::{Digest, Sha256};
 use std::{
@@ -117,6 +119,18 @@ fn menu_tables(guest: &Path, out: &Path, cp932: &str) -> Result<[PathBuf; 7], Bo
     let sources = menu::Sources { western: &western?, japanese: &japanese?, japanese_chars: &japanese_chars?, western_pairs: &western_pairs?, japanese_pairs: &japanese_pairs?, kanji: &kanji?, rc: &rc? };
     let table = menu::generate(&sources, &cp932::decoded(cp932)?).map_err(|error| format!("メニューの書体: {error}"))?;
     fs::write(out.join("menu_table.rs"), literal::readable(&table))?;
+    Ok(paths)
+}
+
+/// 画像の部品の表を guest/wicinfo.golden と guest/wiccomponents.golden から `OUT_DIR/wic_table.rs` に書き、二つの golden のパスを返す。
+fn wic_table(guest: &Path, out: &Path) -> Result<[PathBuf; 2], Box<dyn Error>> {
+    let paths = ["wicinfo.golden", "wiccomponents.golden"].map(|name| guest.join(name));
+    for golden in &paths {
+        println!("cargo:rerun-if-changed={}", golden.display());
+    }
+    let [infos, components] = paths.each_ref().map(fs::read_to_string);
+    let table = wic::components(&infos?, &components?).map_err(|error| format!("画像の部品: {error}"))?;
+    fs::write(out.join("wic_table.rs"), literal::readable(&table))?;
     Ok(paths)
 }
 
@@ -236,6 +250,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     files.extend(menu_files);
     files.extend(exports_goldens);
     files.extend(dxfont);
+    files.extend(wic_table(&guest, &out)?);
     files.extend(d3d9_tables(&guest, &out)?);
     files.extend(spi::FIRST_ACTIONS.map(|(_, name)| guest.join(format!("{name}.golden"))));
     walk(&guest.join("crt"), &mut files)?;

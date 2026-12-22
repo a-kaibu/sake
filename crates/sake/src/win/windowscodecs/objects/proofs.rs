@@ -1,12 +1,12 @@
 //! 面と IID の対応の性質。Windows 実機との照合は guest/wicfactory.c と guest/wicwrap.c。
 
-use super::{Face, IID_BITMAP, IID_CLIPPER, IID_COMPONENTS, IID_CONVERTER, IID_DECODER, IID_FACTORY, IID_FACTORY2, IID_FRAME, IID_LOCK, IID_PALETTE, IID_READER, IID_SCALER, IID_SOURCE, IID_STRINGS, IID_TURNER, Object, wanted};
+use super::{Face, IID_BITMAP, IID_CLIPPER, IID_COMPONENTS, IID_CODEC_INFO, IID_COMPONENT_INFO, IID_CONVERTER, IID_DECODER, IID_FACTORY, IID_FACTORY2, IID_FORMAT_INFO, IID_FORMAT_INFO2, IID_FRAME, IID_LOCK, IID_PALETTE, IID_READER, IID_SCALER, IID_SOURCE, IID_STRINGS, IID_TURNER, Object, wanted};
 use crate::win::ole32::com::IID_IUNKNOWN;
 use crate::win::windowscodecs::scaler::State;
 use crate::win::windowscodecs::transform::Turning;
 
 /// 作ったときの面と、その IID。
-const MAIN: [(Face, [u8; 16]); 11] = [
+const MAIN: [(Face, [u8; 16]); 12] = [
     (Face::Factory, IID_FACTORY),
     (Face::Palette, IID_PALETTE),
     (Face::Bitmap, IID_BITMAP),
@@ -18,6 +18,7 @@ const MAIN: [(Face, [u8; 16]); 11] = [
     (Face::Decoder, IID_DECODER),
     (Face::Reader, IID_READER),
     (Face::Names, IID_STRINGS),
+    (Face::Info, IID_COMPONENT_INFO),
 ];
 
 /// 全ての面で: 自分の IID には自分が、IUnknown には必ず何かが答え、他の物の IID には答えない。
@@ -28,7 +29,13 @@ fn wic_faces_answer_themselves() {
     kani::assume(a < MAIN.len() && b < MAIN.len());
     let (face, _) = MAIN[a];
     let (_, iid) = MAIN[b];
-    assert_eq!(wanted(face, iid).ok(), Some((a == b).then_some(face)));
+    // 部品の情報の IID は、他の物では測っていないので止まる。
+    let apart = iid == IID_COMPONENT_INFO && face != Face::Info;
+    assert_eq!(wanted(face, iid).ok(), if apart { None } else { Some((a == b).then_some(face)) });
+    for asked in [IID_FORMAT_INFO, IID_FORMAT_INFO2] {
+        assert_eq!(wanted(face, asked).ok(), (face == Face::Info).then_some(Some(Face::FormatInfo)));
+    }
+    assert_eq!(wanted(face, IID_CODEC_INFO).ok(), (face == Face::Info).then_some(None));
     let factory = face == Face::Factory;
     assert_eq!(wanted(face, IID_IUNKNOWN).ok(), Some(Some(if factory || face == Face::Names { face } else { Face::Unknown })));
     assert_eq!(wanted(face, IID_COMPONENTS).ok(), Some(factory.then_some(Face::Factory)));
@@ -43,6 +50,6 @@ fn wic_faces_answer_themselves() {
     assert_eq!(wanted(frame, IID_FRAME).ok(), Some(Some(frame)));
     assert_eq!(wanted(frame, IID_SOURCE).ok(), Some(Some(frame)));
     assert_eq!(wanted(frame, IID_IUNKNOWN).ok(), Some(Some(Face::FrameUnknown(number))));
-    assert_eq!(wanted(frame, iid).ok(), Some(None));
+    assert_eq!(wanted(frame, iid).ok(), if iid == IID_COMPONENT_INFO { None } else { Some(None) });
     assert_eq!(wanted(face, IID_FRAME).ok(), Some(None));
 }

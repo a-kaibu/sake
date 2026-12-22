@@ -1,4 +1,4 @@
-//! 見出しを読んだ後の位置の試験。Windows の記録は guest/wicreach.golden で、ファイルの作り方は guest/wicreach.c と同じ。
+//! 見出しを読んだ後の位置の試験。Windows の記録は guest/wicreach.golden と guest/wicparts.golden で、ファイルの作り方は guest/wicmade.h と同じ。
 
 use super::super::tests::{guest_file, number};
 use crate::File;
@@ -77,8 +77,8 @@ fn made(name: &str, edge: usize) -> Vec<u8> {
 
 #[test]
 fn headers_are_read_as_windows() {
-    let golden = include_str!("../../../../../guest/wicreach.golden");
-    let mut lines = golden.lines().map(|line| line.trim_end_matches('\r')).take_while(|line| *line != "first");
+    let goldens = [include_str!("../../../../../guest/wicreach.golden"), include_str!("../../../../../guest/wicparts.golden")];
+    let mut lines = goldens.iter().flat_map(|golden| golden.lines()).map(|line| line.trim_end_matches('\r'));
     let mut count = 0;
     while let Some(line) = lines.next() {
         let (name, rest) = line.split_once(" edge=").unwrap();
@@ -87,7 +87,7 @@ fn headers_are_read_as_windows() {
         let mut place = || lines.next().and_then(|line| line.split_once(" at=")).map(|(_, at)| u64::from(number(at)));
         assert_eq!(place(), file.rest, "{line}");
         let ended = place();
-        assert_eq!(ended, if name.starts_with("jpeg-") { file.rest } else { file.scan.end }, "{line}");
+        assert_eq!(ended, if name.starts_with("jpeg-") { file.rest } else { file.scan.end.map(|end| end.first) }, "{line}");
         lines.next().unwrap();
         lines.next().unwrap();
         lines.next().unwrap();
@@ -102,7 +102,7 @@ fn places_never_go_back() {
     let whole = made("gif-second", 8193);
     for len in (60..whole.len()).step_by(97) {
         let Ok(file) = File::read(&whole[..len]) else { continue };
-        let places: Vec<u64> = file.scan.shots.iter().copied().chain(file.scan.end).collect();
+        let places: Vec<u64> = file.scan.shots.iter().copied().chain(file.scan.end.map(|end| end.first)).collect();
         assert!(places.is_sorted() && places.iter().all(|&place| place <= len as u64), "{len} {places:?}");
         assert_eq!(file.scan.shots.len(), file.pictures.len());
     }

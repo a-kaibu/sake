@@ -15,6 +15,7 @@ use super::decoder::{self, Decoding, IID_FRAME};
 use super::factory;
 use super::frame;
 use super::flow::{self, Tap};
+use super::info::{self, IID_CODEC_INFO, IID_COMPONENT_INFO, IID_FORMAT_INFO, IID_FORMAT_INFO2, Info};
 use super::names::{self, IID_STRINGS, Listing};
 use super::palette;
 use super::reader::{self, IID_READER, Reader};
@@ -98,6 +99,10 @@ pub(in crate::win) enum Face {
     Reader,
     /// メタデータの名前の IEnumString。
     Names,
+    /// IWICComponentInfo。
+    Info,
+    /// 画素の形式の IWICPixelFormatInfo と IWICPixelFormatInfo2。
+    FormatInfo,
 }
 
 /// WIC の物の種類と状態。
@@ -127,6 +132,8 @@ pub(in crate::win) enum Object {
     Reader(Reader),
     /// メタデータの名前の並び。
     Names(Listing),
+    /// 画素の形式の情報。
+    Info(&'static Info),
 }
 
 impl Object {
@@ -151,6 +158,7 @@ impl Object {
             Object::Decoder(_) => Face::Decoder,
             Object::Reader(_) => Face::Reader,
             Object::Names(_) => Face::Names,
+            Object::Info(_) => Face::Info,
         }
     }
 
@@ -172,7 +180,7 @@ impl Object {
                     Kind::Clipper
                 }
             }
-            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) => Kind::Filter,
+            Object::Factory | Object::Palette(_) | Object::Lock(_) | Object::Converter(_) | Object::Turner(_) | Object::Scaler(_) | Object::Stream(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => Kind::Filter,
         }
     }
 
@@ -185,7 +193,7 @@ impl Object {
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     fn holds(&self) -> Vec<u32> {
         match self {
-            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) => Vec::new(),
+            Object::Factory | Object::Palette(_) | Object::Stream(_) | Object::Decoder(_) | Object::Info(_) | Object::Scaler(State::New | State::Refused(_)) | Object::Clipper(None) => Vec::new(),
             Object::Bitmap(bitmap) => bitmap.holds(),
             Object::Lock(lock) => vec![lock.bitmap()],
             Object::Converter(converter) => converter.holds(),
@@ -193,7 +201,7 @@ impl Object {
             Object::Turner(turning) => turning.holds(),
             Object::Scaler(State::Ready(scaling)) => scaling.holds(),
             Object::Reader(reader) => vec![reader.source.owner],
-            Object::Names(listing) => vec![listing.source.owner],
+            Object::Names(listing) => if listing.copied { Vec::new() } else { vec![listing.source.owner] },
         }
     }
 }
@@ -364,6 +372,8 @@ const fn interface(face: Face) -> &'static Interface {
         Face::FrameUnknown(_) => &factory::WIC_UNKNOWN,
         Face::Reader => &reader::IWICMETADATAQUERYREADER,
         Face::Names => &names::IENUMSTRING,
+        Face::Info => &info::IWICCOMPONENTINFO,
+        Face::FormatInfo => &info::IWICPIXELFORMATINFO2,
     }
 }
 
@@ -391,7 +401,7 @@ fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> 
         IID_SOURCE => {
             return Ok(match main {
                 Face::Bitmap | Face::Converter | Face::Clipper | Face::Turner | Face::Scaler | Face::Frame(_) => Some(main),
-                Face::Factory | Face::Factory2 | Face::Unknown | Face::Palette | Face::Lock | Face::Stream | Face::Decoder | Face::FrameUnknown(_) | Face::Reader | Face::Names => None,
+                Face::Factory | Face::Factory2 | Face::Unknown | Face::Palette | Face::Lock | Face::Stream | Face::Decoder | Face::FrameUnknown(_) | Face::Reader | Face::Names | Face::Info | Face::FormatInfo => None,
             });
         }
         IID_PALETTE => Face::Palette,
@@ -405,6 +415,11 @@ fn wanted(main: Face, iid: [u8; 16]) -> Result<Option<Face>, WindowscodecsCase> 
         IID_READER => Face::Reader,
         IID_STRINGS => Face::Names,
         IID_FRAME => return Ok(if matches!(main, Face::Frame(_)) { Some(main) } else { None }),
+        // 部品の情報でない物は、どれもこの四つを尋ねて測っていない。
+        IID_COMPONENT_INFO | IID_FORMAT_INFO | IID_FORMAT_INFO2 | IID_CODEC_INFO if !matches!(main, Face::Info) => return Err(WindowscodecsCase::UnmeasuredInterface),
+        IID_COMPONENT_INFO => Face::Info,
+        IID_FORMAT_INFO | IID_FORMAT_INFO2 => return Ok(Some(Face::FormatInfo)),
+        IID_CODEC_INFO => return Ok(None),
         IID_WICSTREAM | IID_ISTREAM | IID_ISEQUENTIAL_STREAM => Face::Stream,
         _ => return Err(WindowscodecsCase::UnmeasuredInterface),
     };
@@ -520,7 +535,7 @@ pub(super) fn drop_reference(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static
                 Object::Lock(lock) => bitmap::unlock(ctx, api, &lock)?,
                 Object::Stream(number) => dropping.extend(flow::loosen(ctx, api, Tap::Inner(number))?),
                 Object::Decoder(decoding) => dropping.extend(decoder::discard(ctx, api, &decoding)?),
-                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) => {}
+                Object::Factory | Object::Palette(_) | Object::Converter(_) | Object::Clipper(_) | Object::Turner(_) | Object::Scaler(_) | Object::Reader(_) | Object::Names(_) | Object::Info(_) => {}
             }
         }
     }

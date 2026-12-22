@@ -14,7 +14,8 @@ use super::converter::Converter;
 use super::decoder;
 use super::file::{self, Purpose};
 use super::flow::{self, Flow};
-use super::format::{format_of, is_registered};
+use super::format::format_of;
+use super::info::{create_component_info, info_of};
 use super::objects::{Halt, Object, add_ref, face_of, given, hand_out, made, object, query_interface, read, read_many, release, retain, settled, write};
 use super::rules::{self, Locks, Refusal};
 use super::scaler::State;
@@ -38,7 +39,7 @@ macro_rules! factory_slots {
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromFilename", create_decoder_from_filename)),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateDecoderFromStream", create_decoder_from_stream)),
             Slot::Missing("IWICImagingFactory::CreateDecoderFromFileHandle"),
-            Slot::Missing("IWICImagingFactory::CreateComponentInfo"),
+            Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreateComponentInfo", create_component_info)),
             Slot::Missing("IWICImagingFactory::CreateDecoder"),
             Slot::Missing("IWICImagingFactory::CreateEncoder"),
             Slot::Api(api!(Windowscodecs, "IWICImagingFactory::CreatePalette", create_palette)),
@@ -136,7 +137,7 @@ pub(super) fn looked_up(ctx: &mut Ctx<'_, '_, Windowscodecs>, listed: Listed) ->
 pub(super) fn known_at(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, addr: Va) -> Result<Option<Format>, Halt> {
     let guid = read::<[u8; 16]>(ctx, addr)?;
     let known = format_of(guid);
-    if known.is_none() && is_registered(guid) {
+    if known.is_none() && info_of(guid).is_some() {
         return Err(unsupported(api, WindowscodecsCase::UnmeasuredFormat).into());
     }
     Ok(known)
@@ -182,7 +183,7 @@ fn fresh(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, out
 ///
 /// 篩型で絞らない: 番地はどの値でも (拒む)
 #[flux_rs::spec(fn(&Ctx<Windowscodecs>, &str, u32) -> Result<(), Halt>)]
-fn factory(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
+pub(super) fn factory(ctx: &Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<(), Halt> {
     if matches!(object(ctx, api, this)?, Object::Factory) { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) }
 }
 

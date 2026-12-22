@@ -1,0 +1,1361 @@
+null out
+  answer=0x80070057
+null section
+  answer=0x80070006 error=0x00000006
+  out=0x00000002
+event
+  answer=0x80070006 error=0x00000006
+  out=0x00000002
+bad section
+  answer=0x80070006 error=0x00000006
+  out=0x00000002
+invalid section
+  answer=0x80070057
+  out=0x00000002
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x00000000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2c7ec1136cccccccccccccccccccccccccccccccc5b80a5caef14395e83a8cdf2173c6186cccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000010
+      size=0x00000020
+      low=0x00000000
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000000
+  offset=0x00000000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2c7ec1136cccccccccccccccccccccccccccccccc0b30557a9fc4e90e33587da2c7ec1136cccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000000
+      size=0x00000010
+      low=0x00000000
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x0000000c
+  offset=0x00000000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2c7ec1136ccccccccccccccccccccccccccccccccc7ec11365b80a5caef14395e83a8cdf2cccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x0000000c
+      size=0x0000001c
+      low=0x00000000
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x0000000f
+  offset=0x00000000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2c7ec1136cccccccccccccccccccccccccccccccc365b80a5caef14395e83a8cdf2173c61cccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x0000000f
+      size=0x0000001f
+      low=0x00000000
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000011
+  offset=0x00000000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2c7ec1136cccccccccccccccccccccccccccccccc80a5caef14395e83a8cdf2173c6186abcccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000011
+      size=0x00000021
+      low=0x00000000
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000012
+  offset=0x00000000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2c7ec1136cccccccccccccccccccccccccccccccca5caef14395e83a8cdf2173c6186abd0cccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000012
+      size=0x00000022
+      low=0x00000000
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000014
+  offset=0x00000000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2c7ec1136ccccccccccccccccccccccccccccccccef14395e83a8cdf2173c6186abd0f51acccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000014
+      size=0x00000024
+      low=0x00000000
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000020
+  offset=0x00000000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2c7ec1136ccccccccccccccccccccccccccccccccabd0f51a3f6489aed3f81d42678cb1d6cccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000030
+      low=0x00000000
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x00000001
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =30557a9fc4e90e33587da2c7ec11365bcccccccccccccccccccccccccccccccc80a5caef14395e83a8cdf2173c6186abcccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000010
+      size=0x00000020
+      low=0x00000001
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x00000002
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =557a9fc4e90e33587da2c7ec11365b80cccccccccccccccccccccccccccccccca5caef14395e83a8cdf2173c6186abd0cccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000010
+      size=0x00000020
+      low=0x00000002
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x00000004
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =9fc4e90e33587da2c7ec11365b80a5caccccccccccccccccccccccccccccccccef14395e83a8cdf2173c6186abd0f51acccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000010
+      size=0x00000020
+      low=0x00000004
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x0000fffc
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =e7eef5fc030a11181f262d343b424950cccccccccccccccccccccccccccccccc575e656c737a81888f969da4abb2b9c0cccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000010
+      size=0x00000020
+      low=0x0000fffc
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x00010000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =030a11181f262d343b424950575e656ccccccccccccccccccccccccccccccccc737a81888f969da4abb2b9c0c7ced5dccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000010
+      size=0x00000020
+      low=0x00000000
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x00010004
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =1f262d343b424950575e656c737a8188cccccccccccccccccccccccccccccccc8f969da4abb2b9c0c7ced5dce3eaf1f8cccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000010
+      size=0x00000020
+      low=0x00000004
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x0001ffe0
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =65727f8c99a6b3c0cddae7f4010e1b28cccccccccccccccccccccccccccccccc35424f5c697683909daab7c4d1deebf8cccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000010
+      size=0x00000020
+      low=0x0000ffe0
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x0001ffe4
+  answer=0x80070005 error=0x00000005
+  out=0x00000002
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x0001fff0
+  answer=0x80070005 error=0x00000005
+  out=0x00000002
+width=0x00000004
+  height=0x00000002
+  stride=0x00000020
+  offset=0x0001ffd0
+  answer=0x80070005 error=0x00000005
+  out=0x00000002
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x00020000
+  answer=0x80070005 error=0x00000005
+  out=0x00000002
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x00030000
+  answer=0x80070005 error=0x00000005
+  out=0x00000002
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0xfffffff0
+  answer=0x80070005 error=0x00000005
+  out=0x00000002
+width=0x00000000
+  height=0x00000002
+  stride=0x00000010
+  offset=0x00000000
+  answer=0x80070057
+  out=0x00000002
+width=0x00000004
+  height=0x00000000
+  stride=0x00000010
+  offset=0x00000000
+  answer=0x80070057
+  out=0x00000002
+width=0x00000000
+  height=0x00000000
+  stride=0x00000000
+  offset=0x00000000
+  answer=0x80070057
+  out=0x00000002
+width=0x00000004
+  height=0x00002000
+  stride=0x00000010
+  offset=0x00000000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00002000
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x88982f8c
+     =cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000010
+      size=0x00020000
+      low=0x00000000
+    release=0x00000000
+width=0x00000004
+  height=0x00002001
+  stride=0x00000010
+  offset=0x00000000
+  answer=0x80070005 error=0x00000005
+  out=0x00000002
+width=0x00000004
+  height=0x80000000
+  stride=0x00000010
+  offset=0x00000000
+  answer=0x80070216
+  out=0x00000002
+width=0x80000000
+  height=0x00000002
+  stride=0x00000010
+  offset=0x00000000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x80000000
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x80070216
+     =cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x80070216
+    release=0x00000000
+width=0x00000004
+  height=0x10000000
+  stride=0x00000010
+  offset=0x00000000
+  answer=0x80070216
+  out=0x00000002
+width=0x00000004
+  height=0x0fffffff
+  stride=0x00000010
+  offset=0x00000000
+  answer=0x80070057 error=0x00000057
+  out=0x00000002
+width=0x00000004
+  height=0x20000000
+  stride=0x00000010
+  offset=0x00000000
+  answer=0x80070216
+  out=0x00000002
+width=0x00000001
+  height=0x00000001
+  stride=0x00000004
+  offset=0x0001fffc
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000001
+  h=0x00000001
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =d1deebf8cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000004
+      size=0x00000004
+      low=0x0000fffc
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x80000000
+  offset=0x00000000
+  answer=0x80070216
+  out=0x00000002
+width=0x00000004
+  height=0x00000001
+  stride=0x80000000
+  offset=0x00000000
+  answer=0x80070057 error=0x00000057
+  out=0x00000002
+width=0x00000004
+  height=0x00000001
+  stride=0x00020000
+  offset=0x00000000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000001
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2c7ec1136cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00020000
+      size=0x00000010
+      low=0x00000000
+    release=0x00000000
+width=0x00000004
+  height=0x00000001
+  stride=0x00020004
+  offset=0x00000000
+  answer=0x80070005 error=0x00000005
+  out=0x00000002
+width=0x00000004
+  height=0x00000002
+  stride=0x00000000
+  offset=0x00000004
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =9fc4e90e33587da2c7ec11365b80a5cacccccccccccccccccccccccccccccccc9fc4e90e33587da2c7ec11365b80a5cacccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000000
+      size=0x00000010
+      low=0x00000004
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000000
+  offset=0x00010000
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =030a11181f262d343b424950575e656ccccccccccccccccccccccccccccccccc030a11181f262d343b424950575e656ccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000000
+      size=0x00000010
+      low=0x00000000
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000000
+  offset=0x00010004
+  answer=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000004
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =1f262d343b424950575e656c737a8188cccccccccccccccccccccccccccccccc1f262d343b424950575e656c737a8188cccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000000
+      size=0x00000010
+      low=0x00000004
+    release=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000000
+  offset=0x00020000
+  answer=0x80070005 error=0x00000005
+  out=0x00000002
+width=0x00000004
+  height=0x00000002
+  stride=0x00000000
+  offset=0x00020004
+  answer=0x80070005 error=0x00000005
+  out=0x00000002
+width=0x00000004
+  height=0x00000002
+  stride=0x00000000
+  offset=0x00030000
+  answer=0x80070005 error=0x00000005
+  out=0x00000002
+width=0x00000004
+  height=0x00000001
+  stride=0xffffff00
+  offset=0x0000ffff
+  answer=0x80070216
+  out=0x00000002
+width=0x00000004
+  height=0x00000001
+  stride=0xffff0000
+  offset=0x0000ffff
+  answer=0x80070057 error=0x00000057
+  out=0x00000002
+width=0x00000004
+  height=0x00000001
+  stride=0xffff0001
+  offset=0x0000ffff
+  answer=0x80070216
+  out=0x00000002
+width=0x00000004
+  height=0x00000001
+  stride=0xffff0002
+  offset=0x0000ffff
+  answer=0x80070216
+  out=0x00000002
+width=0x00000004
+  height=0x00000001
+  stride=0xffffffff
+  offset=0x00000001
+  answer=0x80070216
+  out=0x00000002
+width=0x00000004
+  height=0x00000001
+  stride=0xffffffff
+  offset=0x00000000
+  answer=0x80070057 error=0x00000057
+  out=0x00000002
+width=0x00000004
+  height=0x00000001
+  stride=0x80000000
+  offset=0x00030000
+  answer=0x80070057 error=0x00000057
+  out=0x00000002
+formats
+bw=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=bw
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0bccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccabcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000021
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+gray2=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=gray2
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0bccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccabcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000021
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+gray4=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=gray4
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccabd0cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000022
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+gray8=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=gray8
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b3055ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccabd0f5cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000023
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+gray16=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=gray16
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4ccccccccccccccccccccccccccccccccccccccccccccccccccccabd0f51a3f64cccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000026
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+bgr555=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=bgr555
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4ccccccccccccccccccccccccccccccccccccccccccccccccccccabd0f51a3f64cccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000026
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+bgr565=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=bgr565
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4ccccccccccccccccccccccccccccccccccccccccccccccccccccabd0f51a3f64cccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000026
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+bgr24=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=bgr24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33ccccccccccccccccccccccccccccccccccccccccccccccabd0f51a3f6489aed3cccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000029
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+rgb24=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=rgb24
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33ccccccccccccccccccccccccccccccccccccccccccccccabd0f51a3f6489aed3cccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000029
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+bgr32=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=bgr32
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2ccccccccccccccccccccccccccccccccccccccccabd0f51a3f6489aed3f81d42cccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x0000002c
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+bgra=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=bgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2ccccccccccccccccccccccccccccccccccccccccabd0f51a3f6489aed3f81d42cccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x0000002c
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+pbgra=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=pbgra
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2ccccccccccccccccccccccccccccccccccccccccabd0f51a3f6489aed3f81d42cccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x0000002c
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+rgb32=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=rgb32
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2ccccccccccccccccccccccccccccccccccccccccabd0f51a3f6489aed3f81d42cccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x0000002c
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+rgba=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=rgba
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2ccccccccccccccccccccccccccccccccccccccccabd0f51a3f6489aed3f81d42cccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x0000002c
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+prgba=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=prgba
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2ccccccccccccccccccccccccccccccccccccccccabd0f51a3f6489aed3f81d42cccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x0000002c
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+rgb48=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=rgb48
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2c7ec11365b80ccccccccccccccccccccccccccccabd0f51a3f6489aed3f81d42678cb1d6fb20cccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000032
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+rgba64=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=rgba64
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2c7ec11365b80a5caef14395eccccccccccccccccabd0f51a3f6489aed3f81d42678cb1d6fb20456a8fb4d9fecccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000038
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+cmyk=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=cmyk
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30557a9fc4e90e33587da2ccccccccccccccccccccccccccccccccccccccccabd0f51a3f6489aed3f81d42cccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x0000002c
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+alpha8=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=alpha8
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b3055ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccabd0f5cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000023
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+idx1=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=idx1
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0bccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccabcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000021
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+idx2=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=idx2
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0bccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccabcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000021
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+idx4=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=idx4
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b30ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccabd0cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000022
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+idx8=0x00000000 error=0x00000000
+  out=0x00000001
+    
+  size=0x00000000
+  w=0x00000003
+  h=0x00000002
+  format=0x00000000
+  is=idx8
+  resolution=0x00000000
+  x.low=0x00000000
+  x.high=0x40580000
+  y.low=0x00000000
+  y.high=0x40580000
+    references=0x00000001
+    pixels=0x00000000
+     =0b3055ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccabd0f5cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+    read lock=0x00000000
+      stride=0x00000020
+      size=0x00000023
+      low=0x00000000
+  odd stride=0x00000000 error=0x00000000
+width=0x00000004
+  height=0x00000002
+  stride=0x00000010
+  offset=0x00000000
+  answer=0x88982f50 error=0x00000000
+  out=0x00000002
+orders
+  size and format=0x80070057
+  overflow and format=0x88982f50
+  span and format=0x88982f50
+  format again=0x88982f50
+  section and format=0x88982f50
+  invalid and format=0x80070057
+  overflow and section=0x80070216
+  size and section=0x80070057
+  huge and section=0x80070006 error=0x00000006
+  access and size=0x80070057
+  access and section=0x80070057
+  access and overflow=0x80070057
+  access and format=0x88982f50
+  out=0x00000002
+  too large=0x80000000
+protect=0x00000002
+  plain=0x00000000 error=0x00000000
+    out=0x00000001
+  wanted=0x00000000
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000001
+    answer=0x00000000 error=0x00000000
+    out=0x00000001
+    read=0x00000000
+    write=0x80070005
+  wanted=0x00000002
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000004
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000006
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000008
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000010
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x000f001f
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x80000000
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x40000000
+    answer=0x80070057
+    out=0x00000002
+  wanted=0xc0000000
+    answer=0x80070057
+    out=0x00000002
+  wanted=0xffffffff
+    answer=0x80070057
+    out=0x00000002
+protect=0x00000004
+  plain=0x00000000 error=0x00000000
+    out=0x00000001
+  wanted=0x00000000
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000001
+    answer=0x00000000 error=0x00000000
+    out=0x00000001
+    read=0x00000000
+    write=0x80070005
+  wanted=0x00000002
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000004
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000006
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000008
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000010
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x000f001f
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x80000000
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x40000000
+    answer=0x80070057
+    out=0x00000002
+  wanted=0xc0000000
+    answer=0x80070057
+    out=0x00000002
+  wanted=0xffffffff
+    answer=0x80070057
+    out=0x00000002
+protect=0x00000008
+  plain=0x00000000 error=0x00000000
+    out=0x00000001
+  wanted=0x00000000
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000001
+    answer=0x00000000 error=0x00000000
+    out=0x00000001
+    read=0x00000000
+    write=0x80070005
+  wanted=0x00000002
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000004
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000006
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000008
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x00000010
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x000f001f
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x80000000
+    answer=0x80070057
+    out=0x00000002
+  wanted=0x40000000
+    answer=0x80070057
+    out=0x00000002
+  wanted=0xc0000000
+    answer=0x80070057
+    out=0x00000002
+  wanted=0xffffffff
+    answer=0x80070057
+    out=0x00000002
+shared
+  answer=0x00000000 error=0x00000000
+  seen=0x0000005a
+  write lock=0x80070005
+  resolution=0x00000000
+  palette=0x00000000
+  closed=0x00000001
+  still=0x00000077
+  release=0x00000000

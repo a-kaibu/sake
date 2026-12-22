@@ -74,8 +74,40 @@ pub(super) fn blocks(len: usize, head: usize) -> u64 {
 pub struct Scan {
     /// 番目の絵の見出しまでを読んだ後の位置。
     pub shots: Vec<u64>,
-    /// 終わりの印までを読んだ後の位置。印で終わらず、位置を測っていない作りなら `None`。
-    pub end: Option<u64>,
+    /// 絵の後。壊れた絵で終わり、位置を測っていない作りなら `None`。
+    pub end: Option<Ending>,
+}
+
+/// GIF の絵の後の終わり方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ending {
+    /// 終わり方。
+    pub close: Close,
+    /// 絵から続けて、終わりまでを読んだ後の位置。
+    pub first: u64,
+    /// 読み直しを始める、終わりの絵の見出しの後。
+    pub back: u64,
+    /// そこから読み直して、終わりまでを読んだ後の位置。
+    pub again: u64,
+}
+
+/// GIF の絵の後にある物。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Close {
+    /// 終わりの印。
+    Trailer,
+    /// 区画の印でないバイト。
+    Broken,
+    /// ファイルの終わり。
+    Cut,
+}
+
+/// 拡張の区画の後にある物。
+enum Gap {
+    /// 絵。
+    Shot,
+    /// 絵の終わり。
+    Close(Close),
 }
 
 /// GIF を読む [`BLOCK`] バイトの置き場。
@@ -154,6 +186,41 @@ impl Window {
         }
     }
 
+    /// 拡張の区画を飛ばして、次の絵か終わりの印を使う。
+    ///
+    /// # 契約
+    /// - 後: 次に使うのは印の後のバイト @test(headers_are_read_as_windows)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(&mut Self, &[u8]) -> Gap)]
+    fn gap(&mut self, data: &[u8]) -> Gap {
+        loop {
+            match data.get(self.used(1)).copied() {
+                Some(0) => {}
+                Some(0x21) => {
+                    let label = data.get(self.used(1)).copied();
+                    if label == Some(0xf9) {
+                        self.jump(5);
+                    } else {
+                        let body = data.get(self.at..).unwrap_or(&[]);
+                        let repeats = label.is_some_and(|label| super::gif::loops(label, body).is_some());
+                        if label == Some(0xff) && body.first() == Some(&11) {
+                            // 名前の長さが 11 の応用は、名前を読む。
+                            self.used(1);
+                            self.used(11);
+                        }
+                        self.pass(data, repeats);
+                    }
+                }
+                Some(0x2c) => return Gap::Shot,
+                Some(0x3b) => return Gap::Close(Close::Trailer),
+                Some(_) => return Gap::Close(Close::Broken),
+                None => return Gap::Close(Close::Cut),
+            }
+        }
+    }
+
     /// 流れの位置。
     ///
     /// # 契約
@@ -176,43 +243,29 @@ impl Scan {
     /// 篩型で絞らない: ファイルはどのバイト列でも
     #[flux_rs::spec(fn(&[u8], usize) -> Self)]
     pub(super) fn of_gif(data: &[u8], count: usize) -> Scan {
-        let byte = |at: usize| data.get(at).copied();
         let mut window = Window { len: data.len(), at: 0, end: 0 };
         let mut scan = Scan::default();
         window.used(13);
-        window.table(byte(10).unwrap_or(0));
-        let ended = loop {
-            let mark = window.used(1);
-            match byte(mark) {
-                Some(0) => {}
-                Some(0x21) => {
-                    let label = byte(window.used(1));
-                    if label == Some(0xf9) {
-                        window.jump(5);
-                    } else {
-                        let body = data.get(window.at..).unwrap_or(&[]);
-                        let repeats = label.is_some_and(|label| super::gif::loops(label, body).is_some());
-                        if label == Some(0xff) && body.first() == Some(&11) {
-                            // 名前の長さが 11 の応用は、名前を読む。
-                            window.used(1);
-                            window.used(11);
-                        }
-                        window.pass(data, repeats);
-                    }
-                }
-                Some(0x2c) if scan.shots.len() < count => {
+        window.table(data.get(10).copied().unwrap_or(0));
+        let mut back = 0;
+        let close = loop {
+            match window.gap(data) {
+                Gap::Shot if scan.shots.len() < count => {
                     let head = window.used(9);
-                    window.table(byte(head.saturating_add(8)).unwrap_or(0));
+                    window.table(data.get(head.saturating_add(8)).copied().unwrap_or(0));
                     window.used(1);
+                    back = window.at;
                     scan.shots.push(window.place());
                     window.pass(data, false);
                 }
-                mark => break mark == Some(0x3b),
+                Gap::Shot => return scan,
+                Gap::Close(close) => break close,
             }
         };
-        if ended || window.end == window.len {
-            scan.end = Some(window.place());
-        }
+        let mut anew = Window { len: data.len(), at: back, end: back };
+        anew.pass(data, false);
+        anew.gap(data);
+        scan.end = Some(Ending { close, first: window.place(), back: u64::try_from(back).unwrap_or(u64::MAX), again: anew.place() });
         scan
     }
 }

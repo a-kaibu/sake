@@ -20,7 +20,7 @@ use crate::{Format, Palette, Size};
 
 pub use self::jpeg::{Groups, Reading, Shrink};
 pub use self::meta::{Answer, Block, Entry, Found, Item, Kind, Meta, Miss, Name, Place, Value};
-pub use self::reach::{Extras, Reads, Scan};
+pub use self::reach::{Close, Ending, Extras, Reads, Scan};
 
 /// 絵のファイルの入れ物。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

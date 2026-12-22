@@ -9,7 +9,7 @@
 
 use std::rc::Rc;
 
-use sake_image::{Container, Picture, Reading, Reads, Rect, Shrink};
+use sake_image::{Close, Container, Picture, Reading, Reads, Rect, Shrink};
 
 use super::Windowscodecs;
 use super::cases::WindowscodecsCase;
@@ -339,42 +339,102 @@ pub(super) fn settle<'c>(ctx: &'c mut Ctx<'_, '_, Windowscodecs>, api: &'static 
     if let Object::Decoder(decoding) = object_mut(ctx, api, this)? { Ok(decoding) } else { Err(unsupported(api, WindowscodecsCase::NotWicObject)) }
 }
 
-/// GIF の `upto` 番目 (1 から) の絵の見出しまで、絵の数より多ければ終わりの印まで、流れを読み進める。`counts` は絵の数を数えるためか。
+/// GIF を読み進めた所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Scanned {
+    /// 番目 (1 から) の絵の見出しまで。
+    Upto(usize),
+    /// 無い絵を探して終わりまで。次に探すか数えるときは、終わりの絵の後から読み直す。
+    Missed,
+    /// 終わりまで。もう読まない。
+    Whole,
+}
+
+/// GIF の `upto` 番目 (1 から) の絵の見出しまで、絵の数より多ければ終わりまで、流れを読み進める。`counts` は絵の数を数えるためか。
 ///
 /// # 契約
-/// - 拒む: 流れの位置か中身が、前に読んだときと違えば `ChangedFile` で止まる
-/// - 後: 前に読んだ所より先のときだけ流れが進む。無い絵を探した後に数えると、流れの位置は読み手だけが知る所になる @test(sake::guests wicreach::the_default_host_matches_windows)
+/// - 拒む: 数えるためでなく無い絵を探したときは [`beyond`]。流れの位置か中身が、前に読んだときと違えば `ChangedFile` で止まる
+/// - 後: 前に読んだ所より先のときだけ流れが進む。無い絵を探した後は一度だけ、印の無いファイルでは毎回、終わりの絵の後から読み直す @test(sake::guests wicreach::the_default_host_matches_windows) @test(sake::guests wicrecount::the_default_host_matches_windows) @test(sake::guests wicphantom::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — 流れを読んだ後で止まる
+/// - 失敗: 変えうる ctx — 流れを読んだ後で断る
 ///
-/// 篩型で絞らない: 番目はどの値でも (終わりの印に収める)
+/// 篩型で絞らない: 番目はどの値でも (終わりに収める)
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, usize, bool) -> Result<(), Halt>)]
 pub(super) fn scanned(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, upto: usize, counts: bool) -> Result<(), Halt> {
     let decoding = settle(ctx, api, this)?;
     if decoding.file.container != Container::Gif {
         return Ok(());
     }
-    let (tap, reader, scan) = (decoding.tap, decoding.reader, &decoding.file.scan);
-    let len = u64::try_from(decoding.data.len()).unwrap_or(u64::MAX);
-    let last = scan.shots.len().saturating_add(1);
-    let (upto, before) = (upto.min(last), decoding.scanned);
-    let place = |at: usize| if at == last { scan.end } else { at.checked_sub(1).and_then(|at| scan.shots.get(at)).copied() };
-    let (from, to) = (place(before), place(upto));
-    let recounts = counts && before == last && !decoding.counted && to != Some(len);
-    decoding.scanned = before.max(upto);
-    decoding.counted |= counts;
-    if recounts {
-        return flow::cast_off(ctx, api, tap, reader);
+    let (tap, reader, before, scan) = (decoding.tap, decoding.reader, decoding.scanned, &decoding.file.scan);
+    let place = |at: usize| at.checked_sub(1).and_then(|at| scan.shots.get(at)).copied();
+    let (count, end) = (scan.shots.len(), scan.end);
+    if upto <= count {
+        let Scanned::Upto(at) = before else { return Ok(()) };
+        if upto > at {
+            let (from, to) = (place(at), place(upto));
+            decoding.scanned = Scanned::Upto(upto);
+            went_to(ctx, api, this, from.zip(to))?;
+        }
+        return Ok(());
     }
-    if upto <= before || from == to {
+    let next = match before {
+        Scanned::Whole => return if counts { Ok(()) } else { Err(Refusal::FrameMissing.into()) },
+        Scanned::Upto(_) if !counts => Scanned::Missed,
+        Scanned::Upto(_) | Scanned::Missed => Scanned::Whole,
+    };
+    let Some(end) = end else {
+        decoding.scanned = Scanned::Whole;
+        flow::cast_off(ctx, api, tap, reader)?;
+        return if counts { Ok(()) } else { Err(unsupported(api, WindowscodecsCase::UnmeasuredFile).into()) };
+    };
+    let passed = matches!(before, Scanned::Upto(at) if at < count);
+    let from = if let Scanned::Upto(at) = before { place(at) } else { None };
+    decoding.scanned = if end.close == Close::Cut { Scanned::Missed } else { next };
+    match before {
+        Scanned::Upto(_) => went_to(ctx, api, this, from.zip(Some(end.first)))?,
+        Scanned::Missed | Scanned::Whole => {
+            again(ctx, api, this, end.back, end.again)?;
+            let left = flow::spot(ctx, api, tap)?;
+            settle(ctx, api, this)?.left = left;
+        }
+    }
+    if counts { Ok(()) } else { Err(beyond(api, end.close, passed)) }
+}
+
+/// 数える前の GIF で、無い絵を探した答え。`passed` は、探す途中でまだ読んでいない絵を通ったか。
+///
+/// # 契約
+/// - 後: ファイルの終わりは STREAMREAD。絵を通らなければ FRAMEMISSING、通れば印でないバイトは BADIMAGE で、終わりの印は (Windows が中身の無い絵を返す) `EmptyFrame` で止まる @test(sake::guests wicphantom::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 列挙の値だけ
+#[flux_rs::spec(fn(&str, Close, bool) -> Halt)]
+fn beyond(api: &'static str, close: Close, passed: bool) -> Halt {
+    match (close, passed) {
+        (Close::Cut, _) => Refusal::StreamRead.into(),
+        (Close::Trailer | Close::Broken, false) => Refusal::FrameMissing.into(),
+        (Close::Broken, true) => Refusal::BadImage.into(),
+        (Close::Trailer, true) => unsupported(api, WindowscodecsCase::EmptyFrame).into(),
+    }
+}
+
+/// 流れを、前に読み終えた `from` から `to` まで読み進める。
+///
+/// # 契約
+/// - 拒む: 流れの位置か中身が、前に読んだときと違えば `ChangedFile` で止まる
+/// - 後: 二つの位置が同じなら何も読まない @test(sake::guests wicreach::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 流れを読んだ後で止まる
+///
+/// 篩型で絞らない: 位置はどの値でも (ファイルに収める)
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, Option<(u64, u64)>) -> Result<(), Halt>)]
+fn went_to(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, range: Option<(u64, u64)>) -> Result<(), Halt> {
+    let (from, to) = range.ok_or(state("絵の見出しの位置"))?;
+    if from == to {
         return Ok(());
     }
     unmoved(ctx, api, this)?;
-    match (from, to) {
-        (Some(from), Some(to)) => again(ctx, api, this, from, to)?,
-        _ => flow::cast_off(ctx, api, tap, reader)?,
-    }
-    let left = flow::spot(ctx, api, tap)?;
+    again(ctx, api, this, from, to)?;
+    let left = flow::spot(ctx, api, held(ctx, api, this)?.tap)?;
     settle(ctx, api, this)?.left = left;
     Ok(())
 }

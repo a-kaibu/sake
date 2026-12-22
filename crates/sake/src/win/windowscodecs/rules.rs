@@ -68,6 +68,10 @@ pub(super) enum Refusal {
     RootOnly,
     /// WINCODEC_ERR_INVALIDQUERYCHARACTER。
     InvalidQueryCharacter,
+    /// WINCODEC_ERR_UNSUPPORTEDVERSION。
+    UnsupportedVersion,
+    /// ERROR_INSUFFICIENT_BUFFER の HRESULT。
+    ShortBuffer,
     /// DISP_E_TYPEMISMATCH。
     TypeMismatch,
     /// DISP_E_OVERFLOW。
@@ -126,6 +130,8 @@ impl Refusal {
             Refusal::UnexpectedMetadata => 0x8898_2F91,
             Refusal::RootOnly => 0x8898_2F92,
             Refusal::InvalidQueryCharacter => 0x8898_2F93,
+            Refusal::UnsupportedVersion => 0x8898_2F0B,
+            Refusal::ShortBuffer => of_windows(122),
             Refusal::TypeMismatch => 0x8002_0005,
             Refusal::TypeOverflow => 0x8002_000A,
         }

@@ -120,7 +120,7 @@ impl Converter {
 
 /// Initialize の、形式の他の引数。
 #[derive(Clone, Copy, Debug)]
-struct Asked {
+pub(super) struct Asked {
     /// WICBitmapDitherType。
     dither: u32,
     /// パレットの物 (NULL なら 0)。
@@ -130,6 +130,9 @@ struct Asked {
     /// WICBitmapPaletteType。
     kind: u32,
 }
+
+/// WICConvertBitmapSource の引数: ディザもしきい値も無く、索引の形式へは絵の色から選んだパレットを使う。
+pub(super) const CHOSEN: Asked = Asked { dither: 0, palette: 0, threshold: 0.0, kind: 1 };
 
 /// IWICFormatConverter::Initialize。
 ///
@@ -143,7 +146,7 @@ struct Asked {
 #[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, (u32, u32, Va, u32, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither, palette, low, high, kind): (u32, u32, Va, u32, u32, u32, u32, u32)) -> Result<Reply, End> {
     let threshold = f64::from_bits(u64::from(low) | u64::from(high).wrapping_shl(32));
-    settled(initialized(ctx, this, under, format, Asked { dither, palette, threshold, kind }))
+    settled(initialized(ctx, "IWICFormatConverter::Initialize", this, under, format, Asked { dither, palette, threshold, kind }))
 }
 
 /// [`initialize`] の中身。
@@ -155,10 +158,9 @@ fn initialize(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, under, format, dither
 /// - 失敗: 変えうる ctx — 源の参照を増やした後で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, u32, u32, Va, Asked) -> Result<(), Halt>)]
-fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, format: Va, asked: Asked) -> Result<(), Halt> {
-    const API: &str = "IWICFormatConverter::Initialize";
-    let Object::Converter(state) = object(ctx, API, this)? else { return Err(unsupported(API, WindowscodecsCase::NotWicObject).into()) };
+#[flux_rs::spec(fn(&mut Ctx<Windowscodecs>, &str, u32, u32, Va, Asked) -> Result<(), Halt>)]
+pub(super) fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32, under: u32, format: Va, asked: Asked) -> Result<(), Halt> {
+    let Object::Converter(state) = object(ctx, api, this)? else { return Err(unsupported(api, WindowscodecsCase::NotWicObject).into()) };
     if matches!(state, Converter::Broken(_) | Converter::Ready(_)) {
         return Err(Refusal::WrongState.into());
     }
@@ -166,29 +168,29 @@ fn initialized(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, under: u32, form
     if !(0.0..=100.0).contains(&asked.threshold) {
         return Err(Refusal::InvalidArgument.into());
     }
-    if let Err(refused) = source::outside(ctx, API, under) {
+    if let Err(refused) = source::outside(ctx, api, under) {
         if matches!(refused, Halt::Answer(_)) {
-            retain(ctx, API, under)?;
-            *object_mut(ctx, API, this)? = Object::Converter(Converter::Refused(under));
+            retain(ctx, api, under)?;
+            *object_mut(ctx, api, this)? = Object::Converter(Converter::Refused(under));
         }
         return Err(refused);
     }
-    let next = match prepared(ctx, API, under, format, asked) {
+    let next = match prepared(ctx, api, under, format, asked) {
         Ok(ready) => Converter::Ready(ready),
         Err(Halt::End(end)) => return Err(end.into()),
         Err(refused @ Halt::Answer(_)) => {
             let broken = Converter::Broken(under);
             for held in broken.holds() {
-                retain(ctx, API, held)?;
+                retain(ctx, api, held)?;
             }
-            *object_mut(ctx, API, this)? = Object::Converter(broken);
+            *object_mut(ctx, api, this)? = Object::Converter(broken);
             return Err(refused);
         }
     };
     for held in next.holds() {
-        retain(ctx, API, held)?;
+        retain(ctx, api, held)?;
     }
-    *object_mut(ctx, API, this)? = Object::Converter(next);
+    *object_mut(ctx, api, this)? = Object::Converter(next);
     Ok(())
 }
 

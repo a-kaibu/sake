@@ -454,7 +454,7 @@ fn get_enumerator(ctx: &mut Ctx<'_, '_, Windowscodecs>, (this, out): (u32, Va)) 
     let source = reader_at(ctx, API, this)?.source;
     settled(given(out).and_then(|()| {
         retain(ctx, API, source.owner)?;
-        hand_out(ctx, Object::Names(Listing { source, at: 0 }), out)
+        hand_out(ctx, Object::Names(Listing { source, at: 0, copied: false }), out)
     }))
 }
 

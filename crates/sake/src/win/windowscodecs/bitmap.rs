@@ -6,6 +6,7 @@
 //! - 書く据え付けは一つだけで、その間は CopyPixels も断る。ただし [`Pixels::View`] の CopyPixels は源を読むので断らない。
 //! - 始まりがバイトの途中の据え付けと [`Pixels::View`] の据え付けは別のブロックに写しを作る。書く据え付けなら、外すときに
 //!   ビットマップの画素へ書き戻す ([`Pixels::View`] の書き込みは捨てる)。
+//! - WICCreateBitmapFromSection のビットマップ ([`Pixels::Section`]) は、共有メモリの読むだけの見え方を画素にする。
 
 use sake_image::{Format, Palette, Rect, Size};
 
@@ -76,6 +77,13 @@ pub(super) enum Pixels {
     Pending(u32),
     /// 毎回読む源 (参照を一つ持つ)。
     View(u32),
+    /// 共有メモリの見え方の中 (読むだけ)。
+    Section {
+        /// 画素。
+        held: Held,
+        /// 見え方の先頭。
+        view: u32,
+    },
 }
 
 /// ビットマップ。
@@ -105,7 +113,7 @@ impl Bitmap {
     #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
     pub(super) fn holds(&self) -> Vec<u32> {
         match self.pixels {
-            Pixels::Held(_) => Vec::new(),
+            Pixels::Held(_) | Pixels::Section { .. } => Vec::new(),
             Pixels::Pending(source) | Pixels::View(source) => vec![source],
         }
     }
@@ -252,7 +260,7 @@ pub(super) fn rows(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this
 fn loaded(ctx: &mut Ctx<'_, '_, Windowscodecs>, api: &'static str, this: u32) -> Result<Held, Halt> {
     load(ctx, api, this)?;
     match bitmap_at(ctx, api, this)?.pixels {
-        Pixels::Held(held) => Ok(held),
+        Pixels::Held(held) | Pixels::Section { held, .. } => Ok(held),
         Pixels::Pending(_) | Pixels::View(_) => Err(state("ビットマップの画素").into()),
     }
 }
@@ -361,6 +369,7 @@ pub(super) fn held(ctx: &mut Ctx<'_, '_, Windowscodecs>, stride: u32, bytes: u64
 pub(super) fn discard(ctx: &mut Ctx<'_, '_, Windowscodecs>, bitmap: &Bitmap) -> Result<(), End> {
     match bitmap.pixels {
         Pixels::Held(held) => returned(ctx, held.at),
+        Pixels::Section { view, .. } => needs::unmap(ctx, view),
         Pixels::Pending(_) | Pixels::View(_) => Ok(()),
     }
 }
@@ -433,7 +442,7 @@ fn written_back(ctx: &mut Ctx<'_, '_, Windowscodecs>, lock: &Lock, rect: Rect, h
 ///
 /// # 契約
 /// - 拒む: ビットマップでない物なら `End`。矩形を読めないか出力先に書けなければ access violation
-/// - 後: 出力先の NULL と読み書きの旗の無い語は E_INVALIDARG、矩形は CopyPixels と同じ規則、書く据え付けか書こうとする据え付けがあれば WINCODEC_ERR_ALREADYLOCKED。他は据え付けの物を書いて S_OK @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows) @kani(wic_locks_exclude_writers)
+/// - 後: 出力先の NULL と読み書きの旗の無い語は E_INVALIDARG、矩形は CopyPixels と同じ規則、書く据え付けか書こうとする据え付けがあれば WINCODEC_ERR_ALREADYLOCKED。共有メモリのビットマップを書く据え付けは E_ACCESSDENIED。他は据え付けの物を書いて S_OK @test(sake::guests wicsection::the_default_host_matches_windows) @test(sake::guests wicbitmap::the_default_host_matches_windows) @test(sake::guests wicwrap::the_default_host_matches_windows) @kani(wic_locks_exclude_writers)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 据え付けた後で書けずに止まる
 ///
@@ -464,15 +473,18 @@ fn locked(ctx: &mut Ctx<'_, '_, Windowscodecs>, this: u32, rect: Va, flags: u32,
     let rect = rules::inside(source::words_at(ctx, rect, size)?, size)?;
     let locks = bitmap_at(ctx, API, this)?.locks.locked(access)?;
     load(ctx, API, this)?;
+    if access.write && matches!(bitmap_at(ctx, API, this)?.pixels, Pixels::Section { .. }) {
+        return Err(Refusal::AccessDenied.into());
+    }
     let row = format.row_bytes(rect.size.width);
     let first = u64::from(rect.x).wrapping_mul(u64::from(format.bits()));
     let lock = match bitmap_at(ctx, API, this)?.pixels {
-        Pixels::Held(held) if first % 8 == 0 => {
+        Pixels::Held(held) | Pixels::Section { held, .. } if first % 8 == 0 => {
             let across = u32::try_from(first / 8).map_err(|_| Refusal::ValueOverflow)?;
             let bytes = u32::try_from(rules::span(row, held.stride, rect.size.height)).map_err(|_| Refusal::ValueOverflow)?;
             Lock { bitmap: this, size: rect.size, format, stride: held.stride, at: row_at(held, rect.y).wrapping_add(across), bytes, place: Place::Inside }
         }
-        Pixels::Held(_) | Pixels::Pending(_) | Pixels::View(_) => {
+        Pixels::Held(_) | Pixels::Section { .. } | Pixels::Pending(_) | Pixels::View(_) => {
             let read = source::rows(ctx, API, this, rect)?;
             let block = placed(ctx, format, rect.size)?;
             let row = source::row_len(format, rect.size.width)?;
