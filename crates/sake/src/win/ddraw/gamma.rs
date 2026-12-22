@@ -16,19 +16,24 @@ const RAMP_LEN: u32 = 0x600;
 /// 明るさを変えない表。
 ///
 /// # 契約
-/// - 後: 三つの色のどれも、番号 `n` の語が `n * 0x101` @test(sake::guests ddgamma::the_default_host_matches_windows)
+/// - 後: 番目 `at` が [`level`] の [`RAMP_LEN`] バイト @test(sake::guests ddgamma::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数が無い
 #[flux_rs::spec(fn() -> Vec<u8>)]
 fn identity() -> Vec<u8> {
-    let mut bytes = Vec::new();
-    for _ in 0..3 {
-        for level in 0..=u8::MAX {
-            // 上と下のバイトが同じ語。
-            bytes.extend([level, level]);
-        }
-    }
-    bytes
+    (0..RAMP_LEN).map(level).collect()
+}
+
+/// 明るさを変えない表の `at` 番目のバイト。
+///
+/// # 契約
+/// - 後: 三つの色のどれも、番号 `n` の語が `n * 0x101` になるバイト (上と下のバイトが `n`) @kani(ddraw_identity_ramp)
+///
+/// 篩型で絞らない: 番目はどの値でも (割るだけ)
+#[flux_rs::spec(fn(u32) -> u8)]
+pub(super) const fn level(at: u32) -> u8 {
+    let [level, ..] = (at >> 1).to_le_bytes();
+    level
 }
 
 /// 面 `this` が、旗 `flags` で表を扱えるか。

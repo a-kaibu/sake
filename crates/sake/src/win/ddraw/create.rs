@@ -4,6 +4,9 @@
 //! guest/ddmips.golden・guest/dddepth.golden と、決まった乱数の組の guest/ddmany.golden) で確かめる。実機は一つの記述に
 //! いくつも誤りがあるときに返すエラーが決まっているので、検査の順も規則のうちである。
 
+#[cfg(kani)]
+mod proofs;
+
 use super::api::{
     DDERR_INVALIDCAPS, DDERR_INVALIDPARAMS, DDERR_INVALIDPIXELFORMAT, DDERR_NOCOLORKEYHW, DDERR_NOEXCLUSIVEMODE, DDSD_BACKBUFFERCOUNT, DDSD_HEIGHT, DDSD_PIXELFORMAT, DDSD_WIDTH, E_NOTIMPL,
 };

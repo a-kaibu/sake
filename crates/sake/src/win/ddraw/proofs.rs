@@ -1,5 +1,29 @@
 //! DirectDraw の色のキー・転送の縮尺と重なり・Lock の矩形・色表・画素の形式の検査と、モードの列挙の旗の性質。呼び出しとメモリ転送全体ではなく docs/proofs.tsv の範囲。
 
+use super::faces::{DrawVersion, SurfaceVersion};
+use super::plane::Format;
+
+/// 任意の DirectDraw の版。
+pub(super) fn any_draw() -> DrawVersion {
+    match kani::any::<u8>() {
+        0 => DrawVersion::First,
+        1 => DrawVersion::Second,
+        2 => DrawVersion::Fourth,
+        _other => DrawVersion::Seventh,
+    }
+}
+
+/// 任意の面の版。
+fn any_surface() -> SurfaceVersion {
+    match kani::any::<u8>() {
+        0 => SurfaceVersion::First,
+        1 => SurfaceVersion::Second,
+        2 => SurfaceVersion::Third,
+        3 => SurfaceVersion::Fourth,
+        _other => SurfaceVersion::Seventh,
+    }
+}
+
 /// WAIT の有無、転送元・宛先の全指定、転送元のキーの有無と値。記録と同じ数値で照合する。
 #[kani::proof]
 #[kani::unwind(1)]
@@ -31,7 +55,7 @@ fn ddraw_empty_rects_hold_no_pixel() {
 /// 参照を渡した後の数は渡した分だけ多く (0 へ回らない)、同じ分だけ手放せば元の数に戻る。持っている数より多くは手放せない。
 #[kani::proof]
 #[kani::unwind(1)]
-fn ddraw_lending_then_dropping_keeps_the_count() {
+fn ddraw_lending_adds_the_references() {
     use super::refs::{dropped, lent};
     let (refs, count): (u32, u32) = kani::any();
     match lent(refs, count) {
@@ -42,6 +66,102 @@ fn ddraw_lending_then_dropping_keeps_the_count() {
         None => assert!(u64::from(refs) + u64::from(count) > u64::from(u32::MAX)),
     }
     assert_eq!(dropped(refs, count).is_some(), count <= refs);
+}
+
+/// 一つの参照を渡すと数は必ず一つ増え (0 へ回らない)、一つ手放せば元に戻る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_lending_adds_one_reference() {
+    use super::refs::{dropped, lent};
+    let refs: u32 = kani::any();
+    match lent(refs, 1) {
+        Some(after) => {
+            assert_eq!(u64::from(after), u64::from(refs) + 1);
+            assert_eq!(dropped(after, 1), Some(refs));
+        }
+        None => assert_eq!(refs, u32::MAX),
+    }
+}
+
+/// EnumSurfaces の旗: 任意の旗で、受けるのは測った四つの組だけで、作れる面の列挙は CANBECREATED のときだけ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_search_flags() {
+    use super::search::Search;
+    let flags: u32 = kani::any();
+    let found = Search::of_flags(flags);
+    assert_eq!(found.is_some(), flags == 0x11 || flags == 0x12 || flags == 0x14 || flags == 0x0a);
+    assert_eq!(found == Some(Search::Creatable), flags & 0x18 == 0x08 && found.is_some());
+}
+
+/// 面に付けたデータの写し: 渡された大きさが足りるときだけ DD_OK。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_private_data_needs_room() {
+    let (needed, room): (u32, u32) = kani::any();
+    let result = super::surface::private_room(needed, room);
+    assert_eq!(result == 0, needed <= room);
+    assert!(result == 0 || result == 0x8876_02b2);
+}
+
+/// 明るさを変えない表: 三つの色のどの番号の語も、番号を上と下のバイトに持つ。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_identity_ramp() {
+    let (color, number, side): (u32, u8, u32) = kani::any();
+    kani::assume(color < 3 && side < 2);
+    assert_eq!(super::gamma::level(color * 0x200 + u32::from(number) * 2 + side), number);
+}
+
+/// 版ごとのインターフェイスは、作った本体を指す: 面の版・DirectDraw の版・テクスチャ・明るさの表のどの番地も、覚えた本体の番地へ戻る。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_faces_lead_to_their_core() {
+    use super::Kind;
+    let core: u32 = kani::any();
+    let surface = any_surface();
+    let draw = any_draw();
+    let kind = match kani::any::<u8>() {
+        0 => Kind::SurfaceFace { core, version: surface },
+        1 => Kind::DrawFace { core, version: draw },
+        2 => Kind::Texture { core },
+        _other => Kind::Gamma { core },
+    };
+    assert_eq!(kind.core(), Some(core));
+    core::mem::forget(kind);
+}
+
+/// 参照を持たない持ち主が手放しても、本体の参照の数はどの値でも変わらない。
+#[kani::proof]
+#[kani::unwind(1)]
+fn ddraw_copies_hold_nothing() {
+    let (refs, face): (u32, u32) = kani::any();
+    let owner = super::Owner::borrowed(face);
+    assert_eq!(owner.face, face);
+    assert_eq!(super::refs::dropped(refs, owner.refs), Some(refs));
+}
+
+/// 本体は版ごとに一つの番地を持つ: 作った版は本体の番地、後から足した版は足した番地で、足しても先の版の番地は変わらず、足していない版は番地を持たない。
+#[kani::proof]
+#[kani::unwind(4)]
+fn ddraw_older_faces_are_apart() {
+    use super::faces::Faces;
+    let (made, second, third, asked) = (any_draw(), any_draw(), any_draw(), any_draw());
+    let (core, at, later): (u32, u32, u32) = kani::any();
+    kani::assume(made != second && made != third && second != third);
+    let mut faces = Faces::new(made);
+    faces.add(second, at);
+    faces.add(third, later);
+    let expected = if asked == made {
+        Some(core)
+    } else if asked == second {
+        Some(at)
+    } else if asked == third {
+        Some(later)
+    } else {
+        None
+    };
+    assert_eq!(faces.find(core, asked), expected);
 }
 
 /// 出力先へ書くのは、集約でなく出力先が NULL でないときだけ。受けるのは旗も集約も無く出力先があるときだけ。
@@ -73,17 +193,10 @@ fn ddraw_distances_cover_every_coordinate() {
 /// 記述の大きさから戻した形は元の形で、ほかの大きさは形にならない。
 #[kani::proof]
 #[kani::unwind(1)]
-fn ddraw_versions_agree_on_their_records() {
-    use super::faces::{DrawVersion, SurfaceVersion};
+fn ddraw_faces_join() {
     use super::query::DescForm;
     use super::surface::form_of;
-    let surface = match kani::any::<u8>() {
-        0 => SurfaceVersion::First,
-        1 => SurfaceVersion::Second,
-        2 => SurfaceVersion::Third,
-        3 => SurfaceVersion::Fourth,
-        _other => SurfaceVersion::Seventh,
-    };
+    let surface = any_surface();
     let later = matches!(surface, SurfaceVersion::Fourth | SurfaceVersion::Seventh);
     assert_eq!((surface.form().size(), surface.caps_words()), if later { (0x7c, 4) } else { (0x6c, 1) });
     assert_eq!(surface.attached().form(), surface.form());
@@ -402,18 +515,6 @@ fn ddraw_color_key_flags() {
     assert_eq!(super::surface::key_flags(flags), expected);
 }
 
-/// ミップマップの段: 任意の辺で、数え終わりの段の辺は 1 画素で、その次は 0。
-#[kani::proof]
-#[kani::unwind(1)]
-fn ddraw_mipmaps_end_at_one_pixel() {
-    let side: u32 = kani::any();
-    let levels = super::create::levels_of(side);
-    assert_eq!(levels == 0, side == 0);
-    if side > 0 {
-        assert_eq!(side >> (levels - 1), 1);
-    }
-}
-
 /// 付いている面の照合: 任意の性質の二つの組で、当たるのは、求めたビットが一つはあり、その全てを面が持つときだけ。
 #[kani::proof]
 #[kani::unwind(33)]
@@ -470,36 +571,3 @@ fn ddraw_blt_plan() {
         assert!(plan(flags, &fx, onto, from.map(From)).is_err());
     }
 }
-
-/// CreateSurface の計画: 任意の性質・旗・大きさ・段と裏の面の数で、作る面の大きさは 1 から 65535、裏の面と段の数は 1 以上、
-/// 場所の旗はシステムメモリか、ビデオメモリと装置の側かの一つの、どちらか一方。形式は指定しない面と R5G6B5 と 16 ビットの深度。
-#[kani::proof]
-#[kani::unwind(36)]
-fn ddraw_surface_plans_are_consistent() {
-    use super::create::{Body, Group, Pixels, plan};
-    use super::desc::{Caps2, ColorKey, PixelFormat, SurfaceDesc};
-    use super::faces::DrawVersion;
-    let version = match kani::any::<u8>() { 0 => DrawVersion::First, 1 => DrawVersion::Second, 2 => DrawVersion::Fourth, _other => DrawVersion::Seventh };
-    let (flags, caps, caps2, width, height): (u32, u32, u32, u32, u32) = kani::any();
-    let (back_buffers, mipmaps, low, high): (u32, u32, u32, u32) = kani::any();
-    let format = match kani::any::<u8>() {
-        0 => PixelFormat { size: 32, flags: 0x40, four_cc: 0, bits: 16, masks: super::formats::colors(crate::win::pixels::Masks::RGB565, 0) },
-        _other => PixelFormat { size: 32, flags: 0x400, four_cc: 0, bits: 16, masks: [0, 0xffff, 0, 0] },
-    };
-    let desc = SurfaceDesc { flags, caps: Caps2 { caps, caps2, caps3: 0, caps4: 0 }, width, height, back_buffers, mipmaps, src_blt: ColorKey { low, high }, format, ..SurfaceDesc::default() };
-    let Ok(made) = plan(version, &desc, kani::any()) else { return };
-    let system = made.caps.caps & super::DDSCAPS_SYSTEMMEMORY != 0;
-    let (local, remote) = (made.caps.caps & super::DDSCAPS_LOCALVIDMEM != 0, made.caps.caps & super::DDSCAPS_NONLOCALVIDMEM != 0);
-    assert!(system != (made.caps.caps & super::DDSCAPS_VIDEOMEMORY != 0));
-    assert!(if system { !local && !remote } else { local != remote });
-    if let Body::Pixels(Pixels { width, height, format: _, align }) = made.body {
-        assert!((1..=0xffff).contains(&width) && (1..=0xffff).contains(&height) && align.is_power_of_two());
-    }
-    match made.group {
-        Group::One => {}
-        Group::Chain(backs) => assert!(backs > 0),
-        Group::Parts { levels, faces } => assert!(levels > 0 && faces & !0xfc00 == 0 && (faces == 0 || made.caps.caps2 & 0xfc00 == faces & faces.wrapping_neg())),
-    }
-}
-
-use super::plane::Format;

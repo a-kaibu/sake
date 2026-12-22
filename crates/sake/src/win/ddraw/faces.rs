@@ -83,7 +83,7 @@ impl SurfaceVersion {
     /// 面の記述の形。
     ///
     /// # 契約
-    /// - 後: IDirectDrawSurface4 からは DDSURFACEDESC2、前は DDSURFACEDESC @kani(ddraw_versions_agree_on_their_records)
+    /// - 後: IDirectDrawSurface4 からは DDSURFACEDESC2、前は DDSURFACEDESC @kani(ddraw_faces_join)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
     #[flux_rs::spec(fn(Self) -> DescForm)]
@@ -97,7 +97,7 @@ impl SurfaceVersion {
     /// GetCaps の書く 32 ビットの語の数。
     ///
     /// # 契約
-    /// - 後: DDSCAPS2 の版は 4、DDSCAPS の版は 1 @kani(ddraw_versions_agree_on_their_records) @test(sake::guests ddfaces::the_default_host_matches_windows)
+    /// - 後: DDSCAPS2 の版は 4、DDSCAPS の版は 1 @kani(ddraw_faces_join) @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
     #[flux_rs::spec(fn(Self) -> usize)]
@@ -111,7 +111,7 @@ impl SurfaceVersion {
     /// 付けた面と連鎖の面を渡すときの版。
     ///
     /// # 契約
-    /// - 後: IDirectDrawSurface4 と 7 は同じ版、前は IDirectDrawSurface @kani(ddraw_versions_agree_on_their_records) @test(sake::guests ddrefs::the_default_host_matches_windows)
+    /// - 後: IDirectDrawSurface4 と 7 は同じ版、前は IDirectDrawSurface @kani(ddraw_faces_join) @test(sake::guests ddrefs::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
     #[flux_rs::spec(fn(Self) -> Self)]
@@ -178,7 +178,7 @@ impl DrawVersion {
     /// この版が作り、列挙で渡す面の版。
     ///
     /// # 契約
-    /// - 後: IDirectDraw4 と 7 は同じ番号の版、前は IDirectDrawSurface @kani(ddraw_versions_agree_on_their_records) @test(sake::guests ddfaces::the_default_host_matches_windows)
+    /// - 後: IDirectDraw4 と 7 は同じ番号の版、前は IDirectDrawSurface @kani(ddraw_faces_join) @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 列挙子を見るだけ
     #[flux_rs::spec(fn(Self) -> SurfaceVersion)]
@@ -424,7 +424,7 @@ impl<V: Copy + PartialEq> Faces<V> {
     ///
     /// # 契約
     /// - 拒む: まだ渡していない版なら `None`
-    /// - 後: 作った版なら `core`、ほかは [`Faces::add`] した番地 @test(sake::guests ddfaces::the_default_host_matches_windows)
+    /// - 後: 作った版なら `core`、ほかは [`Faces::add`] した番地 @kani(ddraw_older_faces_are_apart) @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 番地はどの値でも (返すだけ)
     #[flux_rs::spec(fn(&Self, u32, V) -> Option<u32>)]

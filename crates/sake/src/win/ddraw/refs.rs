@@ -44,10 +44,7 @@ pub(super) fn new_object(ctx: &mut Ctx<'_, '_, Ddraw>, interface: &'static Inter
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ddraw, u32) -> u32)]
 pub(super) fn core_of(ddraw: &Ddraw, this: u32) -> u32 {
-    match ddraw.objects.get(&this).map(|object| &object.kind) {
-        Some(Kind::DrawFace { core, version: _ } | Kind::SurfaceFace { core, version: _ } | Kind::Texture { core } | Kind::Gamma { core }) => *core,
-        Some(Kind::Device(_) | Kind::Surface(_) | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_)) | None => this,
-    }
+    ddraw.objects.get(&this).and_then(|object| object.kind.core()).unwrap_or(this)
 }
 
 /// `this` の参照を数えるオブジェクト。IDirect3D は初めに問い合わせた DirectDraw が、テクスチャは面を作った版が数える。
@@ -287,7 +284,7 @@ fn retained(ddraw: &Ddraw, api: &'static str, this: u32, count: u32) -> Result<u
 ///
 /// # 契約
 /// - 拒む: 数があふれるなら `None`
-/// - 後: `count` 多い数 @kani(ddraw_lending_then_dropping_keeps_the_count)
+/// - 後: `count` 多い数 @kani(ddraw_lending_adds_the_references)
 ///
 /// 篩型で絞らない: 参照の数はゲストの AddRef の回数で決まり、u32 の全ての値をとる (あふれは拒む)
 #[flux_rs::spec(fn(u32, u32) -> Option<u32>)]
@@ -365,7 +362,7 @@ pub(super) fn drop_refs(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, count: u32) -> 
 ///
 /// # 契約
 /// - 拒む: 持っている数より多ければ `None`
-/// - 後: `count` 少ない数 @kani(ddraw_lending_then_dropping_keeps_the_count)
+/// - 後: `count` 少ない数 @kani(ddraw_lending_adds_the_references)
 ///
 /// 篩型で絞らない: 参照の数はゲストの呼び出しの回数で決まり、u32 の全ての値をとる (足りなければ拒む)
 #[flux_rs::spec(fn(u32, u32) -> Option<u32>)]

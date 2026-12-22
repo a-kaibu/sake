@@ -88,7 +88,7 @@ pub(super) fn describe(surface: &Surface, pointer: u32, form: DescForm) -> Surfa
 ///
 /// # 契約
 /// - 拒む: DDSURFACEDESC2 でも DDSURFACEDESC でもない大きさなら `None`
-/// - 後: 大きさの形 @kani(ddraw_versions_agree_on_their_records)
+/// - 後: 大きさの形 @kani(ddraw_faces_join)
 ///
 /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32) -> Option<DescForm>)]
@@ -1356,11 +1356,22 @@ pub(super) fn get_private_data(ctx: &mut Ctx<'_, '_, Ddraw>, (this, key, out, si
     let needed = u32::try_from(bytes.len()).map_err(|_| crate::win::state("面に付けたデータの大きさ"))?;
     let room = read_word(ctx, API, size)?;
     write_out(ctx, API, size, &needed.to_le_bytes())?;
-    if room < needed {
-        return Ok(Reply::Return(DDERR_MOREDATA));
+    let result = private_room(needed, room);
+    if result == DD_OK {
+        write_out(ctx, API, out, &bytes)?;
     }
-    write_out(ctx, API, out, &bytes)?;
-    Ok(Reply::Return(DD_OK))
+    Ok(Reply::Return(result))
+}
+
+/// 面に付けた `needed` バイトのデータを、`room` バイトの場所へ写すときの戻り値。
+///
+/// # 契約
+/// - 後: 足りれば DD_OK、足りなければ DDERR_MOREDATA @kani(ddraw_private_data_needs_room) @test(sake::guests ddsurfq::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(u32, u32) -> u32)]
+pub(super) const fn private_room(needed: u32, room: u32) -> u32 {
+    if room < needed { DDERR_MOREDATA } else { DD_OK }
 }
 
 /// # 契約

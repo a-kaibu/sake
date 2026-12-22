@@ -14,6 +14,7 @@ mod formats;
 mod make;
 pub(crate) mod faces;
 mod gamma;
+mod lineup;
 mod needs;
 pub mod d3d;
 pub mod blit;
@@ -100,6 +101,23 @@ pub(crate) enum Kind {
     VertexBuffer7(VertexBuffer7),
 }
 
+impl Kind {
+    /// 版ごとのインターフェイスの指す本体。
+    ///
+    /// # 契約
+    /// - 拒む: 本体そのものと、版を持たないオブジェクトは `None`
+    /// - 後: インターフェイスの覚えた本体の番地 @kani(ddraw_faces_lead_to_their_core) @test(sake::guests ddfaces::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (返すだけ)
+    #[flux_rs::spec(fn(&Self) -> Option<u32>)]
+    pub(crate) const fn core(&self) -> Option<u32> {
+        match self {
+            Self::DrawFace { core, version: _ } | Self::SurfaceFace { core, version: _ } | Self::Texture { core } | Self::Gamma { core } => Some(*core),
+            Self::Device(_) | Self::Surface(_) | Self::Palette(_) | Self::Clipper(_) | Self::Direct3d { .. } | Self::Device7(_) | Self::VertexBuffer7(_) => None,
+        }
+    }
+}
+
 /// 作った DirectDraw への参照。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Owner {
@@ -107,6 +125,19 @@ pub(crate) struct Owner {
     pub(crate) face: u32,
     /// `face` に持つ参照の数。
     pub(crate) refs: u32,
+}
+
+impl Owner {
+    /// 作った DirectDraw の参照を持たない面の持ち主 (DuplicateSurface の写し、ミップマップの段とキューブの面、試しに作る面)。
+    ///
+    /// # 契約
+    /// - 後: `face` に持つ参照は 0 で、面が消えても本体の参照の数は変わらない @kani(ddraw_copies_hold_nothing) @test(sake::guests ddhold::any_working_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (持つだけ)
+    #[flux_rs::spec(fn(u32) -> Self)]
+    pub(super) const fn borrowed(face: u32) -> Self {
+        Self { face, refs: 0 }
+    }
 }
 
 /// 状態ブロックの中身 — (種類, (ステート, 値) の列)。種類 0 は begin/end の録画。
@@ -378,7 +409,7 @@ impl Surface {
     #[flux_rs::spec(fn(&Self, u32, SurfaceVersion) -> Surface)]
     pub(super) fn duplicate(&self, face: u32, version: SurfaceVersion) -> Surface {
         Surface {
-            owner: Owner { face, refs: 0 },
+            owner: Owner::borrowed(face),
             caps: self.caps,
             described: self.described,
             mipmaps: self.mipmaps,

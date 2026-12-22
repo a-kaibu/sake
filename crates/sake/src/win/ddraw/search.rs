@@ -52,7 +52,7 @@ impl Search {
     ///
     /// # 契約
     /// - 拒む: 四つの組のほかの旗なら `None` @test(sake::guests ddlisted::the_default_host_matches_windows)
-    /// - 後: 組の列挙 @test(sake::guests ddlisted::the_default_host_matches_windows)
+    /// - 後: 組の列挙 @kani(ddraw_search_flags) @test(sake::guests ddlisted::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 旗はどの値でも (照らすだけ)
     #[flux_rs::spec(fn(u32) -> Option<Search>)]
@@ -261,14 +261,15 @@ fn next_live(rest: &mut Vec<Listed>, ddraw: &Ddraw) -> Option<u32> {
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, Box<Walk>) -> Result<Reply, End>)]
 pub(super) fn call_surface(ctx: &mut Ctx<'_, '_, Ddraw>, mut walk: Box<Walk>) -> Result<Reply, End> {
+    let version = walk.version;
     let given = match &mut walk.rest {
         Rest::Creatable(creatable) => creatable.next().map(|desc| (0, desc)),
         Rest::Made(rest) => match next_live(rest, ctx.dll()) {
             None => None,
             Some(core) => {
-                let face = surface_face(ctx, API_ENUM, core, walk.version)?;
+                let face = surface_face(ctx, API_ENUM, core, version)?;
                 retain(ctx, API_ENUM, face)?;
-                Some((face, describe(surface(ctx.dll(), API_ENUM, core)?, 0, walk.version.form()).bytes_of(walk.version.form())))
+                Some((face, describe(surface(ctx.dll(), API_ENUM, core)?, 0, version.form()).bytes_of(version.form())))
             }
         },
     };
@@ -376,7 +377,7 @@ fn offered(ctx: &Ctx<'_, '_, Ddraw>, this: u32, version: DrawVersion, desc: &Sur
     let Ok(plan) = plan(version, desc, super::api::device(ctx.dll(), API_ENUM, this)?.exclusive) else { return Ok(None) };
     let plane = root_plane(ctx, &plan)?;
     let form: DescForm = version.surface().form();
-    let made = Surface::new(Owner { face: this, refs: 0 }, &plan, plane, None, version.surface());
+    let made = Surface::new(Owner::borrowed(this), &plan, plane, None, version.surface());
     // 実機: DDSURFACEDESC でも、深度の面を DDSURFACEDESC2 のように形式で述べる。
     let described = describe(&made, 0, DescForm::Second);
     let placed = plan.body != Body::Screen && !made.is(DDSCAPS_VIDEOMEMORY);

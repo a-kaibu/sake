@@ -308,6 +308,6 @@ fn part(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, plan: &Plan, (face, level): (u3
     let caps = Caps2 { caps2: caps2 | sublevel, ..plan.caps };
     let mipmaps = plan.mipmaps.and(levels.checked_sub(level));
     let pixels = backing(ctx, plane)?;
-    let surface = Surface::new(Owner { face: this, refs: 0 }, plan, plane, Some(pixels), version);
+    let surface = Surface::new(Owner::borrowed(this), plan, plane, Some(pixels), version);
     insert(ctx, Surface { caps, mipmaps, key: None, chain: Chain::Part { parts: below.into_iter().collect() }, ..surface })
 }
