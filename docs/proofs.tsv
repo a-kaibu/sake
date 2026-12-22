@@ -153,11 +153,13 @@ d3d9_layered_values	1	layer: 任意の 8 ビットの二つの値と、アルフ
 d3d9_level_sizes	1	任意の幅と高さ、段は 0 から 31
 d3d9_lock_rects	1	任意の 32 ビットの座標と大きさ
 d3d9_marker_answers	1	全ての計測の関数の種類と、道具を探したかの両方。最後のエラーの書き込みを除く
+d3d9_operand_counts	1	任意の 32 ビットの命令の語と四つの版
 d3d9_plain_elements	1	任意の要素の二語
 d3d9_present_round_trip	58	任意の 14 語
 d3d9_primitive_corners	1	numbers: 任意の種類と、2 の 30 乗より小さい番号
 d3d9_raster_wraps	1	毎秒 64 枚の、一枚の中の任意の二つの時刻
 d3d9_reference_counts	1	段の面と中身の要らない四つの種類の、任意の参照の数。装置の持つ面と、壊すときの連なりを除く
+d3d9_register_words	1	任意の 32 ビットの語
 d3d9_shader_registers	1	reads: 任意の元の語と、書いた成分・標本の全ての組、読む成分 3 通り
 d3d9_shader_versions	1	任意の 32 ビットの語
 d3d9_single_control	1	任意の 16 ビットの制御語
@@ -377,6 +379,7 @@ gdi_form_stride	1	四つの形と 2^20 までの幅。画素の全てを入れ�
 gdi_glyph_edges	1	全ての 32 ビットの輪郭の両端
 gdi_glyphmetrics_bytes	5	任意の 31 ビットの大きさ・32 ビットの原点・16 ビットの進み。字の形とゲストへの書き込みを除く
 gdi_halftone_flags	1	256 の全ての番号
+gdi_handle_families	1	任意の 16 ビットの登録の番号の二つと、全ての種類の組。種類の読み取りは任意の 32 ビットの語
 gdi_hinted_units	1	任意の 32 ビットの 1/64 画素の座標と四つの形。標本の座標へ端数なく移ること。命令の実行を除く
 gdi_look_edges_do_not_overlap	5	任意の左上と点、2 以上の任意の幅と高さ
 gdi_map_mode_step	1	u32 の全ての形
