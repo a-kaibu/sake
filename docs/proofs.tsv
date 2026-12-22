@@ -354,3 +354,4 @@ logical_processor_entries	20	GetLogicalProcessorInformation の全ての項目 (
 suspend_limit	1	SuspendThread の停止の数の上限 (below_limit)。全 u32 の数
 context_part_ranges	1	GetThreadContext の旗ごとの欄の範囲 (part)。全 u32 の旗の組
 interlocked_values	1	不可分の操作の書く値 (increased・decreased・compared)。全 u32 の前の値・新しい値・比べる値
+display_setting_kinds	1	全ての番号。設定のある番号が 0 から 38 と 0xFFFFFFFD 以上だけで、欄の種類・ビット数・大きさが番号で決まること。値そのものは縦断試験。

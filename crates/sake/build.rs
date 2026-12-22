@@ -41,6 +41,8 @@ mod cp932;
 mod ctype;
 #[path = "build/halftone.rs"]
 mod halftone;
+#[path = "build/firstcalls.rs"]
+mod firstcalls;
 #[path = "build/indexed.rs"]
 mod indexed;
 #[path = "build/localenames.rs"]

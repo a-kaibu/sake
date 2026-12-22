@@ -2,7 +2,7 @@
 //!
 //! 今の設定は 1024x768 の 32 ビット、64 Hz。番号の順の設定は 13 の大きさを 32・16・8 ビットの順に
 //! 並べた 39 個 (guest/screen.golden の Windows 実機)。SDL 1.2 の DIB_VideoInit は今の設定と、番号の順の
-//! 全ての設定を読む。装置名は画面の装置の名前だけが通り、登録の設定は今の設定と同じ (guest/screendev.golden)。
+//! 全ての設定を読む。0xFFFFFFFD 番は大きさと 64 Hz だけの設定である。装置名は画面の装置の名前だけが通り、登録の設定は今の設定と同じ (guest/screendev.golden)。
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -12,7 +12,7 @@ use super::adapters::{ADAPTER_NAME, NAME_LIMIT};
 use super::input::SCREEN;
 use crate::end::End;
 use crate::guest::Va;
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, FALSE, TRUE, api};
 use crate::win::Reply;
 
 /// 画面の設定の関数。
@@ -24,18 +24,26 @@ pub static APIS: [Api; 1] = [
 const ENUM_CURRENT_SETTINGS: u32 = 0xFFFF_FFFF;
 /// ENUM_REGISTRY_SETTINGS (今の設定と同じ)。
 const ENUM_REGISTRY_SETTINGS: u32 = 0xFFFF_FFFE;
+/// ENUM_REGISTRY_SETTINGS の一つ前の番号 (大きさと周波数だけの設定)。
+const ENUM_BARE_SETTINGS: u32 = 0xFFFF_FFFD;
 /// Windows が書く dmSize (DEVMODEA の dmICMMethod より前の大きさ)。
 const DEVMODE_SIZE: u32 = 124;
-/// DEVMODEA の dmSize・dmPosition・dmBitsPerPel の位置。
+/// DEVMODEA の dmSize (と dmDriverExtra)・dmSpecVersion・dmBitsPerPel の位置。
 const DM_SIZE: u32 = 36;
-const DM_POSITION: u32 = 44;
+const DM_SPEC_VERSION: u32 = 32;
 const DM_BITS: u32 = 104;
+/// 画面のドライバの dmSpecVersion と dmDriverVersion (どちらも 0x0401)。
+const VERSIONS: u32 = 0x0401_0401;
+/// dmPosition から dmCollate までの 0 の語の数と、その後の dmFormName の終端の一バイト。
+const ZEROS: usize = 27;
 /// 今の設定の dmFields: DM_POSITION・DM_BITSPERPEL・DM_PELSWIDTH・DM_PELSHEIGHT・DM_DISPLAYFLAGS・
 /// DM_DISPLAYFREQUENCY・DM_DISPLAYORIENTATION・DM_DISPLAYFIXEDOUTPUT。
 const CURRENT_FIELDS: u32 = 0x207C_00A0;
 /// 番号の順の設定の dmFields: DM_DISPLAYORIENTATION・DM_BITSPERPEL・DM_PELSWIDTH・DM_PELSHEIGHT・
 /// DM_DISPLAYFLAGS・DM_DISPLAYFREQUENCY。
 const MODE_FIELDS: u32 = 0x007C_0080;
+/// ENUM_BARE_SETTINGS の dmFields: DM_PELSWIDTH・DM_PELSHEIGHT・DM_DISPLAYFREQUENCY。
+const BARE_FIELDS: u32 = 0x0058_0000;
 /// 画面のビット数と書き換えの周波数。
 const BITS: u32 = 32;
 const FREQUENCY: u32 = 64;
@@ -73,9 +81,44 @@ fn mode(index: u32) -> Option<(u32, (u32, u32))> {
     Some((*depth, *size))
 }
 
+/// 一つの設定の、番号の種類で変わる欄。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Setting {
+    /// dmDeviceName (終端の 0 まで書く)。
+    name: &'static [u8],
+    /// dmSpecVersion と dmDriverVersion。
+    versions: u32,
+    /// dmFields。
+    fields: u32,
+    /// dmBitsPerPel。
+    bits: u32,
+    /// dmPelsWidth と dmPelsHeight。
+    size: (u32, u32),
+}
+
+/// `index` 番の設定。
+///
+/// # 契約
+/// - 拒む: 番号の順の 39 個でも、0xFFFFFFFD 以上でもない番号なら `None`
+/// - 後: 今の設定と登録の設定は同じ (名前 CDD、版 0x0401、32 ビット、今の大きさ)。その一つ前の番号は名前・版・ビット数の無い今の大きさ。番号の順の設定は名前 cdd と、その番号のビット数と大きさ @kani(display_setting_kinds)
+///
+/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
+#[flux_rs::spec(fn(u32) -> Option<Setting>)]
+fn setting(index: u32) -> Option<Setting> {
+    let current = (SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned());
+    match index {
+        ENUM_CURRENT_SETTINGS | ENUM_REGISTRY_SETTINGS => Some(Setting { name: b"CDD\0", versions: VERSIONS, fields: CURRENT_FIELDS, bits: BITS, size: current }),
+        ENUM_BARE_SETTINGS => Some(Setting { name: b"\0", versions: 0, fields: BARE_FIELDS, bits: 0, size: current }),
+        _ => {
+            let (bits, size) = mode(index)?;
+            Some(Setting { name: b"cdd\0", versions: VERSIONS, fields: MODE_FIELDS, bits, size })
+        }
+    }
+}
+
 /// # 契約
 /// - 拒む: 読めない装置名なら `End`
-/// - 後: 画面の装置 (NULL か、大文字と小文字を区別しない `\\.\DISPLAY1`) でない装置名は何も書かずに FALSE。今の設定 (ENUM_CURRENT_SETTINGS) と登録の設定 (ENUM_REGISTRY_SETTINGS) なら DEVMODEA の dmSize (124)・dmDriverExtra (0)・dmFields と、dmPosition (0, 0)・dmDisplayOrientation (0)・dmDisplayFixedOutput (0)、dmBitsPerPel から dmDisplayFrequency まで (32 ビット、1024x768、64 Hz) を書いて TRUE。39 個の番号の順の設定は dmSize・dmDriverExtra・dmFields と、dmPosition から dmDisplayFixedOutput まで (0)、dmBitsPerPel から dmDisplayFrequency までを書いて TRUE。その後の番号は何も書かずに FALSE (最後のエラーは変えない)。書けなければ access violation
+/// - 後: まず dmSize (124) と dmDriverExtra (0) を書く (失敗しても残る)。画面の装置 (NULL か、大文字と小文字を区別しない `\\.\DISPLAY1`) でない装置名は FALSE。設定 ([`setting`]) のある番号は DEVMODEA の dmDeviceName (終端まで)・dmSpecVersion から dmCollate まで (dmSize は 124、dmDriverExtra と dmPosition から先は 0)・dmFormName の終端・dmBitsPerPel から dmDisplayFrequency まで (64 Hz) を書いて TRUE。他の番号は FALSE (最後のエラーは変えない)。書けなければ access violation @test(sake::guests screendev::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -84,27 +127,27 @@ fn mode(index: u32) -> Option<(u32, (u32, u32))> {
 fn enum_display_settings_a(ctx: &mut Ctx<'_, '_, User>, (device, index, devmode): (u32, u32, u32)) -> Result<Reply, End> {
     let at = ctx.at();
     const API: &str = "EnumDisplaySettingsA";
+    let base = Va::new(devmode);
+    if let Err(fault) = abi::write_bytes(ctx.core().process, ctx.env(), base.wrapping_add(DM_SIZE), &DEVMODE_SIZE.to_le_bytes()).or_raise(at)? {
+        return Ok(fault);
+    }
     if device != 0 {
         let name = abi::read_c_string(ctx.process(), ctx.env(), Va::new(device), NAME_LIMIT).or_unsupported(API, User32Case::UnreadableName)?;
         if !name.is_some_and(|name| name.eq_ignore_ascii_case(ADAPTER_NAME)) {
             return Ok(Reply::Return(FALSE));
         }
     }
-    let (fields, bits, (width, height)) = if matches!(index, ENUM_CURRENT_SETTINGS | ENUM_REGISTRY_SETTINGS) {
-        (CURRENT_FIELDS, BITS, (SCREEN.x.cast_unsigned(), SCREEN.y.cast_unsigned()))
-    } else {
-        match mode(index) {
-            Some((bits, size)) => (MODE_FIELDS, bits, size),
-            None => return Ok(Reply::Return(FALSE)),
-        }
+    let Some(setting) = setting(index) else {
+        return Ok(Reply::Return(FALSE));
     };
-    let bytes = |words: &[u32]| -> Vec<u8> { crate::guest::le_bytes(words) };
-    let head = bytes(&[DEVMODE_SIZE, fields]);
-    let union = bytes(&[0, 0, 0, 0]);
-    let tail = bytes(&[bits, width, height, 0, FREQUENCY]);
-    let base = Va::new(devmode);
-    let written = [(DM_SIZE, &head), (DM_POSITION, &union), (DM_BITS, &tail)]
+    let mut head = crate::guest::le_bytes(&[setting.versions, DEVMODE_SIZE, setting.fields]);
+    head.extend_from_slice(&[0; ZEROS]);
+    let tail = crate::guest::le_bytes(&[setting.bits, setting.size.0, setting.size.1, 0, FREQUENCY]);
+    let written = [(0, setting.name), (DM_SPEC_VERSION, head.as_slice()), (DM_BITS, tail.as_slice())]
         .into_iter()
         .try_for_each(|(offset, bytes)| abi::write_bytes(ctx.core().process, ctx.env(), base.wrapping_add(offset), bytes));
     Ok(written.or_raise(at)?.err().unwrap_or(Reply::Return(TRUE)))
 }
+
+#[cfg(kani)]
+mod proofs;

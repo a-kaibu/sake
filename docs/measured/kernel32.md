@@ -387,3 +387,13 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
   開始関数に着いたときの EFLAGS には ZF と PF が立っている (繰り返しの中で止めたスレッドの 0xCD5 のビットが 0x45)。
 - API の中で待つスレッドと自分の CONTEXT は、EIP がシステムの中で、ESP が呼んだ所のすぐ下。
 - 終わったスレッドは FALSE と ERROR_GEN_FAILURE、NULL とイベントは ERROR_INVALID_HANDLE。
+
+## InterlockedExchangeAdd・InterlockedCompareExchange (guest/intercmp.golden、808、2026-12-22、3 回同じ、体験版 35b2)
+
+- 前の値を返し、足し算は 32 ビットで回る。比べる値が違えば書き込みは前の値のまま。最後のエラーは変えない。境をまたぐ番地も通る。
+- 読めるが書けない場所と無い場所は、比べる値に依らず書くアクセス違反。
+
+## 動的な回数と記録なしの旗のクリティカルセクション (guest/spinzero.golden、808、2026-12-22、3 回同じ、体験版 35b2 の mono.dll)
+
+- RTL_CRITICAL_SECTION_FLAG_NO_DEBUG_INFO (0x01000000) は DebugInfo を -1 のままにする。
+- 動的な回数の旗のあるセクションは、争って待つと回数が 100 を超えていれば 1 減り、100 以下なら変わらない。

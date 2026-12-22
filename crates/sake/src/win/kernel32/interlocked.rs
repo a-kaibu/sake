@@ -47,6 +47,8 @@ fn exchange<F: Fn(u32) -> u32, G: FnOnce(u32) -> u32>(ctx: &mut Ctx<'_, '_, Kern
 ///
 /// # 契約
 /// - 後: 1 を足した値 (32 ビットで回る) @kani(interlocked_values)
+///
+/// 篩型で絞らない: 値はどの値でも (32 ビットで回るか写すだけ)
 #[flux_rs::sig(fn(u32) -> u32)]
 const fn increased(value: u32) -> u32 {
     value.wrapping_add(1)
@@ -56,6 +58,8 @@ const fn increased(value: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 1 を引いた値 (32 ビットで回る) @kani(interlocked_values)
+///
+/// 篩型で絞らない: 値はどの値でも (32 ビットで回るか写すだけ)
 #[flux_rs::sig(fn(u32) -> u32)]
 const fn decreased(value: u32) -> u32 {
     value.wrapping_sub(1)
@@ -65,6 +69,8 @@ const fn decreased(value: u32) -> u32 {
 ///
 /// # 契約
 /// - 後: 前の値が `comparand` と同じなら `value`、違えば前の値のまま @kani(interlocked_values)
+///
+/// 篩型で絞らない: 値はどの値でも (32 ビットで回るか写すだけ)
 #[flux_rs::sig(fn(u32, u32, u32) -> u32)]
 const fn compared(old: u32, value: u32, comparand: u32) -> u32 {
     if old == comparand { value } else { old }

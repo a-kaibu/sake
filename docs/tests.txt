@@ -97,7 +97,7 @@ sake win::user32::dialog::tests::the_trial_startdlg_template_parses
 sake win::user32::dialog::tests::unknown_class_ordinals_are_refused
 sake win::user32::family::tests::points_move_by_the_origin_difference
 sake win::user32::family::tests::sibling_steps_follow_the_child_order
-sake win::user32::frame::tests::wide_evidence_does_not_admit_other_callers_or_unknown_history
+sake win::user32::frame::once::tests::wide_evidence_does_not_admit_other_callers_or_unknown_history
 sake win::user32::geometry_tests::exhaustive_adjust_window_styles
 sake win::user32::geometry_tests::exhaustive_client_coordinates
 sake win::user32::geometry_tests::exhaustive_client_edges
@@ -1027,6 +1027,8 @@ sake::guests input::any_working_host_matches_windows
 sake::guests input::the_default_host_matches_windows
 sake::guests insertmenu::any_working_host_matches_windows
 sake::guests insertmenu::the_default_host_matches_windows
+sake::guests intercmp::any_working_host_matches_windows
+sake::guests intercmp::the_default_host_matches_windows
 sake::guests joystick::any_working_host_matches_windows
 sake::guests joystick::the_default_host_matches_windows
 sake::guests jump::any_working_host_matches_windows
@@ -1188,6 +1190,8 @@ sake::guests onceinput::any_working_host_matches_windows
 sake::guests onceinput::the_default_host_matches_windows
 sake::guests oncemenu::any_working_host_matches_windows
 sake::guests oncemenu::the_default_host_matches_windows
+sake::guests oncemetricall::any_working_host_matches_windows
+sake::guests oncemetricall::the_default_host_matches_windows
 sake::guests oncemetrics::any_working_host_matches_windows
 sake::guests oncemetrics::the_default_host_matches_windows
 sake::guests oncemisc::any_working_host_matches_windows
@@ -1267,6 +1271,8 @@ sake::guests runas::any_working_host_matches_windows
 sake::guests runas::the_default_host_matches_windows
 sake::guests screen::any_working_host_matches_windows
 sake::guests screen::the_default_host_matches_windows
+sake::guests screendev::any_working_host_matches_windows
+sake::guests screendev::the_default_host_matches_windows
 sake::guests sdlwindow::any_working_host_matches_windows
 sake::guests sdlwindow::the_default_host_matches_windows
 sake::guests secdir::any_working_host_matches_windows
@@ -1348,6 +1354,8 @@ sake::guests spikrkr::any_working_host_matches_windows
 sake::guests spikrkr::the_default_host_matches_windows
 sake::guests spincount::any_working_host_matches_windows
 sake::guests spincount::the_default_host_matches_windows
+sake::guests spinzero::any_working_host_matches_windows
+sake::guests spinzero::the_default_host_matches_windows
 sake::guests spiwork::any_working_host_matches_windows
 sake::guests spiwork::the_default_host_matches_windows
 sake::guests sse::any_working_host_matches_windows

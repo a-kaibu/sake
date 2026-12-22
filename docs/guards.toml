@@ -116,8 +116,8 @@ tests = [
     "sake::guests oncepopup::the_default_host_matches_windows",
 ]
 functions = [
-    "crates/sake/src/win/user32/frame.rs MetricsOnce::first",
-    "crates/sake/src/win/user32/frame.rs metric_preparation",
+    "crates/sake/src/win/user32/frame/once.rs MetricsOnce::first",
+    "crates/sake/src/win/user32/frame/once.rs metric_preparation",
 ]
 
 [[guard]]
@@ -355,7 +355,7 @@ tests = [
     "sake::onceadjust onceadjust::only_measured_user32_calls_may_come_before_the_first_preparation",
 ]
 functions = [
-    "crates/sake/src/win/user32/frame.rs MetricsOnce::saw",
+    "crates/sake/src/win/user32/frame/once.rs MetricsOnce::saw",
 ]
 
 [[guard]]

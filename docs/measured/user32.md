@@ -212,3 +212,18 @@
 - A のウィンドウは何も受けず、見えるまま、フォーカスも持ったまま。
 - WM_IME_NOTIFY は利用者の IME の設定で来るかどうかが違うので、ゲストは書かない。
 - モニターの StateFlags は 808 が 2、CI の仮想機 (windows-2025) が 3 (scripts/ci/windows-2025/deskname.diff)。
+
+## プロセスで最初の GetSystemMetrics の番号ごとの準備 (guest/oncemetricall.golden、808、2026-12-22、体験版 35b2)
+
+- 番号 -1 から 0x61 と 0x1000・0x2000 から 0x2006 を、それぞれ新しいプロセスの最初の呼び出しにした。ほとんどの番号は一般の準備を済ませて最後のエラーを 0 にし、
+  SM_CXSIZE の準備は残す。
+- 0x1E と 0x34 は両方の準備を済ませる。0x5A と 0x2000 は何も済ませず、最後のエラーも変えない。
+- -1・0x57・0x61 は自分のエラーのまま一般の準備を済ませる。
+
+## 装置名と登録の設定の EnumDisplaySettingsA (guest/screendev.golden、808、2026-12-22、3 回同じ、体験版 35b2)
+
+- 答えに依らず、まず dmSize を 124、dmDriverExtra を 0 にする (渡した 156 と 4 が、番号の無いときも装置の無いときも変わる)。
+- 装置名は NULL と `\\.\DISPLAY1` (大文字と小文字は区別しない) だけが通る。空・`DISPLAY1`・後ろに空白・モニターの名前・無い番号は FALSE。
+- ENUM_REGISTRY_SETTINGS は今の設定と同じ。0xFFFFFFFD は名前・版・ビット数が無く、大きさと 64 Hz だけの設定 (dmFields 0x580000)。
+- dmDeviceName は今の設定が CDD、番号の順の設定が cdd で、終端の後ろは書かない。dmSpecVersion と dmDriverVersion は 0x0401。dmPosition から dmFormName の
+  先頭の一バイトまでは 0。dmLogPixels は書かない。

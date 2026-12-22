@@ -12,7 +12,7 @@ fn wide_evidence_does_not_admit_other_callers_or_unknown_history() {
     assert!(observe.first("AdjustWindowRect").is_err());
     assert!(metric_preparation(observe, 0, role(0)).is_err());
     assert_eq!(metric_preparation(observe, CAPTION_INDEX, role(CAPTION_INDEX)), Ok((true, false)));
-    observe.finish_metric(CAPTION_INDEX, false);
+    observe.finish_metric(CAPTION_INDEX, true, false);
     assert_eq!(observe.called(), Once::Done);
     assert_eq!(observe.sized(), Once::Unknown);
     assert_eq!(metric_preparation(observe, SM_CXSIZE, role(SM_CXSIZE)), Ok((false, true)));
@@ -43,12 +43,12 @@ fn wide_evidence_does_not_admit_other_callers_or_unknown_history() {
 
     let mut warm = MetricsOnce::default();
     assert_eq!(metric_preparation(warm, SM_CXSCREEN, role(SM_CXSCREEN)), Ok((true, false)));
-    warm.finish_metric(SM_CXSCREEN, false);
+    warm.finish_metric(SM_CXSCREEN, true, false);
     warm.saw(FirstUse::WideString);
     assert_eq!(warm.called(), Once::Done);
     assert_eq!(warm.sized(), Once::Unknown);
     assert_eq!(metric_preparation(warm, CAPTION_INDEX, role(CAPTION_INDEX)), Ok((false, false)));
-    warm.finish_metric(CAPTION_INDEX, false);
+    warm.finish_metric(CAPTION_INDEX, true, false);
     let mut unobserved = warm;
     unobserved.saw(FirstUse::SharesMetrics);
     assert_eq!(unobserved.called(), Once::Done);
@@ -56,6 +56,6 @@ fn wide_evidence_does_not_admit_other_callers_or_unknown_history() {
     assert!(metric_preparation(unobserved, SM_CXSIZE, role(SM_CXSIZE)).is_err());
     assert!(metric_preparation(warm, 0x34, Role::Trigger).is_err());
     assert_eq!(metric_preparation(warm, SM_CXSIZE, role(SM_CXSIZE)), Ok((false, true)));
-    warm.finish_metric(SM_CXSIZE, true);
+    warm.finish_metric(SM_CXSIZE, false, true);
     assert_eq!(metric_preparation(warm, SM_CXSIZE, role(SM_CXSIZE)), Ok((false, false)));
 }

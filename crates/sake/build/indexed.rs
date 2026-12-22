@@ -64,7 +64,7 @@ pub fn hex(text: &str) -> Result<u32, String> {
 }
 
 /// `0x` の 16 進の 32 ビットを符号付きで。
-fn signed(text: &str) -> Result<i32, String> {
+pub fn signed(text: &str) -> Result<i32, String> {
     Ok(hex(text)?.cast_signed())
 }
 
@@ -167,7 +167,7 @@ pub fn metrics(golden: &str, first_golden: &str, every_golden: &str) -> Result<S
     }
     out.line(format_args!("];"));
     once.learn(&first_probes(first_golden, &merged)?);
-    let firsts = every_first(every_golden)?;
+    let firsts = crate::firstcalls::every_first(every_golden)?;
     for (&index, first) in &firsts {
         if first.sizes { once.triggers.insert(index) } else { once.clean.insert(index) };
     }
@@ -175,7 +175,7 @@ pub fn metrics(golden: &str, first_golden: &str, every_golden: &str) -> Result<S
         return Err(format!("番号 {both:#x} が一度だけの準備を共にし、共にしない"));
     }
     let triggers: Vec<i32> = once.triggers.iter().copied().collect();
-    let clean = spans(once.clean.iter().copied());
+    let clean = crate::firstcalls::spans(once.clean.iter().copied());
     for (name, index) in NAMED {
         let value = merged.iter().find(|&&(start, end, _, _)| start <= index && index <= end).map(|&(_, _, value, _)| value).ok_or_else(|| format!("{name} ({index:#x}) を測っていない"))?;
         out.line(format_args!("/// {name} (番号 {index:#x}) の測った値。"));
@@ -184,53 +184,8 @@ pub fn metrics(golden: &str, first_golden: &str, every_golden: &str) -> Result<S
     out.push_str(&crate::emit::debug_table("実行ごとに値が変わる番号 (guest/metrics.c が呼ばない)。", "const VARYING_METRICS", "i32", &varying));
     out.push_str(&crate::emit::debug_table("プロセスで最初の一度だけ最後のエラーを 0 にする準備を共にする番号 (guest/metrics.golden と guest/metricfirst.golden)。", "const ONCE_TRIGGERS", "i32", &triggers));
     out.push_str(&crate::emit::debug_table("その準備を共にしないと分かった番号の続き (両端を含む)。他の番号は分からない。", "const ONCE_CLEAN", "(i32, i32)", &clean));
-    let calls = |prepares: bool| spans(firsts.iter().filter(|(_, first)| first.prepares == prepares).map(|(&index, _)| index));
-    out.push_str(&crate::emit::debug_table("プロセスで最初の呼び出しが一般の準備を済ませる番号の続き (両端を含む、guest/oncemetricall.golden)。", "const FIRST_PREPARES", "(i32, i32)", &calls(true)));
-    out.push_str(&crate::emit::debug_table("プロセスで最初の呼び出しが一般の準備を残す番号の続き (両端を含む、guest/oncemetricall.golden)。", "const FIRST_LEAVES", "(i32, i32)", &calls(false)));
+    out.push_str(&crate::firstcalls::tables(&firsts));
     Ok(out)
-}
-
-/// 小さい順の番号を、続き (両端を含む) にまとめる。
-fn spans(indices: impl Iterator<Item = i32>) -> Vec<(i32, i32)> {
-    let mut spans: Vec<(i32, i32)> = Vec::new();
-    for index in indices {
-        match spans.last_mut() {
-            Some(last) if last.1.checked_add(1) == Some(index) => last.1 = index,
-            _ => spans.push((index, index)),
-        }
-    }
-    spans
-}
-
-/// 番号のプロセスで最初の呼び出しから分かること。
-struct First {
-    /// 一般の準備を済ませるか (続く SM_MIDEASTENABLED が最後のエラーを 0 にしない)。
-    prepares: bool,
-    /// SM_CXSIZE の準備も済ませるか (続く SM_CXSIZE が最後のエラーを 0 にしない)。
-    sizes: bool,
-}
-
-/// guest/oncemetricall.golden の行 (書き方は guest/oncemetricall.c: 終了コードの下から二ビットずつ、最後の SM_CXSIZE、
-/// SM_MIDEASTENABLED、もう一度、最初の呼び出しの後の最後のエラー。0 は 0、1 は変えない、2 は他) を番号の順に読む。
-fn every_first(golden: &str) -> Result<BTreeMap<i32, First>, String> {
-    let mut firsts = BTreeMap::new();
-    for line in golden.lines() {
-        let Some(rest) = line.strip_prefix("first ") else {
-            continue;
-        };
-        let (index, code) = rest.split_once('=').ok_or_else(|| format!("= の無い行: {line}"))?;
-        let code = hex(code)?;
-        let field = |shift: u32| (code >> shift) & 3;
-        let (size, clean) = (field(0), field(2));
-        if code >> 8 != 0x10 || size > 1 || clean > 1 {
-            return Err(format!("子の終了コードの形が違う行: {line}"));
-        }
-        firsts.insert(signed(index)?, First { prepares: clean == 1, sizes: size == 1 });
-    }
-    if firsts.is_empty() {
-        return Err("guest/oncemetricall.golden に番号の行が無い".to_owned());
-    }
-    Ok(firsts)
 }
 
 /// 一度だけの準備を共にする番号 (`triggers`) と、共にしないと分かった番号 (`clean`)。

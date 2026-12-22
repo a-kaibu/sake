@@ -15,17 +15,21 @@ IMPORT BOOL WINAPI EnumDisplaySettingsA(const char *device, DWORD mode, void *de
 
 static unsigned char plain[DEVMODE_SIZE], named[DEVMODE_SIZE];
 
-static DWORD ask(const char *device, DWORD mode, unsigned char *into) {
+static DWORD ask_extra(const char *device, DWORD mode, unsigned char *into, unsigned char extra) {
     DWORD i;
     for (i = 0; i < DEVMODE_SIZE; i++) {
         into[i] = 0xCC;
     }
     into[36] = (unsigned char)DEVMODE_SIZE;
     into[37] = 0;
-    into[38] = 0;
+    into[38] = extra;
     into[39] = 0;
     SetLastError(MARK);
     return (DWORD)EnumDisplaySettingsA(device, mode, into);
+}
+
+static DWORD ask(const char *device, DWORD mode, unsigned char *into) {
+    return ask_extra(device, mode, into, 0);
 }
 
 static DWORD dword_at(const unsigned char *bytes, DWORD offset) {
@@ -63,10 +67,12 @@ static void one(const char *name, const char *device, DWORD mode) {
     put_hex(same);
     put(" touched=");
     put_hex(touched(named));
+    put(" size=");
+    put_hex(dword_at(named, 36));
     put("\r\n");
 }
 
-/* ENUM_CURRENT_SETTINGS に近い番号の答えを今の設定と比べる。 */
+/* ENUM_CURRENT_SETTINGS に近い番号の答えを今の設定と比べる (今の周波数は機械で違うので除く)。 */
 static void near(DWORD mode) {
     DWORD got = ask(NULL, mode, named);
     DWORD i;
@@ -79,7 +85,7 @@ static void near(DWORD mode) {
     put_hex(dword_at(named, 40));
     put(" differs");
     for (i = 0; i < DEVMODE_SIZE; i += 4) {
-        if (dword_at(plain, i) != dword_at(named, i)) {
+        if (i != 120 && dword_at(plain, i) != dword_at(named, i)) {
             put(" ");
             put_hex(i);
         }
@@ -99,6 +105,19 @@ static void raw(DWORD mode) {
             put_hex(dword_at(named, i));
         }
     }
+    put("\r\n");
+}
+
+/* dmDriverExtra (4) を渡した答えと、dmSize・dmDriverExtra の語とその後 (124 バイト目から)。 */
+static void extra(const char *name, const char *device, DWORD mode) {
+    put("extra ");
+    put(name);
+    put(" got=");
+    put_hex(ask_extra(device, mode, named, 4));
+    put(" size=");
+    put_hex(dword_at(named, 36));
+    put(" beyond=");
+    put_hex(dword_at(named, 124));
     put("\r\n");
 }
 
@@ -149,6 +168,10 @@ void entry(void) {
     raw(REGISTRY);
     raw(0xFFFFFFFDu);
     raw(0);
+    extra("current", NULL, CURRENT);
+    extra("first", NULL, 0);
+    extra("beyond", NULL, 0x7FFFFFFF);
+    extra("missing", "\\\\.\\DISPLAY99", CURRENT);
     all("null", NULL);
     all("name", "\\\\.\\DISPLAY1");
     all("lower", "\\\\.\\display1");
