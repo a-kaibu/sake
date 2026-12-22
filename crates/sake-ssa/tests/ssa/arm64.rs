@@ -132,7 +132,7 @@ fn arm64_states_round_trip_through_their_words() {
             assert_eq!(with_values(&blank, |other| (other != input).then(|| other.read(&cpu))), None, "{input:?}");
         }
     }
-    assert_eq!(with_values(&cpu, |input| Some(match input { Input::HeldBytes => Datum::Word(3), Input::V(_) => Datum::Vector(0), _ => Datum::Word(0) })), None);
+    assert_eq!(with_values(&cpu, |input| Some(match input { Input::HeldBytes => Datum::Word(3), Input::V(_) => Datum::Vector(0), Input::X(_) | Input::Sp | Input::Nzcv | Input::Tpidr | Input::TpidrRo | Input::HeldAddr | Input::FloatStatus | Input::FloatControl => Datum::Word(0) })), None);
 }
 
 /// 条件つきの命令は、フラグが入口のもの・足し算・引き算・論理・条件つき比較・NZCV への書き込みのどれから来ても、境の値で参照実行器と同じに決まる。

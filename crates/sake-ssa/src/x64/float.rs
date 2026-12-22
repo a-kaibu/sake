@@ -32,19 +32,14 @@ impl Floats for Exec<'_> {
     }
 
     fn made(&self, value: V128) -> Option<Packed> {
-        match self.b.nodes.get(value.0.index()) {
-            Some(Node::Packed(op)) => Some(*op),
-            Some(_) | None => None,
-        }
+        self.b.packed(value.0)
     }
 
     ///
     /// 篩型で絞らない: 覆いはどの値でも
     #[flux_rs::spec(fn(&mut Self, Value, u64) -> ())]
     fn leave_unless(&mut self, mask: Value, cover: u64) {
-        let held = self.b.bin_c(Bin::And, mask, cover);
-        let when = self.b.bin_c(Bin::Xor, held, cover);
-        self.b.effect(Effect::Leave { when });
+        self.b.leave_unless(mask, cover, |when| Effect::Leave { when });
     }
 
     fn settled(&mut self) -> &mut Settled {

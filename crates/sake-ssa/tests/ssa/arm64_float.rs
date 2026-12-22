@@ -41,13 +41,15 @@ fn float(rng: &mut Rng) -> (Flat, Block, Float) {
 fn name(float: Float) -> String {
     let text = format!("{float:?}");
     let words: Vec<&str> = text.split([' ', '{', '}', '(', ')', ',', ':']).filter(|word| !word.is_empty()).collect();
-    let after = |key: &str| words.iter().position(|word| *word == key).and_then(|at| words.get(at + 1)).copied().unwrap_or_default();
-    format!("{} {} {}{}", words[0], after("op"), after("precision"), after("from"))
+    let after = |key: &str| words.iter().skip_while(|word| **word != key).nth(1).copied().unwrap_or_default();
+    format!("{} {} {}{}", words.first().copied().unwrap_or_default(), after("op"), after("precision"), after("from"))
 }
 
 /// 命令一つのブロックを動かす。参照実行器と違えば失敗し、命令がブロックの中で終わったかを返す。
 fn stays(ram: &Flat, block: &Block, cpu: &Cpu) -> bool {
-    let got = eval_watched(block, cpu, &mut ram.clone(), |_| false).unwrap();
+    let got = eval_watched(block, cpu, &mut ram.clone(), |_| false);
+    assert!(got.is_ok(), "{:x?} のブロックを評価できない: {got:?}", ram.bytes);
+    let Ok(got) = got else { return false };
     let mut expected = *cpu;
     let completed = !got.left && step(&mut expected, &mut ram.clone()).is_ok();
     assert!(got.cpu == expected, "{:x?} 入口 {}\n参照 {}\nブロック {}", ram.bytes, cpu.shown(), expected.shown(), got.cpu.shown());
@@ -55,7 +57,7 @@ fn stays(ram: &Flat, block: &Block, cpu: &Cpu) -> bool {
 }
 
 /// 計算してよい形の FPCR と FPSR の状態。
-fn steady() -> Cpu {
+const fn steady() -> Cpu {
     let mut cpu = Cpu::new(CODE);
     cpu.status = Status::from_register(INEXACT);
     cpu
@@ -130,7 +132,7 @@ fn arm64_fused_sums_round_once() {
             for lane in 0..128 / bits {
                 // 仮数の下は、0 か 1 が並びやすくする。
                 let value = |rng: &mut Rng, exponent: u64| {
-                    let raw = rng.next() & rng.pick(&[u64::MAX, !0 << 26, !0 << 51, 0x7FF]).unwrap();
+                    let raw = rng.next() & rng.pick(&[u64::MAX, !0 << 11, !0 << 26, !0 << 51, 0x7FF]).unwrap();
                     rng.next() << (bits - 1) | (bias + exponent) << fraction | raw & ((1 << fraction) - 1)
                 };
                 let (a, b) = (value(&mut rng, 0), value(&mut rng, 0));
@@ -142,7 +144,8 @@ fn arm64_fused_sums_round_once() {
                     0 => (product ^ 1 << (bits - 1)).wrapping_add(shift % 3).wrapping_sub(1),
                     // 積の半分の単位の近くに最下位のビットが来る値。
                     1 => value(&mut rng, fraction + shift % 4 - 2),
-                    2 => product.wrapping_sub((fraction + shift % 4) << fraction),
+                    // 積よりずっと小さく、丸めの中間からわずかにずらす値。
+                    2 => product.wrapping_sub((fraction + shift % 48) << fraction),
                     _ => value(&mut rng, shift % 8),
                 };
                 // 三つの大きさを一緒にずらす。

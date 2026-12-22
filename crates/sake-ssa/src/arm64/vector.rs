@@ -9,7 +9,7 @@ use sake_arm64::fp::Status;
 use sake_arm64::inst::{Lane, Shape};
 use sake_cpu::inst::sse::{Lane as Width, Shift};
 
-use crate::ir::vector::{Half, Packed, Short, Sign, Tiny, VectorBin, VectorUn};
+use crate::ir::vector::{Packed, Short, Sign, Tiny, VectorBin, VectorUn};
 use crate::ir::{Bin, Node, V128, Value};
 
 use super::exec::ArmExec;
@@ -163,13 +163,6 @@ impl ArmExec<'_> {
     }
 
     /// # 契約
-    /// - 後: 下位か上位の 64 ビット
-    /// - 変える: self.b
-    pub(super) fn half(&mut self, value: V128, half: Half) -> Value {
-        self.b.push(Node::Packed(Packed::Half(value, half)))
-    }
-
-    /// # 契約
     /// - 後: 定数の値
     /// - 変える: self.b
     ///
@@ -218,7 +211,7 @@ impl ArmExec<'_> {
     ///
     /// # 契約
     /// - 後: 要素ごとに、続いた列の `from` の番号の要素
-    /// - 変える: self.b
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 番号はどの値でも (形の外の要素は呼ぶ側が切る)
     #[flux_rs::spec(fn<F>(&mut Self, Shape, [V128; 2], F) -> V128)]
@@ -238,7 +231,7 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 後: 0 で広げた値
     /// - 変える: self.b
-    pub(super) fn extended(&mut self, low: Value) -> V128 {
+    pub(super) fn low_half(&mut self, low: Value) -> V128 {
         let zero = self.b.c(0);
         self.packed(Packed::Join([low, zero]))
     }
@@ -270,7 +263,7 @@ impl ArmExec<'_> {
     ///
     /// # 契約
     /// - 後: `reg` の値は `value`
-    /// - 変える: self.now.v
+    /// - 変える: self.now
     pub(super) fn set_v(&mut self, reg: Vreg, value: V128) {
         if let Some(slot) = self.now.v.get_mut(reg.get()) {
             *slot = value;

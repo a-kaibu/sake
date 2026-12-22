@@ -6,6 +6,7 @@ use sake_arm64::Size;
 use sake_cpu::inst::sse::Lane as Width;
 
 use crate::build::Breadth;
+use crate::exact::Floats;
 use crate::ir::vector::{Half, Packed, VectorBin};
 use crate::ir::{Bin, V128, Value};
 
@@ -105,7 +106,7 @@ impl ArmExec<'_> {
     ///
     /// # 契約
     /// - 後: 要素の値
-    /// - 変える: self.b
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 番号はどの値でも (形ごとに上限が違う)
     #[flux_rs::spec(fn(&mut Self, Lane, u32, V128) -> Value)]

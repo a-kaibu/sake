@@ -11,7 +11,7 @@ use alloc::collections::BTreeMap;
 
 use sake_cpu::ieee::Size;
 
-use crate::ir::vector::{FloatBin, FloatUn, Order, Packed, Sign, VectorBin, VectorUn, lane_of};
+use crate::ir::vector::{FloatBin, FloatUn, Half, Order, Packed, Sign, VectorBin, VectorUn, lane_of};
 use crate::ir::{V128, Value};
 
 pub(crate) mod fused;
@@ -115,6 +115,15 @@ pub(crate) trait Floats {
     /// - 変える: self
     fn vector(&mut self, op: Packed) -> V128 {
         V128(self.packed(op))
+    }
+
+    /// 半分 (一語)。
+    ///
+    /// # 契約
+    /// - 後: `value` の `half` の 64 ビット
+    /// - 変える: self
+    fn half(&mut self, value: V128, half: Half) -> Value {
+        self.packed(Packed::Half(value, half))
     }
 
     /// 欄ごとの二項演算。

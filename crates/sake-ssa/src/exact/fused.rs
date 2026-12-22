@@ -32,6 +32,9 @@ pub(crate) trait Fused: Floats {
     /// # 契約
     /// - 後: 丸めた和と、丸める前の和との正確な差 (途中で上に溢れれば NaN)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, V128, V128) -> [V128; 2])]
     fn sum(&mut self, a: V128, b: V128) -> [V128; 2] {
         let s = self.d(FloatBin::Add, a, b);
         let from_b = self.d(FloatBin::Sub, s, a);
@@ -45,6 +48,9 @@ pub(crate) trait Fused: Floats {
     /// # 契約
     /// - 後: 和が `a` の二つの値 (途中で上に溢れれば NaN)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, V128) -> [V128; 2])]
     fn halves(&mut self, a: V128) -> [V128; 2] {
         let split = self.every(Size::Double, SPLIT);
         let scaled = self.d(FloatBin::Mul, split, a);
@@ -59,6 +65,9 @@ pub(crate) trait Fused: Floats {
     /// - 前: 積は 0 か、絶対値が [`LEAST_PRODUCT`] 以上 @caller
     /// - 後: 丸めた積と、丸める前の積との正確な差 (途中で上に溢れれば NaN)
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, V128, V128) -> [V128; 2])]
     fn exact_product(&mut self, a: V128, b: V128) -> [V128; 2] {
         let product = self.d(FloatBin::Mul, a, b);
         let ([a_high, a_low], [b_high, b_low]) = (self.halves(a), self.halves(b));

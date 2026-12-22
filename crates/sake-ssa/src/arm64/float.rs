@@ -32,19 +32,14 @@ impl Floats for ArmExec<'_> {
     }
 
     fn made(&self, value: V128) -> Option<Packed> {
-        match self.b.nodes.get(value.0.index()) {
-            Some(Node::Packed(op)) => Some(*op),
-            Some(_) | None => None,
-        }
+        self.b.packed(value.0)
     }
 
     ///
     /// 篩型で絞らない: 覆いはどの値でも
     #[flux_rs::spec(fn(&mut Self, Value, u64) -> ())]
     fn leave_unless(&mut self, mask: Value, cover: u64) {
-        let held = self.b.bin_c(Bin::And, mask, cover);
-        let when = self.b.bin_c(Bin::Xor, held, cover);
-        self.b.effect(Effect::Leave { when });
+        self.b.leave_unless(mask, cover, |when| Effect::Leave { when });
     }
 
     fn settled(&mut self) -> &mut Settled {
@@ -62,18 +57,6 @@ const fn size_of(precision: Precision) -> Option<Size> {
         Precision::Half => None,
         Precision::Single => Some(Size::Single),
         Precision::Double => Some(Size::Double),
-    }
-}
-
-/// 形式の要素の幅。
-///
-/// # 契約
-/// - 後: 同じビット数の幅
-const fn lane_of(precision: Precision) -> Lane {
-    match precision {
-        Precision::Half => Lane::H,
-        Precision::Single => Lane::S,
-        Precision::Double => Lane::D,
     }
 }
 
@@ -115,7 +98,8 @@ const fn power_of_two(size: Size, power: i32) -> u64 {
         Size::Single => (127i32, 23),
         Size::Double => (1023, 52),
     };
-    (bias.wrapping_add(power).cast_unsigned() as u64).wrapping_shl(fraction)
+    let [low, high, ..] = bias.wrapping_add(power).to_le_bytes();
+    u64::from_le_bytes([low, high, 0, 0, 0, 0, 0, 0]).wrapping_shl(fraction)
 }
 
 /// 計算の形: 大きさ、要素の並び、計算する欄。
@@ -136,7 +120,7 @@ impl Form {
     /// 篩型で絞らない: 数は解読の表の値
     #[flux_rs::spec(fn(Precision, u32) -> Option<Self>)]
     fn new(precision: Precision, count: u32) -> Option<Form> {
-        let shape = Shape { lane: lane_of(precision), count };
+        let shape = Shape { lane: Lane::of(precision), count };
         size_of(precision).map(|size| Form { size, shape, extent: if count == 1 { Extent::Low } else { Extent::All } })
     }
 }
@@ -159,12 +143,14 @@ impl ArmExec<'_> {
     ///
     /// # 契約
     /// - 後: まだ確かめていなければ、IXC が 0 のときに抜ける作用
-    /// - 変える: self.b, self.settled
+    /// - 変える: self
     fn steady(&mut self) {
         self.plain();
         if !self.settled.steady {
             self.settled.steady = true;
-            self.leave_unless(self.now.status, INEXACT);
+            let inexact = self.b.bin_c(Bin::And, self.now.status, INEXACT);
+            let when = self.b.bin_c(Bin::Xor, inexact, INEXACT);
+            self.b.effect(Effect::Leave { when });
         }
     }
 
@@ -510,30 +496,18 @@ impl ArmExec<'_> {
                 while left > 1 {
                     left = left.wrapping_shr(1);
                     let kept = left.wrapping_sub(1);
-                    let [first, second] = [0u8, 1].map(|odd| self.arranged(lane_of(precision), [value; 2], |at| (at & kept).wrapping_mul(2).wrapping_add(odd)));
+                    let [first, second] = [0u8, 1].map(|odd| self.arranged(Lane::of(precision), [value; 2], |at| (at & kept).wrapping_mul(2).wrapping_add(odd)));
                     let form = Form::new(precision, u32::from(left))?;
                     value = self.float_binary(op, form, [first, first, second]);
                 }
-                self.finish(Shape { lane: lane_of(precision), count: 1 }, rd, value);
+                self.finish(Shape { lane: Lane::of(precision), count: 1 }, rd, value);
             }
             Float::Fused { precision, negate_product, negate_addend, rd, rn, rm, ra } => {
-                let form = Form::new(precision, 1)?;
-                self.steady();
-                let [mut n, m, mut a] = [rn, rm, ra].map(|reg| {
-                    let value = self.v(reg);
-                    self.source(form, value)
-                });
-                if negate_product {
-                    n = self.negated(form.size, n);
-                }
-                if negate_addend {
-                    a = self.negated(form.size, a);
-                }
-                let value = self.fused(form.size, form.extent, a, [n, m]);
-                self.finish(form.shape, rd, value);
+                let value = self.fused_multiply(Form::new(precision, 1)?, [negate_product, negate_addend], [rn, rm, ra]);
+                self.finish(Shape { lane: Lane::of(precision), count: 1 }, rd, value);
             }
             Float::Unary { op, precision, count, rd, rn } => {
-                let shape = Shape { lane: lane_of(precision), count };
+                let shape = Shape { lane: Lane::of(precision), count };
                 let n = self.v(rn);
                 let value = match (Form::new(precision, count), op) {
                     (Some(form), _) => self.float_unary(op, form, n)?,
@@ -596,7 +570,7 @@ impl ArmExec<'_> {
                 let mask = self.b.bin(Bin::Sub, zero, holds);
                 let mask = self.packed(Packed::Splat(sake_cpu::inst::sse::Lane::Q, mask));
                 let value = self.packed(Packed::Pick(mask, [self.v(rn), self.v(rm)]));
-                self.finish(Shape { lane: lane_of(precision), count: 1 }, rd, value);
+                self.finish(Shape { lane: Lane::of(precision), count: 1 }, rd, value);
             }
             Float::ToGpr { precision, to, rounding, rd, rn } => {
                 let form = Form::new(precision, 1)?;
@@ -611,6 +585,29 @@ impl ArmExec<'_> {
             }
         }
         Some(())
+    }
+
+    /// 一度だけ丸める積和 `±ra ± rn × rm`。`negate` は、積と足す値の符号を変えるか。
+    ///
+    /// # 契約
+    /// - 後: 参照実行器の Float::Fused と同じ値
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: レジスタはどれでも
+    #[flux_rs::spec(fn(&mut Self, Form, [bool; 2], [Vreg; 3]) -> V128)]
+    fn fused_multiply(&mut self, form: Form, [negate_product, negate_addend]: [bool; 2], [rn, rm, ra]: [Vreg; 3]) -> V128 {
+        self.steady();
+        let [mut n, m, mut a] = [rn, rm, ra].map(|reg| {
+            let value = self.v(reg);
+            self.source(form, value)
+        });
+        if negate_product {
+            n = self.negated(form.size, n);
+        }
+        if negate_addend {
+            a = self.negated(form.size, a);
+        }
+        self.fused(form.size, form.extent, a, [n, m])
     }
 
     /// 汎用レジスタの整数か固定小数点から変える。

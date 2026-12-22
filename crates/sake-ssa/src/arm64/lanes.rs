@@ -219,6 +219,9 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 後: 128 ビットの論理演算の値
     /// - 変える: self.b
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, VectorLogic, [Vreg; 3]) -> V128)]
     fn vector_logic(&mut self, op: VectorLogic, registers: [Vreg; 3]) -> V128 {
         let [d, n, m] = registers.map(|reg| self.v(reg));
         match op {
@@ -242,6 +245,9 @@ impl ArmExec<'_> {
     /// - 拒む: 持ち上げない演算なら `None`
     /// - 後: 形の中の要素が `simd::binary` と同じ値。飽和した要素があれば飽和の印
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, LaneOp, bool, Shape, [V128; 3]) -> Option<V128>)]
     fn lanewise(&mut self, op: LaneOp, signed: bool, shape: Shape, [d, n, m]: [V128; 3]) -> Option<V128> {
         let lane = shape.lane;
         let add = VectorBin::Add(width(lane));
@@ -394,6 +400,9 @@ impl ArmExec<'_> {
     /// - 拒む: 持ち上げない演算か、64 ビットの要素なら `None`
     /// - 後: 形の中の要素が `simd::long` と同じ値。飽和した要素があれば飽和の印
     /// - 変える: self
+    ///
+    /// 篩型で絞らない: 値の番号はどれでも
+    #[flux_rs::spec(fn(&mut Self, LongOp, bool, Shape, bool, [V128; 3]) -> Option<V128>)]
     fn long(&mut self, op: LongOp, signed: bool, shape: Shape, high: bool, [d, n, m]: [V128; 3]) -> Option<V128> {
         let to = doubled(shape);
         let add = VectorBin::Add(width(to.lane));

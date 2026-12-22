@@ -9,6 +9,7 @@ use sake_arm64::inst::{Lane, Layout, MemSize, VectorMemory};
 use sake_arm64::{Span, Vreg};
 
 use crate::build::Breadth;
+use crate::exact::Floats;
 use crate::ir::vector::{Half, Packed};
 use crate::ir::{Bin, V128, Value};
 
@@ -89,7 +90,7 @@ impl ArmExec<'_> {
                 let value = match word_size(size) {
                     Some(size) => {
                         let low = self.load(size, addr);
-                        self.extended(low)
+                        self.low_half(low)
                     }
                     None => self.load_vector(addr, 0),
                 };
@@ -114,14 +115,14 @@ impl ArmExec<'_> {
                         let whole = self.load_vector(addr, 0);
                         [Half::Low, Half::High].map(|half| {
                             let low = self.half(whole, half);
-                            self.extended(low)
+                            self.low_half(low)
                         })
                     }
                     Span::B1 | Span::B2 | Span::B4 => {
                         let joined = self.load(MemSize::B8, addr);
                         let low = self.b.bin_c(Bin::And, joined, MemSize::B4.cover::<u64>());
                         let high = self.b.bin_n(Bin::Shr, joined, 32);
-                        [low, high].map(|low| self.extended(low))
+                        [low, high].map(|low| self.low_half(low))
                     }
                 };
                 self.write_back(base);
@@ -247,7 +248,7 @@ impl ArmExec<'_> {
                 }
                 let at = self.after(addr, u64::from(offset));
                 let low = self.load(MemSize::B8, at);
-                self.extended(low)
+                self.low_half(low)
             })
             .collect()
     }
@@ -257,7 +258,7 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 前: `pieces` は空でない @caller
     /// - 後: 要素ごとに、列の `place` の番号の要素
-    /// - 変える: self.b
+    /// - 変える: self
     ///
     /// 篩型で絞らない: 列の長さはどの値でも (無い番号の要素には前の値が残る)
     #[flux_rs::spec(fn<F>(&mut Self, Lane, &[V128], F) -> V128)]
@@ -286,7 +287,7 @@ impl ArmExec<'_> {
     /// # 契約
     /// - 拒む: 一つの作用で書けない長さなら `None`
     /// - 後: 参照実行器が書くバイトの並び
-    /// - 変える: self.b
+    /// - 変える: self
     fn structure(&mut self, layout: Layout, rt: Vreg) -> Option<Data> {
         let (lane, first, count, members, used) = match layout {
             Layout::Whole { shape, groups, members } => (shape.lane, 0, shape.count, members, groups.wrapping_mul(members)),
