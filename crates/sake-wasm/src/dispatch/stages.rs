@@ -13,7 +13,7 @@ use super::{Backing, Coverage, Fallback, Stats};
 use crate::compiler::{Compiler, Error, Shape};
 use crate::emit::TargetProfile;
 use crate::head::{Head, Imports};
-use crate::tier::Prepared;
+use crate::region::Regions;
 use crate::translate::{Block, touches_empty, translate};
 
 /// ブロックの module の頭: baseline のブロック (全ての演算の import) と、x87 の値を f64 で持つ最適化の段のブロック (メモリの
@@ -22,29 +22,48 @@ pub(super) struct Heads {
     pub(super) baseline: Head,
     native: Compiler,
     extended: Compiler,
+    /// 最適化の段が、分岐でつながるブロックを一つの関数にまとめるか。
+    regions: Regions,
 }
 
 impl Heads {
     /// # 契約
-    /// - 後: baseline のブロック (全ての演算の import) と、命令 `limit` 個までの最適化の段の二つの頭のブロックの module の頭 @test(every_block_limit_holds_in_every_tier)
-    pub(super) fn new(limit: BlockLimit) -> Heads {
-        Heads { baseline: Head::new(Imports::All), native: Compiler::shaped(Shape::Double).with_limit(limit), extended: Compiler::shaped(Shape::Extended).with_limit(limit) }
+    /// - 後: baseline のブロック (全ての演算の import) と、`profile` の命令の数までの最適化の段の二つの頭のブロックの module の頭と、ブロックをまとめるか @test(every_block_limit_holds_in_every_tier)
+    pub(super) fn new(profile: TargetProfile) -> Heads {
+        let limit = profile.block_limit;
+        Heads { baseline: Head::new(Imports::All), native: Compiler::shaped(Shape::Double).with_limit(limit), extended: Compiler::shaped(Shape::Extended).with_limit(limit), regions: profile.regions }
     }
 
-    /// 最適化の段の `shape` の形のブロックを作る。
+    /// `eip` を入口に、最適化の段が一つの関数に入れるブロックの先頭。
+    ///
+    /// # 契約
+    /// - 後: 最初は `eip`。まとめるなら続きは `eip` の領域 ([`crate::region::starts`]) のブロックで、空のセグメント `empty` に触れない @test(an_access_through_an_empty_segment_faults_in_every_tier) @test(coverage_keeps_blocks_apart)
+    /// - 変える: bus
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
+    #[flux_rs::spec(fn<B>(&Self, &mut B, u32, Option<Gate>, Empty) -> Vec<u32>)]
+    pub(super) fn starts<B: Backing>(&self, bus: &mut B, eip: u32, gate: Option<Gate>, empty: Empty) -> Vec<u32> {
+        match self.regions {
+            Regions::Single => vec![eip],
+            Regions::Joined => crate::region::starts(bus, eip, gate, empty, self.native.limit),
+        }
+    }
+
+    /// 持ち上げたブロック `blocks` (最初が入口) を、最適化の段の `shape` の形の一つの module にする。
     ///
     /// # 契約
     /// - 拒む: [`Compiler::emit`] と同じ
     /// - 後: x87 の値を `shape` の形で持つブロック @test(a_block_leaving_for_its_precision_is_rebuilt_for_it)
     /// - 変える: meter
     /// - 失敗: 変えうる meter — 生成を試みたときだけ Emit の枠に入る
-    fn emit<R: Meter + ?Sized>(&self, prepared: &Prepared, shape: Shape, meter: &mut R) -> Result<Block, Error> {
+    #[flux_rs::spec(fn<R>(&Self, &[sake_ssa::ir::Block], Shape, &mut R) -> Result<Block, Error>)]
+    fn emit<R: Meter + ?Sized>(&self, blocks: &[sake_ssa::ir::Block], shape: Shape, meter: &mut R) -> Result<Block, Error> {
         let (compiler, native) = match shape {
             Shape::Double => (&self.native, Size::Double),
             Shape::Single => (&self.native, Size::Single),
             Shape::Extended => (&self.extended, Size::Double),
         };
-        compiler.emit(prepared, native, meter)
+        compiler.emit(blocks, native, meter)
     }
 }
 
@@ -83,25 +102,34 @@ pub(super) fn baseline<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gat
     block
 }
 
-/// `eip` から持ち上げ、簡約と重複ロードの削減をして、最適化の段で `shape` の形で訳す (持ち上げたブロックに 80 ビットの形でしか
+/// 先頭 `starts` (最初が入口) のブロックを持ち上げ、簡約と重複ロードの削減をして、最適化の段で `shape` の形で訳す (持ち上げたブロックに 80 ビットの形でしか
 /// 計算できない命令があれば、80 ビットの形で)。訳した形も返す。
 ///
 /// # 契約
-/// - 拒む: 持ち上げる命令が無ければ Empty、module を作れなければ Unemitted
-/// - 後: `eip` から持ち上げて最適化の段で訳したブロックと、その形 (wide な命令を持つブロックなら Extended、他は `shape`) @test(blocks_with_wide_instructions_take_the_extended_form)。段ごとに計測器の枠に入る。重複ロードを除いたら `stats.deduped` を一つ足す
+/// - 前: `starts` は [`Heads::starts`] の答え @caller
+/// - 拒む: 入口に持ち上げる命令が無ければ Empty、module を作れなければ Unemitted
+/// - 後: 入口から持ち上げて最適化の段で訳したブロックと、その形 (wide な命令を持つブロックなら Extended、他は `shape`) @test(blocks_with_wide_instructions_take_the_extended_form)。`starts` のブロックは全て同じ関数に入る (wide なブロックがあれば入口だけ) @test(joined_programs_match_the_reference)。段ごとに計測器の枠に入る。重複ロードを除いたブロックごとに `stats.deduped` を一つ足す
 /// - 変える: bus, meter, stats.deduped
 /// - 失敗: 変えうる bus, meter, stats.deduped — 実行した段までの読み出しと計測は残る
 ///
 /// 篩型で絞らない: 番地はどの値でも (32 ビットで回る)
-#[flux_rs::spec(fn<B, R>(&mut B, u32, Option<Gate>, &Heads, Shape, &mut Stats, &mut R) -> Result<(Block, Shape), Error>)]
-pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, eip: u32, gate: Option<Gate>, heads: &Heads, shape: Shape, stats: &mut Stats, meter: &mut R) -> Result<(Block, Shape), Error> {
+#[flux_rs::spec(fn<B, R>(&mut B, &[u32], Option<Gate>, &Heads, Shape, &mut Stats, &mut R) -> Result<(Block, Shape), Error>)]
+pub(super) fn lift<B: Backing, R: Meter + ?Sized>(bus: &mut B, starts: &[u32], gate: Option<Gate>, heads: &Heads, shape: Shape, stats: &mut Stats, meter: &mut R) -> Result<(Block, Shape), Error> {
     let compiler = &heads.native;
-    let prepared = crate::tier::prepare_with(bus, eip, gate, compiler.passes, compiler.limit, meter);
-    if prepared.deduped {
-        stats.deduped = stats.deduped.saturating_add(1);
+    let mut blocks: Vec<sake_ssa::ir::Block> = Vec::with_capacity(starts.len());
+    for start in starts.iter().copied() {
+        let prepared = crate::tier::prepare_with(bus, start, gate, compiler.passes, compiler.limit, meter);
+        if prepared.deduped {
+            stats.deduped = stats.deduped.saturating_add(1);
+        }
+        blocks.push(prepared.block);
     }
-    let shape = if crate::tier::wide(&prepared.block) { Shape::Extended } else { shape };
-    Ok((heads.emit(&prepared, shape, meter)?, shape))
+    // 80 ビットの形でしか計算できないブロックがあれば、入口だけにする (他のブロックまで 80 ビットの形にしない)。
+    if blocks.iter().any(crate::tier::wide) {
+        blocks.truncate(1);
+    }
+    let shape = if blocks.first().is_some_and(crate::tier::wide) { Shape::Extended } else { shape };
+    Ok((heads.emit(&blocks, shape, meter)?, shape))
 }
 
 /// 参照実行器で一つ実行する。止まったなら、その結果。

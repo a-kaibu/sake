@@ -207,8 +207,8 @@ process_globals = ["src/main.rs"]
 executable = true
 
 [component.sake-linux]
-about = "Linux Personality: 静的リンクの i386 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
-dependencies = ["flux-rs", "kome", "sake", "sake-cpu", "sake-guestmem", "sake-process"]
+about = "Linux Personality: 静的リンクの i386 と Arm64 の ELF を kome の上で動かす。システムコールの番号と意味はここだけが持つ"
+dependencies = ["flux-rs", "kome", "sake", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-process"]
 unsafe = false
 host_io = ["tests/native.rs"]
 io_paths = []
@@ -340,7 +340,7 @@ thread_locals = []
 process_globals = []
 
 [component.sake-wasm]
-about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段)。Wasm を動かすのはホスト"
+about = "コンパイラ: 命令の意味定義から基本ブロックの Wasm を作る (baseline と、Guest SSA からの最適化の段。最適化の段は分岐でつながるブロックを一つの関数にまとめる)。Wasm を動かすのはホスト"
 dependencies = ["flux-rs", "sake-arm64", "sake-cpu", "sake-guestmem", "sake-isa", "sake-meter", "sake-ssa", "sake-x64", "wasm-encoder"]
 unsafe = false
 host_io = ["build.rs"]

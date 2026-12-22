@@ -50,8 +50,8 @@ verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it
 
 [[unlifted]]
 kind = "Str"
-ops = "MOVS・CMPS・STOS・LODS・SCAS (REP・REPNE つきを含む)"
-why = "REP つきは一つの命令が回数だけ読み書きし、回ごとに実行量を確かめ、途中で自分を書き換えうる。SSA の命令は作用の数が決まった並びなので、繰り返しを表すループの構造が要る"
+ops = "REP・REPNE つきの MOVS・CMPS・STOS・LODS・SCAS"
+why = "一つの命令が回数だけ読み書きし、回ごとに実行量を確かめ、途中で自分を書き換えうる。SSA の命令は作用の数が決まった並びなので、繰り返しを表すループの構造が要る"
 lift_in = "E3"
 verified = ["sake-ssa::ssa support::every_unlifted_kind_ends_the_block_before_it", "sake-ssa::ssa support::support_matches_what_the_lifter_does", "sake-wasm::differential kinds::every_kind_of_instruction_runs_the_same_as_the_reference"]
 

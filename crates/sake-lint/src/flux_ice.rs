@@ -335,8 +335,8 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
     }
 }
 
-/// 一つのファイルの、Flux が止まる書き方。`fluxed` は、crate を cargo flux が検査するか。
-fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
+/// 一つのファイルを部分の規則へ渡す。`fluxed` は、crate を cargo flux が検査するか。
+fn parsed(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     guards::check(path, text, report);
     // cargo flux が見るのは印のある crate の、試験でない所だけ。
     if fluxed && !path.ends_with("/tests.rs") {
@@ -350,6 +350,11 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
     joins::check(path, text, report);
     opaque::check(path, text, report);
     carried::check(path, text, report);
+}
+
+/// 一つのファイルの、Flux が止まる書き方。`fluxed` は、crate を cargo flux が検査するか。
+fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
+    parsed(path, text, fluxed, report);
     let lines: Vec<&str> = text.lines().collect();
     chains::check(path, &lines, report);
     for (at, _) in lines.iter().enumerate().filter(|(_, line)| paired_tables(line)) {
@@ -446,6 +451,12 @@ fn one_file(path: &str, text: &str, fluxed: bool, report: &mut Report) {
         }
         if line.trim_start().starts_with("#[flux_rs::sig(") && line.contains("&'") {
             report.add(path, at.saturating_add(1), "篩型の注釈の参照に寿命 (&'static など) を書くと Flux の構文の誤り (E0999) で止まる (寿命を書かずに &T と書く)");
+        }
+        if line.contains("flux_rs::spec(fn(&") && line.trim_end().ends_with("-> _)]") {
+            report.add(path, at.saturating_add(1), "借りた引数を取り、戻り値の型を `_` に任せる注釈で Flux が ICE で止まる (隠した型が借りた寿命を持つ。写せる値は値で渡す)");
+        }
+        if line.split_once(".extend(").is_some_and(|(_, rest)| rest.contains(".filter(|")) && !path.ends_with("/tests.rs") {
+            report.add(path, at.saturating_add(1), "Vec::extend に閉包の filter の繰り返しを渡すと Flux が ICE で止まる (for 文で push する)");
         }
         if reassigned_match(line) {
             report.add(path, at.saturating_add(1), "`?` で抜ける呼び出しへの match を変数へ入れ直すと Flux が ICE で止まる (たどる繰り返しと作る繰り返しに分けるか、別の変数で受ける)");

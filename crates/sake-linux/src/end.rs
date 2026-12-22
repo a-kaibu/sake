@@ -13,6 +13,8 @@ pub enum Signal {
     IllegalInstruction,
     /// ブレークポイントか単一ステップ。
     Trap,
+    /// 揃っていない番地 (Arm64)。
+    Bus,
     /// 計算の例外 (整数の割り算、x87、SSE)。
     FloatingPoint,
     /// 触れられない番地か、許されない命令。
@@ -25,21 +27,21 @@ pub enum Unsupported {
     /// 参照実行器が扱わない命令。
     Instruction {
         /// 命令のアドレス。
-        eip: u32,
+        pc: u64,
         /// 命令の先頭から読めたバイト列。
         bytes: Vec<u8>,
     },
     /// 番地の全てを同じに読み書きできないセグメントを、セグメントレジスタへ読み込んだ。
     Segment {
         /// 命令のアドレス。
-        eip: u32,
+        pc: u64,
         /// セレクタ。
         selector: u16,
     },
     /// 命令の失敗を、ゲストの関数が処理する。
     Handler {
         /// 命令のアドレス。
-        eip: u32,
+        pc: u64,
         /// シグナル。
         signal: Signal,
     },

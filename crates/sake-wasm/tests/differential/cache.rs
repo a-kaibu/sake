@@ -148,7 +148,7 @@ fn a_full_cache_keeps_the_blocks_in_use() {
     const STUBS: u32 = 120;
     let (ram, cpu, head, budget) = super::harness::stub_loop(STUBS);
     let run = |limits: Limits| {
-        let mut translator: super::harness::Jit = sake_wasm::dispatch::Translator::new(Wasmi::new().unwrap(), sake_wasm::TargetProfile { translate_after: 0, ..sake_wasm::TargetProfile::OPTIMIZING }, limits);
+        let mut translator: super::harness::Jit = sake_wasm::dispatch::Translator::new(Wasmi::new().unwrap(), sake_wasm::TargetProfile { translate_after: 0, regions: sake_wasm::region::Regions::Single, ..sake_wasm::TargetProfile::OPTIMIZING }, limits);
         super::harness::same_for(&mut translator, &ram, cpu, None, budget);
         let stats = translator.stats();
         (stats.translated, stats.flushes, translator.blocks(), translator.block(head).is_some(), translator.engine().held())
