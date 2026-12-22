@@ -97,6 +97,8 @@ conditional_selects_agree_with_the_model_of_arm	5	CSEL・CSINC・CSINV・CSNEG �
 console_pages	1	サブシステムと地域の設定のすべて
 context_part_ranges	1	GetThreadContext の旗ごとの欄の範囲 (part)。全 u32 の旗の組
 control_removal_rule	1	remove::quiet_removal: 二つの真偽と任意の拡張の様式
+control_sse_names	14	msvcrt の control.c の対応の表 (CBMC)。MXCSR の制御の欄と、その番号の全ての値
+control_x87_names	14	msvcrt の control.c の対応の表 (CBMC)。x87 の制御語の欄と、その番号の全ての値
 copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 copy_errors	1	写すときの全ての記憶域の失敗
 create_file_hint_flags	1	u32 の全ての旗
@@ -104,8 +106,21 @@ create_file_refuses_marked_files	1	任意の 32 ビットの属性・開き方�
 create_file_replaces_attributes	1	前にあったかと全ての開き方
 create_file_rights	1	CreateFile の全ての u32 のアクセスの権利。
 critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
+crt_cxx_destroys_thrown	5	msvcrt の cxx.c の destroy_thrown (CBMC)。任意の例外の記録と、片付ける関数の有無
+crt_cxx_selects_the_first_catch	5	msvcrt の __CxxFrameHandler の catch の選び方 (CBMC)。二つの try と二つずつの catch、二文字までの型の名前、任意の修飾と状態。catch の変数と本体の後は guest/cxx.c の実測
+crt_cxx_throw_raises	5	msvcrt の _CxxThrowException (CBMC)。任意の物の番地と型の情報の有無・修飾
+crt_cxx_unwinds_states	5	msvcrt の __CxxFrameHandler の巻き戻し (CBMC)。四つまでの状態の任意の後始末の表
+crt_dllonexit_appends	5	msvcrt の __dllonexit (CBMC)。三つまでの登録と、確保の成否
+crt_except_handler_scopes	5	msvcrt の _except_handler3 (CBMC)。四つまでの段の任意の入れ子・式の任意の答え・任意の例外の記録 (C++ の物を除く)
+crt_initenv_place	5	msvcrt の __p___initenv (CBMC)。任意の番地
+crt_isatty_reads_the_mark	5	msvcrt の _isatty (CBMC)。全ての番号と、その番号の任意の印
+crt_osfhandle_reads_the_handle	5	msvcrt の _get_osfhandle (CBMC)。全ての番号と、その番号の任意の印とハンドル
+crt_purecall_raises	5	msvcrt の _purecall (CBMC)。引数は無い
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
+crt_terminate_never_returns	5	msvcrt の terminate (CBMC)。引数は無い
+crt_type_info_frees_its_name	5	msvcrt の type_info のデストラクタ (CBMC)。任意の名前の番地
+crt_xcpt_filter_signals	11	msvcrt の _XcptFilter (CBMC)。全ての例外の番号と、合図ごとの既定・無視・関数
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
 cycle_next_due	1	周期 20 と 2^16 未満の時刻
 cycle_passed_interrupt	1	15.625 ミリ秒の間隔と 2^32 ナノ秒未満の時刻
