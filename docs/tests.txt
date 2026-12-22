@@ -394,6 +394,7 @@ sake-lint::weekly_report a_complete_clean_week_reports_nothing
 sake-lint::weekly_report missing_empty_or_failed_results_are_reported
 sake-macho::macos macos::every_file_starts_as_on_macos
 sake-macho::macos macos::every_image_is_whole_pages_of_its_own
+sake-macho::macos macos::recorded_segments_read_the_same_as_object
 sake-macho::macos macos::segments_read_the_same_as_object
 sake-meter tests::a_broken_profile_names_its_line
 sake-meter tests::allocations_are_charged_to_the_open_frames

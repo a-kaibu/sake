@@ -170,6 +170,41 @@ fn every_file_starts_as_on_macos() {
     }
 }
 
+/// 別に書かれた解析 (object) の読むセグメントの始まり・大きさ・内容と、置いた範囲が合うことを確かめる。
+fn segments_agree(file: &[u8]) {
+    use object::macho::{MachHeader64, SegmentCommand64};
+    use object::read::macho::{MachHeader as _, Segment as _};
+    use object::Endianness;
+
+    let Ok(image) = load(file, 0) else { return };
+    // (幾つもの CPU のものは、表の無いファイルの試験が一つずつ見る)
+    let Ok(head) = MachHeader64::<Endianness>::parse(file, 0) else { return };
+    let mut commands = head.load_commands(Endianness::Little, file, 0).unwrap();
+    while let Some(command) = commands.next().unwrap() {
+        let Some((segment, _)) = SegmentCommand64::<Endianness>::from_command(command).unwrap() else { continue };
+        let (address, size) = (segment.vmaddr(Endianness::Little), segment.vmsize(Endianness::Little));
+        let bytes = segment.data(Endianness::Little, file).unwrap();
+        // (page zero と、大きさが 0 か、番地の終わりを回って何も置かないものを除く)
+        let nowhere = size == 0 || sake_macho::page_after(address.wrapping_add(size)) == sake_macho::page_of(address);
+        if nowhere || address < image.lowest {
+            continue;
+        }
+        let region = image.regions.iter().find(|region| region.start == sake_macho::page_of(address));
+        let region = region.expect("セグメントの範囲がある");
+        if !bytes.is_empty() {
+            assert_eq!(&region.bytes[..bytes.len()], bytes);
+        }
+    }
+}
+
+/// 記録したファイルの全てで、object の読むものと合う (macOS が受け付ける、8 の倍数でない長さのコマンドも在る)。
+#[test]
+fn recorded_segments_read_the_same_as_object() {
+    for (_, file) in files() {
+        segments_agree(&file);
+    }
+}
+
 /// 記録したファイルの頭とコマンドを、幾つかのバイトだけ変えたもの。
 fn changed() -> impl Strategy<Value = Vec<u8>> {
     let files: Vec<Vec<u8>> = files().into_iter().map(|file| file.1).collect();
@@ -202,32 +237,10 @@ proptest! {
         }
     }
 
-    /// 別に書かれた解析 (object) の読むセグメントの始まり・大きさ・内容と、置いた範囲が合う。
+    /// 幾つかのバイトを変えたファイルでも、object の読むものと合う。
     #[test]
     fn segments_read_the_same_as_object(file in changed()) {
-        use object::macho::{MachHeader64, SegmentCommand64};
-        use object::read::macho::{MachHeader as _, Segment as _};
-        use object::Endianness;
-
-        let Ok(image) = load(&file, 0) else { return Ok(()) };
-        // (幾つもの CPU のものは、表の無いファイルの試験が一つずつ見る)
-        let Ok(head) = MachHeader64::<Endianness>::parse(file.as_slice(), 0) else { return Ok(()) };
-        let mut commands = head.load_commands(Endianness::Little, file.as_slice(), 0).unwrap();
-        while let Some(command) = commands.next().unwrap() {
-            let Some((segment, _)) = SegmentCommand64::<Endianness>::from_command(command).unwrap() else { continue };
-            let (address, size) = (segment.vmaddr(Endianness::Little), segment.vmsize(Endianness::Little));
-            let bytes = segment.data(Endianness::Little, file.as_slice()).unwrap();
-            // (page zero と、番地の終わりを回って何も置かないものを除く)
-            let nowhere = sake_macho::page_after(address.wrapping_add(size)) == sake_macho::page_of(address);
-            if nowhere || address < image.lowest {
-                continue;
-            }
-            let region = image.regions.iter().find(|region| region.start == sake_macho::page_of(address));
-            let region = region.expect("セグメントの範囲がある");
-            if !bytes.is_empty() {
-                prop_assert_eq!(&region.bytes[..bytes.len()], bytes);
-            }
-        }
+        segments_agree(&file);
     }
 }
 }
