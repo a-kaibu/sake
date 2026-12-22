@@ -59,6 +59,15 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
     Ok(())
 }
 
+/// `edit` の持つ、スレッド `thread` のキャレット。
+///
+/// # 契約
+/// - 拒む: キャレットが無いか、他のウィンドウが持てば `None`
+/// - 後: キャレットの写し @test(sake::guests dlgstart::the_default_host_matches_windows)
+fn held(user: &User, thread: ThreadId, edit: Hwnd) -> Option<Caret> {
+    user.queues.get(&thread).and_then(|queue| queue.caret).filter(|caret| caret.hwnd == edit)
+}
+
 /// Edit `edit` がフォーカスを失ったので、キャレットを消して捨てる。
 ///
 /// # 契約
@@ -68,7 +77,7 @@ pub(super) fn place(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> 
 /// - 失敗: 変えうる ctx — 反転を戻す途中で止まる
 pub(super) fn discard(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> {
     let thread = ctx.at().thread;
-    let Some(caret) = ctx.dll().queues.get(&thread).and_then(|queue| queue.caret).filter(|caret| caret.hwnd == edit) else { return Ok(()) };
+    let Some(caret) = held(ctx.dll(), thread, edit) else { return Ok(()) };
     if let Some(area) = caret.lit {
         invert(ctx, edit, area)?;
     }
@@ -100,8 +109,7 @@ pub(super) fn covered(user: &mut User, edit: Hwnd) -> Result<(), End> {
 /// - 失敗: 変えうる ctx — 反転の途中で止まる
 pub(super) fn light(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> {
     let thread = ctx.at().thread;
-    let owned = ctx.dll().queues.get(&thread).and_then(|queue| queue.caret).is_some_and(|caret| caret.hwnd == edit && caret.lit.is_none());
-    if !owned {
+    if held(ctx.dll(), thread, edit).is_none_or(|caret| caret.lit.is_some()) {
         return Ok(());
     }
     let area = area(ctx, edit)?;
@@ -145,7 +153,10 @@ pub(in crate::win::user32) fn take(user: &mut User, thread: ThreadId, filter: Fi
 ///
 /// # 契約
 /// - 後: 番号・wParam・lParam が [`take`] のものなら真 @kani(user_caret_blink_message)
+///
+/// 篩型で絞らない: 語はどの値でも (比べるだけ)
 #[must_use]
+#[flux_rs::sig(fn(u32, u32, u32) -> bool)]
 pub(in crate::win::user32) const fn blinks(message: u32, wparam: u32, lparam: u32) -> bool {
     message == WM_SYSTIMER && wparam == BLINK_ID && lparam == BLINK_PROC
 }
@@ -159,7 +170,7 @@ pub(in crate::win::user32) const fn blinks(message: u32, wparam: u32, lparam: u3
 /// - 失敗: 変えうる ctx — 反転の途中で止まる
 pub(in crate::win::user32) fn blink(ctx: &mut Ctx<'_, '_, User>, edit: Hwnd) -> Result<(), End> {
     let thread = ctx.at().thread;
-    let Some(caret) = ctx.dll().queues.get(&thread).and_then(|queue| queue.caret).filter(|caret| caret.hwnd == edit) else { return Ok(()) };
+    let Some(caret) = held(ctx.dll(), thread, edit) else { return Ok(()) };
     let lit = match caret.lit {
         Some(area) => {
             invert(ctx, edit, area)?;

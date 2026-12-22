@@ -222,7 +222,7 @@ fn user_progress_length() {
 
 /// 画面の座標の矩形をクライアントの座標にすると、四辺が原点の左上の分だけずれる。任意の i32。
 #[kani::proof]
-#[kani::unwind(1)]
+#[kani::unwind(5)]
 fn user_look_offset() {
     use crate::win::user32::Rect;
     let [left, top, right, bottom, x, y, far, low]: [i32; 8] = kani::any();

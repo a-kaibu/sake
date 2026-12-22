@@ -492,14 +492,19 @@ static void place(void) {
     line("child", (DWORD)(child_window != NULL));
 }
 
-/* 隠れた親と、部品を埋め込んだ子ウィンドウを作る。 */
-static inline void host(void) {
+/* サイトの四つの面と、OLE とウィンドウのクラスを用意する。 */
+static void prepare(void) {
     site[0].table = CLIENT_TABLE;
     site[1].table = PLACE_TABLE;
     site[2].table = FRAME_TABLE;
     site[3].table = DISPATCH_TABLE;
     stage("ole", OleInitialize(NULL));
     classes();
+}
+
+/* 隠れた親と、部品を埋め込んだ子ウィンドウを作る。 */
+static inline void host(void) {
+    prepare();
     parent_window = CreateWindowExA(0, "SakeWebParent", "webhost", WS_POPUP | WS_CAPTION, 60, 60, 520, 340, NULL, NULL,
                                     GetModuleHandleA(NULL), NULL);
     listening = TRUE;

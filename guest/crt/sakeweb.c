@@ -77,6 +77,7 @@ IMPORT BOOL WINAPI DestroyWindow(HWND hwnd);
 IMPORT BOOL WINAPI MoveWindow(HWND hwnd, int x, int y, int cx, int cy, BOOL repaint);
 IMPORT HWND WINAPI GetFocus(void);
 IMPORT HWND WINAPI GetParent(HWND hwnd);
+IMPORT BOOL WINAPI IsWindowVisible(HWND hwnd);
 IMPORT HWND WINAPI SetFocus(HWND hwnd);
 IMPORT BOOL WINAPI PostMessageA(HWND hwnd, UINT msg, DWORD wparam, DWORD lparam);
 IMPORT HRESULT WINAPI DefWindowProcA(HWND hwnd, UINT msg, DWORD wparam, DWORD lparam);
@@ -93,6 +94,7 @@ IMPORT LONG WINAPI SetWindowLongA(HWND hwnd, int index, LONG value);
 #define WM_DESTROY 2u
 #define WM_SETFOCUS 7u
 #define WM_KILLFOCUS 8u
+#define WM_PAINT 0xFu
 #define WM_USER 0x400u
 #define GWL_USERDATA (-21)
 
@@ -192,6 +194,8 @@ struct Browser {
     BOOL ui_active;
     /* IOleObject::Close で閉じた。 */
     BOOL closed;
+    /* 見えるまま文書を替え終え、文書のウィンドウをまだ描いていない。 */
+    BOOL painting;
     WORD offline;
     Document *document;
 };
@@ -337,6 +341,13 @@ static void loaded(Browser *browser) {
     probe(browser, &IID_SERVICE_PROVIDER);
     if (browser->server == NULL) {
         browser->server = child("Internet Explorer_Server", SERVER_STYLE, browser->cx, browser->cy, browser->holder);
+        SetWindowLongA(browser->server, GWL_USERDATA, (LONG)browser);
+    }
+    /* 見えていれば、描く前と、文書のウィンドウを初めて描いた後にも知らせる (webaway.golden の pump)。 */
+    if (IsWindowVisible(browser->view)) {
+        modeless(browser, FALSE);
+        modeless(browser, TRUE);
+        browser->painting = TRUE;
     }
 }
 
@@ -352,12 +363,20 @@ static HRESULT WINAPI view_proc(HWND hwnd, UINT msg, DWORD wparam, DWORD lparam)
         if ((msg == WM_SETFOCUS || msg == WM_KILLFOCUS) && hwnd == browser->view) {
             probe(browser, &IID_CONTROL_SITE);
         }
+        if (msg == WM_PAINT && hwnd == browser->server && browser->painting) {
+            browser->painting = FALSE;
+            DefWindowProcA(hwnd, msg, wparam, lparam);
+            probe(browser, &IID_SERVICE_PROVIDER);
+            return 0;
+        }
         if (msg == WM_DESTROY) {
             if (hwnd == browser->view) {
                 PageClose(hwnd);
                 browser->view = NULL;
                 browser->in_place = FALSE;
                 browser->ui_active = FALSE;
+            } else if (hwnd == browser->server) {
+                browser->server = NULL;
             } else if (hwnd == browser->holder) {
                 browser->holder = NULL;
                 /* 閉じる間は、枠を放した後に消えるので知らせない (webclose.golden)。 */
@@ -450,17 +469,25 @@ static HRESULT WINAPI ole_set_client_site(Face *self, COM client) {
     return S_OK;
 }
 
-/* 動いている部品を閉じる。フォーカスを埋め込む側のウィンドウへ返し、部品のウィンドウを壊す (webclose.golden の close)。 */
+/*
+ * 動いている部品を閉じる。フォーカスが部品にあれば埋め込む側のウィンドウへ返し、他にあれば動かさず (webaway.golden の close)、部品の
+ * ウィンドウを壊す (webclose.golden の close)。
+ */
 static HRESULT WINAPI ole_close(Face *self, DWORD save) {
     Browser *browser = BROWSER(self);
     BOOL shown = browser->server != NULL;
-    if (save != OLECLOSE_NOSAVE || browser->document == NULL || browser->view == NULL || GetFocus() != browser->view) {
+    HWND focus = GetFocus();
+    if (save != OLECLOSE_NOSAVE || browser->document == NULL || browser->view == NULL ||
+        (focus != NULL && (focus == browser->holder || focus == browser->server))) {
         CrtUnsupported("Shell.Explorer", "測っていない時点の部品の終わり");
     }
     browser->closed = TRUE;
     ((CALL2)SLOT(browser->frame, 8))(browser->frame, 0, 0);
     ((CALL1)SLOT(browser->site, 10))(browser->site, FALSE);
-    SetFocus(GetParent(browser->view));
+    probe(browser, &IID_CONTROL_SITE);
+    if (focus == browser->view) {
+        SetFocus(GetParent(browser->view));
+    }
     ((CALL0)SLOT(browser->site, 11))(browser->site);
     if (shown) {
         probe(browser, &IID_SERVICE_PROVIDER);

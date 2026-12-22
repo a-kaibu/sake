@@ -98,7 +98,7 @@ pub(super) fn discard_lent(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
 /// - 拒む: ハンドルの番号が尽きれば `Limit(Objects)`
 /// - 後: 画面の座標の領域 `region` の新しいハンドル (戻れば [`discard_lent`] が消す) @test(sake::guests childseen::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 資源の表を書き換えられる形で借りる。どの資源も変えない
 pub(super) fn lent_region(ctx: &mut Ctx<'_, '_, User>, region: Region) -> Result<Hgdi, End> {
     let (win, _) = ctx.whole();
     win.gdi32.insert(crate::win::gdi32::Object::Region(region)).ok_or(End::Limit(kome::Resource::Objects))

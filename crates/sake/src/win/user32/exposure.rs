@@ -136,7 +136,7 @@ pub(super) const fn erase_step(parent: Hwnd) -> Step {
 /// - 拒む: ウィンドウが無いか、領域のハンドルを作れなければ `End`
 /// - 後: 上のとおり (guest/childseen.golden の whole) @test(sake::guests childseen::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 資源の表を書き換えられる形で借りる。どの資源も変えない
 pub(super) fn frame_region(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: &Region) -> Result<Param, End> {
     let whole = seq::window_bounds(ctx, hwnd)?;
     if Region::rect(whole).areas().iter().all(|area| update.areas().iter().fold(Region::rect(*area), |left, part| left.without(*part)).is_empty()) {
@@ -157,3 +157,6 @@ pub(super) fn frame_region(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, update: &Reg
 pub(super) const fn frame_step(hwnd: Hwnd, region: Param) -> Step {
     Step::Send(Send { hwnd, message: WM_NCPAINT, wparam: region, lparam: Param::Value(0), check: Check::Nothing })
 }
+
+#[cfg(kani)]
+mod proofs;

@@ -41,6 +41,8 @@ const TWIPS: u32 = 15;
 const FORMAT_LEN: usize = 60;
 /// CHARFORMATA の書体の名前の位置。
 const FACE_AT: usize = 26;
+/// LOGFONTA の文字の組の位置。
+const CHARSET_AT: usize = 23;
 /// 書体の名前の欄の長さ (CHARFORMATA と LOGFONTA)。
 const FACE_LEN: usize = 32;
 /// CHARFORMATA の dwMask の答え (CFM_BOLD・ITALIC・UNDERLINE・STRIKEOUT・PROTECTED・LINK・SIZE・COLOR・FACE・OFFSET・CHARSET)。
@@ -83,7 +85,10 @@ pub(super) const fn rows(charset: u8, text: i64) -> Rows {
 /// # 契約
 /// - 拒む: FW_NORMAL でない太さ、斜体・下線・打ち消し線 (Windows で測っていない) は `None`
 /// - 後: 全ての欄が有効で、高さは twip、色は自動、文字の組・幅の種類・名前は LOGFONTA のもの (guest/sfxrich.ja-golden の format) @kani(user_rich_format) @test(sake::guests sfxpress::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 書体はどの値でも (有効な形だけを通す)
 #[must_use]
+#[flux_rs::spec(fn(&[u8; _]) -> Option<[u8; _]>)]
 pub(super) fn format_bytes(logfont: &[u8; FORMAT_LEN]) -> Option<[u8; FORMAT_LEN]> {
     let word = |at: usize| logfont.get(at..at.checked_add(4)?)?.try_into().ok().map(u32::from_le_bytes);
     let (height, weight) = (word(0)?.cast_signed(), word(16)?);
@@ -114,6 +119,9 @@ struct Line {
 ///
 /// # 契約
 /// - 後: CR LF で切った行。終わりが CR LF なら空の行で終わる @test(the_lines_end_at_the_breaks)
+///
+/// 篩型で絞らない: 文字はどの並びでも (切るだけ)
+#[flux_rs::spec(fn(&[u8]) -> Vec<Line>)]
 fn lines(text: &[u8]) -> Vec<Line> {
     let mut found = Vec::new();
     let mut start = 0usize;
@@ -154,6 +162,9 @@ fn characters(text: &[u8], code_page: CodePage, at: usize) -> (u32, usize) {
 /// - 拒む: RICHEDIT でなければ内部の不変条件の違反
 /// - 後: 文字のバイトと、EM_SETSEL (0, -1) の後か
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ウィンドウの番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Result<(&[u8], bool), End>)]
 fn content(user: &User, hwnd: Hwnd) -> Result<(&[u8], bool), End> {
     let window = user.window(hwnd.0).ok_or(state("RICHEDIT が無い"))?;
     match &window.role {
@@ -168,6 +179,9 @@ fn content(user: &User, hwnd: Hwnd) -> Result<(&[u8], bool), End> {
 /// - 拒む: 空の文字の全体を選んでいれば `UnmeasuredRichEditMessage`
 /// - 後: 文字のバイトの写し
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ウィンドウの番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> Result<Vec<u8>, End>)]
 fn tail(user: &User, hwnd: Hwnd) -> Result<Vec<u8>, End> {
     let (text, whole) = content(user, hwnd)?;
     if whole { Err(unsupported(API, User32Case::UnmeasuredRichEditMessage)) } else { Ok(text.to_vec()) }
@@ -332,53 +346,59 @@ pub(super) fn set_format(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, range: u32, ad
 /// - 拒む: 消したフォントなら `UnmeasuredRichEditMessage`、RICHEDIT でなければ内部の不変条件の違反
 /// - 後: WM_SETFONT のフォント (無ければ System) @test(sake::guests sfxrich_matches_japanese_windows)
 /// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ウィンドウの番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd) -> Result<[u8; _], End>)]
 fn logfont(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<[u8; FORMAT_LEN], End> {
     let font = Hgdi(repaint::control(ctx.dll(), hwnd)?.1.font);
     needs::logfont(ctx, font).ok_or(unsupported(API, User32Case::UnmeasuredRichEditMessage))
 }
 
+/// 並べた行。
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Row {
+    /// 行。
+    line: Line,
+    /// 文字の幅。
+    wide: i64,
+    /// 行の上端 (クライアントの座標)。
+    top: i64,
+}
+
 /// 行を並べた RICHEDIT。
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Page {
-    /// 行と、その幅。
-    lines: Vec<(Line, i64)>,
+    /// 上からの行。
+    placed: Vec<Row>,
     /// 行の置き方。
     rows: Rows,
-}
-
-impl Page {
-    /// 番号 `row` の行の上端。
-    ///
-    /// # 契約
-    /// - 後: 上の余白と、前の行の高さの和 @test(sake::guests sfxrich_matches_japanese_windows)
-    fn top(&self, row: usize) -> i64 {
-        MARGIN.saturating_add(self.rows.height.saturating_mul(i64::try_from(row).unwrap_or(i64::MAX)))
-    }
 }
 
 /// RICHEDIT `hwnd` の行を、フォントを選んだ DC `dc` の寸法で並べる。
 ///
 /// # 契約
 /// - 拒む: 空の文字の全体を選んでいるか、寸法を引けなければ `End`、幅か高さに収まらない (折り返すか巻く) 行は `RichEditTextFlows`
-/// - 後: 行と幅と置き方 @test(sake::guests sfxrich_matches_japanese_windows)
+/// - 後: 上の余白から行の高さごとに並べた行と、置き方 @test(sake::guests sfxrich_matches_japanese_windows)
 /// - 失敗: 何も変えない
 fn page(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi) -> Result<Page, End> {
     let text = tail(ctx.dll(), hwnd)?;
     let (width, height) = ctx.dll().window(hwnd.0).ok_or(state("RICHEDIT が無い"))?.client.size();
-    let [.., charset] = u32::from_le_bytes(logfont(ctx, hwnd)?.get(20..24).and_then(|bytes| bytes.try_into().ok()).ok_or(state("LOGFONTA の文字の組"))?).to_le_bytes();
-    let size = needs::text_size(ctx, dc, b"")?;
-    let rows = rows(charset, size.height);
+    let charset = *logfont(ctx, hwnd)?.get(CHARSET_AT).ok_or(state("LOGFONTA の文字の組"))?;
+    let rows = rows(charset, needs::text_size(ctx, dc, b"")?.height);
     let mut placed = Vec::new();
+    let mut top = MARGIN;
     for line in lines(&text) {
         let wide = needs::text_size(ctx, dc, &line.text)?.width;
-        placed.push((line, wide));
+        if wide.saturating_add(MARGIN.saturating_mul(2)) > i64::from(width) {
+            return Err(unsupported(API, User32Case::RichEditTextFlows));
+        }
+        placed.push(Row { line, wide, top });
+        top = top.saturating_add(rows.height);
     }
-    let page = Page { lines: placed, rows };
-    let narrow = page.lines.iter().any(|(_, wide)| wide.saturating_add(MARGIN.saturating_mul(2)) > i64::from(width));
-    if narrow || page.top(page.lines.len()) > i64::from(height) {
+    if top > i64::from(height) {
         return Err(unsupported(API, User32Case::RichEditTextFlows));
     }
-    Ok(page)
+    Ok(Page { placed, rows })
 }
 
 /// RICHEDIT `hwnd` の行を並べ、並べた DC と一緒に `work` へ渡す。
@@ -404,7 +424,7 @@ fn with_page<T>(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, work: impl FnOnce(&mut 
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(super) fn line_count(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
-    let count = with_page(ctx, hwnd, |_, _, page| Ok(page.lines.len()))?;
+    let count = with_page(ctx, hwnd, |_, _, page| Ok(page.placed.len()))?;
     Ok(Reply::Return(u32::try_from(count).map_err(|_| state("行の数が 32 ビットを超えた"))?))
 }
 
@@ -422,8 +442,9 @@ pub(super) fn line_index(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, line: u32) -> 
     if line == u32::MAX {
         return Err(unsupported(API, User32Case::UnmeasuredRichEditMessage));
     }
-    let start = with_page(ctx, hwnd, |_, _, page| Ok(page.lines.get(crate::guest::host_len(line)).map(|(line, _)| line.start)))?;
-    Ok(Reply::Return(start.and_then(|start| u32::try_from(start).ok()).unwrap_or(u32::MAX)))
+    let start = with_page(ctx, hwnd, |_, _, page| Ok(page.placed.get(crate::guest::host_len(line)).map(|row| row.line.start)))?;
+    let Some(start) = start else { return Ok(Reply::Return(u32::MAX)) };
+    Ok(Reply::Return(u32::try_from(start).map_err(|_| state("行の始めが 32 ビットを超えた"))?))
 }
 
 /// EM_GETFIRSTVISIBLELINE。
@@ -454,13 +475,13 @@ pub(super) fn position(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, out: u32, index:
         return Err(unsupported(API, User32Case::UnmeasuredRichEditMessage));
     }
     let (x, y) = with_page(ctx, hwnd, |ctx, dc, page| {
-        let (row, (line, _)) = page.lines.iter().enumerate().rfind(|(_, (line, _))| line.start <= index).ok_or(state("位置の行が無い"))?;
+        let Row { line, top, .. } = page.placed.iter().rfind(|row| row.line.start <= index).ok_or(state("位置の行が無い"))?;
         let (_, end) = characters(&line.text, code_page, index.saturating_sub(line.start));
         let before = line.text.get(..end).ok_or(state("位置が行の外"))?;
-        Ok((MARGIN.saturating_add(needs::text_size(ctx, dc, before)?.width), page.top(row)))
+        Ok((MARGIN.saturating_add(needs::text_size(ctx, dc, before)?.width), *top))
     })?;
-    let [x, y] = [x, y].map(|side| i32::try_from(side).unwrap_or(i32::MAX).to_le_bytes());
-    if let Err(reply) = ctx.write_or_raise(Va::new(out), &[x, y].concat())? {
+    let side = |side: i64| i32::try_from(side).map(i32::to_le_bytes).map_err(|_| state("文字の位置が 32 ビットを超えた"));
+    if let Err(reply) = ctx.write_or_raise(Va::new(out), &[side(x)?, side(y)?].concat())? {
         return Ok(reply);
     }
     Ok(Reply::Return(0))
@@ -477,8 +498,8 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> 
     let whole = seq::window_bounds(ctx, hwnd)?;
     with_page(ctx, hwnd, |ctx, dc, page| {
         let mut ops = vec![Op::Fill(whole, rgb(Color::Window))];
-        for (row, (line, _)) in page.lines.iter().enumerate().filter(|(_, (line, _))| !line.text.is_empty()) {
-            ops.push(Op::Text((MARGIN, page.top(row).saturating_add(page.rows.above)), line.text.clone(), rgb(Color::WindowText), Smoothing::Font));
+        for row in page.placed.iter().filter(|row| !row.line.text.is_empty()) {
+            ops.push(Op::Text((MARGIN, row.top.saturating_add(page.rows.above)), row.line.text.clone(), rgb(Color::WindowText), Smoothing::Font));
         }
         needs::draw_look(ctx, dc, &ops)
     })
@@ -493,10 +514,9 @@ pub(in crate::win::user32) fn paint(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> 
 /// - 失敗: 変えうる ctx — DC を作った後で止まる
 pub(in crate::win::user32) fn caret_area(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Area, End> {
     with_page(ctx, hwnd, |_, _, page| {
-        let (_, wide) = page.lines.last().ok_or(state("RICHEDIT の行が無い"))?;
-        let left = MARGIN.saturating_add(*wide);
-        let top = page.top(page.lines.len().saturating_sub(1));
-        Ok(Area { left, top, right: left.saturating_add(1), bottom: top.saturating_add(page.rows.height) })
+        let row = page.placed.last().ok_or(state("RICHEDIT の行が無い"))?;
+        let left = MARGIN.saturating_add(row.wide);
+        Ok(Area { left, top: row.top, right: left.saturating_add(1), bottom: row.top.saturating_add(page.rows.height) })
     })
 }
 
