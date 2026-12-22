@@ -314,6 +314,11 @@
 - ファイバーでないスレッドの SwitchToFiber は、スレッド環境の 0x10 の値 + 0xB8 への書き込みのアクセス違反 (戻した後は 0xB8、初めからスレッドなら 0x1EB8)。
 - ウィンドウの手続きの途中で切り替えてよく、それぞれの SendMessageA は、先に始めた方が先に終わっても自分の手続きの答えを受け取る。
 
+## ファイルでない番号への ReadFile・WriteFile・SetEndOfFile (guest/filepseudo.golden、CI の Windows、2026-12-22、体験版 2037)
+
+- 疑似ハンドル (現在のプロセスの 0xFFFFFFFF・現在のスレッドの 0xFFFFFFFE) と NULL は、どれも FALSE で ERROR_INVALID_HANDLE。
+- ReadFile と WriteFile は、大きさが 0 でもバッファが NULL でも同じ答えで、数えた大きさへ 0 を書き、バッファには触れない。
+
 ## ファイルの時刻の比べ方・地方時の変換・ディスクの空き・属性 (guest/fileattr.golden、CI の Windows (windows-2025)、2026-12-21)
 
 - CompareFileTime は 64 ビットの符号なしで比べて -1・0・1。LocalFileTimeToFileTime は地方時にずれを足して TRUE (同じ入れ物でもよい)。

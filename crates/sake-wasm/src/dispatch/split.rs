@@ -9,7 +9,7 @@ use super::stages::{Heads, baseline, lift};
 use super::{Broken, Content, Engine, Tier, Translator};
 use crate::compiler::{Error as CompileError, Shape};
 use crate::emit::TargetProfile;
-use crate::translate::Block;
+use crate::translate::{Block, touches_empty};
 
 impl<E, M> Translator<E, M> {
     /// 先頭 `eip` の baseline のブロックを、最初の命令だけのブロックに作り直す (以後は数えない)。
@@ -32,7 +32,7 @@ impl<E, M> Translator<E, M> {
         }
         let single = TargetProfile { block_limit: BlockLimit::ONE, ..self.profile };
         let limit = self.profile.block_limit;
-        let Some(block) = baseline(bus, eip, gate, single, &self.heads.get_or_insert_with(|| Heads::new(limit)).baseline, meter) else { return Ok(()) };
+        let Some(block) = baseline(bus, eip, gate, self.empty, single, &self.heads.get_or_insert_with(|| Heads::new(limit)).baseline, meter) else { return Ok(()) };
         self.shelf.discard(eip);
         self.shelf.stats.translated = self.shelf.stats.translated.saturating_add(1);
         self.load_one(bus, Content { block, tier: Tier::Settled }, gate, meter)?;
@@ -72,7 +72,7 @@ impl<E, M> Translator<E, M> {
     /// 80 ビットのまま持つ形で作る。80 ビットの形で x87 を触るブロックなら入口を覚える (以後 `eip` はその形で作る)。
     ///
     /// # 契約
-    /// - 拒む: 持ち上げる命令が無ければ Empty、module を作れなければ Unemitted
+    /// - 拒む: 持ち上げる命令が無ければ Empty、module を作れないか、空のセグメントに触れうる命令があれば Unemitted
     /// - 後: [`lift`] の形の翻訳器で作ったブロックと、その形。Extended で x87 を触るなら shapes に覚える @test(a_block_leaving_for_its_precision_is_rebuilt_for_it) @test(any_cache_limits_run_the_same_as_the_reference) @test(blocks_with_wide_instructions_take_the_extended_form)
     /// - 変える: bus, meter, self.shapes, self.heads, self.shelf
     /// - 失敗: 変えうる bus, meter, self.shapes, self.heads, self.shelf — 作った段までの計測と、初めて使う翻訳の頭
@@ -81,6 +81,9 @@ impl<E, M> Translator<E, M> {
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut B, u32, Option<Gate>, Shape, &mut R) -> Result<(Block, Shape), CompileError>)]
     pub(super) fn build<B: Backing, R: Meter + ?Sized>(&mut self, bus: &mut B, eip: u32, gate: Option<Gate>, shape: Shape, meter: &mut R) -> Result<(Block, Shape), CompileError> {
         let limit = self.profile.block_limit;
+        if touches_empty(bus, eip, gate, self.empty, limit) {
+            return Err(CompileError::Unemitted);
+        }
         let (block, shape) = lift(bus, eip, gate, self.heads.get_or_insert_with(|| Heads::new(limit)), shape, &mut self.shelf.stats, meter)?;
         if shape == Shape::Extended && block.sync.x87 {
             self.remember(eip, shape);
