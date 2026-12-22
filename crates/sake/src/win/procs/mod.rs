@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, appcore, avrt, combase, crt, hid, mpr, psapi, shcore, shlwapi, winhttp, comctl32, user32, ddraw, dsound, dwrite, dxgi, kernel32, ole32, oleaut32, opengl32, shell32, state, uxtheme, winmm, ws2_32, d3d9, d3dx9, dinput8, gdiplus, msacm32, msvfw32, quartz, usp10, xinput1_4, d3d8, d2d1};
+use super::{Core, Windows, appcore, avrt, combase, crt, hid, mpr, psapi, shcore, shlwapi, winhttp, comctl32, user32, ddraw, dsound, dwrite, dxgi, kernel32, ole32, oleaut32, opengl32, shell32, state, uxtheme, win16, winmm, ws2_32, d3d9, d3dcompiler, d3dx9, dinput8, gdiplus, msacm32, msvfw32, quartz, usp10, xinput1_4, d3d8, d2d1};
 use crate::end::End;
 use super::handles::Object;
 use super::kernel32::mapping;
@@ -68,6 +68,7 @@ pub(super) struct Parked {
     pub(super) d2d1: d2d1::D2d1,
     pub(super) d3d8: d3d8::D3d8,
     pub(super) d3d9: d3d9::D3d9,
+    pub(super) d3dcompiler: d3dcompiler::D3dcompiler,
     pub(super) d3dx9: d3dx9::D3dx9,
     pub(super) dinput8: dinput8::Dinput8,
     pub(super) opengl32: opengl32::Opengl32,
@@ -78,6 +79,7 @@ pub(super) struct Parked {
     pub(super) uxtheme: uxtheme::Uxtheme,
     pub(super) xinput1_4: xinput1_4::Xinput,
     pub(super) shlwapi: shlwapi::Shlwapi,
+    pub(super) win16: win16::Win16,
     /// user32 のうちプロセスごとのもの (user32 のウィンドウとメッセージの列はプロセスをまたいで一つ)。
     pub(super) user32: user32::Local,
 }
@@ -106,6 +108,7 @@ impl Parked {
             d2d1: d2d1::D2d1::default(),
             d3d8: d3d8::D3d8::default(),
             d3d9: d3d9::D3d9::default(),
+            d3dcompiler: d3dcompiler::D3dcompiler::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
             opengl32: opengl32::Opengl32::default(),
@@ -116,6 +119,7 @@ impl Parked {
             uxtheme: uxtheme::Uxtheme::default(),
             xinput1_4: xinput1_4::Xinput::default(),
             shlwapi: shlwapi::Shlwapi::default(),
+            win16: win16::Win16::default(),
             user32: user32::Local::default(),
         }
     }
@@ -132,7 +136,7 @@ impl Windows {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, dwrite: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, avrt: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d8: _, d3d9: _, d3dx9: _, dinput8: _, opengl32: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, xinput1_4: _, shlwapi: _, user32: _,
+            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, dwrite: _, ole32: _, oleaut32: _, shell32: _, dxgi: _, avrt: _, gdiplus: _, msacm32: _, msvfw32: _, d2d1: _, d3d8: _, d3d9: _, d3dcompiler: _, d3dx9: _, dinput8: _, opengl32: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, win16: _, xinput1_4: _, shlwapi: _, user32: _,
             // システム全体のもの。
             gdi32: _, advapi32: _, imm32: _, wtsapi32: _, version: _, procs: _,
             // 状態の無いもの。空の型の値で並べるので、状態 (欄) を足すとコンパイルが通らず、上のどちらかへ移すことになる。
@@ -161,6 +165,7 @@ impl Windows {
         core::mem::swap(&mut self.d2d1, &mut parked.d2d1);
         core::mem::swap(&mut self.d3d8, &mut parked.d3d8);
         core::mem::swap(&mut self.d3d9, &mut parked.d3d9);
+        core::mem::swap(&mut self.d3dcompiler, &mut parked.d3dcompiler);
         core::mem::swap(&mut self.d3dx9, &mut parked.d3dx9);
         core::mem::swap(&mut self.dinput8, &mut parked.dinput8);
         core::mem::swap(&mut self.opengl32, &mut parked.opengl32);
@@ -171,6 +176,7 @@ impl Windows {
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
         core::mem::swap(&mut self.xinput1_4, &mut parked.xinput1_4);
         core::mem::swap(&mut self.shlwapi, &mut parked.shlwapi);
+        core::mem::swap(&mut self.win16, &mut parked.win16);
         core::mem::swap(&mut self.user32.local, &mut parked.user32);
     }
 

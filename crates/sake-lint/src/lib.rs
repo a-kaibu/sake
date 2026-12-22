@@ -12,6 +12,7 @@
 //! 構文木の構造の規則、または試験そのもの (docs/guards.toml、規則 `guards-tested`) で守る。
 
 mod apis;
+mod cache_generations;
 mod changed_only;
 mod ci_scripts;
 mod ci_queue;
@@ -83,6 +84,7 @@ mod gl_rows;
 mod gdiplus;
 mod geom_types;
 mod oracle_tests;
+mod one_blob;
 mod path_grid;
 mod ported;
 mod rounding;
@@ -92,6 +94,7 @@ mod apc_free;
 mod last_input;
 mod printf_letters;
 mod masked_oracles;
+mod private_oracles;
 mod lent_objects;
 mod miss_links;
 mod simd_tier;
@@ -140,6 +143,7 @@ mod unsettled_drawn;
 mod user;
 mod verified;
 mod weekly;
+mod win16;
 mod words;
 mod workspace_features;
 mod x87_tier;

@@ -48,6 +48,7 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
   決まる通り (guest/loaddx.golden、808、2026-12-22、3 回同じ)。
 - d2d1 はいつも 0 で、一緒に読み込まれるのは msvcrt だけ。dwrite はいつも 0x7A で、一緒に読み込まれるのは bcryptprimitives・msvcp_win・rpcrt4・ucrtbase (guest/loadd2d.golden、808、2026-12-22、3 回同じ)。
 - opengl32 は combase も shell32 も先に無ければ 2 (combase の初期化)、どちらか有って user32 が無ければ 0x36B7 (user32 の初期化)、他は変えない。shell32 だけが有るときは combase が無くても変えない (combase を一緒に読み込まない comctl32 や user32 だけのときは 2)。一緒に読み込まれるのは advapi32・combase・dxcore・gdi32・gdi32full・glu32・imm32・msvcp_win・msvcrt・rpcrt4・sechost・ucrtbase・user32・win32u (guest/loadgl.golden、CI の Windows、2026-12-22)。
+- d3dcompiler_47 は、ucrtbase がまだ読み込まれていなければ 0、読み込まれていれば呼ぶ前の値のまま。一緒に読み込まれるのは cryptsp・msvcp_win・rpcrt4・ucrtbase (guest/loadd3dc.golden、CI の Windows Server 2025、2026-12-22、2 回同じ)。
 
 ## DeleteFileW (guest/namecase.golden、808 と CI の Windows、2026-12-21)
 
@@ -103,6 +104,16 @@ sake のファイルの読み書きは済むまで呼んだスレッドを待た
 ## GetCommandLineW (guest/process.golden)
 
 - いつも同じ指し先で、GetCommandLineA とは別の所。各語は A 版の各バイトと同じ (ASCII のパス)。
+
+## GetFullPathNameA・GetFullPathNameW (guest/fullname.golden・fullpathw.golden、CI の Windows、2026-12-22)
+
+- 名前を開かずに文字だけで畳む。使えない字も、無いドライブもそのまま残る。小文字のドライブの字は大文字になる。
+- 頭は `\\サーバー\共有`、`\\?\`・`\\.\`、`X:\`、`\`、`X:`、現在のディレクトリの順に見分け、`..` は頭より上へ行かない。
+- 終わりの部分は点と空白を全て落とし (空になれば区切りで終わる)、途中の部分は、前が点でない終わりの点を一つだけ落とす。
+- DOS のデバイスの名前は、終わりの点・空白・コロンを除いて比べ、`\\.\` を付けただけの名前になる。ポートの番号は上付きの 1・2・3 でもよい。道筋の最後の部分がデバイスとみなされるのは `NUL` だけ。
+- A 版の失敗: NULL・空・空白だけの名前と、つないだ長さが 32766 を超える名前は ERROR_INVALID_NAME、259 を超えれば ERROR_FILENAME_EXCED_RANGE、32767 バイト以上は ERROR_INVALID_PARAMETER。
+- 収まらない入れ物には、A 版は何も書かず、W 版は空の名前と NULL の lpFilePart を書く。
+- CreateFile の名前も、終わりの部分の点と空白を落とす。途中の部分のコロンは ERROR_INVALID_NAME、NULL の名前は ERROR_PATH_NOT_FOUND (guest/d3dfiles.golden)。
 
 ## GetFullPathNameW (guest/fullpathw.golden、808)
 

@@ -25,6 +25,7 @@ sake-x64 = { path = "crates/sake-x64" }
 sake-win64 = { path = "crates/sake-win64" }
 sake-arm64 = { path = "crates/sake-arm64" }
 sake-cpu = { path = "crates/sake-cpu" }
+sake-win16 = { path = "crates/sake-win16" }
 sake-ssa = { path = "crates/sake-ssa" }
 sake-testkit = { path = "crates/sake-testkit" }
 sake-guestbuild = { path = "crates/sake-guestbuild" }

@@ -55,6 +55,8 @@ pub enum Dll {
     D3d11,
     /// DirectDraw と Direct3D 7。
     Ddraw,
+    /// シェーダーのコンパイラの 47 版。
+    D3dcompiler,
     /// D3DX 9 の 35 版。
     D3dx9,
     /// DirectInput の 7 までの版。
@@ -133,7 +135,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 44] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::D2d1, Dll::D3d11, Dll::D3d8, Dll::D3d9, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dwrite, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Opengl32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
+    pub const ALL: [Dll; 45] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::D2d1, Dll::D3d11, Dll::D3d8, Dll::D3d9, Dll::D3dcompiler, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dwrite, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Opengl32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -147,6 +149,7 @@ impl Dll {
             Dll::Combase => "combase",
             Dll::Appcore => "kernel.appcore",
             Dll::Comctl32 => "comctl32",
+            Dll::D3dcompiler => "d3dcompiler_47",
             Dll::D3d11 => "d3d11",
             Dll::D3dx9 => "d3dx9_35",
             Dll::Ddraw => "ddraw",
@@ -204,6 +207,7 @@ impl Dll {
             Dll::Combase => &super::combase::TABLES,
             Dll::Appcore => &super::appcore::TABLES,
             Dll::Comctl32 => &super::comctl32::TABLES,
+            Dll::D3dcompiler => &super::d3dcompiler::TABLES,
             Dll::D3d11 => &super::d3d11::TABLES,
             Dll::D3dx9 => &super::d3dx9::TABLES,
             Dll::Ddraw => &super::ddraw::TABLES,

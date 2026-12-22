@@ -4,12 +4,12 @@
 //! - 候補は、家族の模倣していない書体を一つずつ。頼まれた太さが 550 を超え、書体の太さが 550 以下で、差が 100 を超えれば太く模倣し
 //!   (太さは 700 になる)、傾きを頼まれて書体が立っていれば斜めに模倣する。
 //! - 近さは、幅の差の 11 倍・傾きの差の 7 倍・太さの差の 100 分の 5 倍を並べた矢の長さの二乗。普通の書体 (太さ 400・幅 5・立体) から見て
-//!   頼まれた向きに近い方、数が大きい方の順で同着を分ける。計算は全て 100 倍した 32 ビットの符号付きの整数で、あふれは折り返す。
+//!   頼まれた向きに近い方、数が大きい方、模倣の印の小さい方の順で同着を分ける。計算は全て 100 倍した 32 ビットの符号付きの整数で、あふれは折り返す。
 //! - 幅と傾きが同じなら、太さが 550 を超える本物は、太く模倣した書体より、遠くてもよい。この決まりのため順序は推移的でなく、
 //!   並びは比べ方だけでなく、並べ替えの手順 ([`super::sorting`]) と、並べる前の並びでも決まる。並べる前の並びは、家族の番号の順でなく、
 //!   もとの書体の集まりの順 ([`super::fonts::FamilyRow`] の `real`)。
 
-use super::fonts::{BOLD, FontRow, Look, OBLIQUE};
+use super::fonts::{BOLD, FamilyRow, FontRow, Look, OBLIQUE};
 use super::sorting::sorted;
 
 /// 太さの模倣をする境: これを超える太さは太字とみなす。
@@ -130,7 +130,7 @@ pub(super) struct Judged {
 /// 合い方の分かった書体 `a` が `b` より合うか。
 ///
 /// # 契約
-/// - 後: 幅と傾きが同じで片方だけが太い模倣なら、もう片方が 550 を超える太さのとき、その本物が合う。他は差が小さい方、同じなら内積が大きい方、同じなら幅・傾き・太さの順に大きい方。互いに合うことも、自分より合うことも無い @kani(dwrite_match_order)
+/// - 後: 幅と傾きが同じで片方だけが太い模倣なら、もう片方が 550 を超える太さのとき、その本物が合う。他は差が小さい方、同じなら内積が大きい方、同じなら幅・傾き・太さの順に大きい方、形も同じなら模倣の印が小さい方 (本物の斜体が斜めの模倣より先)。互いに合うことも、自分より合うことも無い @kani(dwrite_match_order)
 ///
 /// 篩型で絞らない: 合い方はどの値でも (比べるだけ)
 #[flux_rs::spec(fn((Drawn, Judged), (Drawn, Judged)) -> bool)]
@@ -145,9 +145,46 @@ pub(super) fn preferred((a, near): (Drawn, Judged), (b, far): (Drawn, Judged)) -
         near.gap < far.gap
     } else if near.toward != far.toward {
         near.toward > far.toward
-    } else {
+    } else if a.shape != b.shape {
         a.shape.arrow() > b.shape.arrow()
+    } else {
+        a.simulations < b.simulations
     }
+}
+
+/// 家族 `family` の模倣していない書体から、頼まれた形 `wanted` に最も合う一つ。家族が空なら `None`。
+///
+/// 並べる手順とは別に、もとの並びの順に、それまでの一番より合うものへ替えていく。家族が斜めに模倣した行を持てば
+/// (太さ・幅・傾きの方式の集まり)、斜めに模倣する書体は、しないものの後に見る。順序が推移的でないので、[`ranked`] の先頭と違うことがある
+/// (日本語版 Windows 11 の Franklin Gothic や Bookman Old Style の、太さ 750 の斜体。guest/dwfirstpick.ja-golden)。
+///
+/// # 契約
+/// - 拒む: 家族に模倣していない書体が無ければ `None`
+/// - 後: 上の順に、[`better`] なら替えて残ったもの @test(sake::guests dwmatch::the_default_host_matches_windows) @test(sake::guests dwmatch_matches_japanese_windows) @test(sake::guests dwtypomatch_matches_japanese_windows) @test(sake::guests dwfirstpick_matches_japanese_windows)
+///
+/// 篩型で絞らない: 頼まれる値はどの値でも (折り返して計算する)
+#[flux_rs::spec(fn(&FamilyRow, Shape) -> Option<Look>)]
+pub(super) fn first_match(family: &'static FamilyRow, wanted: Shape) -> Option<Look> {
+    let arrow = wanted.arrow();
+    let slanted = family.fonts.iter().any(|font| font.simulations & OBLIQUE != 0);
+    let (mut order, mut last) = (Vec::new(), Vec::new());
+    for row in family.real {
+        let drawn = row.shape.drawn(wanted);
+        if slanted && drawn.simulations & OBLIQUE != 0 {
+            last.push((*row, drawn));
+        } else {
+            order.push((*row, drawn));
+        }
+    }
+    order.append(&mut last);
+    let mut order = order.into_iter();
+    let (mut row, mut drawn) = order.next()?;
+    for (next, made) in order {
+        if better(made, drawn, arrow) {
+            (row, drawn) = (next, made);
+        }
+    }
+    Some(Look { row, added: drawn.simulations })
 }
 
 /// 家族の模倣していない書体 `real` (もとの並びの順) を、頼まれた形 `wanted` に合う順に並べる。
