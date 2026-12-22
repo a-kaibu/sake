@@ -1,5 +1,5 @@
-sake pe::exports::tests::embedded_names_keep_the_same_exports
-sake pe::exports::tests::static_names_do_not_add_or_rescue_malformed_exports
+sake pe::exports::tests::malformed_names_and_ordinals_are_refused
+sake pe::exports::tests::names_share_one_buffer_and_find_their_exports
 sake pe::seh::tests::safe_handlers_follow_the_image_marks
 sake run::sample::tests::a_call_before_a_return_address_is_recognised
 sake text::tests::ascii_wide_text_is_only_ascii
@@ -138,6 +138,9 @@ sake win::kernel32::message::tests::the_japanese_texts_match_japanese_windows
 sake win::kernel32::nls::tests::japanese_screen_names_come_first
 sake win::kernel32::nls::tests::the_table_matches_the_golden
 sake win::kernel32::open::tests::every_disposition_has_one_meaning
+sake win::kernel32::park::tests::a_thread_that_gives_up_leaves_the_line
+sake win::kernel32::park::tests::an_ended_thread_leaves_every_line
+sake win::kernel32::park::tests::waking_takes_threads_in_line
 sake win::kernel32::seh::tests::a_context_round_trips_the_thread_state
 sake win::kernel32::seh::tests::a_record_and_a_block_round_trip_through_their_bytes
 sake win::kernel32::seh::tests::each_disposition_leads_where_windows_goes
@@ -153,6 +156,7 @@ sake win::kernel32::vm::tests::spans_count_both_ends
 sake win::kernel32::vm::tests::the_entries_are_found_at_both_ends
 sake win::kernel32::vm::view::tests::view_reprotects_match_the_golden
 sake win::kernel32::vm::view::tests::view_unmaps_and_frees_match_the_golden
+sake win::modules::tests::a_search_name_is_borrowed_when_already_in_shape
 sake win::modules::tests::breadth_first_visits_each_level_in_order
 sake win::modules::tests::first_guest_image_contains_only_its_mapped_span
 sake win::modules::tests::system_dlls_are_the_measured_sorted_names
@@ -1956,6 +1960,8 @@ sake::guests oncedialog::any_working_host_matches_windows
 sake::guests oncedialog::the_default_host_matches_windows
 sake::guests oncedraw::any_working_host_matches_windows
 sake::guests oncedraw::the_default_host_matches_windows
+sake::guests oncefatal::any_working_host_matches_windows
+sake::guests oncefatal::the_default_host_matches_windows
 sake::guests onceinfo::any_working_host_matches_windows
 sake::guests onceinfo::the_default_host_matches_windows
 sake::guests onceinput::any_working_host_matches_windows
@@ -2153,6 +2159,8 @@ sake::guests spincount::any_working_host_matches_windows
 sake::guests spincount::the_default_host_matches_windows
 sake::guests spiwork::any_working_host_matches_windows
 sake::guests spiwork::the_default_host_matches_windows
+sake::guests srwlock::any_working_host_matches_windows
+sake::guests srwlock::the_default_host_matches_windows
 sake::guests sse::any_working_host_matches_windows
 sake::guests sse::the_default_host_matches_windows
 sake::guests stdio::any_working_host_matches_windows
