@@ -6,7 +6,9 @@
 
 use super::query::DescForm;
 use super::vtables::{IDIRECT3D, IDIRECT3D2, IDIRECT3D3, IDIRECT3D7, IDIRECT3DTEXTURE, IDIRECT3DTEXTURE2, IDIRECTDRAW, IDIRECTDRAW2, IDIRECTDRAW4, IDIRECTDRAW7, IDIRECTDRAWSURFACE1, IDIRECTDRAWSURFACE2, IDIRECTDRAWSURFACE3, IDIRECTDRAWSURFACE4, IDIRECTDRAWSURFACE7};
+use crate::end::End;
 use crate::win::ole32::com::{IID_IUNKNOWN, Interface, guid};
+use crate::win::state;
 
 /// 面のインターフェイスの版。
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -339,9 +341,12 @@ impl TextureVersion {
     }
 }
 
+/// 一つの本体が、作った版のほかに持つ版の数の上限。面の五つの版から作った版を除いた数で、IDirect3D の版の数。
+const OTHERS: usize = 4;
+
 /// 版ごとに一度だけ作ったインターフェイスの番地。
 #[derive(Clone, Debug)]
-pub(crate) struct Known<V>(Vec<(V, u32)>);
+pub(crate) struct Known<V>([Option<(V, u32)>; OTHERS]);
 
 impl<V: Copy + PartialEq> Known<V> {
     /// 一つも作っていない。
@@ -352,43 +357,56 @@ impl<V: Copy + PartialEq> Known<V> {
     /// 篩型で絞らない: 値を置くだけ
     #[flux_rs::spec(fn() -> Known<V>)]
     pub(super) const fn new() -> Self {
-        Self(Vec::new())
+        Self([None; OTHERS])
     }
 
     /// `version` の番地。
     ///
     /// # 契約
     /// - 拒む: 作っていなければ `None`
-    /// - 後: 作った番地 @test(sake::guests ddfaces::the_default_host_matches_windows)
+    /// - 後: 作った番地 @kani(ddraw_older_faces_are_apart) @test(sake::guests ddfaces::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 版はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, V) -> Option<u32>)]
     pub(super) fn find(&self, version: V) -> Option<u32> {
-        self.0.iter().find(|(known, _)| *known == version).map(|(_, at)| *at)
+        for (known, at) in self.0.iter().flatten() {
+            if *known == version {
+                return Some(*at);
+            }
+        }
+        None
     }
 
     /// `version` の番地 `at` を覚える。
     ///
     /// # 契約
     /// - 前: `version` はまだ作っていない
-    /// - 後: [`Known::find`] が `at` を返す @test(sake::guests ddfaces::the_default_host_matches_windows)
+    /// - 拒む: もう [`OTHERS`] の版を覚えていれば `End` (内部の不変条件の違反)
+    /// - 後: [`Known::find`] が `at` を返す @kani(ddraw_older_faces_are_apart) @test(sake::guests ddfaces::the_default_host_matches_windows)
     /// - 変える: self
+    /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (覚えるだけ)
-    #[flux_rs::spec(fn(&mut Self, V, u32))]
-    pub(super) fn add(&mut self, version: V, at: u32) {
-        self.0.push((version, at));
+    #[flux_rs::spec(fn(&mut Self, V, u32) -> Result<(), End>)]
+    pub(super) fn add(&mut self, version: V, at: u32) -> Result<(), End> {
+        for place in &mut self.0 {
+            if place.is_none() {
+                *place = Some((version, at));
+                return Ok(());
+            }
+        }
+        Err(state("一つの本体の版が多すぎる"))
     }
 
     /// 作った番地の全て。
     ///
     /// # 契約
-    /// - 後: 作った順の番地
+    /// - 後: 作った順の番地で、残りは `None`
     ///
     /// 篩型で絞らない: 値を写すだけ
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
-    pub(super) fn all(&self) -> Vec<u32> {
-        self.0.iter().map(|(_, at)| *at).collect()
+    #[flux_rs::spec(fn(&Self) -> [Option<u32>; _])]
+    pub(super) fn all(&self) -> [Option<u32>; OTHERS] {
+        self.0.map(|known| known.map(|(_, at)| at))
     }
 }
 
@@ -439,13 +457,15 @@ impl<V: Copy + PartialEq> Faces<V> {
     ///
     /// # 契約
     /// - 前: `version` はまだ持っていない版 @caller
+    /// - 拒む: [`Known::add`] に従う
     /// - 後: [`Faces::find`] が `at` を返す
     /// - 変える: self
+    /// - 失敗: 何も変えない
     ///
     /// 篩型で絞らない: 番地はどの値でも (置くだけ)
-    #[flux_rs::spec(fn(&mut Self, V, u32))]
-    pub(super) fn add(&mut self, version: V, at: u32) {
-        self.others.add(version, at);
+    #[flux_rs::spec(fn(&mut Self, V, u32) -> Result<(), End>)]
+    pub(super) fn add(&mut self, version: V, at: u32) -> Result<(), End> {
+        self.others.add(version, at)
     }
 
     /// 作った版でないインターフェイスの番地の並び。
@@ -454,8 +474,8 @@ impl<V: Copy + PartialEq> Faces<V> {
     /// - 後: [`Faces::add`] した番地
     ///
     /// 篩型で絞らない: 番地はどの値でも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<u32>)]
-    pub(super) fn others(&self) -> Vec<u32> {
+    #[flux_rs::spec(fn(&Self) -> [Option<u32>; _])]
+    pub(super) fn others(&self) -> [Option<u32>; OTHERS] {
         self.others.all()
     }
 }

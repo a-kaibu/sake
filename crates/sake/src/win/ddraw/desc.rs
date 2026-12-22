@@ -60,7 +60,6 @@ impl Reader<'_> {
 }
 
 /// 欄を ddraw.h の順に書く。
-#[derive(Default)]
 pub(super) struct Writer {
     bytes: Vec<u8>,
 }
@@ -134,7 +133,7 @@ pub(super) trait Layout: Sized {
     /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
     #[flux_rs::spec(fn(&Self) -> Vec<u8>)]
     fn bytes(&self) -> Vec<u8> {
-        let mut to = Writer::default();
+        let mut to = Writer { bytes: Vec::with_capacity(host_len(Self::LEN)) };
         self.put(&mut to);
         to.bytes
     }

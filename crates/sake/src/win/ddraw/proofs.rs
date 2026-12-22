@@ -150,8 +150,8 @@ fn ddraw_older_faces_are_apart() {
     let (core, at, later): (u32, u32, u32) = kani::any();
     kani::assume(made != second && made != third && second != third);
     let mut faces = Faces::new(made);
-    faces.add(second, at);
-    faces.add(third, later);
+    assert!(faces.add(second, at).is_ok());
+    assert!(faces.add(third, later).is_ok());
     let expected = if asked == made {
         Some(core)
     } else if asked == second {

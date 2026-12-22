@@ -111,7 +111,7 @@ pub(super) fn draw_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u
     }
     let face = new_object(ctx, version.interface(), Kind::DrawFace { core, version })?;
     set_refs(ctx.dll_mut(), face, 0);
-    super::api::device_mut(ctx.dll_mut(), api, core)?.faces.add(version, face);
+    super::api::device_mut(ctx.dll_mut(), api, core)?.faces.add(version, face)?;
     Ok(face)
 }
 
@@ -132,7 +132,7 @@ pub(super) fn surface_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this
     }
     let face = new_object(ctx, version.interface(), Kind::SurfaceFace { core, version })?;
     set_refs(ctx.dll_mut(), face, 0);
-    surface_mut(ctx.dll_mut(), api, core)?.faces.add(version, face);
+    surface_mut(ctx.dll_mut(), api, core)?.faces.add(version, face)?;
     Ok(face)
 }
 
@@ -152,7 +152,7 @@ pub(super) fn texture_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this
         return Ok(known);
     }
     let made = new_object(ctx, version.interface(), Kind::Texture { core })?;
-    surface_mut(ctx.dll_mut(), api, core)?.textures.add(version, made);
+    surface_mut(ctx.dll_mut(), api, core)?.textures.add(version, made)?;
     Ok(made)
 }
 
@@ -380,15 +380,15 @@ pub(super) const fn dropped(refs: u32, count: u32) -> Option<u32> {
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Ddraw, u32) -> bool)]
 fn spent(ddraw: &Ddraw, core: u32) -> bool {
-    let none = |at: &u32| ddraw.objects.get(at).is_none_or(|object| object.refs == 0);
+    let none = |at: u32| ddraw.objects.get(&at).is_none_or(|object| object.refs == 0);
     let Some(object) = ddraw.objects.get(&core) else { return false };
-    let faces = match &object.kind {
-        Kind::Device(device) => device.faces.others(),
+    let (faces, gamma) = match &object.kind {
+        Kind::Device(device) => (device.faces.others(), None),
         Kind::Surface(surface) if surface.chain.is_part() => return false,
-        Kind::Surface(surface) => surface.faces.others().into_iter().chain(surface.gamma).collect(),
-        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => Vec::new(),
+        Kind::Surface(surface) => (surface.faces.others(), surface.gamma),
+        Kind::Texture { .. } | Kind::Gamma { .. } | Kind::DrawFace { .. } | Kind::SurfaceFace { .. } | Kind::Palette(_) | Kind::Clipper(_) | Kind::Direct3d { .. } | Kind::Device7(_) | Kind::VertexBuffer7(_) => return object.refs == 0,
     };
-    object.refs == 0 && faces.iter().all(none)
+    object.refs == 0 && faces.into_iter().chain([gamma]).flatten().all(none)
 }
 
 /// 作った物に、作った DirectDraw のインターフェイス `face` の参照を `refs` 持たせる。
@@ -457,7 +457,7 @@ pub(super) fn d3d_face(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u3
     }
     let made = new_object(ctx, version.interface(), Kind::Direct3d { owner: this, version })?;
     set_refs(ctx.dll_mut(), made, 0);
-    super::api::device_mut(ctx.dll_mut(), api, this)?.d3d.add(version, made);
+    super::api::device_mut(ctx.dll_mut(), api, this)?.d3d.add(version, made)?;
     ctx.set_last_error(crate::win::WinError::SUCCESS)?;
     Ok(made)
 }
@@ -567,7 +567,7 @@ fn destroy(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32) -> Result
             if let Some(dc) = screen_dc {
                 super::needs::drop_screen_dc(ctx, crate::win::gdi32::Hgdi(dc));
             }
-            for at in faces.others().into_iter().chain(d3d.all()) {
+            for at in faces.others().into_iter().chain(d3d.all()).flatten() {
                 forget(ctx, at)?;
             }
         }
@@ -615,7 +615,7 @@ fn forget(ctx: &mut Ctx<'_, '_, Ddraw>, at: u32) -> Result<(), End> {
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, &str, u32, Surface) -> Result<(), End>)]
 fn destroy_surface(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, core: u32, surface: Surface) -> Result<(), End> {
-    for face in surface.faces.others().into_iter().chain(surface.textures.all()).chain(surface.gamma) {
+    for face in surface.faces.others().into_iter().chain(surface.textures.all()).chain([surface.gamma]).flatten() {
         forget(ctx, face)?;
     }
     match &surface.chain {

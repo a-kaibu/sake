@@ -18,6 +18,7 @@ use crate::win::cases::DdrawCase;
 use crate::win::ctx::Ctx;
 use crate::win::ddraw::Ddraw;
 use crate::win::geom::Point;
+use crate::win::user32::Hwnd;
 use crate::win::{Env, Reply, state};
 
 /// 実機がどの組でも DDERR_INVALIDPARAMS で断る旗 (ddflags.golden)。
@@ -609,51 +610,75 @@ pub(super) fn load(ctx: &mut Ctx<'_, '_, Ddraw>, api: &'static str, this: u32, s
 /// 主面への転送: 転送元の矩形を、付けたクリッパのウィンドウへ写す。
 ///
 /// # 契約
-/// - 拒む: `to_window` の拒むクリッパか、読めない転送元なら `End`
+/// - 拒む: [`shown`] の拒むクリッパか、読めない転送元なら `End`
 /// - 後: ウィンドウの見えるクライアントに重なる部分へ、転送先の大きさに写した。キーの画素は元の色を保つ
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 転送元を読むために借りるか、ウィンドウを書き換えられる形で借りた後で止まる
-/// - 順序: 転送元を読んでからウィンドウへ書く
+/// - 順序: 見える部分があるときだけ転送元を読み、それからウィンドウへ書く
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, u32, Transfer) -> Result<(), End>)]
 fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Transfer) -> Result<(), End> {
+    let Some(shown) = shown(ctx, this, transfer.to)? else { return Ok(()) };
     let origin = read_origin(ctx, "IDirectDrawSurface7::Blt", source, transfer)?;
     let moved = Transfer { from: origin.band.rect, ..transfer };
     // 転送先の矩形は画面よりどれだけ大きくてもよいので、クライアントに重なる画素だけを計算する。
-    to_window(ctx, this, transfer.to, |pixels, face, corner, _| blit::stretch(pixels, face, corner, origin.source(), moved, None))
+    to_window(ctx, shown, |pixels| blit::stretch(pixels, shown.face, shown.corner, origin.source(), moved, None))
 }
 
-/// 主面 `this` に付けたクリッパのウィンドウのクライアントの面を `write` で書き換え、ホストへ見せる。`write` は、面の画素・並び・クライアントの左上の画面の位置・
-/// 書いてよい矩形を受け取る。
+/// 主面への書き込みが届く、見えているウィンドウの部分。
+#[derive(Clone, Copy)]
+struct Shown {
+    hwnd: Hwnd,
+    /// ウィンドウの面の並び (青・緑・赤・0)。
+    face: Plane,
+    /// クライアントの左上の画面の位置。
+    corner: Point<i32>,
+    /// 書いてよい矩形。左上はクライアントの左上から数える。
+    part: Rect,
+}
+
+/// 主面 `this` に付けたクリッパのウィンドウのうち、画面の矩形 `to` に重なる見える部分。
 ///
 /// # 契約
-/// - 拒む: クリッパの無い主面、ウィンドウを決めていないか壊したウィンドウのクリッパなら `End`。`write` が `None` なら `End` (内部の不変条件の違反)
-/// - 後: ウィンドウが見えていなければ何もしない。見えていれば、画面の矩形 `to` に重なるクライアントを書き換えて 4 バイト目を 0 にし、描いた印を付けホストへ見せた
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ウィンドウを書き換えられる形で借りた後で止まる
-/// - 順序: ウィンドウの面へ書き、描いた印を付けてからホストへ見せる
+/// - 拒む: クリッパの無い主面、ウィンドウを決めていないか壊したウィンドウのクリッパなら `End`。ウィンドウが見えないか重ならなければ `None`
+/// - 後: 重なるクライアントの部分
 ///
-/// 篩型で絞らない: 番地や語はどの値でも (ウィンドウの面を書き換えるだけ)
-#[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, u32, Rect, F) -> Result<(), End>)]
-fn to_window<F: FnOnce(&mut [u8], Plane, Point<i32>, Rect) -> Option<()>>(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, write: F) -> Result<(), End> {
+/// 篩型で絞らない: 番地や語はどの値でも (ウィンドウの位置を調べるだけ)
+#[flux_rs::spec(fn(&mut Ctx<Ddraw>, u32, Rect) -> Result<Option<Shown>, End>)]
+fn shown(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect) -> Result<Option<Shown>, End> {
     const API: &str = "IDirectDrawSurface7::Blt";
     let clipper = surface(ctx.dll(), API, this)?.clipper.ok_or(unsupported(API, DdrawCase::PrimaryWithoutClipper))?;
     let Kind::Clipper(Clipper { hwnd, owner: _, list: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
     let hwnd = hwnd.ok_or(unsupported(API, DdrawCase::ClipperWithoutWindowToPrimary))?;
     let window = super::needs::window_of(ctx, hwnd).ok_or(unsupported(API, DdrawCase::ClipperDestroyedWindowToPrimary))?;
     if !window.visible {
-        return Ok(());
+        return Ok(None);
     }
     let client = window.client;
     let layout = window.layout().ok_or(state("ウィンドウの面の大きさ"))?;
-    let Some(part) = to.overlap(client) else { return Ok(()) };
+    let Some(part) = to.overlap(client) else { return Ok(None) };
     let face = Plane::packed(layout.width(), layout.height(), Format::Rgb32).ok_or(state("ウィンドウの面の大きさ"))?;
-    // ウィンドウの面は青・緑・赤・0 の並び。
     let part = part.moved(client.left.checked_neg().ok_or(state("クライアントの左"))?, client.top.checked_neg().ok_or(state("クライアントの上"))?).ok_or(state("クライアントの中の矩形"))?;
+    Ok(Some(Shown { hwnd, face, corner: Point { x: client.left, y: client.top }, part }))
+}
+
+/// ウィンドウの部分 `shown` を `write` で書き換え、ホストへ見せる。`write` は、面の画素を受け取る。
+///
+/// # 契約
+/// - 拒む: `write` が `None` なら `End` (内部の不変条件の違反)
+/// - 後: クライアントを書き換えて部分の 4 バイト目を 0 にし、描いた印を付けホストへ見せた
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — ウィンドウを書き換えられる形で借りた後で止まる
+/// - 順序: ウィンドウの面へ書き、描いた印を付けてからホストへ見せる
+///
+/// 篩型で絞らない: 番地や語はどの値でも (ウィンドウの面を書き換えるだけ)
+#[flux_rs::spec(fn<F>(&mut Ctx<Ddraw>, Shown, F) -> Result<(), End>)]
+fn to_window<F: FnOnce(&mut [u8]) -> Option<()>>(ctx: &mut Ctx<'_, '_, Ddraw>, shown: Shown, write: F) -> Result<(), End> {
+    let Shown { hwnd, face, corner: _, part } = shown;
     super::needs::draw_on_window(ctx, hwnd, |surface| {
         surface.resize(host_len(face.bytes()), 0);
-        write(surface, face, Point { x: client.left, y: client.top }, part).ok_or(state("確かめた転送ができない"))?;
+        write(surface).ok_or(state("確かめた転送ができない"))?;
         blit::clear_high_bits(surface, face, part).ok_or(state("ウィンドウの面の画素"))
     })
 }
@@ -661,7 +686,7 @@ fn to_window<F: FnOnce(&mut [u8], Plane, Point<i32>, Rect) -> Option<()>>(ctx: &
 /// 転送先の矩形 `to` を `value` の画素に収まるビットで塗る。
 ///
 /// # 契約
-/// - 拒む: 主面で `to_window` の拒むクリッパか、読み書きできない画素なら `End`
+/// - 拒む: 主面で [`shown`] の拒むクリッパか、読み書きできない画素なら `End`
 /// - 後: 矩形のうち面とクリッパの矩形に入る画素を塗った。主面ならクリッパのウィンドウの見えるクライアントを塗った @test(sake::guests ddpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 帯を読むために借りるか、書く途中で止まる
@@ -672,7 +697,8 @@ fn to_window<F: FnOnce(&mut [u8], Plane, Point<i32>, Rect) -> Option<()>>(ctx: &
 fn paint(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, to: Rect, value: Paint, clip: &Clip) -> Result<(), End> {
     const API: &str = "IDirectDrawSurface7::Blt";
     if matches!(clip, Clip::Window) {
-        return to_window(ctx, this, to, |pixels, face, _, part| blit::fill(pixels, face, part, value.0));
+        let Some(shown) = shown(ctx, this, to)? else { return Ok(()) };
+        return to_window(ctx, shown, |pixels| blit::fill(pixels, shown.face, shown.part, value.0));
     }
     let plane = surface(ctx.dll(), API, this)?.plane;
     let Some(area) = to.overlap(plane.bounds()) else { return Ok(()) };
