@@ -13,7 +13,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::gdi32::surface::Area;
-use crate::win::user32::{Hwnd, Rect, User};
+use crate::win::user32::{Hwnd, Rect, User, Window};
 use crate::win::state;
 
 /// 更新の領域の関数。
@@ -57,6 +57,22 @@ fn validate_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, rect): (u32, u32)) -> Resul
     Ok(Reply::Return(TRUE))
 }
 
+/// 呼んだスレッドのウィンドウ `hwnd`。
+///
+/// # 契約
+/// - 拒む: 無いウィンドウと別のスレッドのウィンドウ (Windows で測っていない) は `api` の `Unsupported`
+/// - 後: ウィンドウの状態 @test(sake::guests rawinput::the_default_host_matches_windows) @test(sake::guests caret::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<User>, &str, u32) -> Result<&Window, End>)]
+pub(super) fn own_window<'c>(ctx: &'c Ctx<'_, '_, User>, api: &'static str, hwnd: u32) -> Result<&'c Window, End> {
+    let window = ctx.dll().window(hwnd).ok_or(unsupported(api, User32Case::MissingWindow))?;
+    if window.thread != ctx.thread() {
+        return Err(unsupported(api, User32Case::OtherThreadsWindow));
+    }
+    Ok(window)
+}
+
 /// # 契約
 /// - 拒む: 無いウィンドウと別のスレッドのウィンドウ、子のあるウィンドウ、消去の求め (bErase)、NULL か書けない RECT (Windows で測っていない) は `End`
 /// - 後: 更新の領域を囲む矩形 (無ければ 0 の矩形) を書いて、領域があれば TRUE @test(sake::guests rawinput::the_default_host_matches_windows)
@@ -70,11 +86,7 @@ fn get_update_rect(ctx: &mut Ctx<'_, '_, User>, (hwnd, out, erase): (u32, u32, u
     if erase != 0 {
         return Err(unsupported(API, User32Case::UpdateRectErase));
     }
-    let thread = ctx.thread();
-    let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    if window.thread != thread {
-        return Err(unsupported(API, User32Case::OtherThreadsWindow));
-    }
+    let window = own_window(ctx, API, hwnd)?;
     if !window.children.is_empty() {
         return Err(unsupported(API, User32Case::UpdateWithChildren));
     }

@@ -54,7 +54,8 @@ impl Console {
     /// コンソールの入力と出力のコードページ。コンソールが無ければ None。
     ///
     /// # 契約
-    /// - 後: コンソールがあれば `code_page` の OEM コードページ、無ければ None @kani(console_pages)
+    /// - 拒む: コンソールが無ければ None
+    /// - 後: `code_page` の OEM コードページ @kani(console_pages)
     ///
     /// 篩型で絞らない: 欄を返すだけ
     #[flux_rs::spec(fn(&Self, CodePage) -> Option<u32>)]

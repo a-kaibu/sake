@@ -295,7 +295,7 @@ fn time_begin_period(ctx: &mut Ctx<'_, '_, Winmm>, (period,): (u32,)) -> Result<
 /// 分解能の要求を一つ取り消す。
 ///
 /// # 契約
-/// - 拒む: なし
+/// - 拒む: 周期のタイマを予約し直せなければ `End`
 /// - 後: 同じ分解能の要求が残っていれば一つ減らして TIMERR_NOERROR、無ければ TIMERR_NOCANDO @test(sake::guests mmtimer::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 要求を減らした後で、周期のタイマを予約し直す途中で止まる

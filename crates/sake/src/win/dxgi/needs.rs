@@ -11,9 +11,21 @@ use crate::win::cases::D3d11Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::vm::Origin;
 use crate::win::state;
-use crate::win::user32::{Hwnd, paint, place};
+use crate::win::user32::desktop::desktop_rect;
+use crate::win::user32::{Hwnd, Rect, paint, place};
 
 use super::Dxgi;
+
+/// 画面の矩形 (user32 のデスクトップ)。
+///
+/// # 契約
+/// - 後: (0, 0) から実行の設定の画面の大きさまで @test(sake::guests dxgifirst::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 状態の値を返すだけ
+#[flux_rs::spec(fn(&Ctx<Dxgi>) -> Rect)]
+pub(super) const fn screen(ctx: &Ctx<'_, '_, Dxgi>) -> Rect {
+    desktop_rect(ctx.view().user32.desktop.screen)
+}
 
 /// 写像できる資源の中身を置く `len` バイトの領域 (中身は 0) をゲストのメモリに確保する (kernel32 の仮想メモリ)。
 ///

@@ -371,15 +371,12 @@ pub(super) fn open_property_store(ctx: &mut Ctx<'_, '_, Winmm>, (this, access, o
     let Some(kept) = usize::try_from(access).ok().and_then(|access| held.get_mut(access)) else {
         return refuse(ctx, API, out, E_INVALIDARG);
     };
-    let store = match *kept {
-        Some(store) => store,
-        None => {
-            let store = make(ctx, Thing::Store)?;
-            *kept = Some(store);
-            ctx.dll_mut().audio.things.counted_set(main, Thing::Device(held));
-            store
-        }
-    };
+    let known = *kept;
+    let store = if let Some(store) = known { store } else { make(ctx, Thing::Store)? };
+    if known.is_none() {
+        *kept = Some(store);
+        ctx.dll_mut().audio.things.counted_set(main, Thing::Device(held));
+    }
     ctx.dll_mut().audio.things.counted_add(store)?;
     put(ctx, API, out, &store.to_le_bytes())?;
     Ok(Reply::Return(S_OK))

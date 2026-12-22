@@ -10,6 +10,7 @@
 pub mod activation;
 pub(in crate::win::user32) mod api;
 mod apply;
+pub(crate) mod cases;
 pub(crate) mod keyboard;
 pub mod keys;
 /// カーソルの位置と囲い。
@@ -30,7 +31,7 @@ pub(crate) mod track;
 mod under;
 
 use crate::run::Screen;
-use crate::win::cases::User32Case;
+use crate::win::cases::{InputCase, User32Case};
 use kome::ThreadId;
 
 use self::activation::Activation;
@@ -569,7 +570,7 @@ pub(crate) fn inject_event(user: &mut User, env: &mut Env<'_>, event: InputEvent
             key(user, env, KeyEvent { vk: VK_PACKET, scan: Scan { code: 0, extended: false }, down, packet: Some(unit), legacy: true }, origin.extra())
         }
         InputEvent::Focus { focused } => host_focus(user, env, focused),
-        InputEvent::Ime(_) => Err(unsupported(INPUT, User32Case::ImeInput)),
+        InputEvent::Ime(_) => Err(unsupported(INPUT, InputCase::ImeInput)),
     }
 }
 

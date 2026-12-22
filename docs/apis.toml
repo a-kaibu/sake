@@ -204,7 +204,7 @@ module = "avrt"
 name = "AvSetMmThreadCharacteristicsA"
 contract = "呼んだスレッドを名前の仕事の組に入れて、0 でないハンドルを返す (最後のエラーは変えない)。番号が 0 なら新しい組を作って番号を書き、生きた組の番号ならその組に入れて番号は変えない。入っている間の GetThreadPriority は \"Pro Audio\" が 15、\"Audio\" が 13。既に入っていれば ERROR_THREAD_ALREADY_IN_TASK、登録の無い名前は ERROR_INVALID_TASK_NAME、渡していない番号は ERROR_INVALID_TASK_INDEX で NULL。"
 unsupported = ["AvrtCase::EmptiedGroup", "AvrtCase::GroupOfOtherTask", "AvrtCase::GroupsRunOut", "AvrtCase::RegisteredTask", "AvrtCase::SecondTaskRefused", "AvrtCase::UnreadableIndex", "AvrtCase::UnreadableTask"]
-verified = ["avrtset.golden: first made, twice made, thread.same made, thread.fresh made, lower made, audio made, unknown made, empty made, stranger made, ranked made, inside made, modules.load, modules.set"]
+verified = ["avrtset.golden: first made, twice made, thread.same made, thread.fresh made, lower made, audio made, unknown made, empty made, stranger made, ranked made, inside made"]
 
 [[api]]
 module = "combase"
@@ -11900,7 +11900,7 @@ verified = ["dxmenu.golden: active", "bootdlg.golden: made, shown, ready"]
 module = "user32"
 name = "GetAsyncKeyState"
 contract = "入力が届いた時点の状態。押していれば 0x8000 (EAX は符号拡張)、前の問い合わせから押されたなら 1 を足し、問い合わせでそれを消す。"
-unsupported = ["User32Case::VirtualKeyAbove255"]
+unsupported = ["InputCase::VirtualKeyAbove255"]
 verified = ["input.golden: async.shift"]
 
 [[api]]
@@ -12041,7 +12041,7 @@ verified = ["input.golden: foreground.window, peer.foreground.window", "sdlwindo
 module = "user32"
 name = "GetKeyState"
 contract = "呼んだスレッドが取り出したキーとボタンのメッセージまでの状態。押していれば 0xFF80 (SHORT の負の値、EAX は符号拡張)、押すたびに反転する切り替えを 1 として足す。Shift・Ctrl・Alt は左右のどちらかを押していれば押している。"
-unsupported = ["User32Case::VirtualKeyAbove255"]
+unsupported = ["InputCase::VirtualKeyAbove255"]
 verified = ["input.golden: (shift・a・lbutton の全ての値)"]
 
 [[api]]
@@ -12167,21 +12167,21 @@ verified = ["rawinput.golden: queue.posted, queue.posted.again, queue.other, que
 module = "user32"
 name = "GetRawInputData"
 contract = "WM_INPUT のハンドルの RAWINPUT か RAWINPUTHEADER を写して大きさを返す。NULL の入れ物なら要る大きさを書いて 0。次のメッセージを取り除いた後のハンドルは -1 と ERROR_INVALID_HANDLE、足りない大きさは -1 と ERROR_INSUFFICIENT_BUFFER。"
-unsupported = ["User32Case::OtherThreadsRawInput", "User32Case::RawDataCommand", "User32Case::UnwritableOut"]
+unsupported = ["InputCase::OtherThreadsRawInput", "InputCase::RawDataCommand", "User32Case::UnwritableOut"]
 verified = ["rawmsg.golden: query, short, input, header.query, previous, default, after", "rawinput.golden: data.none, data.header, data.command"]
 
 [[api]]
 module = "user32"
 name = "GetRawInputDeviceList"
 contract = "NULL の入れ物なら機器の数を書いて 0、足りれば RAWINPUTDEVICELIST を並べて数を返す。足りなければ要る数を書いて -1 と ERROR_INSUFFICIENT_BUFFER。"
-unsupported = ["User32Case::RawDeviceSize", "User32Case::UnwritableOut"]
+unsupported = ["InputCase::RawDeviceSize", "User32Case::UnwritableOut"]
 verified = ["rawinput.golden: list.count, list.size, list.null, list.null.both, list.short"]
 
 [[api]]
 module = "user32"
 name = "GetRegisteredRawInputDevices"
 contract = "登録の数を書き、入れ物があれば RAWINPUTDEVICE を用途の順に並べる。"
-unsupported = ["User32Case::RawDeviceSize", "User32Case::UnwritableOut"]
+unsupported = ["InputCase::RawDeviceSize", "User32Case::UnwritableOut"]
 verified = ["rawinput.golden: registered.count, registered, usage, flags, target"]
 
 [[api]]
@@ -12363,7 +12363,7 @@ verified = ["gdirect.golden: isempty.yes, isempty.no, isempty.w0, isempty.neg, n
 module = "user32"
 name = "IsTouchWindow"
 contract = "登録したウィンドウなら旗を書いて TRUE、していなければ旗に触れず FALSE。最後のエラーは変えない。"
-unsupported = ["User32Case::MissingWindow", "User32Case::UnwritableTouchFlags"]
+unsupported = ["User32Case::MissingWindow", "InputCase::UnwritableTouchFlags"]
 verified = ["rawinput.golden: touch.is.before, touch.is"]
 
 [[api]]
@@ -12658,21 +12658,21 @@ verified = ["delphiapp.golden: format.high, format.again, format.message, format
 module = "user32"
 name = "RegisterDeviceNotificationW"
 contract = "登録ごとに違うハンドルを返し、最後のエラーを 0 にする。受け手と絞り込みの大きさは確かめない。種類 0 から 4 は ERROR_INVALID_DATA、旗の下の 2 ビットが 3 なら ERROR_INVALID_FLAGS、NULL の絞り込みは ERROR_INVALID_PARAMETER。"
-unsupported = ["User32Case::NoticeFlags", "User32Case::NoticeHandlesExhausted", "User32Case::NoticeKind", "User32Case::UnreadableNoticeFilter"]
+unsupported = ["InputCase::NoticeFlags", "InputCase::NoticeHandlesExhausted", "InputCase::NoticeKind", "InputCase::UnreadableNoticeFilter"]
 verified = ["rawinput.golden: notify.class, notify.all, notify.window.null, notify.window.bad, notify.filter.null, notify.size, notify.size28, notify.type, notify.flags", "frompt.golden: notify.type, notify.size, notify.flags"]
 
 [[api]]
 module = "user32"
 name = "RegisterRawInputDevices"
 contract = "用途ごとの登録を替える。RIDEV_REMOVE は取り除く。使えない組は何も変えずに FALSE と、組ごとの最後のエラー。"
-unsupported = ["User32Case::ManyRawDevices", "User32Case::UnreadableRawDevices", "User32Case::OtherProcessWindow", "User32Case::UnmeasuredRawFlags", "User32Case::RawPageOnlyInput", "User32Case::RawSinkInBackground", "User32Case::RawWithoutFocus"]
+unsupported = ["InputCase::ManyRawDevices", "InputCase::UnreadableRawDevices", "User32Case::OtherProcessWindow", "InputCase::UnmeasuredRawFlags", "InputCase::RawPageOnlyInput", "InputCase::RawSinkInBackground", "InputCase::RawWithoutFocus"]
 verified = ["rawinput.golden: raw.mouse, raw.mouse.window, raw.keyboard, raw.joystick, raw.pad, raw.sink.null, raw.nolegacy, raw.remove.window, raw.remove, raw.remove.again, raw.page0, raw.usage0, raw.page.only, raw.page.only.remove, raw.flags, raw.count0, raw.size, raw.window, raw.null, raw.keyboard.remove, raw.joystick.remove, raw.pad.remove"]
 
 [[api]]
 module = "user32"
 name = "RegisterTouchWindow"
 contract = "ウィンドウにタッチの旗を残して TRUE (登録し直すと置き換わる)。知らない旗は ERROR_INVALID_FLAGS、無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で FALSE。"
-unsupported = ["User32Case::FineTouch", "User32Case::MissingWindow"]
+unsupported = ["InputCase::FineTouch", "User32Case::MissingWindow"]
 verified = ["rawinput.golden: touch, touch.again, touch.flags, touch.null, touch.bad"]
 
 [[api]]
@@ -12729,19 +12729,19 @@ module = "user32"
 name = "SendInput"
 contract = "大きさが 28 でないか数が 0 なら 0 と ERROR_INVALID_PARAMETER。INPUT を全て読み (読めなければアクセス違反の例外)、ホストの入力と同じ規則で順に処理して、数を返す。キーは活性のウィンドウのスレッドのフォーカスへ WM_KEYDOWN・WM_KEYUP (lParam は繰り返し・走査コード・拡張・前の状態・遷移、押したままの WM_KEYDOWN は列の最後へまとめる)、KEYEVENTF_UNICODE は VK_PACKET。ボタンはカーソルの下のウィンドウへ (wParam は MK_*、lParam はクライアントの座標)、ホイールはフォーカスへ (wParam の上位は量、lParam は画面の座標)。MOUSEEVENTF_ABSOLUTE の動きは、画面を 65536 に分けた 0 から 65535 の位置の画素へカーソルを動かす。非同期のキーの状態を変える。"
 unsupported = [
-    "User32Case::TimedInput",
-    "User32Case::OtherKeyEventFlags",
-    "User32Case::UnicodeWithVirtualKey",
-    "User32Case::VirtualKeyAbove255",
-    "User32Case::ScanCodeOver8Bits",
-    "User32Case::WheelOver16Bits",
-    "User32Case::OtherMouseEvent",
-    "User32Case::OtherInputType",
-    "User32Case::InputsOver1024",
+    "InputCase::TimedInput",
+    "InputCase::OtherKeyEventFlags",
+    "InputCase::UnicodeWithVirtualKey",
+    "InputCase::VirtualKeyAbove255",
+    "InputCase::ScanCodeOver8Bits",
+    "InputCase::WheelOver16Bits",
+    "InputCase::OtherMouseEvent",
+    "InputCase::OtherInputType",
+    "InputCase::InputsOver1024",
     "User32Case::KeyToActiveWithoutFocus",
     "User32Case::ButtonOnInactiveWindow",
     "User32Case::AltOrF10Key",
-    "User32Case::ImeInput",
+    "InputCase::ImeInput",
 ]
 verified = ["input.golden: send.a, send.shift_a, send.shift_up, send.delete, send.unicode, send.left, send.right, send.wheel, send.bad_size, send.bad_size.error, send.none, send.none.error", "dinput5.golden: move.cursor, absolute"]
 
@@ -13014,14 +13014,14 @@ verified = ["spianim.golden: vcl.0.8, again.0.8, sized.8.8, param.4.8, param.16.
 module = "user32"
 name = "ToAsciiEx"
 contract = "渡したキーの状態で米国の配列の文字にし (Shift・Caps Lock・Ctrl。Ctrl と Alt は文字にしない)、押したキーが文字になれば WORD の下位のバイトだけに書いて 1、離したキー (走査コードの 0x8000) か文字にならなければ書かずに 0。"
-unsupported = ["User32Case::MenuCheckMark", "User32Case::VirtualKeyAbove255", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace", "User32Case::NonUsLayout"]
+unsupported = ["User32Case::MenuCheckMark", "InputCase::VirtualKeyAbove255", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace", "User32Case::NonUsLayout"]
 verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5, oem102, oem102.shift, oem102.ctrl, oem5.ctrl"]
 
 [[api]]
 module = "user32"
 name = "ToUnicode"
 contract = "場所の全てを 0 にし、ToAsciiEx と同じ文字を UTF-16 の一文字で先頭に書いて 1、離したキーか文字にならなければ 0。"
-unsupported = ["User32Case::Mark", "User32Case::PlaceZeroOrOver256", "User32Case::VirtualKeyAbove255", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace"]
+unsupported = ["User32Case::Mark", "User32Case::PlaceZeroOrOver256", "InputCase::VirtualKeyAbove255", "User32Case::UnreadableKeyState", "User32Case::UnwritablePlace"]
 verified = ["keyboard.golden: a, a.shift, a.caps, a.caps.shift, a.ctrl, a.ctrl.alt, a.up, one.shift, minus.shift, return, space.ctrl, f1, numpad5, oem102, oem102.shift, oem102.ctrl, oem5.ctrl"]
 
 [[api]]
@@ -13042,7 +13042,7 @@ verified = ["translateaccel.golden: plain.timer, plain.f5, plain.f6, plain.keya,
 module = "user32"
 name = "TranslateMessage"
 contract = "WM_KEYDOWN と WM_KEYUP は TRUE、他は FALSE。WM_KEYDOWN は米国の配列 (kbdus) で仮想キーと同期のキーの状態 (Shift・Ctrl・Caps Lock) から文字を作り、文字になれば WM_CHAR (lParam は WM_KEYDOWN と同じ) を投函する。VK_PACKET は最後に取り出した文字。"
-unsupported = ["User32Case::SysKeyMessage", "User32Case::VirtualKeyAbove255", "User32Case::NonAsciiCodePageChar"]
+unsupported = ["User32Case::SysKeyMessage", "InputCase::VirtualKeyAbove255", "User32Case::NonAsciiCodePageChar"]
 verified = ["input.golden: translate"]
 
 [[api]]
@@ -13063,7 +13063,7 @@ verified = ["window.golden: unregister"]
 module = "user32"
 name = "UnregisterDeviceNotification"
 contract = "登録を取り除いて TRUE。NULL と、取り除いたハンドルは FALSE。"
-unsupported = ["User32Case::ForeignNotice"]
+unsupported = ["InputCase::ForeignNotice"]
 verified = ["rawinput.golden: notify.remove, notify.remove.one, notify.remove.null"]
 
 [[api]]

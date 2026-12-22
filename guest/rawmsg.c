@@ -319,6 +319,7 @@ void entry(void) {
     SendInput(3, inputs, sizeof(INPUT));
     drain("mouse.three", 1, 0);
     DestroyWindow(window);
+    leave_keyboard_last();
     put("rawmsg: end\r\n");
     ExitProcess(42);
 }

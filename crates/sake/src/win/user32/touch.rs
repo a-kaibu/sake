@@ -9,7 +9,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::win::cases::User32Case;
+use crate::win::cases::{InputCase, User32Case};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::{Hwnd, User};
@@ -33,14 +33,14 @@ const KNOWN: u32 = 1 | WANT_PALM;
 /// - 後: 知らない旗は偽、0 と TWF_WANTPALM は真 @kani(touch_flags) @test(sake::guests rawinput::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32) -> Result<bool, User32Case>)]
-const fn accepted(flags: u32) -> Result<bool, User32Case> {
+#[flux_rs::spec(fn(u32) -> Result<bool, InputCase>)]
+const fn accepted(flags: u32) -> Result<bool, InputCase> {
     if flags & !KNOWN != 0 {
         Ok(false)
     } else if flags == 0 || flags == WANT_PALM {
         Ok(true)
     } else {
-        Err(User32Case::FineTouch)
+        Err(InputCase::FineTouch)
     }
 }
 
@@ -91,7 +91,7 @@ fn is_touch_window(ctx: &mut Ctx<'_, '_, User>, (hwnd, out): (u32, u32)) -> Resu
     let Some(flags) = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.touch else {
         return Ok(Reply::Return(FALSE));
     };
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(out), flags).or_unsupported(API, User32Case::UnwritableTouchFlags)?;
+    abi::write_u32(ctx.process(), ctx.env(), Va::new(out), flags).or_unsupported(API, InputCase::UnwritableTouchFlags)?;
     Ok(Reply::Return(TRUE))
 }
 

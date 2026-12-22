@@ -14,7 +14,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::win::cases::User32Case;
+use crate::win::cases::InputCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
@@ -59,17 +59,17 @@ const fn handle_of(count: u32) -> Option<u32> {
 /// - 後: 受けるなら `None`、他は最後のエラー @kani(device_notice_answers) @test(sake::guests frompt::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 旗と種類はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u32, u32) -> Result<Option<WinError>, User32Case>)]
-const fn refusal(flags: u32, kind: u32) -> Result<Option<WinError>, User32Case> {
+#[flux_rs::spec(fn(u32, u32) -> Result<Option<WinError>, InputCase>)]
+const fn refusal(flags: u32, kind: u32) -> Result<Option<WinError>, InputCase> {
     if flags & !0x1F != 0 {
-        return Err(User32Case::NoticeFlags);
+        return Err(InputCase::NoticeFlags);
     }
     match (flags & 3, kind) {
-        (1 | 2, _) => Err(User32Case::NoticeFlags),
+        (1 | 2, _) => Err(InputCase::NoticeFlags),
         (3, _) => Ok(Some(WinError::INVALID_FLAGS)),
         (_, 0..=4 | 77) => Ok(Some(WinError::INVALID_DATA)),
         (_, 5 | 7) => Ok(None),
-        (_, _) => Err(User32Case::NoticeKind),
+        (_, _) => Err(InputCase::NoticeKind),
     }
 }
 
@@ -86,12 +86,12 @@ fn register_device_notification_w(ctx: &mut Ctx<'_, '_, User>, (_recipient, filt
     if filter == 0 {
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
-    let [_size, kind] = abi::read_value::<[u32; 2]>(ctx.process(), ctx.env(), Va::new(filter)).or_unsupported(API, User32Case::UnreadableNoticeFilter)?;
+    let [_size, kind] = abi::read_value::<[u32; 2]>(ctx.process(), ctx.env(), Va::new(filter)).or_unsupported(API, InputCase::UnreadableNoticeFilter)?;
     if let Some(error) = refusal(flags, kind).map_err(|case| unsupported(API, case))? {
         return ctx.fail(error, 0);
     }
     let notices = &mut ctx.dll_mut().local.notices;
-    let handle = handle_of(notices.count).ok_or(unsupported(API, User32Case::NoticeHandlesExhausted))?;
+    let handle = handle_of(notices.count).ok_or(unsupported(API, InputCase::NoticeHandlesExhausted))?;
     notices.count = notices.count.saturating_add(1);
     notices.given.insert(handle);
     ctx.set_last_error(WinError::SUCCESS)?;
@@ -111,7 +111,7 @@ fn unregister_device_notification(ctx: &mut Ctx<'_, '_, User>, (handle,): (u32,)
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
     if !ctx.dll_mut().local.notices.given.remove(&handle) {
-        return Err(unsupported("UnregisterDeviceNotification", User32Case::ForeignNotice));
+        return Err(unsupported("UnregisterDeviceNotification", InputCase::ForeignNotice));
     }
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))

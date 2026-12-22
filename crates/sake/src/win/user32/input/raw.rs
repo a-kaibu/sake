@@ -13,7 +13,7 @@ use crate::end::End;
 
 use crate::host::{Button, Scan, Vk};
 use crate::win::api::unsupported;
-use crate::win::cases::User32Case;
+use crate::win::cases::InputCase;
 use crate::win::user32::{Hwnd, User};
 use crate::win::{Env, state};
 
@@ -66,8 +66,8 @@ pub enum Registering {
 /// - 後: 測った規則の受け方 @kani(raw_registration_rules) @test(sake::guests rawinput::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 組の値はどの値でも (表と比べるだけ)
-#[flux_rs::spec(fn(u16, u16, u32, u32, bool) -> Result<Registering, User32Case>)]
-pub(crate) const fn registering(page: u16, usage: u16, flags: u32, target: u32, exists: bool) -> Result<Registering, User32Case> {
+#[flux_rs::spec(fn(u16, u16, u32, u32, bool) -> Result<Registering, InputCase>)]
+pub(crate) const fn registering(page: u16, usage: u16, flags: u32, target: u32, exists: bool) -> Result<Registering, InputCase> {
     if flags & !KNOWN != 0 {
         return Ok(Registering::BadFlags);
     }
@@ -76,7 +76,7 @@ pub(crate) const fn registering(page: u16, usage: u16, flags: u32, target: u32, 
         return Ok(Registering::Refused);
     }
     if flags & !(NO_LEGACY | REMOVE | SINK | DEVICE_NOTIFY) != 0 || (kind != 0 && kind != NO_LEGACY && (kind != PAGE_ONLY || usage != 0)) {
-        return Err(User32Case::UnmeasuredRawFlags);
+        return Err(InputCase::UnmeasuredRawFlags);
     }
     if flags & REMOVE != 0 {
         return Ok(if target == 0 { Registering::Remove } else { Registering::Refused });
@@ -86,7 +86,7 @@ pub(crate) const fn registering(page: u16, usage: u16, flags: u32, target: u32, 
         return Ok(Registering::Refused);
     }
     if ordinary && flags & DEVICE_NOTIFY != 0 {
-        return Err(User32Case::UnmeasuredRawFlags);
+        return Err(InputCase::UnmeasuredRawFlags);
     }
     Ok(Registering::Put(Registration { flags: flags & !DEVICE_NOTIFY, target }))
 }
@@ -112,15 +112,15 @@ impl Registrations {
     /// - 後: 登録が無いか前面でなければ `None`、他は登録の受け手と、RIDEV_NOLEGACY でないか @test(sake::guests rawmsg::the_default_host_matches_windows)
     ///
     /// 篩型で絞らない: 使い道はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u16, bool) -> Result<Option<Route>, User32Case>)]
-    pub(crate) fn route(&self, usage: u16, front: bool) -> Result<Option<Route>, User32Case> {
+    #[flux_rs::spec(fn(&Self, u16, bool) -> Result<Option<Route>, InputCase>)]
+    pub(crate) fn route(&self, usage: u16, front: bool) -> Result<Option<Route>, InputCase> {
         let Some(found) = self.0.get(&(PAGE_GENERIC, usage)) else {
-            return if self.0.contains_key(&(PAGE_GENERIC, 0)) { Err(User32Case::RawPageOnlyInput) } else { Ok(None) };
+            return if self.0.contains_key(&(PAGE_GENERIC, 0)) { Err(InputCase::RawPageOnlyInput) } else { Ok(None) };
         };
         if front {
             Ok(Some(Route { target: found.target, legacy: found.flags & NO_LEGACY != NO_LEGACY }))
         } else if found.flags & SINK != 0 {
-            Err(User32Case::RawSinkInBackground)
+            Err(InputCase::RawSinkInBackground)
         } else {
             Ok(None)
         }
@@ -218,7 +218,7 @@ pub(super) fn sent(user: &mut User, env: &mut Env<'_>, usage: u16, raw: Raw) -> 
     let Some((thread, route)) = found else { return Ok(true) };
     let target = if route.target == 0 {
         let queue = user.queues.get(&thread).ok_or(state("前面のスレッドの列が無い"))?;
-        queue.focus.ok_or(unsupported(API, User32Case::RawWithoutFocus))?
+        queue.focus.ok_or(unsupported(API, InputCase::RawWithoutFocus))?
     } else {
         Hwnd(route.target)
     };

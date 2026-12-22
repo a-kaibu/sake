@@ -8,7 +8,7 @@
 #[cfg(kani)]
 mod proofs;
 
-use crate::win::cases::User32Case;
+use crate::win::cases::{InputCase, User32Case};
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
 use crate::win::user32::api::{WM_MOVE, WM_SIZE};
@@ -421,7 +421,7 @@ pub(in crate::win::user32) fn get_active_window(ctx: &mut Ctx<'_, '_, User>, ():
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (u32,)) -> Result<Reply, End> {
     let at = ctx.at();
-    let vk = u8::try_from(vk).map_err(|_| unsupported("GetKeyState", User32Case::VirtualKeyAbove255))?;
+    let vk = u8::try_from(vk).map_err(|_| unsupported("GetKeyState", InputCase::VirtualKeyAbove255))?;
     let value = ctx.dll().queues.get(&at.thread).map_or(0, |queue| queue.keys.key_state(Vk(vk)));
     Ok(Reply::Return(value))
 }
@@ -435,7 +435,7 @@ pub(in crate::win::user32) fn get_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): 
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn get_async_key_state(ctx: &mut Ctx<'_, '_, User>, (vk,): (u32,)) -> Result<Reply, End> {
-    let vk = u8::try_from(vk).map_err(|_| unsupported("GetAsyncKeyState", User32Case::VirtualKeyAbove255))?;
+    let vk = u8::try_from(vk).map_err(|_| unsupported("GetAsyncKeyState", InputCase::VirtualKeyAbove255))?;
     Ok(Reply::Return(ctx.dll_mut().desktop.keys.async_state(Vk(vk))))
 }
 
@@ -465,7 +465,7 @@ pub(in crate::win::user32) fn translate_message(ctx: &mut Ctx<'_, '_, User>, (ms
     let unit = if wparam == u32::from(VK_PACKET.0) {
         Some(queue.packet)
     } else {
-        let vk = u8::try_from(wparam).map_err(|_| unsupported(API, User32Case::VirtualKeyAbove255))?;
+        let vk = u8::try_from(wparam).map_err(|_| unsupported(API, InputCase::VirtualKeyAbove255))?;
         us_char(Vk(vk), &queue.keys).map(u16::from)
     };
     if let Some(unit) = unit {

@@ -5,7 +5,7 @@ use crate::guest::Va;
 use crate::host::{Button, InputEvent, Scan, Vk};
 use crate::win::Reply;
 use crate::win::api::unsupported;
-use crate::win::cases::User32Case;
+use crate::win::cases::InputCase;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
@@ -114,31 +114,31 @@ fn input_event(words: [u32; 7], screen: Screen) -> Result<Sent, End> {
     match sent_input(words) {
         SentInput::Keyboard(KeybdInput { vk, scan, flags, time }) => {
             if time != 0 {
-                return Err(unsupported(API, User32Case::TimedInput));
+                return Err(unsupported(API, InputCase::TimedInput));
             }
             if flags & !(KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP | KEYEVENTF_UNICODE) != 0 {
-                return Err(unsupported(API, User32Case::OtherKeyEventFlags));
+                return Err(unsupported(API, InputCase::OtherKeyEventFlags));
             }
             let down = flags & KEYEVENTF_KEYUP == 0;
             if flags & KEYEVENTF_UNICODE != 0 {
                 if vk != 0 || flags & KEYEVENTF_EXTENDEDKEY != 0 {
-                    return Err(unsupported(API, User32Case::UnicodeWithVirtualKey));
+                    return Err(unsupported(API, InputCase::UnicodeWithVirtualKey));
                 }
                 return Ok(Sent::Event(InputEvent::Text { unit: scan, down }));
             }
-            let vk = u8::try_from(vk).map_err(|_| unsupported(API, User32Case::VirtualKeyAbove255))?;
-            let code = u8::try_from(scan).map_err(|_| unsupported(API, User32Case::ScanCodeOver8Bits))?;
+            let vk = u8::try_from(vk).map_err(|_| unsupported(API, InputCase::VirtualKeyAbove255))?;
+            let code = u8::try_from(scan).map_err(|_| unsupported(API, InputCase::ScanCodeOver8Bits))?;
             Ok(Sent::Event(InputEvent::Key { vk: Vk(vk), scan: Scan { code, extended: flags & KEYEVENTF_EXTENDEDKEY != 0 }, down }))
         }
         SentInput::Mouse(MouseInput { dx, dy, data, flags, time }) => {
             if time != 0 {
-                return Err(unsupported(API, User32Case::TimedInput));
+                return Err(unsupported(API, InputCase::TimedInput));
             }
             if flags == MOUSEEVENTF_MOVE_TO {
                 let (width, height) = screen.size();
                 return match (absolute_pixel(dx, width), absolute_pixel(dy, height)) {
                     (Some(x), Some(y)) => Ok(Sent::MoveTo(Point { x, y })),
-                    (_, _) => Err(unsupported(API, User32Case::OtherMouseEvent)),
+                    (_, _) => Err(unsupported(API, InputCase::OtherMouseEvent)),
                 };
             }
             if flags == MOUSEEVENTF_MOVE && (dx, dy) != (0, 0) && (unaccelerated(dx), unaccelerated(dy)) == (dx, dy) {
@@ -148,11 +148,11 @@ fn input_event(words: [u32; 7], screen: Screen) -> Result<Sent, End> {
             let known = MOUSE_FLAGS.iter().fold(0, |all, (flag, _)| all | flag);
             match (found.next(), found.next(), flags & !known) {
                 (Some((_, Some((button, down)))), None, 0) => Ok(Sent::Event(InputEvent::Button { button: *button, down: *down })),
-                (Some((_, None)), None, 0) => Ok(Sent::Event(InputEvent::Wheel { delta: i16::try_from(data.cast_signed()).map_err(|_| unsupported(API, User32Case::WheelOver16Bits))? })),
-                (_, _, _) => Err(unsupported(API, User32Case::OtherMouseEvent)),
+                (Some((_, None)), None, 0) => Ok(Sent::Event(InputEvent::Wheel { delta: i16::try_from(data.cast_signed()).map_err(|_| unsupported(API, InputCase::WheelOver16Bits))? })),
+                (_, _, _) => Err(unsupported(API, InputCase::OtherMouseEvent)),
             }
         }
-        SentInput::Other => Err(unsupported(API, User32Case::OtherInputType)),
+        SentInput::Other => Err(unsupported(API, InputCase::OtherInputType)),
     }
 }
 
@@ -171,7 +171,7 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
         return ctx.fail(WinError::INVALID_PARAMETER, 0);
     }
     if count > INPUT_LIMIT {
-        return Err(unsupported(API, User32Case::InputsOver1024));
+        return Err(unsupported(API, InputCase::InputsOver1024));
     }
     let mut events = Vec::new();
     for index in 0..count {
@@ -191,7 +191,7 @@ pub(in crate::win::user32) fn send_input(ctx: &mut Ctx<'_, '_, User>, (count, in
             Sent::Event(event) => super::inject_event(user, env, event, origin)?,
             // 位置への動きが届ける生の入力 (MOUSE_MOVE_ABSOLUTE) は Windows で測っていない。
             Sent::MoveTo(_) if user.raw_inputs.values().any(|devices| devices.0.contains_key(&(PAGE_GENERIC, USAGE_MOUSE))) => {
-                return Err(unsupported(API, User32Case::OtherMouseEvent));
+                return Err(unsupported(API, InputCase::OtherMouseEvent));
             }
             Sent::MoveTo(to) => super::move_to(user, env, to, origin)?,
             Sent::MoveBy { dx, dy } => {

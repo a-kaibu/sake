@@ -65,6 +65,9 @@ impl Task {
 ///
 /// # 契約
 /// - 後: 測った仕事、登録のある仕事、他の名前 @test(sake::guests avrtset::the_default_host_matches_windows) @test(task_names_are_told_apart)
+///
+/// 篩型で絞らない: 名前はどのバイト列でも (表と比べるだけ)
+#[flux_rs::spec(fn(&[u8]) -> Name)]
 fn task_of(name: &[u8]) -> Name {
     if name.eq_ignore_ascii_case(b"Pro Audio") {
         Name::Known(Task::ProAudio)
@@ -147,7 +150,10 @@ impl Tasks {
     /// - 拒む: 測っていない仕事と組み合わせは `AvrtCase`
     /// - 後: 既に入っているスレッドは ERROR_THREAD_ALREADY_IN_TASK、登録の無い名前は ERROR_INVALID_TASK_NAME、渡したことの無い番号は ERROR_INVALID_TASK_INDEX。0 なら新しい番号の組、他はその番号の組 @test(groups_follow_windows) @test(sake::guests avrtset::the_default_host_matches_windows)
     /// - 失敗: 何も変えない
-    fn entry(&self, thread: u32, name: Name, index: u32, alive: impl Fn(u32) -> bool) -> Result<(Entry, Option<Task>), AvrtCase> {
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn<F>(&Self, u32, Name, u32, F) -> Result<(Entry, Option<Task>), AvrtCase>)]
+    fn entry<F: Fn(u32) -> bool>(&self, thread: u32, name: Name, index: u32, alive: F) -> Result<(Entry, Option<Task>), AvrtCase> {
         let task = match name {
             Name::Known(task) => Some(task),
             Name::Registered => return Err(AvrtCase::RegisteredTask),
@@ -196,7 +202,7 @@ impl Tasks {
     ///
     /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32) -> Result<bool, AvrtCase>)]
-    fn leave(&mut self, thread: u32, handle: u32) -> Result<bool, AvrtCase> {
+    fn part(&mut self, thread: u32, handle: u32) -> Result<bool, AvrtCase> {
         match self.members.get(&handle) {
             None => Ok(false),
             Some(member) if member.thread != thread => Err(AvrtCase::OtherThreadsHandle),
@@ -249,7 +255,7 @@ fn av_set_mm_thread_characteristics_a(ctx: &mut Ctx<'_, '_, Avrt>, (name, index)
 #[flux_rs::spec(fn(&mut Ctx<Avrt>, (u32,)) -> Result<Reply, End>)]
 fn av_revert_mm_thread_characteristics(ctx: &mut Ctx<'_, '_, Avrt>, (handle,): (u32,)) -> Result<Reply, End> {
     let thread = caller(ctx, ctx.thread())?;
-    if !ctx.dll_mut().tasks.leave(thread, handle).map_err(|case| unsupported("AvRevertMmThreadCharacteristics", case))? {
+    if !ctx.dll_mut().tasks.part(thread, handle).map_err(|case| unsupported("AvRevertMmThreadCharacteristics", case))? {
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     }
     ctx.parts().1.records.return_priority(thread).ok_or(state("仕事から抜けるスレッドの記録が無い"))?;
@@ -293,10 +299,10 @@ mod tests {
         assert_eq!(tasks.entry(2, Name::Registered, 0, alive), Err(AvrtCase::RegisteredTask));
         let second = tasks.join(2, Task::ProAudio, 1)?;
         assert_ne!(first, second);
-        assert_eq!(tasks.leave(1, second), Err(AvrtCase::OtherThreadsHandle));
-        assert!(tasks.leave(1, first)?);
-        assert!(!tasks.leave(1, first)?);
-        assert!(!tasks.leave(1, 0)?);
+        assert_eq!(tasks.part(1, second), Err(AvrtCase::OtherThreadsHandle));
+        assert!(tasks.part(1, first)?);
+        assert!(!tasks.part(1, first)?);
+        assert!(!tasks.part(1, 0)?);
         assert_eq!(tasks.entry(1, known, 1, alive)?, (Entry::Joins { group: 1, fresh: false }, task));
         Ok(())
     }

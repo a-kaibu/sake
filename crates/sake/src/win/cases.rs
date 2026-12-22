@@ -11,6 +11,7 @@
 
 pub use super::kernel32::cases::Kernel32Case;
 pub use super::user32::cases::User32Case;
+pub use super::user32::input::cases::InputCase;
 pub use super::gdi32::cases::Gdi32Case;
 pub use super::gdiplus::cases::GdiplusCase;
 pub use super::ddraw::cases::DdrawCase;
@@ -111,6 +112,8 @@ pub enum Case {
     Kernel32(Kernel32Case),
     /// user32 の使い方。
     User32(User32Case),
+    /// 入力の機器の使い方。
+    Input(InputCase),
     /// gdi32 の使い方。
     Gdi32(Gdi32Case),
     /// gdiplus の使い方。

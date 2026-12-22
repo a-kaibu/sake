@@ -12,7 +12,7 @@ use crate::guest::Va;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
-use crate::win::cases::User32Case;
+use crate::win::cases::{InputCase, User32Case};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::input::raw::{HEADER_LEN, KEYBOARD_DEVICE, MOUSE_DEVICE, Raw, Registering, TYPE_KEYBOARD, TYPE_MOUSE, registering};
@@ -95,13 +95,13 @@ fn register_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (devices, count, size
         return ctx.fail(WinError::INVALID_PARAMETER, FALSE);
     }
     if count > MOST {
-        return Err(unsupported(API, User32Case::ManyRawDevices));
+        return Err(unsupported(API, InputCase::ManyRawDevices));
     }
     let process = ctx.process();
     let mut registrations = ctx.dll().raw_inputs.get(&process).cloned().unwrap_or_default();
     for index in 0..count {
         let at = Va::new(devices.wrapping_add(index.wrapping_mul(DEVICE_LEN)));
-        let [device, flags, target] = abi::read_value::<[u32; 3]>(process, ctx.env(), at).or_unsupported(API, User32Case::UnreadableRawDevices)?;
+        let [device, flags, target] = abi::read_value::<[u32; 3]>(process, ctx.env(), at).or_unsupported(API, InputCase::UnreadableRawDevices)?;
         let [page0, page1, usage0, usage1] = device.to_le_bytes();
         let (page, usage) = (u16::from_le_bytes([page0, page1]), u16::from_le_bytes([usage0, usage1]));
         let owner = ctx.dll().windows.get(&Hwnd(target)).map(|window| window.thread).and_then(|thread| ctx.env().kernel.process_of(thread).ok());
@@ -130,7 +130,7 @@ fn register_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (devices, count, size
 fn get_registered_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (list, count, size): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetRegisteredRawInputDevices";
     if size != DEVICE_LEN {
-        return Err(unsupported(API, User32Case::RawDeviceSize));
+        return Err(unsupported(API, InputCase::RawDeviceSize));
     }
     let process = ctx.process();
     let mut words = Vec::new();
@@ -147,7 +147,7 @@ fn get_registered_raw_input_devices(ctx: &mut Ctx<'_, '_, User>, (list, count, s
         return Ok(Reply::Return(0));
     }
     if room < held {
-        return Err(unsupported(API, User32Case::RawDeviceSize));
+        return Err(unsupported(API, InputCase::RawDeviceSize));
     }
     abi::write_bytes(process, ctx.env(), Va::new(list), &bytes_of(&words)).or_unsupported(API, User32Case::UnwritableOut)?;
     Ok(Reply::Return(held))
@@ -201,7 +201,7 @@ fn get_raw_input_data(ctx: &mut Ctx<'_, '_, User>, (handle, command, data, size,
     for (owner, queue) in ctx.dll().queues.slots() {
         if let Some((_, raw)) = queue.raw.filter(|(given, _)| *given == handle) {
             if *owner != thread {
-                return Err(unsupported(API, User32Case::OtherThreadsRawInput));
+                return Err(unsupported(API, InputCase::OtherThreadsRawInput));
             }
             found = Some(raw);
         }
@@ -211,7 +211,7 @@ fn get_raw_input_data(ctx: &mut Ctx<'_, '_, User>, (handle, command, data, size,
         (None, _) => None,
         (Some(raw), RID_INPUT) => Some(raw.len()),
         (Some(_), RID_HEADER) => Some(HEADER_LEN),
-        (Some(_), _) => return Err(unsupported(API, User32Case::RawDataCommand)),
+        (Some(_), _) => return Err(unsupported(API, InputCase::RawDataCommand)),
     };
     let resize = match data_answer(needed, data != 0, room) {
         Answer::Size(needed) => {

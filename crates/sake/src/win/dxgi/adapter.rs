@@ -11,7 +11,6 @@ use crate::win::ctx::Ctx;
 use crate::win::kernel32::memstatus::PHYSICAL_LIMIT;
 use crate::win::ole32::com::S_OK;
 use crate::win::state;
-use crate::win::user32::desktop::desktop_rect;
 use crate::win::user32::monitors::PRIMARY;
 
 /// 一つのアダプタ (DXGI_ADAPTER_DESC の欄のうち、アダプタで違うもの)。
@@ -199,7 +198,7 @@ pub(super) fn output_desc(ctx: &mut Ctx<'_, '_, Dxgi>, (this, out): (u32, u32)) 
     const API: &str = "IDXGIOutput::GetDesc";
     ctx.dll().id(API, this)?;
     let mut bytes = wide(r"\\.\DISPLAY1", NAME);
-    let screen = desktop_rect(ctx.view().user32.desktop.screen);
+    let screen = super::needs::screen(ctx);
     for edge in [screen.left, screen.top, screen.right, screen.bottom] {
         bytes.extend_from_slice(&edge.to_le_bytes());
     }

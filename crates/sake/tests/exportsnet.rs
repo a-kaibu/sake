@@ -1,24 +1,16 @@
 //! 後から測った ws2_32.dll・winhttp.dll・hid.dll・psapi.dll の export の名前 (guest/exportsnet.golden) の形を確かめる。名前と互換層の関数の表の
 //! 突き合わせは crates/sake/tests/exports.rs が guest/exports.golden と合わせて行う。
 
+#[cfg(test)]
+#[path = "common/listing.rs"]
+mod listing;
+
 use sake_testkit::EXPORTSNET_GOLDEN;
 
 /// golden は四つの DLL の行だけを持ち、それぞれの names= の数だけ、重なりの無い名前の行が続く。
 #[test]
 fn each_network_dll_is_listed_with_its_declared_names() -> Result<(), String> {
-    let text = std::str::from_utf8(EXPORTSNET_GOLDEN).map_err(|error| format!("guest/exportsnet.golden が UTF-8 でない: {error}"))?;
-    let mut counts: Vec<(&str, std::collections::BTreeSet<&str>, usize)> = Vec::new();
-    for line in text.split("\r\n").filter(|line| !line.is_empty()) {
-        match (line.strip_prefix(' '), counts.last_mut()) {
-            (Some(name), Some((_, names, many))) => {
-                names.insert(name);
-                *many += 1;
-            }
-            (Some(name), None) => return Err(format!("DLL の行の前に名前 {name} がある")),
-            (None, _) => counts.push((line, std::collections::BTreeSet::new(), 0)),
-        }
-    }
-    let found: Vec<(&str, usize, usize)> = counts.iter().map(|(line, names, many)| (*line, names.len(), *many)).collect();
+    let found = listing::counted(EXPORTSNET_GOLDEN)?;
     let expected = [
         ("exportsnet: start", 0, 0),
         ("ws2_32.dll functions=0x000001f4 names=0x000000b5", 0xb5, 0xb5),
