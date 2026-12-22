@@ -223,6 +223,13 @@ static void timing(void) {
     timer_case("timer.in_timer_thread", queue, 1, 5, EXECUTE_IN_TIMER_THREAD, 3);
     timer_case("timer.only_once", queue, 1, 0, EXECUTE_ONLY_ONCE, 1);
     timer_case("timer.only_once.period", queue, 1, 5, EXECUTE_ONLY_ONCE, 1);
+    /* 間隔があっても一度きりか (数えるのは二回目まで)。 */
+    count = 0;
+    goal = 2;
+    CreateTimerQueueTimer(&timer, queue, ticks, NULL, 1, 5, EXECUTE_ONLY_ONCE);
+    waited("timer.only_once.again", done, QUIET);
+    line("timer.only_once.count", (DWORD)count);
+    DeleteTimerQueueTimer(queue, timer, INVALID_HANDLE_VALUE);
     timer_case("timer.long", queue, 1, 0, EXECUTE_LONG_FUNCTION, 1);
 
     /* 期限の来ないタイマーを変え、変えた期限で動くか。 */
