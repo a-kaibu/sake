@@ -72,6 +72,7 @@ mod block_limit;
 mod apc_free;
 mod lent_objects;
 mod miss_links;
+mod mmx_tier;
 mod kept_links;
 mod link_sets;
 mod then_snapshots;

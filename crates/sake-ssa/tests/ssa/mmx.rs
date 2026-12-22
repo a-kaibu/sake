@@ -3,11 +3,13 @@
 use sake_cpu::exec::BlockLimit;
 use sake_cpu::inst::Op;
 use sake_ssa::eval::eval;
-use sake_ssa::ir::{Effect, LiftedMmx, Stop, Unit};
+use sake_ssa::ir::{Effect, LiftedMmx, Stop, Unit, Value, X87Step};
 use sake_ssa::lift::lift;
+use sake_ssa::simplify::simplify;
 
 use super::harness::{CODE, mmx_case};
 use super::lift::rewrites_match;
+use super::smt::wrong_transformations_are_found;
 
 /// MMX の命令の列 (飽和・符号・シフトの量の境の値、x87 の値を持つ入口、待っている例外、頁とメモリの終わりを跨ぐアクセス) を
 /// 持ち上げたブロックと、簡約・重複ロードの削減をしたブロックは、参照実行器と同じに動く (TOP・空きの印・書けなかったときの
@@ -114,4 +116,32 @@ fn mmx_registers_match_the_reference() {
         }
     }
     assert!(checked > 10_000 && unread > 300, "確かめた命令 {checked} 個、読まない命令 {unread} 個");
+}
+
+/// 崩す命令の条件。
+type Wanted = fn(&X87Step) -> bool;
+/// 命令の崩し方。
+type Change = fn(&mut X87Step);
+
+/// MMX の命令の問いは違いを見逃さない: 命令の番地 (どの命令か)、読む値、書く番地を変えたブロックは、同じ結果にならない。
+#[test]
+fn outcome_finds_a_wrong_mmx_transformation() {
+    let kinds = wrong_transformations_are_found(0..24, |seed| simplify(&lift(&mut mmx_case(seed.wrapping_add(95_000), 8).ram, CODE, None, BlockLimit::MAX)), |block, found| {
+        let changes: [(&'static str, Wanted, Change); 3] = [
+            ("命令を変える", |_| true, |step| step.at ^= 1),
+            ("読んだ値の欄を入れ替える", |step| step.src[0] != step.src[1], |step| step.src.swap(0, 1)),
+            ("書く番地を変える", |step| step.writes(), |step| step.addr = Value(0)),
+        ];
+        for (what, wanted, change) in changes {
+            let mut changed = block.clone();
+            let step = changed.effects.iter_mut().find_map(|effect| if let Effect::X87(step) = effect { wanted(step).then_some(step) } else { None });
+            if let Some(step) = step {
+                change(step);
+                if changed.well_formed() && changed != *block {
+                    found(what, changed);
+                }
+            }
+        }
+    });
+    assert_eq!(kinds.len(), 3, "崩し方が全て現れない: {kinds:?}");
 }
