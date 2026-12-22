@@ -14,8 +14,10 @@ use super::abi::{self, Guest};
 use super::{Env, Reply, Windows};
 use crate::end::{End, Unsupported};
 use crate::win::cases::Case;
-use crate::win::error::WinError;
 use crate::guest::Va;
+
+mod after_load;
+pub(in crate::win) use self::after_load::AfterLoad;
 
 /// 引数の数の上限 (CreateFontA の 14)。[`api!`] は表の行ごとに、引数の数がこれを超えないことをコンパイルで確かめる。
 pub const MAX_ARGS: usize = 14;
@@ -199,25 +201,6 @@ impl Dll {
             Dll::Xinput1_3 => &super::xinput1_3::TABLES,
             Dll::Xinput1_4 => &super::xinput1_4::TABLES,
             Dll::Xinput9_1_0 => &super::xinput9_1_0::TABLES,
-        }
-    }
-
-    /// 読み込んでいないこの DLL を名前だけで読み込んだ後の最後のエラー (変わらなければ `None`)。Windows の wtsapi32 は初期化の途中で
-    /// ERROR_FILE_NOT_FOUND を、xinput1_4 は ERROR_SXS_KEY_NOT_FOUND を残し (guest/wtsnotif.golden の load.error、guest/xinput.golden)、usp10 と
-    /// xinput9_1_0 は変えず (guest/loadusp.golden の bare、guest/xinputoff.golden)、他は 0
-    /// (guest/dynamic.golden)。
-    ///
-    /// # 契約
-    /// - 拒む: 最後のエラーを変えない usp10 と xinput9_1_0 は `None`
-    /// - 後: wtsapi32 は ERROR_FILE_NOT_FOUND、xinput1_4 は ERROR_SXS_KEY_NOT_FOUND、他は ERROR_SUCCESS @test(sake::guests xinput::the_default_host_matches_windows) @test(sake::guests xinputoff::the_default_host_matches_windows) @test(sake::guests loadusp::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests dynamic::the_default_host_matches_windows)
-    #[must_use]
-    pub const fn error_after_load(self) -> Option<WinError> {
-        match self {
-            Dll::Usp10 | Dll::Xinput9_1_0 => None,
-            Dll::Wtsapi32 => Some(WinError::FILE_NOT_FOUND),
-            Dll::Xinput1_4 => Some(WinError::SXS_KEY_NOT_FOUND),
-            Dll::Advapi32 | Dll::Appcore | Dll::Comctl32 | Dll::D3d8 | Dll::D3d9 | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Gdiplus | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
-            | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 | Dll::Xinput1_3 => Some(WinError::SUCCESS),
         }
     }
 

@@ -120,6 +120,7 @@ sake win::kernel32::dostime::tests::the_round_trip_lands_on_the_next_even_second
 sake win::kernel32::dynamic::leave::tests::modules_leave_depth_first_after_their_importers
 sake win::kernel32::dynamic::leave::tests::only_modules_reached_from_a_root_stay
 sake win::kernel32::dynamic::paths::tests::class_dll_sets_match_their_goldens
+sake win::kernel32::dynamic::paths::tests::export_dlls_are_measured_and_have_no_table
 sake win::kernel32::dynamic::tests::class_dll_release_is_refused_only_where_unmeasured
 sake win::kernel32::dynamic::tests::system32_names_split_like_the_trial
 sake win::kernel32::dynamic::tests::the_loaded_paths_keep_the_measured_spelling
@@ -434,6 +435,13 @@ sake-cpu::segmented contract::transaction_opcodes_are_invalid
 sake-cpu::segmented contract::user_code_cannot_touch_ports_or_the_interrupt_flag
 sake-cpu::segmented flat::flat_segments_behave_like_the_flat_interpreter
 sake-cpu::update an_update_keeps_its_bits_inside_the_mask
+sake-files::macos macos::a_directory_is_entered_through_its_descriptor
+sake-files::macos macos::a_failed_store_leaves_the_tables_whole
+sake-files::macos macos::a_refused_call_changes_nothing
+sake-files::macos macos::contents_are_kept_as_written
+sake-files::macos macos::every_case_answers_as_macos_did
+sake-files::macos macos::nothing_is_left_behind
+sake-files::macos macos::the_tables_agree_after_any_operations
 sake-guestbuild::kept an_object_is_made_again_only_when_a_file_it_takes_in_changes
 sake-guestmem tests::wide_pages_hold_their_addresses
 sake-harness::scratch a_missing_parent_is_an_error
@@ -990,6 +998,7 @@ sake::dsound dsound::the_dsound_scenario_matches_windows
 sake::exports every_table_function_is_exported_by_windows
 sake::exportsd3dx only_d3dx9_35_is_listed_with_its_declared_names
 sake::exportsdi both_directinput_dlls_are_listed_with_their_declared_names
+sake::exportsdx43 only_d3dx9_43_is_listed_with_its_declared_names
 sake::exportsnet every_dll_lists_its_declared_names
 sake::exportsux only_uxtheme_is_listed_with_its_declared_names
 sake::exportsvfw only_msvfw32_is_listed_with_its_declared_names
@@ -1059,6 +1068,10 @@ sake::guests atoms::any_working_host_matches_windows
 sake::guests atoms::the_default_host_matches_windows
 sake::guests audio::any_working_host_matches_windows
 sake::guests audio::the_default_host_matches_windows
+sake::guests bgigrow::any_working_host_matches_windows
+sake::guests bgigrow::the_default_host_matches_windows
+sake::guests bgiwin::any_working_host_matches_windows
+sake::guests bgiwin::the_default_host_matches_windows
 sake::guests bootdlg::any_working_host_matches_windows
 sake::guests bootdlg::the_default_host_matches_windows
 sake::guests bytealign::any_working_host_matches_windows
@@ -1080,6 +1093,8 @@ sake::guests cdstest::the_default_host_matches_windows
 sake::guests charlower::any_working_host_matches_windows
 sake::guests charlower::the_default_host_matches_windows
 sake::guests charlower_matches_japanese_windows
+sake::guests charmsg::any_working_host_matches_windows
+sake::guests charmsg::the_default_host_matches_windows
 sake::guests charprev::any_working_host_matches_windows
 sake::guests charprev::the_default_host_matches_windows
 sake::guests charprev_matches_japanese_windows
@@ -1695,6 +1710,8 @@ sake::guests imgwrite::any_working_host_matches_windows
 sake::guests imgwrite::the_default_host_matches_windows
 sake::guests immctx::any_working_host_matches_windows
 sake::guests immctx::the_default_host_matches_windows
+sake::guests immwnd::any_working_host_matches_windows
+sake::guests immwnd::the_default_host_matches_windows
 sake::guests input::any_working_host_matches_windows
 sake::guests input::the_default_host_matches_windows
 sake::guests insertmenu::any_working_host_matches_windows
@@ -1731,6 +1748,14 @@ sake::guests lcmapsize::any_working_host_matches_windows
 sake::guests lcmapsize::the_default_host_matches_windows
 sake::guests loadbitmap::any_working_host_matches_windows
 sake::guests loadbitmap::the_default_host_matches_windows
+sake::guests loaddx35::any_working_host_matches_windows
+sake::guests loaddx35::the_default_host_matches_windows
+sake::guests loaddx35u::any_working_host_matches_windows
+sake::guests loaddx35u::the_default_host_matches_windows
+sake::guests loaddx43::any_working_host_matches_windows
+sake::guests loaddx43::the_default_host_matches_windows
+sake::guests loaddx43u::any_working_host_matches_windows
+sake::guests loaddx43u::the_default_host_matches_windows
 sake::guests loaderlock::any_working_host_matches_windows
 sake::guests loaderlock::the_default_host_matches_windows
 sake::guests loadex::any_working_host_matches_windows
@@ -1862,6 +1887,8 @@ sake::guests msgunassigned::any_working_host_matches_windows
 sake::guests msgunassigned::the_default_host_matches_windows
 sake::guests msgwait::any_working_host_matches_windows
 sake::guests msgwait::the_default_host_matches_windows
+sake::guests msgwide::any_working_host_matches_windows
+sake::guests msgwide::the_default_host_matches_windows
 sake::guests muldiv::any_working_host_matches_windows
 sake::guests muldiv::the_default_host_matches_windows
 sake::guests mutex::any_working_host_matches_windows
@@ -1957,6 +1984,8 @@ sake::guests ownedpop::any_working_host_matches_windows
 sake::guests ownedpop::the_default_host_matches_windows
 sake::guests ownedtool::any_working_host_matches_windows
 sake::guests ownedtool::the_default_host_matches_windows
+sake::guests ownerr::any_working_host_matches_windows
+sake::guests ownerr::the_default_host_matches_windows
 sake::guests paintkids::any_working_host_matches_windows
 sake::guests paintkids::the_default_host_matches_windows
 sake::guests palette::any_working_host_matches_windows
