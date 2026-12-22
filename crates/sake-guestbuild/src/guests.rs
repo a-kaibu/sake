@@ -1,0 +1,223 @@
+//! ゲストの一覧 (guest/guests.toml) と、その一つ一つを i686 の Windows の実行ファイルにする手順。sake-testkit の build.rs が全てを作り、
+//! CI の Windows のジョブ (`native-guest`) は確かめるものだけを作る。
+
+use std::path::{Path, PathBuf};
+
+use crate::{DllEntry, Language, Library, Machine, compile, each, import_library, link_dll, link_exe, resources};
+
+/// ゲストの一覧の置き場 (guest/ からの名前)。
+const LIST: &str = "guests.toml";
+
+/// ゲストの一覧 (guest/guests.toml)。
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct List {
+    guest: Vec<Guest>,
+}
+
+/// 源の言語の欄。
+#[derive(Clone, Copy, Default, serde::Deserialize)]
+pub enum Source {
+    /// [`Language::C`]。
+    #[default]
+    #[serde(rename = "c")]
+    C,
+    /// [`Language::Cxx`]。
+    #[serde(rename = "c++")]
+    Cxx,
+    /// [`Language::CxxAsynchronous`]。
+    #[serde(rename = "c++-asynchronous")]
+    CxxAsynchronous,
+}
+
+impl From<Source> for Language {
+    fn from(source: Source) -> Self {
+        match source {
+            Source::C => Self::C,
+            Source::Cxx => Self::Cxx,
+            Source::CxxAsynchronous => Self::CxxAsynchronous,
+        }
+    }
+}
+
+/// 一つのゲスト。欄の意味は guest/guests.toml の頭に書く。
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Guest {
+    /// guest/<名前>.c の名前。
+    pub name: String,
+    /// 何を確かめるゲストか。
+    pub about: String,
+    /// Windows 実機の標準出力の記録 (guest/<名前>.golden) がある。
+    #[serde(default)]
+    pub golden: bool,
+    /// Windows 実機の終了コード (無ければ [`EXIT`])。
+    pub exit: Option<u32>,
+    /// Windows 実機の標準エラーの記録 (guest/<名前>.stderr) がある。
+    #[serde(default)]
+    pub stderr: bool,
+    /// sake (実ホスト) を動かす ANSI コードページ (記録を測った Windows のもの)。
+    #[serde(default = "codepage_default")]
+    pub codepage: u16,
+    /// 動かすときの実行ファイルの名前 (無ければ `<名前>.exe`)。
+    pub file: Option<String>,
+    /// /SAFESEH で作る。
+    #[serde(default = "safeseh_default")]
+    pub safeseh: bool,
+    /// 源の言語。
+    #[serde(default)]
+    pub language: Source,
+    /// コンソールの無い実行ファイル。
+    #[serde(default)]
+    pub gui: bool,
+    /// 求める Windows の版 (サブシステムの版。無ければ 6.0)。枠の太さなどはこの版で変わる。
+    pub windows: Option<String>,
+    /// 実行ファイルの export (lld-link の引数)。
+    #[serde(default)]
+    pub exports: Vec<String>,
+    /// golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
+    #[serde(default)]
+    pub own: bool,
+    /// own の golden を比べる試験のファイルの名前 (既定は `name`)。いくつかのゲストの出力を合わせて一つの表にするときに使う。
+    pub tests: Option<String>,
+    /// golden は Windows 実機で測った表で、sake は同じ出力を作らない (CI の Windows のジョブは実機だけで動かし、
+    /// own の試験が表として使う)。own のゲストだけが持てる。
+    #[serde(default)]
+    pub measured_only: bool,
+    /// 偽のホストの様々な振る舞いでも比べる (既定)。false は一度の実行が重いゲスト。
+    #[serde(default = "behaviors_default")]
+    pub behaviors: bool,
+}
+
+/// lld-link の既定の /SAFESEH で作る。SEH のハンドラを置くゲストは表を持たない像として作る: lld-link は
+/// 登録したハンドラの表が空なら像に IMAGE_DLLCHARACTERISTICS_NO_SEH を立て、Windows はその像のハンドラを
+/// 全て拒む (SafeSEH の表と NO_SEH は sehsafe と sehnoseh で確かめる)。
+const fn safeseh_default() -> bool {
+    true
+}
+
+impl Guest {
+    /// 動かすときの実行ファイルの名前。
+    #[must_use]
+    pub fn file_name(&self) -> String {
+        self.file.clone().unwrap_or_else(|| format!("{}.exe", self.name))
+    }
+
+    /// Windows 実機の終了コード。
+    #[must_use]
+    pub fn exit_code(&self) -> u32 {
+        self.exit.unwrap_or(EXIT)
+    }
+}
+
+/// 既定では、CI の Windows のコードページで比べる。
+const fn codepage_default() -> u16 {
+    1252
+}
+
+/// 既定では、偽のホストの様々な振る舞いでも比べる。
+const fn behaviors_default() -> bool {
+    true
+}
+
+/// Windows 実機の既定の終了コード (ゲストの `return 42`)。
+const EXIT: u32 = 42;
+
+/// 一覧を読み、欄どうしと、記録・試験のファイルの有無が合うことを確かめる。
+///
+/// # Errors
+///
+/// 一覧を読めないか、合わない。
+pub fn read(guest: &Path) -> Result<Vec<Guest>, String> {
+    let path = guest.join(LIST);
+    let text = std::fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let list: List = toml::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
+    let mut seen = std::collections::BTreeSet::new();
+    for entry in &list.guest {
+        if !seen.insert(entry.name.as_str()) {
+            return Err(format!("{}: {} が二度ある", path.display(), entry.name));
+        }
+        for (wanted, suffix) in [(entry.golden, "golden"), (entry.stderr, "stderr")] {
+            if wanted != guest.join(format!("{}.{suffix}", entry.name)).is_file() {
+                return Err(format!("{}: {} の {suffix} の欄と guest/{}.{suffix} の有無が違う", path.display(), entry.name, entry.name));
+            }
+        }
+        if entry.measured_only && !entry.own {
+            return Err(format!("{}: {} は measured_only なのに own でない (表として使う試験が要る)", path.display(), entry.name));
+        }
+        if entry.tests.is_some() && !entry.own {
+            return Err(format!("{}: {} は tests があるのに own でない", path.display(), entry.name));
+        }
+        let tests = entry.tests.as_ref().unwrap_or(&entry.name);
+        if entry.own && !guest.parent().is_some_and(|root| root.join(format!("crates/sake/tests/{tests}.rs")).is_file()) {
+            return Err(format!("{}: {} は own なのに crates/sake/tests/{tests}.rs が無い", path.display(), entry.name));
+        }
+        if entry.stderr && !entry.golden {
+            return Err(format!("{}: {} は stderr があるのに golden が無い", path.display(), entry.name));
+        }
+    }
+    Ok(list.guest)
+}
+
+/// DLL のゲスト (依存の先から)。guest/<名前>.def が export を決め、import ライブラリも作る。
+const GUEST_DLLS: [&str; 9] = ["dllbase", "dllmod", "capture_owner_image", "plugbase", "plugtop", "plugside", "plugfail", "plugwide", "plughold"];
+/// DLL のゲストの、別の DLL への転送の export。.def に書くと lld-link が i386 の名前の飾り (先頭の
+/// `_`) を転送先に付けてしまうので、コマンド行の /export で渡す。
+const FORWARDS: [(&str, &str); 2] = [
+    ("dllmod", "/export:forwarded_thread_id=KERNEL32.GetCurrentThreadId"),
+    ("dllmod", "/export:forwarded_count=dllbase.log_count"),
+];
+/// DLL のゲストが望む基底 (どれも同じなので、一つを除いて再配置される)。
+const DLL_BASE: &str = "/base:0x10000000";
+/// import ライブラリを作る C のランタイムの DLL (guest/crt/<名前>.def)。
+const RUNTIMES: [&str; 1] = ["msvcrt"];
+/// import ライブラリを作る DLL。
+const DLLS: [&str; 32] = ["kernel32", "user32", "gdi32", "winmm", "ddraw", "advapi32", "ole32", "oleaut32", "comctl32", "comdlg32", "version", "shell32", "mpr", "dsound", "dinput8", "d3dx9_35", "ws2_32", "imm32", "shlwapi", "dxgi", "d3d11", "hid", "winhttp", "msvfw32", "psapi", "gdiplus", "d3d8", "d3d9", "msacm32", "dinput", "d2d1", "dwrite"];
+
+/// import ライブラリと、DLL のゲストを `out` に作り、実行ファイルに結合するライブラリを返す。
+///
+/// # Errors
+///
+/// 道具が失敗した。
+pub fn libraries(guest: &Path, out: &Path) -> Result<Vec<PathBuf>, String> {
+    // C のランタイム (sake では sake-crt の DLL、Windows 実機では OS の DLL) の .def は guest/crt/ にある。
+    let imported: Vec<(PathBuf, PathBuf)> = DLLS
+        .iter()
+        .map(|dll| (guest.join(format!("{dll}.def")), out.join(format!("{dll}.lib"))))
+        .chain(RUNTIMES.iter().map(|dll| (guest.join("crt").join(format!("{dll}.def")), out.join(format!("{dll}.lib")))))
+        .collect();
+    each(&imported, |(def, lib)| import_library(Machine::X86, def, lib))?;
+    let mut libs: Vec<PathBuf> = imported.into_iter().map(|(_, lib)| lib).collect();
+    for name in GUEST_DLLS {
+        let obj = compile(Machine::X86, guest, out, name, Language::C, &[])?;
+        let lib = out.join(format!("{name}.lib"));
+        let mut extra = vec![DLL_BASE];
+        for (dll, export) in FORWARDS {
+            if dll == name {
+                extra.push(export);
+            }
+        }
+        let (def, dll) = (guest.join(format!("{name}.def")), out.join(format!("{name}.dll")));
+        link_dll(Library { machine: Machine::X86, def: &def, dll: &dll, implib: &lib, entry: DllEntry::DllMain }, &[obj], &libs, &extra)?;
+        libs.push(lib);
+    }
+    Ok(libs)
+}
+
+/// `entry` の実行ファイル `out/<名前>.exe` を作る。`libs` は [`libraries`] の返したもの。
+///
+/// # Errors
+///
+/// 道具が失敗した。
+pub fn executable(guest: &Path, out: &Path, libs: &[PathBuf], entry: &Guest) -> Result<PathBuf, String> {
+    let name = entry.name.as_str();
+    let mut objects = vec![compile(Machine::X86, guest, out, name, entry.language.into(), &[])?];
+    objects.extend(resources(guest, out, name)?);
+    let exe = out.join(format!("{name}.exe"));
+    let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
+    let subsystem = [if entry.gui { "/subsystem:windows" } else { "/subsystem:console" }, entry.windows.as_deref().unwrap_or("6.0")].join(",");
+    extra.push(&subsystem);
+    extra.extend(entry.exports.iter().map(String::as_str));
+    link_exe(Machine::X86, &objects, libs, &exe, &extra)?;
+    Ok(exe)
+}

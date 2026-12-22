@@ -108,18 +108,16 @@ pub(crate) fn rust_files(repo: &Repo) -> impl Iterator<Item = (&str, &str)> {
     repo.under("crates/", ".rs").chain(repo.under("checks/", ".rs")).chain(repo.under("fuzz/", ".rs"))
 }
 
-/// lint をその場で黙らせる属性が無い。字句へ分けるのは規則の自己試験で一番重い仕事なので、中身の同じファイルは分け直さない ([`Report::of_file`])。
+/// lint をその場で黙らせる属性が無い。字句へ分けるのはリポジトリの全体では重いので、属性の名前の綴りのあるファイルだけを分ける。
 pub fn no_local_allow(repo: &Repo, report: &mut Report) {
-    for (path, text) in rust_files(repo) {
-        report.of_file(path, text, false, |path, text, _, report| {
-            let mut lines = Vec::new();
-            if let Some(stream) = crate::syntax::tokens(path, text, report) {
-                crate::syntax::silencing_attributes(stream, &mut lines);
-            }
-            for line in lines {
-                report.add(path, line, "lint をその場で黙らせない (cfg_attr の中も)。コードを直す");
-            }
-        });
+    for (path, text) in rust_files(repo).filter(|(_, text)| text.contains("allow") || text.contains("expect")) {
+        let mut lines = Vec::new();
+        if let Some(stream) = crate::syntax::tokens(path, text, report) {
+            crate::syntax::silencing_attributes(stream, &mut lines);
+        }
+        for line in lines {
+            report.add(path, line, "lint をその場で黙らせない (cfg_attr の中も)。コードを直す");
+        }
     }
 }
 

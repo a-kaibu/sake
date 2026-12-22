@@ -19,6 +19,7 @@ pub mod system;
 mod cleartype;
 pub(crate) mod outline;
 mod bytecode;
+pub mod design;
 pub(crate) mod glyphform;
 
 use crate::win::cases::Gdi32Case;
