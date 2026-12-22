@@ -134,6 +134,7 @@ trace-executor	意味
 translated-sees-all	意味	
 translator-cost	意味	
 trial-installs	方針	インストーラーで入れる体験版は入れた後の置き方で動かす (書庫のまま起動すると一枚の画面で終わり、数だけでは誤りと分からない)
+trial-scenes	方針	体験版は題名の画面が Windows と同じに出るかで判定し、画面の絵を公開の場所に出さない (こた 2026-12-22)
 trials-cross	意味	
 trials-store	方針	体験版は GitHub Packages の固定した層だけから取り、継続ベンチの基準を体験版ごとに持つ (こた 2026-12-20)
 typed-ledgers	番人	台帳は crate::doc の型で読む。規則は文字列の処理で読むことを止める

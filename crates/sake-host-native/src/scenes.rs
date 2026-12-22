@@ -19,7 +19,7 @@ use std::collections::{BTreeMap, VecDeque};
 use kome::{Duration, Instant};
 
 use sake::guest::host_len;
-use sake::host::{Button, Frame, InputEvent, Pending, Scan, Vk};
+use sake::host::{Frame, InputEvent, Pending, Scan, Vk};
 
 use crate::millis;
 
@@ -102,7 +102,7 @@ pub enum Stand {
 }
 
 /// 場面の台本の駆動。
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct Scenes {
     same: Same,
     steps: VecDeque<Step>,
@@ -172,6 +172,9 @@ fn goal<'w>(words: &mut impl Iterator<Item = &'w str>) -> Result<Goal, String> {
 /// # 契約
 /// - 拒む: 升より小さいか、画素の数が大きさと合わなければ `None` @test(cells_agree_with_the_recorder)
 /// - 後: 升ごとの平均の色 @test(cells_agree_with_the_recorder)
+///
+/// 篩型で絞らない: 色はどの値でも (数は升の数だけ)
+#[flux_rs::spec(fn(&Frame) -> Option<Vec<u8>>)]
 fn cells(frame: &Frame) -> Option<Vec<u8>> {
     let stride = host_len(frame.width.checked_mul(4)?);
     if frame.width < CELLS_X || frame.height < CELLS_Y || frame.pixels.len() != stride.checked_mul(host_len(frame.height))? {
@@ -283,7 +286,9 @@ impl Scenes {
     /// - 後: ウィンドウの最後の画面を `frame` にし、着く画面を待っているなら、記録と同じになった時刻を覚えるか、違う画面なら忘れる @test(a_screen_that_does_not_hold_still_is_not_an_arrival)
     /// - 変える: self.shown, self.latest, self.begun
     pub fn frame(&mut self, frame: Frame) {
-        if let (Some(Step::Arrive(goal)), Some(begun)) = (self.steps.front(), &mut self.begun) {
+        if let Some(Step::Arrive(goal)) = self.steps.front()
+            && let Some(begun) = self.begun.as_mut()
+        {
             let holds = begun.held.is_some_and(|(window, _)| window == frame.window);
             match (Scenes::matches(self.same, goal, &frame), begun.held) {
                 (true, None) => begun.held = Some((frame.window, frame.at)),
@@ -303,12 +308,7 @@ impl Scenes {
     fn perform(&mut self, now: Instant, act: Act) {
         let Some(release) = now.checked_add(HOLD) else { return };
         match act {
-            Act::Click { x, y } => {
-                let (x, y) = (self.origin.0.saturating_add(x), self.origin.1.saturating_add(y));
-                self.pending.add(now, InputEvent::Move { x, y });
-                self.pending.add(now, InputEvent::Button { button: Button::Left, down: true });
-                self.pending.add(release, InputEvent::Button { button: Button::Left, down: false });
-            }
+            Act::Click { x, y } => self.pending.click((self.origin.0.saturating_add(x), self.origin.1.saturating_add(y)), now, release),
             Act::Key { vk, scan } => {
                 self.pending.add(now, InputEvent::Key { vk, scan, down: true });
                 self.pending.add(release, InputEvent::Key { vk, scan, down: false });
@@ -434,6 +434,9 @@ impl Scenes {
     /// # 契約
     /// - 後: 着いた画面を着いた順に @test(a_program_plays_to_its_end)
     #[must_use]
+    ///
+    /// 篩型で絞らない: 着いた画面の数はどの値でも
+    #[flux_rs::spec(fn(&Self) -> &[Arrival])]
     pub fn arrivals(&self) -> &[Arrival] {
         &self.arrivals
     }
