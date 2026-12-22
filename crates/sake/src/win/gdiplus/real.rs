@@ -258,4 +258,4 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-pub(super) use self::double::{Double, bell, heading};
+pub(super) use self::double::{Double, bell, heading, light, raised, shown};

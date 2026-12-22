@@ -24,6 +24,8 @@ const LIST: &str = "docs/trials.tsv";
 const TRACE: &str = "crates/sake/src/trace/mod.rs";
 /// CI の手順の行。
 const STEP: &str = "run: scripts/ci/trials.sh";
+/// 比べる頭の長さ。PR と main の push だけが短い頭で、他の run (毎朝) は cross 欄の全て。
+const SHARE: &str = "          TRIALS_CROSS_SHARE: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 4 || 1 }}\n";
 /// 比べる段。
 const ENGINES: &str = "for engine in baseline optimizing; do";
 /// 参照実行器で記録する選択肢。
@@ -43,6 +45,9 @@ const SHAPE: &str = "shape(trace, executor, program, options, Executors::Other)?
 pub fn trials_cross(repo: &Repo, report: &mut Report) {
     if !repo.text(CI).contains(STEP) {
         report.add(CI, 1, "CI が scripts/ci/trials.sh (体験版で実行器どうしを比べる) を動かしていない");
+    }
+    if !repo.text(CI).contains(SHARE) {
+        report.add(CI, 1, "毎朝の run が cross 欄の命令数の全てを比べない (短い頭で済ませるのは PR と main の push だけ)");
     }
     let script = repo.text(SCRIPT);
     for (needle, why) in [(ENGINES, "baseline と最適化の段の両方を比べていない"), (RECORD, "参照実行器で、入力の台本を届けて記録していない"), (BENCH, "継続ベンチが入力の台本 (docs/trial-input) を届けていない"), (CROSS, "replay --cross で別の実行器として再生していない"), (ROWS, "比べる行を docs/trials.tsv の全ての行から取っていない")] {
@@ -119,6 +124,11 @@ pub(crate) fn not_run(repo: &mut Repo) {
     repo.edit(CI, |text| text.replacen(STEP, "run: true", 1));
 }
 
+/// 自己試験: 毎朝の run も短い頭だけを比べる。
+pub(crate) fn always_short(repo: &mut Repo) {
+    repo.edit(CI, |text| text.replacen("&& 4 || 1 }}", "&& 4 || 4 }}", 1));
+}
+
 /// 自己試験: 体験版を全て外す。
 pub(crate) fn empty_list(repo: &mut Repo) {
     repo.edit(LIST, |text| text.lines().filter(|line| line.starts_with('#')).flat_map(|line| [line, "
@@ -134,7 +144,7 @@ pub(crate) fn unchecked(repo: &mut Repo) {
 pub(crate) const RULE: Rule = Rule {
     id: "trials-cross",
     kind: crate::Kind::Structure,
-    about: "CI は docs/trials.tsv の全ての体験版を cross 欄の命令数まで参照実行器で記録し、baseline と最適化の段で replay --cross して結果が同じことを確かめる (cross_replay は実行器の他の形を全て比べる)",
+    about: "CI は docs/trials.tsv の全ての体験版を cross 欄の命令数まで (PR と main の push はその 4 分の 1 まで) 参照実行器で記録し、baseline と最適化の段で replay --cross して結果が同じことを確かめる (cross_replay は実行器の他の形を全て比べる)",
     check: trials_cross,
-    breaks: &[bench_without_input, stray_input, one_engine, not_run, empty_list, unchecked, not_crossed, own_rows],
+    breaks: &[always_short, bench_without_input, stray_input, one_engine, not_run, empty_list, unchecked, not_crossed, own_rows],
 };

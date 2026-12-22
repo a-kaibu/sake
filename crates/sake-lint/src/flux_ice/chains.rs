@@ -21,6 +21,15 @@
 //! - 繰り返しの中で、まだ無いことと `?` で抜ける呼び出しを `&&` でつなぎ、続けて同じ変数へ入れる
 //!   (`if found.is_none() && surface(..)?.answers(asked) { found = Some(at); }`): flux-infer の infer.rs の 506 行が
 //!   「impossible case reached」で止まった (付いた面を探す、ddraw/surface.rs)。探す関数に分け、見つけた所で返す。
+//! - スライスを閉包で続く並びに分けて回す (`for run in colors.chunk_by(|a, b| ..)`): projections.rs が「impossible case reached」で止まった
+//!   (16 ビットの色の散らし方、gdiplus/paint/sixteen.rs、PR #275)。先頭と続く数から、残りのスライスを進める。
+//!   鍵を比べてから map で写す形 (gdi32/draw/scale_copy.rs) は止まらない。
+//! - 欄の `Some` を、次の行の条件と一緒に分けた後に同じ欄へ入れる (`if let Some((key, answer)) = self.last` と `&& key == ..` の後の
+//!   `self.last = ..`): 「error jumping to join point」で止まった (前の画素の答え、gdiplus/paint/mix.rs、PR #275)。欄を変数へ写す。
+//! - スライスを閉包で区切りごとに分ける (`place.split_inclusive(|&unit| is_slash(unit))`): projections.rs が
+//!   「impossible case reached」で止まった (PR #237 の flux の失敗、shlwapi/url/rules.rs)。位置を進める while で切り出す。
+//! - 文字列の単位の後に、スライスの写しを続けて集める (`scheme.encode_utf16().chain(url.iter().skip(skip).copied())`): 同じ所が
+//!   「cannot infer substitution」で止まった (同じ PR、shlwapi/url.rs)。集めた列に extend_from_slice で足す。
 
 use crate::{Repo, Report};
 
@@ -35,6 +44,15 @@ fn chained(line: &str) -> Option<&'static str> {
     }
     if line.contains(".into_iter().flatten().copied()") {
         return Some("Option の並びを平らにして写すと Flux が ICE で止まる (impossible case reached。if let と for 文で積む)");
+    }
+    if line.trim_start().starts_with("for ") && line.contains(".chunk_by(|") {
+        return Some("スライスを閉包で続く並びに分けて回すと Flux が ICE で止まる (impossible case reached。先頭と続く数から残りのスライスを進める)");
+    }
+    if line.contains(".split_inclusive(|") {
+        return Some("スライスを閉包で区切りごとに分けると Flux が ICE で止まる (impossible case reached。位置を進める while で切り出す)");
+    }
+    if line.split_once(".encode_utf16().chain(").is_some_and(|(_, rest)| rest.contains(".copied()")) {
+        return Some("文字列の単位の後にスライスの写しを続けると Flux が止まる (cannot infer substitution。extend_from_slice で足す)");
     }
     let returned = line.split_once(": Fn(i32, i32) -> ").and_then(|(_, rest)| rest.bytes().next());
     if returned.is_some_and(|byte| byte.is_ascii_uppercase()) {
@@ -94,7 +112,8 @@ fn reassigned_in_nested_loop(lines: &[&str]) -> Vec<usize> {
 /// 欄の `Some` を分けた後、同じ関数の中で同じ欄へ入れる行の番号。
 ///
 /// # 契約
-/// - 後: 「let 名前 = if let Some(..) = 欄 {」か、`self` から三つより深い欄を分ける「if let Some(..) = self.欄 {」の行のうち、
+/// - 後: 「let 名前 = if let Some(..) = 欄 {」か、次の行に条件の続く「if let Some(..) = 欄」か、`self` から三つより深い欄を分ける
+///   「if let Some(..) = self.欄 {」の行のうち、
 ///   関数の終わりまでに「欄 = 」で始まる行があるものの番号 (0 始まり)
 fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
     let mut found = Vec::new();
@@ -102,9 +121,12 @@ fn matched_then_assigned(lines: &[&str]) -> Vec<usize> {
         let body = line.trim();
         let bound = body.starts_with("let ") && body.contains(" = if let Some(");
         let Some((_, rest)) = body.split_once("if let Some(") else { continue };
-        let Some(field) = rest.split_once(") = ").and_then(|(_, rest)| rest.strip_suffix(" {")) else { continue };
+        let Some((_, rest)) = rest.split_once(") = ") else { continue };
+        let guarded = lines.get(at.saturating_add(1)).is_some_and(|next| next.trim_start().starts_with("&& "));
+        let ending = if guarded { "" } else { " {" };
+        let Some(field) = rest.strip_suffix(ending) else { continue };
         let steps = field.split('.').count();
-        if steps < 2 || !field.split('.').all(variable) || !(bound || (field.starts_with("self.") && steps > 4)) {
+        if steps < 2 || !field.split('.').all(variable) || !(bound || guarded || (field.starts_with("self.") && steps > 4)) {
             continue;
         }
         let write = format!("{field} = ");
@@ -215,6 +237,18 @@ fn broken(open: &mut Vec<usize>, edges: &[Vec<usize>], at: usize) {
 }
 ";
 
+const DIVIDED: &str = "
+fn broken(place: &[u16]) -> usize {
+    place.split_inclusive(|&unit| unit == 47).count()
+}
+";
+
+const PREFIXED: &str = "
+fn broken(scheme: &str, url: &[u16]) -> Vec<u16> {
+    scheme.encode_utf16().chain(url.iter().skip(1).copied()).collect()
+}
+";
+
 const COLOURED: &str = "
 fn broken<F: Fn(i32, i32) -> Rgb>(pixel: F) -> Rgb {
     pixel(0, 0)
@@ -271,6 +305,30 @@ fn broken(slot: &mut Option<(u32, u32)>, raw: u32) -> u32 {
 }
 ";
 
+const RUNS: &str = "
+fn broken(colors: &[u32]) -> usize {
+    let mut count = 0;
+    for run in colors.chunk_by(|a, b| a == b) {
+        count += run.len();
+    }
+    count
+}
+";
+
+const GUARDED: &str = "
+impl Broken {
+    fn over(&mut self, value: u64) -> u64 {
+        if let Some((key, answer)) = self.last
+            && key == value
+        {
+            return answer;
+        }
+        self.last = Some((value, value));
+        value
+    }
+}
+";
+
 /// 自己試験: 根の DLL を、組の形の filter と map で選ぶ。
 pub(super) fn selected(repo: &mut Repo) {
     repo.append("crates/sake/src/win/kernel32/dynamic/leave.rs", SELECTED);
@@ -286,6 +344,16 @@ pub(super) fn filtered_flat_map(repo: &mut Repo) {
 /// 自己試験: 辿る DLL を、平らにして写して積む。
 pub(super) fn flattened(repo: &mut Repo) {
     repo.append("crates/sake/src/win/modules.rs", FLATTENED);
+}
+
+/// 自己試験: 道筋を、閉包で区切りごとに分ける (PR #237 の flux の失敗)。
+pub(super) fn divided(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/shlwapi/url/rules.rs", DIVIDED);
+}
+
+/// 自己試験: 始まりの文字列に、URL の写しを続けて集める (PR #237 の flux の失敗)。
+pub(super) fn prefixed(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/shlwapi/url.rs", PREFIXED);
 }
 
 /// 自己試験: 点の色を総称の閉包で受け取る。
@@ -330,9 +398,19 @@ pub(super) fn searched(repo: &mut Repo) {
     repo.append("crates/sake/src/win/ddraw/surface.rs", SEARCHED);
 }
 
+/// 自己試験: 続く同じ色を、閉包で分ける。
+pub(super) fn runs(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdiplus/paint/sixteen.rs", RUNS);
+}
+
+/// 自己試験: 前の画素の答えを、次の行の条件と分けた後に入れ直す。
+pub(super) fn guarded(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdiplus/paint/mix.rs", GUARDED);
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{COLOURED, DEEP, FLATTENED, JOINED, NUMBERED, REMEMBERED, SEARCHED, SELECTED, check};
+    use super::{COLOURED, DEEP, DIVIDED, FLATTENED, GUARDED, JOINED, NUMBERED, PREFIXED, REMEMBERED, RUNS, SEARCHED, SELECTED, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -343,7 +421,7 @@ mod tests {
 
     #[test]
     fn each_shape_is_found_once() {
-        for text in [SELECTED, FLATTENED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, SEARCHED] {
+        for text in [SELECTED, FLATTENED, DIVIDED, PREFIXED, COLOURED, NUMBERED, JOINED, DEEP, REMEMBERED, RUNS, GUARDED, SEARCHED] {
             assert_eq!(count(text), 1, "{text}");
         }
     }
@@ -352,11 +430,17 @@ mod tests {
     fn shapes_flux_accepts_are_left_alone() {
         assert_eq!(count("face.cmap.get(at).filter(|(have, _)| *have == code).map(|(_, glyph)| *glyph)"), 0);
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
+        // 文字列を分ける形、終わりの 0 だけを続ける形。
+        assert_eq!(count("rest.split_inclusive('\\n')"), 0);
+        assert_eq!(count("text.encode_utf16().chain(core::iter::once(0)).collect()"), 0);
         // 一重の繰り返し、別の関数の繰り返し。
         assert_eq!(count(&NUMBERED.replace("for row in rows {", "if let Some(row) = rows.first() {")), 0);
         assert_eq!(count(&format!("{}{}", "fn before() {\n    for a in b {\n    }\n}\n", NUMBERED.replace("for at in row {", "if let Some(at) = row.first() {"))), 0);
         // 変数へ写してから分ける形、別の欄へ入れる形、浅い欄。
         assert_eq!(count(&DEEP.replace("if let Some(wake) = self.kernel32.loader.lock.wake {", "let known = self.kernel32.loader.lock.wake;\n        if let Some(wake) = known {")), 0);
+        assert_eq!(count("lengths.chunk_by(|a, b| a == b).map(|run| run.len()).collect()"), 0);
+        assert_eq!(count(&GUARDED.replace("= self.last\n", "= before\n")), 0);
+        assert_eq!(count(&GUARDED.replace("self.last = Some", "self.next = Some")), 0);
         assert_eq!(count(&DEEP.replace("lock.wake = Some", "lock.other = Some")), 0);
         assert_eq!(count(&DEEP.replace("kernel32.loader.lock.", "shadow.")), 0);
         assert_eq!(count(&JOINED.replace("        lock.wake = Some(made);\n", "")), 0);

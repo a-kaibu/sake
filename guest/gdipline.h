@@ -55,7 +55,7 @@ IMPORT DWORD WINAPI GdipRotateLineTransform(GPOBJ brush, REAL degrees, int order
 #define PRESET_AT_END 0
 #include "gdipblend.h"
 
-static GPOBJ plain(void) {
+static inline GPOBJ plain(void) {
     static const REAL RECT_AT[4] = {0x41200000, 0x41a00000, 0x41f00000, 0x42200000};
     GPOBJ brush = NULL;
     GdipCreateLineBrushFromRect(RECT_AT, RED, BLUE, 0, 0, &brush);
