@@ -3,9 +3,8 @@
 use super::{capture, mouse_move, show};
 use crate::end::End;
 use crate::win::gdi32::surface::Region;
-use crate::win::user32::api::WS_VISIBLE;
 use crate::win::user32::seq::Effect;
-use crate::win::user32::{Hwnd, Role, User, Window, child, control, exposure, family, grow, msg, moving, paint};
+use crate::win::user32::{Hwnd, Role, User, child, control, exposure, family, grow, msg, moving, paint};
 use crate::win::{Env, state};
 
 /// 状態を変える段を処理する。
@@ -18,14 +17,14 @@ use crate::win::{Env, state};
 pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), End> {
     match effect {
         Effect::ShowChild(hwnd) => {
-            mark_shown(user, hwnd)?;
+            show::set_visible(user.windows.get_mut(&hwnd).ok_or(state("見せる子が無い"))?, true);
             if family::shown(user, hwnd) {
                 exposure::appeared(user, hwnd)?;
             }
         }
         Effect::HideChild(hwnd) => {
             if let Some(window) = user.windows.get_mut(&hwnd) {
-                conceal(window);
+                show::put_out(window);
             }
         }
         Effect::Uncover { hwnd, rect } => {
@@ -45,11 +44,9 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         Effect::Reorder { hwnd, end } => child::place(user, hwnd, end)?,
         Effect::Show(hwnd) => show::reveal(user, hwnd)?,
         Effect::ShowFamily(hwnd) => show::reveal_family(user, hwnd)?,
-        Effect::Reveal(hwnd) => {
-            mark_shown(user, hwnd)?;
-            user.raise(hwnd);
-        }
+        Effect::Reveal(hwnd) => show::reveal_unpainted(user, hwnd)?,
         Effect::Hide(hwnd) => show::conceal(user, hwnd)?,
+        Effect::HideByStyle(hwnd) => show::conceal_by_style(user, hwnd)?,
         Effect::Press { hwnd, pressed } => {
             if let Some(control) = user.control_mut(hwnd) {
                 control.pressed = pressed;
@@ -130,33 +127,6 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
         }
     }
     Ok(())
-}
-
-/// ウィンドウ `hwnd` を見える印にする。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: 見える印と WS_VISIBLE が立つ (描き直しの求めは変えない) @test(the_gui_scenario_matches_windows)
-/// - 変える: user.windows
-/// - 失敗: 何も変えない
-fn mark_shown(user: &mut User, hwnd: Hwnd) -> Result<(), End> {
-    let window = user.windows.get_mut(&hwnd).ok_or(state("見せるウィンドウが無い"))?;
-    window.visible = true;
-    window.style |= WS_VISIBLE;
-    Ok(())
-}
-
-/// ウィンドウ `window` を隠す。
-///
-/// # 契約
-/// - 後: 見える印と WS_VISIBLE を下ろし、描き直しと消去と枠の求めを忘れる @test(the_gui_scenario_matches_windows)
-/// - 変える: window
-pub(super) fn conceal(window: &mut Window) {
-    window.visible = false;
-    window.update = Region::default();
-    window.erase = false;
-    window.border.painted();
-    window.style &= !WS_VISIBLE;
 }
 
 /// 活性のウィンドウ `hwnd` が、何も送らずに終わる。

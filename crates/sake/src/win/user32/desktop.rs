@@ -129,6 +129,7 @@ impl User {
             sequences: BTreeMap::new(),
             dcs: super::paint::Dcs::default(),
             placing: BTreeMap::new(),
+            style_hidden: super::place::style::StyleHidden::default(),
             exposed: BTreeMap::new(),
             derived: BTreeMap::new(),
             cursors: super::cursor::Cursors::default(),

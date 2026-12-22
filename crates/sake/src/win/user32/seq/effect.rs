@@ -23,6 +23,8 @@ pub enum Effect {
     ShowFamily(Hwnd),
     /// 隠し、Z 順から外す。
     Hide(Hwnd),
+    /// 様式の書き換えで隠す。前に得た DC の描ける範囲は残る ([`crate::win::user32::place::style::StyleHidden`])。
+    HideByStyle(Hwnd),
     /// 子に WS_VISIBLE を立てる。それで見えるようになれば、全体の描き直しを求める。
     ShowChild(Hwnd),
     /// 子から WS_VISIBLE を下ろし、更新の領域を空にする。

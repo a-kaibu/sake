@@ -36,7 +36,7 @@ impl<'ast> Visit<'ast> for Guards<'_> {
             self.report.add(self.path, line, "欄の値を比べる型紙 (`E::V { a: true, b: false }`) と条件付きの腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。欄を名前で受けて腕の中で if を使う)");
         }
         if parted_then_guarded_none(node) {
-            self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..)) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
+            self.report.add(self.path, line, "Some(列挙::列挙子(..))・Some(型 { .. })・Some((..))・Some(0) で中身を分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。None の条件を match の前に判定する)");
         }
         if held_then_guarded_none(node) {
             self.report.add(self.path, line, "組の同じ所を Some(列挙::列挙子) で分ける腕と、条件付きの None の腕を一つの match に並べると Flux が止まる (place_ty.rs の index out of bounds。条件を真偽値にして組に加える)");
@@ -123,6 +123,7 @@ fn chained_self_field(node: &ExprIf) -> bool {
 // match dcs.get(dc) { Some(WindowDc { hwnd, kind: DcKind::Get }) if .. => .., None if released => .., .. }
 // match given { Some((true, DcKind::Own)) => .., None if released => .., .. }
 // (ReleaseDC・EndPaint の DC、user32/paint.rs)
+// match table.get(at).copied() { None if named => .., Some(0) => .., .. } (シェーダーの宣言、d3d9/code/pixel.rs)
 fn parted_then_guarded_none(node: &ExprMatch) -> bool {
     let parts = node.arms.iter().any(|arm| {
         let Pat::TupleStruct(pat) = &arm.pat else { return false };
@@ -131,6 +132,7 @@ fn parted_then_guarded_none(node: &ExprMatch) -> bool {
                 Some(Pat::TupleStruct(inner)) => inner.path.segments.len() == 2 && !inner.elems.is_empty(),
                 Some(Pat::Struct(inner)) => !inner.fields.is_empty(),
                 Some(Pat::Tuple(inner)) => !inner.elems.is_empty(),
+                Some(Pat::Lit(_) | Pat::Range(_)) => true,
                 _ => false,
             }
     });
@@ -160,7 +162,7 @@ fn none(pat: &Pat) -> bool {
     matches!(pat, Pat::Ident(ident) if ident.ident == "None" && ident.subpat.is_none())
 }
 
-fn name(expr: &Expr) -> Option<&Ident> {
+pub(super) fn name(expr: &Expr) -> Option<&Ident> {
     let Expr::Path(path) = expr else { return None };
     path.path.get_ident()
 }
@@ -325,6 +327,17 @@ fn sample(handles: &Handles, handle: u32) -> u32 {
 }
 ";
 
+const GUARDED_NONE_LITERAL: &str = "
+fn sample(found: Option<u32>, named: bool) -> u32 {
+    match found {
+        None if named => 1,
+        Some(0) => 2,
+        None => 3,
+        Some(_) => 4,
+    }
+}
+";
+
 const GUARDED_NONE_FIELDS: &str = "
 fn sample(dcs: &Dcs, dc: Hgdi, hwnd: Hwnd, released: bool) -> u32 {
     match dcs.get(dc) {
@@ -412,6 +425,10 @@ pub(super) fn guarded_none_fields(repo: &mut crate::Repo) {
     repo.append("crates/sake/src/win/user32/paint.rs", GUARDED_NONE_FIELDS);
 }
 
+pub(super) fn guarded_none_literal(repo: &mut crate::Repo) {
+    repo.append("crates/sake/src/win/d3d9/code/pixel.rs", GUARDED_NONE_LITERAL);
+}
+
 const GUARDED_NONE_HELD: &str = "
 fn sample(message: u32, hold: Option<Hold>, space: bool) -> bool {
     match (message, hold) {
@@ -452,7 +469,7 @@ pub(super) fn braced_variants(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_TUPLE, GUARDED_PAIR, GUARDED_WILD, LITERALS, VARIANTS, check};
+    use super::{BRACED, CHAINED_FIELD, FIELD, GUARDED_NONE, GUARDED_NONE_FIELDS, GUARDED_NONE_LITERAL, GUARDED_NONE_TUPLE, GUARDED_PAIR, GUARDED_WILD, LITERALS, VARIANTS, check};
     use crate::Report;
 
     #[test]
@@ -468,6 +485,9 @@ mod tests {
         assert_eq!(count(&GUARDED_NONE.replace("Some(Object::Section(key, rights)) => key.0 + rights.0,", "Some(found) => found.0,")), 0);
         assert_eq!(count(GUARDED_NONE_FIELDS), 1);
         assert_eq!(count(&GUARDED_NONE_FIELDS.replace("None if released => 0,", "")), 0);
+        assert_eq!(count(GUARDED_NONE_LITERAL), 1);
+        assert_eq!(count(&GUARDED_NONE_LITERAL.replace("None if named => 1,", "")), 0);
+        assert_eq!(count(&GUARDED_NONE_LITERAL.replace("Some(0) => 2,", "")), 0);
         assert_eq!(count(GUARDED_NONE_TUPLE), 1);
         assert_eq!(count(&GUARDED_NONE_TUPLE.replace("Some((true, DcKind::Own))", "Some(given)")), 0);
         assert_eq!(count(VARIANTS), 1);
