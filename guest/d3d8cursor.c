@@ -352,6 +352,9 @@ static void front(void) {
     d3d_words("front.pixels", 0, got, 4);
     SLOT(CALL0, made, SURFACE8_UNLOCK_RECT)(made);
     d3d_release("front.release", made);
+    line("front.target", SLOT(CALL7, dev, DEVICE8_CREATE_RENDER_TARGET)(dev, mode[0] + 8, mode[1] + 4, 21, 0, 1, (DWORD)&made));
+    line("front.target.got", call1(DEVICE8_GET_FRONT_BUFFER, (DWORD)made));
+    d3d_release("front.target.release", made);
 }
 
 void entry(void) {

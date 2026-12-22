@@ -64,6 +64,33 @@ impl User {
         })
     }
 
+    /// 大きさ `width` × `height` の画面の画素 (青・緑・赤・0 の並び、上の行から)。
+    ///
+    /// # 契約
+    /// - 後: 見えるウィンドウのクライアントを Z 順の奥から重ねた画素。他は 0 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (画素を並べるだけ)
+    #[flux_rs::spec(fn(&Self, (u32, u32)) -> Vec<u8>)]
+    pub(in crate::win) fn screen_pixels(&self, (width, height): (u32, u32)) -> Vec<u8> {
+        let mut screen = vec![0; Shared::len((width, height))];
+        let whole = super::Rect { left: 0, top: 0, right: width.cast_signed(), bottom: height.cast_signed() };
+        for window in self.desktop.zorder.iter().rev().filter_map(|hwnd| self.windows.get(hwnd)).filter(|window| window.visible) {
+            let Some(seen) = super::monitors::clipped(whole, window.client) else { continue };
+            let row = |across: i32, y: i32, x: i32| usize::try_from(i64::from(y).saturating_mul(i64::from(across)).saturating_add(i64::from(x)).saturating_mul(4)).unwrap_or(usize::MAX);
+            let len = row(0, 0, seen.right.saturating_sub(seen.left));
+            let across = window.client.right.saturating_sub(window.client.left);
+            for y in seen.top..seen.bottom {
+                let from = row(across, y.saturating_sub(window.client.top), seen.left.saturating_sub(window.client.left));
+                let to = row(whole.right, y, seen.left);
+                let line = window.canvas.0.get(from..from.saturating_add(len));
+                if let (Some(to), Some(line)) = (screen.get_mut(to..to.saturating_add(len)), line) {
+                    to.copy_from_slice(line);
+                }
+            }
+        }
+        screen
+    }
+
     /// ウィンドウ `hwnd` の面をクライアントの大きさにして `draw` で書き、書けたら描いた印を付ける。
     ///
     /// # 契約

@@ -1,4 +1,4 @@
-//! 装置の、描く状態に関わらない方法: マウスの印、ガンマの表、GetInfo、ValidateDevice、残りの資源。
+//! 装置の、描く状態に関わらない方法: ガンマの表、GetInfo、ValidateDevice、残りの資源。
 
 use super::adapter::DISPLAY_MODE;
 use super::image::put_words;
@@ -54,38 +54,6 @@ pub(super) fn resource_manager_discard_bytes(ctx: &mut Ctx<'_, '_, D3d8>, (this,
     const API: &str = "IDirect3DDevice8::ResourceManagerDiscardBytes";
     ctx.dll().device(API, this)?;
     Ok(Reply::Return(D3D_OK))
-}
-
-/// IDirect3DDevice8::SetCursorProperties。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でないか、絵を渡せば `End`
-/// - 後: 絵が NULL なら INVALIDCALL @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, _x, _y, image): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::SetCursorProperties";
-    ctx.dll().device(API, this)?;
-    if image == 0 { Ok(Reply::Return(INVALIDCALL)) } else { Err(unsupported(API, D3d8Case::CursorImage)) }
-}
-
-/// IDirect3DDevice8::ShowCursor — 絵を据えた印は無い。
-///
-/// # 契約
-/// - 拒む: IDirect3DDevice8 でなければ `End`
-/// - 後: 前に見えていたか (いつも 0) @test(sake::guests d3d8state::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
-pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, _show): (u32, u32)) -> Result<Reply, End> {
-    const API: &str = "IDirect3DDevice8::ShowCursor";
-    ctx.dll().device(API, this)?;
-    Ok(Reply::Return(0))
 }
 
 /// 据えていない D3DGAMMARAMP。

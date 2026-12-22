@@ -297,6 +297,88 @@ static void generators(void) {
     stage(0, 24, 0);
 }
 
+/* 段ごとの座標の作り方と変換の乱数の組。行き先が小さくても書く先がバッファから出ないよう、頂点の半分だけを変換する。 */
+static void coordinates(void) {
+    static const DWORD sizes[] = {0, 1, 2, 3, 3, 0, 1};
+    static const DWORD flags[] = {0, 0, 1, 2, 2, 3, 4, 0x102, 0x103, 0x104};
+    static const DWORD half[3] = {0, 0, ROWS / 2};
+    DWORD i, k;
+    for (k = 0; k < 4; k++) {
+        matrix(16 + k, 1, 0.5f, 0.25f);
+    }
+    for (i = 0; i < 400; i++) {
+        DWORD many = 1 + below(3);
+        DWORD from = 0x42 | below(2) << 4 | below(4) << 8;
+        DWORD into = 0x44 | (1 + below(4)) << 8;
+        DWORD kinds[12];
+        for (k = 0; k < 4; k++) {
+            from |= sizes[below(COUNT(sizes))] << (16 + 2 * k);
+            into |= (i % 4 == 0 ? 2 : sizes[below(COUNT(sizes))]) << (16 + 2 * k);
+        }
+        for (k = 0; k < 4; k++) {
+            kinds[3 * k] = k < many ? 4 : 1;
+            kinds[3 * k + 1] = below(3) == 0 ? below(4) << 16 | below(4) : (i & 1) != 0 ? k : below(4);
+            kinds[3 * k + 2] = flags[below(COUNT(flags))];
+            stage(k, 1, kinds[3 * k]);
+            stage(k, 11, kinds[3 * k + 1]);
+            stage(k, 24, kinds[3 * k + 2]);
+        }
+        d3d_words("stages", 0, kinds, 12);
+        turn("coordinates", from, into, half, 0);
+    }
+    for (k = 0; k < 4; k++) {
+        stage(k, 1, k == 0 ? 4 : 1);
+        stage(k, 11, k);
+        stage(k, 24, 0);
+    }
+}
+
+/* 割合が 0 でも 1 でもない霧を、反射の色を持つ形と持たない形へ書く。 */
+static void hazes(void) {
+    static const DWORD forms[] = {0x42, 0xC2, 0x142, 0x44, 0xC4, 0x1C4, 0x52};
+    static const DWORD into[] = {0x04, 0x44, 0xC4, 0x144, 0x1C4};
+    DWORD i, k, m;
+    matrix(256, 1, 0, 0);
+    matrix(2, 1, 0.5f, 0);
+    matrix(3, 1, 0.5f, 0.75f);
+    render(28, 1);
+    render(36, bits(-0.5f));
+    render(37, bits(2.5f));
+    for (m = 0; m < 4; m++) {
+        render(140, m & 1 ? 3 : 0);
+        render(137, m >> 1);
+        for (i = 0; i < COUNT(forms); i++) {
+            for (k = 0; k < COUNT(into); k++) {
+                static const DWORD half[3] = {0, 0, ROWS / 2};
+                turn("haze", forms[i], into[k], half, 0);
+            }
+        }
+    }
+    render(28, 0);
+    render(137, 0);
+    render(140, 0);
+}
+
+/* 切り取りの面の境の辺り。 */
+static void planes(void) {
+    DWORD i, k;
+    for (i = 0; i < 12; i++) {
+        for (k = 0; k < 2; k++) {
+            DWORD plane[4];
+            plane[0] = bits(real(1));
+            plane[1] = bits(real(1));
+            plane[2] = bits(real(1));
+            plane[3] = bits(real(0.5f));
+            call2(DEVICE8_SET_CLIP_PLANE, k, (DWORD)plane);
+        }
+        render(152, i % 4);
+        render(136, i < 10);
+        turn("plane", i % 3 == 0 ? 0x44 : 0x42, 0x44, all, i & 1);
+    }
+    render(152, 0);
+    render(136, 1);
+}
+
 /* 行列の混ぜ。重みの足りない頂点も変換する。 */
 static void blends(void) {
     static const DWORD from[] = {0x146, 0x148, 0x14A, 0x142, 0x1D6, 0x1D8};
@@ -318,9 +400,9 @@ static void blends(void) {
 /* 切り取りの面、法線や色の無い頂点の光と霧。 */
 static void leftovers(void) {
     static const DWORD forms[] = {0x02, 0x42, 0x82, 0x12, 0x52, 0x92, 0x44, 0xC4};
-    static const DWORD planes[4] = {0x3F800000u, 0x3F000000u, 0, 0x3E000000u};
+    static const DWORD facet[4] = {0x3F800000u, 0x3F000000u, 0, 0x3E000000u};
     DWORD i, k;
-    call2(DEVICE8_SET_CLIP_PLANE, 0, (DWORD)planes);
+    call2(DEVICE8_SET_CLIP_PLANE, 0, (DWORD)facet);
     render(152, 1);
     turn("plane", 0x42, 0x44, all, 0);
     render(152, 0);
@@ -361,6 +443,9 @@ void entry(void) {
     generators();
     blends();
     leftovers();
+    coordinates();
+    hazes();
+    planes();
     put("d3d8process: end\r\n");
     ExitProcess(42);
 }

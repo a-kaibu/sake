@@ -27,6 +27,8 @@ mod steps;
 pub(crate) mod track;
 mod under;
 
+pub(in crate::win) use self::cursor::place_cursor;
+
 use crate::run::Screen;
 use crate::win::cases::User32Case;
 use kome::ThreadId;

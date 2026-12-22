@@ -1,0 +1,156 @@
+//! 装置のマウスの印 (SetCursorProperties・SetCursorPosition・ShowCursor) と、画面の写し (GetFrontBuffer)。
+//!
+//! 実機 (guest/d3d8cursor.golden): 印は 32x32 の user32 のカーソルで、見せることは SetCursor で据えること、隠すことは SetCursor(NULL)。
+//! 絵は一番近いテクセルで 32x32 に写し、アルファが 0xFF の画素だけが見える。
+
+use super::adapter::DISPLAY_MODE;
+use super::image::{Spot, load, store};
+use super::needs::{current_cursor, destroy_cursor, insert_cursor, point_at, screen, select_cursor};
+use super::{D3D_OK, D3d8, INVALIDCALL};
+use crate::end::End;
+use crate::guest::host_len;
+use crate::win::Reply;
+use crate::win::ctx::Ctx;
+use crate::win::user32::cursor::{Cursor, Xor};
+
+/// 印の一辺の画素の数。
+const SIDE: u32 = 32;
+/// D3DFMT_A8R8G8B8。
+const A8R8G8B8: u32 = 21;
+
+/// 幅 `width`、高さ `height` の絵の画素の並び `texels` (0xAARRGGBB) から作る、`hot` を指す印。
+///
+/// # 契約
+/// - 拒む: 大きさが 2 の冪でないか、指す所が絵の外なら `None`
+/// - 後: 32x32 に写した印。アルファが 0xFF でない画素は、AND の面が 1 で色が 0 @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 大きさはどの値でも (受けない大きさは拒む)
+#[flux_rs::spec(fn(&[u32], (u32, u32), (u32, u32)) -> Option<Cursor>)]
+fn picture(texels: &[u32], (width, height): (u32, u32), (x, y): (u32, u32)) -> Option<Cursor> {
+    if !width.is_power_of_two() || !height.is_power_of_two() || x >= width || y >= height {
+        return None;
+    }
+    let scaled = |at: u32, from: u32, to: u32| at.checked_mul(from)?.checked_div(to);
+    let (mut colors, mut and) = (Vec::new(), Vec::new());
+    for row in 0..SIDE {
+        let mut line = 0u32;
+        for column in 0..SIDE {
+            let at = scaled(row, height, SIDE)?.checked_mul(width)?.checked_add(scaled(column, width, SIDE)?)?;
+            let texel = *texels.get(host_len(at))?;
+            let is_solid = texel >> 24 == 0xFF;
+            colors.push(if is_solid { texel } else { 0 });
+            line = line << 1 | u32::from(!is_solid);
+        }
+        and.extend(line.to_be_bytes());
+    }
+    let hot = (scaled(x, SIDE, width)?.cast_signed(), scaled(y, SIDE, height)?.cast_signed());
+    Some(Cursor { hot, size: (SIDE, SIDE), and, xor: Xor::Solid(colors) })
+}
+
+/// IDirect3DDevice8::SetCursorProperties。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でない、面でない、尽きたカーソルなら `End`
+/// - 後: `surface` の絵の [`picture`] を装置の印にして D3D_OK。前の印を据えていれば新しい印に替わる。絵が NULL なら前の印のまま INVALIDCALL、A8R8G8B8 でないか [`picture`] の拒む絵なら前の印を消して INVALIDCALL @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 絵を読む途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, surface): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice8::SetCursorProperties";
+    ctx.dll().device(API, this)?;
+    if surface == 0 {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    let shape = ctx.dll().image(API, surface)?.shape;
+    let made = if shape.format == A8R8G8B8 {
+        let texels: Vec<u32> = load(ctx, API, Spot::Object(surface))?.as_chunks::<4>().0.iter().map(|texel| u32::from_le_bytes(*texel)).collect();
+        picture(&texels, (shape.width, shape.height), (x, y))
+    } else {
+        None
+    };
+    let before = ctx.dll().device(API, this)?.cursor;
+    let after = made.map(|cursor| insert_cursor(ctx, API, cursor)).transpose()?;
+    if after.is_some() && before.is_some() && current_cursor(ctx) == before {
+        select_cursor(ctx, after);
+    }
+    if let Some(before) = before {
+        destroy_cursor(ctx, before);
+    }
+    ctx.dll_mut().device_mut(API, this)?.cursor = after;
+    Ok(Reply::Return(if after.is_some() { D3D_OK } else { INVALIDCALL }))
+}
+
+/// IDirect3DDevice8::SetCursorPosition。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でないか、user32 の拒む動きなら `End`
+/// - 後: 装置の印があれば SetCursorPos と同じ動き、無ければ何もしない @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn set_cursor_position(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice8::SetCursorPosition";
+    if ctx.dll().device(API, this)?.cursor.is_some() {
+        point_at(ctx, API, (x.cast_signed(), y.cast_signed()))?;
+    }
+    Ok(Reply::Return(0))
+}
+
+/// IDirect3DDevice8::ShowCursor。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でなければ `End`
+/// - 後: 呼んだスレッドの今のカーソルが装置の印だったか。装置の印があれば、`show` なら据え、0 なら今のカーソルを無くす @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn show_cursor(ctx: &mut Ctx<'_, '_, D3d8>, (this, show): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice8::ShowCursor";
+    let cursor = ctx.dll().device(API, this)?.cursor;
+    if cursor.is_none() {
+        return Ok(Reply::Return(0));
+    }
+    let was = current_cursor(ctx) == cursor;
+    select_cursor(ctx, cursor.filter(|_| show != 0));
+    Ok(Reply::Return(u32::from(was)))
+}
+
+/// IDirect3DDevice8::GetFrontBuffer。
+///
+/// # 契約
+/// - 拒む: IDirect3DDevice8 でない、面でない、書けない画素なら `End`
+/// - 後: `surface` の左上に、画面の全体をアルファ 0xFF で写して D3D_OK (外の画素は変わらない)。面が NULL か、A8R8G8B8 でないか、画面より小さければ INVALIDCALL @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 画素を書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<D3d8>, (u32, u32)) -> Result<Reply, End>)]
+pub(super) fn get_front_buffer(ctx: &mut Ctx<'_, '_, D3d8>, (this, surface): (u32, u32)) -> Result<Reply, End> {
+    const API: &str = "IDirect3DDevice8::GetFrontBuffer";
+    ctx.dll().device(API, this)?;
+    if surface == 0 {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    let shape = ctx.dll().image(API, surface)?.shape;
+    let [width, height, ..] = DISPLAY_MODE;
+    if shape.format != A8R8G8B8 || shape.width < width || shape.height < height {
+        return Ok(Reply::Return(INVALIDCALL));
+    }
+    let shown = screen(ctx, (width, height));
+    let mut pixels = load(ctx, API, Spot::Object(surface))?;
+    let (pitch, _) = shape.rows()?;
+    let rows = pixels.chunks_exact_mut(host_len(pitch).max(1)).zip(shown.chunks_exact(host_len(width.saturating_mul(4)).max(1)));
+    for (to, from) in rows {
+        for ([blue, green, red, alpha], [b, g, r, _]) in to.as_chunks_mut::<4>().0.iter_mut().zip(from.as_chunks::<4>().0) {
+            (*blue, *green, *red, *alpha) = (*b, *g, *r, 0xFF);
+        }
+    }
+    store(ctx, API, Spot::Object(surface), pixels)?;
+    Ok(Reply::Return(D3D_OK))
+}

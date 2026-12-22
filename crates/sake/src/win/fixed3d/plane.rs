@@ -138,6 +138,28 @@ impl Slopes {
     }
 }
 
+impl Slopes {
+    /// 段 `stage` の座標の、位置 `at` の値。
+    ///
+    /// # 契約
+    /// - 後: 補間した値に、補間した同次の座標の逆数の逆数を掛けた値 (色と違い、割らない)。割る値のある座標は、同じに戻した割る値で割る @test(sake::guests d3d8mip::the_default_host_matches_windows) @test(sake::guests d3d8scene::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも
+    #[flux_rs::spec(fn(&Self, usize, [f32; _]) -> [f64; _])]
+    fn coordinates(&self, stage: usize, at: [f32; 2]) -> [f64; 2] {
+        let rhw = self.planes.rhw();
+        let scale = if self.near == Near::Even { 1.0 } else { 1.0 / rhw.at(at) };
+        let [u, v, q] = self.planes.coordinates_of(stage);
+        let [u, v] = [u, v].map(|plane| f64::from(plane.at(at) * scale));
+        // 割る値が 1 の座標は、割る値の平面が同次の座標の逆数の平面と同じ。
+        if q == rhw && self.near != Near::Even {
+            return [u, v];
+        }
+        let q = f64::from(q.at(at) * scale);
+        [u / q, v / q]
+    }
+}
+
 impl Near {
     /// 頂点の値 `values` の、補間する一揃い。
     ///
@@ -248,19 +270,14 @@ impl Varied for Spot<'_> {
 
     #[flux_rs::spec(fn(&Self, usize) -> [f64; _])]
     fn coordinates(&self, stage: usize) -> [f64; 2] {
-        divided(self.surface.planes.coordinates_of(stage).map(|plane| self.value(&plane)))
+        self.surface.coordinates(stage, self.center)
     }
 
     /// 篩型で絞らない: 段の番号はどの値でも (無ければ既定の値)
     #[flux_rs::spec(fn(&Self, usize) -> Footprint)]
     fn footprint(&self, stage: usize) -> Footprint {
-        let Slopes { planes, near, .. } = self.surface;
         let [left, top] = self.first;
-        let set = planes.coordinates_of(stage);
-        let at = |place: [f32; 2]| {
-            let weight = near.weight(&planes.rhw(), place);
-            divided(set.map(|plane| near.restored(plane.at(place), weight)))
-        };
+        let at = |place: [f32; 2]| self.surface.coordinates(stage, place);
         let ([u, v], [ru, rv], [du, dv]) = (at([left, top]), at([left + 1.0, top]), at([left, top + 1.0]));
         Footprint { across: [narrow(ru - u), narrow(rv - v)], down: [narrow(du - u), narrow(dv - v)] }
     }

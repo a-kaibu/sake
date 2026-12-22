@@ -12,6 +12,7 @@ pub mod cases;
 mod chain;
 mod clear;
 mod copy;
+mod cursor;
 mod device;
 mod draw;
 mod factory;

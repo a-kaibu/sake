@@ -58,6 +58,8 @@ pub enum Xor {
     Mono(Vec<u8>),
     /// 色 (0x00RRGGBB、上の行から)。
     Color(Vec<u32>),
+    /// アルファを持つ色 (見える画素は 0xFFRRGGBB、他は 0。上の行から)。
+    Solid(Vec<u32>),
 }
 
 /// 導いた `Clone` (組の欄の `clone`) は Flux が止まるので、写せる欄は写して作る。
@@ -147,6 +149,20 @@ impl Cursors {
             return None;
         }
         previous
+    }
+
+    /// 作ったカーソル `handle` を消す。
+    ///
+    /// # 契約
+    /// - 後: どのスレッドも選んでいなければ消して真。選んでいれば、選ばれなくなったときに消える印を付けて偽 @test(the_cursor_scenario_translated_matches_windows) @test(sake::guests d3d8cursor::the_default_host_matches_windows)
+    /// - 変える: self.cursors, self.doomed
+    pub(in crate::win) fn destroy(&mut self, handle: Hcursor) -> bool {
+        if self.is_current(handle) {
+            self.doomed.insert(handle);
+            return false;
+        }
+        self.cursors.remove(&handle);
+        true
     }
 
     /// スレッド `thread` のカーソルを矢印にする (ダイアログのクラスのカーソル)。
@@ -283,7 +299,7 @@ impl Cursors {
     /// # 契約
     /// - 拒む: なし
     /// - 後: 表にあればその値、無ければ [`ARROW`] @test(the_cursor_scenario_translated_matches_windows)
-    pub(super) fn of(&self, thread: ThreadId) -> Option<Hcursor> {
+    pub(in crate::win) fn of(&self, thread: ThreadId) -> Option<Hcursor> {
         self.current.get(&thread).copied().unwrap_or(Some(ARROW))
     }
 
@@ -353,12 +369,7 @@ fn destroy_cursor(ctx: &mut Ctx<'_, '_, User>, (cursor,): (u32,)) -> Result<Repl
     if !cursors.cursors.contains_key(&handle) {
         return ctx.fail(WinError::INVALID_CURSOR_HANDLE, FALSE);
     }
-    if cursors.is_current(handle) {
-        cursors.doomed.insert(handle);
-        return Ok(Reply::Return(FALSE));
-    }
-    cursors.cursors.remove(&handle);
-    Ok(Reply::Return(TRUE))
+    Ok(Reply::Return(if cursors.destroy(handle) { TRUE } else { FALSE }))
 }
 
 /// # 契約
