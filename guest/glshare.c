@@ -10,6 +10,7 @@
 #include "glbits.h"
 
 IMPORT HBITMAP WINAPI CreateBitmap(int width, int height, UINT planes, UINT bits, const void *pixels);
+IMPORT BOOL WINAPI GetClientRect(HWND window, RECT *rect);
 IMPORT BOOL WINAPI SetWindowPos(HWND window, HWND after, int x, int y, int width, int height, UINT flags);
 IMPORT BOOL WINAPI ShowWindow(HWND window, int show);
 
