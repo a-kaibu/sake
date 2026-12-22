@@ -7,7 +7,7 @@
 //!   ゲストのウィンドウには何も送らない。
 //!
 //! ゲストの作ったウィンドウの表 ([`User::windows`]) には入れない: Z 順・列挙・活性化・「スレッドの最初のウィンドウ」のどれにも
-//! 数えない。表に無いハンドルの答え (ERROR_INVALID_WINDOW_HANDLE) は [`missing`] だけが作り、このウィンドウを無いウィンドウと
+//! 数えない。表に無いハンドルの答え (ERROR_INVALID_WINDOW_HANDLE) は [`absent`] だけが作り、このウィンドウを無いウィンドウと
 //! 取り違える前に止める (規則 owners)。
 
 #[cfg(kani)]
@@ -185,10 +185,22 @@ pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (u32,
     ctx.fail(WinError::SUCCESS, answer)
 }
 
-/// ゲストの作ったウィンドウの表に無いハンドル `hwnd` の答え。ERROR_INVALID_WINDOW_HANDLE を付けるのはここだけ。
+/// ゲストの作ったウィンドウの表に無いハンドル `hwnd` の最後のエラー。ERROR_INVALID_WINDOW_HANDLE を作るのはここだけ。
 ///
 /// # 契約
-/// - 拒む: 既定の IME のウィンドウなら `Unsupported` (その API で使うのを測っていない)、最後のエラーを書けなければ `End`
+/// - 拒む: 既定の IME のウィンドウなら `Unsupported` (その API で使うのを測っていない)
+/// - 後: ERROR_INVALID_WINDOW_HANDLE @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests gdipgfx::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, u32) -> Result<WinError, End>)]
+pub(in crate::win) fn absent(user: &User, hwnd: u32) -> Result<WinError, End> {
+    if user.ime_windows.owner(hwnd).is_some() { Err(unsupported(API, User32Case::ImeWindowOtherUse)) } else { Ok(WinError::INVALID_WINDOW_HANDLE) }
+}
+
+/// ゲストの作ったウィンドウの表に無いハンドル `hwnd` の答え。
+///
+/// # 契約
+/// - 拒む: [`absent`] の拒むハンドルか、最後のエラーを書けなければ `End`
 /// - 後: 最後のエラーを ERROR_INVALID_WINDOW_HANDLE にして `value` を返す答え @test(sake::guests immwnd::the_default_host_matches_windows) @test(sake::guests msgwide::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
@@ -196,8 +208,6 @@ pub(super) fn sent(ctx: &mut Ctx<'_, '_, User>, (message, wparam, lparam): (u32,
 /// 篩型で絞らない: ハンドルと答えはどの値でも (表を引いて返すだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u32, u32) -> Result<Reply, End>)]
 pub(super) fn missing(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, value: u32) -> Result<Reply, End> {
-    if ctx.dll().ime_windows.owner(hwnd).is_some() {
-        return Err(unsupported(API, User32Case::ImeWindowOtherUse));
-    }
-    ctx.fail(WinError::INVALID_WINDOW_HANDLE, value)
+    let error = absent(ctx.dll(), hwnd)?;
+    ctx.fail(error, value)
 }

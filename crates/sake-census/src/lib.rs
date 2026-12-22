@@ -147,7 +147,7 @@ fn kind(op: &Operator<'_>, imports: &[&str]) -> Kind {
 /// # 契約
 /// - 後: 最適化の段が作る読み書きの命令なら (記憶の番号, 即値の位置)、他は None
 const fn memarg(op: &Operator<'_>) -> Option<(u32, u64)> {
-    let (Operator::I32Load { memarg } | Operator::I32Load8U { memarg } | Operator::I32Load8S { memarg } | Operator::I32Load16U { memarg } | Operator::I32Load16S { memarg } | Operator::I64Load { memarg } | Operator::F64Load { memarg } | Operator::I32Store { memarg } | Operator::I32Store8 { memarg } | Operator::I32Store16 { memarg } | Operator::I64Store { memarg } | Operator::F64Store { memarg } | Operator::V128Load { memarg } | Operator::V128Store { memarg } | Operator::V128Load32Zero { memarg } | Operator::V128Load64Zero { memarg } | Operator::V128Store32Lane { memarg, .. } | Operator::V128Store64Lane { memarg, .. }) = op else {
+    let (Operator::I32Load { memarg } | Operator::I32Load8U { memarg } | Operator::I32Load8S { memarg } | Operator::I32Load16U { memarg } | Operator::I32Load16S { memarg } | Operator::I64Load { memarg } | Operator::I64Load16U { memarg } | Operator::F64Load { memarg } | Operator::I32Store { memarg } | Operator::I32Store8 { memarg } | Operator::I32Store16 { memarg } | Operator::I64Store { memarg } | Operator::F64Store { memarg } | Operator::V128Load { memarg } | Operator::V128Store { memarg } | Operator::V128Load32Zero { memarg } | Operator::V128Load64Zero { memarg } | Operator::V128Store32Lane { memarg, .. } | Operator::V128Store64Lane { memarg, .. }) = op else {
         return None;
     };
     match memarg.target {
@@ -401,8 +401,8 @@ pub fn ssa_census(block: &Block) -> SsaCensus {
             Effect::Float(float) => format!("effect {k}: {float:?}\n"),
             Effect::X87Wait => format!("effect {k}: x87 wait\n"),
             Effect::X87(step) => {
-                let [low, high] = step.src;
-                format!("effect {k}: x87 {:?} src v{} v{} at v{} flags v{}\n", step.op, low.0, high.0, step.addr.0, step.flags.0)
+                let [low, high, top] = step.src;
+                format!("effect {k}: x87 {:?} src v{} v{} v{} at v{} flags v{}\n", step.op, low.0, high.0, top.0, step.addr.0, step.flags.0)
             }
         };
         census.listing.push_str(&text);
