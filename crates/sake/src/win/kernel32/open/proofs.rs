@@ -87,7 +87,7 @@ fn create_file_rights() {
     let access: u32 = kani::any();
     let expected = match access {
         0x0012_0089 | 0x8000_0000 => Some((true, false)),
-        0x4000_0000 => Some((false, true)),
+        0x0012_0116 | 0x4000_0000 => Some((false, true)),
         0xC000_0000 | 0x0012_019F => Some((true, true)),
         _ => None,
     };

@@ -191,6 +191,54 @@ static void whole(float z, float u0, float v0, float u1, float v1, float s, floa
     draw(6);
 }
 
+/* 2 の `value` 乗と、2 を底とする対数。x87 の 64 ビットの仮数で求め、単精度に丸める。 */
+static float power(float value) {
+    float made;
+    __asm__("flds %1; frndint; flds %1; fsub %%st(1), %%st; f2xm1; fld1; faddp; fscale; fstps %0; fstp %%st(0)" : "=m"(made) : "m"(value) : "st", "st(1)", "st(2)");
+    return made;
+}
+
+static float logarithm(float value) {
+    float made;
+    __asm__("fld1; flds %1; fyl2x; fstps %0" : "=m"(made) : "m"(value) : "st", "st(1)");
+    return made;
+}
+
+/* 描いた答えが、x87 の答えと 2 単位の中にあるか。正規の有限の値と答えだけを比べる。 */
+static void near(TARGET *from, const DWORD *values, float (*exact)(float)) {
+    TEXTURE2 copy = from->desc;
+    MAPPED mapped;
+    DWORD i, compared = 0, most = 0;
+    void *read;
+    copy.usage = USAGE_STAGING;
+    copy.bind = 0;
+    copy.cpu = CPU_READ;
+    read = texture(&copy, NULL);
+    CTX(PAIR_CALL, CONTEXT2_COPY_RESOURCE)(context, read, from->memory);
+    must("map", CTX(MAP_CALL, CONTEXT2_MAP)(context, read, 0, 1, 0, &mapped));
+    for (i = 0; i < 64 * 4; i++) {
+        DWORD value = values[i], made = ((const DWORD *)mapped.data)[i], power_of_value = value >> 23 & 0xFF;
+        union {
+            DWORD word;
+            float real;
+        } in, exactly;
+        in.word = value;
+        /* 1 に近い値の対数は小さくなるほど粗いので、1 から離れた正の値だけを比べる。冪は -126 から 127 まで。 */
+        if (exact == logarithm ? (value >> 31) != 0 || power_of_value == 0 || power_of_value == 0xFF || (value > 0x3F600000 && value < 0x3F900000) : power_of_value < 103 || (value & 0x7FFFFFFF) >= 0x42FC0000) {
+            continue;
+        }
+        exactly.real = exact(in.real);
+        compared++;
+        value = exactly.word > made ? exactly.word - made : made - exactly.word;
+        most = value > most ? value : most;
+    }
+    put_value("compared", compared);
+    put_value("near", most <= 2);
+    done();
+    CTX(UNMAP_CALL, CONTEXT2_UNMAP)(context, read, 0);
+    release(read);
+}
+
 static void operations(void) {
     static const DWORD SPECIAL[] = {
         0x00000000, 0x80000000, 0x3F800000, 0xBF800000, 0x3F000000, 0x3FC00000, 0x40200000, 0xBF000000, 0xC0200000, 0x00000001, 0x007FFFFF, 0x80400000,
@@ -212,6 +260,9 @@ static void operations(void) {
         clear(&into, 9, 9, 9, 9);
         whole(0.5f, 0, 0, 1, 1, 0, 0);
         put_value("op", i);
+        if (i == 1 || i == 2) {
+            near(&into, values, i == 1 ? power : logarithm);
+        }
         show(" values", &into, 1);
     }
     drop(&into);
@@ -430,6 +481,46 @@ static void samples(void) {
     drop(&into);
 }
 
+/* 段の番号を値に持つテクスチャを、画素の組ごとに違う傾きで標本し、選んだ段を読む。 */
+static void levels(void) {
+    static float texels[256 * 256];
+    TEXTURE2 desc = {256, 256, 9, 1, SMALL_REAL, 1, 0, USAGE_DEFAULT, BIND_SRV, 0, 0};
+    TARGET into = target(128, 8, SMALL_REAL);
+    void *made = texture(&desc, NULL), *view = NULL, *used = sampler(0x15, 1, 1, 0, 1, 0, 1000);
+    DWORD i, k, level;
+    for (level = 0; level < 9; level++) {
+        for (i = 0; i < (256u >> level) * (256u >> level); i++) {
+            texels[i] = (float)level;
+        }
+        CTX(UPDATE_CALL, CONTEXT2_UPDATE_SUBRESOURCE)(context, made, level, NULL, texels, (256 >> level) * 4, 0);
+    }
+    must("srv", DEV(MAKE_VIEW, DEVICE3_CREATE_SHADER_RESOURCE_VIEW)(device, made, NULL, &view));
+    CTX(SLOTS_CALL, CONTEXT2_PS_SET_SHADER_RESOURCES)(context, 0, 1, &view);
+    use(ps_sample);
+    clear(&into, 9, 9, 9, 9);
+    for (i = 0; i < 64 * 4; i += 8) {
+        for (k = 0; k < 8; k++) {
+            /* 初めの半分は横だけ、残りは四つの傾き。 */
+            float left = (float)((i + k) % 64) / 32 - 1, top = 1 - (float)((i + k) / 64) / 2, scale = (float)(1 << next() % 8) / 256 / 65536;
+            float ux = (float)(65536 + next() % 65536) * scale, vx = i < 128 ? 0 : (float)(next() % 131072) * scale;
+            float uy = i < 128 ? 0 : (float)(next() % 131072) * scale, vy = i < 128 ? 0 : (float)(next() % 131072) * scale;
+            DWORD at = k * 6;
+            corner(at, left, top, 0.5f, 1, 0, 0, 0, 0);
+            corner(at + 1, left + 1.0f / 32, top, 0.5f, 1, ux * 2, vx * 2, 0, 0);
+            corner(at + 2, left, top - 0.5f, 0.5f, 1, uy * 2, vy * 2, 0, 0);
+            corners[at + 3] = corners[at + 2];
+            corners[at + 4] = corners[at + 1];
+            corner(at + 5, left + 1.0f / 32, top - 0.5f, 0.5f, 1, (ux + uy) * 2, (vx + vy) * 2, 0, 0);
+        }
+        draw(48);
+    }
+    show("levels", &into, 1);
+    release(used);
+    release(view);
+    release(made);
+    drop(&into);
+}
+
 static void blends(void) {
     static const DWORD MIXES[][7] = {
         /* 混ぜるか・色の元・先・演算・アルファの元・先・演算 */
@@ -455,18 +546,19 @@ static void blends(void) {
             desc[9] = 15;
             /* 先の色は横に、元の色は縦と横に変える。 */
             CTX(BLEND_CALL, CONTEXT2_OM_SET_BLEND_STATE)(context, NULL, NULL, 0xFFFFFFFF);
+            clear(&into, 0, 0, 0, 0);
             corner(0, -1, 1, 0.5f, 1, 0, 1, 0.2f, 0);
             corner(1, 3, 1, 0.5f, 1, 2, 0.2f, 0.7f, 1.6f);
             corner(2, -1, -3, 0.5f, 1, 0.1f, 0.3f, 1.4f, 1.2f);
             draw(3);
             made = state(DEVICE3_CREATE_BLEND_STATE, desc);
             CTX(BLEND_CALL, CONTEXT2_OM_SET_BLEND_STATE)(context, made, FACTOR, 0xFFFFFFFF);
-            corner(0, -1, 1, 0.5f, 1, 0.9f, 0.05f, 0.4f, 1.1f);
-            corner(1, 3, 1, 0.5f, 1, -0.2f, 1.5f, 0.6f, 0.8f);
-            corner(2, -1, -3, 0.5f, 1, 0.3f, 0.7f, 1.9f, -0.9f);
+            corner(0, -1, 1, 0.25f, 1, 0.9f, 0.05f, 0.4f, 1.1f);
+            corner(1, 3, 1, 0.25f, 1, -0.2f, 1.5f, 0.6f, 0.8f);
+            corner(2, -1, -3, 0.25f, 1, 0.3f, 0.7f, 1.9f, -0.9f);
             draw(3);
             put_value("mix", i);
-            show(" pixels", &into, f == 0 && i < 2);
+            show(" pixels", &into, (f == 0 && i < 2) || i == 1);
             CTX(BLEND_CALL, CONTEXT2_OM_SET_BLEND_STATE)(context, NULL, NULL, 0xFFFFFFFF);
             release(made);
         }
@@ -633,6 +725,7 @@ void entry(void) {
     operations();
     triangles();
     samples();
+    levels();
     blends();
     depths();
     shapes();

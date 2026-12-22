@@ -35,6 +35,8 @@ const GENERIC_READ: u32 = 0x8000_0000;
 const GENERIC_WRITE: u32 = 0x4000_0000;
 /// FILE_GENERIC_READ: GENERIC_READ を開いた後の権利で書いたもの (Unity 5.6 が渡す。guest/fileinfo.golden の open.unity)。
 const FILE_GENERIC_READ: u32 = 0x0012_0089;
+/// FILE_GENERIC_WRITE: GENERIC_WRITE を開いた後の権利で書いたもの (Unity 5.6 が渡す。guest/filegeneric.golden)。
+const FILE_GENERIC_WRITE: u32 = 0x0012_0116;
 /// FILE_GENERIC_READ | FILE_GENERIC_WRITE (Unity 5.6 が記録のファイルを作る。guest/filegeneric.golden)。
 const FILE_GENERIC_BOTH: u32 = 0x0012_019F;
 const FILE_SHARE_READ: u32 = 0x1;
@@ -119,7 +121,7 @@ const fn plain_attributes(flags: u32) -> bool {
 /// 求めた権利 `access` で読めるか、書けるか。
 ///
 /// # 契約
-/// - 拒む: 0 と、GENERIC_READ・GENERIC_WRITE の組と FILE_GENERIC_READ と、FILE_GENERIC_READ・FILE_GENERIC_WRITE の両方の他は `None`
+/// - 拒む: 0 と、GENERIC_READ・GENERIC_WRITE の組と、FILE_GENERIC_READ・FILE_GENERIC_WRITE の組の他は `None`
 /// - 後: GENERIC_READ か FILE_GENERIC_READ があれば読め、GENERIC_WRITE か FILE_GENERIC_WRITE があれば書ける @test(sake::guests filegeneric::the_default_host_matches_windows) @test(sake::guests fileinfo::the_default_host_matches_windows) @kani(create_file_rights)
 ///
 /// 篩型で絞らない: 権利はどの値でも (ビットを見るだけ)
@@ -127,6 +129,9 @@ const fn plain_attributes(flags: u32) -> bool {
 const fn rights(access: u32) -> Option<(bool, bool)> {
     if access == FILE_GENERIC_READ {
         return Some((true, false));
+    }
+    if access == FILE_GENERIC_WRITE {
+        return Some((false, true));
     }
     if access == FILE_GENERIC_BOTH {
         return Some((true, true));
