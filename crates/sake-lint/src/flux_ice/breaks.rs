@@ -183,6 +183,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     chains::filtered_flat_map,
     chains::flattened,
     chains::joined,
+    chains::remembered,
     chains::numbered,
     chains::selected,
     closure_tuple_filter,

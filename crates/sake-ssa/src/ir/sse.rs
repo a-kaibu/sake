@@ -50,6 +50,14 @@ pub enum Float {
         /// 変換する整数。
         value: Value,
     },
+    /// CVTDQ2PD: XMM `dst` の二つの倍精度の欄を、符号つきの 32 ビットの整数 `values` (下位から) を変換した値にする。
+    /// 32 ビットの整数は倍精度で常に正確なので、MXCSR に依らず例外のフラグも変えない。
+    FromInts {
+        /// 書く XMM の番号。
+        dst: RegBits,
+        /// 変換する整数 (下位の欄から)。
+        values: [Value; 2],
+    },
     /// CVTSS2SI・CVTSD2SI (`truncate` なら CVTT の形): 浮動小数点の値を符号つきの 32 ビットの整数にした値を作る
     /// (結果は作用の値)。
     ToInt {

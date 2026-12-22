@@ -1,4 +1,9 @@
-use super::{Size, color};
+use super::{NEUTRAL, Size, by_value, chroma, clamped, light, value_of};
+
+/// Y・Cb・Cr から B・G・R・0。
+fn color(y: u8, blue: u8, red: u8) -> [u8; 4] {
+    clamped(light(y).wrapping_add(chroma(blue, red)))
+}
 
 #[test]
 fn sizes_round_up_to_macroblocks() {
@@ -31,4 +36,17 @@ fn colors_carry_between_the_packed_fields() {
     }
     assert!(carried > 0 && wrapped > 0);
     assert_eq!((color(16, 128, 128), color(235, 128, 128)), ([0; 4], [254, 254, 254, 0]));
+}
+
+/// 色差の分は Cb だけの分と Cr だけの分の和に分かれ (色の無い値の分は 0)、表はその分をバイトの値ごとに持つ。
+#[test]
+fn the_tables_give_the_same_pixels() {
+    assert_eq!(chroma(NEUTRAL, NEUTRAL), 0);
+    let (lights, blues, reds) = (by_value(light), by_value(|blue| chroma(blue, NEUTRAL)), by_value(|red| chroma(NEUTRAL, red)));
+    for blue in 0..=255_u8 {
+        assert_eq!(value_of(&lights, blue), light(blue));
+        for red in 0..=255_u8 {
+            assert_eq!(value_of(&blues, blue).wrapping_add(value_of(&reds, red)), chroma(blue, red), "({blue}, {red})");
+        }
+    }
 }

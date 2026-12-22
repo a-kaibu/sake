@@ -255,10 +255,11 @@ tests = [
     "sake::guests tickcount::any_working_host_matches_windows",
     "sake::guests tickcount::the_default_host_matches_windows",
     "sake::tickcount64 native_clock_invariants_match_windows",
+    "sake::clockspin every_thread_reads_the_clock_of_its_own_slice",
     "sake::tickcount64 the_64_bit_tick_keeps_counting_past_the_32_bit_wrap",
 ]
 functions = [
-    "crates/sake/src/win/kernel32/clock.rs get_tick_count",
+    "crates/sake/src/win/userland.rs show_clock",
     "crates/sake/src/win/kernel32/clock.rs get_tick_count64",
 ]
 

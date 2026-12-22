@@ -180,6 +180,7 @@ impl Tier<'_> {
                 self.set_low(ScalarFact { size, from_i32: false }, dst_half);
             }
             Float::FromInt { size, dst, value } => self.convert_int(size, dst, value, before, step),
+            Float::FromInts { dst, values } => self.convert_ints(dst, values),
             Float::Packed { op, size, dst, src } => self.packed(k, (op, size, dst, src), before, step),
             Float::ToInt { size, truncate, low, high } => {
                 self.require_fast_mxcsr(before, step);
@@ -235,6 +236,24 @@ impl Tier<'_> {
         });
         self.op(kind(size).to_bits);
         self.set_low(ScalarFact { size, from_i32: true }, half(dst, 0));
+    }
+
+    /// CVTDQ2PD: 整数 `values` (下位から) を変換して XMM `dst` の二つの半分にする。倍精度で常に正確なので MXCSR は見ない。
+    ///
+    /// # 契約
+    /// - 前: 値 `values` は計算してある @caller
+    /// - 後: 半分ごとに変換した値を局所変数へ置く命令を足し、i32 由来の倍精度と記す @test(sse_blocks_run_the_same_as_the_reference_in_the_optimizing_tier)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 整数はどの値でも (命令を書くだけ)
+    #[flux_rs::spec(fn(&mut Self, u8, [sake_ssa::ir::Value; 2]) -> ())]
+    fn convert_ints(&mut self, dst: u8, values: [sake_ssa::ir::Value; 2]) {
+        for (value, lane) in values.into_iter().zip([0u8, 2]) {
+            self.value(value);
+            self.op(Instruction::F64ConvertI32S);
+            self.op(Instruction::I64ReinterpretF64);
+            self.set_low(ScalarFact { size: Size::Double, from_i32: true }, half(dst, lane));
+        }
     }
 
     /// 作用 `k` の計算の二つ目のオペランドを直に読む半分 ([`crate::tier::xmm::Plan::direct`])。
