@@ -306,8 +306,8 @@ fn user_hidden_place_case() {
 fn user_framed_flags() {
     let (moved, sized): (bool, bool) = (kani::any(), kani::any());
     let super::framed::FramedFlags { calc, placed } = super::framed::framed_flags(moved, sized);
-    assert_eq!(placed & 0x1002, if moved { 0 } else { 0x1002 });
-    assert_eq!(placed & 0x0801, if sized { 0 } else { 0x0801 });
-    assert_eq!(placed & !0x1803, 0x002C);
+    assert_eq!(placed & 2, if moved { 0 } else { 2 });
+    assert_eq!(placed & 1, if sized { 0 } else { 1 });
+    assert_eq!(placed & !3, 0x002C);
     assert_eq!(calc, placed | 0x1800);
 }

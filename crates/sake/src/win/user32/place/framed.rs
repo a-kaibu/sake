@@ -11,7 +11,7 @@ use crate::win::user32::input::{Focused, Place, WM_WINDOWPOSCHANGED, WM_WINDOWPO
 use crate::win::user32::seq::{self, Check, Done, Param, Send, Step, WindowPos};
 use crate::win::user32::{Hwnd, User};
 
-use super::{HWND_TOP, Relocation, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE, relocation, spanned};
+use super::{HWND_TOP, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_NOZORDER, WM_NCCALCSIZE, spanned};
 
 /// 隠れたウィンドウを置いて枠を変える SetWindowPos の旗 (SWP_NOZORDER | SWP_FRAMECHANGED。Windows 実機 guest/widewin.golden)。
 pub(super) const PLACE_FRAMED: u32 = SWP_NOZORDER | 0x0020;
@@ -23,23 +23,20 @@ const PLACED_FRAMED: u32 = PLACE_FRAMED | SWP_NOREDRAW;
 pub(super) struct FramedFlags {
     /// WM_NCCALCSIZE の旗。
     pub(super) calc: u32,
-    /// WM_WINDOWPOSCHANGED の旗。
+    /// WM_WINDOWPOSCHANGED の旗 (クライアントの旗は、枠を変えた後の長方形から [`Param::Framed`] が足す)。
     pub(super) placed: u32,
 }
 
-/// 隠れたウィンドウを、位置 (`moved`) と大きさ (`sized`) のどちらを替えて置くかから、送る旗。枠を変えるので、[`relocation`] と
+/// 隠れたウィンドウを、位置 (`moved`) と大きさ (`sized`) のどちらを替えて置くかから、送る旗。枠を変えるので、[`super::relocation`] と
 /// 違ってどちらも替わらなくても WM_NCCALCSIZE と WM_WINDOWPOSCHANGED を送る。
 ///
 /// # 契約
-/// - 後: WM_WINDOWPOSCHANGED は [`PLACED_FRAMED`] に、大きさが替わらなければ SWP_NOSIZE と SWP_NOCLIENTSIZE、位置が替わらなければ SWP_NOMOVE と SWP_NOCLIENTMOVE を足した旗。WM_NCCALCSIZE はそれに SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足した旗 @kani(user_framed_flags) @test(sake::guests restyle::the_default_host_matches_windows)
+/// - 後: WM_WINDOWPOSCHANGED は [`PLACED_FRAMED`] に、大きさが替わらなければ SWP_NOSIZE、位置が替わらなければ SWP_NOMOVE を足した旗。WM_NCCALCSIZE はそれに SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足した旗 @kani(user_framed_flags) @test(sake::guests restyle::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 真偽の組だけ
 #[flux_rs::spec(fn(bool, bool) -> FramedFlags)]
 pub(super) const fn framed_flags(moved: bool, sized: bool) -> FramedFlags {
-    let placed = match relocation(PLACED_FRAMED, moved, sized) {
-        Relocation::Same => PLACED_FRAMED | SWP_NOSIZE | SWP_NOMOVE | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE,
-        Relocation::Moved { placed } | Relocation::Sized { calc: _, placed } => placed,
-    };
+    let placed = PLACED_FRAMED | if sized { 0 } else { SWP_NOSIZE } | if moved { 0 } else { SWP_NOMOVE };
     FramedFlags { calc: placed | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed }
 }
 
@@ -107,7 +104,7 @@ pub(super) fn place_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32
     };
     hidden_place_case(window.visible, window.style, window.menu.is_some(), before).map_err(|case| unsupported(API, case))?;
     let to = spanned(rect);
-    let from = window.window;
+    let (from, client) = (window.window, window.client);
     let (moved, sized) = ((from.left, from.top) != (to.left, to.top), from.size() != to.size());
     let flags = framed_flags(moved, sized);
     if !active && !ctx.dll().desktop.activation.other_app_front() {
@@ -123,7 +120,7 @@ pub(super) fn place_framed(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, rect: [i32
         steps.push(Step::Succeed);
         steps.extend(activated_steps(handle, Place::Hidden, Focused::Settled));
     }
-    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd: handle, after: HWND_TOP, flags: flags.placed }, Check::Nothing));
+    steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Framed { hwnd: handle, client, after: HWND_TOP, flags: flags.placed }, Check::Nothing));
     if moved || sized {
         steps.push(Step::Succeed);
     }
