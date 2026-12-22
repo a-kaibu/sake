@@ -71,11 +71,13 @@ fn string(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, at: Va) -> Result<Re
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, &str, u32) -> Result<(), End>)]
 fn held(ctx: &mut Ctx<'_, '_, Dwrite>, api: &'static str, this: u32) -> Result<(), End> {
     let objects = &mut ctx.dll_mut().objects;
-    let Some(Kind::Factory { formats }) = objects.kind_mut(this) else { return Err(unsupported(api, DwriteCase::NotObject)) };
-    let first = *formats == 0;
-    *formats = formats.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
-    if first {
+    let Some(Kind::Factory { formats }) = objects.kind_ref(this) else { return Err(unsupported(api, DwriteCase::NotObject)) };
+    let next = formats.checked_add(1).ok_or(End::Limit(Resource::Objects))?;
+    if next == 1 {
         objects.add_ref(this, unsupported(api, DwriteCase::NotObject))?;
+    }
+    if let Some(Kind::Factory { formats }) = objects.kind_mut(this) {
+        *formats = next;
     }
     Ok(())
 }

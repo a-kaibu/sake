@@ -32,7 +32,7 @@ pub(in crate::win) const TOGETHER: [Together; 1] = [Together {
 ///
 /// # 契約
 /// - 後: import に書かれたか読み込んだ数が 0 でなければ真 @test(companions_live_as_long_as_their_dll)
-fn held(module: &TableModule) -> bool {
+const fn held(module: &TableModule) -> bool {
     module.imported || module.loads != 0
 }
 

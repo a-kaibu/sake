@@ -579,10 +579,10 @@ pub(super) fn set_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign):
 #[flux_rs::spec(fn(&mut Ctx<Dwrite>, (u32, Va, Va)) -> Result<Reply, End>)]
 pub(super) fn get_trimming(ctx: &mut Ctx<'_, '_, Dwrite>, (this, options, sign): (u32, Va, Va)) -> Result<Reply, End> {
     let Trimming { granularity, delimiter, count } = format(ctx, "IDWriteTextFormat::GetTrimming", this)?.trimming;
-    match given(ctx, options, &[granularity, delimiter, count])? {
-        Reply::Return(S_OK) => given(ctx, sign, &[0]),
-        reply => Ok(reply),
+    if let Err(reply) = ctx.write_or_raise(options, &[granularity, delimiter, count].map(u32::to_le_bytes).concat())? {
+        return Ok(reply);
     }
+    given(ctx, sign, &[0])
 }
 
 /// 行の間隔を据える。
