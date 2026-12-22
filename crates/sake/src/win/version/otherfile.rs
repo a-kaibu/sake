@@ -40,8 +40,7 @@ pub(in crate::win) fn settled(ctx: &mut Ctx<'_, '_, Version>, io: IoId, file: Fi
     let info = info_of(read.api, bytes)?;
     let answered = answer(ctx, read.api, info, read.query)?;
     let (_, core, env) = ctx.parts();
-    core.files.end(file, expected, false, env.host);
-    core.files.close(file, env.host);
+    core.files.finish_reading(file, expected, env.host);
     Ok(answered)
 }
 

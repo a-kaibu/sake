@@ -30,7 +30,7 @@ fn aligned(position: u64, block: u16) -> u64 {
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Buffer, &mut Env, u32) -> Result<(), End>)]
 pub(super) fn open(buffer: &mut Buffer, env: &mut Env<'_>, target: u32) -> Result<(), End> {
-    if buffer.primary || buffer.output.is_some() || !buffer.is_playing(env.kernel.now()) {
+    if buffer.primary.is_some() || buffer.output.is_some() || !buffer.is_playing(env.kernel.now()) {
         return Ok(());
     }
     let rate = buffer.frequency();

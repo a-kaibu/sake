@@ -110,6 +110,7 @@ KillTimer@8
 LoadAcceleratorsA@8
 LoadBitmapA@8
 LoadCursorA@8
+LoadCursorFromFileA@4
 LoadIconA@8
 LoadImageA@24
 LoadKeyboardLayoutA@8

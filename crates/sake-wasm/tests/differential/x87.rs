@@ -16,7 +16,7 @@ fn looped(body: &[u8], data: &[(u32, &[u8])], stack: &[f64], control: u16, statu
 }
 
 /// [`looped`] の入口: `body` に先頭へ戻る分岐を足した命令、ESP の下の `data`、積んだ `stack`、制御語 `control`、状態語の PE `status`。
-fn entry(body: &[u8], data: &[(u32, &[u8])], stack: &[f64], control: u16, status: u16) -> (Ram, sake_cpu::Cpu) {
+pub(super) fn entry(body: &[u8], data: &[(u32, &[u8])], stack: &[f64], control: u16, status: u16) -> (Ram, sake_cpu::Cpu) {
     let mut code = body.to_vec();
     let back = i8::try_from(code.len().checked_add(2).unwrap()).unwrap().wrapping_neg().to_le_bytes()[0];
     code.extend([0xEB, back]);
@@ -162,7 +162,7 @@ fn x87_modules_declare_only_used_float_locals() {
                     floats.remove(&local_index);
                 }
             }
-            assert!(floats.is_empty(), "種 {seed}: 使わない f64 の局所変数 {floats:?} {:?}", block.effects.iter().filter_map(|e| if let sake_ssa::ir::Effect::X87(s) = e { Some(s.op.get()) } else { None }).collect::<Vec<_>>());
+            assert!(floats.is_empty(), "種 {seed}: 使わない f64 の局所変数 {floats:?} {:?}", block.effects.iter().filter_map(|e| if let sake_ssa::ir::Effect::X87(s) = e { Some(s.op) } else { None }).collect::<Vec<_>>());
             checked = checked.wrapping_add(1);
         }
     }

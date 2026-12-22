@@ -35,6 +35,8 @@ pub enum Object {
     Process(u32),
     /// 待機可能タイマ。
     Timer(super::kernel32::waitable::WaitableTimer),
+    /// ディレクトリの変化の通知 (FindFirstChangeNotificationA)。
+    Change(super::kernel32::notify::ChangeWatch),
     /// 作った子のプロセス (`CreateProcessA` の PROCESS_INFORMATION)。
     ChildProcess(super::kernel32::child::ChildProcess),
     /// 作った子のプロセスの最初のスレッド (`CreateProcessA` の PROCESS_INFORMATION)。
