@@ -260,7 +260,7 @@ impl Groups {
         let stencil = u8::MAX.checked_shr(u8::BITS.saturating_sub(u32::from(STENCIL_BITS))).unwrap_or(0);
         Groups {
             enables: Enables::default(),
-            current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], edge: 1, raster: Raster::START },
+            current: Current { color: [1.0; 4], index: 1.0, normal: [0.0, 0.0, 1.0], edge: 1, raster: Raster::at([0.0; 3], 1.0, height) },
             point_size: 1.0,
             line: Line { width: 1.0, factor: 1, pattern: 0xffff },
             polygon: Polygon { cull: Face::Back, front: Winding::Ccw, modes: [PolygonMode::Fill; 2], offset_factor: 0.0, offset_units: 0.0 },

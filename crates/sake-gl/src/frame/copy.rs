@@ -101,8 +101,8 @@ impl Copy {
         }
         let Frame { width, height, .. } = *frame;
         let (columns, rows) = (Overlap::new(self.x, self.width, width), Overlap::new(self.y, self.height, height));
-        let [x, y, _] = raster.window;
-        let [shown, ..] = raster.shown;
+        let [x, y, _] = raster.window(height);
+        let [shown, ..] = raster.shown(height);
         let left = if zoom == [1.0, 1.0] { x } else { f64::from(shown) };
         let stamp = Stamp::new([left, y], zoom, false, crate::frame::pen::writable(frame, groups));
         let [_, zoom_y] = zoom;
@@ -157,6 +157,7 @@ mod tests {
     use crate::frame::{Frame, Plane};
     use crate::maps::Maps;
     use crate::frame::read::Overlap;
+    use crate::raster::Raster;
     use crate::state::Groups;
 
     #[test]
@@ -183,7 +184,7 @@ mod tests {
         let format = Number::new(1).unwrap().format();
         let (mut frame, mut groups) = (Frame::new(format, 4, 1), Groups::new(format, 4, 1));
         frame.line_mut(Plane::Front, 0).copy_from_slice(&[1, 2, 3, 4]);
-        groups.current.raster.window = [1.0, 0.0, 0.0];
+        groups.current.raster = Raster::at([1.0, 0.0, 0.0], 1.0, 1);
         Copy::new([-1, 0, 4, 9], 0x1800).unwrap().run(&mut frame, &groups, &Maps::default());
         // 窓の外の列 -1 の分だけ右から写る。
         assert_eq!(frame.line(Plane::Front, 0), [1, 2, 1, 2]);

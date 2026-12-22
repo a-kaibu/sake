@@ -40,7 +40,7 @@ pub(in crate::win) struct Opengl32 {
     /// 描く先ごとに選んだ画素の形式。
     formats: BTreeMap<Target, Number>,
     /// 文脈を今のものにしたことのある描く先の面 (前の面の画素は、描く先から読み直す)。
-    surfaces: BTreeMap<Target, Box<Frame>>,
+    surfaces: BTreeMap<Target, Frame>,
     /// 文脈。
     contexts: BTreeMap<Hglrc, Held>,
     /// スレッドごとの今の文脈。

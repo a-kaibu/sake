@@ -8,6 +8,7 @@ use crate::format::{Buffers, Number};
 use crate::matrix::Matrix;
 use crate::names::{HintTarget, Primitive};
 use crate::pixel::{Amount, Store};
+use crate::query::Look;
 
 /// 一枚の面だけの形式。
 const SINGLE: u32 = 1;
@@ -255,7 +256,7 @@ fn gl_command_between() {
     assert!(answer(&mut context, Command::Fog(other, Given::One(value))));
     assert!(answer(&mut context, Command::ClipPlane(other, [0.0; 4])));
     assert!(context.enabled(other) == Err(GlError::InvalidOperation));
-    assert!(context.get(other) == Err(GlError::InvalidOperation));
+    assert!(context.get(other, Look { height: 4, bits: [8; 3] }) == Err(GlError::InvalidOperation));
     assert!(context.light(word, other) == Err(GlError::InvalidOperation));
     assert!(context.material(word, other) == Err(GlError::InvalidOperation));
     assert!(context.plane(other) == Err(GlError::InvalidOperation));

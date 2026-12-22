@@ -17,6 +17,15 @@ use crate::pixel::Store;
 use crate::state::{Area, MAX_VIEWPORT};
 use crate::value::Value;
 
+/// 状態の答えに出る、描く先の面の様子 (`Frame::look`)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Look {
+    /// 高さ。
+    pub height: u32,
+    /// 赤・緑・青のビット数。
+    pub bits: [u8; 3],
+}
+
 /// 頂点の配列の名前 (GL_VERTEX_ARRAY から GL_EDGE_FLAG_ARRAY)。glIsEnabled は知っているが glEnable は知らない。
 const CLIENT_ARRAYS: RangeInclusive<u32> = 0x8074..=0x8079;
 
@@ -161,10 +170,9 @@ fn at_start(name: u32) -> Option<Vec<Value>> {
 /// - 後: 形式の値 @test(the_first_values_are_the_measured_ones)
 ///
 /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
-#[flux_rs::spec(fn(Format, u32) -> Option<Vec<Value>>)]
-fn of_format(format: Format, name: u32) -> Option<Vec<Value>> {
+#[flux_rs::spec(fn(Format, [u8; 3], u32) -> Option<Vec<Value>>)]
+fn of_format(format: Format, [red, green, blue]: [u8; 3], name: u32) -> Option<Vec<Value>> {
     let indexed = matches!(format.kind, Kind::Index);
-    let [(red, _), (green, _), (blue, _)] = format.channels();
     let (_, [accum_red, accum_green, accum_blue, accum_alpha]) = format.accum();
     Some(vec![match name {
         // GL_INDEX_MODE・GL_RGBA_MODE・GL_DOUBLEBUFFER・GL_STEREO
@@ -217,8 +225,8 @@ impl Context {
     /// - 後: 名前の今の値 (数と型は名前で決まる) @test(the_first_values_are_the_measured_ones) @test(changed_values_are_read_back)
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Result<Vec<Value>, GlError>)]
-    pub fn get(&self, name: u32) -> Result<Vec<Value>, GlError> {
+    #[flux_rs::spec(fn(&Self, u32, Look) -> Result<Vec<Value>, GlError>)]
+    pub fn get(&self, name: u32, look: Look) -> Result<Vec<Value>, GlError> {
         self.outside()?;
         if let Some(cap) = Cap::new(name) {
             return Ok(vec![Value::Bool(self.groups.enables.has(cap))]);
@@ -227,12 +235,12 @@ impl Context {
             return Ok(vec![Value::Bool(false)]);
         }
         limit(name)
-            .or_else(|| of_format(self.format, name))
+            .or_else(|| of_format(self.format, look.bits, name))
             .or_else(|| at_start(name))
             .or_else(|| of_store(&self.unpack, name.checked_sub(0xcf0)?))
             .or_else(|| of_store(&self.pack, name.checked_sub(0xd00)?))
             .or_else(|| self.of_vertices(name))
-            .or_else(|| self.of_raster(name))
+            .or_else(|| self.of_raster(name, look.height))
             .or_else(|| self.of_fragments(name))
             .or_else(|| self.of_transfer(name))
             .ok_or(GlError::InvalidEnum)
@@ -292,8 +300,8 @@ impl Context {
     /// - 後: 名前の今の値。色は成分の倍率を往復させた値で、色の番号の形式では整数に広げない 1、番号は色の番号の形式でなければ 1 @test(the_first_values_are_the_measured_ones) @test(the_raster_position_is_read_back)
     ///
     /// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<Vec<Value>>)]
-    fn of_raster(&self, name: u32) -> Option<Vec<Value>> {
+    #[flux_rs::spec(fn(&Self, u32, u32) -> Option<Vec<Value>>)]
+    fn of_raster(&self, name: u32, height: u32) -> Option<Vec<Value>> {
         let raster = &self.groups.current.raster;
         let [index, ..] = raster.color;
         Some(match (name, self.format.kind) {
@@ -301,7 +309,7 @@ impl Context {
             (0xb04, Kind::Rgb | Kind::Rgba) => each(raster.color.map(|value| value * 255.0 * (1.0 / 255.0)), Value::Color),
             (0xb05, Kind::Index) => vec![Value::Float(index)],
             (0xb05, Kind::Rgb | Kind::Rgba) => vec![Value::Float(1.0)],
-            (0xb07, _) => each(raster.shown, Value::Float),
+            (0xb07, _) => each(raster.shown(height), Value::Float),
             (0xb08, _) => vec![Value::Bool(raster.valid)],
             (0xb09, _) => vec![Value::Float(raster.eye)],
             // GL_PIXEL_MAP_I_TO_I_SIZE から、表の名前と同じ順。
@@ -520,7 +528,7 @@ mod proofs;
 
 #[cfg(test)]
 mod tests {
-    use super::Text;
+    use super::{Look, Text};
     use crate::command::{Command, Given};
     use crate::context::Context;
     use crate::error::GlError;
@@ -530,25 +538,29 @@ mod tests {
     use crate::raster::Raster;
     use crate::value::Value;
 
+    const LOOK: Look = Look { height: 121, bits: [8; 3] };
+
     fn context(format: u32) -> Context {
         Context::new(Number::new(format).unwrap().format(), 184, 121)
     }
 
     fn integers(context: &Context, name: u32) -> Vec<i32> {
-        context.get(name).unwrap().into_iter().map(Value::integer).collect()
+        context.get(name, LOOK).unwrap().into_iter().map(Value::integer).collect()
     }
 
     #[test]
     fn the_raster_position_is_read_back() {
         for (number, color, index) in [(1, vec![Value::Color(0.5), Value::Color(0.25), Value::Color(1.0), Value::Color(0.0)], 1.0), (9, vec![Value::Float(1.0); 4], 0.5)] {
             let mut context = Context::new(Number::new(number).unwrap().format(), 4, 4);
-            context.groups.current.raster = Raster { valid: false, window: [1.0; 3], shown: [1.0, 2.0, 3.0, 4.0], color: [0.5, 0.25, 1.0, 0.0], eye: 5.0 };
-            assert_eq!(context.get(0xb04), Ok(color));
-            assert_eq!(context.get(0xb05), Ok(vec![Value::Float(index)]));
-            assert_eq!(context.get(0xb07), Ok([1.0, 2.0, 3.0, 4.0].map(Value::Float).to_vec()));
-            assert_eq!([context.get(0xb08), context.get(0xb09)], [Ok(vec![Value::Bool(false)]), Ok(vec![Value::Float(5.0)])]);
+            let mut raster = Raster::at([1.0, 2.0, 3.0], 4.0, 4);
+            (raster.valid, raster.color, raster.eye) = (false, [0.5, 0.25, 1.0, 0.0], 5.0);
+            context.groups.current.raster = raster;
+            assert_eq!(context.get(0xb04, LOOK), Ok(color));
+            assert_eq!(context.get(0xb05, LOOK), Ok(vec![Value::Float(index)]));
+            assert_eq!(context.get(0xb07, Look { height: 3, ..LOOK }), Ok([1.0, 1.0, 3.0, 4.0].map(Value::Float).to_vec()));
+            assert_eq!([context.get(0xb08, LOOK), context.get(0xb09, LOOK)], [Ok(vec![Value::Bool(false)]), Ok(vec![Value::Float(5.0)])]);
             context.maps.set(MapName::AlphaToAlpha, &[0.5f32; 3]);
-            assert_eq!([context.get(0xcb0), context.get(0xcb9), context.get(0xcba)], [Ok(vec![Value::Int(1)]), Ok(vec![Value::Int(3)]), Err(GlError::InvalidEnum)]);
+            assert_eq!([context.get(0xcb0, LOOK), context.get(0xcb9, LOOK), context.get(0xcba, LOOK)], [Ok(vec![Value::Int(1)]), Ok(vec![Value::Int(3)]), Err(GlError::InvalidEnum)]);
         }
     }
 
@@ -559,8 +571,8 @@ mod tests {
         assert_eq!(integers(&window, 0xd3a), [16384, 16384]);
         assert_eq!([0xd31, 0xd35, 0xd36, 0xd38, 0xd50, 0xd51, 0xd52, 0xd55, 0xd57].map(|name| integers(&window, name)), [[8], [16], [32], [10], [3], [8], [8], [0], [8]]);
         assert_eq!(integers(&window, 0xb00), [2_147_482_496; 4]);
-        assert_eq!([0xc30, 0xc31, 0xc32].map(|name| window.get(name).unwrap()), [[Value::Bool(false)], [Value::Bool(true)], [Value::Bool(false)]]);
-        assert_eq!(window.get(0xb71).unwrap(), [Value::Bool(false)]);
+        assert_eq!([0xc30, 0xc31, 0xc32].map(|name| window.get(name, LOOK).unwrap()), [[Value::Bool(false)], [Value::Bool(true)], [Value::Bool(false)]]);
+        assert_eq!(window.get(0xb71, LOOK).unwrap(), [Value::Bool(false)]);
     }
 
     #[test]
@@ -583,8 +595,8 @@ mod tests {
             assert_eq!(integers(&now, name), values, "{name:#x}");
         }
         assert_eq!((now.enabled(0xbe2), start.enabled(0xbe2)), (Ok(true), Ok(false)));
-        assert_eq!(now.get(0xba7).unwrap().len(), 16);
-        let changed = (0xb00..0xe00).filter(|name| now.get(*name) != start.get(*name)).count();
+        assert_eq!(now.get(0xba7, LOOK).unwrap().len(), 16);
+        let changed = (0xb00..0xe00).filter(|name| now.get(*name, LOOK) != start.get(*name, LOOK)).count();
         assert_eq!(changed, 14);
     }
 
@@ -610,11 +622,11 @@ mod tests {
     #[test]
     fn reading_fails_as_measured() {
         let mut now = context(1);
-        assert_eq!([0, 0xaff, 0xe00].map(|name| now.get(name)), [const { Err(GlError::InvalidEnum) }; 3]);
+        assert_eq!([0, 0xaff, 0xe00].map(|name| now.get(name, LOOK)), [const { Err(GlError::InvalidEnum) }; 3]);
         assert_eq!([0x8073, 0x8074, 0x8079, 0x807a].map(|cap| now.enabled(cap)), [Err(GlError::InvalidEnum), Ok(false), Ok(false), Err(GlError::InvalidEnum)]);
         assert_eq!([now.light(0x4008, 0x1200), now.light(0x4000, 0x120a), now.material(0x408, 0x1200), now.material(0x404, 0x1602)], [const { Err(GlError::InvalidEnum) }; 4]);
         now.apply(&Command::Begin(0)).unwrap();
-        assert_eq!([now.get(0xb00), now.light(0x4000, 0x1200), now.material(0x404, 0x1200)], [const { Err(GlError::InvalidOperation) }; 3]);
+        assert_eq!([now.get(0xb00, LOOK), now.light(0x4000, 0x1200), now.material(0x404, 0x1200)], [const { Err(GlError::InvalidOperation) }; 3]);
         assert_eq!(now.enabled(0xbd0), Err(GlError::InvalidOperation));
         assert_eq!((now.plane(0x3000), Context::text(0x1f00), now.ask_error()), (Err(GlError::InvalidOperation), Ok(Text::Vendor), Some(GlError::InvalidOperation)));
         now.apply(&Command::End).unwrap();

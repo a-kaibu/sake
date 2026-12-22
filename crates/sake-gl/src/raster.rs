@@ -1,20 +1,21 @@
 //! ラスタの位置 (glRasterPos と glBitmap の動かす、画像を描く所。kikizake の opengl の other-calls-*・bitmap-*、Windows 実機)。
 
 use crate::enable::Cap;
+use crate::number::narrow;
 use crate::state::Groups;
 
 /// Windows が窓の座標に足して持つ数。足して引くので、小さい端数は丸まる。
 const BIAS: f32 = 40960.0;
 
-/// ラスタの位置と、そこでの色 (GL_CURRENT_BIT)。
+/// ラスタの位置と、そこでの色 (GL_CURRENT_BIT)。縦は面の上からの長さで持つので、面の高さが変わっても上からの所は同じ。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Raster {
     /// 使えるか (GL_CURRENT_RASTER_POSITION_VALID)。
     pub valid: bool,
-    /// 窓の座標。
-    pub window: [f64; 3],
-    /// 単精度の窓の座標と切り取りの w (GL_CURRENT_RASTER_POSITION)。
-    pub shown: [f32; 4],
+    /// 左から、上から、奥行き。
+    place: [f64; 3],
+    /// 単精度の、左から、上から、奥行きと、切り取りの w。
+    single: [f32; 4],
     /// 色 (番号の形式では初めの値が番号)。
     pub color: [f32; 4],
     /// 目の座標の奥行き。
@@ -22,8 +23,60 @@ pub struct Raster {
 }
 
 impl Raster {
-    /// 初めの位置: 窓の左下。
-    pub const START: Raster = Raster { valid: true, window: [0.0; 3], shown: [0.0, 0.0, 0.0, 1.0], color: [1.0; 4], eye: 0.0 };
+    /// 高さ `height` の面の、窓の座標 `window` と切り取りの w `clip` の位置。色は白。
+    ///
+    /// # 契約
+    /// - 後: 同じ高さで読めば同じ座標 @test(positions_keep_their_distance_from_the_top)
+    ///
+    /// 篩型で絞らない: どの座標でも
+    #[must_use]
+    #[flux_rs::spec(fn([f64; 3], f32, u32) -> Raster)]
+    pub fn at([x, y, z]: [f64; 3], clip: f32, height: u32) -> Raster {
+        let down = f64::from(height) - y;
+        Raster { valid: true, place: [x, down, z], single: [narrow(x), narrow(down), narrow(z), clip], color: [1.0; 4], eye: 0.0 }
+    }
+
+    /// 高さ `height` の面での、窓の座標。
+    ///
+    /// # 契約
+    /// - 後: 縦は面の下からの長さ @test(positions_keep_their_distance_from_the_top)
+    ///
+    /// 篩型で絞らない: どの高さでも
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, u32) -> [f64; 3])]
+    pub fn window(&self, height: u32) -> [f64; 3] {
+        let [x, down, z] = self.place;
+        [x, f64::from(height) - down, z]
+    }
+
+    /// 高さ `height` の面での、単精度の窓の座標と切り取りの w (GL_CURRENT_RASTER_POSITION)。
+    ///
+    /// # 契約
+    /// - 後: 縦は面の下からの長さ @test(positions_keep_their_distance_from_the_top)
+    ///
+    /// 篩型で絞らない: どの高さでも
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, u32) -> [f32; 4])]
+    pub fn shown(&self, height: u32) -> [f32; 4] {
+        let [x, down, z, w] = self.single;
+        [x, narrow(f64::from(height)) - down, z, w]
+    }
+
+    /// 位置を、高さ `height` の面の一番下へ下ろす (wglMakeCurrent)。
+    ///
+    /// # 契約
+    /// - 後: 縦だけが、面の下から 0 になる @test(positions_keep_their_distance_from_the_top)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: どの高さでも
+    #[flux_rs::spec(fn(&mut Self, u32))]
+    pub fn lower(&mut self, height: u32) {
+        let down = f64::from(height);
+        let [x, _, z] = self.place;
+        self.place = [x, down, z];
+        let [x, _, z, w] = self.single;
+        self.single = [x, narrow(down), z, w];
+    }
 
     /// 位置を動かす (glBitmap)。
     ///
@@ -34,10 +87,10 @@ impl Raster {
     /// 篩型で絞らない: ゲストの渡すどの数でも
     #[flux_rs::spec(fn(&mut Self, [f32; 2]))]
     pub fn advance(&mut self, [right, up]: [f32; 2]) {
-        let [x, y, z] = self.window;
-        self.window = [x + f64::from(right), y + f64::from(up), z];
-        let [x, y, z, w] = self.shown;
-        self.shown = [((x + BIAS) + right) - BIAS, ((y + BIAS) + up) - BIAS, z, w];
+        let [x, down, z] = self.place;
+        self.place = [x + f64::from(right), down - f64::from(up), z];
+        let [x, down, z, w] = self.single;
+        self.single = [((x + BIAS) + right) - BIAS, ((down + BIAS) - up) - BIAS, z, w];
     }
 
     /// 色 `color` に、この位置の霧を掛けた色。
@@ -62,18 +115,26 @@ mod tests {
 
     #[test]
     fn positions_move_in_single_precision() {
-        let mut raster = Raster::START;
+        let mut raster = Raster::at([0.0; 3], 1.0, 4);
         raster.advance([1.5, 0.001]);
-        assert_eq!((raster.window[0], raster.shown[0]), (1.5, 1.5));
         // 40960 の近くの単精度の数の間は 1/256。
-        assert_eq!((raster.shown[1], raster.valid), (0.0, true));
+        assert_eq!((raster.window(4)[0], raster.shown(4), raster.valid), (1.5, [1.5, 0.0, 0.0, 1.0], true));
+    }
+
+    #[test]
+    fn positions_keep_their_distance_from_the_top() {
+        let mut raster = Raster::at([1.0, 2.5, 0.5], 3.0, 4);
+        assert_eq!((raster.window(4), raster.shown(4)), ([1.0, 2.5, 0.5], [1.0, 2.5, 0.5, 3.0]));
+        assert_eq!((raster.window(6), raster.shown(1)), ([1.0, 4.5, 0.5], [1.0, -0.5, 0.5, 3.0]));
+        raster.lower(5);
+        assert_eq!((raster.window(5), raster.shown(7)), ([1.0, 0.0, 0.5], [1.0, 2.0, 0.5, 3.0]));
     }
 
     #[test]
     fn images_take_the_fog_of_the_position() {
         let mut groups = Groups::new(Number::new(1).unwrap().format(), 1, 1);
         groups.fog.color = [1.0; 4];
-        let raster = Raster { eye: -1000.0, ..Raster::START };
+        let raster = Raster { eye: -1000.0, ..Raster::at([0.0; 3], 1.0, 1) };
         assert_eq!(raster.fogged(&groups, [0.5; 4], false), [0.5; 4]);
         groups.enables.switch(Cap::Fog, true);
         assert_eq!(raster.fogged(&groups, [0.5; 4], false), [1.0, 1.0, 1.0, 0.5]);

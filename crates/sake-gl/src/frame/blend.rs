@@ -225,7 +225,7 @@ pub const fn passes(compare: Compare, value: u64, held: u64) -> bool {
     }
 }
 
-/// 窓の画素 (x, y) の、切り捨てる前に足すディザの値。
+/// 左から `x`、面の上から `down` 番目の画素の、切り捨てる前に足すディザの値。
 ///
 /// # 契約
 /// - 後: 4 × 4 の表の値に半分を足して 16 で割った値 (0 より大きく 1 より小さい) @test(dithers_repeat_every_four_pixels)
@@ -233,12 +233,12 @@ pub const fn passes(compare: Compare, value: u64, held: u64) -> bool {
 /// 篩型で絞らない: どの点でも (下の 2 ビットだけを使う)
 #[must_use]
 #[flux_rs::spec(fn(u32, u32) -> f32)]
-pub fn dither(x: u32, y: u32) -> f32 {
-    let row: u32 = match y & 3 {
-        0 => 0x5d7f,
-        1 => 0x91b3,
-        2 => 0x6e4c,
-        _ => 0xa280,
+pub fn dither(x: u32, down: u32) -> f32 {
+    let row: u32 = match down & 3 {
+        0 => 0xa280,
+        1 => 0x6e4c,
+        2 => 0x91b3,
+        _ => 0x5d7f,
     };
     let entry = row >> (x & 3).saturating_mul(4) & 15;
     (f32::from(octet(entry)) + 0.5) / 16.0
@@ -301,6 +301,6 @@ mod tests {
 
     #[test]
     fn dithers_repeat_every_four_pixels() {
-        assert_eq!([dither(0, 0), dither(1, 0), dither(3, 1), dither(4, 7), dither(2, 2)], [15.5, 7.5, 9.5, 0.5, 14.5].map(|value| value / 16.0));
+        assert_eq!([dither(0, 3), dither(1, 3), dither(3, 2), dither(4, 0), dither(2, 1)], [15.5, 7.5, 9.5, 0.5, 14.5].map(|value| value / 16.0));
     }
 }

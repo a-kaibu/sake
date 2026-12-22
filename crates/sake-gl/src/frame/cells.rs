@@ -14,6 +14,9 @@ pub struct Channels {
     bright: bool,
 }
 
+/// 画素の値の、色のビット。32 ビットの画素の上の 8 ビットは色でない。
+const COLOR: u32 = 0x00ff_ffff;
+
 /// `bits` ビットの最も大きい値。
 ///
 /// # 契約
@@ -143,10 +146,22 @@ impl Cells {
         if self.colors.is_empty() { value } else { self.colors.get(index(value)).copied().unwrap_or(0) }
     }
 
+    /// 端数のある番号をディザで消したときの、番号 `value` の画素の値。
+    ///
+    /// # 契約
+    /// - 後: 16 ビットの面では、一つ前の番号の色の上の 8 ビットが下に入る。他は [`Cells::encode`] と同じ @test(uneven_indexes_are_dithered)
+    ///
+    /// 篩型で絞らない: どの番号でも
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, u32) -> u32)]
+    pub fn uneven(&self, value: u32) -> u32 {
+        if self.colors.is_empty() { value } else { value.checked_sub(1).map_or(0, |before| self.encode(before) >> 8) }
+    }
+
     /// 画素の値 `raw` の番号。
     ///
     /// # 契約
-    /// - 後: 番号のまま置く面では同じ値、他は同じ色の初めの番号。パレットに無い色は 0 @test(indexes_become_palette_colors)
+    /// - 後: 番号のまま置く面では同じ値、他は同じ色の初めの番号 (32 ビットの画素の上の 8 ビットは見ない)。パレットに無い色は 0 @test(indexes_become_palette_colors)
     ///
     /// 篩型で絞らない: どの画素の値でも
     #[must_use]
@@ -155,7 +170,7 @@ impl Cells {
         if self.colors.is_empty() {
             return raw;
         }
-        (0..).zip(&self.colors).find(|(_, color)| **color == raw).map_or(0, |(at, _)| at)
+        (0..).zip(&self.colors).find(|(_, color)| **color == raw & COLOR).map_or(0, |(at, _)| at)
     }
 }
 
@@ -188,7 +203,7 @@ mod tests {
         let of = |number, six| Cells::new(format(number), six, &palette);
         assert_eq!([of(9, false), of(17, false), of(23, false), of(23, true), of(29, false)].map(|cells| cells.encode(2)), [0x00a6_caf0, 0x00a6_caf0, 0x531d, 0xa63d, 2]);
         let cells = of(9, false);
-        assert_eq!([cells.encode(4), cells.decode(0x0080_0000), cells.decode(0x0080_0001), of(29, false).decode(3)], [0, 1, 0, 3]);
+        assert_eq!([cells.encode(4), cells.decode(0x1280_0000), cells.decode(0x0080_0001), of(29, false).decode(3)], [0, 1, 0, 3]);
         assert_eq!((of(1, false).encode(2), of(1, true).channels()), (2, Channels::new(format(1))));
     }
 }

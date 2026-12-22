@@ -211,7 +211,7 @@ impl<'a> Brush<'a> {
     #[flux_rs::spec(fn(&mut Self, Paint, Range<u32>, Range<u32>))]
     pub fn put(&mut self, paint: Paint, columns: Range<u32>, rows: Range<u32>) {
         let groups = self.pen.groups();
-        let [_, _, near] = self.raster.window;
+        let [_, _, near] = self.raster.window(0);
         let (color, distance) = match paint {
             Paint::Color(color) => (color, Distance::Window(narrow(near))),
             Paint::Depth(depth) => (self.raster.color, Distance::Fixed(depth)),

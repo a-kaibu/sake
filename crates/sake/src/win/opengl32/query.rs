@@ -10,6 +10,7 @@ use crate::win::Reply;
 use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 
+use super::paint::fitted;
 use super::{Opengl32, needs};
 
 /// 状態を読む関数。
@@ -46,6 +47,22 @@ pub(super) fn ask<T>(ctx: &mut Ctx<'_, '_, Opengl32>, ask: impl FnOnce(&mut Cont
     }
 }
 
+/// 名前 `name` の今の値 (glGet)。
+///
+/// # 契約
+/// - 拒む: 今の文脈が無いか、読めない名前なら `None`
+/// - 後: 今の値。ラスタの位置と色のビット数は、描く先の今の面で決まる @test(sake::guests glshare::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ゲストの渡すどの語でも (知らない語は拒む)
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, u32) -> Option<Vec<Value>>)]
+fn read(ctx: &mut Ctx<'_, '_, Opengl32>, name: u32) -> Option<Vec<Value>> {
+    let thread = ctx.thread();
+    fitted(ctx)?;
+    let look = ctx.dll_mut().stage(thread)?.1.look();
+    ask(ctx, |state| state.get(name, look))
+}
+
 /// `values` のそれぞれを `bytes` にして番地 `at` から並べて書く。値が無ければ何も書かない。
 ///
 /// # 契約
@@ -74,7 +91,7 @@ fn store<const N: usize>(ctx: &mut Ctx<'_, '_, Opengl32>, at: Va, values: Option
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
 fn get_booleans(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |state| state.get(name));
+    let values = read(ctx, name);
     store(ctx, at, values, |value| [u8::from(value.boolean())])
 }
 
@@ -87,7 +104,7 @@ fn get_booleans(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
 fn get_integers(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |state| state.get(name));
+    let values = read(ctx, name);
     store(ctx, at, values, |value| value.integer().to_le_bytes())
 }
 
@@ -100,7 +117,7 @@ fn get_integers(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Resul
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
 fn get_floats(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |state| state.get(name));
+    let values = read(ctx, name);
     store(ctx, at, values, |value| value.float().to_le_bytes())
 }
 
@@ -113,7 +130,7 @@ fn get_floats(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, Va)) -> Result<Reply, End>)]
 fn get_doubles(ctx: &mut Ctx<'_, '_, Opengl32>, (name, at): (u32, Va)) -> Result<Reply, End> {
-    let values = ask(ctx, |state| state.get(name));
+    let values = read(ctx, name);
     store(ctx, at, values, |value| value.double().to_le_bytes())
 }
 

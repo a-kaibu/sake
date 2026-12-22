@@ -15,6 +15,7 @@ use crate::format::{Buffers, Depth, Format, Kind, STENCIL_BITS};
 use crate::frame::cells::{Cells, Channels};
 use crate::names::{Side, StencilOp};
 use crate::number::{index, narrow, wide, word};
+use crate::query::Look;
 use crate::state::{Area, StencilBuffer};
 
 /// 消す・描く・蓄える画素の範囲 (面の中だけ)。
@@ -196,6 +197,21 @@ impl Frame {
         }
     }
 
+    /// 色の面 `plane` の画素 `at` を、端数のある番号をディザで消した番号 `value` にする (glClear)。
+    ///
+    /// # 契約
+    /// - 後: [`Cells::uneven`] の画素の値になる @test(uneven_indexes_are_dithered)
+    /// - 変える: self
+    ///
+    /// 篩型で絞らない: 番号は [`Frame::spot`] の返したもの
+    #[flux_rs::spec(fn(&mut Self, Plane, usize, u32))]
+    fn write_uneven_at(&mut self, plane: Plane, at: usize, value: u32) {
+        let raw = self.cells.uneven(value);
+        if let Some(held) = self.pixels_mut(plane).get_mut(at) {
+            *held = raw;
+        }
+    }
+
     /// 形式。
     ///
     /// # 契約
@@ -215,6 +231,27 @@ impl Frame {
     #[flux_rs::spec(fn(&Self) -> (u32, u32))]
     pub const fn size(&self) -> (u32, u32) {
         (self.width, self.height)
+    }
+
+    /// 状態の答えに出る、この面の様子。
+    ///
+    /// # 契約
+    /// - 後: 高さと、描く先の画素の赤・緑・青のビット数 @test(rows_go_in_and_out)
+    #[must_use]
+    pub const fn look(&self) -> Look {
+        Look { height: self.height, bits: self.channels().bits() }
+    }
+
+    /// 下から `y` 番目の行の、面の上からの番号。
+    ///
+    /// # 契約
+    /// - 後: 一番上の行が 0。面より上の行も 0 @test(rows_go_in_and_out)
+    ///
+    /// 篩型で絞らない: 行は面の中のもの
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, u32) -> u32)]
+    pub const fn down(&self, y: u32) -> u32 {
+        self.height.saturating_sub(y).saturating_sub(1)
     }
 
     /// 全ての画素の範囲。
@@ -504,6 +541,7 @@ mod tests {
     use super::{Bounds, Frame, Plane, cleared_depth, depth_value, fixed_depth, indexed, planes, read_plane};
     use crate::format::{Depth, Format, Number};
     use crate::names::{Side, StencilOp};
+    use crate::query::Look;
     use crate::state::{Area, Groups};
 
     fn format(number: u32) -> Format {
@@ -525,6 +563,7 @@ mod tests {
         assert_eq!((frame.pixels(Plane::Back), frame.line(Plane::Back, 1), frame.line(Plane::Back, 2)), (&[0, 0, 0, 1, 2, 3][..], &[1, 2, 3][..], &[][..]));
         assert_eq!((frame.spot(2, 1), frame.spot(3, 0), frame.row(1, 1, 3), frame.row(1, 1, 4)), (Some(5), None, 4..6, 0..0));
         assert_eq!((frame.format(), frame.size(), frame.alpha_at(0)), (format(7), (3, 2), Some(0)));
+        assert_eq!((frame.look(), [0, 1, 2].map(|y| frame.down(y))), (Look { height: 2, bits: [8; 3] }, [1, 0, 0]));
         let single = Frame::new(format(1), 3, 2);
         assert_eq!((single.pixels(Plane::Back).len(), single.alpha_at(0)), (0, None));
         let mut colored = Frame::new(format(9), 1, 1);

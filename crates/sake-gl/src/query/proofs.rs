@@ -1,6 +1,6 @@
 //! 読む呼び出しの Kani の証明: 知っている語だけに答え、書いた値が決めた個数で返る。
 
-use super::Text;
+use super::{Look, Text};
 use crate::command::{Command, Given, Shape};
 use crate::context::Context;
 use crate::context::proofs::fresh;
@@ -45,7 +45,7 @@ fn gl_query_values() {
         Ok(_) | Err(_) => None,
     };
     assert!(single(context.light(0x4000, 0x1207)) == Some(if value < 0.0 { 1.0 } else { value }.to_bits()));
-    assert!(single(context.get(0xb01)) == Some(value.to_bits()));
-    assert!(matches!(context.get(0xba2).as_deref(), Ok([Value::Int(x), Value::Int(2), Value::Int(3), Value::Int(4)]) if *x == word));
-    assert!(context.get(0xb0a) == Err(GlError::InvalidEnum));
+    assert!(single(context.get(0xb01, Look { height: 4, bits: [8; 3] })) == Some(value.to_bits()));
+    assert!(matches!(context.get(0xba2, Look { height: 4, bits: [8; 3] }).as_deref(), Ok([Value::Int(x), Value::Int(2), Value::Int(3), Value::Int(4)]) if *x == word));
+    assert!(context.get(0xb0a, Look { height: 4, bits: [8; 3] }) == Err(GlError::InvalidEnum));
 }

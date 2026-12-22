@@ -88,13 +88,15 @@ impl Frame {
     /// 篩型で絞らない: 行は [`Frame::row`] の返したもの
     #[flux_rs::spec(fn(&mut Self, &Groups, u32, u32, &core::ops::Range<usize>))]
     fn clear_color(&mut self, groups: &Groups, y: u32, left: u32, row: &core::ops::Range<usize>) {
-        let (format, state) = (self.format, &groups.color);
+        let (format, state, down) = (self.format, &groups.color, self.down(y));
         let clearing = Clearing::new(groups, format, self.channels());
         for plane in planes(format, state.draw) {
             if indexed(format) {
-                let (value, mask) = (index_word(f64::from(state.clear_index)), state.index_mask & format.index_mask());
-                for at in row.clone() {
-                    self.write_index_at(*plane, at, value, mask);
+                let mask = state.index_mask & format.index_mask();
+                let uneven = clearing.dithered && state.clear_index.fract() != 0.0 && mask == format.index_mask();
+                for (at, x) in row.clone().zip(left..) {
+                    let value = clearing.index(state.clear_index, x, down) & format.index_mask();
+                    if uneven { self.write_uneven_at(*plane, at, value) } else { self.write_index_at(*plane, at, value, mask) }
                 }
                 continue;
             }
@@ -102,14 +104,14 @@ impl Frame {
             let Some(pixels) = self.pixels_mut(*plane).get_mut(row.clone()) else { continue };
             let [red, green, blue, _] = state.mask.map(|mask| if mask != 0 { u8::MAX } else { 0 });
             for (held, x) in pixels.iter_mut().zip(left..) {
-                let ([old_red, old_green, old_blue], [new_red, new_green, new_blue]) = (channels.unpack(*held), clearing.colors(x, y));
+                let ([old_red, old_green, old_blue], [new_red, new_green, new_blue]) = (channels.unpack(*held), clearing.colors(x, down));
                 *held = channels.pack([old_red & !red | new_red & red, old_green & !green | new_green & green, old_blue & !blue | new_blue & blue]);
             }
         }
         let [_, _, _, mask] = state.mask;
         if mask != 0 && !planes(format, state.draw).is_empty() && let Some(pixels) = self.alpha.get_mut(row.clone()) {
             for (held, x) in pixels.iter_mut().zip(left..) {
-                *held = clearing.alpha(x, y);
+                *held = clearing.alpha(x, down);
             }
         }
     }
@@ -139,30 +141,41 @@ impl Clearing {
         Clearing { color: groups.color.clear, bits, dithered, half: if format.color == Color::Bits24 { 0.0 } else { 0.5 } }
     }
 
-    /// 窓の画素 (x, y) の赤・緑・青。
+    /// 左から `x`、面の上から `down` 番目の画素の赤・緑・青。
     ///
     /// # 契約
     /// - 後: 最も大きい値を掛け、ディザの値か半分を足して切り捨てた成分 @test(dithered_clears_vary_by_pixel)
     ///
     /// 篩型で絞らない: どの画素でも
     #[flux_rs::spec(fn(&Self, u32, u32) -> [u8; 3])]
-    fn colors(&self, x: u32, y: u32) -> [u8; 3] {
+    fn colors(&self, x: u32, down: u32) -> [u8; 3] {
         let ([red, green, blue, _], [red_bits, green_bits, blue_bits]) = (self.color, self.bits);
-        let add = if self.dithered { dither(x, y) } else { self.half };
+        let add = if self.dithered { dither(x, down) } else { self.half };
         let one = |value: f32, bits: u8| byte(value * f32::from(largest(bits)) + add);
         [one(red, red_bits), one(green, green_bits), one(blue, blue_bits)]
     }
 
-    /// 窓の画素 (x, y) のアルファ。
+    /// 左から `x`、面の上から `down` 番目の画素の、消す番号 `index` の整数の番号。
+    ///
+    /// # 契約
+    /// - 後: ディザの値か半分を足して切り捨てた番号 @test(uneven_indexes_are_dithered)
+    ///
+    /// 篩型で絞らない: どの画素でも
+    #[flux_rs::spec(fn(&Self, f32, u32, u32) -> u32)]
+    fn index(&self, index: f32, x: u32, down: u32) -> u32 {
+        index_word(f64::from(index + if self.dithered { dither(x, down) } else { 0.5 }))
+    }
+
+    /// 左から `x`、面の上から `down` 番目の画素のアルファ。
     ///
     /// # 契約
     /// - 後: 255 倍して、ディザの値があれば足し、切り捨てた値 @test(clears_respect_the_masks)
     ///
     /// 篩型で絞らない: どの画素でも
     #[flux_rs::spec(fn(&Self, u32, u32) -> u8)]
-    fn alpha(&self, x: u32, y: u32) -> u8 {
+    fn alpha(&self, x: u32, down: u32) -> u8 {
         let [_, _, _, alpha] = self.color;
-        byte(alpha * 255.0 + if self.dithered { dither(x, y) } else { 0.0 })
+        byte(alpha * 255.0 + if self.dithered { dither(x, down) } else { 0.0 })
     }
 }
 
@@ -172,6 +185,7 @@ mod tests {
     use crate::enable::Cap;
     use crate::error::GlError;
     use crate::format::Number;
+    use crate::frame::cells::Cells;
     use crate::frame::{Frame, Plane};
     use crate::state::{Area, Groups};
 
@@ -210,6 +224,22 @@ mod tests {
         index.front.fill(3);
         index.clear(&groups, Buffers::new(COLOR).unwrap());
         assert_eq!(index.line(Plane::Front, 1), [0x43; 4]);
+    }
+
+    #[test]
+    fn uneven_indexes_are_dithered() {
+        let clear = |number: u32, index: f32, mask: u32, dithered: bool| {
+            let (mut frame, mut groups) = start(number);
+            frame.dress(Cells::new(frame.format(), false, &[[0; 3], [0x80, 0, 0], [0, 0x80, 0], [0x80, 0x80, 0]]));
+            (groups.color.clear_index, groups.color.index_mask) = (index, mask);
+            groups.enables.switch(Cap::Dither, dithered);
+            frame.clear(&groups, Buffers::new(COLOR).unwrap());
+            [0, 1].map(|y| frame.line(Plane::Front, y).to_vec())
+        };
+        assert_eq!([clear(29, 2.25, 0xff, true), clear(29, 2.25, 0xff, false), clear(29, 255.75, 0xff, false)], [[vec![3, 2, 3, 2], vec![2; 4]], [vec![2; 4], vec![2; 4]], [vec![0; 4], vec![0; 4]]]);
+        // 32 ビットの面はディザを受けず、16 ビットの面には一つ前の番号の色の上の 8 ビットが入る。
+        assert_eq!([clear(9, 2.5, 0xff, true), clear(23, 2.25, 0xff, true)], [[vec![0x0080_8000; 4], vec![0x0080_8000; 4]], [vec![1, 0x3c, 1, 0x3c], vec![0x3c; 4]]]);
+        assert_eq!([clear(23, 2.0, 0xff, true), clear(23, 2.25, 3, true)], [[vec![0x1e0; 4], vec![0x1e0; 4]], [vec![0x3de0, 0x1e0, 0x3de0, 0x1e0], vec![0x1e0; 4]]]);
     }
 
     #[test]

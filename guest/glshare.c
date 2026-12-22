@@ -278,6 +278,10 @@ static void rebinding(void) {
     grown(high, 3, 9);
     line("rebind.copied", (DWORD)wglCopyContext(context, copy, 1));
     position("rebind.taller");
+    grown(high, 4, 5);
+    wglMakeCurrent(high, wglCreateContext(high));
+    where("rebind.fresh");
+    wglMakeCurrent(high, context);
     nudge(0.0f, -20.0f);
     position("rebind.below");
     wglMakeCurrent(NULL, NULL);

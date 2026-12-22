@@ -197,7 +197,7 @@ impl<'a> Pen<'a> {
     #[flux_rs::spec(fn(&mut Self, usize, &Fragment))]
     fn write_index(&mut self, at: usize, fragment: &Fragment) {
         let [index, ..] = fragment.color;
-        let index = if fragment.rounding == Rounding::Span && self.groups.enables.has(Cap::Dither) { index + dither(fragment.x, fragment.y) } else { index };
+        let index = if fragment.rounding == Rounding::Span && self.groups.enables.has(Cap::Dither) { index + dither(fragment.x, self.frame.down(fragment.y)) } else { index };
         let (value, whole) = (index_word(f64::from(index)), self.frame.format.index_mask());
         for plane in self.planes {
             let value = if self.groups.enables.has(Cap::IndexLogicOp) { logic(self.groups.color.logic, value, self.frame.index_at(*plane, at)) } else { value };
@@ -220,7 +220,7 @@ impl<'a> Pen<'a> {
         let bits = [red_bits, green_bits, blue_bits, held_alpha.map_or(0, |_| 8)];
         let state = &self.groups.color;
         let small = red_bits < 8;
-        let threshold = (small && self.groups.enables.has(Cap::Dither)).then(|| dither(fragment.x, fragment.y));
+        let threshold = (small && self.groups.enables.has(Cap::Dither)).then(|| dither(fragment.x, self.frame.down(fragment.y)));
         let written = state.mask.map(|mask| mask != 0);
         let storing = Storing { rounding: fragment.rounding, threshold, color: self.frame.format.color, whole: written == [true; 4] };
         let drawn = (!self.groups.enables.has(Cap::Blend)).then(|| storing.stored(color, bits));

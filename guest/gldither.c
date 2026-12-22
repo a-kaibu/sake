@@ -18,7 +18,7 @@ static void wipe(const char *name, float value, const BYTE *pixels, int pitch) {
 }
 
 static void run(const char *name, int bits, BOOL is_565, int index) {
-    static const float values[] = {0.0f, 0.25f, 0.5f, 1.0f, 2.25f, 2.75f, 3.0f, 9.0f, 17.0f, 254.5f, 255.0f, 255.75f, 256.0f, -0.25f, -1.0f};
+    static const float values[] = {0.0f, 0.25f, 0.5f, 1.0f, 2.25f, 2.75f, 3.0f, 9.0f, 17.0f, 4.5f, 7.25f, 8.5f, 9.5f, 17.5f, 18.5f, 19.5f, 20.5f, 254.5f, 255.0f, 255.75f, 256.0f, -0.25f, -1.0f};
     static const BYTE image[WIDTH * HEIGHT] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 254, 255};
     HBITMAP bitmap;
     BYTE *pixels;

@@ -182,7 +182,7 @@ impl Opengl32 {
             Some(frame) if frame.size() != (width, height) => frame.resize(width, height),
             Some(_) => {}
             None => {
-                self.surfaces.insert(target, Box::new(Frame::new(format, width, height)));
+                self.surfaces.insert(target, Frame::new(format, width, height));
             }
         }
     }
@@ -205,7 +205,7 @@ impl Opengl32 {
     /// - 拒む: 文脈を今のものにしたことの無い描く先なら `None`
     /// - 後: 描く先の面 @test(sake::guests glshare::the_default_host_matches_windows)
     pub(super) fn surface(&self, target: Target) -> Option<&Frame> {
-        self.surfaces.get(&target).map(|frame| &**frame)
+        self.surfaces.get(&target)
     }
 
     /// スレッド `thread` の、今の文脈を付けた DC と描く先と、その形式。
@@ -287,7 +287,7 @@ impl Opengl32 {
     ///
     /// # 契約
     /// - 拒む: ウィンドウの文脈をメモリ DC で使う (とその逆の) ことは測っていないので `End`
-    /// - 後: つなげたら 1。NULL の文脈は、今の文脈を外して 1 (外すものが無く DC も NULL なら 0 と ERROR_INVALID_HANDLE)。DC か文脈でないハンドルは ERROR_INVALID_HANDLE、別のスレッドの今の文脈は ERROR_BUSY、形式が違えば ERROR_INVALID_PIXEL_FORMAT で 0 になり、今の文脈も外れる。消した DC は ERROR_TRANSFORM_NOT_SUPPORTED で 0 になり、今の文脈は残る @test(sake::guests wglctx::the_default_host_matches_windows)
+    /// - 後: つなげたら 1 で、ラスタの位置の縦は面の一番下へ戻る。NULL の文脈は、今の文脈を外して 1 (外すものが無く DC も NULL なら 0 と ERROR_INVALID_HANDLE)。DC か文脈でないハンドルは ERROR_INVALID_HANDLE、別のスレッドの今の文脈は ERROR_BUSY、形式が違えば ERROR_INVALID_PIXEL_FORMAT で 0 になり、今の文脈も外れる。消した DC は ERROR_TRANSFORM_NOT_SUPPORTED で 0 になり、今の文脈は残る @test(sake::guests wglctx::the_default_host_matches_windows)
     /// - 変える: self
     /// - 失敗: 変えうる self — 今の文脈を外した後で止まる
     fn make_current(&mut self, thread: ThreadId, dc: Hgdi, aim: Aim, context: Hglrc) -> Result<Answer, End> {
@@ -312,7 +312,9 @@ impl Opengl32 {
         };
         if let Some(held) = held {
             let format = held.format.format();
-            held.state.get_or_insert_with(|| Box::new(Context::new(format, width, height)));
+            // ラスタの位置は、面が前に使われたときの高さの一番下へ戻る。
+            let (_, before) = self.surfaces.get(&target).map_or((width, height), Frame::size);
+            held.state.get_or_insert_with(|| Box::new(Context::new(format, width, height))).groups.current.raster.lower(before);
         }
         if let Some(number) = chosen {
             self.fit(target, number, (width, height));

@@ -9,7 +9,6 @@ use sake_gl::frame::read::{Overlap, Reader};
 use sake_gl::image::{Direction, Image, Packing, Piece, PixelFormat};
 use sake_gl::number::{index, truncated, word};
 use sake_gl::pixel::Store;
-use sake_gl::raster::Raster;
 use sake_gl::transfer::Change;
 
 use crate::end::End;
@@ -20,7 +19,7 @@ use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 
 use super::Opengl32;
-use super::paint::{Touch, checked, on_surface};
+use super::paint::{Touch, checked, fitted, on_surface};
 
 /// 画像を出し入れする関数。
 pub static APIS: [Api; 3] = [
@@ -138,19 +137,33 @@ fn gl_read_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (x, y, width, height, format,
     done
 }
 
-/// 今の文脈の、画像を描く所: ラスタの位置と、画素の拡大と、面の書ける範囲。
+/// 画像を描く所。
+struct Spot {
+    /// ラスタの位置の、窓の座標。
+    window: [f64; 3],
+    /// ラスタの位置の、単精度の窓の座標と切り取りの w。
+    shown: [f32; 4],
+    /// 画素の拡大。
+    zoom: [f32; 2],
+    /// 面の書ける範囲。
+    bounds: Bounds,
+}
+
+/// 今の文脈の、画像を描く所。
 ///
 /// # 契約
 /// - 拒む: 今の文脈が無いか、ラスタの位置が使えなければ `None`
 /// - 後: 今の状態の値 @test(sake::guests gldib::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 拡大はゲストの渡したどの値でも
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>) -> Option<(Raster, [f32; 2], Bounds)>)]
-fn brushed(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Raster, [f32; 2], Bounds)> {
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>) -> Option<Spot>)]
+fn brushed(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<Spot> {
     let thread = ctx.thread();
+    fitted(ctx)?;
     let (context, frame) = ctx.dll_mut().stage(thread)?;
     let raster = context.groups.current.raster;
-    raster.valid.then(|| (raster, context.groups.transfer.zoom, writable(frame, &context.groups)))
+    let (_, height) = frame.size();
+    raster.valid.then(|| Spot { window: raster.window(height), shown: raster.shown(height), zoom: context.groups.transfer.zoom, bounds: writable(frame, &context.groups) })
 }
 
 /// 読んだ行: 行の番号、バイト、初めの画素のビット。
@@ -194,8 +207,7 @@ fn image_rows(ctx: &mut Ctx<'_, '_, Opengl32>, image: &Image, store: &Store, sta
 fn gl_draw_pixels(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, format, kind, from): (i32, i32, u32, u32, Va)) -> Result<Reply, End> {
     let done = Ok(Reply::Return(0));
     let Some((image, store)) = checked(ctx, |context| Ok((Image::new([width, height], format, kind, Direction::Draw, context.format.kind)?, context.unpack))) else { return done };
-    let Some((raster, zoom, bounds)) = brushed(ctx) else { return done };
-    let [x, y, _] = raster.window;
+    let Some(Spot { window: [x, y, _], zoom, bounds, .. }) = brushed(ctx) else { return done };
     let stamp = Stamp::new([x, y], zoom, image.format == PixelFormat::DepthComponent, bounds);
     let (rows, stopped) = image_rows(ctx, &image, &store, &stamp, from)?;
     on_surface(ctx, "glDrawPixels", Touch::Draw, |context, frame| {
@@ -222,8 +234,7 @@ fn gl_bitmap(ctx: &mut Ctx<'_, '_, Opengl32>, (width, height, left, bottom, righ
     let done = Ok(Reply::Return(0));
     let size = |side: i32| u32::try_from(side).map_err(|_| GlError::InvalidValue);
     let Some((image, store)) = checked(ctx, |context| Ok((Image { width: size(width)?, height: size(height)?, format: PixelFormat::ColorIndex, packing: Packing::Bits }, context.unpack))) else { return done };
-    let Some((raster, _, bounds)) = brushed(ctx) else { return done };
-    let [x, y, ..] = raster.shown;
+    let Some(Spot { shown: [x, y, ..], bounds, .. }) = brushed(ctx) else { return done };
     let stamp = Stamp::plain([(x - left).floor(), (y - bottom).floor()].map(truncated), bounds);
     let (rows, stopped) = image_rows(ctx, &image, &store, &stamp, from)?;
     if let Some(reply) = stopped {

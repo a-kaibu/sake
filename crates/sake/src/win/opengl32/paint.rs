@@ -67,6 +67,24 @@ fn rows(context: &Context, frame: &Frame, touch: Touch) -> (Range<u32>, Range<u3
     (if whole { 0..frame.bounds().top } else { written.clone() }, written)
 }
 
+/// 今の文脈の描く先の面を、DC の今の大きさと画素の置き方に合わせる。
+///
+/// # 契約
+/// - 拒む: 今の文脈が無ければ `None`
+/// - 後: 今の文脈を付けた DC と描く先。大きさは変わりうるので、面を使う前に毎回合わせる @test(sake::guests glshare::the_default_host_matches_windows)
+/// - 変える: ctx
+pub(super) fn fitted(ctx: &mut Ctx<'_, '_, Opengl32>) -> Option<(Hgdi, Target)> {
+    let thread = ctx.thread();
+    let (dc, target, number) = ctx.dll().aimed(thread)?;
+    if let Aim::Live { size, .. } = needs::aim(ctx, dc.0) {
+        ctx.dll_mut().fit(target, number, size);
+    }
+    let cells = needs::cells(ctx, dc, number.format());
+    let (_, frame) = ctx.dll_mut().stage(thread)?;
+    frame.dress(cells);
+    Some((dc, target))
+}
+
 /// 今の文脈と、描く先の面に `draw` を行う。
 ///
 /// # 契約
@@ -76,17 +94,11 @@ fn rows(context: &Context, frame: &Frame, touch: Touch) -> (Range<u32>, Range<u3
 /// - 失敗: 変えうる ctx — 描く先を読み書きする途中で止まる
 pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, touch: Touch, draw: impl FnOnce(&mut Context, &mut Frame) -> R) -> Result<Option<R>, End> {
     let thread = ctx.thread();
-    let Some((dc, target, number)) = ctx.dll().aimed(thread) else { return Ok(None) };
-    // ウィンドウの大きさは変わりうるので、描くたびに面を合わせる。
-    if let Aim::Live { size, .. } = needs::aim(ctx, dc.0) {
-        ctx.dll_mut().fit(target, number, size);
-    }
-    let cells = needs::cells(ctx, dc, number.format());
+    let Some((dc, target)) = fitted(ctx) else { return Ok(None) };
     let Some((context, frame)) = ctx.dll_mut().stage(thread) else { return Ok(None) };
     let (read, written) = rows(context, frame, touch);
     let held = if read.is_empty() { Vec::new() } else { needs::target_rows(ctx, api, dc, read.clone())? };
     let Some((context, frame)) = ctx.dll_mut().stage(thread) else { return Ok(None) };
-    frame.dress(cells);
     // 描く先に無い行 (見えていないウィンドウ) は 0 と読める。
     for (y, row) in read.zip(held.into_iter().map(Some).chain(core::iter::repeat(None))) {
         let line = frame.line_mut(Plane::Front, y);
