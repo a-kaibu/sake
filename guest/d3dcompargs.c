@@ -16,6 +16,8 @@ IMPORT DWORD WINAPI D3DCompileFromFile(const WCHAR *name, const void *defines, c
 
 /* é の付いた名前。 */
 static const WCHAR ACCENT[] = {0xE9, '.', 'h', 0};
+/* é の付いた名前で、前処理が誤りを見つけるファイル。 */
+static const WCHAR ACCENT_EARLY[] = {0xE9, '.', 'f', 0};
 
 /* 一つの呼び出しの引数。`outs` の 1 は容器、2 は誤りの文の出力先を渡す。 */
 typedef struct {
@@ -64,6 +66,11 @@ static const Row ROWS[] = {
     {"effect all", PIXEL, NULL, NULL, NULL, "main", "ps_4_0", 0, 0xFFFFFFFF, 3},
     {"named", "x", "a.hlsl", NULL, NULL, "main", "ps_4_0", 0, 0, 3},
     {"named, placed", "x", "C:\\q\\..\\a.hlsl", NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"named, accent", "x", "\xe9.hlsl", NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"named, accent, early", "\n #bogus\nx", "\xe9.hlsl", NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"named, accent, raised", "#error a\n#line 3 \"\xe9.b\"\n#error b\nx y z;", "\xe9.hlsl", NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"named, accent, late", "float4 main() : SV_Target { float a; return a; }", "\xe9.hlsl", NULL, NULL, "main", "ps_4_0", 0, 0, 3},
+    {"named, accent, warned", "float4 main(int a : A) : SV_Target { return float4(1,1,1,1).xy.xyxy + (float2)a.xxxx.xxxx.x; }", "\xe9.hlsl", NULL, NULL, "main", "ps_4_0", 0, 0, 3},
     {"empty name", "x", "", NULL, NULL, "main", "ps_4_0", 0, 0, 3},
     {"empty source", "", NULL, NULL, NULL, "main", "ps_4_0", 0, 0, 3},
     {"empty defines", PIXEL, NULL, NONE, NULL, "main", "ps_4_0", 0, 0, 3},
@@ -491,6 +498,7 @@ static void files(void) {
     filed("file, include, handler", L"sub\\with.hlsl", &handler, "main", "ps_4_0", 0, 3);
     filed("file, no start", L"good.hlsl", NULL, NULL, "ps_4_0", 0, 3);
     filed("file, accent", ACCENT, NULL, "main", "ps_4_0", 0, 3);
+    filed("file, accent, early", ACCENT_EARLY, NULL, "main", "ps_4_0", 0, 3);
     filed("file, no code", L"good.hlsl", NULL, "main", "ps_4_0", 0, 2);
     filed("file, no errors", L"good.hlsl", NULL, "main", "ps_4_0", 0, 1);
     filed("file, bad flags", L"good.hlsl", NULL, "main", "ps_4_0", 0x40, 3);
@@ -538,6 +546,7 @@ void entry(void) {
     CreateDirectoryA("sub", NULL);
     place("good.hlsl", PIXEL);
     place("\351.h", "\nx y z;\n");
+    place("\351.f", "\n #bogus\nx y z;\n");
     place("empty.hlsl", "");
     place("wrong.hlsl", "\nx y z;\n");
     place("def.h", "#define Q 5\n");
@@ -568,6 +577,7 @@ void entry(void) {
     effects();
     DeleteFileA("good.hlsl");
     DeleteFileA("\351.h");
+    DeleteFileA("\351.f");
     DeleteFileA("empty.hlsl");
     DeleteFileA("wrong.hlsl");
     DeleteFileA("def.h");
