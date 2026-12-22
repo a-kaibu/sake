@@ -13,7 +13,8 @@ use crate::win::user32::menu::insert::{is_bar, new_item};
 use crate::win::user32::menu::state::locate;
 
 /// メニューを作る・項目を足し替える関数。
-pub static APIS: [Api; 4] = [
+pub static APIS: [Api; 5] = [
+    api!(User32, "DestroyMenu", destroy_menu),
     api!(User32, "CreateMenu", create_menu, crate::win::api::FirstUse::CALLED),
     api!(User32, "CreatePopupMenu", create_popup_menu, crate::win::api::FirstUse::CALLED),
     api!(User32, "InsertMenuA", insert_menu_a, crate::win::api::FirstUse::CALLED),
@@ -61,6 +62,69 @@ fn create_popup_menu(ctx: &mut Ctx<'_, '_, User>, (): ()) -> Result<Reply, End> 
     create(ctx)
 }
 
+/// DestroyMenu の壊し方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Ending {
+    /// ウィンドウのメニュー: 項目を行に残して壊す。
+    KeepsRow,
+    /// 他のメニュー: 何も残さずに壊す。
+    Gone,
+}
+
+/// システムメニューか `system`、他のメニューのサブメニューか `submenu`、ウィンドウのメニューか `bar` のメニューの壊し方。
+///
+/// # 契約
+/// - 拒む: システムメニューと、他のメニューのサブメニュー (壊した後の項目の振る舞いを Windows で測っていない) は、その場合 @kani(user_destroyed_menu_ending)
+/// - 後: ウィンドウのメニューなら [`Ending::KeepsRow`]、他は [`Ending::Gone`] @kani(user_destroyed_menu_ending) @test(sake::guests formbar::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 三つの真偽のどの組でも (場合を分けるだけ)
+#[flux_rs::spec(fn(bool, bool, bool) -> Result<Ending, User32Case>)]
+pub(super) const fn ending(system: bool, submenu: bool, bar: bool) -> Result<Ending, User32Case> {
+    match (system, submenu, bar) {
+        (true, _, _) => Err(User32Case::DestroySystemMenu),
+        (false, true, _) => Err(User32Case::DestroySubmenu),
+        (false, false, true) => Ok(Ending::KeepsRow),
+        (false, false, false) => Ok(Ending::Gone),
+    }
+}
+
+/// メニュー `menu` を DestroyMenu が壊すときの [`ending`]。
+///
+/// # 契約
+/// - 拒む: [`ending`] の拒むメニュー
+/// - 後: `menu` の壊し方 @test(destroying_a_system_menu_or_a_submenu_is_refused)
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, u32) -> Result<Ending, User32Case>)]
+pub(super) fn ending_of(user: &User, menu: u32) -> Result<Ending, User32Case> {
+    let mut system = false;
+    let mut bar = false;
+    for window in user.windows.values() {
+        system |= window.system_menu == Some(menu);
+        bar |= window.menu.as_ref().is_some_and(|placed| placed.handle == menu);
+    }
+    ending(system, user.menus.is_submenu(menu), bar)
+}
+
+/// # 契約
+/// - 拒む: [`ending_of`] の拒むメニュー、kome の失敗なら `End`
+/// - 後: メニューとサブメニューを (入れ子まで) 壊して TRUE。ウィンドウのメニューでも壊し、GetMenu は壊したハンドルを返し、行は [`crate::win::user32::menu::Menus::destroy_attached`] のとおり残る (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests vclform::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる。メニューは変えない
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
+fn destroy_menu(ctx: &mut Ctx<'_, '_, User>, (menu,): (u32,)) -> Result<Reply, End> {
+    if ctx.dll().menus.get(menu).is_none() {
+        return ctx.fail(WinError::INVALID_MENU_HANDLE, FALSE);
+    }
+    match ending_of(ctx.dll(), menu).map_err(|case| unsupported("DestroyMenu", case))? {
+        Ending::KeepsRow => ctx.dll_mut().menus.destroy_attached(menu),
+        Ending::Gone => ctx.dll_mut().menus.destroy(menu),
+    }
+    Ok(Reply::Return(TRUE))
+}
+
 /// # 契約
 /// - 拒む: [`new_item`] と [`locate`] の拒むもの、ウィンドウのメニューの行へ足すこと、kome の失敗なら `End`
 /// - 後: 番号の項目の前か位置の前に (無ければ渡したメニューの最後に) [`new_item`] の項目を足して TRUE (最後のエラーは変えない)。メニューでなければ ERROR_INVALID_MENU_HANDLE で FALSE @test(sake::guests menuedit::the_default_host_matches_windows)
@@ -82,7 +146,7 @@ fn insert_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags, id, name): (u3
         return Err(unsupported(API, User32Case::InsertIntoMenuBar));
     }
     let entry = new_item(ctx, API, flags & !MF_BYPOSITION, id, name)?;
-    ctx.dll_mut().menus.insert_item(owner, index, entry).ok_or(unsupported(API, User32Case::DestroyedMenu))?;
+    ctx.dll_mut().menus.insert_item(owner, index, entry).map_err(|case| unsupported(API, case))?;
     Ok(Reply::Return(TRUE))
 }
 
@@ -114,6 +178,6 @@ fn modify_menu_a(ctx: &mut Ctx<'_, '_, User>, (menu, item, flags, id, name): (u3
     if ctx.dll().menus.get(owner).and_then(|menu| menu.items.get(index)).is_some_and(|before| matches!(before.target, Target::Linked { .. })) {
         return Err(unsupported(API, User32Case::ModifyLinkedItem));
     }
-    ctx.dll_mut().menus.replace_item(owner, index, entry).ok_or(unsupported(API, User32Case::DestroyedMenu))?;
+    ctx.dll_mut().menus.replace_item(owner, index, entry).map_err(|case| unsupported(API, case))?;
     Ok(Reply::Return(TRUE))
 }
