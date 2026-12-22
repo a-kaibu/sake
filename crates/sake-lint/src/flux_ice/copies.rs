@@ -223,7 +223,7 @@ pub(super) fn numbered(repo: &mut crate::Repo) {
 
 #[cfg(test)]
 mod tests {
-    use super::{CLONED, FOLDED, NUMBERED, RANGED, SKIPPED, SLICED, SPREAD, check};
+    use super::{CLONED, FOLDED, NUMBERED, RANGED, SKIPPED, SLICED, check};
     use crate::Report;
 
     #[test]
@@ -233,7 +233,7 @@ mod tests {
             check("sample.rs", text, &mut report);
             report.findings.len()
         };
-        for broken in [CLONED, FOLDED, NUMBERED, RANGED, SKIPPED, SLICED, SPREAD] {
+        for broken in [CLONED, FOLDED, NUMBERED, RANGED, SKIPPED, SLICED] {
             assert_eq!(count(broken), 1, "{broken}");
         }
         assert_eq!(count(&CLONED.replace("Clone, ", "Clone, Copy, ")), 0);
@@ -242,7 +242,8 @@ mod tests {
         assert_eq!(count(&SKIPPED.replace(".skip(1)", "")), 0);
         assert_eq!(count(&FOLDED.replace(".filter(|(a, _)| *a != 0)", "")), 0);
         assert_eq!(count(&RANGED.replace(".fold(0, |sum, mm| sum | mm)", ".count()")), 0);
-        assert_eq!(count(&SPREAD.replace(".filter(|key| key.known())", "")), 0);
+        assert_eq!(count(super::SPREAD), 1);
+        assert_eq!(count(&super::SPREAD.replace(".filter(|key| key.known())", "")), 0);
         assert_eq!(count("fn ok() { written.filter(|(_, flags)| *flags == 1).map(|(lazy, _)| lazy) }"), 0);
         assert_eq!(count("#[flux_rs::spec(fn([u32; 7], [u8; _]))]\nfn ok(a: [u32; 7], b: [u8; LEN]) {}"), 0);
         assert_eq!(count(&SLICED.replace("[0xCC, 0xCC]", "past")), 0);
