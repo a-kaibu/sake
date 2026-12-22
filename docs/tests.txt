@@ -1391,6 +1391,8 @@ sake::guests critsecex::any_working_host_matches_windows
 sake::guests critsecex::the_default_host_matches_windows
 sake::guests crt::any_working_host_matches_windows
 sake::guests crt::the_default_host_matches_windows
+sake::guests crtexcept::any_working_host_matches_windows
+sake::guests crtexcept::the_default_host_matches_windows
 sake::guests crtstart::any_working_host_matches_windows
 sake::guests crtstart::the_default_host_matches_windows
 sake::guests crtthread::any_working_host_matches_windows
@@ -1418,6 +1420,12 @@ sake::guests cursor8::the_default_host_matches_windows
 sake::guests cursor::any_working_host_matches_windows
 sake::guests cursor::the_default_host_matches_windows
 sake::guests cursorinfo_matches_japanese_windows
+sake::guests cxx::any_working_host_matches_windows
+sake::guests cxx::the_default_host_matches_windows
+sake::guests cxxasync::any_working_host_matches_windows
+sake::guests cxxasync::the_default_host_matches_windows
+sake::guests cxxescape::any_working_host_matches_windows
+sake::guests cxxescape::the_default_host_matches_windows
 sake::guests d2derriid::any_working_host_matches_windows
 sake::guests d2derriid::the_default_host_matches_windows
 sake::guests d2derrlevel::any_working_host_matches_windows
@@ -2403,6 +2411,8 @@ sake::guests procid::any_working_host_matches_windows
 sake::guests procid::the_default_host_matches_windows
 sake::guests profile::any_working_host_matches_windows
 sake::guests profile::the_default_host_matches_windows
+sake::guests purecall::any_working_host_matches_windows
+sake::guests purecall::the_default_host_matches_windows
 sake::guests qliebars::any_working_host_matches_windows
 sake::guests qliebars::the_default_host_matches_windows
 sake::guests qlieconf::any_working_host_matches_windows

@@ -1,0 +1,15 @@
+type=0x00000000
+code=0xc0000002
+flags=0x00000001
+params=0x00000000
+caught
+type=0x00000001
+code=0xc0000002
+flags=0x00000001
+params=0x00000000
+caught
+type=0x00000002
+code=0xc0000002
+flags=0x00000001
+params=0x00000000
+caught
