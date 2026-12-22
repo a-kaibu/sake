@@ -1,0 +1,20 @@
+// guest/graybar.c の資源: 普通・灰色・無効・両方の印の項目と、灰色・無効のポップアップを最上段に持つメニューの行。
+#pragma code_page(65001)
+
+LANGUAGE 0, 0
+GRAYBAR MENU
+BEGIN
+    MENUITEM "Top", 10
+    MENUITEM "Gray", 11, GRAYED
+    MENUITEM "Off", 12, INACTIVE
+    MENUITEM "Both", 13, GRAYED, INACTIVE
+    POPUP "Shut", GRAYED
+    BEGIN
+        MENUITEM "Inside", 30
+        MENUITEM "Within", 31, INACTIVE
+    END
+    POPUP "Idle", INACTIVE
+    BEGIN
+        MENUITEM "Deep", 40, GRAYED, INACTIVE
+    END
+END

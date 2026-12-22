@@ -175,13 +175,13 @@ void entry(void) {
     logging = 1;
     ime = default_window("default", tried);
     default_window("default.null", NULL);
-    default_window("default.missing", (HWND)0x00DEAD00);
+    default_window("default.missing", (HWND)0x0000FFFE);
     enable("disable.again", tried, FALSE);
     enable("enable", tried, TRUE);
     enable("enable.again", tried, TRUE);
     enable("enable.null", NULL, TRUE);
     enable("disable.null", NULL, FALSE);
-    enable("enable.missing", (HWND)0x00DEAD00, TRUE);
+    enable("enable.missing", (HWND)0x0000FFFE, TRUE);
     SetLastError(MARK);
     context = ImmGetContext(tried);
     value("context.null", context == NULL);

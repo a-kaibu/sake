@@ -70,6 +70,8 @@ pub struct Guest {
     /// コンソールの無い実行ファイル。
     #[serde(default)]
     pub gui: bool,
+    /// 求める Windows の版 (サブシステムの版。無ければ 6.0)。枠の太さなどはこの版で変わる。
+    pub windows: Option<String>,
     /// 実行ファイルの export (lld-link の引数)。
     #[serde(default)]
     pub exports: Vec<String>,
@@ -213,9 +215,8 @@ pub fn executable(guest: &Path, out: &Path, libs: &[PathBuf], entry: &Guest) -> 
     objects.extend(resources(guest, out, name)?);
     let exe = out.join(format!("{name}.exe"));
     let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
-    if entry.gui {
-        extra.push("/subsystem:windows");
-    }
+    let subsystem = [if entry.gui { "/subsystem:windows" } else { "/subsystem:console" }, entry.windows.as_deref().unwrap_or("6.0")].join(",");
+    extra.push(&subsystem);
     extra.extend(entry.exports.iter().map(String::as_str));
     link_exe(Machine::X86, &objects, libs, &exe, &extra)?;
     Ok(exe)

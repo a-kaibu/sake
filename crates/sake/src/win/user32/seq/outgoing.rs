@@ -7,6 +7,7 @@ use crate::end::End;
 use crate::win::callback::{Arg, Callback, Then};
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
+use crate::win::gdi32::surface::Region;
 use crate::win::user32::{Family, Hwnd, Rect, User};
 use crate::win::{Reply, state};
 
@@ -75,7 +76,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
             }
             Param::MinMax(hwnd) => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
-                Arg::Block(crate::win::user32::frame::min_max(ctx.dll().desktop.screen, crate::win::user32::frame::window_insets(API, window)?))
+                Arg::Block(crate::win::user32::frame::min_max(ctx.dll().desktop.screen, crate::win::user32::frame::window_insets(API, crate::win::user32::frame::era(API, ctx.core())?, window)?))
             }
             Param::CalcSize { hwnd, after, flags } => {
                 let window = ctx.dll().window(hwnd.0).ok_or(state("ウィンドウが無い"))?;
@@ -127,7 +128,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 Arg::Block(bytes)
             }
             Param::UpdateDc => {
-                let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| window.update.clone());
+                let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| Region::clone(&window.update));
                 let handle = crate::win::user32::needs::window_dc(ctx, send.hwnd, Some(update))?;
                 lent = Some(Lent::Dc(handle));
                 Arg::Value(handle.0)
@@ -139,7 +140,7 @@ pub(super) fn send_now(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, send: Send
                 Arg::Value(handle.0)
             }
             Param::Dc => {
-                let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| window.update.clone());
+                let update = ctx.dll().window(send.hwnd.0).map_or_default(|window| Region::clone(&window.update));
                 let system = if update.is_empty() { None } else { Some(update) };
                 let handle = crate::win::user32::needs::window_dc(ctx, send.hwnd, system)?;
                 lent = Some(Lent::Dc(handle));

@@ -199,7 +199,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 必ず `return` で抜けない枝の書き込みは、その後の失敗の経路へ続く。
     |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("        let code = queue.quit()?;\n", "        if remove {\n            queue.changes = Changes::new();\n        }\n        let code = queue.quit()?;\n", 1)),
     // `iter_mut()` から取り出した要素 (`min_by_key`) のメソッドは、入れ物の欄を書く。
-    |repo| repo.edit("crates/sake/src/win/user32/timers.rs", |text| text.replacen("`remove` なら期限を進める @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)\n    /// - 変える: self.timers\n", "`remove` なら期限を進める @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)\n", 1)),
+    |repo| repo.edit("crates/sake/src/win/user32/timers.rs", |text| text.replacen("`remove` なら期限を進め、他は見た時刻を覚える @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)\n    /// - 変える: self.timers\n", "`remove` なら期限を進め、他は見た時刻を覚える @test(taking_follows_the_windows_order) @test(sake::guests timerorder::the_default_host_matches_windows)\n", 1)),
     // 書いてから、標準の入れ物の `remove` の結果 (無ければ `None`) をそのまま返す。
     |repo| repo.edit("crates/sake/src/win/user32/mod.rs", |text| text.replacen("                return queue.remove_posted(at);\n", "                queue.posted.make_contiguous();\n                return queue.remove_posted(at);\n", 1)),
     // 書いてから `a.or_else(|| b)` の失敗で抜ける。

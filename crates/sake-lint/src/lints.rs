@@ -108,8 +108,9 @@ pub(crate) fn rust_files(repo: &Repo) -> impl Iterator<Item = (&str, &str)> {
     repo.under("crates/", ".rs").chain(repo.under("checks/", ".rs")).chain(repo.under("fuzz/", ".rs"))
 }
 
+/// lint をその場で黙らせる属性が無い。字句へ分けるのはリポジトリの全体では重いので、属性の名前の綴りのあるファイルだけを分ける。
 pub fn no_local_allow(repo: &Repo, report: &mut Report) {
-    for (path, text) in rust_files(repo) {
+    for (path, text) in rust_files(repo).filter(|(_, text)| text.contains("allow") || text.contains("expect")) {
         let mut lines = Vec::new();
         if let Some(stream) = crate::syntax::tokens(path, text, report) {
             crate::syntax::silencing_attributes(stream, &mut lines);
