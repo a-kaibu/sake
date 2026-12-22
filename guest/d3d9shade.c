@@ -85,6 +85,42 @@ static void show(const char *name, DWORD size, DWORD color, DWORD specular, BOOL
     }
 }
 
+/* 端数の色: 0.6 倍の座標で標本した絵と、テクスチャの無い一色、頂点ごとに違う色の矩形。 */
+static void fractions(void *picture) {
+    static const DWORD FLAT[4] = {0x80F03C96u, 0x80F03C96u, 0x80F03C96u, 0x80F03C96u};
+    static const DWORD SHADED[4] = {0x10FF8000u, 0xF01020F0u, 0x80305070u, 0x40C0FF11u};
+    static const DWORD PALE[4] = {0x9AFFFFFFu, 0x9AFFFFFFu, 0x9AFFFFFFu, 0x9AFFFFFFu};
+    static const DWORD *const COLORS[4] = {PALE, PALE, FLAT, SHADED};
+    static const char *const NAMES[4] = {"zoom.over", "zoom.copy", "flat.over", "shaded.copy"};
+    DWORD i, k;
+    for (i = 0; i < 4; i++) {
+        VERTEX list[4];
+        DWORD hr;
+        for (k = 0; k < 4; k++) {
+            list[k].x = k & 1 ? 799.5f : -0.5f;
+            list[k].y = k >> 1 ? 599.5f : -0.5f;
+            list[k].z = 0;
+            list[k].rhw = 1;
+            list[k].color = COLORS[i][k];
+            list[k].specular = 0xFF000000u;
+            list[k].u = k & 1 ? 0.46875f : 0;
+            list[k].v = k >> 1 ? 0.3515625f : 0;
+        }
+        SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, i < 2 ? (DWORD)picture : 0);
+        render_state(0x1D, i < 2);
+        render_state(0x1B, i == 0 || i == 2);
+        SLOT(CALL6, dev, DEVICE9_CLEAR)(dev, 0, 0, 1, 0x60204060u, 0x3F800000u, 0);
+        SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
+        hr = SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 5, 2, (DWORD)list, sizeof(VERTEX));
+        SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
+        line(NAMES[i], hr);
+        digest_in(level, readable, 1024, 1024, 0xFFFFFFFFu);
+    }
+    SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, (DWORD)picture);
+    render_state(0x1D, 1);
+    render_state(0x1B, 1);
+}
+
 /* 混ぜ先の割合 (INVSRCALPHA か ONE) と頂点のアルファの組。 */
 static void blends(void) {
     render_state(0x14, 6);
@@ -127,8 +163,9 @@ void entry(void) {
     SLOT(CALL2, dev, DEVICE9_SET_RENDER_TARGET)(dev, 0, (DWORD)level);
     put("texture\r\n");
     blends();
-    stage_state(0, 5, 2);
     render_state(0x14, 6);
+    fractions(picture);
+    stage_state(0, 5, 2);
     show("over.texture", 1024, 0xFFFFFFFFu, 0xFF000000u, 1);
     SLOT(CALL1, dev, DEVICE9_SET_VIEWPORT)(dev, (DWORD)whole);
     /* 描いたテクスチャを絵にして描く。 */
