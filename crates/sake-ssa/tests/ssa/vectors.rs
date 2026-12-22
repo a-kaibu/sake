@@ -1,14 +1,15 @@
 //! 128 ビットの値の演算: 実行の値が、欄を整数の列にして書いた定義と同じで、問いの式の意味が実行と同じであり、簡約が値を変えず、
 //! 一語の値と取り違えたブロックは約束に合わない。
 
+use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::{Lane, Shift};
-use sake_harness::wide::vector;
+use sake_harness::wide::{floats, vector};
 use sake_harness::Rng;
 use sake_ssa::eval::wide::eval_watched;
-use sake_ssa::ir::vector::{Datum, Folded, Half, Lanes, Middle, Packed, Short, Sign, Tiny, VectorBin, VectorUn};
+use sake_ssa::ir::vector::{Change, Datum, FloatBin, FloatUn, Folded, Half, Lanes, Middle, Order, Packed, Short, Sign, Tiny, Toward, VectorBin, VectorUn};
 use sake_ssa::ir::{Bin, Block, Node, NodeOf, Step, Stop, V128, Value};
 use sake_ssa::simplify::simplify;
-use sake_ssa::smt::equivalence;
+use sake_ssa::smt::{equivalence, interpreted};
 use sake_ssa::x64::{Effect, Input, State, X64};
 use sake_x64::{Cpu, Reg, XmmReg};
 
@@ -59,6 +60,132 @@ fn half_of(lanes: &[i128], half: Half) -> &[i128] {
     }
 }
 
+/// 倍精度の欄 (下から)。
+fn doubles(value: u128) -> Vec<f64> {
+    cut(value, 64).into_iter().map(|lane| f64::from_bits(u64::try_from(lane).unwrap())).collect()
+}
+
+/// 単精度の欄 (下から)。
+fn singles(value: u128) -> Vec<f32> {
+    cut(value, 32).into_iter().map(|lane| f32::from_bits(u32::try_from(lane).unwrap())).collect()
+}
+
+/// 計算の結果のビット (NaN は決まった NaN)。
+fn double_bits(x: f64) -> i128 {
+    i128::from(if x.is_nan() { sake_ssa::ir::vector::NAN64 } else { x.to_bits() })
+}
+
+fn single_bits(x: f32) -> i128 {
+    if x.is_nan() { i128::from(sake_ssa::ir::vector::NAN32) } else { i128::from(x.to_bits()) }
+}
+
+/// 順序の問いの定義。
+fn asked<F: PartialOrd>(order: Order, x: F, y: F) -> bool {
+    match order {
+        Order::Equal => x == y,
+        Order::NotEqual => x != y,
+        Order::Less => x < y,
+        Order::LessEqual => x <= y,
+    }
+}
+
+/// ホストの浮動小数点の計算で書いた定義。
+macro_rules! host {
+    ($bin:ident, $un:ident, $float:ty, $lanes:ident, $bits:ident, $width:literal) => {
+        fn $bin(op: FloatBin, a: u128, b: u128) -> u128 {
+            let lanes: Vec<i128> = $lanes(a)
+                .into_iter()
+                .zip($lanes(b))
+                .map(|(x, y)| match op {
+                    FloatBin::Add => $bits(x + y),
+                    FloatBin::Sub => $bits(x - y),
+                    FloatBin::Mul => $bits(x * y),
+                    FloatBin::Div => $bits(x / y),
+                    FloatBin::Least => i128::from(if y < x { y } else { x }.to_bits()),
+                    FloatBin::Most => i128::from(if x < y { y } else { x }.to_bits()),
+                    FloatBin::Compare(order) => if asked(order, x, y) { -1 } else { 0 },
+                })
+                .collect();
+            glue(&lanes, $width)
+        }
+
+        fn $un(op: FloatUn, a: u128) -> u128 {
+            let lanes: Vec<i128> = $lanes(a)
+                .into_iter()
+                .map(|x: $float| match op {
+                    FloatUn::Abs => i128::from(x.abs().to_bits()),
+                    FloatUn::Neg => i128::from((-x).to_bits()),
+                    FloatUn::Sqrt => $bits(x.sqrt()),
+                    FloatUn::Round(Toward::Nearest) => $bits(x.round_ties_even()),
+                    FloatUn::Round(Toward::Zero) => $bits(x.trunc()),
+                    FloatUn::Round(Toward::Down) => $bits(x.floor()),
+                    FloatUn::Round(Toward::Up) => $bits(x.ceil()),
+                })
+                .collect();
+            glue(&lanes, $width)
+        }
+    };
+}
+
+host!(double_bin, double_un, f64, doubles, double_bits, 64);
+host!(single_bin, single_un, f32, singles, single_bits, 32);
+
+/// 整数に最も近い (同じ近さなら偶数の) 倍精度の値の定義。標準ライブラリの十進の読み取りは、正しく丸める。
+fn nearest_double(x: i128) -> i128 {
+    double_bits(x.to_string().parse().unwrap())
+}
+
+/// 整数に最も近い単精度の値の定義。
+fn nearest_single(x: i128) -> i128 {
+    single_bits(x.to_string().parse().unwrap())
+}
+
+/// 0 の方へ丸めて、`bits` ビットの整数の範囲の近い方の端に収めた値の定義 (NaN は 0)。小数点以下を捨てた十進の表示は正確。
+fn whole(x: f64, sign: Sign, bits: u32) -> i128 {
+    if x.is_nan() {
+        return 0;
+    }
+    clamp(format!("{:.0}", x.trunc()).parse().unwrap_or(if x < 0.0 { i128::MIN } else { i128::MAX }), bits, sign)
+}
+
+/// 変換の定義。
+fn changed(op: Change, a: u128) -> u128 {
+    let ints = |sign| seen(a, 32, sign).into_iter();
+    let low = |lanes: [i128; 2]| glue(&[lanes[0], lanes[1], 0, 0], 32);
+    let (one, two) = (singles(a), doubles(a));
+    match op {
+        Change::Promote => glue(&[double_bits(f64::from(one[0])), double_bits(f64::from(one[1]))], 64),
+        // 倍精度の値は、どれも小数点以下 1074 桁までの十進で正確に書ける。
+        Change::Demote => low([0, 1].map(|at| single_bits(format!("{:.1074}", two[at]).parse().unwrap()))),
+        Change::FromInts(sign, Size::Single) => glue(&ints(sign).map(nearest_single).collect::<Vec<i128>>(), 32),
+        Change::FromInts(sign, Size::Double) => glue(&ints(sign).take(2).map(nearest_double).collect::<Vec<i128>>(), 64),
+        Change::ToInts(sign, Size::Single) => glue(&[0, 1, 2, 3].map(|at| whole(f64::from(one[at]), sign, 32)), 32),
+        Change::ToInts(sign, Size::Double) => low([0, 1].map(|at| whole(two[at], sign, 32))),
+    }
+}
+
+/// 一語の整数を浮動小数点にして全ての欄に並べた値の定義。
+fn from_word(sign: Sign, size: Size, x: u64) -> u128 {
+    let x = match sign {
+        Sign::Signed => i128::from(x.cast_signed()),
+        Sign::Unsigned => i128::from(x),
+    };
+    match size {
+        Size::Single => glue(&[nearest_single(x); 4], 32),
+        Size::Double => glue(&[nearest_double(x); 2], 64),
+    }
+}
+
+/// 最下位の欄を一語の整数にした値の定義。
+fn to_word(sign: Sign, size: Size, a: u128) -> u64 {
+    let x = match size {
+        Size::Single => f64::from(singles(a)[0]),
+        Size::Double => doubles(a)[0],
+    };
+    let bytes = whole(x, sign, 64).to_le_bytes();
+    u64::from_le_bytes(core::array::from_fn(|at| bytes[at]))
+}
+
 /// 整数の列で書いた二項演算の定義。
 fn defined(op: VectorBin, a: u128, b: u128) -> u128 {
     let each = |bits: u32, sign: Sign, of: &dyn Fn(i128, i128) -> i128| {
@@ -99,6 +226,8 @@ fn defined(op: VectorBin, a: u128, b: u128) -> u128 {
             let products: Vec<i128> = seen(a, 16, Sign::Signed).into_iter().zip(seen(b, 16, Sign::Signed)).map(|(x, y)| x.strict_mul(y)).collect();
             glue(&products.chunks(2).map(|pair| pair.iter().sum()).collect::<Vec<i128>>(), 32)
         }
+        VectorBin::Float(op, Size::Single) => single_bin(op, a, b),
+        VectorBin::Float(op, Size::Double) => double_bin(op, a, b),
         VectorBin::Swizzle => {
             let from = cut(a, 8);
             glue(&cut(b, 8).into_iter().map(|index| usize::try_from(index).ok().and_then(|index| from.get(index)).copied().unwrap_or(0)).collect::<Vec<i128>>(), 8)
@@ -118,6 +247,9 @@ fn defined_one(op: VectorUn, a: u128) -> u128 {
             let bits = width.lane().bits();
             glue(half_of(&seen(a, bits, sign), half), bits.strict_mul(2))
         }
+        VectorUn::Float(op, Size::Single) => single_un(op, a),
+        VectorUn::Float(op, Size::Double) => double_un(op, a),
+        VectorUn::Change(op) => changed(op, a),
         VectorUn::AddPairs(sign, width) => {
             let bits = width.lane().bits();
             glue(&seen(a, bits, sign).chunks(2).map(|pair| pair.iter().sum()).collect::<Vec<i128>>(), bits.strict_mul(2))
@@ -138,7 +270,8 @@ fn every(rng: &mut Rng) -> Vec<Packed> {
 /// 五つの値: 128 ビット二つ、一語二つ、128 ビット一つ。
 fn inputs(rng: &mut Rng) -> [Datum<u64>; 5] {
     let by = if rng.chance() { rng.below(70) } else { rng.next() };
-    [Datum::Vector(vector(rng)), Datum::Vector(vector(rng)), Datum::Word(rng.next()), Datum::Word(by), Datum::Vector(vector(rng))]
+    let one = |rng: &mut Rng| if rng.chance() { vector(rng) } else { floats(rng) };
+    [Datum::Vector(one(rng)), Datum::Vector(one(rng)), Datum::Word(rng.next()), Datum::Word(by), Datum::Vector(vector(rng))]
 }
 
 /// 演算の値は、欄を整数の列にして書いた定義と同じである。使う値と作る値の種類も、値の種類と合う。
@@ -146,7 +279,7 @@ fn inputs(rng: &mut Rng) -> [Datum<u64>; 5] {
 fn vector_nodes_mean_what_the_lane_functions_compute() {
     let mut rng = Rng::new(128);
     let bins: std::collections::BTreeSet<String> = VectorBin::every().map(|op| format!("{op:?}")).collect();
-    assert_eq!((bins.len(), VectorBin::every().count(), VectorUn::every().count()), (66, 66, 26));
+    assert_eq!((bins.len(), VectorBin::every().count(), VectorUn::every().count()), (86, 86, 50));
     for _ in 0..2_000 {
         let values = inputs(&mut rng);
         let [Datum::Vector(a), Datum::Vector(b), Datum::Word(x), Datum::Word(y), Datum::Vector(c)] = values else { panic!("値の種類の並び") };
@@ -170,6 +303,10 @@ fn vector_nodes_mean_what_the_lane_functions_compute() {
                     vector(glue(&order.map(|at| both[usize::from(at % 32)]), 8))
                 }
                 Packed::Half(_, half) => Datum::Word(u64::try_from(half_of(&cut(a, 64), half)[0]).unwrap()),
+                Packed::FromWord(sign, size, _) => vector(from_word(sign, size, x)),
+                Packed::ToWord(sign, size, _) => Datum::Word(to_word(sign, size, a)),
+                Packed::Test(order, Size::Single, _) => Datum::Word(u64::from(asked(order, singles(a)[0], singles(b)[0]))),
+                Packed::Test(order, Size::Double, _) => Datum::Word(u64::from(asked(order, doubles(a)[0], doubles(b)[0]))),
                 Packed::Mask(lane, _) => Datum::Word(seen(a, lane.bits(), Sign::Signed).iter().rev().fold(0, |mask, x| mask << 1 | u64::from(*x < 0))),
             };
             assert_eq!(applied(op, &values), expected, "{op:?} {values:x?}");
@@ -238,7 +375,7 @@ fn vector_formulas_mean_what_the_lane_functions_compute() {
             };
             let computed = resulting(nodes, Value(5), op.kind());
             for (value, answer) in [(result, "unsat"), (other, "sat")] {
-                queries.push(equivalence(&computed, &resulting(vec![constant(value)], Value(0), op.kind())).unwrap());
+                queries.push(interpreted(&equivalence(&computed, &resulting(vec![constant(value)], Value(0), op.kind())).unwrap()));
                 expected.push((op, values, answer));
             }
         }

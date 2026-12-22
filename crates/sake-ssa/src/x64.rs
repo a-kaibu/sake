@@ -23,6 +23,7 @@ use crate::isa::{Action, Entry, Isa, LazyFlags, Operands, Read, Seen, Statepoint
 mod arith;
 mod eval;
 mod exec;
+mod float;
 pub mod lift;
 mod sse;
 

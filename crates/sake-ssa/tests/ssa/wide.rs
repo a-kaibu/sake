@@ -24,13 +24,14 @@ pub(super) fn case<M: Guest<Cpu: Reference>>(lift: Lift<M>, seed: u64, count: us
 
 /// ブロックを実行して、参照実行器と比べる。参照の結果を返す。
 fn compare<M: Guest<Cpu: Reference>>(name: &str, block: &Block<M>, case: &Case<M::Cpu>) -> Ran<M::Cpu> {
-    let mut expected_ram = case.ram.clone();
-    let sake_harness::wide::Ran { steps, cpu, left, rewritten } = reference(&case.cpu, &mut expected_ram, block.steps.len(), (block.start, block.end));
-    let expected = Ran { steps, cpu, left, rewritten };
     let mut got_ram = case.ram.clone();
-    let mut got = eval_watched(block, &case.cpu, &mut got_ram, |_| false).unwrap_or_else(|refused| panic!("{name}: {refused:?}"));
-    // 完了しない命令の前で止まったら、その命令は参照実行器で動かす (失敗までに書く命令もある)。
-    assert!(!got.left || !got.cpu.step(&mut got_ram), "{name}: 完了する命令の前で止まった");
+    let got = eval_watched(block, &case.cpu, &mut got_ram, |_| false).unwrap_or_else(|refused| panic!("{name}: {refused:?}"));
+    let mut expected_ram = case.ram.clone();
+    let sake_harness::wide::Ran { steps, cpu, left, rewritten } = reference(&case.cpu, &mut expected_ram, got.steps, (block.start, block.end));
+    assert!(!left && (got.left || got.rewritten || got.steps == block.steps.len()), "{name}: 止まり方が違う (参照 {steps} 個 {left}、ブロック {got:?})");
+    // 途中で止まったら、次の命令は、完了しないか、参照実行器へ戻してよいもの。
+    let expected = Ran { steps, cpu, left: got.left, rewritten };
+    assert!(!got.left || cpu.declines(&mut expected_ram.clone()) || !{ cpu }.step(&mut expected_ram.clone()), "{name}: 完了する命令の前で止まった {}", cpu.shown());
     assert!(
         expected == got && expected_ram == got_ram,
         "{name}: 入口 {}\n参照 {} {left} {rewritten} {}\nブロック {} {} {} {}\nメモリの一致 {}\n命令のバイト {:x?}",

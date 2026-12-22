@@ -12,6 +12,7 @@ use core::fmt::Write;
 use crate::ir::{Bin, Block, EffectId, Kind, Lanes, Node, Un, Value, Wide, position};
 use crate::isa::{Action, Entry, Isa, Seen, Statepoint, Word};
 
+mod float;
 mod integer;
 mod outcome;
 pub(crate) mod vector;
@@ -21,6 +22,7 @@ pub(crate) mod vector;
 /// 長く続くブロック (smt の試験の種 95) で 37 秒かかった (qfbv は 0.1 秒)。
 const CHECK: &str = "(check-sat-using qfbv)\n";
 
+pub use self::float::interpreted;
 pub use self::integer::{Linear, linear_equivalence};
 pub use self::outcome::outcome;
 pub(crate) use self::outcome::float_code;
@@ -216,15 +218,15 @@ pub fn equivalence<M: Isa>(a: &Block<M>, b: &Block<M>) -> Result<String, Shape> 
     if a.effects.len() != b.effects.len() || !a.effects.iter().zip(&b.effects).all(|(x, y)| x.same_kind(y)) {
         return Err(Shape::Effects);
     }
-    let mut out = String::from("(set-logic QF_BV)\n");
+    let mut out = String::new();
     query(&mut out, a, b).map_err(|_| Shape::Malformed)?;
-    Ok(out)
+    Ok(float::asked(&out, CHECK))
 }
 
 /// # 契約
 /// - 前: `a` と `b` は comparable で、作用の種類と幅が一つずつ同じ @caller
 /// - 拒む: `out` へ書けなければ `Err` (String への書き込みは失敗しない)
-/// - 後: 変数の宣言、二つのブロックの値の定義、違う場合の主張と解く命令を `out` の末尾へ書く
+/// - 後: 変数の宣言、二つのブロックの値の定義、違う場合の主張を `out` の末尾へ書く
 /// - 変える: out
 /// - 失敗: 変えうる out — 途中まで書いた問い。equivalence は失敗のとき問いを捨てる
 fn query<M: Isa>(out: &mut String, a: &Block<M>, b: &Block<M>) -> core::fmt::Result {
@@ -259,6 +261,5 @@ fn query<M: Isa>(out: &mut String, a: &Block<M>, b: &Block<M>) -> core::fmt::Res
         }
     }
     out.push_str("))\n");
-    out.push_str(CHECK);
     Ok(())
 }

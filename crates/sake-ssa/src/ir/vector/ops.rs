@@ -1,6 +1,8 @@
 //! 128 ビットの値の、値だけで決まる演算: 欄の幅・符号・半分の種類と、二項・単項の演算の値。
 
 use sake_cpu::inst::sse::{Int, Lane};
+use super::float::{Change, FloatBin, FloatUn, SIZES, lane_of};
+use sake_cpu::ieee::Size;
 use sake_cpu::sse::lanes::{count, int, lane, lanewise, signed, with_lane};
 
 /// 128 ビットの値の 64 ビットの半分。
@@ -169,6 +171,8 @@ pub enum VectorBin {
     MulAdd,
     /// `a` のバイトのうち、`b` のバイトの値の番号のもの (16 以上なら 0)。
     Swizzle,
+    /// 浮動小数点の欄ごとの演算。
+    Float(FloatBin, Size),
 }
 
 /// 一つの 128 ビットの値の演算。
@@ -186,6 +190,10 @@ pub enum VectorUn {
     Extend(Sign, Half, Short),
     /// 隣どうしの欄を、倍の幅で足す。
     AddPairs(Sign, Tiny),
+    /// 浮動小数点の欄ごとの演算。
+    Float(FloatUn, Size),
+    /// 欄の種類の変換。
+    Change(Change),
 }
 
 /// 欄ごとに `each(欄の番号)` を置いた値。
@@ -254,7 +262,8 @@ impl VectorBin {
         let average = Tiny::ALL.map(B::Average);
         let long = Short::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| HALVES.map(|half| B::MulLong(sign, half, width)))).flatten();
         let narrow = Middle::ALL.into_iter().flat_map(|from| SIGNS.map(|sign| B::Narrow(sign, from)));
-        plain.into_iter().chain(lanes).chain(short).chain(above).chain(clamped).chain(average).chain(long).chain(narrow)
+        let float = FloatBin::every().flat_map(|op| SIZES.map(|size| B::Float(op, size)));
+        plain.into_iter().chain(lanes).chain(short).chain(above).chain(clamped).chain(average).chain(long).chain(narrow).chain(float)
     }
 
     /// 値。
@@ -311,6 +320,7 @@ impl VectorBin {
                 let first = index.wrapping_mul(2);
                 product(first).wrapping_add(product(first.wrapping_add(1)))
             }),
+            VectorBin::Float(op, size) => lanewise(lane_of(size), a, b, |x, y| op.apply(size, x, y)),
             VectorBin::Swizzle => build(Lane::B, |index| u32::try_from(lane(b, Lane::B, index)).map_or(0, |at| lane(a, Lane::B, at))),
         }
     }
@@ -326,7 +336,8 @@ impl VectorUn {
         let lanes = WIDTHS.into_iter().flat_map(|width| [U::Abs(width), U::Neg(width)]);
         let extend = Short::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| HALVES.map(|half| U::Extend(sign, half, width)))).flatten();
         let pairs = Tiny::ALL.into_iter().flat_map(|width| SIGNS.map(|sign| U::AddPairs(sign, width)));
-        [U::Not, U::CountOnes].into_iter().chain(lanes).chain(extend).chain(pairs)
+        let float = FloatUn::every().flat_map(|op| SIZES.map(|size| U::Float(op, size)));
+        [U::Not, U::CountOnes].into_iter().chain(lanes).chain(extend).chain(pairs).chain(float).chain(Change::every().map(U::Change))
     }
 
     /// 値。
@@ -344,6 +355,8 @@ impl VectorUn {
             VectorUn::Neg(width) => build(width, |index| 0u64.wrapping_sub(lane(a, width, index))),
             VectorUn::CountOnes => build(Lane::B, |index| u64::from(lane(a, Lane::B, index).count_ones())),
             VectorUn::Extend(sign, half, width) => build(width.doubled(), |index| widened(sign, a, width.lane(), within(half, width.doubled(), index))),
+            VectorUn::Float(op, size) => lanewise(lane_of(size), a, 0, |x, _| op.apply(size, x)),
+            VectorUn::Change(change) => change.apply(a),
             VectorUn::AddPairs(sign, width) => build(width.doubled(), |index| {
                 let first = index.wrapping_mul(2);
                 widened(sign, a, width.lane(), first).wrapping_add(widened(sign, a, width.lane(), first.wrapping_add(1)))

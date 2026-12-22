@@ -1,12 +1,18 @@
 //! 64 ビットの x86 の差分試験の、CPU ごとに違う所 ([`Guest`])。
 
 use sake_cpu::Flags;
+use sake_cpu::sse::Mxcsr;
 use sake_isa::{Addr64, Bus};
 use sake_x64::exec::{fetch_decode, step};
+use sake_x64::inst::Op;
+use sake_x64::inst::sse::{Binary, Sse};
 use sake_x64::{Cpu, Reg, XmmReg};
 
-use crate::wide::{CODE, DATA, Guest, put, value, vector};
+use crate::wide::{CODE, DATA, Guest, floats, put, value, vector};
 use crate::{Flat, Rng};
+
+/// 全ての例外を隠し、最も近い値へ丸め、不正確の印の立った MXCSR。
+pub const STEADY: u16 = 0x1FA0;
 
 /// 無作為な一つの命令のバイト列: 接頭辞、REX、番号、続き。続きを同じバイトで埋めることが多い (変位と即値が小さい数か負の数になる)。
 #[must_use]
@@ -15,7 +21,7 @@ pub fn encoding(rng: &mut Rng) -> [u8; 15] {
     // SSE の命令は、接頭辞 (66・F3・F2) と 0F の続きの番号の組が揃わないと現れないので、四つに一つは番号から選ぶ。
     let vector = rng.below(4) == 0;
     if vector {
-        head.extend(rng.pick(&[None, Some(0x66), Some(0x66), Some(0x66), Some(0xF3), Some(0xF2)]).flatten());
+        head.extend(rng.pick(&[None, Some(0x66), Some(0x66), Some(0x66), Some(0xF3), Some(0xF3), Some(0xF2), Some(0xF2)]).flatten());
     } else if rng.below(4) == 0 {
         head.extend(rng.pick(&[0x66, 0x66, 0x67, 0x64, 0x65, 0xF0]));
     }
@@ -23,7 +29,7 @@ pub fn encoding(rng: &mut Rng) -> [u8; 15] {
         head.push(0x40 | (rng.byte() & 0x0F));
     }
     if vector {
-        let (first, last) = rng.pick(&[(0x10u8, 0x17u8), (0x28, 0x2F), (0x50, 0x57), (0x60, 0x7F), (0x60, 0x7F), (0xC2, 0xC6), (0xD0, 0xFF), (0xD0, 0xFF), (0xD0, 0xFF), (0xAE, 0xAE)]).unwrap_or((0x10, 0x17));
+        let (first, last) = rng.pick(&[(0x10u8, 0x17u8), (0x28, 0x2F), (0x50, 0x5F), (0x50, 0x5F), (0x50, 0x5F), (0x50, 0x5F), (0x60, 0x7F), (0x60, 0x7F), (0xC2, 0xC6), (0xD0, 0xFF), (0xD0, 0xFF), (0xD0, 0xFF), (0xAE, 0xAE)]).unwrap_or((0x10, 0x17));
         let number = rng.below(u64::from(last.abs_diff(first)).strict_add(1));
         head.extend([0x0F, u8::try_from(number).map_or(first, |number| first.wrapping_add(number))]);
     } else if rng.below(3) == 0 {
@@ -54,8 +60,16 @@ impl Guest for Cpu {
         cpu.fs_base = rng.below(0x40);
         cpu.gs_base = if rng.chance() { 0 } else { rng.next() & 0xFFF8 };
         for reg in XmmReg::ALL {
-            cpu.set_xmm(reg, vector(rng));
+            let value = if rng.chance() { vector(rng) } else { floats(rng) };
+            cpu.set_xmm(reg, value);
         }
+        // 計算は、不正確の印が立っていて他が既定のときだけ翻訳されるので、その形に寄せる。
+        cpu.mxcsr = match rng.below(8) {
+            0 => Mxcsr::INIT,
+            1 => Mxcsr::from_bits(u16::from_le_bytes([rng.byte(), rng.byte()])),
+            2 => Mxcsr::from_bits(STEADY | u16::from_le_bytes([rng.byte(), rng.byte()]) & 0x805F),
+            _ => Mxcsr::from_bits(STEADY),
+        };
         cpu.flags = Flags::from_bits((rng.word() & (Flags::STATUS | Flags::DF)) | Flags::IF);
         cpu
     }
@@ -72,6 +86,14 @@ impl Guest for Cpu {
         step(self, bus).is_ok()
     }
 
+    fn declines(&self, ram: &mut Flat) -> bool {
+        let Ok(inst) = fetch_decode(ram, self.rip) else { return false };
+        matches!(
+            inst.op,
+            Op::Sse(Sse::Binary { op: Binary::Float(..) | Binary::Resize(_) | Binary::Convert(_), .. } | Sse::CompareFlags { .. } | Sse::ConvertFromInt { .. } | Sse::ConvertToInt { .. })
+        )
+    }
+
     fn pc(&self) -> u64 {
         self.rip
     }
@@ -79,6 +101,6 @@ impl Guest for Cpu {
     fn shown(&self) -> String {
         let regs: Vec<String> = Reg::ALL.map(|reg| format!("{reg:?}={:#x}", self.reg(reg))).into();
         let xmm: Vec<String> = XmmReg::ALL.map(|reg| format!("{:#x}", self.xmm(reg))).into();
-        format!("{} rip={:#x} flags={:#x} xmm={}", regs.join(" "), self.rip, self.flags.bits(), xmm.join(" "))
+        format!("{} rip={:#x} flags={:#x} mxcsr={:#x} xmm={}", regs.join(" "), self.rip, self.flags.bits(), self.mxcsr.bits(), xmm.join(" "))
     }
 }

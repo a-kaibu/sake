@@ -1,9 +1,10 @@
 //! 128 ビットの値の演算 ([`Packed`]) の Wasm の SIMD の命令。
 
-use sake_ssa::ir::vector::{Half, Middle, Packed, Short, Sign, Tiny, VectorBin, VectorUn};
+use sake_ssa::ir::vector::{Change, FloatBin, FloatUn, Half, Middle, Order, Packed, Short, Sign, Tiny, Toward, VectorBin, VectorUn};
 use sake_ssa::ir::{Value, V128};
 use wasm_encoder::Instruction;
 
+use sake_cpu::ieee::Size;
 use sake_cpu::inst::sse::Lane;
 
 use super::Target;
@@ -71,6 +72,7 @@ const fn bin(op: VectorBin) -> Instruction<'static> {
         VectorBin::Narrow(Sign::Unsigned, Middle::D) => I::I16x8NarrowI32x4U,
         VectorBin::MulAdd => I::I32x4DotI16x8S,
         VectorBin::Swizzle => I::I8x16Swizzle,
+        VectorBin::Float(op, size) => float_bin(op, size),
     }
 }
 
@@ -96,6 +98,91 @@ const fn mul_long(sign: Sign, half: Half, width: Short) -> Instruction<'static> 
     }
 }
 
+/// 浮動小数点の欄ごとの二項演算の命令。
+///
+/// # 契約
+/// - 後: [`VectorBin::Float`] と同じ値を積む命令 (計算の結果の NaN のビットは実行器が決める) @test(every_vector_operation_runs_the_same_in_wasm)
+const fn float_bin(op: FloatBin, size: Size) -> Instruction<'static> {
+    use Instruction as I;
+    match (op, size) {
+        (FloatBin::Add, Size::Single) => I::F32x4Add,
+        (FloatBin::Add, Size::Double) => I::F64x2Add,
+        (FloatBin::Sub, Size::Single) => I::F32x4Sub,
+        (FloatBin::Sub, Size::Double) => I::F64x2Sub,
+        (FloatBin::Mul, Size::Single) => I::F32x4Mul,
+        (FloatBin::Mul, Size::Double) => I::F64x2Mul,
+        (FloatBin::Div, Size::Single) => I::F32x4Div,
+        (FloatBin::Div, Size::Double) => I::F64x2Div,
+        (FloatBin::Least, Size::Single) => I::F32x4PMin,
+        (FloatBin::Least, Size::Double) => I::F64x2PMin,
+        (FloatBin::Most, Size::Single) => I::F32x4PMax,
+        (FloatBin::Most, Size::Double) => I::F64x2PMax,
+        (FloatBin::Compare(Order::Equal), Size::Single) => I::F32x4Eq,
+        (FloatBin::Compare(Order::Equal), Size::Double) => I::F64x2Eq,
+        (FloatBin::Compare(Order::NotEqual), Size::Single) => I::F32x4Ne,
+        (FloatBin::Compare(Order::NotEqual), Size::Double) => I::F64x2Ne,
+        (FloatBin::Compare(Order::Less), Size::Single) => I::F32x4Lt,
+        (FloatBin::Compare(Order::Less), Size::Double) => I::F64x2Lt,
+        (FloatBin::Compare(Order::LessEqual), Size::Single) => I::F32x4Le,
+        (FloatBin::Compare(Order::LessEqual), Size::Double) => I::F64x2Le,
+    }
+}
+
+/// 浮動小数点の欄ごとの単項演算の命令。
+///
+/// # 契約
+/// - 後: [`VectorUn::Float`] と同じ値を積む命令 (計算の結果の NaN のビットは実行器が決める) @test(every_vector_operation_runs_the_same_in_wasm)
+const fn float_un(op: FloatUn, size: Size) -> Instruction<'static> {
+    use Instruction as I;
+    match (op, size) {
+        (FloatUn::Abs, Size::Single) => I::F32x4Abs,
+        (FloatUn::Abs, Size::Double) => I::F64x2Abs,
+        (FloatUn::Neg, Size::Single) => I::F32x4Neg,
+        (FloatUn::Neg, Size::Double) => I::F64x2Neg,
+        (FloatUn::Sqrt, Size::Single) => I::F32x4Sqrt,
+        (FloatUn::Sqrt, Size::Double) => I::F64x2Sqrt,
+        (FloatUn::Round(Toward::Nearest), Size::Single) => I::F32x4Nearest,
+        (FloatUn::Round(Toward::Nearest), Size::Double) => I::F64x2Nearest,
+        (FloatUn::Round(Toward::Zero), Size::Single) => I::F32x4Trunc,
+        (FloatUn::Round(Toward::Zero), Size::Double) => I::F64x2Trunc,
+        (FloatUn::Round(Toward::Down), Size::Single) => I::F32x4Floor,
+        (FloatUn::Round(Toward::Down), Size::Double) => I::F64x2Floor,
+        (FloatUn::Round(Toward::Up), Size::Single) => I::F32x4Ceil,
+        (FloatUn::Round(Toward::Up), Size::Double) => I::F64x2Ceil,
+    }
+}
+
+/// 欄の種類の変換の命令。
+///
+/// # 契約
+/// - 後: [`VectorUn::Change`] と同じ値を積む命令 (計算の結果の NaN のビットは実行器が決める) @test(every_vector_operation_runs_the_same_in_wasm)
+const fn change(op: Change) -> Instruction<'static> {
+    use Instruction as I;
+    match op {
+        Change::Promote => I::F64x2PromoteLowF32x4,
+        Change::Demote => I::F32x4DemoteF64x2Zero,
+        Change::FromInts(Sign::Signed, Size::Single) => I::F32x4ConvertI32x4S,
+        Change::FromInts(Sign::Unsigned, Size::Single) => I::F32x4ConvertI32x4U,
+        Change::FromInts(Sign::Signed, Size::Double) => I::F64x2ConvertLowI32x4S,
+        Change::FromInts(Sign::Unsigned, Size::Double) => I::F64x2ConvertLowI32x4U,
+        Change::ToInts(Sign::Signed, Size::Single) => I::I32x4TruncSatF32x4S,
+        Change::ToInts(Sign::Unsigned, Size::Single) => I::I32x4TruncSatF32x4U,
+        Change::ToInts(Sign::Signed, Size::Double) => I::I32x4TruncSatF64x2SZero,
+        Change::ToInts(Sign::Unsigned, Size::Double) => I::I32x4TruncSatF64x2UZero,
+    }
+}
+
+/// 最下位の浮動小数点の欄を取り出す命令。
+///
+/// # 契約
+/// - 後: 欄 0 の f32 か f64 を積む命令
+const fn lowest(size: Size) -> Instruction<'static> {
+    match size {
+        Size::Single => Instruction::F32x4ExtractLane(0),
+        Size::Double => Instruction::F64x2ExtractLane(0),
+    }
+}
+
 /// 単項演算の命令。
 ///
 /// # 契約
@@ -114,6 +201,8 @@ const fn un(op: VectorUn) -> Instruction<'static> {
         VectorUn::Neg(Lane::Q) => I::I64x2Neg,
         VectorUn::CountOnes => I::I8x16Popcnt,
         VectorUn::Extend(sign, half, width) => extend(sign, half, width),
+        VectorUn::Float(op, size) => float_un(op, size),
+        VectorUn::Change(op) => change(op),
         VectorUn::AddPairs(Sign::Signed, Tiny::B) => I::I16x8ExtAddPairwiseI8x16S,
         VectorUn::AddPairs(Sign::Unsigned, Tiny::B) => I::I16x8ExtAddPairwiseI8x16U,
         VectorUn::AddPairs(Sign::Signed, Tiny::W) => I::I32x4ExtAddPairwiseI16x8S,
@@ -191,6 +280,44 @@ impl<M: Target> Writer<'_, M> {
                     Half::Low => 0,
                     Half::High => 1,
                 }));
+            }
+            Packed::FromWord(sign, size, value) => {
+                self.value(value);
+                let (convert, splat) = match (sign, size) {
+                    (Sign::Signed, Size::Single) => (I::F32ConvertI64S, I::F32x4Splat),
+                    (Sign::Unsigned, Size::Single) => (I::F32ConvertI64U, I::F32x4Splat),
+                    (Sign::Signed, Size::Double) => (I::F64ConvertI64S, I::F64x2Splat),
+                    (Sign::Unsigned, Size::Double) => (I::F64ConvertI64U, I::F64x2Splat),
+                };
+                self.op(convert);
+                self.op(splat);
+            }
+            Packed::ToWord(sign, size, V128(a)) => {
+                self.value(a);
+                self.op(lowest(size));
+                self.op(match (sign, size) {
+                    (Sign::Signed, Size::Single) => I::I64TruncSatF32S,
+                    (Sign::Unsigned, Size::Single) => I::I64TruncSatF32U,
+                    (Sign::Signed, Size::Double) => I::I64TruncSatF64S,
+                    (Sign::Unsigned, Size::Double) => I::I64TruncSatF64U,
+                });
+            }
+            Packed::Test(order, size, [V128(a), V128(b)]) => {
+                for value in [a, b] {
+                    self.value(value);
+                    self.op(lowest(size));
+                }
+                self.op(match (order, size) {
+                    (Order::Equal, Size::Single) => I::F32Eq,
+                    (Order::Equal, Size::Double) => I::F64Eq,
+                    (Order::NotEqual, Size::Single) => I::F32Ne,
+                    (Order::NotEqual, Size::Double) => I::F64Ne,
+                    (Order::Less, Size::Single) => I::F32Lt,
+                    (Order::Less, Size::Double) => I::F64Lt,
+                    (Order::LessEqual, Size::Single) => I::F32Le,
+                    (Order::LessEqual, Size::Double) => I::F64Le,
+                });
+                self.op(I::I64ExtendI32U);
             }
             Packed::Mask(width, V128(a)) => {
                 self.value(a);
