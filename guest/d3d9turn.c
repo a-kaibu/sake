@@ -139,6 +139,31 @@ static void every_turn(const char *name, DWORD index, const float *at, void *ram
     }
 }
 
+/* 測定用: 一度の描画でつながる `faces` 個の三角形 (型 `kind`) と、それぞれの三角形の辺りの絵。 */
+static void joined(const char *name, DWORD index, DWORD kind, DWORD count, DWORD faces, void *ramp) {
+    VERTEX list[6];
+    DWORD k, n;
+    for (k = 0; k < count; k++) {
+        list[k].x = random() * 1100 - 150; list[k].y = random() * 900 - 150; list[k].z = 1; list[k].rhw = 1;
+        list[k].color = 0xFFFFFFFFu; list[k].specular = 0xFF000000u;
+        list[k].u = random(); list[k].v = random();
+    }
+    line(name, index);
+    for (k = 0; k < count; k++) { d3d_words("vertex", 0, (const DWORD *)&list[k], 8); }
+    SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, (DWORD)ramp);
+    SLOT(CALL6, dev, DEVICE9_CLEAR)(dev, 0, 0, 1, 0x204060u, 0x3F800000u, 0);
+    SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
+    k = SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, kind, faces, (DWORD)list, sizeof(VERTEX));
+    SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
+    line("weights", k);
+    digest_of(frame, wide, high);
+    for (n = 0; n < faces; n++) {
+        DWORD a = kind == 4 ? 3 * n : kind == 6 ? 0 : n, b = kind == 4 ? a + 1 : n + 1;
+        window_at(kept_in((kept_x(list[a].x) + kept_x(list[b].x) + kept_x(list[b + 1].x)) / 3, wide),
+                  kept_in((kept_y(list[a].y) + kept_y(list[b].y) + kept_y(list[b + 1].y)) / 3, high));
+    }
+}
+
 static void *surfaces[5];
 static void *copies[5];
 
@@ -162,6 +187,13 @@ void entry(void) {
     render_state(0x14, 6);
     sampler_state(5, 2);
     sampler_state(6, 2);
+    render_state(0x1B, 0);
+    for (i = 0; i < 30; i++) { joined("strip", i, 5, 4, 2, ramps[1]); }
+    for (i = 0; i < 15; i++) { joined("long", i, 5, 6, 4, ramps[1]); }
+    for (i = 0; i < 15; i++) { joined("fan", i, 6, 5, 3, ramps[1]); }
+    for (i = 0; i < 15; i++) { joined("list", i, 4, 6, 2, ramps[1]); }
+    put("d3d9turn: measured\r\n");
+    ExitProcess(42);
     for (i = 0; i < 8; i++) {
         line("turn", i);
         render_state(0x1B, 0);
