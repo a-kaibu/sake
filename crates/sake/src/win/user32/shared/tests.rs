@@ -23,7 +23,7 @@ fn thread() -> kome::ThreadId {
 pub(in crate::win::user32) fn window(window: Rect, ex_style: u32, family: Family, children: Vec<Hwnd>) -> Window {
     Window {
         atom: 0xC001, thread: thread(), proc_addr: 0, style: 0, ex_style, instance: 0, window, client: window, text: crate::text::Wide::default(), user_data: 0,
-        extra: Vec::new(), life: Life::Alive, visible: false, update: crate::win::gdi32::surface::Region::default(), erase: false, unerased: false,
+        extra: Box::default(), life: Life::Alive, visible: false, update: crate::win::user32::update::Update::default(), erase: false, unerased: false,
         canvas: crate::win::user32::canvas::Canvas::default(),
         drawn: crate::win::user32::canvas::Drawn::default(), size_pending: false, caption_icons_asked: false, ime_status_open: false, border: crate::win::user32::Border::Raw, deactivations: 0, props: Vec::new(), menu: None, scroll: None, icons: crate::win::user32::winicon::WindowIcons::NONE, system_menu: None,
         shutdown_reason: false, family, children, role: Role::Guest,

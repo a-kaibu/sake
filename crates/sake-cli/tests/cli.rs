@@ -2,9 +2,10 @@
 //! 記録・再生・縮小し (`--fonts` の機械のフォントも実行するものの一部)、`--bench` でクリックを待つゲストを進め、`--compat` で互換設定を対象にだけ当てる。
 //! 標準出力はプロセスの標準出力へ書くので、`sake` コマンドとして動かして確かめる。
 
-use std::process::Command;
+use std::io::Write;
+use std::process::{Command, Stdio};
 
-use sake_testkit::{AUDIO, AUDIO_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+use sake_testkit::{AUDIO, AUDIO_EXIT, GUESTS, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
 use sha2::{Digest, Sha256};
 
 #[test]
@@ -139,6 +140,33 @@ fn the_command_applies_profiles_only_to_their_target() {
     assert_eq!(other.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&other.stderr).contains("対象 (sha256) と違う"));
     assert_eq!(both.status.code(), Some(2));
+}
+
+/// `--stdin` のファイルと sake の標準入力 (`-`)、`--` の後の引数が、どれも Windows 実機のパイプと引数のとおりにゲストへ渡る。
+#[test]
+fn the_command_passes_arguments_and_standard_input() {
+    let guest = GUESTS.iter().find(|guest| guest.name == "stdinpipe").unwrap();
+    let dir = sake_harness::Scratch::new("stdin").unwrap();
+    let (exe, input) = (dir.join(guest.file), dir.join("in.txt"));
+    let content = guest.stdin.unwrap();
+    std::fs::write(&exe, guest.exe).unwrap();
+    std::fs::write(&input, content).unwrap();
+    let run = |from: &std::ffi::OsStr| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sake"))
+            .arg("run").arg(&exe).arg("--stdin").arg(from).arg("--").args(guest.arguments)
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        // ファイルから読む実行は sake の標準入力を読まない。
+        if from == "-" {
+            child.stdin.take().unwrap().write_all(content.as_bytes()).unwrap();
+        }
+        let output = child.wait_with_output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(guest.golden.unwrap()));
+        assert_eq!(output.status.code(), Some(i32::try_from(guest.exit).unwrap()));
+    };
+    run(input.as_os_str());
+    run("-".as_ref());
+    exits(&["run".as_ref(), exe.as_os_str(), "--stdin".as_ref()], 2).unwrap();
+    exits(&["run".as_ref(), exe.as_os_str(), "--stdin".as_ref(), dir.join("nothing").as_os_str()], 2).unwrap();
 }
 
 /// Mac のコマンドに引数が渡り、出力と終わり方がこのコマンドのものになる。

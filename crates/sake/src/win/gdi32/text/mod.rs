@@ -255,7 +255,7 @@ fn get_text_metrics_a(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
     if let Some((face, logical)) = sysfont_of(ctx.dll(), dc) {
         let m = system::metrics(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;
         let longs = system_longs(&m);
-        let [first, last, default, brk] = system::chars(m.char_range, face.code_page).ok_or_else(|| system_error(API, system::SystemError::Unmeasured))?;
+        let [first, last, default, brk] = m.chars.ansi(face.code_page).ok_or_else(|| system_error(API, system::SystemError::Unmeasured))?;
         let bytes = wire::textmetrica_bytes(longs, [first, last, default, brk, 0, 0, 0, m.pitch_and_family, m.charset]);
         return written_true(ctx, API, out, &bytes);
     }
@@ -328,7 +328,7 @@ fn get_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, out): (u32, u32)) -> Resu
         let code_page = ctx.core().code_page;
         let m = system::metrics(&ctx.dll().system, face, logical).map_err(|error| system_error(API, error))?;
         let longs = system_longs(&m);
-        let chars = system::wide_chars(m.char_range, m.charset, code_page).ok_or_else(unmeasured)?;
+        let chars = m.chars.wide(m.charset, code_page).ok_or_else(unmeasured)?;
         let bytes = wire::textmetricw_bytes(longs, chars, [0, 0, 0, m.pitch_and_family, m.charset]);
         return written_true(ctx, API, out, &bytes);
     }

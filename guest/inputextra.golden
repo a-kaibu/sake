@@ -1,0 +1,10 @@
+inputextra: start
+key.look message=0x00000100 extra=0x00000071
+key.set message=0x00000000 extra=0x00001234
+key.take message=0x00000100 extra=0x00000071
+key.up message=0x00000101 extra=0x00000072
+move message=0x00000200 extra=0x00000073
+down message=0x00000201 extra=0x00000074
+up message=0x00000202 extra=0x00000075
+post message=0x00000401 extra=0x00000000
+inputextra: end

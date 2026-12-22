@@ -407,7 +407,7 @@ static void swap(void) {
     static const DWORD MODE[7] = {80, 60, 0, 0, 0x1C, 0, 0};
     static DWORD stats[8];
     void *made, *texture, *view, *output = (void *)0x11, *again, *owner = NULL, *got = NULL;
-    HWND associated = (HWND)0x11;
+    HWND associated = (HWND)0xFFF1u;
     DWORD i, full = 0xCC, answer;
     listening = 1;
     line("stereo", SLOT(COUNT, factory, FACTORY2_IS_WINDOWED_STEREO_ENABLED)(factory));
