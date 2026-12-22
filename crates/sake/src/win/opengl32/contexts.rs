@@ -195,6 +195,15 @@ impl Opengl32 {
         Some((context, self.surfaces.get_mut(&current.target)?))
     }
 
+    /// 描く先 `target` の面。
+    ///
+    /// # 契約
+    /// - 拒む: 文脈を今のものにしたことの無い描く先なら `None`
+    /// - 後: 描く先の面 @test(sake::guests glshare::the_default_host_matches_windows)
+    pub(super) fn surface(&self, target: Target) -> Option<&Frame> {
+        self.surfaces.get(&target).map(|frame| &**frame)
+    }
+
     /// スレッド `thread` の、今の文脈を付けた DC と描く先と、その形式。
     ///
     /// # 契約

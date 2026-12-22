@@ -11,12 +11,14 @@ use sake_gl::frame::{Frame, Plane, planes, read_plane};
 
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::api::{Api, api};
+use crate::win::api::{Api, api, unsupported};
+use crate::win::cases::Opengl32Case;
 use crate::win::ctx::Ctx;
 use crate::win::gdi32::Hgdi;
 
-use super::formats::Aim;
+use super::formats::{Aim, Answer, Target};
 use super::query::ask;
+use super::seen::Seen;
 use super::{Opengl32, needs};
 
 /// 面を消す関数と、面の中で写す関数。
@@ -88,7 +90,7 @@ pub(super) fn on_surface<R>(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, 
         frame.line_mut(Plane::Front, y).iter_mut().zip(row).for_each(|(to, from)| *to = *from);
     }
     let done = draw(context, frame);
-    put_front(ctx, api, (dc, thread), &written)?;
+    show(ctx, api, (dc, target, Plane::Front), &written)?;
     Ok(Some(done))
 }
 
@@ -103,24 +105,42 @@ const fn flipped(rows: &Range<u32>, height: u32) -> Range<u32> {
     height.saturating_sub(rows.end)..height.saturating_sub(rows.start)
 }
 
-/// 今の文脈の前の面の、下から数えた行 `rows` を、DC の描く先へ書く。
+/// 描く先 `target` の面 `plane` の、下から数えた行 `rows` を、DC の描く先へ書く。
 ///
 /// # 契約
 /// - 拒む: 描く先の画素を書けなければ `End`
-/// - 後: 描く先の行が面の行と同じになる @test(sake::guests gldib::the_default_host_matches_windows)
+/// - 後: 描く先の行が面の行と同じになる @test(sake::guests gldib::the_default_host_matches_windows) @test(sake::guests glshare::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: 行は面の中のもの
-#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, kome::ThreadId), &Range<u32>) -> Result<(), End>)]
-fn put_front(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, thread): (Hgdi, kome::ThreadId), rows: &Range<u32>) -> Result<(), End> {
-    if rows.is_empty() {
-        return Ok(());
-    }
-    let Some((_, frame)) = ctx.dll_mut().stage(thread) else { return Ok(()) };
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (Hgdi, Target, Plane), &Range<u32>) -> Result<(), End>)]
+fn show(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, target, plane): (Hgdi, Target, Plane), rows: &Range<u32>) -> Result<(), End> {
+    let Some(frame) = ctx.dll().surface(target).filter(|_| !rows.is_empty()) else { return Ok(()) };
     let top = flipped(rows, frame.bounds().top).start;
-    let lines: Vec<_> = rows.clone().rev().map(|y| frame.line(Plane::Front, y).to_vec()).collect();
+    let lines: Vec<_> = rows.clone().rev().map(|y| frame.line(plane, y).to_vec()).collect();
     needs::put_target_rows(ctx, api, dc, top, &lines)
+}
+
+/// DC `dc` の面 `planes` を入れ替える。答えは描く先の様子から `answer` が決める。
+///
+/// # 契約
+/// - 拒む: `answer` の拒む DC、ウィンドウの画素を書けなければ `End`
+/// - 後: 主の面を求め、裏の面があれば、裏の面がそのままウィンドウに写る。裏の面は同じまま @test(sake::guests glshare::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Opengl32>, &str, (u32, u32), fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End>)]
+pub(in crate::win) fn swap(ctx: &mut Ctx<'_, '_, Opengl32>, api: &'static str, (dc, planes): (u32, u32), answer: fn(Seen, u32) -> Option<Answer>) -> Result<Answer, End> {
+    let aim = needs::aim(ctx, dc);
+    let seen = ctx.dll().seen(aim);
+    let answer = answer(seen, planes).ok_or(unsupported(api, Opengl32Case::EndedDc))?;
+    if let (Some(target), Seen::Live { chosen: Some(number), .. }, Aim::Live { size, .. }) = (seen.turned(planes), seen, aim) {
+        ctx.dll_mut().fit(target, number, size);
+        show(ctx, api, (Hgdi(dc), target, Plane::Back), &(0..size.1))?;
+    }
+    Ok(answer)
 }
 
 /// # 契約

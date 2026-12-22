@@ -3,10 +3,11 @@
 
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
-use crate::win::cases::Opengl32Case;
+use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 
+use super::paint::swap;
+use super::seen::Seen;
 use super::{Opengl32, needs};
 
 /// 重ねの面の関数。
@@ -87,13 +88,12 @@ fn wgl_realize_layer_palette(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, plane, _reali
 
 /// # 契約
 /// - 拒む: 消した DC なら `End`
-/// - 後: [`super::seen::Seen::swap_layers`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
+/// - 後: [`super::seen::Seen::swap_layers`] の答え。主の面を求めれば裏の面をウィンドウに写す @test(sake::guests glshare::the_default_host_matches_windows) @test(sake::guests wglctx::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32, u32)) -> Result<Reply, End>)]
 fn wgl_swap_layer_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, planes): (u32, u32)) -> Result<Reply, End> {
-    let aim = needs::aim(ctx, dc);
-    ctx.dll().seen(aim).swap_layers(planes).ok_or(unsupported("wglSwapLayerBuffers", Opengl32Case::EndedDc))?.reply(ctx)
+    swap(ctx, "wglSwapLayerBuffers", (dc, planes), Seen::swap_layers)?.reply(ctx)
 }

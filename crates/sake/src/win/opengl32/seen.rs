@@ -18,7 +18,7 @@ pub(super) mod proofs;
 /// ウィンドウに描けない形式を選んだときのエラー。
 const WINDOW_REFUSED: WinError = WinError::INVALID_FLAGS;
 /// 入れ替える面のビットのうち、主の面。
-const MAIN_PLANE: u32 = 1;
+pub(in crate::win) const MAIN_PLANE: u32 = 1;
 
 /// 描く先の今の様子。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +79,21 @@ impl Seen {
             Seen::Live { chosen: Some(number), linked, .. } => Some(Answer::quiet(if linked && matches!(number.format().buffers, Buffers::Double) { 1 } else { 0 })),
             Seen::Live { chosen: None, .. } | Seen::NotDc => Some(Answer::fail(WinError::INVALID_HANDLE)),
             Seen::Ended => None,
+        }
+    }
+
+    /// 主の面を入れ替えると、裏の面を写すことになる描く先。
+    ///
+    /// # 契約
+    /// - 拒む: 主の面を求めないか、裏の面のあるウィンドウか画面でなければ `None`
+    /// - 後: 描く先。このとき [`Seen::swap`] も [`Seen::swap_layers`] も 1 @kani(gl_format_swaps) @test(sake::guests glshare::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどのビットでも (主の面だけを見る)
+    #[flux_rs::spec(fn(Self, u32) -> Option<Target>)]
+    pub(super) const fn turned(self, planes: u32) -> Option<Target> {
+        match self {
+            Seen::Live { target: target @ (Target::Window(_) | Target::Screen), chosen: Some(number), linked: true, .. } if planes & MAIN_PLANE != 0 && matches!(number.format().buffers, Buffers::Double) => Some(target),
+            Seen::Live { .. } | Seen::Ended | Seen::NotDc => None,
         }
     }
 

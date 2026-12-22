@@ -107,6 +107,7 @@ fn gl_format_swaps() {
     assert!(answer.is_none() == (seen == Seen::Ended));
     assert!(is(answer, Answer::quiet(1)) == (memory || back));
     assert!(is(answer, refused) == (seen == Seen::NotDc || live && !memory && !held));
+    assert!(seen.turned(planes).is_some() == (planes & 1 != 0 && back && !memory));
     let answer = seen.swap_layers(planes);
     assert!(answer.is_none() == (seen == Seen::Ended));
     assert!(is(answer, Answer::quiet(1)) == layered && !is(answer, refused));

@@ -7,8 +7,7 @@ use sake_gl::format::{DESCRIPTOR_LEN, Wanted};
 use crate::end::End;
 use crate::guest::Va;
 use crate::win::Reply;
-use crate::win::api::{Api, api, unsupported};
-use crate::win::cases::Opengl32Case;
+use crate::win::api::{Api, api};
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::opengl32::INVALID_PIXEL_FORMAT;
@@ -116,5 +115,5 @@ fn set_pixel_format(ctx: &mut Ctx<'_, '_, Gdi>, (dc, index, _wanted): (u32, u32,
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
 fn swap_buffers(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
-    needs::with_pixel_formats(ctx, Hgdi(dc), |formats, aim| formats.seen(aim).swap()).ok_or(unsupported("SwapBuffers", Opengl32Case::EndedDc))?.reply(ctx)
+    needs::swap_buffers(ctx, dc)?.reply(ctx)
 }

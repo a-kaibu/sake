@@ -15,7 +15,8 @@ use crate::win::gdi32::Hgdi;
 use crate::win::user32::Hwnd;
 use crate::win::{Reply, state};
 
-use super::seen::Seen;
+use super::paint::swap;
+use super::seen::{MAIN_PLANE, Seen};
 use super::{INVALID_PIXEL_FORMAT, Opengl32, needs};
 
 /// 画素の形式の関数。
@@ -275,15 +276,14 @@ fn wgl_set_pixel_format(ctx: &mut Ctx<'_, '_, Opengl32>, (dc, index, _wanted): (
 
 /// # 契約
 /// - 拒む: 消した DC なら `End`
-/// - 後: [`Seen::swap`] の答え @test(sake::guests wglctx::the_default_host_matches_windows)
+/// - 後: [`Seen::swap`] の答え。裏の面があればウィンドウに写す @test(sake::guests glshare::the_default_host_matches_windows) @test(sake::guests wglctx::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32,)) -> Result<Reply, End>)]
 fn wgl_swap_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (dc,): (u32,)) -> Result<Reply, End> {
-    let aim = needs::aim(ctx, dc);
-    ctx.dll().seen(aim).swap().ok_or(unsupported("wglSwapBuffers", Opengl32Case::EndedDc))?.reply(ctx)
+    swap(ctx, "wglSwapBuffers", (dc, MAIN_PLANE), |seen, _| seen.swap())?.reply(ctx)
 }
 
 /// # 契約
@@ -306,8 +306,7 @@ fn wgl_swap_multiple_buffers(ctx: &mut Ctx<'_, '_, Opengl32>, (count, swaps): (u
             Ok(pair) => pair,
             Err(reply) => return Ok(reply),
         };
-        let aim = needs::aim(ctx, dc);
-        let answer = ctx.dll().seen(aim).swap_one(planes).ok_or(unsupported("wglSwapMultipleBuffers", Opengl32Case::EndedDc))?;
+        let answer = swap(ctx, "wglSwapMultipleBuffers", (dc, planes), Seen::swap_one)?;
         if let Some(error) = answer.error {
             ctx.set_last_error(error)?;
         }

@@ -136,6 +136,8 @@ static void both(HDC dc) {
 static void window(const char *name, BOOL visible) {
     HWND hwnd = gl_window("SakeGlShare");
     HDC dc;
+    RECT client;
+    int i;
     if (visible) {
         ShowWindow(hwnd, 5);
         UpdateWindow(hwnd);
@@ -156,6 +158,20 @@ static void window(const char *name, BOOL visible) {
     both(dc);
     line("main", (DWORD)wglSwapLayerBuffers(dc, 1));
     both(dc);
+    GetClientRect(hwnd, &client);
+    line("height", (DWORD)client.bottom);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(10, 20, 30, 40);
+    color("corner", 0.0f, 1.0f, 1.0f);
+    glDisable(GL_SCISSOR_TEST);
+    line("swapped", (DWORD)SwapBuffers(dc));
+    for (i = 0; i < 4; i++) {
+        int x = i & 1 ? 39 : 10;
+        int y = client.bottom - 1 - (i & 2 ? 59 : 20);
+        line("in", GetPixel(dc, x, y));
+        line("beside", GetPixel(dc, i & 1 ? x + 1 : x - 1, y));
+        line("over", GetPixel(dc, x, i & 2 ? y - 1 : y + 1));
+    }
     SetWindowPos(hwnd, NULL, 40, 40, 260, 220, 4);
     line("resized", GetPixel(dc, 5, 5) != CLR_INVALID);
     seen("read", GL_RGBA, GL_UNSIGNED_BYTE);

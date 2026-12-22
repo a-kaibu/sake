@@ -7,11 +7,15 @@ use crate::end::End;
 use crate::guest::{PageLen, Va};
 use crate::host::HostPath;
 use crate::run::Screen;
+use crate::win::api::unsupported;
+use crate::win::cases::Opengl32Case;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::folders::{Chars, Named};
 use crate::win::kernel32::vm::Origin;
 use crate::win::opengl32::Opengl32;
-use crate::win::opengl32::formats::Aim;
+use crate::win::opengl32::formats::{Aim, Answer};
+use crate::win::opengl32::paint::swap;
+use crate::win::opengl32::seen::MAIN_PLANE;
 use crate::win::state;
 use crate::win::user32::Hwnd;
 
@@ -151,6 +155,25 @@ pub(super) fn with_pixel_formats<T>(ctx: &mut Ctx<'_, '_, Gdi>, dc: super::Hgdi,
     let (win, _) = ctx.whole();
     let aim = crate::win::opengl32::needs::aim_of(win, dc);
     if win.table_loaded("opengl32") { call(&mut win.opengl32, aim) } else { call(&mut Opengl32::default(), aim) }
+}
+
+/// DC `dc` の表と裏の面を入れ替える (opengl32)。
+///
+/// # 契約
+/// - 拒む: 消した DC、ウィンドウの画素を書けなければ `End`
+/// - 後: [`crate::win::opengl32::seen::Seen::swap`] の答え。裏の面があればウィンドウに写す。opengl32 が載っていなければ、形式を選んでいないときの答え @test(sake::guests pixfmt::the_default_host_matches_windows) @test(sake::guests glshare::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, u32) -> Result<Answer, End>)]
+pub(super) fn swap_buffers(ctx: &mut Ctx<'_, '_, Gdi>, dc: u32) -> Result<Answer, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    if !win.table_loaded("opengl32") {
+        return with_pixel_formats(ctx, super::Hgdi(dc), |formats, aim| formats.seen(aim).swap()).ok_or(unsupported("SwapBuffers", Opengl32Case::EndedDc));
+    }
+    swap(&mut Ctx::new(win, env, at), "SwapBuffers", (dc, MAIN_PLANE), |seen, _| seen.swap())
 }
 
 /// SetPixelFormat を呼んだことを覚える。
