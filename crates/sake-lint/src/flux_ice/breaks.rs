@@ -244,6 +244,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     guarded_pair,
     fallible_lines,
     flattened_twice,
+    found_struct,
     self_field_call,
     sliced,
     split_filter,
@@ -364,3 +365,18 @@ fn fallible_lines(repo: &mut Repo) {
 fn flattened_twice(repo: &mut Repo) {
     repo.edit("crates/sake/build/dwfonts.rs", |text| format!("{text}\nfn broken(read: &[Vec<Family>]) -> usize {{\n    read.iter().flatten(){}family| &family.fonts).count()\n}}\n", ".flat_map(|"));
 }
+
+/// 自己試験: cmap の表を、繰り返しの中で変数へ入れ直して探す (PR #316 の flux の失敗)。
+fn found_struct(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/gdi32/text/design.rs", FOUND_STRUCT);
+}
+
+const FOUND_STRUCT: &str = "
+fn broken(cmap: Reader<'_>) -> Option<Reader<'_>> {
+    let mut table = None;
+    for index in 0..4_usize {
+        table = Some(Reader { bytes: cmap.bytes.get(index..)? });
+    }
+    table
+}
+";

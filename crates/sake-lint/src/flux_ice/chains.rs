@@ -29,6 +29,8 @@
 //!   「cannot infer substitution」で止まった (同じ PR、shlwapi/url.rs)。集めた列に extend_from_slice で足す。
 //! - 並びの並びを平らにして、要素の持つ並びへさらに広げる (`read.iter().flatten().flat_map(|family| &family.fonts).filter(..)`):
 //!   projections.rs が「impossible case reached」で止まった (書体のファイルの実体の数、build/dwfonts.rs、PR #316)。入れ子の for 文で回す。
+//! - 繰り返しの中で、`?` で抜ける欄を持つ構造体を Some にして変数へ入れ直す (`table = Some(Reader { bytes: cmap.bytes.get(start..)? });`):
+//!   infer.rs が「impossible case reached」で止まった (cmap の表を探す、gdi32/text/design.rs、PR #316)。見つけた所で返す関数に分ける。
 
 use crate::{Repo, Report};
 
@@ -55,6 +57,10 @@ fn chained(line: &str) -> Option<&'static str> {
     }
     if line.contains(".flatten().flat_map(|") {
         return Some("並びの並びを平らにして、さらに閉包で広げると Flux が ICE で止まる (impossible case reached。入れ子の for 文で回す)");
+    }
+    let kept = line.trim_start().split_once(" = Some(").filter(|(name, _)| variable(name));
+    if kept.is_some_and(|(_, rest)| rest.bytes().next().is_some_and(|byte| byte.is_ascii_uppercase()) && rest.contains(" { ") && rest.contains(")?")) {
+        return Some("`?` で抜ける欄を持つ構造体を Some にして変数へ入れ直すと Flux が ICE で止まる (impossible case reached。見つけた所で返す関数に分ける)");
     }
     let returned = line.split_once(": Fn(i32, i32) -> ").and_then(|(_, rest)| rest.bytes().next());
     if returned.is_some_and(|byte| byte.is_ascii_uppercase()) {
