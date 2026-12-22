@@ -37,7 +37,7 @@ const IDENTITY: [u32; 4] = [0x0001_0000, 0, 0, 0x0001_0000];
 /// em の単位が `upm` の面を em が `ppem` 画素の大きさで `shade` の形に描く規則を確かめたか。
 ///
 /// msgothic.ttc の prep が SCANTYPE 1 の穴埋めを選ぶ 18 から 64 画素のうち、em の単位の座標が 1/64 画素の整数になる大きさ
-/// (guest/glyphhash.golden の 20・24・36・48・64)。他の大きさは座標の半端の丸めが skrifa と Windows で違う (18 と 33 で測った)。
+/// (guest/glyphhash.golden と guest/glyphsizes.golden の 20・24・36・48・64)。他の大きさは座標の半端の丸めが skrifa と Windows で違う (18 と 33 で測った)。
 /// GGO_BITMAP は、埋め込みのビットマップのある 22 画素までは輪郭の形と違う (20 で測った)。
 ///
 /// # 契約
@@ -309,7 +309,7 @@ fn is_identity(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, matrix: u32) -> Re
 /// # 契約
 /// - 拒む: [`system::metrics`] の拒むもの、下線か打ち消し線、測っていない大きさは `Unmeasured`、面に無い文字は `MissingGlyph`、
 ///   読めないか走査変換できない輪郭は `Undrawable`
-/// - 後: 形 (輪郭の無い字は `None`) と進み @test(sake::guests glyphhash::the_default_host_matches_windows)
+/// - 後: 形 (輪郭の無い字は `None`) と進み @test(sake::guests glyphhash::the_default_host_matches_windows) @test(sake::guests glyphsizes::the_default_host_matches_windows) @test(sake::guests glyphbits::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Gdi, system::SystemFace, &super::font::Font, u32, Shade) -> Result<(Option<Form>, i32), SystemError>)]
