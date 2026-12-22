@@ -1,10 +1,10 @@
 //! 規則 flux-views: 篩型の検査器 (Flux) が止まる、配列の型紙と動的な閉包の形。列挙子の中の借りた配列を型紙で分ける、配列の要素ごとに
 //! 中身を持つ列挙子を型紙で選ぶ、引数を持つ閉包を `dyn Fn` にする、for 文の中で
-//! 欄の組を条件つきの腕で二度分ける。
+//! 欄の組を条件つきの腕で二度分ける、閉包の take_while の後に閉包の map を続ける。
 
 use quote::ToTokens;
 use syn::visit::Visit;
-use syn::{Expr, ExprForLoop, ExprMatch, Pat, PatReference, PatSlice, PatTupleStruct, TypeParamBound, TypeTraitObject};
+use syn::{Expr, ExprForLoop, ExprMatch, ExprMethodCall, Pat, PatReference, PatSlice, PatTupleStruct, TypeParamBound, TypeTraitObject};
 
 use crate::{Report, Repo, Rule};
 
@@ -12,6 +12,7 @@ const BORROWED: &str = "列挙子の中の借りた配列を型紙 (Some(&[a, ..
 const CHOSEN: &str = "配列の要素の列挙子を配列の型紙 ([T { x: Some(a), .. }, ..]) で選ぶと Flux が ICE で止まる (map で取り出して zip で合わせる)";
 const DYNAMIC: &str = "引数を持つ閉包を dyn Fn にすると Flux が ICE で止まる (infer.rs の assertion left == right。列挙子とメソッドか、型引数で渡す)";
 const OPENED: &str = "for 文の中で、値の欄の組 ((x.a, x.b)) を、同じ型紙の二つの腕 (初めの腕は if の条件つき) で二度分ける (初めは中身を持つ列挙子) と Flux が ICE で止まる (type_env.rs の unexpected types。is_some などの条件で分ける)";
+const LED: &str = "閉包の take_while の後に閉包の map を続けると Flux が ICE で止まる (projections.rs の impossible case reached。map_while の一つの閉包にする)";
 
 /// 製品のクレートに、Flux が止まる型紙と動的な閉包が無い。
 fn flux_views(repo: &Repo, report: &mut Report) {
@@ -35,6 +36,11 @@ impl<'ast> Visit<'ast> for Variants {
     fn visit_pat_tuple_struct(&mut self, _node: &'ast PatTupleStruct) {
         self.0 = true;
     }
+}
+
+/// `node` が閉包を渡す `name` の呼び出しか。
+fn closes(node: &ExprMethodCall, name: &str) -> bool {
+    node.method == name && matches!(node.args.first(), Some(Expr::Closure(_)))
 }
 
 /// `node` が欄の組を、同じ型紙の条件のある腕と次の腕で二度分けるか (初めの型紙は中身を持つ列挙子)。
@@ -80,6 +86,13 @@ impl<'ast> Visit<'ast> for Views {
         matches.visit_block(&node.body);
         self.0.extend(matches.0.into_iter().map(|line| (line, OPENED)));
         syn::visit::visit_expr_for_loop(self, node);
+    }
+
+    fn visit_expr_method_call(&mut self, node: &'ast ExprMethodCall) {
+        if closes(node, "map") && matches!(&*node.receiver, Expr::MethodCall(before) if closes(before, "take_while")) {
+            self.0.push((node.method.span().start().line, LED));
+        }
+        syn::visit::visit_expr_method_call(self, node);
     }
 
     fn visit_pat_tuple_struct(&mut self, node: &'ast PatTupleStruct) {
@@ -155,6 +168,12 @@ fn stray<I: Iterator<Item = Coordinates>>(stages: I, count: u32, index: usize) -
 }
 ";
 
+const LEADING: &str = "
+fn sum(stages: &[(bool, u32)]) -> u32 {
+    stages.iter().take_while(|stage| stage.0).map(|stage| stage.1).sum()
+}
+";
+
 /// 自己試験: 塊のアルファのバイトを、列挙子の中の配列の型紙で分ける。
 fn borrowing(repo: &mut Repo) {
     repo.append("crates/sake/src/win/fixed3d/block.rs", BORROWS);
@@ -175,18 +194,23 @@ fn opening(repo: &mut Repo) {
     repo.append("crates/sake/src/win/fixed3d/texgen.rs", OPENING);
 }
 
+/// 自己試験: 初めの無効な段までの作り方を、take_while と map で集める。
+fn leading(repo: &mut Repo) {
+    repo.append("crates/sake/src/win/fixed3d/vertex.rs", LEADING);
+}
+
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-views",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が止まる配列の型紙と動的な閉包 (列挙子の中の借りた配列の型紙、要素の列挙子を選ぶ配列の型紙、引数を持つ dyn Fn、for 文の中で欄の組を条件つきの腕で二度分ける match) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が止まる配列の型紙と動的な閉包 (列挙子の中の借りた配列の型紙、要素の列挙子を選ぶ配列の型紙、引数を持つ dyn Fn、for 文の中で欄の組を条件つきの腕で二度分ける match、take_while の後の map) を書かない",
     check: flux_views,
-    breaks: &[borrowing, choosing, dynamic, opening],
+    breaks: &[borrowing, choosing, dynamic, opening, leading],
 };
 
 #[cfg(test)]
 mod tests {
-    use super::{BORROWS, CHOICE, CLOSURE, OPENING, check};
+    use super::{BORROWS, CHOICE, CLOSURE, LEADING, OPENING, check};
     use crate::Report;
 
     fn count(text: &str) -> usize {
@@ -195,7 +219,7 @@ mod tests {
         report.findings.len()
     }
 
-    /// 四つの形 (Flux で一つずつ確かめた形) を見つけ、書き換えた形は見つけない。
+    /// 五つの形 (Flux で一つずつ確かめた形) を見つけ、書き換えた形は見つけない。
     #[test]
     fn each_stopping_shape_is_found_and_its_rewrite_is_not() {
         for (text, from, to) in [
@@ -204,6 +228,7 @@ mod tests {
             (CLOSURE, "test: &dyn Fn(f32, f32) -> bool", "test: fn(f32, f32) -> bool"),
             (OPENING, " if coordinates.set >= count", ""),
             (OPENING, " if index == 0", ""),
+            (LEADING, "take_while(|stage| stage.0).map(|stage| stage.1)", "map_while(|stage| stage.0.then_some(stage.1))"),
         ] {
             assert_eq!(count(text), 1, "{text}");
             assert_eq!(count(&text.replace(from, to)), 0, "{to}");
