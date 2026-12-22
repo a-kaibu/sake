@@ -43,6 +43,8 @@ pub struct Handler(pub fn(&mut Windows, &mut Env<'_>, &Call<'_>) -> Result<Reply
 pub enum Dll {
     /// レジストリ。
     Advapi32,
+    /// アプリのモデル (kernel.appcore)。
+    Appcore,
     /// コモンコントロール。
     Comctl32,
     /// DirectDraw と Direct3D 7。
@@ -59,6 +61,8 @@ pub enum Dll {
     Dsound,
     /// GDI。
     Gdi32,
+    /// GDI+。
+    Gdiplus,
     /// プロセス・スレッド・メモリ・ファイル。
     Kernel32,
     /// ネットワークの資源。
@@ -103,7 +107,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 29] = [Dll::Advapi32, Dll::Comctl32, Dll::D3d12, Dll::D3d9, Dll::D3dcompiler, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
+    pub const ALL: [Dll; 31] = [Dll::Advapi32, Dll::Appcore, Dll::Comctl32, Dll::D3d12, Dll::D3d9, Dll::D3dcompiler, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Gdi32, Dll::Gdiplus, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Quartz, Dll::Sake, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -113,6 +117,7 @@ impl Dll {
     pub const fn name(self) -> &'static str {
         match self {
             Dll::Advapi32 => "advapi32",
+            Dll::Appcore => "kernel.appcore",
             Dll::Comctl32 => "comctl32",
             Dll::D3dcompiler => "d3dcompiler_47",
             Dll::D3dx9 => "d3dx9_35",
@@ -121,6 +126,7 @@ impl Dll {
             Dll::Dinput8 => "dinput8",
             Dll::Dsound => "dsound",
             Dll::Gdi32 => "gdi32",
+            Dll::Gdiplus => "gdiplus",
             Dll::Kernel32 => "kernel32",
             Dll::Mpr => "mpr",
             Dll::Msvfw32 => "msvfw32",
@@ -155,6 +161,7 @@ impl Dll {
     pub fn tables(self) -> &'static [&'static [Api]] {
         match self {
             Dll::Advapi32 => &super::advapi32::TABLES,
+            Dll::Appcore => &super::appcore::TABLES,
             Dll::Comctl32 => &super::comctl32::TABLES,
             Dll::D3dcompiler => &super::d3dcompiler::TABLES,
             Dll::D3dx9 => &super::d3dx9::TABLES,
@@ -163,6 +170,7 @@ impl Dll {
             Dll::Dinput8 => &super::dinput8::TABLES,
             Dll::Dsound => &super::dsound::TABLES,
             Dll::Gdi32 => &super::gdi32::TABLES,
+            Dll::Gdiplus => &super::gdiplus::TABLES,
             Dll::Kernel32 => &super::kernel32::TABLES,
             Dll::Mpr => &super::mpr::TABLES,
             Dll::Msvfw32 => &super::msvfw32::TABLES,
@@ -198,7 +206,7 @@ impl Dll {
         match self {
             Dll::Usp10 => None,
             Dll::Wtsapi32 => Some(WinError::FILE_NOT_FOUND),
-            Dll::Advapi32 | Dll::Comctl32 | Dll::D3d12 | Dll::D3d9 | Dll::D3dcompiler | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
+            Dll::Advapi32 | Dll::Appcore | Dll::Comctl32 | Dll::D3d12 | Dll::D3d9 | Dll::D3dcompiler | Dll::D3dx9 | Dll::Ddraw | Dll::Dinput | Dll::Dinput8 | Dll::Dsound | Dll::Gdi32 | Dll::Gdiplus | Dll::Imm32 | Dll::Kernel32 | Dll::Mpr | Dll::Msacm32 | Dll::Msvfw32 | Dll::Ole32
             | Dll::Oleaut32 | Dll::Quartz | Dll::Sake | Dll::Shell32 | Dll::Shlwapi | Dll::User32 | Dll::Uxtheme | Dll::Version | Dll::Winmm | Dll::Ws2_32 => Some(WinError::SUCCESS),
         }
     }

@@ -10,8 +10,8 @@
 //!   して (モジュール, 名前) ごとの共有のハンドルを返す。無い名前と像の番号は NULL と ERROR_RESOURCE_TYPE_NOT_FOUND、
 //!   アイコンの組の名前の LoadCursorA も同じ。DestroyIcon は TRUE を返して最後のエラーを変えず、消えない。
 //!
-//! 測った像は 32x32 の白黒 (BITMAPINFOHEADER、XOR と AND の面) の一つだけの組。カーソルの形は CreateCursor と同じ形
-//! (上から下への行、2 バイトの境) で覚える。
+//! 測った像は 32x32 の白黒か 256 色 (guest/cursor8.golden、資源は guest/cursor8.rc) の一つだけの組 (BITMAPINFOHEADER、色の表、
+//! 像の面、AND の面)。カーソルの形は CreateCursor と同じ形 (上から下への行、2 バイトの境) で覚える。
 
 #[cfg(kani)]
 mod proofs;
@@ -46,8 +46,8 @@ const GROUP_ENTRY: usize = 14;
 const HOTSPOT: usize = 4;
 /// BITMAPINFOHEADER の大きさ。
 const INFO_LEN: usize = 40;
-/// 読む像の最も大きいバイト数 (測った像の 2 倍)。
-const IMAGE_LIMIT: u32 = 0x400;
+/// 読む像の最も大きいバイト数 (256 色の像: 熱点、BITMAPINFOHEADER、256 色の表、1024 画素、AND の面)。
+const IMAGE_LIMIT: u32 = 4 + 40 + 256 * 4 + MEASURED_SIDE * MEASURED_SIDE + MEASURED_SIDE * MEASURED_SIDE / 8;
 
 /// 名前の引数の読み方。
 enum Name {
@@ -377,33 +377,29 @@ fn image_id(group: &[u8]) -> Result<u16, End> {
 /// RT_CURSOR の内容 (熱点と DIB) からカーソルの形を作る。
 ///
 /// # 契約
-/// - 拒む: 短い内容、[`dib_shape`] の拒む DIB、色の像 (資源では測っていない) なら `End`
-/// - 後: 熱点と [`dib_shape`] の形 @test(the_rescursor_scenario_translated_matches_windows)
+/// - 拒む: 短い内容か、白黒と 256 色の他の、[`dib_shape`] の拒む DIB なら `End`
+/// - 後: 熱点と [`dib_shape`] の形 @test(the_rescursor_scenario_translated_matches_windows) @test(sake::guests cursor8::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[u8]) -> Result<Cursor, End>)]
 fn shape(image: &[u8]) -> Result<Cursor, End> {
     const API: &str = "LoadCursorA";
     let dib = image.get(HOTSPOT..).ok_or(unsupported(API, User32Case::ShortCursorImage))?;
-    let cursor = dib_shape((word(image, 0), word(image, 2)), dib).map_err(|case| unsupported(API, case))?;
-    match cursor.xor {
-        Xor::Mono(_) => Ok(cursor),
-        Xor::Color(_) => Err(unsupported(API, User32Case::CursorNot32x32Mono)),
-    }
+    dib_shape((word(image, 0), word(image, 2)), dib, Depth::Indexed8).map_err(|case| unsupported(API, case))
 }
 
-/// カーソルの DIB (BITMAPINFOHEADER・色表・XOR の面・AND の面、下の行から) の形。資源 (RT_CURSOR) と .cur のファイルで同じ。
+/// カーソルの DIB (BITMAPINFOHEADER・色表・XOR の面・AND の面、下の行から) の形。資源 (RT_CURSOR) と .cur のファイルで同じ。`colored` は白黒の他に受ける深さ。
 ///
 /// # 契約
-/// - 拒む: 32x32 の白黒か 16 色の圧縮の無い DIB (色の数の欄は 0 か、ビット数の全ての色の数) でなければ `CursorNot32x32Mono`、色表か面に足りなければ `ShortCursorImage`
-/// - 後: 熱点 `hot`、大きさ、上から下への行の AND と XOR の面 (16 色は色表の色) @test(the_rescursor_scenario_translated_matches_windows) @test(sixteen_color_cursor_files_keep_their_pixels)
+/// - 拒む: 32x32 の白黒か `colored` の圧縮の無い DIB (色の数の欄は 0 か、ビット数の全ての色の数) でなければ `CursorNot32x32Mono`、色表か面に足りなければ `ShortCursorImage`
+/// - 後: 熱点 `hot`、大きさ、上から下への行の AND と XOR の面 (`colored` は色表の色) @test(the_rescursor_scenario_translated_matches_windows) @test(sixteen_color_cursor_files_keep_their_pixels) @test(sake::guests cursor8::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn((u16, u16), &[u8]) -> Result<Cursor, User32Case>)]
-pub(super) fn dib_shape(hot: (u16, u16), dib: &[u8]) -> Result<Cursor, User32Case> {
+#[flux_rs::spec(fn((u16, u16), &[u8], Depth) -> Result<Cursor, User32Case>)]
+pub(super) fn dib_shape(hot: (u16, u16), dib: &[u8], colored: Depth) -> Result<Cursor, User32Case> {
     let depth = match word(dib, 14) {
         1 => Depth::Indexed1,
-        4 => Depth::Indexed4,
+        bits if bits == colored.bits() => colored,
         _ => return Err(User32Case::CursorNot32x32Mono),
     };
     let fits = dword(dib, 0) == 40
