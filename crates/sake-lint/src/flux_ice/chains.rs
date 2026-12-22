@@ -235,14 +235,14 @@ pub(super) fn check(path: &str, lines: &[&str], report: &mut Report) {
     }
 }
 
-/// スライスの繰り返しに、一つの名前を取る閉包の filter と map を続ける行。cargo flux が見る所だけに使う
-/// (clippy の `filter_map_bool_then` は、閉包で作る値なら filter と map を求める)。
+/// スライスの繰り返しに、一つの名前を取る閉包の filter と map を続ける行。cargo flux が見る所だけに使い、
+/// ファイルの終わりの試験 (`#[cfg(test)]`) は見ない (clippy の `filter_map_bool_then` は、閉包で作る値なら filter と map を求める)。
 ///
 /// # 契約
 /// - 後: 続ける行ごとに一つの指摘 @test(each_shape_is_found_once)
 /// - 変える: report
 pub(super) fn chosen_then_mapped(path: &str, lines: &[&str], report: &mut Report) {
-    for (at, line) in lines.iter().enumerate() {
+    for (at, line) in lines.iter().take_while(|line| **line != "#[cfg(test)]").enumerate() {
         if line.split_once(".iter().filter(|").is_some_and(|(_, rest)| !rest.starts_with('(') && rest.contains(").map(|")) {
             report.add(path, at.saturating_add(1), "スライスの繰り返しに閉包の filter と閉包の map を続けると Flux が ICE で止まる (impossible case reached。一つの filter_map で書く)");
         }
@@ -465,6 +465,8 @@ mod tests {
         assert_eq!(count("let sizes = rows.iter().filter_map(|(known, size)| (*known == tag).then_some(*size));\nsizes.map(|(size)| size)"), 0);
         assert_eq!(count(&BOUND.replace("    sizes.map", "}\nfn after(sizes: Option<(u32, u32)>) {\n    sizes.map")), 0);
         assert_eq!(count(&COLOURED.replace("-> Rgb>", "-> u64>")), 0);
+        // cargo flux が見ない、同じファイルの試験。
+        assert_eq!(count(&format!("#[cfg(test)]\nmod tests {{{CHOSEN}}}")), 0);
         // 文字列を分ける形、終わりの 0 だけを続ける形。
         assert_eq!(count("rest.split_inclusive('\\n')"), 0);
         assert_eq!(count("text.encode_utf16().chain(core::iter::once(0)).collect()"), 0);

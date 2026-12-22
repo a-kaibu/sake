@@ -5,6 +5,7 @@
 //!   欄を先に `let` で写す。中が `return` で終われば合流しないので止まらない (ddraw/surface.rs)。
 //! - if と else の値を組で作り、組の中の列挙子の引数で `?` を使う (`if .. { (item, Track::Number(number(word)?)) } else { .. }`):
 //!   type_env.rs の「unexpected type with free vars」で止まった。`?` の値を先に `let` で受ける。
+//!   `Some(raw.first_chunk::<8>()?)` は Flux が通す (fixed3d/block.rs)。
 
 use syn::visit::Visit;
 use syn::{Block, Expr, ExprIf, Ident, Stmt};
@@ -68,13 +69,13 @@ impl<'ast> Visit<'ast> for Uses<'_> {
     }
 }
 
-/// 枝の値が、`?` を引数に持つ列挙子 (大文字で始まる関数) の入った組か。
+/// 枝の値が、`?` を引数に持つ列挙子 (大文字で始まる関数。Flux が通す `Some` は除く) の入った組か。
 fn built_tuple(block: &Block) -> bool {
     let Some(Stmt::Expr(Expr::Tuple(tuple), None)) = block.stmts.last() else { return false };
     tuple.elems.iter().any(|part| {
         let Expr::Call(call) = part else { return false };
         let Expr::Path(path) = &*call.func else { return false };
-        let variant = path.path.segments.last().is_some_and(|last| last.ident.to_string().starts_with(char::is_uppercase));
+        let variant = path.path.segments.last().is_some_and(|last| last.ident != "Some" && last.ident.to_string().starts_with(char::is_uppercase));
         variant && call.args.iter().any(|arg| matches!(arg, Expr::Try(_)))
     })
 }
@@ -127,5 +128,6 @@ mod tests {
         assert_eq!(count(&BORROWED_FIELD.replace("ctx.signal(ended)?;", "signal(ended)?;")), 0);
         assert_eq!(count(BUILT_TUPLE), 1);
         assert_eq!(count(&BUILT_TUPLE.replace("number(flags)?", "at")), 0);
+        assert_eq!(count(&BUILT_TUPLE.replace("Track::Whole", "None").replace("Track::Number", "Some")), 0);
     }
 }
