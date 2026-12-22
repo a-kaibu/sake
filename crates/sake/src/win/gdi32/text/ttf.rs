@@ -248,13 +248,13 @@ fn cmap4(bytes: &[u8]) -> Option<Vec<(u32, u16)>> {
 
 /// 輪郭の点 (em の単位、y は上向き)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct OutlinePoint {
+pub(in crate::win) struct OutlinePoint {
     /// 横。
-    pub(super) x: i16,
+    pub(in crate::win) x: i16,
     /// 縦。
-    pub(super) y: i16,
+    pub(in crate::win) y: i16,
     /// 曲線の上の点か (偽なら制御点)。
-    pub(super) on: bool,
+    pub(in crate::win) on: bool,
 }
 
 /// 単純なグリフの外枠 (xMin, yMin, xMax, yMax) と輪郭。

@@ -7,6 +7,7 @@ pub mod exports;
 pub mod linux;
 pub mod mac;
 pub mod synth;
+pub mod x64;
 mod fonts;
 
 pub use self::fonts::{MACHINE_FONTS, machine_font, machine_fonts};
