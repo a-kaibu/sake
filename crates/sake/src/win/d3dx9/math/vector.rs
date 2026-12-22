@@ -4,7 +4,7 @@ use core::cmp::Ordering;
 
 use crate::guest::Va;
 
-use super::float::{Floats, Raised, Single};
+use crate::win::float::{Floats, Raised, Single};
 use super::matrix::{Matrix, paired, transpose};
 
 /// 長さの二乗がこれより小さい三成分までのベクトルは 0 にする: 2^-46 (単精度の計算機イプシロン 2^-23 の二乗)。

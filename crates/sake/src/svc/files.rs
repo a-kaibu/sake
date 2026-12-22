@@ -119,7 +119,8 @@ impl OpenFile {
     ///
     /// # 契約
     /// - 後: 閉じていないハンドルが一つ以上あるか @test(open_files_follow_the_model)
-    const fn held(&self) -> bool {
+    #[must_use]
+    pub const fn held(&self) -> bool {
         self.handles > 0
     }
 
@@ -429,15 +430,32 @@ impl Files {
     /// 篩型で絞らない: 位置はどの値でも (移すだけ)
     #[flux_rs::spec(fn<N>(&mut Self, FileKey, u64, Option<u64>, &mut N))]
     pub fn end<N: Namespace + ?Sized>(&mut self, key: FileKey, advance: u64, wrote: Option<u64>, storage: &mut N) {
+        let start = self.open.get(&key).map_or(0, OpenFile::position);
+        self.end_at(key, start, advance, wrote, true, storage);
+    }
+
+    /// 位置 `start` から始めた要求が `done` バイトで終端した。`moves` ならファイルの位置をその終わりへ動かす。
+    ///
+    /// # 契約
+    /// - 後: 表にあれば未完了の要求を一つ減らし、1 バイト以上なら `moves` のとき位置を転送した範囲の終わりにし、1 バイト以上の書き込みなら書いた印を付けて道筋の長さを範囲の終わりまで伸ばし、書いた時刻を `wrote` にする。閉じられて要求が無くなれば表から外してホストで閉じる @test(open_files_follow_the_model) @test(sake::guests asyncio::the_default_host_matches_windows)
+    /// - 変える: self.lengths, self.open, self.stamps, storage
+    /// - 順序: 長さを伸ばしてから、閉じるかを決める @test(open_files_follow_the_model)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (移すだけ)
+    #[flux_rs::spec(fn<N>(&mut Self, FileKey, u64, u64, Option<u64>, bool, &mut N))]
+    pub fn end_at<N: Namespace + ?Sized>(&mut self, key: FileKey, start: u64, done: u64, wrote: Option<u64>, moves: bool, storage: &mut N) {
         let Some(file) = self.open.get_mut(&key) else { return };
         file.in_flight = file.in_flight.saturating_sub(1);
-        file.advance(advance);
+        let end = start.saturating_add(done);
+        if moves && done > 0 {
+            file.position = end;
+        }
         // 0 バイトの書き込みは、書いた時刻も長さも変えない (guest/chgkinds.golden の write.empty)。
-        if let Some(now) = wrote.filter(|_| advance > 0) {
+        if let Some(now) = wrote.filter(|_| done > 0) {
             file.wrote = true;
             if let Some(len) = self.lengths.get_mut(&file.path) {
-                file.grew |= file.position > *len;
-                *len = (*len).max(file.position);
+                file.grew |= end > *len;
+                *len = (*len).max(end);
             }
             self.stamps.wrote(&file.path, now);
         }

@@ -541,7 +541,9 @@ void entry(void) {
                 ((GETSTATUS)bv[9])(buf, &st);
                 line("status-playing", st);
                 /* 装置が鳴らし始めるまでの時間は機械による (CI の仮想の装置は 60 ms で動かないことがある)。
-                   位置が動くまで 20 ms ずつ、2 秒まで待つ。 */
+                   位置が動くまで 20 ms ずつ、2 秒まで待つ。一度だけの再生は 100 ms で終わり、その後の位置は
+                   0 のまま動かないので、待つ前に繰り返しへ替える (遅い機械は一回の待ちで 100 ms を超える)。 */
+                ((PLAY)bv[12])(buf, 0, 0, 1);
                 for (waits = 0; waits < 100; waits++) {
                     WaitForSingleObject(idle, 20);
                     ((GETPOS)bv[4])(buf, &pp, &wp);

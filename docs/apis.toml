@@ -16491,6 +16491,13 @@ verified = ["netmisc.golden: cancel.file, cancel.null, cancel.invalid, cancel.ev
 
 [[api]]
 module = "kernel32"
+name = "CancelIoEx"
+contract = "進んでいる読み書きを取り消す。読み書きは呼んだスレッドが戻る前に済むので、ファイルなら取り消すものが無く FALSE と ERROR_NOT_FOUND。ファイルでないか無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = ["Kernel32Case::CancelConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["asyncio.golden: cancel.none, cancel.done, cancel.bad, cancel.event"]
+
+[[api]]
+module = "kernel32"
 name = "CancelWaitableTimer"
 contract = "待機可能タイマを止めて TRUE (合図した状態はそのまま、止まったタイマも TRUE)。最後のエラーは変えない。タイマでないハンドル・NULL・閉じたハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::RegistryKeyHandle"]
@@ -16499,7 +16506,7 @@ verified = ["waittimer.golden: cancel_armed, cancel_again, cancel_wait0, cancel_
 [[api]]
 module = "kernel32"
 name = "CloseHandle"
-contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE (最後のエラーは変えない)。写像のハンドルを閉じても見え方は残り、最後のハンドルで名前が消える。"
+contract = "ハンドルを閉じて TRUE。閉じたファイルは未完了の要求が終わってからホストでも閉じる。無効なハンドルは FALSE と ERROR_INVALID_HANDLE。現在のプロセスとスレッドの疑似ハンドルは何もせずに TRUE (最後のエラーは変えない)。写像のハンドルを閉じても見え方は残り、最後のハンドルで名前が消える。完了ポートを閉じると、待つスレッドは ERROR_ABANDONED_WAIT_0 で解ける。FILE_FLAG_OVERLAPPED のファイルを閉じても、済んだ読み書きの知らせは完了ポートに残る。"
 unsupported = ["Kernel32Case::CloseWaitedMutex", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::RegistryKeyHandle"]
 verified = ["headless.golden: close.thread, close.event, close.file, close.again, close.again.error", "mutex.golden: close", "semaphore.golden: close", "dsound.golden: clv-close", "sysmisc.golden: close.current_process, close.current_thread", "filemap2.golden: close.first:, close.again:"]
 
@@ -16601,7 +16608,7 @@ verified = ["fiber.golden: inside.parameter, inside.stack, size.0.0, size.1000.2
 [[api]]
 module = "kernel32"
 name = "CreateFileA"
-contract = "属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。ファイルを裏にする写像が残るファイルの CREATE_ALWAYS と TRUNCATE_EXISTING は ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE。"
+contract = "FILE_FLAG_OVERLAPPED のファイルは今の位置を持たず、読み書きに OVERLAPPED が要り、ハンドルを待てる (開いた時は合図が立っている)。属性は READONLY・HIDDEN・SYSTEM・DIRECTORY・ARCHIVE・DEVICE・NORMAL・TEMPORARY・COMPRESSED・OFFLINE・NOT_CONTENT_INDEXED を受け、新しく作ったファイルは渡した READONLY・HIDDEN・SYSTEM・TEMPORARY・OFFLINE と ARCHIVE を持ち、CREATE_ALWAYS で置き換えたファイルは前の属性にそれを足し、TRUNCATE_EXISTING で切り詰めたファイルは ARCHIVE を足す。読み取り専用のファイルを書くか CREATE_ALWAYS・TRUNCATE_EXISTING で開く、隠しかシステムのファイルをその属性を渡さずに CREATE_ALWAYS で開くなら ERROR_ACCESS_DENIED。C:\\ を記憶域の根とする名前。名前は既定の ANSI コードページで読む: 932 は Shift_JIS (2 バイト目の 0x5C は区切りでない、変換できない組は U+30FB、終わりの先頭のバイトだけの文字は捨てる)、1252 は ASCII だけ。大文字と小文字 (全角の英字・ギリシャ文字・キリル文字・ローマ数字も) を区別しない。CREATE_NEW・CREATE_ALWAYS・OPEN_EXISTING・OPEN_ALWAYS・TRUNCATE_EXISTING。無いファイルは ERROR_FILE_NOT_FOUND、無いディレクトリは ERROR_PATH_NOT_FOUND、ディレクトリは ERROR_ACCESS_DENIED、CREATE_NEW で既にあれば ERROR_FILE_EXISTS、共有の条件が衝突すれば ERROR_SHARING_VIOLATION、他の開き方は ERROR_INVALID_PARAMETER。成功したら最後のエラーを 0 (CREATE_ALWAYS・OPEN_ALWAYS で既にあれば ERROR_ALREADY_EXISTS) にする。名前を読めなければアクセス違反の例外。記述子が NULL の SECURITY_ATTRIBUTES は nLength と bInheritHandle に関わらず NULL と同じ (継承の印を見る子のプロセスとハンドルの情報の関数は扱わない)。旗は読み方の手掛かり (FILE_FLAG_SEQUENTIAL_SCAN・FILE_FLAG_RANDOM_ACCESS、答えを変えない)。ファイルを裏にする写像が残るファイルの CREATE_ALWAYS と TRUNCATE_EXISTING は ERROR_USER_MAPPED_FILE で INVALID_HANDLE_VALUE。"
 unsupported = [
     "CoreCase::UnreadableSecurityAttributes",
     "CoreCase::SecurityDescriptorGiven",
@@ -16643,6 +16650,13 @@ name = "CreateFileW"
 contract = "CreateFileA と同じ (名前は UTF-16)。"
 unsupported = ["CoreCase::UnreadableSecurityAttributes", "CoreCase::SecurityDescriptorGiven", "CoreCase::InheritFlagNotZeroOrOne", "Kernel32Case::TemplateFile", "Kernel32Case::OtherFileAttributes", "Kernel32Case::OtherAccess", "Kernel32Case::OtherShareMode", "Kernel32Case::TruncateWithoutWrite", "Kernel32Case::NullName", "Kernel32Case::NameOverMaxPath", "Kernel32Case::UncOrDeviceNamespace", "Kernel32Case::DriveOtherThanC", "Kernel32Case::ColonInName", "Kernel32Case::NameEndsWithDotOrSpace", "Kernel32Case::DosDeviceName"]
 verified = ["widefiles.golden: open.existing, open.full, open.missing, open.new_existing, open.always_new, open.always_again, open.missing_dir"]
+
+[[api]]
+module = "kernel32"
+name = "CreateIoCompletionPort"
+contract = "ファイルが INVALID_HANDLE_VALUE なら新しい完了ポート (ポートも渡せば ERROR_INVALID_PARAMETER)。他は FILE_FLAG_OVERLAPPED のファイルを、渡したポートか新しいポートに key と一緒に結んでポートのハンドルを返す。上限 0 は CPU の数。ファイルでないか無効なハンドルは ERROR_INVALID_HANDLE、FILE_FLAG_OVERLAPPED でないか、もう結んだ (そのポートを閉じた後でも) ファイルは ERROR_INVALID_PARAMETER、ポートでないものは ERROR_INVALID_HANDLE で NULL。成功は最後のエラーを変えない。"
+unsupported = ["Kernel32Case::OverlappedConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["iocp.golden: create, create.existing, bind, bind.twice, bind.sync, bind.bad_file, bind.null_file, bind.event, bind.bad_port, bind.event_port, bind.other_port, bind.after_close"]
 
 [[api]]
 module = "kernel32"
@@ -17490,6 +17504,20 @@ verified = ["heap.golden: heap, heap.same"]
 
 [[api]]
 module = "kernel32"
+name = "GetQueuedCompletionStatus"
+contract = "最も古い知らせを取り、転送量・結んだ値・OVERLAPPED の番地を書いて、成功の知らせなら TRUE、失敗の読み書きの知らせならその最後のエラーで FALSE。知らせが無いか、受けて動いているスレッドの数がポートの上限に届いていれば待つ (受けたスレッドが別のことを待つか終わると空く)。OVERLAPPED の番地に NULL を書いて FALSE になるのは、時間切れ (WAIT_TIMEOUT)、ポートでないか無効なハンドル (ERROR_INVALID_HANDLE)、待つ間にポートが閉じたとき (ERROR_ABANDONED_WAIT_0。値にも 0 を書く)。"
+unsupported = []
+verified = ["iocp.golden: read.packet, write.packet, end.packet, empty.packet, closed.packet, skip.packet, limit.two, limit.one, limit.one.waits"]
+
+[[api]]
+module = "kernel32"
+name = "GetQueuedCompletionStatusEx"
+contract = "GetQueuedCompletionStatus と同じに待ち、残る知らせを古い順に長さまで取って並べ、数を書いて TRUE。失敗の読み書きの知らせも TRUE で、Internal に NTSTATUS が入る。時間切れとポートの終わりは数に 0 を書いて FALSE (WAIT_TIMEOUT・ERROR_ABANDONED_WAIT_0)。長さ 0 は ERROR_INVALID_PARAMETER、ポートでないか無効なハンドルは ERROR_INVALID_HANDLE で、数を書かない。"
+unsupported = []
+verified = ["iocp.golden: read.many, end.many, many.waited, many.closed"]
+
+[[api]]
+module = "kernel32"
 name = "GetStartupInfoA"
 contract = "親が標準のハンドルを渡して作ったプロセスの起動の情報を書く: cb は 68、lpReserved と lpReserved2 は NULL、cbReserved2 は 0、lpDesktop と lpTitle は文字列 (lpTitle は実行ファイルの名前を既定の ANSI コードページのバイトにしたもの)、dwFlags は STARTF_USESTDHANDLES、hStdOutput などは GetStdHandle と同じ。最後のエラーは変えない。"
 unsupported = []
@@ -18229,6 +18257,13 @@ verified = ["dbgstrv.golden: by, code, flags, params, error, units, same_text, b
 
 [[api]]
 module = "kernel32"
+name = "PostQueuedCompletionStatus"
+contract = "渡された三つの値のままの知らせをポートの列の終わりに積んで TRUE (最後のエラーは変えない)。後から待ったスレッドを先に起こす。ポートでないか無効なハンドルは FALSE と ERROR_INVALID_HANDLE。"
+unsupported = []
+verified = ["iocp.golden: post, post.bad, post.event, post.file"]
+
+[[api]]
+module = "kernel32"
 name = "Process32First"
 contract = "写しの最初の項目 (番号 0 の [System Process]) を PROCESSENTRY32 の dwSize の後へ書いて TRUE。名前の終わりの 0 の後と dwSize は変えず、最後のエラーも変えない。dwSize が 296 より小さければ ERROR_BAD_LENGTH、写しでないハンドルは ERROR_INVALID_HANDLE で、項目に触れずに FALSE。"
 unsupported = ["Kernel32Case::SnapshotSizeAndHandle"]
@@ -18272,16 +18307,16 @@ verified = ["seh.golden: raise.returned, raise:, raise.many:, raise.null:, neste
 [[api]]
 module = "kernel32"
 name = "ReadFile"
-contract = "*read を先に 0 にする。無効なハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS、同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない。バッファを先に確かめる)。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。"
+contract = "*read を (NULL でなければ) 先に 0 にする。無効なハンドル (疑似ハンドルを含む) は ERROR_INVALID_HANDLE、読めないファイルは ERROR_ACCESS_DENIED、書けないバッファは ERROR_NOACCESS、同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない。バッファを先に確かめる)。長さ 0 は TRUE。ファイルの終わりでは TRUE と 0 バイト。それ以外は終わりまでの範囲で要求の全体を読む (記憶域の短い転送は続きを出してつなぐ)。 OVERLAPPED を渡せば *count を 0、Internal を STATUS_PENDING にしてから、ハンドル・向き・受け取り先 (ERROR_NOACCESS)・hEvent (イベントでなければ ERROR_INVALID_HANDLE) の順に確かめ、イベントを下ろし、位置を確かめる (負なら ERROR_INVALID_PARAMETER。FILE_FLAG_OVERLAPPED でないファイルの -2 は今の位置)。済めば Internal と InternalHigh を書いてイベント (無ければファイルの合図) を立て、結んだ完了ポートに知らせる (hEvent の最下位のビットが立てば知らせない)。FILE_FLAG_OVERLAPPED のファイルでは、中身が記憶にあっても、結果がファイルの終わり (ERROR_HANDLE_EOF) や錠でも FALSE と ERROR_IO_PENDING で、位置は動かない。他のファイルでは結果で答え、終わりからの読み込みは FALSE と ERROR_HANDLE_EOF、位置は読んだ範囲の終わりになる。FILE_FLAG_OVERLAPPED のファイルに OVERLAPPED を渡さなければ ERROR_INVALID_PARAMETER。"
 unsupported = [
-    "Kernel32Case::OverlappedGiven",
-    "Kernel32Case::NoOverlappedNoCountOut",
+    "Kernel32Case::OverlappedConsole",
+    "Kernel32Case::OverlappedLost",
     "Kernel32Case::ConsoleInput",
     "Kernel32Case::ReadConsoleOutput",
     "Kernel32Case::ConcurrentSyncReadWrite",
     "Kernel32Case::SocketHandle",
 ]
-verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count", "filelock.golden: read.a, read.b.locked, read.b.over, read.b.own, read.b.empty, read.a.over, nobuffer.locked.read, nobuffer.free.read, read.b.unlocked, zero.read.b, edge.read.b.before, edge.read.b.after, edge.read.b.last, end.read.b, end.read.b.past, whole.read.b, close.read.b", "filepseudo.golden: read, read.zero, read.null"]
+verified = ["headless.golden: read.ok, read.count, read.text, read.rest.ok, read.rest.count, read.rest.text, read.eof.ok, read.eof.count", "filelock.golden: read.a, read.b.locked, read.b.over, read.b.own, read.b.empty, read.a.over, nobuffer.locked.read, nobuffer.free.read, read.b.unlocked, zero.read.b, edge.read.b.before, edge.read.b.after, edge.read.b.last, end.read.b, end.read.b.past, whole.read.b, close.read.b", "filepseudo.golden: read, read.zero, read.null", "asyncio.golden: read, read.across, read.end, read.beyond, read.far, read.empty, read.negative, read.current, read.locked, no_overlapped, no_count, nothing.read", "iocp.golden: read, read.packet, end.packet, odd.packet"]
 
 [[api]]
 module = "kernel32"
@@ -18460,6 +18495,13 @@ unsupported = [
     "Kernel32Case::PathWithoutName",
 ]
 verified = ["findex.golden: set.w, set.w.missing"]
+
+[[api]]
+module = "kernel32"
+name = "SetFileCompletionNotificationModes"
+contract = "済んだ読み書きの知らせを消して TRUE (最後のエラーは変えない)。1 はすぐに成功した (TRUE で答えた) 転送を完了ポートへ知らせず、2 はファイルの合図を立てない。一度消した知らせは戻らない。3 を越える旗と、FILE_FLAG_OVERLAPPED でないファイルの 0 でない旗は ERROR_INVALID_PARAMETER、ファイルでないか無効なハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["Kernel32Case::OverlappedConsole", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::SocketHandle"]
+verified = ["asyncio.golden: modes.zero, modes.bad, modes.event_only, modes.back, modes.port_only, modes.both, modes.read, modes.no_event, modes.bad_handle, modes.event"]
 
 [[api]]
 module = "kernel32"
@@ -18650,7 +18692,7 @@ verified = ["waitmany.golden: any.none, any.timeout, any.second, any.both, any.m
 [[api]]
 module = "kernel32"
 name = "WaitForSingleObject"
-contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。写像のハンドルは WAIT_FAILED と ERROR_ACCESS_DENIED。"
+contract = "イベントとスレッドと mutex とセマフォを待つ (セマフォは数を 1 減らす)。満たされれば WAIT_OBJECT_0 (mutex は持ち主になり、持ち主は数を重ねて直ぐに戻る。持ったまま終わったスレッドの mutex は一度だけ WAIT_ABANDONED)、期限 (ミリ秒、INFINITE は無期限) を過ぎれば WAIT_TIMEOUT。無効なハンドルは WAIT_FAILED と ERROR_INVALID_HANDLE。資源の不足は WAIT_FAILED と ERROR_NO_SYSTEM_RESOURCES。写像のハンドルは WAIT_FAILED と ERROR_ACCESS_DENIED。FILE_FLAG_OVERLAPPED のファイルは hEvent の無い読み書きが済めば満たされ、完了ポートは知らせが残る間だけ満たされる (知らせは減らない)。"
 unsupported = ["CoreCase::PseudoHandle", "Kernel32Case::WaitFileOrConsole", "Kernel32Case::MutexRecursionOverflow", "Kernel32Case::RegistryKeyHandle", "Kernel32Case::WaitProcess", "Kernel32Case::WaitToken", "Kernel32Case::WaitSocket"]
 verified = ["headless.golden: wait.timeout, wait.event, wait.thread, wait.event.again", "mutex.golden: wait.free, wait.again, contend.try, contend.got, abandon.wait, abandon.wait.again, abandon.waited, count.total", "semaphore.golden: wait.first, wait.empty, wait.again, wait.last, wait.none, woken, joined, thread.wait", "filemap2.golden: wait.ret, wait.error"]
 
@@ -18682,11 +18724,11 @@ verified = ["cp932.golden: enc.00a1, enc.2170, api.wc.size, api.wc.whole, api.wc
 [[api]]
 module = "kernel32"
 name = "WriteFile"
-contract = "*written を先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル (疑似ハンドルを含む)、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない)、読めないバッファはファイルへなら ERROR_INVALID_USER_BUFFER、コンソールへなら ERROR_NOACCESS (錠を先に確かめる)。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。同じファイルを裏にする写像の見え方にも、書いた内容が見える。"
+contract = "*written を (NULL でなければ) 先に 0 にする (書けなければアクセス違反の例外)。無効なハンドル (疑似ハンドルを含む)、イベント・スレッドのハンドルは FALSE と ERROR_INVALID_HANDLE。書けないファイルは ERROR_ACCESS_DENIED。同じファイルを開いた他のハンドルの錠とぶつかる範囲は ERROR_LOCK_VIOLATION (位置は動かない)、読めないバッファはファイルへなら ERROR_INVALID_USER_BUFFER、コンソールへなら ERROR_NOACCESS (錠を先に確かめる)。長さ 0 は TRUE。ファイルは現在の位置へ全体を書き、位置を進める。コンソールは標準出力・標準エラーへ書く。同じファイルを裏にする写像の見え方にも、書いた内容が見える。 OVERLAPPED を渡せば *count を 0、Internal を STATUS_PENDING にしてから、ハンドル・向き・受け取り先 (ERROR_NOACCESS)・hEvent (イベントでなければ ERROR_INVALID_HANDLE) の順に確かめ、イベントを下ろし、位置を確かめる (-1 はファイルの終わり、FILE_FLAG_OVERLAPPED でないファイルの -2 は今の位置、他の負は ERROR_INVALID_PARAMETER)。錠とぶつかれば ERROR_LOCK_VIOLATION、読めない中身は ERROR_INVALID_USER_BUFFER で、済んだことを知らせない。済めば ReadFile と同じに知らせて TRUE (FILE_FLAG_OVERLAPPED のファイルでも。最後のエラーは変えず、位置は動かない)。FILE_SKIP_COMPLETION_PORT_ON_SUCCESS のファイルは完了ポートに知らせない。"
 unsupported = [
     "Kernel32Case::MappedFileWriteFailed",
-    "Kernel32Case::OverlappedGiven",
-    "Kernel32Case::NoOverlappedNoCountOut",
+    "Kernel32Case::OverlappedConsole",
+    "Kernel32Case::OverlappedLost",
     "Kernel32Case::ConsoleInput",
     "Kernel32Case::ConcurrentSyncReadWrite",
     "Kernel32Case::SocketHandle",
@@ -19659,7 +19701,7 @@ verified = ["ovlstatic.golden: proc", "dialog.golden: settext, gettext, gettext.
 module = "sake"
 name = "CrtUnsupported"
 contract = "sake の C のランタイム (guest/crt/) だけが呼ぶ。渡された関数と使い方の組が crates/sake/src/win/crt/mod.rs の CASES にあれば、その組で実行を止める (End::Unsupported)。無い組は sake の誤りとして止める。"
-unsupported = ["CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::ExceptionSpecification", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax", "CrtCase::UnwaitableRegistration"]
+unsupported = ["CrtCase::UnmeasuredOverlappedStatus", "CrtCase::LeaveByNonOwner", "CrtCase::WildcardExpansion", "CrtCase::OpenModeCreateFlags", "CrtCase::ConsoleStdHandleSwap", "CrtCase::CommitStream", "CrtCase::CtrlZTextFile", "CrtCase::PrecisionOver512", "CrtCase::WideConversion", "CrtCase::LongjmpAcrossSeh", "CrtCase::JmpBufWithUnwind", "CrtCase::NonCLocale", "CrtCase::LockOutOfRange", "CrtCase::UnmeasuredRuntimeError", "CrtCase::RuntimeErrorBoxNotConsole", "CrtCase::TimeBefore1970", "CrtCase::TimeAfter2038", "CrtCase::MbCpOemOrLocale", "CrtCase::ExceptionSpecification", "CrtCase::TzVariable", "CrtCase::DaylightSavingZone", "CrtCase::TimeNearEpochOr2038End", "CrtCase::ArgAbove2Pow63", "CrtCase::NonRegularFile", "CrtCase::NullBufferOrLengthOverIntMax", "CrtCase::UnwaitableRegistration"]
 verified = ["crtstart.golden: (Windows 実機では OS の msvcrt.dll を使い、この関数は呼ばれない。組の一致は lint crt-ledger が確かめる)"]
 
 [[api]]
@@ -24517,6 +24559,48 @@ name = "WTSUnRegisterSessionNotification"
 contract = "ウィンドウの登録を一つ減らして TRUE (最後のエラーは変えない)。登録が無ければ FALSE と ERROR_FILE_NOT_FOUND、NULL か壊したウィンドウは FALSE と ERROR_INVALID_PARAMETER。"
 unsupported = ["Wtsapi32Case::OtherThreadsWindow"]
 verified = ["wtsnotif.golden: unregister.before, unregister, unregister.again, unregister.third, unregister.fourth, unregister.null, unregister.destroyed"]
+
+[[api]]
+module = "x3daudio1_7"
+name = "X3DAudioCalculate"
+contract = "距離はいつも書く。旗で頼まれた欄だけ: 行列 (距離の曲線・円錐・話者への振り分け)、左右の耳の遅れ、直接音と残響の減衰、残響の量、ドップラーの比と二つの速さ、音源の向きとの角。x87 で計算する 2010 年 2 月の再頒布の版。"
+unsupported = ["X3daudioCase::HugeAngle", "X3daudioCase::MaskedOff"]
+verified = ["x3dplace.golden: pan, wide, zerocenter, lfe, high, steep, inner, inner.angle, inner.half, near", "x3dscene.golden: far, far.lfe, curve, curve.many, cone.emitter, cone.listener, both, run, runs, multi, multi.lfe, multi.point, multi.turned, multi.inner, turn, turn.moved, flag, delay, raised"]
+
+[[api]]
+module = "x3daudio1_7"
+name = "X3DAudioInitialize"
+contract = "配置・話者の数・低音の欄・音の速さ・速さのビットから 1 を引いた値の 20 バイトを書く。配置も速さも確かめない。戻り値は無い。"
+unsupported = []
+verified = ["x3dplace.golden: init"]
+
+[[api]]
+module = "xaudio2_8"
+name = "X3DAudioCalculate"
+contract = "距離はいつも書く。旗で頼まれた欄だけ: 行列 (距離の曲線・円錐・話者への振り分け)、左右の耳の遅れ、直接音と残響の減衰、残響の量、ドップラーの比と二つの速さ、音源の向きとの角。SSE2 で計算する。"
+unsupported = ["X3daudioCase::HugeAngle", "X3daudioCase::MaskedOff"]
+verified = ["x3dplace.golden: eighth"]
+
+[[api]]
+module = "xaudio2_8"
+name = "X3DAudioInitialize"
+contract = "配置・話者の数・低音の欄・音の速さ・速さのビットから 1 を引いた値の 20 バイトを書く。配置も速さも確かめない。0 を返す。"
+unsupported = []
+verified = ["x3dplace.golden: eighth"]
+
+[[api]]
+module = "xaudio2_9"
+name = "X3DAudioCalculate"
+contract = "距離はいつも書く。旗で頼まれた欄だけ: 行列 (距離の曲線・円錐・話者への振り分け)、左右の耳の遅れ、直接音と残響の減衰、残響の量、ドップラーの比と二つの速さ、音源の向きとの角。SSE2 で計算する。"
+unsupported = ["X3daudioCase::HugeAngle", "X3daudioCase::MaskedOff"]
+verified = ["x3dplace.golden: pan, wide, zerocenter, lfe, high, steep, inner, inner.angle, inner.half, near", "x3dscene.golden: far, far.lfe, curve, curve.many, cone.emitter, cone.listener, both, run, runs, multi, multi.lfe, multi.point, multi.turned, multi.inner, turn, turn.moved, flag, delay, raised"]
+
+[[api]]
+module = "xaudio2_9"
+name = "X3DAudioInitialize"
+contract = "配置・話者の数・低音の欄・音の速さ・速さのビットから 1 を引いた値の 20 バイトを書く。配置も速さも確かめない。0 を返す。"
+unsupported = []
+verified = ["x3dplace.golden: init"]
 
 [[api]]
 module = "xinput1_3"

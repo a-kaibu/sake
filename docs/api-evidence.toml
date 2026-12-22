@@ -3427,7 +3427,7 @@ clauses = []
 kani = "file_names_stay_ansi"
 
 [[check]]
-apis = ["kernel32!CancelIo"]
+apis = ["kernel32!CancelIo", "kernel32!CancelIoEx"]
 clauses = []
 kani = "cancel_targets"
 domain = "ハンドルの種類ごとの答え"
@@ -3564,6 +3564,11 @@ clauses = []
 kani = "section_specs_follow_the_measured_table"
 test = "sake win::kernel32::mapping::tests::section_specs_match_the_golden"
 domain = "CreateFileMappingA の保護の指定の全ての 32 ビットの値。名前・大きさ・ハンドルを除く"
+
+[[check]]
+apis = ["kernel32!CreateIoCompletionPort", "kernel32!GetQueuedCompletionStatus", "kernel32!GetQueuedCompletionStatusEx", "kernel32!PostQueuedCompletionStatus"]
+clauses = []
+kani = "port_releases"
 
 [[check]]
 apis = ["kernel32!CreateProcessA"]
@@ -4392,6 +4397,21 @@ kani = "seh_block_round_trip"
 domain = "配送の状態の全ての欄と、置く番地の全ての 32 ビットの値"
 
 [[check]]
+apis = ["kernel32!ReadFile", "kernel32!WriteFile", "kernel32!GetQueuedCompletionStatus", "kernel32!GetQueuedCompletionStatusEx"]
+clauses = []
+kani = "overlapped_statuses"
+
+[[check]]
+apis = ["kernel32!ReadFile", "kernel32!WriteFile"]
+clauses = []
+kani = "overlapped_answers"
+
+[[check]]
+apis = ["kernel32!ReadFile", "kernel32!WriteFile"]
+clauses = []
+kani = "overlapped_offsets"
+
+[[check]]
 apis = ["kernel32!ReadFile", "kernel32!WriteFile"]
 clauses = []
 kani = "transfer_targets"
@@ -4438,6 +4458,11 @@ apis = ["kernel32!SetFileAttributesA", "kernel32!SetFileAttributesW"]
 clauses = []
 kani = "set_attributes_by_kind"
 domain = "任意の 32 ビットの属性の値とファイル・ディレクトリ"
+
+[[check]]
+apis = ["kernel32!SetFileCompletionNotificationModes"]
+clauses = []
+kani = "overlapped_notification_modes"
 
 [[check]]
 apis = ["kernel32!SetFilePointerEx", "kernel32!SetFilePointer"]
@@ -4671,6 +4696,11 @@ kani = "kernelbase_thread_ids"
 apis = ["kernelbase!GetLastError", "kernelbase!SetLastError"]
 clauses = []
 kani = "kernelbase_last_error"
+
+[[check]]
+apis = ["kernelbase!GetOverlappedResult", "kernelbase!GetOverlappedResultEx"]
+clauses = []
+kani = "overlapped_result"
 
 [[check]]
 apis = ["kernelbase!GetTickCount", "kernelbase!timeGetTime"]
@@ -7646,6 +7676,36 @@ apis = ["wtsapi32!WTSRegisterSessionNotification", "wtsapi32!WTSUnRegisterSessio
 clauses = []
 kani = "wts_registrations"
 domain = "任意の 32 ビットの種類と、登録の任意の 32 ビットの数と全ての範囲の組"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioCalculate", "xaudio2_8!X3DAudioCalculate", "xaudio2_9!X3DAudioCalculate"]
+clauses = []
+kani = "x3d_cell"
+domain = "行列の欄の番地の計算"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioCalculate", "xaudio2_8!X3DAudioCalculate", "xaudio2_9!X3DAudioCalculate"]
+clauses = []
+kani = "x3d_rows"
+domain = "話者の番号から行列の行への写し"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioCalculate", "xaudio2_8!X3DAudioCalculate", "xaudio2_9!X3DAudioCalculate"]
+clauses = []
+kani = "x3d_speakers"
+domain = "配置ごとの話者の数と中央の話者"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioCalculate", "xaudio2_8!X3DAudioCalculate", "xaudio2_9!X3DAudioCalculate"]
+clauses = []
+kani = "x3d_spread_rows"
+domain = "均して鳴らす行の数"
+
+[[check]]
+apis = ["x3daudio1_7!X3DAudioInitialize", "xaudio2_8!X3DAudioInitialize", "xaudio2_9!X3DAudioInitialize"]
+clauses = []
+kani = "x3d_low_channel"
+domain = "低音の話者の欄の番号"
 
 [[check]]
 apis = ["xinput1_3!XInputGetKeystroke", "xinput1_4!XInputGetKeystroke"]

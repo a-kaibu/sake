@@ -8,8 +8,9 @@ type-complexity-threshold = 400
 # 数の型の四則で、整数の桁あふれを止める規則の対象ではない。GDI+ の Real と Double は IEEE の単精度と倍精度で、あふれは無限大になる。d3dx9 の Single と
 # Wide は SSE と x87 の丸めの規則で計算し、桁あふれも 0 での割り算も値と旗になる。
 arithmetic-side-effects-allowed = [
-    "win::d3dx9::math::float::Single",
-    "win::d3dx9::math::float::Wide",
+    "win::float::Single",
+    "win::float::Wide",
+    "win::float::double::Double",
     "win::real::Real",
     "win::real::double::Double",
 ]
