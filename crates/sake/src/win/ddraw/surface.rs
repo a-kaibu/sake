@@ -588,7 +588,7 @@ fn to_primary(ctx: &mut Ctx<'_, '_, Ddraw>, this: u32, source: u32, transfer: Tr
     const API: &str = "IDirectDrawSurface7::Blt";
     let target = surface(ctx.dll(), API, this)?;
     let clipper = target.clipper.ok_or(unsupported(API, DdrawCase::PrimaryWithoutClipper))?;
-    let Kind::Clipper(Clipper { hwnd, device: _, rects: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
+    let Kind::Clipper(Clipper { hwnd, rects: _ }) = kind(ctx.dll(), API, clipper)? else { return Err(state("主面のクリッパが無い")) };
     let hwnd = hwnd.ok_or(unsupported(API, DdrawCase::ClipperWithoutWindowToPrimary))?;
     let window = super::needs::window_of(ctx, hwnd).ok_or(unsupported(API, DdrawCase::ClipperDestroyedWindowToPrimary))?;
     if !window.visible {
@@ -1065,7 +1065,7 @@ pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached
         return Err(unsupported(API, DdrawCase::AttachNonDepth));
     }
     // 深度の面の参照を増やせることと貼り付ける先が面であることを確かめてから、貼り付けて参照を増やす (拒むときは何も変えない)。
-    let refs = retained(ctx.dll(), API, attached)?;
+    let refs = retained(ctx.dll(), API, attached, 1)?;
     surface_mut(ctx.dll_mut(), API, this)?.zbuf = Some(attached);
     set_refs(ctx.dll_mut(), attached, refs);
     Ok(Reply::Return(DD_OK))

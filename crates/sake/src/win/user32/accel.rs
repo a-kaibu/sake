@@ -18,6 +18,9 @@
 //!
 //! [`Menus::find_command`]: super::menu::Menus::find_command
 
+#[cfg(kani)]
+mod proofs;
+
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::user32::User;
@@ -249,7 +252,7 @@ enum Input {
 /// # 契約
 /// - 前: 修飾のキー (Shift・Ctrl・Alt) を押していない
 /// - 拒む: 仮想キーの行と同じ値の WM_CHAR、文字の行と同じ値の仮想キー (どちらも測っていない) は `End`
-/// - 後: 修飾の無い行のうち、FVIRTKEY の行は仮想キーに、他の行は文字に等しい最初の行の番号。無ければ `None` @test(sake::guests translateaccel::the_default_host_matches_windows)
+/// - 後: 修飾の無い行のうち、FVIRTKEY の行は仮想キーに、他の行は文字に等しい最初の行の番号。無ければ `None` @kani(user_accelerator_first_match) @test(sake::guests translateaccel::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
 #[flux_rs::spec(fn(&[Row], Input) -> Result<Option<u16>, End>)]
@@ -399,7 +402,7 @@ fn translate_accelerator_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, table, msg): (u32
     }
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::NotWindowValue))?;
     if window.thread != at.thread {
-        return Err(unsupported(API, User32Case::OtherThreadWindow));
+        return Err(unsupported(API, User32Case::OtherThreadsWindow));
     }
     let keys = ctx.dll().queues.get(&at.thread).map(|queue| &queue.keys);
     if keys.is_some_and(|keys| [VK_SHIFT, VK_CONTROL, VK_MENU].iter().any(|&vk| keys.down(vk))) {

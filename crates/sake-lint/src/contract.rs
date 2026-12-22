@@ -16,7 +16,7 @@ pub(crate) const CONTRACTS_MD: &str = "docs/contracts.md";
 const LEDGER: &str = "docs/invariants.toml";
 
 /// 契約を求める範囲: 製品の crate。試験・検査・計測・lint の crate は外す。
-pub(crate) const SCOPE: [&str; 14] = [
+pub(crate) const SCOPE: [&str; 16] = [
     "crates/sake/src/",
     "crates/sake-cli/src/",
     "crates/sake-cpu/src/",
@@ -25,6 +25,8 @@ pub(crate) const SCOPE: [&str; 14] = [
     "crates/sake-host-fake/src/",
     "crates/sake-host-native/src/",
     "crates/sake-jit/src/",
+    "crates/sake-linux/src/",
+    "crates/sake-macho/src/",
     "crates/sake-mpeg1/src/",
     "crates/sake-node/src/",
     "crates/sake-ssa/src/",
@@ -185,7 +187,7 @@ pub const BREAKS: &[fn(&mut Repo)] = &[
     // 貸すだけの関数の呼び出しは、それ自身では書かない (確かめるだけなら「変える」に書くと古い)。
     |repo| repo.edit("crates/sake/src/win/ddraw/surface.rs", |text| text.replacen("/// - 変える: なし\n/// - 失敗: 何も変えない\n///\n/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)\n#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]\npub(super) fn initialize_clipper(", "/// - 変える: ctx\n/// - 失敗: 何も変えない\n///\n/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)\n#[flux_rs::spec(fn(&mut Ctx<Ddraw>, (u32, u32, u32)) -> Result<Reply, End>)]\npub(super) fn initialize_clipper(", 1)),
     // 貸す関数の結果を束ねた変数を通して書いてから、失敗で抜ける。
-    |repo| repo.edit("crates/sake/src/win/ddraw/api.rs", |text| text.replacen("    let device = device_mut(ctx.dll_mut(), api, this)?;\n    device.children = device.children.checked_add(1)", "    let device = device_mut(ctx.dll_mut(), api, this)?;\n    device.children = 0;\n    device.children = device.children.checked_add(1)", 1)),
+    |repo| repo.edit("crates/sake/src/win/ddraw/life.rs", |text| text.replacen("    device.loose = device.loose.checked_add(1)", "    device.loose = 0;\n    device.loose = device.loose.checked_add(1)", 1)),
     // `Option::get_or_insert` は、貸す関数の外では空きを埋める書き込みである。
     |repo| repo.edit("crates/sake/src/mem.rs", |text| text.replacen("の「無い」の fault を返す\n    /// - 変える: self.broken\n", "の「無い」の fault を返す\n    /// - 変える: なし\n", 1)),
     // 共有の参照の欄 (`kernel: &'a Kernel`) の上のメソッドは書かない (「変える」に挙げると古い)。

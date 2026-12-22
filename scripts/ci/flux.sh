@@ -6,7 +6,7 @@
 # 3. 検査器が誤りを検出できることを確かめる: 実際に桁あふれする変更を一つ入れた写しで、
 #    cargo flux が失敗しなければならない。
 #
-# CHECK_BASE に変更前のコミットがあれば、変えたソースの関数だけを検査する (scripts/ci/affected.py flux)。検査器が誤りを
+# CHECK_BASE に変更前のコミットがあれば、変えたソースの関数だけを検査し、残りのソースは篩型だけを使う (scripts/ci/affected.py flux)。検査器が誤りを
 # 検出できることは、このファイルを変えたときと毎朝の run (CHECK_BASE が空) で確かめる。
 set -euo pipefail
 

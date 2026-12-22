@@ -99,8 +99,10 @@ mod parked_swapped;
 mod windows_fields;
 mod crt;
 mod test_build;
+mod sst;
 mod testfloat;
 mod license;
+mod linux_abi;
 mod lints;
 mod syntax;
 mod node;
@@ -120,6 +122,7 @@ mod user;
 mod verified;
 mod weekly;
 mod words;
+mod workspace_features;
 
 use std::collections::BTreeMap;
 use std::path::Path;
