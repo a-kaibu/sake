@@ -8,7 +8,7 @@
 
 IMPORT HANDLE WINAPI CreateFileMappingA(HANDLE file, LPVOID security, DWORD protect, DWORD high, DWORD low, LPCSTR name);
 IMPORT LPVOID WINAPI MapViewOfFile(HANDLE mapping, DWORD access, DWORD high, DWORD low, SIZE_T size);
-IMPORT BOOL WINAPI FlushViewOfFile(LPCVOID view, SIZE_T size);
+IMPORT BOOL WINAPI FlushViewOfFile(const void * view, SIZE_T size);
 IMPORT LPVOID WINAPI VirtualAlloc(LPVOID address, SIZE_T size, DWORD type, DWORD protect);
 IMPORT BOOL WINAPI VirtualFree(LPVOID address, SIZE_T size, DWORD type);
 IMPORT HANDLE WINAPI GetProcessHeap(void);

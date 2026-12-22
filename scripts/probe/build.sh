@@ -1,4 +1,4 @@
-# 9
+# 10
 # build.sh out name...
 set -e
 out=$1; shift; mkdir -p "$out"
