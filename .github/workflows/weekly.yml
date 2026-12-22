@@ -1,6 +1,6 @@
 name: weekly
 
-# 週次の長い検査: fuzz (fuzz/ の各対象) と変異試験 (cargo-mutants: 全体を週ごとに回す shard と、docs/guards.toml の守る関数)。結果は一つの Issue にする
+# 週次の長い検査: fuzz (fuzz/ の各対象) と変異試験 (cargo-mutants: 全体を週ごとに回す shard と、docs/guards.toml の守る関数)、Arm の公式のモデルとの突き合わせ。結果は一つの Issue にする
 # (scripts/ci/weekly-report.sh)。sake-lint の weekly-checks が対象と段の揃いを確かめる。
 on:
   schedule:
@@ -110,9 +110,27 @@ jobs:
       - name: 約束の関数の変異
         run: python3 scripts/ci/mutants.py guards ${{ matrix.shard }} 8
 
+  arm64:
+    name: arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: 公式のモデルを作る道具
+        run: scripts/ci/apt.sh /usr/include/z3.h libgmp-dev zlib1g-dev libz3-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: arm64-oracle
+          workspaces: |
+            checks/arm64-oracle
+          cache-on-failure: true
+      - name: 公式のモデルと突き合わせる
+        run: scripts/ci/arm64-oracle.sh ${{ github.run_id }}
+
   report:
     name: report
-    needs: [fuzz, mutants, guards]
+    needs: [fuzz, mutants, guards, arm64]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -131,5 +149,6 @@ jobs:
           FUZZ_RESULT: ${{ needs.fuzz.result }}
           MUTANTS_RESULT: ${{ needs.mutants.result }}
           GUARDS_RESULT: ${{ needs.guards.result }}
+          ARM64_RESULT: ${{ needs.arm64.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: scripts/ci/weekly-report.sh reports 16
