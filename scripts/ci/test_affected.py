@@ -251,6 +251,7 @@ class Others(Case):
 
     def test_flux_checks_the_changed_sources(self):
         self.assertEqual(affected.flux_files(self.change({MENU: "x", "crates/sake/tests/menu.rs": "y", "crates/sake/src/proofs.rs": "z"})), [MENU])
+        self.assertEqual(affected.flux_files(self.change({"crates/sake/build/fold.rs": "x", "crates/sake/build.rs": "y"})), ["crates/sake/build.rs", "crates/sake/build/fold.rs"])
         self.assertEqual(affected.flux_files(self.change({"README.md": "x"})), [])
         self.assertIsNone(affected.flux_files(self.change({"scripts/ci/flux.sh": "x"})))
 
