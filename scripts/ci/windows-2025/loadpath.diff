@@ -1,0 +1,5 @@
+--- guest/loadpath.golden
++++ windows-2025/loadpath
+@@ -23 +23 @@
+-  dll reason=0x00000002 reserved=0x00000000 own=0x00000001 error=0x00000000
++  dll reason=0x00000002 reserved=0x00000000 own=0x00000001 error=0x000000bb

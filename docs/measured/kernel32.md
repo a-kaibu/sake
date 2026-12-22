@@ -349,7 +349,7 @@ guest/filemap.golden・guest/filemap2.golden (808、3 回同じ)。
 - 読み込んである間は、同じパス (大文字と小文字は問わない、拡張子が無ければ `.dll`) でもファイルの名前だけでも同じ基底で、数が
   一つ増え、最後のエラーは変わらない。
 - GetModuleHandleA はファイルの名前か完全な名前で見つかり、別のディレクトリの同じ名前は 126。GetModuleFileNameA は渡した綴り。
-- スレッドの初めと終わりは DllMain(基底, 2 / 3, NULL)。
+- スレッドの初めと終わりは DllMain(基底, 2 / 3, NULL)。初めに入ったときの最後のエラーは 808 が 0、CI の Windows Server 2025 が 0xBB (scripts/ci/windows-2025/loadpath.diff)。
 - FreeLibrary は数を減らして TRUE で、0 になれば DllMain(基底, 0, NULL) を呼んでから外す (最後のエラーは DllMain が残した値)。外した
   ハンドルは FALSE と 126。
 - 読み込んだまま ExitProcess すると DllMain(基底, 0, NULL でない値)。
