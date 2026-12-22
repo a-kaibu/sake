@@ -21,11 +21,16 @@ const D3D8_H: &str = "guest/d3d8.h";
 const D3D9_VTABLES_RS: &str = "crates/sake/src/win/d3d9/vtables.rs";
 /// Direct3D 9 のゲストのヘッダ。
 const D3D9_H: &str = "guest/d3d9.h";
+/// Direct2D の表。
+const D2D1_VTABLES_RS: &str = "crates/sake/src/win/d2d1/vtables.rs";
+/// Direct2D のゲストのヘッダ。
+const D2D_H: &str = "guest/d2d.h";
 /// 表とヘッダの組: (表、一覧での表の道、ヘッダ)。
-const PAIRS: [(&str, &str, &str); 3] = [
+const PAIRS: [(&str, &str, &str); 4] = [
     (VTABLES_RS, "&crate::win::ddraw::vtables::", DDRAW_H),
     (D3D8_VTABLES_RS, "&crate::win::d3d8::vtables::", D3D8_H),
     (D3D9_VTABLES_RS, "&crate::win::d3d9::vtables::", D3D9_H),
+    (D2D1_VTABLES_RS, "&crate::win::d2d1::vtables::", D2D_H),
 ];
 /// 番号の列挙の最初の名前の終わり (前が、その列挙の名前の頭)。
 const FIRST: &str = "QUERY_INTERFACE,";
@@ -192,7 +197,7 @@ fn exchanged(text: &str, first: &str, second: &str) -> String {
 
 pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
     id: "com-vtables", kind: crate::Kind::Ledger,
-    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h・guest/d3d8.h・guest/d3d9.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
+    about: "COM の仮想関数の表は SDK の順 (guest/ddraw.h・guest/d3d8.h・guest/d3d9.h・guest/d2d.h) と同じ並びで、行の名前は表のインターフェイスのもので、全て com.rs の一覧にある",
     check: com_vtables,
     breaks: &[
         swapped,
@@ -206,5 +211,10 @@ pub(crate) const VTABLES_RULE: crate::Rule = crate::Rule {
         |repo| repo.edit(D3D9_VTABLES_RS, |text| exchanged(text, "\"IDirect3DDevice9::SetGammaRamp\"", "\"IDirect3DDevice9::GetGammaRamp\"")),
         |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d3d9::vtables::IDIRECT3DSTATEBLOCK9,\n", "", 1)),
         |repo| repo.edit(D3D9_H, |text| text.replacen("    TEXTURE9_LOCK_RECT,\n", "", 1)),
+        |repo| repo.edit(D2D1_VTABLES_RS, |text| {
+            text.replacen("        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetMiterLimit\", get_miter_limit)),\n        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetLineJoin\", get_line_join)),\n", "        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetLineJoin\", get_line_join)),\n        Slot::Api(api!(D2d1, \"ID2D1StrokeStyle1::GetMiterLimit\", get_miter_limit)),\n", 1)
+        }),
+        |repo| repo.edit(COM_RS, |text| text.replacen("    &crate::win::d2d1::vtables::ID2D1GEOMETRYSINK,\n", "", 1)),
+        |repo| repo.edit(D2D_H, |text| text.replacen("    SINK_END_FIGURE,\n", "", 1)),
     ],
 };
