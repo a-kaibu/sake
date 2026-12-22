@@ -4826,3 +4826,41 @@ name = "printfset"
 about = "wsprintf の文字種を変えて書く文字と文字列を確かめるゲスト (`guest/printfset.c`、体験版 0b71)。"
 golden = true
 exit = 43
+
+[[guest]]
+name = "bigfont"
+about = "8 ビットの DIB に大きい「ＭＳ ゴシック」 (高さ 120 と 140) で書いたＷの文字列を日本語版 Windows (932) と比べるゲスト (`guest/bigfont.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
+name = "meiryow"
+about = "「メイリオ」をＷの書体の関数で数え上げ、大きい文字の寸法と名前を日本語版 Windows (932) と比べるゲスト (`guest/meiryow.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
+name = "cursorinfo"
+about = "画面のカーソルの様子を問う GetCursorInfo を、カーソルの下に自分のウィンドウがある間と無い間で日本語版 Windows (932) と比べるゲスト (`guest/cursorinfo.c`、体験版 47d8)。"
+exit = 42
+
+[[guest]]
+name = "d3d8draw"
+about = "Direct3D 8 の描く関数の答え・流れと番号のバッファの画素を使うゲスト (`guest/d3d8draw.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8rules"
+about = "Direct3D 8 の標本・段・混ぜ・霧・切り取りの規則を一つずつ効かせて描き、画素を読むゲスト (`guest/d3d8rules.c`)。"
+golden = true
+
+[[guest]]
+name = "d3d8scene"
+about = "Direct3D 8 の状態・テクスチャ・頂点を乱数で選んだ場面を描いて画素を読むゲスト (`guest/d3d8scene.c`)。"
+golden = true
+
+[[guest]]
+name = "exportsd3d8"
+about = "d3d8.dll が export する名前を全て書くゲスト (`guest/exportsd3d8.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
