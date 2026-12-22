@@ -17,7 +17,7 @@
 #define MARK 0x1234u
 
 IMPORT HANDLE WINAPI LoadLibraryA(LPCSTR name);
-IMPORT HBITMAP WINAPI CreateBitmap(int width, int height, UINT planes, UINT bits, LPCVOID pixels);
+IMPORT HBITMAP WINAPI CreateBitmap(int width, int height, UINT planes, UINT bits, const void * pixels);
 IMPORT BOOL WINAPI FreeLibrary(HANDLE library);
 
 static const char *stage = "early";
