@@ -323,7 +323,7 @@ pub(super) fn giq_line_spots(a: (i64, i64), b: (i64, i64)) -> Result<Vec<(i64, i
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, &str, &Target, &[(i64, i64)], bool) -> Result<(), End>)]
 pub(super) fn draw_bezier(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, target: &Target, spots: &[(i64, i64)], use_position: bool) -> Result<(), End> {
-    let pen = pen_draw(ctx, api, &target.pixels, &target.dc)?;
+    let pen = pen_draw(ctx, api, target)?;
     let mut iter = spots.iter();
     let mut cur = if use_position {
         let start = target.dc.attributes.position;

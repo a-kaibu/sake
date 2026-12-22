@@ -5,6 +5,7 @@
 //! DIB セクションへの描画を GdiFlush までに必ず終える)。
 
 pub mod cases;
+pub mod colorref;
 pub mod api;
 mod arc;
 mod dc;
@@ -29,6 +30,7 @@ mod needs;
 pub(crate) use self::draw::{fill_rect, frame_rect, invert_rect};
 pub(crate) use self::draw::draw_bitmap;
 
+use crate::win::gdi32::colorref::ColorRef;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::ThreadId;
@@ -68,11 +70,11 @@ const SYSTEM_FONT: u32 = 13;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Brush {
     /// 一色。
-    Solid(Rgb),
+    Solid(ColorRef),
     /// 何も塗らない (NULL_BRUSH)。
     Hollow,
     /// 網かけ (CreateHatchBrush)。形は 0..=5 (HS_HORIZONTAL..HS_DIAGCROSS)。
-    Hatch(Rgb, u32),
+    Hatch(ColorRef, u32),
     /// ビットマップの模様 (CreateDIBPatternBrushPt): 作ったときに写した上から下の行順の 8x8 の色。
     Dib([Rgb; 64]),
 }
@@ -283,11 +285,11 @@ pub struct DcState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Attributes {
     /// 背景の色 (SetBkColor の値そのまま)。
-    pub background: u32,
+    pub background: ColorRef,
     /// 背景の形 (SetBkMode の値そのまま)。
     pub mode: u32,
     /// 文字の色 (SetTextColor の値そのまま)。
-    pub text: u32,
+    pub text: ColorRef,
     /// ブラシの原点。
     pub brush_origin: [i32; 2],
     /// ペンの位置。
@@ -313,7 +315,7 @@ const OPAQUE: u32 = 2;
 
 impl Attributes {
     /// 作ったときの属性。
-    pub const INITIAL: Attributes = Attributes { background: 0x00FF_FFFF, mode: OPAQUE, text: 0, brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1 };
+    pub const INITIAL: Attributes = Attributes { background: ColorRef(0x00FF_FFFF), mode: OPAQUE, text: ColorRef(0), brush_origin: [0, 0], position: [0, 0], stretch: 1, polyfill: 1, rop2: 13, dash: 0, align: 0, extra: 0, arc_direction: 1 };
 }
 
 /// 導いた `Clone` (組の欄 `(i32, i32)` の `clone`) は Flux が止まるので、写せる欄は写して作る。
@@ -565,7 +567,7 @@ impl Gdi {
     /// # 契約
     /// - 後: DEFAULT_PALETTE のハンドル @test(the_palette_scenario_translated_matches_windows)
     #[must_use]
-    pub const fn default_palette(&self) -> Hgdi {
+    pub const fn default_palette() -> Hgdi {
         stock(DEFAULT_PALETTE)
     }
 
@@ -652,7 +654,7 @@ impl Gdi {
     /// - 後: 描く先 `surface`、システムの領域 `system` の作ったときの DC @test(the_gdi_scenario_matches_windows)
     #[must_use]
     pub const fn new_dc(&self, surface: Surface, system: Option<Region>) -> Dc {
-        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: self.default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
+        Dc { state: DcState { surface, brush: self.white_brush(), viewport: (0, 0), window: (0, 0), clip: None, system, palette: Gdi::default_palette(), pen: self.black_pen(), attributes: Attributes::INITIAL, font: stock(SYSTEM_FONT) }, saved: Vec::new() }
     }
 
     /// 面の画素 `dib` を描く先にするメモリ DC を貸す (IDirectDrawSurface7 と IDirect3DSurface9 の GetDC)。
@@ -945,10 +947,11 @@ impl crate::win::ctx::DllState for Gdi {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdi32`] の [`crate::win::api::Dll::tables`])。win/gdi32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 16] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 17] = [
     &api::APIS,
     &attrs::APIS,
     &device::APIS,
+    &device::create::APIS,
     &display::APIS,
     &object::APIS,
     &palette::APIS,
