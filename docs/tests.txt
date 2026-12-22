@@ -190,6 +190,7 @@ sake win::winmm::movie::tests::spans_round_up
 sake-bench codegen::tests::every_fixture_lifts_whole_and_has_a_distinct_name
 sake-bench codegen::tests::listings_are_deterministic
 sake-bench codegen::tests::measured_rows_cover_every_kind
+sake-bench codegen::tests::mmx_blocks_use_only_counted_operators
 sake-bench codegen::tests::the_census_sorts_each_operator_into_its_kind
 sake-bench codegen::tests::the_ssa_census_tells_flag_work_from_the_rest
 sake-bench codegen::tests::x87_blocks_use_only_counted_operators
@@ -477,6 +478,7 @@ sake-ssa::ssa missed::flags_that_later_instructions_overwrite_cost_nothing
 sake-ssa::ssa missed::only_the_last_logic_flags_reach_the_end
 sake-ssa::ssa mmx::mmx_blocks_match_the_reference
 sake-ssa::ssa mmx::mmx_registers_match_the_reference
+sake-ssa::ssa mmx::outcome_finds_a_wrong_mmx_transformation
 sake-ssa::ssa mmx::simplify_and_dedupe_are_equivalent_on_mmx_blocks
 sake-ssa::ssa mmx::x87_and_mmx_never_share_a_block
 sake-ssa::ssa rewrite::a_block_that_rewrites_its_own_code_stops_after_the_write
@@ -600,6 +602,8 @@ sake-wasm::differential mmx::every_mmx_instruction_is_computed_in_the_optimizing
 sake-wasm::differential mmx::mmx_blocks_run_the_same_as_the_reference_in_the_optimizing_tier
 sake-wasm::differential mmx::mmx_entries_that_break_the_assumptions_match_the_reference
 sake-wasm::differential mmx::mmx_immediate_shifts_match_at_the_lane_widths
+sake-wasm::differential mmx::mmx_loops_stay_in_the_optimizing_tier
+sake-wasm::differential mmx::mmx_registers_cleared_by_themselves_are_not_read
 sake-wasm::differential packed::packed_chains_keep_the_vectors_and_the_halves_in_step
 sake-wasm::differential packed::packed_lanes_match_the_reference
 sake-wasm::differential packed::packed_sse_runs_the_same_as_the_reference_in_the_optimizing_tier
