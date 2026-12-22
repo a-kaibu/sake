@@ -13,7 +13,7 @@ use crate::calls::transfer::SMALL_END;
 use crate::calls::numbers::FileCall;
 use crate::calls::time::Shape;
 use crate::disk::stamp;
-use crate::calls::{Address, Service, touch};
+use crate::calls::{Address, Service, listing, touch};
 use crate::end::{Case, state};
 use crate::errno::Errno;
 use crate::input::Input;
@@ -235,6 +235,9 @@ impl<R: Region, H: Clock + Console + Control, I: Input, S: Store> Service<'_, R,
             FileCall::TouchMicrosAt => self.touch(first32, second, third, 0, touch::Layout::Micros),
             FileCall::TouchAt => self.touch(first32, second, third, fourth32, touch::Layout::Nanos(Shape::Long)),
             FileCall::TouchAtWide => self.touch(first32, second, third, fourth32, touch::Layout::Nanos(Shape::Wide)),
+            FileCall::ListOne => self.list_one(fd, second),
+            FileCall::List => self.list(fd, second, third32, listing::Layout::Narrow),
+            FileCall::ListWide => self.list(fd, second, third32, listing::Layout::Wide),
             FileCall::Current => self.current(first, second),
         }
     }

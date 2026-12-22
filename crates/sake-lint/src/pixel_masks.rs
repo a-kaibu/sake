@@ -61,7 +61,7 @@ fn pixel_masks(repo: &Repo, report: &mut Report) {
         if path == PIXELS_RS {
             continue;
         }
-        let Ok(file) = syn::parse_file(text) else { continue };
+        let Ok(file) = report.parsed(text) else { continue };
         let mut finds = Finds { found: Vec::new() };
         finds.visit_file(&file);
         for (line, message) in finds.found {
