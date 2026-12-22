@@ -89,23 +89,19 @@ void entry(void) {
     const char c = n == 0 ? '\0' : cmd[n - 1];
     if (c != 'b' && c != 't' && c != 'w' && c != 'c') {
         ExitProcess(70);
-        return;
     }
     line("rawread.case", (DWORD)c);
     if (!seed()) {
         ExitProcess(71);
-        return;
     }
     const char *mode = c == 't' ? "rt" : (c == 'w' ? "wb" : "rb");
     FILE *f = fopen(c == 'w' ? "sake-rawread-write-only.bin" : data_name, mode);
     if (f == NULL) {
         ExitProcess(72);
-        return;
     }
     int fd = _fileno(f);
     if (fd < 3) {
         ExitProcess(73);
-        return;
     }
     if (c == 'b') {
         probe_binary(f);
@@ -119,11 +115,9 @@ void entry(void) {
         probe_error(fd);
     } else {
         ExitProcess(74);
-        return;
     }
     if (f != NULL && fclose(f) != 0) {
         ExitProcess(75);
-        return;
     }
     put("rawread: complete\r\n");
     ExitProcess(42);

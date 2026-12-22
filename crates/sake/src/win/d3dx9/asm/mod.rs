@@ -13,10 +13,10 @@ mod proofs;
 
 use crate::win::cases::D3dx9Case;
 
-use check::Written;
-use fault::Fault;
-use lexer::{Lexer, Placed, Token};
-use operand::{Channels, Reading, Register, Selector, destination, mask, reads, register, selector, source};
+use self::check::Written;
+use self::fault::Fault;
+use self::lexer::{Lexer, Placed, Token};
+use self::operand::{Channels, Reading, Register, Selector, destination, mask, reads, register, selector, source};
 
 /// D3DXERR_INVALIDDATA。
 const D3DXERR_INVALIDDATA: u32 = 0x8876_0B59;

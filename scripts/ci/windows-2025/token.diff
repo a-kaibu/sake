@@ -1,0 +1,12 @@
+--- guest/token.golden
++++ windows-2025/token
+@@ -3,2 +3,2 @@
+-type returned=0x00000001 value=0x00000003 written=0x00000004 error=0x000004d2
+-type.again returned=0x00000001 value=0x00000003 written=0x00000004 error=0x000004d2
++type returned=0x00000001 value=0x00000001 written=0x00000004 error=0x000004d2
++type.again returned=0x00000001 value=0x00000001 written=0x00000004 error=0x000004d2
+@@ -7,2 +7,2 @@
+-type.long returned=0x00000001 value=0x00000003 written=0x00000004 error=0x000004d2
+-elevation returned=0x00000001 value=0x00000000 written=0x00000004 error=0x000004d2
++type.long returned=0x00000001 value=0x00000001 written=0x00000004 error=0x000004d2
++elevation returned=0x00000001 value=0x00000001 written=0x00000004 error=0x000004d2

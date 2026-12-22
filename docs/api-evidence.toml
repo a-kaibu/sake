@@ -15,6 +15,24 @@ test = "sake win::user32::geometry_tests::exhaustive_rect_byte_positions"
 domain = "共有する RECT の符号化・復号のみ。16 バイトのうち 1 バイトを 0..255、残りを 0 にした 4096 組。各 API の座標の選択、構造体の配置、ゲストメモリは除く"
 
 [[check]]
+apis = ["advapi32!AllocateAndInitializeSid", "advapi32!FreeSid"]
+clauses = []
+kani = "advapi_sid_layout"
+domain = "権限 6 バイト・数・部分 8 つの全ての値での SID のバイトの並び sid_bytes と大きさ sid_len (FreeSid は SID のブロックかを sid_len で確かめる)。ゲストのメモリとヒープの読み書きと Windows との照合は guest/sidcheck.c の縦断試験。"
+
+[[check]]
+apis = ["advapi32!CheckTokenMembership"]
+clauses = []
+kani = "advapi_token_member"
+domain = "トークンの所属"
+
+[[check]]
+apis = ["advapi32!GetTokenInformation", "advapi32!OpenProcessToken"]
+clauses = []
+kani = "advapi_token_answer"
+domain = "GetTokenInformation の昇格の種類と昇格したか (OpenProcessToken が開いたトークンの権利)"
+
+[[check]]
 apis = ["advapi32!GetUserNameA"]
 clauses = []
 kani = "account_name_room"
@@ -31,6 +49,12 @@ apis = ["advapi32!RegOpenKeyExA", "advapi32!RegCreateKeyExA", "advapi32!RegDelet
 clauses = []
 kani = "registry_name_segments"
 domain = "キーの名前の区切りの扱い"
+
+[[check]]
+apis = ["advapi32!RegQueryValueExA"]
+clauses = []
+kani = "registry_query_delivery"
+domain = "受け取り先の有無と入れ物の大きさの全ての組で書くもの。文字の写しは guest/registry.c の縦断試験。"
 
 [[check]]
 apis = ["comctl32!InitCommonControls", "comctl32!InitCommonControlsEx"]
@@ -262,7 +286,7 @@ clauses = ["GDI.RGN.RECT"]
 kani = "gdi_rect_membership"
 
 [[check]]
-apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA"]
+apis = ["gdi32!EnumFontFamiliesA", "gdi32!EnumFontFamiliesExA", "gdi32!EnumFontsA"]
 clauses = []
 kani = "gdi_font_name_matches"
 domain = "書体の列挙の名前の照合"
@@ -448,7 +472,7 @@ kani = "directory_security_fields"
 domain = "CreateDirectory のセキュリティ属性の記述子の欄"
 
 [[check]]
-apis = ["kernel32!CreateEventA", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!CreateSemaphoreA", "kernel32!OpenSemaphoreA"]
+apis = ["kernel32!CreateEventA", "kernel32!CreateMutexA", "kernel32!CreateMutexW", "kernel32!OpenMutexA", "kernel32!OpenMutexW", "kernel32!CreateSemaphoreA", "kernel32!OpenSemaphoreA", "kernel32!OpenEventA"]
 clauses = []
 kani = "object_name_namespaces"
 domain = "イベント・mutex・セマフォの名前の名前空間の扱い (長さ 0..9 の全 UTF-16 単位の列)。名前の表、ハンドル、既にある名前の答え、名前の読み込みは guest/trialmisc.c・guest/namedmutex.c・guest/mutex.c・guest/mutexw.c・guest/semname.c の縦断試験。"
@@ -483,6 +507,30 @@ clauses = []
 kani = "section_specs_follow_the_measured_table"
 test = "sake win::kernel32::mapping::tests::section_specs_match_the_golden"
 domain = "CreateFileMappingA の保護の指定の全ての 32 ビットの値。名前・大きさ・ハンドルを除く"
+
+[[check]]
+apis = ["kernel32!CreateProcessA"]
+clauses = []
+kani = "child_measured_arguments"
+domain = "測った引数の形"
+
+[[check]]
+apis = ["kernel32!CreateProcessA"]
+clauses = []
+kani = "child_name_ends_at"
+domain = "コマンド行の実行ファイルの名前の切り方"
+
+[[check]]
+apis = ["kernel32!CreateProcessA"]
+clauses = []
+kani = "child_quoted_end"
+domain = "引用符の中の実行ファイルの名前"
+
+[[check]]
+apis = ["kernel32!CreateProcessA"]
+clauses = []
+kani = "child_with_extension"
+domain = "既定の拡張子"
 
 [[check]]
 apis = ["kernel32!CreateToolhelp32Snapshot"]
@@ -549,6 +597,12 @@ apis = ["kernel32!EnumSystemLocalesEx"]
 clauses = []
 kani = "locale_kind_flags"
 domain = "EnumSystemLocalesEx の呼び戻しの旗。地域の表と順は guest/localesex.c の縦断試験"
+
+[[check]]
+apis = ["kernel32!ExitProcess"]
+clauses = []
+kani = "procs_exit_count"
+domain = "終わる子のプロセスのハンドルの数え方"
 
 [[check]]
 apis = ["kernel32!ExpandEnvironmentStringsA"]
@@ -642,6 +696,12 @@ kani = "codepage_western_round_trip"
 domain = "1252 の名前と文字"
 
 [[check]]
+apis = ["kernel32!GetExitCodeProcess", "kernel32!GetExitCodeThread"]
+clauses = []
+kani = "child_reported_exit_code"
+domain = "終えたか動いているかの終了コード"
+
+[[check]]
 apis = ["kernel32!GetFileAttributesA", "kernel32!GetFileAttributesW", "kernel32!FindFirstFileA"]
 clauses = []
 kani = "file_attribute_bits_of_files"
@@ -711,6 +771,12 @@ domain = "Windows 2025 の i386 実測、0x6 の実行ファイルと読み込�
 # kikizake de5b6585ab4c328613e8f34e2c150b744871fd12 の outptr-32/64 は成功と出力先への書き込みだけを補足 (基底との等値・最後のエラー・障害は測っていない)。
 
 [[check]]
+apis = ["kernel32!GetNativeSystemInfo"]
+clauses = []
+kani = "processor_view_fields"
+domain = "見る側"
+
+[[check]]
 apis = ["kernel32!GetPrivateProfileIntA"]
 clauses = []
 kani = "profile_int_rules"
@@ -753,7 +819,7 @@ kani = "default_locale_of_code_page"
 domain = "GetSystemDefaultLCID の既定の地域 (両方のコードページの設定)。Windows との照合は guest/lcdump.c の縦断試験。"
 
 [[check]]
-apis = ["kernel32!GetSystemDirectoryA", "kernel32!GetTempPathA"]
+apis = ["kernel32!GetSystemDirectoryA", "kernel32!GetSystemWow64DirectoryA", "kernel32!GetTempPathA"]
 clauses = []
 kani = "directory_name_answer"
 domain = "GetSystemDirectoryA などの書くか・返す値の決め方 directory_answer の全 u32 入力。ゲストのメモリへの書き込みと名前そのものは guest/windir.c の縦断試験。"
@@ -821,6 +887,12 @@ kani = "default_locale_of_code_page"
 domain = "画面の言語 (地域の言語と同じ、両方のコードページの設定)。Windows との照合は guest/uilang.c の縦断試験。"
 
 [[check]]
+apis = ["kernel32!GetVersionExA"]
+clauses = []
+kani = "version_ex_tail"
+domain = "OSVERSIONINFOEXA の後ろの欄"
+
+[[check]]
 apis = ["kernel32!HeapAlloc", "kernel32!HeapReAlloc", "ole32!CoTaskMemAlloc"]
 clauses = []
 kani = "heap_block_rules"
@@ -878,6 +950,12 @@ apis = ["kernel32!IsValidLocale"]
 clauses = []
 kani = "valid_locale_table"
 domain = "IsValidLocale の全ての番号と旗"
+
+[[check]]
+apis = ["kernel32!IsWow64Process"]
+clauses = []
+kani = "processor_wow64_answer"
+domain = "IsWow64Process の答え"
 
 [[check]]
 apis = ["kernel32!LCMapStringEx"]
@@ -1037,6 +1115,18 @@ test = "sake win::kernel32::vm::view::tests::view_unmaps_and_frees_match_the_gol
 domain = "UnmapViewOfFile が見つける確保の全ての種類。外したマッピングと写像の数を除く"
 
 [[check]]
+apis = ["kernel32!VerSetConditionMask"]
+clauses = []
+kani = "version_condition_mask"
+domain = "VerSetConditionMask の条件の印"
+
+[[check]]
+apis = ["kernel32!VerifyVersionInfoW"]
+clauses = []
+kani = "version_verify_answer"
+domain = "VerifyVersionInfoW の版の比べ"
+
+[[check]]
 apis = ["kernel32!VirtualAlloc", "kernel32!VirtualProtect"]
 clauses = []
 kani = "protect_values_round_trip"
@@ -1068,6 +1158,12 @@ apis = ["kernel32!WaitForSingleObject"]
 clauses = []
 kani = "unwaitable_handles_fail_apart"
 domain = "待てないハンドル (無いハンドルと写像のハンドル) の全ての種類。待てるハンドルを除く"
+
+[[check]]
+apis = ["kernel32!WaitForSingleObject"]
+clauses = []
+kani = "wait_refused_handles"
+domain = "待ちを扱わないハンドル"
 
 [[check]]
 apis = ["kernel32!WaitForSingleObjectEx"]
@@ -1281,6 +1377,36 @@ kani = "shell_item_kinds"
 domain = "SHGetPathFromIDListA の項目の読み方"
 
 [[check]]
+apis = ["shell32!ShellExecuteExA"]
+clauses = []
+kani = "shell_execute_answer"
+domain = "全てのハンドル"
+
+[[check]]
+apis = ["shell32!ShellExecuteExA"]
+clauses = []
+kani = "shell_execute_command"
+domain = "2 バイトの名前と引数"
+
+[[check]]
+apis = ["shell32!ShellExecuteExA"]
+clauses = []
+kani = "shell_execute_file"
+domain = "8 バイトまでの名前"
+
+[[check]]
+apis = ["shell32!ShellExecuteExA"]
+clauses = []
+kani = "shell_execute_shape"
+domain = "SHELLEXECUTEINFOA の全ての欄"
+
+[[check]]
+apis = ["shell32!ShellExecuteExA"]
+clauses = []
+kani = "shell_execute_verb"
+domain = "動詞 NULL と 5 バイトまでの動詞"
+
+[[check]]
 apis = ["shlwapi!PathAddBackslashA", "shlwapi!PathAddBackslashW"]
 clauses = []
 kani = "path_add_backslash_never_panics"
@@ -1456,6 +1582,12 @@ kani = "user_window_proc_target"
 domain = "CallWindowProcA の呼ぶ番地"
 
 [[check]]
+apis = ["user32!ChangeWindowMessageFilter", "user32!DisableProcessWindowsGhosting"]
+clauses = []
+kani = "user_message_filter_outcome"
+domain = "ChangeWindowMessageFilter の答え outcome のメッセージと指定の全 u32 と三つの状態。DisableProcessWindowsGhosting はどの状態も読まず書かない (const fn で ctx に触れない) ことはコードの形で、Windows との照合は guest/noghost.c の縦断試験。濾過の表の読み書き (binary search) は guest/msgfilter.c の縦断試験。"
+
+[[check]]
 apis = ["user32!CharPrevA"]
 clauses = []
 kani = "user_char_prev_offset"
@@ -1477,6 +1609,12 @@ domain = "原点と点の各軸が i32 の両端・-1・0・1 の全 625 組。�
 [[check]]
 apis = ["user32!CreateWindowExA"]
 clauses = []
+kani = "user32_shown"
+domain = "user32 window activation"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
 kani = "user_overlapped_style"
 domain = "CreateWindowExA の重なるウィンドウの様式"
 
@@ -1491,6 +1629,12 @@ apis = ["user32!CreateWindowExA"]
 clauses = []
 kani = "user_popup_frame"
 domain = "CreateWindowExA のポップアップの様式"
+
+[[check]]
+apis = ["user32!CreateWindowExA"]
+clauses = []
+kani = "user_visible_popup_measured"
+domain = "CreateWindowExA の WS_VISIBLE のポップアップ"
 
 [[check]]
 apis = ["user32!DefDlgProcA"]
@@ -1710,6 +1854,18 @@ clauses = []
 kani = "user_control_extra_bytes"
 
 [[check]]
+apis = ["user32!InSendMessage"]
+clauses = []
+kani = "user_replies_nest"
+domain = "送られたメッセージの最中か"
+
+[[check]]
+apis = ["user32!InSendMessageEx"]
+clauses = []
+kani = "user_in_send_ex"
+domain = "InSendMessageEx の答え"
+
+[[check]]
 apis = ["user32!InflateRect", "user32!OffsetRect"]
 clauses = []
 kani = "user_rect_displacements"
@@ -1782,6 +1938,24 @@ kani = "user_move_window_case"
 domain = "全ての様式"
 
 [[check]]
+apis = ["user32!MsgWaitForMultipleObjects"]
+clauses = []
+kani = "user_changes_follow_the_peeks"
+domain = "MsgWaitForMultipleObjects の新しい入力"
+
+[[check]]
+apis = ["user32!MsgWaitForMultipleObjects"]
+clauses = []
+kani = "user_msgwait_masks"
+domain = "MsgWaitForMultipleObjects の新しい入力"
+
+[[check]]
+apis = ["user32!MsgWaitForMultipleObjects"]
+clauses = []
+kani = "user_timer_is_new_after_the_check"
+domain = "MsgWaitForMultipleObjects の新しい入力"
+
+[[check]]
 apis = ["user32!OemToCharA", "user32!CharToOemA", "user32!OemToCharBuffA", "user32!CharToOemBuffA", "user32!CharLowerA", "user32!CharLowerBuffA", "user32!CharUpperA", "user32!CharUpperBuffA", "user32!CharNextA"]
 clauses = []
 kani = "user_japanese_byte_maps"
@@ -1821,6 +1995,12 @@ domain = "i386 の通常の W 登録、同一所有者の大小違いの W 重�
 # A の照会の所有者、短い宣言の後の W 照会の失敗も観測したが、いずれも実装の照会範囲・golden には含めない。
 
 [[check]]
+apis = ["user32!SendMessageA", "user32!SendNotifyMessageA"]
+clauses = []
+kani = "user_cross_process_message"
+domain = "別のプロセスへ送れるメッセージ sendable の番号と同じプロセスかの全ての値 (SendMessageA と SendNotifyMessageA が別のスレッドへ送る前に確かめる)。段を積むことと受け手の手続きへ渡る順は guest/childproc.c と guest/notify.c の縦断試験。"
+
+[[check]]
 apis = ["user32!SetMenu"]
 clauses = []
 kani = "user_child_window_menu"
@@ -1842,6 +2022,12 @@ apis = ["user32!SetWindowPos"]
 clauses = []
 kani = "user_frame_request"
 domain = "SetWindowPos の枠を変える形"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_hide_case"
+domain = "SetWindowPos の SWP_HIDEWINDOW で隠すウィンドウ"
 
 [[check]]
 apis = ["user32!SetWindowPos"]
@@ -1868,10 +2054,22 @@ kani = "user_framed_show"
 domain = "ShowWindow の枠つきのウィンドウの形"
 
 [[check]]
+apis = ["user32!ShutdownBlockReasonCreate", "user32!ShutdownBlockReasonDestroy"]
+clauses = []
+kani = "user32_shutdown_reason"
+domain = "ウィンドウの有無・理由の有無・作ると除くの全ての組の答え。理由の文字列の読み取りと表の書き換えは guest/shutblock.c の縦断試験。"
+
+[[check]]
 apis = ["user32!SwapMouseButton"]
 clauses = []
 kani = "user_swap_mouse_button"
 domain = "SwapMouseButton の答え"
+
+[[check]]
+apis = ["user32!SystemParametersInfoA"]
+clauses = []
+kani = "user_animation_shape"
+domain = "SystemParametersInfoA の SPI_GETANIMATION"
 
 [[check]]
 apis = ["user32!TranslateMessage", "user32!ToAsciiEx", "user32!ToUnicode"]
@@ -1895,6 +2093,12 @@ apis = ["user32!wsprintfA", "user32!wvsprintfA"]
 clauses = []
 kani = "printf_fill_and_refusal"
 domain = "wsprintfA の幅の詰め方と、整数の書式で測っていない組の決め方 (任意の書式と値)。書式の読み方、引数、数字の文字と Windows との照合は guest/trialmisc.c の縦断試験。"
+
+[[check]]
+apis = ["uxtheme!IsAppThemed", "uxtheme!IsThemeActive", "uxtheme!GetThemeAppProperties"]
+clauses = []
+kani = "uxtheme_app_themed_answer"
+domain = "テーマの有無の問いと、前に IsAppThemed を呼んだか"
 
 [[check]]
 apis = ["version!GetFileVersionInfoA", "version!GetFileVersionInfoW", "version!VerQueryValueW"]

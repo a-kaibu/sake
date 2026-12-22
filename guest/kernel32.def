@@ -14,6 +14,7 @@ CreateFileMappingA@24
 CreateFileW@28
 CreateMutexA@12
 CreateMutexW@12
+CreateProcessA@40
 CreateSemaphoreA@16
 CreateThread@24
 CreateToolhelp32Snapshot@8
@@ -68,6 +69,7 @@ GetEnvironmentStrings@0
 GetEnvironmentStringsA@0
 GetEnvironmentStringsW@0
 GetEnvironmentVariableA@12
+GetExitCodeProcess@8
 GetExitCodeThread@8
 GetFileAttributesA@4
 GetFileAttributesW@4
@@ -86,6 +88,7 @@ GetModuleFileNameW@12
 GetModuleHandleA@4
 GetModuleHandleExW@12
 GetModuleHandleW@4
+GetNativeSystemInfo@4
 GetPrivateProfileIntA@16
 GetPrivateProfileStringA@24
 GetProcAddress@8
@@ -102,6 +105,7 @@ GetSystemDirectoryA@8
 GetSystemInfo@4
 GetSystemTime@4
 GetSystemTimeAsFileTime@4
+GetSystemWow64DirectoryA@8
 GetTempFileNameA@16
 GetTempPathA@8
 GetThreadLocale@0
@@ -148,6 +152,7 @@ IsDebuggerPresent@0
 IsProcessorFeaturePresent@4
 IsValidCodePage@4
 IsValidLocale@8
+IsWow64Process@8
 LCMapStringA@24
 LCMapStringEx@36
 LCMapStringW@24
@@ -172,6 +177,7 @@ MoveFileA@8
 MoveFileExA@12
 MulDiv@12
 MultiByteToWideChar@24
+OpenEventA@12
 OpenFileMappingA@12
 OpenMutexA@12
 OpenMutexW@12
@@ -215,6 +221,8 @@ TlsSetValue@8
 TryEnterCriticalSection@4
 UnhandledExceptionFilter@4
 UnmapViewOfFile@4
+VerSetConditionMask@16
+VerifyVersionInfoW@16
 VirtualAlloc@16
 VirtualFree@12
 VirtualProtect@16

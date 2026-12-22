@@ -145,7 +145,7 @@ mod native_host {
     }
 
     fn step() -> impl Strategy<Value = Step> {
-        let change = prop_oneof![Just(Change::CreateDirectory), Just(Change::RemoveDirectory), Just(Change::RemoveFile)];
+        let change = prop_oneof![Just(Change::CreateDirectory), Just(Change::CreateTree), Just(Change::RemoveDirectory), Just(Change::RemoveFile)];
         prop_oneof![3 => (0..NAMES.len(), change).prop_map(|(at, change)| Step::Change(at, change)), 1 => (0..NAMES.len()).prop_map(Step::Create)]
     }
 
@@ -189,7 +189,7 @@ mod native_host {
                     }
                 }
             }
-            for change in [Change::CreateDirectory, Change::RemoveDirectory, Change::RemoveFile] {
+            for change in [Change::CreateDirectory, Change::CreateTree, Change::RemoveDirectory, Change::RemoveFile] {
                 prop_assert_eq!(native.change(&HostPath::new(Vec::new()), change), Err(StorageError::AccessDenied));
                 prop_assert_eq!(fake.change(&HostPath::new(Vec::new()), change), Err(StorageError::AccessDenied));
             }

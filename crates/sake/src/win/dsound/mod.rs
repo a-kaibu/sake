@@ -27,7 +27,7 @@ use kome::{Instant, ObjectId, ThreadId};
 
 use crate::win::ctx::DllState;
 use crate::win::{Core, Windows};
-use stage::Stage;
+use self::stage::Stage;
 
 /// 一つのオブジェクト。
 #[derive(Debug)]

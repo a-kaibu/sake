@@ -371,7 +371,7 @@ fn get_class_name_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, buffer, size): (u32, u32
         Err(reply) => return Ok(reply),
     };
     let atom = window.atom;
-    let class = ctx.dll().classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
+    let class = ctx.dll().local.classes.get(&atom).ok_or(state("ウィンドウのクラスが無い"))?;
     if class.encoding == ClassEncoding::Wide {
         return Err(unsupported(API, User32Case::WideClassName));
     }

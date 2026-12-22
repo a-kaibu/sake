@@ -21,7 +21,7 @@ mod dispatch;
 mod tests;
 pub(in crate::win) mod unwind;
 
-pub use unwind::Request;
+pub use self::unwind::Request;
 
 use crate::win::*;
 use crate::win::error::{STATUS_BREAKPOINT, STATUS_FLOAT_DENORMAL_OPERAND, STATUS_FLOAT_MULTIPLE_FAULTS, STATUS_FLOAT_MULTIPLE_TRAPS, STATUS_FLOAT_UNDERFLOW};

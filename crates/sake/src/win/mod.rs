@@ -17,8 +17,8 @@ pub mod dinput8;
 pub mod dsound;
 mod env;
 pub mod error;
-pub use env::Env;
-use env::{Repair, abi};
+pub use self::env::Env;
+use self::env::{Repair, abi};
 pub mod gdi32;
 pub mod geom;
 mod division;
@@ -27,6 +27,7 @@ pub mod pixels;
 mod mpr;
 mod ws2_32;
 mod imm32;
+mod uxtheme;
 mod shlwapi;
 pub mod shell32;
 pub mod version;
@@ -37,6 +38,8 @@ pub mod advapi32;
 pub mod kernel32;
 pub mod handles;
 mod modules;
+mod launch;
+mod procs;
 mod records;
 mod security;
 mod threads;
@@ -44,7 +47,6 @@ pub mod user32;
 mod userland;
 pub mod winmm;
 
-use abi::Guest;
 use std::collections::{BTreeMap, BTreeSet};
 
 use kome::{
@@ -59,10 +61,10 @@ use crate::guest::{GRANULE, PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
 use crate::pe::{Image, Import, Symbol};
 use crate::svc::files::{FileKey, Files};
-use error::{
+use self::error::{
     STATUS_ACCESS_VIOLATION, STATUS_GUARD_PAGE_VIOLATION, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError,
 };
-use handles::{Handles, Object};
+use self::handles::Handles;
 
 /// 利用者の領域の最初のアドレス (それより下は、無効なポインタを捕まえるために空けておく)。
 pub const USER_FIRST: u32 = 0x0001_0000;
@@ -131,8 +133,10 @@ impl TlsReason {
 const PEB_IMAGE_BASE: u32 = 0x08;
 /// ゲストに見せるプロセス ID。
 const PROCESS_ID: u32 = 0x1000;
-/// 最初のスレッド (実行ファイルの入口から始まる) の ID。
-const MAIN_THREAD_ID: u32 = PROCESS_ID + 4;
+/// 最初のプロセスを起こしたプロセスのプロセス ID ([`PROCESS_ID`] より前に作られた)。
+const PARENT_ID: u32 = 0x800;
+/// 次のプロセスのプロセス ID までの間隔 (スレッド ID はプロセス ID から 4 ずつ増えるので、その数だけスレッドを作れる)。
+const PROCESS_ID_STRIDE: u32 = 0x0001_0000;
 
 /// ホストへ出す要求の中身。kome の I/O 要求の ID に対応づけて、実行統括が持つ。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -222,6 +226,10 @@ pub enum Pending {
     Wave,
     /// マルチメディアの時計のスレッドの待機。時計が作られるか次の期限で解ける。
     Timer,
+    /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
+    Reply,
+    /// MsgWaitForMultipleObjects の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
+    MsgWait,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
         /// MSG を書く場所。
@@ -266,6 +274,10 @@ pub enum Whole {
     Profile,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
+    /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
+    VersionInfo,
+    /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
+    Image,
 }
 
 /// 決まった答え: 戻り値と最後のエラー。
@@ -351,6 +363,8 @@ pub struct Windows {
     ws2_32: ws2_32::Ws2_32,
     /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
     imm32: imm32::Imm32,
+    /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
+    uxtheme: uxtheme::Uxtheme,
     /// shlwapi の状態 (持たない)。
     shlwapi: shlwapi::Shlwapi,
     /// shell32 の状態 (無い)。
@@ -361,12 +375,18 @@ pub struct Windows {
     comctl32: comctl32::Comctl32,
     /// sake の C のランタイムの口の状態 (無い)。
     crt: crt::Crt,
+    /// 複数のプロセス: 最初のプロセス、休んでいるプロセスの状態、回収した子の終了コード ([`procs`])。
+    procs: procs::Procs,
 }
 
 /// プロセスの核: どの DLL にも属さない、スレッド・ハンドル・記録・モジュール・イメージの状態。
 #[derive(Debug)]
 pub struct Core {
     pub(in crate::win) process: ProcessId,
+    /// ゲストに見せるプロセス ID (GetCurrentProcessId)。最初のスレッドの ID はこの 4 後。
+    pub(in crate::win) pid: u32,
+    /// 起こしたプロセスのプロセス ID。
+    pub(in crate::win) parent_pid: u32,
     pub(in crate::win) gates: Vec<GateTarget>,
     pub(in crate::win) handles: Handles,
     pub(in crate::win) files: Files,
@@ -400,6 +420,28 @@ pub struct Core {
     pub(in crate::win) modules: Vec<modules::Module>,
     /// 時計の分解能の要求 (待ちが解ける割り込みの間隔を決める)。
     pub(in crate::win) periods: winmm::timer::Periods,
+    /// 整合性の低いプロセスから受け取ってよいメッセージの表 (ChangeWindowMessageFilter)。
+    pub(in crate::win) message_filter: user32::filter::MessageFilter,
+    /// 起こされ方で決まる権利 (管理者に上げたか)。
+    pub(in crate::win) start: Rights,
+}
+
+/// プロセスが起こされ方で持つ権利。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(in crate::win) struct Rights {
+    /// 管理者に上げて起こしたプロセスか (ShellExecuteExA の動詞 runas、UAC の確認は「はい」とする)。
+    pub(in crate::win) elevated: bool,
+}
+
+/// プロセス ID `pid` のプロセスの最初のスレッド (実行ファイルの入口から始まる) の ID。
+///
+/// # 契約
+/// - 後: `pid` の 4 後
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(u32) -> u32)]
+const fn main_thread_id(pid: u32) -> u32 {
+    pid.wrapping_add(4)
 }
 
 /// # 契約
@@ -517,37 +559,14 @@ impl Windows {
     /// - 変える: env
     /// - 失敗: 変えうる env — プロセスを作った後で止まる (後片付けは実行統括がプロセスごと行う) @test(a_host_failure_and_a_hang_return_every_host_file)
     /// - 順序: 範囲を塞いでからイメージを置き、DLL と import を結んでから最初のスレッドを作る @test(sake::guests image::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
-    pub fn start(env: &mut Env<'_>, mut image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers, code_page: crate::run::CodePage) -> Result<Windows, End> {
+    pub fn start(env: &mut Env<'_>, image: Image, program: crate::run::Program<'_>, speakers: crate::run::Speakers, code_page: crate::run::CodePage) -> Result<Windows, End> {
         let libraries = modules::libraries(program.libraries);
         let page = PageSize::new(u64::from(PAGE)).ok_or(state("ページの大きさ"))?;
         let (process, _) = env.kernel.create_process(AddrWidth::Bits32, page)?;
         kernel32::vm::block_unusable(env, process)?;
 
         let mut win = Windows {
-            core: Core {
-                process,
-                gates: vec![GateTarget::ThreadReturn, GateTarget::CallbackReturn, GateTarget::WaveService, GateTarget::Attach, GateTarget::ExceptionReturn, GateTarget::NestedException, GateTarget::NestedUnwind, GateTarget::BottomHandler],
-                handles: Handles::default(),
-                files: Files::default(),
-                patched_pages: BTreeSet::new(),
-                threads: BTreeMap::new(),
-                records: records::Records::new(MAIN_THREAD_ID),
-                transfers: BTreeMap::new(),
-                peb: Va::new(0),
-                default_stack: if image.stack_reserve == 0 { DEFAULT_STACK } else { image.stack_reserve },
-                exit: None,
-                exception: None,
-                image_base: 0,
-                image_size: 0,
-                image_exports: crate::pe::Exports::default(),
-                image_resources: user32::resource::ModuleResources::hold_resources(None),
-                image_handlers: crate::pe::Handlers::Any,
-                code_page,
-                tls: None,
-                libraries,
-                modules: Vec::new(),
-                periods: winmm::timer::Periods::default(),
-            },
+            core: Core::fresh(process, [PROCESS_ID, PARENT_ID], image.stack_reserve, code_page, libraries, Rights::default()),
             user32: user32::User::default(),
             gdi32: gdi32::Gdi::default(),
             winmm: winmm::Winmm::new(speakers),
@@ -562,60 +581,18 @@ impl Windows {
             mpr: mpr::Mpr,
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
+            uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),
             shell32: shell32::Shell32,
-            version: version::Version,
+            version: version::Version::default(),
             comctl32: comctl32::Comctl32::default(),
             crt: crt::Crt,
+            procs: procs::Procs::new(process, PROCESS_ID.wrapping_add(PROCESS_ID_STRIDE), speakers),
         };
         win.gdi32.system = gdi32::text::system::load(program.fonts)?;
-        let entry = image.entry.ok_or(End::Unsupported(Unsupported::NoEntry))?;
-        let (preferred, tls) = (image.preferred_base, image.tls);
-        win.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
-        win.core.image_handlers = core::mem::take(&mut image.handlers);
-        win.core.image_size = image.size();
-        win.core.image_exports = core::mem::take(&mut image.exports);
-        // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
-        win.load_library(env, userland::USERLAND, &mut Vec::new())?;
-        let mut needed: Vec<String> = Vec::new();
-        for import in &image.imports {
-            if win.beside_exe(&import.module) && !needed.contains(&import.module) {
-                needed.push(import.module.clone());
-            }
-        }
-        for module in &needed {
-            win.load_library(env, module, &mut Vec::new())?;
-        }
-        let placed = win.place_image(env, image)?;
-        let base = placed.base;
-        win.core.image_base = base.get();
-        if let Some(tls) = tls {
-            // ディレクトリの値は望む基底での仮想アドレス (表の中身は再配置が直してある)。
-            let delta = base.get().wrapping_sub(preferred);
-            let moved = |va: u32| if va == 0 { 0 } else { va.wrapping_add(delta) };
-            let tls = crate::pe::Tls { start: moved(tls.start), end: moved(tls.end), index: moved(tls.index), callbacks: moved(tls.callbacks), zero_fill: tls.zero_fill };
-            // 実行ファイルの TLS の番号は 0。
-            abi::write_u32(process, env, Va::new(tls.index), 0).or_fault()?.map_err(|_| state("TLS の番号の場所へ書けない"))?;
-            win.core.tls = Some(tls);
-        }
-
-        let peb = win.system_page(env)?.map_err(End::Limit)?;
-        abi::write_u32(process, env, peb.wrapping_add(PEB_IMAGE_BASE), base.get()).or_fault()?
-            .map_err(|_| state("プロセス環境へ書けない"))?;
-        win.core.peb = peb;
-
-        win.place_process_text(env, program)?.map_err(End::Limit)?;
         kernel32::folders::system_directories(env)?;
-
-        let streams = [Object::ConsoleInput, Object::ConsoleOutput(Stream::Out), Object::ConsoleOutput(Stream::Err)];
-        for (slot, object) in win.kernel32.std_handles.iter_mut().zip(streams) {
-            *slot = win.core.handles.insert(object).ok_or(state("ハンドルの数値"))?;
-        }
-
-        let start = base.wrapping_add(entry);
-        // 受け手を借りたまま引数で同じ値の欄を読むと Flux が止まるので、先に写す。
-        let stack = win.core.default_stack;
-        win.spawn(env, start, peb.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
+        let command: Vec<u16> = program.command_line().encode_utf16().collect();
+        win.load_process(env, image, format!("C:\\{}", program.name.get()), &command)?;
         Ok(win)
     }
 
@@ -637,8 +614,8 @@ impl Windows {
     ///
     /// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
     #[flux_rs::spec(fn(&Self) -> Option<u32>)]
-    pub const fn exit_code(&self) -> Option<u32> {
-        self.core.exit
+    pub fn exit_code(&self) -> Option<u32> {
+        self.root_core().and_then(|core| core.exit)
     }
 
     /// プロセスを終わらせた、処理されなかった例外。
@@ -647,8 +624,8 @@ impl Windows {
     /// - 拒む: 例外で終わっていなければ `None`
     /// - 後: プロセスを終わらせた、処理されなかった例外 @test(sake::guests sehunhandled::the_default_host_matches_windows)
     #[must_use]
-    pub const fn exception(&self) -> Option<Exception> {
-        self.core.exception
+    pub fn exception(&self) -> Option<Exception> {
+        self.root_core().and_then(|core| core.exception)
     }
 
     /// 開いているハンドルの数。

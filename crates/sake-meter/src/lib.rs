@@ -28,8 +28,8 @@ pub mod jit;
 pub mod profile;
 pub mod recorder;
 
-pub use event::{Event, Gauge, Gauges, InputKind, Returned};
-pub use jit::{BlockExit, BlockRun, Fallback, Tier};
+pub use self::event::{Event, Gauge, Gauges, InputKind, Returned};
+pub use self::jit::{BlockExit, BlockRun, Fallback, Tier};
 
 use core::num::NonZeroU64;
 

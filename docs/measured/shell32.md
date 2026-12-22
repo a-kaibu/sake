@@ -5,3 +5,12 @@
 - ウィンドウの拡張様式の WS_EX_ACCEPTFILES (0x10) を、fAccept が真なら立て、偽なら下ろす (GetWindowLongA(GWL_EXSTYLE) で見える)。
 - 様式が変わらなくても WM_STYLECHANGING と WM_STYLECHANGED を送る。wParam は GWL_EXSTYLE (0xffffffec)、STYLESTRUCT は前と後の拡張様式。
 - 最後のエラーは変えない。ただし WM_STYLECHANGED の既定の処理が題名の欄のアイコンを尋ねるとき (docs/measured/user32.md)、プロセスで最初の一度は 0 になる。
+
+## ShellExecuteExA (guest/runas.golden、808、2026-12-21、体験版 c02c)
+
+- SHELLEXECUTEINFOA は体験版 c02c の Inno Setup の形: cbSize 60、fMask 0x800540 (SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI | SEE_MASK_NOZONECHECKS)、hwnd・lpDirectory NULL、nShow 1。lpFile は自分の実行ファイルの完全な道筋、lpParameters は "/child"。
+- 動詞 runas: UAC の確認を出す。「はい」なら TRUE、最後のエラー 0、hInstApp 0x2A、hProcess に子のハンドル (待てて、終了コードが読める)。取り消すと FALSE、最後のエラー 0x4C7 (ERROR_CANCELLED)、hInstApp 5、hProcess NULL (1 回目の測り。sake は「はい」とする)。
+- 動詞 NULL: 確認を出さずに TRUE、最後のエラー 0、hInstApp 0x2A、hProcess に子のハンドル。
+- どちらの子もコマンド行は引用符つきの名前・空白一つ・引数 (後ろが " /child")、今のディレクトリは親のもの (実行ファイルのディレクトリで起こした親)。
+- 無いファイルの runas は確認を出さずに FALSE、最後のエラー 2、hInstApp 2 (SE_ERR_FNF)、hProcess NULL (lpParameters NULL)。
+- 探りの終了コードは 42 (3 回目、$p.ExitCode で見た)。出力は 2 回目と 3 回目でバイトごとに同じ。

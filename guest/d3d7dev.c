@@ -107,7 +107,7 @@ static void get_states(DEV *dev, const char *tag) {
     }
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -223,5 +223,5 @@ int WINAPI entry(void) {
             }
         }
     }
-    return 42;
+    ExitProcess(42);
 }

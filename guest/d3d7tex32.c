@@ -191,7 +191,7 @@ static void uv_case(DEV *dev, SURFACE *rt, const char *tag, DWORD color, DWORD t
     put("\r\n");
 }
 
-int WINAPI entry(void) {
+void entry(void) {
     HMODULE m;
     HRESULT(WINAPI * createex)(GUID *, void **, const GUID *, void *);
     DD *dd7;
@@ -234,7 +234,7 @@ int WINAPI entry(void) {
         /* 作れなければここで終わる — それも測定 */
         line("no-tex32", 1);
         ExitProcess(42);
-        return 0;
+        ExitProcess(0);
     }
     /* テクセル (1,1) に色を敷く: アルファ 200・赤 100・緑 150・青 50。他は 0 */
     {
@@ -329,5 +329,5 @@ int WINAPI entry(void) {
         put("\r\n");
     }
     ExitProcess(42);
-    return 0;
+    ExitProcess(0);
 }
