@@ -551,7 +551,7 @@ kani = "f80_div_never_panics"
 domain = "値 0 の印 (DATA) が前提とする、FDIV の誤りの無い x87 の割り算の sake-cpu の実装が全ての値の組で止まらないこと。印の値は guest/floatlib.c の縦断試験。"
 
 [[check]]
-apis = ["user32!wsprintfA"]
+apis = ["user32!wsprintfA", "user32!wvsprintfA"]
 clauses = []
 kani = "printf_fill_and_refusal"
 domain = "wsprintfA の幅の詰め方と、整数の書式で測っていない組の決め方 (任意の書式と値)。書式の読み方、引数、数字の文字と Windows との照合は guest/trialmisc.c の縦断試験。"
@@ -804,6 +804,76 @@ apis = ["kernel32!GetLocaleInfoEx"]
 clauses = []
 kani = "locale_default_lookup"
 domain = "GetLocaleInfoEx の既定の地域の表の答え"
+
+[[check]]
+apis = ["kernel32!SetThreadIdealProcessor", "kernel32!SetThreadAffinityMask"]
+clauses = []
+kani = "affinity_placement"
+
+[[check]]
+apis = ["user32!GetParent", "user32!GetWindow", "user32!CreateWindowExA"]
+clauses = []
+kani = "user_family_get_parent"
+
+[[check]]
+apis = ["user32!SetWindowPos"]
+clauses = []
+kani = "user_captioned_style"
+
+[[check]]
+apis = ["user32!SetKeyboardState"]
+clauses = []
+kani = "user_set_keyboard_state_bits"
+
+[[check]]
+apis = ["winmm!mmioDescend"]
+clauses = []
+kani = "winmm_chunk_words"
+
+[[check]]
+apis = ["winmm!mmioDescend"]
+clauses = []
+kani = "winmm_find_accepts"
+
+[[check]]
+apis = ["winmm!mmioAscend", "winmm!mmioDescend"]
+clauses = []
+kani = "winmm_chunk_end"
+
+[[check]]
+apis = ["winmm!mmioDescend"]
+clauses = []
+kani = "winmm_beyond_parent"
+
+[[check]]
+apis = ["winmm!mmioStringToFOURCCA"]
+clauses = []
+kani = "winmm_fourcc_padding"
+
+[[check]]
+apis = ["user32!IsIconic"]
+clauses = []
+kani = "user_iconic_style"
+
+[[check]]
+apis = ["winmm!mmioOpenA", "winmm!mmioClose"]
+clauses = []
+kani = "winmm_mmio_handles"
+
+[[check]]
+apis = ["winmm!mmioOpenA"]
+clauses = []
+kani = "winmm_mmio_memory_info"
+
+[[check]]
+apis = ["winmm!mmioRead"]
+clauses = []
+kani = "winmm_mmio_readable"
+
+[[check]]
+apis = ["user32!CreateWindowExA", "user32!UnregisterClassA"]
+clauses = []
+kani = "user_class_usage"
 
 [[check]]
 apis = ["kernel32!CreateFileA"]
@@ -1622,6 +1692,60 @@ kani = "copy_errors"
 domain = "写すときの全ての記憶域の失敗"
 
 [[check]]
+apis = ["dsound!IDirectSound::CreateSoundBuffer"]
+clauses = []
+kani = "dsound_primary_flags"
+domain = "CreateSoundBuffer の一次バッファの旗"
+
+[[check]]
+apis = ["user32!EndPaint"]
+clauses = []
+kani = "user_end_paint"
+domain = "EndPaint が DC にすること。描いた面とホストへの出力を除く"
+
+[[check]]
+apis = ["user32!UpdateWindow", "user32!DispatchMessageA"]
+clauses = []
+kani = "user_paint_erase_left"
+domain = "WM_PAINT の手続きの後に消去を送るか。送る順とメッセージの引数を除く"
+
+[[check]]
+apis = ["user32!GetClassLongA", "user32!SetClassLongA"]
+clauses = []
+kani = "user_class_fields"
+domain = "クラスの欄の番号と、扱う様式の印"
+
+[[check]]
+apis = ["kernel32!CreateToolhelp32Snapshot"]
+clauses = []
+kani = "toolhelp_flags"
+domain = "写しを作る旗。一覧の中身を除く"
+
+[[check]]
+apis = ["kernel32!Process32First", "kernel32!Process32Next"]
+clauses = []
+kani = "toolhelp_entry_checks"
+domain = "項目の大きさとハンドルの確かめ"
+
+[[check]]
+apis = ["kernel32!Process32First", "kernel32!Process32Next"]
+clauses = []
+kani = "toolhelp_positions"
+domain = "写しの位置の進め方"
+
+[[check]]
+apis = ["kernel32!UnhandledExceptionFilter"]
+clauses = []
+kani = "unhandled_filter_answer"
+domain = "関数の答えから UnhandledExceptionFilter の答えへ"
+
+[[check]]
+apis = ["advapi32!GetUserNameA"]
+clauses = []
+kani = "account_name_room"
+domain = "名前の収まる入れ物の大きさ"
+
+[[check]]
 apis = ["ole32!CoCreateInstance"]
 clauses = []
 kani = "ole32_activation"
@@ -1698,76 +1822,6 @@ apis = ["kernel32!CopyFileA", "kernel32!MoveFileExA"]
 clauses = []
 kani = "copied_marks"
 domain = "任意の 32 ビットの元と先の属性の値と立つ所"
-
-[[check]]
-apis = ["kernel32!SetThreadIdealProcessor", "kernel32!SetThreadAffinityMask"]
-clauses = []
-kani = "affinity_placement"
-
-[[check]]
-apis = ["user32!GetParent", "user32!GetWindow", "user32!CreateWindowExA"]
-clauses = []
-kani = "user_family_get_parent"
-
-[[check]]
-apis = ["user32!SetWindowPos"]
-clauses = []
-kani = "user_captioned_style"
-
-[[check]]
-apis = ["user32!SetKeyboardState"]
-clauses = []
-kani = "user_set_keyboard_state_bits"
-
-[[check]]
-apis = ["winmm!mmioDescend"]
-clauses = []
-kani = "winmm_chunk_words"
-
-[[check]]
-apis = ["winmm!mmioDescend"]
-clauses = []
-kani = "winmm_find_accepts"
-
-[[check]]
-apis = ["winmm!mmioAscend", "winmm!mmioDescend"]
-clauses = []
-kani = "winmm_chunk_end"
-
-[[check]]
-apis = ["winmm!mmioDescend"]
-clauses = []
-kani = "winmm_beyond_parent"
-
-[[check]]
-apis = ["winmm!mmioStringToFOURCCA"]
-clauses = []
-kani = "winmm_fourcc_padding"
-
-[[check]]
-apis = ["user32!IsIconic"]
-clauses = []
-kani = "user_iconic_style"
-
-[[check]]
-apis = ["winmm!mmioOpenA", "winmm!mmioClose"]
-clauses = []
-kani = "winmm_mmio_handles"
-
-[[check]]
-apis = ["winmm!mmioOpenA"]
-clauses = []
-kani = "winmm_mmio_memory_info"
-
-[[check]]
-apis = ["winmm!mmioRead"]
-clauses = []
-kani = "winmm_mmio_readable"
-
-[[check]]
-apis = ["user32!CreateWindowExA", "user32!UnregisterClassA"]
-clauses = []
-kani = "user_class_usage"
 
 [[check]]
 apis = ["gdi32!ExtTextOutA", "gdi32!TextOutA"]

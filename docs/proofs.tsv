@@ -136,6 +136,19 @@ gdi_font_file_flags	1	u32 の全ての旗と予約
 user_popup_frame	1	u32 の全ての様式
 ws2_startup_versions	1	u16 の全ての版
 shell_item_kinds	5	sake の ITEMIDLIST の項目の種類と足し方
+affinity_placement	2	任意の 32 ビットのマスクと番号を順に与えた後の、任意のマスクと番号。望みの CPU がマスクの中にあること・拒む組・前の値・移る先
+user_family_get_parent	1	任意の番号の子・持ち主のあるウィンドウ・親の無いウィンドウと全ての様式。GetParent と GW_OWNER の答え。ウィンドウの表の探索を除く
+user_captioned_style	1	全ての 32 ビットの様式
+user_set_keyboard_state_bits	258	任意の仮想キーの任意のバイト (他のキーは 0) と、読む任意の仮想キー
+winmm_chunk_words	6	任意の 5 語
+winmm_find_accepts	6	全ての 32 ビットの旗、任意の探す塊と見つけた塊の名前と種類
+winmm_chunk_end	1	全ての 32 ビットの中身の始まりと大きさ
+winmm_beyond_parent	6	全ての 32 ビットの中身の始まりと任意の親の塊
+winmm_fourcc_padding	6	長さ 0 から 5 の任意のバイト列と大文字にするかどうか、任意の位置
+user_iconic_style	1	全ての 32 ビットの様式
+winmm_mmio_handles	1	全ての 32 ビットの次の番号
+winmm_mmio_memory_info	1	全ての 32 ビットの fccIOProc・pIOProc・cchBuffer・pchBuffer
+winmm_mmio_readable	1	全ての 32 ビットの大きさ・その中の位置・求める数
 user_japanese_byte_maps	16	任意の先頭と次のバイト。日本語の設定の OEM と ANSI の写し、CharLowerA・CharUpperA の一つの文字の小文字と大文字、CharNextA の進みを検査。ゲストの読み書きと文字列の写しを除く
 user_load_string_japanese_bytes	16	任意の UTF-16 の単位。932 の ANSI のバイト数 (1 か 2) と ASCII のそのままを検査。資源の塊の読み込みと切り詰めを除く
 kernel32_japanese_screen_names	20	画面の言語の表の任意の種類と、任意の地域 (英語・日本語)。日本語の設定の値が画面の言語の表を先に引き、0 で終わることを検査。表に無い種類 (英語の画面の表と同じ) は試験 japanese_screen_names_come_first が測った全ての種類で確かめ、ゲストへの書き込みと長さの扱いを除く
@@ -271,6 +284,15 @@ unwaitable_handles_fail_apart	1	待てないハンドルの全ての種類
 move_flags_replace	1	MoveFileExA の旗の全ての 32 ビットの値。名前と記憶域を除く
 move_errors	1	移すときの全ての記憶域の失敗
 copy_errors	1	写すときの全ての記憶域の失敗
+dsound_primary_flags	1	一次バッファの旗の全ての 32 ビットの値
+user_end_paint	1	EndPaint の DC の全ての 32 ビットの値・出どころ・ウィンドウの一致・返した印
+user_paint_erase_left	1	WM_PAINT の手続きの後の見え方・消去・更新の領域の全ての組
+user_class_fields	1	GetClassLongA・SetClassLongA の番号と様式の全ての 32 ビットの値
+toolhelp_flags	1	CreateToolhelp32Snapshot の旗の全ての 32 ビットの値
+toolhelp_entry_checks	1	dwSize の全ての 32 ビットの値と、写しの有無
+toolhelp_positions	1	写しの項目の数と位置の全ての値
+unhandled_filter_answer	1	未処理の例外の関数の答えの全ての 32 ビットの値
+account_name_room	1	入れ物の大きさの全ての 32 ビットの値
 ole32_activation	1	初期化の有無・出力先の NULL・全ての文脈・集約
 dsound_stage	1	装置の段 2 通り
 user_framed_call	1	見え方・形の全ての組と全ての表示の指定
@@ -285,19 +307,6 @@ copied_marks	1	任意の 32 ビットの元と先の属性の値と立つ所
 set_attributes_by_kind	1	任意の 32 ビットの属性の値とファイル・ディレクトリ
 volume_values_are_consistent	1	任意の 32 ビットのクラスタの数
 drive_names	5	3 バイトまでの全ての名前
-affinity_placement	2	任意の 32 ビットのマスクと番号を順に与えた後の、任意のマスクと番号。望みの CPU がマスクの中にあること・拒む組・前の値・移る先
-user_family_get_parent	1	任意の番号の子・持ち主のあるウィンドウ・親の無いウィンドウと全ての様式。GetParent と GW_OWNER の答え。ウィンドウの表の探索を除く
-user_captioned_style	1	全ての 32 ビットの様式
-user_set_keyboard_state_bits	258	任意の仮想キーの任意のバイト (他のキーは 0) と、読む任意の仮想キー
-winmm_chunk_words	6	任意の 5 語
-winmm_find_accepts	6	全ての 32 ビットの旗、任意の探す塊と見つけた塊の名前と種類
-winmm_chunk_end	1	全ての 32 ビットの中身の始まりと大きさ
-winmm_beyond_parent	6	全ての 32 ビットの中身の始まりと任意の親の塊
-winmm_fourcc_padding	6	長さ 0 から 5 の任意のバイト列と大文字にするかどうか、任意の位置
-user_iconic_style	1	全ての 32 ビットの様式
-winmm_mmio_handles	1	全ての 32 ビットの次の番号
-winmm_mmio_memory_info	1	全ての 32 ビットの fccIOProc・pIOProc・cchBuffer・pchBuffer
-winmm_mmio_readable	1	全ての 32 ビットの大きさ・その中の位置・求める数
 gdi_system_bold	1	全ての 32 ビットの太さ
 gdi_scan_nearest	1	全ての 16 ビットの被除数と 8 ビットの除数 (広い値は性質試験 curves_stay_near_the_exact_parabola と実機の画素)
 gdi_scan_corner	1	全ての辺の向きの符号の組

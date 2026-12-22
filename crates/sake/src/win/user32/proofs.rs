@@ -566,3 +566,16 @@ fn user_timer_reply() {
     }
     assert!(hwnd == 0 || got != 0);
 }
+
+/// クラスの欄は GCL_HICON (-14) と GCL_STYLE (-26) だけ、様式は CS_VREDRAW・CS_HREDRAW・CS_DBLCLKS の 8 通りだけ。任意の番号と様式。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_class_fields() {
+    use crate::win::user32::menu::system::{ClassField, class_field, measured_style};
+    let index: i32 = kani::any();
+    let field = class_field(index.cast_unsigned());
+    assert_eq!(field == Some(ClassField::Icon), index == -14);
+    assert_eq!(field == Some(ClassField::Style), index == -26);
+    let style: u32 = kani::any();
+    assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
+}
