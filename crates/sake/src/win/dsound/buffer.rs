@@ -8,7 +8,7 @@
 
 use crate::win::cases::DsoundCase;
 use crate::win::ole32::com::IID_IUNKNOWN;
-use super::version::caps_flags;
+use super::version::{Control, caps_flags, controllable};
 use super::api::{DSERR_CONTROLUNAVAIL, DS_OK, DSERR_INVALIDCALL, DSERR_PRIOLEVELNEEDED, E_INVALIDARG, E_NOINTERFACE, IID_IDIRECTSOUNDBUFFER, IID_IDIRECTSOUNDBUFFER8, IID_IDIRECTSOUNDNOTIFY, dobject, dobject_mut, dnew_object, dread, dretain, dwrite};
 use super::{Kind, Play, Version, lock, playback};
 use crate::end::End;
@@ -239,27 +239,52 @@ pub(super) fn get_status(ctx: &mut Ctx<'_, '_, Dsound>, (this, status): (u32, u3
     Ok(Reply::Return(DS_OK))
 }
 
+/// 制御 `control` の今の値を `out` に書く。
+///
+/// # 契約
+/// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
+/// - 後: 出力先が NULL なら E_INVALIDARG、制御の旗が無ければ触れずに DSERR_CONTROLUNAVAIL、他は値を書いて DS_OK @test(sake::guests dsdup8::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 書く途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32), Control) -> Result<Reply, End>)]
+fn read_control(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32), control: Control) -> Result<Reply, End> {
+    let buffer = buffer(ctx, API, this)?;
+    if out == 0 {
+        return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if !controllable(buffer.flags, control) {
+        return Ok(Reply::Return(DSERR_CONTROLUNAVAIL));
+    }
+    let value = match control {
+        Control::Volume => buffer.volume.to_le_bytes(),
+        Control::Pan => buffer.pan.to_le_bytes(),
+        Control::Frequency => buffer.frequency().to_le_bytes(),
+    };
+    dwrite(ctx, API, out, &value)?;
+    Ok(Reply::Return(DS_OK))
+}
+
 /// GetVolume — 音量 (100 分の 1 デシベル)。
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
-/// - 後: 音量を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: 音量を書いて DS_OK、出力先が NULL なら E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)。制御の旗の無いバッファは出力に触れずに DSERR_CONTROLUNAVAIL @test(sake::guests dsdup8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_volume(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    let buffer = buffer(ctx, API, this)?;
-    dwrite(ctx, API, out, &u32::from_le_bytes(buffer.volume.to_le_bytes()).to_le_bytes())?;
-    Ok(Reply::Return(DS_OK))
+    read_control(ctx, (this, out), Control::Volume)
 }
 
 /// SetVolume — 実機: 0 から -10000。正も -10000 より下も E_INVALIDARG (dsound.golden)。
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
-/// - 後: 音量が 0 から -10000 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: 音量が 0 から -10000 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)。制御の旗の無いバッファは変えずに DSERR_CONTROLUNAVAIL @test(sake::guests dsdup8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既に鳴った音を渡す途中で止まる
 ///
@@ -280,7 +305,7 @@ enum Level {
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
-/// - 後: 範囲の内なら、それまでに鳴った音を渡してから覚えて DS_OK。外は E_INVALIDARG で変えない
+/// - 後: 範囲の外は E_INVALIDARG、制御の旗が無ければ DSERR_CONTROLUNAVAIL で変えない。他は、それまでに鳴った音を渡してから覚えて DS_OK
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既に鳴った音を渡す途中で止まる
 ///
@@ -288,12 +313,15 @@ enum Level {
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, u32, Level, u32) -> Result<Reply, End>)]
 fn set_level(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, level: Level, value: u32) -> Result<Reply, End> {
     let value = i32::from_le_bytes(value.to_le_bytes());
-    let range = match level {
-        Level::Volume => -10000..=0,
-        Level::Pan => -10000..=10000,
+    let (range, control) = match level {
+        Level::Volume => (-10000..=0, Control::Volume),
+        Level::Pan => (-10000..=10000, Control::Pan),
     };
     if !range.contains(&value) {
         return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if !controllable(buffer(ctx, API, this)?.flags, control) {
+        return Ok(Reply::Return(DSERR_CONTROLUNAVAIL));
     }
     playback::advance(ctx, super::api::resolve_buffer(ctx, API, this)?)?;
     let buffer = buffer_mut(ctx, API, this)?;
@@ -308,23 +336,21 @@ fn set_level(ctx: &mut Ctx<'_, '_, Dsound>, this: u32, level: Level, value: u32)
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
-/// - 後: パンを書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: パンを書いて DS_OK、出力先が NULL なら E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)。制御の旗の無いバッファは出力に触れずに DSERR_CONTROLUNAVAIL @test(sake::guests dsdup8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    let buffer = buffer(ctx, API, this)?;
-    dwrite(ctx, API, out, &u32::from_le_bytes(buffer.pan.to_le_bytes()).to_le_bytes())?;
-    Ok(Reply::Return(DS_OK))
+    read_control(ctx, (this, out), Control::Pan)
 }
 
 /// SetPan — 実機: ±10000 の内。外は E_INVALIDARG (dsound.golden の setpan-over)。
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
-/// - 後: パンが ±10000 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: パンが ±10000 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)。制御の旗の無いバッファは変えずに DSERR_CONTROLUNAVAIL @test(sake::guests dsdup8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 既に鳴った音を渡す途中で止まる
 ///
@@ -334,29 +360,25 @@ pub(super) fn set_pan(ctx: &mut Ctx<'_, '_, Dsound>, (this, pan): (u32, u32)) ->
     set_level(ctx, this, Level::Pan, pan)
 }
 
-/// GetFrequency — 実機: 0 のときは元の rate を返す (dsound.golden の freq-after)。周波数の制御を持てない一次バッファは 0 を書いて
-/// DSERR_CONTROLUNAVAIL (dsdesc.golden)。
+/// GetFrequency — 実機: 0 のときは元の rate を返す (dsound.golden の freq-after)。
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトか、書けない出力先なら `End`
-/// - 後: 再生の周波数 (0 なら元の rate) を書いて DS_OK @test(sake::dsound dsound::the_dsound_scenario_matches_windows)。一次バッファなら 0 を書いて DSERR_CONTROLUNAVAIL @test(sake::guests dsdesc::the_default_host_matches_windows)
+/// - 後: 再生の周波数 (0 なら元の rate) を書いて DS_OK、出力先が NULL なら E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)。制御の旗の無いバッファ (一次バッファは持てない) は出力に触れずに DSERR_CONTROLUNAVAIL @test(sake::guests dsdesc::the_default_host_matches_windows) @test(sake::guests dsdup8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Dsound>, (u32, u32)) -> Result<Reply, End>)]
 pub(super) fn get_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u32)) -> Result<Reply, End> {
-    let buffer = buffer(ctx, API, this)?;
-    let (frequency, answer) = if buffer.flags & 1 != 0 { (0, DSERR_CONTROLUNAVAIL) } else { (buffer.frequency(), DS_OK) };
-    dwrite(ctx, API, out, &frequency.to_le_bytes())?;
-    Ok(Reply::Return(answer))
+    read_control(ctx, (this, out), Control::Frequency)
 }
 
 /// SetFrequency — 実機: 100 から 200000、0 は元に戻す。下も上も外は E_INVALIDARG (dsound.golden)。
 ///
 /// # 契約
 /// - 拒む: バッファでない DirectSound のオブジェクトなら `End`
-/// - 後: 周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)
+/// - 後: 周波数が 100 から 200000 か 0 なら覚えて DS_OK、外は E_INVALIDARG @test(sake::dsound dsound::the_dsound_scenario_matches_windows)。制御の旗の無いバッファは変えずに DSERR_CONTROLUNAVAIL @test(sake::guests dsdup8::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 周波数を変えた後で通知のスレッドの合図に失敗することがある
 ///
@@ -365,6 +387,9 @@ pub(super) fn get_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, out): (u32, u3
 pub(super) fn set_frequency(ctx: &mut Ctx<'_, '_, Dsound>, (this, freq): (u32, u32)) -> Result<Reply, End> {
     if freq != 0 && !(100..=200_000).contains(&freq) {
         return Ok(Reply::Return(E_INVALIDARG));
+    }
+    if !controllable(buffer(ctx, API, this)?.flags, Control::Frequency) {
+        return Ok(Reply::Return(DSERR_CONTROLUNAVAIL));
     }
     let target = super::api::resolve_buffer(ctx, API, this)?;
     let now = ctx.now();
