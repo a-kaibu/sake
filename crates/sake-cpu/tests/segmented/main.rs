@@ -3,103 +3,18 @@
 
 // 補助の関数も試験の一部として、試験に許した書き方 (unwrap・添字) を使う。
 #[cfg(test)]
+mod flat;
+#[cfg(test)]
+mod machine;
+#[cfg(test)]
 mod contract {
-use proptest::prelude::*;
-use sake_cpu::exec::{Access, Bus, Cause, Exit, Gate, MemFault};
-use sake_cpu::inst::Trap;
+use crate::machine::{ABSENT, CODE, CODE16, CODE32, Machine, SHORT_DATA, STACK};
+use sake_cpu::exec::{Access, Cause, Gate, MemFault};
 use sake_cpu::fpu::FloatPending;
 use sake_cpu::inst::AddrSize;
 use sake_cpu::segmented::exec::{FarGate, Ran, Stop, deliver_real, run, step};
-use sake_cpu::segmented::{Exception, Mode, Rights, SegCpu, SegReg, Segment, Segments, World, select_real};
-use sake_cpu::{Cpu, Flags, Reg, Width};
-
-/// 線形番地 0 から 0x4_0000 のメモリ。0x3_0000 から先は書けない。
-struct Machine {
-    bytes: Vec<u8>,
-    mode: Mode,
-    /// 口への読み書き (口、値、書いたか)。
-    ports: Vec<(u16, u32, bool)>,
-}
-
-const READ_ONLY: usize = 0x3_0000;
-/// コードのセレクター。
-const CODE: u16 = 0x1000;
-/// スタックのセレクター。
-const STACK: u16 = 0x2000;
-
-/// 利用者のコードの試験の記述子: 16 ビットのコード、32 ビットのコード、短いデータ、不在のセグメント。
-const CODE16: u16 = 0x0F;
-const CODE32: u16 = 0x17;
-const SHORT_DATA: u16 = 0x1F;
-const ABSENT: u16 = 0x27;
-
-impl Machine {
-    fn new(mode: Mode, code: &[u8]) -> Machine {
-        let mut bytes = vec![0; 0x4_0000];
-        bytes[0x1_0000..0x1_0000 + code.len()].copy_from_slice(code);
-        Machine { bytes, mode, ports: Vec::new() }
-    }
-
-    fn range(&self, addr: u32, len: usize, access: Access) -> Result<core::ops::Range<usize>, MemFault> {
-        let start = usize::try_from(addr).unwrap();
-        if start + len > self.bytes.len() {
-            return Err(MemFault { addr, access, cause: Cause::NotPresent });
-        }
-        if access == Access::Write && start + len > READ_ONLY {
-            return Err(MemFault { addr, access, cause: Cause::Protection });
-        }
-        Ok(start..start + len)
-    }
-
-    fn word(&self, addr: usize) -> u16 {
-        u16::from_le_bytes([self.bytes[addr], self.bytes[addr + 1]])
-    }
-}
-
-impl Bus for Machine {
-    fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        out.copy_from_slice(&self.bytes[self.range(addr, out.len(), Access::Read)?]);
-        Ok(())
-    }
-
-    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        out.copy_from_slice(&self.bytes[self.range(addr, out.len(), Access::Execute)?]);
-        Ok(())
-    }
-
-    fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
-        let range = self.range(addr, data.len(), Access::Write)?;
-        self.bytes[range].copy_from_slice(data);
-        Ok(())
-    }
-}
-
-impl World for Machine {
-    fn mode(&self) -> Mode {
-        self.mode
-    }
-
-    fn select(&mut self, _: SegReg, selector: u16, now: Segment) -> Result<Segment, Exception> {
-        let make = |base, limit, size, rights| Ok(Segment { selector, base, limit, size, rights });
-        match (self.mode, selector) {
-            (Mode::Real, _) => Ok(select_real(selector, now)),
-            (Mode::User, CODE16) => make(0x1_0000, 0xFFFF, AddrSize::A16, Rights::Code { readable: true }),
-            (Mode::User, CODE32) => make(0x1_0000, 0xFFFF, AddrSize::A32, Rights::Code { readable: true }),
-            (Mode::User, SHORT_DATA) => make(0x2_0000, 0x0F, AddrSize::A16, Rights::Data { writable: true, down: false }),
-            (Mode::User, ABSENT) => Err(Exception::NotPresent(ABSENT & !3)),
-            (Mode::User, _) => Err(Exception::Protection(selector & !3)),
-        }
-    }
-
-    fn input(&mut self, port: u16, width: Width) -> u32 {
-        self.ports.push((port, 0, false));
-        0x1234_5678 & width.mask()
-    }
-
-    fn output(&mut self, port: u16, _: Width, value: u32) {
-        self.ports.push((port, value, true));
-    }
-}
+use sake_cpu::segmented::{Exception, Mode, SegCpu, SegReg, Segment, Segments, World};
+use sake_cpu::{Cpu, Flags, Reg};
 
 /// `CODE:0` から始まり、スタックが `STACK:sp` の実モードの状態。
 fn real(sp: u32) -> SegCpu {
@@ -126,6 +41,21 @@ fn one(code: &[u8], prepare: impl FnOnce(&mut SegCpu)) -> (SegCpu, Machine, Resu
     prepare(&mut cpu);
     let done = step(&mut cpu, &mut machine).map(|_| ());
     (cpu, machine, done)
+}
+
+/// DS:`bx` に二つの語 `words` (二つ目の位置は 16 ビットで回る) があり、BX がそこを指す実モードで、`code` を一つ動かす。
+fn one_at_words(code: &[u8], bx: u16, words: [u16; 2], ax: u32) -> (SegCpu, Result<(), Stop>) {
+    let mut machine = Machine::new(Mode::Real, code);
+    for (at, word) in [bx, bx.wrapping_add(2)].into_iter().zip(words) {
+        let at = 0x2_0000 + usize::from(at);
+        machine.bytes[at..at + 2].copy_from_slice(&word.to_le_bytes());
+    }
+    let mut cpu = real(0x100);
+    cpu.segments.ds = Segment::real(STACK);
+    cpu.cpu.set_reg(Reg::Eax, ax);
+    cpu.cpu.set_reg(Reg::Ebx, u32::from(bx));
+    let done = step(&mut cpu, &mut machine).map(|_| ());
+    (cpu, done)
 }
 
 #[test]
@@ -196,21 +126,11 @@ fn a_refused_instruction_keeps_holding_interrupts() {
 fn far_pointers_hold_the_offset_then_the_selector() {
     // JMP FAR [BX] / LES CX, [BX]。
     for bx in [0x40u16, 0xFFFE] {
-        let start = |code: &[u8]| {
-            let mut machine = Machine::new(Mode::Real, code);
-            for (at, word) in [(bx, 0x1234u16), (bx.wrapping_add(2), 0x5678)] {
-                let at = 0x2_0000 + usize::from(at);
-                machine.bytes[at..at + 2].copy_from_slice(&word.to_le_bytes());
-            }
-            let mut cpu = real(0x100);
-            cpu.segments.ds = Segment::real(STACK);
-            cpu.cpu.set_reg(Reg::Ebx, u32::from(bx));
-            step(&mut cpu, &mut machine).unwrap();
-            cpu
-        };
-        let jumped = start(&[0xFF, 0x2F]);
+        let (jumped, done) = one_at_words(&[0xFF, 0x2F], bx, [0x1234, 0x5678], 0);
+        assert_eq!(done, Ok(()));
         assert_eq!((jumped.segments.cs.selector, jumped.cpu.eip), (0x5678, 0x1234), "{bx:#x}");
-        let loaded = start(&[0xC4, 0x0F]);
+        let (loaded, done) = one_at_words(&[0xC4, 0x0F], bx, [0x1234, 0x5678], 0);
+        assert_eq!(done, Ok(()));
         assert_eq!((loaded.segments.es.selector, loaded.cpu.reg(Reg::Ecx)), (0x5678, 0x1234), "{bx:#x}");
     }
 }
@@ -222,16 +142,8 @@ fn bound_refuses_only_indexes_outside_the_signed_range() {
     for bx in [0x40u16, 0xFFFE] {
         for (index, expected) in [(0xFFFDu32, refused), (0xFFFE, Ok(())), (0, Ok(())), (5, Ok(())), (6, refused), (0x8000, refused)] {
             // BOUND AX, [BX] の範囲は -2 から 5。
-            let mut machine = Machine::new(Mode::Real, &[0x62, 0x07]);
-            for (at, word) in [(bx, 0xFFFEu16), (bx.wrapping_add(2), 5)] {
-                let at = 0x2_0000 + usize::from(at);
-                machine.bytes[at..at + 2].copy_from_slice(&word.to_le_bytes());
-            }
-            let mut cpu = real(0x100);
-            cpu.segments.ds = Segment::real(STACK);
-            cpu.cpu.set_reg(Reg::Eax, index);
-            cpu.cpu.set_reg(Reg::Ebx, u32::from(bx));
-            assert_eq!(step(&mut cpu, &mut machine).map(|_| ()), expected, "{bx:#x} {index:#x}");
+            let (_, done) = one_at_words(&[0x62, 0x07], bx, [0xFFFE, 5], index);
+            assert_eq!(done, expected, "{bx:#x} {index:#x}");
         }
     }
 }
@@ -494,116 +406,5 @@ fn flat_instructions_share_the_flat_state() {
     let flat: Cpu = cpu.cpu;
     assert_eq!((done, flat.reg(Reg::Eax)), (Ok(()), 0x1_0000));
     assert!(flat.flags.any(Flags::ZF) && flat.flags.any(Flags::CF));
-}
-
-/// 平らなセグメント (基底 0、上限 4 GiB、32 ビット)。
-fn flat_segment(selector: u16) -> Segment {
-    Segment { selector, base: 0, limit: u32::MAX, size: AddrSize::A32, rights: Rights::Data { writable: true, down: false } }
-}
-
-/// どのセレクターも平らなセグメントを指す、利用者のコードの世界。
-struct FlatWorld(Machine);
-
-impl Bus for FlatWorld {
-    fn load(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        self.0.load(addr, out)
-    }
-
-    fn fetch(&mut self, addr: u32, out: &mut [u8]) -> Result<(), MemFault> {
-        self.0.fetch(addr, out)
-    }
-
-    fn store(&mut self, addr: u32, data: &[u8]) -> Result<(), MemFault> {
-        self.0.store(addr, data)
-    }
-}
-
-impl World for FlatWorld {
-    fn mode(&self) -> Mode {
-        Mode::User
-    }
-
-    fn select(&mut self, _: SegReg, selector: u16, _: Segment) -> Result<Segment, Exception> {
-        Ok(flat_segment(selector))
-    }
-
-    fn input(&mut self, _: u16, _: Width) -> u32 {
-        panic!("利用者のコードが口を読んだ")
-    }
-
-    fn output(&mut self, _: u16, _: Width, _: u32) {
-        panic!("利用者のコードが口へ書いた")
-    }
-}
-
-/// 平らな実行器の止まり方を、セグメントのある実行器の言葉で言う。平らな実行器だけが扱わない命令は `None`。
-fn stop_of(exit: Exit) -> Option<Stop> {
-    let exception = |why| Some(Stop::Exception(why));
-    match exit {
-        Exit::Budget | Exit::Gate(_) => panic!("一命令の実行は実行量と境界で止まらない: {exit:?}"),
-        Exit::Fault(fault) => Some(Stop::Memory(fault)),
-        Exit::Unsupported(_) => None,
-        Exit::TimeStamp => Some(Stop::TimeStamp),
-        Exit::Trap(trap) => match trap {
-            Trap::DivideError(why) => exception(Exception::Divide(why)),
-            Trap::InvalidOpcode => exception(Exception::InvalidOpcode),
-            Trap::Privileged | Trap::TooLong | Trap::Protection => exception(Exception::Protection(0)),
-            Trap::FloatError(pending) => exception(Exception::Float(pending)),
-            Trap::SimdError(unmasked) => exception(Exception::Simd(unmasked)),
-            Trap::Breakpoint => Some(Stop::Interrupt(3)),
-            Trap::Overflow => Some(Stop::Interrupt(4)),
-            Trap::Interrupt(vector) => Some(Stop::Interrupt(vector)),
-            Trap::SingleStep => Some(Stop::SingleStep),
-        },
-    }
-}
-
-proptest! {
-    #![proptest_config(ProptestConfig { cases: 10_000, ..ProptestConfig::default() })]
-
-    /// 平らなセグメントでは、平らな実行器の扱う全ての命令が、平らな実行器と同じ状態・メモリ・止まり方になる。
-    #[test]
-    fn flat_segments_behave_like_the_flat_interpreter(
-        code in prop::collection::vec(any::<u8>(), 15),
-        registers in prop::array::uniform8(prop_oneof![4 => 0x2_0000u32..0x2_1000, 1 => 0x2_FFF0u32..0x3_0010, 1 => 0u32..40, 1 => any::<u32>()]),
-        flags in any::<u32>(),
-    ) {
-        let mut machine = Machine::new(Mode::User, &code);
-        for (at, byte) in machine.bytes[0x2_0000..].iter_mut().enumerate() {
-            *byte = ((at * 0x9D) >> 3).to_le_bytes()[0];
-        }
-        let mut flat = Cpu::new(0x1_0000);
-        for (reg, value) in Reg::ALL.into_iter().zip(registers) {
-            flat.set_reg(reg, value);
-        }
-        flat.flags = flat.flags.with(Flags::CF | Flags::PF | Flags::AF | Flags::ZF | Flags::SF | Flags::DF | Flags::OF | Flags::TF, flags);
-        let mut segmented = SegCpu { cpu: flat, segments: Segments::all(flat_segment(0)), holds_interrupts: false };
-        let mut flat_world = FlatWorld(Machine { bytes: machine.bytes.clone(), mode: Mode::User, ports: Vec::new() });
-
-        let expected = sake_cpu::exec::step(&mut flat, &mut machine);
-        let actual = step(&mut segmented, &mut flat_world);
-        let expected = match expected {
-            Ok(done) => Ok(done),
-            Err(exit) => match stop_of(exit) {
-                Some(stop) => Err(stop),
-                None => return Ok(()),
-            },
-        };
-        prop_assert_eq!(segmented.cpu, flat);
-        // 続けて積む命令 (PUSHA・ENTER) は、途中で失敗すると積んだ分が残る (80386 の記録と同じ)。平らな実行器は
-        // 先に全ての範囲を確かめるので、失敗の番地と残るメモリだけは比べない。
-        // 4 GiB の端をまたぐ範囲は、メモリより先にセグメントの上限が拒む。
-        match (actual, expected) {
-            (Err(Stop::Memory(actual)), Err(Stop::Memory(expected))) => {
-                prop_assert_eq!((actual.access, actual.cause), (expected.access, expected.cause));
-            }
-            (Err(Stop::Exception(Exception::Stack(0) | Exception::Protection(0))), Err(Stop::Memory(expected)))
-                if expected.addr >= u32::MAX - 0x200 => {}
-            _ => {
-                prop_assert_eq!(actual, expected);
-                prop_assert!(flat_world.0.bytes == machine.bytes, "メモリが違う");
-            }
-        }
-    }
 }
 }
