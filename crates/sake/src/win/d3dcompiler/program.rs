@@ -48,6 +48,8 @@ const LEVEL_10_1: u32 = 0xA100;
 const LEVEL_11_0: u32 = 0xB000;
 /// 11.1 の機能レベル。
 const LEVEL_11_1: u32 = 0xB100;
+/// SFI0 の、どの段でも UAV を使う旗。
+const VIEWS_ANYWHERE: u32 = 4;
 /// SFI0 の、64 個の UAV を使う旗。
 const MANY_VIEWS: u32 = 8;
 
@@ -93,7 +95,7 @@ pub(super) const fn token_level(token: u32) -> Level {
 /// 版の語 `version`、あれば 9 の代の本体の先頭の語 `nine`、使う機能 `features` (SFI0) からの機能レベル。
 ///
 /// # 契約
-/// - 後: 0 でない 9 の代の語があればその、無ければ版の機能レベル。機能レベルがあって 64 個の UAV を使えば 11.1 @test(sake::guests d3dreflectedge::the_default_host_matches_windows) @kani(d3dcompiler_levels)
+/// - 後: 0 でない 9 の代の語があればその、無ければ版の機能レベル。機能レベルがあって、64 個の UAV を使えば 11.1、どの段でも UAV を使えば 11.0 から @test(sake::guests d3dreflectedge::the_default_host_matches_windows) @kani(d3dcompiler_levels)
 ///
 /// 篩型で絞らない: 語はどの値でも (知らない版は [`Level::Unknown`])
 #[flux_rs::spec(fn(u32, Option<u32>, u32) -> Level)]
@@ -104,6 +106,7 @@ pub(super) const fn level(version: u32, nine: Option<u32>, features: u32) -> Lev
     };
     match found {
         Level::Known(_) if features & MANY_VIEWS != 0 => Level::Known(LEVEL_11_1),
+        Level::Known(..LEVEL_11_0) if features & VIEWS_ANYWHERE != 0 => Level::Known(LEVEL_11_0),
         Level::Known(_) | Level::Ancient | Level::Unknown => found,
     }
 }

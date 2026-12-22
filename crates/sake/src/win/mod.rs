@@ -78,7 +78,7 @@ use crate::host::{StorageError, Stream, Transfer};
 use crate::pe::{Image, Import, Symbol};
 use crate::svc::files::{FileKey, Files};
 use self::error::{
-    STATUS_ACCESS_VIOLATION, STATUS_GUARD_PAGE_VIOLATION, WAIT_OBJECT_0, WAIT_TIMEOUT, WinError,
+    STATUS_ACCESS_VIOLATION, STATUS_GUARD_PAGE_VIOLATION, WinError,
 };
 use self::handles::Handles;
 
@@ -510,23 +510,6 @@ const fn main_thread_id(pid: u32) -> u32 {
 /// - 後: 内部の不変条件の違反 `what` での終わり
 const fn state(what: &'static str) -> End {
     End::Broken(Broken::State(what))
-}
-
-/// 待機の結果を、`WaitForSingleObject` の返す値にする。
-///
-/// # 契約
-/// - 拒む: 中断を受け付けない待機が中断されたか、位置が 32 ビットを超えれば内部の不変条件の違反
-/// - 後: WAIT_OBJECT_0 に位置を足した値、全て揃えば WAIT_OBJECT_0、時間切れなら WAIT_TIMEOUT
-///
-/// 篩型で絞らない: 語はどの値でも (ゲストとの間で移すだけ)
-#[flux_rs::spec(fn(WaitOutcome) -> Result<u32, End>)]
-fn wait_value(outcome: WaitOutcome) -> Result<u32, End> {
-    match outcome {
-        WaitOutcome::Signaled { index } => WAIT_OBJECT_0.checked_add(index).ok_or(state("待機の対象の位置")),
-        WaitOutcome::AllSignaled => Ok(WAIT_OBJECT_0),
-        WaitOutcome::TimedOut => Ok(WAIT_TIMEOUT),
-        WaitOutcome::Interrupted => Err(state("中断を受け付けない待機が中断された")),
-    }
 }
 
 /// 境界の入口の表の `index` 番目のアドレス。

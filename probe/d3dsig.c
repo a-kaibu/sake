@@ -362,20 +362,21 @@ static void signatures(void) {
     }
 }
 
+IMPORT const char *WINAPI GetCommandLineA(void);
 void entry(void) {
-    static const DWORD SIZES[] = {0, 1, 2, 3, 4, 5, 7, 8, 9, 12, 16, 24, 31, 32, 33, 35, 36, 40, 41, 42, 44, 56, 60, 72};
-    static const char *const TWO[] = {"AB", "CD"};
-    static const char *const TAGS[] = {"ISGN", "OSGN", "PCSG", "ISG1"};
-    DWORD i, k, n; out = GetStdHandle(STD_OUTPUT_HANDLE);
-    for (n = 0; n < 3; n++) for (k = 0; k < 4; k++) for (i = 0; i < SOME(SIZES); i++) {
-        DWORD z; for (z = 0; z < 100; z++) words[z] = 0;
-        if (n) signature(TWO, n, k == 3 ? 32 : 24, 0);
-        with_program(0x50); add(TAGS[k], words, SIZES[i]); say(TAGS[k]); hex(n); flush();
-        { void *made = NULL; DWORD r = D3DReflect(box, finish(), REFLECTION, &made); hex(SIZES[i]); say(" ->"); hex(r);
-          if (r == 0) { clear(); CALL1(made, 3, desc); hex(desc[5]); hex(desc[6]); CALL0(made, 2); } say("\r\n"); flush(); }
+    static const char *const TAGS[] = {"ISGN", "ISG1", "OSG5"};
+    const char *line = GetCommandLineA();
+    DWORD i, from = 0; out = GetStdHandle(STD_OUTPUT_HANDLE);
+    for (i = 0; line[i] != 0; i++) { if (line[i] >= '0' && line[i] <= '9') from = from * 10 + line[i] - '0'; else from = 0; }
+    for (i = from; i < 3 * 5 * 128; i++) {
+        DWORD z, size = i % 128, n = i / 128 % 5, tag = i / 640; void *made = NULL; DWORD r;
+        static const DWORD MANY[] = {1, 2, 3, 0x10000000, 0x80000000};
+        if ((n > 0 && size % 4 != 0) || (n >= 3 && size > 32)) continue;
+        for (z = 0; z < 100; z++) words[z] = 0;
+        words[0] = MANY[n];
+        with_program(0x50); add(TAGS[tag], words, size); hex(i); flush();
+        r = D3DReflect(box, finish(), REFLECTION, &made); say(" :"); hex(MANY[n]); hex(size); say(" ->"); hex(r);
+        if (r == 0) { clear(); CALL1(made, 3, desc); hex(desc[5]); hex(desc[6]); CALL0(made, 2); } say("\r\n"); flush();
     }
-    for (i = 0; i < 9; i++) { static const DWORD V[] = {0x40,0x41,0x50,0x51,0x30,0x20,0x50041,0x50040,0xFFFF0201}; 
-        with_program(V[i]); words[0] = 4; add("SFI0", words, 8); brief("four", V[i]); }
-    flush();
     ExitProcess(42);
 }

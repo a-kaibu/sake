@@ -140,19 +140,21 @@ fn d3dcompiler_statistics_order() {
     assert!(kept || at == 26 || at == 27);
 }
 
-/// 全ての版の語: 答えは知っている機能レベルだけで、64 個の UAV の旗は、機能レベルのある版だけを 11.1 にし、他の答えを変えない。
+/// 全ての版の語: 答えは知っている機能レベルだけで、UAV の二つの旗は、機能レベルのある版だけを 11.0 か 11.1 まで上げ、他の答えを変えない。
 #[kani::proof]
 #[kani::unwind(1)]
 fn d3dcompiler_levels() {
     let (version, nine, features): (u32, Option<u32>, u32) = (kani::any(), kani::any(), kani::any());
-    let plain = level(version, nine, features & !8);
+    let plain = level(version, nine, features & !12);
+    let anywhere = level(version, nine, features & !8 | 4);
     let many = level(version, nine, features | 8);
     match plain {
         Level::Known(found) => {
             assert!(matches!(found, 0x9000 | 0x9100 | 0x9300 | 0xA000 | 0xA100 | 0xB000));
+            assert_eq!(anywhere, Level::Known(0xB000));
             assert_eq!(many, Level::Known(0xB100));
         }
-        other => assert_eq!(many, other),
+        other => assert!(many == other && anywhere == other),
     }
     if let Some(token) = nine
         && token != 0
