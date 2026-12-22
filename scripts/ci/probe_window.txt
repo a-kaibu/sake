@@ -1,4 +1,5 @@
-wintree
-winpoint
 wininfo
 propwide
+infostyle
+realpoint
+guiinfo

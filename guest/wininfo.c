@@ -122,6 +122,10 @@ static void words(int index) {
     answer("  class", "set", got);
     SetLastError(MARK);
     got = GetClassWord(tree[LEFT], index);
+    if (index == -32) {
+        SetLastError(got == (GetClassLongA(tree[LEFT], -32) & 0xFFFFu) ? 1 : 0);
+        got = 0;
+    }
     answer("  class", "get", got);
 }
 

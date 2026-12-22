@@ -187,6 +187,17 @@ void entry(void) {
     take("remove.null", top, NULL);
     take("remove.gone", tree[GONE], L"SakeAlpha");
     every("rest", top, 0);
+    take("remove.zero", top, L"SakeZero");
+    take("remove.kana", top, L"Sake\x3042\x00E9");
+    every("broken_only", top, 0);
+    take("remove.big_atom", top, (const unsigned short *)0xC000u);
+    every("emptied", top, 0);
+    set("held.other", tree[LONE], L"SakeHeld", 20);
+    set("held.first", top, L"SakeFirst", 21);
+    set("held.own", top, L"SakeHeld", 22);
+    set("held.last", top, L"SakeLast", 23);
+    drop = L"SakeHeld";
+    every("held_dropped", top, 0);
     every("gone", tree[GONE], 0);
     every("null", NULL, 0);
     put("propwide: end\r\n");
