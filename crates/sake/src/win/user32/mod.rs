@@ -53,6 +53,7 @@ pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
 mod destroy;
+pub(in crate::win) mod clipboard;
 mod richedit;
 pub use class::class_key;
 
@@ -473,8 +474,10 @@ pub struct User {
     pub caption_icons_loaded: bool,
     /// 登録したクラス。アトムから。
     pub classes: BTreeMap<u16, Class>,
-    /// RegisterWindowMessageA の名前 ([`class_key`] の形) から番号へ。
-    pub messages: BTreeMap<Vec<u8>, u16>,
+    /// RegisterWindowMessageA・RegisterClipboardFormatA の名前 ([`class_key`] の形) から番号と名前へ。
+    pub messages: BTreeMap<Vec<u8>, atoms::Registered>,
+    /// クリップボード。
+    pub(in crate::win) clipboard: clipboard::board::Board,
     /// ウィンドウ。
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
@@ -802,12 +805,13 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 33] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 34] = [
     &accel::APIS,
     &api::APIS,
     &atoms::APIS,
     &bytemap::APIS,
     &charprev::APIS,
+    &clipboard::APIS,
     &dialog::APIS,
     &dialog::items::APIS,
     &family::APIS,

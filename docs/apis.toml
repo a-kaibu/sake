@@ -11,6 +11,13 @@
 #   出力の全体や終了コードなら「<名前>.golden: (<説明>)」。sake-lint の verified-lines が行の実在を確かめる。
 
 [[api]]
+module = "user32"
+name = "AddClipboardFormatListener"
+contract = "窓を知らせる窓に足して TRUE (最後のエラーは変えない)。もう足した窓は ERROR_INVALID_PARAMETER、無い窓と NULL は ERROR_INVALID_WINDOW_HANDLE で FALSE。クリップボードの中身が変わって閉じると、後に足した窓から順に WM_CLIPBOARDUPDATE (wParam は形式の数) が投函される。"
+unsupported = []
+verified = ["clipboard.golden: listener.add, listener.add_again", "clipboard2.golden: listen.dead, listen.null, listen.first, listen.second"]
+
+[[api]]
 module = "gdi32"
 name = "AddFontMemResourceEx"
 contract = "メモリにあるフォントを登録: NULL か大きさ 0 なら NULL、他は登録してハンドル、数の出力先にフォントの数 (cp932 のカバレッジの無い TrueType は 1、cp932 のカバレッジのある測定フォントは charset つきの face を数えて 2)。同じフォントを重ねて登録できる。最後のエラーは変えない。"
@@ -67,11 +74,32 @@ unsupported = ["User32Case::NullWindowProc", "User32Case::WideClass"]
 verified = ["ovlstatic.golden: proc"]
 
 [[api]]
+module = "user32"
+name = "ChangeClipboardChain"
+contract = "鎖の頭の窓を外すなら次の窓を頭にして TRUE。他の窓なら頭へ WM_CHANGECBCHAIN (外す窓、次の窓) を送った答え、頭が無ければ FALSE (最後のエラーは変えない)。無い窓は ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+unsupported = ["User32Case::MissingWindow", "User32Case::SendToOtherThreadWindow"]
+verified = ["clipboard.golden: viewer.change", "clipboard2.golden: chain.remove_first, chain.remove_missing, chain.remove_second, chain.remove_last, chain.remove_none, chain.change_dead"]
+
+[[api]]
 module = "gdi32"
 name = "Chord"
 contract = "楕円の弧と弦で囲んだ中をブラシで塗り、輪郭をペンで引く。弧は Arc と同じ単精度の逆正接表・3 次ベジェ・28.4 の平坦化で、中は平坦化した形の走査線で塗る。幅か高さが 0 か負なら何もせず TRUE。DC が NULL なら FALSE。"
 unsupported = ["Gdi32Case::DashedPenFrame", "Gdi32Case::WidePen", "Gdi32Case::DibEmptyColorTable", "Gdi32Case::NotDc"]
 verified = ["gdiarc.golden: chord, null.chord"]
+
+[[api]]
+module = "user32"
+name = "CloseClipboard"
+contract = "開いたスレッドが閉じて TRUE (最後のエラーは変えない)。中身が変わっていれば、文字の形式があれば CF_LOCALE (無ければ) と無い文字の形式を CF_TEXT・CF_OEMTEXT・CF_UNICODETEXT の順に足し (足すたびに通し番号が一つ進む)、見る窓に WM_DRAWCLIPBOARD (wParam は持ち主) を送り、知らせる窓に WM_CLIPBOARDUPDATE を投函する。開いていないか別のスレッドが開いていれば ERROR_CLIPBOARD_NOT_OPEN で FALSE。"
+unsupported = ["User32Case::SendToOtherThreadWindow", "User32Case::ClipboardThreadEnded"]
+verified = ["clipboard.golden: closed.close, null.close, null.close_again, first.close, first.close_sequence, thread.close", "clipboard2.golden: close"]
+
+[[api]]
+module = "user32"
+name = "CountClipboardFormats"
+contract = "開いていなくても、形式の数。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: closed.count"]
 
 [[api]]
 module = "gdi32"
@@ -93,6 +121,20 @@ name = "DisableThreadLibraryCalls"
 contract = "実行ファイルの基底 (TLS の関数が無いとき) と読み込んだ表の DLL は TRUE、読み込んだゲストの DLL は以後 DLL_THREAD_ATTACH・DLL_THREAD_DETACH を知らせずに TRUE、どれでもないハンドル (NULL を含む) は ERROR_MOD_NOT_FOUND で FALSE。成功は最後のエラーを変えない。"
 unsupported = ["Kernel32Case::ExeWithTlsCallbacks"]
 verified = ["sysmisc.golden: disable.exe, disable.kernel32, disable.null, disable.bogus"]
+
+[[api]]
+module = "user32"
+name = "EmptyClipboard"
+contract = "前の持ち主に WM_DESTROYCLIPBOARD を送ってから、中身を空にして置いた手と作った手を解放し、開いた窓を持ち主 (NULL で開いたなら無し) にして TRUE (最後のエラーは変えない)。通し番号は一つ進む。開いていなければ ERROR_CLIPBOARD_NOT_OPEN で FALSE。"
+unsupported = ["User32Case::SendToOtherThreadWindow"]
+verified = ["clipboard.golden: closed.empty, null.empty, null.owner, first.empty, first.empty_sequence, first.empty_again, first.owner, thread.empty"]
+
+[[api]]
+module = "user32"
+name = "EnumClipboardFormats"
+contract = "開いたスレッドに、置いた順 (足した形式は最後) の次の形式を返す (0 なら最初)。終わりか、無い形式の次は最後のエラーを 0 にして 0。開いていなければ ERROR_CLIPBOARD_NOT_OPEN で 0。"
+unsupported = []
+verified = ["clipboard.golden: closed.enum", "clipboard2.golden: enum.missing, reopened.enum"]
 
 [[api]]
 module = "kernel32"
@@ -123,6 +165,41 @@ unsupported = ["Kernel32Case::FlsIndexZero"]
 verified = ["fls.golden: set.first, set.freed, set.outside, thread.cleanup, exit.cleanup.value, exit.cleanup.on_main", "flsexit.golden: fls.first(0x11), fls.second(0x22), tls.process_detach"]
 
 [[api]]
+module = "user32"
+name = "GetClipboardData"
+contract = "置いた形式は置いた手、閉じるときに足した形式は取るたびに作る新しい動かせるブロックの手を返し、最後のエラーは 0。遅い描画の形式 (か、作る元が遅い描画) なら持ち主に WM_RENDERFORMAT を送ってから取る。無い形式は ERROR_NOT_FOUND、開いていなければ ERROR_CLIPBOARD_NOT_OPEN で NULL。CF_TEXT と CF_UNICODETEXT は CF_LOCALE の ANSI コードページで大きさの全てを変換し、CF_TEXT と CF_OEMTEXT は機械のコードページの CharToOemA・OemToCharA と同じ写しで最初の 0 まで写し、CF_OEMTEXT から CF_UNICODETEXT は CF_TEXT を経る。最後の字は 0。足した CF_LOCALE は入力の言語。"
+unsupported = ["User32Case::SendToOtherThreadWindow", "User32Case::ClipboardLocale", "User32Case::ClipboardUnmeasuredChar"]
+verified = ["clipboard.golden: closed.get, first.get_empty, first.get_is_handle, first.missing, first.zero, delayed.get, delayed.get_again, delayed.other_custom, thread.get", "clipboard2.golden: reopened.is_placed, reopened.same, reopened.unicode_same, reopened.locale_same, third.same"]
+
+[[api]]
+module = "user32"
+name = "GetClipboardFormatNameA"
+contract = "登録した形式の名前を、大きさに収まるだけ 0 を付けて書き、字の数を返す (最後のエラーは変えない)。0xC000 より小さい番号は ERROR_INVALID_PARAMETER、登録していない番号は ERROR_INVALID_HANDLE、大きさ 0 と 1 は ERROR_INSUFFICIENT_BUFFER で、何も書かずに 0。"
+unsupported = ["User32Case::BufferNonPositiveCount"]
+verified = ["clipboard.golden: name.length, name.short, name.standard, name.unknown", "clipboard2.golden: name.size_zero, name.size_one, name.zero"]
+
+[[api]]
+module = "user32"
+name = "GetClipboardOwner"
+contract = "開いていなくても、最後に空にした窓。NULL で開いて空にしたか、その窓を壊したなら NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: null.owner, first.owner_before, first.owner, first.owner_closed, reopen.owner, delayed.destroyed_owner"]
+
+[[api]]
+module = "user32"
+name = "GetClipboardSequenceNumber"
+contract = "通し番号。空にする・置く・閉じるときに形式を足すたびに一つずつ、持ち主を壊して描いていない形式を外すと一つ進む (取るのと、WM_RENDERFORMAT で描くのは進めない)。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: null.sequence, first.empty_sequence, first.replace_sequence, first.close_sequence", "clipboard2.golden: close, get"]
+
+[[api]]
+module = "user32"
+name = "GetClipboardViewer"
+contract = "鎖の頭の見る窓。無いか壊したなら NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: viewer.current, viewer.after", "clipboard2.golden: chain.head, chain.head_after, chain.head_empty, chain.head_null, chain.head_destroyed"]
+
+[[api]]
 module = "kernel32"
 name = "GetDriveTypeA"
 contract = "NULL・\\・C: の根 (C:\\、c:\\、C:、C:/、\\\\?\\C:\\) は DRIVE_FIXED (3)、空の名前と C: 以外のドライブの根は DRIVE_NO_ROOT_DIR (1)。在るディレクトリは区切りで終われば 3 (最後のエラーを ERROR_NOT_A_REPARSE_POINT にする)、終わらなければ 1。"
@@ -135,6 +212,20 @@ name = "GetMapMode"
 contract = "DC の写像の形 MM_TEXT (1) を返し、最後のエラーは変えない。NULL の DC は 0 と ERROR_INVALID_PARAMETER。"
 unsupported = ["Gdi32Case::NotDc"]
 verified = ["mapmode.golden: screen.get, screen.get.after, memory.get, memory.get.after, null.get"]
+
+[[api]]
+module = "user32"
+name = "GetOpenClipboardWindow"
+contract = "開いた窓。開いていないか NULL で開いたか、開いた窓を壊したなら NULL。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: closed.open_window, null.open_window, first.open_window, first.open_window_closed, destroyed_open.window, thread.open_window"]
+
+[[api]]
+module = "user32"
+name = "GetPriorityClipboardFormat"
+contract = "開いていなくても、一覧の最初の在る形式。無ければ (数 0 も) -1、クリップボードが空なら 0。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: priority.second, priority.none", "clipboard2.golden: priority.empty, priority.count_zero"]
 
 [[api]]
 module = "kernel32"
@@ -214,6 +305,13 @@ unsupported = ["Comctl32Case::RepeatedLaterClasses"]
 verified = ["commctl.golden: ex.ok, ex.all, ex.unknown_bits, ex.zero_kinds, ex.small, ex.big, ex.bit00, ex.bit07, ex.bit08, ex.bit13, ex.bit14, ex.bit30, ex.bit31, ex.win95, ex.standard"]
 
 [[api]]
+module = "user32"
+name = "IsClipboardFormatAvailable"
+contract = "開いていなくても、形式が在れば (遅い描画と足した形式も) TRUE、無ければ FALSE。最後のエラーは変えない。"
+unsupported = []
+verified = ["clipboard.golden: closed.available, null.closed_available, null.closed_unicode, null.closed_other, delayed.available, thread.available", "clipboard2.golden: available.zero"]
+
+[[api]]
 module = "kernel32"
 name = "LCMapStringA"
 contract = "LOCALE_USER_DEFAULT の LCMAP_SORTKEY (NORM_IGNORECASE も) で、ASCII の 0x01-0x7F と日本語の地域の測った 2 バイトの文字 (漢字・かな・全角の記号、sortkeyja.ja-golden) の列の並べ方のキー (主・区別・大文字と小文字・余り・特別の重みを 01 で区切り 00 で終える) を書き、キーのバイトの数を返す。最後のエラーは変えない。"
@@ -233,6 +331,41 @@ name = "LoadLibraryExW"
 contract = "Windows で測った名前 (api-ms-win-*・ext-ms-win-* と kernel32・kernelbase・user32・advapi32) は測った行き先の DLL (kernel32・kernelbase・kernel.appcore・combase・user32・advapi32) を読み込んだ数を増やしてハンドルを返し、最後のエラーを測ったとおりにする (winrt は ERROR_FILE_NOT_FOUND、user32 の LOAD_LIBRARY_SEARCH_SYSTEM32 は ERROR_SXS_KEY_NOT_FOUND、他は変えない)。読み込んだゲストの DLL と実行ファイルはその基底、Windows 実機のシステムのディレクトリ (808 の SysWOW64 と Windows、system_dlls.txt) に無い名前は NULL と ERROR_MOD_NOT_FOUND、ある名前は Unsupported。"
 unsupported = ["Kernel32Case::NonzeroReservedArg", "Kernel32Case::OtherLoadFlags", "Kernel32Case::NullName", "Kernel32Case::NameOver260Chars", "Kernel32Case::NonAsciiName", "Kernel32Case::NameWithPath", "Kernel32Case::LoadCountOverflow", "Kernel32Case::ApisetUnmeasured", "Kernel32Case::LoadBesideExeLater", "Kernel32Case::LoadExUnmeasuredModule", "Kernel32Case::ApisetHostPathUnmeasured", "Kernel32Case::UnservedSystemDll"]
 verified = ["loadexw.golden: KERNEL32.DLL, advapi32, api-ms-win-appmodel-runtime-l1-1-1, api-ms-win-appmodel-runtime-l1-1-2, api-ms-win-core-datetime-l1-1-1, api-ms-win-core-fibers-l1-1-1, api-ms-win-core-file-l1-2-2, api-ms-win-core-file-l2-1-1, api-ms-win-core-localization-l1-2-1, api-ms-win-core-localization-obsolete-l1-2-0, api-ms-win-core-processthreads-l1-1-2, api-ms-win-core-string-l1-1-0, api-ms-win-core-synch-l1-2-0, api-ms-win-core-synch-l1-2-0.dll, api-ms-win-core-sysinfo-l1-2-1, api-ms-win-core-winrt-l1-1-0, api-ms-win-core-xstate-l2-1-0, api-ms-win-rtcore-ntuser-window-l1-1-0, api-ms-win-security-systemfunctions-l1-1-0, ext-ms-win-kernel32-package-current-l1-1-0, ext-ms-win-ntuser-dialogbox-l1-1-0, ext-ms-win-ntuser-windowstation-l1-1-0, kernel32, kernel32.dll, kernelbase, nosuch-sake-module, user32", "apisetcom.golden: load"]
+
+[[api]]
+module = "user32"
+name = "OpenClipboard"
+contract = "開いて TRUE (最後のエラーは変えない)。同じスレッドが同じ窓 (NULL も) で開き直しても TRUE。別の窓か別のスレッドが開いていれば ERROR_ACCESS_DENIED、無い窓は ERROR_INVALID_WINDOW_HANDLE で FALSE。開いた窓かスレッドが無くなれば閉じる。ホストのクリップボードとは繋がっていない。"
+unsupported = ["User32Case::OtherThreadsWindow"]
+verified = ["clipboard.golden: null.open, null.again, null.with_window, first.open, first.other_window, gone.open, destroyed_open.other, thread.open, thread.after_exit"]
+
+[[api]]
+module = "user32"
+name = "RegisterClipboardFormatW"
+contract = "RegisterClipboardFormatA と同じ表から番号を取る: 同じ名前には同じ番号。最後のエラーは変えない。"
+unsupported = ["User32Case::IntAtomName", "User32Case::NameOver255BytesOrNonAscii", "User32Case::ClassNameSameAsWindow"]
+verified = ["clipboard.golden: name.wide_same"]
+
+[[api]]
+module = "user32"
+name = "RemoveClipboardFormatListener"
+contract = "知らせる窓から外して TRUE (最後のエラーは変えない)。足していない窓は ERROR_INVALID_PARAMETER、無い窓は ERROR_INVALID_WINDOW_HANDLE で FALSE。"
+unsupported = []
+verified = ["clipboard.golden: listener.remove, listener.remove_again", "clipboard2.golden: listen.remove_dead"]
+
+[[api]]
+module = "user32"
+name = "SetClipboardData"
+contract = "手を置いて同じ手を返す。最後のエラーは、動かせるブロックなら 0、固定のブロックなら変えない。在る形式はその場所で替えて前の手を解放し、無ければ最後に足す。文字の形式は中身の最後の字 (CF_UNICODETEXT は最後の 2 バイト) を 0 にする。NULL は遅い描画の形式にして、最後のエラーを変えずに 0。通し番号は一つ進む。形式 0 と、開いていないときは ERROR_CLIPBOARD_NOT_OPEN で 0。"
+unsupported = ["User32Case::ClipboardPicture", "User32Case::ClipboardDelayedWithoutOwner", "User32Case::ClipboardShortText", "Kernel32Case::MoveablePointerAsHandle", "Kernel32Case::NotGlobalBlock", "Kernel32Case::DiscardedMoveableBlock"]
+verified = ["clipboard.golden: closed.set, null.set, first.set_is_handle, first.replace, wide.set, wide.custom, wide.fixed, wide.private, reopen.set_not_owner, raw.set, raw.text, delayed.set, delayed.set_custom", "clipboard2.golden: set.zero, replaced.is_new"]
+
+[[api]]
+module = "user32"
+name = "SetClipboardViewer"
+contract = "窓を鎖の頭にして WM_DRAWCLIPBOARD (wParam は持ち主) を送り、前の頭を返す (最後のエラーは変えない)。NULL は何も送らない。無い窓は ERROR_INVALID_WINDOW_HANDLE で NULL。"
+unsupported = ["User32Case::OtherThreadsWindow"]
+verified = ["clipboard.golden: viewer.previous", "clipboard2.golden: chain.first, chain.second, chain.set_null, chain.set_dead, chain.set_dying"]
 
 [[api]]
 module = "kernel32"

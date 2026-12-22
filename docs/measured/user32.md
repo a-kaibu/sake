@@ -143,3 +143,16 @@
 - WM_NCACTIVATE の既定の処理は、ウィンドウで最初の一度だけ WM_GETICON を 2, 0, 1 の順に尋ねる。wParam が 1 でも 0 でも同じ。
 - 見えて前にいるウィンドウへもう一度 SW_SHOW すると、何も送らず、答えは 0 でない値、最後のエラーは変わらない。
 - CI の実機 (Windows Server 2025) は、前のゲストのウィンドウが前面を持ったまま終わるので、このゲストのプロセスは前面を取れない: WM_NCACTIVATE は 0 で、壊すときの WM_NCACTIVATE・WM_ACTIVATE・WM_ACTIVATEAPP・WM_KILLFOCUS が来ない (順を変えた二度の実行で同じ。scripts/ci/windows-2025/showpoparea.diff)。
+
+## クリップボード (guest/clipboard.golden・clipboard2.golden、CI の windows-2025、2026-12-21)
+
+- 開いたスレッドだけが閉じる・空にする・置く・取る・数え上げる (他は 1418)。同じスレッドでも別の窓では開けない (5)。開いた窓を壊すか、開いたスレッドが終わると閉じる。
+- 閉じるときに中身が変わっていて文字の形式 (CF_TEXT・CF_OEMTEXT・CF_UNICODETEXT) が在れば、CF_LOCALE (無ければ)・無い文字の形式を番号の順に足す。閉じるまでは足した形式は見えない。通し番号は、空にする 1、置く 1、足した形式ごとに 1 進む。
+- CF_LOCALE は入力の言語 (0x409)。CF_TEXT と CF_UNICODETEXT の間は CF_LOCALE のコードページ (0x411 なら 932、似た字への置き換えあり) で途中の 0 の後も変換する。CF_TEXT と CF_OEMTEXT の間は CF_LOCALE に依らず CharToOemA・OemToCharA と同じ写しで、最初の 0 で止まり残りは 0。CF_OEMTEXT から CF_UNICODETEXT は CF_TEXT を経る (U+2500 が '-' になる)。
+- 作る元は、CF_UNICODETEXT を置いてあればそれが先 (CF_UNICODETEXT を作るときは CF_TEXT が先)。後から別の窓が足した形式を置き換えると、残りの足した形式も新しい元から作る。
+- 置いた文字の最後の 1 バイト (CF_UNICODETEXT は 2 バイト) は 0 になる。5 バイトの CF_UNICODETEXT も最後の 2 バイトが 0。
+- 置いた手は、閉じて開き直しても同じ手で返り、中身も生きている。空にするか同じ形式を置き直すと解放される (GlobalFlags は 0x8000 を返した。解放した手は使い回されるので golden には入れない)。足した形式は取るたびに違う手。
+- 遅い描画: 取ると持ち主へ WM_RENDERFORMAT (足した形式なら元の形式の番号)。その中の SetClipboardData は通し番号を進めない。持ち主を壊すと WM_DESTROY の前に WM_RENDERALLFORMATS (描いていない形式が無くても) を送り、描かれなかった形式と、元の無くなった足した文字の形式を外して (CF_LOCALE は残る) 通し番号を一つ進める。
+- 見る窓: SetClipboardViewer はすぐに WM_DRAWCLIPBOARD (wParam は持ち主) を送る。ChangeClipboardChain は頭でない窓なら頭へ WM_CHANGECBCHAIN を送り、その答え (DefWindowProcA は 0) を返す。壊した窓は鎖から外れる。
+- 知らせる窓: WM_CLIPBOARDUPDATE の wParam は形式の数 (空にして閉じただけなら 0)。後に足した窓から投函する。
+- GetClipboardFormatNameA の大きさ 0 と 1 は 122 で何も書かない。5 なら 4 字と 0。

@@ -408,6 +408,9 @@ impl Windows {
         let alive = env.kernel.process_phase(self.core.process) == Ok(ProcessPhase::Alive);
         super::kernel32::mutex::thread_exited(&mut self.kernel32, self.core.process, env, entry.id, alive)?;
         self.kernel32.fls.forget(thread);
+        if super::user32::clipboard::thread_quits(&mut self.user32, thread) && alive {
+            return Err(crate::win::api::unsupported("CloseClipboard", super::cases::User32Case::ClipboardThreadEnded));
+        }
         let (queue, props) = self.user32.thread_exited(thread);
         super::user32::atoms::release_props(&mut self.kernel32.atoms, &props);
         if alive {

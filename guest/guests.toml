@@ -2272,3 +2272,15 @@ name = "filemapro"
 about = "ファイルを裏に持つ読むだけと書くまで共有の写像 (CreateFileMappingA・W) の中身・WriteFile との一貫性・残る間に変えるときの答えのゲスト (`guest/filemapro.c`)。"
 golden = true
 safeseh = false
+
+[[guest]]
+name = "clipboard"
+about = "クリップボードの縦断シナリオのゲスト (`guest/clipboard.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "clipboard2"
+about = "クリップボードの作られた文字の形式の中身・手・見る窓の鎖のゲスト (`guest/clipboard2.c`)。"
+golden = true
+codepage = 1252

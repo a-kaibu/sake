@@ -1812,3 +1812,75 @@ kani = "gdi_scan_corner"
 apis = ["gdi32!GetTextMetricsA", "gdi32!TextOutA"]
 clauses = []
 kani = "gdi_system_bold"
+
+[[check]]
+apis = ["user32!GetClipboardData", "user32!SetClipboardData"]
+clauses = []
+kani = "clipboard_text_formats_round_trip"
+domain = "任意の番号"
+
+[[check]]
+apis = ["user32!CloseClipboard"]
+clauses = []
+kani = "clipboard_adds_the_missing_text_formats"
+domain = "文字の形式の有無の全ての組"
+
+[[check]]
+apis = ["user32!GetClipboardData"]
+clauses = []
+kani = "clipboard_sources_are_placed"
+domain = "文字の形式の有無の全ての組と作る形式"
+
+[[check]]
+apis = ["user32!SetClipboardData", "user32!GetClipboardData"]
+clauses = []
+kani = "clipboard_text_is_terminated"
+domain = "5 バイトまでの任意の中身と形式"
+
+[[check]]
+apis = ["user32!OpenClipboard", "user32!CloseClipboard", "user32!GetOpenClipboardWindow"]
+clauses = []
+kani = "clipboard_opens_for_one_window"
+domain = "任意の二つの窓 (NULL を含む) とスレッドの同じかどうか"
+
+[[check]]
+apis = ["user32!SetClipboardData", "user32!CountClipboardFormats", "user32!EnumClipboardFormats", "user32!IsClipboardFormatAvailable", "user32!GetPriorityClipboardFormat", "user32!GetClipboardSequenceNumber"]
+clauses = []
+kani = "clipboard_places_in_order"
+domain = "任意の違う二つの形式と任意の問い"
+
+[[check]]
+apis = ["user32!SetClipboardData", "user32!CountClipboardFormats"]
+clauses = []
+kani = "clipboard_replaces_the_same_format"
+domain = "任意の形式と二つの手"
+
+[[check]]
+apis = ["user32!EmptyClipboard", "user32!GetClipboardOwner", "user32!GetClipboardSequenceNumber"]
+clauses = []
+kani = "clipboard_empties"
+domain = "任意の形式と手"
+
+[[check]]
+apis = ["user32!AddClipboardFormatListener", "user32!RemoveClipboardFormatListener"]
+clauses = []
+kani = "clipboard_listeners_are_a_set"
+domain = "任意の二つの窓"
+
+[[check]]
+apis = ["user32!SetClipboardViewer", "user32!GetClipboardViewer", "user32!ChangeClipboardChain"]
+clauses = []
+kani = "clipboard_viewer_is_the_last_set"
+domain = "任意の窓 (NULL を含む)"
+
+[[check]]
+apis = ["user32!GetClipboardFormatNameA"]
+clauses = []
+kani = "clipboard_names_fit_the_buffer"
+domain = "4 バイトまでの任意の名前と任意の大きさ"
+
+[[check]]
+apis = ["user32!RegisterClipboardFormatW"]
+clauses = []
+kani = "clipboard_wide_names_are_ascii"
+domain = "任意の 2 語の名前"

@@ -60,6 +60,8 @@ pub enum Then {
         /// 戻ってきたメッセージ。
         step: CreateStep,
     },
+    /// クリップボードの関数の続き ([`crate::win::user32::clipboard`])。
+    Clipboard(crate::win::user32::clipboard::ClipStep),
     /// EnumWindows の次のウィンドウ ([`crate::win::user32::enumerate`])。
     Enumerate,
     /// DirectSoundEnumerateA の続き。
@@ -221,6 +223,14 @@ pub enum CreateStep {
 /// DestroyWindow が送るメッセージ (送る順)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DestroyStep {
+    /// 持ち主を壊すときの WM_RENDERALLFORMATS (クリップボード)。
+    Render,
+    /// クリップボードの持ち主でなくなった。
+    Disowned,
+    /// 子孫 (親が先の順の `0` 番目) の WM_RENDERALLFORMATS。
+    ChildRender(u32),
+    /// 子孫 (親が先の順の `0` 番目) がクリップボードの持ち主でなくなった。
+    ChildDisowned(u32),
     /// 0x0090 (WM_UAHDESTROYWINDOW。Windows 実機は WM_DESTROY の前に送る)。
     UahDestroy,
     /// WM_DESTROY。
@@ -231,6 +241,8 @@ pub enum DestroyStep {
     ChildDestroy(u32),
     /// 子を持たない最初の子孫の WM_NCDESTROY。
     ChildNcDestroy,
+    /// 子孫を忘れてクリップボードの変化を知らせた。次の子孫へ移る。
+    NextLeaf,
 }
 
 /// ゲストの関数の呼び出し。

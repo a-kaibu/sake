@@ -691,6 +691,10 @@ sake::guests classnomenu::any_working_host_matches_windows
 sake::guests classnomenu::the_default_host_matches_windows
 sake::guests classstyle::any_working_host_matches_windows
 sake::guests classstyle::the_default_host_matches_windows
+sake::guests clipboard2::any_working_host_matches_windows
+sake::guests clipboard2::the_default_host_matches_windows
+sake::guests clipboard::any_working_host_matches_windows
+sake::guests clipboard::the_default_host_matches_windows
 sake::guests clock::any_working_host_matches_windows
 sake::guests clock::the_default_host_matches_windows
 sake::guests coinit::any_working_host_matches_windows

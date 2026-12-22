@@ -11,6 +11,7 @@ use crate::end::End;
 use crate::win::api::{FALSE, unsupported};
 use crate::win::callback::{Arg, DestroyStep, Then};
 use crate::win::{Reply, state};
+use super::clipboard::{Announced, WM_RENDERALLFORMATS};
 
 /// ウィンドウを壊し始める (WM_DESTROY を送る)。壊し終えたら `done` を返す。
 ///
@@ -41,6 +42,7 @@ pub(super) fn begin_destroy(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, done: u32) -
     // 見えないダイアログの中の、知らせない子のコントロール (Windows 実機 guest/richedit.golden の destroy.edit)。
     if let Some(control) = super::control::own_control(ctx, Hwnd(hwnd))?
         && super::control::remove::removable(ctx.dll(), control)
+        && !ctx.dll().clipboard.holds(Hwnd(hwnd))
     {
         super::control::remove::remove(ctx, control)?;
         return Ok(Reply::Return(done));
@@ -71,18 +73,37 @@ pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: 
             }
             destroy_hidden(ctx, hwnd, done)
         }
+        DestroyStep::Render => disown(ctx, hwnd, Announced::Destroy { hwnd, step: DestroyStep::Disowned, done }),
+        DestroyStep::Disowned => send(ctx, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done }),
+        DestroyStep::ChildRender(index) => {
+            let child = descendant(ctx, hwnd, index).ok_or(state("壊す子孫が無い"))?;
+            disown(ctx, child, Announced::Destroy { hwnd, step: DestroyStep::ChildDisowned(index), done })
+        }
+        DestroyStep::ChildDisowned(index) => {
+            let child = descendant(ctx, hwnd, index).ok_or(state("壊す子孫が無い"))?;
+            send(ctx, child, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::ChildDestroy(index), done })
+        }
         DestroyStep::Destroy => destroy_child(ctx, hwnd, 0, done),
         DestroyStep::ChildDestroy(index) => destroy_child(ctx, hwnd, index.saturating_add(1), done),
         DestroyStep::ChildNcDestroy => {
             let leaf = super::family::first_leaf(ctx.dll(), hwnd).ok_or(state("壊した子孫が無い"))?;
+            let notice = ctx.dll_mut().clipboard.forget(leaf);
             let window = ctx.dll_mut().forget(leaf).ok_or(state("壊した子孫が無い"))?;
             super::needs::release_props(ctx, &window.props);
-            nc_destroy_next(ctx, hwnd, done)
+            match notice {
+                Some(notice) => super::clipboard::announce(ctx, notice, Announced::Destroy { hwnd, step: DestroyStep::NextLeaf, done }),
+                None => nc_destroy_next(ctx, hwnd, done),
+            }
         }
+        DestroyStep::NextLeaf => nc_destroy_next(ctx, hwnd, done),
         DestroyStep::NcDestroy => {
+            let notice = ctx.dll_mut().clipboard.forget(hwnd);
             let window = ctx.dll_mut().forget(hwnd).ok_or(state("破棄の途中のウィンドウが無い"))?;
             super::needs::release_props(ctx, &window.props);
-            Ok(Reply::Return(done))
+            match notice {
+                Some(notice) => super::clipboard::announce(ctx, notice, Announced::Value(done)),
+                None => Ok(Reply::Return(done)),
+            }
         }
     }
 }
@@ -99,14 +120,48 @@ pub(super) fn destroy_step(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: 
 /// 篩型で絞らない: 位置と値はどの値でも (範囲外の位置は子孫の終わり)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, u32, u32) -> Result<Reply, End>)]
 fn destroy_child(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, index: u32, done: u32) -> Result<Reply, End> {
-    let doomed = super::family::descendants(ctx.dll(), hwnd);
-    let Some(child) = usize::try_from(index).ok().and_then(|at| doomed.get(at)).copied() else {
+    let Some(child) = descendant(ctx, hwnd, index) else {
         return nc_destroy_next(ctx, hwnd, done);
     };
     if let Some(window) = ctx.dll_mut().windows.get_mut(&child) {
         window.life = Life::Destroying;
     }
+    if ctx.dll().clipboard.owner() == Some(child) {
+        return send(ctx, child, WM_RENDERALLFORMATS, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::ChildRender(index), done });
+    }
     send(ctx, child, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::ChildDestroy(index), done })
+}
+
+/// 親が先の順の `index` 番目の子孫。
+///
+/// # 契約
+/// - 拒む: 範囲の外なら `None`
+/// - 後: [`super::family::descendants`] の `index` 番目
+///
+/// 篩型で絞らない: 位置はどの値でも (範囲外の位置は子孫の終わり)
+#[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Option<Hwnd>)]
+fn descendant(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, index: u32) -> Option<Hwnd> {
+    let doomed = super::family::descendants(ctx.dll(), hwnd);
+    usize::try_from(index).ok().and_then(|at| doomed.get(at)).copied()
+}
+
+/// WM_RENDERALLFORMATS が戻った後、壊す窓 `owner` がまだクリップボードの持ち主なら持ち主でなくし、`after` へ続ける。
+///
+/// # 契約
+/// - 拒む: [`super::clipboard::announce`] の拒むもの
+/// - 後: 描かなかった形式が在れば外して知らせ (開いていれば閉じるときに知らせる)、`after` へ続ける @test(sake::guests clipboard2::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 知らせる途中で止まる
+fn disown(ctx: &mut Ctx<'_, '_, User>, owner: Hwnd, after: Announced) -> Result<Reply, End> {
+    let notice = if ctx.dll().clipboard.owner() == Some(owner) { ctx.dll_mut().clipboard.disown() } else { None };
+    match (notice, after) {
+        (Some(notice), after) => super::clipboard::announce(ctx, notice, after),
+        (None, Announced::Destroy { hwnd, step, done }) => {
+            let thread = ctx.thread();
+            destroy_step(ctx, thread, hwnd, step, done)
+        }
+        (None, Announced::Value(value)) => Ok(Reply::Return(value)),
+    }
 }
 
 /// 子を持たない最初の子孫へ WM_NCDESTROY を送る。子孫が無ければ最後のエラーを 0 にして `hwnd` へ送る (Windows 実機
@@ -187,12 +242,15 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WM_DESTROY を送り、戻れば WM_NCDESTROY へ続ける答え
+/// - 後: クリップボードの持ち主なら先に WM_RENDERALLFORMATS を送り、WM_DESTROY を送り、戻れば WM_NCDESTROY へ続ける答え @test(sake::guests clipboard2::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&Ctx<User>, Hwnd, u32) -> Result<Reply, End>)]
 pub(super) fn destroy_hidden(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd, done: u32) -> Result<Reply, End> {
+    if ctx.dll().clipboard.owner() == Some(hwnd) {
+        return send(ctx, hwnd, WM_RENDERALLFORMATS, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Render, done });
+    }
     send(ctx, hwnd, WM_DESTROY, Arg::Value(0), Arg::Value(0), Then::Destroy { hwnd, step: DestroyStep::Destroy, done })
 }
