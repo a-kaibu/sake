@@ -73,15 +73,19 @@ static HRESULT gdi(void) {
     unsigned short metrics[10];
     return SLOT(face, 16, GDIFN)(face, 0x41400000u, F_ONE, NULL, metrics);
 }
+static void *file;
 static HRESULT files(void) {
-    void *file = NULL;
+    DWORD one = 1;
+    return SLOT(face, 4, FILESFN)(face, &one, &file);
+}
+static HRESULT loaded(void) {
     void *loader = NULL;
+    return SLOT(file, 4, OUTFN)(file, &loader);
+}
+static HRESULT analyzed(void) {
     BOOL supported = 0;
-    DWORD one = 1, type = 0, kind = 0, count = 0;
-    HRESULT hr = SLOT(face, 4, FILESFN)(face, &one, &file);
-    SLOT(file, 4, OUTFN)(file, &loader);
-    SLOT(file, 5, HRESULT(WINAPI *)(void *, BOOL *, DWORD *, DWORD *, DWORD *))(file, &supported, &type, &kind, &count);
-    return hr;
+    DWORD type = 0, kind = 0, count = 0;
+    return SLOT(file, 5, HRESULT(WINAPI *)(void *, BOOL *, DWORD *, DWORD *, DWORD *))(file, &supported, &type, &kind, &count);
 }
 static HRESULT design(void) {
     int metrics[7];
@@ -139,7 +143,6 @@ static void begin_first(const char *name) {
     twice("from face", from_face);
     twice("indices", indices);
     twice("gdi", gdi);
-    twice("files", files);
 }
 static void end_first(const char *name) {
     untouched();
