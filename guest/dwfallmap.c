@@ -1,5 +1,5 @@
 /*
- * 書体の代わりを探す決まりの表: 地域ごとに、もとの家族を渡さない MapCharacters が U+0000 から U+323AF の一文字ずつに選ぶ書体。
+ * 書体の代わりを探す決まりの表: 地域ごとに、もとの家族を渡さない MapCharacters が U+0000 から U+10FFFF の一文字ずつに選ぶ書体。
  *
  * - <地域> group: 続けて渡すと一度に覆われる文字の組と、選ばれた書体 (無ければ none)。組の文字の範囲を次の行から並べる。
  * - <地域> as: 組も書体も全ての文字で同じ、先に調べた地域。初めてなら自分で、組を並べる。
@@ -13,7 +13,7 @@
 
 IMPORT DWORD WINAPI EnumSystemLocalesEx(void *proc, DWORD flags, DWORD param, void *reserved);
 
-#define END 0x323B0u
+#define END 0x110000u
 typedef struct {
     void *font;
     DWORD first;
@@ -119,10 +119,10 @@ static void ranges(void) {
             first = k;
         } else if (!now && first != END) {
             add(on_line == 0 ? " " : ",");
-            add_hex(first, 4 + (first > 0xFFFFu));
+            add_hex(first, 4 + (first > 0xFFFFu) + (first > 0xFFFFFu));
             if (first != k - 1) {
                 add("-");
-                add_hex(k - 1, 4 + (k - 1 > 0xFFFFu));
+                add_hex(k - 1, 4 + (k - 1 > 0xFFFFu) + (k - 1 > 0xFFFFFu));
             }
             first = END;
             if (++on_line == 16) {
@@ -244,7 +244,7 @@ static void sampled(void) {
             }
             count += split;
         }
-        if (split || k % 256 == 0x40) {
+        if (split || (k % 256 == 0x40 && k < 0x40000u)) {
             samples[sample_count++] = k;
         }
     }
