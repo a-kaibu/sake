@@ -22,7 +22,7 @@ use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
-use super::Hwnd;
+use super::{Hwnd, Window};
 use super::frame::{WS_CAPTION, WS_HSCROLL, WS_VSCROLL};
 use super::seq::{self, Done, Step};
 
@@ -297,7 +297,7 @@ fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info, redraw): (u32,
     }
     let handle = Hwnd(hwnd);
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let (scroll, style) = (window.scroll, window.style);
+    let (scroll, style) = (remembered(window), window.style);
     if mask == SIF_POS {
         let Some((moved, pos)) = scroll.moved(side, pos.cast_signed()) else { return ctx.fail(WinError::NO_SCROLLBARS, 0) };
         remember(ctx, handle, moved, style)?;
@@ -320,6 +320,17 @@ fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info, redraw): (u32,
     seq::run(ctx, at.thread, steps, Done::Value(range.pos.cast_unsigned()))
 }
 
+/// ウィンドウのスクロールバーの覚え。
+///
+/// # 契約
+/// - 後: 範囲を置いていなければ既定の覚え @test(sake::guests scrollbars::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ウィンドウはどれでも (写すだけ)
+#[flux_rs::spec(fn(&Window) -> Scroll)]
+fn remembered(window: &Window) -> Scroll {
+    window.scroll.as_deref().copied().unwrap_or_default()
+}
+
 /// ウィンドウ `hwnd` のスクロールバーの覚えと様式を替える。
 ///
 /// # 契約
@@ -332,7 +343,7 @@ fn set_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info, redraw): (u32,
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Scroll, u32) -> Result<(), End>)]
 fn remember(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, scroll: Scroll, style: u32) -> Result<(), End> {
     let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(crate::win::state("範囲を置くウィンドウが無い"))?;
-    window.scroll = scroll;
+    window.scroll = Some(Box::new(scroll));
     window.style = style;
     Ok(())
 }
@@ -348,7 +359,7 @@ fn remember(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, scroll: Scroll, style: u32)
 fn get_scroll_info(ctx: &mut Ctx<'_, '_, User>, (hwnd, bar, info): (u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetScrollInfo";
     let side = Side::of(bar).ok_or(unsupported(API, User32Case::ScrollOtherBar))?;
-    let scroll = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?.scroll;
+    let scroll = remembered(ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?);
     let words = match ctx.read_or_raise::<[u32; 2]>(Va::new(info))? {
         Ok(words) => words,
         Err(reply) => return Ok(reply),

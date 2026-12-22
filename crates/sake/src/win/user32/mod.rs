@@ -371,7 +371,8 @@ pub struct Window {
     /// GetSystemMenu で作ったシステムメニュー。
     pub system_menu: Option<u32>,
     /// スクロールバーの範囲の覚え。
-    pub scroll: scroll::Scroll,
+    /// 範囲をまだ置いていなければ `None` (ほとんどのウィンドウは持たないので、ウィンドウの大きさを増やさないよう別に置く)。
+    pub scroll: Option<Box<scroll::Scroll>>,
     /// 家族の中の位置 (親と子の番号)。
     pub family: Family,
     /// 子 (Z 順の上から。GetWindow の GW_CHILD・GW_HWNDNEXT の順)。

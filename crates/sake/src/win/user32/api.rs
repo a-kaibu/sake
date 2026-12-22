@@ -406,7 +406,7 @@ fn create_window_ex_a(ctx: &mut Ctx<'_, '_, User>, args: [u32; 12]) -> Result<Re
         props: Vec::new(),
         menu: (menu != 0).then(|| super::menu::WindowMenu { handle: menu, items: Vec::new() }),
         system_menu: None,
-        scroll: super::scroll::Scroll::default(),
+        scroll: None,
         family,
         children: Vec::new(),
         role: super::Role::Guest,
