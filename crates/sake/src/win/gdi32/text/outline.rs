@@ -26,25 +26,8 @@ pub static APIS: [Api; 2] = [
     api!(Gdi32, "GetCharABCWidthsFloatW", get_char_abc_widths_float_w),
 ];
 
-/// DEFAULT_CHARSET。
-const DEFAULT_CHARSET: u8 = 1;
 /// 大きさの足りない出力先の、測った大きさ。
 const TRUNCATED: u32 = 212;
-
-/// 頼んだ文字集合 `charset` が、既定の ANSI コードページ `code_page` の画面で選ぶ文字集合。
-///
-/// # 契約
-/// - 拒む: 932 の画面の DEFAULT_CHARSET と SHIFTJIS_CHARSET の他は測っていないので `None`
-/// - 後: SHIFTJIS_CHARSET @kani(gdi_resolved_charset) @test(sake::guests widefont_matches_japanese_windows)
-///
-/// 篩型で絞らない: 番号はどの値でも (比べるだけ)
-#[flux_rs::spec(fn(u8, CodePage) -> Option<u8>)]
-const fn resolved_charset(charset: u8, code_page: CodePage) -> Option<u8> {
-    match (charset, code_page) {
-        (DEFAULT_CHARSET | SHIFTJIS_CHARSET, CodePage::Japanese) => Some(SHIFTJIS_CHARSET),
-        _ => None,
-    }
-}
 
 /// W の関数の文字列の単位。
 ///
@@ -71,7 +54,7 @@ pub(super) fn wide_text(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, text: u32
 /// GetOutlineTextMetricsW: 輪郭の書体の寸法と名前。
 ///
 /// # 契約
-/// - 拒む: DC でないハンドル、機械のフォントでないか測った形 ([`system::bilevel::measured`]) でないフォント、932 でない画面、
+/// - 拒む: DC でないハンドル、機械のフォントでないか測った形 ([`system::bilevel::measured`]) でないフォント、932 でない画面、SHIFTJIS_CHARSET (932 の DEFAULT_CHARSET も) の他の文字集合、
 ///   NULL の出力先の 0 でない大きさ、216 と名前の全体の大きさと 212 の他の大きさ、書けない出力先なら `End`
 /// - 後: 出力先が NULL なら全体の大きさ。他は大きさの分だけ書いて、大きさ (全体が収まれば全体の大きさ) を返す。最後のエラーは変えない @test(sake::guests widefont_matches_japanese_windows)
 /// - 変える: ctx
@@ -88,10 +71,12 @@ fn get_outline_text_metrics_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, size, out): (u32,
     let refuse = |error: SystemError| system_error(API, error);
     let files = &ctx.dll().system;
     let found = system::bilevel::measured(files, at, logical).map_err(refuse)?;
-    let charset = resolved_charset(logical.charset(), code_page).ok_or_else(unmeasured)?;
-    let m = system::metrics(files, at, logical, charset, code_page).map_err(refuse)?;
-    let chars = system::wide_chars(m.char_range, charset, code_page).ok_or_else(unmeasured)?;
-    let text = wire::textmetricw_bytes(system_longs(&m), chars, [0, 0, 0, m.pitch_and_family, charset]);
+    let m = system::metrics(files, at, logical).map_err(refuse)?;
+    if m.charset != SHIFTJIS_CHARSET || code_page != CodePage::Japanese {
+        return Err(unmeasured());
+    }
+    let chars = system::wide_chars(m.char_range, m.charset, code_page).ok_or_else(unmeasured)?;
+    let text = wire::textmetricw_bytes(system_longs(&m), chars, [0, 0, 0, m.pitch_and_family, m.charset]);
     let bytes = wide_whole(found.face, found.size.square().ok_or_else(unmeasured)?, found.bold, &text, code_page).map_err(refuse)?;
     let whole = u32::try_from(bytes.len()).map_err(|_| unmeasured())?;
     match (out, size) {
@@ -137,8 +122,7 @@ fn get_char_abc_widths_float_w(ctx: &mut Ctx<'_, '_, Gdi>, (dc, first, last, out
     if first != last || draw_target(ctx, API, dc)?.pixels.layout().depth() != Depth::Indexed8 {
         return Err(unmeasured());
     }
-    let code_page = ctx.core().code_page;
-    let (before, width, after) = system::bilevel::abc(&ctx.dll().system, at, logical, code_page, first).map_err(|error| system_error(API, error))?;
+    let (before, width, after) = system::bilevel::abc(&ctx.dll().system, at, logical, first).map_err(|error| system_error(API, error))?;
     let mut bytes = Vec::with_capacity(12);
     for pixels in [before, width, after] {
         bytes.extend_from_slice(&float_bytes(pixels).ok_or(unsupported(API, Gdi32Case::TooWide))?);

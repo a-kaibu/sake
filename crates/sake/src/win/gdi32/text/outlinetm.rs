@@ -176,8 +176,8 @@ fn dimensions(face: &Face, ppem: u32, bold: bool) -> Result<Vec<u8>, SystemError
 /// 篩型で絞らない: 面はどの面でも (表を引いて並べるだけ)
 #[flux_rs::spec(fn(&Gdi, SystemFace, &Font, CodePage) -> Result<Outline, SystemError>)]
 fn whole(gdi: &Gdi, face: SystemFace, logical: &Font, code_page: CodePage) -> Result<Outline, SystemError> {
-    let metrics = system::metrics(&gdi.system, face, logical, logical.charset(), code_page)?;
-    let system::Sized { file: _, face: found, size, bold } = system::sized(&gdi.system, face, logical)?;
+    let metrics = system::metrics(&gdi.system, face, logical)?;
+    let system::Sized { file: _, face: found, code_page: _, size, bold } = system::sized(&gdi.system, face, logical)?;
     let ppem = size.square().ok_or(SystemError::Unmeasured)?;
     let strings = strings(found, code_page)?;
     let [first, last, default, brk] = metrics.chars;

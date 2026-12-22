@@ -103,9 +103,12 @@
 
 mod breaks;
 mod chains;
+mod copies;
 mod guards;
 mod lending;
+mod lines;
 
+use self::lines::{rest_binding_elsewhere, self_field_argument};
 use crate::{Repo, Report, Rule};
 
 /// 条件付きの腕で、借りた中身を写す行 (`        Some(metric) if metric.first <= index => *metric,`)。
@@ -289,19 +292,9 @@ fn dyn_integer_iterator(line: &str) -> bool {
     })
 }
 
-/// self のメソッドに self の欄の欄を渡して `?` で抜ける行 (`self.switch_to(self.procs.root)?;`)。
-///
-/// # 契約
-/// - 後: 行が `self.名前(self.名前.名前)?;` の形なら真
-#[must_use]
-fn self_field_argument(line: &str) -> bool {
-    let Some(rest) = line.trim().strip_prefix("self.") else { return false };
-    let Some(open) = rest.find("(self.") else { return false };
-    let Some(inner) = rest.get(open.saturating_add(6)..) else { return false };
-    let Some(close) = inner.strip_suffix(")?;") else { return false };
-    let name = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    let fields: Vec<&str> = close.split('.').collect();
-    rest.get(..open).is_some_and(name) && fields.len() == 2 && fields.iter().all(|part| name(part))
+/// `path` のファイルの crate を cargo flux が検査するか (Cargo.toml に `[package.metadata.flux]` がある)。
+fn fluxed(repo: &Repo, path: &str) -> bool {
+    path.split('/').nth(1).is_some_and(|name| repo.text(&format!("crates/{name}/Cargo.toml")).contains("[package.metadata.flux]"))
 }
 
 /// 製品のクレートに、Flux が止まる書き方が無い。
@@ -313,6 +306,10 @@ pub fn flux_ice(repo: &Repo, report: &mut Report) {
             continue;
         }
         guards::check(path, text, report);
+        // cargo flux が見るのは印のある crate の、試験でない所だけ。
+        if fluxed(repo, path) && !path.ends_with("/tests.rs") {
+            copies::check(path, text, report);
+        }
         lending::check(path, text, report);
         let lines: Vec<&str> = text.lines().collect();
         chains::check(path, &lines, report);
@@ -433,35 +430,11 @@ fn inclusive_range_get(line: &str) -> bool {
     })
 }
 
-/// 行が、既に他の検査が拾う形 (`let [..., rest @ ..] = `・腕の `[..., rest @ ..] =>`) の他で、スライスの型紙の中で
-/// 残りを名前に束ねるか (`x @ ..` が `[` か `,` の後にある)。
-///
-/// # 契約
-/// - 後: 注釈でない行の `[` か `, ` の直後の名前に ` @ ..` が続き、他の二つの検査の形でなければ真
-fn rest_binding_elsewhere(line: &str) -> bool {
-    let code = line.trim_start();
-    if code.starts_with("//") || (code.starts_with('[') && line.contains(" @ ..]") && line.contains("=>")) {
-        return false;
-    }
-    let bytes = line.as_bytes();
-    let mut at = 0;
-    while let Some(found) = line.get(at..).and_then(|rest| rest.find(" @ ..")) {
-        let end = at.saturating_add(found);
-        let start = line.get(..end).map_or(0, |head| head.rfind(|c: char| !(c.is_alphanumeric() || c == '_')).map_or(0, |i| i.saturating_add(1)));
-        let before = line.get(..start).map(str::trim_end).and_then(|head| head.as_bytes().last().copied());
-        if start < end && matches!(before, Some(b'[' | b',')) && bytes.get(start).is_some_and(|b| !b.is_ascii_digit()) {
-            return true;
-        }
-        at = end.saturating_add(5);
-    }
-    false
-}
-
 /// 規則。
 pub(crate) const RULE: Rule = Rule {
     id: "flux-ice",
     kind: crate::Kind::Structure,
-    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す、self を可変で借りる方法の引数で self の欄を読んだ後で self の欄へ書く) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包) を書かない",
+    about: "製品のクレートに、篩型の検査器 (Flux) が内部の誤りで止まる書き方 (組の形の引数の閉包を take_while に渡す、? で抜ける呼び出しへの match を入れ直す、組を並べる trait object の繰り返しを渡す、借りた中身を条件付きの腕で写す、同じ値の欄や複数の列挙子のガードを合流させる、欄の値を比べる型紙と条件付きの腕を並べる、列挙子を束ねる Some の腕と条件付きの None の腕を並べる、組の形の閉包の filter の後に組の参照の形の閉包の map や all を続ける、split で分けた文字列に閉包の filter を続ける、スライスの get に ..= の範囲を渡す、借りたスライスを配列の形で分ける、match の腕で組の配列の for 文に for 文を入れ子にする、他の crate から FXSAVE の像を読み込む結果を ? や .ok() で読む、注釈の中に impl Trait を書く、注釈の配列の長さに定数の名前を書く、match の腕の型紙で残りを名前に束ねる、篩型の注釈の参照に寿命を書く、関数の引数に閉包の trait object を取る、filter の次の行に filter_map を続ける、整数を並べる trait object の繰り返しを回す、組を直に持つ型へ Clone だけを導く、skip_while の後に take_while か skip を続ける、組の中で借りた切れ端を配列の型紙で分ける、注釈の配列の長さを数字で書く、self を可変で借りる方法の引数で self の欄を読んだ後で self の欄へ書く) と、解く条件が膨らむ書き方 (外の変数を進めながら借りを返す閉包) を書かない",
     check: flux_ice,
     breaks: self::breaks::BREAKS,
 };

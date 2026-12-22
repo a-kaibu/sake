@@ -96,6 +96,12 @@ guest/gdiround.golden の 3 ケースは三者一致。さらに角 1..40 x 1..4
 - GetTextExtentPoint32W: 半角は 32、全角は 64、高さは 64。最後のエラーは 0。
 - 921 文字 (ASCII、半角の片仮名、JIS の記号・仮名・ギリシャ・キリル・罫線、第一・第二水準から等間隔の漢字) の画素の要約と幅が全て sake と一致する。
 
+## ダイアログの書体の名前 (guest/fontsubst.golden・textsys.golden・textstrike.golden、808、2026-12-21、体験版 4907)
+
+- MS Shell Dlg 2 は Tahoma に置き換わる (8 ポイントは高さ 13・上 11、ダイアログの基準の単位 6x13)。機械に無い書体は、文字集合 0 なら
+  Arial になる。Tahoma に無い文字の繋ぎの先の最初は MS UI Gothic
+- 無い書体を名指すダイアログは System の書体で作る (ダイアログの基準の単位は 8x18)
+
 ## テキスト計測 (gditext.golden で確定)
 
 - 既定フォント (SYSTEM_FONT) の計測: 高さ 18・上がり 16・下がり 2・内行間 0・外行間 2・平均幅 8・最大幅 16・太さ 400。TEXTMETRICA は実機では 53 バイトだけ書く (56 バイト構造体の末尾 padding は残る)。残りの LONG は overhang 0・digitized aspect 96/96、BYTE は first 0x20・last 0xff・default 0x80・break 0x20・italic/underline/strike 0・pitch 1・charset 0x80
@@ -202,7 +208,12 @@ MS PGothic・MS Gothic・MS UI Gothic を高さ -10・-11・-12・-13・-14・-1
 ## 機械のフォントの埋め込みビットマップの字 (guest/strikes.golden、CI の Windows、2026-12-21、体験版 2037)
 
 - msgothic.ttc の三つの面 (MS Gothic・MS UI Gothic・MS PGothic) は、縦横 7 から 22 画素の同じ埋め込みビットマップ (EBLC・EBDT) を分け合う。その大きさの SHIFTJIS_CHARSET のフォントの TextOutA は、像の点を文字の色でそのまま置く (濃淡は付かない)。
-- 送り幅は hmtx を大きさに合わせて丸めた値、行の上端から基準の線までは usWinAscent を大きさに合わせて丸めた値 (tmAscent)。tmHeight の外に出る行は切れる。
+- 品質 (guest/textstrike.golden の quality、808、2026-12-22、MS UI Gothic・MS Gothic の 10 から 22 画素、体験版 2037 の設定の窓): 0 から 3・5・6 は全て同じビットマップの点。ANTIALIASED (4) は 20 画素まで同じで、21 と 22 画素では違う画素になる (面の gasp が灰色 GASP_DOGRAY を許すのは 21 画素から)。
+- 送り幅 (guest/kanawidth.ja-golden、808、2026-12-22、三つの面の 8 から 32 画素の記号・かな・ギリシャ文字・キリル文字・漢字):
+  - 等幅の面 (MS Gothic) の奇数の大きさでは、全角の送り幅が半角の幅の画素の数の 2 倍 (11 画素で 12。ビットマップの無い 23 画素からも、太字も同じ。guest/textstrike.golden の text と doubles)。他は hmtx を大きさに合わせて丸めた値。
+  - 可変の幅の面は、LTSH の yPels から上の大きさでは hmtx を大きさに合わせて丸めた値 (MS UI Gothic は全ての字の yPels が 1 なので、全ての大きさ)。
+  - yPels より小さい大きさ (MS PGothic のかなの一部) は、ビットマップの像の送り幅 (horiAdvance)。像の無い 23 画素からは、字の命令を実行した送り幅。
+- 行の上端から基準の線までは usWinAscent を大きさに合わせて丸めた値 (tmAscent)。tmHeight の外に出る行は切れる。
 - CP932 に文字の無い組は U+30FB (・) を描く。不透明 (OPAQUE) なら先に行の範囲を背景の色で塗る。最後のエラーは変えない。
 
 ## 測定済みの GDI 規則 (2026-02 セッション群で確定・コミットに分散)

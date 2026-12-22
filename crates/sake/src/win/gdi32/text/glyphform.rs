@@ -18,7 +18,6 @@ use super::sysface::Hinted;
 use super::{default_font, memfont_of, sysfont_of, system, system_error, wire};
 use crate::end::End;
 use crate::guest::{Va, host_len};
-use crate::run::CodePage;
 use crate::win::Reply;
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, unsupported};
@@ -325,15 +324,14 @@ fn is_identity(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, matrix: u32) -> Re
 /// - 後: 形 (輪郭の無い字は `None`) と進み @test(sake::guests glyphhash::the_default_host_matches_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests glyphbits::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Gdi, system::SystemFace, &super::font::Font, CodePage, u32, Shade) -> Result<(Option<Form>, i32), SystemError>)]
-fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code_page: CodePage, code: u32, shade: Shade) -> Result<(Option<Form>, i32), SystemError> {
-    let metrics = system::metrics(&gdi.system, face, logical, logical.charset(), code_page)?;
+#[flux_rs::spec(fn(&Gdi, system::SystemFace, &super::font::Font, u32, Shade) -> Result<(Option<Form>, i32), SystemError>)]
+fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code: u32, shade: Shade) -> Result<(Option<Form>, i32), SystemError> {
+    let metrics = system::metrics(&gdi.system, face, logical)?;
     let found = system::sized(&gdi.system, face, logical)?;
     if !is_measured(shade, found.size) {
         return Err(SystemError::Unmeasured);
     }
-    let glyph = found.glyph(code)?;
-    let advance = found.advance(glyph, code, code_page)?;
+    let (glyph, advance) = found.placed(code)?;
     if !system::draws_own_glyph(found.face, code) {
         return Err(SystemError::Linked);
     }
@@ -399,12 +397,11 @@ pub(super) fn answered(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, code: u32,
     if memfont_of(ctx.dll(), dc).is_some() {
         return Err(unsupported(api, Gdi32Case::UnmeasuredSystemFont));
     }
-    let code_page = ctx.core().code_page;
     let Some((face, logical)) = sysfont_of(ctx.dll(), dc) else {
         default_font(ctx, api, dc)?;
         return Ok(Reply::Return(GDI_ERROR));
     };
-    let (form, advance) = drawn(ctx.dll(), face, logical, code_page, code, shade).map_err(|error| system_error(api, error))?;
+    let (form, advance) = drawn(ctx.dll(), face, logical, code, shade).map_err(|error| system_error(api, error))?;
     let (stride, need) = form.as_ref().map_or((0, 0), |form| {
         let stride = shade.stride(form.rows.first().map_or(0, Vec::len));
         (stride, stride.saturating_mul(form.rows.len()))

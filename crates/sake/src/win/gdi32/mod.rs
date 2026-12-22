@@ -23,6 +23,7 @@ pub mod regions;
 pub mod surface;
 pub(crate) mod text;
 pub(crate) mod wide;
+pub(in crate::win) mod look;
 mod needs;
 
 pub(crate) use self::draw::{fill_rect, frame_rect, invert_rect};
@@ -446,6 +447,17 @@ impl Default for Gdi {
 #[flux_rs::spec(fn(u32) -> Hgdi)]
 const fn stock(index: u32) -> Hgdi {
     Hgdi(STOCK_BASE.wrapping_add(index.wrapping_add(1).wrapping_mul(4)))
+}
+
+/// システムの色 `index` の消えないブラシのハンドル。
+///
+/// # 契約
+/// - 後: 標準のオブジェクトのハンドルの範囲の中の、番号ごとに違うハンドル @kani(gdi_system_brush_handles)
+///
+/// 篩型で絞らない: 番号はどの値でも (証明 gdi_system_brush_handles が範囲を確かめる)
+#[flux_rs::spec(fn(u8) -> Hgdi)]
+const fn system_brush_handle(index: u8) -> Hgdi {
+    Hgdi(SYSTEM_BRUSH_BASE.wrapping_add(u32::from_le_bytes([index, 0, 0, 0]).wrapping_mul(4)))
 }
 
 impl Gdi {

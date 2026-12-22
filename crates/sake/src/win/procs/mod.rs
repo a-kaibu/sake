@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use kome::{Kernel, ProcessId, ThreadId};
 
-use super::{Core, Windows, comctl32, user32, d3dx9, ddraw, dinput8, dsound, gdiplus, kernel32, msvfw32, ole32, oleaut32, quartz, state, uxtheme, winmm, ws2_32};
+use super::{Core, Windows, comctl32, user32, d3d9, d3dx9, ddraw, dinput8, dsound, gdiplus, kernel32, msacm32, msvfw32, ole32, oleaut32, quartz, state, usp10, uxtheme, winmm, ws2_32};
 use crate::end::End;
 use super::cases::Kernel32Case;
 use super::handles::Object;
@@ -58,12 +58,15 @@ pub(super) struct Parked {
     pub(super) ole32: ole32::Ole32,
     pub(super) oleaut32: oleaut32::Oleaut32,
     pub(super) gdiplus: gdiplus::Gdiplus,
+    pub(super) msacm32: msacm32::Msacm32,
     pub(super) msvfw32: msvfw32::Msvfw32,
+    pub(super) d3d9: d3d9::D3d9,
     pub(super) d3dx9: d3dx9::D3dx9,
     pub(super) dinput8: dinput8::Dinput8,
     pub(super) quartz: quartz::Quartz,
     pub(super) ws2_32: ws2_32::Ws2_32,
     pub(super) comctl32: comctl32::Comctl32,
+    pub(super) usp10: usp10::Usp10,
     pub(super) uxtheme: uxtheme::Uxtheme,
     /// user32 のうちプロセスごとのもの (user32 のウィンドウとメッセージの列はプロセスをまたいで一つ)。
     pub(super) user32: user32::Local,
@@ -84,12 +87,15 @@ impl Parked {
             ole32: ole32::Ole32::default(),
             oleaut32: oleaut32::Oleaut32::default(),
             gdiplus: gdiplus::Gdiplus::default(),
+            msacm32: msacm32::Msacm32::default(),
             msvfw32: msvfw32::Msvfw32::default(),
+            d3d9: d3d9::D3d9::default(),
             d3dx9: d3dx9::D3dx9::default(),
             dinput8: dinput8::Dinput8::default(),
             quartz: quartz::Quartz::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             comctl32: comctl32::Comctl32::default(),
+            usp10: usp10::Usp10::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             user32: user32::Local::default(),
         }
@@ -107,7 +113,7 @@ impl Windows {
         // 欄を全て並べる (`..` を書かない)。DLL の状態を足すと、プロセスごとか共有かを決めるまでコンパイルが通らない。
         let Windows {
             // 下で入れ替える、プロセスごとのもの (user32 は `local` だけ)。
-            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, gdiplus: _, msvfw32: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, uxtheme: _, user32: _,
+            core: _, kernel32: _, winmm: _, ddraw: _, dsound: _, ole32: _, oleaut32: _, gdiplus: _, msacm32: _, msvfw32: _, d3d9: _, d3dx9: _, dinput8: _, quartz: _, ws2_32: _, comctl32: _, usp10: _, uxtheme: _, user32: _,
             // システム全体のものと、状態の無いもの。
             gdi32: _, advapi32: _, appcore: _, mpr: _, imm32: _, wtsapi32: _, shlwapi: _, shell32: _, version: _, crt: _, procs: _,
         } = &*self;
@@ -123,12 +129,15 @@ impl Windows {
         core::mem::swap(&mut self.ole32, &mut parked.ole32);
         core::mem::swap(&mut self.oleaut32, &mut parked.oleaut32);
         core::mem::swap(&mut self.gdiplus, &mut parked.gdiplus);
+        core::mem::swap(&mut self.msacm32, &mut parked.msacm32);
         core::mem::swap(&mut self.msvfw32, &mut parked.msvfw32);
+        core::mem::swap(&mut self.d3d9, &mut parked.d3d9);
         core::mem::swap(&mut self.d3dx9, &mut parked.d3dx9);
         core::mem::swap(&mut self.dinput8, &mut parked.dinput8);
         core::mem::swap(&mut self.quartz, &mut parked.quartz);
         core::mem::swap(&mut self.ws2_32, &mut parked.ws2_32);
         core::mem::swap(&mut self.comctl32, &mut parked.comctl32);
+        core::mem::swap(&mut self.usp10, &mut parked.usp10);
         core::mem::swap(&mut self.uxtheme, &mut parked.uxtheme);
         core::mem::swap(&mut self.user32.local, &mut parked.user32);
     }

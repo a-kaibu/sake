@@ -31,6 +31,9 @@ mod mpr;
 mod msvfw32;
 mod ws2_32;
 mod imm32;
+mod d3d9;
+mod msacm32;
+mod usp10;
 mod wtsapi32;
 mod uxtheme;
 mod shlwapi;
@@ -64,7 +67,7 @@ use sake_cpu::exec::MemFault;
 use sake_cpu::{Cpu, Reg};
 
 use crate::end::{Broken, Detail, End, Exception, Touch, Unsupported, Violation, or_limit};
-use crate::guest::{GRANULE, PAGE, Va, align_up};
+use crate::guest::{PAGE, Va, align_up};
 use crate::host::{StorageError, Stream, Transfer};
 use crate::pe::{Image, Import, Symbol};
 use crate::svc::files::{FileKey, Files};
@@ -256,8 +259,8 @@ pub enum Pending {
     MsgWait,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
-        /// MSG を書く場所。
-        msg: Va,
+        /// 取り出したメッセージの渡し先。
+        out: user32::retrieve::Out,
         /// 取り出すメッセージの選び方。
         filter: user32::Filter,
     },
@@ -400,6 +403,12 @@ pub struct Windows {
     ws2_32: ws2_32::Ws2_32,
     /// imm32 の状態 (スレッドの既定の入力文脈とウィンドウの付け替え)。
     imm32: imm32::Imm32,
+    /// Direct3D 9 のオブジェクト。
+    d3d9: d3d9::D3d9,
+    /// msacm32 の状態 (開いている HACMDRIVER)。
+    msacm32: msacm32::Msacm32,
+    /// usp10 の状態 (文字の種類の表と SCRIPT_CACHE)。
+    usp10: usp10::Usp10,
     /// wtsapi32 の状態 (セッションの通知の登録)。
     wtsapi32: wtsapi32::Wtsapi32,
     /// uxtheme の状態 (プロセスで IsAppThemed を呼んだか)。
@@ -628,6 +637,9 @@ impl Windows {
             msvfw32: msvfw32::Msvfw32::default(),
             ws2_32: ws2_32::Ws2_32::default(),
             imm32: imm32::Imm32::default(),
+            d3d9: d3d9::D3d9::default(),
+            msacm32: msacm32::Msacm32::default(),
+            usp10: usp10::Usp10::default(),
             wtsapi32: wtsapi32::Wtsapi32::default(),
             uxtheme: uxtheme::Uxtheme::default(),
             shlwapi: shlwapi::Shlwapi::default(),

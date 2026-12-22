@@ -45,15 +45,16 @@
 //!
 //! 道筋は名前ごとに 16 進で書いて `/` でつなぐ。名前の無い道筋は `.` と書く。
 
+mod hex;
 mod listing;
 mod relocation;
 mod outputs;
 
-
+use self::hex::{hex, unhex};
 use kome::{HostError, Instant, IoOutcome};
 
 use super::{Event, FORMAT, Header, IoKey, Polled, ReplayError, TicketKey, Trace};
-use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Ready, Scan, StorageError, Stream, Transfer, Vk};
+use crate::host::{Button, Change, Create, WallClock, FileToken, HostPath, Ime, InputEvent, OpenHow, Opened, Pending, Ready, Scan, StorageError, Stream, Transfer, Vk};
 use crate::run::{CodePage, Speakers};
 use crate::text::Wtf8;
 
@@ -80,21 +81,6 @@ pub fn write(trace: &Trace) -> String {
     out.push_str(&format!("end {}\n", trace.end));
     out.push_str(&format!("steps {}\n", trace.steps));
     out
-}
-
-/// # 契約
-/// - 後: 空なら `-`、そうでなければバイトごとに小文字 2 桁の 16 進を並べた語
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&[u8]) -> String)]
-fn hex(bytes: &[u8]) -> String {
-    if bytes.is_empty() {
-        return "-".to_owned();
-    }
-    bytes.iter().fold(String::new(), |mut out, byte| {
-        out.push_str(&format!("{byte:02x}"));
-        out
-    })
 }
 
 /// # 契約
@@ -542,25 +528,6 @@ impl<'a> Words<'a> {
     }
 }
 
-/// # 契約
-/// - 拒む: 空、奇数の長さ、16 進でない文字なら `None`
-/// - 後: `-` なら空、そうでなければ 2 桁ずつ読んだバイト列 (`hex` の逆)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&str) -> Option<Vec<u8>>)]
-fn unhex(word: &str) -> Option<Vec<u8>> {
-    if word == "-" {
-        return Some(Vec::new());
-    }
-    if word.is_empty() || !word.len().is_multiple_of(2) {
-        return None;
-    }
-    word.as_bytes()
-        .chunks(2)
-        .map(|pair| core::str::from_utf8(pair).ok().and_then(|pair| u8::from_str_radix(pair, 16).ok()))
-        .collect()
-}
-
 /// やり取り一つの行を読む。`line` は行の番号。
 ///
 /// # 契約
@@ -676,6 +643,30 @@ pub fn event(text: &str, line: usize) -> Result<Event, ReplayError> {
     };
     words.end()?;
     Ok(event)
+}
+
+/// 時刻を決めた入力の台本を読む: 記録の `input <ナノ秒> <入力>` の行だけを並べたもの。空の行と `#` で始まる行は読まない。
+///
+/// # Errors
+///
+/// 入力の届く `input` の行でない行。
+///
+/// # 契約
+/// - 拒む: 空でも `#` で始まるのでもない行が、入力の届く `input` の行でなければ `Format` @test(sake-host-native::bench bench::a_script_refuses_a_line_that_is_not_an_input)
+/// - 後: 書いた時刻に届く入力 (同じ時刻のものは書いた順) @test(sake-host-native::bench bench::a_script_delivers_its_inputs_at_their_times)
+/// - 失敗: 何も変えない @test(sake-host-native::bench bench::a_script_refuses_a_line_that_is_not_an_input)
+pub fn inputs(text: &str) -> Result<Pending, ReplayError> {
+    let mut pending = Pending::default();
+    for (line, text) in (1..).zip(text.lines()) {
+        if text.is_empty() || text.starts_with('#') {
+            continue;
+        }
+        let Event::Input { now, event: Some(event) } = event(text, line)? else {
+            return Err(ReplayError::Format { line, reason: "入力の届く input の行でない" });
+        };
+        pending.add(now, event);
+    }
+    Ok(pending)
 }
 
 /// `key` で始まる行の残り。

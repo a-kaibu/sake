@@ -5,7 +5,7 @@ use crate::win::gdi32::text::bytecode::Ppem;
 use crate::win::gdi32::text::cleartype::Dropout;
 
 /// msgothic.ttc を読む (scripts/ci/fonts.sh が target/fonts に置く)。
-fn gothic() -> FontFile {
+pub(in crate::win::gdi32::text) fn gothic() -> FontFile {
     let fonts = sake_testkit::machine_fonts().unwrap();
     let (_, bytes) = fonts.into_iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
     FontFile::parse(&bytes).unwrap()
@@ -19,13 +19,13 @@ fn units(text: &str) -> Vec<u16> {
 #[test]
 fn the_collection_faces_are_named_in_every_language() {
     let file = gothic();
-    let names: Vec<(Vec<Vec<u16>>, Vec<u16>)> = file.faces.iter().map(|face| (face.names.clone(), face.english.clone())).collect();
+    let names: Vec<(Vec<Vec<u16>>, Vec<u16>, Vec<u16>)> = file.faces.iter().map(|face| (face.names.clone(), face.english.clone(), face.japanese.clone())).collect();
     assert_eq!(
         names,
         [
-            (vec![units("MS Gothic"), units("ＭＳ ゴシック")], units("MS Gothic")),
-            (vec![units("MS UI Gothic")], units("MS UI Gothic")),
-            (vec![units("MS PGothic"), units("ＭＳ Ｐゴシック")], units("MS PGothic")),
+            (vec![units("MS Gothic"), units("ＭＳ ゴシック")], units("MS Gothic"), units("ＭＳ ゴシック")),
+            (vec![units("MS UI Gothic")], units("MS UI Gothic"), units("MS UI Gothic")),
+            (vec![units("MS PGothic"), units("ＭＳ Ｐゴシック")], units("MS PGothic"), units("ＭＳ Ｐゴシック")),
         ]
     );
 }
@@ -112,6 +112,8 @@ fn the_small_sizes_use_bitmaps_and_instructions() {
         assert_eq!(face.strikes, (7..=22).collect::<Vec<u8>>());
         assert!((1..23).all(|ppem| !face.draws_plain_outlines(ppem)));
         assert!((23..300).all(|ppem| face.draws_plain_outlines(ppem)));
+        assert!((1..21).all(|ppem| face.grays(ppem) == Some(false)));
+        assert!((21..300).all(|ppem| face.grays(ppem) == Some(true)));
     }
 }
 
@@ -135,4 +137,28 @@ fn the_scan_control_comes_from_the_prep_program() {
         assert_eq!(ScanControl::read(&other), None, "{at}");
     }
     assert_eq!(ScanControl::read(&program[..33]), None);
+}
+
+/// LTSH の yPels を fontTools 4.69 で読んだ値と比べること: 等幅の面は表が無く、MS UI Gothic のかなは全て 1、MS PGothic のかなは字ごと。
+#[test]
+fn the_linear_sizes_are_read() {
+    let file = gothic();
+    let of = |face: usize, ch| file.linear_from(&file.faces[face], glyph(&file, face, ch));
+    let letters = ['A', 'ｱ', 'ｩ', 'ﾀ', 'ぐ', 'ち', 'ァ', 'ー', '漢'];
+    assert_eq!(letters.map(|ch| of(0, ch)), [None; 9]);
+    assert_eq!(letters.map(|ch| of(1, ch)), [Some(1); 9]);
+    assert_eq!(letters.map(|ch| of(2, ch)), [1, 18, 27, 19, 31, 12, 32, 14, 1].map(Some));
+    assert_eq!(file.linear_from(&file.faces[2], u16::MAX), None);
+}
+
+/// 送り幅の両端が、箱の左の端から fontTools 4.69 で読んだ左の余白だけ左と、そこから送り幅だけ右であること。hmtx の外のグリフは断ること。
+#[test]
+fn the_advance_starts_at_the_left_bearing() {
+    let file = gothic();
+    let of = |face: usize, ch, left| file.sides(&file.faces[face], glyph(&file, face, ch), left);
+    assert_eq!([of(0, 'A', 4), of(0, '漢', 14), of(2, 'ｱ', 11), of(2, 'ｱ', 8), of(2, ' ', 0)], [[0, 128], [0, 256], [0, 158], [-3, 155], [0, 78]].map(Some));
+    // numberOfHMetrics (22289) から後ろのグリフは、最後の送り幅と、左の余白だけの並び。
+    let last = file.faces[0].advances[22288];
+    assert_eq!([22289, 22290].map(|glyph| file.sides(&file.faces[0], glyph, 0).map(|[start, end]| end - start)), [Some(i64::from(last)); 2]);
+    assert_eq!(file.sides(&file.faces[2], u16::MAX, 0), None);
 }
