@@ -1,4 +1,4 @@
-exportsdx35: start
+exportsd3dx: start
 d3dx9_35.dll functions=0x0000014e names=0x0000014e
  D3DXAssembleShader
  D3DXAssembleShaderFromFileA
@@ -334,4 +334,4 @@ d3dx9_35.dll functions=0x0000014e names=0x0000014e
  D3DXVec4Transform
  D3DXVec4TransformArray
  D3DXWeldVertices
-exportsdx35: end
+exportsd3dx: end

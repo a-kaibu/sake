@@ -2,10 +2,9 @@
 //! crates/sake/tests/exports.rs が guest/exports.golden と合わせて行う。
 
 use sake_testkit::EXPORTSVFW_GOLDEN;
-use sake_testkit::exports::lists_only;
 
-/// golden は msvfw32.dll の一つの DLL の行だけを持ち、その names= の数 (47) だけ、重なりの無い名前の行が続く。
+/// golden は msvfw32.dll の一つの DLL の行だけを持ち、その names= の数だけ、重なりの無い名前の行が続く。
 #[test]
 fn only_msvfw32_is_listed_with_its_declared_names() -> Result<(), String> {
-    lists_only("exportsvfw", EXPORTSVFW_GOLDEN, "msvfw32.dll functions=0x0000002f names=0x0000002f")
+    sake_testkit::exports::lists_one_dll("exportsvfw", EXPORTSVFW_GOLDEN, "msvfw32.dll", 47)
 }

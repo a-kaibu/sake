@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, BTreeSet};
 /// export の名前の golden (一行に一つ)。
 const GOLDENS: &[(&str, &[u8])] = &[
     ("guest/exports.golden", kit::EXPORTS_GOLDEN),
+    ("guest/exportsd3dx.golden", kit::EXPORTSD3DX_GOLDEN),
     ("guest/exportsdi.golden", kit::EXPORTSDI_GOLDEN),
-    ("guest/exportsdx35.golden", kit::EXPORTSDX35_GOLDEN),
     ("guest/exportsdx43.golden", kit::EXPORTSDX43_GOLDEN),
     ("guest/exportsnet.golden", kit::EXPORTSNET_GOLDEN),
     ("guest/exportsux.golden", kit::EXPORTSUX_GOLDEN),
@@ -44,7 +44,7 @@ fn add_dlls(by_dll: &mut BTreeMap<String, BTreeSet<String>>, text: &str) -> Resu
 #[test]
 fn every_table_function_is_exported_by_windows() -> Result<(), String> {
     let by_dll = exported()?;
-    if let Some(missing) = ["kernel32.dll", "uxtheme.dll", "msvfw32.dll", "ws2_32.dll", "xinput1_4.dll"].into_iter().find(|dll| !by_dll.contains_key(*dll)) {
+    if let Some(missing) = ["kernel32.dll", "uxtheme.dll", "msvfw32.dll", "ws2_32.dll", "xinput1_4.dll", "d3dx9_35.dll"].into_iter().find(|dll| !by_dll.contains_key(*dll)) {
         return Err(format!("golden に {missing} が無い"));
     }
     for dll in Dll::ALL {
