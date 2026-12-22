@@ -4,11 +4,11 @@ IMPORT void *WINAPI GetProcAddress(HINSTANCE module, const char *name);
 DWORD guard_save[6];
 DWORD guard_target;
 #define GUARD(n, bytes) \
-    static __attribute__((naked)) DWORD WINAPI guard_##n(void) { \
+    static __attribute__((naked, unused)) DWORD WINAPI guard_##n(void) { \
         __asm__("movl %ebx, _guard_save\n movl %esi, _guard_save+4\n movl %edi, _guard_save+8\n movl %ebp, _guard_save+12\n" \
                 "movl %esp, _guard_save+16\n movl (%esp), %eax\n movl %eax, _guard_save+20\n jmp *_guard_target\n"); \
     } \
-    static __attribute__((naked)) void guard_back_##n(void) { \
+    static __attribute__((naked, unused)) void guard_back_##n(void) { \
         __asm__("movl _guard_save, %ebx\n movl _guard_save+4, %esi\n movl _guard_save+8, %edi\n movl _guard_save+12, %ebp\n" \
                 "movl _guard_save+16, %esp\n movl _guard_save+20, %eax\n movl %eax, (%esp)\n cld\n movl $0xC0000005, %eax\n ret $" #bytes "\n"); \
     }
@@ -21,7 +21,6 @@ GUARD(CALL5, 24)
 GUARD(CALL6, 28)
 GUARD(CALL7, 32)
 GUARD(CALL8, 36)
-GUARD(CALL9, 40)
 static void (*guard_back)(void);
 static LONG WINAPI guard_handler(DWORD **pointers) {
     DWORD *context = pointers[1];
