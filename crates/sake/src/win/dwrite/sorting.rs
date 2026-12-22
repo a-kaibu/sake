@@ -47,16 +47,11 @@ const fn exchange<T: Copy>(items: &mut [T], a: usize, b: usize) {
 #[flux_rs::spec(fn(&mut [T], &F))]
 pub(super) fn inserted<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) {
     for taken in 1..items.len() {
+        let first = goes_before(items, taken, 0, before);
         let mut at = taken;
-        if goes_before(items, taken, 0, before) {
-            at = 0;
-        } else {
-            while at > 0 && goes_before(items, taken, at.saturating_sub(1), before) {
-                at = at.saturating_sub(1);
-            }
-        }
-        if let Some(moved) = items.get_mut(at..=taken) {
-            moved.rotate_right(1);
+        while at > 0 && (first || goes_before(items, at, at.saturating_sub(1), before)) {
+            exchange(items, at, at.saturating_sub(1));
+            at = at.saturating_sub(1);
         }
     }
 }
@@ -88,7 +83,7 @@ fn centred<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], low: usize, middle: us
 ///
 /// # 契約
 /// - 変える: items
-/// - 後: 同じ要素の並べ替えで、返す範囲は中にあり、比べ方が弱い順序なら、範囲の前は軸より前、中は軸と同じ、後は軸より後 @kani(dwrite_match_split) @test(sake::guests dwtypomatch::the_default_host_matches_windows)
+/// - 後: 同じ要素の並べ替えで、返す範囲は中にあり、比べ方が弱い順序なら、範囲の前は軸より前、中は軸と同じ、後は軸より後 @kani(dwrite_match_split) @test(every_small_list_splits_around_its_middle) @test(sake::guests dwtypomatch::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (空なら空の範囲)
 #[flux_rs::spec(fn(&mut [T], &F) -> Range<usize>)]
@@ -157,7 +152,7 @@ pub(super) fn split<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) -
 ///
 /// # 契約
 /// - 変える: items
-/// - 後: 32 個以下は [`inserted`] の並び。多ければ [`split`] で分けた前と後の組を、それぞれ同じ手順で並べる @test(sake::guests dwtypomatch::the_default_host_matches_windows) @test(sake::guests dwpick::the_default_host_matches_windows)
+/// - 後: 32 個以下は [`inserted`] の並び。多ければ [`split`] で分けた前と後の組を、それぞれ同じ手順で並べる @test(a_long_list_ends_in_order) @test(sake::guests dwtypomatch::the_default_host_matches_windows) @test(sake::guests dwpick::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 並びはどの長さでも (分けるたびに短くなる)
 #[flux_rs::spec(fn(&mut [T], &F))]
@@ -172,5 +167,36 @@ pub(super) fn sorted<T: Copy, F: Fn(T, T) -> bool>(items: &mut [T], before: &F) 
     }
     if let Some(back) = items.get_mut(same.end..) {
         sorted(back, before);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{sorted, split};
+
+    /// 長さ 1 から 8 の、三つの値の全ての並びで、分けた後は、範囲の前が軸より小さく、中が同じで、後が大きく、要素を失わない。
+    #[test]
+    fn every_small_list_splits_around_its_middle() {
+        for length in 1..=8 {
+            for number in 0..3usize.pow(length) {
+                let given: Vec<(usize, u32)> = (0..length).map(|at| (number / 3usize.pow(at) % 3, at)).collect();
+                let mut items = given.clone();
+                let same = split(&mut items, &|(a, _): (usize, u32), (b, _): (usize, u32)| a < b);
+                let (pivot, _) = items[same.start];
+                assert!(items[..same.start].iter().all(|(value, _)| *value < pivot), "{given:?}");
+                assert!(items[same.clone()].iter().all(|(value, _)| *value == pivot), "{given:?}");
+                assert!(items[same.end..].iter().all(|(value, _)| *value > pivot), "{given:?}");
+                items.sort_by_key(|(_, at)| *at);
+                assert_eq!(items, given);
+            }
+        }
+    }
+
+    /// 32 を超える並びも、分けて差し込んだ後は小さい順。
+    #[test]
+    fn a_long_list_ends_in_order() {
+        let mut items: Vec<usize> = (0..41).map(|at| at * 17 % 41 / 2).collect();
+        sorted(&mut items, &|a, b| a < b);
+        assert!(items.is_sorted());
     }
 }

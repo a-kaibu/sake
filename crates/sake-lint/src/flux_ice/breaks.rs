@@ -243,6 +243,7 @@ pub(super) const BREAKS: &[fn(&mut Repo)] = &[
     returned_filter,
     guarded_pair,
     fallible_lines,
+    flattened_twice,
     self_field_call,
     sliced,
     split_filter,
@@ -357,4 +358,9 @@ fn guarded_pair(repo: &mut Repo) {
 /// 自己試験: 出力の行の繰り返しを Result に入れて返す (PR #237 の後の main の flux の失敗)。
 fn fallible_lines(repo: &mut Repo) {
     repo.edit("crates/sake/build/fold.rs", |text| format!("{text}\nfn broken(text: &str){}Iterator<Item = &str>, String> {{\n    Ok(text.lines())\n}}\n", " -> Result<impl "));
+}
+
+/// 自己試験: 書体のファイルの実体の数を、並びの並びを平らにして数える (PR #316 の flux の失敗)。
+fn flattened_twice(repo: &mut Repo) {
+    repo.edit("crates/sake/build/dwfonts.rs", |text| format!("{text}\nfn broken(read: &[Vec<Family>]) -> usize {{\n    read.iter().flatten(){}family| &family.fonts).count()\n}}\n", ".flat_map(|"));
 }

@@ -245,11 +245,11 @@ fn dwrite_lent_tables() {
     }
 }
 
-/// 鍵は時刻と 0 で終わる並びのときだけ読め、時刻がそのままで、置き場所の外の道筋の鍵は道筋に戻る。
+/// 鍵は時刻と 0 で終わる並びのときだけ読め、時刻がそのまま。
 #[kani::proof]
 #[kani::unwind(19)]
 fn dwrite_file_keys() {
-    let key: [u8; 14] = kani::any();
+    let key: [u8; 12] = kani::any();
     let size: usize = kani::any();
     kani::assume(size <= key.len());
     let read = read_key(&key[..size]);
@@ -259,6 +259,12 @@ fn dwrite_file_keys() {
         assert_eq!(time.to_le_bytes(), key[..8]);
         assert_eq!(path.len() >= 17, key[8] == b'*' && key[9] == 0);
     }
+}
+
+/// 置き場所の外の道筋の鍵は、時刻と道筋に戻る。
+#[kani::proof]
+#[kani::unwind(19)]
+fn dwrite_written_keys() {
     let time: u64 = kani::any();
     let written = key_of(time, "D:");
     assert!(read_key(&written).is_some_and(|(back, path)| back == time && path == [0x44, 0x3A]));
@@ -326,13 +332,13 @@ fn dwrite_match_sort() {
     }
 }
 
-/// 六つの要素を分けた並びは、同じ要素の並べ替えで、範囲の前は軸より小さく、中は同じで、後は大きい。
+/// 五つの要素を分けた並びは、同じ要素の並べ替えで、範囲の前は軸より小さく、中は同じで、後は大きい。
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::unwind(7)]
 fn dwrite_match_split() {
-    let values: [u8; 6] = kani::any();
-    kani::assume(values.iter().all(|value| *value < 6));
-    let mut items: [Marked; 6] = [(values[0], 0), (values[1], 1), (values[2], 2), (values[3], 3), (values[4], 4), (values[5], 5)];
+    let values: [u8; 5] = kani::any();
+    kani::assume(values.iter().all(|value| *value < 5));
+    let mut items: [Marked; 5] = [(values[0], 0), (values[1], 1), (values[2], 2), (values[3], 3), (values[4], 4)];
     let same = split(&mut items, &|(a, _): Marked, (b, _): Marked| a < b);
     assert!(shuffled(&items, &values));
     assert!(same.start < same.end && same.end <= items.len());

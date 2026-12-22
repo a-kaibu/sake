@@ -27,6 +27,8 @@
 //!   「impossible case reached」で止まった (PR #237 の flux の失敗、shlwapi/url/rules.rs)。位置を進める while で切り出す。
 //! - 文字列の単位の後に、スライスの写しを続けて集める (`scheme.encode_utf16().chain(url.iter().skip(skip).copied())`): 同じ所が
 //!   「cannot infer substitution」で止まった (同じ PR、shlwapi/url.rs)。集めた列に extend_from_slice で足す。
+//! - 並びの並びを平らにして、要素の持つ並びへさらに広げる (`read.iter().flatten().flat_map(|family| &family.fonts).filter(..)`):
+//!   projections.rs が「impossible case reached」で止まった (書体のファイルの実体の数、build/dwfonts.rs、PR #316)。入れ子の for 文で回す。
 
 use crate::{Repo, Report};
 
@@ -50,6 +52,9 @@ fn chained(line: &str) -> Option<&'static str> {
     }
     if line.split_once(".encode_utf16().chain(").is_some_and(|(_, rest)| rest.contains(".copied()")) {
         return Some("文字列の単位の後にスライスの写しを続けると Flux が止まる (cannot infer substitution。extend_from_slice で足す)");
+    }
+    if line.contains(".flatten().flat_map(|") {
+        return Some("並びの並びを平らにして、さらに閉包で広げると Flux が ICE で止まる (impossible case reached。入れ子の for 文で回す)");
     }
     let returned = line.split_once(": Fn(i32, i32) -> ").and_then(|(_, rest)| rest.bytes().next());
     if returned.is_some_and(|byte| byte.is_ascii_uppercase()) {

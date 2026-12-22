@@ -815,6 +815,14 @@ domain = "鍵の書き方と読み方。ゲストの読み書きは guest/dw*.c 
 
 [[check]]
 apis = [
+    "dwrite!IDWriteFontFile::GetReferenceKey",
+]
+clauses = []
+kani = "dwrite_written_keys"
+domain = "鍵の書き方。ゲストの読み書きは guest/dw*.c の縦断試験"
+
+[[check]]
+apis = [
     "dwrite!IDWriteLocalFontFileLoader::GetFilePathFromKey",
     "dwrite!IDWriteLocalizedStrings::GetLocaleName",
     "dwrite!IDWriteLocalizedStrings::GetString",

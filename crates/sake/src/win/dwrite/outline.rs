@@ -296,10 +296,10 @@ mod tests {
             figure(&points.iter().copied().map(point).collect::<Vec<_>>(), spot, &mut strokes).map(|()| strokes)
         };
         let at = |x: f32, y: f32| [x.to_bits(), y.to_bits()];
-        assert_eq!(drawn(&[(1, 0, true), (3, 0, true), (3, 2, true)]), Some(vec![Stroke::Begin(at(1.0, -0.0)), Stroke::Line(at(3.0, -0.0)), Stroke::Line(at(3.0, -2.0)), Stroke::End]));
+        assert_eq!(drawn(&[(1, 0, true), (3, 0, true), (3, 2, true)]), Some(vec![Stroke::Begin(at(1.0, 0.0)), Stroke::Line(at(3.0, 0.0)), Stroke::Line(at(3.0, -2.0)), Stroke::End]));
         let round = drawn(&[(0, 4, false), (4, 4, false), (4, 0, true)]).unwrap_or_default();
-        assert_eq!(round.first(), Some(&Stroke::Begin(at(4.0, -0.0))));
-        assert_eq!(round.iter().filter_map(|stroke| if let Stroke::Curve([_, _, to]) = stroke { Some(*to) } else { None }).collect::<Vec<_>>(), [at(2.0, -4.0), at(4.0, -0.0)]);
+        assert_eq!(round.first(), Some(&Stroke::Begin(at(4.0, 0.0))));
+        assert_eq!(round.iter().filter_map(|stroke| if let Stroke::Curve([_, _, to]) = stroke { Some(*to) } else { None }).collect::<Vec<_>>(), [at(2.0, -4.0), at(4.0, 0.0)]);
         assert_eq!(drawn(&[(0, 4, false), (4, 4, false)]), None);
         assert_eq!(drawn(&[]), Some(Vec::new()));
     }

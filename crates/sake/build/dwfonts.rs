@@ -164,7 +164,10 @@ fn origins(families: &[Family]) -> Result<Vec<Vec<Origin>>, String> {
         for (font, own) in family.fonts.iter().zip(&real) {
             let origin = match own {
                 Some(own) => own.clone(),
-                None => real.get(instance(family, font)?).cloned().flatten().ok_or("模倣した書体の元が模倣している")?,
+                None => match real.get(instance(family, font)?) {
+                    Some(Some(origin)) => origin.clone(),
+                    Some(None) | None => return Err("模倣した書体の元が模倣している".to_owned()),
+                },
             };
             found.push(origin);
         }
@@ -209,6 +212,21 @@ fn stored(family: &Family, paths: &[String], renewed: bool) -> Result<Vec<usize>
     Ok(keyed.into_iter().map(|(_, number)| number).collect())
 }
 
+/// 道筋 `path` のファイルの、出力に現れた実体の数 (一番大きい番号の次)。
+fn faces_in(read: &[Vec<Family>], path: usize) -> u32 {
+    let mut faces = 1;
+    for families in read {
+        for family in families {
+            for font in &family.fonts {
+                if font.path == path {
+                    faces = faces.max(font.index.saturating_add(1));
+                }
+            }
+        }
+    }
+    faces
+}
+
 /// 表の名前と説明と、更新を確かめた後の集まりか ([`generate`] の受ける出力の順)。
 const TABLES: [(&str, &str, bool); 4] = [
     ("FAMILIES", "太さ・幅・傾きの方式の、初めの家族の並び。", false),
@@ -239,7 +257,7 @@ pub fn generate(goldens: &[String; 4]) -> Result<String, String> {
                 if instance == instances.len() {
                     instances.push(origin);
                 }
-                let faces = read.iter().flatten().flat_map(|family| &family.fonts).filter(|other| other.path == font.path).map(|other| other.index).max().unwrap_or_default().saturating_add(1);
+                let faces = faces_in(&read, font.path);
                 let row = format!(
                     "FontRow {{ instance: {instance}, shape: Shape {{ weight: {weight}, stretch: {stretch}, style: {style} }}, simulations: {simulations}, symbol: {symbol}, metrics: {:?}, names: NAMES[{}], kind: {}, index: {}, faces: {faces}, glyphs: {}, path: PATHS[{}] }}",
                     font.metrics, font.names, font.kind, font.index, font.glyphs, font.path

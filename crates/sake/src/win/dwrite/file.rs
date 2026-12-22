@@ -36,7 +36,7 @@ const COLLECTION_FACE: u32 = 2;
 /// 書き込みの時刻が `time` で、道筋が `path` のファイルの鍵。
 ///
 /// # 契約
-/// - 後: 時刻 8 バイト、道筋、終わりの 0。書体の置き場所の下の道筋は、印と名前に縮める @kani(dwrite_file_keys) @test(a_key_names_its_file) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows)
+/// - 後: 時刻 8 バイト、道筋、終わりの 0。書体の置き場所の下の道筋は、印と名前に縮める @kani(dwrite_written_keys) @kani(dwrite_file_keys) @test(a_key_names_its_file) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 時刻と道筋はどの並びでも (写すだけ)
 #[flux_rs::spec(fn(u64, &str) -> Vec<u8>)]
@@ -55,7 +55,7 @@ pub(super) fn key_of(time: u64, path: &str) -> Vec<u8> {
 ///
 /// # 契約
 /// - 拒む: 時刻の後が UTF-16 の並びでないか、0 で終わらなければ `None`
-/// - 後: 書き込みの時刻と、初めの 0 までの道筋。初めの印は書体の置き場所に替える @kani(dwrite_file_keys) @test(a_key_names_its_file) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows)
+/// - 後: 書き込みの時刻と、初めの 0 までの道筋。初めの印は書体の置き場所に替える @kani(dwrite_written_keys) @kani(dwrite_file_keys) @test(a_key_names_its_file) @test(sake::guests dwobj::the_default_host_matches_windows) @test(sake::guests dwkey::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 鍵はどの並びでも (確かめて読む)
 #[flux_rs::spec(fn(&[u8]) -> Option<(u64, Vec<u16>)>)]
@@ -65,11 +65,10 @@ pub(super) fn read_key(key: &[u8]) -> Option<(u64, Vec<u16>)> {
     if !odd.is_empty() {
         return None;
     }
-    let units: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect();
-    if units.last() != Some(&0) {
+    if pairs.last() != Some(&[0; 2]) {
         return None;
     }
-    let text: Vec<u16> = units.into_iter().take_while(|unit| *unit != 0).collect();
+    let text: Vec<u16> = pairs.iter().map(|pair| u16::from_le_bytes(*pair)).take_while(|unit| *unit != 0).collect();
     let path = match text.split_first() {
         Some((&SYSTEM_PLACE, name)) => {
             let mut path: Vec<u16> = PLACE.encode_utf16().collect();

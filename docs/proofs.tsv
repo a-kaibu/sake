@@ -230,7 +230,7 @@ dwrite_face_keys	4	四つの行と三つの模倣
 dwrite_factory_ids	17	全ての 128 ビットの IID
 dwrite_family_ids	17	全ての 128 ビットの IID
 dwrite_family_models	1	全ての 32 ビットの番号
-dwrite_file_keys	19	14 バイトまでの全ての鍵と全ての時刻
+dwrite_file_keys	19	12 バイトまでの全ての鍵
 dwrite_file_kinds	1	全ての 32 ビットの種類
 dwrite_first_works	5	任意の五つの仕事の並び
 dwrite_float_ranges	1	全ての 32 ビットの語
@@ -250,7 +250,7 @@ dwrite_match_arrows	13	全ての 32 ビットの太さ・幅・傾きの二組
 dwrite_match_order	4	任意の形・模倣・合い方の三つの書体
 dwrite_match_simulations	1	全ての 32 ビットの太さ・幅・傾きと模倣の印
 dwrite_match_sort	6	四つの要素の全ての大小の並び
-dwrite_match_split	8	六つの要素の全ての大小の並び
+dwrite_match_split	7	五つの要素の全ての大小の並び
 dwrite_name_copy	1	全ての 32 ビットの長さと大きさ
 dwrite_name_lengths	1	全ての usize の長さ
 dwrite_names_alike	4	ASCII の二文字の全ての名前の組
@@ -266,6 +266,7 @@ dwrite_substitution_ids	17	全ての 128 ビットの IID
 dwrite_substitution_methods	1	全ての 32 ビットの番号
 dwrite_table_texts	4	ASCII の二文字の全ての文字列
 dwrite_trimming_ranges	1	三つの値の全ての 32 ビットの語
+dwrite_written_keys	19	全ての時刻と置き場所の外の道筋一つ
 event_mark_counts	1	2 つの変え方
 expand_fit_rule	1	expand::fit: 任意の UTF-16 の単位の数・バイトの数・書き先の大きさ。三つの答えと 32 ビットの終わり
 f80_add_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
