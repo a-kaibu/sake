@@ -50,7 +50,8 @@ static void gdi(DWORD em, DWORD ppd) {
     flush();
 }
 static void turned(void) {
-    /* 恒等、2 倍、横だけ 2 倍、縦だけ 2 倍、90 度の回転、縦の反転、ずらし、0、NaN、斜め、3/4 倍。 */
+    /* 恒等、2 倍、横だけ 2 倍、縦だけ 2 倍、90 度の回転、縦の反転、ずらし、0、NaN、斜め、3/4 倍、一つだけ NaN か無限大、
+     * 二乗があふれるか 0 になる値、比の整数でない行。 */
     static const DWORD MATRICES[][6] = {
         {F_ONE, 0, 0, F_ONE, 0, 0},
         {0x40000000u, 0, 0, 0x40000000u, 0, 0},
@@ -63,6 +64,17 @@ static void turned(void) {
         {0x7fc00000u, 0, 0, 0x7fc00000u, 0, 0},
         {F_ONE, 0, F_ONE, F_ONE, 0, 0},
         {0x3f400000u, 0, 0, 0x3f400000u, 0, 0},
+        {0x7fc00000u, 0, 0, F_ONE, 0, 0},
+        {F_ONE, 0x7fc00000u, 0, F_ONE, 0, 0},
+        {F_ONE, 0, 0x7fc00000u, F_ONE, 0, 0},
+        {F_ONE, 0, 0, F_ONE, 0x7fc00000u, 0},
+        {F_ONE, 0, 0, F_ONE, 0, 0x7fc00000u},
+        {F_ONE, 0, 0, 0x7f800000u, 0, 0},
+        {0x7f800000u, 0, 0, F_ONE, 0, 0},
+        {F_ONE, 0, 0x60000000u, F_ONE, 0, 0},
+        {F_ONE, 0, 0x1f000000u, 0x1f000000u, 0, 0},
+        {F_ONE, 0, 0x3e99999au, 0x3f666666u, 0, 0},
+        {F_ONE, 0, 0x3fb33333u, 0x3f19999au, 0, 0},
     };
     DWORD i;
     for (i = 0; i < COUNT(MATRICES); i++) {

@@ -164,6 +164,7 @@ void entry(void) {
     static const WCHAR DRIVE[] = {'D', ':', '\\', 'a', '.', 'T', 'T', 'F', 0};
     static const WCHAR ODD[] = {'?', 'X', 0};
     static const WCHAR LOWER[] = {'*', 'a', '.', 't', 't', 'f', 0};
+    static const WCHAR INNER[] = {'*', 'X', 0, 'Y', 'Z'};
     static const WCHAR NONE[] = {0, 0};
     DWORD families, i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -186,6 +187,11 @@ void entry(void) {
     forged("star cut", STAR, 12);
     forged("star odd", STAR, 13);
     forged("star two", STAR, 18);
+    forged("star after", STAR, 16);
+    forged("star odd after", STAR, 15);
+    forged("inner", INNER, 8);
+    forged("inner odd", INNER, 9);
+    forged("inner cut", INNER, 6);
     forged("star one", STAR, 2);
     forged("star none", &STAR[0], 0);
     forged("star half", STAR, 1);
