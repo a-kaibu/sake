@@ -3,6 +3,7 @@
 //! 子のプロセスを ptrace で止めておき、レジスタを全て入れ替え、一命令だけ進めて、止まった理由とレジスタを読む。
 //! 分岐・例外・RSP の変更を含むどの命令も試せる (子が持つのは写しのメモリと、[`MAPS`] の頁だけ)。
 
+use std::ops::Range;
 use std::ptr::NonNull;
 
 use crate::PAGE;
@@ -79,10 +80,28 @@ pub struct Traced {
     child: libc::pid_t,
     /// [`MAPS`] と同じ内容を親から読み書きする所。
     pages: [NonNull<u8>; MAPS.len()],
+    /// [`MAPS`] の外で、子が自分のために持つメモリの範囲。
+    own: Vec<Range<u64>>,
 }
 
 /// 子に [`MAPS`] の他の頁を残さない番地の範囲の終わり (4 GiB)。
 const LOW: usize = 1 << 32;
+
+/// `/proc/<pid>/maps` の中身から、[`MAPS`] の外の範囲。スタックは触れられると下へ伸びるので、伸びうる所も含める。
+fn own_ranges(maps: &str) -> Vec<Range<u64>> {
+    /// スタックが伸びうる大きさ (`ulimit -s` の既定の 8 MiB と、その手前の隙間)。
+    const GROWS: u64 = 16 << 20;
+    let mut own = Vec::new();
+    for line in maps.lines() {
+        let (range, rest) = line.split_once(' ').unwrap();
+        let (start, end) = range.split_once('-').unwrap();
+        let [start, end] = [start, end].map(|at| u64::from_str_radix(at, 16).unwrap());
+        if start >= LOW as u64 {
+            own.push(if rest.ends_with("[stack]") { start - GROWS..end } else { start..end });
+        }
+    }
+    own
+}
 
 /// 共有の頁を作る。
 fn shared(len: usize) -> NonNull<u8> {
@@ -131,10 +150,30 @@ impl Traced {
         assert!(pages.iter().all(|page| page.as_ptr() as usize >= LOW) && Traced::new as fn() -> Traced as usize >= LOW, "子が外す範囲に、子の使う頁がある");
         // SAFETY: 子は stand_by だけを呼び、確保もロックもせずに終わる。
         let child = unsafe { crate::start_child(|| stand_by(&pages)) };
-        let traced = Traced { child, pages };
+        let mut traced = Traced { child, pages, own: Vec::new() };
         let status = crate::changed(traced.child);
         assert!(libc::WIFSTOPPED(status) && libc::WSTOPSIG(status) == libc::SIGSTOP, "子を ptrace で止められない: {status:#x}");
+        let maps = std::fs::read_to_string(format!("/proc/{}/maps", traced.child)).unwrap();
+        traced.own = own_ranges(&maps);
         traced
+    }
+
+    /// `addr` が、[`MAPS`] の外で子が自分のために持つメモリ (スタックやライブラリ) か。そこでは例外が起きない。
+    #[must_use]
+    pub fn owns(&self, addr: u64) -> bool {
+        self.own.iter().any(|range| range.contains(&addr))
+    }
+
+    /// 正準の番地が 57 ビットの CPU か (OS が 5 段のページ表を使うとき)。48 ビットで正準でない最初の番地に触れて確かめる。
+    ///
+    /// # Panics
+    ///
+    /// 子が思わぬ信号で止まるか、終われば。
+    pub fn wide(&mut self) -> bool {
+        // mov al, [rax]
+        self.page(0)[..2].copy_from_slice(&[0x8A, 0x00]);
+        let mut state = State { regs: [1 << 47; 16], rip: CODE.at, flags: 0x202, fs_base: 0, gs_base: 0, xmm: [0; 16], mxcsr: 0x1F80 };
+        self.step(&mut state) == Stop::Page(1 << 47)
     }
 
     /// 番目 `index` の頁の並び ([`MAPS`] の順) の内容。

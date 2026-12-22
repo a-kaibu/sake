@@ -15,7 +15,7 @@ use sake_x64::decode::{DecodeError, decode};
 use sake_x64::exec::{Exit, step};
 use sake_x64::inst::sse::{Binary, Sse};
 use sake_x64::inst::{AddrSize, Base, Count, Inst, MemRef, Op, Place, Rep, Seg, StrOp, Target, Trap, Value};
-use sake_x64::{Cpu, Reg, Width, XmmReg};
+use sake_x64::{Cpu, Reg, Width, XmmReg, canonical};
 use crate::PAGE;
 use crate::sail::{Sail, Vendor};
 use crate::traced::{CODE, DATA, FROZEN, MAPS, State, Stop, Traced};
@@ -386,9 +386,21 @@ pub trait Machine {
     fn page(&mut self, index: usize) -> &mut [u8];
     /// `state` から一命令だけ進め、止まった理由を返す。
     fn step(&mut self, state: &mut State) -> Stop;
+    /// 頁の並びの外なのに、`addr` に触れても例外にならないか。
+    fn owns(&self, addr: u64) -> bool;
+    /// 正準の番地が 57 ビットか (5 段のページ表)。
+    fn wide(&mut self) -> bool;
 }
 
 impl Machine for Traced {
+    fn owns(&self, addr: u64) -> bool {
+        self.owns(addr)
+    }
+
+    fn wide(&mut self) -> bool {
+        self.wide()
+    }
+
     fn page(&mut self, index: usize) -> &mut [u8] {
         self.page(index)
     }
@@ -399,6 +411,14 @@ impl Machine for Traced {
 }
 
 impl Machine for Sail {
+    fn owns(&self, _: u64) -> bool {
+        false
+    }
+
+    fn wide(&mut self) -> bool {
+        false
+    }
+
     fn page(&mut self, index: usize) -> &mut [u8] {
         self.page(index)
     }
@@ -408,12 +428,28 @@ impl Machine for Sail {
     }
 }
 
+/// 57 ビットの番地の CPU が、48 ビットでだけ正準でない番地のために、sake-x64 (48 ビット) の `want` と違う `got` で止まったか。`rip` は
+/// その後の命令の番地。48 ビットの CPU なら #GP・#SS になる番地が、57 ビットの CPU では頁の無い番地になり、分岐先にもなれる。
+#[must_use]
+pub const fn beyond_48_bits(want: Stop, got: Stop, rip: u64) -> bool {
+    /// 一つの命令が触れる最も長い範囲 (FNSAVE の像)。
+    const LONGEST: u64 = 108;
+    let refused = matches!(want, Stop::Protection | Stop::Stack);
+    refused
+        && match got {
+            Stop::Page(addr) => !canonical(addr) || !canonical(addr.wrapping_add(LONGEST)),
+            Stop::Done => !canonical(rip),
+            _ => false,
+        }
+}
+
 /// 一つの種の命令の列を比べ、食い違いを種類ごとに一つずつ返す。`peer` は `traced` の種類。
 fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64, BTreeMap<String, String>) {
     let mut rng = Rng(sake_harness::Rng::new(seed));
     let (mut found, mut compared) = (BTreeMap::new(), 0u64);
     // OS は ptrace で NT と ID を変えさせないので、前の命令 (POPF) が残した値から始める。
     let mut kept = 0u32;
+    let wide = traced.wide();
     let mut model = Model::fill(&mut rng, &[]);
     for (index, page) in model.0.iter().enumerate() {
         traced.page(index).copy_from_slice(page);
@@ -434,6 +470,9 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         let mut ours = before;
         let answer = step(&mut ours, &mut model);
         let Some(want) = stop(answer.err()) else { continue };
+        if matches!(want, Stop::Page(addr) if traced.owns(addr)) {
+            continue;
+        }
         compared += 1;
         let mut native = State {
             regs: Reg::ALL.map(|reg| before.reg(reg)),
@@ -459,6 +498,12 @@ fn compare(mut traced: impl Machine, peer: Peer, seed: u64, cases: u64) -> (u64,
         let same_simd = native.mxcsr == ours.mxcsr.get() && XMM.iter().zip(native.xmm).all(|(reg, value)| value == ours.xmm(XmmReg::from_bits(*reg)));
         let flags = u32::try_from(native.flags).unwrap();
         kept = flags & KEPT;
+        if wide && beyond_48_bits(want, got, native.rip) {
+            for (index, page) in model.0.iter().enumerate() {
+                traced.page(index).copy_from_slice(page);
+            }
+            continue;
+        }
         let same_flags = (flags ^ ours.flags.bits()) & compared_flags == 0;
         let same_memory = (0..MAPS.len()).all(|index| traced.page(index) == model.0[index]);
         let same_stop = peer.accepts(&bytes, got, want);
