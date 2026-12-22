@@ -39,7 +39,7 @@ def install(kept, work):
     for directory, _, names in os.walk(work, topdown=False):
         for name in names:
             path = os.path.join(directory, name)
-            if os.path.relpath(path, work) not in kept:
+            if os.path.relpath(path, work).replace(os.sep, "/") not in kept:
                 os.remove(path)
         if directory != work and not os.listdir(directory):
             os.rmdir(directory)

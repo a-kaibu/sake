@@ -285,6 +285,13 @@ verified = ["d2dmath.golden: space, alias, error.space", "d2dnull.golden: source
 
 [[api]]
 module = "d2d1"
+name = "D2D1CreateFactory"
+contract = "呼ぶたびに新しい工場を作り、IID に答えるポインタを書いて S_OK。知らない種類と度合いは E_INVALIDARG、工場の答えない IID は E_NOINTERFACE で、どちらも NULL を書く。最後のエラーは、知らない種類と、度合いが 0 の D2D1_FACTORY_TYPE_SINGLE_THREADED は ERROR_FILE_NOT_FOUND、他とプロセスで最初の失敗は 0。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: factory.type, factory.level, factory.iid.unknown, factory.iid.release", "d2derriid.golden: first.iid, next.iid, multi", "d2derrlevel.golden: first.level, next.type"]
+
+[[api]]
+module = "d2d1"
 name = "D2D1InvertMatrix"
 contract = "単精度の行列式の逆数が有限なら、余因子にその逆数を掛けた逆行列へ置き換えて TRUE。でなければ何も書かずに FALSE。最後のエラーは変えない。触れられない番地は access violation。"
 unsupported = []
@@ -331,6 +338,608 @@ name = "D2D1Vec3Length"
 contract = "単精度で計算した x・x + y・y + z・z の平方根を ST(0) で返す。最後のエラーは変えない。"
 unsupported = []
 verified = ["d2dmath.golden: vec3, error.vec3"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: block.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::GetDescription"
+contract = "12 語の記述を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: block.get, block.set"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: block.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::GetTextRenderingParams"
+contract = "文字の描き方を持たないので NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: block.text"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: block.unknown, block.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: block.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1DrawingStateBlock1::SetDescription"
+contract = "12 語の記述をそのまま持つ (列挙の値も確かめない)。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: block.set"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: ellipse.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::GetEllipse"
+contract = "中心と、横と縦の半径を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: ellipse.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: ellipse.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: ellipse.unknown, ellipse.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1EllipseGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: ellipse.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.member.refs"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateDrawingStateBlock"
+contract = "記述の値 (どの値でも) を持つ描画の状態を作って S_OK。記述が NULL なら、滑らかさと印が 0 で単位行列。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::TextParams"]
+verified = ["d2dfact.golden: block, block.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateEllipseGeometry"
+contract = "楕円を作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: ellipse, ellipse.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateGeometryGroup"
+contract = "並びの順に図形の参照を一つずつ持つ集まりを作って S_OK (空でもよい)。知らない塗り方は E_INVALIDARG、他の工場の図形があれば D2DERR_WRONG_FACTORY で、NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: group, group.empty, group.foreign, group.member.refs"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreatePathGeometry"
+contract = "まだ開いていない道を作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateRectangleGeometry"
+contract = "長方形を作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rectangle, rectangle.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateRoundedRectangleGeometry"
+contract = "角の丸い長方形を作って S_OK。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rounded, rounded.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateStrokeStyle"
+contract = "線の書式を作って S_OK。知らない番号か、点線の種類と合わない並び (決まった点線に NULL でない並び、自分で決めた点線に空の並び) は E_INVALIDARG で、出力先を変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: style, style.custom, style.missing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::CreateTransformedGeometry"
+contract = "元の図形の参照と行列 (どの値でも) を持つ図形を作って S_OK。他の工場の図形なら D2DERR_WRONG_FACTORY で、NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: transformed, transformed.foreign, transformed.source.refs"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::GetDesktopDpi"
+contract = "横と縦の 1 インチの点の数 (96) を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: dpi"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: factory.unknown, factory.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: factory.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Factory2::ReloadSystemMetrics"
+contract = "S_OK (画面の 1 インチの点の数は変わらない)。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: reload"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: group.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::GetFillMode"
+contract = "塗り方。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.mode"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::GetSourceGeometries"
+contract = "`count` 個の欄に、並びの順に元の図形の参照を一つずつ増やしてポインタを書き、並びの後の欄には NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: group.sources"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::GetSourceGeometryCount"
+contract = "元の図形の並びの長さ。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.count, group.empty.count"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: group.unknown, group.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometryGroup::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: group.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddArc"
+contract = "弧を一本足す。半径が負 (-0 と NaN は負でない) か、知らない向きか大きさなら口が E_INVALIDARG を覚える。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddBezier"
+contract = "曲線を一本足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddBeziers"
+contract = "`count` 本の曲線を足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddLine"
+contract = "線を一本足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddLines"
+contract = "`count` 本の線を足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddQuadraticBezier"
+contract = "二次の曲線を一本足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddQuadraticBeziers"
+contract = "`count` 本の二次の曲線を足す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.unknown"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::BeginFigure"
+contract = "図形を始める。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::Close"
+contract = "開いている口を閉じて S_OK。覚えた初めの誤り、図形の途中なら D2DERR_WRONG_STATE を返し、二度目は D2DERR_WRONG_STATE。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, sink.last.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::EndFigure"
+contract = "図形を終える。閉じれば線が一つ増える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: sink.unknown, sink.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::SetFillMode"
+contract = "知らない塗り方なら口が誤りを覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1GeometrySink::SetSegmentFlags"
+contract = "知らない旗があれば口が誤りを覚える。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: sink.close, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Multithread::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: factory.multithread"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Multithread::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: factory.multithread"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1Multithread::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: factory.multithread"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: path.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::GetFigureCount"
+contract = "口を誤り無く閉じた道なら数を書いて S_OK。他は D2DERR_WRONG_STATE で、出力先を変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path.new.segments, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::GetSegmentCount"
+contract = "口を誤り無く閉じた道なら数を書いて S_OK。他は D2DERR_WRONG_STATE で、出力先を変えない。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path.new.segments, path.after.segments"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::Open"
+contract = "初めてなら、道の参照を一つ持つ口を書いて S_OK。二度目からは (口を放しても閉じても) D2DERR_WRONG_STATE で、NULL を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: path.open, path.open.again, path.open.dropped, path.reopen"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: path.unknown, path.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1PathGeometry1::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: path.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: rectangle.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rectangle.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::GetRect"
+contract = "左、上、右、下を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rectangle.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: rectangle.unknown, rectangle.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RectangleGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: rectangle.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: rounded.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rounded.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::GetRoundedRect"
+contract = "長方形と、横と縦の半径を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: rounded.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: rounded.unknown, rounded.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1RoundedRectangleGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: rounded.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetDashCap"
+contract = "点線の端。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetDashOffset"
+contract = "点線のずれを ST(0) で返す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetDashStyle"
+contract = "点線の種類。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetDashes"
+contract = "`count` 個の欄に点と間の長さを書き、足りない分は 0 を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: style.dashes"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetDashesCount"
+contract = "点と間の長さの数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetEndCap"
+contract = "終わりの端。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: style.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetLineJoin"
+contract = "角。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetMiterLimit"
+contract = "尖りの限りを ST(0) で返す。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::GetStartCap"
+contract = "始めの端。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.get"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: style.unknown, style.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1StrokeStyle1::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: style.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::AddRef"
+contract = "参照を一つ増やし、増やした後の数。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: transformed.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::GetFactory"
+contract = "作った工場の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: transformed.factory same"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::GetSourceGeometry"
+contract = "元の図形の参照を一つ増やしてポインタを書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: transformed.source.same, transformed.source.release"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::GetTransform"
+contract = "行列を書く。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer"]
+verified = ["d2dfact.golden: transformed.matrix"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::QueryInterface"
+contract = "答える IID なら、ポインタを書き、参照を一つ増やして S_OK。答えない IID は出力先を変えずに E_NOINTERFACE。"
+unsupported = ["D2d1Case::NotObject", "D2d1Case::NullPointer", "D2d1Case::UnmeasuredInterface"]
+verified = ["d2dfact.golden: transformed.unknown, transformed.nothing"]
+
+[[api]]
+module = "d2d1"
+name = "ID2D1TransformedGeometry::Release"
+contract = "参照を一つ減らし、減らした後の数。0 になったオブジェクトは、持っていた参照を返して消える。最後のエラーは変えない。"
+unsupported = ["D2d1Case::NotObject"]
+verified = ["d2dfact.golden: transformed.release"]
 
 [[api]]
 module = "d3d8"
@@ -8615,6 +9224,20 @@ verified = ["gdipcap.golden: plain.clone, arrow.clone.changed, arrow.clone.refus
 
 [[api]]
 module = "gdiplus"
+name = "GdipCloneFont"
+contract = "フォントか出力先が NULL なら InvalidParameter。他は同じ族・大きさ・形・単位の新しいフォントのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.clone, clone, clone.same, clone.font"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCloneFontFamily"
+contract = "族か出力先が NULL なら InvalidParameter。族の借りを一つ増やし、同じポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.clone, clone, clone.same, clone.null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipCloneImage"
 contract = "絵か出力先が NULL なら InvalidParameter で出力先に触れない。他は、画素・パレット・貸し出しを分け合う絵のポインタを書いて Ok。GdipBitmapLockBits・GdipBitmapSetPixel (拒む呼び出しも) と、正しい GdipSetImagePalette で、呼ばれた絵が分かれる。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
@@ -8668,6 +9291,34 @@ name = "GdipCreateCustomLineCap"
 contract = "起きていなければ GdiplusNotInitialized、出力先か両方の道が NULL なら InvalidParameter。塗りの道が一点か二点か、線の道が一点なら InvalidParameter、塗りの道が縦の軸を 2^-23 以上の深さで横切らなければ NotImplemented で、どちらも NULL を書く。他は端を作って Ok。範囲の外の底の端は LineCapFlat になる。"
 unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
 verified = ["gdipcap.golden: shape, random, base, both.bad, empty, create.none"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFont"
+contract = "族か出力先が NULL か、大きさが 0 以下か (NaN と無限大は受け取る)、単位が 0 と 2 から 6 の他なら InvalidParameter。形はどの値でもそのまま持つ。ファイルから加えた族を初めて使えば最後のエラーは 0。他は新しいフォントのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.family, null.out, 41400000, 7fc00000", "gdipfam.golden: font"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFontFamilyFromName"
+contract = "始める前なら GdiplusNotInitialized、名前か出力先が NULL なら InvalidParameter。集まり (NULL なら機械の書体) から、どれかの言語の名前が大文字と小文字を区別せずに一致する族を選び、借りを一つ増やしてポインタを書いて Ok。無ければ NULL を書いて FontFamilyNotFound。機械の書体を初めて使えば最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnlistedFont", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfam.golden: early.name, null.name, absent, empty.find, by", "gdiplist.golden: alias, found"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFontFromLogfontA"
+contract = "DC か LOGFONT か出力先が NULL なら InvalidParameter。DC でなければ ERROR_INVALID_HANDLE で出力先に NULL を書いて NotTrueTypeFont。既定のコードページのバイトの名前・太さ・文字の集合から GDI の選ぶ TrueType の書体を選び、無ければ NULL を書いて NotTrueTypeFont。大きさは高さの大きさ (0 は 16、2 より小さければ 2)、単位は World、形は太さ - 400 が 150 を超えれば太字に斜体・下線・打ち消し線の印を足したもので、新しいフォントのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredFaceName", "GdiplusCase::UnmeasuredLogFont", "GdiplusCase::UnmeasuredLogFontDc", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfont.golden: log", "gdiplist.golden: face"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipCreateFontFromLogfontW"
+contract = "DC か LOGFONT か出力先が NULL なら InvalidParameter。DC でなければ ERROR_INVALID_HANDLE で出力先に NULL を書いて NotTrueTypeFont。UTF-16の名前・太さ・文字の集合から GDI の選ぶ TrueType の書体を選び、無ければ NULL を書いて NotTrueTypeFont。大きさは高さの大きさ (0 は 16、2 より小さければ 2)、単位は World、形は太さ - 400 が 150 を超えれば太字に斜体・下線・打ち消し線の印を足したもので、新しいフォントのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredLogFont", "GdiplusCase::UnmeasuredLogFontDc", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfont.golden: log", "gdiplist.golden: face"]
 
 [[api]]
 module = "gdiplus"
@@ -8902,6 +9553,20 @@ verified = ["gdipcap.golden: arrow.delete, delete.null"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipDeleteFont"
+contract = "フォントが NULL なら InvalidParameter、他はフォントを消して Ok。族の借りは変わらない。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.delete, font.delete, clone.delete"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDeleteFontFamily"
+contract = "族が NULL なら InvalidParameter。他は借りを一つ減らして Ok。渡した書体の族は、借りが 0 になれば無くなる。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.delete, by.delete, family.delete"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipDeleteGraphics"
 contract = "描く先が NULL なら InvalidParameter、他は消して Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -8927,6 +9592,13 @@ name = "GdipDeletePen"
 contract = "ペンが NULL なら InvalidParameter、他は消して Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdippen.golden: pen.delete, pen.delete_null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipDeletePrivateFontCollection"
+contract = "ポインタの番地が NULL なら InvalidParameter。指す集まりを消して族の借りを一つずつ減らし、NULL を書いて Ok。指す値が NULL なら何も消さない。"
+unsupported = ["GdiplusCase::InstalledCollection", "GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.drop, null.drop.held"]
 
 [[api]]
 module = "gdiplus"
@@ -9021,6 +9693,20 @@ verified = ["gdipbrush.golden: solid, hatch, type.null", "gdipline.golden: line,
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetCellAscent"
+contract = "族か出力先が NULL なら InvalidParameter。形の引数は読まない。ファイルから加えた族を初めて使えば最後のエラーは 0。em の単位の上の高さを 16 ビットで書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.ascent, ascent.null, cells"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetCellDescent"
+contract = "族か出力先が NULL なら InvalidParameter。形の引数は読まない。ファイルから加えた族を初めて使えば最後のエラーは 0。em の単位の下の深さを 16 ビットで書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.descent, descent.null, cells"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipGetCompositingQuality"
 contract = "描く先か出力先が NULL なら InvalidParameter、他は色の混ぜ方の質を書いて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
@@ -9067,6 +9753,97 @@ name = "GdipGetCustomLineCapWidthScale"
 contract = "端か出力先が NULL なら InvalidParameter、他は幅の倍率を書いて Ok。"
 unsupported = ["GdiplusCase::UnknownObject"]
 verified = ["gdipcap.golden: set.scale, scale.null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetEmHeight"
+contract = "族か出力先が NULL なら InvalidParameter。形の引数は読まない。ファイルから加えた族を初めて使えば最後のエラーは 0。em の大きさを 16 ビットで書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.em, em.null, cells"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFamily"
+contract = "フォントか出力先が NULL なら InvalidParameter。フォントを作った族のポインタを書いて Ok。族の借りは増えない。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.getfamily, out.family"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFamilyName"
+contract = "族が NULL なら InvalidParameter、出力先が NULL なら Ok。言語の下の 16 ビットの名前、無ければ英語の名前、それも無ければ名前表で初めの名前を、31 語までと終わりの 0 で書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredNameLanguage"]
+verified = ["gdipfam.golden: null.familyname, name, name.null", "gdiplist.golden: named"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontCollectionFamilyCount"
+contract = "集まりか出力先が NULL なら InvalidParameter。族の数を書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfam.golden: null.count, count.null", "gdiplist.golden: count"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontCollectionFamilyList"
+contract = "集まりか並びか数の出力先が NULL なら InvalidParameter。英語の名前を大文字にした順の族のポインタを、求めた数まで (0 以下なら 0 個) 並びに書き、書いた数を書いて Ok。借りは増えない。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdipfam.golden: null.list, list, list.nofound, list.nolist", "gdiplist.golden: found, family"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontHeight"
+contract = "フォントか出力先が NULL なら InvalidParameter。大きさを、World と Pixel ならそのまま、他の単位なら 96 dpi の画素をグラフィックスの長さの単位で割って直し、行の間隔を掛けて em で割った単精度の値を書いて Ok。"
+unsupported = ["GdiplusCase::NullGraphics", "GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.height, out.height, nowhere.height"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontHeightGivenDPI"
+contract = "フォントか出力先が NULL なら InvalidParameter。大きさを、World と Pixel ならそのまま、他の単位なら渡した解像度の画素に直し、行の間隔を掛けて em で割った単精度の値を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.dpi, out.dpi"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontSize"
+contract = "フォントか出力先が NULL なら InvalidParameter。作ったときの大きさを書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.size, out.size"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontStyle"
+contract = "フォントか出力先が NULL なら InvalidParameter。作ったときの形の値をそのまま書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.style, out.style"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetFontUnit"
+contract = "フォントか出力先が NULL なら InvalidParameter。作ったときの単位を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.unit, out.unit"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetGenericFontFamilyMonospace"
+contract = "出力先が NULL なら InvalidParameter。機械の共通の族 Courier New のポインタを書いて Ok。いつも同じポインタで、機械の書体を初めて使えば最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdiplist.golden: mono"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetGenericFontFamilySansSerif"
+contract = "出力先が NULL なら InvalidParameter。機械の共通の族 Microsoft Sans Serif のポインタを書いて Ok。いつも同じポインタで、機械の書体を初めて使えば最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdiplist.golden: sans"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetGenericFontFamilySerif"
+contract = "出力先が NULL なら InvalidParameter。機械の共通の族 Times New Roman のポインタを書いて Ok。いつも同じポインタで、機械の書体を初めて使えば最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::UnmeasuredMachine"]
+verified = ["gdiplist.golden: serif"]
 
 [[api]]
 module = "gdiplus"
@@ -9217,6 +9994,13 @@ verified = ["gdipline.golden: mode, rect_i.get, rect_i.null_out"]
 
 [[api]]
 module = "gdiplus"
+name = "GdipGetLineSpacing"
+contract = "族か出力先が NULL なら InvalidParameter。形の引数は読まない。ファイルから加えた族を初めて使えば最後のエラーは 0。em の単位の行の間隔を 16 ビットで書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.line, line.null, cells"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipGetLineTransform"
 contract = "筆か行列が NULL なら InvalidParameter、他は行列を筆の行列に替えて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -9228,6 +10012,20 @@ name = "GdipGetLineWrapMode"
 contract = "筆か出力先が NULL なら InvalidParameter、他は塗り方の番号を書いて Ok。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdipline.golden: wrap.set, wrap.get, wrap.null_out"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLogFontA"
+contract = "フォント・グラフィックス・出力先のどれかが NULL なら InvalidParameter。高さは、大きさを画素に直して 0.5 を足して切り捨てた値の負 (32 ビットからあふれれば 0x80000000)、太さは太字なら 700 で他は 400、斜体・下線・打ち消し線は形の印、文字の集合は渡した書体なら 1 で機械の書体は測った値。名前は既定のコードページのバイトで、終わりの 0 の後のバイトには触れない。"
+unsupported = ["GdiplusCase::UnknownObject", "GdiplusCase::UnmeasuredFaceName"]
+verified = ["gdipfont.golden: null.loga, nowhere.loga"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipGetLogFontW"
+contract = "フォント・グラフィックス・出力先のどれかが NULL なら InvalidParameter。高さは、大きさを画素に直して 0.5 を足して切り捨てた値の負 (32 ビットからあふれれば 0x80000000)、太さは太字なら 700 で他は 400、斜体・下線・打ち消し線は形の印、文字の集合は渡した書体なら 1 で機械の書体は測った値。名前はUTF-16で、終わりの 0 の後のバイトには触れない。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfont.golden: null.logw, out.logw, nowhere.logw"]
 
 [[api]]
 module = "gdiplus"
@@ -9560,6 +10358,13 @@ verified = ["gdipmat.golden: m4 invertible, m7 invertible, m13 invertible, inver
 
 [[api]]
 module = "gdiplus"
+name = "GdipIsStyleAvailable"
+contract = "族か出力先が NULL なら InvalidParameter。ファイルから加えた族を初めて使えば最後のエラーは 0。どの形の値でも 1 を書いて Ok。"
+unsupported = ["GdiplusCase::UnknownObject"]
+verified = ["gdipfam.golden: null.style, style.null"]
+
+[[api]]
+module = "gdiplus"
 name = "GdipMultiplyLineTransform"
 contract = "行列が NULL なら筆によらず何もせずに Ok、筆が NULL か行列に逆が無ければ InvalidParameter で何も変えない。他は行列を掛けて Ok。順は 0 が前、他は全て後。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
@@ -9585,6 +10390,34 @@ name = "GdipMultiplyTextureTransform"
 contract = "行列が NULL なら筆によらず何もせずに Ok。筆が NULL か、逆の無い行列なら InvalidParameter。他は行列を掛けて Ok で、順は 0 の他の全ての値で後。"
 unsupported = ["GdiplusCase::AnotherBrush", "GdiplusCase::UnknownObject"]
 verified = ["gdiptex.golden: turn, multiply.flat, multiply.null, multiply.null_order, null.multiply, null.multiply_null"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipNewInstalledFontCollection"
+contract = "始める前なら GdiplusNotInitialized、出力先が NULL なら InvalidParameter。機械の書体の集まりのポインタを書いて Ok。いつも同じポインタで、初めてなら最後のエラーは 0。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipfam.golden: null.installed", "gdipfont.golden: nowhere.height"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipNewPrivateFontCollection"
+contract = "始める前なら GdiplusNotInitialized、出力先が NULL なら InvalidParameter。空の集まりのポインタを書いて Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut"]
+verified = ["gdipfam.golden: early.private, null.private, private, empty"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipPrivateAddFontFile"
+contract = "集まりか名前が NULL なら InvalidParameter。空の名前は ERROR_INVALID_PARAMETER で FileNotFound、無いファイルとディレクトリは ERROR_FILE_NOT_FOUND で FileNotFound、名前がディレクトリなら ERROR_ACCESS_DENIED で GenericError、空のファイルは ERROR_FILE_INVALID で Ok。他は最後のエラーを 0 にし、書体の族を集まりに加えて Ok。書体でない中身は何も加えずに Ok。"
+unsupported = ["GdiplusCase::FontFileReadFailed", "GdiplusCase::ObjectsRunOut", "GdiplusCase::SameFamily", "GdiplusCase::UnknownObject", "GdiplusCase::UnopenableFontFile", "GdiplusCase::UnreadableFont"]
+verified = ["gdipfam.golden: null.file, private, gathered"]
+
+[[api]]
+module = "gdiplus"
+name = "GdipPrivateAddMemoryFont"
+contract = "集まりか中身が NULL か、大きさが 0 以下なら InvalidParameter。他は中身の書体の族を集まりに加えて Ok。書体でない中身と、em の大きさが 0 の書体は何も加えずに Ok。"
+unsupported = ["GdiplusCase::ObjectsRunOut", "GdiplusCase::SameFamily", "GdiplusCase::UnknownObject", "GdiplusCase::UnreadableFont"]
+verified = ["gdipfam.golden: null.memory, add.null, add.none, add.negative, add.trash, gathered"]
 
 [[api]]
 module = "gdiplus"
@@ -12840,8 +13673,15 @@ verified = ["srwlock.golden: srw.held.exclusive.blocked, srw.queued.shared.block
 
 [[api]]
 module = "sake"
+name = "ParkMatching"
+contract = "sake の kernelbase.dll (guest/crt/kernelbase.c) の WaitOnAddress だけが呼ぶ。address からの size バイト (1・2・4・8) が compare と同じなら、呼んだスレッドを address の列の終わりに加えて TRUE。違えば FALSE。メモリは変えない。触れられなければアクセス違反 (8 バイトは、読めても書けなければ書くアクセス違反)。"
+unsupported = []
+verified = ["waitaddr.golden: four:, eight:, changed.asleep, changed.woken, fixed.size8, fault.address, fault.compare"]
+
+[[api]]
+module = "sake"
 name = "ParkWait"
-contract = "ParkEnter で列に加わったスレッドが、起こされるまで待って TRUE。milliseconds (INFINITE なら無し) で時間切れなら列から外れ、列が空になれば address の mark のビットを 0 にして FALSE。列に加わってから待つまでの間に起こされていれば、待たずに TRUE。"
+contract = "ParkEnter か ParkMatching で列に加わったスレッドが、起こされるまで待って TRUE。milliseconds (INFINITE なら無し) で時間切れなら列から外れ、列が空になれば address の mark のビットを 0 にして FALSE。列に加わってから待つまでの間に起こされていれば、待たずに TRUE。"
 unsupported = []
 verified = ["srwlock.golden: cv.cs.timeout0, cv.cs.timeout30, cv.srw.timeout30, srw.held.exclusive, cv.a, cv.wake.first"]
 
@@ -13863,6 +14703,20 @@ verified = ["clipboard.golden: closed.enum", "clipboard2.golden: enum.missing, r
 
 [[api]]
 module = "user32"
+name = "EnumDisplayDevicesA"
+contract = "DISPLAY_DEVICEA の cb を読み、cb の後から cb バイト目までを前から 0 にし、装置名を読み、見つかれば欄を埋めて TRUE、無ければ 0 のままで FALSE。cb と最後のエラーは変えない。cb に全部が収まる欄だけを埋める。 装置名が NULL なら番号 0 だけが画面の装置 (\\\\.\\DISPLAY1、StateFlags 5、旗 2 で 0x900000 を足す、旗 1 で DeviceID は空)、\\\\.\\DISPLAY1 (大文字と小文字は同じ) なら番号 0 だけがそのモニター (\\\\.\\DISPLAY1\\Monitor0、StateFlags 3、旗 1 で DeviceID は装置の口の名)。他の番号と名は FALSE。触れられなければその番地の access violation (その前までは 0 にしてある)。"
+unsupported = ["User32Case::DeviceName"]
+verified = ["enumdev.golden: adapter.a.0x00000000, adapter.interface.a.0x00000000, monitor.a.0x00000000, monitor.interface.a.0x00000000, lower.a.0x00000000, child.a.0x00000000, none.a.0x00000000, empty.a.0x00000000, far.a.0x7fffffff, last.a.0xffffffff, far.monitor.a.0xffffffff, flags.2.a.0x00000000, flags.all.a.0x00000000, flags.monitor.2.a.0x00000000, cb.a.0x00000024, cb.monitor.a.0x00000024, bad.info.a, bad.half.a, bad.exact.a, bad.over.a, bad.huge.a, bad.device.a, bad.device.low.a, large.answer, large.error, large.end, large.zeros"]
+
+[[api]]
+module = "user32"
+name = "EnumDisplayDevicesW"
+contract = "DISPLAY_DEVICEW の cb を読み、cb の後から cb バイト目までを前から 0 にし、装置名を読み、見つかれば欄を埋めて TRUE、無ければ 0 のままで FALSE。cb と最後のエラーは変えない。840 バイトの構造体を cb で切って写す。 装置名が NULL なら番号 0 だけが画面の装置 (\\\\.\\DISPLAY1、StateFlags 5、旗 2 で 0x900000 を足す、旗 1 で DeviceID は空)、\\\\.\\DISPLAY1 (大文字と小文字は同じ) なら番号 0 だけがそのモニター (\\\\.\\DISPLAY1\\Monitor0、StateFlags 3、旗 1 で DeviceID は装置の口の名)。他の番号と名は FALSE。触れられなければその番地の access violation (その前までは 0 にしてある)。"
+unsupported = ["User32Case::DeviceName", "User32Case::DisplayDeviceTail"]
+verified = ["enumdev.golden: adapter.w.0x00000000, adapter.interface.w.0x00000000, monitor.w.0x00000000, monitor.interface.w.0x00000000, lower.w.0x00000000, child.w.0x00000000, none.w.0x00000000, empty.w.0x00000000, far.w.0x7fffffff, last.w.0xffffffff, far.monitor.w.0xffffffff, flags.2.w.0x00000000, flags.all.w.0x00000000, flags.monitor.2.w.0x00000000, cb.w.0x00000044, cb.monitor.w.0x00000044, bad.info.w, bad.half.w, bad.exact.w, bad.over.w, bad.huge.w, bad.device.w, bad.device.low.w"]
+
+[[api]]
+module = "user32"
 name = "EnumDisplayMonitors"
 contract = "DC 無しだけ。画面は一つ (0x00010001、0,0-1024,768)。画面と範囲 (NULL なら画面全体) の重なりが空でなければ呼び返しを (画面、NULL、重なりの RECT、データ) で一度呼び、呼び返しの答えをそのまま返す (FALSE は FALSE、5 は 5)。重なりが空 (逆さの範囲も) なら呼ばずに TRUE。最後のエラーは変えない。範囲を読めなければ access violation。"
 unsupported = ["User32Case::EnumWithDc"]
@@ -14657,7 +15511,7 @@ verified = ["monitors.golden: window.inside.0, window.outside.0, window.outside.
 [[api]]
 module = "user32"
 name = "MoveWindow"
-contract = "隠れた、題名の欄があり親の無い重なるウィンドウを描き直しを求めて動かす (SetWindowPos(SWP_NOZORDER|SWP_NOACTIVATE) と同じ処理)。WM_WINDOWPOSCHANGING (渡した位置と大きさ、SWP_NOZORDER|SWP_NOACTIVATE、後ろの窓 NULL。既定の処理が WM_GETMINMAXINFO を送る) を送り、長方形が今と同じならそれで TRUE。位置と大きさが共に違えば WM_NCCALCSIZE (wParam 1、WINDOWPOS の旗 0x181C)、WM_WINDOWPOSCHANGED (旗 0x1C。既定の処理が WM_MOVE と WM_SIZE を送る)、大きさだけなら同じ二つを旗 0x181E と 0x101E で (WM_SIZE だけ)、位置だけなら WM_WINDOWPOSCHANGED (旗 0x81D) だけを (WM_MOVE だけ) 送り、まだならウィンドウの題名の欄のアイコンを尋ねて (プロセスで最初なら最後のエラーを 0 にして WM_GETICON を三つ) TRUE。他の段は最後のエラーを変えない。見えて活性の、題名の欄とメニューのあるポップアップは、今と同じ長方形か、クライアントの左上が動いて広がる長方形へ動かす: WM_WINDOWPOSCHANGING (旗 0x14)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (wParam は枠とクライアントの広がった所の、画面に見える領域)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x14)、WM_UAHINITMENU の順に送って TRUE、最後のエラーは 0。前のクライアントの画素は新しいクライアントの左上に残る。同じ長方形なら WM_WINDOWPOSCHANGING だけで最後のエラーは変えない。"
+contract = "隠れた、題名の欄があり親の無い重なるウィンドウを動かす (SetWindowPos(SWP_NOZORDER|SWP_NOACTIVATE) と同じ処理)。負の幅と高さは 0 にする。WM_WINDOWPOSCHANGING (その位置と大きさ、SWP_NOZORDER|SWP_NOACTIVATE、描き直しを求めなければ SWP_NOREDRAW も、後ろの窓 NULL。既定の処理が WM_GETMINMAXINFO を送り、手続きの答えの範囲と SM_CXMINTRACK・SM_CYMINTRACK に大きさを収める) を送り、収めた長方形がその時の長方形と同じならそれで TRUE。位置と大きさが共に違えば WM_NCCALCSIZE (wParam 1、WINDOWPOS の旗 0x181C)、WM_WINDOWPOSCHANGED (旗 0x1C。既定の処理が WM_MOVE と WM_SIZE を送る)、大きさだけなら同じ二つを旗 0x181E と 0x101E で (WM_SIZE だけ)、位置だけなら WM_WINDOWPOSCHANGED (旗 0x81D) だけを (WM_MOVE だけ) 送り、まだならウィンドウの題名の欄のアイコンを尋ねて (プロセスで最初なら最後のエラーを 0 にして WM_GETICON を三つ) TRUE。他の段は最後のエラーを変えない。後の旗は描き直しを求めなくても同じ。WM_SIZE の中で同じウィンドウを動かしてもよい。見えて活性の、メニューの行の無い重なるウィンドウは、収めた長方形が今と同じときだけ扱い、WM_WINDOWPOSCHANGING だけを送って TRUE。見えて活性の、題名の欄とメニューのあるポップアップは、今と同じ長方形か、クライアントの左上が動いて広がる長方形へ動かす: WM_WINDOWPOSCHANGING (旗 0x14)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (wParam は枠とクライアントの広がった所の、画面に見える領域)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (旗 0x14)、WM_UAHINITMENU の順に送って TRUE、最後のエラーは 0。前のクライアントの画素は新しいクライアントの左上に残る。同じ長方形なら WM_WINDOWPOSCHANGING だけで最後のエラーは変えない。"
 unsupported = [
     "User32Case::MissingWindow",
     "User32Case::OtherThreadsWindow",
@@ -14666,10 +15520,9 @@ unsupported = [
     "User32Case::MoveVisibleShrinks",
     "User32Case::MoveOtherStyle",
     "User32Case::MoveWithoutRepaint",
-    "User32Case::MoveTracked",
     "User32Case::WindowPosRewritten",
 ]
-verified = ["movewin.golden: move, move.again, move.other, rects", "fullwin.golden: widen, again, wide"]
+verified = ["movewin.golden: move, move.again, move.other, rects", "fullwin.golden: widen, again, wide", "movequiet.golden: hidden.quiet result, hidden.quiet.same result, hidden.same result, hidden.quiet.moved result, hidden.moved result, hidden.over result, hidden.under result, hidden.negative result, limits.over result, limits.flat result, limits.tiny result, limits.low result, nested.changed result, visible.quiet.same result, visible.same result"]
 
 [[api]]
 module = "user32"
@@ -15050,9 +15903,9 @@ verified = ["widewin.golden: userdata, style_set, style", "restyle.golden: hide.
 [[api]]
 module = "user32"
 name = "SetWindowPos"
-contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST か HWND_TOP と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE (0x233 は SWP_NOZORDER も) を足したもの。0x33 は初めに最後のエラーを 0 にする。題名の欄のあるウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。@test(sake::guests swpmove::the_default_host_matches_windows) 隠れた重なるウィンドウへの SWP_NOZORDER|SWP_NOACTIVATE は MoveWindow と同じ。大きさ 0 の題名の欄のあるメニューの無いポップアップへの SWP_NOSIZE|SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW は、他に見えるウィンドウが無ければ、WM_WINDOWPOSCHANGING (渡した値)、WM_WINDOWPOSCHANGED (0x10001857) を送り、まだなら題名の欄のアイコンを尋ねて、活性にせずに見せる。もう見えていれば WM_WINDOWPOSCHANGING だけを送る。見えないゲストのクラスの子への HWND_TOP・HWND_BOTTOM と SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE は、WM_WINDOWPOSCHANGING を送り、並びが変わるなら替えて WM_WINDOWPOSCHANGED (0x181B、親のクライアントの左上からの位置) を送って TRUE。最後のエラーは変えない。隠れた題名の欄のある (メニューの無い) 重なるウィンドウを初めて置く SWP_NOZORDER | SWP_FRAMECHANGED は、WM_WINDOWPOSCHANGING (渡した値)、WM_NCCALCSIZE (wParam 1)、最後のエラーを 0 にして Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足す) を送って TRUE。ウィンドウは隠れたまま活性になる。題名の欄がありメニューの無い大きさのあるポップアップは、画面の外で準備してから見せる四つの形 (体験版 47d8) も扱う: 隠れたものを画面の外へ置いて見せる HWND_NOTOPMOST と 0x559 は WM_WINDOWPOSCHANGED (0x10000D59) とまだなら WM_GETICON だけ、隠す 0x59B は WM_WINDOWPOSCHANGED (0x1D9B) だけ、今と同じ大きさの 0x10A は WM_WINDOWPOSCHANGING と他のアプリを前面に残す活性化 (もう活性なら WM_WINDOWPOSCHANGING だけ。活性で違う大きさなら続けて WM_NCCALCSIZE (0x190E) と WM_WINDOWPOSCHANGED (0x110A) を送り、左上を動かさずに大きさを変える)、HWND_TOP と 0x25 は WM_WINDOWPOSCHANGING、WM_NCCALCSIZE (0x1825)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x825) を送って動かす。どれも初めに最後のエラーを 0 にする。見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。@test(sake::guests swpnoz::the_default_host_matches_windows) 子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。前面で活性の見えるフォーム (題名の欄があり、子もメニューも無い) への SWP_NOZORDER|SWP_NOACTIVATE と SWP_NOMOVE を足したものは、WM_WINDOWPOSCHANGING を送り、同じ長方形なら終わる。大きさが変われば WM_NCCALCSIZE (wParam 1)・WM_NCPAINT (描いてある所を除いた領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED を送り、クライアントの絵を左上をそろえて運び、広がった所と待っていた領域を更新の領域にする。位置だけなら WM_NCCALCSIZE を送らず、待つ領域があるときだけ WM_NCPAINT と WM_ERASEBKGND を送る。変われば最後のエラーは 0。メニューの行と題名の欄のある隠れたポップアップへの HWND_NOTOPMOST と旗 0 は、最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (渡した値) と、大きさが変われば WM_NCCALCSIZE (1) を送り、活性でなければ Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化を送り、長方形が変われば WM_WINDOWPOSCHANGED (変わらないものの旗と SWP_NOREDRAW、活性のままなら SWP_NOZORDER) と WM_UAHINITMENU を送って TRUE。@test(sake::guests swpmenu::the_default_host_matches_windows) 同じプロセスの別のスレッドの、題名の欄のあるメニューの無い隠れた重なるウィンドウを HWND_NOTOPMOST と 0x43 で見せると、WM_WINDOWPOSCHANGING・WM_SYNCPAINT (4。既定の処理が WM_NCPAINT と WM_ERASEBKGND を送る)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主のスレッドへ一つずつ送り、全ての答えの後に TRUE。活性にも前面にもしない。見えて前面なら WM_WINDOWPOSCHANGING だけ。最後のエラーは変えない。 隠れたまま活性のウィンドウを置き直す SWP_NOZORDER|SWP_FRAMECHANGED は、WM_WINDOWPOSCHANGING (0x24)、WM_NCCALCSIZE、WM_WINDOWPOSCHANGED だけを送り、最後のエラーを変えない。替わらない位置と大きさは旗に SWP_NOMOVE|SWP_NOCLIENTMOVE、SWP_NOSIZE|SWP_NOCLIENTSIZE を足す。"
-unsupported = ["User32Case::MissingWindow", "User32Case::VisibleWindow", "User32Case::FirstFrameChangeInProcess", "User32Case::OtherZOrder", "User32Case::OtherSetWindowPosFlags", "User32Case::VisibleOrFrameless", "User32Case::ForegroundOrActiveElsewhere", "User32Case::PosMoveHidden", "User32Case::PosMoveOtherStyle", "User32Case::PosMoveDrawnClient", "User32Case::PosMoveInactive", "User32Case::PosSameEmptyClient", "User32Case::MoveOtherStyle", "User32Case::MoveTracked", "User32Case::PlacedChild", "User32Case::QuietShowAmongVisible", "User32Case::QuietShowOtherStyle", "User32Case::QuietShowWithArea", "User32Case::ChildWindowPos", "User32Case::ChildInShownParent", "User32Case::HideUnmeasured", "User32Case::ReshapeInactive", "User32Case::ReshapeOtherStyle", "User32Case::ReshapeWithChildren", "User32Case::ReshapeBeforeIcons", "User32Case::ReshapeOverOwnWindow", "User32Case::ReshapeWithDc", "User32Case::ReplaceVisible", "User32Case::ReplaceOtherStyle", "User32Case::ActivateHiddenInPlace", "User32Case::HiddenPlaceMoves", "User32Case::OtherProcessWindow", "User32Case::AcrossOtherStyle", "User32Case::AcrossOtherForeground", "User32Case::SendToSendingThread", "User32Case::PosFrameSizedClient", "User32Case::PosFrameOtherStyle", "User32Case::PosFrameVisible", "User32Case::OffscreenOtherStage", "User32Case::OffscreenOtherWindow"]
-verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: (pos.call から rects まで)", "swpmove.golden: pos2, pos3", "toolpopup.golden: app.show, app.show.again", "flatsb.golden: place.move.same.size, place.again, place.size, place.move.size", "ownedtool.golden: second.top result, second.bottom result", "childlate.golden: second.top result, second.top.again result, second.bottom result", "swphide.golden: hide.call, hide, state", "formmove.golden: wide, tall, grow, shrink, mixed, move, move.back, move.grow, same, size, size.same, pending.move, pending.keep.move, pending.grow", "qlieform.golden: form.wide, form.tall, app.show, form.center, front, front.away, wide, wide.size, tall, tall.size, left, up, same", "qlieconf.golden: front result, move result, size result, bottom result, move.same result", "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top", "swpmenu.golden: pos, same, move, size, back", "otherwin.golden: show, show.again, visible.after, foreground.after_show", "widewin.golden: (move.call から rects まで)", "restyle.golden: place, replace, moved, shifted, resized", "bgiwin.golden: away, hide, size, size2, frame", "bgigrow.golden: grow, grow2, shrink, regrow, frame"]
+contract = "隠れた枠つきのウィンドウへの HWND_NOTOPMOST と SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW は、WM_WINDOWPOSCHANGING (渡した値。既定の処理が WM_GETMINMAXINFO を送り、答えの範囲に大きさを収める)、WM_NCCALCSIZE (wParam 1、新しい長方形・今のウィンドウ・今のクライアントと WINDOWPOS (0x1942)。答えの最初の長方形がクライアント)、Z 順の WM_WINDOWPOSCHANGING (SWP_NOSIZE|SWP_NOMOVE)、前面にしない活性化 (WM_ACTIVATEAPP・WM_NCACTIVATE (0)・WM_ACTIVATE (1)・フォーカス)、WM_NCPAINT、WM_ERASEBKGND (送る間だけの DC)、WM_WINDOWPOSCHANGED (0x10001142) の順に送って TRUE。WINDOWPOS の後ろの窓は他のアプリのウィンドウ。前面は SetForegroundWindow まで他のアプリのまま。隠れたウィンドウの枠を変える HWND_NOTOPMOST か HWND_TOP と 0x233 (SWP_NOOWNERZORDER つき)、HWND_TOP と 0x33 は SetMenu と同じ枠を変える列を、後ろの窓を他のアプリのウィンドウにして送り、WM_WINDOWPOSCHANGED と WM_NCCALCSIZE の WINDOWPOS の旗は渡した旗に SWP_NOREDRAW・SWP_NOCLIENTSIZE・SWP_NOCLIENTMOVE を足し、HWND_NOTOPMOST と、もう重なりの先頭にあるウィンドウの HWND_TOP には SWP_NOZORDER も足したもの (0x33 は既定の IME のウィンドウや持ち主のあるウィンドウと組で動くので、その持ち主のウィンドウは先頭のままにならない)。組のあるウィンドウの 0x33 は初めに最後のエラーを 0 にする。前面で活性の見える題名の欄のある重なるウィンドウ (子もメニューも無い) への 0x233 は、WM_NCCALCSIZE と WM_WINDOWPOSCHANGED の間に WM_NCPAINT (枠と描き直しを待つ領域) と WM_ERASEBKGND (待つ領域だけに描ける DC) を送り、旗に SWP_NOREDRAW を足さない。クライアントの画素と待つ領域は残り、最後のエラーは変えない。題名の欄のあるウィンドウで最初の枠の変化なら最後に WM_GETICON を送る。見えて活性の、題名の欄がありメニューの無いポップアップでクライアントの大きさが 0 のものへの SWP_NOZORDER は、WM_WINDOWPOSCHANGING (渡した値、後ろの窓 NULL)、WM_NCCALCSIZE (wParam 1)、WM_NCPAINT (1)、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (同じ値。既定の処理が WM_MOVE と WM_SIZE を送る) の順に送り、クライアントの全体を更新の領域に残して TRUE、最後のエラーは送り終えてから 0。置いた後に今と同じ長方形へもう一度置く SWP_NOZORDER は WM_WINDOWPOSCHANGING (同じ値) だけを送って TRUE、最後のエラーは変えない。@test(sake::guests swpmove::the_default_host_matches_windows) 隠れた重なるウィンドウへの SWP_NOZORDER|SWP_NOACTIVATE は MoveWindow と同じ。大きさ 0 の題名の欄のあるメニューの無いポップアップへの SWP_NOSIZE|SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW は、他に見えるウィンドウが無ければ、WM_WINDOWPOSCHANGING (渡した値)、WM_WINDOWPOSCHANGED (0x10001857) を送り、まだなら題名の欄のアイコンを尋ねて、活性にせずに見せる。もう見えていれば WM_WINDOWPOSCHANGING だけを送る。見えないゲストのクラスの子への HWND_TOP・HWND_BOTTOM と SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE は、WM_WINDOWPOSCHANGING を送り、並びが変わるなら替えて WM_WINDOWPOSCHANGED (0x181B、親のクライアントの左上からの位置) を送って TRUE。最後のエラーは変えない。隠れた題名の欄のある (メニューの無い) 重なるウィンドウを初めて置く SWP_NOZORDER | SWP_FRAMECHANGED は、WM_WINDOWPOSCHANGING (渡した値)、WM_NCCALCSIZE (wParam 1)、最後のエラーを 0 にして Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化、WM_WINDOWPOSCHANGED (SWP_NOREDRAW を足す) を送って TRUE。ウィンドウは隠れたまま活性になる。題名の欄がありメニューの無い大きさのあるポップアップは、画面の外で準備してから見せる四つの形 (体験版 47d8) も扱う: 隠れたものを画面の外へ置いて見せる HWND_NOTOPMOST と 0x559 は WM_WINDOWPOSCHANGED (0x10000D59) とまだなら WM_GETICON だけ、隠す 0x59B は WM_WINDOWPOSCHANGED (0x1D9B) だけ、今と同じ大きさの 0x10A は WM_WINDOWPOSCHANGING と他のアプリを前面に残す活性化 (もう活性なら WM_WINDOWPOSCHANGING だけ。活性で違う大きさなら続けて WM_NCCALCSIZE (0x190E) と WM_WINDOWPOSCHANGED (0x110A) を送り、左上を動かさずに大きさを変える)、HWND_TOP と 0x25 は WM_WINDOWPOSCHANGING、WM_NCCALCSIZE (0x1825)、WM_NCPAINT、WM_ERASEBKGND、WM_WINDOWPOSCHANGED (0x825) を送って動かす。どれも初めに最後のエラーを 0 にする。見えないダイアログの中のコントロールを SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER で同じ親の子の次に置くと TRUE で何も送らない。隠れた枠つきのウィンドウの枠を変える 0x37 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE) は、HWND_TOPMOST・HWND_NOTOPMOST・HWND_BOTTOM・HWND_TOP のどれでも、後ろの窓を渡した値のまま同じ枠を変える列を送って TRUE。@test(sake::guests swpnoz::the_default_host_matches_windows) 子の無いトップレベルの前面でない活性の見えるウィンドウを SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW (0x97) で隠すと、WM_WINDOWPOSCHANGING (旗 0x97)・WM_WINDOWPOSCHANGED (今の位置、旗 0x20001897) を送って TRUE、活性とフォーカスと最後のエラーは変えない。隠れたウィンドウは WM_WINDOWPOSCHANGING だけで TRUE。前面で活性の見えるフォーム (題名の欄があり、子もメニューも無い) への SWP_NOZORDER|SWP_NOACTIVATE と SWP_NOMOVE を足したものは、WM_WINDOWPOSCHANGING を送り、同じ長方形なら終わる。大きさが変われば WM_NCCALCSIZE (wParam 1)・WM_NCPAINT (描いてある所を除いた領域)・WM_ERASEBKGND・WM_WINDOWPOSCHANGED を送り、クライアントの絵を左上をそろえて運び、広がった所と待っていた領域を更新の領域にする。位置だけなら WM_NCCALCSIZE を送らず、待つ領域があるときだけ WM_NCPAINT と WM_ERASEBKGND を送る。変われば最後のエラーは 0。メニューの行と題名の欄のある隠れたポップアップへの HWND_NOTOPMOST と旗 0 は、最後のエラーを 0 にし、WM_WINDOWPOSCHANGING (渡した値) と、大きさが変われば WM_NCCALCSIZE (1) を送り、活性でなければ Z 順の WM_WINDOWPOSCHANGING と前面にしない活性化を送り、長方形が変われば WM_WINDOWPOSCHANGED (変わらないものの旗と SWP_NOREDRAW、活性のままなら SWP_NOZORDER) と WM_UAHINITMENU を送って TRUE。@test(sake::guests swpmenu::the_default_host_matches_windows) 同じプロセスの別のスレッドの、題名の欄のあるメニューの無い隠れた重なるウィンドウを HWND_NOTOPMOST と 0x43 で見せると、WM_WINDOWPOSCHANGING・WM_SYNCPAINT (4。既定の処理が WM_NCPAINT と WM_ERASEBKGND を送る)・WM_WINDOWPOSCHANGED (0x10001843) を持ち主のスレッドへ一つずつ送り、全ての答えの後に TRUE。活性にも前面にもしない。見えて前面なら WM_WINDOWPOSCHANGING だけ。最後のエラーは変えない。 隠れたまま活性のウィンドウを置き直す SWP_NOZORDER|SWP_FRAMECHANGED は、WM_WINDOWPOSCHANGING (0x24)、WM_NCCALCSIZE、WM_WINDOWPOSCHANGED だけを送り、最後のエラーを変えない。替わらない位置と大きさは旗に SWP_NOMOVE|SWP_NOCLIENTMOVE、SWP_NOSIZE|SWP_NOCLIENTSIZE を足す。"
+unsupported = ["User32Case::MissingWindow", "User32Case::VisibleWindow", "User32Case::FirstFrameChangeInProcess", "User32Case::OtherZOrder", "User32Case::OtherSetWindowPosFlags", "User32Case::VisibleOrFrameless", "User32Case::ForegroundOrActiveElsewhere", "User32Case::PosMoveHidden", "User32Case::PosMoveOtherStyle", "User32Case::PosMoveDrawnClient", "User32Case::PosMoveInactive", "User32Case::PosSameEmptyClient", "User32Case::MoveOtherStyle", "User32Case::MoveTracked", "User32Case::PlacedChild", "User32Case::QuietShowAmongVisible", "User32Case::QuietShowOtherStyle", "User32Case::QuietShowWithArea", "User32Case::ChildWindowPos", "User32Case::ChildInShownParent", "User32Case::HideUnmeasured", "User32Case::ReshapeInactive", "User32Case::ReshapeOtherStyle", "User32Case::ReshapeWithChildren", "User32Case::ReshapeBeforeIcons", "User32Case::ReshapeOverOwnWindow", "User32Case::ReshapeWithDc", "User32Case::ReframeShownClient", "User32Case::MoveVisibleOtherWindow", "User32Case::MoveVisibleInactive", "User32Case::ReplaceVisible", "User32Case::ReplaceOtherStyle", "User32Case::ActivateHiddenInPlace", "User32Case::HiddenPlaceMoves", "User32Case::OtherProcessWindow", "User32Case::AcrossOtherStyle", "User32Case::AcrossOtherForeground", "User32Case::SendToSendingThread", "User32Case::PosFrameSizedClient", "User32Case::PosFrameOtherStyle", "User32Case::PosFrameVisible", "User32Case::OffscreenOtherStage", "User32Case::OffscreenOtherWindow"]
+verified = ["sdlwindow.golden: (setpos: begin から setpos=0x00000001 まで)", "sdlwindow.golden: setpos, shown", "sysmenuthick.golden: setwindowpos.notopmost, setwindowpos.top, second.setwindowpos.notopmost, second.setwindowpos.top", "richedit.golden: order, order.next_is_ok", "swpmove.golden: (pos.call から rects まで)", "swpmove.golden: pos2, pos3", "toolpopup.golden: app.show, app.show.again", "flatsb.golden: place.move.same.size, place.again, place.size, place.move.size", "ownedtool.golden: second.top result, second.bottom result", "childlate.golden: second.top result, second.top.again result, second.bottom result", "swphide.golden: hide.call, hide, state", "formmove.golden: wide, tall, grow, shrink, mixed, move, move.back, move.grow, same, size, size.same, pending.move, pending.keep.move, pending.grow", "qlieform.golden: form.wide, form.tall, app.show, form.center, front, front.away, wide, wide.size, tall, tall.size, left, up, same", "qlieconf.golden: front result, move result, size result, bottom result, move.same result", "swpnoz.golden: frame.topmost, frame.notopmost, frame.bottom, frame.top", "swpmenu.golden: pos, same, move, size, back", "otherwin.golden: show, show.again, visible.after, foreground.after_show", "widewin.golden: (move.call から rects まで)", "bgiwin.golden: away, hide, size, size2, frame", "bgigrow.golden: grow, grow2, shrink, regrow, frame", "reframeshown.golden: clean.notopmost, clean.top, kept.notopmost, kept.drained, erased.top, erased.drained, first.frame result, first.top result, first.top.again result, first.top.framed result, first.top.under result, second.top result, second.frame result, second.frame.again result, first.top.alone result, shown.top result, shown.top.again result", "movequiet.golden: hidden.frame result, hidden.notopmost result, hidden.top result, visible.notopmost result, visible.top result", "restyle.golden: place, replace, moved, shifted, resized"]
 
 [[api]]
 module = "user32"
