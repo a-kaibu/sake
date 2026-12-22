@@ -477,6 +477,7 @@ cases! {
         UnmeasuredRichEditClass = "RichEdit20A のウィンドウの作成",
         UnmeasuredRichEditCreation = "測っていない様式・拡張の様式・作成の引数・文字 (空でないか NULL) の RichEdit の作成",
         UnmeasuredRichEditMessage = "測っていない RICHEDIT のメッセージ",
+        UnmeasuredQueueStatus = "測っていない種類の GetQueueStatus",
         UnmeasuredShutdownReason = "NULL か空か 256 語以上の、終了を止める理由",
         UnmeasuredStaticImage = "測っていない像の Static の STM_SETIMAGE・STM_GETIMAGE (ビットマップの他の種類・NULL・ビットマップでないハンドル・SS_CENTERIMAGE・枠のあるもの)",
         UnmeasuredStructCall = "測っていない構造の操作の呼び方",

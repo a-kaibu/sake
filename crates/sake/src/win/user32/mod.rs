@@ -59,6 +59,7 @@ pub use self::timers::{TIMER_MAXIMUM, TIMER_MINIMUM, Timer};
 mod queue;
 mod changes;
 pub(crate) mod msgwait;
+mod status;
 pub(crate) mod waited;
 pub(crate) mod filter;
 pub(crate) mod ghosting;
@@ -557,13 +558,14 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 49] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 50] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
     &shutdown::APIS,
     &sent::APIS,
     &msgwait::APIS,
+    &status::APIS,
     &api::APIS,
     &atoms::APIS,
     &caret::APIS,

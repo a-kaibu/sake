@@ -150,7 +150,7 @@ impl Queue {
     /// 繰り返しの数を足す。
     ///
     /// # 契約
-    /// - 後: 入力を積むか前の入力へ重ね、入力の種類の印 (キーは QS_KEY、マウスの動きは QS_MOUSEMOVE、ボタンとホイールは QS_MOUSEBUTTON、TrackMouseEvent の WM_MOUSELEAVE は投函なので QS_POSTMESSAGE・QS_ALLPOSTMESSAGE) を立てる @test(the_input_scenario_matches_windows)
+    /// - 後: 入力を積むか前の入力へ重ね、入力の種類の印 ([`bits`]) を立てる @test(the_input_scenario_matches_windows)
     /// - 変える: self.input, self.changes
     ///
     /// 篩型で絞らない: 入力はどの値でも (積むだけ)
@@ -171,12 +171,23 @@ impl Queue {
             }
             Some(_) | None => self.input.push_back(entry),
         }
-        self.changes.mark(match entry.kind {
-            Kind::Key { .. } => QS_KEY,
-            Kind::Mouse { button: None, .. } => QS_MOUSEMOVE,
-            Kind::Mouse { button: Some(_), .. } | Kind::Wheel { .. } => QS_MOUSEBUTTON,
-            Kind::Leave => QS_POSTMESSAGE | QS_ALLPOSTMESSAGE,
-        });
+        self.changes.mark(bits(entry.kind));
+    }
+
+    /// 列にある投函と入力の種類 (QS_*)。
+    ///
+    /// # 契約
+    /// - 後: 投函か WM_QUIT があれば QS_POSTMESSAGE・QS_ALLPOSTMESSAGE、入力は各々の種類の印の和 @test(sake::guests sendwait::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 印はどの値でも (重ねるだけ)
+    #[flux_rs::spec(fn(&Queue) -> u32)]
+    #[must_use]
+    pub fn present(&self) -> u32 {
+        let mut all = if self.posted.is_empty() && self.quit.is_none() { 0 } else { QS_POSTMESSAGE | QS_ALLPOSTMESSAGE };
+        for queued in &self.input {
+            all |= bits(queued.kind);
+        }
+        all
     }
 
     /// 通し番号 `serial` の入力を外す。
@@ -202,6 +213,22 @@ impl Queue {
     pub fn forget_window(&mut self, hwnd: u32) {
         self.posted.retain(|message| message.hwnd != hwnd);
         self.input.retain(|queued| queued.message.hwnd != hwnd);
+    }
+}
+
+/// 入力 `kind` が立てる印 (QS_*)。
+///
+/// # 契約
+/// - 後: キーは QS_KEY、マウスの動きは QS_MOUSEMOVE、ボタンとホイールは QS_MOUSEBUTTON、TrackMouseEvent の WM_MOUSELEAVE は投函なので QS_POSTMESSAGE・QS_ALLPOSTMESSAGE @test(the_input_scenario_matches_windows)
+///
+/// 篩型で絞らない: 種類ごとの決まった印
+#[flux_rs::spec(fn(Kind) -> u32)]
+const fn bits(kind: Kind) -> u32 {
+    match kind {
+        Kind::Key { .. } => QS_KEY,
+        Kind::Mouse { button: None, .. } => QS_MOUSEMOVE,
+        Kind::Mouse { button: Some(_), .. } | Kind::Wheel { .. } => QS_MOUSEBUTTON,
+        Kind::Leave => QS_POSTMESSAGE | QS_ALLPOSTMESSAGE,
     }
 }
 

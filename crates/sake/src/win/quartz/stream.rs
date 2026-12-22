@@ -67,8 +67,19 @@ pub(super) enum Progress<T> {
 /// 組を続けて渡す、要素ストリームの復号器。
 trait Decoder: Sized {
     /// 組 `payloads` で始まる流れの復号器。頭のヘッダがまだ揃わなければ [`Broken::Cut`]。
+    ///
+    /// # 契約
+    /// - 拒む: 頭のヘッダが揃わないか壊れていれば [`Broken`]
+    /// - 後: 渡した組から復号できる @test(facts_are_ready_when_both_headers_are)
+    #[flux_rs::spec(fn(&[Payload]) -> Result<Self, Broken>)]
     fn open(payloads: &[Payload]) -> Result<Self, Broken>;
+
     /// 続きの組を渡す。
+    ///
+    /// # 契約
+    /// - 後: 続きを復号できる @test(a_stream_in_pieces_gives_every_picture_and_sample)
+    /// - 変える: self
+    #[flux_rs::spec(fn(&mut Self, &Payload))]
     fn more(&mut self, payload: &Payload);
 }
 
@@ -233,7 +244,7 @@ enum Stage {
 #[derive(Clone, Debug)]
 pub(super) struct Stream {
     stage: Stage,
-    going: Flow,
+    going: Going,
 }
 
 /// 復号した絵と、見せる時刻。
@@ -245,7 +256,7 @@ struct Shown {
 
 /// 流れの初めからの復号の途中。
 #[derive(Clone, Debug)]
-struct Flow {
+struct Going {
     splitter: Splitter,
     video: Track<Video>,
     audio: Track<Audio>,
@@ -261,13 +272,13 @@ struct Flow {
     quiet: Option<Ticks>,
 }
 
-impl Default for Flow {
+impl Default for Going {
     /// 何も渡していない流れ。
     ///
     /// # 契約
     /// - 後: 絵も音も無い @test(a_stream_in_pieces_gives_every_picture_and_sample)
-    fn default() -> Flow {
-        Flow { splitter: Splitter::default(), video: Track::Waiting(Vec::new()), audio: Track::Waiting(Vec::new()), ended: false, lone_end: false, shown: None, ready: VecDeque::new(), quiet: None }
+    fn default() -> Going {
+        Going { splitter: Splitter::default(), video: Track::Waiting(Vec::new()), audio: Track::Waiting(Vec::new()), ended: false, lone_end: false, shown: None, ready: VecDeque::new(), quiet: None }
     }
 }
 
@@ -277,7 +288,7 @@ impl Default for Stream {
     /// # 契約
     /// - 後: 何も渡していない @test(facts_are_ready_when_both_headers_are)
     fn default() -> Stream {
-        Stream { stage: Stage::Examined(Heads::default()), going: Flow::default() }
+        Stream { stage: Stage::Examined(Heads::default()), going: Going::default() }
     }
 }
 
@@ -320,7 +331,7 @@ impl Stream {
     /// - 変える: self
     /// - 失敗: 変えうる self — 映像を渡した後で音を渡せない
     fn hand_over(&mut self) -> Result<(), Unplayable> {
-        let Flow { splitter, video, audio, lone_end, quiet, .. } = &mut self.going;
+        let Going { splitter, video, audio, lone_end, quiet, .. } = &mut self.going;
         let (pictures, sounds) = (splitter.take_video(), splitter.take_audio());
         let first = |payloads: &[Payload]| payloads.iter().find_map(|payload| payload.start);
         if let Stage::Examined(Heads { picture, sound, .. }) = &mut self.stage {
@@ -495,7 +506,7 @@ impl Stream {
         if let Stage::Examined(_) = self.stage {
             self.stage = Stage::Known(self.facts()?.ok_or(Unplayable::Untimed)?);
         }
-        self.going = Flow::default();
+        self.going = Going::default();
         Ok(())
     }
 

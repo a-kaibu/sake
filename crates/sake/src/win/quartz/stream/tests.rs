@@ -65,29 +65,45 @@ fn played(stream: &mut Stream, data: &[u8], part: usize) -> Result<Played, Unpla
     Ok(out)
 }
 
+/// 流れの中の組の、番号と中身の始まりと終わり。
+struct Packet {
+    id: u8,
+    from: usize,
+    to: usize,
+}
+
+/// 流れの、映像と音の組。
+fn packets(data: &[u8]) -> Vec<Packet> {
+    let mut found = Vec::new();
+    let mut at = 0;
+    while let Some(head) = data.get(at..at + 6).and_then(|head| <[u8; 6]>::try_from(head).ok()) {
+        let [_, _, _, id, high, low] = head;
+        let to = at + if id == 0xba { 12 } else { 6 + usize::from(u16::from_be_bytes([high, low])) };
+        if matches!(id, 0xc0 | 0xe0) {
+            found.push(Packet { id, from: at + 6, to });
+        }
+        at = to;
+    }
+    found
+}
+
 /// 種類 `id` の組の、書かれた時刻 (PTS だけ) を `by` だけ遅らせた流れ。
 fn later(data: &[u8], id: u8, by: u32) -> Vec<u8> {
     let mut out = data.to_vec();
-    let mut at = 0;
-    while let Some([0, 0, 1, kind, high, low, rest @ ..]) = out.get_mut(at..) {
-        if *kind == 0xba {
-            at += 12;
-            continue;
+    for packet in packets(data).into_iter().filter(|packet| packet.id == id) {
+        let body = out.get_mut(packet.from..packet.to).unwrap_or_default();
+        let stuffing = body.iter().take_while(|byte| **byte == 0xff).count();
+        let sized = if body.get(stuffing).is_some_and(|byte| byte >> 6 == 1) { 2 } else { 0 };
+        let Some([a, b, c, d, e]) = body.get_mut(stuffing + sized..).and_then(<[u8]>::first_chunk_mut::<5>) else { continue };
+        if matches!(*a >> 4, 2 | 3) {
+            let old = u32::from(*a >> 1 & 3) << 30 | u32::from(*b) << 22 | u32::from(*c >> 1) << 15 | u32::from(*d) << 7 | u32::from(*e >> 1);
+            // 32 ビットまでの時刻を 2・8・7・8・7 に分け、2・7・7 の後に印の 1 を置く。
+            let bits = |shift: u32, width: u32| {
+                let [low, ..] = ((old + by) >> shift & ((1 << width) - 1)).to_le_bytes();
+                low
+            };
+            (*a, *b, *c, *d, *e) = (*a & 0xf0 | bits(30, 2) << 1 | 1, bits(22, 8), bits(15, 7) << 1 | 1, bits(7, 8), bits(0, 7) << 1 | 1);
         }
-        let size = usize::from(u16::from_be_bytes([*high, *low]));
-        if *kind == id {
-            let stuffing = rest.iter().take_while(|byte| **byte == 0xff).count();
-            let sized = if rest.get(stuffing).is_some_and(|byte| byte >> 6 == 1) { 2 } else { 0 };
-            if let Some([a, b, c, d, e, ..]) = rest.get_mut(stuffing + sized..)
-                && matches!(*a >> 4, 2 | 3)
-            {
-                let old = u32::from(*a >> 1 & 3) << 30 | u32::from(*b) << 22 | u32::from(*c >> 1) << 15 | u32::from(*d) << 7 | u32::from(*e >> 1);
-                // 32 ビットまでの時刻を 2・8・7・8・7 に分け、2・7・7 の後に印の 1 を置く。
-                let bits = |shift: u32, width: u32| u8::try_from((old + by) >> shift & ((1 << width) - 1)).unwrap_or(0);
-                (*a, *b, *c, *d, *e) = (*a & 0xf0 | bits(30, 2) << 1 | 1, bits(22, 8), bits(15, 7) << 1 | 1, bits(7, 8), bits(0, 7) << 1 | 1);
-            }
-        }
-        at += 6 + size;
     }
     out
 }
@@ -157,8 +173,7 @@ fn a_stream_in_pieces_gives_every_picture_and_sample() -> Result<(), Unplayable>
 #[test]
 fn a_lone_end_code_does_not_end_the_pictures() -> Result<(), Unplayable> {
     let body = CLIP.strip_suffix(&[0, 0, 1, 0xb9]).unwrap_or(CLIP);
-    for (code, count, cut) in [(&[0, 0, 1, 0xb7][..], 43, true), (&[0, 0, 0, 1, 0xb7][..], 45, false)] {
-        let size = u8::try_from(code.len() + 1).unwrap_or(0);
+    for (size, code, count, cut) in [(5, &[0, 0, 1, 0xb7][..], 43, true), (6, &[0, 0, 0, 1, 0xb7][..], 45, false)] {
         let data = [body, &[0, 0, 1, 0xe0, 0, size, 0x0f], code].concat();
         let (mut stream, _) = examined(&data)?;
         let whole = played(&mut stream, &data, PART)?;
@@ -224,11 +239,9 @@ fn what_windows_was_not_asked_is_refused() -> Result<(), Unplayable> {
     }
     // システムヘッダにある音の組が、全て詰め物。
     let mut silent = CLIP.to_vec();
-    let mut at = 0;
-    while let Some([0, 0, 1, kind, high, low, ..]) = silent.get_mut(at..) {
-        at += if *kind == 0xba { 12 } else { 6 + usize::from(u16::from_be_bytes([*high, *low])) };
-        if *kind == 0xc0 {
-            *kind = 0xbe;
+    for packet in packets(CLIP).into_iter().filter(|packet| packet.id == 0xc0) {
+        if let Some(id) = silent.get_mut(packet.from - 3) {
+            *id = 0xbe;
         }
     }
     assert_eq!(fed(&silent), Err(Unplayable::Absent));

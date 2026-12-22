@@ -17,9 +17,10 @@ use super::postable::{PostTo, Posting, posting};
 use super::{Encoding, Message, TickCount, User};
 
 /// W 版のメッセージの関数。
-pub static APIS: [Api; 6] = [
+pub static APIS: [Api; 7] = [
     api!(User32, "SendMessageW", send_message_w),
     api!(User32, "PostMessageW", post_message_w),
+    api!(User32, "PostThreadMessageA", post_thread_message_a),
     api!(User32, "PostThreadMessageW", post_thread_message_w),
     api!(User32, "PeekMessageW", peek_message_w),
     api!(User32, "GetMessageW", get_message_w),
@@ -50,7 +51,31 @@ fn post_message_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Re
     post_message(ctx, (Encoding::Wide, "PostMessageW"), args)
 }
 
-/// `PostThreadMessageW(スレッドの番号, メッセージ, wParam, lParam)`。
+/// # 契約
+/// - 拒む: [`post_thread_message`] の拒むもの
+/// - 後: [`post_thread_message`] の A 版 @test(sake::guests sendwait::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn post_thread_message_a(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    post_thread_message(ctx, (Encoding::Ansi, "PostThreadMessageA"), args)
+}
+
+/// # 契約
+/// - 拒む: [`post_thread_message`] の拒むもの
+/// - 後: [`post_thread_message`] の W 版 @test(sake::guests msgwide::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn post_thread_message_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    post_thread_message(ctx, (Encoding::Wide, "PostThreadMessageW"), args)
+}
+
+/// 文字種 `encoding` の、名前 `api` の `PostThreadMessage(スレッドの番号, メッセージ, wParam, lParam)`。
 ///
 /// # 契約
 /// - 拒む: [`posting`] の拒むメッセージと積めないとしたメッセージ、呼んだスレッドの他の、列をまだ持たないスレッド (Windows で測っていない) なら `End`
@@ -59,18 +84,17 @@ fn post_message_w(ctx: &mut Ctx<'_, '_, User>, args: (u32, u32, u32, u32)) -> Re
 /// - 失敗: 変えうる ctx — 積んだ後で合図を送れずに止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
-fn post_thread_message_w(ctx: &mut Ctx<'_, '_, User>, (id, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
-    const API: &str = "PostThreadMessageW";
+#[flux_rs::spec(fn(&mut Ctx<User>, (Encoding, &str), (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn post_thread_message(ctx: &mut Ctx<'_, '_, User>, (encoding, api): (Encoding, &'static str), (id, message, wparam, lparam): (u32, u32, u32, u32)) -> Result<Reply, End> {
     let own = ctx.thread();
     let owner = ctx.core().threads.iter().find(|(_, state)| state.id == id).map(|(&thread, _)| thread);
     let Some(owner) = owner else { return ctx.fail(WinError::INVALID_THREAD_ID, FALSE) };
-    let wparam = match posting((Encoding::Wide, ctx.core().code_page), PostTo::Thread, message, wparam, lparam).map_err(|case| unsupported(API, case))? {
+    let wparam = match posting((encoding, ctx.core().code_page), PostTo::Thread, message, wparam, lparam).map_err(|case| unsupported(api, case))? {
         Posting::Queued { wparam } => wparam,
-        Posting::Dropped | Posting::Failed(_) => return Err(unsupported(API, User32Case::PostedThreadRefused)),
+        Posting::Dropped | Posting::Failed(_) => return Err(unsupported(api, User32Case::PostedThreadRefused)),
     };
     if owner != own && !ctx.dll().queues.contains(&owner) {
-        return Err(unsupported(API, User32Case::PostToThreadWithoutQueue));
+        return Err(unsupported(api, User32Case::PostToThreadWithoutQueue));
     }
     let time = TickCount::at(ctx.now());
     let pt = ctx.dll().desktop.cursor;

@@ -15,7 +15,7 @@
 
 use kome::{Deadline, Instant, Interruptible, ObjectId, ThreadId, WaitMode, WaitOutcome, WaitStart};
 
-use super::changes::{QS_ALLINPUT, QS_KEY, QS_PAINT, QS_POSTMESSAGE, QS_TIMER, Seen, newer};
+use super::changes::{QS_ALLINPUT, QS_KEY, QS_PAINT, QS_POSTMESSAGE, QS_SENDMESSAGE, QS_TIMER, Seen, newer};
 use super::User;
 use crate::end::{End, or_limit};
 use crate::guest::Va;
@@ -37,7 +37,7 @@ pub static APIS: [Api; 2] = [
 const API: &str = "MsgWaitForMultipleObjects";
 
 /// 測った待つ種類 (guest/msgwait.golden。0xFF は Inno Setup の起動役の待つ種類で ff.*)。
-const MEASURED_MASKS: [u32; 4] = [QS_ALLINPUT, QS_KEY, QS_POSTMESSAGE, QS_INNO];
+const MEASURED_MASKS: [u32; 6] = [QS_ALLINPUT, QS_KEY, QS_POSTMESSAGE, QS_INNO, QS_SENDMESSAGE, QS_SENDMESSAGE | QS_POSTMESSAGE];
 
 /// Inno Setup の起動役の待つ種類 (QS_ALLINPUT から QS_ALLPOSTMESSAGE と QS_RAWINPUT を除いたもの)。
 const QS_INNO: u32 = 0x00FF;

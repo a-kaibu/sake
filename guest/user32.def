@@ -111,6 +111,7 @@ GetOpenClipboardWindow@0
 GetParent@4
 GetPriorityClipboardFormat@8
 GetPropA@8
+GetQueueStatus@4
 GetScrollInfo@12
 GetSubMenu@8
 GetSysColor@4
@@ -172,6 +173,7 @@ PeekMessageW@20
 PostMessageA@16
 PostMessageW@16
 PostQuitMessage@4
+PostThreadMessageA@16
 PostThreadMessageW@16
 PtInRect@12
 RedrawWindow@16
