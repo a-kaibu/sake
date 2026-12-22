@@ -1,0 +1,5 @@
+LIBRARY msvfw32.dll
+EXPORTS
+DrawDibOpen@0
+DrawDibClose@4
+DrawDibDraw@52
