@@ -8,7 +8,6 @@
 #define HALF 0x3F000000u
 #define UNTOUCHED 0x11111111u
 
-static Registration registration;
 static ExceptionRecord seen;
 static DWORD first, second;
 static Color color;
@@ -53,6 +52,8 @@ static void source_null_other(void) {
 }
 
 static void run(const char *name, void (*body)(void)) {
+    /* 例外ハンドラの登録はスタックの上になければ、Windows はハンドラを呼ばない。 */
+    Registration registration;
     DWORD i, escaped;
     first = UNTOUCHED;
     second = UNTOUCHED;
