@@ -118,6 +118,8 @@ pub enum Dll {
     D3d9,
     /// d3d8.dll。
     D3d8,
+    /// Direct3D 12。
+    D3d12,
     /// 音の圧縮の管理。
     Msacm32,
     /// 端末のセッション。
@@ -142,7 +144,7 @@ pub enum Dll {
 
 impl Dll {
     /// 全ての DLL。
-    pub const ALL: [Dll; 49] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::D2d1, Dll::D3d11, Dll::D3d8, Dll::D3d9, Dll::D3dcompiler, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dwrite, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msimg32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Windowscodecs, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::X3daudio1_7, Dll::Xaudio2_8, Dll::Xaudio2_9, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
+    pub const ALL: [Dll; 50] = [Dll::Advapi32, Dll::Appcore, Dll::Avrt, Dll::Combase, Dll::Comctl32, Dll::D2d1, Dll::D3d11, Dll::D3d12, Dll::D3d8, Dll::D3d9, Dll::D3dcompiler, Dll::D3dx9, Dll::Ddraw, Dll::Dinput, Dll::Dinput8, Dll::Dsound, Dll::Dwrite, Dll::Dxgi, Dll::Gdi32, Dll::Gdiplus, Dll::Hid, Dll::Imm32, Dll::Kernel32, Dll::Mpr, Dll::Msacm32, Dll::Msimg32, Dll::Msvfw32, Dll::Ole32, Dll::Oleaut32, Dll::Psapi, Dll::Quartz, Dll::Sake, Dll::Shcore, Dll::Shell32, Dll::Shlwapi, Dll::User32, Dll::Usp10, Dll::Uxtheme, Dll::Version, Dll::Windowscodecs, Dll::Winhttp, Dll::Winmm, Dll::Ws2_32, Dll::Wtsapi32, Dll::X3daudio1_7, Dll::Xaudio2_8, Dll::Xaudio2_9, Dll::Xinput1_3, Dll::Xinput1_4, Dll::Xinput9_1_0];
 
     /// モジュールの名前 (小文字、拡張子なし)。
     ///
@@ -190,6 +192,7 @@ impl Dll {
             Dll::Usp10 => "usp10",
             Dll::D3d8 => "d3d8",
             Dll::D3d9 => "d3d9",
+            Dll::D3d12 => "d3d12",
             Dll::Msacm32 => "msacm32",
             Dll::Wtsapi32 => "wtsapi32",
             Dll::Uxtheme => "uxtheme",
@@ -252,6 +255,7 @@ impl Dll {
             Dll::Usp10 => &super::usp10::TABLES,
             Dll::D3d8 => &super::d3d8::TABLES,
             Dll::D3d9 => &super::d3d9::TABLES,
+            Dll::D3d12 => &super::d3d12::TABLES,
             Dll::Msacm32 => &super::msacm32::TABLES,
             Dll::Uxtheme => &super::uxtheme::TABLES,
             Dll::D2d1 => &super::d2d1::TABLES,
