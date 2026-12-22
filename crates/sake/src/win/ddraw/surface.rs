@@ -855,6 +855,23 @@ pub(super) fn add_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, attached
     Ok(Reply::Return(DD_OK))
 }
 
+/// 面 `this` に付いている面のうち、求めた性質 `asked` の初めの面。
+///
+/// # 契約
+/// - 拒む: 面でなければ `End`
+/// - 後: [`attachments`] の順で、[`Caps2::answers`] の初めの面。無ければ `None` @test(sake::guests ddrefs::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 番地や語はどの値でも (照らすだけ)
+#[flux_rs::spec(fn(&Ddraw, &str, u32, Caps2) -> Result<Option<u32>, End>)]
+fn answering(ddraw: &Ddraw, api: &'static str, this: u32, asked: Caps2) -> Result<Option<u32>, End> {
+    for at in attachments(ddraw, api, this)? {
+        if surface(ddraw, api, at)?.caps.answers(asked) {
+            return Ok(Some(at));
+        }
+    }
+    Ok(None)
+}
+
 /// # 契約
 /// - 拒む: 面でない、読み書きできない引数なら `End`
 /// - 後: [`attachments`] のうち、求めた性質の初めの面 ([`Caps2::answers`]) を、呼んだ版の
@@ -872,13 +889,7 @@ pub(super) fn get_attached_surface(ctx: &mut Ctx<'_, '_, Ddraw>, (this, caps, ou
         SurfaceVersion::Seventh => Caps2::read(&read_in(ctx, API, caps, Caps2::LEN)?)?,
         SurfaceVersion::First | SurfaceVersion::Second | SurfaceVersion::Third | SurfaceVersion::Fourth => Caps2 { caps: read_word(ctx, API, caps)?, ..Caps2::default() },
     };
-    let mut found = None;
-    for at in attachments(ctx.dll(), API, this)? {
-        if found.is_none() && surface(ctx.dll(), API, at)?.caps.answers(asked) {
-            found = Some(at);
-        }
-    }
-    let Some(found) = found else {
+    let Some(found) = answering(ctx.dll(), API, this, asked)? else {
         write_out(ctx, API, out, &0u32.to_le_bytes())?;
         return Ok(Reply::Return(DDERR_NOTFOUND));
     };

@@ -18,6 +18,9 @@
 //! - 借りた先を分ける match の腕の中で、同じ借りた先へ入れる (`match *slot { Some((seen, value)) if seen == *raw => value,
 //!   Some(_) | None => { .. *slot = Some((*raw, value)); value } }`): 同じく「error jumping to join point」で止まった (画素の行の
 //!   覚えた色、gdi32/draw/pixel.rs)。写した値を if で分け、入れるのは分けた後にする。
+//! - 繰り返しの中で、まだ無いことと `?` で抜ける呼び出しを `&&` でつなぎ、続けて同じ変数へ入れる
+//!   (`if found.is_none() && surface(..)?.answers(asked) { found = Some(at); }`): flux-infer の infer.rs の 506 行が
+//!   「impossible case reached」で止まった (付いた面を探す、ddraw/surface.rs)。探す関数に分け、見つけた所で返す。
 
 use crate::{Repo, Report};
 
@@ -157,6 +160,21 @@ fn filtered_flat_maps(lines: &[&str]) -> Vec<usize> {
     found
 }
 
+/// 繰り返しの中の `if 名前.is_none() && ..?.. {` の次の行で `名前 = Some(` と入れる所の行の位置。
+///
+/// # 契約
+/// - 後: 該当する行の位置 (0 から) の並び
+fn found_after_question(lines: &[&str]) -> Vec<usize> {
+    let mut found = Vec::new();
+    for (at, (line, next)) in lines.iter().zip(lines.iter().skip(1)).enumerate() {
+        let Some((name, rest)) = line.trim_start().strip_prefix("if ").and_then(|rest| rest.split_once(".is_none() && ")) else { continue };
+        if rest.contains(")?") && next.trim_start().starts_with(&format!("{name} = Some(")) {
+            found.push(at);
+        }
+    }
+    found
+}
+
 /// `text` に、この部品の扱う止まる形が無い。
 ///
 /// # 契約
@@ -167,6 +185,9 @@ pub(super) fn check(path: &str, lines: &[&str], report: &mut Report) {
         if let Some(why) = chained(line) {
             report.add(path, at.saturating_add(1), why);
         }
+    }
+    for at in found_after_question(lines) {
+        report.add(path, at.saturating_add(1), "まだ無いことと ? で抜ける呼び出しを && でつないで同じ変数へ入れると Flux が ICE で止まる (impossible case reached。探す関数に分け、見つけた所で返す)");
     }
     for at in filtered_flat_maps(lines) {
         report.add(path, at.saturating_add(1), "閉包の filter の後に閉包の flat_map を続けると Flux が ICE で止まる (for 文と if で書く)");
@@ -326,4 +347,12 @@ mod tests {
         assert_eq!(count(&REMEMBERED.replace("            *slot = Some((raw, raw));\n", "").replace("    }\n}\n", "    };\n    *slot = None;\n}\n")), 0);
         assert_eq!(count(&REMEMBERED.replace("*slot = Some", "*other = Some")), 0);
     }
+}
+
+/// 自己試験: 繰り返しの中で、まだ無いことと ? で抜ける呼び出しを && でつないで、同じ変数へ入れる (ddraw の付いた面を探す所の flux の失敗)。
+pub(super) fn searched(repo: &mut Repo) {
+    repo.append(
+        "crates/sake/src/win/ddraw/surface.rs",
+        "\nfn broken(ddraw: &Ddraw, all: &[u32]) -> Result<Option<u32>, End> {\n    let mut found = None;\n    for at in all {\n        if found.is_none() && surface(ddraw, \"\", *at)?.owns_backing {\n            found = Some(*at);\n        }\n    }\n    Ok(found)\n}\n",
+    );
 }
