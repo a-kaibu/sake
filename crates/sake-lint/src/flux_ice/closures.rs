@@ -1,9 +1,9 @@
 //! 閉包の中の型紙と、繰り返しを返す関数の、Flux が止まる形 (OpenGL の PR #234 で見つけたもの)。
 //!
-//! - 閉包の中の match の腕で、値を持つ列挙の中の列挙まで分ける (`Factor::Times(Of::Alpha) if ..`、
+//! - 閉包の中の match の腕で、値を持つ列挙の中の、中身の無い値の列挙まで分ける (`Factor::Times(Of::Alpha) if ..`、
 //!   `Factor::Times(which @ (Of::Source | Of::Held))`): flux-refineck の place_ty.rs が「index out of bounds: the len is 0」で
 //!   止まった (混ぜる係数、sake-gl の frame/blend.rs)。外を分けてから、中をもう一つの match か if で分ける。関数の本体に直に
-//!   書いたもの (sake-ssa の lift/sse.rs) は止まらない。
+//!   書いたもの (sake-ssa の lift/sse.rs) と、中の列挙の値にも中身があるもの (sake-wasm の tier/xmm.rs) は止まらない。
 //! - 引数を借りる繰り返しを返す関数の篩型の答えを `_` にする (`#[flux_rs::spec(fn(&[u8]) -> _)]` と
 //!   `-> impl Iterator<Item = Word> + '_`): flux-fhir-analysis の struct_compat.rs が「index out of bounds: the len is 2」で
 //!   止まった (画像の一行の要素、sake-gl の image.rs)。集めた並びを返す。
@@ -36,13 +36,13 @@ struct Shapes {
     lines: Vec<(Span, &'static str)>,
 }
 
-/// 列挙の値の名前 (`Of::Alpha`) があるか。
+/// 中身の無い列挙の値の名前 (`Of::Alpha`) の型紙があるか。
 #[derive(Default)]
 struct Variants(bool);
 
 impl<'ast> Visit<'ast> for Variants {
-    fn visit_path(&mut self, node: &'ast syn::Path) {
-        self.0 |= node.segments.len() >= 2;
+    fn visit_expr_path(&mut self, node: &'ast syn::ExprPath) {
+        self.0 |= node.path.segments.len() >= 2;
     }
 }
 
@@ -157,6 +157,7 @@ mod tests {
         assert_eq!(count(TIMES), 1);
         assert_eq!(count(&TIMES.replace("which @ (Of::Source | Of::Held)", "Of::Source")), 1);
         assert_eq!(count(&TIMES.replace("which @ (Of::Source | Of::Held)", "which")), 0);
+        assert_eq!(count(&TIMES.replace("which @ (Of::Source | Of::Held)", "Of::Lane { .. } | Of::Step(_)")), 0);
         assert_eq!(count(&TIMES.replace("let term = |factor: Factor| match", "let term = match")), 0);
     }
 

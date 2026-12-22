@@ -13592,7 +13592,7 @@ module = "opengl32"
 name = "glBitmap"
 contract = "立っているビットの画素をラスタの色で描き、ラスタの位置を動かす。負の大きさは GL_INVALID_VALUE。位置が使えなければ何もしない。描く所の無い画像は読まずに動かすだけ。読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
-verified = ["gldib.golden: bitmap", "glfault.golden: bitmap.null, bitmap.edge, bitmap.low"]
+verified = ["gldib.golden: bitmap", "glfault.golden: bitmap.null.escaped, bitmap.edge.escaped, bitmap.low.escaped"]
 
 [[api]]
 module = "opengl32"
@@ -13604,9 +13604,9 @@ verified = ["glset.golden: glBlendFunc(0x302,, glBlendFunc(0x308,, glBlendFunc(0
 [[api]]
 module = "opengl32"
 name = "glClear"
-contract = "ビットの選ぶ面を、はさみの内側だけ、書いてよいビットだけ消す。知らないビットは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
+contract = "ビットの選ぶ面を、はさみの内側だけ、書いてよいビットだけ消す。成分が 8 ビットより少ない面は、ディザを掛けて消す。知らないビットは GL_INVALID_VALUE。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
-verified = ["gldib.golden: clear, masked, clipped"]
+verified = ["gldib.golden: clear, masked, clipped, dithered", "gldither.golden: clear.off, clear.on, mask.on, masked"]
 
 [[api]]
 module = "opengl32"
@@ -13942,7 +13942,7 @@ module = "opengl32"
 name = "glDrawPixels"
 contract = "画像をラスタの位置に描く。知らない並びと型は GL_INVALID_ENUM、負の大きさは GL_INVALID_VALUE。位置が使えなければ何もしない。描く所の無い行と列は読まない。読めない番地は、その前の画素までを描いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
-verified = ["gldib.golden: drawn", "glfault.golden: draw.null, draw.edge, draw.split"]
+verified = ["gldib.golden: drawn", "glfault.golden: draw.null.escaped, draw.edge.escaped, draw.split.escaped"]
 
 [[api]]
 module = "opengl32"
@@ -14103,7 +14103,7 @@ module = "opengl32"
 name = "glGetPixelMapfv"
 contract = "画素の表の全ての値を単精度で書く。知らない名前は GL_INVALID_ENUM。書けない番地は、その前の値までを書いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
-verified = ["glfault.golden: get.null, get.edge"]
+verified = ["glfault.golden: get.null.escaped, get.edge.escaped"]
 
 [[api]]
 module = "opengl32"
@@ -14446,7 +14446,7 @@ module = "opengl32"
 name = "glPixelMapfv"
 contract = "名前と数を確かめ、画素の表を単精度の並びの値にする。知らない名前は GL_INVALID_ENUM、0 から 65536 の外の数と、番号で引く表の 2 の累乗でない数は GL_INVALID_VALUE。数が 0 なら 0 一つの表。終わりの値から読み、読めない番地は access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
-verified = ["glfault.golden: set.null, set.edge, set.empty"]
+verified = ["glfault.golden: set.null.escaped, set.edge.escaped, set.empty.escaped"]
 
 [[api]]
 module = "opengl32"
@@ -14558,7 +14558,7 @@ module = "opengl32"
 name = "glReadPixels"
 contract = "面の画素を画像の並びで書く。窓の外の画素は書かない。知らない並びと型は GL_INVALID_ENUM、負の大きさは GL_INVALID_VALUE、色の形式から番号を読むのは GL_INVALID_OPERATION。書けない番地は、その前の画素までを書いて access violation。今の文脈が無ければ何もしない。glBegin と glEnd の間は GL_INVALID_OPERATION で何も変えない。"
 unsupported = []
-verified = ["gldib.golden: read", "glfault.golden: read.null, read.edge, read.nothing, read.split"]
+verified = ["gldib.golden: read", "glfault.golden: read.null.escaped, read.edge.escaped, read.nothing.escaped, read.split.escaped"]
 
 [[api]]
 module = "opengl32"
@@ -14724,9 +14724,9 @@ verified = ["pixfmt.golden: get.window, get.null, get.not_dc, get.screen, get.me
 [[api]]
 module = "opengl32"
 name = "wglMakeCurrent"
-contract = "DC と文脈を呼び出したスレッドの今のものにする。NULL の文脈は今のものを外す。失敗は (消した DC を除いて) 今のものを外してから答える: 別のスレッドで使用中は ERROR_BUSY、形式の違いは ERROR_INVALID_PIXEL_FORMAT。"
+contract = "DC と文脈を呼び出したスレッドの今のものにし、ラスタの位置の縦を面の一番下へ戻す。NULL の文脈は今のものを外す。失敗は (消した DC を除いて) 今のものを外してから答える: 別のスレッドで使用中は ERROR_BUSY、形式の違いは ERROR_INVALID_PIXEL_FORMAT。"
 unsupported = ["Opengl32Case::ContextOfOtherSurface"]
-verified = ["wglctx.golden: current.none_at_start, current.dc_only, current.context_only, current.not_dc, current.not_context, current.window"]
+verified = ["glshare.golden: rebind.same, rebind.high, rebind.twice", "wglctx.golden: current.none_at_start, current.dc_only, current.context_only, current.not_dc, current.not_context, current.window"]
 
 [[api]]
 module = "opengl32"
