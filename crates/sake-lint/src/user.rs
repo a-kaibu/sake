@@ -293,5 +293,5 @@ fn live_window_dcs(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: GetDC がその時の長方形を写す。
 fn snapshot_dc(repo: &mut Repo) {
-    repo.edit("crates/sake/src/win/user32/paint.rs", |text| text.replacen("kept_dc(ctx, Hwnd(hwnd), None)?", "kept_dc(ctx, Hwnd(hwnd), Some(Region::rect(bounds)))?", 1));
+    repo.edit("crates/sake/src/win/user32/paint.rs", |text| text.replacen("kept_dc(ctx, API, Hwnd(hwnd), None)?", "kept_dc(ctx, API, Hwnd(hwnd), Some(Region::rect(bounds)))?", 1));
 }
