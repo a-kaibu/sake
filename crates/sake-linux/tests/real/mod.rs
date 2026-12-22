@@ -1,4 +1,4 @@
-//! この機械の Linux の上で実行ファイルを動かす道具 (tests/native.rs と tests/arm64.rs が使う)。
+//! この機械の Linux の上で実行ファイルを動かす道具 (tests/native/main.rs と tests/arm64.rs が使う)。
 
 use std::io::Write as _;
 use std::os::unix::fs::MetadataExt as _;
@@ -30,7 +30,7 @@ pub(crate) struct Ended {
 
 /// 機械ごとに違う上限を揃える。記述子の数は Linux の既定の 1024。スタックは Linux の既定で sake の値でもある 8 MiB (GitHub の機械は 16 MiB)。
 /// コアの上限 1 は、ファイルにもパイプの先の道具にもコアを渡さない、Linux が決めた値 (core(5))。
-const LIMITS: [&str; 3] = ["--stack=8388608:", "--core=1:", "--nofile=1024:"];
+pub(crate) const LIMITS: [&str; 3] = ["--stack=8388608:", "--core=1:", "--nofile=1024:"];
 
 /// `program` を、どの機械でも同じ条件 (上限・既定のシグナルの処理・無作為化なし・CPU `cpu` の名乗り) で起動する命令。
 /// 無視するシグナルは親から引き継ぐので (後ろで動かしたシェルは SIGINT を無視する)、既定に戻す。
@@ -40,18 +40,16 @@ pub(crate) fn fixed(cpu: &str, program: &str) -> Command {
     command
 }
 
-/// `program` を、引数 `arguments`、環境 `environment`、標準入力 `input` で終わりまで動かす。
-pub(crate) fn ended(cpu: &str, program: &str, arguments: &[&str], environment: &[(&str, &str)], input: &[u8]) -> Tried<Ended> {
-    let mut child = fixed(cpu, program)
-        .args(arguments)
+/// 使う人とグループ `owner` で走る命令 `command` を、環境 `environment`、標準入力 `input` で終わりまで動かす。
+pub(crate) fn watch(mut command: Command, owner: (u32, u32), environment: &[(&str, &str)], input: &[u8]) -> Tried<Ended> {
+    let mut child = command
         .env_clear()
         .envs(environment.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let own = std::fs::metadata("/proc/self")?;
-    let identity = Identity { user: own.uid(), group: own.gid(), process: child.id(), parent: std::process::id() };
+    let identity = Identity { user: owner.0, group: owner.1, process: child.id(), parent: std::process::id() };
     let mut stdin = child.stdin.take().ok_or("標準入力が無い")?;
     let output = std::thread::scope(|scope| {
         // 読まずに終わるゲストもあるので、書けなくてもよい。
@@ -64,6 +62,14 @@ pub(crate) fn ended(cpu: &str, program: &str, arguments: &[&str], environment: &
         (None, None) => Finish::Other(output.status.to_string()),
     };
     Ok(Ended { end, out: output.stdout, err: output.stderr, identity })
+}
+
+/// `program` を、引数 `arguments`、環境 `environment`、標準入力 `input` で終わりまで動かす。
+pub(crate) fn ended(cpu: &str, program: &str, arguments: &[&str], environment: &[(&str, &str)], input: &[u8]) -> Tried<Ended> {
+    let mut command = fixed(cpu, program);
+    command.args(arguments);
+    let own = std::fs::metadata("/proc/self")?;
+    watch(command, (own.uid(), own.gid()), environment, input)
 }
 
 /// guest/linux/<名前>.rs を、musl と標準ライブラリを静的に結合した `target` の実行ファイルにして `path` へ置き、その中身を返す。
