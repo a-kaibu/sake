@@ -26,8 +26,12 @@ pub(crate) const QS_POSTMESSAGE: u32 = 0x0008;
 pub(crate) const QS_TIMER: u32 = 0x0010;
 /// QS_PAINT: WM_PAINT。
 pub(crate) const QS_PAINT: u32 = 0x0020;
+/// QS_SENDMESSAGE: 別のスレッドから送られたメッセージ。
+pub(crate) const QS_SENDMESSAGE: u32 = 0x0040;
 /// QS_ALLPOSTMESSAGE: 投函したメッセージ (選び方に関わらない)。
 pub(crate) const QS_ALLPOSTMESSAGE: u32 = 0x0100;
+/// QS_RAWINPUT: 登録した機器の生の入力 (WM_INPUT)。
+pub(crate) const QS_RAWINPUT: u32 = 0x0400;
 /// QS_ALLINPUT: 全ての入力。
 pub(crate) const QS_ALLINPUT: u32 = 0x04FF;
 
@@ -104,6 +108,20 @@ impl Changes {
     #[flux_rs::spec(fn(&Changes, u32) -> u32)]
     pub const fn pending(&self, mask: u32) -> u32 {
         self.bits & mask
+    }
+
+    /// 印のうち `mask` と重なるものを消して返す (GetQueueStatus)。
+    ///
+    /// # 契約
+    /// - 後: 立っていた印と `mask` の共通の部分を返し、その印だけが消える @kani(user_changes_follow_the_peeks) @test(sake::guests rawmsg::the_default_host_matches_windows)
+    /// - 変える: self.bits
+    ///
+    /// 篩型で絞らない: 印はどの値でも
+    #[flux_rs::spec(fn(&mut Changes, u32) -> u32)]
+    pub const fn take(&mut self, mask: u32) -> u32 {
+        let found = self.bits & mask;
+        self.bits &= !mask;
+        found
     }
 
     /// 最後に確かめた時。

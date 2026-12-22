@@ -3,7 +3,9 @@
 cases! {
     /// comctl32 の、扱わない使い方。
     Comctl32Case, Comctl32 {
-        FlatWithoutVersion6 = "コモンコントロール版 6 を求める manifest の無い実行ファイルの平らなスクロールバー",
+        FlatOtherProperty = "版 5.82 の FlatSB_SetScrollProp の、様式 (WSB_PROP_VSTYLE・WSB_PROP_HSTYLE) と背景の色 (WSB_PROP_VBKGCOLOR・WSB_PROP_HBKGCOLOR) の他の番号",
+        FlatPositionBar = "FlatSB_GetScrollPos の SB_HORZ・SB_VERT の他",
+        FlatMessage = "版 5.82 の平らなスクロールバーのウィンドウへ送る、測っていないメッセージ (wParam 0 の WM_NCCALCSIZE など)",
         NullStream = "NULL の IStream からの ImageList_Read",
         NullSizeOut = "ImageList_GetIconSize の NULL の出力先",
         OtherListHead = "0x10FF・0x21・0x20 の他の印か、大きさか持てる数が 0 の画像の並びの見出し",

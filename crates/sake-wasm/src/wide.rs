@@ -26,6 +26,7 @@ use crate::body::Body;
 use crate::plan::{alloc_flags, inlined, order, reach, repeats, short_of};
 
 pub mod abi;
+pub mod adapter;
 pub mod arm64;
 pub mod dispatch;
 mod fast;

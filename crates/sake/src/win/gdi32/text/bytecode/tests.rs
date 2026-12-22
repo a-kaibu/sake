@@ -4,13 +4,11 @@ use super::{Axis, Code, Knot, Machine, Pair, Ppem, Program, between};
 use crate::win::gdi32::text::cleartype::{Dropout, Point};
 use crate::win::gdi32::text::sysface::FontFile;
 use crate::win::gdi32::text::ttf::OutlinePoint;
-use sake_testkit::machine_fonts;
+use sake_testkit::machine_font;
 
 /// msgothic.ttc。
 fn gothic() -> FontFile {
-    let fonts = machine_fonts().unwrap();
-    let (_, bytes) = fonts.iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
-    FontFile::parse(bytes).unwrap()
+    FontFile::parse(&machine_font("msgothic.ttc").unwrap()).unwrap()
 }
 
 /// 命令の無いフォントの、em が 64 単位で横 32・縦 64 画素の機械。CVT は 10 と -3。

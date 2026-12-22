@@ -71,7 +71,8 @@ pub enum SystemError {
 pub(in crate::win) fn load(fonts: &[MachineFont<'_>]) -> Result<Vec<FontFile>, End> {
     let mut files = Vec::new();
     for font in fonts {
-        files.push(FontFile::parse(font.bytes).ok_or_else(|| End::Unsupported(Unsupported::MachineFont(font.name.to_owned())))?);
+        let file = FontFile::parse(font.bytes).ok_or_else(|| End::Unsupported(Unsupported::MachineFont(font.name.to_owned())))?;
+        files.push(FontFile { machine: Some(font.name.to_owned()), ..file });
     }
     Ok(files)
 }
@@ -123,22 +124,51 @@ fn named(files: &[FontFile], want: &[u16]) -> Option<(usize, usize)> {
 pub(super) fn find(files: &[FontFile], face: &[u8], asked: Asked, code_page: CodePage) -> Option<SystemFace> {
     let name = face.split(|&byte| byte == 0).next().unwrap_or_default();
     let want: Vec<u16> = wide(name, code_page)?.into_iter().map(upper).collect();
-    let of = |(file, face): (usize, usize), choice| SystemFace { file, face, code_page, choice };
-    let target = |name: &str| named(files, &name.encode_utf16().collect::<Vec<u16>>());
+    if let Some(face) = held(files, &want, code_page) {
+        return Some(face);
+    }
     match code_page {
-        CodePage::Western => named(files, &want).map(|at| of(at, Choice::Named)),
+        CodePage::Western => None,
         CodePage::Japanese => {
-            if let Some((_, to)) = SUBSTITUTES_JAPANESE.iter().find(|(alias, _)| want.iter().copied().eq(alias.encode_utf16())) {
-                return target(to).map(|at| of(at, Choice::Substituted));
-            }
-            if let Some(at) = named(files, &want) {
-                return Some(of(at, Choice::Named));
-            }
             if charset(asked.charset, code_page) != Some(SHIFTJIS_CHARSET) || super::substitute::installed(&want) {
                 return None;
             }
-            target(super::substitute::stand_in(asked.pitch_and_family)?.name()).map(|at| of(at, Choice::Mapped))
+            let (file, face) = named(files, &units(super::substitute::stand_in(asked.pitch_and_family)?.name()))?;
+            Some(SystemFace { file, face, code_page, choice: Choice::Mapped })
         }
+    }
+}
+
+/// 名前の UTF-16。
+///
+/// # 契約
+/// - 後: `name` の UTF-16 @test(faces_are_found_by_every_spelling_of_their_name)
+///
+/// 篩型で絞らない: 名前はどの長さでも (写すだけ)
+#[flux_rs::spec(fn(&str) -> Vec<u16>)]
+fn units(name: &str) -> Vec<u16> {
+    name.encode_utf16().collect()
+}
+
+/// 大文字の UTF-16 の名前 `want` で選べる、受け取ったファイルの面 (機械に無い名前の代わりの面を除く)。
+///
+/// [`find`] が名前で面を選ぶのも、書体の列挙が一覧に出すかを決めるのも、この一つの答えによる (一覧に出した書体を選べば必ず面が有る)。
+///
+/// # 契約
+/// - 拒む: 932 の別名 ([`SUBSTITUTES_JAPANESE`]) でも、ファイルの面の綴り ([`named`]) でもなければ `None`
+/// - 後: 932 の別名は指す面、他は一致する面 @test(faces_are_found_by_every_spelling_of_their_name) @test(every_listed_face_is_found_by_its_name)
+///
+/// 篩型で絞らない: 名前はどの長さでも (比べるだけ)
+#[flux_rs::spec(fn(&[FontFile], &[u16], CodePage) -> Option<SystemFace>)]
+pub(super) fn held(files: &[FontFile], want: &[u16], code_page: CodePage) -> Option<SystemFace> {
+    let of = |(file, face): (usize, usize), choice| SystemFace { file, face, code_page, choice };
+    let alias = match code_page {
+        CodePage::Western => None,
+        CodePage::Japanese => SUBSTITUTES_JAPANESE.iter().find(|(alias, _)| want.iter().copied().eq(alias.encode_utf16())),
+    };
+    match alias {
+        Some((_, to)) => named(files, &units(to)).map(|at| of(at, Choice::Substituted)),
+        None => named(files, want).map(|at| of(at, Choice::Named)),
     }
 }
 
@@ -660,7 +690,7 @@ pub(super) fn hinted(ppem: u32, linear: u8) -> bool {
 ///
 /// 篩型で絞らない: 符号位置はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Face, u32) -> Option<u16>)]
-fn glyph_of(face: &Face, code: u32) -> Option<u16> {
+pub(in crate::win) fn glyph_of(face: &Face, code: u32) -> Option<u16> {
     let at = face.cmap.partition_point(|(have, _)| *have < code);
     match face.cmap.get(at) {
         Some((have, glyph)) if *have == code => Some(*glyph),

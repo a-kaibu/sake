@@ -15,9 +15,7 @@ fn the_coordinates_round_halves_up() {
 
 /// 濃さの数字の行の絵 (左端の画素の列 0 から、行 0 は基線の 21 行上)。
 fn picture(bold: bool) -> Vec<String> {
-    let fonts = sake_testkit::machine_fonts().unwrap();
-    let (_, bytes) = fonts.into_iter().find(|(name, _)| *name == "msgothic.ttc").unwrap();
-    let file = FontFile::parse(&bytes).unwrap();
+    let file = FontFile::parse(&sake_testkit::machine_font("msgothic.ttc").unwrap()).unwrap();
     let face = &file.faces[0];
     let (_, glyph) = face.cmap.iter().find(|(code, _)| *code == u32::from('あ')).unwrap();
     let image = image(&file.contours(face, *glyph).unwrap(), face.upm, |size| face.dropout(size), 24, bold).unwrap();

@@ -5,6 +5,8 @@
 //! 合図を 0 に戻す。古い体験版 (BGI) は、相対の期限で手動のタイマを設定し、警告可能な
 //! WaitForSingleObjectEx で待って一コマの時間を刻む (guest/waittimer.golden)。
 
+use std::num::NonZeroU64;
+
 use crate::win::cases::Kernel32Case;
 use kome::{Instant, SignalMode, SignalOp, SignalSpec, TimerId};
 
@@ -16,6 +18,7 @@ use crate::end::{End, or_limit};
 use crate::guest::Va;
 use crate::win::ctx::Ctx;
 use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::cycles::{Cycle, Pace};
 
 /// 待機可能タイマの関数。
 pub static APIS: [Api; 3] = [
@@ -36,6 +39,13 @@ pub struct WaitableTimer {
 
 /// 100 ナノ秒 (FILETIME と期限の単位) のナノ秒。
 const UNIT_NANOS: u64 = 100;
+
+/// 1 ミリ秒 (周期の単位) のナノ秒。
+const NANOS_PER_MILLI: u64 = 1_000_000;
+
+/// 周期が負だった。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Negative;
 
 /// 期限 `due` (100 ナノ秒単位。負なら今からの相対、0 以上なら 1601 年からの UTC の絶対) を、今の仮想時刻
 /// `now` と壁時計 `wall` (1601 年からの 100 ナノ秒) から仮想時刻にする。過ぎた絶対の期限は今。
@@ -70,6 +80,21 @@ pub(super) const fn due_nanos(wall: u64, due: i64) -> u64 {
 #[flux_rs::sig(fn(u32) -> SignalMode)]
 const fn timer_signal_mode(manual: u32) -> SignalMode {
     if manual != 0 { SignalMode::Keep } else { SignalMode::Consume }
+}
+
+/// SetWaitableTimer の周期 `period` (符号つき 32 ビットのミリ秒) のナノ秒。0 なら一度だけ。
+///
+/// # 契約
+/// - 拒む: 負なら `Err` (Windows 実機: guest/waitcycle.golden の negative)
+/// - 後: 0 なら `None`、正ならそのミリ秒のナノ秒 @kani(waitable_periods)
+///
+/// 篩型で絞らない: 周期はどの値でも (符号を確かめて掛けるだけ)
+#[flux_rs::sig(fn(u32) -> Result<Option<NonZeroU64>, Negative>)]
+fn cycle_period(period: u32) -> Result<Option<NonZeroU64>, Negative> {
+    if period.cast_signed() < 0 {
+        return Err(Negative);
+    }
+    Ok(NonZeroU64::new(u64::from(period).saturating_mul(NANOS_PER_MILLI)))
 }
 
 /// CancelWaitableTimer の答え: タイマが動いていたか (`armed`) によらず TRUE (Windows 実機: guest/waittimer.golden の
@@ -128,6 +153,7 @@ fn create_waitable_timer_a(ctx: &mut Ctx<'_, '_, Kernel32>, (security, manual, n
 /// - 失敗: 変えうる ctx — タイマを壊した後で合図を放す途中で止まる
 pub(in crate::win) fn release(ctx: &mut Ctx<'_, '_, Kernel32>, timer: WaitableTimer) -> Result<(), End> {
     let process = ctx.process();
+    ctx.parts().1.cycles.set(timer.timer, None);
     ctx.env().kernel.drop_timer(timer.timer)?;
     ctx.env().kernel.release_object(process, timer.object)?;
     Ok(())
@@ -147,14 +173,14 @@ fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
     pseudo(api, handle)?;
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Timer(timer)) => Ok(Some(timer)),
-        Some(Object::Key(_)) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => Ok(None),
+        Some(Object::Key(..) | Object::Desktop | Object::Station) => Err(unsupported(api, Kernel32Case::RegistryKeyHandle)),
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_)) | None => Ok(None),
     }
 }
 
 /// # 契約
-/// - 拒む: 周期、完了の手続き、復帰の指定なら `Unsupported`。期限を読めなければアクセス違反の返事
-/// - 後: 待機可能タイマなら合図を 0 に戻し、期限 ([`due_instant`]) 以後の最初の時計の割り込み ([`crate::win::winmm::timer::Periods::expiry`]) にタイマを合わせて (前の設定は外す) TRUE で、最後のエラーを 0 にする @test(sake::guests waittimer::the_default_host_matches_windows)。期限の列の席が取れなければ何も変えずに ERROR_NO_SYSTEM_RESOURCES で FALSE。タイマでないか無いハンドルなら ERROR_INVALID_HANDLE で FALSE
+/// - 拒む: 完了の手続き、復帰の指定なら `Unsupported`。期限を読めなければアクセス違反の返事
+/// - 後: 待機可能タイマなら合図を 0 に戻し、期限 ([`due_instant`]) 以後の最初の時計の割り込み ([`crate::win::winmm::timer::Periods::expiry`]) にタイマを合わせて (前の設定は外す)、周期が正ならその周期で繰り返し ([`crate::win::kernel32::cycles`]) @test(sake::guests waitcycle::the_default_host_matches_windows)、TRUE で、最後のエラーを 0 にする @test(sake::guests waittimer::the_default_host_matches_windows)。期限の列の席が取れなければ何も変えずに ERROR_NO_SYSTEM_RESOURCES で FALSE。負の周期なら (ハンドルより先に) ERROR_INVALID_PARAMETER、タイマでないか無いハンドルなら ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — タイマを合わせた後で合図を戻す途中か、最後のエラーを書く途中で止まる
 ///
@@ -162,26 +188,28 @@ fn timer_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32, Va, u32, u32, u32, u32)) -> Result<Reply, End>)]
 fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, routine, _argument, resume): (u32, Va, u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "SetWaitableTimer";
-    if period != 0 {
-        return Err(unsupported(API, Kernel32Case::WaitableTimerPeriod));
-    }
     if routine != 0 {
         return Err(unsupported(API, Kernel32Case::WaitableTimerRoutine));
     }
     if resume != 0 {
         return Err(unsupported(API, Kernel32Case::WaitableTimerResume));
     }
+    let Ok(period) = cycle_period(period) else { return ctx.fail(WinError::INVALID_PARAMETER, FALSE) };
     let Some(timer) = timer_of(ctx, API, handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
     let raw = match ctx.read_or_raise::<[u8; 8]>(due)? {
         Ok(raw) => i64::from_le_bytes(raw),
         Err(reply) => return Ok(reply),
     };
     let wall = ctx.env().host.wall().utc;
-    let expiry = ctx.core().periods.expiry(due_instant(ctx.now(), wall, raw));
+    let due = due_instant(ctx.now(), wall, raw);
+    let expiry = ctx.core().periods.expiry(due);
     let process = ctx.process();
     if or_limit(ctx.env().kernel.arm_timer(timer.timer, expiry, None))?.is_err() {
         return ctx.fail(WinError::NO_SYSTEM_RESOURCES, FALSE);
     }
+    let core = ctx.parts().1;
+    let interval = core.periods.interval_nanos();
+    core.cycles.set(timer.timer, period.map(|period| Cycle { process, object: timer.object, pace: Pace { due: due.nanos(), period, interval } }));
     ctx.env().kernel.signal(process, timer.object, SignalOp::Set(0))?;
     ctx.set_last_error(WinError::SUCCESS)?;
     Ok(Reply::Return(TRUE))
@@ -189,7 +217,7 @@ fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, rou
 
 /// # 契約
 /// - 拒む: 疑似ハンドルかレジストリのキーなら `Unsupported`
-/// - 後: 待機可能タイマならタイマを止めて (合図はそのまま) TRUE。最後のエラーは変えない @test(sake::guests waittimer::the_default_host_matches_windows)。タイマでないか無いハンドルなら ERROR_INVALID_HANDLE で FALSE
+/// - 後: 待機可能タイマならタイマを (周期の繰り返しも) 止めて (合図はそのまま) TRUE。最後のエラーは変えない @test(sake::guests waittimer::the_default_host_matches_windows)。タイマでないか無いハンドルなら ERROR_INVALID_HANDLE で FALSE
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -197,6 +225,7 @@ fn set_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, due, period, rou
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn cancel_waitable_timer(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Reply, End> {
     let Some(timer) = timer_of(ctx, "CancelWaitableTimer", handle)? else { return ctx.fail(WinError::INVALID_HANDLE, FALSE) };
+    ctx.parts().1.cycles.set(timer.timer, None);
     let armed = ctx.env().kernel.disarm_timer(timer.timer)?;
     Ok(Reply::Return(cancel_reply(armed)))
 }

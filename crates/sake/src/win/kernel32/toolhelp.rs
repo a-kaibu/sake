@@ -223,7 +223,7 @@ fn answer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle: Handle, en
     };
     let key = match ctx.core().handles.get(handle) {
         Some(Object::Snapshot(key)) => Some(key),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Section(..) | Object::Key(_) | Object::Change(_)) | None => None,
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Change(_) | Object::Port(_) | Object::Socket(_) | Object::Section(..) | Object::Key(..) | Object::Desktop | Object::Station) | None => None,
     };
     let key = match checked(size, key) {
         Checked::Read(key) => key,

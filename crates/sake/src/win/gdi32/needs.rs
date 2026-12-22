@@ -48,10 +48,11 @@ pub(super) fn release_dib_bits(ctx: &mut Ctx<'_, '_, Gdi>, base: Va) -> Result<(
 ///
 /// 見えないウィンドウ、クライアントの大きさが 0 のウィンドウ、壊した後も残るクラスの DC の指すウィンドウは、描けるところの無い
 /// [`Layout::EMPTY`] (Windows 実機 guest/classdc.golden: 隠れたウィンドウの DC の GetClipBox は NULLREGION と空の矩形)。
+/// 様式の書き換えで隠した直後だけは、前に得た DC でまだ描ける (guest/restyle.golden)。
 ///
 /// # 契約
 /// - 拒む: 残るクラスの DC の他に、壊したウィンドウを指す DC なら `End` (内部の不変条件の違反)
-/// - 後: 見えるウィンドウのクライアントの面の並び。上の場合は空の並び @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
+/// - 後: 見えるウィンドウと、様式の書き換えで隠して DC の範囲を作り直していないウィンドウの、クライアントの面の並び。上の場合は空の並び @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests classdc::the_default_host_matches_windows) @test(sake::guests widewin::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout, End> {
@@ -59,7 +60,7 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
     let Some(window) = user.window(hwnd.0) else {
         return if user.dcs.aims_at(hwnd) { Ok(Layout::EMPTY) } else { Err(state("DC のウィンドウが無い")) };
     };
-    Ok(if crate::win::user32::family::shown(user, hwnd) { window.layout().unwrap_or(Layout::EMPTY) } else { Layout::EMPTY })
+    Ok(if user.style_hidden.drawable(hwnd) || crate::win::user32::family::shown(user, hwnd) { window.layout().unwrap_or(Layout::EMPTY) } else { Layout::EMPTY })
 }
 
 /// ウィンドウ `hwnd` の面の `range` のバイト。まだ描いていない面は 0。子のウィンドウの面は一番上の親の面の一部。
@@ -67,14 +68,14 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
 /// - 後: 面の範囲のバイトの写し (面の外は 0)。子はいちばん上の親の面の中の写し @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
-/// - 変える: なし
-/// - 失敗: 何も変えない
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 溜めた描く命令を塗るために書き換えられる形で借りる。見える画素は変えない
 ///
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn(&Ctx<Gdi>, Hwnd, Range<usize>) -> Result<Vec<u8>, End>)]
-pub(super) fn read_window(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize>) -> Result<Vec<u8>, End> {
-    let pixels = ctx.view().user32.pixels(hwnd).ok_or(state("DC のウィンドウが無い"))?;
-    Ok(pixels.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec))
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, Hwnd, Range<usize>) -> Result<Vec<u8>, End>)]
+pub(super) fn read_window(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize>) -> Result<Vec<u8>, End> {
+    let (win, _) = ctx.whole();
+    win.user32.pixels_in(hwnd, range).ok_or(state("DC のウィンドウが無い"))
 }
 
 /// ウィンドウ `hwnd` の面をクライアントの大きさにして、`draw` で書き、書けたら描いた印を付ける。
@@ -93,17 +94,19 @@ pub(super) fn draw_window<F: FnOnce(&mut Vec<u8>) -> Result<(), End>>(ctx: &mut 
     win.user32.draw(hwnd, draw).ok_or(state("DC のウィンドウが無い"))?
 }
 
-/// ウィンドウ `hwnd` の面を `draw` で書き換え、書けた (真を返した) ときだけ描いた印を付ける。
+/// ウィンドウ `hwnd` のクライアントの行ごとに、面の画素を `draw` に直に書かせ、描いた印を付ける (子の写しを作って戻さない)。
 ///
 /// # 契約
-/// - 後: ウィンドウがあり `draw` が真なら描いた印を付けて真、それ以外は偽 (画素は変えず、面をクライアントの大きさにするだけ)。子はいちばん上の親の面の中の写しに書いて戻す @test(sake::guests gdistretch::the_default_host_matches_windows)
+/// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
+/// - 後: 面の中に見えるクライアントの行ごとに、行・初めの列・画素の並びで `draw` を呼び、描いた印を付けた @test(sake::guests gdistretch::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
+/// - 失敗: 変えうる ctx — ウィンドウの表を借りるだけで、面は変えない
 ///
-/// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
-#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, F) -> bool)]
-pub(super) fn try_draw_window<F: FnOnce(&mut Vec<u8>) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: F) -> bool {
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, F) -> Result<(), End>)]
+pub(super) fn cover_window<F: FnMut(usize, usize, &mut [u8])>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: F) -> Result<(), End> {
     let (win, _) = ctx.whole();
-    win.user32.draw(hwnd, |pixels| if draw(pixels) { Ok(()) } else { Err(()) }) == Some(Ok(()))
+    win.user32.cover(hwnd, draw).ok_or(state("DC のウィンドウが無い"))
 }
 
 /// ファイルのフォントの関数 `api` の名前の引数 `name` (`chars` の文字) を読み、kernel32 の今のディレクトリから記憶域の道筋にする。

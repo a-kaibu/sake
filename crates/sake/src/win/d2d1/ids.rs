@@ -1,7 +1,7 @@
 //! Direct2D のインターフェイスの番号 (IID) と、オブジェクトの種類ごとの照会 (QueryInterface) の答え。
 //!
-//! 全て Windows 実機 (guest/d2dfact.golden の <オブジェクト>.<インターフェイス> の行) で測った。答えるインターフェイスのポインタは、
-//! 工場の ID2D1Multithread の他は、オブジェクトに一つだけ。
+//! 全て Windows 実機 (guest/d2dfact.golden と、guest/d2dtarget.golden・d2dbrush.golden・d2dbitmap.golden の <オブジェクト>.<インターフェイス> の行) で測った。答えるインターフェイスのポインタは、
+//! 工場の ID2D1Multithread と、描画先の ID2D1DeviceContext・ID2D1GdiInteropRenderTarget の他は、オブジェクトに一つだけ。
 
 use crate::win::cases::D2d1Case;
 use crate::win::ole32::com::{IID_IUNKNOWN, guid};
@@ -63,6 +63,34 @@ const TRANSFORMED: [u8; 16] = first(0x2CD9_06BB);
 const TESSELLATION_SINK: [u8; 16] = first(0x2CD9_06C1);
 /// IID_ID2D1Mesh。
 const MESH: [u8; 16] = first(0x2CD9_06C2);
+/// IID_ID2D1BitmapRenderTarget。
+const BITMAP_TARGET: [u8; 16] = first(0x2CD9_0695);
+/// IID_ID2D1HwndRenderTarget。
+const WINDOW_TARGET: [u8; 16] = first(0x2CD9_0698);
+/// IID_ID2D1Layer。
+const LAYER: [u8; 16] = first(0x2CD9_069B);
+/// IID_ID2D1GradientStopCollection。
+const STOPS: [u8; 16] = first(0x2CD9_06A7);
+/// IID_ID2D1Brush。
+const BRUSH: [u8; 16] = first(0x2CD9_06A8);
+/// IID_ID2D1SolidColorBrush。
+const SOLID: [u8; 16] = first(0x2CD9_06A9);
+/// IID_ID2D1BitmapBrush。
+const BITMAP_BRUSH: [u8; 16] = first(0x2CD9_06AA);
+/// IID_ID2D1LinearGradientBrush。
+const LINEAR: [u8; 16] = first(0x2CD9_06AB);
+/// IID_ID2D1RadialGradientBrush。
+const RADIAL: [u8; 16] = first(0x2CD9_06AC);
+/// IID_ID2D1Bitmap。
+const BITMAP: [u8; 16] = guid(0xA229_6057, 0xEA42, 0x4099, [0x98, 0x3B, 0x53, 0x9F, 0xB6, 0x50, 0x54, 0x26]);
+/// IID_ID2D1Bitmap1。
+const BITMAP1: [u8; 16] = guid(0xA898_A84C, 0x3873, 0x4588, [0xB0, 0x8B, 0xEB, 0xBF, 0x97, 0x8D, 0xF0, 0x41]);
+/// IID_ID2D1DCRenderTarget。
+const DC_TARGET: [u8; 16] = guid(0x1C51_BC64, 0xDE61, 0x46FD, [0x98, 0x99, 0x63, 0xA5, 0xD8, 0xF0, 0x39, 0x50]);
+/// IID_ID2D1DeviceContext。
+pub(super) const CONTEXT: [u8; 16] = guid(0xE8F7_FE7A, 0x191C, 0x466D, [0xAD, 0x95, 0x97, 0x56, 0x78, 0xBD, 0xA9, 0x98]);
+/// IID_ID2D1GdiInteropRenderTarget。
+pub(super) const INTEROP: [u8; 16] = guid(0xE0DB_51C3, 0x6F77, 0x4BAE, [0xB3, 0xD5, 0xE4, 0x75, 0x09, 0xB3, 0x58, 0x38]);
 /// どのインターフェイスの番号でもない、測った IID。
 const NOTHING: [u8; 16] = guid(0x1234_5678, 0x5678, 0x1234, [0x78, 0x56, 0x34, 0x12, 0x78, 0x56, 0x34, 0x12]);
 
@@ -70,6 +98,11 @@ const NOTHING: [u8; 16] = guid(0x1234_5678, 0x5678, 0x1234, [0x78, 0x56, 0x34, 0
 pub(super) const MEASURED: [[u8; 16]; 25] = [
     IID_IUNKNOWN, FACTORY, FACTORY1, FACTORY2, PATH1, STROKE1, BLOCK1, MULTITHREAD, RESOURCE, IMAGE, STROKE, SIMPLIFIED_SINK, SINK, TESSELLATION_SINK, GEOMETRY, RECTANGLE, ROUNDED,
     ELLIPSE, PATH, GROUP, TRANSFORMED, MESH, TARGET, BLOCK, NOTHING,
+];
+
+/// 描画先と、描画先の作った物だけで測った IID。
+pub(super) const DEVICE_MEASURED: [[u8; 16]; 14] = [
+    BITMAP_TARGET, WINDOW_TARGET, LAYER, STOPS, BRUSH, SOLID, BITMAP_BRUSH, LINEAR, RADIAL, BITMAP, BITMAP1, DC_TARGET, CONTEXT, INTEROP,
 ];
 
 /// 照会に答えるオブジェクトの種類。
@@ -96,6 +129,41 @@ pub(super) enum Class {
     Stroke,
     /// 描画の状態。
     Block,
+    /// 装置。
+    Device,
+    /// ウィンドウの描画先。
+    WindowTarget,
+    /// 合わせた描画先。
+    BitmapTarget,
+    /// ビットマップ。
+    Bitmap,
+    /// 単色のブラシ。
+    Solid,
+    /// 線形グラデーションのブラシ。
+    Linear,
+    /// 色の並び。
+    Stops,
+}
+
+impl Class {
+    /// 描画先か、描画先の作った物か。
+    ///
+    /// # 契約
+    /// - 後: 工場の直に作る物の他は `true` @kani(d2d_interfaces)
+    const fn belongs_to_device(self) -> bool {
+        match self {
+            Class::Device | Class::WindowTarget | Class::BitmapTarget | Class::Bitmap | Class::Solid | Class::Linear | Class::Stops => true,
+            Class::Factory | Class::Rectangle | Class::Rounded | Class::Ellipse | Class::Group | Class::Transformed | Class::Path | Class::Sink | Class::Stroke | Class::Block => false,
+        }
+    }
+
+    /// 描画先か。
+    ///
+    /// # 契約
+    /// - 後: ウィンドウの描画先と、合わせた描画先は `true` @kani(d2d_interfaces)
+    pub(super) const fn is_target(self) -> bool {
+        matches!(self, Class::WindowTarget | Class::BitmapTarget)
+    }
 }
 
 /// オブジェクトのポインタの種類。
@@ -105,6 +173,10 @@ pub(super) enum Face {
     Main,
     /// 工場の ID2D1Multithread。
     Multithread,
+    /// 描画先の ID2D1DeviceContext。
+    Context,
+    /// 描画先の ID2D1GdiInteropRenderTarget。
+    Interop,
 }
 
 /// 照会の答え。
@@ -133,6 +205,14 @@ pub(super) const fn answered(class: Class) -> &'static [[u8; 16]] {
         Class::Sink => &[SIMPLIFIED_SINK, SINK],
         Class::Stroke => &[RESOURCE, STROKE, STROKE1],
         Class::Block => &[RESOURCE, BLOCK, BLOCK1],
+        // 装置のポインタはゲストに渡さない。
+        Class::Device => &[],
+        Class::WindowTarget => &[RESOURCE, TARGET, WINDOW_TARGET],
+        Class::BitmapTarget => &[RESOURCE, TARGET, BITMAP_TARGET],
+        Class::Bitmap => &[RESOURCE, IMAGE, BITMAP, BITMAP1],
+        Class::Solid => &[RESOURCE, BRUSH, SOLID],
+        Class::Linear => &[RESOURCE, BRUSH, LINEAR],
+        Class::Stops => &[RESOURCE, STOPS],
     }
 }
 
@@ -140,7 +220,7 @@ pub(super) const fn answered(class: Class) -> &'static [[u8; 16]] {
 ///
 /// # 契約
 /// - 拒む: 測っていない IID は `UnmeasuredInterface` (実機のオブジェクトは新しい版のインターフェイスも持つ)
-/// - 後: IUnknown と、その種類のインターフェイスとその親は `Main`、工場の ID2D1Multithread は `Multithread`、測った他の IID は `Refused` @kani(d2d_interfaces) @test(sake::guests d2dfact::the_default_host_matches_windows)
+/// - 後: IUnknown と、その種類のインターフェイスとその親は `Main`、工場の ID2D1Multithread は `Multithread`、描画先の ID2D1DeviceContext は `Context`、ID2D1GdiInteropRenderTarget は `Interop`、測った他の IID は `Refused` @kani(d2d_interfaces) @test(sake::guests d2dfact::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: IID はどのバイト列でも (比べるだけ)
 #[flux_rs::spec(fn(Class, [u8; 16]) -> Result<Wanted, D2d1Case>)]
@@ -151,5 +231,11 @@ pub(super) fn wanted(class: Class, iid: [u8; 16]) -> Result<Wanted, D2d1Case> {
     if iid == MULTITHREAD && class == Class::Factory {
         return Ok(Wanted::Face(Face::Multithread));
     }
-    if MEASURED.contains(&iid) { Ok(Wanted::Refused) } else { Err(D2d1Case::UnmeasuredInterface) }
+    if class.is_target() && iid == CONTEXT {
+        return Ok(Wanted::Face(Face::Context));
+    }
+    if class.is_target() && iid == INTEROP {
+        return Ok(Wanted::Face(Face::Interop));
+    }
+    if MEASURED.contains(&iid) || (class.belongs_to_device() && DEVICE_MEASURED.contains(&iid)) { Ok(Wanted::Refused) } else { Err(D2d1Case::UnmeasuredInterface) }
 }

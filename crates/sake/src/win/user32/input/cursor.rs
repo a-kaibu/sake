@@ -1,6 +1,5 @@
 //! カーソルの位置と囲いの API (SetCursorPos・GetCursorPos・GetCursorInfo・ClipCursor)。
 
-use super::Point;
 use crate::end::End;
 use crate::guest::{Va, le_bytes};
 use crate::win::abi::{self, Guest};
@@ -10,38 +9,21 @@ use crate::win::ctx::Ctx;
 use crate::win::error::WinError;
 use crate::win::user32::User;
 use crate::win::user32::cursor::Hcursor;
-use crate::win::{Env, Reply};
+use crate::win::Reply;
 
 /// # 契約
-/// - 拒む: アプリのウィンドウの上で位置の変わらない呼び出しなら `End`
-/// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かして WM_MOUSEMOVE を積み、TRUE を返す
+/// - 拒む: [`super::late::place`] の拒むもの
+/// - 後: カーソルを動かし、下にウィンドウがあれば (位置が変わらなくても) 後で WM_MOUSEMOVE を積むことにして ([`super::late`])、TRUE を返す @test(sake::guests rawmsg::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — カーソルを動かす途中で止まる
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32, u32)) -> Result<Reply, End>)]
 pub(in crate::win::user32) fn set_cursor_pos(ctx: &mut Ctx<'_, '_, User>, (x, y): (u32, u32)) -> Result<Reply, End> {
+    let (x, y) = (x.cast_signed(), y.cast_signed());
     let (user, _, env) = ctx.parts();
-    place_cursor(user, env, "SetCursorPos", Point { x: x.cast_signed(), y: y.cast_signed() })?;
+    super::late::place(user, env, x, y)?;
     Ok(Reply::Return(TRUE))
-}
-
-/// カーソルを `at` へ置く。`api` は止まるときの関数の名前。
-///
-/// # 契約
-/// - 拒む: アプリのウィンドウの上で位置が変わらなければ `api` の `End`
-/// - 後: 位置が同じで下にウィンドウが無ければ何もしない。他はカーソルを動かして WM_MOUSEMOVE を積む @test(the_input_scenario_matches_windows)
-/// - 変える: user, env
-/// - 失敗: 変えうる user, env — カーソルを動かす途中で止まる
-///
-/// 篩型で絞らない: 位置はどの値でも (画面の内へ収める)
-#[flux_rs::spec(fn(&mut User, &mut Env, &str, Point) -> Result<(), End>)]
-pub(in crate::win) fn place_cursor(user: &mut User, env: &mut Env<'_>, api: &'static str, at: Point) -> Result<(), End> {
-    if user.desktop.cursor == at {
-        // 下にこのアプリのウィンドウが無ければ、WM_MOUSEMOVE を作るかに関わらず何も届かない。
-        return if user.window_at(at).is_none() { Ok(()) } else { Err(unsupported(api, User32Case::SetCursorPosSameSpot)) };
-    }
-    super::move_cursor(user, env, at.x, at.y)
 }
 
 /// # 契約

@@ -1,0 +1,645 @@
+//! 文脈に結び付けた物: 描く先・シェーダの資源・状態・シェーダ・頂点の並び。
+//!
+//! 実機 (guest/d3d11use.golden): 結び付けは見せる参照の数を変えず (内の参照で生かす)、Get は見せる参照を一つ増やす。
+//! 同じ番を描く先とシェーダの資源の両方には結び付けない: 描く先にするとシェーダの口から外し、描く先を見る見え方は口に入らない。
+
+use std::collections::BTreeMap;
+
+use super::Kind as Child;
+use super::dxbc::Stage;
+use super::view::{Role, View};
+use crate::end::End;
+use crate::guest::Va;
+use crate::win::Reply;
+use crate::win::abi::{self, Guest};
+use crate::win::api::unsupported;
+use crate::win::cases::D3d11Case;
+use crate::win::ctx::Ctx;
+use crate::win::dxgi::Dxgi;
+use crate::win::dxgi::object::{Face, Id, Kind, face, let_go, put};
+use crate::win::state;
+
+/// 描く先の口の数 (D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT)。
+const TARGETS: u32 = 8;
+/// シェーダの段ごとの資源の口の数 (D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT)。
+const RESOURCES: u32 = 128;
+/// 1.0。
+const ONE: u32 = 0x3F80_0000;
+
+/// 口。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(in crate::win) enum Slot {
+    /// 描く先。
+    Target(u32),
+    /// 深さとステンシル。
+    Depth,
+    /// 混ぜ方。
+    Blend,
+    /// 深さとステンシルの試し方。
+    DepthState,
+    /// シェーダの資源。
+    Resource(Stage, u32),
+    /// シェーダ。
+    Shader(Stage),
+    /// 頂点の並び。
+    Layout,
+    /// 定数のバッファ。
+    Constants(Stage, u32),
+    /// 標本の取り方。
+    Sampler(Stage, u32),
+    /// 頂点のバッファ。
+    Vertex(u32),
+    /// 番号のバッファ。
+    Index,
+    /// 塗り方。
+    Raster,
+    /// 流し出す先のバッファ。
+    Stream(u32),
+    /// 描くかを決める条件。
+    Condition,
+}
+
+/// 文脈の状態。
+#[derive(Debug)]
+pub(in crate::win) struct Pipeline {
+    /// 口に結び付けた物 (内の参照を一つずつ持つ)。
+    bound: BTreeMap<Slot, Id>,
+    /// 描く範囲 (D3D11_VIEWPORT の語)。
+    pub(super) viewports: Vec<[u32; 6]>,
+    /// 切り抜き (D3D11_RECT の語)。
+    pub(super) scissors: Vec<[u32; 4]>,
+    /// 混ぜる係数 (float の語)。
+    pub(super) factor: [u32; 4],
+    /// 標本の覆い。
+    pub(super) mask: u32,
+    /// ステンシルの基準。
+    pub(super) reference: u32,
+    /// 定数のバッファの見せる範囲 (最初の定数と数)。無ければ全体。
+    pub(super) ranges: BTreeMap<(Stage, u32), [u32; 2]>,
+    /// 頂点のバッファの歩幅とずれ。無ければどちらも 0。
+    pub(super) vertices: BTreeMap<u32, [u32; 2]>,
+    /// 番号のバッファの形とずれ。
+    pub(super) index: [u32; 2],
+    /// 頂点のつなぎ方 (D3D11_PRIMITIVE_TOPOLOGY)。
+    pub(super) topology: u32,
+    /// 条件がこの値なら描かない。
+    pub(super) expected: u32,
+}
+
+impl Default for Pipeline {
+    fn default() -> Pipeline {
+        Pipeline {
+            bound: BTreeMap::new(),
+            viewports: Vec::new(),
+            scissors: Vec::new(),
+            factor: [ONE; 4],
+            mask: u32::MAX,
+            reference: 0,
+            ranges: BTreeMap::new(),
+            vertices: BTreeMap::new(),
+            index: [0; 2],
+            topology: 0,
+            expected: 0,
+        }
+    }
+}
+
+impl Pipeline {
+    /// 結び付けた全ての物。
+    ///
+    /// # 契約
+    /// - 後: 口ごとに一つずつの番号 (同じ物を二つの口に結び付ければ二度)
+    pub(in crate::win) fn all(&self) -> Vec<Id> {
+        self.bound.values().copied().collect()
+    }
+
+    /// 資源 `id` を直に結び付けた口のうち、`pick` の選んだ口。
+    ///
+    /// # 契約
+    /// - 後: 口の並び @test(sake::guests d3d11slots::the_default_host_matches_windows)
+    pub(super) fn holding<F: Fn(Slot) -> bool>(&self, id: Id, pick: F) -> Vec<Slot> {
+        let mut found = Vec::new();
+        for (slot, other) in &self.bound {
+            if *other == id && pick(*slot) {
+                found.push(*slot);
+            }
+        }
+        found
+    }
+}
+
+impl Dxgi {
+    /// 番号 `id` の文脈の状態。
+    ///
+    /// # 契約
+    /// - 拒む: 文脈でなければ内部の不変条件の違反
+    /// - 後: 文脈の状態
+    /// - 失敗: 何も変えない
+    pub(super) fn pipeline(&self, id: Id) -> Result<&Pipeline, End> {
+        let Kind::Child(Child::Context(pipeline)) = &self.object(id)?.kind else {
+            return Err(state("文脈でないオブジェクト"));
+        };
+        Ok(pipeline)
+    }
+
+    /// [`Dxgi::pipeline`] の書き換えられる形。
+    ///
+    /// # 契約
+    /// - 拒む: 文脈でなければ内部の不変条件の違反
+    /// - 後: 文脈の状態 (自らは変えない)
+    /// - 変える: self
+    /// - 失敗: 何も変えない
+    pub(super) fn pipeline_mut(&mut self, id: Id) -> Result<&mut Pipeline, End> {
+        let Kind::Child(Child::Context(pipeline)) = &mut self.object_mut(id)?.kind else {
+            return Err(state("文脈でないオブジェクト"));
+        };
+        Ok(pipeline)
+    }
+
+    /// 見え方 `view` と重なる番を見る、`pick` の選んだ口。
+    ///
+    /// # 契約
+    /// - 拒む: 文脈でなければ内部の不変条件の違反
+    /// - 後: 重なる見え方の口の並び @test(sake::guests d3d11use::the_default_host_matches_windows)
+    /// - 失敗: 何も変えない
+    fn overlapping<F: Fn(Slot) -> bool>(&self, context: Id, view: &View, pick: F) -> Result<Vec<Slot>, End> {
+        let mut found = Vec::new();
+        for (slot, id) in &self.pipeline(context)?.bound {
+            if pick(*slot) && self.view_of(*id).is_some_and(|other| other.overlaps(view)) {
+                found.push(*slot);
+            }
+        }
+        Ok(found)
+    }
+}
+
+/// 資源 `resource` を見る見え方を、装置の直ちの文脈の全ての口から外す。
+///
+/// # 契約
+/// - 拒む: 資源の装置か文脈が無いか、見え方を消せなければ `End`
+/// - 後: どの口にもその資源を見る見え方が無い @test(sake::guests d3d11swap::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 見え方を手放す途中で止まる
+pub(in crate::win) fn unbind(ctx: &mut Ctx<'_, '_, Dxgi>, resource: Id) -> Result<(), End> {
+    let dxgi = ctx.dll();
+    let context = dxgi.kept(dxgi.device_of(resource)?)?;
+    let mut slots = Vec::new();
+    for (slot, id) in &dxgi.pipeline(context)?.bound {
+        if dxgi.view_of(*id).is_some_and(|view| view.resource == resource) {
+            slots.push(*slot);
+        }
+    }
+    slots.into_iter().try_for_each(|slot| attach(ctx, context, slot, None))
+}
+
+/// 口 `slot` の物を `new` に替える。
+///
+/// # 契約
+/// - 拒む: 文脈か物が無いか、前の物を消せなければ `End`
+/// - 後: `new` の内の参照が一つ増え、前の物の内の参照が一つ減る @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+/// - 順序: 新しい物を持ってから前の物を手放す (同じ物でも消えない)
+pub(super) fn attach(ctx: &mut Ctx<'_, '_, Dxgi>, context: Id, slot: Slot, new: Option<Id>) -> Result<(), End> {
+    let bound = &mut ctx.dll_mut().pipeline_mut(context)?.bound;
+    let old = match new {
+        Some(new) => bound.insert(slot, new),
+        None => bound.remove(&slot),
+    };
+    if old == new {
+        return Ok(());
+    }
+    if let Some(new) = new {
+        ctx.dll_mut().hold(new)?;
+    }
+    old.map_or(Ok(()), |old| let_go(ctx, old))
+}
+
+/// 口 `slot` の物の主な面を `out` へ書き、参照を一つ増やす。
+///
+/// # 契約
+/// - 拒む: 文脈が無いか、書けない出力先なら `End`
+/// - 後: 口が空なら NULL を書く。`out` が NULL なら何もしない @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Id, Slot, u32) -> Result<(), End>)]
+pub(super) fn hand(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, slot: Slot, out: u32) -> Result<(), End> {
+    if out == 0 {
+        return Ok(());
+    }
+    let addr = match ctx.dll().pipeline(context)?.bound.get(&slot).copied() {
+        Some(id) => {
+            ctx.dll_mut().retain(id)?;
+            face(ctx, id, Face::Main)?
+        }
+        None => 0,
+    };
+    put(ctx, api, out, &addr.to_le_bytes())
+}
+
+/// ゲストの `count` 個のポインタの並び。
+///
+/// # 契約
+/// - 拒む: 読めない番地なら `End`
+/// - 後: 並びの順のポインタ @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読むために借りる。ゲストの状態は変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (読むだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, u32, u32) -> Result<Vec<u32>, End>)]
+pub(super) fn pointers(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, list: u32, count: u32) -> Result<Vec<u32>, End> {
+    let len = usize::try_from(count).ok().and_then(|count| count.checked_mul(4)).ok_or(unsupported(api, D3d11Case::BadPointer))?;
+    if len == 0 {
+        return Ok(Vec::new());
+    }
+    let bytes = abi::read_vec(ctx.process(), ctx.env(), Va::new(list), len).or_unsupported(api, D3d11Case::BadPointer)?;
+    Ok(bytes.as_chunks::<4>().0.iter().map(|word| u32::from_le_bytes(*word)).collect())
+}
+
+/// ポインタ `this` の、種類 `role` の見え方 (NULL は空)。
+///
+/// # 契約
+/// - 拒む: NULL でも見え方でもなければ `End`
+/// - 後: 見え方の番号
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Dxgi, &str, u32, Role) -> Result<Option<Id>, End>)]
+fn chosen(dxgi: &Dxgi, api: &'static str, this: u32, role: Role) -> Result<Option<Id>, End> {
+    if this == 0 { Ok(None) } else { dxgi.view(api, this, role).map(|(id, _)| Some(id)) }
+}
+
+/// 描く先と深さの見え方の寸法が合うか。
+///
+/// # 契約
+/// - 拒む: 見え方の番が無ければ内部の不変条件の違反、寸法が同じで枚か標本の数が違えば `End`
+/// - 後: 全ての見え方の幅と高さが同じなら真 @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 見え方の並びはどれでも (表を引くだけ)
+#[flux_rs::spec(fn(&Dxgi, &str, &[Id]) -> Result<bool, End>)]
+fn matched(dxgi: &Dxgi, api: &'static str, views: &[Id]) -> Result<bool, End> {
+    let mut sizes = Vec::new();
+    for id in views {
+        let view = dxgi.view_of(*id).ok_or(state("描く先の見え方が無い"))?;
+        let resource = dxgi.resource_of(view.resource)?;
+        let part = resource.at(view.range.mips.0, 0).ok_or(state("描く先の番が無い"))?;
+        let [width, height, _] = part.level.size;
+        sizes.push(((width, height), (view.range.slices.1, resource.samples)));
+    }
+    let Some(((first, layers), rest)) = sizes.split_first() else {
+        return Ok(true);
+    };
+    if rest.iter().any(|(size, _)| size != first) {
+        return Ok(false);
+    }
+    if rest.iter().any(|(_, other)| other != layers) { Err(unsupported(api, D3d11Case::TargetLayers)) } else { Ok(true) }
+}
+
+/// ID3D11DeviceContext::OMSetRenderTargets。
+///
+/// # 契約
+/// - 拒む: 文脈と見え方でない、8 より多い描く先、同じ番を見る二つの描く先、書くのを止めた深さの見え方、枚か標本の数の違う組、読めない番地なら `End`
+/// - 後: 寸法の違う組は何も変えない。他は渡さない口が空になり、描く先の番を見るシェーダの資源は口から外れる @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn om_set_render_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, targets, depth): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11DeviceContext::OMSetRenderTargets";
+    let context = ctx.dll().context(API, this)?;
+    if count > TARGETS {
+        return Err(unsupported(API, D3d11Case::TargetCount));
+    }
+    let list = pointers(ctx, API, targets, count)?;
+    let dxgi = ctx.dll();
+    let mut slots = Vec::new();
+    for (slot, target) in (0..TARGETS).zip(list.into_iter().chain(core::iter::repeat(0))) {
+        slots.push((Slot::Target(slot), chosen(dxgi, API, target, Role::Target)?));
+    }
+    slots.push((Slot::Depth, chosen(dxgi, API, depth, Role::Depth)?));
+    let views: Vec<Id> = slots.iter().filter_map(|(_, id)| *id).collect();
+    if !matched(dxgi, API, &views)? {
+        return Ok(Reply::Return(0));
+    }
+    let mut hidden = Vec::new();
+    for (at, id) in views.iter().enumerate() {
+        let view = dxgi.view_of(*id).ok_or(state("描く先の見え方が無い"))?;
+        if view.read_only() {
+            return Err(unsupported(API, D3d11Case::ReadOnlyDepth));
+        }
+        if views.iter().take(at).any(|other| dxgi.view_of(*other).is_some_and(|other| other.overlaps(view))) {
+            return Err(unsupported(API, D3d11Case::TargetTwice));
+        }
+        hidden.extend(dxgi.overlapping(context, view, |slot| matches!(slot, Slot::Resource(..)))?);
+    }
+    for slot in hidden {
+        attach(ctx, context, slot, None)?;
+    }
+    for (slot, id) in slots {
+        attach(ctx, context, slot, id)?;
+    }
+    Ok(Reply::Return(0))
+}
+
+/// ID3D11DeviceContext::OMGetRenderTargets。
+///
+/// # 契約
+/// - 拒む: 文脈でない、8 より多い描く先、書けない出力先なら `End`
+/// - 後: 描く先と深さの見え方 (参照を一つずつ増やす) か NULL を書く。NULL の出力先には書かない @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn om_get_render_targets(ctx: &mut Ctx<'_, '_, Dxgi>, (this, count, targets, depth): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    const API: &str = "ID3D11DeviceContext::OMGetRenderTargets";
+    let context = ctx.dll().context(API, this)?;
+    if count > TARGETS {
+        return Err(unsupported(API, D3d11Case::TargetCount));
+    }
+    if targets != 0 {
+        spread(ctx, API, context, (targets, count), Slot::Target)?;
+    }
+    hand(ctx, API, context, Slot::Depth, depth)?;
+    Ok(Reply::Return(0))
+}
+
+/// `count` 個の口の物を `out` から並べて書く。
+///
+/// # 契約
+/// - 拒む: 文脈が無いか、書けない出力先なら `End`
+/// - 後: 番号の順の物の主な面 (参照を一つずつ増やす) か NULL @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書くだけ)
+#[flux_rs::spec(fn<F>(&mut Ctx<Dxgi>, &str, Id, (u32, u32), F) -> Result<(), End>)]
+pub(super) fn spread<F: Fn(u32) -> Slot>(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, context: Id, (out, count): (u32, u32), slot: F) -> Result<(), End> {
+    for at in 0..count {
+        let place = at.checked_mul(4).and_then(|at| out.checked_add(at)).filter(|place| *place != 0).ok_or(unsupported(api, D3d11Case::BadPointer))?;
+        hand(ctx, api, context, slot(at), place)?;
+    }
+    Ok(())
+}
+
+/// 口の範囲を確かめる。
+///
+/// # 契約
+/// - 拒む: `limit` 個の口の外へ出れば `End`
+/// - 後: `start` から `count` 個の口がある
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: 番号と数はどの値でも (外は拒む)
+#[flux_rs::spec(fn(&str, u32, (u32, u32)) -> Result<(), End>)]
+pub(super) fn within(api: &'static str, limit: u32, (start, count): (u32, u32)) -> Result<(), End> {
+    if start.checked_add(count).is_some_and(|end| end <= limit) { Ok(()) } else { Err(unsupported(api, D3d11Case::OutsideSlots)) }
+}
+
+/// 段 `stage` のシェーダの資源を結び付ける。
+///
+/// # 契約
+/// - 拒む: 文脈とシェーダの見え方でない、口の外、読めない番地なら `End`
+/// - 後: 口がその見え方。描く先か深さに結び付けた番を見る見え方の口は空 @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn set_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, list): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let context = ctx.dll().context(api, this)?;
+    within(api, RESOURCES, (start, count))?;
+    for (slot, this) in (start..RESOURCES).zip(pointers(ctx, api, list, count)?) {
+        let dxgi = ctx.dll();
+        let mut new = chosen(dxgi, api, this, Role::Shader)?;
+        if let Some(view) = new.and_then(|id| dxgi.view_of(id))
+            && !dxgi.overlapping(context, view, |slot| matches!(slot, Slot::Target(_) | Slot::Depth))?.is_empty()
+        {
+            new = None;
+        }
+        attach(ctx, context, Slot::Resource(stage, slot), new)?;
+    }
+    Ok(Reply::Return(0))
+}
+
+/// 段 `stage` のシェーダの資源を書く。
+///
+/// # 契約
+/// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
+/// - 後: 口の見え方 (参照を一つずつ増やす) か NULL を並べて書く @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: 番地はどの値でも (書くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, &str, Stage, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+fn get_resources(ctx: &mut Ctx<'_, '_, Dxgi>, api: &'static str, stage: Stage, (this, start, count, out): (u32, u32, u32, u32)) -> Result<Reply, End> {
+    let context = ctx.dll().context(api, this)?;
+    within(api, RESOURCES, (start, count))?;
+    spread(ctx, api, context, (out, count), |at| Slot::Resource(stage, start.saturating_add(at)))?;
+    Ok(Reply::Return(0))
+}
+
+/// ID3D11DeviceContext::VSSetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈とシェーダの見え方でない、口の外、読めない番地なら `End`
+/// - 後: 頂点シェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn vs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    set_resources(ctx, "ID3D11DeviceContext::VSSetShaderResources", Stage::Vertex, args)
+}
+
+/// ID3D11DeviceContext::HSSetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈とシェーダの見え方でない、口の外、読めない番地なら `End`
+/// - 後: 外殻シェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる @test(sake::guests d3d11state::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn hs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    set_resources(ctx, "ID3D11DeviceContext::HSSetShaderResources", Stage::Hull, args)
+}
+
+/// ID3D11DeviceContext::DSSetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈とシェーダの見え方でない、口の外、読めない番地なら `End`
+/// - 後: 領域シェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる @test(sake::guests d3d11state::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn ds_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    set_resources(ctx, "ID3D11DeviceContext::DSSetShaderResources", Stage::Domain, args)
+}
+
+/// ID3D11DeviceContext::GSSetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈とシェーダの見え方でない、口の外、読めない番地なら `End`
+/// - 後: 形のシェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn gs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    set_resources(ctx, "ID3D11DeviceContext::GSSetShaderResources", Stage::Geometry, args)
+}
+
+/// ID3D11DeviceContext::PSSetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈とシェーダの見え方でない、口の外、読めない番地なら `End`
+/// - 後: 画素シェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn ps_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    set_resources(ctx, "ID3D11DeviceContext::PSSetShaderResources", Stage::Pixel, args)
+}
+
+/// ID3D11DeviceContext::VSGetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
+/// - 後: 頂点シェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn vs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    get_resources(ctx, "ID3D11DeviceContext::VSGetShaderResources", Stage::Vertex, args)
+}
+
+/// ID3D11DeviceContext::HSGetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
+/// - 後: 外殻シェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く @test(sake::guests d3d11state::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn hs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    get_resources(ctx, "ID3D11DeviceContext::HSGetShaderResources", Stage::Hull, args)
+}
+
+/// ID3D11DeviceContext::DSGetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
+/// - 後: 領域シェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く @test(sake::guests d3d11state::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn ds_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    get_resources(ctx, "ID3D11DeviceContext::DSGetShaderResources", Stage::Domain, args)
+}
+
+/// ID3D11DeviceContext::GSGetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
+/// - 後: 形のシェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn gs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    get_resources(ctx, "ID3D11DeviceContext::GSGetShaderResources", Stage::Geometry, args)
+}
+
+/// ID3D11DeviceContext::PSGetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
+/// - 後: 画素シェーダの口の見え方 (参照を一つ増やす) か NULL を並べて書く @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn ps_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    get_resources(ctx, "ID3D11DeviceContext::PSGetShaderResources", Stage::Pixel, args)
+}
+
+/// ID3D11DeviceContext::CSSetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈とシェーダの見え方でない、口の外、読めない番地なら `End`
+/// - 後: 計算シェーダの口がその見え方。描く先に結び付けた番を見る見え方は NULL になる @test(sake::guests d3d11slots::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 前の物を手放す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn cs_set_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    set_resources(ctx, "ID3D11DeviceContext::CSSetShaderResources", Stage::Compute, args)
+}
+
+/// ID3D11DeviceContext::CSGetShaderResources。
+///
+/// # 契約
+/// - 拒む: 文脈でない、口の外、書けない出力先なら `End`
+/// - 後: 計算シェーダの口の見え方 (参照を一つずつ増やす) か NULL を書く @test(sake::guests d3d11slots::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 参照を増やした後で書けずに止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32, u32, u32, u32)) -> Result<Reply, End>)]
+pub(super) fn cs_get_shader_resources(ctx: &mut Ctx<'_, '_, Dxgi>, args: (u32, u32, u32, u32)) -> Result<Reply, End> {
+    get_resources(ctx, "ID3D11DeviceContext::CSGetShaderResources", Stage::Compute, args)
+}
+
+/// ID3D11DeviceContext::ClearState。
+///
+/// # 契約
+/// - 拒む: 文脈でないか、物を手放せなければ `End`
+/// - 後: 全ての口が空で、描く範囲と切り抜きが無く、混ぜる係数が 1・覆いが全てのビット・ステンシルの基準が 0 @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 物を手放す途中で止まる
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
+pub(super) fn clear_state(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
+    let context = ctx.dll().context("ID3D11DeviceContext::ClearState", this)?;
+    let old = core::mem::take(ctx.dll_mut().pipeline_mut(context)?);
+    for id in old.all() {
+        let_go(ctx, id)?;
+    }
+    Ok(Reply::Return(0))
+}
+
+/// ID3D11DeviceContext::Flush — 命令はすぐに終わるので、待つ物は無い。
+///
+/// # 契約
+/// - 拒む: 文脈でなければ `End`
+/// - 後: 何も変えない @test(sake::guests d3d11use::the_default_host_matches_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Dxgi>, (u32,)) -> Result<Reply, End>)]
+pub(super) fn flush(ctx: &mut Ctx<'_, '_, Dxgi>, (this,): (u32,)) -> Result<Reply, End> {
+    ctx.dll().context("ID3D11DeviceContext::Flush", this)?;
+    Ok(Reply::Return(0))
+}

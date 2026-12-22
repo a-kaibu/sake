@@ -74,7 +74,7 @@ impl Emit {
     #[flux_rs::spec(fn(&mut Self, u32, Local) -> Local)]
     fn located(&mut self, tag: u32, addr: Local) -> Local {
         let entry = self.temp();
-        fast::locate(&mut self.code, tag, addr.0, entry.0, Bases::State);
+        fast::locate(&mut self.code, tag, addr.0, 1, entry.0, Bases::State);
         self.keep()
     }
 }

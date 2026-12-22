@@ -402,19 +402,21 @@ pub struct Cpu {
     pub fpu: crate::fpu::Fpu,
     /// SSE の状態。
     pub sse: crate::sse::Sse,
+    /// セグメントレジスタのセレクタ。
+    pub selectors: crate::segment::Selectors,
 }
 
 impl Cpu {
     /// 全てのレジスタが 0 で、`eip` から始まる状態 (x87 は FNINIT の後の状態)。
     ///
     /// # 契約
-    /// - 後: 整数のレジスタが 0、EIP が `eip`、フラグが初期値、x87 が FNINIT の後の状態、SSE が電源投入の後の状態 @test(registers_parts_and_flags_read_back_what_was_written)
+    /// - 後: 整数のレジスタが 0、EIP が `eip`、フラグが初期値、x87 が FNINIT の後の状態、SSE が電源投入の後の状態、セレクタが [`crate::segment::Selectors::WINDOWS`] @test(registers_parts_and_flags_read_back_what_was_written)
     ///
     /// 篩型で絞らない: どの 32 ビットの番地からでも始めうる
     #[must_use]
     #[flux_rs::spec(fn(u32) -> Cpu)]
     pub const fn new(eip: u32) -> Cpu {
-        Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT, sse: crate::sse::Sse::INIT }
+        Cpu { regs: Regs::new(eip), fpu: crate::fpu::Fpu::INIT, sse: crate::sse::Sse::INIT, selectors: crate::segment::Selectors::WINDOWS }
     }
 
     /// FXSAVE の形の像の x87・MXCSR・XMM を読み込む (FXRSTOR、NtContinue の CONTEXT の拡張の部分)。

@@ -48,19 +48,7 @@ impl Exec<'_> {
                 let value = self.b.load(Width::W8, addr);
                 self.set_part(RegRef::accumulator(Width::W8), value);
             }
-            Op::Bswap { reg } => {
-                let x = self.old.get(reg);
-                let top = self.b.bin_c(Bin::Shl, x, 24);
-                let up = self.b.bin_c(Bin::Shl, x, 8);
-                let up = self.b.bin_c(Bin::And, up, 0x00FF_0000);
-                let down = self.b.bin_c(Bin::Shr, x, 8);
-                let down = self.b.bin_c(Bin::And, down, 0x0000_FF00);
-                let bottom = self.b.bin_c(Bin::Shr, x, 24);
-                let high = self.b.bin(Bin::Or, top, up);
-                let low = self.b.bin(Bin::Or, down, bottom);
-                let swapped = self.b.bin(Bin::Or, high, low);
-                self.set_reg(reg, swapped);
-            }
+            Op::Bswap { reg } => self.bswap(reg),
             Op::Nop => {}
             Op::BitScan { reverse, width, dst, src } => {
                 let a = self.read(width, src);
@@ -103,6 +91,7 @@ impl Exec<'_> {
             | Op::Bit { .. }
             | Op::Xadd { .. }
             | Op::Cmpxchg { .. }
+            | Op::Cmpxchg8b { .. }
             | Op::Pushad { .. }
             | Op::Popad { .. }
             | Op::Pushf { .. }
@@ -114,7 +103,7 @@ impl Exec<'_> {
             | Op::Sse(_)
             | Op::Mmx(_)
             | Op::Cpuid
-            | Op::Rdtsc
+            | Op::Rdtsc | Op::StoreSegment { .. } | Op::LoadSegment { .. }
             | Op::Call { .. }
             | Op::Jmp { .. }
             | Op::Jcc { .. }
@@ -122,6 +111,25 @@ impl Exec<'_> {
             | Op::Ret { .. } => return false,
         }
         true
+    }
+
+    /// `reg` の四つのバイトの順を逆にする (BSWAP)。
+    ///
+    /// # 契約
+    /// - 後: 参照実行器と同じ BSWAP (フラグは変えない) @test(lifted_blocks_and_their_rewrites_match_the_reference)
+    /// - 変える: self.b, self.next
+    fn bswap(&mut self, reg: Reg) {
+        let x = self.old.get(reg);
+        let top = self.b.bin_c(Bin::Shl, x, 24);
+        let up = self.b.bin_c(Bin::Shl, x, 8);
+        let up = self.b.bin_c(Bin::And, up, 0x00FF_0000);
+        let down = self.b.bin_c(Bin::Shr, x, 8);
+        let down = self.b.bin_c(Bin::And, down, 0x0000_FF00);
+        let bottom = self.b.bin_c(Bin::Shr, x, 24);
+        let high = self.b.bin(Bin::Or, top, up);
+        let low = self.b.bin(Bin::Or, down, bottom);
+        let swapped = self.b.bin(Bin::Or, high, low);
+        self.set_reg(reg, swapped);
     }
 
     /// 累算器を割る (DIV・IDIV、`signed` なら IDIV)。0 で割るか商が収まらなければ #DE の作用で、命令の前の
@@ -222,6 +230,7 @@ impl Exec<'_> {
             | Op::Bswap { .. }
             | Op::Xadd { .. }
             | Op::Cmpxchg { .. }
+            | Op::Cmpxchg8b { .. }
             | Op::Setcc { .. }
             | Op::Cmov { .. }
             | Op::Push { .. }
@@ -245,7 +254,9 @@ impl Exec<'_> {
             | Op::Sse(_)
             | Op::Mmx(_)
             | Op::Cpuid
-            | Op::Rdtsc => return None,
+            | Op::Rdtsc
+            | Op::StoreSegment { .. }
+            | Op::LoadSegment { .. } => return None,
         })
     }
 

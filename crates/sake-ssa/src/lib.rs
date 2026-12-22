@@ -52,6 +52,7 @@ pub mod dedupe;
 pub mod demand;
 pub mod eval;
 mod exact;
+pub use self::exact::Rounding;
 mod flags;
 pub mod ir;
 pub mod isa;

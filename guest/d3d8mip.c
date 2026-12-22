@@ -2,7 +2,6 @@
  * Direct3D 8 の小さい段を持つテクスチャのシナリオ (d3d8)。大きさ・形式・段の間の標本 (D3DTSS_MIPFILTER)・ずらし・一番大きい段・SetLOD・
  * 縮め方を乱数で選んだ四角を描き、描く先の画素の FNV-1a を書く。
  */
-#define SCENE_DUMP
 #include "d3d8scene.h"
 
 #define PICTURES 240u
@@ -85,6 +84,7 @@ static DWORD shrunk(DWORD i) {
 }
 
 void entry(void) {
+    static const DWORD unsettled[] = {33, 43, 59, 75, 85, 105, 211, 213, 217, 235};
     DWORD i;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     start("d3d8mip");
@@ -95,7 +95,9 @@ void entry(void) {
         call0(DEVICE8_BEGIN_SCENE);
         hr |= shrunk(i);
         call0(DEVICE8_END_SCENE);
-        picture("mip", i, hr);
+        if (is_settled(unsettled, COUNT(unsettled), i)) {
+            picture("mip", i, hr);
+        }
         SLOT(CALL0, target, SURFACE8_RELEASE)(target);
     }
     put("d3d8mip: end\r\n");

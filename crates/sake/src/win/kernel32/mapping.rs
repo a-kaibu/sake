@@ -386,7 +386,7 @@ fn create_mapping(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [file, sec
     if security != 0 {
         return Err(unsupported(api, Kernel32Case::SecurityAttributesGiven));
     }
-    let name = name.given();
+    let name = name.given(api)?;
     let existing = name.as_ref().and_then(|name| ctx.dll().objects.find(name));
     let spec = match section_spec(protect) {
         SectionSpec::Unsupported(case) => return Err(unsupported(api, case)),
@@ -491,6 +491,7 @@ fn open_file_mapping_a(ctx: &mut Ctx<'_, '_, Kernel32>, (access, inherit, name):
     match objects::read_name(ctx, API, name)? {
         Name::Null => ctx.fail(WinError::INVALID_PARAMETER, 0),
         Name::Empty => Err(unsupported(API, Kernel32Case::EmptyMappingName)),
+        Name::MissingDirectory => Err(unsupported(API, Kernel32Case::NameWithBackslash)),
         Name::Text(text) => match ctx.dll().objects.find(&text) {
             None => ctx.fail(WinError::FILE_NOT_FOUND, 0),
             Some(Shared::Event(_) | Shared::Mutex(_) | Shared::Semaphore(_)) => ctx.fail(WinError::INVALID_HANDLE, 0),
@@ -540,7 +541,7 @@ fn map_view(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, (mapping, access
     }
     let (key, rights) = match ctx.core().handles.get(Handle(mapping)) {
         Some(Object::Section(key, rights)) => (key, rights),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(_) | Object::Process(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Snapshot(_) | Object::Change(_)) | None => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Key(..) | Object::Process(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Snapshot(_) | Object::Change(_) | Object::Port(_) | Object::Desktop | Object::Station) | None => {
             return Err(unsupported(api, Kernel32Case::MapViewOfOtherHandle));
         }
     };

@@ -1,0 +1,1964 @@
+ 0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   none
+ 1 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\n\n#line 6\n\n\x 0;|
+   none
+ 2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n1 \n\n\n2 \n\n\n3 \n\x 0;|
+   none
+ 3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   none
+ 4 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 5 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \n\nc \x 0;|
+   none
+ 6 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\nb \n\x 0;|
+   none
+ 7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\x 0;|
+   |C:\\n.hlsl(3,9): error X1500: syntax error : unexpected token 'y'\n\x 0;|
+ 8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\x 0;|
+   |C:\\d\\m(1,4): error X1500: syntax error : unexpected end of line\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 9 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ a 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,7): error X1500: syntax error : unexpected token 'y'\n\x 0;|
+ b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,7): error X1500: syntax error : unexpected end of line\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,6): error X1500: syntax error : unexpected token ')'\n\x 0;|
+ e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,5-7): error X1500: syntax error : unexpected float '1'\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,5-7): error X1500: syntax error : unexpected string constant\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 10 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   none
+ 11 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,7): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 12 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,6): error X1500: syntax error : unexpected token '%'\n\x 0;|
+ 13 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,12): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 14 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,12): error X1503: division by zero in preprocessor expression\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 15 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   none
+ 16 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,6): error X1500: syntax error : unexpected token ','\n\x 0;|
+ 17 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 18 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 19 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   none
+ 1a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,5-14): error X1500: syntax error : unexpected integer '4294967296'\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   none
+ 1c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   none
+ 1d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,8-9): error X1500: syntax error : unexpected token '>>'\n\x 0;|
+ 1e 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 1f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected token '%'\n\x 0;|
+ 20 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,7-8): error X1500: syntax error : unexpected token '<<'\n\x 0;|
+ 21 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,7-8): error X1500: syntax error : unexpected token '<<'\n\x 0;|
+ 22 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,7-8): error X1500: syntax error : unexpected token '<<'\n\x 0;|
+ 23 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   none
+ 24 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   none
+ 25 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   none
+ 26 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,11): error X1500: syntax error : unexpected token '~'\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 27 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   none
+ 28 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   none
+ 29 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   none
+ 2a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   none
+ 2b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   none
+ 2c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,16): error X1500: syntax error : unexpected end of line\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 2d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,12): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 2e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,13): error X1500: syntax error : unexpected token ')'\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 2f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,13): error X1500: syntax error : unexpected integer '1l'\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 30 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   none
+ 31 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected token '='\n\x 0;|
+ 32 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,6-7): error X1500: syntax error : unexpected token '++'\n\x 0;|
+ 33 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,5): error X1500: syntax error : unexpected token '#'\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 34 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,5): error X1500: syntax error : unexpected token '@'\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 35 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\na \n\nb \x 0;|
+   none
+ 36 80004005 0
+   kept
+   |C:\\d\\m(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 37 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 38 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected integer '1l'\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 39 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,12): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 3a 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \n\nc \x 0;|
+   |C:\\d\\m(5,8): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 3b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,2-5): error X1509: unexpected #else\n\x 0;|
+ 3c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1508: unexpected #elif\n\x 0;|
+ 3d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,2-6): error X1510: unexpected #endif\n\x 0;|
+ 3e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \x 0;|
+   |C:\\d\\m(2,2): error X1502: unexpected end of file\nC:\\d\\m(2,2): error X1502: unexpected end of file\n\x 0;|
+ 3f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(3,2-5): error X1514: unexpected #else following #else\n\x 0;|
+ 40 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   |C:\\d\\m(3,2-5): error X1513: unexpected #elif following #else\n\x 0;|
+ 41 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\n\nb \n\nc \x 0;|
+   |C:\\n.hlsl(3,8): error X1513: unexpected #elif following #else\n\x 0;|
+ 42 0 0
+   |\x 0;|
+   |C:\\d\\m(4,2): error X1502: unexpected end of file\nC:\\d\\m(4,2): error X1502: unexpected end of file\n\x 0;|
+ 43 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   none
+ 44 0 0
+   |#line 4 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 45 0 0
+   |#line 1 "C:\\\\n.hlsl"\na \n\n#line 6\n\n\nb \x 0;|
+   none
+ 46 0 0
+   |#line 1 "C:\\\\d\\\\m"\na \n\n\nb \n\x 0;|
+   none
+ 47 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n1 2 \n#line 4\n\n\nb \x 0;|
+   none
+ 48 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ 49 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 4a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 4b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 4c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 4d 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ 4e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 4f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 50 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 51 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,5-6): error X1500: syntax error : unexpected token '--'\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 52 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 53 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 54 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ 55 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 56 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 57 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 58 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 59 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 5a 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ 5b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 5c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 5d 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ 5e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 5f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 60 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ 61 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ 62 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ 63 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 64 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ 65 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 66 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ 67 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ 68 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 69 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ 6a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 6b 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ 6c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 6d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,15): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 6e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,11): error X1503: division by zero in preprocessor expression\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 6f 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ 70 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected end of line\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 71 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,10): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 72 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,12): error X1500: syntax error : unexpected end of line\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 73 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected token ':'\n\x 0;|
+ 74 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 75 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,6): error X1500: syntax error : unexpected token ')'\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 76 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,6): error X1500: syntax error : unexpected end of line\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 77 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 78 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   |C:\\d\\m(1,6): error X1500: syntax error : unexpected token ')'\n\x 0;|
+ 79 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 7a 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ 7b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 7c 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   |C:\\d\\m(1,6): error X1500: syntax error : unexpected token '('\n\x 0;|
+ 7d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 7e 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ 7f 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ 80 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,5-7): error X1500: syntax error : unexpected string constant\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 81 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 82 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 83 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,5): error X1500: syntax error : unexpected token '''\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 84 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,5): error X1500: syntax error : unexpected token '''\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 85 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,5-7): error X1500: syntax error : unexpected float '1'\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 86 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 87 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 88 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 89 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 8a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 8b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 8c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,5-15): error X1500: syntax error : unexpected integer '68719476735u64'\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 8d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 8e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,5-14): error X1500: syntax error : unexpected integer '4294967296'\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 8f 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ 90 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   |C:\\d\\m(1,5-1): error X1004: decimal value truncated to 64 bits\n\x 0;|
+ 91 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,12): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 92 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ 93 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ 94 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,15): error X1500: syntax error : unexpected end of line\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 95 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   |C:\\n.hlsl(1,14): error X1500: syntax error : unexpected token ')'\n\x 0;|
+ 96 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,13): error X1500: syntax error : unexpected token '('\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 97 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 98 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 99 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ 9a 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ 9b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 9c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 9d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,13-15): error X1500: syntax error : unexpected string constant\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 9e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,13): error X1500: syntax error : unexpected token '+'\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 9f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,13-19): error X1500: syntax error : unexpected token 'defined'\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ a0 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ a1 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ a2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   |C:\\d\\m(1,17-19): error X1500: syntax error : unexpected integer '3l'\n\x 0;|
+ a3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ a4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ a5 80004005 0
+   kept
+   |C:\\n.hlsl(1,5-8): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ a6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ a7 80004005 0
+   kept
+   |C:\\n.hlsl(1,7-10): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(1,7-10): error X1500: syntax error : unexpected token 'EXT2'\n\x 0;|
+ a8 80004005 0
+   kept
+   |C:\\d\\m(1,5-8): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ a9 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   |C:\\n.hlsl(1,5-8): error X1500: syntax error : unexpected token 'b'\n\x 0;|
+ aa 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ ab 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ ac 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ ad 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ ae 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ af 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\x 0;|
+   none
+ b0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\x 0;|
+   none
+ b1 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ b2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected end of line\nC:\\d\\m(4,2-5): error X1509: unexpected #else\nC:\\d\\m(6,2-6): error X1510: unexpected #endif\n\x 0;|
+ b3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,6): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ b4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,6): error X1500: syntax error : unexpected end of line\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ b5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,6): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ b6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,5): error X1500: syntax error : unexpected token '*'\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ b7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ b8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,9): error X1500: syntax error : unexpected end of line\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ b9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,5-6): error X1500: syntax error : unexpected token '&&'\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ ba 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   |C:\\d\\m(1,7): error X1500: syntax error : unexpected token '='\n\x 0;|
+ bb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected token ';'\n\x 0;|
+ bc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   |C:\\d\\m(1,7): error X1500: syntax error : unexpected token '.'\n\x 0;|
+ bd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,5): error X1500: syntax error : unexpected token '['\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ be 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,5): error X1500: syntax error : unexpected token '{'\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ bf 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ c0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected token '>'\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ c1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   |C:\\n.hlsl(1,7-8): error X1500: syntax error : unexpected token '<<'\n\x 0;|
+ c2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   |C:\\d\\m(1,7-8): error X1500: syntax error : unexpected token '->'\n\x 0;|
+ c3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,5): error X1500: syntax error : unexpected token '~'\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ c4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   |C:\\d\\m(1,7): error X1500: syntax error : unexpected token '%'\n\x 0;|
+ c5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   |C:\\n.hlsl(1,6): error X1500: syntax error : unexpected token ','\n\x 0;|
+ c6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,5): error X1500: syntax error : unexpected token '#'\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ c7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,5-6): error X1500: syntax error : unexpected token '##'\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ c8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   |C:\\d\\m(1,7): error X1500: syntax error : unexpected token '#'\n\x 0;|
+ c9 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ ca 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ cb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,7): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(1,9): error X1500: syntax error : unexpected integer '1l'\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ cc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,7): error X1500: syntax error : unexpected end of line\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ cd 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nF \n\x 0;|
+   none
+ ce 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,7): error X1503: division by zero in preprocessor expression\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ cf 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,8): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ d0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,7): error X1503: division by zero in preprocessor expression\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ d1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ d2 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nF \n\x 0;|
+   none
+ d3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ d4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ d5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ d6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   |C:\\d\\m(1,6-7): error X1500: syntax error : unexpected token '++'\n\x 0;|
+ d7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,5-7): error X1500: syntax error : unexpected float '1.5'\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ d8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,5-7): error X1500: syntax error : unexpected float '1.5'\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ d9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,9-11): error X1500: syntax error : unexpected float '1.5'\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ da 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,5): error X1500: syntax error : unexpected token '$'\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ db 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected token '\\'\n\x 0;|
+ dc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,5-7): error X1500: syntax error : unexpected string constant\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ dd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nF \n\x 0;|
+   |C:\\n.hlsl(1,5): error X1500: syntax error : unexpected token '''\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ de 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nF \n\x 0;|
+   |C:\\d\\m(1,5): error X1500: syntax error : unexpected token '''\nC:\\d\\m(3,2-5): error X1509: unexpected #else\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ df 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\x 0;|
+   none
+ e0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 4\n\nF \n\x 0;|
+   none
+ e1 80004005 0
+   kept
+   |C:\\n.hlsl(4,2-5): error X1509: unexpected #else\nC:\\n.hlsl(6,2-6): error X1510: unexpected #endif\nC:\\n.hlsl(2,5): error X1515: unexpected end of file in macro expansion\nC:\\n.hlsl(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ e2 80004005 0
+   kept
+   |C:\\d\\m(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ e3 80004005 0
+   kept
+   |C:\\n.hlsl(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ e4 80004005 0
+   kept
+   |C:\\d\\m(2,5): error X1516: not enough actual parameters for macro 'F'\nC:\\d\\m(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ e5 80004005 0
+   kept
+   |C:\\n.hlsl(2,5): error X1516: not enough actual parameters for macro 'F'\nC:\\n.hlsl(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ e6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\x 0;|
+   none
+ e7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\x 0;|
+   none
+ e8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\x 0;|
+   none
+ e9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\x 0;|
+   none
+ ea 80004005 0
+   kept
+   |C:\\d\\m(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ eb 80004005 0
+   kept
+   |C:\\n.hlsl(2,7): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,7): error X1500: syntax error : unexpected token 'F'\n\x 0;|
+ ec 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\x 0;|
+   |C:\\d\\m(2,14): error X1500: syntax error : unexpected token '('\n\x 0;|
+ ed 80004005 0
+   kept
+   |C:\\n.hlsl(2,6): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ ee 80004005 0
+   kept
+   |C:\\d\\m(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ ef 80004005 0
+   kept
+   |C:\\n.hlsl(2,6): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,6): error X1500: syntax error : unexpected end of line\n\x 0;|
+ f0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 4\n\nb \x 0;|
+   none
+ f1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n#line 5\n\nb \x 0;|
+   none
+ f2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   none
+ f3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\nb \x 0;|
+   none
+ f4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   |C:\\d\\m(2,5): error X1503: division by zero in preprocessor expression\nC:\\d\\m(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ f5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\n\nU \n\x 0;|
+   none
+ f6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\x 0;|
+   |C:\\d\\m(3,1): error X1502: unexpected end of file\nC:\\d\\m(3,1): error X1502: unexpected end of file\n\x 0;|
+ f7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(2,1): error X1502: unexpected end of file\nC:\\n.hlsl(2,1): error X1502: unexpected end of file\n\x 0;|
+ f8 0 0
+   |\x 0;|
+   |C:\\d\\m(1,6): error X1502: unexpected end of file\n\x 0;|
+ f9 0 0
+   |\x 0;|
+   |C:\\n.hlsl(3,1): error X1502: unexpected end of file\nC:\\n.hlsl(3,1): error X1502: unexpected end of file\n\x 0;|
+ fa 0 0
+   |\x 0;|
+   |C:\\d\\m(2,2): error X1502: unexpected end of file\nC:\\d\\m(2,2): error X1502: unexpected end of file\n\x 0;|
+ fb 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,6): error X1502: unexpected end of file\nC:\\n.hlsl(1,6): error X1502: unexpected end of file\n\x 0;|
+ fc 0 0
+   |\x 0;|
+   |C:\\d\\m(1,4): error X1500: syntax error : unexpected end of file\n\x 0;|
+ fd 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected end of file\n\x 0;|
+ fe 0 0
+   |\x 0;|
+   |C:\\d\\m(1,9): error X1502: unexpected end of file\nC:\\d\\m(1,9): error X1502: unexpected end of file\n\x 0;|
+ ff 0 0
+   |\x 0;|
+   |C:\\n.hlsl(2,1): error X1502: unexpected end of file\nC:\\n.hlsl(2,1): error X1502: unexpected end of file\n\x 0;|
+ 100 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\na \x 0;|
+   |C:\\d\\m(3,2): error X1502: unexpected end of file\nC:\\d\\m(3,2): error X1502: unexpected end of file\n\x 0;|
+ 101 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\na \n\x 0;|
+   |C:\\n.hlsl(4,1): error X1502: unexpected end of file\nC:\\n.hlsl(4,1): error X1502: unexpected end of file\n\x 0;|
+ 102 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\na \x 0;|
+   |C:\\d\\m(3,2): error X1502: unexpected end of file\nC:\\d\\m(3,2): error X1502: unexpected end of file\n\x 0;|
+ 103 0 0
+   |\x 0;|
+   |C:\\n.hlsl(2,6): error X1502: unexpected end of file\n\x 0;|
+ 104 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   |C:\\d\\m(3,2): error X1502: unexpected end of file\nC:\\d\\m(3,2): error X1502: unexpected end of file\n\x 0;|
+ 105 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   none
+ 106 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\x 0;|
+   none
+ 107 0 0
+   |\x 0;|
+   none
+ 108 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\n\x 0;|
+   none
+ 109 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,2-6): error X1510: unexpected #endif\n\x 0;|
+ 10a 0 0
+   |\x 0;|
+   |C:\\d\\m(1,2-5): error X1509: unexpected #else\n\x 0;|
+ 10b 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,6): error X1500: syntax error : unexpected end of file\n\x 0;|
+ 10c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,6): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 10d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,9): error X1508: unexpected #elif\nC:\\n.hlsl(1,9): error X1500: syntax error : unexpected token 'y'\n\x 0;|
+ 10e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,10): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 10f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,2-6): error X1510: unexpected #endif\nC:\\n.hlsl(1,8): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 110 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,2-6): error X1510: unexpected #endif\nC:\\d\\m(1,8): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 111 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,2-5): error X1509: unexpected #else\nC:\\n.hlsl(1,7): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 112 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,2-6): error X1510: unexpected #endif\n\x 0;|
+ 113 0 0
+   |#line 8 "C:\\\\n.hlsl"\n\nd \n\ne \x 0;|
+   none
+ 114 0 0
+   |\x 0;|
+   |C:\\d\\m(7,2): error X1502: unexpected end of file\nC:\\d\\m(7,2): error X1502: unexpected end of file\n\x 0;|
+ 115 0 0
+   |#line 4 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(2,6): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 116 0 0
+   |#line 4 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(2,9): error X1500: syntax error : unexpected token 'y'\n\x 0;|
+ 117 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\nc \n\nb \x 0;|
+   |C:\\n.hlsl(2,9): error X1500: syntax error : unexpected token 'y'\n\x 0;|
+ 118 0 0
+   |#line 4 "C:\\\\d\\\\m"\n\nd \n\nb \x 0;|
+   |C:\\d\\m(2,9): error X1503: division by zero in preprocessor expression\n\x 0;|
+ 119 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nc \n\nb \x 0;|
+   |C:\\n.hlsl(3,6): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 11a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nc \n\nb \x 0;|
+   |C:\\d\\m(3,9): error X1503: division by zero in preprocessor expression\n\x 0;|
+ 11b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nc \n\nb \x 0;|
+   |C:\\n.hlsl(3,10): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 11c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\n#line 7\n\nb \x 0;|
+   none
+ 11d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nc \n\nb \x 0;|
+   |C:\\n.hlsl(1,7): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 11e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nc \n\nb \x 0;|
+   |C:\\d\\m(1,7): error X1503: division by zero in preprocessor expression\nC:\\d\\m(3,8): error X1508: unexpected #elif\nC:\\d\\m(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 11f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nc \n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected integer '1l'\nC:\\n.hlsl(3,2-5): error X1509: unexpected #else\nC:\\n.hlsl(5,2-6): error X1510: unexpected #endif\n\x 0;|
+ 120 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\n#line 7\n\nb \x 0;|
+   |C:\\d\\m(5,2-5): error X1514: unexpected #else following #else\n\x 0;|
+ 121 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nc \n\nd \n\nb \x 0;|
+   |C:\\n.hlsl(5,2-5): error X1514: unexpected #else following #else\n\x 0;|
+ 122 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nc \n\nd \n\nb \x 0;|
+   |C:\\d\\m(5,8): error X1513: unexpected #elif following #else\n\x 0;|
+ 123 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\n#line 7\n\nb \x 0;|
+   |C:\\n.hlsl(5,2-5): error X1513: unexpected #elif following #else\n\x 0;|
+ 124 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\n#line 9\n\nb \x 0;|
+   |C:\\d\\m(5,2-5): error X1513: unexpected #elif following #else\nC:\\d\\m(7,2-5): error X1514: unexpected #else following #else\n\x 0;|
+ 125 0 0
+   |\x 0;|
+   |C:\\n.hlsl(2,1): error X1005: string continues past end of line\nC:\\n.hlsl(3,2): error X1502: unexpected end of file\nC:\\n.hlsl(3,2): error X1502: unexpected end of file\n\x 0;|
+ 126 0 0
+   |#line 5 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 127 0 0
+   |#line 5 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 128 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 129 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 12a 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 12b 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 12c 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(2,2): error X1004: decimal value truncated to 64 bits\n\x 0;|
+ 12d 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(2,1): error X1004: decimal value truncated to 64 bits\n\x 0;|
+ 12e 0 0
+   |#line 5 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 12f 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 130 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 4\n\nb \n\n\n#line 9\n\nd \x 0;|
+   none
+ 131 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\n\nb \n\n\nc \n\x 0;|
+   |C:\\n.hlsl(4,8-14): error X1500: syntax error : unexpected token 'defined'\nC:\\n.hlsl(6,2-6): error X1510: unexpected #endif\nC:\\n.hlsl(7,9-15): error X1500: syntax error : unexpected token 'defined'\nC:\\n.hlsl(9,2-6): error X1510: unexpected #endif\n\x 0;|
+ 132 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected token '+'\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 133 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,8-10): error X1500: syntax error : unexpected string constant\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 134 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected token '('\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 135 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 136 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 137 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \n\nb \x 0;|
+   |C:\\n.hlsl(1,12): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 138 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,11): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 139 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,2-4): error X1504: invalid preprocessor command 'if1'\n\x 0;|
+ 13a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(2,2): error X1502: unexpected end of file\nC:\\d\\m(2,2): error X1502: unexpected end of file\n\x 0;|
+ 13b 0 0
+   |\x 0;|
+   |C:\\n.hlsl(2,2): error X1502: unexpected end of file\nC:\\n.hlsl(2,2): error X1502: unexpected end of file\n\x 0;|
+ 13c 80004005 0
+   kept
+   |C:\\d\\m(2,2-6): error: a\n\x 0;|
+ 13d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected integer '1l'\nC:\\n.hlsl(2,2-6): error X1510: unexpected #endif\n\x 0;|
+ 13e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \n\x 0;|
+   |C:\\d\\m(1,7): error X1500: syntax error : unexpected token '''\n\x 0;|
+ 13f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \n\x 0;|
+   |C:\\n.hlsl(1,5): error X1500: syntax error : unexpected token '''\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 140 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \n\x 0;|
+   |C:\\d\\m(1,5): error X1500: syntax error : unexpected token '''\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 141 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(1,9): error X1500: syntax error : unexpected token '''\n\x 0;|
+ 142 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \n\x 0;|
+   |C:\\d\\m(1,5): error X1500: syntax error : unexpected token '''\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 143 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(2,4): error X1004: decimal value truncated to 64 bits\n\x 0;|
+ 144 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 145 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,6-1): error X1001: comment continues past end of file\nC:\\n.hlsl(1,9): error X1502: unexpected end of file\n\x 0;|
+ 146 0 0
+   |\x 0;|
+   |C:\\d\\m(2,3): error X1001: comment continues past end of file\nC:\\d\\m(2,6): error X1502: unexpected end of file\nC:\\d\\m(2,6): error X1502: unexpected end of file\n\x 0;|
+ 147 0 0
+   |\x 0;|
+   |C:\\n.hlsl(4,6): error X1001: comment continues past end of file\nC:\\n.hlsl(4,1): error X1502: unexpected end of file\nC:\\n.hlsl(4,1): error X1502: unexpected end of file\n\x 0;|
+ 148 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(2,4): error X1005: string continues past end of line\n\x 0;|
+ 149 0 0
+   |\x 0;|
+   |C:\\n.hlsl(2,4): error X1006: string continues past end of file\nC:\\n.hlsl(2,8): error X1502: unexpected end of file\nC:\\n.hlsl(2,8): error X1502: unexpected end of file\n\x 0;|
+ 14a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n2 \n#line 6\n\n\nz \x 0;|
+   none
+ 14b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(2,10): error X1500: syntax error : unexpected token ')'\nC:\\n.hlsl(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 14c 80004005 0
+   kept
+   |C:\\d\\m(2,9): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 14d 80004005 0
+   kept
+   |C:\\n.hlsl(2,9-12): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 14e 80004005 0
+   kept
+   |C:\\d\\m(2,8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(2,8): error X1500: syntax error : unexpected token 'F'\n\x 0;|
+ 14f 80004005 0
+   kept
+   |C:\\n.hlsl(2,10): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,10): error X1500: syntax error : unexpected token 'F'\n\x 0;|
+ 150 80004005 0
+   kept
+   |C:\\d\\m(2,9): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(2,9): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 151 80004005 0
+   kept
+   |C:\\n.hlsl(2,7): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,7): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 152 80004005 0
+   kept
+   |C:\\d\\m(2,6): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(2,6): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 153 80004005 0
+   kept
+   |C:\\n.hlsl(2,6): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,6): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 154 80004005 0
+   kept
+   |C:\\d\\m(2,10-13): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(2,10-13): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 155 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\nb \x 0;|
+   none
+ 156 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   |C:\\d\\m(2,12): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 157 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(2,17): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 158 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   none
+ 159 80004005 0
+   kept
+   |C:\\n.hlsl(2,10): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 15a 80004005 0
+   kept
+   |C:\\d\\m(4,2-6): error X1510: unexpected #endif\nC:\\d\\m(2,5): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 15b 80004005 0
+   kept
+   |C:\\n.hlsl(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 15c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   none
+ 15d 80004005 0
+   kept
+   |C:\\n.hlsl(2,12-15): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,12-15): error X1500: syntax error : unexpected token 'EXT2'\n\x 0;|
+ 15e 80004005 0
+   kept
+   |C:\\d\\m(2,7-10): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 15f 80004005 0
+   kept
+   |C:\\n.hlsl(2,10): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,10): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 160 80004005 0
+   kept
+   |C:\\d\\m(3,7): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 161 80004005 0
+   kept
+   |C:\\n.hlsl(3,7): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 162 80004005 0
+   kept
+   |C:\\d\\m(3,7-10): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 163 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\nT \n\nb \x 0;|
+   none
+ 164 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 4\n\nT \n\nb \x 0;|
+   none
+ 165 80004005 0
+   kept
+   |C:\\n.hlsl(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 166 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   |C:\\d\\m(1,9-1): error X1004: decimal value truncated to 64 bits\nC:\\d\\m(1,9-28): error X1500: syntax error : unexpected integer '7766279631452241919'\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 167 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   none
+ 168 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 169 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 16a 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 16b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(1,11): error X1500: syntax error : unexpected token '?'\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 16c 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 16d 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 16e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   none
+ 16f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   none
+ 170 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   none
+ 171 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   none
+ 172 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   none
+ 173 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 174 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 175 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   none
+ 176 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   none
+ 177 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   none
+ 178 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   none
+ 179 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   none
+ 17a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   |C:\\d\\m(1,9): error X1503: division by zero in preprocessor expression\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 17b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(1,7): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 17c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   |C:\\d\\m(1,7): error X1503: division by zero in preprocessor expression\nC:\\d\\m(1,10): error X1500: syntax error : unexpected end of line\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 17d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(1,8): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(1,9): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 17e 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 17f 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 180 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   none
+ 181 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   none
+ 182 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   |C:\\d\\m(1,12): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 183 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(1,10): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 184 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,7): error X1500: syntax error : unexpected token ';'\n\x 0;|
+ 185 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(1,11): error X1500: syntax error : unexpected token ';'\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 186 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\na \x 0;|
+   |C:\\d\\m(2,5): error X1502: unexpected end of file\nC:\\d\\m(2,5): error X1502: unexpected end of file\n\x 0;|
+ 187 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\na \x 0;|
+   |C:\\n.hlsl(2,9): error X1502: unexpected end of file\nC:\\n.hlsl(2,9): error X1502: unexpected end of file\n\x 0;|
+ 188 0 0
+   |#line 2 "C:\\\\d\\\\m"\n\n\nb \x 0;|
+   none
+ 189 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\n\nb \x 0;|
+   none
+ 18a 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 18b 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\nb \x 0;|
+   none
+ 18c 0 0
+   |#line 4 "C:\\\\d\\\\m"\n\nb \x 0;|
+   none
+ 18d 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,8): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 18e 0 0
+   |\x 0;|
+   |C:\\d\\m(1,7): error X1500: syntax error : unexpected token 'x'\nC:\\d\\m(1,8): error X1502: unexpected end of file\n\x 0;|
+ 18f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(2,8): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 190 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\x 0;|
+   |C:\\d\\m(2,7-10): error X1500: syntax error : unexpected integer '2l'\n\x 0;|
+ 191 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\nb \x 0;|
+   |C:\\n.hlsl(2,7): error X1500: syntax error : unexpected integer '2l'\n\x 0;|
+ 192 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nq \n\x 0;|
+   none
+ 193 80004005 0
+   kept
+   |C:\\n.hlsl(2,15-18): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,15-18): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 194 80004005 0
+   kept
+   |C:\\d\\m(2,14-17): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(2,14-17): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 195 80004005 0
+   kept
+   |C:\\n.hlsl(2,12): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,12): error X1500: syntax error : unexpected token 'F'\n\x 0;|
+ 196 80004005 0
+   kept
+   |C:\\d\\m(2,12): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(2,12): error X1500: syntax error : unexpected token 'F'\n\x 0;|
+ 197 80004005 0
+   kept
+   |C:\\n.hlsl(2,15): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,15): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 198 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   |C:\\d\\m(2,15): error X1500: syntax error : unexpected token ')'\nC:\\d\\m(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 199 80004005 0
+   kept
+   |C:\\n.hlsl(2,11): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,11): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 19a 80004005 0
+   kept
+   |C:\\d\\m(2,8-11): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(2,8-11): error X1500: syntax error : unexpected token 'EXT2'\n\x 0;|
+ 19b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\nb \x 0;|
+   none
+ 19c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   none
+ 19d 80004005 0
+   kept
+   |C:\\n.hlsl(2,14): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,14): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 19e 80004005 0
+   kept
+   |C:\\d\\m(2,5-8): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 19f 80004005 0
+   kept
+   |C:\\n.hlsl(2,17-20): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,17-20): error X1500: syntax error : unexpected token 'EXT2'\n\x 0;|
+ 1a0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   |C:\\d\\m(2,9): error X1503: division by zero in preprocessor expression\nC:\\d\\m(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1a1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(2,8): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1a2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   |C:\\d\\m(2,8): error X1503: division by zero in preprocessor expression\nC:\\d\\m(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1a3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(2,8): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1a4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   |C:\\d\\m(2,11): error X1503: division by zero in preprocessor expression\nC:\\d\\m(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1a5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(2,9-10): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1a6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   |C:\\d\\m(2,7): error X1503: division by zero in preprocessor expression\nC:\\d\\m(2,13): error X1500: syntax error : unexpected end of line\nC:\\d\\m(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1a7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(2,11): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(2,17): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1a8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   |C:\\d\\m(2,11): error X1503: division by zero in preprocessor expression\nC:\\d\\m(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1a9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(2,7): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1aa 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   |C:\\d\\m(2,13): error X1500: syntax error : unexpected integer '1l'\nC:\\d\\m(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1ab 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\nb \x 0;|
+   |C:\\n.hlsl(2,5-15): error X1500: syntax error : unexpected integer '4294967296u64'\nC:\\n.hlsl(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1ac 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\nb \x 0;|
+   |C:\\d\\m(2,10-20): error X1500: syntax error : unexpected integer '4294967296u64'\nC:\\d\\m(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1ad 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 5\n\nb \x 0;|
+   none
+ 1ae 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 5\n\nb \x 0;|
+   none
+ 1af 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\n\nq \n\nb \x 0;|
+   |C:\\n.hlsl(3,9): error X1503: division by zero in preprocessor expression\n\x 0;|
+ 1b0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 8\n\nb \x 0;|
+   none
+ 1b1 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nr \n\nb \x 0;|
+   |C:\\n.hlsl(5,8): error X1500: syntax error : unexpected token 'z'\n\x 0;|
+ 1b2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nq \n\n#line 6\n\nb \x 0;|
+   |C:\\d\\m(3,7): error X1500: syntax error : unexpected token 'z'\nC:\\d\\m(5,2-5): error X1514: unexpected #else following #else\n\x 0;|
+ 1b3 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\nq \n\nb \x 0;|
+   none
+ 1b4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   none
+ 1b5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   none
+ 1b6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   none
+ 1b7 0 0
+   |#line 1 "C:\\\\n.hlsl"{
+ 15}T {
+ 15}b \x 0;|
+   none
+ 1b8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   none
+ 1b9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   none
+ 1ba 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\nb \x 0;|
+   none
+ 1bb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\nb \x 0;|
+   none
+ 1bc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 1bd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   none
+ 1be 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 1bf 0 0
+   |\x 0;|
+   none
+ 1c0 0 0
+   |\x 0;|
+   |C:\\d\\m(1,14): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 1c1 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,14-16): error X1500: syntax error : unexpected string constant\n\x 0;|
+ 1c2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n#line 5\n\nz \x 0;|
+   none
+ 1c3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 4\n\nz \x 0;|
+   |C:\\n.hlsl(2,6): error X1500: syntax error : unexpected token '('\n\x 0;|
+ 1c4 80004005 0
+   kept
+   |C:\\d\\m(3,5): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(3,5): error X1500: syntax error : unexpected token 'Z'\n\x 0;|
+ 1c5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\nT \n\nb \x 0;|
+   none
+ 1c6 80004005 0
+   kept
+   |C:\\d\\m(3,7): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(3,7): error X1500: syntax error : unexpected token 'Z'\n\x 0;|
+ 1c7 80004005 0
+   kept
+   |C:\\n.hlsl(3,5): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(3,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 1c8 80004005 0
+   kept
+   |C:\\d\\m(3,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(3,5-8): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 1c9 80004005 0
+   kept
+   |C:\\n.hlsl(3,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(3,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 1ca 80004005 0
+   kept
+   |C:\\d\\m(4,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(4,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 1cb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   |C:\\n.hlsl(1,5): error X1500: syntax error : unexpected token '''\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1cc 80004005 0
+   kept
+   |C:\\d\\m(3,2-6): error: x\nC:\\d\\m(2,5): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 1cd 80004005 0
+   kept
+   |C:\\n.hlsl(3,5): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(2,1): error X1515: unexpected end of file in macro expansion\n\x 0;|
+ 1ce 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nF \n#line 4\n\nb \x 0;|
+   |C:\\d\\m(2,1): error X1516: not enough actual parameters for macro 'F'\nC:\\d\\m(5,2): error X1502: unexpected end of file\nC:\\d\\m(5,2): error X1502: unexpected end of file\n\x 0;|
+ 1cf 0 0
+   |\x 0;|
+   |C:\\n.hlsl(2,2): error X1006: string continues past end of file\nC:\\n.hlsl(2,6): error X1502: unexpected end of file\nC:\\n.hlsl(2,6): error X1502: unexpected end of file\n\x 0;|
+ 1d0 0 0
+   |\x 0;|
+   |C:\\d\\m(2,2): error X1005: string continues past end of line\nC:\\d\\m(3,2): error X1502: unexpected end of file\nC:\\d\\m(3,2): error X1502: unexpected end of file\n\x 0;|
+ 1d1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected token 'x'\nC:\\n.hlsl(2,1): error X1502: unexpected end of file\nC:\\n.hlsl(2,1): error X1502: unexpected end of file\n\x 0;|
+ 1d2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nq \n\nw \x 0;|
+   |C:\\d\\m(1,7): error X1500: syntax error : unexpected token 'x'\nC:\\d\\m(3,8): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 1d3 0 0
+   |\x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected token 'x'\nC:\\n.hlsl(1,8): error X1502: unexpected end of file\nC:\\n.hlsl(1,8): error X1502: unexpected end of file\n\x 0;|
+ 1d4 0 0
+   |\x 0;|
+   |C:\\d\\m(2,8): error X1502: unexpected end of file\n\x 0;|
+ 1d5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(2,7): error X1500: syntax error : unexpected token 'x'\nC:\\n.hlsl(2,8): error X1502: unexpected end of file\nC:\\n.hlsl(2,8): error X1502: unexpected end of file\n\x 0;|
+ 1d6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   |C:\\d\\m(2,6): error X1502: unexpected end of file\nC:\\d\\m(2,6): error X1502: unexpected end of file\n\x 0;|
+ 1d7 0 0
+   |\x 0;|
+   |C:\\n.hlsl(2,8): error X1502: unexpected end of file\n\x 0;|
+ 1d8 0 0
+   |\x 0;|
+   |C:\\d\\m(2,9): error X1500: syntax error : unexpected token 'x'\nC:\\d\\m(2,10): error X1502: unexpected end of file\n\x 0;|
+ 1d9 0 0
+   |\x 0;|
+   |C:\\n.hlsl(2,9): error X1500: syntax error : unexpected token 'x'\nC:\\n.hlsl(2,10): error X1502: unexpected end of file\nC:\\n.hlsl(2,10): error X1502: unexpected end of file\n\x 0;|
+ 1da 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\x 0;|
+   |C:\\d\\m(2,10): error X1502: unexpected end of file\nC:\\d\\m(2,10): error X1502: unexpected end of file\n\x 0;|
+ 1db 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\x 0;|
+   |C:\\n.hlsl(2,12): error X1502: unexpected end of file\nC:\\n.hlsl(2,12): error X1502: unexpected end of file\n\x 0;|
+ 1dc 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   |C:\\d\\m(2,9): error X1502: unexpected end of file\n\x 0;|
+ 1dd 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(2,10): error X1500: syntax error : unexpected integer '1l'\nC:\\n.hlsl(2,11): error X1502: unexpected end of file\n\x 0;|
+ 1de 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   |C:\\d\\m(3,8): error X1502: unexpected end of file\n\x 0;|
+ 1df 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(2,9): error X1006: string continues past end of file\na(4,12): error X1502: unexpected end of file\n\x 0;|
+ 1e0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   |C:\\d\\m(2,2-6): error X1504: invalid preprocessor command 'bogus'\nC:\\d\\m(2,7): error X1502: unexpected end of file\n\x 0;|
+ 1e1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(2,2): error X1500: syntax error : unexpected end of file\nC:\\n.hlsl(2,2): error X1502: unexpected end of file\n\x 0;|
+ 1e2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   |C:\\d\\m(2,6): error X1502: unexpected end of file\n\x 0;|
+ 1e3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   |C:\\n.hlsl(2,7): error X1500: syntax error : unexpected integer '1l'\nC:\\n.hlsl(2,8): error X1502: unexpected end of file\n\x 0;|
+ 1e4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   |C:\\d\\m(2,4): error X1500: syntax error : unexpected end of file\nC:\\d\\m(2,4): error X1502: unexpected end of file\n\x 0;|
+ 1e5 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,7): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 1e6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,8): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 1e7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,10): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 1e8 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \n\x 0;|
+   |C:\\d\\m(1,23): error X1500: syntax error : unexpected token ':'\n\x 0;|
+ 1e9 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nb \x 0;|
+   |C:\\n.hlsl(1,7): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(1,9): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 1ea 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nb \x 0;|
+   |C:\\d\\m(1,7): error X1503: division by zero in preprocessor expression\nC:\\d\\m(1,10): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 1eb 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   |C:\\n.hlsl(1,11): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1ec 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   |C:\\d\\m(1,7): error X1503: division by zero in preprocessor expression\nC:\\d\\m(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1ed 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\x 0;|
+   |C:\\n.hlsl(2,5): error X1503: division by zero in preprocessor expression\nC:\\n.hlsl(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1ee 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   |C:\\d\\m(1,18): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 1ef 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   |C:\\n.hlsl(1,16): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1f0 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\nT \n\x 0;|
+   none
+ 1f1 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\nT \n\x 0;|
+   |C:\\n.hlsl(1,13): error X1500: syntax error : unexpected token ')'\nC:\\n.hlsl(3,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1f2 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\x 0;|
+   none
+ 1f3 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\x 0;|
+   none
+ 1f4 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\nT \n\x 0;|
+   |C:\\d\\m(2,5-10): error X1500: syntax error : unexpected integer '3l'\nC:\\d\\m(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1f5 80004005 0
+   kept
+   |C:\\n.hlsl(2,5): error X1516: not enough actual parameters for macro 'D'\nC:\\n.hlsl(2,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 1f6 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n#line 4\n\nF \n\x 0;|
+   none
+ 1f7 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\nT \n\x 0;|
+   |C:\\n.hlsl(2,6): error X1500: syntax error : unexpected end of line\nC:\\n.hlsl(4,2-6): error X1510: unexpected #endif\n\x 0;|
+ 1f8 80004005 0
+   kept
+   |C:\\d\\m(4,5): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(4,5): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 1f9 80004005 0
+   kept
+   |C:\\n.hlsl(5,5): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 1fa 80004005 0
+   kept
+   |C:\\d\\m(4,5): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(4,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 1fb 80004005 0
+   kept
+   |C:\\n.hlsl(4,7): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(4,7): error X1500: syntax error : unexpected token 'Z'\n\x 0;|
+ 1fc 80004005 0
+   kept
+   |C:\\d\\m(4,5): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(4,5): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 1fd 80004005 0
+   kept
+   |C:\\n.hlsl(4,5): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(4,5): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 1fe 80004005 0
+   kept
+   |C:\\d\\m(4,7): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(4,7): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 1ff 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\nT \n\n#line 8\n\nb \x 0;|
+   none
+ 200 80004005 0
+   kept
+   |C:\\d\\m(4,7): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(4,7): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 201 80004005 0
+   kept
+   |C:\\n.hlsl(4,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 202 80004005 0
+   kept
+   |C:\\d\\m(4,7): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(4,7): error X1500: syntax error : unexpected token 'G'\n\x 0;|
+ 203 80004005 0
+   kept
+   |C:\\n.hlsl(4,10): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(4,10): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 204 80004005 0
+   kept
+   |C:\\d\\m(4,7): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(4,7): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 205 80004005 0
+   kept
+   |C:\\n.hlsl(4,10): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(4,10): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 206 80004005 0
+   kept
+   |C:\\d\\m(5,5): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 207 80004005 0
+   kept
+   |C:\\n.hlsl(4,5): error X1516: not enough actual parameters for macro 'G'\nC:\\n.hlsl(4,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 208 80004005 0
+   kept
+   |C:\\d\\m(4,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(4,5-8): error X1500: syntax error : unexpected token 'F'\n\x 0;|
+ 209 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\nT \n\n#line 8\n\nb \x 0;|
+   |C:\\n.hlsl(4,7-10): error X1500: syntax error : unexpected integer '1l'\n\x 0;|
+ 20a 80004005 0
+   kept
+   |C:\\d\\m(4,5): error X1516: not enough actual parameters for macro 'F'\nC:\\d\\m(4,5): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(4,5): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 20b 80004005 0
+   kept
+   |C:\\n.hlsl(3,5): error X1516: not enough actual parameters for macro 'F'\nC:\\n.hlsl(3,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 20c 80004005 0
+   kept
+   |C:\\d\\m(3,5-11): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(3,5-11): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 20d 80004005 0
+   kept
+   |C:\\n.hlsl(3,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(3,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(3,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 20e 80004005 0
+   kept
+   |C:\\d\\m(3,6): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(3,6): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 20f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\nT \n\nU \n\nb \x 0;|
+   |C:\\n.hlsl(3,7): error X1500: syntax error : unexpected token ')'\nC:\\n.hlsl(5,2-5): error X1509: unexpected #else\nC:\\n.hlsl(7,2-6): error X1510: unexpected #endif\n\x 0;|
+ 210 80004005 0
+   kept
+   |C:\\d\\m(3,6): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 211 80004005 0
+   kept
+   |C:\\n.hlsl(3,9): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 212 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\nT \n\n#line 7\n\nb \x 0;|
+   none
+ 213 80004005 0
+   kept
+   |C:\\n.hlsl(3,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 214 80004005 0
+   kept
+   |C:\\d\\m(4,5): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(4,5): error X1500: syntax error : unexpected token 'F'\n\x 0;|
+ 215 80004005 0
+   kept
+   |C:\\n.hlsl(4,5): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(4,5): error X1500: syntax error : unexpected token 'F'\n\x 0;|
+ 216 80004005 0
+   kept
+   |C:\\d\\m(4,5): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(4,5): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 217 80004005 0
+   kept
+   |C:\\n.hlsl(4,5): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(4,5): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 218 80004005 0
+   kept
+   |C:\\d\\m(4,2-6): error: x\nC:\\d\\m(3,7): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(3,5): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(3,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 219 80004005 0
+   kept
+   |C:\\n.hlsl(3,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 21a 80004005 0
+   kept
+   |C:\\d\\m(4,2-6): error: x\nC:\\d\\m(3,13): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(3,9): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(3,9): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 21b 80004005 0
+   kept
+   |C:\\n.hlsl(5,2-6): error: x\nC:\\n.hlsl(4,5): error X1515: unexpected end of file in macro expansion\nC:\\n.hlsl(4,5): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(4,5): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 21c 80004005 0
+   kept
+   |C:\\d\\m(4,2-6): error: x\nC:\\d\\m(3,7): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(3,7): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(3,7): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 21d 80004005 0
+   kept
+   |C:\\n.hlsl(3,5): error X1515: unexpected end of file in macro expansion\nC:\\n.hlsl(3,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 21e 80004005 0
+   kept
+   |C:\\d\\m(3,7): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(3,5): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(3,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 21f 80004005 0
+   kept
+   |C:\\n.hlsl(4,8): error X1502: unexpected end of file\nC:\\n.hlsl(4,5): error X1515: unexpected end of file in macro expansion\nC:\\n.hlsl(4,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 220 80004005 0
+   kept
+   |C:\\d\\m(3,9): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(3,9): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 221 80004005 0
+   kept
+   |C:\\n.hlsl(3,5): error X1515: unexpected end of file in macro expansion\nC:\\n.hlsl(3,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 222 80004005 0
+   kept
+   |C:\\d\\m(3,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 223 80004005 0
+   kept
+   |C:\\n.hlsl(4,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 224 80004005 0
+   kept
+   |C:\\d\\m(4,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 225 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,8): error X1500: syntax error : unexpected end of file\nC:\\n.hlsl(4,8): error X1502: unexpected end of file\n\x 0;|
+ 226 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\x 0;|
+   |C:\\d\\m(4,7): error X1500: syntax error : unexpected integer '1l'\nC:\\d\\m(4,8): error X1502: unexpected end of file\n\x 0;|
+ 227 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,6): error X1500: syntax error : unexpected end of file\nC:\\n.hlsl(4,6): error X1502: unexpected end of file\n\x 0;|
+ 228 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\x 0;|
+   |C:\\d\\m(4,8): error X1502: unexpected end of file\nC:\\d\\m(4,8): error X1502: unexpected end of file\n\x 0;|
+ 229 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,9): error X1500: syntax error : unexpected integer '1l'\nC:\\n.hlsl(4,10): error X1502: unexpected end of file\nC:\\n.hlsl(4,10): error X1502: unexpected end of file\n\x 0;|
+ 22a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\x 0;|
+   |C:\\d\\m(4,6): error X1500: syntax error : unexpected end of file\nC:\\d\\m(4,6): error X1502: unexpected end of file\nC:\\d\\m(4,6): error X1502: unexpected end of file\n\x 0;|
+ 22b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\x 0;|
+   |C:\\n.hlsl(4,8): error X1502: unexpected end of file\nC:\\n.hlsl(4,8): error X1502: unexpected end of file\n\x 0;|
+ 22c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\x 0;|
+   |C:\\d\\m(4,9): error X1500: syntax error : unexpected integer '1l'\nC:\\d\\m(4,10): error X1502: unexpected end of file\n\x 0;|
+ 22d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\x 0;|
+   none
+ 22e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\x 0;|
+   |C:\\d\\m(4,6): error X1502: unexpected end of file\n\x 0;|
+ 22f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,8): error X1500: syntax error : unexpected end of file\nC:\\n.hlsl(4,8): error X1502: unexpected end of file\n\x 0;|
+ 230 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\x 0;|
+   |C:\\d\\m(4,11): error X1500: syntax error : unexpected end of file\nC:\\d\\m(4,11): error X1502: unexpected end of file\nC:\\d\\m(4,11): error X1502: unexpected end of file\n\x 0;|
+ 231 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,7): error X1500: syntax error : unexpected end of file\nC:\\n.hlsl(4,7): error X1502: unexpected end of file\n\x 0;|
+ 232 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\x 0;|
+   |C:\\d\\m(4,10): error X1500: syntax error : unexpected token 'b'\nC:\\d\\m(4,11): error X1502: unexpected end of file\n\x 0;|
+ 233 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,6): error X1500: syntax error : unexpected end of file\nC:\\n.hlsl(4,6): error X1502: unexpected end of file\n\x 0;|
+ 234 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\x 0;|
+   |C:\\d\\m(4,9): error X1500: syntax error : unexpected token 'x'\nC:\\d\\m(3,10): error X1502: unexpected end of file\n\x 0;|
+ 235 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\x 0;|
+   |a(4,12): error X1502: unexpected end of file\n\x 0;|
+ 236 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\x 0;|
+   |a(4,13): error X1500: syntax error : unexpected token 'x'\na(4,14): error X1502: unexpected end of file\n\x 0;|
+ 237 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,7): error X1500: syntax error : unexpected end of file\nC:\\n.hlsl(4,7): error X1502: unexpected end of file\n\x 0;|
+ 238 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\x 0;|
+   |C:\\d\\m(4,9): error X1502: unexpected end of file\nC:\\d\\m(4,9): error X1502: unexpected end of file\n\x 0;|
+ 239 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,10): error X1500: syntax error : unexpected token 'b'\nC:\\n.hlsl(4,11): error X1502: unexpected end of file\nC:\\n.hlsl(4,11): error X1502: unexpected end of file\n\x 0;|
+ 23a 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\x 0;|
+   |C:\\d\\m(4,2): error X1500: syntax error : unexpected end of file\nC:\\d\\m(4,2): error X1502: unexpected end of file\n\x 0;|
+ 23b 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,8): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 23c 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\x 0;|
+   |C:\\d\\m(4,7): error X1500: syntax error : unexpected token 'x'\nC:\\d\\m(4,8): error X1502: unexpected end of file\nC:\\d\\m(4,8): error X1502: unexpected end of file\n\x 0;|
+ 23d 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n\n\x 0;|
+   |C:\\n.hlsl(4,12): error X1500: syntax error : unexpected end of file\nC:\\n.hlsl(4,12): error X1502: unexpected end of file\nC:\\n.hlsl(4,12): error X1502: unexpected end of file\n\x 0;|
+ 23e 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\x 0;|
+   |C:\\d\\m(4,13): error X1500: syntax error : unexpected integer '1l'\nC:\\d\\m(4,14): error X1502: unexpected end of file\n\x 0;|
+ 23f 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\nF \x 0;|
+   |C:\\n.hlsl(4,4): error X1502: unexpected end of file\nC:\\n.hlsl(4,1): error X1515: unexpected end of file in macro expansion\nC:\\n.hlsl(4,4): error X1502: unexpected end of file\nC:\\n.hlsl(4,4): error X1502: unexpected end of file\n\x 0;|
+ 240 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\nF \x 0;|
+   |C:\\d\\m(4,1): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(5,6): error X1502: unexpected end of file\nC:\\d\\m(5,6): error X1502: unexpected end of file\n\x 0;|
+ 241 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n\n1 \x 0;|
+   none
+ 242 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n{ \n    \n#line 5\n    \n    a \n} \x 0;|
+   none
+ 243 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 244 80004005 0
+   kept
+   |C:\\d\\m(5,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 245 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 246 80004005 0
+   kept
+   |C:\\d\\m(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 247 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 248 80004005 0
+   kept
+   |C:\\d\\m(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 249 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 24a 80004005 0
+   kept
+   |C:\\d\\m(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 24b 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 24c 80004005 0
+   kept
+   |C:\\d\\m(5,6-9): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,6-9): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,6-9): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 24d 80004005 0
+   kept
+   |C:\\n.hlsl(5,6-9): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,6-9): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,6-9): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 24e 80004005 0
+   kept
+   |C:\\d\\m(5,6-9): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,6-9): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,6-9): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 24f 80004005 0
+   kept
+   |C:\\n.hlsl(5,7-10): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,7-10): error X1500: syntax error : unexpected token 'F'\n\x 0;|
+ 250 80004005 0
+   kept
+   |C:\\d\\m(5,7-10): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,7-10): error X1500: syntax error : unexpected token 'F'\n\x 0;|
+ 251 80004005 0
+   kept
+   |C:\\n.hlsl(5,9-12): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,9-12): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 252 80004005 0
+   kept
+   |C:\\d\\m(5,5): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 253 80004005 0
+   kept
+   |C:\\n.hlsl(5,5): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 254 80004005 0
+   kept
+   |C:\\d\\m(5,5): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 255 80004005 0
+   kept
+   |C:\\n.hlsl(5,5): error X1516: not enough actual parameters for macro 'F'\nC:\\n.hlsl(5,5): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 256 80004005 0
+   kept
+   |C:\\d\\m(5,5): error X1516: not enough actual parameters for macro 'F'\nC:\\d\\m(5,5): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 257 80004005 0
+   kept
+   |C:\\n.hlsl(5,5): error X1516: not enough actual parameters for macro 'F'\nC:\\n.hlsl(5,5): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 258 80004005 0
+   kept
+   |C:\\d\\m(5,7-10): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,7-10): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 259 80004005 0
+   kept
+   |C:\\n.hlsl(5,7): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,7): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 25a 80004005 0
+   kept
+   |C:\\d\\m(5,7): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,7): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 25b 80004005 0
+   kept
+   |C:\\n.hlsl(5,7): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,7): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 25c 80004005 0
+   kept
+   |C:\\d\\m(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 25d 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 25e 80004005 0
+   kept
+   |C:\\d\\m(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 25f 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 260 80004005 0
+   kept
+   |C:\\d\\m(5,5-10): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5-10): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 261 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-10): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-10): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 262 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\nT \n\n#line 9\n\nb \x 0;|
+   none
+ 263 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1516: not enough actual parameters for macro 'F'\nC:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\n\x 0;|
+ 264 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\n\n\nT \n\n#line 9\n\nb \x 0;|
+   none
+ 265 80004005 0
+   kept
+   |C:\\n.hlsl(5,6-9): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,6-9): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 266 80004005 0
+   kept
+   |C:\\d\\m(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 267 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 268 80004005 0
+   kept
+   |C:\\d\\m(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 269 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 26a 80004005 0
+   kept
+   |C:\\d\\m(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 26b 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 26c 80004005 0
+   kept
+   |C:\\d\\m(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 26d 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 26e 80004005 0
+   kept
+   |C:\\d\\m(5,10-13): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,10-13): error X1500: syntax error : unexpected token 'F'\n\x 0;|
+ 26f 80004005 0
+   kept
+   |C:\\n.hlsl(5,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 270 80004005 0
+   kept
+   |C:\\d\\m(5,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 271 80004005 0
+   kept
+   |C:\\n.hlsl(5,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 272 80004005 0
+   kept
+   |C:\\d\\m(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 273 80004005 0
+   kept
+   |C:\\n.hlsl(6,7-10): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(6,7-10): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(6,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 274 80004005 0
+   kept
+   |C:\\d\\m(6,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(6,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(6,10): error X1501: unexpected tokens following preprocessor directive\nC:\\d\\m(5,5): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(5,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 275 80004005 0
+   kept
+   |C:\\n.hlsl(6,7-10): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(6,7-10): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(6,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 276 80004005 0
+   kept
+   |C:\\d\\m(6,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(6,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(6,10): error X1501: unexpected tokens following preprocessor directive\nC:\\d\\m(5,5): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(5,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 277 80004005 0
+   kept
+   |C:\\n.hlsl(6,7): error X1516: not enough actual parameters for macro 'F'\nC:\\n.hlsl(6,7): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(6,7): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(6,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 278 80004005 0
+   kept
+   |C:\\d\\m(6,5): error X1516: not enough actual parameters for macro 'F'\nC:\\d\\m(6,5): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(6,5): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(6,7): error X1501: unexpected tokens following preprocessor directive\nC:\\d\\m(5,5): error X1515: unexpected end of file in macro expansion\nC:\\d\\m(5,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 279 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 27a 80004005 0
+   kept
+   |C:\\d\\m(6,8-11): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(6,8-11): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(6,3): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 27b 80004005 0
+   kept
+   |C:\\n.hlsl(5,5-8): error X1518: invalid or unsupported integer constant expression\nC:\\n.hlsl(5,5-8): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\n.hlsl(5,1): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 27c 80004005 0
+   kept
+   |C:\\d\\m(6,8-11): error X1518: invalid or unsupported integer constant expression\nC:\\d\\m(6,8-11): error X1517: functional defines in preprocessor expressions not yet implemented\nC:\\d\\m(6,3): error X1501: unexpected tokens following preprocessor directive\n\x 0;|
+ 27d 80004005 0
+   kept
+   |C:\\n.hlsl(5,5): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 27e 80004005 0
+   kept
+   |C:\\d\\m(6,8): error X1518: invalid or unsupported integer constant expression\n\x 0;|
+ 27f 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nq \n\x 0;|
+   none
+ 280 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nq \n\x 0;|
+   |C:\\d\\m(2,9): error X1500: syntax error : unexpected integer '0l'\n\x 0;|
+ 281 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nq \n\x 0;|
+   |C:\\n.hlsl(2,6): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 282 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nq \n\x 0;|
+   |C:\\d\\m(2,9): error X1500: syntax error : unexpected end of line\n\x 0;|
+ 283 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nq \n\x 0;|
+   |C:\\n.hlsl(2,10): error X1500: syntax error : unexpected token '*'\n\x 0;|
+ 284 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nq \n\x 0;|
+   none
+ 285 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\x 0;|
+   none
+ 286 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\x 0;|
+   none
+ 287 0 0
+   |#line 1 "C:\\\\n.hlsl"\n\n\n#line 4\n\nq \x 0;|
+   |C:\\n.hlsl(3,2-5): error X1513: unexpected #elif following #else\n\x 0;|
+ 288 0 0
+   |#line 1 "C:\\\\d\\\\m"\n\n\n\nq \x 0;|
+   |C:\\d\\m(2,7): error X1500: syntax error : unexpected token 'x'\n\x 0;|
+ 289 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\nq \n\nq \x 0;|
+   none
+ 28a 0 0
+   |#line 5 "C:\\\\d\\\\m"\n\nq \n\x 0;|
+   none
+ 28b 0 0
+   |#line 3 "C:\\\\n.hlsl"\n\nq \n\x 0;|
+   none
+ 28c 0 0
+   |#line 3 "C:\\\\d\\\\m"\n\nq \n\x 0;|
+   none
+ 28d 0 0
+   |#line 2 "C:\\\\n.hlsl"\n\n\n\nq \x 0;|
+   |C:\\n.hlsl(3,2-5): error X1514: unexpected #else following #else\n\x 0;|

@@ -3,13 +3,15 @@
 use core::iter::{FilterMap, Repeat, Zip, repeat};
 
 use sake_arm64::{Cpu, untagged};
+use sake_arm64::fp::Status;
 use sake_arm64::exec::{Exit, completed, fetch_decode, step_inst};
 use sake_arm64::inst::{Inst, MemSize};
 use sake_cpu::exec::BlockLimit;
 use sake_isa::{Addr64, Bus, Gate};
+use sake_ssa::Rounding;
 use sake_ssa::arm64::lift::{lift, reach};
 use sake_ssa::arm64::{self, Arm64, Block, Effect, Input, State, VECTORS, with_values};
-use sake_ssa::ir::Value;
+use sake_ssa::ir::{Node, Value};
 use sake_ssa::ir::vector::{Datum, Packed};
 use sake_ssa::isa::{Entry, Isa};
 use sake_ssa::lift::Reach;
@@ -129,8 +131,17 @@ impl Arch for Arm64 {
         }
     }
 
-    fn lift<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Block {
-        lift(bus, start.get(), gate, limit)
+    fn rounding(cpu: &Cpu) -> Rounding {
+        if cpu.status.register() & Status::INEXACT.register() == 0 { Rounding::Exact } else { Rounding::Rounded }
+    }
+
+    /// 丸める計算は、必ず FPCR を確かめる。
+    fn rounds(block: &Block) -> bool {
+        block.nodes.iter().any(|node| matches!(node, Node::Input(Input::FloatControl)))
+    }
+
+    fn lift<B: Bus<Addr64>>(bus: &mut B, start: Addr64, gate: Option<Gate<Addr64>>, limit: BlockLimit, rounding: Rounding) -> Block {
+        lift(bus, start.get(), gate, limit, rounding)
     }
 
     /// 命令の数は 0、フラグは遅延していない形にする。

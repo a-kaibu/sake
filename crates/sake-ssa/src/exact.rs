@@ -15,6 +15,7 @@ use crate::ir::vector::{FloatBin, FloatUn, Half, Order, Packed, Sign, VectorBin,
 use crate::ir::{V128, Value};
 
 pub(crate) mod fused;
+pub(crate) mod lossless;
 
 /// 計算する欄。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,15 +41,35 @@ impl Extent {
     }
 }
 
+/// 不正確の印について、持ち上げが仮定すること。印は一度立つと、プログラムが消すまで立ったままになる。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Rounding {
+    /// 立っている: 丸めた計算も、印を変えずに済む。
+    #[default]
+    Rounded,
+    /// まだ立っていない: 誤差の無い計算だけが、印を変えずに済む。計算ごとに誤差が無いことを確かめる ([`lossless::Lossless`])。
+    Exact,
+}
+
 /// ブロックの中で、もう確かめた事。
 #[derive(Debug, Default)]
 pub(crate) struct Settled {
+    /// 不正確の印について仮定すること。
+    pub(crate) rounding: Rounding,
     /// 制御の語が、丸めが既定で不正確の印が立っている形である。
     pub(crate) steady: bool,
     /// 制御の語の、印の他の所が既定の形である。
     pub(crate) plain: bool,
     /// 非正規化数でも NaN でもない欄の、大きさと範囲。
     readable: BTreeMap<Value, (Size, Extent)>,
+}
+
+impl Settled {
+    /// # 契約
+    /// - 後: 不正確の印について `rounding` を仮定し、まだ何も確かめていない @test(exact_x64_floats_match_the_reference_at_the_edges)
+    pub(crate) fn new(rounding: Rounding) -> Settled {
+        Settled { rounding, ..Settled::default() }
+    }
 }
 
 /// 大きさごとの境の値。
@@ -278,7 +299,7 @@ pub(crate) trait Floats {
         self.readable(size, extent, r)
     }
 
-    /// 和・差・積・商。丸めが既定で、不正確の印は立っているものとする。
+    /// 和・差・積・商。丸めは既定とし、誤差の有無は確かめない ([`lossless::Lossless`])。
     ///
     /// # 契約
     /// - 前: `op` は和・差・積・商のどれか。制御の語は確かめてある @caller
@@ -309,7 +330,7 @@ pub(crate) trait Floats {
         self.require_result(size, extent, r, exact)
     }
 
-    /// 平方根。丸めが既定で、不正確の印は立っているものとする。
+    /// 平方根。丸めは既定とし、誤差の有無は確かめない ([`lossless::Lossless`])。
     ///
     /// # 契約
     /// - 前: 制御の語は確かめてある @caller
@@ -336,7 +357,7 @@ pub(crate) trait Floats {
         self.readable(Size::Double, extent, r)
     }
 
-    /// 倍精度の欄を単精度へ狭めた値 (下の二つの欄。上は 0)。丸めが既定で、不正確の印は立っているものとする。
+    /// 倍精度の欄を単精度へ狭めた値 (下の二つの欄。上は 0)。丸めは既定とし、誤差の有無は確かめない ([`lossless::Lossless`])。
     ///
     /// # 契約
     /// - 前: 制御の語は確かめてある @caller

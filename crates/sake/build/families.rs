@@ -1,4 +1,4 @@
-//! GDI+ の機械の書体の族の表を、Windows 実機の出力 (CI の 1252 の Windows の guest/gdiplist.golden) から作る。
+//! GDI+ の機械の書体の族の表を、Windows 実機の出力 (CI の 1252 の Windows の guest/gdiplist.golden と、日本語版の Windows の guest/gdiplist.ja-golden) から作る。
 //!
 //! 出力の行 (書き方は guest/gdiplist.c。名前は UTF-16 の単位を四桁の 16 進で続けたもの):
 //! - `sans`・`serif`・`mono`・`family` と、英語の名前、言語 0 の名前、LOGFONT の名前、em・上・下・行の寸法、LOGFONT の文字集合。
@@ -7,8 +7,10 @@
 //! - `face` 名前 と 12 個の答え: 文字集合 0・1・128 の各々の、太さ 0・400・700 と太さ 400 の斜体の LOGFONT からのフォント
 //!   (族の番号, 書式, 大きさ)。作れなければ `-` と状態。
 //!
-//! 表は実機の出力だけから作り、推測で埋めない。sake が規則にする事実 (族の並びが大文字にした名前の順なこと、高さ -20 のフォントの大きさが
+//! 表は実機の出力だけから作り、推測で埋めない。sake が規則にする事実 (族の並びが大文字にした、言語を決めない名前の順なこと、高さ -20 のフォントの大きさが
 //! 20 なこと、作れない状態が 16 なこと、共通の族が並びの中の族なこと、どの言語の名前も同じ書体を選ぶこと) も確かめ、合わなければビルドを失敗させる。
+
+use std::collections::BTreeMap;
 
 use crate::emit::Lines;
 
@@ -18,8 +20,27 @@ const WHOLE: [&str; 3] = ["MS Gothic", "MS PGothic", "MS UI Gothic"];
 const TWENTY: &str = "41a00000";
 /// 書体が GDI+ で使えない LOGFONT の状態 (NotTrueTypeFont)。
 const NOT_TRUETYPE: &str = "-16";
+/// 英語 (米国)。
+const ENGLISH: u16 = 0x409;
 /// 名前の族が無い状態 (FontFamilyNotFound)。
 const ABSENT: &str = "14";
+
+/// 出力を取った Windows。
+pub struct Windows {
+    /// 表の名前。
+    name: &'static str,
+    /// 表の説明。
+    about: &'static str,
+    /// lfHeight が 0 の LOGFONT の em (guest/gdipfont の golden の a=0 と w=0 の初めの行)。
+    default_em: u32,
+    /// 機械の書体の集まりを初めて使った後の最後のエラー (guest/gdipfam の golden の absent の行)。
+    opened: &'static str,
+}
+
+/// CI の 1252 の Windows。
+pub const WESTERN: Windows = Windows { name: "WESTERN", about: "CI の 1252 の Windows", default_em: 16, opened: "SUCCESS" };
+/// 日本語版の Windows の PC。
+pub const JAPANESE: Windows = Windows { name: "JAPANESE", about: "日本語版の Windows (932)", default_em: 18, opened: "FILE_NOT_FOUND" };
 
 /// 一つの族。
 #[derive(Clone, PartialEq, Eq)]
@@ -86,15 +107,15 @@ fn shapes(answers: &[&str]) -> Result<String, String> {
     Ok(format!("[{}]", listed.join(", ")))
 }
 
-/// ASCII の名前 `name` の大文字。
-fn raised(name: &[u16]) -> Result<Vec<u8>, String> {
-    name.iter().map(|unit| u8::try_from(*unit).ok().filter(u8::is_ascii).map(|byte| byte.to_ascii_uppercase())).collect::<Option<_>>().ok_or_else(|| format!("英語の名前が ASCII でない: {name:x?}"))
+/// 名前 `name` の、ASCII の小文字を大文字にした単位。
+fn raised(name: &[u16]) -> Vec<u16> {
+    name.iter().map(|unit| u8::try_from(*unit).map_or(*unit, |byte| u16::from(byte.to_ascii_uppercase()))).collect()
 }
 
-/// 並びの順が、大文字にした名前の順か。
-fn sorted(families: &[Family]) -> Result<bool, String> {
-    let keys = families.iter().map(|family| raised(&family.english)).collect::<Result<Vec<_>, _>>()?;
-    Ok(keys.windows(2).all(|pair| matches!(pair, [one, next] if one < next)))
+/// 並びの順が、大文字にした、言語を決めない名前の順か。
+fn sorted(families: &[Family]) -> bool {
+    let keys: Vec<Vec<u16>> = families.iter().map(|family| raised(&family.neutral)).collect();
+    keys.windows(2).all(|pair| matches!(pair, [one, next] if one < next))
 }
 
 /// 出力の行を種類ごとに分けたもの。
@@ -148,28 +169,41 @@ fn alias(rest: &[&str]) -> Result<(Vec<u16>, Option<Vec<u16>>), String> {
     }
 }
 
-/// 族 `index` の名前の字句: 英語、違えば言語を決めない名前、違う言語の名前。
+/// 名前を聞いた言語 (guest/gdiplist.c の say_languages)。英語の名前と同じ言語の行は無い。
+fn asked() -> impl Iterator<Item = u16> {
+    (0x401..=0x443).chain([0x804, 0xc04, 0x1004, 0x1404])
+}
+
+/// 族 `index` の名前の字句: 英語、違えば言語を決めない名前、言語を決めない名前と違う言語の名前。並びに無い言語の名前は、言語を決めない名前。
 fn titles(index: usize, family: &Family, named: &[(usize, u16, Vec<u16>)]) -> String {
-    let mut names = vec![format!("Called {{ language: 0x409, units: {} }}", literal(&family.english))];
+    let mut names = vec![format!("Called {{ language: {ENGLISH:#x}, units: {} }}", literal(&family.english))];
     if family.neutral != family.english {
         names.push(format!("Called {{ language: 0, units: {} }}", literal(&family.neutral)));
     }
+    let mut own: BTreeMap<u16, &Vec<u16>> = BTreeMap::new();
     for (at, language, text) in named {
         if *at == index {
+            own.insert(*language, text);
+        }
+    }
+    for language in asked().filter(|language| *language != ENGLISH) {
+        let text = own.get(&language).copied().unwrap_or(&family.english);
+        if *text != family.neutral {
             names.push(format!("Called {{ language: {language:#x}, units: {} }}", literal(text)));
         }
     }
     names.join(", ")
 }
 
-/// 出力 `golden` から、表 `name` の Rust を作る。
+/// `windows` の出力 `golden` から、表の Rust を作る。
 ///
 /// # Errors
 /// 行の形が違うか、確かめる事実に合わなければ、その説明。
-pub fn generate(golden: &str, name: &str, windows: &str) -> Result<String, String> {
+pub fn generate(golden: &str, windows: &Windows) -> Result<String, String> {
+    let Windows { name: table, about, default_em, opened } = windows;
     let Lists { shared, families, aliases, named, faces } = Lists::read(golden)?;
-    if !sorted(&families)? {
-        return Err("族の並びが大文字にした名前の順でない".to_owned());
+    if !sorted(&families) {
+        return Err("族の並びが、大文字にした言語を決めない名前の順でない".to_owned());
     }
     let [sans, serif, mono] = shared.as_slice() else { return Err("共通の族が三つでない".to_owned()) };
     let mut places = Vec::new();
@@ -195,8 +229,8 @@ pub fn generate(golden: &str, name: &str, windows: &str) -> Result<String, Strin
         }
     }
     let mut out = String::new();
-    out.line(format_args!("/// {windows} で測った機械の書体の族。"));
-    out.line(format_args!("static {name}: Machine = Machine {{"));
+    out.line(format_args!("/// {about} で測った機械の書体の族。"));
+    out.line(format_args!("static {table}: Machine = Machine {{"));
     out.line(format_args!("    families: &["));
     let mut answers = faces.iter().map(|(_, shapes)| shapes);
     for ((index, family), shapes) in families.iter().enumerate().zip(answers.by_ref()) {
@@ -221,6 +255,8 @@ pub fn generate(golden: &str, name: &str, windows: &str) -> Result<String, Strin
     }
     out.line(format_args!("    ],"));
     out.line(format_args!("    shared: [{}],", places.join(", ")));
+    out.line(format_args!("    default_em: {default_em},"));
+    out.line(format_args!("    opened: WinError::{opened},"));
     out.line(format_args!("}};"));
     Ok(out)
 }

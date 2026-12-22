@@ -95,7 +95,7 @@ pub(super) fn set_cursor_properties(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, su
 pub(super) fn set_cursor_position(ctx: &mut Ctx<'_, '_, D3d8>, (this, x, y, _flags): (u32, u32, u32, u32)) -> Result<Reply, End> {
     const API: &str = "IDirect3DDevice8::SetCursorPosition";
     if ctx.dll().device(API, this)?.cursor.is_some() {
-        point_at(ctx, API, (x.cast_signed(), y.cast_signed()))?;
+        point_at(ctx, (x.cast_signed(), y.cast_signed()))?;
     }
     Ok(Reply::Return(0))
 }

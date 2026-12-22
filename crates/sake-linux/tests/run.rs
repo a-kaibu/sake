@@ -4,8 +4,9 @@ use sake::host::StorageError;
 use sake::run::Reference;
 use sake_host_fake::{Behavior, FakeHost};
 use sake_process::abort::Abort;
-use sake_linux::end::{Case, End, Unsupported};
-use sake_linux::input::{Input, Whole};
+use sake_linux::end::{Case, End, Signal, Unsupported};
+use sake_linux::input::{Arrival, Input, Span, Whole};
+use sake_linux::machine::I386;
 use sake_linux::run::{Options, Outcome, run};
 use sake_linux::stack::{Contents, Identity};
 use sake_testkit::linux;
@@ -14,8 +15,8 @@ use sake_testkit::linux;
 fn start(exe: &[u8], input: &mut impl Input, options: Options) -> (Outcome, Vec<u8>) {
     let mut host = FakeHost::new(Behavior::default());
     let identity = Identity { user: 1000, group: 1000, process: 2, parent: 1 };
-    let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity, random: [0; 16] };
-    let outcome = run(&mut host, input, &mut Reference, exe, contents, options);
+    let contents = Contents { path: c"guest", arguments: &[c"guest"], environment: &[], identity };
+    let outcome = run(&mut host, input, I386::new(&mut Reference), exe, contents, options);
     (outcome, host.stdout().to_vec())
 }
 
@@ -34,6 +35,18 @@ impl Input for Pieces {
         }
     }
 
+    fn wait(&mut self, limit: Option<Span>) -> Result<Arrival, StorageError> {
+        // 空の塊は、まだ届いていないこと。
+        Ok(match self.left.first() {
+            None => Arrival::Ended,
+            Some(piece) if !piece.is_empty() => Arrival::Bytes,
+            Some(_) => {
+                self.left.remove(0);
+                if limit.is_some() { Arrival::Nothing } else { self.wait(limit)? }
+            }
+        })
+    }
+
     fn consume(&mut self, count: usize) {
         if let Some(piece) = self.left.first_mut() {
             piece.drain(..count);
@@ -41,6 +54,11 @@ impl Input for Pieces {
                 self.left.remove(0);
             }
         }
+    }
+
+    fn random(&mut self, out: &mut [u8]) -> Result<(), StorageError> {
+        out.fill(1);
+        Ok(())
     }
 }
 
@@ -52,10 +70,62 @@ fn reading_consumes_the_input_in_order() {
     assert_eq!((outcome.end, out), (End::Exited(0), wanted));
 }
 
+/// poll(先頭の一つ, `timeout`) の答えと起きたことを、終了コードにして返す: 答え × 16 と、起きたことの下位 4 ビットか、終わりなら 8。
+#[test]
+fn polling_waits_for_the_input() {
+    // mov eax, 168; mov ebx, esp; mov ecx, 1; mov edx, timeout; push events; push 0; mov ebx, esp; int 0x80
+    // shl eax, 4; mov ebx, [esp + 6]; test bl, 0x10; je +3; or ebx, 8; and ebx, 0xF; or ebx, eax; mov eax, 1; int 0x80
+    let polled = |events: u8, timeout: u32, left: &[&[u8]]| {
+        let mut code = vec![0x6A, events, 0x6A, 0, 0xB8, 168, 0, 0, 0, 0x89, 0xE3, 0xB9, 1, 0, 0, 0, 0xBA];
+        code.extend(timeout.to_le_bytes());
+        code.extend([0xCD, 0x80, 0xC1, 0xE0, 4, 0x0F, 0xB7, 0x5C, 0x24, 6, 0xF6, 0xC3, 0x10, 0x74, 3, 0x83, 0xCB, 8, 0x83, 0xE3, 0xF, 0x09, 0xC3, 0xB8, 1, 0, 0, 0, 0xCD, 0x80]);
+        let mut input = Pieces { left: left.iter().map(|piece| piece.to_vec()).collect(), fails: false };
+        start(&image(&code), &mut input, Options::default()).0.end
+    };
+    // 届くまで待つ、時間が過ぎる、終わっている、待たない。
+    assert_eq!(polled(1, u32::MAX, &[b"", b"abc"]), End::Exited(0x11));
+    assert_eq!(polled(1, 5, &[b"", b"abc"]), End::Exited(0));
+    assert_eq!(polled(1, 5, &[]), End::Exited(0x18));
+    assert_eq!(polled(0, 0, &[b"abc"]), End::Exited(0));
+    // 届いたバイトを読まずに終わりを待つ。
+    assert_eq!(polled(0, u32::MAX, &[b"abc"]), End::Unsupported(Unsupported::Use { call: 168, case: Case::EndlessPoll }));
+}
+
 #[test]
 fn a_failing_input_stops_the_run() {
     let (outcome, out) = start(linux::CAT, &mut Pieces { left: vec![b"abc".to_vec()], fails: true }, Options::default());
     assert_eq!((outcome.end, out), (End::Host(StorageError::AccessDenied), b"abc".to_vec()));
+}
+
+#[test]
+fn empty_selectors_come_back_from_a_system_call_as_zero() {
+    // FS と GS に、特権の付いた空のセレクタを書いてからシステムコールを呼ぶ (guest/linux/segment.c)。
+    let operations = [[2u32, 1, 0, 0, 0, 0], [3, 2, 0, 0, 0, 0], [1, 12, 0, 0, 0, 0]];
+    let input: Vec<u8> = operations.iter().flatten().flat_map(|word| word.to_le_bytes()).collect();
+    let (outcome, out) = start(linux::SEGMENT, &mut Whole(&input), Options::default());
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!((outcome.end, out.ends_with("es-cs 002b0023\nss-ds 002b002b\nfs-gs 00000000\n")), (End::Exited(0), true), "{out}");
+}
+
+#[test]
+fn pipe_controls_without_an_answer_stop_with_their_name() {
+    // mov eax, 54; mov ebx, 1; mov ecx, 命令; int 0x80
+    for command in [0x541Bu32, 0x5421, 0x5452, 0x5460, 0x5400, 0, u32::MAX] {
+        let mut code = vec![0xB8, 54, 0, 0, 0, 0xBB, 1, 0, 0, 0, 0xB9];
+        code.extend(command.to_le_bytes());
+        code.extend([0xCD, 0x80]);
+        let (outcome, _) = start(&image(&code), &mut Whole(&[]), Options::default());
+        assert_eq!(outcome.end, End::Unsupported(Unsupported::Use { call: 54, case: Case::PipeControl }), "{command:#x}");
+    }
+}
+
+/// 書けない所 (命令のページ) に区間の並びを届けると、名乗る版の Linux と同じく SIGSEGV で終わる。
+#[test]
+fn an_unwritable_section_ends_the_program() {
+    // mov eax, 386; mov ebx, 0x08048000; mov ecx, 32; xor edx, edx; mov esi, 5; int 0x80
+    let code = [0xB8, 0x82, 1, 0, 0, 0xBB, 0, 0x80, 4, 8, 0xB9, 32, 0, 0, 0, 0x31, 0xD2, 0xBE, 5, 0, 0, 0, 0xCD, 0x80];
+    let (outcome, _) = start(&image(&code), &mut Whole(&[]), Options::default());
+    assert_eq!(outcome.end, End::Signaled(Signal::Segmentation));
 }
 
 #[test]

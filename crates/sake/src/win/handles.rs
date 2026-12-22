@@ -3,6 +3,8 @@
 //! ハンドルの数値は 4 の倍数で、下位 2 ビットは無視する (Windows と同じ)。閉じた数値は
 //! 再利用する。内部の ID の世代とは別の契約である。
 
+use std::collections::BTreeSet;
+
 use kome::ObjectId;
 
 use crate::host::Stream;
@@ -30,7 +32,7 @@ pub enum Object {
     /// セマフォ (数が残りの数の kome の合図)。
     Semaphore(ObjectId),
     /// レジストリのキー。
-    Key(super::advapi32::registry::KeyId),
+    Key(super::advapi32::registry::KeyId, super::advapi32::registry::KeyRights),
     /// 自分のプロセス (`OpenProcess` で開いた。中身は求めた権利)。
     Process(u32),
     /// 待機可能タイマ。
@@ -45,6 +47,14 @@ pub enum Object {
     Token(u32),
     /// 写像 (CreateFileMappingA) と、ハンドルが許す見え方。
     Section(super::kernel32::mapping::SectionKey, super::kernel32::mapping::SectionRights),
+    /// 完了ポート (CreateIoCompletionPort)。
+    Port(super::kernel32::ports::PortKey),
+    /// スレッドのデスクトップ (`GetThreadDesktop`)。
+    Desktop,
+    /// プロセスのウィンドウステーション (`GetProcessWindowStation`)。
+    Station,
+    /// ソケット (`socket`)。
+    Socket(super::ws2_32::socket::SocketKey),
     /// プロセスの一覧の写し (CreateToolhelp32Snapshot)。
     Snapshot(super::kernel32::toolhelp::SnapshotKey),
 }
@@ -60,6 +70,8 @@ pub struct Handles {
     slots: Vec<Option<Object>>,
     /// 空いている添字。後から空いたものを先に使う。
     free: Vec<usize>,
+    /// 継承の印を付けた添字。
+    inherited: BTreeSet<usize>,
 }
 
 impl Handles {
@@ -106,12 +118,37 @@ impl Handles {
         self.slots.get(Handles::index(handle)?).copied().flatten()
     }
 
+    /// 開いているハンドルの継承の印を `inherit` にする。
+    ///
+    /// # 契約
+    /// - 後: 開いていれば継承の印を `inherit` にする。開いていない数値は何もしない @test(handles_follow_the_map_model)
+    /// - 変える: self.inherited
+    pub fn set_inherited(&mut self, handle: Handle, inherit: bool) {
+        let Some(index) = Handles::index(handle).filter(|_| self.get(handle).is_some()) else { return };
+        if inherit {
+            self.inherited.insert(index);
+        } else {
+            self.inherited.remove(&index);
+        }
+    }
+
+    /// 開いているハンドルの継承の印。
+    ///
+    /// # 契約
+    /// - 拒む: 開いていない数値なら `None`
+    /// - 後: [`Handles::set_inherited`] で最後に付けた印 (付けていなければ偽) @test(handles_follow_the_map_model)
+    #[must_use]
+    pub fn inherited(&self, handle: Handle) -> Option<bool> {
+        self.get(handle)?;
+        Some(self.inherited.contains(&Handles::index(handle)?))
+    }
+
     /// ハンドルを閉じて、指していたものを返す。
     ///
     /// # 契約
     /// - 拒む: 開いていない数値なら `None` で何も変えない
-    /// - 後: ハンドルを閉じ、その添字を空きに足して、指していたものを返す @test(handles_follow_the_map_model)
-    /// - 変える: self.free, self.slots
+    /// - 後: ハンドルを閉じ、継承の印を外し、その添字を空きに足して、指していたものを返す @test(handles_follow_the_map_model)
+    /// - 変える: self.free, self.inherited, self.slots
     /// - 失敗: 何も変えない @test(handles_follow_the_map_model)
     pub fn remove(&mut self, handle: Handle) -> Option<Object> {
         let index = Handles::index(handle)?;
@@ -120,6 +157,7 @@ impl Handles {
         if let Some(slot) = self.slots.get_mut(index) {
             *slot = None;
             self.free.push(index);
+            self.inherited.remove(&index);
         }
         Some(object)
     }
@@ -153,9 +191,10 @@ impl Handles {
     ///
     /// # 契約
     /// - 後: 全てのハンドルを閉じ、空きも忘れる (次の数値は 4 から) @test(handles_follow_the_map_model)
-    /// - 変える: self.free, self.slots
+    /// - 変える: self.free, self.inherited, self.slots
     pub fn clear(&mut self) {
         self.slots.clear();
+        self.inherited.clear();
         self.free.clear();
     }
 

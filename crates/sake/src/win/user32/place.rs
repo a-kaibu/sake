@@ -24,6 +24,8 @@
 //! 隠れたウィンドウの枠を変える SetWindowPos (SWP_FRAMECHANGED。113f の体験版。guest/sysmenuthick.golden) は SetMenu・
 //! DrawMenuBar と同じ列 ([`crate::win::user32::menu::set`]) を、渡した旗と他のアプリのウィンドウの後ろの窓で送る ([`frame_request`])。
 
+pub(in crate::win::user32) mod asked;
+pub(super) mod fit;
 mod framed;
 pub(in crate::win::user32) mod hidden;
 mod hide;
@@ -31,6 +33,8 @@ pub(in crate::win::user32) mod moving;
 pub(in crate::win::user32) mod reframe;
 pub(in crate::win::user32) mod style;
 pub(in crate::win::user32) mod visible;
+
+pub(in crate::win) use self::fit::fit_client;
 
 use crate::win::cases::User32Case;
 use crate::win::ctx::Ctx;
@@ -48,6 +52,7 @@ use crate::end::End;
 use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
 use crate::win::error::WinError;
 use crate::win::Reply;
+pub(super) use self::asked::{asking, requested};
 
 mod offscreen;
 #[cfg(kani)]
@@ -80,9 +85,9 @@ const REFRAME: u32 = 0x0033;
 /// 持ち主の Z 順を変えない枠を変える SetWindowPos の旗 (REFRAME | SWP_NOOWNERZORDER)。
 const REFRAME_KEEP_OWNER: u32 = REFRAME | 0x0200;
 /// SWP_NOSIZE・SWP_NOZORDER・SWP_NOREDRAW。
-const SWP_NOSIZE: u32 = 0x0001;
+pub(super) const SWP_NOSIZE: u32 = 0x0001;
 const SWP_NOZORDER: u32 = 0x0004;
-const SWP_NOREDRAW: u32 = 0x0008;
+pub(super) const SWP_NOREDRAW: u32 = 0x0008;
 /// 隠れたウィンドウの Z 順の WM_WINDOWPOSCHANGED の旗 (Windows 実機 guest/dxmenu.golden の move)。
 const SWP_ZORDER_HIDDEN: u32 = super::input::SWP_ZORDER_CHANGED | SWP_NOREDRAW;
 /// SWP_NOMOVE・SWP_SHOWWINDOW・SWP_NOCOPYBITS。
@@ -129,7 +134,7 @@ pub(in crate::win::user32) const fn frame_request(after: u32, flags: u32, standi
 
 /// # 契約
 /// - 拒む: 別のスレッドのウィンドウの [`super::across::set_window_pos`] の拒むもの、(見えない親の同じ親のコントロール同士の重ね順、枠を変える組、[`move_shown`]・[`moving::move_plain`]・[`super::reshape::reshape`]・[`show_quiet`]・[`move_dialog`]・[`hidden::replace`]・[`make_topmost`]・[`place_hidden`] の組の他の) HWND_NOTOPMOST 以外の Z 順、SWP_NOMOVE・SWP_NOCOPYBITS・SWP_SHOWWINDOW 以外の組、見えるか枠の無いウィンドウ、他のアプリが前面か活性のウィンドウがあるときなら `End`
-/// - 後: 画面の外で準備する形は [`offscreen`]。見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。SWP_NOZORDER は [`move_shown`]、[`MOVE_FLAGS`] は見えれば [`super::reshape::reshape`] (SWP_NOMOVE を足したものも)、隠れていれば [`moving::move_plain`]、[`SHOW_QUIET`] は [`show_quiet`]、見える持ち主つきのフォームの HWND_TOP は [`super::form::raise`]。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
+/// - 後: 画面の外で準備する形は [`offscreen`]。見えない親のコントロールを同じ親のコントロールの次に置く SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER は何も送らずに重ね順だけを替えて TRUE (guest/richedit.golden の order)。SWP_NOZORDER は [`move_shown`]、[`MOVE_FLAGS`] は見えれば [`super::reshape::reshape`] (SWP_NOMOVE と SWP_NOSIZE を足したものも)、隠れていれば [`moving::move_plain`]、[`SHOW_QUIET`] は [`show_quiet`]、見える持ち主つきのフォームの HWND_TOP は [`super::form::raise`]。他は移す先の長方形 (今の左上と `cx`・`cy`) を覚え、大きさを変えて見せ、前面にせずに活性にする Windows と同じ順の列を始めて TRUE @test(the_sdlwindow_scenario_translated_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
 /// - 順序: 移す先を覚えてから列を始める
@@ -183,7 +188,7 @@ fn set_window_pos(ctx: &mut Ctx<'_, '_, User>, (hwnd, after, x, y, cx, cy, flags
     }
     match flags {
         SWP_NOZORDER => return move_shown(ctx, Hwnd(hwnd), given),
-        MOVE_FLAGS | super::reshape::SIZE_FLAGS if ctx.dll().window(hwnd).is_some_and(|window| window.visible) => return super::reshape::reshape(ctx, hwnd, given, flags),
+        MOVE_FLAGS | super::reshape::SIZE_FLAGS | super::reshape::STAY_FLAGS if ctx.dll().window(hwnd).is_some_and(|window| window.visible) => return super::reshape::reshape(ctx, hwnd, given, flags),
         MOVE_FLAGS => return moving::move_plain(ctx, API, hwnd, given, true),
         SHOW_QUIET => return show_quiet(ctx, Hwnd(hwnd), given),
         _ => {}
@@ -558,7 +563,7 @@ const SWP_NOACTIVATE: u32 = 0x0010;
 /// 隠れたウィンドウを動かした WM_WINDOWPOSCHANGED の旗 (MOVE_FLAGS に SWP_NOREDRAW)。
 const MOVED_HIDDEN: u32 = MOVE_FLAGS | SWP_NOREDRAW;
 /// 活性にせずに見せる SetWindowPos の旗 (SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW)。
-const SHOW_QUIET: u32 = SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW;
+pub(super) const SHOW_QUIET: u32 = SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW;
 /// [`SHOW_QUIET`] で見せた WM_WINDOWPOSCHANGED の旗 (SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE と、見えるようになった印。Windows 実機)。
 const SHOWN_QUIET: u32 = SHOW_QUIET | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE | 0x1000_0000;
 
@@ -572,7 +577,7 @@ pub(in crate::win::user32) enum Relocation {
         /// WM_WINDOWPOSCHANGED の旗。
         placed: u32,
     },
-    /// 大きさが変わる: WM_NCCALCSIZE (旗 `calc`) と WM_WINDOWPOSCHANGED (旗 `placed`)。
+    /// 大きさが変わる: WM_NCCALCSIZE (旗 `calc`) と WM_WINDOWPOSCHANGED (旗 `placed` に、変わらなかったクライアントの旗)。
     Sized {
         /// WM_NCCALCSIZE の WINDOWPOS の旗。
         calc: u32,
@@ -586,7 +591,7 @@ pub(in crate::win::user32) enum Relocation {
 ///
 /// # 契約
 /// - 拒む: なし
-/// - 後: どちらも変わらなければ `Same`。WM_WINDOWPOSCHANGED の旗は `base` に、大きさが変わらなければ SWP_NOSIZE と SWP_NOCLIENTSIZE、位置が変わらなければ SWP_NOMOVE と SWP_NOCLIENTMOVE を足したもの。WM_NCCALCSIZE の旗はその旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの (Windows 実機 guest/flatsb.golden の place・guest/formmove.golden) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_relocation)
+/// - 後: どちらも変わらなければ `Same`。WM_WINDOWPOSCHANGED の旗は `base` に、大きさが変わらなければ SWP_NOSIZE と SWP_NOCLIENTSIZE、位置が変わらなければ SWP_NOMOVE を足したもの (大きさが変わるときのクライアントの旗は、送るときに [`Param::Framed`] が足す)。WM_NCCALCSIZE の旗はその旗に SWP_NOCLIENTSIZE と SWP_NOCLIENTMOVE を足したもの (Windows 実機 guest/flatsb.golden の place・guest/formmove.golden) @test(sake::guests flatsb::the_default_host_matches_windows) @test(sake::guests formmove::the_default_host_matches_windows) @kani(user_relocation)
 ///
 /// 篩型で絞らない: 旗はどの値でも (ビットを足すだけ)
 #[flux_rs::spec(fn(u32, bool, bool) -> Relocation)]
@@ -595,8 +600,8 @@ pub(in crate::win::user32) const fn relocation(base: u32, moved: bool, sized: bo
         (false, false) => Relocation::Same,
         (true, false) => Relocation::Moved { placed: base | SWP_NOSIZE | seq::SWP_NOCLIENTSIZE },
         (false, true) => {
-            let placed = base | SWP_NOMOVE | seq::SWP_NOCLIENTMOVE;
-            Relocation::Sized { calc: placed | seq::SWP_NOCLIENTSIZE, placed }
+            let placed = base | SWP_NOMOVE;
+            Relocation::Sized { calc: placed | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed }
         }
         (true, true) => Relocation::Sized { calc: base | seq::SWP_NOCLIENTSIZE | seq::SWP_NOCLIENTMOVE, placed: base },
     }
@@ -637,7 +642,7 @@ pub(in crate::win::user32) const fn quiet_show_case(style: u32, menu: bool, empt
 fn show_quiet(ctx: &mut Ctx<'_, '_, User>, handle: Hwnd, given: [i32; 4]) -> Result<Reply, End> {
     const API: &str = "SetWindowPos";
     let window = ctx.dll().window(handle.0).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    let alone = ctx.dll().windows.iter().all(|(other, state)| *other == handle || !state.visible);
+    let alone = ctx.dll().windows.keys().all(|other| *other == handle || !super::family::shown(ctx.dll(), *other));
     quiet_show_case(window.style, window.menu.is_some(), window.window.size() == (0, 0), alone).map_err(|case| unsupported(API, case))?;
     let visible = window.visible;
     let mut steps = vec![positioning(handle, HWND_TOP, given, SHOW_QUIET)];

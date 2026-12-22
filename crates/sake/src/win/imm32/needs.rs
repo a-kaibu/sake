@@ -5,10 +5,8 @@ use kome::ThreadId;
 
 use crate::end::End;
 use crate::win::Reply;
-use crate::win::api::unsupported;
-use crate::win::cases::Imm32Case;
 use crate::win::ctx::Ctx;
-use crate::win::user32::Hwnd;
+use crate::win::user32::{self, Hwnd};
 
 use super::Imm32;
 
@@ -25,38 +23,57 @@ pub(super) fn window_thread(ctx: &Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Option<Thre
     ctx.view().user32.window(hwnd.0).map(|window| window.thread)
 }
 
-/// 呼んだスレッドの既定の IME のウィンドウ (user32 の [`crate::win::user32::ime`])。
+/// 呼んだスレッドのフォーカスのあるウィンドウ (user32 の待ち行列)。
 ///
 /// # 契約
-/// - 拒む: [`crate::win::user32::imewnd::default_window`] の拒むもの
-/// - 後: 既定の IME のウィンドウのハンドル、プロセスがウィンドウを一つも作っていなければ 0 @test(sake::guests immwnd::the_default_host_matches_windows)
-/// - 変える: ctx
-/// - 失敗: 変えうる ctx — ハンドルが尽きたときは何も書かない
-///
-/// 篩型で絞らない: 引数は無い
-#[flux_rs::spec(fn(&mut Ctx<Imm32>) -> Result<u32, End>)]
-pub(super) fn default_ime_window(ctx: &mut Ctx<'_, '_, Imm32>) -> Result<u32, End> {
-    let thread = ctx.thread();
-    let (win, _) = ctx.whole();
-    crate::win::user32::imewnd::default_window(&mut win.user32, thread)
+/// - 拒む: フォーカスが無ければ `None`
+/// - 後: フォーカスのあるウィンドウ @test(sake::guests imewnd_matches_japanese_windows)
+/// - 失敗: 何も変えない
+pub(super) fn focus(ctx: &Ctx<'_, '_, Imm32>) -> Option<Hwnd> {
+    ctx.view().user32.queues.get(&ctx.thread()).and_then(|queue| queue.focus)
 }
 
-/// 呼び出したスレッドのフォーカスのあるウィンドウへ WM_IME_NOTIFY の `codes` を順に送り、最後のエラーを 0 にして TRUE を返す。
+/// 入力文脈の変化 `notices` を、user32 の [`user32::ime::notify`] で `target` へ知らせる。
 ///
 /// # 契約
-/// - 拒む: 入力文脈を外したウィンドウがフォーカスを持つなら `End` (Windows で測っていない)
-/// - 後: フォーカスのあるウィンドウが無ければ送らずに TRUE @test(sake::guests imestatus_matches_japanese_windows)
+/// - 拒む: [`user32::ime::notify`] の拒むものなら `End`
+/// - 後: 知らせてから TRUE @test(sake::guests imewnd_matches_japanese_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — user32 の列を始める途中で止まる
+/// - 失敗: 変えうる ctx — 列を始める途中で止まる
 ///
-/// 篩型で絞らない: 番号はどの値でも (そのまま送るだけ)
-#[flux_rs::spec(fn(&mut Ctx<Imm32>, &str, Vec<u32>) -> Result<Reply, End>)]
-pub(super) fn notify(ctx: &mut Ctx<'_, '_, Imm32>, api: &'static str, codes: Vec<u32>) -> Result<Reply, End> {
+/// 篩型で絞らない: 番号はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<Imm32>, Hwnd, [Option<u32>; 3]) -> Result<Reply, End>)]
+pub(super) fn notify(ctx: &mut Ctx<'_, '_, Imm32>, target: Hwnd, notices: [Option<u32>; 3]) -> Result<Reply, End> {
     let at = ctx.at();
-    let focus = ctx.view().user32.queues.get(&at.thread).and_then(|queue| queue.focus);
-    if focus.is_some_and(|focus| ctx.dll().detached(focus)) {
-        return Err(unsupported(api, Imm32Case::FocusDetached));
-    }
     let (win, env) = ctx.whole();
-    crate::win::user32::ime::notify(&mut Ctx::new(win, env, at), focus, codes)
+    user32::ime::notify(&mut Ctx::new(win, env, at), target, notices)
+}
+
+/// 呼んだスレッドの既定の IME のウィンドウ (user32 の [`user32::imewnd::default_window`])。
+///
+/// # 契約
+/// - 拒む: [`user32::imewnd::default_window`] の拒むものなら `End`
+/// - 後: スレッドにウィンドウが無ければ `None` @test(sake::guests imewnd::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 番号が尽きたときは何も書かない
+pub(super) fn default_window(ctx: &mut Ctx<'_, '_, Imm32>) -> Result<Option<Hwnd>, End> {
+    let thread = ctx.thread();
+    let (win, _) = ctx.whole();
+    user32::imewnd::default_window(&mut win.user32, thread)
+}
+
+/// 無いウィンドウ `hwnd` の答え (user32 の [`user32::imewnd::missing`]): 0 と ERROR_INVALID_WINDOW_HANDLE。
+///
+/// # 契約
+/// - 拒む: 既定の IME のウィンドウなら `End`
+/// - 後: 最後のエラーを書いて 0 @test(sake::guests imewnd::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
+///
+/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&mut Ctx<Imm32>, Hwnd) -> Result<Reply, End>)]
+pub(super) fn missing_window(ctx: &mut Ctx<'_, '_, Imm32>, hwnd: Hwnd) -> Result<Reply, End> {
+    let at = ctx.at();
+    let (win, env) = ctx.whole();
+    user32::imewnd::missing(&mut Ctx::new(win, env, at), hwnd.0, 0)
 }

@@ -26,12 +26,15 @@ use crate::win::{Reply, state};
 
 use super::defproc::WM_ERASEBKGND;
 use super::grow::area;
-use super::place::{HWND_TOP, MOVE_FLAGS, Relocation, SWP_NOMOVE, WM_NCCALCSIZE, WM_NCPAINT, placed, positioning, relocation};
+use super::place::{HWND_TOP, MOVE_FLAGS, Relocation, SWP_NOMOVE, SWP_NOSIZE, WM_NCCALCSIZE, WM_NCPAINT, placed, positioning, relocation};
+use super::input::WM_WINDOWPOSCHANGED;
 use super::seq::{self, Check, Done, Effect, Param, Send, Step};
 use super::{Hwnd, Rect, User, Window};
 
 /// SWP_NOMOVE を足した [`MOVE_FLAGS`] (大きさだけを変える)。
 pub(super) const SIZE_FLAGS: u32 = MOVE_FLAGS | SWP_NOMOVE;
+/// 位置も大きさも変えない [`SIZE_FLAGS`] (SWP_NOSIZE を足す)。
+pub(super) const STAY_FLAGS: u32 = SIZE_FLAGS | SWP_NOSIZE;
 
 /// 動かした後の、枠の描き直しの領域 (画面の座標) と更新の領域 (クライアントの座標)。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,7 +60,7 @@ fn extent(rect: Rect) -> Area {
 /// 前のウィンドウとクライアント (`old`) から後のもの (`new`) へ大きさを変えたときに描き直す所 (`update` は描き直しを待つ領域)。
 ///
 /// # 契約
-/// - 後: 描いてある所は前と後のクライアントの (左上をそろえた) 重なりから `update` を除いたもの。更新の領域は新しいクライアントの残り、枠の領域は前と後のウィンドウの和の残り @test(resizing_repaints_all_but_the_drawn_client) @test(sake::guests formmove::the_default_host_matches_windows)
+/// - 後: 描いてある所は前と後のクライアントの (左上をそろえた) 重なりから `update` を除いたもの。更新の領域は新しいクライアントの残り、枠の領域は前と後のウィンドウと (クライアントと共に動いた) `update` の和の残り @test(resizing_repaints_all_but_the_drawn_client) @test(sake::guests formmove::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 四辺はどの値でも (領域を引くだけ)
 #[flux_rs::spec(fn([Rect; 2], [Rect; 2], &Region) -> Exposed)]
@@ -68,7 +71,10 @@ pub(super) fn resized(old: [Rect; 2], new: [Rect; 2], update: &Region) -> Expose
     let kept = combine_scanline(&[extent(old_client).intersect(whole)], update.areas(), Mode::Diff);
     let windows = combine_scanline(&[area(old_window)], &[area(new_window)], Mode::Or);
     let drawn = kept.offset(i64::from(new_client.left), i64::from(new_client.top));
-    Exposed { frame: combine_scanline(windows.areas(), drawn.areas(), Mode::Diff), update: combine_scanline(&[whole], kept.areas(), Mode::Diff) }
+    // 描き直しを待つ領域はクライアントと共に動き、縮んだクライアントやウィンドウの外に残っても枠と共に描かせる (Windows 実機 guest/formstay.golden の pending.menu)。
+    let pending = update.offset(i64::from(new_client.left), i64::from(new_client.top));
+    let whole_frame = combine_scanline(windows.areas(), pending.areas(), Mode::Or);
+    Exposed { frame: combine_scanline(whole_frame.areas(), drawn.areas(), Mode::Diff), update: combine_scanline(&[whole], kept.areas(), Mode::Diff) }
 }
 
 /// 前のウィンドウ `old` を、後のウィンドウとクライアント `new` へ大きさを変えずに動かしたときに描き直す枠の領域 (`update` は
@@ -132,19 +138,15 @@ pub(super) const fn around_case(children: bool, asked: bool, covers: bool) -> Re
 /// - 拒む: 上の二つの拒む形なら、その場合 (他の見えるウィンドウは、大きさがあって前の長方形に重なるもの)
 /// - 後: 測った形なら `Ok(())` @test(sake::guests formmove::the_default_host_matches_windows)
 pub(super) fn reshape_case(user: &User, handle: Hwnd, window: &Window) -> Result<(), User32Case> {
-    let foreground = user.desktop.activation.focused() && user.desktop.activation.active() == Some(handle) && !user.desktop.activation.behind();
-    style_case(foreground, window.style, window.menu.is_some())?;
-    let covers = user.windows.iter().any(|(other, entry)| {
-        *other != handle && entry.visible && super::family::listed(entry.family) && !area(entry.window).intersect(area(window.window)).is_empty()
-    });
-    around_case(!window.children.is_empty(), window.caption_icons_asked, covers)
+    style_case(in_front(user, handle), window.style, window.menu.is_some())?;
+    around_case(!window.children.is_empty(), window.caption_icons_asked, covers(user, handle, window))
 }
 
-/// 見えるウィンドウを `given` (左、上、幅、高さ) に置く (`flags` は [`MOVE_FLAGS`] か、左と上を見ない [`SIZE_FLAGS`])。
+/// 見えるウィンドウを `given` (左、上、幅、高さ) に置く (`flags` は [`MOVE_FLAGS`] か、左と上を見ない [`SIZE_FLAGS`] か、どれも見ない [`STAY_FLAGS`])。
 ///
 /// # 契約
-/// - 前: `flags` は [`MOVE_FLAGS`] か [`SIZE_FLAGS`] @caller
-/// - 拒む: 無いウィンドウ、[`reshape_case`] の拒む形、WM_GETMINMAXINFO の既定の範囲が大きさを変える形なら `End`
+/// - 前: `flags` は [`MOVE_FLAGS`] か [`SIZE_FLAGS`] か [`STAY_FLAGS`] @caller
+/// - 拒む: 無いウィンドウ、長方形を変えるときの [`reshape_case`] の拒む形、WM_GETMINMAXINFO の既定の範囲が大きさを変える形なら `End`
 /// - 後: 移す先を覚えて、このモジュールの始めに書いた列を始めて TRUE @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests qlieform::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 移す先を覚えた後で列を始める途中で止まる
@@ -157,11 +159,14 @@ pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], f
     let thread = ctx.at().thread;
     let handle = Hwnd(hwnd);
     let window = ctx.dll().window(hwnd).ok_or(unsupported(API, User32Case::MissingWindow))?;
-    reshape_case(ctx.dll(), handle, window).map_err(|case| unsupported(API, case))?;
-    let now = window.window;
-    let [x, y, width, height] = given;
+    let (now, client) = (window.window, window.client);
+    let [x, y, _, _] = given;
+    let [_, _, width, height] = if flags & SWP_NOSIZE == 0 { given } else { seq::position(now) };
     let (left, top) = if flags & SWP_NOMOVE == 0 { (x, y) } else { (now.left, now.top) };
     let target = Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) };
+    if target != now {
+        reshape_case(ctx.dll(), handle, window).map_err(|case| unsupported(API, case))?;
+    }
     let limits = super::frame::min_max(ctx.dll().desktop.screen, super::frame::window_insets(API, window)?);
     if super::frame::track(target, &limits) != Some(target) {
         return Err(unsupported(API, User32Case::MoveTracked));
@@ -179,8 +184,8 @@ pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], f
         }
         Relocation::Sized { calc, placed: flags } => {
             steps.push(Step::Send(Send { hwnd: handle, message: WM_NCCALCSIZE, wparam: Param::Value(1), lparam: Param::CalcSize { hwnd: handle, after: 0, flags: calc }, check: Check::Resize(handle) }));
-            steps.extend(repaint(handle));
-            steps.push(placed(handle, flags));
+            steps.extend(repaint(handle, false));
+            steps.push(Step::Send(Send { hwnd: handle, message: WM_WINDOWPOSCHANGED, wparam: Param::Value(0), lparam: Param::Framed { hwnd: handle, client, after: HWND_TOP, flags }, check: Check::Nothing }));
         }
     }
     steps.push(Step::Succeed);
@@ -188,18 +193,21 @@ pub(super) fn reshape(ctx: &mut Ctx<'_, '_, User>, hwnd: u32, given: [i32; 4], f
     seq::run(ctx, thread, steps, Done::Value(TRUE))
 }
 
-/// 覚えた枠の領域の WM_NCPAINT と、更新の領域の WM_ERASEBKGND の段。
+/// 覚えた枠の領域の WM_NCPAINT と、更新の領域の WM_ERASEBKGND の段 (`row` はメニューの行があるか)。メニューの行を描いた後の
+/// 最後のエラーは 0 (Windows 実機 guest/formstay.golden)。
 ///
 /// # 契約
-/// - 後: 上の二つの段 @test(sake::guests formmove::the_default_host_matches_windows)
+/// - 後: 上の二つの段と、メニューの行があればその間に最後のエラーを 0 にする段 @test(sake::guests formmove::the_default_host_matches_windows) @test(sake::guests formstay::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (写すだけ)
-#[flux_rs::spec(fn(Hwnd) -> [Step; 2])]
-const fn repaint(hwnd: Hwnd) -> [Step; 2] {
-    [
-        Step::Send(Send { hwnd, message: WM_NCPAINT, wparam: Param::Exposed(hwnd), lparam: Param::Value(0), check: Check::Nothing }),
-        Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::UpdateDc, lparam: Param::Value(0), check: Check::Erase(hwnd) }),
-    ]
+#[flux_rs::spec(fn(Hwnd, bool) -> Vec<Step>)]
+pub(super) fn repaint(hwnd: Hwnd, row: bool) -> Vec<Step> {
+    let mut steps = vec![Step::Send(Send { hwnd, message: WM_NCPAINT, wparam: Param::Exposed(hwnd), lparam: Param::Value(0), check: Check::Nothing })];
+    if row {
+        steps.push(Step::Succeed);
+    }
+    steps.push(Step::Send(Send { hwnd, message: WM_ERASEBKGND, wparam: Param::UpdateDc, lparam: Param::Value(0), check: Check::Erase(hwnd) }));
+    steps
 }
 
 /// 動かした見えるウィンドウの面を、ホストへ見せ直す (まだ描いていなければ何もしない)。
@@ -233,16 +241,86 @@ pub(super) fn carry_shown(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec
     }
     let frame = moved(old, [window.window, window.client], &window.update);
     ctx.dll_mut().exposed.insert(hwnd, frame);
-    Ok(repaint(hwnd).to_vec())
+    Ok(repaint(hwnd, false))
+}
+
+/// 画面の座標の領域 `region` のうち、ウィンドウ `hwnd` の全ての先祖のクライアントの中。
+///
+/// # 契約
+/// - 後: 親の無いウィンドウなら `region`、子なら全ての先祖のクライアントとの重なり (Windows 実機 guest/formstay.golden の align: 縮んだ親の外の、子の前の枠は描かせない) @test(sake::guests formstay::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&User, Hwnd, Region) -> Region)]
+fn on_ancestors(user: &User, hwnd: Hwnd, region: Region) -> Region {
+    let parent = |hwnd: Hwnd| match user.window(hwnd.0)?.family {
+        super::Family::Child { parent, .. } => Some(parent),
+        super::Family::Top | super::Family::Owned { .. } => None,
+    };
+    let mut left = region;
+    let mut above = parent(hwnd);
+    while let Some(next) = above {
+        left = left.intersect(user.window(next.0).map_or_default(|window| area(window.client)));
+        above = parent(next);
+    }
+    left
+}
+
+/// 見える子のあるウィンドウ `window` の大きさを、新しい更新の領域 `update` (クライアントの座標) で変えられるか。
+///
+/// # 契約
+/// - 拒む: 見える子があって、描き直しを待つ領域があるか、新しい更新の領域が見える子に重なるなら、その場合
+/// - 後: 測った形なら `Ok(())` @test(sake::guests formstay::the_default_host_matches_windows)
+fn children_case(user: &User, window: &Window, update: &Region) -> Result<(), User32Case> {
+    let on_screen = update.offset(i64::from(window.client.left), i64::from(window.client.top));
+    for child in window.children.iter().filter_map(|child| user.windows.get(child)).filter(|child| child.visible) {
+        if !window.update.is_empty() {
+            return Err(User32Case::ReshapeWhileDirty);
+        }
+        if !on_screen.intersect(area(child.window)).is_empty() {
+            return Err(User32Case::ReshapeUncoversChild);
+        }
+    }
+    Ok(())
+}
+
+/// 前面で活性の見えるウィンドウ `handle` の枠 (メニューの行) を、描き直して変えられるか。
+///
+/// # 契約
+/// - 拒む: [`style_case`] (メニューの行は問わない) と [`around_case`] (子は問わない) の拒む形なら、その場合
+/// - 後: 測った形なら `Ok(())` @test(sake::guests formstay::the_default_host_matches_windows) @test(sake::guests formbare::the_default_host_matches_windows)
+pub(super) fn reframe_case(user: &User, handle: Hwnd, window: &Window) -> Result<(), User32Case> {
+    style_case(in_front(user, handle), window.style, false)?;
+    around_case(false, window.caption_icons_asked, covers(user, handle, window))
+}
+
+/// ウィンドウ `handle` が前面で活性か。
+///
+/// # 契約
+/// - 後: 上の答え @test(sake::guests formmove::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: ハンドルはどの値でも (比べるだけ)
+#[flux_rs::spec(fn(&User, Hwnd) -> bool)]
+fn in_front(user: &User, handle: Hwnd) -> bool {
+    user.desktop.activation.focused() && user.desktop.activation.active() == Some(handle) && !user.desktop.activation.behind()
+}
+
+/// ウィンドウ `window` (`handle`) が、このプロセスの他の見えるウィンドウに重なるか。
+///
+/// # 契約
+/// - 後: 大きさがあって長方形の重なる、親の無い見えるウィンドウがあれば真 @test(sake::guests formmove::the_default_host_matches_windows)
+fn covers(user: &User, handle: Hwnd, window: &Window) -> bool {
+    user.windows.iter().any(|(other, entry)| {
+        *other != handle && entry.visible && super::family::listed(entry.family) && !area(entry.window).intersect(area(window.window)).is_empty()
+    })
 }
 
 /// WM_NCCALCSIZE の答え `client` で、見えるウィンドウの大きさを変える (移す先は `rect`)。
 ///
 /// # 契約
-/// - 拒む: ウィンドウの DC を渡したままの大きさの変化なら `End`。ウィンドウが無ければ内部の不変条件の違反
-/// - 後: ウィンドウとクライアントを替え、面の描いてある所を左上をそろえて写し、更新の領域を [`resized`] にして枠の領域を覚え、面をホストへ見せ直す @test(sake::guests formmove::the_default_host_matches_windows) @test(a_resized_form_keeps_its_pixels)
+/// - 拒む: ウィンドウの DC を渡したままの大きさの変化、[`children_case`] の拒む形なら `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 後: ウィンドウとクライアントを替えて子孫をクライアントの左上と共に運び、面の描いてある所を左上をそろえて写し、更新の領域を [`resized`] にして枠の領域を覚え、面をホストへ見せ直す @test(sake::guests formmove::the_default_host_matches_windows) @test(a_resized_form_keeps_its_pixels)
 /// - 変える: ctx
-/// - 失敗: 何も変えない
+/// - 失敗: 変えうる ctx — 移した後でウィンドウが無いと分かる
 ///
 /// 篩型で絞らない: 長方形はどの値でも (領域の演算をするだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Rect, Rect) -> Result<(), End>)]
@@ -250,15 +328,17 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, rect: Rect, client
     if ctx.dll().dcs.any_of(hwnd) {
         return Err(unsupported("SetWindowPos", User32Case::ReshapeWithDc));
     }
-    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
+    let window = ctx.dll().window(hwnd.0).ok_or(state("移すウィンドウが無い"))?;
     let exposed = resized([window.window, window.client], [rect, client], &window.update);
+    children_case(ctx.dll(), window, &exposed.update).map_err(|case| unsupported("SetWindowPos", case))?;
     let before = window.client.size();
+    ctx.dll_mut().place(hwnd, rect, client).ok_or(state("移すウィンドウが無い"))?;
+    let window = ctx.dll_mut().windows.get_mut(&hwnd).ok_or(state("移すウィンドウが無い"))?;
     window.canvas.reflow(before, client.size());
-    window.window = rect;
-    window.client = client;
     window.size_pending = false;
     window.update = exposed.update;
-    ctx.dll_mut().exposed.insert(hwnd, exposed.frame);
+    let frame = on_ancestors(ctx.dll(), hwnd, exposed.frame);
+    ctx.dll_mut().exposed.insert(hwnd, frame);
     show_again(ctx, hwnd);
     Ok(())
 }

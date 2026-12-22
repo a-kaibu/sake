@@ -91,7 +91,14 @@ pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
     for extra in ledger.difference(&table) {
         report.add(APIS_TOML, 1, format!("{}!{} は実装の表に無い", extra.0, extra.1));
     }
-    cases_listed(&sources, &entries, report);
+    // 16 ビットの関数の使い方は、その台帳 (docs/win16-apis.toml) に載る。
+    let win16 = crate::win16::entries(repo, report);
+    let cases: Vec<Listed<'_>> = entries
+        .iter()
+        .map(|(at, api)| Listed { file: APIS_TOML, at: *at, name: &api.name, cases: &api.unsupported })
+        .chain(win16.iter().map(|(at, api)| Listed { file: crate::win16::WIN16_TOML, at: *at, name: &api.name, cases: &api.unsupported }))
+        .collect();
+    cases_listed(&sources, &cases, report);
 }
 
 /// 列挙 (`cases!`) の宣言のファイルか。
@@ -118,8 +125,16 @@ fn case_paths(line: &str) -> Vec<String> {
     found
 }
 
-/// 扱わない使い方の列挙子の、宣言・実装での使用・台帳 (docs/apis.toml) の三つが一致する。
-fn cases_listed(sources: &[(&str, &str)], entries: &[(usize, Api)], report: &mut Report) {
+/// 台帳の一つの関数の、扱わない使い方。
+struct Listed<'a> {
+    file: &'static str,
+    at: usize,
+    name: &'a str,
+    cases: &'a [String],
+}
+
+/// 扱わない使い方の列挙子の、宣言・実装での使用・台帳 (docs/apis.toml と docs/win16-apis.toml) の三つが一致する。
+fn cases_listed(sources: &[(&str, &str)], entries: &[Listed<'_>], report: &mut Report) {
     // 宣言: `cases! { …  XCase, X {` の後の `名前 = "説明",` の行。
     let mut declared = Vec::new();
     for (path, text) in sources.iter().filter(|(path, _)| declares_cases(path)) {
@@ -139,14 +154,14 @@ fn cases_listed(sources: &[(&str, &str)], entries: &[(usize, Api)], report: &mut
         report.add(API_RS, 1, "扱わない使い方の列挙 (cases.rs) を読めない");
     }
     let names: BTreeSet<&str> = declared.iter().map(|(name, _, _)| name.as_str()).collect();
-    let listed: BTreeSet<&str> = entries.iter().flat_map(|(_, api)| api.unsupported.iter().map(String::as_str)).collect();
+    let listed: BTreeSet<&str> = entries.iter().flat_map(|entry| entry.cases.iter().map(String::as_str)).collect();
     // 使用: 宣言のファイルの外の `XCase::名前`。
     let mut used = BTreeSet::new();
     for (path, text) in sources.iter().filter(|(path, _)| !declares_cases(path)) {
         for (at, line) in text.lines().enumerate().filter(|(_, line)| !line.trim_start().starts_with("//")) {
             for case in case_paths(line) {
                 if !listed.contains(case.as_str()) {
-                    report.add(path, at.saturating_add(1), format!("扱わない使い方 {case} が {APIS_TOML} に無い"));
+                    report.add(path, at.saturating_add(1), format!("扱わない使い方 {case} が台帳 ({APIS_TOML}・{}) に無い", crate::win16::WIN16_TOML));
                 }
                 used.insert(case);
             }
@@ -156,9 +171,9 @@ fn cases_listed(sources: &[(&str, &str)], entries: &[(usize, Api)], report: &mut
         report.add(path, *at, format!("扱わない使い方 {name} を実装が使わない (列挙から消す)"));
     }
     // 台帳の扱わない使い方は、列挙にある列挙子である (古い項目を残さない)。
-    for (at, api) in entries {
-        for case in api.unsupported.iter().filter(|case| !names.contains(case.as_str())) {
-            report.add(APIS_TOML, *at, format!("{}: 台帳の扱わない使い方 {case} は列挙に無い", api.name));
+    for entry in entries {
+        for case in entry.cases.iter().filter(|case| !names.contains(case.as_str())) {
+            report.add(entry.file, entry.at, format!("{}: 台帳の扱わない使い方 {case} は列挙に無い", entry.name));
         }
     }
 }
@@ -177,12 +192,14 @@ pub(crate) const RULE: Rule = Rule {
             format!("{text}\n[[api]]{last}")
         }),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"SetEvent\"", "name = \"ResetEvent\"", 1)),
-        |repo| repo.edit("crates/sake/src/win/kernel32/file.rs", |text| text.replacen("Kernel32Case::OverlappedGiven", "Kernel32Case::UnknownOverlapped", 1)),
+        |repo| repo.edit("crates/sake/src/win/kernel32/file.rs", |text| text.replacen("Kernel32Case::ReadConsoleOutput", "Kernel32Case::UnknownOverlapped", 1)),
         |repo| repo.edit(KERNEL32_CASES, |text| text.replacen("Kernel32Case, Kernel32 {\n", "Kernel32Case, Kernel32 {\n        Unused = \"使われない使い方\",\n", 1)),
         // 使う列挙子を台帳のどの関数からも消す (同じ列挙子を使う関数が複数あっても、並びの書き方が違っても見つける)。
         |repo| repo.edit(APIS_TOML, |text| text.replace("User32Case::SystemMessageToOtherProcess", "User32Case::Broadcast")),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("unsupported = [", "unsupported = [\"Kernel32Case::NoLongerStopped\", ", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("contract = \"", "contract = \" \"\n# ", 1)),
+        // 16 ビットの関数の使い方を、その台帳から消す。
+        |repo| repo.edit(crate::win16::WIN16_TOML, |text| text.replace(", \"Win16Case::ObjectKind\"", "")),
         // 名前に `_` のある DLL (ws2_32) の表の行も読む。
         |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"WSAStartup\"", "name = \"WSAStartupEx\"", 1)),
     ],

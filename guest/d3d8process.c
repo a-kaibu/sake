@@ -1,5 +1,5 @@
 /*
- * Direct3D 8 の頂点の変換のシナリオ (d3d8)。ProcessVertices の答えと、行き先のバッファの全ての語を、元と行き先の頂点の形・変換・
+ * Direct3D 8 の頂点の変換のシナリオ (d3d8)。ProcessVertices の答えと、行き先のバッファの行ごとの全ての語の FNV-1a を、元と行き先の頂点の形・変換・
  * 光・材質・霧・点の大きさ・書き写しの旗を変えて書く。
  */
 #include "d3d8dev.h"
@@ -66,7 +66,7 @@ static void fill(DWORD *to, DWORD fvf) {
     }
 }
 
-/* 元 `from` の頂点を行き先 `into` の形に変換し、行き先の全ての語を書く。 */
+/* 元 `from` の頂点を行き先 `into` の形に変換し、行き先の行ごとの FNV-1a を書く。 */
 static void turn(const char *name, DWORD from, DWORD into, const DWORD *at, DWORD flags) {
     void *source = buffer(from, ROWS * 4 * width(from));
     void *wanted = buffer(into, ROWS * 4 * width(into));
@@ -85,7 +85,10 @@ static void turn(const char *name, DWORD from, DWORD into, const DWORD *at, DWOR
     d3d_words(name, hr, &from, 1);
     bits_of = open_buffer(wanted);
     for (i = 0; i < ROWS; i++) {
+#ifdef SCENE_DUMP
         d3d_words(" to", into, bits_of + i * width(into), width(into));
+#endif
+        line(" row", digest(FNV_BASIS, bits_of + i * width(into), width(into)));
     }
     SLOT(CALL0, wanted, VERTEXBUFFER8_UNLOCK)(wanted);
     call3(DEVICE8_SET_STREAM_SOURCE, 0, 0, 0);

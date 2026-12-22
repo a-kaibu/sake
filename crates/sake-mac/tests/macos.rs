@@ -18,7 +18,8 @@ mod macos {
     use sake_mac::end::{Case, End, Signal, Unsupported};
     use sake::run::WideExecutor;
     use sake_jit::WideJit;
-    use sake_mac::run::{self, Options, Outcome, Reference};
+    use sake::run::Reference;
+    use sake_mac::run::{self, Options, Outcome};
     use sake_process::abort::Abort;
     use sake_process::space::Space;
     use sake_mac::stack::{Contents, Stack, Taken, initial};
@@ -67,7 +68,7 @@ mod macos {
     /// `executor` で `steps` 個までの命令を実行した終わり方と出力。
     fn execute_with<X: WideExecutor<Cpu, Exit = Exit>>(executor: &mut X, file: &[u8], steps: u64) -> (Outcome, Vec<u8>) {
         let mut host = FakeHost::new(Behavior::default());
-        let options = Options { step_limit: steps, slide: 0x123_4000, ..Options::default() };
+        let options = Options { step_limit: steps, ..Options::default() };
         let outcome = run::run(&mut host, executor, &mut files(), file, CONTENTS, options);
         (outcome, host.stdout().to_vec())
     }
@@ -88,21 +89,12 @@ mod macos {
         assert!(jit.0.stats().translated > 400, "{:?}", jit.0.stats());
     }
 
-    /// 32 KiB のスタックへ頁をまたぐ番地で書き、読んで整数と倍精度で足し合わせるループ。始めの割り算 (8 / 3) が
-    /// 不正確の印を立てるので、ほぼ全ての命令が翻訳したコードの中で
-    /// 動き、途中のどこで実行量を使い切っても、結果は参照実行器と同じ。
+    /// 32 KiB のスタックへ頁をまたぐ番地で書き、読んで整数と倍精度で足し合わせるループを二度回す。一度めは誤差の無い計算だけで、
+    /// その終わりの割り算が初めて不正確の印を立てる。どちらもほぼ全ての命令が翻訳したコードの中で動き、途中のどこで実行量を使い切っても、
+    /// 結果は参照実行器と同じ。
     #[test]
-    fn a_translated_loop_reads_and_writes_the_stack_as_the_reference() {
-        const LOOP: [u8; 122] = [
-            0x48, 0x81, 0xEC, 0x10, 0x80, 0x00, 0x00, 0x41, 0xBC, 0x08, 0x00, 0x00, 0x00, 0xB8, 0x03, 0x00, 0x00, 0x00, 0xF2, 0x41,
-            0x0F, 0x2A, 0xE4, 0xF2, 0x0F, 0x2A, 0xE8, 0xF2, 0x0F, 0x5E, 0xE5, 0x31, 0xC9, 0x8D, 0x04, 0x49, 0x44, 0x01, 0xE0, 0x89,
-            0x44, 0x8C, 0x01, 0xFF, 0xC1, 0x81, 0xF9, 0x00, 0x20, 0x00, 0x00, 0x75, 0xEC, 0x31, 0xC9, 0xF3, 0x0F, 0x6F, 0x4C, 0x8C,
-            0x01, 0x66, 0x0F, 0xFE, 0xC1, 0xF3, 0x0F, 0xE6, 0xD1, 0x66, 0x0F, 0x58, 0xDA, 0x83, 0xC1, 0x04, 0x81, 0xF9, 0x00, 0x20,
-            0x00, 0x00, 0x75, 0xE3, 0x41, 0xFF, 0xCC, 0x75, 0xC6, 0xF3, 0x0F, 0x7F, 0x04, 0x24, 0x66, 0x0F, 0x11, 0x5C, 0x24, 0x10,
-            0xBF, 0x01, 0x00, 0x00, 0x00, 0x48, 0x89, 0xE6, 0xBA, 0x20, 0x00, 0x00, 0x00, 0xB8, 0x04, 0x00, 0x00, 0x02, 0x0F, 0x05,
-            0x31, 0xFF,
-        ];
-        let file = program(&[&LOOP[..], &EXIT].concat(), &[]);
+    fn a_loop_of_exact_floats_stays_translated_until_the_first_rounding() {
+        let file = sake_testkit::mac::float_loop().unwrap();
         for limit in [1, 1000, 77_777, 1_000_000] {
             let mut jit = translated(2);
             let (outcome, out) = execute_with(&mut jit, &file, limit);

@@ -1,19 +1,15 @@
-//! 既定の IME のウィンドウを尋ねるスレッドの立場 (`standing`) と、そこへ送ったメッセージの答え (`control_answer`) の、全ての値に
-//! ついての性質。Windows 実機との照合は guest/immwnd.c の縦断試験。
+//! 既定の IME のウィンドウへ送ったメッセージのする操作 (`control`) の、全ての値についての性質。Windows 実機との照合は
+//! guest/immwnd.c と guest/imewnd.c の縦断試験。
 
-use super::{Standing, control_answer, standing};
+use super::{StatusWindow, control};
 
-/// ウィンドウを持つスレッドだけが既定の IME のウィンドウを持ち、NULL はプロセスがハンドルを渡す前だけ。答えるメッセージは
-/// WM_IME_CONTROL の状態のウィンドウの開閉の二つだけで、どちらも 0。
+/// 操作になるメッセージは、lParam が 0 の WM_IME_CONTROL の状態の窓の開け閉めの二つだけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_ime_window() {
-    let given: bool = kani::any();
-    let alive: bool = kani::any();
-    let got = standing(given, alive);
-    assert_eq!(got == Standing::Alive, alive);
-    assert_eq!(got == Standing::Before, !given && !alive);
     let [message, command, lparam]: [u32; 3] = kani::any();
-    let measured = message == 0x283 && (command == 0x21 || command == 0x22) && lparam == 0;
-    assert_eq!(control_answer(message, command, lparam), measured.then_some(0));
+    let sent = message == 0x283 && lparam == 0;
+    let got = control(message, command, lparam);
+    assert_eq!(got == Some(StatusWindow::Close), sent && command == 0x21);
+    assert_eq!(got == Some(StatusWindow::Open), sent && command == 0x22);
 }

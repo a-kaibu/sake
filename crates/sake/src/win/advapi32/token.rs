@@ -13,6 +13,10 @@
 //! - GetTokenInformation は、大きさが 4 以上なら値と書いた大きさ 4 を書いて TRUE (最後のエラーを変えない)。小さい大きさ
 //!   (NULL で 0 も) は値を書かずに書いた大きさ 4 を書いて FALSE と ERROR_INSUFFICIENT_BUFFER。閉じたハンドルは何も書かずに
 //!   FALSE と ERROR_INVALID_HANDLE。
+//! - 整合性の水準 (TokenIntegrityLevel、guest/tokenlevel.golden) は TOKEN_MANDATORY_LABEL の 20 バイト: SID の番地 (置き場の 8 バイト
+//!   先)・属性 0x60・SID (S-1-16-水準)。水準は管理者に上げていなければ中 (0x2000)、上げていれば高 (0x3000)。20 に足りない大きさは
+//!   何も書かずに要る大きさ 20 を書く。閉じたハンドルは大きさの受け取り先に 0xFFFFFFF8 (64 ビットの Windows の、空の大きさ 0 から
+//!   32 ビットの形との差の 8 を引いた値) を書いて ERROR_INVALID_HANDLE。
 //! - CloseHandle で閉じると TRUE (kernel32 の CloseHandle、最後のエラーを変えない)。
 
 #[cfg(kani)]
@@ -41,6 +45,16 @@ const TOKEN_QUERY: u32 = 0x8;
 const ELEVATION_TYPE: u32 = 18;
 /// TokenElevation。
 const ELEVATION: u32 = 20;
+/// TokenIntegrityLevel。
+const INTEGRITY_LEVEL: u32 = 25;
+/// 整合性の水準の中 (SECURITY_MANDATORY_MEDIUM_RID、管理者に上げていない利用者)。
+const MEDIUM: u32 = 0x2000;
+/// 整合性の水準の高 (SECURITY_MANDATORY_HIGH_RID、管理者に上げた利用者)。
+const HIGH: u32 = 0x3000;
+/// 整合性の水準の答え (TOKEN_MANDATORY_LABEL と SID) の大きさ。
+const LABEL_LEN: u32 = 20;
+/// 閉じたハンドルに整合性の水準を問うたときに、書いた大きさの受け取り先へ書かれる値。
+const CLOSED_LABEL_LEN: u32 = 0xFFFF_FFF8;
 /// TokenElevationTypeLimited (UAC の分けたトークンの、昇格していない側)。
 const ELEVATION_TYPE_LIMITED: u32 = 3;
 /// TokenElevationTypeFull (UAC の分けたトークンの、昇格した側)。
@@ -53,17 +67,19 @@ const DWORD_LEN: u32 = 4;
 pub(super) enum Answer {
     /// 値を書いて TRUE。
     Value(u32),
-    /// 値を書かずに FALSE と ERROR_INSUFFICIENT_BUFFER。
-    Short,
+    /// この水準の [`label_words`] を書いて TRUE。
+    Label(u32),
+    /// 値を書かずに FALSE と ERROR_INSUFFICIENT_BUFFER (要る大きさ)。
+    Short(u32),
 }
 
 /// 権利 `access` で開いたトークンへの、種類 `class`・大きさ `length` の問いの答え (`elevated` は管理者に上げたプロセスか)。
-/// どちらも書いた大きさは 4。
+/// 昇格の種類と昇格したかの大きさは 4、整合性の水準は 20。
 ///
 /// # 契約
-/// - 拒む: TOKEN_QUERY の無い権利、昇格の種類と昇格したかの他の種類は (測っていない) `None`
-/// - 後: 大きさが 4 未満なら [`Answer::Short`]、他は上げていなければ昇格の種類 3・昇格したか 0 (guest/token.golden)、上げていれば
-///   2・1 (guest/runas.golden の child) @kani(advapi_token_answer) @test(sake::guests token::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
+/// - 拒む: TOKEN_QUERY の無い権利、昇格の種類と昇格したかと整合性の水準の他の種類は (測っていない) `None`
+/// - 後: 要る大きさに足りなければ [`Answer::Short`]、他は上げていなければ昇格の種類 3・昇格したか 0 (guest/token.golden)・水準 0x2000
+///   (guest/tokenlevel.golden)、上げていれば 2・1 (guest/runas.golden の child)・0x3000 (scripts/ci/windows-2025/tokenlevel.diff) @kani(advapi_token_answer) @test(sake::guests token::the_default_host_matches_windows) @test(sake::guests runas::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 引数はどの値でも (比べるだけ)
 #[flux_rs::spec(fn(u32, u32, u32, bool) -> Option<Answer>)]
@@ -76,9 +92,23 @@ pub(super) const fn token_answer(access: u32, class: u32, length: u32, elevated:
         (ELEVATION_TYPE, true) => ELEVATION_TYPE_FULL,
         (ELEVATION, false) => 0,
         (ELEVATION, true) => 1,
+        (INTEGRITY_LEVEL, _) => {
+            return Some(if length < LABEL_LEN { Answer::Short(LABEL_LEN) } else { Answer::Label(if elevated { HIGH } else { MEDIUM }) });
+        }
         _ => return None,
     };
-    Some(if length < DWORD_LEN { Answer::Short } else { Answer::Value(value) })
+    Some(if length < DWORD_LEN { Answer::Short(DWORD_LEN) } else { Answer::Value(value) })
+}
+
+/// 置き場 `buffer` に書く、水準 `level` の TOKEN_MANDATORY_LABEL と SID の語。
+///
+/// # 契約
+/// - 後: SID の番地 (置き場の 8 バイト先)、属性 SE_GROUP_INTEGRITY | SE_GROUP_INTEGRITY_ENABLED (0x60)、S-1-16-`level` の SID (版 1・部分 1 つ・権限 16・部分) @kani(advapi_token_label) @test(sake::guests tokenlevel::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 引数はどの値でも (番地は回す)
+#[flux_rs::spec(fn(u32, u32) -> [u32; 5])]
+const fn label_words(buffer: u32, level: u32) -> [u32; 5] {
+    [buffer.wrapping_add(8), 0x60, u32::from_le_bytes([1, 1, 0, 0]), u32::from_le_bytes([0, 0, 0, 16]), level]
 }
 
 /// `OpenProcessToken(プロセス, 権利, 受け取り先)`。
@@ -111,7 +141,7 @@ fn open_process_token(ctx: &mut Ctx<'_, '_, Advapi32>, (process, access, token_o
 ///
 /// # 契約
 /// - 拒む: トークンの疑似ハンドル・トークンでない開いたハンドル、[`token_answer`] の拒むもの、書けない置き場は `Unsupported`
-/// - 後: [`token_answer`] の値を書いて書いた大きさ 4 と TRUE (最後のエラーを変えない)。小さい大きさは書いた大きさ 4 だけ書いて FALSE と ERROR_INSUFFICIENT_BUFFER。閉じたハンドルは何も書かずに FALSE と ERROR_INVALID_HANDLE (guest/token.golden) @test(sake::guests token::the_default_host_matches_windows)
+/// - 後: [`token_answer`] の値か [`label_words`] を書いて書いた大きさと TRUE (最後のエラーを変えない)。小さい大きさは要る大きさだけ書いて FALSE と ERROR_INSUFFICIENT_BUFFER。閉じたハンドルは、整合性の水準なら大きさに 0xFFFFFFF8 を書き、他は何も書かずに、FALSE と ERROR_INVALID_HANDLE (guest/token.golden・guest/tokenlevel.golden) @test(sake::guests tokenlevel::the_default_host_matches_windows) @test(sake::guests token::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 値を書いた後で書いた大きさを書けずに止まる
 ///
@@ -133,25 +163,41 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
             | Object::Thread(_)
             | Object::Mutex(_)
             | Object::Semaphore(_)
-            | Object::Key(_)
+            | Object::Key(..)
+            | Object::Desktop
+            | Object::Station
+            | Object::Socket(_)
             | Object::Process(_)
             | Object::Timer(_)
-            | Object::Change(_)
+            | Object::Change(_) | Object::Port(_)
             | Object::ChildProcess(_)
             | Object::ChildThread(_)
             | Object::Section(..)
             | Object::Snapshot(_),
         ) => return Err(unsupported(API, Advapi32Case::NotToken)),
-        None => return ctx.fail(WinError::INVALID_HANDLE, FALSE),
+        None => {
+            if class == INTEGRITY_LEVEL {
+                abi::write_u32(ctx.process(), ctx.env(), Va::new(written), CLOSED_LABEL_LEN).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
+            }
+            return ctx.fail(WinError::INVALID_HANDLE, FALSE);
+        }
     };
     let answer = token_answer(access, class, length, ctx.core().start.elevated).ok_or(unsupported(API, Advapi32Case::UnmeasuredTokenInformation))?;
+    let len = match answer {
+        Answer::Value(value) => {
+            abi::write_u32(ctx.process(), ctx.env(), Va::new(buffer), value).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
+            DWORD_LEN
+        }
+        Answer::Label(level) => {
+            let bytes = crate::guest::le_bytes(&label_words(buffer, level));
+            abi::write_bytes(ctx.process(), ctx.env(), Va::new(buffer), &bytes).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
+            LABEL_LEN
+        }
+        Answer::Short(needed) => needed,
+    };
+    abi::write_u32(ctx.process(), ctx.env(), Va::new(written), len).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
     match answer {
-        Answer::Value(value) => abi::write_u32(ctx.process(), ctx.env(), Va::new(buffer), value).or_unsupported(API, Advapi32Case::UnwritableReceiver)?,
-        Answer::Short => {}
-    }
-    abi::write_u32(ctx.process(), ctx.env(), Va::new(written), DWORD_LEN).or_unsupported(API, Advapi32Case::UnwritableReceiver)?;
-    match answer {
-        Answer::Value(_) => Ok(Reply::Return(TRUE)),
-        Answer::Short => ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE),
+        Answer::Value(_) | Answer::Label(_) => Ok(Reply::Return(TRUE)),
+        Answer::Short(_) => ctx.fail(WinError::INSUFFICIENT_BUFFER, FALSE),
     }
 }

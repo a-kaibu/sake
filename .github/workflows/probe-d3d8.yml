@@ -22,10 +22,9 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - run: cargo run -q --locked -p sake-testkit --bin sake-guest -- target/guest
       - run: |
-          cargo build -q --locked -p sake-testkit --bin exit-code
-          for name in d3d8planes; do
+          for name in d3d8planes d3d8mip d3d8fill d3d8light d3d8process d3d8cursor; do
             for round in 1 2; do
-              code=$(timeout 300 target/debug/exit-code target/guest/$name.exe $name.$round.txt $name.$round.err) || true
+              code=0; timeout 300 target/guest/$name.exe > $name.$round.txt 2> $name.$round.err || code=$?
               echo "$name $round exit=$code lines=$(wc -l < $name.$round.txt)"
             done
             diff -q $name.1.txt $name.2.txt || true

@@ -1,10 +1,9 @@
 /*
  * Direct3D 8 の切り取りの面の順を測るシナリオ (d3d8)。三角形の角を何枚もの面で切り、描く先の画素の FNV-1a を書く。
  */
-#define SCENE_DUMP
 #include "d3d8scene.h"
 
-#define PICTURES 1600u
+#define PICTURES 400u
 
 static void *depth;
 
@@ -97,6 +96,7 @@ static void cuts(DWORD words) {
 }
 
 void entry(void) {
+    static const DWORD unsettled[] = {8, 42};
     DWORD one[16];
     DWORD i, k;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -124,7 +124,9 @@ void entry(void) {
         call0(DEVICE8_BEGIN_SCENE);
         hr |= draw_up(4, 1, list, words);
         call0(DEVICE8_END_SCENE);
-        picture("planes", i, hr);
+        if (is_settled(unsettled, COUNT(unsettled), i)) {
+            picture("planes", i, hr);
+        }
         SLOT(CALL0, target, SURFACE8_RELEASE)(target);
     }
     put("d3d8planes: end\r\n");

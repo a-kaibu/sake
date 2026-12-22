@@ -11,6 +11,31 @@ mod proofs;
 /// 32 ビットのスレッドを始めるときの x87 の制御語: 全ての例外を隠し、53 ビットの精度、最も近い値への丸め。
 const THREAD_CONTROL: u16 = 0x027F;
 
+/// スタックの底に置く枠のバイト数 (復帰先・引数・例外ハンドラの底の登録)。
+pub(super) const FIRST_FRAME: u32 = 16;
+/// 開始関数に着いたときの EFLAGS (割り込みの許し・ZF・PF)。
+const START_FLAGS: u32 = 0x246;
+
+impl ThreadState {
+    /// GetThreadContext に見せるレジスタ。
+    ///
+    /// Windows のスレッドはシステムの入口 (EAX が開始関数、EBX が引数、EFLAGS が始めの値) から始まる。sake は知らせる関数の無い
+    /// スレッドを開始関数から直に始めるので、始めの状態のままのスレッドは、同じ役の知らせの入口にいるものとして見せる。
+    ///
+    /// # 契約
+    /// - 後: 開始関数の始めで EAX も開始関数を指し、ESP がスタックの底のままなら、EIP が知らせの入口で EFLAGS が始めの値、他は今のレジスタ @test(sake::guests suspend::the_default_host_matches_windows)
+    pub(super) fn seen(&self) -> Cpu {
+        let mut cpu = self.cpu;
+        if cpu.eip == self.start && cpu.reg(sake_cpu::Reg::Eax) == self.start && cpu.reg(sake_cpu::Reg::Esp) % GRANULE == GRANULE - FIRST_FRAME {
+            cpu.eip = Windows::attach_gate();
+        }
+        if cpu.eip == Windows::attach_gate() {
+            cpu.flags = sake_cpu::Flags::INITIAL;
+        }
+        cpu
+    }
+}
+
 impl Windows {
     /// 入口 `gate` から引数 `parameter` で始まる、DLL の通知や時計のスレッド (戻る所の無いスレッド) と、
     /// それを起こす消費する印を作る。winmm と dsound の `needs.rs` が使う。
@@ -94,12 +119,13 @@ impl Windows {
         let top = stack_base.wrapping_add(stack_len.get());
         // 開始関数から見て、復帰先 (境界の入口 0) と引数が積んである。その上に例外ハンドラの連なりの
         // 底の登録 (次は連なりの終わり、ハンドラは底のハンドラ) を置く (guest/seh.golden の initial)。
-        let esp = top.wrapping_add(16u32.wrapping_neg());
+        let esp = top.wrapping_add(FIRST_FRAME.wrapping_neg());
         let bottom = esp.wrapping_add(8);
         let fields = [
             (TEB_EXCEPTION_LIST, bottom.get()),
             (TEB_STACK_BASE, top.get()),
             (TEB_STACK_LIMIT, stack_base.get()),
+            (super::kernel32::fiber::TEB_FIBER, super::kernel32::fiber::NOT_A_FIBER),
             (TEB_SELF, teb.get()),
             (TEB_PROCESS_ID, self.core.pid),
             (TEB_THREAD_ID, id),
@@ -136,6 +162,11 @@ impl Windows {
         };
         let mut cpu = Cpu::new(eip);
         cpu.set_reg(Reg::Esp, esp.get());
+        // Windows のスレッドは、EAX に開始関数、EBX に引数を持って始まり、開始関数には ZF と PF の立った EFLAGS で着く
+        // (guest/suspend.golden の fresh と spin.context)。
+        cpu.set_reg(Reg::Eax, start.get());
+        cpu.set_reg(Reg::Ebx, parameter);
+        cpu.flags = sake_cpu::Flags::from_bits(START_FLAGS);
         // Windows は 32 ビットのスレッドを、x87 の精度を 53 ビット (double) にして始める
         // (guest/x87.golden の initial.control と thread.control)。
         cpu.fpu.set_control(THREAD_CONTROL);
@@ -216,6 +247,15 @@ impl Windows {
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, TlsReason, u32, After) -> Result<Reply, End>)]
     pub(crate) fn notify(&mut self, env: &mut Env<'_>, thread: ThreadId, reason: TlsReason, next: u32, after: After) -> Result<Reply, End> {
         let notices = self.notices(env, reason)?;
+        // msacm32 はゲストの DLL より先に初期化しているので、ゲストの DLL の後、実行ファイルの TLS の関数の前に片付ける。
+        let upcoming = usize::try_from(next).ok().and_then(|at| notices.get(at));
+        if let (TlsReason::ProcessDetach, After::Exit(code)) = (reason, after)
+            && self.msacm32.keeps_drivers()
+            && upcoming.is_none_or(|(_, base, _)| *base == self.core.image_base)
+        {
+            let at = super::api::At { thread, eip: 0 };
+            return super::msacm32::own::leave(&mut super::ctx::Ctx::new(self, env, at), next, code);
+        }
         if let Some(&(target, base, reserved)) = usize::try_from(next).ok().and_then(|at| notices.get(at)) {
             let args = vec![Arg::Value(base), Arg::Value(reason.value()), Arg::Value(reserved)];
             return Ok(Reply::Call(Callback { target, args, then: Then::Notify { reason, next: next.wrapping_add(1), after } }));
@@ -321,7 +361,7 @@ impl Windows {
             return Ok(reply);
         }
         let pending = self.kernel32.fls.thread_ends(thread);
-        if pending.is_empty() && self.notices(env, TlsReason::ProcessDetach)?.is_empty() {
+        if pending.is_empty() && self.ends_quietly(env, TlsReason::ProcessDetach)? {
             env.kernel.exit_process(self.core.process, ExitCode::new(u64::from(code)))?;
             return Ok(Reply::Ended);
         }
@@ -333,6 +373,18 @@ impl Windows {
             Some(reply) => Ok(reply),
             None => self.detach(env, thread, Ending::Process(code)),
         }
+    }
+
+    /// `reason` で終わるときに、呼ぶゲストの関数が無いか。
+    ///
+    /// # 契約
+    /// - 拒む: 知らせる関数を読めなければ `End`
+    /// - 後: 知らせる関数 ([`Windows::notices`]) も、プロセスの終わりに msacm32 が片付ける駆動部も無ければ真 @test(sake::guests acmuser::the_default_host_matches_windows)
+    /// - 変える: env
+    /// - 失敗: 変えうる env — 読むために借りる。ゲストの状態は変えない
+    fn ends_quietly(&self, env: &mut Env<'_>, reason: TlsReason) -> Result<bool, End> {
+        let kept = reason == TlsReason::ProcessDetach && self.msacm32.keeps_drivers();
+        Ok(!kept && self.notices(env, reason)?.is_empty())
     }
 
     /// FLS の後始末の後: 知らせる関数があれば DLL_THREAD_DETACH (スレッド) か DLL_PROCESS_DETACH (プロセス) で
@@ -349,7 +401,7 @@ impl Windows {
             Ending::Thread(code) => (TlsReason::ThreadDetach, code),
             Ending::Process(code) => (TlsReason::ProcessDetach, code),
         };
-        if self.notices(env, reason)?.is_empty() {
+        if self.ends_quietly(env, reason)? {
             self.loader_leave(env, thread)?;
             match ending {
                 Ending::Thread(_) => env.kernel.terminate_thread(thread, ExitCode::new(u64::from(code)))?,

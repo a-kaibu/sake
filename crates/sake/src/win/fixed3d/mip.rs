@@ -38,7 +38,7 @@ pub(super) struct Seat {
 /// 底を 2 とする対数の、整数の部分と残り。
 ///
 /// # 契約
-/// - 後: 残りは 1 以上 2 未満の仮数の対数。0 と無限大も、指数の桁のとおりに分ける @test(sake::guests d3d8lod::the_default_host_matches_windows)
+/// - 後: 残りは 1 以上 2 未満の仮数の対数。0 と無限大も、指数の桁のとおりに分ける @test(sake::guests d3d8mip::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 値はどの値でも (ビットのまま読む)
 #[flux_rs::spec(fn(f32) -> (f32, f32))]

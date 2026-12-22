@@ -23,7 +23,7 @@ use crate::win::error::{
     STATUS_FLOAT_OVERFLOW, STATUS_FLOAT_STACK_CHECK, STATUS_FLOAT_UNDERFLOW, STATUS_ILLEGAL_INSTRUCTION, STATUS_INTEGER_DIVIDE_BY_ZERO, STATUS_INTEGER_OVERFLOW,
     STATUS_PRIVILEGED_INSTRUCTION, STATUS_SINGLE_STEP,
 };
-use crate::win::{Env, GATE_FIRST, GATE_LAST, Outgoing, Windows};
+use crate::win::{Env, GATE_FIRST, GATE_LAST, Executable, Outgoing, Windows};
 use sake_meter::{Frame, KomeOp, Phase};
 
 mod drain;
@@ -34,11 +34,12 @@ mod metered;
 mod observe;
 mod options;
 mod sample;
+mod segmented;
 mod slice;
 
 pub use self::executor::{Executor, Metered, Reference, WideExecutor};
 pub use self::slice::{Pause, Requests, Slice, Wait};
-pub use self::options::{Arguments, DEFAULT_NAME, ExeName, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage, Screen};
+pub use self::options::{Arguments, DEFAULT_NAME, ExeName, FontList, Library, MachineFont, Options, Outcome, Program, Speakers, CodePage, Screen};
 use self::flight::InFlight;
 
 /// 次の出来事を待った結果。
@@ -257,7 +258,8 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 失敗: 何も変えない
     pub(crate) fn launch(host: H, executor: X, program: Program<'_>, options: Options, delivery: Delivery) -> Result<(Runtime<H, X>, Windows), Stopped<H>> {
         let image = match pe::parse(program.exe) {
-            Ok(image) => image,
+            Ok(image) => Executable::Flat(Box::new(image)),
+            Err(_) if let Some(image) = crate::win::win16::Program::read(program.exe) => Executable::Segmented(Box::new(image)),
             Err(pe::PeError::Unsupported(feature)) => return Err(early(host, End::Unsupported(Unsupported::Image(feature)))),
             Err(error @ (pe::PeError::Truncated(_) | pe::PeError::Malformed(_))) => return Err(early(host, End::BadImage(error))),
         };
@@ -484,7 +486,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     /// - 後: 時刻を進めてから互換層を作る
     /// - 変える: self
     /// - 失敗: 変えうる self — 時刻を進めた後か、互換層を作る途中で止まる
-    fn start(&mut self, image: pe::Image, program: Program<'_>) -> Result<Windows, End> {
+    fn start(&mut self, image: Executable, program: Program<'_>) -> Result<Windows, End> {
         self.advance()?;
         let options = self.options;
         Windows::start(&mut self.env(), image, program, options)
@@ -520,6 +522,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             let collected = self.collect(win);
             self.leave(open);
             collected?;
+            win.renew_timers(&mut self.kernel)?;
             let open = self.enter(Frame::Phase(Phase::Inputs));
             let delivered = self.inputs(win);
             self.leave(open);
@@ -598,6 +601,9 @@ impl<H: Host, X: Executor> Runtime<H, X> {
     fn slice(&mut self, win: &mut Windows, permit: RunPermit) -> Result<u64, End> {
         let thread = permit.thread();
         win.enter_thread(&self.kernel, thread)?;
+        if let Some((cpu, gate)) = win.segmented(thread) {
+            return self.slice16(win, permit, cpu, gate);
+        }
         let mut cpu = win.cpu(thread).ok_or(End::Broken(Broken::State("実行権を得たスレッドの状態が無い")))?;
         let budget = permit.budget().get().min(self.options.step_limit.saturating_sub(self.steps));
         // ゲストの PeekMessageA が読む「列が空」の印は、タイマーの期限を過ぎていれば実行の前に消す。
@@ -617,7 +623,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Budget if ran.steps >= permit.budget().get() => Stop::BudgetExhausted,
             Exit::Budget => Stop::Yielded,
             Exit::Fault(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
-            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => Stop::Trap,
+            Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Stop::Trap,
         };
         // 実行インスタンスは一つだけなので、拒否はランタイムの障害である。実行を止めるので、
         // 拒否された実行権は取り戻さない。
@@ -636,12 +642,12 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         let frame = match ran.exit {
             Exit::Gate(addr) if X::METERED => win.gate_frame(addr),
             Exit::Gate(_) => Frame::Gate(sake_meter::Gate::Unknown),
-            Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => Frame::Phase(Phase::Exception),
+            Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Frame::Phase(Phase::Exception),
         };
         let open = self.enter(frame);
         let captured = match ran.exit {
             Exit::Gate(addr) if X::METERED => self.call_begin(win, &cpu, addr),
-            Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp => None,
+            Exit::Gate(_) | Exit::Budget | Exit::Fault(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => None,
         };
         let mut env = self.env();
         let serviced = match ran.exit {
@@ -649,6 +655,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Gate(addr) => win.gate(&mut env, thread, addr),
             Exit::Fault(memory_fault) => win.raise_fault(&mut env, thread, cpu.eip, memory_fault, fault),
             Exit::TimeStamp => win.time_stamp(&mut env, thread),
+            Exit::LoadSegment(load) => Err(End::Unsupported(Unsupported::Segment { eip: cpu.eip, selector: load.selector() })),
             Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
             Exit::Unsupported(unsupported) => {
                 let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();

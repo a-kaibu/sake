@@ -19,7 +19,6 @@ use crate::win::gdi32::surface::{Area, Rgb};
 use crate::win::user32::syscolor::{Color, rgb};
 
 use super::SM_CXVSCROLL;
-use super::button::Shown;
 
 /// Static の文字の揃え方。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,6 +29,17 @@ pub enum Align {
     Center,
     /// 右 (SS_RIGHT)。
     Right,
+}
+
+/// ボタンの状態。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shown {
+    /// 印があるか (押しボタンは `None`)。
+    pub checked: Option<bool>,
+    /// 押されて見えるか。
+    pub pressed: bool,
+    /// フォーカスがあるか。
+    pub focused: bool,
 }
 
 /// 描くコントロールの種類と状態。

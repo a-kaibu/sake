@@ -5,16 +5,15 @@
 use kome::{AddrWidth, Kernel, Limits, MemFault, MemFaultKind, Prot, ThreadId};
 use sake::end::Broken;
 use sake::host::{Clock, Console, Control};
-use sake::mem::Memory;
 use sake::run::WideExecutor;
 use sake_cpu::Flags;
 use sake_files::store::Store;
 use sake_files::Files;
-use sake_guestmem::region::{Region, VecRegion};
+use sake_guestmem::region::Region;
 use sake_macho::{Refusal, Registers, Rights};
 use sake_process::abort::{Abort, remaining};
 use sake_process::space::{Ran, Space, Why};
-use sake_x64::exec::{self, Exit};
+use sake_x64::exec::Exit;
 use sake_x64::inst::Trap;
 use sake_x64::{Cpu, Reg, canonical};
 
@@ -29,13 +28,14 @@ pub struct Options {
     pub step_limit: u64,
     /// kome の資源の上限。
     pub limits: Limits,
-    /// 置き場所を選ばない実行ファイルをずらす量 (ページの倍数)。
+    /// 置き場所を選ばない実行ファイルをずらす量 (ページの倍数)。macOS は実行のたびに乱数で決めるので、0 (ファイルに書かれた
+    /// 番地のまま) を前提にしたプログラムは macOS では動かない。既定は、同じ実行を繰り返せるように決まった 0 でない量。
     pub slide: u64,
 }
 
 impl Default for Options {
     fn default() -> Options {
-        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, slide: 0 }
+        Options { step_limit: 1_000_000_000, limits: Limits::DEFAULT, slide: 0x123_4000 }
     }
 }
 
@@ -55,34 +55,6 @@ const STACK_SIZE: u64 = 8 << 20;
 const STACK_WHOLE: u64 = 64 << 20;
 /// 利用者が決められない RFLAGS (IOPL・NT・RF)。
 const FLAGS_CLEAR: u32 = 0x1_7000;
-
-/// 参照実行器。
-#[derive(Clone, Copy, Debug)]
-pub struct Reference;
-
-impl WideExecutor<Cpu> for Reference {
-    type Region = VecRegion;
-    type Exit = Exit;
-
-    fn start(&mut self) -> VecRegion {
-        VecRegion::default()
-    }
-
-    ///
-    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (無いことを返すだけ)
-    #[flux_rs::spec(fn(&VecRegion) -> Option<u32>)]
-    fn base(_: &VecRegion) -> Option<u32> {
-        None
-    }
-
-    ///
-    /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
-    #[flux_rs::spec(fn(&mut Self, &mut Cpu, &mut Memory, u64) -> Result<(Exit, u64), &str>)]
-    fn advance(&mut self, cpu: &mut Cpu, memory: &mut Memory<'_>, budget: u64) -> Result<(Exit, u64), &'static str> {
-        let ran = exec::run(cpu, memory, None, budget);
-        Ok((ran.exit, ran.steps))
-    }
-}
 
 /// 動いている一つのプロセス。
 struct Process<R> {

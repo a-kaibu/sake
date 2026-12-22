@@ -6,7 +6,7 @@
 
 use super::{Access, Bus, Cause, Exit, MemFault, step_inst};
 use crate::inst::x87::{Operand, Real, X87};
-use crate::inst::{Atomicity, Inst, MemRef, Op};
+use crate::inst::{Atomicity, Inst, MemRef, Op, Seg};
 use crate::state::{Cpu, Flags};
 
 /// 番地 0 に 4 バイトの値だけがあるメモリ。
@@ -60,7 +60,7 @@ pub fn load_single(cpu: &mut Cpu, bits: u32) -> Result<(), Exit> {
     let mut after = *cpu;
     // 一命令ごとのトラップは、戻った後のゲストの命令で起きる。
     after.flags = after.flags.with(Flags::TF, 0);
-    step_inst(&mut after, &mut Word(bits.to_le_bytes()), Inst { len: 2, op: load, atomicity: Atomicity::Plain })?;
+    step_inst(&mut after, &mut Word(bits.to_le_bytes()), Inst { len: 2, op: load, atomicity: Atomicity::Plain, seg: Seg::Flat })?;
     cpu.fpu = after.fpu;
     Ok(())
 }

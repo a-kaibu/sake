@@ -12,7 +12,7 @@ use sake_x64::inst::{Inst, Op, Target};
 use sake_x64::{Bank, Reg, Width, XmmReg, canonical};
 
 use crate::build::Builder;
-use crate::exact::Settled;
+use crate::exact::{Rounding, Settled};
 use crate::flags::Status;
 use crate::lift::{Reach, walk};
 use crate::ir::{Lazy, LazyOp, Node, Step, Stop, Value, V128};
@@ -128,15 +128,16 @@ impl Lifter {
     }
 }
 
-/// `start` から始まる一つのブロック。命令は `bus` から命令として読む。
+/// `start` から始まる一つのブロック。命令は `bus` から命令として読む。浮動小数点の計算は、不正確の印が `rounding` の仮定どおりのときに
+/// 印を変えずに済むものだけがブロックの中で終わる。仮定が外れていても、終わった命令の答えは正しい。
 ///
 /// # 契約
 /// - 後: `start` からの命令の列を参照実行器と同じ意味のブロックにしたもの。分岐・呼び出し・復帰の後か、持ち上げない命令・解読できない命令・`gate` の入口・`limit` の命令の数の手前で終わる @test(x64_blocks_and_their_rewrites_match_the_reference)
 /// - 変える: bus
 ///
 /// 篩型で絞らない: 番地はどの値でも (読めなければ空のブロック)
-#[flux_rs::spec(fn<B>(&mut B, u64, Option<Gate<Addr64>>, BlockLimit) -> Block)]
-pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>, limit: BlockLimit) -> Block {
+#[flux_rs::spec(fn<B>(&mut B, u64, Option<Gate<Addr64>>, BlockLimit, Rounding) -> Block)]
+pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>, limit: BlockLimit, rounding: Rounding) -> Block {
     let mut b = Builder::<X64>::default();
     let regs = Reg::ALL.map(|reg| b.push(Node::Input(Input::Reg(reg))));
     let flags = b.push(Node::Input(Input::Flags));
@@ -144,7 +145,7 @@ pub fn lift<B: Bus<Addr64>>(bus: &mut B, start: u64, gate: Option<Gate<Addr64>>,
     let gs = b.push(Node::Input(Input::GsBase));
     let mxcsr = b.push(Node::Input(Input::Mxcsr));
     let xmm = XmmReg::ALL.map(|xmm| V128(b.push(Node::Input(Input::Xmm(xmm)))));
-    let mut lifter = Lifter { b, now: Bank::new(regs), flags, fs, gs, mxcsr, xmm, settled: Settled::default(), steps: Vec::new(), lazy: None };
+    let mut lifter = Lifter { b, now: Bank::new(regs), flags, fs, gs, mxcsr, xmm, settled: Settled::new(rounding), steps: Vec::new(), lazy: None };
     let (end, stop) = walk(Addr64::new(start), gate, limit, |rip| {
         let inst = fetch_decode(bus, rip.get()).map_err(|_| Stop::Undecodable)?;
         let next = rip.get().wrapping_add(u64::from(inst.len));

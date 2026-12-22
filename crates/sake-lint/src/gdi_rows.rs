@@ -133,27 +133,27 @@ pub(crate) const MOVIE_RULE: Rule = Rule {
 };
 
 /// Direct3D 9 の三角形の画素を塗るファイル。
-const RASTER: &str = "crates/sake/src/win/d3d9/raster.rs";
+const RASTER: &str = "crates/sake/src/win/drawing/raster.rs";
 /// 並びをまとめて混ぜるファイル。
-const WHOLE: &str = "crates/sake/src/win/d3d9/raster/whole.rs";
-/// 裏の面を窓へ写すファイル。
-const PRESENT: &str = "crates/sake/src/win/d3d9/present.rs";
-/// 端数の無いテクセルの並びをまとめて混ぜる呼び出し。
-const WHOLE_ROW: &str = "whole::row(&dye, blend, alpha, texels, rest);";
+const WHOLE: &str = "crates/sake/src/win/drawing/raster/whole.rs";
+/// 命令を塗り、窓へ見せる画素の四つ目を消すファイル。
+const PAINT: &str = "crates/sake/src/win/drawing.rs";
+/// 端数の無いテクセルの並びをまとめて混ぜる呼び出し (アルファの試験の無いときと、するとき)。
+const WHOLE_ROWS: [&str; 2] = ["whole::row(self.dye, blend, alpha, texels, rest)", "whole::tested(self.dye, blend, alpha, drawn, texels, rest)"];
 /// 長さの決まった並びの上で混ぜる周。長さの分からない並びを一つずつつなぐと、コンパイラは SIMD の命令にしない。
 const LANES: [&str; 2] = ["unders.as_flattened_mut().iter_mut()", "made.as_flattened_mut().iter_mut()"];
 
 /// Direct3D 9 の画素は、長さの決まった並びでまとめて計算する。
 fn d3d9_rows(repo: &Repo, report: &mut Report) {
-    if !repo.text(RASTER).contains(WHOLE_ROW) {
-        report.add(RASTER, 1, "端数の無いテクセルの並びを whole::row でまとめて混ぜていない: 一画素ずつ混ぜると、面を塗る時間が 3 倍近くになる");
+    if WHOLE_ROWS.iter().any(|call| !repo.text(RASTER).contains(call)) {
+        report.add(RASTER, 1, "端数の無いテクセルの並びを whole::row と whole::tested でまとめて混ぜていない: 一画素ずつ混ぜると、面を塗る時間が 3 倍近くになる");
     }
     for lanes in LANES {
         if !repo.text(WHOLE).contains(lanes) {
             report.add(WHOLE, 1, format!("長さの決まった並びの周 ({lanes}) が無い: コンパイラが SIMD の命令にできない"));
         }
     }
-    for path in [WHOLE, PRESENT] {
+    for path in [WHOLE, PAINT] {
         for (line, content) in (1usize..).zip(repo.text(path).lines()) {
             if content.contains(".flatten()") || content.contains(".flat_map(") {
                 report.add(path, line, "画素の成分を一つずつつなぐ並びは SIMD の命令にならない: 画素の配列のまま計算する");
@@ -164,7 +164,12 @@ fn d3d9_rows(repo: &Repo, report: &mut Report) {
 
 /// 自己試験: 端数の無いテクセルも一画素ずつ混ぜる。
 fn blends_by_pixel(repo: &mut Repo) {
-    repo.edit(RASTER, |text| text.replace(WHOLE_ROW, "for (pixel, texel) in rest.iter_mut().zip(texels) { *pixel = blended(dye.on(shares(*texel)), blend, *pixel); }"));
+    repo.edit(RASTER, |text| text.replace(WHOLE_ROWS[0], "for (pixel, texel) in rest.iter_mut().zip(texels) { *pixel = blended(self.dye.on(shares(*texel)), blend, *pixel); }"));
+}
+
+/// 自己試験: アルファの試験をするテクセルだけを一画素ずつ混ぜる。
+fn tests_by_pixel(repo: &mut Repo) {
+    repo.edit(RASTER, |text| text.replace(WHOLE_ROWS[1], "for (pixel, texel) in rest.iter_mut().zip(texels) { *pixel = blended(self.dye.on(shares(*texel)), blend, *pixel); }"));
 }
 
 /// 自己試験: 混ぜる周を長さの分からない並びにする。
@@ -174,14 +179,76 @@ fn chains_channels(repo: &mut Repo) {
 
 /// 自己試験: 窓へ写す画素を一バイトずつつなぐ。
 fn presents_by_byte(repo: &mut Repo) {
-    repo.append(PRESENT, "fn slow(pixels: &[[u8; 4]]) -> Vec<u8> { pixels.iter().flat_map(|[blue, green, red, _]| [*blue, *green, *red, 0]).collect() }\n");
+    repo.append(PAINT, "fn slow(pixels: &[[u8; 4]]) -> Vec<u8> { pixels.iter().flat_map(|[blue, green, red, _]| [*blue, *green, *red, 0]).collect() }\n");
 }
 
 /// Direct3D 9 の画素の規則。
 pub(crate) const D3D9_RULE: Rule = Rule {
     id: "d3d9-rows",
     kind: crate::Kind::Structure,
-    about: "Direct3D 9 の端数の無いテクセルは whole::row が長さの決まった並びでまとめて混ぜ、窓へは画素ごとに写し、成分を一つずつつながない",
+    about: "Direct3D 9 の端数の無いテクセルは whole::row と whole::tested が長さの決まった並びでまとめて混ぜ、窓へは画素ごとに写し、成分を一つずつつながない",
     check: d3d9_rows,
-    breaks: &[blends_by_pixel, chains_channels, presents_by_byte],
+    breaks: &[blends_by_pixel, tests_by_pixel, chains_channels, presents_by_byte],
+};
+
+/// 行ごとの写しのファイル。
+const ROWS: &str = "crates/sake/src/win/gdi32/draw/rows.rs";
+/// 転送のファイル。
+const BLIT: &str = "crates/sake/src/win/gdi32/draw/blit.rs";
+/// メモリの DIB からの転送のファイル。
+const DIB_BLIT: &str = "crates/sake/src/win/gdi32/draw/dib_blit.rs";
+/// 転送先の画素を使わない転送を行ごとの写しへ回す所 (ファイルと、その形)。
+const COPIES: [(&str, &str); 4] = [
+    (BLIT, "if code == SRCCOPY {"),
+    (BLIT, "if code == SRCCOPY && let Some(rows) = Rows::scaled(job, part) {"),
+    (DIB_BLIT, "replace(ctx, &target.pixels, *part, &Rows::packed("),
+    (ROWS, "needs::cover_window(ctx, *hwnd, "),
+];
+
+/// SRCCOPY の転送は、行ごとに写す。
+fn copy_rows(repo: &Repo, report: &mut Report) {
+    for (path, call) in COPIES {
+        if !repo.text(path).contains(call) {
+            report.add(path, 1, format!("転送先の画素を使わない転送を行ごとに写す形 ({call}) が無い: 画素ごとに写像と ROP を計算すると、画面の大きさの絵の一枚に数ミリ秒かかる"));
+        }
+    }
+    for (line, content) in (1usize..).zip(repo.text(DIB_BLIT).lines()) {
+        if content.contains(" paint(ctx") {
+            report.add(DIB_BLIT, line, "メモリの DIB の画素を画素ごとの paint で写している: rows::replace で行ごとに写す");
+        }
+    }
+    for (line, content) in (1usize..).zip(repo.text(ROWS).lines()) {
+        if content.contains("draw_window(") {
+            report.add(ROWS, line, "窓への写しで子の面の写しを作って戻している: needs::cover_window で面の行に直に書く");
+        }
+    }
+}
+
+/// 自己試験: 等倍の転送を画素ごとの ROP へ戻す。
+fn copies_by_rop(repo: &mut Repo) {
+    repo.edit(BLIT, |text| text.replace(COPIES[0].1, "if false {"));
+}
+
+/// 自己試験: 伸縮の転送を画素ごとの写像へ戻す。
+fn scales_by_pixel(repo: &mut Repo) {
+    repo.edit(BLIT, |text| text.replace(COPIES[1].1, "if false && let Some(rows) = Rows::scaled(job, part) {"));
+}
+
+/// 自己試験: DIB の行を画素ごとに写す。
+fn paints_a_dib_row(repo: &mut Repo) {
+    repo.edit(DIB_BLIT, |text| text.replace("            replace(ctx, &target.pixels, *part, &Rows::packed(&values, values.len()))?;", "            paint(ctx, &target.pixels, *part, |_, _, _| next.next().copied().ok_or(state(\"画素\")))?;"));
+}
+
+/// 自己試験: 窓へ、面の写しを作って描く。
+fn copies_the_window(repo: &mut Repo) {
+    repo.edit(ROWS, |text| text.replace(COPIES[3].1, "needs::draw_window(ctx, *hwnd, "));
+}
+
+/// 転送先の画素を使わない転送の規則。
+pub(crate) const COPY_RULE: Rule = Rule {
+    id: "copy-rows",
+    kind: crate::Kind::Structure,
+    about: "転送先の画素を使わない転送 (SRCCOPY) は rows::replace で行ごとに写し、画素ごとの ROP・伸縮の写像や、窓の面の写しを通さない",
+    check: copy_rows,
+    breaks: &[copies_by_rop, scales_by_pixel, paints_a_dib_row, copies_the_window],
 };

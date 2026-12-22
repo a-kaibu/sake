@@ -24,6 +24,7 @@
 use std::collections::BTreeMap;
 
 use sake_cpu::exec::{BlockLimit, Exit, Gate, MemFault, Ran, fetch_decode};
+use sake_cpu::segment::{Empty, Selectors};
 use sake_cpu::Cpu;
 use sake_meter::{Frame, Meter, Off, Phase};
 
@@ -141,6 +142,8 @@ pub enum Broken<E> {
 pub struct Translator<E, M> {
     shelf: Shelf<E, M, u32, Page, Content>,
     profile: TargetProfile,
+    /// 置いたブロックを翻訳したときの、空のセグメント (翻訳したコードは空かを調べないので、変われば全て捨てる)。
+    empty: Empty,
     /// 最適化の段の x87 のブロックの形 ([`Shape`]) を覚えた入口。Extended はいつもその形で作る ([`Translator::build`] がその形で作った
     /// 入口と、精度が行き来した入口)。他は、その精度で抜けて一度作り直した入口 ([`Translator::reshape`])。上限
     /// ([`Limits::blocks`]) を超えるときは空にする。
@@ -160,7 +163,7 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 後: 実行器 `engine` で、段の選び方 `profile` と上限 `limits` の、何も置いていない統括 @test(every_run_matches_the_reference_from_cold_to_optimized)
     pub const fn new(engine: E, profile: TargetProfile, limits: Limits) -> Translator<E, M> {
-        Translator { shelf: Shelf::new(engine, limits), profile, shapes: BTreeMap::new(), heads: None, coverage: None, sync: crate::abi::Sync::INTEGER }
+        Translator { shelf: Shelf::new(engine, limits), profile, empty: Selectors::WINDOWS.empty(), shapes: BTreeMap::new(), heads: None, coverage: None, sync: crate::abi::Sync::INTEGER }
     }
 
     /// 段の選び方と上限 (記録が実行器の識別として持つ)。
@@ -178,7 +181,9 @@ impl<E, M> Translator<E, M> {
     /// - 後: 空の記録を持ち、以後の実行で参照実行器が実行した命令の番地と、命令を実行したブロックの先頭・段・バイト数を記録し、ブロックをつながない統括 @test(every_instruction_runs_in_the_stage_it_is_forced_to)
     #[must_use]
     pub fn with_coverage(self) -> Translator<E, M> {
-        Translator { coverage: Some(Coverage::default()), ..self }
+        // 走ったアドレスをブロックごとに数えるので、まとめない。
+        let profile = TargetProfile { regions: crate::region::Regions::Single, ..self.profile };
+        Translator { coverage: Some(Coverage::default()), profile, heads: None, ..self }
     }
 
     /// どの命令をどの段が実行したかの記録 ([`Translator::with_coverage`] でなければ `None`)。
@@ -287,16 +292,16 @@ impl<E, M> Translator<E, M> {
         }
         let remembered = self.remembered(eip, shape);
         let built = (self.profile.tiering == Tiering::Direct).then(|| self.build(bus, eip, gate, remembered, meter));
-        let limit = self.profile.block_limit;
-        let head = &self.heads.get_or_insert_with(|| Heads::new(limit)).baseline;
+        let profile = self.profile;
+        let (head, empty) = (&self.heads.get_or_insert_with(|| Heads::new(profile)).baseline, self.empty);
         // もうすぐ翻訳する入口を一緒に読み込むのは、いまの精度の形で作ったブロックだけ (80 ビットの形の module にまとめると、
         // f64 の形で速く走る入口まで 80 ビットの形になる)。
         let shared = matches!(built, Some(Ok((_, made))) if made == shape);
         let (block, tier) = match built {
             Some(Ok((block, made))) => (Some(block), Tier::Optimized(made)),
-            Some(Err(CompileError::Empty(_))) => (baseline(bus, eip, gate, TargetProfile { block_limit: BlockLimit::ONE, ..self.profile }, head, meter), Tier::Settled),
-            Some(Err(CompileError::Unemitted)) => (baseline(bus, eip, gate, self.profile, head, meter), Tier::Settled),
-            None => (baseline(bus, eip, gate, self.profile, head, meter), if self.profile.tiering == Tiering::Baseline { Tier::Settled } else { Tier::Baseline(0) }),
+            Some(Err(CompileError::Empty(_))) => (baseline(bus, eip, gate, empty, TargetProfile { block_limit: BlockLimit::ONE, ..self.profile }, head, meter), Tier::Settled),
+            Some(Err(CompileError::Unemitted)) => (baseline(bus, eip, gate, empty, self.profile, head, meter), Tier::Settled),
+            None => (baseline(bus, eip, gate, empty, self.profile, head, meter), if self.profile.tiering == Tiering::Baseline { Tier::Settled } else { Tier::Baseline(0) }),
         };
         let Some(block) = block else { return Ok(false) };
         if block.wasm.len() > self.shelf.blocks.limits().bytes {
@@ -362,8 +367,8 @@ impl<E, M> Translator<E, M> {
     /// # 契約
     /// - 拒む: 実行器が失敗するか、生成したコードが約束に合わない (知らない理由・トラップ、失敗したアクセスの無い Fault、実行量を越えた実行) なら `Broken`
     /// - 後: sake_cpu::exec::run と同じ止まり方・命令の数・CPU の状態・メモリで、最大 `budget` 個の命令を実行する。別のメモリなら置き場を空にする。前の実行の終わりに封じた印が保たれていればつなぎを残し、そうでなければ外してから始め、成功した実行の終わりに印を封じる @test(links_survive_between_runs_until_what_they_rely_on_changes) @test(every_run_matches_the_reference_from_cold_to_optimized) @test(any_cache_limits_run_the_same_as_the_reference) @test(random_programs_run_the_same_as_the_reference)
-    /// - 変える: bus, cpu, self.shelf, self.shapes, self.coverage, self.heads, self.sync
-    /// - 失敗: 変えうる bus, cpu, self.shelf, self.shapes, self.coverage, self.heads, self.sync — 失敗の前に実行した命令の分と置き場、初めて使う翻訳の頭。呼び出し側は実行を止める (最初のブロックを読み込めなければ cpu と bus は変わらない) @test(a_failing_engine_stops_the_run_with_its_error)
+    /// - 変える: bus, cpu, self.shelf, self.empty, self.shapes, self.coverage, self.heads, self.sync
+    /// - 失敗: 変えうる bus, cpu, self.shelf, self.empty, self.shapes, self.coverage, self.heads, self.sync — 失敗の前に実行した命令の分と置き場、初めて使う翻訳の頭。呼び出し側は実行を止める (最初のブロックを読み込めなければ cpu と bus は変わらない) @test(a_failing_engine_stops_the_run_with_its_error)
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<B>(&mut Self, &mut Cpu, &mut B, Option<Gate>, u64) -> Result<Ran, Broken<E::Error>>)]
@@ -374,13 +379,30 @@ impl<E, M> Translator<E, M> {
         self.run_metered(cpu, bus, gate, budget, &mut Off)
     }
 
+    /// 空のセグメントが、置いたブロックを翻訳したときと違えば、置き場を空にする。
+    ///
+    /// # 契約
+    /// - 後: 空のセグメントが `empty` でなければ、置き場と形の覚えを空にしてコードの頁を外す。同じなら何も変えない @test(an_access_through_an_empty_segment_faults_in_every_tier)
+    /// - 変える: bus, self.shelf, self.empty, self.shapes
+    fn segments<B: Backing>(&mut self, empty: Empty, bus: &mut B)
+    where
+        E: Engine<Module = M>,
+    {
+        if self.empty != empty {
+            self.shelf.forget();
+            bus.release_code();
+            self.shapes.clear();
+            self.empty = empty;
+        }
+    }
+
     /// [`Translator::run`] と同じく実行し、段ごとの枠と実行した命令の数を計測器 `meter` に伝える。
     ///
     /// # 契約
     /// - 拒む: Translator::run と同じ
     /// - 後: Translator::run と同じ止まり方・命令の数・CPU の状態・メモリ。参照実行器・翻訳・持ち上げ・簡約・重複ロードの削減・生成・読み込み・初めての呼び出し・つなぎ・置き場を空にする間はその段の枠に入り、実行した命令は全て一度ずつ計測器に伝える @test(a_metered_run_matches_the_unmetered_run_and_reports_every_step)
-    /// - 変える: bus, cpu, meter, self.shelf, self.shapes, self.coverage, self.heads, self.sync
-    /// - 失敗: 変えうる bus, cpu, meter, self.shelf, self.shapes, self.coverage, self.heads, self.sync — Translator::run と同じ @test(a_failing_engine_stops_the_run_with_its_error)
+    /// - 変える: bus, cpu, meter, self.shelf, self.empty, self.shapes, self.coverage, self.heads, self.sync
+    /// - 失敗: 変えうる bus, cpu, meter, self.shelf, self.empty, self.shapes, self.coverage, self.heads, self.sync — Translator::run と同じ @test(a_failing_engine_stops_the_run_with_its_error)
     ///
     /// 篩型で絞らない: 実行量はどの値でも (残りを数えるだけ)
     #[flux_rs::spec(fn<B, R>(&mut Self, &mut Cpu, &mut B, Option<Gate>, u64, &mut R) -> Result<Ran, Broken<E::Error>>)]
@@ -388,6 +410,7 @@ impl<E, M> Translator<E, M> {
     where
         E: Engine<Module = M>,
     {
+        self.segments(cpu.selectors.empty(), bus);
         if self.shelf.resume(bus, gate) {
             self.shapes.clear();
         }
@@ -489,6 +512,8 @@ impl<E, M> Translator<E, M> {
                     }
                 }
                 // 周の入口へ戻った: 参照実行器が翻訳と同じ区切りまで (実行量の中で) 実行し直す。
+                // 領域の途中のブロックの入口なら、実行量が残っていないこともある。
+                Code::Short if steps >= budget => {}
                 Code::Short => {
                     if let Some(ran) = interpret_block(cpu, bus, Bounds { why: Fallback::Short, ..bounds }, &mut steps, &mut self.shelf.stats, &mut self.coverage, meter) {
                         break ran;

@@ -17,7 +17,8 @@ use crate::win::ctx::Ctx;
 use crate::win::error::{INVALID_HANDLE_VALUE, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::kernel32::Kernel32;
-use crate::win::kernel32::folders::{Chars, Kind, Named, kind_of, read_path_ending};
+use crate::win::kernel32::folders::{Chars, Named, read_path_ending};
+use crate::win::kernel32::look::{Kind, kind_of};
 use crate::win::{Core, Env, Reply, state};
 
 /// 変化の通知の関数。
@@ -314,7 +315,7 @@ fn watch_of(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Resu
     match ctx.core().handles.get(Handle(handle)) {
         Some(Object::Change(watch)) => Ok(Some(watch)),
         None => Ok(None),
-        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Key(_) | Object::Section(..) | Object::Snapshot(_)) => {
+        Some(Object::ConsoleInput | Object::ConsoleOutput(_) | Object::File(_) | Object::Event(_) | Object::Thread(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::ChildThread(_) | Object::Token(_) | Object::Socket(_) | Object::Key(..) | Object::Section(..) | Object::Snapshot(_) | Object::Port(_) | Object::Desktop | Object::Station) => {
             Err(unsupported(api, Kernel32Case::OtherHandleAsChange))
         }
     }

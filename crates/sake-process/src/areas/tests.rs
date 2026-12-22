@@ -86,6 +86,21 @@ fn follow(steps: Vec<Step>) -> (Areas, Model) {
     (areas, model)
 }
 
+/// Linux 6.18 (x86-64) に `MAP_GROWSDOWN` の範囲を置いて測った答え: 間に別の範囲があれば、空きはその範囲のすぐ下まで。
+/// 無ければ、伸びる範囲から隙間だけ離れる。
+#[test]
+fn only_the_nearest_area_above_keeps_its_gap() {
+    let area = |start, end, kind| Area { start: at(start), end: at(end), prot: Prot::READ, kind };
+    let stack = area(20, 24, Kind::Stack);
+    let object = area(16, 17, Kind::Object(1));
+    for (areas, end) in [(&[stack][..], 12), (&[object, stack][..], 16)] {
+        assert_eq!(highest_gap(areas, at(8), 0, at(24), at(3)), Some(at(end - 3)));
+        // 下から探すと、同じ端までの長さがちょうど入り、一ページ長ければ入らない。
+        assert_eq!(lowest_gap(areas, at(8), 0, at(24), at(end)), Some(0));
+        assert_eq!(lowest_gap(areas, at(8), 0, at(24), at(end + 1)), None);
+    }
+}
+
 proptest! {
     #[test]
     fn the_table_follows_a_page_map(steps in proptest::collection::vec(step(), 1..24), page in 0..PAGES) {
@@ -104,14 +119,14 @@ proptest! {
     #[test]
     fn gaps_match_an_exhaustive_search(steps in proptest::collection::vec(step(), 1..24), low in 0..PAGES, high in 0..=PAGES, len in 1..6usize, gap in 0..3usize) {
         let (areas, model) = follow(steps);
-        // スタックの範囲の先頭の下は、`gap` ページだけ塞がっている。
-        let mut taken = model.map(|held| held.is_some());
-        for area in areas.as_slice().iter().filter(|area| area.kind == Kind::Stack) {
-            for (page, held) in taken.iter_mut().enumerate() {
-                *held |= at(page) < area.start && at(page) >= area.start.saturating_sub(at(gap));
-            }
-        }
-        let fits = |start: &usize| start.saturating_add(len) <= high && taken.iter().skip(*start).take(len).all(|held| !held);
+        // 置く範囲は空いていて、そのすぐ上の使われているページがスタックなら `gap` ページだけ離れている。
+        let fits = |start: &usize| {
+            let end = start.saturating_add(len);
+            let above = (end..PAGES).find_map(|page| model[page].map(|(_, kind)| (page, kind)));
+            end <= high
+                && model[*start..end.min(PAGES)].iter().all(Option::is_none)
+                && above.is_none_or(|(page, kind)| kind != Kind::Stack || end.saturating_add(gap) <= page)
+        };
         prop_assert_eq!(highest_gap(areas.as_slice(), at(gap), at(low), at(high), at(len)), (low..PAGES).rev().find(fits).map(at));
         prop_assert_eq!(lowest_gap(areas.as_slice(), at(gap), at(low), at(high), at(len)), (low..PAGES).find(fits).map(at));
     }

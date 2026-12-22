@@ -349,7 +349,7 @@ fn a_block_led_by_an_unlifted_instruction_is_split_so_the_rest_tiers_up() {
     // 作り直すブロックは置く前に捨てる: 置き場が二つでも、作り直したブロックが古いブロックの分の場所を
     // とって追い出し合わず、最適化したブロックが走り続ける (3 回の 444 命令のうち 400 より多く)。
     let tight = sake_wasm::dispatch::Limits { blocks: 2, ..sake_wasm::dispatch::Limits::DEFAULT };
-    let mut translator: Jit = sake_wasm::dispatch::Translator::new(super::harness::Wasmi::new().unwrap(), sake_wasm::TargetProfile { block_limit: BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0, batch_after: 0 }, tight);
+    let mut translator: Jit = sake_wasm::dispatch::Translator::new(super::harness::Wasmi::new().unwrap(), sake_wasm::TargetProfile { block_limit: BlockLimit::MAX, tiering: sake_wasm::Tiering::After(1), translate_after: 0, batch_after: 0, regions: sake_wasm::region::Regions::Joined }, tight);
     thrice(&mut translator);
     assert!(translator.stats().optimized_steps > 400, "作り直しで最適化したブロックを追い出した: {:?}", translator.stats());
 }
@@ -539,6 +539,27 @@ fn the_fast_path_bases_are_read_once_per_block() {
     let wasm = tier_module(&[0x8B, 0x46, 0x08, 0x03, 0x46, 0x0C, 0x89, 0x47, 0x04, 0xEB, 0x10]);
     for offset in [sake_wasm::abi::TLB_BASE, sake_wasm::abi::REGION_BASE] {
         assert_eq!(accesses(&wasm, offset).0, 1, "{offset}");
+    }
+}
+
+/// 読み書きの速い経路は、頁に載っているかと頁を跨がないかを一度の比較で確かめる (アクセスごとの分岐は一つ)。
+#[test]
+fn an_access_compares_its_page_once() {
+    let count = |code: &[u8]| {
+        let wasm = tier_module(code);
+        let mut branches = 0u32;
+        for payload in wasmparser::Parser::new(0).parse_all(&wasm) {
+            let wasmparser::Payload::CodeSectionEntry(entry) = payload.unwrap() else { continue };
+            for op in entry.get_operators_reader().unwrap() {
+                branches += u32::from(matches!(op.unwrap(), wasmparser::Operator::BrIf { .. }));
+            }
+        }
+        branches
+    };
+    // jmp だけ; mov eax, [esi+8]; mov ax, [esi+8]; mov al, [esi+8]; mov [edi+4], eax; movsd [edi], xmm0
+    let none = count(&[0xEB, 0x10]);
+    for access in [&[0x8Bu8, 0x46, 0x08][..], &[0x66, 0x8B, 0x46, 0x08], &[0x8A, 0x46, 0x08], &[0x89, 0x47, 0x04], &[0xF2, 0x0F, 0x11, 0x07]] {
+        assert_eq!(count(&[access, &[0xEB, 0x10]].concat()), none + 1, "{access:x?}");
     }
 }
 

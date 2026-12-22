@@ -2,7 +2,6 @@
  * Direct3D 8 の頂点の段のシナリオ (d3d8)。光と材質、霧、切り取りの面、座標の巻き (D3DRS_WRAP0)、行列の混ぜ、奥行のずらしの
  * どれか一つを乱数の状態で使う三角形を描き、描く先の画素の FNV-1a を書く。
  */
-#define SCENE_DUMP
 #include "d3d8scene.h"
 
 #define PICTURES 480u
@@ -247,33 +246,6 @@ void entry(void) {
             render(9, 1);
         }
         call1(DEVICE8_SET_VERTEX_SHADER, fvf);
-        {
-            static const DWORD which[] = {151, 152, 47, 128, 140, 35, 48, 9, 29, 137, 141, 142, 143, 145, 146, 147, 148};
-            DWORD got[COUNT(which)];
-            for (k = 0; k < COUNT(which); k++) {
-                call2(DEVICE8_GET_RENDER_STATE, which[k], (DWORD)&got[k]);
-            }
-            d3d_words("info", fvf, got, COUNT(which));
-            for (k = 0; k < 6; k++) {
-                d3d_words("vert", k, list + k * words, words);
-            }
-            {
-                DWORD held[26];
-                call1(DEVICE8_GET_MATERIAL, (DWORD)held);
-                d3d_words("material", held[16], held, 17);
-                for (k = 0; k < 2; k++) {
-                    call2(DEVICE8_GET_LIGHT, k, (DWORD)held);
-                    d3d_words("lamp", k, held, 26);
-                }
-            }
-            for (k = 0; k < 6; k++) {
-                DWORD plane[16];
-                call2(DEVICE8_GET_CLIP_PLANE, k, (DWORD)plane);
-                d3d_words("plane", k, plane, 4);
-                call2(DEVICE8_GET_TRANSFORM, k < 2 ? 2 + k : 254 + k, (DWORD)plane);
-                d3d_words("matrix", k < 2 ? 2 + k : 254 + k, plane, 16);
-            }
-        }
         call0(DEVICE8_BEGIN_SCENE);
         hr |= draw_up(kind, count, list, words);
         if (i % 6 == 5) {
