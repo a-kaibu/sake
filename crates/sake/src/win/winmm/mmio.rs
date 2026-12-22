@@ -5,7 +5,7 @@
 //! guest/mmiofile.golden・guest/mmioproc.golden・guest/mmiostep.golden・guest/mmiofail.golden・guest/mmioname.golden・
 //! guest/mmiowide.golden。
 
-mod chunk;
+pub(super) mod chunk;
 mod file;
 mod machine;
 mod opening;
