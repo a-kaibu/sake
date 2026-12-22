@@ -415,6 +415,17 @@ static void surfaces(void) {
     line("render.memory", SLOT(CALL2, dev, DEVICE8_SET_RENDER_TARGET)(dev, (DWORD)memory, 0));
     line("render.back", SLOT(CALL2, dev, DEVICE8_SET_RENDER_TARGET)(dev, (DWORD)back, (DWORD)depth));
 
+    {
+        static const DWORD view[6] = {8, 9, 10, 11, 0, 0x3F800000u};
+        line("view.set", SLOT(CALL1, dev, DEVICE8_SET_VIEWPORT)(dev, (DWORD)view));
+        line("view.depth", SLOT(CALL2, dev, DEVICE8_SET_RENDER_TARGET)(dev, 0, (DWORD)depth));
+        hr = SLOT(CALL1, dev, DEVICE8_GET_VIEWPORT)(dev, (DWORD)words);
+        d3d_words("view.kept", hr, words, 6);
+        line("view.target", SLOT(CALL2, dev, DEVICE8_SET_RENDER_TARGET)(dev, (DWORD)back, (DWORD)depth));
+        hr = SLOT(CALL1, dev, DEVICE8_GET_VIEWPORT)(dev, (DWORD)words);
+        d3d_words("view.whole", hr, words, 6);
+    }
+
     surface = UNTOUCHED;
     hr = SLOT(CALL5, dev, DEVICE8_CREATE_DEPTH_STENCIL_SURFACE)(dev, 320, 240, 75, 0, (DWORD)&surface);
     made_line("stencil", hr, surface);
@@ -500,6 +511,51 @@ static void copies(void) {
     d3d_release("copy.release", b);
     d3d_release("copy.release", c);
     d3d_release("copy.release", d);
+}
+
+/* テクスチャ `from` を `into` に写し、`into` の `level` 段の初めの画素を SYSTEMMEM の面で読む。 */
+static void update(const char *name, void *from, void *into, DWORD level, DWORD size) {
+    void *surface = NULL;
+    void *memory = NULL;
+    line(name, SLOT(CALL2, dev, DEVICE8_UPDATE_TEXTURE)(dev, (DWORD)from, (DWORD)into));
+    SLOT(CALL2, into, TEXTURE8_GET_SURFACE_LEVEL)(into, level, (DWORD)&surface);
+    SLOT(CALL4, dev, DEVICE8_CREATE_IMAGE_SURFACE)(dev, size, size, D3DFMT_A8R8G8B8, (DWORD)&memory);
+    if (surface != NULL && memory != NULL) {
+        line(" copy", SLOT(CALL5, dev, DEVICE8_COPY_RECTS)(dev, (DWORD)surface, 0, 0, (DWORD)memory, 0));
+        show(" row", memory, size, 1);
+    }
+    d3d_release(" release", memory);
+    d3d_release(" release", surface);
+}
+
+static void updates(void) {
+    void *from = NULL;
+    void *into = NULL;
+    void *other = NULL;
+    void *surface = NULL;
+    DWORD level;
+    SLOT(CALL7, dev, DEVICE8_CREATE_TEXTURE)(dev, 8, 8, 0, 0, D3DFMT_A8R8G8B8, SYSTEMMEM, (DWORD)&from);
+    SLOT(CALL7, dev, DEVICE8_CREATE_TEXTURE)(dev, 8, 8, 0, 0, D3DFMT_A8R8G8B8, DEFAULT, (DWORD)&into);
+    for (level = 0; level < 4; level++) {
+        SLOT(CALL2, from, TEXTURE8_GET_SURFACE_LEVEL)(from, level, (DWORD)&surface);
+        pattern(surface, 8u >> level, 8u >> level, 0xC0000000u + (level << 20));
+        SLOT(CALL0, surface, SURFACE8_RELEASE)(surface);
+    }
+    update("update", from, into, 0, 8);
+    update("update", from, into, 2, 2);
+    SLOT(CALL7, dev, DEVICE8_CREATE_TEXTURE)(dev, 4, 4, 0, 0, D3DFMT_A8R8G8B8, DEFAULT, (DWORD)&other);
+    update("update.tail", from, other, 0, 4);
+    d3d_release("update.release", other);
+    SLOT(CALL7, dev, DEVICE8_CREATE_TEXTURE)(dev, 8, 8, 0, 0, D3DFMT_X8R8G8B8, DEFAULT, (DWORD)&other);
+    line("update.format", SLOT(CALL2, dev, DEVICE8_UPDATE_TEXTURE)(dev, (DWORD)from, (DWORD)other));
+    d3d_release("update.release", other);
+    SLOT(CALL7, dev, DEVICE8_CREATE_TEXTURE)(dev, 8, 8, 0, 0, D3DFMT_A8R8G8B8, MANAGED, (DWORD)&other);
+    line("update.managed", SLOT(CALL2, dev, DEVICE8_UPDATE_TEXTURE)(dev, (DWORD)from, (DWORD)other));
+    line("update.from.managed", SLOT(CALL2, dev, DEVICE8_UPDATE_TEXTURE)(dev, (DWORD)other, (DWORD)into));
+    d3d_release("update.release", other);
+    line("update.default", SLOT(CALL2, dev, DEVICE8_UPDATE_TEXTURE)(dev, (DWORD)into, (DWORD)into));
+    d3d_release("update.release", into);
+    d3d_release("update.release", from);
 }
 
 static void textures(void) {
@@ -671,6 +727,21 @@ static void textures(void) {
     }
 }
 
+/* Reset の後の、状態と据えた物。 */
+static void after_reset(void) {
+    DWORD words[6];
+    void *got = UNTOUCHED;
+    DWORD hr = SLOT(CALL2, dev, DEVICE8_GET_RENDER_STATE)(dev, 60, (DWORD)words);
+    d3d_words("after.render", hr, words, 1);
+    hr = SLOT(CALL1, dev, DEVICE8_GET_VIEWPORT)(dev, (DWORD)words);
+    d3d_words("after.viewport", hr, words, 6);
+    hr = SLOT(CALL2, dev, DEVICE8_GET_TEXTURE)(dev, 0, (DWORD)&got);
+    made_line("after.texture", hr, got);
+    hr = SLOT(CALL1, dev, DEVICE8_GET_VERTEX_SHADER)(dev, (DWORD)words);
+    d3d_words("after.shader", hr, words, 1);
+    line("after.scene", SLOT(CALL0, dev, DEVICE8_END_SCENE)(dev));
+}
+
 static void resets(void) {
     DWORD words[PRESENT8_WORDS];
     DWORD hr;
@@ -678,6 +749,16 @@ static void resets(void) {
     void *back = NULL;
     void *chain = UNTOUCHED;
     present_words(words);
+    SLOT(CALL7, dev, DEVICE8_CREATE_TEXTURE)(dev, 16, 16, 1, 0, D3DFMT_A8R8G8B8, MANAGED, (DWORD)&tex);
+    SLOT(CALL2, dev, DEVICE8_SET_TEXTURE)(dev, 0, (DWORD)tex);
+    d3d_release("reset.bound.release", tex);
+    tex = NULL;
+    SLOT(CALL2, dev, DEVICE8_SET_RENDER_STATE)(dev, 60, 0x12345678u);
+    SLOT(CALL1, dev, DEVICE8_SET_VERTEX_SHADER)(dev, 0x142);
+    SLOT(CALL0, dev, DEVICE8_BEGIN_SCENE)(dev);
+    line("reset.first", SLOT(CALL1, dev, DEVICE8_RESET)(dev, (DWORD)words));
+    after_reset();
+    line("dev.refs", d3d8_count(dev));
     words[0] = 0;
     words[1] = 0;
     words[2] = 0;
@@ -718,6 +799,7 @@ static void resets(void) {
             surface_desc("chain.back.desc", back);
             line("chain.back.refs", d3d8_count(back));
             line("chain.refs", d3d8_count(chain));
+            line("dev.refs", d3d8_count(dev));
             d3d_release("chain.back.release", back);
         }
         line("chain.present", SLOT(CALL4, chain, SWAPCHAIN8_PRESENT)(chain, 0, 0, 0, 0));
@@ -794,6 +876,7 @@ void entry(void) {
     d3d_words("creation", hr, words, 4);
     surfaces();
     copies();
+    updates();
     textures();
     vertex_buffer("vb.default", 144, 0, 0x244, DEFAULT);
     vertex_buffer("vb.managed", 144, 0, 0, MANAGED);

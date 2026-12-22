@@ -95,6 +95,12 @@ static void fixed(void) {
     static const DWORD states[] = {0, 1, 2, 3, 4, 15, 16, 17, 23, 24, 255, 256, 257, 511, 512};
     DWORD words[32];
     DWORD i, hr, value;
+    value = UNTOUCHED;
+    hr = call1(DEVICE8_GET_VERTEX_SHADER, (DWORD)&value);
+    d3d_words("vs.first", hr, &value, 1);
+    value = UNTOUCHED;
+    hr = call1(DEVICE8_GET_PIXEL_SHADER, (DWORD)&value);
+    d3d_words("ps.first", hr, &value, 1);
     for (i = 0; i < sizeof states / sizeof states[0]; i++) {
         d3d_fill(words, 17, UNTOUCHED);
         hr = call2(DEVICE8_GET_TRANSFORM, states[i], (DWORD)words);
