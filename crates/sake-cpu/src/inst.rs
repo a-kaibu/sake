@@ -368,8 +368,8 @@ impl Op {
             | Op::Cmov { .. }
             | Op::Push { .. }
             | Op::Pop { .. }
-            | Op::Pushad
-            | Op::Popad
+            | Op::Pushad { .. }
+            | Op::Popad { .. }
             | Op::Pushf { .. }
             | Op::Popf { .. }
             | Op::Lahf
@@ -627,10 +627,16 @@ pub enum Op {
         /// 宛先。
         dst: Place,
     },
-    /// 8 つのレジスタを積む。
-    Pushad,
-    /// 8 つのレジスタを下ろす (ESP は捨てる)。
-    Popad,
+    /// 8 つのレジスタ (`narrow` なら下の 16 ビット) を積む。
+    Pushad {
+        /// 0x66 の接頭辞で 16 ビットになる (PUSHA)。
+        narrow: bool,
+    },
+    /// 8 つのレジスタ (`narrow` なら下の 16 ビット) を下ろす (ESP は捨てる)。
+    Popad {
+        /// 0x66 の接頭辞で 16 ビットになる (POPA)。
+        narrow: bool,
+    },
     /// EFLAGS (`narrow` なら下の 16 ビットの FLAGS) を積む。
     Pushf {
         /// 0x66 の接頭辞で 16 ビットになる (PUSHFW)。

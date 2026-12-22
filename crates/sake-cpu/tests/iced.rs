@@ -212,8 +212,8 @@ const fn needs_segments(op: &Op) -> bool {
     match op {
         Op::Push { .. }
         | Op::Pop { .. }
-        | Op::Pushad
-        | Op::Popad
+        | Op::Pushad { .. }
+        | Op::Popad { .. }
         | Op::Pushf { .. }
         | Op::Popf { .. }
         | Op::Call { .. }
@@ -296,6 +296,25 @@ fn segmented_code_leaves_only_the_listed_instructions_unsupported() {
                   0F20 0F21 0F22 0F23 0F24 0F25 0F26 0F27 0F30 0F32 0F33 0F34 0F35 0F36 0F37 0F38 0F39 0F3A 0F3B 0F3C \
                   0F3D 0F3E 0F3F 0F78 0F79 0F7A 0F7B 0F7C 0F7D 0FA6 0FA7 0FAA 0FB8 0FB9 0FD0 0FF0 0FFF";
     assert_eq!(never.join(" "), listed);
+}
+
+/// 平らなコードの 1 バイトの番号で、0x66 が無ければ扱うのに付けると扱わない命令が、ちょうどこの一覧である。iced-x86 との比較は
+/// 「扱わない」という答えをいつも認めるので、ここで数える (PUSHA・POPA が抜けていて、体験版 2199 が題名の画面の前で止まった)。
+#[test]
+fn flat_code_leaves_only_the_listed_word_instructions_unsupported() {
+    let mut unsupported = BTreeSet::new();
+    for opcode in (0..=u8::MAX).filter(|opcode| *opcode != 0x0F && !LEGACY_PREFIXES.contains(opcode)) {
+        for modrm in (0..=u8::MAX).step_by(8) {
+            let plain = decode(&[opcode, modrm, 0, 0, 0, 0, 0, 0, 0, 0, 0], 0);
+            let narrow = decode(&[0x66, opcode, modrm, 0, 0, 0, 0, 0, 0, 0, 0], 0);
+            if plain.is_ok() && matches!(narrow, Err(DecodeError::Unsupported)) {
+                unsupported.insert(format!("{opcode:02X}"));
+            }
+        }
+    }
+    let unsupported: Vec<String> = unsupported.into_iter().collect();
+    // 語の積み下ろし (50〜5F・68・6A・8F・FF)、LEAVE (C9) と、戻る番地を語で積み下ろしする呼び出しと戻り (C2・C3・E8・FF)。
+    assert_eq!(unsupported.join(" "), "50 51 52 53 54 55 56 57 58 59 5A 5B 5C 5D 5E 5F 68 6A 8F C2 C3 C9 E8 FF");
 }
 
 /// 先頭 2 バイトの全ての組み合わせを、全ての長さで。

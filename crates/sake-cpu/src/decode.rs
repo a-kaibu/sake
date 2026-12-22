@@ -466,8 +466,8 @@ fn lockable(op: &Op) -> bool {
         | Op::Cmov { .. }
         | Op::Push { .. }
         | Op::Pop { .. }
-        | Op::Pushad
-        | Op::Popad
+        | Op::Pushad { .. }
+        | Op::Popad { .. }
         | Op::Pushf { .. }
         | Op::Popf { .. }
         | Op::Lahf
