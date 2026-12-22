@@ -36,8 +36,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 関数があれば入れ子の登録を積み、戻り先と EXCEPTION_POINTERS を置いて関数へ移る。無ければ底まで巻き戻す @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block) -> Result<(), End>)]
@@ -60,18 +60,18 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 続けるなら、配送からは CONTEXT で続け (続けられない例外は STATUS_NONCONTINUABLE_EXCEPTION を上げ)、ゲストが底のハンドラを呼んだのなら ExceptionContinueExecution で呼び出し元へ戻る。他は底まで巻き戻す @test(sake::guests seh::the_default_host_matches_windows) @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block, ExceptionRecord, u32) -> Result<(), End>)]
     pub(super) fn filter_returned(&mut self, env: &mut Env<'_>, thread: ThreadId, at: u32, block: Block, record: ExceptionRecord, value: u32) -> Result<(), End> {
         match (verdict(value), block.kind) {
             (Verdict::Continue, Kind::Called) => self.resume(env, thread, Frame { ret: block.target, esp: block.origin }, 0),
-            (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final) if record.flags & EXCEPTION_NONCONTINUABLE != 0 => {
+            (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final | Kind::WideText | Kind::AnsiText) if record.flags & EXCEPTION_NONCONTINUABLE != 0 => {
                 self.raise_nested(env, thread, at, &block, &record, STATUS_NONCONTINUABLE_EXCEPTION)
             }
-            (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final) => self.continue_through(env, thread, at, block),
+            (Verdict::Continue, Kind::Exception | Kind::Unwind | Kind::Final | Kind::WideText | Kind::AnsiText) => self.continue_through(env, thread, at, block),
             (Verdict::Final, _) => self.final_unwind(env, thread, at, block),
         }
     }
@@ -82,8 +82,8 @@ impl Windows {
     /// - 前: `at` は `block` を置いた所 @caller
     /// - 拒む: スレッドの状態が無い、スレッド環境を読み書きできない、またはスレッドを続けられずプロセスも終えられなければ `End`
     /// - 後: 配送の状態の下に巻き戻しの記録 (STATUS_UNWIND、EXCEPTION_UNWINDING) と状態を置き、連なりの先頭から底まで巻き戻す。置けなければ元の例外の番号で終える @test(sake::guests sehunhandled::the_default_host_matches_windows)
-    /// - 変える: env, self.core
-    /// - 失敗: 変えうる env, self.core — スタックかスレッド環境へ書いた後で止まる
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックかスレッド環境へ書いた後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
     #[flux_rs::spec(fn(&mut Self, &mut Env, ThreadId, u32, Block) -> Result<(), End>)]

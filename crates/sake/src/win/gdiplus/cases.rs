@@ -20,6 +20,11 @@ cases! {
         StoppedGeneric = "起きていないときの、共有の文字の並べ方の要求 (Windows は落ちる)",
         NegativeStops = "負の数のタブの位置の読み出し (Windows は出力先の外まで書く)",
         UnknownBlock = "GdipAlloc が渡していないか、もう返したブロックの GdipFree",
+        NegativeSize = "幅か高さが負の絵 (Windows は作るが、画素を読むと絵の外を読み書きする)",
+        HugeImage = "GDI+ が自分で持てる大きさを超える、呼び元の画素の絵の写しへの書き込み",
+        UnknownReturn = "貸し出しで渡していない画素のブロックか、GDI+ に無い色の並びの、GdipBitmapUnlockBits での返却 (Windows は落ちるかヒープを壊す)",
+        TextureAttributes = "NULL でない絵の属性を通した絵の筆",
+        ReturnOutside = "絵の外まで広げた大きさの、GdipBitmapUnlockBits での返却 (Windows は画素の外へ書く)",
         NotAnArrow = "矢じりでない線の端への、矢じりの関数 (Windows は別の物の欄を読み書きする)",
     }
 }

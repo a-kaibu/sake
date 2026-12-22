@@ -69,7 +69,7 @@ fn set_dlg_item_text_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, id, text): (u32, u32,
         Ok(child) => {
             // 子があれば最後のエラーを 0 にする (Windows 実機 guest/dialog.golden の settext.error)。
             ctx.set_last_error(WinError::SUCCESS)?;
-            super::super::msg::set_window_text_a(ctx, (child.0, text))
+            super::super::wintext::set_window_text_a(ctx, (child.0, text))
         }
         Err(reply) => Ok(reply),
     }

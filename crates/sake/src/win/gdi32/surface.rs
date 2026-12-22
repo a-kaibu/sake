@@ -476,6 +476,9 @@ pub struct Layout {
 }
 
 impl Layout {
+    /// 画素の無い並び (見えないか大きさが 0 のウィンドウ)。どの行の帯も無い。
+    pub const EMPTY: Layout = Layout { width: 0, height: 0, top_down: true, depth: Depth::Rgb32, stride: 0 };
+
     /// BITMAPINFOHEADER の幅と高さ (負なら上から下) から。幅が正でない、高さが 0、大きすぎる
     /// なら `None`。
     ///

@@ -20,15 +20,18 @@ pub static APIS: [Api; 2] = [
     api!(Gdiplus, "GdipFree", gdip_free),
 ];
 
-/// 渡して返されていないブロックを全て返す (GDI+ が終わるとき)。
+/// 渡して返されていないブロックと、絵の画素のブロックを全て返す (GDI+ が終わるとき)。
 ///
 /// # 契約
 /// - 拒む: [`needs::heap_free`] の拒むもの
-/// - 後: 渡したブロックは無い @test(sake::guests gdippen::the_default_host_matches_windows)
+/// - 後: 渡したブロックも画素のブロックも無い @test(sake::guests gdippen::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ブロックを返す途中で止まる
 pub(super) fn free_all(ctx: &mut Ctx<'_, '_, Gdiplus>) -> Result<(), End> {
     while let Some(block) = ctx.dll_mut().blocks.pop_first() {
+        needs::heap_free(ctx, block)?;
+    }
+    while let Some(block) = ctx.dll_mut().pixels.pop_first() {
         needs::heap_free(ctx, block)?;
     }
     Ok(())
@@ -48,7 +51,7 @@ fn gdip_alloc(ctx: &mut Ctx<'_, '_, Gdiplus>, (size,): (u32,)) -> Result<Reply, 
     if objects::stopped(ctx).is_some() {
         return Ok(Reply::Return(0));
     }
-    let Some(block) = needs::heap_alloc(ctx, size)? else {
+    let Some(block) = needs::heap_alloc(ctx, size, false)? else {
         ctx.set_last_error(WinError::NOT_ENOUGH_MEMORY)?;
         return Ok(Reply::Return(0));
     };

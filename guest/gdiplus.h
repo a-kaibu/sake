@@ -80,7 +80,7 @@ static void say_status(DWORD status) {
     SetLastError(MARK);
 }
 
-static void say_words(const DWORD *words, DWORD count) {
+static inline void say_words(const DWORD *words, DWORD count) {
     DWORD i;
     for (i = 0; i < count; i++) {
         say(" ");
