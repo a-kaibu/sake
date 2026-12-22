@@ -2647,6 +2647,7 @@ golden = true
 [[guest]]
 name = "d3d8lock"
 about = "Direct3D 8 の Lock の旗と矩形・面の形式・書き換えた所だけの UpdateTexture・スワップチェーンを使うゲスト (`guest/d3d8lock.c`)。"
+golden = true
 
 [[guest]]
 name = "d3d8state"
