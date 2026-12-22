@@ -43,7 +43,7 @@ void entry(void) {
     DestroyWindow(window);
     shows("destroyed", window);
     shows("null", NULL);
-    shows("garbage", (HWND)0x7FFF1234u);
+    shows("garbage", (HWND)0x7FFFFFF4u);
     put("showmissing: exit\r\n");
     ExitProcess(42);
 }

@@ -17,7 +17,7 @@ const PRUNED: [&str; 4] = [
     "        run: python3 -B scripts/ci/cache_store.py prune\n",
 ];
 /// 組の名前を取り出す式。
-const GROUPED: &str = "GROUPS = re.compile(r\"(target-[a-z-]+|maps)-\\d+|(v0-rust-.+)-[0-9a-f]+\")\n";
+const GROUPED: &str = "GROUPS = re.compile(r\"(target-[a-z0-9-]+|maps)-\\d+|(v0-rust-.+)-[0-9a-f]+\")\n";
 const MAY_DELETE: &str = "actions: write";
 
 /// main の run の後に古い世代を消し、run の番号の付いた名前は全てどれかの組に入る。
@@ -36,7 +36,7 @@ fn cache_generations(repo: &Repo, report: &mut Report) {
                 report.add(path, line, format!("途中結果を消す権限は {CACHES} だけに渡す"));
             }
             let Some(name) = text.trim_start().strip_prefix("key: ").and_then(|key| key.strip_suffix("-${{ github.run_id }}")) else { continue };
-            let grouped = name == "maps" || name.strip_prefix("target-").is_some_and(|job| !job.is_empty() && job.bytes().all(|byte| byte.is_ascii_lowercase() || byte == b'-'));
+            let grouped = name == "maps" || name.strip_prefix("target-").is_some_and(|job| !job.is_empty() && job.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'));
             if !grouped {
                 report.add(path, line, format!("run の番号の付いた途中結果 {name} の古い世代を、{STORE} が消さない (GROUPS に入らない名前)"));
             }
@@ -53,7 +53,7 @@ pub(crate) const RULE: Rule = Rule {
     breaks: &[
         |repo| repo.edit(CACHES, |text| text.replace("branches: [main]", "branches: [release]")),
         |repo| repo.edit(CACHES, |text| text.replace(MAY_DELETE, "actions: read")),
-        |repo| repo.edit(STORE, |text| text.replace("target-[a-z-]+", "target-[a-z]+")),
+        |repo| repo.edit(STORE, |text| text.replace("target-[a-z0-9-]+", "target-[a-z]+")),
         |repo| repo.edit(crate::rules::CI, |text| text.replacen("actions: read", MAY_DELETE, 1)),
         |repo| repo.edit(crate::rules::CI, |text| text.replace("key: target-wasm-$", "key: wasm-target-$")),
     ],

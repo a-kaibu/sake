@@ -84,7 +84,7 @@ const WS_VISIBLE: u32 = 0x1000_0000;
 /// WS_TABSTOP。
 const WS_TABSTOP: u32 = 0x0001_0000;
 /// WS_EX_DLGMODALFRAME。
-const WS_EX_DLGMODALFRAME: u32 = 0x0000_0001;
+pub(super) const WS_EX_DLGMODALFRAME: u32 = 0x0000_0001;
 /// WS_EX_NOPARENTNOTIFY。
 const WS_EX_NOPARENTNOTIFY: u32 = 0x0000_0004;
 /// WS_EX_CONTROLPARENT。
@@ -293,10 +293,10 @@ pub(in crate::win::user32) fn insert(ctx: &mut Ctx<'_, '_, User>, instance: u32,
         client: shape.client,
         text: shape.text,
         user_data: 0,
-        extra: vec![0; crate::guest::host_len(shape.class.window_extra())],
+        extra: vec![0; crate::guest::host_len(shape.class.window_extra())].into(),
         life: Life::Alive,
         visible: shape.style & WS_VISIBLE != 0 && !super::family::listed(shape.family),
-        update: crate::win::gdi32::surface::Region::default(),
+        update: crate::win::user32::update::Update::default(),
         erase: false,
         unerased: false,
         canvas: crate::win::user32::canvas::Canvas::default(),
@@ -376,7 +376,7 @@ fn dialog_box_param_a(ctx: &mut Ctx<'_, '_, User>, (instance, name, owner, dlgpr
         Ok(Some(_) | None) | Err(_) => return Err(unsupported(API, User32Case::ModuleWithoutDialogs)),
     }
     let (_, core, env) = ctx.parts();
-    let Some(bytes) = super::rescursor::table_bytes(core, env, API, module, RT_DIALOG, &key)? else {
+    let Some((_, bytes)) = super::rescursor::table_bytes(core, env, API, module, RT_DIALOG, &key)? else {
         return ctx.fail(WinError::RESOURCE_NAME_NOT_FOUND, u32::MAX);
     };
     let template = template::parse(&bytes).map_err(|_| unsupported(API, User32Case::MalformedDialogTemplate))?;
@@ -458,7 +458,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         let frame = super::frame::placement(API, upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()])?;
         (frame.style, frame.ex_style)
     };
-    let insets = super::frame::insets(API, frame_style, frame_ex, false)?;
+    let insets = super::frame::insets(API, super::frame::era(API, ctx.core())?, frame_style, frame_ex, false)?;
     let outer_width = width.saturating_add(insets.border.saturating_mul(2));
     let outer_height = height.saturating_add(insets.top).saturating_add(insets.border);
     let work = super::spi::work_area(ctx.dll().desktop.screen).ok_or(state("作業の領域"))?;

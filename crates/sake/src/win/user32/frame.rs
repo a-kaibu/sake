@@ -81,10 +81,6 @@ include!(concat!(env!("OUT_DIR"), "/metrics_table.rs"));
 use self::once::get_system_metrics;
 pub use self::once::{MetricsOnce, Once, dialog};
 
-/// SM_CXFRAME・SM_CYFRAME。
-const FRAME: i32 = SM_CXFRAME;
-/// SM_CXPADDEDBORDER。
-const PADDED_BORDER: i32 = SM_CXPADDEDBORDER;
 /// SM_CYCAPTION。
 const CAPTION: i32 = SM_CYCAPTION;
 /// SM_CYMENU。
@@ -136,17 +132,17 @@ impl Insets {
     }
 }
 
-/// 様式 `style`・拡張の様式 `ex_style`・メニューの有無 `menu` の枠の幅 (AdjustWindowRectEx と
+/// 動いている実行ファイルの枠の太さの決まり方 `era` での、様式 `style`・拡張の様式 `ex_style`・メニューの有無 `menu` の枠の幅 (AdjustWindowRectEx と
 /// WM_NCCALCSIZE の既定の処理が使う)。
 ///
 /// # 契約
 /// - 拒む: 測っていない様式 (WS_CHILD、スクロールバー、WS_EX_WINDOWEDGE・WS_EX_CLIENTEDGE と枠に関わらない [`FRAME_NEUTRAL_EX`] と、枠の無い様式か [`tool_window`] の WS_EX_TOOLWINDOW 以外の拡張の様式など) は `api` の `End`
-/// - 後: 96 DPI で題名つきは 8、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す。[`FRAME_NEUTRAL_EX`] と枠の無い様式の WS_EX_TOOLWINDOW は幅を変えない @test(sake::guests toolpopup::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows) @test(sake::guests exbits::the_default_host_matches_windows)
+/// - 後: 96 DPI で題名つきは [`FrameEra::captioned`] (版 6.0 からは 8、前は 3)、太い枠のみは 7、WS_BORDER は 1、WS_DLGFRAME は 3、どちらも太い枠と合わせれば 8。上には題名とメニューの高さ、WS_EX_CLIENTEDGE なら四辺に SM_CXEDGE を足す。[`FRAME_NEUTRAL_EX`] と枠の無い様式の WS_EX_TOOLWINDOW は幅を変えない @test(sake::guests toolpopup::the_default_host_matches_windows) @test(the_frame_scenario_translated_matches_windows) @test(sake::guests exbits::the_default_host_matches_windows) @test(sake::guests framever400::the_default_host_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
 ///
 /// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(&str, u32, u32, bool) -> Result<Insets, End>)]
-pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
+#[flux_rs::spec(fn(&str, FrameEra, u32, u32, bool) -> Result<Insets, End>)]
+pub fn insets(api: &'static str, era: FrameEra, style: u32, ex_style: u32, menu: bool) -> Result<Insets, End> {
     if style & !KNOWN_STYLES != 0 {
         return Err(unsupported(api, User32Case::UnmeasuredStyleFrame));
     }
@@ -155,13 +151,13 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
         return Err(unsupported(api, User32Case::UnmeasuredExtendedStyleFrame));
     }
     let edges = style & WS_CAPTION;
-    let full = FRAME.saturating_add(PADDED_BORDER);
     let mut border = match (edges, style & WS_THICKFRAME != 0) {
         (0, false) => 0,
-        (0, true) => full.saturating_sub(SM_CXBORDER),
+        (0, true) => FrameEra::sizing().saturating_sub(SM_CXBORDER),
         (WS_BORDER, false) => SM_CXBORDER,
-        (WS_DLGFRAME, false) => SM_CXFIXEDFRAME,
-        _ => full,
+        (WS_DLGFRAME, false) => FrameEra::dialog(),
+        (_, false) => era.captioned(),
+        (_, true) => FrameEra::sizing(),
     };
     let mut top = border;
     if edges == WS_CAPTION {
@@ -177,14 +173,36 @@ pub fn insets(api: &'static str, style: u32, ex_style: u32, menu: bool) -> Resul
     Ok(Insets { border, top })
 }
 
-/// ウィンドウ `window` の枠 (メニューは無い)。
+/// 縁の幅が `border` の、題名の欄のあるウィンドウの枠 (メニューの行は含まない)。
+///
+/// # 契約
+/// - 後: 縁は `border`、上はそれに題名の欄の高さを足したもの @test(sake::guests formedge::the_default_host_matches_windows) @test(sake::guests formedge400::the_default_host_matches_windows) @kani(user_from_point_frame)
+///
+/// 篩型で絞らない: 幅はどの値でも (足すだけ)
+#[flux_rs::spec(fn(i32) -> Insets)]
+#[must_use]
+pub const fn captioned_insets(border: i32) -> Insets {
+    Insets { border, top: border.saturating_add(CAPTION) }
+}
+
+/// 動いている実行ファイルの枠の太さの決まり方。
+///
+/// # 契約
+/// - 拒む: [`FrameEra::of`] の拒む版は `api` の `End`
+/// - 後: 実行ファイルの求める Windows の版での決まり方 @test(sake::guests framever400::the_default_host_matches_windows)
+/// - 失敗: 何も変えない @kani(user_frame_era_versions)
+pub fn era(api: &'static str, core: &crate::win::Core) -> Result<FrameEra, End> {
+    FrameEra::of(core.subsystem_version).map_err(|case| unsupported(api, case))
+}
+
+/// ウィンドウ `window` の、枠の太さの決まり方 `era` での枠 (メニューは無い)。
 ///
 /// # 契約
 /// - 拒む: [`insets`] の拒む様式は `api` の `End`
 /// - 後: その様式の枠の幅 @test(the_frame_scenario_translated_matches_windows)
 /// - 失敗: 何も変えない @test(the_frame_scenario_translated_matches_windows)
-pub fn window_insets(api: &'static str, window: &Window) -> Result<Insets, End> {
-    insets(api, window.style, window.ex_style, false)
+pub fn window_insets(api: &'static str, era: FrameEra, window: &Window) -> Result<Insets, End> {
+    insets(api, era, window.style, window.ex_style, false)
 }
 
 /// `addr` の RECT を読み、`insets` の枠だけ広げて書き戻す。
@@ -260,7 +278,7 @@ fn adjust_window_rect(ctx: &mut Ctx<'_, '_, User>, (rect, style, menu): (u32, u3
 /// 篩型で絞らない: 番地や語はどの値でも (ゲストのメモリを読み書きするだけ)
 #[flux_rs::spec(fn(&str, &mut Ctx<User>, At, [u32; 4]) -> Result<Reply, End>)]
 fn adjust(api: &'static str, ctx: &mut Ctx<'_, '_, User>, _at: At, [rect, style, menu, ex_style]: [u32; 4]) -> Result<Reply, End> {
-    let insets = insets(api, style, ex_style, menu != 0)?;
+    let insets = insets(api, era(api, ctx.core())?, style, ex_style, menu != 0)?;
     if ctx.dll_mut().local.metrics.first(api)? {
         ctx.set_last_error(WinError::SUCCESS)?;
     }
@@ -528,6 +546,8 @@ pub fn track(rect: Rect, info: &[u8]) -> Option<Rect> {
     Some(Rect { left: rect.left, top: rect.top, right: rect.left.saturating_add(fit(width, min_x, max_x)), bottom: rect.top.saturating_add(fit(height, min_y, max_y)) })
 }
 
+mod era;
+pub use self::era::FrameEra;
 mod once;
 mod screen;
 pub use self::screen::{min_max, tracked};
