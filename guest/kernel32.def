@@ -84,6 +84,7 @@ GetFileSize@8
 GetFileSizeEx@8
 GetFileType@4
 GetFullPathNameA@16
+GetFullPathNameW@16
 GetLastError@0
 GetLocalTime@4
 GetLocaleInfoA@16

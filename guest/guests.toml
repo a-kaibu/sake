@@ -3475,3 +3475,13 @@ golden = true
 name = "d3dfiles"
 about = "D3DReadFileToBlob と D3DWriteBlobToFileの答えのゲスト (`guest/d3dfiles.c`)。"
 golden = true
+
+[[guest]]
+name = "fullname"
+about = "GetFullPathNameA の、短い名前の全ての並びと、装置・ドライブ・UNC・長い名前のゲスト (`guest/fullname.c`)。"
+golden = true
+
+[[guest]]
+name = "fullpathw"
+about = "GetFullPathNameW の、ドライブ・デバイス・UNC・`.` と `..`・終わりの点と空白のゲスト (`guest/fullpathw.c`、体験版 35b2)。"
+golden = true
