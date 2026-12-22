@@ -242,6 +242,7 @@ pub const RULES: &[Rule] = &[
     crate::os_free_files::RULE,
     crate::personality_layers::RULE,
     crate::lazy_flags::RULE,
+    crate::regions::RULE,
     crate::session::TESTS_RULE,
     crate::fast::OBSERVED_RULE,
     crate::license::RULE,

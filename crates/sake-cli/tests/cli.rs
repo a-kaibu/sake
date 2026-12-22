@@ -4,7 +4,7 @@
 
 use std::process::Command;
 
-use sake_testkit::{AUDIO, AUDIO_EXIT, FONTENUM, FONTENUM_EXIT, FONTENUM_GOLDEN, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
+use sake_testkit::{AUDIO, AUDIO_EXIT, HEADLESS, HEADLESS_DATA, HEADLESS_EXIT, HEADLESS_GOLDEN};
 use sha2::{Digest, Sha256};
 
 #[test]
@@ -44,16 +44,6 @@ fn headless_in(dir: &std::path::Path) -> std::io::Result<(std::path::PathBuf, st
     Ok((exe, dir.join("run.trace")))
 }
 
-/// ディレクトリ `dir` の fonts に機械のフォントを置き、そのパスを返す。
-fn fonts_in(dir: &std::path::Path) -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
-    let fonts = dir.join("fonts");
-    std::fs::create_dir_all(&fonts)?;
-    for (name, bytes) in sake_testkit::machine_fonts()? {
-        std::fs::write(fonts.join(name), bytes)?;
-    }
-    Ok(fonts)
-}
-
 #[test]
 fn the_command_records_replays_and_minimizes_a_native_run() {
     let dir = sake_harness::Scratch::new("trace").unwrap();
@@ -81,30 +71,25 @@ fn the_command_records_replays_and_minimizes_a_native_run() {
 #[test]
 fn machine_fonts_are_part_of_the_recorded_program() {
     let dir = sake_harness::Scratch::new("fonts").unwrap();
-    let fonts = fonts_in(&dir.join(".")).unwrap();
+    let fonts = dir.join("fonts");
+    std::fs::create_dir_all(&fonts).unwrap();
+    for (name, bytes) in sake_testkit::machine_fonts().unwrap() {
+        std::fs::write(fonts.join(name), bytes).unwrap();
+    }
     let (exe, recorded) = headless_in(&dir.join(".")).unwrap();
     let output = exits(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()], i32::try_from(HEADLESS_EXIT).unwrap()).unwrap();
     assert_eq!(String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(HEADLESS_GOLDEN));
     exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str(), "--fonts".as_ref(), fonts.as_os_str()], 0).unwrap();
     // フォントを添えない再生は、記録と違う実行するもの。
     exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 1).unwrap();
+    // 書体の一覧も実行するものの一部: 同じ一覧の再生は記録と同じで、違う一覧の再生は記録と違う。
+    let listed = "--measured-font-list";
+    exits(&["record".as_ref(), exe.as_os_str(), recorded.as_os_str(), listed.as_ref()], i32::try_from(HEADLESS_EXIT).unwrap()).unwrap();
+    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str(), listed.as_ref()], 0).unwrap();
+    exits(&["replay".as_ref(), exe.as_os_str(), recorded.as_os_str()], 1).unwrap();
     // フォントのファイルの無いディレクトリと、値の無い --fonts は使い方の誤り。
     exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref(), dir.join("none").as_os_str()], 2).unwrap();
     exits(&["run".as_ref(), exe.as_os_str(), "--fonts".as_ref()], 2).unwrap();
-}
-
-/// `--font-list measured` の書体の列挙は、Windows 実機で測った一覧の全てを出す (CI の Windows の実ホストの照合と同じ動かし方)。
-#[test]
-fn the_measured_font_list_matches_windows() {
-    let dir = sake_harness::Scratch::new("fontlist").unwrap();
-    let fonts = fonts_in(&dir.join(".")).unwrap();
-    let exe = dir.join("fontenum.exe");
-    std::fs::write(&exe, FONTENUM).unwrap();
-    let list = |name: &str, code| exits(&["run".as_ref(), exe.as_os_str(), "--codepage".as_ref(), "1252".as_ref(), "--fonts".as_ref(), fonts.as_os_str(), "--font-list".as_ref(), name.as_ref()], code);
-    let exit = i32::try_from(FONTENUM_EXIT).unwrap();
-    assert_eq!(String::from_utf8_lossy(&list("measured", exit).unwrap().stdout), String::from_utf8_lossy(FONTENUM_GOLDEN));
-    assert_ne!(String::from_utf8_lossy(&list("supplied", exit).unwrap().stdout), String::from_utf8_lossy(FONTENUM_GOLDEN));
-    list("all", 2).unwrap();
 }
 
 #[test]

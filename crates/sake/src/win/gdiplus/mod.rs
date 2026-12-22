@@ -17,6 +17,7 @@ mod pen;
 mod region;
 pub(super) mod startup;
 mod status;
+mod text;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -54,7 +55,7 @@ impl crate::win::ctx::DllState for Gdiplus {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Gdiplus`] の [`crate::win::api::Dll::tables`])。win/gdiplus/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 21] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 22] = [
     &block::APIS,
     &brush::APIS,
     &brush::line::APIS,
@@ -76,6 +77,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 21] = [
     &pen::APIS,
     &region::APIS,
     &startup::APIS,
+    &text::APIS,
 ];
 
 impl crate::win::ctx::SetsLastError for Gdiplus {}

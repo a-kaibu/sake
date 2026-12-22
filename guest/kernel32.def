@@ -7,6 +7,7 @@ AddVectoredExceptionHandler@8
 AreFileApisANSI@0
 CancelIo@4
 CancelWaitableTimer@4
+ChangeTimerQueueTimer@16
 CloseHandle@4
 CompareFileTime@8
 CompareStringA@24
@@ -30,6 +31,8 @@ CreateProcessA@40
 CreateSemaphoreA@16
 CreateSemaphoreW@16
 CreateThread@24
+CreateTimerQueue@0
+CreateTimerQueueTimer@28
 CreateToolhelp32Snapshot@8
 CreateWaitableTimerA@12
 DecodePointer@4
@@ -37,6 +40,9 @@ DeleteCriticalSection@4
 DeleteFiber@4
 DeleteFileA@4
 DeleteFileW@4
+DeleteTimerQueue@4
+DeleteTimerQueueEx@8
+DeleteTimerQueueTimer@12
 DisableThreadLibraryCalls@4
 DosDateTimeToFileTime@12
 DuplicateHandle@28
@@ -247,8 +253,10 @@ Process32Next@8
 QueryDepthSList@4
 QueryPerformanceCounter@4
 QueryPerformanceFrequency@4
+QueueUserWorkItem@12
 RaiseException@16
 ReadFile@20
+RegisterWaitForSingleObject@24
 ReleaseMutex@4
 ReleaseSRWLockExclusive@4
 ReleaseSRWLockShared@4
@@ -296,6 +304,8 @@ TryEnterCriticalSection@4
 UnhandledExceptionFilter@4
 UnlockFile@20
 UnmapViewOfFile@4
+UnregisterWait@4
+UnregisterWaitEx@8
 VerSetConditionMask@16
 VerifyVersionInfoW@16
 VirtualAlloc@16

@@ -77,6 +77,9 @@ list_guests() {
 }
 list_guests "$hosted" --list
 sake_guests=("${listed[@]}")
+# timeBeginPeriod を呼んで、実際の時刻の長さを測るゲスト。実機では時計の割り込みの間隔を確かめてから動かし、sake の実ホストでは
+# 他の組が CPU を使い終わってから一つずつ動かす。
+timed='^(mmtimer|sleepgrid|tickcount|waitcycle)$'
 # 実機の終了コードは 32 ビットで読む (bash の $? は下位 8 ビットだけ)。
 build_timed exit-code-build cargo build -q --locked -p sake-testkit --bin exit-code
 # 失敗しても実機の比較は続け、最後に失敗にする。
@@ -199,7 +202,7 @@ compare_native() {
             python -B scripts/ci/rawread_replay.py "$(exe_of "$name" "$out")" || differed+=("$name")
             continue
         fi
-        if [[ "$name" =~ ^(mmtimer|sleepgrid|tickcount|waitcycle)$ ]]; then run_native_timed "$name"; else run_native "$name"; fi
+        if [[ "$name" =~ $timed ]]; then run_native_timed "$name"; else run_native "$name"; fi
         check "Windows 実機" "$name" "target/windows-$name.txt" "$code" "target/windows-$name.err" || differed+=("$name")
     done
 }
@@ -239,22 +242,23 @@ if [ -z "$hosted" ]; then
 fi
 if [[ " ${sake_guests[*]} " == *" rawread "* ]] && ! python -B scripts/ci/rawread_replay.py "$(exe_of rawread "$out")" --host target/release/examples/rawread-host.exe; then failed=1; fi
 
-# 一覧を `workers` 本に分けた `worker` 番目を sake (実ホスト) で動かす。C:\ は実行ファイルのディレクトリなので、
+# 三つ目からの引数のゲストを `workers` 本に分けた `worker` 番目を sake (実ホスト) で動かす。C:\ は実行ファイルのディレクトリなので、
 # 並べて動かすゲストが互いのファイルを見ないように、組ごとに自分の写しで動かす。
-workers=4
 run_on_sake() {
-    local worker="$1" at name code
+    local worker="$1" workers="$2" at name code
+    local guests=("${@:3}")
     local root="target/sake-guest-$worker"
     rm -rf "$root"
     cp -r "$out" "$root"
-    for ((at = worker; at < ${#sake_guests[@]}; at += workers)); do
-        name="${sake_guests[$at]}"
+    for ((at = worker; at < ${#guests[@]}; at += workers)); do
+        name="${guests[$at]}"
         # rawread は上で比べた。実機で測った表だけのゲスト (guest/guests.toml の measured_only) は sake が同じ出力を作らない。
         if [ "$name" = rawread ] || [ "${on_sake[$name]}" != sake ]; then continue; fi
         set +e
-        # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。書体の一覧も、試験と同じく測ったものの全て。
+        # 機械のフォントは Windows 実機の C:\Windows\Fonts と同じファイル (試験の guests.rs と同じく添える)。書体の一覧は、
+        # 比べる記録と同じく実機で測った全て。
         # shellcheck disable=SC2086
-        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts --font-list measured ${options[$name]} > "target/sake-$name.txt" 2> "target/sake-$name.err"
+        timeout 120 target/release/sake run "$(exe_of "$name" "$root")" --fonts target/fonts --measured-font-list ${options[$name]} > "target/sake-$name.txt" 2> "target/sake-$name.err"
         code=$?
         set -e
         check "sake (実ホスト)" "$name" "target/sake-$name.txt" "$code" "target/sake-$name.err" || failed=1
@@ -265,12 +269,19 @@ run_on_sake() {
 native_failed=$failed
 failed=0
 runs=()
+workers=4
+together=()
+alone=()
+for name in "${sake_guests[@]}"; do
+    if [[ "$name" =~ $timed ]]; then alone+=("$name"); else together+=("$name"); fi
+done
 for ((worker = 0; worker < workers; worker++)); do
-    run_on_sake "$worker" > "target/sake-worker-$worker.log" 2>&1 &
+    run_on_sake "$worker" "$workers" "${together[@]}" > "target/sake-worker-$worker.log" 2>&1 &
     runs+=("$!")
 done
 for worker in "${!runs[@]}"; do
     wait "${runs[$worker]}" || failed=1
     cat "target/sake-worker-$worker.log"
 done
+run_on_sake 0 1 "${alone[@]}" || failed=1
 exit "$((failed | native_failed))"

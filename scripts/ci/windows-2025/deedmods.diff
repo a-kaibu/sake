@@ -1,0 +1,5 @@
+--- guest/deedmods.golden
++++ windows-2025/deedmods
+@@ -12 +12 @@
+-DragAcceptFiles.created= advapi32.dll combase.dll gdi32.dll gdi32full.dll imm32.dll msctf.dll msvcp_win.dll msvcrt.dll rpcrt4.dll sechost.dll shell32.dll ucrtbase.dll user32.dll uxtheme.dll win32u.dll windows.storage.dll count 0x00000015
++DragAcceptFiles.created= advapi32.dll combase.dll gdi32.dll gdi32full.dll imm32.dll msctf.dll msvcp_win.dll msvcrt.dll rpcrt4.dll sechost.dll shell32.dll ucrtbase.dll user32.dll uxtheme.dll win32u.dll windows.storage.dll wintypes.dll count 0x00000016

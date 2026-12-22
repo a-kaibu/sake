@@ -14,7 +14,7 @@ use crate::end::End;
 
 /// 網の名前の関数。
 pub static APIS: [Api; 1] = [
-    api!(Mpr, "WNetGetUniversalNameA", w_net_get_universal_name_a, loads Unmeasured),
+    api!(Mpr, "WNetGetUniversalNameA", w_net_get_universal_name_a),
 ];
 
 /// UNC の名前だけを求める段 (UNIVERSAL_NAME_INFO_LEVEL)。
