@@ -3,7 +3,7 @@
  * 描き手は RGB24 と RGB32 の VIDEOINFO だけを受け、時計を待って見せる。グラフが描き手と源をつなぐ順、渡す型、入れ物、標本、知らせ、
  * 位置、やり直し、解放の順を書く。画素はハッシュで、時計の時刻は書かない。
  */
-#include "dsscene.h"
+#include "dspeer.h"
 
 static PART source, video;
 
@@ -11,41 +11,6 @@ static BOOL rgb(const MEDIA *type) {
     return same(&type->major, &TYPE_VIDEO) && (same(&type->sub, &SUB_RGB24) || same(&type->sub, &SUB_RGB32)) && same(&type->format, &FORMAT_VIDEO);
 }
 
-/* 描き手がつないだ相手 (復号器の出口のピン) へ尋ねられること。 */
-static void peer_facts(void) {
-    void *peer = video.peer, *filter = NULL, *to = NULL, *types = NULL, *quality = NULL, *input = NULL;
-    MEDIA *type = NULL;
-    MEDIA connected;
-    DWORD info[70], way = 9, got = 0;
-    WCH *id = NULL;
-    BYTE label[260];
-    GUID clsid;
-    if (peer == NULL) { say("no peer"); return; }
-    res("peer.QueryPinInfo", CALL2(peer, 8, info));
-    filter = *(void **)info;
-    t(MAIN, " name="); wide(MAIN, (WCH *)&info[2]); f(MAIN, "dir", info[1]); end(MAIN);
-    res("peer.QueryDirection", CALL2(peer, 9, &way)); f(MAIN, "dir", way); end(MAIN);
-    res("peer.QueryId", CALL2(peer, 10, &id));
-    if (id != NULL) { t(MAIN, " id="); wide(MAIN, id); end(MAIN); CoTaskMemFree(id); }
-    res("peer.ConnectedTo", CALL2(peer, 6, &to)); f(MAIN, "me", to == (void *)&video.face[PIN]); end(MAIN);
-    if (to != NULL) { RELEASE(to); }
-    res("peer.ConnectionMediaType", CALL2(peer, 7, &connected)); media(MAIN, &connected); end(MAIN);
-    CoTaskMemFree(connected.data);
-    res("peer.QueryAccept", CALL2(peer, 11, &video.type));
-    res("peer.EnumMediaTypes", CALL2(peer, 12, &types));
-    while (types != NULL && CALL4(types, 3, 1, &type, &got) == S_OK) { media(MAIN, type); end(MAIN); CoTaskMemFree(type->data); CoTaskMemFree(type); }
-    if (types != NULL) { RELEASE(types); }
-    res("peer IQualityControl", CALL3(peer, 0, &IID_QUALITY, &quality));
-    if (quality != NULL) { RELEASE(quality); }
-    res("peer IMemInputPin", CALL3(peer, 0, &IID_MEM_INPUT, &input));
-    if (input != NULL) { RELEASE(input); }
-    if (filter != NULL) {
-        res("peer filter", CALL2(filter, 12, label)); t(MAIN, " name="); wide(MAIN, (WCH *)label); f(MAIN, "graph", *(void **)(label + 256) != NULL); end(MAIN);
-        if (*(void **)(label + 256) != NULL) { RELEASE(*(void **)(label + 256)); }
-        res("peer filter class", CALL2(filter, 3, &clsid)); g(MAIN, &clsid); end(MAIN);
-        RELEASE(filter);
-    }
-}
 /* 標本の印と、描き手が遅れを告げたときの答え。 */
 static void picture(PART *part, void *sample, TIME from) {
     DWORD props[12] = {48}, i;
@@ -134,7 +99,7 @@ void entry(void) {
     missing(L"SakeMovieRenderer00000000.mpg");
     res("AddFilter source", CALL3(graph, 3, &source.face[FILTER], NULL));
     res("Render", CALL2(graph, 12, &source.face[PIN]));
-    peer_facts();
+    peer_facts("peer", video.peer, &video.face[PIN], &video.type);
     seeking_facts();
     res("SetRate", ((HRESULT(WINAPI *)(void *, double))SLOT(seeking, 17))(seeking, 1.0));
     volume(0); volume(1); volume(-10001); volume(-600); volume(-10000);

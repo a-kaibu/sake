@@ -34,6 +34,7 @@ struct PART {
 static const BYTE *movie;
 static DWORD movie_size;
 static BOOL reader_asked;
+static void (*offered)(void *pin); /* 源のピンが、つなぐ前の相手を見せる所。NULL は見せない。 */
 static BOOL hashed;        /* 絵の中身のハッシュ (4 バイトずつの FNV-1a) を取るか。 */
 static BOOL only_accepted; /* 断った型を書かないか。 */
 
@@ -174,6 +175,7 @@ static HRESULT WINAPI pin_connect(void *self, void *to, const MEDIA *type) {
     HRESULT hr;
     if (part->role != SOURCE) { return HR(0x80040208u); }
     if (type != NULL && !same(&type->major, &part->type.major)) { return HR(0x80040207u); }
+    if (offered != NULL) { offered(to); }
     reader_asked = FALSE;
     hr = CALL3(to, 4, self, &part->type);
     if (hr < 0) { return HR(0x80040207u); }
