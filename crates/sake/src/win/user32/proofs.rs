@@ -5,6 +5,9 @@ use crate::host::Vk;
 use crate::run::Screen;
 use crate::win::cases::User32Case;
 
+/// 既定の画面の長方形。
+const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
+
 /// # 契約
 /// - 後: a と b の正確な差の下位 32 ビットを非負の値で返す
 fn displacement(a: i32, b: i32) -> i64 {
@@ -551,9 +554,6 @@ fn user_class_fields() {
     let style: u32 = kani::any();
     assert_eq!(measured_style(style), matches!(style, 0..=3 | 8..=11));
 }
-
-/// 既定の画面の長方形。
-const SCREEN: Rect = desktop::desktop_rect(Screen::Xga);
 
 /// 最後のエラーを 0 にするのは、取り除いた WM_CHAR だけ。任意の番号。
 #[kani::proof]

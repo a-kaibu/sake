@@ -1,9 +1,9 @@
 //! スレッド (kernel32 の CreateThread・GetExitCodeThread・GetCurrentThreadId)。
 
-use crate::win::cases::Kernel32Case;
 use kome::Resource;
 
 use crate::win::error::WinError;
+use crate::win::kernel32::priority::thread_id;
 use crate::win::handles::{Handle, Object};
 use crate::win::api::{Api, FALSE, TRUE, api, pseudo, unsupported};
 use crate::win::{Reply, state};
@@ -66,16 +66,13 @@ pub(super) const CREATE_SUSPENDED: u32 = 0x4;
 fn get_exit_code_thread(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u32, u32)) -> Result<Reply, End> {
     const API: &str = "GetExitCodeThread";
     pseudo(API, handle)?;
-    let id = match ctx.core().handles.get(Handle(handle)) {
-        Some(Object::Thread(id)) => id,
-        Some(Object::ChildThread(child)) => {
-            let code = super::child::reported_exit_code(ctx.main_thread_exit_code(child.process)?);
-            return write_exit_code(ctx, code_out, code);
-        }
-        Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
-        Some(Object::Event(_) | Object::File(_) | Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Mutex(_) | Object::Semaphore(_) | Object::Timer(_) | Object::ChildProcess(_) | Object::Token(_) | Object::Section(..) | Object::Snapshot(_) | Object::Change(_)) | None => {
-            return ctx.fail(WinError::INVALID_HANDLE, FALSE);
-        }
+    let object = ctx.core().handles.get(Handle(handle));
+    if let Some(Object::ChildThread(child)) = object {
+        let code = super::child::reported_exit_code(ctx.main_thread_exit_code(child.process)?);
+        return write_exit_code(ctx, code_out, code);
+    }
+    let Some(id) = thread_id(object).map_err(|case| unsupported(API, case))? else {
+        return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };
     let code = super::child::reported_exit_code(ctx.core().records.code(id).or(Err(state("スレッドのハンドルに記録が無い")))?);
     write_exit_code(ctx, code_out, code)

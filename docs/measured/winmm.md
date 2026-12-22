@@ -87,3 +87,33 @@
 - 親が見えないか前面でなければ、活性のやりとりは前面にいるアプリに左右される (sake は断る)。
 - CI の実機 (Windows Server 2025) は前面を取れない: 取り戻すときの WM_NCACTIVATE の wParam は 0 で、並べ替えの WM_WINDOWPOSCHANGED が届かない
   (scripts/ci/windows-2025/mcivideo.diff)。他の順は同じ。
+
+## 装置の数 (guest/oncewavein.golden、808、2026-12-22、体験版 35b2)
+
+- waveOutGetNumDevs と waveInGetNumDevs は、合わせてプロセスで初めの一度だけ最後のエラーを 0 にし、以後は変えない。
+
+## 音の終端と WASAPI (guest/wasapidev.golden・wasapiclient.golden・wasapirender.golden・wasapiface.golden・wasapimods.golden、808、2026-12-22、3 回同じ、体験版 35b2)
+
+- IMMDeviceEnumerator はプロセスに一つで、隠れた参照が一つ残る (手放しても 1)。最後のエラーは、方法のどれも変えない。例外は下に書く。
+- IMMDeviceEnumerator・IMMDeviceCollection・IPropertyStore は IUnknown が同じポインタ。IMMDevice の IMMEndpoint と、IAudioClient・IAudioRenderClient の
+  IUnknown は別のポインタで、参照の数を分け合う。
+- EnumAudioEndpoints: 向き 3 以上、状態 0 と 0x10 以上は NULL を書いて E_INVALIDARG。GetDefaultAudioEndpoint: 役割 3 以上は出力先に触れず
+  E_INVALIDARG、向き 2 以上は NULL を書いて E_INVALIDARG。呼ぶたびに新しい終端。GetDevice: 番号の形でない文字列は E_INVALIDARG、形の合う無い番号は
+  0x80070490 (ERROR_NOT_FOUND)。
+- OpenPropertyStore: 読む・書く・読み書きの使い方ごとに一つの項目を、終端が持ち続ける。同じ使い方で開けば同じポインタ、使い方 3 以上は E_INVALIDARG。
+  GetValue は、機械の名前と付け根の名前で最後のエラーを 0 にし、終端の説明では変えない。
+- Activate の成功は最後のエラーを ERROR_SXS_KEY_NOT_FOUND にする。文脈 1・4・0x17 は同じ答え。
+- 混ぜる形式は 48000 Hz・2 チャンネル・32 ビットの浮動小数点 (WAVEFORMATEXTENSIBLE)。プロセスで初めの GetMixFormat と、初めに成功した Initialize は
+  最後のエラーを 0 にする。
+- 共有モードは、混ぜる形式と周波数とチャンネルの数が同じなら 8・16・24・32 ビットの整数と 32 ビットの浮動小数点を受ける。違えば S_FALSE で混ぜる形式を
+  渡し (Initialize は 0x88890008)、フレームの大きさか一秒のバイト数の合わない形式は E_INVALIDARG。
+- 区画のフレームの数は、長さ (100 ナノ秒) × 48000 / 10^7 を近い整数に丸めたものと 1056 の大きい方。長さ 0 から 3 秒まで測った。
+- 用意した後の Initialize は 0x88890002 で、その後の GetStreamLatency は 0x88890004 (AUDCLNT_E_DEVICE_INVALIDATED)。
+- 装置は 10 ミリ秒の格子の境ごとに 480 フレームを取る。溜まりが無くなっても鳴り続ける (Start は 0x88890005)。
+- GetBuffer: 貸したままなら 0x88890007、空きより多ければ 0x88890006、0 フレームは NULL で S_OK。いつも区画の先頭の同じ番地で、前に置いた中身は残る。
+- ReleaseBuffer: 貸していなければ、0 フレームは旗に依らず S_OK、他は 0x88890007。貸してあれば、知らない旗 4 は E_INVALIDARG、多すぎれば 0x88890009 で、
+  どちらも貸したまま。0 フレームは取り消し。
+- Reset: 鳴っていれば 0x88890005、貸したままなら 0x8889000b で、プロセスで初めの 0x8889000b だけ最後のエラーを 0 にする。
+- クライアントを先に手放しても、出力の面がある間は流れが生きている。
+- 読み込まれる DLL は、列挙する物・Activate・GetMixFormat・Initialize の四つの段で増え、CoUninitialize の後も残る。
+- 向き eCapture で終端の無い機械の答え (0x80070490) は guest/wasapinone.golden (CI の Windows Server 2025)。

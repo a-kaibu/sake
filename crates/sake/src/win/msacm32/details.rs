@@ -18,8 +18,8 @@ mod proofs;
 
 /// 説明の関数。
 pub static APIS: [Api; 2] = [
-    api!(Msacm32, "acmDriverDetailsA", acm_driver_details_a),
-    api!(Msacm32, "acmDriverDetailsW", acm_driver_details_w),
+    api!(Msacm32, "acmDriverDetailsA", acm_driver_details_a, loads Unmeasured),
+    api!(Msacm32, "acmDriverDetailsW", acm_driver_details_w, loads Unmeasured),
 ];
 
 /// MMSYSERR_ERROR。
