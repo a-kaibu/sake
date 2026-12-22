@@ -80,6 +80,11 @@ critical_section_ex_rules	1	sync::ex_request: 任意の回る回数と旗
 crt_read_unsupported_matches_the_exact_pair	64	CrtUnsupported の _read の二つの記録済みの理由と、関数名か理由の任意の一バイトだけを変えた照合。ゲストの文字列の読み込みと C の判定を除く。
 crt_setmbcp_unsupported_matches_the_pair	64	CrtUnsupported の _setmbcp の記録済みの理由と、理由の任意の一バイトだけを変えた照合。C の判定とゲストの文字列の読み込みを除く
 cursor_image_parts	1	白黒と 16 色と 256 色、幅と高さがそれぞれ 0 から 255 の全ての DIB
+d2d_channel_is_clamped	1	全ての値
+d2d_color_routes	1	全ての番号の組
+d2d_invertible_diagonals	1	一方の対角が 1 の対角行列の、有限の全ての値
+d2d_leaning_fixes_its_center	7	原点の周りの全ての係数と、係数 0 の有限の全ての点
+d2d_right_angles	6	0・90・180・270 度と一回り
 d3d8_adapter_answers	90	任意の 32 ビットの装置の種類・形式・標本の数
 d3d8_back_counts	1	任意の数と任意の表への出し方
 d3d8_behaviors	1	任意の 32 ビットの旗
@@ -193,6 +198,8 @@ dsound_controls	4	controllable: 任意の 32 ビットの旗と三つの制御
 dsound_desc_shape	1	DSBUFFERDESC の大きさ: u32 全域
 dsound_device_guids	18	全ての 16 バイトの GUID
 dsound_device_query	1	版 2 通り・照会 4 通り
+dsound_frame_len	1	バッファの長さ: u32 全域・フレームの大きさ 1・2・4
+dsound_frame_start	1	位置: u32 全域・フレームの大きさ 1・2・4
 dsound_lock_flags	1	Lock の旗: u32 全域・再生中か否か
 dsound_lock_outs	5	Lock の出力先の NULL の 16 通りの組
 dsound_lock_split	1	Lock のバッファの長さ・位置・要求の長さ: u32 全域
@@ -374,6 +381,7 @@ gdiplus_wide_channels	9	8 ビットと 16 ビットの全ての値 (widened・na
 given_spin_bits	1	given_spin の全 u32。下位 24 ビットと 0 のときの既定値。
 guest_ranges_overlap	1	任意の番地と 32 ビットの長さの二つの範囲
 heap_block_rules	1	Capacity::of の全 u32 の要求と accepted_flags の全 u32 の旗。8 の倍数への切り上げと 32 ビットを超える要求、受け付ける旗。
+heap_largest_free	6	四つの空いた範囲と残りの全ての長さ
 heap_set_information_steps	1	information_step の全 u32 の種類・置き場・長さと compatibility_answer の全 u32 の値。
 high_products_are_floors	1	全ての 16 ビットの二つの値
 host_resize_has_no_continuation	1	u64 の全てのファイル・長さ・済んだ量
@@ -441,6 +449,10 @@ message_cut_rules	6	4 バイトの全ての列と 0..=4 の切る所
 message_language_rules	1	全ての u32 の言語の指定と二つのコードページ
 message_placement_rules	1	全ての u32 の長さと大きさ
 message_request_rules	1	全ての u32 の旗
+midi_data_lengths	1	状態のバイトの全ての 256 の値
+midi_division_reads_every_word	1	division の全ての 16 ビットの値
+midi_playback_steps	1	長さ・今の所・時刻の全ての u64 と三つの状態の、四つの操作の一歩
+midi_variable_numbers	6	五バイトの全ての並び
 mixer_controls_form	1	任意の三語。制御の表とゲストの読み書きを除く
 mixer_details_form	1	任意の四語。制御の表とゲストの読み書きを除く
 mixer_open_window	1	任意の三語。ハンドルの付け方とゲストの読み書きを除く
@@ -528,8 +540,11 @@ profile_fit_rules	8	三バイトの ASCII の文字列と大きさ 0 から 6
 profile_int_rules	6	三桁の数字・符号・英字・16 進の一桁
 profile_names_match_ascii_case	4	二文字の ASCII の名前の全ての組
 protect_values_round_trip	6	PAGE_* の全ての 32 ビットの値。値と kome の権限の往復、見張りの組
+quartz_audio_answers	1	音楽の有無と、覚えた音量・頼む音量の全ての 32 ビットの値
 quartz_wanted	17	IID の全ての 16 バイト
 read_only_refuses_removal	1	任意の 32 ビットの属性の値と全ての変更の種類
+real_classes	1	全ての 32 ビットの並び
+real_plain_angles	1	全ての 32 ビットの並び
 registry_name_segments	1	読み方と空かの全ての組
 registry_open_answers	1	u32 の全てのハンドルと全ての値の数
 registry_query_delivery	1	u32 の全ての番地と大きさ
@@ -730,6 +745,7 @@ user_offscreen_shift	1	任意の 32 ビットの長方形とずれ
 user_offscreen_sizing	1	任意の渡した 32 ビットの大きさと、2^31 より小さい任意のウィンドウとクライアントの大きさ
 user_offscreen_stage	1	四つの形・活性・四つの条件の全ての組
 user_ordinary_wide_class_layout	1	W 版の全ての 12 語。cbSize とモジュールの判定と、WNDCLASSA の順の並びと hIconSm の分け方。文字列とクラスの登録は試験。
+user_other_text_length	1	別のスレッドの題名の大きさと手続きの答え: u32 全域
 user_overlapped_style	1	u32 の全ての様式
 user_paint_erase_left	1	WM_PAINT の手続きの後の見え方・消去・更新の領域の全ての組
 user_pointed_cursor	1	全ての様式と WM_SETCURSOR の lParam
@@ -746,6 +762,7 @@ user_rect_byte_order	6	任意の i32 の四辺を RECT の 16 バイトへ変換
 user_rect_displacements	1	任意の i32 の四辺と変位で OffsetRect と InflateRect の各軸の変位を 32 ビットで検査。ゲストの読み書きを除く
 user_rect_geometry	1	任意の i32 の RECT と点。幅と高さの u32 値、半開区間への包含。ゲストの読み書きとメッセージ処理を除く
 user_redraw_hidden	1	全ての旗と真偽の組
+user_refresh_pass	1	任意の次の書き換えの時刻と任意の時刻
 user_relaid_rows	38	relaid: 前の面の全ての 16 バイト、四つの大きさの組。画面への見せ方を除く
 user_relocation	1	位置と大きさが変わるかの全ての組と任意の旗
 user_removed_char	1	任意の 32 ビットのメッセージの番号と、取り除くか

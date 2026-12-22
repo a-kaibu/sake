@@ -10,8 +10,8 @@ type-complexity-threshold = 400
 arithmetic-side-effects-allowed = [
     "win::d3dx9::math::float::Single",
     "win::d3dx9::math::float::Wide",
-    "win::gdiplus::real::Real",
-    "win::gdiplus::real::double::Double",
+    "win::real::Real",
+    "win::real::double::Double",
 ]
 # 型・API の禁止は clippy で書く (lint の文字列の検査ではなく、名前の解決で当てる)。sake-lint の
 # clippy-disallowed が、ここに全ての欄があることを確かめる。

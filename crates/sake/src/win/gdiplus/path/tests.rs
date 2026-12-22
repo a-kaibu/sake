@@ -1,7 +1,7 @@
 //! 規則を Windows 実機の格子 (guest/gdippath.golden) と照らす。
 
 use super::rules::{Path, admits};
-use crate::win::gdiplus::real::Real;
+use crate::win::real::Real;
 
 const GOLDEN: &str = include_str!("../../../../../../guest/gdippath.golden");
 

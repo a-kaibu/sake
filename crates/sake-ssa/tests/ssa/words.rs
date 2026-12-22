@@ -1,7 +1,7 @@
 //! 一語の演算と簡約の検証: 32 ビットと 64 ビットの CPU の、手で組んだ値だけのブロックで、演算の値が整数の定義と、z3 の問いの
 //! 式の意味が実行と同じで、定数で割る割り算などの書き換えの前後が同値である。
 
-use sake_ssa::ir::{Bin, Block, Node, NodeOf, Step, Stop, Un, Value, Wide};
+use sake_ssa::ir::{Bin, Block, Node, NodeOf, Step, Stop, Un, V128, Value, Wide};
 use sake_ssa::isa::{Isa, Statepoint, Word, X86};
 use sake_ssa::simplify::{simplify, unsigned_magic};
 use sake_ssa::smt::{equivalence, linear_equivalence};
@@ -18,8 +18,8 @@ trait Probe: Isa {
     /// 入口のフラグ (64 ビットの CPU でもフラグは 32 ビットなので、計算した値は入れられない)。
     const FLAGS: Self::Input;
 
-    /// 全てのレジスタと次の命令の番地が `value`、フラグが `flags` の状態。
-    fn state(value: Value, flags: Value) -> Self::State;
+    /// 全ての一語のレジスタと次の命令の番地が `value`、フラグが `flags` の状態。128 ビットのレジスタの値は `nodes` に足す。
+    fn state(nodes: &mut Vec<NodeOf<Self>>, value: Value, flags: Value) -> Self::State;
 
     /// 一つ目のレジスタが `first` の状態からブロックを動かした後の、一つ目のレジスタ。
     fn run(block: &Block<Self>, first: Self::Word) -> Self::Word;
@@ -30,7 +30,7 @@ impl Probe for X86 {
     const SECOND: sake_ssa::ir::Input = sake_ssa::ir::Input::Reg(sake_cpu::Reg::Ecx);
     const FLAGS: sake_ssa::ir::Input = sake_ssa::ir::Input::Flags;
 
-    fn state(value: Value, flags: Value) -> sake_ssa::ir::State {
+    fn state(_nodes: &mut Vec<Node>, value: Value, flags: Value) -> sake_ssa::ir::State {
         sake_ssa::ir::State { regs: [value; 8], flags, eip: value }
     }
 
@@ -46,8 +46,10 @@ impl Probe for X64 {
     const SECOND: sake_ssa::x64::Input = sake_ssa::x64::Input::Reg(sake_x64::Reg::Rcx);
     const FLAGS: sake_ssa::x64::Input = sake_ssa::x64::Input::Flags;
 
-    fn state(value: Value, flags: Value) -> sake_ssa::x64::State {
-        sake_ssa::x64::State { regs: [value; 16], flags, rip: value }
+    fn state(nodes: &mut Vec<NodeOf<X64>>, value: Value, flags: Value) -> sake_ssa::x64::State {
+        let xmm = V128(Value(u32::try_from(nodes.len()).unwrap()));
+        nodes.push(Node::Input(sake_ssa::x64::Input::Xmm(sake_x64::XmmReg::ALL[0])));
+        sake_ssa::x64::State { regs: [value; 16], flags, rip: value, xmm: [xmm; 16] }
     }
 
     fn run(block: &Block<X64>, first: u64) -> u64 {
@@ -77,7 +79,8 @@ fn small<W: Word>(rng: &mut Rng, below: u32) -> W {
 fn constant_block<M: Probe>(mut nodes: Vec<NodeOf<M>>, value: Value) -> Block<M> {
     let flags = Value(u32::try_from(nodes.len()).unwrap());
     nodes.push(Node::Input(M::FLAGS));
-    let step = Step { first: 0, end: 0, after: M::state(value, flags), atomicity: sake_cpu::inst::Atomicity::Plain, lazy: None };
+    let after = M::state(&mut nodes, value, flags);
+    let step = Step { first: 0, end: 0, after, atomicity: sake_cpu::inst::Atomicity::Plain, lazy: None };
     Block { start: M::Word::from(CODE), end: M::Word::from(CODE), nodes, effects: Vec::new(), steps: vec![step], stop: Stop::Branch }
 }
 

@@ -12,7 +12,7 @@ use super::{FAR_TURNS, Real, single};
 
 /// 倍精度の数のビット列。`==` はビットの一致。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate::win::gdiplus) struct Double(u64);
+pub(in crate::win) struct Double(u64);
 
 /// 符号のビット。
 const SIGN: u64 = 0x8000_0000_0000_0000;
@@ -25,15 +25,15 @@ const FAR: f64 = 65_536.0;
 
 impl Double {
     /// 0。
-    pub(in crate::win::gdiplus) const ZERO: Double = Double(0);
+    pub(in crate::win) const ZERO: Double = Double(0);
     /// 1。
-    pub(in crate::win::gdiplus) const ONE: Double = Double(0x3ff0_0000_0000_0000);
+    pub(in crate::win) const ONE: Double = Double(0x3ff0_0000_0000_0000);
 
     /// 単精度の数を倍精度にした数 (CVTSS2SD)。
     ///
     /// # 契約
     /// - 後: 同じ値の数。NaN は静かにして上の桁へ寄せる @test(double_arithmetic_matches_the_host)
-    pub(in crate::win::gdiplus) fn of(value: Real) -> Double {
+    pub(in crate::win) fn of(value: Real) -> Double {
         Double(ieee::convert(Size::Single, Size::Double, u64::from(value.0), Mode::NEAREST).bits)
     }
 
@@ -41,8 +41,16 @@ impl Double {
     ///
     /// # 契約
     /// - 後: 最も近い単精度の数 (同じ近さなら偶数)。NaN は静かな NaN @test(double_arithmetic_matches_the_host)
-    pub(in crate::win::gdiplus) fn real(self) -> Real {
+    pub(in crate::win) fn real(self) -> Real {
         single(ieee::convert(Size::Double, Size::Single, self.0, Mode::NEAREST).bits)
+    }
+
+    /// `exponent` 乗。
+    ///
+    /// # 契約
+    /// - 後: `self` の `exponent` 乗を倍精度に丸めた数 @test(sake::guests d2dmath::the_default_host_matches_windows)
+    pub(in crate::win) fn power(self, exponent: Double) -> Double {
+        Double(libm::pow(f64::from_bits(self.0), f64::from_bits(exponent.0)).to_bits())
     }
 
     /// 度で表した角 `degrees` の (sin, cos)。弧度へは倍精度の π を掛けて 180 で割る。
@@ -52,7 +60,7 @@ impl Double {
     ///
     /// # 契約
     /// - 後: その角の (sin, cos)。無限大はどちらも NaN @test(sake::guests gdipline::the_default_host_matches_windows)
-    pub(in crate::win::gdiplus) fn sin_cos_degrees(degrees: Real) -> (Double, Double) {
+    pub(in crate::win) fn sin_cos_degrees(degrees: Real) -> (Double, Double) {
         let radians = Double::of(degrees) * PI / HALF_TURN;
         let near = f64::from_bits(radians.0);
         if near.abs() < FAR {
@@ -80,19 +88,10 @@ fn from_x87(value: F80) -> Double {
 ///
 /// # 契約
 /// - 後: atan2(`down`, `across`) に 180 を掛けて倍精度の π で割り、単精度に丸めた数。範囲は -180 から 180 @test(sake::guests gdipline::the_default_host_matches_windows)
-pub(in crate::win::gdiplus) fn heading(across: Real, down: Real) -> Real {
+pub(in crate::win) fn heading(across: Real, down: Real) -> Real {
     let wide = |value: Real| F80::from_f32_bits(value.0).value;
     let angle = wide(across).atan2(wide(down), Rounding::Nearest).value;
     (from_x87(angle) * HALF_TURN / PI).real()
-}
-
-/// `base` を `power` 乗した数。
-///
-/// # 契約
-/// - 後: 倍精度で計算し、単精度に丸めた値 @test(sake::guests gdipgrad::the_default_host_matches_windows)
-pub(in crate::win::gdiplus) fn raised(base: Real, power: Real) -> Real {
-    let wide = |value: Real| f64::from_bits(Double::of(value).0);
-    Double(libm::pow(wide(base), wide(power)).to_bits()).real()
 }
 
 /// 明るさ `value` (0 から 255) の光の強さ (0 から 255)。
@@ -102,7 +101,7 @@ pub(in crate::win::gdiplus) fn raised(base: Real, power: Real) -> Real {
 ///
 /// 篩型で絞らない: 明るさはどの値でも
 #[flux_rs::spec(fn(u8) -> Real)]
-pub(in crate::win::gdiplus) fn light(value: u8) -> Real {
+pub(in crate::win) fn light(value: u8) -> Real {
     Double((255.0 * libm::pow(f64::from(value) / 255.0, 2.2)).to_bits()).real()
 }
 
@@ -113,7 +112,7 @@ pub(in crate::win::gdiplus) fn light(value: u8) -> Real {
 ///
 /// 篩型で絞らない: 段はどの値でも
 #[flux_rs::spec(fn(u16) -> u8)]
-pub(in crate::win::gdiplus) fn shown(step: u16) -> u8 {
+pub(in crate::win) fn shown(step: u16) -> u8 {
     let bright = Double((255.0 * libm::pow(f64::from(step) / 1023.0, 1.0 / 2.2)).to_bits()).real();
     let [low, ..] = bright.to_int().min(255).to_le_bytes();
     low
@@ -128,7 +127,7 @@ pub(in crate::win::gdiplus) fn shown(step: u16) -> u8 {
 ///
 /// 篩型で絞らない: 番号はどの値でも (表の全ての場所)
 #[flux_rs::spec(fn(u8) -> Real)]
-pub(in crate::win::gdiplus) fn bell(step: u8) -> Real {
+pub(in crate::win) fn bell(step: u8) -> Real {
     let edge = libm::erf(core::f64::consts::SQRT_2);
     let sum = |step: u8| {
         let spread = core::f64::consts::SQRT_2 * (2.0 * f64::from(step) / 255.0 - 1.0);
