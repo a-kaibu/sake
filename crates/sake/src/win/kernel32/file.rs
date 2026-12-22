@@ -20,7 +20,7 @@ use crate::host::{Create, HostPath, OpenHow, StorageError, Transfer};
 use crate::svc::files::{FileKey, Share, Span, Usage};
 use sake_cpu::exec::Access;
 use crate::win::ctx::{Ctx, DllState};
-use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::{Kernel32, pipe};
 use crate::win::kernel32::mapping::{Cut, USER_MAPPED_FILE, cut, held, written};
 
 /// 関数の表。
@@ -159,6 +159,7 @@ fn transfer(
         return ctx.fail(WinError::INVALID_HANDLE, FALSE);
     };
     let (file, stream) = match object {
+        Object::Pipe(end) => return pipe::transfer(ctx, end, reading, Va::new(buffer), len, count),
         Object::File(key) => (Some(key), None),
         Object::ConsoleOutput(stream) if !reading => (None, Some(stream)),
         Object::ConsoleOutput(_) => return Err(unsupported(api, Kernel32Case::ReadConsoleOutput)),

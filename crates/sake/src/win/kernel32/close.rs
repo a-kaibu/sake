@@ -52,8 +52,12 @@ fn close_handle(ctx: &mut Ctx<'_, '_, Kernel32>, (handle,): (u32,)) -> Result<Re
         None => ctx.fail(WinError::INVALID_HANDLE, FALSE),
         Some(object) => {
             match object {
-                Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Process(_) | Object::Token(_) => {}
+                Object::ConsoleInput | Object::ConsoleOutput(_) | Object::Pipe(_) | Object::Process(_) | Object::Token(_) => {}
                 Object::Key(_) => return Err(state("確かめた後で消したハンドルがキーになった")),
+                Object::Pipe(end) => {
+                    let (dll, core, env) = ctx.parts();
+                    crate::win::kernel32::pipe::close(dll, core, env, end)?;
+                }
                 Object::File(key) => {
                     let (dll, core, env) = ctx.parts();
                     let written = core.files.close(key, env.host);

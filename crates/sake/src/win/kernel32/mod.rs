@@ -63,6 +63,7 @@ pub(in crate::win) mod toolhelp;
 pub(super) mod threading;
 pub(in crate::win) mod lockex;
 pub(in crate::win) mod park;
+pub mod pipe;
 pub(super) mod verify;
 pub(super) mod version;
 pub mod vm;
@@ -97,6 +98,8 @@ pub struct Kernel32 {
     pub(in crate::win) section_records: sync::Records,
     /// 錠・条件変数・一度だけの初期化で待つスレッドの列。
     pub(in crate::win) parking: park::Parking,
+    /// 名前の無いパイプ。
+    pub(in crate::win) pipes: pipe::Pipes,
     /// ファイルの範囲の錠が外れるのを待つスレッドの列。
     pub(in crate::win) lock_waits: lockex::LockWaits,
     /// イベントと mutex の名前空間とハンドルの数。
@@ -166,6 +169,7 @@ impl Kernel32 {
             sections: BTreeMap::new(),
             section_records: sync::Records::default(),
             parking: park::Parking::default(),
+            pipes: pipe::Pipes::default(),
             lock_waits: lockex::LockWaits::default(),
             objects: objects::Objects::default(),
             mutexes: mutex::Mutexes::default(),
@@ -205,7 +209,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 63] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 64] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -236,6 +240,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 63] = [
     &localename::APIS,
     &lock::APIS,
     &lockex::APIS,
+    &pipe::APIS,
     &lstr::APIS,
     &mapping::APIS,
     &memory::APIS,

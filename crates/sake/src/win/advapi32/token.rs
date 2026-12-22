@@ -127,6 +127,7 @@ fn get_token_information(ctx: &mut Ctx<'_, '_, Advapi32>, (token, class, buffer,
         Some(Object::Token(access)) => access,
         Some(
             Object::ConsoleInput
+            | Object::Pipe(_)
             | Object::ConsoleOutput(_)
             | Object::File(_)
             | Object::Event(_)

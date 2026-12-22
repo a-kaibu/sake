@@ -406,6 +406,7 @@ fn get_exit_code_process(ctx: &mut Ctx<'_, '_, Kernel32>, (handle, code_out): (u
         Some(Object::Key(_)) => return Err(unsupported(API, Kernel32Case::RegistryKeyHandle)),
         Some(
             Object::ConsoleInput
+            | Object::Pipe(_)
             | Object::ConsoleOutput(_)
             | Object::File(_)
             | Object::Event(_)

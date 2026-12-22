@@ -19,6 +19,8 @@ pub enum Object {
     ConsoleInput,
     /// コンソールの出力。
     ConsoleOutput(Stream),
+    /// 名前の無いパイプの端 (CreatePipe と、中身を渡された標準入力)。
+    Pipe(super::kernel32::pipe::PipeEnd),
     /// ファイル。
     File(FileKey),
     /// イベント。

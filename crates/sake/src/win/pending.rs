@@ -51,6 +51,11 @@ pub enum Pending {
         /// 待っているクリティカルセクション。
         cs: u32,
     },
+    /// パイプの相手の端を待つスレッド ([`kernel32::pipe`])。
+    Pipe {
+        /// 答えを書く所。
+        outs: kernel32::pipe::Outs,
+    },
     /// ファイルの範囲の錠が外れるのを待つスレッド ([`kernel32::lockex`])。
     FileLock {
         /// 結果を書く OVERLAPPED。
