@@ -23,12 +23,12 @@ jobs:
           mkdir -p target
           cd guest
           llvm-dlltool -m i386 -k -d kernel32.def -l ../target/kernel32.lib
-          for g in dxbulk; do
+          for g in dxnear; do
             clang --target=i686-pc-windows-msvc -march=i686 -mno-sse -Os -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe -Wall -Wextra -Werror -DROUNDS=400 -c $g.c -o ../target/$g.obj
             lld-link -nologo -entry:entry -subsystem:console -nodefaultlib -out:../target/$g.exe ../target/$g.obj ../target/kernel32.lib
           done
           cd ../target
           mkdir out
-          for g in dxbulk; do ./$g.exe > out/$g.txt || echo "$g exit $?"; done
+          for g in dxnear; do ./$g.exe > out/$g.txt || echo "$g exit $?"; done
           sha256sum out/*
           echo BEGIN; tar -c -C out . | xz -9e -c | base64 -w 200; echo END
