@@ -73,7 +73,8 @@ static DWORD scenario;
 static LONG WINAPI vectored(Pointers *pointers) {
     const ExceptionRecord *record = pointers->record;
     tell_record(VECTORED, record);
-    tell(PARAMETER, record->info[0], record->record != NULL);
+    tell(PARAMETER, record->info[0] - pointers->context->ebp, record->info[0] - pointers->context->esp);
+    tell(PARAMETER, *(const unsigned char *)record->info[0], (DWORD)&record - record->info[0]);
     return scenario >= 7 ? -1 : 0;
 }
 
