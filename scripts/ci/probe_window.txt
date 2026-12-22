@@ -1,1 +1,4 @@
-bestfit
+wintree
+winpoint
+wininfo
+propwide

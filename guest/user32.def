@@ -27,6 +27,8 @@ CharUpperBuffW@8
 CharUpperW@4
 CheckMenuItem@12
 CheckMenuRadioItem@20
+ChildWindowFromPoint@12
+ChildWindowFromPointEx@16
 ClientToScreen@8
 ClipCursor@4
 CopyAcceleratorTableA@12
@@ -56,8 +58,14 @@ EnableMenuItem@12
 EnableWindow@8
 EndDialog@8
 EndPaint@8
+EnumChildWindows@12
 EnumDisplayMonitors@16
 EnumDisplaySettingsA@12
+EnumPropsA@8
+EnumPropsExA@12
+EnumPropsExW@12
+EnumPropsW@8
+EnumThreadWindows@12
 EnumWindows@8
 EqualRect@8
 FillRect@12
@@ -65,6 +73,7 @@ FindWindowA@8
 FindWindowExA@16
 FrameRect@12
 GetActiveWindow@0
+GetAncestor@8
 GetAsyncKeyState@4
 GetCapture@0
 GetCaretPos@4
@@ -73,6 +82,7 @@ GetClassInfoExA@12
 GetClassInfoExW@12
 GetClassLongA@8
 GetClassNameA@12
+GetClassWord@8
 GetClientRect@8
 GetCursor@0
 GetCursorPos@4
@@ -84,6 +94,7 @@ GetDlgItem@8
 GetDlgItemTextA@16
 GetFocus@0
 GetForegroundWindow@0
+GetGUIThreadInfo@8
 GetKeyNameTextA@12
 GetKeyNameTextW@12
 GetKeyState@4
@@ -92,6 +103,7 @@ GetKeyboardLayoutList@8
 GetKeyboardLayoutNameA@4
 GetKeyboardState@4
 GetKeyboardType@4
+GetLastActivePopup@4
 GetMenu@4
 GetMenuCheckMarkDimensions@0
 GetMenuItemCount@4
@@ -106,16 +118,20 @@ GetMessageA@16
 GetMonitorInfoA@8
 GetParent@4
 GetPropA@8
+GetPropW@8
 GetSubMenu@8
 GetSysColor@4
 GetSystemMenu@8
 GetSystemMetrics@4
+GetTopWindow@4
 GetWindow@8
+GetWindowInfo@8
 GetWindowLongA@8
 GetWindowRect@8
 GetWindowTextA@12
 GetWindowTextLengthA@4
 GetWindowThreadProcessId@8
+GetWindowWord@8
 InSendMessage@0
 InSendMessageEx@4
 InflateRect@12
@@ -131,7 +147,9 @@ IsCharAlphaNumericA@4
 IsCharAlphaW@4
 IsCharLowerA@4
 IsCharUpperA@4
+IsChild@8
 IsDialogMessageA@8
+IsHungAppWindow@4
 IsIconic@4
 IsMenu@4
 IsRectEmpty@4
@@ -174,6 +192,9 @@ PeekMessageA@20
 PostMessageA@16
 PostQuitMessage@4
 PtInRect@12
+RealChildWindowFromPoint@12
+RealGetWindowClassA@12
+RealGetWindowClassW@12
 RegisterClassA@4
 RegisterClassExA@4
 RegisterClassExW@4
@@ -183,6 +204,7 @@ ReleaseCapture@0
 ReleaseDC@8
 RemoveMenu@12
 RemovePropA@8
+RemovePropW@8
 ScreenToClient@8
 SendDlgItemMessageA@20
 SendInput@12
@@ -191,6 +213,7 @@ SendNotifyMessageA@16
 SetCapture@4
 SetCaretPos@8
 SetClassLongA@12
+SetClassWord@12
 SetCursor@4
 SetCursorPos@8
 SetDlgItemTextA@12
@@ -202,12 +225,14 @@ SetMenuItemBitmaps@20
 SetMenuItemInfoA@16
 SetMenuItemInfoW@16
 SetPropA@12
+SetPropW@12
 SetRect@20
 SetRectEmpty@4
 SetTimer@16
 SetWindowLongA@12
 SetWindowPos@28
 SetWindowTextA@8
+SetWindowWord@12
 ShowCursor@4
 ShowWindow@8
 ShutdownBlockReasonCreate@8
