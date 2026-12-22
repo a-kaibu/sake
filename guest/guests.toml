@@ -2956,6 +2956,12 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "gdipdeep"
+about = "GDI+ の絵の色の並びの変換を、色と不透明度の全ての組と、16 ビットの色の全ての値で測るゲスト (`guest/gdipdeep.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
 name = "gdipfmt"
 about = "GDI+ の文字の並べ方 (GpStringFormat) の 22 個の関数を、番号の境・タブの位置・測る範囲の数の格子に通すゲスト (`guest/gdipfmt.c`)。"
 golden = true
@@ -2976,6 +2982,61 @@ codepage = 1252
 [[guest]]
 name = "gdippath"
 about = "GDI+ の道 (GpPath) の 17 個の関数を、点の種類・長方形・楕円・多角形の格子に通すゲスト (`guest/gdippath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipbig"
+about = "GDI+ が画素を持つ絵の、作れる幅と高さの限りを測るゲスト (`guest/gdipbig.c`)。数百 MB の画素を何度も確保して 0 にするので一度の実行が重く、入出力も標準出力だけなので振る舞いの性質試験は作らない。"
+golden = true
+codepage = 1252
+behaviors = false
+
+[[guest]]
+name = "gdipbmp"
+about = "GDI+ の絵 (GpBitmap) を作る関数・大きさや色の並びやパレットを読む関数・一つの画素を読み書きする関数を、大きさ・行の幅・色の並びの格子に通すゲスト (`guest/gdipbmp.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipbuf"
+about = "GDI+ の絵の画素を呼び元の置き場所との間で写す貸し出しを、色の並びと行の幅の格子で測り、書き換えた記述の返却も通すゲスト (`guest/gdipbuf.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipbusy"
+about = "GDI+ の絵を貸し出している間の答えを、呼び出しの全ての短い並びで測り、変換の無い色の並びも通すゲスト (`guest/gdipbusy.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipconv"
+about = "GDI+ の絵の色の並びの変換を、全ての並びの組で、読む向きと書く向きに測るゲスト (`guest/gdipconv.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiplock"
+about = "GDI+ の絵の画素を貸し出す GdipBitmapLockBits と GdipBitmapUnlockBits を、色の並び・印・長方形の格子に通すゲスト (`guest/gdiplock.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipshare"
+about = "GDI+ の絵の写しが画素を分け合う間と分かれるとき、貸し出しの印の限りを測るゲスト (`guest/gdipshare.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdiptex"
+about = "GDI+ の絵の筆 (GpTexture) を、絵の色の並び・切り取る長方形・塗り方・行列の格子に通し、元の絵や筆の写しと離れていることを確かめるゲスト (`guest/gdiptex.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "gdipnear"
+about = "GDI+ のパレットの絵へ書く色に最も近い番号を、5 ビットずつの全ての色と、替えたパレットで測るゲスト (`guest/gdipnear.c`)。"
 golden = true
 codepage = 1252
 
@@ -3596,6 +3657,26 @@ about = "デバッガの付いていないプロセスの OutputDebugStringW を
 golden = true
 codepage = 1252
 safeseh = false
+
+[[guest]]
+name = "dxmath"
+about = "d3dx9_35.dll の計算の関数のうち答えが CPU によらないもの (行列・変換・四元数の積・射影・色) の、答えのビット・戻り値・例外の旗のゲスト (`guest/dxmath.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "dxnear"
+about = "d3dx9_35.dll の計算の関数のうち RCPSS・RSQRTSS の近似を使うもの (正規化・逆行列・座標の変換・視点・射影) を、同じ CPU の命令で計算した規則と照らすゲスト (`guest/dxnear.c`)。"
+golden = true
+codepage = 1252
+
+[[guest]]
+name = "exportsd3dx"
+about = "d3dx9_35.dll が export する名前を全て書くゲスト (`guest/exportsd3dx.c`、書き方は guest/exports.c)。GetProcAddress の在る名前の表。"
+golden = true
+own = true
+measured_only = true
+codepage = 1252
 
 [[guest]]
 name = "srwlock"
