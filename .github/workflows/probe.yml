@@ -25,6 +25,7 @@ jobs:
               code=0; timeout 100 out/$name.exe $k >> out/$name.txt 2>/dev/null || code=$?
               if [ $code = 42 ] || [ $code = 0 ]; then break; fi
               echo "CRASH $code" >> out/$name.txt
+              if ! grep -aq '^#[0-9]' out/$name.txt; then break; fi
               k=$(( $(grep -a '^#[0-9]' out/$name.txt | tail -1 | sed 's/^#\([0-9]*\).*/\1/') + 1 ))
             done
             echo "$name exit=$code tries=$try"; echo "BEGIN $name"; gzip -9 -c out/$name.txt | base64 -w 200; echo "END $name"
