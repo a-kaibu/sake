@@ -169,7 +169,7 @@ const NIGHTLY_LINES: [(&str, &str); 8] = [
     ("        run: python3 -B scripts/ci/kani.py map target/maps/proofs.json.gz\n", "証明の表を作らない"),
     (AFTER_MAPS, "変異試験を表と全件の検査より先に出す (枠を塞ぎ、表が待つ)"),
     ("      fail-fast: false\n      max-parallel: 8\n      matrix:\n        shard: ${{ fromJSON(needs.plan.outputs.shards) }}\n", "変異試験の全ての shard を同時に出す (20 個の枠を塞ぎ、PR の検査が待つ)"),
-    ("    needs: [checks, map, maps, plan, mutants_diff, records, sail]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
+    ("    needs: [checks, map, maps, plan, mutants_diff, records, sail, ship]\n    if: \"!cancelled()\"\n", "落ちたジョブを Issue にしない"),
 ];
 /// PR の起点は、試す合流のコミットの main の側の親。
 const MERGED_ONTO: &str = "    pull_request) base=\"$(git rev-parse --verify \"HEAD^2^{commit}\" > /dev/null && git rev-parse \"HEAD^1\")\" ;;\n";
