@@ -135,6 +135,10 @@ impl Guest for Cpu {
         step(self, bus).is_ok()
     }
 
+    fn declines(&self, _ram: &mut Flat) -> bool {
+        false
+    }
+
     fn pc(&self) -> u64 {
         self.pc
     }
