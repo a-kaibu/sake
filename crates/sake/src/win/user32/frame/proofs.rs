@@ -1,7 +1,8 @@
 //! LoadStringW 後の観測を GetSystemMetrics に限る遷移と、ダイアログとその子の一度だけの準備。
 
-use super::{History, MetricsOnce, Once, Role, SM_CXSIZE, CAPTION_INDEX, metric_preparation};
+use super::{FrameEra, History, MetricsOnce, Once, Role, SM_CXSIZE, CAPTION_INDEX, metric_preparation};
 use super::dialog::Prepares;
+use crate::pe::SubsystemVersion;
 
 fn history(number: u8) -> History {
     match number % 5 {
@@ -93,4 +94,37 @@ fn user_screen_metrics_follow_the_screen() {
         _ => 0,
     };
     assert_eq!(moved, expected);
+}
+
+/// 枠の太さは、上の番号だけで決まる: 4 と 5 は細く、6 からは太い枠と同じ。4 より古い版は拒む。
+#[kani::proof]
+#[kani::unwind(1)]
+fn user_frame_era_versions() {
+    let version = SubsystemVersion { major: kani::any(), minor: kani::any() };
+    match FrameEra::of(version) {
+        Ok(FrameEra::Thin) => assert!(version.major == 4 || version.major == 5),
+        Ok(FrameEra::Padded) => assert!(version.major >= 6),
+        Err(_) => assert!(version.major < 4),
+    }
+    assert!(FrameEra::Thin.captioned() < FrameEra::Padded.captioned());
+    assert_eq!(FrameEra::Padded.captioned(), FrameEra::sizing());
+}
+
+/// 決まり方が替えるのは枠の三つの番号だけで、SM_CXFRAME と SM_CXPADDEDBORDER の和は変わらない。
+#[kani::proof]
+#[kani::unwind(3)]
+fn user_frame_era_metrics() {
+    let (index, value): (i32, i32) = (kani::any(), kani::any());
+    assert_eq!(FrameEra::Padded.metric(index, value), value);
+    if !matches!(index, 32 | 33 | 92) {
+        assert_eq!(FrameEra::Thin.metric(index, value), value);
+    }
+    let (frame, padded) = (super::SM_CXFRAME, super::SM_CXPADDEDBORDER);
+    for index in [32, 33] {
+        assert_eq!(FrameEra::Thin.metric(index, frame) + FrameEra::Thin.metric(92, padded), frame + padded);
+    }
+    let words = [kani::any::<u32>(), kani::any::<u32>()];
+    let [border, rest] = FrameEra::Thin.nonclient(words);
+    assert_eq!((border, rest), (words[0].saturating_add(words[1]), 0));
+    assert_eq!(FrameEra::Padded.nonclient(words), words);
 }

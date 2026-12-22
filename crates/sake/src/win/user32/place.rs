@@ -693,7 +693,7 @@ fn move_hidden(ctx: &mut Ctx<'_, '_, User>, api: &'static str, hwnd: u32, rect: 
     move_window_case(window.style, repaint).map_err(|case| unsupported(api, case))?;
     let [left, top, width, height] = rect;
     let target = Rect { left, top, right: left.wrapping_add(width), bottom: top.wrapping_add(height) };
-    let limits = super::frame::min_max(ctx.dll().desktop.screen, super::frame::window_insets(api, window)?);
+    let limits = super::frame::min_max(ctx.dll().desktop.screen, super::frame::window_insets(api, super::frame::era(api, ctx.core())?, window)?);
     if super::frame::track(target, &limits) != Some(target) {
         return Err(unsupported(api, User32Case::MoveTracked));
     }

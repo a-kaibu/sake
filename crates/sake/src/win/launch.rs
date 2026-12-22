@@ -46,6 +46,7 @@ impl Core {
             exception: None,
             image_base: 0,
             image_size: 0,
+            subsystem_version: crate::pe::SubsystemVersion { major: 0, minor: 0 },
             image_exports: crate::pe::Exports::default(),
             image_resources: user32::resource::ModuleResources::hold_resources(None),
             image_handlers: crate::pe::Handlers::Any,
@@ -82,6 +83,7 @@ impl Windows {
         self.core.image_resources = user32::resource::ModuleResources::hold_resources(core::mem::take(&mut image.resources));
         self.core.image_handlers = core::mem::take(&mut image.handlers);
         self.core.image_size = image.size();
+        self.core.subsystem_version = image.subsystem_version;
         self.core.image_exports = core::mem::take(&mut image.exports);
         // ユーザーモードだけで済む kernel32 の関数を持つ DLL は、どの import を結ぶより先に読む。
         let needed = self.beside_exe_imports(&image.imports);

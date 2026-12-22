@@ -42,6 +42,7 @@ struct Guest {
     safeseh: bool,
     #[serde(default)]
     gui: bool,
+    windows: Option<String>,
     #[serde(default)]
     exports: Vec<String>,
     /// golden を crates/sake/tests/<name>.rs が自分で比べる (DLL・データ・引数が要る)。
@@ -225,9 +226,8 @@ fn build() -> Result<(), String> {
         objects.extend(sake_guestbuild::resources(&guest, &out, name)?);
         let exe = out.join(format!("{name}.exe"));
         let mut extra: Vec<&str> = if entry.safeseh { Vec::new() } else { vec!["/SAFESEH:NO"] };
-        if entry.gui {
-            extra.push("/subsystem:windows");
-        }
+        let subsystem = [if entry.gui { "/subsystem:windows" } else { "/subsystem:console" }, entry.windows.as_deref().unwrap_or("6.0")].join(",");
+        extra.push(&subsystem);
         extra.extend(entry.exports.iter().map(String::as_str));
         link_exe(&objects, &libs, &exe, &extra)
     })?;

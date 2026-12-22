@@ -458,7 +458,7 @@ fn create(ctx: &mut Ctx<'_, '_, User>, opening: &Opening) -> Result<Reply, End> 
         let frame = super::frame::placement(API, upper, 0, [0, 0, width.cast_unsigned(), height.cast_unsigned()])?;
         (frame.style, frame.ex_style)
     };
-    let insets = super::frame::insets(API, frame_style, frame_ex, false)?;
+    let insets = super::frame::insets(API, super::frame::era(API, ctx.core())?, frame_style, frame_ex, false)?;
     let outer_width = width.saturating_add(insets.border.saturating_mul(2));
     let outer_height = height.saturating_add(insets.top).saturating_add(insets.border);
     let work = super::spi::work_area(ctx.dll().desktop.screen).ok_or(state("作業の領域"))?;
