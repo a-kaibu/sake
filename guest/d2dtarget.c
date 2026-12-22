@@ -243,7 +243,8 @@ static void compatible(const char *name, void *parent, const DWORD *size, const 
 static void compatibles(void) {
     static const DWORD sizes[][2] = {{TEN, TWO}, {0x41240000u, 0x40066666u}, {ZERO, TEN}, {MINUS, TEN}, {NAN, TEN}, {HUGE, TEN}};
     static const DWORD pixels[][2] = {{20, 30}, {0, 30}, {30, 0}, {16384, 1}, {16385, 1}};
-    static const DWORD formats[][2] = {{0, 0}, {87, 1}, {87, 3}, {87, 2}, {28, 1}, {65, 1}, {65, 0}, {88, 3}, {2, 1}, {0, 1}, {0, 3}, {28, 3}, {2, 3}, {65, 2}, {10, 1}, {91, 1}, {87, 4}};
+    static const DWORD formats[][2] = {{0, 0}, {87, 1}, {87, 3}, {87, 2}, {28, 1}, {65, 1}, {65, 0}, {88, 3}, {2, 1}, {0, 1}, {0, 3}, {28, 3}, {2, 3}, {65, 2}, {10, 1}, {91, 1}, {87, 4},
+        {10, 3}, {91, 3}, {10, 2}, {11, 1}, {11, 3}, {24, 1}, {24, 3}, {29, 1}, {29, 3}, {49, 1}, {49, 3}, {61, 1}, {61, 3}, {71, 1}, {71, 3}, {65, 3}, {88, 1}, {28, 2}};
     static const DWORD options[] = {1, 2, 3, 0xFFFFFFFFu};
     void *parent = target_new();
     void *made = UNTOUCHED;

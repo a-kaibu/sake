@@ -118,6 +118,20 @@ pub(in crate::win) fn shown(step: u16) -> u8 {
     low
 }
 
+/// 3354 段の光の強さ `step` の、sRGB の明るさ (0 から 255)。Direct2D が色を混ぜた光の強さを画素に戻す表。
+///
+/// # 契約
+/// - 後: 3354 に対する割合を sRGB の曲線 (0.0031308 までは 12.92 倍、上は 2.4 乗根の 1.055 倍から 0.055 を引いた数) で明るさにして四捨五入した数。3354 からは 255 @test(sake::guests d2dpaint::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 段はどの値でも
+#[flux_rs::spec(fn(u16) -> u8)]
+pub(in crate::win) fn displayed(step: u16) -> u8 {
+    let share = f64::from(step.min(3354)) / 3354.0;
+    let bright = if share < 0.003_130_8 { 12.92 * share } else { 1.055 * libm::pow(share, 1.0 / 2.4) - 0.055 };
+    let [low, ..] = Double((255.0 * bright).to_bits()).real().to_int().min(255).to_le_bytes();
+    low
+}
+
 /// 釣鐘の片側の、0 から 255 までの `step` 番目の高さ (0 から 1)。
 ///
 /// 正規分布を -2σ から 2σ まで積んだ量を 0 から 1 に伸ばし、65536 分の 1 の単位にした表。前の半分は切り捨て、後の半分は前の半分を裏返す。

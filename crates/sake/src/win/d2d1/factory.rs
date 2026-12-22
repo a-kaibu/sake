@@ -3,7 +3,7 @@
 //! 作る方法は、誤りのとき出力先に NULL を書く (guest/d2dfact.golden の *=0x8… out= の行)。
 
 use super::D2d1;
-use super::object::{Body, Group, Object, answering, create, given, hand_over, made, release, stranger};
+use super::object::{Body, Group, Object, answering, create, given, hand_over, made, maker, release, stranger};
 use super::path::Path;
 use super::stroke::{Stroke, acceptable};
 use crate::end::{Broken, End};
@@ -194,10 +194,10 @@ fn create_factory(ctx: &mut Ctx<'_, '_, D2d1>, (kind, iid, options, out): (u32, 
 ///
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&D2d1, &str, u32) -> Result<(), End>)]
-fn factory(dll: &D2d1, api: &'static str, this: u32) -> Result<(), End> {
+pub(super) fn factory(dll: &D2d1, api: &'static str, this: u32) -> Result<(), End> {
     match dll.objects.kind_ref(this) {
         Some(Object::Factory) => Ok(()),
-        Some(Object::Made(..) | Object::Sink(_)) | None => Err(stranger(api)),
+        Some(Object::Made(..) | Object::Sink(_) | Object::Device(_) | Object::Owned(..)) | None => Err(stranger(api)),
     }
 }
 
@@ -327,8 +327,8 @@ pub(super) fn create_ellipse_geometry(ctx: &mut Ctx<'_, '_, D2d1>, args: (u32, V
 /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&D2d1, &str, u32, u32) -> Result<bool, End>)]
 fn own(dll: &D2d1, api: &'static str, this: u32, geometry: u32) -> Result<bool, End> {
-    let (maker, body) = made(dll, api, geometry)?;
-    if body.is_geometry() { Ok(maker == this) } else { Err(stranger(api)) }
+    let (factory, body) = made(dll, api, geometry)?;
+    if body.is_geometry() { Ok(factory == this) } else { Err(stranger(api)) }
 }
 
 /// ID2D1Factory::CreateGeometryGroup。
@@ -451,7 +451,7 @@ pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, des
 /// ID2D1Resource::GetFactory。
 ///
 /// # 契約
-/// - 拒む: 工場の作った物のポインタでないか、NULL の出力先なら `End`
+/// - 拒む: 工場か描画先の作った物のポインタでないか、NULL の出力先なら `End`
 /// - 後: 作った工場の参照を一つ増やしてポインタを書く @test(sake::guests d2dfact::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 参照を増やした後で書く途中で止まる
@@ -461,8 +461,8 @@ pub(super) fn create_drawing_state_block(ctx: &mut Ctx<'_, '_, D2d1>, (this, des
 pub(super) fn get_factory(ctx: &mut Ctx<'_, '_, D2d1>, (this, out): (u32, Va)) -> Result<Reply, End> {
     const API: &str = "ID2D1Resource::GetFactory";
     given(API, &[out])?;
-    let (maker, _) = made(ctx.dll(), API, this)?;
-    hand_over(ctx, API, maker, out, Reply::Return(0))
+    let factory = maker(ctx.dll(), API, this)?;
+    hand_over(ctx, API, factory, out, Reply::Return(0))
 }
 
 /// 番地 `out` へ語の並び `values` を書く、戻り値の無い方法の答え。
