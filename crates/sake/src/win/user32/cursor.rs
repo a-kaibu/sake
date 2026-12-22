@@ -82,14 +82,25 @@ pub struct Cursor {
     pub hot: (i32, i32),
     /// 幅と高さ。
     pub size: (u32, u32),
-    /// AND の面と XOR の面 (行は 2 バイトの境へ揃える)。
-    pub planes: [Vec<u8>; 2],
+    /// AND の面 (行は 2 バイトの境へ揃える)。
+    pub and: Vec<u8>,
+    /// XOR の面。
+    pub xor: Xor,
+}
+
+/// カーソルの XOR の面。
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Xor {
+    /// 白黒 (行は 2 バイトの境へ揃える)。
+    Mono(Vec<u8>),
+    /// 色 (0x00RRGGBB、上の行から)。
+    Color(Vec<u32>),
 }
 
 /// 導いた `Clone` (組の欄の `clone`) は Flux が止まるので、写せる欄は写して作る。
 impl Clone for Cursor {
     fn clone(&self) -> Cursor {
-        Cursor { hot: self.hot, size: self.size, planes: self.planes.clone() }
+        Cursor { hot: self.hot, size: self.size, and: self.and.clone(), xor: self.xor.clone() }
     }
 }
 
@@ -427,11 +438,11 @@ fn create_cursor(ctx: &mut Ctx<'_, '_, User>, (_instance, x, y, width, height, a
     if width.cast_signed() <= 0 || height.cast_signed() <= 0 {
         return Err(unsupported(API, User32Case::NonPositiveSize));
     }
-    let planes = match read_planes(ctx, (width, height), [and, xor])? {
+    let [and, xor] = match read_planes(ctx, (width, height), [and, xor])? {
         Ok(planes) => planes,
         Err(reply) => return Ok(reply),
     };
-    let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), planes };
+    let cursor = Cursor { hot: (x.cast_signed(), y.cast_signed()), size: (width, height), and, xor: Xor::Mono(xor) };
     let handle = ctx.dll_mut().cursors.insert(cursor).ok_or(unsupported(API, User32Case::CursorHandlesExhausted))?;
     Ok(Reply::Return(handle.0))
 }

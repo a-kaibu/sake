@@ -34,8 +34,8 @@ DestroyWindow@4
 DialogBoxParamA@20
 DisableProcessWindowsGhosting@0
 DispatchMessageA@4
-DrawMenuBar@4
 DrawIconEx@36
+DrawMenuBar@4
 DrawTextW@20
 EnableMenuItem@12
 EnableWindow@8
@@ -114,6 +114,7 @@ KillTimer@8
 LoadAcceleratorsA@8
 LoadBitmapA@8
 LoadCursorA@8
+LoadCursorFromFileA@4
 LoadIconA@8
 LoadImageA@24
 LoadKeyboardLayoutA@8

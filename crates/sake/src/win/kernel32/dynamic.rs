@@ -18,7 +18,7 @@ use crate::win::cases::Kernel32Case;
 use crate::win::abi::{self, Guest};
 use std::collections::BTreeMap;
 
-use crate::win::api::{Api, FALSE, TRUE, api, unsupported};
+use crate::win::api::{Api, Dll, FALSE, TRUE, api, unsupported};
 use crate::win::kernel32::folders::{Chars, read_name as read_file_name};
 use crate::win::kernel32::path::{PathError, resolve};
 use crate::host::{Create, OpenHow, StorageError};
@@ -273,7 +273,7 @@ fn read_name(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, addr: u32) -> R
 ///
 /// # 契約
 /// - 拒む: NULL とパスを含む名前 (`C:\Windows\system32\` の下の表に無い DLL を除く)、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL) は `Unsupported`
-/// - 後: `C:\Windows\system32\` の下の表に無い DLL は NULL と ERROR_MOD_NOT_FOUND。読み込んだゲストの DLL と実行ファイルはその基底、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows)
+/// - 後: `C:\Windows\system32\` の下の表に無い DLL は NULL と ERROR_MOD_NOT_FOUND。読み込んだゲストの DLL と実行ファイルはその基底、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを [`Dll::error_after_load`] にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
@@ -455,7 +455,7 @@ fn guest_module(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, wanted: &str
 ///
 /// # 契約
 /// - 拒む: NULL とパスを含む名前、読み込んでいないゲストの DLL (実行ファイルと同じ所の DLL)、API の集まりの名前で読み込んでいない表の無い行き先 (combase) は `Unsupported`
-/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、API の集まりの名前で読み込んだ表の無い行き先は読み込んだ数を一つ増やして同じハンドル (最後のエラーは変えない) @test(sake::guests apisetcom::the_default_host_matches_windows)、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows)
+/// - 後: 読み込んだゲストの DLL と実行ファイルはその基底、API の集まりの名前で読み込んだ表の無い行き先は読み込んだ数を一つ増やして同じハンドル (最後のエラーは変えない) @test(sake::guests apisetcom::the_default_host_matches_windows)、表の DLL (読み込んだクラスだけの DLL が一緒に読み込んだ DLL も) は読み込んだ数を一つ増やしてハンドル (読み込んでいなかったなら最後のエラーを 0 にする)、どちらでもなければ NULL と ERROR_MOD_NOT_FOUND。他の成功は最後のエラーを変えない @test(sake::guests dynamic::the_default_host_matches_windows) @test(sake::guests wtsnotif::the_default_host_matches_windows) @test(sake::guests loadex::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — ページを置くか最後のエラーを書く途中で止まる
 ///
@@ -501,8 +501,8 @@ fn load(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, name: u32, chars: Ch
     let fresh = count_load(ctx.dll_mut(), api, &stem, Some(named_path(&text)))?;
     let handle = needs::table_handle(ctx, &stem)?.ok_or(state("読み込んだ表の DLL のハンドルが無い"))?;
     if fresh {
-        // Windows は読み込んでいない DLL を読み込むと最後のエラーを 0 にする。
-        ctx.set_last_error(WinError::SUCCESS)?;
+        // 表の無いクラスだけの DLL は最後のエラーを 0 にする (guest/richedit.golden)。
+        ctx.set_last_error(Dll::named(&stem).map_or(WinError::SUCCESS, Dll::error_after_load))?;
     }
     Ok(Reply::Return(handle))
 }

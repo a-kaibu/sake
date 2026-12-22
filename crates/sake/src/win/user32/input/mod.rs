@@ -17,6 +17,8 @@ pub mod scans;
 pub(crate) mod buttons;
 pub(crate) mod capture;
 pub(in crate::win::user32) mod focus;
+pub(in crate::win::user32) mod foreground;
+mod steps;
 pub(crate) mod track;
 mod under;
 
@@ -24,8 +26,9 @@ use crate::win::cases::User32Case;
 use kome::ThreadId;
 
 use self::activation::Activation;
+pub use self::steps::{Raise, activation_steps, deactivation_steps};
 use self::keys::{Keys, VK_CONTROL, VK_LBUTTON, VK_MBUTTON, VK_MENU, VK_PACKET, VK_RBUTTON, VK_SHIFT, VK_F10};
-use super::seq::{Check, Effect, Send, Param, Step, WindowPos};
+use super::seq::{Effect, Step};
 use super::{Hwnd, Message, Point, TickCount};
 use crate::end::End;
 use crate::host::{Button, InputEvent, Scan, Vk};
@@ -180,7 +183,7 @@ impl Desktop {
     /// ウィンドウを忘れる。
     ///
     /// # 契約
-    /// - 後: Z 順から外し、活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
+    /// - 後: Z 順から外し、前面へ来る途中か活性か最後に活性だった印か離れの追跡か届けていない離れかマウスの捕まえがそのウィンドウなら消す @test(the_gui_scenario_matches_windows)
     /// - 変える: self.activation, self.last_active, self.zorder, self.tracking, self.leaving, self.capture
     pub fn forget(&mut self, hwnd: Hwnd) {
         self.zorder.retain(|entry| *entry != hwnd);
@@ -196,6 +199,7 @@ impl Desktop {
         if self.activation.active() == Some(hwnd) {
             self.activation.deactivate();
         }
+        self.activation.withdraw(hwnd);
         if self.last_active == Some(hwnd) {
             self.last_active = None;
         }
@@ -561,60 +565,6 @@ fn key(user: &mut User, env: &mut Env<'_>, vk: Vk, scan: Scan, down: bool, packe
     queue_input(user, env, focus, (message, u32::from(generic.0), lparam), Kind::Key { side, down, packet })
 }
 
-/// 活性化の変化 (Z 順の WINDOWPOS)。
-///
-/// # 契約
-/// - 後: Z 順の変化の WINDOWPOS の段の引数
-///
-/// 篩型で絞らない: 番号や語はどの値でも (表を引くか写すだけ)
-#[flux_rs::spec(fn(Hwnd, [i32; 4], u32) -> Param)]
-const fn zorder_pos(hwnd: Hwnd, rect: [i32; 4], flags: u32) -> Param {
-    Param::Pos(WindowPos { hwnd, after: 0, rect, flags })
-}
-
-/// `hwnd` を活性にする段 (他のアプリか別のスレッドから戻る。Windows 実機の SetForegroundWindow)。
-///
-/// # 契約
-/// - 拒む: ウィンドウが無ければ内部の不変条件の違反
-/// - 後: WM_WINDOWPOSCHANGING・活性にする・WM_WINDOWPOSCHANGED・WM_ACTIVATEAPP・WM_NCACTIVATE・WM_ACTIVATE・フォーカス・並べ直しの、Windows と同じ順の段 @test(the_gui_scenario_matches_windows)
-/// - 失敗: 何も変えない @test(the_gui_scenario_matches_windows)
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(&User, Hwnd, u32) -> Result<Vec<Step>, End>)]
-pub fn activation_steps(user: &User, hwnd: Hwnd, previous_thread: u32) -> Result<Vec<Step>, End> {
-    let window = user.window(hwnd.0).ok_or(state("活性にするウィンドウが無い"))?;
-    let rect = window.window;
-    let size = [rect.left, rect.top, rect.right.wrapping_sub(rect.left), rect.bottom.wrapping_sub(rect.top)];
-    let send = |message, wparam, lparam| Step::Send(Send { hwnd, message, wparam, lparam, check: Check::Nothing });
-    Ok(vec![
-        send(WM_WINDOWPOSCHANGING, Param::Value(0), zorder_pos(hwnd, [0; 4], SWP_ZORDER)),
-        Step::Effect(Effect::Activate(hwnd)),
-        send(WM_WINDOWPOSCHANGED, Param::Value(0), zorder_pos(hwnd, size, SWP_ZORDER_CHANGED)),
-        send(WM_ACTIVATEAPP, Param::Value(1), Param::Value(previous_thread)),
-        send(WM_NCACTIVATE, Param::Value(1), Param::Value(0)),
-        send(WM_ACTIVATE, Param::Value(1), Param::Value(0)),
-        Step::FocusIfNone(hwnd),
-        Step::Effect(Effect::Arranged),
-    ])
-}
-
-/// `hwnd` を非活性にする段 (他のアプリか別のスレッド `next_thread` へ移る)。
-///
-/// # 契約
-/// - 後: WM_NCACTIVATE (0 は扱わない)・WM_ACTIVATE・WM_ACTIVATEAPP・フォーカスを外すの、Windows と同じ順の段 @test(the_gui_scenario_matches_windows)
-#[must_use]
-///
-/// 篩型で絞らない: 切れ端はどの長さでも (読み書きするだけ)
-#[flux_rs::spec(fn(Hwnd, u32) -> Vec<Step>)]
-pub fn deactivation_steps(hwnd: Hwnd, next_thread: u32) -> Vec<Step> {
-    vec![
-        Step::Send(Send { hwnd, message: WM_NCACTIVATE, wparam: Param::Value(0), lparam: Param::Value(0), check: Check::ZeroUnsupported(User32Case::NcActivateRefused) }),
-        Step::Send(Send::values(hwnd, WM_ACTIVATE, 0, 0)),
-        Step::Send(Send::values(hwnd, WM_ACTIVATEAPP, 0, next_thread)),
-        Step::Unfocus,
-    ]
-}
-
 /// ホストのウィンドウのフォーカスが変わった: 他のアプリへ移る・戻る。
 ///
 /// # 契約
@@ -627,13 +577,16 @@ fn host_focus(user: &mut User, env: &mut Env<'_>, focused: bool) -> Result<(), E
     if user.desktop.activation.focused() == focused {
         return Ok(());
     }
+    if user.desktop.activation.coming().is_some() {
+        return Err(unsupported(INPUT, User32Case::ForegroundComing));
+    }
     user.desktop.activation.set_focused(focused);
     if focused {
         let Some(hwnd) = user.desktop.last_active.take().filter(|hwnd| user.window(hwnd.0).is_some_and(|window| window.visible)) else {
             return Ok(());
         };
         user.desktop.activation.activate(hwnd);
-        let steps = activation_steps(user, hwnd, OTHER_APP_THREAD)?;
+        let steps = activation_steps(user, hwnd, OTHER_APP_THREAD, Raise::Moved)?;
         deliver(user, env, hwnd, steps)
     } else {
         let Some(hwnd) = user.desktop.activation.active() else { return Ok(()) };
@@ -740,6 +693,10 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
             }
         }
         Effect::Activate(hwnd) => {
+            // 前面へ来る途中で壊されたウィンドウは活性にならない。
+            if !user.windows.contains_key(&hwnd) {
+                return Ok(());
+            }
             user.desktop.activation.activate(hwnd);
             user.raise(hwnd);
         }

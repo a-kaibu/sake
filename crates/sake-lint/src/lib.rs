@@ -47,6 +47,7 @@ mod listed;
 mod outputs;
 mod leftovers;
 mod child_handles;
+mod disk_changes;
 mod child_uses;
 mod owned;
 mod owners;

@@ -34,6 +34,7 @@ mod lazy;
 mod lift;
 #[cfg(test)]
 mod missed;
+mod mmx;
 #[cfg(test)]
 mod rewrite;
 #[cfg(test)]

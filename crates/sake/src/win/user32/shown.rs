@@ -39,14 +39,14 @@ pub(super) const fn shown_behind(focused: bool, active: Active) -> bool {
 /// 今のプロセスが WS_VISIBLE で作るウィンドウの見せ方が測った組か ([`shown_behind`])。
 ///
 /// # 契約
-/// - 後: ホストのフォーカスと、活性のウィンドウ (無い・他のプロセスの前面でないもの・他) で決めた答え @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
+/// - 後: ホストのフォーカスがあり前面へ来る途中のウィンドウが無いかと、活性のウィンドウ (無い・他のプロセスの前面でないもの・他) で決めた答え @test(sake::guests createvis::the_default_host_matches_windows) @test(sake::guests fgchain::the_default_host_matches_windows)
 /// - 変える: なし
 ///
 /// 篩型で絞らない: 整数を受け取らず返さない (状態を読むだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>) -> bool)]
 pub(super) fn visible_shown(ctx: &mut Ctx<'_, '_, User>) -> bool {
     let activation = &ctx.dll().desktop.activation;
-    let (focused, behind, active) = (activation.focused(), activation.behind(), activation.active());
+    let (focused, behind, active) = (activation.focused() && activation.coming().is_none(), activation.behind(), activation.active());
     let process = ctx.core().process;
     let active = match active {
         None => Active::None,

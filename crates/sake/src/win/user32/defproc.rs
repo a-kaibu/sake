@@ -44,7 +44,7 @@ const WM_SETFONT: u32 = 0x0030;
 /// WM_SHOWWINDOW。
 const WM_SHOWWINDOW: u32 = 0x0018;
 /// WM_NCPAINT。
-const WM_NCPAINT: u32 = 0x0085;
+pub(super) const WM_NCPAINT: u32 = 0x0085;
 /// WM_SETTEXT。
 pub(super) const WM_SETTEXT: u32 = 0x000C;
 /// WM_CAPTURECHANGED (マウスの捕まえを失ったウィンドウへ送る)。
@@ -303,11 +303,12 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
             }
             seq::run(ctx, at.thread, vec![Step::Focus(handle)], Done::Value(0))
         }
+        super::across::WM_SYNCPAINT => super::across::sync_paint(ctx, handle, wparam),
         WM_IME_SETCONTEXT => ime_set_context(ctx, handle, wparam),
         WM_CTLCOLORMSGBOX | WM_CTLCOLOREDIT | WM_CTLCOLORLISTBOX | WM_CTLCOLORBTN | super::dialog::own_class::WM_CTLCOLORDLG | WM_CTLCOLORSTATIC => {
             super::dialog::own_class::color_brush(ctx, message, wparam).map(Reply::Return).ok_or(unsupported(API, User32Case::OtherLowMessage))
         }
-        WM_ERASEBKGND => fill_client(ctx, atom, wparam, client_rect.size()),
+        WM_ERASEBKGND => erase_client(ctx, atom, wparam, client_rect.size()),
         // BeginPaint と EndPaint と同じ: 枠を描いていない子なら WM_NCPAINT を、消去を求められていれば WM_ERASEBKGND を送り、更新の領域を空にする。
         WM_PAINT => {
             let mut steps = Vec::new();
@@ -356,23 +357,24 @@ pub(super) fn def_window_proc_a(ctx: &mut Ctx<'_, '_, User>, (hwnd, message, wpa
     }
 }
 
-/// WM_ERASEBKGND の既定の処理: クラス `atom` のブラシがあれば DC `dc` の `size` のクライアントの全体を塗って 1、無ければ何もせず 0
-/// (Windows 実機 guest/showframed.golden・gui.golden)。
+/// WM_ERASEBKGND の既定の処理: クラス `atom` のブラシがあれば DC `dc` でクライアントの全体 (幅と高さ) を塗って 1、無ければ何もせず 0
+/// (Windows 実機 guest/showframed.golden・gui.golden)。システムの色の番号 + 1 のブラシはその色で塗る (guest/othershow.golden の pixel.inside)。
 ///
 /// # 契約
-/// - 拒む: 塗れないブラシか面なら `End`
-/// - 後: 塗って 1 か、何もせず 0 @test(sake::guests showframed::the_default_host_matches_windows) @test(sake::guests gui::the_default_host_matches_windows)
+/// - 拒む: 塗れないブラシか DC なら `End`
+/// - 後: 上の答え @test(sake::guests showframed::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 塗る途中で止まる
 ///
-/// 篩型で絞らない: 番号と大きさはどの値でも (塗るだけ)
+/// 篩型で絞らない: 番号と大きさはどの値でも (表を引いて塗るだけ)
 #[flux_rs::spec(fn(&mut Ctx<User>, u16, u32, (u32, u32)) -> Result<Reply, End>)]
-fn fill_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, (width, height): (u32, u32)) -> Result<Reply, End> {
+fn erase_client(ctx: &mut Ctx<'_, '_, User>, atom: u16, dc: u32, (width, height): (u32, u32)) -> Result<Reply, End> {
     let background = ctx.dll().local.classes.get(&atom).map_or(0, |class| class.background);
     if background == 0 {
         return Ok(Reply::Return(0));
     }
-    super::needs::erase_background(ctx, dc, background, width.cast_signed(), height.cast_signed())?;
+    let brush = super::syscolor::class_brush(background);
+    super::needs::erase_background(ctx, dc, brush, width.cast_signed(), height.cast_signed())?;
     Ok(Reply::Return(TRUE))
 }
 

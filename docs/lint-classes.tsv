@@ -31,6 +31,7 @@ crt-ledger	意味
 ctx-needs	番人	Ctx::whole・view は pub(in crate::win)。規則は needs.rs の外で呼ぶことを止める (Rust の可視性はファイルを選べない)
 ddraw-layout	番人	desc.rs の型が欄を持つ。規則は位置を数で書くことを止める
 deadlines-caught-up	番人	Timekeeper の権利の型。規則は Runtime::advance の外で時刻を進めることを止める
+disk-changes-noted	意味	
 dll-layout	意味	
 doc-paths	体裁	文書の道の古さ (誤りではなく文書の手入れ)
 dup	方針	DRY (こた 2026-11-21)

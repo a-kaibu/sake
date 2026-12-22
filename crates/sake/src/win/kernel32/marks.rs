@@ -12,7 +12,8 @@ use crate::win::Reply;
 use crate::end::End;
 use crate::svc::attributes::{Attributes, Marks, TEMPORARY};
 use crate::win::ctx::Ctx;
-use crate::win::kernel32::Kernel32;
+use crate::win::kernel32::{Kernel32, notify};
+use crate::svc::watches::Kinds;
 
 /// 属性を変える関数。
 pub static APIS: [Api; 1] = [
@@ -45,10 +46,25 @@ fn set_file_attributes_a(ctx: &mut Ctx<'_, '_, Kernel32>, (name, bits): (u32, u3
     };
     match marks_of(kind, bits) {
         Some(marks) => {
-            ctx.parts().1.files.mark(path.folded(), marks);
+            let folded = path.folded();
+            let before = ctx.core().files.marks(&folded).unwrap_or(fresh(kind));
+            let (_, core, env) = ctx.parts();
+            core.files.mark(folded.clone(), marks);
+            notify::changed(core, env, &folded, Kinds::ATTRIBUTES.when(before != marks))?;
             Ok(Reply::Return(TRUE))
         }
         None => ctx.fail(WinError::INVALID_PARAMETER, FALSE),
+    }
+}
+
+/// 種類 `kind` の、覚えていない名前の印 (作った直後の印)。
+///
+/// # 契約
+/// - 後: ファイルなら `FRESH_FILE`、ディレクトリなら `FRESH_DIRECTORY` の印 @kani(set_attributes_by_kind)
+const fn fresh(kind: Kind) -> Marks {
+    match kind {
+        Kind::File => Marks::File(Attributes::FRESH_FILE),
+        Kind::Directory => Marks::Directory(Attributes::FRESH_DIRECTORY),
     }
 }
 
