@@ -204,7 +204,7 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
         let process = ctx.core().process;
         let mut visible_tops = Vec::new();
         for (other, entry) in &ctx.dll().windows {
-            if *other != hwnd && entry.family == super::Family::Top && entry.visible {
+            if *other != hwnd && super::family::listed(entry.family) && entry.visible {
                 visible_tops.push(entry.thread);
             }
         }
@@ -234,7 +234,7 @@ fn hide_steps(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Vec<super::seq:
 /// 隠したウィンドウの破棄を続ける: 持たれるウィンドウがあれば先に壊し (壊し終えるとここへ戻る)、無ければ WM_DESTROY を送る。
 ///
 /// # 契約
-/// - 拒む: 持たれるウィンドウが二つ以上か、見えるか、作成か破棄の途中なら `End`。ウィンドウが無ければ内部の不変条件の違反
+/// - 拒む: 持たれるウィンドウが二つ以上か、見えるか、ポップアップか、作成か破棄の途中なら `End`。ウィンドウが無ければ内部の不変条件の違反
 /// - 後: 持たれるウィンドウがあれば `DestroyedByOwner` にして WM_UAHDESTROYWINDOW を送る答え、無ければ WM_DESTROY を送り、戻れば WM_NCDESTROY へ続ける答え (Windows 実機 guest/ownedwin.golden の owner.first) @test(sake::guests ownedwin::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 持たれるウィンドウを壊し始める途中で止まる
@@ -245,7 +245,7 @@ pub(super) fn destroy_hidden(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, done: u32)
     if let Some(owned) = super::owned::owned_by(ctx.dll(), hwnd) {
         let count = ctx.dll().windows.values().filter(|window| super::family::owner_of(window.family) == Some(hwnd)).count();
         let window = ctx.dll().window(owned.0).ok_or(state("持たれるウィンドウが無い"))?;
-        if count != 1 || window.visible || window.life != Life::Alive {
+        if count != 1 || window.visible || window.style & super::frame::WS_POPUP != 0 || window.life != Life::Alive {
             return Err(unsupported("DestroyWindow", User32Case::DestroyOwnerOfOthers));
         }
         return start_destroy(ctx, owned, Life::DestroyedByOwner, done);

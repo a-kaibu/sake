@@ -41,10 +41,11 @@ fn user_family_points_moved() {
     assert_eq!(got_y, y.wrapping_add(dy));
 }
 
-/// 親と番号の語: 子は親の番号と子の番号、親の無いウィンドウは 0 と 0。持ち主のあるウィンドウは GWL_HWNDPARENT と GW_OWNER だけが持ち主。列挙に現れるのは親の無いウィンドウだけ。
+/// 親と番号の語: 子は親の番号と子の番号、親の無いウィンドウは 0 と 0。持ち主のあるウィンドウは GWL_HWNDPARENT と GW_OWNER が持ち主で、GetParent はポップアップだけが持ち主。列挙に現れるのは親の無いウィンドウだけ。
 #[kani::proof]
 #[kani::unwind(1)]
 fn user_family_long_words() {
+    let style: u32 = kani::any();
     let parent = Hwnd(kani::any());
     let id: u32 = kani::any();
     let child = super::super::Family::Child { parent, id };
@@ -55,13 +56,13 @@ fn user_family_long_words() {
     assert_eq!(super::parent_word(top), 0);
     assert_eq!(super::id_word(top), 0);
     assert!(super::listed(top));
-    assert_eq!(super::get_parent_word(child), parent.0);
+    assert_eq!(super::get_parent_word(child, style), parent.0);
     assert_eq!(super::owner_of(child), None);
-    assert_eq!(super::get_parent_word(top), 0);
+    assert_eq!(super::get_parent_word(top, style), 0);
     assert_eq!(super::owner_of(top), None);
     let owned = super::super::Family::Owned { owner: parent };
     assert_eq!(super::parent_word(owned), parent.0);
-    assert_eq!(super::get_parent_word(owned), 0);
+    assert_eq!(super::get_parent_word(owned, style), if style & 0x8000_0000 == 0 { 0 } else { parent.0 });
     assert_eq!(super::owner_of(owned), Some(parent));
     assert_eq!(super::id_word(owned), 0);
     assert!(super::listed(owned));
@@ -102,9 +103,12 @@ fn user_family_shown_step() {
     use super::{Shown, shown_step};
     use super::super::Family;
     let parent = Hwnd(kani::any());
-    let child = kani::any();
-    let family = if child { Family::Child { parent, id: kani::any() } } else if kani::any() { Family::Top } else { Family::Owned { owner: parent } };
+    let family = match kani::any::<u8>() {
+        0 => Family::Top,
+        1 => Family::Owned { owner: parent },
+        _ => Family::Child { parent, id: kani::any() },
+    };
     assert_eq!(shown_step(None), Shown::No);
     assert_eq!(shown_step(Some((false, family))), Shown::No);
-    assert_eq!(shown_step(Some((true, family))), if child { Shown::Up(parent) } else { Shown::Yes });
+    assert_eq!(shown_step(Some((true, family))), if super::listed(family) { Shown::Yes } else { Shown::Up(parent) });
 }

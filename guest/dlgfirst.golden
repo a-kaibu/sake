@@ -1,0 +1,28 @@
+dlgfirst: start
+font.added=0x00000001
+riched32=0x00000001
+FRAMEDLG:
+  uistate.entered=0x000004d2
+  after=0x00000000
+BUTTONDLG:
+  uistate.entered=0x000004d2
+  after=0x00000000
+IMAGEDLG:
+  uistate.entered=0x000004d2
+  after=0x00000000
+LABELDLG:
+  uistate.entered=0x000004d2
+  after=0x00000000
+ETCHEDDLG:
+  uistate.entered=0x000004d2
+  after=0x00000000
+READDLG:
+  uistate.entered=0x000004d2
+  after=0x00000000
+LINEDLG:
+  screen=0x000004d2
+  size=0x00000000
+  uistate.entered=0x000004d2
+  after=0x00000000
+size.again=0x000004d2
+dlgfirst: end

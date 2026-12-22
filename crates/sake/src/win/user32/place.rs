@@ -437,7 +437,7 @@ const fn iconic_answer(style: u32) -> u32 {
 
 /// # 契約
 /// - 拒む: kome の失敗なら `End`
-/// - 後: 子はその親、親の無いウィンドウは (持ち主があっても) NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows)
+/// - 後: 子はその親、持ち主のあるポップアップは持ち主、他は NULL (最後のエラーは変えない)。無いウィンドウは ERROR_INVALID_WINDOW_HANDLE で NULL @test(sake::guests dialog::the_default_host_matches_windows) @test(sake::guests dlgowner::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 最後のエラーを書く途中で止まる
 ///
@@ -445,7 +445,7 @@ const fn iconic_answer(style: u32) -> u32 {
 #[flux_rs::spec(fn(&mut Ctx<User>, (u32,)) -> Result<Reply, End>)]
 fn get_parent(ctx: &mut Ctx<'_, '_, User>, (hwnd,): (u32,)) -> Result<Reply, End> {
     match super::api::window_or_fail(ctx, hwnd, 0)? {
-        Ok(window) => Ok(Reply::Return(super::family::get_parent_word(window.family))),
+        Ok(window) => Ok(Reply::Return(super::family::get_parent_word(window.family, window.style))),
         Err(reply) => Ok(reply),
     }
 }
@@ -510,7 +510,7 @@ pub(in crate::win::user32) enum Hiding {
 fn hide(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd) -> Result<Reply, End> {
     let at = ctx.at();
     let window = ctx.dll().window(hwnd.0).ok_or(crate::win::state("確かめたウィンドウが無い"))?;
-    let lone_top = matches!(window.family, super::Family::Top) && super::owned::owned_by(ctx.dll(), hwnd).is_none() && super::family::first_leaf(ctx.dll(), hwnd).is_none();
+    let lone_top = super::family::parent_word(window.family) == 0 && super::family::first_leaf(ctx.dll(), hwnd).is_none() && !super::family::owns(ctx.dll(), hwnd);
     let desktop = &ctx.dll().desktop;
     let active_behind = desktop.active == Some(hwnd) && desktop.behind;
     let case = hide_case(lone_top, window.visible, active_behind).map_err(|case| unsupported("SetWindowPos", case))?;

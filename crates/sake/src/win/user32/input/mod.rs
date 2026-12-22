@@ -708,6 +708,11 @@ pub fn apply(user: &mut User, env: &mut Env<'_>, effect: Effect) -> Result<(), E
                 window.ex_style = value;
             }
         }
+        Effect::Disabled { hwnd, disabled } => {
+            if let Some(window) = user.windows.get_mut(&hwnd) {
+                window.style = super::family::disabled_style(window.style, disabled);
+            }
+        }
     }
     Ok(())
 }
