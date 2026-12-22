@@ -521,10 +521,11 @@ jobs:
   wasm:
     # Chrome で動かす製品 (sake-node の wasm32) を、配る設定のまま作る。他のジョブはこの機械の sake だけを作るので、wasm32 の
     # コンパイラだけが止まる計算 (PR 222 のアルファの試験の表) を見つけられない。最適化の設定が違うと止まる形が変わるので、
-    # 途中結果は引き継がず、外の crate だけを rust-cache から戻す。
+    # 途中結果は引き継がず、外の crate だけを rust-cache から戻す。main の push でも走らせる: 別々に緑だった PR の合わさりを確かめ、
+    # rust-cache を残すのも main の run だけ。
     name: wasm
     needs: scope
-    if: github.event.action != 'closed' && needs.scope.outputs.ready == 'true' && needs.scope.outputs.wasm == 'true'
+    if: github.event.action != 'closed' && (needs.scope.outputs.ready == 'true' || github.event_name == 'push') && needs.scope.outputs.wasm == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

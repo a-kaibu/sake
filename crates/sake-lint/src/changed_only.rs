@@ -38,6 +38,8 @@ const AFFECTED: &str = "scripts/ci/affected.py";
 const CHECK_BASE: &str = "scripts/ci/check-base.sh";
 /// scope の答えで走るジョブ。
 const CHOSEN: [&str; 7] = ["windows", "trials", "oracle", "bench", "kani", "flux", "wasm"];
+/// Chrome で動かす製品は main の push でも作る。
+const WASM_ON_PUSH: &str = "(needs.scope.outputs.ready == 'true' || github.event_name == 'push')";
 /// Chrome で動かす製品を配る設定で作る段。
 const WASM: &str = "        run: cargo build -p sake-node --target wasm32-unknown-unknown --release --locked\n";
 /// ジョブの中で変えた所だけを選ぶ検査: (ジョブ, 走らせる段, 選ぶ台本, 選ぶ呼び出し)。
@@ -152,8 +154,8 @@ fn in_order(body: &str, steps: &[&str]) -> bool {
 /// 変えた所だけを走らせる CI と、毎朝の全件の約束。
 pub fn changed_only(repo: &Repo, report: &mut Report) {
     let ci = repo.text(CI);
-    if !job(ci, "wasm").contains(WASM) {
-        report.add(CI, 1, "Chrome で動かす製品 (sake-node の wasm32) を配る設定で作らない (wasm32 のコンパイラだけが止まる計算を、PR が見つけない)");
+    if [WASM, WASM_ON_PUSH].iter().any(|part| !job(ci, "wasm").contains(part)) {
+        report.add(CI, 1, "Chrome で動かす製品 (sake-node の wasm32) を、PR と main の push で配る設定で作らない (wasm32 のコンパイラだけが止まる計算を見つけない)");
     }
     if !job(ci, "scope").contains(ANSWER) {
         report.add(CI, 1, "scope が affected.py の失敗を段の失敗にしない (答えが空のまま成功すると、後のジョブが黙って飛ぶ)");
@@ -271,6 +273,7 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(CI, |text| text.replace(ANSWER, "          python3 -B scripts/ci/affected.py jobs \"$CHECK_BASE\" | tee jobs.txt\n")),
         |repo| repo.edit(CI, |text| text.replace(" && needs.scope.outputs.windows == 'true'", "")),
         |repo| in_job(repo, "wasm", " --release --locked", " --locked"),
+        |repo| in_job(repo, "wasm", " || github.event_name == 'push'", ""),
         |repo| repo.edit(AFFECTED, |text| text.replace("        \"wasm\": ", "        \"node\": ")),
         |repo| repo.edit(CI, |text| text.replace("      flux: ${{ steps.jobs.outputs.flux }}\n", "")),
         |repo| repo.edit(AFFECTED, |text| text.replace("        \"kani\": ", "        \"proofs\": ")),
