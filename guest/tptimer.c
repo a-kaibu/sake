@@ -348,6 +348,7 @@ static void bad_wait(void) {
 }
 
 __declspec(noreturn) void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     start();
     timing();
     overlapping();

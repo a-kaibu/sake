@@ -292,6 +292,7 @@ static void null_apart(void) {
 }
 
 __declspec(noreturn) void entry(void) {
+    out = GetStdHandle(STD_OUTPUT_HANDLE);
     start();
     trying();
     pool = CreateThreadpool(NULL);
