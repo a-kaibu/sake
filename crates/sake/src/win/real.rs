@@ -208,7 +208,7 @@ impl Real {
     /// `exponent` 乗。倍精度で計算して丸める。
     ///
     /// # 契約
-    /// - 後: `self` の `exponent` 乗に最も近い数 @test(sake::guests d2dmath::the_default_host_matches_windows)
+    /// - 後: `self` の `exponent` 乗に最も近い数 @test(sake::guests d2dmath::the_default_host_matches_windows) @test(sake::guests gdipgrad::the_default_host_matches_windows)
     pub(in crate::win) fn power(self, exponent: Real) -> Real {
         Double::of(self).power(Double::of(exponent)).real()
     }
@@ -325,4 +325,4 @@ mod proofs;
 #[cfg(test)]
 mod tests;
 
-pub(in crate::win) use self::double::{Double, bell, heading};
+pub(in crate::win) use self::double::{Double, bell, heading, light, shown};

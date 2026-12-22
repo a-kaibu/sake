@@ -94,6 +94,30 @@ pub(in crate::win) fn heading(across: Real, down: Real) -> Real {
     (from_x87(angle) * HALF_TURN / PI).real()
 }
 
+/// 明るさ `value` (0 から 255) の光の強さ (0 から 255)。
+///
+/// # 契約
+/// - 後: 255 に対する割合を 2.2 乗した強さ @test(sake::guests gdipgrad::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 明るさはどの値でも
+#[flux_rs::spec(fn(u8) -> Real)]
+pub(in crate::win) fn light(value: u8) -> Real {
+    Double((255.0 * libm::pow(f64::from(value) / 255.0, 2.2)).to_bits()).real()
+}
+
+/// 1023 段の光の強さ `step` の明るさ (0 から 255)。
+///
+/// # 契約
+/// - 後: 1023 に対する割合の 2.2 乗根を四捨五入した明るさ。1023 からは 255 @test(sake::guests gdipgrad::the_default_host_matches_windows)
+///
+/// 篩型で絞らない: 段はどの値でも
+#[flux_rs::spec(fn(u16) -> u8)]
+pub(in crate::win) fn shown(step: u16) -> u8 {
+    let bright = Double((255.0 * libm::pow(f64::from(step) / 1023.0, 1.0 / 2.2)).to_bits()).real();
+    let [low, ..] = bright.to_int().min(255).to_le_bytes();
+    low
+}
+
 /// 釣鐘の片側の、0 から 255 までの `step` 番目の高さ (0 から 1)。
 ///
 /// 正規分布を -2σ から 2σ まで積んだ量を 0 から 1 に伸ばし、65536 分の 1 の単位にした表。前の半分は切り捨て、後の半分は前の半分を裏返す。

@@ -12,17 +12,17 @@ use crate::win::gdiplus::status::Status;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Line {
     /// 色の変わる長方形 (x, y, 幅, 高さ)。
-    pub(super) rect: [Real; 4],
+    pub(in crate::win::gdiplus) rect: [Real; 4],
     /// 長方形から塗る面への変換。
-    pub(super) matrix: Matrix,
+    pub(in crate::win::gdiplus) matrix: Matrix,
     /// 始めと終わりの色 (ARGB)。
-    pub(super) colors: [u32; 2],
+    pub(in crate::win::gdiplus) colors: [u32; 2],
     /// GdipSetLineGammaCorrection が渡した BOOL のまま。
-    pub(super) gamma: u32,
+    pub(in crate::win::gdiplus) gamma: u32,
     /// 長方形の外の塗り方 (`GpWrapMode`)。
-    pub(super) wrap: u32,
+    pub(in crate::win::gdiplus) wrap: u32,
     /// 混ぜ方。
-    pub(super) blend: Blend,
+    pub(in crate::win::gdiplus) blend: Blend,
 }
 
 /// 長方形の外を塗らない塗り方 (WrapModeClamp)。線のグラデーションには使えない。

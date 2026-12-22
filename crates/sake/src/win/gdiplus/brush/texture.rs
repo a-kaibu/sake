@@ -47,11 +47,11 @@ const CLAMP: u32 = 4;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::win) struct Texture {
     /// 筆の持つ絵。
-    pub(super) image: Image,
+    pub(in crate::win::gdiplus) image: Image,
     /// 塗り方の番号 (`GpWrapMode`)。
-    wrap: u32,
+    pub(in crate::win::gdiplus) wrap: u32,
     /// 筆から塗る面への行列。
-    matrix: Matrix,
+    pub(in crate::win::gdiplus) matrix: Matrix,
 }
 
 impl Turning for Texture {
