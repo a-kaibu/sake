@@ -59,6 +59,10 @@
   音量を変えると、値が同じでも線 1 から 6 の知らせが何周も届き、数と順は音の装置の側の都合で変わる (sake は知らせるミキサーの値の変更を止める)
 - mixerGetControlDetailsA は MIXER_OBJECTF_HMIXER を付けても付けなくても同じ値を返す
 
+## 序数 (guest/dsoundord.golden、808、2026-12-21、体験版 113f)
+
+- 序数 1 は DirectSoundCreate、2 は DirectSoundEnumerateA、11 は DirectSoundCreate8。
+
 ## 装置の GUID・一次バッファの旗 (guest/dsdesc.golden、体験版 4907)
 
 - 序数 1 は DirectSoundCreate、序数 2 は DirectSoundEnumerateA。

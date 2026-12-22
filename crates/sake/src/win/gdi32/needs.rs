@@ -54,12 +54,11 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
     ctx.view().user32.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?.layout().ok_or(state("ウィンドウの面の大きさ"))
 }
 
-/// ウィンドウ `hwnd` の面の `range` のバイト。まだ描いていない面は 0。子のウィンドウの面は一番上の親の面の一部
-/// ([`Place`])。
+/// ウィンドウ `hwnd` の面の `range` のバイト。まだ描いていない面は 0。子のウィンドウの面は一番上の親の面の一部。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無ければ `End` (内部の不変条件の違反)
-/// - 後: 面の範囲のバイトの写し (面の外は 0) @test(sake::gui gui::the_gui_scenario_matches_windows)
+/// - 後: 面の範囲のバイトの写し (面の外は 0)。子はいちばん上の親の面の中の写し @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: なし
 /// - 失敗: 何も変えない
 ///
@@ -67,25 +66,19 @@ pub(super) fn window_layout(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd) -> Result<Layout
 #[flux_rs::spec(fn(&Ctx<Gdi>, Hwnd, Range<usize>) -> Result<Vec<u8>, End>)]
 pub(super) fn read_window(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize>) -> Result<Vec<u8>, End> {
     let user = &ctx.view().user32;
-    let place = Place::of(user, hwnd)?;
-    let surface = &user.window(place.root.0).ok_or(state("DC のウィンドウが無い"))?.surface;
-    if place.root == hwnd {
-        return Ok(surface.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec));
+    let window = user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
+    if let Some(shared) = user.shared(hwnd) {
+        let root = user.window(shared.root.0).ok_or(state("子の親の面が無い"))?;
+        return Ok(shared.lift(&root.surface).get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec));
     }
-    let mut bytes = vec![0; range.len()];
-    for piece in place.pieces(range) {
-        if let (Some(to), Some(from)) = (bytes.get_mut(piece.own), surface.get(piece.root)) {
-            to.copy_from_slice(from);
-        }
-    }
-    Ok(bytes)
+    Ok(window.surface.get(range.clone()).map_or_else(|| vec![0; range.len()], <[u8]>::to_vec))
 }
 
 /// ウィンドウ `hwnd` の面の `range` へ `bytes` を書き、面を持つウィンドウに描いた印を付ける。
 ///
 /// # 契約
 /// - 拒む: ウィンドウが無いか、`range` が面の外なら `End`
-/// - 後: 面の `range` が `bytes` で、面に描いた印を付けた。子のウィンドウなら一番上の親の面の、子の置かれた所 (親の面の外は捨てる) @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: 面の `range` が `bytes` で、面に描いた印を付けた。子はいちばん上の親の面の中の写しに書いて戻す @test(sake::gui gui::the_gui_scenario_matches_windows) @test(sake::guests dxmenu::the_default_host_matches_windows) @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 面を伸ばした後で止まる
 /// - 順序: 面を伸ばしてから書き、描いた印を付ける
@@ -94,26 +87,25 @@ pub(super) fn read_window(ctx: &Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize
 #[flux_rs::spec(fn(&mut Ctx<Gdi>, Hwnd, Range<usize>, &[u8]) -> Result<(), End>)]
 pub(super) fn write_window(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<usize>, bytes: &[u8]) -> Result<(), End> {
     let (win, _) = ctx.whole();
-    let place = Place::of(&win.user32, hwnd)?;
-    let window = win.user32.windows.get_mut(&place.root).ok_or(state("DC のウィンドウが無い"))?;
-    window.surface.resize(place.len, 0);
-    if place.root == hwnd {
-        window.surface.get_mut(range).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
-    } else {
-        for piece in place.pieces(range) {
-            if let (Some(to), Some(from)) = (window.surface.get_mut(piece.root), bytes.get(piece.own)) {
-                to.copy_from_slice(from);
-            }
-        }
+    if let Some(shared) = win.user32.shared(hwnd) {
+        let root = win.user32.windows.get_mut(&shared.root).ok_or(state("子の親の面が無い"))?;
+        let mut pixels = shared.lift(&root.surface);
+        pixels.get_mut(range).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
+        shared.lower(&mut root.surface, &pixels);
+        root.drawn = true;
+        return Ok(());
     }
+    let window = win.user32.windows.get_mut(&hwnd).ok_or(state("DC のウィンドウが無い"))?;
+    window.surface.resize(crate::guest::host_len(window.layout().ok_or(state("ウィンドウの面の大きさ"))?.bytes()), 0);
+    window.surface.get_mut(range).ok_or(state("面の外の帯"))?.copy_from_slice(bytes);
     window.drawn = true;
     Ok(())
 }
 
-/// 親の無いウィンドウ `hwnd` の面を `draw` で書き換え、書けた (真を返した) ときだけ描いた印を付ける。
+/// ウィンドウ `hwnd` の面を `draw` で書き換え、書けた (真を返した) ときだけ描いた印を付ける。
 ///
 /// # 契約
-/// - 後: 親の無いウィンドウで `draw` が真なら描いた印を付けて真、それ以外は偽 @test(sake::guests gdistretch::the_default_host_matches_windows)
+/// - 後: ウィンドウがあり `draw` が真なら描いた印を付けて真、それ以外は偽。子はいちばん上の親の面の中の写しに書いて戻す @test(sake::guests gdistretch::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 何も変えない
 ///
@@ -121,8 +113,15 @@ pub(super) fn write_window(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, range: Range<
 #[flux_rs::spec(fn<F>(&mut Ctx<Gdi>, Hwnd, F) -> bool)]
 pub(super) fn try_draw_window<F: FnOnce(&mut Vec<u8>) -> bool>(ctx: &mut Ctx<'_, '_, Gdi>, hwnd: Hwnd, draw: F) -> bool {
     let (win, _) = ctx.whole();
-    if !Place::of(&win.user32, hwnd).is_ok_and(|place| place.root == hwnd) {
-        return false;
+    if let Some(shared) = win.user32.shared(hwnd) {
+        let Some(root) = win.user32.windows.get_mut(&shared.root) else { return false };
+        let mut pixels = shared.lift(&root.surface);
+        if !draw(&mut pixels) {
+            return false;
+        }
+        shared.lower(&mut root.surface, &pixels);
+        root.drawn = true;
+        return true;
     }
     let Some(window) = win.user32.windows.get_mut(&hwnd) else { return false };
     if !draw(&mut window.surface) {
@@ -130,92 +129,6 @@ pub(super) fn try_draw_window<F: FnOnce(&mut Vec<u8>) -> bool>(ctx: &mut Ctx<'_,
     }
     window.drawn = true;
     true
-}
-
-/// ウィンドウの面の置き場所: 子のウィンドウは自分の面を持たず、一番上の親のクライアントの面の一部を面とする
-/// (Windows の画面と同じく、親の DC から子の画素が読める。guest/dxmenu.golden の pixels)。
-struct Place {
-    /// 面を持つウィンドウ (一番上の親)。
-    root: Hwnd,
-    /// 親の面のバイト数。
-    len: usize,
-    /// 親の面の一行のバイト数。
-    root_stride: usize,
-    /// 子の面の一行のバイト数。
-    stride: usize,
-    /// 子の左上の、親の面での列 (バイト) と行。
-    at: (i64, i64),
-}
-
-/// 子の面の一行の中の続きと、それの親の面での場所。
-struct Piece {
-    /// 親の面のバイトの範囲。
-    root: Range<usize>,
-    /// 求めた範囲の先頭から数えたバイトの範囲。
-    own: Range<usize>,
-}
-
-impl Place {
-    /// ウィンドウ `hwnd` の面の置き場所。
-    ///
-    /// # 契約
-    /// - 拒む: ウィンドウか親が無いか、クライアントの大きさが無ければ `End` (内部の不変条件の違反)
-    /// - 後: 一番上の親と、その面の中の子の左上 @test(sake::guests dxmenu::the_default_host_matches_windows)
-    fn of(user: &crate::win::user32::User, hwnd: Hwnd) -> Result<Place, End> {
-        let window = user.window(hwnd.0).ok_or(state("DC のウィンドウが無い"))?;
-        let root = user.root_of(hwnd);
-        let top = user.window(root.0).ok_or(state("子の親が無い"))?;
-        let layout = window.layout().ok_or(state("ウィンドウの面の大きさ"))?;
-        let below = top.layout().ok_or(state("ウィンドウの面の大きさ"))?;
-        let column = i64::from(window.client.left).saturating_sub(i64::from(top.client.left)).saturating_mul(4);
-        let row = i64::from(window.client.top).saturating_sub(i64::from(top.client.top));
-        Ok(Place { root, len: crate::guest::host_len(below.bytes()), root_stride: crate::guest::host_len(below.stride()), stride: crate::guest::host_len(layout.stride()), at: (column, row) })
-    }
-
-    /// 子の面のバイトの範囲 `range` を行ごとに分け、親の面の中にある所だけを、その場所と組にする。
-    ///
-    /// # 契約
-    /// - 後: 範囲の行の順の、親の面の行の中の続き。親の面の外は含まない @test(sake::guests dxmenu::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 範囲はどの値でも (溢れは飽和し、親の面の外として捨てる)
-    #[flux_rs::spec(fn(&Self, Range<usize>) -> Vec<Piece>)]
-    fn pieces(&self, range: Range<usize>) -> Vec<Piece> {
-        let mut pieces = Vec::new();
-        let mut from = range.start;
-        while from < range.end {
-            let row = from.checked_div(self.stride).unwrap_or(0);
-            let start = row.saturating_mul(self.stride);
-            let to = start.saturating_add(self.stride).min(range.end).max(from.saturating_add(1));
-            if let Some(piece) = self.piece(row, from.saturating_sub(start)..to.saturating_sub(start), from.saturating_sub(range.start)) {
-                pieces.push(piece);
-            }
-            from = to;
-        }
-        pieces
-    }
-
-    /// 子の行 `row` の列 `columns` (バイト) の、親の面の中の続き。`own` は求めた範囲の先頭からの `columns` の始まりの位置。
-    ///
-    /// # 契約
-    /// - 拒む: 親の面の行の外だけなら `None`
-    /// - 後: 親の面の行に収まる所の場所の組 @test(sake::guests dxmenu::the_default_host_matches_windows)
-    ///
-    /// 篩型で絞らない: 番号はどの値でも (収まらなければ断る)
-    #[flux_rs::spec(fn(&Self, usize, Range<usize>, usize) -> Option<Piece>)]
-    fn piece(&self, row: usize, columns: Range<usize>, own: usize) -> Option<Piece> {
-        let signed = |value: usize| i64::try_from(value).ok();
-        let line = usize::try_from(signed(row)?.checked_add(self.at.1)?).ok()?.checked_mul(self.root_stride)?;
-        let left = signed(columns.start)?.checked_add(self.at.0)?;
-        let start = left.max(0);
-        let end = signed(columns.end)?.checked_add(self.at.0)?.min(signed(self.root_stride)?);
-        if start >= end || line >= self.len {
-            return None;
-        }
-        let cut = usize::try_from(start.checked_sub(left)?).ok()?;
-        let (start, end) = (usize::try_from(start).ok()?, usize::try_from(end).ok()?);
-        let first = own.checked_add(cut)?;
-        Some(Piece { root: line.checked_add(start)?..line.checked_add(end)?, own: first..first.checked_add(end.checked_sub(start)?)? })
-    }
 }
 
 /// ファイルのフォントの関数 `api` の名前の引数 `name` (`chars` の文字) を読み、kernel32 の今のディレクトリから記憶域の道筋にする。

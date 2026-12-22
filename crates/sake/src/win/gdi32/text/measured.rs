@@ -5,9 +5,43 @@
 //! (build/dxfont.rs)。字の形は持たないので、描く関数と文字の幅を問う関数はこの表を使わない。
 
 use crate::run::CodePage;
+use crate::end::End;
+use crate::win::Reply;
+use crate::win::api::unsupported;
+use crate::win::cases::Gdi32Case;
+use crate::win::ctx::Ctx;
 use crate::win::gdi32::Gdi;
 
 use super::font::Font;
+
+/// DC に選んだフォントの、測った答え (今の ANSI コードページの Windows のもの)。
+///
+/// # 契約
+/// - 拒む: [`Gdi::measured_font`] の拒むものなら `None`
+/// - 後: 測ったフォントの答え @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
+#[flux_rs::spec(fn(&Ctx<Gdi>, u32) -> Option<&MeasuredFont>)]
+pub(super) fn measured_of(ctx: &Ctx<'_, '_, Gdi>, dc: u32) -> Option<&'static MeasuredFont> {
+    ctx.dll().measured_font(dc, ctx.core().code_page)
+}
+
+/// GetFontLanguageInfo: 選んだフォントの、文字の並べ替えや合成の要る性質の印。
+///
+/// # 契約
+/// - 拒む: DC でないか、測っていないフォントなら `Unsupported`
+/// - 後: 測ったフォントの印。最後のエラーは変えない @test(sake::guests dxfont::the_default_host_matches_windows) @test(sake::guests dxfont_matches_japanese_windows)
+/// - 変える: なし
+/// - 失敗: 何も変えない
+///
+/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
+#[flux_rs::spec(fn(&mut Ctx<Gdi>, (u32,)) -> Result<Reply, End>)]
+pub(super) fn get_font_language_info(ctx: &mut Ctx<'_, '_, Gdi>, (dc,): (u32,)) -> Result<Reply, End> {
+    const API: &str = "GetFontLanguageInfo";
+    let font = measured_of(ctx, dc).ok_or(unsupported(API, Gdi32Case::UnmeasuredLanguageInfo))?;
+    Ok(Reply::Return(font.language))
+}
 
 #[cfg(kani)]
 mod proofs;

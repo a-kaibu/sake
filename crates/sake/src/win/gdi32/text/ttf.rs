@@ -74,6 +74,7 @@ impl Clone for Ttf {
 }
 
 /// ビッグエンディアンの読み出し。
+#[derive(Clone, Copy)]
 pub(super) struct Reader<'a> {
     /// 読むバイト列。
     pub(super) bytes: &'a [u8],
@@ -138,6 +139,18 @@ impl Tables<'_> {
             }
         }
         None
+    }
+
+    /// 指定したタグの表の、ファイルの頭からの位置。
+    ///
+    /// # 契約
+    /// - 拒む: 指定したタグの表がなければ `None`
+    /// - 後: 一覧で最初にタグの合う表の位置 @test(the_linear_sizes_are_read)
+    ///
+    /// 篩型で絞らない: タグはどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, [u8; 4]) -> Option<usize>)]
+    pub(super) fn position(&self, tag: [u8; 4]) -> Option<usize> {
+        self.entries.iter().find(|entry| entry.0 == tag).map(|entry| entry.1)
     }
 }
 

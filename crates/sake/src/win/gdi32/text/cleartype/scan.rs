@@ -34,7 +34,7 @@ pub(in crate::win::gdi32::text) struct Point {
 type At = (Units, Units);
 
 /// 灯りの範囲: 列 `start` から `end` の前まで。
-pub(super) type Span = (i64, i64);
+pub(in crate::win::gdi32::text) type Span = (i64, i64);
 
 /// 細い所で欠ける標本の補い方 (SCANTYPE の値)。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -385,7 +385,7 @@ impl Walk {
 
 /// 走査変換の途中: 行ごとの交わりと、歩いている輪郭の頂点。
 #[derive(Default)]
-pub(super) struct Scan {
+pub(in crate::win::gdi32::text) struct Scan {
     /// 行ごとの列の交わり。
     rows: Lines,
     /// 列ごとの行の交わり。
@@ -509,7 +509,7 @@ impl Scan {
     ///
     /// 篩型で絞らない: 切れ端はどの長さでも (たどるだけ)
     #[flux_rs::spec(fn(&mut Self, &[Point]) -> Option<()>)]
-    pub(super) fn contour(&mut self, points: &[Point]) -> Option<()> {
+    pub(in crate::win::gdi32::text) fn contour(&mut self, points: &[Point]) -> Option<()> {
         let at = |point: &Point| (Wrapping(point.x), Wrapping(point.y));
         let (Some((last, fore)), true) = (points.split_last(), points.len() > 1) else { return Some(()) };
         let before = fore.last()?;
@@ -557,7 +557,7 @@ impl Scan {
     ///
     /// 篩型で絞らない: 番号は写すだけ
     #[flux_rs::spec(fn(&Self, Dropout) -> Option<Vec<(i64, Vec<(i64, i64)>)>>)]
-    pub(super) fn spans(&self, dropout: Dropout) -> Option<Vec<(i64, Vec<Span>)>> {
+    pub(in crate::win::gdi32::text) fn spans(&self, dropout: Dropout) -> Option<Vec<(i64, Vec<Span>)>> {
         let pairs = self.rows.pairs()?;
         let mut lit: BTreeMap<i64, Vec<Span>> = pairs.iter().map(|(row, spans)| (*row, spans.iter().copied().filter(|(start, end)| start < end).collect())).collect();
         match dropout {
@@ -572,7 +572,7 @@ impl Scan {
     /// # 契約
     /// - 前: `pairs` は行の交わりの組、`lit` は行ごとの灯り
     /// - 拒む: 灯り始めと灯り終えの数が合わない列があれば `None`
-    /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くものごとに、番号の一つ前の標本を灯した。行を先に番号の順で、列は後に上から順に調べ、足した標本も灯りとして見る @test(a_thin_stroke_keeps_a_sample)
+    /// - 後: 始めと終わりが同じ番号の組のうち、両側のどちらの標本も灯っておらず、前後の行 (列) のどちらへも輪郭が続くものごとに、番号の一つ前の標本を灯した。行を先に番号の順で、列は後に上から順に調べ、足した標本も灯りとして見る @test(a_thin_stroke_keeps_a_sample) @test(the_upper_of_two_thin_strokes_is_kept)
     /// - 変える: lit
     ///
     /// 篩型で絞らない: 番号は比べるだけ

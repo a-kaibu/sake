@@ -67,6 +67,19 @@ pub(in crate::win) struct Layout {
     pub(in crate::win) bits_len: u32,
 }
 
+impl Layout {
+    /// 色表のバイト数。
+    ///
+    /// # 契約
+    /// - 後: 項目の数 × 項目のバイト数 (あふれは飽和) @test(sake::guests imagelist::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: 大きさは `header_of` が作ったもの (掛けるだけ)
+    #[flux_rs::spec(fn(&Self) -> u32)]
+    pub(in crate::win) const fn palette_bytes(&self) -> u32 {
+        self.palette_len.saturating_mul(self.entry)
+    }
+}
+
 /// 見出しの読み方の結果。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::win) enum Header {

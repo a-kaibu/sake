@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::win::kernel32::affinity::Placement;
 use crate::win::kernel32::priority::Priority;
 
 /// 一つのスレッドの記録。スレッドが終わっても、ハンドルが残る間は終了コードを答える。
@@ -20,6 +21,8 @@ struct Record<T, O> {
     code: Option<u32>,
     /// 開いているハンドルの数。
     handles: u32,
+    /// 走らせる CPU。スレッドが終わっても、ハンドルが残る間は答える (guest/idealproc.golden の `ended.ask`)。
+    placement: Placement,
     /// 優先度 (終わった後もハンドルが残る間は答える)。
     priority: Priority,
 }
@@ -76,13 +79,13 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 前: `id` は [`Records::mint`] が渡した ID @caller
-    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、優先度 0 @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、走らせる CPU は [`Placement::START`]、優先度 0 @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&mut Self, u32, T, O))]
     pub(super) fn open(&mut self, id: u32, thread: T, exit: O) {
-        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, priority: Priority::Normal });
+        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, placement: Placement::START, priority: Priority::Normal });
     }
 
     /// 作りかけで取りやめた (記録を置く前に終わらせた) スレッドを覚える。その終了の知らせは捨てる。
@@ -137,6 +140,19 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     #[flux_rs::spec(fn(&Self, u32) -> Result<Option<u32>, NotRecorded>)]
     pub(super) fn code(&self, id: u32) -> Result<Option<u32>, NotRecorded> {
         self.by_id.get(&id).map(|record| record.code).ok_or(NotRecorded)
+    }
+
+    /// `id` のスレッドを走らせる CPU (終わったスレッドも、記録がある間は答える)。
+    ///
+    /// # 契約
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: 記録があれば走らせる CPU、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.by_id
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut Placement>)]
+    pub(super) fn placement(&mut self, id: u32) -> Option<&mut Placement> {
+        self.by_id.get_mut(&id).map(|record| &mut record.placement)
     }
 
     /// `id` の優先度。
@@ -341,6 +357,7 @@ mod tests {
                     }
                 }
                 for (&id, entry) in &model {
+                    prop_assert_eq!(records.placement(id).is_some(), entry.present);
                     prop_assert_eq!(records.priority(id), entry.present.then_some(entry.priority));
                     prop_assert_eq!(records.exit(id), entry.present.then_some(id));
                     prop_assert_eq!(records.code(id).ok(), entry.present.then_some(entry.code));

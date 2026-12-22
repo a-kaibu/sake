@@ -1,7 +1,12 @@
 //! システムのフォントの純な関数の証明。
 
-use super::{Choice, ppem};
+use super::{Choice, Step, Pitch, ppem};
 use crate::run::CodePage;
+
+/// 二つのコードページのどちらか。
+const fn code_page(japanese: bool) -> CodePage {
+    if japanese { CodePage::Japanese } else { CodePage::Western }
+}
 
 /// 任意の高さと行の形で、負の高さはその大きさ、正の高さは行 = em の面でだけその大きさ、0 は断ること。
 #[kani::proof]
@@ -42,15 +47,16 @@ fn gdi_system_scaled() {
     }
 }
 
-/// 任意の PANOSE と等幅の印で、(2, 11) だけが答え (等幅 0x36・可変 0x27) を持つこと。
+/// 任意の PANOSE と等幅の印で、(2, 11) だけが答え (等幅 0x36・可変は 932 で 0x37、1252 で 0x27) を持つこと。
 #[kani::proof]
 #[kani::unwind(1)]
 fn gdi_system_pitch_and_family() {
     let panose = super::Panose { family: kani::any(), serif: kani::any() };
     let fixed: bool = kani::any();
-    let got = super::pitch_and_family(panose, fixed);
+    let japanese: bool = kani::any();
+    let got = super::pitch_and_family(panose, fixed, code_page(japanese));
     if panose.family == 2 && panose.serif == 11 {
-        assert_eq!(got, Some(if fixed { 0x36 } else { 0x27 }));
+        assert_eq!(got, Some(if fixed { 0x36 } else if japanese { 0x37 } else { 0x27 }));
     } else if panose.family == 2 && panose.serif == 0 && fixed {
         assert_eq!(got, Some(0x06));
     } else {
@@ -60,7 +66,7 @@ fn gdi_system_pitch_and_family() {
 
 /// 任意のコードページ。
 fn any_code_page() -> CodePage {
-    if kani::any() { CodePage::Japanese } else { CodePage::Western }
+    code_page(kani::any())
 }
 
 /// ダイアログの文字集合が、932 なら 0x80、1252 なら 0 であること。
@@ -81,18 +87,6 @@ fn gdi_system_charset() {
     assert_eq!(super::charset(asked, page), want);
 }
 
-/// 任意の形の値で、932 の族 0x20 だけが 0x30 になり、下の 4 ビットは変わらないこと。
-#[kani::proof]
-#[kani::unwind(1)]
-fn gdi_system_pitch_on() {
-    let shape: u8 = kani::any();
-    let page = any_code_page();
-    let got = super::pitch_on(shape, page);
-    assert_eq!(got & 0x0F, shape & 0x0F);
-    let family = if matches!(page, CodePage::Japanese) && shape >> 4 == 2 { 3 } else { shape >> 4 };
-    assert_eq!(got >> 4, family);
-}
-
 /// 任意の文字の範囲とコードページで、最初が 0 で最後が 0xFF 以上のときだけ 0・0xFF・既定の文字 (932 は 0xA5、1252 は 1)・2 を答えること。
 #[kani::proof]
 #[kani::unwind(5)]
@@ -107,18 +101,33 @@ fn gdi_system_chars() {
     }
 }
 
-/// 任意の文字の範囲と文字集合で、SHIFTJIS_CHARSET と最初が 0 か 0x20 のときだけ (最初, 最後, 0xFF65, 区切り) を答えること。
+/// 任意の文字の範囲と文字集合で、ANSI_CHARSET か SHIFTJIS_CHARSET で最初が 0 か (932 で) 0x20 のときだけ (最初, 最後, コードページの既定の文字, 区切り) を答えること。
 #[kani::proof]
 #[kani::unwind(9)]
 fn gdi_system_wide_chars() {
     let range = super::CharRange { first: kani::any(), last: kani::any() };
     let charset: u8 = kani::any();
-    let got = super::wide_chars(range, charset);
-    match (charset, range.first) {
-        (0x80, 0) => assert_eq!(got, Some([0, range.last, 0xFF65, 2])),
-        (0x80, 0x20) => assert_eq!(got, Some([0x20, range.last, 0xFF65, 0x20])),
+    let code_page = code_page(kani::any());
+    let got = super::wide_chars(range, charset, code_page);
+    match (charset, range.first, code_page) {
+        (0 | 0x80, 0, CodePage::Japanese) => assert_eq!(got, Some([0, range.last, 0xFF65, 2])),
+        (0 | 0x80, 0, CodePage::Western) => assert_eq!(got, Some([0, range.last, 1, 2])),
+        (0 | 0x80, 0x20, CodePage::Japanese) => assert_eq!(got, Some([0x20, range.last, 0xFF65, 0x20])),
         _ => assert_eq!(got, None),
     }
+}
+
+/// 任意の面とグリフの性質と大きさで、等幅の面の奇数の大きさの全角だけが半角の 2 倍、可変の幅の面は比例し始める大きさより小さいときだけ像か命令の幅であること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_system_step() {
+    let ppem: u32 = kani::any();
+    let full: bool = kani::any();
+    let want = if full && ppem % 2 != 0 { Step::Halves } else { Step::Scaled };
+    assert_eq!(super::step(Pitch::Fixed { full }, ppem), want);
+    let linear: u8 = kani::any();
+    let want = if u32::from(linear) > ppem { Step::Designed } else { Step::Scaled };
+    assert_eq!(super::step(Pitch::Variable { linear }, ppem), want);
 }
 
 /// 任意の太さで、550 までは面のまま、600 からは太字を合成し、間は断ること。

@@ -64,8 +64,9 @@ pub(crate) fn api_rows(code: &str) -> Vec<(String, &str)> {
 pub(crate) fn api_ledger(repo: &Repo, report: &mut Report) {
     let mut table = BTreeSet::new();
     let sources: Vec<(&str, &str)> = repo.under(WIN_DIR, ".rs").collect();
-    // 関数の表の行 (`api!(...)`) と、COM の仮想関数の表の実装した方法の行 (`Slot::Api(api!(...))`)。
-    let rows = sources.iter().flat_map(|(_, text)| text.lines()).filter(|line| line.trim_start().trim_start_matches("Slot::Api(").starts_with("api!("));
+    // 関数の表の行 (`api!(...)`)、一行の表 (`static APIS: [Api; 1] = [api!(...)];`)、COM の仮想関数の表の実装した方法の行
+    // (`Slot::Api(api!(...))`)。行の初めだけを見ると、一行の表の関数が台帳から漏れても気づかない。
+    let rows = sources.iter().flat_map(|(_, text)| text.lines()).filter(|line| line.contains("api!(") && !line.trim_start().starts_with("//"));
     for line in rows {
         for (module, name) in api_rows(line) {
             // 継承した COM のメソッドは複数の仮想関数表に載る。通常の import は一意。
@@ -171,6 +172,7 @@ pub(crate) const RULE: Rule = Rule {
     check: api_ledger,
     breaks: &[
         |repo| repo.append(API_RS, "\napi!(User32, \"PtInRect\", pt_in_rect),\n"),
+        |repo| repo.append(API_RS, "\npub static ONE: [Api; 1] = [api!(User32, \"UnlistedCall\", unlisted_call)];\n"),
         |repo| repo.edit(APIS_TOML, |text| {
             let last = text.rsplit_once("[[api]]").map_or("", |(_, entry)| entry);
             format!("{text}\n[[api]]{last}")
@@ -178,8 +180,8 @@ pub(crate) const RULE: Rule = Rule {
         |repo| repo.edit(APIS_TOML, |text| text.replacen("name = \"SetEvent\"", "name = \"ResetEvent\"", 1)),
         |repo| repo.edit("crates/sake/src/win/kernel32/file.rs", |text| text.replacen("Kernel32Case::OverlappedGiven", "Kernel32Case::UnknownOverlapped", 1)),
         |repo| repo.edit(KERNEL32_CASES, |text| text.replacen("Kernel32Case, Kernel32 {\n", "Kernel32Case, Kernel32 {\n        Unused = \"使われない使い方\",\n", 1)),
-        // 使う列挙子を台帳のどの関数からも消す (同じ列挙子を使う関数が複数あっても見つける)。
-        |repo| repo.edit(APIS_TOML, |text| text.replace("\"User32Case::SystemMessageToOtherProcess\", ", "").replace(", \"User32Case::SystemMessageToOtherProcess\"", "")),
+        // 使う列挙子を台帳のどの関数からも消す (同じ列挙子を使う関数が複数あっても、並びの書き方が違っても見つける)。
+        |repo| repo.edit(APIS_TOML, |text| text.replace("User32Case::SystemMessageToOtherProcess", "User32Case::Broadcast")),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("unsupported = [", "unsupported = [\"Kernel32Case::NoLongerStopped\", ", 1)),
         |repo| repo.edit(APIS_TOML, |text| text.replacen("contract = \"", "contract = \" \"\n# ", 1)),
         // 名前に `_` のある DLL (ws2_32) の表の行も読む。

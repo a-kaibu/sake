@@ -292,7 +292,7 @@ pub(crate) fn returned(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, retrieve: 
                     let hwnd = Hwnd(entry.message.hwnd);
                     // 活性のウィンドウの子の上で押すと、活性化を問う (活性のウィンドウそのものでは問わない: guest/nchit.golden)。
                     if matches!(entry.kind, Kind::Mouse { button: Some((_, true)), .. }) && ctx.dll().desktop.activation.active() != Some(hwnd) {
-                        let root = ctx.dll().root_of(hwnd);
+                        let root = ctx.dll().root(hwnd).ok_or(state("押したウィンドウの一番上の親が無い"))?;
                         return call(ctx, hwnd, WM_MOUSEACTIVATE, root.0, pointed(&entry, hit), retrieve.at(Stage::Activating { serial, hit }));
                     }
                     set_cursor(ctx, retrieve, &entry, hit)

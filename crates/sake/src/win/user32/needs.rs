@@ -8,7 +8,18 @@ use crate::win::gdi32::surface::Region;
 
 use super::{Hwnd, User};
 
-/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system`。
+/// ウィンドウ `hwnd` の DC の描ける範囲: 子は `system` のうち見えている所 ([`User::child_area`])、他は `system` のまま。
+///
+/// # 契約
+/// - 後: 子なら `system` と見えている所の重なり、他は `system` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+fn drawable(user: &User, hwnd: Hwnd, system: Region) -> Region {
+    match user.child_area(hwnd) {
+        Some(area) => system.intersect(area),
+        None => system,
+    }
+}
+
+/// ウィンドウ `hwnd` へ描く DC を gdi32 に作る。描ける範囲は `system` ([`drawable`] で子の見える所に狭める)。
 ///
 /// # 契約
 /// - 拒む: DC を作れなければ `Limit(Objects)`
@@ -16,6 +27,7 @@ use super::{Hwnd, User};
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 pub(super) fn window_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region) -> Result<Hgdi, End> {
+    let system = drawable(ctx.dll(), hwnd, system);
     let (win, _) = ctx.whole();
     win.gdi32.window_dc(hwnd, system).ok_or(End::Limit(kome::Resource::Objects))
 }
@@ -92,14 +104,15 @@ pub(super) fn discard_dc(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi) {
     win.gdi32.remove(dc);
 }
 
-/// ウィンドウの DC の描ける範囲を `system` にする。
+/// ウィンドウ `hwnd` の DC の描ける範囲を `system` にする ([`drawable`] で子の見える所に狭める)。
 ///
 /// # 契約
 /// - 拒む: そういう DC が無ければ内部の不変条件の違反
 /// - 後: DC の描ける範囲が `system` @test(sake::guests owndc::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
-pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, system: Region) -> Result<(), End> {
+pub(super) fn set_dc_system(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, dc: Hgdi, system: Region) -> Result<(), End> {
+    let system = drawable(ctx.dll(), hwnd, system);
     let (win, _) = ctx.whole();
     win.gdi32.dc_state_mut(dc).ok_or(crate::win::state("ウィンドウの DC が無い"))?.system = Some(system);
     Ok(())
@@ -296,55 +309,56 @@ pub(super) fn ime_detached(ctx: &Ctx<'_, '_, User>, hwnd: Hwnd) -> bool {
     ctx.view().imm32.detached(hwnd)
 }
 
-/// ウィンドウ `hwnd` へ描く、フォント `font` (0 なら作ったときのフォント) を選んだ DC を gdi32 に作る。描ける範囲は `system`。
+/// システムの色の番号 `index` のブラシのハンドル。
 ///
 /// # 契約
-/// - 拒む: DC を作れなければ `Limit(Objects)`
-/// - 後: 新しいウィンドウの DC @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: 番号ごとに同じ、DeleteObject で消えないブラシ @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
-/// - 失敗: 変えうる ctx — gdi32 の状態を借りる途中で止まる
 ///
-/// 篩型で絞らない: フォントのハンドルはどの値でも (選ぶだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, Hwnd, Region, u32) -> Result<Hgdi, End>)]
-pub(super) fn control_dc(ctx: &mut Ctx<'_, '_, User>, hwnd: Hwnd, system: Region, font: u32) -> Result<Hgdi, End> {
-    let dc = window_dc(ctx, hwnd, system)?;
+/// 篩型で絞らない: 番号はどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, u8) -> u32)]
+pub(super) fn system_brush(ctx: &mut Ctx<'_, '_, User>, index: u8) -> u32 {
+    let color = crate::win::gdi32::surface::Rgb::from_colorref(super::syscolor::system_color(index)).unwrap_or(crate::win::gdi32::surface::Rgb { red: 0, green: 0, blue: 0 });
     let (win, _) = ctx.whole();
-    if font != 0 {
-        win.gdi32.dc_state_mut(dc).ok_or(crate::win::state("ウィンドウの DC が無い"))?.font = Hgdi(font);
-    }
-    Ok(dc)
+    win.gdi32.system_brush(index, color).0
 }
 
-/// WM_CTLCOLOR* の既定の処理: DC `dc` の文字と背景の色を替え、背景のシステムの色の消えないブラシを返す。
+/// DC `dc` に WM_SETFONT のフォント `font` を選ぶ (0 は選ばない)。
+///
+/// # 契約
+/// - 後: `font` が 0 でなければ DC のフォントが `font` @test(sake::guests ctlpaint::the_default_host_matches_windows)
+/// - 変える: ctx
+///
+/// 篩型で絞らない: ハンドルはどの値でも (渡すだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, u32))]
+pub(super) fn select_font(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, font: u32) {
+    let (win, _) = ctx.whole();
+    win.gdi32.control_font(dc, font);
+}
+
+/// DC `dc` の文字の色と背景の色 (COLORREF)。
 ///
 /// # 契約
 /// - 拒む: DC でなければ `None`
-/// - 後: 文字の色が `text`、背景の色が `back` で、`back` のブラシのハンドル @test(sake::guests dxmenu::the_default_host_matches_windows)
-/// - 変える: ctx
+/// - 後: 文字の色と背景の色 @test(sake::guests ctlpaint::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: ハンドルはどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&mut Ctx<User>, u32, super::syscolor::Color, super::syscolor::Color) -> Option<u32>)]
-pub(super) fn color_dc(ctx: &mut Ctx<'_, '_, User>, dc: u32, text: super::syscolor::Color, back: super::syscolor::Color) -> Option<u32> {
-    use super::syscolor::rgb;
-    let (win, _) = ctx.whole();
-    let state = win.gdi32.dc_state_mut(Hgdi(dc))?;
-    state.attributes.text = rgb(text).colorref();
-    state.attributes.background = rgb(back).colorref();
-    Some(win.gdi32.system_brush(back.index(), rgb(back)).0)
+#[flux_rs::spec(fn(&Ctx<User>, Hgdi) -> Option<(u32, u32)>)]
+pub(super) fn dc_colors(ctx: &Ctx<'_, '_, User>, dc: Hgdi) -> Option<(u32, u32)> {
+    ctx.view().gdi32.control_colors(dc)
 }
 
-/// DC `dc` の色と、WM_CTLCOLOR* の答えのブラシ `brush` が、既定の処理 ([`color_dc`]) の置くもののままか。
+/// DC `dc` の文字の色と背景の色を替える (COLORREF)。DC でなければ何もしない。
 ///
 /// # 契約
-/// - 拒む: DC が無ければ偽
-/// - 後: 文字の色が `text`、背景の色が `back`、`brush` がその背景の色の消えないブラシなら真 @test(sake::guests dxmenu::the_default_host_matches_windows)
+/// - 後: DC の文字の色が `text`、背景の色が `background` @test(sake::guests ctlpaint::the_default_host_matches_windows)
 /// - 変える: ctx
-#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, Hgdi, super::syscolor::Color, super::syscolor::Color) -> bool)]
-pub(super) fn default_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, brush: Hgdi, text: super::syscolor::Color, back: super::syscolor::Color) -> bool {
-    use super::syscolor::rgb;
+///
+/// 篩型で絞らない: 色はどの値でも (覚えるだけ)
+#[flux_rs::spec(fn(&mut Ctx<User>, Hgdi, u32, u32))]
+pub(super) fn set_dc_colors(ctx: &mut Ctx<'_, '_, User>, dc: Hgdi, text: u32, background: u32) {
     let (win, _) = ctx.whole();
-    let expected = win.gdi32.system_brush(back.index(), rgb(back));
-    win.gdi32.dc_state_mut(dc).is_some_and(|state| state.attributes.text == rgb(text).colorref() && state.attributes.background == rgb(back).colorref()) && brush == expected
+    win.gdi32.set_control_colors(dc, text, background);
 }
 
 /// DC `dc` の選んだフォントでの、文字列の寸法 ([`crate::win::gdi32::look::text_size`])。

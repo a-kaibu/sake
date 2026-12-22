@@ -210,6 +210,15 @@ pub enum Direction {
     },
 }
 
+/// ローダの錠が空いてから続ける所。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoaderResume {
+    /// 呼ばれた入口から同じ処理をやり直す (錠に入る前に何も変えていない)。
+    Entry,
+    /// FLS の後始末を終えたスレッドを、この終了コードで終える続き。
+    EndThread(u32),
+}
+
 /// スレッドが止まっている理由。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pending {
@@ -227,13 +236,18 @@ pub enum Pending {
         /// 待っているクリティカルセクション。
         cs: u32,
     },
+    /// ローダの錠の待機。
+    Loader {
+        /// 錠が空いてから続ける所。
+        resume: LoaderResume,
+    },
     /// 音の出力装置の通知のスレッドの待機。装置の知らせか次のバッファの返る時刻で解ける。
     Wave,
     /// マルチメディアの時計のスレッドの待機。時計が作られるか次の期限で解ける。
     Timer,
     /// 別のスレッドのウィンドウへ送った SendMessageA の答えの待機 ([`user32::sent`])。受け手が手続きから戻るか終わると解ける。
     Reply,
-    /// MsgWaitForMultipleObjects の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
+    /// MsgWaitForMultipleObjects と WaitMessage の待機 (続きは [`user32::User::msgwaits`])。対象か列の合図か期限で解け、確かめ直す。
     MsgWait,
     /// GetMessageA の待機。列に何か入るか、次のタイマの期限で解け、取り出し直す。
     Message {
@@ -279,6 +293,10 @@ pub enum Whole {
     Profile,
     /// ファイルのフォントの登録 (AddFontResourceExA・AddFontResourceExW、gdi32 の font_reads)。
     FontFile,
+    /// 実行中に読み込むゲストの DLL (LoadLibraryA など、kernel32 の loader)。待ちが解けた後で続きを決める。
+    Library,
+    /// 動画のファイル (mciSendCommandA の MCI_OPEN、winmm の movies)。
+    Movie,
     /// 実行ファイル自身でないファイルの版の情報 (GetFileVersionInfoSizeA など、version の reads)。
     VersionInfo,
     /// 子のプロセスの実行ファイル (CreateProcessA、kernel32 の launches)。
@@ -314,8 +332,6 @@ struct ThreadState {
     pending: Option<(Pending, Frame)>,
     /// 呼び出し中のゲストの手続き (内側が最後)。
     callbacks: Vec<callback::Saved>,
-    /// 動かしてよい CPU のマスク (`SetThreadAffinityMask`。始めはプロセスのマスク)。
-    affinity: u32,
 }
 
 /// 関数の処理の結果。

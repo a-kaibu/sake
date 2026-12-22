@@ -125,6 +125,8 @@ pub enum Then {
     },
     /// EnumFontFamiliesExA の次の書体 ([`crate::win::gdi32::text::fontlist`])。
     Fonts,
+    /// ImageList_Read が IStream::Read を呼んだ続き ([`crate::win::comctl32::imagelist::read_returned`])。
+    ImageListRead(Box<crate::win::comctl32::imagelist::Reading>),
     /// 順に送るメッセージの列の続き ([`crate::win::user32::seq`])。
     Sequence,
     /// メッセージの取り出しの続き (WM_NCHITTEST・WM_SETCURSOR の戻り)。
@@ -138,6 +140,8 @@ pub enum Then {
         /// 呼び終えた後。
         after: After,
     },
+    /// 実行中に読み込むか放すゲストの DLL の DllMain の戻り ([`crate::win::kernel32::dynamic`])。
+    Library,
     /// FLS の後始末の関数を順に呼ぶ ([`crate::win::kernel32::fls`])。
     Fls {
         /// 残りの関数と値。
@@ -240,6 +244,8 @@ pub enum DestroyStep {
     ChildDestroy(u32),
     /// 子を持たない最初の子孫の WM_NCDESTROY。
     ChildNcDestroy,
+    /// 子のコントロールを壊す前の、親への WM_PARENTNOTIFY (WM_DESTROY)。
+    ParentNotify,
 }
 
 /// ゲストの関数の呼び出し。

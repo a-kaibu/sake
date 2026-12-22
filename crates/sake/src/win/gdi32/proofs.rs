@@ -202,6 +202,17 @@ fn gdi_font_name_matches() {
     assert!(!name_matches(Some(known), None));
 }
 
+/// 任意の始まりと数と色表の長さで、色表の中に収まる範囲だけを答えること。
+#[kani::proof]
+#[kani::unwind(1)]
+fn gdi_color_entries() {
+    let (start, count, len): (usize, usize, usize) = (kani::any(), kani::any(), kani::any());
+    match super::api::entries_of(start, count, len) {
+        Some((first, end)) => assert!(first == start && end - first == count && end <= len),
+        None => assert!(start > len || count > len - start),
+    }
+}
+
 /// システムの色のブラシのハンドルは、番号ごとに違い、標準のオブジェクトの範囲の中にある。
 #[kani::proof]
 #[kani::unwind(1)]

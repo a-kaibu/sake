@@ -1,169 +1,248 @@
-//! 埋め込みのビットマップ (EBLC の大きさごとの索引と EBDT の点) の一つの文字の読み出し。OpenType の仕様 (Microsoft Learn の
-//! EBLC・EBDT) に従う。読むのは MS ゴシックの使う形だけで、他の形は `None` で断る: 点は 1 ビット、索引の形式は 2 (同じ寸法の
-//! 続く番号)・3 (続く番号)・4 (まばらな番号)・5 (同じ寸法のまばらな番号)、点の形式は 5 (寸法は索引、行の境は詰める)・7 (寸法は
-//! 点の頭、行の境は詰める)。
+//! 埋め込みビットマップの字 (EBLC・EBDT)。面が大きさ (ppem) ごとに持つ白黒の点の像を読む。
+//!
+//! MS Gothic の仲間は 7 から 22 画素までの像を持ち、Windows はその大きさでは輪郭を走査変換せず、像の点をそのまま文字の色で置く
+//! (Windows 実機 guest/strikes.golden)。表の形は OpenType の仕様 (Microsoft Learn の EBLC と EBDT) に従う: EBLC は大きさごとの
+//! 見出し (BitmapSize、48 バイト) と、グリフの範囲ごとの索引の表 (IndexSubTable)、EBDT は像。
 
 use super::ttf::Reader;
 
-/// BitmapSize の一つの長さ。
-const BITMAP_SIZE: usize = 48;
-/// IndexSubTableArray の一つの長さ。
-const SUBTABLE_ENTRY: usize = 8;
-/// bigGlyphMetrics の長さ。
-const BIG_METRICS: usize = 8;
+/// 像を引けない理由。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StrikeError {
+    /// その大きさの白黒の像が無い。
+    NoStrike,
+    /// その大きさの像はあるが、グリフの像が無い。
+    NoGlyph,
+    /// 表が切れているか、読み方を持たない形の像。
+    Unreadable,
+}
 
-/// 一つの文字のビットマップ。
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Bitmap {
-    /// 幅 (画素)。
+/// 一つのグリフの像。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Dots {
+    /// 横の点の数。
     pub width: u8,
-    /// 左端の、ペンからの列 (horiBearingX)。
+    /// 縦の点の数。
+    pub height: u8,
+    /// ペンの位置から像の左端まで (horiBearingX)。
     pub left: i8,
-    /// 上端の、基線からの高さ (horiBearingY)。
-    pub above: i8,
+    /// 基準の線から像の上端まで (horiBearingY、上が正)。
+    pub top: i8,
     /// 送り幅 (horiAdvance)。
     pub advance: u8,
-    /// 点 (上の行から、行の左から、`width` ごとに行)。
-    pub dots: Vec<bool>,
+    /// 点の並び (行の間を詰めたビットの列、上の行の左から、上位のビットから)。
+    bits: Vec<u8>,
 }
 
-/// 索引の指す、一つの文字の点の場所。
-enum Place {
-    /// 寸法は索引にある。
-    Shared {
-        /// bigGlyphMetrics の EBLC の中の位置。
-        metrics: usize,
-        /// 点の EBDT の中の位置。
-        dots: usize,
-    },
-    /// EBDT の中の始めと終わり。
-    Range(usize, usize),
-}
-
-/// EBLC の位置 `at` の u32 を位置にしたもの。
-///
-/// # 契約
-/// - 拒む: 読めなければ `None`
-/// - 後: 値 @test(every_menu_letter_matches_the_other_reader)
-///
-/// 篩型で絞らない: 位置はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Reader, usize) -> Option<usize>)]
-fn offset(eblc: &Reader<'_>, at: usize) -> Option<usize> {
-    usize::try_from(eblc.u32(at)?).ok()
-}
-
-/// EBLC の `size` 番目の大きさの索引で、グリフ `glyph` を含む副表の (最初の番号, 副表の位置)。
-///
-/// # 契約
-/// - 拒む: 点が 1 ビットでないか、横に並べる印が無いか、読めないか、どの副表の範囲にも無ければ `None`
-/// - 後: 表の順で最初の、範囲に `glyph` を含む副表 @test(every_menu_letter_matches_the_other_reader)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Reader, usize, u16) -> Option<(u16, usize)>)]
-fn subtable(eblc: &Reader<'_>, size: usize, glyph: u16) -> Option<(u16, usize)> {
-    /// BitmapSize の flags の HORIZONTAL_METRICS。
-    const HORIZONTAL: u8 = 1;
-    let record = size.checked_mul(BITMAP_SIZE)?.checked_add(8)?;
-    let (depth, flags) = (*eblc.bytes.get(record.checked_add(46)?)?, *eblc.bytes.get(record.checked_add(47)?)?);
-    if depth != 1 || flags & HORIZONTAL == 0 {
-        return None;
-    }
-    let array = offset(eblc, record)?;
-    let count = offset(eblc, record.checked_add(8)?)?;
-    for index in 0..count {
-        let entry = index.checked_mul(SUBTABLE_ENTRY)?.checked_add(array)?;
-        let (first, last) = (eblc.u16(entry)?, eblc.u16(entry.checked_add(2)?)?);
-        if (first..=last).contains(&glyph) {
-            return Some((first, array.checked_add(offset(eblc, entry.checked_add(4)?)?)?));
+impl Dots {
+    /// 像の (`x`, `y`) の点が灯っているか。
+    ///
+    /// # 契約
+    /// - 後: 像の中で、行の間を詰めたビットの列の y × 幅 + x 番目が 1 なら真、像の外は偽 @kani(gdi_strike_bit_place) @test(the_strike_dots_are_read_like_the_font_tables)
+    ///
+    /// 篩型で絞らない: 位置はどの値でも (外は偽)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, u8, u8) -> bool)]
+    pub fn lit(&self, x: u8, y: u8) -> bool {
+        if x >= self.width || y >= self.height {
+            return false;
         }
-    }
-    None
-}
-
-/// 位置 `table` の副表 (最初の番号 `first`) での、グリフ `glyph` の点の場所。
-///
-/// # 契約
-/// - 拒む: 読めないか、モジュールの説明に無い形式の組か、まばらな番号に無ければ `None`
-/// - 後: 索引の指す場所 @test(every_menu_letter_matches_the_other_reader)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Reader, u16, usize, u16) -> Option<Place>)]
-fn place(eblc: &Reader<'_>, first: u16, table: usize, glyph: u16) -> Option<Place> {
-    let forms = (eblc.u16(table)?, eblc.u16(table.checked_add(2)?)?);
-    let data = offset(eblc, table.checked_add(4)?)?;
-    let body = table.checked_add(8)?;
-    let nth = usize::from(glyph.checked_sub(first)?);
-    let shared = |nth: usize| {
-        let dots = offset(eblc, body)?.checked_mul(nth)?.checked_add(data)?;
-        Some(Place::Shared { metrics: body.checked_add(4)?, dots })
-    };
-    let range = |from: usize, to: usize| {
-        let at = |place: usize| data.checked_add(usize::from(eblc.u16(place)?));
-        Some(Place::Range(at(from)?, at(to)?))
-    };
-    match forms {
-        (2, 5) => shared(nth),
-        (3, 7) => {
-            let from = nth.checked_mul(2)?.checked_add(body)?;
-            range(from, from.checked_add(2)?)
-        }
-        (4, 7) => {
-            let pairs = body.checked_add(4)?;
-            for index in 0..offset(eblc, body)? {
-                let pair = index.checked_mul(4)?.checked_add(pairs)?;
-                if eblc.u16(pair)? == glyph {
-                    return range(pair.checked_add(2)?, pair.checked_add(6)?);
-                }
-            }
-            None
-        }
-        (5, 5) => {
-            let count = body.checked_add(4)?.checked_add(BIG_METRICS)?;
-            let listed = count.checked_add(4)?;
-            for index in 0..offset(eblc, count)? {
-                if eblc.u16(index.checked_mul(2)?.checked_add(listed)?)? == glyph {
-                    return shared(index);
-                }
-            }
-            None
-        }
-        _ => None,
+        let (byte, mask) = bit_place(self.width, x, y);
+        self.bits.get(byte).is_some_and(|bits| bits & mask != 0)
     }
 }
 
-/// 寸法 `metrics` (bigGlyphMetrics) と、詰めた 1 ビットの点 `packed` から作ったビットマップ。
+/// 幅 `width` の像の (`x`, `y`) の点の、行の間を詰めたビットの列での (バイトの番号、そのバイトの中の印)。
 ///
 /// # 契約
-/// - 拒む: 寸法の長さが違うか、点が足りなければ `None`
-/// - 後: 高さ・幅・horiBearingX・horiBearingY・horiAdvance の寸法と、行の境を詰めた上位のビットからの点 @test(the_dots_are_packed_across_rows)
+/// - 後: y × 幅 + x を 8 で割った商と、上位から余りの番号の一つのビット @kani(gdi_strike_bit_place)
+///
+/// 篩型で絞らない: 位置はどの値でも (255 × 255 + 255 は 32 ビットに収まる)
+#[must_use]
+#[flux_rs::spec(fn(u8, u8, u8) -> (usize, u8))]
+pub fn bit_place(width: u8, x: u8, y: u8) -> (usize, u8) {
+    let [width, x, y] = [width, x, y].map(usize::from);
+    let at = y.wrapping_mul(width).wrapping_add(x);
+    (at >> 3, 0x80 >> (at & 7))
+}
+
+/// 面の埋め込みビットマップの表 (無い面は空)。TrueType の集まりの面は同じ表を指すことが多い。
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Strikes {
+    /// EBLC (像の場所)。
+    pub places: Vec<u8>,
+    /// EBDT (像)。
+    pub images: Vec<u8>,
+}
+
+/// BitmapSize の長さ。
+const SIZE_LEN: usize = 48;
+/// EBLC の見出しの長さ。
+const HEADER_LEN: usize = 8;
+/// bigGlyphMetrics の長さ。
+const METRICS_LEN: usize = 8;
+
+/// 像の寸法 (bigGlyphMetrics の横書きの欄)。
+///
+/// # 契約
+/// - 拒む: 8 バイトを読めなければ `None`
+/// - 後: 高さ・幅・horiBearingX・horiBearingY・horiAdvance の順に読んだ、点の無い像 @test(the_strike_dots_are_read_like_the_font_tables)
 ///
 /// 篩型で絞らない: 切れ端はどの長さでも (読むだけ)
-#[flux_rs::spec(fn(&[u8], &[u8]) -> Option<Bitmap>)]
-fn unpacked(metrics: &[u8], packed: &[u8]) -> Option<Bitmap> {
-    let [height, width, left, above, advance, _, _, _]: [u8; BIG_METRICS] = metrics.try_into().ok()?;
-    let count = usize::from(height).checked_mul(usize::from(width))?;
-    let dots: Vec<bool> = packed.iter().flat_map(|byte| (0..8u32).map(move |bit| byte.rotate_left(bit) & 0x80 != 0)).take(count).collect();
-    (dots.len() == count).then_some(Bitmap { width, left: i8::from_be_bytes([left]), above: i8::from_be_bytes([above]), advance, dots })
+#[flux_rs::spec(fn(&[u8], usize) -> Option<Dots>)]
+fn big_metrics(bytes: &[u8], at: usize) -> Option<Dots> {
+    let &[height, width, left, top, advance, _, _, _] = bytes.get(at..at.checked_add(METRICS_LEN)?)?.first_chunk::<METRICS_LEN>()?;
+    Some(Dots { width, height, left: left.cast_signed(), top: top.cast_signed(), advance, bits: Vec::new() })
 }
 
-/// EBLC の `size` 番目の大きさの、グリフ `glyph` のビットマップ。
-///
-/// # 契約
-/// - 拒む: その大きさに無いグリフか、モジュールの説明に無い形か、読めない表なら `None`
-/// - 後: 索引の指すビットマップ @test(every_menu_letter_matches_the_other_reader)
-///
-/// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-#[flux_rs::spec(fn(&Reader, &Reader, usize, u16) -> Option<Bitmap>)]
-pub(super) fn bitmap(eblc: &Reader<'_>, ebdt: &Reader<'_>, size: usize, glyph: u16) -> Option<Bitmap> {
-    let (first, table) = subtable(eblc, size, glyph)?;
-    match place(eblc, first, table, glyph)? {
-        Place::Shared { metrics, dots } => unpacked(eblc.bytes.get(metrics..metrics.checked_add(BIG_METRICS)?)?, ebdt.bytes.get(dots..)?),
-        Place::Range(from, to) => {
-            let (metrics, dots) = ebdt.bytes.get(from..to)?.split_at_checked(BIG_METRICS)?;
-            unpacked(metrics, dots)
+/// グリフの像の、EBDT の中の場所。
+struct Place {
+    /// EBDT の頭からの位置。
+    offset: usize,
+    /// 全てのグリフに共通の寸法 (像に寸法を書かない形式 5)。書く形式 7 は `None`。
+    shared: Option<Dots>,
+}
+
+/// 索引でグリフを探した答え。
+enum Found {
+    /// 像の場所。
+    At(Place),
+    /// 索引に無いか、像の長さが 0。
+    Nothing,
+}
+
+impl Strikes {
+    /// 大きさ `ppem` のグリフ `glyph` の像。
+    ///
+    /// # 契約
+    /// - 拒む: 縦横が `ppem` の白黒 (1 ビット) の見出しが無ければ `NoStrike`、索引に無いグリフは `NoGlyph`、表が切れているか、索引の形式が 2 から 5 と
+    ///   像の形式が 5 (共通の寸法) と 7 (像ごとの大きい寸法) の組でなければ `Unreadable`
+    /// - 後: 像の寸法と点 @test(the_strike_dots_are_read_like_the_font_tables)
+    ///
+    /// 篩型で絞らない: 大きさと番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32, u16) -> Result<Dots, StrikeError>)]
+    pub fn dots(&self, ppem: u32, glyph: u16) -> Result<Dots, StrikeError> {
+        let size = self.size(ppem).ok_or(StrikeError::NoStrike)?;
+        match self.place(size, glyph).ok_or(StrikeError::Unreadable)? {
+            Found::At(place) => self.image(place).ok_or(StrikeError::Unreadable),
+            Found::Nothing => Err(StrikeError::NoGlyph),
         }
+    }
+
+    /// 大きさ `ppem` の見出しの位置。
+    ///
+    /// # 契約
+    /// - 拒む: 縦横が `ppem` で白黒の見出しが無ければ `None`
+    /// - 後: 最初に合う BitmapSize の位置 @test(the_strike_dots_are_read_like_the_font_tables)
+    ///
+    /// 篩型で絞らない: 大きさはどの値でも (比べるだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<usize>)]
+    fn size(&self, ppem: u32) -> Option<usize> {
+        let table = Reader { bytes: &self.places };
+        let count = usize::try_from(table.u32(4)?).ok()?;
+        for index in 0..count {
+            let at = index.checked_mul(SIZE_LEN)?.checked_add(HEADER_LEN)?;
+            let &[across, down, depth] = self.places.get(at.checked_add(44)?..at.checked_add(47)?)?.first_chunk::<3>()?;
+            if u32::from(across) == ppem && u32::from(down) == ppem && depth == 1 {
+                return Some(at);
+            }
+        }
+        None
+    }
+
+    /// 見出し `size` の中のグリフ `glyph` の像の場所 (無いグリフは [`Found::Nothing`])。
+    ///
+    /// # 契約
+    /// - 拒む: 表が切れているか、索引と像の形式を読めなければ `None`
+    /// - 後: グリフを含む索引の表の指す場所。どの索引にも無いか、像の長さが 0 なら [`Found::Nothing`] @test(the_strike_dots_are_read_like_the_font_tables)
+    ///
+    /// 篩型で絞らない: 位置と番号はどの値でも (表の外は `None`)
+    #[flux_rs::spec(fn(&Self, usize, u16) -> Option<Found>)]
+    fn place(&self, size: usize, glyph: u16) -> Option<Found> {
+        let table = Reader { bytes: &self.places };
+        let array = usize::try_from(table.u32(size)?).ok()?;
+        let count = usize::try_from(table.u32(size.checked_add(8)?)?).ok()?;
+        for index in 0..count {
+            let entry = array.checked_add(index.checked_mul(8)?)?;
+            let first = table.u16(entry)?;
+            if glyph < first || glyph > table.u16(entry.checked_add(2)?)? {
+                continue;
+            }
+            let header = array.checked_add(usize::try_from(table.u32(entry.checked_add(4)?)?).ok()?)?;
+            let within = usize::from(glyph.checked_sub(first)?);
+            if let Found::At(place) = self.indexed(header, within, glyph)? {
+                return Some(Found::At(place));
+            }
+        }
+        Some(Found::Nothing)
+    }
+
+    /// 索引の表 `header` の、範囲の `within` 番目のグリフ `glyph` の像の場所。
+    ///
+    /// # 契約
+    /// - 拒む: 表が切れているか、索引の形式 (2・5 は像の形式 5、3・4 は像の形式 7) を読めなければ `None`
+    /// - 後: 形式 2 と 3 は番号の順、形式 4 と 5 は番号の並びから探した場所。並びに無いか、長さ 0 なら [`Found::Nothing`] @test(the_strike_dots_are_read_like_the_font_tables)
+    ///
+    /// 篩型で絞らない: 位置と番号はどの値でも (表の外は `None`)
+    #[flux_rs::spec(fn(&Self, usize, usize, u16) -> Option<Found>)]
+    fn indexed(&self, header: usize, within: usize, glyph: u16) -> Option<Found> {
+        let table = Reader { bytes: &self.places };
+        let word = |at: usize| usize::try_from(table.u32(at)?).ok();
+        let base = word(header.checked_add(4)?)?;
+        let body = header.checked_add(HEADER_LEN)?;
+        match (table.u16(header)?, table.u16(header.checked_add(2)?)?) {
+            (2, 5) => {
+                let offset = base.checked_add(word(body)?.checked_mul(within)?)?;
+                Some(Found::At(Place { offset, shared: Some(big_metrics(&self.places, body.checked_add(4)?)?) }))
+            }
+            (3, 7) => {
+                let at = body.checked_add(within.checked_mul(2)?)?;
+                let (start, end) = (table.u16(at)?, table.u16(at.checked_add(2)?)?);
+                Some(if start == end { Found::Nothing } else { Found::At(Place { offset: base.checked_add(usize::from(start))?, shared: None }) })
+            }
+            (4, 7) => {
+                for index in 0..word(body)? {
+                    let at = body.checked_add(4)?.checked_add(index.checked_mul(4)?)?;
+                    if table.u16(at)? == glyph {
+                        let offset = base.checked_add(usize::from(table.u16(at.checked_add(2)?)?))?;
+                        return Some(Found::At(Place { offset, shared: None }));
+                    }
+                }
+                Some(Found::Nothing)
+            }
+            (5, 5) => {
+                let shared = big_metrics(&self.places, body.checked_add(4)?)?;
+                let list = body.checked_add(4)?.checked_add(METRICS_LEN)?;
+                for index in 0..word(list)? {
+                    if table.u16(list.checked_add(4)?.checked_add(index.checked_mul(2)?)?)? == glyph {
+                        let offset = base.checked_add(word(body)?.checked_mul(index)?)?;
+                        return Some(Found::At(Place { offset, shared: Some(shared) }));
+                    }
+                }
+                Some(Found::Nothing)
+            }
+            _ => None,
+        }
+    }
+
+    /// 場所 `place` の像。
+    ///
+    /// # 契約
+    /// - 拒む: EBDT が切れていれば `None`
+    /// - 後: 寸法 (共通か、像の頭の大きい寸法) と、続く高さ × 幅のビット @test(the_strike_dots_are_read_like_the_font_tables)
+    #[flux_rs::spec(fn(&Self, Place) -> Option<Dots>)]
+    fn image(&self, place: Place) -> Option<Dots> {
+        let (metrics, at) = match place.shared {
+            Some(shared) => (shared, place.offset),
+            None => (big_metrics(&self.images, place.offset)?, place.offset.checked_add(METRICS_LEN)?),
+        };
+        let len = usize::from(metrics.width).checked_mul(usize::from(metrics.height))?.div_ceil(8);
+        Some(Dots { bits: self.images.get(at..at.checked_add(len)?)?.to_vec(), ..metrics })
     }
 }
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(kani)]
+mod proofs;

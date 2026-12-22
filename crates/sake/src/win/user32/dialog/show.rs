@@ -71,7 +71,6 @@ pub(super) fn start(ctx: &mut Ctx<'_, '_, User>, thread: ThreadId, hwnd: Hwnd) -
         send(WM_WINDOWPOSCHANGING, Param::Value(0), Param::Pos(WindowPos { hwnd, after: 0, rect: [0; 4], flags: SWP_SHOWING }), Check::Nothing),
         Step::Effect(Effect::Show(hwnd)),
     ];
-    steps.extend(children.iter().map(|child| Step::Effect(Effect::Invalidate(*child))));
     steps.push(send(WM_NCPAINT, Param::Value(1), Param::Value(0), Check::Nothing));
     steps.push(send(WM_ERASEBKGND, Param::Dc, Param::Value(0), Check::Erase(hwnd)));
     steps.push(send(WM_WINDOWPOSCHANGED, Param::Value(0), Param::Placed { hwnd, after: 0, flags: SWP_SHOWED }, Check::Nothing));

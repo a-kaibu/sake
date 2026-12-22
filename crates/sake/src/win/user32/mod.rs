@@ -62,12 +62,19 @@ pub(in crate::win) mod caption;
 pub(crate) mod dialog;
 pub(crate) mod control;
 pub(crate) mod family;
+mod create;
 mod destroy;
+pub(in crate::win) mod screen;
+pub mod child;
+mod form;
+mod shared;
+mod usage;
 mod message;
 mod postable;
 mod richedit;
 mod timers;
 pub use self::timers::Timer;
+mod uncover;
 pub use self::class::class_key;
 pub use self::message::{Filter, Message, Target, TickCount};
 
@@ -139,8 +146,8 @@ pub struct Class {
     /// クラスのメニューの資源の名前 (lpszMenuName。番号か大文字にした名前)。メニューを渡さずに作るウィンドウは、
     /// クラスのモジュールのこの資源のメニューを持つ (guest/classmenu.golden)。
     pub menu_name: Option<rescursor::MenuName>,
-    /// このクラスの生きているウィンドウの数。
-    pub windows: u32,
+    /// このクラスのウィンドウの数と、一度でも作ったか。
+    pub windows: usage::Usage,
 }
 
 pub use self::family::{Family, Role};
@@ -154,6 +161,8 @@ pub enum Life {
     Alive,
     /// DestroyWindow の途中。
     Destroying,
+    /// 持ち主の DestroyWindow が続けて壊している途中 (壊し終えたら持ち主の破棄に戻る)。
+    DestroyingWithOwner,
 }
 
 
@@ -195,13 +204,16 @@ pub struct Window {
     pub erase: bool,
     /// 最後の WM_ERASEBKGND が 0 を返したか (BeginPaint の fErase。消せば外れる)。
     pub unerased: bool,
-    /// クライアントの面の画素 (32 ビット、上から下への行)。最初に描くまでは空。
+    /// クライアントの面の画素 (32 ビット、上から下への行)。最初に描くまでは空。子は自分の面を持たず、いちばん上の親の面に描く
+    /// ([`shared::Shared`])。
     pub surface: Vec<u8>,
     /// 前にホストへ見せてから面へ描いたか。
     pub drawn: bool,
     /// WM_SIZE と WM_MOVE をまだ送っていないか (Windows 実機: 重なるウィンドウは作成で送らず、
     /// 見せるときに送る)。
     pub size_pending: bool,
+    /// 見せてから WM_NCPAINT をまだ送っていない (最初の WM_PAINT の処理が送る。見える親の中で見せた子)。
+    pub unframed: bool,
     /// 題名の欄のアイコンを WM_GETICON (ICON_SMALL2・ICON_SMALL・ICON_BIG) で尋ねたか。Windows 実機 guest/dragaccept.golden:
     /// ウィンドウごとに一度だけ尋ね、枠の変化 (SetMenu・DrawMenuBar・SWP_FRAMECHANGED)・WM_NCACTIVATE の既定の処理・
     /// WM_STYLECHANGED の既定の処理のうち最初のものが尋ねる (guest/ncactcap.golden・menuicon.golden も)。
@@ -254,6 +266,9 @@ pub struct Local {
     /// プロセスで題名の欄のアイコンを一度でも尋ねたか、枠を変えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
     /// guest/ncactcap.golden・setmenuerr.golden・dragaccept.golden)。
     pub caption_icons_loaded: bool,
+    /// プロセスで、作成の中で子を持ったウィンドウを一度でも作り終えたか (最初の一度だけが最後のエラーを 0 にする。Windows 実機
+    /// guest/createend.golden)。
+    pub parent_created: bool,
     /// 登録したクラス (システムのクラスも、手続きの入口がプロセスの境界にあるのでプロセスごと)。アトムから
     /// (guest/childclass.golden)。
     pub classes: BTreeMap<u16, Class>,
@@ -272,7 +287,7 @@ pub struct User {
     pub windows: BTreeMap<Hwnd, Window>,
     /// スレッドごとのメッセージの列 (最初に使ったときに作る)。
     pub queues: Queues,
-    /// MsgWaitForMultipleObjects で待っているスレッドの続き ([`msgwait`])。
+    /// MsgWaitForMultipleObjects か WaitMessage で待っているスレッドの続き ([`msgwait`])。
     pub msgwaits: BTreeMap<ThreadId, msgwait::MsgWait>,
     /// 別のスレッドのウィンドウへ送って答えを待っているスレッド ([`sent`])。
     pub sending: BTreeMap<ThreadId, sent::Sending>,
@@ -349,19 +364,6 @@ impl User {
         }
     }
 
-    /// ウィンドウ `hwnd` の一番上の親 (子でなければ自分)。
-    ///
-    /// # 契約
-    /// - 後: 親を辿った、親の無いウィンドウ @test(sake::guests dxmenu::the_default_host_matches_windows)
-    #[must_use]
-    pub(in crate::win) fn root_of(&self, hwnd: Hwnd) -> Hwnd {
-        let mut root = hwnd;
-        while let Some(parent) = self.parent_of(root) {
-            root = parent;
-        }
-        root
-    }
-
     /// ウィンドウ `hwnd` を、覚えた移す先の長方形 ([`User::placing`]) の左上へ、子孫と一緒に動かす (大きさは変えない)。
     ///
     /// # 契約
@@ -371,18 +373,11 @@ impl User {
     /// - 失敗: 変えうる self.placing — 移す先を忘れた後でウィンドウが無い
     pub(in crate::win) fn place_tree(&mut self, hwnd: Hwnd) -> Result<(), crate::end::End> {
         let target = self.placing.remove(&hwnd).ok_or(crate::win::state("移す先の長方形が無い"))?;
-        let current = self.windows.get(&hwnd).ok_or(crate::win::state("動かすウィンドウが無い"))?.window;
+        let entry = self.windows.get(&hwnd).ok_or(crate::win::state("動かすウィンドウが無い"))?;
+        let (current, client) = (entry.window, entry.client);
         let (dx, dy) = (target.left.wrapping_sub(current.left), target.top.wrapping_sub(current.top));
         let moved = |rect: Rect| Rect { left: rect.left.wrapping_add(dx), top: rect.top.wrapping_add(dy), right: rect.right.wrapping_add(dx), bottom: rect.bottom.wrapping_add(dy) };
-        let mut family = family::descendants(self, hwnd);
-        family.push(hwnd);
-        for member in family {
-            if let Some(window) = self.windows.get_mut(&member) {
-                window.window = moved(window.window);
-                window.client = moved(window.client);
-            }
-        }
-        Ok(())
+        self.place(hwnd, moved(current), moved(client)).ok_or(crate::win::state("動かす先が 32 ビットを超えた"))
     }
 
     /// 次のアトム。尽きたら `None`。
@@ -489,7 +484,7 @@ impl User {
             self.menus.destroy(menu);
         }
         if let Some(class) = self.local.classes.get_mut(&window.atom) {
-            class.windows = class.windows.saturating_sub(1);
+            class.windows = class.windows.closed();
         }
         Some(window)
     }
@@ -536,7 +531,7 @@ impl crate::win::ctx::DllState for User {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::User32`] の [`crate::win::api::Dll::tables`])。win/user32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 40] = [
     &accel::APIS,
     &filter::APIS,
     &ghosting::APIS,
@@ -549,6 +544,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 39] = [
     &charprev::APIS,
     &dialog::APIS,
     &dialog::items::APIS,
+    &dialog::message::APIS,
     &family::APIS,
     &cursor::APIS,
     &desktop::APIS,

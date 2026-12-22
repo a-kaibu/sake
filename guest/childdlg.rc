@@ -1,0 +1,9 @@
+// guest/childdlg.c の資源: guest/richedit.rc と同じ様式のダイアログに OK のボタンだけ。書体は guest/sakedlg.h の試験の書体。
+LANGUAGE 0, 0
+CHILDWNDDLG DIALOG 27, 47, 347, 224
+STYLE 0x90ca08c0
+CAPTION "Sake child window"
+FONT 8, "SakeDlg Probe"
+BEGIN
+    CONTROL "OK", 1, "Button", 0x50010001, 211, 207, 60, 14
+END
