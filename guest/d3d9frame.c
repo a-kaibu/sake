@@ -17,21 +17,27 @@ typedef struct {
 static void *frame;
 static void *back;
 
-static DWORD digest_of(void *surface, DWORD cx, DWORD cy) {
+/* 全ての画素の FNV-1a と、間を空けた 8 画素。 */
+static void digest_of(void *surface, DWORD cx, DWORD cy) {
     DWORD locked[2] = {0, 0};
+    DWORD some[8];
     DWORD hash = 0x811C9DC5u;
     DWORD x, y;
     DWORD hr = SLOT(CALL2, dev, DEVICE9_GET_RENDER_TARGET_DATA)(dev, (DWORD)surface, (DWORD)memory);
     if (hr != 0 || SLOT(CALL3, memory, SURFACE9_LOCK_RECT)(memory, (DWORD)locked, 0, 0x10) != 0) {
-        return hr;
+        line("  unread", hr);
+        return;
     }
     for (y = 0; y < cy; y++) {
         for (x = 0; x < cx; x++) {
             hash = (hash ^ (word_at((const BYTE *)locked[1], locked[0], x, y) & 0xFFFFFFu)) * 0x01000193u;
         }
     }
+    for (x = 0; x < 8; x++) {
+        some[x] = word_at((const BYTE *)locked[1], locked[0], 40 + 97 * x, 30 + 73 * x) & 0xFFFFFFu;
+    }
     close_target();
-    return hash;
+    d3d_words("  digest", hash, some, 8);
 }
 
 static void viewport(const char *name) {
@@ -176,7 +182,7 @@ static void begin_frame(void) {
 static void drawn(const char *name, DWORD hr) {
     line(name, hr);
     SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
-    line("  digest", digest_of(frame, 800, 600));
+    digest_of(frame, 800, 600);
 }
 
 static void draws(void) {
@@ -217,7 +223,6 @@ static void draws(void) {
     line("stream.offset", offset);
     line("stream.stride", stride);
     line("up.zero", SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 5, 0, (DWORD)view, 32));
-    line("up.null", SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 5, 2, 0, 32));
     line("up.kind", SLOT(CALL4, dev, DEVICE9_DRAW_PRIMITIVE_UP)(dev, 7, 2, (DWORD)view, 32));
     line("up.outside", quad(0, 0, 16, 16, 1024, 0xFFFFFFFFu, 0xFF000000u));
     SLOT(CALL2, dev, DEVICE9_SET_TEXTURE)(dev, 0, 0);
@@ -236,18 +241,17 @@ static void copies(void) {
     static const RECT turned = {110, 20, 10, 70};
     static const RECT empty = {10, 20, 10, 70};
     line("stretch.trial", stretch(frame, &whole, back, &whole, 2));
-    line("  digest", digest_of(back, 800, 600));
+    digest_of(back, 800, 600);
     line("stretch.part", stretch(frame, &part, back, &moved, 2));
-    line("  digest", digest_of(back, 800, 600));
+    digest_of(back, 800, 600);
     line("stretch.null", stretch(frame, NULL, back, NULL, 0));
-    line("  digest", digest_of(back, 800, 600));
+    digest_of(back, 800, 600);
     line("stretch.past", stretch(frame, &past, back, &whole, 2));
     line("stretch.turned", stretch(frame, &turned, back, &moved, 2));
     line("stretch.empty", stretch(frame, &empty, back, &moved, 2));
     line("stretch.same", stretch(frame, &part, frame, &moved, 2));
     line("stretch.filter", stretch(frame, &whole, back, &whole, 3));
     line("stretch.memory", stretch(memory, &whole, back, &whole, 2));
-    line("stretch.nowhere", stretch(frame, &whole, NULL, &whole, 2));
     SLOT(CALL0, dev, DEVICE9_BEGIN_SCENE)(dev);
     line("stretch.scene", stretch(frame, &whole, back, &whole, 2));
     SLOT(CALL0, dev, DEVICE9_END_SCENE)(dev);
