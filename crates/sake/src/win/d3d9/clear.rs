@@ -27,13 +27,12 @@ use crate::win::state;
 fn paint(pixels: &mut [u8], pitch: u32, part: Rect<u32>, color: u32) {
     let (left, width) = (host_len(part.left), host_len(part.right.saturating_sub(part.left)));
     let (top, height) = (host_len(part.top), host_len(part.bottom.saturating_sub(part.top)));
-    let word = color.to_le_bytes();
+    let span = color.to_le_bytes().repeat(width);
     let pitch = host_len(pitch);
     for row in top..top.saturating_add(height) {
         let start = row.saturating_mul(pitch).saturating_add(left.saturating_mul(4));
-        if let Some(line) = pixels.get_mut(start..start.saturating_add(width.saturating_mul(4))) {
-            let (cells, _) = line.as_chunks_mut::<4>();
-            cells.fill(word);
+        if let Some(line) = pixels.get_mut(start..start.saturating_add(span.len())) {
+            line.copy_from_slice(&span);
         }
     }
 }
