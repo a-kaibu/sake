@@ -1,6 +1,6 @@
 //! GetGlyphOutlineW: 機械のフォントの字の形 (GGO_BITMAP と GGO_GRAY2_BITMAP・GGO_GRAY4_BITMAP・GGO_GRAY8_BITMAP)。
 //!
-//! Windows (guest/glyphhash.golden の CP932 の全ての字、guest/fonttrial.golden の字の画素) で測った規則:
+//! Windows (guest/glyphhash.golden・glyphforms.golden の CP932 の全ての字、guest/fonttrial.golden の字の画素) で測った規則:
 //! - 命令を実行した輪郭 ([`super::hinted`]) を縦横 k 倍 (GRAY2・4・8 は 2・4・8、GGO_BITMAP は 1) の標本の升目に置いて走査し
 //!   ([`super::cleartype::Scan`])、画素の濃さは灯った標本の数 (0 から k²)。細い所の標本は SCANTYPE 1 (先端を除く) で補う。
 //! - 黒い箱は輪郭の点 (制御点も) の範囲の標本を含む画素。GLYPHMETRICS の高さと原点は行の箱 (上がりと下がり) の外を切った値で、
@@ -321,7 +321,7 @@ fn is_identity(ctx: &mut Ctx<'_, '_, Gdi>, api: &'static str, matrix: u32) -> Re
 /// # 契約
 /// - 拒む: [`system::metrics`] の拒むもの、下線か打ち消し線、測っていない大きさは `Unmeasured`、[`system::draws_own_glyph`] でない文字は `Linked`、面に無い文字は `MissingGlyph`、
 ///   読めないか走査変換できない輪郭は `Undrawable`
-/// - 後: 形 (輪郭の無い字は `None`) と進み @test(sake::guests glyphhash::the_default_host_matches_windows)
+/// - 後: 形 (輪郭の無い字は `None`) と進み @test(sake::guests glyphhash::the_default_host_matches_windows) @test(sake::guests glyphforms::the_default_host_matches_windows)
 ///
 /// 篩型で絞らない: 文字はどの値でも (表を引くだけ)
 #[flux_rs::spec(fn(&Gdi, system::SystemFace, &super::font::Font, CodePage, u32, Shade) -> Result<(Option<Form>, i32), SystemError>)]
@@ -348,7 +348,7 @@ fn drawn(gdi: &Gdi, face: system::SystemFace, logical: &super::font::Font, code_
 ///
 /// # 契約
 /// - 拒む: [`answered`] の拒むもの、メモリのフォントなら `End`
-/// - 後: [`answered`] の答え @test(sake::guests fonttrial::the_default_host_matches_windows) @test(sake::guests glyphhash::the_default_host_matches_windows) @test(sake::guests glyphsizes::the_default_host_matches_windows) @test(sake::guests glyphwidths::the_default_host_matches_windows) @test(sake::guests glyphlarge::the_default_host_matches_windows) @test(sake::guests glyphwhole::the_default_host_matches_windows) @test(sake::guests glyphdense::the_default_host_matches_windows)
+/// - 後: [`answered`] の答え @test(sake::guests fonttrial::the_default_host_matches_windows) @test(sake::guests glyphhash::the_default_host_matches_windows) @test(sake::guests glyphforms::the_default_host_matches_windows) @test(sake::guests glyphsizes::the_default_host_matches_windows) @test(sake::guests glyphwidths::the_default_host_matches_windows) @test(sake::guests glyphlarge::the_default_host_matches_windows) @test(sake::guests glyphwhole::the_default_host_matches_windows) @test(sake::guests glyphdense::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///
@@ -380,7 +380,7 @@ pub(super) struct Asked {
 /// # 契約
 /// - 拒む: DC でないハンドル、メモリのフォント、[`Shade::of`] に無い形式、単位行列でない MAT2、[`drawn`] の拒むもの、輪郭の無い字への空でないバッファ、書けない出力先なら `End`
 /// - 後: NULL の DC と既定のフォントと足りないバッファは何も書かずに GDI_ERROR。他は GLYPHMETRICS を書き、バッファがあれば渡した大きさまで形 (後ろは 0) を書き、
-///   形の大きさを返す。最後のエラーは変えない @test(sake::guests fonttrial::the_default_host_matches_windows) @test(sake::guests glyphhash::the_default_host_matches_windows)
+///   形の大きさを返す。最後のエラーは変えない @test(sake::guests fonttrial::the_default_host_matches_windows) @test(sake::guests glyphhash::the_default_host_matches_windows) @test(sake::guests glyphforms::the_default_host_matches_windows)
 /// - 変える: ctx
 /// - 失敗: 変えうる ctx — 書く途中で止まる
 ///

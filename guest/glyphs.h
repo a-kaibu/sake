@@ -1,5 +1,5 @@
 /*
- * CP932 の文字の形 (GetGlyphOutlineW) を FNV-1a にまとめる道具。glyphhash.c と glyphsweep.h が使う。
+ * CP932 の文字の形 (GetGlyphOutlineW) を FNV-1a にまとめる道具。glyphrows.h と glyphsweep.h が使う。
  */
 #include "gdi.h"
 
