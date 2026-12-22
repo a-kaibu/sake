@@ -23,7 +23,7 @@ pub static APIS: [Api; 25] = [
     api!(Opengl32, "glFinish", Do(|(): ()| Command::Flush)),
     api!(Opengl32, "glFlush", Do(|(): ()| Command::Flush)),
     api!(Opengl32, "glFrustum", Do(|planes: [f64; 6]| Command::Frustum(sides(planes)))),
-    api!(Opengl32, "glLoadIdentity", Do(|(): ()| Command::LoadMatrix(Matrix::IDENTITY))),
+    api!(Opengl32, "glLoadIdentity", Do(|(): ()| Command::LoadIdentity)),
     api!(Opengl32, "glLoadMatrixd", Behind(|parts: [f64; 16]| Command::LoadMatrix(matrix(parts)))),
     api!(Opengl32, "glLoadMatrixf", Behind(|parts: [f32; 16]| Command::LoadMatrix(matrix(parts)))),
     api!(Opengl32, "glMatrixMode", Do(|(mode,): (u32,)| Command::MatrixMode(mode))),

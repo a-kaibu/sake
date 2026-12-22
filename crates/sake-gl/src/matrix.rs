@@ -67,74 +67,36 @@ impl Matrix {
         (xy != 0.0 || yx != 0.0) && [zx, wx, zy, wy, xz, yz, wz] == [0.0; 7] && ww == 1.0
     }
 
-    /// 法線 `n` を、左上の 3x3 の逆を右から掛けて目の座標にする。
-    ///
-    /// # 契約
-    /// - 拒む: 左上の 3x3 の行列式が 0 なら `None` @test(normals_turn_with_the_inverse)
-    /// - 後: 倍精度で計算して一度だけ単精度に丸めた `n M^-1` @test(normals_turn_with_the_inverse)
-    ///
-    /// 篩型で絞らない: ゲストの渡すどの法線でも
-    #[must_use]
-    #[flux_rs::spec(fn(&Self, [f32; 3]) -> Option<[f32; 3]>)]
-    pub fn normal(&self, n: [f32; 3]) -> Option<[f32; 3]> {
-        let Matrix([[a, b, c, _], [d, e, f, _], [g, h, i, _], _]) = *self;
-        let [a, b, c, d, e, f, g, h, i] = [a, b, c, d, e, f, g, h, i].map(f64::from);
-        let [x, y, z] = n.map(f64::from);
-        let determinant = a * (e * i - h * f) - d * (b * i - h * c) + g * (b * f - e * c);
-        if determinant == 0.0 {
-            return None;
-        }
-        Some([
-            narrow(x * ((e * i - h * f) / determinant) + y * ((h * c - b * i) / determinant) + z * ((b * f - e * c) / determinant)),
-            narrow(x * ((g * f - d * i) / determinant) + y * ((a * i - g * c) / determinant) + z * ((d * c - a * f) / determinant)),
-            narrow(x * ((d * h - g * e) / determinant) + y * ((g * b - a * h) / determinant) + z * ((a * e - d * b) / determinant)),
-        ])
-    }
-
-    /// 逆行列。単精度で、下の行が 0 0 0 1 の行列は左上の 3x3 の余因子から、他は 4x4 の余因子から作る。
+    /// 逆行列の転置 (面の式と法線を目の座標にする行列)。単精度で、どの列も (0, 0, 0, 1) の行で終わる行列は左上の 3x3 の
+    /// 余因子から、他は 4x4 の余因子から作る。
     ///
     /// # 契約
     /// - 拒む: 行列式が 0 なら `None` @test(inverses_undo_the_matrix)
-    /// - 後: 逆行列 (kikizake の tex-eye-more-* と guest/glset.golden の plane の丸め) @test(inverses_undo_the_matrix) @test(sake::guests glset::the_default_host_matches_windows)
+    /// - 後: 逆行列の転置 (足す順は guest/glcalc.golden の inverse から決めた) @test(inverses_undo_the_matrix) @test(sake::guests glcalc::the_default_host_matches_windows)
     #[must_use]
-    pub fn inverse(&self) -> Option<Matrix> {
-        let Matrix([[a, e, i, m], [b, f, j, n], [c, g, k, o], [d, h, l, p]]) = *self;
-        // 余因子の一つ。`x`・`y`・`z` は残った行。
-        let minor = |x: [f32; 3], y: [f32; 3], z: [f32; 3]| {
-            let ([xa, xb, xc], [ya, yb, yc], [za, zb, zc]) = (x, y, z);
-            xa * (yb * zc - yc * zb) - xb * (ya * zc - yc * za) + xc * (ya * zb - yb * za)
-        };
-        if m == 0.0 && n == 0.0 && o == 0.0 && p == 1.0 {
-            let first = [f * k - g * j, -(e * k - g * i), e * j - f * i];
-            let second = [-(b * k - c * j), a * k - c * i, -(a * j - b * i)];
-            let third = [b * g - c * f, -(a * g - c * e), a * f - b * e];
-            let [x, y, z] = first;
-            let determinant = a * x + b * y + c * z;
-            if determinant == 0.0 {
-                return None;
-            }
-            let scale = determinant.recip();
-            let row = |x: f32, y: f32, z: f32| {
-                let (x, y, z) = (x * scale, y * scale, z * scale);
-                [x, y, z, -(x * d + y * h + z * l)]
+    pub fn inverse_transposed(&self) -> Option<Matrix> {
+        let Matrix([p, q, r, s]) = *self;
+        let ([p0, p1, p2, pw], [q0, q1, q2, qw], [r0, r1, r2, rw], [s0, s1, s2, sw]) = (p, q, r, s);
+        if [pw, qw, rw, sw] == [0.0, 0.0, 0.0, 1.0] {
+            let (p, q, r) = ([p0, p1, p2], [q0, q1, q2], [r0, r1, r2]);
+            let (first, second, third) = (cross(q, r), cross(r, p), cross(p, q));
+            let ([x, _, _], [y, _, _], [z, _, _]) = (first, second, third);
+            let scale = reciprocal(q0 * y + r0 * z + p0 * x)?;
+            let column = |part: [f32; 3]| {
+                let [x, y, z] = part.map(|part| part * scale);
+                [x, y, z, -(x * s0 + y * s1 + z * s2)]
             };
-            let ([xa, xb, xc], [ya, yb, yc], [za, zb, zc]) = (first, second, third);
-            return Some(Matrix([row(xa, ya, za), row(xb, yb, zb), row(xc, yc, zc), [0.0, 0.0, 0.0, 1.0]]).transposed());
+            return Some(Matrix([column(first), column(second), column(third), [0.0, 0.0, 0.0, 1.0]]));
         }
-        let Matrix([p0, p1, p2, p3]) = self.transposed();
-        // 三つの行の、列を一つずつ除いた小行列式。符号は一つおきに変わり、始めの符号は `sign`。
-        let cofactors = |sign: f32, x: [f32; 4], y: [f32; 4], z: [f32; 4]| {
-            let ([xa, xb, xc, xd], [ya, yb, yc, yd], [za, zb, zc, zd]) = (x, y, z);
-            [sign * minor([xb, xc, xd], [yb, yc, yd], [zb, zc, zd]), -sign * minor([xa, xc, xd], [ya, yc, yd], [za, zc, zd]), sign * minor([xa, xb, xd], [ya, yb, yd], [za, zb, zd]), -sign * minor([xa, xb, xc], [ya, yb, yc], [za, zb, zc])]
-        };
-        let (first, second, third, fourth) = (cofactors(1.0, p1, p2, p3), cofactors(-1.0, p0, p2, p3), cofactors(1.0, p0, p1, p3), cofactors(-1.0, p0, p1, p2));
-        let [x, y, z, w] = first;
-        let determinant = a * x + b * y + c * z + d * w;
-        if determinant == 0.0 {
-            return None;
-        }
-        let scale = determinant.recip();
-        Some(Matrix([first, second, third, fourth].map(|row| row.map(|part| part * scale))))
+        let ([a0, a1, a2, a3], [b0, b1, b2, b3]) = (minors(q, r, s), minors(p, r, s));
+        let ([c0, c1, c2, c3], [d0, d1, d2, d3]) = (minors(p, q, s), minors(p, q, r));
+        let first = [even(a0), odd(a1), even(a2), odd(a3)];
+        let second = [odd(b0), even(b1), odd(b2), even(b3)];
+        let third = [even(c0), odd(c1), even(c2), odd(c3)];
+        let fourth = [odd(d0), even(d1), odd(d2), even(d3)];
+        let ([x, ..], [y, ..], [z, ..], [w, ..]) = (first, second, third, fourth);
+        let scale = reciprocal(r0 * z + s0 * w + q0 * y + p0 * x)?;
+        Some(Matrix([first, second, third, fourth].map(|column| column.map(|part| part * scale))))
     }
 
     /// 平行移動 (glTranslate)。
@@ -245,58 +207,58 @@ impl Planes {
     }
 }
 
-/// 深さ `DEPTH` までの行列の積み場。今の行列がいつも一つある。
-#[derive(Clone, Debug, PartialEq)]
-pub struct Stack<const DEPTH: usize> {
-    /// 今の行列の下に積んだもの。
-    below: Vec<Matrix>,
-    /// 今の行列。
-    pub top: Matrix,
+/// 0 でない数の逆数。
+///
+/// # 契約
+/// - 拒む: 0 なら `None` @test(inverses_undo_the_matrix)
+/// - 後: 逆数 @test(inverses_undo_the_matrix)
+fn reciprocal(value: f32) -> Option<f32> {
+    (value != 0.0).then(|| value.recip())
 }
 
-impl<const DEPTH: usize> Default for Stack<DEPTH> {
-    fn default() -> Self {
-        Stack { below: Vec::new(), top: Matrix::IDENTITY }
-    }
+/// 三つの値の外積。
+///
+/// # 契約
+/// - 後: `x` と `y` の外積 @test(inverses_undo_the_matrix)
+///
+/// 篩型で絞らない: どの値でも (受け取って計算するだけ)
+#[flux_rs::spec(fn([f32; 3], [f32; 3]) -> [f32; 3])]
+const fn cross([x0, x1, x2]: [f32; 3], [y0, y1, y2]: [f32; 3]) -> [f32; 3] {
+    [x1 * y2 - x2 * y1, x2 * y0 - x0 * y2, x0 * y1 - x1 * y0]
 }
 
-impl<const DEPTH: usize> Stack<DEPTH> {
-    /// 積んだ深さ (今の行列だけなら 1)。
-    ///
-    /// # 契約
-    /// - 後: 1 から `DEPTH` @test(stacks_hold_their_depth)
-    ///
-    /// 篩型で絞らない: 深さの上限は [`Stack::push`] が守る
-    #[must_use]
-    #[flux_rs::spec(fn(&Self) -> usize)]
-    pub const fn depth(&self) -> usize {
-        self.below.len().saturating_add(1)
-    }
+/// 三つの列の、行を一つずつ除いた小行列式の、足す前の三つの項。始めの二つの行を除くときは残った方の行、終わりの二つの行を
+/// 除くときも残った方の行で展開する。
+///
+/// # 契約
+/// - 後: 除く行の順の、項の組 @test(inverses_undo_the_matrix)
+///
+/// 篩型で絞らない: どの値でも (受け取って計算するだけ)
+#[flux_rs::spec(fn([f32; 4], [f32; 4], [f32; 4]) -> [[f32; 3]; 4])]
+const fn minors([x0, x1, x2, x3]: [f32; 4], [y0, y1, y2, y3]: [f32; 4], [z0, z1, z2, z3]: [f32; 4]) -> [[f32; 3]; 4] {
+    let [ax, ay, az] = [y2 * z3 - y3 * z2, z2 * x3 - z3 * x2, x2 * y3 - x3 * y2];
+    let [bx, by, bz] = [y0 * z1 - y1 * z0, z0 * x1 - z1 * x0, x0 * y1 - x1 * y0];
+    [[x1 * ax, y1 * ay, z1 * az], [x0 * ax, y0 * ay, z0 * az], [x3 * bx, y3 * by, z3 * bz], [x2 * bx, y2 * by, z2 * bz]]
+}
 
-    /// 今の行列を写して積む (glPushMatrix)。
-    ///
-    /// # 契約
-    /// - 拒む: 深さが `DEPTH` なら [`GlError::StackOverflow`] で何も変えない
-    /// - 後: 深さが一つ増え、今の行列は同じ @test(stacks_hold_their_depth)
-    /// - 変える: self
-    /// - 失敗: 何も変えない @test(stacks_hold_their_depth)
-    pub fn push(&mut self) -> Result<(), GlError> {
-        if self.depth() >= DEPTH {
-            return Err(GlError::StackOverflow);
-        }
-        self.below.push(self.top);
-        Ok(())
-    }
+/// 符号の正の余因子。
+///
+/// # 契約
+/// - 後: 項を始めから足した和 @test(inverses_undo_the_matrix)
+///
+/// 篩型で絞らない: どの値でも (受け取って計算するだけ)
+#[flux_rs::spec(fn([f32; 3]) -> f32)]
+const fn even([x, y, z]: [f32; 3]) -> f32 {
+    x + y + z
+}
 
-    /// 今の行列を捨てて、下の行列に戻す (glPopMatrix)。
-    ///
-    /// # 契約
-    /// - 拒む: 深さが 1 なら [`GlError::StackUnderflow`] で何も変えない
-    /// - 後: 深さが一つ減り、積んだときの行列が今の行列 @test(stacks_hold_their_depth)
-    /// - 変える: self
-    /// - 失敗: 何も変えない @test(stacks_hold_their_depth)
-    pub fn pop(&mut self) -> Result<(), GlError> {
-        self.top = self.below.pop().ok_or(GlError::StackUnderflow)?;
-        Ok(())
-    }
+/// 符号の負の余因子。
+///
+/// # 契約
+/// - 後: 二つ目の項から足し、始めの項を最後に足した和の符号を変えた値 @test(inverses_undo_the_matrix)
+///
+/// 篩型で絞らない: どの値でも (受け取って計算するだけ)
+#[flux_rs::spec(fn([f32; 3]) -> f32)]
+const fn odd([x, y, z]: [f32; 3]) -> f32 {
+    -(y + z + x)
 }

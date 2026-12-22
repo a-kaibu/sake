@@ -221,6 +221,6 @@ fn is_enabled(ctx: &mut Ctx<'_, '_, Opengl32>, (cap,): (u32,)) -> Result<Reply, 
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&mut Ctx<Opengl32>, (u32,)) -> Result<Reply, End>)]
 fn get_string(ctx: &mut Ctx<'_, '_, Opengl32>, (name,): (u32,)) -> Result<Reply, End> {
-    let Some(text) = ask(ctx, |state| state.text(name)) else { return Ok(Reply::Return(0)) };
+    let Some(text) = ask(ctx, |_| Context::text(name)) else { return Ok(Reply::Return(0)) };
     Ok(Reply::Return(needs::text_address(ctx, text)?.get()))
 }

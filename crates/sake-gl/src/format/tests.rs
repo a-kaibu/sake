@@ -100,3 +100,10 @@ fn indexes_have_at_most_eight_bits() {
     let formats = [1, 9, 13, 19, 25, 29, 31, 36].map(|number| Number::new(number).unwrap().format());
     assert_eq!(formats.map(|format| (format.index_bits(), format.index_mask())), [(8, 0xff), (8, 0xff), (8, 0xff), (8, 0xff), (8, 0xff), (8, 0xff), (4, 0xf), (4, 0xf)]);
 }
+
+#[test]
+fn clear_indexes_are_fixed_point() {
+    let format = Number::new(9).unwrap().format();
+    assert_eq!([3.72, -300.0, -0.09, 0.03, 4095.97, 1e30].map(|index| format.held_index(index)), [3.6875, 212.0, 255.9375, 0.0, 255.9375, 0.0]);
+    assert_eq!([20.5, -1.0].map(|index| Number::new(36).unwrap().format().held_index(index)), [4.5, 15.0]);
+}

@@ -221,6 +221,8 @@ pub struct Light {
     pub specular: [f32; 4],
     /// 目の座標の位置。
     pub position: [f32; 4],
+    /// 渡されたままの位置 (w を除く)。
+    given: [f32; 3],
     /// 目の座標の円錐の向き。
     pub direction: [f32; 3],
     /// 鋭さ。
@@ -240,7 +242,7 @@ impl Light {
     pub const fn start(first: bool) -> Light {
         let black = [0.0, 0.0, 0.0, 1.0];
         let shine = if first { [1.0; 4] } else { black };
-        Light { ambient: black, diffuse: shine, specular: shine, position: [0.0, 0.0, 1.0, 0.0], direction: [0.0, 0.0, -1.0], exponent: 0.0, cutoff: 180.0, attenuation: [1.0, 0.0, 0.0] }
+        Light { ambient: black, diffuse: shine, specular: shine, position: [0.0, 0.0, 1.0, 0.0], given: [0.0, 0.0, 1.0], direction: [0.0, 0.0, -1.0], exponent: 0.0, cutoff: 180.0, attenuation: [1.0, 0.0, 0.0] }
     }
 
     /// 数の値を変える。
@@ -289,34 +291,40 @@ impl Light {
     /// 位置を、物の座標の行列 `modelview` で目の座標にして覚える。
     ///
     /// # 契約
-    /// - 後: 列ごとに単精度で足した積。x と y だけを混ぜる行列では、x と y の平行移動に w を掛けない @test(light_positions_follow_the_xy_path)
+    /// - 後: 列ごとに単精度で足した積。x と y だけを混ぜる行列では、x と y の平行移動に w を掛けず、先に足す @test(light_positions_follow_the_xy_path)
     /// - 変える: self
     ///
     /// 篩型で絞らない: ゲストの渡すどの位置でも
     #[flux_rs::spec(fn(&mut Self, [f32; 4], &Matrix))]
     pub fn place(&mut self, position: [f32; 4], modelview: &Matrix) {
-        let [x, y, z, w] = position;
-        let Matrix([cx, cy, cz, [tx, ty, tz, tw]]) = *modelview;
-        let shift = if modelview.mixes_only_xy() { 1.0 } else { w };
-        let add = |sum: [f32; 4], column: [f32; 4], by: f32| {
-            let ([a, b, c, d], [e, f, g, h]) = (sum, column);
-            [a + e * by, b + f * by, c + g * by, d + h * by]
+        let [x, y, z, _] = position;
+        let [_, _, depth, w] = modelview.apply(position);
+        self.given = [x, y, z];
+        self.position = if modelview.mixes_only_xy() {
+            let Matrix([[ax, ay, _, _], [bx, by, _, _], _, [tx, ty, _, _]]) = *modelview;
+            [tx + ax * x + bx * y, ty + ay * x + by * y, depth, w]
+        } else {
+            modelview.apply(position)
         };
-        self.position = add(add(add([tx * shift, ty * shift, tz * w, tw * w], cx, x), cy, y), cz, z);
     }
 
-    /// 円錐の向きを、物の座標の行列 `modelview` の逆で目の座標にして覚える。
+    /// 円錐の向きを、逆行列の転置 `inverse` で目の座標にして覚える。
     ///
     /// # 契約
-    /// - 後: 法線と同じ変え方。逆の無い行列なら渡されたまま @test(spot_directions_turn_with_the_inverse)
+    /// - 後: 渡された光の位置を通り `direction` に垂直な面の式を目の座標にした、始めの三つの係数 @test(spot_directions_turn_with_the_inverse) @test(sake::guests glcalc::the_default_host_matches_windows)
     /// - 変える: self
     ///
     /// 篩型で絞らない: ゲストの渡すどの向きでも
     #[flux_rs::spec(fn(&mut Self, [f32; 3], &Matrix))]
-    pub fn aim(&mut self, direction: [f32; 3], modelview: &Matrix) {
-        self.direction = modelview.normal(direction).unwrap_or(direction);
+    pub fn aim(&mut self, direction: [f32; 3], inverse: &Matrix) {
+        let ([x, y, z], [a, b, c]) = (direction, self.given);
+        let [x, y, z, _] = inverse.apply([x, y, z, -(x * a + y * b + z * c)]);
+        self.direction = [x, y, z];
     }
 }
+
+/// GL_LIGHT0。
+const LIGHT0: u32 = 0x4000;
 
 /// 光の計算の状態 (GL_LIGHTING_BIT の、面の中の色の他)。
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -352,6 +360,20 @@ impl Lighting {
             tracking: (Face::FrontAndBack, Tracked::AmbientAndDiffuse),
             lights: [Light::start(true), other, other, other, other, other, other, other],
         }
+    }
+
+    /// 光の名前 `word` (GL_LIGHT0 から) の、番号と今の値。
+    ///
+    /// # 契約
+    /// - 拒む: 光でない語は `None` @test(lights_start_as_the_specification_says)
+    /// - 後: [`Lighting::lights`] の番号と、その光 @test(lights_start_as_the_specification_says)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの語でも (光でない語は拒む)
+    #[must_use]
+    #[flux_rs::spec(fn(&Self, u32) -> Option<(usize, Light)>)]
+    pub fn numbered(&self, word: u32) -> Option<(usize, Light)> {
+        let index = usize::try_from(word.checked_sub(LIGHT0)?).ok()?;
+        Some((index, *self.lights.get(index)?))
     }
 
     /// 今の色 `color` を、追う材質の色に写す (GL_COLOR_MATERIAL が入っているとき、色か追う面を変えるたびに)。

@@ -32,6 +32,8 @@ fn lights_start_as_the_specification_says() {
     assert_eq!(ambient(19), [0x3e4c_cccd, 0x3e4c_cccd, 0x3e4c_cccd, 0x3f80_0000]);
     assert_eq!(ambient(25), [0x3e4c_cccd, 0x3e4c_cccd, 0x3e4c_ccce, 0x3f80_0000]);
     assert_eq!((first.position, first.direction, first.cutoff), ([0.0, 0.0, 1.0, 0.0], [0.0, 0.0, -1.0], 180.0));
+    let names = [0x3fff, 0x4000, 0x4007, 0x4008].map(|word| lighting.numbered(word).map(|(index, light)| (index, light == first)));
+    assert_eq!(names, [None, Some((0, true)), Some((7, false)), None]);
 }
 
 #[test]
@@ -66,10 +68,13 @@ fn light_positions_follow_the_xy_path() {
 #[test]
 fn spot_directions_turn_with_the_inverse() {
     let mut light = Light::start(true);
-    light.aim([1.0, 2.0, 4.0], &Matrix::IDENTITY.scaled(2.0, 2.0, 2.0));
+    light.aim([1.0, 2.0, 4.0], &Matrix::IDENTITY.scaled(0.5, 0.5, 0.5));
     assert_eq!(light.direction, [0.5, 1.0, 2.0]);
-    light.aim([1.0, 2.0, 4.0], &Matrix::IDENTITY.scaled(0.0, 1.0, 1.0));
-    assert_eq!(light.direction, [1.0, 2.0, 4.0]);
+    // 平行移動の無い行列の下の行があると、光の位置と向きの積が効く。
+    light.place([3.0, 5.0, 7.0, 2.0], &Matrix::IDENTITY);
+    let Matrix([a, b, c, _]) = Matrix::IDENTITY;
+    light.aim([1.0, 2.0, 4.0], &Matrix([a, b, c, [1.0, 0.0, 2.0, 1.0]]));
+    assert_eq!(light.direction, [-40.0, 2.0, -78.0]);
 }
 
 /// 今の色が追う色は glMaterial で変わらず、追わない面と色は変わる。

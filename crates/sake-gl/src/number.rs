@@ -65,7 +65,7 @@ pub const fn truncated(value: f32) -> i32 {
 /// 篩型で絞らない: どの整数もありうる
 #[must_use]
 #[flux_rs::spec(fn(f32) -> i32)]
-pub fn nearest(value: f32) -> i32 {
+pub const fn nearest(value: f32) -> i32 {
     truncated(value.round())
 }
 

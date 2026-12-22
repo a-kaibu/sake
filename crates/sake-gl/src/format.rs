@@ -8,6 +8,7 @@ mod proofs;
 mod tests;
 
 use crate::error::GlError;
+use crate::number::truncated;
 use crate::names::Side;
 
 /// PFD_DOUBLEBUFFER。
@@ -233,7 +234,7 @@ impl Format {
     pub const fn read(self, side: Side) -> Result<Side, GlError> {
         match side {
             Side::None | Side::FrontAndBack => Err(GlError::InvalidEnum),
-            _ => self.drawn(side),
+            Side::FrontLeft | Side::FrontRight | Side::BackLeft | Side::BackRight | Side::Front | Side::Back | Side::Left | Side::Right | Side::Aux0 | Side::Aux1 | Side::Aux2 | Side::Aux3 => self.drawn(side),
         }
     }
 
@@ -315,6 +316,20 @@ impl Format {
             Color::Bits32 | Color::Bits24 | Color::Bits16 | Color::Bits8 => 8,
             Color::Bits4 => 4,
         }
+    }
+
+    /// 消す色の番号 (glClearIndex) を覚える形にする: 小数 4 ビットの固定小数点の、[`Format::index_mask`] のビット。
+    ///
+    /// # 契約
+    /// - 後: 0 へ寄せた 1/16 の倍数の、番号のビットだけ @test(clear_indexes_are_fixed_point) @test(sake::guests glcalc::the_default_host_matches_windows)
+    ///
+    /// 篩型で絞らない: ゲストの渡すどの値でも
+    #[must_use]
+    #[flux_rs::spec(fn(Self, f32) -> f32)]
+    pub fn held_index(self, index: f32) -> f32 {
+        let fixed = truncated(index * 16.0).cast_unsigned() & (self.index_mask() << 4 | 0xf);
+        let [low, high, _, _] = fixed.to_le_bytes();
+        f32::from(u16::from_le_bytes([low, high])) / 16.0
     }
 
     /// 色の番号のビット。

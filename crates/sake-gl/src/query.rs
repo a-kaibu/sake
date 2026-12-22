@@ -137,25 +137,21 @@ fn at_start(name: u32) -> Option<Vec<Value>> {
         0xb08 => vec![Value::Bool(true)],
         // GL_CURRENT_RASTER_DISTANCE
         0xb09 => vec![Value::Float(0.0)],
-        // GL_LIST_MODE・GL_LIST_BASE・GL_LIST_INDEX・GL_CLIENT_ATTRIB_STACK_DEPTH・GL_NAME_STACK_DEPTH
-        0xb30 | 0xb32 | 0xb33 | 0xbb1 | 0xd70 => vec![Value::Int(0)],
+        // GL_LIST_MODE・GL_LIST_BASE・GL_LIST_INDEX・GL_CLIENT_ATTRIB_STACK_DEPTH・GL_NAME_STACK_DEPTH、
+        // GL_FEEDBACK_BUFFER_SIZE・GL_FEEDBACK_BUFFER_TYPE・GL_SELECTION_BUFFER_SIZE、GL_TEXTURE_BINDING_1D・GL_TEXTURE_BINDING_2D、
+        // 頂点の配列の間
+        0xb30 | 0xb32 | 0xb33 | 0xbb1 | 0xd70 | 0xdf1 | 0xdf2 | 0xdf4 | 0x8068 | 0x8069 | 0x807c | 0x807f | 0x8083 | 0x8086 | 0x808a | 0x808c => vec![Value::Int(0)],
         // GL_RENDER_MODE は GL_RENDER。
         0xc40 => vec![Value::Int(0x1c00)],
-        // GL_PIXEL_MAP_*_SIZE
-        0xcb0..=0xcb9 => vec![Value::Int(1)],
-        // GL_MAP1_GRID_DOMAIN・GL_MAP1_GRID_SEGMENTS・GL_MAP2_GRID_DOMAIN・GL_MAP2_GRID_SEGMENTS
+        // GL_PIXEL_MAP_*_SIZE・GL_MAP1_GRID_SEGMENTS
+        0xcb0..=0xcb9 | 0xdd1 => vec![Value::Int(1)],
+        // GL_MAP1_GRID_DOMAIN・GL_MAP2_GRID_DOMAIN・GL_MAP2_GRID_SEGMENTS
         0xdd0 => each([0.0, 1.0], Value::Float),
-        0xdd1 => vec![Value::Int(1)],
         0xdd2 => each([0.0, 1.0, 0.0, 1.0], Value::Float),
         0xdd3 => vec![Value::Int(1); 2],
-        // GL_FEEDBACK_BUFFER_SIZE・GL_FEEDBACK_BUFFER_TYPE・GL_SELECTION_BUFFER_SIZE
-        0xdf1 | 0xdf2 | 0xdf4 => vec![Value::Int(0)],
-        // GL_TEXTURE_BINDING_1D・GL_TEXTURE_BINDING_2D
-        0x8068 | 0x8069 => vec![Value::Int(0)],
-        // 配列の大きさは 4、型は GL_FLOAT、間は 0。
+        // 頂点の配列の大きさは 4、型は GL_FLOAT。
         0x807a | 0x8081 | 0x8088 => vec![Value::Int(4)],
         0x807b | 0x807e | 0x8082 | 0x8085 | 0x8089 => vec![Value::Int(0x1406)],
-        0x807c | 0x807f | 0x8083 | 0x8086 | 0x808a | 0x808c => vec![Value::Int(0)],
         // GL_MAX_ELEMENTS_VERTICES_WIN・GL_MAX_ELEMENTS_INDICES_WIN
         0x80e8 => vec![Value::Int(256)],
         0x80e9 => vec![Value::Int(2048)],
@@ -289,9 +285,9 @@ impl Context {
             0xba3 => one(count(self.matrices.modelview.depth())),
             0xba4 => one(count(self.matrices.projection.depth())),
             0xba5 => one(count(self.matrices.texture.depth())),
-            0xba6 => matrix(&self.matrices.modelview.top),
-            0xba7 => matrix(&self.matrices.projection.top),
-            0xba8 => matrix(&self.matrices.texture.top),
+            0xba6 => matrix(&self.matrices.modelview.top()),
+            0xba7 => matrix(&self.matrices.projection.top()),
+            0xba8 => matrix(&self.matrices.texture.top()),
             0xbb0 => one(count(self.attribute_depth())),
             0x2a00 => one(Value::Float(groups.polygon.offset_units)),
             0x8038 => one(Value::Float(groups.polygon.offset_factor)),
@@ -414,8 +410,7 @@ impl Context {
         if self.drawing.is_some() {
             return Err(GlError::InvalidOperation);
         }
-        let slot = light.checked_sub(Cap::Light0.word()).and_then(|index| self.groups.lighting.lights.get(usize::try_from(index).ok()?));
-        let light = slot.ok_or(GlError::InvalidEnum)?;
+        let (_, light) = self.groups.lighting.numbered(light).ok_or(GlError::InvalidEnum)?;
         Ok(match LightVector::new(name) {
             Some(LightVector::Ambient) => each(light.ambient, Value::Color),
             Some(LightVector::Diffuse) => each(light.diffuse, Value::Color),
@@ -478,31 +473,12 @@ impl Context {
     ///
     /// # 契約
     /// - 拒む: 知らない名前は [`GlError::InvalidEnum`] @test(reading_fails_as_measured)
-    /// - 後: 名前の文字列。glBegin と glEnd の間でも答え、[`GlError::InvalidOperation`] を覚える @test(reading_fails_as_measured)
-    /// - 変える: self
-    /// - 失敗: 変えうる self — glBegin と glEnd の間なら誤りを覚えたまま @test(reading_fails_as_measured)
+    /// - 後: 名前の文字列。glBegin と glEnd の間でも答える @test(reading_fails_as_measured)
     ///
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
-    #[flux_rs::spec(fn(&mut Self, u32) -> Result<Text, GlError>)]
-    pub fn text(&mut self, name: u32) -> Result<Text, GlError> {
-        if self.drawing.is_some() {
-            self.record(GlError::InvalidOperation);
-        }
+    #[flux_rs::spec(fn(u32) -> Result<Text, GlError>)]
+    pub fn text(name: u32) -> Result<Text, GlError> {
         Text::new(name).ok_or(GlError::InvalidEnum)
-    }
-
-    /// 最初の誤りを取り出す (glGetError)。
-    ///
-    /// # 契約
-    /// - 拒む: 覚えている誤りが無ければ `None` @test(only_the_first_error_is_kept)
-    /// - 後: 覚えていた最初の誤りで、覚えは消える。glBegin と glEnd の間は [`GlError::InvalidOperation`] を覚えて答え、覚えは消えない @test(reading_fails_as_measured)
-    /// - 変える: self
-    pub fn ask_error(&mut self) -> Option<GlError> {
-        if self.drawing.is_some() {
-            self.record(GlError::InvalidOperation);
-            return Some(GlError::InvalidOperation);
-        }
-        self.take_error()
     }
 }
 
@@ -618,8 +594,8 @@ mod tests {
         now.apply(&Command::Begin(0)).unwrap();
         assert_eq!([now.get(0xb00), now.light(0x4000, 0x1200), now.material(0x404, 0x1200)], [const { Err(GlError::InvalidOperation) }; 3]);
         assert_eq!(now.enabled(0xbd0), Err(GlError::InvalidOperation));
-        assert_eq!((now.plane(0x3000), now.text(0x1f00), now.ask_error()), (Err(GlError::InvalidOperation), Ok(Text::Vendor), Some(GlError::InvalidOperation)));
+        assert_eq!((now.plane(0x3000), Context::text(0x1f00), now.ask_error()), (Err(GlError::InvalidOperation), Ok(Text::Vendor), Some(GlError::InvalidOperation)));
         now.apply(&Command::End).unwrap();
-        assert_eq!((now.plane(0x3006), now.text(0x1f04), now.ask_error(), now.ask_error()), (Err(GlError::InvalidEnum), Err(GlError::InvalidEnum), Some(GlError::InvalidOperation), None));
+        assert_eq!((now.plane(0x3006), Context::text(0x1f04), now.ask_error(), now.ask_error()), (Err(GlError::InvalidEnum), Err(GlError::InvalidEnum), Some(GlError::InvalidOperation), None));
     }
 }

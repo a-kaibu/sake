@@ -52,6 +52,7 @@ gdi-rows	番人	面の帯 Band の read_row・write_row。規則は描画が画�
 gdiplus-measured	意味	
 gdiplus-real	番人	GDI+ の数の型 Real。規則は real.rs の外で f32・f64 の四則に戻すことを止める
 geom-types	番人	win/geom.rs の長方形の型。規則は他の長方形の型を作ることを止める
+gl-rows	意味	
 golden-on-windows	意味	
 guards-tested	方針	Pin を試験へ移した約束
 guest-seh	意味	
@@ -148,4 +149,3 @@ window-dc-live	意味
 windows-fields	番人	Core の欄は pub(in crate::win) で 21 個。規則は Windows や Core に DLL の状態を足すことを止める
 workspace-features	意味	
 x87-guarded	意味	
-gl-rows	意味	

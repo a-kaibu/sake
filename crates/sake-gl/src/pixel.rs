@@ -101,7 +101,7 @@ impl Amount {
     /// 篩型で絞らない: ゲストの渡すどの値でも
     #[must_use]
     #[flux_rs::spec(fn(f32) -> Amount)]
-    pub fn single(value: f32) -> Amount {
+    pub const fn single(value: f32) -> Amount {
         Amount { size: nearest(value), truth: truncated(value) != 0 }
     }
 }

@@ -150,8 +150,6 @@ gl_enum! {
 
 /// GL_PACK_SWAP_BYTES。
 const PACK_SWAP_BYTES: u32 = 0xd00;
-/// GL_LIGHT0。
-const LIGHT0: u32 = 0x4000;
 /// GL_SHININESS。
 const SHININESS: u32 = 0x1601;
 /// GL_COLOR_INDEXES。
@@ -180,6 +178,8 @@ pub enum Command {
     Hint(u32, u32),
     /// glMatrixMode。
     MatrixMode(u32),
+    /// glLoadIdentity。
+    LoadIdentity,
     /// glLoadMatrix・glLoadIdentity。
     LoadMatrix(Matrix),
     /// glMultMatrix・glTranslate・glRotate。
@@ -318,7 +318,7 @@ const fn unit(value: f32) -> f32 {
 ///
 /// 篩型で絞らない: ゲストの渡すどの語でも (続きの外は拒む)
 #[flux_rs::spec(fn(u32, u32, usize) -> Option<usize>)]
-fn nth(word: u32, first: u32, count: usize) -> Option<usize> {
+fn index_from(word: u32, first: u32, count: usize) -> Option<usize> {
     usize::try_from(word.checked_sub(first)?).ok().filter(|index| *index < count)
 }
 
@@ -388,13 +388,14 @@ impl Context {
             Command::Flush => {}
             Command::Enable(cap, on) => {
                 let cap = known(Cap::new(cap))?;
-                groups.enables.set(cap, on);
+                groups.enables.switch(cap, on);
                 if cap == Cap::ColorMaterial {
                     self.track_color();
                 }
             }
             Command::Hint(target, mode) => self.set_hint(target, mode)?,
             Command::MatrixMode(mode) => groups.matrix = known(MatrixMode::new(mode))?,
+            Command::LoadIdentity => self.reset_matrix(),
             Command::LoadMatrix(matrix) => self.step(|_| matrix),
             Command::MultMatrix(matrix) => self.step(|top| top.times(&matrix)),
             Command::Scale([x, y, z]) => self.step(|top| top.scaled(x, y, z)),
@@ -439,7 +440,7 @@ impl Context {
             Command::ColorMask(mask) => groups.color.mask = mask,
             Command::IndexMask(mask) => groups.color.index_mask = mask & self.format.index_mask(),
             Command::ClearColor(color) => groups.color.clear = color.map(unit),
-            Command::ClearIndex(index) => groups.color.clear_index = index,
+            Command::ClearIndex(index) => groups.color.clear_index = self.format.held_index(index),
             Command::ClearDepth(depth) => groups.depth.clear = depth.clamp(0.0, 1.0),
             Command::ClearStencil(value) => groups.stencil.clear = stencil(value.cast_unsigned()),
             Command::ClearAccum(color) => groups.clear_accum = color.map(|part| part.clamp(-1.0, 1.0)),
@@ -533,9 +534,9 @@ impl Context {
     /// 篩型で絞らない: ゲストの渡すどの値でも (知らない面は拒む)
     #[flux_rs::spec(fn(&mut Self, u32, [f64; 4]) -> Result<(), GlError>)]
     fn set_plane(&mut self, plane: u32, equation: [f64; 4]) -> Result<(), GlError> {
-        let index = known(nth(plane, Cap::ClipPlane0.word(), self.groups.planes.len()))?;
+        let index = known(index_from(plane, Cap::ClipPlane0.word(), self.groups.planes.len()))?;
         let equation = equation.map(narrow);
-        let seen = self.matrices.modelview.top.inverse().map_or(equation, |inverse| inverse.transposed().apply(equation));
+        let seen = self.matrices.modelview.inverse_transposed().apply(equation);
         if let Some(slot) = self.groups.planes.get_mut(index) {
             *slot = seen;
         }
@@ -553,10 +554,8 @@ impl Context {
     /// 篩型で絞らない: どの値でも (受け取って写すだけ)
     #[flux_rs::spec(fn(&mut Self, u32, u32, Given) -> Result<(), GlError>)]
     fn set_light(&mut self, light: u32, name: u32, value: Given) -> Result<(), GlError> {
-        let modelview = self.matrices.modelview.top;
         let scales = Scales::new(self.format);
-        let index = known(nth(light, LIGHT0, self.groups.lighting.lights.len()))?;
-        let mut next = *known(self.groups.lighting.lights.get(index))?;
+        let (index, mut next) = known(self.groups.lighting.numbered(light))?;
         if let Some(vector) = LightVector::new(name) {
             let values = value.many()?;
             let [x, y, z, _] = values;
@@ -564,8 +563,8 @@ impl Context {
                 LightVector::Ambient => next.ambient = scales.round_trip(values),
                 LightVector::Diffuse => next.diffuse = scales.round_trip(values),
                 LightVector::Specular => next.specular = scales.round_trip(values),
-                LightVector::Position => next.place(values, &modelview),
-                LightVector::SpotDirection => next.aim([x, y, z], &modelview),
+                LightVector::Position => next.place(values, &self.matrices.modelview.top()),
+                LightVector::SpotDirection => next.aim([x, y, z], &self.matrices.modelview.inverse_transposed()),
             }
         } else {
             next.set(known(LightScalar::new(name))?, value.first())?;
@@ -652,7 +651,7 @@ mod tests {
             assert_eq!(now.apply(&command), Err(error), "{command:?}");
             assert_eq!(now, context(), "{command:?}");
             now.run(&command);
-            assert_eq!(now.take_error(), Some(error));
+            assert_eq!(now.ask_error(), Some(error));
         }
     }
 
@@ -705,7 +704,7 @@ mod tests {
         assert_eq!((groups.color.alpha, groups.line.factor, groups.line.pattern, groups.line.width), ((Compare::Greater, 1.0), 1, 0xAAAA, 0.25));
         assert_eq!((groups.viewport.area.x, groups.viewport.area.width, groups.viewport.area.height), (-5, 16384, 7));
         assert_eq!(groups.polygon.modes, [PolygonMode::Fill, PolygonMode::Line]);
-        assert_eq!(now.matrices.modelview.top, Matrix::IDENTITY.scaled(2.0, 1.0, 1.0));
+        assert_eq!(now.matrices.modelview.top(), Matrix::IDENTITY.scaled(2.0, 1.0, 1.0));
         now.apply(&Command::LineStipple(999, 1)).unwrap();
         assert_eq!(now.groups.line.factor, 255);
     }

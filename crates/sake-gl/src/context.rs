@@ -3,7 +3,8 @@
 use crate::enable::Mask;
 use crate::error::GlError;
 use crate::format::Format;
-use crate::matrix::{Matrix, Stack};
+use crate::matrix::Matrix;
+use crate::stack::Stack;
 use crate::names::{MatrixMode, Primitive};
 use crate::pixel::Store;
 use crate::state::Groups;
@@ -69,13 +70,17 @@ impl Context {
         self.error.get_or_insert(error);
     }
 
-    /// 覚えている誤りを取り出す (glGetError)。
+    /// 最初の誤りを取り出す (glGetError)。
     ///
     /// # 契約
     /// - 拒む: 覚えている誤りが無ければ `None` @test(only_the_first_error_is_kept)
-    /// - 後: 覚えている誤り。その後は無い @test(only_the_first_error_is_kept)
+    /// - 後: 覚えていた最初の誤りで、覚えは消える。glBegin と glEnd の間は [`GlError::InvalidOperation`] を答え、覚えていた誤りもそれに替わる @test(only_the_first_error_is_kept) @test(sake::guests glcalc::the_default_host_matches_windows)
     /// - 変える: self
-    pub const fn take_error(&mut self) -> Option<GlError> {
+    pub const fn ask_error(&mut self) -> Option<GlError> {
+        if self.drawing.is_some() {
+            self.error = Some(GlError::InvalidOperation);
+            return self.error;
+        }
         self.error.take()
     }
 
@@ -85,12 +90,24 @@ impl Context {
     /// - 後: [`MatrixMode`] の選ぶ積み場の今の行列だけが `next` の返す値になる @test(steps_change_the_selected_matrix)
     /// - 変える: self
     pub fn step(&mut self, next: impl FnOnce(&Matrix) -> Matrix) {
-        let top = match self.groups.matrix {
-            MatrixMode::Modelview => &mut self.matrices.modelview.top,
-            MatrixMode::Projection => &mut self.matrices.projection.top,
-            MatrixMode::Texture => &mut self.matrices.texture.top,
-        };
-        *top = next(top);
+        match self.groups.matrix {
+            MatrixMode::Modelview => self.matrices.modelview.load(next(&self.matrices.modelview.top())),
+            MatrixMode::Projection => self.matrices.projection.load(next(&self.matrices.projection.top())),
+            MatrixMode::Texture => self.matrices.texture.load(next(&self.matrices.texture.top())),
+        }
+    }
+
+    /// 今の種類の行列を単位行列にする (glLoadIdentity)。
+    ///
+    /// # 契約
+    /// - 後: 選んだ積み場の今の行列と覚えた逆行列だけが単位行列になる @test(steps_change_the_selected_matrix)
+    /// - 変える: self
+    pub const fn reset_matrix(&mut self) {
+        match self.groups.matrix {
+            MatrixMode::Modelview => self.matrices.modelview.reset(),
+            MatrixMode::Projection => self.matrices.projection.reset(),
+            MatrixMode::Texture => self.matrices.texture.reset(),
+        }
     }
 
     /// 今の種類の行列を積む (glPushMatrix)。
@@ -171,7 +188,7 @@ mod tests {
     use crate::error::GlError;
     use crate::format::Number;
     use crate::matrix::Matrix;
-    use crate::names::MatrixMode;
+    use crate::names::{MatrixMode, Primitive};
 
     fn context() -> Context {
         Context::new(Number::new(1).unwrap().format(), 16, 16)
@@ -180,10 +197,16 @@ mod tests {
     #[test]
     fn only_the_first_error_is_kept() {
         let mut context = context();
-        assert_eq!(context.take_error(), None);
+        assert_eq!(context.ask_error(), None);
         context.record(GlError::InvalidEnum);
         context.record(GlError::InvalidValue);
-        assert_eq!((context.take_error(), context.take_error()), (Some(GlError::InvalidEnum), None));
+        assert_eq!((context.ask_error(), context.ask_error()), (Some(GlError::InvalidEnum), None));
+        // glBegin と glEnd の間の glGetError は、覚えていた誤りを GL_INVALID_OPERATION に替える。
+        context.record(GlError::InvalidEnum);
+        context.drawing = Some(Primitive::Points);
+        assert_eq!(context.ask_error(), Some(GlError::InvalidOperation));
+        context.drawing = None;
+        assert_eq!((context.ask_error(), context.ask_error()), (Some(GlError::InvalidOperation), None));
     }
 
     #[test]
@@ -198,10 +221,12 @@ mod tests {
             }
             assert_eq!(context.push_matrix(), Err(GlError::StackOverflow));
             context.step(|_| moved);
-            let tops = [context.matrices.modelview.top, context.matrices.projection.top, context.matrices.texture.top];
+            let tops = [context.matrices.modelview.top(), context.matrices.projection.top(), context.matrices.texture.top()];
             assert_eq!(tops.iter().filter(|top| **top == moved).count(), 1);
             let depths = [context.matrices.modelview.depth(), context.matrices.projection.depth(), context.matrices.texture.depth()];
             assert_eq!(depths.iter().filter(|depth| **depth == limit).count(), 1);
+            context.reset_matrix();
+            assert_eq!([context.matrices.modelview.top(), context.matrices.projection.top(), context.matrices.texture.top()], [Matrix::IDENTITY; 3]);
             context.pop_matrix().unwrap();
         }
     }

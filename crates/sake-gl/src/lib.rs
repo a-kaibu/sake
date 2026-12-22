@@ -18,5 +18,6 @@ pub mod names;
 pub mod number;
 pub mod pixel;
 pub mod query;
+pub mod stack;
 pub mod state;
 pub mod value;

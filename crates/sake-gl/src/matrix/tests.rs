@@ -1,4 +1,4 @@
-use super::{Matrix, Planes, Stack};
+use super::{Matrix, Planes};
 use crate::error::GlError;
 use crate::number::narrow;
 
@@ -76,20 +76,6 @@ fn transposing_twice_changes_nothing() {
 }
 
 #[test]
-fn stacks_hold_their_depth() {
-    let mut stack = Stack::<3>::default();
-    assert_eq!(stack.pop(), Err(GlError::StackUnderflow));
-    let moved = Matrix::translation(1.0, 2.0, 3.0);
-    stack.push().unwrap();
-    stack.top = moved;
-    stack.push().unwrap();
-    assert_eq!((stack.push(), stack.depth(), stack.top), (Err(GlError::StackOverflow), 3, moved));
-    stack.pop().unwrap();
-    stack.pop().unwrap();
-    assert_eq!((stack.depth(), stack.top), (1, Matrix::IDENTITY));
-}
-
-#[test]
 fn only_xy_mixing_is_named() {
     let turn = Matrix::rotation(90.0, 0.0, 0.0, 1.0);
     assert!(turn.mixes_only_xy());
@@ -103,28 +89,16 @@ fn only_xy_mixing_is_named() {
 }
 
 #[test]
-fn normals_turn_with_the_inverse() {
-    assert_eq!(Matrix::IDENTITY.scaled(1.0, 0.0, 1.0).normal([1.0, 2.0, 3.0]), None);
-    // 行列 [[1, 2, 0], [0, 1, 3], [4, 0, 1]] (列ごと) の逆を右から掛けた値。行列式は 25。
-    let matrix = Matrix([[1.0, 2.0, 0.0, 9.0], [0.0, 1.0, 3.0, 9.0], [4.0, 0.0, 1.0, 9.0], [9.0; 4]]);
-    let [x, y, z] = matrix.normal([5.0, 7.0, 11.0]).unwrap();
-    let Matrix([a, b, c, _]) = matrix;
-    // 元の行列を掛け直すと元の法線に戻る。
-    let back = [a, b, c].map(|column| (column[0] * x + column[1] * y + column[2] * z).round());
-    assert_eq!(back, [5.0, 7.0, 11.0]);
-}
-
-#[test]
 fn inverses_undo_the_matrix() {
     let shift = Matrix::translation(1.0, 2.0, 4.0).times(&Matrix::IDENTITY.scaled(2.0, 4.0, 8.0));
     let any = Matrix([[1.0, 2.0, 0.0, 1.0], [0.0, 1.0, 3.0, 2.0], [4.0, 0.0, 1.0, 0.0], [2.0, 5.0, 1.0, 3.0]]);
     let slant = Matrix([[1.0, 2.0, 0.0, 0.0], [0.0, 1.0, 3.0, 0.0], [4.0, 0.0, 1.0, 0.0], [2.0, 5.0, 1.0, 1.0]]);
     for matrix in [Matrix::IDENTITY, shift, any, slant] {
-        let Matrix(back) = matrix.times(&matrix.inverse().unwrap());
+        let Matrix(back) = matrix.times(&matrix.inverse_transposed().unwrap().transposed());
         let Matrix(unit) = Matrix::IDENTITY;
         for (got, want) in back.iter().flatten().zip(unit.iter().flatten()) {
             assert!((got - want).abs() < 1e-5, "{matrix:?}: {back:?}");
         }
     }
-    assert_eq!([Matrix::IDENTITY.scaled(1.0, 0.0, 1.0), Matrix([[1.0; 4]; 4])].map(|matrix| matrix.inverse()), [None, None]);
+    assert_eq!([Matrix::IDENTITY.scaled(1.0, 0.0, 1.0), Matrix([[1.0; 4]; 4])].map(|matrix| matrix.inverse_transposed()), [None, None]);
 }

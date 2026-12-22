@@ -279,12 +279,30 @@ impl Enables {
         self.0 & Enables::bit(cap) != 0
     }
 
-    /// 機能 `cap` を入れるか切る。
+    /// 機能 `cap` を入れるか切る (glEnable と glDisable)。1 変数か 2 変数の評価器の、最後に入っている一つは切れない (Windows の
+    /// 振る舞い。guest/glset.golden の cap と attrib)。
+    ///
+    /// # 契約
+    /// - 後: `cap` だけが `on` になる。切ると同じ変数の数の評価器が全て切れるなら何も変わらない @test(each_cap_is_its_own_switch) @test(the_last_evaluator_stays) @test(sake::guests glset::the_default_host_matches_windows)
+    /// - 変える: self
+    pub fn switch(&mut self, cap: Cap, on: bool) {
+        let mut next = *self;
+        next.set(cap, on);
+        let kept = [0xd90, 0xdb0].into_iter().any(|first| {
+            let family = |enables: Enables| Cap::ALL.iter().any(|other| (first..=first | 8).contains(&other.word()) && enables.has(*other));
+            family(*self) && !family(next)
+        });
+        if !kept {
+            *self = next;
+        }
+    }
+
+    /// 機能 `cap` を `on` にする。
     ///
     /// # 契約
     /// - 後: `cap` だけが `on` になる @test(each_cap_is_its_own_switch)
     /// - 変える: self
-    pub fn set(&mut self, cap: Cap, on: bool) {
+    fn set(&mut self, cap: Cap, on: bool) {
         let bit = Enables::bit(cap);
         self.0 = if on { self.0 | bit } else { self.0 & !bit };
     }
@@ -315,6 +333,23 @@ mod tests {
             assert!(!Mask(0).has(cap.group()) && cap.group() != Group::Enable);
         }
         assert_eq!(Cap::new(0x8074), None);
+    }
+
+    #[test]
+    fn the_last_evaluator_stays() {
+        for (first, second) in [(Cap::Map1Color4, Cap::Map1Vertex4), (Cap::Map2Color4, Cap::Map2Vertex4)] {
+            let mut enables = Enables(0);
+            enables.switch(first, true);
+            enables.switch(first, false);
+            assert!(enables.has(first));
+            enables.switch(second, true);
+            enables.switch(first, false);
+            enables.switch(second, false);
+            assert_eq!([first, second].map(|cap| enables.has(cap)), [false, true]);
+            // 戻すときは全て切れる。
+            enables.restore(Enables(0), Mask(0x1_0000));
+            assert_eq!(enables, Enables(0));
+        }
     }
 
     #[test]

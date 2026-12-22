@@ -126,7 +126,7 @@ impl Opengl32 {
     ///
     /// 篩型で絞らない: ゲストの渡すどの値でも (範囲の外は 0 で答える)
     #[flux_rs::spec(fn(&mut Self, Aim, u32, u32, bool) -> (Answer, Option<[u8; _]>))]
-    pub(in crate::win) fn describe(&mut self, aim: Aim, index: u32, size: u32, out: bool) -> (Answer, Option<[u8; DESCRIPTOR_LEN]>) {
+    pub(in crate::win) const fn describe(&mut self, aim: Aim, index: u32, size: u32, out: bool) -> (Answer, Option<[u8; DESCRIPTOR_LEN]>) {
         match aim {
             Aim::NotDc => return (Answer::fail(WinError::INVALID_HANDLE), None),
             Aim::Ended => return (Answer::fail(NOT_SUPPORTED), None),
