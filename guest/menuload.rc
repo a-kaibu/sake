@@ -44,4 +44,5 @@ BEGIN
         END
     END
     MENUITEM "Right", 107, 0x4000, 0
+    MENUITEM "Drawn", 108, 0x100, 0
 END

@@ -5,6 +5,7 @@
  * - load: 古い形と拡張の形を、名前 (大文字と小文字を変えて)・番号・"#7"・無い名前で。
  * - indirect: 資源の内容の番地をそのまま渡したものと、知らない版・見出しの後を飛ばす雛形。
  * - find: サブメニューの項目と 16 ビットを超える番号を、番号で GetMenuState。
+ * - drawn: 持ち主が描く項目のデータ (資源の内容の初めからの距離)。
  */
 #include "out.h"
 #include "user.h"
@@ -98,6 +99,7 @@ void entry(void) {
     static const WCHAR unknown[] = {2, 0, 0, 0, 0x80, 1, 'a', 0};
     static const WCHAR skipped[] = {0, 4, 0xFFFF, 0xFFFF, 0x80, 55, 'z', 0};
     const void *old;
+    DWORD drawn[12];
     const void *extended;
     out = GetStdHandle(STD_OUTPUT_HANDLE);
     instance = GetModuleHandleA(NULL);
@@ -137,6 +139,12 @@ void entry(void) {
     line("find.new.deep", GetMenuState(LoadMenuA(instance, "NEWMENU"), 201, 0));
     line("find.new.wide", GetMenuState(LoadMenuA(instance, "NEWMENU"), 0x12345u, 0));
     line("find.new.low", GetMenuState(LoadMenuA(instance, "NEWMENU"), 0x2345u, 0));
+    /* 持ち主が描く項目のデータは、資源の中の名前の番地。 */
+    drawn[0] = 48;
+    drawn[1] = 0x20;
+    drawn[8] = 0;
+    GetMenuItemInfoA(LoadMenuA(instance, "NEWMENU"), 108, 0, drawn);
+    line("drawn.data", drawn[8] == 0 ? 0 : drawn[8] - (DWORD)extended);
     put("menuload: exit\r\n");
     ExitProcess(42);
 }

@@ -1,3 +1,2 @@
-menuchange
-menuradio
-menuodd
+menuflag
+menuload
