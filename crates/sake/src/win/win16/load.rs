@@ -3,7 +3,6 @@
 use core::num::NonZeroU32;
 use std::collections::BTreeMap;
 
-use kome::Start;
 use sake_cpu::Reg;
 use sake_cpu::segmented::{SegCpu, SegReg, Segments};
 use sake_win16::fixup::Address;
@@ -20,7 +19,8 @@ use crate::guest::{PageLen, Va};
 use crate::win::env::abi::{self, Guest};
 use crate::win::kernel32::vm::{Origin, PageProtect};
 use crate::win::api::unsupported;
-use crate::win::{Env, GATE_FIRST, GateTarget, TlsReason, Windows, state};
+use crate::win::flat::First;
+use crate::win::{Env, GATE_FIRST, GateTarget, Windows, state};
 
 /// 一つのセグメントの大きさの上限。
 const SEGMENT: usize = 0x1_0000;
@@ -180,11 +180,8 @@ impl Windows {
         self.core.image_resources = crate::win::user32::resource::ModuleResources::hold_resources(Some(table));
         self.core.image_base = base.get();
         let environment = self.place_environment(env, base, exe_path, command)?;
-        let stack = crate::win::stack::reservation(self.core.stack, crate::win::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
         // DLL の知らせを 32 ビットの形で受けてから、16 ビットへ戻る入口を通ってプログラムの頭へ移る。
-        let entry = self.gate_address(GateTarget::Segmented).ok_or(state("16 ビットへ戻る入口"))?;
-        let id = self.spawn(env, Va::new(entry), environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
-        let thread = self.core.records.thread(id).ok_or(state("作ったばかりのスレッド"))?;
+        let First { thread, esp, .. } = self.first_flat(env, GateTarget::Segmented, environment)?;
 
         let load = |reg, selector: u16| loaded(reg, selector, selectors.find(selector)).map_err(|_| state("最初のセグメント"));
         let code = numbers.get(start.segment.index()).ok_or(state("最初の場所のセレクター"))?.get();
@@ -194,7 +191,6 @@ impl Windows {
         for (reg, value) in [(Reg::Ebx, u32::from(image.stack_size)), (Reg::Ecx, u32::from(image.heap)), (Reg::Edi, u32::from(own)), (Reg::Esp, u32::from(word(sp)?))] {
             cpu.cpu.set_reg(reg, value);
         }
-        let esp = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(Reg::Esp);
         let task = Task { cpu, levels: vec![Level::Flat { back: PLAIN, keep: Vec::new(), scratch: Vec::new(), esp }], data: own, psp: psp.get(), heap: sake_win16::heap::Local::new(word(heap)?, 0xFFFE), stack: (word(sp)?, word(bottom)?) };
         self.win16.system = Some(System { selectors, gate, entries, tasks: BTreeMap::from([(thread, task)]), handles: sake_win16::names::Handles::default(), instance: own, vectors: BTreeMap::new(), global: super::heap::Global::default() });
         Ok(())

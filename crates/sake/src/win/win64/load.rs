@@ -2,18 +2,19 @@
 
 use std::collections::BTreeMap;
 
-use kome::{ProcessId, Start};
+use kome::ProcessId;
 use sake_x64::{Cpu, Reg};
 
 use super::apis::Wide;
 use super::gate::{After, Level};
-use super::Task;
+use super::WideTask;
 use crate::end::{End, Unsupported};
 use crate::guest::{PAGE, PageLen, Va, align_up};
 use crate::pe::{Image, Import, Symbol, Tls};
 use crate::win::env::abi::{self, Guest};
 use crate::win::kernel32::vm::Origin;
-use crate::win::{Env, GATE_FIRST, GateTarget, TlsReason, Windows, peb, state};
+use crate::win::flat::First;
+use crate::win::{Env, GATE_FIRST, GateTarget, Windows, peb, state};
 
 /// スレッド環境 (TEB64) の欄。
 const STACK_BASE: u32 = 0x08;
@@ -40,7 +41,9 @@ impl Windows {
     /// - 拒む: 実行ファイルと同じ所の DLL の import か、入口が尽きれば `End`
     /// - 後: 表 ([`Wide`]) の関数の入口。表に無い関数は、呼ばれるまで止めない @test(sake::win64 what_is_not_listed_is_named)
     /// - 変える: self
-    /// - 失敗: 何も変えない
+    /// - 失敗: 変えうる self — 新しい入口を足した後で範囲を超えると分かる
+    ///
+    /// 篩型で絞らない: 整数を受け取らず、返す番地はどの値でも (結ぶだけ)
     #[flux_rs::spec(fn(&mut Self, &Import) -> Result<u32, End>)]
     fn bind64(&mut self, import: &Import) -> Result<u32, End> {
         let module = import.module.as_ref().to_owned();
@@ -75,14 +78,10 @@ impl Windows {
         let environment = self.system_page(env)?.map_err(End::Limit)?;
         peb::fill(self.core.process, env, peb::WIDE, environment, base, self.kernel32.std_handles)?;
 
-        let len = crate::win::stack::reservation(self.core.stack, crate::win::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
-        let back = self.gate_address(GateTarget::WideReturn).ok_or(state("x64 へ戻る入口"))?;
-        let id = self.spawn(env, Va::new(back), narrow.get(), len, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
-        let thread = self.core.records.thread(id).ok_or(state("作ったばかりのスレッド"))?;
+        let First { thread, id, stack, esp } = self.first_flat(env, GateTarget::WideReturn, narrow)?;
         let start = base.wrapping_add(entry);
-        let task = self.task_at(env, (start, environment), (id, len), tls)?;
-        let esp = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(sake_cpu::Reg::Esp);
-        let task = Task { levels: vec![Level::Flat { after: After::Start, esp }], ..task };
+        let task = self.task_at(env, (start, environment), (id, stack), tls)?;
+        let task = WideTask { levels: vec![Level::Flat { after: After::Start, esp }], ..task };
         self.win64.tasks = Some(BTreeMap::from([(thread, task)]));
         Ok(())
     }
@@ -96,8 +95,8 @@ impl Windows {
     /// - 失敗: 変えうる self, env — スタックを取った後で止まる
     ///
     /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
-    #[flux_rs::spec(fn(&mut Self, &mut Env, (Va, Va), (u32, PageLen), Option<Tls>) -> Result<Task, End>)]
-    fn task_at(&mut self, env: &mut Env<'_>, (start, parameter): (Va, Va), (id, len): (u32, PageLen), tls: Option<Tls>) -> Result<Task, End> {
+    #[flux_rs::spec(fn(&mut Self, &mut Env, (Va, Va), (u32, PageLen), Option<Tls>) -> Result<WideTask, End>)]
+    fn task_at(&mut self, env: &mut Env<'_>, (start, parameter): (Va, Va), (id, len): (u32, PageLen), tls: Option<Tls>) -> Result<WideTask, End> {
         let process = self.core.process;
         let bottom = self.allocate(env, len, Origin::Stack)?.map_err(End::Limit)?;
         let teb = self.system_block(env, TEB_LEN)?.map_err(End::Limit)?;
@@ -131,7 +130,7 @@ impl Windows {
         }
         cpu.fpu.set_control(THREAD_CONTROL);
         cpu.gs_base = u64::from(teb.get());
-        Ok(Task { cpu, teb, levels: Vec::new() })
+        Ok(WideTask { cpu, teb, levels: Vec::new() })
     }
 
     /// スレッドの TLS を置き、指し先の表 (番号 0 が実行ファイル) の番地を返す。

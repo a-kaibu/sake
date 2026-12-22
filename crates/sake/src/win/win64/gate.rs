@@ -10,7 +10,7 @@ use sake_x64::{Cpu, Reg, XmmReg};
 
 use super::apis::{Wide, Written};
 use super::load::LAST_ERROR;
-use super::Task;
+use super::WideTask;
 use crate::end::{End, Touch, Unsupported};
 use crate::guest::Va;
 use crate::pe::{Import, Symbol};
@@ -59,15 +59,16 @@ const fn lost(api: &'static str, lost: Lost) -> End {
     End::Unsupported(Unsupported::Wide { api, lost })
 }
 
-/// 番地 `rip` の 32 ビットの部分 (例外の記録に使う)。
+/// 番地 `rip` の命令が触れる番地 `addr` を、イメージとスタックを置く 32 ビットの空間の番地にする。
 ///
 /// # 契約
-/// - 後: 32 ビットに収まらなければ一番大きい番地
+/// - 拒む: 4 GiB から先なら [`Unsupported::WideAddress`] @test(sake::win64 an_exception_in_x64_code_is_named)
+/// - 後: 同じ番地
 ///
-/// 篩型で絞らない: 番地はどの値でも
-#[flux_rs::spec(fn(u64) -> u32)]
-fn low(rip: u64) -> u32 {
-    u32::try_from(rip).unwrap_or(u32::MAX)
+/// 篩型で絞らない: 番地はどの値でも (収まらなければ断る)
+#[flux_rs::spec(fn(u64, u64) -> Result<u32, End>)]
+fn near(rip: u64, addr: u64) -> Result<u32, End> {
+    u32::try_from(addr).map_err(|_| End::Unsupported(Unsupported::WideAddress { rip, addr }))
 }
 
 /// x64 の CPU の例外 `trap` を、同じ番号の例外になる 32 ビットの CPU の例外にする。
@@ -97,8 +98,8 @@ impl Windows {
     /// - 後: その状態 @test(sake::win64 every_listed_function_is_called)
     /// - 変える: self
     /// - 失敗: 何も変えない
-    #[flux_rs::spec(fn(&mut Self, ThreadId) -> Result<&mut Task, End>)]
-    fn task_wide(&mut self, thread: ThreadId) -> Result<&mut Task, End> {
+    #[flux_rs::spec(fn(&mut Self, ThreadId) -> Result<&mut WideTask, End>)]
+    fn task_wide(&mut self, thread: ThreadId) -> Result<&mut WideTask, End> {
         self.win64.tasks.as_mut().and_then(|tasks| tasks.get_mut(&thread)).ok_or(state("x64 のスレッドの状態が無い"))
     }
 
@@ -141,9 +142,9 @@ impl Windows {
     pub(crate) fn stopped64(&mut self, env: &mut Env<'_>, thread: ThreadId, exit: Exit, kome_fault: Option<kome::MemFault>) -> Result<(), End> {
         self.quiet_ended(env)?;
         let cpu = self.task_wide(thread)?.cpu;
-        let eip = low(cpu.rip);
+        let eip = near(cpu.rip, cpu.rip)?;
         match exit {
-            Exit::Gate(addr) => self.entered64(env, thread, &cpu, low(addr.get())),
+            Exit::Gate(addr) => self.entered64(env, thread, &cpu, near(cpu.rip, addr.get())?),
             Exit::TimeStamp => {
                 let (eax, edx) = crate::win::calls::return_words_64(crate::win::calls::time_stamp_count(env.kernel.now()));
                 let task = self.task_wide(thread)?;
@@ -152,12 +153,9 @@ impl Windows {
                 task.cpu.rip = cpu.rip.wrapping_add(2);
                 Ok(env.kernel.continue_thread(thread)?)
             }
-            Exit::Fault(MemFault { addr, access, cause }) => self.raise_fault(env, thread, eip, MemFault { addr: low(Addr64::get(addr)), access, cause }, kome_fault),
+            Exit::Fault(MemFault { addr, access, cause }) => self.raise_fault(env, thread, eip, MemFault { addr: near(cpu.rip, Addr64::get(addr))?, access, cause }, kome_fault),
             Exit::Trap(trap) => self.raise(env, thread, crate::run::exception(eip, narrow_trap(trap), u32::from(cpu.mxcsr.bits()))?),
-            Exit::Unsupported(unsupported) => {
-                let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
-                Err(End::Unsupported(Unsupported::Instruction { eip, bytes }))
-            }
+            Exit::Unsupported(unsupported) => Err(End::Unsupported(Unsupported::instruction(eip, &unsupported.bytes, unsupported.len))),
             // Windows の SYSCALL の番号は版ごとに変わり、アプリは ntdll を通して呼ぶ。
             Exit::Syscall => Err(End::Unsupported(Unsupported::Instruction { eip: eip.wrapping_sub(2), bytes: vec![0x0F, 0x05] })),
             Exit::Budget => Err(state("使い切った実行がサービス中になった")),
@@ -181,7 +179,7 @@ impl Windows {
             Some(GateTarget::ThreadReturn) => {
                 self.leave_wide(thread);
                 let (code, _) = crate::win::calls::return_words_64(cpu.reg(Reg::Rax));
-                let esp = self.core.threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.cpu.reg(sake_cpu::Reg::Esp);
+                let esp = self.flat_stack(thread)?;
                 let reply = self.end_thread(env, thread, code)?;
                 self.reply(env, thread, Frame { ret: addr, esp }, reply)
             }
@@ -221,18 +219,16 @@ impl Windows {
         // 引数は四つ目までレジスタ、その先は戻り先と 32 バイトの置き場の上。
         let first = [Reg::Rcx, Reg::Rdx, Reg::R8, Reg::R9];
         let more = wide.function.params.len().saturating_sub(first.len());
-        let at = Va::new(low(cpu.reg(Reg::Rsp).wrapping_add(STACK_ARGS)));
+        let rip = near(cpu.rip, cpu.rip)?;
+        let at = Va::new(near(cpu.rip, cpu.reg(Reg::Rsp).wrapping_add(STACK_ARGS))?);
         let mut rest = vec![[0u8; 8]; more];
         if let Err(fault) = abi::read_into(process, env, at, rest.as_flattened_mut()).or_fault()? {
-            return self.raise(env, thread, access_violation(low(cpu.rip), fault));
+            return self.raise(env, thread, access_violation(rip, fault));
         }
         let mut values = Vec::with_capacity(wide.function.params.len());
         for (index, param) in wide.function.params.iter().enumerate() {
             values.push(match (first.get(index), param) {
-                (Some(_), Value::Single | Value::Double) => {
-                    let [value, _]: [u64; 2] = halves(cpu.xmm(XmmReg::ALL.get(index).copied().ok_or(state("小数の引数の番号"))?));
-                    value
-                }
+                (Some(_), Value::Single | Value::Double) => XmmReg::ALL.get(index).and_then(|reg| cpu.xmm(*reg).to_le_bytes().first_chunk().copied()).map(u64::from_le_bytes).ok_or(state("小数の引数の番号"))?,
                 (Some(reg), Value::Word | Value::Plain(_) | Value::Pointed(_)) => cpu.reg(*reg),
                 (None, _) => rest.get(index.saturating_sub(first.len())).copied().map(u64::from_le_bytes).ok_or(state("引数の数"))?,
             });
@@ -260,30 +256,22 @@ impl Windows {
                 Arg::Long(long) => words.extend(<[u32; 2]>::from(crate::win::calls::return_words_64(long))),
                 Arg::Inline { at, len } => match abi::read_vec(process, env, Va::new(at), len.next_multiple_of(4)).or_fault()? {
                     Ok(bytes) => words.extend(bytes.as_chunks().0.iter().copied().map(u32::from_le_bytes)),
-                    Err(fault) => return self.raise(env, thread, access_violation(low(cpu.rip), fault)),
+                    Err(fault) => return self.raise(env, thread, access_violation(rip, fault)),
                 },
                 Arg::Copy(copy) => {
                     let (_, len) = copy.lengths().map_err(stop)?;
                     let bytes = match abi::read_vec(process, env, Va::new(copy.at), len).or_fault()? {
                         Ok(bytes) => copy.narrowed(&bytes).map_err(stop)?,
-                        Err(fault) => return self.raise(env, thread, access_violation(low(cpu.rip), fault)),
+                        Err(fault) => return self.raise(env, thread, access_violation(rip, fault)),
                     };
-                    top = top.wrapping_sub(u32::try_from(bytes.len()).map_err(|_| state("写しの長さ"))?) & !7;
-                    abi::write_bytes(process, env, Va::new(top), &bytes).or_fault()?.map_err(|_| state("32 ビットのスタックへ書けない"))?;
+                    top = self.place_flat(env, top, &bytes)?;
                     copies.push((copy, Va::new(top)));
                     words.push(top);
                 }
             }
         }
-        top = top.wrapping_sub(u32::try_from(words.len()).map_err(|_| state("引数の数"))?.wrapping_mul(4));
-        let frame: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-        abi::write_bytes(process, env, Va::new(top), &frame).or_fault()?.map_err(|_| state("32 ビットのスタックへ書けない"))?;
         self.task_wide(thread)?.levels.push(Level::Flat { after: After::Api { wide, copies }, esp });
-        let cpu = &mut self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?.cpu;
-        cpu.set_reg(sake_cpu::Reg::Esp, top);
-        cpu.eip = entry;
-        env.kernel.continue_thread(thread)?;
-        Ok(())
+        self.enter_flat(env, thread, entry, (top, &words))
     }
 
     /// 32 ビットの関数が戻った。答えと出力の構造体を広げて、x64 のコードの戻り先から続ける。
@@ -301,8 +289,8 @@ impl Windows {
         let (eax, edx) = (narrow.cpu.reg(sake_cpu::Reg::Eax), narrow.cpu.reg(sake_cpu::Reg::Edx));
         narrow.cpu.set_reg(sake_cpu::Reg::Esp, esp);
         let narrow_teb = narrow.teb;
-        let Task { cpu, teb, .. } = self.task_wide(thread)?;
-        let (rip, rsp, teb) = (low(cpu.rip), cpu.reg(Reg::Rsp), *teb);
+        let WideTask { cpu, teb, .. } = self.task_wide(thread)?;
+        let (rip, rsp, teb) = (near(cpu.rip, cpu.rip)?, cpu.reg(Reg::Rsp), *teb);
         copy_word(process, env, narrow_teb.wrapping_add(TEB_LAST_ERROR), teb.wrapping_add(LAST_ERROR))?;
         let After::Api { wide, copies } = after else { return Ok(env.kernel.continue_thread(thread)?) };
 
@@ -328,7 +316,7 @@ impl Windows {
             }
         }
         let mut ret = [0; 8];
-        if let Err(fault) = abi::read_into(process, env, Va::new(low(rsp)), &mut ret).or_fault()? {
+        if let Err(fault) = abi::read_into(process, env, Va::new(near(u64::from(rip), rsp)?), &mut ret).or_fault()? {
             return self.raise(env, thread, access_violation(rip, fault));
         }
         let cpu = &mut self.task_wide(thread)?.cpu;
@@ -340,18 +328,6 @@ impl Windows {
         env.kernel.continue_thread(thread)?;
         Ok(())
     }
-}
-
-/// 128 ビットの値の、下と上の半分。
-///
-/// # 契約
-/// - 後: 下、上の順 @test(sake-win64::call tests::values_are_pushed_by_size)
-fn halves(value: u128) -> [u64; 2] {
-    let bytes = value.to_le_bytes();
-    let (parts, _) = bytes.as_chunks::<8>();
-    let mut out = [0; 2];
-    out.iter_mut().zip(parts).for_each(|(to, from)| *to = u64::from_le_bytes(*from));
-    out
 }
 
 /// スレッド環境の語を `from` から `to` へ写す。

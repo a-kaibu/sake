@@ -1,6 +1,6 @@
 //! x64 のプログラム (PE32+)。
 //!
-//! スレッド一つは kome のスレッド一つで、x64 の CPU の状態 ([`Task`]) と、32 ビットのスレッドとしての状態
+//! スレッド一つは kome のスレッド一つで、x64 の CPU の状態 ([`WideTask`]) と、32 ビットのスレッドとしての状態
 //! ([`super::ThreadState`]) の両方を持つ。プログラムは x64 の形で走り、API の入口で止まると、互換層は引数の幅を変えて 32 ビットの
 //! 関数を呼ぶ。32 ビットの関数は、アプリから見えない 32 ビットのスタックで、32 ビットのスレッドと同じ仕組みで動く。
 //!
@@ -27,12 +27,12 @@ use crate::guest::Va;
 #[derive(Debug, Default)]
 pub(in crate::win) struct Win64 {
     /// x64 の形のスレッド。
-    tasks: Option<BTreeMap<ThreadId, Task>>,
+    tasks: Option<BTreeMap<ThreadId, WideTask>>,
 }
 
 /// 一つのスレッド。
 #[derive(Debug)]
-struct Task {
+struct WideTask {
     /// x64 の CPU の状態。
     cpu: Cpu,
     /// アプリの見るスレッド環境 (TEB64)。
@@ -41,7 +41,7 @@ struct Task {
     levels: Vec<gate::Level>,
 }
 
-impl Task {
+impl WideTask {
     /// 一番内側が x64 のコードか。
     ///
     /// # 契約

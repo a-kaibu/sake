@@ -236,6 +236,7 @@ impl Kind {
     /// - 後: [`Structure::to_narrow`] か [`narrow_word`] の値 @test(sake-win64::call tests::copies_come_back)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ断る)
+    #[flux_rs::spec(fn(Kind, &[u8]) -> Result<Vec<u8>, Lost>)]
     pub fn narrowed(self, wide: &[u8]) -> Result<Vec<u8>, Lost> {
         match self {
             Self::Struct(name) => structure(name).ok_or(Lost::Length)?.to_narrow(wide),
@@ -250,9 +251,10 @@ impl Kind {
     /// - 拒む: 長さが違うか、写せない値なら [`Lost`] @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
     /// - 後: [`Structure::to_wide`] か [`widen_word`] の値 @test(sake-win64::call tests::copies_come_back)
     /// - 変える: wide
-    /// - 失敗: 変えうる wide — 写せない欄の前の欄は写してある
+    /// - 失敗: 変えうる wide — 写せない欄の前の欄は写してある @test(sake-win64::call tests::what_cannot_be_lowered_is_named)
     ///
     /// 篩型で絞らない: 値はどれでも (合わなければ断る)
+    #[flux_rs::spec(fn(Kind, &[u8], &mut [u8]) -> Result<(), Lost>)]
     pub fn widened(self, narrow: &[u8], wide: &mut [u8]) -> Result<(), Lost> {
         match self {
             Self::Struct(name) => structure(name).ok_or(Lost::Length)?.to_wide(narrow, wide),

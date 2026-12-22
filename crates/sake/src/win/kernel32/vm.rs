@@ -882,6 +882,9 @@ impl Windows {
     /// - 後: イメージを置いて確保として記録し、置いた結果を返す @test(sake::guests vquery::the_default_host_matches_windows) @test(sake::dll dll::the_default_host_matches_windows)
     /// - 変える: env, self
     /// - 失敗: 変えうる env, self — 置く途中で止まりうる。止めた実行は再開しない @test(any_damaged_library_keeps_the_runtime_whole)
+    ///
+    /// 篩型で絞らない: 整数を受け取らない (イメージはファイルのまま)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Image<A>, fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<Placed, End>)]
     pub(in crate::win) fn place_image<A: Width>(&mut self, env: &mut Env<'_>, image: Image<A>, bind: fn(&mut Windows, &Import) -> Result<u32, End>) -> Result<Placed, End> {
         let size = image.size();
         let process = self.core.process;

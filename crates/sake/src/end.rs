@@ -95,6 +95,13 @@ pub enum Unsupported {
     },
     /// x64 のプログラムの例外。32 ビットの連なりのどのハンドラも受けなかった。
     WideException(Exception),
+    /// x64 のプログラムが 4 GiB から先の番地に触れた (sake はそこに何も置かないので、Windows ではアクセス違反)。
+    WideAddress {
+        /// 命令の番地。
+        rip: u64,
+        /// 触れた番地。
+        addr: u64,
+    },
     /// 入口の無い実行ファイル。
     NoEntry,
     /// 再配置の情報が無く、望む基底へ置けない実行ファイル。
@@ -124,6 +131,19 @@ pub enum Unsupported {
     Forward(String),
     /// 読めない (目録・名前表・cmap・埋め込みビットマップの無い) 機械のフォントのファイル。値はファイルの名前。
     MachineFont(String),
+}
+
+impl Unsupported {
+    /// 番地 `eip` の、初めの `len` バイトが読めた扱わない命令。
+    ///
+    /// # 契約
+    /// - 後: `bytes` の初めの `len` バイト (`len` が長さを超えれば全体) を持つ [`Unsupported::Instruction`] @test(sake::win64 an_unknown_instruction_is_named)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (写すだけ)
+    #[flux_rs::spec(fn(u32, &[u8], u8) -> Self)]
+    pub(crate) fn instruction(eip: u32, bytes: &[u8], len: u8) -> Self {
+        Self::Instruction { eip, bytes: bytes.iter().copied().take(usize::from(len)).collect() }
+    }
 }
 
 /// ランタイム内部の障害。ゲストの結果にしてはならない。

@@ -66,11 +66,13 @@ fn choose_base<A: Width>(env: &Env<'_>, process: ProcessId, image: &Image<A>) ->
 #[flux_rs::spec(fn<F>(&mut [u8], (u32, u32), F) -> Result<(), End>)]
 fn patch<F: FnOnce(u64) -> u64>(contents: &mut [u8], (at, bytes): (u32, u32), f: F) -> Result<(), End> {
     let (start, len) = (host_len(at), host_len(bytes));
-    let place = contents.get_mut(start..start.saturating_add(len)).ok_or(state("イメージの外の場所"))?;
     let mut value = [0; 8];
-    value.get_mut(..len).ok_or(state("番地の幅"))?.copy_from_slice(place);
-    let value = f(u64::from_le_bytes(value)).to_le_bytes();
-    place.copy_from_slice(value.get(..len).ok_or(state("番地の幅"))?);
+    if len > value.len() {
+        return Err(state("番地の幅"));
+    }
+    let place = contents.get_mut(start..start.saturating_add(len)).ok_or(state("イメージの外の場所"))?;
+    value.iter_mut().zip(place.iter()).for_each(|(to, from)| *to = *from);
+    place.iter_mut().zip(f(u64::from_le_bytes(value)).to_le_bytes()).for_each(|(to, from)| *to = from);
     Ok(())
 }
 

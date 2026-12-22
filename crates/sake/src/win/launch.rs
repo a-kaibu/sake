@@ -9,7 +9,7 @@ use super::handles::{Handles, Object};
 use super::{Core, GateTarget, TlsReason, Windows, modules, peb, records, state, user32, userland, winmm};
 use crate::end::{End, Unsupported};
 use abi::Guest;
-use crate::guest::{PAGE, Va};
+use crate::guest::{PAGE, PageLen, Va};
 use super::api::{TRUE, unsupported};
 use super::cases::Kernel32Case;
 use super::error::WinError;
@@ -78,15 +78,16 @@ impl Executable {
     /// 32 ビットのスタックの大きさ (予約の 0 は既定)。
     ///
     /// # 契約
+    /// - 拒む: 32 ビットに収まらない大きさなら `None`
     /// - 後: PE なら頭の値、NE なら予約も確定も 0
     ///
     /// 篩型で絞らない: 値はファイルのまま
-    #[flux_rs::spec(fn(&Self) -> crate::pe::StackSizes)]
-    pub(super) fn stack(&self) -> crate::pe::StackSizes {
+    #[flux_rs::spec(fn(&Self) -> Option<crate::pe::StackSizes>)]
+    pub(super) fn stack(&self) -> Option<crate::pe::StackSizes> {
         match self {
-            Executable::Flat(image) => image.stack,
+            Executable::Flat(image) => Some(image.stack),
             Executable::Wide(image) => image.stack.narrowed(),
-            Executable::Segmented(_) => crate::pe::StackSizes { reserve: 0, commit: 0 },
+            Executable::Segmented(_) => Some(crate::pe::StackSizes { reserve: 0, commit: 0 }),
         }
     }
 }
@@ -193,9 +194,25 @@ impl Windows {
 
         let environment = self.place_environment(env, base, exe_path, command)?;
         let start = base.wrapping_add(entry);
-        let stack = super::stack::reservation(self.core.stack, super::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
-        self.spawn(env, start, environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
+        self.first_thread(env, start, environment)?;
         Ok(())
+    }
+
+    /// 入口 `start` に `environment` を渡す最初のスレッドを作る。
+    ///
+    /// # 契約
+    /// - 前: `environment` は置いたプロセス環境 @caller
+    /// - 拒む: 資源が尽きるか kome の失敗なら `End`
+    /// - 後: 実行待ちのスレッドの番号と、既定の大きさのスタックの長さ @test(sake::guests image::the_default_host_matches_windows)
+    /// - 変える: env, self
+    /// - 失敗: 変えうる env, self — スタックを取った後で止まる (後片付けは実行統括がプロセスごと行う)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+    #[flux_rs::spec(fn(&mut Self, &mut Env, Va, Va) -> Result<(u32, PageLen), End>)]
+    pub(super) fn first_thread(&mut self, env: &mut Env<'_>, start: Va, environment: Va) -> Result<(u32, PageLen), End> {
+        let stack = super::stack::reservation(self.core.stack, super::stack::Asked::Commit(0)).map_err(|_| End::Limit(kome::Resource::BackingBytes))?;
+        let id = self.spawn(env, start, environment.get(), stack, TlsReason::ProcessAttach, Start::Ready)?.map_err(End::Limit)?;
+        Ok((id, stack))
     }
 }
 

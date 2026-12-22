@@ -1,6 +1,6 @@
 //! x64 の形で走るスレッドの実行 (sake-x64 の参照実行器)。
 
-use kome::{Budget, RunPermit, Stop, ThreadFate};
+use kome::{RunPermit, Stop, ThreadFate};
 use sake_isa::{Addr64, Gate};
 use sake_x64::Cpu;
 use sake_x64::exec::{self, Exit};
@@ -41,9 +41,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Fault(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
             Exit::Gate(_) | Exit::Trap(_) | Exit::Syscall | Exit::Unsupported(_) | Exit::TimeStamp => Stop::Trap,
         };
-        let fate = self.kernel.relinquish(permit, stop, Budget::new(ran.steps)).map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
-        self.advance_when_due()?;
-        match fate {
+        match self.hand_in(permit, stop, ran.steps)? {
             ThreadFate::Ready | ThreadFate::Exited(_) => {}
             ThreadFate::Servicing => win.stopped64(&mut self.env(), thread, ran.exit, fault)?,
         }

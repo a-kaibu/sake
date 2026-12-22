@@ -589,6 +589,26 @@ impl<H: Host, X: Executor> Runtime<H, X> {
         Ok(())
     }
 
+    /// 命令を `steps` 個実行して `stop` で止まった実行権を返し、期限の来た時刻を進める。
+    ///
+    /// # 契約
+    /// - 前: `permit` はこのカーネルの実行権 @caller
+    /// - 拒む: kome が拒めば `End`。実行インスタンスは一つだけなので拒否はランタイムの障害で、実行を止めるので実行権は取り戻さない
+    /// - 後: スレッドの次の状態 @test(sake::guests image::the_default_host_matches_windows)
+    /// - 変える: self
+    /// - 失敗: 変えうる self — 返した後で時刻を進められずに止まる
+    ///
+    /// 篩型で絞らない: 命令の数はどの値でも (kome が使った量として数える)
+    #[flux_rs::spec(fn(&mut Self, RunPermit, Stop, u64) -> Result<ThreadFate, End>)]
+    fn hand_in(&mut self, permit: RunPermit, stop: Stop, steps: u64) -> Result<ThreadFate, End> {
+        let open = self.enter(Frame::Kome(KomeOp::Relinquish));
+        let fate = self.kernel.relinquish(permit, stop, Budget::new(steps));
+        self.leave(open);
+        let fate = fate.map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
+        self.advance_when_due()?;
+        Ok(fate)
+    }
+
     /// 実行権を借りて命令を実行し、止まった理由を処理する。実行した数を返す。
     ///
     /// # 契約
@@ -630,14 +650,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::Fault(_) => Stop::Fault(fault.ok_or(End::Broken(Broken::State("メモリの失敗の理由が無い")))?),
             Exit::Gate(_) | Exit::Trap(_) | Exit::Unsupported(_) | Exit::TimeStamp | Exit::LoadSegment(_) => Stop::Trap,
         };
-        // 実行インスタンスは一つだけなので、拒否はランタイムの障害である。実行を止めるので、
-        // 拒否された実行権は取り戻さない。
-        let open = self.enter(Frame::Kome(KomeOp::Relinquish));
-        let fate = self.kernel.relinquish(permit, stop, Budget::new(ran.steps));
-        self.leave(open);
-        let fate = fate.map_err(|refused| End::Broken(Broken::Kernel(refused.error())))?;
-        self.advance_when_due()?;
-        match fate {
+        match self.hand_in(permit, stop, ran.steps)? {
             ThreadFate::Ready | ThreadFate::Exited(_) => return Ok(ran.steps),
             ThreadFate::Servicing => {}
         }
@@ -662,10 +675,7 @@ impl<H: Host, X: Executor> Runtime<H, X> {
             Exit::TimeStamp => win.time_stamp(&mut env, thread),
             Exit::LoadSegment(load) => Err(End::Unsupported(Unsupported::Segment { eip: cpu.eip, selector: load.selector() })),
             Exit::Trap(trap) => exception(cpu.eip, trap, cpu.sse.mxcsr()).and_then(|exception| win.raise(&mut env, thread, exception)),
-            Exit::Unsupported(unsupported) => {
-                let bytes = unsupported.bytes.get(..usize::from(unsupported.len)).unwrap_or(&unsupported.bytes).to_vec();
-                Err(End::Unsupported(Unsupported::Instruction { eip: unsupported.eip, bytes }))
-            }
+            Exit::Unsupported(unsupported) => Err(End::Unsupported(Unsupported::instruction(unsupported.eip, &unsupported.bytes, unsupported.len))),
         };
         if let Some(captured) = captured {
             self.call_end(win, thread, captured);

@@ -167,12 +167,12 @@ impl StackSizes<u64> {
     /// 32 ビットの大きさ。
     ///
     /// # 契約
-    /// - 後: 32 ビットに収まらない大きさは一番大きい値 (取れる所が無いので、スタックを取るときに断る) @test(sake::guests x64call::the_default_host_matches_windows)
-    #[flux_rs::spec(fn(StackSizes<u64>) -> StackSizes)]
+    /// - 拒む: 32 ビットに収まらない大きさなら `None` (取れる所が無い)
+    /// - 後: 同じ大きさ @test(sake::guests x64call::the_default_host_matches_windows)
+    #[flux_rs::spec(fn(StackSizes<u64>) -> Option<StackSizes>)]
     #[must_use]
-    pub fn narrowed(self) -> StackSizes {
-        let word = |value: u64| u32::try_from(value).unwrap_or(u32::MAX);
-        StackSizes { reserve: word(self.reserve), commit: word(self.commit) }
+    pub fn narrowed(self) -> Option<StackSizes> {
+        Some(StackSizes { reserve: u32::try_from(self.reserve).ok()?, commit: u32::try_from(self.commit).ok()? })
     }
 }
 

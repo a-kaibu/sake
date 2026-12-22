@@ -35,6 +35,15 @@ void entry(void) {
     case 'r':
         done = *(volatile DWORD *)0x10;
         break;
+    case 'h':
+        done = *(volatile DWORD *)0x100000010ull;
+        break;
+    case 's':
+        __asm__("syscall" : : : "rcx", "r11");
+        break;
+    case 'v':
+        __asm__("vzeroupper");
+        break;
     case 'd':
         none = 100 / none;
         break;
