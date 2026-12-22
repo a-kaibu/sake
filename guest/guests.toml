@@ -3083,6 +3083,10 @@ about = "Direct3D 8 の描く関数の答え・流れと番号のバッファの
 golden = true
 
 [[guest]]
+name = "d3d8fill"
+about = "Direct3D 8 の点と線で塗る三角形を描いて画素を読むゲスト (`guest/d3d8fill.c`)。"
+
+[[guest]]
 name = "d3d8init"
 about = "Direct3D 8 の装置・裏の面・面の写し・テクスチャ・バッファ・Clear・Present・Reset を使うゲスト (`guest/d3d8init.c`)。"
 golden = true
@@ -3091,6 +3095,10 @@ golden = true
 name = "d3d8lock"
 about = "Direct3D 8 の Lock の旗と矩形・面の形式・書き換えた所だけの UpdateTexture・スワップチェーンを使うゲスト (`guest/d3d8lock.c`)。"
 golden = true
+
+[[guest]]
+name = "d3d8mip"
+about = "Direct3D 8 の小さい段を持つテクスチャを描いて画素を読むゲスト (`guest/d3d8mip.c`)。"
 
 [[guest]]
 name = "d3d8placed"
