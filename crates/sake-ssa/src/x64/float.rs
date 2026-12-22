@@ -32,19 +32,14 @@ impl Floats for Exec<'_> {
     }
 
     fn made(&self, value: V128) -> Option<Packed> {
-        match self.b.nodes.get(value.0.index()) {
-            Some(Node::Packed(op)) => Some(*op),
-            Some(_) | None => None,
-        }
+        self.b.packed(value.0)
     }
 
     ///
     /// 篩型で絞らない: 覆いはどの値でも
     #[flux_rs::spec(fn(&mut Self, Value, u64) -> ())]
     fn leave_unless(&mut self, mask: Value, cover: u64) {
-        let held = self.b.bin_c(Bin::And, mask, cover);
-        let when = self.b.bin_c(Bin::Xor, held, cover);
-        self.b.effect(Effect::Leave { when });
+        self.b.leave_unless(mask, cover, |when| Effect::Leave { when });
     }
 
     fn settled(&mut self) -> &mut Settled {
@@ -278,7 +273,7 @@ impl Exec<'_> {
         let b = self.whole(src, true);
         self.steady();
         let whole = self.vector(Packed::Un(VectorUn::Float(FloatUn::Round(toward(truncate)), size), b));
-        self.require_range(size, Extent::All, whole, 31);
+        self.require_range(size, Extent::All, whole, Sign::Signed, 31);
         self.vector(Packed::Un(VectorUn::Change(Change::ToInts(Sign::Signed, size)), whole))
     }
 
@@ -308,7 +303,7 @@ impl Exec<'_> {
         let b = self.scalar(size, src);
         self.steady();
         let whole = self.vector(Packed::Un(VectorUn::Float(FloatUn::Round(toward(truncate)), size), b));
-        self.require_range(size, Extent::Low, whole, if width == Width::W64 { 63 } else { 31 });
+        self.require_range(size, Extent::Low, whole, Sign::Signed, if width == Width::W64 { 63 } else { 31 });
         let value = self.packed(Packed::ToWord(Sign::Signed, size, whole));
         let value = self.b.bin_c(Bin::And, value, width.mask());
         self.next.set(dst, value);

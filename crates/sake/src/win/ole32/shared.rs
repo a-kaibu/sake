@@ -51,49 +51,20 @@ impl<F, K> Default for SharedObjects<F, K> {
     }
 }
 
-impl<F, K: Copy> SharedObjects<F, K> {
-    /// ポインタ `addr` のオブジェクト。
-    ///
-    /// # 契約
-    /// - 拒む: オブジェクトのポインタでなければ `None`
-    /// - 後: そのオブジェクトの種類と状態 @test(faces_share_one_reference_count)
-    ///
-    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&Self, u32) -> Option<K>)]
-    #[must_use]
-    pub(in crate::win) fn kind(&self, addr: u32) -> Option<K> {
-        self.kind_ref(addr).copied()
-    }
-
-    /// 全てのオブジェクトの種類と状態 (作った順)。
-    ///
-    /// # 契約
-    /// - 後: 生きているオブジェクトごとに一つ @test(faces_share_one_reference_count)
-    ///
-    /// 篩型で絞らない: オブジェクトはいくつでも (写すだけ)
-    #[flux_rs::spec(fn(&Self) -> Vec<K>)]
-    #[must_use]
-    pub(in crate::win) fn kinds(&self) -> Vec<K> {
-        self.bodies.values().map(|body| body.kind).collect()
-    }
-}
-
-impl<F, K> SharedObjects<F, K> {
+impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// ポインタ `addr` のオブジェクトの種類と状態を借りる。
     ///
     /// # 契約
     /// - 拒む: オブジェクトのポインタでなければ `None`
-    /// - 後: そのオブジェクトの種類と状態 @test(faces_share_one_reference_count)
+    /// - 後: そのオブジェクトの種類と状態を貸す @test(faces_share_one_reference_count)
     ///
     /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
     #[flux_rs::spec(fn(&Self, u32) -> Option<&K>)]
     #[must_use]
     pub(in crate::win) fn kind_ref(&self, addr: u32) -> Option<&K> {
-        self.owners.get(&addr).and_then(|id| self.bodies.get(id)).map(|body| &body.kind)
+        Some(&self.bodies.get(self.owners.get(&addr)?)?.kind)
     }
-}
 
-impl<F: Copy + Ord, K> SharedObjects<F, K> {
     /// 新しいオブジェクトを、`face` のポインタ `addr` で覚える。
     ///
     /// # 契約
@@ -108,6 +79,37 @@ impl<F: Copy + Ord, K> SharedObjects<F, K> {
         self.next = self.next.wrapping_add(1);
         self.bodies.insert(id, Body { refs: 1, faces: BTreeMap::from([(face, addr)]), kind });
         self.owners.insert(addr, id);
+    }
+
+    /// ポインタ `addr` のオブジェクト。
+    ///
+    /// # 契約
+    /// - 拒む: オブジェクトのポインタでなければ `None`
+    /// - 後: そのオブジェクトの種類と状態 @test(faces_share_one_reference_count)
+    ///
+    /// 篩型で絞らない: 番地はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&Self, u32) -> Option<K>)]
+    #[must_use]
+    pub(in crate::win) fn kind(&self, addr: u32) -> Option<K>
+    where
+        K: Copy,
+    {
+        self.kind_ref(addr).copied()
+    }
+
+    /// 全てのオブジェクトの種類と状態 (作った順)。
+    ///
+    /// # 契約
+    /// - 後: 生きているオブジェクトごとに一つ @test(faces_share_one_reference_count)
+    ///
+    /// 篩型で絞らない: オブジェクトはいくつでも (写すだけ)
+    #[flux_rs::spec(fn(&Self) -> Vec<K>)]
+    #[must_use]
+    pub(in crate::win) fn kinds(&self) -> Vec<K>
+    where
+        K: Copy,
+    {
+        self.bodies.values().map(|body| body.kind).collect()
     }
 
     /// ポインタ `addr` のオブジェクトの、既に作った `face` のポインタ。
@@ -219,7 +221,8 @@ mod tests {
         if let Some(kind) = objects.kind_mut(0x110) {
             *kind = 'c';
         }
-        assert_eq!((objects.kind(0x100), objects.kind_mut(0x300)), (Some('c'), None));
+        assert_eq!((objects.kind(0x100), objects.kind_ref(0x110), objects.kind_ref(0x300)), (Some('c'), Some(&'c'), None));
+        assert_eq!(objects.kind_mut(0x300), None);
         assert_eq!(objects.release(0x100), Some(Dropped::Left(1)));
         assert_eq!(objects.release(0x110), Some(Dropped::Last(vec![0x100, 0x110])));
         assert_eq!((objects.kind(0x100), objects.kind(0x110), objects.kind(0x200)), (None, None, Some('b')));
