@@ -6,6 +6,7 @@ AddFontResourceExW@12
 Arc@36
 ArcTo@36
 BitBlt@36
+ChoosePixelFormat@8
 Chord@36
 CombineRgn@16
 CreateBitmap@20
@@ -29,6 +30,7 @@ CreateRectRgn@16
 CreateSolidBrush@4
 DeleteDC@4
 DeleteObject@4
+DescribePixelFormat@16
 Ellipse@20
 EnumFontFamiliesA@16
 EnumFontFamiliesExA@20
@@ -69,6 +71,7 @@ GetObjectType@4
 GetOutlineTextMetricsA@12
 GetPaletteEntries@16
 GetPixel@12
+GetPixelFormat@4
 GetPolyFillMode@4
 GetROP2@4
 GetRegionData@12
@@ -127,6 +130,7 @@ SetDIBitsToDevice@48
 SetMapMode@8
 SetPaletteEntries@16
 SetPixel@16
+SetPixelFormat@12
 SetPolyFillMode@8
 SetROP2@8
 SetStretchBltMode@8
@@ -137,5 +141,6 @@ SetViewportOrgEx@16
 SetWindowOrgEx@16
 StretchBlt@44
 StretchDIBits@52
+SwapBuffers@4
 TextOutA@20
 UnrealizeObject@4

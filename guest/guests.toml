@@ -828,6 +828,16 @@ golden = true
 codepage = 1252
 
 [[guest]]
+name = "pixfmt"
+about = "gdi32 の画素の形式の関数を確かめるゲスト (`guest/pixfmt.c`)。"
+golden = true
+
+[[guest]]
+name = "wglctx"
+about = "opengl32 の描画の文脈の関数を確かめるゲスト (`guest/wglctx.c`)。"
+golden = true
+
+[[guest]]
 name = "devcaps"
 about = "GetDeviceCaps の全ての番号を読むゲスト (`guest/devcaps.c`)。"
 golden = true
