@@ -113,6 +113,8 @@ void entry(void) {
     radio("radio.late", menu, 14, 19, 14, 0);
     radio("radio.start.outside", menu, 6, 9, 7, BY_POSITION);
     radio("radio.deep.first", menu, 20, 0xFFFFFFFFu, 21, 0);
+    radio("radio.order", menu, 14, 20, 14, 0);
+    radio("radio.order.deep", menu, 14, 20, 20, 0);
     CheckMenuItem(menu, 5, BY_POSITION);
     states("unchecked", menu, 6);
     CheckMenuItem(menu, 5, BY_POSITION | 8);

@@ -1,4 +1,4 @@
 menuchange
 menuradio
-oncemenu
+oncemenuitems
 oncemark

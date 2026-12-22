@@ -3,6 +3,7 @@
  *
  * - kind: 初めの項目 (名前・区切り・サブメニュー・ビットマップ・持ち主が描く) の五つから、ModifyMenuA と SetMenuItemInfoA で他の種類へ。
  * - bitmap: InsertMenuItemA と SetMenuItemInfoA のビットマップの欄 (MIIM_BITMAP) と、ビットマップの種類の MIIM_TYPE。
+ * - read: 名前とビットマップの組ごとの、GetMenuStringA と MIIM_TYPE の GetMenuItemInfoA。
  * - wrong: メニューでないサブメニュー、知らない旗。
  */
 #include "menuitem.h"
@@ -31,10 +32,9 @@ static void modified(int kind, UINT flags, UINT_PTR id, LPCSTR name) {
     line("  sub1.lives", (DWORD)IsMenu(subs[0]));
 }
 
-static void set(int kind, UINT mask, UINT type, DWORD text, HANDLE bitmap) {
-    BOOL done;
+/* 位置 0 の項目の、旗 mask の欄を書き換える。 */
+static BOOL write(UINT mask, UINT type, DWORD text, HANDLE bitmap) {
     int i;
-    start(kind);
     for (i = 0; i < WORDS; i++) {
         info[i] = 0;
     }
@@ -43,6 +43,52 @@ static void set(int kind, UINT mask, UINT type, DWORD text, HANDLE bitmap) {
     info[2] = type;
     info[9] = text;
     info[11] = (DWORD)bitmap;
+    return SetMenuItemInfoA(menu, 0, 1, info);
+}
+
+/* 位置 0 の項目の名前と、MIIM_TYPE で読んだ欄。名前の番地の欄は、入れ物のままなら buf と書く。 */
+static void read_type(const char *name) {
+    char text[8];
+    DWORD got;
+    int i;
+    put(name);
+    put("\r\n");
+    text[0] = 'Z';
+    text[1] = 0;
+    SetLastError(MARK);
+    got = (DWORD)GetMenuStringA(menu, 0, text, 8, BY_POSITION);
+    answer("string", got);
+    put("  text=");
+    put(text);
+    put("\r\n");
+    text[0] = 'Z';
+    text[1] = 0;
+    for (i = 0; i < WORDS; i++) {
+        info[i] = 0;
+    }
+    info[0] = 48;
+    info[1] = 0x10;
+    info[9] = (DWORD)text;
+    info[10] = 8;
+    SetLastError(MARK);
+    answer("type", (DWORD)GetMenuItemInfoA(menu, 0, 1, info));
+    put(" ");
+    for (i = 2; i < WORDS; i++) {
+        if (info[i] == (DWORD)text) {
+            put(" buf");
+        } else {
+            word(info[i]);
+        }
+    }
+    put(" text=");
+    put(text);
+    put("\r\n");
+}
+
+/* 初めの項目 kind を書き換えた欄と、同じ引数で差し込んだ項目の欄。 */
+static void set(int kind, UINT mask, UINT type, DWORD text, HANDLE bitmap) {
+    BOOL done;
+    start(kind);
     put("from=");
     put_hex((DWORD)kind);
     put(" mask=");
@@ -51,7 +97,7 @@ static void set(int kind, UINT mask, UINT type, DWORD text, HANDLE bitmap) {
     put_hex(type);
     put("\r\n");
     SetLastError(MARK);
-    done = SetMenuItemInfoA(menu, 0, 1, info);
+    done = write(mask, type, text, bitmap);
     answer("set", (DWORD)done);
     item_line(0);
     clear();
@@ -62,8 +108,6 @@ static void set(int kind, UINT mask, UINT type, DWORD text, HANDLE bitmap) {
 }
 
 void entry(void) {
-    char text[8];
-    DWORD got;
     int i;
     prepare();
     for (i = 0; i < 5; i++) {
@@ -86,27 +130,29 @@ void entry(void) {
         set(i, 0x10, 0x100, 0x5678, NULL);
         set(i, 1, 0, 0, NULL);
     }
-    put("read.bitmap\r\n");
     start(3);
-    SetLastError(MARK);
-    text[0] = 'Z';
-    got = (DWORD)GetMenuStringA(menu, 0, text, 8, BY_POSITION);
-    answer("string", got);
-    line("  first", (unsigned char)text[0]);
-    for (i = 0; i < WORDS; i++) {
-        info[i] = 0;
-    }
-    info[0] = 48;
-    info[1] = 0x10;
-    info[9] = (DWORD)text;
-    info[10] = 8;
-    SetLastError(MARK);
-    answer("type", (DWORD)GetMenuItemInfoA(menu, 0, 1, info));
-    put(" ");
-    for (i = 2; i < WORDS; i++) {
-        word(info[i]);
-    }
-    put("\r\n");
+    read_type("read.bitmap");
+    start(3);
+    write(0x40, 0, (DWORD) "new", NULL);
+    read_type("read.bitmap.text");
+    start(3);
+    write(0x100, 0, 0, NULL);
+    read_type("read.bitmap.plain");
+    start(1);
+    write(0x40, 0, (DWORD) "new", NULL);
+    read_type("read.separator.text");
+    start(1);
+    write(0x80, 0, 0, bitmaps[1]);
+    read_type("read.separator.bitmap");
+    start(0);
+    write(0x80, 0, 0, bitmaps[1]);
+    read_type("read.text.bitmap");
+    start(0);
+    write(0x40, 0, (DWORD) "", NULL);
+    read_type("read.empty");
+    start(4);
+    write(0x40, 0, (DWORD) "new", NULL);
+    read_type("read.drawn.text");
     put("wrong\r\n");
     clear();
     SetLastError(MARK);
