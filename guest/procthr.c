@@ -47,6 +47,7 @@ IMPORT BOOL WINAPI SetThreadStackGuarantee(DWORD *bytes);
 IMPORT void WINAPI GetCurrentThreadStackLimits(DWORD *low, DWORD *high);
 IMPORT DWORD WINAPI SetThreadExecutionState(DWORD flags);
 IMPORT BOOL WINAPI SwitchToThread(void);
+IMPORT DWORD WINAPI ResumeThread(HANDLE thread);
 IMPORT DWORD WINAPI GetCurrentProcessId(void);
 IMPORT DWORD WINAPI GetCurrentThreadId(void);
 IMPORT HANDLE WINAPI CreateEventA(void *security, BOOL manual, BOOL signaled, LPCSTR name);
@@ -171,6 +172,11 @@ static void ids(void) {
     newline();
 }
 
+static DWORD WINAPI idle(LPVOID argument) {
+    (void)argument;
+    return 0;
+}
+
 /* 背景の処理の始まり (0x100000) と終わり (0x200000) を、それぞれの種類から。 */
 static void backgrounds(void) {
     static const DWORD KINDS[] = {0x20, 0x40, 0x80, 0x4000, 0x8000};
@@ -244,6 +250,28 @@ static void priorities(void) {
         put_value(" value", (DWORD)flag);
         newline();
     }
+    /* スレッドだけを変えたとき・プロセスを変えたときの、もう一方と、後から作ったスレッド。 */
+    for (i = 0; i < 4; i++) {
+        HANDLE thread;
+        SetProcessPriorityBoost(GetCurrentProcess(), (BOOL)(i & 1));
+        SetThreadPriorityBoost(GetCurrentThread(), (BOOL)(i >> 1));
+        thread = CreateThread(NULL, 0, idle, NULL, 4, NULL);
+        put_value("boost mixed", i);
+        GetProcessPriorityBoost(GetCurrentProcess(), &flag);
+        put_value(" process", (DWORD)flag);
+        GetThreadPriorityBoost(GetCurrentThread(), &flag);
+        put_value(" own", (DWORD)flag);
+        GetThreadPriorityBoost(thread, &flag);
+        put_value(" created", (DWORD)flag);
+        ResumeThread(thread);
+        WaitForSingleObject(thread, 0xFFFFFFFFu);
+        GetThreadPriorityBoost(thread, &flag);
+        put_value(" ended", (DWORD)flag);
+        CloseHandle(thread);
+        newline();
+    }
+    SetProcessPriorityBoost(GetCurrentProcess(), FALSE);
+    SetThreadPriorityBoost(GetCurrentThread(), FALSE);
     flag = (BOOL)UNSET;
     SetLastError(MARK);
     answer("boost event", (DWORD)GetProcessPriorityBoost(event, &flag));
@@ -372,13 +400,6 @@ static void times(void) {
     newline();
 }
 
-/* スタックの底からこの関数の変数までの大きさを頁に切り上げ、`pages` 頁引いた分を求める。 */
-static BOOL guarantee_below(DWORD low, DWORD pages) {
-    DWORD bytes = 0;
-    bytes = (((DWORD)&bytes - low + 0xFFFu) & ~0xFFFu) - pages * 0x1000u;
-    return SetThreadStackGuarantee(&bytes);
-}
-
 static void stacks(void) {
     static const DWORD BYTES[] = {0, 1, 0x1000, 0x1001, 0x4000, 0x2000, 0, 0x7FFFFFFF};
     static const DWORD STATES[] = {0x80000000u, 0x80000001u, 0x80000002u, 0x80000003u, 0x80000040u, 0x80000041u, 1, 2, 0, 0x80000004u, 0x100, 0x80000000u, 0x40, 0x41, 0x42, 0x80000042u, 0x80000043u, 0x80000044u, 0x80000008u, 0x80000010u, 0x80000020u, 0x80000080u, 0xC0000000u, 0x80000000u};
@@ -400,13 +421,18 @@ static void stacks(void) {
         put_value(" old", bytes);
         newline();
     }
-    SetLastError(MARK);
-    answer("guarantee whole_stack", (DWORD)guarantee_below(low, 0));
-    for (i = 1; i <= 8; i++) {
+    /* 1 ページずつ増やして、初めて断られる大きさ。 */
+    for (i = 5; i <= 0x101; i++) {
+        DWORD bytes = i * 0x1000u;
         SetLastError(MARK);
-        answer(" pages_less", (DWORD)guarantee_below(low, i));
+        if (!SetThreadStackGuarantee(&bytes)) {
+            put_value("guarantee refused", i * 0x1000u);
+            put_value(" error", GetLastError());
+            put_value(" old", bytes);
+            newline();
+            break;
+        }
     }
-    newline();
     for (i = 0; i < sizeof STATES / sizeof STATES[0]; i++) {
         put_value("execution", STATES[i]);
         SetLastError(MARK);

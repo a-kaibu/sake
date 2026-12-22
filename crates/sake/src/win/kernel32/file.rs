@@ -13,7 +13,7 @@ use crate::win::error::{INVALID_HANDLE_VALUE, Side, WinError};
 use crate::win::handles::{Handle, Object};
 use crate::win::abi::{self, Guest};
 use crate::win::api::{Api, api, pseudo, unsupported};
-use crate::win::report::Report;
+use crate::win::report::{Progress, Report};
 use crate::win::{Direction, Outgoing, Pending, Reply, state};
 use crate::end::{End, or_limit};
 use crate::guest::{Va, host_len};
@@ -97,7 +97,7 @@ pub(super) fn resize(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, handle:
         return ctx.fail(WinError::NO_SYSTEM_RESOURCES, report.failed());
     };
     let direction = Direction::Resize { len };
-    Ok(Reply::Block(Pending::Transfer { io, direction, file: Some(key), done: 0, report, error: None, fault: None, settled: false }))
+    Ok(Reply::Block(Pending::Transfer { io, direction, file: Some(key), progress: Progress { done: 0, report }, error: None, fault: None, settled: false }))
 }
 
 /// 読み書きするハンドル `handle` の指すもの。
@@ -266,7 +266,7 @@ pub(super) fn transfer(ctx: &mut Ctx<'_, '_, Kernel32>, api: &'static str, [hand
     };
     let file = file_state.map(|(key, _, _)| key);
     let Some(io) = issue(ctx, outgoing, file)? else { return ctx.fail(WinError::NO_SYSTEM_RESOURCES, report.failed()) };
-    Ok(Reply::Block(Pending::Transfer { io, direction, file, done: 0, report, error: None, fault: None, settled: false }))
+    Ok(Reply::Block(Pending::Transfer { io, direction, file, progress: Progress { done: 0, report }, error: None, fault: None, settled: false }))
 }
 
 /// 同期の読み書き `outgoing` を出し、呼び出し元のスレッドをその終端の待ちにする (ReadFile・WriteFile と初期化ファイルの読み込み)。

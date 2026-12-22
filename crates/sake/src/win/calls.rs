@@ -1,7 +1,7 @@
 //! ゲートでの API の呼び出しと、kome からの出来事 (待機の完了、I/O、終了) の反映。
 
 use crate::win::error::Side;
-use crate::win::report::Report;
+use crate::win::report::{Progress, Report};
 use crate::win::abi::{self, Guest};
 use super::*;
 use crate::win::callback::After;
@@ -275,7 +275,7 @@ impl Windows {
                 let reply = user32::msg::retrieve(&mut ctx::Ctx::new(self, env, api::At { thread, eip }), thread, out, filter)?;
                 self.reply(env, thread, frame, reply)
             }
-            Pending::Transfer { io, done, report, error, fault, settled, file: _, direction: _ } => {
+            Pending::Transfer { io, progress: Progress { done, report }, error, fault, settled, file: _, direction: _ } => {
                 if !settled || !matches!(outcome, WaitOutcome::Signaled { .. }) {
                     return Err(state("終端していない読み書きの待機が解けた"));
                 }
@@ -343,7 +343,7 @@ impl Windows {
             entry.pending = Some((Pending::Whole { io: waited, file, reader, answer: Some(answer) }, frame));
             return Ok(());
         }
-        let Some((Pending::Transfer { io: waited, direction, file, done: _, report, error: _, fault: kept, settled: _ }, frame)) = pending else {
+        let Some((Pending::Transfer { io: waited, direction, file, progress: Progress { done: _, report }, error: _, fault: kept, settled: _ }, frame)) = pending else {
             return Err(state("読み書きを待っていないスレッドの要求が終端した"));
         };
         let (transferred, failure) = match outcome {
@@ -381,7 +381,7 @@ impl Windows {
         let fault = count_written.err().map(|memory_fault| access_violation(eip, memory_fault));
         // 待ちは写せる値なので、書き換えた全体を置き直す。
         let entry = self.core.threads.get_mut(&thread).ok_or(state("スレッドの状態が無い"))?;
-        entry.pending = Some((Pending::Transfer { io: waited, direction, file, done, report, error, fault: fault.or(kept), settled: true }, frame));
+        entry.pending = Some((Pending::Transfer { io: waited, direction, file, progress: Progress { done, report }, error, fault: fault.or(kept), settled: true }, frame));
         if let Some(key) = file {
             if let Direction::Resize { len } = direction
                 && error.is_none()

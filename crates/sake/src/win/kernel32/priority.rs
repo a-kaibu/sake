@@ -104,7 +104,7 @@ impl Priority {
 ///
 /// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
 #[flux_rs::spec(fn(&Ctx<Kernel32>, &str, u32) -> Result<Option<u32>, End>)]
-fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<u32>, End> {
+pub(super) fn thread_id(ctx: &Ctx<'_, '_, Kernel32>, api: &'static str, handle: u32) -> Result<Option<u32>, End> {
     if handle == CURRENT_THREAD {
         return caller(ctx, ctx.thread()).map(Some);
     }

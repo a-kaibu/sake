@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::env::{Env, abi};
 use super::handles::{Handles, Object};
-use super::{Core, DEFAULT_STACK, GateTarget, TlsReason, Windows, modules, peb, records, state, user32, userland, winmm};
+use super::{Core, GateTarget, TlsReason, Windows, modules, peb, records, state, user32, userland, winmm};
 use crate::end::{End, Unsupported};
 use abi::Guest;
 use crate::guest::{PAGE, Va};
@@ -17,6 +17,9 @@ use crate::host::Stream;
 use crate::pe::Image;
 use crate::svc::files::Files;
 use kome::Start;
+
+/// 実行ファイルがスタックの大きさを指定しないときの大きさ。
+const DEFAULT_STACK: u32 = 0x10_0000;
 
 impl Core {
     /// 何も置いていないプロセスの核。

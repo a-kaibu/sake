@@ -1,6 +1,6 @@
 //! プロセスの名前とコマンド行と起動の情報 (kernel32 の `GetCommandLineA`・`GetModuleFileNameA`・
-//! `GetStartupInfoA`・`GetStartupInfoW`) と、プロセスの番号・終わり・エラーの表示の方法 (`GetCurrentProcessId`・
-//! `GetCurrentProcess`・`ExitProcess`・`SetErrorMode`)。
+//! `GetStartupInfoA`・`GetStartupInfoW`) と、プロセスの番号と終わり (`GetCurrentProcessId`・
+//! `GetCurrentProcess`・`ExitProcess`)。
 //!
 //! 実行ファイルは記憶域の根に置いたことにする: パスは `C:\<名前>`、コマンド行は `"C:\<名前>"` に
 //! 空白一つと引数を続けたもの ([`crate::run::Program::command_line`])。コマンド行はプロセスを作るときに
@@ -27,7 +27,7 @@ use crate::win::kernel32::needs;
 use crate::win::kernel32::dynamic::{PathSource, TablePath, path_source};
 
 /// プロセスの名前とコマンド行の関数。
-pub static APIS: [Api; 10] = [
+pub static APIS: [Api; 9] = [
     api!(Kernel32, "GetCommandLineA", get_command_line_a),
     api!(Kernel32, "GetCommandLineW", get_command_line_w),
     api!(Kernel32, "GetModuleFileNameA", get_module_file_name_a),
@@ -37,7 +37,6 @@ pub static APIS: [Api; 10] = [
     api!(Kernel32, "SetHandleCount", set_handle_count),
     api!(Kernel32, "GetCurrentProcess", get_current_process),
     api!(Kernel32, "ExitProcess", exit_process),
-    api!(Kernel32, "SetErrorMode", set_error_mode),
 ];
 
 /// `STARTUPINFOA` の大きさ。
@@ -449,23 +448,6 @@ const fn get_current_process(_: &mut Ctx<'_, '_, Kernel32>, (): ()) -> Result<Re
 #[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
 fn exit_process(ctx: &mut Ctx<'_, '_, Kernel32>, (code,): (u32,)) -> Result<Reply, End> {
     needs::exit_process(ctx, ctx.thread(), code)
-}
-
-/// SetErrorMode: プロセスのエラーモードを `mode` にし、前の値を返す。最後のエラーは変えない
-/// (guest/kmisc.golden)。
-///
-/// # 契約
-/// - 拒む: なし
-/// - 後: エラーモードを `mode` にし、前の値を返す
-/// - 変える: ctx
-/// - 失敗: 何も変えない
-///
-/// 篩型で絞らない: ゲストの API の引数はどの値でも (受け取って処理するだけ)
-#[flux_rs::spec(fn(&mut Ctx<Kernel32>, (u32,)) -> Result<Reply, End>)]
-fn set_error_mode(ctx: &mut Ctx<'_, '_, Kernel32>, (mode,): (u32,)) -> Result<Reply, End> {
-    let before = ctx.dll().error_mode;
-    ctx.dll_mut().error_mode = mode;
-    Ok(Reply::Return(before))
 }
 
 #[cfg(kani)]

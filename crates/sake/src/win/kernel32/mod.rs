@@ -54,6 +54,7 @@ pub(super) mod processor;
 pub(super) mod process;
 pub(super) mod profile;
 pub(super) mod seek;
+pub(in crate::win) mod settings;
 pub(super) mod tempname;
 pub(super) mod semaphore;
 pub(in crate::win) mod slots;
@@ -86,8 +87,8 @@ pub struct Kernel32 {
     pub(in crate::win) sorting: compare::Sorting,
     /// 現在のディレクトリ (記憶域の根からの道筋。始めは根 `C:\`)。
     pub(in crate::win) current_dir: crate::host::HostPath,
-    /// プロセスのエラーモード (SetErrorMode)。
-    pub(in crate::win) error_mode: u32,
+    /// プロセスの、覚えて答えるだけの設定 (エラーモード・優先度の種類)。
+    pub(in crate::win) settings: settings::Settings,
     /// ファイルの検索のハンドル。
     pub(in crate::win) finds: find::Finds,
     /// クリティカルセクション: ゲストの構造のアドレスから、所有の状態へ。
@@ -152,7 +153,7 @@ impl Kernel32 {
             std_handles: [Handle(0); 3],
             sorting: compare::Sorting::Unready,
             current_dir: crate::host::HostPath::new(Vec::new()),
-            error_mode: 0,
+            settings: settings::Settings::START,
             finds: find::Finds::default(),
             sections: BTreeMap::new(),
             section_records: sync::Records::default(),
@@ -192,7 +193,7 @@ impl crate::win::ctx::DllState for Kernel32 {
 }
 
 /// この DLL の関数の表 ([`crate::win::api::Dll::Kernel32`] の [`crate::win::api::Dll::tables`])。win/kernel32/ の下の `static APIS` を全て並べる (sake-lint dll-layout)。
-pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 66] = [
+pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 67] = [
     &tempname::APIS,
     &affinity::APIS,
     &child::APIS,
@@ -246,6 +247,7 @@ pub(in crate::win) static TABLES: [&[crate::win::api::Api]; 66] = [
     &volume::information::APIS,
     &process::APIS,
     &seek::APIS,
+    &settings::APIS,
     &seh::unwind::APIS,
     &semaphore::APIS,
     &slots::APIS,

@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::win::kernel32::affinity::Placement;
 use crate::win::kernel32::priority::Priority;
+use crate::win::kernel32::settings::Habits;
 
 /// 一つのスレッドの記録。スレッドが終わっても、ハンドルが残る間は終了コードを答える。
 #[derive(Debug)]
@@ -25,6 +26,8 @@ struct Record<T, O> {
     placement: Placement,
     /// 優先度 (終わった後もハンドルが残る間は答える)。
     priority: Priority,
+    /// 覚えて答えるだけの設定 (優先度の上げ方・エラーモードなど)。
+    habits: Habits,
 }
 
 impl<T, O: Copy> Record<T, O> {
@@ -79,13 +82,13 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     ///
     /// # 契約
     /// - 前: `id` は [`Records::mint`] が渡した ID @caller
-    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、走らせる CPU は [`Placement::START`]、優先度 0 @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 後: `id` の記録は動いている `thread`、終了の資源 `exit`、ハンドル 0、走らせる CPU は [`Placement::START`]、優先度 0、設定は `habits` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
     /// - 変える: self.by_id
     ///
     /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
-    #[flux_rs::spec(fn(&mut Self, u32, T, O))]
-    pub(super) fn open(&mut self, id: u32, thread: T, exit: O) {
-        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, placement: Placement::START, priority: Priority::Normal });
+    #[flux_rs::spec(fn(&mut Self, u32, T, O, Habits))]
+    pub(super) fn open(&mut self, id: u32, thread: T, exit: O, habits: Habits) {
+        self.by_id.insert(id, Record { thread: Some(thread), exit, code: None, handles: 0, placement: Placement::START, priority: Priority::Normal, habits });
     }
 
     /// 作りかけで取りやめた (記録を置く前に終わらせた) スレッドを覚える。その終了の知らせは捨てる。
@@ -153,6 +156,33 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
     #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut Placement>)]
     pub(super) fn placement(&mut self, id: u32) -> Option<&mut Placement> {
         self.by_id.get_mut(&id).map(|record| &mut record.placement)
+    }
+
+    /// `id` のスレッドの、覚えて答えるだけの設定 (終わったスレッドも、記録がある間は答える)。
+    ///
+    /// # 契約
+    /// - 拒む: 記録が無ければ `None`
+    /// - 後: 記録があればその設定、無ければ `None` @test(sake win::records::tests::the_records_follow_a_model_of_threads_and_handles)
+    /// - 変える: self.by_id
+    ///
+    /// 篩型で絞らない: 番号はどの値でも (表を引くだけ)
+    #[flux_rs::spec(fn(&mut Self, u32) -> Option<&mut Habits>)]
+    pub(super) fn habits(&mut self, id: u32) -> Option<&mut Habits> {
+        self.by_id.get_mut(&id).map(|record| &mut record.habits)
+    }
+
+    /// 今ある全ての記録の、優先度を上げないかどうかを `disabled` にする。
+    ///
+    /// # 契約
+    /// - 後: 全ての記録の優先度の上げ方は `disabled` @test(sake::guests procthr::the_default_host_matches_windows)
+    /// - 変える: self.by_id
+    ///
+    /// 篩型で絞らない: 整数を受け取らない
+    #[flux_rs::spec(fn(&mut Self, bool))]
+    pub(super) fn set_boosts_disabled(&mut self, disabled: bool) {
+        for record in self.by_id.values_mut() {
+            record.habits.set_boost_disabled(disabled);
+        }
     }
 
     /// `id` の優先度。
@@ -255,7 +285,7 @@ impl<T: Copy + Ord, O: Copy> Records<T, O> {
 
 #[cfg(test)]
 mod tests {
-    use super::{NotRecorded, Priority, Records};
+    use super::{Habits, NotRecorded, Priority, Records};
     use proptest::prelude::*;
     use std::collections::BTreeMap;
 
@@ -302,7 +332,7 @@ mod tests {
                         let id = records.mint();
                         prop_assert_eq!(id, ids.last().map_or(8, |last| last.wrapping_add(4)));
                         // 資源は ID と同じ値にして、返した資源がどの記録のものか分かるようにする。
-                        records.open(id, id, id);
+                        records.open(id, id, id, Habits::START);
                         ids.push(id);
                         model.insert(id, Model { running: true, code: None, handles: 0, present: true, priority: Priority::Normal });
                         if handle {
@@ -358,6 +388,7 @@ mod tests {
                 }
                 for (&id, entry) in &model {
                     prop_assert_eq!(records.placement(id).is_some(), entry.present);
+                    prop_assert_eq!(records.habits(id).is_some(), entry.present);
                     prop_assert_eq!(records.priority(id), entry.present.then_some(entry.priority));
                     prop_assert_eq!(records.exit(id), entry.present.then_some(id));
                     prop_assert_eq!(records.code(id).ok(), entry.present.then_some(entry.code));

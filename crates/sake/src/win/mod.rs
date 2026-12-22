@@ -97,8 +97,6 @@ const SYSTEM_LAST: u32 = 0x7FFD_FFFF;
 /// カーネルと共有する領域。
 const SHARED_FIRST: u32 = 0x7FFE_0000;
 const SHARED_LAST: u32 = 0x7FFE_0FFF;
-/// 実行ファイルがスタックの大きさを指定しないときの大きさ。
-const DEFAULT_STACK: u32 = 0x10_0000;
 /// 例外ハンドラの列の終わり。
 const NO_HANDLER: u32 = 0xFFFF_FFFF;
 /// スレッド環境の中の位置。
@@ -277,10 +275,8 @@ pub enum Pending {
         direction: Direction,
         /// 対象がファイルなら、そのファイル。
         file: Option<FileKey>,
-        /// 転送したバイト数。
-        done: u32,
-        /// 結果の伝え方。
-        report: report::Report,
+        /// 転送したバイト数と、結果の伝え方。
+        progress: report::Progress,
         /// 終端したときに決まった、ゲストへ返すエラー。
         error: Option<WinError>,
         /// 終端したときに決まった、ゲストの中で起こす例外。

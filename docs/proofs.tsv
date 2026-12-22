@@ -144,6 +144,7 @@ dsound_primary_access	1	primary_access: 全ての 32 ビットの協調レベル
 dsound_primary_flags	33	旗 u32 全域・記述の形 2 通り
 dsound_stage	1	装置の段 2 通り
 event_mark_counts	1	2 つの変え方
+execution_states	1	Habits::request: 全ての要求の二つの並び
 expand_fit_rule	1	expand::fit: 任意の UTF-16 の単位の数・バイトの数・書き先の大きさ。三つの答えと 32 ビットの終わり
 f80_add_never_panics	1	全ての 80 ビットの値の組、全ての精度と丸めの方向
 f80_conversions_never_panic	4	全ての 80 ビットの値と方向での整数への丸め・比較・単精度と倍精度への丸め・全ての幅の整数への丸め、全ての f32・f64・i64 から
@@ -367,6 +368,7 @@ pointer_encoding_round_trip	1	encode・decode の全 u32。互いに逆で、測
 policy_answers_by_token	1	AppPolicyGet* のトークンの引数の全ての 32 ビットの値 (token・answer)。ゲストのメモリへ書くことを除く
 printf_fill_and_refusal	1	fill_of の任意の書式と長さ、integer_unmeasured の任意の書式と整数の種類と u32 の値。
 proc_lookup_decision	1	lookup の export の有無 (3 通り) と任意の互換層の関数の有無。
+process_error_modes	1	combined: 全ての前の値と渡した値
 processor_feature_rules	2	present の全 u32 の番号と bit の全ての語と位置。CPU に依らない番号 9・11・12・23 と 64 以上の答え。
 processor_level_revision	1	level_and_revision の全 u32 の CPUID 署名。系列とモデル・ステッピングの組み立て。
 processor_view_fields	1	GetSystemInfo と GetNativeSystemInfo の見る側で変わる欄
@@ -418,12 +420,14 @@ sizes_name_sixty_four_kilobytes_by_zero	1	全ての 16 ビットの長さ
 slist_empty_header	1	InitializeSListHead の空の頭は次の項目・深さ・数が 0
 sort_key_shape_and_case	3	char_weight と part の一バイトの全ての値と両方の地域。測った文字は 0x01-0x7F、NORM_IGNORECASE で大文字は小文字と同じものをキーに足し、区別と大文字と小文字の重みは測った値
 sort_order_follows_primary_weights	3	主の重みだけの一文字は part で主の重みだけが違い、大文字は小文字と同じ主の重み (両方の地域)
+stack_guarantees	1	Habits::guarantee: 0x1000 ページ未満の前の保証と、全ての大きさ
 startup_record_layout	18	startup_record の任意の名前の番地とハンドル。17 語の各欄の値。
 system32_file_names	24	paths::system32_shaped: C:\Windows\system32\ と任意の 2 バイトの名前、区切りと大文字小文字、前の部分の一文字の書き換え
 system_time_fields	13	time_fields の全 u64 の 8 欄と 7 欄。範囲の確かめ。決まった 4 つの日時の FILETIME。
 temp_name_shape	8	u16 の全ての番号と区切りの有無
 thread_calls_decision	1	thread_calls_answer のハンドルの種類の 5 つの印の全 32 通り。
 thread_priorities_round_trip	1	Priority: 七つの優先度と全ての 32 ビットの語
+thread_settings	1	Settings::habits: 全ての設定
 tick_clock_euclidean_order	1	任意の正の u64 の除数と余り。商が逆順なら入力も逆順になることを、共通の積を引いた余りの式で検査
 tick_clock_grid_boundaries	1	製品の時計関数で初回・2 回目の割り込みと u64 の飽和区間の端。全域の単調性と範囲は他の補題の合成
 tick_clock_phase_is_monotonic	1	任意の順序のある二つの u64 ナノ秒。飽和する位相の単調性と位相差の範囲

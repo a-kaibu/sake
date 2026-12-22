@@ -6754,6 +6754,13 @@ verified = ["semaphore.golden: thread.pseudo"]
 
 [[api]]
 module = "kernel32"
+name = "GetCurrentThreadStackLimits"
+contract = "呼んだスレッドのスタックの底 (確保の先頭) と終わりを書く。最後のエラーは変えない。"
+unsupported = []
+verified = ["procthr.golden: stack"]
+
+[[api]]
+module = "kernel32"
 name = "GetDiskFreeSpaceA"
 contract = "sake の機械の C: (512 バイトのセクタ 8 つのクラスタ、全て 16M 個、空き 8M 個) を NULL でない出し先へ書いて TRUE (最後のエラーは変えない)。NULL・C: の根 (\\・C:・C:\\・c:\\・C:/・\\\\?\\C:\\)・在るディレクトリ (相対でも、区切りで終わらなくても) は C:。空の名前と C: でないドライブ (英字でない 1 文字と : も) は ERROR_PATH_NOT_FOUND、`\\\\?\\C:` と `\\\\.\\C:` は ERROR_INVALID_FUNCTION、使えない名前は ERROR_INVALID_NAME、ファイルは ERROR_DIRECTORY、無いディレクトリは ERROR_FILE_NOT_FOUND、途中が無ければ ERROR_PATH_NOT_FOUND で FALSE。FALSE でも、空の名前と `\\\\?\\C:` の他はセクタあたりのバイトの出し先を 0 にする。"
 unsupported = [
@@ -6837,6 +6844,13 @@ name = "GetEnvironmentVariableA"
 contract = "名前を大文字と小文字を区別せずに探す。収まれば値と 0 を書いて長さを返し、最後のエラーを変えない (空の値も 0 を返して最後のエラーを変えないので、無い変数とは最後のエラーでは見分けられない)。収まらなければ何も書かず、0 を含めた要る大きさを返す。無ければ 0 と ERROR_ENVVAR_NOT_FOUND。名前が読めないかバッファへ書けなければアクセス違反の例外。"
 unsupported = ["Kernel32Case::NameOver32767Chars"]
 verified = ["environ.golden: get.length, get.value, get.error, reset.length, reset.value, short.returns, short.untouched, short.error, exact.returns, query.returns, missing.returns, missing.error, empty.returns, empty.first, empty.error, delete.gone, delete.gone.error, bad.equals.get, bad.equals.get.error"]
+
+[[api]]
+module = "kernel32"
+name = "GetErrorMode"
+contract = "プロセスのエラーモードを返す。最後のエラーは変えない。"
+unsupported = []
+verified = ["procthr.golden: mode"]
 
 [[api]]
 module = "kernel32"
@@ -7119,6 +7133,13 @@ verified = ["heap.golden: heap, heap.same"]
 
 [[api]]
 module = "kernel32"
+name = "GetProcessPriorityBoost"
+contract = "プロセスの優先度を上げないなら 1、上げるなら 0 を書いて TRUE。問えないハンドルは FALSE で書かない。"
+unsupported = ["Kernel32Case::ChildProcessSettings"]
+verified = ["procthr.golden: boost"]
+
+[[api]]
+module = "kernel32"
 name = "GetStartupInfoA"
 contract = "親が標準のハンドルを渡して作ったプロセスの起動の情報を書く: cb は 68、lpReserved と lpReserved2 は NULL、cbReserved2 は 0、lpDesktop と lpTitle は文字列 (lpTitle は実行ファイルの名前を既定の ANSI コードページのバイトにしたもの)、dwFlags は STARTF_USESTDHANDLES、hStdOutput などは GetStdHandle と同じ。最後のエラーは変えない。"
 unsupported = []
@@ -7252,6 +7273,13 @@ verified = ["temppath.golden: path.none, path.userprofile, path.temp, path.temp_
 
 [[api]]
 module = "kernel32"
+name = "GetThreadErrorMode"
+contract = "呼んだスレッドのエラーモードを返す (始めは 0、プロセスのものとは別)。最後のエラーは変えない。"
+unsupported = []
+verified = ["procthr.golden: mode"]
+
+[[api]]
+module = "kernel32"
 name = "GetThreadLocale"
 contract = "スレッドの地域 = 既定の地域 (932 の設定なら 0x0411、1252 なら 0x0409)。最後のエラーは変えない。"
 unsupported = []
@@ -7263,6 +7291,13 @@ name = "GetThreadPriority"
 contract = "疑似ハンドルかスレッドのハンドルの、SetThreadPriority で置いた優先度 (始めは THREAD_PRIORITY_NORMAL)。終わったスレッドも答える。最後のエラーは変えない。スレッドでないハンドルと無いハンドルは THREAD_PRIORITY_ERROR_RETURN (0x7FFFFFFF) と ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::ChildThreadPriority"]
 verified = ["waitmany.golden: priority.first, priority.after, priority.idle.after, priority.critical.after, priority.bad.after, priority.exited, priority.exited.after, priority.closed, priority.event, priority.created, priority.own"]
+
+[[api]]
+module = "kernel32"
+name = "GetThreadPriorityBoost"
+contract = "スレッドの優先度を上げないなら 1、上げるなら 0 を書いて TRUE。スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE で書かない。"
+unsupported = ["Kernel32Case::ChildThreadPriority"]
+verified = ["procthr.golden: boost"]
 
 [[api]]
 module = "kernel32"
@@ -8073,9 +8108,9 @@ verified = ["environ.golden: set.ok, set.error, reset.ok, empty.set, z.set, a.se
 [[api]]
 module = "kernel32"
 name = "SetErrorMode"
-contract = "プロセスのエラーモードを mode にし、前の値を返す。最後のエラーは変えない。初めは 0。"
+contract = "プロセスのエラーモードを mode にし、前の値を返す。SEM_NOALIGNMENTFAULTEXCEPT (4) は一度立てると降りない。最後のエラーは変えない。初めは 0。"
 unsupported = []
-verified = ["kmisc.golden: errmode.after_zero, errmode.after_one, errmode.after_big, errmode.final_error, errmode.initial_error, errmode.reread"]
+verified = ["kmisc.golden: errmode.after_zero, errmode.after_one, errmode.after_big, errmode.final_error, errmode.initial_error, errmode.reread", "procthr.golden: mode"]
 
 [[api]]
 module = "kernel32"
@@ -8123,10 +8158,31 @@ verified = ["process.golden: handles.0, handles.1, handles.20, handles.255, hand
 
 [[api]]
 module = "kernel32"
+name = "SetProcessPriorityBoost"
+contract = "0 でなければ、プロセスと今ある全てのスレッドの優先度を上げないことを覚えて TRUE。プロセスでないハンドルは ERROR_INVALID_HANDLE、PROCESS_SET_INFORMATION の無いハンドルは ERROR_ACCESS_DENIED で FALSE。"
+unsupported = ["Kernel32Case::ChildProcessSettings"]
+verified = ["procthr.golden: boost"]
+
+[[api]]
+module = "kernel32"
 name = "SetThreadAffinityMask"
 contract = "動いているスレッド (止めて作ったもの・自分の疑似ハンドルを含む) に、プロセスのマスク 0xF の中の 0 でないマスクを与えると、前のマスク (始めは 0xF) を返して覚え、最後のエラーを変えない。0 か外のビットを含むマスクは 0 と ERROR_INVALID_PARAMETER で、マスクを変えない。無いハンドルは 0 と ERROR_INVALID_HANDLE。望みの CPU がマスクから外れれば、測った順でマスクの中の CPU へ移す。sake のスレッドの進め方はマスクで変わらない。"
 unsupported = ["Kernel32Case::EndedThread", "Kernel32Case::MaskForNonThread", "Kernel32Case::CurrentProcessPseudoHandle", "Kernel32Case::RegistryKeyHandle"]
 verified = ["affinity.golden: pin.first, pin.again, pin.zero, pin.outside, pin.after_refused, pin.pseudo, pin.pseudo.again, pin.invalid, worker.wait", "idealproc.golden: affinity.0, affinity.8, affinity.6", "idealmove.golden: (全ての行)"]
+
+[[api]]
+module = "kernel32"
+name = "SetThreadErrorMode"
+contract = "呼んだスレッドのエラーモードを変えて TRUE。0x8003 の外のビットを含めば ERROR_INVALID_PARAMETER で FALSE (何も変えず書かない)。前の値の出力先は NULL でもよい。"
+unsupported = []
+verified = ["procthr.golden: mode"]
+
+[[api]]
+module = "kernel32"
+name = "SetThreadExecutionState"
+contract = "前の電源の要求 (始めは ES_CONTINUOUS) を返し、ES_CONTINUOUS を含む要求だけを覚える。ES_CONTINUOUS・ES_SYSTEM_REQUIRED・ES_DISPLAY_REQUIRED・ES_AWAYMODE_REQUIRED の外のビットは ERROR_INVALID_PARAMETER で 0。"
+unsupported = []
+verified = ["procthr.golden: execution"]
 
 [[api]]
 module = "kernel32"
@@ -8141,6 +8197,20 @@ name = "SetThreadPriority"
 contract = "疑似ハンドルかスレッドのハンドルで、THREAD_PRIORITY_IDLE・LOWEST・BELOW_NORMAL・NORMAL・ABOVE_NORMAL・HIGHEST・TIME_CRITICAL なら TRUE (sake の進め方は変わらない)。他の優先度は FALSE と ERROR_INVALID_PARAMETER、スレッドでないハンドルは FALSE と ERROR_INVALID_HANDLE。"
 unsupported = ["Kernel32Case::ChildThreadPriority"]
 verified = ["semaphore.golden: thread.priority, priority.bad, priority.bad.error, priority.event, priority.event.error"]
+
+[[api]]
+module = "kernel32"
+name = "SetThreadPriorityBoost"
+contract = "スレッドの優先度を上げないかどうか (0 でないか) を覚えて TRUE。スレッドでないハンドルは ERROR_INVALID_HANDLE で FALSE。"
+unsupported = ["Kernel32Case::ChildThreadPriority"]
+verified = ["procthr.golden: boost"]
+
+[[api]]
+module = "kernel32"
+name = "SetThreadStackGuarantee"
+contract = "前の保証を書き、保証をページに切り上げた大きさまで増やして TRUE (減らさない。0 は問うだけ)。スタックに収まらない大きさは、前の保証を書いてから ERROR_INVALID_PARAMETER で FALSE。"
+unsupported = []
+verified = ["procthr.golden: guarantee"]
 
 [[api]]
 module = "kernel32"

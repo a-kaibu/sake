@@ -11,7 +11,7 @@ use crate::win::kernel32::vm::Origin;
 use crate::pe::Symbol;
 use crate::win::error::WinError;
 use crate::win::kernel32::vm::BasicInfo;
-use crate::win::{GateTarget, Reply, Start, TlsReason};
+use crate::win::{GateTarget, Reply, Start, TlsReason, state};
 
 use super::Kernel32;
 use super::dynamic::TablePath;
@@ -444,6 +444,24 @@ pub(super) fn slot_area(ctx: &Ctx<'_, '_, Kernel32>, thread: ThreadId) -> Result
 pub(super) fn write_slot(ctx: &mut Ctx<'_, '_, Kernel32>, thread: ThreadId, index: u32, value: u32) -> Result<Result<(), Resource>, End> {
     let (win, env) = ctx.whole();
     win.write_slot(env, thread, index, value)
+}
+
+/// 呼んだスレッドのスタックの底と終わり。
+///
+/// # 契約
+/// - 拒む: スレッドの状態が無いか、スレッド環境を読めなければ `End`
+/// - 後: スタックの確保の先頭と、スレッド環境の StackBase @test(sake::guests procthr::the_default_host_matches_windows)
+/// - 変える: ctx
+/// - 失敗: 変えうる ctx — 読めない理由を覚える
+///
+/// 篩型で絞らない: 番地はどの値でも (32 ビットの空間全体)
+#[flux_rs::spec(fn(&mut Ctx<Kernel32>) -> Result<(u32, u32), End>)]
+pub(super) fn stack_span(ctx: &mut Ctx<'_, '_, Kernel32>) -> Result<(u32, u32), End> {
+    let thread = ctx.thread();
+    let low = ctx.core().threads.get(&thread).ok_or(state("スレッドの状態が無い"))?.stack.get();
+    let (win, env) = ctx.whole();
+    let (_, high) = win.stack_limits(env, thread)?;
+    Ok((low, high))
 }
 
 /// スレッドを作り、`start(parameter)` から実行できる状態にする。スレッド ID を返す。実行ファイルに

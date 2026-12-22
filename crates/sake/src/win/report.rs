@@ -46,5 +46,14 @@ impl Report {
     }
 }
 
+/// 同期の読み書きの進み: 転送したバイト数と、結果の伝え方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Progress {
+    /// 転送したバイト数。
+    pub(in crate::win) done: u32,
+    /// 結果の伝え方。
+    pub(in crate::win) report: Report,
+}
+
 #[cfg(kani)]
 mod proofs;

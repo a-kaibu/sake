@@ -1965,6 +1965,12 @@ kani = "host_resize_has_no_continuation"
 domain = "SetEndOfFile の長さを変える要求"
 
 [[check]]
+apis = ["kernel32!SetErrorMode", "kernel32!GetErrorMode"]
+clauses = []
+kani = "process_error_modes"
+domain = "エラーモードの足し方"
+
+[[check]]
 apis = ["kernel32!SetFileAttributesA", "kernel32!GetFileAttributesA"]
 clauses = []
 kani = "attributes_keep_only_settable_bits"
@@ -1983,9 +1989,27 @@ kani = "seek_moves_within_signed_positions"
 domain = "動かした後の位置"
 
 [[check]]
+apis = ["kernel32!SetProcessPriorityBoost", "kernel32!GetProcessPriorityBoost", "kernel32!SetThreadPriorityBoost", "kernel32!GetThreadPriorityBoost", "kernel32!SetThreadErrorMode", "kernel32!GetThreadErrorMode"]
+clauses = []
+kani = "thread_settings"
+domain = "作るスレッドの始めの設定"
+
+[[check]]
+apis = ["kernel32!SetThreadExecutionState"]
+clauses = []
+kani = "execution_states"
+domain = "電源の要求の覚え方"
+
+[[check]]
 apis = ["kernel32!SetThreadIdealProcessor", "kernel32!SetThreadAffinityMask"]
 clauses = []
 kani = "affinity_placement"
+
+[[check]]
+apis = ["kernel32!SetThreadStackGuarantee", "kernel32!GetCurrentThreadStackLimits"]
+clauses = []
+kani = "stack_guarantees"
+domain = "スタックの保証の増え方"
 
 [[check]]
 apis = ["kernel32!SetWaitableTimer"]
